@@ -5,7 +5,7 @@ import { TICK, COLS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { aggroCmp, areaSelectable } from '../../targeting.js';
 import {
   T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
-  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf,
+  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf, atMultiHits,
   attachShot, attachPulses,
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
@@ -790,14 +790,8 @@ function kitWarden(ab) {
     }
   }, { pool, on: () => !P.killer });
   const pierceSkill = spSkill(pierce, blockerOnly, (b, e, units) => {
-    const hit = () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, (pierce && pierce.bb.atk_scale) ?? 1); };
-    hit();
-    const k = e.mem.ab && e.mem.ab.casting, c = pierce && pierce.cast;
-    const clip = (c && c.dur) || 0, scale = c && clip > 0 ? castLength(e, c, /** @type {AbSkill} */ (pierce).bb) / clip : 1;
-    // its MultiMeleeAttack: `_additionalTimes` more hits, `_triggerDelta` apart × the clip's scale (skillCast `times` / `delta`)
-    for (let i = 1; i <= ((c && c.times) ?? 0); i++) {
-      b.after(i * ((c && c.delta) ?? 0) * scale - 1e-9, () => { if (e.alive && k && e.mem.ab.casting === k) hit(); }, { owner: e });
-    }
+    // its MultiMeleeAttack: blackboard `times` hits, `_triggerDelta` apart × the clip's scale (skillCast `delta`, atMultiHits)
+    atMultiHits(b, e, /** @type {AbSkill} */ (pierce), () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, (pierce && pierce.bb.atk_scale) ?? 1); }, { atFirst: true });
   }, { pool, on: () => P.killer, whileCasting: { key: 'ab:jakill_s_2', mods: { defIgnorePct: (pierce && pierce.bb.def_penetrate) || 0 } } });
   return [...ironSkill, ...pierceSkill, {
     spawn(b, e, a, ab2) {

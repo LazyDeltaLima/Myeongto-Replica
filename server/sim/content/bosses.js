@@ -90,7 +90,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
-  castStrikeAt, castLength, castView, triggerEnemySkill,
+  castStrikeAt, castLength, castView, triggerEnemySkill, multiHitTimes, atMultiHits,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { lifeTurns, pulseTurns } from '../projectiles.js';
@@ -100,7 +100,7 @@ import { isNormalDamage } from '../damage.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { AttackProfile } from '../ai.js' */
-/** @import { AbState, AbSkill, AbList, EnemyAbility, DamageRec } from './enemies.js' */
+/** @import { AbState, AbSkill, AbList, EnemyAbility, DamageRec, AbCastRec } from './enemies.js' */
 /** @import { Buff } from '../battle/status.js' */
 /** @import { EnemyMods } from '../battle/spawns.js' */
 /**
@@ -176,16 +176,10 @@ const LUCIEN_AOE_RADIUS = 2;
 /** 余音 on-hit pulse radius (PRTS 1.6) and 合奏 radii per form (PRTS gold 0.8 / dark 1.6). */
 const ECHO_PULSE_RADIUS = 1.6;
 const ECHO_ENSEMBLE_RADIUS = Object.freeze({ gold: 0.8, dark: 1.6 });
-/** 管 / 弦 shot spacing (s): the prefab Attack and Skills/1 `_triggerDelta` 0.25 between the `_additionalTimes` shots
- *  (until 2026-10-15 0.4 s, skill only). */
-const PIPE_STRIKE_GAP = 0.25;
 /** 管 / 弦 shot burst radius: the CircleCollider2D of projectile_enemy_acduml (1.8) / _acdumm (1.6), no `range_scale`
  *  (research boss-patterns §2). PRTS gives 弦 3.0, which no client value backs. */
 /** @type {Readonly<Record<string, number>>} */
 const PIPE_SHOT_RADIUS = Object.freeze({ acduml: 1.8, acdumm: 1.6 });
-/** Shots per normal attack: 管 3 (prefab Attack `_additionalTimes` 2), 弦 1. */
-/** @type {Readonly<Record<string, number>>} */
-const PIPE_SHOTS = Object.freeze({ acduml: 3, acdumm: 1 });
 /** Damage tag of a 管 / 弦 shot on a “余音”: the echo pulses as it does under an operator's hit. */
 const ECHO_STRIKE = 'echoStrike';
 /**
@@ -223,10 +217,8 @@ const CONFESSION_PICK = 0.03;
  * the damage × `_atkScaleRatePerBounce` 0.8 per bounce, the next target within the selector circle 1.7
  * (`_ignoreRangeScale`), a unit hit less than `_keepAlreadyHitTime` 0.7 s ago is not picked again unless nobody else is
  * there (`_allowRepetitionIfNoTarget`: the same one again), bounces fly `_speedAfterFirstReach` 6 tiles/s.
- * 频次护盾 十连击 (Skills/1): 1 + `_additionalTimes` 9 shots `_triggerDelta` 0.1 s apart.
  */
 const SPRING_BOUNCE_FALLOFF = 0.8, SPRING_BOUNCE_RANGE = 1.7, SPRING_BOUNCE_KEEP = 0.7, SPRING_BOUNCE_SPEED = 6;
-const SPRING_COMBO_HITS = 10, SPRING_COMBO_GAP = 0.1;
 /**
  * Leaders that are 自缚 and cannot be blocked — the 天赋 line of every 巨型单位 page (PRTS 假想敌：胄 (both copies) "自缚、
  * 不可阻挡", 假想敌：管 (+ 隐秘核心) / 盐风主教昆图斯 / 阿利斯泰尔，帝国余晖 / “萨米的意志” "自缚 … 无法被阻挡"). 自缚 (PRTS
@@ -1175,13 +1167,17 @@ function kitSpring(ab, e) {
   };
   const tenHits = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {Unit} */ t) => { // 十连击: ten shots, ATK × `atk_scale` phys each, at the attack's highest-DEF target
     // the target stays the first shot's (Skills/1 `_selectTargetSource` INPUT_TARGET, `_selectTargetTiming` AT_BEGINING,
-    // MultiRangedAttack.UpdateTargets): once it is dead the shots left are lost (until 2026-10-15 they re-picked)
+    // MultiRangedAttack.UpdateTargets): once it is dead the shots left are lost (until 2026-10-15 they re-picked).
+    // Skills/1 is 1 + `_additionalTimes` 9 shots with `_waitAttackEventForAllAttacks`: each after the first waits for
+    // Skill_c's next OnAttack (0.5 s apart × the cast's scale — skillCast `hits`, atMultiHits), not `_triggerDelta` 0.1
+    // (공식 클라에서 확인: MultiRangedAttack.OnWaitForTriggerDelta waits for the event when the flag is on); a cut cast
+    // ends the rest (until 2026-12-13 0.1 s apart, past a cut too)
     const shot = () => {
       if (!e2.alive || !t.alive) return;
       b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'springCombo' });
       shoot(b, e2, t, /** @type {AbSkill} */ (sk).proj, (/** @type {Unit} */ tt) => hurt(b, e2, tt, e2.s.atk * (/** @type {AbSkill} */ (sk).bb.atk_scale || 0), 'phys', { tags: ['springCombo'] }), { source: e2 });
     };
-    for (let k = 0; k < SPRING_COMBO_HITS; k++) if (k === 0) shot(); else b.after(k * SPRING_COMBO_GAP, shot, { owner: e2 });
+    atMultiHits(b, e2, /** @type {AbSkill} */ (sk), shot, { atFirst: true });
   };
   return [
     {
@@ -1414,8 +1410,10 @@ function pipeBurst(b, e, at, r, kind) {
  * 管 / 弦 core: summon loop, normal attack, skill. The normal attack (official prefab Modes/Default/Body/Attack, two
  * `_abilityConfigs` tried in order) reaches the whole field (PRTS 「攻击范围扩大至全场」): a “余音” of its form (selector
  * `_filterByEnemiesKey` enemy_9023_acdums, `_enemyMode`) or, when there is none, an operator (selector side ENEMY,
- * `_postFilter` HATRED_DES — aggroCmp); `PIPE_SHOTS` shots `PIPE_STRIKE_GAP` apart, each a pipeBurst of `PIPE_SHOT_RADIUS`
- * (until 2026-10-15 it struck only 余音 and only pulsed them: no damage of its own, no attack without one).
+ * `_postFilter` HATRED_DES — aggroCmp); 1 + `_additionalTimes` shots (管 3, 弦 1) `_triggerDelta` (0.25) × the swing's
+ * scale apart (data attackAnim `times` / `delta`, multiHitTimes; until 2026-12-13 0.25 s whatever the scale), each a
+ * pipeBurst of `PIPE_SHOT_RADIUS` (until 2026-10-15 it struck only 余音 and only pulsed them: no damage of its own, no
+ * attack without one).
  * @param {AbState} ab @param {Unit} e @param {Battle} b @param {Tpl} tpl @param {{ form: string, prefix: string }} opts @returns {EnemyAbility}
  */
 function pipeCore(ab, e, b, tpl, { form, prefix }) {
@@ -1450,9 +1448,8 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
         if (!e2.alive || !t.alive) return;
         shoot(b2, e2, t, e2.def?.proj, (/** @type {Unit | null} */ o) => { if (o && o.alive) pipeBurst(b2, e2, o, PIPE_SHOT_RADIUS[prefix], `${prefix}Hit`); });
       };
-      for (let k = 0; k < PIPE_SHOTS[prefix]; k++) {
-        if (k === 0) shot(); else b2.after(k * PIPE_STRIKE_GAP, shot, { owner: e2 });
-      }
+      const rec = /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim);
+      multiHitTimes(rec, 0, castLength(e2, rec, null), null).forEach((at, k) => { if (k === 0) shot(); else b2.after(at, shot, { owner: e2 }); });
     },
   };
 }
@@ -1503,9 +1500,9 @@ function kitPipe(ab, e, b, tpl) {
               }
             });
           };
-          for (const echo of echoes) for (let k = 0; k < 3; k++) {
-            if (k === 0) strike(echo); else b2.after(k * PIPE_STRIKE_GAP, () => strike(echo), { owner: e2 });
-          }
+          // 1 + `_additionalTimes` 2 strikes, `_triggerDelta` 0.25 × the cast's scale apart (skillCast `times` / `delta`); a
+          // cut cast ends the rest (until 2026-12-13 they flew on)
+          atMultiHits(b2, e2, s, () => { for (const echo of echoes) strike(echo); }, { atFirst: true });
         });
       },
     },

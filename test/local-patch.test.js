@@ -859,10 +859,12 @@ describe('“帝国的甲胄” barrage and charged triple (docs/rules/sim.md �
     const casts = rec.filter(([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4].id === e.id && x[4].ability === 'Appear');
     assert.equal(casts.length, 1, 'one Appear cast');
     assert.equal(casts[0][1][4].face, h.unit('t_wall').id, 'turned to its target');
-    // Skill_1 (6.033 s, event 1.033 s) plays over the 5 s attack interval; its eight empty shots
+    // Skill_1 (6.033 s, event 1.033 s) plays over the 5 s attack interval; its eight empty shots `_triggerDelta` 0.5333 ×
+    // that scale apart (Multi*Attack.OnWaitForTriggerDelta: `m_animScale` × it; until 2026-12-13 16 ticks whatever the scale)
     const shots = rec.filter(([, x]) => x[0] === 'atk' && x[1] === e.id && x[3] === 'vtskShot').map(([t]) => t - t0);
     assert.equal(shots.length, 8);
-    shots.forEach((t, k) => near(t, 1.033 * 5 / 6.033 + k * STEP, `shot ${k}`));
+    const sc = 5 / 6.033;
+    shots.forEach((t, k) => near(t, (1.033 + k * 0.5333) * sc, `shot ${k}`));
     h.run(40);
     assert.equal(rec.filter(([, x]) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4].ability === 'Appear').length, 1, 'once (`_maxTriggerTime` 1)');
   });

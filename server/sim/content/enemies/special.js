@@ -7,7 +7,7 @@ import { colliderInCircle } from '../../body.js';
 import { periodicDamage, hitFx } from '../../damage.js';
 import {
   stOf, T, elem, hurt, shoot, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, castStrikeAt,
+  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, atMultiHits,
   attachPulses,
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
@@ -30,9 +30,8 @@ import { enemyShot, shotSpeed, enemyCastStand } from '../../ai.js';
 /** 孽罪奇美拉 污染模式 aura (PRTS 天赋 "自身半径1.2范围内的所有单位…每0.5秒受到50真实持续伤害（同类效果取最高）"): radius,
  *  damage period (s). */
 const CHIMERA_AURA_RADIUS = 1.2, CHIMERA_AURA_EVERY = 0.5;
-/** “帝国的甲胄” (prefab enemy_10027_vtsk, projectile_enemy_vtsk_s): the barrage projectile's `_interval`; the empty shots'
- *  `_triggerDelta` (0.5333 s, in steps), the shots (1 + `_additionalTimes` 7); MultiCombat's `_triggerDelta`. */
-const VTSK_BARRAGE_EVERY = 0.5333, VTSK_SHOT_EVERY = 16 * TICK, VTSK_SHOTS = 8, VTSK_TRIPLE_EVERY = 0.1;
+/** “帝国的甲胄” (prefab enemy_10027_vtsk, projectile_enemy_vtsk_s): the barrage projectile's `_interval`. */
+const VTSK_BARRAGE_EVERY = 0.5333;
 
 /** 萨卡兹枯朽前锋 / 辟路前锋 / “灵幛”: the period of their mode checks (공식 클라에서 확인 2026-11-20 — each mode's talent buff
  *  enemy_lrsldr / enemy_lrnazg[switchMode][toOrig] / [toDefault], `triggerInterval` 0.5, the first one a period after its
@@ -494,8 +493,9 @@ const kitFrozenAtk = (ab) => [{ hitOut(c) { if (c.dmg.isAttack && c.target.s.fla
  *   hit on the ally of the highest HP in the 3×3 (`x-4`), `times` hits at most, until its life ends. It is the
  *   projectile's own: neither a cut cast nor the enemy's death stops it (no `_stopWhenSourceInvalid`);
  * - `effect`: the marker buff (the view's, from the 'telegraph');
- * - `attack`: the Skill_1 clip, an empty shot at its attack event and one each `_triggerDelta` after ('atk' vtskShot: the
- *   shot's cast effect and sound) while it casts.
+ * - `attack`: the Skill_1 clip, an empty shot at its attack event and one each `_triggerDelta` × the clip's scale after,
+ *   blackboard `times` in all ('atk' vtskShot: the shot's cast effect and sound) while it casts (skillCast, atMultiHits;
+ *   until 2026-12-13 16 ticks apart whatever the scale).
  * @param {AbSkill | undefined} s @returns {EnemyAbility | null}
  */
 function vtskAppear(s) {
@@ -517,8 +517,7 @@ function vtskAppear(s) {
     const clip = castClip(e, s.cast, s.bb);
     if (clip) {
       e.skillAnimUntil = b.time + clip.len;   // Skill_1 plays once over the whole cast, not castSkill's 0.5 s
-      const first = castStrikeAt(e, clip.rec, s.bb) ?? 0;
-      for (let i = 0; i < VTSK_SHOTS; i++) atCastEvent(b, e, s, () => b._ev(['atk', e.id, lock.id, 'vtskShot']), first + i * VTSK_SHOT_EVERY);
+      atMultiHits(b, e, s, () => b._ev(['atk', e.id, lock.id, 'vtskShot']));
     }
     return { faceTo: lock };
   }, { cond: (b, e, a) => !a.casts });
@@ -527,7 +526,7 @@ function vtskAppear(s) {
 /**
  * “帝国的甲胄” 回忆里的怒守 (`Skills/MultiCombat`, 공식 클라에서 확인): a MultiMeleeAttack of the COMBAT family, cast in place of a
  * blocked attack on its blocker (Enemy.CombatWrapper) — `times` hits of 100 % ATK on that unit from the Skill_2 clip's attack
- * event, `_triggerDelta` apart; its input target is never picked again (no `_refreshInputTargetOnCheckSpell`), so a blocker
+ * event, `_triggerDelta` × the clip's scale apart (atMultiHits; until 2026-12-13 0.1 s whatever the scale); its input target is never picked again (no `_refreshInputTargetOnCheckSpell`), so a blocker
  * gone leaves the rest unstruck, and a cut cast ends them.
  * @param {AbSkill | undefined} s @returns {EnemyAbility | null}
  */
@@ -540,9 +539,7 @@ function vtskTriple(s) {
     atStrike: (b, e) => {
       const t = on;
       const strike = () => { if (t && t.alive && t.deployed) hurt(b, e, t, e.s.atk, 'phys'); };
-      strike();
-      const k = e.mem.ab.casting;
-      for (let i = 1; i < (s.bb.times ?? 1); i++) b.after(i * VTSK_TRIPLE_EVERY - 1e-9, () => { if (e.alive && e.mem.ab.casting === k && e.castLeft > 0) strike(); }, { owner: e });
+      atMultiHits(b, e, s, strike, { atFirst: true });
     },
   });
 }
@@ -651,13 +648,7 @@ function kitMio(ab) {
   const s = ab.sk.PowerAttack, scale = (s && s.bb.atk_scale) ?? 1;
   return [{ dealt(c, b, e) { if (!c.dmg?.tags?.includes(SP_SKILL_HIT)) hurt(b, e, c.target, e.s.atk, 'phys', { isSkill: false }); } },
     ...spSkill(s, blockerOnly, (b, e, units) => {
-      const hit = () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, scale); };
-      hit();
-      const c = s && s.cast, k = e.mem.ab && e.mem.ab.casting, hits = (c && Array.isArray(c.hits)) ? c.hits : [];
-      const clip = (c && c.dur) || 0, sc = c && clip > 0 ? castLength(e, c, /** @type {AbSkill} */ (s).bb) / clip : 1;
-      for (let i = 1; i <= ((c && c.times) ?? 0) && i < hits.length; i++) {
-        b.after((hits[i] - hits[0]) * sc - 1e-9, () => { if (e.alive && k && e.mem.ab.casting === k) hit(); }, { owner: e });
-      }
+      atMultiHits(b, e, /** @type {AbSkill} */ (s), () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, scale); }, { atFirst: true });
     })];
 }
 

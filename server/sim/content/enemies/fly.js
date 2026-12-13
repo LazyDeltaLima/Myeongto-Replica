@@ -5,7 +5,7 @@ import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.j
 import {
   num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren,
   setForm, expose, shoot, mode, remainingRoute,
-  attachShot,
+  attachShot, atMultiHits,
 } from './helpers.js';
 import { enemyShot } from '../../ai.js';
 import { enemyAura, allyAura, selfFear, skill, kitSelfFear, ep } from './archetypes.js';
@@ -112,14 +112,16 @@ function kitBlackCloud(ab, e) {
       if (!(hits > 0)) return;
       e2.mem.ab.ammo = 0;
       // each hit is the skill's official projectile (skills FireWeapon.proj — projectile_enemy_acfort_skill, TRACE 10 tiles/s;
-      // enemies/helpers.js shoot): the damage lands as it arrives (until 2026-10-10 at the cast) — every shot leaves now
-      // [추정: the 多连击's spacing between shots was not read]
-      for (let i = 0; i < hits; i++) {
+      // enemies/helpers.js shoot): the damage lands as it arrives (until 2026-10-10 at the cast). The shots are its Fire
+      // MultiRangedAttack's — the buff enemy_acfort[reset_ammo] sets its blackboard `times` from the SP —, the first at
+      // Skill_2's event, each next `_triggerDelta` 0.3 × the clip's scale later (skillCast `delta`, atMultiHits), a cut cast
+      // ending the rest (until 2026-12-13 all at once)
+      atMultiHits(b, e2, f, () => {
         const t = b.rng.pick(allTargets(b, e2));
-        if (!t) break;
+        if (!t) return;
         b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'fireWeapon' });
         shoot(b, e2, t, f.proj, (tt) => { if (tt && tt.alive) hurt(b, e2, tt, e2.s.atk * num(f.bb.atk_scale, 1), 'phys'); });
-      }
+      }, { times: hits, atFirst: true });
     }, { atStrike: true, cond: (b, e2) => (e2.mem.ab.ammo ?? 0) >= Math.max(1, num(f.sp, 1)) && allTargets(b, e2).length > 0 }),
   ];
 }

@@ -1448,7 +1448,7 @@
       "hooks": [1,39,6000,798,798,3402,5414,2773,11,14,92,91,102,27076,1965,5,17,0,1,104,0,10,0],
       "events": {"atk":1325,"castHit":31,"deploy":22,"die":14,"dmg":3056,"engage":10,"face":33,"fx":993,"heal":406,"skill":183,"spawn":28,"status":301,"swing":829,"voidHit":639},
       "fx": {"anchor":4,"aoe":2,"beam":32,"burst":10,"candle":10,"charge":6,"chargeEnd":6,"dash":12,"downed":1,"ember":2,"enemyShot":30,"enemySkill":17,"enemySkillEnd":7,"explode":1,"healAoe":27,"kitHit":83,"link":591,"overload":4,"palsy":1,"phase":15,"reborn":1,"revive":1,"shieldBreak":11,"splash":102,"stacks":7,"substitute":3,"swap":3,"teleport":4},
-      "snaps": "9dec4256 af47df73 95a5d4d7 68d5a81a a4e38ddd ff87f284 5f61a25e ba5b507f 6d5f127c ad20a593 011b4c0b 26ef8631 78b8fc1a 271b5988 d9e698de cc92ff18 f648cf08 b6bac418 aa4fee27 e9b9c0af"
+      "snaps": "9dec4256 af47df73 95a5d4d7 68d5a81a 48a75627 a9d73020 914bf35a f1f8015b 9021f250 1af5b33f cab7397f c2417be5 5d82c3e6 6794f624 3caaa44a 26467bec fefab404 33462a54 5eb3847b 3a8ba873"
     },
     "hidden-boss_10-pair": {
       "about": "假想敌：管 pair pool 15200000: chess_char_5_19_b chess_char_4_01_b chess_char_5_14_b chess_char_5_17_b chess_char_5_15_b chess_char_5_20_b chess_char_5_21_b chess_char_5_22_b chess_char_5_23_b chess_char_4_02_b | chess_char_4_11_b chess_char_4_04_b chess_char_4_07_b chess_char_4_16_b chess_char_4_09_b chess_char_4_06_b chess_char_4_10_b chess_char_4_12_b chess_char_4_13_b chess_char_4_14_b token_10041_cathy_catsld token_10041_cathy_catsld",

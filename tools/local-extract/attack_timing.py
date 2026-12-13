@@ -97,6 +97,16 @@ def ability(d):
             out[o] = num(v)
     if any(f in d for f in FACE_FLAGS):
         out['face'] = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0)
+    # a MultiMeleeAttack / MultiRangedAttack: its spells after the first (`_additionalTimes` → `times`; a blackboard `times`
+    # replaces it with times − 1 — Multi*Attack.DoSetData), `_triggerDelta` apart (`delta`, × the swing's scale —
+    # Multi*Attack.OnWaitForTriggerDelta waits `m_animScale` × it), or each at the clip's next OnAttack event instead
+    # (`_waitAttackEventForAllAttacks` → `allEv` 1: it waits for that event, up to its cast's length)
+    if isinstance(d.get('_additionalTimes'), (int, float)) and d['_additionalTimes'] > 0:
+        out['times'] = num(d['_additionalTimes'])
+        if isinstance(d.get('_triggerDelta'), (int, float)) and d['_triggerDelta'] > 0:
+            out['delta'] = num(d['_triggerDelta'])
+        if d.get('_waitAttackEventForAllAttacks'):
+            out['allEv'] = 1
     # a heal ability (`Heal` and its subclasses) with `_isCont`: its heal node builds every heal flagged IS_CONTINUOUS
     # (`Heal.NewHealNode` → `ApplyHeal` → `Modifier.NewHeal(isCont)`), and `Entity.OnAppliedModifier` sounds no
     # ON_MODIFIER_HEAL for such a heal (docs/rules/audio.md 「선발 소리 뱅크 커버리지」 지속 치료) — 白面鸮, 医疗探机
@@ -766,15 +776,9 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     # — 1 its target, 0 not at all: 萨卡兹子裔工匠's charge_gunctrl, “自在”'s ShieldBurst); the view turns a channel by it
     if a and 'face' in a:
         rec['face'] = a['face']
-    # a MultiMeleeAttack / MultiRangedAttack: its spells after the first (`_additionalTimes` → `times`), `_triggerDelta` apart
-    # (`delta`, × the cast's scale — MultiRangedAttack.OnWaitForTriggerDelta), or each at the clip's next OnAttack event
-    # instead (`_waitAttackEventForAllAttacks` → `allEv` 1)
-    if a and isinstance(d.get('_additionalTimes'), (int, float)) and d['_additionalTimes'] > 0:
-        rec['times'] = num(d['_additionalTimes'])
-        if isinstance(d.get('_triggerDelta'), (int, float)) and d['_triggerDelta'] > 0:
-            rec['delta'] = num(d['_triggerDelta'])
-        if d.get('_waitAttackEventForAllAttacks'):
-            rec['allEv'] = 1
+    # a MultiMeleeAttack / MultiRangedAttack: `times` / `delta` / `allEv` as the attack's (ability)
+    if a:
+        rec.update({k: a[k] for k in ('times', 'delta', 'allEv') if k in a})
     if '_timeMode' in d:
         rec['time'] = num(d['_timeMode'])
         if rec['time'] == 2:

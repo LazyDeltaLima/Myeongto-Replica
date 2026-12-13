@@ -3126,6 +3126,11 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
     ...abilityFace(timing),
     // (`empty` 1: an EmptyAnimatedAbility — the swing plays its clip and deals nothing, ai.js enemyStrike)
     ...(timing?.empty === 1 ? { empty: 1 } : {}),
+    // a MultiMeleeAttack / MultiRangedAttack, as skillCast's (enemySkillCast): `times` strikes after the first, `delta` s
+    // apart (× the swing's scale), or each at the clip's next OnAttack event (`allEv`, its frames `hits`) — 假想敌：管's
+    // three shots (content/bosses.js pipeCore)
+    ...(timing?.times > 0 ? { times: timing.times, ...(timing.delta > 0 ? { delta: timing.delta } : {}), ...(timing.allEv ? { allEv: 1 } : {}) } : {}),
+    ...(timing?.times > 0 && timing.allEv && hit != null && speed === 1 && Array.isArray(h) && h.length > 1 ? { hits: h.filter(Number.isFinite).map((x) => Math.min(len, Math.max(0, x))) } : {}),
     // a normal attack that is a three-part channel (attack_timing.py `chan`, its ability's name `ab`: “喷射罐”'s Flame) —
     // `chan` { ability, begin, loop, end, down?, up? }, played as the kit's fx 'enemySkill' names that ability
     // (render/units.js onEnemySkill)

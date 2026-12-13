@@ -1494,7 +1494,12 @@ test(`${nm('enemy_9009_acfort')}: grabs ≤ 3 normal flyers within 2.5 × range_
   // 全弹发射 fires as soon as it has ammo: 3 hits of ATK×1.3, each on a random ally of the whole field
   // each hit flies the official projectile (projectile_enemy_acfort_skill, 10 tiles/s): ≤ 0.6 s to the farther wall
   assert.ok(h.runUntil(() => w1.stats.taken + w2.stats.taken > 0, f.cooldown + 1));
-  h.run(0.7);
+  // its Fire MultiRangedAttack: each shot after the first `_triggerDelta` (skillCast `delta` 0.3) × the cast's scale later
+  // (until 2026-12-13 all three at once)
+  approx(w1.stats.taken + w2.stats.taken, e.s.atk * f.bb.atk_scale, 1e-6, 'the shots leave one by one');
+  const fire = e.mem.ab.sk.FireWeapon.cast.subs.find((c) => c.clip);
+  assert.equal(fire.delta, 0.3);
+  h.run(2 * fire.delta + 0.7);
   approx(w1.stats.taken + w2.stats.taken, 3 * e.s.atk * f.bb.atk_scale, 1e-6, 'one hit per ammo');
   assert.equal(e.mem.ab.ammo, 0, 'all SP spent');
   checkInvariants(h.b);
@@ -4483,7 +4488,7 @@ test('“碎铳之簧” 元素护盾 bullet: a bounce takes the first unit in r
   assert.ok(phys[1].to === h.unit('t_wall2'), 't_wall2 (1.41 away, listed first), not t_wall3 (1 away)');
 });
 
-test('“碎铳之簧” 频次护盾 (9020): negates 5 hits, back 25 s after breaking; full SP makes the next attack slot cast ten shots 0.1 s apart (Skill_c; ATK × atk_scale each), no normal hit', () => {
+test('“碎铳之簧” 频次护盾 (9020): negates 5 hits, back 25 s after breaking; full SP makes the next attack slot cast ten shots at Skill_c\'s ten OnAttack frames (`_waitAttackEventForAllAttacks`, × the cast\'s scale — not `_triggerDelta` 0.1; ATK × atk_scale each), no normal hit', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }] });
   h.step();
   const sp = put(h, 'enemy_9020_actrpc', [3, 10], { tag: 'part' });
@@ -4500,13 +4505,17 @@ test('“碎铳之簧” 频次护盾 (9020): negates 5 hits, back 25 s after br
   const hits = hitsBy(h, sp);
   h.runUntil(() => springCasts(sp) >= 1, 60);
   const t0 = h.b.time, cast = h.eventsOf('fx').filter((f) => f[1] === 'enemySkill' && f[4].id === sp.id).at(-1)?.[4];
-  assert.ok(cast && cast.ability === '1' && cast.len > cast.spell + 1.2, 'Skills/1 (Skill_c fitted to the attack time) outlasts its ten shots');
-  h.run(cast.spell + 1.2);   // the first shot at the clip's attack event; 1 tile at 10 tiles/s (projectile_enemy_actrpc), the tenth 0.9 s later
+  // Skills/1's MultiRangedAttack waits for the clip's next OnAttack for every shot after the first (docs/rules/sim.md
+  // 「적 스킬 = 일반 공격 차례」 다중 타격): Skill_c's frames 0.5 s apart × the scale it plays at (its `_timeMode` 0: the attack time)
+  const rec = sp.mem.ab.sk['1'].cast, ev = /** @type {number[]} */ (rec.hits), scale = cast.len / rec.dur;
+  assert.equal(ev.length, 10, 'Skill_c has ten OnAttack frames');
+  assert.ok(cast && cast.ability === '1' && cast.len > cast.spell + (ev[9] - ev[0]) * scale, 'Skills/1 (Skill_c fitted to the attack time) outlasts its ten shots');
+  h.run(cast.spell + (ev[9] - ev[0]) * scale + 0.3);   // the first shot at the clip's attack event; 1 tile at 10 tiles/s (projectile_enemy_actrpc)
   assert.equal(hits.filter((x) => x.atk).length, sk.spCost, 'the skill cast has no normal hit');
   assert.ok(hits.filter((x) => x.tags.includes('springCombo')).every((x) => x.t > t0 + cast.spell - 1e-6), 'no shot before the attack event');
   const combo = hits.filter((x) => x.tags.includes('springCombo'));
   assert.equal(combo.length, 10);
-  for (let k = 1; k < 10; k++) approx(combo[k].t - combo[k - 1].t, 0.1, 0.02);
+  for (let k = 1; k < 10; k++) approx(combo[k].t - combo[k - 1].t, (ev[k] - ev[k - 1]) * scale, 0.04);
   assert.ok(combo.every((x) => x.type === 'phys' && Math.abs(x.amount - sp.s.atk * sk.bb.atk_scale) < 1e-9));
   assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'beam' && f[4].kind === 'springCombo').length, 10);
   approx(w.stats.taken, sk.spCost * sp.s.atk + 10 * sp.s.atk * sk.bb.atk_scale);

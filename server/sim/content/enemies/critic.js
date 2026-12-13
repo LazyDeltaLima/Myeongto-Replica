@@ -7,7 +7,7 @@
 
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
-import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, castLength, castStrikeAt, mode, setForm, targetsNear, byPriority } from './helpers.js';
+import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, mode, setForm, targetsNear, byPriority } from './helpers.js';
 import { unbalancedBleed, skill } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
@@ -36,13 +36,6 @@ import { lifeTurns } from '../../projectiles.js';
  */
 const KRGRG_BLAST_RADIUS = 1.65, KRGRG_BLAST_DELAY = 1.2;
 
-/**
- * The later OnAttack events of 马特奥的近卫's CrossBomb clip (Skill_1 / _Down / _Up: 1.867, 2.033, 2.233 s — data/assets.json
- * `hits`, from its skeleton): its MultiRangedAttack waits for an event for every shot (`_waitAttackEventForAllAttacks`), and
- * the blackboard `times` 2 makes it 2 shots (MultiRangedAttack.DoSetData: additional = times − 1) — the first at the
- * clip's first event (`skillCast.hit`), the second at this one.
- */
-const BDGUAD_SECOND_BOMB = 2.033;
 /**
  * 速射轻弩手 / 速射劲弩手's `Muzzle` and 马特奥的近卫's `Muzzle_1` / `Muzzle_2` at their shots (muzzleAt): the bone in Skill /
  * Skill_Down / Skill_Up at 1.033 s (the same through its three bolts) and in Skill_1 / _Down / _Up at 1.867 · 2.033 s (EN
@@ -199,28 +192,28 @@ function kitLinePusher(ab) {
 /**
  * 速射轻弩手 / 速射劲弩手 (enm_pfb_16). Skills/CrossAttack (SILENCE line; ATTACK family — never begun while blocked): on the
  * nearest ally in its 直击 cross (crossTargets) a MultiRangedAttack of 1 + `_additionalTimes` 2 = 3 bolts (no blackboard
- * `times`), the first at its clip's event (`skillCast.hit`), the others `_triggerDelta` 0.1 s apart; each its official
+ * `times`), the first at its clip's event (`skillCast.hit`), the others `_triggerDelta` 0.1 s × the clip's scale apart
+ * (skillCast `times` / `delta`, atMultiHits; until 2026-12-13 0.1 s whatever the scale); each its official
  * projectile_enemy_gunsho (FIXED_DIRECTION, as 重弩突袭者's: the first ally it touches) for physical ATK × `atk_scale`.
  * They leave from its MUZZLE at the shot's frame (muzzleAt, GUNSHO_MUZZLE; until 2026-11-12 from its centre).
  * @type {AbKit}
  */
 function kitRapidCrossbow(ab) {
-  const s = ab.sk.CrossAttack, n = 3, step = 0.1;
+  const s = ab.sk.CrossAttack;
   if (!s) return [];
   return [skill(s, (b, e) => {
     const t = crossTargets(b, e)[0];
     if (!t) return;
     const aim = { x: t.x, y: t.y };
-    const hit = castStrikeAt(e, s.cast, s.bb) ?? 0;   // the clip's event as the cast plays (a quicker attack time squeezes it)
-    for (let i = 0; i < n; i++) {
-      atCastEvent(b, e, s, () => crossShot(b, e, t, aim, s.proj, (u) => hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys'), undefined, muzzleAt(e, aim, GUNSHO_MUZZLE)), hit + i * step);
-    }
+    // the clip's event as the cast plays (a quicker attack time squeezes it and the gaps)
+    atMultiHits(b, e, s, () => crossShot(b, e, t, aim, s.proj, (u) => hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys'), undefined, muzzleAt(e, aim, GUNSHO_MUZZLE)));
   }, { cond: (b, e) => crossTargets(b, e).length > 0 })];
 }
 
 /**
  * 马特奥的近卫 (enm_pfb_16). Skills/CrossBomb (SILENCE line; ATTACK family, cooldown 10 / 2): on the nearest ally in its 直击
- * cross 2 bombs (blackboard `times`) at its clip's events (BDGUAD_SECOND_BOMB), each projectile_enemy_bdguad (FIXED_DIRECTION,
+ * cross 2 bombs (blackboard `times`: MultiRangedAttack.DoSetData, additional = times − 1) at its clip's first two OnAttack
+ * events (`_waitAttackEventForAllAttacks`: skillCast `hits`, atMultiHits), each projectile_enemy_bdguad (FIXED_DIRECTION,
  * BoomerHitBehaviour: it bursts on the first ally it touches) for physical ATK × `atk_scale` on the allies within
  * `projectile_range` of that spot. Talents/DmgResist: while unblocked (BlockedToggleChecker) physical and arts damage taken
  * × (1 − `DmgResist.damage_resistance`) (damage_resistance[inf]).
@@ -241,17 +234,13 @@ function kitMatteoGuard(ab) {
   }];
   if (s) {
     const r = s.bb.projectile_range ?? 1, scale = s.bb.atk_scale ?? 1;
-    const hit = s.cast && Number.isFinite(s.cast.hit) ? /** @type {number} */ (s.cast.hit) : 0, n = Math.max(1, s.bb.times ?? 1);
     out.push(skill(s, (b, e) => {
       const t = crossTargets(b, e)[0];
       if (!t) return;
       const aim = { x: t.x, y: t.y };
-      // the clip's two events at the scale the cast plays at (castStrikeAt: its first; a quicker attack time squeezes both)
-      const k = s.cast && /** @type {number} */ (s.cast.dur) > 0 ? castLength(e, s.cast, s.bb) / /** @type {number} */ (s.cast.dur) : 1;
-      const first = castStrikeAt(e, s.cast, s.bb) ?? hit * k;
-      const times = [first, first + (BDGUAD_SECOND_BOMB - hit) * k].slice(0, n);
-      times.forEach((at, i) => atCastEvent(b, e, s, () => crossShot(b, e, t, aim, s.proj, (u, spot) => bombBlast(b, e, spot ?? u, r, scale), BOMB_TOUCH,
-        muzzleAt(e, aim, BDGUAD_MUZZLES[i] ?? BDGUAD_MUZZLES[0])), at));
+      // the clip's events at the scale the cast plays at (a quicker attack time squeezes them)
+      atMultiHits(b, e, s, (i) => crossShot(b, e, t, aim, s.proj, (u, spot) => bombBlast(b, e, spot ?? u, r, scale), BOMB_TOUCH,
+        muzzleAt(e, aim, BDGUAD_MUZZLES[i] ?? BDGUAD_MUZZLES[0])));
     }, { cond: (b, e) => crossTargets(b, e).length > 0 }));
   }
   return out;

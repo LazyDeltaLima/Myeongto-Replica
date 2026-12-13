@@ -1523,7 +1523,7 @@
       "hooks": [1,24,4658,360,360,567,449,162,10,12,37,35,0,11728,0,0,9,2,1,7,2,0,0],
       "events": {"atk":579,"deploy":12,"die":10,"dmg":411,"engage":2,"face":36,"fx":121,"heal":61,"layer":2,"leak":2,"skill":72,"spawn":22,"status":124,"swing":357,"tplfx":17,"voidHit":156},
       "fx": {"aoe":46,"beam":4,"charges":9,"devour":3,"enemyShot":3,"enemySkill":2,"garrison":2,"kitHit":12,"parry":4,"shield":1,"stacks":15,"talent":3,"thorns":4,"zone":13},
-      "snaps": "a772b885 0b5ad107 e0dc9b43 488912f5 9f0070eb 513e5336 bc07f91b 60316c8f 144cee6e 3d7f5eca 3cc36938 d5414a3e c612c61b 092a874f 327e20b8 525313bb"
+      "snaps": "a772b885 0b5ad107 ec2c45cc 0f5e735f 93691255 a346e264 190f830d 8915b3a5 237c6c98 b68a06a8 b514f8ce ed7ab9c4 66c608ed 5462ef61 4b89f94a 291e77d9"
     },
     "bond-siracusaShip-low": {
       "about": "叙拉古 low: tier 1 layers 1; chess_char_1_18_a chess_char_4_15_a chess_char_4_19_a chess_char_2_07_a chess_char_2_08_a chess_char_4_17_a chess_char_4_18_a chess_char_4_20_a token_10027_ironmn_pile3 token_10027_ironmn_pile3",

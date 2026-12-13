@@ -60,11 +60,11 @@
     첫 타 1.333초, 여덟째 5.067초. 맞힐 이가 없던 주기는 수명 5.85초 안의 다음 주기가 메운다.
   - 투사체는 시전자와 따로 산다(`_stopWhenSourceInvalid` 없음): 시전이 기절 등으로 끊겨도, 적이 쓰러져도 남은 폭격은 이어진다(쓰러진 뒤는 버프 없는
     공격력). 2026-12-11까지는 적이 죽으면 멈췄다 [가정이었음].
-  - 시전 동작 `Skill_1`(6.033초 클립을 공격 간격 5초에 맞춤)로 그동안 서 있고, 클립의 공격 순간부터 0.5333초마다 빈 탄 8발(피해 없음, 시뮬 'atk' `vtskShot` —
+  - 시전 동작 `Skill_1`(6.033초 클립을 공격 간격 5초에 맞춤)로 그동안 서 있고, 클립의 공격 순간부터 0.5333초 × 클립 배율마다 빈 탄 8발(피해 없음, 시뮬 'atk' `vtskShot` —
     발마다 포구 이펙트·발사음). 시전이 끊기면 빈 탄도 끝난다. 일반 공격 쿨은 시전 시작에 다시 돈다.
   - 적 자체의 등장 대기(프리팹 `_delayToBorn` 1.333초)는 넣지 않았다: 모든 적에 걸리는 엔진 규칙이라 따로 정한다. 넣으면 폭격 전체가 그만큼 늦어진다.
 - 3연타(回忆里的怒守, 스킬 `MultiCombat`, 2026-12-11, 공식 클라에서 확인 — `MultiMeleeAttack.CheckAnotherSpell`·`MeleeAttack.UpdateTargets`): 막혔을 때
-  쿨타임 15초(처음 10초)마다 일반 공격 대신 시전하고, **그 시전이** 클립 `Skill_2`(4.967초)의 공격 순간 3.033초에 막은 유닛을 0.1초 간격으로 `times` 3번 각 공격력
+  쿨타임 15초(처음 10초)마다 일반 공격 대신 시전하고, **그 시전이** 클립 `Skill_2`(4.967초)의 공격 순간 3.033초에 막은 유닛을 0.1초 × 클립 배율 간격으로 `times` 3번 각 공격력
   100% 친다. 대상은 시전 시작에 막던 유닛이고 다시 고르지 않는다(`_refreshInputTargetOnCheckSpell` 없음) — 그 유닛이 없어지면 헛치고, 시전이 끊기면 남은 타격이 없다.
   2026-12-11까지는 시전이 피해 없이 지나가고 다음 일반 공격에 2타가 더 붙었다.
 - 코드: 키트 하나 `server/sim/content/enemies/special.js vtskAppear`·`vtskTriple`(전에는 `content/local-patch.js`가 원본 키트를 대신하는 두 벌). 재발 방지:
@@ -2236,6 +2236,18 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   선택자 없음 → 입력 대상 = 저지자만): 두 번(`_additionalTimes` 1) 공격력 ×1 물리, 둘째는 `_triggerDelta` 0.2초 × 클립 배율 뒤, 시전 동안
   `BuffDuringCasting` `jakill_s_2`(`DEF_PENETRATE` = 스킬의 `def_penetrate`)로 방어력 60 % 무시. 이전: (SP+1)번째 일반 공격이 그 공격의 클립으로 기절만
   주거나(둘째 대상은 피해 없음) 두 번 쳤고, 형태마다 공격 수를 따로 셈. 시험 `enemies_bosses.test.js` 「杰斯顿…: 狱警 —…」·「…: 杀手 —…」(옛 키트로 둘 다 실패를 봄).
+- **다중 타격** (2026-12-13, 공식 클라에서 확인 — `MultiMeleeAttack`·`MultiRangedAttack`의 `DoSetData`·`<OnWaitForTriggerDelta>`): 타격 수 = 1 +
+  `_additionalTimes`, 능력 블랙보드에 `times`가 있으면 그것(추가 = max(0, times − 1); 버프가 그 값을 쓰는 포트브레이커 `uareap_s[assign_addition_cnt]` 3·
+  가상적: 흑운 `enemy_acfort[reset_ammo]`의 SP). 첫 타는 능력이 기다리는 프레임(위 「효과가 나는 때」), 다음 타는 `_waitAttackEventForAllAttacks`면 클립의
+  다음 `OnAttack`(`WaitWhileForFixedSeconds(CheckNotReceivedNext, m_cachedDuration)` — 프레임 × 시전 배율), 아니면 앞 타에서 `_triggerDelta`(블랙보드
+  `hit_interval`이 먼저) × `m_animScale`(= 시전 길이 ÷ 클립) 뒤. 자료: 스킬은 `skillCast`, 일반 공격은 `attackAnim`의 `times`·`delta`·`allEv`·`hits`
+  (`tools/local-extract/attack_timing.py ability`). 키트는 손 상수 없이 `content/enemies/helpers.js multiHitsAt`·`atMultiHits`(일반 공격은 `multiHitTimes`)로
+  잰다 — 시전이 끊기면 남은 타는 없다. 바뀐 것: '총을 부수는 리드' `enemy_9020_actrpc` 十连击 열 발이 0.1초가 아니라 `Skill_c`의 `OnAttack`(0.5초 × 배율,
+  공격 시간 4.5초면 약 0.32초) 간격, 가상적: 흑운 `FireWeapon`이 한꺼번에가 아니라 0.3초 × 배율 간격, 속사 석궁병 `enemy_1403_gunsho`·`_2`
+  `CrossAttack`·'제국의 갑옷' `enemy_10027_vtsk` `MultiCombat`·`Appear` 빈 사격·가상적: 관 `enemy_9021_acduml` 일반 공격·`1`의 간격이 배율을 따름(전에는
+  배율 없이 0.1·0.1·16틱·0.25초), 十连击·관의 `1`·흑운도 끊긴 시전의 남은 타를 버림. 포트브레이커·마테오의 근위병·미오·제셀톤 윌리엄스는 값이 같음.
+  시험 `enemies_bosses.test.js` 「“碎铳之簧” 频次护盾 (9020): negates 5 hits…」·「…假想敌：黑云: grabs…」, `test/sim/boss-patterns-real.test.js`
+  「real boss_9 field…」(셋 다 옛 키트로 실패를 봄). 재발 방지: 원인 제거 — 키트가 `skillCast`·`attackAnim`의 다중 타격 필드를 `multiHitTimes` 하나로 읽음.
 - **옛 동작**: 스킬은 쿨이 차면 바로, 일반 공격과 따로(즉시) 나갔다. 테스트 `test/content/enemy-skill-attack-slot.test.js`, 고친 것:
   `hidden-gun-pursuit.test.js`(【末日布道】 = 준비 뒤 다음 공격 차례), `boss-patterns-real.test.js`(铳 휘두름 간격은 스킬이 끼지 않은 쌍),
   `feedback5-cb4-pins.test.js` item 52(공격 + 스킬 시전 = 공격 차례 수), `enemies_bosses.test.js`의 발동 시각.
@@ -2310,13 +2322,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   - 늦출 수 있는 탄(2026-11-07, 공식 클라에서 확인): `Projectile._InitOuterAdjustableSettings`는 이동이 허락해야 하고(`get_movementAdjustable`: 추적·직진 `AdvancedMovement`와 포물선 `ParacurveMovement`는 참, 작살 `HarpoonMovement`와 부착 `AttachToTarget`은 거짓, 이동이 없으면 거짓), 그다음 `_movementAdjustableStatus`가 AUTOMATIC이면 본체 이펙트(`_mainEffect`)가 있어야 한다. `_eliminatableStatus` AUTOMATIC은 그 값을 따른다. 적 투사체 83개 중 25개가 늦출 수도 지울 수도 없다(`tools/local-extract/enemy_projectiles.py` `adjust`·`elim`): 부착 11개, 작살 6개, 이동 없는 2개, 본체 이펙트 없는 6개(`projectile_enemy_stmgun`·`projectile_enemy_nhtank_polluted`·`projectile_enemy_vtsk`·`projectile_enemy_acstmk`·`projectile_enemy_wintun_range`·`projectile_enemy_smdeer`). 공격·스킬 탄은 이 값을 `addProjectile` `fixed`·`noWipe`로 넘긴다. 시험 `op_logos.test.js`.
 - **콘텐츠 스킬 투사체 2차** (`enemies/helpers.js shoot(b, from, t, shot, onHit)`: 위와 같은 비행 시간으로 `addProjectile`, 날지 않는 shot은 즉시; fx
   `enemyShot` { id, from?, tgt, key, move, speed, t }를 냄 — `kinds.js` 'none'): 데이터 `skills[i].proj`대로, 효과는 투사체가 닿을 때(이전: 시전 순간).
-  - 假想敌：黑云 FireWeapon(`projectile_enemy_acfort_skill` 10): 연타마다 한 발, 닿을 때 피해. [추정] 연타 사이 간격은 안 읽음 — 모두 시전 때 출발.
+  - 假想敌：黑云 FireWeapon(`projectile_enemy_acfort_skill` 10): 연타마다 한 발, 닿을 때 피해. 연타 사이는 `Fire`의 `_triggerDelta` 0.3초 × 클립 배율
+    (「적 스킬 = 일반 공격 차례」 다중 타격; 2026-12-13 전에는 간격을 읽지 않아 모두 시전 때 출발).
   - 凋零骑士 TripleAttack(`projectile_enemy_dekght_s` 10): 화살이 닿은 대상의 칸에 표시, `interval` 뒤 십자 폭발. [추정] 지연은 착지부터 셈(`dekght_2[aoe]` 버프가
     맞은 대상에 붙는다고 봄).
   - 陷落雪祀 ChainBuff(`projectile_enemy_smsha_s` 15): 적마다 닿을 때 버프, 다음 도약은 거기서 그때 고름. [추정] 도약도 같은 투사체·속도.
   - 杰斯顿·威廉姆斯 IronSandStorm(`projectile_enemy_jakill_s1` 10): 대상마다 한 발, 닿을 때 기절과 공격력 ×1 마법 피해(2026-12-13부터 스킬 시전 — 「적 스킬 = 일반 공격 차례」 공격으로 차는 SP 스킬).
   - “碎铳之簧” `1`: 元素护盾 탄(`projectile_enemy_actrpb` 15, 튕김은 `_speedAfterFirstReach` 6)은 닿을 때 피해·침식, 튕김은 맞은 대상에서 출발;
-    频次护盾 十连击(`projectile_enemy_actrpc` 10)은 0.1 s 간격 열 발(아래 「“碎铳之簧”…」).
+    频次护盾 十连击(`projectile_enemy_actrpc` 10)은 `Skill_c`의 `OnAttack`마다 열 발(아래 「“碎铳之簧”…」).
   - 假想敌：管 `1`(`projectile_enemy_acduml` 10): 0.25 s 간격 세 발이 余音에 닿을 때 폭발·余音 피격. 假想敌：弦 `1`(`projectile_enemy_acdumm` 10): 金 余音에
     닿을 때 폭발·暗 전환. 둘의 일반 공격도 공식 `proj`(같은 키, 10)로 날아 닿을 때 폭발(아래 「假想敌：管·弦 일반 공격…」).
 - **'dmg' 이벤트 6번째 = 공격자 unit id** (`server/sim/damage.js attackerId`): 일반 공격, 키트가 `battle.dealDamage`로 넣는 스킬 피해('atk' 없음 — 키트
@@ -3034,7 +3047,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **전달 몫도 공유 풀·限伤을 거친다** (2026-10-17 확인, 지금과 같음): 전달 노드 `FixedValueDamage`의 `_skipModifierEvent`는 `SKIP_MODIFIER_EVENT`를 세우지만
   `Entity.ApplyModifier`의 건너뜀 경로도 게임 모드 훅(`IGameMode` → 오토체스 보스 풀·限伤)을 지난다. 전달 몫은 PURE라 총의
   【未尽的告解】 감쇠를 받지 않는다 — 리드를 치면 총이 감쇠 없이 깎이는 것은 공식과 같다.
-- **频次护盾 十连击**: `Skills/1` `_additionalTimes` 9·`_triggerDelta` 0.1 → 0.1 s 간격 열 발, 발마다 ATK × `atk_scale` 0.5 물리. 대상은 첫 발의 대상으로
+- **频次护盾 十连击**: `Skills/1` `_additionalTimes` 9·`_waitAttackEventForAllAttacks` → `Skill_c`의 `OnAttack` 열 개(0.5 s × 시전 배율 간격, `_triggerDelta` 0.1은
+  안 씀 — 「적 스킬 = 일반 공격 차례」 다중 타격; 2026-12-13 전에는 0.1 s 간격) 열 발, 발마다 ATK × `atk_scale` 0.5 물리. 대상은 첫 발의 대상으로
   고정(`_selectTargetSource` INPUT_TARGET·`_selectTargetTiming` AT_BEGINING·`_interuptIfTargetDead` 0, `MultiRangedAttack.UpdateTargets`) — 도중에
   죽으면 남은 발은 버려진다(2026-10-15, 옛 [ASSUMED]: 다시 고름). 테스트 「“碎铳之簧” 频次护盾 十连击…」.
 - **피해 전달**: `actrp*_passive`가 받은 피해(`hp_lose`)를 `BossSelector`(enemy_9017_achunt + `achunt_mark`, HATRED_DES, 최대 1)로 넘긴다(`actrpa_hp_trans`,

@@ -199,7 +199,8 @@ test('“帝国的甲胄” (real kit): Appear\'s enemy_vtsk_skill_01_trail_01 (
   const at = (n, lo, hi) => spawns.filter((p) => p.names.includes(n) && p.t >= lo && p.t < hi).map((p) => p.t);
   const trail = at(TRAIL, 0, 5), hit = at(HIT, 0, 5.5), step = 16 / 30;
   assert.equal(trail.length, 8, `the trail per shot (${trail.map((t) => t.toFixed(2))})`);
-  trail.forEach((t, k) => assert.ok(Math.abs(t - (1.033 * 5 / 6.033 + k * step)) < 0.06, `shot ${k} at ${t.toFixed(3)}`));
+  // (the shots `_triggerDelta` 0.5333 × the cast's scale apart — Multi*Attack.OnWaitForTriggerDelta, docs/rules/sim.md 다중 타격)
+  trail.forEach((t, k) => assert.ok(Math.abs(t - (1.033 + k * 0.5333) * 5 / 6.033) < 0.06, `shot ${k} at ${t.toFixed(3)}`));
   assert.equal(hit.length, 8, `the hit effect per barrage hit (${hit.map((t) => t.toFixed(2))})`);
   hit.forEach((t, k) => assert.ok(Math.abs(t - (0.8 + (k + 1) * step)) < 0.06, `hit ${k} at ${t.toFixed(3)}`));
   assert.equal(at('enemy_vtsk_skill_01_marker_01', 0, 5).length, 1, 'one marker');

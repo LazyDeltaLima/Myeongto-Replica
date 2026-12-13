@@ -760,6 +760,61 @@ export function atCastEvent(b, e, s, fn, at = null) {
 }
 
 /**
+ * When the hits of a MultiMeleeAttack / MultiRangedAttack come, s from the start of its swing or cast (docs/rules/sim.md
+ * 「적 스킬 = 일반 공격 차례」 다중 타격; 공식 클라에서 확인): 1 + `_additionalTimes` (`rec.times`) hits, or the blackboard's
+ * `times` when it has one (Multi*Attack.DoSetData: additional = max(0, times − 1); a buff that sets it, 破城者's, passes
+ * `times`). The first comes at `first` (the frame its ability waits for — castStrikeAt); each next one, with
+ * `_waitAttackEventForAllAttacks` (`allEv`), at the clip's next OnAttack frame (`hits`) × the scale the clip plays at — the
+ * ability waits for that event (`WaitWhileForFixedSeconds(CheckNotReceivedNext, m_cachedDuration)`), up to its whole length
+ * past the last frame —, else `_triggerDelta` (`delta`, a blackboard `hit_interval` first) × that scale after the one
+ * before (`WaitForFixedSeconds(m_animScale × m_triggerDelta)`).
+ * @param {AbCastRec | null | undefined} rec the record with the clip (castClip's `rec`; an attack's `attackAnim`)
+ * @param {number} first @param {number} len the length the clip plays to @param {Record<string, number> | null | undefined} bb
+ * @param {number | null} [times] @returns {number[]}
+ */
+export function multiHitTimes(rec, first, len, bb, times = null) {
+  const n = times != null ? Math.max(1, Math.trunc(times)) : bb && bb.times != null ? Math.max(1, Math.trunc(bb.times))
+    : 1 + Math.max(0, (rec && rec.times) || 0);
+  const k = rec && rec.dur != null && rec.dur > 0 && len > 0 ? len / rec.dur : 1;
+  const ev = rec && rec.allEv && Array.isArray(rec.hits) ? rec.hits : null;
+  const delta = (bb && bb.hit_interval != null ? bb.hit_interval : rec && rec.delta) || 0;
+  const out = [first];
+  for (let i = 1; i < n; i++) out.push(ev ? (i < ev.length ? first + (ev[i] - ev[0]) * k : out[i - 1] + len) : out[i - 1] + delta * k);
+  return out;
+}
+
+/**
+ * The hits of skill `s`'s MultiMeleeAttack / MultiRangedAttack (multiHitTimes), s from its cast's start: the record that
+ * plays the clip (castClip — a sequence's child after the others, a parallel group's child) times the later ones.
+ * @param {Unit} e @param {AbSkill} s @param {number | null} [times] @returns {number[]}
+ */
+export function multiHitsAt(e, s, times = null) {
+  const cl = castClip(e, s.cast, s.bb);
+  // (a parallel group has no frame of its own: its clip's child's, from that child's start)
+  const first = castStrikeAt(e, s.cast, s.bb) ?? (cl ? cl.at + (castStrikeAt(e, cl.rec, s.bb) ?? 0) : 0);
+  return multiHitTimes(cl ? cl.rec : s.cast, first, cl ? cl.len : castLength(e, s.cast, s.bb), s.bb, times);
+}
+
+/**
+ * Runs `fn(i)` at each hit i of skill `s`'s multi-hit ability (multiHitsAt) while the cast runs — a cut cast, the enemy
+ * gone or another cast begun ends the rest. Called as the cast starts (`fire`: each at its time, atCastEvent), or with
+ * `atFirst` from the first hit's frame (an `atStrike` / atSpell part: hit 0 at once, the others that much later).
+ * @param {Battle} b @param {Unit} e @param {AbSkill} s @param {(i: number) => void} fn
+ * @param {{ times?: number | null, atFirst?: boolean }} [opts]
+ */
+export function atMultiHits(b, e, s, fn, { times = null, atFirst = false } = {}) {
+  const at = multiHitsAt(e, s, times);
+  if (!atFirst) { at.forEach((t, i) => atCastEvent(b, e, s, () => fn(i), t)); return; }
+  // (still this cast: a cut clears `ab.casting` (content/enemies.js onSkillCut); a cast a kit's own attack loop plays
+  // (ownAttackTurn) has no `castLeft` — its time is `until`; a skill cast on its own cooldown, no attack-slot cast, is cut
+  // only by the enemy's death, as castSkill's `atStrike`)
+  const k = e.mem.ab && e.mem.ab.casting;
+  const on = () => e.alive && (!k || (e.mem.ab.casting === k && b.time <= k.until + 1e-6));
+  fn(0);
+  for (let i = 1; i < at.length; i++) b.after(at[i] - at[0] - 1e-9, () => { if (on()) fn(i); }, { owner: e });
+}
+
+/**
  * Enemy `e` switches to its prefab's mode `name` (null / the first mode's name = the first): the client's `SwitchMode` —
  * its new mode's attack abilities attach ready and the swing running is gone; a skill cast running is cut unless `fsm` is
  * false (the node's `_restartFSM` off) (ai.js enemyMode; docs/rules/sim.md 「일반 공격 타이밍」 「적의 모드 전환」). A kit

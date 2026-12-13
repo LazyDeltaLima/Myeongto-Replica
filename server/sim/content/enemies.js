@@ -137,7 +137,7 @@ export {
   remainingRoute, stayRoute, spawnChildren, stepToward, setHits, hitCount, isHitCount, setForm, lpLoss, expose,
   expectedFinal, absorbArts,
   // a skill's cast length and the frame of its effect (kept beside atCastEvent, which the kits time their parts with)
-  castLength, castStrikeAt, castView,
+  castLength, castStrikeAt, castView, multiHitTimes, multiHitsAt, atMultiHits,
 } from './enemies/helpers.js';
 export { TRANSLATOR_CHANGE } from './enemies/leaders.js';
 export { BOMBD_RELEASE, BOMBD_POST_DELAY } from './enemies/fly.js';

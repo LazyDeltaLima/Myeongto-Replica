@@ -9,7 +9,7 @@ import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
 import { attachTurns } from '../../projectiles.js';
 import { canTargetAlly } from '../../targeting.js';
 import { interruptEnemyCast } from '../../ai.js';
-import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, castStrikeAt, canCast, mode, setForm, attachShot } from './helpers.js';
+import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, atMultiHits, canCast, mode, setForm, attachShot } from './helpers.js';
 import { skill } from './archetypes.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -30,9 +30,9 @@ import { skill } from './archetypes.js';
 const NSCOLA_LOSS_EVERY = 0.1;
 /** 遮天面包机's bomb flight, s: projectile_enemy_nsbomb AdvancedMovement `_onlyReachedInTime` 0.5 (`_forceReachedWhenTimeup`). */
 const NSBOMB_FALL = 0.5;
-/** 破城者's volley: MultiRangedAttack `_triggerDelta` (s between its shots) and its shot count without a 指挥官's order
- *  (uareap_s[assign_addition_cnt]: blackboard `times` 3; 6 with enemy_uacomd_extra_power, which no 规程 enemy gives). */
-const UAREAP_SHOT_EVERY = 0.2, UAREAP_SHOTS = 3;
+/** 破城者's shot count without a 指挥官's order: the buff uareap_s[assign_addition_cnt] sets its MainMultiRangedAttack's
+ *  blackboard `times` to 3 (6 with enemy_uacomd_extra_power, which no 规程 enemy gives) — a buff template value. */
+const UAREAP_SHOTS = 3;
 /** 破城者's missile: projectile_enemy_uareap_skill — AttachToTarget `_delayToStart` 0.6 s, then its CircleRange 1.1. */
 const UAREAP_MISSILE_RADIUS = 1.1;
 /** 暴走食人花's bite reach (its Attack's ParallelGroupSelector: CircleRange 1.0 — no range in its data to scale it). */
@@ -147,7 +147,8 @@ function kitMpbarr(ab) {
  * - its normal attack is a single missile (projectile_enemy_uareap, no area) — the engine's;
  * - Skills/SkyProjectile (cooldown 10 s, the first 5 s in; SelectorTrigger: a ground ally in its range): a sequence of
  *   uareap_s[assign_addition_cnt] (blackboard `times` UAREAP_SHOTS) and the F_Skill clip, a MultiRangedAttack whose shots
- *   — the first at the clip's event, the next UAREAP_SHOT_EVERY apart — each take a ground ally in range not hit yet this
+ *   — the first at the clip's event, the next its `_triggerDelta` (skillCast `delta`) × the clip's scale apart
+ *   (atMultiHits) — each take a ground ally in range not hit yet this
  *   cast (AdvancedSelectorWithExCludeWhenSucceeded: the ones a shot succeeded on are filtered out, cleared at the cast's
  *   start). Each missile (projectile_enemy_uareap_skill, AttachToTarget, `_delayToStart` 0.6 s) reaches its target in the turn after that delay and hits every ground ally
  *   within UAREAP_MISSILE_RADIUS for ATK × `atk_scale` (0.7) physical, camouflage ignored. With fewer allies in range
@@ -177,16 +178,13 @@ function kitUareap(ab) {
     const hit = new Set();
     const atk = e.s.atk * scale;
     // the first shot at the sequence's spell: its ActiveBuffAbility's two fixed updates, then F_Skill's event (castStrikeAt)
-    const first = castStrikeAt(e, s.cast, s.bb) ?? 0;
-    for (let i = 0; i < UAREAP_SHOTS; i++) {
-      atCastEvent(b, e, s, () => {
-        const t = byPriority(e, inRange(b, e).filter((u) => !hit.has(u)))[0];
-        if (!t) return;
-        hit.add(t);
-        b._ev(['atk', e.id, t.id, 'uareapMissile']);
-        land(b, e, t, atk);
-      }, first + i * UAREAP_SHOT_EVERY);
-    }
+    atMultiHits(b, e, s, () => {
+      const t = byPriority(e, inRange(b, e).filter((u) => !hit.has(u)))[0];
+      if (!t) return;
+      hit.add(t);
+      b._ev(['atk', e.id, t.id, 'uareapMissile']);
+      land(b, e, t, atk);
+    }, { times: UAREAP_SHOTS });
     // the unit its F_Skill turns to as the cast starts (`_faceToTarget`: the ability's target, the one its first shot would
     // take now) — no cast-target effects: each missile picks its own at its shot
     const f = byPriority(e, inRange(b, e))[0];
