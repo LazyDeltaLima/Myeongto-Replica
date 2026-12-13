@@ -24,7 +24,6 @@ import { ENEMY_RECORD } from '../items/shared.js';
 /** @import { AttackProfile } from '../../ai.js' */
 /** @import { AbState, AbSkill, AbList, AbFn, AbKit, EnemyAbility, EnemyKit, DamageRec } from '../enemies.js' */
 /** @import { BuffTick } from './helpers.js' */
-/** @import { DamagedEv } from '../support/index.js' */
 /** @import { BuffRec } from '../bonds/shared.js' */
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -703,19 +702,6 @@ function segDist(px, py, ax, ay, bx, by) {
   return hypot(px - (ax + t * dx), py - (ay + t * dy));
 }
 
-/**
- * A second normal hit on the same target ("二连击"): same damage type, no further on-hit procs.
- * @param {(b: Battle, e: Unit, a: EnemyAbility) => boolean} [on] whether this hit gets its second one
- * @param {((c: DamagedEv, b: Battle, e: Unit) => Record<string, unknown>) | null} [extra] more damage options for the second hit
- * @returns {EnemyAbility}
- */
-const doubleHit = (on = () => true, extra = null) => ({
-  dealt(c, b, e, a) {
-    if (!on(b, e, a) || !c.target.alive) return;
-    b.dealDamage(e, c.target, { amount: e.s.atk, type: /** @type {DamageRec} */ (c.dmg).type, canDodge: true, tags: ['enemyAbility', 'secondHit'], ...(extra ? extra(c, b, e) : {}) });
-  },
-});
-
 /** 巨大的丑东西 · melee ×rage; KO ⇒ self-destruct (big stun) and the 大祭司 pilot ejects: no attack, unblockable, own DEF/RES,
  *  faster, loses bird_run.damage true HP per second. (巨蕈/木桩 tiles and its ranged splash attack have no counterpart here:
  *  its data radius is 0.)
@@ -849,7 +835,7 @@ function uniqueBuff(key, fxTag, pick) {
 }
 
 /** “自在” · 【纬地经天】 arts cross on the nearest unit (form 2: + the farthest); 【破桎而出】 barrier — unbroken after its
- *  duration ⇒ ATK×atk_scale arts around; KO ⇒ second form (ATK up, double hits, stronger 破桎而出). 晦明 attributes n/a.
+ *  duration ⇒ ATK×atk_scale arts around; KO ⇒ second form (ATK up, a two-shot attack — the engine's, ai.js enemyStrike —, stronger 破桎而出). 晦明 attributes n/a.
  * @type {AbKit} */
 function kitXi(ab) {
   const cross = ab.sk.CrossAttack, sb = ab.sk.ShieldBurst, sb2 = ab.sk.ShieldBurstReborn;
@@ -938,7 +924,9 @@ function kitXi(ab) {
     tick(b, e) { for (const m of marks) m.tick(b, e); },
     death(c, b) { for (const m of marks) m.stop(b); },
   };
-  return [re, s1, s2, k1, k2, track, doubleHit(() => P.form2),                   // 普通攻击进行两次
+  // 普通攻击进行两次: the second form's attack is a DuoRangedAttack (data/enemies.json `attackAnim.modes.Reborn.duo`) — up to
+  // two targets, one target shot twice at once; the engine strikes it (server/sim/ai.js enemyStrike)
+  return [re, s1, s2, k1, k2, track,
     // the targets are taken as the cast begins (the RangedAttack's `_selectTargetTiming` 0 — UpdateTargets in CastToTarget) and
     // the bolts leave at the spell: at each while it is alive on the field, else at its spot then
     // (`_emitToInputPosWhenTargetIsInvalid`); until 2026-11-20 taken again at the spell

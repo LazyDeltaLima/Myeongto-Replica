@@ -188,8 +188,27 @@ class Abilities(dict):
         self.by_pid = {}
 
 
-def under(tree, base, links=False):
-    """Abilities of the animated abilities below GameObject `base` (`links`: with link_fields)."""
+def duo_fields(d, tree, where):
+    """`duo` of a DuoRangedAttack (`_duoProjectileKey` set) among the MonoBehaviours `tree`: {n: its selector's target count
+    (`_maxNum` with `_limitTargetNum`, 0 = no limit), last?: 1}, {} for any other ability. Its spell casts on each target, the
+    odd-numbered ones with its second projectile (`_duoProjectileKey` from `_duoMountPointType`: DuoRangedAttack.
+    CreateProjectile on `m_targetCount` odd), and with `_lastTargetDuoAttack` a spell that found one target casts on it once
+    more, with that second projectile (DuoRangedAttack.DoCastOnTargets: two shots at once, server/sim/ai.js enemyStrike).
+    Stops on what the sim does not read: `_multiProjectilePerTarget` (more shots per target), a selector it cannot find."""
+    if not (isinstance(d.get('_duoProjectileKey'), str) and d['_duoProjectileKey']):
+        return {}
+    if (d.get('_multiProjectilePerTarget') or 0) > 0:
+        sys.exit(f'{where}: a DuoRangedAttack with _multiProjectilePerTarget {d["_multiProjectilePerTarget"]}: not read (ai.js enemyStrike)')
+    sel = (d.get('_selector') or {}).get('m_PathID')
+    sd = next((x for _, x, pid in tree if sel and pid == sel), None)
+    if sd is None or '_maxNum' not in sd:
+        sys.exit(f'{where}: a DuoRangedAttack whose selector is not found (_selector {sel}): its target count is unknown')
+    n = int(sd['_maxNum']) if sd.get('_limitTargetNum') == 1 else 0
+    return {'duo': {'n': n, **({'last': 1} if d.get('_lastTargetDuoAttack') else {})}}
+
+
+def under(tree, base, links=False, duo=False):
+    """Abilities of the animated abilities below GameObject `base` (`links`: with link_fields; `duo`: with duo_fields)."""
     out, three, turns, recs = Abilities(), {}, {}, []
     for gp, d, pid in tree:
         if not gp.startswith(base + '/'):
@@ -200,6 +219,8 @@ def under(tree, base, links=False):
             a['_esc'] = d.get('_escapeTime')
             if links:
                 a.update(link_fields(d, [x for g, x, _ in tree if g == gp]))
+            if duo:
+                a.update(duo_fields(d, tree, gp))
             out.setdefault(rel, a)
             out.by_pid[pid] = a
             recs.append((rel, a))
@@ -630,7 +651,7 @@ def enemy_entries(path, wanted):
             # no `_modes` list: the first GameObject holding a Body (enemy_1001_bigbo/Default/Body/Combat)
             bodies = sorted({gp.rsplit('/Body/', 1)[0] for gp, _, _ in sub if '/Body/' in gp})
             base = bodies[0] if bodies else root
-        e = enemy_mode_abilities(under(sub, base), mode_renamer(sub, base), mode_channels(sub, base), mode_pointers(sub, base))
+        e = enemy_mode_abilities(under(sub, base, duo=True), mode_renamer(sub, base), mode_channels(sub, base), mode_pointers(sub, base))
         empty = empty_attack(sub, base)
         if empty:
             e['emptyAttack'] = empty
@@ -639,7 +660,7 @@ def enemy_entries(path, wanted):
         # abilities as the first mode's, {} = none}
         if modes and len(modes) > 1:
             e['mode0'] = modes[0].split('/')[-1] if modes[0] else '?'
-            e['modes'] = {p.split('/')[-1]: enemy_mode_abilities(under(sub, p), mode_renamer(sub, p), mode_channels(sub, p), mode_pointers(sub, p)) for p in modes[1:] if p}
+            e['modes'] = {p.split('/')[-1]: enemy_mode_abilities(under(sub, p, duo=True), mode_renamer(sub, p), mode_channels(sub, p), mode_pointers(sub, p)) for p in modes[1:] if p}
         sk = enemy_skills(sub, modes, anim_table(sub, root))
         if sk:
             e['skills'] = sk

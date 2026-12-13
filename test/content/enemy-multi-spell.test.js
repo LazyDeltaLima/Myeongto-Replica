@@ -72,3 +72,50 @@ test('every enemy normal attack with `times` spells 1 + times times on its targe
   }
   assert.ok(ran >= 4, `the sweep ran (${ran} of ${all.length} records)`);
 });
+
+// A DuoRangedAttack (`duo`: tools/local-extract/attack_timing.py duo_fields) casts on up to `n` targets in one spell, and with
+// `last` a spell that found one target casts on it once more at once — “自在”'s second form 「普通攻击进行两次」, until
+// 2026-12-13 a kit's non-attack second hit (docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 다중 타격 DuoRangedAttack).
+/** [season, enemy id, mode name or null, record] for every record (or its `combat`) with `duo`. */
+function duoCases() {
+  const out = [];
+  for (const [season, E] of SEASONS) {
+    for (const [id, d] of Object.entries(E)) {
+      const a = d.attackAnim;
+      if (!a) continue;
+      for (const [m, r] of [[null, a], ...Object.entries(a.modes || {})]) if (r && (r.duo || r.combat?.duo)) out.push([season, id, m, r.duo || r.combat.duo]);
+    }
+  }
+  return out;
+}
+
+test('every enemy DuoRangedAttack strikes up to `n` targets in one spell, and one target twice at once when `last`', () => {
+  const all = duoCases();
+  let ran = 0;
+  for (const [season, id, m, duo] of all) {
+    for (const walls of [1, 2]) {
+      const units = [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall', row: 9, col: 6 }].slice(0, walls);
+      const h = makeBattle({
+        content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, season: season ?? undefined,
+        defs: { chess: { t_wall: WALL } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) }, units,
+      });
+      h.step();
+      const e = h.spawn(id, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
+      for (const a of e.mem.ab?.list ?? []) if ('left' in a) a.cond = () => false;
+      if (m != null) enemyMode(h.b, e, m);
+      const hits = [];
+      h.b.on('damaged', (c) => { if (c.source === e && c.dmg?.isAttack && !(c.dmg.tags || []).length) hits.push([h.b.time, c.target]); });
+      h.runUntil(() => e.stats.attacks >= 1, 30);
+      h.run(1.5);   // (its shots land)
+      const first = hits.filter(([t]) => t - hits[0][0] < e.s.interval - 0.1);
+      const where = `${season ?? 'base'} ${id}${m ? ` mode ${m}` : ''}, ${walls} target(s)`;
+      const want = walls === 1 ? (duo.last ? 2 : 1) : Math.min(2, duo.n || 2);
+      assert.equal(first.length, want, `${where}: ${want} hits of its first attack (ai.js enemyStrike duoOf; docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 다중 타격)`);
+      if (walls === 2) assert.equal(new Set(first.map(([, t]) => t)).size, want, `${where}: one hit on each target`);
+      // (one target: both shots leave at the one spell and fly alike; two targets at other distances land apart)
+      if (walls === 1) assert.ok(first.every(([t]) => Math.abs(t - first[0][0]) <= TICK + 1e-6), `${where}: its shots in one spell`);
+      ran++;
+    }
+  }
+  assert.ok(all.some(([, id, m, d]) => id === 'enemy_1517_xi' && m === 'Reborn' && d.last === 1) && ran >= 4, `the sweep ran (${ran} of ${all.length * 2})`);
+});

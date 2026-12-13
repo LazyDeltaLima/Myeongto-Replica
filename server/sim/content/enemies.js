@@ -727,6 +727,7 @@ export const STATS_ONLY = Object.freeze({
   enemy_9012_acloon: '炎佑 is a bond summon (bonds.js)', enemy_9024_acsgnt: '“不眠雪山” is a bond summon (bonds/giant.js)',
   enemy_10040_cnvbln: '狂欢时刻 absent', enemy_10043_sailor: 'no rope bridge on a battle field; its speed-up as the 盐坨子炮 drops it is devices.js fireCannon',
   enemy_10073_mpcar: 'plain', enemy_10124_uashld_2: 'taunt is data; 矿工游击队 absent',
+  enemy_10018_sgrobh: 'its two targets are its DuoRangedAttack (data `attackAnim…duo`, ai.js enemyTargets); its gem-tile Global mode needs an event system absent here',
   // 规程's update of 2026-12-02: two new escorts with no talent and no skill in their records (乌萨斯突击者队长's block weight
   // 2 is its prefab's `_blockVolume`, data `blockVolume`)
   enemy_1111_ucommd_2: 'plain (no talent or skill in its record)', enemy_1401_pogpro_2: 'plain (no talent or skill in its record)',

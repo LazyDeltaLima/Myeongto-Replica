@@ -680,24 +680,24 @@
       "total": 78,
       "unspawned": 0,
       "bossHpLeft": null,
-      "rngDraws": 369,
+      "rngDraws": 362,
       "errors": {"count":0,"kinds":[]},
       "players": {
-        "p1": {"killed":78,"total":78,"perfect":false,"leaks":4,"leaksUncounted":0,"coins":10,"dmg":685511,"bossDmg":0,"heal":15522,"deaths":7,"layerGains":{"visiShip":12}}
+        "p1": {"killed":78,"total":78,"perfect":false,"leaks":4,"leaksUncounted":0,"coins":10,"dmg":685127,"bossDmg":0,"heal":16728,"deaths":7,"layerGains":{"visiShip":12}}
       },
       "units": [
-        ["p1",1,"op","chess_char_4_23_a",2,null,4793.8,1,398,13,97948,13420,0,83,3],
-        ["p1",2,"op","chess_char_4_01_b",2,"uniequip_002_rmixer",0,0,8,4,43242,6031,0,20,1],
-        ["p1",3,"op","chess_char_4_22_a",2,null,2224.2,1,6,7,90889,0,0,107,2],
-        ["p1",4,"op","chess_char_4_04_b",1,"uniequip_002_ines",2363.9,1,9,12,88964,300,300,172,6],
-        ["p1",5,"op","chess_char_4_07_b",1,"uniequip_002_bpipe",1202.77,1,353,4,41475,4447,458,56,23],
+        ["p1",1,"op","chess_char_4_23_a",2,null,4328.55,1,402,13,96741,14680,0,83,3],
+        ["p1",2,"op","chess_char_4_01_b",2,"uniequip_002_rmixer",2834.42,1,8,5,45764,3196,0,21,1],
+        ["p1",3,"op","chess_char_4_22_a",2,null,2224.2,1,6,7,91172,0,0,110,2],
+        ["p1",4,"op","chess_char_4_04_b",1,"uniequip_002_ines",2363.9,1,9,12,90874,1022,1022,174,6],
+        ["p1",5,"op","chess_char_4_07_b",1,"uniequip_002_bpipe",0,0,353,3,37522,5339,147,51,21],
         ["p1",6,"op","chess_char_4_09_b",1,"uniequip_002_mizuki",159.6,1,12,18,142523,1750,47,53,6],
-        ["p1",7,"op","chess_char_4_21_a",1,null,1398.1,1,3,0,0,0,8626,40,2],
+        ["p1",7,"op","chess_char_4_21_a",1,null,1398.1,1,3,0,0,0,9421,42,2],
         ["p1",8,"op","chess_char_4_24_a",1,null,1898.6,1,4,7,72796,0,0,77,5],
-        ["p1",9,"op","chess_char_4_25_a",2,null,1343.1,1,405,0,0,3295,420,0,1],
+        ["p1",9,"op","chess_char_4_25_a",2,null,1343.1,1,407,0,0,3295,420,0,1],
         ["p1",10,"op","chess_char_4_26_a",0,null,1504.8,1,340,0,0,7093,5628,13,2],
         ["p1",11,"op","chess_char_4_02_b",2,"uniequip_002_mostma",1528.5,1,5,4,84176,336,0,50,2],
-        ["p1",12,"op","chess_char_4_06_b",1,"uniequip_002_kroos2",1297.1,1,348,6,23498,2137,44,131,3],
+        ["p1",12,"op","chess_char_4_06_b",1,"uniequip_002_kroos2",877.1,1,348,6,23560,2557,44,131,3],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
@@ -715,19 +715,19 @@
         "enemy_1269_nhfly": [1,1,0,474,0],
         "enemy_1325_cbgpro": [1,1,0,0,3040],
         "enemy_1425_lrcmra": [1,1,0,0,16000],
-        "enemy_1517_xi": [1,0,0,19094,40420],
+        "enemy_1517_xi": [1,0,0,19200,41233],
         "enemy_2048_smgrd": [1,1,0,7564,40000],
-        "enemy_9011_acrefr": [12,9,0,10093,313596]
+        "enemy_9011_acrefr": [12,9,0,10447,312359]
       },
-      "hooks": [1,102,5700,901,901,2129,2529,905,85,85,56,53,19,30382,394,37,82,0,1,85,3,0,0],
-      "events": {"atk":1504,"bounty":5,"deploy":18,"die":85,"dmg":2099,"engage":9,"face":49,"fx":448,"heal":62,"layer":3,"skill":109,"spawn":96,"status":1149,"swing":927,"voidHit":30},
+      "hooks": [1,102,5700,903,903,2124,2524,630,85,85,54,50,20,29922,397,35,82,0,1,85,3,0,0],
+      "events": {"atk":1512,"bounty":5,"deploy":18,"die":85,"dmg":2096,"engage":9,"face":48,"fx":450,"heal":76,"layer":3,"skill":104,"spawn":96,"status":1150,"swing":930,"voidHit":28},
       "fx": {
         "bandage": 2,
         "camouflage": 4,
-        "charge": 23,
+        "charge": 21,
         "charges": 14,
-        "counter": 19,
-        "crit": 47,
+        "counter": 20,
+        "crit": 49,
         "dilemma": 6,
         "enemySkill": 6,
         "explode": 2,
@@ -747,7 +747,7 @@
         "ripple": 14,
         "sandChains": 5,
         "sermon": 1,
-        "shadowWeave": 34,
+        "shadowWeave": 35,
         "shield": 4,
         "slash": 36,
         "stacks": 66,
@@ -758,7 +758,7 @@
         "tileBind": 9,
         "truesilver": 2
       },
-      "snaps": "624837d9 c4eac047 238dabd4 3c129a94 c846d8fc 7672f356 a9f5a29a 3582e7a3 263c06eb 313ab052 7da173a6 584bc8a9 0964d507 4821c34a eda16557 bfbb9e48 bc939600 dcd6547d fa091199"
+      "snaps": "624837d9 c4eac047 238dabd4 3c129a94 c846d8fc 7672f356 a9f5a29a 3582e7a3 263c06eb 313ab052 7da173a6 584bc8a9 0964d507 4821c34a eda16557 9e0abd31 a7490ce7 b53fcd67 dd121668"
     },
     "roster-012": {
       "about": "pass 0 band 5: chess_char_4_17_b chess_char_4_18_b chess_char_4_11_b chess_char_4_19_b chess_char_4_22_b chess_char_4_16_b chess_char_4_10_b chess_char_4_12_b chess_char_4_13_b chess_char_4_14_b chess_char_4_20_b chess_char_4_21_b token_10041_cathy_catsld token_10041_cathy_catsld",

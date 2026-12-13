@@ -11637,6 +11637,7 @@
    "char_222_bpipe spawn:born uniequip_002_bpipe_01 → self",
    "char_4087_ines attackHit ines_attack_hit_01 → foe",
    "char_4087_ines attackHit ines_skill_02_hit_01 → foe",
+   "char_4087_ines attackStart ines_attack_start_01",
    "char_4087_ines attackStart ines_skill_02_start_01",
    "char_4087_ines skillBuff ines_skill_02_buff_01+ines_skill_02_buff_02",
    "char_4087_ines spawn:born common_char_birth_01 → self",

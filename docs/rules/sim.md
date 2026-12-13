@@ -2262,6 +2262,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   피해로 바로 쳐 매 공격 원소·`hitOut`(데겐블레허의 방어 관통은 키트가 따로 넘겼음)이 둘째 타에 붙지 않았다. 악역 진영 캐릭터 `enemy_10099_crvln`의
   `Shooting`(촬영 구역 안) 두 발은 엔진이 치지만 촬영 구역이 없어 그 모드에 들어가지 않는다. 시험 `test/content/enemy-multi-spell.test.js`
   (데이터의 `times` 가진 공격 기록 전부 — 시즌 자료도 — 를 훑음, 예외 목록에 까닭; 엔진 호출을 빼면 실패를 봄).
+  **DuoRangedAttack** (2026-12-13, 공식 클라에서 확인 — `DuoRangedAttack.DoCastOnTargets`·`OnCastOnTarget`·`CreateProjectile`): 한 주문이
+  선택기의 대상 수(`_maxNum`, `_limitTargetNum`)만큼 대상마다 한 발씩 쏘고(둘째 대상은 둘째 투사체 `_duoProjectileKey`를
+  `_duoMountPointType`에서), `_lastTargetDuoAttack`이면 대상을 하나만 찾은 주문이 그 대상에게 곧바로 한 발 더(둘째 투사체) — 두 번째 주문이
+  아니라 같은 주문 안이라 麻痹·공격 수·`attack` 훅은 한 번. 추출 `attack_timing.py duo_fields`가 적 공격 기록에 `duo` { n, last? }를 쓰고
+  (`_multiProjectilePerTarget`이나 찾지 못한 선택기면 멈춤), 엔진 `ai.js enemyTargets`·`enemyStrike`(`duoOf`)가 읽는다. 둘: '즈자이'
+  `enemy_1517_xi` 둘째 형태(Reborn, n 2·`last` — 도감 「普通攻击进行两次」)는 전에 키트 `doubleHit`이 첫 타가 맞을 때 공격 아닌 둘째 피해를
+  곧바로 더했고(두 대상이 있어도 하나만), '완구 외발자전거' `enemy_10018_sgrobh`(n 2)는 키트의 손 `maxTargets(2)`였다(동작 같음, 걷음).
+  둘째 투사체가 나가는 자리(`_duoMountPointType` 5 = SPECIAL_0, 두 적 모두)는 아직 읽지 않는다(적 탄은 총구 점도 없음).
   재발 방지: `test/content/enemy-multi-spell.test.js`.
 - **옛 동작**: 스킬은 쿨이 차면 바로, 일반 공격과 따로(즉시) 나갔다. 테스트 `test/content/enemy-skill-attack-slot.test.js`, 고친 것:
   `hidden-gun-pursuit.test.js`(【末日布道】 = 준비 뒤 다음 공격 차례), `boss-patterns-real.test.js`(铳 휘두름 간격은 스킬이 끼지 않은 쌍),

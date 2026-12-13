@@ -2224,7 +2224,11 @@ export function enemyCastStand(b, e, dur) {
  */
 function enemyTargets(e, targets) {
   if (targets.length > 1) sortAllyTargets(e, targets);
-  const n = Math.max(1, Math.floor(e.profile?.maxTargets ?? 1) + Math.floor(e.s.maxTargets));
+  // its count: its profile's (1, or a kit's), at least a DuoRangedAttack's selector count in its current mode (`duo.n`,
+  // 0 = no limit: duoOf)
+  const duo = duoOf(e);
+  const own = Math.max(e.profile?.maxTargets ?? 1, duo ? (duo.n > 0 ? duo.n : Infinity) : 1);
+  const n = Math.max(1, Math.floor(own) + Math.floor(e.s.maxTargets));
   return targets.length > n ? targets.slice(0, n) : targets;
 }
 
@@ -2332,25 +2336,31 @@ function enemyStrike(b, e, radius, reach, own) {
   const deferred = !!(e.profile && e.profile.deferHit);
   // a lethal strike may redeploy its target at once (不屈, M3茧甲): the after-attack effects belong to the struck deployment
   const targetDeployments = new Map(targets.map((t) => [t, t.deploySeq]));
+  // a DuoRangedAttack with `_lastTargetDuoAttack` (duoOf `last`: “自在”'s second form, 普通攻击进行两次): a spell that found
+  // one target casts on it once more at once — its second shot (DuoRangedAttack.DoCastOnTargets, 공식 클라에서 확인)
+  const duoLast = !deferred && duoOf(e)?.last === 1;
+  /** @param {Unit} t @param {boolean} shotNow */
+  const castOn = (t, shotNow) => {
+    b._ev(['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none']);
+    if (deferred) return;
+    // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
+    // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
+    const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
+      if (!tt || !tt.alive || !e.alive && !shotNow) return;
+      b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
+    };
+    if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
+      const shot = enemyShot(e);
+      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
+    } else if (enemyShot(e)?.turns && radius > 0) {
+      // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
+      b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
+    } else hit(t);
+  };
   /** @param {Unit[]} list @param {boolean} shotNow */
   const spell = (list, shotNow) => {
-    for (const t of list) {
-      b._ev(['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none']);
-      if (deferred) continue;
-      // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
-      // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
-      const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
-        if (!tt || !tt.alive || !e.alive && !shotNow) return;
-        b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
-      };
-      if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
-        const shot = enemyShot(e);
-        b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
-      } else if (enemyShot(e)?.turns && radius > 0) {
-        // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
-        b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
-      } else hit(t);
-    }
+    for (const t of list) castOn(t, shotNow);
+    if (duoLast && list.length === 1 && strikable(list[0])) castOn(list[0], shotNow);
   };
   spell(targets, rangedShot);
   // (OnOutputAttackOrHeal — the SP an attack fills, the attack's own effects — comes with the first spell only)
@@ -2402,7 +2412,17 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
   }
 }
 
-/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number }} MultiRec */
+/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number, duo?: { n: number, last?: number } }} MultiRec */
+
+/**
+ * The DuoRangedAttack fields of the ability enemy `e` swings with (multiRecordOf; data/enemies.json `attackAnim…duo`,
+ * tools/local-extract/attack_timing.py duo_fields): { n: its selector's target count (0 = no limit), last?: 1 — one target
+ * found takes a second shot in the same spell } — “自在”'s second form (Reborn), “独轮车玩具”. null for any other ability.
+ * @param {Unit} e
+ */
+function duoOf(e) {
+  return multiRecordOf(e)?.duo ?? null;
+}
 
 /**
  * The data record of the ability enemy `e` swings with (attackClipOf's, before simdata.js normAttackAnim keeps only its

@@ -3131,6 +3131,9 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
     // three shots (content/bosses.js pipeCore)
     ...(timing?.times > 0 ? { times: timing.times, ...(timing.delta > 0 ? { delta: timing.delta } : {}), ...(timing.allEv ? { allEv: 1 } : {}) } : {}),
     ...(timing?.times > 0 && timing.allEv && hit != null && speed === 1 && Array.isArray(h) && h.length > 1 ? { hits: h.filter(Number.isFinite).map((x) => Math.min(len, Math.max(0, x))) } : {}),
+    // a DuoRangedAttack (attack_timing.py duo_fields): its target count `n`, and `last` — one target found takes a second
+    // shot in the same spell (server/sim/ai.js enemyStrike; “自在”'s second form, “独轮车玩具”)
+    ...(timing?.duo && typeof timing.duo === 'object' ? { duo: { n: timing.duo.n, ...(timing.duo.last ? { last: 1 } : {}) } } : {}),
     // a normal attack that is a three-part channel (attack_timing.py `chan`, its ability's name `ab`: “喷射罐”'s Flame) —
     // `chan` { ability, begin, loop, end, down?, up? }, played as the kit's fx 'enemySkill' names that ability
     // (render/units.js onEnemySkill)
