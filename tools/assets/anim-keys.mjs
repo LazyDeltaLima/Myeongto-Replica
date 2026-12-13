@@ -68,6 +68,32 @@ export function attackPath(abilities) {
 }
 
 /**
+ * The children of the modes' attack groups (below Body/Attack …, not attackPath's pick) that play no clip — `_animKey ""`, no
+ * ThreePart or channel —, by name, the name the sim's 'atk' signal gives (丰川祥子's RangedAlways, the 持续攻击 note of every
+ * mode: the client leaves her model in the mode's Idle): the view leaves the clip on the track alone for that attack
+ * (render/spine.js attack / windUp, roles `clipless`). A name that plays a clip in another mode stops the build: the list is the
+ * model's, not a mode's.
+ * @param {object[]} modes the record's modes
+ * @returns {string[]}
+ */
+function cliplessChildren(modes) {
+  const blank = new Set(), clipped = new Set();
+  for (const md of modes) {
+    const abs = /** @type {any} */ (md)?.abilities || {};
+    const pick = attackPath(abs);
+    for (const [p, ab] of Object.entries(abs)) {
+      if (p === pick || !NESTED.some((pre) => p.startsWith(pre))) continue;
+      const name = p.split('/').pop();
+      if (ab?.key === '' && !ab.three && !ab.chan) blank.add(name);
+      else if (clipKeyOf(ab)) clipped.add(name);
+    }
+  }
+  const both = [...blank].filter((n) => clipped.has(n));
+  if (both.length) throw new Error(`anim-keys: attack ${both.join(', ')} plays a clip in one mode and none in another; roles \`clipless\` names the model's (docs/rules/sim.md 「스킬 범위 발동」)`);
+  return [...blank].sort();
+}
+
+/**
  * An operator's or a summon's record in .cache/anim-keys.json (tools/local-extract/anim_keys.py: `ops[charId]` /
  * `tokens[id]`) — the fields read here, the rest as the extractor wrote them.
  * @typedef {{ skin?: { keys?: Record<string, string>, mix?: unknown[], speed?: Record<string, number> }, modes?: object[],
@@ -81,8 +107,8 @@ export function attackPath(abilities) {
  * @param {KeyRecord} op its record in .cache/anim-keys.json (`ops[charId]`)
  * @param {Record<string, number>} durations the skeleton's clips
  * @returns {{ idle: string|null, deploy: string|null, die: string|null, attack: KeyRole | null, skills: Record<string, KeyRole>,
- *   why: Record<string, string>, clipSpeed?: Record<string, number> }} `why`: per skill index, where its clip came from;
- *   `clipSpeed`: the key-table speed of each clip a row that is not 1 plays
+ *   why: Record<string, string>, clipSpeed?: Record<string, number>, clipless?: string[] }} `why`: per skill index, where its clip
+ *   came from; `clipSpeed`: the key-table speed of each clip a row that is not 1 plays; `clipless`: cliplessChildren
  */
 export function keyRoles(op, durations) {
   const has = (n) => typeof n === 'string' && Object.hasOwn(durations || {}, n);
@@ -134,6 +160,8 @@ export function keyRoles(op, durations) {
   }
   const downOf = (...sources) => downClips(sources, J, mix, idle);
   out.attackDown = downOf([modes[0]?.abilities, 0]);
+  const blank = cliplessChildren(modes);
+  if (blank.length) out.clipless = blank;
   const names = modes.map((m) => m.name);
   // per skill: its mode, whether that mode is the one it holds from the deployment, the ability whose clip is its loop
   const meta = {};
@@ -513,6 +541,7 @@ export const KEY_ROLE_HOLD = Object.freeze({
 export function overlayKeyRoles(anims, kr, charId = '') {
   if (!anims || !kr) return anims;
   for (const f of ['idle', 'deploy', 'die']) if (kr[f]) anims[f] = kr[f];
+  if (kr.clipless) anims.clipless = kr.clipless;
   if (!anims.attack) return anims;
   // the facing-down clips of the Default mode's abilities, on the attack role (a role keyed by clip name: harmless where the
   // attack role stays the guess)

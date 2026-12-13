@@ -643,6 +643,15 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
 - 구현: `tools/assets/anim-overrides.mjs applyModeAttacks`(fetch-assets가 `data/assets.json` 스킬 역할에 `stance` / `plainAttack`을 닮;
   `MODE_ATTACK_KEEP` 뺄 것, `PLAIN_ATTACK` 모드 없는 것) → `render/spine.js _stance` / `_attackClip`. 테스트 `test/render/stance-skill.test.js`.
   [실제 판 이상 없음 2026-10-28]
+- **Default 모드의 클립 없는 공격도 자세다**(2026-12-13, 공식 클라에서 확인 — 공격 타이밍 표의 Default 공격 `_animKey ""`): 민트(`char_388_mint`)·비즈왁스
+  (`char_344_beewax`)·카넬리안(`char_426_billro`)·프라마닉스 더 프레리타(`char_1046_sbell2`)는 Default 공격 동안 `Idle`에 서 있다(시뮬도 그렇게 잼 —
+  `sim.md` 「일반 공격 타이밍」 클립을 틀지 않는 능력). 이제 `applyModeAttacks`가 공격 역할을 `{ loop: null, stance: true }`로 바꿔 `_attackClip`이 없음을
+  돌려주고 휘두름·타격이 클립을 틀지 않는다(스킬 중엔 스킬 클립 그대로). 전에는 골격에 `Attack`이 없어 `anim-roles.mjs`가 스킬 클립을 빌렸다(`via: 'skill'`:
+  `Skill_1_Loop`·`Skill_Loop`·`Skill_2_Attack`). 그 공격 역할을 베끼는 스킬(`via: 'attack'`)이 있으면 생성기가 멈춘다(어떻게 치는지 모름).
+  공격 묶음의 클립 없는 자식(`_animKey ""`, 경로 끝 이름)은 모델의 `clipless`(`anim-keys.mjs cliplessChildren`)이고, 시뮬이 'atk' 5번째 칸으로 그 이름을 대면
+  (토가와 사키코 `RangedAlways` 음표 — 모든 모드) `attack`·`windUp`이 트랙의 클립을 그대로 둔다. 전에는 그 음표에 공격 클립을 휘둘렀다. 한 모드에서는 클립을
+  틀고 다른 모드에서는 안 트는 이름이면 생성기가 멈춘다. 재발 방지: `test/sim/attack-clip-view.test.js`(전 오퍼레이터 쓸기 + 「Default attack that plays no
+  clip」·「RangedAlways」).
 - 평타 클립으로 치는 스킬이 공격 중에 끝날 때(2026-11-03, 관리자 제보 「엑시아 S1 사용 시 스탠딩 모션으로 돌아간다」): 엑시아 S1은 다음 공격 한 번이
   스킬인 즉발 스킬이라 그 공격의 타격과 같은 묶음에서 스킬이 꺼진다. 스킬 역할이 평타 `Attack`(`via: 'attack'`)이고 End 클립이 없는데도 `setSkill(false)`가
   기본 클립을 틀어 공격이 타격 순간 Idle로 잘렸다. 지금은 공격 클립을 끝까지 틀고 쉰다(`render/spine.js setSkill`); 자기 End가 있는 스킬은 그대로 End로 닫는다.

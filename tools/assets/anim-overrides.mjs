@@ -108,17 +108,28 @@ export const PLAIN_ATTACK = Object.freeze({
 });
 
 /**
- * Apply the client's mode attacks (the rule above) to the skill clips of operator model `key` (mutates `anims`).
+ * Apply the client's mode attacks (the rule above) to the skill clips of operator model `key`, and a Default mode attack
+ * without a clip to its attack role (mutates `anims`).
  * `timing` = local-attack-timing.json, `charModes` = local-char-modes.json (its `skillMode`); either may be empty.
  */
 export function applyModeAttacks(key, anims, timing, charModes) {
-  if (!anims?.skills || typeof key !== 'string' || !key.startsWith('op:')) return anims;
+  if (!anims || typeof key !== 'string' || !key.startsWith('op:')) return anims;
   const id = key.split(':')[1];
+  const t = timing?.ops?.[id];
+  const dflt = t?.attack?.[0]?.anim;
+  // the Default mode's attack plays no clip (`_animKey ""`: 薄绿, 蜜蜡, 卡涅利安, 圣聆初雪): its Idle stays on while it attacks, as
+  // the sim times it (build-data opAttackAnim: `noClip`, `clip` Idle) — the attack role is a stance (render/spine.js
+  // _attackClip), not the skill clip the name guess borrowed for it (anim-roles.mjs `via: 'skill'`)
+  if (dflt === '' && anims.attack) {
+    const was = anims.attack.loop;
+    const copies = Object.entries(anims.skills || {}).filter(([, sk]) => sk?.via === 'attack' && sk.loop === was).map(([i]) => i);
+    if (copies.length) throw new Error(`anim-overrides: ${key} attacks with no clip in its Default mode, and skill(s) ${copies.join(', ')} copy the attack role (\`via: 'attack'\`): nothing says how they attack (docs/rules/sim.md 「일반 공격 타이밍」 클립을 틀지 않는 능력)`);
+    anims.attack = { begin: null, loop: null, end: null, stance: true };
+  }
+  if (!anims.skills) return anims;
   const keep = Object.entries(MODE_ATTACK_KEEP).find(([p]) => key.startsWith(p))?.[1] || [];
   const plain = Object.entries(PLAIN_ATTACK).find(([p]) => key.startsWith(p))?.[1] || [];
   const stance = Object.entries(MODE_STANCE).find(([p]) => key.startsWith(p))?.[1] || [];
-  const t = timing?.ops?.[id];
-  const dflt = t?.attack?.[0]?.anim;
   for (const [i, sk] of Object.entries(anims.skills)) {
     const n = Number(i);
     if (!sk || keep.includes(n)) continue;

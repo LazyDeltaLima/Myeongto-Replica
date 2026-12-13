@@ -790,7 +790,8 @@ describe('generated manifest data/assets.json', () => {
       const names = Object.keys(s.animations || {});
       assert.ok(names.length > 0, `${id} has animations`);
       assert.ok(typeof s.anims?.idle === 'string' && names.includes(s.anims.idle), `${id} idle`);
-      assert.ok(s.anims.attack && names.includes(s.anims.attack.loop), `${id} attack`);
+      // (a stance: the Default mode's attack plays no clip — tools/assets/anim-overrides.mjs applyModeAttacks)
+      assert.ok(s.anims.attack && (s.anims.attack.stance === true && s.anims.attack.loop === null || names.includes(s.anims.attack.loop)), `${id} attack`);
       for (const n of roleAnimationNames(s.anims)) assert.ok(names.includes(n), `${id} role anim ${n}`);
     }
   });

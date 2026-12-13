@@ -71,8 +71,9 @@
  * @typedef {{ idle?: string | readonly string[] | null, deploy?: string | null, die?: string | null, attack?: SpineRole | null,
  *   skill?: SpineRole | null, move?: SpineRole | null, stun?: SpineRole | null, run?: SpineRole | null, channel?: SpineRole | null,
  *   skills?: Record<string, SpineRole>, equip?: Record<string, SpineRoles>, mix?: Record<string, Record<string, string>>,
- *   [key: string]: unknown }} SpineRoles `mix`: the skin's mix clips into the attack clips (tools/assets/anim-keys.mjs mixTable:
- *   { to: { from: mix clip } }) — render/spine.js swing plays one when the sim names its `from`
+ *   clipless?: string[], [key: string]: unknown }} SpineRoles `mix`: the skin's mix clips into the attack clips
+ *   (tools/assets/anim-keys.mjs mixTable: { to: { from: mix clip } }) — render/spine.js swing plays one when the sim names its
+ *   `from`; `clipless`: the attacks the sim names by signal that play no clip (_clipless)
  * @typedef {{ anims?: SpineRoles, animations?: Record<string, number>, hits?: Record<string, number[]>,
  *   bounds?: { height?: number } | null, [key: string]: unknown }} SpineEntry a manifest Spine entry
  *
@@ -633,15 +634,35 @@ export class SpineActor {
    * The running skill's mode attacks without a clip (anims skill `stance`: the client's attack `_animKey ""`,
    * tools/assets/anim-overrides.mjs applyModeAttacks — 烛煌 S3, 白面鸮 S2 …): its idle, else its loop, stays on as the stance.
    */
-  _stance() {
+  _skillStance() {
     const sk = this.roles.skill;
     return !!(this.skillOn && sk?.stance && (this.has(sk.idle) || this.has(sk.loop)));
   }
 
+  /**
+   * An attack now plays no clip (the client's attack `_animKey ""`): a stance skill runs (_skillStance), or the attack falls to
+   * the attack role and that is a stance (anims attack `stance`: the Default mode's attack without a clip — 薄绿, 蜜蜡,
+   * 卡涅利安, 圣聆初雪 —, whose Idle stays on; tools/assets/anim-overrides.mjs applyModeAttacks).
+   */
+  _stance() {
+    return this._skillStance() || (!!this.roles.attack?.stance && !this._attackClip());
+  }
+
+  /**
+   * The attack the sim names by `signal` (the 'atk' event's 5th field) is a child of the attack group that plays no clip
+   * (anims `clipless`, tools/assets/anim-keys.mjs cliplessChildren — 丰川祥子's RangedAlways note): the clip on the track
+   * stays.
+   * @param {unknown} signal
+   */
+  _clipless(signal) {
+    const c = this.roles.clipless;
+    return typeof signal === 'string' && Array.isArray(c) && c.includes(signal);
+  }
+
   _idleName() {
     const sk = this.roles.skill;
-    // (a stance needs the skill role: _stance)
-    if (this._stance()) return this._dn(sk, this.has(/** @type {SpineRole} */ (sk).idle) ? /** @type {SpineRole} */ (sk).idle : /** @type {SpineRole} */ (sk).loop);
+    // (a stance needs the skill role: _skillStance)
+    if (this._skillStance()) return this._dn(sk, this.has(/** @type {SpineRole} */ (sk).idle) ? /** @type {SpineRole} */ (sk).idle : /** @type {SpineRole} */ (sk).loop);
     if (this.skillOn && sk && this.has(sk.idle)) return this._dn(sk, sk.idle);
     // a form's idle may list clips: the first this skeleton has (render/units.js FORMS: 泥岩 asleep)
     const idle = [this.roles.idle].flat().find((n) => this.has(n));
@@ -805,6 +826,7 @@ export class SpineActor {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || this.mode === 'held' || this.mode === 'chant' || this.mode === 'aim' || !(lead >= 0)) return false;
     if (this._endPlaying()) return false; // local patch
     if (this._swinging()) return false;   // a swing (b.ev 'swing') drives the clip
+    if (this._clipless(signal)) return false;   // an attack that plays no clip
     const clip = this._attackClip();
     if (!clip) return false;
     const per = this.clipPerAttack || !!clip.strike; // local patch: a strike skill clip plays once per attack
@@ -954,6 +976,7 @@ export class SpineActor {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || this.mode === 'held' || this.mode === 'chant' || this.mode === 'aim') return;   // a form change / 吟唱 plays out
     if (this._endPlaying()) return; // local patch
     if (!once) this.interval = clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8);
+    if (this._clipless(signal)) return;   // a child of the attack group that plays no clip: the clip on the track stays
     const sig = signal ? this._attackClip()?.signals?.[signal] : null;
     if (this.has(sig) && !(signal === this.swingSignal && this._swinging())) { this._signalStrike(sig); return; }
     if (this._swinging()) return;   // the strike of a swing already playing at the official speed
@@ -1085,11 +1108,11 @@ export class SpineActor {
    * @returns {SpineRole | null}
    */
   _attackClip() {
-    if (this._stance()) return null;   // the client's attack `_animKey ""`: the stance runs on
+    if (this._skillStance()) return null;   // the client's attack `_animKey ""`: the stance runs on
     const sk = this.roles.skill;
     if (this.skillOn && !this.baseClip && sk && !sk.plainAttack && this.has(sk.loop) && sk.via !== 'attack' && !this._skillIsBuffOnly()) return sk;
     const a = this.roles.attack;
-    if (a && this.has(a.loop)) return a;
+    if (a && !a.stance && this.has(a.loop)) return a;   // (a stance: the Default mode's Idle runs on — _stance)
     return null;
   }
 

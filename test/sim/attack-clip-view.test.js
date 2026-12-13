@@ -87,10 +87,15 @@ function sameClock(e, clip, hit, rec) {
   return close(e.animations[clip], rec.dur * s) && close(hit, rec.hit == null ? null : rec.hit * s * s);
 }
 
-/** The clip the view plays for an attack of `a` (model entry `e`), and what the sim's record `rec` says of it; a mismatch's line, or null. */
+/**
+ * The clip the view plays for an attack of `a` (model entry `e`), and what the sim's record `rec` says of it; a mismatch's line,
+ * or null. A Default attack that plays no clip (`rec.noClip`, the track's `Idle`) has the view stand in its Idle (roles attack
+ * `stance`); it used to borrow a skill clip (tools/assets/anim-roles.mjs `via: 'skill'`: 薄绿 Skill_1_Loop, 圣聆初雪 Skill_2_Attack).
+ */
 const compare = (label, e, a, rec) => {
   const role = a._attackClip();
   if (!role) return a._stance() ? null : `${label} attacks with no clip`;
+  if (rec.noClip && rec.clip === 'Idle') return `${label}: sim stands in Idle (a clip-less Default attack), view swings ${a._loopOf(role)} — tools/assets/anim-overrides.mjs applyModeAttacks; docs/rules/sim.md 「일반 공격 타이밍」 클립을 틀지 않는 능력`;
   const clip = a._loopOf(role);
   const hit = e.hits?.[clip]?.[0] ?? null;
   return !sameClock(e, clip, hit, rec) ? `${label}: sim ${rec.clip} ${rec.dur}/${rec.hit}, view ${clip} ${e.animations[clip]}/${hit}` : null;
@@ -114,14 +119,8 @@ const attacksInSkillOnce = (charId, i) => {
 
 /** Default mode with no attack on the field: 무에나's `Idle_2` ability deals nothing and his model stands still (docs/rules/render.md H). */
 const NO_DEFAULT_ATTACK = new Set(['char_4064_mlynar']);
-/**
- * Default modes whose attack plays no clip (`_animKey ""`): the official model stands in its Idle while it attacks, and the sim
- * times that (data `attackAnim.base` `noClip`, `clip` Idle — docs/rules/sim.md 「일반 공격 타이밍」), but the view still borrows a
- * skill clip for the attack role (tools/assets/anim-roles.mjs, `via: 'skill'`) — a known difference still to remove (the roles
- * to read the mode's `_animKey ""`); the entry goes with it.
- */
-const VIEW_BORROWS_DEFAULT = new Set(['char_388_mint', 'char_344_beewax', 'char_426_billro', 'char_1046_sbell2']);
-const borrowSeen = new Set();
+/** The Default attacks the sweep read that play no clip (the sim's `noClip` on the track's `Idle`). */
+const idleDefaults = new Set();
 
 /**
  * Every attack the sim times (the shop's chess, the picks and the reserves, at every skill and mode) against the clip the view
@@ -147,8 +146,8 @@ function sweepAttacks(entryOf, rule = compare) {
         if (bad) found.push(bad);
       }
     };
-    if (anim?.base?.noClip && anim.base.clip === 'Idle' && VIEW_BORROWS_DEFAULT.has(charId)) borrowSeen.add(charId);
-    else if (anim?.base?.hit != null || !NO_DEFAULT_ATTACK.has(charId)) mode(anim?.base, null, 'Default');
+    if (anim?.base?.noClip && anim.base.clip === 'Idle') idleDefaults.add(charId);
+    if (anim?.base?.hit != null || !NO_DEFAULT_ATTACK.has(charId)) mode(anim?.base, null, 'Default');
     (anim?.skills ?? []).forEach((rec, i) => { if (skills == null || skills === i) mode(rec, i, `S${i + 1}`); });
   };
   for (const [id, c] of Object.entries(chess)) {
@@ -163,7 +162,38 @@ test('every operator\'s attack, shop chess and reserves too: the sim times the c
   const { found, read: read_ } = sweepAttacks((charId) => chars[charId]?.spine?.front ?? null);
   assert.ok(read_ > 500, `only ${read_} attacks read`);
   assert.deepEqual(found, [], 'the sim times one clip and the view plays another, so the swing, the strike and the cast effects run on different clocks (build-data opAttackAnim, tools/local-extract/attack_timing.py pick; docs/rules/render.md 「함정」)');
-  assert.deepEqual([...borrowSeen].sort(), [...VIEW_BORROWS_DEFAULT].sort(), 'every VIEW_BORROWS_DEFAULT entry was a clip-less Default attack (a stale entry goes)');
+  // (the four whose Default attack plays no clip: 薄绿, 蜜蜡, 卡涅利安, 圣聆初雪 — the sweep judged them, not passed them by)
+  for (const c of ['char_388_mint', 'char_344_beewax', 'char_426_billro', 'char_1046_sbell2']) assert.ok(idleDefaults.has(c), `${c}: a clip-less Default attack read`);
+});
+
+test('a Default attack that plays no clip: the model stands in its Idle through the swing and the strike, its skill clip in the skill', () => {
+  // 圣聆初雪 (chess_char_6_02_a, S3): Default `Body/Attack` `_animKey ""` — the sim's 8 s swing strikes at its end
+  const a = actor('char_1046_sbell2', 2);
+  assert.equal(a.current, 'Idle');
+  assert.equal(a.swing(8), false, 'no clip to swing');
+  assert.equal(a.windUp(8, 0.5), false, 'no clip to wind up');
+  a.attack(8);
+  run(a, 1);
+  assert.equal(a.current, 'Idle', 'her Idle, not the borrowed Skill_2_Attack');
+  assert.ok(a._stance());
+  a.setSkill(true);
+  run(a, 3);
+  assert.ok(a.swing(2), 'S3 attacks with its own clip');
+  assert.match(a.current, /^Skill_3_(Begin|Attack_)/);
+});
+
+test('丰川祥子\'s RangedAlways note (the \'atk\' signal) plays no clip; her RangedMulti attack still swings', () => {
+  assert.deepEqual(chars.char_4182_oblvns.spine.front.anims.clipless, ['RangedAlways'], 'every mode\'s Body/Attack/RangedAlways has `_animKey ""` (tools/assets/anim-keys.mjs cliplessChildren)');
+  for (const i of [0, 1, 2]) {
+    const a = actor('char_4182_oblvns', i);
+    const rest = a.current;
+    assert.equal(a.windUp(1.3, 0.2, false, 'RangedAlways'), false, `S${i + 1}: no wind-up for the note`);
+    a.attack(1.3, false, 'RangedAlways');
+    run(a, 0.5);
+    assert.equal(a.current, rest, `S${i + 1}: the note leaves her in ${rest} (docs/rules/sim.md 「스킬 범위 발동」)`);
+    a.attack(1.3);
+    assert.notEqual(a.current, rest, `S${i + 1}: an attack on an enemy plays its clip`);
+  }
 });
 
 // The skin models (tools/fetch-skin-models.mjs; its output is git-ignored, the lists of the skin data) draw their own

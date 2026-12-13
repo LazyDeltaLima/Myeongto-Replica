@@ -378,11 +378,14 @@ export function premultipliedPage({ rgba }) {
   return bled <= clear * PMA_BLEED_MAX && over <= soft * PMA_OVER_MAX;
 }
 
-/** Every clip name a role tree names (strings anywhere in it but its `via` / `pick` words and a facing clip's `by`; a '' role names none). */
+/**
+ * Every clip name a role tree names (strings anywhere in it but its `via` / `pick` words, a facing clip's `by` and the ability
+ * names of `clipless`; a '' role names none).
+ */
 export function namesAll(o, out = []) {
   if (typeof o === 'string') { if (o) out.push(o); }
   else if (Array.isArray(o)) for (const v of o) namesAll(v, out);
-  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (k !== 'via' && k !== 'pick' && k !== 'by') namesAll(v, out);
+  else if (o && typeof o === 'object') for (const [k, v] of Object.entries(o)) if (k !== 'via' && k !== 'pick' && k !== 'by' && k !== 'clipless') namesAll(v, out);
   return out;
 }
 

@@ -357,7 +357,8 @@
   트리거로 같은 판정에서 다음 공격): 대상이 없을 때 프로필 `noTargetTurn`이 그 차례를 `ai.js startTurn`으로 시작하므로 상태가 꺼지지 않는다 — 적(사키코)·치료 대상(하루카
   스킬 중)이 있으면 일반 공격이 먼저. 하루카 `ShieldOnly`는 모드의 공격 클립(`_animKey` Attack·Skill_Loop·Skill_2_loop·Skill_3_Loop_A, `_maxAnimScale` 1)을 휘두르고
   그 OnAttack에 재능 능력이 거품 대상을 고르며(`_selectTargetTiming` 1, `_allowNoTarget`이라 그때 없으면 쿨다운은 그대로), 사키코 `RangedAlways`는 `_animKey`가 없어
-  공격 간격 끝에 음표를 쏜다(아래 「일반 공격 타이밍」 클립을 틀지 않는 능력 — 그 능력이 시작에 `Idle`을 틀고 사키코의 Idle 클립에는 OnAttack이 없음). 그 전엔 두 키트가
+  공격 간격 끝에 음표를 쏜다(아래 「일반 공격 타이밍」 클립을 틀지 않는 능력 — 그 능력이 시작에 `Idle`을 틀고 사키코의 Idle 클립에는 OnAttack이 없음; 화면도 그 음표에
+  클립을 틀지 않는다 — `render.md` 「스킬 중 공격 클립」 Default 모드의 클립 없는 공격). 그 전엔 두 키트가
   자동 시전 패스 뒤 `tick` 훅에서 공격이 준비된 순간 곧바로 거품·음표를 내고 상태를 켜(`kitAttackState`), 준비된 틱이 패스와 겹치면 그 패스는 상태가 꺼진 것으로 봤다.
   재발 방지: `test/sim/auto-attack-state.test.js`.
 - 대상 없는 시전(2026-12-13, 공식 클라에서 확인: `CastSkill.UseSkill`·`DoCast`, `AbilityStandard.CastDirectly`, `AbilitySequenceGroup`·`AbilityParallelGroup`·
@@ -1554,7 +1555,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   소환물 35개 중 공격 능력이 있는 것 21개, 없는 것 14개(기록 없음, 키트가 공격하지 않음). 예: '작은 즈자이'(`Attack` 1초/0.433, 상한 없음, 간격 1.9초면 타격 0.823초), 황금의 맹세(`Attack` 1.267초/0.5, 상한 1).
   클립을 틀지 않는 능력(`noClip`: 저주인형 등 `_animKey`가 비었거나 골격에 없는 것)은 `UpdatePlaybackSpeed`가 `m_attackTime`을 쿨다운 그대로 두므로 휘두름 길이가 공격 간격이고, `_waitForAttackEvent` 1이면 오지 않는 이벤트를 `GetDuration` = `m_attackTime`까지 기다려 **간격 끝에 타격**한다(0이면 `_preDelay`, 배율 없음).
   오퍼레이터의 클립 없는 공격도 같다(2026-12-13, 공식 클라에서 확인, `attackAnim…noClip`): 공격 능력이 `_animKey ""`이면 그동안 트랙에는 다른 클립이 돈다 — Default 모드면 그 모드의 `Idle`
-  (민트·비즈왁스·카넬리안·프라마닉스 더 프레리타 `char_1046_sbell2`의 Default: 그 사이 서 있음), 스킬 모드면 스킬의 자세 클립(스킬 채널의 루프나 모드의 Idle 짝). 휘두름은 공격 간격만큼, 아무것도 늘이지 않으며,
+  (민트·비즈왁스·카넬리안·프라마닉스 더 프레리타 `char_1046_sbell2`의 Default: 그 사이 서 있음 — 화면도 2026-12-13부터, `render.md` 「스킬 중 공격 클립」), 스킬 모드면 스킬의 자세 클립(스킬 채널의 루프나 모드의 Idle 짝). 휘두름은 공격 간격만큼, 아무것도 늘이지 않으며,
   `_waitForAttackEvent` 0이면 휘두름 시작 뒤 `_preDelay` 초에(시 S2·인디고 S1·S2·프라마닉스 S1·S2·오올헤약 S2·로고스 S2·만트라 S2 등), 1이면 **트랙에 도는 클립의 다음 OnAttack**에 친다:
   `SpineAnimator._OnEvent`는 어느 클립의 OnAttack이든 유닛의 ON_ATTACK_EVENT로 보내고, `EasyToStartAbility.WaitForNextEvent`는 시전 때 그 사건을 한 번(`EventPool.Once`) 듣고 출처 클립을 가리지 않는다.
   그래서 안젤리나(`char_291_aglina`) S2·S3는 스킬 채널의 `Skill1_Begin`(0.5초) 뒤 도는 `Skill1_Loop`·`Skill2_Loop`(0.467초, OnAttack 0.233)의 다음 사건에 — 모드가 시작된 뒤 0.733, 1.2, 1.667…초(`attackAnim…loopAt`, `ai.js attackTiming` `since` ← `atkModeAt`),
