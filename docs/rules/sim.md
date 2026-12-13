@@ -2249,6 +2249,20 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   배율 없이 0.1·0.1·16틱·0.25초), 十连击·관의 `1`·흑운도 끊긴 시전의 남은 타를 버림. 포트브레이커·마테오의 근위병·미오·제셀톤 윌리엄스는 값이 같음.
   시험 `enemies_bosses.test.js` 「“碎铳之簧” 频次护盾 (9020): negates 5 hits…」·「…假想敌：黑云: grabs…」, `test/sim/boss-patterns-real.test.js`
   「real boss_9 field…」(셋 다 옛 키트로 실패를 봄). 재발 방지: 원인 제거 — 키트가 `skillCast`·`attackAnim`의 다중 타격 필드를 `multiHitTimes` 하나로 읽음.
+  **적 일반 공격** (2026-12-13, 공식 클라에서 확인 — `AbilityStandard.<_DoCast>`·`OnSpellStart`·`UpdateCooldownWhenFinish`): 엔진(`ai.js
+  laterEnemySpells`, 시각은 같은 `multiHitTimes` — 이제 `ai.js`에 있고 `content/enemies/helpers.js`가 다시 내보냄)이 모드의 공격 기록
+  (`attackAnim`·`modes`·`combat`, 키트의 `swingClip`)에 `times`가 있으면 첫 타격 뒤 남은 주문을 휘두름 시작의 배율로 친다. 주문마다
+  `OnSpellStart`를 거쳐 麻痹(`CanDoAbilitySpellOn`)·`enemyAttackStart`(주문 전)가 다시 돌고, 대상은 첫 주문처럼 — `_selectTargetTiming` 1(또는
+  2에서 주 대상이 죽음)이면 다시 고르고 아무도 없으면 시전이 TARGET_DEAD로 끝남(한 주문이 나간 뒤라 쿨은 그대로, 남은 서 있기 없음), 아니면
+  첫 주문의 대상 중 살아 있는 것. 공격 수·SP(`OnOutputAttackOrHeal`, `spellCnt` 0에서만)·`attack` 훅·`beforeAttack`은 첫 주문에만.
+  끊김(기절·빙결…)·麻痹·모드 전환·죽음이면 남은 주문은 없다. 키트가 공격을 따로 치는 적(`deferHit`: 사제 투석기 `enemy_10162_mnctpt`·
+  '제트 캐니스터' `enemy_1385_winbom`; 엔진 공격 없음: 가상적: 관 `enemy_9021_acduml`)은 엔진이 다시 치지 않는다. 바뀐 것: 미오 `enemy_10118_ymgprc`
+  일반 공격 둘째 타가 곧바로가 아니라 클립의 다음 OnAttack(0.4초 × 배율), 자로, '늑대 군주' `enemy_1535_wlfmster` 둘째 형태(M2)의 둘째 사격이 0.3초 ×
+  배율 뒤, 데겐블레허 `enemy_1525_blkswb` 둘째 형태(Reborn, `_triggerDelta` 0)는 다음 틱 — 셋 다 전에는 키트(`doubleHit`·미오의 `dealt`)가 공격 아닌
+  피해로 바로 쳐 매 공격 원소·`hitOut`(데겐블레허의 방어 관통은 키트가 따로 넘겼음)이 둘째 타에 붙지 않았다. 악역 진영 캐릭터 `enemy_10099_crvln`의
+  `Shooting`(촬영 구역 안) 두 발은 엔진이 치지만 촬영 구역이 없어 그 모드에 들어가지 않는다. 시험 `test/content/enemy-multi-spell.test.js`
+  (데이터의 `times` 가진 공격 기록 전부 — 시즌 자료도 — 를 훑음, 예외 목록에 까닭; 엔진 호출을 빼면 실패를 봄).
+  재발 방지: `test/content/enemy-multi-spell.test.js`.
 - **옛 동작**: 스킬은 쿨이 차면 바로, 일반 공격과 따로(즉시) 나갔다. 테스트 `test/content/enemy-skill-attack-slot.test.js`, 고친 것:
   `hidden-gun-pursuit.test.js`(【末日布道】 = 준비 뒤 다음 공격 차례), `boss-patterns-real.test.js`(铳 휘두름 간격은 스킬이 끼지 않은 쌍),
   `feedback5-cb4-pins.test.js` item 52(공격 + 스킬 시전 = 공격 차례 수), `enemies_bosses.test.js`의 발동 시각.

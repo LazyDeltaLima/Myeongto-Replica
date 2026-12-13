@@ -12,7 +12,7 @@ import {
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
 import {
-  unblockable, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, SP_SKILL_HIT, lowHpBuff, deathBoom, setFloat, float,
+  unblockable, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
@@ -637,7 +637,9 @@ function kitSweeper(ab) {
 }
 
 /**
- * 澪 (enemy_10118_ymgprc): its Combat is a MultiMeleeAttack of two hits (`_additionalTimes` 1); 寒晖 PowerAttack (spSkill,
+ * 澪 (enemy_10118_ymgprc): its Combat is a MultiMeleeAttack of two hits (`_additionalTimes` 1 with
+ * `_waitAttackEventForAllAttacks`: the second at the clip's next OnAttack) — the engine's (ai.js laterEnemySpells; until
+ * 2026-12-13 this kit added a second, non-attack hit at once); 寒晖 PowerAttack (spSkill,
  * spCost 3 — 공식 클라에서 확인: Skills/PowerAttack, the same MultiMeleeAttack playing `Skill` 2.567 s, its OnAttack at 0.7 s)
  * hits its blocker twice, ATK × `atk_scale` each: the first at the clip's first OnAttack, the second at its next one
  * (`_additionalTimes` 1 with `_waitAttackEventForAllAttacks`: skillCast `hits`, 1.2 s × the cast's scale), not when the
@@ -646,8 +648,7 @@ function kitSweeper(ab) {
  */
 function kitMio(ab) {
   const s = ab.sk.PowerAttack, scale = (s && s.bb.atk_scale) ?? 1;
-  return [{ dealt(c, b, e) { if (!c.dmg?.tags?.includes(SP_SKILL_HIT)) hurt(b, e, c.target, e.s.atk, 'phys', { isSkill: false }); } },
-    ...spSkill(s, blockerOnly, (b, e, units) => {
+  return [...spSkill(s, blockerOnly, (b, e, units) => {
       atMultiHits(b, e, /** @type {AbSkill} */ (s), () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, scale); }, { atFirst: true });
     })];
 }

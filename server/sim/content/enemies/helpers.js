@@ -9,7 +9,10 @@ import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot } from '../../simdata.js';
 import { attachTurns } from '../../projectiles.js';
-import { enemyMode } from '../../ai.js';
+import { enemyMode, multiHitTimes } from '../../ai.js';
+
+// (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
+export { multiHitTimes };
 export { attachShot, attachPulses } from '../../projectiles.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -757,30 +760,6 @@ export function atCastEvent(b, e, s, fn, at = null) {
   const t = at != null ? at : c ? castStrikeAt(e, c, s.bb) ?? castLength(e, c, s.bb) : 0;
   if (!(t > 0)) { fn(); return; }
   b.after(t - 1e-9, () => { if (e.alive && e.castLeft > 0) fn(); }, { owner: e });
-}
-
-/**
- * When the hits of a MultiMeleeAttack / MultiRangedAttack come, s from the start of its swing or cast (docs/rules/sim.md
- * 「적 스킬 = 일반 공격 차례」 다중 타격; 공식 클라에서 확인): 1 + `_additionalTimes` (`rec.times`) hits, or the blackboard's
- * `times` when it has one (Multi*Attack.DoSetData: additional = max(0, times − 1); a buff that sets it, 破城者's, passes
- * `times`). The first comes at `first` (the frame its ability waits for — castStrikeAt); each next one, with
- * `_waitAttackEventForAllAttacks` (`allEv`), at the clip's next OnAttack frame (`hits`) × the scale the clip plays at — the
- * ability waits for that event (`WaitWhileForFixedSeconds(CheckNotReceivedNext, m_cachedDuration)`), up to its whole length
- * past the last frame —, else `_triggerDelta` (`delta`, a blackboard `hit_interval` first) × that scale after the one
- * before (`WaitForFixedSeconds(m_animScale × m_triggerDelta)`).
- * @param {AbCastRec | null | undefined} rec the record with the clip (castClip's `rec`; an attack's `attackAnim`)
- * @param {number} first @param {number} len the length the clip plays to @param {Record<string, number> | null | undefined} bb
- * @param {number | null} [times] @returns {number[]}
- */
-export function multiHitTimes(rec, first, len, bb, times = null) {
-  const n = times != null ? Math.max(1, Math.trunc(times)) : bb && bb.times != null ? Math.max(1, Math.trunc(bb.times))
-    : 1 + Math.max(0, (rec && rec.times) || 0);
-  const k = rec && rec.dur != null && rec.dur > 0 && len > 0 ? len / rec.dur : 1;
-  const ev = rec && rec.allEv && Array.isArray(rec.hits) ? rec.hits : null;
-  const delta = (bb && bb.hit_interval != null ? bb.hit_interval : rec && rec.delta) || 0;
-  const out = [first];
-  for (let i = 1; i < n; i++) out.push(ev ? (i < ev.length ? first + (ev[i] - ev[0]) * k : out[i - 1] + len) : out[i - 1] + delta * k);
-  return out;
 }
 
 /**

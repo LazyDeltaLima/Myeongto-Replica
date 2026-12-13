@@ -241,8 +241,8 @@
         "enemy_1119_vofsd": [39,30,9,8594,548223],
         "enemy_1121_lifbos_2": [24,11,13,18537,597797]
       },
-      "hooks": [1,122,6080,982,982,2287,2292,1575,81,110,25,22,0,33021,4043,55,98,29,1,84,2,0,7],
-      "events": {"atk":1182,"bounty":4,"deploy":22,"die":81,"dmg":2292,"engage":11,"face":49,"fx":109,"heal":34,"layer":2,"leak":29,"skill":47,"spawn":112,"status":672,"swing":1027,"tplfx":9,"voidHit":8},
+      "hooks": [1,122,6080,982,982,2285,2290,1575,81,110,25,22,0,33021,4043,55,98,29,1,82,2,0,7],
+      "events": {"atk":1183,"bounty":4,"deploy":22,"die":81,"dmg":2290,"engage":11,"face":49,"fx":109,"heal":34,"layer":2,"leak":29,"skill":47,"spawn":112,"status":672,"swing":1027,"tplfx":9,"voidHit":8},
       "fx": {"aoe":9,"dodge":7,"dp":10,"enemySkill":1,"garrison":2,"kitHit":7,"liberate":12,"phase":10,"revive":1,"slash":40,"sp":7,"spGain":1,"telegraph":2},
       "snaps": "6c6a9426 caa798cc 0c094a7f 87bf494f ecc6e8ac 37d33623 95d05f0b 04c11a07 69acb074 6ed3cf07 6d40f5fb 1b609a41 e2251ea3 c358e9cb 58d2c3e4 191f027f 02859fa4 8b266179 c28d6abe 7426892d 7ace6c22"
     },

@@ -1700,6 +1700,8 @@ test(`${nm('enemy_10118_ymgprc')}: 寒晖 PowerAttack — after 3 attacks a Skil
   const e = put(h, key, [9, 5]);
   const mine = () => h.hooksOf('damaged').filter((c) => c.source === e && c.dmg?.type === 'phys');
   h.runUntil(() => e.stats.attacks >= sk.spCost, 40);
+  // (an attack counts at its first spell; its second comes at the clip's next OnAttack — ai.js laterEnemySpells)
+  h.runUntil(() => mine().length >= 2 * sk.spCost, 5);
   assert.deepEqual(mine().map((c) => Math.round(c.amount)), Array(2 * sk.spCost).fill(Math.round(e.s.atk)));
   h.runUntil(() => fxOf(h, e, 'enemySkill').length > 0, 20);
   const t0 = h.b.time, n0 = mine().length;

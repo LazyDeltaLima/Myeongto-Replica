@@ -37,7 +37,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  *   onLost: ((over: boolean) => void) | null, moved: number, held: boolean, stilled: boolean, still: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number, done: boolean }} Pull
  * @typedef {{ vx: number, vy: number, on: boolean, floor: number, until: number, list: Pull[],
  *   kicks: Array<{ vx: number, vy: number, shot: boolean, at: number }>, walls: Array<() => void>, walled: boolean }} PulledBody an enemy's body while pushes and pulls move it
- * @typedef {{ left: number, targets: Unit[] | null, sel: number, isSkill?: boolean, signal?: string | null,
+ * @typedef {{ left: number, targets: Unit[] | null, sel: number, scale?: number, isSkill?: boolean, signal?: string | null,
  *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn }} Swing
  * An ability a unit casts as its attack's turn (a profile's `attackTurn`, ai.js startTurn): the timing record of its clip
  * (simdata.js normAttackAnim; none: the attack's own) or its own `time` in seconds (not the attack interval's: 猎手's

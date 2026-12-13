@@ -1000,7 +1000,9 @@ function kitMace(ab) {
         }
       }
     },
-  }, doubleHit(() => P.form2, (c, b, e) => ({ defIgnorePct: penOn(c, e) })),
+  },
+  // (its second form's double hit is the Reborn mode's MultiMeleeAttack — the engine's (ai.js laterEnemySpells), each hit an
+  // attack its hitOut pierces; until 2026-12-13 this kit added a second, non-attack hit at once)
   skill(ab.sk.Blink, blink(ab.sk.Blink || { bb: {} }), { id: 'blink', atStrike: true, cond: (b, e) => !P.form2 && !!e.blockedBy }),
   skill(ab.sk.Blink2, blink(ab.sk.Blink2 || { bb: {} }), { id: 'blink2', atStrike: true, cond: (b, e) => P.form2 && !!e.blockedBy }),
   // (its CircleAttack turns to its trigger's first in the circle as the cast starts — `_faceToTarget`; castSkill `face`)
@@ -1099,7 +1101,8 @@ function kitWolfLord(ab) {
         } });
     }
   }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, atStrike: true, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && allTargets(b, e).some((u) => u.kind === 'op') })),
-  doubleHit(() => P.form2),                                     // 攻击变为远程二连击
+  // 攻击变为远程二连击: the M2 mode's MultiRangedAttack — the engine's (ai.js laterEnemySpells), the second shot at B_Attack's
+  // next OnAttack (0.3 s × the swing's scale later); until 2026-12-13 this kit added a second, non-attack hit at once
   reborn({
     dur: T(ab, 'Reborn.duration') ?? 0, invincible: T(ab, 'Passive2.invincible_time') ?? 0, mode: 'M2',
     invincibleUntargetable: true,                                // PRTS 「获得10s无敌」: 无敌 = 无法被不同阵营选中, as “自在” (kitXi)

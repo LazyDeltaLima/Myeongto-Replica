@@ -2101,7 +2101,7 @@ function enemyAttack(b, e, dt) {
   if (e.atkCombat || turn) ev.push(e.atkCombat ? 1 : 0);
   if (turn) ev.push(turn);
   b._ev(ev);
-  e.swing = { left: t.strike, targets, sel: t.sel };
+  e.swing = { left: t.strike, targets, sel: t.sel, scale: t.scale };
   if (t.strike > 1e-9) return !moves;
   enemyStrike(b, e, radius, reach, own);
   return false;
@@ -2332,25 +2332,115 @@ function enemyStrike(b, e, radius, reach, own) {
   const deferred = !!(e.profile && e.profile.deferHit);
   // a lethal strike may redeploy its target at once (不屈, M3茧甲): the after-attack effects belong to the struck deployment
   const targetDeployments = new Map(targets.map((t) => [t, t.deploySeq]));
-  for (const t of targets) {
-    b._ev(['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : rangedShot ? 'enemy' : 'none']);
-    if (deferred) continue;
-    // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
-    // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
-    const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
-      if (!tt || !tt.alive || !e.alive && !rangedShot) return;
-      b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
-    };
-    if (rangedShot && hypot(t.x - e.x, t.y - e.y) > 0.75) {
-      const shot = enemyShot(e);
-      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
-    } else if (enemyShot(e)?.turns && radius > 0) {
-      // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
-      b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
-    } else hit(t);
-  }
+  /** @param {Unit[]} list @param {boolean} shotNow */
+  const spell = (list, shotNow) => {
+    for (const t of list) {
+      b._ev(['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none']);
+      if (deferred) continue;
+      // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
+      // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
+      const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
+        if (!tt || !tt.alive || !e.alive && !shotNow) return;
+        b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
+      };
+      if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
+        const shot = enemyShot(e);
+        b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
+      } else if (enemyShot(e)?.turns && radius > 0) {
+        // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
+        b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
+      } else hit(t);
+    }
+  };
+  spell(targets, rangedShot);
+  // (OnOutputAttackOrHeal — the SP an attack fills, the attack's own effects — comes with the first spell only)
   if (b._hooks.attack) b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false });
   b._buffCheck(e);   // OnAfterAttack
+  if (!deferred && e.alive) laterEnemySpells(b, e, sw, targets, (list) => {
+    if (b._hooks.enemyAttackStart) {
+      b.emit('enemyAttackStart', { enemy: e, targets: list });
+      if (!e.alive || e.s.flags.stun) { cutSwing(e); return; }
+    }
+    if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAbilitySpellOn
+    if (palsyInterrupt(b, e)) return;
+    spell(list, rangedShotAt(e, radius, list[0]));
+  }, () => enemyTargets(e, attackTargets(b, e, radius, reach, own)));
+}
+
+/**
+ * The spells after the first of enemy `e`'s normal attack (docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 다중 타격; 공식 클라에서
+ * 확인 — `AbilityStandard.<_DoCast>` loops while `CheckAnotherSpell`, each spell through `OnSpellStart`): a MultiMeleeAttack /
+ * MultiRangedAttack attack ability (its record's `times` / `delta` / `allEv` / `hits`, data/enemies.json `attackAnim` and its
+ * modes) spells again at multiHitTimes' moments after the first, the swing's scale (`m_animScale`, its 'swing' start) applied.
+ * Each later spell takes its targets as the first did (`_selectTargetTiming` 1 BEFORE_SPELL_START, or 2 with the main
+ * target dead: `pick()` again — nobody: the cast ends TARGET_DEAD, its cooldown kept since a spell came (`UpdateCooldownWhenFinish`)
+ * and the rest of its stand dropped; else the first spell's targets still `ValidAndAlive`), is held by 麻痹 (`OnSpellStart` →
+ * `CanDoAbilitySpellOn`) and calls `fire(targets)` — no OnOutputAttackOrHeal (`spellCnt` 0 only): no attack count, no SP.
+ * Whatever ends the swing ends the spells still to come: a cut (stun, freeze …), 麻痹, a mode switch, death.
+ * @param {Battle} b @param {Unit} e @param {Swing} sw @param {Unit[]} first the first spell's targets
+ * @param {(targets: Unit[]) => void} fire @param {() => Unit[]} pick
+ */
+function laterEnemySpells(b, e, sw, first, fire, pick) {
+  const rec = multiRecordOf(e);
+  if (!rec || !(/** @type {number} */ (rec.times) > 0) || !(/** @type {number} */ (rec.dur) > 0)) return;
+  const scale = sw.scale ?? 1;
+  const at = multiHitTimes(rec, 0, scale * /** @type {number} */ (rec.dur), null);
+  const cuts = e.castCuts, mode = e.mode, end = b.time + e.castLeft;
+  for (let i = 1; i < at.length; i++) {
+    b.after(at[i] - 1e-9, () => {
+      if (!e.alive || e.castCuts !== cuts || e.mode !== mode || !e.castSwing || !(e.castLeft > 0) || b.time > end + 1e-6) return;
+      let targets;
+      if (sw.sel === 1 || (sw.sel === 2 && !strikable(first[0]))) {
+        targets = pick();
+        if (!targets.length) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
+      } else {
+        targets = first.filter(strikable);
+        if (!targets.length) return;
+      }
+      fire(targets);
+    }, { owner: e });
+  }
+}
+
+/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number }} MultiRec */
+
+/**
+ * The data record of the ability enemy `e` swings with (attackClipOf's, before simdata.js normAttackAnim keeps only its
+ * timing): its kit's `swingClip`, else data/enemies.json `attackAnim` of its mode, its `_combat` one while that swings —
+ * the multi-spell fields `times` / `delta` / `allEv` / `hits` with it (tools/local-extract/attack_timing.py ability).
+ * @param {Unit} e @returns {MultiRec | null}
+ */
+function multiRecordOf(e) {
+  if (e.profile?.swingClip) return /** @type {MultiRec} */ (/** @type {unknown} */ (e.profile.swingClip));
+  /** @typedef {MultiRec & { combat?: MultiRec | null, mode0?: unknown, modes?: Record<string, MultiRec | null> | null }} RawRec */
+  const a = /** @type {RawRec | undefined} */ (e.def?.raw?.attackAnim);
+  const r = a ? enemyModeRecord(a, e) : null;
+  return (e.atkCombat && r?.combat ? r.combat : r) ?? null;
+}
+
+/**
+ * When the spells of a MultiMeleeAttack / MultiRangedAttack come, s from the start of its swing or cast (docs/rules/sim.md
+ * 「적 스킬 = 일반 공격 차례」 다중 타격; 공식 클라에서 확인): 1 + `_additionalTimes` (`rec.times`) spells, or the blackboard's
+ * `times` when it has one (Multi*Attack.DoSetData: additional = max(0, times − 1); a buff that sets it, 破城者's, passes
+ * `times`). The first comes at `first` (the frame its ability waits for — castStrikeAt); each next one, with
+ * `_waitAttackEventForAllAttacks` (`allEv`), at the clip's next OnAttack frame (`hits`) × the scale the clip plays at — the
+ * ability waits for that event (`WaitWhileForFixedSeconds(CheckNotReceivedNext, m_cachedDuration)`), up to its whole length
+ * past the last frame —, else `_triggerDelta` (`delta`, a blackboard `hit_interval` first) × that scale after the one
+ * before (`WaitForFixedSeconds(m_animScale × m_triggerDelta)`). The enemies' normal attacks (laterEnemySpells) and their
+ * kits' skills (content/enemies/helpers.js multiHitsAt) read it.
+ * @param {MultiRec | null | undefined} rec the record with the clip (castClip's `rec`; an attack's `attackAnim`)
+ * @param {number} first @param {number} len the length the clip plays to @param {Record<string, number> | null | undefined} bb
+ * @param {number | null} [times] @returns {number[]}
+ */
+export function multiHitTimes(rec, first, len, bb, times = null) {
+  const n = times != null ? Math.max(1, Math.trunc(times)) : bb && bb.times != null ? Math.max(1, Math.trunc(bb.times))
+    : 1 + Math.max(0, (rec && rec.times) || 0);
+  const k = rec && rec.dur != null && rec.dur > 0 && len > 0 ? len / rec.dur : 1;
+  const ev = rec && rec.allEv && Array.isArray(rec.hits) ? rec.hits : null;
+  const delta = (bb && bb.hit_interval != null ? bb.hit_interval : rec && rec.delta) || 0;
+  const out = [first];
+  for (let i = 1; i < n; i++) out.push(ev ? (i < ev.length ? first + (ev[i] - ev[0]) * k : out[i - 1] + len) : out[i - 1] + delta * k);
+  return out;
 }
 
 /**
