@@ -356,11 +356,15 @@
   `RangedAlways`)은 엔진의 공격 판정 안에서 나간다(2026-12-13, 공식 클라에서 확인: 공격 묶음 `AbilitySelectableGroup`의 트리거가 OR이고 `_NextAttackOrExit`가 그
   트리거로 같은 판정에서 다음 공격): 대상이 없을 때 프로필 `noTargetTurn`이 그 차례를 `ai.js startTurn`으로 시작하므로 상태가 꺼지지 않는다 — 적(사키코)·치료 대상(하루카
   스킬 중)이 있으면 일반 공격이 먼저. 하루카 `ShieldOnly`는 모드의 공격 클립(`_animKey` Attack·Skill_Loop·Skill_2_loop·Skill_3_Loop_A, `_maxAnimScale` 1)을 휘두르고
-  그 OnAttack에 재능 능력이 거품 대상을 고르며(`_selectTargetTiming` 1, `_allowNoTarget`이라 그때 없으면 쿨다운은 그대로), 사키코 `RangedAlways`는 `_animKey`가 없어
+  그 OnAttack에 재능 능력이 거품 대상을 고르며(`_selectTargetTiming` 1, `_allowNoTarget`이라 그때 없으면 쿨다운은 그대로) — 그 시작은
+  일반 공격처럼 'swing'(9번째 칸 `ShieldOnly`)이라 화면은 모드의 공격 역할 클립을 휘두르고 소리는 그 자식의 START를 휘두름 시작에 낸다
+  (`AbstractAnimatedAbility.OnCastStart`; 전에는 휘두름 없이 거품만 그리고 START가 거품 때 났다). `_faceToTarget`의 입력 대상은 모드의 공격
+  트리거 `GroupTrigger`(ANY: 대상을 찾은 첫 자식 트리거의 대상 — 2026-12-13, 공식 클라에서 확인 `GroupTrigger.Search`·`get_target`)라 거품 선택기의
+  첫째다(그녀 자신이면 돌지 않음). 사키코 `RangedAlways`는 `_animKey`가 없어
   공격 간격 끝에 음표를 쏜다(아래 「일반 공격 타이밍」 클립을 틀지 않는 능력 — 그 능력이 시작에 `Idle`을 틀고 사키코의 Idle 클립에는 OnAttack이 없음; 화면도 그 음표에
   클립을 틀지 않는다 — `render.md` 「스킬 중 공격 클립」 Default 모드의 클립 없는 공격). 그 전엔 두 키트가
   자동 시전 패스 뒤 `tick` 훅에서 공격이 준비된 순간 곧바로 거품·음표를 내고 상태를 켜(`kitAttackState`), 준비된 틱이 패스와 겹치면 그 패스는 상태가 꺼진 것으로 봤다.
-  재발 방지: `test/sim/auto-attack-state.test.js`.
+  재발 방지: `test/sim/auto-attack-state.test.js`, `test/content/op_haruka.test.js`(T1 — 거품 휘두름의 'swing').
 - 대상 없는 시전(2026-12-13, 공식 클라에서 확인: `CastSkill.UseSkill`·`DoCast`, `AbilityStandard.CastDirectly`, `AbilitySequenceGroup`·`AbilityParallelGroup`·
   `AbilityFirstSucceedGroup`·`AbilitySelectableGroup`의 `CastDirectly`, `AbilitySelectableGroup.AbilityConfigs.TryCastDirectly`, `ActiveBuffAbility.allowNoTarget`,
   `ExtraAbilities.OnEvent`, `SkillState._StartSkill`·`_DoStartSkill`): `_trigger`가 없는 CastSkill은 스킬 능력을 `CastDirectly`로 시전하고 그것이 성공해야 SP를 쓴다. 능력이

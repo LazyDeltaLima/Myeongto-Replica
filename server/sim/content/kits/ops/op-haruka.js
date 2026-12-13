@@ -112,21 +112,21 @@ export default {
     /** A bubble's 庇护 now: ×damage_resistance_scale while her S3 runs. @param {Unit} u */
     const shelterNow = (u) => shelter * (skillOn(u, S3) ? s3Scale : 1);
 
-    /** Give `a` a bubble from `u` (its 庇护, her ATK of now for the T2 heal). @param {Battle} battle @param {Unit} u @param {Unit} a @param {boolean} [only] */
-    function bubble(battle, u, a, only = false) {
+    /** Give `a` a bubble from `u` (its 庇护, her ATK of now for the T2 heal). @param {Battle} battle @param {Unit} u @param {Unit} a */
+    function bubble(battle, u, a) {
       const v = shelterNow(u);
       battle.addBuff(a, {
         key: BUBBLE, source: u, visible: true, mods: protectMods(v), tags: ['talent'],
         data: { v, atk: u.s.atk, heal: t2Heal, prob: t2Prob, sp: t2Sp, boom: false },
       });
       // `k`: haruka_t_1 ON_BUFF_START PlayAudio haruka_shield_start_ally at its holder; `src` her: the event is her kit's (render: its bundle draws the bubble — fxstatus.js KEY_FX — and no stand-in shield)
-      battle.fx('shield', { x: a.x, y: a.y, id: a.id, src: u.id, kind: 'bubble', k: 'haruka:t1', ...(only ? { only: u.id } : null) });
+      battle.fx('shield', { x: a.x, y: a.y, id: a.id, src: u.id, kind: 'bubble', k: 'haruka:t1' });
     }
-    /** One bubble grant of `u` on her current range: up to grantCount allies. Returns how many got one. @param {Battle} battle @param {Unit} u @param {boolean} [only] */
-    function grant(battle, u, only = false) {
+    /** One bubble grant of `u` on her current range: up to grantCount allies. Returns how many got one. @param {Battle} battle @param {Unit} u */
+    function grant(battle, u) {
       const list = bubbleCands(battle, u, u.rangeKeySet || new Set(u.rangeKeys || []));
       const n = Math.min(grantCount(u), list.length);
-      for (let i = 0; i < n; i++) bubble(battle, u, list[i], only && i === 0);
+      for (let i = 0; i < n; i++) bubble(battle, u, list[i]);
       return n;
     }
     /** Re-read the 庇护 of every bubble of `u` (S3's start / end). @param {Battle} battle @param {Unit} u */
@@ -191,10 +191,27 @@ export default {
      * the attack record's timing) and on its OnAttack event (`_waitForAttackEvent`) triggers the talent ability, which picks
      * the allies then (`_selectTargetTiming` 1); `_allowNoTarget`: nobody left then is no refund. Until 2026-12-13 the
      * bubble came at once as the attack was ready, from a tick hook after the automatic cast pass.
+     * Its start is a swing like an attack's (ai.js updateAlly's 'swing'), the 9th field `ShieldOnly` naming the child: the
+     * view swings the mode's attack role (render/spine.js swing) and sounds that child's START then (public/js/audio.js
+     * `_swingOf`, the mode's `sig`), as the client's `AbstractAnimatedAbility.OnCastStart` does. `_faceToTarget`: the input
+     * target is the attack trigger's — a `GroupTrigger` (ANY) whose target is that of the first child trigger that finds one,
+     * here the ally selector's first (official client: `GroupTrigger.Search`), the ally she bubbles first — herself turns
+     * nothing (`Entity.FaceToTarget`'s 0.2-tile threshold; the view's turnToward the same). Until 2026-12-13 no swing came:
+     * the view drew the bubble without one and the START sounded with the bubble.
      * @param {Battle} battle @param {Unit} unit
      */
-    const shieldTurn = (battle, unit) => (bubbleCands(battle, unit, unit.rangeKeySet || new Set(unit.rangeKeys || [])).length
-      ? { strike: () => { grant(battle, unit, true); } } : null);
+    const shieldTurn = (battle, unit) => {
+      const aim = bubbleCands(battle, unit, unit.rangeKeySet || new Set(unit.rangeKeys || []))[0];
+      if (!aim) return null;
+      return {
+        start: (/** @type {{ strike: number }} */ t) => {
+          const kind = battle.effectiveProfile(unit).projectile || 'none';
+          battle._ev(['swing', unit.id, Math.round(t.strike * 1000) / 1000, kind, 0, aim.id, 0, 0, 'ShieldOnly']);
+          if (aim !== unit) { unit.faced = true; unit.faceTgt = aim; }   // (ai.js faceIdle turns her back with nothing left to do)
+        },
+        strike: () => { grant(battle, unit); },
+      };
+    };
 
     return {
       trait: { ...(atkTargets > 1 ? { maxTargets: atkTargets } : null), noTargetTurn: shieldTurn },

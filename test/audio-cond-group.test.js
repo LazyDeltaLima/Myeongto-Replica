@@ -110,10 +110,11 @@ describe('attack groups with a condition per child', () => {
     const heard = (ev) => { a.played.length = 0; a.handleBattleEvents(ev); return [...a.played]; };
     assert.ok(heard([['fx', 'swire2Throw', 0, 0, { id: 1, signal: 'spawnToken', k: 'swire2:throw' }]]).includes('p_atk_richbttl_h'));
     assert.ok(heard([['fx', 'airstrike', 0, 0, { id: 2, signal: 'fireToToken', k: 'angel2:s3fire' }]]).includes('p_atk_tlsrhgns_s'));
-    assert.ok(heard([['fx', 'shield', 0, 0, { id: 5, kind: 'bubble', only: 4 }]]).includes('p_atk_idgfshblh'), 'Default mode');
+    // ShieldOnly: its START as its swing starts (op-haruka.js shieldTurn, the 'swing' 9th field), none with the bubble
+    assert.deepEqual(heard([['swing', 4, 0.5, 'arrow', 0, 5, 0, 0, 'ShieldOnly']]), ['p_atk_idgfshblh'], 'Default mode: the ShieldOnly child, not the plain p_atk_idgfshbl_n');
+    assert.deepEqual(heard([['fx', 'shield', 0, 0, { id: 5, src: 4, kind: 'bubble' }]]).filter((f) => /^p_atk_idgfshbl/.test(f)), [], 'the bubble itself: no attack START');
     heard([['skill', 3, 1]]);
-    assert.ok(heard([['fx', 'shield', 0, 0, { id: 5, kind: 'bubble', only: 3 }]]).includes('p_atk_idgfshbl_s'), 'S3 mode');
-    assert.ok(!heard([['fx', 'shield', 0, 0, { id: 5, kind: 'bubble' }]]).some((f) => /^p_atk_idgfshbl/.test(f)), 'a bubble with an attack: that attack\'s sound');
+    assert.deepEqual(heard([['swing', 3, 0.333, 'none', 0, 5, 0, 0, 'ShieldOnly']]), ['p_atk_idgfshbl_s'], 'S3 mode');
   });
 
   test('卡涅利安: a charged cast keeps [full], so 2 charges right after it are silent; an uncharged one sounds them', () => {

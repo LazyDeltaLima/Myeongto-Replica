@@ -126,6 +126,11 @@ test('T1 浮光泡影: with each attack a bubble goes to the ally of her range w
   h.run(1.6);
   assert.deepEqual(bubbled(h), [1, 2, 3]);
   assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u).length, 0, 'no attack');
+  // each is a swing that names its child (the view's attack clip, the child's START sound): strike 0.5 s, turned to the
+  // ally the trigger found first — herself last (no turn: the view's 0.2-tile threshold)
+  const sw = h.eventsOf('swing').filter((e) => e[1] === u.id).slice(-3);   // (the ones since fresh)
+  assert.deepEqual(sw.map((e) => [e[2], e[5], e[8]]), [[0.5, a.id, 'ShieldOnly'], [0.5, b.id, 'ShieldOnly'], [0.5, u.id, 'ShieldOnly']]);
+  assert.equal(h.eventsOf('fx').filter((e) => e[1] === 'shield' && 'only' in (e[4] ?? {})).length, 0, 'the bubble carries no START of its own');
   h.run(3.2);
   assert.deepEqual(bubbled(h), [1, 2, 3], 'nobody left in range (the one at (10, 9) is outside)');
   const bub = a.findBuff(BUBBLE);

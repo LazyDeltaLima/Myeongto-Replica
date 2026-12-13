@@ -2531,12 +2531,6 @@ export class AudioManager {
           // local patch (maintainer report 2026-10-07): the skill's going-off sound first, then its impact (kitKeys: the event's own
           // keys in order; kitHitKey: the enemies', the bond's and the block's events)
           const unitOf = (/** @type {unknown} */ id) => this.units.get(id);
-          // 2026-11-04: 遥's ShieldOnly child (nothing to attack or heal: the attack is the bubble) — its START in the running mode
-          if (e[1] === 'shield' && e[4]?.only != null) {
-            const hu = unitOf(e[4].only);
-            const hs = hu ? this._swingOf(hu, 'bullet', now, 0, 'ShieldOnly') : null;
-            if (hs) this._swingCues(hu, hs, 's');
-          }
           // 2026-10-29: the running skill switches its owner's mode on the way (维什戴尔's 过载, 乌尔比安 S3's anchor —
           // shared/skill-modes.js SKILL_SUB_MODES): its attacks sound that mode's signals until the skill ends (cueSetOf)
           if (e[4]?.id != null) {

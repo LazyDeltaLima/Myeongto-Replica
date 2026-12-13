@@ -1005,7 +1005,7 @@
       ],
       "enemies": {"enemy_1116_liprr_2":[27,14,13,6499,139251],"enemy_1119_vofsd":[39,15,24,40141,326601],"enemy_1121_lifbos_2":[24,10,14,71814,356521]},
       "hooks": [1,108,6589,1374,1374,1809,1809,10002,42,93,36,29,0,30828,41,76,90,51,1,42,0,0,0],
-      "events": {"atk":1489,"deploy":15,"die":42,"dmg":1809,"engage":12,"face":207,"fx":1293,"heal":474,"leak":51,"skill":65,"spawn":105,"status":816,"swing":1405},
+      "events": {"atk":1489,"deploy":15,"die":42,"dmg":1809,"engage":12,"face":229,"fx":1293,"heal":474,"leak":51,"skill":65,"spawn":105,"status":816,"swing":1473},
       "fx": {"aoe":360,"heal":242,"kitHit":350,"levitate":41,"liberate":26,"phase":17,"shield":257},
       "snaps": "da38e560 9a15a142 1c6efc7a b043982a 2f638ebb 25afc064 84a089de ec905e94 c7d3dbe8 0eaaa77f 0ec58107 397986af 36a97416 cabfcbf2 c625638f d5a64df0 74214b78 71d4f554 26009825 25fd2708 ba07427e b64e2e50"
     },
@@ -1044,7 +1044,7 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[60,14,45,58202,257862],"enemy_1251_lysyta":[51,7,44,5753,72992],"enemy_1329_cbshld":[39,9,30,46708,208480]},
       "hooks": [1,162,6900,1365,1365,1557,1500,1208,30,149,67,61,0,44150,61,83,150,119,1,30,0,0,0],
-      "events": {"atk":1709,"deploy":12,"die":30,"dmg":1500,"engage":6,"face":213,"fx":1336,"heal":545,"leak":119,"skill":128,"spawn":162,"status":700,"swing":1373,"voidHit":57},
+      "events": {"atk":1709,"deploy":12,"die":30,"dmg":1500,"engage":6,"face":229,"fx":1336,"heal":545,"leak":119,"skill":128,"spawn":162,"status":700,"swing":1436,"voidHit":57},
       "fx": {"aoe":213,"heal":236,"kitHit":468,"levitate":61,"shield":301,"shieldBreak":57},
       "snaps": "7e46b1b0 2bd07cf8 48c4fa8b ebb6cc40 a6fb2a1e b6676dfb 134cf65e c1171706 730518e5 38d14f79 bcb42667 c27a3793 6f4e679a 1c7953f9 246d7dfb 7a4b060b 5d536076 3bf709d2 8426a09f d162b02b 0fdb865d b243934a a7436ed1"
     },
