@@ -171,7 +171,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ key?: string, reached?: string[], hit?: string[], trail?: string[], stop?: string[], targetStart?: string[],
  *   move?: string, hook?: unknown, mount?: unknown, link?: number, speed?: number, raise?: number, noRaise?: number,
  *   start?: string[], tileStart?: string[], ground?: string[], sub?: (EProj | null)[], rope?: string, onSrc?: number,
- *   [key: string]: unknown }} EProj an enemy shot (enemy-modes.json `proj`)
+ *   boxLine?: string, boxLineZ?: number, [key: string]: unknown }} EProj an enemy shot (enemy-modes.json `proj`)
  * @typedef {{ proj?: EProj | null, cast?: string[], hit?: string[], summon?: string[],
  *   hopt?: Record<string, { once?: boolean | number, e?: number } | undefined>,
  *   opt?: Record<string, CastOpt | undefined>, dirs?: { t: number, s: string[] }[], buff?: string[], attach?: string[],
@@ -249,6 +249,9 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ at: Pt, ang: number, speed: number, rad: number, l: LiveEntry | null, done: boolean, hit: string[] }} SoulBall
  *   a fireball circling its caster (`soulBalls`: soulFx 'orbit')
  * @typedef {{ l: LiveEntry | null, from: Pt, to: Pt, done: boolean }} SoulLine a soul mage's laser line (`soulLines`)
+ * @typedef {{ from: unknown, to: unknown, half: number, z: number, until: number, l: LiveEntry | null, done: boolean, pts: Pt[],
+ *   ax: number, ay: number, bx: number, by: number }} BoxLine
+ *   冲击之械's 【威光冲击】 box outline (`boxLines`: eboxLineFx)
  * @typedef {{ sMount: number, eMount: number, sOff?: unknown, eOff?: unknown, tween?: number, start?: unknown, gonePause?: unknown,
  *   endDead?: string, [key: string]: unknown }} LineDyn a line's mount points and ends (fx_extract.py `lineDyn` / `lineEm`)
  * @typedef {{ src: View | Anchor, tgt: View | Anchor, until: number, l: LiveEntry | null, sp: Pt | null, dyn: LineDyn,
@@ -8179,6 +8182,74 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     for (const id of [...soulLines.keys()]) { const v = views.get(id); if (!v || v.alive === false || v.remove) soulLineEnd(id); }
   }
   /**
+   * 2026-12-14 (docs/rules/fx.md 「적 채널 스킬의 줄 투사체」 충격지계): 冲击之械's 【威光冲击】 laser (its Bound, projectile
+   * projectile_enemy_acfnca) — the sim's 'link' { from, to, kind 'acfncaLaser', dur, w } as it starts and every `dur` s while
+   * it holds (content/bosses.js kitArmor laser). The projectile's BoxColliderLineEffectBehaviour (`proj.boxLine`:
+   * enemy_acfnca_line_01, world-space looping LineRenderers 0.22 / 0.26 wide) draws the projectile's box — LaserHitBehaviour's
+   * `_laserWidth` (`w`) wide, from the caster to the other 冲击之械 [추정·CN: a CN-only class, known by its fields only — every
+   * LineRenderer through the box's four corners and closed (its `m_Loop`), `_heightOffset` (`boxLineZ`, 0 here) over EDGE_Z]
+   * as both move. Each 'link' holds it `dur` + BOX_SLACK s more; either one's fall ends it at once (`_stopWhenSourceInvalid`,
+   * `_stopIfTargetDead`: the sim's laser stops then too). true = drawn (no stand-in beam).
+   */
+  const BOX_SLACK = 0.25;
+  /** @type {Map<string, BoxLine>} */
+  const boxLines = new Map();   // `${from}:${to}` → its record
+  /** @param {Ev} e @param {Views} views */
+  function eboxLineFx(e, views) {
+    const o = /** @type {FxRec} */ (e[4]), v = views.get(o.from), t = views.get(o.to), w = Number(o.w);
+    if (!v || !t || v === t || !(w > 0) || !eOn(v)) return false;
+    const pr = Object.values(ebindOf(v)?.skills || {}).map((p) => p?.proj).find((p) => typeof p?.boxLine === 'string');
+    const r = pr?.boxLine ? efx(pr.boxLine) : null;
+    if (!r) return false;
+    const k = `${o.from}:${o.to}`, until = clockS + (Number(o.dur) > 0 ? Number(o.dur) : 1) + BOX_SLACK;
+    const had = boxLines.get(k);
+    if (had && !had.done) { had.until = Math.max(had.until, until); return true; }
+    /** @type {BoxLine} */
+    const rec = { from: o.from, to: o.to, half: w / 2, z: EDGE_Z + (Number(pr?.boxLineZ) || 0), until, l: null, done: false, pts: [], ax: 0, ay: 0, bx: 0, by: 0 };
+    boxLines.set(k, rec);
+    boxLinePlace(rec, v, t);
+    spawn(r[0], r[1], { ...(rec.pts[0] || { x: v.x, y: v.y, z: rec.z }) }, { owner: null, buff: false, until: null, tag: 'boxLine' }, { over: false, hook: v }).then((l) => {
+      if (!l) return;
+      if (rec.done) { l.inst.stop(); return; }
+      rec.l = l;
+      if (rec.pts.length) l.inst.setPath?.(rec.pts);
+    });
+    return true;
+  }
+  /**
+   * Box line `rec`'s outline between views `v` and `t` now (none while they stand on one point); true when it moved — its
+   * points are kept and set again only then (the 冲击之械 stand still between their pushes).
+   * @param {BoxLine} rec @param {View} v @param {View} t
+   */
+  function boxLinePlace(rec, v, t) {
+    const dx = t.x - v.x, dy = t.y - v.y, L = Math.hypot(dx, dy);
+    if (!(L > 1e-6)) return false;
+    if (rec.pts.length && rec.ax === v.x && rec.ay === v.y && rec.bx === t.x && rec.by === t.y) return false;
+    rec.ax = v.x; rec.ay = v.y; rec.bx = t.x; rec.by = t.y;
+    const nx = (-dy / L) * rec.half, ny = (dx / L) * rec.half, z = rec.z;
+    rec.pts = [{ x: v.x + nx, y: v.y + ny, z }, { x: t.x + nx, y: t.y + ny, z }, { x: t.x - nx, y: t.y - ny, z }, { x: v.x - nx, y: v.y - ny, z }, { x: v.x + nx, y: v.y + ny, z }];
+    return true;
+  }
+  /** @param {string} k */
+  function boxLineEnd(k) {
+    const rec = boxLines.get(k);
+    if (!rec) return;
+    boxLines.delete(k);
+    rec.done = true;
+    if (rec.l) finishShot(rec.l.inst, rec.l);
+  }
+  /**
+   * The box lines follow their two 冲击之械; one gone (or no 'link' for `dur` + BOX_SLACK s) ends its line.
+   * @param {Views} views
+   */
+  function stepBoxLines(views) {
+    for (const [k, rec] of [...boxLines]) {
+      const v = views.get(rec.from), t = views.get(rec.to);
+      if (!v || !t || v.alive === false || v.remove || t.alive === false || t.remove || clockS > rec.until) { boxLineEnd(k); continue; }
+      if (boxLinePlace(rec, v, t) && rec.l) rec.l.inst.setPath?.(rec.pts);
+    }
+  }
+  /**
    * 2026-10-10: “萨米的意志”'s 冰凌 — sim fx 'column' { x, y, c, id, key, sub, r0, dir, speed, dist, life } once at the strike
    * (content/bosses.js kitDeer, docs/rules/sim.md 「萨米的意志 冰凌」): projectile `key` runs from row `r0` of column `c` along
    * `dir` at `speed` and places projectile `sub` on the tile k·`dist` from the start as it passes (k·dist / speed s after the
@@ -10288,6 +10359,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'explode' && e[4]?.id != null && SHOT_BLASTS.has(/** @type {string} */ (e[4].kind))) { if (eshotBlast(e, views)) ownFx.add(e); return; }
           if ((e[1] === 'telegraph' || e[1] === 'explode') && e[4]?.caster != null && STUCK_SHOTS[/** @type {string} */ (e[4].kind)]) { if (estuckFx(e, views)) ownFx.add(e); return; }   // 2026-11-14: W's C4
           if (e[1] === 'link' && e[4]?.kind === 'faithLink') { if (efaithFx(e, views)) ownFx.add(e); return; }   // 2026-11-14: 假想敌：铳's chains
+          if (e[1] === 'link' && e[4]?.kind === 'acfncaLaser') { if (eboxLineFx(e, views)) ownFx.add(e); return; }   // 2026-12-14: 冲击之械's 【威光冲击】
           // 2026-11-12: 规程 m10's 盐坨子炮 (cannonFx, cannonBlast)
           if (e[1] === 'cannon') { if (cannonFx(e)) ownFx.add(e); return; }
           if (e[1] === 'explode' && e[4]?.kind === 'cnnonShell') { if (cannonBlast(e, views)) ownFx.add(e); return; }
@@ -10487,6 +10559,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (bindTiles.size) stepBindTiles(); // 2026-11-26: the tile-binding global buffs' tiles (bindTiles)
       stepCannons(); // 2026-11-12: 规程 m10's 盐坨子炮 (setCannons)
       if (lastViews && (soulBalls.size || soulLines.size)) stepSouls(lastViews, dt * gameRate()); // 2026-11-12: 魂灵法骸's fireballs
+      if (lastViews && boxLines.size) stepBoxLines(lastViews); // 2026-12-14: 冲击之械's 【威光冲击】 box
       if (index) flushDeploys(lastViews); // 2026-10-11: the operators' / tokens' deploy effects
       if (index) stepTokenAuras(lastViews); // 2026-10-22: the summons' skill auras
       if (index) stepBountyMarks(lastViews); // 2026-11-14: 规程's 悬赏 mark over a bounty enemy's head
@@ -10669,6 +10742,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       camFx.clear(); camWant.clear();
       acRains.clear();   // 2026-11-11: 悲惨之雨's floors (dropped with `live` above)
       soulBalls.clear(); soulLines.clear();   // 2026-11-12: 魂灵法骸's fireballs, 魂灵残迹's laser (dropped with `live`)
+      boxLines.clear();   // 2026-12-14: 冲击之械's laser boxes (dropped with `live`)
       cannons.clear();   // 2026-11-12: the 盐坨子炮 (dropped with `live`; the next battle's setCannons lays them)
       for (const rec of bandTiles.values()) rec.off = true;   // 2026-11-12: the prep's tile 指令 floors (dropped with `live`)
       bandTiles.clear();

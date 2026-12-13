@@ -1016,6 +1016,13 @@ def proj_record(key, roots):
                 r['rope'] = d['_mainEffect']
             if d.get('_hookStartPoint'):
                 r['hook'] = int(d['_hookedStartPointType'])
+        # (2026-12-14) a BoxColliderLineEffectBehaviour (CN-only class: `_lineEffectKey` + `_heightOffset`): the line effect it
+        # draws along the projectile's box — 冲击之械's projectile_enemy_acfnca, enemy_acfnca_line_01 (render/fxgame.js
+        # eboxLineFx); `boxLineZ` its height offset when not 0
+        if isinstance(d.get('_lineEffectKey'), str) and d['_lineEffectKey'] and '_heightOffset' in d:
+            r['boxLine'] = d['_lineEffectKey']
+            if d['_heightOffset']:
+                r['boxLineZ'] = round(d['_heightOffset'], 3)
         if '_lifeTime' in d:
             r['lifeTime'] = round(d['_lifeTime'], 3)
         for k in ('_projectileKey', '_subProjectileKey', '_childProjectileKey'):
@@ -1152,7 +1159,7 @@ def emit_part(abilities, projs):
                 for f in ('trail', 'hit', 'reached', 'targetStart', 'start', 'tileStart', 'stop'):
                     if pr.get(f):
                         proj[f] = pr[f]
-                for f in ('move', 'speed', 'raise', 'noRaise', 'link', 'fallingTime', 'onSrc', 'rope', 'hook', 'ground'):
+                for f in ('move', 'speed', 'raise', 'noRaise', 'link', 'fallingTime', 'onSrc', 'rope', 'hook', 'ground', 'boxLine', 'boxLineZ'):
                     if f in pr:
                         proj[f] = pr[f]
                 # 2026-10-10: the sub-projectiles it places (`_subProjectileKey` …: 萨米的意志's 冰凌 projectile_enemy_smdeer leaves a
@@ -1234,6 +1241,8 @@ def names_of_part(p):
     pr = p.get('proj') or {}
     for f in ('trail', 'hit', 'reached', 'targetStart', 'start', 'tileStart', 'stop'):
         out += pr.get(f, [])
+    if pr.get('boxLine'):
+        out.append(pr['boxLine'])
     out += p.get('summon', []) + p.get('dying', []) + p.get('ready', [])
     out += [x for side in ('from', 'to') for x in (p.get('blink') or {}).get(side, [])]
     for sp in pr.get('sub', []):

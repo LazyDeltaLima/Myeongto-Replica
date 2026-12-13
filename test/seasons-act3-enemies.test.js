@@ -342,15 +342,16 @@ test('冲击之械\'s laser: on from the step after it leaves, off as an operato
   const go = () => {
     const { h } = machineField(FNC2);
     const w = h.unit('t_wall'), w2 = h.unit('t_wall2');
-    let left = null;
+    let left = null, width = null;
     const fx = h.b.fx;
-    h.b.fx = function (type, p) { if (type === 'link' && p.kind === 'acfncaLaser') left ??= h.b.tickCount; return fx.call(this, type, p); };
+    h.b.fx = function (type, p) { if (type === 'link' && p.kind === 'acfncaLaser') { left ??= h.b.tickCount; width = p.w; } return fx.call(this, type, p); };
     h.runUntil(() => left != null, 60);
-    return { h, w, w2, at: left };
+    return { h, w, w2, at: left, width };
   };
   const buff = (u) => !!u.findBuff('boss:acfncaArea');
-  const { h, w, w2, at } = go();
+  const { h, w, w2, at, width } = go();
   assert.equal(h.b.tickCount - 1, at, 'the step it left in');
+  assert.ok(Math.abs(width - 2.9) < 1e-9, `its link carries the box's width for the view's outline (fx.md 「적 채널 스킬의 줄 투사체」): ${width}`);
   assert.ok(!buff(w) && !buff(w2), 'nothing in that step');
   h.step();
   assert.ok(buff(w) && buff(w2), 'its first turn');

@@ -4928,6 +4928,17 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
   추출기 `enemy_bindings.py`는 `HarpoonRenderer`의 줄을 `proj.rope`, 걸린 시작점을 `proj.hook`으로 읽는다. 전에는 두 `_mainEffect`가 `proj.trail` 하나로
   섞여, 첫 칸이 몸 이펙트였다. 줄 투사체는 이제 `rope`을 먼저 쓴다. 확인: `eskill-lasso.test.js` 「假想敌：铳」(실제 키트, 고치기 전 실패). 이펙트 golden:
   hidden-boss_9-pair·solo. [화면 미확인: 아레나 2배속]
+- 충격지계(`enemy_9027_acfnca`, 가상적: 기계의 부속) 【위광 충격】의 레이저(2026-12-14, 공식 클라에서 확인 — CN 투사체·이펙트 프리팹): 능력 `Bound`의 투사체
+  `projectile_enemy_acfnca`는 다른 충격지계에 붙고(`AttachToTarget`) `LaserHitBehaviour`(`_laserWidth` 2.9)의 상자를 두 충격지계 사이에 둔다(시뮬 규칙은
+  sim.md 「투사체가 닿고 멈추는 때」). 그 그림은 같은 투사체의 `BoxColliderLineEffectBehaviour`(`_lineEffectKey` `enemy_acfnca_line_01`, `_heightOffset` 0)다.
+  그 이펙트는 월드 공간 LineRenderer 셋(폭 0.22·0.22·0.26, `m_Loop` 참, 재질 `acfnca_07`~`_09`)뿐이다. 그 클래스는 CN에만 있어 필드만 안다
+  [추정·CN: 선마다 상자의 네 모서리를 지나 닫힌다(`m_Loop`과 선 폭으로 본 것), 높이는 바닥 위 `EDGE_Z` + `_heightOffset`]. 전에는 추출기가
+  `_lineEffectKey`를 안 읽어 그 이펙트가 추출되지 않았고, 시뮬의 fx `link` `acfncaLaser`(시작과 1초마다)가 일반 대역 빔으로 그려졌다.
+  우리: `enemy_bindings.py`가 그것을 `proj.boxLine`(0이 아니면 `boxLineZ`)으로 읽는다. 시뮬은 `link`에 상자 폭 `w`를 싣는다(`bosses.js kitArmor`, 상자 폭의
+  출처는 시뮬 하나). `fxgame.js eboxLineFx`는 그 선을 한 번 만들고 매 프레임 두 충격지계 사이 상자의 네 모서리로 잇는다(`setPath`, 움직일 때만).
+  `link`마다 `dur` + 0.25초씩 늘리고, 둘 중 하나가 쓰러지면 바로 끝낸다. 시뮬의 레이저도 그때 멈추므로(`_stopWhenSourceInvalid`·`_stopIfTargetDead`)
+  멈춤 신호는 따로 없다. 대체 빔은 안 그린다. 재발 방지: `test/render/acfnca-fx.test.js` 「【威光冲击】」(고치기 전 실패),
+  `test/seasons-act3-enemies.test.js` 레이저 시험(`w`). [화면 미확인: 공식 화면과 나란히]
 - 일반 공격의 연결 투사체(2026-11-14): 완구 외발자전거(`enemy_10018_sgrobh`)의 작살 `projectile_enemy_sgrobh_1`/`_2`(`HarpoonMovement` 속도 30,
   `_linkDuration` 0.2, 줄 `enemy_sgrobh_attack_01`/`_02`)는 데이터에 `shot`이 없어 시뮬이 바로 맞힌다. 화면은 그 `atk`에서 줄을 대상까지 뻗어(속도 30)
   닿은 뒤 0.2초 두고 사라지게 한다(`fxgame.js elinkShot`, 채널과 같은 `linkLine`). 대체 화살은 안 그린다. 두 대상을 치면 줄도 둘이다. 전에는

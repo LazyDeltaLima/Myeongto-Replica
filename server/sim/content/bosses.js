@@ -2576,7 +2576,8 @@ function kitArmor(ab, e) {
   const laser = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ o) => {
     /** @type {Map<Unit, Buff>} */
     const inside = new Map();
-    const line = () => b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: o.id, kind: 'acfncaLaser', dur: 1 });
+    // (`w`: the box's width — the view draws its outline, render/fxgame.js eboxLineFx)
+    const line = () => b2.fx('link', { x: e2.x, y: e2.y, from: e2.id, to: o.id, kind: 'acfncaLaser', dur: 1, w: FNC_LASER_HALF * 2 });
     let n = 0;
     line();
     b2.addProjectile({ from: o, target: o, hitDead: true, turns: Number.MAX_SAFE_INTEGER, visual: 'none', source: e2, fixed: true, noWipe: true, onTurn: (p) => {
