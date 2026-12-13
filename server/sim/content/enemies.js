@@ -129,7 +129,7 @@ import { SPECIAL_KITS } from './enemies/special.js';
 import { BOUNTY_KITS } from './enemies/bounty.js';
 import { LEADER_KITS } from './enemies/leaders.js';
 import { hypot } from '../detmath.js';
-import { enemyHasAttack, interruptEnemyCast, palsyInterrupt } from '../ai.js';
+import { enemyHasAttack, enemyCastStand, interruptEnemyCast, palsyInterrupt } from '../ai.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, shoot, attachShot, alliesInTiles,
@@ -548,6 +548,8 @@ function onSkillSlot(b, c) {
   const ready = [];
   for (const a of ab.list) {
     if (!a.fire || a.cd == null || !(a.left <= 1e-9) || !slotSkill(e, ab, a) || !canCast(e, a.sil, b)) continue;
+    // a skill of a mode the enemy is not in is detached (`EnemySkill.Detach` → `isEnabled` false: `CheckAvailable` refuses it)
+    if (a.pause && safe(b, e, () => /** @type {NonNullable<EnemyAbility['pause']>} */ (a.pause)(b, e))) continue;
     if (!((ab.sk[a.name].cast.family ?? FAMILY_ATTACK | FAMILY_COMBAT) & family)) continue;
     if (a.cond && !safe(b, e, () => a.cond(b, e, a))) continue;
     ready.push(a);
@@ -575,6 +577,45 @@ function onSkillSlot(b, c) {
     c.cast = { dur: nx.dur, atkCd: e.s.interval };
     ab.casting = nx.dur > 0 ? { a: nx.a ?? a, cast: nx.cast ?? cast, until: b.time + nx.dur, open: false } : null;
   }
+}
+
+/**
+ * A forced cast of skill ability `a` of enemy `e` — the client's `Nodes.TriggerEnemySkill` (a talent buff's node) →
+ * `Enemy.TriggerEnemySkill`, 공식 클라에서 확인: `_checkSkillReady` asks `EnemySkill.CheckAvailable` (its cooldown over — `a.cd`
+ * when the kit gives one —, not silenced unless `_ignoreSilence`, and its ability `isReady`: not while it casts);
+ * `_clearPalsyingBuffBeforeTrigger` (`clearPalsy`) takes the 麻痹 buff off first (the palsy state then lets it go —
+ * `PalsyState.CheckSwitchOut`); `_interruptCurAbility` (`interrupt`) cuts the swing or skill cast running. The cast goes
+ * through the attack wrapper (the combat one when blocked — the skill's `_familyMask` must hold that family), from any
+ * state but a stun's (`StunState.CheckSwitchOut`): `AttackWrapper.Cast` restarts the main attack's cooldown, the enemy
+ * stands for the cast (castLength) and the skill's cooldown restarts as it ends — as an attack slot's cast (onSkillSlot).
+ * Returns true when it casts.
+ * @param {Battle} b @param {Unit} e @param {EnemyAbility} a @param {{ interrupt?: boolean, clearPalsy?: boolean }} [opts]
+ */
+export function triggerEnemySkill(b, e, a, { interrupt = true, clearPalsy = false } = {}) {
+  const ab = e && e.mem && e.mem.ab;
+  const s = ab && a.name ? ab.sk[a.name] : null;
+  if (!ab || !s || !s.cast || !e.alive) return false;
+  if ((a.cd != null && !((a.left ?? 0) <= 1e-9)) || (ab.casting && ab.casting.a === a && e.castLeft > 0 && !e.castSwing)) return false;
+  if (a.pause && safe(b, e, () => /** @type {NonNullable<EnemyAbility['pause']>} */ (a.pause)(b, e))) return false;
+  if (!canCast(e, a.sil, b)) return false;
+  if (!((s.cast.family ?? FAMILY_ATTACK | FAMILY_COMBAT) & (e.blockedBy ? FAMILY_COMBAT : FAMILY_ATTACK))) return false;
+  if (clearPalsy) {
+    const p = e.buffs.length ? e.findBuff('palsy') : null;
+    if (p) b.removeBuff(e, p);
+    e.palsyUntil = -Infinity;
+  } else if (b.time < /** @type {number} */ (e.palsyUntil) - 1e-9) return false;
+  if (interrupt) {
+    if (e.castLeft > 0 && !e.castSwing) interruptEnemyCast(b, e);
+    else if (e.swing || e.castSwing) { e.swing = null; e.castLeft = 0; e.castCuts++; }
+    e.atkStandUntil = -Infinity;
+  }
+  const cast = s.cast, dur = castLength(e, cast, s.bb);
+  if (a.cd != null) a.left = Math.max(TICK, a.cd + dur);
+  e.atkCd = cast.resetMain ? dur + (cast.waitFirst ? e.s.interval : 0) : e.s.interval;
+  ab.casting = dur > 0 ? { a, cast, until: b.time + dur, open: false } : null;
+  enemyCastStand(b, e, dur);
+  castSkill(b, e, a, ab.casting);
+  return true;
 }
 
 /** Does cast record `cast` wait for a projectile — itself, or a child of its sequence (死亡之眼's LineAttack)? */

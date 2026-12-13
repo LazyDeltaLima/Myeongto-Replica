@@ -727,7 +727,8 @@ test('假想敌：鳍: shielded while unblocked (×(1 − damage_resistance) on 
   assert.deepEqual([sg.bb.damage_resistance, sg.bb.damage_scale, ep], [0.4, 1.5, 0.4]);
   const { h, hits, neural } = eelField(EEL);
   const e = put(h, EEL, [9, 9], { move: true, tag: null });
-  runFor(h, 0.2);
+  // (ShieldGen is cast — Skill2, standing — and its shield comes at the clip's attack event: bosses.js kitEel shieldAb)
+  h.runUntil(() => e.findBuff('boss:aceelShield'), 3);
   assert.ok(e.findBuff('boss:aceelShield') && !e.blockedBy, 'aceel[shield] while walking');
   const w = h.unit('t_wall');
   const hp0 = e.hp;
@@ -749,7 +750,7 @@ test('假想敌：鳍: shielded while unblocked (×(1 − damage_resistance) on 
   assert.ok(w.elem.neural > 0);
   // the blocker gone: the shield comes back
   h.b.kill(w, null);
-  runFor(h, 0.3);
+  h.runUntil(() => e.findBuff('boss:aceelShield'), 3);
   assert.ok(e.findBuff('boss:aceelShield'), 'unblocked again: ShieldGen');
 });
 

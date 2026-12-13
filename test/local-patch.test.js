@@ -989,7 +989,8 @@ describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/local
     h.run(5.9);
     near(e.s.atk, ATK);
     h.runUntil(() => e.s.atk > ATK, 1);
-    assert.ok(Math.abs(h.b.time - t0 - 6) < 0.06, `first cast at 6 s (${h.b.time - t0})`);
+    // (cast at 6 s; the ATK comes at its Skill clip's attack event, 0.333 s in — content/local-patch.js foreverEnhance)
+    assert.ok(Math.abs(h.b.time - t0 - 6.333) < 0.06, `first cast at 6 s, its ATK 0.333 s later (${h.b.time - t0})`);
     tu = unitTuple(e, h.b.time);
     assert.equal(tu[5], 4, 'one bullet spent');
     assert.equal(tu[8], ANIM.SKILL, 'plays its Skill clip');
@@ -1012,7 +1013,7 @@ describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/local
     h.run(2);
     near(e.s.atk, ATK);
     assert.equal(unitTuple(e, h.b.time)[5], 5);
-    h.run(5.1);
+    h.run(5.5);
     near(e.s.atk, ATK * 1.2);
     assert.equal(unitTuple(e, h.b.time)[5], 4);
   });

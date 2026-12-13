@@ -83,8 +83,8 @@
   PRTS: 「每6s尝试触发一次【赐我力量！】，最多成功触发10次」, 침묵 불가.
 - 원본: 같은 수치를 그냥 6초 타이머로 5번 — 탄약이 안 보이고 시전 모션도 없어 「탄환을 써서 강해지는」 모습이 보이지 않았다. 기절 중에도 강화, 이동 속도는 기본값 +20%씩.
 - 로컬: 탄약 5발을 적 SP 막대로 표시(한 발 쓸 때마다 줄어듦), 6초마다 시전(Skill 모션) → 탄약 −1, 공격력·이동 속도 강화, 탄약 0이면 끝.
-  [추정] 기절·빙결·수면 중 시도는 실패(탄약·횟수 그대로, 6초 뒤 다시 시도). 공식은 탄환 모양 칸으로 그리지만 여기서는 막대 하나.
-  시전이 진행 중인 공격을 끊는 부분은 넣지 않았다(이 시뮬의 적 공격은 타격 순간 한 번에 처리).
+  기절·빙결·수면 중 시도는 실패(탄약·횟수 그대로, 6초 뒤 다시 시도 — `StunState.CheckSwitchOut`, 공식 클라에서 확인). 공식은 탄환 모양 칸으로 그리지만 여기서는 막대 하나.
+  2026-12-13부터 진짜 시전이다 — 돌던 공격을 끊고 `Skill` 1초 동안 서 있으며 강화는 그 공격 사건에(「적 스킬 = 일반 공격 차례」 재능이 강제로 시전하는 스킬).
 
 ### 더블린 그림자 캐스터 (深池暗影术师, `enemy_1168_dumage`/`_2`, 수배·전술 특훈 - 굴절 II) — 2026-10-06
 관리자 제보(여러 마리가 한꺼번에 공격)를 조사했다 — 공격 타이밍은 수정 없음, 비행 유닛 공격 안 함을 추가.
@@ -2164,6 +2164,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   쿨이 한 주기 전체가 된다. 키트는 그 스킬에 `pause(b, e)`를 둔다(`content/enemies.js onTick`). 수둔 닌자(`enemy_10116_ymgtop`)의 `SwitchModeTrigger`(Default
   모드, 쿨 60·처음 10): 회전(M1, `rotate_duration` 60초)이 끝나거나 失衡으로 끊긴 뒤 60초 더 기다려 다시 돈다(이전: 쿨이 회전 중에도 흘러 회전이 끝나자마자 다시 돎).
   시험 같은 파일 「the next spin comes a full cooldown after…」.
+- **재능이 강제로 시전하는 스킬·등장 시전** (2026-12-13, 공식 클라에서 확인 — 노드 `Nodes.TriggerEnemySkill.Execute`·`Enemy.TriggerEnemySkill`·`EnemySkill.CheckAvailable`·`Ability.get_isReady`·`PalsyState.CheckSwitchOut`, CN 프리팹 `Skills/<이름>`, 버프 템플릿 `hlchgr_t[skill_trigger]`·`aceel[shield-provider]`): 재능 버프의 `TriggerEnemySkill`은 `_checkSkillReady`면 `EnemySkill.CheckAvailable`(쿨 끝·`_ignoreSilence`가 아니면 침묵 아님·SP — 그리고 그 능력의 `isReady`: 시전 중이면 거짓)을 묻고, `_clearPalsyingBuffBeforeTrigger`면 麻痹 버프를 먼저 지우며(그러면 麻痹 상태도 공격 상태로 나가게 둠), `_interruptCurAbility`면 돌던 휘두름·시전을 끊는다. 시전은 공격 래퍼로(막혔으면 전투 래퍼 — 스킬의 `_familyMask`에 그 가족이 있어야 함), 기절 상태에서는 못 나간다(`StunState.CheckSwitchOut`). 그래서 공격 칸의 시전과 같이 일반 공격의 쿨이 다시 돌고, 시전 길이만큼 서 있고, 스킬의 쿨은 시전 끝에서 다시 돈다 — `content/enemies.js triggerEnemySkill`. 성당 검사(`enemy_10087_hlchgr`) `ForeverEnhance`: 6초마다 강제 시전(탄약이 있고 쌓인 수 < 10), `Skill` 1초 서 있고 탄약은 시전 시작에, 강화는 클립의 공격 사건(`BuffToOwner` `_runActionOnEvent` ON_SPELL_ON, 0.333초)에 — 그 전에 끊기면 강화도 쌓인 수도 없다(`local-patch.js foreverEnhance`; 전에는 6초 틱에 바로 강화하고 0.5초만 멈춤). 가상적: 지느러미(`enemy_9037_aceel`·`_2`) `ShieldGen`: `aceel[shield-provider]`가 0.1초마다 `aceel[shield]`·`aceel[is_blocked]`가 없고 COMBAT 상태가 아니면 강제 시전하고, 공격 칸에서도 시전된다(ATTACK 가족, 우선순위 99, `BuffTrigger` `_checkType` No로 같은 두 버프). `Skill2`(`_timeMode` 0, 공격 시간에 맞춤) 동안 서 있고 보호막은 그 공격 사건에(전에는 시전 없이 바로). 알리스테어, 제국의 여광(`enemy_9032_aclionk`) 【莫非王土】 `store`·`storeA`: 두 가족·쿨 0·우선순위 0인 `EnemySkill`이라 놓인 장비를 고를 수 있는 동안(위 「【莫非王土】 고르는 순서」의 트리거) 공격 칸마다 일반 공격 대신 시전되고(【王权号令】 우선순위 1이 먼저), `Skill_2`(`_timeMode` 0) 동안 서 있다 — 갈래는 시전 시작에, 장비는 클립의 공격 사건에 고른다(`_selectTargetTiming` BEFORE_SPELL_START). 전에는 타이머(첫 장비 2초 뒤라는 옛 가정, 그 뒤 【王权号令】 주기마다 하나)로 시전 없이 활성화했다. 등장 시전: 가상적: 갑주(隐秘核心, `enemy_9013_acstmk_2`) `3`·'갑주를 베는 검'(`enemy_9014_acstma`)·'갑주를 부수는 해머'(`enemy_9015_acstmb`) `2`는 `AlwaysTrigger`·처음 쿨 0·쿨 180000의 `EmptyAnimatedAbility`(`Revive`, 검·해머는 키 `Born` → `Revive`, `_timeMode` 1, 4.433초)라 나오자마자 첫 공격 칸에 시전되어 4.433초 서 있다가 공격한다(`bosses.js entrance`; 검·해머의 것은 Default 모드의 스킬이라 복사본의 `Back_End` 모드에서는 꺼져 시전되지 않는다 — 공격 칸은 이제 꺼진 모드의 스킬(`pause`)을 고르지 않음). 전에는 시전이 없어 곧바로 공격했다. 시험 `test/content/enemy-kit-casts.test.js`, `test/content/enemy-not-cast.test.js`(`OPEN` 비움).
 - **공격으로 차는 SP 스킬** (2026-12-13, 공식 클라에서 확인 — 프리팹 `Skills/<이름>`의 `MeleeAttack`·`RangedAttack`·`MultiMeleeAttack` + `EnemySkill`, 표 `sp`
   INCREASE_WHEN_ATTACK): 일반 공격마다 SP +1(`SpController.OnOutputAttackOrHeal`, 침묵 중에도), SP가 차면 다음 공격 칸에서 그 스킬을 **제 클립·길이·타격으로** 시전하고
   시작에 SP를 쓴다(`CheckAvailable`이 SP를 봄). 공용 `content/enemies/archetypes.js spSkill`(타격은 `spSkillHit`: 일반 공격과 같은 공격 피해, 태그 `spSkillHit` — 매 공격 원소
@@ -3067,8 +3068,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `rangeRadius` 3.4 — `store`/`storeA`에 `range_radius` 없음.
   둘 다 HATRED_DES 최대 `max_target`(≤50 % 2) — 장비는 움직이지 않아(moveCursor 없음) 위협도가 모두 같고, 동률은 `WeightedTarget.CompareTo` →
   `Entity.CompareTo`(`instanceUid` 오름차순)라 **가장 오래된 장비 먼저**(2026-10-15, 옛 [ASSUMED]: 가장 최근 장비 먼저). 그래서 사거리 안에 아무도 없으면 검을
-  건너뛰고 조끼·충격식을 쓰며, 검만 있으면 발동하지 않고 검은 남는다; 주기가 왔는데 고를 것이 없으면 고를 수 있게 되는 즉시 발동(클라는 트리거형)
-  [ASSUMED 주기 자체는 그대로]. 옛 동작: 사거리와 무관하게 가장 최근 장비 — 아무도 없을 때 검이 헛돌고 사라졌다. 테스트 「阿利斯泰尔 莫非王土 order…」 2건.
+  건너뛰고 조끼·충격식을 쓰며, 검만 있으면 발동하지 않고 검은 남는다. 언제 발동하나: 고를 것이 있는 동안 공격 칸마다(2026-12-13 — 「적 스킬 = 일반 공격 차례」
+  재능이 강제로 시전하는 스킬·등장 시전; 전에는 옛 가정의 주기 타이머). 옛 동작: 사거리와 무관하게 가장 최근 장비 — 아무도 없을 때 검이 헛돌고 사라졌다. 테스트 「阿利斯泰尔 莫非王土 order…」 2건.
 
 ## 캐주얼 규칙 모드의 리더 피해 상한 완화 (2026-10-15, 관리자 결정)
 - 공식 限伤(보스전·숨겨진 핵심에서 리더에게 들어가는 `ceil(최종 피해) ≥ 300000`의 한 방은 통째로 무효, `server/sim/damage.js leaderHitLimit`, `docs/research/11-limits-official.md` §2)은 클래식 규칙 모드에서 그대로다.

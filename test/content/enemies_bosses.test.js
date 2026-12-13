@@ -4062,8 +4062,9 @@ test('“斩胄之剑” / “破胄之锤” 初始模式 attack: every ally in
     h.step();
     put(h, key, [3, 8], { tag: 'part' });
     // (the first attack: its wind-up, then the shots — since 0.2.0 an attack strikes at its damage frame; 斩胄之剑's attack
-    // ability has no _maxAnimScale bound: its 1.433 s clip stretches over the 6 s interval, the strike 3.35 s in)
-    h.runUntil(() => h.unit('t_wall').stats.taken > 0 && h.unit('t_wall2').stats.taken > 0, 5);
+    // ability has no _maxAnimScale bound: its 1.433 s clip stretches over the 6 s interval, the strike 3.35 s in; the swing
+    // comes after its entrance cast `2` — Revive, 4.433 s — once the attack cooldown that cast restarted is over: bosses.js entrance)
+    h.runUntil(() => h.unit('t_wall').stats.taken > 0 && h.unit('t_wall2').stats.taken > 0, 12);
     approx(h.unit('t_wall').stats.taken, E[key].stats.atk * scale, 1e-6, key);
     approx(h.unit('t_wall2').stats.taken, E[key].stats.atk * scale, 1e-6, key);
   }
@@ -5143,18 +5144,19 @@ test('阿利斯泰尔 莫非王土 order: with nobody in range it skips the swor
   ov.enemy_9032_aclionk.skills = ov.enemy_9032_aclionk.skills.filter((s) => !/^equip/.test(s.prefabKey));
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 2 }], kits: { t_wall: NOATK }, setup(b) { b.enemyOverrides = ov; } });
   h.step();
+  // (cast at its attack slots — store is an EnemySkill of cooldown 0 whose trigger holds while it can take a piece: the
+  // first slot as it comes, the next one attack interval later; the piece goes at Skill_2's attack event)
   const e = put(h, 'enemy_9032_aclionk', [3, 12], { tag: 'boss' });
-  e.profile.noAttack = true;
   const sword = put(h, 'enemy_10028_vtswd', [5, 14], { tag: 'part' });
   const vest = put(h, 'enemy_10029_vtshld', [1, 14], { tag: 'part' });
-  h.run(2.2);
+  h.runUntil(() => !vest.alive, 5);
   assert.ok(!vest.alive && e.findBuff('boss:vest'), 'the vest (noSword branch)');
   assert.ok(sword.alive, 'the sword waits');
   h.run(10);
   assert.ok(sword.alive, 'still nobody in range');
   e.x = 4;                                                                // the operator at (3, 2) is now in range
-  h.step(2);
-  assert.ok(!sword.alive, 'fired at once');
+  h.runUntil(() => !sword.alive, e.s.interval + 5);
+  assert.ok(!sword.alive, 'fired at its next attack slot');
   approx(h.unit('t_wall').stats.taken, e.s.atk * skb('enemy_9032_aclionk', 'store').bb.atk_scale);
 });
 
@@ -5162,11 +5164,10 @@ test('阿利斯泰尔 莫非王土 order: with nobody in range it skips the swor
 test('阿利斯泰尔 莫非王土 order: with an operator in range the oldest piece goes, a sword too', () => {
   const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }], kits: { t_wall: NOATK } });
   h.step();
-  const e = put(h, 'enemy_9032_aclionk', [3, 10], { tag: 'boss' });
-  e.profile.noAttack = true;
+  put(h, 'enemy_9032_aclionk', [3, 10], { tag: 'boss' });
   const sword = put(h, 'enemy_10028_vtswd', [5, 14], { tag: 'part' });
   const vest = put(h, 'enemy_10029_vtshld', [1, 14], { tag: 'part' });
-  h.run(2.2);
+  h.runUntil(() => !sword.alive || !vest.alive, 5);
   assert.ok(!sword.alive && vest.alive, 'the sword (hasSword branch, oldest)');
 });
 
@@ -5264,14 +5265,14 @@ test('阿利斯泰尔 冲击式施术单元 held: after each skill the first hit
 // official: projectile_enemy_vtlionk_s1 selector ACT37SIDE_EQUIP — no tile where a piece lies, nor one whose operator
 // holds a piece; an operator's own tile is a drop tile
 test('阿利斯泰尔 王权号令: a piece may drop on its target\'s tile (here the only free one) and the operator picks it up', () => {
-  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }], kits: { t_wall: NOATK } });
+  // no 莫非王土 here: cast at every attack slot while a piece lies within its choice (an operator in range: any piece), it
+  // would animate the four swords before 王权号令's SP is full
+  const ov = JSON.parse(JSON.stringify(W.act1autochess_h07_06.overrides));
+  ov.enemy_9032_aclionk.skills = ov.enemy_9032_aclionk.skills.filter((s) => !/^store/.test(s.prefabKey));
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 10, col: 9 }], kits: { t_wall: NOATK }, setup(b) { b.enemyOverrides = ov; } });
   h.step();
-  const e = put(h, 'enemy_9032_aclionk', [3, 12], { tag: 'boss' });
-  e.profile.noAttack = true;
-  const decoy = put(h, 'enemy_10029_vtshld', [6, 14], { tag: 'part' });   // the oldest piece: 莫非王土 animates it first
+  put(h, 'enemy_9032_aclionk', [3, 12], { tag: 'boss' });
   for (const p of [[2, 9], [4, 9], [3, 8], [3, 10]]) put(h, 'enemy_10028_vtswd', p, { tag: 'part' });
-  h.run(2.2);
-  assert.ok(!decoy.alive);
   const wall = h.unit('t_wall');
   h.runUntil(() => Object.values(bossesMod.HELD_BUFF).some((k) => wall.findBuff(k)), skb('enemy_9032_aclionk', 'equip').spCost + 2);
   assert.ok(Object.values(bossesMod.HELD_BUFF).some((k) => wall.findBuff(k)), 'the piece fell on its tile and it took it');

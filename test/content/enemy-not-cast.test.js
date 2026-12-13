@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
+import * as simPatch from '../../server/sim/content/local-patch.js';
 import { NOT_CAST } from './enemy-not-cast-list.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -25,7 +26,8 @@ const WALL = chessRec({ id: 'w1', profession: 'TANK', stats: { atk: 0, maxHp: 1e
 /** The lower-case names of the abilities enemy `key` (record `rec`) is built with. */
 function abilities(key, rec) {
   const h = makeBattle({
-    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    // (the sim's local patch too: it swaps 圣堂剑士's kit after enemies.js builds it — content/index.js loads it everywhere)
+    content: 'generic', extraContent: [enemiesMod, bossesMod, simPatch], seed: 7, autoFinish: false, timeLimit: 600,
     defs: { chess: { w1: WALL }, enemies: { [key]: rec } }, kits: { w1: () => ({ trait: { noAttack: true } }) },
     enemies: [], units: [{ chessId: 'w1', row: 10, col: 6 }],
   });
@@ -71,14 +73,6 @@ const KIT_CAST = Object.freeze({
  */
 const OPEN = Object.freeze({
   // a cast the kit does as an effect alone (no cast, no clip, no cast time)
-  'enemy_10087_hlchgr foreverenhance': 'content/local-patch.js foreverEnhance: 0.5 s held, no Skill clip (1 s)',
-  'enemy_9037_aceel shieldgen': 'bosses.js kitEel setShield: no Skill2 cast (1.667 s)',
-  'enemy_9037_aceel_2 shieldgen': '(as enemy_9037_aceel)',
-  'enemy_9032_aclionk store': 'bosses.js kitLion animate: no Skill_2 cast (3.333 s)',
-  'enemy_9032_aclionk storea': '(as store)',
-  'enemy_9013_acstmk_2 3': 'AlwaysTrigger, init cooldown 0, cooldown 180000: a Revive cast (4.433 s) as it comes; bosses.js kitHelm has none',
-  'enemy_9014_acstma 2': 'AlwaysTrigger, init cooldown 0, cooldown 180000: its Default mode\'s entrance cast (4.433 s); bosses.js kitBlade has only the copy\'s Back_End form',
-  'enemy_9015_acstmb 2': '(as enemy_9014_acstma)',
 });
 
 /** The clip of a skillCast record (a group: its first one-clip child), 'CHAN' for a channel. @param {{ chan?: unknown, clip?: string, subs?: unknown[] } | null | undefined} r @returns {string | null} */

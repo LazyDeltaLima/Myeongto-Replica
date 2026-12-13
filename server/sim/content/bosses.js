@@ -90,7 +90,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
-  castStrikeAt, castLength, castView,
+  castStrikeAt, castLength, castView, triggerEnemySkill,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { lifeTurns, pulseTurns } from '../projectiles.js';
@@ -239,9 +239,8 @@ export const SELF_BOUND = Object.freeze([
   'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9021_acduml', 'enemy_9021_acduml_2', 'enemy_1521_dslily',
   'enemy_9032_aclionk', 'enemy_9033_acdeer',
 ]);
-/** Enemy SP per second when a time-SP record gives no `increment` (the four that have one give 1); 阿利斯泰尔's 莫非王土
- * delay after each 王权号令 [ASSUMED]. */
-const ENEMY_SP_PER_SEC = 1, ANIMATE_DELAY = 2;
+/** Enemy SP per second when a time-SP record gives no `increment` (the four that have one give 1). */
+const ENEMY_SP_PER_SEC = 1;
 
 /**
  * Is one of enemy `e`'s skills casting now (content/enemies.js onSkillSlot `ab.casting`, until its end or its cut)? The
@@ -606,7 +605,7 @@ function segDist(px, py, ax, ay, bx, by) {
 
 /** @param {AbState} ab @param {Unit} e @param {Battle} b @param {Tpl} tpl @returns {AbList} */
 function kitHelm(ab, e, b, tpl) {
-  const s1 = ab.sk['1'], s2 = ab.sk['2'];
+  const s1 = ab.sk['1'], s2 = ab.sk['2'], s3 = ab.sk['3'];
   const lowRatio = T(ab, '1.hp_ratio') ?? 0, lowScale = T(ab, '1.damage_scale') ?? 1;
   const P = { low: false };
   const range = () => e.base.rangeRadius || 8;
@@ -664,7 +663,22 @@ function kitHelm(ab, e, b, tpl) {
         }]);
       },
     },
+    s3 && entrance(s3),
   ];
+}
+
+/**
+ * The entrance cast of 隐秘核心's 胄 (skill `3`) and of '斩胄之剑' / '破胄之锤' (skill `2`, their Default mode's) — 2026-12-13,
+ * 공식 클라에서 확인 (CN prefabs enemy_9013_acstmk, enemy_9014_acstma, enemy_9015_acstmb): an EnemySkill of both families with
+ * an AlwaysTrigger, initial cooldown 0 and cooldown 180000, whose EmptyAnimatedAbility plays its `Revive` clip (key `Born` for
+ * the blades; `_timeMode` 1, 4.433 s) on no target. So at its first attack slot — as it comes — it is cast in place of the
+ * attack (content/enemies.js onSkillSlot) and the boss stands for the clip, its first attack after it. A blade's copy plays
+ * its mode Back_End, where the skill is detached (`pause`). Until 2026-12-13 none was cast: they attacked at once.
+ * @param {AbSkill} s @param {string | null} [mode] the skill's mode (null: every mode)
+ * @returns {EnemyAbility}
+ */
+function entrance(s, mode = null) {
+  return { name: s.name, cd: s.cd, icd: s.icd, atStrike: true, ...(mode !== null ? { pause: (/** @type {Battle} */ _b, /** @type {Unit} */ e) => (e.mode ?? 'Default') !== mode } : null), fire() {} };
 }
 
 /**
@@ -767,7 +781,7 @@ function kitShell(ab, e) {
  * @param {AbState} ab @param {Unit} e @param {Battle} b @param {Tpl} tpl @returns {AbList}
  */
 function kitBlade(ab, e, b, tpl) {
-  const s = ab.sk['1'];
+  const s = ab.sk['1'], s2 = ab.sk['2'];
   const bb = s ? s.bb : {};
   const hand = BLADE_HAND[e.defId];
   /** @type {{ state: string, home: { x: number, y: number }, hits: number, target: { r: number, c: number } | null }} the kit's state */
@@ -859,6 +873,7 @@ function kitBlade(ab, e, b, tpl) {
         b2.fx('charge', { x: e2.x, y: e2.y, id: e2.id, tx: t.tileC, ty: t.tileR, kind: 'bladeDive' });
       },
     },
+    s2 && entrance(s2, 'Default'),
   ];
 }
 
@@ -1878,8 +1893,8 @@ function kitLucien(ab, e) {
 /** @param {AbState} ab @param {Unit} e @param {Battle} b @returns {AbList} */
 function kitLion(ab, e, b) {
   const eq = ab.sk.equip, eqA = ab.sk.equipA, st = ab.sk.store, stA = ab.sk.storeA, su = ab.sk.Suicide;
-  /** @type {{ sp: number, adv: boolean, nextAnim: number | null, vestSide: number }} the kit's state */
-  const P = { sp: 0, adv: false, nextAnim: null, vestSide: 0 };
+  /** @type {{ sp: number, adv: boolean, vestSide: number }} the kit's state */
+  const P = { sp: 0, adv: false, vestSide: 0 };
   /** The x side (±1) the boss faces: its route's first column change from where it stands (none: +1). */
   const frontSide = (/** @type {Unit} */ e2) => {
     for (const l of (e2.route && e2.route.legs) || []) if (l && l.t === 'move' && Number.isFinite(l.c) && Math.abs(l.c - e2.x) > 1e-6) return Math.sign(l.c - e2.x);
@@ -1930,19 +1945,17 @@ function kitLion(ab, e, b) {
     }, { turns: lifeTurns(sk?.proj?.life ?? 0) });
     return true;
   };
-  const animate = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // 【莫非王土】 one piece (2 at ≤50 %); false when no branch can cast
-    const n = P.adv && stA ? stA.bb.max_target ?? 2 : 1;
-    const sk = P.adv && stA ? stA : st;
+  /** The pieces 【莫非王土】 may take now: any with an operator in its circle (hasSword), else a vest or a wand (noSword). @param {Battle} b2 @param {Unit} e2 @param {boolean} sword */
+  const storePool = (b2, e2, sword) => { const all = equipment(b2); return sword ? all : all.filter((q) => q.defId !== SWORD_KEY); };
+  const animate = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {AbSkill | undefined} */ sk, /** @type {boolean} */ sword) => { // 【莫非王土】 one piece (2 at ≤50 %)
+    const n = sk === stA ? stA.bb.max_target ?? 2 : 1;
     // prefab store / storeA: an AbilitySelectableGroup casting its first branch that can (_DoCastInternal walks the
     // configs in order). hasSword — triggered by an operator in its circle (radius 1 × the boss's range 3.4: no
     // `range_radius` in the skill's blackboard → GetModeRangeRadius; the range the sword's s2range shot picks from) — takes any piece (selector buff enemy_vtmstr_equip_tr); else
     // noSword takes a vest or a wand (enemy_vtmstr_mark[not_sword]). A sword with nobody in range waits on the field.
     // Both sort HATRED_DES; a piece never moves, so all tie on hatred and the tie goes to the lower instanceUid
     // (WeightedTarget.CompareTo → Entity.CompareTo): the OLDEST first (until 2026-10-15 the latest)
-    const all = equipment(b2);
-    const pool = targetsNear(b2, e2, range()).length > 0 ? all : all.filter((q) => q.defId !== SWORD_KEY);
-    if (!pool.length) return false;
-    for (const q of pool.slice(0, n)) {
+    for (const q of storePool(b2, e2, sword).slice(0, n)) {
       if (q.defId === 'enemy_10028_vtswd') {
         const t = b2.rng.pick(targetsNear(b2, e2, range()));
         if (t) { b2.fx('sword', { x: q.x, y: q.y, from: q.id, to: t.id }); hurt(b2, e2, t, e2.s.atk * ((sk && sk.bb.atk_scale) || 0), 'phys'); }
@@ -1961,7 +1974,6 @@ function kitLion(ab, e, b) {
       }
       b2.kill(q, null);
     }
-    return true;
   };
   return [
     {
@@ -1977,13 +1989,6 @@ function kitLion(ab, e, b) {
         // its SP (spData INCREASE_WITH_TIME 0/25 +1/s): on through a stun, still while it casts (skillSp, spGain)
         P.sp = Math.min(spMax, P.sp + spGain(b2, e2, spData, dt));
         if (Number.isFinite(cost)) e2.mem.lpSp = [Math.min(P.sp, cost), cost]; // local patch: the boss SP bar (local-hud.js)
-        if (!canCast(e2, false, b2)) return;
-        // 【莫非王土】: ANIMATE_DELAY s after equipment first lies on the field, then once per 王权号令 cycle; when no branch
-        // can cast (a lone sword, nobody in range) it fires as soon as one can
-        const has = equipment(b2).length > 0;
-        if (!has) { P.nextAnim = null; return; }
-        if (P.nextAnim == null) P.nextAnim = b2.time + ANIMATE_DELAY;
-        if (b2.time >= P.nextAnim && animate(b2, e2)) P.nextAnim = b2.time + (Number.isFinite(cost) ? cost : ANIMATE_DELAY);
       },
       // vest: physical / arts damage from its side ×(1 − damage_resistance) while the barrier holds. The side is by grid
       // column, as the official template enemy_vtlionk_shld (ON_TAKE_DAMAGE CheckIfSourceGridPosFaceTargetGridPos,
@@ -2012,6 +2017,19 @@ function kitLion(ab, e, b) {
         atSpell(b2, e2, sk, () => { if (t && t.alive && t.deployed) decree(b2, e2, t); });
         return { faceTo: t };   // its Skill_1 turns to that input target (`_faceToTarget`; castSkill `face`)
       },
+    })),
+    // 【莫非王土】 (store, ≤50 % storeA — S1's; 2026-12-13, 공식 클라에서 확인 — prefab Skills/store · storeA): an EnemySkill of
+    // both families, cooldown 0, priority 0 (王权号令's 1 goes first), whose GroupTrigger holds while a branch can cast — so
+    // it is cast at an attack slot in place of the attack whenever pieces it can take lie on the field, standing for
+    // Skill_2 (`_timeMode` 0: fitted to its attack time). Its AbilitySelectableGroup picks the branch as the cast starts
+    // (hasSword: an operator in its circle; else noSword) and the branch takes its pieces at the clip's attack event
+    // (`_selectTargetTiming` BEFORE_SPELL_START). Until 2026-12-13 a timer animated them (ANIMATE_DELAY, an old assumption, after the
+    // first piece, then once per 王权号令 cycle) with no cast
+    .../** @type {Array<[AbSkill | undefined, boolean]>} */ ([[st, false], [stA, true]]).map(([sk, adv]) => sk && /** @type {EnemyAbility} */ ({
+      name: sk.name, cd: sk.cd, icd: sk.icd,
+      cond: (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => (P.adv && !!stA) === adv && storePool(b2, e2, targetsNear(b2, e2, range()).length > 0).length > 0,
+      fire(/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {EnemyAbility} */ a) { a.sword = targetsNear(b2, e2, range()).length > 0; },
+      atStrike: (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {EnemyAbility} */ a) => animate(b2, e2, sk, !!a.sword),
     })),
     su && {
       name: su.name, cd: su.cd, icd: su.icd, atStrike: true,
@@ -2962,6 +2980,21 @@ function kitEel(ab, e) {
     P.chainMain = null;
   };
   const blockCheck = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { if (P.shield && e2.blockedBy) { setShield(b2, e2, false); setPower(b2, e2, true); } };   // CheckBlocked → aceel[power-atk]
+  /**
+   * ShieldGen (2026-12-13, 공식 클라에서 확인 — prefab Skills/ShieldGen, template aceel[shield-provider]): an EmptyAnimatedAbility
+   * playing Skill2 (`_timeMode` 0: fitted to its attack time) whose BuffToOwner puts aceel[shield] on at the clip's attack
+   * event (ON_SPELL_ON) — blocked by then, that buff's ON_BUFF_START turns it into aceel[power-atk] (blockCheck). It is cast
+   * two ways: forced by aceel[shield-provider] every 0.1 s while it has neither aceel[shield] nor aceel[is_blocked] and is
+   * not in its COMBAT state (TriggerEnemySkill, `_interruptCurAbility`, `_clearPalsyingBuffBeforeTrigger`: content/enemies.js
+   * triggerEnemySkill), and at an attack slot (its EnemySkill: ATTACK family, priority 99, a BuffTrigger `_checkType` No on
+   * the same two buffs). It stands for the clip meanwhile. Until 2026-12-13 the shield came at once with no cast.
+   * @type {EnemyAbility | null}
+   */
+  const shieldAb = shieldSk ? {
+    name: shieldSk.name, cd: shieldSk.cd, icd: shieldSk.icd, atStrike: true,
+    cond: (b2, e2) => !P.shield && !e2.blockedBy,
+    fire(b2, e2) { if (!P.shield) { setShield(b2, e2, true); blockCheck(b2, e2); } },
+  } : null;
   return [
     {
       before(c, b2, e2) { blockCheck(b2, e2); },   // ON_OWNER_BLOCKEE_CHANGED comes with the block, before any attack on the blocker
@@ -2969,7 +3002,7 @@ function kitEel(ab, e) {
         blockCheck(b2, e2);
         if ((P.acc += dt) < EEL_SHIELD_CHECK - 1e-9) return;
         P.acc = 0;
-        if (!P.shield && !e2.blockedBy && canCast(e2, false, b2)) setShield(b2, e2, true);   // ShieldGen
+        if (shieldAb && !P.shield && !e2.blockedBy) triggerEnemySkill(b2, e2, shieldAb, { clearPalsy: true });   // aceel[shield-provider]
       },
       hitIn(c) { // aceel[shield]
         if (P.shield && resist > 0 && (c.dmg.type === 'phys' || c.dmg.type === 'arts')) c.dmg.mul *= 1 - resist;
@@ -2990,6 +3023,7 @@ function kitEel(ab, e) {
       },
       attack(c, b2, e2) { if (P.power) setPower(b2, e2, false); },                               // ON_AFTER_ATTACK
     },
+    shieldAb,
     dis && {
       // the handbook's SILENCE line; the prefab's Discharge skill, alone of the three, has no `_ignoreSilence`
       name: dis.name, cd: dis.cd, icd: dis.icd,

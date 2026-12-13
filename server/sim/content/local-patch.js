@@ -17,9 +17,10 @@
 // (it also enhances while stunned) and move speed as +20 % base each. Here: the upstream timer is taken out after
 // enemies.js builds it (priority 99) and the ammo version attached; the bullets go to the snapshot as SP / SP max
 // (`e.lpAmmo`, server/sim/snapshot.js unitTuple 1 line; render/units.js draws an enemy bar only when it has one).
-// [ASSUMED] a trigger while stunned / frozen / asleep fails (no bullet, no count) — an enemy skill cannot start then.
+// A trigger while stunned / frozen / asleep fails (no bullet, no count): Enemy.TriggerEnemySkill casts from no stun state
+// (StunState.CheckSwitchOut, 공식 클라에서 확인).
 
-import { abOf, attach, canCast, T } from './enemies.js';
+import { abOf, attach, T, triggerEnemySkill } from './enemies.js';
 import { attackMotionOf, motionTakes } from '../targeting.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -79,22 +80,32 @@ function patchHlchgr(b, e) {
   attach(b, e, [foreverEnhance(ab, sk)]);
 }
 
-/** 赐我力量！: every SkillTrigger.interval s try one cast (≤ max_stack_cnt successes, 1 bullet each). */
-/** The ability's own field: the casts so far. @typedef {EnemyAbility & { n?: number }} EnhanceAb */
+/**
+ * 赐我力量！: every SkillTrigger.interval s (hlchgr_t[skill_trigger], while hlchgr_t[stack_mark] < max_stack_cnt) a forced
+ * cast of ForeverEnhance (TriggerEnemySkill `_checkSkillReady` — a bullet left, not while it casts —, `_interruptCurAbility`,
+ * `_clearPalsyingBuffBeforeTrigger`; content/enemies.js triggerEnemySkill): it stands for the Skill clip (`_timeMode` 1, 1 s;
+ * BuffDuringCastingFixed holds 缴械 meanwhile) and spends its bullet as the cast starts; at the clip's attack event (its
+ * BuffToOwner `_runActionOnEvent` ON_SPELL_ON) hlchgr_s[enhance] adds one stack — a cast cut before it (a stun) adds none.
+ * 공식 클라에서 확인 (prefab Skills/ForeverEnhance, buff templates hlchgr_t / hlchgr_s). Until 2026-12-13 it enhanced in its
+ * tick and stood 0.5 s, no cast.
+ */
+/** The ability's own field: the stacks so far. @typedef {EnemyAbility & { n?: number }} EnhanceAb */
 /** @param {AbState} ab @param {AbSkill} sk @returns {EnemyAbility} */
 function foreverEnhance(ab, sk) {
   const maxCasts = T(ab, 'SkillTrigger.max_stack_cnt') ?? Infinity;
   const cost = Math.max(0, sk.sp ?? 1);
   const atk0 = T(ab, 'AttributeStorage.atk') ?? 0, move0 = T(ab, 'AttributeStorage.move_speed') ?? 1;
   return {
+    name: sk.name,
     lpAmmo: true,
     iv: T(ab, 'SkillTrigger.interval') ?? 6,
-    tick(b, e, /** @type {EnhanceAb} */ a) {
-      const n = a.n ?? 0;
-      if (n >= maxCasts || !(/** @type {{ left: number, max: number }} */ (e.lpAmmo).left >= cost) || !canCast(e, false)) return;
-      /** @type {{ left: number, max: number }} */ (e.lpAmmo).left -= cost;
-      a.n = n + 1;
-      e.skillAnimUntil = b.time + 0.5;
+    tick(b, e, a) {
+      if ((/** @type {EnhanceAb} */ (a).n ?? 0) >= maxCasts || !(/** @type {{ left: number, max: number }} */ (e.lpAmmo).left >= cost)) return;
+      triggerEnemySkill(b, e, a, { clearPalsy: true });
+    },
+    fire(b, e) { /** @type {{ left: number, max: number }} */ (e.lpAmmo).left -= cost; },
+    atStrike(b, e, /** @type {EnhanceAb} */ a) {
+      a.n = (a.n ?? 0) + 1;
       b.addBuff(e, { key: 'ab:enhance', persist: true, mods: { atkPct: atk0 + a.n * (sk.bb.atk_add ?? 0), moveMul: move0 + a.n * (sk.bb.move_speed_add ?? 0) } });
     },
   };

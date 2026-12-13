@@ -118,6 +118,11 @@ const NO_FACE = Object.freeze({
   'enemy_9029_acfnc_2 sksummonarmor': 'no input target: AlwaysTrigger',
   'enemy_9035_acspider_2 acidrain': 'no input target: AlwaysTrigger (the group and its children)',
   'enemy_10077_mpbarr spawn': 'no input target: AlwaysTrigger, SelfSelector',
+  'enemy_9013_acstmk_2 3': 'no input target: AlwaysTrigger (its entrance cast, bosses.js entrance)',
+  'enemy_9014_acstma 2': '(as enemy_9013_acstmk_2 3)',
+  'enemy_9015_acstmb 2': '(as enemy_9013_acstmk_2 3)',
+  'enemy_9037_aceel shieldgen': 'its input target is itself: aceel[shield-provider]\'s TriggerEnemySkill on BUFF_OWNER; at an attack slot a BuffTrigger on its own buffs',
+  'enemy_9037_aceel_2 shieldgen': '(as enemy_9037_aceel)',
   'enemy_2124_dyjsfg combataoe': 'its input target is itself: NeverTrigger, cast by enemy_dyjsfg_t[trigger_aoe]\'s TriggerEnemySkill on BUFF_SOURCE — its own passive buff (content/bosses.js crushStart)',
 });
 

@@ -689,10 +689,10 @@
         "enemy_1517_xi": [1,0,0,19205,75130],
         "enemy_9006_actoxi": [1,1,0,8375,48522]
       },
-      "hooks": [1,116,5100,1992,1992,4584,4594,5590,79,100,172,168,0,30251,111,61,96,16,1,59,0,0,0],
-      "events": {"atk":2543,"blk":8,"bounty":6,"castHit":13,"deploy":20,"die":84,"dmg":4548,"engage":13,"face":55,"fx":713,"heal":397,"leak":16,"skill":340,"spawn":114,"status":139,"swing":1996,"tplfx":109,"voidHit":53},
-      "fx": {"aoe":5,"charges":10,"devour":5,"dodge":17,"dp":7,"enemyShot":1,"enemySkill":20,"enemySkillEnd":1,"explode":1,"kitHit":404,"overclock":1,"parry":39,"phase":24,"sp":100,"substitute":1,"summon":30,"swap":1,"talent":5,"taraxaFly":6,"taraxaSplash":13,"telegraph":5,"volley":6,"zone":11},
-      "snaps": "219851eb ac33c07c 844db0da d16d77ec 6a49b595 abad85b3 30c93384 8c246329 20920681 35f78be5 017c114d 00d7b98a e486da8c 251458a2 275df041 8b3b454c c7e02620"
+      "hooks": [1,116,5100,1992,1992,4585,4595,5589,79,100,172,168,0,30251,111,61,96,16,1,59,0,0,0],
+      "events": {"atk":2543,"blk":8,"bounty":6,"castHit":13,"deploy":20,"die":84,"dmg":4549,"engage":13,"face":55,"fx":714,"heal":398,"leak":16,"skill":340,"spawn":114,"status":139,"swing":1996,"tplfx":109,"voidHit":53},
+      "fx": {"aoe":5,"charges":10,"devour":5,"dodge":17,"dp":7,"enemyShot":1,"enemySkill":21,"enemySkillEnd":1,"explode":1,"kitHit":404,"overclock":1,"parry":39,"phase":24,"sp":100,"substitute":1,"summon":30,"swap":1,"talent":5,"taraxaFly":6,"taraxaSplash":13,"telegraph":5,"volley":6,"zone":11},
+      "snaps": "219851eb ac33c07c fee22149 9913214b 686bafc2 6bcf27ac fcfc29bf f5581fca 652d58d2 4e6e52ca a1a3f602 88c6ba95 90823477 21e82149 60226c02 a3bf614b e11d54bb"
     },
     "roster-011": {
       "about": "pass 0 band 4: chess_char_3_10_b chess_char_3_12_b chess_char_3_13_b chess_char_3_07_b chess_char_3_11_b chess_char_3_18_b chess_char_3_08_b chess_char_3_09_b chess_char_3_14_b chess_char_3_15_b chess_char_3_16_b chess_char_3_17_b token_10028_vigil_wolf",
