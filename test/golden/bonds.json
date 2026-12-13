@@ -279,8 +279,8 @@
       ],
       "enemies": {"enemy_10042_prtrop":[4,4,0,1019,21600],"enemy_10042_prtrop_2":[2,2,0,1749,14400],"enemy_10043_sailor":[11,11,0,461,54450]},
       "hooks": [1,25,2022,147,147,246,246,338,19,19,7,5,0,7334,14,10,17,0,1,19,0,0,0],
-      "events": {"atk":159,"deploy":8,"die":19,"dmg":245,"engage":6,"face":21,"fx":69,"skill":12,"spawn":25,"status":68,"swing":159,"voidHit":1},
-      "fx": {"crit":6,"drone":31,"haul":12,"parry":1,"ripple":8,"sermon":1,"shadowWeave":4,"shield":2,"shieldBreak":1,"stacks":1,"stealth":2},
+      "events": {"atk":159,"deploy":8,"die":19,"dmg":245,"engage":6,"face":21,"fx":71,"skill":12,"spawn":25,"status":68,"swing":159,"voidHit":1},
+      "fx": {"crit":6,"drone":31,"droneBack":2,"haul":12,"parry":1,"ripple":8,"sermon":1,"shadowWeave":4,"shield":2,"shieldBreak":1,"stacks":1,"stealth":2},
       "snaps": "e53bb7a2 0cab774f 70a1a954 657b3e68 65b7d3cb 9a77989b d14a5a21"
     },
     "bond-emptyShip-high": {

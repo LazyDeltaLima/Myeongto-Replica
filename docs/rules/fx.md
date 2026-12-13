@@ -3462,6 +3462,14 @@
   그 순간의 다음 잠금 드론(`droneShot(…, 'lock')`), 본체 공격은 잠금 아닌 드론만(`'free'`) — 쉐라·락락(`LOCK_BY_FX`); 2026-12-12부터 라플란드 더 데카덴차 S1·S2도
   (그녀의 공격은 본체 꼬리만; 대상이 움직여 놓으면 키트 fx `droneBack`으로 그 드론이 돌아옴). 확인: `funnel-fx.test.js`(두 드론이 한 적에, 본체 공격은 드론을 안 움직임, 적이 쓰러지면 둘 다 등장), 이펙트 골든은
   쉐라 둘째 드론 줄만 더해짐(퇴장·등장·`_F_R_*` 4판), 디버그 아레나: 두 드론이 적 양옆, 그녀에게는 없음.
+- 서 있는 적을 놓은 잠금 드론도 돌아온다 (2026-12-14): 공식은 대상이 살아 있는 채 고를 수 없게 되면(은신·선택 불가 등)
+  `MultiFunnelHitBehaviour.StopProjectile`로 투사체가 멎고 드론이 돌아오는데, 화면은 대상의 죽음만 스스로 보고 되돌려(`droneLock`의
+  `watch`) 시뮬이 놓은 드론이 적에게 그대로 붙어 있었다. → 잠금 드론 키트 모두(쉐라·락락·클릭 S2, 골든글로우 세 스킬, 라플란드 더 데카덴차
+  S1·S2)가 놓는 자리에서 대상이 살아 있으면 fx `droneBack` {x, y, id, tid}를 내고 `droneBackFx`가 그 대상을 잠근 드론 하나를 되돌린다.
+  잠금 드론을 키트 사건으로 그리는 오퍼레이터(`lockByFx`)는 손 목록(`LOCK_BY_FX`)이 아니라 modes.json `funnels`에 `lock`이 있는지로
+  정한다 — 손 목록에 클릭(`char_328_cammou`) S2가 빠져 그 드론이 제 타이머의 `drone`이 아니라 그녀의 공격 때 그려졌다. 시뮬 골든은 `droneBack`
+  수만 늘어남(bond-emptyShip-low·diy-078·act3 roster-008). 재발 방지: `test/sim/drone-let-go.test.js`(modes.json의 잠금 드론 오퍼 전부),
+  `lockByFx`는 원인 제거 — modes.json `funnels`의 `lock`을 읽음(`funnel-fx.test.js` 클릭 S2).
 - 확인: 단위 `test/render/funnel-fx.test.js`. 디버그 아레나(오류 0): 쉐라 기본 `kjera_token_default` 1·드론 꼬리·명중 14씩, S2 `kjera_token_F_01`/`_02`
   + 퇴장·등장·S2 명중 7씩(기본 모습은 꺼짐); 락락 `rockr_token_01`(기본·S2)·드론 꼬리·명중 8씩·S2 퇴장·등장 11씩; 라플란드 더 데카덴차 S1
   `whitw2_token_01`·`_02`(드론 둘)·드론 명중 13씩. [화면 미확인: 실제 판, 드론 자리·뒷모습·숨김 시점을 공식 녹화와]

@@ -104,7 +104,12 @@ export default {
             // her statuses (stun and the like) do not pause the released drone: its projectile ticks on its own
             d.rest = restoreLeft(d.rest, dt);
             const waits = !!d.lock && droneWaits(battle, d);
-            if (!waits && d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) { d.lock = null; d.rest = restoreTime(d.cd - TICK); }
+            if (!waits && d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) {
+              const t = d.lock;
+              d.lock = null;
+              d.rest = restoreTime(d.cd - TICK);
+              if (t.alive) battle.fx('droneBack', { x: t.x, y: t.y, id: unit.id, tid: t.id });   // it comes back (fxgame.js droneBackFx)
+            }
             unit.mem.rockLock = d.lock;
             if (d.lock && !waits) {
               if (droneTurn(d, dronePeriod(unit))) {

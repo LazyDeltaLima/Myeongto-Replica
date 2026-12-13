@@ -77,7 +77,13 @@ function kjeraRelease(bb) {
           const i = d.i;
           d.rest = restoreLeft(d.rest, dt);
           if (d.lock && droneWaits(battle, d)) continue;
-          if (d.lock && !(d.lock.alive && canTargetEnemy(unit, d.lock, unit.profile))) stop(unit, d, d.cd - TICK);
+          if (d.lock && !(d.lock.alive && canTargetEnemy(unit, d.lock, unit.profile))) {
+            // MultiFunnelHitBehaviour.StopProjectile: its projectile stops and the drone comes back — on the screen too when the
+            // enemy still stands (a fallen one's the client sees by itself; fxgame.js droneBackFx)
+            const t = d.lock;
+            stop(unit, d, d.cd - TICK);
+            if (t.alive) battle.fx('droneBack', { x: t.x, y: t.y, id: unit.id, tid: t.id });
+          }
           if (!d.lock || !droneTurn(d, dronePeriod(unit))) continue;
           const scale = funnelHitScale(unit, i, d.lock);
           // `i` the drone (charpack S2 Funnel_<i>: only Funnel_0's projectile has sound banks — its HIT, `k`; 2026-10-29),

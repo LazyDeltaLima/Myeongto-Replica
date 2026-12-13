@@ -241,7 +241,12 @@ export default {
           d.rest = restoreLeft(d.rest, dt);
           if (!d.lock) continue;
           if (droneWaits(battle, d)) continue;
-          if (!ok(unit, d.lock)) { stopDrone(unit, d, d.cd - TICK); continue; }
+          if (!ok(unit, d.lock)) {
+            const t = d.lock;
+            stopDrone(unit, d, d.cd - TICK);
+            if (t.alive) battle.fx('droneBack', { x: t.x, y: t.y, id: unit.id, tid: t.id });   // it comes back (fxgame.js droneBackFx)
+            continue;
+          }
           if (droneTurn(d, dronePeriod(unit))) droneHit(battle, unit, d, d.lock, sluggish);
         }
         if (unit.mem.gdDrones !== D || !unit.alive) return;

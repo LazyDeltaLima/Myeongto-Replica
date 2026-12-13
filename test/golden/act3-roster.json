@@ -565,8 +565,8 @@
         "trap_196_cnnon": [1,1,0,0,60000]
       },
       "hooks": [1,110,4200,716,716,1726,1992,7376,89,97,39,39,23,30870,945,61,96,8,1,89,3,0,0],
-      "events": {"atk":925,"bounty":5,"castHit":5,"deploy":14,"die":89,"dmg":1711,"engage":9,"face":66,"fx":184,"heal":687,"hide":14,"layer":3,"leak":8,"skill":77,"spawn":108,"status":698,"swing":790,"tplfx":4,"voidHit":10},
-      "fx": {"cannon":22,"charges":6,"devour":1,"dodge":5,"drone":70,"enemyShot":3,"enemySkill":3,"explode":11,"garrison":3,"kitHit":6,"shieldBreak":1,"stacks":23,"steal":4,"summon":1,"talent":1,"taraxaFly":4,"taraxaSecond":7,"telegraph":6,"volley":3,"zone":4},
+      "events": {"atk":925,"bounty":5,"castHit":5,"deploy":14,"die":89,"dmg":1711,"engage":9,"face":66,"fx":186,"heal":687,"hide":14,"layer":3,"leak":8,"skill":77,"spawn":108,"status":698,"swing":790,"tplfx":4,"voidHit":10},
+      "fx": {"cannon":22,"charges":6,"devour":1,"dodge":5,"drone":70,"droneBack":2,"enemyShot":3,"enemySkill":3,"explode":11,"garrison":3,"kitHit":6,"shieldBreak":1,"stacks":23,"steal":4,"summon":1,"talent":1,"taraxaFly":4,"taraxaSecond":7,"telegraph":6,"volley":3,"zone":4},
       "snaps": "6606ff5e d5791391 ff7cbef2 eb478177 9f7ce0ec ddabdf20 c49a86e7 ae24bb5a 6c5699f5 37ee5e2b 146534fa f7ec4ad2 6f7a6773 8816820a"
     },
     "roster-009": {

@@ -60,7 +60,11 @@ export default {
             const d = unit.mem.cammouDrone;
             if (!d || !unit.alive || !/** @type {SkillRuntime} */ (unit.skill).active) return;
             const waits = !!d.lock && droneWaits(battle, d);
-            if (!waits && d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) d.lock = null;
+            if (!waits && d.lock && !canTargetEnemy(unit, d.lock, unit.profile)) {
+              const t = d.lock;
+              d.lock = null;
+              if (t.alive) battle.fx('droneBack', { x: t.x, y: t.y, id: unit.id, tid: t.id });   // it comes back (fxgame.js droneBackFx)
+            }
             if (d.lock && !waits) {
               if (droneTurn(d, unit.s.interval)) {
                 const f = /** @type {Profile} */ (unit.profile).funnel;

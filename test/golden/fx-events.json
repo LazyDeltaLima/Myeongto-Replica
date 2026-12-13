@@ -14188,7 +14188,7 @@
    "- spawn lslime_attack_01_hit → ally",
    "- spawn titi_attack_hit_01 → enemy",
    "- spawn ulpia_recover_01 → ally",
-   "- spawn ulpia_skill_01_range_02 → ally",
+   "- spawn ulpia_skill_01_range_02",
    "- spawn ulpia_skill_01_range_02 → enemy",
    "- spawn ulpia_skill_01_trail_01",
    "- spawn:dead common_char_die_01",

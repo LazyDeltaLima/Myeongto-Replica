@@ -3395,8 +3395,8 @@
       ],
       "enemies": {"enemy_1019_jshoot_2":[57,4,53,24722,20491],"enemy_1299_ymkilr_2":[27,4,23,17369,78843],"enemy_1422_lrsldr_2":[39,7,32,1297,71255]},
       "hooks": [1,153,6682,293,293,468,468,1,39,149,10,10,0,11575,36,27,123,108,1,39,0,0,0],
-      "events": {"atk":303,"castHit":1,"deploy":27,"die":41,"dmg":468,"endScale":2,"engage":14,"face":15,"fx":158,"leak":108,"skill":19,"spawn":141,"status":26,"swing":325,"voidHit":2},
-      "fx": {"aoe":6,"drone":87,"droneLock":38,"drones":4,"explode":6,"grow":1,"kitHit":2,"necrasLink":6,"sleep":3,"summon":3,"tokenMode":2},
+      "events": {"atk":303,"castHit":1,"deploy":27,"die":41,"dmg":468,"endScale":2,"engage":14,"face":15,"fx":169,"leak":108,"skill":19,"spawn":141,"status":26,"swing":325,"voidHit":2},
+      "fx": {"aoe":6,"drone":87,"droneBack":11,"droneLock":38,"drones":4,"explode":6,"grow":1,"kitHit":2,"necrasLink":6,"sleep":3,"summon":3,"tokenMode":2},
       "snaps": "d6779037 ea97896a 555be93b ac3041d1 af9a0bea 808cb871 f7b5074a dab7cf4e 7afbc30b 6017fc2d 63dec14e cc0b8b00 765f82b2 225dacfa 849fc858 67ebcdbb 5bf078aa 856375a0 dd6d1efd f49eac66 f07c895e 1b9dcb94 21aa2ec2"
     },
     "diy-079": {

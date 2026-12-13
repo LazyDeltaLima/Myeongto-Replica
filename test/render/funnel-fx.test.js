@@ -16,6 +16,7 @@ const files = {
       'kjera_token_hide_02', 'kjera_token_show_02', 'kjera_token_skill_02_hit_F_L_01', 'kjera_token_skill_02_hit_F_L_02', 'kjera_token_skill_02_hit_F_R_01', 'kjera_token_skill_02_hit_F_R_02'],
     rockr: ['rockr_token_01', 'rockr_token_hide_01', 'rockr_token_show_01', 'rockr_token_overload_01', 'rockr_token_skill_02_hit_L_01', 'rockr_token_skill_02_hit_R_01',
       'rockr_token_skill_02_hit_L_overload_01', 'rockr_token_skill_02_hit_R_overload_02'],
+    cammou: ['cammou_buff_01_start_F', 'cammou_buff_01_end', 'cammou_buff_01_begin', 'cammou_buff_01_hit', 'cammou_attack_01_trail', 'cammou_attack_01_hit'],
     whitw2: ['whitw2_token_01', 'whitw2_token_02', 'whitw2_token_03', 'whitw2_token_end_01', 'whitw2_token_end_02', 'whitw2_token_hit_01', 'whitw2_token_hit_02'],
     vigil: ['vigil_token_sub_start_1', 'vigil_token_sub_start_2', 'vigil_token_sub_die_1', 'vigil_token_sub_die_2', 'vigil_token_buff_1', 'vigil_token_buff_2',
       'vigil_token_buff_3', 'vigil_token_buff_4', 'vigil_token_die', 'vigil_token_ghost', 'vigil_token_start', 'vigil_token_attack_hit_1', 'vigil_token_attack_hit_2',
@@ -34,6 +35,11 @@ const files = {
       [{ idle: ['rockr_token_01'], hide: ['rockr_token_hide_01'], show: ['rockr_token_show_01'], over: ['rockr_token_overload_01'], proj: 'projectile_chr_rockr_funnel_s2',
         wait: 1, trail: [], hit: [], attach: 1, lock: 1, seq: [['rockr_token_skill_02_hit_L_01'], ['rockr_token_skill_02_hit_R_01']],
         overSeq: [['rockr_token_skill_02_hit_L_overload_01'], ['rockr_token_skill_02_hit_R_overload_02']] }]] },
+    char_328_cammou: { modes: ['Default', 'S1', 'S2'], skillMode: [null, 2], funnels: [
+      [{}, { proj: 'projectile_chr_cammou_funnel', from: 2, trail: ['cammou_attack_01_trail'], hit: ['cammou_attack_01_hit'] }],
+      [{ proj: 'projectile_chr_cammou_funnel', from: 2, trail: ['cammou_attack_01_trail'], hit: ['cammou_attack_01_hit'] }],
+      [{ idle: ['cammou_buff_01_start_F'], hide: ['cammou_buff_01_end'], show: ['cammou_buff_01_begin'], proj: 'projectile_chr_cammou_funnel_s2', from: 2, wait: 1,
+        trail: [], hit: ['cammou_buff_01_hit'], lock: 1, attach: 1 }]] },
     char_1038_whitw2: { modes: ['Default', 'S1', 'S2', 'S3'], skillMode: [null, 2, 3], funnels: [[1, 2, 3].map((i) => (
       { idle: [`whitw2_token_0${i}`], hide: [`whitw2_token_end_0${i}`], show: [`whitw2_token_end_0${i}`], off: 1, proj: `projectile_chr_whitw2_funnel_${i}`, wait: 1, trail: [], hit: [`whitw2_token_hit_0${i}`],
         attach: 1, delay: 0.5 })), [1, 2, 3].map((i) => (
@@ -131,6 +137,37 @@ test('荒芜拉普兰德 S1: one drone per hit of her kit, none by her attack, a
     assert.deepEqual(got(), ['whitw2_token_hit_01'], 'a held lock only hits');
     layer.onEvent(fxEvent('droneBack', { x: foe.x, y: foe.y, id: 2, tid: 9 }), views);
     assert.deepEqual(got(), ['whitw2_token_end_01'], 'one comes back');
+  } finally { globalThis.fetch = fetch0; }
+});
+
+test("卡达 S2 (2026-12-14): her lock drone moves by her kit's hits, not by her attacks, and comes back when it lets a standing enemy go", async () => {
+  const fetch0 = globalThis.fetch;
+  globalThis.fetch = async (url) => (files[url] ? { ok: true, json: async () => files[url] } : { ok: false, json: async () => null });
+  try {
+    const plays = [];
+    const layer = createFxLayer({ host: null, above: null, quality: () => 'high', trace: (p) => plays.push(p) });
+    await settle();
+    const ca = { id: 5, x: 0, y: 0, alive: true, info: { id: 5, side: 'ally', kind: 'op', defId: 'char_328_cammou', skillIndex: 1 } };
+    const foe = { id: 9, x: 3, y: 0, alive: true, info: { id: 9, side: 'enemy', defId: 'enemy_1001_bigbo' } };
+    const views = new Map([[5, ca], [9, foe]]);
+    const got = () => plays.splice(0).filter((p) => p.kind === 'spawn').map((p) => p.names[0]).filter((n) => /^cammou_buff_01_(end|begin|hit)$/.test(n)).sort();
+    layer.onEvent(['deploy', 5], views);
+    layer.update(0.02, null, null);
+    ca._fxSkillOn = true;
+    layer.onEvent(['skill', 5, 1], views);
+    layer.update(0.02, null, null);
+    got();
+    layer.onEvent(['atk', 5, 9, 'bolt'], views);
+    layer.update(0.3, null, null);
+    assert.deepEqual(got(), [], 'her attack does not move the lock drone');
+    const hit = () => layer.onEvent(fxEvent('drone', { x: foe.x, y: foe.y, id: 5 }), views);   // op-cammou.js: each hit on its own timer
+    hit();
+    assert.deepEqual(got(), ['cammou_buff_01_end', 'cammou_buff_01_hit'], 'it hides and hits');
+    layer.update(0.5, null, null);
+    hit();
+    assert.deepEqual(got(), ['cammou_buff_01_hit'], 'a held lock only hits');
+    layer.onEvent(fxEvent('droneBack', { x: foe.x, y: foe.y, id: 5, tid: 9 }), views);
+    assert.deepEqual(got(), ['cammou_buff_01_begin'], 'let go of a standing enemy: it comes back');
   } finally { globalThis.fetch = fetch0; }
 });
 

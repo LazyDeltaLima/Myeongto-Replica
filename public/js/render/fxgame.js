@@ -5003,16 +5003,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   }
   /**
    * 2026-10-21 (user report: 쉐라 S2's second drone stayed on her): the operators whose kit sends each locked drone's hit
-   * ('fx' 'drone' at its target, kits op-kjera / op-rockr) — their lock
-   * drones follow those events, one per drone (the client's Funnel_0 / Funnel_1 lock a target each, `_alwaysIncludeTarget`:
-   * both on a lone enemy), not her body's attacks, which locked one drone only.
+   * ('fx' 'drone' at its target) — their lock drones follow those events, one per drone (the client's Funnel_0 / Funnel_1
+   * lock a target each, `_alwaysIncludeTarget`: both on a lone enemy), not her body's attacks, which locked one drone only.
+   * 2026-12-14: every operator with a lock drone in any mode (modes.json `funnels` … `lock`, char_modes.py funnel_entries),
+   * read from the data instead of a hand list, which had missed 卡达 S2's (her drone drew at her attacks, not at its own hits):
+   * 耶拉 / 洛洛 S2, 澄闪's three skills (under S3 she does not attack at all), 荒芜拉普兰德 S1 / S2 (her S3's are the wolves,
+   * wolvesOn), 卡达 S2 — each kit's drone hits ('drone') and lets go ('droneBack', droneBackFx).
+   * @param {View | null | undefined} v
    */
-  // (2026-11-29, maintainer report: 澄闪 S3's drones drew nothing but stand-ins) 澄闪's skill drones too (kits/ops op-gdglow.js):
-  // each S1Funnel / S2Funnel / S3Funnel locks a target of its own, and under S3 she does not attack at all
-  // (2026-12-11) 荒芜拉普兰德's S1 / S2 drones too (op-whitw2.js freeDrones); her S3's are the wolves (wolvesOn), no lock drones
-  const LOCK_BY_FX = new Set(['kjera', 'rockr', 'gdglow', 'whitw2']);
-  /** @param {View | null | undefined} v */
-  const lockByFx = (v) => LOCK_BY_FX.has(fxBundleOf(v?.info?.spine || v?.info?.defId));
+  const lockByFx = (v) => (bindOf(v)?.funnels || []).some((l) => Array.isArray(l) && l.some((f) => f?.lock));
   /**
    * An attack of `src` on `tgt` in `mode`: its drones' hide / shot / hit / show. `only`: 'lock' — the lock drones (a kit's
    * 'drone' event), 'free' — the others (her attack, when lockByFx).
@@ -5092,8 +5091,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return true;
   }
   /**
-   * A drone let go of a target that still stands ('fx' 'droneBack', `tid` the target: 荒芜拉普兰德 S1's once it walks — the
-   * client stops its projectile): one drone locked on it comes back.
+   * A drone let go of a target that still stands ('fx' 'droneBack', `tid` the target: 荒芜拉普兰德 S1's once it walks; every
+   * lock kit's once it cannot be targeted — 耶拉 / 洛洛 / 卡达 S2, 澄闪 — the client stops its projectile,
+   * MultiFunnelHitBehaviour.StopProjectile): one drone locked on it comes back.
    * @param {Ev} e
    * @param {Views} views
    */
