@@ -347,7 +347,8 @@
   쿨다운과 상관없이 COMBAT. BORN·Skill 상태·기절 같은 이상 상태는 그 상태가 아니다. 그래서 이 갈래는 배치 뒤 BORN 1초에도, 쿨다운을 기다리며 IDLE에 있을 때도
   (적이 범위에 있어도) 켜지지 않고, 대상이 쓰러진 뒤 다음 공격 차례까지는 적이 없어도 켜지며, 공격 트리거가 적 말고 다른 것을 찾는 오퍼레이터는 그것만으로도
   켜진다 — 하루카(`char_4202_haruka`) S1·S2는 거품 없는 아군만 있어도(모드 `_attackTrigger` = 적 선택기 OR `haruka_t_1` 없는 아군 선택기 — 거품 주기가 그 공격),
-  토가와 사키코(`char_4182_oblvns`) S1·S2는 적이 없어도(적 선택기 OR `AlwaysTrigger` — 지속 공격 음표). 스노우헌터(`char_4211_snhunt`) S2는 적이 없으면 시전이
+  토가와 사키코(`char_4182_oblvns`) S1·S2는 적이 없어도(적 선택기 OR `AlwaysTrigger` — 지속 공격 음표), 스노우헌터(`char_4211_snhunt`)는 장전하는 동안에도(아래
+  「사냥꾼 장전」 — 탄이 0이고 적이 있을 때 S2가 이 갈래로 시전, 전에는 키트가 매 틱 따로 시전). 스노우헌터 S2는 적이 없으면 시전이
   거절되고 SP는 그대로다(`AbilityStandard.CastDirectly`가 대상을 못 찾음 — 키트 `castCheck`). 엔진: `ai.js`의 유닛 `atkSpell`(휘두름·`startTurn`·대체 시전이 켜고
   `endSpell`과 BORN·Skill 상태·기절·공격 불가가 끔)을 `skills.js _autoDefault`가 읽는다. 키트 시험 범위(`addTriggerRange`)는
   rangeId 갈래와 SEARCH·TAKE_DAMAGE에서만 센다 — 그 범위의 적을 치는 유닛은 공격 상태라 따로 셀 일이 없다. 전에는 「초기 범위에 공격할 대상이 있음」(`_defaultCondition`)으로
@@ -1722,8 +1723,10 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - 시전 중 나타난 대상은 그 시전이 끝난 뒤 공격한다(묶음의 쿨다운이 자식 쿨다운을 따름, `_updateCooldownBySubAbilityCooldownDuringCasting`).
 - 기절·스킬 시전이 끊으면 그 탄은 없고 쿨다운은 그대로 돈다(`Ability.InterruptIfNot`).
 - 탄이 0이고 대상이 있으면 장전 → 공격이 번갈아 나서 공격 빈도가 절반이 된다. 전에는 공격 사이에도 장전해 간격이 1초 넘으면 탄이 거의 줄지 않았다.
+- 장전은 ATTACK 상태의 시전이다(2026-12-13, 공식 클라에서 확인 — `snhunt_attack[reset_flag]`이 `CheckUnitInAttackState`로 장전 뒤 상태를 봄, 묶음 트리거가 세 자식의 OR). 그래서 장전하는 동안 범위 칸 없는 DEFAULT 스킬의 자동 시전(「스킬 범위 발동」)이 돌고, 탄이 0이고 적이 있을 때 S2가 0.2초 패스로 시전된다. 엔진: 장전은 `ai.js startTurn`의 차례(프로필 `noTargetTurn` — 공격이 대상이나 탄이 없어 못 나갈 때), 길이는 주기 그대로(`time`, 공격 간격이 아님), 묶음 쿨다운은 장전 것(`reloadCd`). 타격이 곧 시전 끝인 차례(장전, 토가와 사키코의 적 없는 지속 공격 음표)는 그 틱에 다음 판정이 이어서 돈다 — 연속 장전 간격은 정확히 주기, 사키코 음표 간격은 정확히 공격 간격(전에는 한 틱씩 늦음). 일반 휘두름은 그대로다. 전에는 직군 `tick` 훅이 따로 장전해 공격 상태가 아니었고, 키트 `op-snhunt.js`가 매 틱 S2를 대신 켰다(0.2초 패스·패스 뒤 막힘 무시).
+- 장전 뒤 공격은 첫 공격이다: 묶음의 `_firstAttackIfAbilityChanged`가 켜져 있어 직전 자식과 다른 자식이면 첫 공격(`AbilitySelectableGroup._IsFirstAttack`, 공식 클라에서 확인 2026-12-13). 장전 뒤에는 `ReloadAttack`(시작 `Reload_Break`, `Attack_Begin`과 같은 0.167초)이 나간다. 엔진: 차례의 `first` → `ai.js` `atkChanged`.
 
-`server/sim/professions.js` `installHunter`, `test/sim/hunter-reload.test.js`. 스노우헌터가 약해지는 쪽의 변경이다. [화면 미확인]
+`server/sim/professions.js` `installHunter`, `test/sim/hunter-reload.test.js`. 스노우헌터가 약해지는 쪽의 변경이다. [화면 미확인] 재발 방지: `test/sim/hunter-reload.test.js`.
 
 ## 오퍼레이터 키트 — 공식 클라·프리팹대로 (2026-10-10, 관리자 결정 「동작 변경 모두 공식이랑 동일하게」)
 근거: EN 클라(2026-08) 프리팹 값과 공식 클라(레포에는 클래스·메서드 이름만). 켜진 Lua 핫픽스(`DefinedFix.lua` en_US·zh_CN)에 아래 메서드 없음.

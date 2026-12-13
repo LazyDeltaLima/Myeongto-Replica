@@ -40,9 +40,11 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * @typedef {{ left: number, targets: Unit[] | null, sel: number, isSkill?: boolean, signal?: string | null,
  *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn }} Swing
  * An ability a unit casts as its attack's turn (a profile's `attackTurn`, ai.js startTurn): the timing record of its clip
- * (simdata.js normAttackAnim; none: the attack's own), what its start does, and its strike (false: no target then).
- * @typedef {{ clip?: import('./simdata.js').AttackAnim | null, start?: (t: { strike: number, action: number }) => void,
- *   strike: () => boolean | void }} AttackTurn
+ * (simdata.js normAttackAnim; none: the attack's own) or its own `time` in seconds (not the attack interval's: 猎手's
+ * Reload), whether the next attack is a first one after it (`first`), what its start does, and its strike (false: no
+ * target then).
+ * @typedef {{ clip?: import('./simdata.js').AttackAnim | null, time?: { strike: number, action: number }, first?: boolean,
+ *   start?: (t: { strike: number, action: number }) => void, strike: () => boolean | void }} AttackTurn
  * A leaders' shared HP pool (the match's SharedBossPool, server/match; the browser's LocalBossPool, spec.js): the HP
  * the sim reads and writes, and the rest of its record.
  * @typedef {{ hp: number, maxHp: number, [key: string]: any }} BossPool — any: the match's / the browser's pool class (SharedBossPool, CreditPool, LocalBossPool)
@@ -51,7 +53,7 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  * ramp — and the kits' own entries.
  * @typedef {{ [key: string]: any, // any: the kits' own entries, read field by field across the kits
  *   doll?: boolean, dollSwitching?: boolean, ramp?: number, ammo?: number,
- *   reloading?: boolean, reloadCd?: number, boomerangsOut?: number, stored?: number, reinforcement?: Unit | null,
+ *   reloading?: boolean, reloadCd?: number, reload?: AttackTurn, boomerangsOut?: number, stored?: number, reinforcement?: Unit | null,
  *   funnelTarget?: Unit['id'] | null, funnelScale?: number }} ProfessionState
  */
 
@@ -148,6 +150,7 @@ export class Unit {
     this.castSwing = false;     // ai.js: an enemy's `castLeft` is its normal swing's (not a skill cast's)
     this.mode = /** @type {string | null} */ (null);           // ai.js enemyMode / allyMode: an enemy's or a summon's prefab mode after its first (its attack ability), null = the first (a summon's Default)
     this.atkSpell = 0;          // ai.js: the attack (1) / combat (2) state its swings run in, 0 none — the next is a first attack
+    this.atkChanged = false;    // ai.js startTurn: its attack group's last cast was another child that makes the next attack a first one
     this.atkSpellExit = 0;      // ai.js endSpell: when a check with no target ends that state (last swing's end + _escapeTime)
     this.atkIdleAt = /** @type {number | null} */ (0);   // ai.js: from when its mode's Idle clip plays (at rest: a swing then opens on the skin's mix clip), null while it attacks
     // ai.js: the clip its last swing left on the track — the attack clip, or its end clip (`_endAnimKey`) from `atkEndAt` —, from which a mode switch's swing may open on the skin's mix clip

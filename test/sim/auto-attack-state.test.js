@@ -181,3 +181,19 @@ test('real match: a DEFAULT skill without a range waits in IDLE for the cooldown
   while (!b.finished && first == null && b.time < until + 3) b.step();
   assert.ok(swing != null && first != null && first >= swing - 1e-9, `cast ${first} once the unit swings (${swing}) (${RULE})`);
 });
+
+test('丰川祥子\'s blank notes come one attack interval apart: a turn whose strike ends its cast lets the next check run in that tick', () => {
+  const h = makeBattle({ units: [{ diy: { slot: 6, charId: 'char_4182_oblvns', skillIndex: 0 }, row: 10, col: 4 }], content: 'full', autoFinish: false, timeLimit: 60 });
+  h.step();
+  const u = h.allies()[0];
+  u.skill.blockTicks = Infinity;
+  const born = [];
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (k, p) => { if (k === 'oblvnsNote' && p.e === 'born' && p.b) born.push(h.b.time); return fx0(k, p); };
+  h.run(u.s.interval * 4.5);
+  assert.ok(born.length >= 3, `${born.length} notes`);
+  for (let i = 2; i < born.length; i++) {
+    // (the interval rounded up to whole ticks, as a normal attack's)
+    assert.ok(Math.abs(born[i] - born[i - 1] - Math.ceil(u.s.interval / h.b.dt - 1e-9) * h.b.dt) < 1e-6, `note ${i}: ${born[i] - born[i - 1]} vs ${u.s.interval} (docs/rules/sim.md 「사냥꾼 장전」 — ai.js tickAlly turn strike)`);
+  }
+});

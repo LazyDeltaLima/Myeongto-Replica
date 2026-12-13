@@ -786,7 +786,7 @@
       ],
       "enemies": {"enemy_1000_gopro_2":[19,19,0,809,40186],"enemy_1325_cbgpro":[5,5,0,970,23639],"enemy_1325_cbgpro_2":[3,3,0,1024,17169]},
       "hooks": [1,35,1476,106,106,170,170,465,27,27,12,10,0,6931,0,17,27,0,1,27,0,0,0],
-      "events": {"atk":150,"castHit":3,"deploy":8,"die":27,"dmg":170,"engage":4,"face":19,"fx":23,"heal":13,"skill":22,"spawn":35,"swing":121},
+      "events": {"atk":150,"castHit":3,"deploy":8,"die":27,"dmg":170,"engage":4,"face":18,"fx":23,"heal":13,"skill":22,"spawn":35,"swing":121},
       "fx": {"charges":2,"devour":1,"hunterReload":6,"hunterRound":5,"kitHit":2,"strike":2,"talent":1,"taraxaFly":2,"zone":2},
       "snaps": "e17ea061 cf67024c d4d1e89a 16b62bc8 7269d41a"
     },

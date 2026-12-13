@@ -465,10 +465,15 @@ const installStalker = (battle, unit) => {
 
 // The client's attack group of a 猎手 (雪猎's charpack `Attack`: Attack → ReloadAttack → Reload, the first whose
 // `HunterBulletTrigger` passes as the group comes ready): with a target and a round it attacks; otherwise, not full, it casts
-// `ReloadAnimatedAbility`, targetless. Its cooldown is the table's base attack time + the trait's `reload_interval`, at attack
-// speed 100 (`_CalculateCooldown`: attack speed buffs do not touch it); `Reload_Loop` has no OnAttack, so the round comes as that
-// time ends (`snhunt_tr_add`, ON_SPELL_END). The group waits for that cooldown, so a target found meanwhile is attacked after
-// it. A stun or a skill cast interrupts the cast, its round lost; its cooldown runs on (`Ability.InterruptIfNot`).
+// `ReloadAnimatedAbility`, targetless — a cast of her ATTACK state like the attack's (ai.js startTurn, asked through the
+// profile's `noTargetTurn`), so a skill cast in her attack state (skills.js _autoDefault) runs meanwhile. Its cooldown is the
+// table's base attack time + the trait's `reload_interval`, at attack speed 100 (`_CalculateCooldown`: attack speed buffs do
+// not touch it); `Reload_Loop` has no OnAttack, so the round comes as that time ends (`snhunt_tr_add`, ON_SPELL_END) — the
+// turn's strike. The group's cooldown is the Reload's while it casts (`_updateCooldownBySubAbilityCooldownDuringCasting`:
+// `reloadCd`, not the attack interval's `atkCd`), so a target found meanwhile is attacked after it. The attack after a
+// Reload is a first attack (the group's `_firstAttackIfAbilityChanged`: ReloadAttack opens on `Reload_Break`, as long as
+// `Attack_Begin`). A stun, 缴械 or a skill's Skill state cuts the cast (ai.js cutAllySwing, skills.js _enterSkillState), its
+// round lost; its cooldown runs on (`Ability.InterruptIfNot`).
 /** @param {Battle} battle @param {HunterUnit} unit */
 const installHunter = (battle, unit) => {
   const max = unit.profile.ammoMax ?? 8;
@@ -477,23 +482,19 @@ const installHunter = (battle, unit) => {
   t.ammo = max;
   t.reloading = false;
   t.reloadCd = 0;
-  const free = () => unit.canAct && !unit.s.flags.disarm && !unit.swing && !(unit.atkCd > 0) && !(unit.castLeft > 0)
-    && !(/** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) && !unit.skill?._castStage && battle.time >= (unit.bornUntil ?? -Infinity) - 1e-9;
+  let cast = false;
+  /** @type {import('./units.js').AttackTurn} */
+  const reload = {
+    time: { strike: period, action: period },
+    first: true,
+    start() { t.reloading = true; t.reloadCd = period; cast = true; },
+    strike() { t.reloading = false; t.ammo = Math.min(max, t.ammo + 1); },
+  };
+  t.reload = reload;
   battle.on('tick', (ctx) => {
     if (!unit.alive || !unit.deployed) return;
-    if (t.reloading && (!unit.canAct || unit.s.flags.disarm || unit.swing || /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9 || unit.skill?._castStage)) t.reloading = false;
-    if (t.reloadCd > 0) {
-      t.reloadCd -= ctx.dt;
-      if (t.reloadCd <= 1e-9) {
-        t.reloadCd = 0;
-        if (t.reloading) { t.reloading = false; t.ammo = Math.min(max, t.ammo + 1); }
-      }
-    }
-    let cast = false;
-    if (!(t.reloadCd > 0) && t.ammo < max && free() && (t.ammo === 0 || !battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile).length)) {
-      t.reloading = cast = true;
-      t.reloadCd = period;
-    }
+    if (t.reloading && unit.swing?.turn !== reload) t.reloading = false;   // (cut)
+    if (t.reloadCd > 0) t.reloadCd = t.reloadCd - ctx.dt > 1e-9 ? t.reloadCd - ctx.dt : 0;
     // the reload is a model form (雪猎's Reload ability: render/units.js FORMS) — fx 'hunterReload' { form } on each change;
     // `cut` 1: not full, so an attack or an interruption follows (the client's ReloadAttack opens on Reload_Break, no Reload_End).
     // `cast`: the Reload child starts, one for each round (audio.js). Display only.
@@ -504,8 +505,9 @@ const installHunter = (battle, unit) => {
     } else if (cast) {
       battle.fx('hunterRound', { x: unit.x, y: unit.y, id: unit.id, cast: 1 });
     }
+    cast = false;
   }, { owner: unit });
-  battle.on('deploy', (ctx) => { if (ctx.unit === unit) { t.ammo = max; t.reloading = false; t.reloadCd = 0; } }, { owner: unit });
+  battle.on('deploy', (ctx) => { if (ctx.unit === unit) { t.ammo = max; t.reloading = false; t.reloadCd = 0; cast = false; } }, { owner: unit });
 };
 
 /**
@@ -680,6 +682,8 @@ export const SUB = Object.freeze({
     } }),
   hunter: P({ install: installHunter,
     canAttack: (battle, unit) => (unit.trait.ammo ?? 8) > 0 && !(/** @type {number} */ (unit.trait.reloadCd) > 0),
+    // (no target, or no round: the Reload when not full and its cooldown is over — installHunter)
+    noTargetTurn: (battle, unit) => (unit.trait.ammo ?? 8) < (unit.profile.ammoMax ?? 8) && !(/** @type {number} */ (unit.trait.reloadCd) > 0) ? unit.trait.reload ?? null : null,
     dmgMul: (b, u) => u.profile.ammoScale ?? 1.2,
     afterAttack: (battle, unit) => { unit.trait.ammo = Math.max(0, (unit.trait.ammo ?? 8) - 1); } }),
   loopshooter: P({ projectile: 'boomerang', boomerang: true, install: installLoopshooter,

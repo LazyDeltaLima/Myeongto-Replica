@@ -211,8 +211,13 @@ function tickAlly(b, u, dt) {
   syncAllyCombat(u);
   if (u.swing) {
     u.swing.left = attackCountdown(u.swing.left, dt);
-    if (!(u.swing.left > 0)) allyStrike(b, u, prof);
-    return;
+    if (u.swing.left > 0) return;
+    const turn = u.swing.turn;
+    allyStrike(b, u, prof);
+    // a turn whose strike ends its cast (猎手's Reload, 丰川祥子's RangedAlways note: no OnAttack, the cast's end) leaves the
+    // attack group ready in this same tick, as a swing whose recovery ends now does: the next check runs on
+    if (!turn || u.swing || u.castLeft > 0 || !u.alive || !u.deployed || !u.canAct) return;
+    prof = effectiveProfile(u);
   }
   // the born state of a deployment (constants.js BORN_TIME): the client's `BornState` goes to IDLE only when it ends, so
   // no attack starts before — the attack cooldown runs meanwhile
@@ -236,8 +241,13 @@ function tickAlly(b, u, dt) {
   // trigger an `AlwaysTrigger`): the first that can cast takes the turn, with or without an enemy
   const turn = prof.attackTurn ? prof.attackTurn(b, /** @type {ProfiledUnit} */ (u)) : null;
   if (turn) { startTurn(b, u, turn); return; }
-  // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones)
-  if (prof.canAttack && !prof.canAttack(b, /** @type {ProfiledUnit} */ (u))) { endSpell(b, u); faceIdle(b, u); if (prof.storeEnergy) storeEnergy(b, u, prof); return; }
+  // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones; a
+  // 猎手's: no round — her attack group's next child, the Reload, takes the turn: noTargetTurn)
+  if (prof.canAttack && !prof.canAttack(b, /** @type {ProfiledUnit} */ (u))) {
+    const idle = prof.noTargetTurn ? prof.noTargetTurn(b, /** @type {ProfiledUnit} */ (u)) : null;
+    if (idle) { startTurn(b, u, idle); return; }
+    endSpell(b, u); faceIdle(b, u); if (prof.storeEnergy) storeEnergy(b, u, prof); return;
+  }
   // (a heal of the ally rule — 塞雷娅 S1 急救, trigger.allies — cast by its tick (skills.js) makes this attack its heal: the
   // profile above is the skill's, with or without an enemy; upstream e86c7c83, GitHub #406)
   let targets = acquireTargets(b, u, prof);
@@ -271,7 +281,10 @@ function tickAlly(b, u, dt) {
   // unit attacks the enemies it blocks in its ATTACK state, so a blocked target starts no new spell
   const state = u.atkCombat ? 2 : 1;
   const mode = attackModeOf(u);   // (a skill cast at this check switched it: the cooldown is this mode's)
-  const first = u.atkSpell !== state || (mode !== u.atkMode && u.atkMode !== undefined && restartsFsm(u, u.atkMode, mode));
+  // (also after a turn another child of its attack group took, when the group makes a changed child a first attack:
+  // `AbilitySelectableGroup._firstAttackIfAbilityChanged` — startTurn `first`)
+  const first = u.atkSpell !== state || u.atkChanged || (mode !== u.atkMode && u.atkMode !== undefined && restartsFsm(u, u.atkMode, mode));
+  u.atkChanged = false;
   // a first swing from rest — its mode's Idle clip playing (`atkIdleAt`; not a state the switch of its mode restarted mid-attack,
   // whose clip is still the attack's) — opens on the skin's mix clip (attackTiming `rest`)
   const rest = first && u.atkIdleAt != null && b.time + 1e-9 >= u.atkIdleAt;
@@ -453,18 +466,23 @@ function offFrameScale(rec, ranged, scale) {
  * `AbilitySelectableGroup._DoCastInternal`: the first config that can cast): a swing like an attack's — the group's own
  * cooldown, which is the attack interval, restarts as it is cast (`ResetCooldown(true)`; the children are ready again as it
  * ends, `_clearInternalCooldownWhenFinish`), and the ability's clip is scaled to that interval as the attack's is. Its strike
- * is `turn.strike` (allyStrike); a stun, 缴械 or leaving the field cuts it before that as it cuts an attack.
+ * is `turn.strike` (allyStrike); a stun, 缴械, a Skill-state cast or leaving the field cuts it before that as it cuts an
+ * attack. A turn with a `time` of its own (an ability not timed by the attack interval: 猎手's Reload, `_timeMode` 1) lasts
+ * that long, and the group's cooldown is that ability's while it casts (`_updateCooldownBySubAbilityCooldownDuringCasting`),
+ * which its profile keeps — `atkCd` is left as it is. A turn with `first` makes the next attack a first attack
+ * (`_firstAttackIfAbilityChanged`: the group's last child was another).
  * @param {Battle} b @param {Unit} u @param {import('./units.js').AttackTurn} turn
  */
 function startTurn(b, u, turn) {
-  const { strike, action } = attackTiming(u, TIMING, false, false, turn.clip ?? null);
+  const { strike, action } = turn.time ?? attackTiming(u, TIMING, false, false, turn.clip ?? null);
   u.atkMode = attackModeOf(u);
   u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
+  u.atkChanged = !!turn.first;
   u.atkIdleAt = null;
   u.atkClip = null;   // (another ability's clip: no mix is looked up from it — updateAlly `from`)
   u.atkEnd = null;
   u.atkSpellExit = b.time + action;
-  u.atkCd = Math.max(u.atkCd, u.s.interval);
+  if (!turn.time) u.atkCd = Math.max(u.atkCd, u.s.interval);
   noteAttackEnd(b, u);
   u.atkCast = true;
   u.castLeft = action;

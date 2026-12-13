@@ -50,7 +50,8 @@ test('no target: a round each base attack time, at the end of each cast; attack 
     const times = roundTimes(h, u, PERIOD * 3.5);
     assert.equal(times.length, 3, `aspd +${aspd}: ${times}`);
     assert.ok(Math.abs(times[0] - t0 - PERIOD) < 0.1, `first round ${times[0] - t0}`);
-    assert.ok(Math.abs(times[1] - times[0] - PERIOD) < 0.05, `period ${times[1] - times[0]}`);
+    // (each Reload starts in the tick the last one ends: its strike ends its cast — ai.js tickAlly)
+    assert.ok(Math.abs(times[1] - times[0] - PERIOD) < 1e-6, `period ${times[1] - times[0]}`);
   }
 });
 
@@ -80,7 +81,7 @@ test('a target found during a cast is attacked after the round', () => {
   const shot = (() => { let a = u.trait.ammo; return () => { const less = u.trait.ammo < a; a = u.trait.ammo; return less; }; })();
   let t = null;
   const t0 = h.b.time;
-  while (t == null && h.b.time < t0 + 5) { h.step(); assert.ok(!(u.trait.reloadCd > 0 && u.swing), 'no swing during the cast'); if (shot()) t = h.b.time; }
+  while (t == null && h.b.time < t0 + 5) { h.step(); assert.ok(!(u.trait.reloadCd > 0 && u.swing && !u.swing.turn), 'no attack swing during the cast'); if (shot()) t = h.b.time; }
   assert.ok(t != null, 'she attacks');
   assert.ok(t - t0 >= PERIOD - 0.1, `attack ${t - t0} s later: the cast finished first`);
   assert.equal(u.trait.ammo, 3, 'the round came, the shot spent it');
@@ -97,4 +98,41 @@ test('a stun cuts the cast: its round is lost, its cooldown runs on', () => {
   assert.equal(u.trait.ammo, 3);
   const later = roundTimes(h, u, PERIOD + 0.2);
   assert.equal(later.length, 1, 'the next cast starts once the cooldown is over and loads one');
+});
+
+// The Reload is a cast of her ATTACK state, as the client's attack group casts it (ai.js startTurn through the profile's
+// noTargetTurn): the automatic operations see her attack state throughout (skills.js _autoDefault), so 风雪连弩 is cast by
+// their pass with an empty magazine — no kit hook. docs/rules/sim.md 「사냥꾼 장전」.
+test('the Reload is a cast of her attack state: every pass sees it, and her S2 is cast by a pass with no round', () => {
+  const { h, u } = setup();
+  h.spawn('dummy', { pos: [10, 6] });
+  u.trait.ammo = 0;
+  h.step();
+  assert.ok(u.trait.reloading, 'casting');
+  let off = 0;
+  while (u.trait.reloading) { h.step(); if (u.trait.reloading && !(u.atkSpell > 0)) off++; }
+  assert.equal(off, 0, 'in her attack state for the whole Reload (docs/rules/sim.md 「사냥꾼 장전」)');
+  // S2 (2 charges): a full bar with no round left
+  const sk = u.skill;
+  assert.ok(sk && sk.id === 'skchr_snhunt_2', `${sk?.id}`);
+  while (u.trait.ammo > 0 || u.trait.reloading === false) h.step();   // her next Reload, with no round
+  let castAt = null, castTick = null;
+  h.b.on('skillStart', (c) => { if (c.unit === u && castAt == null) { castAt = h.b.time; castTick = h.b.tickCount; } });
+  sk.sp = sk.spCost * sk.maxCharges; sk.charges = sk.maxCharges; sk.blockTicks = 0;
+  h.runUntil(() => castAt != null, 2);
+  assert.ok(castAt != null, 'cast during the Reload, no round');
+  assert.equal(castTick % h.b._autoTriggerTicks, 0, 'by the automatic pass (every 0.2 s)');
+});
+
+test('the attack after a Reload is a first attack (its group\'s _firstAttackIfAbilityChanged: ReloadAttack opens on Reload_Break)', () => {
+  const { h, u } = setup();
+  h.spawn('dummy', { pos: [10, 6] });
+  u.trait.ammo = 1;
+  h.runUntil(() => u.trait.ammo === 0, 5);
+  h.eventsOf('swing');
+  h.runUntil(() => u.trait.ammo === 1 && !u.trait.reloading, 5);
+  h.runUntil(() => u.trait.ammo === 0, 5);
+  const sw = h.eventsOf('swing').filter((e) => e[1] === u.id);
+  assert.ok(sw.length >= 1, 'she attacks after the round');
+  assert.equal(sw.at(-1)[7], 1, 'a first attack opening on its begin clip (the 8th field)');
 });

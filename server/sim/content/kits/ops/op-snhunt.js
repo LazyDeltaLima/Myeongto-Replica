@@ -2,7 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import {
-  num, defOf, talentBb, traitBb, selectedId, altSkills, instantKindOf, alive, fx, textNum, enemiesOn,
+  num, defOf, talentBb, traitBb, altSkills, instantKindOf, fx, textNum, enemiesOn,
 } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -17,8 +17,6 @@ export default {
     const d = defOf(chess, def);
     const t0 = talentBb(d, 0);
     const tb = traitBb(d);
-    const sel = selectedId(chess, d);
-    const S2 = 'skchr_snhunt_2';
     const s1 = num(bb.atk_scale_1, 1), s2 = num(bb.atk_scale_2, s1);
     const charges = Math.max(1, Math.floor(num(d.skill?.maxCharges, num(bb.ct, 1))));
     const shots = textNum(d.skill?.description, /(\d+|[一二两三四五])连击/, 2);
@@ -63,14 +61,8 @@ export default {
         }, { owner: unit });
       } }],
       install(battle, unit) {
-        // special bullets (S2 only): the skill also fires while the magazine is empty (the attack loop cannot run then)
-        if (sel === S2 || sel == null) {
-          battle.on('tick', () => {
-            const sk = unit.skill;
-            if (!alive(unit) || !unit.canAct || !sk || !sk.ready || sk.opCooling || unit.s.flags.silence || (unit.trait.ammo ?? 1) > 0) return;
-            if (battle.enemiesInKeys(unit.baseRangeKeys || unit.rangeKeys, unit, unit.profile).length) sk.activate('DEFAULT');
-          }, { owner: unit });
-        }
+        // (S2 with an empty magazine: her Reload is a cast of her attack state, so the automatic cast runs then too —
+        // professions.js installHunter, skills.js _autoDefault)
         if (extra > 0) {
           battle.on('tick', () => {
             const a = unit.trait.ammo ?? 0;
