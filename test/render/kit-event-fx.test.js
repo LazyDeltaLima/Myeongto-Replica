@@ -379,7 +379,7 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   assert.deepEqual(kitOfficialPlan('ember', { id: 3, src: 1 }, 'reed2').play, [{ n: 'reed2_skill_02_fireball_01', on: 'id', life: 'skill', orbit: { r: 1, spd: 150, phase: 0 } }]);
   // 圣聆初雪's snow: one effect per changed tile by its layers (1 → _01, 2–4 → _02, 5 → _03), ended at 0; its stand-in
   // zone only for the talent's own layers
-  assert.deepEqual(kitOfficialPlan('snow', { id: 1, cells: [[3, 2, 1], [4, 2, 4], [5, 2, 5], [6, 2, 0]] }, 'sbell2').play, [
+  assert.deepEqual(kitOfficialPlan('snow', { id: 1, cells: [[3, 2, 1, 1], [4, 2, 4, 2], [5, 2, 5, 3], [6, 2, 0, 0]] }, 'sbell2').play, [
     { n: 'sbell2_ground_01', on: 'point', at: [3, 2], slot: 'snow3,2' }, { n: 'sbell2_ground_02', on: 'point', at: [4, 2], slot: 'snow4,2' },
     { n: 'sbell2_ground_03', on: 'point', at: [5, 2], slot: 'snow5,2' }, { slot: 'snow6,2', off: true },
   ]);

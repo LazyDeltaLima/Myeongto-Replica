@@ -21,7 +21,8 @@ function sbell2(bb, chess, def) {
   /**
    * The snow map's changes since the last 'snow' event (`unit.mem.snowDirty`): the render draws each tile's layers with the
    * client's SnowAccumulation `_effectSettings` (sbell2_ground_01 at 1 layer, _02 at 2–4, _03 at 5; none at 0), so every
-   * change — a layer laid or spread, a gate frozen, the first enemy leaving a tile — is sent as `cells` [[x, y, layers]…]
+   * change — a layer laid or spread, a gate frozen, the first enemy leaving a tile — is sent as `cells` [[x, y, layers,
+   * band]…] (band 0 none / 1 _01 / 2 _02 / 3 _03: the one place those layer limits are written, the render reads the band)
    * (maintainer decision 2026-10-16; before, only the talent's layers were announced, as a count).
    * @param {Unit} unit @param {number} k
    */
@@ -42,7 +43,7 @@ function sbell2(bb, chess, def) {
       const L = unit.mem.snow.get(k) ?? 0, b = L >= 5 ? 3 : L >= 2 ? 2 : L >= 1 ? 1 : 0;
       if (b && b !== bands.get(k)) made = true;
       if (b) bands.set(k, b); else bands.delete(k);
-      return [k % COLS, (k / COLS) | 0, L];
+      return [k % COLS, (k / COLS) | 0, L, b];
     });
     d.clear();
     battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id, ...extra, cells, ...(made ? { k: 'sbell2:snow' } : null) });

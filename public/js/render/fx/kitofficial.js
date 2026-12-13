@@ -533,10 +533,10 @@ export const KIT_OFFICIAL = {
   // 圣聆初雪 T1 无垠的雪景: each tile's snow (charpack Talents/1/SnowAccumulation, an AttachListenerToTileAbility: one effect
   // per tile, the `_effectSettings` entry whose castedTimeThreshold equals its layers — kept while the prefab stays the
   // same, replaced when it changes, ended at 0 layers and when she leaves: OnDetached → _ClearEffects). `cells` [[x, y,
-  // layers]…] are the tiles that changed (sim kit op-sbell2.js); svrash's 'snow' is its S2's.
+  // layers, band]…] are the tiles that changed, `band` the effect the kit chose by those layers (sim kit op-sbell2.js); svrash's 'snow' is its S2's.
   snow: {
-    sbell2: cite('char_1046_sbell2/Others/Direction/Talents/1/SnowAccumulation', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : []).map(([x, y, L]) => {
-      const slot = `snow${x},${y}`, n = SNOW_GROUND[Math.min(Number(L) || 0, SNOW_GROUND.length - 1)];
+    sbell2: cite('char_1046_sbell2/Others/Direction/Talents/1/SnowAccumulation', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : []).map(([x, y, , band]) => {
+      const slot = `snow${x},${y}`, n = SNOW_GROUND[Math.min(Number(band) || 0, SNOW_GROUND.length - 1)];
       return n ? { n, on: 'point', at: [x, y], slot } : { slot, off: true };
     }) })),
   },
@@ -1131,8 +1131,8 @@ export const KIT_OFFICIAL = {
 /** 焰影苇草 S2's fireball orbit: one phase on the carrier (fxgame.js orbiter), so its strike effects ride the fireball drawn. */
 const REED2_ORBIT = Object.freeze({ r: 1, spd: 150, phase: 0 });
 
-/** 圣聆初雪's tile effect by snow layers (SnowAccumulation `_effectSettings`: thresholds 1 → _01, 2 / 3 / 4 → _02, 5 → _03). */
-const SNOW_GROUND = [null, 'sbell2_ground_01', 'sbell2_ground_02', 'sbell2_ground_02', 'sbell2_ground_02', 'sbell2_ground_03'];
+/** 圣聆初雪's tile effect by the `band` the kit sends in `cells` (op-sbell2.js flush holds the layer limits: SnowAccumulation `_effectSettings`). */
+const SNOW_GROUND = [null, 'sbell2_ground_01', 'sbell2_ground_02', 'sbell2_ground_03'];
 
 /** 卡涅利安's eff_cond buffs of skill index `i` while it runs (KIT_OFFICIAL shell / sandChains / devour). @param {number} i @param {boolean} charged */
 function billro(i, charged) {
