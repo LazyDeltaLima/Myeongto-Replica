@@ -5,7 +5,6 @@
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
-/** @import { Buff } from './status.js' */
 /** @typedef {NonNullable<ReturnType<typeof import('../simdata.js').normalizeRoute>>} RouteSpec */
 import { ROWS, COLS, DOWN_STATE } from '../constants.js';
 import { localOrder, localBefore } from '../dir.js';
@@ -59,7 +58,7 @@ export class BattleTiles {
    * Checked against the official client: the mover is a new character — Character.MoveLikeRespawnSelf finishes the old one
    * (FinishMe, reason MOVE_LIKE_RESPAWN_SELF: Entity.OnFinish clears its buffs, each running its ON_BUFF_FINISH) and
    * spawns the card again the way a deployment does (Deck.SpawnCharacterOrToken); the function itself hands nothing over.
-   * So the unit's buffs end here, through removeBuff (onRemove = ON_BUFF_FINISH), but for what the new character has
+   * So the unit's buffs end here, as at any finish (_finishAllBuffs: onRemove = ON_BUFF_FINISH), but for what the new character has
    * again: `persist` buffs — its talents, trait and module, the global buffs BattleController.RegisterUnit puts on every
    * new unit (bonds, items, 特质; the `deploy` handlers judge them anew), what the card's shared blackboard keeps
    * (阿戈尔's devour gains: `egir_bond_atk` …, put back by the bond's global buff) —, the running skill's own buff, and
@@ -90,8 +89,8 @@ export class BattleTiles {
     // the element gauges start empty like a deployment's (deploy.js) — upstream #903
     const sk0 = unit.skill;
     const skillKey = sk0 && sk0.active ? sk0._buffKey : null;
-    const ends = /** @type {Buff[]} */ (unit.buffs).filter((x) => !x.persist && x.key !== skillKey && !(keep && keep.includes(x.key)));
-    for (const b of ends.reverse()) this.removeBuff(unit, b);
+    // (Entity.OnFinish: the marked ones first, then Clear front to back — battle/status.js _finishAllBuffs)
+    this._finishAllBuffs(unit, (x) => !!x.persist || x.key === skillKey || !!(keep && keep.includes(x.key)));
     for (const k in unit.elem) /** @type {Record<string, number>} */ (unit.elem)[k] = 0;
     unit.markDirty();
     unit.deploySeq = ++this._deploySeq;

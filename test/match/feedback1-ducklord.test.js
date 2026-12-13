@@ -70,15 +70,16 @@ test('#7 圆仔 brought by 鸭爵 is never blocked: it walks past a board full o
   // the swapped-in 圆仔 alone, at once (its real route and round multipliers)
   const b = realBattle(m, { ...opts, spawns: [{ ...spec, time: 0 }], timeLimit: 600 });
   let yz = null;
-  let blocked = 0;
+  let blocked = 0, blockable = 0;
   for (let t = 0; t < 600 * 30 && !b.finished; t++) {
     b.step();
     yz = yz || b.enemies.find((e) => e.defId === YUANZAI) || null;
     if (yz && yz.alive && yz.blockedBy) blocked++;
+    if (yz && yz.alive && !yz.s.flags.unblockable) blockable++;
   }
   assert.ok(yz, 'spawned');
   assert.equal(blocked, 0, 'never blocked (ticks blocked)');
-  assert.ok(yz.s.flags.unblockable, 'PRTS 圆仔 天赋 "无法攻击/被阻挡"');
+  assert.equal(blockable, 0, 'PRTS 圆仔 天赋 "无法攻击/被阻挡" (ticks on the field without it; its buffs end as it leaves)');
   assert.equal(yz.stats.attacks, 0, 'never attacks');
   const r = b.result();
   const leaked = (r.perPlayer.p_0.leaked || []).filter((l) => l.enemyKey === YUANZAI);

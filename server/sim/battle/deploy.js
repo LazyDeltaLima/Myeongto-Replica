@@ -6,7 +6,6 @@
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { SkillRuntime } from '../skills.js' */
-/** @import { Buff } from './status.js' */
 /**
  * A queued spawn surrender() charges as a leak (lifecycle.js): the fields _recordLeak reads of an enemy.
  * @typedef {{ ownerId: string | null, defId: string, mods: object | null, lpr: number,
@@ -223,7 +222,7 @@ export class BattleDeploy {
       unit.skill.active = false;
     }
     unit._removing = false;
-    // its buffs marked finished end with it (Entity.OnFinish → BuffContainer.OnOwnerFinish), whatever happens to the rest
+    // its buffs marked finished end with it (Entity.OnFinish → BuffContainer.OnOwnerFinish's buff check); the rest end below
     if (unit._finishedBuffs) this._checkFinishedBuffs(unit);
     // out of the battle's unit lists at once, or at the first step past its delay (recycleDelay, _recycleDue)
     const rd = recycleDelay(unit, reason, dying);
@@ -233,13 +232,10 @@ export class BattleDeploy {
       this.releaseBlocked(unit);
       const k = unit.tileR * COLS + unit.tileC;
       if (this._occ[k] === unit) this._occ[k] = null;
-      // keep persistent buffs only
-      const kept = [];
-      for (const b of /** @type {Buff[]} */ (unit.buffs)) {
-        if (b.persist) kept.push(b);
-        else if (b.visible || b.status) this._ev(['status', unit.id, b.status ?? b.key, 0]);
-      }
-      unit.buffs = kept;
+      // Entity.OnFinish → BuffContainer.Clear: every buff but the persistent ones ends, each with its finish (onRemove) —
+      // here, before the redeploy timer (a card buff an ending buff gives, 耀骑士临光 S2's, counts in it) and before the
+      // `death` handlers, which may redeploy the unit (battle/status.js _finishAllBuffs)
+      this._finishAllBuffs(unit, (b) => !!b.persist);
       unit.markDirty();
       if (unit.kind === 'op' && !permanent) {
         if (reason === 'killed') { const pp = this._pp(unit.ownerId); if (pp) pp.deaths++; }
@@ -280,6 +276,9 @@ export class BattleDeploy {
     // `dying`): shared/protocol.js dieIsDeath
     if (reason !== 'leak') this._ev(dying && reason !== 'killed' ? ['die', unit.id, reason, 1] : ['die', unit.id, reason]);
     if (this._hooks.death) this.emit('death', { unit, reason, killer, dying: !!dying });
+    // an enemy's buffs end after the `death` handlers, which read them as the client's ON_OWNER_KILLED / ON_OWNER_FINISH
+    // graphs do (BuffContainer.OnOwnerFinish before Clear): every one with its finish (battle/status.js _finishAllBuffs)
+    if (unit.side !== 'ally' && !unit.alive) this._finishAllBuffs(unit);
     if (unit.removed) this._toRelease.push(unit);
   }
 

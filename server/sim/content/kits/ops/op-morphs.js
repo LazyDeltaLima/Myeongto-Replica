@@ -63,7 +63,6 @@ import { hypot } from '../../../detmath.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Scheduled } from '../../../battle/hooks.js' */
-/** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { HitEv, DamagedEv } from '../../support/index.js' */
 /** @typedef {{ hint: number[] | null, anyRange: boolean }} MorphsQueued */
 /** @typedef {{ acc: number }} MorphsNightmare */
@@ -404,7 +403,7 @@ export default {
          * A 噩梦 wakes: the sleep ends and its wake effect plays (ON_NIGHTMARE_WAKE); the blast is the listener's finish — the
          * wake creates morphs_s_2[wake_burst] (0.01 s) on the enemy, whose end (its next buff tick) finishes the listener in
          * the same buff check (FinishBuffsById on an older buff), and that finish blasts. An enemy that leaves before blasts
-         * as it goes (Entity.OnFinish → BuffContainer.Clear finishes the listener). @param {Unit} e
+         * as it goes (Entity.OnFinish → BuffContainer.Clear finishes the listener: battle/deploy.js _remove). @param {Unit} e
          */
         const wake = (e) => {
           st.nightmares.delete(e);
@@ -415,11 +414,6 @@ export default {
           battle.addBuff(e, { key: WAKE_KEY, duration: WAKE_BURST, refresh: 'independent', maxStacks: 99, source: unit, onExpire: go, onRemove: go });
           battle.fx('aoe', { x: e.x, y: e.y, radius: WAKE_RADIUS, id: unit.id, tgt: e.id, skill: 'morphs:wake', k: 'morphs:wake' });
         };
-        battle.on('death', (/** @type {DeathEv} */ ctx) => {
-          const e = ctx.unit;
-          if (e.side !== 'enemy') return;
-          for (const b of /** @type {BuffRec[]} */ ([...e.buffs])) if (b.key === WAKE_KEY && b.source === unit) battle.removeBuff(e, b);
-        }, { owner: unit });
         battle.on('damaged', (/** @type {DamagedEv} */ ctx) => {
           const t = ctx.target;
           if (!t || t.side !== 'enemy' || !(ctx.amount > 0)) return;

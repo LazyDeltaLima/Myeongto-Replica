@@ -232,6 +232,31 @@ export class BattleStatus {
   }
 
   /**
+   * The buffs of `unit` as it finishes — the official client's `Entity.OnFinish`: `BuffContainer.OnOwnerFinish` ends with
+   * the buff check (the buffs marked finished end first), then `BuffContainer.Clear` finishes every buff left, in the
+   * list's order (the enumerator's copy of it, front to back: higher event priority first, equal ones in the order gained),
+   * each with its end — `_FinishBuff` → `Buff.OnFinish`, ON_BUFF_FINISH, here the status end and `onRemove` (2026-12-13, 공식
+   * 클라에서 확인). A finish that ends another buff still waiting in the walk ends it there, once. `keep`: the buffs that
+   * stay (an operator's `persist` buffs — what the client puts on the new character again: battle/deploy.js _remove,
+   * battle/tiles.js moveRedeploy); what the finishes add meanwhile and `keep` does not keep goes without an end (`Clear`'s
+   * second pass takes the rest away). docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」 필드를 떠날 때.
+   * @param {Unit} unit @param {((b: Buff) => boolean) | null} [keep]
+   * @this {Battle}
+   */
+  _finishAllBuffs(unit, keep = null) {
+    if (unit._finishedBuffs) this._checkFinishedBuffs(unit);
+    const list = /** @type {Buff[]} */ (unit.buffs);
+    if (!list.length) return;
+    for (const b of list.slice()) {
+      if (keep && keep(b)) continue;
+      const i = unit.buffs.indexOf(b);
+      if (i >= 0) this._removeBuffAt(unit, i, true);
+    }
+    const left = /** @type {Buff[]} */ (unit.buffs);
+    for (let i = left.length - 1; i >= 0; i--) if (!(keep && keep(left[i]))) this._removeBuffAt(unit, i, false);
+  }
+
+  /**
    * Unit `u`'s buffs for one tick (BuffContainer.Tick in the unit's own tick, after its state machine: battle/lifecycle.js
    * _tickUnits) — a buff that runs out is marked finished and ends with the others at the tick's end
    * (`_CheckFinishedBuffs`) —, then its natural HP regeneration (Entity._UpdateHpRecovery). A buff added by an onTick

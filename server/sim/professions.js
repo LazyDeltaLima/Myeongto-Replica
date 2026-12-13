@@ -343,11 +343,13 @@ const installDollkeeper = (battle, unit) => {
       flags: { undying: true, invulnerable: true, noSp: true, noHeal: true, healFree: true, isolated: true, disarm: true },
     });
   };
+  // (the 替身's buff also ends as she leaves the field — battle/deploy.js _remove, before the `death` handlers: the
+  // knock-out as the 替身 is the `death` handler's below, which reads the form)
   const leave = () => {
-    if (!unit.trait.doll) return;
+    if (!unit.trait.doll || !unit.alive) return;
     unit.trait.doll = false;
     unit.form = null;
-    if (!unit.alive || !unit.deployed) return;
+    if (!unit.deployed) return;
     startSwitch();
     unit.markDirty();
     unit.hp = unit.s.maxHp;

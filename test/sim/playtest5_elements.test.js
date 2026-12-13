@@ -50,7 +50,8 @@ test('海嗣 enemies take element damage at the official rate: 损伤抵抗 0, g
     if (rec.rank === 'BOSS' || e.bossPool) continue;
     const hp0 = e.hp;
     h.b.dealDamage(null, e, { type: 'element', element: 'burn', amount: e.gaugeMax });
-    assert.ok(e.findBuff('burnBurst'), `${rec.name} bursts`);
+    // (the burst's 7000 may knock it out: its buffs, the lock among them, end with it — the hook says it burst)
+    assert.ok(h.hooksOf('elementBurst').some((c) => c.target === e && c.element === 'burn'), `${rec.name} bursts`);
     approx(hp0 - e.hp, Math.min(hp0, ELEMENT.burn.enemy.elemDamage), 1e-9, `${rec.name}: 7000 元素伤害`);
   }
 });

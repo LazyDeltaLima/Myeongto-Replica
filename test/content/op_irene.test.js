@@ -343,11 +343,14 @@ test('SWO-X stage 3 审判之火: an air unit knocked out during her skill gives
       const { h, u } = field({ tier, elite, mod, skill: 2 });
       u.skill.gainSp(999);
       const e = h.spawn(key, { pos });
+      // (read as it falls: its 浮空 ends with its other buffs after the death handlers — battle/deploy.js _remove)
+      let fell = null;
+      h.b.on('death', (c) => { if (c.unit === e) fell = e.isFlying; });
       assert.ok(h.runUntil(() => u.skill.active, 1), `${lb} ${key}: opened`);
       h.runUntil(() => !u.skill.active, 5);
       h.step();
       assert.ok(!e.alive, `${lb} ${key}: knocked out during the skill`);
-      assert.equal(e.isFlying, air, `${lb} ${key}: an air unit when it fell`);
+      assert.equal(fell, air, `${lb} ${key}: an air unit when it fell`);
       approx(u.skill.sp, air ? sp : 0, `${lb} ${key}: SP after the skill`);
       done(h);
     }

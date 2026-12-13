@@ -1,7 +1,7 @@
 // docs/SIM.md §3 (removeBuff): synthetic callbacks exercise the public API's re-entrant removal contract.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 
 const KEY = 'test:stack';
 const make = () => makeBattle({
@@ -104,7 +104,7 @@ test('finishBuff: off at once, its finish (status end, onRemove) at the unit\'s 
   // the latest marked ends first (the client walks its list backwards)
   mark('test:e'); mark('test:f'); h.b.finishBuff(u, 'test:e'); h.b.finishBuff(u, 'test:f');
   h.b.retreat(u, { dying: false });
-  assert.deepEqual(ends.slice(-2).map((e) => e[0]), ['test:f', 'test:e'], 'its leaving ends both, the latest first');
+  assert.deepEqual(ends.slice(-3).map((e) => e[0]), ['test:f', 'test:e', 'test:c'], 'its leaving ends both, the latest first, then every buff left (BuffContainer.Clear)');
   assert.equal(h.b.finishBuff(u, 'test:none'), 0);
   assert.deepEqual(h.b.errors, []);
   checkInvariants(h.b);
@@ -212,4 +212,32 @@ test('event priority: the buff list keeps higher prio first, equal ones in the o
   assert.equal(u.findBuff('test:shLow').shield, 100, 'the lower one untouched');
   assert.deepEqual(h.b.errors, []);
   checkInvariants(h.b);
+});
+
+// docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」 필드를 떠날 때: Entity.OnFinish → BuffContainer.Clear runs every buff's
+// ON_BUFF_FINISH (here onRemove) — an operator's before its `death` handlers (they may redeploy it), but its persistent
+// buffs; an enemy's after them (they read its buffs as the client's ON_OWNER_KILLED graphs do)
+test('leaving the field ends every buff with its finish, front to back — the ally\'s before `death`, the enemy\'s after', () => {
+  const h = makeBattle({
+    defs: { chess: { remove_a: chessRec({ id: 'remove_a', skill: null }) }, enemies: { remove_e: enemyRec({ key: 'remove_e', hp: 100, atk: 0, speed: 0 }) } },
+    units: [{ chessId: 'remove_a', row: 10, col: 4 }], enemies: [{ key: 'remove_e', time: 0, pos: [10, 7] }],
+    content: 'none', autoFinish: false,
+  });
+  h.step();
+  const u = h.unit('remove_a'), e = h.enemies()[0];
+  const ends = [];
+  const add = (x, key, o = {}) => h.b.addBuff(x, { key, visible: true, onRemove: () => ends.push(key), ...o });
+  add(u, 'test:a1'); add(u, 'test:a2'); add(u, 'test:keep', { persist: true });
+  add(e, 'test:e1'); add(e, 'test:e2');
+  const seen = [];
+  h.b.on('death', (c) => seen.push([c.unit === u ? 'ally' : 'enemy', ends.length, c.unit.buffs.map((b) => b.key)]));
+  h.b.retreat(u, { dying: false });
+  assert.deepEqual(ends, ['test:a1', 'test:a2'], 'the operator\'s buffs end in the list\'s order (Clear walks it front to back)');
+  assert.deepEqual(seen[0], ['ally', 2, ['test:keep']], 'before its death handlers; the persistent one stays');
+  h.b.kill(e, null);
+  assert.deepEqual(seen[1], ['enemy', 2, ['test:e1', 'test:e2']], 'the enemy\'s death handlers still see its buffs');
+  assert.deepEqual(ends.slice(2), ['test:e1', 'test:e2'], 'which end after them');
+  assert.equal(e.buffs.length, 0);
+  assert.ok(h.eventsOf('status').some((x) => x[1] === e.id && x[2] === 'test:e2' && x[3] === 0), 'with their status end');
+  assert.deepEqual(h.b.errors, []);
 });

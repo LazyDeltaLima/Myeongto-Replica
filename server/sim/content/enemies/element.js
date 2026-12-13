@@ -5,7 +5,7 @@ import { periodicDamage } from '../../damage.js';
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { hypot } from '../../detmath.js';
 import {
-  stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, canCast, mode, watchDeaths,
+  stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, canCast, mode,
   castStrikeAt, remainingRoute, spawnChildren,
   attachShot,
 } from './helpers.js';
@@ -224,7 +224,7 @@ function ensureParasiteHook(b) {
  * at once while its Default mode's Reborn plays the clip Start (REBORN_CLIP); as that cast ends (`BuffToOwner` ON_CAST_END
  * acelem_reborn: SwitchMode 1, then 0, both restarting the state machine) a Combat cast begun meanwhile is cut, and a
  * blocked one begins again. Its host leaving the field ends the attachment on the spot (`Entity.OnFinish` →
- * `BuffContainer.Clear`: our host's buffs go without their ends, so its removal is watched — `otherDeath`).
+ * `BuffContainer.Clear` finishes to_parasitic with the host's other buffs: battle/deploy.js _remove).
  * @typedef {EnemyAbility & { host: Unit | null, checkBlock: boolean, castOn: Unit | null, castEnd: number, rebornEnd: number }} ParasiteAb
  * @type {AbKit}
  */
@@ -290,12 +290,8 @@ function kitParasite(ab) {
     a.rebornEnd = b.time + REBORN_CLIP;
   };
   return [taunt(-1), {
-    spawn(b, e, /** @type {ParasiteAb} */ a) { a.rebornEnd = -Infinity; watchDeaths(b, e); },
-    otherDeath(c, b, e, a) { const p = /** @type {ParasiteAb} */ (a); if (p.host && c.unit === p.host) detach(b, e, p); },
+    spawn(b, e, /** @type {ParasiteAb} */ a) { a.rebornEnd = -Infinity; },
     tick(b, e, /** @type {ParasiteAb} */ a) {
-      // the host leaving the field ends to_parasitic (INFINITY, on the host) at once: Entity.OnFinish → BuffContainer.Clear
-      // finishes each of its buffs, and the finish switches this enemy back
-      if (a.host && !(a.host.alive && a.host.deployed)) detach(b, e, a);
       if (a.host) return;
       // Reborn's end restarts its state machine: a Combat cast begun during the clip is cut (CombatState.OnExit)
       if (b.time >= a.rebornEnd - 1e-9 && a.rebornEnd > -Infinity) { a.rebornEnd = -Infinity; if (a.castOn) { a.castOn = null; setForm(b, e, null); } }

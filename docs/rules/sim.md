@@ -3500,7 +3500,7 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   더한 같은 키 버프는 다음 호출 몫(`server/sim/battle/status.js`). 전에는 목록 인덱스를 그대로 돌아 그런 콜백 뒤에 어긋났다(upstream: 萨尔贡 ATK 합산 버프의
   TypeError). 바닐라 호출자는 그 경로에 안 닿는다 — 방어 수정.
 - 근거: 공식 클라 `BuffContainer.RemoveBuffs(key)`는 맞는 버프에 끝 표시만 하고 지우는 것은 다음 끝난 버프 확인이다 — 그래서 클라에는 이 버그가
-  없고, 지우는 대상은 이 수정과 같다. `removeBuff`는 그 자리에서 끝(`onRemove`)까지 한다: 주인이 떠날 때의 `Clear`처럼 공식도 바로 끝내는 자리와, 아직
+  없고, 지우는 대상은 이 수정과 같다. `removeBuff`는 그 자리에서 끝(`onRemove`)까지 한다: 주인이 떠날 때의 `Clear`(`_finishAllBuffs`가 이것으로)처럼 공식도 바로 끝내는 자리와, 아직
   끝 표시로 옮기지 않은 호출자의 몫이다 — 공식 길은 아래 「버프 끝 표시와 다음 버프 검사」.
 - 테스트 `test/sim/remove-buff.test.js`, `test/content/sargon-remove-buff.test.js`(upstream 그대로). golden 변화 없음.
 
@@ -3522,6 +3522,15 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
   원소 폭발의 시작과 끝(`OnEPBreakStart`·`Finish`)·치유(받는 쪽 `OnAppliedModifier`, 주는 쪽 `OnAfterOutputHeal`)·처치(처치한 쪽 `OnTargetKilled`)·상태 이상
   (`applyStatus` = `OnOwnerAbnormalFlagDirty`)·저지 대상이 바뀔 때(막는 쪽 `OnOwnerBlockeeChanged`). 떠난 유닛에 끝 표시하면 바로 끝난다. 끝 표시 쓰는 키트:
   리(선발) S2 표식(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」).
+- 필드를 떠날 때(2026-12-13, 공식 클라에서 확인 — `Entity.OnFinish` → `BuffContainer.OnOwnerFinish`(버프마다 ON_OWNER_KILLED·ON_OWNER_FINISH, 끝에 검사) →
+  `BuffContainer.Clear`(목록 사본을 앞에서부터 `_FinishBuff` = `MarkFinish` → `Buff.OnFinish`, ON_BUFF_FINISH는 한 번만), 쓰러짐·철수·출구·【移动】 모두): 남은 버프가
+  모두 끝(상태 끝 사건·`onRemove`)을 돈다 — `battle/status.js _finishAllBuffs` 하나로, `deploy.js _remove`와 `tiles.js moveRedeploy`가 부름. 오퍼레이터는
+  재배치 타이머 앞·`death` 훅 앞(그 훅이 다시 배치할 수 있어서; 남는 것은 `persist` 버프 — 새 캐릭터가 다시 받는 것), 적은 `death` 훅 뒤(킬 훅이 공식
+  ON_OWNER_KILLED처럼 적의 버프를 읽음). 전에는 끝 표시된 것만 끝을 돌고 나머지는 `onRemove` 없이 버려(적은 버프가 그대로 남음), 키트가 따로 지켜봤다 —
+  지금 엔진이 대신하는 것: 가상적: 淤困 `enemy_9007_acelem`의 기생(숙주가 떠나면 `to_parasitic` 끝), 모피어스 S2 악몽 깨어남의 폭발(적이 떠나면),
+  리 S2 표식의 폭발(표식 받은 적이 떠나면), 니어 더 래디언트 나이트 S2의 철수 버프 `nearl2_s_2[end]`(`nearl2:end` — 스킬 끝의 검사 또는 떠날 때 끝나 카드
+  버프를 줌; 전에는 스킬 끝 이유 `death`로). 인형사 <대역> 버프의 끝은 그녀가 떠날 때 아무것도 안 함(쓰러짐은 `death` 훅이 그 모습으로 처리 — 오퍼레이터의
+  `death` 훅이 공식 ON_OWNER_FINISH보다 뒤라서). 재발 방지: `test/sim/remove-buff.test.js` 「leaving the field ends every buff…」.
 - 버프 목록의 차례(2026-12-12, 공식 클라에서 확인 — `SortedDoubleBufferedBuffList.Add`, 열거 `BuffData.OnEventPriority` HIGHER 2000 · HIGH 1000 · DEFAULT 0 ·
   LOW −1000 · LOWER −2000 · LOWEST −3000 · TITI_DOZE −4000): 새 버프는 사건 우선순위(템플릿 `onEventPriority`, 버프 설정이 덮어쓰면 그 값)가 같거나 높은
   버프 바로 뒤에 들어간다 — 높은 것이 앞, 같으면 얻은 차례. 우리 버프의 `prio`(`constants.js BUFF_PRIO`, `addBuff`가 그 자리에 끼움): 버프 틱, 보호막이

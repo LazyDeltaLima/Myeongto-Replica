@@ -256,16 +256,13 @@ export default {
           battle.on('damaged', count, { owner: unit, priority: -20 });
           battle.on('voidHit', count, { owner: unit, priority: -20 });
           // either of them leaving the field, for any reason, ends the mark with its burst: the target's finish clears its
-          // buffs, the mark among them; his finish clears his — the passive lmlee_s_2[end] finishes and its ON_BUFF_FINISH
-          // puts lmlee_s_2[remove] on every enemy, which finishes the mark (`Entity.OnFinish` → `BuffContainer.Clear`, the
-          // same for a knock-out and every withdrawal; nothing on that path asks whether he blocks the marked enemy). The
-          // target's own finish ends the mark at once (`Clear` → `_FinishBuff`; a mark already marked finished ends with the
-          // target's other finished buffs, battle/deploy.js _remove); his only marks it finished (endMark).
+          // buffs, the mark among them (`Entity.OnFinish` → `BuffContainer.Clear` → `_FinishBuff`: the mark's onRemove,
+          // battle/deploy.js _remove); his finish clears his — the passive lmlee_s_2[end] finishes and its ON_BUFF_FINISH
+          // puts lmlee_s_2[remove] on every enemy, which marks the mark finished (endMark; the same for a knock-out and
+          // every withdrawal; nothing on that path asks whether he blocks the marked enemy)
           battle.on('death', (ctx) => {
             const m = unit.mem.lmleeMark;
-            if (!m || !m.alive) return;
-            if (ctx.unit === m.target) burstMark(battle, unit, m, b2);
-            else if (ctx.unit === unit) endMark(battle, m);
+            if (m && m.alive && ctx.unit === unit) endMark(battle, m);
           }, { owner: unit, priority: 5 });
         }
         if (sid === S3) {

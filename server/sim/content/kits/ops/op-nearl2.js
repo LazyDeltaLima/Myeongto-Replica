@@ -39,6 +39,9 @@ function swordTile(battle, unit) {
   return tiles[0] ?? null;
 }
 
+/** nearl2_s_2[end]: S2's withdraw, ended by the skill's end or by her leaving. */
+const END_KEY = 'nearl2:end';
+
 /** @type {KitFn} */
 function nearl2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
@@ -69,27 +72,30 @@ function nearl2(bb, chess, def) {
         unit.mem.nearl2Combo = !!prev && prev !== unit && hasPower(prev, 'kazimierz');
         const hits = Math.floor(num(bb.times));
         if (hits > 0) battle.addBuff(unit, { key: 'nearl2:shield', shieldHits: hits, duration: dur, visible: true });
+        battle.addBuff(unit, { key: END_KEY, onRemove: ({ battle: b, unit: u }) => withdrawEnd(b, u) });   // nearl2_s_2[end]
       },
       // The withdraw is nearl2_s_2[withdraw] (or [withdraw][combo]), made at her deployment by the skill's extra ability
       // (OccupyZero `nearl2_s_2[end]`, attached by BasicSkill.OnBorn before AppearSkill casts the skill buff): older than
-      // nearl2_s_2, so the skill buff's end marks it and it ends in that same buff check — at the skill's end. Its end
-      // (ON_BUFF_FINISH) is a card buff (CreateCardBuff UNTIL_NEXT_SPAWN, the ratio respawn_time) and then the Withdraw;
-      // leaving the field before that (a knock-out) ends it too (Entity.OnFinish → BuffContainer.Clear), so the card buff
-      // also lengthens that redeploy (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)
+      // nearl2_s_2, so the skill buff's end marks it and it ends in that same buff check — at the skill's end, here the
+      // skill end's (OnSkillFinish). Its end (ON_BUFF_FINISH, withdrawEnd) is a card buff and then the Withdraw; leaving
+      // the field before that (a knock-out) ends it too (Entity.OnFinish → BuffContainer.Clear: battle/deploy.js _remove),
+      // so the card buff also lengthens that redeploy (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)
       onEnd({ battle, unit, reason }) {
         battle.removeBuff(unit, 'nearl2:shield');
-        const leaving = reason === 'death';
-        if (reason !== 'duration' && !leaving) return;
-        if (!leaving && !live(unit)) return;
-        const combo = unit.mem.nearl2Combo;
-        const mul = combo ? num(bb['nearl2_s_2[withdraw][combo].respawn_time'], 1) : num(bb.respawn_time, 1);
-        // the card buff: read as the redeploy timer starts (battle/deploy.js _remove), gone at her next deployment
-        if (mul !== 1) battle.addBuff(unit, { key: 'nearl2:respawn', mods: { redeployMul: Math.max(0, mul) }, persist: true, allowDead: true });
-        if (leaving) return;
-        battle.retreat(unit, { reason: 'retreat', dying: true });
-        battle.fx('disappear', { x: unit.x, y: unit.y, id: unit.id, combo });
+        if (reason === 'duration') battle.finishBuff(unit, END_KEY);
       },
     },
+  };
+  /** nearl2_s_2[end]'s finish: the card buff (CreateCardBuff UNTIL_NEXT_SPAWN, the ratio respawn_time — read as the
+   * redeploy timer starts, battle/deploy.js _remove; gone at her next deployment), then, on the field, the Withdraw.
+   * @param {Battle} battle @param {Unit} unit */
+  const withdrawEnd = (battle, unit) => {
+    const combo = unit.mem.nearl2Combo;
+    const mul = combo ? num(bb['nearl2_s_2[withdraw][combo].respawn_time'], 1) : num(bb.respawn_time, 1);
+    if (mul !== 1) battle.addBuff(unit, { key: 'nearl2:respawn', mods: { redeployMul: Math.max(0, mul) }, persist: true, allowDead: true });
+    if (!live(unit)) return;
+    battle.retreat(unit, { reason: 'retreat', dying: true });
+    battle.fx('disappear', { x: unit.x, y: unit.y, id: unit.id, combo });
   };
   // module “骑士家族”: "被击倒时不撤退且回复所有生命但生命上限-60%，攻击速度+30（单次部署只触发1次）" and 不畏苦暗
   // "部署时及首次被击倒时…" (the burst again)

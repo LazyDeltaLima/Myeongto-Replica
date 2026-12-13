@@ -1382,6 +1382,9 @@ export class SkillRuntime {
     }
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
     b._buffCheck(u);   // OnSkillFinish
+    // a buff that check ended started the next cast (耀骑士临光 S2's withdraw at the duration's end, and 不屈 redeploying her
+    // there): that cast's events are its own, the client must not see the skill off
+    if (this.active || this.activations !== n) return;
     // (an instant cast with its effect still to come: the view's skill stays on until then — the impact of its hit is the skill's; _instantStrike)
     if (reason === 'instant' && this.spec.onStrike && this.cast?.mode === 'state' && this.cast.dur > 0) this._offPending = true;
     else if (this.kind !== 'passive') {

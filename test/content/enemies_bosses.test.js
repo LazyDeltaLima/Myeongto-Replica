@@ -5054,7 +5054,9 @@ test('阿利斯泰尔: 王权号令 strikes a plus shape (ATK×2) and drops equi
   approx(h.unit('t_wall').stats.taken + h.unit('t_wall2').stats.taken, 2 * e.s.atk * 2);
   const eq = h.b.units.filter((u) => /enemy_100(28|29|30)/.test(u.defId));
   assert.equal(eq.length, 1);
-  assert.ok(eq[0].s.flags.invulnerable && eq[0].s.flags.untargetable);
+  // (picked up where it fell — its buffs, boss:equip's invulnerable / untargetable among them, ended as it left:
+  // Entity.OnFinish → BuffContainer.Clear, battle/deploy.js _remove)
+  assert.ok(!eq[0].alive && !eq[0].buffs.length, 'its buffs end with it');
   h.run(2.2);
   assert.ok(!eq[0].alive, 'animated & consumed');
   h.b.sharedBoss.hp = h.b.sharedBoss.maxHp * 0.4;
