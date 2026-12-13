@@ -798,12 +798,13 @@ export const WOLF_FALL = 'vigil:fakedeath';
 /**
  * The start of the pack's switch cast (vigil_wolf_switch): its cast effect vigil_token_start plays then (token prefab Modes/
  * Recharge/Body/Talents/1 `_castEffects` ON_CAST_START, official client) — at each deployment and as a return begins (`back`),
- * WOLF_SWITCH before it stands (render/fxgame.js packEvent). A return carries the model form it rises in (`form`,
+ * WOLF_SWITCH before it stands (render/fxgame.js packEvent; `stand`: that time — a deployment's combat-mode effects wait
+ * for it). A return carries the model form it rises in (`form`,
  * WOLF_FORMS): the cast's clip. A deployment with more than one wolf carries the second one's sound, due as the switch ends
  * (WOLF_MORE; `kcut`: not if the pack leaves before).
  * @param {Battle} battle @param {Unit} unit @param {boolean} back
  */
-const wolfSwitchFx = (battle, unit, back) => battle.fx('wolfSwitch', { x: unit.x, y: unit.y, id: unit.id, back,
+const wolfSwitchFx = (battle, unit, back) => battle.fx('wolfSwitch', { x: unit.x, y: unit.y, id: unit.id, back, stand: WOLF_SWITCH,
   ...(back ? { form: unit.form } : unit.mem.shadows > 1 ? { k: [[WOLF_MORE, WOLF_SWITCH]], kcut: 1 } : null) });
 
 /**

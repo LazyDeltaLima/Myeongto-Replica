@@ -3461,6 +3461,13 @@
   전환 시작마다 'wolfSwitch' { x, y, id }(`installWolfTacticalPoint` 배치 처리기·`wolfSwitchBack`, 두 무리 모두) → `fxgame.js packEvent`가 선 늑대 뷰에,
   복귀면 기다리는 칸에 늑대가 보던 쪽으로 튼다(프리팹에 반복 시스템이 없어 시전 끝의 정지는 모습을 안 바꿈). 재발 방지: `test/render/funnel-fx.test.js`
   (렌더), `test/content/kits_alt_t3.test.js` 「3_19 伺夜」 세 시험의 `switches`(시뮬).
+- 전투 모드의 이펙트는 전환이 끝날 때 (2026-12-13, 공식 클라에서 확인 — 토큰 프리팹 `Modes/Default/Body/Talents/1`, 버프 템플릿): 추가 늑대
+  `vigil_token_sub_start_1`(`vigil_wolf_t_1_enhance[born]` → `[holder]`)과 장식 `vigil_token_buff_1~4`(`vigil_wolf_t_1[block_cnt]`)는 Default 모드의
+  재능 버프가 만들므로, 새 배치에서는 전환 시전(1초)이 끝나 그 모드가 될 때 난다. 전에는 렌더가 배치(`packDeploy`)와 'summon'·'wolfCount'의 수
+  (`packSubs`)에서 바로 틀어 1초 일렀다. 고친 것: 시뮬의 'wolfSwitch'가 전환 길이 `stand`(`WOLF_SWITCH`)를 싣고, `fxgame.js packEvent`가 첫 배치
+  (`back` 거짓)면 그 뒤에 `packStand`(장식·추가 늑대)를 틂 — 그 사이 `packDeploy`·`packSubs`는 기다림. 판 기물은 'wolfCount'가 'wolfSwitch'보다 먼저
+  오므로 아직 처리 안 된 배치의 수는 `packDeploy`에 맡긴다. 복귀는 선 때(배치)에 그대로 튼다. 재발 방지: `test/render/funnel-fx.test.js`
+  「伺夜's pack on the real match path」(두 무리, 실제 대전 경로).
 - 쓰러질 때 공용 사망 이펙트·연기는 안 난다(`modes.json` `dead` '' — `ownsDeath`). Spine 몸(칸에 남는 `Idle_2`, 다시 서는 `Start`)은 같은 사건의 `form`으로
   그린다(2026-12-10) — rules/render.md 「쓰러져 칸에서 기다리는 소환물」.
 - 확인: 단위 `test/render/funnel-fx.test.js`. 디버그 아레나(오류 0): `vigil_token_buff_1~4`·`sub_start_1`(늑대 둘), S2 `_skill_02_hint`·`_heal` 2·`_ready` 1

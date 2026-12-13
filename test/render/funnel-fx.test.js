@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { fxEvent } from '../helpers/fxEvent.js';
+import { withLayer, NO_DATA } from '../helpers/fxDryLayer.js';
+
+const close = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg}: ${a} ≈ ${b}`);
 
 const files = {
   '/assets/local/fx/index.json': { bundles: {
@@ -171,9 +174,16 @@ test("伺夜's pack: extra wolves by the count, a lost one's sub_die, its bite b
     const views = new Map([[3, wolf], [9, foe]]);
     const got = () => plays.splice(0).filter((p) => p.kind === 'spawn').map((p) => p.names[0]).filter((n) => n.startsWith('vigil')).sort();
     const fx = (name, o) => layer.onEvent(fxEvent(name, { x: 1, y: 0, id: 3, ...o }), views);
-    fx('summon', { src: 7, token: 'token_10028_vigil_wolf', wolves: 2 });
+    // (2026-12-13) the kit's pack as the sim sends it: its deploy, its switch cast (vigil_wolf_switch, `stand` 1 s), its count;
+    // the extra wolf and the decorations are its combat mode's (Modes/Default/Body/Talents/1) — as the switch ends
     layer.onEvent(['deploy', 3], views);
+    fx('wolfSwitch', { back: false, stand: 1 });
+    fx('summon', { src: 7, token: 'token_10028_vigil_wolf', wolves: 2 });
     layer.update(0.02, null, null);
+    assert.deepEqual(got(), ['vigil_token_start'], 'switching: its cast effect only');
+    layer.update(0.9, null, null);
+    assert.deepEqual(got(), [], 'still switching');
+    layer.update(0.1, null, null);
     assert.deepEqual(got(), ['vigil_token_buff_1', 'vigil_token_buff_2', 'vigil_token_buff_3', 'vigil_token_buff_4', 'vigil_token_sub_start_1']);
     fx('wolfShadow', { n: 3 });
     assert.deepEqual(got(), ['vigil_token_sub_start_2']);
@@ -218,14 +228,16 @@ test("伺夜's pack (2026-10-21): a board piece's first count ('wolfCount'), its
     const got = () => plays.splice(0).filter((p) => p.kind === 'spawn').map((p) => p.names[0]).filter((n) => n.startsWith('vigil')).sort();
     const fx = (name, o) => layer.onEvent(fxEvent(name, { x: 1, y: 0, id: 3, ...o }), views);
     // a board piece: its deploy, then the sim's count (3 here — not the old assumed 2); (2026-12-08) every deployment starts
-    // with its switch cast: vigil_token_start on the standing wolf
+    // with its switch cast: vigil_token_start on the standing wolf; (2026-12-13) its count comes before the switch, and the
+    // extra wolves wait for the switch's end as well
     layer.onEvent(['deploy', 3], views);
-    layer.update(0.02, null, null);
-    fx('wolfSwitch', { back: false });
     fx('wolfCount', { n: 3 });
+    fx('wolfSwitch', { back: false, stand: 1 });
+    layer.update(0.02, null, null);
+    assert.deepEqual(got(), ['vigil_token_start'], 'its switch at its first deployment, nothing else yet');
+    layer.update(1, null, null);
     const first = got();
-    assert.ok(first.includes('vigil_token_sub_start_2'), 'two extra wolves');
-    assert.ok(first.includes('vigil_token_start'), 'its switch at its first deployment');
+    assert.ok(first.includes('vigil_token_sub_start_1') && first.includes('vigil_token_sub_start_2'), 'two extra wolves as it stands');
     fx('wolfShadowLost', { wolves: 0 });
     assert.deepEqual(got(), ['vigil_token_die', 'vigil_token_ghost']);
     fx('wolfTacEnd', {});
@@ -235,6 +247,57 @@ test("伺夜's pack (2026-10-21): a board piece's first count ('wolfCount'), its
     layer.update(0.02, null, null);
     assert.ok(!got().includes('vigil_token_start'), 'the form ended without a return');
   } finally { globalThis.fetch = fetch0; }
+});
+
+test("伺夜's pack on the real match path (2026-12-13): a deployment's extra wolf and decorations come as its 1 s switch ends, not at its deploy", { skip: NO_DATA }, async () => {
+  // Official: the pack is born in its Recharge mode and casts vigil_wolf_switch (`_preDelay` 1 s) at once; its combat mode's
+  // talent buffs (token prefab Modes/Default/Body/Talents/1: vigil_wolf_t_1[block_cnt] → vigil_token_buff_1–4,
+  // vigil_wolf_t_1_enhance[born] → [holder] → vigil_token_sub_start_1) make them as that switch ends. Both packs: 伺夜's own
+  // (no board piece) and the 狼群 card placed in the prep phase (its 'wolfCount' comes before its 'wolfSwitch').
+  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  for (const piece of [false, true]) {
+    const tag = piece ? 'board piece' : 'kit pack';
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 5 }).start();
+    h.toPrep(1);
+    const m = h.m, ps = h.ps('p_0');
+    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    const vigil = give(m, ps, 'chess_char_3_19_a', 'board', legalTileFor(m, ps, 'chess_char_3_19_a'));
+    assert.ok(vigil);
+    if (piece) {
+      const card = ps.hand.find((p) => p && p.kind === 'token' && p.id === 'token_10028_vigil_wolf');
+      assert.ok(card, `${tag}: the 狼群 card is in the hand`);
+      const t = legalTileFor(m, ps, 'chess_char_3_19_a');
+      assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: card.uid, to: { area: 'board', row: t[0], col: t[1] } }), { ok: true });
+    }
+    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'wolf', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    b.start();
+    await withLayer(async ({ layer, trace }) => {
+      const views = new Map(), wolfIds = new Set(), seen = [];
+      let deployT = null;
+      for (let i = 0; i < 90; i++) {   // 3 s
+        b.step();
+        for (const e of b.drainEvents()) {
+          if (e[0] === 'spawn' && e[1]?.id != null) views.set(e[1].id, { id: e[1].id, x: e[1].x ?? 0, y: e[1].y ?? 0, z: 0, alive: true, facing: 1, info: e[1] });
+          if (e[0] === 'spawn' && e[1]?.defId === 'token_10028_vigil_wolf') wolfIds.add(e[1].id);
+          if (e[0] === 'deploy' && wolfIds.has(e[1]) && deployT == null) deployT = b.time;
+          layer.onEvent(e, views);
+        }
+        layer.update(b.dt ?? 1 / 30, null, null);
+        for (const p of trace()) if (p.kind === 'spawn' && /^vigil_token_/.test(p.names[0])) seen.push([p.names[0], b.time]);
+      }
+      m.dispose();
+      assert.ok(deployT != null, `${tag}: the pack deployed`);
+      const at = (n) => seen.find(([k]) => k === n)?.[1];
+      close(at('vigil_token_start') - deployT, 0, 0.05, `${tag}: its switch's cast effect at its deploy`);
+      for (const n of ['vigil_token_sub_start_1', 'vigil_token_buff_1', 'vigil_token_buff_4']) {
+        assert.ok(at(n) != null, `${tag}: ${n} played`);
+        close(at(n) - deployT, 1, 0.05, `${tag}: ${n} as its switch ends`);
+      }
+    });
+  }
 });
 
 test("a paused idle drone is hidden: the client's pause switches off its main particle system's node, over all it draws (耶拉 S2)", () => {
