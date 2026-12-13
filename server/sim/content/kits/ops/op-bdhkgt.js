@@ -95,7 +95,8 @@ export default {
                   if (f < (next.get(e) ?? 0)) continue;
                   next.set(e, f + REHIT_TURNS);
                   b.addBuff(e, { key: SLOW, source: unit, duration: slowFor, refresh: 'replace', mods: { moveMul: slowMul }, status: 'slow', visible: true, tags: ['skill'] });
-                  if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'], moment: DISC });
+                  // the disc's `_effectsWhenHit`, whatever the damage comes to: on a cancelled hit too ('voidHit')
+                  if (e.alive) b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', 'bdhkgt:disc'], moment: DISC, momentOnVoid: true });
                 }
               });
             }, { owner: unit });

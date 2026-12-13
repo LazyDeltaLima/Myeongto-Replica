@@ -53,7 +53,8 @@ export default {
           // cast on the enemy about to be shot (S2's own shots leave a little later, at their frame)
           const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;
           if (!t || !t.alive) return;
-          battle.dealDamage(unit, t, { amount: unit.s.atk * num(t0.atk_scale, 1), type: 'phys', isSkill: true, tags: ['talent', 'cloudbeast'], moment: 'snhunt_t[effect]' });
+          // its ability's actions create the effect before the damage: on a cancelled hit too ('voidHit')
+          battle.dealDamage(unit, t, { amount: unit.s.atk * num(t0.atk_scale, 1), type: 'phys', isSkill: true, tags: ['talent', 'cloudbeast'], moment: 'snhunt_t[effect]', momentOnVoid: true });
           if (t.alive) battle.applyStatus(t, 'cold', { duration: num(t0.cold, 3), source: unit });
           fx(battle, 'strike', t, { src: unit.id, talent: 'snhunt_beast' });
         }, { owner: unit });

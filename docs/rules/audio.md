@@ -409,9 +409,10 @@
   - **HP에 안 닿은 타격** (2026-12-11, 공식 클라에서 확인): 회피·무적·취소·限伤으로 취소되거나 보호막이 다 받은 피해도 타격음이 난다. `AbilityStandard.OnCastOnTarget`은 버프와 피해보다
     먼저 HIT을 내고(거르는 것은 첫 주문만 소리 내는 능력의 둘째 주문부터뿐 — 빗나감은 안 봄), `Projectile.OnHitTarget`은 피해 결과를 보지 않고 `ON_PROJECTILE_HIT`을 낸다. 우리: 시뮬레이션의
     `'voidHit'`(`damage.js voidHitEvent`, 'dmg'와 같은 칸, 10번째 칸 `k`까지)을 `audio.js`가 'dmg'와 같은 갈래로 받는다.
-    제 소리(`k`)는 그 소리가 무엇이냐로 갈린다. 능력·투사체의 HIT, 타격이 붙이는 버프의 시작음(락락 S2, 엔텔레키아 S2 — `AOEDamage`가 버프를 피해보다 먼저 붙임), 피해 노드 앞이나 `AlwaysNext` 뒤의
-    PlayAudio(틴맨·쏜즈 더 로드스타 S2·유키 마코토 S3)는 취소돼도 난다. 버프 그래프에서 피해 노드 바로 뒤의 PlayAudio(네크라스 S2·트라고디아 S2·홈바운드 S1·S2 틱)와 ON_AFTER_OUTPUT_DAMAGE(클레멘티아
-    재능 1)는 안 난다 — 취소된 피해는 `Entity.ApplyModifier`가 거짓이라 목록이 거기서 멈춘다. 이런 `k`를 싣는 키트는 피해에 `voidK`(취소됐을 때의 소리: `null` 제 소리 없음, `[]` 무음)를 같이 적는다.
+    제 소리(`k`)는 그 소리가 무엇이냐로 갈린다. 능력·투사체의 HIT, 타격이 붙이는 버프의 시작음(락락 S2, 엔텔레키아 S2 — `AOEDamage`가 버프를 피해보다 먼저 붙임), 피해 노드 앞이나 피해 노드 바로 뒤 `AlwaysNext` 다음의
+    PlayAudio(틴맨·유키 마코토 S3)는 취소돼도 난다. 버프 그래프에서 피해 노드 뒤의 PlayAudio(네크라스 S2·트라고디아 S2·홈바운드 S1·S2 틱)와 ON_AFTER_OUTPUT_DAMAGE(클레멘티아
+    재능 1)는 안 난다 — 취소된 피해는 `Entity.ApplyModifier`가 거짓이라 목록이 거기서 멈춘다. 그 사이에 다른 노드가 있으면 뒤의 `AlwaysNext`에도 닿지 않는다(2026-12-13: 쏜즈 더 로드스타 S2
+    `thorn2_s2_damage`는 피해 → `CreateEffect` → `AlwaysNext` → PlayAudio라 취소되면 소리도 없음 — `voidK: []`). 이런 `k`를 싣는 키트는 피해에 `voidK`(취소됐을 때의 소리: `null` 제 소리 없음, `[]` 무음)를 같이 적는다.
     재발 방지: `test/audio-void-hit.test.js`, `test/sim/void-hit-event.test.js`. [들어 보지 않음]
   - **무출처 피해** (2026-12-11): 'dmg'의 공격자 칸이 null인 피해(원소 폭발·주기 피해·처형)는 능력의 HIT이 아니라서 착탄음이 없고, 다른 유닛의 공격이 곧 낼 착탄음도 가져가지 않는다(전에는 그
     대상을 겨눈 공격의 착탄음을 피해가 먼저 내고 진짜 타격은 무음이었다 — 모피어스 S2·S3이 자기 피해를 옮길 때 착탄음의 3분의 1쯤을 잃음). 예외는 제국 아틸러리 타게티어 포탄뿐(떨어지는 순간의 피해가 포탄의 HIT). 재발 방지: 같은 파일.

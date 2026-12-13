@@ -105,7 +105,7 @@ export default {
       return battle.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(tileKey(a))
         && battle.allySelectable(a, unit) && a.s.maxHp > 0 && a.hp / a.s.maxHp < HEAL_BELOW - 1e-9);
     };
-    /** @param {Record<string, any> | null} base @param {string} mode */
+    /** @param {Unit['profile'] | null} base @param {string} mode */
     const profileOf = (base, mode) => {
       if (mode === 's1') return { ...base, attack: 'ranged', projectile: 'bolt', dmgType: 'arts', heal: null,
         atkScale: num(b1['attack@atk_scale'], 1), maxTargets: 1, canHitFly: false, groundOnly: true, noAttack: false };
@@ -153,7 +153,7 @@ export default {
       ],
       install(battle, unit) {
         const sid = unit.skill?.id;
-        /** @type {{ mode: string, base: Record<string, any> | null, baseGrid: Unit['rangeGrid'] | null, next: number, heals: Array<{ target: Unit, at: number }> }} */
+        /** @type {{ mode: string, base: Unit['profile'] | null, baseGrid: Unit['rangeGrid'] | null, next: number, heals: Array<{ target: Unit, at: number }> }} */
         const st = unit.mem.mk = { mode: 'normal', base: null, baseGrid: null, next: Infinity, heals: [] };
 
         /** @param {string} mode */
@@ -281,7 +281,9 @@ export default {
             weaknessRetype(dmg, unit, target);
             // makoto_s3_1_attack_weak_effect on the target and makoto_s3_1_standin's ON_CALCULATE_DAMAGE CheckDamageType: the
             // hit's effect moment names the type it was dealt as (render/fx/kitofficial.js hit), as does its PlayAudio
+            // (ON_CALCULATE_DAMAGE runs before the target takes it: on a dodged, shielded or cancelled hit too — 'voidHit')
             dmg.moment = `makoto_s3_1_standin[${dmg.type}]`;
+            dmg.momentOnVoid = true;
             dmg.k = `makoto:s3${dmg.type}`;
           }, { owner: unit, priority: 10 });
           // S3 俄耳甫斯: `prob` physical and arts 闪避 for the operators of the range, himself included (makoto_s3_2_aura →

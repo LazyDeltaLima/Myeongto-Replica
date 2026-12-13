@@ -67,6 +67,72 @@ test('voidHit carries the sounds of its hit (docs/rules/audio.md 「공격 소�
   checkInvariants(h.b);
 });
 
+const MOMENT_RULE = 'docs/rules/fx.md 「공식 전투 이펙트」 취소된 피해의 타격 (the 9th field only with `momentOnVoid`)';
+
+test('voidHit carries a kit\'s effect moment only where its DamageInfo says `momentOnVoid` — an effect that does not wait for the damage', () => {
+  const { h, u, e } = arena();
+  h.b.addBuff(e, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  const said = (d) => { h.b.dealDamage(u, e, { amount: 500, type: 'arts', isAttack: true, ...d }); return evs(h, 'voidHit', e.id).at(-1).slice(8); };
+  assert.deepEqual(said({ moment: 'x[after]' }), [], `a CreateEffect after the damage node stops with it — ${MOMENT_RULE}`);
+  assert.deepEqual(said({ moment: 'x[hit]', momentOnVoid: true }), [[['x[hit]', u.id]]], `a hit effect that plays anyway — ${MOMENT_RULE}`);
+  assert.deepEqual(said({ moment: 'x[hit]', momentOnVoid: true, k: 'x:hit' }), [[['x[hit]', u.id]], 'x:hit'], 'beside its sound');
+  assert.deepEqual(said({ momentOnVoid: true }), [], 'no moment, nothing');
+  checkInvariants(h.b);
+});
+
+// Every kit that names an effect moment on its damage decides whether the moment plays when that damage is cancelled
+// (`momentOnVoid`): the number of marks each file must carry and why. A new kit file with a damage moment fails here until it
+// is read and listed. (A heal's moment is not a damage's.)
+const VOID_MOMENTS = {
+  'op-bdhkgt.js': [1, 'S2 disc projectile_chr_bdhkgt_s2: MultiHitBehaviour → Projectile.DealHitTarget → `_effectsWhenHit`, no damage result read'],
+  'op-blkkgt.js': [1, 'S2 blkkgt_s_2[blocked]/[not_blocked]: the buff\'s own effect, on before its first damage (check_block CreateBuff)'],
+  'op-caledo.js': [0, 'type element: no voidHit at all'],
+  'op-christ.js': [0, 'christ_t_1[damage]: AdvancedApplyDamage ELEMENT → CreateEffect'],
+  'op-clemnt.js': [0, 'clemnt_t1[dice_damage]: ON_AFTER_OUTPUT_DAMAGE'],
+  'op-dminon.js': [0, 'dminon_t_1[dmg]: CreateEffect after the damage node'],
+  'op-etlchi.js': [1, 'S2 etlchi_s_2 AOEDamage._DealDamageAndEffect: CreateEffect after ApplyModifier without its result'],
+  'op-ghost2.js': [0, 'ghost2_s_3[attack]: AdvancedApplyDamage → CreateEffect'],
+  'op-hbound.js': [0, 'hbound_s_1[dot] / hbound_s_2[buff]: CreateEffect after the damage node'],
+  'op-ju.js': [0, 'ju_s_2[damage]: AdvancedApplyDamage → PlayAudio → AlwaysNext → CreateEffect (ends at the PlayAudio)'],
+  'op-kaitou.js': [0, 'kaitou_s_*[ep_damage]: AdvancedApplyDamage ELEMENT → CreateEffect'],
+  'op-makoto.js': [1, 'S3 makoto_s3_1_standin: ON_CALCULATE_DAMAGE; S2 makoto_s2_fear_damage / fear_aura_inst_kill after the damage'],
+  'op-mantra.js': [0, 'mantra_t_1: AdvancedApplyDamage ELEMENT → CreateEffect'],
+  'op-morphs.js': [0, 'S1 skchr_morphs_1 `_hitEffects` would play — [남음] fx-L line (the file is in another branch\'s work)'],
+  'op-narant.js': [1, 'S2 projectile_chr_narant_s2: NarantS2HitBehaviour.DealHitTarget → `_effectsWhenHit`'],
+  'op-necras.js': [0, 'necras_s_2: CreateEffect after the damage node'],
+  'op-nymph.js': [0, 'S3 Attack `_actions`: MAGICAL damage → AlwaysNext → ELEMENT damage → CreateEffect (both cancelled alike)'],
+  'op-phatm2.js': [0, 'phatm2_s_2[damage]: CreateEffect after the damage node'],
+  'op-philae.js': [0, 'philae_s_2[ep]: AdvancedApplyDamage → ApplyElementDamage → CreateEffect'],
+  'op-pianst.js': [0, 'pianst_t_1: its effect is the kitHit sent before the counter, not the moment'],
+  'op-sbell2.js': [0, 'sbell2_t1[enemy_enter] / [s2_dot]: AdvancedApplyDamage → CreateEffect'],
+  'op-snhunt.js': [1, 'T1 ability `_actions`: CreateEffect before AdvancedApplyDamage'],
+  'op-thorn2.js': [0, 'thorn2_s2_damage / thorn2_s3_enemy_buff: NoSourceDamage → CreateEffectHookProjectileEffect'],
+  'op-weedy.js': [1, 'S3 projectile_weedy_s3: `_effectsWhenReached` / `_effectsWhenHit`'],
+  'op-yu.js': [0, 'yu_t_1[enemy]: ApplyElementDamage → AlwaysNext → AdvancedApplyDamage → CreateEffect'],
+  'tier6.js': [0, 'elementDmg: type element, no voidHit at all'],
+};
+
+test('every kit damage moment is decided for a cancelled hit (`momentOnVoid` marks per file)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const root = new URL('../../server/sim/content/kits/', import.meta.url);
+  const found = {};
+  for (const dir of ['ops', 'shared']) {
+    for (const f of readdirSync(new URL(dir + '/', root))) {
+      if (!f.endsWith('.js')) continue;
+      const lines = readFileSync(new URL(`${dir}/${f}`, root), 'utf8').split('\n');
+      const hits = lines.filter((l) => !/^\s*(\/\/|\*)/.test(l) && !/\.heal\(/.test(l) && !/moment(?:On|:\s*'trait')/.test(l.replace(/momentOnVoid/g, ''))
+        && /\bmoment(?::|\s*\|\|=|\s*=(?![=>]))|\{ moment[ },]/.test(l));
+      if (hits.length) found[f] = lines.filter((l) => /momentOnVoid/.test(l)).length;
+    }
+  }
+  assert.ok(found['op-makoto.js'] != null && found['op-weedy.js'] != null, 'the sweep reads the kits');
+  for (const [f, n] of Object.entries(found)) {
+    assert.ok(VOID_MOMENTS[f], `${f} names an effect moment on its damage: decide whether it plays on a cancelled hit and list it here — ${MOMENT_RULE}`);
+    assert.equal(n, VOID_MOMENTS[f][0], `${f}: ${VOID_MOMENTS[f][1]} — ${MOMENT_RULE}`);
+  }
+  for (const f of Object.keys(VOID_MOMENTS)) assert.ok(f in found, `${f}: no damage moment any more — drop it from the list`);
+});
+
 test('voidHit on the real match path: an operator whose every hit is dodged still sends its hits (seats → BattleSpec → createBattleFromSpec)', { skip: !hasGeneratedData() }, async () => {
   const { makeMatch } = await import('../match/harness.js');
   const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');

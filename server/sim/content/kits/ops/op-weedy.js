@@ -171,8 +171,9 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, grid, force, pi
     battle.fx('frostNova', { x, y, r: NITRO_SPLASH, id: shooter.id, src: shooter.id, target: target.id, dmgType: 'arts', skill: 'weedy_3' });
     for (const e of only ? [only] : battle.foesInRadius(x, y, NITRO_SPLASH, true)) {
       if (!e.alive) continue;
-      // the shot's hit effects on the target it traced (render/fx/kitofficial.js hit.weedy)
-      battle.dealDamage(src, e, { amount, type: 'arts', isSkill: true, tags: ['skill', TAG_NITRO], moment: e === target ? 'projectile_weedy_s3' : undefined });
+      // the shot's hit effects on the target it traced (render/fx/kitofficial.js hit.weedy) — the projectile's, played whatever
+      // the damage comes to (also on a cancelled hit: 'voidHit')
+      battle.dealDamage(src, e, { amount, type: 'arts', isSkill: true, tags: ['skill', TAG_NITRO], moment: e === target ? 'projectile_weedy_s3' : undefined, momentOnVoid: true });
       if (!e.alive) continue;
       rupture(battle, src, e, rup);   // before the push: the push's displacement counts
       battle.push(e, force, { from: shooter.alive ? shooter : from, dir, shot: true });

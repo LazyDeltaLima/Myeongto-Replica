@@ -77,7 +77,8 @@ export default {
                 for (const e of battle.foesInRadius(a.x, a.y, RING1)) {
                   if (e.isFlying && !air) continue;
                   battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'bloodSickle'], moment: SICKLE_MOMENT,
-                    k: 'etlchi:s2' });   // etlchi_s_2[audio], the buff its AOEDamage gives each enemy
+                    // AOEDamage creates its effect after the damage whatever it came to: on a cancelled hit too
+                    momentOnVoid: true, k: 'etlchi:s2' });   // etlchi_s_2[audio], the buff its AOEDamage gives each enemy
                 }
               }
             }
