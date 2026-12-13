@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
 const ID = 'chess_char_3_11_a';   // 스노우헌터
+// her chess in the other seasons (规程 reuses 盟约's chess keys for other operators)
+const SEASON_IDS = { act3autochess: 'chess_char_2_05_a' };
 const PERIOD = 1.6;               // her base attack time; her trait has no reload_interval
 const dummy = (o = {}) => enemyRec({ key: 'dummy', hp: 1e9, atk: 0, speed: 0, mass: 0, def: 0, res: 0, ...o });
-const setup = () => {
-  const h = makeBattle({ seed: 5, autoFinish: false, timeLimit: 300, defs: { enemies: { dummy: dummy() } },
-    units: [{ uid: 1, chessId: ID, elite: true, row: 10, col: 4 }] });
+/** @param {string} [season] a season other than the default: her chess of SEASON_IDS on that season's data */
+const setup = (season) => {
+  const h = makeBattle({ seed: 5, autoFinish: false, timeLimit: 300, defs: { enemies: { dummy: dummy() } }, ...(season ? { season } : null),
+    units: [{ uid: 1, chessId: season ? SEASON_IDS[season] : ID, elite: true, row: 10, col: 4 }] });
   h.step();
   const u = h.unit(1);
   u.skill && (u.skill.sp = 0);
@@ -124,12 +127,13 @@ test('the Reload is a cast of her attack state: every pass sees it, and her S2 i
   assert.equal(castTick % h.b._autoTriggerTicks, 0, 'by the automatic pass (every 0.2 s)');
 });
 
-test('her S2 finds no enemy for its skill ability: a pass in her Reload with no enemy casts nothing, spends nothing and cuts her to IDLE', () => {
+for (const season of [undefined, ...Object.keys(SEASON_IDS)]) test(`${season ? `${season}: ` : ''}her S2 finds no enemy for its skill ability: a pass in her Reload with no enemy casts nothing, spends nothing and cuts her to IDLE`, () => {
   // docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전: data `cast.need` (skill_cast.py need_entry) → skills.js _needFound. Her
-  // S2 is a `_switchToState` 1 CastSkill: `UseSkill` switches her to the Skill state and the pass counts it, `DoCast` refuses
-  const { h, u } = setup();
+  // S2 is a `_switchToState` 1 CastSkill: `UseSkill` switches her to the Skill state and the pass counts it, `DoCast` refuses.
+  // Every season's data carries the `need` (a season's data/seasons/<id>/ once lagged the generator: test/data.test.js)
+  const { h, u } = setup(season);
   const sk = u.skill;
-  assert.ok(sk && sk.id === 'skchr_snhunt_2' && sk.cast?.mode === 'state' && sk.cast.need?.length, `${sk?.id}: a state cast with a need`);
+  assert.ok(sk && sk.id === 'skchr_snhunt_2' && sk.cast?.mode === 'state' && sk.cast.need?.length, `${sk?.id}: a state cast with a need (data \`cast.need\`; a season's data lagging the generator: node tools/build-data.mjs --offline --season <id>)`);
   u.trait.ammo = 0;
   h.step();
   assert.ok(u.trait.reloading && u.atkSpell > 0, 'reloading in her attack state, no enemy');

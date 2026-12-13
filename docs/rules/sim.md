@@ -374,9 +374,10 @@
   (휘두름이 끊기고 공격 상태가 꺼짐); `_switchToState` 0 시전은 거절되고 패스는 다음 캐릭터로. rangeId 없는 갈래는 대상이 쓰러진 뒤에도 공격 상태에서 켜지므로
   여기서 갈린다 — 풀에서 걸리는 스킬: 파죰카 S2, W S1·S3, 노시스 S2, 레온하르트 S2, 루멘 S2(다친 아군 — 아군 선택기 `_postFilter` 3 HP_RATIO_NOT_FULL_ASC, 이름대로
   가득 찬 아군을 뺌; 무게 함수는 안 읽음), 네크라스 S2, 파인콘 S1, 클리프하트 S2, 스노우헌터 S2, 인포서 S2(두 자식 모두 지상 적만, 막은 적 포함 — 키트도 공중 적을
-  고르지 않음), 벤델라 S2·와파린 S2(자기를 늘 찾음). 데이터: `tools/local-extract/skill_cast.py need_entry` → `cast.need`(선택기를 `trig` 꼴로) → `skills.js
+  고르지 않음), 벤델라 S2·와파린 S2(자기를 늘 찾음); 규정에만 있는 메테오라이트 S2, 시데로카 S1(자기를 늘 찾음). 데이터: `tools/local-extract/skill_cast.py need_entry` → `cast.need`(선택기를 `trig` 꼴로) → `skills.js
   autoTrigger`·`_needFound`(묶음 종류는 `group_kind` — 모르는 묶음이면 추출이 멈추고, 설정 자기 트리거·차례 고르기가 거절할 수 있으면 `build-data.mjs`가 멈춤). 전에는 이 거절이 스노우헌터 S2 키트 `castCheck`뿐이었다.
-  재발 방지: `test/sim/hunter-reload.test.js`, `test/sim/auto-attack-state.test.js`.
+  규정 자료(`data/seasons/act3autochess/`)는 한동안 `cast.need` 없이 남아 규정에서는 이 스킬들이 대상 없이 시전됐다(기본 시즌 `data/`만 다시 만듦) — 이제 시즌마다 자료가 생성기와 같은지 본다.
+  재발 방지: `test/sim/hunter-reload.test.js`(시즌마다), `test/sim/auto-attack-state.test.js`, `test/data.test.js`(시즌마다 오프라인 재생성이 커밋된 자료와 같음).
 - TAKE_DAMAGE(12): 배치 때 버프 `autochess_trigger_skill[on_take_damage]`(`_OnUnitBorn`, 형 12일 때 `AddBuffById`)가 피격 순간 스킬을 켠다
   → 엔진 `onDamaged`가 그 자리에서 시전(패스를 기다리지 않음). 그리고 클라 패스는 12를 SEARCH(2)와 같은
   갈래(`_DoDefaultCheck` + `_TrySearchTarget`)로 보낸다. `_TrySearchTarget`은 스킬이 아니라 캐릭터의 **공격 트리거**를 묻는다:

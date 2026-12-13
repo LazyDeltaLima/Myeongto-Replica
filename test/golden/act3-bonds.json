@@ -814,7 +814,7 @@
         ["p1",2,"op","chess_char_3_07_b",1,"uniequip_002_aurora",4446.2,1,6,0,0,0,0,0,0],
         ["p1",3,"op","chess_char_5_13_b",1,"uniequip_002_demetr",2866.6,1,8,3,191941,3521,0,90,2],
         ["p1",4,"op","chess_char_5_14_b",2,"uniequip_002_siege2",0,0,9,1,163669,3213,0,43,1],
-        ["p1",5,"op","chess_char_2_05_b",1,"uniequip_002_snhunt",1897.5,1,1,4,171432,0,0,4,7],
+        ["p1",5,"op","chess_char_2_05_b",1,"uniequip_002_snhunt",1897.5,1,1,4,171432,0,0,4,5],
         ["p1",6,"op","chess_char_2_10_b",1,"uniequip_002_harold",1548.8,1,3,0,0,0,3521,7,1],
         ["p1",7,"op","chess_char_3_08_b",1,"uniequip_002_kjera",1595,1,7,5,312872,0,0,42,2],
         ["p1",8,"op","chess_char_3_09_b",1,"uniequip_002_slbell",1776.5,1,4,0,0,0,0,0,0],
@@ -827,10 +827,10 @@
         ["p1","~7","token","token_10040_siege2_vlion",null,null,1889.93,0,48,0,2850,2110,0,6,null]
       ],
       "enemies": {"enemy_1045_hammer_2":[2,2,0,4000,218674],"enemy_1061_zomshd":[11,11,0,12009,632166],"trap_196_cnnon":[1,0,0,0,0]},
-      "hooks": [1,29,2450,238,238,424,422,4629,15,21,13,12,0,7253,29,11,14,0,1,15,0,0,2],
-      "events": {"atk":359,"castHit":7,"deploy":15,"die":21,"dmg":422,"engage":8,"face":19,"fx":82,"heal":7,"skill":25,"spawn":29,"status":89,"swing":245,"tplfx":3,"voidHit":2},
-      "fx": {"cannon":4,"coldWind":3,"dodge":2,"drone":34,"enemySkill":1,"enemySkillReady":2,"explode":4,"hunterReload":8,"hunterRound":2,"lionFall":6,"strike":5,"summon":7,"volley":4},
-      "snaps": "5ae7e454 d61a72ba d26f4aaa 8ee71560 1a34f44e 7e84797e 442426c6 119cacee d6b08669"
+      "hooks": [1,29,2450,238,238,424,422,4629,15,21,11,10,0,6653,29,11,14,0,1,15,0,0,2],
+      "events": {"atk":359,"castHit":5,"deploy":15,"die":21,"dmg":422,"engage":8,"face":19,"fx":84,"heal":7,"skill":21,"spawn":29,"status":89,"swing":245,"tplfx":3,"voidHit":2},
+      "fx": {"cannon":4,"coldWind":3,"dodge":2,"drone":34,"enemySkill":1,"enemySkillReady":2,"explode":4,"hunterReload":10,"hunterRound":2,"lionFall":6,"strike":5,"summon":7,"volley":4},
+      "snaps": "5ae7e454 2499d4cc 713b56bb 80ca50db cc7b3691 4d024d94 05592780 5d1cbfb7 1c97fe48"
     },
     "bond-lethaniaShip-low": {
       "about": "莱塔尼亚 low: tier 1 layers 1; chess_char_3_10_a chess_char_3_07_a chess_char_3_11_a chess_char_1_19_a chess_char_2_01_a chess_char_2_07_a chess_char_3_08_a chess_char_3_09_a",

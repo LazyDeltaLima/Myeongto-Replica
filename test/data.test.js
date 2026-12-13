@@ -17,6 +17,8 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { stripPotential } from '../shared/potential.js';
+import { DEFAULT_SEASON, SEASONS, seasonDataDir } from '../shared/seasons.js';
+import { SEASON_GAMEDATA } from '../tools/gamedata-url.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // DATA_DIR lets the suite validate an alternative build output (e.g. `--out /tmp/x`).
@@ -853,6 +855,29 @@ test('offline rebuild reproduces data/ byte-for-byte (data/ is not stale)', { sk
     rmSync(out, { recursive: true, force: true });
   }
 });
+
+// Every other season with a data folder, from its own cache (tools/build-data.mjs --season): its data/seasons/<id>/ once lagged
+// a generator change that rebuilt data/ alone (the skills' `cast.need` missing from 规程's chess.json / backups.json while
+// the default season refused those casts — docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전).
+for (const season of Object.keys(SEASONS).filter((id) => id !== DEFAULT_SEASON && existsSync(join(ROOT, 'data', seasonDataDir(id))))) {
+  const cache = join(ROOT, '.cache', Object.hasOwn(SEASON_GAMEDATA, season) ? `gamedata-${season}` : 'gamedata');
+  test(`offline rebuild of season ${season} reproduces data/${seasonDataDir(season)}/ byte-for-byte`, { skip: (!existsSync(cache) && `no ${cache}`) || (process.env.DATA_DIR && 'DATA_DIR set') }, (t) => {
+    const out = mkdtempSync(join(tmpdir(), 'sp-data-'));
+    try {
+      const r = spawnSync(process.execPath, [join(ROOT, 'tools', 'build-data.mjs'), '--offline', '--quiet', '--season', season, '--out', out, '--report', join(out, 'report.json')], { encoding: 'utf8', timeout: 120_000 });
+      if (r.status !== 0 && /missing cached file/.test(r.stderr)) { t.skip(`partial ${cache} (run node tools/build-data.mjs --season ${season} once online)`); return; }
+      assert.equal(r.status, 0, `build failed: ${r.stderr}`);
+      for (const f of FILES) {
+        const own = join(ROOT, 'data', seasonDataDir(season), `${f}.json`);
+        const committed = existsSync(own) ? own : join(ROOT, 'data', `${f}.json`);
+        assert.ok(readFileSync(join(out, `${f}.json`)).equals(readFileSync(committed)),
+          `${committed.slice(ROOT.length + 1)} is stale for season ${season} — run: node tools/build-data.mjs --offline --season ${season}`);
+      }
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+}
 
 test('build CLI rejects unknown options and missing values without writing anything', () => {
   for (const args of [['--bogus'], ['--out'], ['--out', '--offline'], ['--refresh', '--offline']]) {
