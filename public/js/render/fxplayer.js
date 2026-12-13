@@ -121,7 +121,7 @@ import { effectTurn } from './fx/face.js';
  *   [key: string]: unknown },
  *   back?: { effect?: string, beh?: boolean, force?: boolean, sync?: boolean, oneShot?: boolean, predict?: unknown } | null,
  *   three?: { up?: string, [key: string]: unknown } | null, right?: string, rightOnce?: boolean, rightRev?: boolean,
- *   follow?: { once?: boolean, src?: string, left?: number, vflip?: number, [key: string]: unknown } | null, tileH?: number, maxLife?: number,
+ *   follow?: { once?: boolean, src?: string, left?: number, vflip?: number, [key: string]: unknown } | null, tileH?: number, maxLife?: number, alive?: number,
  *   spawn?: number, rootTile?: boolean, height?: number, lineDyn?: Record<string, unknown>, lineEm?: Record<string, unknown>,
  *   followOwner?: boolean, posCap?: boolean, rgroup?: { pick?: string[], self?: boolean, noOwner?: boolean, mainPos?: boolean },
  *   equipFx?: { hooks?: [string, unknown, string][], pause?: boolean }, fly?: { loc: number, inv?: boolean, dur?: unknown,
@@ -3856,6 +3856,10 @@ export class FxInstance {
     this.pinned = !!opts.pinned;   // 2026-11-12: counted under PINNED_CAP, not PLAYER_CAP
     this.q = QUALITY[/** @type {string} */ (opts.quality)] || QUALITY.high;
     this.time = 0;
+    /** @type {number | null} */
+    this.alive = null;    // 2026-12-13: the client's own end (set below)
+    this.aliveStep = 0.5;
+    this.lived = 0;       // effect seconds since it was made (the alive check's clock)
     this.object = new THREE.Group();            // placed in board coordinates by the caller
     const unity = new THREE.Group();            // Unity battle frame: mirror z (z = −height)
     const facing = opts.facing || 1;
@@ -3925,6 +3929,13 @@ export class FxInstance {
     this.wait = delays ? (Number(f.fxDelay) > 0 ? Number(f.fxDelay) : 0)
       + (Number(f.delay) > 0 ? (f.rnd ? Math.random() : 1) * Number(f.delay) * speed : 0) : 0;
     if (this.wait > 0) unity.visible = false;
+    // 2026-12-13 (official client ParticleEffect._CheckIfAlive, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」): a root
+    // ParticleEffect without `_maxLifetime` is taken back whole — clips, meshes, other branches with it — at the first check,
+    // every 0.5 s of game time from when it was made (`speed` effect seconds each), where it has played (its root wait is
+    // over) and its first particle system with those below it is no longer alive: `alive` effect seconds after it played
+    // (fx_extract.py alive_end). Without `alive` the client does not end it by itself and `done` below decides as before
+    this.alive = Number.isFinite(def.alive) && /** @type {number} */ (def.alive) >= 0 ? /** @type {number} */ (def.alive) : null;
+    this.aliveStep = 0.5 * speed;
     /** @type {number[]} */
     const t0 = [];   // each node's start (effect seconds after the root shows): its own and its parents' branch delays
     /** @type {{ mesh: THREE.SkinnedMesh, skin: MeshRec, bind: number[][] }[]} */
@@ -4380,7 +4391,7 @@ export class FxInstance {
   }
 
   get done() {
-    if (this.empty || this.disposed) return true;
+    if (this.empty || this.disposed || this.aliveCut) return true;
     if (this.kids?.some((c) => !c.done)) return false;
     // ended while it waited for its FxDelay: it never shows (the client's FinishMe recycles it hidden)
     if (this.wait > 0) return !!this.stopping;
@@ -4396,6 +4407,8 @@ export class FxInstance {
     // disposed: ended here (PLAYER_CAP) while its owner still holds it — it must not keep simulating unseen
     if (this.empty || this.disposed) return;
     if (this.kids) for (const c of this.kids) c.update(dt);
+    const lived0 = this.lived;
+    this.lived += dt;
     if (this.wait > 0) { // its root FxDelay / _delayToPlay: nothing drawn or run yet
       if (this.stopping) return;
       const w = Math.min(this.wait, dt);
@@ -4430,6 +4443,20 @@ export class FxInstance {
     for (const t of this.lines) t.update(dt, this.time - (t.node.userData.t0 || 0)); // local patch
     for (const m of this.meshMatList) setTime(m, this.time - (m.userData.t0 || 0));
     if (this.shaderAhead) this.shaderClock();
+    if (this.alive != null && !this.stopping) this.checkAlive(lived0);
+  }
+
+  /**
+   * The client's `_CheckIfAlive` check (constructor, `alive`) when this frame passed one: the effect time at that check (this
+   * frame's later part taken off) past `alive` finishes it at once — `FinishMe(true)`, the pool takes it back.
+   * @param {number} lived0 `lived` before this frame
+   */
+  checkAlive(lived0) {
+    const step = this.aliveStep, k = Math.floor(this.lived / step + 1e-9);
+    if (k < 1 || k <= Math.floor(lived0 / step + 1e-9)) return;
+    if (this.time - (this.lived - k * step) < /** @type {number} */ (this.alive) - 1e-9) return;
+    this.stop(true);
+    this.aliveCut = true;
   }
 
   /**

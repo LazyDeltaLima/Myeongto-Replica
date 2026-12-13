@@ -974,16 +974,20 @@ def collide_planes(nodes, tfs):
             n['ps']['mods'].pop('collide')
 
 
-def effect_duration(nodes, clips, sms=()):
+def effect_duration(nodes, clips, sms=(), alive=None):
     """An extracted effect's `duration` (s): the longest of its systems (start delay + duration, a looping one 2 s, + the
     longest particle lifetime) and of its clips (a state machine's only through its default state). The player keeps a
     one-shot no longer than this + 0.5 s (fxgame.js `until`); its own end (FxInstance.done) usually comes first.
+    (2026-12-13) An effect the client ends by itself (`alive`, Extractor.alive_end) lasts exactly that: the client takes it
+    back whole at that check, its clips, meshes and other branches with it — so a one-shot's `until` follows it.
     (2026-12-07, official client `ParticleEffect._CheckIfAlive`, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」) without `_maxLifetime`
     the client ends an effect when its particles are gone, however long that takes: an effect that ends by itself (no
     looping system) keeps its whole length — the cap of 10 s every effect had since the first extraction cut 鼠王's 沙狱
     sandstorm mousek_skill_02_range (16 s particles, an 18.1 s clip) at 10.5 s. One with a looping system never ends by
     itself in the client (something finishes it: its buff, projectile, skill); its length here is only the player's stop for
     a binding that sends no end, and keeps that cap (LOOP_FALLBACK_CAP)."""
+    if alive is not None:
+        return r4(alive)
     dur, loops = 0, False
     for n in nodes:
         ps = n.get('ps')
@@ -1001,6 +1005,25 @@ def effect_duration(nodes, clips, sms=()):
 
 
 LOOP_FALLBACK_CAP = 10   # s: effect_duration of an effect with a looping system (not the client's: it never ends one itself)
+
+
+def mm_max(mm):
+    """The largest value a raw MinMaxCurve type tree can give (a curve: its scalar × its highest key)."""
+    mm = mm if isinstance(mm, dict) else {}
+    m, s = mm.get('minMaxState', 0), float(mm.get('scalar', 0) or 0)
+    if m == 3:
+        return max(s, float(mm.get('minScalar', 0) or 0))
+    if m in (1, 2):
+        keys = [k['value'] for c in ('maxCurve', 'minCurve')[:m] for k in (mm.get(c) or {}).get('m_Curve', [])]
+        return s * max(keys or [1])
+    return s
+
+
+def emits_any(ps):
+    """Whether a ParticleSystem type tree emits by itself at all: emission on with a rate over time or distance, or a burst
+    (emits() leaves the distance rate out)."""
+    em = ps.get('EmissionModule') or {}
+    return bool(em.get('enabled')) and (emits(ps) or bool((em.get('rateOverDistance') or {}).get('scalar')))
 
 
 # ---------------------------------------------------------------- extraction
@@ -1482,6 +1505,10 @@ class Extractor:
         life = self.max_lifetime(root)
         if life is not None:
             out_def['maxLife'] = life
+        alive = self.alive_end(root)
+        if alive is not None:   # (2026-12-13) the client's own end (alive_end); the duration follows it
+            out_def['alive'] = alive
+            out_def['duration'] = effect_duration(nodes, clips, sms, alive)
         if self.pos_cap(root):
             out_def['posCap'] = 1
         off = self.off_on_finish(root, gos)
@@ -2743,7 +2770,7 @@ class Extractor:
                 continue
             d['clips'] = clips
             if new:
-                d['duration'] = effect_duration(nodes, clips, d.get('sms') or [])
+                d['duration'] = effect_duration(nodes, clips, d.get('sms') or [], d.get('alive'))
             f.write_text(json.dumps(d, separators=(',', ':'), ensure_ascii=False))
             changed += 1
         print(f'[fx] {bundle}: {found} prefab(s) with a legacy clip, {changed} file(s) changed')
@@ -2895,6 +2922,56 @@ class Extractor:
                 changed += 1
         return found, changed
 
+    def alive_only(self, items, other=None):
+        """2026-12-13: rewrite only `alive` (alive_end) and the `duration` that follows it (effect_duration) of already
+        extracted prefabs, each read from the pack and client it came from, as body_only. `items`: [(JSON file, client,
+        pack, prefab name)]; `other`: the Extractor of the other client. Returns (prefabs that end by themselves, files
+        changed)."""
+        exs = {self.client: self}
+        if other is not None:
+            exs[other.client] = other
+        packs = {}
+        for f, client, pack, n in items:
+            if f.exists():
+                packs.setdefault((client, pack), []).append((f, n))
+        found = changed = 0
+        for (client, pack), group in sorted(packs.items()):
+            ex = exs.get(client)
+            p = bundle_path(ex.game, pack) if ex is not None else None
+            if not p:
+                print(f'[fx] alive: {len(group)} prefab(s) of {client} {pack}: ' + ('give --other-game' if ex is None else 'bundle not found'))
+                continue
+            env = ex.UnityPy.load(str(p))
+            roots = {}
+            for o in env.objects:
+                if o.type.name != 'Transform':
+                    continue
+                t = o.read_typetree()
+                if t['m_Father']['m_PathID'] != 0:
+                    continue
+                go = ex.resolve(t['m_GameObject'], o)
+                if go is not None:
+                    roots.setdefault(go.read_typetree()['m_Name'].lower(), go)
+            for f, n in group:
+                d = json.loads(f.read_text())
+                go = roots.get(str(d.get('name') or n).lower())
+                if go is None:
+                    print(f'[fx] alive: {n} not found in {client} {pack}')
+                    continue
+                alive = ex.alive_end(go)
+                found += alive is not None
+                want = {'alive': alive, 'duration': effect_duration(d.get('nodes') or [], d.get('clips') or [], d.get('sms') or [], alive)}
+                if all(d.get(k) == v for k, v in want.items()):
+                    continue
+                for k, v in want.items():
+                    if v is None:
+                        d.pop(k, None)
+                    else:
+                        d[k] = v
+                f.write_text(json.dumps(d, separators=(',', ':'), ensure_ascii=False))
+                changed += 1
+        return found, changed
+
     def root_only(self, bundle, pack=None):
         """2026-10-11: rewrite only the root effect fields — `spawn`, `height` and `face` (root_effect / root_face), and
         (2026-10-22) the FollowDirection `follow`, the face switches `swFace` / `three`, the RandomDirection `rdir` and the
@@ -2959,6 +3036,85 @@ class Extractor:
         pe = self.root_effect(root)
         v = pe.get('maxLife') if pe else None
         return r4(v) if v is not None and math.isfinite(v) and 0 <= v <= 600 else None
+
+    def alive_end(self, root):
+        """(2026-12-13, official client, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」) when a root ParticleEffect without `_maxLifetime` ends itself, in effect seconds after it plays (after its
+        root FxDelay: `Effect.DoPlay` sets `m_isStarted`), or None when it never does. `ParticleEffect.Awake` takes the first
+        ParticleSystem of the tree (GetComponentInChildren<ParticleSystem>(true): depth first, inactive nodes too — mostly the
+        material-less container the walk drops, so the JSON alone does not hold it), and `_CheckIfAlive`, from OnEnable,
+        finishes the effect at once (`FinishMe(true)`: clips, meshes and other branches with it) at the first 0.5 s check
+        of game time where `IsAlive(true)` is false (render/fxplayer.js FxInstance `alive`). None: another root class
+        (ProjectileEffect, EmptyEffect, MapEffect never end themselves), a `_maxLifetime` (max_lifetime), no system, or a
+        looping system in that set. The set and its end [추정·엔진: which systems the engine's IsAlive(true) takes in is
+        not settled — the conservative side, so nothing is cut sooner than it could be]: the first system and every system below it, inactive nodes too
+        (Play(true) plays them all whatever their playOnAwake); each ends at its branch delays (a child's FxDelay, the
+        root's `_subFXDelayConfigs`) + its start delay + its duration + its longest lifetime when it emits by itself, a
+        sub emitter no sooner than its parent's end + its own lifetime."""
+        if PARTICLE_EFFECT_SCRIPT not in {sid for sid, _r, _t in self.monos(root)} or self.max_lifetime(root) is not None:
+            return None
+        nodes = []   # (GameObject, parent index, ParticleSystem component or None) in depth-first order
+        ids = {}     # GameObject / Transform PathID -> index (sub_delays)
+
+        def walk(g, parent):
+            d = g.read_typetree()
+            i = len(nodes)
+            ids[g.path_id] = i
+            tr = ps = None
+            for c in d['m_Component']:
+                comp = self.resolve(c['component'] if isinstance(c, dict) else c[1], g)
+                if comp is None:
+                    continue
+                if comp.type.name in ('Transform', 'RectTransform'):
+                    tr = comp
+                    ids[comp.path_id] = i
+                elif comp.type.name == 'ParticleSystem':
+                    ps = comp
+            nodes.append((g, parent, ps))
+            for ch in (tr.read_typetree() if tr is not None else {}).get('m_Children') or []:
+                ct = self.resolve(ch, g)
+                cg = self.resolve(ct.read_typetree()['m_GameObject'], ct) if ct is not None else None
+                if cg is not None:
+                    walk(cg, i)
+        walk(root, -1)
+        first = next((i for i, n in enumerate(nodes) if n[2] is not None), None)
+        if first is None:
+            return None
+        subs = self.sub_delays(root, ids)
+        off = [0.0] * len(nodes)
+        for i, (g, parent, _ps) in enumerate(nodes):
+            if parent >= 0:
+                off[i] = off[parent] + (self.fx_delay(g) or 0) + subs.get(i, 0)
+        under = {first}
+        for i in range(first + 1, len(nodes)):   # depth first: a node's parent comes before it
+            if nodes[i][1] in under:
+                under.add(i)
+        end, life, sub_of = {}, {}, {}
+        for i in sorted(under):
+            comp = nodes[i][2]
+            if comp is None:
+                continue
+            t = comp.read_typetree()
+            if t.get('looping'):
+                return None
+            life[comp.path_id] = mm_max(t['InitialModule']['startLifetime'])
+            end[comp.path_id] = (off[i] + mm_max(t.get('startDelay')) + float(t.get('lengthInSec') or 0)
+                                 + (life[comp.path_id] if emits_any(t) else 0))
+            sm = t.get('SubModule') or {}
+            if sm.get('enabled'):
+                for e in sm.get('subEmitters') or []:
+                    em = e.get('emitter') or {}
+                    if not em.get('m_FileID') and em.get('m_PathID'):
+                        sub_of.setdefault(em['m_PathID'], []).append(comp.path_id)
+        for _ in range(len(end)):   # chains of sub emitters
+            moved = False
+            for k, parents in sub_of.items():
+                if k in end:
+                    v = max(end[p] for p in parents) + life[k]
+                    if v > end[k] + 1e-6:
+                        end[k], moved = v, True
+            if not moved:
+                break
+        return r4(max(end.values()))
 
     def delay_to_finish(self, root):
         """(2026-10-11, official client — `Effect.FinishMe`: an effect being finished (a buff ending,
@@ -4179,6 +4335,10 @@ def main():
                     'root\'s `mainRot` / `roll` into the already extracted prefabs without a ParticleEffect `face` (every bundle of '
                     'index.json and enemy-index.json without --bundle), each from the pack and client it came from (--other-game for '
                     'the other client; 2026-11-17)')
+    ap.add_argument('--alive-only', action='store_true', help='only write `alive` (the root ParticleEffect\'s own end, '
+                    'alive_end) and the `duration` that follows it into the already extracted prefabs of index.json, '
+                    'enemy-index.json and (with --other-game) skin/index.json, each from the pack and client it came from '
+                    '(2026-12-13)')
     ap.add_argument('--delay-only', action='store_true', help='only write the branch delays (node `delay` / `sdelay`: a child\'s '
                     'FxDelay, the root\'s _subFXDelayConfigs) into the already extracted prefabs of the bundles (every bundle of '
                     'index.json without --bundle; 2026-10-11)')
@@ -4274,6 +4434,41 @@ def main():
                 names.extend((index, b, n) for b, ns in index['bundles'].items() if not a.bundle or b in a.bundle for n in ns)
         found, changed = ex.body_only(names, other)
         print(f'[fx] body: {found} prefab(s) with a base effect root, {changed} file(s) changed')
+        return
+    if a.alive_only:
+        other = Extractor(a.other_game, a.other_cab_index, png=a.png, client='cn' if (a.client or 'en') == 'en' else 'en') if a.other_game else None
+        items = []
+        for idx in ('index.json', 'enemy-index.json'):
+            if (OUT / idx).exists():
+                index = json.loads((OUT / idx).read_text())
+                for b, ns in index['bundles'].items():
+                    for n in ns:
+                        if not a.bundle or b in a.bundle:
+                            s = source_of(index, b, n)
+                            items.append((prefab_file(OUT, b, n), s['client'], s['pack'], n))
+        skin_index = OUT / SKIN_DIR / 'index.json'
+        if skin_index.exists() and other is not None:   # the skin effects: their pack from the skin plan (both clients)
+            index = json.loads(skin_index.read_text())
+            games = {ex.client: ex.game, other.client: other.game}
+            where = {}
+            for (c, pack), ns in load_skin_plan(games)['jobs'].items():
+                for n in ns:
+                    where.setdefault((c, skin_bundle(pack), n.lower()), pack)
+            lost = 0
+            for b, ns in index['bundles'].items():
+                for n in ns:
+                    if a.bundle and b not in a.bundle:
+                        continue
+                    c = source_of(index, b, n)['client']
+                    pack = where.get((c, b, n.lower()))
+                    if pack is None:
+                        lost += 1
+                        continue
+                    items.append((prefab_file(OUT / SKIN_DIR, b, n), c, pack, n))
+            if lost:
+                print(f'[fx] alive: {lost} skin effect(s) not in the skin plan, left as they are')
+        found, changed = ex.alive_only(items, other)
+        print(f'[fx] alive: {found} of {len(items)} prefab(s) end by themselves, {changed} file(s) changed')
         return
     if a.delay_only:
         bundles = a.bundle or sorted(json.loads((OUT / a.index).read_text())['bundles'])

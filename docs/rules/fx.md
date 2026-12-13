@@ -2943,17 +2943,34 @@
   뼈 월드 크기), 아니면 (1, 1), `followSkeletonFlip`이면 y에 스켈레톤 뒤집기 부호. 운영자 지점 310개·적 234개가 뼈 크기를 따르고, 뒤집기를 안 따르는 지점은
   6개(아코르트·이네스·르무엔 — 크기 따르는 이펙트에 안 쓰임).
 - 끝 시간(`ParticleEffect._maxLifetime`): `OnEnable`이 시작하는 `_CheckIfAlive`가 `_maxLifetime` ≥ 0이면 그 초를 **실시간**(`WaitForSecondsRealtime`)으로 기다린 뒤
-  `FinishMe(false)` — 첫 입자계를 멈추고 `_delayToFinish` 뒤 회수(서서히 끝). 아니면 0.5 s마다 입자가 다 죽었으면 바로 끝(우리 `done`과 거의 같음 — 공식은
-  첫 입자계(`Awake`의 `GetComponentInChildren<ParticleSystem>`)와 그 자식의 `IsAlive(true)`만 보고 클립·꼬리·다른 가지의 입자계는 안 본다; 우리 `FxInstance.done`은
-  모든 입자계·클립·꼬리를 기다린다 — 남은 일, 관리자 노트).
+  `FinishMe(false)` — 첫 입자계를 멈추고 `_delayToFinish` 뒤 회수(서서히 끝).
+- 스스로 끝나는 때(2026-12-13, 공식 클라에서 확인 — `ParticleEffect._CheckIfAlive`·`Awake`·`DoPlay`, `Effect.DoPlay`·`OnEnable`, 루트 클래스별): `_maxLifetime`이 없는
+  ParticleEffect 루트는 생긴 때(`OnEnable`)부터 게임 시간 0.5 s마다, 재생이 시작됐고(루트 FxDelay 뒤 `DoPlay`가 `m_isStarted`) 첫 입자계(`Awake`의
+  `GetComponentInChildren<ParticleSystem>(true)` — 비활성 노드까지 전위 순서, 대개 재질 없는 빈 그릇이라 추출 JSON 노드에 `ps`가 없다)가 `IsAlive(true)` 거짓이면
+  `FinishMe(true)`로 **바로** 거둔다 — 클립·메시·선·다른 가지의 입자계도 함께. 첫 입자계가 없으면 스스로 안 끝나고, ProjectileEffect·EmptyEffect·MapEffect 루트도
+  스스로 안 끝난다(투사체·버프·호출자가 끝냄). 그 입자계 쪽에 반복이 있으면 마찬가지로 안 끝난다.
+  - 추출: `fx_extract.py alive_end` → JSON `alive`(재생 뒤 효과 초) — 첫 입자계와 그 아래 모든 입자계마다 가지 지연(자식 FxDelay·루트 `_subFXDelayConfigs`) +
+    시작 지연 최대 + 길이 + (스스로 방출하면) 수명 최대, 하위 방출기는 부모 끝 + 제 수명보다 이르지 않게; 그중 가장 늦은 것. `alive`가 있으면 `duration`도 그 값
+    (`effect_duration`: 한 번 트는 이펙트의 `until`이 공식 끝을 따름). 이미 뽑은 것은 `--alive-only`로 다시 씀(색인 `sources`의 팩·EN/CN, 스킨은 스킨 계획의 팩).
+  - 재생: `fxplayer.js FxInstance` — 생긴 뒤 효과 시간을 세어(`lived`) 0.5 s × 재생 속도마다, 루트 대기가 끝났고 그 검사 때의 `time` ≥ `alive`면 `stop(true)` +
+    `aliveCut`(`done` 참). `alive`가 없으면 `done`은 예전대로(모든 입자계·클립·꼬리가 끝날 때 — 공식은 안 끝내지만 보이는 것은 같다; 메시·선은 호출자의 끝까지).
+  - [추정·엔진: 엔진 `IsAlive(true)`가 묶는 입자계 범위(모든 자손 대 입자계만 잇는 사슬)와 비활성 노드 입자계를 살았다고 보는지는 정해지지 않음 — 둘 다 늦게 끝나는
+    쪽(모든 자손, 비활성 포함)으로 둠. 그 범위로 끝이 갈리는 프리팹 111, 비활성 노드로 갈리는 39. 하위 방출기의 반복도 반복으로 셈.]
+  - 바뀐 것(운영자·적 프리팹 2,990개와 스킨 2,196개에 `alive`): 일찍 끝나는 것 — 포덴코 S2 맞음 `podego_skill_02_hit` 20→2.1초(첫 입자계 그릇 2초), 나란투야 S3
+    `narant_skill_03_slash_01` 7.26→1.3초(첫 입자계가 잎 노드 `glow01 (4)` 하나), 래트킹 [모래 지옥] `mousek_skill_02_range` 18.13→16초(+ 루트 FxDelay 0.7초 → 생긴 뒤
+    약 17초 검사) 등 `duration`이 준 것 196개; 늘어난 것 1,862개(대개 그릇의 길이가 보이는 입자보다 김 — 보이는 것이 없으면 `done`이 먼저 끝냄, 메시·선은 그만큼
+    더 남음). 스킨 효과 222개는 스킨 계획에 없어 그대로. 확인: `test/render/fx-alive-end.test.js`(0.5 s 검사·루트 대기·재생 속도·`alive` 없음), 추출 JSON 골든 EN 15·CN 5
+    (`alive`·`duration`만). [화면 미확인]
+  재발 방지: `test/render/fx-alive-end.test.js`, `test/render/mousek-sandstorm-fx.test.js` 「extracted effects that end by themselves keep their whole length」(`alive`가 있으면 `duration` = `alive`).
 - 제 길이(2026-12-07, 위 `_CheckIfAlive`): 시간 상한이 없다 — `_maxLifetime`이 없는 이펙트는 입자가 다 죽을 때까지 몇 초든 남는다. 우리 추출 `duration`(`fx_extract.py
   effect_duration`: 입자계마다 시작 지연 + 길이(반복이면 2초) + 가장 긴 수명, 상태 기계 아닌 클립 길이 중 가장 긴 것)은 렌더가 한 번 트는 이펙트를 거기 + 0.5초에
   거두는 끝(`fxgame.js` `until`)인데, 첫 추출부터 모든 이펙트를 10초로 잘라 스스로 끝나는 이펙트 24개(스킨 포함)가 일찍 사라졌다 — 래트킹 [모래 지옥] 모래 폭풍
-  `mousek_skill_02_range`(입자 16초·클립 18.1초 → 10.5초), 아로마 S2 범위 35초, 켈시 에스페란타 S3 머리 표식 20초, 포덴코 S2 맞음 20초, 그라벨 S1·S2 버프, 유키 마코토 맞음 다섯,
+  `mousek_skill_02_range`(입자 16초·클립 18.1초 → 10.5초), 아로마 S2 범위 35초, 켈시 에스페란타 S3 머리 표식 20초, 포덴코 S2 맞음 20초(우리 식의 값 — 공식은 위
+  「스스로 끝나는 때」대로 약 2.5초), 그라벨 S1·S2 버프, 유키 마코토 맞음 다섯,
   적 '제국의 갑옷' 표식 `enemy_vtsk_skill_01_marker_01` 등. 이제 반복 입자계가 없는 이펙트는 제 길이 그대로. 반복 입자계가 있는 이펙트는 공식에서 스스로 끝나지 않으므로(그 버프·투사체·스킬이 끝냄)
   그 길이는 끝을 안 보내는 바인딩을 위한 우리 멈춤일 뿐이라 10초 상한을 둔다(`LOOP_FALLBACK_CAP`). 추출물은 다시 뽑지 않고 저장된 JSON에서 같은 함수로
   `duration`만 다시 셈(9,828개 중 나머지는 같은 값 — 식이 저장값을 그대로 냄). 확인: 추출 JSON 골든 EN 36·CN 12 그대로 + `mousek/mousek_skill_02_range` 더함(18.1333),
-  이펙트 이벤트 골든 그대로. [화면 미확인]
+  이펙트 이벤트 골든 그대로. [화면 미확인] 이 절의 길이는 `alive`가 없는 이펙트에만 남는다(2026-12-13, 위 「스스로 끝나는 때」).
   재발 방지: `test/render/mousek-sandstorm-fx.test.js` 「extracted effects that end by themselves keep their whole length」(반복 없는 이펙트 전수).
 - 멈춤 갈래: `PauseEffectWithAnimation`·`PauseEffectIfSpineEvent`·`SwitchableBackEffect`도 `_useBehaviourPause`면 자기 몫, 아니면 함께 쓰는 깃발 — 함께 쓰는
   깃발은 마지막에 쓴 행동이 이긴다(`PauseEffectIf`가 매 프레임 쓰면 그것이 덮음). `Effect.get_isPaused` = 깃발 ∨ 남이 건 멈춤 ∨ 행동별 멈춤.

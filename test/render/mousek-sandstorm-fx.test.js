@@ -126,6 +126,8 @@ test('the extracted binding: 沙狱\'s cast-target effect and its projectile\'s 
 // particles are gone (ParticleEffect._CheckIfAlive), and the player keeps a one-shot to its prefab's `duration` + 0.5 s
 // (fxgame.js `until`): the extraction once capped every `duration` at 10 s, and 沙狱's 16 s sandstorm stopped at 10.5 s.
 // Every extracted effect with no looping system (tools/local-extract/fx_extract.py effect_duration) keeps its whole length.
+// (2026-12-13) One the client ends by itself (`alive`: fx_extract.py alive_end — its first particle system and those below it
+// are done) lasts exactly that: the client takes it back whole then, its other branches and clips with it.
 const FX = new URL('../../public/assets/local/fx/', import.meta.url);
 test('extracted effects that end by themselves keep their whole length (no 10 s cap): 沙狱\'s sandstorm lasts its 15 s', { skip: !existsSync(new URL('index.json', FX)) && 'no extracted effects' }, () => {
   let checked = 0, range = null;
@@ -134,6 +136,12 @@ test('extracted effects that end by themselves keep their whole length (no 10 s 
     for (const name of readdirSync(new URL(`${bundle}/`, FX)).filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))) {
       const d = JSON.parse(readFileSync(new URL(`${bundle}/${name}.json`, FX), 'utf8'));
       if (d?.version !== 1 || !Array.isArray(d.nodes)) continue;
+      if (d.alive != null) {
+        checked++;
+        if (name === RANGE) range = d.duration;
+        if (d.duration !== d.alive) short.push(`${bundle}/${name} ${d.duration} (alive ${d.alive})`);
+        continue;
+      }
       const systems = (d.nodes || []).map((n) => n.ps).filter(Boolean);
       if (systems.some((p) => p.loop)) continue;   // never ends by itself in the client: the player's fallback stop
       const ends = [...systems.map((p) => (p.delay?.s || 0) + p.dur), ...(d.clips || []).filter((c) => !('sm' in c)).map((c) => c.len)];
@@ -143,6 +151,6 @@ test('extracted effects that end by themselves keep their whole length (no 10 s 
     }
   }
   assert.ok(checked > 1000 && range != null, `the sweep ran (${checked} effects, ${RANGE} among them)`);
-  assert.deepEqual(short, [], 'an effect ending by itself has a `duration` shorter than its systems or clips: fx_extract.py effect_duration caps it again (docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」)');
+  assert.deepEqual(short, [], 'an effect ending by itself has a `duration` shorter than its systems or clips, or other than its client end `alive`: fx_extract.py effect_duration caps it again or does not follow alive_end (docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」)');
   assert.ok(range >= 15, `${RANGE} lasts the sandstorm's 15 s (its duration ${range})`);
 });
