@@ -395,7 +395,7 @@ export function immuneSet(v, extra = null) {
  * normAttackAnim's record.
  * @typedef {{ dur: number, born?: number, hit: number | null, max: number, pre: number, wait: boolean, sel: number,
  *   face: number, begin: number, esc: number, mix?: number, mixEnd?: number, mixFrom?: Record<string, number>, end?: string, clip?: string, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
- *   sub?: AttackAnim | null, noClip?: boolean, mode0?: any, modes?: Record<string, AttackAnim | null> }} AttackAnim
+ *   sub?: AttackAnim | null, noClip?: boolean, loopAt?: number, mode0?: any, modes?: Record<string, AttackAnim | null> }} AttackAnim
  */
 
 /**
@@ -408,7 +408,8 @@ export function immuneSet(v, extra = null) {
  * @returns {AttackAnim | null}
  */
 export function normAttackAnim(a) {
-  const dur = a?.noClip ? 0 : Number(a?.dur);
+  // (a record that plays no clip keeps the length of the clip on the track only when that clip's OnAttack wakes it: ai.js attackTiming)
+  const dur = a?.noClip ? (a.wait !== 0 && Number(a.dur) > 0 && Number.isFinite(Number(a.hit)) && a.hit != null ? Number(a.dur) : 0) : Number(a?.dur);
   if (!a?.noClip && !(Number.isFinite(dur) && dur > 0)) return null;
   const hit = Number(a.hit);
   const max = Number(a.max);
@@ -435,7 +436,7 @@ export function normAttackAnim(a) {
     // the mix clips (s) from another mode's attack / end clip a mode switch leaves playing, and this attack's end clip (ai.js attackTiming `from`)
     ...(a.mixFrom && typeof a.mixFrom === 'object' ? { mixFrom: /** @type {Record<string, number>} */ (a.mixFrom) } : null),
     ...(typeof a.end === 'string' && a.end ? { end: a.end } : null),
-    ...((a.mixFrom || a.end) && typeof a.clip === 'string' ? { clip: a.clip } : null),
+    ...((a.mixFrom || a.end || a.noClip) && typeof a.clip === 'string' ? { clip: a.clip } : null),
     // a mode switch detaching the ability interrupts its cast (`_interruptAbilityOnDetach`; ai.js updateAlly)
     det: a.det === 1,
     // the switches of a skill's mode that do not restart the state machine: 1 into it, 2 back to Default (ai.js restartsFsm)
@@ -450,8 +451,8 @@ export function normAttackAnim(a) {
     ...(a.sub ? { sub: normAttackAnim(a.sub) } : null),
     // the swing lasts until its projectiles are gone (linkcast.js)
     ...(a.link ? { link: normLink(a.link) } : null),
-    // a summon's ability that plays no clip (ai.js attackTiming)
-    ...(a.noClip ? { noClip: true } : null),
+    // an ability that plays no clip (ai.js attackTiming); `loopAt`: when the stance whose OnAttack wakes it starts looping, s after its mode began
+    ...(a.noClip ? { noClip: true, ...(Number(a.loopAt) > 0 && dur > 0 ? { loopAt: Number(a.loopAt) } : null) } : null),
     // an enemy prefab's later modes {mode name: record, null = no attack ability} (ai.js enemyMode)
     ...(a.modes && typeof a.modes === 'object' ? { mode0: a.mode0 ?? null, modes: Object.fromEntries(Object.entries(a.modes).map(([k, v]) => [k, v ? normAttackAnim(v) : null])) } : null),
   };

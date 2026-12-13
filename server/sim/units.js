@@ -137,6 +137,7 @@ export class Unit {
     this.kit = /** @type {Record<string, any> | null} */ (null); // any: a kit's own record, read field by field across the kits
     this.atkCd = 0;
     this.atkMode = /** @type {Record<string, any> | null | undefined} */ (undefined); // any: ai.js's attack record of a data mode   // ai.js: the attack record (its mode's attack ability) `atkCd` counts for; undefined = not seen yet
+    this.atkModeAt = 0;         // ai.js tickAlly: when `atkMode` began — the clock of the stance a clip-less attack waits on (attackTiming `since`)
     this.atkCombat = false;     // ai.js syncCombat: a mode with a separate `_combat` ability is on it now; `atkCd` is that ability's
     this.atkCdAlt = 0;          //   and this the other one's, which counts down too
     this.atkSub = false;        // ai.js attackRecordOf: its kit says the running skill has switched to the mode it goes on to

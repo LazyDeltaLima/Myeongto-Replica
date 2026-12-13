@@ -1516,9 +1516,15 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `data/tokens.json`·`backups.json` `tokens`의 `attackAnim`에 넣는다. 전에는 '염의 가호'(적 기록을 쓰는 2026-10-23 제보 건)만 있어, 나머지는 휘두름 시작에 타격했고 렌더는 그 틈에 맞춰 클립을 빨리 돌렸다.
   소환물 35개 중 공격 능력이 있는 것 21개, 없는 것 14개(기록 없음, 키트가 공격하지 않음). 예: '작은 즈자이'(`Attack` 1초/0.433, 상한 없음, 간격 1.9초면 타격 0.823초), 황금의 맹세(`Attack` 1.267초/0.5, 상한 1).
   클립을 틀지 않는 능력(`noClip`: 저주인형 등 `_animKey`가 비었거나 골격에 없는 것)은 `UpdatePlaybackSpeed`가 `m_attackTime`을 쿨다운 그대로 두므로 휘두름 길이가 공격 간격이고, `_waitForAttackEvent` 1이면 오지 않는 이벤트를 `GetDuration` = `m_attackTime`까지 기다려 **간격 끝에 타격**한다(0이면 `_preDelay`, 배율 없음).
-  오퍼레이터의 클립 없는 공격(스킬 모드의 공격이 `_animKey ""`이고 스킬의 자세 클립이 계속 도는 경우)도 공식은 같지만, 우리는 그레인버즈 S2·산크타 믹사파라토 S3(`tools/build-data.mjs CLIPLESS_ATTACK_OPS`, `attackAnim…noClip`)만 그렇게 잰다: 휘두름 시작 뒤 `_preDelay` 초에 타격.
-  나머지(시 S2·인디고 S1·S2·프라마닉스 S1·S2·오올헤약 S2·에이야퍄들라 S3·노시스 S3 등)는 자세 클립을 공격 클립인 듯 간격에 맞춰 늘리거나 줄여 잰다 — 알고 있는 공식과의 차이이고, 전체에 넣을지는 관리자 결정 대기(로고스 S2는 키트가 고정, diy.md 「선발 추가 페넌스·로고스·비비아나」).
-  시험: `test/sim/attack-timing.test.js` 「has a name of its own」.
+  오퍼레이터의 클립 없는 공격도 같다(2026-12-13, 공식 클라에서 확인, `attackAnim…noClip`): 공격 능력이 `_animKey ""`이면 그동안 트랙에는 다른 클립이 돈다 — Default 모드면 그 모드의 `Idle`
+  (민트·비즈왁스·카넬리안·프라마닉스 더 프레리타 `char_1046_sbell2`의 Default: 그 사이 서 있음), 스킬 모드면 스킬의 자세 클립(스킬 채널의 루프나 모드의 Idle 짝). 휘두름은 공격 간격만큼, 아무것도 늘이지 않으며,
+  `_waitForAttackEvent` 0이면 휘두름 시작 뒤 `_preDelay` 초에(시 S2·인디고 S1·S2·프라마닉스 S1·S2·오올헤약 S2·로고스 S2·만트라 S2 등), 1이면 **트랙에 도는 클립의 다음 OnAttack**에 친다:
+  `SpineAnimator._OnEvent`는 어느 클립의 OnAttack이든 유닛의 ON_ATTACK_EVENT로 보내고, `EasyToStartAbility.WaitForNextEvent`는 시전 때 그 사건을 한 번(`EventPool.Once`) 듣고 출처 클립을 가리지 않는다.
+  그래서 안젤리나(`char_291_aglina`) S2·S3는 스킬 채널의 `Skill1_Begin`(0.5초) 뒤 도는 `Skill1_Loop`·`Skill2_Loop`(0.467초, OnAttack 0.233)의 다음 사건에 — 모드가 시작된 뒤 0.733, 1.2, 1.667…초(`attackAnim…loopAt`, `ai.js attackTiming` `since` ← `atkModeAt`),
+  트랙 클립에 OnAttack이 없으면(Default의 `Idle`, 에이야퍄들라 S3·노시스 S3·버블 S2 등) 간격 끝에. 타락사쿰(`char_4222_taraxa`) S1 `S1_FlyLoop`도 같은 셈(`Skill_1_Loop` 0.533초, OnAttack 0프레임, `Skill_1_Begin` 1초 뒤 루프)
+  [추정·미조사: 그 루프는 모드의 Idle 짝이라 IDLE에 들어갈 때 틀리는데, 모드 전환 뒤 공격 상태로 바로 가면 트랙에 무엇이 남는지 안 읽음 — 이륙 클립이 끝난 때부터 돈다고 봄].
+  전에는 트랙 클립을 공격 클립인 듯 간격에 맞춰 늘리거나 줄여 쟀다(그레인버즈 S2 4초 클립이면 0.2초가 0.2 × 간격 ÷ 4, 안젤리나 S2는 간격의 절반에)·Default 쪽은 렌더가 빌린 스킬 클립(`Skill_2_Attack` 등)으로 쟀다.
+  시험: `test/sim/attack-timing.test.js` 「plays no clip」·「安洁莉娜 S2」.
   유동체는 제 모드의 공격을 쓴다(2026-12-12, 아래 「한 모드의 공격·저지 능력」 소환물; 모든 모드의 클립이 0.8초, 타격 0.3으로 같아 시간은 같음). 전에는 `Default`가 0.833초로 0.033초 길었는데, 모드 차이가 아니라 웹 소재의 스킨 모델(`ambienceSynesthesia_6`) 값이었다.
   **소환물 시간은 공식 기본 모델에서만 잰다** (관리자 결정 2026-11-16 「기본 모델 추출」): 웹 소재에 스킨 변형만 있는 소환물(`data/assets.json tokens[id].spineVariant`)은 `tokenAttackAnim`이 그 스킨 골격으로 공격·출생 시간을 쟀다. 이제 공식 클라의 기본 모델(`spineLocal`, `extract.py TOKEN_SPINES`)만 읽고, 웹 모델은 스킨 변형이 아닐 때만 읽는다. 스킨 변형만 있고 기본 모델이 없으면 생성기가 멈춘다. 그때는 그 소환물을 `TOKEN_SPINES`에 넣어 뽑는다. 숫자가 바뀐 것은 유동체 `Attack` 0.833 → 0.8초뿐이다(나머지 11개는 재는 키가 같음, 공식 클라 기본·스킨 골격 대조). 오퍼레이터 스킨은 시뮬레이션을 바꾸지 않는다. 재발 방지: 원인 제거 — `tokenAttackAnim`이 기본 모델을 읽고 스킨 변형에서 멈춤, `test/sim/token-attack-timing.test.js`. `Range_S2`만 `_selectTargetTiming` 1이라 뮤엘시스 S2 중 원거리 복제는 타격 순간 대상을 고른다(그 모드의 기록 `sel`).
   뮤엘시스 S3 시작, 원거리 복제 유동체(2026-11-07, 공식 클라에서 확인, `mlyss_s_3[token_range_trigger]`·유동체 스킬 `sktok_mlyss_wtrman_3`): 분열 복제가 아닌 원거리 유동체마다 `SpawnTokenS3`을 `x-5` 다섯 칸(자기 칸과 상하좌우, `_maxNum` 5)에 쓴다. 빈 칸에는 분열 복제가 나고, 유동체나 복제가 이미 있는 칸은 체력을 채우고 복제의 시간을 처음부터 다시 잰다(`_buffsToExistToken` `mlyss_wtrman_[summon_refresh]`). `EmitProjectileS3` 4발은 `_atkScale`이 없어 피해가 없다. 쓰러진 유동체는 건드리지 않는다. 전에는 살아 있는 모두를 회복하고 쓰러진 유동체를 바로 되살렸다. 시험 `kits_alt_t6.test.js` 「缪尔赛思 S3, ranged」.
@@ -1577,7 +1583,8 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     스킬 상태로 시전하는 스킬(`_switchToState` 1: 아스트젠 S2 등)은 상태가 끝나면 늘 IDLE로 가(`SkillState`의 끝은 모두 상태 1) `IdleState.OnEnter`가 새 모드의 Idle을 트므로 위 쉬다가 하는 휘두름과 같다.
     데이터: `attack_timing.py`가 모드마다 끝 클립(`end`, `anim_keys.py`가 읽은 `_endAnimKey`)과 다른 모드의 공격·끝 클립에서 오는 줄(`mixFrom`) → `build-data.mjs opAttackAnim`(스켈레톤에 없는 믹스 클립은
     휘두름이 닿지 않는 줄만 뺌 — `UNREACHED_MIX_ROWS`, 그 밖은 빌드가 멈춤) → `ai.js`가 휘두름마다 트랙의 클립(`atkClip`, 끝난 뒤 `atkEnd`)을 적고 `attackTiming` `from`. 대체 시전·공격 그룹의 다른 능력이 남긴 클립은 모름(믹스 없음).
-    프라마닉스 더 프레리타(`char_1046_sbell2`)는 Default 공격이 클립 없는 능력이라 트랙이 `Idle`로 남는데 우리 기록은 클립을 가져 이 길을 타지 않음(「클립 없는 공격」 결정 뒤). 'swing' 8번째 칸은 그대로(이 믹스는 begin 표시 없음) — 대신 14번째 칸에 믹스가 나온 트랙의 클립 이름(`attackTiming` `from`)을 실어 화면이 그 믹스 클립을 먼저 튼다(render.md 「Spine 클립 커버리지」 I). [화면 미확인]
+    Default 공격이 클립 없는 능력이면 트랙에 그 모드의 `Idle`이 남아 그것이 줄의 출처다(2026-12-13): 프라마닉스 더 프레리타(`char_1046_sbell2`)가 공격 중에 S2·S3를 켜면 첫 휘두름이 `Idle` →
+    `Skill_2_Attack` 믹스 `Skill_2_Begin`(0.833초)·`Skill_3_Attack_A` 믹스 `Skill_3_Begin`(0.333초)을 먼저 튼다(`attack_timing.py`가 그 `Idle`을 출처로 셈, 기록 `clip` `Idle`; 시험 「圣聆初雪」). 'swing' 8번째 칸은 그대로(이 믹스는 begin 표시 없음) — 대신 14번째 칸에 믹스가 나온 트랙의 클립 이름(`attackTiming` `from`)을 실어 화면이 그 믹스 클립을 먼저 튼다(render.md 「Spine 클립 커버리지」 I). [화면 미확인]
     **스켈레톤에 없는 믹스 클립** (2026-12-12, 공식 클라에서 확인): `TryApplyCustomMixAnimSettings`는 줄의 믹스 클립이 스켈레톤에 있는지 보지 않고 `Spine.AnimationState.SetAnimation(트랙, 이름, loop)`을 부르며,
     그 함수는 `SkeletonData.FindAnimation`(이름이 똑같은 클립)이 없으면 트랙을 건드리기 전에 `ArgumentException`을 던진다(`PlayAnimation`도 먼저 거르지 않음). 풀에서 공격 클립으로
     가는 그런 줄은 리(`char_322_lmlee`) 기본 스킨의 것뿐이다 — S3 모드의 `Skill_3_Idle`·`Skill_3_Loop` → Default의 `Idle`·`Attack` 넷이 `Skill_End`를 적는데 스켈레톤(EN·CN, 앞·뒤)에는 `Skill_3_End`만 있다.

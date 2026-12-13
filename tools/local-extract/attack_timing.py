@@ -1002,16 +1002,21 @@ def main():
             if ab:
                 ab.pop('end', None)
                 ab.pop('mixFrom', None)
-            if not ab or not ab.get('anim'):
-                clips.append(None)
-                continue
             name = names[i] if i < len(names) else None
             pairs = (mixes.get(cid) or {}).get('pairs', {}).get(name) or {}
             hooked = lambda k: table.get(cid, {}).get(pairs.get(k, k), pairs.get(k, k))  # noqa: E731
+            if ab and ab.get('anim') == '' and not ab.get('chan') and i == 0:
+                # the Default mode's attack that plays no clip leaves its Idle on the track in the attack state (프라마닉스 더 프레리타):
+                # a source only — a skill mode's clip-less attack holds the skill's own stance clip instead
+                clips.append((None, hooked('Idle')))
+                continue
+            if not ab or not ab.get('anim'):
+                clips.append(None)
+                continue
             end = next((e for k, e in (ends.get(name) or {}).items() if k == ab['anim'] or pairs.get(k) == ab['anim']), None)
             clips.append((ab.get('clip') or ab['anim'], hooked(end) if end else None))
         for i, ab in enumerate(row.get('attack') or []):
-            if not clips[i] or ab.get('begin'):
+            if not clips[i] or clips[i][0] is None or ab.get('begin'):
                 continue
             own = clips[i]
             if own[1]:

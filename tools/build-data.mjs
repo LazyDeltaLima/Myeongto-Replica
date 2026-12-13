@@ -3479,13 +3479,6 @@ function attackModeIndex(charId, modes, i, skillMode) {
 }
 
 /**
- * The operators whose clip-less skill attack (`_animKey` empty) is timed as the client's `UpdatePlaybackSpeed` does: the attack interval,
- * nothing scaled, the strike `_preDelay` s in (小满 S2, 信仰搅拌机 S3). The others' is still scaled as if the stance clip were its own:
- * a known difference from the client, its adoption for every operator waits for the maintainer's decision (docs/rules/sim.md 「일반 공격 타이밍」).
- */
-const CLIPLESS_ATTACK_OPS = new Set(['char_4122_grabds', 'char_4194_rmixer']);
-
-/**
  * The skin's mix rows (`mixFrom` {source clip: mix clip}) whose mix clip the skeleton lacks and that no swing reaches, per
  * operator (opAttackAnim leaves them out; any other such row stops the build). 老鲤: the default skin's rows from S3's
  * `Skill_3_Loop` / `Skill_3_Idle` back to Default name `Skill_End` (its skeletons, EN and CN, front and back, have `Skill_3_End`);
@@ -3502,7 +3495,8 @@ const UNREACHED_MIX_ROWS = { char_322_lmlee: { Skill_3_Loop: 'Skill_End' } };
  * mode's `_replaceAnimPairs`; tools/assets/local-attack-timing.json), its length and first OnAttack frame from the Front
  * skeleton (data/assets.json `animations` / `hits`; a key the skeleton lacks under that name, also as `<key>_Loop`, falls
  * back to the clip the renderer plays for that mode — `anims.attack` / `anims.skills[i]`), the ability's timing
- * (abilityTiming), `noClip` for the abilities of CLIPLESS_ATTACK_OPS, which play none (ai.js attackTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), the skin's mix clip a swing from rest opens on (`mix` / `mixEnd`), its facing
+ * (abilityTiming), `noClip` for an ability that plays none (`clip` the clip on the track meanwhile: the Default mode's Idle, a skill mode's
+ * stance; `loopAt` when its OnAttack event wakes the ability — ai.js attackTiming), a ThreePart attack's first-attack begin (`begin` / `esc`, server/sim/ai.js attackTiming), the skin's mix clip a swing from rest opens on (`mix` / `mixEnd`), its facing
  * (abilityFace) and, for a skill's mode, the switches that do not restart the state machine (`stay`). null when the client timing or the model is unknown (the sim then strikes as the swing starts).
  */
 function opAttackAnim(ctx, charId, skillCount) {
@@ -3530,9 +3524,12 @@ function opAttackAnim(ctx, charId, skillCount) {
         const dur = len / speed;
         const hit = at == null ? null : Math.min(dur, at / (speed * speed));
         // (`det` 1: a mode switch that detaches this ability interrupts its cast instead of clearing it in silence — `_interruptAbilityOnDetach`, ai.js updateAlly)
-        // an ability that plays no clip (`_animKey` empty: `clip` is the stance its skill holds, whose pose the shot leaves from — opMounts)
-        // is timed by that stance clip, except CLIPLESS_ATTACK_OPS' (docs/rules/sim.md 「일반 공격 타이밍」)
-        const noClip = CLIPLESS_ATTACK_OPS.has(charId) && ab?.anim === '' && (ab.wait === 0 || hit == null);
+        // an ability that plays no clip (`_animKey` empty: `clip` is the clip on the track meanwhile — the Default mode's Idle, the
+        // stance a skill mode holds —, whose pose the shot leaves from — opMounts): its time is the attack interval and nothing is
+        // scaled (`UpdatePlaybackSpeed` finds no clip: `m_attackTime` the cooldown, scale 1), so it strikes `_preDelay` s in, or,
+        // waiting for an OnAttack event, at that clip's next one (`hit`, any clip's wakes it: SpineAnimator._OnEvent →
+        // ON_ATTACK_EVENT, EasyToStartAbility.WaitForNextEvent) — at the end of the interval when it has none (docs/rules/sim.md 「일반 공격 타이밍」)
+        const noClip = ab?.anim === '';
         return { clip: n, dur, ...(hit != null ? { hit } : {}), ...(noClip ? { noClip: 1 } : {}), ...(speed !== 1 ? { speed } : {}), ...linkOf(ab), ...abilityTiming(ab), ...firstBegin(ab), ...mixBegin(ab, n, speed), ...abilityFace(ab), ...(ab?.det === 1 ? { det: 1 } : {}) };
       }
     }
@@ -3582,13 +3579,18 @@ function opAttackAnim(ctx, charId, skillCount) {
     // (also when only its clip differs: the shot leaves where that clip holds the mount point — opMounts)
     return { ...clip, ...(r && (r.dur !== clip.dur || r.hit !== clip.hit || r.clip !== clip.clip) ? { ranged: r } : null), ...(c ? { combat: c } : null) };
   };
-  const base = t.attack?.[0] ? withRanged(t.attack[0], clipOf(t.attack[0], sp.anims?.attack?.loop)) : null;
+  // (the Default mode's clip-less attack: its Idle stays on the track — not the clip the renderer borrows for the attack role)
+  const base = t.attack?.[0] ? withRanged(t.attack[0], clipOf(t.attack[0], t.attack[0].anim === '' ? 'Idle' : sp.anims?.attack?.loop)) : null;
   const { skillMode = null, noRestart = null } = ctx.charModes?.[charId] ?? {};
   const skills = [];
   for (let i = 0; i < skillCount; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
     const ab = m > 0 ? t.attack?.[m] : null;
-    const rec = ab ? withRanged(ab, clipOf(ab, sp.anims?.skills?.[String(i)]?.loop ?? sp.anims?.skill?.loop)) : null;
+    const role = sp.anims?.skills?.[String(i)];
+    const rec = ab ? withRanged(ab, clipOf(ab, role?.loop ?? sp.anims?.skill?.loop)) : null;
+    // a clip-less attack woken by its stance's OnAttack event: the stance loops from `loopAt` s after the mode began (its skill
+    // channel's begin clip first, the view's stance role — ai.js attackTiming)
+    if (rec?.noClip && Number.isFinite(rec.hit) && ab.wait !== 0 && role?.stance && role.begin && sp.animations[role.begin] > 0) rec.loopAt = sp.animations[role.begin];
     // the mode a running skill switches to on the way, by its kit's `atkSub` (ai.js attackClipOf): its own attack ability
     // and clip; the modes a 【移动】 lands in are the skill's whole attack mode already (attackModeIndex)
     const subName = rec && m > 0 ? Object.entries(SKILL_SUB_MODES[charId] ?? {}).find(([k, n]) => k !== 'teleport' && k !== 'anchor' && isOwnSubMode(t.modes, m, n))?.[1] : null;

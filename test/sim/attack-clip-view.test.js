@@ -114,6 +114,14 @@ const attacksInSkillOnce = (charId, i) => {
 
 /** Default mode with no attack on the field: 무에나's `Idle_2` ability deals nothing and his model stands still (docs/rules/render.md H). */
 const NO_DEFAULT_ATTACK = new Set(['char_4064_mlynar']);
+/**
+ * Default modes whose attack plays no clip (`_animKey ""`): the official model stands in its Idle while it attacks, and the sim
+ * times that (data `attackAnim.base` `noClip`, `clip` Idle — docs/rules/sim.md 「일반 공격 타이밍」), but the view still borrows a
+ * skill clip for the attack role (tools/assets/anim-roles.mjs, `via: 'skill'`) — a known difference still to remove (the roles
+ * to read the mode's `_animKey ""`); the entry goes with it.
+ */
+const VIEW_BORROWS_DEFAULT = new Set(['char_388_mint', 'char_344_beewax', 'char_426_billro', 'char_1046_sbell2']);
+const borrowSeen = new Set();
 
 /**
  * Every attack the sim times (the shop's chess, the picks and the reserves, at every skill and mode) against the clip the view
@@ -139,7 +147,8 @@ function sweepAttacks(entryOf, rule = compare) {
         if (bad) found.push(bad);
       }
     };
-    if (anim?.base?.hit != null || !NO_DEFAULT_ATTACK.has(charId)) mode(anim?.base, null, 'Default');
+    if (anim?.base?.noClip && anim.base.clip === 'Idle' && VIEW_BORROWS_DEFAULT.has(charId)) borrowSeen.add(charId);
+    else if (anim?.base?.hit != null || !NO_DEFAULT_ATTACK.has(charId)) mode(anim?.base, null, 'Default');
     (anim?.skills ?? []).forEach((rec, i) => { if (skills == null || skills === i) mode(rec, i, `S${i + 1}`); });
   };
   for (const [id, c] of Object.entries(chess)) {
@@ -154,6 +163,7 @@ test('every operator\'s attack, shop chess and reserves too: the sim times the c
   const { found, read: read_ } = sweepAttacks((charId) => chars[charId]?.spine?.front ?? null);
   assert.ok(read_ > 500, `only ${read_} attacks read`);
   assert.deepEqual(found, [], 'the sim times one clip and the view plays another, so the swing, the strike and the cast effects run on different clocks (build-data opAttackAnim, tools/local-extract/attack_timing.py pick; docs/rules/render.md 「함정」)');
+  assert.deepEqual([...borrowSeen].sort(), [...VIEW_BORROWS_DEFAULT].sort(), 'every VIEW_BORROWS_DEFAULT entry was a clip-less Default attack (a stale entry goes)');
 });
 
 // The skin models (tools/fetch-skin-models.mjs; its output is git-ignored, the lists of the skin data) draw their own

@@ -189,6 +189,7 @@ function tickAlly(b, u, dt) {
         if (restartsFsm(u, u.atkMode, mode)) u.atkSpell = 0;
       }
       u.atkMode = mode;
+      u.atkModeAt = b.time;
     }
     if (u.atkCd > 0) u.atkCd = attackCountdown(u.atkCd, dt);
     if (u.atkCdAlt > 0) u.atkCdAlt = attackCountdown(u.atkCdAlt, dt);
@@ -272,7 +273,7 @@ function tickAlly(b, u, dt) {
   // out (`atkEnd`, AbstractAnimatedAbility.OnCastEnd) —, which a mode switch leaves on the track: the new mode's swing opens on
   // the skin's mix clip from it (attackTiming `from`)
   const from = u.atkIdleAt == null ? (u.atkEnd && b.time + 1e-9 >= (u.atkEndAt ?? Infinity) ? u.atkEnd : u.atkClip) : null;
-  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false, null, rest, from);
+  const t = attackTiming(u, TIMING, first, prof._fortressMelee === false, null, rest, from, b.time - u.atkModeAt);
   // an attack a 'replace' cast took over that the kit plays as an attack override (spec.attack): `Character.get_attack` is
   // the registered replacement, the skill ability, so the swing is that ability's (replacementTiming) — not the attack's
   // clip, and no begin clip of the attack's ThreePart component; the cooldown stays the attack interval below
@@ -856,9 +857,12 @@ function restartsFsm(u, from, to) {
  * for the rest of the interval —, the swing lasts scale × clip (`action`) and plays at 1 / scale; the strike lands at the
  * clip's OnAttack frame × scale (`_waitForAttackEvent` 1; a clip with no OnAttack event: at the end of the swing —
  * `EasyToStartAbility.WaitForNextEvent` waits up to the whole swing), else `_preDelay` × scale (at most the swing).
- * No record (a device, a model the manifest lacks): strike and action 0 — the strike as the swing starts. A summon's ability that
- * plays no clip (`noClip`): the swing lasts the attack time (`UpdatePlaybackSpeed` leaves `m_attackTime` at the cooldown), which is
- * how long `_waitForAttackEvent` waits for a frame that never comes (`WaitForNextEvent`, `m_cachedDuration`); else `_preDelay`, unscaled.
+ * No record (a device, a model the manifest lacks): strike and action 0 — the strike as the swing starts. An ability that plays no
+ * clip (`noClip`: a summon's, an operator's whose mode holds Idle or its skill's stance): the swing lasts the attack time
+ * (`UpdatePlaybackSpeed` leaves `m_attackTime` at the cooldown), nothing scaled; with `_waitForAttackEvent` it strikes at the next
+ * OnAttack event of the clip on the track (`hit` of the stance looping `dur` s from `loopAt` s after its mode began — `since`:
+ * SpineAnimator._OnEvent sends any clip's to the unit, which `WaitForNextEvent` waits on), at the end of the attack time when
+ * that clip has none (`m_cachedDuration`); else `_preDelay` in.
  * A ThreePart attack (`begin`: the client's `ThreePartOneshotAnimation`) plays its begin clip before the attack clip on a
  * first attack only (`first`: the first swing since the unit entered its attack / combat state — `AttackState.OnEnter`
  * and `CombatState.OnEnter` cast with firstAttack, the following swings without) and scales the two together
@@ -879,11 +883,12 @@ function restartsFsm(u, from, to) {
  * @param {string | null} [from] the clip on the track in the attack state (updateAlly: the last swing's, or its end clip): a
  *   swing whose clip the skin mixes into from it (`mixFrom` — another mode's attack or end clip a mode switch left playing)
  *   strikes (mix + OnAttack) × scale in, at most the swing, as from rest; `begun` stays false (no begin of its own)
+ * @param {number} [since] seconds since the unit's attack mode began (updateAlly: `atkModeAt`), for a `noClip` record woken by its stance
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`; `from` (always written) = `from` when the swing
  *   opens on the skin's mix clip from it, else null (the 'swing' event's 14th field: the view plays that mix clip)
  */
-export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null) {
+export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null, since = 0) {
   let a = clip ?? attackClipOf(u);
   if (ranged && a?.ranged) a = a.ranged;
   out.begun = false;
@@ -893,7 +898,7 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   if (a.noClip) {
     const iv = u.s.interval > 0 ? u.s.interval : 0;
     out.action = iv;
-    out.strike = a.wait ? iv : Math.min(iv, a.pre);
+    out.strike = Math.min(iv, a.wait ? (a.dur > 0 && Number.isFinite(a.hit) ? stanceEvent(a, since) : iv) : a.pre);
     out.sel = a.sel;
     return out;
   }
@@ -920,6 +925,18 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
     out.from = from;
   }
   return out;
+}
+
+/**
+ * Seconds from now to the next OnAttack event of the stance clip of `a` (a `noClip` record woken by it: `hit` of a clip `dur` s
+ * long, looping from `loopAt` s after its mode began, `since` s ago — the begin clip before it has no OnAttack event of its own).
+ * @param {import('./simdata.js').AttackAnim} a @param {number} since
+ */
+function stanceEvent(a, since) {
+  const hit = /** @type {number} */ (a.hit), t = since - (a.loopAt ?? 0);
+  if (t <= hit + 1e-9) return hit - t;
+  const p = (t - hit) % a.dur;
+  return p < 1e-9 ? 0 : a.dur - p;
 }
 
 /**

@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { getDefaultSource, normAttackAnim } from '../../server/sim/simdata.js';
+import { skillModeIndex } from '../../shared/skill-modes.js';
 import { attackTiming, laterSpell } from '../../server/sim/ai.js';
 import { TICK } from '../../server/sim/constants.js';
 
@@ -321,7 +322,7 @@ test('a mode switch during a swing cuts it, whether or not its ability interrupt
 });
 
 // The cause this guards: the attack ability of a mode is the one its UnitMode points at, not one found by name (attack_timing.py
-// modes_entry); 小满 S2's plays no clip and is not timed by its skill's stance clip (build-data.mjs CLIPLESS_ATTACK_OPS).
+// modes_entry); 小满 S2's plays no clip and is not timed by its skill's stance clip (build-data.mjs opAttackAnim `noClip`).
 test('a skill mode whose attack is a group (琳琅诗怀雅 S1 / S2) or has a name of its own (小满 S2 `Body/S2`) has its record: 小满\'s switch cuts the swing in progress', () => {
   const chess = readJson('data/chess.json');
   for (const i of [0, 1]) assert.equal(chess.chess_char_3_04_a.attackAnim.skills[i]?.clip, 'Attack', `琳琅诗怀雅 S${i + 1}: Body/Trigger's Attack`);
@@ -331,6 +332,63 @@ test('a skill mode whose attack is a group (琳琅诗怀雅 S1 / S2) or has a na
     const t = attackTiming({ side: 'ally', def: { attackAnim: r, skill: { index: 1 } }, skill: { active: true }, s: { interval } });
     assert.ok(Math.abs(t.strike - Math.min(0.2, interval)) < 1e-9 && Math.abs(t.action - interval) < 1e-9, `小满 S2, ${interval} s: \`_preDelay\` 0.2 s, never scaled (${t.strike}, ${t.action})`);
   }
+});
+
+// The cause these guard: an operator's attack ability that plays no clip (`_animKey` empty) was timed as if the clip on the track
+// were its own, scaled to the interval (build-data.mjs opAttackAnim `noClip`, ai.js attackTiming; docs/rules/sim.md 「일반 공격 타이밍」).
+test('an operator\'s attack ability that plays no clip strikes `_preDelay` s in, at its stance\'s next OnAttack event, or at the end of the interval when the clip on the track has none (docs/rules/sim.md 「일반 공격 타이밍」)', () => {
+  const timing = readJson('tools/assets/local-attack-timing.json').ops, modesOf = readJson('tools/assets/local-char-modes.json');
+  const seen = [];
+  for (const f of ['data/chess.json', 'data/seasons/act3autochess/chess.json']) {
+    for (const c of Object.values(readJson(f))) {
+      const row = timing[c.charId];
+      if (!row || !c.attackAnim) continue;
+      const recs = [[c.attackAnim.base, 0, null], ...c.attackAnim.skills.map((s, i) => [s, skillModeIndex(row.modes, i, modesOf[c.charId]?.skillMode ?? null), i])];
+      for (const [s, m, i] of recs) {
+        const ab = s && (i == null || m > 0) ? row.attack[m] : null;
+        if (!ab || ab.anim !== '' || ab.chan) continue;
+        const who = `${c.charId} ${i == null ? 'Default' : `S${i + 1}`}`;
+        assert.equal(s.noClip, 1, `${who}: plays no clip`);
+        if (i == null) assert.equal(s.clip, 'Idle', `${who}: the Default mode's Idle stays on the track`);
+        const r = opRec(c.attackAnim), rec = i == null ? r.base : r.skills[i];
+        for (const since of [0, 0.3, 2.9]) {
+          const t = attackTiming({ side: 'ally', def: { attackAnim: r, skill: { index: i ?? 0 } }, skill: { active: i != null }, s: { interval: 1.5 } }, undefined, false, false, null, false, null, since);
+          assert.ok(Math.abs(t.action - 1.5) < 1e-9, `${who}: the swing lasts the interval (${t.action})`);
+          if (ab.wait === 0) assert.ok(Math.abs(t.strike - Math.min(1.5, ab.pre)) < 1e-9, `${who}: ${t.strike} for _preDelay ${ab.pre}`);
+          else if (s.hit == null) assert.ok(Math.abs(t.strike - 1.5) < 1e-9, `${who}: ${t.strike}, no event to wait for`);
+          else {
+            // the stance's events: `hit` + k × `dur` after it starts looping `loopAt` s into the mode
+            const at = since + t.strike - (rec.loopAt ?? 0) - rec.hit;
+            assert.ok(t.strike <= rec.dur + 1e-9 + Math.max(0, (rec.loopAt ?? 0) - since) && Math.abs(at / rec.dur - Math.round(at / rec.dur)) < 1e-6, `${who}, ${since} s into the mode: ${t.strike} is not the stance's next OnAttack`);
+          }
+        }
+        seen.push(who);
+      }
+    }
+  }
+  for (const k of ['char_2015_dusk S2', 'char_469_indigo S1', 'char_180_amgoat S3', 'char_291_aglina S2', 'char_1046_sbell2 Default']) assert.ok(seen.includes(k), `${k} was looked at`);
+});
+
+test('安洁莉娜 S2: the attack strikes at the next OnAttack of the looping stance clip (`Skill1_Loop` 0.467 s, event 0.233), after its 0.5 s begin clip', () => {
+  const chess = readJson('data/chess.json');
+  const c = Object.values(chess).find((v) => v.charId === 'char_291_aglina');
+  const r = opRec(c.attackAnim);
+  const at = (since) => attackTiming({ side: 'ally', def: { attackAnim: r, skill: { index: 1 } }, skill: { active: true }, s: { interval: 0.8 } }, undefined, false, false, null, false, null, since).strike;
+  assert.ok(Math.abs(at(0) - 0.733) < 1e-9, `the mode's first swing: begin 0.5 + 0.233 (${at(0)})`);
+  assert.ok(Math.abs(at(0.8) - (0.5 + 0.233 + 0.467 - 0.8)) < 1e-9, `0.8 s in: the loop's second event (${at(0.8)})`);
+  assert.ok(Math.abs(at(1.6) - (0.5 + 0.233 + 2 * 0.467 - 1.6)) < 1e-9, `1.6 s in (${at(1.6)})`);
+});
+
+// The cause this guards: a Default-mode attack that plays no clip leaves its Idle on the track (attack_timing.py `mixFrom` sources),
+// so a skill mode's first swing in the attack state opens on the skin's mix from Idle (docs/rules/sim.md 「일반 공격 타이밍」 스킨 믹스 클립).
+test('圣聆初雪 (char_1046_sbell2) S2: switched to in the attack state, the first swing opens on the skin\'s mix clip from the Default mode\'s Idle', () => {
+  const chess = readJson('data/chess.json');
+  const c = Object.values(chess).find((v) => v.charId === 'char_1046_sbell2');
+  const r = opRec(c.attackAnim);
+  assert.equal(r.base?.clip, 'Idle');
+  const u = { side: 'ally', def: { attackAnim: r, skill: { index: 1 } }, skill: { active: true }, s: { interval: 2 } };
+  const plain = attackTiming(u, undefined, true).strike, mixed = attackTiming(u, undefined, true, false, null, false, r.base?.clip ?? null);
+  assert.ok(mixed.from === 'Idle' && mixed.strike > plain + 0.5, `the mix Skill_2_Begin first (${plain} → ${mixed.strike})`);
 });
 
 // The cause this guards: whether the new mode's first swing opens on its begin clip is the switch's (`_restartFSM`), not the

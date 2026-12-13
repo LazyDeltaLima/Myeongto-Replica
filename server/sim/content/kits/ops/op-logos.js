@@ -273,15 +273,13 @@ export default {
           onStart({ battle, unit }) { unlock(battle, unit); unit.mem.logosLockAt = null; unit.mem.logosSwingAt = null; },
           onAttack({ battle, unit }) { unit.mem.logosLockAt = battle.time; },
           onTick({ battle, unit }) {
-            // the S2 mode's attack has no clip (`_preDelay` only): the client does not scale it to the attack interval
-            // (UpdatePlaybackSpeed skips a clip-less ability) — each swing strikes `_preDelay` s in and lasts the cadence
+            // the S2 mode's attack has no clip (`_preDelay` only): the engine strikes it `_preDelay` s in, unscaled (ai.js
+            // attackTiming `noClip`); its swing lasts the cadence, the cooldown that ability's (the engine's is the attack interval)
             // (the skill ticks before the unit's attack: a swing seen here began one tick ago)
             const sw = unit.swing;
             if (sw && unit.mem.logosSwing !== sw) {
               unit.mem.logosSwing = sw;
               unit.mem.logosSwingAt = battle.time - battle.dt;
-              const pre = unit.def?.attackAnim?.skills?.[unit.def.skill?.index]?.pre;
-              if (pre >= 0) sw.left = pre;
               unit.castLeft = Math.max(0, lockIv - battle.dt);
             }
             const L = unit.mem.logosLock;
