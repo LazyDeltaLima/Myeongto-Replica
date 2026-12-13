@@ -52,6 +52,7 @@
 import { num, up, traitBb, talentBb, skillRec, batMod, giveSp, protectMods } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
+import { attackTiming, kitAttackState } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -212,7 +213,10 @@ export default {
           // no target to attack or heal but an ally to bubble: the attack becomes the bubble (ShieldOnly)
           battle.on('tick', () => {
             if (!up(unit) || !unit.canAct || unit.s.flags.disarm || unit.atkCd > 0 || unit.trait.hadTarget !== false) return;
-            if (grant(battle, unit, true) > 0) unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
+            if (!(grant(battle, unit, true) > 0)) return;
+            unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
+            // (her attack trigger found the ally: she is in her attack state, as for a swing — S1 / S2's automatic cast)
+            kitAttackState(battle, unit, attackTiming(unit).action);
           }, { owner: unit });
           battle.on('damaged', (c) => {
             const a = c.target, src = c.source;

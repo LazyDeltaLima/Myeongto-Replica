@@ -687,10 +687,13 @@ export class SkillRuntime {
   /**
    * DEFAULT of a MANUAL skill (the client's `AutoChessBattleTrigger._DefaultTriggerSkill`): a trigger grid (the skill's
    * rangeId, data customRangeGrid) — a selectable enemy, ground or air, on those cells as the unit faces
-   * (`LitePhysicsUtil.FindTargetsInBox`, the trigger's ALL-motion options; no 攻击距离 added); none — the unit attacking
-   * (`Character.isInAttackState || isInCombatState`): a target of its attack in its initial range — a heal skill an
-   * injured ally — or an enemy it blocks (_defaultCondition). Content trigger ranges count too; `trigger.allies` adds the
-   * ally condition. A registered ally target counts like an enemy in the box, a heal skill's too (_allyTargetIn).
+   * (`LitePhysicsUtil.FindTargetsInBox`, the trigger's ALL-motion options; no 攻击距离 added), content trigger ranges too;
+   * none — the unit in its attack or combat state (`Character.isInAttackState || isInCombatState`: ai.js `atkSpell`, set as
+   * a swing starts — or a combat state is entered — and cleared once a ready attack finds no target after the last swing
+   * and its `_escapeTime`, or by the born, Skill or abnormal state), whatever is in range now: not in the born second, not
+   * waiting in IDLE for the cooldown, still after the target is gone until the next ready attack, and with whatever its
+   * attack trigger finds (ai.js kitAttackState). `trigger.allies` adds the ally condition. A registered ally target counts
+   * like an enemy in the box, a heal skill's too (_allyTargetIn).
    */
   _autoDefault() {
     const b = this.battle;
@@ -699,7 +702,7 @@ export class SkillRuntime {
     // the rangeId tiles take an enemy by its position's tile (`LitePhysicsUtil._CheckContainsPosition`), not its collider
     // (`triggerProfile`, content: Mon3tr S3 counts ground enemies only — maintainer decision 2026-11-17)
     if (this.triggerGrid) ok = b.enemiesOnTiles(this._triggerKeys(), u, this.triggerProfile || TRIGGER_PROFILE).length > 0 || this._allyTargetIn(this._trigSet) || (this.triggerRanges.length > 0 && this._extraTriggerSatisfied());
-    else ok = this._defaultCondition();
+    else ok = u.atkSpell > 0;
     return ok && (!this.triggerAllies || this._allyTriggerSatisfied());
   }
 

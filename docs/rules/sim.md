@@ -341,6 +341,18 @@
   상자에 사거리 연장은 더하지 않는다(`LitePhysicsUtil.FindTargetsInBox`). 치유 스킬도 rangeId 갈래는 **적**을 센다(같은 옵션). 데이터:
   `tools/build-data.mjs resolveTrigger` — MANUAL + rangeId → `{ rule: 'DEFAULT', customRangeGrid: rangeGrid }`; 엔진 `server/sim/skills.js autoTrigger`·`_autoDefault`,
   `server/sim/battle/lifecycle.js _autoTriggerPass`.
+- rangeId 없는 갈래의 「공격·저지 상태」(2026-12-13, 공식 클라에서 확인: `AttackState.OnTick`·`_NextAttackOrExit`·`_StartAttack`과 그 끝 콜백): 상태는 휘두름이
+  시작될 때(IDLE에서 대상을 찾아 들어가고 공격이 준비돼 시전될 때 — 준비가 안 됐으면 `OnEnter`가 곧바로 IDLE로 돌려보냄) 켜지고, 공격이 준비된 판정에서 대상이 없고
+  마지막 휘두름 끝 + `_escapeTime`이 지났을 때 IDLE로 꺼진다; 그사이 쿨다운 동안은 대상이 없어져도 ATTACK에 남는다. 저지 능력이 있는 모드는 막은 적이 생기면
+  쿨다운과 상관없이 COMBAT. BORN·Skill 상태·기절 같은 이상 상태는 그 상태가 아니다. 그래서 이 갈래는 배치 뒤 BORN 1초에도, 쿨다운을 기다리며 IDLE에 있을 때도
+  (적이 범위에 있어도) 켜지지 않고, 대상이 쓰러진 뒤 다음 공격 차례까지는 적이 없어도 켜지며, 공격 트리거가 적 말고 다른 것을 찾는 오퍼레이터는 그것만으로도
+  켜진다 — 하루카(`char_4202_haruka`) S1·S2는 거품 없는 아군만 있어도(모드 `_attackTrigger` = 적 선택기 OR `haruka_t_1` 없는 아군 선택기 — 거품 주기가 그 공격),
+  토가와 사키코(`char_4182_oblvns`) S1·S2는 적이 없어도(적 선택기 OR `AlwaysTrigger` — 지속 공격 음표). 스노우헌터(`char_4211_snhunt`) S2는 적이 없으면 시전이
+  거절되고 SP는 그대로다(`AbilityStandard.CastDirectly`가 대상을 못 찾음 — 키트 `castCheck`). 엔진: `ai.js`의 유닛 `atkSpell`(휘두름·`startTurn`·대체 시전이 켜고
+  `endSpell`과 BORN·Skill 상태·기절·공격 불가가 끔, 키트가 스스로 치는 공격은 `kitAttackState`)을 `skills.js _autoDefault`가 읽는다. 키트 시험 범위(`addTriggerRange`)는
+  rangeId 갈래와 SEARCH·TAKE_DAMAGE에서만 센다 — 그 범위의 적을 치는 유닛은 공격 상태라 따로 셀 일이 없다. 전에는 「초기 범위에 공격할 대상이 있음」(`_defaultCondition`)으로
+  어림잡아 BORN·IDLE에도 켜졌고 하루카·사키코는 적이 있어야 켜졌다(golden 이동은 그 커밋). 남은 차이: 사키코·하루카의 키트 공격은 엔진의 공격 판정 뒤 `tick` 훅에서
+  나가므로, 공격이 준비된 틱이 패스와 겹치면 그 패스는 상태가 꺼진 것으로 본다(다음 패스 0.2초 뒤에 켜짐). 재발 방지: `test/sim/auto-attack-state.test.js`.
 - TAKE_DAMAGE(12): 배치 때 버프 `autochess_trigger_skill[on_take_damage]`(`_OnUnitBorn`, 형 12일 때 `AddBuffById`)가 피격 순간 스킬을 켠다
   → 엔진 `onDamaged`가 그 자리에서 시전(패스를 기다리지 않음). 그리고 클라 패스는 12를 SEARCH(2)와 같은
   갈래(`_DoDefaultCheck` + `_TrySearchTarget`)로 보낸다. `_TrySearchTarget`은 스킬이 아니라 캐릭터의 **공격 트리거**를 묻는다:

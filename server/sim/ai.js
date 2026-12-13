@@ -954,6 +954,21 @@ function endSpell(b, u) {
 }
 
 /**
+ * A kit plays an attack of the unit's attack group itself, outside updateAlly's swing, as the engine's attack check found no
+ * target of its own (丰川祥子's 持续攻击 note — her mode's attack trigger an OR of the enemy selector and an `AlwaysTrigger`;
+ * 遥's bubble that takes the attack — an OR of the enemy selector and the ally-without-bubble selector): the attack state
+ * finds its target in it, so the unit enters or stays in that state (`AttackState`) like a swing — the automatic
+ * operations' DEFAULT skill without a range reads it (skills.js _autoDefault) — until the check after it finds nothing
+ * (endSpell: `action` s from now and the attack ability's `_escapeTime`).
+ * @param {Battle} b @param {Unit} u @param {number} action the attack's length, s
+ */
+export function kitAttackState(b, u, action) {
+  u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
+  u.atkIdleAt = null;
+  u.atkSpellExit = Math.max(u.atkSpellExit ?? 0, b.time + action + (attackClipOf(u)?.esc ?? 0));
+}
+
+/**
  * The attack check of a ready unit found no valid target: a 秘术师 profile stores one energy instead (`storeEnergy`,
  * professions.js installMystic — PRTS 分支特性信息 秘术师 "若无有效目标且能量储存数未满，则改为储存一份攻击能量（属于攻击
  * 行为）": the attack interval starts again); with a full store it idles, ready to attack.

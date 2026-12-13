@@ -28,6 +28,10 @@ export default {
       skills: {
         skchr_snhunt_2: {
           kind: charges > 1 ? 'charges' : 'instant',
+          // the automatic cast in her attack state (skills.js _autoDefault; the swing whose target is gone leaves her there
+          // until her next ready attack) is refused with no enemy for the skill ability to take: `AbilityStandard.CastDirectly`
+          // finds no target, the SP stays
+          castCheck({ battle, unit }) { return enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile).length > 0; },
           // at the first OnAttack frame of the clip its ThreePartOneshotAnimation plays (Skill_2_Begin + Skill_2_Loop), the target taken then
           onStrike({ battle, unit }) {
             const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;

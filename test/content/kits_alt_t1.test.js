@@ -355,7 +355,7 @@ test('1_12 艾丝黛尔 S1 攻击力强化·β型: ATK +atk (time SP) and she ca
   }
 });
 
-test('1_13 波登可 S1 花香疗法: a heal skill — ATK +atk, attacks heal the most injured ally; fires with no enemy, never without injured', () => {
+test('1_13 波登可 S1 花香疗法: a heal skill — ATK +atk, attacks heal the most injured ally; fires with no enemy, and in her attack state with nobody injured', () => {
   for (const id of pair('13')) {
     const s = rec(id, 'skchr_podego_1');
     const ally = chessRec({ id: 't_ally', profession: 'WARRIOR', rangeGrid: [[0, 0]], skill: null, stats: { maxHp: 20000 } });
@@ -382,12 +382,13 @@ test('1_13 波登可 S1 花香疗法: a heal skill — ATK +atk, attacks heal th
     assert.ok(h2.runUntil(() => heals(h2, u2).length > 0, 5), 'heals without an enemy');
     assert.equal(started(h2, u2)[0].reason, 'DEFAULT');
     done(h2);
-    // (c) an enemy but nobody injured: the heal skill waits
+    // (c) an enemy but nobody injured: she attacks it, so she is in her attack state — the skill without a rangeId is cast
+    // there all the same (docs/rules/sim.md 「스킬 범위 발동」: `_DefaultTriggerSkill` reads the state, not a patient)
     const h3 = run({ defs, units: [entry(id, s.skillId, { row: 10, col: 4, carryState: READY }), { chessId: 't_ally', row: 10, col: 5 }], enemies: [{ key: 'e', pos: [10, 6] }] });
     const u3 = sel(h3, id, s.skillId);
     h3.run(6);
-    assert.equal(u3.skill.activations, 0);
-    assert.ok(dealt(h3, u3, (c) => c.dmg.isAttack).length > 0, 'keeps attacking the enemy');
+    assert.equal(u3.skill.activations, 1, 'cast in her attack state with nobody injured');
+    assert.equal(started(h3, u3)[0].reason, 'DEFAULT');
     done(h3);
   }
 });

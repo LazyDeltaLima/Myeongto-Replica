@@ -325,9 +325,12 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
 
   // 丰川祥子 talents (namu 4.6 + PRTS 备注, 2026-10-05): 持续攻击 with no enemy, notes, ASPD aura incl. herself, LOR-Y
   describe('丰川祥子 talents', () => {
-    const solo = (form, sk, { flat, enemies = [], kits, secs = 6 } = {}) => {
+    // `hold`: no automatic cast (her 持续攻击 keeps her in her attack state, so a full bar is cast with no enemy — docs/rules/sim.md
+    // 「스킬 범위 발동」): the tests of the empty attacks themselves
+    const solo = (form, sk, { flat, enemies = [], kits, secs = 6, hold = false } = {}) => {
       const h = makeBattle({ seed: 5, timeLimit: Math.max(60, secs + 10), captureNoisy: true, flat, kits, enemies,
-        units: [op('oblvns', { ...form, sk, row: 10, col: 4 })] });
+        units: [op('oblvns', { ...form, sk, row: 10, col: 4 })],
+        setup(b) { if (hold) b.on('deploy', (c) => { if (c.unit.skill) c.unit.skill.blockTicks = Infinity; }); } });
       h.run(secs);
       return h;
     };
@@ -335,7 +338,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
 
     test('持续攻击: attacks with no enemy in range — attack SP, notes stack; ASPD aura on herself (data value)', () => {
       for (const form of [{ tier: 5, elite: false }, { tier: 6, elite: true }]) {
-        const h = solo(form, 1);
+        const h = solo(form, 1, { hold: true });
         const u = h.unit(1);
         const at = JSON.stringify(form);
         assert.equal(h.b.errors.length, 0);
@@ -418,7 +421,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     });
 
     test('notes: untargeted notes fly on past her range and go `delay` s after leaving it; the count is the live notes', () => {
-      const h = solo({}, 0, { secs: 12 });
+      const h = solo({}, 0, { secs: 12, hold: true });
       const u = h.unit(1);
       assert.equal(h.b.errors.length, 0);
       const notes = noteEvents(h);
@@ -524,6 +527,9 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
         if (k === 'oblvnsNote' && p.e === 'born' && p.id === u.id && p.m === 's1') out.push({ t: h.b.time, i: p.i ?? 0, target: p.t ?? null });
         return fx0(k, p);
       };
+      // (her 持续攻击 keeps her in her attack state, so a full bar casts S1 with no enemy — RangedAlways: hold it until one is in range)
+      assert.ok(h.runUntil(() => { u.skill.sp = 0; u.skill.charges = 0; return h.b.enemiesInKeys(u.rangeKeys, u, { canHitFly: true }).length > 0; }, 30), 'an enemy in range');
+      u.skill.sp = u.skill.spCost;
       h.run(16);
       assert.equal(h.b.errors.length, 0);
       const cast = u.skill.cast;

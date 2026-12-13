@@ -541,17 +541,15 @@ export default {
         } },
       ],
       install(battle, unit) {
-        // PRTS 卫戍协议/帮助: special targeting also supplies the DEFAULT attack opportunity (#440).
-        // Query live owned blockers for both paths; S2's links still use its own effect range, S3 keeps its DEFAULT box.
+        // PRTS 卫戍协议/帮助: special targeting also supplies the DEFAULT attack opportunity (#440) — S1 / S2 (no rangeId) cast
+        // as she attacks those enemies (her attack state, skills.js _autoDefault); S2's links still use its own effect range,
+        // S3 keeps its DEFAULT box.
         const blockedKeys = () => {
           if (!up(unit)) return [];
           const keys = [];
           for (const s of skelsUp(unit)) for (const e of s.blocking) if (e.alive && e.blockedBy === s) keys.push(tileKey(Math.round(e.y), Math.round(e.x)));
           return [...new Set(keys)].sort((a, b) => a - b);
         };
-        if (unit.skill?.id === S1 || unit.skill?.id === S2) {
-          unit.skill.addTriggerRange(() => [{ keys: blockedKeys(), profile: unit.profile }]);
-        }
         // trait: the enemies her summons block are her targets too
         battle.on('tick', () => {
           if (!up(unit)) return;

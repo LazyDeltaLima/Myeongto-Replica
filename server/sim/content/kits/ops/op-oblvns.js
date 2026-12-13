@@ -44,7 +44,7 @@
 import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
-import { attackTiming, laterSpell } from '../../../ai.js';
+import { attackTiming, laterSpell, kitAttackState } from '../../../ai.js';
 import { talentBb, alliesInGridOf, installAura } from '../shared/tier1.js';
 import { hypot, atan2, sin, cos } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, KitDef } from '../shared/tier1.js' */
@@ -415,6 +415,8 @@ function sakiko(bb, chess, def) {
           const fr = unit.tileR + dr, fc = unit.tileC + dc;
           if (!battle.grid.inRect(fr, fc) || battle.grid.tile(fr, fc).pass === 'NONE') return;   // PRTS: no note to play
           unit.atkCd = unit.s.interval;
+          // (her attack trigger's AlwaysTrigger: she is in her attack state, as for a swing — S1 / S2's automatic cast)
+          kitAttackState(battle, unit, attackTiming(unit).action);
           // the skill-applied profile (ai.js effectiveProfile — S3's atk_scale / hits / phys are a skill override; review
           // 2026-10-06: unit.profile is the base one, so S3 blank notes were 1 hit at 1.0 × ATK)
           const prof = battle.effectiveProfile(unit);

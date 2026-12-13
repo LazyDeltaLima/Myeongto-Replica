@@ -287,14 +287,16 @@ test('setExtraRange: extra tiles join the range across every rebuild (skill, rel
 // ---------------------------------------------------------------------------------------------------------------
 // 7) content trigger ranges
 
-test('addTriggerRange: an enemy in a content trigger range fires DEFAULT (attackers and non-attackers), not heal skills; unregister', () => {
+// (an AUTO skill's DEFAULT: a MANUAL one without a rangeId reads its unit's attack state instead — docs/rules/sim.md
+// 「스킬 범위 발동」, test/sim/auto-attack-state.test.js — so a content range counts there only through the attacks it opens)
+test('addTriggerRange: an enemy in a content trigger range fires an AUTO DEFAULT (attackers and non-attackers), not heal skills; unregister', () => {
   const far = [K(10, 9)];
   const h = makeBattle({
     defs: {
       chess: {
-        t_sn: sniper({ spCost: 1, initSp: 1 }),
-        t_bd: chessRec({ id: 't_bd', profession: 'SUPPORT', subProfessionId: 'bard', rangeGrid: [[0, 0]], skill: { spCost: 1, initSp: 1, duration: 2 } }),
-        t_md: chessRec({ id: 't_md', profession: 'MEDIC', subProfessionId: 'physician', rangeGrid: [[0, 0]], skill: { spCost: 1, initSp: 1, duration: 2 } }),
+        t_sn: sniper({ spCost: 1, initSp: 1, skillType: 'AUTO' }),
+        t_bd: chessRec({ id: 't_bd', profession: 'SUPPORT', subProfessionId: 'bard', rangeGrid: [[0, 0]], skill: { spCost: 1, initSp: 1, duration: 2, skillType: 'AUTO' } }),
+        t_md: chessRec({ id: 't_md', profession: 'MEDIC', subProfessionId: 'physician', rangeGrid: [[0, 0]], skill: { spCost: 1, initSp: 1, duration: 2, skillType: 'AUTO' } }),
         t_gd: guard(),
       },
       enemies: { enemy_dummy: dummy() },

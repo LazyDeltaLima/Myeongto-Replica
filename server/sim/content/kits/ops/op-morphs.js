@@ -377,14 +377,13 @@ export default {
       ],
       install(battle, unit) {
         const st = stateOf(unit);
-        // the enemies her 卡尔顿 block are her targets too (and S1 / S2's DEFAULT opportunity)
+        // the enemies her 卡尔顿 block are her targets too (S1 / S2 then cast as she attacks them: her attack state, skills.js _autoDefault)
         const blockedKeys = () => {
           if (!up(unit)) return [];
           const keys = [];
           for (const s of ghostsUp(unit)) for (const e of s.blocking) if (e.alive && e.blockedBy === s) keys.push(tileKey(Math.round(e.y), Math.round(e.x)));
           return [...new Set(keys)].sort((a, b) => a - b);
         };
-        if (unit.skill?.id === S1 || unit.skill?.id === S2) unit.skill.addTriggerRange(() => [{ keys: blockedKeys(), profile: unit.profile }]);
         battle.on('tick', () => {
           if (!up(unit)) return;
           const uniq = blockedKeys();

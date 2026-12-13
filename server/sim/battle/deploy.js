@@ -112,6 +112,7 @@ export class BattleDeploy {
     u.atkCombat = false;
     u.atkSub = false;
     u.atkMode = undefined;   // (its attack mode is taken as it is on its first tick)
+    u.atkSpell = 0;     // a new character is in no attack state (skills.js _autoDefault)
     u.swing = null;     // a new deployment swings anew (ai.js updateAlly)
     u.castLeft = 0;
     u.faceTgt = null;   // and faces its deploy direction (the view does the same on 'deploy')

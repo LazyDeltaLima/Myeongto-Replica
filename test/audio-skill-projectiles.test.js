@@ -481,6 +481,8 @@ describe('丰川祥子 note births', () => {
     s.run(1, s.cast);
     const from = s.ticks.length;
     s.clear();
+    // (no second cast back to piano: her 持续攻击 keeps her in her attack state, where a full bar is cast — docs/rules/sim.md 「스킬 범위 발동」)
+    s.u.skill.blockTicks = Infinity;
     s.run(4);
     const blank = s.ticks.slice(from).filter((x) => x.born.some((n) => n.b === 1));
     assert.ok(blank.length >= 2 && blank.every((x) => x.born.every((n) => n.m === 'organ')), `organ 持续攻击 notes: ${blank.length}`);

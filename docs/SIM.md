@@ -1037,8 +1037,9 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   until then SKILL_RANGE for an own 技能范围 and ACTIVE_RANGE for a larger running range, docs/rules/sim.md 「스킬 범위 발동」);
   AUTO skills take no row — they keep their own rule, DEFAULT or a kit override): `DEFAULT` — the basic strategy; for a
   MANUAL skill (the automatic operations below) a selectable enemy, ground or air, in its rangeId box (no 攻击距离 added; a
-  heal skill counts enemies there too), or without one the unit attacking (an attack target in its initial range or an
-  enemy it blocks: `isInAttackState || isInCombatState`); for an AUTO skill: ready
+  heal skill counts enemies there too), or without one the unit in its attack or combat state (`isInAttackState ||
+  isInCombatState`: ai.js `atkSpell`, from a swing's start until a ready attack finds no target — not born, not in IDLE
+  waiting for its cooldown); for an AUTO skill: ready
   **and** about to attack/heal **and** an enemy (heal skills: an injured ally) inside the **initial** range
   (`unit.baseRangeKeys`: its own grid + its permanent rangeExtend — "攻击范围扩大" modules/talents as persist never-expiring
   `rangeExtend` buffs; no skill range, no temporary extend, no extra keys) or blocked by the melee unit — or, checked
