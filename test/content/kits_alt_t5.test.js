@@ -404,6 +404,59 @@ test('乌尔比安 S1 必须促成的接触: the anchor flies to the farthest en
   }
 });
 
+const ULPIA_S1_RULE = 'docs/rules/sim.md 「끌어당김은 시간에 걸친다」 날아가는 작살·닻';
+
+test('乌尔比安 S1: the caught enemies are chosen as the cast starts — the target fallen before the throw, the anchor still catches the other where it stood', () => {
+  for (const id of pair('05')) {
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+      units: [entry(id, 'skchr_ulpia_1', { row: 10, col: 3 })],
+      enemies: [{ key: 'enemy_dummy', pos: [10, 4] }, { key: 'enemy_dummy', pos: [10, 6] }, { key: 'enemy_dummy', pos: [10, 5.3] }],
+    });
+    const u = sel(h, id, 'skchr_ulpia_1');
+    const [front, far, side] = h.b.enemies;
+    h.step();
+    cast(h, u);
+    assert.deepEqual(u.mem.ulpiaNet.foes.map((e) => e.id).sort(), [far.id, side.id].sort(), 'caught as the cast starts');
+    h.b.kill(far, null);
+    // a third enemy within 0.8 of the fallen target after the cast began is not caught: nobody is chosen again
+    const late = h.spawn('enemy_dummy', { pos: [10, 5.8] });
+    h.run(u.skill.castTiming().strike + 0.4);
+    const pulled = tagged(h, u, 'anchorPull');
+    assert.deepEqual(pulled.map((c) => c.target.id), [side.id], `the other caught enemy still gets its anchor (AbilityStandard.DoCastOnTargets: each one alive; ${ULPIA_S1_RULE})`);
+    assert.equal(tagged(h, u, 'anchorPull', late).length, 0, `chosen once, as the cast starts (_selectTargetTiming 0; ${ULPIA_S1_RULE})`);
+    const anchor = h.eventsOf('fx').filter((e) => e[1] === 'anchor').at(-1);
+    assert.ok(anchor && anchor[2] === 6 && anchor[3] === 10, `it flies to where the fallen target stood (${JSON.stringify(anchor)})`);
+    h.run(1.3);
+    assert.ok(side.x < 5.3 - 0.3, `dragged towards him (${side.x})`);
+    assert.equal(front.x, 4);
+    done(h);
+  }
+});
+
+test('乌尔比安 S1: the enemies he blocks are caught first, wherever they stand around the target', () => {
+  for (const id of pair('05')) {
+    const h = run({
+      defs: { enemies: { enemy_dummy: dummy('enemy_dummy') } },
+      units: [entry(id, 'skchr_ulpia_1', { row: 10, col: 3 })],
+      enemies: [{ key: 'enemy_dummy', pos: [10.5, 3.2] }, { key: 'enemy_dummy', pos: [9.5, 3.2] }, { key: 'enemy_dummy', pos: [10.5, 3.8] }],
+    });
+    const u = sel(h, id, 'skchr_ulpia_1');
+    const bb = bbOf(u);
+    const [a, b, c] = h.b.enemies;
+    // he blocks a and b (1 tile apart: outside the anchor's 0.8 of each other); c stands 0.6 from a, beyond his block reach
+    h.step();
+    assert.deepEqual(u.blocking.map((e) => e.id).sort(), [a.id, b.id].sort(), 'he blocks a and b');
+    assert.equal(c.blockedBy, null);
+    cast(h, u);
+    assert.equal(bb.max_target, 2);
+    assert.deepEqual(u.mem.ulpiaNet.foes.map((e) => e.id).sort(), [a.id, b.id].sort(), `BlockedOrAdvancedSelector: the blocked ones first, then the circle (${ULPIA_S1_RULE})`);
+    h.run(u.skill.castTiming().strike + 0.3);
+    assert.deepEqual(tagged(h, u, 'anchorPull').map((x) => x.target.id).sort(), [a.id, b.id].sort(), 'both anchored');
+    done(h);
+  }
+});
+
 test('乌尔比安 S2 必须维系的界限: never ends; ATK +, max HP +, block +1; T1 heals ×talent_scale', () => {
   for (const id of pair('05')) {
     const h = run({

@@ -2448,6 +2448,10 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **날아가는 작살·닻**(2026-12-11, 공식 클라에서 확인): 클리프하트 S2·울피아누스 S1은 초속 10칸으로 총구에서 날아가 닿을 때 피해, 다음 틱부터 당긴다(전: 쏜 순간). 쏜 오퍼레이터가 쓰러지면 없어진다.
   - 클리프하트 S2의 **기절은 작살이 멈출 때**(`_extraBuffsInTheEnd`; 전: 피해와 함께) — 그래서 근접 부유 적은 끌리지 않고(失衡면역이라 바로 멈춤) 기절만 한다. 대상은 먼 순서(`DIST_TO_SOURCE_DES`).
   - 울피아누스 S1은 스킬의 대상(막고 있는 적, 없으면 스킬 범위의 가장 먼 지상 적)이 **시전 시작 때 서 있던 자리**로 날고(`NetCatcherMovement` → `firstPullBackDestination`), 잡는 적도 시전 시작 때 정한다: 그 적과 둘레 반경 0.8(선택자 원; 전: 1.5) 안의 먼 순서로 `max_target`.
+    잡는 적 고르기(2026-12-13, 공식 클라에서 확인: `RangedAttack` `_selectTargetTiming` 0·`_alwaysIncludeTarget`, `BlockedOrAdvancedSelector.DoFindTargets`·`ValidateTarget`, `AbilityStandard.UpdateTargets`·`DoCastOnTargets`, `NetCatcherProjectile.OnInit`):
+    그가 막고 있는 적이 자리와 상관없이 먼저(전: 원 안의 적만), 남는 자리를 원 안의 적이 그에게서 먼 순서로 채우고(한 적은 한 번), 스킬의 대상이 빠졌으면 마지막 자리가 그 적으로 바뀐다. 다시 고르지 않는다 —
+    던지기(`Skill_1_Begin`의 `OnAttack`) 전에 스킬의 대상이 쓰러져도 다른 적에게 새로 던지지 않고, 이미 잡힌 적 가운데 살아 있는 적마다 닻이 그대로 대상이 서 있던 자리로 날아간다(전: 대상이 쓰러지면 닻이 하나도 안 나감). 모두 쓰러졌으면 닻은 없다(`_emitToInputPosWhenTargetIsInvalid` 꺼짐).
+    대상이 이미 풀로 돌아가 버렸으면 공식은 닻의 목적지를 정하지 않고 오류만 남기는데(`_allowInputTargetDead` 꺼짐), 시전 시작에서 던지기까지는 짧아 닿지 않는 갈래로 본다(추론). 재발 방지: `test/content/kits_alt_t5.test.js` 「乌尔比安 S1: the caught enemies are chosen as the cast starts …」·「… the enemies he blocks are caught first …」.
   - 성원 S2의 연결은 다음 단계에 닿는다(속도 1000). 연결 대상은 위협도 순(`HATRED_DES`; 전: 가까운 순).
 - 벽에 닿으면 벽 쪽 속도만 없어지고 나머지로 미끄러진다 [추정·엔진: 충돌체].
 - 화면은 적이 스냅샷을 따라 움직이고 얼굴은 그대로(`haul` fx). [화면 미확인]

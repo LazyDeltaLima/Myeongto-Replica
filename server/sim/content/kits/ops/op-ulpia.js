@@ -116,7 +116,8 @@ export default {
   // T1 本性的坚守: heal 100 (160 below 50 %) on every hit taken. T2 血脉的哺养: per kill +120 max HP / +30 ATK (×9),
   // other Abyssal Hunters +50 %. Modules (elite): CRU-X healing received ×1.2; CRU-Y damage to a blocked enemy ×1.1.
   // S1 必须促成的接触 (instant): the anchor flies to the skill's target (an enemy he blocks, else the farthest of the skill range)
-  // and, as it reaches, hits up to max_target enemies around it (NET_REACH) for atk_scale × ATK phys each and drags them in front
+  // and, as it reaches, hits up to max_target enemies — those he blocks, then those around it (NET_REACH), chosen as the cast
+  // starts — for atk_scale × ATK phys each and drags them in front
   // of him (中等力度); ground enemies only (the selectors' `_targetMotion` WALK). S3's anchor blast has no such note: it hits
   // air units too [ASSUMED].
   // S2 必须维系的界限 (toggle, 持续时间无限): T1 ×talent_scale, block +1, max HP +, ATK +.
@@ -134,20 +135,30 @@ export default {
         skchr_ulpia_1: () => ({
           kind: instantKind(chess, def),
           // the skill casts its ability at its trigger's target (skills.js trigTarget: an enemy he blocks, else the farthest ground
-          // enemy of the skill range), and the ability picks who it catches as it starts (`_selectTargetTiming` 0): that one, then
-          // the farthest from him within NET_REACH of it. The anchors leave at the OnAttack frame of Skill_1_Begin, one for each
+          // enemy of the skill range), and the ability picks who it catches as it starts (RangedAttack `_selectTargetTiming` 0, never
+          // again): its BlockedOrAdvancedSelector takes the enemies he blocks first, wherever they stand, then fills from the
+          // NET_REACH circle around that target, farthest from him first (`_postFilter` DIST_TO_SOURCE_DES), each once, up to
+          // max_target; `_alwaysIncludeTarget` puts the target in the last place when it is not among them. The anchors leave at the
+          // OnAttack frame of Skill_1_Begin, one for each of them still alive then (AbilityStandard.DoCastOnTargets) — the
+          // target fallen meanwhile, the others are still caught, and the anchors still fly to where it stood
           onStart({ battle, unit, skill }) {
             unit.mem.ulpiaNet = null;
             const main = skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null;
             if (!main) return;
-            const near = battle.foesInRadius(main.x, main.y, NET_REACH).filter((e) => e !== main && !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep)
+            const max = Math.max(1, num(bb.max_target, 2));
+            const ok = (/** @type {Unit} */ e) => e.alive && !e.isFlying && !e.s.flags.untargetable && !e.s.flags.sleep;
+            const foes = unit.blocking.filter((e) => e.blockedBy === unit && ok(e)).slice(0, max);
+            const near = battle.foesInRadius(main.x, main.y, NET_REACH).filter((e) => ok(e) && !foes.includes(e))
               .sort((a, b) => dist(b, unit) - dist(a, unit) || a.spawnSeq - b.spawnSeq);
-            unit.mem.ulpiaNet = { main, at: { x: main.x, y: main.y }, foes: [main, ...near].slice(0, Math.max(1, num(bb.max_target, 2))) };
+            for (const e of near) if (foes.length < max) foes.push(e);
+            if (!foes.includes(main)) { foes.pop(); foes.push(main); }   // (AbilityStandard.UpdateTargets: the last one goes, full or not)
+            unit.mem.ulpiaNet = { at: { x: main.x, y: main.y }, foes };
           },
           onStrike({ battle, unit }) {
             const net = unit.mem.ulpiaNet;
             unit.mem.ulpiaNet = null;
-            if (!net?.main.alive) return;
+            // none of them alive: no anchor (DoCastOnTargets finds none, and the ability has no `_emitToInputPosWhenTargetIsInvalid`)
+            if (!net || !net.foes.some((/** @type {Unit} */ e) => e.alive)) return;
             const { at } = net, force = num(bb.force, 1), seq = unit.deploySeq;
             // projectile_chr_ulpia_s1 (NetCatcherProjectile): its NetCatcherMovement flies to where the target stood as the cast began, not to its own enemy
             const { speed, ends, flight } = shotPath(unit, def?.shot?.skills?.[0], at);
