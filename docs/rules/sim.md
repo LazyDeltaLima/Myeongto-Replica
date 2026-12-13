@@ -1622,12 +1622,20 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     Default 공격이 클립 없는 능력이면 트랙에 그 모드의 `Idle`이 남아 그것이 줄의 출처다(2026-12-13): 프라마닉스 더 프레리타(`char_1046_sbell2`)가 공격 중에 S2·S3를 켜면 첫 휘두름이 `Idle` →
     `Skill_2_Attack` 믹스 `Skill_2_Begin`(0.833초)·`Skill_3_Attack_A` 믹스 `Skill_3_Begin`(0.333초)을 먼저 튼다(`attack_timing.py`가 그 `Idle`을 출처로 셈, 기록 `clip` `Idle`; 시험 「圣聆初雪」). 'swing' 8번째 칸은 그대로(이 믹스는 begin 표시 없음) — 대신 14번째 칸에 믹스가 나온 트랙의 클립 이름(`attackTiming` `from`)을 실어 화면이 그 믹스 클립을 먼저 튼다(render.md 「Spine 클립 커버리지」 I). [화면 미확인]
     **스켈레톤에 없는 믹스 클립** (2026-12-12, 공식 클라에서 확인): `TryApplyCustomMixAnimSettings`는 줄의 믹스 클립이 스켈레톤에 있는지 보지 않고 `Spine.AnimationState.SetAnimation(트랙, 이름, loop)`을 부르며,
-    그 함수는 `SkeletonData.FindAnimation`(이름이 똑같은 클립)이 없으면 트랙을 건드리기 전에 `ArgumentException`을 던진다(`PlayAnimation`도 먼저 거르지 않음). 풀에서 공격 클립으로
+    그 함수는 `SkeletonData.FindAnimation`(이름이 똑같은 클립)이 없으면 트랙을 건드리기 전에 `ArgumentException`을 던진다(`PlayAnimation`도 먼저 거르지 않음). 그 예외는
+    `SpineAnimator.PlayAnimation` 안에서 잡힌다(2026-12-13, 공식 클라에서 확인): 클립을 고르고 트는 부분(`TryApplyCustomMixAnimSettings`·`SetAnimation`)이 `Exception`을 잡는
+    try 안에 있어 오류 기록(「Failed to play animation」)만 남기고 평소처럼 돌아간다 — 믹스 클립도 그 뒤에 이을 클립도 틀지 않아 트랙은 그대로이고, 그 앞에서 바꾼 것(재생 빠르기 = 부른
+    빠르기 × 키 표의 `speed`, 키 표의 `loop`, 지금 키)은 남는다. 부른 쪽(상태의 `OnEnter`, 상태 전환)은 끝까지 돈다(상태 전환 `StateMachine`도 `OnExit`·`OnEnter`·상태 바뀜
+    알림을 `Exception`을 잡는 try로 감싸 오류만 적는 그물이 하나 더 있다). 풀에서 공격 클립으로
     가는 그런 줄은 리(`char_322_lmlee`) 기본 스킨의 것뿐이다 — S3 모드의 `Skill_3_Idle`·`Skill_3_Loop` → Default의 `Idle`·`Attack` 넷이 `Skill_End`를 적는데 스켈레톤(EN·CN, 앞·뒤)에는 `Skill_3_End`만 있다.
     이 줄은 S3 모드에서 Default로 돌아갈 때만 닿는데, S3는 지속 무한(표 `duration` −1, 탄약·끄기 없음)이라 리가 필드에 있는 동안 끝나지 않고 모드 버프 `lmlee_s_3[switch]`(수명 INFINITY,
     스킬과 함께 끝남)도 남는다 — 전투에서 닿지 않으므로 빼도 공식과 같다(로고스 `char_4133_logos` S1의 `Skill_1_End` 줄도 같은 까닭으로 닿지 않음). 르무엔(`char_4193_lemuen`) S1의
-    `Skill_Down_1_Loop` → `Idle` 줄(`Skill_Down_1_End`, 앞 모델에도 뒤 모델에도 없음)은 탄약이 다해 Default로 돌아갈 때 닿는다 — 던진 예외를 무엇이 잡고 그 뒤 상태·트랙이 어떻게 되는지는 안 읽어,
-    시뮬(Idle로 가는 줄은 타격 시각에 들지 않음)과 화면 모두 그 줄이 없는 것처럼 둔다. 생성기 멈춤: `build-data.mjs opAttackAnim`은 공격 클립으로 가는 줄의 믹스 클립이 스켈레톤에 없으면
+    `Skill_Down_1_Loop` → `Idle` 줄(`Skill_Down_1_End`, 앞 모델에도 뒤 모델에도 없음)은 탄약이 다해 Default로 돌아갈 때 닿는다: 마지막 탄의 휘두름(아래를 보면
+    `Skill_Down_1_Loop`)에서 스킬 버프 `lemuen_s_1`(`switch_mode_restart_fsm`)이 끝나 공격 상태를 다시 시작하고, 사거리에 적이 없으면 IDLE로 가 `IdleState.OnEnter`가 `Idle`을 튼다.
+    예외는 위처럼 `PlayAnimation` 안에서 잡혀 상태는 IDLE로 들어가고(방향 돌리기·상태 바뀜 사건까지) 다음 틱부터 평소처럼 적을 찾는다 — 시뮬에는 차이가 없다(Idle로 가는 줄은 타격
+    시각에 들지 않고, 르무엔의 공격 클립으로 가는 줄은 `Idle`·`Skill_Down_1_Loop` 어느 쪽에서도 없음). 트랙에는 `Skill_Down_1_Loop`가 남는다: 남은 휘두름은 Idle의 빠르기 1로 마저
+    돌고(공격 배율이 아님), 키 표의 `loop`가 0이라 끝 자세로 멈춰 다음 클립(다음 공격·스킬의 시작)까지 선다. 위를 보고 끝난 휘두름(`Skill_1_Loop`)은 `Skill_1_End` → `Idle`, 적이 남아
+    공격 상태가 이어지면 Default 공격 클립 — 화면이 이 셋을 가르는 일은 render 쪽 일이다. [화면 미확인] 생성기 멈춤: `build-data.mjs opAttackAnim`은 공격 클립으로 가는 줄의 믹스 클립이 스켈레톤에 없으면
     `UNREACHED_MIX_ROWS`(닿지 않는 까닭을 적은 목록)에 없는 한 멈춘다.
     재발 방지: `test/sim/mix-attack-begin.test.js` 「a mode switch mid-swing」.
   - **한 공격의 둘째 발부터는 그 공격과 함께 사라진다** (2026-12-12, 공식 클라에서 확인): `MultiRangedAttack`·`MultiMeleeAttack`의 발들은 능력 코루틴 하나가 `_triggerDelta` 간격으로 낸다 → 시전이 끊기면(기절 등, 缴械, 스킬
