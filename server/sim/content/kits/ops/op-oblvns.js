@@ -44,7 +44,7 @@
 import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
-import { attackTiming, laterSpell, kitAttackState } from '../../../ai.js';
+import { attackTiming, laterSpell } from '../../../ai.js';
 import { talentBb, alliesInGridOf, installAura } from '../shared/tier1.js';
 import { hypot, atan2, sin, cos } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, KitDef } from '../shared/tier1.js' */
@@ -87,6 +87,9 @@ const FEVER_NEED = 450, FEVER_TIME = 20, NOTE_SAFETY = 60;
  * after the first, unscaled (official client check 2026-12-06); the swing's own scale is the RangedMulti / Combat one's.
  */
 const FEVER_GAP = 0.2;
+/** RangedAlways' timing record (no clip, waits for an OnAttack event — none comes: the strike at the end of the attack interval; `_selectTargetTiming` 1). */
+/** @type {import('../../../simdata.js').AttackAnim} */
+const BLANK_CLIP = Object.freeze({ noClip: true, wait: true, sel: 1, dur: 0, hit: null, max: -1, pre: 0, face: 1, begin: 0, esc: 0, det: true });
 /**
  * S1 (skill prefab `skchr_oblvns_1`, an AbilitySelectableGroup; official client check 2026-12-06): `RangedMulti` (an enemy in
  * range at the cast; `_additionalTimes` 7) spaces its 8 spells `_triggerDelta` 0.1 × m_animScale, `RangedAlways` (none:
@@ -302,10 +305,59 @@ function sakiko(bb, chess, def) {
     if (wait > 0) battle.after(wait, cast, { owner: unit });
     else cast();
   };
+  /**
+   * 持续攻击 (talent 1; namu 4.6, PRTS 备注) — RangedAlways, the second child of every mode's attack group (charpack
+   * `Body/Attack`, an AbilitySelectableGroup whose trigger is an OR of the enemy selector and an `AlwaysTrigger`; official
+   * client): when her attack finds no target (and she blocks nobody) it takes the turn in that same check (ai.js noTargetTurn
+   * → startTurn), so she stays in her attack state (S1 / S2's automatic cast). No note while the tile in front of her has
+   * 通行类型 无 (PRTS 备注). The ability has no `_animKey` and plays `Idle` as it starts (its PlayAnim setting), so its swing
+   * is the attack interval and its `_waitForAttackEvent` waits for an OnAttack event no Idle clip of hers has: the note
+   * leaves at the end of the interval (`BLANK_CLIP`, ai.js attackTiming `noClip` — docs/rules/sim.md 「일반 공격 타이밍」). Until
+   * 2026-12-13 a tick hook after the automatic cast pass shot it at once as the attack was ready.
+   * @param {Battle} battle @param {Unit} unit
+   */
+  const blankTurn = (battle, unit) => {
+    if (unit.blocking.length) return null;
+    const [dr, dc] = dirVec(unit.dir);
+    const fr = unit.tileR + dr, fc = unit.tileC + dc;
+    if (!battle.grid.inRect(fr, fc) || battle.grid.tile(fr, fc).pass === 'NONE') return null;   // PRTS: no note to play
+    return { clip: BLANK_CLIP, strike: () => blankAttack(battle, unit) };
+  };
+  /** RangedAlways' strike: the blank note(s), attack-type SP. @param {Battle} battle @param {Unit} unit */
+  const blankAttack = (battle, unit) => {
+    // the skill-applied profile (ai.js effectiveProfile — S3's atk_scale / hits / phys are a skill override; review
+    // 2026-10-06: unit.profile is the base one, so S3 blank notes were 1 hit at 1.0 × ATK)
+    const prof = battle.effectiveProfile(unit);
+    // no target; 'RangedAlways' (the 'atk' 5th field) names the attack group's child the client casts here — it has no
+    // ability bank: an empty `k` (the 9th field), only the note's birth sounds (fx `b`)
+    battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways', null, null, null, []]);
+    // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S3: phys
+    const atk = unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
+    const type = prof.dmgType === 'arts' ? 'arts' : 'phys', hits = Math.max(1, num(prof.hits, 1));
+    /** @param {number} amount */
+    const blankHit = (amount) => (/** @type {Unit} */ t) => {
+      const dm = prof.dmgMul;
+      const cut = skillNoRangedCut && unit.skill?.active ? 1 : num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
+      for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, tags: ['note', 'blankNote'], k: [] });
+    };
+    const blankMode = modeOf(unit, true);
+    spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(atk) });
+    // S2 in Fever / S3: RangedAlways' spell 2 (FEVER_GAP / S3_GAP.blank — no clip, so unscaled)
+    const s3 = s3On(unit), gap2 = feverTwice(battle, unit) ? FEVER_GAP : s3 ? S3_GAP.blank : 0;
+    if (gap2 > 0) {
+      laterSpell(battle, unit, gap2, () => {
+        spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1)) });
+      });
+    }
+    if (s3) s3Organ(battle, unit, S3_GAP.organAfterBlank);   // S3: + 2 organ notes (_s3_mag) as its buff ends
+    const sk = unit.skill;   // attack-type SP, as for any attack that is not a skill attack (skills.js onAttackPerformed)
+    if (sk && !sk.noSkill && sk.spType === 'attack' && !(sk.active && sk.isTimed)) sk.gainSp(1, 'attack');
+  };
   /** Live notes (the 颂乐音符 count). @param {Unit} unit */
   const noteCount = (unit) => /** @type {OblvnsNote[]} */ (unit.mem.noteList || []).reduce((a, n) => a + n.w, 0);
   return {
-    trait: { hitK: [] },   // every damage of hers lands from a note, whose HIT sounds once as it arrives (fx 'oblvnsNote', noteSound)
+    // every damage of hers lands from a note, whose HIT sounds once as it arrives (fx 'oblvnsNote', noteSound)
+    trait: { hitK: [], noTargetTurn: blankTurn },
     skills: {
       // 新月的苏醒 (charges 2): 8 notes, arts, decreasing scales, fanned over the enemies of her range
       skchr_oblvns_1: {
@@ -405,46 +457,8 @@ function sakiko(bb, chess, def) {
             });
           }
         }, { owner: unit });
-        // 持续攻击 (local patch): the step's attack loop (ai.js updateAlly, before 'tick') found no target — attack anyway.
-        // The notes fly every step here (owner-bound hooks stay after she leaves: tracing notes still land).
-        battle.on('tick', () => {
-          noteStep(battle, unit, battle.dt);
-          if (!live(unit) || !unit.canAct || !unit.profile) return;
-          if (unit.blocking.length || unit.atkCd > 0 || unit.s.flags.disarm || inRange(battle, unit).length) return;
-          const [dr, dc] = dirVec(unit.dir);
-          const fr = unit.tileR + dr, fc = unit.tileC + dc;
-          if (!battle.grid.inRect(fr, fc) || battle.grid.tile(fr, fc).pass === 'NONE') return;   // PRTS: no note to play
-          unit.atkCd = unit.s.interval;
-          // (her attack trigger's AlwaysTrigger: she is in her attack state, as for a swing — S1 / S2's automatic cast)
-          kitAttackState(battle, unit, attackTiming(unit).action);
-          // the skill-applied profile (ai.js effectiveProfile — S3's atk_scale / hits / phys are a skill override; review
-          // 2026-10-06: unit.profile is the base one, so S3 blank notes were 1 hit at 1.0 × ATK)
-          const prof = battle.effectiveProfile(unit);
-          // the attack clip, no target; 'RangedAlways' (the 'atk' 5th field) names the attack group's child the client casts
-          // here — it has no ability bank: an empty `k` (the 9th field), only the note's birth sounds (fx `b`)
-          battle._ev(['atk', unit.id, null, prof.projectile || 'arrow', 'RangedAlways', null, null, null, []]);
-          // the cached ATK × attack scale of this attack; S2 organ: arts (its profile copy); S3: phys
-          const atk = unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1);
-          const type = prof.dmgType === 'arts' ? 'arts' : 'phys', hits = Math.max(1, num(prof.hits, 1));
-          /** @param {number} amount */
-          const blankHit = (amount) => (/** @type {Unit} */ t) => {
-            const dm = prof.dmgMul;
-            const cut = skillNoRangedCut && unit.skill?.active ? 1 : num(typeof dm === 'function' ? dm(battle, /** @type {ProfiledUnit} */ (unit), t) : dm, 1);
-            for (let h = 0; h < hits && t.alive; h++) battle.dealDamage(unit, t, { amount: amount * cut, type, isAttack: true, tags: ['note', 'blankNote'], k: [] });
-          };
-          const blankMode = modeOf(unit, true);
-          spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(atk) });
-          // S2 in Fever / S3: RangedAlways' spell 2 (FEVER_GAP / S3_GAP.blank — no clip, so unscaled)
-          const s3 = s3On(unit), gap2 = feverTwice(battle, unit) ? FEVER_GAP : s3 ? S3_GAP.blank : 0;
-          if (gap2 > 0) {
-            laterSpell(battle, unit, gap2, () => {
-              spawnNote(battle, unit, { mode: blankMode, w: hits, blank: true, hit: blankHit(unit.s.atk * num(prof.atkScale, 1) * num(unit.s.atkScaleMul, 1)) });
-            });
-          }
-          if (s3) s3Organ(battle, unit, S3_GAP.organAfterBlank);   // S3: + 2 organ notes (_s3_mag) as its buff ends
-          const sk = unit.skill;   // attack-type SP, as for any attack that is not a skill attack (skills.js onAttackPerformed)
-          if (sk && !sk.noSkill && sk.spType === 'attack' && !(sk.active && sk.isTimed)) sk.gainSp(1, 'attack');
-        }, { owner: unit });
+        // the notes fly every step here (owner-bound hooks stay after she leaves: tracing notes still land)
+        battle.on('tick', () => { noteStep(battle, unit, battle.dt); }, { owner: unit });
         // LOR-Y stage 2+: "技能期间远程攻击不再降低攻击力" — undo the trait's ranged cut on her attacks while a skill runs
         if (skillNoRangedCut) battle.on('hit', (c) => {
           const d = c.dmg;

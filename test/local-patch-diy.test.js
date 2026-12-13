@@ -510,7 +510,8 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       assert.ok(feverGaps.some((g) => g > 0.05 && g <= 0.2 + 1e-6), `the second note of a Fever attack (${feverGaps.slice(0, 8)})`);
       assert.ok(gaps(births.filter((n) => !n.blank && !inFever(n.t))).every((g) => g > 0.2 + 1e-6), 'one note per attack outside Fever');
       const twice = [...strikes.values()].filter((l) => l.length === 2);
-      assert.ok(twice.length > 0 && twice.every((l) => l[1] > l[0]), 'a Fever attack lands twice, its notes at different times');
+      // (each note flies its own free flight first: the second, 0.2 s later, may land in the same step as the first)
+      assert.ok(twice.length > 0 && twice.every((l) => l[1] >= l[0]) && twice.some((l) => l[1] > l[0]), 'a Fever attack lands twice, its notes at different times');
       assert.ok([...strikes.values()].every((l) => l.length <= 2));
     });
 
@@ -527,8 +528,10 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
         if (k === 'oblvnsNote' && p.e === 'born' && p.id === u.id && p.m === 's1') out.push({ t: h.b.time, i: p.i ?? 0, target: p.t ?? null });
         return fx0(k, p);
       };
-      // (her 持续攻击 keeps her in her attack state, so a full bar casts S1 with no enemy — RangedAlways: hold it until one is in range)
+      // (her 持续攻击 keeps her in her attack state from her first check — RangedAlways —, so her full bar is cast with no enemy
+      // in the first pass: hold it until one is in range and count the casts from then)
       assert.ok(h.runUntil(() => { u.skill.sp = 0; u.skill.charges = 0; return h.b.enemiesInKeys(u.rangeKeys, u, { canHitFly: true }).length > 0; }, 30), 'an enemy in range');
+      out.length = 0;
       u.skill.sp = u.skill.spCost;
       h.run(16);
       assert.equal(h.b.errors.length, 0);

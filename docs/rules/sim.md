@@ -349,10 +349,16 @@
   켜진다 — 하루카(`char_4202_haruka`) S1·S2는 거품 없는 아군만 있어도(모드 `_attackTrigger` = 적 선택기 OR `haruka_t_1` 없는 아군 선택기 — 거품 주기가 그 공격),
   토가와 사키코(`char_4182_oblvns`) S1·S2는 적이 없어도(적 선택기 OR `AlwaysTrigger` — 지속 공격 음표). 스노우헌터(`char_4211_snhunt`) S2는 적이 없으면 시전이
   거절되고 SP는 그대로다(`AbilityStandard.CastDirectly`가 대상을 못 찾음 — 키트 `castCheck`). 엔진: `ai.js`의 유닛 `atkSpell`(휘두름·`startTurn`·대체 시전이 켜고
-  `endSpell`과 BORN·Skill 상태·기절·공격 불가가 끔, 키트가 스스로 치는 공격은 `kitAttackState`)을 `skills.js _autoDefault`가 읽는다. 키트 시험 범위(`addTriggerRange`)는
+  `endSpell`과 BORN·Skill 상태·기절·공격 불가가 끔)을 `skills.js _autoDefault`가 읽는다. 키트 시험 범위(`addTriggerRange`)는
   rangeId 갈래와 SEARCH·TAKE_DAMAGE에서만 센다 — 그 범위의 적을 치는 유닛은 공격 상태라 따로 셀 일이 없다. 전에는 「초기 범위에 공격할 대상이 있음」(`_defaultCondition`)으로
-  어림잡아 BORN·IDLE에도 켜졌고 하루카·사키코는 적이 있어야 켜졌다(golden 이동은 그 커밋). 남은 차이: 사키코·하루카의 키트 공격은 엔진의 공격 판정 뒤 `tick` 훅에서
-  나가므로, 공격이 준비된 틱이 패스와 겹치면 그 패스는 상태가 꺼진 것으로 본다(다음 패스 0.2초 뒤에 켜짐). 재발 방지: `test/sim/auto-attack-state.test.js`.
+  어림잡아 BORN·IDLE에도 켜졌고 하루카·사키코는 적이 있어야 켜졌다(golden 이동은 그 커밋). 적 없이 차례를 잡는 공격 묶음의 다른 자식(하루카 `ShieldOnly`, 사키코
+  `RangedAlways`)은 엔진의 공격 판정 안에서 나간다(2026-12-13, 공식 클라에서 확인: 공격 묶음 `AbilitySelectableGroup`의 트리거가 OR이고 `_NextAttackOrExit`가 그
+  트리거로 같은 판정에서 다음 공격): 대상이 없을 때 프로필 `noTargetTurn`이 그 차례를 `ai.js startTurn`으로 시작하므로 상태가 꺼지지 않는다 — 적(사키코)·치료 대상(하루카
+  스킬 중)이 있으면 일반 공격이 먼저. 하루카 `ShieldOnly`는 모드의 공격 클립(`_animKey` Attack·Skill_Loop·Skill_2_loop·Skill_3_Loop_A, `_maxAnimScale` 1)을 휘두르고
+  그 OnAttack에 재능 능력이 거품 대상을 고르며(`_selectTargetTiming` 1, `_allowNoTarget`이라 그때 없으면 쿨다운은 그대로), 사키코 `RangedAlways`는 `_animKey`가 없어
+  공격 간격 끝에 음표를 쏜다(아래 「일반 공격 타이밍」 클립을 틀지 않는 능력 — 그 능력이 시작에 `Idle`을 틀고 사키코의 Idle 클립에는 OnAttack이 없음). 그 전엔 두 키트가
+  자동 시전 패스 뒤 `tick` 훅에서 공격이 준비된 순간 곧바로 거품·음표를 내고 상태를 켜(`kitAttackState`), 준비된 틱이 패스와 겹치면 그 패스는 상태가 꺼진 것으로 봤다.
+  재발 방지: `test/sim/auto-attack-state.test.js`.
 - TAKE_DAMAGE(12): 배치 때 버프 `autochess_trigger_skill[on_take_damage]`(`_OnUnitBorn`, 형 12일 때 `AddBuffById`)가 피격 순간 스킬을 켠다
   → 엔진 `onDamaged`가 그 자리에서 시전(패스를 기다리지 않음). 그리고 클라 패스는 12를 SEARCH(2)와 같은
   갈래(`_DoDefaultCheck` + `_TrySearchTarget`)로 보낸다. `_TrySearchTarget`은 스킬이 아니라 캐릭터의 **공격 트리거**를 묻는다:

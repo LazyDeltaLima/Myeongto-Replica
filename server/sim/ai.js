@@ -237,12 +237,18 @@ function tickAlly(b, u, dt) {
   const turn = prof.attackTurn ? prof.attackTurn(b, /** @type {ProfiledUnit} */ (u)) : null;
   if (turn) { startTurn(b, u, turn); return; }
   // (a 秘术师's `canAttack` is its own target rule: false = no valid target — 深靛's bound enemies, 维伊's marked ones)
-  if (prof.canAttack && !prof.canAttack(b, /** @type {ProfiledUnit} */ (u))) { endSpell(b, u); faceIdle(b, u); if (prof.storeEnergy) { u.trait.hadTarget = false; storeEnergy(b, u, prof); } return; }
+  if (prof.canAttack && !prof.canAttack(b, /** @type {ProfiledUnit} */ (u))) { endSpell(b, u); faceIdle(b, u); if (prof.storeEnergy) storeEnergy(b, u, prof); return; }
   // (a heal of the ally rule — 塞雷娅 S1 急救, trigger.allies — cast by its tick (skills.js) makes this attack its heal: the
   // profile above is the skill's, with or without an enemy; upstream e86c7c83, GitHub #406)
   let targets = acquireTargets(b, u, prof);
-  if (!targets.length) { endSpell(b, u); faceIdle(b, u); u.trait.hadTarget = false; storeEnergy(b, u, prof); return; }
-  u.trait.hadTarget = true;
+  if (!targets.length) {
+    // an attack group whose next child's trigger finds something else than the attack's (the client's
+    // `AttackState._NextAttackOrExit` asks the mode's attack trigger, an OR of the children's): that child takes the turn in
+    // this same check, so the unit stays in its attack state — 遥's ShieldOnly, 丰川祥子's RangedAlways (noTargetTurn)
+    const idle = prof.noTargetTurn ? prof.noTargetTurn(b, /** @type {ProfiledUnit} */ (u)) : null;
+    if (idle) { startTurn(b, u, idle); return; }
+    endSpell(b, u); faceIdle(b, u); storeEnergy(b, u, prof); return;
+  }
   if (sk && sk.onAboutToAttack()) {
     if (sk.replacing) { startReplacement(b, u, sk); return; }
     if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || sk._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }   // a 'state' cast: no attack until its skill ability ends
@@ -951,21 +957,6 @@ function endSpell(b, u) {
   u.atkSpell = 0;
   // IDLE plays its Idle clip: after the skin's mix clip back from the attack clip (`mixEnd`, played at speed 1), when it has one
   u.atkIdleAt = b.time + (attackClipOf(u)?.mixEnd ?? 0);
-}
-
-/**
- * A kit plays an attack of the unit's attack group itself, outside updateAlly's swing, as the engine's attack check found no
- * target of its own (丰川祥子's 持续攻击 note — her mode's attack trigger an OR of the enemy selector and an `AlwaysTrigger`;
- * 遥's bubble that takes the attack — an OR of the enemy selector and the ally-without-bubble selector): the attack state
- * finds its target in it, so the unit enters or stays in that state (`AttackState`) like a swing — the automatic
- * operations' DEFAULT skill without a range reads it (skills.js _autoDefault) — until the check after it finds nothing
- * (endSpell: `action` s from now and the attack ability's `_escapeTime`).
- * @param {Battle} b @param {Unit} u @param {number} action the attack's length, s
- */
-export function kitAttackState(b, u, action) {
-  u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
-  u.atkIdleAt = null;
-  u.atkSpellExit = Math.max(u.atkSpellExit ?? 0, b.time + action + (attackClipOf(u)?.esc ?? 0));
 }
 
 /**

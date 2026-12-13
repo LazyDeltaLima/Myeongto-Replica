@@ -21,7 +21,6 @@ export const SILENT_SKILLS = {
   // 伊芙利特 (自选, 2026-11-29; 澄闪 S3 sounds its drones since the same day)
   'char_134_ifrit S1': `silent none: 伊芙利特 S1 — ${NO_BANK}`,
   'char_134_ifrit S3': `silent none: 伊芙利特 S3 — ${NO_BANK}; 灼地's ticks are a skill buff's damage`,
-  'char_4182_oblvns S2': 'other none: 丰川祥子 S2 — its one hit in the window is the _r shot; the _p bank is the slow shot, not reached here',
   'char_4065_judge S2': 'other none: 斥罪 S2 — it makes no attack, so its mode\'s p_imp_gavel_n is not cast; each pulse sounds judge_s_2[audio] (p_imp_gavel_h)',
   'char_4037_demetr S3': 'other none: 贝洛内 S3 — the attacks run its teleport sub-mode\'s s1 / s2 banks; the base mode\'s _n is not reached here',
   // 规程's backup operators, on 规程's data (test/helpers/audio-sweep.js sweepCases)

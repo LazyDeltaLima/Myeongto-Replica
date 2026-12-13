@@ -2,8 +2,9 @@
 // `AutoChessBattleTrigger._DefaultTriggerSkill` casts a skill with no rangeId while its unit is in its attack or combat
 // state (`Character.isInAttackState || isInCombatState`) — not while it is born, not in IDLE waiting for its cooldown,
 // still after the target is gone until the next ready attack, and with whatever its attack trigger finds (遥's ally without
-// a bubble, 丰川祥子's AlwaysTrigger). Engine: skills.js `_autoDefault` reads ai.js `atkSpell` (kitAttackState for a kit's
-// own attack). Until this the engine read "a target in range", which cast in the born second and in IDLE.
+// a bubble, 丰川祥子's AlwaysTrigger). Engine: skills.js `_autoDefault` reads ai.js `atkSpell` (a profile's noTargetTurn for
+// the attack group's child that takes the turn without a target). Until this the engine read "a target in range", which
+// cast in the born second and in IDLE.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
@@ -101,6 +102,53 @@ test('丰川祥子 S1 is cast with no enemy on the field (her attack trigger\'s 
   u.skill.sp = u.skill.spCost;
   h.run(5);
   assert.ok(casts.length > 0, `S1 cast with no enemy: her 持续攻击 is her attack state (${RULE})`);
+});
+
+/**
+ * Every automatic pass over `secs` s of a battle with no enemy, from the first that finds the unit in its attack state: whether it saw it in that
+ * state. @param {ReturnType<typeof makeBattle>} h @param {import('../../server/sim/units.js').Unit} u @param {number} secs
+ */
+function passStates(h, u, secs) {
+  const seen = [];
+  const pass = h.b._autoTriggerPass.bind(h.b);
+  h.b._autoTriggerPass = () => { if (u.atkSpell || seen.length) seen.push(!!u.atkSpell); return pass(); };
+  h.run(secs);
+  return seen;
+}
+
+for (const [name, charId, others] of [['遥', 'char_4202_haruka', 4], ['丰川祥子', 'char_4182_oblvns', 0]]) {
+  test(`${name}: the child that takes her attack's turn without an enemy does so in the attack check, so no automatic pass finds her out of her attack state`, () => {
+    // (遥: four allies to bubble, one per attack interval; 丰川祥子: her RangedAlways note every interval)
+    const units = [{ diy: { slot: 6, charId, skillIndex: 0 }, row: 10, col: 4 }];
+    for (let i = 0; i < others; i++) units.push({ chessId: 'chess_char_1_12_a', row: 9 + (i % 2) * 2, col: 3 + i });
+    const h = makeBattle({ units, content: 'full', autoFinish: false, timeLimit: 60 });
+    h.step();
+    const u = h.allies().find((a) => a.def.charId === charId);
+    assert.ok(u, `${name} fielded`);
+    u.skill.blockTicks = Infinity;   // (no cast: her state only)
+    const seen = passStates(h, u, 6);
+    assert.ok(seen.length >= 25, `passes counted (${seen.length})`);
+    assert.ok(seen.every(Boolean), `every pass in her attack state: the turn starts in the check that found no enemy, before the pass (ai.js noTargetTurn; ${RULE}) — ${seen.map(Number).join('')}`);
+  });
+}
+
+test('丰川祥子\'s RangedAlways plays no clip: its note leaves at the end of the attack interval (no OnAttack event in her Idle)', () => {
+  const h = makeBattle({ units: [{ diy: { slot: 6, charId: 'char_4182_oblvns', skillIndex: 0 }, row: 10, col: 4 }], content: 'full', autoFinish: false, timeLimit: 60 });
+  h.step();
+  const u = h.allies()[0];
+  u.skill.blockTicks = Infinity;
+  const born = [];
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (k, p) => { if (k === 'oblvnsNote' && p.e === 'born' && p.b) born.push(h.b.time); return fx0(k, p); };
+  h.run(1);
+  u.atkCd = 0; u.castLeft = 0; u.swing = null;
+  born.length = 0;
+  h.step();
+  const t0 = h.b.time;
+  assert.ok(u.swing?.turn, 'a RangedAlways turn started');
+  h.run(u.s.interval + 0.1);
+  assert.equal(born.length, 1, 'one blank note');
+  assert.ok(Math.abs(born[0] - (t0 - h.b.dt) - u.s.interval) <= h.b.dt + 1e-9, `at the interval's end (${born[0] - t0 + h.b.dt} vs ${u.s.interval}; docs/rules/sim.md 「일반 공격 타이밍」 클립을 틀지 않는 능력)`);
 });
 
 test('real match: a DEFAULT skill without a range waits in IDLE for the cooldown, an enemy in range or not', () => {

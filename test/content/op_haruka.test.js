@@ -49,10 +49,12 @@ function done(h) {
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 const ally = (uid, row, col) => ({ uid, chessId: 'test_plain_a', row, col });
-/** Clear every bubble and make her next attack (or bubble) come at once — the battle start already gave one. */
+/** Clear every bubble and make her next attack (or bubble swing) start at once — the battle start already gave one. */
 function fresh(h, u) {
   for (const x of h.b.allyUnits) h.b.removeBuff(x, BUBBLE);
   u.atkCd = 0;
+  u.castLeft = 0;
+  u.swing = null;
 }
 const bubbled = (h) => h.b.allyUnits.filter((a) => a.findBuff(BUBBLE)).map((a) => a.uid).sort();
 const heals = (h, u, from = 0) => h.hooksOf('heal').slice(from).filter((x) => x.source === u && !x.opts?.regen);
@@ -113,8 +115,11 @@ test('T1 浮光泡影: with each attack a bubble goes to the ally of her range w
   const [a, b, out] = [h.unit(2), h.unit(3), h.unit(4)];
   a.hp = 1000; b.hp = 1200; out.hp = 100;
   fresh(h, u);
-  // no enemy: ShieldOnly at once (a, 50 %), then one interval later b (60 %), then herself (full)
-  h.run(0.05);
+  // no enemy: ShieldOnly takes the attack's turn — a swing of her Attack clip (1.6 s at ×1), the bubble on its OnAttack
+  // frame 0.5 s in (a, 50 %), then one interval later b (60 %), then herself (full)
+  h.run(0.45);
+  assert.deepEqual(bubbled(h), [], 'nothing before the swing\'s OnAttack frame');
+  h.run(0.1);
   assert.deepEqual(bubbled(h), [2]);
   h.run(1.6);
   assert.deepEqual(bubbled(h), [2, 3]);
@@ -150,7 +155,7 @@ test('T1 / T2: an enemy hit that lowers the holder\'s HP breaks its bubble 0.5 s
     const a = h.unit(2);
     a.hp = 1000;
     fresh(h, u);
-    h.run(0.05);
+    h.run(0.55);   // (the bubble swing's OnAttack frame, 0.5 s in)
     const b = a.findBuff(BUBBLE);
     assert.ok(b, 'bubbled');
     const atk0 = u.s.atk;
@@ -283,7 +288,7 @@ test('S3 夏末游鳞 (DEFAULT, its y-8 box): cast with an enemy on its y-8 outs
       [40, elite ? 0.4 : 0.25, elite ? -0.6 : -0.4, elite ? 1.7 : 1.4, elite ? 4 : 3, elite ? 0.7 : 0.6, 1]);
     const { h, u } = field({ tier, elite, skill: 2, others: [ally(2, 11, 6), ally(3, 9, 6)] });
     const a = h.unit(2);
-    h.run(0.1);
+    h.run(0.6);   // (the first bubble swing's OnAttack frame, 0.5 s in)
     assert.ok(a.findBuff(BUBBLE) || h.unit(3).findBuff(BUBBLE) || u.findBuff(BUBBLE), 'bubbles before');
     const holder = [a, h.unit(3), u].find((x) => x.findBuff(BUBBLE));
     u.skill.gainSp(999);
@@ -331,7 +336,7 @@ test('outside S3 a bubble levitates nobody; a bubble outlasts her leaving and st
   const a = h.unit(2);
   a.hp = 1000;
   fresh(h, u);
-  h.run(0.05);
+  h.run(0.55);   // (the bubble swing's OnAttack frame, 0.5 s in)
   assert.ok(a.findBuff(BUBBLE));
   const atk = u.s.atk;
   const e = h.spawn('enemy_dummy', { pos: [11, 9] });

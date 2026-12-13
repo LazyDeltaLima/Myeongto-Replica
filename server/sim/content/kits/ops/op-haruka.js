@@ -24,7 +24,8 @@
 // - T1 浮光泡影 "每过一个攻击间隔，使范围内一名友方单位获得30%庇护的浮泡，浮泡在受到敌方伤害的短暂延迟后破碎": with each
 //   attack or heal she gives a bubble to max_target_shield allies of her current range that hold none (operators and summons,
 //   禁疗 ones too — ignoreHealFree; never a 孤立 one; herself included), the lowest HP share first; with no target to attack
-//   or heal but such an ally, the attack itself becomes the bubble (it takes the attack interval); with neither she waits.
+//   or heal but such an ally, the attack itself becomes the bubble (ShieldOnly: a swing of her attack clip, the bubble on its
+//   OnAttack frame — shieldTurn); with neither she waits.
 //   A bubble (no time limit, it outlasts her — official client: the talent ability's buff haruka_t_1 lives INFINITY, and nothing
 //   takes a buff an ability gave another unit off when its owner leaves) gives 庇护
 //   damage_resistance (phys / arts taken ×(1 − v); the client's override key damage_resistance[bonus] — not the common 庇护
@@ -52,7 +53,6 @@
 import { num, up, traitBb, talentBb, skillRec, batMod, giveSp, protectMods } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
-import { attackTiming, kitAttackState } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -182,8 +182,22 @@ export default {
       }
     }
 
+    /**
+     * ShieldOnly — the second child of every mode's attack group (charpack `Body/Attack`, an AbilitySelectableGroup whose
+     * trigger is an OR of the enemy selector and the ally-without-`haruka_t_1` selector; official client): with nothing to
+     * attack or heal (the engine's attack check found no target) but an ally of her range without a bubble, it takes the
+     * turn in that same check (ai.js noTargetTurn → startTurn), so she stays in her attack state (S1 / S2's automatic cast).
+     * It plays the mode's attack clip (`_animKey` Attack / Skill_Loop / Skill_2_loop / Skill_3_Loop_A, `_maxAnimScale` 1 —
+     * the attack record's timing) and on its OnAttack event (`_waitForAttackEvent`) triggers the talent ability, which picks
+     * the allies then (`_selectTargetTiming` 1); `_allowNoTarget`: nobody left then is no refund. Until 2026-12-13 the
+     * bubble came at once as the attack was ready, from a tick hook after the automatic cast pass.
+     * @param {Battle} battle @param {Unit} unit
+     */
+    const shieldTurn = (battle, unit) => (bubbleCands(battle, unit, unit.rangeKeySet || new Set(unit.rangeKeys || [])).length
+      ? { strike: () => { grant(battle, unit, true); } } : null);
+
     return {
-      trait: atkTargets > 1 ? { maxTargets: atkTargets } : null,
+      trait: { ...(atkTargets > 1 ? { maxTargets: atkTargets } : null), noTargetTurn: shieldTurn },
       skills: {
         [S1]: { kind: 'duration', mods: { aspd: num(b1.attack_speed) }, attack: healAttack(healTargets) },
         [S2]: {
@@ -210,14 +224,6 @@ export default {
       talents: [
         { install(battle, unit) { // 浮光泡影: a bubble with each attack / heal, or instead of one; the break
           battle.on('attack', (c) => { if (c.attacker === unit && up(unit)) grant(battle, unit); }, { owner: unit });
-          // no target to attack or heal but an ally to bubble: the attack becomes the bubble (ShieldOnly)
-          battle.on('tick', () => {
-            if (!up(unit) || !unit.canAct || unit.s.flags.disarm || unit.atkCd > 0 || unit.trait.hadTarget !== false) return;
-            if (!(grant(battle, unit, true) > 0)) return;
-            unit.atkCd = Math.max(unit.atkCd, unit.s.interval);
-            // (her attack trigger found the ally: she is in her attack state, as for a swing — S1 / S2's automatic cast)
-            kitAttackState(battle, unit, attackTiming(unit).action);
-          }, { owner: unit });
           battle.on('damaged', (c) => {
             const a = c.target, src = c.source;
             if (!a || a.side !== 'ally' || !src || src.side !== 'enemy' || !(c.amount > 0) || c.type === 'element') return;

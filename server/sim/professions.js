@@ -43,6 +43,9 @@
 //   canAttack(battle, unit) → bool             afterAttack(battle, unit, targets)
 //   attackTurn(battle, unit) → AttackTurn | null (the ability the unit's attack group casts this turn instead of its attack,
 //                             with or without an enemy: ai.js startTurn — 琳琅诗怀雅 S1's heal, S2's bomb)
+//   noTargetTurn(battle, unit) → AttackTurn | null (the child of the unit's attack group that takes the turn when the attack
+//                             finds no target, the unit staying in its attack state: ai.js startTurn — 遥's ShieldOnly bubble,
+//                             丰川祥子's RangedAlways note)
 //   skipEnemy(enemy) → bool (an enemy the unit never selects — targeting.js canTargetEnemy; 嵯峨 "不攻击重伤单位")
 //   healThrough(healer, ally) → bool (a healer that selects and heals that ally through its 禁疗 — Battle
 //                             injuredAlliesInKeys, damage.js heal; 凯尔希 on her Mon3tr)
@@ -88,6 +91,7 @@ import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
  *   afterHit?(battle: Battle, unit: ProfiledUnit, target: Unit, info: HitInfo & { dealt: number, x: number, y: number }): void,
  *   canAttack?(battle: Battle, unit: ProfiledUnit): boolean,
  *   attackTurn?(battle: Battle, unit: ProfiledUnit): import('./units.js').AttackTurn | null,
+ *   noTargetTurn?(battle: Battle, unit: ProfiledUnit): import('./units.js').AttackTurn | null,
  *   afterAttack?(battle: Battle, unit: ProfiledUnit, targets?: Unit[]): void,
  *   funnelMul?(battle: Battle, unit: ProfiledUnit, target: Unit, info?: HitInfo): number,
  *   storeEnergy?(battle: Battle, unit: ProfiledUnit): boolean,

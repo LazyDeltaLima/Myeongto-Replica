@@ -692,7 +692,7 @@ export class SkillRuntime {
    * a swing starts — or a combat state is entered — and cleared once a ready attack finds no target after the last swing
    * and its `_escapeTime`, or by the born, Skill or abnormal state), whatever is in range now: not in the born second, not
    * waiting in IDLE for the cooldown, still after the target is gone until the next ready attack, and with whatever its
-   * attack trigger finds (ai.js kitAttackState). `trigger.allies` adds the ally condition. A registered ally target counts
+   * attack trigger finds (ai.js noTargetTurn). `trigger.allies` adds the ally condition. A registered ally target counts
    * like an enemy in the box, a heal skill's too (_allyTargetIn).
    */
   _autoDefault() {
