@@ -23,7 +23,7 @@
   텍스처 29개는 이름에 `#`가 있어 `FxLibrary`가 URL 조각을 `encodeURIComponent`로 인코딩한다(서버 `serveStatic`이 되돌린다).
   클라이언트에만 있는 파일이라 공개 미러가 없다 → git 밖(`public/assets/local/fx`)에 두고 서버가 직접 보낸다.
 - `render/fxplayer.js`: Unity 파티클 부분집합 + TrailRenderer/파티클 트레일 + 클립(위치·회전·재질 값) 재생, Torappu 셰이더를 흉내 낸 셰이더 1개.
-  셰이더 속성·블렌드는 클라이언트 선언에서 확인, 램프·디졸브 해석은 처음엔 화면 보고 맞췄고 지금은 클라 셰이더대로(아래 셰이더 항목·「흐르는 텍스처」), custom data는 일부만 [추정].
+  셰이더 속성·블렌드는 클라이언트 선언에서 확인, 램프·디졸브 해석은 처음엔 화면 보고 맞췄고 지금은 클라 셰이더대로(아래 셰이더 항목·「흐르는 텍스처」), custom data도 클라 셰이더대로(아래 「사용자 정점 스트림」, 2026-12-14).
   성능(2026-10-05, WebAssembly 포팅 검토 — 비공개 조사 기록): 입자 수는 카운터로, 프레임마다 만들던 배열·객체
   제거, 곡선·그라디언트는 로드할 때 Float64Array로 평탄화(계산식과 순서는 그대로), 인스턴스 속성 8개는 interleaved 버퍼 하나(시스템당
   업로드 1번), 꼬리 버퍼는 쓴 구간만 업로드, MAX_INSTANCES로 끝난 인스턴스는 `done`. 렌더 결과는 바꾸지 않는다:
@@ -4186,8 +4186,18 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - **사용자 정점 스트림**(`m_UseCustomVertexStreams` → `ownStreams`, `m_VertexStreams` → `streams`, 공식 값 31–34 Custom1X…XYZW, 35–38 Custom2X…XYZW):
   UV 뒤의 float가 스트림 순서대로 셰이더의 custom1·custom2 자리를 채운다(`customMap`) — `[0, 1, 3, 4, 37, 38]`(47계)이면 custom1 자리에 Custom2.xyz와 .x,
   custom2 자리에 .yzw. 스트림이 꺼진 렌더러(CustomData 모듈 켜짐 51계)는 Unity 기본 스트림이라 커스텀 값이 셰이더에 안 간다 → 0. 예전엔 둘 다 custom1 →
-  custom2로 넣었다(UV 흐름·디졸브가 공식에 없게 움직임 — 新约能天使, 烛煌). 자리의 뜻(custom1.xy = UV 오프셋 …)은 위
-  셰이더 절의 것 그대로.
+  custom2로 넣었다(UV 흐름·디졸브가 공식에 없게 움직임 — 新约能天使, 烛煌).
+  - 자리의 뜻(2026-12-14, 두 클라 셰이더 `Ram/Disturb`·`Disturb/Disturb`·`ZDistort/Disturb`·`Dissolve/Dissolve(CustomData)`와 Particles-L2D 사본,
+    `Ram/VertexDisturb(CustomData)`의 `_HGCUSTOMVERTEXSTREAM_ON` 변형): custom1.xy = 메인 uv, custom1.zw = 디졸브 uv, custom2.zw = 노이즈 uv에
+    더함(각 회전 앞), custom2.x = 디졸브 양에 더함, custom2.y = 노이즈 세기(U·V 둘 다)에 더함 — Dissolve(CustomData)만 경계 폭에 더해 0–1로 자름.
+    예전엔 custom1.zw를 노이즈 세기로 짐작했고(곡선 보고 눈으로 맞춘 [추정]) custom2.yzw는 버렸다. 변형은 재질 **키워드**가 고른다 — 토글 값
+    `_HGCustomVertexStream`과 다른 재질 3개(울피아누스 `yanse_an_03`·`_04` 등, 값 0·키워드 켬)가 있고, AlphaBlend·Additive는 두 클라 모두 이
+    변형이 없어 남은 값(재질 220개)을 안 읽는다.
+  - 같은 대조: `Disturb/Disturb(CustomData)`의 셋째 텍스처는 `_WeightTex`(기본 흰색, 회전 셋째 칸) — 노이즈 이동 × 그 .rg를 메인·디졸브 uv에 함께
+    준다(재질 333개; 예전엔 안 읽음). 이 셰이더는 `_DisturbInfluenceMainUV`를 선언하지 않아 메인 uv가 이동을 다 받는다(재질에 남은 0·0.39·0.609는
+    무시). `Dissolve(CustomData)`의 흐름은 소수부(`frc`) 없이 `_Time.y × 속도`를 더한다 — 우리는 소수부(아래 「함께 고친 소수부 처리」); Clamp 축이 흐르는
+    재질이 없어 그림은 같음.
+  - 재발 방지: `test/render/fx-custom-data.test.js`
 - **빌보드 정렬**(`m_RenderAlignment` → `align`, 빌보드만): 3 Facing(9계)은 카메라 평면이 아니라 카메라 위치를 향한다(Unity 매뉴얼). 4 Velocity(94계 /
   82 프리팹)는 아래 「엔진의 사각형」.
 - **뒤집기**(`m_Flip` → `flip`, x 1.0인 3계 — 丰川祥子 S3 타격 `huan_x`): 그 비율의 입자를 그 축으로 거울(크기 부호, Unity 매뉴얼). 꼬리 폭은 절댓값.

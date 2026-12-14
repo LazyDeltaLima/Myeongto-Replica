@@ -85,7 +85,7 @@ const k0 = (s) => ({ m: 0, s });
 const ps = (mode, extra = {}) => ({ dur: 1, loop: true, delay: k0(0), speedMul: 1, space: 0, scaling: 1, prewarm: false, life: k0(0.5), speed: k0(0), color: { m: 0, a: [1, 1, 1, 1] },
   size: k0(1), rot: k0(0), max: 4, gravity: k0(0), flipRot: 0, rate: k0(10), bursts: [], mods: {},
   render: { mode, mesh: mode === 4 ? 'g' : null, mat: 'm', lengthScale: 3.5, velScale: 0.25, align: 4, pivot: [0, 0, 0], order: 0, fudge: 0, maxSize: 2, streams: [0, 1, 3, 4], free: true, rotw: true, ...extra } });
-const mat = { shader: 'Torappu/Particles/Disturb(CustomData)', tex: {}, floats: { _Opacity: 0.625, _RimPower: 3, _BaselineZ: -0.5, _AddFactor: 1.5 }, colors: {} };
+const mat = { shader: 'Torappu/Particles/Disturb(CustomData)', tex: {}, floats: { _Opacity: 0.625, _RimPower: 3, _BaselineZ: -0.5, _AddFactor: 1.5 }, colors: {}, keywords: ['_HGCUSTOMVERTEXSTREAM_ON'] };
 const node = (name, parent, extra = {}) => ({ name, parent, active: true, pos: [0, 0, 0], rot: [0, 0, 0, 1], scale: [1, 1, 1], ...extra });
 const def = () => ({ name: 't', duration: 0, materials: { m: mat }, clips: [], geoms: { g: tri }, lib: { texture: () => new THREE.Texture() },
   nodes: [node('t', -1), node('quad', 0, { ps: ps(0) }), node('stretched', 0, { ps: ps(1) }), node('meshps', 0, { ps: ps(4) }), node('ring', 0, { mesh: { mesh: 'g', mat: 'm', order: 0 } })] });

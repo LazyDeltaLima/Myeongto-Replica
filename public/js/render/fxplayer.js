@@ -502,7 +502,7 @@ const BLEND = { 0: THREE.ZeroFactor, 1: THREE.OneFactor, 2: THREE.DstColorFactor
 // defines), so its code is unchanged and it gets the same values. On the material the old names stay as accessors
 // (PackedFlag / PackedNum): code, clips and tests read and write `uniforms.uOpacity.value` as before.
 const PACKED_FLAGS = ['uFracUV', 'uHasAdd', 'uHasDisturb', 'uHasDisturb2', 'uHasWeight', 'uHasDissolve', 'uVCMajor', 'uHasDissolve2', 'uVCol',
-  'uRim', 'uPremul', 'uZFlat', 'uHasRam', 'uCustom', 'uAdditive', 'uUVRot', 'uFree', 'uRotW', 'uPremulX2', 'uSysOn', 'uRimAdd'];
+  'uRim', 'uPremul', 'uZFlat', 'uHasRam', 'uCustom', 'uAdditive', 'uUVRot', 'uFree', 'uRotW', 'uPremulX2', 'uSysOn', 'uRimAdd', 'uCustomBorder'];
 const PACKED_INTS = ['uMode', 'uAlign', 'uDisMode', 'uMulti'];
 const PACKED_FLOATS = ['uAddFactor', 'uOpacity', 'uACtrl', 'uDisturbMain', 'uDisturbDissolve', 'uAmount', 'uBorder', 'uAmount2', 'uBorder2',
   'uRimPower', 'uFloor', 'uBaseH', 'uTime', 'uLengthScale', 'uVelScale', 'uHand', 'uWSign', 'uDisChan', 'uMainChan', 'uRamChan'];
@@ -801,8 +801,9 @@ const FRAG = /* glsl; i18n-ignore: the Chinese is in shader comments */`
     vec2 uv;
     if (uDisMode == 0) {
       uv = vUv * uMainST.xy + uMainST.zw;
-      // custom data (Torappu (CustomData) shaders, streams Custom1XYZW + Custom2XYZW): custom1.xy = main uv offset,
-      // custom1.zw = extra distortion, custom2.x = dissolve amount — [ASSUMED] from the curves, tuned by eye
+      // 2026-12-14 (client shaders, both clients, the (CustomData) family's _HGCUSTOMVERTEXSTREAM_ON variant): custom1.xy
+      // moves the main uv, custom1.zw the dissolve uv, custom2.zw the noise uv (each before its rotation); custom2.x adds to
+      // the dissolve amount, custom2.y to the noise strength (both axes) — Dissolve(CustomData): to the border, saturated
       if (uCustom) uv += vC1.xy;
       if (uUVRot) uv = rotUV(uv, uRot0);
       // 2026-10-22 (client shader): every family scrolls by the fraction of speed × time (frc) — the same on a repeating
@@ -810,11 +811,15 @@ const FRAG = /* glsl; i18n-ignore: the Chinese is in shader comments */`
       uv += fract(uMainSpeed * uTime);
       if (uHasDisturb) {
         vec2 duv = vUv * uDisturbST.xy + uDisturbST.zw;
+        if (uCustom) duv += vC2.zw;
         if (uUVRot) duv = rotUV(duv, uRot3);
         duv += fract(uDisturbSpeed * uTime);
         // local patch (client shader): the noise's red channel times the strength, not centred
         vec2 n = vec2(texture2D(uDisturb, duv).r);
-        dis = n * (uDisturbStr + (uCustom ? vC1.zw : vec2(0.0)));
+        dis = n * (uDisturbStr + (uCustom ? vec2(vC2.y) : vec2(0.0)));
+        // 2026-12-14 (client shader): Disturb/Disturb(CustomData) weighs the shift by its _WeightTex .rg (its own uv, the
+        // third rotation; unassigned = white) — for the main and the dissolve uv alike
+        if (uHasWeight) { vec2 wuv = vUv * uWeightST.xy + uWeightST.zw; if (uUVRot) wuv = rotUV(wuv, uRot2); dis *= texture2D(uWeight, wuv).rg; }
         uv += dis * uDisturbMain;
       }
       if (uFracUV) uv = fract(uv);
@@ -847,6 +852,7 @@ const FRAG = /* glsl; i18n-ignore: the Chinese is in shader comments */`
     float e = 1.0;
     if (uHasDissolve) {
       vec2 suv = vUv * uDissolveST.xy + uDissolveST.zw;
+      if (uCustom) suv += vC1.zw;
       if (uUVRot) suv = rotUV(suv, uRot1);
       suv = uDisMode == 0 ? suv + fract(uDissolveSpeed * uTime) + dis * uDisturbDissolve
         : (vUv + dis) * uDissolveST.xy + uDissolveST.zw;   // Anchor: the moved uv through _DissolveTex_ST (client shader)
@@ -858,7 +864,7 @@ const FRAG = /* glsl; i18n-ignore: the Chinese is in shader comments */`
       // local patch (client shader): saturate((d − amount + border · (1 − roundEven(amount + .5))) / border) — at amount 0
       // the border is added, so nothing is cut (the dark texels were holes before)
       float amt = uAmount + (uCustom ? vC2.x : 0.0);
-      float bw = max(uBorder, 1e-3);
+      float bw = max(uCustomBorder ? clamp(uBorder + vC2.y, 0.0, 1.0) : uBorder, 1e-3);
       e = clamp((d - amt + bw * (1.0 - roundEven(amt + 0.5))) / bw, 0.0, 1.0);
       // … (VertexColor Major): amount = 1 − vertex alpha, alpha = cut · texture alpha · tint alpha (vertex alpha not multiplied),
       // colour = 2 · texture · vertex colour
@@ -921,6 +927,8 @@ const PREMUL_READ = /^Torappu\/Particles(-L2D)?\/(AlphaBlend|Ram\/(Vertex)?Distu
 // `_RamTexChannel` only the Ram/Disturb(CustomData) pair. ZDistort's copies have no selector (makeMaterial)
 const MAIN_CHAN_READ = /^Torappu\/Particles(-L2D)?\/(Additive|AlphaBlend|Dissolve\/Dissolve\(CustomData\)|(Ram|Disturb)\/Disturb\(CustomData\))$/;
 const RAM_CHAN_READ = /^Torappu\/Particles(-L2D)?\/Ram\/Disturb\(CustomData\)$/;
+// 2026-12-14 (client shader, both clients): Disturb/Disturb(CustomData) — its third texture is _WeightTex, not a _RamTex
+const DISTURB_CD = /^Torappu\/Particles(-L2D)?\/Disturb\/Disturb\(CustomData\)$/;
 /**
  * 2026-11-16 (client shader): AlphaBlend(ZWrite)'s rim — `_UseRim` > 0 (the pixel stage's own test).
  * @type {(shader: string, f: Record<string, number>) => boolean}
@@ -1012,13 +1020,15 @@ function makeMaterial(m, lib) {
   /** @type {(v: number | undefined) => number} */
   const sp = (v) => (/CustomData/.test(shader) && v) || 0;
   const disturb2 = disMode === 2 && (f._ToggleUseDisturb2 || 0) > 0 ? tex('_DisturTex_02') : null;
-  const weight = disMode === 2 && (m?.keywords || []).includes('_WEIGHT_ON') ? tex('_WeightTex') : null;
+  // 2026-12-14 (client shader): Disturb/Disturb(CustomData) always weighs its noise shift by _WeightTex (no keyword)
+  const weight = disMode === 2 && (m?.keywords || []).includes('_WEIGHT_ON') ? tex('_WeightTex') : DISTURB_CD.test(shader) ? tex('_WeightTex') : null;
   // local patch: the … Double family dissolves by _DissolveTex_01 / _02, each with its own _Amount_0N / _BorderWidth_0N (its
   // clips animate those; the materials' plain _Amount / _BorderWidth are left over from another shader)
   const double = !t._DissolveTex && !!t._DissolveTex_01;
   const dissolve = double ? tex('_DissolveTex_01') : tex('_DissolveTex');
   const dissolve2 = double ? tex('_DissolveTex_02') : null;
   const toggles = /Disturb Anchor/.test(shader), useTex = /Dissolve\(CustomData\)/.test(shader); // local patch
+  const custom = /CustomData/.test(shader) && (m?.keywords || []).includes('_HGCUSTOMVERTEXSTREAM_ON');
   // 2026-10-18 (client shader): Optimize/Dissolve AB MultiTex (战场#06's screen_desert_*) — `_Dissolve` picks the
   // _DISSOLVE_ONE / _TWO / _THREE variant (its KeywordEnum order: the four materials keep _DISSOLVE_THREE with 2); `_Amount` /
   // `_BorderWidth` are vectors (x, y, z per dissolve texture); `_TexSpeed` scrolls the main uv (.xy) and the first dissolve
@@ -1059,7 +1069,9 @@ function makeMaterial(m, lib) {
       uDisturb2Anchor: { value: new THREE.Vector2(f._AnchorU_02 || 0, f._AnchorV_02 || 0) },
       uHasWeight: { value: !!weight }, uWeight: { value: weight || WHITE }, uWeightST: { value: st('_WeightTex') },
       uDisturbStr: { value: new THREE.Vector2(f._IntensityU || 0, f._IntensityV || 0) },
-      uDisturbMain: { value: f._DisturbInfluenceMainUV ?? 1 }, uDisturbDissolve: { value: f._DisturbInfluenceDissolveUV ?? 0 },
+      // 2026-12-14 (client shader): Disturb/Disturb(CustomData) declares no _DisturbInfluenceMainUV — the main uv takes the whole
+      // shift (a value on its material is left from another shader)
+      uDisturbMain: { value: DISTURB_CD.test(shader) ? 1 : f._DisturbInfluenceMainUV ?? 1 }, uDisturbDissolve: { value: f._DisturbInfluenceDissolveUV ?? 0 },
       uHasDissolve: { value: !!dissolve && (toggles ? (f._ToggleUseDissolve ?? 1) !== 0 : useTex ? (f._UseDissolveTex ?? 1) !== 0 : true) }, uDissolve: { value: dissolve || WHITE },
       uDissolveST: { value: st(double ? '_DissolveTex_01' : '_DissolveTex') },
       uDissolveSpeed: { value: multi ? new THREE.Vector2(2 * vec(c._TexSpeed, 2), 2 * vec(c._TexSpeed, 3)) : disMode === 0 && tween ? new THREE.Vector2(uvTween[2], uvTween[3]) : new THREE.Vector2(sp(f._DissolveUSpeed), sp(f._DissolveVSpeed)) },
@@ -1083,7 +1095,10 @@ function makeMaterial(m, lib) {
       // 2026-10-26: ZDistort's floor depth (VERT main), + the effect's floor (FxInstance)
       uZFlat: { value: zflat }, uBaseH: { value: -(f._BaselineZ || 0) },
       uHasRam: { value: !!t._RamTex }, uRam: { value: tex('_RamTex') || WHITE }, uRamST: { value: st('_RamTex') },
-      uCustom: { value: (f._HGCustomVertexStream ?? (/CustomData/.test(shader) ? 1 : 0)) !== 0 },
+      // 2026-12-14 (client shaders): only the (CustomData) family has the custom-stream variant, chosen by the material's keyword
+      // `_HGCUSTOMVERTEXSTREAM_ON` (not the `_HGCustomVertexStream` toggle value: 3 materials differ, and AlphaBlend / Additive
+      // materials carry the value from another shader)
+      uCustom: { value: custom }, uCustomBorder: { value: custom && useTex },
       uTime: { value: 0 }, uAdditive: { value: additive },
       uUVRot: { value: false }, uRot: { value: rot },   // uvRotation
       uRot0: { value: rot[0] }, uRot1: { value: rot[1] }, uRot2: { value: rot[2] }, uRot3: { value: rot[3] },
@@ -1206,7 +1221,7 @@ function uvTween(mat, uvt, m, key = null) {
  * shader's _HG_UV_ROTATION branch (a float the official script writes as 1 every frame, not a keyword; 2026-10-26) — only the
  * Disturb(CustomData) family has one (Disturb / Ram/Disturb / ZDistort …; every rotated material of the extracted prefabs) —
  * and sets _Rotation0..3 to (cos, −sin, sin, cos) of each angle [ASSUMED: cos / sin — the client calls two unnamed CRT functions; the identity at angle 0 settles it]. The shader turns
- * texture k's tiled uv (+ the custom offset for the main one) about (0.5, 0.5), u' = x·u + z·v, v' = y·u + w·v, then scrolls:
+ * texture k's tiled uv (+ its custom offset: main, dissolve, noise) about (0.5, 0.5), u' = x·u + z·v, v' = y·u + w·v, then scrolls:
  * 0 main, 1 dissolve, 2 the third texture (_RamTex / _WeightTex), 3 the noise [ASSUMED: _Rotation2 / 3 in the order of their
  * constant slots — the shader's names are stripped].
  * @param {THREE.ShaderMaterial | null | undefined} mat
