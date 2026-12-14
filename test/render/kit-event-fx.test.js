@@ -981,6 +981,21 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   for (const re of [/battle\.fx\('flame', \{[^}]*\.\.\.\(first \? \{ cells: /, /status: `\$\{S2_BUFF\}:\$\{unit\.id\}`/, /const S2_BUFF = 'ifrit_s_2'/]) {
     assert.match(ifritKit, re, "伊芙利特's kit sends S3's range tiles on the first tick and wears S2's ifrit_s_2 as a status (docs/rules/fx.md 「선발 이프리트의 S2·S3 이펙트」)");
   }
+  // 司霆惊蛰 (2026-12-14): S1's cast then one hit per strike; S2's edge line from the landing's end; 明断 / 追责's tile effect at
+  // the cast. 左乐: each S3 slash's hit group on the enemies it strikes; SBL-Y's module effect (docs/rules/fx.md 「선발 레이즈 더
+  // 썬더브링어·레싱·좌락」)
+  assert.deepEqual(p('aoe', { id: 1, skill: 'leizi2:s1' }, 'leizi2'), [{ n: 'leizi2_skill_01_start_01', on: 'op', life: 'once' }]);
+  assert.deepEqual(p('aoe', { id: 1, skill: 'leizi2:s1', tgts: [5, 5, 5] }, 'leizi2'), [{ n: 'leizi2_skill_01_hit', on: 'tgts', life: 'once' }]);
+  assert.deepEqual(p('field', { id: 1, cells: [[3, 2]] }, 'leizi2'), [{ n: 'leizi2_skill_02_range_line', edge: 'cells', slot: 'leizi2Edge', life: 'skill' }]);
+  assert.deepEqual(p('lightning', { id: 1, x: 3, y: 2 }, 'leizi2'), [{ n: 'leizi2_talent_02_hit', on: 'point', life: 'once' }]);
+  assert.deepEqual(p('aoe', { id: 1, tgts: [5], last: 0 }, 'zuole').map((x) => x.n), ['zuole_skill_03_hit_01']);
+  assert.deepEqual(p('aoe', { id: 1, tgts: [5], last: 1 }, 'zuole').map((x) => x.n), ['zuole_skill_03_hit_02']);
+  assert.deepEqual(p('revive', { id: 1 }, 'zuole'), [{ n: 'uniequip_002_musha_02', bundle: 'uniequip', on: 'op', life: 'once' }]);
+  const leiziKit = readFileSync(path.join(KITS, 'ops/op-leizi2.js'), 'utf8'), zuoleKit = readFileSync(path.join(KITS, 'ops/op-zuole.js'), 'utf8');
+  for (const [kit, re] of [[leiziKit, /battle\.fx\('aoe', \{[^}]*skill: 'leizi2:s1', tgts \}/], [leiziKit, /battle\.fx\('field', \{[^}]*cells: /],
+    [zuoleKit, /battle\.fx\('aoe', \{[^}]*\n?[^}]*tgts: hit\.filter[^}]*last: /]]) {
+    assert.match(kit, re, "司霆惊蛰's / 左乐's kit sends the units and tiles its plans draw on (docs/rules/fx.md 「선발 레이즈 더 썬더브링어·레싱·좌락」)");
+  }
   assert.equal(p('aoe', { id: 1, skill: 'headb2:hammer' }, 'headb2'), undefined);
   assert.deepEqual(p('aoe', { id: 7, src: 1, skill: 'ebnhlz:flashback', t: 0.93 }, 'ebnhlz').map((x) => [x.n, x.after ?? 0]), [['token_ebnhlz_skill_02_start_01', 0], ['token_ebnhlz_skill_02_hit', 0.93], ['token_ebnhlz_skill_02_range', 0.93]]);
   assert.equal(p('aoe', { id: 1, skill: 'other' }, 'judge'), undefined);

@@ -91,12 +91,8 @@ export const PICK_EVENTS = Object.freeze({
   'morphs|grow': "official: nothing: morphs_t_1[upgrade] creates no effect, only its PlayAudio morphs_upgrade (the kit's `k`); an all-stacked heal (morphs_token_heal) neither",
   'morphs|sleep': "official: the sleep status draws buff_sleep (fxstatus.js STATUS_FX) and morphs_s_2's sleep creates no effect of its own, so no sleep mark either (KIT_NO_STAND_IN)",
   'ifrit|aoe': "official: nothing of its own: S2 炎爆's cast is skchr_ifrit_2's `_castEffects` ifrit_skill_02_start / _trail / _range (the skill's activation), its hits common_firemagic_hit_01 and the ifrit_s_2 status's buff_burn; the blast stand-in is off (standInOff)",
-  // 司霆惊蛰, 止颂 and 左乐 (2026-12-13 picks): what draws now, until their effect pass (the maintainer's to-do list)
-  'leizi2|lightning': "stand-in: the generic bolt where 明断 / 追责 strikes — the 2026-12-13 picks' effect pass has not wired her own rows yet (projectile_char_leizi2_t_1, fx-unplayed-local-list.js)",
-  'leizi2|aoe': "stand-in: the generic ring of S1's landing strike — the 2026-12-13 picks' effect pass has not wired her own rows yet (leizi2_s_1 template rows; S1_Landing's s1_l / s1_m / s1_r)",
+  // 司霆惊蛰, 止颂 and 左乐 (2026-12-13 picks; wired 2026-12-14 but for S3's currents)
   'leizi2|pulse': "stand-in: none — the stand-in is off for an operator with official effects and the 2026-12-13 picks' effect pass has not wired her own rows yet (projectile_char_leizi2_s3; VERDICT pending)",
-  'lessng|revive': "stand-in: the generic revive look as DRE-Y keeps him standing — the effect pass has not read whether lessng_e_002_trait creates an effect of its own",
-  'zuole|shield': "stand-in: the generic barrier look of S2's 屏障 — the 2026-12-13 picks' effect pass has not wired her own rows yet (zuole_s_2 / zuole_s_3 shield_fx rows, UNPLAYED in fx-bindings.test.js)",
-  'zuole|aoe': "stand-in: the generic ring of S3's seven cuts — the effect pass has not read which of her S3 prefabs (zuole_skill_03_range / start, modes.json dirs) stand for it",
-  'zuole|revive': "stand-in: the generic revive look as SBL-Y keeps her standing — the effect pass has not read whether her module trait creates an effect of its own",
+  'lessng|revive': "official: nothing: DRE-Y's lessng_e_003_trait creates only lessng_e_003[reborn_buff] (HealViaMaxHpRatio, no effect), so no revive mark either (KIT_NO_STAND_IN)",
+  'zuole|shield': "official: S2's barrier is the sim's 'skill:zuole:barrier2', zuole_s_2[shield_core]'s zuole_shield_front_01 / zuole_shield_02 held by the status path (fxstatus.js KEY_FX), so no barrier look either (KIT_NO_STAND_IN)",
 });

@@ -276,6 +276,14 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   // 重装侦察兵 / 远眺's 暴露 on the operators (content/enemies/helpers.js expose): their weak[limit]
   'ab:exposed': WEAK_LIMIT,
   'papyrs:shield': keyedAll('papyrs_t_1[shield_core]', 'papyrs', 0.5),
+  // (2026-12-14, official client) 左乐's barriers (kits op-zuole.js): 行险's zuole_s_2[shield_core] holds zuole_s_2[shield_fx_1] /
+  // [shield_fx_2] (zuole_shield_front_01, zuole_shield_02) from its start, 佑序有炎's zuole_s_3[shield] creates the same two as it
+  // starts with a barrier (FilterByBlackboardValue) — the sim's barrier buff, gone when spent or timed out
+  'skill:zuole:barrier2': keyed('zuole_s_2[shield_core]', 'zuole', OWN),
+  'skill:zuole:barrier3': keyedAll('zuole_s_3[shield]', 'zuole', OWN),
+  // (2026-12-14, official client) 止颂 T2 痛楚砺刃: lessng_t2[add_atk] (LIMITED add_atk_duration, overrideEffectKey lessng_buff_01)
+  // on him at each damage he takes — the sim's talent buff, refreshed as it is
+  'talent:lessng:pain': keyed('lessng_t2[add_atk]', 'lessng', OWN),
   // 休谟斯 再回收 (2026-10-24, 묶음 S6): humus_t_1[effect] holds humus_t_1[effect_holder] (humus_buff_03) while her barrier's
   // `dynamic` is above 0 — the sim's barrier buff, gone when spent
   'humus:recycle': keyedAll('humus_t_1[effect_holder]', 'humus', 0),

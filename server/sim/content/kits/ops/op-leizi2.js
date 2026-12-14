@@ -170,10 +170,11 @@ export default {
         battle.addBuff(unit, { key: S2_ATK_KEY, refresh: 'stack', stacks: 1, maxStacks: Math.max(1, Math.floor(num(b2.thunder_max_stack_cnt, 25))), mods: { atkPct: num(b2.thunder_atk) }, tags: ['skill'] });
       }
       const seq = unit.deploySeq;
+      const r = Math.floor(key / COLS), c = key % COLS;
+      // the strike's projectile (projectile_char_leizi2_t_1) creates its `_effectsToTileWhenStart` on the tile at the cast
+      battle.fx('lightning', { x: c, y: r, id: unit.id, skill: accuse ? 'leizi2:accuse' : 'leizi2:thunder' });
       battle.after(STRIKE_DELAY, () => {
         if (!up(unit) || unit.deploySeq !== seq) return;    // _stopWhenSourceInvalid
-        const r = Math.floor(key / COLS), c = key % COLS;
-        battle.fx('lightning', { x: c, y: r, id: unit.id, skill: accuse ? 'leizi2:accuse' : 'leizi2:thunder' });
         const scale = num(accuse ? t1.atk_scale_t2 : t0.atk_scale_t, 1);
         for (const e of battle.enemiesInKeys([key], unit, AIR)) {
           if (!e.alive) continue;
@@ -198,14 +199,20 @@ export default {
           attack: { noAttack: true },     // the three attacks below are the skill's
           onStart({ battle, unit, skill }) {
             const seq = unit.deploySeq, act = skill.activations;
+            // S1_Landing's s1_m casts its leizi2_skill_01_start_01 as the abilities cast (their `_preDelay` counts from there)
+            battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'leizi2:s1' });
             battle.after(S1_STRIKE_AT, () => {
               if (!up(unit) || unit.deploySeq !== seq || skill.activations !== act) return;
-              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'leizi2:s1' });
+              // each of s1_l / s1_m / s1_r plays its `_hitEffects` leizi2_skill_01_hit on each enemy it strikes (one on her tile: three)
+              const tgts = [];
               for (const arm of S1_ARMS) {
                 for (const e of battle.enemiesInKeys(keysOf(unit, arm), unit, GROUND)) {
-                  if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1['attack@atk_scale_s1'], 1) * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', 'leizi2:s1'] });
+                  if (!e.alive) continue;
+                  tgts.push(e.id);
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1['attack@atk_scale_s1'], 1) * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', 'leizi2:s1'] });
                 }
               }
+              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'leizi2:s1', tgts });
             }, { owner: unit });
           },
         },
@@ -213,11 +220,18 @@ export default {
           kind: 'duration',
           targeting: { rangeGrid: s2Grid, canHitFly: true, maxTargets: Math.max(1, Math.floor(num(b2['attack@max_target_s2'], 3))) },
           attack: { atkScale: num(b2['attack@atk_scale_s2'], 1) },
-          onStart({ battle, unit }) {
+          onStart({ battle, unit, skill }) {
             const g = floodGrid(battle, unit);
             s2Grid.length = 0;
             for (const p of g) s2Grid.push(p);
             battle.refreshRange(unit);
+            // S2 mode's attack shows its range's outline (`_edgeLineRendererEffectKey` leizi2_skill_02_range_line) while it is
+            // attached: from the landing's end until the skill ends (S2_Landing's attack has none) — 'field' { id, cells }
+            const seq = unit.deploySeq, act = skill.activations;
+            battle.after(LANDING[S2], () => {
+              if (!up(unit) || unit.deploySeq !== seq || skill.activations !== act || !skill.active) return;
+              battle.fx('field', { x: unit.x, y: unit.y, id: unit.id, cells: (unit.rangeKeys ?? []).map((k) => [k % COLS, Math.floor(k / COLS)]) });
+            }, { owner: unit });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, S2_ATK_KEY); },
         },

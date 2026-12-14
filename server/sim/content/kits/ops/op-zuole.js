@@ -170,15 +170,18 @@ export default {
             // (bounds.js COUNT_CAP: a bypass that never ran validateData still cannot loop 1e9 times; the data's is 7)
             const times = Math.min(bbCap('times'), Math.max(1, Math.floor(num(b3.times, 7))));
             const scale = skill.cast?.dur > 0 ? skill.castTiming().action / skill.cast.dur : 1;
-            battle.fx('aoe', { x: unit.x + 1.5 * unit.fwd[1], y: unit.y + 1.5 * unit.fwd[0], radius: 1, id: unit.id, skill: 'zuole:slash' });
             const slash = (/** @type {number} */ i) => {
               const last = i === times;
               const foes = battle.enemiesInKeys(keys, unit, { canHitFly: true });
               sortEnemyTargets(battle, unit, foes, null);
               const amount = unit.s.atk * num(b3.atk_scale, 1) * (last ? num(b3.last_atk_bonus, 1) : 1);
+              const hit = foes.slice(0, S3_TARGETS);
+              // each slash's hit group draws on the enemies it strikes (skchr_zuole_3 `_hitGroups`: _hit_01, the last _hit_02)
+              battle.fx('aoe', { x: unit.x + 1.5 * unit.fwd[1], y: unit.y + 1.5 * unit.fwd[0], radius: 1, id: unit.id, skill: 'zuole:slash',
+                tgts: hit.filter((e) => e.alive).map((e) => e.id), last: last ? 1 : 0 });
               unit.mem.zuoleS3 = true;
               try {
-                for (const e of foes.slice(0, S3_TARGETS)) {
+                for (const e of hit) {
                   if (!e.alive) continue;
                   battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill'] });
                   if (last && e.alive) battle.applyStatus(e, 'stun', { duration: num(b3.stun), source: unit });

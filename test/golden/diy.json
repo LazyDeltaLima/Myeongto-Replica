@@ -3722,8 +3722,8 @@
         "enemy_9010_acpupp": [39,39,0,52747,472917]
       },
       "hooks": [1,279,6450,808,808,3724,2770,509,263,265,29,28,0,26172,196,103,255,0,1,304,0,0,0],
-      "events": {"atk":1301,"castHit":3,"deploy":24,"die":265,"dmg":2749,"engage":16,"face":87,"fx":2342,"heal":183,"skill":57,"spawn":276,"status":958,"swing":881,"voidHit":1184},
-      "fx": {"aoe":16,"ember":81,"grow":488,"kitHit":106,"lightning":647,"pulse":27,"revive":4,"shieldBreak":170,"sleep":68,"stacks":524,"summon":171,"telegraph":40},
+      "events": {"atk":1301,"castHit":3,"deploy":24,"die":265,"dmg":2749,"engage":16,"face":87,"fx":2353,"heal":183,"skill":57,"spawn":276,"status":958,"swing":881,"voidHit":1184},
+      "fx": {"aoe":24,"ember":81,"field":3,"grow":488,"kitHit":106,"lightning":647,"pulse":27,"revive":4,"shieldBreak":170,"sleep":68,"stacks":524,"summon":171,"telegraph":40},
       "snaps": "352e9810 8f2221d3 fa04e3bf 3f2a052b 0d21b197 f5e6029e 32917b3d 668cb676 8ad393c2 606a0e0b cb66d792 98f68c10 4b4599de 0e63107d d36c76a7 376e6036 dcca3e1b a7959e42 b0abe589 4a82552f c5bec00d ee734791"
     },
     "diy-084": {
@@ -3763,8 +3763,8 @@
       ],
       "enemies": {"enemy_1288_duskls":[27,24,3,1493,247153],"enemy_1288_duskls_2":[57,49,8,3242,651014],"enemy_1292_duskld":[51,46,5,11899,928944]},
       "hooks": [1,151,6448,261,261,3096,3096,0,122,138,69,68,0,45293,552,239,135,16,1,266,0,0,0],
-      "events": {"atk":461,"deploy":14,"die":122,"dmg":3096,"engage":8,"face":34,"fx":3425,"leak":16,"skill":137,"spawn":149,"status":1312,"swing":282},
-      "fx": {"aoe":51,"ember":288,"lightning":1555,"pulse":57,"revive":46,"stacks":1428},
+      "events": {"atk":461,"deploy":14,"die":122,"dmg":3096,"engage":8,"face":34,"fx":3486,"leak":16,"skill":137,"spawn":149,"status":1312,"swing":282},
+      "fx": {"aoe":102,"ember":288,"field":7,"lightning":1558,"pulse":57,"revive":46,"stacks":1428},
       "snaps": "4a83cbc4 af39bf68 278ea240 246befc2 deb26dbb 809cf093 5de52722 c661a2a1 2aaba92c 3a495dfb cf6bec95 ea2dac17 cd4ced9e 0fa831b6 79119288 6f82e06c 6cacaa52 80a42a13 3ddae7fa b403423b 43e02122 b627a0f4"
     },
     "diy-085": {
@@ -3885,8 +3885,8 @@
       ],
       "enemies": {"enemy_1229_darmy":[27,27,0,8818,176360],"enemy_1229_darmy_2":[51,51,0,22020,436234],"enemy_9007_acelem":[12,12,0,21691,671846]},
       "hooks": [1,105,5750,847,847,1593,1703,1119,92,92,127,127,0,27608,20,95,90,0,1,92,0,8,0],
-      "events": {"atk":928,"castHit":24,"deploy":12,"die":92,"dmg":1510,"engage":10,"face":68,"fx":96,"heal":725,"skill":255,"spawn":105,"status":139,"swing":897,"voidHit":178},
-      "fx": {"aoe":24,"beam":14,"burst":8,"phase":21,"shield":15,"teleport":14},
+      "events": {"atk":928,"castHit":24,"deploy":12,"die":92,"dmg":1510,"engage":10,"face":68,"fx":240,"heal":725,"skill":255,"spawn":105,"status":139,"swing":897,"voidHit":178},
+      "fx": {"aoe":168,"beam":14,"burst":8,"phase":21,"shield":15,"teleport":14},
       "snaps": "2c342f1f b621e0f1 977e596b 8ad36014 c3abaed4 8f429ae5 377bb450 85bccf26 c5b81003 ddc69003 3cbbec38 5a6337ea b75cba59 1ff03bb5 9e37d255 f9d55583 92018f55 4da2de69 ccff444b 661127af"
     },
     "diy-088": {
@@ -3926,8 +3926,8 @@
       ],
       "enemies": {"enemy_1006_shield_3":[21,1,19,59583,823395],"enemy_1043_zomsbr":[66,29,37,1506,637337],"enemy_1402_tgshd_2":[36,4,31,70383,720993]},
       "hooks": [1,146,6900,1200,1200,3575,3588,18193,50,137,212,212,0,33735,187,43,123,87,1,54,0,0,0],
-      "events": {"atk":1328,"castHit":80,"deploy":21,"die":50,"dmg":3442,"engage":12,"face":90,"fx":1352,"heal":1134,"leak":87,"skill":424,"spawn":137,"status":383,"swing":1262,"voidHit":133},
-      "fx": {"aoe":80,"expose":1255,"revive":4,"shield":13},
+      "events": {"atk":1328,"castHit":80,"deploy":21,"die":50,"dmg":3442,"engage":12,"face":90,"fx":1826,"heal":1134,"leak":87,"skill":424,"spawn":137,"status":383,"swing":1262,"voidHit":133},
+      "fx": {"aoe":554,"expose":1255,"revive":4,"shield":13},
       "snaps": "1937bacd d9507bb9 b98572bc 351c3768 cf390eb1 eb03c84a 1ed09524 a3b330db 8893ef99 fbb0dd4e 0eea845f 3a788585 1f838160 b705b7a4 a56fcd64 ffa34ebb 9424329a 5def16d8 ed79964f 0a435ef8 8f6775f5 38aa460b 09133ef6"
     },
     "diy-summon-wang": {

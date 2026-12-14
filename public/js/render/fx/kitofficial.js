@@ -112,7 +112,7 @@ export const MANIFOLD_BORN_TRIGGER = 0.2;
  * the generic mark would draw on top of them (test/render/pick-event-list.js says what draws each).
  */
 export const KIT_NO_STAND_IN = Object.freeze(new Set(['aglna2|takeoff', 'bgsnow|crit', 'chen3|teleport', 'haruka|heal', 'haruka|levitate', 'irene|slash', 'judge|crit',
-  'kalts2|takeoff', 'lmlee|mark', 'mcnist|shield', 'morphs|sleep', 'necras|sleep', 'oblvns|spGain', 'thorns|thorns']));
+  'kalts2|takeoff', 'lessng|revive', 'lmlee|mark', 'mcnist|shield', 'morphs|sleep', 'necras|sleep', 'oblvns|spGain', 'thorns|thorns', 'zuole|shield']));
 
 // (2026-11-16, official client) 予愿安洁莉娜's S3 edge line: skchr_aglna2_3/Toggle/BlockToggle's RangeLineEffectEmitter
 // (`_edgeLineRendererEffectKey` aglna2_skill_03_range_line_01, `_heightOffset` 0.4, `_lineOffsetToMapCenter` as 테리토리야's)
@@ -547,7 +547,11 @@ export const KIT_OFFICIAL = {
     // no swire2_t_2[heal] and the DP cover its cost (the sim's), creates swire2_t_2[heal] (swire2_buff_02_start) on her — for
     // the prefab's own duration [추정: the 0.01 s buff (its finish heals her) does not cut it]
     swire2: cite('swire2_t_2[heal]', () => ({ play: [once('swire2_buff_02_start')] })),
+    zuole: cite('zuole_e_003_trait[heal]', () => ({ play: [{ n: 'uniequip_002_musha_02', bundle: 'uniequip', on: 'op', life: 'once' }] })),
   },
+  // (2026-12-14, official client) 左乐 SBL-Y: zuole_e_003_trait[heal]'s ON_BUFF_FINISH heals him and creates
+  // uniequip_002_musha_02 on him (the shared module effects, as 赫拉格's helage_trait_e[heal])
+  // (止颂 DRE-Y's lessng_e_003_trait creates only lessng_e_003[reborn_buff] — HealViaMaxHpRatio, no effect: KIT_NO_STAND_IN)
   // 圣聆初雪 T2: the lethal hit escaped (sbell2_t2[heal] → CreateEffect sbell2_revive on her)
   blessing: { sbell2: cite('sbell2_t2[heal]', () => ({ play: [once('sbell2_revive')] })) },
   // 圣聆初雪 T1 无垠的雪景: each tile's snow (charpack Talents/1/SnowAccumulation, an AttachListenerToTileAbility: one effect
@@ -900,6 +904,14 @@ export const KIT_OFFICIAL = {
   // judge_skill_02_weapon_hit_01 on her — enemies hit or not)
   // 折桠 S2's FirstAttack (held by branch_s_2[first], no damage, no target needed: the skill's opening 战栗 blast, the sim's 'aoe')
   aoe: {
+    // (2026-12-14, official client) 司霆惊蛰 S1: S1_Landing's three damage abilities s1_l / s1_m / s1_r — s1_m's `_castEffects`
+    // leizi2_skill_01_start_01 on her as they cast (the skill's start: the sim's first 'aoe'), each one's `_hitEffects`
+    // leizi2_skill_01_hit on every enemy it strikes `_preDelay` 0.3 s later (the second 'aoe', `tgts` one id per strike)
+    leizi2: cite('char_1043_leizi2/Modes/S1_Landing/Body/Attack/damage/s1_m', (o) => ({ play: Array.isArray(o.tgts)
+      ? [{ n: 'leizi2_skill_01_hit', on: 'tgts', life: 'once' }] : [once('leizi2_skill_01_start_01')] })),
+    // (2026-12-14, official client) 左乐 S3 佑序有炎: skchr_zuole_3's `_hitGroups` — each slash plays its group's effect on the
+    // enemies it strikes (`tgts`): zuole_skill_03_hit_01 for the first six, zuole_skill_03_hit_02 for the last
+    zuole: cite('skchr_zuole_3', (o) => ({ play: [{ n: Number(o.last) ? 'zuole_skill_03_hit_02' : 'zuole_skill_03_hit_01', on: 'tgts', life: 'once' }] })),
     // (2026-12-04) 隐德来希 S2 绯红壁合: the other carrier of a 血镰 (skchr_etlchi_2/Ally `_activeBuffs`) wears the same two buffs as
     // she does for the skill's duration — etlchi_s_2[aoe] (overrideEffectKey etlchi_skill_02_buff_01) and etlchi_s_2[eff]
     // (etlchi_skill_02_range_01); hers are the skill's own buffs (skillBuff). The sim's start 'aoe' names each `carrier`
@@ -1016,6 +1028,13 @@ export const KIT_OFFICIAL = {
   // the ability's range (Map.FilterTiles) at its first strike and clears them as the channel finishes — the skill's end here.
   // The first tick's `cells` (kit op-ifrit.js scorch); the later ticks create nothing (no `_hitEffects`, ChannelingEffectEmitter
   // `_hitEffect` empty, ifrit_s_3 on the enemies has no effect) — her channel ifrit_skill_03_start is fxgame.js channelFx's
+  // (2026-12-14, official client) 司霆惊蛰 明断 / 追责: her thunder ability (Talents/1, Leizi2Talent1Ability) casts
+  // projectile_char_leizi2_t_1 on the tile — `_projectileKeyList`[projectile_index], and no prefab or template we read creates
+  // leizi2_t_1[switch_projectile], the one node that sets index 1 ([start]) — whose `_effectsToTileWhenStart`
+  // leizi2_talent_02_hit plays there at the cast, the damage landing `_delayTime` 0.15 s later (the sim's 'lightning' is the cast)
+  lightning: {
+    leizi2: cite('projectile_char_leizi2_t_1', () => ({ play: [once('leizi2_talent_02_hit', 'point')] })),
+  },
   flame: {
     ifrit: cite('skchr_ifrit_3', (o) => ({ play: (Array.isArray(o.cells) ? o.cells : [])
       .map(([x, y]) => ({ n: 'ifrit_skill_03_range', on: 'point', at: [x, y], life: 'skill' })) })),
@@ -1071,6 +1090,12 @@ export const KIT_OFFICIAL = {
     ] })),
     // (2026-12-04) 予愿安洁莉娜 S3: her range changed between a take-off and a landing (kits op-aglna2.js syncEdge)
     aglna2: AGLNA2_EDGE,
+    // (2026-12-14, official client) 司霆惊蛰 S2: her S2 mode's attack (char_1043_leizi2/Modes/S2/Body/Attack) carries the
+    // RangeLineEffectEmitter of 予愿安洁莉娜's S3 (`_edgeLineRendererEffectKey` leizi2_skill_02_range_line, `_heightOffset` 0.4,
+    // `_lineOffsetToMapCenter` −0.5) round its flood-fill range: shown while that ability is attached — from the landing's
+    // end (the sim's 'field' `cells`) until the skill ends; S2_Landing's attack has none
+    leizi2: cite('char_1043_leizi2/Modes/S2/Body/Attack', (o) => (Array.isArray(o.cells)
+      ? { play: [{ n: 'leizi2_skill_02_range_line', edge: 'cells', slot: 'leizi2Edge', life: 'skill' }] } : null)),
   },
   // 引星棘刺 T2 视界: Talent/2 tiles_ally (CharacterSharedTileAuraAbility `_showEffectWhenAttach`, `_tileEffectKey` thorn2_buff,
   // `_effectInterval` 0.06) on each tile her card chose — `cells` [[x, y, up?]…] (sim kit op-thorn2.js), the row tiles then the

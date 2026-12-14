@@ -8279,6 +8279,9 @@
   "diy-083": [
    "- spawn common_enemy_hit_01 → ally",
    "- spawn enemy_acpupp_attack_hit → ally",
+   "- spawn leizi2_skill_01_hit → enemy",
+   "- spawn leizi2_skill_01_start_01 → ally",
+   "- spawn leizi2_talent_02_hit",
    "- spawn morphs_ghost_attack_01_trail_01",
    "- spawn morphs_skill_01_hit_01 → enemy",
    "- spawn morphs_skill_02_hit_01_02 → enemy",
@@ -8303,6 +8306,8 @@
    "char_1043_leizi2 skillBuff leizi2_skill_02_buff",
    "char_1043_leizi2 skillBuff leizi2_skill_03_buff+leizi2_skill_03_range",
    "char_1043_leizi2 spawn:born common_char_birth_01 → self",
+   "char_1043_leizi2 spawn:common leizi2_fengwei_buff_01 → self",
+   "char_1043_leizi2 spawn:slot leizi2_skill_02_range_line",
    "char_4152_morphs attackHit morphs_attack_01_hit_01 → foe",
    "char_4152_morphs attackHit morphs_ghost_attack_01_hit_01 → foe",
    "char_4152_morphs attackHit morphs_skill_02_hit_01 → foe",
@@ -8327,6 +8332,9 @@
   "diy-084": [
    "- spawn enemy_duskld_attack_hit → ally",
    "- spawn enemy_duskls_attack_hit → ally",
+   "- spawn leizi2_skill_01_hit → enemy",
+   "- spawn leizi2_skill_01_start_01 → ally",
+   "- spawn leizi2_talent_02_hit",
    "- spawn:dead common_char_die_01",
    "- spawn:dead common_empty → enemy",
    "- spawn:dead common_enemy_die_01 → enemy",
@@ -8343,6 +8351,8 @@
    "char_1043_leizi2 skillBuff leizi2_skill_03_buff+leizi2_skill_03_range",
    "char_1043_leizi2 spawn:born common_char_birth_01 → self",
    "char_1043_leizi2 spawn:born equipment_system_librator_buff_x → self",
+   "char_1043_leizi2 spawn:common leizi2_fengwei_buff_01 → self",
+   "char_1043_leizi2 spawn:slot leizi2_skill_02_range_line",
    "enemy_1288_duskls spawn:castLoop enemy_duskls_attack_start → self",
    "enemy_1288_duskls_2 spawn:castLoop enemy_duskls_attack_start → self",
    "enemy_1292_duskld spawn:castLoop enemy_duskld_attack_start_01 → self",
@@ -8364,6 +8374,7 @@
    "char_4011_lessng spawn:born common_char_birth_01 → self",
    "char_4011_lessng spawn:born equipment_system_fearless_buff_x → self",
    "char_4011_lessng spawn:born equipment_system_fearless_buff_y → self",
+   "char_4011_lessng status lessng_buff_01",
    "enemy_1249_lysdb_2 spawn:castLoop enemy_lysdb_attack_start → self",
    "enemy_1329_cbshld spawn:cast enemy_cbshld_attack_start_01 → self",
    "enemy_1329_cbshld spawn:cast enemy_cbshld_attack_start_02 → self"
@@ -8383,11 +8394,14 @@
    "char_4011_lessng spawn:born common_char_birth_01 → self",
    "char_4011_lessng spawn:born equipment_system_fearless_buff_x → self",
    "char_4011_lessng spawn:born equipment_system_fearless_buff_y → self",
+   "char_4011_lessng status lessng_buff_01",
    "enemy_1249_lysdb_2 spawn:castLoop enemy_lysdb_attack_start → self"
   ],
   "diy-087": [
    "- spawn enemy_darmy_attack_hit_01 → ally",
    "- spawn zuole_skill_01_hit_01 → enemy",
+   "- spawn zuole_skill_03_hit_01 → enemy",
+   "- spawn zuole_skill_03_hit_02 → enemy",
    "- spawn:dead common_char_die_01",
    "- spawn:dead common_enemy_die_01 → enemy",
    "- spawn:elemBurst common_darkdamage_hit → ally",
@@ -8404,12 +8418,17 @@
    "char_4121_zuole skillStart zuole_skill_03_start_01_front_01+zuole_skill_03_start_02_right_01+zuole_skill_03_range_01_right_01",
    "char_4121_zuole spawn:born common_char_birth_01 → self",
    "char_4121_zuole spawn:born equipment_system_musha_buff_x → self",
-   "char_4121_zuole spawn:born equipment_system_musha_buff_y → self"
+   "char_4121_zuole spawn:born equipment_system_musha_buff_y → self",
+   "char_4121_zuole status zuole_shield_02",
+   "char_4121_zuole status zuole_shield_front_01"
   ],
   "diy-088": [
    "- spawn common_enemy_hit_01 → ally",
    "- spawn enemy_tgshd_attack_hit → ally",
+   "- spawn uniequip_002_musha_02 → ally",
    "- spawn zuole_skill_01_hit_01 → enemy",
+   "- spawn zuole_skill_03_hit_01 → enemy",
+   "- spawn zuole_skill_03_hit_02 → enemy",
    "- spawn:dead common_char_die_01",
    "- spawn:dead common_enemy_die_01 → enemy",
    "- status buff_stun → enemy",
@@ -8425,6 +8444,8 @@
    "char_4121_zuole spawn:born common_char_birth_01 → self",
    "char_4121_zuole spawn:born equipment_system_musha_buff_x → self",
    "char_4121_zuole spawn:born equipment_system_musha_buff_y → self",
+   "char_4121_zuole status zuole_shield_02",
+   "char_4121_zuole status zuole_shield_front_01",
    "enemy_1402_tgshd_2 spawn:cast enemy_tgshd_attack_start_01 → self",
    "enemy_1402_tgshd_2 spawn:cast enemy_tgshd_attack_start_02 → self"
   ],
