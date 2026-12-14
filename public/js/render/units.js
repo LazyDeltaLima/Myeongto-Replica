@@ -813,11 +813,13 @@ export const FORMS = Object.freeze({
   }),
   // 2026-11-14: the Combat cast before it (server kitParasite → form 'cast', null if it is cut): mode Default's Combat
   // `_animKey` Parasitic — the clip plays twice, once casting, once more as mode Parasitic's Anim on the attachment;
-  // 2026-12-13: as the attachment ends (form 'detached') mode Default's Reborn plays Start once, the walk going on under it
+  // 2026-12-13: as the attachment ends (form 'detached') mode Default's Reborn plays Start once, the walk going on under it;
+  // 2026-12-14: a cast clip, so the state machine's own clips cut it (`castOver`): a stun / freeze / levitation entered
+  // meanwhile, its walk played again as its move speed or slow changes (Enemy.OnAttributeDirty → MoveState.UpdateMoveAnimation)
   enemy_9007_acelem: Object.freeze({
     cast: Object.freeze({ change: 'Parasitic', roles: Object.freeze({}) }),
     parasitic: Object.freeze({ change: 'Parasitic', roles: Object.freeze({ idle: 'Idle_2', deploy: 'Idle_2' }) }),
-    detached: Object.freeze({ change: 'Start', roles: Object.freeze({}) }),
+    detached: Object.freeze({ change: 'Start', castOver: true, roles: Object.freeze({}) }),
   }),
   // 假想敌：镜膜: the first silence stops its fan for good (server refraction → form 'stopped'): the B_* clip set
   // (upstream #481, upstream PR #613)
@@ -1156,9 +1158,11 @@ function bar(P, parent, color, alpha = 1) {
  *   a status's source (onStatus; fxstatus.js statusSource) and its layer count
  * @typedef {{ change?: string | readonly string[] | null, end?: string | null, endLen?: number, next?: string | null,
  *   leave?: string | readonly string[] | null, hold?: boolean, stands?: boolean, quiet?: boolean, endsWithSkill?: boolean,
- *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, face?: number, roles: SpineRoles,
+ *   endsOnDeath?: boolean, mix?: Readonly<Record<string, string>>, face?: number, castOver?: boolean, roles: SpineRoles,
  *   bySkill?: undefined }} FormMode a FORMS mode of a model
- *   (`endLen`: the seconds the closing clip is fitted to — a 重生's, RebornState's playback clip ÷ time;
+ *   (`castOver`: the change clip is an ability's cast clip over the unit's state — a control state entered or the walk
+ *   played again cuts it, SpineActor.setForm `cut`;
+ *   `endLen`: the seconds the closing clip is fitted to — a 重生's, RebornState's playback clip ÷ time;
  *   `mix`: a `stands` form's change clip by the clip the unit fell on — the skin's `_mixSettings` into its idle;
  *   `face`: an enemy model's left / right (±1) as it enters the form — formFace)
  * @typedef {FormMode | { bySkill: readonly FormMode[], roles?: undefined }} FormSpec a FORMS mode, or one per picked skill
@@ -1646,7 +1650,7 @@ export class UnitView {
       return rest.length ? rest : null;
     };
     const change = f ? unlate(f.change) : null;
-    if (f) this.actor.setForm(f.roles, change, f.end && dur > 0 ? { clip: f.end, in: dur, roles: next, len: f.endLen } : null, !!f.hold);
+    if (f) this.actor.setForm(f.roles, change, f.end && dur > 0 ? { clip: f.end, in: dur, roles: next, len: f.endLen } : null, !!f.hold, !!f.castOver);
     // (`cut`: the form ended by something that plays its own clip — 雪猎's reload cut by an attack: no `leave` clip)
     else if (prev) this.actor.setForm(null, prev.leave && !fx?.cut ? unlate(prev.leave) : null);
   }

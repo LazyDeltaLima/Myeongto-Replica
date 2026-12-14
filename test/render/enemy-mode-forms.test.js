@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
-import { UF } from '../../shared/constants.js';
+import { UF, ANIM } from '../../shared/constants.js';
 import { faceEvent } from '../../public/js/render/face-turn.js';
 import { renderInfo } from '../../public/js/render/app/info.js';
 import { unitInfo } from '../../server/sim/snapshot.js';
@@ -265,7 +265,54 @@ modelTest('假想敌：淤困: Parasitic while its Combat casts on its blocker, 
   assert.deepEqual(r3.forms, [['detached', 'Start']], 'the attachment over: Reborn\'s Start');
 });
 
-test('假想敌：淤困: a cast cut by a stun takes its form back', { skip: !haveModel('enemy_9007_acelem') && 'no model' }, async () => {
+// 2026-12-14 (공식 클라에서 확인): Reborn's Start is a cast clip over its state — Enemy.States.StunState.OnEnter stops the
+// animator (no Stun clip), MoveState plays Move again as its move speed / slow changes (Enemy.OnAttributeDirty); a stun on
+// as the attachment ends does not cut it (TriggerAbility `_checkCanUseAblityFlag` 0: Start plays over the stun)
+async function aceDetached(stunned = false) {
+  const ID = 'enemy_9007_acelem';
+  const h = arena([9, 5]);
+  h.step();
+  const e = h.spawn(ID, { pos: [9, 5], routeIndex: 0, mods: { speedMul: 0 } });
+  const v = await view(ID, e.x, e.y);
+  play(h, e, v, 1.6);
+  assert.ok(e.findBuff('ab:parasiteAttached'), 'attached');
+  const snap = (o = {}) => v.sync({ x: e.x, y: e.y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: ANIM.IDLE, vx: 0, ...o }, 0);
+  if (stunned) snap({ flags: UF.STUNNED, anim: ANIM.STUN });
+  else snap();
+  const host = h.b.units.find((u) => u.alive && u.side !== e.side);
+  h.b.retreat(host, { reason: 'test' });
+  const r = play(h, e, v, 0.05);
+  assert.deepEqual(r.forms, [['detached', 'Start']]);
+  return { v, snap };
+}
+modelTest('假想敌：淤困: its Start gives way to a stun, and to its walk replayed as a slow comes', 'enemy_9007_acelem', async () => {
+  let { v, snap } = await aceDetached();
+  snap({ anim: ANIM.MOVE, walk: 0.5 });   // (the first walking snapshot of a slowed one: no change of the attribute)
+  frames(v, 0.2);
+  assert.equal(v.actor.current, 'Start', 'walking on under the Start');
+  snap({ anim: ANIM.MOVE, walk: 0.3 });
+  assert.equal(v.actor.current, 'Move', 'a slow replays Move over the Start');
+  ({ v, snap } = await aceDetached());
+  snap({ anim: ANIM.MOVE });
+  frames(v, 0.2);
+  snap({ flags: UF.STUNNED, anim: ANIM.STUN });
+  assert.equal(v.actor.mode, 'stun', 'a stun cuts the Start');
+  assert.ok(v.actor.frozen, '… where it is (no Stun clip: the animator stops)');
+  frames(v, 0.1);
+  snap({ anim: ANIM.MOVE });
+  assert.equal(v.actor.current, 'Move', 'back in its MOVE state: Move');
+});
+modelTest('假想敌：淤困: stunned as the attachment ends, its Start plays over the stun', 'enemy_9007_acelem', async () => {
+  const { v, snap } = await aceDetached(true);
+  frames(v, 0.3);
+  snap({ flags: UF.STUNNED, anim: ANIM.STUN });
+  assert.equal(v.actor.current, 'Start', 'the Start goes on');
+  assert.equal(v.actor.mode, 'change');
+  frames(v, clipLen('enemy_9007_acelem', 'Start'));
+  assert.equal(v.actor.mode, 'stun', 'then the stun holds it');
+});
+
+test('假想敌：淤困: a cast cut by a stun takes its form back',{ skip: !haveModel('enemy_9007_acelem') && 'no model' }, async () => {
   const ID = 'enemy_9007_acelem';
   const h = arena([9, 5]);
   h.step();

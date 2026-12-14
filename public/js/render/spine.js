@@ -39,10 +39,11 @@
 //                                         ('fall') plays its Die clip and lies on its last frame and an enemy's freezes the
 //                                         current track at timeScale 0, as a freeze ('hold') does for both; a sleeping ally
 //                                         ('doze') and a levitated enemy ('idle') stand on the idle clip
-//   setForm(roles, change, end)           another clip set of the skeleton (an enemy's mode, a 傀儡师's 替身), after a change clip
+//   setForm(roles, change, end, hold, cut) another clip set of the skeleton (an enemy's mode, a 傀儡师's 替身), after a change clip
 //                                         (no attack cuts the change clip short); `end` = { clip, in, roles? }: a
 //                                         closing clip timed to end `in` s from now (a 重生's last clip ends with the
-//                                         重生), landing in `roles`
+//                                         重生), landing in `roles`; `cut`: the change clip is an ability's over the
+//                                         walk, which a new control state or a walk replayed (setWalkScale) cuts
 //   setSkin(name)                         a Spine skin over the default one (render/units.js SKIN_FORMS), null: default only
 //   update(dt)                            advances the skeleton (autoUpdate is off: one clock for everything)
 //   poseHeld()                            true while the pose cannot change (render/units.js then neither re-poses nor
@@ -513,11 +514,13 @@ export class SpineActor {
    * included); `change` = a transition clip played once first (also while stunned: the pose it ends in is the one a stun
    * then holds). `end` = { clip, in, roles? } (game s): a closing clip played the same way so that it ends `in` s from
    * now (`len`: fitted to that many game seconds instead of its own length), landing in `roles` — a leader's 重生 ends on its last clip while the sim still holds it, and the next form
-   * starts on its own clips.
+   * starts on its own clips. `cut`: the change clip is an ability's cast clip over the unit's state (render/units.js FORMS
+   * `castOver`), cut short as the client's state machine plays its own clip (setBase, setWalkScale).
    * @param {SpineRoles | null} roles @param {string | readonly string[] | null} [change]
    * @param {{ clip: string, in: number, roles?: SpineRoles | null, len?: number } | null} [end] @param {boolean} [hold]
+   * @param {boolean} [cut]
    */
-  setForm(roles, change = null, end = null, hold = false) {
+  setForm(roles, change = null, end = null, hold = false, cut = false) {
     const anims = this._baseRoles();
     this.formRoles = roles || null;   // kept over a later skill slot (_applyRoles)
     this.roles = roles ? { ...anims, ...roles } : anims;
@@ -530,7 +533,7 @@ export class SpineActor {
       this.endAt = this.clock + Math.max(0, end.in - this.endLen);
       this.endRoles = end.roles || null;
     }
-    if (change && this._changeClips(change).length) this._change(change, hold);
+    if (change && this._changeClips(change).length) this._change(change, hold, 1, cut);
     else if (this.mode === 'base' || this.mode === 'held') { this.mode = 'base'; this._play(this._baseName(), true); }
     else if (this.mode === 'stun' && this.stunHow !== 'freeze' && this.has(this.roles.stun?.loop)) this._play(this.roles.stun.loop, this._stunLoops());
   }
@@ -606,16 +609,19 @@ export class SpineActor {
 
   /**
    * Play a form's transition clip once — or its clips one after another (an array: 风丸's 替身 comes on Die_2 then
-   * Start_B); attacks and the resting state wait for them (mode 'change').
+   * Start_B); attacks and the resting state wait for them (mode 'change') — unless `cut` (setForm): then a new control
+   * state or a walk replayed cuts it (setBase, setWalkScale).
    * @param {string | readonly string[]} clip @param {boolean} [hold] @param {number} [speed] its rate (a closing clip's `len`)
+   * @param {boolean} [cut]
    */
-  _change(clip, hold = false, speed = 1) {
+  _change(clip, hold = false, speed = 1, cut = false) {
     const clips = this._changeClips(clip);
     if (!clips.length) return;
     if (this.mode !== 'change') this.stunWanted = this.mode === 'stun';
     this.frozen = false;
     this.mode = 'change';
     this.changeHold = !!hold;   // the last clip's last frame stays (mode 'held') until the form ends: 赤刃明霄陈 gone
+    this.changeCut = !!cut && !hold;
     this._play(clips[0], false, { mix: 0.08, timeScale: speed });
     this.changeNext = clips.slice(1);   // update plays each as the one before ends
     this.changeNextAt = this.clock + this.dur(clips[0]) / speed;
@@ -729,12 +735,20 @@ export class SpineActor {
   /**
    * The speed an enemy's walk is asked for (render/units.js: b.snap `walk` — its move speed buffs and slows, the client's
    * `Enemy.PlayMoveAnim`, played again by `Enemy.OnAttributeDirty` as they change): a walk loop on track 0 takes it at
-   * once. @param {number} k
+   * once. A cast clip over the walk (setForm `cut`) ends there: the walk is played again over it (假想敌：淤困's Start).
+   * @param {number} k
    */
   setWalkScale(k) {
     const v = Number.isFinite(k) && k >= 0 ? k : 1;
     if (v === this.walkScale) return;
     this.walkScale = v;
+    // (only while it walks: the client replays Move only in its MOVE state; the sim sends a speed only for a walking
+    // enemy, so the first one after a stand is no change of the attribute)
+    if (this.mode === 'change' && this.changeCut && this.base === 'move' && !this.stunWanted && !this.dead) {
+      this.mode = 'base';
+      this._play(this._baseName(), true);
+      return;
+    }
     const e = this.spine.state.tracks[0];
     const name = e?.animation?.name;
     // (the walk loop is played at its walk speed alone: _baseName through _play / _queue without a timeScale)
@@ -749,7 +763,11 @@ export class SpineActor {
     if (this.dead || this.still) return;
     const b = base === 'move' || base === 'stun' ? base : 'idle';
     this.stunPose = b === 'stun' ? pose : null;
-    // a mode change clip plays out first; the resting state it lands in is remembered
+    // a mode change clip plays out first; the resting state it lands in is remembered — but a cast clip over the walk
+    // (setForm `cut`) gives way to a control state entered meanwhile: the client's Enemy.States.StunState stops the
+    // animator (or plays its Stun), FreezeState stops it, LevitateState plays Idle (a stun already on as it began
+    // goes on under it: the cast played over that state)
+    if (this.mode === 'change' && this.changeCut && b === 'stun' && !this.stunWanted) { this.mode = 'base'; this._enterStun(); return; }
     if (this.mode === 'change') { this.stunWanted = b === 'stun'; if (b !== 'stun') this.base = b; return; }
     if (this.mode === 'held') { if (b !== 'stun') this.base = b; return; }   // a held change clip: the form's end decides
     if (b === 'stun') { this._enterStun(); return; }
