@@ -183,11 +183,34 @@ def op_entry(path):
     return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {})}
 
 
+def emitted(d):
+    """(projectile key, mount name) of the EmitProjectile node an ability's `_actions` runs at its strike (a top-level node of
+    its SerializedState that shoots from the caster — `_sourceType` SOURCE, not from its target or a projectile: 冻河 S2's
+    projectile_chr_tocka_s2 at Skill_2's OnAttack), or None. An unknown mount name stops the run."""
+    acts = d.get('_actions')
+    st = acts.get('SerializedState') if isinstance(acts, dict) else None
+    if not isinstance(st, str) or 'EmitProjectile' not in st:
+        return None
+    for n in json.loads(st):
+        if not isinstance(n, dict) or not str(n.get('$type', '')).endswith('+EmitProjectile'):
+            continue
+        key = n.get('_projectileKey')
+        if (not isinstance(key, str) or not key or n.get('_sourceType') != 'SOURCE' or n.get('_useTargetAsStartPoint')
+                or n.get('_useSourceProjectileAsStartPoint') or n.get('_startPosFromBB') or n.get('_emitOnRootTile')):
+            continue
+        mount = n.get('_mountPoint')
+        if mount not in ep.MOUNTS:
+            raise SystemExit(f'{key}: an EmitProjectile node with the mount {mount!r} — read which point it leaves')
+        return key, mount
+    return None
+
+
 def skill_shots(C, wanted):
     """({skill prefabId: {key, mount, anim, combat}}, {skill prefabId read}) of a client's skill bundle: a skill's own shot
-    (battle/prefabs/[uc]skills.ab `<prefabId>/…` `_projectileKey`, the shallowest ability that names one, End… abilities
-    aside) — what the attack of a skill without a mode of its own fires (能天使 S1's projectile_angel, 号角 S1's
-    projectile_chr_horn_s1); tools/build-data.mjs opShot takes it for a skill without table duration."""
+    (battle/prefabs/[uc]skills.ab `<prefabId>/…` `_projectileKey`, or an EmitProjectile node of its `_actions` — emitted() —,
+    the shallowest ability that names one, End… abilities aside) — what the attack of a skill without a mode of its own
+    fires (能天使 S1's projectile_angel, 号角 S1's projectile_chr_horn_s1, 冻河 S2's projectile_chr_tocka_s2); tools/build-data.mjs
+    opShot takes it for a skill without table duration."""
     found, read, bare, drone = {}, set(), set(), {}
     for gp, d, _ in skills_tree(C):
         sid, _, rest = gp.partition('/')
@@ -197,6 +220,9 @@ def skill_shots(C, wanted):
         key = d.get('_projectileKey')
         if '_animKey' in d and not key and re.match(r'Blocked[^/]*$', rest):
             bare.add(sid)   # it strikes a blocked enemy without a projectile
+        node = None if isinstance(key, str) and key else emitted(d)
+        if node:
+            key = node[0]
         if not isinstance(key, str) or not key or any(END_ABILITY.match(x) for x in rest.split('/') if x):
             continue
         if DRONE.search('/' + rest):
@@ -204,7 +230,7 @@ def skill_shots(C, wanted):
             continue
         rank = (gp.count('/'), gp)
         if sid not in found or rank < found[sid][0]:
-            mount = ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
+            mount = node[1] if node else ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
             anim = d.get('_animKey')
             found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {})})
     return {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}, read

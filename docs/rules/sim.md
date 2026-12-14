@@ -2572,7 +2572,10 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),
   스노우헌터 S2(`projectile_chr_snhunt_02`, 전: 손 값 16칸/초 → 10), 아르케토 S2의 첫 화살(`projectile_chr_archet_s2`, 전: 16 → 10; 튕김은 맞은 적 자리에서 16칸/초
   [추정·미조사: `BouncedAdvancedMovement`의 튕김 속도·점을 클라에서 안 읽음]). 렌더는 사건의 `flight`(`fx/kitofficial.js` 날아가는 그림)나 같은 기록의 `recFlightOf`
-  (`fxgame.js skillShotOut`)로 같은 시간. 기록에 없는 투사체(토스카 S2 `projectile_chr_tocka_s2`·로고스 T1 `projectile_chr_logos_t`·스테인리스의 게 장치 `projectile_chr_ironmn_pile3`)는 아직 유닛에서 유닛으로.
+  (`fxgame.js skillShotOut`)로 같은 시간. 토스카 S2(`projectile_chr_tocka_s2`, 2026-12-15; 전: 손 값 10칸/초로 유닛에서 유닛으로)는 능력 필드
+  `_projectileKey`가 아니라 스킬 프리팹 `skchr_tocka_2` 뿌리 능력(`Skill_2`, `_waitForAttackEvent` 1)의 `_actions` 속 `EmitProjectile` 노드(`_mountPoint` MUZZLE,
+  `_sourceType` SOURCE)가 쏜다(공식 클라에서 확인) — `op_projectiles.py emitted`가 그 노드도 그 능력의 샷으로 읽어 `shot.skills[1]`(Skill_2 0.8초의 총구)이 되고,
+  키트는 그 기록으로 총구 → 아군의 명중점을 난다. 모든 시즌 기물·선발의 스킬 프리팹(두 클라) 중 이런 노드로 쏘는 것은 그것 하나다. 기록에 없는 투사체(로고스 T1 `projectile_chr_logos_t`·스테인리스의 게 장치 `projectile_chr_ironmn_pile3`)는 아직 유닛에서 유닛으로.
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.

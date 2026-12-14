@@ -37,8 +37,9 @@
 //   of hers that is larger stays as it is —, losing its starting amount ÷ shield_time every second; the attacker, when
 //   alive and not an ally, is 晕眩 `stun` s; T1; the effect ends.
 // - S2 意欲呼啸之心 (AUTO, time SP): cast once its SP is full and an ally operator on the field holds no S2 effect of anyone and
-//   has a skill that is not passive: the latest deployed one but herself, else herself (GroupSelector). Its shot (projectile
-//   speed S2_SHOT) puts the effect on: every 0.2 s, once the ally's skill could be cast (CheckCharSkillAvailable), or as the
+//   has a skill that is not passive: the latest deployed one but herself, else herself (GroupSelector). Its shot
+//   (projectile_chr_tocka_s2, an EmitProjectile node of the skill ability: her muzzle → the ally's hit point at its record's
+//   speed) puts the effect on: every 0.2 s, once the ally's skill could be cast (CheckCharSkillAvailable), or as the
 //   ally starts its skill (ON_SKILL_START / ON_TOGGLE_SKILL_START) — ASPD +attack_speed for buff_duration s (EXTEND), T1,
 //   the effect ends. Meanwhile, every 0.2 s, a MANUAL skill of that ally is cast as soon as it can be (TriggerSkill: the
 //   client's Character.RemoteTrigSkill → BasicSkill.IsTriggerable → UseSkill, outside the 卫戍协议 automatic operations'
@@ -55,13 +56,14 @@
 //   a passive of the S3 pick (S3Passive): the effect leaves with her.
 // Statuses: 晕眩 (S1, S3), 虚弱 (T2).
 
-import { num, up, talentBb, skillRec, giveSp, alliesInGridOf } from '../shared/tier1.js';
+import { num, up, talentBb, skillRec, giveSp, alliesInGridOf, shotPath } from '../shared/tier1.js';
 /** @import { KitFns, Bb, DmgRec } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { ShotHit } from '../../../ai.js' */
+/** @import { Profile } from '../../../professions.js' */
 
 const S1 = 'skchr_tocka_1';
 const S2 = 'skchr_tocka_2';
@@ -79,8 +81,6 @@ export const VISIT = 'tocka:visit';
 const T2_SIGNAL = 'T2Attack';
 /** tocka_s2[trigger] / [auto_skill]: their trigger interval (s). */
 const POLL = 0.2;
-/** projectile_chr_tocka_s2 (AdvancedMovement `_speed`, tiles/s): S2's shot to its ally. */
-const S2_SHOT = 10;
 /** BlockDamage ANY_ATTACK_EXCEPT_ELEMENT: S1's 屏障 takes every damage type but 元素伤害. */
 const SHIELD_TYPES = Object.freeze(['phys', 'arts', 'true']);
 
@@ -155,7 +155,7 @@ function syncT2(unit, t2) {
   unit.profile = unit.mem.tockaT2 = t2Profile(cur, t2);
 }
 
-/** T2Attack: the attack's damage on every enemy within attack@projectile_range of the hit, 虚弱 and the 持续伤害 on each. @param {Record<string, any>} base @param {Bb} t2 */
+/** T2Attack: the attack's damage on every enemy within attack@projectile_range of the hit, 虚弱 and the 持续伤害 on each. @param {Profile} base @param {Bb} t2 */
 function t2Profile(base, t2) {
   const radius = num(t2['attack@projectile_range'], 0);
   const dur = num(t2['attack@t2_buff_duration'], 0);
@@ -164,7 +164,7 @@ function t2Profile(base, t2) {
   const prev = base.onEachHit;
   return {
     ...base, splashRadius: radius, splashScale: 1,
-    onEachHit(/** @type {Battle} */ b, /** @type {Unit} */ u, /** @type {Unit} */ victim, /** @type {Record<string, any>} */ hc) {
+    onEachHit(/** @type {Battle} */ b, /** @type {Unit} */ u, /** @type {Unit} */ victim, /** @type {Record<string, unknown>} */ hc) {
       if (prev) prev(b, u, victim, hc);
       t2Debuff(b, u, victim, dur, weak, scale);
     },
@@ -331,7 +331,10 @@ export default {
             const t = s2Target(battle, unit);
             if (!t) return;
             if (t === unit) { s2Apply(battle, unit, t, b2, t1, hasT2); return; }
-            battle.addProjectile({ from: unit, target: t, speed: S2_SHOT, visual: 'orb', source: unit, onHit: (/** @type {ShotHit} */ { target }) => { if (target) s2Apply(battle, unit, target, b2, t1, hasT2, true); } });
+            // projectile_chr_tocka_s2 (shot.skills[1]: the EmitProjectile node of the skill ability, at Skill_2's OnAttack) from
+            // her muzzle to the ally's hit point (shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」)
+            const { speed, ends } = shotPath(unit, unit.def?.shot?.skills?.[1], t);
+            battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'orb', source: unit, onHit: (/** @type {ShotHit} */ { target }) => { if (target) s2Apply(battle, unit, target, b2, t1, hasT2, true); } });
           },
         },
         [S3]: {
