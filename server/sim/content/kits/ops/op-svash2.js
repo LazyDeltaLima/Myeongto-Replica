@@ -39,7 +39,8 @@ const JOINT = Object.freeze({ look: 0.1, step: 0.034, first: 1.0 });
  * DealWithFaceDirection), and plays Skill_3_Deploy only when he is idle (its AnimationEmitBehaviour `checkCanUseAbilityFlag`,
  * `checkCannotUseWhenNotIdle`); its BuffDuringCastingFixed svash2_s_3[idle_anim] (`lifeTime` IDLE_ANIM s, cleared with the
  * cast) casts IdleAnim as it finishes — Idle, turned back to his deploy direction (`faceToIdleDirection`), when he is idle
- * then (docs/rules/sim.md 「凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새」).
+ * then (docs/rules/sim.md 「凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새」). His S3's own BirdAura_Self (svash2_s_3[self_bird_onuse]
+ * ON_BUFF_START) plays no clip: its cast starts inside the skill's ActiveBuffAbility, while he is still in the Skill state.
  */
 const IDLE_ANIM = 1.1;
 /** A client PrecisePeriodicTimer's turn: due within this much (`MathUtil.LE`), the rest carried over. */
@@ -143,9 +144,15 @@ export default {
       if (idleNow(battle, unit)) battle._ev(['face', unit.id]);
       else unit.faced = true;
     };
-    /** The bird leaves the operator it was on (render: its effects end). @param {Battle} battle @param {Unit} unit @param {JointBird} st */
+    /**
+     * The bird leaves the operator it was on (render: its effects end). Within IDLE_ANIM s BirdAura's cast ends with it and
+     * clears svash2_s_3[idle_anim] (BuffDuringCastingFixed.OnCastFinish), whose ON_BUFF_FINISH casts IdleAnim now: when he is
+     * idle, its Idle cuts Skill_3_Deploy (`signal` 'birdAura', `own`, `on` 0: render UnitView.onSignal).
+     * @param {Battle} battle @param {Unit} unit @param {JointBird} st
+     */
     const birdOff = (battle, unit, st) => {
-      if (st.on) battle.fx('svashBird', { x: st.on.x, y: st.on.y, id: unit.id, ally: st.on.id, on: 0 });
+      const idle = st.idleAt != null && idleNow(battle, unit);
+      if (st.on) battle.fx('svashBird', { x: st.on.x, y: st.on.y, id: unit.id, ally: st.on.id, on: 0, ...(idle ? { signal: 'birdAura', own: 1 } : null) });
       st.on = null;
       idleAnim(battle, unit, st);
     };

@@ -635,9 +635,14 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     폭탄이 클립 없이 지나감). 테스트 `test/render/swire2-signal-clips.test.js`. [실제 판 이상 없음 2026-10-28]
   - 실버애쉬 더 레인프로스트 S3의 새가 다른 오퍼에게 붙을 때(2026-12-14, 공식 클라에서 확인 — 스킬 프리팹 `skchr_svash2_3` `BirdAura`의 `AnimationEmitBehaviour`):
     그가 IDLE일 때만 `Skill_3_Deploy`를 **속도 1로** 한 번 — 키트가 fx 'svashBird' `{ signal: 'birdAura', own: 1, t: 1.1 }`, S3 역할 `signals`(`SIGNAL_CLIPS`).
-    `own`이면 `SpineActor.signalSwing`이 공격 간격에 맞춰 늘이지 않고 `t`(그 뒤 `IdleAnim`이 `Idle`을 트는 1.1초)까지만 둠. S3 시작의 `BirdAura_Self`는 같은 클립을
-    가졌지만 그때 그는 시전 상태(CastSkill `_switchToState` 1)라 안 틂. 시뮬·방향은 rules/sim.md 「凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새」.
-    재발 방지: `test/render/svash2-bird-aura-clip.test.js`. [화면 미확인]
+    `own`이면 `SpineActor.signalSwing`이 공격 간격에 맞춰 늘이지 않고 `t`(그 뒤 `IdleAnim`이 `Idle`을 트는 1.1초)까지만 둠. 그 오퍼가 1.1초 안에 떠나면
+    (2026-12-14, 공식 클라에서 확인 — `BuffDuringCastingFixed.OnCastFinish`가 `svash2_s_3[idle_anim]`을 지우고 그 끝 처리 `Buff.OnFinish`가 ON_BUFF_FINISH의 `IdleAnim`을 바로 시전)
+    그때 `Idle`이 온다 → 새가 떠나는 fx 'svashBird' `on` 0에 그가 IDLE이면 `{ signal: 'birdAura', own: 1 }`, `SpineActor.signalOver`가 아직 도는 그 클립을 다음 프레임에 끝냄
+    (다른 클립이 이미 덮었으면 그대로). 이 fx의 `on`은 새의 것이라 `UnitView.onSignal`은 역할이 그 신호의 채널을 가질 때만 `on`을 채널로 읽는다 — 전에는 늘 채널로 읽어 이 클립이 실제 판에서 안 틀렸다.
+    S3 시작의 `BirdAura_Self`는 같은 클립을 가졌지만 안 튼다(2026-12-14, 공식 클라에서 확인 — CastSkill `_switchToState` 1 → `SwitchToSkillState`; 스킬 상태의 `_StartSkill`이 건 끝 콜백만
+    IDLE로 돌리는데, 그 버프는 뿌리 능력 `ActiveBuffAbility.DoOnSpellStart`의 `AddBuff` 안에서 ON_BUFF_START로 `BirdAura_Self`를 시전하고 그 ON_CAST_START(`_DoCast` 첫 단계, 코루틴의 첫 `MoveNext`는 바로 돎)의
+    `AnimationEmitBehaviour._DoPlayAnimation`이 `currentStateId` ≠ 1이라 돌아감). 시뮬·방향은 rules/sim.md 「凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새」.
+    재발 방지: `test/render/svash2-bird-aura-clip.test.js`(실제 시뮬 fx를 `UnitView.onSignalFx`로). [화면 미확인]
   - 모드 키 = Default 키(평타 클립) + 스킬 클립이 Begin·idle 없는 한 개 → 그 클립은 시전 한 번(스킬 프리팹 시전 능력 `local-skill-cast.json`:
     블레미샤인 S2 `Skill_2`, 스펙터 S1 `Skill_1`, 치우바이 S2 `Skill_2`, 데겐블레허 S1 `Skill_1`(ReplacementSkill), 필라에 S1 `Skill_1`), 공격은 평타 클립.
   - 리드 더 플레임 섀도우 S2는 모드가 없음(공격 = Default `Attack`); 스킬 프리팹 능력이 `Skill_2`를 지속마다 한 번(`cd 20`, `cdKey duration`) — 손 목록.
@@ -866,6 +871,9 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     (그동안은 즉시 숨었음, 키트 [ASSUMED]였던 부분). 착지는 【移动】 클립 키 `land` → `Skill_3_Restart_End`. 골든 변화 없음(코퍼스에 닻과 함께 S3 쓰는 시나리오 없음). [화면 미확인]
   - **G** 予愿安洁莉娜 S3가 처음 칸 밖에서 끝나면 복귀 비행(Comback)이 `Skill_3_Restart_Begin`으로 시작 [추정: 어느 노드가 트는지] — 키트 'aglnaFlight' 켜짐 fx의
     `signal: 'comeback'`, 스킬이 끝나는 그 프레임의 신호 클립이 `Skill_3_End`를 대신한다(`spine.js setSkill`). [화면 미확인]
+    2026-10-23(르무엔 S2 채널)부터 2026-12-14까지 실제 판에서는 안 틀었다: `app.js`가 fx의 `on`을 늘 채널 잡기(`holdSignal`)로 넘겨 채널 없는 신호가 버려졌다 —
+    이제 fx는 `UnitView.onSignalFx` 한 곳으로 넘어가고 `on`은 역할이 그 신호의 채널을 가질 때만 채널이다(아래 「스킬 중 공격 클립」 실버애쉬 더 레인프로스트).
+    재발 방지: `test/render/skill-mode-clips.test.js` 「予愿安洁莉娜 S3 ending away」(fx를 그대로 넘김).
   - **G** 스킬 프리팹 연출. 泥岩 S3 휴면(`skchr_mudrok_3/SleepAura` `_default {Skill_2_Begin, Skill_2_Sleep, Skill_2_Awake}`): 키트 'stone'·'rockfall' fx에
     `form`(`'dormant'`/null) → `FORMS.char_311_mudrok`(뒤 모델엔 세 클립이 없어 `Skill_2_Idle`로 잠듦 — 형태 `idle`은 클립 목록 중 그 골격에 있는 첫 것).
     歌蕾蒂娅 S3(`skchr_glady_3` 순차 능력: Chant `Skill_3_Startup` → 모드 S3 Idle→`Skill_3_Chant` → FinalAttack `_default {Skill_3_Begin, _Loop, _End}`):

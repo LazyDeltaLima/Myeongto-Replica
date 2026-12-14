@@ -1131,6 +1131,21 @@ export class SpineActor {
   }
 
   /**
+   * The ability that follows an `own` signal's clip plays the resting one now (凛御银灰 S3: his bird left the operator within
+   * the 1.1 s of svash2_s_3[idle_anim], whose finish casts IdleAnim — Idle): that clip, still running, ends on the next frame
+   * the way its held time would end it; anything else that took over is left alone.
+   * @param {string} signal
+   */
+  signalOver(signal) {
+    if (this.pendingSignal?.signal === signal) this.pendingSignal = null;
+    if (this.mode !== 'attack' || this.swingAt != null) return;
+    const role = this._attackClip();
+    const raw = role?.signals?.[signal];
+    if (!this.has(raw) || this.current !== this._dn(role, raw)) return;
+    this.attackUntil = this.swingUntil = Math.min(this.attackUntil, this.clock);
+  }
+
+  /**
    * A channel the sim holds on (an fx `signal` with `on`: 蕾缪安 S2's aim, the S2 mode's Aim ability beside its Normal attack —
    * tools/assets/anim-overrides.mjs SIGNAL_CLIPS { begin, loop, end }): on = its begin once, then its loop until off; off =
    * its end, played out as a skill's End is (mode skillEnd), then the resting state. The running skill's clip names it, else

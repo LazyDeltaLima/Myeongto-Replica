@@ -160,8 +160,8 @@ test('涤火杰西卡 S3: the shell plays Skill_3_Skill over her attack time, no
   assert.equal(down.signalSwing('extraBomb', 1.8), true);
   assert.equal(down.current, 'Skill_Down_3_Skill');
 
-  const app = readFileSync(path.join(ROOT, 'public/js/render/app.js'), 'utf8');
-  assert.ok(app.includes('!e[4].attackTurn && Number(e[4].t) > 0'), 'render/app.js keeps a fx\'s `t` apart from the signal\'s time');
+  const units = readFileSync(path.join(ROOT, 'public/js/render/units.js'), 'utf8');
+  assert.ok(units.includes('!o.attackTurn && Number(o.t) > 0'), 'UnitView.onSignalFx keeps a fx\'s `t` apart from the signal\'s time');
   const kit = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/op-jesca2.js'), 'utf8');
   assert.ok(/'bombardShell'.*signal: 'extraBomb', attackTurn: 1/.test(kit), 'the kit\'s shell fx signals the clip');
 });

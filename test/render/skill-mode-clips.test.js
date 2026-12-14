@@ -432,7 +432,7 @@ test('予愿安洁莉娜 S3 ending away from her tile: the way home opens on Ski
   const v = await view('char_1015_aglna2', { skillIndex: 2 });
   v.setSkill(true);
   secs(v, 2);
-  v.onSignal('comeback');   // the kit's 'aglnaFlight' { on: 1, signal } from the skill's onEnd …
+  v.onSignalFx({ on: 1, signal: 'comeback' });   // the kit's 'aglnaFlight' { on: 1, signal } from the skill's onEnd, as render/app.js hands it on …
   v.setSkill(false);        // … then the skill's off event
   assert.equal(v.actor.current, 'Skill_3_Restart_Begin');
   const w = await view('char_1015_aglna2', { skillIndex: 2 });

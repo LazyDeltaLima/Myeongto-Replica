@@ -2210,17 +2210,30 @@ export class UnitView {
   /**
    * An fx `signal` of this unit (秘术师 'store', 凯尔希·思衡托 S3 'takeoff'): the role's clip for it over `t` game s (the fx's),
    * else over its attack interval (SpineActor.signalSwing); `strike` (焰尾 'riposte'): from its strike frame; `on` (1 / 0:
-   * 蕾缪安 S2 'aim'): a channel held from on to off (SpineActor.holdSignal); `own` (凛御银灰 S3 'birdAura'): the clip at speed 1,
-   * held `t` game s at most.
+   * 蕾缪安 S2 'aim'): a channel held from on to off (SpineActor.holdSignal) when the role names one for the signal — else `on`
+   * is the fx's own (予愿安洁莉娜's 'aglnaFlight' on 1 with 'comeback': the clip as without it); `own` (凛御银灰 S3 'birdAura'):
+   * the clip at speed 1, held `t` game s at most, and with `on` 0 over now (SpineActor.signalOver: his IdleAnim).
    * @param {unknown} signal @param {number | null} [t] @param {unknown} [strike] @param {unknown} [on] @param {unknown} [own]
    */
   onSignal(signal, t = null, strike = false, on = null, own = false) {
     if (!this.alive || !this.actor || typeof signal !== 'string') return;
-    if (on != null) { this.actor.holdSignal(signal, !!Number(on)); return; }
+    // (2026-12-14: every `on` went to holdSignal, and a signal with no channel played nothing — 予愿安洁莉娜's way home since
+    // 2026-10-23, 凛御银灰's Skill_3_Deploy)
+    if (on != null && this.actor.holdSignal(signal, !!Number(on))) return;
+    if (on != null && !Number(on)) { if (own) this.actor.signalOver(signal); return; }
     // `strike`: the attack struck now — the clip from its strike frame (as an 'atk' event's signal: SpineActor._signalStrike)
     if (strike) this.actor.attack(this.atkInterval, false, signal);
     else if (own) this.actor.signalSwing(signal, /** @type {number} */ (t) > 0 ? /** @type {number} */ (t) : 0, true);
     else this.actor.signalSwing(signal, /** @type {number} */ (t) > 0 ? /** @type {number} */ (t) : this.atkInterval);
+  }
+
+  /**
+   * An fx of the sim that carries a `signal` for this unit (render/app.js): its fields for onSignal — `t` the clip's game s
+   * unless `attackTurn` (then over the attack interval), `strike`, `on`, `own`.
+   * @param {{ signal?: unknown, t?: unknown, attackTurn?: unknown, strike?: unknown, on?: unknown, own?: unknown }} o
+   */
+  onSignalFx(o) {
+    this.onSignal(o.signal, !o.attackTurn && Number(o.t) > 0 ? Number(o.t) : null, !!o.strike, o.on ?? null, !!o.own);
   }
 
   /**

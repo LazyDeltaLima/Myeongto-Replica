@@ -3696,8 +3696,11 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
     탄생·스킬 상태·시전 단계·시작 클립 아님 — `op-svash2.js idleNow`)일 때만 `Skill_3_Deploy`를 튼다(렌더는 rules/render.md 「스킬 중 공격 클립」). 시전이 거는
     `svash2_s_3[idle_anim]`(1.1초, 시전이 끝나면 — 새가 떠나면 — 지워짐)이 끝날 때 `IdleAnim`이 IDLE이면 `Idle`을 틀며 배치 방향으로 돌려세운다(`['face', 그]`);
     IDLE이 아니면 아무것도 안 하고, 그가 다음에 IDLE에 들어설 때(`IdleState.OnEnter` → `TryFaceToIdleDirection`, `ai.js faceIdle`) 돌아선다. 돈 것을 `u.faced`로
-    두지 않는 까닭: `faceIdle`이 다음 판정에 바로 돌려세움 — 1.1초 뒤 IDLE이 아니었을 때만 `faced`를 세운다. S3 시작의 `BirdAura_Self`는 그 자신이 대상이라
-    돌지 않고, 그때 그는 CastSkill(`_switchToState` 1)의 시전 상태라 클립도 없음 [추정·미조사: `ActiveBuffAbility`(`_waitForCasting` 1)의 버프가 스킬 상태를 떠나기 전에 걸리는지 — `SkillState._StartSkill`의 끝 콜백과의 순서는 안 읽음];
+    두지 않는 까닭: `faceIdle`이 다음 판정에 바로 돌려세움 — 1.1초 뒤 IDLE이 아니었을 때만 `faced`를 세운다. 그 오퍼가 1.1초 안에 떠나면 `svash2_s_3[idle_anim]`이 그때
+    지워지고(`BuffDuringCastingFixed.OnCastFinish` → 끝 처리 `Buff.OnFinish` → ON_BUFF_FINISH) `IdleAnim`도 그때 온다 — 키트는 새가 떠나는 fx에 그가 IDLE이면
+    `signal: 'birdAura', own: 1`을 실어 렌더가 `Skill_3_Deploy`를 끊는다(`op-svash2.js birdOff`, rules/render.md 「스킬 중 공격 클립」). S3 시작의 `BirdAura_Self`는 그 자신이 대상이라
+    돌지 않고, 그때 그는 스킬 상태라 클립도 없음(2026-12-14, 공식 클라에서 확인 — CastSkill `_switchToState` 1의 `SwitchToSkillState`; `SkillState._StartSkill`의 끝 콜백이
+    뿌리 능력 `ActiveBuffAbility`의 시전이 끝나야 IDLE로 돌리는데, 그 버프의 `BirdAura_Self` 시전과 ON_CAST_START는 `DoOnSpellStart` 안에서 일어남);
     그 `IdleAnim`은 이미 배치 방향이거나 `faceIdle`이 하는 일과 같아 따로 두지 않음.
     재발 방지: `test/render/svash2-bird-aura-clip.test.js`.
   - 재발 방지: `test/content/kits_alt_t5.test.js` 「凛御银灰 S3 变革已至 协同攻击」(사건·소리 키·순간까지), `test/render/kit-marks-fx.test.js` 「凛御银灰 S3 【协同攻击】」.
