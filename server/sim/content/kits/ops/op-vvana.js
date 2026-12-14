@@ -240,7 +240,7 @@ export default {
             if (!(prob > 0) || !battle.rng.chance(prob)) return;
             setLayers(have + 1);
             battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });
-          }, { owner: unit, priority: OUTPUT_PRIORITY });
+          }, { owner: unit, priority: OUTPUT_PRIORITY, calc: true }); // vvana_t_2 ON_OUTPUT_DAMAGE (Dice)
           battle.on('hit', (c) => {
             if (c.target !== unit || c.dmg.cancel) return;
             const s = c.source;
@@ -310,7 +310,7 @@ export default {
             const t = c.target;
             if (c.source !== unit || !t || t.side !== 'enemy' || tagged(c.dmg, AFTD_TAG) || !hasHp(t) || !t.findBuff('burnBurst')) return;
             battle.dealDamage(unit, t, { amount: unit.s.atk * er, type: 'elemental', element: 'burn', canDodge: false, tags: [AFTD_TAG, 'dot'] });
-          }, { owner: unit, priority: OUTPUT_PRIORITY });
+          }, { owner: unit, priority: OUTPUT_PRIORITY, calc: true }); // vvana_e_002_trait ON_OUTPUT_DAMAGE
         }
         // AFT-Y: 自身阻挡的敌人受到10%的法术脆弱效果
         const fragile = num(tb.damage_scale, 1) - 1;

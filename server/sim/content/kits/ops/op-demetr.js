@@ -384,7 +384,7 @@ export default {
           battle.on('hit', (c) => {
             if (c.source !== unit || !c.dmg?.isAttack || !c.target || c.target.side !== 'enemy' || !c.target.alive) return;
             if (means.pct > 0) applyMeans(battle, unit, c.target, means);
-          }, { owner: unit, priority: 10 });
+          }, { owner: unit, priority: 10, calc: true }); // demetr_t1[def_dec]: his attacks' _activeBuffs, on before the damage
           if (addHi || addLo) {
             onHitBy(battle, unit, (c) => {
               const r = c.target.hpRatio;
@@ -421,7 +421,7 @@ export default {
         if (prob > 0 && probScale !== 1) {
           onHitBy(battle, unit, (c) => {
             if (s3On(unit) && battle.rng.chance(prob)) c.dmg.amount *= probScale;
-          });
+          }, 0, true); // demetr_s3[bonus] ON_CALCULATE_DAMAGE (Dice → AtkScaleUp)
         }
         // S3: the target he attacked last (an elite / leader one re-targets him when it falls within `listen` s)
         battle.on('hit', (c) => {
@@ -429,7 +429,7 @@ export default {
           if (!st || c.source !== unit || !c.dmg?.isAttack || !c.target || c.target.side !== 'enemy') return;
           st.lastHit = c.target;
           st.lastHitAt = battle.time;
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // demetr_s3[target_timer] ON_OUTPUT_DAMAGE: before the target can cancel the hit
         // S3: 1 s without output damage re-targets him (the timer restarts with each damage instance he deals)
         battle.on('damaged', (c) => {
           const st = unit.mem.demetrS3;

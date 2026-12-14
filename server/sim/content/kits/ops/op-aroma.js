@@ -45,7 +45,7 @@ export default withDefaults({
           unit.mem.bubbled.add(e.id);
           c.dmg.mul *= num(t0.damage_scale, 1.1);
           if (battle.applyStatus(e, 'levitate', { duration: num(t0.levitate_duration, 2.5), source: unit })) battle.fx('levitate', { x: e.x, y: e.y, id: e.id });
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // aroma_t_1 ON_OUTPUT_DAMAGE: before the target can cancel the hit
         battle.on('death', (c) => {
           if (c.unit !== unit) return;
           for (const id of unit.mem.bubbled) {

@@ -63,7 +63,7 @@ export default {
           if (c.source !== unit || !c.dmg?.isAttack || !unit.skill?.active || unit.skill.id !== S2 || c.target?.side !== 'enemy') return;
           if (frozen(c.target)) c.dmg.amount *= num(b2.atk_scale, 1);
           else battle.applyStatus(c.target, 'cold', { duration: num(b2['attack@cold']), source: unit });
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // aurora_s_2[freezeattack(2)] ON_CALCULATE_DAMAGE / ON_OUTPUT_DAMAGE
         const notBlocking = () => unit.blocking.length === 0;
         if (tb.sp_recover_ratio == null) toggleBuff(battle, unit, 'trait:aurora:duel', notBlocking, null, { flags: { noSp: true } });
         else toggleBuff(battle, unit, 'trait:aurora:duel', notBlocking, { spRecoveryMul: Math.max(0, 1 + num(tb.sp_recover_ratio)) });

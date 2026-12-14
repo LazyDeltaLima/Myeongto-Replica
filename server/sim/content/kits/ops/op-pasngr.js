@@ -130,7 +130,7 @@ function pasngr(bb, chess, def) {
           if (ctx.source !== unit || !t || t.side !== 'enemy' || ctx.dmg.type === 'element') return;
           if (ctx.dmg.isAttack && t.hpRatio >= thr - 1e-9) battle.addBuff(t, { key, duration: dur, refresh: 'replace', source: unit, visible: true });
           if (t.findBuff(key)) ctx.dmg.mul *= ds;
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // pasngr_t_1: her attacks' _additiveActiveBuffs
       } },
       { install(battle, unit) { // 孤卒: no enemy on the 4 surrounding tiles
         const atk = num(t1.atk), spr = num(t1.sp_recovery_per_sec);

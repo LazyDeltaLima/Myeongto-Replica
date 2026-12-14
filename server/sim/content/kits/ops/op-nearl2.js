@@ -148,7 +148,7 @@ function nearl2(bb, chess, def) {
           if (ctx.source !== unit || !unit.skill?.active || !ctx.dmg.isAttack) return;
           const b = ctx.target.blockedBy;
           if (b && (b === unit || b === unit.mem.sun)) ctx.dmg.type = 'true';
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // the skill attack's own damage type
       } },
       { install(battle, unit) { // 不畏苦暗 — the 4 tiles around her, ground enemies only (its selector's `_targetMotion` WALK)
         const last = ensureDeployTracker(battle);

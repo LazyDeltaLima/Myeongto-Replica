@@ -23,7 +23,8 @@
 // - T1 形为心役 "攻击附带相当于攻击力30%的神经损伤，并对目标周围其他敌人造成一次相当于攻击力20%的神经损伤" (full potential: 33 % / 23 %): every damage
 //   instance of her normal attacks first gives its target attack@ep_damage_ratio × ATK 神经损伤 and every other selectable
 //   enemy within range_radius (1.3, 中点判定; S2 talent@range_radius 1.5) of it ep_damage_ratio × ATK — before the damage (a
-//   late `hit` handler, after any cancel; a hit dodged afterwards still carried it [ASSUMED], as 塑心 S2). S1's two hits
+//   late `hit` handler, after any cancel; phatm2_t_1 is her attacks' `_additiveActiveBuffs`, put on before the damage, so
+//   a hit dodged afterwards or aimed at a 无敌 / 沉睡 target (`calc`) still carries it, as 塑心 S2). S1's two hits
 //   each carry it [ASSUMED: per damage instance].
 // - T2 堕梦 "在场时，全场处于神经损伤爆发期间的敌人攻击速度-12；攻击范围内的敌人普通攻击时受到70点神经损伤" (full potential: −16): while she is on
 //   the field every enemy in a 神经损伤 burst (its 爆发冷却, `neuralBurst`) has ASPD −|attack_speed| (one "同名" effect,
@@ -126,7 +127,7 @@ function callKit(t, owner, b2) {
   const sb = t.def?.skill?.bb ?? {};
   /** @param {string} k @param {number} d */
   const pick = (k, d) => num(sb[k], num(b2[k], d));
-  const life = num((t.def?.talents ?? []).find((/** @type {{ bb?: Record<string, any> } | null} */ x) => x && x.bb && x.bb.duration != null)?.bb?.duration, pick('interval', CALL_LIFE));
+  const life = num((t.def?.talents ?? []).find((/** @type {{ bb?: Record<string, unknown> } | null} */ x) => x && x.bb && x.bb.duration != null)?.bb?.duration, pick('interval', CALL_LIFE));
   const cap = Math.max(1, Math.floor(pick('max_target', 4))), arrive = pick('ability_range_radius', CALL_ARRIVE);
   const grid = t.def?.rangeGrid ?? X1;
   return {
@@ -360,7 +361,7 @@ export default {
             if (c.source !== unit || !t || t.side !== 'enemy' || !d || d.cancel || !d.isAttack || d.isSplash || !hasHp(t)) return;
             if (mainRatio > 0) elementDmg(battle, unit, t, 'neural', unit.s.atk * mainRatio, ['talent']);
             splash(battle, unit, t, skillOn(unit, S2) ? s2R : splashR);
-          }, { owner: unit, priority: -1000 });
+          }, { owner: unit, priority: -1000, calc: true });
         } },
         { install(battle, unit) { // 堕梦: ASPD cut in a 神经损伤 burst (the field); 神经损伤 on a normal attack (her range)
           if (dreamAspd > 0) {

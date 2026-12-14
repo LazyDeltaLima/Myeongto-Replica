@@ -75,7 +75,7 @@ export default {
           if (c.source !== unit || !up(unit)) return;
           unit.mem.brigidHits = (unit.mem.brigidHits ?? 0) + 1;
           if (unit.mem.brigidHits === needed) battle.addBuff(unit, { key: DODGE, mods: { dodgePhys: prob }, visible: true, tags: ['talent'] });
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // brigid_t[evade_trigger] ON_OUTPUT_DAMAGE
       } }],
       install(battle, unit) {
         if (near === 1) return;

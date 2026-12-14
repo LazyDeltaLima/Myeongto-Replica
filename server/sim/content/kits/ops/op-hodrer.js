@@ -151,7 +151,7 @@ export default {
               battle.applyStatus(e, 'stun', { duration: firstStun, source: unit });
             }
             d.amount *= held(e) ? num(t0.atk_scale, 1) : num(t0.atk_scale_2, 1);
-          }, { owner: unit, priority: T1_PRIORITY });
+          }, { owner: unit, priority: T1_PRIORITY, calc: true }); // hodrer_t_1 / hodrer_e_003_t ON_CALCULATE_DAMAGE, the S2 / S3 attacks' _activeBuffs stun
         } },
         { install(battle, unit) { // 余火之氅: 庇护 (and CRU-X stage 3 物理伤害 +) on his tile and the one behind
           const dr = num(t1.damage_resistance), ds = num(t1.damage_scale, 1);
@@ -187,7 +187,7 @@ export default {
             if (!unit.mem.hodrerMarks) return;
             if (c.source === unit && c.target && c.target.side === 'enemy') mark(battle, unit, c.target);
             else if (c.target === unit && c.source && c.source.side === 'enemy') mark(battle, unit, c.source);
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // hodrer_s_3[damage]: his ON_OUTPUT_DAMAGE / the target's ON_TAKE_DAMAGE, both before or past the cancel
         }
       },
     };

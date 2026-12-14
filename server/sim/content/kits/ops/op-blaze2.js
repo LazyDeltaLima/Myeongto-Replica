@@ -184,7 +184,7 @@ export default {
           const d = c.dmg, t = c.target;
           if (c.source !== unit || !d.isAttack || !d.isSkill || d.cancel) return;
           if (t.side === 'enemy' && t.alive && t.findBuff('burnBurst')) elementHit(battle, unit, t, unit.s.atk * num(bb['attack@atk_scale']), 'blazeBurn', 'burn');
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // blaze2_s_3[additional_damage]: the S3 attack's _activeBuffs
         const maxAmmo = num(bb['attack@trigger_time'], 18);
         battle.on('elementBurst', (c) => { // S3: burn bursts refill ammo, up to the skill's ammo
           const sk = unit.skill;

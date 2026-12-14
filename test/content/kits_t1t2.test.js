@@ -1427,7 +1427,9 @@ test('1_03 惊蛰 elite: module chain (attack@max_target targets, −10 % per ju
   done(h1); done(h2);
 });
 
-test('1_10 古米: 平底锅专精 stuns only when the proc hit lands (a dodged hit stuns nothing)', () => {
+// critical_stun is her ON_CALCULATE_DAMAGE (Dice → AtkScaleUp → CreateBuff stun): the client stuns before the target can
+// dodge the hit (docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
+test('1_10 古米: 平底锅专精 stuns on every proc, a dodged hit included', () => {
   const id = 'chess_char_1_10_b';
   const h = run({
     defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5 }], enemies: [{ key: 'e', pos: [9, 5] }],
@@ -1436,7 +1438,7 @@ test('1_10 古米: 平底锅专精 stuns only when the proc hit lands (a dodged 
   const u = h.unit(id);
   h.run(60);
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'crit' && f[4]?.id === u.id), 'procs rolled');
-  assert.equal(statuses(h, 'stun', (c) => c.source === u).length, 0, 'no stun from dodged hits');
+  assert.ok(statuses(h, 'stun', (c) => c.source === u).length > 0, 'a dodged proc hit stuns too');
   done(h);
 });
 

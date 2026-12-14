@@ -62,7 +62,7 @@ export default {
             dmg.amount *= num(t.atk_scale, 1);
             battle.fx('crit', { x: target.x, y: target.y, id: unit.id });
           }
-        });
+        }, 0, true); // prove_t_1[a] / [b] ON_CALCULATE_DAMAGE (Dice)
       } }],
     };
   },

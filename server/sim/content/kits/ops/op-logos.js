@@ -316,7 +316,7 @@ export default {
             if (ctx.source !== unit || !ctx.dmg?.isAttack || !ctx.target || ctx.target.side !== 'enemy') return;
             // shown (`visible`): its buff logos_t_2[core] carries logos_talent_debuff_01 (render/fxstatus.js KEY_FX)
             battle.applyStrongest(ctx.target, T2_KEY, { duration: dur, value: add, source: unit, visible: true, mods: () => (res ? { resFlat: res } : {}) });
-          }, { owner: unit, priority: 10 });
+          }, { owner: unit, priority: 10, calc: true }); // logos_t_2 ON_CALCULATE_DAMAGE CreateBuff [core]: a 无敌 / 沉睡 target is marked too
           // "受到的法术伤害提高N点": every arts damage on a marked enemy, after the attack multiplier, before its RES
           once(battle, 'logos:artsAddition', () => battle.on('hit', (ctx) => {
             const d = ctx.dmg;

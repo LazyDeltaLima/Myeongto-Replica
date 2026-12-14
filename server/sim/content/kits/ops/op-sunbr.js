@@ -69,19 +69,15 @@ export default {
         }, { owner: unit });
       },
       talents: [{ install(battle, unit) {
-        // the proc is rolled per attack hit; the stun only follows a hit that landed (not dodged / cancelled)
-        const procs = new WeakSet();
+        // the proc is rolled per attack hit. Its template critical_stun is her ON_CALCULATE_DAMAGE (Dice → AtkScaleUp →
+        // CreateBuff stun on the target): the stun comes before the damage, so a hit then dodged, cancelled or aimed at a
+        // 无敌 / 沉睡 target stuns too (공식 클라에서 확인 — rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
         onHitBy(battle, unit, ({ target, dmg }) => {
           if (!isMainHit(dmg) || !(num(t.prob) > 0) || !battle.rng.chance(num(t.prob))) return;
           dmg.amount *= num(t.atk_scale, 1);
-          procs.add(dmg);
           battle.fx('crit', { x: target.x, y: target.y, id: unit.id });
-        });
-        battle.on('damaged', (ctx) => {
-          if (ctx.source !== unit || !ctx.dmg || !procs.has(ctx.dmg) || !ctx.target.alive) return;
-          procs.delete(ctx.dmg);
-          battle.applyStatus(ctx.target, 'stun', { duration: num(t.stun), source: unit });
-        }, { owner: unit });
+          if (target.alive) battle.applyStatus(target, 'stun', { duration: num(t.stun), source: unit });
+        }, 0, true);
       } }],
     };
   },

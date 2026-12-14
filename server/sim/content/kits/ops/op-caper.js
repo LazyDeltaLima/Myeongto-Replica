@@ -63,7 +63,7 @@ export default {
             dmg.amount *= num(t.atk_scale, 1);
             battle.fx('crit', { x: target.x, y: target.y, id: unit.id });
           }
-        });
+        }, 0, true); // critical_atkscale: ON_CALCULATE_DAMAGE, before the target can cancel the hit
       } }],
     };
   },

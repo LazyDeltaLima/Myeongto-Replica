@@ -194,7 +194,7 @@ export default {
           onHitBy(battle, unit, (ctx) => {
             const d = ctx.dmg;
             if (d.isAttack && d.isSkill && !d.isSplash && !tagged(d, IGNITE_TAG)) resCut(battle, unit, ctx.target);
-          }, 50);
+          }, 50, true); // the S2 attack's _activeBuffs: on before the damage, a cancelled hit included
         } else if (sid === S3) {
           // 火山: "随机对攻击范围内至多N个敌人发射熔岩" — a random draw among every enemy of the range (an attack of the S3
           // profile)

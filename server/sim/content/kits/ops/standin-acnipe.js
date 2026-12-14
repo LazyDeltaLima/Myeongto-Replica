@@ -73,7 +73,7 @@ export default {
             if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy' || !d.isAttack || d.type === 'element' || (d.tags || []).includes(EXTRA)) return;
             const p = s3On(unit) ? num(b3['talent@prob'], base) : base;
             if (p > 0 && battle.rng.chance(p)) d.amount *= scale;
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // acnipe_t_1 ON_CALCULATE_DAMAGE (Dice)
         } },
         { install(battle, unit) { // 风雨欲来: no attack for `delay` s (her deployment counts as the start) ⇒ +SP/s
           const delay = num(t1.delay, 0);
@@ -91,7 +91,7 @@ export default {
           if (d.attackId && seen.get(t) === d.attackId) return;
           seen.set(t, d.attackId);
           if (t.hpRatio >= ratio - 1e-9) (unit.mem.acnipeExtra ??= new Set()).add(t);
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // acnipe_s_3[extra]: the S3 attack's _activeBuffs
       },
     };
   },

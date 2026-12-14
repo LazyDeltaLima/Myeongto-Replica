@@ -159,7 +159,7 @@ export default {
             (c.dmg.tags ||= []).push('nymphBreak');
             // its S3 attack's FilterEPBreakRecoveryType action: nymph_skill_03_hit_02 on the target (render: the 'dmg' 9th field)
             c.dmg.moment ||= 'char_4146_nymph/Modes/S3/Body/Attack';
-          }, { owner: unit, priority: -10 });
+          }, { owner: unit, priority: -10, calc: true }); // the S3 attack's own action, before the damage
         }
       },
     };

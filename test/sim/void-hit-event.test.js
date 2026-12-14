@@ -93,6 +93,29 @@ test('a hit on a 无敌 / 沉睡 target runs the source\'s `calc` hit handlers (
   checkInvariants(h.b);
 });
 
+test('a 无敌 target still gets what the source\'s ON_CALCULATE_DAMAGE puts on before the cancel: 古米 T1\'s stun, 逻各斯 T2\'s mark', { skip: !hasGeneratedData() }, () => {
+  const h = makeBattle({ seed: 3, autoFinish: false, timeLimit: 60,
+    defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e6, speed: 0, mass: 0, atk: 0 }) } },
+    units: [
+      { uid: 1, chessId: 'chess_char_1_10_b', elite: true, row: 9, col: 3, dir: 'RIGHT' },
+      { uid: 2, diy: { slot: 'chess_char_6_diy1_a', charId: 'char_4133_logos', skillIndex: 0 }, elite: true, row: 10, col: 3, dir: 'RIGHT' },
+    ] });
+  h.step();
+  const gummy = h.unit(1), logos = h.unit(2);
+  /** @param {[number, number]} pos */
+  const inv = (pos) => { const e = h.spawn('enemy_dummy', { pos }); h.b.addBuff(e, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } }); return e; };
+  const a = inv([9, 8]);
+  const chance = h.b.rng.chance;
+  h.b.rng.chance = () => true;   // her critical_stun's Dice
+  try { h.b.dealDamage(gummy, a, { amount: 300, type: 'phys', isAttack: true }); } finally { h.b.rng.chance = chance; }
+  assert.ok(a.s.flags.stun, `古米 T1 (critical_stun: Dice → AtkScaleUp → stun, her ON_CALCULATE_DAMAGE): the stun on a 无敌 enemy — ${CALC_RULE}`);
+  const b = inv([10, 8]);
+  h.b.dealDamage(logos, b, { amount: 300, type: 'arts', isAttack: true });
+  assert.ok(b.buffs.some((x) => String(x.key).startsWith('logos:soulRend')), `逻各斯 T2 (logos_t_2 ON_CALCULATE_DAMAGE → [core]): the mark on a 无敌 enemy — ${CALC_RULE}`);
+  assert.equal(evs(h, 'dmg', a.id).length + evs(h, 'dmg', b.id).length, 0, 'nothing landed');
+  checkInvariants(h.b);
+});
+
 test('结城理 (char_4217_makoto) S3 塔纳托斯 on a 无敌 enemy: its hits still carry makoto_s3_1_standin\'s moment and 弱点 type', { skip: !hasGeneratedData() }, async () => {
   const { DOLL_SWITCH } = await import('../../server/sim/professions.js');
   const h = makeBattle({ seed: 7, autoFinish: false, timeLimit: 300,

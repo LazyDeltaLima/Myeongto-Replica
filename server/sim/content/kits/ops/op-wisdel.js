@@ -288,7 +288,7 @@ function wisdel(bb, chess, def) {
         // S1's shot: S1_Common's projectile_chr_wisdel_s1 HIT, on each enemy of its blast (its aftershocks: `blast`'s `at`)
         if (sid === 'skchr_wisdel_1') battle.on('hit', (c) => {
           if (c.source === unit && c.dmg.isAttack && c.dmg.isSkill) c.dmg.k = 'wisdel:s1';
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // the S1 attack's own hit sound
         battle.on('death', ({ unit: u }) => {
           if (u !== unit) return;
           for (const e of battle.enemies) if (/** @type {BuffRec[]} */ (e.buffs).some((b) => b.key === markKey(unit))) battle.removeBuff?.(e, markKey(unit));

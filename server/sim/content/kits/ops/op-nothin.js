@@ -102,7 +102,7 @@ export default {
               duration: num(b2['nothin_s_2[a][attack_speed_down].duration'], 5), mods: { aspd: num(b2['nothin_s_2[a][attack_speed_down].attack_speed']) },
             });
           }
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // nothin_t_1 / nothin_s_2[a]: ON_CALCULATE_DAMAGE, ON_OUTPUT_DAMAGE
       } }],
     };
   },

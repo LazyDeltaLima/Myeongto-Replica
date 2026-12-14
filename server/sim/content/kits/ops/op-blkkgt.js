@@ -161,7 +161,7 @@ function blkkgt(bb, chess, def) {
             if (tr > 0 && t.alive) battle.applyStatus(t, 'tremble', { duration: tr, source: unit });
           }
           if (skillMul > 1 && d.isSkill) d.mul *= skillMul;
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // blkkgt_t_1 / blkkgt_t_2 ON_CALCULATE_DAMAGE
       } },
     ],
   };

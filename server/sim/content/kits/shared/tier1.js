@@ -175,11 +175,14 @@ export function giveSp(u, n, reason = 'talent') {
 }
 
 /**
- * 'hit' handler for damage dealt BY `unit` (pre-mitigation; mutate ctx.dmg).
- * @param {Battle} battle @param {Unit} unit @param {(ctx: HitEv) => void} fn @param {number} [priority]
+ * 'hit' handler for damage dealt BY `unit` (pre-mitigation; mutate ctx.dmg). `calc`: it stands for what the official
+ * client runs before the target can cancel the hit — the source's ON_CALCULATE_DAMAGE / ON_OUTPUT_MODIFIER /
+ * ON_OUTPUT_DAMAGE, or a buff the attack puts on its target before the damage (`_activeBuffs`, `_additiveActiveBuffs`) —
+ * so it runs on a 无敌 / 沉睡 target too (damage.js unhurtable; rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
+ * @param {Battle} battle @param {Unit} unit @param {(ctx: HitEv) => void} fn @param {number} [priority] @param {boolean} [calc]
  */
-export function onHitBy(battle, unit, fn, priority = 0) {
-  return battle.on('hit', (/** @type {HitEv} */ ctx) => { if (ctx.source === unit && ctx.target && ctx.target.side === 'enemy') fn(ctx); }, { owner: unit, priority });
+export function onHitBy(battle, unit, fn, priority = 0, calc = false) {
+  return battle.on('hit', (/** @type {HitEv} */ ctx) => { if (ctx.source === unit && ctx.target && ctx.target.side === 'enemy') fn(ctx); }, { owner: unit, priority, calc });
 }
 /** 'hit' handler for damage dealt TO `unit`. @param {Battle} battle @param {Unit} unit @param {(ctx: HitEv) => void} fn @param {number} [priority] */
 export function onHitOn(battle, unit, fn, priority = 0) {

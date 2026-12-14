@@ -115,7 +115,7 @@ function installIamb(battle, unit, prob, scale, on) {
       if (m.iambProc) battle.fx('crit', { x: t.x, y: t.y, id: unit.id });
     }
     if (m.iambProc) d.amount *= scale;
-  }, { owner: unit });
+  }, { owner: unit, calc: true }); // bgsnow_s_1[random_atk] ON_CALCULATE_DAMAGE (Dice)
 }
 
 /**

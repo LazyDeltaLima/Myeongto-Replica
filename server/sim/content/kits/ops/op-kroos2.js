@@ -66,7 +66,7 @@ export default withDefaults({
           if (c.dmg.signal === 'T.1') { c.dmg.mul *= num(t0.atk_scale, 1.5); crits.add(c.dmg); }
           else if (c.dmg.isSkill && battle.rng.chance(num(t0.prob, 0.2))) { c.dmg.mul *= num(t0.atk_scale, 1.5); stunHit(c.target); }
           countHit();
-        }, { owner: unit });
+        }, { owner: unit, calc: true }); // kroos2_t_1[critical] / kroos2_s_2[warming] ON_CALCULATE_DAMAGE
         battle.on('damaged', (c) => {
           if (c.source !== unit || !c.dmg || !crits.has(c.dmg)) return;
           crits.delete(c.dmg);

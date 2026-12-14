@@ -20,7 +20,7 @@
 // - T1 传承终焉 "攻击空中目标时攻击力提升至120%，并使其特殊能力失效3秒" (full potential: 123%): every hit of her attacks on an
 //   air unit (flying, 近地悬浮 or 浮空) at the hit is × atk_scale and silences it for `silence` s. Her skills' 浮空 of that
 //   very hit resolve first (PRTS 备注), so a target her S1 / S2 / S3 lifts takes the ×atk_scale of that hit: the S1 / S2
-//   lifts land in the hit's `hit` step, ahead of this talent (a dodged hit has lifted already [ASSUMED·engine: the order of a dodge and an ability's buffs was not read]). CCR-X stage 3:
+//   lifts land in the hit's `hit` step, ahead of this talent (the attack's `_activeBuffs` go on before its damage, so a dodged hit or one on a 无敌 / 沉睡 target has lifted already — `calc`). CCR-X stage 3:
 //   138 % / 5 s, ISW-A stage 3: 148 % / 5 s (the talent's merged bb).
 // - T2 曾有羽翼 "攻击范围内所有生命值高于80%的敌人失重": every enemy of her current attack range (a running S3's included) above
 //   hp_ratio of its HP is 失重 (weight −1 level, 同名效果不可叠加: none of hers while another source's 失重 is on it), off
@@ -185,7 +185,7 @@ export default {
             if (!d.isAttack || tagged(d, AWAY_TAG) || !t.isFlying) return;
             if (sc !== 1) d.amount *= sc;
             if (sil > 0 && t.alive) battle.applyStatus(t, 'silence', { duration: sil, source: unit });
-          });
+          }, 0, true); // heyak_t_1[atk_scale_up] ON_CALCULATE_DAMAGE, [silence] her attack's _additiveActiveBuffs: before any cancel
         } },
         { install(battle, unit) { // 曾有羽翼: 失重 above hp_ratio in her range; CCR-Y stage 3: 【法术脆弱】 below its hp_ratio
           const hiRatio = num(t1.hp_ratio, 1);
@@ -237,11 +237,11 @@ export default {
             if (!d.isAttack || !d.isSkill || unit.mem.heyakLift !== ctx.target) return;
             unit.mem.heyakLift = null;
             if (lev > 0) lift(battle, unit, ctx.target, lev);
-          }, 10);
+          }, 10, true);
         } else if (sid === S2) {
           // 群星逶迤: the nine shots, each at a random enemy of her range, each rolling its 浮空 before 传承终焉
           const prob = num(b2['attack@prob']), lev = num(b2['attack@levitate']);
-          /** @param {Record<string, any>} prof */
+          /** @param {Record<string, unknown>} prof */
           const pick = (prof) => {
             const cands = battle.enemiesInKeys(unit.rangeKeys, unit, prof);
             for (const e of battle.blockedTargets(unit, prof)) if (!cands.includes(e)) cands.push(e);
@@ -269,7 +269,7 @@ export default {
             const d = ctx.dmg;
             if (!d.isAttack || !d.isSkill || !(prob > 0) || !(lev > 0)) return;
             if (battle.rng.chance(prob)) lift(battle, unit, ctx.target, lev);
-          }, 10);
+          }, 10, true); // the S2 / S3 attacks' _activeBuffs [hit_levitate]: on before the damage, a cancelled hit included
         } else if (sid === S3) {
           // 博览者的狂语: the attack's strike releases the whirlwinds and hits nothing itself; those in flight go on (also after she left the field)
           const winds = (unit.mem.heyakWinds = /** @type {HeyakWind[]} */ ([]));

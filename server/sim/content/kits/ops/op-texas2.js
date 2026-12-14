@@ -198,7 +198,7 @@ export default withDefaults({
           // 攻击…造成法术伤害 while the passive lasts (the double hit is the kit trait's hitsFn)
           battle.on('hit', (c) => {
             if (c.source === unit && c.dmg.isAttack && c.dmg.type === 'phys' && unit.skill?.active) c.dmg.type = 'arts';
-          }, { owner: unit, priority: 50 });
+          }, { owner: unit, priority: 50, calc: true }); // the skill attack's own damage type
         }
         const a = num(tb.atk, 0); // module (elite): ATK +10 % with no ally on the 4 adjacent tiles
         if (!a) return;

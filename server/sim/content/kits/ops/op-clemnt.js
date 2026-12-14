@@ -251,7 +251,7 @@ export default {
               dmg.voidK = dmg.k;   // a cancelled hit has no ON_AFTER_OUTPUT_DAMAGE
               dmg.k = 'clemnt:t1';
             }
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // clemnt_t1[dice_damage] ON_CALCULATE_DAMAGE
         } },
         { install(battle, unit) { // 习得性防御: source tile in forward half-plane, plus every enemy she blocks.
           battle.on('hit', ({ source, target, dmg }) => {

@@ -30,7 +30,7 @@ export default {
       talents: [{ install(battle, unit) {
         statBuff(battle, unit, 'swllow_t_1', { aspd: num(t0.attack_speed) });
         const prob = num(t0.prob), scale = num(t0.atk_scale, 1);
-        if (prob > 0 && scale !== 1) onHitBy(battle, unit, ({ dmg }) => { if (battle.rng.chance(prob)) dmg.amount *= scale; });
+        if (prob > 0 && scale !== 1) onHitBy(battle, unit, ({ dmg }) => { if (battle.rng.chance(prob)) dmg.amount *= scale; }, 0, true); // critical_atkscale: ON_CALCULATE_DAMAGE
       } }],
       install(battle, unit) {
         const v = num(mb.attack_speed);

@@ -5436,9 +5436,24 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 이전: `damage.js dealDamage`가 `'hit'` 훅 전에 무적·수면을 보고 바로 취소해, 출처 쪽 계산을 흉내 내는 `hit` 처리기가 하나도 안 돌았다.
 - 우리: `hit` 처리기 가운데 출처의 ON_CALCULATE_DAMAGE인 것은 `battle.on('hit', fn, { calc: true })`로 단다. 무적·수면 대상이면 `damage.js unhurtable`이
   `calc` 처리기만 돌리고(같은 우선순위 차례, 출처가 있을 때만) 출처의 버프 끝 검사 뒤 취소한다(`voided` 'invulnerable' — 받는 쪽 버프는 그 전에 안 돎).
-  맞는 대상이면 모든 `hit` 처리기가 전처럼 한 번씩 돈다. `calc`를 단 것: 유키 마코토 S3(`op-makoto.js`), 에이야퍄들라 CCR-Y(`op-amgoat.js`).
-- 남은 것: 다른 출처 쪽 `hit` 처리기(`onHitBy`·키트·장비·맹약의 `c.source === u` 처리기)는 아직 `calc`가 없다 — 공식 그래프가 ON_CALCULATE_DAMAGE이고
-  부작용(SP·중첩·상태·확률 굴림·피해 종류·순간)이 있는 것부터 가려 달아야 한다 [남음].
+  맞는 대상이면 모든 `hit` 처리기가 전처럼 한 번씩 돈다. `calc`는 출처의 ON_CALCULATE_DAMAGE만이 아니라 취소 전에 도는 출처 쪽 것 모두다 —
+  ON_OUTPUT_MODIFIER·ON_OUTPUT_DAMAGE(`Entity.ApplyModifier`가 대상 `OnTakeDamage`의 무적 취소보다 먼저 부름), 공격 능력이 피해 전에 붙이는 버프
+  (`_activeBuffs`·`_additiveActiveBuffs`, `Projectile.ActionController.OnHitTarget`·`AbilityStandard.OnCastOnTarget`)와 능력 자신의 피해 종류·타격 소리.
+  `onHitBy(battle, unit, fn, priority, true)` 또는 `{ calc: true }`.
+- `calc`를 단 키트(2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인): 유키 마코토 S3, 에이야퍄들라 CCR-Y SP·S2 법술 저항 감소(`_activeBuffs`),
+  오올헤약 재능 1 침묵(`heyak_t_1[silence]` `_additiveActiveBuffs`)·S1–S3 띄움(`[hit_levitate]` `_activeBuffs`), 左乐(`char_4121_zuole`) 재능 2 SBL-Y(`zuole_e_003_talent`
+  Dice → ModifySp), 우타게 S2 법술 피해, 굼·케이퍼·그레이스롯·프로방스·백파이프·데겐블레허·파죰카 S1·크루스 더 킨 글린트·클레멘티아·벨로네 S3·아이린·Stormeye 대역(`standin-acnipe.js`)의 확률 치명(`critical_stun`·
+  `critical_atkscale`·`prove_t_1`·`bpipe_t_1`·`blkkgt_t_*`·`bgsnow_s_1[random_atk]`·`acnipe_t_1`·`kroos2_t_1[critical]`·`clemnt_t1[dice_damage]`·
+  `demetr_s3[bonus]`·`irene_t_1` — 굴림과 그 뒤 기절·전율·스플래시), 벨로네 재능 1(`demetr_t1[def_dec]` `_activeBuffs`)·S3 마지막 대상(`[target_timer]`
+  ON_OUTPUT_DAMAGE), 로고스 재능 2 표식(`logos_t_2` ON_CALCULATE_DAMAGE CreateBuff), 아로마 재능(`aroma_t_1` ON_OUTPUT_DAMAGE 표식·띄움),
+  오로라 S2 한기, 브리지드 회피 쌓기(`brigid_t[evade_trigger]`), 외드레르 재능 1·S2/S3 기절(`_activeBuffs` `stun`)·S3 표식(`hodrer_s_3[damage]` 양쪽),
+  이프리트 모듈·블레이즈 더 이그나이팅 스파크 S3·비비아나 모듈(타오름 폭발 대상 추가 피해), 비비아나 재능 2 보호막(`vvana_t_2` Dice), 우요우 재능 1·S2
+  (`nothin_t_1`·`nothin_s_2[a]` ON_OUTPUT_DAMAGE), 패신저 재능 1(`pasngr_t_1` `_additiveActiveBuffs`), 님프 S3·텍사스 디 오메르토사·니어 더 래디언트 나이트의
+  피해 종류, 위셔델 S1 소리, Stormeye 대역 S3 추가 피해 대상, 트라고디아(`phatm2_t_1` `_additiveActiveBuffs`)·비르투오사 S2(`cello_s_2[attack]`
+  ON_OUTPUT_DAMAGE)의 원소 손상. 그래서 이 둘과 오올헤약 띄움에 추정으로 적었던 「피한 타격에도 실렸다」는 공식 클라로 확인됐다. 굼 재능의 기절은 전에 HP에 닿은 타격만
+  따랐으나(`'damaged'`) `critical_stun`이 피해 전 CreateBuff라 이제 피하거나 취소된 타격·무적·수면 대상에도 붙는다.
+- 단지 않은 것: 피해 배율만 바꾸는 출처 쪽 처리기(취소된 피해에서 남는 것이 없음), 받는 쪽 `hit` 처리기(위 받는 쪽 계산), 공식 그래프를 가리지
+  못한 것(메테오라이트 재능 버프를 푸는 때 `op-meteo.js`, 비비아나 촛불 재계산 — 남는 것 없음). 장비·맹약·주둔·밴드의 출처 쪽 처리기는 [남음].
 - 받는 쪽 계산(2026-12-14 공식 클라에서 확인): `BattleFormula.CalculateDamage(target, source, triggerTargetEvent, triggerSourceEvent, …)`는 출처
   `OnCalculateDamage` → 대상 `Entity.OnBeingCalculateDamage`(→ `BuffContainer.OnBeingCalculateDamage`: 끝나거나 꺼진 버프만 건너뛰고 그 버프의
   ON_BEING_CALCULATE_DAMAGE) → 계산 → 출처 `OnAfterCalculateDamage` 차례라, 받는 쪽 계산도 무적·수면 취소 전에 돈다. 그러나 이 모드의 버프 템플릿에서
@@ -5453,7 +5468,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   S2 반격(`bubble_s_2`)은 그녀가 회피·무적·수면으로 취소한 타격에도 난다(`op-bubble.js`). 반대로 스카디 더 커럽팅 하트 S1(`skadi2_s_1[protect]`)의
   `DamageSplit`은 취소된 수정자면 거짓이라, 그녀 몫이 그녀에게서 취소되면(무적·수면) 그 뒤 `DamageScale`이 안 돌아 아군이 다 받는다(`op-skadi2.js`).
   `hit` 훅이 아니라 `'damaged'`·`'voidHit'` 훅에서 같은 처리기를 돌린다(`'voidHit'`은 `voided` — 무적·수면·처리기 취소·회피·限伤).
-- 재발 방지: `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「结城理 … on a 无敌 enemy」·
+- 재발 방지: `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「a 无敌 target still gets what the source's ON_CALCULATE_DAMAGE puts on」·「结城理 … on a 无敌 enemy」·
   「a cancelled hit still runs what comes before the cancel」.
 
 ## 배치 뒤 지속 패시브의 창 (2026-12-14)

@@ -89,13 +89,14 @@ function cello(bb, chess, def) {
       // PRTS 塑心 S2 备注: "受影响的干员即将造成伤害时，因该效果造成的凋亡损伤生效于当次触发的伤害之前，该造成的凋亡损伤的来源
       // 始终为塑心" — a late `hit` handler (after every handler that may cancel the damage), so the 凋亡 lands while the
       // target is alive and may burst before the damage; 无来源 bursts (source null) never trigger it. It rides the
-      // damage about to be dealt, so a hit dodged or absorbed afterwards still carried it [ASSUMED].
+      // damage about to be dealt: cello_s_2[attack] is an ON_OUTPUT_DAMAGE graph, which the client runs before the target
+      // can dodge or cancel the hit (无敌 / 沉睡: `calc`) or a shield take it, so such a hit still carries it.
       battle.on('hit', (ctx) => {
         const s = ctx.source, t = ctx.target, d = ctx.dmg;
         if (!(ratio > 0) || !unit.skill?.active || !live(unit) || !s || !t || t.side !== 'enemy' || !hasHp(t) || !d || d.cancel) return;
         if (d.type === 'element' || d.type === 'elemental' || !(d.amount > 0) || (s !== unit && s !== unit.mem.celloPartner)) return;
         elementDmg(battle, unit, t, 'apoptosis', unit.s.atk * ratio);
-      }, { owner: unit, priority: -1000 });
+      }, { owner: unit, priority: -1000, calc: true });
     },
     talents: [
       { install(battle, unit) { // 无词哀歌

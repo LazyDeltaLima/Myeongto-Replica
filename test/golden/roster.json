@@ -82,22 +82,22 @@
       "total": 43,
       "unspawned": 0,
       "bossHpLeft": null,
-      "rngDraws": 60,
+      "rngDraws": 62,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":35,"total":43,"perfect":false,"leaks":9,"leaksUncounted":0,"coins":10,"dmg":295942,"bossDmg":0,"heal":4398,"deaths":11,"layerGains":{}}},
+      "players": {"p1":{"killed":35,"total":43,"perfect":false,"leaks":9,"leaksUncounted":0,"coins":10,"dmg":296685,"bossDmg":0,"heal":4398,"deaths":11,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_1_02_b",1,"uniequip_002_yak",0,0,3,2,10466,5476,0,24,1],
         ["p1",2,"op","chess_char_1_20_a",1,null,3143.14,1,1,0,0,0,0,0,0],
         ["p1",3,"op","chess_char_1_04_b",1,"uniequip_002_udflow",4152.72,1,4,0,0,0,0,0,0],
         ["p1",4,"op","chess_char_1_08_b",1,"uniequip_002_texas",0,0,7,1,5121,3821,0,0,3],
-        ["p1",5,"op","chess_char_1_18_a",1,null,1808.95,1,384,2,6235,5877,450,9,2],
+        ["p1",5,"op","chess_char_1_18_a",1,null,1808.95,1,386,2,6235,5877,450,9,2],
         ["p1",6,"op","chess_char_1_19_a",1,null,0,0,278,1,9578,4239,0,13,1],
         ["p1",7,"op","chess_char_1_17_a",1,null,1628.77,1,5,0,0,0,0,0,0],
-        ["p1",8,"op","chess_char_1_01_b",1,"uniequip_002_inside",0,0,8,10,98818,3264,0,91,4],
-        ["p1",9,"op","chess_char_1_03_b",1,"uniequip_002_leizi",0,0,6,9,72481,1989,0,32,1],
+        ["p1",8,"op","chess_char_1_01_b",1,"uniequip_002_inside",0,0,8,10,99318,3264,0,91,4],
+        ["p1",9,"op","chess_char_1_03_b",1,"uniequip_002_leizi",0,0,6,9,72295,1989,0,32,1],
         ["p1",10,"op","chess_char_1_06_b",1,"uniequip_002_vendla",2004.86,1,389,1,21987,4721,3948,25,2],
         ["p1",11,"op","chess_char_1_07_b",0,"uniequip_002_prove",0,0,325,6,36027,6551,0,25,0],
-        ["p1",12,"op","chess_char_1_09_b",1,"uniequip_002_caper",3167.45,1,2,3,35231,0,0,29,1]
+        ["p1",12,"op","chess_char_1_09_b",1,"uniequip_002_caper",3167.45,1,2,3,35659,0,0,29,1]
       ],
       "enemies": {
         "enemy_1000_gopro_2": [1,1,0,0,2938],
@@ -105,7 +105,7 @@
         "enemy_10112_ymgds": [1,1,0,0,8640],
         "enemy_1019_jshoot": [9,6,2,10789,18662],
         "enemy_1040_bombd": [1,1,0,0,6912],
-        "enemy_1043_zomsbr": [18,18,0,682,85341],
+        "enemy_1043_zomsbr": [18,18,0,682,85531],
         "enemy_1116_liprr": [1,1,0,0,9504],
         "enemy_1168_dumage_2": [1,1,0,2273,11232],
         "enemy_1199_sfjin": [1,1,0,0,11232],
@@ -115,13 +115,13 @@
         "enemy_1299_ymkilr": [3,1,2,4728,24408],
         "enemy_1381_winman_2": [1,1,0,0,13478],
         "enemy_1501_demonk": [1,1,0,6272,25920],
-        "enemy_2005_axetro": [1,0,0,4951,23041],
-        "enemy_9011_acrefr": [1,0,0,0,17473]
+        "enemy_2005_axetro": [1,0,0,4951,24767],
+        "enemy_9011_acrefr": [1,0,0,0,16300]
       },
-      "hooks": [1,61,3300,386,386,456,470,2872,46,52,15,17,65,8699,70,15,44,6,1,47,0,0,0],
-      "events": {"atk":435,"bounty":5,"castHit":3,"deploy":17,"die":46,"dmg":468,"engage":8,"face":61,"fx":79,"heal":29,"leak":6,"skill":35,"spawn":56,"status":154,"swing":410,"tplfx":2,"voidHit":2},
-      "fx": {"aoe":5,"caperBoomerang2":4,"counter":7,"crit":17,"dp":3,"ember":2,"haul":24,"mysticStore":3,"pulse":7,"revive":2,"sp":2,"summon":1,"taunt":2},
-      "snaps": "8d741444 b44367aa 2716506b 7719edcc 3876c46c e18bab37 17f2dba3 08448838 790b36de d90110b6 e45f939e"
+      "hooks": [1,61,3300,386,386,456,470,2943,46,52,15,17,65,8699,70,15,44,6,1,47,0,0,0],
+      "events": {"atk":435,"bounty":5,"castHit":3,"deploy":17,"die":46,"dmg":468,"engage":8,"face":60,"fx":80,"heal":29,"leak":6,"skill":35,"spawn":56,"status":154,"swing":412,"tplfx":2,"voidHit":2},
+      "fx": {"aoe":5,"caperBoomerang2":4,"counter":7,"crit":18,"dp":3,"ember":2,"haul":24,"mysticStore":3,"pulse":7,"revive":2,"sp":2,"summon":1,"taunt":2},
+      "snaps": "8d741444 b44367aa 2716506b 7719edcc 3876c46c e18bab37 17f2dba3 08448838 cfb94064 d38a0bbe 1f353a78"
     },
     "roster-003": {
       "about": "pass 0 band 2: chess_char_1_10_b chess_char_1_12_b chess_char_1_20_b chess_char_1_18_b chess_char_1_19_b chess_char_1_13_b chess_char_1_14_b chess_char_1_17_b chess_char_2_01_a chess_char_2_02_a chess_char_2_04_a chess_char_2_05_a token_10000_silent_healrb",
