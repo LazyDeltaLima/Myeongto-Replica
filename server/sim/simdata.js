@@ -555,6 +555,29 @@ function normHitAt(m) {
 }
 
 /**
+ * A summon's skill shots (tokens.json `skillShots` { <skillId>: shot }, tools/build-data.mjs tokenSkillShots: the projectile its
+ * skill's own ability fires) → { <skillId>: normShot + `from` (its model point at the shot), `mp` (Entity.MountPointType),
+ * `face` (2: it shoots from its deploy side — shared/shotFlight.js shotEnds), `at` (clip seconds to the shot) }, or null.
+ * @param {unknown} m
+ */
+function normSkillShots(m) {
+  if (!m || typeof m !== 'object') return null;
+  /** @type {Record<string, NonNullable<ReturnType<typeof normShot>> & { from?: ReturnType<typeof normMount>, mp?: number, face?: number, at?: number }>} */
+  const out = {};
+  /** @typedef {{ key?: unknown, move?: unknown, speed?: unknown, delay?: unknown, from?: Record<string, unknown>, mp?: unknown, face?: unknown, at?: unknown }} SkillShotRec */
+  for (const [k, v] of Object.entries(/** @type {Record<string, SkillShotRec>} */ (m))) {
+    const n = normShot(/** @type {Parameters<typeof normShot>[0]} */ (v));
+    if (!n) continue;
+    const from = normMount(v.from);
+    const int = (/** @type {unknown} */ x) => (typeof x === 'number' && Number.isInteger(x) ? x : null);
+    const mp = int(v.mp), face = int(v.face);
+    out[k] = { ...n, ...(from ? { from } : {}), ...(mp != null ? { mp } : {}), ...(face != null ? { face } : {}),
+      ...(typeof v.at === 'number' && Number.isFinite(v.at) ? { at: v.at } : {}) };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
  * { name: shot } of normShot (the `projModes` / `talentProj` maps), or null when empty.
  * @param {Record<string, any> | null | undefined} m
  */
@@ -683,6 +706,8 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     attackAnim: normAttackAnim(t.attackAnim),
     // the model's hit point { F, B } in tiles, where the enemies' shots at it end (tools/build-data.mjs summonRecord), or null
     hitAt: normMount(t0.hitAt),
+    // the projectiles its skills' own abilities fire, by skill id (normSkillShots: 铁钳号·原型机's), or null
+    skillShots: normSkillShots(t0.skillShots),
     // chess/token records carry a talent array; enemy-shaped records (炎佑 enemy_9012_acloon) one `{ bb, bbStr }` object
     talents: (Array.isArray(t.talents) ? t.talents : t.talents && typeof t.talents === 'object' ? [t.talents] : [])
       .filter((/** @type {unknown} */ x) => x && typeof x === 'object')

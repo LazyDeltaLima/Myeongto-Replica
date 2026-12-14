@@ -4554,10 +4554,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     tos.forEach((u, k) => {
       const go = () => {
         if (trailFull() || (!back && (u.alive === false || u.remove))) return;
-        const from = back || fromPt ? { x, y, z: shotTo(op).z } : fromU ? shotTo(fromU) : shotFrom(op, null, p.mount);
+        // (2026-12-15) a shot from another unit with a `mount` (MountPointType) leaves that unit's point (铁钳号·原型机's muzzle), else its hit point
+        const from = back || fromPt ? { x, y, z: shotTo(op).z } : fromU ? (Number.isInteger(p.mount) ? shotFrom(fromU, null, p.mount) : shotTo(fromU)) : shotFrom(op, null, p.mount);
         const ox = back || fromPt ? x : fromU ? fromU.x : op.x, oy = back || fromPt ? y : fromU ? fromU.y : op.y;
-        // (2026-12-14) one shot from her: the sim's own flight when the event carries it (a kit's shotPath — muzzle → hit point)
-        const tx = mx(u), ty = u.y, dur = Math.max(0.04, !p.from && !back && tos.length === 1 && Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(tx - ox, ty - oy) / speed);
+        // (2026-12-14) one shot: the sim's own flight when the event carries it (a kit's shotPath — muzzle → hit point); from another
+        // unit too since 2026-12-15 (铁钳号·原型机's — the events of the other `from` shots carry none)
+        const tx = mx(u), ty = u.y, dur = Math.max(0.04, !back && tos.length === 1 && Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(tx - ox, ty - oy) / speed);
         const rec = { inst: null, tgt: u, x0: from.x, y0: from.y, z0: from.z, ...aimOf(u), k: 0, dur, arc };
         trails.push(rec);
         spawn(pb.bundle, name, { x: from.x, y: from.y, z: from.z }, { owner: null, buff: false, until: clockS + dur + 5 }, { drop: rec, hook: op })

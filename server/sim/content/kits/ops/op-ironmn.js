@@ -63,7 +63,10 @@
 //   and gives it 1 SP (受击回复), and +hp_ratio of its max HP when the source is a 工匠 operator (trait, ignores 禁疗). 团结的力
 //   量: the operator on its b-1 (its tile and the one behind it) takes physical damage ×(1 − damage_resistance) — one effect per
 //   device. Its skill (AUTO, 5 SP, data DEFAULT — it never attacks, so the engine checks it every tick: an enemy, flyers too, in
-//   its 3-13): it loses hp_ratio of its max HP (流失), and a projectile (10 tiles/s) to the first enemy of its range deals
+//   its 3-13): it loses hp_ratio of its max HP (流失), and at its Attack clip's OnAttack frame (`_waitForAttackEvent`; the
+//   enemy taken at the cast, its shot dropped when that one is gone by then) its projectile — the skill's shot record
+//   (data `skillShots`, tools/build-data.mjs tokenSkillShots: projectile_chr_ironmn_pile3 at its `_speed` from its muzzle,
+//   `_faceToDefault`: not turned, to the enemy's hit point — shared/tier1.js shotPath) — to the first enemy of its range deals
 //   白铁's ATK (at the cast) × atk_scale physical to it and × atk_scale_2 to the other enemies within 1.1 of it (中点判定;
 //   not that one: `_exceptTraceTarget`), 普通伤害, air units too. Immune to the control statuses PRTS lists, never displaced.
 // - S1 极致火力 (MANUAL, data DEFAULT): 16 / 17 s, every attack attack@atk_scale × ATK; +1 stock at the start; at its end every
@@ -75,7 +78,7 @@
 // attack it too. The hand count of his devices is the data's deployLimit 2 (the attribute frame's 1 + the token's hidden talent
 // max_deploy_count 1 — E2 "最多可部署2个"; tools/build-data.mjs tokenTalentDeckBonus, 0.2.0).
 
-import { num, talentBb, talentGrid, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
+import { num, talentBb, talentGrid, traitBb, skillRec, up, giveSp, shotPath } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { frontOf } from '../../../dir.js';
@@ -95,9 +98,8 @@ const DEVICES = new Set([PILE1, PILE2, CRAB]);
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 /** A device's 1-1 when its def carries none: its tile and the one it faces. */
 const FRONT1 = Object.freeze([[0, 0], [0, 1]]);
-/** 铁钳号·原型机's skill: PRTS 备注 "伤害半径1.1"; projectile_chr_ironmn_pile3 `_speed` 10. */
+/** 铁钳号·原型机's skill: PRTS 备注 "伤害半径1.1". */
 const CRAB_SPLASH = 1.1;
-const CRAB_SPEED = 10;
 /** Statuses 铁钳号·原型机 is immune to (PRTS 备注: 晕眩 寒冷 冻结 浮空 束缚 沉默 沉睡免疫). */
 const CRAB_IMMUNE = new Set(['stun', 'cold', 'freeze', 'levitate', 'bind', 'silence', 'sleep']);
 
@@ -294,23 +296,31 @@ export default {
             const target = list[0] ?? null;
             if (loss > 0) battle.loseHp(unit, unit.s.maxHp * loss, { source: unit, silent: true, tags: ['device'] });   // (ironmn_pile3_bleed: no effect either)
             if (!target || !(atk > 0)) return;
-            // sktok_ironmn_pile3's `_castEffects` on the device, projectile_chr_ironmn_pile3's trail and hit (render/fx/kitofficial.js)
-            battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, tgt: target.id, from: unit.id, k: 'ironmn:crab', dir: unit.dir });
-            battle.addProjectile({ from: unit, target, speed: CRAB_SPEED, visual: 'none', source: unit, hitDead: true,
-              onHit: (/** @type {ShotHit} */ { target: t, x, y }) => {
-                if (t && t.alive) battle.dealDamage(unit, t, { amount: atk * atkScale, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
-                const cx = t ? t.x : x, cy = t ? t.y : y;
-                if (atkScale2 > 0) {
-                  for (const e of battle.foesInRadius(cx, cy, CRAB_SPLASH, true)) {
-                    // its own selector keeps to the enemies (an enemy-camp unit: foesInRadius's ally targets — itself, the
-                    // other 铁钳号 — are not its foes)
-                    if (e === target || !e.alive || battle.isAllyTarget(e)) continue;
-                    battle.dealDamage(unit, e, { amount: atk * atkScale2, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
+            const shot = unit.def?.skillShots?.[sk?.id ?? ''];
+            battle.after(Number(shot?.at) || 0, () => {
+              if (!up(unit) || !target.alive) return;
+              // its muzzle (its deploy side's model) → the enemy's hit point (docs/rules/sim.md 「투사체의 출발·도착 점」)
+              const { speed, ends, flight } = shotPath(unit, shot, target);
+              // sktok_ironmn_pile3's `_castEffects` on the device, projectile_chr_ironmn_pile3's trail and hit (render/fx/kitofficial.js):
+              // `mount` its MountPointType, `flight` the sim's seconds
+              battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, tgt: target.id, from: unit.id, k: 'ironmn:crab', dir: unit.dir,
+                ...(Number.isInteger(shot?.mp) ? { mount: shot.mp } : {}), flight });
+              battle.addProjectile({ from: unit, target, speed, ends, visual: 'none', source: unit, hitDead: true,
+                onHit: (/** @type {ShotHit} */ { target: t, x, y }) => {
+                  if (t && t.alive) battle.dealDamage(unit, t, { amount: atk * atkScale, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
+                  const cx = t ? t.x : x, cy = t ? t.y : y;
+                  if (atkScale2 > 0) {
+                    for (const e of battle.foesInRadius(cx, cy, CRAB_SPLASH, true)) {
+                      // its own selector keeps to the enemies (an enemy-camp unit: foesInRadius's ally targets — itself, the
+                      // other 铁钳号 — are not its foes)
+                      if (e === target || !e.alive || battle.isAllyTarget(e)) continue;
+                      battle.dealDamage(unit, e, { amount: atk * atkScale2, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });
+                    }
                   }
-                }
-                // `k` (2026-11-03): its projectile reaching the target — projectile_chr_ironmn_pile3 REACH
-                battle.fx('aoe', { x: cx, y: cy, radius: CRAB_SPLASH, id: unit.id, src: owner.id, skill: 'ironmn:crab', k: 'ironmn:pile3hit' });
-              } });
+                  // `k` (2026-11-03): its projectile reaching the target — projectile_chr_ironmn_pile3 REACH
+                  battle.fx('aoe', { x: cx, y: cy, radius: CRAB_SPLASH, id: unit.id, src: owner.id, skill: 'ironmn:crab', k: 'ironmn:pile3hit' });
+                } });
+            }, { owner: unit });
           },
         },
         trait: { noAttack: true, canHitFly: true },

@@ -211,5 +211,6 @@
  "enemy_9032_aclionk": {"Attack@1.267":{"muzzle":{"F":[173.08,731.5]}}},
  "enemy_9034_acblk": {"Attack@0.4":{"muzzle":{"F":[244.43,116.92]}}},
  "enemy_9035_acspider": {},
- "enemy_9035_acspider_2": {}
+ "enemy_9035_acspider_2": {},
+ "token_10027_ironmn_pile3": {"Attack@0.067":{"muzzle":{"F":[149,169.41],"B":[149,169.41]}}}
 }

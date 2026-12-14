@@ -121,6 +121,35 @@ export function shotPoses(spine, shot, attackAnim, where = spine) {
 }
 
 /**
+ * Every pose a summon's skill shots need (data/tokens.json / backups.json `tokens[id].skillShots`, build-data tokenSkillShots:
+ * the projectile its skill's own ability fires — 白铁's 铁钳号·原型机 sktok_ironmn_pile3 —, with the `clip` / `at` it leaves at):
+ * [{ point, clip, t, key, where, sid }] for the flying ones from a model point (a HIT one leaves its fixed hit point: no pose).
+ */
+export function tokenShotPoses(skillShots, where = '') {
+  const out = [];
+  for (const [sid, s] of Object.entries(skillShots && typeof skillShots === 'object' ? skillShots : {})) {
+    if (!fliesFromPoint(s) || s.mount === 'HIT') continue;
+    out.push({ point: mountKey(s.mount), clip: s.clip ?? null, t: s.at ?? null, key: s.clip ? poseKey(s.clip, s.at) : null, where: `${where} ${sid} (${s.mount})`, sid });
+  }
+  return out;
+}
+
+/** The summons of data/ (each season's too) with skill shots: [{ id, skillShots, rel }]. */
+function tokens() {
+  const files = ['data/tokens.json', 'data/backups.json'];
+  const seasons = join(ROOT, 'data/seasons');
+  if (existsSync(seasons)) for (const d of readdirSync(seasons).sort()) files.push(`data/seasons/${d}/tokens.json`, `data/seasons/${d}/backups.json`);
+  const out = [];
+  for (const rel of files) {
+    const abs = join(ROOT, rel);
+    if (!existsSync(abs)) continue;
+    const d = JSON.parse(readFileSync(abs, 'utf8'));
+    for (const [id, t] of Object.entries((rel.endsWith('backups.json') ? d.tokens : d) || {})) if (t?.skillShots) out.push({ id, skillShots: t.skillShots, rel });
+  }
+  return out;
+}
+
+/**
  * The shot of an enemy's attack mode `mode` (data/enemies.json `projModes` by the prefab mode's name, else `proj` — build-data
  * enemyProjectiles), or null.
  */
@@ -224,6 +253,18 @@ function main() {
       e.points.add(p.point);
     }
   }
+  // a summon's skill shot (tokenShotPoses), posed on its model as an operator's
+  for (const { id, skillShots, rel } of tokens()) {
+    for (const p of tokenShotPoses(skillShots, `${rel} ${id}`)) {
+      if (!p.point) { problems.push(`${p.where}: a mount that is not a model point`); continue; }
+      if (!p.key) { problems.push(`${p.where}: no clip to pose`); continue; }
+      const m = need.get(id) ?? new Map();
+      need.set(id, m);
+      const e = m.get(p.key) ?? { clip: p.clip, t: p.t, points: new Set() };
+      m.set(p.key, e);
+      e.points.add(p.point);
+    }
+  }
   const { r, MixBlend, MixDirection, yDown } = loadRuntime();
   const loader = {
     newRegionAttachment: (s, n) => new r.RegionAttachment(n), newMeshAttachment: (s, n) => new r.MeshAttachment(n),
@@ -292,7 +333,12 @@ function main() {
   }
   for (const spine of [...need.keys()].sort()) {
     const sp = assets.chars?.[spine]?.spine;
-    const F = skeletonOf(sp?.front?.skel), B = skeletonOf(sp?.back?.skel);
+    // (a summon: its default model — the client's when the build has it, `spineLocal` and its `back`, as build-data tokenSpine
+    // times it —, else the public one)
+    const tok = sp ? null : assets.tokens?.[spine];
+    const local = (name) => (tok?.spineLocal && name ? localAssets?.groups?.[tok.spineLocal.group]?.[name]?.path : null);
+    const F = skeletonOf(sp ? sp.front?.skel : local(tok?.spineLocal?.skel) ?? tok?.spine?.skel);
+    const B = skeletonOf(sp ? sp.back?.skel : local(tok?.spineLocal?.back?.skel) ?? tok?.spine?.back?.skel);
     if (!F) { problems.push(`${spine}: no Front skeleton ${F === undefined ? 'on disk (npm run assets)' : 'in data/assets.json'}`); continue; }
     const pts = points[spine];
     const rows = {};

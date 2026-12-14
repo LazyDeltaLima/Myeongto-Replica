@@ -87,7 +87,7 @@ const NECRAS_TOKEN = 'necras_token';
 const necrasToken = (n, on = 'id') => ({ n, on, life: 'once', bundle: NECRAS_TOKEN });
 /** 死芒's link projectile's hit effect on its enemy `id`, until that link ends ('necrasLink' on 0) or she leaves. @param {KitEv} o */
 const necrasHit = (o) => ({ n: 'necras_skill_02_hit_01', on: 'id', life: 'tag', tag: `necrasLink:${o.id}`, leave: true });
-const CRAB_SPEED = 10;   // kits/ops/op-ironmn.js CRAB_SPEED: the sim's shot lands then
+const CRAB_SPEED = 10;   // projectile_chr_ironmn_pile3 `_speed`: only for an event without the sim's `flight` (an older replay)
 /** 引星棘刺's special alchemy unit (projectile_chr_thorn2_e003_s*): AdvancedMovement `_speed` (tiles / s); its reach time comes with the event. */
 const THORN2_EXTRA_SPEED = 10;
 /** 引星棘刺 T2 视界's tile aura (Talent/2 tiles_ally CharacterSharedTileAuraAbility): `_effectInterval` (s) between its tile effects. */
@@ -879,9 +879,11 @@ export const KIT_OFFICIAL = {
     // (2026-11-03) 白铁 T2 节约经费: a device of his recovered (ironmn_t_2 ON_OWNER_FINISH, a won Dice: RechargeToken) creates
     // ironmn_beidong_buff on him (BUFF_SOURCE)
     // (2026-11-07) and his crab device's cast: sktok_ironmn_pile3 `_castEffects` (`_directionType` 3: _up / _down / the plain one by its facing) on the device, its shot's `_mainEffect` to the target
+    // (2026-12-15: from the device's muzzle — the event's `mount` — over the sim's `flight`, fxgame.js planShots)
     ironmn: cite(['ironmn_t_2', 'sktok_ironmn_pile3'], (o) => (o.k === 'ironmn_t_2' ? { play: [once('ironmn_beidong_buff')] }
       : o.k === 'ironmn:crab' ? { play: [{ n: CRAB_START[String(o.dir)] ?? 'token_ironmn_pile3_skill_03_start', bundle: 'ironmn_token', on: 'from', life: 'once' },
-        { n: 'token_ironmn_pile3_skill_03_trail', bundle: 'ironmn_token', fly: CRAB_SPEED, to: 'tgt', from: 'from', fromDead: true }] } : null)),
+        { n: 'token_ironmn_pile3_skill_03_trail', bundle: 'ironmn_token', fly: CRAB_SPEED, to: 'tgt', from: 'from', fromDead: true,
+          ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] } : null)),
     // 黍 S3 the mark an enemy holds on a sown tile until the skill ends (shu_s_3[enemy][mark], INFINITY)
     shu: cite('shu_s_3[enemy][mark]', (o) => (o.k === 'shu:mark' ? { play: [{ n: 'shu_talent_buff_03', on: 'tgt', life: 'skill' }] } : null)),
     // 老鲤 S3 lmlee_s_3[knockback] past its Dice: on the enemy struck

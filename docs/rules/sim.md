@@ -2583,8 +2583,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   공격 모드마다의 공격 클립 타격 시각에 세운다(그의 여섯 점은 한 모드의 클립 안에서 움직이지 않고 S3 모드에서만 높다 — `skillFrom[2]`). 키트는 대상을 뽑은 뒤
   점을 뽑아 그 점(지금 모드의 자세, 공격이 친 적 쪽을 본 면)에서 대상의 명중점까지 날리고, 사건 'kitHit' 'logos:t1shot'의 `mount`·`flight`로 렌더도 같은 점·시간.
   S1의 후속 탄(`projectile_chr_logos_s1_2`, `logos_s_1[kill]`: `_hookStartPoint` → 처형된 적, HIT)은 그 적의 명중점에서 대상의 명중점으로 기록의 속도로
-  [추정·엔진: 쓰러진 적의 모델 면은 대상 쪽으로 돈 것으로 잡음 — 적 명중점은 거의 다 가운데라 차이 없음]. 기록에 없는 투사체(스테인리스의 게 장치
-  `projectile_chr_ironmn_pile3`)는 아직 유닛에서 유닛으로.
+  [추정·엔진: 쓰러진 적의 모델 면은 대상 쪽으로 돈 것으로 잡음 — 적 명중점은 거의 다 가운데라 차이 없음].
+  스테인리스(`char_4072_ironmn`)의 게 장치 '글룸핀서호 - 프로토타입'(`token_10027_ironmn_pile3`, 2026-12-15; 전: 손 값 10칸/초로 스킬 시작 때 유닛에서 유닛으로)는
+  소환물 스킬 `sktok_ironmn_pile3` 능력 자체의 `_projectileKey`(`_mountPointType` MUZZLE, `_animKey` Attack, `_waitForAttackEvent` 1, `_faceToDefault` 1)로
+  쏜다(공식 클라에서 확인) — `op_projectiles.py token_skills`가 자료의 소환물 스킬도 읽어 그 행에 `mp`·`face`(1이 아닐 때)·`wait`/`pre`(기다리지 않을 때)를
+  싣고, `build-data.mjs tokenSkillShots`가 소환물 기록 `skillShots`(스킬 id마다 { key, 속도·이동, mp, face, clip, at, from })를 만든다 — 클립·시각은 그
+  소환물 기본 모델(`tokenSpine`)의 Attack OnAttack 프레임 0.067초, 점은 `mount-poses.mjs tokenShotPoses`가 그 모델에서 세운 총구. 키트는 스킬 시작에
+  대상을 잡고(2.5 % 流失도 그때) 그 시각에 `shotPath`로 총구 → 적의 명중점을 기록의 속도로 쏘며(그때 장치가 없거나 대상이 쓰러졌으면 안 쏨), 총구는
+  `face` 2라 대상 쪽으로 돌지 않은 배치 방향의 모델 점이다(`shotFlight.js shotEnds`). 사건 'kitHit' 'ironmn:crab'의 `mount`·`flight`로 렌더
+  (`fxgame.js planShots` — 다른 유닛에서 나가는 비행도 사건에 `flight`가 있으면 그 시간)도 같은 점·시간. 다른 소환물의 스킬 탄(위디의 '공학용 저수포' 등)은 아직
+  추출 행이 없다.
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.

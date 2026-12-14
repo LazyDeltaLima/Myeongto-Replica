@@ -32,6 +32,8 @@ skill's (its prefab's buffs): the projectiles a buff template shoots with an Emi
 the key in the buff's blackboard `projectile`; 逻各斯 T1 logos_t_1's projectile_chr_logos_t from a random one of SPECIAL_0–5,
 S1 logos_s_1[kill]'s projectile_chr_logos_s1_2 from the executed enemy's HIT point, `start` BUFF_OWNER). A module's own
 override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_e_002_t_1: the same key and points) is not read.
+The summons' skills in data/ are read as `skills` rows too (token_skills: 白铁's 铁钳号·原型机 sktok_ironmn_pile3), with the
+`mp` / `face` / `wait` + `pre` of their ability (skill_shots) — tools/build-data.mjs tokenSkillShots.
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack,
 a skill or a projectile prefab decides it — by default the EN client, then the CN one for what the EN one lacks
@@ -49,9 +51,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from char_modes import load_tree, skills_tree, char_skill_prefabs, buff_templates, END_ABILITY  # noqa: E402
+from char_modes import load_tree, skills_tree, char_skill_prefabs, buff_templates, END_ABILITY, chess_records, body_id  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of  # noqa: E402
-from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, charpack  # noqa: E402
+from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, charpack, FACE_FLAGS  # noqa: E402
 import enemy_projectiles as ep  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -249,12 +251,43 @@ def emitted(d):
     return None
 
 
-def skill_shots(C, wanted, templates=None):
+def token_skills(cids=None):
+    """{skill prefabId} of the summons in data/ (tokens.json and backups.json `tokens`, every season's too: each variant's
+    `skill` and `bySkill[i].skill`) — of the summons of the operators `cids` only when given (an owner is a chess id, its
+    chess record's body, or a 선발 form `<charId>@…`). A summon's skill that shoots (白铁's 铁钳号·原型机 sktok_ironmn_pile3,
+    projectile_chr_ironmn_pile3 from its muzzle) is read as an operator's skill is (skill_shots, `tokens`)."""
+    chess = {c.get('chessId'): body_id(c) for c in chess_records()}
+    files = [ROOT / 'data/tokens.json', ROOT / 'data/backups.json', *sorted((ROOT / 'data/seasons').glob('*/tokens.json')),
+             *sorted((ROOT / 'data/seasons').glob('*/backups.json'))]
+    out = set()
+    for path in files:
+        if not path.exists():
+            continue
+        d = json.loads(path.read_text(encoding='utf-8'))
+        recs = d.get('tokens') or {} if path.name == 'backups.json' else d
+        for t in recs.values():
+            if not isinstance(t, dict):
+                continue
+            owners = {o.split('@')[0] if o.startswith('char_') else chess.get(o) for o in t.get('owners') or []}
+            if cids is not None and not owners & set(cids):
+                continue
+            for v in [t, *(t.get('variants') or {}).values()]:
+                for s in [v.get('skill'), *((a or {}).get('skill') for a in (v.get('bySkill') or {}).values())]:
+                    sid = (s or {}).get('prefabId') or (s or {}).get('skillId')
+                    if isinstance(sid, str) and sid:
+                        out.add(sid)
+    return out
+
+
+def skill_shots(C, wanted, templates=None, tokens=()):
     """({skill prefabId: {key, mount, anim, combat}}, {skill prefabId read}) of a client's skill bundle: a skill's own shot
     (battle/prefabs/[uc]skills.ab `<prefabId>/…` `_projectileKey`, or an EmitProjectile node of its `_actions` — emitted() —,
     the shallowest ability that names one, End… abilities aside) — what the attack of a skill without a mode of its own
     fires (能天使 S1's projectile_angel, 号角 S1's projectile_chr_horn_s1, 冻河 S2's projectile_chr_tocka_s2); tools/build-data.mjs
-    opShot takes it for a skill without table duration."""
+    opShot takes it for a skill without table duration. A summon's skill (`tokens`, token_skills: no skill_cast.py row times it)
+    also carries what tools/build-data.mjs tokenSkillShots needs from its ability: `mp` the Entity.MountPointType number (the
+    view's point), `face` its facing flag when not 1 (attack_timing.py FACE_FLAGS: 2 `_faceToDefault` — it shoots from its
+    deploy side's model), and `wait` 0 + `pre` when it does not wait for its clip's OnAttack frame."""
     found, read, bare, drone, buffs = {}, set(), set(), {}, {}
     for gp, d, _ in skills_tree(C):
         sid, _, rest = gp.partition('/')
@@ -278,7 +311,12 @@ def skill_shots(C, wanted, templates=None):
         if sid not in found or rank < found[sid][0]:
             mount = node[1] if node else ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
             anim = d.get('_animKey')
-            found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {})})
+            own = {}
+            if sid in tokens:
+                face = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0)
+                own = {**({'mp': ep.MOUNTS.index(mount)} if mount else {}), **({'face': face} if face != 1 else {}),
+                       **({'wait': 0, 'pre': d.get('_preDelay') or 0} if d.get('_waitForAttackEvent') == 0 else {})}
+            found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {}), **own})
     out = {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}
     # a skill's buffs that shoot (buff_emits: 逻各斯 S1's logos_s_1[kill]) — on its entry, which may have no shot of its own
     for sid, items in buffs.items():
@@ -311,6 +349,8 @@ def main():
     cids = args.id or all_char_ids()
     prefabs = char_skill_prefabs()
     wanted = skills_of(cids, prefabs) if args.id else {sid for lst in prefabs.values() for sid in lst if isinstance(sid, str)}
+    tokens = token_skills(cids if args.id else None)   # their summons' skills too (白铁's 铁钳号·原型机)
+    wanted |= tokens
     order = clients(args.client)
     ops, read, skills, skills_read = {}, set(), {}, set()
     for client in order:
@@ -324,7 +364,7 @@ def main():
             e = op_entry(f, templates)
             if e:
                 ops[cid] = e
-        shots, sread = skill_shots(Path(client), wanted - skills_read, templates)
+        shots, sread = skill_shots(Path(client), wanted - skills_read, templates, tokens)
         skills.update(shots)
         skills_read |= sread
         print(f'{client}: {len(ops) - n_ops} operators, {len(skills) - n_skills} skill shots')

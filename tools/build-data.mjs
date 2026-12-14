@@ -40,7 +40,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, fliesFromPoint, shotPoses } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, fliesFromPoint, shotPoses, tokenShotPoses } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -2060,9 +2060,64 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     ...withRecycle(recycleDelays(ctx.attackTiming?.tokens?.[tokenId], tokenSpine(ctx, tokenId), `token ${tokenId}`)),
     // where the enemies' shots at it end (its prefab's hit point, as an operator's)
     ...withHitAt(opHitAt(ctx, tokenId)),
+    // the projectiles its skills' own abilities fire, by skill id (tokenSkillShots: 铁钳号·原型机's)
+    ...tokenSkillShots(ctx, tokenId, variants),
     variants,
     assets: { avatar: tokenId, spine: tokenId },
   };
+}
+
+/**
+ * The projectiles a summon's skills fire from their own ability (tools/assets/local-op-projectiles.json `skills`, read for the
+ * summons' skills too — op_projectiles.py token_skills) → `{ skillShots: { <skillId>: shot } }`, a shot as opShot's (`key`,
+ * `mount`, the movement) with `mp` (its Entity.MountPointType: the view's point), `face` 2 when the ability faces its deploy
+ * direction (`_faceToDefault`: shared/shotFlight.js shotEnds does not turn it), and for a flying one from a model point the
+ * clip and clip time it leaves at (`clip` / `at`: the ability's `_animKey` in the summon's default model — tokenSpine —, its
+ * OnAttack frame, or `_preDelay` when it does not wait) and the point's spot there (`from`, op-mount-poses.json under the
+ * summon's id, mount-poses.mjs tokenShotPoses); a HIT one leaves its hit point. The kit flies it by shared/tier1.js shotPath
+ * (白铁's 铁钳号·原型机, docs/rules/sim.md 「투사체의 출발·도착 점」). Throws on a flying shot it cannot time or pose; nothing
+ * without a shot or without the table.
+ */
+function tokenSkillShots(ctx, tokenId, variants) {
+  const src = ctx.opProjectiles?.skills;
+  if (!src) return null;
+  const ids = new Set();
+  for (const v of Object.values(variants)) {
+    for (const s of [v.skill, ...Object.values(v.bySkill || {}).map((a) => a?.skill)]) if (typeof s?.skillId === 'string') ids.add(s.skillId);
+  }
+  const sp = tokenSpine(ctx, tokenId);
+  const out = {};
+  for (const id of [...ids].sort()) {
+    const a = src[ctx.skillTable?.[id]?.levels?.at?.(-1)?.prefabId ?? id];
+    if (!a || typeof a.key !== 'string') continue;
+    const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(Number.isInteger(a.mp) ? { mp: a.mp } : {}),
+      ...(ctx.opProjectiles.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...(Number.isInteger(a.face) ? { face: a.face } : {}) };
+    if (fliesFromPoint(shot) && shot.mount === 'HIT') {
+      const h = opHitAt(ctx, tokenId);
+      if (h) shot.from = h;
+    } else if (fliesFromPoint(shot)) {
+      const clip = [a.anim, a.anim && `${a.anim}_Loop`].find((n) => n && sp?.animations?.[n] > 0);
+      const at = a.wait === 0 ? Number(a.pre) || 0 : sp?.hits?.[clip]?.[0];
+      if (!clip || !Number.isFinite(at)) {
+        throw new Error(`${tokenId} ${id}: no clip and time for the projectile its skill fires (anim ${a.anim ?? '(none)'}) — data/assets.json tokens, `
+          + 'docs/rules/sim.md 「투사체의 출발·도착 점」');
+      }
+      shot.clip = clip;
+      shot.at = Math.round(at * 1000) / 1000;
+    }
+    out[id] = shot;
+  }
+  if (!Object.keys(out).length) return null;
+  // `from` of the posed ones (mount-poses.mjs tokenShotPoses), none without the table
+  for (const p of ctx.mountPoses ? tokenShotPoses(out, tokenId) : []) {
+    const row = p.key && p.point ? ctx.mountPoses[tokenId]?.[p.key]?.[p.point] : null;
+    if (!row?.F) {
+      throw new Error(`${tokenId}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} in ${MOUNT_POSES_FILE} `
+        + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
+    }
+    out[p.sid].from = poseFrom(ctx, tokenId, p.point, row);
+  }
+  return { skillShots: out };
 }
 
 /** `{ hitAt }` of a hit point (opHitAt / enemyHitAt), or nothing without one. */

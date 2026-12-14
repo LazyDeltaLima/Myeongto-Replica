@@ -1,7 +1,8 @@
 // test/content/kits_shot_ends.test.js — a kit's own projectile from the operator flies from her muzzle to the target's hit
 // point, as her attack's shot does (docs/rules/sim.md 「투사체의 출발·도착 점」 비행): a `battle.addProjectile` that leaves
 // the unit itself (`from: unit`) at a unit carries the `ends` of its shot record (shared/tier1.js shotPath →
-// shared/shotFlight.js shotEnds), not a hand speed from the unit's spot. The exceptions say why.
+// shared/shotFlight.js shotEnds), not a hand speed from the unit's spot — a summon's skill shot (白铁's 铁钳号·原型机) by its
+// `skillShots` record the same way. The exceptions say why.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,9 +11,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 const DIR = new URL('../../server/sim/content/kits/ops/', import.meta.url);
 
 /** file → why its shot from the unit has no `ends` yet (its projectile is not in the shot record: data/*.json `shot.skills`). */
-const NO_RECORD = Object.freeze({
-  'op-ironmn.js': "the crab device's projectile_chr_ironmn_pile3 is a summon's skill: no token shot record",
-});
+const NO_RECORD = Object.freeze({});
 
 test('kit projectiles from the operator carry the muzzle → hit point ends (shotPath)', () => {
   const missing = [], seen = [];
@@ -29,7 +28,7 @@ test('kit projectiles from the operator carry the muzzle → hit point ends (sho
   }
   assert.deepEqual(missing, [], 'a kit projectile from the operator without `ends` — fly it through shared/tier1.js shotPath with its '
     + 'shot record (docs/rules/sim.md 「투사체의 출발·도착 점」), or list why it has none');
-  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', 'op-logos.js', ...Object.keys(NO_RECORD)]) {
+  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', 'op-logos.js', 'op-ironmn.js', ...Object.keys(NO_RECORD)]) {
     assert.ok(seen.includes(f), `${f}: its projectile from the operator was found (the sweep ran)`);
   }
 });

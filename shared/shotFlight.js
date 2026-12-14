@@ -90,14 +90,17 @@ export function hitMountOf(hitAt, mode) {
  * The ends of a shot from shooter `s` at target `t`: { from: [dx, dy] from the shooter's root, to: [dx, dy] from the
  * target's }, each [0, 0] where the data has no point (an extract-less build: unit to unit as before). `shot`: the
  * shooter's shot record (its `from`); `t.hitAt` / `t.mode`: the target's hit points and attack mode. The target stands
- * on its own deploy side (a summon's / an enemy's `dir`; only four enemies' hit points are off their middle).
- * @param {{from?: unknown}|null|undefined} shot its `from`: a ModelPoint
+ * on its own deploy side (a summon's / an enemy's `dir`; only four enemies' hit points are off their middle). A shot whose
+ * ability faces its deploy direction (`face` 2, `_faceToDefault`: 铁钳号·原型机's skill — tools/build-data.mjs tokenSkillShots)
+ * leaves the shooter's deploy-side model, not turned toward the target.
+ * @param {{from?: unknown, face?: number}|null|undefined} shot its `from`: a ModelPoint
  * @param {{x: number, y: number, dir?: string}} s
  * @param {{x: number, y: number, dir?: string|null, hitAt?: unknown, mode?: string|null}} t
  * @returns {{ from: number[], to: number[] }}
  */
 export function shotEnds(shot, s, t) {
-  const from = boardOffset(/** @type {ModelPoint | null | undefined} */ (shot?.from), shotFacing(s.dir, t.x - s.x, t.y - s.y)) || [0, 0];
+  const face = shot?.face === 2 ? shotFacing(s.dir) : shotFacing(s.dir, t.x - s.x, t.y - s.y);
+  const from = boardOffset(/** @type {ModelPoint | null | undefined} */ (shot?.from), face) || [0, 0];
   const to = boardOffset(hitMountOf(t.hitAt, t.mode), shotFacing(t.dir)) || [0, 0];
   return { from, to };
 }

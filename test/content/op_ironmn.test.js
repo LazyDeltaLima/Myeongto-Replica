@@ -408,6 +408,11 @@ test('铁钳号·原型机\'s skill (5 SP, an enemy in its 3-13, flyers too): �
     assert.deepEqual([by(main)[0].type, by(main)[0].dmg.isSkill], ['phys', true]);
     const cast = h.eventsOf('fx').filter((x) => x[1] === 'kitHit' && x[4].k === 'ironmn:crab').map((x) => x[4]);
     assert.deepEqual(cast.map((o) => [o.from, o.tgt, o.src, o.dir]), [[c.id, main.id, u.id, c.dir]], `T${tier}: one cast, from the device at its target`);
+    // its shot record (data skillShots, tools/build-data.mjs tokenSkillShots): from its muzzle (MountPointType 2) at its Attack
+    // clip's OnAttack frame, over the flight shotPath gives (docs/rules/sim.md 「투사체의 출발·도착 점」)
+    const rec = c.def.skillShots?.sktok_ironmn_pile3;
+    assert.ok(rec?.from?.F && rec.speed === 10 && rec.face === 2 && rec.at > 0, `T${tier}: the crab's skill shot record`);
+    assert.ok(cast[0].mount === 2 && cast[0].flight > 0, `T${tier}: the shot's point and flight ride the event`);
     assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'aoe' && x[4].skill === 'ironmn:crab')[0]?.[4].src, u.id, `T${tier}: the blast names 白铁`);
     done(h);
   }

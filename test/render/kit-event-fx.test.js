@@ -1027,8 +1027,9 @@ test('kitofficial.js (2026-11-07): 黍\'s sown tiles, 塔露拉 S2\'s counter, �
   assert.equal(crab('DOWN')[0].n, 'token_ironmn_pile3_skill_03_start_down');
   assert.equal(crab('LEFT')[0].n, 'token_ironmn_pile3_skill_03_start');
   assert.equal(crab('RIGHT')[1].n, 'token_ironmn_pile3_skill_03_trail');
-  const kit = readFileSync(path.join(ROOT, 'server/sim/content/kits/ops/op-ironmn.js'), 'utf8').match(/CRAB_SPEED = (\d+)/)[1];
-  assert.equal(crab('RIGHT')[1].fly, Number(kit), 'the trail lands with the sim\'s shot');
+  // (2026-12-15) the trail leaves the device's muzzle (the event's `mount`) and takes the sim's `flight` (fxgame.js planShots)
+  const shot = p('kitHit', { id: 5, src: 1, tgt: 9, from: 5, k: 'ironmn:crab', dir: 'RIGHT', mount: 2, flight: 0.3 }, 'ironmn')[1];
+  assert.ok(shot.mount === 2 && shot.from === 'from' && shot.fly > 0, 'the trail from the device\'s muzzle');
   assert.deepEqual(p('aoe', { id: 5, src: 1, skill: 'ironmn:crab' }, 'ironmn'), [{ n: 'token_ironmn_pile3_skill_03_hit', bundle: 'ironmn_token', on: 'point', life: 'once' }]);
 });
 
