@@ -46,7 +46,7 @@ const files = {
   '/assets/local/fx/index.json': { bundles: {
     sbell2: ['sbell2_tile_frozen', 'sbell2_tile_defrost'],
     svash2: ['svash2_skill_03_trail_02', 'svash2_skill_03_trail_right_01', 'svash2_skill_03_trail_left_01', 'svash2_eagle_fly_01',
-      'svash2_skill_03_range_01', 'svash2_skill_03_hit_01'],
+      'svash2_skill_03_range_01', 'svash2_skill_03_hit_01', 'svash2_skill_03_deploy_01'],
     swire2: ['swire2_skill_03_start_03', 'swire2_skill_03_start_03_02', 'swire2_skill_03_range'],
     kalts2: ['kalts2_skill_03_teleport_02', 'kalts2_skill_03_indicator_head_01'],
     clemnt: ['clemnt_skill_02_bullet_01', 'clemnt_skill_02_bullet_range_01', 'clemnt_skill_02_mark_01', 'clemnt_skill_02_mark_02'],
@@ -99,7 +99,9 @@ test('凛御银灰 S3 【协同攻击】: the bird on another operator — held 
   views.get(1)._fxSkillOn = true;
   layer.onEvent(fxEvent('svashBird', { x: 2, y: 0, id: 1, ally: 4, on: 1, k: 'svash2:s3born' }), views);
   await settle();
-  assert.deepEqual(take().filter((p) => p.includes('svash2')).sort(), ['spawn:svash2_eagle_fly_01@4', 'spawn:svash2_skill_03_range_01@4']);
+  // BirdAura is his: its `_castEffects` deploy_01 is his own cast effect (CastEffectOptions.CreateEffect on the ability's owner)
+  assert.deepEqual(take().filter((p) => p.includes('svash2')).sort(),
+    ['skillStart:svash2_skill_03_deploy_01', 'spawn:svash2_eagle_fly_01@4', 'spawn:svash2_skill_03_range_01@4']);
   layer.onEvent(fxEvent('svashBird', { x: 2, y: 0, id: 1, ally: 4, send: 1, dx: 1, dy: 0, k: 'svash2:s3allyborn' }), views);
   layer.onEvent(fxEvent('svashBird', { x: 2, y: 0, id: 1, ally: 4, send: 1, dx: -0.6, dy: 0.8, k: 'svash2:s3allyborn' }), views);
   await settle();

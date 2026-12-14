@@ -267,11 +267,16 @@ export const KIT_OFFICIAL = {
   // there — the aura projectile_chr_svash2_s3, its `_effectsAlignToTargetDirection` svash2_skill_03_range_01; both last until
   // the bird leaves (`on` 0: the ally left, the skill ended — 1f_delay_create_build finishes the buff and interrupts BirdAura —
   // or he left). A send (`send` 1): the trail, fxgame.js svashBird.
+  // 2026-12-14: BirdAura is his ability (TriggerAbility `_ownerType` BUFF_SOURCE), so its UberEffectEmitter `_castEffects`
+  // (ON_CAST_START → ON_CAST_END, not oneshot) svash2_skill_03_deploy_01 is made on him — CastEffectOptions.CreateEffect: the
+  // ability's owner, his face — as his own cast effects are (`cast`); the prefab ends by itself after 1 s, before the cast
+  // ends (the bird leaving), as at his S3's start (BirdAura_Self, local-char-modes.json skills[2].castLoop).
   svashBird: {
-    svash2: cite(['svash2_s_3[target_bird_onuse]', 'projectile_chr_svash2_s3'], (o) => {
+    svash2: cite(['svash2_s_3[target_bird_onuse]', 'projectile_chr_svash2_s3', 'skchr_svash2_3/BirdAura'], (o) => {
       if (o.send) return null;
       const tag = `svashBird:${o.ally}`;
-      return Number(o.on) ? { play: ['svash2_eagle_fly_01', 'svash2_skill_03_range_01'].map((n) => ({ n, on: 'ally', life: 'tag', tag, leave: true })) }
+      return Number(o.on) ? { play: [...['svash2_eagle_fly_01', 'svash2_skill_03_range_01'].map((n) => ({ n, on: 'ally', life: 'tag', tag, leave: true })),
+        { n: 'svash2_skill_03_deploy_01', cast: true }] }
         : { stop: [tag], pass: true };
     }),
   },

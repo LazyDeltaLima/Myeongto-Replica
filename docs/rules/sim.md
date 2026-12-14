@@ -3685,6 +3685,9 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
     새를 보낼 때마다 그 오퍼 자리에서 나는 방향 x > 0이면 `svash2_skill_03_trail_right_01`, 아니면 `_trail_left_01`(0.3초)과 BORN(`svash2:s3allyborn`), 맞은 적마다
     `svash2_skill_03_hit_01`과 HIT(`svash2:s3allyhit`). 붙는 소리 `svash2_s_3[bird_attach]`는 공식 소리 표에 뱅크가 없어 안 난다. 키트가 fx `svashBird`(`on` 1·0, `send` 1 + 방향)와
     피해의 순간 `projectile_chr_svash2_s3_bird`를 싣고, 렌더러는 `render/fx/kitofficial.js` `svashBird`·`hit`과 `fxgame.js svashAllyBird`가 그린다. [화면 미확인]
+    붙을 때 그 오퍼에게 시전되는 `BirdAura`는 실버애쉬 더 레인프로스트의 능력이라(`TriggerAbility` `_ownerType` BUFF_SOURCE) 그 시전 이펙트 `svash2_skill_03_deploy_01`(`_castEffects`
+    ON_CAST_START, 프리팹 1초)은 시전 대상이 아니라 그에게 난다(2026-12-14, 공식 클라에서 확인 — `UberEffectEmitter.CastEffectOptions.CreateEffect`는 능력 주인에게 주인의 방향으로 만든다;
+    S3 시작의 `BirdAura_Self`와 같은 그의 시전 이펙트, `kitofficial.js svashBird`의 `cast`).
   - 재발 방지: `test/content/kits_alt_t5.test.js` 「凛御银灰 S3 变革已至 协同攻击」(사건·소리 키·순간까지), `test/render/kit-marks-fx.test.js` 「凛御银灰 S3 【协同攻击】」.
 
 - 규칙: S3 동안 공격이 공중 적을 고르고, 새가 스친 공중 적도 맞는다(`kits/ops/op-svash2.js` 스킬 `targeting.canHitFly`,
