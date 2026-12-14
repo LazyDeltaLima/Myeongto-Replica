@@ -61,6 +61,8 @@ export declare const NoColorSpace: number;
 export declare const FrontSide: number;
 export declare const OneMinusSrcAlphaFactor: number;
 export declare const LinearMipmapLinearFilter: number;
+export declare const NearestFilter: number;
+export declare const NearestMipmapNearestFilter: number;
 export declare const LinearFilter: number;
 export declare const ClampToEdgeWrapping: number;
 export declare const BackSide: number;
