@@ -167,11 +167,11 @@ export function swingSpeed(hit, windup) {
 }
 
 /**
- * Game seconds after an attack mode ended within which a new swing still belongs to the same spell of attacks (no first-
- * attack begin clip): the client's attack state lasts while a target is held, our attack mode only to each clip's end
- * [ASSUMED: the render's guess of the client's AbilityStandard.Behaviour.firstAttack].
+ * How long past its begin clip an attack channel's loop waits for the sim's 'endScale' event, s — only a bound for an event that
+ * never comes (a view that joined during the cast): the sim sends one as each such cast's projectiles are gone or as it is cut
+ * (server/sim/linkcast.js). Longer than a harpoon's flight and pull.
  */
-const FIRST_ATTACK_GAP = 0.35;
+const CHAN_LOOP_MAX = 4;
 
 /** Floor for the one-shot window of a skill clip with no Begin / own Idle (a very short clip still gets frames). */
 const SKILL_CLIP_MIN = 0.2;
@@ -426,7 +426,13 @@ export class SpineActor {
     this.clipPerAttack = false;
     this.wound = false;           // wound up for the coming attack (windUp → attack)
     this.swingUntil = null;       // the end of a swing's clip (swing): attacks meanwhile leave it alone
-    this.lastAttackEnd = null;    // the clock when the attack mode last ended (a first swing after it: _firstBegin)
+    /**
+     * The attack channel the swing plays (swing → _chanOf: begin, then `loop` until the sim's 'endScale', then `end` at 1/k — setEndScale);
+     * `v` its end clip's key-table speed, `beginEnd` the clock its begin clip ends, `endAt` the clock its end clip is due (null: not yet
+     * asked, or playing), `endTs` that clip's speed.
+     * @type {{ loop: string, end: string, v: number, beginEnd: number, endAt: number | null, endTs: number } | null}
+     */
+    this.chan = null;
     /** @type {ReadonlyArray<readonly string[]> | null} */
     this.fortressClips = null;    // a 要塞's [melee, ranged] clip pairs (render/units.js FORTRESS_CLIPS)
     /** @type {boolean | null} */
@@ -884,7 +890,8 @@ export class SpineActor {
     const sim = !own && typeof named === 'string' && named ? this._dn(clip, named) : null;
     const take = sim && this.has(sim) ? sim : null;
     if (!own && !take) this._nextAlt(clip, alt);
-    const name = own ?? take ?? this._loopOf(clip);
+    const chan = own ? null : this._chanOf(clip, take, named);
+    const name = chan?.begin ?? own ?? take ?? this._loopOf(clip);
     const loopDur = this.dur(name);
     const hits = this.entry.hits && this.entry.hits[name];
     // the strike frame; a clip with no OnAttack event strikes as the swing ends (the sim's attackTiming)
@@ -894,11 +901,13 @@ export class SpineActor {
     // the first swing of a spell of attacks opens on the role's begin clip (the client's ThreePartOneshotAnimation
     // `_onlyPlayBeginAnimWhenFirstAttack`, the sim's `first`): begin and attack clip share the wind-up, as the client
     // scales them together and the sim strikes after both (server/sim/ai.js attackTiming)
-    const begin = own || take ? null : this._mixBegin(clip, name, from) ?? this._firstBegin(clip, !!first);
+    const begin = own || take || chan ? null : this._mixBegin(clip, name, from) ?? this._firstBegin(clip, !!first);
     const lead = begin ? this.dur(begin) : 0;
     const ts = rate ? clampN(1 / rate, 0.1, 10) : swingSpeed(hit + lead, windup);
     this.mode = 'attack';
     this.attackUntil = this.clock + (lead + loopDur) / ts + SWING_HOLD;
+    this.chan = chan ? { loop: chan.loop, end: chan.end, v: chan.v, beginEnd: this.clock + loopDur / ts, endAt: null, endTs: 1 } : null;
+    if (chan) this.attackUntil = this.clock + loopDur / ts + CHAN_LOOP_MAX;
     this.swingUntil = this.attackUntil;
     this.swingAt = this.clock;
     this.swingWindup = windup;
@@ -914,22 +923,45 @@ export class SpineActor {
     this.wound = false;
     if (begin) { this._play(begin, false, { timeScale: ts, mix: 0.06 }); this._queue(name, false, ts); }
     else this._play(name, false, { timeScale: ts, mix: 0.06 });
+    if (chan) this._queue(chan.loop, true, chan.vLoop);
     return true;
   }
+
+  /**
+   * The attack channel (the client's ThreePartChannelingAnimation of an attack ability that waits for its projectiles: docs/rules/sim.md
+   * 「투사체를 기다리는 시전」) a swing of role `clip` plays, else null: its begin clip — whose OnAttack meets the strike —, its loop until
+   * the sim's 'endScale' event, its end clip (setEndScale). 歌蕾蒂娅 S2's mode attack (the role's `attackBegin` / loop / `attackEnd`,
+   * `chanBegin`); a 'replace' cast the sim names on the skill role's begin clip (`named`, the 'swing' event's 13th field: 歌蕾蒂娅 S1's
+   * Skill_1_Begin, 崖心 S1's Skill_Start), with that role's loop and end. `take`: that clip as the skeleton has it.
+   * @param {SpineRole} clip @param {string | null} take @param {unknown} named
+   * @returns {{ begin: string, loop: string, end: string, v: number, vLoop: number } | null}
+   */
+  _chanOf(clip, take, named) {
+    const sk = this.roles.skill;
+    const role = take ? (sk && named === sk.begin ? sk : null) : clip.chanBegin ? clip : null;
+    if (!role) return null;
+    const begin = take ?? this._dn(role, role.attackBegin);
+    const loop = this._dn(role, take ? role.loop : this._loopOf(role));
+    const end = this._dn(role, take ? role.end : role.attackEnd);
+    const hits = begin ? this.entry.hits?.[begin] : null;
+    if (typeof end !== 'string' || !this.has(begin) || !this.has(loop) || !this.has(end) || !(Array.isArray(hits) && hits.length)) return null;
+    return { begin: /** @type {string} */ (begin), loop: /** @type {string} */ (loop), end, v: this._keySpeed(role, end), vLoop: this._keySpeed(role, /** @type {string} */ (loop)) };
+  }
+
+  /** An attack channel's swing plays (swing → _chanOf): its begin, its loop, or its end clip. */
+  _chanSwinging() { return !!this.chan && this._swinging(); }
 
   /**
    * The begin clip of a swing of role `clip` (null: none) — not on a blocked enemy's own clip (`combat`). A first attack
    * the sim flagged (`first`: it opened on a begin — a ThreePart's, or the skin's mix clip from the mode's Idle) opens on a
    * skill clip's `firstAttackBegin`, the attack role's `begin` when `firstBegin` marks it the client's first-attack-only begin
    * (tools/assets/anim-overrides.mjs FIRST_ATTACK_BEGIN), or `attackBegin` (the skin's mix clip from rest: 澄闪 Attack_Start,
-   * only on that notice). An attack channel's `attackBegin` (`chanBegin`: 歌蕾蒂娅 S2's, which the sim does not time) also
-   * opens a swing that follows no attack for FIRST_ATTACK_GAP [ASSUMED: the client's attack state].
+   * only on that notice). An attack channel's `attackBegin` (`chanBegin`: 歌蕾蒂娅 S2's) begins every swing of its own (_chanOf).
    * @param {SpineRole} clip @param {boolean} first
    */
   _firstBegin(clip, first) {
     if (this._swingClip(clip) !== clip) return null;
-    const fresh = !!clip.chanBegin && this.mode !== 'attack' && !(this.lastAttackEnd != null && this.clock - this.lastAttackEnd <= FIRST_ATTACK_GAP);
-    const b = first ? clip.firstAttackBegin || (clip.firstBegin ? clip.begin : null) || clip.attackBegin : fresh ? clip.attackBegin : null;
+    const b = first ? clip.firstAttackBegin || (clip.firstBegin ? clip.begin : null) || clip.attackBegin : null;
     return this.has(b) ? this._dn(clip, b) : null;
   }
 
@@ -981,6 +1013,7 @@ export class SpineActor {
     const sig = signal ? this._attackClip()?.signals?.[signal] : null;
     if (this.has(sig) && !(signal === this.swingSignal && this._swinging())) { this._signalStrike(sig); return; }
     if (this._swinging()) return;   // the strike of a swing already playing at the official speed
+    this.chan = null;
     const clip = this._attackClip();
     if (!clip) return;
     let name = this._loopOf(clip);
@@ -1284,6 +1317,9 @@ export class SpineActor {
     if (!on && this.mode === 'deploy') return;
     // a closing behaviour signalled as the skill ends (signalSwing in this frame: 予愿安洁莉娜 S3's way home) is its end
     if (!on && this.mode === 'attack' && this.signalAt === this.clock && this.swingAt == null) return;
+    // an attack channel plays on to the end clip the sim's 'endScale' brings: 歌蕾蒂娅 / 崖心 S1's skill ends at its strike, 歌蕾蒂娅 S2's
+    // attack goes on past the skill's end (`_interruptAbilityOnDetach` 0; docs/rules/sim.md 「투사체를 기다리는 시전」)
+    if (!on && this._chanSwinging()) return;
     if (on && sk) {
       this.skillEndPending = false;
       this.skillClipOnce = false;
@@ -1396,7 +1432,7 @@ export class SpineActor {
     this.wound = false;
     this.swingUntil = null;
     this.windUntil = null;
-    this.lastAttackEnd = this.clock;
+    this.chan = null;
     this.current = name;
     return true;
   }
@@ -1459,11 +1495,15 @@ export class SpineActor {
    * The sim's 'endScale' event (server/sim/linkcast.js): what the closing channel threw is gone, so its loop ends and its end clip
    * plays at 1/`k`, the scale of this moment — after the begin clip, when that one still plays. An end clip already on the track
    * (the loop ran out first) keeps its progress at the new speed. `rest`: the s left of the Skill state, whose end cuts it (`Character.States.IdleState.OnEnter`
-   * plays Idle at once). `k` 0: the cast was cut, the row with it.
+   * plays Idle at once). `k` 0: the cast was cut, the row with it. An attack channel's swing takes it as its own end (_chanEnd).
    * @param {number} k @param {number} [rest]
    */
   setEndScale(k, rest = 0) {
     if (!(k >= 0 && k <= 1) || this.dead) return;
+    if (this.chan) {
+      if (this._chanSwinging()) { this._chanEnd(k, rest); return; }
+      this.chan = null;   // (a channel another clip has taken over: the event is a closing channel's)
+    }
     this.endTailScale = k;
     const tail = /** @type {{ n: string, d: number, loop: boolean, ts: number, v: number } | null | undefined} */ (this.endTail);
     if (this.mode !== 'skillEnd' || this.clock >= /** @type {number} */ (this.skillEndUntil)) return;
@@ -1486,6 +1526,30 @@ export class SpineActor {
       if (e) e.timeScale = tail.ts;
     }
     if (rest > 0) this.skillEndUntil = Math.min(/** @type {number} */ (this.skillEndUntil), this.clock + rest);
+  }
+
+  /**
+   * The sim's 'endScale' event for the attack channel the swing plays (_chanOf): its projectiles are gone, so its loop ends and its end
+   * clip plays at 1/`k` — after the begin clip when that one still plays —, cut `rest` s from now, when the cast ends (`IdleState.OnEnter`
+   * plays Idle at once). `k` 0: the cast was cut — rest now.
+   * @param {number} k @param {number} rest
+   */
+  _chanEnd(k, rest) {
+    const ch = /** @type {NonNullable<SpineActor['chan']>} */ (this.chan);
+    if (!k) {
+      this.chan = null;
+      this.mode = 'base';
+      this.wound = false;
+      this.swingUntil = null;
+      this._play(this._baseName(), true, { mix: 0.15 });
+      return;
+    }
+    ch.endTs = ch.v / k;
+    const at = Math.max(this.clock, ch.beginEnd);
+    if (at > this.clock) ch.endAt = at;
+    else this._play(ch.end, false, { mix: 0.05, timeScale: ch.endTs });
+    const until = at + this.dur(ch.end) / ch.endTs;
+    this.attackUntil = this.swingUntil = rest > 0 ? Math.min(until, this.clock + rest) : until;
   }
 
   /**
@@ -1750,11 +1814,21 @@ export class SpineActor {
     }
     switch (this.mode) {
       case 'attack':
+        if (this.chan?.endAt != null && this.clock >= this.chan.endAt && this.clock <= this.attackUntil) {
+          // an attack channel's end clip, due after its begin clip (setEndScale)
+          this.chan.endAt = null;
+          this._play(this.chan.end, false, { mix: 0.05, timeScale: this.chan.endTs });
+        }
         if (this.clock > this.attackUntil) {
           this.mode = 'base';
           this.wound = false;
           this.swingUntil = null;
-          this.lastAttackEnd = this.clock;
+          if (this.chan) {
+            // an attack channel closed on its own end clip (setEndScale): rest
+            this.chan = null;
+            this._play(this._baseName(), true, { mix: 0.15 });
+            break;
+          }
           const clip = this._attackClip() || this.roles.attack;
           // a skill with its own idle: back to that idle (its end clip is for the end of the skill, setSkill(false)) —
           // through the skill's own end of a spell of attacks when it has one (`attackEnd`: 伺夜 S3 Skill3_ABC_Idle_Into)

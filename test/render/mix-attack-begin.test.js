@@ -88,7 +88,7 @@ test('a rested swing the sim did not open on the mix (no 8th-field notice) plays
   run(a, 2);
   log.length = 0;
   assert.ok(a.swing(0.5));
-  assert.deepEqual(log.slice(0, 2), ['set Skill_2_Begin', 'add Skill_2_Loop'], 'the channel begin opens a rested swing (FIRST_ATTACK_GAP)');
+  assert.deepEqual(log.slice(0, 2), ['set Skill_2_Begin', 'add Skill_2_Loop'], 'the channel begin opens every swing (render/spine.js _chanOf; test/render/attack-channel.test.js)');
 });
 
 test('a mode switch mid-attack: the sim names the clip on the track (the 14th field) and the swing opens on the skin\'s mix clip from it — 阿柯尔特 S2', () => {

@@ -465,7 +465,7 @@ export function putFirst(anims, map, names = null) {
   for (const [i, o] of Object.entries(map.skills || {})) {
     for (const clip of skillClips(anims, i)) {
       for (const f of ['firstAttackBegin', 'attackBegin', 'attackEnd']) if (has(o[f])) clip[f] = o[f];
-      // (an attack channel's begin, which the sim does not time: render/spine.js _firstBegin also opens a rested swing on it)
+      // (an attack channel's begin: every swing of the mode plays the channel — render/spine.js _chanOf)
       if (has(o.attackBegin)) clip.chanBegin = true;
     }
   }

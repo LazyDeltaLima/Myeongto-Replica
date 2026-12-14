@@ -796,8 +796,8 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     (斯卡蒂·伺夜는 begin·end도 채움), 스킬 역할 `attackBegin`/`attackEnd`(歌蕾蒂娅 S2 모드의 공격 채널 `Skill_2_Begin`/`_End`, 伺夜 S3 `Skill3_ABC_Idle_Into`).
     `spine.js swing`이 begin을 앞에 붙여 둘을 시뮬의 전딜 안에 함께 압축한다. 첫 공격인지는 시뮬이 정한다(2026-10-14, 관리자 결정 「공식대로 늦춰」):
     시뮬이 그 휘두름의 전딜에 begin을 더하고 'swing' 이벤트 8번째 칸 1로 알린다(`sim.md` 「일반 공격 타이밍」 첫 공격 begin) → `units.js onSwing` → `swing(…, first)`.
-    알림이 있으면 스킬 클립의 `firstAttackBegin`(送葬人 S2 모드 `Skill_Right_Begin`), 공격 역할의 `firstBegin` begin, `attackBegin` 순. 시뮬이 시간을 모르는 공격
-    채널(歌蕾蒂娅 S2 `attackBegin`, 역할 표시 `chanBegin` — `anim-overrides.mjs putFirst`·`anim-keys.mjs`의 모드 채널)만 예전처럼 공격 모드가 끝난 지 `FIRST_ATTACK_GAP` 0.35 s 넘은 휘두름에도 [추정·미조사: 채널 begin의 공격 상태는 클라를 안 읽음]. 켈시 에스페란타(CN) Default도 목록에. [화면 미확인]
+    알림이 있으면 스킬 클립의 `firstAttackBegin`(送葬人 S2 모드 `Skill_Right_Begin`), 공격 역할의 `firstBegin` begin, `attackBegin` 순. 공격
+    채널(歌蕾蒂娅 S2 `attackBegin`, 역할 표시 `chanBegin` — `anim-overrides.mjs putFirst`·`anim-keys.mjs`의 모드 채널)은 휘두름마다 begin → 루프 → 시뮬의 'endScale'에 end다(2026-12-14, `spine.js _chanOf`, `sim.md` 「투사체를 기다리는 시전」 공격의 채널 화면; 전: 공격 모드가 끝난 지 `FIRST_ATTACK_GAP` 0.35 s 넘은 휘두름에만 begin, 추정). 켈시 에스페란타(CN) Default도 목록에. [화면 미확인]
     雪猎 장전(charpack `Attack/Reload` `Reload_Begin`→`Reload_Loop`, 장전 중 공격은 `ReloadAttack` `Reload_Break`→`Attack_Loop`, 다 차면 스킨 믹스 `Reload_End`):
     시뮬의 猎手 장전 상태(`professions.js installHunter`, sim.md 「사냥꾼 장전」)를 형태 `reload`로(fx 'hunterReload', 덜 찬 채 끝나면 `cut` — 猎手 전원,
     골든 fx 개수만 움직임) → `FORMS.char_4211_snhunt`(대기 `Reload_Loop`, 나갈 때 `Reload_End`, 공격 역할의 첫 공격 begin `Reload_Break`). [화면 미확인]

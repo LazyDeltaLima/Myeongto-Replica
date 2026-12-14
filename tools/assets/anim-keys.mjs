@@ -269,7 +269,7 @@ export function keyRoles(op, durations) {
         // its clip is the mode's attack, no clip of the cast: nothing plays until that attack (spine.js setSkill)
         c.modeAttack = true;
         // an attack channel of the mode beside the skill's own begin (歌蕾蒂娅 S2): its begin / end frame each spell of attacks
-        // (`chanBegin`: the sim does not time it — render/spine.js _firstBegin also opens a rested swing on it)
+        // (`chanBegin`: every swing of the mode plays the channel — render/spine.js _chanOf)
         if (ma.chan && c.begin && ma.begin) { c.attackBegin = ma.begin; c.chanBegin = true; if (ma.end) c.attackEnd = ma.end; }
         // a ThreePart attack's begin opens its first attack only (送葬人 S2), else the skill
         if (ma.begin && ma.first) c.firstAttackBegin = ma.begin;

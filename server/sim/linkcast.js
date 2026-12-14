@@ -7,6 +7,9 @@
 // is left of its attack interval, `post`) when that comes first. Its cooldown runs from its start all the while. A cast cut
 // before its projectiles are gone (a stun, 缴械, a 【移动】, a detached mode) stops them, and so does a silence, which leaves the
 // cast itself to end as above (RangedAttack.OnCastEnd, LinkProjectile.OnTick `_isSilenceable`: its source silenced or stunned).
+// An attack's (歌蕾蒂娅 S2's mode attack, the 'replace' casts of 歌蕾蒂娅 / 崖心 S1) tells the view as its projectiles are gone:
+// ['endScale', id, k, s left] — its channel's loop ends and its end clip plays at 1/k (render/spine.js setEndScale) —, or
+// ['endScale', id, 0] when it is cut.
 // `close`: the channel a skill's sequence group closes on (歌蕾蒂娅 S3's FinalAttack, its 捕网; skills.js closeCast), cast as the
 // skill ends. Its begin clip and loop play from the 'skill' off event, its end clip from the 'endScale' event. The group does not
 // interrupt it (`_alsoInterruptCurrentSubAbility` 0): when a stun, a freeze, a sleep … ends the Skill state, it goes on by itself —
@@ -147,6 +150,7 @@ export function tickLinkCast(b, u) {
     u.linkCast = null;
     if (u.skillAnimUntil === Infinity) u.skillAnimUntil = b.time;
     if (c.skill && !close) u.skill?.linkEnd(c.at + c.iv, 1);
+    else if (!c.skill) b._ev(['endScale', u.id, 0]);   // (an attack's: the view drops its channel's loop)
     return;
   }
   if (close?.fire) {
@@ -171,6 +175,7 @@ export function tickLinkCast(b, u) {
   } else {
     u.castLeft = rest;
     u.atkSpellExit = b.time + rest;
+    b._ev(['endScale', u.id, Math.round(k * 1e4) / 1e4, Math.round(rest * 1e3) / 1e3]);
   }
 }
 

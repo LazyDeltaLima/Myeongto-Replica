@@ -108,6 +108,45 @@ test('歌蕾蒂娅 S1 and S2: the next attack waits for the harpoon of the last'
   }
 });
 
+test('歌蕾蒂娅 S1 and S2 on the real match path: as the harpoon of an attack is gone the view hears it — \'endScale\' with the end clip\'s scale and the time left', async () => {
+  const { makeMatch, give } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  for (const index of [0, 1]) {
+    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+    h.toPrep(1);
+    h.setStage('act2autochess_m04');
+    const m = h.m, ps = h.ps('p_0');
+    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    const p = give(m, ps, 'chess_char_4_12_a', 'hand');
+    assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok);
+    const spec = JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent })));
+    spec.players[0].units[0].skillIndex = index;
+    const b = createBattleFromSpec(spec, m.ds);
+    /** @type {[number, unknown[]][]} */
+    const evs = [];
+    const ev = b._ev.bind(b);
+    b._ev = (e) => { evs.push([b.time, e]); return ev(e); };
+    b.start();
+    const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_474_glady');
+    assert.ok(u, '歌蕾蒂娅 on the field');
+    let gone = null;
+    for (let i = 0; i < Math.round(20 / b.dt) && gone == null; i++) {
+      if (!u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) u.skill.activate('test', { free: true });
+      const had = !!u.linkCast;
+      b.step();
+      if (had && !u.linkCast) gone = b.time;
+    }
+    assert.ok(gone != null, `S${index + 1}: an attack waited for its harpoon (${RULE})`);
+    const mine = evs.filter(([, e]) => e[1] === u.id && e[0] === 'endScale');
+    assert.equal(mine.length, 1, `S${index + 1}: one 'endScale' event (${RULE})`);
+    const [, e] = mine[0];
+    assert.equal(e[2], 1, `S${index + 1}: the end clip at 1 (her attack time is longer than the begin and end clips)`);
+    near(/** @type {number} */ (e[3]), u.castLeft + b.dt, `S${index + 1}: the time left of the cast`);
+  }
+});
+
 /** 歌蕾蒂娅's S3 run to its end, in its closing FinalAttack; `far`: the enemy has left the 捕网's place. Records the cast's times from there. */
 function closing({ mass = 1, far = false } = {}) {
   const { h, u } = field('chess_char_4_12_a', 2, [[10, 6]], { mass });

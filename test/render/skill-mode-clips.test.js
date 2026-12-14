@@ -493,9 +493,10 @@ test('a spell of attacks opens on the first-attack begin (sharing the wind-up) a
   const g = actor('char_474_glady', 1);
   g.setSkill(true);
   run(g, 1);
-  assert.ok(g.swing((assets.chars.char_474_glady.spine.front.hits?.Skill_2_Loop?.[0] ?? 0.4) + g.dur('Skill_2_Begin')));
+  assert.ok(g.swing(assets.chars.char_474_glady.spine.front.hits.Skill_2_Begin[0]));
   assert.equal(g.current, 'Skill_2_Begin', 'the S2 mode\'s attack channel begin');
-  run(g, 4);
+  run(g, 2);
+  g.setEndScale(1, 1);   // (the sim's 'endScale' as the harpoon is gone: test/render/attack-channel.test.js)
   assert.equal(g.current, 'Skill_2_End');
 });
 
