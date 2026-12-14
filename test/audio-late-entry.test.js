@@ -136,9 +136,8 @@ describe('a field entered late keeps the sounds of the skills that run', { skip 
   });
 
   // passives whose mode sounds otherwise, which a late entry cannot learn yet (UF.SKILL leaves passives out): 'todo: <why>'
-  const PASSIVE_TODO = {
-    'char_4011_lessng S2': "todo: 止颂 S2 holds its S2 mode (p_atk / p_imp_shpbygrd_h) for its duration from the deployment; the 2026-12-13 picks' sound pass has not wired how a late entry learns it",
-  };
+  /** @type {Record<string, string>} */
+  const PASSIVE_TODO = {};
   test('a passive skill has no UF.SKILL, so no entry can say it runs: each one sounds the same whether the manager knows or not', () => {
     const clock = performance.now;
     let t = 0;

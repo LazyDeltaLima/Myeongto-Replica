@@ -215,7 +215,8 @@ test('S2 虔修对决 (PASSIVE, 部署后): for 18 / 21 s from every deployment 
     h.b.retreat(u);
     h.b.redeploy(u);
     h.step();
-    approx(u.findBuff(DUEL_KEY)?.timeLeft ?? 0, sk.duration, `T${tier}: again for ${sk.duration} s`, 0.05);
+    assert.ok(u.findBuff(DUEL_KEY) && u.skill.active, `T${tier}: the window again`);
+    approx(u.skill.timeLeft, sk.duration, `T${tier}: again for ${sk.duration} s`, 0.05);
     assert.equal(w.alive, true);
     done(h);
   }

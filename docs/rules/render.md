@@ -917,7 +917,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     `_Enhance` 모드). 키 규칙에 더한 것: 모드 ThreePart의 begin은 첫 공격에만(`firstAttackBegin`), 그 `_endAnimKey`는 스킬 idle이 있으면 공격 묶음 끝(`attackEnd`)·
     없으면 `end`; 스킬 자신의 ThreePart begin이 시전 begin(信仰搅拌机 S1·雪猎 S2); 이름이 `…End…`인 능력이 스킬 끝(锏 S3 `EndAttack`); 모드 Idle 짝으로 끝나는 한 번
     시전 뒤 자기 클립으로 공격하는 모드면 시전이 begin(余 S3 `CastAnimation`); 모드 Idle 짝을 붙드는 채널 + 클립 있는 다른 능력이면 채널이 자세·그 능력이 공격(望 S3
-    `SpawnAnim`); `_defaultModeIndex`가 자기 모드인 스킬은 그 모드가 배치부터의 상태(E `equip`)라 스킬 클립이 아님(望 S2·琳琅诗怀雅 S1/S2·引星棘刺 S3);
+    `SpawnAnim`); `_defaultModeIndex`가 자기 모드인 스킬은 그 모드가 배치부터의 상태(E `equip`)라 스킬 클립이 아님(望 S2·琳琅诗怀雅 S1/S2·引星棘刺 S3) — 단 스킬 버프가 끝에 모드 0으로 돌리면(스킬 `mode` 0: 레싱 S2 `lessng_s2[switch_mode]` ON_BUFF_FINISH) 그 모드는 스킬의 창이라 스킬 역할(Born→`Start_2`·`Skill_2_Idle`·`Skill_2_Loop`, 끝 = 스킨 믹스 `Skill_2_End`; `anim-keys.mjs modeEndsWithSkill`, 2026-12-14 — 시뮬이 그 창을 스킬로 돌림: `sim.md` 「배치 뒤 지속 패시브의 창」; 재발 방지: `test/render/lessng-s2-window.test.js`);
     `AnimationEmitBehaviour`가 시작에 트는 클립이 begin(缄默德克萨斯 `Start_n`); 방향별 모드(灰毫 `S2(U)/(D)/(LR)`)는 이 뼈대에 공격 클립이 있는 것 — 앞 `(LR)`·뒤 `(U)`;
     모드의 `FirstAttack`(베토치키 S2, 통째로 다른 첫 공격)은 역할의 `signals`로, 시뮬이 그 신호로 알린 휘두름 전체가 그 클립이다(`spine.js swing`, 2026-11-07; 시전 begin 없음, 신호 클립을 휘두름 처음부터 트는 것은 무스 재능 `Attack_2`도 같음, `sim.md` 「일반 공격 타이밍」); `_animKey ""`인 공격 능력이 모드에 그것뿐이면 자세(信仰搅拌机 Sk3).
     시전 begin도 고유 Idle도 없이 모드 공격 클립으로 공격하는 스킬(역할 `modeAttack`, 34개 — 에벤홀츠 S3 `Skill_3_A`·실버애쉬 S3 `Skill` 등)은 시전 순간 클립을 틀지 않고 첫 공격을 기다린다(2026-11-07, `spine.js setSkill`; 전에는 적이 없어도 공격 클립을 한 번 틂. 공식 클라에서 확인: 그 모드 프리팹에 시작 클립 없음, 공식 화면 대조 안 함). 즉발 스킬이 자기 클립을 한 번 트는 것은 그대로.

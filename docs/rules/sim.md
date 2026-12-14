@@ -5455,3 +5455,9 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `hit` 훅이 아니라 `'damaged'`·`'voidHit'` 훅에서 같은 처리기를 돌린다(`'voidHit'`은 `voided` — 무적·수면·처리기 취소·회피·限伤).
 - 재발 방지: `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「结城理 … on a 无敌 enemy」·
   「a cancelled hit still runs what comes before the cancel」.
+
+## 배치 뒤 지속 패시브의 창 (2026-12-14)
+
+- **규칙**: 스킬 표의 `PASSIVE`·`ON_DEPLOY`이고 지속(`duration`)이 있는 스킬(「部署后 …」)은 배치마다 그 지속 동안 도는 스킬이다 — 키트는 `kind: 'duration', activateOnDeploy: true, spCost: 0, spType: 'none', trigger: 'NEVER'`로 쓴다(野鬃 S1·缄默德克萨斯 S1–S3·伊内丝 S3·耀骑士临光 S2·Misery(`char_615_acspec`) S1/S2 대역과 같은 꼴). 그래야 'skill' 켜짐·꺼짐 사건과 스냅숏 `UF.SKILL`이 그 창을 화면에 알린다: 그리기는 스킬 모드의 클립을, 소리는 그 모드의 공격·시작 소리를 낸다(늦게 들어온 화면은 `UF.SKILL`로 — `audio.js syncRunningSkills`). `kind: 'passive'`로 쓰면 시뮬이 죽을 때까지 켜 두고 화면에는 아무것도 안 보낸다(`skills.js _startPassive`, `snapshot.js flagsOf`).
+- 레싱(`char_4011_lessng`, 오퍼레이터) S2 「虔修对决」(18/21초)가 그렇게 쓰여 있었다: 키트 버프 `skill:lessng:duel`이 창을 셌지만 화면은 몰라서 모델은 배치 내내 S2 모드(`Skill_2_Idle`·`Skill_2_Loop`)에 머물렀고, S2 모드의 공격음(`p_atk`·`p_imp_shpbygrd_h`)·시작음(`b_char_atkboost`)·이펙트(`lessng_skill_02_start`·`_hit`·`_buff`)가 안 났다. 시뮬도 창 뒤 공격을 S2 클립 시간(`Skill_2_Loop`, 타격 0.300초)으로 쳤다 — 이제 창 뒤는 기본 `Attack`(0.467초). 공식(공식 클라에서 확인): `skchr_lessng_2` `_defaultModeIndex` 1로 배치부터 S2 모드, `lessng_s2[switch_mode]`가 ON_BUFF_FINISH에 모드 0으로(`_restartFSM`), 스킨 믹스 `Skill_2_Loop`/`Skill_2_Idle` → `Attack`/`Idle` = `Skill_2_End`. 그리기 쪽은 `render.md` 「Spine 클립 커버리지」(`anim-keys.mjs modeEndsWithSkill`).
+- 재발 방지: `test/sim/deploy-passive-window.test.js`(기물의 스킬·보충 대역 스킬·선발 스킬 전부를 훑음), `test/render/lessng-s2-window.test.js`.

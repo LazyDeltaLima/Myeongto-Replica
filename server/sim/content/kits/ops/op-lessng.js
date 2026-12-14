@@ -37,7 +37,7 @@
 //   every attack strikes twice (2连击: the S2 mode's attack is a MultiMeleeAttack, `_additionalTimes` 1 with
 //   `_waitAttackEventForAllAttacks` on — the second strike at the Skill_2_Loop clip's second OnAttack frame, SECOND_STRIKE
 //   after the first, on the same target while it lives and he can act: 赫拉格 S1 / S2's rule); then back to his single
-//   attack (lessng_s2[switch_mode]).
+//   attack (lessng_s2[switch_mode]). The window is the skill's run (a duration skill every deployment starts, as 野鬃 S1).
 // - S3 苦修破誓 (MANUAL, 20 s; data DEFAULT): max HP +max_hp (MULTIPLIER), attacks on a blocked target (by anyone) at
 //   lessng_s3[atk_scale] × ATK, immune to every 异常状态 (晕眩, 寒冷, 冻结 … — tier6 ABNORMAL) while it runs. Cast while under a
 //   异常状态: magical_value arts damage to himself first (source himself, may knock him out; 苦痛专注 and 痛楚砺刃 see it as any
@@ -94,12 +94,14 @@ export default {
     return {
       skills: {
         [S1]: { kind: 'instant', attack: { atkScale: num(b1.atk_scale, 1) } },
+        // (PASSIVE, ON_DEPLOY, `duration` s: a duration skill every deployment starts — its window is the skill's run, so the
+        // view sees it — the 'skill' events, UF.SKILL — and leaves the S2 mode as it ends: lessng_s2[switch_mode])
         [S2]: {
-          kind: 'passive',
-          onStart({ battle, unit }) { // every deployment (skills.js reset → passive start)
-            const dur = num(s2?.duration);
-            if (dur > 0) battle.addBuff(unit, { key: DUEL_KEY, duration: dur, mods: { atkPct: num(b2.atk) }, tags: ['skill'], visible: true });
+          kind: 'duration', activateOnDeploy: true, duration: num(s2?.duration), spCost: 0, spType: 'none', trigger: 'NEVER',
+          onStart({ battle, unit }) {
+            battle.addBuff(unit, { key: DUEL_KEY, mods: { atkPct: num(b2.atk) }, tags: ['skill'], visible: true });
           },
+          onEnd({ battle, unit }) { battle.removeBuff(unit, DUEL_KEY); },
         },
         [S3]: {
           kind: 'duration',

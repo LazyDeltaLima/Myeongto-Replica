@@ -1687,14 +1687,13 @@
     `_playOnlyIfInputTarget`)의 OnPlayAudioPlayer `leizi2_skill_03_hit[audio]`(`_delayToEmit` 0.13초) — 공격의 `strikeK`. 전에는 타격음 없음.
 - **레싱**(가드, `char_4011_lessng`) S3 시전: `lessng_s3[anti]` ON_BUFF_START — 자해하는 갈래(이상 상태)는 `lassng_s3[buff_eff]`의
   `lessng_s3_special_audio`, 아니면 `lassng_s3[normal_audio]`의 `lessng_s3_normal_audio`(스킬 시작음 뱅크는 없음). `startK` 함수가 정화 전에
-  키트의 자해 조건(`hasAbnormal`)으로 고른다(`skills.js _evOn`이 `onStart`보다 먼저). S2 모드(지속 있는 패시브)의 공격·시작 소리는 화면이 모드를 알
-  신호가 없어 남음(아래).
+  키트의 자해 조건(`hasAbnormal`)으로 고른다(`skills.js _evOn`이 `onStart`보다 먼저). S2 모드(지속 있는 패시브)의 공격(`p_atk`·`p_imp_shpbygrd_h`)·시작(`b_char_atkboost`)
+  소리는 2026-12-14부터 그 창이 스킬로 돌아 'skill' 사건·`UF.SKILL`로 남(늦게 들어온 화면도 — `sim.md` 「배치 뒤 지속 패시브의 창」).
 - **좌락**(가드, `char_4121_zuole`) S3: MultiMeleeAttack이라 베기마다 스킬 능력 ON(`p_atk_wrrsrdwld`), 마지막은 `_addSpellCntToLastSignalId`로
   `skchr_zuole_3.6`(`p_atk_wrrsrd_s`) — 베기 `aoe`의 `k`. 전에는 시전 큐로 첫 베기만 났고 마지막 소리는 없었다(키트가 내는 뱅크라 `castCues`에서 빠짐 —
   `plan.mjs kitBanks`). 배리어: `zuole_s_3[shield]` ON_BUFF_START(값 > 0) → `zuole_s_3[shield_fx_1]` audioSignal `zuole_skill_3_shield`(이펙트가 보일 때) —
   새 배리어일 때만(`kitHit`; 가진 배리어에 더하는 것은 `EXTEND`라 새 시작이 아님).
-- 안 한 것(관리자 노트에 남음): 레싱 S2 모드의 소리 — 지속 있는 패시브가 돈다는 신호(`skills.js _startPassive`는 보내지 않음, 스냅숏 `UF.SKILL`도 패시브는 뺌)가
-  먼저; 여러 파일 뱅크의 키(`sfx.kit`은 첫 파일 하나 — 공식은 가중치로 고름). [들어 보지 않음]
+- 안 한 것(관리자 노트에 남음): 여러 파일 뱅크의 키(`sfx.kit`은 첫 파일 하나 — 공식은 가중치로 고름). [들어 보지 않음]
 - 재발 방지: `test/content/op_leizi2.test.js` 「her sounds ride her events」, `op_lessng.test.js` 「lessng_s3[anti]'s branch」, `op_zuole.test.js` 「S3's sounds ride its events」
   (실제 전투의 사건 `k`; 키를 빼면 실패함을 봄), 목록은 `audio-bank-coverage-list.js`·`audio-pick-reach-list.js`·`audio-skill-silence-list.js`(양쪽 검사).
 

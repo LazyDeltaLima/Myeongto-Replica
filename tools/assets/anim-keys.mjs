@@ -190,8 +190,9 @@ export function keyRoles(op, durations, info = null) {
       if (n != null) m = n;
     }
     // a skill whose prefab makes its mode the default one (`_defaultModeIndex`, 望 S2) holds that mode from the deployment on:
-    // its pairs are the operator's resting clips (anim-overrides.mjs EQUIP_ROLES), not the skill's
-    const held = m > 0 && s?.defaultMode === m;
+    // its pairs are the operator's resting clips (anim-overrides.mjs EQUIP_ROLES), not the skill's — unless the skill's own
+    // buff switches back to the Default mode (modeEndsWithSkill: 止颂 S2), when the mode is the skill's run
+    const held = m > 0 && s?.defaultMode === m && !modeEndsWithSkill(s);
     const abs = s?.abilities || {};
     // the skill's own ability: its root, else the shallowest with a clip (隐德来希 S2 `Self` beside a clip-less `Ally`);
     // an ability that closes the others (`EndAttack`) is the skill's end
@@ -400,6 +401,18 @@ export function keyRoles(op, durations, info = null) {
 }
 
 /**
+ * Whether a skill whose prefab makes a mode the default one (`_defaultModeIndex` > 0) switches back to the Default mode
+ * itself (`mode` 0: the switch_mode its buff names — 止颂 S2 `lessng_s2[switch_mode]`, a SwitchMode to 0 on ON_BUFF_FINISH):
+ * the mode lasts the skill's run (the sim's skill window, a PASSIVE skill with a duration started by every deployment), so
+ * its clips are the skill's roles — begin, idle, attack, the skin's mix back to Idle as its end, the Born pair as its deploy —
+ * and not the unit's resting clips for the whole battle (EQUIP_ROLES). docs/rules/render.md 「Spine 클립 커버리지」 I.
+ * @param {{ defaultMode?: unknown, mode?: unknown } | null | undefined} s the skill's anim-keys record
+ */
+function modeEndsWithSkill(s) {
+  return Number.isInteger(s?.defaultMode) && /** @type {number} */ (s?.defaultMode) > 0 && s?.mode === 0;
+}
+
+/**
  * The rows of the anim-overrides.mjs tables that the keys give (overlayKeyRoles applies them with its appliers, before the
  * hand rows): ATTACK_ALTS (an AbilityRandomGroup / sequential ability group around an attack, an UberAnimationEffectEmitter's
  * `_replaceGroup`), COMBAT_CLIPS (the mode's `_combat` where its clip is not the attack's), UP_CLIPS (an `_upAnimKey`),
@@ -472,8 +485,8 @@ function keyTables(op, out, meta, { J, pairs, abClip }) {
       const up = loopAb?.up ? J(loopAb.up, mm) : null;
       if (up && up !== c.loop) (tables.up.skills ||= {})[i] = up;
     }
-    // the mode it holds from the deployment (`_defaultModeIndex`): its resting clips
-    const dm = Number.isInteger(s?.defaultMode) && s.defaultMode > 0 ? s.defaultMode : null;
+    // the mode it holds from the deployment (`_defaultModeIndex`): its resting clips — not when the skill ends it (its roles)
+    const dm = Number.isInteger(s?.defaultMode) && s.defaultMode > 0 && !modeEndsWithSkill(s) ? s.defaultMode : null;
     const ap = dm != null && modes[dm] ? attackPath(modes[dm].abilities) : null;
     const at = ap != null ? abClip(modes[dm].abilities[ap], dm) : null;
     if (dm != null && /_TakeOff$/.test(modes[dm]?.name || '')) {

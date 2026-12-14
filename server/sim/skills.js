@@ -356,9 +356,10 @@ export class SkillRuntime {
     // `activate()`, so the client saw no 'skill' event at all and its model never played the skill clip the manifest
     // carries for it (player report follow-up: the 57 instant clips with no Begin / own Idle — 2 of them passives;
     // 凯瑟琳 S1 is `kind: instant` in the sim and already casts). Fire the same bounded window an instant cast uses, so
-    // the actor plays that clip once and then goes back to its idle with attacks on the normal clip. A passive WITH a
-    // duration (缄默德克萨斯 S1–S3, 野鬃 S1, 伊内丝 S3, 耀骑士临光 S2) is left alone: the sim keeps it active until
-    // death, so "how long should its stance show" is a separate question.
+    // the actor plays that clip once and then goes back to its idle with attacks on the normal clip. A PASSIVE skill WITH a
+    // duration (部署后 … for `duration` s: 缄默德克萨斯 S1–S3, 野鬃 S1, 伊内丝 S3, 耀骑士临光 S2, 止颂 S2) is no 'passive' here: its kit
+    // writes it as a duration skill every deployment starts (`kind: 'duration', activateOnDeploy`), whose 'skill' events and
+    // UF.SKILL tell the view its window (test/sim/deploy-passive-window.test.js).
     if (!this.noSkill && !(this.duration > 0)) {
       const b = this.battle;
       const u = this.unit;
