@@ -62,9 +62,6 @@ export const UNPLAYED = {
     Skill_Down_2_End: 'none: only an entry of the skin key table (SpineAnimator._animations: animKey = its name); no ability (`_downAnimKey`, a ThreePart / channel `_down` bundle), mode pair, skill `_beginAnimDown` or mix calls it; client keys 2026-10-23; the skin mixes Skill_Down_2_Idle (mode S2_Down) into Idle with Skill_Down_3_End',
     Skill_Down_3_Skill: 'none: only an entry of the skin key table (SpineAnimator._animations: animKey = its name); no ability (`_downAnimKey`, a ThreePart / channel `_down` bundle), mode pair, skill `_beginAnimDown` or mix calls it; client keys 2026-10-23; S3FireToToken of mode S3_Down plays Skill_3_Skill',
   },
-  char_1045_svash2: {
-    Skill_3_Deploy: 'none: only when the 风雪之眼 card is used by hand during S3 (skchr_svash2_3 BirdAura AnimationEmitBehaviour via svash2_s_3[*_bird_onuse]); no hand deployment in this mode [ASSUMED]',
-  },
   char_143_ghost: {
     Attack_Down: 'none: not a key of the skin SpineAnimator._animations (the client plays clips by key only); no ability names it; client keys 2026-10-23',
   },

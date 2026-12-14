@@ -2206,14 +2206,16 @@ export class UnitView {
   /**
    * An fx `signal` of this unit (秘术师 'store', 凯尔希·思衡托 S3 'takeoff'): the role's clip for it over `t` game s (the fx's),
    * else over its attack interval (SpineActor.signalSwing); `strike` (焰尾 'riposte'): from its strike frame; `on` (1 / 0:
-   * 蕾缪安 S2 'aim'): a channel held from on to off (SpineActor.holdSignal).
-   * @param {unknown} signal @param {number | null} [t] @param {unknown} [strike] @param {unknown} [on]
+   * 蕾缪安 S2 'aim'): a channel held from on to off (SpineActor.holdSignal); `own` (凛御银灰 S3 'birdAura'): the clip at speed 1,
+   * held `t` game s at most.
+   * @param {unknown} signal @param {number | null} [t] @param {unknown} [strike] @param {unknown} [on] @param {unknown} [own]
    */
-  onSignal(signal, t = null, strike = false, on = null) {
+  onSignal(signal, t = null, strike = false, on = null, own = false) {
     if (!this.alive || !this.actor || typeof signal !== 'string') return;
     if (on != null) { this.actor.holdSignal(signal, !!Number(on)); return; }
     // `strike`: the attack struck now — the clip from its strike frame (as an 'atk' event's signal: SpineActor._signalStrike)
     if (strike) this.actor.attack(this.atkInterval, false, signal);
+    else if (own) this.actor.signalSwing(signal, /** @type {number} */ (t) > 0 ? /** @type {number} */ (t) : 0, true);
     else this.actor.signalSwing(signal, /** @type {number} */ (t) > 0 ? /** @type {number} */ (t) : this.atkInterval);
   }
 

@@ -22,6 +22,10 @@ const OVERLAP_OK = Object.freeze({
   // his own aura BirdAura_Self (projectile_chr_svash2_s3, `_effectsAlignToTargetDirection` svash2_skill_03_range_01) is on him for the
   // skill; kitofficial.js svashBird draws the same aura (BirdAura) on the operator his 【协同攻击】 bird is on (2026-12-14)
   'svash2|S3|svash2_skill_03_range_01': 'ok: S3\'s own aura on him for the skill; the hand plan draws the same aura on the operator his bird is on',
+  // BirdAura_Self's UberEffectEmitter `_castEffects` (ON_CAST_START) svash2_skill_03_deploy_01 is made on him as S3 starts (its
+  // svash2_s_3[self_bird_onuse] casts it); kitofficial.js svashBird draws BirdAura's — the same prefab, on him too — each time
+  // his bird lands on an operator later (2026-12-14)
+  'svash2|S3|svash2_skill_03_deploy_01': 'ok: S3\'s own BirdAura_Self cast effect on him at its start; the hand plan draws BirdAura\'s on him as the bird lands on an operator',
 });
 
 const report = localWiringReport();

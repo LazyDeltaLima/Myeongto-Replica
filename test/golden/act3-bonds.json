@@ -1843,7 +1843,7 @@
       ],
       "enemies": {"enemy_1019_jshoot_2":[7,7,0,9721,103323],"enemy_1043_zomsbr":[23,23,0,5315,326586],"enemy_9034_acblk":[2,2,0,21130,131204],"trap_196_cnnon":[1,0,0,0,1061]},
       "hooks": [1,45,3209,204,204,619,619,5156,32,32,11,8,0,9080,716,29,33,0,1,35,0,0,0],
-      "events": {"atk":209,"castHit":2,"deploy":12,"die":32,"dmg":552,"endScale":1,"engage":5,"face":15,"fx":136,"heal":79,"hide":6,"skill":19,"spawn":41,"status":192,"swing":216,"tplfx":283,"voidHit":68},
+      "events": {"atk":209,"castHit":2,"deploy":12,"die":32,"dmg":552,"endScale":1,"engage":5,"face":16,"fx":136,"heal":79,"hide":6,"skill":19,"spawn":41,"status":192,"swing":216,"tplfx":283,"voidHit":68},
       "fx": {"anchor":2,"camouflage":1,"cannon":11,"explode":5,"haul":6,"kitHit":6,"lure":1,"parry":67,"snow":8,"svashBird":22,"tornado":1,"tornadoPulse":6},
       "snaps": "b25465e4 bed9309b 0257de87 96ebece1 06ce4b2e 066c8cc5 fb9d6728 07b95cd9 ed76bd62 821fd3cd 8a6db05b"
     },

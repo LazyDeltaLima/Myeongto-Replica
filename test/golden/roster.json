@@ -2874,7 +2874,7 @@
         "enemy_2085_skzjxd": [1,0,1,0,62286]
       },
       "hooks": [1,167,6587,1755,1755,4068,4080,4672,106,152,46,44,0,27600,1877,133,119,46,1,110,0,0,1],
-      "events": {"atk":2009,"bounty":4,"castHit":7,"deploy":46,"die":106,"dmg":4067,"engage":24,"face":15,"fx":430,"heal":146,"leak":46,"skill":90,"spawn":151,"status":799,"swing":1838,"tplfx":12,"voidHit":11},
+      "events": {"atk":2009,"bounty":4,"castHit":7,"deploy":46,"die":106,"dmg":4067,"engage":24,"face":16,"fx":430,"heal":146,"leak":46,"skill":90,"spawn":151,"status":799,"swing":1838,"tplfx":12,"voidHit":11},
       "fx": {"blink":1,"crit":26,"dodge":1,"enemySkill":1,"explode":3,"haul":155,"kitHit":1,"phase":1,"roadTiles":1,"sp":8,"stacks":172,"substitute":4,"summon":18,"svashBird":24,"swap":4,"zone":10},
       "snaps": "9a858624 b560ddec 3de3b376 9dfb06f4 e7dc6a0d 027cb883 e5e04837 a7198e99 a6123f30 8dfb339c 26e93d11 ec078855 1548c268 24e14f68 d5e77797 f074ba85 3b7e34a5 91d3d46b 0d9f7d64 66e1ca26 0d0a4ec8 9aa1ff67"
     },

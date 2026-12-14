@@ -16002,6 +16002,7 @@
    "char_1045_svash2 skillBuff svash2_skill_03_buff_01+svash2_skill_03_buff_weapon_01+svash2_skill_03_range_01",
    "char_1045_svash2 skillHit svash2_skill_03_hit_01 → foe",
    "char_1045_svash2 skillStart common_charge_cost_start_01+svash2_skill_03_deploy_01+svash2_eagle_flyToHand_01+svash2_eagle_sit_showAndHide_01",
+   "char_1045_svash2 skillStart svash2_skill_03_deploy_01",
    "char_1045_svash2 spawn:born svash2_birth_01 → self",
    "char_1045_svash2 spawn:common svash2_eagle_sit_01 → self",
    "char_1045_svash2 spawn:common svash2_eagle_sit_birth_01 → self",

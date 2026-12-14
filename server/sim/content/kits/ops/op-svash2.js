@@ -33,13 +33,31 @@ const REVEAL_EVERY = 0.5, REVEAL_FOR = 1;
  * `first` s, then his attack interval (CheckCanTriggerLikeAttack), as soon as an enemy is in the range.
  */
 const JOINT = Object.freeze({ look: 0.1, step: 0.034, first: 1.0 });
+/**
+ * The bird landing on an operator is BirdAura cast there (svash2_s_3[target_bird_onuse] TriggerAbility, his ability): it turns
+ * him to that operator as it starts, attacking or not (`_faceToTarget`: AbstractAnimatedAbility.OnCastStart →
+ * DealWithFaceDirection), and plays Skill_3_Deploy only when he is idle (its AnimationEmitBehaviour `checkCanUseAbilityFlag`,
+ * `checkCannotUseWhenNotIdle`); its BuffDuringCastingFixed svash2_s_3[idle_anim] (`lifeTime` IDLE_ANIM s, cleared with the
+ * cast) casts IdleAnim as it finishes — Idle, turned back to his deploy direction (`faceToIdleDirection`), when he is idle
+ * then (docs/rules/sim.md 「凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새」).
+ */
+const IDLE_ANIM = 1.1;
 /** A client PrecisePeriodicTimer's turn: due within this much (`MathUtil.LE`), the rest carried over. */
 const TIMER_EPS = 1e-4;
 /**
  * @typedef {{ once: boolean, taken: boolean, look: number, came: Unit | null, next: Unit | null, on: Unit | null, seq: number,
- *   left: number, count: number, need: number, seen: Map<Unit, number> }} JointBird `once`: only the first one deployed may
- *   have it; `taken`: nobody else may now; `came`: deployed since the last look; `next`: gets it this turn; `on`: has it
+ *   left: number, count: number, need: number, seen: Map<Unit, number>, idleAt: number | null }} JointBird `once`: only the
+ *   first one deployed may have it; `taken`: nobody else may now; `came`: deployed since the last look; `next`: gets it this
+ *   turn; `on`: has it; `idleAt`: when svash2_s_3[idle_anim] finishes (IDLE_ANIM)
  */
+/**
+ * Whether `u` is in the client's IDLE state (`Character.currentStateId` 1) and may use abilities (`Entity.canUseAbility`): not
+ * stunned, frozen or asleep, not in its attack or combat state (ai.js updateAlly: no spell, no swing), and neither its born
+ * state nor a skill's Skill state, cast stage or opening clip running.
+ * @param {Battle} battle @param {Unit} u
+ */
+const idleNow = (battle, u) => u.alive && u.deployed && u.canAct && !u.atkSpell && !u.swing && !(battle.time < (u.bornUntil ?? -Infinity) - 1e-9)
+  && !(/** @type {number} */ (u.skillStateUntil) > battle.time + 1e-9) && !(u.skill?._castStage && !u.skill._castStage.cut) && !u.skill?._begin;
 /** What S3's bird may be sent at: his profile + flying enemies (PRTS 备注 "可对空"). */
 const S3_PROFILE = (/** @type {Unit} */ u) => ({ ...u.profile, canHitFly: true });
 
@@ -114,10 +132,22 @@ export default {
         battle.applyStatus(e, 'reveal', { duration: REVEAL_FOR, source: unit });
       }
     };
+    /**
+     * svash2_s_3[idle_anim] finishes (its time is up, or BirdAura's cast ended — BuffDuringCastingFixed.OnCastFinish clears it):
+     * IdleAnim turns him back to his deploy direction when he is idle; otherwise his IDLE state does as he next enters it
+     * (`IdleState.OnEnter` → TryFaceToIdleDirection: ai.js faceIdle). @param {Battle} battle @param {Unit} unit @param {JointBird} st
+     */
+    const idleAnim = (battle, unit, st) => {
+      if (st.idleAt == null) return;
+      st.idleAt = null;
+      if (idleNow(battle, unit)) battle._ev(['face', unit.id]);
+      else unit.faced = true;
+    };
     /** The bird leaves the operator it was on (render: its effects end). @param {Battle} battle @param {Unit} unit @param {JointBird} st */
     const birdOff = (battle, unit, st) => {
       if (st.on) battle.fx('svashBird', { x: st.on.x, y: st.on.y, id: unit.id, ally: st.on.id, on: 0 });
       st.on = null;
+      idleAnim(battle, unit, st);
     };
     /** One turn of 【协同攻击】. @param {Battle} battle @param {Unit} unit @param {JointBird} st @param {number} dt */
     const jointTurn = (battle, unit, st, dt) => {
@@ -127,10 +157,18 @@ export default {
       if (got?.alive && got.deployed) {
         st.on = got; st.seq = got.deploySeq;
         st.left = JOINT.step; st.count = 0; st.need = JOINT.first; st.seen = new Map();
+        // BirdAura's cast turns him to it (no u.faced: the turn back is IdleAnim's, not his next idle check's) and plays
+        // Skill_3_Deploy at its own speed when he is idle (`signal` 'birdAura', `own`: render SIGNAL_CLIPS), until IdleAnim
+        idleAnim(battle, unit, st);
+        battle._ev(['face', unit.id, got.id]);
+        const idle = idleNow(battle, unit);
+        st.idleAt = battle.time + IDLE_ANIM;
         // svash2_s_3[target_bird_onuse] on it: its effect svash2_eagle_fly_01 while it lasts, and BirdAura cast on it — the aura
         // projectile_chr_svash2_s3 (svash2_skill_03_range_01) and its BORN. Its audioSignal svash2_s_3[bird_attach] has no bank.
-        battle.fx('svashBird', { x: got.x, y: got.y, id: unit.id, ally: got.id, on: 1, k: 'svash2:s3born' });
+        battle.fx('svashBird', { x: got.x, y: got.y, id: unit.id, ally: got.id, on: 1, k: 'svash2:s3born',
+          ...(idle ? { signal: 'birdAura', own: 1, t: IDLE_ANIM } : null) });
       }
+      if (st.idleAt != null && battle.time + 1e-9 >= st.idleAt) idleAnim(battle, unit, st);
       st.look -= dt;
       if (st.look <= TIMER_EPS) {
         st.look += JOINT.look;
@@ -197,7 +235,7 @@ export default {
             // PRTS 备注: while the swap is still to come, only the first operator deployed during the skill has 【协同攻击】;
             // once it was used, the next one deployed whenever nobody has it
             unit.mem.svashJoint = /** @type {JointBird} */ ({ once: !unit.mem.svashSwapped, taken: false, look: JOINT.look, came: null, next: null, on: null,
-              seq: 0, left: 0, count: 0, need: 0, seen: new Map() });
+              seq: 0, left: 0, count: 0, need: 0, seen: new Map(), idleAt: null });
             if (!unit.mem.svashSwapped) { // 首次开启时交换…基础部署费用
               const { waiting } = waitingArea(battle, unit);
               const baseCost = (/** @type {Unit} */ a) => a.mem.svashCostBase ?? a.base.cost;

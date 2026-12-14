@@ -396,7 +396,7 @@ export class SpineActor {
      * @type {(() => { deploy: boolean, face: boolean })|null}
      */
     this.downs = null;
-    /** @type {{ signal: string, interval: number } | null} */
+    /** @type {{ signal: string, interval: number, own: boolean } | null} */
     this.pendingSignal = null;    // a signalSwing waiting for the skill's opening clip to end
     this.runMode = false;         // move on the model's own Run cycle (setRunMode)
     this.formRoles = null;        // the clip set of the form in force (setForm), over the unit's own roles
@@ -1082,10 +1082,12 @@ export class SpineActor {
   /**
    * A behaviour of the attack ability that strikes nothing, as an fx `signal` tells (秘术师 storing an energy: fx
    * 'mysticStore' { signal: 'store' }): the role's `signals` clip once from its start over `interval` game seconds (its
-   * attack time, as the client scales an attack clip). False when the role names none.
-   * @param {string} signal @param {number} interval
+   * attack time, as the client scales an attack clip). `own`: an ability that plays the clip at speed 1 (an
+   * AnimationEmitBehaviour: 凛御银灰 S3's BirdAura Skill_3_Deploy) — then `interval` is how long it holds (another clip takes
+   * over then; 0: the whole clip). False when the role names none.
+   * @param {string} signal @param {number} interval @param {boolean} [own]
    */
-  signalSwing(signal, interval) {
+  signalSwing(signal, interval, own = false) {
     if (this.dead || this.mode === 'stun' || this.mode === 'die' || this.mode === 'change' || this.mode === 'held' || this.mode === 'chant') return false;
     if (this._endPlaying()) return false;
     // a swing before its strike is left alone; after it, its clip's tail is cut, as the next swing would (the behaviour
@@ -1096,13 +1098,13 @@ export class SpineActor {
     if (!this.has(raw)) return false;
     const name = this._dn(role, raw);   // (the running mode's pair: 涤火杰西卡's S3[D])
     // the skill's opening clip plays out first (新约能天使 S3: Skill_3_Begin, then the strike at the 投递坐标)
-    if (this.mode === 'skillBegin' && this.clock < /** @type {number} */ (this.skillBeginUntil)) { this.pendingSignal = { signal, interval }; return true; }
+    if (this.mode === 'skillBegin' && this.clock < /** @type {number} */ (this.skillBeginUntil)) { this.pendingSignal = { signal, interval, own }; return true; }
     const dur = this.dur(name);
-    const ts = swingSpeed(dur, clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8));
+    const ts = own ? 1 : swingSpeed(dur, clampN(Number.isFinite(interval) && interval > 0 ? interval : this.interval, 0.08, 8));
     this.mode = 'attack';
     this.windUntil = null;
     this.wound = false;
-    this.attackUntil = this.clock + dur / ts + SWING_HOLD;
+    this.attackUntil = this.clock + (own ? (Number.isFinite(interval) && interval > 0 ? Math.min(dur, interval) : dur) : dur / ts + SWING_HOLD);
     this.swingUntil = this.attackUntil;
     this.swingAt = null;
     this.signalAt = this.clock;
@@ -1847,7 +1849,7 @@ export class SpineActor {
         if (this.clock >= /** @type {number} */ (this.skillBeginUntil)) {
           const ps = this.pendingSignal;
           this.pendingSignal = null;
-          if (ps) { this.mode = 'base'; if (this.signalSwing(ps.signal, ps.interval)) break; }
+          if (ps) { this.mode = 'base'; if (this.signalSwing(ps.signal, ps.interval, ps.own)) break; }
           const sk = this.roles.skill;
           const once = this.skillClipOnce;
           const pending = this.skillEndPending;

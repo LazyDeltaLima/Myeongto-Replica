@@ -633,6 +633,11 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     치유는 그 공격 차례 전체(관리자 결정 2026-10-22 「공식대로 변경」, 클라 근거·시뮬은 rules/sim.md 「스와이어 디 엘리건트 위트 S1 동전 치유 = 그 공격
     차례」) — fx 'swire2Heal' `{ signal: 'healAlly', t }`로 `Skill_1`을 처음부터 한 번. `signalSwing`은 타격이 지난 스윙의 꼬리를 끊고 들어감(새 스윙처럼; 그 전엔 거절해 평타 직후 던진
     폭탄이 클립 없이 지나감). 테스트 `test/render/swire2-signal-clips.test.js`. [실제 판 이상 없음 2026-10-28]
+  - 실버애쉬 더 레인프로스트 S3의 새가 다른 오퍼에게 붙을 때(2026-12-14, 공식 클라에서 확인 — 스킬 프리팹 `skchr_svash2_3` `BirdAura`의 `AnimationEmitBehaviour`):
+    그가 IDLE일 때만 `Skill_3_Deploy`를 **속도 1로** 한 번 — 키트가 fx 'svashBird' `{ signal: 'birdAura', own: 1, t: 1.1 }`, S3 역할 `signals`(`SIGNAL_CLIPS`).
+    `own`이면 `SpineActor.signalSwing`이 공격 간격에 맞춰 늘이지 않고 `t`(그 뒤 `IdleAnim`이 `Idle`을 트는 1.1초)까지만 둠. S3 시작의 `BirdAura_Self`는 같은 클립을
+    가졌지만 그때 그는 시전 상태(CastSkill `_switchToState` 1)라 안 틂. 시뮬·방향은 rules/sim.md 「凛御银灰(실버애쉬 더 레인프로스트) S3 变革已至의 새」.
+    재발 방지: `test/render/svash2-bird-aura-clip.test.js`. [화면 미확인]
   - 모드 키 = Default 키(평타 클립) + 스킬 클립이 Begin·idle 없는 한 개 → 그 클립은 시전 한 번(스킬 프리팹 시전 능력 `local-skill-cast.json`:
     블레미샤인 S2 `Skill_2`, 스펙터 S1 `Skill_1`, 치우바이 S2 `Skill_2`, 데겐블레허 S1 `Skill_1`(ReplacementSkill), 필라에 S1 `Skill_1`), 공격은 평타 클립.
   - 리드 더 플레임 섀도우 S2는 모드가 없음(공격 = Default `Attack`); 스킬 프리팹 능력이 `Skill_2`를 지속마다 한 번(`cd 20`, `cdKey duration`) — 손 목록.

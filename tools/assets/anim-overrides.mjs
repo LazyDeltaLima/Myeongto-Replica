@@ -229,6 +229,10 @@ export const SIGNAL_CLIPS = Object.freeze({
   // 재키 S2 (a 规程 piece): the mode's only ability is StrikeBack `_animKey "Skill_Loop"`, cast on a dodged hit (the kit's
   // forceAttack signal 'StrikeBack', the 'atk' event's)
   'op:char_347_jaksel:': { skills: { 1: { StrikeBack: 'Skill_Loop' } } },
+  // 凛御银灰 S3: his bird landing on an operator casts BirdAura there, whose AnimationEmitBehaviour plays Skill_3_Deploy at speed 1
+  // when he is idle (the kit's 'svashBird' fx { signal: 'birdAura', own, t }); S3's own BirdAura_Self comes while its CastSkill
+  // holds him in the Skill state (`_switchToState` 1), so it plays nothing
+  'op:char_1045_svash2:': { skills: { 2: { birdAura: 'Skill_3_Deploy' } } },
 });
 
 /**
