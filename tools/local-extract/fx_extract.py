@@ -445,6 +445,10 @@ def particle_system(ps, psr, mat_key, mesh_key, trail_mat=None, shape_mesh=None,
         'size': minmax(im['startSize']), 'rot': minmax(im['startRotation']), 'max': im['maxNumParticles'],
         'gravity': minmax(im.get('gravityModifier')), 'flipRot': r4(im.get('randomizeRotationDirection', 0)),
     }
+    if not ps.get('playOnAwake', 1):
+        # (2026-12-14, official client — the engine's ParticleSystem.AwakeFromLoad) a node switched on later (a clip, a branch
+        # FxDelay) plays its system only when it is playOnAwake; the effect's own Play(true) plays it either way
+        o['awake'] = False
     if im.get('size3D'):
         o['sizeY'], o['sizeZ'] = minmax(im['startSizeY']), minmax(im['startSizeZ'])
     if im.get('rotation3D'):
@@ -769,23 +773,33 @@ WRAP_FILE = 'tex/wrap.json'
 
 
 def tex_wrap(t):
-    """(u, v) wrap mode of a read Texture2D (an older serialisation's single m_WrapMode for both)."""
+    """(u, v, single, point) of a read Texture2D: its wrap mode per axis (an older serialisation's single m_WrapMode for
+    both) and (2026-12-14) whether it has one mip level only (m_MipCount 1: the official effect textures are kept without
+    mipmaps, sampled at full size whatever the size on screen — render/fxplayer.js FxLibrary.texture then makes none) and
+    whether it is point filtered (m_FilterMode 0; 1 Bilinear, 2 Trilinear)."""
     s = getattr(t, 'm_TextureSettings', None)
+    single = int(getattr(t, 'm_MipCount', 0) or 0) == 1
     if s is None:
-        return (0, 0)
+        return (0, 0, single, False)
     w = getattr(s, 'm_WrapMode', None)
     u, v = getattr(s, 'm_WrapU', w), getattr(s, 'm_WrapV', w)
-    return (int(u or 0), int(v or 0))
+    return (int(u or 0), int(v or 0), single, getattr(s, 'm_FilterMode', 1) == 0)
 
 
 def merge_wraps(found, out=OUT):
-    """Write the wraps of the textures `found` ({file name: (u, v)}) into `out`/tex/wrap.json — { file: [u, v] } for the
-    textures that do not repeat both ways (render/fxplayer.js FxLibrary reads it; a texture not listed repeats). Returns
-    the number of listed textures."""
+    """Write the wraps of the textures `found` ({file name: (u, v, single)}, tex_wrap) into `out`/tex/wrap.json —
+    { file: [u, v] } for the textures that do not repeat both ways, (2026-12-14) [u, v, 1] for those with one mip level and
+    [u, v, 0 | 1, 0] for a point-filtered one (render/fxplayer.js FxLibrary reads it; a texture not listed repeats, is
+    filtered linearly and has mipmaps). Returns the number of listed textures."""
     p = out / WRAP_FILE
     cur = json.loads(p.read_text()) if p.exists() else {}
-    for name, (u, v) in found.items():
-        if u or v:
+    for name, (u, v, *more) in found.items():
+        single, point = (list(more) + [False, False])[:2]
+        if point:
+            cur[name] = [u, v, int(single), 0]
+        elif single:
+            cur[name] = [u, v, 1]
+        elif u or v:
             cur[name] = [u, v]
         else:
             cur.pop(name, None)
@@ -794,19 +808,20 @@ def merge_wraps(found, out=OUT):
     return len(cur)
 
 
-def wrap_walk(ex, a):
-    """--wrap-only: the wrap of every already extracted texture, read from the packs its effects came from (the index's
-    `sources` per client, like coverage_walk) and their dependency bundles. Returns {file name: (u, v)}."""
+def wrap_walk(ex, a, out=OUT, indexes=('index.json', 'enemy-index.json')):
+    """--wrap-only: the wrap of every already extracted texture in `out`/tex, read from the packs its effects came from
+    (the `indexes`' `sources` per client, like coverage_walk) and their dependency bundles — (2026-12-14) also the skin
+    folder's, from the skin index. Returns {file name: (u, v, single)} (tex_wrap)."""
     exs = {ex.client: ex}
     if a.other_game:
-        other = Extractor(a.other_game, a.other_cab_index, png=a.png)
+        other = a.other if getattr(a, 'other', None) is not None else Extractor(a.other_game, a.other_cab_index, png=a.png)
         if other.client in exs:
             raise SystemExit(f'--other-game is the same client ({other.client}) as --game')
-        exs[other.client] = other
-    have = {f.name for f in (OUT / 'tex').iterdir()}
+        exs[other.client] = a.other = other
+    have = {f.name for f in (out / 'tex').iterdir()} if (out / 'tex').is_dir() else set()
     packs = set()
-    for idx in ('index.json', 'enemy-index.json'):
-        p = OUT / idx
+    for idx in indexes:
+        p = out / idx
         if not p.exists():
             continue
         index = json.loads(p.read_text())
@@ -837,8 +852,8 @@ def wrap_walk(ex, a):
                 name = base + ext
                 if name in have:
                     found[name] = tex_wrap(t)
-    print(f'[fx] wrap: {len(found)} of {len(have)} texture file(s) found, '
-          f'{sum(1 for w in found.values() if w != (0, 0))} not repeating')
+    print(f'[fx] wrap: {out}: {len(found)} of {len(have)} texture file(s) found, '
+          f'{sum(1 for w in found.values() if w[:2] != (0, 0))} not repeating, {sum(1 for w in found.values() if w[2])} with one mip level')
     return found
 
 
@@ -853,22 +868,51 @@ def source_of(index, bundle, name):
 
 
 def switched_nodes(clips, sms):
-    """(2026-12-14) the node indices a clip or a state machine's clip switches on or off (a GameObject m_IsActive track,
-    Mecanim type 1, kept as `attr:<crc32>`) — alive_end counts an inactive node among them as one that plays."""
+    """(2026-12-14) the nodes a clip or a state machine's clip switches on or off (a GameObject m_IsActive track, Mecanim
+    type 1, kept as `attr:<crc32>`), for alive_end: { JSON node index: (start, [(clip time, on), …]) } — `start` the JSON
+    node index whose branch start (FxDelay) the clip time counts from (the track's own node for a clip, the Animator's for
+    a state machine: render/fxplayer.js bindTrack / stepSm), the list the times where the track's value crosses 0.5 (a
+    constant curve's segments [t, a, b, c, d] hold d), from clip time 0 — or None when the time is not known: a looping
+    clip, a state machine's other states (a trigger plays them), or a node two clips switch."""
     prop = f'attr:{crc32("m_IsActive")}'
-    out = set()
+    out = {}
 
-    def walk(x):
+    def put(node, v):
+        out[node] = None if node in out else v
+
+    def flips(curve):
+        steps = []
+        for seg in curve or []:
+            on = seg[4] > 0.5
+            t = max(0.0, float(seg[0]))
+            if steps and t <= steps[-1][0] + 1e-9:
+                steps[-1] = (steps[-1][0], on)   # a segment before clip time 0 (the first starts at −inf) gives the value at 0
+            else:
+                steps.append((t, on))
+        return steps
+
+    def tracks(x):
         if isinstance(x, dict):
             if x.get('prop') == prop and x.get('type') == 1 and isinstance(x.get('node'), int):
-                out.add(x['node'])
+                yield x
             for v in x.values():
-                walk(v)
+                yield from tracks(v)
         elif isinstance(x, list):
             for v in x:
-                walk(v)
-    walk(clips)
-    walk(sms)
+                yield from tracks(v)
+    for ci, c in enumerate(clips or []):
+        sm = c.get('sm')
+        m = sms[sm] if sm is not None and 0 <= sm < len(sms or []) else None
+        if m is not None:
+            states = m.get('states') or []
+            d = m.get('def')
+            known = isinstance(d, int) and 0 <= d < len(states) and states[d].get('clip') == ci and not c.get('loop')
+        else:
+            known = not c.get('loop')
+        for tr in tracks(c.get('tracks')):
+            put(tr['node'], (m.get('node', tr['node']) if m is not None else tr['node'], flips((tr.get('curves') or [[]])[0])) if known else None)
+    for tr in tracks(sms):   # a state machine's own tracks, if any are kept there
+        put(tr['node'], None)
     return out
 
 
@@ -2981,7 +3025,10 @@ class Extractor:
                 alive = ex.alive_end(go, switched_nodes(d.get('clips') or [], d.get('sms') or []))
                 found += alive is not None
                 want = {'alive': alive, 'duration': effect_duration(d.get('nodes') or [], d.get('clips') or [], d.get('sms') or [], alive)}
-                if all(d.get(k) == v for k, v in want.items()):
+                awoke = ex.awake_only(go, d)   # (2026-12-14) the systems' playOnAwake (particle_system `awake`)
+                if awoke is None:
+                    print(f'[fx] alive: {n}: its nodes do not line up with {client} {pack}, `awake` left alone')
+                if not awoke and all(d.get(k) == v for k, v in want.items()):
                     continue
                 for k, v in want.items():
                     if v is None:
@@ -2991,6 +3038,28 @@ class Extractor:
                 f.write_text(json.dumps(d, separators=(',', ':'), ensure_ascii=False))
                 changed += 1
         return found, changed
+
+    def awake_only(self, root, d):
+        """(2026-12-14) set the extracted prefab `d`'s node systems' `awake` (False: not playOnAwake — particle_system) from
+        the prefab `root`, in place. Returns the number of systems changed, or None when the JSON nodes do not line up
+        with the prefab's (tree_nodes: same count and names)."""
+        nodes, _ids = self.tree_nodes(root)
+        js = d.get('nodes') or []
+        if len(js) != len(nodes) or any(j.get('name') != g.read_typetree()['m_Name'] for j, (g, _p, _ps) in zip(js, nodes)):
+            return None
+        moved = 0
+        for j, (_g, _p, ps) in zip(js, nodes):
+            o = j.get('ps')
+            if not isinstance(o, dict) or ps is None:
+                continue
+            off = not ps.read_typetree().get('playOnAwake', 1)
+            if off != (o.get('awake') is False):
+                moved += 1
+                if off:
+                    o['awake'] = False
+                else:
+                    o.pop('awake', None)
+        return moved
 
     def root_only(self, bundle, pack=None):
         """2026-10-11: rewrite only the root effect fields — `spawn`, `height` and `face` (root_effect / root_face), and
@@ -3057,41 +3126,16 @@ class Extractor:
         v = pe.get('maxLife') if pe else None
         return r4(v) if v is not None and math.isfinite(v) and 0 <= v <= 600 else None
 
-    def alive_end(self, root, switched=()):
-        """(2026-12-13, official client, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」) when a root ParticleEffect without `_maxLifetime` ends itself, in effect seconds after it plays (after its
-        root FxDelay: `Effect.DoPlay` sets `m_isStarted`), or None when it never does. `ParticleEffect.Awake` takes the first
-        ParticleSystem of the tree (GetComponentInChildren<ParticleSystem>(true): depth first, inactive nodes too — mostly the
-        material-less container the walk drops, so the JSON alone does not hold it), and `_CheckIfAlive`, from OnEnable,
-        finishes the effect at once (`FinishMe(true)`: clips, meshes and other branches with it) at the first 0.5 s check
-        of game time where `IsAlive(true)` is false (render/fxplayer.js FxInstance `alive`). None: another root class
-        (ProjectileEffect, EmptyEffect, MapEffect never end themselves), a `_maxLifetime` (max_lifetime), no system, or a
-        looping system in that set.
-        The set (2026-12-14, the engine's `ParticleSystem.IsAliveChildrenRecursive` / `PlayChildrenRecursive` /
-        `MarkAllSubEmitters` / `EndUpdateAll`, official client): IsAlive(true) walks every Transform below the first
-        system's node, whether or not a node holds a system, and a system is alive while it is not stopped or still has
-        particles. Play(true) plays only the systems whose GameObject is active in the hierarchy, so a system under an
-        inactive node (the root counts active: the pool switches it on) never plays and is not alive — unless a clip or
-        state machine switches that node on (`switched`: JSON node indices; the walk order is prefab()'s): those are kept,
-        from the play, as before [추정·자료 없음: when the clip switches them on is not followed]. A system some enabled
-        SubModule of a playing system names is a sub emitter: its own emission is stopped and its looping does not keep it
-        playing, so it lives only while the particles its parents give it do — its parents' end + its own lifetime (also
-        when it sits outside the walked tree: IsAlive checks the sub emitters of each system it visits). Every other
-        system ends at its branch delays (a child's FxDelay, the root's `_subFXDelayConfigs`) + its start delay + its
-        duration + its longest lifetime when it emits by itself."""
-        if PARTICLE_EFFECT_SCRIPT not in {sid for sid, _r, _t in self.monos(root)} or self.max_lifetime(root) is not None:
-            return None
-        nodes = []   # (GameObject, parent index, ParticleSystem component or None, active in the hierarchy) in depth-first order
-        ids = {}     # GameObject / Transform PathID -> index (sub_delays)
-        switched = set(switched)
+    def tree_nodes(self, root):
+        """(2026-12-14) the prefab's GameObjects in prefab()'s walk order (depth first; the JSON `nodes` indices) as
+        [(GameObject, parent index, ParticleSystem component or None)], and {GameObject / Transform PathID: index}."""
+        nodes, ids = [], {}
 
-        def walk(g, parent, on):
-            d = g.read_typetree()
+        def walk(g, parent):
             i = len(nodes)
             ids[g.path_id] = i
-            # the root is switched on by the pool (prefab()); a switched node counts on [추정 above]
-            on = parent < 0 or (on and (bool(d.get('m_IsActive', 1)) or i in switched))
             tr = ps = None
-            for c in d['m_Component']:
+            for c in g.read_typetree()['m_Component']:
                 comp = self.resolve(c['component'] if isinstance(c, dict) else c[1], g)
                 if comp is None:
                     continue
@@ -3100,28 +3144,107 @@ class Extractor:
                     ids[comp.path_id] = i
                 elif comp.type.name == 'ParticleSystem':
                     ps = comp
-            nodes.append((g, parent, ps, on))
+            nodes.append((g, parent, ps))
             for ch in (tr.read_typetree() if tr is not None else {}).get('m_Children') or []:
                 ct = self.resolve(ch, g)
                 cg = self.resolve(ct.read_typetree()['m_GameObject'], ct) if ct is not None else None
                 if cg is not None:
-                    walk(cg, i, on)
-        walk(root, -1, True)
+                    walk(cg, i)
+        walk(root, -1)
+        return nodes, ids
+
+    def alive_end(self, root, switched=None):
+        """(2026-12-13, official client, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」) when a root ParticleEffect without `_maxLifetime` ends itself, in effect seconds after it plays (after its
+        root FxDelay: `Effect.DoPlay` sets `m_isStarted`), or None when it never does. `ParticleEffect.Awake` takes the first
+        ParticleSystem of the tree (GetComponentInChildren<ParticleSystem>(true): depth first, inactive nodes too — mostly the
+        material-less container the walk drops, so the JSON alone does not hold it), and `_CheckIfAlive`, from OnEnable,
+        finishes the effect at once (`FinishMe(true)`: clips, meshes and other branches with it) at the first 0.5 s check
+        of game time where `IsAlive(true)` is false (render/fxplayer.js FxInstance `alive`). None: another root class
+        (ProjectileEffect, EmptyEffect, MapEffect never end themselves), a `_maxLifetime` (max_lifetime), no system, or a
+        looping system in that set that plays with no end.
+        The set (2026-12-14, the engine's `ParticleSystem.IsAliveChildrenRecursive` / `PlayChildrenRecursive` / `Play` /
+        `AwakeFromLoad` / `Deactivate` / `MarkAllSubEmitters` / `EndUpdateAll`, official client): IsAlive(true) walks every
+        Transform below the first system's node, whether or not a node holds a system, and a system is alive while it is
+        not stopped or still has particles. `ParticleEffect.DoPlay`'s Play(true) plays the systems whose GameObject is
+        active in the hierarchy then (the root counts active: the pool switches it on); a node that becomes active later —
+        a branch FxDelay (a child's, the root's `_subFXDelayConfigs`) or a clip / state machine (`switched`: switched_nodes)
+        switching it on — plays its system only when the system is playOnAwake (`AwakeFromLoad`), from then; a node
+        switched off clears and stops its system (`Deactivate`). So each system lives in intervals: from its play to the
+        earliest of its switching off and its start delay + duration + (when it emits by itself) longest lifetime, or to
+        the switching off for a looping one. A system some enabled SubModule of a playing system names is a sub emitter:
+        its own emission is stopped and its looping does not keep it playing, so it lives only while the particles its
+        parents give it do — from a parent's play to its end + its own lifetime (also when it sits outside the walked
+        tree: IsAlive checks the sub emitters of each system it visits). The effect ends at the first moment no interval
+        covers (a gap counts even when shorter than the 0.5 s check [추정·자료 없음: whether a check falls in it depends on
+        the frames]). A node a clip switches whose time is not known (switched_nodes None) counts on from the play and
+        never off [추정·자료 없음: the trigger or the loop is not followed]."""
+        if PARTICLE_EFFECT_SCRIPT not in {sid for sid, _r, _t in self.monos(root)} or self.max_lifetime(root) is not None:
+            return None
+        nodes, ids = self.tree_nodes(root)
         first = next((i for i, n in enumerate(nodes) if n[2] is not None), None)
         if first is None:
             return None
+        switched = switched or {}
         subs = self.sub_delays(root, ids)
+        inf = math.inf
         off = [0.0] * len(nodes)
-        for i, (g, parent, _ps, _on) in enumerate(nodes):
+        own = [0.0] * len(nodes)
+        for i, (g, parent, _ps) in enumerate(nodes):
             if parent >= 0:
-                off[i] = off[parent] + (self.fx_delay(g) or 0) + subs.get(i, 0)
+                own[i] = (self.fx_delay(g) or 0) + subs.get(i, 0)
+                off[i] = off[parent] + own[i]
+
+        def meet(xs, ys):
+            """intervals (start, end, switched on then) in both lists; the later start says whether it was switched on"""
+            out = []
+            for a1, b1, f1 in xs:
+                for a2, b2, f2 in ys:
+                    a, b = max(a1, a2), min(b1, b2)
+                    if b > a + 1e-9:
+                        out.append((a, b, (f1 and a1 >= a2 - 1e-9) or (f2 and a2 >= a1 - 1e-9)))
+            return out
+        on = []   # each node's intervals of being active in the hierarchy, in effect seconds after the play
+        for i, (g, parent, _ps) in enumerate(nodes):
+            if parent < 0:
+                on.append([(0.0, inf, False)])
+                continue
+            active = bool(g.read_typetree().get('m_IsActive', 1))
+            sw = switched.get(i, False)
+            if sw is None:   # [추정 above]: on from the play
+                mine = [(0.0, inf, False)]
+            elif sw:
+                start, steps = sw
+                shift = off[start] if 0 <= start < len(off) else off[i]
+                mine, at, state = [], 0.0, active
+                for t, v in steps:
+                    t += shift
+                    if v != state:
+                        if state and t > at + 1e-9:
+                            mine.append((at, t, at > 0 or not active))
+                        at, state = t, v
+                if state:
+                    mine.append((at, inf, at > 0 or not active))
+            else:
+                mine = [(0.0, inf, False)] if active else []
+            if own[i] > 0:   # FxDelay: off, then on after the delay
+                mine = meet(mine, [(off[i], inf, True)])
+            on.append(meet(on[parent], mine))
         under = {first}
         for i in range(first + 1, len(nodes)):   # depth first: a node's parent comes before it
             if nodes[i][1] in under:
                 under.add(i)
         by_ps = {n[2].path_id: i for i, n in enumerate(nodes) if n[2] is not None}
         trees = {i: nodes[i][2].read_typetree() for i in by_ps.values()}
-        playing = {i for i in under if nodes[i][2] is not None and nodes[i][3]}
+        plays = {}   # node -> intervals its own play gives
+        for i in sorted(under):
+            if nodes[i][2] is None:
+                continue
+            t = trees[i]
+            awake = bool(t.get('playOnAwake', 1))
+            natural = mm_max(t.get('startDelay')) + float(t.get('lengthInSec') or 0) + (mm_max(t['InitialModule']['startLifetime']) if emits_any(t) else 0)
+            iv = [(a, b if t.get('looping') else min(b, a + natural)) for a, b, fresh in on[i] if awake or not fresh]
+            if iv:
+                plays[i] = iv
         sub_of = {}   # sub emitter node -> the nodes of the playing systems that feed it
 
         def feed(i):
@@ -3134,27 +3257,26 @@ class Extractor:
                 if k is not None and k != i and i not in sub_of.setdefault(k, []):
                     sub_of[k].append(i)
                     feed(k)   # a sub emitter's own sub emitters (MarkAllSubEmitters goes down the chain)
-        for i in sorted(playing):
+        for i in sorted(plays):
             feed(i)
-        end, life = {}, {}
-        for i in sorted(playing | set(sub_of)):
-            t = trees[i]
-            life[i] = mm_max(t['InitialModule']['startLifetime'])
-            if i in sub_of:
-                end[i] = 0.0   # from its parents, below
-                continue
-            if t.get('looping'):
-                return None
-            end[i] = off[i] + mm_max(t.get('startDelay')) + float(t.get('lengthInSec') or 0) + (life[i] if emits_any(t) else 0)
-        for _ in range(len(end) + 1):   # chains of sub emitters
+        lives = {i: v for i, v in plays.items() if i not in sub_of}
+        for _ in range(len(sub_of) + 1):   # chains of sub emitters: from their parents
             moved = False
             for k, parents in sub_of.items():
-                v = max(end[p] for p in parents) + life[k]
-                if v > end[k] + 1e-6:
-                    end[k], moved = v, True
+                life = mm_max(trees[k]['InitialModule']['startLifetime'])
+                v = sorted({(a, b + life) for p in parents for a, b in lives.get(p, ())})
+                if v != lives.get(k):
+                    lives[k], moved = v, True
             if not moved:
                 break
-        return r4(max(end.values(), default=0.0))   # nothing plays: not alive at the first check
+        end = 0.0
+        for a, b in sorted(x for v in lives.values() for x in v):
+            if a > end + 1e-6:
+                break   # a moment nothing is alive: the check finds it
+            if b == inf:
+                return None
+            end = max(end, b)
+        return r4(end)   # nothing plays: not alive at the first check
 
     def delay_to_finish(self, root):
         """(2026-10-11, official client — `Effect.FinishMe`: an effect being finished (a buff ending,
@@ -4447,6 +4569,9 @@ def main():
     if a.wrap_only:
         ex = Extractor(a.game, a.cab_index, png=a.png, client=a.client)
         print(f'[fx] wrap: {merge_wraps(wrap_walk(ex, a))} texture(s) listed in {OUT / WRAP_FILE}')
+        sk = OUT / SKIN_DIR   # (2026-12-14) the skin effects' own textures too
+        if (sk / 'index.json').exists():
+            print(f'[fx] wrap: {merge_wraps(wrap_walk(ex, a, sk, ("index.json",)), out=sk)} texture(s) listed in {sk / WRAP_FILE}')
         return
     if a.emitted_only:
         index_p = OUT / a.index

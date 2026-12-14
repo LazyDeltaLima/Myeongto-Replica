@@ -74,7 +74,7 @@ import { effectTurn } from './fx/face.js';
  *   colorOL?: MinMaxGradient, custom?: ({ v?: MinMax[], col?: MinMaxGradient } | null)[], uv?: SheetModule,
  *   trail?: TrailModule, sub?: SubEmitter[] }} PsModules a system's modules (absent: off)
  * @typedef {{ render: PsRender, mods: PsModules, shape?: PsShape, space?: number, max?: number, dur: number, loop?: boolean,
- *   prewarm?: boolean, delay?: MinMax, life: MinMax, speed: MinMax, size: MinMax, sizeY?: MinMax, sizeZ?: MinMax,
+ *   prewarm?: boolean, awake?: boolean, delay?: MinMax, life: MinMax, speed: MinMax, size: MinMax, sizeY?: MinMax, sizeZ?: MinMax,
  *   rot: MinMax, rotX?: MinMax, rotY?: MinMax, flipRot?: number, color: MinMaxGradient, rate: MinMax, dist?: MinMax,
  *   bursts?: Burst[], gravity: MinMax, speedMul?: number, scaling?: number }} PsRec a ParticleSystem (node `ps`)
  * @typedef {{ mat: string, width: number, time: number, minDist: number, grad: Gradient, widthCurve?: CurveKey[],
@@ -1347,7 +1347,8 @@ export class FxLibrary {
 
   /**
    * 2026-10-22: each texture's Unity wrap mode (tools/local-extract/fx_extract.py tex/wrap.json: { file: [u, v] } for the
-   * ones that do not repeat; 0 Repeat, 1 Clamp, 2 Mirror, 3 MirrorOnce), fetched once before the first effect is built.
+   * ones that do not repeat; 0 Repeat, 1 Clamp, 2 Mirror, 3 MirrorOnce; 2026-12-14 [u, v, 1] for one with a single mip
+   * level, [u, v, 0 | 1, 0] for a point-filtered one), fetched once before the first effect is built.
    * Every texture used to repeat: 烛煌 S3's flame (blaze2_02, Clamp, tiled ×4 and scrolled along its mesh) covered the
    * whole pillar for a second instead of passing along it as one streak.
    * @returns {Promise<Record<string, number[]>>}
@@ -1365,6 +1366,10 @@ export class FxLibrary {
       const w = own ? this.skinWrap?.[name] : this.wrapOf?.[name];
       tx.wrapS = wrapMode(w?.[0]);
       tx.wrapT = wrapMode(w?.[1]);
+      // 2026-12-14 (official client: Texture2D m_MipCount 1, bilinear): one mip level — no mipmaps, read at full size
+      // however small it is drawn (with mipmaps a 4-band strip or a sheet bled its neighbour's colour when small)
+      if (w?.[2] === 1) { tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; }
+      if (w?.[3] === 0) { tx.magFilter = THREE.NearestFilter; tx.minFilter = w[2] === 1 ? THREE.NearestFilter : THREE.NearestMipmapNearestFilter; } // m_FilterMode 0 Point
       tx.colorSpace = THREE.NoColorSpace;
       tx.flipY = true;    // PNGs are top-down; Unity's uv v = 0 is the bottom row
       this.textures.set(name, tx);
@@ -2430,10 +2435,13 @@ class ParticleSystem {
 
   /**
    * local patch (m_IsActive, maintainer's decision 2026-10-08 「공식과 동일하게」): its GameObject switched off by a clip — Unity clears
-   * the system and stops it; switched on again it plays from its start (playOnAwake).
+   * the system and stops it; switched on again it plays from its start — only when it is playOnAwake (2026-12-14, official
+   * client: the engine's ParticleSystem.AwakeFromLoad; fx_extract.py `awake` false), else it stays stopped. The same for a
+   * delayed branch (FxDelay switches its node off, then on).
    * @param {boolean} on
    */
   setActive(on) {
+    if (on && this.ps.awake === false) on = false;
     if (on) {
       this.time = -(evalMM(this.ps.delay, 0, Math.random()) || 0);
       this.emitAcc = 0; this.distAcc = 0; this.burstDone.fill(0); this.stopped = false; this.cycle = 0;

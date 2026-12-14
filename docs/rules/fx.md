@@ -2037,6 +2037,13 @@
     (`--uvt-only`로 다시 씀: 맵 1,387개 중 691개), `setTime`이 그 오프셋을 [0, 1)로.
 - 영향: Clamp 텍스처의 uv가 0–1을 벗어나는(타일링·오프셋, 클립 `_ST`, uv 트위너, 셰이더 흐름, 메시 uv, Tile 꼬리·선) 프리팹 712개(묶음 112개, 관리자 노트에 목록).
   테스트 `test/render/fx-texture-wrap.test.js`; 추출 JSON 골든은 `uvt.maps` 7개만 바뀜(EN 5·CN 2). [실제 판 이상 없음 2026-10-28]
+- **밉맵·필터**(2026-12-14, 공식 클라에서 확인 — Texture2D `m_MipCount`·`m_TextureSettings.m_FilterMode`): 공식 이펙트 텍스처는 거의 모두 밉맵이 없다(추출 텍스처
+  기본 3,836개 중 3,834개·스킨 2,566개 전부가 `m_MipCount` 1; 7단계는 기본 둘), 필터는 Bilinear(스킨 둘만 Point, 하나 Trilinear). 플레이어는 three.js 기본대로
+  모든 텍스처에 밉맵을 만들어 작게 그려질 때 줄어든 단계를 읽었다(아틀라스·4칸 줄무늬의 옆 칸 색이 번질 수 있음 — 그림 차이는 안 봄, 추론). 이제
+  `fx_extract.py tex_wrap`이 밉 단계·필터도 읽어 `tex/wrap.json`·`skin/tex/wrap.json`에 [u, v, 1](한 단계)·[u, v, 0|1, 0](Point)로 적고, `FxLibrary.texture`가
+  한 단계면 밉맵을 안 만들고 `minFilter` Linear, Point면 Nearest. `--wrap-only`가 스킨 폴더도 다시 씀(스킨 색인의 출처 팩). 다시 쓰며 기본 `wrap.json`에 빠져
+  있던 Clamp 텍스처 36개(`AVG_mask_07` 등, 대개 적 이펙트 — `enemy_bindings.py --extract`가 추출만 하고 `merge_wraps`를 안 불러 Repeat로 그려짐)도 들어가고,
+  그 길도 이제 합침. 재발 방지: `test/render/fx-texture-wrap.test.js` 「one mip level」·「tex_wrap reads m_MipCount」·「every extracted texture is listed」. [화면 미확인]
 
 ### 텍스처·메시 파일 이름 (2026-11-16)
 
@@ -2963,12 +2970,17 @@
   - 살아 있다고 보는 입자계(2026-12-14, 공식 클라 엔진에서 확인 — `ParticleSystem.IsAliveChildrenRecursive`·`PlayChildrenRecursive`·`Play`·`MarkAllSubEmitters`·
     `EndUpdateAll`·`Deactivate`): `IsAlive(true)`는 첫 입자계 노드 아래 **모든 Transform**을 입자계가 있든 없든 내려가며, 입자계는 멈춤 상태가 아니거나 입자가
     남았으면 살아 있다. 반복 없는 입자계는 길이가 끝나고(방출 멈춤) 입자가 0이 된 프레임 끝에 멈춤이 된다. `Play(true)`는 계층에서 켜진 노드의 입자계만 틀므로
-    **꺼진 노드(제 자신이나 조상)의 입자계는 안 틀어져 살아 있지 않다**(루트는 풀이 켬). 클립·상태 기계가 켜는 노드는 켜질 때 playOnAwake로 틀므로 센다
-    [추정·자료 없음: 켜지는 때는 안 따라감 — 재생부터로 셈]. 켜진 입자계의 SubModule이 가리키는 **하위 방출기**는 제 방출이 멈춤으로 표시되고 제 반복이
-    살려 두지 않는다 — 부모가 준 입자가 사는 동안만(부모 끝 + 제 수명; 첫 입자계 가지 밖에 있어도 엔진이 방문한 입자계의 하위 방출기를 함께 봄). 꺼진 노드가 된
-    입자계는 지워지고 멈춤(`Deactivate`)이라 끝을 당기지만 우리는 안 셈(늦게 끝나는 쪽). 컬링된 계(`CulledSystemIsStillPlaying`)는 안 셈.
-  - 추출: `fx_extract.py alive_end` → JSON `alive`(재생 뒤 효과 초) — 위 집합의 입자계마다 가지 지연(자식 FxDelay·루트 `_subFXDelayConfigs`) +
-    시작 지연 최대 + 길이 + (스스로 방출하면) 수명 최대, 하위 방출기는 부모 끝 + 제 수명; 그중 가장 늦은 것(틀어지는 것이 없으면 0). `alive`가 있으면 `duration`도 그 값
+    **꺼진 노드(제 자신이나 조상)의 입자계는 안 틀어져 살아 있지 않다**(루트는 풀이 켬). 나중에 켜지는 노드(클립·상태 기계의 `m_IsActive` 트랙, 가지
+    FxDelay·루트 `_subFXDelayConfigs`가 껐다 켬)의 입자계는 켜질 때 `AwakeFromLoad`가 **playOnAwake일 때만** 그때부터 틀고, 꺼지는 노드의 입자계는
+    `Deactivate`가 지우고 멈춘다 — 반복 입자계도. 켜진 입자계의 SubModule이 가리키는 **하위 방출기**는 제 방출이 멈춤으로 표시되고 제 반복이
+    살려 두지 않는다 — 부모가 준 입자가 사는 동안만(부모 끝 + 제 수명; 첫 입자계 가지 밖에 있어도 엔진이 방문한 입자계의 하위 방출기를 함께 봄).
+    컬링된 계(`CulledSystemIsStillPlaying`)는 안 셈.
+  - 추출: `fx_extract.py alive_end` → JSON `alive`(재생 뒤 효과 초) — 위 집합의 입자계마다 살아 있는 구간: 켜지는 때(재생, 또는 가지 지연·클립이 켜는 때 —
+    playOnAwake가 아니면 그 구간은 없음)부터 꺼지는 때와 시작 지연 최대 + 길이 + (스스로 방출하면) 수명 최대 중 이른 것까지(반복이면 꺼지는 때까지), 하위
+    방출기는 부모 구간 + 제 수명; 재생부터 이어지는 구간들이 처음 끊기는 때(틀어지는 것이 없으면 0, 끊기지 않고 끝없는 구간에 닿으면 안 끝남). 클립의 켜고
+    끄는 때는 `switched_nodes`가 트랙의 구간 [t, a, b, c, d]에서 d가 0.5를 넘나드는 시각으로 내고, 노드의 가지 시작부터 셈(재생기 `bindTrack`·`stepSm`과 같음).
+    [추정·자료 없음: 반복 클립·상태 기계의 기본 상태가 아닌 상태·두 클립이 함께 켜고 끄는 노드는 때를 몰라 재생부터 켜진 채로 셈; 0.5초보다 짧은 끊김도
+    끝으로 셈(검사가 그 안에 드는지는 프레임에 달림); 처음부터 꺼진 노드를 클립이 0초에 켜면 켜기로 봄(Animator 첫 갱신이 `DoPlay` 뒤라고 봄)] `alive`가 있으면 `duration`도 그 값
     (`effect_duration`: 한 번 트는 이펙트의 `until`이 공식 끝을 따름). 이미 뽑은 것은 `--alive-only`로 다시 씀(색인 `sources`의 팩·EN/CN — 스킨도 스킨 색인의 `sources`).
   - 재생: `fxplayer.js FxInstance` — 생긴 뒤 효과 시간을 세어(`lived`) 0.5 s × 재생 속도마다, 루트 대기가 끝났고 그 검사 때의 `time` ≥ `alive`면 `stop(true)` +
     `aliveCut`(`done` 참). `alive`가 없으면 `done`은 예전대로(모든 입자계·클립·꼬리가 끝날 때 — 공식은 안 끝내지만 보이는 것은 같다; 메시·선은 호출자의 끝까지).
@@ -2978,6 +2990,15 @@
     스킨 효과가 스킨 계획 밖이라 못 다시 쓰던 231개(계획이 이름으로 딸려 만드는 `emitted`)도 이제 색인 `sources`로 씀. 확인: `--alive-only` 전후 JSON = 195개의
     `alive`·`duration`뿐, 추출 JSON 골든 EN 37·CN 12 그대로.
     재발 방지: 원인 제거 — `fx_extract.py alive_end`가 노드 켜짐·클립 켜기 트랙(`switched_nodes`)·SubModule을 프리팹에서 읽음
+  - 2026-12-14(2) 켜고 끄는 때를 따름(전에는 켜는 노드를 재생부터, 끄는 노드를 제 끝까지 셈; 가지 지연은 끝에만 더함): 운영자·적 52개(새로 끝남 32·일찍 19·
+    늦게 1), 스킨 59개(새로 끝남 51·일찍 7·늦게 1) — 테리토리야(`char_4246_dminon`, 선발) S1–S3 시작 `dminon_skill_0x_start_01` 안 끝남→3초(반복 입자계 노드
+    `scale_01`을 클립이 1초에 끔), 적 '쇠퇴한 기사'(`enemy_1513_dekght_2`) 공격 시작 `dekght_2_attack_01_start` 2→0.87초(첫 입자계 그릇 `fixed`를 클립이 0.87초에
+    끔), 엑시아 더 뉴 커버넌트(`char_1041_angel2`) `angel2_buff_01_trail_01` 2.6→2.87초(`ground`를 0.27초에 켬). 입자계 `playOnAwake` 꺼짐은 JSON `ps.awake`
+    false — 추출물에 2개(탈룰라 S3 맞음 `oxi_skill_03_hit_01` 전부, 스킨 하나의 한 계)뿐이고 둘 다 다시 켜지는 노드가 아니라 그림은 그대로. 재생기
+    `ParticleSystem.setActive(true)`(클립이 켜는 노드·지연 가지)는 `awake`가 false면 안 틂(첫 재생은 `DoPlay`의 `Play(true)`라 상관없음). 확인: `--alive-only` 전후
+    JSON = 113개의 `alive` 111·`duration` 99·`ps.awake` 2뿐, 추출 JSON 골든 EN 37·CN 12 그대로.
+    재발 방지: `test/local-extract-fx-alive.test.js`(가짜 프리팹으로 켜는 때·끊김·playOnAwake·끄기·지연 가지·모르는 때), `test/render/fx-alive-end.test.js`
+    「a node a clip switches on plays its system only when it is playOnAwake」
   - 바뀐 것(운영자·적 프리팹 2,990개와 스킨 2,196개에 `alive`): 일찍 끝나는 것 — 포덴코 S2 맞음 `podego_skill_02_hit` 20→2.1초(첫 입자계 그릇 2초), 나란투야 S3
     `narant_skill_03_slash_01` 7.26→1.3초(첫 입자계가 잎 노드 `glow01 (4)` 하나), 래트킹 [모래 지옥] `mousek_skill_02_range` 18.13→16초(+ 루트 FxDelay 0.7초 → 생긴 뒤
     약 17초 검사) 등 `duration`이 준 것 196개; 늘어난 것 1,862개(대개 그릇의 길이가 보이는 입자보다 김 — 보이는 것이 없으면 `done`이 먼저 끝냄, 메시·선은 그만큼

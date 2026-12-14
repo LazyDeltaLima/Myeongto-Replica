@@ -1841,6 +1841,8 @@ def main():
                 exs[cl] = fx_extract.Extractor(a.other_game, a.other_cab_index) if cl else fx_extract.Extractor(game, a.cab_index)
             print(f'[enemy] {rel}{" (" + cl + ")" if cl else ""}: {len(want[(cl, rel)])} prefab(s)')
             exs[cl].run(out_bundle(rel), set(want[(cl, rel)]), pack=rel, index=ENEMY_INDEX)
+        for x in exs.values():   # (2026-12-14) the textures' wraps, mip levels and filters (tex/wrap.json) — 36 Clamp ones went missing
+            fx_extract.merge_wraps(x.wraps)
         p = FX_DIR / ENEMY_INDEX
         if p.exists():
             for b, lst in (json.loads(p.read_text()).get('bundles') or {}).items():

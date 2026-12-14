@@ -61,3 +61,15 @@ test('without alive the client does not end it by itself: the player waits for i
   const held = await make({ alive: 1.2 }, { hold: 0.5 });
   assert.equal(endsAt(held), Infinity, 'a mark frozen before its end (hold) never reaches it');
 });
+
+test('a node a clip switches on plays its system only when it is playOnAwake (ps.awake false: stays stopped)', async () => {
+  // 2026-12-14, official client — the engine's ParticleSystem.AwakeFromLoad (docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」)
+  const on = [[-3.4e38, 0, 0, 0, 0], [0, 0, 0, 0, 0], [1, 0, 0, 0, 1]];   // m_IsActive: off, on at 1 s
+  const clips = [{ name: 'c', len: 5, loop: false, tracks: [{ node: 1, prop: 'attr:2086281974', type: 1, curves: [on] }] }];
+  for (const [awake, want] of [[undefined, true], [false, false]]) {
+    const inst = await make({ clips, nodes: [node('root', -1), node('p', 0, { ps: sys(awake === false ? { awake } : {}) })] });
+    for (let f = 0; f < 45; f++) inst.update(1 / 30);
+    assert.equal(inst.systems[0].n > 0, want, `awake ${awake}: particles 0.5 s after the node comes on`);
+    inst.dispose();
+  }
+});
