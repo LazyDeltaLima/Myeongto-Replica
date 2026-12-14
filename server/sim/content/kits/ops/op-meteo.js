@@ -14,7 +14,7 @@
 //   the enemy her attack would pick: atk_scale × ATK physical on every enemy within 1.2 of where it lands, each hit one taking
 //   meteo_s_2 (DEF +def, a negative flat value, `duration` s; `independentCharacterSource`: one per 陨星).
 
-import { num, talentBb, traitBb, skillRec, up, statBuff } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, statBuff, shotPath } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { linkShot } from '../../../linkcast.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -28,8 +28,6 @@ const S2 = 'skchr_meteo_2';
 export const S1_RADIUS = 2.0;
 /** projectile_meteo_s2's Range CircleCollider2D. */
 export const S2_RADIUS = 1.2;
-/** projectile_meteo_s2 `_speed` (PARACURVE). */
-const S2_SPEED = 8;
 const TALENT = 'meteo_t_1';
 const DEBUFF = 'meteo_s_2';
 const SHELL_TAG = 'meteo:shell';
@@ -69,8 +67,10 @@ export default {
             if (!e?.alive) return;
             const lucky = roll(battle, unit);
             const scale = num(b2.atk_scale, 1), def = num(b2.def), dur = num(b2.duration);
-            // its look: projectile_meteo_s2's trail to the enemy and its hit there (render/fx/kitofficial.js 'kitHit' meteo:shell)
-            battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: e.id, k: 'meteo:shell' });
+            // projectile_meteo_s2 (shot.skills[1]): from her muzzle to the enemy's hit point (shotPath; docs/rules/sim.md
+            // 「투사체의 출발·도착 점」); its look: the trail over that `flight` and its hit there (render/fx/kitofficial.js 'kitHit' meteo:shell)
+            const { speed, ends, flight } = shotPath(unit, unit.def?.shot?.skills?.[1], e);
+            battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: e.id, k: 'meteo:shell', flight });
             const land = (/** @type {Unit[]} */ foes) => {
               for (const v of foes) {
                 battle.dealDamage(unit, v, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SHELL_TAG] });
@@ -82,7 +82,7 @@ export default {
             };
             // (her cast lasts until it lands; cut before, it hits the target alone at once: linkcast.js)
             linkShot(unit, battle.addProjectile({
-              from: unit, target: e, speed: S2_SPEED, visual: 'bomb', source: unit, hitDead: true,
+              from: unit, target: e, speed, ends, visual: 'bomb', source: unit, hitDead: true,
               onHit: (/** @type {ShotHit} */ c) => land(battle.foesInRadius(c.x, c.y, S2_RADIUS, true)),
               onCut: () => land([e]),
             }));

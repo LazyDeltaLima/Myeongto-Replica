@@ -65,7 +65,7 @@
 //   hides or turns 无敌 + 无法选中 (重生) — every targetable enemy within 1.2 of the bomb takes atk_scale × the cached ATK physical,
 //   无来源 (credited to her), and is stunned `stun` s.
 
-import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles, shotPath } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { attachStopTime } from '../../../projectiles.js';
@@ -86,8 +86,6 @@ export const MINE = 'token_10008_cqbw_box';
 const SPLASH = 1.0;
 /** PRTS S1 备注 "榴弹爆炸范围半径为1.2". */
 const GRENADE_RADIUS = 1.2;
-/** `projectile_chr_cqbw_s1` `_speed`. */
-const GRENADE_SPEED = 8;
 const GRENADE_TAG = 'cqbw:grenade';
 /** PRTS 此面向敌 备注 "触发及爆炸的半径均为1.35，触发后延迟1.5s爆炸". */
 const MINE_RADIUS = 1.35;
@@ -225,14 +223,16 @@ export default {
             const e = skill.castPick;
             if (!e?.alive) return;
             const atk = unit.s.atk, scale = num(b1.atk_scale, 1), stun = num(b1.stun);
-            battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade' });
+            // projectile_chr_cqbw_s1 (shot.skills[0]): her muzzle → the enemy's hit point (shotPath), drawn over that `flight`
+            const { speed, ends, flight } = shotPath(unit, unit.def?.shot?.skills?.[0], e);
+            battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade', flight });
             const hit = (/** @type {Unit} */ v) => {
               battle.dealDamage(unit, v, { amount: atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', GRENADE_TAG] });
               if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
             };
             // (her cast lasts until it lands; cut before, it hits the target alone at once: linkcast.js)
             linkShot(unit, battle.addProjectile({
-              from: unit, target: e, speed: GRENADE_SPEED, visual: 'bomb', source: unit, hitDead: true,
+              from: unit, target: e, speed, ends, visual: 'bomb', source: unit, hitDead: true,
               onHit: (/** @type {ShotHit} */ c) => { for (const v of battle.foesInRadius(c.x, c.y, GRENADE_RADIUS, true)) hit(v); },
               onCut: () => hit(e),
             }));

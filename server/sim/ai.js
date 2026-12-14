@@ -1294,18 +1294,25 @@ export function throwPassShot(b, u, prof, t, info, at = u) {
  */
 export function throwBoomerang(b, u, prof, t, info) {
   const seq = u.deploySeq;
+  // it leaves her muzzle for the target's hit point (shotEndsOf); on the way back it flies from where it reached to her own
+  // hit point (AdvancedMovement.Comeback / ParacurveMovement.Comeback: `m_targetMountPoint` = the thrower's hitMountPoint,
+  // 공식 클라에서 확인 — docs/rules/sim.md 「투사체의 출발·도착 점」)
+  const ends = shotEndsOf(u, t, opShot(u, t));
   u.trait.boomerangsOut = (u.trait.boomerangsOut || 0) + 1;
   const home = () => u.alive && u.deployed && u.deploySeq === seq;
   const stop = (/** @type {number} */ x, /** @type {number} */ y) => {
     if (typeof prof.boomerangStop === 'function') b._safe(() => prof.boomerangStop({ battle: b, unit: u, x, y }), 'boomerang.stop', u);
   };
   let sent = false;
-  const comeBack = (/** @type {number} */ x, /** @type {number} */ y) => {
+  /** `lead`: how far off (x, y) it turns back — the hit point it reached (`ends.to`), none from a kit's own spot */
+  const comeBack = (/** @type {number} */ x, /** @type {number} */ y, /** @type {readonly number[] | null} */ lead = null) => {
     if (sent) return null;
     sent = true;
     if (!home()) { stop(x, y); return null; }
+    const back = shotEnds(null, { x, y }, { x: u.x, y: u.y, dir: u.dir, hitAt: u.def?.hitAt }).to;
     // hitDead: flies on to the thrower's last position (hidden, or off the field), caught there when it is still home
-    return b.addProjectile({ from: { x, y }, target: u, speed: BOOMERANG_RETURN_SPEED, visual: 'boomerangReturn', source: u, hitDead: true,
+    return b.addProjectile({ from: { x: x + (lead?.[0] ?? 0), y: y + (lead?.[1] ?? 0) }, target: u, speed: BOOMERANG_RETURN_SPEED, ends: { from: [0, 0], to: back },
+      visual: 'boomerangReturn', source: u, hitDead: true,
       onHit: (/** @type {ShotHit} */ r) => {
         if (!home()) { stop(r.x, r.y); return; }
         if (!(/** @type {number} */ (u.trait.boomerangsOut) > 0)) return;
@@ -1313,7 +1320,7 @@ export function throwBoomerang(b, u, prof, t, info) {
         if (b._hooks.boomerangCaught) b.emit('boomerangCaught', { unit: u, attackId: info.attackId ?? 0, isSkill: !!info.isSkill, x: r.x, y: r.y });
       } });
   };
-  b.addProjectile({ from: u, target: t, speed: PROJECTILE_SPEEDS.boomerang, visual: 'boomerang', source: u, hitDead: true,
+  b.addProjectile({ from: u, target: t, speed: PROJECTILE_SPEEDS.boomerang, ends, visual: 'boomerang', source: u, hitDead: true,
     onHit: (/** @type {ShotHit} */ c) => {
       // (guarded on its own: a content error in the hit must not cost the thrower its boomerang for the battle)
       if (c.target || prof.splashRadius > 0) b._safe(() => resolveHit(b, u, prof, c.target, info, c.x, c.y), 'boomerang.hit', u);
@@ -1322,7 +1329,7 @@ export function throwBoomerang(b, u, prof, t, info) {
           home, comeBack, hit: (/** @type {Unit | null} */ tgt, /** @type {number} */ x, /** @type {number} */ y) => b._safe(() => resolveHit(b, u, prof, tgt, info, x, y), 'boomerang.hit', u) };
         if (b._safe(() => { prof.boomerangOnward(ctx); return true; }, 'boomerang.onward', u) === true) return;
       }
-      comeBack(c.x, c.y);
+      comeBack(c.x, c.y, ends?.to ?? null);
     } });
 }
 

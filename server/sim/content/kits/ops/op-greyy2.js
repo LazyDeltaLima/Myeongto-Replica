@@ -12,9 +12,8 @@
 //   projectile_delay_time s and hits at once and every `interval` s (SelectorHitBehaviour: no `_waitFirstPeriod`, the timer runs once reached): every ground enemy within 1 tile (PRTS) takes atk_scale × her current ATK arts
 //   (PRTS "实时变化") and with `prob` sluggish s of 停顿 (the ability's greey2_t_1 on the skill's blackboard). She may leave: the orb stays until its time ends (PRTS).
 
-import { num, talentBb, traitBb, skillRec, up, giveSp, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, giveSp, onDamagedOrVoid, shotPath } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
-import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -22,7 +21,6 @@ import { hypot } from '../../../detmath.js';
 
 const S1 = 'skcom_quickattack[3]';
 const S2 = 'skchr_greyy2_2';
-const ORB_SPEED = 8;     // projectile_chr_greyy2_s2 `_speed`
 const ORB_RADIUS = 1;    // PRTS 备注 of S2
 const GROUND = Object.freeze({ canHitFly: false });
 /** @param {KitChess} chess @param {string} id */
@@ -61,11 +59,12 @@ export default {
             const t = sortEnemyTargets(battle, unit, battle.enemiesInKeys(unit.rangeKeys, unit, GROUND), null)[0];
             if (!t) { giveSp(unit, skill.spCost, 'refund'); return; }
             // the view flies skills[1].shot to where the target stands now and plays its reach effect as it lands (fxgame.js zoneFx, as 홈바운드's);
-            // the sim's own flight, drawn by nobody, traces the target as the client's does
-            const fly = hypot(t.x - unit.x, t.y - unit.y) / ORB_SPEED;
-            battle.fx('zone', { x: t.x, y: t.y, id: unit.id, r: ORB_RADIUS, duration: fly + num(b2.projectile_delay_time) });
+            // the sim's own flight, drawn by nobody, traces the target as the client's does — projectile_chr_greyy2_s2 from her
+            // muzzle to the target's hit point (shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」)
+            const { speed, ends, flight } = shotPath(unit, unit.def?.shot?.skills?.[1], t);
+            battle.fx('zone', { x: t.x, y: t.y, id: unit.id, r: ORB_RADIUS, duration: flight + num(b2.projectile_delay_time) });
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'greyy2:s2on' }); // the skill ability's ON
-            battle.addProjectile({ from: unit, target: t, speed: ORB_SPEED, visual: 'none', source: unit, hitDead: true, onHit: (/** @type {ShotHit} */ c) => beacon(battle, unit, c.x, c.y, b2) });
+            battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'none', source: unit, hitDead: true, onHit: (/** @type {ShotHit} */ c) => beacon(battle, unit, c.x, c.y, b2) });
           },
         },
       },

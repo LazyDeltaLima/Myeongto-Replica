@@ -178,7 +178,8 @@ describe('回环射手: the wheel in her hand while no boomerang of hers flies',
   test('fxgame.js: an official boomerang trail turns back at the hit and is cleared at once when caught', () => {
     const s = src('../public/js/render/fxgame.js');
     const shot = s.slice(s.indexOf('function trailShot('), s.indexOf('function shotFrom('));
-    assert.match(shot, /if \(e\[3\] === 'boomerang'\) \{\n\s+rec\.src = src; rec\.back = Math\.max\(0\.04, dist \/ projSpeed\('boomerangReturn'\)\); boomerangThrown\(src\);/);
+    // (2026-12-14) its way back from the hit point it reached to her own hit point (backFlightOf), as the sim's throwBoomerang
+    assert.match(shot, /if \(e\[3\] === 'boomerang'\) \{\n\s+rec\.src = src; rec\.back = Math\.max\(0\.04, \(backFlightOf\(\{ lookupDef: unitDef \}, src, tgt, emodeName\(tgt\)\) \?\? dist\) \/ projSpeed\('boomerangReturn'\)\); boomerangThrown\(src\);/);
     const step = s.slice(s.indexOf('function stepTrails('), s.indexOf("// ---- 荒芜拉普兰德 S3's wolves"));
     assert.match(step, /if \(rec\.k >= 1 && rec\.back\) \{[^\n]*\n(?:[^\n]*\n){0,5}\s+rec\.phase = 1; rec\.k = 1; rec\.tgt = null; continue;\n\s+\}/, 'turns back at the hit point');
     // (2026-12-09, official client: the `Comeback` of AdvancedMovement / ParacurveMovement / NarantS3Movement flies to the

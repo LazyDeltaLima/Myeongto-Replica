@@ -6,6 +6,7 @@ import { bodyDist } from '../../../body.js';
 import {
   num, defOf, talentBb, moduleTalentBb, altSkills, instantKindOf, groundAspd, alive, fx, enemiesOn, isLeader, giveSp,
 } from '../shared/tier3.js';
+import { shotPath } from '../shared/tier1.js';
 /** @import { KitFns, KitSpec, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -85,10 +86,13 @@ export default {
                 const seen = new Set();
                 // 'volley' { targets, from? }: the arrow's flight for the client — from her, then on every bounce from the enemy
                 // it left (`from`; projectile_chr_archet_s2 `_mainEffectToReplace` archet_skill_02_trail_02 after the first reach)
-                const fire = (/** @type {{ x: number, y: number }} */ from, /** @type {Unit} */ target, /** @type {number} */ n) => {
+                // The first leaves her muzzle for the enemy's hit point at projectile_chr_archet_s2's `_speed` (shot.skills[1]:
+                // shotPath, docs/rules/sim.md 「투사체의 출발·도착 점」); a bounce leaves the spot of the enemy it reached at 16 tiles / s
+                // [추정·미조사: BouncedAdvancedMovement's bounce speed and points not yet checked against the client]
+                const fire = (/** @type {{ x: number, y: number }} */ from, /** @type {Unit} */ target, /** @type {number} */ n, /** @type {{ speed: number, ends: { from: number[], to: number[] } } | null} */ first = null) => {
                   seen.add(target);
                   battle.addProjectile({
-                    from, target, speed: 16, visual: 'arrow', source: unit, hitDead: true,
+                    from, target, speed: first ? first.speed : 16, ...(first ? { ends: first.ends } : {}), visual: 'arrow', source: unit, hitDead: true,
                     onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x, y }) => {
                       if (t && t.alive) for (let i = 0; i < n && t.alive; i++) physHit(battle, unit, t, sc, 'archetPursuit');
                       if (n <= 1) return;
@@ -99,8 +103,9 @@ export default {
                     },
                   });
                 };
-                fire(unit, first, times);
-                fx(battle, 'volley', unit, { targets: [first.id], skill: 'archet_2' });
+                const path = shotPath(unit, unit.def?.shot?.skills?.[1], first);
+                fire(unit, first, times, path);
+                fx(battle, 'volley', unit, { targets: [first.id], skill: 'archet_2', flight: path.flight });
               },
             };
           },

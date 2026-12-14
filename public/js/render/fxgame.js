@@ -84,7 +84,7 @@ import { STANDARD_PLACE, modelOffset } from './fxpoints.js'; // 2026-10-22: 望'
 import { SKIN_EFFECTS_URL, SKIN_POINTS_URL, skinEffect, skinFile, skinShot } from './fxskin.js'; // 2026-11-17: a unit drawn in a skin
 import { enemyProjSpeed, enemyShot } from './fx/speeds.js'; // 2026-10-10: an enemy shot's record / flight time (data/enemies.json `proj`)
 import { shotOf, MAX_SLOWED } from './fx/shotslow.js';
-import { shotSpeedOf, shotFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
+import { shotSpeedOf, shotFlightOf, recFlightOf, backFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
 import { opShot } from './fx/speeds.js'; // 2026-10-21: a skill's own shot record (skillShotOut)
 import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patch: a 回环射手's boomerang leaves / is back in her hand
 import { sideOffset } from './fx/sidecurve.js'; // 2026-12-09: 娜仁图亚 S3's boomerangs swing to the side
@@ -3034,7 +3034,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // 2026-10-27 (bundle W2b-2): `key` = the projectile it flies on, for a trail whose body turns on some of its projectiles only
     // 2026-11-18: its flight time the sim's — muzzle → hit point on the board (shotFlightOf), not unit to unit (about 0.09 s
     // longer for 号角: her hit came after the drawn shell had landed)
-    const fly = e[3] === 'boomerang' ? dist : shotFlightOf({ lookupDef: unitDef }, src, tgt, emodeName(tgt)) ?? dist;
+    // (2026-12-14) a 回环射手's boomerang too, both ways (backFlightOf: from the hit point back to her own, as the sim's throwBoomerang)
+    const fly = shotFlightOf({ lookupDef: unitDef }, src, tgt, emodeName(tgt)) ?? dist;
     /** @type {ShotRec} */
     const rec = { inst: null, tgt, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0, key: shotKeyOf({ lookupDef: unitDef }, src),
       dur: Math.max(0.04, fly / (v || projSpeed(/** @type {string} */ (e[3])))), ...(lob ?? { arc: /** @type {{ arc?: number }} */ (spec).arc ? /** @type {number} */ (/** @type {{ arc?: number }} */ (spec).arc) * Math.min(1.8, Math.max(0.6, 0.45 + dist * 0.18)) : 0 }) };
@@ -3043,7 +3044,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // `_mainEffect` kept (`_clearMainEffectWhenReached` 0): it turns at the hit and flies back to her (stepTrails), and the
     // wheel is out of her hand meanwhile (render/heldWheel.js)
     if (e[3] === 'boomerang') {
-      rec.src = src; rec.back = Math.max(0.04, dist / projSpeed('boomerangReturn')); boomerangThrown(src);
+      rec.src = src; rec.back = Math.max(0.04, (backFlightOf({ lookupDef: unitDef }, src, tgt, emodeName(tgt)) ?? dist) / projSpeed('boomerangReturn')); boomerangThrown(src);
       // 2026-10-10: 跃跃 S2's boomerangs (projectile_chr_caper_s2 / _s2_1, ParacurveMovement `_raiseHeight` 0.3,
       // none under `_noRaiseHeightThreshold` 1.3 tiles) arc; the second one (caperBoomerang2) the other way (`_inverseParacurve`).
       // Hers only (2026-12-09): 娜仁图亚 S2's projectile_chr_narant_s2 moves by NarantS2Movement, an AdvancedMovement — straight
@@ -3114,10 +3115,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const from = via ? shotTo(via.from) : shotFrom(src, null, fake?.muzzle ?? null);
     const end = unit ? shotTo(unit) : null;
     const tx = end ? end.x : Number(to.x), ty = Number(to.y), tz = end ? end.z : Number(to.z) || 0;
-    // the sim's flight: unit to unit (or point) — a kit's own projectile leaves the unit itself (an attack's shot flies muzzle →
-    // hit point: trailShot, shotFlightOf)
+    // the sim's flight: (2026-12-14) a kit's own projectile at a unit flies its muzzle → the unit's hit point, as an attack's
+    // shot (the kit's shotPath; recFlightOf), else unit to unit (or point)
     const ox = via ? from.x : src.x, oy = via ? from.y : src.y;
-    const dur = thrown || time > 0 ? Math.max(0.04, thrown ? thrown.dur : time) : Math.max(0.04, Math.hypot(tx - ox, ty - oy) / (via ? via.speed : Number(s?.speed) > 0 ? Number(s.speed) : 10));
+    const span = !via && unit ? recFlightOf({ lookupDef: unitDef }, s, src, unit, emodeName(unit)) : null;
+    const dur = thrown || time > 0 ? Math.max(0.04, thrown ? thrown.dur : time) : Math.max(0.04, (span ?? Math.hypot(tx - ox, ty - oy)) / (via ? via.speed : Number(s?.speed) > 0 ? Number(s.speed) : 10));
     // (2026-12-09) on the lob of its record — a thrown one its skill's own (data/chess.json shot.throws[i]: 미스 크리스틴 S2's
     // spirit, PARACURVE `_raiseHeight` 0.6) — with its own `_noRaiseHeightThreshold` (lobOf, lobZ)
     const lob = lobOf(thrown ? /** @type {{ shot?: { throws?: Parameters<typeof lobOf>[0][] } } | null} */ (def)?.shot?.throws?.[i] : s);
@@ -3290,10 +3292,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const name = bound(src, mode, 'trail')[0];
     const b = /** @type {FxBundle} */ (bundleOf(src));
     if (!name || !trailReady.has(`${b.bundle}/${name}`)) return false;
-    const dist = Math.hypot(tgt.x - src.x, tgt.y - src.y);
+    const dist = Math.hypot(tgt.x - src.x, tgt.y - src.y), ctx = { lookupDef: unitDef }, tm = emodeName(tgt);
     const from = shotFrom(src, mode);
+    // (2026-12-14) muzzle → hit point and back to her hit point, as the sim's throwBoomerang (shotFlightOf, backFlightOf)
     const rec = { inst: null, tgt, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0,
-      dur: Math.max(0.04, dist / projSpeed('boomerang')), arc: caperArc(dist, true), src, back: Math.max(0.04, dist / projSpeed('boomerangReturn')) };
+      dur: Math.max(0.04, (shotFlightOf(ctx, src, tgt, tm) ?? dist) / projSpeed('boomerang')), arc: caperArc(dist, true), src,
+      back: Math.max(0.04, (backFlightOf(ctx, src, tgt, tm) ?? dist) / projSpeed('boomerangReturn')) };
     boomerangThrown(src);
     launchTrail(rec, b.bundle, name);
     ownFx.add(e);
@@ -4552,7 +4556,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         if (trailFull() || (!back && (u.alive === false || u.remove))) return;
         const from = back || fromPt ? { x, y, z: shotTo(op).z } : fromU ? shotTo(fromU) : shotFrom(op, null, p.mount);
         const ox = back || fromPt ? x : fromU ? fromU.x : op.x, oy = back || fromPt ? y : fromU ? fromU.y : op.y;
-        const tx = mx(u), ty = u.y, dur = Math.max(0.04, Math.hypot(tx - ox, ty - oy) / speed);
+        // (2026-12-14) one shot from her: the sim's own flight when the event carries it (a kit's shotPath — muzzle → hit point)
+        const tx = mx(u), ty = u.y, dur = Math.max(0.04, !p.from && !back && tos.length === 1 && Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(tx - ox, ty - oy) / speed);
         const rec = { inst: null, tgt: u, x0: from.x, y0: from.y, z0: from.z, ...aimOf(u), k: 0, dur, arc };
         trails.push(rec);
         spawn(pb.bundle, name, { x: from.x, y: from.y, z: from.z }, { owner: null, buff: false, until: clockS + dur + 5 }, { drop: rec, hook: op })

@@ -183,14 +183,14 @@
       "bossHpLeft": null,
       "rngDraws": 8,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":24,"total":24,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":88239,"bossDmg":0,"heal":73,"deaths":0,"layerGains":{"preciShip":6}}},
+      "players": {"p1":{"killed":24,"total":24,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":88242,"bossDmg":0,"heal":73,"deaths":0,"layerGains":{"preciShip":6}}},
       "units": [
         ["p1",1,"op","chess_char_3_13_a",2,null,1629.1,1,5,1,1262,0,0,5,1],
         ["p1",2,"op","chess_char_3_18_a",1,null,1595,1,7,1,2705,0,0,7,1],
         ["p1",3,"op","chess_char_1_15_a",0,null,1060.4,1,8,0,0,0,0,0,0],
         ["p1",4,"op","chess_char_2_04_a",0,null,1584,1,10,0,0,0,0,0,0],
         ["p1",5,"op","chess_char_3_14_a",2,null,1582.9,1,11,3,21222,0,0,36,1],
-        ["p1",6,"op","chess_char_3_15_a",1,null,3308.8,1,4,2,10881,0,0,13,1],
+        ["p1",6,"op","chess_char_3_15_a",1,null,3308.8,1,4,2,10884,0,0,13,1],
         ["p1",7,"op","chess_char_3_16_a",2,null,1500.4,1,6,12,33359,0,0,39,1],
         ["p1",8,"op","chess_char_3_17_a",1,null,1905.2,1,9,0,12863,0,0,14,1],
         ["p1",9,"token","token_10028_vigil_wolf",null,null,880,1,12,5,5947,73,73,11,null],
@@ -198,11 +198,11 @@
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1043_zomsbr":[18,18,0,73,60246],"enemy_1045_hammer":[1,1,0,0,12442],"enemy_1046_agent":[5,5,0,0,15552]},
-      "hooks": [1,36,1627,131,131,249,249,1621,24,24,6,4,0,4355,16,6,24,0,1,25,3,0,0],
-      "events": {"atk":157,"deploy":9,"die":24,"dmg":249,"engage":7,"face":31,"fx":11,"layer":3,"skill":10,"spawn":36,"status":35,"swing":139,"tplfx":3},
+      "enemies": {"enemy_1043_zomsbr":[18,18,0,73,60249],"enemy_1045_hammer":[1,1,0,0,12442],"enemy_1046_agent":[5,5,0,0,15552]},
+      "hooks": [1,36,1627,131,131,249,249,1622,24,24,6,4,0,4355,16,6,24,0,1,25,3,0,0],
+      "events": {"atk":157,"deploy":9,"die":24,"dmg":249,"engage":7,"face":32,"fx":11,"layer":3,"skill":10,"spawn":36,"status":35,"swing":139,"tplfx":3},
       "fx": {"dp":2,"garrison":3,"kitHit":2,"shield":1,"wolfCount":1,"wolfShadow":1,"wolfSwitch":1},
-      "snaps": "87f1d734 36831cb1 42443dee c135bd7e edf2b87e d14f4257"
+      "snaps": "87f1d734 36831cb1 42443dee c135bd7e edf2b87e 673ebdce"
     },
     "bond-docShip-high": {
       "about": "聚合 high: tier 2 layers 999; chess_char_4_13_b chess_char_4_14_b chess_char_4_10_b chess_char_4_11_b chess_char_1_15_b chess_char_2_04_b chess_char_2_13_b chess_char_4_12_b",
@@ -808,13 +808,13 @@
       "bossHpLeft": null,
       "rngDraws": 60,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":13,"total":13,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":850839,"bossDmg":0,"heal":3521,"deaths":1,"layerGains":{}}},
+      "players": {"p1":{"killed":13,"total":13,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":850886,"bossDmg":0,"heal":3521,"deaths":1,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_1_06_b",1,"uniequip_002_yak",3744.4,1,5,0,0,0,0,0,0],
         ["p1",2,"op","chess_char_3_07_b",1,"uniequip_002_aurora",4446.2,1,6,0,0,0,0,0,0],
         ["p1",3,"op","chess_char_5_13_b",1,"uniequip_002_demetr",2866.6,1,8,3,191941,3521,0,90,2],
         ["p1",4,"op","chess_char_5_14_b",2,"uniequip_002_siege2",0,0,9,1,163669,3213,0,43,1],
-        ["p1",5,"op","chess_char_2_05_b",1,"uniequip_002_snhunt",1897.5,1,1,4,171432,0,0,4,5],
+        ["p1",5,"op","chess_char_2_05_b",1,"uniequip_002_snhunt",1897.5,1,1,4,171479,0,0,4,5],
         ["p1",6,"op","chess_char_2_10_b",1,"uniequip_002_harold",1548.8,1,3,0,0,0,3521,7,1],
         ["p1",7,"op","chess_char_3_08_b",1,"uniequip_002_kjera",1595,1,7,5,312872,0,0,42,2],
         ["p1",8,"op","chess_char_3_09_b",1,"uniequip_002_slbell",1776.5,1,4,0,0,0,0,0,0],
@@ -826,11 +826,11 @@
         ["p1","~6","token","token_10040_siege2_vlion",null,null,3048.4,0,47,0,0,952,0,0,null],
         ["p1","~7","token","token_10040_siege2_vlion",null,null,1889.93,0,48,0,2850,2110,0,6,null]
       ],
-      "enemies": {"enemy_1045_hammer_2":[2,2,0,4000,218674],"enemy_1061_zomshd":[11,11,0,12009,632166],"trap_196_cnnon":[1,0,0,0,0]},
-      "hooks": [1,29,2450,238,238,424,422,4629,15,21,11,10,0,6653,29,11,14,0,1,15,0,0,2],
-      "events": {"atk":359,"castHit":5,"deploy":15,"die":21,"dmg":422,"engage":8,"face":19,"fx":84,"heal":7,"skill":21,"spawn":29,"status":89,"swing":245,"tplfx":3,"voidHit":2},
+      "enemies": {"enemy_1045_hammer_2":[2,2,0,4000,218674],"enemy_1061_zomshd":[11,11,0,12009,632212],"trap_196_cnnon":[1,0,0,0,0]},
+      "hooks": [1,29,2450,238,238,424,422,4636,15,21,11,10,0,6653,29,11,14,0,1,15,0,0,2],
+      "events": {"atk":359,"castHit":5,"deploy":15,"die":21,"dmg":422,"engage":8,"face":18,"fx":84,"heal":7,"skill":21,"spawn":29,"status":89,"swing":245,"tplfx":3,"voidHit":2},
       "fx": {"cannon":4,"coldWind":3,"dodge":2,"drone":34,"enemySkill":1,"enemySkillReady":2,"explode":4,"hunterReload":10,"hunterRound":2,"lionFall":6,"strike":5,"summon":7,"volley":4},
-      "snaps": "5ae7e454 2499d4cc 713b56bb 80ca50db cc7b3691 4d024d94 05592780 5d1cbfb7 1c97fe48"
+      "snaps": "5ae7e454 f40cb2ef 990d6d1c c0536724 7e78d4d7 627b4476 4a68be32 844034b9 6b13c096"
     },
     "bond-lethaniaShip-low": {
       "about": "莱塔尼亚 low: tier 1 layers 1; chess_char_3_10_a chess_char_3_07_a chess_char_3_11_a chess_char_1_19_a chess_char_2_01_a chess_char_2_07_a chess_char_3_08_a chess_char_3_09_a",
@@ -1047,17 +1047,17 @@
         ["p1",4,"op","chess_char_6_12_a",2,null,1343.1,1,6,0,0,407,419,0,1],
         ["p1",5,"op","chess_char_2_24_a",0,null,0,0,10,1,15152,1410,0,11,1],
         ["p1",6,"op","chess_char_3_14_a",2,null,1582.9,1,7,0,7080,542,687,12,2],
-        ["p1",7,"op","chess_char_3_15_a",1,null,3308.8,1,9,5,28321,542,573,12,1],
+        ["p1",7,"op","chess_char_3_15_a",1,null,3308.8,1,9,5,28321,542,573,11,1],
         ["p1",8,"op","chess_char_3_16_a",2,null,1229.36,1,11,2,8585,271,0,12,1],
         ["p1",9,"token","token_10028_vigil_wolf",null,null,825.79,1,8,0,2983,54,0,4,null],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1234_dsubrl":[1,0,1,9817,7089],"enemy_1433_dsbasi":[8,8,0,366,42799],"enemy_1433_dsbasi_2":[3,3,0,0,21275]},
-      "hooks": [1,23,2999,138,138,250,323,874,13,14,7,6,0,7361,7,7,12,1,1,13,0,0,0],
-      "events": {"atk":138,"deploy":9,"die":13,"dmg":322,"engage":6,"face":35,"fx":168,"leak":1,"skill":13,"spawn":23,"status":123,"swing":143,"voidHit":1},
+      "hooks": [1,23,2999,137,137,250,323,874,13,14,7,6,0,7361,7,7,12,1,1,13,0,0,0],
+      "events": {"atk":137,"deploy":9,"die":13,"dmg":322,"engage":6,"face":35,"fx":168,"leak":1,"skill":13,"spawn":23,"status":123,"swing":143,"voidHit":1},
       "fx": {"dp":1,"kitHit":18,"mote":30,"motes":36,"parry":1,"pulse":61,"redistribute":15,"reweave":1,"shield":1,"shieldBreak":1,"wolfCount":1,"wolfShadow":1,"wolfSwitch":1},
-      "snaps": "2cf323e9 a0082250 a38fb81f d36cb62d bce8599b 2d6cf2fc 1d5f38c9 2988b4e7 f6e59063 528021aa"
+      "snaps": "2cf323e9 371b8123 f2080de4 879a3972 271c8410 16708823 9a3bc0de 47baaf24 0005f0e4 bf93e6a5"
     },
     "bond-maniShip-high": {
       "about": "调和 high: tier 1 layers 999; chess_char_1_14_a chess_char_5_17_b chess_char_5_19_b chess_char_6_12_b chess_char_2_24_a chess_char_5_18_b chess_char_5_20_b chess_char_5_21_b token_10050_monstr_prosts token_10066_closur_ourbase",
@@ -1785,8 +1785,8 @@
       "round": 5,
       "seed": 2824655227,
       "waveId": "act3autochess_05",
-      "time": 53.77,
-      "ticks": 1613,
+      "time": 53.83,
+      "ticks": 1615,
       "reason": "cleared",
       "killed": 17,
       "total": 17,
@@ -1799,18 +1799,18 @@
         ["p1",1,"op","chess_char_1_06_a",1,null,3423.3,1,4,0,0,0,0,0,0],
         ["p1",2,"op","chess_char_3_12_a",2,null,0,0,22,1,23350,3287,373,23,1],
         ["p1",3,"op","chess_char_1_10_a",1,null,2359.41,1,8,0,1902,551,312,2,1],
-        ["p1",4,"op","chess_char_3_13_a",2,null,2055.92,1,5,4,15750,0,0,14,1],
+        ["p1",4,"op","chess_char_3_13_a",2,null,2055.92,1,5,3,16478,0,0,14,1],
         ["p1",5,"op","chess_char_3_11_a",1,null,0,0,17,4,34262,4475,0,23,2],
         ["p1",6,"op","chess_char_3_09_a",1,null,1736.64,1,1,0,0,0,0,0,0],
-        ["p1",7,"op","chess_char_3_14_a",2,null,1997.62,1,2,2,17321,0,0,21,1],
-        ["p1",8,"op","chess_char_3_15_a",1,null,3850.62,1,7,6,43651,0,0,25,1],
+        ["p1",7,"op","chess_char_3_14_a",2,null,1997.62,1,2,3,17438,0,0,21,1],
+        ["p1",8,"op","chess_char_3_15_a",1,null,3850.62,1,7,6,42805,0,0,25,1],
         ["p1",9,"token","token_10028_vigil_wolf",null,null,880,1,3,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1116_liprr":[11,11,0,186,75272],"enemy_1116_liprr_2":[4,4,0,736,37325],"enemy_1118_lidbox_2":[2,2,0,7391,23639]},
-      "hooks": [1,28,1613,154,154,239,239,9,19,21,7,6,0,4727,22,12,17,0,1,23,2,0,0],
-      "events": {"atk":159,"deploy":11,"die":21,"dmg":239,"engage":6,"face":21,"fx":42,"heal":9,"layer":2,"skill":13,"spawn":26,"status":103,"swing":163,"tplfx":2},
+      "hooks": [1,28,1615,154,154,239,239,9,19,21,7,6,0,4731,23,12,17,0,1,22,2,0,0],
+      "events": {"atk":159,"deploy":11,"die":21,"dmg":239,"engage":6,"face":21,"fx":42,"heal":9,"layer":2,"skill":13,"spawn":26,"status":105,"swing":163,"tplfx":2},
       "fx": {"blink":2,"camouflage":1,"dp":2,"garrison":2,"kitHit":23,"liberate":4,"phase":5,"wolfCount":1,"wolfShadow":1,"wolfSwitch":1},
-      "snaps": "80f50a74 0d614bf0 73ff70f6 002a0724 3f5c8046 e9ea043e"
+      "snaps": "80f50a74 224b3d3f e951352c 46a0109e 7c3bc1d8 faaa38b8"
     },
     "bond-steadShip-high": {
       "about": "坚守 high: tier 2 layers 999; chess_char_1_06_b chess_char_1_10_b chess_char_1_14_b chess_char_5_08_b chess_char_5_10_b chess_char_5_11_b chess_char_5_07_b chess_char_5_09_b",

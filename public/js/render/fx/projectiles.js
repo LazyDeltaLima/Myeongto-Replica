@@ -70,15 +70,50 @@ export function shotSpeedOf(ctx, src, tgt, dist) {
  * @param {DefCtx} ctx @param {any} src @param {any} tgt @param {string | null} [mode]
  */
 export function shotFlightOf(ctx, src, tgt, mode = null) {
-  let def, tdef;
+  let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const p = opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0);
+  return recFlightOf(ctx, opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0), src, tgt, mode);
+}
+
+/** A view as shotFlightOf takes it. @typedef {Parameters<typeof shotFlightOf>[1]} ShotView */
+
+/**
+ * The ends of shot record `p` (data/chess.json `shot.base` / `skills[i]`: its `from`) from view `src` at unit view `tgt` as
+ * shared/shotFlight.js shotEnds takes them — the target's hit point by its record's `hitAt` in attack mode `mode` — or null
+ * without the record's muzzle or a target.
+ * @param {DefCtx} ctx @param {Parameters<typeof shotEnds>[0] | undefined} p @param {ShotView} src @param {ShotView} tgt @param {string | null} [mode]
+ */
+function endsOf(ctx, p, src, tgt, mode = null) {
   if (!p || !p.from || !tgt) return null;
+  let tdef;
   try { tdef = tgt.info ? ctx?.lookupDef?.(tgt.info) ?? null : null; } catch { tdef = null; }
   const enemy = tgt.isEnemy || tgt.info?.side === 'enemy';
-  const { from, to } = shotEnds(p, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir },
+  return shotEnds(p, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir },
     { x: tgt.x, y: tgt.y, dir: enemy ? null : tgt.dir ?? tgt.info?.dir, hitAt: tdef?.hitAt, mode });
-  return Math.hypot(tgt.x + to[0] - src.x - from[0], tgt.y + to[1] - src.y - from[1]);
+}
+
+/**
+ * 2026-12-14: shotFlightOf for a given shot record `p` — a kit's own projectile (render/fxgame.js skillShotOut: data/chess.json
+ * `shot.skills[i]`, as the kit's shotPath flies it), or null without its muzzle.
+ * @param {DefCtx} ctx @param {Parameters<typeof shotEnds>[0] | undefined} p @param {ShotView} src @param {ShotView} tgt @param {string | null} [mode]
+ */
+export function recFlightOf(ctx, p, src, tgt, mode = null) {
+  const e = endsOf(ctx, p, src, tgt, mode);
+  return e ? Math.hypot(tgt.x + e.to[0] - src.x - e.from[0], tgt.y + e.to[1] - src.y - e.from[1]) : null;
+}
+
+/**
+ * 2026-12-14 (official client — AdvancedMovement.Comeback / ParacurveMovement.Comeback: back to the thrower's hitMountPoint): how
+ * far a 回环射手's boomerang flies back — from the hit point of `tgt` it reached (its spot when the data has no muzzle: the throw
+ * flew unit to unit) to thrower `src`'s own hit point, as the sim's ai.js throwBoomerang.
+ * @param {DefCtx} ctx @param {ShotView} src @param {ShotView} tgt @param {string | null} [mode]
+ */
+export function backFlightOf(ctx, src, tgt, mode = null) {
+  let def;
+  try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
+  const at = endsOf(ctx, opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0), src, tgt, mode)?.to ?? [0, 0];
+  const home = shotEnds(null, { x: 0, y: 0 }, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir, hitAt: def?.hitAt }).to;
+  return Math.hypot(src.x + home[0] - tgt.x - at[0], src.y + home[1] - tgt.y - at[1]);
 }
 
 /**

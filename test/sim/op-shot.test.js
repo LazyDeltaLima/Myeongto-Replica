@@ -28,6 +28,7 @@ const METEOR = 'chess_char_3_17_a';   // 流星: projectile_arrow PARACURVE 6
 const SILENT = 'chess_char_2_02_a';   // 赫默: projectile_silent PARACURVE 5
 const LAPPLAND = 'chess_char_2_16_a'; // 拉普兰德: projectile_whitew_atk TRACE 10, Body/Combat without one
 const TIPPI = 'chess_char_2_13_a';    // 蒂比 (巡空者, a melee position): projectile_chr_tippi TRACE 10, no Body/Combat
+const CAPER = 'chess_char_1_09_a';    // 跃跃 (回环射手): projectile_chr_caper TRACE 15, the boomerang (ai.js throwBoomerang)
 
 /** The sandbag's hit point (data/enemies.json `hitAt`, as the arena's sandbag battle normalises it). */
 let BAG_HIT = null;
@@ -70,6 +71,16 @@ describe('operator shots (data/chess.json `shot`)', () => {
     // every ranged operator of the pool that attacks was read (吟游者 bards have no attack ability)
     const unread = Object.values(chess).filter((c) => !c.isDiy && c.position === 'RANGED' && c.subProfessionId !== 'bard' && !c.shot).map((c) => c.charId);
     assert.deepEqual([...new Set(unread)], [], 'ranged operators without `shot`');
+  });
+
+  test('a 回环射手\'s boomerang flies muzzle → hit point too (2026-12-14; ai.js throwBoomerang)', () => {
+    assert.equal(chess[CAPER].shot.base.speed, 15);
+    const ds3 = delays(CAPER, 3, 2);
+    // (it lands in the turn that brings it within 0.1 tile of the hit point: docs/rules/sim.md 「투사체가 닿고 멈추는 때」)
+    const t = flight(CAPER, 3) / 15;
+    assert.ok(ds3.length === 2 && ds3.every((d) => d >= t - 0.1 / 15 - 1e-6 && d <= t + TICK + 1e-6), `跃跃 3 tiles at 15/s, muzzle → hit point ${flight(CAPER, 3)}: ${ds3}`);
+    assert.ok(ds3.every((d) => d < 3 / 15 - 1e-6), `earlier than unit to unit (${3 / 15} s): ${ds3}`);
+    assert.ok(flight(CAPER, 3) < 2.7, 'her muzzle is ahead of her: shorter than unit to unit');
   });
 
   test('the attack the mode\'s UnitMode points at (`_attack` / `_combat`), not the one its name finds', () => {

@@ -37,12 +37,14 @@ const walkRoute = (pos) => ({ motion: 'WALK', start: pos, checkpoints: [{ type: 
 // a shot's ends — its muzzle and the target's hit point (data `shot.*.from`, `hitAt`) — are points on the units' models, which
 // face the camera, not the unit's direction: a model point dv up stands dv·cos 30° rows back whatever way the unit faces, and
 // one facing UP shoots from its Back model (shared/shotFlight.js, docs/rules/sim.md 「투사체의 출발·도착 점」). The board, not
-// a facing rule: the operator here flies its shots unit to unit, so the flight times turn with it
+// a facing rule: the operator here flies its shots unit to unit, so the flight times turn with it (its own hit point too:
+// a 回环射手's boomerang comes back to it — ai.js throwBoomerang)
 const BY_ID = new Map(LIST.map((r) => [r.chessId, r]));
 function withoutShotEnds(rec) {
   if (!rec?.shot) return rec;
   const strip = (p) => (p && typeof p === 'object' ? (({ from, ...rest }) => rest)(p) : p);
-  return { ...rec, shot: { ...rec.shot, base: strip(rec.shot.base), skills: (rec.shot.skills || []).map(strip) } };
+  const { hitAt, ...own } = rec;
+  return { ...own, shot: { ...rec.shot, base: strip(rec.shot.base), skills: (rec.shot.skills || []).map(strip) } };
 }
 
 function scenario(chessId, dir, secs) {

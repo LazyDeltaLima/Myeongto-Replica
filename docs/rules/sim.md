@@ -2423,7 +2423,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   넘김(`render/app.js`) — 2026-10-10부터 있던 절차 적 오브의 공식 속도(`enemyProjSpeed`)도 그동안 기록을 못 읽어 10으로 그려졌다. 화면 확인(2026-10-16, Windows
   Chrome 디버그 아레나, 샌드백 3칸): 隐现 절차 0.297 s·공식 꼬리 ≈ 0.29 s, 能天使 투사체 없음, 流星 0.50 s, 深靛 0.15 s, 오류 0. 실제 판 [화면 미확인].
 - 로즈몬티스 S2·산탈라 S2의 AttachToTarget(`_immediatelyReach` 0)은 2026-10-31부터 공식 시점에 닿는다 — 아래 「오퍼레이터 시점·차례 묶음 B」 투사체. 닿는 틱은 「투사체가 닿고 멈추는 때」.
-- 키트가 직접 쏘는 투사체(스킬 'strike' 등)는 키트 값 그대로. 티피(스카이레인저)는 2026-11-03부터 원거리 — 「오퍼레이터 공격 형태」.
+- 키트가 직접 쏘는 투사체(스킬 'strike' 등)는 키트 값 그대로(오퍼레이터에게서 유닛으로 쏘는 것은 2026-12-14부터 그 스킬 기록의 속도·두 점 — 아래 「투사체의 출발·도착 점」). 티피(스카이레인저)는 2026-11-03부터 원거리 — 「오퍼레이터 공격 형태」.
 - 테스트 `test/sim/op-shot.test.js`(데이터·비행 시간·저지·렌더 짝·실제 판 경로의 치료 지연). 원거리 오퍼레이터 피해 시각이 바뀌어 golden이 움직인다.
 
 ### 투사체가 닿고 멈추는 때 (2026-12-11)
@@ -2556,7 +2556,15 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `render/fxpoints.js modelOffset`과 같은 회전). 명중점은 대상 기록의 `hitAt`, 적은 그 적의 지금 공격 모드(`e.mode`)의 `hitAt.modes`(무덤지기 석상 Fly). 투사체
   (`server/sim/projectiles.js` `ends`)는 총구에서 나와 대상의 명중점(대상이 움직이면 따라감)까지 날고, 닿으면 예전처럼 대상 자리에서 맞힌다(확산 중심 그대로).
   렌더의 비행 시간(`fxgame.js trailShot`·`reachFx`, 절차 투사체 `fx/projectiles.js attack`)도 같은 함수(`fx/projectiles.js shotFlightOf`)라 명중 이펙트가 꼬리가 닿을 때 난다.
-  자료에 총구가 없으면(추출 없는 빌드) 유닛에서 유닛으로. 키트가 직접 쏘는 투사체·루프슈터의 부메랑·적이 쏘는 탄은 아직 유닛 자리에서 나간다.
+  자료에 총구가 없으면(추출 없는 빌드) 유닛에서 유닛으로. 적이 쏘는 탄은 아직 유닛 자리에서 나간다(적 총구 자세가 자료에 없음).
+- **키트가 직접 쏘는 투사체**(2026-12-14): 오퍼레이터 자신에게서 유닛으로 쏘는 키트의 투사체는 그 스킬 투사체 기록(`shot.skills[i]`)으로 `shared/tier1.js shotPath`를
+  거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),
+  스노우헌터 S2(`projectile_chr_snhunt_02`, 전: 손 값 16칸/초 → 10), 아르케토 S2의 첫 화살(`projectile_chr_archet_s2`, 전: 16 → 10; 튕김은 맞은 적 자리에서 16칸/초
+  [추정·미조사: `BouncedAdvancedMovement`의 튕김 속도·점을 클라에서 안 읽음]). 렌더는 사건의 `flight`(`fx/kitofficial.js` 날아가는 그림)나 같은 기록의 `recFlightOf`
+  (`fxgame.js skillShotOut`)로 같은 시간. 기록에 없는 투사체(토스카 S2 `projectile_chr_tocka_s2`·로고스 T1 `projectile_chr_logos_t`·스테인리스의 게 장치 `projectile_chr_ironmn_pile3`)는 아직 유닛에서 유닛으로.
+- **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
+  (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
+- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.
 - **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛이 보는 쪽의 모델 점이다 — 배치 방향에서 대상 쪽으로 돈 자세(`shotFacing`: 좌우는 `ParseDirection(v, 0)` 또는 x가
   ±0.2 넘으면 그 부호, 뒷모델은 `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 0.2칸 안이면 안 돎 — `render/face-turn.js turnFace`와 같은 규칙).
   [추정·엔진: 시뮬레이션은 모델이 앞·뒤 중 어느 쪽을 들고 있는지의 이력과 능력의 방향 플래그(`_faceToDefault` 등)를 이 거리에 쓰지 않는다 — 공격의 대상마다 배치

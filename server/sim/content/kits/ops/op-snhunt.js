@@ -4,6 +4,7 @@
 import {
   num, defOf, talentBb, traitBb, altSkills, instantKindOf, fx, textNum, enemiesOn,
 } from '../shared/tier3.js';
+import { shotPath } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
@@ -32,8 +33,11 @@ export default {
           onStrike({ battle, unit }) {
             const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;
             if (!t) return;
+            // projectile_chr_snhunt_02 (shot.skills[1]): her muzzle → the target's hit point at its `_speed` (shotPath, docs/rules/sim.md
+            // 「투사체의 출발·도착 점」; until 2026-12-14 a hand 16 tiles / s from her spot)
+            const { speed, ends } = shotPath(unit, unit.def?.shot?.skills?.[1], t);
             battle.addProjectile({
-              from: unit, target: t, speed: 16, visual: 'arrow', source: unit,
+              from: unit, target: t, speed, ends, visual: 'arrow', source: unit,
               onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
                 if (!target || !target.alive) return;
                 const sc = still(target) ? s2 : s1;
