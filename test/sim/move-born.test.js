@@ -78,10 +78,12 @@ test('乌尔比安 S3: the 【返回】 is born again too — for Skill_3_Back',
   assert.ok(h.runUntil(() => deploysOf(h, u).length === 2, 2), 'the 【移动】');
   close(u.bornUntil - u.deployedAt, ULPIA_MOVE, 1e-9, 'the 【移动】');
   assert.ok(h.runUntil(() => !u.skill.active, 40), 'the skill ends');
-  h.run(ULPIA_RESPAWN_END + 0.05);   // (the RespawnEnd cast)
-  assert.equal(deploysOf(h, u).length, 3, 'the 【返回】');
+  // an enemy in his reach from home as he comes back: no swing before Skill_3_Back ends (the debug arena runs with
+  // bornTime 0, where the swing comes in the deploy's own tick and its Attack covers Skill_3_Back at once)
+  h.spawn('e_d', { pos: [10, 4] });
+  assert.ok(h.runUntil(() => deploysOf(h, u).length === 3, ULPIA_RESPAWN_END + 0.1), 'the 【返回】 after the RespawnEnd cast');
   assert.deepEqual([u.tileR, u.tileC], [10, 3]);
-  close(u.bornUntil - u.deployedAt, ULPIA_BACK, 1e-9, 'the 【返回】');   // (the dummy is out of his reach from home)
+  bornThen(h, u, ULPIA_BACK, 'the 【返回】');
   done(h);
 });
 
