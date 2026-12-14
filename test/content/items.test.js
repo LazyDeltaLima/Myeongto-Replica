@@ -383,6 +383,26 @@ test('有限加速器: a damage output (not 附加伤害) or a heal, at most onc
   }
 });
 
+test('有限加速器: a heal its target\'s 禁疗 refuses still counts (the client cancels it after the healer\'s ON_OUTPUT_MODIFIER); not one on a 孤立 ally', () => {
+  const RULE = 'docs/rules/sim.md 「炎国短刀·有限加速器」 (damage.js heal \'voidHeal\')';
+  const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [A('4_03')] }, { chessId: 't_a', row: 11, col: 4 }], ops: { t_op: op('t_op'), t_a: op('t_a') }, foes: [[12, 9]] });
+  h.step(1);
+  const u = h.unit('t_op'), ally = h.unit('t_a');
+  const next = () => h.run(Math.ceil(h.b.time / 0.2 + 1e-6) * 0.2 - h.b.time + 0.01);
+  next();
+  h.b.addBuff(ally, { key: 'test:iso', duration: Infinity, flags: { isolated: true, noHeal: true } });
+  assert.equal(h.b.heal(u, ally, 50), 0, 'refused');
+  assert.equal(u.s.aspd, 100, `a 孤立 ally takes no heal at all — ${RULE}`);
+  h.b.removeBuff(ally, 'test:iso');
+  h.b.addBuff(ally, { key: 'test:ban', duration: Infinity, flags: { healFree: true } });
+  assert.equal(h.b.heal(u, ally, 50), 0, 'refused');
+  assert.equal(u.s.aspd, 101, `a heal on a 禁疗 ally stacks — ${RULE}`);
+  next();
+  h.b.addBuff(u, { key: 'test:ban', duration: Infinity, flags: { healFree: true } });
+  h.b.heal(u, u, 50);
+  assert.equal(u.s.aspd, 102, `so does its own heal under 禁疗 — ${RULE}`);
+});
+
 test('伪装服: the first damage taken gives 隐匿 for 15 s / 25 s, once per deployment', () => {
   for (const [id, d] of [[A('4_04'), 15], [B('4_04'), 25]]) {
     const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [id] }], foes: [[10, 9]] });

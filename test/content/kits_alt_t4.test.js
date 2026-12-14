@@ -1167,6 +1167,24 @@ test('远牙 module DEA-Y: the hit that defeats its target gives no SP (未被�
   checkInvariants(h.b);
 });
 
+test('远牙 module DEA-Y: a hit its target dodges or takes while 无敌 gives no SP (ON_AFTER_OUTPUT_DAMAGE runs for an uncancelled damage only)', () => {
+  const RULE = 'docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」 출처의 ON_AFTER_OUTPUT_DAMAGE';
+  const id = 'chess_char_4_20_b';
+  const h = battle([U(id, 10, 3, null, 'uniequip_003_fartth')]);
+  h.step();
+  const u = h.unit(id);
+  const dodger = h.spawn('enemy_dummy', { pos: [10, 5] }), inv = h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.b.addBuff(dodger, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  h.b.addBuff(inv, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  const gained = () => h.hooksOf('spGain').filter((c) => c.unit === u && c.reason === 'module').length;
+  for (const e of [dodger, inv]) h.b.dealDamage(u, e, { amount: 10, type: 'phys', isAttack: true });
+  assert.equal(gained(), 0, `a cancelled hit gives no SP — ${RULE}`);
+  h.b.removeBuff(dodger, 'test:evade');
+  h.b.dealDamage(u, dodger, { amount: 10, type: 'phys', isAttack: true });
+  assert.equal(gained(), 1, 'a landed hit does');
+  checkInvariants(h.b);
+});
+
 test('白面鸮 S1 治疗强化·γ型: ATK up while healing; module none: no range bonus', () => {
   for (const id of pair('chess_char_4_21_a')) {
     const d = D(id, 0);

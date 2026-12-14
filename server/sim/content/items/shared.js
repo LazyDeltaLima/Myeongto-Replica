@@ -32,7 +32,8 @@ import { mitigate, hasHp } from '../../damage.js';
  * The hooks an item behaviour registers through its Scope (`S.on(name, fn)`), with their payloads.
  * @typedef {{ deploy: DeployEv, death: DeathEv, kill: KillEv, skillStart: SkillEv, skillEnd: SkillEv, ammoUsed: SkillEv & { left: number },
  *   statusApplied: StatusEv, beforeStatus: BeforeStatusEv, hit: HitEv, damaged: DamagedEv, attack: AttackEv,
- *   fatal: FatalEv, heal: HealEv, voidHit: VoidHitEv }} ItemHooks
+ *   fatal: FatalEv, heal: HealEv, voidHeal: HealEv, voidHit: VoidHitEv }} ItemHooks
+ * `voidHeal`: a heal its target's 禁疗 refused (damage.js heal, `amount` 0).
  * A hit its target cancelled (damage.js voided): `why` 'invulnerable' (无敌 / 沉睡), 'cancel' (a `hit` handler's), 'dodge', 'limit' (限伤).
  * @typedef {HitEv & { why: 'invulnerable' | 'cancel' | 'dodge' | 'limit' }} VoidHitEv
  */

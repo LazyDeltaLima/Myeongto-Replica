@@ -1054,6 +1054,7 @@ export function reduceElement(target, amount, el = null) {
  * "增减生命回复速度或生命回复速度（百分比）属性的效果不会被识别为治疗类能力") and a heal that ignores it (`ignoreHealFree`:
  * 史尔特尔 S3's start heal, PRTS "无视禁疗"). `noEvent`: no `heal` hook at all — a client heal node with `_skipModifierEvent`
  * (休眠子裔's HealViaMaxHpRatio), which fires no modifier event for the heal-counting graphs (有限加速器).
+ * A heal that 禁疗 refuses fires 'voidHeal' instead (not with `noEvent`): the healer's output graphs still count it.
  * A `regen` tick (Battle status: the unit's own 生命回复速度, `s.hpRegen` — 吟游者 / 调香师 / 瑕光 S2 / 铃兰 S3 / 锡人 add to it
  * with an hpRegen buff, PRTS 备注 "不受治疗加成和禁疗影响") is no 治疗: no 治疗加成 scales it — neither the healing
  * multipliers nor a `heal` handler (handlers still see it, with `opts.regen`; a change they make to its amount is
@@ -1069,9 +1070,15 @@ export function heal(battle, source, target, amount, optsIn = {}) {
   if (!target || !target.alive || target.removed || !target.deployed || target.bossPool) return 0;
   const self = source === target || !!opts.self;
   const through = !!(source && source.profile && typeof source.profile.healThrough === 'function' && source.profile.healThrough(source, target));
-  if (!self && ((target.s.flags.noHeal && !through && !opts.ignoreHealFree) || (target.profile && target.profile.noHeal))) return 0;
   const regen = !!opts.regen;
-  if (target.s.flags.healFree && !regen && !opts.ignoreHealFree && !through) return 0;
+  if ((!self && ((target.s.flags.noHeal && !through && !opts.ignoreHealFree) || (target.profile && target.profile.noHeal)))
+    || (target.s.flags.healFree && !regen && !opts.ignoreHealFree && !through)) {
+    // The client cancels a heal on a HEAL_FREE target in the target's Entity.OnTakeHeal, after Entity.ApplyModifier ran
+    // the healer's ON_OUTPUT_MODIFIER (有限加速器 counts it): hook 'voidHeal'. Not for a 孤立 target (`noHeal` with
+    // `isolated`): no ally selector takes it, so no heal is made (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
+    if (source && battle._hooks.voidHeal && !opts.noEvent && !target.s.flags.isolated) battle.emit('voidHeal', { source, target, amount: 0, opts });
+    return 0;
+  }
   let amt = regen ? amount : amount * (source && source.s ? source.s.healingDealtMul : 1) * target.s.healingTakenMul;
   if (!(amt > 0) || !Number.isFinite(amt)) return 0;
   if (battle._hooks.heal && !opts.noEvent) {

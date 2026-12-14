@@ -1458,8 +1458,9 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     우리: `hit` 이벤트(회피 판정 전 = 피해가 나가는 순간)와 `heal`(재생 틱 제외). ADDITION = 태그 `addition`(모듈·재능 추가 피해, 드론 추가 피해, 그리고
     이번에 단 叙拉古 6 진실 피해·卡西米尔 [ex] 진실 피해 — 두 템플릿 피해 노드가 `_attackType` ADDITION; 다른 규칙은 이 태그를 보는 곳이 일반 공격뿐이라
     결과가 같다)와 장비 발동 피해(이 포크 규칙: 발동은 장비 발동을 다시 부르지 않음). 지속 피해(BUFF)는 셈. 원소 손상은 피해 출력이 아님.
-    무적·수면 대상에 낸 피해도 센다(2026-12-14, 아래 「무적·수면 대상에게 간 피해의 계산」). [추정·미조사] 금지된 치료(禁疗 대상)는 셈하지 않음(우리 `heal`이 그 전에
-    끊김). 템플릿의 `atk`는 이 시즌 0.
+    무적·수면 대상에 낸 피해도 센다(2026-12-14, 아래 「무적·수면 대상에게 간 피해의 계산」). 禁疗가 막은 치료도 센다(2026-12-14, 공식 클라에서 확인):
+    `Entity.ApplyModifier`가 출처 `OnOutputModifier`를 부른 뒤 대상 `_OnApplyingModifier` → `Entity.OnTakeHeal`이 `HEAL_FREE`(7)면 수정자를 취소한다 —
+    우리 `damage.js heal`은 禁疗로 막을 때 훅 `voidHeal`을 낸다(孤立 대상은 빼고: 아군 선택기가 고르지 않아 치료가 없음). 템플릿의 `atk`는 이 시즌 0.
   - 코드 `items/effects/stacks.js` `chess_item_3_04_e`·`chess_item_4_03_e`(`isAddition`, `ACCEL_STEP`), `bonds/nation/siracusa.js`·`kazimierz.js`(태그 둘). 이펙트는 rules/fx.md, 소리는
     rules/audio.md 「버프·커스텀 트리거 소리」. 테스트 `test/content/items.test.js` 「炎国短刀」·「有限加速器」. golden: 두 장비를 든 전투(로스터 14·맹약 4·필드 12·
     매치 9·스탠드인 2).
@@ -5494,7 +5495,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `_additiveActiveBuffs`), 클릭(`char_328_cammou`) S2 기절(`cammou_s_2` `_activeBuffs`), 벨로네(`char_4037_demetr`) S3 대상 타이머(`demetr_s3[target_timer]` ON_OUTPUT_DAMAGE), 테리토리야(`char_4246_dminon`) S3 확산(`dminon_s_3[spread]`
   ON_TAKE_DAMAGE 거름 없음 — 전의 `'dodge'`만이 아니라 무적·수면·처리기 취소·限伤도), 에단(`char_355_ethan`) 재능 속박·S1 중독(`_additiveActiveBuffs`·`_activeBuffs`), 엔텔레키아(`char_4010_etlchi`)
   재능 1 법술 지속 피해(`etlchi_t_1[magic_dot]` ON_OUTPUT_MODIFIER — 최대 HP 훔치기 `[steal]`은 ON_BEFORE_TARGET_APPLY_MODIFIER라 그대로 `'damaged'`만),
-  파투스(`char_430_fartth`) 모듈 SP(`fartth_e_trait[SP]` ON_AFTER_OUTPUT_DAMAGE 거름 없음), 노시스(`char_206_gnosis`) 재능 한기(`c2e_cold` `_additiveActiveBuffs`), 그레이 더 라이트닝베어러
+  노시스(`char_206_gnosis`) 재능 한기(`c2e_cold` `_additiveActiveBuffs`), 그레이 더 라이트닝베어러
   (`char_1027_greyy2`) 재능 정지(`greey2_t_1` `_activeBuffs`), 호시구마(`char_136_hsguma`) S2 반격(`inverse_damage` ON_TAKE_DAMAGE — 그 `InverseDamage` 노드의 `_filterModifierCancelled`가
   거짓이라(`Nodes.InverseDamage.Execute`는 그 값이 참일 때만 취소된 수정자를 거름) 재능 「전술 장갑」 막기·무적·수면으로 취소된 타격에도).
   무적·수면 것은 빼고(그 피해도 취소, 뒤에 남는 것 없음): 안젤리나 더 멜로우 위시(`char_1015_aglna2`) 재능 1 추가 피해(`aglna2_t_1[self]` ON_OUTPUT_MODIFIER — 전의 `'dodge'` 대신),
@@ -5502,11 +5503,15 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   (`char_4027_heyak`) CCR-Y SP(`heyak_e_003[sp]` = `v035_common_addsp`). 그대로 둔 것: `_filterModifierCancelled`가 있는 올가 S2(`alga_2[try_add]`), 피해 값을 보는 Miss.Christine S1·에벤홀츠
   MSC-Δ·엔텔레키아 촛불·가비알 디 인빈서블 S3, HP를 보는 엔텔레키아 재능 2, ON_APPLIED_MODIFIER인 첸 더 던스트릭 재능 2·하루카 재능 1, 처치를 보는 W(`char_113_cqbw`) SP, 거름 없는 ON_TAKE_DAMAGE이지만
   `IfModifierTarget`이 취소된 수정자를 거르는 W ART-Y 공격력 누적 해제(`cqbw_e_003_t` — src rules/diy.md 「선발 추가 W·오올헤약·클로저」),
-  파투스 재능 1(엔진 능력 `ToggleablePassiveBuffAbility`가 다치는 것을 어떻게 보는지 안 읽음 [추정·미조사]).
+  파투스 재능 1(엔진 능력 `ToggleablePassiveBuffAbility`가 다치는 것을 어떻게 보는지 안 읽음 [추정·미조사]), ON_AFTER_OUTPUT_DAMAGE인 파투스(`char_430_fartth`)
+  모듈 SP(`fartth_e_trait[SP]` — 아래 줄, 처음에 `'voidHit'`에도 달았다가 되돌림).
 - 출처의 ON_AFTER_OUTPUT_DAMAGE는 취소된 수정자에 안 돈다(2026-12-14, 공식 클라에서 확인): 그것을 부르는 곳은 대상 `Entity.OnAppliedModifier`(출처의
   `BuffContainer.OnAfterOutputDamage`)이고, 그 함수는 `Entity.ApplyModifier`가 취소되지 않은 수정자의 `DoApplyModifier` 뒤에만 부른다. 그래서 거름이 없어도
   회피·무적·수면·처리기 취소된 타격에는 안 돈다 — 아이린(`char_4009_irene`) 재능 1의 관통 충전(`irene_t_1` ON_AFTER_OUTPUT_DAMAGE
-  `FinishDerivedBuff`)은 회피된 타격에 안 쓰인다(그대로).
+  `FinishDerivedBuff`)은 회피된 타격에 안 쓰인다(그대로), 파투스 모듈 SP(`fartth_e_trait[SP]`, 거름 없음)도 취소된 타격에 안 준다(`'damaged'`만). 장비·맹약·주둔·밴드에서
+  `'voidHit'`·`calc`를 단 처리기(위 목록)는 템플릿이 모두 ON_CALCULATE_DAMAGE·ON_OUTPUT_MODIFIER·ON_OUTPUT_DAMAGE·ON_TAKE_DAMAGE다 — 규정의 아케인·카시미어·시라쿠사 6
+  (`act3autochess_bond_eff_arcane`·`…_kazimierz_power[ex_damage]`·`…_siracusa_power`)은 ON_AFTER_OUTPUT_DAMAGE이고 `'voidHit'`이 없다. 재발 방지:
+  `test/content/kits_alt_t4.test.js` 「远牙 module DEA-Y: a hit its target dodges or takes while 无敌 gives no SP」.
 - 키트 `'damaged'` 처리기 ②(이름 i~o, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). ① `'voidHit'`에도(`onDamagedOrVoid`): 이네스(`char_4087_ines`)
   S3 피해마다 코스트(`ines_s_3` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0` 검사도 뺌), 제시카 더 리버레이티드(`char_1034_jesca2`) 재능 2 방패의 SP
   (`jesca2_t_2[sp]` ON_TAKE_DAMAGE 거름 없음), 페넌스(`char_4065_judge`) 재능 2 반격(`judge_t_2` `InverseDamage` `_filterModifierCancelled` 거짓 — 보호막이 있을 때),

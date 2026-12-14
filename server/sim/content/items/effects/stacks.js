@@ -146,7 +146,7 @@ export const BUFFS = {
   // 'item:accel' effect and the fx 'stacks' count, render/fxstatus.js RENEWED), buff_cnt + 1 and acarm037_cd = 1. The global
   // buff's ON_BUFF_TRIGGER (triggerInterval 0.2 s, INFINITY, the first 0.2 s after it starts) sets acarm037_cd back to 0: at
   // most one stack per 0.2 s step counted from the deployment, which attaches the global buff anew (buff_cnt 0) — the stacks
-  // last one deployment. The output is the `hit` (before the target's dodge) and the `heal`; its PlayAudio
+  // last one deployment. The output is the `hit` (before the target's dodge) and the `heal` (a 禁疗-refused one too); its PlayAudio
   // trap_acgarm_buff_03 has no bank in the official audio table (silent). The template's atk is 0 in this season.
   act1vautochess_equip_acarm037_global_buff: late(function chess_item_4_03_e(battle, u, p, S) {
     if (!num(p.attack_speed)) return;
@@ -180,5 +180,8 @@ export const BUFFS = {
     // 沉睡 target counts too (`calc`)
     S.on('hit', (c) => { if (c.source === u && !isAddition(c.dmg)) stack(); }, 0, true);
     S.on('heal', (c) => { if (c.source === u && !c.opts?.regen) stack(); });
+    // a heal its target's 禁疗 refuses counts too: the client cancels it in the target's OnTakeHeal, after the healer's
+    // ON_OUTPUT_MODIFIER (Entity.ApplyModifier)
+    S.on('voidHeal', (c) => { if (c.source === u && !c.opts?.regen) stack(); });
   }),
 };

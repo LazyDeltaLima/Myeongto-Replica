@@ -7,7 +7,6 @@ import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { isHpLoss } from '../../../damage.js';
 import { num, tbb, whileDeployed, toggleBuff, skillActive, isSel, alt, withDefaults } from '../shared/tier4.js';
 import { hypot } from '../../../detmath.js';
-import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -83,10 +82,11 @@ export default withDefaults({
         const sp = num(tb.sp, 0); // module DEA-Y: 攻击的敌人未被击倒时自身额外获得1点技力
         if (sp > 0) {
           // (`damaged` fires before the kill: a lethal hit leaves the target `alive` with 0 HP — that one gives no SP).
-          // fartth_e_trait[SP] is ON_AFTER_OUTPUT_DAMAGE with no FilterDamageModifer: a cancelled hit gives it too
-          onDamagedOrVoid(battle, unit, (c) => {
+          // fartth_e_trait[SP] is ON_AFTER_OUTPUT_DAMAGE, which the client runs only for a damage the target did not cancel
+          // (Entity.OnAppliedModifier): a dodged hit or one on a 无敌 / 沉睡 target gives none, filter or not
+          battle.on('damaged', (c) => {
             if (c.source === unit && c.dmg?.isAttack && !c.dmg.isSplash && c.target.side === 'enemy' && c.target.alive && !downed(c.target)) unit.skill?.gainSp(sp, 'module');
-          });
+          }, { owner: unit });
         }
         const ds = num(tb.damage_scale, 0), lo = num(tb.min_dist, 1), hi = num(tb.max_dist, 4.5);
         battle.on('hit', (c) => {
