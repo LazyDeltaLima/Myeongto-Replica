@@ -1458,7 +1458,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     우리: `hit` 이벤트(회피 판정 전 = 피해가 나가는 순간)와 `heal`(재생 틱 제외). ADDITION = 태그 `addition`(모듈·재능 추가 피해, 드론 추가 피해, 그리고
     이번에 단 叙拉古 6 진실 피해·卡西米尔 [ex] 진실 피해 — 두 템플릿 피해 노드가 `_attackType` ADDITION; 다른 규칙은 이 태그를 보는 곳이 일반 공격뿐이라
     결과가 같다)와 장비 발동 피해(이 포크 규칙: 발동은 장비 발동을 다시 부르지 않음). 지속 피해(BUFF)는 셈. 원소 손상은 피해 출력이 아님.
-    무적·수면 대상에 낸 피해도 센다(2026-12-14, 아래 「무적·수면 대상에게 간 피해의 계산」). [추정] 금지된 치료(禁疗 대상)는 셈하지 않음(우리 `heal`이 그 전에
+    무적·수면 대상에 낸 피해도 센다(2026-12-14, 아래 「무적·수면 대상에게 간 피해의 계산」). [추정·미조사] 금지된 치료(禁疗 대상)는 셈하지 않음(우리 `heal`이 그 전에
     끊김). 템플릿의 `atk`는 이 시즌 0.
   - 코드 `items/effects/stacks.js` `chess_item_3_04_e`·`chess_item_4_03_e`(`isAddition`, `ACCEL_STEP`), `bonds/nation/siracusa.js`·`kazimierz.js`(태그 둘). 이펙트는 rules/fx.md, 소리는
     rules/audio.md 「버프·커스텀 트리거 소리」. 테스트 `test/content/items.test.js` 「炎国短刀」·「有限加速器」. golden: 두 장비를 든 전투(로스터 14·맹약 4·필드 12·
@@ -5459,7 +5459,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   취소보다 먼저 돌므로, 그 그래프의 FilterDamageModifer `_filterModifierCancelled`는 그 전에 취소된 피해만 거른다 — 회피된 타격과 무적·수면 대상을 친 타격은
   센다(이전 주석의 「회피된 것은 아님」은 이 차례를 몰랐던 것). ① `hit`에 `calc`(무적·수면 대상에도): 「动能单手弩」(`act3autochess_equip_acarm150` ON_CALCULATE_DAMAGE
   Dice — 굴림), 「天马之耀」(`…acarm156`)·페가수스의 랜스(`…acarm117`) 참 추가 피해(ON_OUTPUT_DAMAGE, 무적·수면 대상이면 그 피해도 취소), 제한 가속기
-  (`act1vautochess_acarm037_buff` ON_OUTPUT_MODIFIER — 아래 「炎国短刀·有限加速器」의 [추정] 풀림), 잠자는 후예(`act1vautochess_acarm025_buff` 회복), 약점 피해
+  (`act1vautochess_acarm037_buff` ON_OUTPUT_MODIFIER — 위 「炎国短刀·有限加速器」의 추정이 풀림), 잠자는 후예(`act1vautochess_acarm025_buff` 회복), 약점 피해
   (`common_weak_damage_buff` ON_CALCULATE_DAMAGE `ModifyDamageType`: 듀얼 모드 기계팔 `chess_item_5_03_e`, 주둔 `act1autochess_gar_eff_chaos`, 밴드 `act1autochess_band19_buff` —
   취소된 타격의 피해 종류), `acsgnt` 설산 형태(覆雪坐定)의 FrozenBreak(`acsgnt[frozen-break]` ON_CALCULATE_DAMAGE — 빙결 해제는 `'voidHit'`에서도). ② `'damaged'`와 함께
   `'voidHit'`: 기습 수류탄(`act1autochess_acarm064_buff[core]`)·최루가스(`act1autochess_acarm058_buff`)·전율의 빅토리아 해머(`act1autochess_acarm045_buff`)·쉐라그 만년빙
@@ -5467,7 +5467,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   패밀리 배지(`act2autochess_equip_acarm122_global_buff[end]`·`[ex]`, 거름 있음 — 무적·수면 대상이면 `[ex]` 피해가 취소되어 그 뒤는 없음), 카시미어 6 `[ex]`·
   시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 무적·수면 대상이면 굴림만, 공포·이펙트 없음), 아케인 취약(`act2autochess_bond_eff_arcane`), 주둔 마터호른
   `…firstdamgecold`·미즈키 `…attackslow`(ON_OUTPUT_DAMAGE). 받는 쪽 ON_TAKE_DAMAGE에 거름이 없는 위장복(`…acarm055`)·Misery 「消解空间」(`act3autochess_band22_buff`)도
-  회피·무적·수면으로 취소된 타격에 돈다. 거름 있는 그래프는 `why`가 'invulnerable'·'dodge'일 때만 돈다 [추정: 처리기 취소·限伤을 클라가 어디서 하는지는 안 읽음]
+  회피·무적·수면으로 취소된 타격에 돈다. 거름 있는 그래프는 `why`가 'invulnerable'·'dodge'일 때만 돈다 [추정·미조사: 처리기 취소·限伤을 클라가 어디서 하는지는 안 읽음]
   (`outputOnVoid`). 그대로 둔 것: 피해 배율만 바꾸는 것, `_filterModifierCancelled`가 있는 ON_AFTER_OUTPUT_DAMAGE·ON_TAKE_DAMAGE(「伊比利亚骨刺刀」 `…acarm133`,
   해구 실험체 `…acarm078`, 규정 아케인·이베리아·카시미어·시라쿠사·옌 6), 실제 깎인 HP를 보는 것(`…acarm132` `FilterModifierByRealDelta`, 坚守·乌萨斯 몫).
 - 받는 쪽 계산(2026-12-14 공식 클라에서 확인): `BattleFormula.CalculateDamage(target, source, triggerTargetEvent, triggerSourceEvent, …)`는 출처
