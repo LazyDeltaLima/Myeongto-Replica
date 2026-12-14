@@ -9,7 +9,7 @@
 // - S2 十字悬挂 (mode S2, no ethan_s_1): ATK +atk.
 // - AMB-X (the module's hidden talent): enemies in her range move at ×(1 + move_speed), one slow per 伊桑 (PRTS "多个伏击客X模组之间的减速效果可叠加"), as 水月's.
 
-import { num, talentBb, moduleBb, skillRec } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, onDamagedOrVoid } from '../shared/tier1.js';
 import { AURA, enemiesOnRange, whileDeployed, pulse } from '../shared/tier4.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 
@@ -32,7 +32,9 @@ export default {
         [S2]: { kind: 'duration', mods: { atkPct: num(b2.atk) } },
       },
       talents: [{ install(battle, unit) {
-        battle.on('damaged', (c) => {
+        // the bind (ethan_t_1, `_additiveActiveBuffs`) and S1's poison (ethan_s_1, `_activeBuffs`) go on before the damage:
+        // on a cancelled hit too
+        onDamagedOrVoid(battle, unit, (c) => {
           const e = c.target;
           if (c.source !== unit || !c.dmg?.isAttack || e?.side !== 'enemy' || !e.alive) return;
           if (unit.skill?.id === S1 && dps > 0 && dur > 0) {
@@ -45,7 +47,7 @@ export default {
           }
           const p = prob * (unit.skill?.id === S2 && unit.skill.active ? scale : 1);
           if (bind > 0 && battle.rng.chance(p)) battle.applyStatus(e, 'bind', { duration: bind, source: unit, fxTag: BIND });
-        }, { owner: unit });
+        });
       } }],
       install(battle, unit) {
         const ms = num(mb.move_speed);

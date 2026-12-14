@@ -1,11 +1,11 @@
 // server/sim/content/kits/ops/op-bubble.js — 泡泡 (char_381_bubble) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, traitBb, byEnemyAttack, onDamagedOn, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, traitBb, byEnemyAttack, onDamagedOrVoid, toggleBuff } from '../shared/tier1.js';
 import { onDefaultSkill } from '../shared/tier2.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
-/** @import { DamagedEv, HitEv } from '../../support/index.js' */
+/** @import { DamagedEv } from '../../support/index.js' */
 
 /** @type {KitFns} */
 export default {
@@ -40,8 +40,7 @@ export default {
             battle.hitFx(unit, 'bubble_t_1[atk_down]', unit, num(t.duration, 5), true); // its effect on the attacker (render: the 'dmg' 9th field)
           }
         };
-        onDamagedOn(battle, unit, struck);
-        battle.on('voidHit', (/** @type {HitEv} */ ctx) => { if (ctx.target === unit) struck({ ...ctx, amount: 0, type: ctx.dmg.type }); }, { owner: unit });
+        onDamagedOrVoid(battle, unit, (ctx) => { if (ctx.target === unit) struck(ctx); });
         if (num(tb.def)) toggleBuff(battle, unit, 'bubble:guard', () => unit.blocking.length > 0, { defPct: num(tb.def) });
       } }],
     };

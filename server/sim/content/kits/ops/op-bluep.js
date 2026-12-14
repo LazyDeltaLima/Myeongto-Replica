@@ -11,7 +11,7 @@
 // - S2 毒液散射: ATK +atk, mode S2, whose Trigger `_maxNum` is 3. Its `attack@times` is 1: MultiRangedAttack.DoSetData takes times − 1 more rounds, so none.
 // - MAR-Y: attack_speed while a ground enemy stands in her range (the module's talent, 10; PRTS module text).
 
-import { num, talentBb, moduleBb, skillRec, up, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, up, toggleBuff, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 
 const S1 = 'skchr_bluep_1';
@@ -35,7 +35,8 @@ export default {
       talents: [{ install(battle, unit) {
         const dmg = num(t0.poison_damage), dur = num(t0.duration);
         if (!(dmg > 0 && dur > 0)) return;
-        battle.on('damaged', (c) => {
+        // bluep_t_1 is her attacks' `_additiveActiveBuffs`: on before the damage, so on a cancelled hit too
+        onDamagedOrVoid(battle, unit, (c) => {
           if (c.source !== unit || !c.dmg?.isAttack || c.target?.side !== 'enemy') return;
           const amount = dmg * (c.dmg.isSkill && unit.skill?.id === S1 ? scale1 : 1);
           battle.addBuff(c.target, {
@@ -44,7 +45,7 @@ export default {
               b.dealDamage(unit, x, { amount, type: 'arts', sourceless: true, showSource: true, ignoreSelect: true, tags: ['talent', 'dot', 'periodic'] });
             },
           });
-        }, { owner: unit });
+        });
       } }],
       install(battle, unit) {
         if (aspd > 0) {

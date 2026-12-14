@@ -19,7 +19,7 @@ const NEST = 'enemy_1234_dsubrl';
  * never attacks); `cast` = the unit whose skill is cast at once. Returns the harness after `seconds`.
  */
 function nestFight(units, { cast = null, nestAt = [10, 5], seconds = 8 } = {}) {
-  const h = makeBattle({ seed: 7, autoFinish: false, timeLimit: 60, captureNoisy: true, hooks: ['damaged', 'attack'], units });
+  const h = makeBattle({ seed: 7, autoFinish: false, timeLimit: 60, captureNoisy: true, hooks: ['damaged', 'attack', 'voidHit'], units });
   h.step();
   const nest = h.spawn(NEST, { pos: nestAt, mods: { speedMul: 0 } });
   if (cast) { const u = h.unit(cast); u.skill.gainSp(999, 'test'); if (!u.skill.active) assert.ok(u.skill.activate('test'), `${cast}: cast`); }
@@ -31,6 +31,9 @@ const fromTo = (h, src, tgt, pred) => h.hooksOf('damaged').filter((c) => c.sourc
 const tagged = (tag) => (c) => (c.dmg?.tags || []).includes(tag);
 /** The pulses `u` took (the 巢涌者's arts instances; its 神经损伤 rider is an element 损伤, no counter's business). */
 const pulsesOn = (h, nest, u) => fromTo(h, nest, u, (c) => c.type === 'arts').length;
+/** …and the ones `u` cancelled (星熊's 战术装甲): inverse_damage answers a cancelled hit too (docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」). */
+const pulsesAt = (h, nest, u) => pulsesOn(h, nest, u)
+  + h.hooksOf('voidHit').filter((c) => c.source === nest && c.target === u && c.dmg?.type === 'arts').length;
 
 test('the 巢涌者 never attacks — its pulse is the only damage it deals (the operators take it)', () => {
   const { h, nest } = nestFight([{ chessId: 'chess_char_4_17_a', row: 10, col: 4, skillIndex: 1 }]);
@@ -53,7 +56,7 @@ test('菲莱 S2 冥河诅咒: the pulse sets off her blast (every 2 s at most) �
 
 test('星熊 S2 荆棘, 泡泡 “挨打” (+ 尖刺盾), 余 S1, 玛恩纳 无动于衷: each answers the pulse', () => {
   const each = (label, f, unitId, pred) => {
-    const u = f.h.unit(unitId), n = pulsesOn(f.h, f.nest, u);
+    const u = f.h.unit(unitId), n = pulsesAt(f.h, f.nest, u);
     assert.ok(n >= 4, `${label}: ${n} pulses`);
     assert.equal(fromTo(f.h, u, f.nest, pred).length, n, `${label}: one answer per pulse`);
   };

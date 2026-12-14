@@ -192,6 +192,27 @@ export function onHitOn(battle, unit, fn, priority = 0) {
 export function onDamagedOn(battle, unit, fn, priority = 0) {
   return battle.on('damaged', (/** @type {DamagedEv} */ ctx) => { if (ctx.target === unit) fn(ctx); }, { owner: unit, priority });
 }
+/**
+ * 'damaged' handler that also runs for a hit its target cancelled ('voidHit': 无敌 / 沉睡, a dodge, a handler's cancel,
+ * 限伤 — damage.js voided), for what the official client runs whatever the target does with the hit: the source's
+ * ON_CALCULATE_DAMAGE / ON_OUTPUT_MODIFIER / ON_OUTPUT_DAMAGE (`Entity.ApplyModifier` runs them before the target's
+ * `OnTakeDamage` cancels), a buff the attack puts on before its damage (`_activeBuffs`, `_additiveActiveBuffs`), a target's
+ * ON_TAKE_DAMAGE graph without a FilterDamageModifer (`Entity.OnTakeDamage` runs every buff's after the cancel) — not one
+ * that filters cancelled modifiers out (a FilterDamageModifer's or an InverseDamage's `_filterModifierCancelled`,
+ * IfModifierTarget), reads the damage value, or is ON_APPLIED_MODIFIER / ON_BEFORE_TARGET_APPLY_MODIFIER
+ * (only for a modifier left uncancelled) — rules/sim.md 「무적·수면 대상에게 간 피해의 계산」. A 'voidHit' comes as a
+ * `damaged` ctx of `amount` 0 with its `why`. `invulnerable: false` skips the 无敌 / 沉睡 one: a graph whose own damage that
+ * cancel takes too, with nothing before it that stays.
+ * @param {Battle} battle @param {unknown} owner @param {(ctx: DamagedEv & { why?: string }) => void} fn
+ * @param {{ priority?: number, invulnerable?: boolean }} [opts]
+ */
+export function onDamagedOrVoid(battle, owner, fn, opts = {}) {
+  const priority = opts.priority ?? 0, skipInv = opts.invulnerable === false;
+  battle.on('damaged', fn, { owner, priority });
+  battle.on('voidHit', (/** @type {HitEv & { why: string }} */ ctx) => {
+    if (!(skipInv && ctx.why === 'invulnerable')) fn({ ...ctx, amount: 0, type: ctx.dmg.type });
+  }, { owner, priority });
+}
 
 /**
  * 庇护 (gamedata_const ba.protect "受到的物理和法术伤害降低相应比例（同名效果取最高）"; PRTS 术语释义 庇护): ONE effect per unit

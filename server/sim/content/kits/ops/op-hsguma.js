@@ -2,7 +2,7 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { AURA, num, tbb, whileDeployed, pulse, toggleBuff, isSel, alt, channel, withDefaults } from '../shared/tier4.js';
-import { byEnemyAttack } from '../shared/tier1.js';
+import { byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -58,13 +58,14 @@ export default withDefaults({
         const bd = num(tb.def, 0); // module PRO-X: 阻挡敌人时防御力+20%
         if (bd) whileDeployed(battle, unit, 0.1, () => toggleBuff(battle, unit, 'hsguma:module', unit.blocking.length > 0, { defPct: bd }));
         if (!S2) return;
-        battle.on('damaged', (c) => {
+        // 荆棘 = the official inverse_damage (ON_TAKE_DAMAGE InverseDamage, no FilterDamageModifer): every enemy damage
+        // instance, not its attacks only (tier1 byEnemyAttack) — one she cancels (her 25 % block, 无敌 / 沉睡) too
+        onDamagedOrVoid(battle, unit, (c) => {
           const src = /** @type {Unit} */ (c.source); // byEnemyAttack below: an enemy's damage
-          // 荆棘 = the official inverse_damage: every enemy damage instance, not its attacks only (tier1 byEnemyAttack)
           if (c.target !== unit || !unit.alive || !byEnemyAttack(c) || !src.alive) return;
           battle.dealDamage(unit, src, { amount: unit.s.atk * num(bb.atk_scale, 0.65), type: 'phys', canDodge: false, isSkill: true, tags: ['counter'] });
           battle.fx('thorns', { x: unit.x, y: unit.y, id: unit.id });
-        }, { owner: unit });
+        });
       },
     };
   },

@@ -896,7 +896,9 @@ test('星熊 S2 (passive): DEF +13 % and 65 % ATK thorns; 战术装甲 negates ~
   const swings = noisy(h, 'attack').filter((c) => c.attacker === e).length;
   const landed = noisy(h, 'damaged').filter((c) => c.source === e && c.target === u).length;
   const thorns = dmgBy(h, u, (c) => c.dmg?.tags?.includes('counter'));
-  assert.equal(thorns.length, landed, 'one thorn per landed attack');
+  // inverse_damage's InverseDamage has `_filterModifierCancelled` false: a hit her 战术装甲 negates is answered too
+  // (docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
+  assert.equal(thorns.length, swings, 'one thorn per attack, a negated one included');
   approx(thorns[0].amount, u.s.atk * bb.atk_scale, 1e-6);
   const blockRate = 1 - landed / swings;
   assert.ok(Math.abs(blockRate - t0.prob) < 0.08, `block rate ${blockRate}`);

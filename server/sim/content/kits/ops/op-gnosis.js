@@ -6,7 +6,7 @@ import {
   AURA, AURA_DUR, num, tbb, hasPower, enemiesOnRange, targetsInRange, whileDeployed, toggleBuff, skillActive, isSel,
   alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
-import { chargeStageKey } from '../shared/tier1.js';
+import { chargeStageKey, onDamagedOrVoid } from '../shared/tier1.js';
 import { effectiveProfile, performAttack } from '../../../ai.js';
 import { linkShot } from '../../../linkcast.js';
 import { stopSteps } from '../../../projectiles.js';
@@ -142,9 +142,10 @@ export default withDefaults({
       },
       talents: [
         { install(battle, unit) { // 坚冰: attacks chill 1 s; cold enemies in range fragile 25 %, frozen 50 %
-          battle.on('damaged', (c) => {
+          // (c2e_cold is his attacks' `_additiveActiveBuffs`: on before the damage, so on a cancelled hit too)
+          onDamagedOrVoid(battle, unit, (c) => {
             if (c.source === unit && c.dmg?.isAttack && !c.dmg.isSplash && c.target.side === 'enemy' && c.target.alive) battle.applyStatus(c.target, 'cold', { duration: num(t0.cold, 1), source: unit });
-          }, { owner: unit });
+          });
           whileDeployed(battle, unit, 0.1, () => {
             for (const e of enemiesOnRange(battle, unit)) {
               const f = e.s.flags;

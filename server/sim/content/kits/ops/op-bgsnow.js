@@ -55,7 +55,7 @@
 //   her bgsnow_s_3[atk_up] ON_BUFF_FINISH finishes subbow_s_3[switch_mode] on her tokens (FinishTokenBuffsById).
 //   Confirmed in the official client.
 
-import { num, up, traitBb, skillRec, batMod } from '../shared/tier1.js';
+import { num, up, traitBb, skillRec, batMod, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyKeys, bodyInRange } from '../../../body.js';
 import { toLocal } from '../../../dir.js';
@@ -166,10 +166,11 @@ function typewriterKit(t, owner, chess) {
     talents: [{ install(battle, unit) { // 弱点速记: every damage of its attacks cuts the target's DEF (near her: more)
       const dur = num(wb.duration, 4);
       if (!(cut1 > 0) || !(dur > 0)) return;
-      battle.on('damaged', (ctx) => {
+      // bgsnow_subbow_token[debuff] is its ON_CALCULATE_DAMAGE: before the target can cancel the hit, so on a cancelled one too
+      onDamagedOrVoid(battle, unit, (ctx) => {
         if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy' || !hasHp(ctx.target) || ctx.dmg?.type === 'element') return;
         battle.applyStatus(ctx.target, 'defDown', { duration: dur, value: near() ? cut2 : cut1, source: unit });
-      }, { owner: unit });
+      });
     } }],
     install(battle, unit) {
       if (sk?.id === TS1) installIamb(battle, unit, num(tb.prob), num(tb.atk_scale, 1), skillOn);

@@ -62,7 +62,7 @@
 //   data does not mark it placeable (tools/build-data.mjs summonRecord, 0.2.0 WE2 — until then the prep handed a piece out
 //   with S3 and this kit used it as the marker) and the skill summons it each time.
 
-import { num, talentBb, skillRec, batMod, up, installAura, toggleBuff, thrownShot } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, installAura, toggleBuff, thrownShot, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
@@ -463,8 +463,9 @@ export default {
             const s = target.weight <= mass ? hi : lo;
             if (s > 0) battle.dealDamage(unit, target, { amount: unit.s.atk * s, type: 'arts', tags: ['talent', TAG_EXTRA, 'addition'] });
           };
-          battle.on('damaged', (ctx) => { if (ctx.source === unit && ctx.type !== 'element') extra(ctx.target, ctx.dmg); }, { owner: unit });
-          battle.on('dodge', (ctx) => { if (ctx.source === unit) extra(ctx.target, ctx.dmg); }, { owner: unit });
+          // ON_OUTPUT_MODIFIER runs before the target's cancel (Entity.ApplyModifier): a dodged, blocked or 限伤 hit deals it
+          // too; on a 无敌 / 沉睡 target its own damage is cancelled as well, with nothing after it
+          onDamagedOrVoid(battle, unit, (ctx) => { if (ctx.source === unit && ctx.type !== 'element') extra(ctx.target, ctx.dmg); }, { invulnerable: false });
           // 失重 (同名效果不可叠加) on every selectable enemy of her range while she is airborne
           const myKey = `aglna2:weightless:${unit.id}`;
           battle.on('tick', () => {

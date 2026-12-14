@@ -63,7 +63,7 @@
 //   "技能结束时重置自身的“国度”状态回等同于自身的攻击范围": the
 //   spread tiles go at its end (after 此身为界 cached them when he leaves).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, byEnemyAttack } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
 import { bodyInKeys } from '../../../body.js';
 import { TICK, COLS } from '../../../constants.js';
@@ -395,17 +395,17 @@ export default {
           }, { owner: unit, priority: NO_DODGE_PRIORITY });
         }
         if (picked === S3) {
-          // the injury observer of his S3 buff: an enemy damage instance its holder takes — a dodged one too ('dodge') —
-          // from a ground, visible enemy spreads his field towards it
+          // the injury observer of his S3 buff: an enemy damage instance its holder takes from a ground, visible enemy spreads
+          // his field towards it — dminon_s_3[spread] is ON_TAKE_DAMAGE with no FilterDamageModifer, so a hit the holder
+          // cancels (a dodge, 无敌 / 沉睡, 限伤) too ('voidHit')
           /** @param {DamagedEv} ctx */
           const observe = (ctx) => {
             const t = ctx.target, src = /** @type {Unit} */ (ctx.source);
-            if (!t || !t.findBuff(guardKey(unit)) || !byEnemyAttack({ ...ctx, type: ctx.type ?? ctx.dmg?.type })) return;
+            if (!t || !t.findBuff(guardKey(unit)) || !byEnemyAttack(ctx)) return;
             if (!src.alive || src.hidden || src.isFlying) return;
             spread(battle, unit, src, cd, aoe);
           };
-          battle.on('damaged', observe, { owner: unit });
-          battle.on('dodge', observe, { owner: unit });
+          onDamagedOrVoid(battle, unit, observe);
           // 同时攻击“国度”上的所有敌人: the ground enemies on another 国度's field join his attack
           battle.on('beforeAttack', (ctx) => {
             if (ctx.attacker !== unit || !up(unit) || !skillOn(unit, S3)) return;

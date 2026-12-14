@@ -67,7 +67,7 @@
 //   his located tile; 无敌, untargetable, 孤立, no attack, blocks nothing (blockCnt 0) — PRTS 牵绊 备注.
 // Melee, ground-only (data canHitFly false: no anti-air); ground enemies target him normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once, onDamagedOrVoid } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { isElite } from '../shared/tier6.js';
 import { FATAL_PRIO } from '../../../constants.js';
@@ -430,11 +430,12 @@ export default {
           st.lastHit = c.target;
           st.lastHitAt = battle.time;
         }, { owner: unit, calc: true }); // demetr_s3[target_timer] ON_OUTPUT_DAMAGE: before the target can cancel the hit
-        // S3: 1 s without output damage re-targets him (the timer restarts with each damage instance he deals)
-        battle.on('damaged', (c) => {
+        // S3: 1 s without output damage re-targets him (the timer restarts with each damage instance he deals: its
+        // ON_OUTPUT_DAMAGE, before the target can cancel the hit — a cancelled one too)
+        onDamagedOrVoid(battle, unit, (c) => {
           const st = unit.mem.demetrS3;
           if (st && c.source === unit && c.target && c.target.side === 'enemy') st.next = battle.time + idle;
-        }, { owner: unit });
+        });
         battle.on('death', (c) => {
           const st = unit.mem.demetrS3;
           if (!st || c.reason !== 'killed' || c.unit !== st.lastHit || !isElite(c.unit) || battle.time - st.lastHitAt > listen + 1e-9) return;

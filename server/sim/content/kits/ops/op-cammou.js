@@ -15,7 +15,7 @@
 //   hit with the trait's ramp (CammouTrait.SetFunnelAtkScale: a new target starts over). Her statuses do not stop it (PRTS 备注): the skill's tick runs it.
 
 import { canTargetEnemy } from '../../../targeting.js';
-import { num, talentBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
 import { funnelFirstTarget, releasesOnOwn, droneOut, droneWaits, droneTurn } from '../shared/funnel.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -93,12 +93,13 @@ export default {
       },
       talents: [{ install(battle, unit) {
         if (aspd) battle.addBuff(unit, { key: 'cammou_t_1', mods: { aspd }, persist: true, allowDead: true, tags: ['talent'] });
-        // S2: her own attack's stun roll (the drone's rolls in the skill's tick)
-        battle.on('damaged', (ctx) => {
+        // S2: her own attack's stun roll (the drone's rolls in the skill's tick) — cammou_s_2 is the attack's `_activeBuffs`
+        // (Dice → stun), on before the damage: on a cancelled hit too
+        onDamagedOrVoid(battle, unit, (ctx) => {
           if (!unit.mem.cammouDrone || ctx.source !== unit || !up(unit) || !ctx.dmg?.isAttack) return;
           if (ctx.dmg.tags?.includes(DRONE_TAG)) return;
           roll(battle, unit, ctx.target);
-        }, { owner: unit });
+        });
       } }],
     };
   },

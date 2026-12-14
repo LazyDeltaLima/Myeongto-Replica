@@ -6,10 +6,12 @@ import { professionTakes, trigAllyFirst, PROF_OPERATORS_TOKENS } from '../../../
 import {
   RING1, num, on, talent, talentRec, traitBb, skillGrid, mods, lazySkills, instantKind, crowdAspd,
 } from '../shared/tier5.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+/** @import { DamagedEv } from '../../support/index.js' */
 
 /** 隐德来希 S3 "每次攻击对心烛至少造成35%攻击力的伤害". */
 const CANDLE_MIN_ATK = 0.35;
@@ -130,14 +132,25 @@ export default {
           const steal = num(t0['attack@steal_hp']), cap = num(t0['attack@steal_hp_max']);
           const dot = num(t0.magic_value), dotDur = num(t0.dot_duration, 5), iv = num(t0.interval, 1);
           battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.stolen = 0; }, { owner: unit });
-          battle.on('damaged', (c) => {
-            if (c.source !== unit || !c.dmg?.isAttack || c.type === 'element') return;
+          /** @param {DamagedEv} c @returns {Unit | null} the enemy her attack struck */
+          const struck = (c) => {
+            if (c.source !== unit || !c.dmg?.isAttack || c.type === 'element') return null;
             const e = c.target;
-            if (e.side !== 'enemy' || !e.alive || e.mem?.candleOwner || !on(unit)) return;
-            if (dot > 0) {
-              battle.addBuff(e, { key: `etlchi:dot:${unit.id}`, duration: dotDur, interval: iv, refresh: 'extend',
+            return e.side !== 'enemy' || !e.alive || e.mem?.candleOwner || !on(unit) ? null : e;
+          };
+          // the dot (etlchi_t_1[magic_dot], ON_OUTPUT_MODIFIER) comes before the target can cancel the hit: on a cancelled
+          // one too; the steal (etlchi_t_1[steal], ON_BEFORE_TARGET_APPLY_MODIFIER) only on a hit left uncancelled
+          // (Entity.ApplyModifier runs that event after the target's OnTakeDamage, when the modifier is not cancelled)
+          if (dot > 0) {
+            onDamagedOrVoid(battle, unit, (c) => {
+              const e = struck(c);
+              if (e) battle.addBuff(e, { key: `etlchi:dot:${unit.id}`, duration: dotDur, interval: iv, refresh: 'extend',
                 onTick: ({ unit: x }) => battle.dealDamage(unit, x, { amount: dot, type: 'arts', tags: ['talent', 'dot'] }) });
-            }
+            });
+          }
+          battle.on('damaged', (c) => {
+            const e = struck(c);
+            if (!e) return;
             const stolen = num(unit.mem.stolen);
             // (a boss sharing the match HP pool keeps its max HP: the pool is owned by the match)
             const n = Math.min(steal, cap - stolen, Math.floor(e.s.maxHp - 1)); // never below 1 max HP

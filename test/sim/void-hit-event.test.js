@@ -331,3 +331,32 @@ test('a cancelled hit still runs what comes before the cancel: 泡泡 T1 / S2, �
   assert.equal(evs(h, 'dmg', w.id).length + evs(h, 'voidHit', w.id).filter((x) => x[3] === 'arts').length, 0, '… not on a 无敌 one: cancelled with it');
   checkInvariants(h.b);
 });
+
+test('a cancelled hit still runs what comes before the cancel: 阿斯卡纶 T1\'s 死亡拘审 (ON_OUTPUT_DAMAGE), 霍尔海雅 CCR-Y\'s SP (ON_CALCULATE_DAMAGE)', { skip: !hasGeneratedData() }, () => {
+  const h = makeBattle({ seed: 3, autoFinish: false, timeLimit: 60,
+    defs: { enemies: {
+      enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e6, speed: 0, mass: 0 }),
+      enemy_elite: enemyRec({ key: 'enemy_elite', hp: 1e6, speed: 0, mass: 0, rank: 'ELITE' }),
+    } },
+    units: [
+      { uid: 1, diy: { slot: 5, charId: 'char_4132_ascln', skillIndex: 0, uniEquipId: null }, elite: true, row: 9, col: 3, dir: 'RIGHT' },
+      { uid: 2, diy: { slot: 5, charId: 'char_4027_heyak', skillIndex: 1, uniEquipId: 'uniequip_003_heyak' }, elite: true, row: 11, col: 3, dir: 'RIGHT' },
+    ] });
+  h.step();
+  const ascln = h.unit(1), heyak = h.unit(2);
+  const dread = `ascln:judg:${ascln.id}`;
+  const d = h.spawn('enemy_dummy', { pos: [9, 8] });
+  h.b.addBuff(d, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  h.b.dealDamage(ascln, d, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(d.findBuff(dread), `阿斯卡纶 T1: a dodged attack still judges — ${TAKE_RULE}`);
+  const i = h.spawn('enemy_dummy', { pos: [9, 9] });
+  h.b.addBuff(i, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  h.b.dealDamage(ascln, i, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(i.findBuff(dread), `阿斯卡纶 T1: so does one on a 无敌 enemy — ${TAKE_RULE}`);
+  const el = h.spawn('enemy_elite', { pos: [11, 8] });
+  h.b.addBuff(el, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  const sp = heyak.skill.sp;
+  h.b.dealDamage(heyak, el, { amount: 300, type: 'arts', isAttack: true });
+  assert.ok(heyak.skill.sp > sp, `霍尔海雅 CCR-Y: an attack on a 无敌 elite still gives its SP — ${TAKE_RULE}`);
+  checkInvariants(h.b);
+});

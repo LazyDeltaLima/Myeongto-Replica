@@ -10,7 +10,7 @@
 // - S1 迅捷打击·γ型: ATK +atk, ASPD +attack_speed.
 // - S2 影钉: base attack time ×(1 + base_attack_time) (the buff's MULTIPLIER, PRTS +50%), ATK +atk, every enemy hit is bound attack@frozen_duration s (aosta_s_2[unmovable]).
 
-import { num, talentBb, skillRec } from '../shared/tier1.js';
+import { num, talentBb, skillRec, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
@@ -40,7 +40,8 @@ export default {
       talents: [{ install(battle, unit) {
         const scale = num(t0.atk_scale), dur = num(t0.duration);
         if (!(scale > 0 && dur > 0)) return;
-        battle.on('damaged', (c) => {
+        // aosta_t_1 is his attacks' `_additiveActiveBuffs`: on before the damage, so on a cancelled hit too
+        onDamagedOrVoid(battle, unit, (c) => {
           if (c.source !== unit || !c.dmg?.isAttack || c.target?.side !== 'enemy' || !c.target.alive) return;
           const e = c.target, sk = unit.skill;
           const data = { amount: unit.s.atk * scale * (sk?.active && sk.id === S2 ? num(b2.talent_scale, 1) : 1), from: unit };
@@ -53,7 +54,7 @@ export default {
               b.dealDamage(buff.data.from, x, { amount: buff.data.amount, type: 'arts', ignoreSelect: true, tags: ['talent', 'dot', 'periodic'] });
             },
           });
-        }, { owner: unit });
+        });
       } }],
     };
   },

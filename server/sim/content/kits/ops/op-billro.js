@@ -4,6 +4,7 @@
 import {
   num, tbb, moduleBb, grid, batFlat, enemiesOnRange, whileDeployed, toggleBuff, skillActive, isSel, alt, withDefaults,
 } from '../shared/tier4.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -186,13 +187,14 @@ export default withDefaults({
           }, { owner: unit });
         }
         if (!S2) return;
-        // "每次攻击对目标造成0.3秒停顿" (charged: 束缚): every enemy her attack damages — each one on her range
-        battle.on('damaged', (c) => {
+        // "每次攻击对目标造成0.3秒停顿" (charged: 束缚): every enemy her attack damages — each one on her range. Her S2 attacks'
+        // `_activeBuffs` (sluggish, billro_s_2[enhance][root]): on before the damage, so on a cancelled hit too
+        onDamagedOrVoid(battle, unit, (c) => {
           const e = c.target;
           if (c.source !== unit || !c.dmg || !c.dmg.isAttack || e.side !== 'enemy' || !e.alive || !skillActive(unit)) return;
           if (unit.mem.billroCharged) battle.applyStatus(e, 'bind', { duration: num(bb['attack@root'], 0.3), source: unit });
           else battle.applyStatus(e, 'sluggish', { duration: num(bb['attack@sluggish'], 0.3), source: unit });
-        }, { owner: unit });
+        });
       },
     };
   },

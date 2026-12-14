@@ -27,7 +27,7 @@
 
 import { COLS } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { talentBb, moduleBb, traitBb } from '../shared/tier1.js';
+import { talentBb, moduleBb, traitBb, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitChess, KitDef } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -114,10 +114,12 @@ function ascalon(bb, chess, def) {
     },
     talents: [
       { install(battle, unit) { // 死亡拘审: every damage instance of her attacks
-        battle.on('damaged', (c) => {
-          if (c.source !== unit || !(c.amount > 0) || !c.dmg?.isAttack) return;
+        // ascln_t_1 is ON_OUTPUT_DAMAGE (FilterDamageModifer NORMAL → its debuff): it runs before the target takes the hit
+        // (Entity.ApplyModifier), so whatever the damage comes to — shields, a dodge, 无敌 / 沉睡
+        onDamagedOrVoid(battle, unit, (c) => {
+          if (c.source !== unit || !c.dmg?.isAttack) return;
           judge(battle, unit, c.target);
-        }, { owner: unit });
+        });
         const heal = num(t0.hp_ratio); // AMB-Y stage 2+ (0.05 / 0.1)
         battle.on('death', ({ unit: u, reason }) => {
           if (u === unit) { // her stacks end with her

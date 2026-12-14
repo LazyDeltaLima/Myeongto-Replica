@@ -5484,8 +5484,27 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   S2 반격(`bubble_s_2`)은 그녀가 회피·무적·수면으로 취소한 타격에도 난다(`op-bubble.js`). 반대로 스카디 더 커럽팅 하트 S1(`skadi2_s_1[protect]`)의
   `DamageSplit`은 취소된 수정자면 거짓이라, 그녀 몫이 그녀에게서 취소되면(무적·수면) 그 뒤 `DamageScale`이 안 돌아 아군이 다 받는다(`op-skadi2.js`).
   `hit` 훅이 아니라 `'damaged'`·`'voidHit'` 훅에서 같은 처리기를 돌린다(`'voidHit'`은 `voided` — 무적·수면·처리기 취소·회피·限伤).
+- 취소된 수정자에서 안 도는 것(2026-12-14 공식 클라에서 확인): `Entity.ApplyModifier`는 대상 `_OnApplyingModifier` 뒤 수정자가 취소되지 않았을 때만
+  출처 `OnBeforeTargetApplyModifier`(ON_BEFORE_TARGET_APPLY_MODIFIER) → 게임 모드 검사 → `DoApplyModifier` → 대상 `OnAppliedModifier`(ON_APPLIED_MODIFIER)를
+  부른다. 그래서 이 둘에 단 그래프는 회피·무적·수면·처리기 취소된 타격에 안 돈다.
+- 키트 `'damaged'` 처리기 ①(이름 a~h, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). 같은 처리기를 `'voidHit'`에도 거는 공용 도우미는
+  `kits/shared/tier1.js onDamagedOrVoid`(`'voidHit'`은 `amount` 0·`why`를 단 `damaged` 꼴로, `invulnerable: false`면 무적·수면 것은 건너뜀). ① `'voidHit'`에도:
+  아오스타(`char_346_aosta`) 재능 출혈(`aosta_t_1` `_additiveActiveBuffs`), 아스카론(`char_4132_ascln`) 재능 1 死亡拘审(`ascln_t_1` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0` 검사도 뺌),
+  파죰카(`char_4055_bgsnow`) 「타자기」의 방어력 감소(`bgsnow_subbow_token[debuff]` ON_CALCULATE_DAMAGE), 카넬리안(`char_426_billro`) S2 정지·속박(`_activeBuffs`), 블루포이즌(`char_129_bluep`) 재능 중독(`bluep_t_1`
+  `_additiveActiveBuffs`), 클릭(`char_328_cammou`) S2 기절(`cammou_s_2` `_activeBuffs`), 벨로네(`char_4037_demetr`) S3 대상 타이머(`demetr_s3[target_timer]` ON_OUTPUT_DAMAGE), 테리토리야(`char_4246_dminon`) S3 확산(`dminon_s_3[spread]`
+  ON_TAKE_DAMAGE 거름 없음 — 전의 `'dodge'`만이 아니라 무적·수면·처리기 취소·限伤도), 에단(`char_355_ethan`) 재능 속박·S1 중독(`_additiveActiveBuffs`·`_activeBuffs`), 엔텔레키아(`char_4010_etlchi`)
+  재능 1 법술 지속 피해(`etlchi_t_1[magic_dot]` ON_OUTPUT_MODIFIER — 최대 HP 훔치기 `[steal]`은 ON_BEFORE_TARGET_APPLY_MODIFIER라 그대로 `'damaged'`만),
+  파투스(`char_430_fartth`) 모듈 SP(`fartth_e_trait[SP]` ON_AFTER_OUTPUT_DAMAGE 거름 없음), 노시스(`char_206_gnosis`) 재능 한기(`c2e_cold` `_additiveActiveBuffs`), 그레이 더 라이트닝베어러
+  (`char_1027_greyy2`) 재능 정지(`greey2_t_1` `_activeBuffs`), 호시구마(`char_136_hsguma`) S2 반격(`inverse_damage` ON_TAKE_DAMAGE — 그 `InverseDamage` 노드의 `_filterModifierCancelled`가
+  거짓이라(`Nodes.InverseDamage.Execute`는 그 값이 참일 때만 취소된 수정자를 거름) 재능 「전술 장갑」 막기·무적·수면으로 취소된 타격에도).
+  무적·수면 것은 빼고(그 피해도 취소, 뒤에 남는 것 없음): 안젤리나 더 멜로우 위시(`char_1015_aglna2`) 재능 1 추가 피해(`aglna2_t_1[self]` ON_OUTPUT_MODIFIER — 전의 `'dodge'` 대신),
+  프로스트리프(`char_193_frostl`) LOR-X 추가 피해(`frostl_e_002_tr` ON_CALCULATE_DAMAGE). ② `hit`의 `calc`로 옮김(ON_CALCULATE_DAMAGE): 아미야(의료, `char_1037_amiya3`) S1 치료(`amiya3_s_1`), 오올헤약
+  (`char_4027_heyak`) CCR-Y SP(`heyak_e_003[sp]` = `v035_common_addsp`). 그대로 둔 것: `_filterModifierCancelled`가 있는 올가 S2(`alga_2[try_add]`), 피해 값을 보는 Miss.Christine S1·에벤홀츠
+  MSC-Δ·엔텔레키아 촛불·가비알 디 인빈서블 S3, HP를 보는 엔텔레키아 재능 2, ON_APPLIED_MODIFIER인 첸 더 던스트릭 재능 2·하루카 재능 1, 처치를 보는 W(`char_113_cqbw`) SP, 거름 없는 ON_TAKE_DAMAGE이지만
+  `IfModifierTarget`이 취소된 수정자를 거르는 W ART-Y 공격력 누적 해제(`cqbw_e_003_t` — src rules/diy.md 「선발 추가 W·오올헤약·클로저」),
+  파투스 재능 1(엔진 능력 `ToggleablePassiveBuffAbility`가 다치는 것을 어떻게 보는지 안 읽음 [추정·미조사]).
 - 재발 방지: `test/content/items.test.js` 「… on a hit its target cancels」, `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「a 无敌 target still gets what the source's ON_CALCULATE_DAMAGE puts on」·「结城理 … on a 无敌 enemy」·
-  「a cancelled hit still runs what comes before the cancel」.
+  「a cancelled hit still runs what comes before the cancel」(두 개: 泡泡·棘刺·酒神, 阿斯卡纶·霍尔海雅).
 
 ## 배치 뒤 지속 패시브의 창 (2026-12-14)
 

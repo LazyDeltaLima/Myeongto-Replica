@@ -218,11 +218,13 @@ export default {
         if (pen > 0) statBuff(battle, unit, 'trait:heyak:resIgnore', { resIgnoreFlat: pen });
         const sp = num(tb.sp);
         if (sp > 0) {
-          battle.on('damaged', (ctx) => {
+          // heyak_e_003[sp] is v035_common_addsp, ON_CALCULATE_DAMAGE: before the target can cancel the hit, so a dodged one
+          // or one on a 无敌 / 沉睡 elite gives it too (`calc`)
+          onHitBy(battle, unit, (ctx) => {
             const d = ctx.dmg;
-            if (ctx.source !== unit || !d || !d.isAttack || d.isSplash || tagged(d, AWAY_TAG) || !isEliteEnemy(ctx.target)) return;
+            if (!d || !d.isAttack || d.isSplash || tagged(d, AWAY_TAG) || !isEliteEnemy(ctx.target)) return;
             giveSp(unit, sp, 'trait');
-          }, { owner: unit });
+          }, 0, true);
         }
         const sid = unit.skill?.id;
         if (sid === S1) {

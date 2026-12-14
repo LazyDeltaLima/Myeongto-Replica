@@ -10,7 +10,7 @@
 // - S2 凝冰枪刃 (`_switchToState` 1): ASPD +attack_speed; each hit (both her melee and ranged attacks, `_targetFamilyMask` 3): move speed ×(1 + move_speed) for `debuff` s (frostl_s_2[slow]) and
 //   with chance prob 束缚 for `debuff` s (frostl_s_2[frozen] abnormal UNMOVABLE). Her attacks keep the trait's ×0.8 (mode S2's `_defaultValue`).
 
-import { num, talentBb, talentGrid, traitBb, skillRec } from '../shared/tier1.js';
+import { num, talentBb, talentGrid, traitBb, skillRec, onDamagedOrVoid } from '../shared/tier1.js';
 import { batFlat } from '../shared/tier4.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -60,10 +60,12 @@ export default {
         if (grid) unit.rangeGrid = grid;
         const m = num(tb.atk_scale_m);
         if (m > 0) {
-          battle.on('damaged', (c) => {
+          // frostl_e_002_tr is ON_CALCULATE_DAMAGE (DamageViaAttr): before the target can cancel the hit, so a dodged or
+          // blocked one deals it too; on a 无敌 / 沉睡 target the addition is cancelled as well
+          onDamagedOrVoid(battle, unit, (c) => {
             if (c.source !== unit || !c.dmg?.isAttack || !c.target?.alive || c.target.side !== 'enemy') return;
             battle.dealDamage(unit, c.target, { amount: unit.s.atk * m, type: 'arts', tags: ['module', 'addition'] });
-          }, { owner: unit });
+          }, { invulnerable: false });
         }
       } }],
     };

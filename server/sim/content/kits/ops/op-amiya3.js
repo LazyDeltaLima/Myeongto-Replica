@@ -21,7 +21,7 @@
 //   max_stack_cnt (amiya3_s_2[atk], until the skill ends: amiya3_s_2[passive] ON_SKILL_FINISH); then mode S2 for the rest of the skill:
 //   her attacks deal true damage (`_damageType` 3) to 2 enemies at once (its selector's `_maxNum` 2).
 
-import { num, talentBb, skillRec, up, installAura } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, installAura, onHitBy } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -84,16 +84,18 @@ export default {
         const sid = unit.skill?.id;
         if (sid === S1 && s1Grid) {
           const scale = num(b1.heal_scale);
-          battle.on('damaged', (c) => {
+          // amiya3_s_1 is her ON_CALCULATE_DAMAGE (FilterAbilityFamily → the heal, its effect and sound): before the target can
+          // cancel the hit, so a dodged one or one on a 无敌 / 沉睡 target heals too (`calc`)
+          onHitBy(battle, unit, (c) => {
             const d = c.dmg;
-            if (c.source !== unit || !on(unit) || /** @type {SkillRuntime} */ (unit.skill).id !== S1 || !d?.isAttack || !c.target || c.target.side !== 'enemy' || !(scale > 0)) return;
+            if (!on(unit) || /** @type {SkillRuntime} */ (unit.skill).id !== S1 || !d?.isAttack || !(scale > 0)) return;
             // its CreateEffect amiya3_skill_01_range on her (render/fx/kitofficial.js kitHit)
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'amiya3:s1' });
             const keys = new Set(absoluteRangeKeys(s1Grid, unit.tileR, unit.tileC, unit.dir, 0));
             for (const a of battle.alliesFor(unit)) {
               if (a !== unit && up(a) && keys.has(a.tileR * COLS + a.tileC)) battle.heal(unit, a, unit.s.atk * scale, { tags: ['skill'] });
             }
-          }, { owner: unit });
+          }, 0, true);
         }
         if (sid === S2) {
           // 整场战斗中该技能只能释放一次: after the last use no SP comes back (activations count every deployment of the battle)

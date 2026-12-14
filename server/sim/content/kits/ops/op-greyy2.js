@@ -12,7 +12,7 @@
 //   projectile_delay_time s and hits at once and every `interval` s (SelectorHitBehaviour: no `_waitFirstPeriod`, the timer runs once reached): every ground enemy within 1 tile (PRTS) takes atk_scale × her current ATK arts
 //   (PRTS "实时变化") and with `prob` sluggish s of 停顿 (the ability's greey2_t_1 on the skill's blackboard). She may leave: the orb stays until its time ends (PRTS).
 
-import { num, talentBb, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, giveSp, onDamagedOrVoid } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
@@ -71,12 +71,13 @@ export default {
       },
       talents: [{ install(battle, unit) {
         if (!(prob > 0 && slow > 0)) return;
-        battle.on('damaged', (c) => {
+        // greey2_t_1 (Dice → sluggish) is her attack's `_activeBuffs`: on before the damage, so on a cancelled hit too
+        onDamagedOrVoid(battle, unit, (c) => {
           const e = c.target;
           if (c.source !== unit || !up(unit) || e?.side !== 'enemy' || !e.alive) return;
           if (!c.dmg?.isAttack && !c.dmg?.tags?.includes('aftershock')) return;
           if (battle.rng.chance(prob)) battle.applyStatus(e, 'sluggish', { duration: slow, source: unit });
-        }, { owner: unit });
+        });
       } }],
     };
   },
