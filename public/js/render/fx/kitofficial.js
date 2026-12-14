@@ -65,6 +65,9 @@ import { whenPlays } from './conds.js';
  * `life: 'skill'` (2026-11-16) also as the operator's skill ends.
  * 2026-11-19: a `path` play (the event's field naming ground points [[x, y]…]) is its prefab's LineRenderers through those
  * points in order — closed back to the first with `loop` —, laid `after` s after the event for `life` s, then finished (FinishMe).
+ * 2026-12-14: a `drift` { key, dx, dy } play is its prefab on the ground at the event's point, carried at (dx, dy) tiles / s and
+ * turned along it, finished (its main effect) after `life` s — one per operator and `key`: a later play of that key moves the
+ * same effect on from its new point, velocity and life (fxgame.js driftPlay; a projectile whose way turns mid-flight).
  * 2026-12-09: a `hold` play (no `n`) keeps the operator's held effects of that `tag` (a 'deployed' play may carry one) past her
  * leaving until `life` s from now, if that is later (a projectile linked to something that outlives her).
  * 2026-10-23: `tpl` (a key the plan cites) in place of `n`: each prefab the key holds (tools/build-fx-plays.mjs `held`) plays
@@ -734,6 +737,13 @@ export const KIT_OFFICIAL = {
   pulse: {
     // (its trigger, not its start: named, as build-fx-plays.mjs keeps ON_BUFF_START rows only)
     mlyss: cite('mlyss_s_3[token_melee_trigger]', () => ({ play: [{ n: 'token_10030_mlyss_wtrman_c2_skill_03_range_01', bundle: 'mlyss_token', on: 'id', life: 'once' }] })),
+    // (2026-12-14, official client) 司霆惊蛰 S3's currents ('pulse' { n, dx, dy, life } as each starts and turns back):
+    // projectile_char_leizi2_s3's one `_mainEffect` leizi2_skill_03_hit_trail_up (no direction prefabs; `_rotateToTarget`
+    // turns its body along its way), on the ground, carried at the current's velocity and moved on by its next event
+    // (`drift`, keyed by its number); `_clearMainEffectWhenReached` finishes it at its life's end. No EffectBehaviour: no
+    // effect as it hits or turns back
+    leizi2: cite('projectile_char_leizi2_s3', (o) => (o.n == null ? null : { play: [{ n: 'leizi2_skill_03_hit_trail_up',
+      drift: { key: `current:${o.n}`, dx: Number(o.dx) || 0, dy: Number(o.dy) || 0 }, life: Math.max(0.05, Number(o.life) || 0) }] })),
   },
   // (2026-11-16) … a 流形 falls (its mode's mlyss_wtrman_t_1[listener] ON_BEFORE_TRY_SET_HP_ZERO: CreateEffect of its blackboard
   // `effect` — Default token_10030_mlyss_wtrman_c1_to_c0, Melee / Melee_S3 _c2_to_c0, Range / Range_S2 _c3_to_c0 — where it

@@ -91,8 +91,7 @@ export const PICK_EVENTS = Object.freeze({
   'morphs|grow': "official: nothing: morphs_t_1[upgrade] creates no effect, only its PlayAudio morphs_upgrade (the kit's `k`); an all-stacked heal (morphs_token_heal) neither",
   'morphs|sleep': "official: the sleep status draws buff_sleep (fxstatus.js STATUS_FX) and morphs_s_2's sleep creates no effect of its own, so no sleep mark either (KIT_NO_STAND_IN)",
   'ifrit|aoe': "official: nothing of its own: S2 炎爆's cast is skchr_ifrit_2's `_castEffects` ifrit_skill_02_start / _trail / _range (the skill's activation), its hits common_firemagic_hit_01 and the ifrit_s_2 status's buff_burn; the blast stand-in is off (standInOff)",
-  // 司霆惊蛰, 止颂 and 左乐 (2026-12-13 picks; wired 2026-12-14 but for S3's currents)
-  'leizi2|pulse': "stand-in: none — the stand-in is off for an operator with official effects and the 2026-12-13 picks' effect pass has not wired her own rows yet (projectile_char_leizi2_s3; VERDICT pending)",
+  // 司霆惊蛰, 止颂 and 左乐 (2026-12-13 picks; wired 2026-12-14)
   'lessng|revive': "official: nothing: DRE-Y's lessng_e_003_trait creates only lessng_e_003[reborn_buff] (HealViaMaxHpRatio, no effect), so no revive mark either (KIT_NO_STAND_IN)",
   'zuole|shield': "official: S2's barrier is the sim's 'skill:zuole:barrier2', zuole_s_2[shield_core]'s zuole_shield_front_01 / zuole_shield_02 held by the status path (fxstatus.js KEY_FX), so no barrier look either (KIT_NO_STAND_IN)",
 });

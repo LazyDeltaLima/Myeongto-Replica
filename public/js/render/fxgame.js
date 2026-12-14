@@ -606,6 +606,25 @@ export function areaAway(e, v) {
 }
 
 /**
+ * 2026-12-14: an anchor on the ground carried from (x, y) at (vx, vy) tiles / s of clock `now` for `life` s (a projectile's
+ * `_mainEffect` whose way turns mid-flight on news the sim sends as it happens — 司霆惊蛰 S3's currents, which rebound off
+ * her tile only while she is on the ground). `set` starts it again from a new point, velocity and life.
+ * @param {() => number} now @param {number} x @param {number} y @param {number} vx @param {number} vy @param {number} life
+ */
+export function drifter(now, x, y, vx, vy, life) {
+  let x0 = x, y0 = y, dx = vx, dy = vy, t0 = now(), end = life;
+  const k = () => Math.min(end, Math.max(0, now() - t0));
+  return {
+    get x() { return x0 + dx * k(); },
+    get y() { return y0 + dy * k(); },
+    z: 0,
+    alive: true,
+    /** @param {number} nx @param {number} ny @param {number} nvx @param {number} nvy @param {number} nlife */
+    set(nx, ny, nvx, nvy, nlife) { x0 = nx; y0 = ny; dx = nvx; dy = nvy; t0 = now(); end = nlife; },
+  };
+}
+
+/**
  * 2026-11-14 (docs/rules/render.md 「적응 부하 단계」): which frames the layer steps and draws. At load level ≥ 3 every
  * `n`-th one, on the time of the frames it held (summed, so its clock and the effects keep the battle's pace); a frame
  * held in between leaves the canvases' last picture up. The camera (`version`) or the viewport changing draws at once —
@@ -4040,6 +4059,33 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const k = () => Math.min(1, (clockS - t0) / d);
     return { get x() { return x0 + (x1 - x0) * k(); }, get y() { return y0 + (y1 - y0) * k(); }, z, alive: true };
   }
+  /** (2026-12-14) officialKitFx `drift` plays: `${operator}|${key}` → its anchor, its spawn and the clock it ends. @type {Map<string, { a: ReturnType<typeof drifter>, l: Promise<LiveEntry | null>, end: number }>} */
+  const drifts = new Map();
+  /**
+   * A `drift` play (render/fx/kitofficial.js): prefab `name` on the ground at (x, y), carried at the play's velocity and
+   * turned along it (bodyTurn, the projectile's `_rotateToTarget`) — one effect per operator and `key`: a later play of the
+   * same key moves that one on from its new point, velocity and life (a rebound); at its life's end its main effect
+   * finishes (`_clearMainEffectWhenReached`), and it ends as the operator leaves (`_stopWhenSourceInvalid`).
+   * @param {string} bundle @param {string} name @param {{ key: string, dx: number, dy: number }} d @param {number} x @param {number} y
+   * @param {number} life @param {unknown} opId @param {View | undefined} op
+   */
+  function driftPlay(bundle, name, d, x, y, life, opId, op) {
+    const now = clockS, id = `${opId}|${d.key}`, dx = Number(d.dx) || 0, dy = Number(d.dy) || 0, ang = Math.atan2(dy, dx);
+    for (const [k, r] of drifts) if (r.end <= now) drifts.delete(k);
+    const turn = (/** @type {LiveEntry | null} */ l) => { if (l) bodyTurn(l.inst, /** @type {FxMods} */ (mod).THREE, ang); };
+    const r = drifts.get(id);
+    if (r) {
+      r.a.set(x, y, dx, dy, life);
+      r.end = now + life;
+      r.l.then((l) => { if (l && !l.inst.stopping) { l.shotEnd = now + life; l.until = now + life + 5; turn(l); } });
+      return true;
+    }
+    const a = drifter(() => clockS, x, y, dx, dy, life);
+    const l = spawn(bundle, name, a, { owner: opId, buff: false, onCaster: true, until: now + life + 5, shotEnd: now + life, tag: 'drift' }, { over: false, hook: op });
+    l.then(turn);
+    drifts.set(id, { a, l, end: now + life });
+    return true;
+  }
   const cabinEnd = new Map();   // 克莱门莎 id → the clock her S2 carriage stops (its passengers' marks end then)
   /** @type {Map<unknown, Promise<LiveEntry | null>>} */
   const cabinMarks = new Map(); // 克莱门莎 id → her carriage mark (_mark_01 / _mark_02): its spawn promise
@@ -4354,6 +4400,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (!name) continue;
       if (p.cast) { casts.push(name); n++; continue; } // (2026-10-21) the operator's own cast effects, below
       if (p.edge) { if (edgeLines(slot ?? `${opId}|edge`, pb.bundle, name, o[p.edge], opId, p.life === 'skill')) n++; continue; } // (2026-11-10)
+      if (p.drift) { if (driftPlay(pb.bundle, name, p.drift, x, y, Number(p.life) || 0, opId, op)) n++; continue; } // (2026-12-14)
       if (p.path) { if (pathLine(pb.bundle, name, o[p.path], !!p.loop, Number(/** @type {View} */ (op).z) || 0, Number(p.after) || 0, Number(p.life) || 0, op)) n++; continue; } // (2026-11-19)
       if (slot) {
         const s = slots.get(slot);

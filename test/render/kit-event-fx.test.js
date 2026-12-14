@@ -62,7 +62,6 @@ const VERDICT = {
   meltdown: { blaze2: ['standIn', "sent on the enemy (the burn burst's own effect; blaze2_t_1 creates none)"] },
   overclock: { cathy: ['skill', 2], hsguma: ['skill', 3] },
   overload: { rmixer: ['skill', 2], gvial2: ['skill', 2], oxi: ['none', 'S3 过载: the client only sounds oxi_s_3_overload (an AudioOnEventBehaviour on event 8)'] },
-  pulse: { leizi2: ['pending', "司霆惊蛰 S3's current between her targets (the kit's 'leizi2:current'): projectile_char_leizi2_s3's rows, not wired yet (the picks' effect pass)"] },
   reweave: { cetsyr: ['skill', 3, "the name rules' S3 buffs (charpack S3 AuraHeal / skchr_cetsyr_3 Encourage passives); S2: each refilled mote's cetsyr_skill_02_trail_start (kitofficial.js motes `ready`)"] },
   ripple: { mostma: ['skill', 3], mizuki: ['skill', 3] },
   rockslide: { mudrok: ['skill', 2] },
@@ -988,11 +987,15 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(p('aoe', { id: 1, skill: 'leizi2:s1', tgts: [5, 5, 5] }, 'leizi2'), [{ n: 'leizi2_skill_01_hit', on: 'tgts', life: 'once' }]);
   assert.deepEqual(p('field', { id: 1, cells: [[3, 2]] }, 'leizi2'), [{ n: 'leizi2_skill_02_range_line', edge: 'cells', slot: 'leizi2Edge', life: 'skill' }]);
   assert.deepEqual(p('lightning', { id: 1, x: 3, y: 2 }, 'leizi2'), [{ n: 'leizi2_talent_02_hit', on: 'point', life: 'once' }]);
+  // … and S3's currents: each start / rebound moves its one trail on the ground (`drift`, keyed by the current's number)
+  assert.deepEqual(p('pulse', { id: 1, skill: 'leizi2:current', n: 7, dx: -1, dy: 0, life: 2.5 }, 'leizi2'),
+    [{ n: 'leizi2_skill_03_hit_trail_up', drift: { key: 'current:7', dx: -1, dy: 0 }, life: 2.5 }]);
   assert.deepEqual(p('aoe', { id: 1, tgts: [5], last: 0 }, 'zuole').map((x) => x.n), ['zuole_skill_03_hit_01']);
   assert.deepEqual(p('aoe', { id: 1, tgts: [5], last: 1 }, 'zuole').map((x) => x.n), ['zuole_skill_03_hit_02']);
   assert.deepEqual(p('revive', { id: 1 }, 'zuole'), [{ n: 'uniequip_002_musha_02', bundle: 'uniequip', on: 'op', life: 'once' }]);
   const leiziKit = readFileSync(path.join(KITS, 'ops/op-leizi2.js'), 'utf8'), zuoleKit = readFileSync(path.join(KITS, 'ops/op-zuole.js'), 'utf8');
   for (const [kit, re] of [[leiziKit, /battle\.fx\('aoe', \{[^}]*skill: 'leizi2:s1', tgts[ ,]/], [leiziKit, /battle\.fx\('field', \{[^}]*cells: /],
+    [leiziKit, /battle\.fx\('pulse', \{[^}]*skill: 'leizi2:current', n: cur\.n, dx: [^}]*dy: [^}]*life: /],
     [zuoleKit, /battle\.fx\('aoe', \{[^}]*\n?[^}]*tgts: hit\.filter[^}]*last: /]]) {
     assert.match(kit, re, "司霆惊蛰's / 左乐's kit sends the units and tiles its plans draw on (docs/rules/fx.md 「선발 레이즈 더 썬더브링어·레싱·좌락」)");
   }

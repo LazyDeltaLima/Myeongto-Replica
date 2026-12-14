@@ -447,6 +447,53 @@ test('S3 currents: four from the target\'s spot (up, right, down, left; 0.28 s a
   done(h);
 });
 
+test('S3 currents leave the centre of the tile her target stood on as the attack\'s cast started (the emitter\'s OnCastStart), not where it is at the hit; each start and each rebound is a \'pulse\' with its number, velocity and life left (docs/rules/fx.md 「선발 레이즈 더 썬더브링어·레싱·좌락」)', () => {
+  const { h, u, log } = field({ tier: 5, skill: 2 });
+  const pulses = () => h.eventsOf('fx').filter((e) => e[1] === 'pulse' && e[4]?.id === u.id && e[4].skill === 'leizi2:current');
+  u.skill.gainSp(999);
+  const e = h.spawn('enemy_dummy', { pos: [10, 7] });
+  assert.ok(h.runUntil(() => u.skill.active, 2));
+  let moved = false;
+  // the target steps a tile nearer between the attack's cast and its hit
+  h.b.on('swing', (c) => { if (c.unit === u && !moved) { moved = true; c.targets[0].x = 6.4; } }, { priority: -1000 });
+  h.runUntil(() => log.some((x) => x.isAttack && x.e === e), 4);
+  assert.ok(moved, 'the S3 attack swung at it');
+  const t0 = log.find((x) => x.isAttack && x.e === e).t;
+  h.run(0.9);
+  const cur = u.mem.leiziCurrents.slice(0, 4);
+  approx(cur[0].x, 7, 'from the tile it stood on as the cast started (col 7), not its place at the hit (6.4)');
+  approx(cur[0].y, 10 + (h.b.time - t0), 'the up current', 0.03);
+  const p4 = pulses().slice(0, 4).map((x) => [x[2], x[3], x[4].dx, x[4].dy, x[4].life]);
+  assert.deepEqual(p4, [[7, 10, 0, 1, 3.1], [7, 10, 1, 0, 3.1], [7, 10, 0, -1, 3.1], [7, 10, -1, 0, 3.1]], 'four starts: up, right, down, left at 1 tile/s');
+  assert.deepEqual(pulses().slice(0, 4).map((x) => x[4].n), [1, 2, 3, 4].map((i) => cur[0].n + i - 1), 'numbered');
+  h.run(1.6);
+  // the left one turned back as it entered her tile (10, 5): a pulse with its number, the other way, its life left
+  const back = pulses().find((x) => x[4].n === cur[3].n && x[4].dx === 1);
+  assert.ok(back && back[2] > 5.45 && back[2] < 5.55 && back[4].life > 0 && back[4].life < 3.1, `the left current's rebound: ${JSON.stringify(back)}`);
+  done(h);
+});
+
+test('S3 currents pass her tile once she is up again (leizi2_t_1[fly]: blockMode FLY), and turn back off it while she is on the ground (ReboundMovement `_reboundWithCharSourceRoot`)', () => {
+  for (const lifted of [false, true]) {
+    const { h, u, log } = field({ tier: 5, skill: 2 });
+    u.skill.gainSp(999);
+    const e = h.spawn('enemy_dummy', { pos: [12, 5] });
+    assert.ok(h.runUntil(() => u.skill.active, 2));
+    h.runUntil(() => log.some((x) => x.isAttack && x.e === e), 4);
+    const t0 = log.find((x) => x.isAttack && x.e === e).t;
+    h.run(0.6);
+    const down = u.mem.leiziCurrents[2];   // (the up one has turned back off the high row 13 by now)
+    assert.ok(down && down.dr === -1 && down.y > 11.9, 'the down current from row 12');
+    // it enters her row 10 at t0 + 0.56 + 1.5; the take-off clip (0.833 s) after an end at t0 + 0.6 is over before that
+    if (lifted) u.skill.end();
+    h.run(2.2 - (h.b.time - t0));
+    assert.equal(!!u.findBuff('talent:leizi2:liftoff'), lifted, lifted ? 'up again' : 'on the ground in S3');
+    if (lifted) assert.ok(down.dr === -1 && down.y < 10.4, `through her tile: ${down.y}`);
+    else assert.ok(down.dr === 1 && down.y > 10.5 - 1e-9, `back off her tile: ${down.y}`);
+    done(h);
+  }
+});
+
 test('her sounds ride her events: a strike lands with its STOP 0.15 s after the cast, S1 / S2 cast their landing\'s audioSignal, S1\'s three attacks sound ON once and HIT per strike, S3\'s attack its two (docs/rules/audio.md 「선발 레이즈 더 썬더브링어·레싱·좌락 소리」)', () => {
   const fxOf = (h, kind) => h.events.filter((e) => e[0] === 'fx' && e[1] === kind);
   for (const skill of [0, 1, 2]) {

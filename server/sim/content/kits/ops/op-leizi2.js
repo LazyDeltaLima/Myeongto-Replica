@@ -59,18 +59,20 @@
 //   to thunder_max_stack_cnt stacks, gone when it ends.
 // - S3 天地通明 (MANUAL, data CUSTOM_RANGE on its 2-1): range 2-1, attack interval +base_attack_time s (flat), each attack
 //   hits its target and every enemy within attack@range_radius of it for attack@atk_scale_s3 × ATK physical (air units
-//   too: PRTS 普通攻击可对空); after each attack four currents leave the target's spot — up, right, down, left (screen
-//   directions), 0.28 s apart — the S3 attack's InputTargetProjectileEmitter makes one on ON_SPELL_ON (the hit) and then
-//   waits `_triggerDelta` before the next; the skill's end detaches that ability and drops the ones not made yet — at
-//   1 tile/s for 3.1 s, turning back before they would enter a high tile, her own tile or the field's edge (PRTS
-//   "只在即将进入地块时进行反弹判定"), gone when she leaves (`_stopWhenSourceInvalid`) but not when the skill ends
+//   too: PRTS 普通攻击可对空); after each attack four currents leave the centre of the tile her target stood on as the
+//   attack's cast started — up, right, down, left (screen directions), 0.28 s apart — the S3 attack's
+//   InputTargetProjectileEmitter takes that tile at its OnCastStart, makes one on ON_SPELL_ON (the hit) and then waits
+//   `_triggerDelta` before the next; the skill's end detaches that ability and drops the ones not made yet — at 1 tile/s
+//   for 3.1 s, turning back as they enter a high tile, the field's edge or her own tile while she is on the ground
+//   (ReboundMovement; PRTS "只在即将进入地块时进行反弹判定"; up again after the skill — leizi2_t_1[fly] — she lets them
+//   pass), gone when she leaves (`_stopWhenSourceInvalid`) but not when the skill ends
 //   (`_managedBySource` only lists them; nothing of hers finishes that list) — official client; each hits every ground
 //   enemy she can select on its
 //   tile for attack@atk_scale_current × ATK arts, each enemy at most every 0.6 s per current, and — while S3 runs
 //   (leizi2_s_3 ON_OUTPUT_MODIFIER, modifier key "leizi2") — with `prob` to 战栗 it not_combat s.
 
 import { num, talentBb, moduleBb, skillRec, batMod, up } from '../shared/tier1.js';
-import { absoluteRangeKeys } from '../../../targeting.js';
+import { absoluteRangeKeys, tileKeyOf } from '../../../targeting.js';
 import { toLocal } from '../../../dir.js';
 import { COLS } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -129,6 +131,17 @@ const bbOf = (/** @type {KitChess} */ chess, /** @type {string} */ id) => skillR
 const keysOf = (/** @type {Unit} */ unit, /** @type {readonly (readonly number[])[]} */ grid) => absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
 /** A tile of the battle's field — the official map of a battle: no lightning falls on a stage tile beyond it. */
 const onField = (/** @type {Battle} */ battle, /** @type {number} */ k) => battle.grid.inRect(Math.floor(k / COLS), k % COLS);
+
+/**
+ * A current of S3 starts or turns back (projectile_char_leizi2_s3: its one `_mainEffect`, turned along its way —
+ * `_rotateToTarget` — and finished at its end, `_clearMainEffectWhenReached`): 'pulse' { id, skill: 'leizi2:current', n
+ * its number, dx / dy its velocity in tiles / s (column / row), life its seconds left } where it is. Its rebounds hang on
+ * her take-off, which can come within its life, so the view is told each one as it happens.
+ * @param {Battle} battle @param {Unit} unit @param {{ x: number, y: number, dr: number, dc: number, life: number, n: number }} cur
+ */
+function currentFx(battle, unit, cur) {
+  battle.fx('pulse', { x: cur.x, y: cur.y, id: unit.id, skill: 'leizi2:current', n: cur.n, dx: cur.dc * CURRENT_SPEED, dy: cur.dr * CURRENT_SPEED, life: Math.round(cur.life * 1000) / 1000 });
+}
 
 /**
  * S2's range: the tiles reachable from hers in up to three 4-way steps over low tiles (her own tile always; a tile
@@ -266,19 +279,24 @@ export default {
             // the S3 MeleeAttack's `_activeBuffs` leizi2_s3_hit[audio] (its audioSignal) and its hit effect leizi2_skill_03_hit
             // (on the target it was cast at: `_playOnlyIfInputTarget`), whose OnPlayAudioPlayer sounds `_delayToEmit` 0.13 s later
             strikeK: ['leizi2:s3buff', ['leizi2:s3hit', S3_HIT_AUDIO]],
-            onHit({ battle, unit, x, y }) {   // the currents leave the target's spot
+            onHit({ battle, unit, x, y }) {
+              // the currents leave the centre of the tile her input target stood on as this attack's cast started (the
+              // emitter's OnCastStart: install's 'swing'), on the ground
+              const from = unit.mem.leiziFrom;
+              const x0 = from ? from[1] : Math.round(x), y0 = from ? from[0] : Math.round(y);
               const seq = unit.deploySeq, act = unit.skill?.activations;
               CURRENT_DIRS.forEach(([dr, dc], i) => {
                 const spawn = () => {
                   // (the skill's end detaches the emitter: the currents not made yet are dropped)
                   const sk = unit.skill;
                   if (!up(unit) || unit.deploySeq !== seq || !sk || !sk.active || sk.id !== S3 || sk.activations !== act) return;
-                  (unit.mem.leiziCurrents ??= []).push({ x, y, dr, dc, life: CURRENT_LIFE, seq, hitAt: new Map() });
+                  const cur = { x: x0, y: y0, dr, dc, life: CURRENT_LIFE, seq, hitAt: new Map(), n: (unit.mem.leiziCurN = (unit.mem.leiziCurN ?? 0) + 1) };
+                  (unit.mem.leiziCurrents ??= []).push(cur);
+                  currentFx(battle, unit, cur);
                 };
                 if (i === 0) spawn();
                 else battle.after(CURRENT_GAP * i, spawn, { owner: unit });
               });
-              battle.fx('pulse', { x, y, id: unit.id, skill: 'leizi2:current' });
             },
           },
         },
@@ -389,6 +407,13 @@ export default {
           }, { owner: unit });
         }
         if (id !== S3) return;
+        // S3: where its attack's currents will leave — the S3 attack's InputTargetProjectileEmitter takes the tile of its input
+        // target (`startTile`) as the attack's cast starts (OnCastStart) and makes the currents there on ON_SPELL_ON
+        battle.on('swing', (c) => {
+          const t = c.unit === unit && unit.skill?.active && unit.skill.id === S3 ? c.targets?.[0] : null;
+          const k = t ? tileKeyOf(t) : -1;
+          if (c.unit === unit) unit.mem.leiziFrom = k < 0 ? null : [Math.floor(k / COLS), k % COLS];
+        }, { owner: unit });
         // S3: the currents
         const scale = num(b3['attack@atk_scale_current']), prob = num(b3.prob), stop = num(b3.not_combat);
         battle.on('tick', ({ dt }) => {
@@ -401,8 +426,14 @@ export default {
             const nx = cur.x + cur.dc * CURRENT_SPEED * dt, ny = cur.y + cur.dr * CURRENT_SPEED * dt;
             const r = Math.round(ny), c = Math.round(nx);
             if (r !== Math.round(cur.y) || c !== Math.round(cur.x)) {
-              // about to enter (r, c): back off a high tile (高台), her own tile or the field's edge [ASSUMED]
-              if (!battle.grid.inRect(r, c) || battle.grid.tile(r, c).height === 'HIGH' || (r === unit.tileR && c === unit.tileC)) { cur.dr = 0 - cur.dr; cur.dc = 0 - cur.dc; } else { cur.x = nx; cur.y = ny; }
+              // about to enter (r, c): back off the field's edge (the official map of a battle is its field [ASSUMED]), a high
+              // tile (heightType 1) or her own tile while she stands on the ground (`_reboundWithCharSourceRoot` with her
+              // `blockMode` 0: leizi2_t_1[fly] makes it FLY while she is up, and the currents pass her tile then) — official client
+              const her = r === unit.tileR && c === unit.tileC && !unit.findBuff(LIFTOFF_KEY);
+              if (!battle.grid.inRect(r, c) || battle.grid.tile(r, c).height === 'HIGH' || her) {
+                cur.dr = 0 - cur.dr; cur.dc = 0 - cur.dc;
+                currentFx(battle, unit, cur);
+              } else { cur.x = nx; cur.y = ny; }
             } else { cur.x = nx; cur.y = ny; }
             keep.push(cur);
             const s3On = !!(unit.skill?.active && unit.skill.id === S3);
