@@ -3169,6 +3169,18 @@
   `pick`은 키트 공격 'beam'만 읽으므로 다른 적에 생기면 시험이 막는다. [화면 미확인]
   재발 방지: `test/render/enemy-cast-target-fx.test.js`(관·현 모양의 'beam'이 '지음'·오퍼레이터마다 제 자식의 이펙트만 트는지; 생성된 `enemy-modes.json`의
   `pick`이 키트 공격 적 셋에만 있는지).
+- 시뮬이 이름을 대는 설정 묶음 자식(2026-12-14, 공식 클라에서 확인 — EN charpack): 하루카(遥 `char_4202_haruka`)의 모드마다 공격은
+  `Body/Attack`의 `_abilityConfigs` [`AttackAndShield`, `ShieldOnly`]이고, 시전 이펙트는 `AttackAndShield/FirstAttack`에만 있다(S1
+  `haruka_skill_01_start`·S2 `_02_start`·S3 `_replaceGroup`의 `_03_start`; `ShieldOnly`는 `_castEffects` 없음, S3의 `_replaceGroup`도 빈 목록). 그런데
+  S1–S3에서 두 자식의 Trigger가 다 아군 쪽이라 쪽 갈래(`sideFx`)가 안 생겨, 모드 목록(= `FirstAttack`의 것)이 공격할 것이 없을 때의 거품 휘두름
+  (`op-haruka.js shieldTurn`, 'swing' 9번째 칸 `ShieldOnly`)에도 나왔고, 기본 모드에서는 빈 아군 갈래 뒤에 이름 규칙의 `haruka_attack_start_01`이
+  나왔다. 고침: `char_modes.py mode_parts`가 `test/audio-cond-group-list.js`의 'signal:' 자식(시뮬이 이름을 대는 것 — 묶음마다 클라와 맞춰 둔
+  목록, `signal_children`; 하나도 못 읽으면 멈춤)을 그 모드 `Body/Attack/<자식>`에서 찾아 `talentAtk[mode][자식]`에 제 목록을(빈 것도) 싣는다 —
+  쪽 갈래인 것은 그대로. 전체 재추출 diff: 하루카 S1–S3 `ShieldOnly`(빈 것), 루멘 S3 `Special`(목록이 모드 것과 같아 보이는 변화 없음),
+  스노우헌터(`char_4211_snhunt`) `Reload`(빈 것, 시뮬은 휘두름이 아니라 fx 'hunterReload'로 내 읽는 곳 없음). `fxgame.js castGroup`이 그런 능력(`modePart`가 고른 것)에
+  `part`를 달고, `swingFx`·`strikeFx`는 그때 이름 규칙의 공격 시작을 안 튼다(그 목록이 공식 목록 — 비어도).
+  재발 방지: `test/render/haruka-shield-fx.test.js`(키트의 실제 사건을 dry 층에 — 기본·S1·S2·S3의 `ShieldOnly` 휘두름은 시전 없음, 스킬 중
+  치료 공격은 그 모드 시작 이펙트).
 - 확인: 단위 `test/render/skill-shot-alt-fx.test.js`(추출값, `altGroup`, 迷迭香 B 클립 → B 시전·`rosmon_attack_B_hit_01`, 仇白 저지 → 검 B만·원거리 →
   화살만), `test/render/attack-alts.test.js`. 이벤트 기록 골든: 위 다섯 명의 B/C 시전·명중이 더해지고 拉普兰德·银灰·断崖·伊内丝의 COMBAT 시전이
   저지 없는 판에서 빠짐(维娜·维多利亚 한 줄은 시나리오 난수 순서가 밀린 것). [화면 미확인: 실제 판에서 클립과 시전 이펙트가 같은 자식인지]

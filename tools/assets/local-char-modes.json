@@ -16037,6 +16037,22 @@
     }
    }
   ],
+  "talentAtk": [
+   null,
+   {
+    "Special": {
+     "cast": [
+      "lumen_skill_03_start_02"
+     ],
+     "trail": [
+      "lumen_skill_03_trail_02"
+     ],
+     "hit": [
+      "lumen_skill_03_hit_02"
+     ]
+    }
+   }
+  ],
   "skillMode": [
    null,
    null,
@@ -23519,6 +23535,30 @@
     ]
    }
   ],
+  "talentAtk": [
+   null,
+   {
+    "ShieldOnly": {
+     "cast": [],
+     "trail": [],
+     "hit": []
+    }
+   },
+   {
+    "ShieldOnly": {
+     "cast": [],
+     "trail": [],
+     "hit": []
+    }
+   },
+   {
+    "ShieldOnly": {
+     "cast": [],
+     "trail": [],
+     "hit": []
+    }
+   }
+  ],
   "sideFx": [
    {
     "ally": {
@@ -24243,6 +24283,15 @@
      "e": 3,
      "o": 0,
      "d": 0.2
+    }
+   }
+  ],
+  "talentAtk": [
+   {
+    "Reload": {
+     "cast": [],
+     "trail": [],
+     "hit": []
     }
    }
   ],
@@ -26797,6 +26846,20 @@
     }
    },
    {}
+  ],
+  "talentAtk": [
+   {
+    "BuffedAttack": {
+     "cast": [
+      "oxi_attack_start_01"
+     ],
+     "trail": [],
+     "hit": [
+      "oxi_attack_hit_01"
+     ]
+    }
+   },
+   null
   ],
   "start": "oxi_birth_01",
   "skillMode": [

@@ -6220,7 +6220,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * 凛御银灰 AttackA / B / C, 仇白's blocked-enemy Combat_A / _B): its own cast / hit / shot-start effects (`start`). And
    * (2026-10-21) the ability cast in place of the mode's attack (fxmap.js modePart): the mode talent of the swing's signal
    * `sig` (寒芒克洛丝's 中的 arrow — `replace`: its cast instead of the attack's), else the per-side child for target `tgt`
-   * (凯尔希·思衡托 S2: HealAlly at an ally, AttackEnemy at an enemy; no target: its last one).
+   * (凯尔希·思衡托 S2: HealAlly at an ally, AttackEnemy at an enemy; no target: its last one). `part`: such an ability, whose
+   * list is the official one even when empty (2026-12-14: 遥's ShieldOnly casts nothing — no name-rule attack start for it).
    * @param {View} v
    * @param {number} mode
    * @param {string | null} [sig]
@@ -6232,7 +6233,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const af = Number.isInteger(mode) && mode >= 0 ? bind?.altFx?.[mode] : null;
     const t = tgt || lastTarget(v);
     const part = modePart(bind, bundleOf(v)?.prefabs, mode, sig, t?.info?.side ? t.info.side !== 'enemy' : null);
-    if (part) return { cast: part.cast, hit: [], start: [], replace: part.replace };
+    if (part) return { cast: part.cast, hit: [], start: [], replace: part.replace, part: true };
     if (!cf && !af) return null;
     let clip = null;
     try { const a = v.actor, ac = a?._attackClip?.(); clip = ac ? (/** @type {NonNullable<typeof a>} */ (a)._loopOf ? /** @type {NonNullable<typeof a>} */ (a)._loopOf(ac) : ac.loop) : null; } catch { /* none */ }
@@ -6353,8 +6354,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     castTgtFx(src, c, mode, kind, face);
     skillCastTgtFx(src, c, face);
     if (cast.length || split) { playCast(src, c, cast.filter((n) => phaseOf(src, mode, n) === 'swing')); return; }
-    // no mode binding: the name mapping's attack start, at the swing like the client's ON_CAST_START majority [추정]
-    if (!src._fxSkillOn || sharedSkill(src)) play(src, 'attackStart', 0, { tag: 'cast' });
+    // no mode binding: the name mapping's attack start, at the swing like the client's ON_CAST_START majority [추정] — not for an
+    // ability the bindings name (castGroup `part`: 遥's ShieldOnly, the bubble with nothing to attack, has no cast effect)
+    if (!c.group?.part && (!src._fxSkillOn || sharedSkill(src))) play(src, 'attackStart', 0, { tag: 'cast' });
   }
   /**
    * The strike ('atk' on `tgt`): the cast effects of ON_SPELL_ON / ON_SPELL_END; the swing's own when no swing was
@@ -6379,7 +6381,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (!c.skip) {
         const cast = castOf(own, c.group);
         if (cast.length || split) playCast(src, c, cast.filter((n) => phaseOf(src, mode, n) === 'swing'));
-        else if (!src._fxSkillOn) play(src, 'attackStart', 0, { tag: 'cast' });
+        else if (!src._fxSkillOn && !c.group?.part) play(src, 'attackStart', 0, { tag: 'cast' });
         inputFx(src, c, mode, 'swing', tgt);
         castTgtFx(src, c, mode, kind, tgt);
         skillCastTgtFx(src, c, tgt);

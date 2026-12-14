@@ -20,6 +20,7 @@ Without --id every operator of data/chess.json (and of every other season's data
 data/backups.json + the seasons' pre-table units (pre_table_operators). Everything is (c) Hypergryph; private fan use only.
 """
 import argparse
+import functools
 import json
 import re
 import sys
@@ -966,7 +967,30 @@ def ability_groups(tree, mode_paths, by_pid, projectiles=None):
     return out, own, timing, tgt
 
 
-def mode_parts(tree, mode_paths, projectiles=None):
+COND_GROUP_LIST = ROOT / 'test/audio-cond-group-list.js'
+
+
+@functools.lru_cache(maxsize=None)
+def signal_children():
+    """2026-12-14: { charId: {child, …} } — the children of an attack group (`_abilityConfigs`) the sim names on a swing ('swing'
+    9th / 'atk' 5th field: a kit's `c.signal`, `forceAttack` `{ signal }`, op-haruka.js shieldTurn), read from the 'signal:'
+    entries of test/audio-cond-group-list.js — the one list of every such group, pinned against the client by
+    test/audio-cond-group.test.js. Stops when it reads none (the list's form changed)."""
+    out = {}
+    text = COND_GROUP_LIST.read_text(encoding='utf-8') if COND_GROUP_LIST.exists() else ''
+    for line in text.splitlines():
+        m = re.match(r"^\s*'([^'|]+)\|[^']*':\s*\{.*?\bothers:\s*\{(.*)\}\s*\},?\s*$", line)
+        if not m:
+            continue
+        for x in re.finditer(r"(?:'([^']+)'|([A-Za-z_][\w+]*))\s*:\s*(['\"])signal:", m.group(2)):
+            out.setdefault(m.group(1), set()).add(x.group(1) or x.group(2))
+    if not out:
+        raise SystemExit(f'char_modes: no \'signal:\' child read from {COND_GROUP_LIST.relative_to(ROOT)} — its form changed; '
+                         'fix signal_children (docs/rules/fx.md 「능력 묶음의 자식·COMBAT 상태 공격」)')
+    return out
+
+
+def mode_parts(tree, mode_paths, projectiles=None, signals=None):
     """2026-10-21 (이펙트 연결 전수 ①·②): two kinds of ability a mode casts in place of its attack, whose effects are not the
     attack's (before, they went into the mode's lists and played with every attack). Returns (talent, side, gos, projs,
     timing):
@@ -976,6 +1000,9 @@ def mode_parts(tree, mode_paths, projectiles=None):
       2026-11-06: and a child whose own trigger asks for a buff on the operator (`_buffKey` on a GameObject `Trigger…` under
         it, an `_abilityConfigs` group): 焰尾's Attack_T1 / Attack_T1+ (flamtl_t_1[evade], after a dodge), the sim's swing naming it.
       2026-11-07: and a config group's first attack with its own buff condition: 折桠 S2's FirstAttack (branch_s_2[first]).
+      2026-12-14: and a child of the mode's attack group (`Body/Attack/<child>`) the sim names on its swing (`signals`, from
+        signal_children), unless it is a side below: 遥's ShieldOnly in S1–S3 (the bubble with nothing to attack) — its own lists,
+        empty ones too, so its swing no longer casts the mode's (AttackAndShield/FirstAttack's haruka_skill_01_start …).
       2026-11-01: talent[mode] also holds { '<child>': … } — a child of the mode's attack (`Body/Attack/<child>`) the attack
         casts first only while its own validator holds (`SelfConditionalValidator` in its subtree, under the attack's
         AbilityFirstSucceedGroup): 冻河's T2Attack (her mark tocka_t2[aoe_mark] — projectile_chr_tocka_t2 and its
@@ -1065,6 +1092,13 @@ def mode_parts(tree, mode_paths, projectiles=None):
                 # its name — 维伊's AttackWithMergeBall while she holds veen_charge_ball_merged, the sim's 'AttackWithMergeBall')
                 if configs and any(x.get('_checkContainBuffs') == 1 and x.get('_buffKeys') for x in by_go.get(gp + '/Selector', [])):
                     tal[parts[2]] = gp
+        # 2026-12-14: a child the sim names on its swing (signals) casts its own lists, empty ones too — the mode's are the
+        # plain child's (遥 S1–S3 ShieldOnly: no `_castEffects`, its S3 `_replaceGroup` empty, so the bubble casts nothing).
+        # One that is a side (sideFx, 遥 Default) keeps that
+        for name in sorted(signals or ()):
+            gp = f'{mp}/Body/Attack/{name}'
+            if gp in by_go and name not in tal and not (len(sides) == 2 and gp in sides.values()):
+                tal[name] = gp
         parts = {k: collect(i, ap) for k, ap in sorted(tal.items())}
         # 2026-11-10: a ContinuouslyRangedHeal's `_secondProjectileKey` — the shot of a heal on the same ally as the attack before
         # it (褐果 S2: projectile_chr_chnut_3, its chnut_skill_02_hit_02); the same ability casts it, so its cast list is the
@@ -1249,7 +1283,7 @@ def modes_of(path, projectiles=None, tree=None):
         if '[switch2normal]/StandBorn' in gp:
             add(doll_back, effect_names(d.get('_castEffects') or []))
     # 2026-10-21: a mode talent / a per-side child of the attack (mode_parts) keeps its effects to itself
-    talent, side, part_go, part_proj, part_timing = mode_parts(tree, mode_paths, projectiles)
+    talent, side, part_go, part_proj, part_timing = mode_parts(tree, mode_paths, projectiles, signal_children().get(uid))
     # alternatives: the first sibling (by name) of each parent stands for all
     alt_first = {}
     for gp, _, _ in tree:
