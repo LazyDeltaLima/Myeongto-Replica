@@ -30,8 +30,12 @@
 //   not while a 不死 already holds him ("_dontConsumeWhenUndeadable": 坚固维式重锤's window, items/battle.js holdsUndying).
 // - S1 破虏 (AUTO, 可充能 2 次): the next attack at atk_scale × ATK; "自身生命低于80%时额外攻击1次，低于50%时额外攻击2次"
 //   (hp_ratio_double / hp_ratio_tripple): one / two more strikes on that target at the same scale, separate damage
-//   instances [ASSUMED: the same target — nothing when it fell; the HP read when the skill fires, before the strike's
-//   own trait heal]. The data's DEFAULT trigger (an AUTO "next attack").
+//   instances. The skill prefab (skchr_zuole_1: a replacement skill whose ability is an AbilitySelectableGroup) holds three
+//   attacks — two / one more strike(s) (MultiMeleeAttack `_additionalTimes` 2 / 1) and a single one (MeleeAttack) — and casts
+//   the first whose trigger finds him (his own tile, his side) under hp_ratio_tripple / hp_ratio_double (exclusive): the HP
+//   read as the attack is cast, before its first strike's trait heal. The extra strikes follow the first `_triggerDelta`
+//   S1_TRIGGER_DELTA apart (no OnAttack wait for them), on the target picked at the cast (`_selectTargetSource` 1, no
+//   reselection) while it lives and he can act (帕拉斯 S1's rule, ai.js laterSpell). The data's DEFAULT trigger.
 // - S2 行险 (MANUAL, 12 s): "立即流失50%当前生命" (zuole_s_2[shield] DamageViaCurHpRatio, undeadable: never below 1 HP;
 //   a 流失), then a barrier of scale × max HP (ba.barrier "可以吸收一定数值的伤害") added to the one he still has, capped at
 //   max_scale × max HP at each gain (PRTS "上限于每次获取屏障时实时发生变化"; Terra: the cap counts this skill's barrier
@@ -54,6 +58,7 @@ import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { isHpLoss } from '../../../damage.js';
 import { holdsUndying } from '../../items/battle.js';
 import { FATAL_PRIO } from '../../../constants.js';
+import { laterSpell, resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Buff } from '../../../battle/status.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -66,6 +71,8 @@ const S3 = 'skchr_zuole_3';
 const S3_TARGETS = 3;
 /** The OnAttack frames of his Skill_3 clip (char_4121_zuole.skel, s): one slash each; the first is the cast's strike. */
 const S3_FRAMES = Object.freeze([0.2, 0.5, 0.6, 0.7, 0.8, 0.9, 1.2]);
+/** skchr_zuole_1's MultiMeleeAttack `_triggerDelta`: each extra strike of S1 this long after the one before (s). */
+const S1_TRIGGER_DELTA = 0.1;
 /** PRTS S2 备注 "庇护BUFF于技能开启0.1s后重新判定并生效". */
 const PROTECT_RESET = 0.1;
 /** zuole_s_2[shield_core] decays once per trigger: "每秒-200点" (PRTS S2 备注). */
@@ -108,8 +115,8 @@ export default {
       skills: {
         [S1]: {
           kind: num(s1?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
-          // the HP that decides the extra strikes: when the skill fires, before its strike lands (the trait heals at each
-          // damage instance — professions.js musha — so after the first strike he would read healed) [ASSUMED]
+          // the HP that picks the attack: as it is cast, before its strike lands (the trait heals at each damage instance —
+          // professions.js musha — so after the first strike he would read healed)
           onStart({ unit }) { unit.mem.zuoleS1Hp = unit.hpRatio; },
           attack: {
             atkScale: num(b1.atk_scale, 1),
@@ -117,9 +124,16 @@ export default {
               const r = unit.mem.zuoleS1Hp ?? unit.hpRatio;
               unit.mem.zuoleS1Hp = null;
               const extra = (r < num(b1.hp_ratio_double, 0.8) ? 1 : 0) + (r < num(b1.hp_ratio_tripple, 0.5) ? 1 : 0);
-              for (let i = 0; i < extra && target && target.alive; i++) {
-                battle.dealDamage(unit, target, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
-              }
+              if (!extra || !target) return;
+              // the same attack's later strikes: this profile without this callback, the same attackId
+              const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
+              const attackId = battle._attackSeq;
+              const strike = (/** @type {number} */ left) => laterSpell(battle, unit, S1_TRIGGER_DELTA, (b) => {
+                if (!target.alive) return;
+                resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
+                if (left > 1) strike(left - 1);
+              });
+              strike(extra);
             },
           },
         },

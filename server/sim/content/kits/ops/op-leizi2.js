@@ -27,7 +27,9 @@
 //     her current attack range — first seen: a counter at a random 0…14; else +1, and at 15 the tile is struck and its
 //     counter restarts at a random 3…7; counters outlive a tile leaving the range and die with the deployment. A strike
 //     lands 0.15 s after its cast: atk_scale_t × ATK arts on every enemy she can select on that tile, air units too
-//     (PRTS 可对空). Counting pauses while she cannot act [ASSUMED: the ability does not cast under 晕眩 / 冻结].
+//     (PRTS 可对空). Counting goes on while she is stunned or frozen: the thunder ability (Leizi2Talent1Ability) counts
+//     and casts from its own interval timer in its tick, which runs whatever her state, with no check of its own
+//     (official client).
 //   · 起飞 while no skill runs (leizi2_t_1[fly] in her default mode only; gamedata_const ba.liftoff): flag `liftoff` —
 //     no ground enemy selects her or is blocked by her (her block count is 0 then anyway). PRTS "开启技能时的降落动作与技能
 //     结束时的起飞动作…期间自身不处于起飞状态，其中降落动作计入技能总时长": she lands at the cast and makes no attack for the
@@ -41,8 +43,9 @@
 //   charge too) every low tile of her attack range — the skill's, S2's flood fill included — is struck, ring by ring by
 //   Manhattan distance from her tile (PRTS "自内向外"), 0.25 s per ring (the thunder `_rangeCastDelay`; 0.07 s under S1 —
 //   leizi2_t_1[trigger] `_specialRangeCastDelay`), each landing 0.15 s after its cast: atk_scale_t2 × ATK arts and 战栗
-//   (`tremble`) not_combat s on every enemy she can select there, air units too. The strikes start at the cast
-//   [ASSUMED: leizi2_t_1[trigger] rides her landing clip's start event (≤ 0.17 s in), not modelled].
+//   (`tremble`) not_combat s on every enemy she can select there, air units too. The strikes start at the cast:
+//   leizi2_t_1[trigger] is put on her by the landing ability of the skill's mode (S1 `Skill_1_Begin`, S2 / S3
+//   `Skill_N_Begin`; a BuffToOwner on ON_CAST_START — the ability's cast, before any pre-delay; official client).
 // - S1 浩气长存 (MANUAL, 可充能 3 次, data SEARCH): a 0.5 s skill (PRTS "技能持续0.5s"; skill prefab lifeTime 0.5) whose
 //   range is the 3-19; no normal attack in it; 0.3 s after the cast (the abilities' `_preDelay`) three attacks — a 3-2 to
 //   her left, her front and her right (PRTS: the 3-19 only explains the coverage) — each hit every ground enemy she can
@@ -57,9 +60,12 @@
 // - S3 天地通明 (MANUAL, data CUSTOM_RANGE on its 2-1): range 2-1, attack interval +base_attack_time s (flat), each attack
 //   hits its target and every enemy within attack@range_radius of it for attack@atk_scale_s3 × ATK physical (air units
 //   too: PRTS 普通攻击可对空); after each attack four currents leave the target's spot — up, right, down, left (screen
-//   directions), 0.28 s apart (the first at the hit [ASSUMED]) — at 1 tile/s for 3.1 s, turning back before they would
-//   enter a high tile, her own tile or the field's edge (PRTS "只在即将进入地块时进行反弹判定"), gone when she leaves (they
-//   outlive the skill [ASSUMED]); each hits every ground enemy she can select on its
+//   directions), 0.28 s apart — the S3 attack's InputTargetProjectileEmitter makes one on ON_SPELL_ON (the hit) and then
+//   waits `_triggerDelta` before the next; the skill's end detaches that ability and drops the ones not made yet — at
+//   1 tile/s for 3.1 s, turning back before they would enter a high tile, her own tile or the field's edge (PRTS
+//   "只在即将进入地块时进行反弹判定"), gone when she leaves (`_stopWhenSourceInvalid`) but not when the skill ends
+//   (`_managedBySource` only lists them; nothing of hers finishes that list) — official client; each hits every ground
+//   enemy she can select on its
 //   tile for attack@atk_scale_current × ATK arts, each enemy at most every 0.6 s per current, and — while S3 runs
 //   (leizi2_s_3 ON_OUTPUT_MODIFIER, modifier key "leizi2") — with `prob` to 战栗 it not_combat s.
 
@@ -224,10 +230,12 @@ export default {
             splashRadius: num(b3['attack@range_radius'], 1.65),
             splashScale: 1,
             onHit({ battle, unit, x, y }) {   // the currents leave the target's spot
-              const seq = unit.deploySeq;
+              const seq = unit.deploySeq, act = unit.skill?.activations;
               CURRENT_DIRS.forEach(([dr, dc], i) => {
                 const spawn = () => {
-                  if (!up(unit) || unit.deploySeq !== seq) return;
+                  // (the skill's end detaches the emitter: the currents not made yet are dropped)
+                  const sk = unit.skill;
+                  if (!up(unit) || unit.deploySeq !== seq || !sk || !sk.active || sk.id !== S3 || sk.activations !== act) return;
                   (unit.mem.leiziCurrents ??= []).push({ x, y, dr, dc, life: CURRENT_LIFE, seq, hitAt: new Map() });
                 };
                 if (i === 0) spawn();
@@ -250,7 +258,6 @@ export default {
             const counters = new Map();
             battle.every(COUNT_IV, (b, sc) => {
               if (!up(unit) || unit.deploySeq !== seq) { sc.cancel(); return; }
-              if (!unit.canAct) return;
               for (const k of unit.rangeKeys ?? []) {
                 if (!onField(b, k)) continue;
                 if (!counters.has(k)) { counters.set(k, b.rng.int(COUNT_MAX)); continue; }

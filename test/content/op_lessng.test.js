@@ -246,16 +246,18 @@ test('S3 苦修破誓 cast under a 异常状态: 600 arts to himself first (苦�
       assert.ok(u.findBuff(PAIN_KEY), `T${tier}: 痛楚砺刃 saw it`);
       done(h);
     }
-    // 沉默: the engine's basic strategy refuses a silenced cast — this skill "可以无视异常状态开启"
+    // 沉默: "可以无视异常状态开启" does not reach it — the official skill check refuses a silenced owner even with
+    // `_canUseInAbnormalState` (docs/rules/diy.md 「선발 추가 레이즈 더 썬더브링어·레싱·좌락」): no cast until it ends
     {
       const { h, u } = field({ tier, elite, mod, skill: 2 });
       h.spawn('enemy_dummy', { pos: [10, 6] });
-      h.b.applyStatus(u, 'silence', { duration: 20, source: null });
+      h.b.applyStatus(u, 'silence', { duration: 3, source: null });
       u.skill.gainSp(999);
-      assert.ok(h.runUntil(() => u.skill.active, 5), `T${tier}: cast while silenced`);
-      assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u)?.reason, 'abnormal');
-      assert.equal(Math.round(h.hooksOf('damaged').find((c) => c.source === u && c.target === u)?.amount), 600, `T${tier}: 600 arts (he blocks nobody)`);
-      assert.ok(!u.s.flags.silence, `T${tier}: silence cleansed`);
+      h.run(2.5);
+      assert.ok(h.hooksOf('damaged').some((c) => c.source === u && c.target !== u), `T${tier}: he attacks meanwhile`);
+      assert.equal(u.skill.activations, 0, `T${tier}: not while silenced`);
+      assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: once the silence ends`);
+      assert.equal(h.hooksOf('damaged').filter((c) => c.source === u && c.target === u).length, 0, `T${tier}: no self damage`);
       done(h);
     }
     // 晕眩: no attack ⇒ no cast until it ends (then no abnormal state, no self damage)

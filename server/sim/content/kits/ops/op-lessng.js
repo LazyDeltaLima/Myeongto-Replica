@@ -40,9 +40,12 @@
 // - S3 苦修破誓 (MANUAL, 20 s; data DEFAULT): max HP +max_hp (MULTIPLIER), attacks on a blocked target (by anyone) at
 //   lessng_s3[atk_scale] × ATK, immune to every 异常状态 (晕眩, 寒冷, 冻结 … — tier6 ABNORMAL) while it runs. Cast while under a
 //   异常状态: magical_value arts damage to himself first (source himself, may knock him out; 苦痛专注 and 痛楚砺刃 see it as any
-//   damage), then every 异常状态 is cleansed, then the effects apply (the HP buff after the damage). "可以无视异常状态开启": the
-//   basic strategy casts it when he is about to attack, and 沉默 does not hold it back; 晕眩 / 冻结 / 沉睡 stop his attack and so
-//   the cast [ASSUMED: the official 基础策略 waits for an attack too].
+//   damage), then every 异常状态 is cleansed, then the effects apply (the HP buff after the damage). "可以无视异常状态开启"
+//   (skchr_lessng_3 `_canUseInAbnormalState`) does not reach 沉默: the official skill check (`BasicSkill.ownerCanUseSkill`)
+//   lets a skill with that flag through an abnormal state but still refuses it while its owner is silenced — the engine's
+//   own silence check. 晕眩 / 冻结 / 沉睡 move him out of his attack state (`BasicState.ShouldSwitchToAbnormalState`), and the
+//   automatic operations' DEFAULT for a skill without a rangeId asks for that state (`_DefaultTriggerSkill`): no cast
+//   until it ends (skills.js _autoDefault) — official client.
 // Melee, ground-only (data canHitFly false: no anti-air); ground enemies target him normally (no 起飞 / 迷彩 / 隐匿).
 
 import { num, talentBb, moduleBb, traitBb, skillRec, up } from '../shared/tier1.js';
@@ -163,14 +166,9 @@ export default {
             battle.fx('revive', { x: unit.x, y: unit.y, id: unit.id, module: true });
           }, { owner: unit, priority: FATAL_PRIO.trait });
         }
-        // S3 苦修破誓: status immunity while it runs; "可以无视异常状态开启" — 沉默 does not hold the basic-strategy cast back
+        // S3 苦修破誓: status immunity while it runs
         battle.on('beforeStatus', (c) => {
           if (c.target === unit && oathOn(unit) && ABNORMAL.has(c.status)) c.cancel = true;
-        }, { owner: unit });
-        battle.on('beforeAttack', (c) => {
-          const sk = unit.skill;
-          if (c.attacker !== unit || !sk || sk.id !== S3 || !sk.ready || sk.active || sk.opCooling || !unit.s.flags.silence) return;
-          sk.activate('abnormal');
         }, { owner: unit });
       },
     };

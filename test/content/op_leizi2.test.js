@@ -169,6 +169,17 @@ test('T1 明断 strikes: every 1.0333 s each tile of her range counts — a stru
   }
 });
 
+test('T1 明断 strikes go on while she is stunned: the thunder ability counts from its own timer, whatever her state (docs/rules/diy.md 「선발 추가 레이즈 더 썬더브링어·레싱·좌락」)', () => {
+  const { h, u, log } = field({ tier: 5, skill: 0, silence: true });
+  const e = h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.b.applyStatus(u, 'stun', { duration: 300, source: null });
+  h.run(60);
+  assert.ok(u.s.flags.stun, 'stunned all along');
+  const hits = log.filter((x) => x.e === e && tagged(x, 'leizi2:thunder'));
+  assert.ok(hits.length >= 3, `${hits.length} strikes while stunned`);
+  done(h);
+});
+
 test('T1: ×1.11 (LIB-X stage 3: ×1.17) on everything she deals while a skill runs — an atkScaleMul buff for the skill\'s time', () => {
   for (const f of [[5, false, null], [6, true, null], [5, true, LIBX], [6, true, LIBX]]) {
     const [tier, elite, mod] = f;
@@ -355,6 +366,19 @@ test('S3 currents: four from the target\'s spot (up, right, down, left; 0.28 s a
     assert.ok(zap.length > 0 && zap.every((x) => x.e !== fly), `T${tier}: ground only`);
     for (const x of zap) { approx(x.amount, x.atk * sk.bb['attack@atk_scale_current'] * x.mul, `T${tier}: ${sk.bb['attack@atk_scale_current'] * 100} %`); assert.equal(x.type, 'arts'); }
     approx(zap[0].mul, 1.11, `T${tier}: × 1.11 while S3 runs`);
+    done(h);
+  }
+  // the skill's end drops the currents not made yet (its attack's emitter is detached); the ones out stay
+  {
+    const { h, u, log } = field({ tier: 5, skill: 2 });
+    u.skill.gainSp(999);
+    const e = h.spawn('enemy_dummy', { pos: [10, 7] });
+    assert.ok(h.runUntil(() => u.skill.active, 2));
+    h.runUntil(() => log.some((x) => x.isAttack && x.e === e), 4);
+    h.run(0.4);
+    u.skill.end();
+    h.run(1);
+    assert.deepEqual(u.mem.leiziCurrents.map((c) => [c.dr, c.dc]), [[1, 0], [0, 1]], 'made at 0 and 0.28 s: kept; 0.56 and 0.84 s: dropped');
     done(h);
   }
   // 战栗: about prob of the current hits while S3 runs, 3 s each (T2's strikes at the cast give a 3 s 战栗 too at full

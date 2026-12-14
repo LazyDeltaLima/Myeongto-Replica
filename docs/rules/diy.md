@@ -1450,10 +1450,15 @@
   - 좌락: S3 「일곱 베기」를 `Skill_3` 클립(2초)의 OnAttack 일곱 프레임(0.2·0.5·0.6·0.7·0.8·0.9·1.2초 × 클립 배율)에 하나씩 — 스킬 능력이 그의 스킬 상태에서 `_timeMode` 1(FROM_ANIMATION)·`_waitForAttackEvent` 1로 시전한다(`skill_cast` 행 `state`). 첫째는 엔진의 `onStrike`, 나머지는 그 뒤를 따르고, 사이에 기절·퇴각·이동으로 스킬 상태가 끝나면 잃는다. upstream은 일곱을 시전 순간 한꺼번에 쳤다(upstream 키트의 추정 표시이던 것). S3 발동은 데이터 `DEFAULT` + 3-2 상자(주석의 SKILL_RANGE를 고침; `import.mjs`의 「발동 덮어쓰기」 보고는 그 주석에 걸린 오탐).
   - 레싱 DRE-Y·좌락 SBL-Y의 쓰러짐 방지: 'fatal' 차례를 모듈 특성의 것(`FATAL_PRIO.trait`, 헬라그 SBL-Y와 같음)으로. 둘 다 不死가 붙어 있으면 쓰지 않는다(`_dontConsumeWhenUndeadable`, `holdsUndying`).
   - 시험: 이 엔진에 없는 `OPERATOR_KITS` 대신 `KITS`; 저지 검색이 몇 틱마다라(`_blockSearchDue`) 한 틱 뒤 저지를 기대하던 곳은 기다림으로; 최대 체력 버프 뒤 HP는 능력치를 먼저 읽고(비율 유지가 읽을 때 일어남); 不死는 `undying` 깃발 버프로; `assert.equal`에 유닛을 넘기던 곳은 `assert.ok(a === b)`로(CONTRIBUTING §6).
+- 공식 클라에서 확인해 고친 것(2026-12-14):
+  - 레이즈 「명단(明断)」: 기절·빙결 중에도 계수하고 낙뢰를 떨어뜨린다 — thunder 능력(`Leizi2Talent1Ability`)은 제 틱에서 제 주기 타이머로 세고 시전하며 상태를 보지 않고, 능력 틱은 기절 중에도 돈다(전에는 행동할 수 없는 동안 계수를 멈췄다).
+  - 레이즈 「추책(追责)」: 낙뢰는 시전 순간 시작한다 — `leizi2_t_1[trigger]`는 그 스킬 모드의 착지 능력(S1 `Skill_1_Begin`, S2·S3 `Skill_N_Begin`)의 `BuffToOwner`가 ON_CAST_START(능력 시전, 전딜 앞)에 붙인다. 클립 이벤트가 아니다.
+  - 레이즈 S3 전류: 공격 능력의 `InputTargetProjectileEmitter`가 ON_SPELL_ON(타격)에 첫 전류를 만들고 `_triggerDelta` 0.28초씩 기다려 다음을 만든다 — 첫째는 타격 순간. 스킬이 끝나면 그 능력이 떼어져(ON_DETACHED) 아직 안 만든 전류는 없어지고(전에는 스킬 뒤에도 넷을 다 만들었다), 이미 나간 전류는 남는다(`_managedBySource`는 목록에 넣기만 하고 그녀 쪽에 그 목록을 끝내는 노드가 없음; `_stopWhenSourceInvalid`로 그녀가 떠나면 멈춤).
+  - 레싱 S3: 침묵 중에는 시전되지 않는다 — 공식 `BasicSkill.ownerCanUseSkill`은 이상 상태(침묵·기절·빙결·부유·수면)일 때 `_canUseInAbnormalState`(또는 속성 깃발)를 요구하고 그다음 침묵이면 따로 막는다(전에는 키트가 침묵 중 공격 앞에 시전했다). 기절·빙결·수면은 그를 공격 상태에서 내보내고(`BasicState.ShouldSwitchToAbnormalState`), rangeId 없는 `DEFAULT` 자동 조작은 공격·전투 상태를 요구하므로(`_DefaultTriggerSkill`) 그동안도 시전되지 않는다 — 엔진 그대로(`skills.js _autoDefault`).
+  - 좌락 S1: 스킬 능력(`AbilitySelectableGroup`)이 세 공격(추가 2회 `MultiMeleeAttack` `_additionalTimes` 2·추가 1회 `_additionalTimes` 1·단타 `MeleeAttack`) 가운데 트리거(자기 칸 0-1의 자기 편, 최대 HP 비율 < `hp_ratio_tripple`·`hp_ratio_double`, 같으면 아님)가 그를 찾는 첫 것을 시전 때 고른다 — HP는 첫 타격의 특성 회복 전. 추가 타격은 시전 때 고른 같은 대상에 `_triggerDelta` 0.1초씩 뒤(클립 OnAttack을 기다리지 않음, 팔라스 S1과 같은 규칙 — `laterSpell`; 전에는 첫 타격과 한 순간).
 - 남은 추정(각 키트 주석의 추정 표시):
-  - 레이즈: 그 판의 필드(`rect`) 밖 칸에는 낙뢰·S2 범위·S3 전류가 없다 [추정·엔진: 이 모드의 전투 지도를 그 판의 필드로 보는 엔진 관례]. 행동할 수 없는 동안 「명단(明断)」 계수가 멈춘다 [추정·미조사: thunder 능력이 기절·빙결 중 시전하지 않는지]. 「추책(追责)」 낙뢰가 시전 순간 시작한다 [추정·미조사: `leizi2_t_1[trigger]`가 착지 클립 시작 이벤트(≤ 0.17초)에 탐]. S3 첫 전류가 타격 순간, 전류가 스킬 뒤에도 남는다 [추정·미조사].
-  - 레싱: S3은 기절·빙결·수면 중 시전되지 않는다 [추정·엔진: MANUAL `DEFAULT`는 공격·COMBAT 상태를 요구 — 기절이 그 상태를 끝내는지 미확인]. 침묵 중에는 시전된다(PRTS 「可以无视异常状态开启」) — 공식 `BasicSkill.get_ownerCanUseSkill`이 `_canUseInAbnormalState`여도 침묵을 따로 막는지는 미확인 [추정·미조사].
-  - 좌락: S1 추가 타격은 같은 대상에, 시전 때의 HP로 정한다 [추정·미조사]. S3은 공중 적도 벤다 [추정·자료 없음: 대공 문구 없음 — docs/SIM.md §8].
+  - 레이즈: 그 판의 필드(`rect`) 밖 칸에는 낙뢰·S2 범위·S3 전류가 없다 [추정·엔진: 이 모드의 전투 지도를 그 판의 필드로 보는 엔진 관례].
+  - 좌락: S3은 공중 적도 벤다 [추정·자료 없음: 대공 문구 없음 — docs/SIM.md §8].
 - 이펙트·시전·카드 그림·모델·소리 신호: CN 클라에서 뽑음(`char_points.py --id` → `build_direction.py --id` → build-data → `add_operator.py --id …` → `add_operator.py --finish`). [화면 미확인] 소리는 아직 잇지 않았다 — 공식 뱅크 일곱(레이즈 다섯·레싱·좌락 하나씩)이 `test/audio-bank-coverage-list.js`에, 실행이 닿지 않는 아홉이 `test/audio-pick-reach-list.js`에 `todo:`로 있다.
 - 시험: `test/content/op_leizi2.test.js`(12)·`op_lessng.test.js`(10)·`op_zuole.test.js`(10) — 모든 폼·모듈, 세 스킬, 재능. 선발 수 47 → 50명(폼 184 → 193), 선발 소환물 22 그대로. golden: `diy-084`~`diy-088` 새 시나리오, `diy-083`은 내용이 바뀜(그 판의 선발에 레이즈 더 썬더브링어가 들어옴 — 이펙트 golden 차이로 봄), 다른 가족 변화 없음.
 - 재발 방지: `test/content/op_leizi2.test.js`·`op_lessng.test.js`·`op_zuole.test.js`

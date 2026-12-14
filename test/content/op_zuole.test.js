@@ -111,6 +111,9 @@ test('S1 破虏 (AUTO, 2 charges, data DEFAULT): the next attack at 145 % / 160 
       // (a 'replace' cast: its strike is the next attack's OnAttack frame)
       assert.ok(h.runUntil(() => hitsBy(h, u).some((c) => c.dmg.isSkill), 2), `T${tier}: the strike`);
       h.step();
+      // the extra strikes follow 0.1 s apart (skchr_zuole_1 MultiMeleeAttack `_triggerDelta`), not with the first
+      assert.equal(hitsBy(h, u).filter((c) => c.dmg.isSkill).length, 1, `T${tier}: one strike at first`);
+      h.run(0.25);
       const sk1 = hitsBy(h, u).filter((c) => c.dmg.isSkill);
       assert.equal(sk1.length, strikes, `T${tier} at ${ratio * 100} % HP: ${strikes} strike(s)`);
       for (const c of sk1) {
