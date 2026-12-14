@@ -2060,16 +2060,35 @@ export class AudioManager {
   }
 
   /**
-   * Play sfx.kit key `hk` (null = nothing) — its mixer group (sfx.kitGrp), its bank's popOldest (sfx.kitLimit), one bank per key.
-   * Returns whether the key has a sound.
+   * The file one play of sfx.kit key `k` sounds (null without one), docs/rules/audio.md 「키트 소리 키의 여러 파일·볼륨」: a bank
+   * of several files draws one by weight on every play (sfx.kitOr — SoundFXBank._GenerateWeightedRandomSound, cueFile), with
+   * that file's own volume and bank values; else `sfx.kit[k]`, its volume (sfx.kitVol) and its place's bank values (sfx.pl.kit).
+   * `gain`: the key's mixer group (sfx.kitGrp, else `grp`) × that volume.
+   * @param {any} sfx manifest audio.sfx (any: data read field by field) @param {string} k @param {string} grp
+   * @returns {{ url: string, gain: number, play: unknown } | null}
+   */
+  _kitFile(sfx, k, grp) {
+    const url = sfx?.kit?.[k];
+    if (typeof url !== 'string') return null;
+    const or = sfx.kitOr?.[k];
+    const f = Array.isArray(or) ? cueFile({ or }, this.random) : null;
+    const g = groupGain(sfx.kitGrp?.[k] ?? grp);
+    if (f) return { url: f.url, gain: g * f.vol, play: f.pl ?? null };
+    const v = Number(sfx.kitVol?.[k]);
+    return { url, gain: g * (Number.isFinite(v) && v >= 0 ? v : 1), play: sfx.pl?.kit?.[k] };
+  }
+
+  /**
+   * Play sfx.kit key `hk` (null = nothing) — its mixer group (sfx.kitGrp), its bank's popOldest (sfx.kitLimit), one bank per key;
+   * the file and its volume by _kitFile. Returns whether the key has a sound.
    * @param {string | null} hk @param {number | null} [delay] @param {Array<() => void> | null} [held]
    */
   _kitSound(hk, delay = null, held = null) {
     const sfx = hk ? this.getManifest()?.audio?.sfx : null;
-    const url = sfx?.kit?.[/** @type {string} */ (hk)];
-    if (typeof url !== 'string') return false;
+    const f = hk ? this._kitFile(sfx, hk, 'Battle_P_SImp') : null;
+    if (!f) return false;
     // 2026-11-28: its own bank's values where the file table holds another bank's (sfx.pl.kit: 포로 풀림 liberty:force, cap 2)
-    const cancel = this._play(url, { volume: groupGain(sfx.kitGrp?.[/** @type {string} */ (hk)] ?? 'Battle_P_SImp'), limited: true, bank: `kit:${hk}`, pop: sfx.kitLimit?.[/** @type {string} */ (hk)] ?? null, delay, play: sfx.pl?.kit?.[/** @type {string} */ (hk)] });
+    const cancel = this._play(f.url, { volume: f.gain, limited: true, bank: `kit:${hk}`, pop: sfx.kitLimit?.[/** @type {string} */ (hk)] ?? null, delay, play: f.play });
     if (held && cancel) held.push(cancel); // `held`: the caller's list of sounds it may cancel before they start
     return true;
   }
@@ -2137,10 +2156,11 @@ export class AudioManager {
    */
   _dollSwitch(id, ds) {
     const sfx = this.getManifest()?.audio?.sfx;
-    const gain = (/** @type {string} */ k) => groupGain(sfx?.kitGrp?.[k] ?? 'Battle_Skill_Important');
+    const file = (/** @type {string} */ k) => this._kitFile(sfx, k, 'Battle_Skill_Important');
     if (ds.stop) stopSkillLoop(this, `${id}:doll`);
-    for (const k of ds.play) if (typeof sfx?.kit?.[k] === 'string') this._play(sfx.kit[k], { volume: gain(k), limited: true, bank: `kit:${k}`, play: sfx.pl?.kit?.[k] });
-    if (ds.hold && typeof sfx?.kit?.[ds.hold.key] === 'string') startSkillLoop(this, `${id}:doll`, sfx.kit[ds.hold.key], gain(ds.hold.key), { loop: false, fade: ds.hold.fade, play: sfx.pl?.kit?.[ds.hold.key] });
+    for (const k of ds.play) { const f = file(k); if (f) this._play(f.url, { volume: f.gain, limited: true, bank: `kit:${k}`, play: f.play }); }
+    const h = ds.hold ? file(ds.hold.key) : null;
+    if (ds.hold && h) startSkillLoop(this, `${id}:doll`, h.url, h.gain, { loop: false, fade: ds.hold.fade, play: h.play });
   }
 
   /**

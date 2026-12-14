@@ -30,7 +30,7 @@ import { EMOTE_CATALOG } from '../../shared/constants.js';
 import { voiceTwin, VOICE_TWINS } from './voice.mjs'; // local patch
 import { skillStartSounds, skillStartIsFallback, skillStartBank } from './skill-sfx.mjs'; // local patch
 import { loadCharModes, loadSkillCast, castCues, dropCastCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadSkillBegin, skillBeginLeads, bankOr } from './skill-mode-sfx.mjs'; // local patch
-import { kitHitSfx, kitHitGroups, kitHitLimits, KIT_HIT_BANKS } from './kit-sfx.mjs'; // local patch
+import { kitHitSfx, kitHitGroups, kitHitLimits, kitHitOr, kitHitVolumes, KIT_HIT_BANKS } from './kit-sfx.mjs'; // local patch
 
 /**
  * The voice slots are read from the zh_CN charword table, whose voiceIds are always `CN_*`: the other dubs
@@ -955,6 +955,8 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
   template.audio.sfx.kit = kitHitSfx(audio, soundLeaf, notes); // local patch: the kits' skill hit sounds (tools/assets/kit-sfx.mjs)
   template.audio.sfx.kitGrp = kitHitGroups(audio); // local patch: their mixer groups (public/js/audioOfficial.js)
   template.audio.sfx.kitLimit = kitHitLimits(audio); // local patch: their banks' popOldest / maxSoundAllowed (audio.js)
+  template.audio.sfx.kitOr = kitHitOr(audio, soundLeaf); // a key whose bank has several files: one drawn by weight per play
+  template.audio.sfx.kitVol = kitHitVolumes(audio); // a one-file key's bank volume (audio.js _kitFile)
   const snap = snapshotSfx(audio, soundLeaf, template.audio.sfx); // local patch: mixer snapshots (audioOfficial.js)
   if (snap) template.audio.sfx.snap = snap;
   const bank = bankPlayTable(audio, leafPaths, template.audio.sfx); // 2026-10-10: pitch range + per-bank cap (audio.js _play)

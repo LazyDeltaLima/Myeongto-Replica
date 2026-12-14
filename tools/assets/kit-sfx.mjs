@@ -4,6 +4,8 @@
 // bank below exists with its own file). The client maps the kits' battle.fx events to these keys
 // (public/js/audio.js kitHitKey) and plays `sfx.kit[key]`, limited per key.
 
+import { bankOr } from './skill-mode-sfx.mjs';
+
 export const KIT_HIT_BANKS = Object.freeze({
   // 오올헤약: S3's whirlwind landing; the 浮空 of her skills (heyak_s_1[levitate], heyak_s_2 / _3[hit_levitate] CreateBuff `audioSignal`)
   'heyak:windHit': 'battle.ON_PROJECTILE_HIT.projectile_chr_heyak_s3',
@@ -671,6 +673,39 @@ export function kitHitSfx(audio, soundLeaf, notes = []) {
     const paths = audio.bank(bank);
     if (paths && paths.length) out[key] = soundLeaf(paths);
     else notes.push(`kit hit SFX ${key}: no sound in ${bank}`);
+  }
+  return out;
+}
+
+/**
+ * sfx.kitOr: key → the files of its bank with their weights, for the keys whose bank has several ([{ u, w, v?, dl? }],
+ * skill-mode-sfx.mjs bankOr, a cue's `or`) — the client draws one per play (SoundFXBank._GenerateWeightedRandomSound;
+ * public/js/audio.js _kitFile → audioOfficial.js cueFile). `sfx.kit[key]` stays the first file: the other paths of a
+ * leaf are download fallbacks only (plan.mjs soundLeaf), so 司霆惊蛰's lightning sounded `_ls` alone of its `_ls` / `_lb`
+ * (50·50). docs/rules/audio.md 「키트 소리 키의 여러 파일·볼륨」.
+ * @param {{ soundsOf?: Function, fileOf?: Function }} audio @param {(paths: string[]) => unknown} soundLeaf
+ */
+export function kitHitOr(audio, soundLeaf) {
+  /** @type {Record<string, unknown>} */
+  const out = {};
+  for (const [key, bank] of Object.entries(KIT_HIT_BANKS)) { const or = bankOr(audio, bank, soundLeaf); if (or) out[key] = or; }
+  return out;
+}
+
+/**
+ * sfx.kitVol: key → its bank sound's volume where it is not 1 (the keys of one file; a key of several has each file's in
+ * sfx.kitOr) — played at its mixer group's gain × it, as a unit's cue (audioOfficial.js officialGain). docs/rules/audio.md
+ * 「키트 소리 키의 여러 파일·볼륨」.
+ * @param {{ bank: (name: string) => string[], mixOf?: (paths: string[]) => ({ vol?: number }|null), soundsOf?: Function }} audio
+ */
+export function kitHitVolumes(audio) {
+  /** @type {Record<string, number>} */
+  const out = {};
+  if (typeof audio.mixOf !== 'function') return out;
+  for (const [key, bank] of Object.entries(KIT_HIT_BANKS)) {
+    if (bankOr(audio, bank, (p) => p)) continue;
+    const v = audio.mixOf(audio.bank(bank))?.vol;
+    if (Number.isFinite(v) && v !== 1) out[key] = /** @type {number} */ (v);
   }
   return out;
 }

@@ -151,6 +151,20 @@ test('every place of the committed manifest with its own values hands them to _p
     walk(u);
   }
   for (const [k, v] of Object.entries(sfx.pl?.kit ?? {})) { const { a, played } = recorder(); a._kitSound(k); check(`kit ${k}`, sfx.kit[k], v, played); seen.add('kit'); }
+  // a kit key's weighted files (sfx.kitOr, audio.js _kitFile): the roll lands on each file with its own values
+  for (const [k, or] of Object.entries(sfx.kitOr ?? {})) {
+    const tot = or.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.w, 0);
+    let before = 0;
+    for (const x of or) {
+      const r = (before + x.w / 2) / tot;
+      before += x.w;
+      if (!Array.isArray(x.pl)) continue;
+      const { a, played } = recorder();
+      a.random = () => r;
+      a._kitSound(k);
+      check(`kit ${k} weighted file`, x.u, x.pl, played);
+    }
+  }
   for (const [k, v] of Object.entries(sfx.pl?.battle ?? {})) { const { a, played } = recorder(); a.battle(k); check(`battle ${k}`, sfx.battle[k], v, played); seen.add('battle'); }
   // a summon's deploy sound (deploySfxUrl → tokenDeploy) is known by its url
   const { a, played } = recorder();

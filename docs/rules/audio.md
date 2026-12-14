@@ -557,6 +557,20 @@
   여섯째 묶음은 `test/audio-cue-links.test.js` 「the kits' swings, attacks and hits carry their sound keys in a battle」·무스 연격·홈바운드 실제 판,
   라플란드 더 데카덴차 S1 드론은 `test/content/kits_alt_t6.test.js`, 유키 마코토는 `test/audio-makoto-sounds.test.js`의 실제 판).
 
+## 키트 소리 키의 여러 파일·볼륨 (2026-12-14, 공식 `audio_data.json` 뱅크 값)
+
+- 공식: 뱅크는 울릴 때마다 `sounds[]` 중 하나를 가중치로 고르고(`SoundFXBank._GenerateWeightedRandomSound`), 그 소리의 볼륨으로 낸다(믹서 그룹 게인 ×
+  뱅크 볼륨 — 위 「스킬 모드 효과음·믹서 볼륨」). 키트 키도 같은 뱅크다.
+- 전에는 `sfx.kit[키]`가 파일 하나였다: `plan.mjs soundLeaf`의 여러 경로는 받기 실패 때의 대안(`alts`)이라 첫 파일만 남았고(키 412개 중 여러 파일 뱅크는
+  레이즈 더 썬더브링어(가드, `char_1043_leizi2`) 낙뢰 `leizi2:thunder` = `ON_PROJECTILE_STOP.projectile_char_leizi2_t_1`의 `_ls`·`_lb` 50·50 하나 — `_ls`만 났다),
+  `audio.js _kitSound`는 그룹 게인만 써서 뱅크 볼륨이 1이 아닌 키 14개(그레이 더 라이트닝베어러 S2 시작 2.5, 페넌스 S2 타격 0.5 등)가 공식과 다른 크기로 났다.
+- 지금: `tools/assets/kit-sfx.mjs kitHitOr`가 여러 파일 뱅크의 키를 매니페스트 `sfx.kitOr[키]`(`skill-mode-sfx.mjs bankOr` — 큐의 `or`·`skillOr`와 같은 꼴
+  `[{ u, w, v?, dl? }]`)에, `kitHitVolumes`가 파일 하나인 키의 볼륨(1이 아닐 때)을 `sfx.kitVol[키]`에 싣는다. `audio.js _kitFile`이 `_kitSound`·`_dollSwitch`에서
+  `kitOr`가 있으면 울릴 때마다 `cueFile`로 하나를 고르고(그 파일의 볼륨·제 뱅크 값 `pl`), 없으면 `sfx.kit[키]`와 `kitVol`. 동시 상한 목록은 키 하나(`kit:<키>`) —
+  한 뱅크의 파일들은 한 목록. `sfx.kit[키]`는 첫 파일 그대로(디버그 화면 등 키가 있는지만 보는 곳). `kitOr` 파일의 `pl`은 `PLAY_SITES`에 있다. [들어 보지 않음]
+- 재발 방지: `test/audio-kit-bank-files.test.js`(공식 표의 모든 키트 뱅크 ↔ `kitOr`·`kitVol` 훑기 + 관리자 경로 낙뢰 `_ls`/`_lb`·볼륨),
+  `test/audio-bank-site-play.test.js`(`kitOr`의 `pl` 자리).
+
 ## 재능·소환물 능력 소리 (2026-10-11, 클라 신호 규칙 + EN 클라 버프 템플릿; 관리자 결정 「공식이랑 동일하게」)
 - 공식: 재능도 자기 능력이다 — 신호 `<charId>.T.<n>`(`UnitMode.GenerateSignalId`), START = 능력 시작(`AbilityStandard.OnCastStart`),
   ON = 판정 순간. 스킬 프리팹의 투사체는 발사 순간 `ON_PROJECTILE_BORN.<키>`. 소환물도 자기 프리팹 `_modes`의 신호(위 「공격 소리 신호」). 뱅크는 zh_CN
@@ -1678,7 +1692,7 @@
 
 - **레이즈 더 썬더브링어**(가드, `char_1043_leizi2`):
   - 낙뢰(재능 「명단」·「추책」 모두 thunder 능력의 `projectile_char_leizi2_t_1`) — 쏜 0.15초 뒤 내려앉을 때 투사체 STOP(`lightning`의 `[leizi2:thunder, 0.15]`,
-    `kcut` — 그녀가 없어지면 투사체도 멈춤 `_stopWhenSourceInvalid`). 뱅크는 파일 둘(`_ls`·`_lb`, 가중치 50·50)인데 키 소리는 첫 파일만 난다(아래 「안 한 것」).
+    `kcut` — 그녀가 없어지면 투사체도 멈춤 `_stopWhenSourceInvalid`). 뱅크는 파일 둘(`_ls`·`_lb`, 가중치 50·50) — 울릴 때마다 가중치로 하나(위 「키트 소리 키의 여러 파일·볼륨」).
   - S1·S2 시전: 착지 모드(`S1_Landing`의 `anime`, `S2_Landing`의 Attack)의 BuffToOwner(ON_CAST_START, 추책을 거는 `leizi2_t_1[trigger]`)
     audioSignal `leizi2_t_1[s1]`·`[s2]` — 스킬의 `startK`(S1은 충전마다). S3의 `leizi2_t_1[s3]`은 뱅크가 없어 무음.
   - S1의 세 공격(`S1_Landing` Attack의 둘째 자식 `damage`: `s1_m`·`s1_l`·`s1_r` = `attack.1.2.1`~`.3`, 모드의 `_addIndexToSignalId`): 0.3초에 `s1_m`의 ON 한 번
@@ -1693,7 +1707,6 @@
   `skchr_zuole_3.6`(`p_atk_wrrsrd_s`) — 베기 `aoe`의 `k`. 전에는 시전 큐로 첫 베기만 났고 마지막 소리는 없었다(키트가 내는 뱅크라 `castCues`에서 빠짐 —
   `plan.mjs kitBanks`). 배리어: `zuole_s_3[shield]` ON_BUFF_START(값 > 0) → `zuole_s_3[shield_fx_1]` audioSignal `zuole_skill_3_shield`(이펙트가 보일 때) —
   새 배리어일 때만(`kitHit`; 가진 배리어에 더하는 것은 `EXTEND`라 새 시작이 아님).
-- 안 한 것(관리자 노트에 남음): 여러 파일 뱅크의 키(`sfx.kit`은 첫 파일 하나 — 공식은 가중치로 고름). [들어 보지 않음]
 - 재발 방지: `test/content/op_leizi2.test.js` 「her sounds ride her events」, `op_lessng.test.js` 「lessng_s3[anti]'s branch」, `op_zuole.test.js` 「S3's sounds ride its events」
   (실제 전투의 사건 `k`; 키를 빼면 실패함을 봄), 목록은 `audio-bank-coverage-list.js`·`audio-pick-reach-list.js`·`audio-skill-silence-list.js`(양쪽 검사).
 

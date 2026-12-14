@@ -551,7 +551,7 @@ export function snapshotSfx(audio, soundLeaf, sfx) {
     for (const e of Object.values(u?.ends || {})) add(e?.grp, e?.url);
     for (const d of Object.values(u?.dub || {})) for (const e of [d?.born, ...Object.values(d?.skills || {})]) if (e) add(e.grp, e.url);
   }
-  for (const [k, g] of Object.entries(sfx?.kitGrp || {})) add(g, sfx?.kit?.[k]);
+  for (const [k, g] of Object.entries(sfx?.kitGrp || {})) { add(g, sfx?.kit?.[k]); for (const x of sfx?.kitOr?.[k] || []) add(g, x?.u); }
   const known = new Set();
   const walk = (o) => { if (typeof o === 'string' || o?.alts) for (const u of leafUrls(o)) known.add(u); else if (o && typeof o === 'object') for (const v of Object.values(o)) walk(v); };
   walk(sfx);
@@ -728,6 +728,7 @@ const PLAY_SITES = Object.freeze([
   /^units\.[^.]+\.(loops|ends)\.\d+\.url$/, /^units\.[^.]+\.extras\.\d+\.\d+\.url$/,
   /^units\.[^.]+\.(attack|hit|die|born|on|skill)$/, /^units\.[^.]+\.skills\.\d+$/, /^units\.[^.]+\.modes\.\d+\.(attack|hit|on)$/,
   /^(ui|battle|kit)\.[^.]+$/, /^seasonUi\.[^.]+\.[^.]+$/,
+  /^kitOr\.[^.]+\.\d+\.u$/, // audio.js _kitFile → cueFile: a kit key's weighted files
 ]);
 
 /** @param {any} sfx @param {{ leaf: object, v: number[], path: string[], parent: any, key: string }[]} sites */
