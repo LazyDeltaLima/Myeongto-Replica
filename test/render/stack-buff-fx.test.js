@@ -61,6 +61,28 @@ test('玛恩纳 解放者: _L_01 from the first stack, _L_02 from mid_stack_cnt,
   assert.deepEqual(at(v, key, 40, o), ['mlynar_attack_01_buff_L_01', 'mlynar_attack_01_buff_L_02', 'mlynar_attack_01_buff_L_03']);
 });
 
+test("司霆惊蛰 解放者: her own leizi2_tr marks — _01 from mid_stack_cnt, swapped for _02 at max_stack_cnt; never 玛恩纳's", () => {
+  const key = 'trait:libratorRamp', o = { mid: 20, max: 40 };
+  const v = view('char_1043_leizi2', key);
+  assert.deepEqual(at(v, key, 1, o), []);
+  assert.deepEqual(at(v, key, 19, o), []);
+  assert.deepEqual(at(v, key, 20, o), ['leizi2_modao_buff_01']);
+  assert.deepEqual(at(v, key, 39, o), ['leizi2_modao_buff_01']);
+  assert.deepEqual(at(v, key, 40, o), ['leizi2_modao_buff_02'], 'leizi2_tr finishes [b] as it makes [c]');
+  assert.deepEqual(at(view('char_0_other', key), key, 40, o), [], 'a librator the entry does not name draws none');
+});
+
+test("司霆惊蛰 S1's charge marks: one more per ready charge (leizi2_s_1[effect_controller]), off the `_buff` name rule", () => {
+  const key = 'skill:leizi2:chargeMark';
+  const v = view('char_1043_leizi2', key);
+  assert.deepEqual(at(v, key, 1), ['leizi2_skill_01_buff_01']);
+  assert.deepEqual(at(v, key, 2), ['leizi2_skill_01_buff_01', 'leizi2_skill_01_buff_02']);
+  assert.deepEqual(at(v, key, 3), ['leizi2_skill_01_buff_01', 'leizi2_skill_01_buff_02', 'leizi2_skill_01_buff_03']);
+  for (const n of ['leizi2_skill_01_buff_01', 'leizi2_skill_01_buff_02', 'leizi2_skill_01_buff_03']) {
+    assert.ok(F.wornPrefabs(PLAYS).has(n) && F.wornPrefabs(null).has(n), `${n}: the status draws it, not the skill's name rule`);
+  }
+});
+
 test("佩佩 S2's level effect by the status's fx hint; the held dodges", () => {
   for (const [lv, want] of [[1, ['pepe_buff_level_01']], [2, ['pepe_buff_level_02']], [3, ['pepe_buff_level_03']], [null, []]]) {
     const v = view('char_4058_pepe', 'pepe:rage', { statusFrom: new Map([['pepe:rage', { src: null, fx: lv, n: 0 }]]) });

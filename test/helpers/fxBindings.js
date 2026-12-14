@@ -188,7 +188,12 @@ export function handEntries() {
   for (const [k, v] of Object.entries(KEY_FX)) put('KEY_FX', k, v, specPlays(v));
   for (const [k, v] of Object.entries(HINT_FX)) put('HINT_FX', k, v, specPlays(v));
   for (const [k, v] of Object.entries(LAYER_FX)) put('LAYER_FX', k, v, specPlays(v));
-  for (const [k, v] of Object.entries(STACK_FX)) put('STACK_FX', k, v, v.tpl ? stackedPlays(v) : v.flatMap((x) => specPlays(x[1])));
+  const stackPlays = (v) => (v.tpl ? stackedPlays(v) : v.flatMap((x) => specPlays(x[1])));
+  // (a `by` entry: one per holder's fx code)
+  for (const [k, v] of Object.entries(STACK_FX)) {
+    if (v.by) for (const [c, e] of Object.entries(v.by)) put('STACK_FX', `${k}.${c}`, e, stackPlays(e));
+    else put('STACK_FX', k, v, stackPlays(v));
+  }
   for (const [k, v] of Object.entries(END_FX)) put('END_FX', k, v, specPlays(v).map(({ n }) => ({ n, life: 'once' })));
   // 2026-12-08: a summon's skill buff by its mode (fxgame.js summonFx gives the mode): every mode its key's rows ask about
   const byMode = (s) => {

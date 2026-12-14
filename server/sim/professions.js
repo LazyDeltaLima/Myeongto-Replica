@@ -104,7 +104,7 @@ import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
  * A unit whose profile is resolved (battle/players.js _setupUnit): what the install helpers and the profile callbacks
  * get. An install helper that sets its own `trait` fields first takes the unit with them set (`LibratorUnit` …).
  * @typedef {Unit & { profile: Profile }} ProfiledUnit
- * @typedef {ProfiledUnit & { trait: ProfessionState & { ramp: number } }} LibratorUnit
+ * @typedef {ProfiledUnit & { trait: ProfessionState & { ramp: number, rampBuff?: () => void } }} LibratorUnit
  * @typedef {ProfiledUnit & { trait: ProfessionState & { ammo: number, reloading: boolean, reloadCd: number } }} HunterUnit
  * A trait blackboard (`def.traitBb`, data `trait.bb`).
  * @typedef {Record<string, unknown>} TraitBb
@@ -418,6 +418,9 @@ const installLibrator = (battle, unit) => {
     const n = Math.round(unit.trait.ramp / (rampMax / rampTime));
     battle.fx('stacks', { x: unit.x, y: unit.y, id: unit.id, buff: 'trait:libratorRamp', n, max: rampTime, ...(unit.profile.rampMid > 0 ? { mid: unit.profile.rampMid } : {}) });
   };
+  // a kit that keeps the ramp past the skill's end gives it back through this (司霆惊蛰 S1 while a charge remains: the status
+  // and its stack count, so its marks stay as the client's do)
+  unit.trait.rampBuff = rampBuff;
   battle.every(1, () => {
     if (!unit.alive || !unit.deployed || unit.skill?.active) return;
     const was = unit.trait.ramp;

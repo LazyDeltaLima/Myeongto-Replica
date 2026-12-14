@@ -146,11 +146,8 @@ const UNPLAYED = {
   'zumama_e_4|zumama_equipment_range_01': 'unconditional',
   'bgsnow_s3[eff_up]|token_bgsnow_subbow_skill_03_buff_01_up': 'directional',          // 鸿雪 the typewriter's S3 copy
   'bgsnow_s3[eff_down]|token_bgsnow_subbow_skill_03_buff_01_down': 'directional',
-  // 司霆惊蛰 and 止颂 (自选 picks, 2026-12-13): state-held rows not wired yet (the maintainer's to-do list) — the trait's stack
-  // marks while no skill runs, S1's third charge mark, S1's ready hint (lessng_a[s1_eff]: FilterByTargetSpRatio)
-  'leizi2_tr_effect[b]|leizi2_modao_buff_01': 'cond',
-  'leizi2_tr_effect[c]|leizi2_modao_buff_02': 'cond',
-  'leizi2_s_1[effect_3]|leizi2_skill_01_buff_03': 'condOther',
+  // 止颂 (a 自选 pick, 2026-12-13): a state-held row not wired yet (the maintainer's to-do list) — S1's ready hint
+  // (lessng_a[s1_eff]: FilterByTargetSpRatio)
   'lessng_s1[eff]|lessng_skill_01_hint': 'condOther',
 };
 
@@ -172,7 +169,8 @@ test('every hand-table entry cites the client key it stands for', () => {
   const none = [];
   for (const [ev, by] of Object.entries(KIT_OFFICIAL)) for (const [b, fn] of Object.entries(by)) if (!fn.src) none.push(`KIT_OFFICIAL ${ev}.${b}`);
   for (const [name, t] of Object.entries({ KEY_FX, HINT_FX, LAYER_FX, STACK_FX, END_FX, TALENT_ALWAYS, NOTE_FX })) {
-    for (const [k, v] of Object.entries(t)) if (!v.src) none.push(`${name} ${k}`);
+    // (a STACK_FX `by` entry: each holder's own)
+    for (const [k, v] of Object.entries(t)) for (const [c, e] of v.by ? Object.entries(v.by) : [[null, v]]) if (!e.src) none.push(`${name} ${k}${c ? `.${c}` : ''}`);
   }
   for (const [name, t] of Object.entries({ SKILL_HELD, SKILL_EDGE })) for (const [k, by] of Object.entries(t)) for (const [i, v] of Object.entries(by)) if (!v.src) none.push(`${name} ${k}.${i}`);
   for (const [k, per] of Object.entries(SOURCE_FX)) {

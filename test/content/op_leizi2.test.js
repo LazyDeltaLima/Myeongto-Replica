@@ -281,6 +281,33 @@ test('S1: "充能耗尽前特性不重置" — the ramp is kept while a charge r
   done(h);
 });
 
+test('S1 effects: the charge marks follow her ready charges skill or not (a status counted 1–3, render/fxstatus.js STACK_FX), and a kept ramp keeps its status and count (docs/rules/fx.md 「선발 레이즈 더 썬더브링어·레싱·좌락」)', () => {
+  const { h, u } = field({ tier: 5, skill: 0, silence: true });
+  const stacks = (buff) => h.eventsOf('fx').filter((e) => e[1] === 'stacks' && e[4]?.id === u.id && e[4].buff === buff).map((e) => e[4].n);
+  const status = (key) => h.eventsOf('status').filter((e) => e[1] === u.id && e[2] === key).map((e) => e[3]);
+  const MARK = 'skill:leizi2:chargeMark', RAMP = 'trait:libratorRamp';
+  h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.run(8.05);
+  assert.deepEqual(stacks(MARK), [1], 'initSp 17 is one charge from the deployment');
+  u.skill.gainSp(999);
+  h.run(0.15);
+  assert.deepEqual(stacks(MARK), [1, 3]);
+  assert.deepEqual(status(MARK), [1]);
+  const rampN = stacks(RAMP).at(-1);
+  h.b.removeBuff(u, 'test:silence');
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill.active, 2));
+  assert.deepEqual(stacks(MARK), [1, 3, 2], 'spent at the cast');
+  const kept = h.eventsOf('fx').filter((e) => e[1] === 'stacks' && e[4]?.id === u.id && e[4].buff === RAMP);
+  assert.deepEqual(status(RAMP), [1, 0, 1], 'the skill\'s end takes the trait status off and the kept ramp gives it back');
+  assert.ok(u.findBuff(RAMP) && kept.at(-1)[4].n === rampN, `the kept ramp's count again (${kept.at(-1)[4].n} vs ${rampN})`);
+  assert.ok(h.runUntil(() => u.skill.activations === 3 && !u.skill.active, 10));
+  h.run(0.15);
+  assert.deepEqual(stacks(MARK).slice(1, 4), [3, 2, 1]);
+  assert.deepEqual(status(MARK), [1, 0], 'off with the last charge');
+  assert.ok(!u.findBuff(RAMP), 'the last charge resets the ramp');
+  done(h);
+});
+
 test('S2 正霆摄威 (MANUAL, data SEARCH): range = the low tiles 3 four-way steps from hers (high ground and the field\'s edge stop it), 3 targets with air units for 110 % / 125 % ATK × 1.11, +10 % ATK per lightning cast up to 25, all gone after 36 s', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);

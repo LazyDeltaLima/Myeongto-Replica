@@ -91,6 +91,8 @@ const S1_ARMS = Object.freeze([
 ]);
 /** skchr_leizi2_1 leizi2_s_1 lifeTime (PRTS "技能持续0.5s") and the s1_* abilities' `_preDelay`. */
 const S1_TIME = 0.5;
+/** The status S1's charge marks are drawn by (render/fxstatus.js STACK_FX). */
+const CHARGE_MARK = 'skill:leizi2:chargeMark';
 const S1_STRIKE_AT = 0.3;
 /** PRTS 明断 备注: "部署后每1.0333秒对自身当前攻击范围内所有地块执行计数判定" (31 ticks). */
 const COUNT_IV = 31 / 30;
@@ -339,8 +341,29 @@ export default {
             if (c.unit !== unit || unit.mem.leiziRamp == null) return;
             unit.trait.ramp = unit.mem.leiziRamp;
             unit.mem.leiziRamp = null;
-            if ((unit.trait.ramp ?? 0) > 0 && unit.alive) battle.addBuff(unit, { key: 'trait:libratorRamp', mods: { atkPct: unit.trait.ramp } });
+            // (the trait's own status and stack count: leizi2_tr_effect[b] / [c] stay too — leizi2_s_cast finishes them only
+            // with the last charge)
+            if ((unit.trait.ramp ?? 0) > 0 && unit.alive) unit.trait.rampBuff();
           }, { owner: unit, priority: -100 });
+          // S1's charge marks: the skill's extra ability holds leizi2_s_1[effect_controller] (a 0.1 s trigger), which keeps
+          // [effect_1] / [effect_2] / [effect_3] (leizi2_skill_01_buff_01 / _02 / _03) while 1 / 2 / 3 charges are ready
+          // (CompareCharSkillAvailableCnt) — skill or not (official client). The sim's charges are that count: a status whose
+          // stack count is the charges (render/fxstatus.js STACK_FX 'skill:leizi2:chargeMark')
+          let shown = 0;
+          const marks = () => {
+            const n = unit.alive && unit.deployed ? Math.max(0, unit.skill?.charges ?? 0) : 0;
+            const was = unit.findBuff(CHARGE_MARK) ? shown : 0;   // (a death or a retreat clears the buffs)
+            if (n === was) return;
+            if (!n) battle.removeBuff(unit, CHARGE_MARK);
+            else {
+              if (!was) battle.addBuff(unit, { key: CHARGE_MARK, visible: true });
+              battle.fx('stacks', { x: unit.x, y: unit.y, id: unit.id, buff: CHARGE_MARK, n });
+            }
+            shown = n;
+          };
+          battle.every(0.1, marks, { owner: unit });
+          // (leizi2_s_1[ready] triggers the controller at the skill's start)
+          battle.on('skillStart', (c) => { if (c.unit === unit) marks(); }, { owner: unit });
         }
         if (id !== S3) return;
         // S3: the currents

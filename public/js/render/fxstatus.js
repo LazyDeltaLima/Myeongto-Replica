@@ -530,10 +530,13 @@ export const LAYER_FX = Object.freeze(/** @type {Record<string, readonly FxSpec[
  * FilterByBuffStackCount creates at its count. 2026-10-23 (묶음 K3): an entry may instead be `stacked` — the key's rows judged
  * at the count (卡涅利安's mark, 阿斯卡纶, 夕, 洛洛, 玛恩纳); the arrays left are the ones the rows cannot pick by the count
  * alone (信仰搅拌机's swap is its prefab's SwitchableEffectByBuffStackCnt, 琳琅诗怀雅's [max] sits behind CheckCost, 妮芙's
- * behind the 凋亡 burst type).
+ * behind the 凋亡 burst type). 2026-12-14: an entry may be `{ by }` — one per holder's fx code, for a status several operators'
+ * kits share with each their own template (the 解放者 trait ramp: 玛恩纳's mlynar_tr, 司霆惊蛰's leizi2_tr); a holder it does
+ * not name draws none.
  * @typedef {number | 'max' | 'mid'} StackBound
  * @typedef {readonly [from: StackBound, spec: FxSpec, below?: StackBound]} StackRow
  * @typedef {{ readonly tpl: string, readonly counted: string, readonly bundle: string, readonly frac: number | string }} StackedFx
+ * @typedef {{ readonly by: Readonly<Record<string, StackedFx | readonly StackRow[]>> }} StackBy
  * @param {string} bundle
  * @param {string} name
  * @returns {FxSpec}
@@ -549,7 +552,15 @@ const st = (bundle, name) => Object.freeze(/** @type {FxSpec} */ ([bundle, name,
  * @param {number | string} [frac] a share of the height, or OWN
  */
 const stacked = (key, counted, bundle, frac = OWN) => Object.freeze(cite(key, { tpl: key, counted, bundle, frac }));
-export const STACK_FX = Object.freeze(/** @type {Record<string, StackedFx | readonly StackRow[]>} */ ({
+/**
+ * 2026-12-14: the prefabs of STACK_FX rows a skill's `_buff` name rule would also play at its cast (render/fxmap.js
+ * activationEffects): drawn by their status alone, as a kit's worn buff's are (wornPrefabs).
+ * @type {Set<string>}
+ */
+const STACK_WORN = new Set();
+/** STACK_FX rows whose prefabs are their status's alone (STACK_WORN). @param {readonly StackRow[]} rows */
+const worn = (rows) => { for (const [, spec] of rows) if (typeof spec[1] === 'string') STACK_WORN.add(spec[1]); return rows; };
+export const STACK_FX = Object.freeze(/** @type {Record<string, StackedFx | readonly StackRow[] | StackBy>} */ ({
   'billro:mark': stacked('billro_s_3[mark_effect]', 'billro_s_3[charge][enhance]', 'billro', HEAD),
   // 信仰搅拌机 T1 rmixer_t1[attr_stack] rmixer_buff_01, whose SwitchableEffectByBuffStackCnt (`_stackCnt` 3, GE) swaps it for
   // rmixer_buff_02 at 3 stacks (the first paused — official client)
@@ -567,9 +578,21 @@ export const STACK_FX = Object.freeze(/** @type {Record<string, StackedFx | read
   'nymph:key': Object.freeze(cite('nymph_t_2', /** @type {readonly StackRow[]} */ ([['max', st('nymph', 'nymph_talent_buff_02')]]))),
   // 洛洛 T1: at max_stack_cnt (EQUALS) rockr_t_1[effect_1] rockr_buff_01
   'rockr:rock': stacked('rockr_t_1', 'rockr_t_1[atk]', 'rockr'),
-  // 玛恩纳 解放者 trait: mlynar_tr's stack per second — [a] _L_01 from the first, [b] _L_02 from mid_stack_cnt, [c] _L_03 at
-  // max_stack_cnt (set while the skill is off; mlynar_s_cast's finish ends them with the stacks)
-  'trait:libratorRamp': stacked('mlynar_tr', 'mlynar_tr_atk', 'mlynar'),
+  // the 解放者 trait ramp (professions.js librator: its stack count each second), by whose trait it is. 玛恩纳: mlynar_tr's stack
+  // per second — [a] _L_01 from the first, [b] _L_02 from mid_stack_cnt, [c] _L_03 at max_stack_cnt (set while the skill is
+  // off; mlynar_s_cast's finish ends them with the stacks). 司霆惊蛰: leizi2_tr makes leizi2_tr_effect[b] (leizi2_modao_buff_01)
+  // from mid_stack_cnt and at max_stack_cnt finishes it for [c] (_02) — rows, as `stacked` keeps a held row on past the
+  // count that finishes it; while no skill runs, kept through it, finished with the stacks by leizi2_s_cast (S1: with the
+  // last charge) — official client
+  'trait:libratorRamp': Object.freeze({ by: Object.freeze({
+    mlynar: stacked('mlynar_tr', 'mlynar_tr_atk', 'mlynar'),
+    leizi2: Object.freeze(cite('leizi2_tr', /** @type {readonly StackRow[]} */ ([['mid', st('leizi2', 'leizi2_modao_buff_01'), 'max'], ['max', st('leizi2', 'leizi2_modao_buff_02')]]))),
+  }) }),
+  // 司霆惊蛰 S1's charge marks (op-leizi2.js: the status's count is her ready charges): the skill's extra ability holds
+  // leizi2_s_1[effect_controller], which keeps [effect_1] / [effect_2] / [effect_3] (leizi2_skill_01_buff_01 / _02 / _03)
+  // while 1 / 2 / 3 charges are ready (CompareCharSkillAvailableCnt), skill or not — not the `_buff` name rule's two for the skill
+  'skill:leizi2:chargeMark': Object.freeze(cite('leizi2_s_1[effect_controller]', worn(/** @type {readonly StackRow[]} */ ([[1, st('leizi2', 'leizi2_skill_01_buff_01')],
+    [2, st('leizi2', 'leizi2_skill_01_buff_02')], [3, st('leizi2', 'leizi2_skill_01_buff_03')]])))),
   // 2026-10-31: 麻痹 (the sim's 'palsy' stacks) is the BuffDB buff palsy[stack] (gamedata buff_table), overrideEffectKey
   // common_061_numb_01 over the head, whose SwitchableMultiEffectByBuffStackCnt on palsy[stack] creates common_061_numb_02 at
   // 2 stacks (EQUALS) and _03 from 3 (GE), pausing itself — a paused particle effect is inactive (official client)
@@ -783,11 +806,12 @@ function namedSpec(status, plays) {
 
 /** @type {WeakMap<Plays, Set<string>>} */
 const WORN = new WeakMap();   // plays document → its worn prefabs
-/** @type {Set<string>} */
-const NOT_WORN = new Set();
+/** (without plays.json: STACK_FX's own) @type {Set<string>} */
+const NOT_WORN = STACK_WORN;
 /**
  * 2026-11-06: the prefabs a kit's buff holds as a status (tools/build-fx-plays.mjs `worn`). namedSpec draws them on whoever wears
  * the buff, so a skill's name rule does not (fxgame.js ownedNow): 바이슨 S2's own buff started twice, his allies' on him.
+ * With the STACK_FX rows' that the name rule would also play (STACK_WORN: 司霆惊蛰 S1's charge marks).
  * @param {Plays | null | undefined} plays
  * @returns {Set<string>}
  */
@@ -796,7 +820,7 @@ export function wornPrefabs(plays) {
   if (!keys) return NOT_WORN;
   let set = WORN.get(plays);
   if (!set) {
-    set = new Set();
+    set = new Set(STACK_WORN);
     for (const k of Object.values(keys)) {
       if (!k.worn) continue;
       for (const n of k.held || []) set.add(n);
@@ -979,7 +1003,10 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
       }
       const layers = LAYER_FX[k];
       if (layers) { for (let i = 0; i < Math.min(layers.length, from?.n || 0); i++) byName(out, layers[i]); continue; }
-      const stacks = STACK_FX[k] ?? STACK_FX[k.replace(/:\d+$/, '')];
+      const entry = STACK_FX[k] ?? STACK_FX[k.replace(/:\d+$/, '')];
+      // (a `by` entry: the holder's own — none for a holder it does not name)
+      const stacks = entry && 'by' in entry ? /** @type {StackBy} */ (entry).by[fxCode(v)] ?? null : /** @type {StackedFx | readonly StackRow[] | undefined} */ (entry);
+      if (entry && !stacks) continue;
       if (stacks) {
         const n = from?.n || 1;
         if (/** @type {StackedFx} */ (stacks).tpl) for (const s of stackedSpecs(/** @type {StackedFx} */ (stacks), n, from, plays)) put(out, `${s[0]}/${s[1]}`, s);

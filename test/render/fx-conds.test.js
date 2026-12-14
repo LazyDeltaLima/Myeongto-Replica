@@ -103,7 +103,7 @@ test('STACK_FX by the key\'s rows: the prefabs at each count (夕, 洛洛, 阿�
   assert.deepEqual(shown('ascln:judg:7', { n: 3, max: 3 }), ['ascln/ascln_buff_01', 'ascln/ascln_buff_02']);
   assert.deepEqual(shown('billro:mark', { n: 1 }), ['billro/billro_skill_03_buff_03_01']);
   assert.deepEqual(shown('billro:mark', { n: 5 }), ['billro/billro_skill_03_buff_03_01', 'billro/billro_skill_03_buff_03_02'], '[part] stays');
-  const ramp = (n, mid) => shown('trait:libratorRamp', { n, max: 40, ...(mid ? { mid } : {}) }).map((x) => x.slice(-2));
+  const ramp = (n, mid) => shown('trait:libratorRamp', { n, max: 40, ...(mid ? { mid } : {}) }, { info: { spine: 'char_4064_mlynar' } }).map((x) => x.slice(-2));
   assert.deepEqual(ramp(1, 20), ['01']);
   assert.deepEqual(ramp(20, 20), ['01', '02']);
   assert.deepEqual(ramp(40, 20), ['01', '02', '03']);

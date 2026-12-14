@@ -992,7 +992,7 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(p('aoe', { id: 1, tgts: [5], last: 1 }, 'zuole').map((x) => x.n), ['zuole_skill_03_hit_02']);
   assert.deepEqual(p('revive', { id: 1 }, 'zuole'), [{ n: 'uniequip_002_musha_02', bundle: 'uniequip', on: 'op', life: 'once' }]);
   const leiziKit = readFileSync(path.join(KITS, 'ops/op-leizi2.js'), 'utf8'), zuoleKit = readFileSync(path.join(KITS, 'ops/op-zuole.js'), 'utf8');
-  for (const [kit, re] of [[leiziKit, /battle\.fx\('aoe', \{[^}]*skill: 'leizi2:s1', tgts \}/], [leiziKit, /battle\.fx\('field', \{[^}]*cells: /],
+  for (const [kit, re] of [[leiziKit, /battle\.fx\('aoe', \{[^}]*skill: 'leizi2:s1', tgts[ ,]/], [leiziKit, /battle\.fx\('field', \{[^}]*cells: /],
     [zuoleKit, /battle\.fx\('aoe', \{[^}]*\n?[^}]*tgts: hit\.filter[^}]*last: /]]) {
     assert.match(kit, re, "司霆惊蛰's / 左乐's kit sends the units and tiles its plans draw on (docs/rules/fx.md 「선발 레이즈 더 썬더브링어·레싱·좌락」)");
   }

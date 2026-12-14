@@ -159,15 +159,16 @@ test('kitMomentKeys: a key handed over as a moment, not a buff the unit wears', 
     const { keys } = buildPlays(tables, dir);
     assert.equal(keys.x_h.worn, true);
     assert.equal(keys.x_a.worn, undefined, 'held by the rows, but the kit only sends its moment');
-    assert.deepEqual([...wornPrefabs({ keys })], ['x_worn']);
+    assert.deepEqual([...wornPrefabs({ keys })].filter((n) => !wornPrefabs(null).has(n)), ['x_worn']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('wornPrefabs: a held prefab of a worn key, behind conditions too; no plays, none', () => {
+test('wornPrefabs: a held prefab of a worn key, behind conditions too; no plays, only the STACK_FX rows\' (司霆惊蛰 S1\'s charge marks)', () => {
   const plays = { keys: { a: { held: ['a_buff'], b: 'a', worn: true }, c: { held: [], when: [{ role: 'held', n: 'c_buff' }, { role: 'once', n: 'c_hit' }], b: 'c', worn: true }, d: { held: ['d_buff'], b: 'd' } } };
-  assert.deepEqual([...wornPrefabs(plays)].sort(), ['a_buff', 'c_buff']);
+  const stackRows = ['leizi2_skill_01_buff_01', 'leizi2_skill_01_buff_02', 'leizi2_skill_01_buff_03'];
+  assert.deepEqual([...wornPrefabs(null)].sort(), stackRows);
+  assert.deepEqual([...wornPrefabs(plays)].sort(), ['a_buff', 'c_buff', ...stackRows]);
   assert.equal(wornPrefabs(plays), wornPrefabs(plays), 'kept per document');
-  assert.equal(wornPrefabs(null).size, 0);
 });
 
 test('a skill does not start a prefab its kit\'s status draws: the status alone, once (바이슨 S2)', async () => {
