@@ -71,7 +71,7 @@ import { hasHp, isHpLoss } from '../../../damage.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
-/** @import { DamagedEv } from '../../support/index.js' */
+/** @import { DamagedEv, HitEv } from '../../support/index.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
 const S1 = 'skcom_atk_up[3]';
@@ -148,8 +148,8 @@ export default {
       });
       if (old && b === old && maxCnt > 1) old.data.cnt = Math.min(maxCnt, num(old.data.cnt, 1) + 1);
       // the poison's look: thorns_t_1's overrideEffectKey thorns_buff_01_start on the enemy for the buff's life (its
-      // blackboard `duration`: no durationKey) — render: the 'dmg' 9th field
-      battle.hitFx(e, 'thorns_t_1', unit, dur);
+      // blackboard `duration`: no durationKey) — render: the 'dmg' 9th field, or the 'voidHit' one of a cancelled hit
+      battle.hitFx(e, 'thorns_t_1', unit, dur, true);
     };
 
     return {
@@ -187,11 +187,16 @@ export default {
       },
       talents: [
         { install(battle, unit) { // 神经腐蚀: his attack hits (and the spikes, but under LOR-Δ stage 2+) poison
-          battle.on('damaged', (c) => {
-            if (c.source !== unit || !c.target || c.target.side !== 'enemy' || !c.dmg || c.type === 'element') return;
+          // the poison is the attack ability's `_additiveActiveBuffs`: put on as the hit lands, before its damage, so a dodged
+          // or 无敌-cancelled hit poisons too (AbilityStandard.OnCastOnTarget / Projectile.ActionController.OnHitTarget attach
+          // the buffs first) — the same on its 'voidHit'
+          const hit = (/** @type {DamagedEv | HitEv} */ c) => {
+            if (c.source !== unit || !c.target || c.target.side !== 'enemy' || !c.dmg || ('type' in c ? c.type : c.dmg.type) === 'element') return;
             const tags = c.dmg.tags || [];
             if (c.dmg.isAttack || (spikesPoison && tags.includes('thorns:spike'))) poison(battle, unit, c.target);
-          }, { owner: unit });
+          };
+          battle.on('damaged', hit, { owner: unit });
+          battle.on('voidHit', hit, { owner: unit });
         } },
         { install(battle, unit) { // 故土潮声: 生命回复速度 while no attack of his is younger than `delay` s
           const r = num(t1.hp_recovery_per_sec_by_max_hp_ratio), delay = num(t1.delay, 2);

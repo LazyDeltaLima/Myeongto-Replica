@@ -213,3 +213,98 @@ test('voidHit on the real match path: an operator whose every hit is dodged stil
   assert.equal(b.errors.length, 0, b.errors[0]?.error?.message);
   m.dispose?.();
 });
+
+const ONVOID_RULE = 'docs/rules/fx.md 「공식 전투 이펙트」 취소된 피해의 타격 (hitFx `onVoid`: a moment that does not wait for the damage)';
+
+test('hitFx puts a moment on a cancelled hit\'s \'voidHit\' only with `onVoid` — and on a wholly shielded one from its `damaged` handler', () => {
+  const { h, u, e } = arena();
+  const on = { void: false, voidKey: null };
+  h.b.on('voidHit', (c) => { if (c.target === e) h.b.hitFx(e, on.voidKey, u, undefined, on.void); });
+  const last = () => evs(h, 'voidHit', e.id).at(-1).slice(8);
+  h.b.addBuff(e, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  on.voidKey = 'x[after]';
+  h.b.dealDamage(u, e, { amount: 500, type: 'arts', isAttack: true });
+  assert.deepEqual(last(), [], `a moment that waits for the damage stays off — ${ONVOID_RULE}`);
+  on.voidKey = 'x[buff]'; on.void = true;
+  h.b.dealDamage(u, e, { amount: 500, type: 'arts', isAttack: true });
+  assert.deepEqual(last(), [[['x[buff]', u.id]]], `an \`onVoid\` one goes on it — ${ONVOID_RULE}`);
+  h.b.removeBuff(e, 'test:evade');
+  h.b.addBuff(e, { key: 'test:wall', duration: Infinity, shield: 1e6 });
+  const off = h.b.on('damaged', (c) => { if (c.target === e) h.b.hitFx(e, 'x[shield]', u, undefined, true); });
+  h.b.dealDamage(u, e, { amount: 500, type: 'arts', isAttack: true });
+  assert.deepEqual(last(), [[['x[shield]', u.id]]], 'a hit the shield took all of: its `damaged` handler finds its voidHit');
+  h.b.off(off);
+  h.b.removeBuff(e, 'test:wall');
+  h.b.dealDamage(u, e, { amount: 500, type: 'arts', isAttack: true });
+  h.b.hitFx(e, 'x[late]', u, undefined, true);
+  assert.deepEqual(evs(h, 'dmg', e.id).at(-1).slice(8, 9), [[['x[late]', u.id]]], 'a landed hit: its \'dmg\' as before');
+  checkInvariants(h.b);
+});
+
+// Every hitFx call decides whether its moment plays on a cancelled hit (`onVoid`, its last argument `true`): the number of
+// such calls each file must carry and why. A new call fails here until it is read and listed.
+const HIT_FX = {
+  'op-ascln.js': [0, 'ascln_s_2[enemy]: ON_OWNER_KILLED — the killing blow landed'],
+  'op-bubble.js': [1, 'bubble_t_1: ON_TAKE_DAMAGE VertifyTarget → CreateBuff [atk_down] (its effect) — runs after the cancel too'],
+  'op-excu2.js': [1, 'excu2_s_3[mark][effect]: ON_OUTPUT_DAMAGE CreateBuff [mark] — before the target\'s cancel'],
+  'op-haini.js': [0, 'haini_s_2[modify_talent]: on a kill — the killing blow landed'],
+  'op-indigo.js': [1, 'indigo_s_2[damage]: the buff\'s own effectKey, held whatever its damage comes to'],
+  'op-malist.js': [1, 'malist_t_1: ON_CALCULATE_DAMAGE CreateEffect — before the cancel'],
+  'op-skadi2.js': [0, 'skadi2_s_1[protect]: DamageSplit is false on a cancelled modifier — the CreateEffects after it never run'],
+  'op-thorns.js': [1, 'thorns_t_1: the attack\'s `_additiveActiveBuffs` (overrideEffectKey), on before the damage'],
+  'op-vulpis.js': [0, 'vulpis_t_1: CreateBuff [vfx] after the addition\'s damage node'],
+  'op-wang.js': [1, 'wang_stone3_t[damage]: `_extraActions` buff, overrideEffectKey doroth_bomb_hit'],
+  'critic.js': [0, 'enemy_mhboar_crash / enemy_mnctur_collide_char: CreateEffect after the damage node'],
+  'special.js': [0, 'wintun_m1_s1[real_damage] / ymgtop_m1_t[rotate_attack]: CreateEffect after the damage node'],
+};
+
+test('every hitFx call is decided for a cancelled hit (`onVoid` per file)', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const root = new URL('../../server/sim/content/', import.meta.url);
+  const found = {};
+  for (const dir of ['kits/ops', 'kits/shared', 'enemies']) {
+    for (const f of readdirSync(new URL(dir + '/', root))) {
+      if (!f.endsWith('.js')) continue;
+      const calls = readFileSync(new URL(`${dir}/${f}`, root), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*)/.test(l) && /\bhitFx\(/.test(l));
+      if (calls.length) found[f] = calls.filter((l) => /hitFx\([^;]*,\s*true\)/.test(l)).length;
+    }
+  }
+  assert.ok(found['op-thorns.js'] != null && found['critic.js'] != null, 'the sweep reads the kits and the enemies');
+  for (const [f, n] of Object.entries(found)) {
+    assert.ok(HIT_FX[f], `${f} calls hitFx: decide whether its moment plays on a cancelled hit and list it here — ${ONVOID_RULE}`);
+    assert.equal(n, HIT_FX[f][0], `${f}: ${HIT_FX[f][1]} — ${ONVOID_RULE}`);
+  }
+  for (const f of Object.keys(HIT_FX)) assert.ok(f in found, `${f}: no hitFx call any more — drop it from the list`);
+});
+
+const TAKE_RULE = 'docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」 (a cancelled hit still runs the graphs before its cancel)';
+
+test('a cancelled hit still runs what comes before the cancel: 泡泡 T1 / S2, 棘刺 T1\'s poison, 酒神 T1\'s addition', { skip: !hasGeneratedData() }, () => {
+  const h = makeBattle({ seed: 3, autoFinish: false, timeLimit: 60,
+    defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e6, speed: 0, mass: 0, atk: 100 }) } },
+    units: [
+      { uid: 1, chessId: 'chess_char_2_08_b', elite: true, row: 9, col: 3, dir: 'RIGHT' },
+      { uid: 2, diy: { slot: 5, charId: 'char_293_thorns', skillIndex: 0, uniEquipId: null }, elite: true, row: 10, col: 3, dir: 'RIGHT' },
+      { uid: 3, chessId: 'chess_char_3_18_b', elite: true, row: 11, col: 3, dir: 'RIGHT' },
+    ] });
+  h.step();
+  const bubble = h.unit(1), thorns = h.unit(2), vulpis = h.unit(3);
+  const e = h.spawn('enemy_dummy', { pos: [9, 8] });
+  h.b.addBuff(bubble, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  h.b.dealDamage(e, bubble, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(e.findBuff('bubble:spike'), `泡泡 T1: the attacker's ATK down on a dodged hit — ${TAKE_RULE}`);
+  const t = h.spawn('enemy_dummy', { pos: [10, 8] });
+  h.b.addBuff(t, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  h.b.dealDamage(thorns, t, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(t.buffs.some((b) => String(b.key).startsWith('thorns:poison')), `棘刺 T1: the poison on a 无敌 enemy — ${TAKE_RULE}`);
+  assert.ok(evs(h, 'voidHit', t.id).at(-1)?.[8]?.some?.((m) => m[0] === 'thorns_t_1'), 'and its look on that cancelled hit');
+  const v = h.spawn('enemy_dummy', { pos: [11, 8] });
+  h.b.addBuff(v, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  h.b.dealDamage(vulpis, v, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(evs(h, 'dmg', v.id).some((x) => x[5] === vulpis.id && x[3] === 'arts'), `酒神 T1: the arts addition of a dodged hit lands — ${TAKE_RULE}`);
+  const w = h.spawn('enemy_dummy', { pos: [11, 9] });
+  h.b.addBuff(w, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  h.b.dealDamage(vulpis, w, { amount: 300, type: 'phys', isAttack: true });
+  assert.equal(evs(h, 'dmg', w.id).length + evs(h, 'voidHit', w.id).filter((x) => x[3] === 'arts').length, 0, '… not on a 无敌 one: cancelled with it');
+  checkInvariants(h.b);
+});

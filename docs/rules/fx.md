@@ -236,7 +236,13 @@
     `_effectsWhenHit`·`_effectsWhenReached` — `Projectile.DealHitTarget`), 스노우헌터 재능 1(능력 `_actions`가 피해 앞에서 `CreateEffect`), 데겐블레허 S2(피해 전에 붙는 버프 `[blocked]`·`[not_blocked]`의 제 이펙트).
     모피어스 S1(능력 `MeleeAttack`의 `UberEffectEmitter` `_hitEffects` `morphs_skill_01_hit_01`, 2026-12-14). 안 싣는 것: 피해 노드 뒤의 `CreateEffect`(네크라스 S2·트라고디아 S2·홈바운드·쏜즈 더 로드스타 S2·S3·유키 마코토 S2·테리토리야·
     클레멘티아·스펙터 디 언체인드 S3(`ghost2_s_3[attack]`)·쥐 S2·프라마닉스 더 프레리타 재능·Miss.Christine 재능·위 재능·디아만테 S1·S2·만트라 재능·필라에 S2·님프 S3 — 님프는 마법 피해 뒤 `AlwaysNext`로 원소 피해까지 가지만 둘 다 같이 취소됨).
-    대상 쪽 처리기가 'dmg' 뒤에 붙이는 순간(`hitFx`)은 따로 [남음]. 유키 마코토 S3이 무적·수면 대상을 칠 때도 실린다(2026-12-14: 출처의 ON_CALCULATE_DAMAGE는 취소 전에 돎 — `rules/sim.md` 「무적·수면 대상에게 간 피해의 계산」). 타격 소리는 `audio.md` 「공격 소리 신호」 「HP에 안 닿은 타격」.
+    대상 쪽 처리기가 'dmg' 뒤에 붙이는 순간(`battle.hitFx`)은 마지막 인자 `onVoid`가 참일 때만 취소된 피해의 `'voidHit'`에도 붙는다(2026-12-14,
+    `damage.js hitFx` — 보호막이 다 받은 타격은 그 `damaged` 처리기가 `'voidHit'`을 찾음). 참인 것(공식 클라에서 확인): 버프의 제 이펙트(왕 S3 `wang_stone3_t[damage]`
+    `overrideEffectKey` `doroth_bomb_hit`, 인디고 S2 `indigo_s_2[damage]` `effectKey`, 쏜즈 재능 1 `thorns_t_1`), 취소 전에 도는 그래프의 것(미니멀리스트 재능
+    `malist_t_1` ON_CALCULATE_DAMAGE, 이그제큐터 디 엑스 포에데레 S3 `excu2_s_3[mark][effect]` ON_OUTPUT_DAMAGE, 버블 재능 1 `bubble_t_1` ON_TAKE_DAMAGE).
+    거짓: 피해 노드 뒤의 것(스카디 더 커럽팅 하트 S1 `DamageSplit` 뒤, 불피스폴리아 `vulpis_t_1[vfx]`, 적 `enemy_mhboar_crash`·`enemy_mnctur_collide_char`·
+    `wintun_m1_s1[real_damage]`·`ymgtop_m1_t[rotate_attack]`), 처치에 붙는 것(루실라 S2·아스카론 S2). 재발 방지: `test/sim/void-hit-event.test.js`
+    「every hitFx call is decided for a cancelled hit」(`HIT_FX`). 유키 마코토 S3이 무적·수면 대상을 칠 때도 실린다(2026-12-14: 출처의 ON_CALCULATE_DAMAGE는 취소 전에 돎 — `rules/sim.md` 「무적·수면 대상에게 간 피해의 계산」). 타격 소리는 `audio.md` 「공격 소리 신호」 「HP에 안 닿은 타격」.
     같은 순간 같은 대상의 타격을 한 번으로 줄이는 `HIT_GAP_S`(0.12초, 이 포크의 솎음)는 재능 자체 공격(`sig`, 圣约送葬人 'T.1')을 따로 센다 — 회피된 S2 공격의
     타격이 이제 나오면서 뒤따르는 T.1 사격의 `excu2_beidong_hit`가 솎여 사라졌다(이펙트 골든 roster-014); 공식은 두 능력의 타격을 다 튼다.
     재발 방지: `test/sim/void-hit-event.test.js`, `test/render/pick-moment-fx.test.js` 「voidHit」.

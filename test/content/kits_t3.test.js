@@ -1335,7 +1335,8 @@ test('忍冬 追凶 never feeds on itself: a hit turned into HP loss credited to
   const e = h.enemy('enemy_times');
   const atks = u.stats.attacks;
   assert.ok(atks >= 3);
-  // Every attack, the first included: 1 HP + one 追凶 bonus instance (1 HP), never recursive bonuses.
-  assert.equal(e.s.maxHp - e.hp, 2 * atks);
+  // Every attack, the first included: 1 HP + one 追凶 bonus instance (1 HP) for that HP loss, + the bonus of the cancelled hit
+  // itself (vulpis_t_1 is her ON_OUTPUT_MODIFIER, before the target's cancel — 1 HP here too); never recursive bonuses.
+  assert.equal(e.s.maxHp - e.hp, 3 * atks);
   done(h);
 });

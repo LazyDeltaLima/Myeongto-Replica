@@ -299,7 +299,7 @@ test('T1 神经腐蚀: an attack poisons its target — 3 ticks of 140 arts (280
   }
 });
 
-test('T1 + LOR-X stage 3 "可叠加4次": the tick is 150 × the hits so far (≤ 4), 300 on a ranged enemy; stage 1 leaves the talent (140, one layer); a dodged hit poisons nothing', () => {
+test('T1 + LOR-X stage 3 "可叠加4次": the tick is 150 × the hits so far (≤ 4), 300 on a ranged enemy; stage 1 leaves the talent (140, one layer); a dodged hit poisons too', () => {
   const t03 = t0Of(6, true, LORX), t01 = t0Of(5, true, LORX);
   assert.deepEqual([t03['damage[normal]'], t03['damage[ranged]'], t03.max_cnt, t01['damage[normal]'], t01.max_cnt], [150, 300, 4, 140, undefined]);
   for (const [tier, per, cap] of [[6, 150, 4], [5, 140, 1]]) {
@@ -315,14 +315,15 @@ test('T1 + LOR-X stage 3 "可叠加4次": the tick is 150 × the hits so far (�
     if (cap > 1) assert.deepEqual(amounts.slice(0, 4), [per, per * 2, per * 3, per * 4], `T${tier}: growing`);
     done(h);
   }
-  // a dodged attack: no poison
+  // a dodged attack poisons too: thorns_t_1 is the attack ability's `_additiveActiveBuffs`, put on before its damage
+  // (docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
   const { h, u } = field({ tier: 5, skill: 0 });
   u.skill.sp = 0;
   const e = h.spawn('enemy_dummy', { pos: [10, 6] });
   h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
   h.run(5);
   assert.ok(h.hooksOf('attack').some((c) => c.attacker === u), 'he attacked');
-  assert.equal(e.findBuff(`thorns:poison:${u.id}`), null, 'nothing hit, nothing poisoned');
+  assert.ok(e.findBuff(`thorns:poison:${u.id}`), 'the dodged hit still poisons');
   done(h);
 });
 

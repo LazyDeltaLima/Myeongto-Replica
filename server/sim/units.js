@@ -165,7 +165,8 @@ export class Unit {
     this.atkCast = false;       // ai.js: the attack ability its attack / combat state started is casting (swing + recovery)
     this.attackEndAt = -Infinity;   // ai.js noteAttackEnd: when that cast last ended, cut or not (ON_AFTER_ATTACK)
     this.lastHitAt = -Infinity;
-    this._dmgEv = /** @type {unknown[] | null} */ (null);         // its last 'dmg' event (damage.js hitFx)
+    this._dmgEv = /** @type {unknown[] | null} */ (null);         // its last 'dmg' / 'voidHit' event (damage.js hitFx)
+    this._voidAt = -Infinity;                                       // when its last 'voidHit' event was sent (damage.js hitFx)
     this.deployedAt = -Infinity;
     this.deathAt = -Infinity;
     this.respawnAt = Infinity;

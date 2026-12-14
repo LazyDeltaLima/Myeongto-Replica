@@ -56,11 +56,11 @@ export class BattleCombat {
   }
 
   /**
-   * The effect moment `key` of `owner` on the 'dmg' event `target` took this tick (damage.js hitFx).
-   * @param {Unit} target @param {string} key @param {Unit | null} owner @param {number} [life]
+   * The effect moment `key` of `owner` on the 'dmg' event `target` took this tick — `onVoid`: on its 'voidHit' too (damage.js hitFx).
+   * @param {Unit} target @param {string} key @param {Unit | null} owner @param {number} [life] @param {boolean} [onVoid]
    * @this {Battle}
    */
-  hitFx(target, key, owner, life) { hitFx(this, target, key, owner, life); }
+  hitFx(target, key, owner, life, onVoid) { hitFx(this, target, key, owner, life, onVoid); }
 
   /**
    * @param {Unit} target @param {number} amount @param {string | null} [element]

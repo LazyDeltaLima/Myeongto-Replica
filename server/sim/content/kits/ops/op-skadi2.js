@@ -141,6 +141,9 @@ function skadi2(bb, chess, def) {
         battle.on('hit', (ctx) => {
           const t = ctx.target, d = ctx.dmg;
           if (!(share > 0) || !t || t === unit || t.side !== 'ally' || t.kind === 'device' || !live(unit) || !unit.skill?.active) return;
+          // her part cancelled at her (无敌 / 沉睡): DamageSplit returns that ApplyModifier's false, and the graph stops before its
+          // DamageScale — the ally takes it all (skadi2_s_1[protect], ON_TAKE_DAMAGE)
+          if (unit.s.flags.invulnerable || (unit.s.flags.sleep && !ctx.source?.profile?.hitSleep)) return;
           // damage another sharing effect already redirected (坚守 bond:stead:share) is not redirected again: the two
           // would bounce it between Skadi and the 坚守 members until the hook depth guard (docs/SIM.md §5 re-entrancy
           // rule). The client does not chain them either: both splits (DamageSplit for her S1, AutoChessDamageSplit

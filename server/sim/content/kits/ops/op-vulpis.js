@@ -7,6 +7,7 @@ import {
 } from '../shared/tier3.js';
 /** @import { KitFns, KitSpec, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
+/** @import { DamagedEv, HitEv } from '../../support/index.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
 /** 忍冬 S3's 迷彩 (until her next cast): its own buff key, never merged with another unit status. */
@@ -103,9 +104,13 @@ export default {
           // re-entrancy guard: content that turns a hit into HP loss credited to her (频次 enemies: every instance
           // = 1 HP) would otherwise feed the bonus back into itself until the hook-depth limit
           let busy = false;
-          battle.on('damaged', (ctx) => {
+          // vulpis_t_1 is her ON_OUTPUT_MODIFIER: it runs before the target can cancel the hit (Entity.ApplyModifier), so a
+          // dodged hit (or one a handler cancels, or 限伤) still deals its addition ('voidHit'); on a 无敌 / 沉睡 target the
+          // addition is cancelled as well, and the timer and the effect after its damage node never come
+          /** @param {DamagedEv | (HitEv & { why?: string })} ctx */
+          const hunt = (ctx) => {
             const e = ctx.target;
-            if (busy || ctx.source !== unit || e.side !== 'enemy' || ctx.type === 'element' || ctx.dmg?.tags?.includes('vulpisHunt')) return;
+            if (busy || ('why' in ctx && ctx.why === 'invulnerable') || ctx.source !== unit || e.side !== 'enemy' || ('type' in ctx ? ctx.type : ctx.dmg?.type) === 'element' || ctx.dmg?.tags?.includes('vulpisHunt')) return;
             let t = marks.get(e.id);
             // PRTS talent remarks: the first damage instance also receives the arts addition.
             if (t == null) { t = battle.time; marks.set(e.id, t); }
@@ -116,7 +121,9 @@ export default {
               // vulpis_t_1[vfx] (LIMITED `interval` s) on it with each addition (render: the 'dmg' 9th field)
               battle.hitFx(e, 'vulpis_t_1[vfx]', unit, num(t0.interval, 10));
             }
-          }, { owner: unit });
+          };
+          battle.on('damaged', hunt, { owner: unit });
+          battle.on('voidHit', hunt, { owner: unit });
           battle.on('kill', (ctx) => { if (ctx.killer === unit && unit.skill?.active) unit.mem.vulpisKill = true; }, { owner: unit });
         } },
         { install(battle, unit) { // 蓄势

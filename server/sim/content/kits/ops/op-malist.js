@@ -58,11 +58,15 @@ export default {
         ...altSkills(chess, d, bb, { 'skcom_quickattack[3]': statSkill }),
       },
       install(battle, unit) {
-        battle.on('damaged', (ctx) => {
+        // malist_t_1's CreateEffect is in her ON_CALCULATE_DAMAGE, before the target can cancel the hit: on a dodged / 无敌 one
+        // too (its 'voidHit')
+        const won = (/** @type {{ source: Unit | null, target: Unit }} */ ctx) => {
           if (ctx.source !== unit || !unit.mem.malistWon || ctx.target !== unit.mem.malistWon) return;
           unit.mem.malistWon = null;
-          battle.hitFx(ctx.target, 'malist_t_1', unit);
-        }, { owner: unit });
+          battle.hitFx(ctx.target, 'malist_t_1', unit, undefined, true);
+        };
+        battle.on('damaged', won, { owner: unit });
+        battle.on('voidHit', won, { owner: unit });
       },
     };
   },

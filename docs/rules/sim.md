@@ -5425,6 +5425,20 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `calc` 처리기만 돌리고(같은 우선순위 차례, 출처가 있을 때만) 출처의 버프 끝 검사 뒤 취소한다(`voided` 'invulnerable' — 받는 쪽 버프는 그 전에 안 돎).
   맞는 대상이면 모든 `hit` 처리기가 전처럼 한 번씩 돈다. `calc`를 단 것: 유키 마코토 S3(`op-makoto.js`), 에이야퍄들라 CCR-Y(`op-amgoat.js`).
 - 남은 것: 다른 출처 쪽 `hit` 처리기(`onHitBy`·키트·장비·맹약의 `c.source === u` 처리기)는 아직 `calc`가 없다 — 공식 그래프가 ON_CALCULATE_DAMAGE이고
-  부작용(SP·중첩·상태·확률 굴림·피해 종류·순간)이 있는 것부터 가려 달아야 한다 [남음]. 받는 쪽 계산(`OnBeingCalculateDamage`)이 취소 전에 도는지는
-  안 읽음 [남음].
-- 재발 방지: `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「结城理 … on a 无敌 enemy」.
+  부작용(SP·중첩·상태·확률 굴림·피해 종류·순간)이 있는 것부터 가려 달아야 한다 [남음].
+- 받는 쪽 계산(2026-12-14 공식 클라에서 확인): `BattleFormula.CalculateDamage(target, source, triggerTargetEvent, triggerSourceEvent, …)`는 출처
+  `OnCalculateDamage` → 대상 `Entity.OnBeingCalculateDamage`(→ `BuffContainer.OnBeingCalculateDamage`: 끝나거나 꺼진 버프만 건너뛰고 그 버프의
+  ON_BEING_CALCULATE_DAMAGE) → 계산 → 출처 `OnAfterCalculateDamage` 차례라, 받는 쪽 계산도 무적·수면 취소 전에 돈다. 그러나 이 모드의 버프 템플릿에서
+  ON_BEING_CALCULATE_DAMAGE를 쓰는 것은 로고스 재능 2 `logos_t_2[core]`(`AtkAdditionUpBeforeCalcDamage`: 법술 피해의 공격력 덧셈만)와 스노우헌터 S2
+  `snhunt_2[atk_up]`(배율을 고르고 `FinishBuff` — 우리는 같은 타격 안에서 배율만 고름)뿐이고(`dctwch_barrier_damage_resist`는 이 모드에 없음), 둘 다
+  취소된 피해에서 남기는 것이 없어 받는 쪽 `hit` 처리기에는 `calc`를 달지 않았다(`unhurtable`은 출처가 있을 때 출처의 `calc` 처리기만 돌린다).
+- 취소된 피해에서도 도는 그 밖의 것(2026-12-14 공식 클라에서 확인): `Entity.ApplyModifier`는 대상 `OnBeforeApplyingModifier`(여기서 취소 이유 5면 끝) →
+  출처 `OnOutputModifier`·`OnOutputDamage` → 대상 `_OnApplyingModifier`(→ `OnTakeDamage`의 무적·회피 취소와 받는 쪽 ON_TAKE_DAMAGE) 차례다. 그래서
+  ① 출처의 ON_OUTPUT_MODIFIER: 불피스폴리아 재능 1 `vulpis_t_1` 추가 법술 피해는 회피·처리기 취소·限伤된 타격에도 나간다(무적·수면 대상이면 추가 피해도 같이
+  취소되고 그 뒤 타이머·이펙트는 없음 — `op-vulpis.js`, `'voidHit'`의 `why`). ② 공격 능력이 피해 전에 붙이는 버프: 쏜즈 재능 1 중독(`_additiveActiveBuffs`
+  `thorns_t_1`)은 회피·무적 타격에도 붙는다(`op-thorns.js`). ③ 받는 쪽 ON_TAKE_DAMAGE(`FilterDamageModifer` 없음): 버블 재능 1 공격력 감소(`bubble_t_1`)와
+  S2 반격(`bubble_s_2`)은 그녀가 회피·무적·수면으로 취소한 타격에도 난다(`op-bubble.js`). 반대로 스카디 더 커럽팅 하트 S1(`skadi2_s_1[protect]`)의
+  `DamageSplit`은 취소된 수정자면 거짓이라, 그녀 몫이 그녀에게서 취소되면(무적·수면) 그 뒤 `DamageScale`이 안 돌아 아군이 다 받는다(`op-skadi2.js`).
+  `hit` 훅이 아니라 `'damaged'`·`'voidHit'` 훅에서 같은 처리기를 돌린다(`'voidHit'`은 `voided` — 무적·수면·처리기 취소·회피·限伤).
+- 재발 방지: `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「结城理 … on a 无敌 enemy」·
+  「a cancelled hit still runs what comes before the cancel」.

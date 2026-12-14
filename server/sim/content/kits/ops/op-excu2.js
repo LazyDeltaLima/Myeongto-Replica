@@ -46,7 +46,9 @@ export default {
             const hit = unit.mem.verdict;
             if (!hit || !target || target.side !== 'enemy' || hit.has(target)) return;
             hit.add(target);
-            battle.hitFx(target, 'excu2_s_3[mark]', unit); // the mark on it until the skill ends (render: the 'dmg' 9th field)
+            // the mark on it until the skill ends (render: the 'dmg' 9th field) — excu2_s_3[mark][effect] puts it on in her
+            // ON_OUTPUT_DAMAGE, before the target can cancel the hit: on a dodged / 无敌 one too
+            battle.hitFx(target, 'excu2_s_3[mark]', unit, undefined, true);
           } },
           onStart({ unit }) {
             unit.mem.verdict = new Set();

@@ -194,12 +194,19 @@ function pushMoment(ev, dmg, source) {
 
 /**
  * Add the effect moment `key` (owned by `owner`, `life` s when the sim knows it) to the 'dmg' event `target` took this tick
- * — for a target-side handler (`damaged`, an attack's `onEachHit`) that runs after the event was sent. Nothing without one.
+ * — for a target-side handler (`damaged`, `voidHit`, an attack's `onEachHit`) that runs after the event was sent. Nothing
+ * without one. `onVoid`: the effect does not wait for the damage, so it goes on the 'voidHit' event of a cancelled hit too —
+ * a buff's own effect put on by the hit (its `overrideEffectKey`: 棘刺 T1's poison, 望 S3's 跟子 burst), a CreateEffect of a
+ * graph that runs before the cancel (the source's ON_CALCULATE_DAMAGE / ON_OUTPUT_DAMAGE, the target's ON_TAKE_DAMAGE: 泡泡
+ * T1) or before its own damage node; not one after a damage node, which a cancelled damage stops (makeDamageInfo
+ * `momentOnVoid`; docs/rules/fx.md 「공식 전투 이펙트」 취소된 피해의 타격).
  * @param {Battle} battle @param {Unit | null} target @param {unknown} key @param {Unit | null} owner @param {number} [life]
+ * @param {boolean} [onVoid]
  */
-export function hitFx(battle, target, key, owner, life) {
-  const ev = target && target.lastHitAt === battle.time ? target._dmgEv : null;
+export function hitFx(battle, target, key, owner, life, onVoid = false) {
+  const ev = target ? target._dmgEv : null;
   if (!ev || ev[1] !== /** @type {Unit} */ (target).id || typeof key !== 'string' || !key) return;
+  if (ev[0] === 'voidHit' ? !onVoid || /** @type {Unit} */ (target)._voidAt !== battle.time : /** @type {Unit} */ (target).lastHitAt !== battle.time) return;
   const one = [key, owner ? owner.id ?? null : null];
   if (Number.isFinite(life) && /** @type {number} */ (life) > 0) one.push(/** @type {number} */ (life));
   ev[8] = [...(Array.isArray(ev[8]) ? ev[8] : []), one];
@@ -481,8 +488,9 @@ function voided(battle, hs, target, dmg, source, why) {
  * `BattleUtil.CalculateDamageBySource` → the source's `Entity.OnCalculateDamage`, its buffs' ON_CALCULATE_DAMAGE) and the
  * target cancels it after (`Entity.ApplyModifier` → `OnTakeDamage`: `IsUnhurtableWithModifier`). So the source's 'hit'
  * handlers registered as `calc` (the ON_CALCULATE_DAMAGE ones: 结城理 S3's 弱点伤害 and its effect moment, 艾雅法拉's
- * CCR-Y SP) still run — then the source's buff check — and the hit is voided; the other 'hit' handlers do not
- * (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
+ * CCR-Y SP) still run — then the source's buff check — and the hit is voided; the other 'hit' handlers do not. The target's
+ * ON_BEING_CALCULATE_DAMAGE runs before the cancel too (`BattleFormula.CalculateDamage`), but the mode's two (逻各斯 T2,
+ * 雪猎 S2) leave nothing on a cancelled hit, so no target-side handler is `calc` (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
  * @param {Battle} battle @param {Unit | null} hs @param {Unit} target @param {DamageInfo} dmg @param {Unit | null} source
  */
 function unhurtable(battle, hs, target, dmg, source) {
@@ -512,6 +520,7 @@ function unhurtable(battle, hs, target, dmg, source) {
  * @param {Battle} battle @param {Unit} target @param {DamageIn} dmg @param {Unit | null} source
  */
 function voidHitEvent(battle, target, dmg, source) {
+  target._dmgEv = null; // hitFx: this hit's event or none
   if (dmg.silent || !(dmg.amount > 0) || dmg.type === 'element') return;
   /** @type {unknown[]} */
   const ev = ['voidHit', target.id, 0, dmg.type, 0, attackerId(source, dmg), dotFlag(dmg), dmg.strike];
@@ -520,6 +529,7 @@ function voidHitEvent(battle, target, dmg, source) {
   if (fx || k != null) ev.push(fx);
   if (k != null) ev.push(k);
   battle._ev(ev);
+  target._dmgEv = ev; target._voidAt = battle.time; // hitFx `onVoid`
 }
 
 /**
@@ -528,8 +538,9 @@ function voidHitEvent(battle, target, dmg, source) {
  * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {number} amount @param {DamageInfo} dmg
  */
 function landHit(battle, source, target, amount, dmg) {
-  if (!(amount >= 0.5) && target.alive) voidHitEvent(battle, target, dmg, source);
-  return applyHpLoss(battle, source, target, amount, dmg);
+  const sent = !(amount >= 0.5) && target.alive;
+  if (sent) voidHitEvent(battle, target, dmg, source);
+  return applyHpLoss(battle, source, target, amount, dmg, sent);
 }
 
 /**
@@ -639,8 +650,9 @@ const TYPE_SLOT = Object.freeze({ phys: 0, arts: 1, true: 2, elemental: 3 });
 /**
  * Remove HP (after mitigation) and run damaged/fatal/kill bookkeeping. Also used by `battle.loseHp` (流失).
  * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {number} amount @param {DamageIn | null} dmg
+ * @param {boolean} [voidSent] landHit sent this hit's 'voidHit': it stays the event its `damaged` handlers' hitFx find
  */
-export function applyHpLoss(battle, source, target, amount, dmg) {
+export function applyHpLoss(battle, source, target, amount, dmg, voidSent = false) {
   if (!target.alive) return 0;
   let dealt = 0;
   const hs = dmg && dmg.sourceless ? null : source; // the source hooks see (无来源: none; `credit` keeps it)
@@ -687,7 +699,7 @@ export function applyHpLoss(battle, source, target, amount, dmg) {
     pushMoment(ev, dmg, source);
     battle._ev(ev);
     target._dmgEv = ev; // hitFx
-  } else if (target._dmgEv) target._dmgEv = null;
+  } else if (!voidSent && target._dmgEv) target._dmgEv = null;
   if (battle._hooks.damaged) battle.emit('damaged', { source: hs, target, amount, type: dmg ? dmg.type : 'true', dmg, credit: source });
   // BuffContainer.OnTakeDamage: the buffs' ON_TAKE_DAMAGE, then its buff check (battle/status.js _checkFinishedBuffs)
   if (target._finishedBuffs) battle._checkFinishedBuffs(target);

@@ -5,6 +5,7 @@ import { num, talentBb, traitBb, byEnemyAttack, onDamagedOn, toggleBuff } from '
 import { onDefaultSkill } from '../shared/tier2.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
+/** @import { DamagedEv, HitEv } from '../../support/index.js' */
 
 /** @type {KitFns} */
 export default {
@@ -23,7 +24,11 @@ export default {
         'skcom_def_up[2]': { kind: 'duration', mods: { defPct: num(bb.def) } },
       },
       talents: [{ install(battle, unit) {
-        onDamagedOn(battle, unit, (ctx) => {
+        // bubble_t_1 (VertifyTarget → CreateBuff on the attacker) and bubble_s_2 (IsDamage → IfDamageTargetSide → the counter)
+        // are ON_TAKE_DAMAGE graphs with no FilterDamageModifer: they run on a hit cancelled at her too — dodged, 无敌 / 沉睡,
+        // 限伤 (Entity.OnTakeDamage runs every buff's ON_TAKE_DAMAGE after the cancel) — so the same on her 'voidHit'
+        /** @param {DamagedEv} ctx a `damaged` one, or a 'voidHit' one (no amount) */
+        const struck = (ctx) => {
           if (!byEnemyAttack(ctx) || !unit.alive) return;
           const src = /** @type {Unit} */ (ctx.source); // byEnemyAttack: an enemy's attack
           if (s2 && unit.skill?.active && src.alive) {
@@ -32,9 +37,11 @@ export default {
           }
           if (num(t.atk) < 0 && src.alive) {
             battle.addBuff(src, { key: 'bubble:spike', duration: num(t.duration, 5), mods: { atkPct: num(t.atk) }, refresh: 'extend', source: unit });
-            battle.hitFx(unit, 'bubble_t_1[atk_down]', unit, num(t.duration, 5)); // its effect on the attacker (render: the 'dmg' 9th field)
+            battle.hitFx(unit, 'bubble_t_1[atk_down]', unit, num(t.duration, 5), true); // its effect on the attacker (render: the 'dmg' 9th field)
           }
-        });
+        };
+        onDamagedOn(battle, unit, struck);
+        battle.on('voidHit', (/** @type {HitEv} */ ctx) => { if (ctx.target === unit) struck({ ...ctx, amount: 0, type: ctx.dmg.type }); }, { owner: unit });
         if (num(tb.def)) toggleBuff(battle, unit, 'bubble:guard', () => unit.blocking.length > 0, { defPct: num(tb.def) });
       } }],
     };

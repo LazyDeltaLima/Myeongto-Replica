@@ -43,8 +43,8 @@ export default {
                 if (!bound(e)) continue;
                 battle.dealDamage(unit, e, { amount: unit.s.atk * dScale, type: 'arts', isSkill: true, canDodge: false, tags: ['dot'] });
                 // indigo_s_2[aura] holds indigo_s_2[damage] (indigo_skill_02_buff_03) on the bound one: each tick renews it for
-                // a little over the interval (render/fx/kitofficial.js 'hit')
-                battle.hitFx(e, 'indigo_s_2[damage]', unit, dIv + 0.15);
+                // a little over the interval, the buff's effect whatever its damage comes to (render/fx/kitofficial.js 'hit')
+                battle.hitFx(e, 'indigo_s_2[damage]', unit, dIv + 0.15, true);
               }
             }
           },
