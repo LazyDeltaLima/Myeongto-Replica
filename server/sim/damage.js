@@ -2,7 +2,8 @@
 //
 // dealDamage order: (element → gauge path) | invulnerable? / 对地规避 (a ground enemy's damage to an airborne 起飞 ally —
 //   targeting.js evadesGround; not `ignoreSelect` damage: no selection, e.g. a debuff's tick) / entity category
-//   TRAP_OR_ITEM (no damage but its own side's — targeting.js outOfCategory) → 'hit' hook (mutable DamageInfo, may set cancel)
+//   TRAP_OR_ITEM (no damage but its own side's — targeting.js outOfCategory) (无敌 / 沉睡: only the `calc` 'hit' handlers,
+//   then voided — unhurtable) → 'hit' hook (mutable DamageInfo, may set cancel)
 //   → dodge (phys/arts, canDodge) → mitigation (phys: DEF, arts: RES, true: none)
 //   → × source dmgDealtMul (× phys/artsDealtMul) × target dmgTakenMul (not for 元素伤害) × type-taken mul × dmg.mul
 //   → 'takeDamage' hook (the calculated value — after DEF / RES and the multipliers — that handlers may scale or read:
@@ -464,7 +465,7 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
  * `Entity.OnTakeDamage` cancels the modifier (unhurtable, miss) and then runs every buff's ON_TAKE_DAMAGE graph anyway
  * (`BuffContainer.OnTakeDamage` skips only finished buffs), so a graph without a FilterDamageModifer node counts it (老鲤
  * S2 `lmlee_s_2[paper]`). Hook `voidHit` hands it to such a counter, `why` = 'invulnerable' (无敌 / 沉睡: cancelled before
- * any buff runs), 'cancel' (a `hit` handler's), 'dodge' (the target's dodge), 'limit' (限伤); it costs nothing while no one listens.
+ * any of the target's buffs runs, after the source's `calc` ones — unhurtable), 'cancel' (a `hit` handler's), 'dodge' (the target's dodge), 'limit' (限伤); it costs nothing while no one listens.
  * @param {Battle} battle @param {Unit | null} hs @param {Unit} target @param {DamageIn} dmg @param {Unit | null} source
  * @param {'invulnerable' | 'cancel' | 'dodge' | 'limit'} why
  */
@@ -473,6 +474,26 @@ function voided(battle, hs, target, dmg, source, why) {
   if (battle._hooks.voidHit) battle.emit('voidHit', { source: hs, target, dmg, credit: source, why });
   if (target._finishedBuffs) battle._checkFinishedBuffs(target);   // BuffContainer.OnTakeDamage ends with its buff check
   return 0;
+}
+
+/**
+ * A hit on a 无敌 / 沉睡 target: the official damage node calculates first (`Nodes.AdvancedApplyDamage.Execute` →
+ * `BattleUtil.CalculateDamageBySource` → the source's `Entity.OnCalculateDamage`, its buffs' ON_CALCULATE_DAMAGE) and the
+ * target cancels it after (`Entity.ApplyModifier` → `OnTakeDamage`: `IsUnhurtableWithModifier`). So the source's 'hit'
+ * handlers registered as `calc` (the ON_CALCULATE_DAMAGE ones: 结城理 S3's 弱点伤害 and its effect moment, 艾雅法拉's
+ * CCR-Y SP) still run — then the source's buff check — and the hit is voided; the other 'hit' handlers do not
+ * (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
+ * @param {Battle} battle @param {Unit | null} hs @param {Unit} target @param {DamageInfo} dmg @param {Unit | null} source
+ */
+function unhurtable(battle, hs, target, dmg, source) {
+  const list = battle._hooks.hit;
+  const calc = !!(hs && list && list.some((/** @type {{ calc: boolean }} */ h) => h.calc));
+  if (calc || hs?._finishedBuffs) {
+    if (calc) battle.emit('hit', { source: hs, target, dmg, credit: source }, true);
+    battle._buffCheck(hs);
+    if (!target.alive || !target.deployed) return 0;
+  }
+  return voided(battle, hs, target, dmg, source, 'invulnerable');
 }
 
 /**
@@ -531,7 +552,7 @@ export function dealDamage(battle, source, target, dmgIn) {
   // entity category TRAP_OR_ITEM: nothing of the other side (or of no side) reaches it, `ignoreSelect` included (credit:
   // a 无来源 hit still comes from its credited unit's selection — targeting.js outOfCategory)
   if (outOfCategory(source, target)) return 0;
-  if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return voided(battle, hs, target, dmg, source, 'invulnerable');
+  if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return unhurtable(battle, hs, target, dmg, source);
   // the damage calculation (OnCalculateDamage of the source, OnBeingCalculateDamage of the target) ends with their buff checks
   if (battle._hooks.hit || hs?._finishedBuffs || target._finishedBuffs) {
     if (battle._hooks.hit) battle.emit('hit', { source: hs, target, dmg, credit: source });

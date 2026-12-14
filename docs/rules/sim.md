@@ -5413,3 +5413,18 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 멈춘 부메랑은 회수가 아니다: 나란투야 LPS-Y의 회수 수와 S3 회수 폭발은 없고(그녀의 버프라 주인이 없음), 투사체의 STOP 소리만 난다(`audio.md` 나란투야 불릿).
 - 우리 코드: `ai.js throwBoomerang`(`comeBack`·`boomerangStop`), 자취 `fxgame.js stepTrails`(`lost` — 돌아설 자리에서 0.1초 기다렸다 끝내는 것은 시뮬의 `bounce`·`boomerangAhead` 사건이 조금 늦게 와도 이어 날게 하는 우리 쪽 여유)와 대체 그림 `fx/projectiles.js _stepBoomerang`. [화면 미확인]
 - 재발 방지: `test/content/op_narant.test.js` 「knocked out with a boomerang out」, `test/local-patch-status-boomerang.test.js` 「a thrower gone …」.
+
+## 무적·수면 대상에게 간 피해의 계산 (2026-12-14, 공식 클라에서 확인)
+
+- 공식: 피해 노드는 출처의 계산을 먼저 하고 대상이 그 뒤에 취소한다 — `Nodes.AdvancedApplyDamage.Execute` → `BattleUtil.CalculateDamageBySource` →
+  출처 `Entity.OnCalculateDamage`(출처 버프의 ON_CALCULATE_DAMAGE), 그다음 `Entity.ApplyModifier` → `OnTakeDamage`에서 `IsUnhurtableWithModifier`면 취소.
+  그래서 무적·수면 대상을 친 피해에도 출처의 ON_CALCULATE_DAMAGE 그래프는 돈다(유키 마코토 S3 `makoto_s3_1_standin`의 약점 피해 종류와 타격 이펙트·소리,
+  에이야퍄들라 CCR-Y `v035_common_addsp`의 정예·리더 대상 SP).
+- 이전: `damage.js dealDamage`가 `'hit'` 훅 전에 무적·수면을 보고 바로 취소해, 출처 쪽 계산을 흉내 내는 `hit` 처리기가 하나도 안 돌았다.
+- 우리: `hit` 처리기 가운데 출처의 ON_CALCULATE_DAMAGE인 것은 `battle.on('hit', fn, { calc: true })`로 단다. 무적·수면 대상이면 `damage.js unhurtable`이
+  `calc` 처리기만 돌리고(같은 우선순위 차례, 출처가 있을 때만) 출처의 버프 끝 검사 뒤 취소한다(`voided` 'invulnerable' — 받는 쪽 버프는 그 전에 안 돎).
+  맞는 대상이면 모든 `hit` 처리기가 전처럼 한 번씩 돈다. `calc`를 단 것: 유키 마코토 S3(`op-makoto.js`), 에이야퍄들라 CCR-Y(`op-amgoat.js`).
+- 남은 것: 다른 출처 쪽 `hit` 처리기(`onHitBy`·키트·장비·맹약의 `c.source === u` 처리기)는 아직 `calc`가 없다 — 공식 그래프가 ON_CALCULATE_DAMAGE이고
+  부작용(SP·중첩·상태·확률 굴림·피해 종류·순간)이 있는 것부터 가려 달아야 한다 [남음]. 받는 쪽 계산(`OnBeingCalculateDamage`)이 취소 전에 도는지는
+  안 읽음 [남음].
+- 재발 방지: `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「结城理 … on a 无敌 enemy」.

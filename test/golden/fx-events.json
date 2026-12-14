@@ -8253,6 +8253,7 @@
    "- spawn common_enemy_hit_01 → ally",
    "- spawn lazerd_attack_02_hit → ally",
    "- spawn morphs_ghost_attack_01_trail_01",
+   "- spawn morphs_skill_01_hit_01 → ally",
    "- spawn morphs_skill_01_hit_01 → enemy",
    "- spawn:dead common_char_die_01",
    "- spawn:dead common_enemy_die_01 → enemy",

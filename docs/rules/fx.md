@@ -234,9 +234,9 @@
     `Entity.ApplyModifier`가 거짓 → 피해 노드가 실패 → 목록이 거기서 멈춤; 그 뒤 `AlwaysNext`도 실패 노드 바로 뒤가 아니면 닿지 않음 — 목록은 앞 노드가 건너뛰어지면 끝남). 싣는 것(공식 클라에서 확인):
     유키 마코토 S3 `makoto_s3_1_standin`(ON_CALCULATE_DAMAGE), 엔텔레키아 S2(`AOEDamage._DealDamageAndEffect`가 피해 결과를 안 보고 `CreateEffect`), 위디 S3·나란투야 S2·지에윈 S2 원반(투사체
     `_effectsWhenHit`·`_effectsWhenReached` — `Projectile.DealHitTarget`), 스노우헌터 재능 1(능력 `_actions`가 피해 앞에서 `CreateEffect`), 데겐블레허 S2(피해 전에 붙는 버프 `[blocked]`·`[not_blocked]`의 제 이펙트).
-    모피어스 S1(능력 `_hitEffects`)도 나야 하나 아직 안 실음 [남음]. 안 싣는 것: 피해 노드 뒤의 `CreateEffect`(네크라스 S2·트라고디아 S2·홈바운드·쏜즈 더 로드스타 S2·S3·유키 마코토 S2·테리토리야·
+    모피어스 S1(능력 `MeleeAttack`의 `UberEffectEmitter` `_hitEffects` `morphs_skill_01_hit_01`, 2026-12-14). 안 싣는 것: 피해 노드 뒤의 `CreateEffect`(네크라스 S2·트라고디아 S2·홈바운드·쏜즈 더 로드스타 S2·S3·유키 마코토 S2·테리토리야·
     클레멘티아·스펙터 디 언체인드 S3(`ghost2_s_3[attack]`)·쥐 S2·프라마닉스 더 프레리타 재능·Miss.Christine 재능·위 재능·디아만테 S1·S2·만트라 재능·필라에 S2·님프 S3 — 님프는 마법 피해 뒤 `AlwaysNext`로 원소 피해까지 가지만 둘 다 같이 취소됨).
-    대상 쪽 처리기가 'dmg' 뒤에 붙이는 순간(`hitFx`)은 따로 [남음]. 유키 마코토 S3이 무적·수면 대상을 칠 때는 `hit` 처리기 전에 취소돼 순간이 안 실림 [남음]. 타격 소리는 `audio.md` 「공격 소리 신호」 「HP에 안 닿은 타격」.
+    대상 쪽 처리기가 'dmg' 뒤에 붙이는 순간(`hitFx`)은 따로 [남음]. 유키 마코토 S3이 무적·수면 대상을 칠 때도 실린다(2026-12-14: 출처의 ON_CALCULATE_DAMAGE는 취소 전에 돎 — `rules/sim.md` 「무적·수면 대상에게 간 피해의 계산」). 타격 소리는 `audio.md` 「공격 소리 신호」 「HP에 안 닿은 타격」.
     같은 순간 같은 대상의 타격을 한 번으로 줄이는 `HIT_GAP_S`(0.12초, 이 포크의 솎음)는 재능 자체 공격(`sig`, 圣约送葬人 'T.1')을 따로 센다 — 회피된 S2 공격의
     타격이 이제 나오면서 뒤따르는 T.1 사격의 `excu2_beidong_hit`가 솎여 사라졌다(이펙트 골든 roster-014); 공식은 두 능력의 타격을 다 튼다.
     재발 방지: `test/sim/void-hit-event.test.js`, `test/render/pick-moment-fx.test.js` 「voidHit」.

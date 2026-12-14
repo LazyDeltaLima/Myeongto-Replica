@@ -281,11 +281,12 @@ export default {
             weaknessRetype(dmg, unit, target);
             // makoto_s3_1_attack_weak_effect on the target and makoto_s3_1_standin's ON_CALCULATE_DAMAGE CheckDamageType: the
             // hit's effect moment names the type it was dealt as (render/fx/kitofficial.js hit), as does its PlayAudio
-            // (ON_CALCULATE_DAMAGE runs before the target takes it: on a dodged, shielded or cancelled hit too — 'voidHit')
+            // (ON_CALCULATE_DAMAGE runs before the target takes it: on a dodged, shielded or cancelled hit too — 'voidHit' —
+            // and on a 无敌 / 沉睡 target's, `calc`)
             dmg.moment = `makoto_s3_1_standin[${dmg.type}]`;
             dmg.momentOnVoid = true;
             dmg.k = `makoto:s3${dmg.type}`;
-          }, { owner: unit, priority: 10 });
+          }, { owner: unit, priority: 10, calc: true });
           // S3 俄耳甫斯: `prob` physical and arts 闪避 for the operators of the range, himself included (makoto_s3_2_aura →
           // the evade template); refreshed every tick, gone when he leaves the mode or they leave the range
           battle.every(battle.dt, () => {

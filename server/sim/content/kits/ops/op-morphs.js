@@ -297,7 +297,9 @@ export default {
             const amount = unit.s.atk * num(b1.base_atk_scale) * (1 + num(b1.extra_atk_scale) * n);
             const foes = battle.enemiesInKeys(unit.rangeKeys, unit, { ...unit.profile, hitSleep: true });
             for (const e of [...foes, ...ghostsUp(unit)]) {
-              if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:s1'], moment: S1_MOMENT });
+              // the moment is the ability's `_hitEffects` (morphs_skill_01_hit_01): AbilityStandard.OnCastOnTarget plays it
+              // without reading the damage result, so a dodged or shielded hit shows it too
+              if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:s1'], moment: S1_MOMENT, momentOnVoid: true });
             }
             battle.fx('aoe', { x: unit.x, y: unit.y, radius: 2, id: unit.id, skill: 'morphs:s1', n });
           },

@@ -67,6 +67,52 @@ test('voidHit carries the sounds of its hit (docs/rules/audio.md 「공격 소�
   checkInvariants(h.b);
 });
 
+const CALC_RULE = 'docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」 (damage.js unhurtable: the source\'s `calc` hit handlers run first)';
+
+test('a hit on a 无敌 / 沉睡 target runs the source\'s `calc` hit handlers (ON_CALCULATE_DAMAGE) before it is voided — no other', () => {
+  const { h, u, e } = arena();
+  const ran = [];
+  h.b.on('hit', (c) => { if (c.source === u) { ran.push('calc'); c.dmg.type = 'arts'; c.dmg.moment = 'x[calc]'; c.dmg.momentOnVoid = true; } }, { calc: true });
+  h.b.on('hit', (c) => { if (c.source === u) ran.push('source'); });
+  h.b.on('hit', (c) => { if (c.target === e) ran.push('target'); });
+  for (const [what, flags] of [['无敌', { invulnerable: true }], ['沉睡', { sleep: true }]]) {
+    ran.length = 0;
+    h.b.addBuff(e, { key: 'test:inv', duration: Infinity, flags });
+    assert.equal(h.b.dealDamage(u, e, { amount: 500, type: 'phys', strike: 1 }), 0, `${what}: no HP lost`);
+    assert.deepEqual(ran, ['calc'], `${what}: only the calc handler — ${CALC_RULE}`);
+    assert.deepEqual(evs(h, 'voidHit', e.id).at(-1), ['voidHit', e.id, 0, 'arts', 0, u.id, 0, 1, [['x[calc]', u.id]]], `${what}: the hit as it was calculated — ${CALC_RULE}`);
+    h.b.removeBuff(e, 'test:inv');
+  }
+  ran.length = 0;
+  h.b.dealDamage(u, e, { amount: 500, type: 'phys' });
+  assert.deepEqual(ran, ['calc', 'source', 'target'], 'a hit that lands: every handler once, as before');
+  ran.length = 0;
+  h.b.addBuff(e, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  h.b.dealDamage(null, e, { amount: 500, type: 'true' });
+  assert.deepEqual(ran, [], 'no source: no calculation of its');
+  checkInvariants(h.b);
+});
+
+test('结城理 (char_4217_makoto) S3 塔纳托斯 on a 无敌 enemy: its hits still carry makoto_s3_1_standin\'s moment and 弱点 type', { skip: !hasGeneratedData() }, async () => {
+  const { DOLL_SWITCH } = await import('../../server/sim/professions.js');
+  const h = makeBattle({ seed: 7, autoFinish: false, timeLimit: 300,
+    defs: { enemies: { armored: enemyRec({ key: 'armored', hp: 1e8, atk: 0, speed: 0, def: 3000, res: 0 }) } },
+    units: [{ uid: 1, diy: { slot: 6, charId: 'char_4217_makoto', skillIndex: 2, uniEquipId: null }, elite: true, potential: 6, row: 10, col: 3, dir: 'RIGHT' }] });
+  h.step();
+  const u = h.unit(1);
+  u.skill.sp = u.skill.spCost; u.skill.charges = 1;
+  assert.ok(u.skill.activate('test'));
+  h.run(DOLL_SWITCH + 0.05);
+  const e = h.spawn('armored', { pos: [10, 4] });
+  h.b.addBuff(e, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  h.run(4);
+  const hits = evs(h, 'voidHit', e.id).filter((x) => x[5] === u.id);
+  assert.ok(hits.length > 0, 'his hits on it');
+  assert.ok(hits.every((x) => x[3] === 'arts' && Array.isArray(x[8]) && x[8][0][0] === 'makoto_s3_1_standin[arts]'), `the 弱点 type and its moment — ${CALC_RULE}`);
+  assert.equal(evs(h, 'dmg', e.id).length, 0, 'none landed');
+  checkInvariants(h.b);
+});
+
 const MOMENT_RULE = 'docs/rules/fx.md 「공식 전투 이펙트」 취소된 피해의 타격 (the 9th field only with `momentOnVoid`)';
 
 test('voidHit carries a kit\'s effect moment only where its DamageInfo says `momentOnVoid` — an effect that does not wait for the damage', () => {
@@ -97,7 +143,7 @@ const VOID_MOMENTS = {
   'op-kaitou.js': [0, 'kaitou_s_*[ep_damage]: AdvancedApplyDamage ELEMENT → CreateEffect'],
   'op-makoto.js': [1, 'S3 makoto_s3_1_standin: ON_CALCULATE_DAMAGE; S2 makoto_s2_fear_damage / fear_aura_inst_kill after the damage'],
   'op-mantra.js': [0, 'mantra_t_1: AdvancedApplyDamage ELEMENT → CreateEffect'],
-  'op-morphs.js': [0, 'S1 skchr_morphs_1 `_hitEffects` would play — [남음] fx-L line (the file is in another branch\'s work)'],
+  'op-morphs.js': [1, 'S1 skchr_morphs_1: the MeleeAttack ability\'s `_hitEffects` — AbilityStandard.OnCastOnTarget, no damage result read'],
   'op-narant.js': [1, 'S2 projectile_chr_narant_s2: NarantS2HitBehaviour.DealHitTarget → `_effectsWhenHit`'],
   'op-necras.js': [0, 'necras_s_2: CreateEffect after the damage node'],
   'op-nymph.js': [0, 'S3 Attack `_actions`: MAGICAL damage → AlwaysNext → ELEMENT damage → CreateEffect (both cancelled alike)'],

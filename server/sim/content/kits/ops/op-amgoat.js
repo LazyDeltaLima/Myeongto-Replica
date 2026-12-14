@@ -180,11 +180,12 @@ export default {
           const pen = num(tb.magic_resist_penetrate_fixed);
           if (pen > 0) statBuff(battle, unit, 'trait:amgoat:resIgnore', { resIgnoreFlat: pen });
           const sp = num(tb.sp);
+          // v035_common_addsp is ON_CALCULATE_DAMAGE (`calc`): a hit a 无敌 / 沉睡 elite cancels still gives the SP
           if (sp > 0) {
-            onHitBy(battle, unit, (ctx) => {
-              if (!ctx.dmg || ctx.dmg.type === 'element' || !isEliteEnemy(ctx.target)) return;
+            battle.on('hit', (ctx) => {
+              if (ctx.source !== unit || !ctx.dmg || ctx.dmg.type === 'element' || !isEliteEnemy(ctx.target)) return;
               giveSp(unit, sp, 'trait');
-            });
+            }, { owner: unit, calc: true });
           }
         }
         const sid = unit.skill?.id;

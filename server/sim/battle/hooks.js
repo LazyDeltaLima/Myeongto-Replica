@@ -16,8 +16,9 @@
  * @typedef {{ deploy: DeployEv, kill: KillEv, death: DeathEv, skillStart: SkillEv, skillEnd: SkillEv,
  *   ammoUsed: SkillEv, statusApplied: StatusEv, beforeStatus: BeforeStatusEv, hit: HitEv, damaged: DamagedEv,
  *   attack: AttackEv, fatal: FatalEv, heal: HealEv, tick: TickEv, elementBurst: BurstEv, layerGain: LayerGainEv }} HookPayloads
- * A registered hook (on): `removed` once it is taken off, `once` drops it after its first run.
- * @typedef {{ name: string, fn: HookFn, priority: number, owner: unknown, seq: number, removed: boolean, once: boolean }} Hook
+ * A registered hook (on): `removed` once it is taken off, `once` drops it after its first run. `calc` marks a 'hit' handler
+ * that is the source's ON_CALCULATE_DAMAGE: it also runs for a hit the target's 无敌 / 沉睡 cancels (damage.js dealDamage).
+ * @typedef {{ name: string, fn: HookFn, priority: number, owner: unknown, seq: number, removed: boolean, once: boolean, calc: boolean }} Hook
  * What the error report reads of a hook's or callback's owner (a unit, mostly).
  * @typedef {{ defId?: string, name?: string }} Named
  */
@@ -34,13 +35,13 @@ export class BattleHooks {
   /**
    * @template {string} K
    * @param {K} name @param {(ctx: K extends keyof HookPayloads ? HookPayloads[K] : any, battle: Battle) => unknown} fn  any: content's own hooks carry payloads of their own shape
-   * @param {{ priority?: number, owner?: unknown, once?: boolean }} [opts]
+   * @param {{ priority?: number, owner?: unknown, once?: boolean, calc?: boolean }} [opts]
    * @returns {Hook | null}
    * @this {Battle}
    */
   on(name, fn, opts = {}) {
     if (typeof fn !== 'function') return null;
-    const h = /** @type {Hook} */ ({ name, fn, priority: Number(opts.priority) || 0, owner: opts.owner ?? null, seq: ++hookSeq, removed: false, once: !!opts.once });
+    const h = /** @type {Hook} */ ({ name, fn, priority: Number(opts.priority) || 0, owner: opts.owner ?? null, seq: ++hookSeq, removed: false, once: !!opts.once, calc: !!opts.calc });
     const list = this._hooks[name] ?? (this._hooks[name] = []);
     let i = list.length;
     while (i > 0 && list[i - 1].priority < h.priority) i--;
@@ -118,10 +119,11 @@ export class BattleHooks {
 
   /**
    * @template {object | null | undefined} T
-   * @param {string} name @param {T} ctx @returns {T}
+   * @param {string} name @param {T} ctx @param {boolean} [calcOnly] only the `calc` handlers (damage.js dealDamage)
+   * @returns {T}
    * @this {Battle}
    */
-  emit(name, ctx) {
+  emit(name, ctx, calcOnly = false) {
     const list = this._hooks[name];
     if (!list) return ctx;
     if (!this._enterFrame(name, 'hook', 'handlers')) return ctx;
@@ -130,7 +132,7 @@ export class BattleHooks {
     this._frameCtx[d] = ctx;
     try {
       for (const h of arr) {
-        if (h.removed) continue;
+        if (h.removed || (calcOnly && !h.calc)) continue;
         this._frameName[d] = name;
         this._frameOwner[d] = h.owner;
         try { h.fn(ctx, this); } catch (e) { this._handlerError(`hook:${name}`, h.owner, e); }
