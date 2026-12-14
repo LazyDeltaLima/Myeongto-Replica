@@ -74,7 +74,9 @@ test('#3 盟约·辅助干员: her 灼燃 / 凋亡 complete the gauges her team 
   }
 });
 
-test('#3 盟约·辅助干员 "造成伤害时": a dodged or fully absorbed hit attaches no element; element damage never re-triggers it', () => {
+test('#3 盟约·辅助干员 "造成伤害时": a dodged or fully absorbed hit attaches its elements too; element damage never re-triggers it', () => {
+  // pithst_t_1 is ON_OUTPUT_DAMAGE with no value check: it runs before the target dodges or its shield takes the hit
+  // (docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」 키트 `'damaged'` 처리기 ③)
   for (const guard of [{ key: 't:barrier', shield: 1e9 }, { key: 't:dodge', mods: { dodgeArts: 1 } }]) {
     const h = battle({ units: [{ chessId: PITH, row: 10, col: 4 }], enemies: [{ key: 'enemy_w3a', pos: [10, 5] }] });
     const u = h.unit(PITH);
@@ -82,10 +84,12 @@ test('#3 盟约·辅助干员 "造成伤害时": a dodged or fully absorbed hit 
     const e = h.enemy('enemy_w3a');
     for (const k of Object.keys(e.elem)) e.elem[k] = 0;
     h.b.addBuff(e, guard);
+    let fills = 0;
+    h.b.on('elementHit', (c) => { if (c.source === u && c.target === e) fills++; });
     const atk0 = u.stats.attacks;
     h.run(6);
     assert.ok(u.stats.attacks >= atk0 + 2, 'she attacked');
-    assert.equal(e.elem.neural + e.elem.burn + e.elem.apoptosis, 0, `${guard.key}: nothing attached`);
+    assert.ok(fills >= 2 * PITHST_ELEMENTS.length, `${guard.key}: every hit attached its three elements (${fills})`);
   }
   const h = battle({ units: [{ chessId: PITH, row: 10, col: 4 }], enemies: [{ key: 'enemy_w3a', pos: [10, 8] }] });
   const u = h.unit(PITH);

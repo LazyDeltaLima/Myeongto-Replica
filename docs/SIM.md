@@ -1191,7 +1191,7 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
   塑心 S2 (安魂的弥撒) is the exception: PRTS "…凋亡损伤生效于当次触发的伤害之前，该造成的凋亡损伤的来源始终为塑心" — a late
   `hit` handler (priority −1000, after any cancel), so its 凋亡 lands (and may burst) before the damage; a hit dodged or
   absorbed after that still carried it [ASSUMED].
-- **盟约·辅助干员 迭代元素** (kits/ops/op-pithst.js `pithst`): every damage she deals (HP damage > 0; "造成伤害时") attaches `ep_damage_ratio
+- **盟约·辅助干员 迭代元素** (kits/ops/op-pithst.js `pithst`): every damage she outputs ("造成伤害时": `pithst_t_1` ON_OUTPUT_DAMAGE, also a dodged or wholly shielded hit — docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」) attaches `ep_damage_ratio
   × ATK` of 神经, then 灼燃, then 凋亡 (`PITHST_ELEMENTS`); the element applied first bursts, so alone she bursts 神经.
 
 ### 7.3 SkillSpec schema

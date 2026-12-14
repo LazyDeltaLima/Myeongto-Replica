@@ -45,7 +45,7 @@
 //   备注). Summons do not hold it (the aura's professionMask). The DEF / block part is per source (independentCharacterSource).
 // Melee, ground-only (data canHitFly false: no anti-air); ground enemies target her normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, talentBb, skillRec, up, alliesInGridOf } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, alliesInGridOf, onDamagedOrVoid } from '../shared/tier1.js';
 import { frontOf } from '../../../dir.js';
 import { hasPower } from '../shared/powers.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
@@ -190,7 +190,9 @@ export default {
         { install(battle, unit) { // 女神的振奋 (+ INS-Y stage 2+: the minos extra heal)
           const value = num(t1.value), extra = num(t1['pallas_e_t_2.value']);
           if (!(value > 0) && !(extra > 0)) return;
-          battle.on('damaged', (c) => {
+          // pallas_t_2 / pallas_e_t_2[trigger] are ON_OUTPUT_DAMAGE: before the target can cancel the hit, so a dodged or
+          // 无敌 / 沉睡-cancelled one heals too (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
+          onDamagedOrVoid(battle, unit, (c) => {
             if (c.source !== unit || !c.target || c.target.side !== 'enemy' || c.type === 'element' || !up(unit)) return;
             if (value > 0) {
               for (const a of alliesInGridOf(battle, unit, RANGE_1_1)) {
@@ -201,7 +203,7 @@ export default {
             if (extra > 0) {
               for (const a of battle.alliesFor(unit)) if (isMinos(a)) battle.heal(unit, a, extra, { self: a === unit, ignoreHealFree: true, tags: ['talent', 'module'] });
             }
-          }, { owner: unit });
+          });
         } },
       ],
     };

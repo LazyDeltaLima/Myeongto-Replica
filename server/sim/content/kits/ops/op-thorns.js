@@ -65,7 +65,7 @@
 //   thorns_s_3[b] numbers (ATK / ASPD ×2) and no end until he leaves (a toggle; the first use counts its own 30 s down) —
 //   PRTS "每次部署棘刺时，重新计算该技能的使用次数": the count restarts with every deployment.
 
-import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -231,7 +231,8 @@ export default {
         // S2 护身尖刺: 普通伤害 from an enemy ⇒ the Thorn ability (cooldown), 0.5 s later up to max_target spikes on the 3-1
         unit.mem.thornsSpikeAt = -Infinity;
         const cd = num(b2.cooldown, 0.8), n = Math.max(1, Math.floor(num(b2.max_target, 4)));
-        battle.on('damaged', (c) => {
+        // thorns_s_2 is ON_TAKE_DAMAGE, its FilterDamageModifer `_filterModifierCancelled` false: a hit cancelled at him counts
+        onDamagedOrVoid(battle, unit, (c) => {
           const sk = unit.skill;
           if (c.target !== unit || !sk || !sk.active || !up(unit) || !normalHitFromEnemy(c)) return;
           if (battle.time < unit.mem.thornsSpikeAt + cd - 1e-9) return;
@@ -256,7 +257,7 @@ export default {
               addition(battle, unit, e);
             }
           }, { owner: unit });
-        }, { owner: unit });
+        });
       },
     };
   },

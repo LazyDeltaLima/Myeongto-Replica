@@ -41,9 +41,11 @@ function enemiesAround4(battle, unit) {
  * 空间的归依 at a deployment: atk_scale × ATK physical damage to every ground enemy around her (技能范围 x-4), then each
  * enemy of that area nobody blocks is dragged to her front with 力度 `force` (0 = 小力: Battle.castPull, 力度 − 重量)
  * and slowed (停顿) for `sluggish` s. PRTS 备注: "※不可对空" and "施加拖动与停顿效果的实际方式为：对目标进行一次0%攻击力
- * 的近战攻击，此次附带了拖拽与停顿效果" — so the drag and the 停顿 ride a 0-damage physical hit, and an enemy that dodges it
- * (or is out of reach of a hit: invulnerable, asleep) keeps its place. [ASSUMED] that hit is not a normal attack (no
- * isAttack procs); the drag area is the damage area (the text names no other).
+ * 的近战攻击，此次附带了拖拽与停顿效果" — so the drag and the 停顿 ride a 0-damage physical hit. The official skchr_acspec_3
+ * [Pull] is a MeleeAttack whose `_activeBuffs` are the 停顿 and whose PullCastTargets behaviour starts the drag on each
+ * enemy it casts on (its OnCastOnTarget checks no damage): both come before the hit's damage, so an enemy that dodges it
+ * or is 无敌 / 沉睡 is dragged and slowed too (its 'voidHit'). [ASSUMED] that hit is not a normal attack (no isAttack
+ * procs); the drag area is the damage area (the text names no other).
  * @param {Battle} battle @param {Unit} unit @param {SkillRecord | null | undefined} rec
  */
 function spaceBurst(battle, unit, rec) {
@@ -53,11 +55,14 @@ function spaceBurst(battle, unit, rec) {
   const around = battle.enemiesInKeys(keys, unit, { canHitFly: false, groundOnly: true });
   for (const e of around) battle.dealDamage(unit, e, { amount: unit.s.atk * num(sb.atk_scale, 0), type: 'phys', isSkill: true, tags: ['skill', 'acspec:burst'] });
   const landed = new Set();
-  const h = battle.on('damaged', (c) => { if (c.source === unit && c.dmg?.tags?.includes(PULL_TAG)) landed.add(c.target); }, { owner: unit, priority: 1000 });
+  const mark = (/** @type {{ source: Unit | null, target: Unit, dmg?: { tags?: string[] } | null }} */ c) => { if (c.source === unit && c.dmg?.tags?.includes(PULL_TAG)) landed.add(c.target); };
+  const h = battle.on('damaged', mark, { owner: unit, priority: 1000 });
+  const hv = battle.on('voidHit', mark, { owner: unit, priority: 1000 });
   try {
     for (const e of around) if (e.alive && !e.blockedBy) battle.dealDamage(unit, e, { amount: 0, type: 'phys', isSkill: true, tags: ['skill', PULL_TAG] });
   } finally {
     battle.off(/** @type {Hook} */ (h));   // (null only for a callback that is no function)
+    battle.off(/** @type {Hook} */ (hv));
   }
   for (const e of around) {
     if (!landed.has(e) || !e.alive) continue;

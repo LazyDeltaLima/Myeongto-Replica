@@ -5,6 +5,7 @@ import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
 import { num, tbb, moduleBb, live, keyOf, enemiesIn, isTok, instantKind, AROUND8, aura } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill, KitTalent } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -173,11 +174,12 @@ function sbell2(bb, chess, def) {
     { install(battle, unit) { // 圣山的祝福
       const cold = num(t1.cold), selfFreeze = num(t1.freeze), eFreeze = num(t1.c2e_freeze), hr = num(t1.hp_ratio, 1);
       battle.on('deploy', ({ unit: u }) => { if (u === unit) unit.mem.blessUsed = false; }, { owner: unit });
-      battle.on('damaged', (ctx) => {
+      // sbell2_t2[hit_cold] is ON_TAKE_DAMAGE without a FilterDamageModifer: a hit cancelled at her chills its source too
+      onDamagedOrVoid(battle, unit, (ctx) => {
         if (ctx.target !== unit || !(cold > 0) || ctx.type === 'element') return;
         const s = ctx.source;
         if (s && s.side === 'enemy' && s.alive) battle.applyStatus(s, 'cold', { duration: cold, source: unit });
-      }, { owner: unit });
+      });
       battle.on('fatal', (ctx) => {
         if (ctx.unit !== unit || ctx.prevented || unit.mem.blessUsed) return;
         ctx.prevented = true;

@@ -6,6 +6,7 @@ import { sortEnemyTargets } from '../../../targeting.js';
 import {
   AURA, num, tbb, grid, targetsInGrid, whileDeployed, toggleBuff, resCut, isSel, alt, lonely, withDefaults,
 } from '../shared/tier4.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -186,13 +187,15 @@ export default withDefaults({
           // 攻击使命中目标失去特殊能力N秒，期间目标每秒受到X点法术伤害 (landed normal attacks while the passive lasts)
           const sil = num(bb['attack@silence'], 5), dotDur = num(bb['attack@texas2_s_1[dot].duration'], sil);
           const dot = num(bb['attack@texas2_s_1[dot].dot_damage'], 260), dotIv = Math.max(0.1, num(bb['attack@texas2_s_1[dot].interval'], 1));
-          battle.on('damaged', (c) => {
+          // the silence and texas2_s_1[dot] are the S1 attachment's `_additiveActiveBuffs`: put on before the damage, so a
+          // dodged or cancelled hit carries them too
+          onDamagedOrVoid(battle, unit, (c) => {
             const e = c.target;
             if (c.source !== unit || !c.dmg?.isAttack || e.side !== 'enemy' || !e.alive || !unit.skill?.active) return;
             battle.applyStatus(e, 'silence', { duration: sil, source: unit });
             battle.addBuff(e, { key: `texas2:drizzleDot:${unit.id}`, duration: dotDur + 1e-6, interval: dotIv, source: unit, refresh: 'extend', // a re-hit refreshes it, the per-second ticks keep their rhythm
               onTick: ({ unit: t }) => battle.dealDamage(unit, t, { amount: dot, type: 'arts', isSkill: true, tags: ['skill', 'dot'] }) });
-          }, { owner: unit });
+          });
         }
         if (S2) {
           // 攻击…造成法术伤害 while the passive lasts (the double hit is the kit trait's hitsFn)

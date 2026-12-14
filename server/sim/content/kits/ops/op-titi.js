@@ -12,6 +12,7 @@ import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, mods, dist, hasPower, isOp, selectedId, lazySkills, whileOn,
 } from '../shared/tier5.js';
 import { withDefaultSkill } from '../shared/chessPick.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -125,13 +126,14 @@ export default withDefaultSkill('skchr_titi_3', /** @type {KitFns} */ ({
       trait: { hitSleep: true }, // 凝固的时光 (a): she targets and damages sleeping enemies (沉睡 = 无敌 for everyone else)
       talents: [
         { install(battle, unit) { // 凝固的时光 — (a) is the `hitSleep` trait above
-          // (b) +extra_atk_scale arts vs non-moving enemies
-          battle.on('damaged', (c) => {
+          // (b) +extra_atk_scale arts vs non-moving enemies — titi_t_1[passive] is ON_OUTPUT_DAMAGE (FilterDamageModifer
+          // `_filterModifierCancelled` false): a dodged hit adds it too; on a 无敌 target that cancel takes it as well
+          onDamagedOrVoid(battle, unit, (c) => {
             if (c.source !== unit || !c.dmg?.isAttack || c.dmg.isSplash || c.type === 'element') return;
             const e = c.target;
             if (e.side !== 'enemy' || !e.alive || !isStill(e)) return;
             battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0.extra_atk_scale) * t0Scale(unit), type: 'arts', tags: ['talent', 'titiStill'], k: [] });
-          }, { owner: unit });
+          }, { invulnerable: false });
           // (c) sleeping enemies take damage_atk_scale × ATK arts per second; each one's titi_t_1[enemy_sleeping] plays
           // titi_t_1 and creates titi_attack_hit_01 with its damage — one kitHit per tick, `n` the enemies (public/js/audio.js),
           // `ids` them (public/js/render/fx/kitofficial.js)

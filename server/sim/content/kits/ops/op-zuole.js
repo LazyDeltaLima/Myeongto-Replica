@@ -52,7 +52,7 @@
 //   at max_scale × max HP at each gain, lasting shield_duration s from the latest gain (PRTS "每次获取屏障时重置剩余持续
 //   时间为15s").
 
-import { num, talentBb, traitBb, up, onHitBy, onHitOn, giveSp, skillRec, holdProtect, PROTECT, PROTECT_TICK_HOLD } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, onHitBy, onHitOn, giveSp, skillRec, holdProtect, PROTECT, PROTECT_TICK_HOLD, onDamagedOrVoid } from '../shared/tier1.js';
 import { bbCap } from '../shared/bounds.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { isHpLoss } from '../../../damage.js';
@@ -235,10 +235,11 @@ export default {
             // zuole_e_003_talent ON_CALCULATE_DAMAGE (Dice → ModifySp → AtkScaleUp): before the target can cancel the hit
             onHitBy(battle, unit, ({ dmg }) => { if (dmg.type !== 'element' && roll()) { giveSp(unit, sp); dmg.amount *= scale; } }, 0, true);
           } else {
-            battle.on('damaged', (c) => {
+            // zuole_t_2 is ON_OUTPUT_DAMAGE (Dice → ModifySp): before the target can cancel the hit
+            onDamagedOrVoid(battle, unit, (c) => {
               if (c.source !== unit || !c.target || c.target.side !== 'enemy' || isHpLoss(c.dmg) || c.type === 'element') return;
               if (roll()) giveSp(unit, sp);
-            }, { owner: unit });
+            });
           }
         } },
       ],
@@ -248,10 +249,11 @@ export default {
         battle.on('heal', (c) => {
           if (unit.mem.zuoleS3 && c.source === unit && c.target === unit && c.opts && c.opts.self && !c.opts.tags) c.amount = 0;
         }, { owner: unit });
-        battle.on('damaged', (c) => {
+        // (zuole_s_3's barrier is ON_OUTPUT_DAMAGE: a dodged or cancelled hit adds it too)
+        onDamagedOrVoid(battle, unit, (c) => {
           if (!unit.mem.zuoleS3 || c.source !== unit || !c.target || c.target.side !== 'enemy' || isHpLoss(c.dmg) || c.type === 'element') return;
           gainS3Barrier(battle, unit);
-        }, { owner: unit });
+        });
         // SBL-X 庇护: active while HP < protectRatio, judged again PROTECT_RESET s after 行险 — the shared 庇护 (holdProtect: the
         // strongest of every source holds), refreshed every tick and at each hit on him. When the 庇护 held is his own and his
         // barrier is older than it, his cut comes after the barrier (the hpDamage hook) instead of before it

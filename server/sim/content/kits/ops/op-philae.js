@@ -3,6 +3,7 @@
 
 import { num, defOf, talentBb, traitBb, selectedId, altSkills, fx, NINE, giveSp } from '../shared/tier3.js';
 import { isHpLoss } from '../../../damage.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -87,7 +88,8 @@ export default {
             if (ctx.source === unit && ctx.dmg?.type === 'element' && ctx.target?.side === 'enemy' && unit.blocking.length) ctx.dmg.mul *= epScale;
           }, { owner: unit });
         }
-        battle.on('damaged', (ctx) => {
+        // philae_s_2's ON_TAKE_DAMAGE has no FilterDamageModifer: a hit cancelled at her (dodged, 无敌) sets it off too
+        onDamagedOrVoid(battle, unit, (ctx) => {
           if (ctx.target !== unit || !unit.alive) return;
           const sk = unit.skill;
           if (ctx.type === 'element') {
@@ -114,7 +116,7 @@ export default {
           // box: the 3×3 tiles; `n` the enemies it hit, `kn` the sound of each one's philae_s_2[ep] (audioSignal philae_aoe_hit);
           // `k` the blast at her (philae_s_2[cd] audioSignal philae_aoe; 2026-11-03)
           fx(battle, 'aoe', unit, { radius: 1.5, tiles: 'box', dmgType: 'arts', skill: 'philae_2', n, k: 'philae:aoe', kn: 'philae:aoehit' });
-        }, { owner: unit });
+        });
       },
     };
   },

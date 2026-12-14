@@ -8,6 +8,7 @@ import { num, tbb, hasPower, ANY, selectedSkill, skillGridOf, bstate, aura } fro
 import { hypot, sin, cos, atan2 } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
 import { restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -356,12 +357,13 @@ function whitw2(bb, chess, def) {
           battle.fx('talent', { x: unit.x, y: unit.y, id: unit.id, name: 'alpha', stage: st });
         });
         // stage 2: 造成伤害时使目标特殊能力失效2秒 (= silence) — the drones' damage only: `whitw2_t[try_silenced]` is put on by the
-        // funnel abilities of every mode, not by her own attack
+        // funnel abilities of every mode, not by her own attack — their `_activeBuffs`: put on before the damage, so a
+        // dodged or cancelled drone hit silences too
         const DRONE_TAGS = ['funnel', 'drone', 'droneAttack'];
-        if (sil > 0) battle.on('damaged', (ctx) => {
+        if (sil > 0) onDamagedOrVoid(battle, unit, (ctx) => {
           if (ctx.source !== unit || (unit.mem.wolfStage || 0) < 2 || !ctx.target.alive || ctx.target.side !== 'enemy' || ctx.type === 'element' || !ctx.dmg?.tags?.some((/** @type {string} */ t) => DRONE_TAGS.includes(t))) return;
           battle.applyStatus(ctx.target, 'silence', { duration: sil, source: unit });
-        }, { owner: unit });
+        });
       } },
       { install(battle, unit) { // 叙拉古的荣幸: one team effect per player, the strongest copy's numbers
         const S = bstate(battle);

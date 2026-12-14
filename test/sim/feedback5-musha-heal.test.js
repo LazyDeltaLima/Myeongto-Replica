@@ -40,11 +40,13 @@ test('a double strike heals twice: one heal of the trait value per damage instan
   done(h);
 });
 
-test('every damage instance it outputs heals, not only attacks; a dodged hit, a 流失, an element 损伤 and a talent / DoT damage do not', () => {
+test('every damage instance it outputs heals, not only attacks, a dodged one too; a 流失, an element 损伤 and a talent / DoT damage do not', () => {
   const { h, u, e } = field({ dodge: 1 });
   h.run(2.05);
-  assert.ok(h.hooksOf('dodge').some((c) => c.source === u), 'its hits were dodged');
-  assert.equal(traitHeals(h, u).length, 0, 'a dodged hit deals no damage: no heal');
+  const dodged = h.hooksOf('dodge').filter((c) => c.source === u).length;
+  assert.ok(dodged > 0, 'its hits were dodged');
+  // (the 武者 trait buffs are ON_OUTPUT_DAMAGE: they run before the target dodges — docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
+  assert.equal(traitHeals(h, u).length, dodged, 'a dodged hit heals too');
   const n0 = traitHeals(h, u).length;
   h.b.dealDamage(u, e, { amount: 100, type: 'arts', isSkill: true, canDodge: false, tags: ['skill'] });
   h.b.dealDamage(u, e, { amount: 100, type: 'true', canDodge: false, tags: ['item', 'item:test'] });

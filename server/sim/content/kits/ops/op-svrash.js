@@ -4,6 +4,7 @@
 import {
   AURA, num, tbb, grid, enemiesOnRange, whileDeployed, reveal, alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 export default withDefaults({
@@ -45,10 +46,12 @@ export default withDefaults({
       install(battle, unit) {
         const m = num(tb.atk_scale_m, 0); // module (elite): attacks add 10 % ATK arts damage
         if (!(m > 0)) return;
-        battle.on('damaged', (c) => {
+        // svrash_e_002_tr is ON_CALCULATE_DAMAGE (DamageViaAttr): a dodged hit adds it too; on a 无敌 / 沉睡 target that
+        // cancel takes it as well
+        onDamagedOrVoid(battle, unit, (c) => {
           if (c.source !== unit || !c.dmg?.isAttack || c.type !== 'phys' || !c.target.alive || c.target.side !== 'enemy') return;
           battle.dealDamage(unit, c.target, { amount: unit.s.atk * m, type: 'arts', tags: ['module'] });
-        }, { owner: unit });
+        }, { invulnerable: false });
       },
     };
   },

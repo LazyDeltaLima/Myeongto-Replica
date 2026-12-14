@@ -4,6 +4,7 @@
 import {
   num, tbb, live, selectedSkill, batOf, skillGridOf, hasAbnormal, cleanseAbnormal, aura,
 } from '../shared/tier6.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -111,10 +112,12 @@ function pepe(bb, chess, def) {
     },
     talents: [
       { install(battle, unit) { // S3 splash stun + 往昔传承 kill counter
-        battle.on('damaged', (ctx) => {
+        // the stun is the S3 attack's `_activeBuffsToSplashTarget`: put on before its damage (MeleeAttackWithSplashDmg.OnCastOnTarget
+        // → AbilityStandard.OnCastOnTarget), so a dodged or cancelled splash hit stuns too
+        onDamagedOrVoid(battle, unit, (ctx) => {
           if (ctx.source !== unit || !unit.skill?.active || !ctx.dmg?.isSplash || !ctx.target.alive || stun <= 0) return;
           battle.applyStatus(ctx.target, 'stun', { duration: stun, source: unit });
-        }, { owner: unit });
+        });
         battle.on('kill', ({ killer, victim }) => {
           if (killer === unit && victim.side === 'enemy' && unit.skill?.active) unit.mem.pepeKills = (unit.mem.pepeKills || 0) + 1;
         }, { owner: unit });

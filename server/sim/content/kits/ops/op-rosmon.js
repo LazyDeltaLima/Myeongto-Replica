@@ -3,7 +3,7 @@
 
 import { sortEnemyTargets } from '../../../targeting.js';
 import { summonToken } from '../../tokens.js';
-import { betterEnemyTiles, summonTiles } from '../shared/tier1.js';
+import { betterEnemyTiles, summonTiles, onDamagedOrVoid } from '../shared/tier1.js';
 import { num, tbb, opsOf, selectedSkill, batOf } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -89,13 +89,14 @@ function rosmon(bb, chess, def) {
     },
     talents: [
       { install(battle, unit) { // S2: attack & aftershock stun chance
-        battle.on('damaged', (ctx) => {
+        // rosmon_s_2[stun] is the S2 attack's `_activeBuffs`: put on before its damage, so a dodged or cancelled hit rolls too
+        onDamagedOrVoid(battle, unit, (ctx) => {
           if (ctx.source !== unit || !(stun > 0) || !ctx.target.alive || ctx.target.side !== 'enemy') return;
           const w = unit.mem.rosS2Ids, id = ctx.dmg?.attackId;
           const s2Attack = ctx.dmg?.isAttack && w && id >= w[0] && id <= w[1];
           if (!s2Attack && !ctx.dmg?.tags?.includes(S2_SHOCK)) return;
           if (battle.rng() < prob) battle.applyStatus(ctx.target, 'stun', { duration: stun, source: unit });
-        }, { owner: unit });
+        });
       } },
       { install(battle, unit) { // 歼灭战装备
         const v = num(t0.def_penetrate_fixed);

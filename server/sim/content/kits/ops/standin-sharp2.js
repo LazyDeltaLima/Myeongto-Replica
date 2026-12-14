@@ -4,7 +4,7 @@
 // Numbers: the blackboards of data/backups.json (skill_table / character_table / battle_equip_table); what the data
 // does not carry: PRTS 领主·Sharp, cited where used.
 
-import { num, talentBb, moduleBb, skillRec, statBuff, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, statBuff, toggleBuff, onDamagedOrVoid } from '../shared/tier1.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
@@ -49,12 +49,13 @@ export default {
       ],
       install(battle, unit) {
         if (!(magic > 0)) return;
-        battle.on('damaged', (c) => {
+        // sharp2_e_t_1 is ON_OUTPUT_DAMAGE: a dodged or cancelled hit (无敌 / 沉睡 too: the loss ignores 无敌) adds it as well
+        onDamagedOrVoid(battle, unit, (c) => {
           const e = c.target;
           if (c.source !== unit || !unit.alive || !unit.deployed || !e || e.side !== 'enemy' || isHpLoss(c.dmg) || !hasHp(e)) return;
           // (silent: sharp2_e_t_1's AdvancedApplyDamage creates no effect — docs/rules/fx.md 「효과 없는 주기적 유실」)
           battle.loseHp(e, unit.s.atk * magic, { silent: true, source: unit, tags: ['module', 'sharp2:lorx'] });
-        }, { owner: unit });
+        });
       },
     };
   },

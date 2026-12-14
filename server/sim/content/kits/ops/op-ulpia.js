@@ -10,7 +10,7 @@ import {
   num, on, talent, traitBb, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
   permBuff,
 } from '../shared/tier5.js';
-import { thrownShot, shotPath } from '../shared/tier1.js';
+import { thrownShot, shotPath, onDamagedOrVoid } from '../shared/tier1.js';
 import { netFollow } from '../../../../../shared/shotFlight.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -276,11 +276,13 @@ export default {
       }),
       talents: [
         { install(battle, unit) { // 本性的坚守
-          battle.on('damaged', (c) => {
-            if (c.target !== unit || !on(unit) || unit.hp <= 0 || !(c.amount > 0) || c.type === 'element' || isHpLoss(c.dmg)) return; // (not a 流失)
+          // ulpia_t_2 is ON_TAKE_DAMAGE without a filter or a value check: a hit cancelled at him, or one a shield took
+          // whole, heals too
+          onDamagedOrVoid(battle, unit, (c) => {
+            if (c.target !== unit || !on(unit) || unit.hp <= 0 || c.type === 'element' || isHpLoss(c.dmg)) return; // (not a 流失)
             const v = (unit.hpRatio < num(t0.hp_ratio, 0.5) ? num(t0.value2) : num(t0.value1)) * (unit.skill?.active ? t0Scale : 1);
             if (v > 0) battle.heal(unit, unit, v, { self: true, moment: 'ulpia_t_2' });
-          }, { owner: unit });
+          });
         } },
         { install(battle, unit) { // 血脉的哺养
           battle.on('kill', (c) => {

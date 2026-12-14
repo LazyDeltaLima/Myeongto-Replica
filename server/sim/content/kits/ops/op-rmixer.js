@@ -7,6 +7,7 @@ import {
   AURA, num, tbb, grid, hasPower, enemiesOnRange, targetsInRange, whileDeployed, reveal, skillActive, isSel, alt,
   instantKind, withDefaults,
 } from '../shared/tier4.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitDef } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -142,8 +143,9 @@ export default withDefaults({
         // ≤ 3 enemies in range (the attacker first), at most once per actual interval × ratio. With no enemy in range the
         // counter still happens and spends its bullet (无需目标: the drain alone empties the skill — 莫斯提马's 特质 turns those
         // bullets into 拉特兰 layers, player report D1). A 流失 (Battle.loseHp, tag 'hpLoss': it skips every damage event —
-        // PRTS 作战机制) and an element 损伤 never counter; stunned / disarmed: no counter
-        battle.on('damaged', (c) => {
+        // PRTS 作战机制) and an element 损伤 never counter; stunned / disarmed: no counter. rmixer_sk3's ON_TAKE_DAMAGE has no
+        // FilterDamageModifer: a hit cancelled at him (无敌, a dodge, 限伤) counters too
+        onDamagedOrVoid(battle, unit, (c) => {
           const d = c.dmg;
           if (c.target !== unit || !unit.canAct || unit.s.flags.disarm || !skillActive(unit) || !d || c.type === 'element') return;
           if (isHpLoss(d)) return;
@@ -162,7 +164,7 @@ export default withDefaults({
             else { unit.stats.attacks++; /** @type {SkillRuntime} */ (unit.skill).onAttackPerformed([], true); } // a counter into nothing: its bullet goes
           } finally { unit.mem.inCounter = false; }
           battle.fx('counter', { x: unit.x, y: unit.y, id: unit.id, n: targets.length });
-        }, { owner: unit });
+        });
       },
     };
   },

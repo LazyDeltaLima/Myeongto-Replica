@@ -79,9 +79,10 @@ test('刺玫 S2 荆藤庇荫: a pulse on her protégé is answered (the counter 
   const v = h.unit('chess_char_1_06_a'), p = v.mem.protege;
   assert.ok(p && p.defId === 'chess_char_4_17_a', 'the protégé');
   const hits = fromTo(h, v, nest, tagged('counter'));
-  const n = pulsesOn(h, nest, p);
+  // (vendla_s_2 is ON_TAKE_DAMAGE without a filter: a pulse 星熊's 战术装甲 cancels is answered too)
+  const n = pulsesAt(h, nest, p);
   assert.ok(n >= 4, `${n} pulses on the protégé`);
-  assert.equal(hits.length, n, `one counter per pulse on the protégé (${hits.length})`);
+  assert.equal(hits.length, n, `one counter per pulse on the protégé, cancelled ones too (${hits.length})`);
   assert.ok(hits.every((c) => c.dmg.traitAlly === p));
 });
 

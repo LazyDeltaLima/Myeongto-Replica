@@ -5523,8 +5523,30 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   전에는 맞은 타격 뒤. 그대로 둔 것: ON_BEFORE_TARGET_APPLY_MODIFIER인 이네스 재능 1·나란투야(`char_4138_narant`) 재능 1 훔치기·님프 재능 1, ON_APPLIED_MODIFIER인 나란투야 LPS-Y 「다치지 않음」,
   피해 값·HP를 보는 이프리트(`char_134_ifrit`) BLA-D·디아만테 S1·로고스 CCR-Δ·뮤엘시스 TAC-D·탈룰라(`char_4247_oxi`) 재능 1·쥐(`char_4221_ju`) 재능 1, 보호막 흡수(`BlockDamage`는 취소된 수정자에 안 함)를 보는 페넌스
   재능 1 이펙트·머드락(`char_311_mudrok`) 층·메커니스트 보호막, 피해 0이 아닌 것만이라는 PRTS 备注의 리스캄(`char_107_liskam`) 재능, 이미 `'voidHit'`을 단 미니멀리스트(`char_4054_malist`)·리(`char_322_lmlee`) S2.
+- 키트 `'damaged'` 처리기 ③(이름 p~z·대역·공용, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). ① `'voidHit'`에도(`onDamagedOrVoid`, 무적·수면 포함):
+  팔라스(`char_485_pallas`) 재능 2 치료(`pallas_t_2`·모듈 `pallas_e_t_2[trigger]` ON_OUTPUT_DAMAGE), 페페(`char_4058_pepe`) S3 스플래시 기절(S3 공격의
+  `_activeBuffsToSplashTarget` — `MeleeAttackWithSplashDmg.OnCastOnTarget`도 `AbilityStandard.OnCastOnTarget`으로 버프를 피해보다 먼저 붙임), 필라에(`char_4148_philae`)
+  S2(`philae_s_2` ON_TAKE_DAMAGE 거름 없음), 체르니(`char_4047_pianst`) 재능 1 반격·S2 쌓기·AST-X 받는 쪽(`pianst_t_1`·`pianst_s_2_buff_2` — FilterDamageModifer·InverseDamage
+  `_filterModifierCancelled` 거짓 — `common_damage_on_take_damage`), 맹약·서포터 오퍼레이터(`char_616_pithst`) 재능 원소(`pithst_t_1` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0`
+  검사도 뺌; 무적·수면 대상이면 엔진의 원소 길이 안 받음), 리드 더 플레임 섀도우(`char_1020_reed2`) 灼痕(`reed2_t_1` ON_OUTPUT_DAMAGE Dice), 산크타 믹사파라토(`char_4194_rmixer`) S3 반격
+  (`rmixer_sk3` ON_TAKE_DAMAGE 거름 없음), 로즈몬티스(`char_391_rosmon`) S2 기절(`rosmon_s_2[stun]` `_activeBuffs`), 프라마닉스 더 프레리타(`char_1046_sbell2`) 재능 2 한기
+  (`sbell2_t2[hit_cold]` ON_TAKE_DAMAGE 거름 없음), 텍사스 디 오메르토사(`char_1028_texas2`) S1 침묵·지속 피해(`_additiveActiveBuffs`), 쏜즈(`char_293_thorns`) S2 가시(`thorns_s_2`
+  `_filterModifierCancelled` 거짓), 언더플로우(`char_4137_udflow`) 재능 지속 피해(`udflow_t_1` `_additiveActiveBuffs`), 울피아누스(`char_4145_ulpia`) 재능 2 치료(`ulpia_t_2`
+  ON_TAKE_DAMAGE 거름·값 검사 없음 — `amount > 0`도 뺌), 벤델라(`char_494_vendla`) S2 반격(`vendla_s_2` 거름 없음), 라플란드 더 데카덴차(`char_1038_whitw2`) 재능 1 드론 침묵
+  (`whitw2_t[try_silenced]` 드론 능력의 `_activeBuffs`), 위(`char_2026_yu`) S1 반격 원소·S3 불벽 원소(`yu_s_1[inverse_damage]` 거름 없음, `yu_s_3[ally]` `_filterModifierCancelled` 거짓 —
+  `amount > 0`도 뺌), 좌락(`char_4121_zuole`) 재능 2 기본형 SP(`zuole_t_2` ON_OUTPUT_DAMAGE)·S3 보호막(`zuole_s_3` ON_OUTPUT_DAMAGE), 로드·샤프 대역(`standin-sharp2.js`)
+  LOR-X 유실(`sharp2_e_t_1` ON_OUTPUT_DAMAGE — 유실은 무적을 무시), Misery 대역(`standin-acspec.js`) S3 끌기·정지(`skchr_acspec_3` [Pull]의 `MeleeAttack` `_activeBuffs`와
+  같은 물체의 `PullCastTargets` — 그 `OnCastOnTarget`은 피해를 보지 않고 끌기를 시작), 무사 특성 치료(`professions.js installMushaHeal` — `utage_trait`·`helage_trait`·`zuole_trait`
+  ON_OUTPUT_DAMAGE: 회피된 타격에도 치료), 전략 「自愈」(`act1autochess_debuff_3` ON_TAKE_DAMAGE FixedValueHeal, 거름·값 검사 없음 — `choices.js`, `amount > 0`도 뺌),
+  「염의 가호」(炎佑 `enemy_9012_acloon`, `acloon_element` ON_OUTPUT_DAMAGE — `tokens.js`, `amount > 0`도 뺌). 무적·수면 것은 빼고(그 추가 피해도 취소): 체르니 AST-X
+  주는 쪽(`common_damage_on_output_damage` ON_OUTPUT_DAMAGE), 실버애쉬(`char_172_svrash`) 모듈 법술 추가 피해(`svrash_e_002_tr` ON_CALCULATE_DAMAGE DamageViaAttr), 티티(`char_4056_titi`)
+  재능 정지 대상 추가 피해(`titi_t_1[passive]` ON_OUTPUT_DAMAGE `_filterModifierCancelled` 거짓), 비질(`char_427_vigil`) S3 저지 대상 추가 피해(`vigil_s_3[buff]` S3 공격의 `_activeBuffs`
+  AdvancedApplyDamage — 키트와 `tokens.js` 늑대의 관리 안 되는 꼴). 그대로 둔 것: ON_AFTER_OUTPUT_ELEMENT_DAMAGE `FilterModifierByRealDelta`인 트라고디아(`char_1042_phatm2`) S3,
+  ON_AFTER_OUTPUT_DAMAGE인 산크타 믹사파라토 재능 1(`rmixer_t1`)·쏜즈 LOR-Δ(`thorns_e_003_tr`)·벤델라 특성(`vendla_tr`)·비비아나(`char_4098_vvana`) AFT-D 원소(`vvana_t_1[self]`),
+  피해 값을 보는 로즈솔트(`char_4163_rosesa`) S2 출혈(`rosesa_s_2[ally]` DamageScale), ON_BEFORE_TARGET_APPLY_MODIFIER인 비나 빅토리아(`char_1019_siege2`) 재능 2 전율, HP를 보는 좌락 재능 1, 이미 `'voidHit'`을 단
+  레코드키퍼(`char_4196_reckpr`)·쏜즈 재능 1·스카디 더 커럽팅 하트·불피스폴리아, 모든 선발 기물이 손으로 쓴 키트라 닿지 않는 `generic.js` 반격(`tools/kit-coverage.mjs` 283/283).
 - 재발 방지: `test/content/items.test.js` 「… on a hit its target cancels」, `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「a 无敌 target still gets what the source's ON_CALCULATE_DAMAGE puts on」·「结城理 … on a 无敌 enemy」·
-  「a cancelled hit still runs what comes before the cancel」(세 개: 泡泡·棘刺·酒神, 阿斯卡纶·霍尔海雅, 逻各斯·斥罪), `test/content/op_irene.test.js` 「T1 审判之火 vs a ground enemy …」(회피된 타격은 충전을 안 씀).
+  「a cancelled hit still runs what comes before the cancel」(네 개: 泡泡·棘刺·酒神, 阿斯卡纶·霍尔海雅, 逻各斯·斥罪, 深巡·乌尔比安), `test/content/op_irene.test.js` 「T1 审判之火 vs a ground enemy …」(회피된 타격은 충전을 안 씀).
 
 ## 배치 뒤 지속 패시브의 창 (2026-12-14)
 

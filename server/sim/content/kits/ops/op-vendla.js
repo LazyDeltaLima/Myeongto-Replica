@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-vendla.js — 刺玫 (char_494_vendla) kit, tier 1.
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, up, byEnemyAttack, alliesInGridOf, skillBbOf } from '../shared/tier1.js';
+import { num, talentBb, up, byEnemyAttack, alliesInGridOf, skillBbOf, onDamagedOrVoid } from '../shared/tier1.js';
 import { professionTakes, PROF_OPERATORS } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -75,14 +75,15 @@ export default {
         },
       },
       talents: [{ install(battle, unit) {
-        battle.on('damaged', (ctx) => {
+        // vendla_s_2 is ON_TAKE_DAMAGE without a FilterDamageModifer: a hit cancelled at her protégé strikes back too
+        onDamagedOrVoid(battle, unit, (ctx) => {
           const p = protege(unit);
           if (!p || ctx.target !== p || !byEnemyAttack(ctx) || !/** @type {Unit} */ (ctx.source).alive || !unit.canAct) return;
           // "并仅对该角色触发刺玫特性": this counter damage is healed by the trait (install above) for the protégé — the
           // damage instance names her, so no separate heal here (it would double)
           battle.dealDamage(unit, /** @type {Unit} */ (ctx.source), { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, canDodge: false, tags: ['counter'], traitAlly: p });
           battle.fx('counter', { x: /** @type {Unit} */ (ctx.source).x, y: /** @type {Unit} */ (ctx.source).y, id: unit.id, k: 'vendla:s2' }); // vendla_s_2[extra_damage]'s audioSignal, on the attacker
-        }, { owner: unit });
+        });
         if (hs !== 1) {
           let cacheT = -1, top = /** @type {Unit | null} */ (null);
           battle.on('heal', (ctx) => {

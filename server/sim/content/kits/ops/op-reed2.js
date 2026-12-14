@@ -8,6 +8,7 @@
 import { sortEnemyTargets } from '../../../targeting.js';
 import { num, tbb, moduleBb, live, enemiesIn, onDefaultSkill, aura } from '../shared/tier6.js';
 import { withDefaultSkill } from '../shared/chessPick.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -114,13 +115,14 @@ function reed2(bb, chess, def) {
     },
     talents: [
       { install(battle, unit) { // 灼痕 (+ S3 kill explosions)
-        battle.on('damaged', (ctx) => {
+        // reed2_t_1 is ON_OUTPUT_DAMAGE (Dice → the mark): a dodged or cancelled hit rolls too
+        onDamagedOrVoid(battle, unit, (ctx) => {
           const t = ctx.target;
           if (ctx.source !== unit || !t || t.side !== 'enemy' || !t.alive || ctx.type === 'element') return;
           if (ctx.dmg?.tags?.includes('scorch')) return;
           const p = unit.skill?.active ? sProb : num(t0.prob);
           if (p >= 1 || (p > 0 && battle.rng() < p)) scorch(battle, unit, t);
-        }, { owner: unit });
+        });
         battle.on('kill', ({ victim }) => {
           if (!unit.skill?.active || !live(unit) || victim.side !== 'enemy' || !victim.findBuff('reed2:scorch') || !(aoe > 0)) return;
           const x = victim.x, y = victim.y;

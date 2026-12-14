@@ -3,6 +3,7 @@
 
 import { num, defOf, talentBb, selectedId, altSkills, alive, fx, textNum, tacticalPoint } from '../shared/tier3.js';
 import { installWolfTacticalPoint, wolfGrowth, wolfShadowInterval, wolfSwitchBack, wolfTacticalPoint, WOLF_BORN, WOLF_FALL, WOLF_MORE } from '../../tokens.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -312,7 +313,9 @@ export default {
             if (!w || pen <= 0 || !ctx.dmg.isAttack || (ctx.source !== unit && ctx.source !== w) || ctx.target.blockedBy !== w) return;
             ctx.dmg.defIgnoreFlat += pen;
           }, { owner: unit });
-          battle.on('damaged', (ctx) => {
+          // vigil_s_3[buff] is the S3 attacks' `_activeBuffs` (its AdvancedApplyDamage at its start): before the attack's
+          // damage, so a dodged bite adds it too; on a 无敌 / 沉睡 target that cancel takes it as well
+          onDamagedOrVoid(battle, unit, (ctx) => {
             const w = wolfOf(unit);
             if (!w || !(bonus > 0) || !unit.skill?.active || !ctx.dmg?.isAttack || (ctx.source !== unit && ctx.source !== w)) return;
             const e = ctx.target;
@@ -320,7 +323,7 @@ export default {
             // "狼群与伺夜攻击…时，额外造成…": the extra hit belongs to that attack's dealer (a bite's bonus is the pack's
             // damage — never re-typed by 伺夜's 弱点伤害 特质), its size to 伺夜's ATK (same as tokens.js unmanaged mode)
             battle.dealDamage(ctx.source, e, { amount: unit.s.atk * bonus, type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'vigilBonus'] });
-          }, { owner: unit });
+          }, { invulnerable: false });
         } },
       ],
     };

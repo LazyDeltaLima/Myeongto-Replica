@@ -64,6 +64,7 @@ import { isHpLoss } from '../damage.js';
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
+/** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { DataScope } from './support/index.js' */
 /** @import { MetaCtx, MetaHandlers, MetaRegistry } from '../../match/effectsMeta.js' */
 /**
@@ -521,13 +522,22 @@ export function install(battle) {
     battle.on('damaged', (ctx) => {
       const t = ctx && ctx.target;
       if (!t || t.side !== 'ally' || (t.kind !== 'op' && t.kind !== 'token')) return;
-      // 自愈: every damage instance an own unit takes (not HP loss 流失, not element gauge fills, not under 禁疗)
-      const amt = /** @type {number} */ (heal.get(t.ownerId));   // (undefined: no 自愈 card — `amt > 0` fails)
-      if (amt > 0 && ctx.amount > 0 && ctx.type !== 'element' && !isHpLoss(ctx.dmg)
-        && t.alive && t.deployed && t.hp > 0 && !t.s.flags.noHeal) {
-        battle.heal(null, t, amt, { self: true });
-      }
+      // 自愈: every damage instance an own unit takes (not HP loss 流失, not element gauge fills, not under 禁疗; selfHeal below)
+      selfHeal(t, ctx.type, ctx.dmg);
       if (flawless.size && t.kind === 'op') syncFlawless(t);
+    });
+  }
+  // 自愈 (act1autochess_debuff_3: ON_TAKE_DAMAGE → FixedValueHeal, no filter and no value check) heals for a hit a shield
+  // took whole and for one cancelled at the unit (无敌, a dodge, 限伤 — 'voidHit') too (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
+  /** @param {Unit} t @param {string} type @param {DamagedEv['dmg'] | HitEv['dmg']} dmg */
+  function selfHeal(t, type, dmg) {
+    const amt = /** @type {number} */ (heal.get(t.ownerId));   // (undefined: no 自愈 card — `amt > 0` fails)
+    if (amt > 0 && type !== 'element' && !isHpLoss(dmg) && t.alive && t.deployed && t.hp > 0 && !t.s.flags.noHeal) battle.heal(null, t, amt, { self: true });
+  }
+  if (wantsHeal) {
+    battle.on('voidHit', (ctx) => {
+      const t = ctx && ctx.target;
+      if (t && t.side === 'ally' && (t.kind === 'op' || t.kind === 'token')) selfHeal(t, ctx.dmg.type, ctx.dmg);
     });
   }
   if (wantsFlawless) {

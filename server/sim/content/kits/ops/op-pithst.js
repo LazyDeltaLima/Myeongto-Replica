@@ -3,6 +3,7 @@
 
 import { hasHp } from '../../../damage.js';
 import { num, tbb, isElite, elementDmg } from '../shared/tier6.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn } from '../shared/tier1.js' */
 
 // ------------------------------------------------------------------------------------------------------------------
@@ -41,14 +42,16 @@ function pithst(bb, chess, def) {
     trait: { priority: 'notBurst' },
     install(battle, unit) {
       if (!(ratio > 0)) return;
-      battle.on('damaged', (ctx) => {
+      // pithst_t_1 is ON_OUTPUT_DAMAGE, no value check: a dodged hit or one a shield took whole adds the 损伤 too (on a
+      // 无敌 / 沉睡 target the engine's element path takes none)
+      onDamagedOrVoid(battle, unit, (ctx) => {
         const t = ctx.target, d = ctx.dmg;
         // hasHp: a killing blow attaches nothing (the hook runs before battle.kill, see hasHp)
-        if (ctx.source !== unit || !t || t.side !== 'enemy' || !hasHp(t) || !(ctx.amount > 0)) return;
+        if (ctx.source !== unit || !t || t.side !== 'enemy' || !hasHp(t)) return;
         if (ctx.type === 'element' || ctx.type === 'elemental' || (d && d.tags && d.tags.includes('burst'))) return;
         const amount = unit.s.atk * (isElite(t) ? ratioBoss : ratio);
         for (const el of PITHST_ELEMENTS) elementDmg(battle, unit, t, el, amount, ['talent', 'pithst']);
-      }, { owner: unit });
+      });
     },
   };
 }

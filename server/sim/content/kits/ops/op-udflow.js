@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-udflow.js — 深巡 (char_4137_udflow) kit, tier 1.
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, moduleOn, installReveal, skillBbOf } from '../shared/tier1.js';
+import { num, talentBb, moduleOn, installReveal, skillBbOf, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 /** @type {KitFns} */
@@ -31,7 +31,8 @@ export default {
       talents: [{ install(battle, unit) {
         const dur = num(t.duration), iv = num(t.interval, 1);
         if (!(dur > 0) || !(num(t.damage) > 0)) return;
-        battle.on('damaged', (ctx) => {
+        // udflow_t_1 is the attack's `_additiveActiveBuffs`: put on before the damage, so a dodged or cancelled hit carries it
+        onDamagedOrVoid(battle, unit, (ctx) => {
           if (ctx.source !== unit || !ctx.dmg?.isAttack || ctx.target.side !== 'enemy' || !ctx.target.alive) return;
           const sea = (ctx.target.def?.tags || []).includes('seamonster');
           const amount = sea ? num(t.damage_seamonster, num(t.damage) * 2) : num(t.damage);
@@ -40,7 +41,7 @@ export default {
             key: `udflow:dot:${unit.id}`, duration: dur, interval: iv, refresh: 'extend', source: unit, visible: true,
             onTick: ({ battle: b, unit: e }) => b.dealDamage(unit, e, { amount, type: 'arts', canDodge: false, tags: ['dot'] }),
           });
-        }, { owner: unit });
+        });
       } }],
       install(battle, unit) { if (moduleOn(chess)) installReveal(battle, unit); },
     };

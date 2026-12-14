@@ -6,7 +6,7 @@ import {
   num, bv, tbb, moduleBb, live, opsOf, ANY, onDefaultSkill, selectedSkill, skillGridOf, AROUND8, onElementHit,
   elementDmg, aura,
 } from '../shared/tier6.js';
-import { holdProtect, byEnemyAttack } from '../shared/tier1.js';
+import { holdProtect, byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -115,13 +115,14 @@ function yu(bb, chess, def) {
       if (sid !== 'skchr_yu_1') return;
       // 被动效果：自身更容易受到敌人攻击 (while this skill is carried)
       battle.addBuff(unit, { key: 'yu:host', mods: { taunt: num(bb.taunt_level, 1) }, persist: true, allowDead: true });
-      battle.on('damaged', (ctx) => {
+      // (ON_TAKE_DAMAGE without a FilterDamageModifer: a hit cancelled at him strikes back too)
+      onDamagedOrVoid(battle, unit, (ctx) => {
         const s = /** @type {Unit} */ (ctx.source);   // (byEnemyAttack checks it)
         // "每次受到攻击" = the official yu_s_1[inverse_damage]: every enemy damage instance (tier1 byEnemyAttack) — its
         // ApplyElementDamage, then yu_skill3_annex_02 on the attacker (the moment)
         if (ctx.target !== unit || !unit.skill?.active || !byEnemyAttack(ctx) || !s.alive) return;
         elementDmg(battle, unit, s, 'burn', unit.s.atk * num(bb.ep_damage_ratio), ['skill'], 'yu_s_1[inverse_damage]');
-      }, { owner: unit });
+      });
     },
     talents: [
       { install(battle, unit) { // 礼尚往来: 庇护 while blocking + DoT on blocked enemies
@@ -174,13 +175,15 @@ function yu(bb, chess, def) {
           const v = front ? w.front : w.v;
           return w.axis === 'y' ? (a.y - v) * (b.y - v) < 0 : (a.x - v) * (b.x - v) < 0;
         };
-        battle.on('damaged', (ctx) => {
+        // yu_s_3[ally] is the enemy's ON_TAKE_DAMAGE, its FilterDamageModifer `_filterModifierCancelled` false, no value check:
+        // a dodged arts hit or one a shield took whole burns too (on a 无敌 / 沉睡 enemy the engine's element path takes none)
+        onDamagedOrVoid(battle, unit, (ctx) => {
           const s = ctx.source, t = ctx.target;
-          if (!(wallBurn > 0) || unit.mem.yuWall == null || !live(unit) || ctx.type !== 'arts' || !(ctx.amount > 0)) return;
+          if (!(wallBurn > 0) || unit.mem.yuWall == null || !live(unit) || ctx.type !== 'arts') return;
           if (!s || s === unit || s.side !== 'ally' || !t || t.side !== 'enemy' || !t.alive || !crossesTiles(s, t)) return;
           // yu_s_3[ally]: the 灼燃损伤 and yu_skill3_annex_02 on the enemy (the moment)
           elementDmg(battle, unit, t, 'burn', unit.s.atk * wallBurn, ['skill', 'firewall'], 'yu_s_3[ally]');
-        }, { owner: unit });
+        });
         battle.on('hit', (ctx) => {
           const s = ctx.source, t = ctx.target;
           if (!(wallProb > 0) || unit.mem.yuWall == null || !live(unit) || !s || s.side !== 'enemy' || !t || t.side !== 'ally') return;

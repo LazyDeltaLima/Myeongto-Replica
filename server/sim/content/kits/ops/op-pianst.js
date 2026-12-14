@@ -13,7 +13,7 @@
 //   takes her animator: the swing under way strikes on its OnAttack (FINAL_EVENT) or at its own attack time's end, whichever is first.
 // - AST-X (common_damage_on_*): while a skill runs her attacks and each enemy damage she takes give the other side atk_scale × her ATK arts more.
 
-import { num, talentBb, traitBb, skillRec, byEnemyAttack, statBuff } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, byEnemyAttack, statBuff, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -82,7 +82,9 @@ export default {
       talents: [{ install(battle, unit) {
         const res = num(t0.magic_resistance);
         if (res) statBuff(battle, unit, 'pianst_t_1', { resFlat: res });
-        battle.on('damaged', (c) => {
+        // pianst_t_1 / pianst_s_2_buff_2 (FilterDamageModifer and InverseDamage `_filterModifierCancelled` false) and
+        // common_damage_on_take_damage (no filter) are ON_TAKE_DAMAGE: a hit cancelled at her counts too
+        onDamagedOrVoid(battle, unit, (c) => {
           if (c.target !== unit || !unit.alive || !byEnemyAttack(c)) return;
           const attack = !!(/** @type {Record<string, any>} */ (c.dmg).isAttack || /** @type {Record<string, any>} */ (c.dmg).isSplash), src = /** @type {Unit} */ (c.source), sk = unit.skill;
           if (attack && c.type === 'arts' && echo > 0 && src.alive) {
@@ -96,14 +98,16 @@ export default {
             if (fx) battle.addBuff(unit, { key: fx, visible: true, tags: ['skill'] });
           }
           if (extra > 0 && sk?.active && src.alive) arts(battle, unit, src, unit.s.atk * extra, ['counter']);
-        }, { owner: unit });
+        });
       } }],
       install(battle, unit) {
         if (!(extra > 0)) return;
-        battle.on('damaged', (c) => {
+        // common_damage_on_output_damage is ON_OUTPUT_DAMAGE: a dodged hit adds it too; on a 无敌 / 沉睡 target that cancel
+        // takes the added damage as well
+        onDamagedOrVoid(battle, unit, (c) => {
           if (c.source !== unit || !unit.skill?.active || !c.dmg?.isAttack || c.target?.side !== 'enemy' || !c.target.alive) return;
           arts(battle, unit, c.target, unit.s.atk * extra, ['counter']);
-        }, { owner: unit });
+        }, { invulnerable: false });
       },
     };
   },

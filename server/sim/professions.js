@@ -71,6 +71,7 @@ import { bodyKeys, bodyInRange, bodyInRangeTile } from './body.js';
 import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, ProfessionState } from './units.js' */
+/** @import { HitEv, DamagedEv } from './content/support/index.js' */
 /** @import { Buff } from './battle/status.js' */
 
 /**
@@ -136,21 +137,25 @@ export const PROFESSION_DEFAULTS = Object.freeze({
  * 输出伤害时触发（不局限于攻击）" and "常态持有禁疗；通过自身特性/天赋/技能产生的作用于自身的治疗效果会无视自身的禁疗". The official
  * trait buffs (buff_template_data `utage_trait`, `helage_trait`, `zuole_trait`) fire on ON_OUTPUT_DAMAGE: one heal per damage
  * instance the unit deals to an enemy — every hit of a normal attack (the second hit of a double strike, a splash or
- * chain victim) and every skill / item / bond damage instance credited to it; a dodged hit deals none (no `damaged`).
+ * chain victim) and every skill / item / bond damage instance credited to it — a dodged or 无敌-cancelled one too: the
+ * source's ON_OUTPUT_DAMAGE runs before the target can cancel (its 'voidHit'; rules/sim.md 「무적·수면 대상에게 간 피해의 계산」).
  * Not a 流失 (no damage dealt), not an element 损伤 (a gauge fill, no HP damage — as 咒愈师), not a buff-made damage
  * (talent / DoT tags: attackType BUFF — [ASSUMED] as before; only 隐德来希's template filters it and no 武者 kit deals such
  * damage). The heal ignores 禁疗 (`ignoreHealFree`: an abnormal flag is one switch whoever set it — PRTS 异常效果).
  */
 /** @param {Battle} battle @param {ProfiledUnit} unit */
 const installMushaHeal = (battle, unit) => {
-  battle.on('damaged', (c) => {
+  /** @param {DamagedEv | HitEv} c @param {string} type */
+  const heal = (c, type) => {
     if (c.source !== unit || !unit.alive || !c.target || c.target.side !== 'enemy') return;
     const dmg = c.dmg;
-    if (!dmg || isHpLoss(dmg) || c.type === 'element') return;
+    if (!dmg || isHpLoss(dmg) || type === 'element') return;
     const tags = dmg.tags || [];
     if (tags.includes('talent') || tags.includes('dot') || tags.includes('periodic')) return;
     battle.heal(unit, unit, unit.profile.selfHeal ?? 50, { self: true, ignoreHealFree: true });
-  }, { owner: unit, priority: -10 });
+  };
+  battle.on('damaged', (c) => heal(c, c.type), { owner: unit, priority: -10 });
+  battle.on('voidHit', (c) => heal(c, c.dmg.type), { owner: unit, priority: -10 });
 };
 
 /**

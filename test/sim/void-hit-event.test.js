@@ -384,3 +384,25 @@ test('a cancelled hit still runs what comes before the cancel: 逻各斯 CCR-Y\'
   assert.ok(evs(h, 'dmg', foe.id).some((x) => x[5] === judge.id), `斥罪 T2: a dodged hit still strikes back while she holds barrier — ${TAKE_RULE}`);
   checkInvariants(h.b);
 });
+
+test('a cancelled hit still runs what comes before the cancel: 深巡 T1\'s 侵蚀 (`_additiveActiveBuffs`), 乌尔比安 T2\'s heal (ON_TAKE_DAMAGE, no filter)', { skip: !hasGeneratedData() }, () => {
+  const h = makeBattle({ seed: 3, autoFinish: false, timeLimit: 60,
+    defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e6, speed: 0, mass: 0, atk: 100 }) } },
+    units: [
+      { uid: 1, chessId: 'chess_char_1_04_b', elite: true, row: 9, col: 3, dir: 'RIGHT' },
+      { uid: 2, chessId: 'chess_char_5_05_b', elite: true, row: 11, col: 3, dir: 'RIGHT' },
+    ] });
+  h.step();
+  const udflow = h.unit(1), ulpia = h.unit(2);
+  const d = h.spawn('enemy_dummy', { pos: [9, 8] });
+  h.b.addBuff(d, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  h.b.dealDamage(udflow, d, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(d.findBuff(`udflow:dot:${udflow.id}`), `深巡 T1: a dodged attack still puts its 侵蚀 on — ${TAKE_RULE}`);
+  const foe = h.spawn('enemy_dummy', { pos: [11, 8] });
+  ulpia.hp = ulpia.s.maxHp * 0.8;
+  h.b.addBuff(ulpia, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  const hp = ulpia.hp;
+  h.b.dealDamage(foe, ulpia, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(ulpia.hp > hp, `乌尔比安 T2: a hit he dodged still heals him — ${TAKE_RULE}`);
+  checkInvariants(h.b);
+});

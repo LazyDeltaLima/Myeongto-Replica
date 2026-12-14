@@ -1009,12 +1009,16 @@ function wolfPack(bb, raw, def) {
         }, { owner: unit });
       }
       if (s3Scale > 0) {
-        battle.on('damaged', (ctx) => {
+        // (vigil_s_3[buff] is the S3 attacks' `_activeBuffs`: a dodged bite adds it too, not one a 无敌 / 沉睡 target cancels)
+        /** @param {{ source: Unit | null, target: Unit, dmg?: { isAttack?: boolean } | null }} ctx */
+        const bonus = (ctx) => {
           const e = ctx.target, o = ownerOf(unit);
           if (!o || !ctx.dmg?.isAttack || !packOrOwner(ctx.source) || !e || e.side !== 'enemy' || !e.alive || e.blockedBy !== unit) return;
           if (!unit.alive || !o.alive || !o.skill?.active || !o.skill.isTimed || managed(unit)) return;
           battle.dealDamage(ctx.source, e, { amount: o.s.atk * s3Scale, type: 'arts', isSkill: true, canDodge: false, tags: ['vigil'] });
-        }, { owner: unit });
+        };
+        battle.on('damaged', bonus, { owner: unit });
+        battle.on('voidHit', (ctx) => { if (ctx.why !== 'invulnerable') bonus(ctx); }, { owner: unit });
       }
       // the 援军 leaves with its tactician (installOwnerExit); a pack in its 战术点形态 ends it then (installWolfTacticalPoint)
       // and the tactician's redeploy brings it back fresh. No respawn timer of its own: the token's redeploy time (data
@@ -1588,14 +1592,18 @@ function yanyouKit(bb, raw) {
       const speed = moveSpeed * MOVE_SCALE;
       onDeploy(battle, unit, () => { unit.mem.keysAt = null; refreshKeys(unit); });
       // every damage it deals adds burn (not the burn itself, not element bursts; not a killing blow — the hook runs
-      // before the kill, at 0 HP: no burst on the corpse)
+      // before the kill, at 0 HP: no burst on the corpse). acloon_element is ON_OUTPUT_DAMAGE with no value check: a
+      // dodged hit or one a shield took whole adds it too (on a 无敌 / 沉睡 enemy the engine's element path takes none)
       if (epRatio > 0) {
-        battle.on('damaged', (ctx) => {
+        /** @param {{ source: Unit | null, target: Unit }} ctx @param {string} type */
+        const burn = (ctx, type) => {
           const t = ctx.target;
           if (ctx.source !== unit || !t || t.side !== 'enemy' || !hasHp(t)) return;
-          if (ctx.type === 'element' || ctx.type === 'elemental' || !(ctx.amount > 0)) return;
+          if (type === 'element' || type === 'elemental') return;
           battle.dealDamage(unit, ctx.target, { type: 'element', element: 'burn', amount: unit.s.atk * epRatio, tags: ['yanyou'] });
-        }, { owner: unit });
+        };
+        battle.on('damaged', (ctx) => burn(ctx, ctx.type), { owner: unit });
+        battle.on('voidHit', (ctx) => burn(ctx, ctx.dmg.type), { owner: unit });
       }
       // "即将受到元素损伤前取消此元素损伤"
       battle.on('elementHit', (ctx) => { if (ctx.target === unit) ctx.dmg.cancel = true; }, { owner: unit });
