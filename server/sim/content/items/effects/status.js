@@ -106,17 +106,21 @@ export const BUFFS = {
   // 伪装服: first damage taken in each deployment ⇒ 隐匿 `duration` s (a 流失 is not 受到伤害: damage.js isHpLoss).
   //   Client buff graph act2autochess_equip_acarm055_global_buff: ON_TAKE_DAMAGE → CreateBuff [invisible] → FinishBuff;
   //   the global buff starts again with every deployment (like 黄沙罗盘's), so each deployment hides once
-  //   (until 2026-10-31: once per battle)
+  //   (until 2026-10-31: once per battle). The graph has no FilterDamageModifer, and `Entity.OnTakeDamage` runs every
+  //   ON_TAKE_DAMAGE after its cancel: a hit the carrier dodges or takes while 无敌 / 沉睡 hides it too ('voidHit')
   act2autochess_equip_acarm055_global_buff: late(function chess_item_4_04_e(battle, u, p, S, rec) {
     const d = num(p.duration);
     if (!(d > 0)) return;
     let usedSeq = -1;
-    S.on('damaged', (c) => {
-      if (c.target !== u || usedSeq === u.deploySeq || !(c.amount > 0) || !u.alive || isHpLoss(c.dmg)) return;
+    /** @param {{ target: Unit, dmg: Record<string, unknown> | null }} c */
+    const hide = (c) => {
+      if (c.target !== u || usedSeq === u.deploySeq || !u.alive || isHpLoss(c.dmg)) return;
       usedSeq = u.deploySeq;
       battle.applyStatus(u, 'stealth', { duration: d, source: u });
       fxOn(battle, 'camouflage', u, 'item:chess_item_4_04_e', rec.id, { duration: d });
-    });
+    };
+    S.on('damaged', (c) => { if (c.amount > 0) hide(c); });
+    S.on('voidHit', (c) => { if (c.dmg.type !== 'element') hide(c); });
   }),
   // 浓缩嗅盐: while HP ratio > hp_ratio, immune to 晕眩/冻结 … special states
   act1autochess_equip_acarm059_global_buff: late(function chess_item_4_10_e(battle, u, p, S) {

@@ -307,6 +307,32 @@ test('突袭手雷 / 催泪瓦斯 / 战栗维式重锤 / 谢拉格不融冰: eve
   }
 });
 
+test('突袭手雷 / 催泪瓦斯 / 战栗维式重锤 / 谢拉格不融冰 / 双模机械臂 on a hit its target cancels: ON_OUTPUT_DAMAGE and ON_CALCULATE_DAMAGE come before the target\'s cancel (a dodge, 无敌)', () => {
+  const RULE = 'docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」 (items/shared.js onDamageEnemies, Scope.on `calc`)';
+  for (const [id, status] of [[A('3_11'), 'stun'], [A('5_01'), 'palsy'], [A('2_03'), 'tremble'], [A('5_02'), 'cold']]) {
+    const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [id] }], foes: [[12, 9], [11, 9]] });
+    h.step(1);
+    forceRng(h, 0);
+    const u = h.unit('t_op');
+    const [dodger, inv] = h.b.enemies;
+    h.b.addBuff(dodger, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+    h.b.addBuff(inv, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+    for (const e of [dodger, inv]) {
+      assert.equal(h.b.dealDamage(u, e, { amount: 100, type: 'phys', tags: ['skill'] }), 0, `${id}: cancelled`);
+      assert.ok(e.findBuff(status), `${id}: ${status} on a ${e === inv ? '无敌' : 'dodging'} target — ${RULE}`);
+    }
+  }
+  // 双模机械臂 (common_weak_damage_buff ON_CALCULATE_DAMAGE ModifyDamageType): the 无敌 target's cancelled hit carries the
+  // type it would have dealt
+  const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [A('5_03')] }], foes: [[12, 9, 'e_def']], enemies: { e_def: DUMMY('e_def', { def: 900 }) } });
+  h.step(1);
+  const u = h.unit('t_op'), e = h.b.enemies[0];
+  h.b.addBuff(e, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  h.b.dealDamage(u, e, { amount: 100, type: 'phys' });
+  const ev = h.eventsOf('voidHit').filter((x) => x[1] === e.id).at(-1);
+  assert.equal(ev?.[3], 'arts', `双模机械臂: the 弱点 type on a 无敌 target — ${RULE}`);
+});
+
 test('有限加速器: every attack ASPD +1 / +2 for the deployment, at most 60 stacks', () => {
   for (const [id, per] of [[A('4_03'), 1], [B('4_03'), 2]]) {
     const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [id] }], foes: [[10, 5]] });

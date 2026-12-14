@@ -18,7 +18,7 @@ import { num, reached, onLayers, onOwnLayers, onUnitDamaged, onDealt, isEnemyTar
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate } from '../shared.js' */
-/** @import { DeployEv, SkillEv, DeathEv, DamagedEv } from '../../support/index.js' */
+/** @import { DeployEv, SkillEv, DeathEv, DamagedEv, HitEv } from '../../support/index.js' */
 /** @typedef {{ deploys: number, applies: Array<() => void> }} KazimierzBorn the field's deploy count (kazimierz_born) */
 
 /** @type {BondInstaller} */
@@ -77,14 +77,20 @@ function installKazimierz(battle, pid, bb, members) {
   if (!(pure > 0)) return;
   const onDmg = (/** @type {DamagedEv} */ ctx) => {
     const u = /** @type {Unit} */ (ctx.source), t = ctx.target, dmg = ctx.dmg;
-    // kazimierz[ex] ON_OUTPUT_DAMAGE: every 普通伤害 instance (attack type NORMAL — skill hits too, not 溅射 / 持续 / 附加,
-    // not a dodged one) while the member blocks nobody
+    // kazimierz[ex] ON_OUTPUT_DAMAGE: every 普通伤害 instance (attack type NORMAL — skill hits too, not 溅射 / 持续 / 附加)
+    // while the member blocks nobody. Its `_filterModifierCancelled` leaves out only a damage cancelled before
+    // ON_OUTPUT_DAMAGE: a dodged hit and one on a 无敌 / 沉睡 target (cancelled after it, in OnTakeDamage) carry it too
+    // ('voidHit'; on a 无敌 / 沉睡 target the true damage is cancelled as well)
     if (!isEnemyTarget(t) || !isNormalDamage(dmg)) return;
     if (u.blocking && u.blocking.length) return;
     // 'addition': the template's DamageViaAttr is attackType ADDITION (有限加速器 counts no 附加伤害, items/battle.js)
     battle.dealDamage(u, t, { amount: pure * u.s.atk, type: 'true', canDodge: false, tags: ['bond:kazimierz', 'addition'] });
   };
   for (const u of members) onUnitDamaged(battle, u, onDmg);
+  const memberSet = new Set(members);
+  battle.on('voidHit', (/** @type {HitEv & { why: string }} */ c) => {
+    if (c.source && memberSet.has(c.source) && (c.why === 'invulnerable' || c.why === 'dodge')) onDmg({ ...c, amount: 0, type: c.dmg.type });
+  });
 }
 
 const benchKey = (/** @type {string} */ pid) => `bond:kazimierz:bench:${pid}`;

@@ -4,7 +4,7 @@
 // (act1autochess_gar_eff_chaos).
 
 import * as S from '../../support/index.js';
-import { mitigate } from '../../../damage.js';
+import { weaknessRetype } from '../../items/battle.js';
 import { EMPTY, inRangeOf, auraTakes } from '../shared.js';
 import { bondSteps } from './triggered.js';
 /** @import { Battle } from '../../../Battle.js' */
@@ -16,28 +16,6 @@ import { bondSteps } from './triggered.js';
 /** The effect keys installHitMods reads. */
 export const HIT_KEYS = Object.freeze(['act1autochess_gar_eff_attack_enemy', 'act2autochess_gar_eff_ab_damageScaleByBond', 'act1autochess_gar_eff_chaos']);
 
-/**
- * 弱点伤害 (research 04 §glossary: "each hit is dealt as whichever of physical/arts yields MORE damage against that
- * target's DEF/RES"): the 理论伤害 of each type — the engine's mitigation formula incl. the attacker's DEF/RES ignore
- * stats, and nothing else; a tie keeps the original type. The official client's WeakDamage compares penetration + the
- * base formula only, and PRTS 术语释义 counts ATK, its multipliers and additions, penetration and the target's
- * DEF / RES, "不计入…任何伤判效果": the dealt / taken multipliers (physDealtMul, artsTakenMul …) never choose the type.
- * @param {Unit | null | undefined} source @param {Unit} target @param {Record<string, any>} dmg the hit's damage record
- */
-export function weaknessType(source, target, dmg) {
-  const ss = source && source.s ? source.s : null;
-  const ign = {
-    defIgnorePct: S.num(dmg.defIgnorePct, 0) + (ss ? S.num(ss.defIgnorePct, 0) : 0),
-    defIgnoreFlat: S.num(dmg.defIgnoreFlat, 0) + (ss ? S.num(ss.defIgnoreFlat, 0) : 0),
-    resIgnorePct: S.num(dmg.resIgnorePct, 0) + (ss ? S.num(ss.resIgnorePct, 0) : 0),
-    resIgnoreFlat: S.num(dmg.resIgnoreFlat, 0) + (ss ? S.num(ss.resIgnoreFlat, 0) : 0),
-  };
-  const ph = mitigate(dmg.amount, 'phys', target.s, ign);
-  const ar = mitigate(dmg.amount, 'arts', target.s, ign);
-  if (ar > ph + 1e-9) return 'arts';
-  if (ph > ar + 1e-9) return 'phys';
-  return dmg.type;
-}
 const bound = (/** @type {Unit} */ t) => !!(t.s && t.s.flags && t.s.flags.bind) || !!t.findBuff('bind');
 
 /**
@@ -83,10 +61,11 @@ export function installHitMods(battle, by) {
   }
   const chaos = new Set((by.get('act1autochess_gar_eff_chaos') ?? EMPTY).map((it) => it.unit));
   if (chaos.size) {
+    // 弱点伤害 (common_weak_damage_buff ON_CALCULATE_DAMAGE ModifyDamageType): on a 无敌 / 沉睡 target too (`calc`)
     battle.on('hit', (/** @type {HitEv} */ { source, target, dmg }) => {
       if (!source || !chaos.has(source) || !target || target.side !== 'enemy' || !dmg) return;
-      if (dmg.type === 'phys' || dmg.type === 'arts') dmg.type = weaknessType(source, target, dmg);
-    }, { priority: WEAKNESS_PRIORITY });
+      weaknessRetype(dmg, source, target);
+    }, { priority: WEAKNESS_PRIORITY, calc: true });
   }
 }
 
@@ -102,6 +81,8 @@ export function installHitMods(battle, by) {
  *                                             × (1 + numerator × floor(layers of bond_id / denominator)) for slow_duration s
  *                                             (`disableOverride`: one instance per damage, each on its own timer;
  *                                             FINAL_SCALER, so they multiply).
+ * Both graphs are ON_OUTPUT_DAMAGE without a FilterDamageModifer, which the client runs before the target's cancel
+ * (Entity.ApplyModifier → OnTakeDamage): a hit the target cancels — 无敌 / 沉睡, a dodge — counts too ('voidHit').
  */
 /** No stack cap (`disableOverride`). */
 const MANY = 1e9;
@@ -111,17 +92,21 @@ export const DAMAGE_INSTALLERS = {
   act3autochess_gar_effect_firstdamgecold(battle, list) {
     const m = /** @type {Map<Unit, ColdInst>} */ (new Map(list.map((it) => [it.unit, it]))); // seen set below
     for (const it of list) it.seen = new Set();
-    battle.on('damaged', (/** @type {DamagedEv} */ { source, target, type, amount }) => {
+    /** @param {Unit | null} source @param {Unit} target @param {string} type */
+    const first = (source, target, type) => {
       const it = source ? m.get(source) : null;
-      if (!it || !target || target.side !== 'enemy' || type === 'element' || !(amount > 0) || it.seen.has(target)) return;
+      if (!it || !target || target.side !== 'enemy' || type === 'element' || it.seen.has(target)) return;
       it.seen.add(target);
       if (target.alive) battle.applyStatus(target, 'cold', { duration: S.num(it.bb.cold, 0), source });
-    });
+    };
+    battle.on('damaged', (/** @type {DamagedEv} */ { source, target, type, amount }) => { if (amount > 0) first(source, target, type); });
+    battle.on('voidHit', (/** @type {HitEv} */ { source, target, dmg }) => first(source, target, dmg.type));
   },
 
   act3autochess_gar_effect_attackslow_inrange(battle, list) {
-    battle.on('damaged', (/** @type {DamagedEv} */ { source, target, type, amount }) => {
-      if (!auraTakes(battle, source) || !target || target.side !== 'enemy' || !target.alive || type === 'element' || !(amount > 0)) return;
+    /** @param {Unit | null} source @param {Unit} target @param {string} type */
+    const slow = (source, target, type) => {
+      if (!source || !auraTakes(battle, source) || !target || target.side !== 'enemy' || !target.alive || type === 'element') return;
       for (const it of list) {
         const h = it.unit;
         if (!S.onField(h)) continue;
@@ -131,6 +116,8 @@ export const DAMAGE_INSTALLERS = {
         const mul = Math.max(0, 1 + S.num(it.bb.numerator, 0) * k);
         battle.addBuff(target, { key: `gar:${it.gid}:${h.id}`, duration: S.num(it.bb.slow_duration, 0), refresh: 'independent', maxStacks: MANY, mods: { moveMul: mul }, visible: true });
       }
-    });
+    };
+    battle.on('damaged', (/** @type {DamagedEv} */ { source, target, type, amount }) => { if (amount > 0) slow(source, target, type); });
+    battle.on('voidHit', (/** @type {HitEv} */ { source, target, dmg }) => slow(source, target, dmg.type));
   },
 };

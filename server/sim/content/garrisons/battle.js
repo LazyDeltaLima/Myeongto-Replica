@@ -63,7 +63,7 @@ import { SWITCH_INSTALLERS } from './effects/switch.js';
 export { GARRISON_OPTIONS, fireGain } from './effects/events.js';
 export { TRIGGERED_KEYS } from './effects/triggered.js';
 export { stepsOf } from './effects/stats.js';
-export { weaknessType, WEAKNESS_PRIORITY } from './effects/hits.js';
+export { WEAKNESS_PRIORITY } from './effects/hits.js';
 export { reserve, handRules as switchHandRules } from './effects/switch.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */

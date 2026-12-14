@@ -33,13 +33,13 @@
 // operator is the one deployed last (the highest deploy order). The shot's 1.1 circle counts an enemy by its centre]
 
 import * as S from '../support/index.js';
-import { num, reached, onUnitHit } from './shared.js';
+import { num, reached } from './shared.js';
 import { spawnWalker, nearestGroundTile, walkerHitsFly } from './walker.js';
 import { powi } from '../../detmath.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { BondInstaller, BuffRec } from './shared.js' */
-/** @import { TickEv, DeathEv, DamagedEv } from '../support/index.js' */
+/** @import { TickEv, DeathEv, HitEv } from '../support/index.js' */
 
 export const GIANT = 'enemy_9024_acsgnt';
 export const GIANT_MODE = 'Giant';
@@ -211,18 +211,21 @@ export function spawnGiant(battle, pid, r, c) {
   }, { owner: u });
   // acsgnt[mode-timer]: an attack in 覆雪坐定 restarts the count
   battle.on('attack', (/** @type {{ attacker: Unit }} */ c) => { if (c.attacker === u && u.mode === SNOWY_MODE) st.timerAt = battle.time + interval; }, { owner: u });
-  // FrozenBreak (覆雪坐定): ×atk_scale on a FROZEN enemy, then its freeze ends
+  // FrozenBreak (覆雪坐定): ×atk_scale on a FROZEN enemy, then its freeze ends — an ON_CALCULATE_DAMAGE graph, so a hit the
+  // target cancels ends it too (dodged, or on a 无敌 / 沉睡 target: `calc`, then 'voidHit')
   /** @type {Unit[]} */
   const broke = [];
-  onUnitHit(battle, u, (c) => {
-    if (u.mode !== SNOWY_MODE || !c.dmg || c.target?.side !== 'enemy' || !c.target.s.flags.freeze) return;
+  battle.on('hit', (/** @type {HitEv} */ c) => {
+    if (c.source !== u || u.mode !== SNOWY_MODE || !c.dmg || c.target?.side !== 'enemy' || !c.target.s.flags.freeze) return;
     c.dmg.mul *= frozenScale;
     broke.push(c.target);
-  });
-  battle.on('damaged', (/** @type {DamagedEv} */ c) => {
+  }, { owner: u, calc: true });
+  const thaw = (/** @type {{ source: Unit | null }} */ c) => {
     if (c.source !== u || !broke.length) return;
     for (const e of broke.splice(0)) if (e.alive) unfreeze(battle, e);
-  }, { owner: u });
+  };
+  battle.on('damaged', thaw, { owner: u });
+  battle.on('voidHit', thaw, { owner: u });
 
   battle.on('tick', (/** @type {TickEv} */ { dt }) => {
     if (!u.alive || !u.deployed) return;

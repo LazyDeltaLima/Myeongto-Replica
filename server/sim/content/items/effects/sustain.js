@@ -120,7 +120,8 @@ export const BUFFS = {
   }),
   // 休眠子裔: each damage instance the carrier deals ⇒ heal self hp_ratio × max HP. Client buff graph
   //   act1vautochess_acarm025_buff: ON_OUTPUT_DAMAGE → HealViaMaxHpRatio `_skipModifierEvent` — every instance (skill hits,
-  //   each target of an area hit, damage over time, a dodged one), and the heal fires no heal event (heal `noEvent`: 有限加速器
+  //   each target of an area hit, damage over time, a dodged one, one on a 无敌 / 沉睡 target — `calc`: ON_OUTPUT_DAMAGE comes
+  //   before the target's cancel), and the heal fires no heal event (heal `noEvent`: 有限加速器
   //   does not count it). Not 元素损伤, not item procs (this fork's rule). Until 2026-10-31: once per attacked target
   act1vautochess_equip_acarm025_global_buff: late(function chess_item_4_06_e(battle, u, p, S) {
     const r = num(p.hp_ratio);
@@ -129,7 +130,7 @@ export const BUFFS = {
       const t = c.target;
       if (c.source !== u || !t || t.side !== 'enemy' || c.dmg.type === 'element' || isProc(c.dmg)) return;
       battle.heal(u, u, u.s.maxHp * r, { self: true, noEvent: true });
-    });
+    }, 0, true);
   }),
   // 护盾无人机: heals ⇒ prob: target gets 1 shield layer (≤ max_stack_cnt)
   act1autochess_equip_acarm061_global_buff: late(function chess_item_4_11_e(battle, u, p, S, rec) {

@@ -231,13 +231,13 @@ const BY_KEY = {
     });
   },
 
-  // 陈 以己之长
+  // 陈 以己之长 (common_weak_damage_buff ON_CALCULATE_DAMAGE ModifyDamageType: on a 无敌 / 沉睡 target too, `calc`)
   act1autochess_band19_buff(battle, ps) {
     battle.on('hit', (/** @type {HitEv} */ c) => {
       const s = c.source;
       if (!isOp(s) || s.ownerId !== ps.playerId || !c.target || c.target.side !== 'enemy') return;
       weaknessRetype(c.dmg, s, c.target);
-    }, { priority: 5 });
+    }, { priority: 5, calc: true });
   },
 
   // 夕 墨色真颜
@@ -492,14 +492,19 @@ const MARK_BY_KEY = {
   act3autochess_band22_buff(battle, ps, u, _p, key) {
     let pending = false;
     lockRevive(battle, u, () => pending);
-    battle.on('damaged', (/** @type {DamagedEv} */ c) => {
+    // ON_TAKE_DAMAGE without a FilterDamageModifer: `Entity.OnTakeDamage` runs it after its cancel, so a hit the
+    // operator dodges or takes while 无敌 / 沉睡 sets it off too ('voidHit')
+    /** @param {{ target: Unit, type: string }} c */
+    const struck = (c) => {
       if (pending || c.target !== u || !u.alive || c.type === 'element') return;
       if (!handCandidate(battle, ps.playerId)) return;
       pending = true;
       // the knock-out is the operator's own (InstantKill from itself — CN play, maintainer report 2026-11-22: an
       // 乌萨斯 member so knocked out gains the bond's 临时层数 for it, ON_TARGET_KILLED)
       battle.kill(u, u);
-    });
+    };
+    battle.on('damaged', struck);
+    battle.on('voidHit', (/** @type {HitEv} */ c) => struck({ target: c.target, type: c.dmg.type }));
     battle.on('death', (/** @type {DeathEv} */ c) => {
       if (c.unit !== u || !pending) return;
       pending = false;

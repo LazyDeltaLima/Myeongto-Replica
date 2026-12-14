@@ -272,9 +272,11 @@ class Scope {
   /**
    * @template {keyof ItemHooks} K
    * @param {K} name @param {(c: ItemHooks[K]) => void} fn @param {number} [priority]
+   * @param {boolean} [calc] a 'hit' handler that also runs on a 无敌 / 沉睡 target (damage.js unhurtable): the official
+   *   graph runs before the target cancels the damage (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
    */
-  on(name, fn, priority = 0) {
-    const h = this.b.on(name, /** @type {HookFn} */ (fn), { owner: this.u, priority });
+  on(name, fn, priority = 0, calc = false) {
+    const h = this.b.on(name, /** @type {HookFn} */ (fn), { owner: this.u, priority, calc });
     if (h) this.hooks.push(h);
     return h;
   }
@@ -284,7 +286,7 @@ class Scope {
   after(sec, fn) { const s = this.b.after(sec, fn, { owner: this.u }); this.scheds.push(s); return s; }
   /**
    * Match-long stat buff on the carrier (persist, survives death/redeploy).
-   * @param {string} part @param {Record<string, any> | null} mods @param {Record<string, any>} [extra]
+   * @param {string} part @param {Parameters<typeof passiveBuff>[3]} mods @param {Parameters<typeof passiveBuff>[4]} [extra]
    */
   stat(part, mods, extra = {}) {
     const k = this.key(part);
@@ -294,7 +296,7 @@ class Scope {
   }
   /**
    * Any buff on any unit, removed at dispose.
-   * @param {Unit} target @param {{ key: string, [field: string]: any }} b
+   * @param {Unit} target @param {Parameters<Battle['addBuff']>[1] & { key: string }} b
    */
   buff(target, b) {
     const r = this.b.addBuff(target, b);
@@ -431,14 +433,15 @@ function hammerHooks(battle, u, hs) {
       if (chance(battle, num(h.p.prob))) battle.applyStatus(t, 'tremble', { duration: num(h.p.disarmed_duration, 2) * h.mul, source: u });
     }
   });
-  // 电流 (规程, act3autochess_equip_acarm140_global_buff), per buff: ON_OUTPUT_DAMAGE (a cancelled damage left out; its
-  // FilterDamageModifer names IS_CONTINUOUS with `_filterSharedMask` off, so 持续伤害 counts) Dice palsy_prob ⇒ 1 麻痹 stack
+  // 电流 (规程, act3autochess_equip_acarm140_global_buff), per buff: ON_OUTPUT_DAMAGE (a damage cancelled before it left out
+  // — not a 无敌 / 沉睡 or dodged one, cancelled after it: onDamageEnemies `cancelFilter`; its FilterDamageModifer names
+  // IS_CONTINUOUS with `_filterSharedMask` off, so 持续伤害 counts) Dice palsy_prob ⇒ 1 麻痹 stack
   // (palsy[stack]); ON_CALCULATE_DAMAGE against a 麻痹 target DEF_PENETRATE / MAGIC_RESIST_PENETRATE +def_penetrate /
   // +magic_resist_penetrate (无视 that share of DEF and RES) for that damage. The graph's christ_t_1[damage] exception is
   // element damage here, which onDamageEnemies leaves out anyway. Nothing in it doubles
   onDamageEnemies(S, u, (t) => {
     for (const h of hs.on.palsy) if (chance(battle, num(h.p.palsy_prob))) battle.applyStatus(t, 'palsy', { value: 1, source: u });
-  });
+  }, true);
   S.on('hit', (c) => {
     if (!hs.on.palsy.length || c.source !== u || !c.target || c.target.side !== 'enemy' || c.dmg.type === 'element' || !c.target.findBuff('palsy')) return;
     for (const h of hs.on.palsy) {
@@ -485,9 +488,10 @@ function dropLateHook(battle, h) {
 const BY_ITEM = {
   // 双模机械臂: physical/arts damage becomes 弱点伤害 (whichever type the target resists less). Its global buff gives the
   // carrier act1autochess_acarm067_buff (INFINITY, overrideEffectKey map_act1autochess_chaosbuff_01): 'item:dualArm', a buff
-  // without mods for the client's effect (render/fxstatus.js KEY_FX)
+  // without mods for the client's effect (render/fxstatus.js KEY_FX). The type is common_weak_damage_buff's
+  // ON_CALCULATE_DAMAGE ModifyDamageType: on a 无敌 / 沉睡 target too (`calc`: its cancelled hit's type)
   chess_item_5_03_e(battle, u, rec, S) {
-    S.on('hit', (c) => { if (c.source === u) weaknessRetype(c.dmg, u, c.target); }, 5);
+    S.on('hit', (c) => { if (c.source === u) weaknessRetype(c.dmg, u, c.target); }, 5, true);
     if (passiveBuff(battle, u, 'item:dualArm', null, { visible: true })) S.track(u, 'item:dualArm');
   },
   // 蒸汽之心: client buff template act1autochess_acarm079_buff ON_BUFF_START, at every deployment: AutoChessFilterCharacterBondIds

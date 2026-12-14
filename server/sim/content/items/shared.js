@@ -32,7 +32,9 @@ import { mitigate, hasHp } from '../../damage.js';
  * The hooks an item behaviour registers through its Scope (`S.on(name, fn)`), with their payloads.
  * @typedef {{ deploy: DeployEv, death: DeathEv, kill: KillEv, skillStart: SkillEv, skillEnd: SkillEv, ammoUsed: SkillEv & { left: number },
  *   statusApplied: StatusEv, beforeStatus: BeforeStatusEv, hit: HitEv, damaged: DamagedEv, attack: AttackEv,
- *   fatal: FatalEv, heal: HealEv }} ItemHooks
+ *   fatal: FatalEv, heal: HealEv, voidHit: VoidHitEv }} ItemHooks
+ * A hit its target cancelled (damage.js voided): `why` 'invulnerable' (无敌 / 沉睡), 'cancel' (a `hit` handler's), 'dodge', 'limit' (限伤).
+ * @typedef {HitEv & { why: 'invulnerable' | 'cancel' | 'dodge' | 'limit' }} VoidHitEv
  */
 
 /** A buff-key behaviour run with the record's stat buffs (before its hammer). */
@@ -162,16 +164,33 @@ export function onAttackEnemies(S, u, fn) {
 /**
  * Per damage instance `u` deals to a living enemy — the client's ON_OUTPUT_DAMAGE / ON_OUTPUT_MODIFIER `IsDamage` graphs:
  * normal attacks, skills, every target of an area hit and damage over time alike; not 元素损伤 (a gauge, no damage), not
- * item procs (they never re-trigger items), not a killing blow (no HP left to act on).
- * @param {ItemScope} S @param {Unit} u @param {(t: Unit, c: DamagedEv) => void} fn
+ * item procs (they never re-trigger items), not a killing blow (no HP left to act on). A hit its target cancels counts
+ * too ('voidHit'): `Entity.ApplyModifier` runs the source's ON_OUTPUT_MODIFIER / ON_OUTPUT_DAMAGE before the target's
+ * `OnTakeDamage` cancels it (无敌 / 沉睡, a dodge). `cancelFilter`: the graph's FilterDamageModifer has
+ * `_filterModifierCancelled` — a cancel made before then is left out, so only the 无敌 / 沉睡 and dodge ones count
+ * [ASSUMED: where the client cancels the other kinds (a handler's cancel, 限伤) is not read] (rules/sim.md
+ * 「무적·수면 대상에게 간 피해의 계산」).
+ * @param {ItemScope} S @param {Unit} u @param {(t: Unit, c: DamagedEv) => void} fn @param {boolean} [cancelFilter]
  */
-export function onDamageEnemies(S, u, fn) {
+export function onDamageEnemies(S, u, fn, cancelFilter = false) {
   S.on('damaged', (c) => {
     const t = c.target;
     if (c.source !== u || c.type === 'element' || isProc(c.dmg) || !t || t.side !== 'enemy' || !hasHp(t)) return;
     fn(t, c);
   });
+  S.on('voidHit', (c) => {
+    const t = c.target;
+    if (c.source !== u || !outputOnVoid(c, cancelFilter) || c.dmg.type === 'element' || isProc(c.dmg) || !t || t.side !== 'enemy' || !hasHp(t)) return;
+    fn(t, { ...c, amount: 0, type: c.dmg.type });
+  });
 }
+
+/**
+ * Does a source-side ON_OUTPUT_DAMAGE / ON_OUTPUT_MODIFIER graph run on this cancelled hit (onDamageEnemies)? Every one
+ * does, but one whose FilterDamageModifer has `_filterModifierCancelled` only on a 无敌 / 沉睡 or dodge cancel.
+ * @param {VoidHitEv} c @param {boolean} cancelFilter
+ */
+export const outputOnVoid = (c, cancelFilter) => !cancelFilter || c.why === 'invulnerable' || c.why === 'dodge';
 
 /**
  * 弱点伤害 (双模机械臂, band 陈 以己之长): a physical or arts DamageInfo from `source` becomes whichever of the two types

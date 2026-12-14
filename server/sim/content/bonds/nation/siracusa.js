@@ -19,7 +19,7 @@ import { num, reached, onUnitDamaged, onDealt, fieldMaxLayers, isEnemyTarget, is
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate } from '../shared.js' */
-/** @import { DeployEv, DamagedEv } from '../../support/index.js' */
+/** @import { DeployEv, DamagedEv, HitEv } from '../../support/index.js' */
 
 /** @type {BondInstaller} */
 function installSiracusa(battle, pid, bb, members) {
@@ -43,7 +43,7 @@ function installSiracusa(battle, pid, bb, members) {
   // the [ex][buff] DicePRD keeps its count on the battle's global blackboard ("prd#" + the template key): one count for
   // the battle, both players of a pair field included (like 不屈's, bonds/addon/battle.js dicePRD)
   const prd = S.battleStore(battle, 'bond:siracusa:prd', () => ({ n: 0 }));
-  const onDmg = (/** @type {DamagedEv} */ ctx) => {
+  const onDmg = (/** @type {DamagedEv} */ ctx, cut = false) => {
     const u = /** @type {Unit} */ (ctx.source), t = ctx.target, dmg = ctx.dmg;
     if (!isEnemyTarget(t) || !isNormalDamage(dmg)) return;
     const hidden = u.s.flags.stealth || battle.time <= num(u.mem.siraStealthEnd, -Infinity) + end + 1e-9;
@@ -52,12 +52,20 @@ function installSiracusa(battle, pid, bb, members) {
     S.fxOn(battle, 'bondProc', t, 'bond:siracusaShip', 'assassin', { from: u.id, amount });
     // 'addition': act2autochess_bond_eff_siracusa[ex][buff]'s damage is attackType ADDITION (有限加速器, items/battle.js)
     if (amount > 0) battle.dealDamage(u, t, { amount, type: 'true', canDodge: false, tags: ['bond:siracusa', 'addition'] });
+    if (cut) return;
     if (t.alive && num(bb.fear, 0) > 0) battle.applyStatus(t, 'fear', { duration: num(bb.fear, 0), source: u });
     // client buff template act2autochess_bond_eff_siracusa[ex][buff] ON_OUTPUT_DAMAGE: CreateEffect on the target after
     // the damage and the fear (display only)
     S.tplFx(battle, t, 'common_071_bond_siracusa_hit_01', u);
   };
   for (const u of members) onUnitDamaged(battle, u, onDmg);
+  // Its FilterDamageModifer `_filterModifierCancelled` leaves out only a damage cancelled before ON_OUTPUT_DAMAGE: a dodged
+  // hit and one on a 无敌 / 沉睡 target (cancelled after it, in OnTakeDamage) roll too ('voidHit'). On a 无敌 / 沉睡 target
+  // the graph's true damage is cancelled and it stops there: no fear, no effect
+  battle.on('voidHit', (/** @type {HitEv & { why: string }} */ c) => {
+    if (!c.source || !memberSet.has(c.source) || (c.why !== 'invulnerable' && c.why !== 'dodge')) return;
+    onDmg({ ...c, amount: 0, type: c.dmg.type }, c.why === 'invulnerable');
+  });
 }
 
 /** 叙拉古's random status (abnormal_buff[random_creator] AssignRandomKeyToBlackboard order). */

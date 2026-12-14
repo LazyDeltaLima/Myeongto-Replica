@@ -4,26 +4,33 @@
 
 import { num, onField, unitBonds, alliesAround, passiveBuff, tplFx, contentInfo, directMods, battleStore, gainLayers, activeBondIds } from '../../support/index.js';
 import { isHpLoss, isNormalDamage } from '../../../damage.js';
-import { early, late, partnerOf, isProc, procTags, chance, isAddition, memberOf, carries } from '../shared.js';
+import { early, late, partnerOf, isProc, procTags, chance, isAddition, memberOf, carries, outputOnVoid } from '../shared.js';
+
+/** @import { HitEv, DamagedEv } from '../../support/index.js' */
 
 /** chess_item_5_09_e, chess_item_6_01_e, chess_item_6_02_e, chess_item_6_03_e, chess_item_6_04_e, chess_item_6_06_e, chess_item_6_07_e, chess_item_6_11_e, act2autochess_equip_acarm121_ability (early) */
 export const BUFFS = {
   // 多功能补剂 (规程, act3autochess_equip_acarm131_global_buff): each damage the carrier outputs (ON_OUTPUT_DAMAGE
   //   `_filterModifierCancelled`) ⇒ 临时层数 +temp_stack_count_add for each active bond of its own (AutoChessAddBondStackCount
   //   `_useTargetBond` `_isTemp`), until temp_stack_count_max in the battle — one count per operator however many copies
-  //   (a shared blackboard keyed by its chess). Item procs do not count (this fork's rule: procs never re-trigger items)
+  //   (a shared blackboard keyed by its chess). Item procs do not count (this fork's rule: procs never re-trigger items).
+  //   The filter leaves out only a damage cancelled before ON_OUTPUT_DAMAGE: a dodged one and one on a 无敌 / 沉睡 target
+  //   count ('voidHit', outputOnVoid)
   act3autochess_equip_acarm131_global_buff: late(function act3_multiTonic(battle, u, p, S) {
     const add = Math.floor(num(p.temp_stack_count_add)), max = Math.floor(num(p.temp_stack_count_max));
     if (!(add > 0 && max > 0)) return;
     const used = battleStore(battle, 'item:multiTonic', () => new Map());
-    S.on('damaged', (c) => {
-      if (c.source !== u || c.type === 'element' || isProc(c.dmg) || !c.target || c.target.side !== 'enemy') return;
+    /** @param {HitEv | DamagedEv} c @param {string} type */
+    const count = (c, type) => {
+      if (c.source !== u || type === 'element' || isProc(c.dmg) || !c.target || c.target.side !== 'enemy') return;
       const cur = used.get(u) ?? 0;
       if (cur >= max) return;
       const next = Math.min(max, cur + add);
       used.set(u, next);
       gainLayers(battle, { playerId: u.ownerId, bonds: unitBonds(u, battle), n: next - cur, temp: true, reason: 'item', source: u });
-    });
+    };
+    S.on('damaged', (c) => count(c, c.type));
+    S.on('voidHit', (c) => { if (outputOnVoid(c, true)) count(c, c.dmg.type); });
   }),
   // 佣兵名牌 (规程, act3autochess_equip_acarm141_global_buff): ATK and max HP +atk / +hp × the player's active bonds
   //   (AutoChessAssignActiveGarrisonBondCntToBlackboard, clamped to max_layer; MULTIPLIER, 直接乘算), counted when the buff
@@ -62,7 +69,8 @@ export const BUFFS = {
   // multiplier, before DEF / RES and the dealt / taken multipliers), and it lands before the instance does. 无来源: hooks
   // see no source, the kill and the stats stay the carrier's (credit). A dodged instance still carries it: the client graph
   // act2autochess_equip_acarm117_global_buff filters ON_OUTPUT_DAMAGE only by attack type (FilterDamageModifer ADDITION →
-  // IfNot, no `_filterModifierCancelled`), so 持续 / 溅射 instances and cancelled ones carry it too
+  // IfNot, no `_filterModifierCancelled`), so 持续 / 溅射 instances and cancelled ones carry it too — one on a 无敌 / 沉睡
+  // target included (`calc`: ON_OUTPUT_DAMAGE comes before the target's cancel), its true damage cancelled as well
   act2autochess_equip_acarm117_global_buff: late(function chess_item_6_01_e(battle, u, p, S) {
     const partner = partnerOf(p, battle);
     const sc = num(p.atk_scale);
@@ -71,7 +79,7 @@ export const BUFFS = {
       if (c.source !== u || isAddition(c.dmg) || !(c.dmg.amount > 0) || !c.target || c.target.side !== 'enemy' || !c.target.alive) return;
       if (!carries(battle, u, partner)) return;
       battle.dealDamage(u, c.target, { amount: c.dmg.amount * sc, type: 'true', canDodge: false, sourceless: true, tags: [...procTags('pegasus'), 'addition'] });
-    });
+    }, 0, true);
   }),
   // 铳骑之威 (拉特兰): on attack 35 % ⇒ extra bullet at 1 enemy in range, atk_scale_1 (with 拉特兰桥夹 atk_scale_2) × ATK phys
   act1autochess_equip_acarm076_global_buff: late(function chess_item_6_02_e(battle, u, p, S, rec) {
@@ -172,7 +180,10 @@ export const BUFFS = {
   //   Client buff graph act2autochess_equip_acarm122_global_buff: entering 隐匿 starts a [buff] that ticks once a second
   //   (waitFirstTriggerInterval) adding atk_per_sec — so it grows in whole seconds of each 隐匿 stint; leaving 隐匿 hands
   //   the value to [end] (and [ex] with the partner), which end on the first 普通伤害 instance (FilterDamageModifer NORMAL:
-  //   not 溅射 / 持续 / 附加, not a dodged one). Until 2026-10-31: a smooth growth and any damage ended it
+  //   not 溅射 / 持续 / 附加, `_filterModifierCancelled`). That filter leaves out only a damage cancelled before ON_OUTPUT_DAMAGE:
+  //   a dodged hit and one on a 无敌 / 沉睡 target, cancelled after it (Entity.ApplyModifier → OnTakeDamage), spend the
+  //   bonus too ('voidHit', outputOnVoid) — on a 无敌 / 沉睡 target [ex]'s true damage is cancelled and its graph stops
+  //   there. Until 2026-10-31: a smooth growth and any damage ended it
   act2autochess_equip_acarm122_global_buff: late(function chess_item_6_11_e(battle, u, p, S, rec) {
     const partner = partnerOf(p, battle);
     const key = S.key('stealth');
@@ -190,18 +201,21 @@ export const BUFFS = {
       st.bonus = Math.min(max, st.bonus + per);
       S.buff(u, { key, mods: directMods({ atk: st.bonus }), refresh: 'replace' });
     });
-    S.on('damaged', (c) => {
-      if (c.source !== u || !isNormalDamage(c.dmg) || !(c.amount > 0) || st.bonus <= 0
+    /** @param {HitEv | DamagedEv} c @param {string} [why] a cancelled hit's (VoidHitEv) */
+    const spend = (c, why) => {
+      if (c.source !== u || !isNormalDamage(c.dmg) || st.bonus <= 0
         || u.deploySeq !== st.seq || !onField(u) || u.s.flags.stealth) return;
       // Read stealth at the damage event: the first hit can land before the next growth poll.
       // Claim the bonus before the combo's synchronous damage can re-enter this handler; keep its ATK for the combo.
       st.bonus = 0;
       if (partner && carries(battle, u, partner) && c.target && c.target.alive && c.target.side === 'enemy') {
         battle.dealDamage(u, c.target, { amount: u.s.atk * num(p.atk_scale), type: 'true', canDodge: false, tags: procTags('crest') });
-        battle.fx('strike', { x: c.target.x, y: c.target.y, id: c.target.id, src: 'item:chess_item_6_11_e', key: rec.id, from: u.id });
+        if (why !== 'invulnerable') battle.fx('strike', { x: c.target.x, y: c.target.y, id: c.target.id, src: 'item:chess_item_6_11_e', key: rec.id, from: u.id });
       }
       battle.removeBuff(u, key);
-    });
+    };
+    S.on('damaged', (c) => { if (c.amount > 0) spend(c); });
+    S.on('voidHit', (c) => { if (outputOnVoid(c, true)) spend(c, c.why); });
     S.on('death', (c) => { if (c.unit === u) st.bonus = 0; });
   }),
   // 叙拉古正装: allies on the two tiles beside the carrier ("左右两格", perpendicular to its direction: the facing-RIGHT

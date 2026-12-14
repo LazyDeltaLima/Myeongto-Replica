@@ -48,16 +48,19 @@ export const BUFFS = {
     S.on('hit', (c) => { if (ownHit(c, u) && holdsResistable(c.target)) c.dmg.mul *= sc; });
   }),
   // 动能单手弩 (规程, act3autochess_equip_acarm150_global_buff; also 动能轰击弩): ON_CALCULATE_DAMAGE Dice prob ⇒ AtkScaleUp
-  //   atk_scale — that damage's attack multiplier ×1.3 ("使该次攻击力提升至130%"): the amount before DEF / RES
+  //   atk_scale — that damage's attack multiplier ×1.3 ("使该次攻击力提升至130%"): the amount before DEF / RES. It rolls on a
+  //   无敌 / 沉睡 target too (`calc`: the source calculates before the target cancels)
   act3autochess_equip_acarm150_global_buff: late(function act3_kineticCrossbow(battle, u, p, S) {
     const pr = num(p.prob), sc = num(p.atk_scale, 1);
     if (!(pr > 0) || sc === 1) return;
-    S.on('hit', (c) => { if (ownHit(c, u) && c.dmg.amount > 0 && chance(battle, pr)) c.dmg.amount *= sc; });
+    S.on('hit', (c) => { if (ownHit(c, u) && c.dmg.amount > 0 && chance(battle, pr)) c.dmg.amount *= sc; }, 0, true);
   }),
   // 天马之耀 (规程, act3autochess_equip_acarm156_global_buff): each damage the carrier outputs that is not 附加 also deals
   //   atk_scale × that damage's amount (AssignModifierOriginAtkToBB: the amount after the attack multiplier, before DEF /
   //   RES) as 无来源 真实 附加 damage (FixedValueDamage `_noSourceDamage`, ADDITION) — 天马之枪's graph without the partner;
-  //   and 生命回复 hp_recovery_per_sec_by_max_hp_ratio × max HP per second (the global buff's attribute)
+  //   and 生命回复 hp_recovery_per_sec_by_max_hp_ratio × max HP per second (the global buff's attribute). ON_OUTPUT_DAMAGE
+  //   comes before the target cancels (no `_filterModifierCancelled`): a dodged hit carries it, and so does one on a 无敌 /
+  //   沉睡 target (`calc`), where the true damage is cancelled as well
   act3autochess_equip_acarm156_global_buff: late(function act3_pegasusGlory(battle, u, p, S) {
     const sc = num(p.atk_scale), r = num(p.hp_recovery_per_sec_by_max_hp_ratio);
     if (r > 0) S.stat('regen', { hpRegenRatio: r });
@@ -65,7 +68,7 @@ export const BUFFS = {
     S.on('hit', (c) => {
       if (c.source !== u || isAddition(c.dmg) || !(c.dmg.amount > 0) || !c.target || c.target.side !== 'enemy' || !c.target.alive || c.dmg.type === 'element') return;
       battle.dealDamage(u, c.target, { amount: c.dmg.amount * sc, type: 'true', canDodge: false, sourceless: true, tags: [...procTags('pegasusGlory'), 'addition'] });
-    });
+    }, 0, true);
   }),
   // 瓶装烈性反应 (规程, act3autochess_equip_acarm158_global_buff): the carrier's damage to a target in its 元素爆发
   //   recovery (IsTargetInEPBreakRecovery — the burst cooldown, flag burstLock) ×damage_scale

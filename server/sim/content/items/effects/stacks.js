@@ -176,7 +176,9 @@ export const BUFFS = {
       battle.fx('stacks', { x: u.x, y: u.y, id: u.id, buff: 'item:accel', n: k });
     };
     S.on('deploy', (c) => { if (c.unit === u) fresh(); });
-    S.on('hit', (c) => { if (c.source === u && !isAddition(c.dmg)) stack(); });
+    // ON_OUTPUT_MODIFIER comes before the target's cancel and the graph has no `_filterModifierCancelled`: a hit on a 无敌 /
+    // 沉睡 target counts too (`calc`)
+    S.on('hit', (c) => { if (c.source === u && !isAddition(c.dmg)) stack(); }, 0, true);
     S.on('heal', (c) => { if (c.source === u && !c.opts?.regen) stack(); });
   }),
 };

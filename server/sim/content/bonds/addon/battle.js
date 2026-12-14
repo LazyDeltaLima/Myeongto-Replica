@@ -796,19 +796,25 @@ export function install(battle) {
         battle.dealDamage(t, src, d);
         return;
       }
-      if (!arcane || c.type !== 'arts' || t.side !== 'enemy' || !t.alive) return;
-      const src = c.source;
-      if (!src || src.kind !== 'op') return;
-      const st = byPid[src.ownerId];
-      if (!st || !st.tiers[ID.arcane] || !st.members[ID.arcane].has(src)) return;
-      const bb = st.bb[ID.arcane];
-      const by = t.mem[ARCANE_BY] || (t.mem[ARCANE_BY] = {});
-      if (battle.time < num(by[src.id], -Infinity) - 1e-9) return;   // its own instance still lasts: no re-apply
-      const dur = num(bb.weak_duration, 3);
-      by[src.id] = battle.time + dur;
-      const low = st.tiers[ID.arcane] >= 2 && t.hpRatio <= num(bb.hp_ratio) + 1e-9;
-      // one 奥术 instance per target, the strongest (both players of a pair field included): see the header
-      battle.applyStrongest(t, KEY.arcane, { duration: dur, value: low ? st.arcaneLowMul : st.arcaneMul, mods: arcaneMods, source: src });
+      if (arcane) arcaneOn(c.source, t, c.type);
     });
+  }
+  // 奥术 on a hit its target cancels too (a dodge, 无敌 / 沉睡: the graph is ON_OUTPUT_DAMAGE without
+  // `_filterModifierCancelled`, before the target's cancel)
+  if (arcane) battle.on('voidHit', (/** @type {HitEv} */ c) => arcaneOn(c.source, c.target, c.dmg.type));
+  /** @param {Unit | null} src @param {Unit} t @param {string} type */
+  function arcaneOn(src, t, type) {
+    if (type !== 'arts' || t.side !== 'enemy' || !t.alive) return;
+    if (!src || src.kind !== 'op') return;
+    const st = byPid[src.ownerId];
+    if (!st || !st.tiers[ID.arcane] || !st.members[ID.arcane].has(src)) return;
+    const bb = st.bb[ID.arcane];
+    const by = t.mem[ARCANE_BY] || (t.mem[ARCANE_BY] = {});
+    if (battle.time < num(by[src.id], -Infinity) - 1e-9) return;   // its own instance still lasts: no re-apply
+    const dur = num(bb.weak_duration, 3);
+    by[src.id] = battle.time + dur;
+    const low = st.tiers[ID.arcane] >= 2 && t.hpRatio <= num(bb.hp_ratio) + 1e-9;
+    // one 奥术 instance per target, the strongest (both players of a pair field included): see the header
+    battle.applyStrongest(t, KEY.arcane, { duration: dur, value: low ? st.arcaneLowMul : st.arcaneMul, mods: arcaneMods, source: src });
   }
 }
