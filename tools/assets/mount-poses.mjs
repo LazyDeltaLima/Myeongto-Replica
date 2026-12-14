@@ -104,6 +104,19 @@ export function shotPoses(spine, shot, attackAnim, where = spine) {
     const at = s.clip ? { clip: s.clip, t: s.at } : shotClipAt(attackAnim?.skills?.[i] ?? attackAnim?.base);
     out.push({ spine, point: mountKey(d.mount), clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null, where: `${where} drone (${d.mount})` });
   }
+  // a buff's projectile from the unit (`emits`, build-data opShot; not one that leaves another unit, `start`): each of its points
+  // in each attack mode's clip at the strike (`skill` −1 the Default mode) — 逻各斯 T1 leaves as one of his attacks strikes. Last:
+  // build-data opMounts reads the entries before these in order
+  for (const [bk, e] of Object.entries(shot.emits && typeof shot.emits === 'object' ? shot.emits : {})) {
+    if (e?.start || !(Number(e?.speed) > 0) || !Array.isArray(e.points)) continue;
+    const modes = [attackAnim?.base, ...(Array.isArray(attackAnim?.skills) ? attackAnim.skills : [])];
+    e.points.forEach((pt, idx) => modes.forEach((anim, m) => {
+      if (pt.mount === 'GROUND') return;
+      const at = shotClipAt(anim ?? attackAnim?.base);
+      out.push({ spine, point: mountKey(pt.mount), clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null,
+        where: `${where} ${bk} ${m ? `skill ${m - 1}` : 'base'} (${pt.mount})`, emit: bk, idx, skill: m - 1 });
+    }));
+  }
   return out;
 }
 

@@ -4378,7 +4378,8 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   `fromDead`: 그 뷰가 없으면 사건 자리) 대상에게, 맞을 때 `logos_skill1_hit_02`.
 - 로고스 재능 1 탄 `projectile_chr_logos_t`(PARACURVE `_speed` 8·`_raiseHeight` 0.3; EN·CN 프리팹 같음): 쏠 때 `_effectsWhenStart`
   `logos_talent_start_01`, 비행 `logos_talent_trail_01`(`kitHit` `logos:t1shot`), 맞을 때 `logos_talent_hit_01`(시뮬 `logosLexicon`). 렌더
-  `planShots`가 `arc`(올림 높이)를 받는다.
+  `planShots`가 `arc`(올림 높이)를 받는다. 2026-12-15부터 비행은 사건의 `mount`(시뮬이 뽑은 SPECIAL_0~5의 MountPointType)에서 사건의 `flight` 동안
+  (`sim.md` 「투사체의 출발·도착 점」; 전: 총구에서 손 속도 8).
 - 로고스 S2 고정: 대상의 `logos_s_2[lock]` `ON_BUFF_ENABLE` → 선 `logos_skill2_line_01`(그 → 대상), 고정이 끝날 때까지(`kitHit` `logos:lock` on 1 / 0).
   S2 모드 `Ability0`의 `_buffs` `logos_s_2[effect]`가 그에게 [effect_1] `logos_skill2_buff_02`(스킬 버프 이름 규칙이 전부터 그림)와 [effect_2]
   `logos_skill2_buff_03_F`(이름 규칙이 `_F`를 빼서 안 그렸음 → `fxmap.js` `SKILL_HELD`)를 만든다.

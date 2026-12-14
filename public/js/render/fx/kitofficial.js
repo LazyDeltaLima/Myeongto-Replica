@@ -901,11 +901,11 @@ export const KIT_OFFICIAL = {
     // (2026-11-03) 逻各斯: S2 提喻's lock — logos_s_2[lock] on the target, its ON_BUFF_ENABLE line logos_skill2_line_01 from him
     // (BUFF_SOURCE) until the lock ends (`on` 0); T1 语汇演化's shot projectile_chr_logos_t (PARACURVE `_speed` 8,
     // `_raiseHeight` 0.3: its `_effectsWhenStart` logos_talent_start_01, its flight — its hit lands with the sim's
-    // 'logosLexicon'); S1 殁亡's follow-up projectile_chr_logos_s1_2 (`_speed` 3, `_raiseHeight` 0.5) from the enemy it
+    // 'logosLexicon'; 2026-12-15: from the point the sim drew, `mount` — one of SPECIAL_0–5 —, over the sim's `flight`); S1 殁亡's follow-up projectile_chr_logos_s1_2 (`_speed` 3, `_raiseHeight` 0.5) from the enemy it
     // executed (`from`) to `target`, its `_effectsWhenHit` as it lands
     logos: cite(['logos_s_2[lock]', 'projectile_chr_logos_t', 'projectile_chr_logos_s1_2'], (o) => (o.k === 'logos:lock'
       ? { stop: ['logosLock'], play: Number(o.on) ? [{ n: 'logos_skill2_line_01', line: ['src', 'id'], tag: 'logosLock' }] : [] }
-      : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'), { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3 }] }
+      : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'), { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] }
         : o.k === 'logos:s1shot' ? { play: [{ n: 'logos_skill1_trail_02', fly: 3, to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }] } : null)),
     // (2026-12-03) 莫菲丝 T2 碰碰撞圆舞曲: a fallen (or unstacked) 卡尔顿's rush, projectile_chr_morphs_ghost_dead — its `_mainEffect`
     // from the 卡尔顿 (`from`, its spot when it has fallen) to the enemy (`tgt`) at the sim's speed (`spd`), its `_effectsWhenHit` as

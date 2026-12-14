@@ -2575,7 +2575,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (`fxgame.js skillShotOut`)로 같은 시간. 토스카 S2(`projectile_chr_tocka_s2`, 2026-12-15; 전: 손 값 10칸/초로 유닛에서 유닛으로)는 능력 필드
   `_projectileKey`가 아니라 스킬 프리팹 `skchr_tocka_2` 뿌리 능력(`Skill_2`, `_waitForAttackEvent` 1)의 `_actions` 속 `EmitProjectile` 노드(`_mountPoint` MUZZLE,
   `_sourceType` SOURCE)가 쏜다(공식 클라에서 확인) — `op_projectiles.py emitted`가 그 노드도 그 능력의 샷으로 읽어 `shot.skills[1]`(Skill_2 0.8초의 총구)이 되고,
-  키트는 그 기록으로 총구 → 아군의 명중점을 난다. 모든 시즌 기물·선발의 스킬 프리팹(두 클라) 중 이런 노드로 쏘는 것은 그것 하나다. 기록에 없는 투사체(로고스 T1 `projectile_chr_logos_t`·스테인리스의 게 장치 `projectile_chr_ironmn_pile3`)는 아직 유닛에서 유닛으로.
+  키트는 그 기록으로 총구 → 아군의 명중점을 난다. 모든 시즌 기물·선발의 스킬 프리팹(두 클라) 중 이런 노드로 쏘는 것은 그것 하나다.
+  로고스 재능 1(`projectile_chr_logos_t`, 2026-12-15; 전: 손 값 8칸/초로 유닛에서 유닛으로)은 버프 템플릿 `logos_t_1`의 `EmitProjectileUseAbilitySelector`가 쏜다
+  — 투사체 키는 charpack 재능 버프의 블랙보드 `projectile`, 출발 점은 노드의 `_mountPointGroup`(RANDOM: 발마다 전투 난수로 SPECIAL_0~5 중 하나,
+  `MountPointGroup.GetNextMountPoint`, 공식 클라에서 확인). `op_projectiles.py buff_emits`가 charpack·스킬 프리팹 버프의 그런 노드를 읽어 build-data가
+  `shot.emits`(버프 키마다 { key, 속도·이동, `points` [{ mount, mp(MountPointType), from, skillFrom }], loop, start })를 싣고, `mount-poses.mjs`가 각 점을
+  공격 모드마다의 공격 클립 타격 시각에 세운다(그의 여섯 점은 한 모드의 클립 안에서 움직이지 않고 S3 모드에서만 높다 — `skillFrom[2]`). 키트는 대상을 뽑은 뒤
+  점을 뽑아 그 점(지금 모드의 자세, 공격이 친 적 쪽을 본 면)에서 대상의 명중점까지 날리고, 사건 'kitHit' 'logos:t1shot'의 `mount`·`flight`로 렌더도 같은 점·시간.
+  S1의 후속 탄(`projectile_chr_logos_s1_2`, `logos_s_1[kill]`: `_hookStartPoint` → 처형된 적, HIT)은 그 적의 명중점에서 대상의 명중점으로 기록의 속도로
+  [추정·엔진: 쓰러진 적의 모델 면은 대상 쪽으로 돈 것으로 잡음 — 적 명중점은 거의 다 가운데라 차이 없음]. 기록에 없는 투사체(스테인리스의 게 장치
+  `projectile_chr_ironmn_pile3`)는 아직 유닛에서 유닛으로.
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.

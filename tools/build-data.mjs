@@ -3775,7 +3775,19 @@ function opShot(ctx, charId, charSkills) {
   // — the kit flies it at its `speed` (미스 크리스틴 S2's spirit, 截云 S2's disc) and the view on its arc (fxgame.js skillShotOut)
   const throws = charSkills.map((sk) => ownShot(sk, true));
   const thrown = throws.some(Boolean) ? { throws } : {};
-  return base || skills.some(Boolean) || throws.some(Boolean) ? { base, skills, ...thrown } : null;
+  // (2026-12-15) the projectiles a buff of hers shoots (op_projectiles.py buff_emits: 逻各斯 T1 logos_t_1, S1 logos_s_1[kill]),
+  // by buff key — `points` [{ mount, mp, from?, skillFrom? }] where it may leave (a `group`: one of them per projectile, by `loop`;
+  // opMounts poses those on her model), `start` the unit it leaves instead of her (BUFF_OWNER: the buff's owner)
+  const emits = {};
+  for (const e of [t.emits, ...charSkills.map((sk) => src.skills?.[ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId]?.emits)]) {
+    for (const [bk, r] of Object.entries(e || {})) {
+      const names = r.group ?? [r.mount];
+      emits[bk] = { key: r.key, points: names.map((mount, i) => ({ mount, mp: r.mp[i] })), ...(r.loop ? { loop: r.loop } : {}), ...(r.start ? { start: r.start } : {}),
+        ...(src.projectiles?.[r.key] || { move: 'NONE', speed: 0 }) };
+    }
+  }
+  const emitted = Object.keys(emits).length ? { emits } : {};
+  return base || skills.some(Boolean) || throws.some(Boolean) || emitted.emits ? { base, skills, ...thrown, ...emitted } : null;
 }
 
 /**
@@ -3823,7 +3835,8 @@ function opMounts(ctx, spine, shot, attackAnim) {
   const poses = ctx.mountPoses;
   if (!shot || !poses) return shot;
   const recs = [shot.base, ...(shot.skills || []), ...(shot.throws || []), ...droneRecs(shot).map(([s]) => s)];
-  const need = shotPoses(spine, shot, attackAnim);
+  const all = shotPoses(spine, shot, attackAnim);
+  const need = all.filter((p) => !p.emit);
   let k = 0;
   for (const s of recs) {
     if (!s || typeof s.key !== 'string' || !(Number(s.speed) > 0)) continue;
@@ -3834,10 +3847,28 @@ function opMounts(ctx, spine, shot, attackAnim) {
       throw new Error(`${spine}: no mount pose for ${p ? `${p.where} at ${p.key ?? '(no clip)'} ${p.point ?? ''}` : `a ${s.mount} shot`} in ${MOUNT_POSES_FILE} `
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
-    const pt = ctx.charPoints?.[spine]?.[p.point];
-    s.from = { F: mountTiles(row.F, (pt?.F ?? pt?.B)?.sc), ...(row.B ? { B: mountTiles(row.B, (pt?.B ?? pt?.F)?.sc) } : {}) };
+    s.from = poseFrom(ctx, spine, p.point, row);
   }
+  // a buff's projectile from her (shot.emits): each point posed in each attack mode's clip (the bones of 逻各斯's SPECIAL_0–5 stand
+  // still in a mode's clips, and higher under S3) — `from` in the Default mode's, `skillFrom[i]` where skill i's mode puts it elsewhere
+  for (const p of all.filter((x) => x.emit)) {
+    const row = p.key ? poses[spine]?.[p.key]?.[p.point] : null;
+    if (!row?.F) {
+      throw new Error(`${spine}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} ${p.point ?? ''} in ${MOUNT_POSES_FILE} `
+        + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
+    }
+    const at = shot.emits[p.emit].points[p.idx], from = poseFrom(ctx, spine, p.point, row);
+    if (p.skill < 0) at.from = from;
+    else if (JSON.stringify(from) !== JSON.stringify(at.from)) (at.skillFrom ??= [])[p.skill] = from;
+  }
+  for (const e of Object.values(shot.emits || {})) for (const pt of e.points) if (pt.skillFrom) pt.skillFrom = Array.from(pt.skillFrom, (x) => x ?? null);
   return shot;
+}
+
+/** A posed point (op-mount-poses.json row { F, B? }, skeleton units) → { F, B? } in tiles by the point record's frame scale. */
+function poseFrom(ctx, spine, point, row) {
+  const pt = ctx.charPoints?.[spine]?.[point];
+  return { F: mountTiles(row.F, (pt?.F ?? pt?.B)?.sc), ...(row.B ? { B: mountTiles(row.B, (pt?.B ?? pt?.F)?.sc) } : {}) };
 }
 
 /**

@@ -16,12 +16,16 @@
 // - T1 语汇演化 "对一个目标发起攻击时，有40%几率额外对攻击范围内一个随机目标造成相当于攻击力60%的法术伤害并使其停顿0.8秒"
 //   (full potential: 65 %; bb prob / atk_scale / sluggish): rolled for every target of each of his attacks and when 殁亡
 //   has felled an enemy (S1 备注 "可触发第一天赋"; logos_s_1 TriggerBuffsByKeys); a hit is a shot (logos_t_1
-//   EmitProjectileUseAbilitySelector: projectile_chr_logos_t, T1_SHOT, his ATK at the launch) at a random selectable enemy
+//   EmitProjectileUseAbilitySelector: projectile_chr_logos_t, his ATK at the launch) at a random selectable enemy
 //   of his current range, flyers too, the attacked one included (the charpack's LogosT1Attack: a RandomSelector, motion
-//   ALL, one target; `_excludeTarget` off), then 停顿 (the engine `sluggish`) for `sluggish` s. 备注 "该天赋的触发不依赖
+//   ALL, one target; `_excludeTarget` off), then 停顿 (the engine `sluggish`) for `sluggish` s. The shot leaves one of his
+//   SPECIAL_0–5 points drawn at random per shot (the node's `_mountPointGroup` RANDOM: MountPointGroup.GetNextMountPoint, a
+//   battle-random draw after the target's) for the target's hit point, at its record's speed (data `shot.emits.logos_t_1`;
+//   docs/rules/sim.md 「투사체의 출발·도착 점」). 备注 "该天赋的触发不依赖
 //   普通攻击，不受缴械类效果制约". CCR-Δ stage 2+: prob 0.5 / 0.6 and, on a target in its 凋亡 burst, `element_atk_scale` × ATK
-//   元素伤害 after the arts hit (备注 "先造成法术伤害，后造成元素伤害"). CCR-Y stage 2+: `emit_count` 2 — 备注 "本质上是将该天赋
-//   重复执行2次": two independent executions (each its own roll and random target).
+//   元素伤害 after the arts hit (备注 "先造成法术伤害，后造成元素伤害"). CCR-Y stage 2+: `emit_count` 2 — one roll, then that many
+//   shots, each at its own random target (logos_t_1: a Dice, then the node's emission loop of blackboard `emit_count`, each
+//   emission a new selector draw — official client; the 备注 "本质上是将该天赋重复执行2次" reads as two whole executions).
 // - T2 剜魂具辞 "攻击使目标在5秒内法术抗性-10且受到的法术伤害提高150点" (full potential: 165; bb duration / magic_resistance /
 //   atk_addition): each of his attack hits gives the target, for `duration` s, RES `magic_resistance` and +`atk_addition` on
 //   every arts damage it takes (备注 "在计算攻击倍率后、计算法术抗性前增加当次伤害", "可对当次伤害生效", "即使法术伤害的攻击力
@@ -30,8 +34,8 @@
 // - S1 殁亡 (AUTO, 持续时间无限 ⇒ toggle; the data's DEFAULT trigger — it acts on enemies): range 3-3, ATK +atk, and an aura
 //   (备注 "光环效果，不依赖攻击行为"): every enemy of his range whose HP is below attack@kill_atk_scale × his ATK takes
 //   attack@kill_damage (9999999) 无来源 true damage (备注 "无来源真实斩杀伤害"; no dodge); once it has fallen (logos_s_1
-//   CheckUnitAlive → IfNot: one that survives sends nothing) T1 rolls and a shot leaves it (projectile_chr_logos_s1_2,
-//   S1_SHOT) for a random enemy of his range (LogosS1KillAttack: a RandomSelector, motion ALL), which takes arts damage
+//   CheckUnitAlive → IfNot: one that survives sends nothing) T1 rolls and a shot leaves its HIT point (projectile_chr_logos_s1_2,
+//   data `shot.emits['logos_s_1[kill]']`: `_hookStartPoint` on the buff's owner) for a random enemy of his range (LogosS1KillAttack: a RandomSelector, motion ALL), which takes arts damage
 //   equal to the HP the first had left (备注: his T2 bonus applies). At most one try per
 //   enemy per entry into the range, and none ever again on an enemy that survived one (备注; a 频次 unit takes 1 HP, a
 //   leader in a boss battle loses nothing to 限伤 — 备注 "卫戍协议的最终攻势Boss…只能以常规的“当前生命值”处理斩杀的触发").
@@ -56,6 +60,8 @@ import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy }
 import { isElite, elementDmg } from '../shared/tier6.js';
 import { hasHp } from '../../../damage.js';
 import { COLS, ROWS } from '../../../constants.js';
+import { hypot } from '../../../detmath.js';
+import { shotEnds, hitMountOf } from '../../../../../shared/shotFlight.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -71,12 +77,39 @@ const ANY = Object.freeze({ canHitFly: true });
 const T2_KEY = 'logos:soulRend';
 /** 提喻 备注 "每0.1s，若自身未处于攻击状态，则退出锁定状态": the lock ends 0.1 s after a missed attack. */
 const LOCK_IDLE = 0.1;
-/** The official projectiles (PARACURVE, horizontal speed in tiles/s): 语汇演化's projectile_chr_logos_t, 殁亡's follow-up
- *  projectile_chr_logos_s1_2 — the keys the charpack's logos_t_1 / logos_s_1[kill] blackboards name. */
-const T1_SHOT = 8;
-const S1_SHOT = 3;
+/** The projectiles his buffs shoot (data `shot.emits`, by buff key — logos_t_1, logos_s_1[kill]): 语汇演化's, 殁亡's follow-up. */
+const T1_EMIT = 'projectile_chr_logos_t', S1_EMIT = 'projectile_chr_logos_s1_2';
 /** Enemy projectiles slowed by a running 延异视阈 (projectile → Map of the unit id holding it → its scale). */
 const SLOWED = new WeakMap();
+
+/** The record of projectile `key` a buff of `unit` shoots (data `shot.emits`, tools/build-data.mjs opShot). @param {Unit} unit @param {string} key */
+function emitRec(unit, key) {
+  const all = /** @type {Record<string, { key: string, speed: number, loop?: string, points: { mp: number | null, from: unknown, skillFrom: unknown[] }[] }>} */ (unit.def?.shot?.emits ?? {});
+  const rec = Object.values(all).find((r) => r.key === key);
+  if (!(Number(rec?.speed) > 0) || !rec?.points?.length) throw new Error(`${unit.def?.charId ?? unit.id}: no flying ${key} projectile in its shot record (tools/build-data.mjs opShot emits)`);
+  return rec;
+}
+/** Where `t` is hit, as shotEnds takes it (shared/tier1.js shotPath). @param {Unit} t */
+const aimOf = (t) => ({ x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null });
+
+/**
+ * 语汇演化's shot from `unit` at `t`: one of the record's points (RANDOM: `battle.rng` after the target's draw, as
+ * MountPointGroup.GetNextMountPoint after the selector's), posed in the attack mode he is in (`skillFrom[i]` under skill i's
+ * mode), on the side he faces toward `faceTo` (the enemy his attack struck; the shot's own target without one) → its ends,
+ * speed, flight and MountPointType for the view.
+ * @param {Battle} battle @param {Unit} unit @param {Unit} t @param {Unit | null} faceTo
+ */
+function t1Path(battle, unit, t, faceTo) {
+  const rec = emitRec(unit, T1_EMIT), pts = rec.points;
+  const p = pts.length > 1 && rec.loop === 'RANDOM' ? pts[battle.rng.int(pts.length)] : pts[0];
+  const i = unit.skill && unit.skill.active && !unit.skill.spec?.baseClip ? unit.def?.skill?.index : null;   // (ai.js modeShot)
+  const at = (Number.isInteger(i) && p.skillFrom[/** @type {number} */ (i)]) || p.from;
+  const f = faceTo ?? t;
+  const { from } = shotEnds(/** @type {Parameters<typeof shotEnds>[0]} */ ({ from: at }), unit, { x: f.x, y: f.y });
+  const { to } = shotEnds(null, unit, aimOf(t));
+  const ends = { from, to };
+  return { speed: rec.speed, ends, mount: p.mp, flight: hypot(t.x + to[0] - unit.x - from[0], t.y + to[1] - unit.y - from[1]) / rec.speed };
+}
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -169,18 +202,19 @@ export default {
       elemScale: num(t0.element_atk_scale), emit: Math.max(1, Math.floor(num(t0.emit_count, 1))),
     };
 
-    /** 语汇演化: `emit` executions, each a `prob` roll for a shot at a random enemy of his range, landing at T1_SHOT. @param {Battle} battle @param {Unit} unit */
-    function lexicon(battle, unit) {
-      if (!(lex.prob > 0) || !(lex.scale > 0)) return;
+    /** 语汇演化: a `prob` roll, then `emit` shots, each at a random enemy of his range (t1Path). @param {Battle} battle @param {Unit} unit @param {Unit | null} [faceTo] the enemy his attack struck */
+    function lexicon(battle, unit, faceTo = null) {
+      if (!(lex.prob > 0) || !(lex.scale > 0) || !up(unit) || !battle.rng.chance(lex.prob)) return;
       for (let k = 0; k < lex.emit; k++) {
-        if (!up(unit) || !battle.rng.chance(lex.prob)) continue;
+        if (!up(unit)) continue;
         const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
         if (!t) continue;
         const atk = unit.s.atk;   // the ATK at the launch (_cacheAtkToActions)
-        // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon')
-        battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot' });
+        const { speed, ends, flight, mount } = t1Path(battle, unit, t, faceTo);
+        // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon'); `mount` its point, `flight` the view's time
+        battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot', mount, flight });
         battle.addProjectile({
-          from: unit, target: t, speed: T1_SHOT, visual: 'bolt', source: unit,
+          from: unit, target: t, speed, ends, visual: 'bolt', source: unit,
           onHit: (/** @type {ShotHit} */ { target }) => {
             if (!target || !target.alive) return;
             battle.fx('logosLexicon', { x: target.x, y: target.y, id: unit.id, target: target.id, k: 'logos:t1hit' }); // its HIT
@@ -205,10 +239,13 @@ export default {
       lexicon(battle, unit);
       const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
       if (!t || !(left > 0)) return;
-      // projectile_chr_logos_s1_2 leaving the fallen enemy (BORN; audio.js)
+      // projectile_chr_logos_s1_2 leaving the fallen enemy's HIT point for the target's (BORN; audio.js)
+      const s1 = emitRec(unit, S1_EMIT);
+      const ends = { from: shotEnds(/** @type {Parameters<typeof shotEnds>[0]} */ ({ from: hitMountOf(e.def?.hitAt, e.mode ?? null) }), { x: e.x, y: e.y }, { x: t.x, y: t.y }).from,
+        to: shotEnds(null, e, aimOf(t)).to };
       battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot' });
       battle.addProjectile({
-        from: { x: e.x, y: e.y }, target: t, speed: S1_SHOT, visual: 'bolt', source: unit,
+        from: { x: e.x, y: e.y }, target: t, speed: s1.speed, ends, visual: 'bolt', source: unit,
         onHit: (/** @type {ShotHit} */ { target }) => { if (target && target.alive) battle.dealDamage(unit, target, { amount: left, type: 'arts', isSkill: true, tags: ['skill', 'logosPerish'] }); },
       });
     }
@@ -306,7 +343,7 @@ export default {
         { install(battle, unit) { // 语汇演化: every target of each of his attacks
           battle.on('attack', (ctx) => {
             if (ctx.attacker !== unit || !up(unit)) return;
-            for (let i = 0; i < ctx.targets.length; i++) lexicon(battle, unit);
+            for (let i = 0; i < ctx.targets.length; i++) lexicon(battle, unit, ctx.targets[i]);
           }, { owner: unit });
         } },
         { install(battle, unit) { // 剜魂具辞: his attack hits mark the target (before mitigation: the hit itself counts)

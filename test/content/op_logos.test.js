@@ -354,17 +354,30 @@ test('S3 延异视阈 slows the shot a self-destructing 枯朽之种 leaves (its
   done(h);
 });
 
-test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit on a random enemy of his range + 停顿 0.8 s; CCR-Δ stage 3: 60 % and 60 % ATK 元素伤害 on a target in its 凋亡 burst; CCR-Y stage 3: two executions at 70 %', () => {
+test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit on a random enemy of his range + 停顿 0.8 s; CCR-Δ stage 3: 60 % and 60 % ATK 元素伤害 on a target in its 凋亡 burst; CCR-Y stage 3: one roll at 70 % for two shots (logos_t_1 `emit_count`)', () => {
   for (const f of [[5, false, null], [5, true, CCRD], [6, true, CCRD], [6, true, CCRY]]) {
     const [tier, elite, mod] = f;
     const t = talentOf(tier, elite, mod, 0);
     const { h, u } = field({ tier, elite, mod, skill: 0, seed: 21 });
     h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: 500 } });
     const es = [h.spawn('enemy_dummy', { pos: [10, 7] }), h.spawn('enemy_fly', { pos: [11, 6] })];
-    h.run(50);
+    const emit = t.emit_count ?? 1;
+    // one roll, then `emit` shots in the same step (logos_t_1: a Dice before the node's emission loop), each from a random one of
+    // his SPECIAL_0–5 (MountPointType 5, 6, 8–11; the node's `_mountPointGroup` RANDOM) over the sim's flight
+    const shots = [];
+    let split = 0;
+    for (let i = 0, n = Math.round(50 / h.TICK); i < n; i++) {
+      const at = h.events.length;
+      h.step();
+      const now = h.events.slice(at).filter((x) => x[0] === 'fx' && x[1] === 'kitHit' && x[4]?.k === 'logos:t1shot').map((x) => x[4]);
+      if (now.length % emit) split++;
+      shots.push(...now);
+    }
+    assert.equal(split, 0, `${label(f)}: ${emit} shot(s) per roll`);
+    assert.ok(shots.every((x) => [5, 6, 8, 9, 10, 11].includes(x.mount) && x.flight > 0) && new Set(shots.map((x) => x.mount)).size === 6,
+      `${label(f)}: each shot from a random one of SPECIAL_0–5, with its flight`);
     const attacks = h.hooksOf('attack').filter((c) => c.attacker === u).reduce((n, c) => n + c.targets.length, 0);
     const extra = tagged(h, u, 'logosLexicon').filter((c) => c.type === 'arts');
-    const emit = t.emit_count ?? 1;
     const ratio = extra.length / (attacks * emit);
     assert.ok(attacks > 150 && Math.abs(ratio - t.prob) < 0.08, `${label(f)}: ${extra.length} / ${attacks}×${emit} ≈ ${t.prob}`);
     for (const c of extra.slice(0, 6)) {
@@ -397,7 +410,7 @@ test('T1 语汇演化 also rolls when 殁亡 fells an enemy (备注 "可触发�
   const thr = 1.2 * u.s.atk;
   h.spawn('enemy_dummy', { pos: [9, 7] });   // what the shots land on
   let rolls = 0;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 80; i++) {   // (80 draws: the 20–60 % band is ±3.6 σ of 40 %)
     const low = h.spawn('enemy_dummy', { pos: [10, 7] });
     low.hp = thr * 0.5;
     h.step();

@@ -490,7 +490,7 @@ export function normShot(p) {
 }
 
 /**
- * data/chess.json `shot` { base, skills, throws } (tools/build-data.mjs opShot) → { base, skills, throws } of normShot plus `combat`
+ * data/chess.json `shot` { base, skills, throws, emits? } (tools/build-data.mjs opShot) → { base, skills, throws, emits? } of normShot plus `combat`
  * (1: the mode's blocked attack has no projectile), `melee` (the one it fires instead: 号角 S2) and `drone` (a 驭械术师's
  * attached drones' own projectiles, ai.js droneShots), or undefined when absent. A shot without a key (`{ move: 'NONE',
  * speed: 0 }`: the attack has no projectile) normalises to { key: null, move: 'NONE', speed: 0, delay: 0 }; a skill
@@ -509,7 +509,20 @@ function normOpShot(s) {
     const from = normMount(p.from);
     return { ...n, key: n.key || null, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}), ...(from ? { from } : {}) };
   };
-  return { base: one(s.base), skills: Array.isArray(s.skills) ? s.skills.map(one) : [], throws: Array.isArray(s.throws) ? s.throws.map(one) : [] };
+  // a buff's projectiles by buff key (`emits`: 逻各斯 T1 logos_t_1, S1 logos_s_1[kill]) — normShot plus `points` [{ mount, mp: its
+  // Entity.MountPointType, from (the Default mode's), skillFrom[i] (skill i's mode, null = the Default one's) }], `loop`, `start`
+  /** @typedef {{ mount?: unknown, mp?: unknown, from?: Record<string, unknown>, skillFrom?: unknown }} EmitPoint */
+  /** @type {Record<string, NonNullable<ReturnType<typeof normShot>> & { points: { mount: string, mp: number | null, from: ReturnType<typeof normMount>, skillFrom: ReturnType<typeof normMount>[] }[], loop?: string, start?: string }>} */
+  const emits = {};
+  for (const [bk, e] of Object.entries(s.emits && typeof s.emits === 'object' ? s.emits : {})) {
+    const n = normShot(e);
+    if (!n || !Array.isArray(e.points) || !e.points.length) continue;
+    emits[bk] = { ...n, points: e.points.map((/** @type {EmitPoint} */ p) => ({ mount: String(p.mount), mp: Number.isInteger(p.mp) ? /** @type {number} */ (p.mp) : null,
+      from: normMount(p.from), skillFrom: Array.isArray(p.skillFrom) ? p.skillFrom.map((/** @type {Record<string, unknown> | null} */ x) => normMount(x)) : [] })),
+    ...(typeof e.loop === 'string' ? { loop: e.loop } : {}), ...(typeof e.start === 'string' ? { start: e.start } : {}) };
+  }
+  return { base: one(s.base), skills: Array.isArray(s.skills) ? s.skills.map(one) : [], throws: Array.isArray(s.throws) ? s.throws.map(one) : [],
+    ...(Object.keys(emits).length ? { emits } : {}) };
 }
 
 /**

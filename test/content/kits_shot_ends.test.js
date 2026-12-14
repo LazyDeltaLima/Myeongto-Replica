@@ -11,7 +11,6 @@ const DIR = new URL('../../server/sim/content/kits/ops/', import.meta.url);
 
 /** file → why its shot from the unit has no `ends` yet (its projectile is not in the shot record: data/*.json `shot.skills`). */
 const NO_RECORD = Object.freeze({
-  'op-logos.js': "T1's projectile_chr_logos_t is a talent's: no talent projectile in the shot record",
   'op-ironmn.js': "the crab device's projectile_chr_ironmn_pile3 is a summon's skill: no token shot record",
 });
 
@@ -30,7 +29,7 @@ test('kit projectiles from the operator carry the muzzle → hit point ends (sho
   }
   assert.deepEqual(missing, [], 'a kit projectile from the operator without `ends` — fly it through shared/tier1.js shotPath with its '
     + 'shot record (docs/rules/sim.md 「투사체의 출발·도착 점」), or list why it has none');
-  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', ...Object.keys(NO_RECORD)]) {
+  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', 'op-logos.js', ...Object.keys(NO_RECORD)]) {
     assert.ok(seen.includes(f), `${f}: its projectile from the operator was found (the sweep ran)`);
   }
 });

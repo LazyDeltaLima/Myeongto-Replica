@@ -27,6 +27,11 @@ own ability fires (battle/prefabs/[uc]skills.ab, the shallowest that names one) 
 of its own and no table duration fires it (能天使 S1's projectile_angel); `anim` = that ability's `_animKey` (absent when
 it plays none), `combat` 1 = the prefab strikes a blocked enemy with an ability of its own that has no projectile
 (号角 S1's `BlockedMeleeAttack`, clip Skill_1_A beside the shot's Skill_1_B).
+`emits` = { buffKey: { key, mount | group, loop, mp, start } } on an operator's entry (its charpack's buffs: talents) and on a
+skill's (its prefab's buffs): the projectiles a buff template shoots with an EmitProjectileUseAbilitySelector node (buff_emits —
+the key in the buff's blackboard `projectile`; 逻各斯 T1 logos_t_1's projectile_chr_logos_t from a random one of SPECIAL_0–5,
+S1 logos_s_1[kill]'s projectile_chr_logos_s1_2 from the executed enemy's HIT point, `start` BUFF_OWNER). A module's own
+override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_e_002_t_1: the same key and points) is not read.
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack,
 a skill or a projectile prefab decides it — by default the EN client, then the CN one for what the EN one lacks
@@ -44,7 +49,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from char_modes import load_tree, skills_tree, char_skill_prefabs, END_ABILITY  # noqa: E402
+from char_modes import load_tree, skills_tree, char_skill_prefabs, buff_templates, END_ABILITY  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of  # noqa: E402
 from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, charpack  # noqa: E402
 import enemy_projectiles as ep  # noqa: E402
@@ -150,7 +155,44 @@ def ranged(ab, attack, group):
     return True, attack[1]
 
 
-def op_entry(path):
+def buff_emits(items, templates):
+    """{buffKey: {key, mount | group + loop, start?}} of the buffs among `items` ([MonoBehaviour]) whose template shoots with an
+    EmitProjectileUseAbilitySelector node (Nodes.EmitProjectileUseAbilitySelector.Execute: the projectile is the blackboard's
+    `projectile`, else the node's `_projectileKey`; `_CreateProjectileInternal`: it leaves the start entity's point — a point of
+    `_mountPointGroup` by its `loopType` (MountPointGroup.GetNextMountPoint: RANDOM = a battle-random one per projectile) when
+    `_useMountPointGroup`, else `_mountPoint` —; the start entity is the source unless `_hookStartPoint` names `_startPointTarget`,
+    written as `start`). An unknown mount name or a buff with two different such nodes stops the run."""
+    out = {}
+    for d in items:
+        for b in d.get('_buffs') or []:
+            if not isinstance(b, dict):
+                continue
+            bb = {x.get('key'): x.get('valueStr') for x in b.get('blackboard') or [] if isinstance(x, dict)}
+            nodes = [n for ev in (templates.get(b.get('templateKey')) or {}).values() for n in ev
+                     if isinstance(n, dict) and str(n.get('$type', '')).endswith('+EmitProjectileUseAbilitySelector')]
+            recs = []
+            for n in nodes:
+                key = bb.get('projectile') or n.get('_projectileKey')
+                if not isinstance(key, str) or not key or n.get('_useProjectilePos'):
+                    continue
+                group = n.get('_mountPointGroup') if n.get('_useMountPointGroup') else None
+                names = list((group or {}).get('mountPoints') or []) if group else [n.get('_mountPoint')]
+                bad = [m for m in names if m not in ep.MOUNTS]
+                if bad or not names:
+                    raise SystemExit(f'{b.get("buffKey")}: an EmitProjectileUseAbilitySelector with the mount(s) {bad or names!r} — read which point it leaves')
+                # `mp`: the points' Entity.MountPointType values (the view's shotFrom takes them)
+                rec = {'key': key, **({'group': names, 'loop': group.get('loopType')} if group else {'mount': names[0]}), 'mp': [ep.MOUNTS.index(m) for m in names],
+                       **({'start': n.get('_startPointTarget')} if n.get('_hookStartPoint') else {})}
+                if rec not in recs:
+                    recs.append(rec)
+            if len(recs) > 1:
+                raise SystemExit(f'{b.get("buffKey")}: its template {b.get("templateKey")} shoots {recs} — read which one is which')
+            if recs:
+                out[b.get('buffKey') or b.get('templateKey')] = recs[0]
+    return out
+
+
+def op_entry(path, templates=None):
     tree, _ = load_tree(path)
     modes = mode_paths(tree)
     if not modes:
@@ -180,7 +222,9 @@ def op_entry(path):
         ds = drones(tree, p, i == 0) if p else []
         if ds:
             drone[str(i)] = ds
-    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {})}
+    emits = buff_emits((d for _, d, _ in tree), templates or {})
+    return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {}),
+            **({'emits': emits} if emits else {})}
 
 
 def emitted(d):
@@ -205,18 +249,20 @@ def emitted(d):
     return None
 
 
-def skill_shots(C, wanted):
+def skill_shots(C, wanted, templates=None):
     """({skill prefabId: {key, mount, anim, combat}}, {skill prefabId read}) of a client's skill bundle: a skill's own shot
     (battle/prefabs/[uc]skills.ab `<prefabId>/…` `_projectileKey`, or an EmitProjectile node of its `_actions` — emitted() —,
     the shallowest ability that names one, End… abilities aside) — what the attack of a skill without a mode of its own
     fires (能天使 S1's projectile_angel, 号角 S1's projectile_chr_horn_s1, 冻河 S2's projectile_chr_tocka_s2); tools/build-data.mjs
     opShot takes it for a skill without table duration."""
-    found, read, bare, drone = {}, set(), set(), {}
+    found, read, bare, drone, buffs = {}, set(), set(), {}, {}
     for gp, d, _ in skills_tree(C):
         sid, _, rest = gp.partition('/')
         if sid not in wanted:
             continue
         read.add(sid)
+        if d.get('_buffs'):
+            buffs.setdefault(sid, []).append(d)
         key = d.get('_projectileKey')
         if '_animKey' in d and not key and re.match(r'Blocked[^/]*$', rest):
             bare.add(sid)   # it strikes a blocked enemy without a projectile
@@ -233,7 +279,13 @@ def skill_shots(C, wanted):
             mount = node[1] if node else ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
             anim = d.get('_animKey')
             found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {})})
-    return {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}, read
+    out = {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}
+    # a skill's buffs that shoot (buff_emits: 逻各斯 S1's logos_s_1[kill]) — on its entry, which may have no shot of its own
+    for sid, items in buffs.items():
+        em = buff_emits(items, templates or {})
+        if em:
+            out[sid] = {**out.get(sid, {}), 'emits': em}
+    return out, read
 
 
 def client_projectiles(C, keys):
@@ -263,15 +315,16 @@ def main():
     ops, read, skills, skills_read = {}, set(), {}, set()
     for client in order:
         n_ops, n_skills = len(ops), len(skills)
+        templates = buff_templates(client)
         for cid in cids:
             f = None if cid in read else charpack(client, cid)
             if f is None:
                 continue
             read.add(cid)
-            e = op_entry(f)
+            e = op_entry(f, templates)
             if e:
                 ops[cid] = e
-        shots, sread = skill_shots(Path(client), wanted - skills_read)
+        shots, sread = skill_shots(Path(client), wanted - skills_read, templates)
         skills.update(shots)
         skills_read |= sread
         print(f'{client}: {len(ops) - n_ops} operators, {len(skills) - n_skills} skill shots')
@@ -285,8 +338,9 @@ def main():
         if not any(e['combat']):
             del e['combat']
     prev = earlier(args.out)
-    shot_keys = lambda o, s: ({a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values(), *(x for l in (e.get('drone') or {}).values() for x in l)] if isinstance(a, dict)}
-                              | {a['key'] for v in s.values() for a in [v, *(v.get('drone') or [])]})
+    shot_keys = lambda o, s: ({a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values(), *(x for l in (e.get('drone') or {}).values() for x in l),
+                                                                    *(e.get('emits') or {}).values()] if isinstance(a, dict)}
+                              | {a['key'] for v in s.values() for a in [v, *(v.get('drone') or []), *(v.get('emits') or {}).values()] if a.get('key')})
     fresh = shot_keys(ops, skills)  # the projectiles of the rows read this run
     if args.id:
         old_ops, old_skills = kept_all(prev.get('ops') or {}, read), kept_all(prev.get('skills') or {}, skills_read)

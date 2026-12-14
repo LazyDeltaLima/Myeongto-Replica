@@ -914,8 +914,13 @@
   - **로고스 재능 1 어휘의 진화의 추가 타격은 투사체**: charpack 재능 버프 `logos_t_1`의 블랙보드가 투사체 `projectile_chr_logos_t`(PARACURVE, 초당 8칸)와 능력
     `LogosT1Attack`을 이름으로 주고, 그 능력의 선택기는 `RandomSelector`(적, 지상·공중, 하나)·`_excludeTarget` 꺼짐 → 사거리 안 선택 가능한 적 중 무작위,
     방금 공격한 적도 뽑힘(upstream 추정 표시를 지움). 피해는 쏠 때의 공격력(`_cacheAtkToActions`), 맞을 때 법술 피해 + 정지. upstream은 즉시 타격.
+    (2026-12-15, 공식 클라에서 확인) 템플릿 `logos_t_1`은 `Dice`(확률 `prob`) 한 번 뒤 `EmitProjectileUseAbilitySelector`가 블랙보드 `emit_count`번 쏜다
+    (`Execute`: 발사마다 선택기를 새로 돌림) — CCR-Y 3단계의 `emit_count` 2는 한 번 굴려 두 발, 발마다 따로 뽑은 대상(전: 「두 번 실행」 备注대로 발마다 따로 굴림).
+    출발 점은 노드의 `_mountPointGroup`(RANDOM, SPECIAL_0~5 — 그의 둘레 여섯 점)에서 발마다 전투 난수로 하나(`MountPointGroup.GetNextMountPoint`, 대상
+    뽑기 뒤), 그 점에서 대상의 명중점으로 기록의 속도로 난다(`sim.md` 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체). CCR-Δ 2단계부터의 템플릿
+    `logos_e_002_t_1`(모듈 프리팹 `logos_equip_1_*_p2`)도 같은 투사체·같은 여섯 점.
   - **로고스 S1 몰망의 후속 타격**: 버프 `logos_s_1[kill]` 순서 = 처형 → 적이 **쓰러졌을 때만**(`CheckUnitAlive` → `IfNot`) 재능 1 굴림(`TriggerBuffsByKeys`) →
-    쓰러진 적의 자리에서 투사체 `projectile_chr_logos_s1_2`(PARACURVE, 초당 3칸)가 사거리 안 무작위 적(`LogosS1KillAttack`, `RandomSelector`)에게 남은 HP만큼
+    쓰러진 적의 명중점에서(노드 `_hookStartPoint` → 버프 주인, `_mountPoint` HIT; 2026-12-15부터 — 전: 적 발밑) 투사체 `projectile_chr_logos_s1_2`(PARACURVE, 초당 3칸 — 자료 `shot.emits`)가 사거리 안 무작위 적(`LogosS1KillAttack`, `RandomSelector`)의 명중점으로 남은 HP만큼
     법술 피해. upstream은 버틴 적(불사·횟수 제한)에게도 후속 타격을 즉시 쐈다.
   - 로고스 S2 제유의 고정 공격은 투사체 없는 즉시 타격: S2 모드 공격 능력에 투사체 키가 없다(upstream 「조준 광선」 추정 → 확인).
   - 로고스 S2의 휘두름 시점: S2 모드 공격 능력은 클립이 없고 `_preDelay` 0.466초뿐 — 엔진이 클립 없는 공격으로 휘두름 시작 0.466초 뒤에 친다(sim.md 「일반 공격 타이밍」 클립을 틀지 않는 능력).
