@@ -852,6 +852,26 @@ def source_of(index, bundle, name):
     return {'pack': e.get('pack') or own_pack(bundle), 'client': e.get('client', 'en')}
 
 
+def switched_nodes(clips, sms):
+    """(2026-12-14) the node indices a clip or a state machine's clip switches on or off (a GameObject m_IsActive track,
+    Mecanim type 1, kept as `attr:<crc32>`) — alive_end counts an inactive node among them as one that plays."""
+    prop = f'attr:{crc32("m_IsActive")}'
+    out = set()
+
+    def walk(x):
+        if isinstance(x, dict):
+            if x.get('prop') == prop and x.get('type') == 1 and isinstance(x.get('node'), int):
+                out.add(x['node'])
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    walk(clips)
+    walk(sms)
+    return out
+
+
 def prefab_links(d):
     """The prefab names an extracted effect `d` creates by name (set_emitted's list): its root's SwitchableBackEffect
     `back`, its face switches' copies `swFace` / `three`, its blackboard switch's `swBB` (2026-11-20), its random group's picks `rgroup`, its module variants `equipFx`
@@ -1505,7 +1525,7 @@ class Extractor:
         life = self.max_lifetime(root)
         if life is not None:
             out_def['maxLife'] = life
-        alive = self.alive_end(root)
+        alive = self.alive_end(root, switched_nodes(clips, sms))
         if alive is not None:   # (2026-12-13) the client's own end (alive_end); the duration follows it
             out_def['alive'] = alive
             out_def['duration'] = effect_duration(nodes, clips, sms, alive)
@@ -2958,7 +2978,7 @@ class Extractor:
                 if go is None:
                     print(f'[fx] alive: {n} not found in {client} {pack}')
                     continue
-                alive = ex.alive_end(go)
+                alive = ex.alive_end(go, switched_nodes(d.get('clips') or [], d.get('sms') or []))
                 found += alive is not None
                 want = {'alive': alive, 'duration': effect_duration(d.get('nodes') or [], d.get('clips') or [], d.get('sms') or [], alive)}
                 if all(d.get(k) == v for k, v in want.items()):
@@ -3037,7 +3057,7 @@ class Extractor:
         v = pe.get('maxLife') if pe else None
         return r4(v) if v is not None and math.isfinite(v) and 0 <= v <= 600 else None
 
-    def alive_end(self, root):
+    def alive_end(self, root, switched=()):
         """(2026-12-13, official client, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」) when a root ParticleEffect without `_maxLifetime` ends itself, in effect seconds after it plays (after its
         root FxDelay: `Effect.DoPlay` sets `m_isStarted`), or None when it never does. `ParticleEffect.Awake` takes the first
         ParticleSystem of the tree (GetComponentInChildren<ParticleSystem>(true): depth first, inactive nodes too — mostly the
@@ -3045,20 +3065,31 @@ class Extractor:
         finishes the effect at once (`FinishMe(true)`: clips, meshes and other branches with it) at the first 0.5 s check
         of game time where `IsAlive(true)` is false (render/fxplayer.js FxInstance `alive`). None: another root class
         (ProjectileEffect, EmptyEffect, MapEffect never end themselves), a `_maxLifetime` (max_lifetime), no system, or a
-        looping system in that set. The set and its end [추정·엔진: which systems the engine's IsAlive(true) takes in is
-        not settled — the conservative side, so nothing is cut sooner than it could be]: the first system and every system below it, inactive nodes too
-        (Play(true) plays them all whatever their playOnAwake); each ends at its branch delays (a child's FxDelay, the
-        root's `_subFXDelayConfigs`) + its start delay + its duration + its longest lifetime when it emits by itself, a
-        sub emitter no sooner than its parent's end + its own lifetime."""
+        looping system in that set.
+        The set (2026-12-14, the engine's `ParticleSystem.IsAliveChildrenRecursive` / `PlayChildrenRecursive` /
+        `MarkAllSubEmitters` / `EndUpdateAll`, official client): IsAlive(true) walks every Transform below the first
+        system's node, whether or not a node holds a system, and a system is alive while it is not stopped or still has
+        particles. Play(true) plays only the systems whose GameObject is active in the hierarchy, so a system under an
+        inactive node (the root counts active: the pool switches it on) never plays and is not alive — unless a clip or
+        state machine switches that node on (`switched`: JSON node indices; the walk order is prefab()'s): those are kept,
+        from the play, as before [추정·자료 없음: when the clip switches them on is not followed]. A system some enabled
+        SubModule of a playing system names is a sub emitter: its own emission is stopped and its looping does not keep it
+        playing, so it lives only while the particles its parents give it do — its parents' end + its own lifetime (also
+        when it sits outside the walked tree: IsAlive checks the sub emitters of each system it visits). Every other
+        system ends at its branch delays (a child's FxDelay, the root's `_subFXDelayConfigs`) + its start delay + its
+        duration + its longest lifetime when it emits by itself."""
         if PARTICLE_EFFECT_SCRIPT not in {sid for sid, _r, _t in self.monos(root)} or self.max_lifetime(root) is not None:
             return None
-        nodes = []   # (GameObject, parent index, ParticleSystem component or None) in depth-first order
+        nodes = []   # (GameObject, parent index, ParticleSystem component or None, active in the hierarchy) in depth-first order
         ids = {}     # GameObject / Transform PathID -> index (sub_delays)
+        switched = set(switched)
 
-        def walk(g, parent):
+        def walk(g, parent, on):
             d = g.read_typetree()
             i = len(nodes)
             ids[g.path_id] = i
+            # the root is switched on by the pool (prefab()); a switched node counts on [추정 above]
+            on = parent < 0 or (on and (bool(d.get('m_IsActive', 1)) or i in switched))
             tr = ps = None
             for c in d['m_Component']:
                 comp = self.resolve(c['component'] if isinstance(c, dict) else c[1], g)
@@ -3069,52 +3100,61 @@ class Extractor:
                     ids[comp.path_id] = i
                 elif comp.type.name == 'ParticleSystem':
                     ps = comp
-            nodes.append((g, parent, ps))
+            nodes.append((g, parent, ps, on))
             for ch in (tr.read_typetree() if tr is not None else {}).get('m_Children') or []:
                 ct = self.resolve(ch, g)
                 cg = self.resolve(ct.read_typetree()['m_GameObject'], ct) if ct is not None else None
                 if cg is not None:
-                    walk(cg, i)
-        walk(root, -1)
+                    walk(cg, i, on)
+        walk(root, -1, True)
         first = next((i for i, n in enumerate(nodes) if n[2] is not None), None)
         if first is None:
             return None
         subs = self.sub_delays(root, ids)
         off = [0.0] * len(nodes)
-        for i, (g, parent, _ps) in enumerate(nodes):
+        for i, (g, parent, _ps, _on) in enumerate(nodes):
             if parent >= 0:
                 off[i] = off[parent] + (self.fx_delay(g) or 0) + subs.get(i, 0)
         under = {first}
         for i in range(first + 1, len(nodes)):   # depth first: a node's parent comes before it
             if nodes[i][1] in under:
                 under.add(i)
-        end, life, sub_of = {}, {}, {}
-        for i in sorted(under):
-            comp = nodes[i][2]
-            if comp is None:
+        by_ps = {n[2].path_id: i for i, n in enumerate(nodes) if n[2] is not None}
+        trees = {i: nodes[i][2].read_typetree() for i in by_ps.values()}
+        playing = {i for i in under if nodes[i][2] is not None and nodes[i][3]}
+        sub_of = {}   # sub emitter node -> the nodes of the playing systems that feed it
+
+        def feed(i):
+            sm = trees[i].get('SubModule') or {}
+            if not sm.get('enabled'):
+                return
+            for e in sm.get('subEmitters') or []:
+                em = e.get('emitter') or {}
+                k = by_ps.get(em.get('m_PathID')) if not em.get('m_FileID') else None
+                if k is not None and k != i and i not in sub_of.setdefault(k, []):
+                    sub_of[k].append(i)
+                    feed(k)   # a sub emitter's own sub emitters (MarkAllSubEmitters goes down the chain)
+        for i in sorted(playing):
+            feed(i)
+        end, life = {}, {}
+        for i in sorted(playing | set(sub_of)):
+            t = trees[i]
+            life[i] = mm_max(t['InitialModule']['startLifetime'])
+            if i in sub_of:
+                end[i] = 0.0   # from its parents, below
                 continue
-            t = comp.read_typetree()
             if t.get('looping'):
                 return None
-            life[comp.path_id] = mm_max(t['InitialModule']['startLifetime'])
-            end[comp.path_id] = (off[i] + mm_max(t.get('startDelay')) + float(t.get('lengthInSec') or 0)
-                                 + (life[comp.path_id] if emits_any(t) else 0))
-            sm = t.get('SubModule') or {}
-            if sm.get('enabled'):
-                for e in sm.get('subEmitters') or []:
-                    em = e.get('emitter') or {}
-                    if not em.get('m_FileID') and em.get('m_PathID'):
-                        sub_of.setdefault(em['m_PathID'], []).append(comp.path_id)
-        for _ in range(len(end)):   # chains of sub emitters
+            end[i] = off[i] + mm_max(t.get('startDelay')) + float(t.get('lengthInSec') or 0) + (life[i] if emits_any(t) else 0)
+        for _ in range(len(end) + 1):   # chains of sub emitters
             moved = False
             for k, parents in sub_of.items():
-                if k in end:
-                    v = max(end[p] for p in parents) + life[k]
-                    if v > end[k] + 1e-6:
-                        end[k], moved = v, True
+                v = max(end[p] for p in parents) + life[k]
+                if v > end[k] + 1e-6:
+                    end[k], moved = v, True
             if not moved:
                 break
-        return r4(max(end.values()))
+        return r4(max(end.values(), default=0.0))   # nothing plays: not alive at the first check
 
     def delay_to_finish(self, root):
         """(2026-10-11, official client — `Effect.FinishMe`: an effect being finished (a buff ending,
@@ -4447,26 +4487,13 @@ def main():
                             s = source_of(index, b, n)
                             items.append((prefab_file(OUT, b, n), s['client'], s['pack'], n))
         skin_index = OUT / SKIN_DIR / 'index.json'
-        if skin_index.exists() and other is not None:   # the skin effects: their pack from the skin plan (both clients)
-            index = json.loads(skin_index.read_text())
-            games = {ex.client: ex.game, other.client: other.game}
-            where = {}
-            for (c, pack), ns in load_skin_plan(games)['jobs'].items():
-                for n in ns:
-                    where.setdefault((c, skin_bundle(pack), n.lower()), pack)
-            lost = 0
+        if skin_index.exists():   # (2026-12-14) the skin effects from their index `sources` too — the skin plan
+            index = json.loads(skin_index.read_text())   # lacks the prefabs a planned one creates by name (`emitted`)
             for b, ns in index['bundles'].items():
                 for n in ns:
-                    if a.bundle and b not in a.bundle:
-                        continue
-                    c = source_of(index, b, n)['client']
-                    pack = where.get((c, b, n.lower()))
-                    if pack is None:
-                        lost += 1
-                        continue
-                    items.append((prefab_file(OUT / SKIN_DIR, b, n), c, pack, n))
-            if lost:
-                print(f'[fx] alive: {lost} skin effect(s) not in the skin plan, left as they are')
+                    if not a.bundle or b in a.bundle:
+                        s = source_of(index, b, n)
+                        items.append((prefab_file(OUT / SKIN_DIR, b, n), s['client'], s['pack'], n))
         found, changed = ex.alive_only(items, other)
         print(f'[fx] alive: {found} of {len(items)} prefab(s) end by themselves, {changed} file(s) changed')
         return
