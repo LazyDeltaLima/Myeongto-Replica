@@ -98,6 +98,9 @@ export default {
         },
         [S3]: {
           kind: 'duration',
+          // lessng_s3[anti] ON_BUFF_START: the branch that damages him creates lassng_s3[buff_eff] (audioSignal
+          // lessng_s3_special_audio), the other lassng_s3[normal_audio] — read before onStart cleanses (skills.js _evOn)
+          startK: ({ unit }) => (hasAbnormal(unit) ? 'lessng:s3special' : 'lessng:s3normal'),
           onStart({ battle, unit }) {
             if (hasAbnormal(unit)) {
               battle.dealDamage(unit, unit, { amount: num(b3.magical_value), type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'lessngOath'] });

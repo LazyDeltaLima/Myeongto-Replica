@@ -367,3 +367,18 @@ test('DRE-Y “苦修者的抗压训练”: the first lethal hit of a deployment
     done(h);
   }
 });
+
+test('S3 苦修破誓\'s cast sounds lessng_s3[anti]\'s branch: the special audio under a 异常状态 (the branch that damages him), the normal one otherwise (docs/rules/audio.md 「선발 레이즈 더 썬더브링어·레싱·좌락 소리」)', () => {
+  for (const cold of [true, false]) {
+    const { h, u } = field({ skill: 2 });
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    if (cold) h.b.applyStatus(u, 'cold', { duration: 20, source: null });
+    h.events.splice(0);
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 3), 'cast');
+    const on = h.events.filter((e) => e[0] === 'skill' && e[1] === u.id && e[2] === 1);
+    assert.equal(on.length, 1);
+    assert.equal(on[0][5], cold ? 'lessng:s3special' : 'lessng:s3normal', cold ? 'under 寒冷' : 'no 异常状态');
+    done(h);
+  }
+});

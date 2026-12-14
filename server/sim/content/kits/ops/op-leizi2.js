@@ -108,6 +108,8 @@ const CURRENT_SPEED = 1;
 const CURRENT_LIFE = 3.1;
 const CURRENT_REHIT = 0.6;
 const CURRENT_GAP = 0.28;
+/** leizi2_skill_03_hit's OnPlayAudioPlayer `_delayToEmit`. */
+const S3_HIT_AUDIO = 0.13;
 /** PRTS: "依次生成向上/向右/向下/向左移动的电流" — screen directions as [dRow, dCol] (row 0 is the bottom). */
 const CURRENT_DIRS = Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]);
 const FOUR = Object.freeze([[1, 0], [0, 1], [-1, 0], [0, -1]]);
@@ -171,8 +173,9 @@ export default {
       }
       const seq = unit.deploySeq;
       const r = Math.floor(key / COLS), c = key % COLS;
-      // the strike's projectile (projectile_char_leizi2_t_1) creates its `_effectsToTileWhenStart` on the tile at the cast
-      battle.fx('lightning', { x: c, y: r, id: unit.id, skill: accuse ? 'leizi2:accuse' : 'leizi2:thunder' });
+      // the strike's projectile (projectile_char_leizi2_t_1) creates its `_effectsToTileWhenStart` on the tile at the cast and
+      // sounds its STOP as it lands — gone with her (`_stopWhenSourceInvalid`: `kcut`)
+      battle.fx('lightning', { x: c, y: r, id: unit.id, skill: accuse ? 'leizi2:accuse' : 'leizi2:thunder', k: [['leizi2:thunder', STRIKE_DELAY]], kcut: 1 });
       battle.after(STRIKE_DELAY, () => {
         if (!up(unit) || unit.deploySeq !== seq) return;    // _stopWhenSourceInvalid
         const scale = num(accuse ? t1.atk_scale_t2 : t0.atk_scale_t, 1);
@@ -195,6 +198,7 @@ export default {
         [S1]: {
           kind: 'duration',
           duration: S1_TIME,
+          startK: 'leizi2:s1',            // S1_Landing's BuffToOwner (ON_CAST_START) audioSignal leizi2_t_1[s1]
           targeting: { rangeGrid: s1?.rangeGrid ?? R3_19 },
           attack: { noAttack: true },     // the three attacks below are the skill's
           onStart({ battle, unit, skill }) {
@@ -209,15 +213,18 @@ export default {
                 for (const e of battle.enemiesInKeys(keysOf(unit, arm), unit, GROUND)) {
                   if (!e.alive) continue;
                   tgts.push(e.id);
-                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1['attack@atk_scale_s1'], 1) * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', 'leizi2:s1'] });
+                  // (each strike: its ability's HIT — s1_m / s1_l / s1_r share the file)
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1['attack@atk_scale_s1'], 1) * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', 'leizi2:s1'], k: 'leizi2:s1hit' });
                 }
               }
-              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'leizi2:s1', tgts });
+              // s1_m's ON (`_allowNoTarget`: with no enemy too)
+              battle.fx('aoe', { x: unit.x, y: unit.y, radius: 3, id: unit.id, skill: 'leizi2:s1', tgts, k: 'leizi2:s1on' });
             }, { owner: unit });
           },
         },
         [S2]: {
           kind: 'duration',
+          startK: 'leizi2:s2',            // S2_Landing's BuffToOwner (ON_CAST_START) audioSignal leizi2_t_1[s2]
           targeting: { rangeGrid: s2Grid, canHitFly: true, maxTargets: Math.max(1, Math.floor(num(b2['attack@max_target_s2'], 3))) },
           attack: { atkScale: num(b2['attack@atk_scale_s2'], 1) },
           onStart({ battle, unit, skill }) {
@@ -243,6 +250,9 @@ export default {
             atkScale: num(b3['attack@atk_scale_s3'], 1),
             splashRadius: num(b3['attack@range_radius'], 1.65),
             splashScale: 1,
+            // the S3 MeleeAttack's `_activeBuffs` leizi2_s3_hit[audio] (its audioSignal) and its hit effect leizi2_skill_03_hit
+            // (on the target it was cast at: `_playOnlyIfInputTarget`), whose OnPlayAudioPlayer sounds `_delayToEmit` 0.13 s later
+            strikeK: ['leizi2:s3buff', ['leizi2:s3hit', S3_HIT_AUDIO]],
             onHit({ battle, unit, x, y }) {   // the currents leave the target's spot
               const seq = unit.deploySeq, act = unit.skill?.activations;
               CURRENT_DIRS.forEach(([dr, dc], i) => {

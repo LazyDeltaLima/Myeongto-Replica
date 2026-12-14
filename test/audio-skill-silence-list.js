@@ -27,7 +27,5 @@ export const SILENT_SKILLS = {
   'act3autochess/chess_char_1_13_b': 'silent none: 霜叶 S2 — its mode\'s p_imp_spear_n is the melee combat ability\'s HIT and the ranged attack has no impact bank; the sim\'s 领主 shoots ranged even while blocking (docs/rules/audio.md 「공식 소리 신호 잇기」)',
   // 2026-12-02 (docs/rules/audio.md 「공격 소리 신호」): a RangedAttack's HIT sounds as it shoots, not on the damage
   'act3autochess/chess_char_2_02_b': 'silent none: 蓝毒 S1 — its HIT p_atk_arrow_h (a Battle_P_SAtk file) sounds as it shoots, at each target; its projectile projectile_bluep has no impact bank',
-  'act3autochess/chess_char_5_22_b': 'silent none: “暴躁铁皮” S1 — each hit sounds its mode\'s a_bat_lrgmhcn, a Battle_UI_Important file, so no impact group counts it',  // 司霆惊蛰 (自选 pick, 2026-12-13)
-  'char_1043_leizi2 S1': "silent todo: 司霆惊蛰 S1 — the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): leizi2_t_1[s1] at S1's cast",
-  'char_1043_leizi2 S3': "silent todo: 司霆惊蛰 S3 — the 2026-12-13 picks' sound pass has not wired it yet (her kit's events carry no `k` for it): leizi2_skill_03_hit[audio] / leizi2_s3_hit[audio] on each S3 hit",
+  'act3autochess/chess_char_5_22_b': 'silent none: “暴躁铁皮” S1 — each hit sounds its mode\'s a_bat_lrgmhcn, a Battle_UI_Important file, so no impact group counts it',
 };

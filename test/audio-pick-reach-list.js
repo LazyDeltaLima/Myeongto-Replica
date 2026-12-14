@@ -194,20 +194,13 @@ export const OUT_OF_REACH = {
   char_1020_reed2: {
     'ON_PROJECTILE_REACH.projectile_chr_reed2_aoe_effect': 'S3\'s spread goes off when an enemy holding its mark falls while S3 runs, and the runs kill the dummies after the skill\'s end',
   },
-  // 司霆惊蛰, 止颂, 左乐 (2026-12-13): their sounds are wired in a pass of their own
-  char_1043_leizi2: {
-    'ON_ABILITY_ON.char_1043_leizi2.attack.1.2.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-    'ON_ABILITY_HIT.char_1043_leizi2.attack.1.2.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-    'ON_ABILITY_HIT.char_1043_leizi2.attack.1.2.2': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-    'ON_ABILITY_HIT.char_1043_leizi2.attack.1.2.3': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-  },
+  // 止颂 (2026-12-14): S2 虔修对决 is a passive with a duration, so neither a 'skill' event nor UF.SKILL tells the screen its mode
+  // runs — the other passives' window (skills.js _startPassive) leaves such a skill out; its mode's attack and its start sound
+  // wait for that signal, live and on a late entry alike (its start, ON_ABILITY_START.skchr_lessng_2, shares b_char_atkboost with
+  // S3's lessng_s3_normal_audio, so the runs count it as reached)
   char_4011_lessng: {
-    'ON_ABILITY_START.skchr_lessng_2': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-    'ON_ABILITY_ON.char_4011_lessng.attack.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-    'ON_ABILITY_HIT.char_4011_lessng.attack.1': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-    'ON_BUFF_START.lessng_s3_normal_audio': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
-  },
-  char_4121_zuole: {
-    'ON_ABILITY_ON.skchr_zuole_3.6': "todo: the 2026-12-13 picks' sound pass has not looked at why her runs do not sound it",
+    'ON_ABILITY_ON.char_4011_lessng.attack.1': 'S2 mode\'s attack: the screen never learns the passive\'s mode runs (no \'skill\' event, no UF.SKILL), so its attacks sound the default mode\'s',
+    'ON_ABILITY_HIT.char_4011_lessng.attack.1': 'S2 mode\'s attack: the screen never learns the passive\'s mode runs (no \'skill\' event, no UF.SKILL), so its attacks sound the default mode\'s',
+    'ON_BUFF_START.lessng_s3_special_audio': 'S3 cast under an 异常状态 (lessng_s3[anti]\'s damaging branch, op-lessng.js startK): the dummies inflict none — test/content/op_lessng.test.js casts it so',
   },
 };

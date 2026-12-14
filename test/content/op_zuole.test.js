@@ -380,3 +380,17 @@ test('SBL-Y (stages 1 and 3): knocked out ⇒ he stays and heals 30 % max HP, on
     done(h);
   }
 });
+
+test('S3\'s sounds ride its events: every slash its ON (the last one the spell-count signal skchr_zuole_3.6), a new barrier its show-effect sound once (docs/rules/audio.md 「선발 레이즈 더 썬더브링어·레싱·좌락 소리」)', () => {
+  const { h, u } = field({ skill: 2 });
+  h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.events.splice(0);
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => u.skill.activations > 0, 3), 'cast');
+  h.run(3);
+  const slashes = h.events.filter((e) => e[0] === 'fx' && e[1] === 'aoe' && e[4].skill === 'zuole:slash');
+  assert.equal(slashes.length, 7);
+  assert.deepEqual(slashes.map((e) => e[4].k), [...Array(6).fill('zuole:s3on'), 'zuole:s3last']);
+  const shield = h.events.filter((e) => e[0] === 'fx' && e[1] === 'kitHit' && e[4].k === 'zuole:s3shield');
+  assert.equal(shield.length, 1, 'a gain on the barrier he holds extends it: no new start');
+});

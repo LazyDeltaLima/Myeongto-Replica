@@ -396,3 +396,34 @@ test('S3 currents: four from the target\'s spot (up, right, down, left; 0.28 s a
   assert.ok(tr.length / zaps > 0.04 && tr.length / zaps < 0.18, `${tr.length} / ${zaps} ≈ 10 %`);
   done(h);
 });
+
+test('her sounds ride her events: a strike lands with its STOP 0.15 s after the cast, S1 / S2 cast their landing\'s audioSignal, S1\'s three attacks sound ON once and HIT per strike, S3\'s attack its two (docs/rules/audio.md 「선발 레이즈 더 썬더브링어·레싱·좌락 소리」)', () => {
+  const fxOf = (h, kind) => h.events.filter((e) => e[0] === 'fx' && e[1] === kind);
+  for (const skill of [0, 1, 2]) {
+    const { h, u } = field({ skill });
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.events.splice(0);
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 3), `S${skill + 1} cast`);
+    h.run(skill === 2 ? 3 : 1.5);
+    const on = h.events.find((e) => e[0] === 'skill' && e[1] === u.id && e[2] === 1);
+    assert.equal(on[5] ?? null, ['leizi2:s1', 'leizi2:s2', null][skill], `S${skill + 1}'s cast sound (S3_Landing's leizi2_t_1[s3] has no bank)`);
+    const bolts = fxOf(h, 'lightning');
+    assert.ok(bolts.length > 0, `S${skill + 1}: 追责 strikes`);
+    for (const b of bolts) assert.ok(JSON.stringify(b[4].k) === JSON.stringify([['leizi2:thunder', 0.15]]) && b[4].kcut === 1, `a strike's STOP: ${JSON.stringify(b[4])}`);
+    if (skill === 0) {
+      const arms = fxOf(h, 'aoe').filter((e) => Array.isArray(e[4].tgts));
+      assert.equal(arms.length, 1);
+      assert.equal(arms[0][4].k, 'leizi2:s1on');
+      const hits = h.events.filter((e) => e[0] === 'dmg' && e[9] === 'leizi2:s1hit');
+      assert.equal(hits.length, arms[0][4].tgts.length, 'one HIT per strike');
+      assert.ok(hits.length >= 1);
+    }
+    if (skill === 2) {
+      const atks = h.events.filter((e) => e[0] === 'atk' && e[1] === u.id);
+      assert.ok(atks.length >= 1);
+      for (const a of atks) assert.equal(JSON.stringify(a[8]), JSON.stringify(['leizi2:s3buff', ['leizi2:s3hit', 0.13]]));
+    }
+    done(h);
+  }
+});

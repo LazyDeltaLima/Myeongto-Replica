@@ -637,6 +637,25 @@ export const KIT_HIT_BANKS = Object.freeze({
   'morphs:rushHit': 'battle.ON_PROJECTILE_HIT.projectile_chr_morphs_ghost_dead',
   'morphs:nightmare': 'battle.ON_CUSTOM_TRIGGER.morphs_nightmare_start',
   'morphs:wake': 'battle.ON_CUSTOM_TRIGGER.morphs_nightmare_wake_aoe',
+  // 2026-12-14 (docs/rules/audio.md 「선발 레이즈 더 썬더브링어·레싱·좌락 소리」): 司霆惊蛰 — a lightning strike landing (the thunder
+  // ability's projectile_char_leizi2_t_1 STOP, 明断 and 追责 alike), the landing modes' BuffToOwner audioSignal at S1 / S2's cast
+  // (S3's leizi2_t_1[s3] has no bank), S1's three attacks (S1_Landing's s1_m ON; the HIT of s1_m / s1_l / s1_r share one file),
+  // S3's attack: its MeleeAttack `_activeBuffs` leizi2_s3_hit[audio] on each target and the hit effect leizi2_skill_03_hit's
+  // OnPlayAudioPlayer (0.13 s); 止颂 S3's cast (lessng_s3[anti]: special under a 异常状态, normal otherwise); 左乐 S3 — every
+  // slash but the last sounds the skill ability's ON, the last its `_addSpellCntToLastSignalId` one, and a new barrier
+  // (zuole_s_3[shield] ON_BUFF_START → zuole_s_3[shield_fx_1] audioSignal, sounding as its effect shows)
+  'leizi2:thunder': 'battle.ON_PROJECTILE_STOP.projectile_char_leizi2_t_1',
+  'leizi2:s1': 'battle.ON_BUFF_START.leizi2_t_1[s1]',
+  'leizi2:s2': 'battle.ON_BUFF_START.leizi2_t_1[s2]',
+  'leizi2:s1on': 'battle.ON_ABILITY_ON.char_1043_leizi2.attack.1.2.1',
+  'leizi2:s1hit': 'battle.ON_ABILITY_HIT.char_1043_leizi2.attack.1.2.1',
+  'leizi2:s3buff': 'battle.ON_BUFF_START.leizi2_s3_hit[audio]',
+  'leizi2:s3hit': 'battle.ON_CUSTOM_TRIGGER.leizi2_skill_03_hit[audio]',
+  'lessng:s3normal': 'battle.ON_BUFF_START.lessng_s3_normal_audio',
+  'lessng:s3special': 'battle.ON_BUFF_START.lessng_s3_special_audio',
+  'zuole:s3on': 'battle.ON_ABILITY_ON.skchr_zuole_3',
+  'zuole:s3last': 'battle.ON_ABILITY_ON.skchr_zuole_3.6',
+  'zuole:s3shield': 'battle.ON_BUFF_SHOW_EFFECT.zuole_skill_3_shield',
 });
 
 /**

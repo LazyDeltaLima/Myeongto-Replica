@@ -1672,6 +1672,32 @@
   - `SAME_OPERATOR`(晋升机会): 상점에 이미 가진 오퍼레이터(상점 카드의 합성 눈금이 켜지는 것, `gameLogic/shop.js mergeProgress`)의 팔리지 않은 카드가 새로 생김 — 새로 고침·새 라운드 상점, 또는 산 뒤 남은 같은 카드(`_HasSameOperatorInShop`) [추정·CN: 이름과 줄 제목 「晋升机会」로 봄; upstream은 「이미 가진 것을 산 때」]. 같은 확인에서 구매와 함께 일어나면 우선순위(10 < 11·12)로 이쪽이 먼저 굴린다.
 - 재발 방지: `test/local-extract-themes.test.js`(추출기의 멈춤, 추출물 `voice`가 캐시된 규정 표와 같음), `test/ui/theme-voice.test.js`(고르기, 트리거 순간, 실제 판 경로의 구매·상점 레벨·동결, 음성 채널, 표의 트리거가 화면이 내는 13자리와 같음 — `THEME_VOICE_TRIGGERS`).
 
+## 선발 레이즈 더 썬더브링어·레싱·좌락 소리 (2026-12-14, 공식 클라 — 캐릭터 팩·스킬·이펙트 프리팹·버프 템플릿)
+
+선발 추가(관리자 결정 2026-12-13) 셋의 키트가 사건에 싣는 소리(위 「키트가 사건에 싣는 소리 키」 꼴, 키는 `tools/assets/kit-sfx.mjs` 끝).
+
+- **레이즈 더 썬더브링어**(가드, `char_1043_leizi2`):
+  - 낙뢰(재능 「명단」·「추책」 모두 thunder 능력의 `projectile_char_leizi2_t_1`) — 쏜 0.15초 뒤 내려앉을 때 투사체 STOP(`lightning`의 `[leizi2:thunder, 0.15]`,
+    `kcut` — 그녀가 없어지면 투사체도 멈춤 `_stopWhenSourceInvalid`). 뱅크는 파일 둘(`_ls`·`_lb`, 가중치 50·50)인데 키 소리는 첫 파일만 난다(아래 「안 한 것」).
+  - S1·S2 시전: 착지 모드(`S1_Landing`의 `anime`, `S2_Landing`의 Attack)의 BuffToOwner(ON_CAST_START, 추책을 거는 `leizi2_t_1[trigger]`)
+    audioSignal `leizi2_t_1[s1]`·`[s2]` — 스킬의 `startK`(S1은 충전마다). S3의 `leizi2_t_1[s3]`은 뱅크가 없어 무음.
+  - S1의 세 공격(`S1_Landing` Attack의 둘째 자식 `damage`: `s1_m`·`s1_l`·`s1_r` = `attack.1.2.1`~`.3`, 모드의 `_addIndexToSignalId`): 0.3초에 `s1_m`의 ON 한 번
+    (`_allowNoTarget` — 적이 없어도; `aoe`의 `k`), 타격마다 HIT(셋이 같은 파일 — 피해의 `k` `leizi2:s1hit`). 전에는 S1 내내 무음.
+  - S3 공격: MeleeAttack `_activeBuffs` `leizi2_s3_hit[audio]`(audioSignal, 맞는 순간)와 타격 이펙트 `leizi2_skill_03_hit`(입력 대상에만
+    `_playOnlyIfInputTarget`)의 OnPlayAudioPlayer `leizi2_skill_03_hit[audio]`(`_delayToEmit` 0.13초) — 공격의 `strikeK`. 전에는 타격음 없음.
+- **레싱**(가드, `char_4011_lessng`) S3 시전: `lessng_s3[anti]` ON_BUFF_START — 자해하는 갈래(이상 상태)는 `lassng_s3[buff_eff]`의
+  `lessng_s3_special_audio`, 아니면 `lassng_s3[normal_audio]`의 `lessng_s3_normal_audio`(스킬 시작음 뱅크는 없음). `startK` 함수가 정화 전에
+  키트의 자해 조건(`hasAbnormal`)으로 고른다(`skills.js _evOn`이 `onStart`보다 먼저). S2 모드(지속 있는 패시브)의 공격·시작 소리는 화면이 모드를 알
+  신호가 없어 남음(아래).
+- **좌락**(가드, `char_4121_zuole`) S3: MultiMeleeAttack이라 베기마다 스킬 능력 ON(`p_atk_wrrsrdwld`), 마지막은 `_addSpellCntToLastSignalId`로
+  `skchr_zuole_3.6`(`p_atk_wrrsrd_s`) — 베기 `aoe`의 `k`. 전에는 시전 큐로 첫 베기만 났고 마지막 소리는 없었다(키트가 내는 뱅크라 `castCues`에서 빠짐 —
+  `plan.mjs kitBanks`). 배리어: `zuole_s_3[shield]` ON_BUFF_START(값 > 0) → `zuole_s_3[shield_fx_1]` audioSignal `zuole_skill_3_shield`(이펙트가 보일 때) —
+  새 배리어일 때만(`kitHit`; 가진 배리어에 더하는 것은 `EXTEND`라 새 시작이 아님).
+- 안 한 것(관리자 노트에 남음): 레싱 S2 모드의 소리 — 지속 있는 패시브가 돈다는 신호(`skills.js _startPassive`는 보내지 않음, 스냅숏 `UF.SKILL`도 패시브는 뺌)가
+  먼저; 여러 파일 뱅크의 키(`sfx.kit`은 첫 파일 하나 — 공식은 가중치로 고름). [들어 보지 않음]
+- 재발 방지: `test/content/op_leizi2.test.js` 「her sounds ride her events」, `op_lessng.test.js` 「lessng_s3[anti]'s branch」, `op_zuole.test.js` 「S3's sounds ride its events」
+  (실제 전투의 사건 `k`; 키를 빼면 실패함을 봄), 목록은 `audio-bank-coverage-list.js`·`audio-pick-reach-list.js`·`audio-skill-silence-list.js`(양쪽 검사).
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 소리 코드(`public/js/audio.js`·`audioOfficial.js`, `tools/assets/kit-sfx.mjs`)와 소리 시험을 고치기 전에 읽는 목록. 쓰는 법은 `fx.md` 「함정」과 같다.

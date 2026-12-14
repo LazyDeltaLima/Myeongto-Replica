@@ -108,6 +108,9 @@ export default {
       const cur = /** @type {Buff | null} */ (unit.findBuff(S3_BARRIER));
       const val = Math.min(cap, (cur ? cur.shield : 0) + healValue * num(b3.shield_scale));
       if (!(val > 0)) return;
+      // a new barrier (zuole_s_3[shield] ON_BUFF_START → zuole_s_3[shield_fx_1], audioSignal zuole_skill_3_shield as its effect
+      // shows); a gain on the one he holds EXTENDs it: no new start
+      if (!cur) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'zuole:s3shield' });
       battle.addBuff(unit, { key: S3_BARRIER, shield: val, duration: num(b3.shield_duration, 15), refresh: 'replace', visible: true,
         tags: ['skill'], data: { createdAt: cur?.data?.createdAt ?? battle.time } });
     };
@@ -177,8 +180,10 @@ export default {
               const amount = unit.s.atk * num(b3.atk_scale, 1) * (last ? num(b3.last_atk_bonus, 1) : 1);
               const hit = foes.slice(0, S3_TARGETS);
               // each slash's hit group draws on the enemies it strikes (skchr_zuole_3 `_hitGroups`: _hit_01, the last _hit_02)
+              // its ON (the skill ability's, sounded here for every slash — the cast's cue leaves it to the kit: plan.mjs kitBanks);
+              // the last one's carries the spell count (MultiMeleeAttack `_addSpellCntToLastSignalId`: skchr_zuole_3.6)
               battle.fx('aoe', { x: unit.x + 1.5 * unit.fwd[1], y: unit.y + 1.5 * unit.fwd[0], radius: 1, id: unit.id, skill: 'zuole:slash',
-                tgts: hit.filter((e) => e.alive).map((e) => e.id), last: last ? 1 : 0 });
+                tgts: hit.filter((e) => e.alive).map((e) => e.id), last: last ? 1 : 0, k: last ? 'zuole:s3last' : 'zuole:s3on' });
               unit.mem.zuoleS3 = true;
               try {
                 for (const e of hit) {
