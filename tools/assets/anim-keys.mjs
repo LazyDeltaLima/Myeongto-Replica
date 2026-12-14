@@ -79,7 +79,7 @@ export function attackPath(abilities) {
 function cliplessChildren(modes) {
   const blank = new Set(), clipped = new Set();
   for (const md of modes) {
-    const abs = /** @type {any} */ (md)?.abilities || {};
+    const abs = /** @type {{ abilities?: Record<string, unknown> } | null | undefined} */ (md)?.abilities || {};
     const pick = attackPath(abs);
     for (const [p, ab] of Object.entries(abs)) {
       if (p === pick || !NESTED.some((pre) => p.startsWith(pre))) continue;
@@ -106,11 +106,13 @@ function cliplessChildren(modes) {
  * Roles from the keys of one operator for one skeleton.
  * @param {KeyRecord} op its record in .cache/anim-keys.json (`ops[charId]`)
  * @param {Record<string, number>} durations the skeleton's clips
+ * @param {{ modes?: string[], skillEnd?: (number | null)[] } | null} [info] the operator's tools/assets/local-char-modes.json entry
+ *   (char_modes.py): `skillEnd`, the mode each skill's own buff switches to as it ends (indices into its `modes`)
  * @returns {{ idle: string|null, deploy: string|null, die: string|null, attack: KeyRole | null, skills: Record<string, KeyRole>,
  *   why: Record<string, string>, clipSpeed?: Record<string, number>, clipless?: string[] }} `why`: per skill index, where its clip
  *   came from; `clipSpeed`: the key-table speed of each clip a row that is not 1 plays; `clipless`: cliplessChildren
  */
-export function keyRoles(op, durations) {
+export function keyRoles(op, durations, info = null) {
   const has = (n) => typeof n === 'string' && Object.hasOwn(durations || {}, n);
   const skin = op?.skin?.keys || {};
   const modes = op?.modes || [];
@@ -168,6 +170,13 @@ export function keyRoles(op, durations) {
   // per skill: its mode, whether that mode is the one it holds from the deployment, the ability whose clip is its loop
   const meta = {};
   const skillMode = (op?.skills || []).map((s) => (Number.isInteger(s?.mode) ? s.mode : null));
+  // the mode skill i ends in (`info.skillEnd`, char_modes.py skill_end_modes: a SwitchMode on its buff's ON_BUFF_FINISH), by
+  // name in this record's modes; -1 when none is known
+  const endModeOf = (i) => {
+    const n = info?.skillEnd?.[i];
+    const name = Number.isInteger(n) ? info?.modes?.[/** @type {number} */ (n)] : null;
+    return name ? names.indexOf(name) : -1;
+  };
   // the roles of skill s (index i) in its mode, or in mode `force` (the mode its buff switches to when the unit faces down:
   // then without the skill prefab's own begin, which does not depend on the mode)
   const skillRole = (s, i, force = null) => {
@@ -290,8 +299,21 @@ export function keyRoles(op, durations) {
       if (f && f !== c.loop) { c.signals = { [firstPath.split('/').pop()]: f }; why.push(`first ${firstPath}`); }
     }
     if (cast?.loop && cast.loop === out.attack?.loop && !c.begin) { c.loop = null; loopAb = null; why.push('cast = attack'); }
+    const endM = endModeOf(i);
+    // no mode of its own, only the pair around it (司霆惊蛰 S1: S1_Landing, whose attack is the strike, and S1_TakeOff, the mode
+    // the skill ends in — `skillEnd`): the name rule's pick attacks as the skill casts, so its attack clip also opens the skill
+    // (render/spine.js _afterBegin queues no loop that is the begin itself), and the end mode's attack closes it
+    const pair = m > 0 && endM > 0 && endM !== m ? /^(.*)_(TakeOff|Landing)$/.exec(names[m]) : null;
+    if (pair && names[endM].startsWith(`${pair[1]}_`) && c.modeAttack && !c.begin) {
+      c.begin = c.loop; delete c.modeAttack; why.push(`begin ${names[m]}`);
+      const ab2 = modes[endM]?.abilities || {};
+      const a = abClip(attackAbility(ab2) ?? Object.values(ab2).find((x) => clipKeyOf(x)), endM);
+      if (a?.loop && !c.end) { c.end = a.loop; why.push(`end ${names[endM]}`); }
+    }
     // the modes around the skill's own (`<mode>_TakeOff` before it, `<mode>_End` / `_Landing` after it: 蒂比 S1, 纯烬艾雅法拉 S3)
-    // attack once with its opening / closing clip
+    // attack once with its opening / closing clip — the other way round when the skill ends in its `<mode>_TakeOff` (`skillEnd`):
+    // it lands first and takes off as it ends (司霆惊蛰 S2 / S3: S2_Landing, S2, S2_TakeOff)
+    const upLast = m > 0 && endM > 0 && names[endM] === `${names[m]}_TakeOff`;
     const side = (suffixes, loopSuffix) => {
       // (`<stem>Loop` with `<stem>Start` / `<stem>End` beside it: 风絮 S1_FlyLoop, S1_FlyStart, S1_FlyEnd)
       const stem = m > 0 ? /^(.*)Loop$/.exec(names[m] || '')?.[1] : null;
@@ -303,9 +325,9 @@ export function keyRoles(op, durations) {
       }
       return [null];
     };
-    const [sb, sbm] = side(['TakeOff'], 'Start');
+    const [sb, sbm] = side(upLast ? ['Landing'] : ['TakeOff'], 'Start');
     if (!c.begin && sb) { c.begin = sb; why.push(`begin ${sbm}`); }
-    const [se, sem] = side(['End', 'Landing'], 'End');
+    const [se, sem] = side(upLast ? ['TakeOff'] : ['End', 'Landing'], 'End');
     if (!c.end && se) { c.end = se; why.push(`end ${sem}`); }
     // a stance (the mode attacks with no clip) or a mode without an attack: its Idle pair is the skill's clip
     if (!c.loop && c.idle && (c.stance || !ma)) { c.loop = c.idle; if (!c.stance) c.idle = null; }
@@ -618,7 +640,7 @@ export function overlayKeyRoles(anims, kr, charId = '') {
  * as { by, map: { clip: its facing-down clip } }, with the skin's mix clips from / to Idle of each pair. The renderer swaps
  * a clip for its entry as the ability casts when the unit faces down (`by` 'face': `_faceToTarget`) or was deployed facing
  * down ('deploy'; 'deploy+face' either — render/spine.js _dn)
- * @param {[any, number][]} sources @param {(key: any, m: number) => string | null} J clip of a key in a mode
+ * @param {[Record<string, unknown> | undefined, number][]} sources @param {(key: unknown, m: number) => string | null} J clip of a key in a mode
  * @param {(from: string | null, to: string | null) => string | null} mix the skin's mix clip between two clips @param {string | null} idle
  */
 function downClips(sources, J, mix, idle) {

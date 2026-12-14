@@ -67,8 +67,8 @@ export function loadEnemyAttackClips(repo) {
  * putEnemyAttackKeys over a manifest's `enemies` (mutates it): each enemy's own models — the web one unless it is another
  * enemy's stand-in (`spineAliasOf`), and the local client's (`spineLocal`) — get its key table's attack clips. A model entry
  * is cloned before it changes (the manifest may share one between enemies). Returns the changes as "<id> <model>: …" lines.
- * @param {Record<string, any>} enemies data/assets.json `enemies`
- * @param {Record<string, any>} clips loadEnemyAttackClips
+ * @param {Record<string, Record<string, unknown>>} enemies data/assets.json `enemies`
+ * @param {Record<string, unknown>} clips loadEnemyAttackClips
  * @returns {string[]}
  */
 export function overlayEnemyAttackKeys(enemies, clips) {
@@ -174,8 +174,8 @@ export const findLocalTokenModels = (root) => findLocalModels(root, LOCAL_TOKEN_
 export const findLocalItemModels = (root) => findLocalModels(root, LOCAL_ITEM_SPINE_DIR, /^trap_\d+_[a-z0-9_]+$/i);
 
 /**
- * @typedef {{ skel: string, atlas: string, textures: string[], pma: boolean, anims: any, animations: Record<string, number>,
- *   events: string[], hits: Record<string, number[]>, bounds: any, back?: any, down?: any }} LocalSpineMeta file names relative to the model's
+ * @typedef {{ skel: string, atlas: string, textures: string[], pma: boolean, anims: Record<string, unknown>, animations: Record<string, number>,
+ *   events: string[], hits: Record<string, number[]>, bounds: Record<string, number>, back?: unknown, down?: unknown }} LocalSpineMeta file names relative to the model's
  *   data/local-assets.json group (localEnemySpineGroup / localTokenSpineGroup), the rest as a manifest SpineEntry; a
  *   directional token's other faces the same way under `back` / `down`, their files in the group `<group>/<face>`
  */
@@ -236,10 +236,10 @@ export const PREFAB_SPINE_ROLES = Object.freeze({
 /**
  * `roles` with the fix of LOCAL_SPINE_ROLES / PREFAB_SPINE_ROLES applied: each fixed role whose clips all exist in `durations` replaces the
  * resolved one; `missing` lists the roles left as resolved because a clip is missing.
- * @param {any} roles resolveRoles output
- * @param {Record<string, any>|undefined} fix
+ * @param {Record<string, unknown>} roles resolveRoles output
+ * @param {Record<string, unknown>|undefined} fix
  * @param {Record<string, number>} durations the skeleton's clips
- * @returns {{ roles: any, missing: string[] }}
+ * @returns {{ roles: Record<string, unknown>, missing: string[] }}
  */
 export function applyRoleFix(roles, fix, durations) {
   if (!fix) return { roles, missing: [] };
@@ -309,7 +309,7 @@ export async function localSpineMeta(root, found, animKeys = null) {
  * channel go: that mode's attack plays them when it is cast, not the skill as it starts and ends (悲叹的仆役's 怨火缠身). `wait`:
  * the mode a fallen rally point waits in (render/units.js waitForms). `downMode` and the `down` clips of its attack and skill:
  * what it plays when it faces down (docs/rules/render.md 「소환물의 뒷모습·아랫모습」).
- * @param {any} anims @param {ReturnType<typeof tokenKeyRoles>} tk
+ * @param {Record<string, unknown>} anims @param {ReturnType<typeof tokenKeyRoles>} tk
  */
 function overlayTokenRoles(anims, tk) {
   if (tk) anims.die = tk.base.die;   // (every summon's; '': no clip — docs/rules/render.md 「소환물의 쓰러짐」)
@@ -349,8 +349,8 @@ export async function loadLocalSpines(path) {
 export const loadLocalEnemySpines = loadLocalSpines;
 
 /**
- * @typedef {{ skel: string, atlas: string, textures: string[], pma: boolean, anims: any,
- *   animations: Record<string, number>, events: string[], hits: Record<string, number[]>, bounds: any }} SpineEntry
+ * @typedef {{ skel: string, atlas: string, textures: string[], pma: boolean, anims: Record<string, unknown>,
+ *   animations: Record<string, number>, events: string[], hits: Record<string, number[]>, bounds: Record<string, number> }} SpineEntry
  */
 
 /** premultipliedPage: the largest share of the transparent texels that may carry colour, and of the soft-edge ones
@@ -397,8 +397,8 @@ export function namesAll(o, out = []) {
  * replaces the owner's default one — 15 skins key their clips otherwise (docs/rules/render.md 「스킨 렌더 게이트」).
  * @param {string} key the model key: `op:<charId>:front|back`, `token:<id>`, `enemy:<id>` (a skin: its owner's)
  * @param {{ animations: string[], durations: Record<string, number>, hits?: Record<string, number[]> }} sk parseSkel output
- * @param {{ skillIndices?: number[], animKeys: ReturnType<typeof loadAnimKeys>, timing: any, charModes: any,
- *   skin?: { keys?: Record<string, string>, mix?: any[], speed?: Record<string, number> } | null, problems?: string[] }} o
+ * @param {{ skillIndices?: number[], animKeys: ReturnType<typeof loadAnimKeys>, timing: unknown, charModes: Record<string, { modes?: string[], skillEnd?: (number | null)[], [key: string]: unknown }>,
+ *   skin?: { keys?: Record<string, string>, mix?: unknown[], speed?: Record<string, number> } | null, problems?: string[] }} o
  */
 export function modelAnims(key, sk, { skillIndices, animKeys, timing, charModes, skin = null, problems = [] }) {
   key = String(key);
@@ -409,7 +409,7 @@ export function modelAnims(key, sk, { skillIndices, animKeys, timing, charModes,
   if (fixed.missing.length) problems.push(`${key}: role fix not applied (clip missing) for ${fixed.missing.join(', ')}`);
   const anims = fixed.roles;
   const withSkin = (rec) => (skin ? { ...rec, skin } : rec);
-  if (op && animKeys?.ops[op]) overlayKeyRoles(anims, keyRoles(withSkin(animKeys.ops[op]), sk.durations), op);
+  if (op && animKeys?.ops[op]) overlayKeyRoles(anims, keyRoles(withSkin(animKeys.ops[op]), sk.durations, charModes?.[op] ?? null), op);
   // a summon's modes (缪尔赛思's 流形: its Default mode rests in Idle_1, its copies draw the Melee / Range clip sets —
   // render/units.js tokenForm)
   const tk = tok && animKeys?.tokens[tok] ? tokenKeyRoles(withSkin(animKeys.tokens[tok]), sk.durations) : null;
@@ -424,7 +424,7 @@ export function modelAnims(key, sk, { skillIndices, animKeys, timing, charModes,
 
 /**
  * Run the whole Spine pipeline for every planned model.
- * @param {Map<string, any>} models plan.models
+ * @param {Map<string, Record<string, unknown>>} models plan.models
  * @param {object} o
  * @param {string} o.root absolute public/assets directory
  * @param {import('./downloader.mjs').Downloader} o.dl

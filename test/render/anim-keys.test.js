@@ -378,3 +378,34 @@ test('a closing channel (歌蕾蒂娅 S3 FinalAttack): its three clips in a row,
   assert.equal(keyRoles(op({ ...fa, chan: { ...fa.chan, wait: undefined } }), names).skills[0].endProj, undefined);
   assert.throws(() => keyRoles(op({ ...fa, fin: undefined }), names), /no projectile life.*스킬 끝 채널의 루프/);
 });
+
+test('the mode a skill ends in (`skillEnd`) orders its side modes: 司霆惊蛰 lands first and takes off as the skill ends', () => {
+  // docs/rules/render.md 「착지·이륙 모드의 차례」: char_modes.py skill_end_modes reads the SwitchMode of the skill's own buff on
+  // ON_BUFF_FINISH. Without it a `<mode>_TakeOff` is the opening (蒂比 / 安洁莉娜 / 云迹 take off for the skill); 司霆惊蛰 rests
+  // in the air and her skills end in their `_TakeOff`, so `_Landing` opens them
+  const atk = (key) => ({ 'Body/Attack': { key } });
+  const modes = [
+    { name: 'Default', pairs: {}, abilities: {} },
+    { name: 'S1_Landing', pairs: { Die: 'Die2' }, abilities: { 'Body/Attack/anime': { key: 'Skill_1_Begin', pre: 0.1333 }, 'Body/Attack/damage/s1_m': { key: '', pre: 0.3 } } },
+    { name: 'S1_TakeOff', pairs: { Die: 'Die2' }, abilities: atk('Skill_1_End') },
+    { name: 'S2_Landing', pairs: {}, abilities: atk('Skill_2_Begin') },
+    { name: 'S2', pairs: { Attack: 'Skill_2_Loop', Idle: 'Skill_2_Idle', Die: 'Die2' }, abilities: { 'Body/Attack': { key: 'Attack', end: 'Idle' } } },
+    { name: 'S2_TakeOff', pairs: { Die: 'Die2' }, abilities: atk('Skill_2_End') },
+  ];
+  const op = { modes, skills: [{ id: 's1', abilities: {} }, { id: 's2', abilities: {} }], skin: { keys: { Born: 'Start' }, mix: [] } };
+  const names = clips('Idle', 'Start', 'Die', 'Die2', 'Skill_1_Begin', 'Skill_1_End', 'Skill_2_Begin', 'Skill_2_Loop', 'Skill_2_Idle', 'Skill_2_End');
+  const info = { modes: modes.map((m) => m.name), skillEnd: [2, 5] };
+  const r = keyRoles(op, names, info);
+  assert.equal(r.skills[1].begin, 'Skill_2_Begin', 'S2 lands first');
+  assert.equal(r.skills[1].end, 'Skill_2_End', 'and takes off as it ends');
+  assert.equal(r.skills[1].loop, 'Skill_2_Loop');
+  // S1 has no mode of its own: the landing's strike opens it, the take-off closes it
+  assert.equal(r.skills[0].begin, 'Skill_1_Begin', 'the strike opens it as it casts');
+  assert.equal(r.skills[0].loop, 'Skill_1_Begin', 'and stays the mode\'s attack (the sim times S1 from it)');
+  assert.equal(r.skills[0].end, 'Skill_1_End');
+  assert.equal(r.skills[0].modeAttack, undefined, 'a clip that opens the skill, not an attack it waits for');
+  // without `skillEnd` the take-off opens the skill (the rule before it, for 蒂比's order)
+  const old = keyRoles(op, names);
+  assert.equal(old.skills[1].begin, 'Skill_2_End');
+  assert.equal(old.skills[1].end, 'Skill_2_Begin');
+});

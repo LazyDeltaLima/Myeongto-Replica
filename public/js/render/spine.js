@@ -405,6 +405,8 @@ export class SpineActor {
     this.baseClip = false;        // the latest swing plays the Default attack clip while a skill is on (units.js onSwing)
     this.skillClipOnce = false;    // skillBegin: the skill's own clip plays once (a clip with no Begin / own Idle)
     this.skillEndPending = false;  // … and the skill turned off inside it: play its End clip / base when it ends
+    /** @type {string | null} the clip queued after the skill's begin (_afterBegin); none: the begin's end rests */
+    this.beginNext = null;
     this.attackUntil = 0;
     this.clock = 0;
     this.current = '';
@@ -1335,6 +1337,7 @@ export class SpineActor {
         this.skillBeginUntil = this.clock + this.dur(begin) / v;
         // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop
         const next = this._afterBegin(sk);
+        this.beginNext = next;
         if (next) this._queue(next, true);
       } else if (!this.has(sk.idle) && this.has(sk.loop) && sk.via !== 'attack' && !sk.modeAttack && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly()) {
         // No Begin and no own Idle: the skill's clip IS its animation (德克萨斯 剑雨 — anims.skill {begin:null,
@@ -1555,12 +1558,13 @@ export class SpineActor {
   /**
    * The clip a skill's Begin (or 吟唱) hands over to: the skill's own idle when its attacks are its loop clip
    * (_skillIdle) or when it attacks with the plain attack clip (`via: 'attack'` with an idle of its own: 歌蕾蒂娅 S3's
-   * Skill_3_Chant), else its loop.
+   * Skill_3_Chant), else its loop — not a loop that is the begin clip itself (司霆惊蛰 S1: the landing mode's attack opens the
+   * skill as it casts; it plays again only on an attack, and the begin's end rests: the skillBegin window, `beginNext` null).
    * @param {SpineRole | null | undefined} sk
    */
   _afterBegin(sk) {
     const idle = this._skillIdle() || (sk?.via === 'attack' && this.has(sk.idle) ? this._dn(sk, sk.idle) : null);
-    return idle || (this.has(sk?.loop) ? this._dn(sk, sk.loop) : null);
+    return idle || (this.has(sk?.loop) && sk?.loop !== sk?.begin ? this._dn(sk, sk?.loop) : null);
   }
 
   /**
@@ -1639,6 +1643,7 @@ export class SpineActor {
       this._play(this.chantAfter, false, { mix: 0.08 });
       this.skillBeginUntil = this.clock + this.dur(this.chantAfter);
       const next = this._afterBegin(sk);
+      this.beginNext = next;
       if (next) this._queue(next, true);
     } else {
       this.mode = 'base';
@@ -1852,7 +1857,7 @@ export class SpineActor {
           // (pending only from setSkill's off path, which had a skill role)
           if (pending && this._skillEnd(/** @type {SpineRole} */ (sk))) {
             // the skill switched off inside its own clip: its End clip closes it now
-          } else if (once || pending || !this.has(sk?.loop)) {
+          } else if (once || pending || !this.has(sk?.loop) || !this.beginNext) {
             // the one-shot clip is over (or the skill has no loop clip at all): rest. A Begin clip with a queued next
             // clip (the loop, or the skill's own idle) needs no play here — it is already on the track
             this._play(this._baseName(), true);

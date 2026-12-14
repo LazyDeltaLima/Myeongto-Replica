@@ -535,3 +535,20 @@ test('facing up (the Back model): 送葬人 / 诗怀雅 attack on Attack_Up, 松
   p.setSkill(true);
   assert.equal(p.current, 'Skill_1_Up', '松果 S1 cast facing up');
 });
+
+test('司霆惊蛰 lands for a skill and takes off as it ends: S2 opens on Skill_2_Begin, closes on Skill_2_End; S1 strikes once', () => {
+  // docs/rules/render.md 「착지·이륙 모드의 차례」: her skills end in their `_TakeOff` mode (local-char-modes.json skillEnd)
+  const s2 = actor('char_1043_leizi2', 1);
+  s2.setSkill(true);
+  assert.equal(s2.current, 'Skill_2_Begin', 'the landing opens S2 (S2_Landing)');
+  run(s2, 0.6);
+  s2.setSkill(false);
+  assert.equal(s2.current, 'Skill_2_End', 'the take-off closes it (S2_TakeOff)');
+  const s1 = actor('char_1043_leizi2', 0);
+  s1.setSkill(true);
+  assert.equal(s1.current, 'Skill_1_Begin', 'S1_Landing\'s strike as the skill casts');
+  run(s1, 0.55);
+  assert.equal(s1.current, 'Idle', 'the strike is not looped after the begin: she rests till the skill ends');
+  s1.setSkill(false);
+  assert.equal(s1.current, 'Skill_1_End', 'S1_TakeOff\'s take-off');
+});

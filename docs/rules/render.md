@@ -755,6 +755,17 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     `downs()`(`units.js`: 배치 방향 `dir`, 지금 `face.dir4` — 휘두름 전에 돈 방향)로 바꾸고, `setSkill`이 시전 순간 `downMode` 조건을 보고 역할에 겹친다(다음 시전까지).
     클라 데이터가 그대로라 그대로 따른 것: 엑시아 더 뉴 커버넌트 S2 아래 모드의 끝은 스킨 믹스가 `Skill_Down_3_End`(`Skill_Down_2_End`는 안 틂), 클레멘티아 S3 아래
     모드의 끝은 `Skill_3_End`. 아무 키도 안 부르는 12개는 목록 `none`(스킨 키 표에 이름만 있거나 그마저 없음). 뒷모델(위를 볼 때)엔 아래 클립이 없어 그대로. [화면 미확인]
+- 착지·이륙 모드의 차례 (2026-12-14, 공식 클라에서 확인 — 레이즈 더 썬더브링어 `char_1043_leizi2` 선발): 스킬 모드 곁의 `<모드>_TakeOff`·`_Landing`·`_End`
+  모드는 한 번 공격해 스킬을 열거나 닫는 클립이다. 어느 쪽이 끝인지는 스킬 자기 버프가 끝날 때(ON_BUFF_FINISH) `SwitchMode`로 가는 모드
+  (`local-char-modes.json skillEnd`, `char_modes.py skill_end_modes`)가 정한다 — 티피·클라우드 트레일·안젤리나 더 멜로우 위시는 이륙해서 스킬을 쓰고
+  `_Landing`으로 끝나고(이륙이 시작), 레이즈는 공중에 있다가 스킬마다 내려앉아 싸우고 `_TakeOff`로 끝난다(`skillEnd` [2,5,8]: S2·S3는 시작 `Skill_N_Begin`
+  착지 0.5초·끝 `Skill_N_End` 이륙). 레이즈 S1은 제 모드가 없이 `S1_Landing`(공격 = 타격 `Skill_1_Begin`)·`S1_TakeOff`(`Skill_1_End`)뿐이라 착지의 공격이
+  시작 클립(모드 공격으로도 남음 — 시뮬이 S1 공격 시간을 그 클립으로 잼), 끝 모드의 공격이 끝 클립이다(스킬 0.5초 = 클립 길이). 시작과 같은 루프는
+  시작 뒤에 걸지 않는다(`spine.js _afterBegin`): 시작이 끝나면 쉬고, 끄기가 늦게 와도 타격을 다시 틀지 않는다.
+  구현: `fetch-assets`가 `keyRoles`에 그 오퍼레이터의 `local-char-modes.json` 항목을 넘기고(`spine.mjs modelAnims`), `anim-keys.mjs`가 `skillEnd`가
+  `<모드>_TakeOff`면 `_Landing`을 시작·`_TakeOff`를 끝으로, 짝만 있는 스킬은 위처럼 잡는다. `skillEnd`가 없으면 전과 같다(이륙이 시작).
+  재발 방지: `test/render/anim-keys.test.js`(「the mode a skill ends in」 — 옛 생성기로 되돌리면 실패), `test/render/skill-mode-clips.test.js`(실제 역할로
+  S1·S2 차례), `test/render/clip-coverage.test.js`(S1 `Skill_1_End`), `test/sim/attack-clip-view.test.js`(S1 공격 클립). [화면 미확인]
 - 도중 모드 전환 (2026-11-04, 관리자 제보 「Mon3tr S3는 모델이 바뀌는데 그대로」): Mon3tr S3는 【이동】 착지 때 `monstr_s_3[route]`가 모드 4 `S3_Reborn`
   (`_replaceAnimPairs` Born → `Skill_3_ReStart`, Idle → `Skill_3_Idle`, Die → `Skill_3_End`; 공격·`_combat` `Skill_3_Loop`)으로 바꾸고
   `ForceCharacterAnimatorFaceFront`로 앞모델을 쓴다(뒷모델엔 그 클립이 없음). 키 해석(`anim-keys.mjs`)은 `<모드>_Respawn…`만 이동 뒤 모드로 알아 S3 역할이
