@@ -767,7 +767,7 @@ COMP_READERS = {
 _MONO_BASE = {'m_GameObject', 'm_Script', 'm_Name', 'm_EditorHideFlags', 'm_EditorClassIdentifier'}
 # material keywords the player follows (2026-10-26): by the keyword itself, or by the toggle float the shader pairs with it
 # (in PLAYER_VALUES). Another keyword a material switches on is reported: its shader variant may draw otherwise
-KEYWORDS_READ = {'_WEIGHT_ON': None, '_HGCUSTOMVERTEXSTREAM_ON': '_HGCustomVertexStream', '_DISSOLVE_THREE': '_Dissolve'}
+KEYWORDS_READ = {'_WEIGHT_ON': None, '_HGCUSTOMVERTEXSTREAM_ON': None, '_DISSOLVE_THREE': '_Dissolve'}
 
 
 def _whole(v):
@@ -826,7 +826,7 @@ PLAYER_TEXTURES = {'_MainTex', '_AddTex', '_DissolveTex', '_DissolveTex_01', '_D
 PLAYER_VALUES = {'_Color', '_MainColor', '_TintColor', '_UVTween', '_AddFactor', '_Amount', '_Amount_01', '_Amount_02',
                  '_AnchorU', '_AnchorU_02', '_AnchorV', '_AnchorV_02', '_BorderWidth', '_BorderWidth_01', '_BorderWidth_02',
                  '_DissolveIntensity', '_DissolveUSpeed', '_DissolveVSpeed', '_DisturbInfluenceDissolveUV',
-                 '_DisturbInfluenceMainUV', '_DisturbUSpeed', '_DisturbVSpeed', '_DstBlend', '_HGCustomVertexStream',
+                 '_DisturbInfluenceMainUV', '_DisturbUSpeed', '_DisturbVSpeed', '_DstBlend',
                  '_IntensityU', '_IntensityU_02', '_IntensityV', '_IntensityV_02', '_MainColorACtrl', '_MainUSpeed',
                  '_MainVSpeed', '_Opacity', '_RimPower', '_ToggleUseDissolve', '_ToggleUseDisturb2', '_UseDissolveTex', '_ZTest',
                  '_CullMode', '_ZWrite', '_SrcBlend', '_BaselineZ',
