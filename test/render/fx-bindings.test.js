@@ -146,9 +146,6 @@ const UNPLAYED = {
   'zumama_e_4|zumama_equipment_range_01': 'unconditional',
   'bgsnow_s3[eff_up]|token_bgsnow_subbow_skill_03_buff_01_up': 'directional',          // 鸿雪 the typewriter's S3 copy
   'bgsnow_s3[eff_down]|token_bgsnow_subbow_skill_03_buff_01_down': 'directional',
-  // 止颂 (a 自选 pick, 2026-12-13): a state-held row not wired yet (the maintainer's to-do list) — S1's ready hint
-  // (lessng_a[s1_eff]: FilterByTargetSpRatio)
-  'lessng_s1[eff]|lessng_skill_01_hint': 'condOther',
 };
 
 const entries = () => [

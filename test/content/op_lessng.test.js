@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
-import { DUEL_KEY, OATH_KEY, PAIN_KEY, REBORN_KEY } from '../../server/sim/content/kits/ops/op-lessng.js';
+import { DUEL_KEY, OATH_KEY, PAIN_KEY, REBORN_KEY, S1_HINT_KEY } from '../../server/sim/content/kits/ops/op-lessng.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -153,6 +153,33 @@ test('S1 强力击·γ型 (AUTO, attack SP 3, data DEFAULT): the next attack at 
     approx(sk1.amount, u.s.atk * sk.bb.atk_scale * scale, `T${tier}: ${sk.bb.atk_scale * 100} %`);
     for (const c of hits.filter((x) => !x.dmg.isSkill)) approx(c.amount, u.s.atk * scale, `T${tier}: plain attacks`);
     done(h);
+  }
+});
+
+test('S1\'s ready hint (lessng_a[s1_eff], official client): from a 0.1 s check that finds his SP full to his next damage output — the S1 strike; never with S2 / S3', () => {
+  const { h, u } = blocked({ skill: 0 });
+  const hint = () => !!u.findBuff(S1_HINT_KEY);
+  const full = () => u.skill.sp >= u.skill.spCost - 1e-9;
+  assert.ok(!hint(), 'no hint before the SP is full');
+  for (let round = 0; round < 2; round++) {
+    assert.ok(h.runUntil(() => full() || hint(), 20), `round ${round}: the SP fills`);
+    assert.ok(full() && !hint(), `round ${round}: the hint waits for the 0.1 s check`);
+    const t0 = h.b.time;
+    assert.ok(h.runUntil(() => hint(), 0.2), `round ${round}: the check finds the SP full`);
+    assert.ok(h.b.time - t0 <= 0.1 + 1e-6, `round ${round}: within one trigger interval (${h.b.time - t0})`);
+    // kept through the cast (the SP spent) to the S1 strike's damage
+    const n = atkHits(h, u).length;
+    while (atkHits(h, u).length === n) { assert.ok(hint(), `round ${round}: held until his next damage`); h.step(); }
+    assert.ok(atkHits(h, u).at(-1).dmg.isSkill, `round ${round}: that damage is the S1 strike`);
+    assert.ok(!hint(), `round ${round}: the strike's damage output finishes it`);
+  }
+  done(h);
+  for (const skill of [1, 2]) {
+    const r = blocked({ skill });
+    if (skill === 2) noSp(r.h, r.u);
+    r.h.run(20);
+    assert.equal(r.u.findBuff(S1_HINT_KEY), null, `S${skill + 1}: no S1 hint`);
+    done(r.h);
   }
 });
 

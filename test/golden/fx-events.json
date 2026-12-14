@@ -8378,6 +8378,7 @@
    "char_4011_lessng spawn:born equipment_system_fearless_buff_x → self",
    "char_4011_lessng spawn:born equipment_system_fearless_buff_y → self",
    "char_4011_lessng status lessng_buff_01",
+   "char_4011_lessng status lessng_skill_01_hint",
    "enemy_1249_lysdb_2 spawn:castLoop enemy_lysdb_attack_start → self",
    "enemy_1329_cbshld spawn:cast enemy_cbshld_attack_start_01 → self",
    "enemy_1329_cbshld spawn:cast enemy_cbshld_attack_start_02 → self"
@@ -8398,6 +8399,7 @@
    "char_4011_lessng spawn:born equipment_system_fearless_buff_x → self",
    "char_4011_lessng spawn:born equipment_system_fearless_buff_y → self",
    "char_4011_lessng status lessng_buff_01",
+   "char_4011_lessng status lessng_skill_01_hint",
    "enemy_1249_lysdb_2 spawn:castLoop enemy_lysdb_attack_start → self"
   ],
   "diy-087": [

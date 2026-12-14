@@ -284,6 +284,9 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   // (2026-12-14, official client) 止颂 T2 痛楚砺刃: lessng_t2[add_atk] (LIMITED add_atk_duration, overrideEffectKey lessng_buff_01)
   // on him at each damage he takes — the sim's talent buff, refreshed as it is
   'talent:lessng:pain': keyed('lessng_t2[add_atk]', 'lessng', OWN),
+  // (2026-12-14, official client) 止颂 S1's ready hint: lessng_a[s1_eff] creates lessng_s1[eff] (INFINITY, lessng_skill_01_hint)
+  // while his SP ratio is 1 (FilterByTargetSpRatio) and his next damage output finishes it — the sim's status (op-lessng.js)
+  'skill:lessng:s1Hint': keyedAll('lessng_s1[eff]', 'lessng', OWN),
   // 休谟斯 再回收 (2026-10-24, 묶음 S6): humus_t_1[effect] holds humus_t_1[effect_holder] (humus_buff_03) while her barrier's
   // `dynamic` is above 0 — the sim's barrier buff, gone when spent
   'humus:recycle': keyedAll('humus_t_1[effect_holder]', 'humus', 0),

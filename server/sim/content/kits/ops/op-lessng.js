@@ -31,7 +31,8 @@
 // - T2 痛楚砺刃 "受到伤害后，攻击力+12%，持续15秒（不可叠加）" (full potential: +16 %; bb atk / add_atk_duration): every damage
 //   instance aimed at him (`hit`, so a dodged or shielded one too; never a 流失) sets ATK +atk for add_atk_duration s,
 //   refreshed, never stacked. DRE-X stage 3: +24 %.
-// - S1 强力击·γ型 (AUTO, attack SP 3; data DEFAULT): the next attack at atk_scale × ATK.
+// - S1 强力击·γ型 (AUTO, attack SP 3; data DEFAULT): the next attack at atk_scale × ATK. Its ready hint (lessng_a[s1_eff]):
+//   from a 0.1 s check that finds his SP full to his next damage output (S1_HINT_KEY, install below).
 // - S2 虔修对决 (PASSIVE, 部署后, 18 / 21 s): from every deployment for the skill's duration: 苦痛专注 ×talent_scale, ATK +atk and
 //   every attack strikes twice (2连击: the S2 mode's attack is a MultiMeleeAttack, `_additionalTimes` 1 with
 //   `_waitAttackEventForAllAttacks` on — the second strike at the Skill_2_Loop clip's second OnAttack frame, SECOND_STRIKE
@@ -66,6 +67,10 @@ export const DUEL_KEY = 'skill:lessng:duel';
 export const OATH_KEY = 'skill:lessng:oath';
 export const PAIN_KEY = 'talent:lessng:pain';
 export const REBORN_KEY = 'trait:lessng:reborn';
+/** S1's ready hint lessng_s1[eff] (render/fxstatus.js KEY_FX: lessng_skill_01_hint). */
+export const S1_HINT_KEY = 'skill:lessng:s1Hint';
+/** lessng_a[s1_eff]'s trigger interval (charpack CommonAbilities/s1_effect `triggerInterval`). */
+const S1_HINT_TICK = 0.1;
 /** S2's second strike after the first: the OnAttack frames of his Skill_2_Loop clip (char_4011_lessng.skel: 0.300 / 0.567 s). */
 const SECOND_STRIKE = 0.267;
 
@@ -149,6 +154,20 @@ export default {
         } },
       ],
       install(battle, unit) {
+        // S1's ready hint (official client): his common ability s1_effect holds lessng_a[s1_eff] (a 0.1 s trigger, blackboard
+        // sp_ratio 1), which ends itself unless his skill is S1 (CheckSkillIndex 0) and, each trigger his SP ratio is 1
+        // (FilterByTargetSpRatio: the holder's clamp01(sp / maxSp) EQUALS the blackboard's sp_ratio), creates lessng_s1[eff]
+        // (INFINITY, lessng_skill_01_hint); his next damage output (ON_OUTPUT_DAMAGE) finishes it — the S1 strike once cast
+        if (unit.skill?.id === S1) {
+          battle.every(S1_HINT_TICK, () => {
+            const sk = unit.skill;
+            if (!unit.alive || !unit.deployed || !sk || !(sk.spCost > 0) || sk.sp < sk.spCost - 1e-9 || unit.findBuff(S1_HINT_KEY)) return;
+            battle.addBuff(unit, { key: S1_HINT_KEY, visible: true });
+          }, { owner: unit });
+          battle.on('damaged', (c) => {
+            if (c.source === unit && c.type !== 'element' && unit.findBuff(S1_HINT_KEY)) battle.removeBuff(unit, S1_HINT_KEY);
+          }, { owner: unit });
+        }
         // DRE-Y stage 3: 攻击自身阻挡的敌人时，无视目标12%的防御力 (every damage of his to an enemy he blocks)
         const pen = num(hb.def_penetrate);
         if (pen > 0) {

@@ -3802,7 +3802,7 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[60,18,42,48749,310447],"enemy_1251_lysyta":[63,24,39,12471,157660],"enemy_1329_cbshld":[30,0,30,33466,11575]},
       "hooks": [1,176,6385,706,706,765,740,0,62,173,35,43,0,6293,0,62,153,111,1,67,0,0,0],
-      "events": {"atk":706,"deploy":23,"die":62,"dmg":740,"engage":12,"face":4,"fx":30,"leak":111,"skill":70,"spawn":165,"status":82,"swing":737,"voidHit":25},
+      "events": {"atk":706,"deploy":23,"die":62,"dmg":740,"engage":12,"face":4,"fx":30,"leak":111,"skill":70,"spawn":165,"status":140,"swing":737,"voidHit":25},
       "fx": {"revive":5,"shieldBreak":25},
       "snaps": "38cc4e1a aaa7c31e e78fb72c 98e97f26 353c48a8 3ba5a346 3dccfbbe d2417ed6 0cbbb329 9239e880 919b951c 0839ee6d 5a787469 b1b6ddea 0a7a1292 f6908e3c 7dd1ad60 afcea4dd 18a28d52 3b36beb7 1f68dc21 f519523c"
     },
@@ -3843,7 +3843,7 @@
       ],
       "enemies": {"enemy_1249_lysdb_2":[60,4,56,37316,165879],"enemy_1251_lysyta":[51,7,44,11636,71317],"enemy_1254_lypa_2":[54,0,54,44860,59310]},
       "hooks": [1,191,6689,384,384,423,403,0,34,188,19,28,0,7200,0,34,165,154,1,38,0,0,0],
-      "events": {"atk":384,"deploy":24,"die":34,"dmg":403,"engage":12,"face":16,"fx":24,"leak":154,"skill":38,"spawn":179,"status":84,"swing":400,"voidHit":20},
+      "events": {"atk":384,"deploy":24,"die":34,"dmg":403,"engage":12,"face":16,"fx":24,"leak":154,"skill":38,"spawn":179,"status":116,"swing":400,"voidHit":20},
       "fx": {"revive":4,"shieldBreak":20},
       "snaps": "04716c6c 7fdc7c3f 9dc426cf a05e3323 56353b3d d05fc295 0c0404f9 9d48ff06 baeb7a30 000576af 3581bf20 8451c090 7e1738ce ade6cf39 0fde6bdc fb0f89e7 89c80173 59c8334a d2691f94 8ea64b5b 52734668 03510e67 aafce14c"
     },
