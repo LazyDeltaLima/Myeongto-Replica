@@ -166,6 +166,15 @@ export default {
     const s1 = skillRec(chess, S1), s3 = skillRec(chess, S3);
     const skillUp = num(t0['atk_scale[skill_up]'], 1);
     const s2Grid = [[0, 0]];          // this unit's S2 range, rebuilt at every cast
+    // the range tiles S2's edge line shows (the `rangeKeys` array last sent and its keys) — null while it is not shown
+    /** @type {{ keys: ReadonlyArray<number>, set: Set<number> } | null} */
+    let edge = null;
+    /** The cells of S2's edge line now, remembered as shown. @param {Unit} unit */
+    const edgeOut = (unit) => {
+      const keys = unit.rangeKeys ?? [];
+      edge = { keys, set: new Set(keys) };
+      return keys.map((k) => [k % COLS, Math.floor(k / COLS)]);
+    };
 
     /** A lightning cast on tile `key` (T1's strikes, `accuse` = T2's): S2's stack at once, the strike 0.15 s later. */
     const cast = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {number} */ key, /** @type {boolean} */ accuse) => {
@@ -235,14 +244,16 @@ export default {
             for (const p of g) s2Grid.push(p);
             battle.refreshRange(unit);
             // S2 mode's attack shows its range's outline (`_edgeLineRendererEffectKey` leizi2_skill_02_range_line) while it is
-            // attached: from the landing's end until the skill ends (S2_Landing's attack has none) — 'field' { id, cells }
+            // attached: from the landing's end until the skill ends (S2_Landing's attack has none) — 'field' { id, cells };
+            // its RangeLineEffectHandler draws it again at every change of her attack range (install: syncEdge)
+            edge = null;
             const seq = unit.deploySeq, act = skill.activations;
             battle.after(LANDING[S2], () => {
               if (!up(unit) || unit.deploySeq !== seq || skill.activations !== act || !skill.active) return;
-              battle.fx('field', { x: unit.x, y: unit.y, id: unit.id, cells: (unit.rangeKeys ?? []).map((k) => [k % COLS, Math.floor(k / COLS)]) });
+              battle.fx('field', { x: unit.x, y: unit.y, id: unit.id, cells: edgeOut(unit) });
             }, { owner: unit });
           },
-          onEnd({ battle, unit }) { battle.removeBuff(unit, S2_ATK_KEY); },
+          onEnd({ battle, unit }) { edge = null; battle.removeBuff(unit, S2_ATK_KEY); },
         },
         [S3]: {
           kind: 'duration',
@@ -364,6 +375,18 @@ export default {
           battle.every(0.1, marks, { owner: unit });
           // (leizi2_s_1[ready] triggers the controller at the skill's start)
           battle.on('skillStart', (c) => { if (c.unit === unit) marks(); }, { owner: unit });
+        }
+        if (id === S2) {
+          // S2's edge line follows every change of her attack range while it shows (the client's RangeLineEffectHandler
+          // redraws on OnCharacterAttackRangeUpdate — 予愿安洁莉娜 S3's, kits op-aglna2.js syncEdge): a range buff coming or
+          // going sends 'field' { id, cells }. A reference check first: the engine replaces the array on every rebuild
+          battle.on('tick', () => {
+            const keys = unit.rangeKeys ?? [];
+            if (!edge || edge.keys === keys || !up(unit) || !unit.skill?.active || unit.skill.id !== S2) return;
+            const was = edge.set;
+            if (keys.length === was.size && keys.every((k) => was.has(k))) { edge.keys = keys; return; }
+            battle.fx('field', { x: unit.x, y: unit.y, id: unit.id, cells: edgeOut(unit) });
+          }, { owner: unit });
         }
         if (id !== S3) return;
         // S3: the currents

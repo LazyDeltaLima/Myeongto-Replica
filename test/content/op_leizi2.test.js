@@ -308,6 +308,29 @@ test('S1 effects: the charge marks follow her ready charges skill or not (a stat
   done(h);
 });
 
+test('S2 edge line: drawn as the landing ends and again at every change of her range while S2 runs (RangeLineEffectHandler, docs/rules/fx.md 「선발 레이즈 더 썬더브링어·레싱·좌락」)', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 1, row: 9, col: 3 });
+  const edges = () => h.eventsOf('fx').filter((e) => e[1] === 'field' && e[4]?.id === u.id).map((e) => e[4].cells.length);
+  u.skill.gainSp(999);
+  h.spawn('enemy_dummy', { pos: [9, 4] });
+  assert.ok(h.runUntil(() => u.skill.active, 2), 'cast');
+  h.run(0.6);
+  const n0 = u.rangeKeys.length;
+  assert.deepEqual(edges(), [n0], 'the landing\'s end draws her range');
+  h.b.addBuff(u, { key: 'test:range', mods: { rangeExtend: 1 }, duration: 2 });
+  h.run(0.2);
+  assert.ok(u.rangeKeys.length > n0, 'the buff grows her range');
+  const n1 = u.rangeKeys.length;
+  assert.deepEqual(edges(), [n0, n1], 'drawn again with the grown range');
+  h.run(2);
+  assert.deepEqual(edges(), [n0, n1, n0], 'and again as the buff ends');
+  assert.ok(h.runUntil(() => !u.skill.active, 40));
+  h.b.addBuff(u, { key: 'test:range2', mods: { rangeExtend: 1 }, duration: 1 });
+  h.run(1.5);
+  assert.equal(edges().length, 3, 'no line after the skill');
+  done(h);
+});
+
 test('S2 正霆摄威 (MANUAL, data SEARCH): range = the low tiles 3 four-way steps from hers (high ground and the field\'s edge stop it), 3 targets with air units for 110 % / 125 % ATK × 1.11, +10 % ATK per lightning cast up to 25, all gone after 36 s', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2);
