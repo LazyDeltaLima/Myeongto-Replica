@@ -190,21 +190,29 @@ class Abilities(dict):
 
 def duo_fields(d, tree, where):
     """`duo` of a DuoRangedAttack (`_duoProjectileKey` set) among the MonoBehaviours `tree`: {n: its selector's target count
-    (`_maxNum` with `_limitTargetNum`, 0 = no limit), last?: 1}, {} for any other ability. Its spell casts on each target, the
-    odd-numbered ones with its second projectile (`_duoProjectileKey` from `_duoMountPointType`: DuoRangedAttack.
+    (`_maxNum` with `_limitTargetNum`, 0 = no limit), last?: 1, mount: the model point its second projectile leaves from},
+    {} for any other ability. Its spell casts on each target, the odd-numbered ones with its second projectile
+    (`_duoProjectileKey` from `_duoMountPointType`, Entity.MountPointType as enemy_projectiles.py names it: DuoRangedAttack.
     CreateProjectile on `m_targetCount` odd), and with `_lastTargetDuoAttack` a spell that found one target casts on it once
     more, with that second projectile (DuoRangedAttack.DoCastOnTargets: two shots at once, server/sim/ai.js enemyStrike).
-    Stops on what the sim does not read: `_multiProjectilePerTarget` (more shots per target), a selector it cannot find."""
+    Stops on what the sim does not read: `_multiProjectilePerTarget` (more shots per target), a second projectile other than
+    the first (the sim flies the first's record), a selector it cannot find."""
     if not (isinstance(d.get('_duoProjectileKey'), str) and d['_duoProjectileKey']):
         return {}
+    from enemy_projectiles import MOUNTS, enum   # (enemy_projectiles imports this module)
     if (d.get('_multiProjectilePerTarget') or 0) > 0:
         sys.exit(f'{where}: a DuoRangedAttack with _multiProjectilePerTarget {d["_multiProjectilePerTarget"]}: not read (ai.js enemyStrike)')
+    if d['_duoProjectileKey'] != d.get('_projectileKey'):
+        sys.exit(f'{where}: a DuoRangedAttack whose second projectile {d["_duoProjectileKey"]} is not its first {d.get("_projectileKey")}: '
+                 'not read (ai.js enemyStrike flies the first one\'s record)')
     sel = (d.get('_selector') or {}).get('m_PathID')
     sd = next((x for _, x, pid in tree if sel and pid == sel), None)
     if sd is None or '_maxNum' not in sd:
         sys.exit(f'{where}: a DuoRangedAttack whose selector is not found (_selector {sel}): its target count is unknown')
     n = int(sd['_maxNum']) if sd.get('_limitTargetNum') == 1 else 0
-    return {'duo': {'n': n, **({'last': 1} if d.get('_lastTargetDuoAttack') else {})}}
+    if not isinstance(d.get('_duoMountPointType'), int):
+        sys.exit(f'{where}: a DuoRangedAttack without _duoMountPointType: where its second projectile leaves is unknown')
+    return {'duo': {'n': n, **({'last': 1} if d.get('_lastTargetDuoAttack') else {}), 'mount': enum(MOUNTS, d['_duoMountPointType'])}}
 
 
 def under(tree, base, links=False, duo=False):

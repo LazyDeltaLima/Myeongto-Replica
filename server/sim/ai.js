@@ -2349,8 +2349,8 @@ function enemyStrike(b, e, radius, reach, own) {
   // a DuoRangedAttack with `_lastTargetDuoAttack` (duoOf `last`: “自在”'s second form, 普通攻击进行两次): a spell that found
   // one target casts on it once more at once — its second shot (DuoRangedAttack.DoCastOnTargets, 공식 클라에서 확인)
   const duoLast = !deferred && duoOf(e)?.last === 1;
-  /** @param {Unit} t @param {boolean} shotNow */
-  const castOn = (t, shotNow) => {
+  /** @param {Unit} t @param {boolean} shotNow @param {boolean} [second] a DuoRangedAttack's second shot (enemyShotEnds) */
+  const castOn = (t, shotNow, second = false) => {
     b._ev(['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none']);
     if (deferred) return;
     // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
@@ -2361,16 +2361,18 @@ function enemyStrike(b, e, radius, reach, own) {
     };
     if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
       const shot = enemyShot(e);
-      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
+      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyShotEnds(e, t, second), onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
     } else if (enemyShot(e)?.turns && radius > 0) {
       // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
       b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
     } else hit(t);
   };
   /** @param {Unit[]} list @param {boolean} shotNow */
+  // (a DuoRangedAttack's odd-numbered cast of a spell — its 2nd target, `last`'s second shot — is its second projectile,
+  // from `_duoMountPointType`: DuoRangedAttack.CreateProjectile, 공식 클라에서 확인)
   const spell = (list, shotNow) => {
-    for (const t of list) castOn(t, shotNow);
-    if (duoLast && list.length === 1 && strikable(list[0])) castOn(list[0], shotNow);
+    list.forEach((t, i) => castOn(t, shotNow, i % 2 === 1));
+    if (duoLast && list.length === 1 && strikable(list[0])) castOn(list[0], shotNow, true);
   };
   spell(targets, rangedShot);
   // (OnOutputAttackOrHeal — the SP an attack fills, the attack's own effects — comes with the first spell only)
@@ -2385,6 +2387,20 @@ function enemyStrike(b, e, radius, reach, own) {
     if (palsyInterrupt(b, e)) return;
     spell(list, rangedShotAt(e, radius, list[0]));
   }, () => enemyTargets(e, attackTargets(b, e, radius, reach, own)));
+}
+
+/**
+ * The ends of enemy `e`'s normal-attack shot at `t` (shared/shotFlight.js shotEnds; docs/rules/sim.md 「투사체의 출발·도착 점」):
+ * its model point at the strike of the ability it swings (multiRecordOf's `from`, tools/build-data.mjs enemyShotFroms — a
+ * DuoRangedAttack's `second` shot its `duo.from`) turned toward `t` (an enemy model has one skeleton: its Front points), and
+ * `t`'s hit point — or null without the point (unit to unit, as before).
+ * @param {Unit} e @param {Unit} t @param {boolean} second
+ */
+function enemyShotEnds(e, t, second) {
+  const r = multiRecordOf(e);
+  const from = second && r?.duo ? r.duo.from : r?.from;
+  if (!from) return null;
+  return shotEnds({ from }, { x: e.x, y: e.y }, { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null });
 }
 
 /**
@@ -2422,7 +2438,7 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
   }
 }
 
-/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number, duo?: { n: number, last?: number } }} MultiRec */
+/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number, duo?: { n: number, last?: number, from?: import('../../shared/shotFlight.js').ModelPoint }, from?: import('../../shared/shotFlight.js').ModelPoint }} MultiRec */
 
 /**
  * The DuoRangedAttack fields of the ability enemy `e` swings with (multiRecordOf; data/enemies.json `attackAnim…duo`,

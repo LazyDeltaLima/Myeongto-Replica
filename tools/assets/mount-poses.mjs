@@ -24,7 +24,10 @@
 // (tools/assets/local-enemy-bindings.json `points.hit.*.bone`: 守墓石像, “斩胄之剑”, “破胄之锤”) the client reads the bone
 // live; the data takes where it stands in the first frame of each attack mode's attack clip (the stance between swings),
 // written under the enemy's prefab key as `"<clip>@0": { hit: { F: [x, y] } }` (an enemy model has one skeleton) and read
-// by build-data's enemyHitAt. It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
+// by build-data's enemyHitAt. An enemy's own flying shots (data/enemies.json `proj` / `projModes`, a DuoRangedAttack's second
+// one `attackAnim…duo.mount`) leave their point at the strike of each attack clip as an operator's do: written under its
+// prefab key as `"<clip>@<clip seconds>": { muzzle | sp<N>: { F: [x, y] } }` (enemyShotPoses) and read by build-data's
+// enemyShotFroms. It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
 // build-data → this → build-data. Any shooter it cannot pose (no point record, no such bone or clip, no skeleton on disk)
 // stops it with the list.
 //
@@ -104,6 +107,46 @@ export function shotPoses(spine, shot, attackAnim, where = spine) {
   return out;
 }
 
+/**
+ * The shot of an enemy's attack mode `mode` (data/enemies.json `projModes` by the prefab mode's name, else `proj` — build-data
+ * enemyProjectiles), or null.
+ */
+function enemyModeShot(proj, projModes, mode) {
+  if (mode != null && projModes && typeof projModes === 'object') {
+    const k = Object.keys(projModes).find((x) => x.toLowerCase() === String(mode).toLowerCase());
+    if (k && projModes[k]) return projModes[k];
+  }
+  return proj ?? null;
+}
+
+/**
+ * Every pose an enemy's flying normal-attack shots need: [{ rec, point, clip, t, key, where }] — each attack record of
+ * data/enemies.json `attackAnim` (its first mode's, its `combat`, each later mode's and its `combat`) whose mode's shot
+ * (enemyModeShot) flies from a model point, posed in that record's clip at its strike (shotClipAt: the OnAttack frame, the
+ * clip's end without one, `_preDelay` when the ability does not wait); a DuoRangedAttack's record (`duo.mount`, attack_timing.py
+ * duo_fields) adds its second projectile's point in the same clip and time, `rec` then the record's `duo`. build-data
+ * enemyShotFroms writes each one's `from`; the sim reads it through the record it swings (server/sim/ai.js enemyShotEnds).
+ * `attackAnim` / `proj` / `projModes` as data/enemies.json has them.
+ */
+export function enemyShotPoses(attackAnim, proj, projModes, where = '') {
+  const out = [];
+  if (!attackAnim || typeof attackAnim !== 'object') return out;
+  const mode0 = attackAnim.mode0 ?? null;
+  const recs = [[attackAnim, mode0, 'attack'], [attackAnim.combat, mode0, 'combat']];
+  for (const [m, r] of Object.entries(attackAnim.modes || {})) recs.push([r, m, `mode ${m}`], [r?.combat, m, `mode ${m} combat`]);
+  for (const [r, m, label] of recs) {
+    if (!r || typeof r !== 'object' || r.empty === 1) continue;
+    const s = enemyModeShot(proj, projModes, m);
+    if (!fliesFromPoint(s)) continue;
+    const at = shotClipAt(r);
+    const pose = (rec, mount, what) => out.push({ rec, point: mountKey(mount), clip: at?.clip ?? null, t: at?.t ?? null,
+      key: at ? poseKey(at.clip, at.t) : null, where: `${where} ${what} (${mount})` });
+    pose(r, s.mount, label);
+    if (r.duo && typeof r.duo === 'object' && r.duo.mount && r.duo.mount !== 'GROUND') pose(r.duo, r.duo.mount, `${label} duo`);
+  }
+  return out;
+}
+
 function units() {
   const files = ['data/chess.json', 'data/backups.json'];
   const seasons = join(ROOT, 'data/seasons');
@@ -119,7 +162,7 @@ function units() {
   return out;
 }
 
-/** The enemies of data/ (each season's too) as { spine: its attackAnim } — one row per prefab key. */
+/** The enemies of data/ (each season's too) as { spine: its attackAnim and shots } — one row per prefab key. */
 function enemies() {
   const files = ['data/enemies.json'];
   const seasons = join(ROOT, 'data/seasons');
@@ -130,7 +173,7 @@ function enemies() {
     if (!existsSync(abs)) continue;
     for (const [key, e] of Object.entries(JSON.parse(readFileSync(abs, 'utf8')))) {
       const spine = e?.spine ?? key;
-      if (!out.has(spine)) out.set(spine, { anim: e?.attackAnim ?? null, where: `${rel} ${key}` });
+      if (!out.has(spine)) out.set(spine, { anim: e?.attackAnim ?? null, proj: e?.proj ?? null, projModes: e?.projModes ?? null, where: `${rel} ${key}` });
     }
   }
   return out;
@@ -183,29 +226,56 @@ function main() {
   };
   const round2 = (x) => Math.round(x * 100) / 100 || 0;
   const out = {};
-  // enemies whose hit point follows a bone: that bone in the first frame of each attack clip
+  // enemies whose hit point follows a bone: that bone in the first frame of each attack clip; enemies whose normal attack
+  // shoots: the shot's point in each attack clip at its strike (enemyShotPoses). An enemy model has one skeleton: F only.
   const enemyPoints = JSON.parse(readFileSync(join(ROOT, ENEMY_POINTS_FILE), 'utf8'));
-  for (const [spine, { anim, where }] of [...enemies()].sort(([a], [b]) => a.localeCompare(b))) {
-    const h = enemyPoints[spine]?.points?.hit;
+  const localAssets = existsSync(join(ROOT, 'data/local-assets.json')) ? JSON.parse(readFileSync(join(ROOT, 'data/local-assets.json'), 'utf8')) : null;
+  for (const [spine, { anim, proj, projModes, where }] of [...enemies()].sort(([a], [b]) => a.localeCompare(b))) {
+    const pts = enemyPoints[spine]?.points;
+    const h = pts?.hit;
     const p = h?.F ?? h?.B;
-    if (!p?.bone) continue;
-    const clips = enemyHitClips(anim);
-    if (!clips.length) { problems.push(`${where}: its hit point follows bone ${p.bone} and it has no attack clip to pose`); continue; }
+    const clips = p?.bone ? enemyHitClips(anim) : [];
+    if (p?.bone && !clips.length) { problems.push(`${where}: its hit point follows bone ${p.bone} and it has no attack clip to pose`); continue; }
+    const shots = enemyShotPoses(anim, proj, projModes, where);
+    if (!clips.length && !shots.length) continue;
     const e = assets.enemies?.[spine];
-    const m = skeletonOf((e?.spineLocal ?? e?.spine)?.skel);
+    // (the client's model when the build has it — data/local-assets.json lists the files of its `spineLocal` group, as the
+    // view loads it: public/js/assets.js localSpineEntry —, else the public one)
+    const loc = e?.spineLocal ? localAssets?.groups?.[e.spineLocal.group]?.[e.spineLocal.skel]?.path : null;
+    const m = skeletonOf(loc ?? e?.spine?.skel);
     if (!m) { problems.push(`${spine}: no skeleton ${m === undefined ? 'on disk (npm run assets)' : 'in data/assets.json'}`); continue; }
+    /** The spot of `pt` (a point record { bone?, at }) in `clip` at `t`, or null (a problem listed). */
+    const spot = (pt, clip, t, what) => {
+      if (!pt?.bone) {
+        if (Array.isArray(pt?.at)) return [round2(pt.at[0]), round2(pt.at[1])];   // a point that follows no bone sits where the prefab put it
+        problems.push(`${spine}: no ${what} point in ${ENEMY_POINTS_FILE} (tools/local-extract/enemy_bindings.py)`);
+        return null;
+      }
+      const a = m.data.findAnimation(clip);
+      if (!a) { problems.push(`${spine}: its skeleton has no clip ${clip}`); return null; }
+      m.sk.setToSetupPose();
+      a.apply(m.sk, 0, t, false, null, 1, MixBlend.setup, MixDirection.mixIn);
+      m.sk.updateWorldTransform();
+      const b = m.sk.findBone(pt.bone);
+      if (!b) { problems.push(`${spine}: no bone ${pt.bone} for its ${what} point`); return null; }
+      return [round2(b.worldX), round2(yDown ? -b.worldY : b.worldY)];
+    };
     const rows = {};
     for (const clip of clips) {
-      const a = m.data.findAnimation(clip);
-      if (!a) { problems.push(`${spine}: its skeleton has no clip ${clip}`); continue; }
-      m.sk.setToSetupPose();
-      a.apply(m.sk, 0, 0, false, null, 1, MixBlend.setup, MixDirection.mixIn);
-      m.sk.updateWorldTransform();
-      const b = m.sk.findBone(p.bone);
-      if (!b) { problems.push(`${spine}: no bone ${p.bone} for its hit point`); continue; }
-      rows[poseKey(clip, 0)] = { hit: { F: [round2(b.worldX), round2(yDown ? -b.worldY : b.worldY)] } };
+      const at = spot(p, clip, 0, 'hit');
+      if (at) rows[poseKey(clip, 0)] = { hit: { F: at } };
     }
-    out[spine] = rows;
+    for (const s of shots) {
+      if (!s.point) { problems.push(`${s.where}: a mount that is not a model point`); continue; }
+      if (!s.key) { problems.push(`${s.where}: no attack clip to pose`); continue; }
+      const pt = pts?.[s.point];
+      // (a prefab without that point — 假想敌：茧 `enemy_9035_acspider`: no Muzzle — is left unposed: the client's `Entity.muzzleMountPoint` logs an
+      // error and gives none, and build-data enemyShotFroms gives the shot no `from` — unit to unit)
+      if (pts && !pt) continue;
+      const at = spot(pt?.F ?? pt?.B, s.clip, s.t, s.point);
+      if (at) rows[s.key] = { ...rows[s.key], [s.point]: { F: at } };
+    }
+    out[spine] = Object.fromEntries(Object.entries(rows).sort(([a], [b]) => a.localeCompare(b)));
   }
   for (const spine of [...need.keys()].sort()) {
     const sp = assets.chars?.[spine]?.spine;
@@ -253,7 +323,8 @@ function main() {
   const head = {
     $comment: 'Where each operator\'s flying shot leaves its default model: the mount point\'s bone posed in the attack clip at '
       + 'the strike, skeleton units (y up, the Front model facing right; B = the Back model); and where an enemy\'s hit point '
-      + 'that follows a bone stands in the first frame of each attack clip (enemy prefab keys, `hit`). Written by tools/assets/'
+      + 'that follows a bone stands in the first frame of each attack clip (enemy prefab keys, `hit`), and where an enemy\'s '
+      + 'normal-attack shot leaves its model at the strike of each attack clip (`muzzle` | `sp<N>`). Written by tools/assets/'
       + 'mount-poses.mjs from the public battle Spine models, tools/assets/local-char-points.json and local-enemy-bindings.json; '
       + 'read by tools/build-data.mjs.',
   };

@@ -103,6 +103,27 @@ export function recFlightOf(ctx, p, src, tgt, mode = null) {
 }
 
 /**
+ * 2026-12-14: how far an enemy's normal-attack shot flies, as the sim's ai.js enemyShotEnds — from its model point at the strike
+ * of the ability it swings (data/enemies.json `attackAnim` of prefab mode `emode`, its `combat` one when `combat`: the record's
+ * `from`, a DuoRangedAttack's `second` shot its `duo.from`; tools/build-data.mjs enemyShotFroms) to the hit point of `tgt`
+ * (its record by `ctx`, in attack mode `tmode`) — or null without the point (unit to unit).
+ * @typedef {{ from?: unknown, combat?: ERec | null, duo?: { from?: unknown } | null }} ERec an enemy attack record (its `from`)
+ * @param {DefCtx} ctx @param {{ attackAnim?: ERec & { modes?: Record<string, ERec | null> | null } } | null | undefined} def the
+ *   shooter's data/enemies.json record
+ * @param {ShotView} src @param {ShotView} tgt
+ * @param {string | null} emode @param {boolean} combat @param {boolean} second @param {string | null} [tmode]
+ */
+export function enemyFlightOf(ctx, def, src, tgt, emode, combat, second, tmode = null) {
+  const a = def?.attackAnim;
+  if (!a || typeof a !== 'object') return null;
+  /** @type {ERec | null | undefined} */
+  let r = emode != null && a.modes && typeof a.modes === 'object' && emode in a.modes ? a.modes[emode] : a;
+  if (combat && r?.combat) r = r.combat;
+  const from = second && r?.duo ? r.duo.from : r?.from;
+  return from ? recFlightOf(ctx, { from }, { x: src.x, y: src.y, info: null }, tgt, tmode) : null;
+}
+
+/**
  * 2026-12-14 (official client — AdvancedMovement.Comeback / ParacurveMovement.Comeback: back to the thrower's hitMountPoint): how
  * far a 回环射手's boomerang flies back — from the hit point of `tgt` it reached (its spot when the data has no muzzle: the throw
  * flew unit to unit) to thrower `src`'s own hit point, as the sim's ai.js throwBoomerang.

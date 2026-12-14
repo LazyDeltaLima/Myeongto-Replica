@@ -58,9 +58,10 @@ test('fxgame: enemy events take their own branch (swing / atk / dmg attacker / s
   assert.match(SRC, /if \((?:\/\*\* @type \{Rec\} \*\/ \()?e\[1\]\)?\?\.side === 'enemy' && (?:\/\*\* @type \{Rec\} \*\/ \()?e\[1\]\)?\.id != null\) eborn\.set\((?:\/\*\* @type \{Rec\} \*\/ \()?e\[1\]\)?\.id, clockS\);/);
   assert.match(SRC, /if \(v\?\.info\?\.side === 'enemy' && e\[2\] !== 'forcedExit'\) edeathFx\(v\);/);
   assert.match(SRC, /case 'leak': stopOwned\(e\[1\]\); return;/);
-  // the shot leaves its _mountPointType point; its flight takes the official speed
+  // the shot leaves its _mountPointType point; its flight takes the official speed over the sim's distance (2026-12-14:
+  // its model point → the target's hit point, eflightOf)
   assert.match(SRC, /const from = eshotFrom\(src, pr\.mount\);/);
-  assert.match(SRC, /dur: Math\.max\(0\.04, dist \/ \(erec\(src\) \? projSpeed\((?:\/\*\* @type \{string\} \*\/ \()?e\[3\]\)?\) : eshotSpeed\(src\)\)\)/);
+  assert.match(SRC, /dur: Math\.max\(0\.04, \(fly \?\? dist\) \/ \(erec\(src\) \? projSpeed\((?:\/\*\* @type \{string\} \*\/ \()?e\[3\]\)?\) : eshotSpeed\(src\)\)\)/);
   // effect names without case
   assert.match(SRC, /emodes\?\.\$fx\?\.\[name\.toLowerCase\(\)\]/);
 });

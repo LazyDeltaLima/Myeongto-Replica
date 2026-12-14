@@ -40,7 +40,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, droneRecs, fliesFromPoint, shotPoses } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, fliesFromPoint, shotPoses } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -3103,8 +3103,9 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
     ...(timing?.times > 0 ? { times: timing.times, ...(timing.delta > 0 ? { delta: timing.delta } : {}), ...(timing.allEv ? { allEv: 1 } : {}) } : {}),
     ...(timing?.times > 0 && timing.allEv && hit != null && speed === 1 && Array.isArray(h) && h.length > 1 ? { hits: h.filter(Number.isFinite).map((x) => Math.min(len, Math.max(0, x))) } : {}),
     // a DuoRangedAttack (attack_timing.py duo_fields): its target count `n`, and `last` — one target found takes a second
-    // shot in the same spell (server/sim/ai.js enemyStrike; “自在”'s second form, “独轮车玩具”)
-    ...(timing?.duo && typeof timing.duo === 'object' ? { duo: { n: timing.duo.n, ...(timing.duo.last ? { last: 1 } : {}) } } : {}),
+    // shot in the same spell (server/sim/ai.js enemyStrike; “自在”'s second form, “独轮车玩具”); `mount` the model point its
+    // second shot (the odd-numbered targets', `last`'s) leaves from (enemyShotFroms gives it its `from`)
+    ...(timing?.duo && typeof timing.duo === 'object' ? { duo: { n: timing.duo.n, ...(timing.duo.last ? { last: 1 } : {}), ...(typeof timing.duo.mount === 'string' ? { mount: timing.duo.mount } : {}) } } : {}),
     // a normal attack that is a three-part channel (attack_timing.py `chan`, its ability's name `ab`: “喷射罐”'s Flame) —
     // `chan` { ability, begin, loop, end, down?, up? }, played as the kit's fx 'enemySkill' names that ability
     // (render/units.js onEnemySkill)
@@ -3900,6 +3901,31 @@ function enemyHitAt(ctx, spine, attackAnim) {
 }
 
 /**
+ * Where an enemy's flying normal-attack shots leave its model (docs/rules/sim.md 「투사체의 출발·도착 점」): each attack record
+ * of `attackAnim` whose mode's shot flies from a model point (mount-poses.mjs enemyShotPoses — its first mode's, its `combat`,
+ * each later mode's) gets `from` { F: [du, dv] } in tiles on the model as opMounts — the point (local-enemy-bindings.json
+ * `points.muzzle` / `sp<N>`) where its bone stands at that record's strike (tools/assets/op-mount-poses.json), × its frame
+ * scale `sc`; a DuoRangedAttack's `duo` the same for its second shot's point (`duo.mount`). The sim flies the shot from it
+ * (server/sim/ai.js enemyShotEnds), the view times it alike (render/fx/projectiles.js enemyFlightOf). A prefab without
+ * the point (假想敌：茧: no Muzzle) leaves its record without `from` (unit to unit); a point the pose table lacks stops the
+ * build; nothing without the tables. Mutates `attackAnim`.
+ */
+function enemyShotFroms(ctx, spine, attackAnim, shots) {
+  const pts = ctx.enemyBindings?.[spine]?.points;
+  if (!ctx.mountPoses || !pts || !shots) return;
+  for (const p of enemyShotPoses(attackAnim, shots.proj, shots.projModes, spine)) {
+    const pt = p.point ? pts[p.point] : null;
+    if (p.point && !pt) continue;
+    const row = p.key ? ctx.mountPoses[spine]?.[p.key]?.[p.point] : null;
+    if (!row?.F) {
+      throw new Error(`${spine}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} ${p.point ?? ''} in ${MOUNT_POSES_FILE} `
+        + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
+    }
+    p.rec.from = { F: mountTiles(row.F, (pt.F ?? pt.B)?.sc) };
+  }
+}
+
+/**
  * How a skill is cast (tools/assets/local-skill-cast.json, tools/local-extract/skill_cast.py) → the skill record's `cast`
  * (server/sim/skills.js, docs/rules/sim.md 「즉발 스킬의 시전」): `mode` 'replace' (ReplacementSkill: the cast replaces
  * the next attack), 'state' (CastSkill `_switchToState` 1: the unit stays in its Skill state until the skill ability
@@ -4220,6 +4246,7 @@ function buildEnemies(ctx) {
     const attackModes = attackAnim ? enemyModeAnims(ctx, mv(data.prefabKey) || key, key, applyWay, attackAnim) : null;
     if (attackModes) { attackAnim.mode0 = enemyTiming(ctx, mv(data.prefabKey) || key, key).mode0; attackAnim.modes = attackModes; }
     const shots = enemyProjectiles(ctx, mv(data.prefabKey) || key, key);
+    enemyShotFroms(ctx, mv(data.prefabKey) || key, attackAnim, shots);
     const stealth = enemyStealth(ctx, mv(data.prefabKey) || key, key);
     const skillCast = enemySkillCast(ctx, ctx.manifest, mv(data.prefabKey) || key, key);
     out[key] = {

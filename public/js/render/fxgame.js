@@ -84,7 +84,7 @@ import { STANDARD_PLACE, modelOffset } from './fxpoints.js'; // 2026-10-22: 望'
 import { SKIN_EFFECTS_URL, SKIN_POINTS_URL, skinEffect, skinFile, skinShot } from './fxskin.js'; // 2026-11-17: a unit drawn in a skin
 import { enemyProjSpeed, enemyShot } from './fx/speeds.js'; // 2026-10-10: an enemy shot's record / flight time (data/enemies.json `proj`)
 import { shotOf, MAX_SLOWED } from './fx/shotslow.js';
-import { shotSpeedOf, shotFlightOf, recFlightOf, backFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
+import { shotSpeedOf, shotFlightOf, recFlightOf, enemyFlightOf, backFlightOf, shotLobOf, lobOf, shotKeyOf, shotGroundOf, lobZ, flightSink } from './fx/projectiles.js'; // 2026-10-16: an operator shot's flight time (data/chess.json `shot`); 2026-10-27 its key (bodyTurn)
 import { opShot } from './fx/speeds.js'; // 2026-10-21: a skill's own shot record (skillShotOut)
 import { boomerangThrown, boomerangCaught } from './heldWheel.js'; // local patch: a 回环射手's boomerang leaves / is back in her hand
 import { sideOffset } from './fx/sidecurve.js'; // 2026-12-09: 娜仁图亚 S3's boomerangs swing to the side
@@ -7149,6 +7149,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     try { v = enemyProjSpeed(enemyDef(src.info?.defId), src.info?.form); } catch { v = null; }
     return v || projSpeed('enemy');
   }
+  /** @type {WeakMap<View, { t: number, n: number }>} the enemy shots of this frame per shooter (etrailShot: a DuoRangedAttack's second) */
+  const eshotN = new WeakMap();
   /**
    * An enemy shot ('atk' kind 'enemy') as its projectile's official trail (`_mainEffect`) from its mount point to the target's
    * hit point over the sim's flight time; false → render/fx.js's orb (no trail prefab, a ray / link projectile, not loaded yet).
@@ -7177,10 +7179,28 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     trailAtks.add(e);
     const dist = Math.hypot(tgt.x - src.x, tgt.y - src.y);
     const from = eshotFrom(src, pr.mount);
+    // 2026-12-14: the sim's flight — its model point at the strike → the target's hit point (enemyFlightOf, ai.js enemyShotEnds);
+    // the attacks of one spell come in one frame, the odd-numbered one a DuoRangedAttack's second shot
+    let c = eshotN.get(src);
+    if (!c || c.t !== clockS) eshotN.set(src, (c = { t: clockS, n: -1 }));
+    const n = ++c.n;
+    const fly = erec(src) ? null : eflightOf(src, tgt, n % 2 === 1);
     launchTrail({ inst: null, esrc: src.id, etgt: tgt.id, tgt, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0,
       // (an enemy-record ally flies the sim's shot of its kind: the sim gives it an ally's speed)
-      dur: Math.max(0.04, dist / (erec(src) ? projSpeed(/** @type {string} */ (e[3])) : eshotSpeed(src))), ...((shot ? lobOf(shot) : lobOf(pr)) ?? { arc: 0 }) }, r[0], r[1]);
+      dur: Math.max(0.04, (fly ?? dist) / (erec(src) ? projSpeed(/** @type {string} */ (e[3])) : eshotSpeed(src))), ...((shot ? lobOf(shot) : lobOf(pr)) ?? { arc: 0 }) }, r[0], r[1]);
     return true;
+  }
+  /**
+   * How far enemy `src`'s normal-attack shot at `tgt` flies (render/fx/projectiles.js enemyFlightOf: the record of the mode it
+   * is in, its `combat` one when its swing was — units.js onSwing `combatHit`), or null (unit to unit).
+   * @param {View} src @param {View} tgt @param {boolean} second
+   */
+  function eflightOf(src, tgt, second) {
+    let def;
+    try { def = enemyDef(src.info?.defId); } catch { def = null; }
+    const m = emodeOf(src);
+    const name = m == null ? null : /** @type {{ modes: ({ name?: string } | null)[] }} */ (ebindOf(src)).modes[m]?.name ?? null;
+    return enemyFlightOf({ lookupDef: unitDef }, /** @type {Parameters<typeof enemyFlightOf>[1]} */ (def), src, tgt, name, !!src.actor?.combatHit, second, emodeName(tgt));
   }
   /**
    * The enemy's bound projectile `key` (enemy-modes.json: a mode's attack or a skill), or null.

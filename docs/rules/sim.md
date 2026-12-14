@@ -2556,7 +2556,18 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `render/fxpoints.js modelOffset`과 같은 회전). 명중점은 대상 기록의 `hitAt`, 적은 그 적의 지금 공격 모드(`e.mode`)의 `hitAt.modes`(무덤지기 석상 Fly). 투사체
   (`server/sim/projectiles.js` `ends`)는 총구에서 나와 대상의 명중점(대상이 움직이면 따라감)까지 날고, 닿으면 예전처럼 대상 자리에서 맞힌다(확산 중심 그대로).
   렌더의 비행 시간(`fxgame.js trailShot`·`reachFx`, 절차 투사체 `fx/projectiles.js attack`)도 같은 함수(`fx/projectiles.js shotFlightOf`)라 명중 이펙트가 꼬리가 닿을 때 난다.
-  자료에 총구가 없으면(추출 없는 빌드) 유닛에서 유닛으로. 적이 쏘는 탄은 아직 유닛 자리에서 나간다(적 총구 자세가 자료에 없음).
+  자료에 총구가 없으면(추출 없는 빌드) 유닛에서 유닛으로. 적이 쏘는 탄은 아래 「적이 쏘는 탄」.
+- **적이 쏘는 탄**(2026-12-14; 전: 유닛 자리에서 유닛으로): 적 일반 공격의 날아가는 탄(`ai.js enemyStrike` → `enemyShotEnds`)도 총구 → 명중점이다. 출발점은 그 적이
+  휘두르는 능력 기록(`enemies.json` `attackAnim` — 첫 모드, 그 `combat`, 나중 모드마다와 그 `combat`)의 `from` { F }: 그 모드 탄의 `_mountPointType` 점
+  (`local-enemy-bindings.json` `points.muzzle`·`sp<N>`, 115개 중 108개가 본을 따름)이 그 기록의 클립 타격 시각에 있는 자리 — `mount-poses.mjs enemyShotPoses`가
+  적 전투 Spine(클라 모델이 빌드에 있으면 그것, `spineLocal`)으로 세워 `op-mount-poses.json`의 적 프리팹 키 `"<clip>@<초>"`에 쓰고 `build-data.mjs enemyShotFroms`가
+  싣는다(두 시즌 기록 150개). 적 모델은 뼈대 하나라 F만, 쏠 때 대상 쪽으로 돈다(`shotFacing(없음, dx, dy)`). DuoRangedAttack의 홀수 번째 시전(둘째 대상, `last`의
+  둘째 탄)은 `_duoMountPointType` 점에서 나간다(`DuoRangedAttack.CreateProjectile`, 공식 클라에서 확인) — `attack_timing.py duo_fields`가 `duo.mount`로 싣고
+  (둘째 투사체 키가 첫째와 다르면 멈춤 — 지금은 '즈자이' `enemy_1517_xi` 둘째 형태·'완구 외발자전거' `enemy_10018_sgrobh` 모두 같은 키, SPECIAL_0) `duo.from`이 그 자리.
+  렌더 비행 시간(`fxgame.js etrailShot` → `fx/projectiles.js enemyFlightOf`)도 같은 기록(모드는 묶음의 지금 모드, `combat`은 그 휘두르기의 `combatHit`, 한 프레임의 홀수
+  번째 탄이 둘째 탄). 프리팹에 그 점이 없는 적(가상적: 고치 `enemy_9035_acspider`: Muzzle 없음 — 공식 `Entity.muzzleMountPoint`는 오류를 남기고 점을 안 줌)은
+  `from` 없이 유닛에서 유닛으로 [추정·미조사: 점 없는 투사체의 출발 자리는 안 읽음]. 적의 스킬 탄(`content/enemies/helpers.js shoot`·`leaders.js`·`fly.js`)은 아직
+  유닛 자리에서 나간다.
 - **키트가 직접 쏘는 투사체**(2026-12-14): 오퍼레이터 자신에게서 유닛으로 쏘는 키트의 투사체는 그 스킬 투사체 기록(`shot.skills[i]`)으로 `shared/tier1.js shotPath`를
   거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),
   스노우헌터 S2(`projectile_chr_snhunt_02`, 전: 손 값 16칸/초 → 10), 아르케토 S2의 첫 화살(`projectile_chr_archet_s2`, 전: 16 → 10; 튕김은 맞은 적 자리에서 16칸/초
@@ -2606,7 +2617,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **생성기는 멈춤**(적·소환물): 적 기록에 hit 점이 없거나, 본을 따르는데 그 클립의 자세가 표에 없거나, 소환물·지도 캐릭터의 점이 없거나 본을 따르면 build-data가 멈춘다.
 - 아래를 보는 공격(`Skill_Down_*`)은 데이터의 클립 그대로만.
 - 재발 방지: 원인 제거 — 생성기가 자세 표·점 표를 읽고 모르는 것에서 멈춤; 표 없이 만든 자료는 `test/sim/mount-points.test.js`(전수, 적·소환물 포함).
-  비행: 원인 제거 — 시뮬레이션과 렌더가 한 함수(`shared/shotFlight.js shotEnds`)로 잡음; 시뮬레이션의 비행 시간은 `test/sim/op-shot.test.js`(샌드백·실제 판 경로·적 모드).
+  비행: 원인 제거 — 시뮬레이션과 렌더가 한 함수(`shared/shotFlight.js shotEnds`)로 잡음; 시뮬레이션의 비행 시간은 `test/sim/op-shot.test.js`(샌드백·실제 판 경로·적 모드),
+  적이 쏘는 탄은 `test/sim/enemy-shot-ends.test.js`(총구·DuoRangedAttack 둘째 탄).
 
 ## 작전 시작 차례 배치 (2026-10-10, 관리자 결정 「공식처럼 한 개씩, 部署 대사는 한 번」)
 - 근거(공식 클라, 오디오 담당이 찾음 — `audio.md` 「전투 시작」): `MainGameInBattle._StartBattle`이 먼저 `_Prebuilt`를 끝까지 돌린다 — 말 하나마다

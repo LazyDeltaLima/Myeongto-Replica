@@ -76,8 +76,10 @@ test('data: every enemy with a real attack clip carries it as attackAnim (the cl
   assert.equal(enemies.enemy_1001_bigbo.attackAnim.clip, 'Attack2');
   assert.equal(enemies.enemy_1364_spnaxe_2.attackAnim.clip, 'Attack_2');
   // the ranged attackers of the report; `max` = their attack ability's _maxAnimScale (tools/assets/local-attack-timing.json)
-  assert.deepEqual(enemies.enemy_1019_jshoot.attackAnim, { clip: 'Attack', dur: 1, hit: 0.533, max: 1, combat: { clip: 'Attack', dur: 1, hit: 0.533, max: 1.1 } });
-  assert.deepEqual(enemies.enemy_1168_dumage.attackAnim, { clip: 'Attack', dur: 1.2, hit: 0.633, max: 1 });
+  // (`from`: where its shot leaves at that record's strike, test/sim/enemy-shot-ends.test.js)
+  const timed = (r) => r && Object.fromEntries(Object.entries(r).filter(([f]) => f !== 'from').map(([f, v]) => [f, f === 'combat' ? timed(v) : v]));
+  assert.deepEqual(timed(enemies.enemy_1019_jshoot.attackAnim), { clip: 'Attack', dur: 1, hit: 0.533, max: 1, combat: { clip: 'Attack', dur: 1, hit: 0.533, max: 1.1 } });
+  assert.deepEqual(timed(enemies.enemy_1168_dumage.attackAnim), { clip: 'Attack', dur: 1.2, hit: 0.633, max: 1 });
   // the timing fields follow the client's attack ability (the blocked one, Combat, for a melee enemy)
   const timing = readJson('tools/assets/local-attack-timing.json').enemies;
   let withTiming = 0;
