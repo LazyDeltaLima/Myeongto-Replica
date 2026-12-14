@@ -32,7 +32,7 @@
 //   ground or air, in range_id x-1 around each S.E.E.S. member (CreateBuffToCertainGroupId 'sees': every 结城理 on the
 //   field — teammates' too, "可叠加") takes atk_scale × his ATK true damage (multi_attack_total_cnt 1).
 
-import { num, talentBb, traitBb, skillRec, batMod, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, batMod, up, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { hasHp } from '../../../damage.js';
@@ -269,10 +269,12 @@ export default {
           battle.on('hit', ({ source, dmg }) => {
             if (source === unit && st.mode === 's2' && dmg?.isAttack) dmg.moment = 'makoto_s2_fear_damage';
           }, { owner: unit });
-          battle.on('damaged', ({ source, target, dmg }) => {
+          // (the S2 attack's `_activeBuffs` are makoto_s2_fear_possibility, then makoto_s2_fear_damage: the fear is rolled
+          // whatever the damage does — a dodged or cancelled hit and one on a 无敌 / 沉睡 enemy roll too, 'voidHit')
+          onDamagedOrVoid(battle, unit, ({ source, target, dmg }) => {
             if (source !== unit || st.mode !== 's2' || !dmg?.isAttack || !target?.alive || target.side !== 'enemy') return;
             if (battle.rng.chance(num(b2['attack@prob']))) battle.applyStatus(target, 'fear', { duration: num(b2['attack@fear']), source: unit });
-          }, { owner: unit });
+          });
         }
         // S3 塔纳托斯: 弱点伤害 (common_weak_damage) on its attacks
         if (sid === S3) {

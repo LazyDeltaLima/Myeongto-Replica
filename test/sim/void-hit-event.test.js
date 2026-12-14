@@ -360,3 +360,27 @@ test('a cancelled hit still runs what comes before the cancel: 阿斯卡纶 T1\'
   assert.ok(heyak.skill.sp > sp, `霍尔海雅 CCR-Y: an attack on a 无敌 elite still gives its SP — ${TAKE_RULE}`);
   checkInvariants(h.b);
 });
+
+test('a cancelled hit still runs what comes before the cancel: 逻各斯 CCR-Y\'s SP (ON_CALCULATE_DAMAGE), 斥罪 T2\'s strike back (InverseDamage, `_filterModifierCancelled` off)', { skip: !hasGeneratedData() }, () => {
+  const h = makeBattle({ seed: 3, autoFinish: false, timeLimit: 60,
+    defs: { enemies: {
+      enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e6, speed: 0, mass: 0 }),
+      enemy_elite: enemyRec({ key: 'enemy_elite', hp: 1e6, speed: 0, mass: 0, rank: 'ELITE' }),
+    } },
+    units: [
+      { uid: 1, diy: { slot: 5, charId: 'char_4133_logos', skillIndex: 0, uniEquipId: 'uniequip_003_logos' }, elite: true, row: 9, col: 3, dir: 'RIGHT' },
+      { uid: 2, diy: { slot: 5, charId: 'char_4065_judge', skillIndex: 0, uniEquipId: null }, elite: true, row: 11, col: 3, dir: 'RIGHT' },
+    ] });
+  h.step();
+  const logos = h.unit(1), judge = h.unit(2);
+  const el = h.spawn('enemy_elite', { pos: [9, 8] });
+  h.b.addBuff(el, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } });
+  const sp = logos.skill.sp;
+  h.b.dealDamage(logos, el, { amount: 300, type: 'arts', isAttack: true });
+  assert.ok(logos.skill.sp > sp, `逻各斯 CCR-Y: an attack on a 无敌 elite still gives its SP — ${TAKE_RULE}`);
+  const foe = h.spawn('enemy_dummy', { pos: [11, 4] });
+  h.b.addBuff(judge, { key: 'test:evade', persist: true, mods: { dodgePhys: 1, dodgeArts: 1 } });
+  h.b.dealDamage(foe, judge, { amount: 300, type: 'phys', isAttack: true });
+  assert.ok(evs(h, 'dmg', foe.id).some((x) => x[5] === judge.id), `斥罪 T2: a dodged hit still strikes back while she holds barrier — ${TAKE_RULE}`);
+  checkInvariants(h.b);
+});

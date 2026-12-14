@@ -69,7 +69,6 @@ import { atPotential } from '../../../../../shared/potential.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
-/** @import { Hook } from '../../../battle/hooks.js' */
 
 const S1 = 'skchr_mcnist_1';
 const S2 = 'skchr_mcnist_2';
@@ -366,14 +365,13 @@ export default {
           try {
             const r = num(b2.range_radius, 1.5);
             battle.fx('aoe', { x: h.x, y: h.y, radius: r, id: unit.id, skill: 'mcnist:shieldBurst' });
-            const dodged = new Set();
-            const dh = battle.on('dodge', (d) => { if (d.source === unit && d.dmg?.tags?.includes('mcnist:shieldBurst')) dodged.add(d.target); });
+            // mcnist_s_2_shield's AOEDamage puts its `_buffs` (disarmed_combat, 战栗) on each enemy before that enemy's damage
+            // (`Nodes.AOEDamage._DoAoeBuffAndDamage`): a dodged burst or one on a 无敌 / 沉睡 enemy still makes it tremble
             for (const e of battle.foesInRadius(h.x, h.y, r, true)) {
               if (!e.alive) continue;
+              battle.applyStatus(e, 'tremble', { duration: num(b2.not_combat, 2), source: unit });
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 2), type: 'arts', isSkill: true, tags: ['skill', 'mcnist:shieldBurst'] });
-              if (e.alive && !dodged.has(e)) battle.applyStatus(e, 'tremble', { duration: num(b2.not_combat, 2), source: unit });
             }
-            battle.off(/** @type {Hook} */ (dh));
           } finally { h.mem.mcnistLock = false; }
           if (!sk || !sk.active || sk.id !== S2 || !(sk.ammoLeft > 0) || !h.alive) return;
           sk.ammoLeft--;

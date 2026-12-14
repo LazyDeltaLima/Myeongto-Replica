@@ -4,6 +4,7 @@
 import { bodyDist } from '../../../body.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { AURA, num, tbb, grid, enemiesOnRange, pulse, isSel, alt, instantKind, withDefaults } from '../shared/tier4.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -161,11 +162,12 @@ export default withDefaults({
           // where the talent's 影哨 stays (every leave but an expiry), for the recall of the next deployment
           // (priority 20: recorded before 不屈's redeploy at death priority 10 starts the next deployment's S3 and its recall)
           battle.on('death', (c) => { if (c.unit === unit && c.reason !== 'expired') unit.mem.inesSentryAt = { x: unit.x, y: unit.y }; }, { owner: unit, priority: 20 });
-          // 技能期间每对一个敌人造成伤害就获得1点部署费用
-          battle.on('damaged', (c) => {
-            if (c.source !== unit || c.target.side !== 'enemy' || !(c.amount > 0) || c.type === 'element' || !unit.skill?.active || !(unit.skill.timeLeft > 0)) return;
+          // 技能期间每对一个敌人造成伤害就获得1点部署费用 — ines_s_3 ON_OUTPUT_DAMAGE ModifyCost: before the target can cancel
+          // the damage, so a dodged one, one a shield takes whole or one on a 无敌 / 沉睡 enemy gives it too ('voidHit')
+          onDamagedOrVoid(battle, unit, (c) => {
+            if (c.source !== unit || c.target.side !== 'enemy' || c.type === 'element' || !unit.skill?.active || !(unit.skill.timeLeft > 0)) return;
             battle.addDp(unit.ownerId, num(bb.cost, 1));
-          }, { owner: unit });
+          });
         }
         // module (elite): the first retreat's redeploy time is 35 % shorter
         const rt = num(tb.respawn_time, 0);

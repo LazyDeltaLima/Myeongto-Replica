@@ -54,7 +54,7 @@
 //   (morphs_s_2[nightmare]); its wake 'aoe' names the enemy (`tgt`: [nightmare_listener]'s ON_NIGHTMARE_WAKE effect) and sounds
 //   morphs_nightmare_wake_aoe; the T2 rush is projectile_chr_morphs_ghost_dead from the 卡尔顿 (BORN as it leaves, HIT as it lands).
 
-import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys, aggroCmp } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS } from '../../../constants.js';
@@ -416,9 +416,12 @@ export default {
           battle.addBuff(e, { key: WAKE_KEY, duration: WAKE_BURST, refresh: 'independent', maxStacks: 99, source: unit, onExpire: go, onRemove: go });
           battle.fx('aoe', { x: e.x, y: e.y, radius: WAKE_RADIUS, id: unit.id, tgt: e.id, skill: 'morphs:wake', k: 'morphs:wake' });
         };
-        battle.on('damaged', (/** @type {DamagedEv} */ ctx) => {
+        // T2's 穿透 stack (morphs_t_2 ON_OUTPUT_DAMAGE CreateBuff) and S2's sleep roll (morphs_s_2[damage_sleep] /
+        // [token_sleep] ON_OUTPUT_DAMAGE Dice): before the target can cancel the damage, so a dodged one, one a shield takes
+        // whole and one on a 无敌 / 沉睡 enemy count too ('voidHit')
+        onDamagedOrVoid(battle, unit, (ctx) => {
           const t = ctx.target;
-          if (!t || t.side !== 'enemy' || !(ctx.amount > 0)) return;
+          if (!t || t.side !== 'enemy') return;
           const src = ctx.source;
           const mine = !!src && src.mem.morphsOwner === unit;
           // T2: her 卡尔顿's damage stacks 穿透
@@ -427,6 +430,10 @@ export default {
           if ((mine || src === unit) && t.alive && running(unit, S2) && battle.rng() < num(b2['attack@sleep_prob'])) {
             if (battle.applyStatus(t, 'sleep', { duration: num(b2['attack@sleep'], 3.5), source: unit })) battle.fx('sleep', { x: t.x, y: t.y, id: t.id, src: unit.id });
           }
+        });
+        battle.on('damaged', (/** @type {DamagedEv} */ ctx) => {
+          const t = ctx.target;
+          if (!t || t.side !== 'enemy' || !(ctx.amount > 0)) return;
           // a 噩梦 of hers takes the damage towards its waking
           const nm = st.nightmares.get(t);
           if (nm) {

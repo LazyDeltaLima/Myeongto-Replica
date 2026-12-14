@@ -52,7 +52,7 @@
 //   below; docs/rules/fx.md). [ASSUMED·not yet checked: two 逻各斯 on one shot apply one scale; every enemy shot's movement is
 //   adjustable — docs/rules/sim.md 「moveScale」]
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy } from '../shared/tier1.js';
 import { isElite, elementDmg } from '../shared/tier6.js';
 import { hasHp } from '../../../damage.js';
 import { COLS, ROWS } from '../../../constants.js';
@@ -350,14 +350,16 @@ export default {
             elementDmg(battle, unit, ctx.target, 'apoptosis', ctx.amount * ep, ['trait', 'logosCcrd']);
           }, { owner: unit });
         }
-        // CCR-Y: a normal-attack (or 语汇演化) hit on an elite / leader enemy gives SP
+        // CCR-Y: a normal-attack (or 语汇演化) hit on an elite / leader enemy gives SP — logos_equip_003[sp] is
+        // v035_common_addsp, ON_CALCULATE_DAMAGE: before the target can cancel the hit, so a dodged one or one on a 无敌 / 沉睡
+        // elite gives it too (`calc`)
         const sp = num(tb.sp);
         if (sp > 0) {
-          battle.on('damaged', (ctx) => {
+          onHitBy(battle, unit, (ctx) => {
             const d = ctx.dmg;
-            if (ctx.source !== unit || !d || ctx.type === 'element' || !ctx.target || ctx.target.side !== 'enemy') return;
+            if (!d || d.type === 'element' || !ctx.target || ctx.target.side !== 'enemy') return;
             if ((d.isAttack || (d.tags || []).includes('logosLexicon')) && isElite(ctx.target)) giveSp(unit, sp, 'trait');
-          }, { owner: unit });
+          }, 0, true);
         }
       },
     };

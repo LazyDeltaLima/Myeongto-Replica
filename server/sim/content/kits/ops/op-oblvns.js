@@ -45,7 +45,7 @@ import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { attackTiming, laterSpell } from '../../../ai.js';
-import { talentBb, alliesInGridOf, installAura } from '../shared/tier1.js';
+import { talentBb, alliesInGridOf, installAura, onDamagedOrVoid } from '../shared/tier1.js';
 import { hypot, atan2, sin, cos } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, KitDef } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -476,11 +476,13 @@ function sakiko(bb, chess, def) {
       } },
       { install(battle, unit) { // 毋畏遗忘: Fever per damage instance on an enemy; ASPD to the operators of her range
         const gain = num(t1.cnt, 3);
-        battle.on('damaged', (c) => {
-          if (c.source !== unit || !(c.amount > 0) || c.target?.side !== 'enemy') return;
+        // oblvns_t_2[fever] ON_OUTPUT_DAMAGE AddFeverBySourceIfNotFull: before the target can cancel the damage, so a dodged one,
+        // one a shield takes whole and one on a 无敌 / 沉睡 enemy count too ('voidHit')
+        onDamagedOrVoid(battle, unit, (c) => {
+          if (c.source !== unit || c.target?.side !== 'enemy') return;
           const f = feverOf(battle, unit);
           if (f.until <= battle.time) f.gauge = Math.min(FEVER_NEED, f.gauge + gain);
-        }, { owner: unit });
+        });
         // local patch: her current attack range (S3's wider one too), herself included (namu 4.6)
         installAura(battle, unit, {
           key: 'oblvns:aspd', mods: { aspd: num(t1.attack_speed, 12) }, value: num(t1.attack_speed, 12),

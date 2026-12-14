@@ -2,6 +2,7 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { num, tbb, batFlat, skillActive, isSel, alt, withDefaults } from '../shared/tier4.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -67,11 +68,13 @@ export default withDefaults({
           else if (c.dmg.isSkill && battle.rng.chance(num(t0.prob, 0.2))) { c.dmg.mul *= num(t0.atk_scale, 1.5); stunHit(c.target); }
           countHit();
         }, { owner: unit, calc: true }); // kroos2_t_1[critical] / kroos2_s_2[warming] ON_CALCULATE_DAMAGE
-        battle.on('damaged', (c) => {
+        // the T.1 arrow's stun is its ability's `_activeBuffs` (charpack Default Talents/1 RangedAttack), put on before the
+        // damage: a dodged or cancelled arrow and one on a 无敌 / 沉睡 enemy stun too ('voidHit')
+        onDamagedOrVoid(battle, unit, (c) => {
           if (c.source !== unit || !c.dmg || !crits.has(c.dmg)) return;
           crits.delete(c.dmg);
           stunHit(c.target);
-        }, { owner: unit });
+        });
       } }],
     };
   },

@@ -11,7 +11,7 @@
 // - PRI-X: × damage_scale on all she deals to an enemy in an element burst (trait; kaitou_e_002_tr[dmg_up]).
 
 import { hasHp } from '../../../damage.js';
-import { num, talentBb, traitBb, skillRec, up, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, toggleBuff, onDamagedOrVoid } from '../shared/tier1.js';
 import { inRange, burstDamageUp } from '../shared/tier5.js';
 /** @import { KitFns, KitChess, DmgRec } from '../shared/tier1.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -44,7 +44,9 @@ export default {
         /** @param {HitEv | DamagedEv} c */
         const hitOf = (c) => c.source === unit && !!unit.skill?.active && !!c.dmg?.isAttack && c.target?.side === 'enemy';
         battle.on('hit', (c) => { if (hitOf(c)) c.dmg.kaitouBurst = !!c.target.findBuff(BURST); }, { owner: unit, priority: 20 });
-        battle.on('damaged', (c) => {
+        // (the burst's extra damage comes with a dodged or cancelled hit too — 'voidHit' —, not a 无敌 / 沉睡 one's: that cancel
+        // takes the extra damage as well, and nothing comes after it)
+        onDamagedOrVoid(battle, unit, (c) => {
           if (!hitOf(c)) return;
           const e = c.target, s1 = /** @type {SkillRuntime} */ (unit.skill).id === S1;
           // (not on a killing blow: the target is at 0 HP here, no burst on the corpse)
@@ -53,7 +55,7 @@ export default {
           if (/** @type {DmgRec} */ (c.dmg).kaitouBurst && extra > 0 && e.alive && up(unit)) {
             battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['element', 'kaitou'], moment: s1 ? 'kaitou_s_1[ep_damage]' : 'kaitou_s_2[ep_damage]' });
           }
-        }, { owner: unit });
+        }, { invulnerable: false });
       },
     };
   },

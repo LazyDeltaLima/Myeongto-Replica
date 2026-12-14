@@ -7,6 +7,7 @@ import {
   num, on, inRange, talent, traitBb, maxCharges, mods, selectedId, lazySkills, skillRange, burstSpUp, elementHit,
   burstDamageUp,
 } from '../shared/tier5.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -142,12 +143,13 @@ export default {
           // (op-kaitou.js): the burst is read before the hit, so the hit that sets a burst off has no extra damage
           const hitOf = (/** @type {HitEv | DamagedEv} */ c) => c.source === unit && !!unit.skill?.active && !!c.dmg?.isAttack && c.target?.side === 'enemy';
           battle.on('hit', (c) => { if (hitOf(c)) c.dmg.nymphBurst = !!c.target.findBuff('apoptosisBurst'); }, { owner: unit, priority: 20 });
-          battle.on('damaged', (c) => {
+          // (so a dodged or cancelled hit has it too — 'voidHit' —, not a 无敌 / 沉睡 one's: that cancel takes it as well)
+          onDamagedOrVoid(battle, unit, (c) => {
             if (!hitOf(c) || c.type === 'element' || c.type === 'elemental' || !/** @type {Record<string, unknown>} */ (c.dmg).nymphBurst) return;   // hitOf proved an attack's damage
             const e = c.target;
             if (!e.alive || !(extra > 0)) return;
             elementHit(battle, unit, e, unit.s.atk * extra, 'nymphLash', 'apoptosis');
-          }, { owner: unit });
+          }, { invulnerable: false });
         }
         if (sid === 'skchr_nymph_3') { // S3: attacks on a burst target become elemental damage
           battle.on('hit', (c) => {

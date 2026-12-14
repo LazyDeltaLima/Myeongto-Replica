@@ -5,7 +5,7 @@ import {
   num, on, inRange, talent, skillGrid, batPct, mods, hasPower, isOp, selectedId, lazySkills, skillRange, leaderOf,
   whileOn, permBuff,
 } from '../shared/tier5.js';
-import { byEnemyAttack } from '../shared/tier1.js';
+import { byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -98,14 +98,15 @@ export default {
           permBuff(battle, unit, 'mlynar:unmoved', { taunt: num(t1.taunt_level) });
           const scale = num(t1.atk_scale);
           if (!(scale > 0)) return;
-          battle.on('damaged', (c) => {
+          onDamagedOrVoid(battle, unit, (c) => {
             const a = c.target, src = /** @type {Unit} */ (c.source);   // byEnemyAttack (before src.alive below) is false without one
             // the official mlynar_t_2[inverse] (ON_TAKE_DAMAGE, InverseDamage from an enemy source): every enemy damage instance
-            // a Kazimierz operator takes, not its attacks only (tier1 byEnemyAttack)
+            // a Kazimierz operator takes, not its attacks only (tier1 byEnemyAttack) — one it dodges, cancels or takes as 无敌 /
+            // 沉睡 too ('voidHit': the node's `_filterModifierCancelled` is off)
             if (a.side !== 'ally' || !isOp(a) || !isKazimierz(a) || !byEnemyAttack(c) || !src.alive) return;
             if (!on(unit) || leaderOf(battle, unit) !== unit) return;
             battle.dealDamage(unit, src, { amount: unit.s.atk * scale, type: 'true', canDodge: false, tags: ['talent', 'reflect'] });
-          }, { owner: unit });
+          });
         } },
       ],
       install(battle, unit) {
@@ -137,13 +138,15 @@ export default {
         });
         const extra = num(bb.atk_scale);
         if (!(extra > 0)) return;
-        battle.on('damaged', (c) => {
+        // mlynar_s_3[aura] (ON_TAKE_DAMAGE on the enemy) filters with `_filterModifierCancelled` off: a dodged or cancelled
+        // attack gets the true damage too ('voidHit'); a 无敌 / 沉睡 enemy's cancel takes that damage as well
+        onDamagedOrVoid(battle, unit, (c) => {
           const src = c.source, e = c.target;
           if (!src || src.side !== 'ally' || !isOp(src) || !isKazimierz(src) || !c.dmg?.isAttack || c.type === 'element') return;
           if (e.side !== 'enemy' || !e.alive || !unit.skill?.active || !on(unit) || !inRange(unit, e)) return;
           const tags = src === unit ? ['skill', 'mlynarMark', 'mlynarOwn'] : ['skill', 'mlynarMark'];
           battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'true', canDodge: false, isSkill: true, tags });
-        }, { owner: unit });
+        }, { invulnerable: false });
       },
     };
   },

@@ -211,6 +211,8 @@ export default {
               d.defIgnorePct += pen;
               m.ireneChargeDmg = d;
             }, 0, true); // irene_t_1 ON_CALCULATE_DAMAGE: rolled before the target can cancel the hit
+            // irene_t_1 ON_AFTER_OUTPUT_DAMAGE FinishDerivedBuff: the source's ON_AFTER_OUTPUT_DAMAGE runs from the target's
+            // `Entity.OnAppliedModifier`, only for a modifier left uncancelled — a dodged or cancelled hit keeps the charge
             battle.on('damaged', (c) => {
               if (c.source !== unit || !c.dmg || c.dmg !== unit.mem.ireneChargeDmg) return;
               unit.mem.ireneCharge = false;

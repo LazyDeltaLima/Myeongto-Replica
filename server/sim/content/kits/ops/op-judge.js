@@ -51,7 +51,7 @@
 // - S3 披荆斩棘 (MANUAL, hurt SP; TAKE_DAMAGE like S2 — the hit that fills the SP casts it): at once barrier +hp_ratio ×
 //   max HP (topping T1's, capped), then `duration` s ATK +atk, attack interval +base_attack_time s (a flat +0.9 on 1.6 s), taunt +taunt_level.
 
-import { num, traitBb, talentBb, skillRec, toggleBuff, batMod, up, enemiesInGrid, holdProtect, PROTECT } from '../shared/tier1.js';
+import { num, traitBb, talentBb, skillRec, toggleBuff, batMod, up, enemiesInGrid, holdProtect, PROTECT, onDamagedOrVoid } from '../shared/tier1.js';
 import { isHpLoss } from '../../../damage.js';
 import { BUFF_PRIO } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -184,14 +184,16 @@ export default {
           if (!(scale > 0)) return;
           const armed = new WeakSet();
           battle.on('hit', (c) => { if (c.target === unit && c.dmg && barrierOf(unit) > 1e-9) armed.add(c.dmg); }, { owner: unit });
-          battle.on('damaged', (c) => {
+          // judge_t_2's InverseDamage has `_filterModifierCancelled` off: a hit she dodges, cancels or takes as 无敌 / 沉睡 while
+          // she holds barrier strikes back too ('voidHit' — the barrier is unspent there; a 无敌 / 沉睡 hit skips 'hit')
+          onDamagedOrVoid(battle, unit, (c) => {
             const d = c.dmg, src = c.source;
-            if (c.target !== unit || !d || !armed.has(d) || !src || src.side !== 'enemy' || !src.alive) return;
+            if (c.target !== unit || !d || !(armed.has(d) || (c.why && barrierOf(unit) > 1e-9)) || !src || src.side !== 'enemy' || !src.alive) return;
             if (isHpLoss(d) || c.type === 'element' || tagged(d, 'counter')) return;
             battle.dealDamage(unit, src, { amount: unit.s.atk * scale * unit.s.atkScaleMul, type: 'arts', tags: ['talent', 'counter', 'judge:thorns'] });
             // judge_t_2: CreateEffect judge_reboun_hit_01 on the MODIFIER_SOURCE, the enemy it strikes back (`target`)
             battle.fx('thorns', { x: unit.x, y: unit.y, id: unit.id, target: src.id });
-          }, { owner: unit });
+          });
         } },
       ],
       install(battle, unit) {

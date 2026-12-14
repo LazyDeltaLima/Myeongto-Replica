@@ -63,7 +63,7 @@
 //   filter is her own hit-rate roll at the cast, not the target's dodge). Confirmed in the official client. The skill's
 //   end drops a pending shell.
 
-import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir } from '../shared/tier1.js';
+import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid } from '../shared/tier1.js';
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
@@ -302,14 +302,15 @@ export default {
           const prob = num(t1.prob), sp = num(t1.sp);
           const cut = num(t1.respawn_time), cutMax = num(t1.respawn_time_max);
           if (!(prob > 0)) return;
-          battle.on('damaged', (c) => {
+          // jesca2_t_2[sp] ON_TAKE_DAMAGE Dice → ModifySp without a cancel filter: a hit the shield dodges or cancels too ('voidHit')
+          onDamagedOrVoid(battle, unit, (c) => {
             const t = c.target;
             if (!isShieldOf(t, unit) || !up(unit) || !besideOf(unit, t)) return;
             if (!c.dmg || isHpLoss(c.dmg) || c.type === 'element') return;
             if (!battle.rng.chance(prob)) return;
             giveSp(unit, sp, 'talent');
             if (cut > 0 && cutMax > 0) t.mem.respawnCut = Math.min(cutMax, num(t.mem.respawnCut) + Math.abs(cut));
-          }, { owner: unit });
+          });
         } },
       ],
       install(battle, unit) {

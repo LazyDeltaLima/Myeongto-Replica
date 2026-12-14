@@ -4,6 +4,7 @@
 import { COLS, TICK } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { num, defOf, talentBb, altSkills, statSkill } from '../shared/tier3.js';
+import { onDamagedOrVoid } from '../shared/tier1.js';
 import { funnelFirstTarget, releasesOnOwn, restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 /** @import { KitFns, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -115,15 +116,17 @@ function kjeraRelease(bb) {
       },
     },
     install(/** @type {Battle} */ battle, /** @type {Unit} */ unit) {
-      // 自身攻击: one cold roll on the ordinary body hit. Drone hits roll in onTick, so they are not rolled again.
-      battle.on('damaged', (ctx) => {
+      // 自身攻击: one cold roll on the ordinary body hit. Drone hits roll in onTick, so they are not rolled again. The roll is
+      // the S2 attack's `_activeBuffs` kjera_s_2 (charpack MultiFunnelRemoteAttack), put on before its damage: a dodged or
+      // cancelled hit and one on a 无敌 / 沉睡 enemy roll too ('voidHit')
+      onDamagedOrVoid(battle, unit, (ctx) => {
         if (!unit.mem.kjeraRel || ctx.source !== unit || !ctx.target?.alive || !ctx.dmg) return;
         if (!ctx.dmg.isAttack || ctx.dmg.isSkill) return;
         const tags = ctx.dmg.tags || [];
         if (tags.includes('addition') || tags.includes('funnel') || tags.includes(DRONE_TAG)) return;
         if (!(cold > 0) || !battle.rng.chance(prob)) return;
         battle.applyStatus(ctx.target, 'cold', { duration: cold, source: unit });
-      }, { owner: unit });
+      });
     },
   };
 }

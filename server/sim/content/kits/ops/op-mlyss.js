@@ -418,10 +418,12 @@ function mlyss(bb, chess, def) {
             if (there) refill(battle, unit, there, t, dur);
           }
         }, { owner: unit });
-        battle.on('damaged', (ctx) => { // S3, ranged copies: attacks bind
-          const t = ctx.source;
-          if (!mine(t) || !t.mem.mlyss?.ranged || !unit.skill?.active || !ctx.dmg?.isAttack || !ctx.target.alive || !(bindDur > 0)) return;
-          battle.applyStatus(ctx.target, 'bind', { duration: bindDur, source: unit });
+        // S3, ranged copies: attacks bind — mlyss_s_3[token_buff_range] ON_ABILITY_SPELL_ON (an attack or combat ability):
+        // the 束缚 on the attack's main target as it is cast, whatever its damage does later
+        battle.on('attack', (ctx) => {
+          const t = ctx.attacker, e = ctx.targets[0];
+          if (!mine(t) || !t.mem.mlyss?.ranged || !unit.skill?.active || !e || !e.alive || e.side !== 'enemy' || !(bindDur > 0)) return;
+          battle.applyStatus(e, 'bind', { duration: bindDur, source: unit });
         }, { owner: unit });
         battle.on('hit', (ctx) => { // module: 援军 / 流形 take less damage from the enemies they block
           const t = ctx.target, s = ctx.source;

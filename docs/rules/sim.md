@@ -5503,8 +5503,28 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   MSC-Δ·엔텔레키아 촛불·가비알 디 인빈서블 S3, HP를 보는 엔텔레키아 재능 2, ON_APPLIED_MODIFIER인 첸 더 던스트릭 재능 2·하루카 재능 1, 처치를 보는 W(`char_113_cqbw`) SP, 거름 없는 ON_TAKE_DAMAGE이지만
   `IfModifierTarget`이 취소된 수정자를 거르는 W ART-Y 공격력 누적 해제(`cqbw_e_003_t` — src rules/diy.md 「선발 추가 W·오올헤약·클로저」),
   파투스 재능 1(엔진 능력 `ToggleablePassiveBuffAbility`가 다치는 것을 어떻게 보는지 안 읽음 [추정·미조사]).
+- 출처의 ON_AFTER_OUTPUT_DAMAGE는 취소된 수정자에 안 돈다(2026-12-14, 공식 클라에서 확인): 그것을 부르는 곳은 대상 `Entity.OnAppliedModifier`(출처의
+  `BuffContainer.OnAfterOutputDamage`)이고, 그 함수는 `Entity.ApplyModifier`가 취소되지 않은 수정자의 `DoApplyModifier` 뒤에만 부른다. 그래서 거름이 없어도
+  회피·무적·수면·처리기 취소된 타격에는 안 돈다 — 아이린(`char_4009_irene`) 재능 1의 관통 충전(`irene_t_1` ON_AFTER_OUTPUT_DAMAGE
+  `FinishDerivedBuff`)은 회피된 타격에 안 쓰인다(그대로).
+- 키트 `'damaged'` 처리기 ②(이름 i~o, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). ① `'voidHit'`에도(`onDamagedOrVoid`): 이네스(`char_4087_ines`)
+  S3 피해마다 코스트(`ines_s_3` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0` 검사도 뺌), 제시카 더 리버레이티드(`char_1034_jesca2`) 재능 2 방패의 SP
+  (`jesca2_t_2[sp]` ON_TAKE_DAMAGE 거름 없음), 페넌스(`char_4065_judge`) 재능 2 반격(`judge_t_2` `InverseDamage` `_filterModifierCancelled` 거짓 — 보호막이 있을 때),
+  쉐라(`char_4013_kjera`) S2 본체 공격 한기(`kjera_s_2` `_activeBuffs`), 크루스 더 킨 글린트(`char_1021_kroos2`) 재능 화살의 기절(Default 모드 재능 능력 `_activeBuffs` `stun`),
+  레싱(`char_4011_lessng`) S1 준비 표시 끝(`lessng_a[s1_eff]` ON_OUTPUT_DAMAGE), 유키 마코토(`char_4217_makoto`) S2 공포(`_activeBuffs` 첫째 `makoto_s2_fear_possibility`),
+  무에나(`char_4064_mlynar`) 재능 2 반격(`mlynar_t_2[inverse]` `InverseDamage` 거름 없음), 토가와 사키코(`char_4182_oblvns`) 재능 2 피버(`oblvns_t_2[fever]` ON_OUTPUT_DAMAGE —
+  `amount > 0` 검사도 뺌), 모피어스(`char_4152_morphs`) 재능 2 관통 쌓기·S2 수면 굴림(`morphs_t_2`·`morphs_s_2[damage_sleep]`·`[token_sleep]` ON_OUTPUT_DAMAGE — 噩梦가 깨는
+  데 쌓는 피해 값은 그대로 `'damaged'`). 무적·수면 것은 빼고(그 피해도 취소): 디아만테(`char_499_kaitou`) S1/S2 붕괴 대상 추가 피해(`kaitou_s_1[ep_damage]`·`_s_2`
+  `_activeBuffs`), 님프(`char_4146_nymph`) S1 같은 추가 피해(`nymph_s_1[ep_damage]`), 무에나 S3 표식 참 피해(`mlynar_s_3[aura]` ON_TAKE_DAMAGE, `_filterModifierCancelled`
+  거짓). 레싱 재능 2 공격력(`lessng_t2` ON_TAKE_DAMAGE 거름 없음)은 `hit` 처리기에 더해 무적·수면 `'voidHit'`에도. ② `hit`의 `calc`로 옮김: 로고스(`char_4133_logos`)
+  CCR-Y SP(`logos_equip_003[sp]` = `v035_common_addsp` ON_CALCULATE_DAMAGE). ③ 처리기 밖에서 함께 고친 것: 메커니스트(`char_4230_mcnist`) S2 보호막 폭발의
+  전율은 `AOEDamage`의 `_buffs`(`disarmed_combat`)라 피해보다 먼저 붙는다(`Nodes.AOEDamage._DoAoeBuffAndDamage`) — 전에는 회피한 적을 뺐다. 뮤엘시스
+  (`char_249_mlyss`) S3 원거리 유동체의 속박은 `mlyss_s_3[token_buff_range]` ON_ABILITY_SPELL_ON(공격 능력을 쏠 때 주 대상에)이라 피해가 아니라 공격(`'attack'`)에서 —
+  전에는 맞은 타격 뒤. 그대로 둔 것: ON_BEFORE_TARGET_APPLY_MODIFIER인 이네스 재능 1·나란투야(`char_4138_narant`) 재능 1 훔치기·님프 재능 1, ON_APPLIED_MODIFIER인 나란투야 LPS-Y 「다치지 않음」,
+  피해 값·HP를 보는 이프리트(`char_134_ifrit`) BLA-D·디아만테 S1·로고스 CCR-Δ·뮤엘시스 TAC-D·탈룰라(`char_4247_oxi`) 재능 1·쥐(`char_4221_ju`) 재능 1, 보호막 흡수(`BlockDamage`는 취소된 수정자에 안 함)를 보는 페넌스
+  재능 1 이펙트·머드락(`char_311_mudrok`) 층·메커니스트 보호막, 피해 0이 아닌 것만이라는 PRTS 备注의 리스캄(`char_107_liskam`) 재능, 이미 `'voidHit'`을 단 미니멀리스트(`char_4054_malist`)·리(`char_322_lmlee`) S2.
 - 재발 방지: `test/content/items.test.js` 「… on a hit its target cancels」, `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「a 无敌 target still gets what the source's ON_CALCULATE_DAMAGE puts on」·「结城理 … on a 无敌 enemy」·
-  「a cancelled hit still runs what comes before the cancel」(두 개: 泡泡·棘刺·酒神, 阿斯卡纶·霍尔海雅).
+  「a cancelled hit still runs what comes before the cancel」(세 개: 泡泡·棘刺·酒神, 阿斯卡纶·霍尔海雅, 逻各斯·斥罪), `test/content/op_irene.test.js` 「T1 审判之火 vs a ground enemy …」(회피된 타격은 충전을 안 씀).
 
 ## 배치 뒤 지속 패시브의 창 (2026-12-14)
 

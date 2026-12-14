@@ -49,7 +49,7 @@
 //   until it ends (skills.js _autoDefault) — official client.
 // Melee, ground-only (data canHitFly false: no anti-air); ground enemies target him normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
 import { ABNORMAL, hasAbnormal, cleanseAbnormal } from '../shared/tier6.js';
 import { holdsUndying } from '../../items/battle.js';
 import { FATAL_PRIO } from '../../../constants.js';
@@ -149,10 +149,11 @@ export default {
         { install(battle, unit) { // 痛楚砺刃
           const atk = num(t1.atk), dur = num(t1.add_atk_duration, 15);
           if (!atk) return;
-          battle.on('hit', (c) => {
-            if (c.target !== unit || !up(unit)) return;
-            battle.addBuff(unit, { key: PAIN_KEY, duration: dur, refresh: 'replace', mods: { atkPct: atk }, tags: ['talent'], visible: true });
-          }, { owner: unit });
+          const pain = () => battle.addBuff(unit, { key: PAIN_KEY, duration: dur, refresh: 'replace', mods: { atkPct: atk }, tags: ['talent'], visible: true });
+          battle.on('hit', (c) => { if (c.target === unit && up(unit)) pain(); }, { owner: unit });
+          // lessng_t2 is ON_TAKE_DAMAGE without a cancel filter: a hit he takes as 无敌 / 沉睡 (cancelled before any 'hit' of his)
+          // counts too
+          battle.on('voidHit', (c) => { if (c.why === 'invulnerable' && c.target === unit && up(unit)) pain(); }, { owner: unit });
         } },
       ],
       install(battle, unit) {
@@ -166,9 +167,10 @@ export default {
             if (!unit.alive || !unit.deployed || !sk || !(sk.spCost > 0) || sk.sp < sk.spCost - 1e-9 || unit.findBuff(S1_HINT_KEY)) return;
             battle.addBuff(unit, { key: S1_HINT_KEY, visible: true });
           }, { owner: unit });
-          battle.on('damaged', (c) => {
+          // (ON_OUTPUT_DAMAGE runs before the target can cancel the damage: a cancelled one finishes it too — 'voidHit')
+          onDamagedOrVoid(battle, unit, (c) => {
             if (c.source === unit && c.type !== 'element' && unit.findBuff(S1_HINT_KEY)) battle.removeBuff(unit, S1_HINT_KEY);
-          }, { owner: unit });
+          });
         }
         // DRE-Y stage 3: 攻击自身阻挡的敌人时，无视目标12%的防御力 (every damage of his to an enemy he blocks)
         const pen = num(hb.def_penetrate);
