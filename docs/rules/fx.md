@@ -4190,7 +4190,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   - 자리의 뜻(2026-12-14, 두 클라 셰이더 `Ram/Disturb`·`Disturb/Disturb`·`ZDistort/Disturb`·`Dissolve/Dissolve(CustomData)`와 Particles-L2D 사본,
     `Ram/VertexDisturb(CustomData)`의 `_HGCUSTOMVERTEXSTREAM_ON` 변형): custom1.xy = 메인 uv, custom1.zw = 디졸브 uv, custom2.zw = 노이즈 uv에
     더함(각 회전 앞), custom2.x = 디졸브 양에 더함, custom2.y = 노이즈 세기(U·V 둘 다)에 더함 — Dissolve(CustomData)만 경계 폭에 더해 0–1로 자름.
-    예전엔 custom1.zw를 노이즈 세기로 짐작했고(곡선 보고 눈으로 맞춘 [추정]) custom2.yzw는 버렸다. 변형은 재질 **키워드**가 고른다 — 토글 값
+    예전엔 custom1.zw를 노이즈 세기로 짐작했고(곡선 보고 눈으로 맞춘 추정) custom2.yzw는 버렸다. 변형은 재질 **키워드**가 고른다 — 토글 값
     `_HGCustomVertexStream`과 다른 재질 3개(울피아누스 `yanse_an_03`·`_04` 등, 값 0·키워드 켬)가 있고, AlphaBlend·Additive는 두 클라 모두 이
     변형이 없어 남은 값(재질 220개)을 안 읽는다.
   - 같은 대조: `Disturb/Disturb(CustomData)`의 셋째 텍스처는 `_WeightTex`(기본 흰색, 회전 셋째 칸) — 노이즈 이동 × 그 .rg를 메인·디졸브 uv에 함께
