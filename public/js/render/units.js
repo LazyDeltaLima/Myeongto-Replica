@@ -16,7 +16,7 @@
 // Placement: feet anchored at world (x, y, z); scale = camera px-per-tile at the feet × UNIT.modelScale, so
 // chibis shrink with distance like the original. An enemy's model is also scaled by its official prefab factor
 // (enemies.json `modelScale`, user playtest #6 item 9: the official battle prefab shrinks e.g. 威龙 to 0.16 / 0.27 of
-// the standard size — tools/build-data.mjs MODEL_SCALES; `enemyModelScale`). Operators and summons face their deploy direction `dir`
+// the standard size — tools/build-data.mjs enemyModelSize; `enemyModelScale`). Operators and summons face their deploy direction `dir`
 // (research 09 §1.2, DESIGN §3: UP|RIGHT|DOWN|LEFT, chosen with the direction wheel; UnitInfo / piece `dir`, else
 // the legacy `facing` ±1): the Back model for UP (when one exists, research 07 §5.5), the Front model for RIGHT and
 // DOWN (a three-faced summon's Down model: _wantsDown), mirrored for LEFT; the orange ground wedge "›" of prep board pieces points along `dir` (rotated on the ground
@@ -110,9 +110,9 @@ export function enemyModelScale(rec) {
  * Vertical stretch of an enemy's model on top of `enemyModelScale` (enemies.json `modelScaleY`, the official battle
  * prefab's `Graphic` scale sy ÷ sx; 1 when absent or unusable). `modelScale` only carries the horizontal product of
  * Graphic / FaceSwitcher / Spine, so a model whose prefab has a non-uniform scale is drawn too short without this.
- * Two enemies have one — 帝国炮火先兆者 and 帝国炮火中枢先兆者 at 1.263 (Graphic (0.19, 0.24, 0.24): the official draws
+ * Two enemies have one — 帝国炮火先兆者 and 帝国炮火中枢先兆者 at 1.2632 (Graphic (0.19, 0.24, 0.24): the official draws
  * them 26 % taller than their width implies); a sweep of all 242 readable enemy prefabs found no other
- * (tools/local-extract/enemy_model_offsets.py, docs/research/12 §3.1; PR #211 by @xcdoge).
+ * (tools/build-data.mjs enemyModelSize, docs/research/12 §3.1; PR #211 by @xcdoge).
  * @param {{ modelScaleY?: unknown } | null | undefined} rec
  */
 export function enemyModelScaleY(rec) {
@@ -1213,8 +1213,8 @@ export class UnitView {
     // a fast enemy walks on its model's own Run cycle when it has one (PR #275 by @xcdoge: 猎狗pro, moveSpeed 1.9, Run_Loop
     // 0.53 s next to Move_Loop 0.80 s; also 深池侦察犬 1.7). [ASSUMED] the threshold: faster than the standard 1
     this.moveFast = this.enemyModel && Number(def?.stats?.moveSpeed) > 1;
-    // the official's own model quirks (enemies.json, read from its battle prefabs — tools/local-extract/enemy_model_offsets.py,
-    // PR #211): a vertical stretch (its Graphic scale's sy / sx, the two 帝国炮火先兆者 at 1.263) and a mirrored X scale
+    // the official's own model quirks (enemies.json, read from its battle prefabs — tools/build-data.mjs enemyModelSize,
+    // PR #211): a vertical stretch (its Graphic scale's sy / sx, the two 帝国炮火先兆者 at 1.2632) and a mirrored X scale
     // (the Graphic's sx is negative, so the official draws the authored model flipped: 木制瑞印)
     this.modelKY = this.enemyModel ? enemyModelScaleY(def) : 1;
     this.modelDX = this.enemyModel ? MODEL_SHIFT[info.defId] || 0 : 0; // MODEL_SHIFT [ASSUMED]

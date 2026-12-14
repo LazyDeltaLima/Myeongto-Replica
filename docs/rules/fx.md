@@ -596,8 +596,15 @@
   2026-10-11 「좌우 거울」 뒤로 루트 `rot 0` 이펙트는 거울이 없어 마운트 길은 오른쪽 그대로였고, 같은 날 처음 고친 π − θ(src aa0ef35de)도 위 까닭으로 틀렸다.
   → `fxpoints.js pointFlips`(점이 뒤집히는지), `fxgame.js` 마운트 뷰·`placedAt`의 `flip`(= `drawnSide`: `units.js modelSX`의 부호 — 적 `mirrorX`·돌아서는 폭
   포함), 프레임 루프가 매 프레임 `FxInstance`의 거울(`unity.scale.x` 부호)을 그것으로 둔다. `pointUp`(`MountPoint.get_faceTo` = 점 Transform의 up)도 왼쪽이면
-  x만 거울(르무엔 S3 조준). `rot`이 없는 점은 그대로 [추정·미조사: 스켈레톤 아래 자식이면 같이 돌지만 점 표에 부모가 없음]. [화면 미확인]
-  재발 방지: `test/render/fx-direction.test.js`(「pointFlips」 — `fxgame.js`에 π − t가 다시 들어오면 실패).
+  x만 거울(르무엔 S3 조준). **`rot`이 없는 점**(2026-12-14, 공식 클라에서 확인): `BoneFollower.DoLateUpdate`는 `followBoneRotation`이
+  꺼져 있으면 회전을 안 건드리므로(스켈레톤이 부모면 위치만, 아니면 월드 위치만) 그 점의 회전 = 부모들의 회전 × 제 로컬 회전이다. 그래서 스켈레톤 Transform
+  (Front·Back, 적의 Spine)의 자식이면 왼쪽을 볼 때 같이 돌아 거울이 되고, 그 옆(전환기 FaceSwitcher의 자식: 오퍼레이터의 HitPoint·HeadPoint)이면 안 돈다.
+  추출기(`char_points.py`·`enemy_bindings.py point_turns`)가 점마다 `skel` 1(스켈레톤 아래)과 제 로컬 z 회전 `rz`(도, 0이 아닐 때 — 예 아이리스 sp1–3 92.2°,
+  카프카 sp1 −68.6°)를 싣고, `fxpoints.js pointFlips`는 `rot` 1(이 스켈레톤의 본) 또는 `skel` 1이면 거울, `pointTurn`은 `rot`이 아니면 `rz`(없으면 0)를 낸다 —
+  전에는 null이라 이펙트가 제 루트 회전을 지켰는데, 클라 `FollowMountPoint._FollowMountPoint`(`_keepOriginRotation` 0)와 3 MUZZLE_POINT의
+  `_SetPosAndRotToMountPoint`는 이펙트 회전을 점의 것으로 덮는다. 전수(EN 오퍼레이터 chararts·적 enm_pfb): `rot` 없는 점 중 스켈레톤 아래 오퍼레이터 786·적
+  3,940, 그 옆 1,068·160. `pointUp`(르무엔 S3 조준)도 거울을 `pointFlips`로. [화면 미확인]
+  재발 방지: `test/render/fx-direction.test.js`(「pointFlips」 — `fxgame.js`에 π − t가 다시 들어오거나 `skel`을 안 보면 실패).
 - 확인: 단위 `test/render/fx-direction.test.js`(dirs 기록, U_OR_D·FOUR_DIR·L_OR_R·NONE 고르기, 뒤 모델로 고르기와 건식 층의 矩·클로저, pointTurn, 소스 고정, 추출물 mount). **아레나**(아르케토 S3 네 방향, 수정 전 세로 기둥 → 후 활에서 적 쪽으로 가로 부채꼴, 고리가 서 있음; 스펙터 디 언체인드 S2·엑시아 더 뉴 커버넌트 S1·니어 더
   래디언트 나이트 S3 이상한 모습 없음, 니어는 수정 전 세로 기둥 → 눕힌 호/빔). 실제 판·공식 녹화 대조는 안 함(아르케토 공식 녹화 없음). 나머지 85명 [화면 미확인].
 - **FollowDirection** (2026-10-22, 공식 클라에서 확인): 루트에 클라 `FollowDirection`이 있는 프리팹(운영자 183·적 89, 대부분 스킬 버프 —

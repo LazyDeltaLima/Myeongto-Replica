@@ -1,7 +1,7 @@
 // tools/local-extract/extract.py (DESIGN §13 / §15): the job table, the manifest merge of --only, and the helpers that
 // summarise Materials (map/<theme>/materials.json) and GameObjects (mesh/<bundle>/prefab.json) for the official 3D
 // board, the token Spine models (TOKEN_SPINES: the Front renderer of each battle token prefab, the merged pages), and
-// enemy_scales.py's table of the official enemy model sizes (build-data MODEL_SCALES). The Python helpers run without
+// char_points.py's reading of a model point's turn (point_turns). The Python helpers run without
 // UnityPy (duck-typed fakes; merge_alpha needs Pillow); the real-output checks skip when nothing was extracted on this
 // machine. The token models' manifest side: test/local-token-models.test.js. client_path.py: the EN client first, the CN
 // one for what it lacks, and the rows of an earlier run kept, for the tools that write one table for all operators.
@@ -438,16 +438,22 @@ describe('extracted board-scene files (when a local client was extracted)', { sk
   });
 });
 
-describe('enemy_scales.py (official enemy model sizes → build-data MODEL_SCALES, user playtest #6 item 9)', { skip: !PY && 'no python3' }, () => {
-  test('group_table: prefabs off the 0.27 standard, grouped by value, "enemy_" dropped; build-data carries the same values', () => {
-    const src = `import sys, json\nsys.path.insert(0, ${JSON.stringify(TOOL)})\nimport enemy_scales as s\n`
-      + `print(json.dumps(s.group_table({'enemy_1005_yokai_3': 0.16, 'enemy_1005_yokai': 0.2, 'enemy_1040_bombd': 0.2, 'enemy_10083_hlbird': 0.27, 'enemy_x': None})))`;
+describe('char_points.py point_turns (2026-12-14: whether the skeleton\'s left-facing turn turns a point, its own turn)', { skip: !PY && 'no python3' }, () => {
+  test('a child of the skeleton\'s Transform is `skel`; one beside it under the switcher is not; `rz` is its own z turn unless it follows the bone\'s', () => {
+    // a fake prefab: FaceSwitcher(1) → Front(2, the skeleton renderer) → Muzzle(3, turned 90°); FaceSwitcher → HitPoint(4)
+    const src = `import sys, json, math\nsys.path.insert(0, ${JSON.stringify(TOOL)})\nimport char_points as c\n`
+      + `q = lambda deg: {'x': 0, 'y': 0, 'z': math.sin(math.radians(deg) / 2), 'w': math.cos(math.radians(deg) / 2)}\n`
+      + `T = {1: {'m_Father': {'m_PathID': 0}, 'm_GameObject': {'m_PathID': 11}, 'm_LocalRotation': q(0)},\n`
+      + `     2: {'m_Father': {'m_PathID': 1}, 'm_GameObject': {'m_PathID': 12}, 'm_LocalRotation': q(0)},\n`
+      + `     3: {'m_Father': {'m_PathID': 2}, 'm_GameObject': {'m_PathID': 13}, 'm_LocalRotation': q(90)},\n`
+      + `     4: {'m_Father': {'m_PathID': 1}, 'm_GameObject': {'m_PathID': 14}, 'm_LocalRotation': q(-68.6)}}\n`
+      + `mbs = {12: [{'skeletonDataAsset': {'m_FileID': 1, 'm_PathID': 99}}], 13: [{'boneName': 'F_Muzzle'}]}\n`
+      + `tt = lambda pid: T[pid]\n`
+      + `print(json.dumps([c.point_turns(T, tt, mbs, 3, False), c.point_turns(T, tt, mbs, 3, True), c.point_turns(T, tt, mbs, 4, False)]))`;
     const r = spawnSync(PY, ['-c', src], { encoding: 'utf8', env: ENV });
     assert.equal(r.status, 0, r.stderr);
-    const lines = JSON.parse(r.stdout);
-    assert.deepEqual(lines, ["  [0.16, ['1005_yokai_3']],", "  [0.2, ['1005_yokai', '1040_bombd']],"]);
-    const bd = readFileSync(path.join(ROOT, 'tools/build-data.mjs'), 'utf8');
-    assert.ok(bd.includes(lines[0].trim()), 'build-data MODEL_SCALES: 威龙 0.16');
+    assert.deepEqual(JSON.parse(r.stdout), [[true, 90], [true, 0], [false, -68.6]],
+      'docs/rules/fx.md 「마운트 회전」: `skel` under the skeleton\'s Transform, `rz` its own turn (none when it follows the bone\'s rotation)');
   });
 });
 

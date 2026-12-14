@@ -325,7 +325,7 @@
   - 모델 보정 2개도 이식 (2026-10-08 관리자 요청 「모델 보정 두 개도 이식해줘」, 같은 upstream 커밋): 帝国炮火先兆者·帝国炮火中枢先兆者는 세로
     1.263배(`modelScaleY`), 木制瑞印은 좌우 반전(`mirrorX`). EN 클라이언트로 다시 확인(`tools/local-extract/enemy_model_offsets.py`, upstream에서 가져옴):
     `Graphic` 스케일 (0.19, 0.24, 0.24) → sy/sx 1.263, 木制瑞印 (−0.4, 0.4, 0.24) → 반전; 비교용 妖怪 (0.2, 0.2, 0.2). `tools/build-data.mjs`
-    `MODEL_STRETCH_Y`·`MIRRORED_PREFABS` → `data/enemies.json`(오프라인 재생성 — 바뀐 것은 이 3개 레코드뿐, 다른 data 파일은 바이트 동일),
+    `MODEL_STRETCH_Y`·`MIRRORED_PREFABS`(2026-12-14부터 손 표 대신 추출 `skeletons` — rules/render.md 「유닛 모델 크기」) → `data/enemies.json`(오프라인 재생성 — 바뀐 것은 이 3개 레코드뿐, 다른 data 파일은 바이트 동일),
     `render/units.js` `enemyModelScaleY`(골격 Y 스케일·HP 바 높이·임포스터), 반전은 `flip`에 곱함. 053283a1의 `UNIT.modelScale` 0.0027·
     `TOKEN_MODEL_K`는 그대로(보정은 그 위의 비율). 연구 문서 `docs/research/12-flying-visuals-official.md`도 가져옴. 테스트
     `test/render/playtest6-enemies.test.js`(upstream 그대로, 수정 전 렌더러로 2개 실패 확인).
@@ -2583,8 +2583,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   멈춘다. mount-poses도 점 기록·본·클립·스켈레톤이 없으면 아무것도 안 쓰고 목록을 낸다. 표 파일이 아예 없으면(소재 없는 환경) 다른 로컬 표처럼 경고만 하고 필드를 안 낸다.
 - **적·소환물의 명중 점**(2026-11-18): 적은 애니메이터의 `_hitTransform` — 공식 `Entity.hitMountPoint`가 그것이고 `RangedAttack.GetTargetLocatable`이
   `_projectileDestination` 0일 때 겨누는 점이다(공식 클라에서 확인). `tools/local-extract/enemy_bindings.py`가 `points.hit`(+ `sc`)로 읽고 `tools/build-data.mjs
-  enemyHitAt`이 `enemies.json` `hitAt` { F, B?, modes? }로 낸다. 크기는 점 기록의 `sc`(프리팹 Graphic의 크기)로 — 그림 크기 손 표 `MODEL_SCALES`(`modelScale`)가
-  아니다: EN 적 프리팹 325개를 대 보니 그 표가 28개에서 Graphic 크기와 다르다(예 `enemy_1064_snsbr` 0.24인데 표에 없어 0.27). 얼굴 전환기가 없는 애니메이터
+  enemyHitAt`이 `enemies.json` `hitAt` { F, B?, modes? }로 낸다. 크기는 점 기록의 `sc`(프리팹 Graphic의 크기)로 — 그림 크기
+  `modelScale`도 2026-12-14부터 같은 프리팹 크기를 추출에서 읽는다(전에는 손 표 `MODEL_SCALES`라 29개가 Graphic 크기와 달랐다, rules/render.md 「유닛 모델 크기」). 얼굴 전환기가 없는 애니메이터
   (EmptyAnimator: '갑주를 꿰뚫는 탄환'·정체의 고치, MeshAnimator)도 같은 `_hitTransform`을 가진다 — 예전 추출기는 이들을 건너뛰어 「점 없음」이었다(둘 다 (0, 1.8) × 0.27).
   소환물(`tokens.json`·`backups.json` `tokens`, 모든 시즌 41개)은 프리팹(`pkgrps/btl_pfb_tokens_*`)의 HitPoint를 `char_points.py`가 EN 클라, 없으면 CN 클라에서
   읽고 `summonRecord`가 `hitAt`으로 싣는다(메딕프로브·저주인형·적 방향은 0.4, 밤의 등불·샴페인 폭탄·눈보라의 눈 셋은 0.25 틀). 염우(`enemy_9012_acloon`)는 그 적 기록의 것, 지도 캐릭터(`char_605_cmedic` 등)는 오퍼레이터의 것.

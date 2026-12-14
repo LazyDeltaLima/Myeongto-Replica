@@ -4,7 +4,7 @@
 // 7 GROUND_CENTER_WITH_ZERO_HEIGHT, 8 MP_SPECIAL_0 … 11 MP_SPECIAL_3, 12 CAMERA, …); the muzzle and special points are
 // Transforms of the operator's battle model (chararts DefaultSkin), most of them following a Spine bone. The table of
 // them per operator is tools/local-extract/char_points.py's public/assets/local/fx/points.json:
-//   { charId: { muzzle | hit | head | sp<N>: { F?: { bone?, rot?, at: [x, y] }, B?: … } } }   (`at` skeleton units, y up)
+//   { charId: { muzzle | hit | head | sp<N>: { F?: { bone?, rot?, skel?, rz?, at: [x, y] }, B?: … } } }   (`at` skeleton units, y up)
 
 /** @import { Projected } from './projection.js' */
 /**
@@ -84,27 +84,49 @@ export function pointOn(entry, sk, back, out = { x: 0, y: 0 }) {
 }
 
 /**
- * local patch (maintainer report, maintainer's decision 2026-10-08 「전체 적용」): the turn (radians) of point `entry` on skeleton
- * `sk` now — the world rotation of the bone its side follows WITH its rotation (char_points.py `rot` 1: the point Transform
- * turns with the bone), the side picked as pointOn does — or null (no such bone, a fixed spot, a point that does not turn).
- * An effect whose FollowMountPoint has `_keepOriginRotation` 0 takes it (render/fxgame.js lifted `rot`). The Spine runtime
- * here reports angles in its y-down frame; the client's (Unity, y up) turn is the negative — 아르케토's F_Muzzle / B_Muzzle read
- * −90° in Skill_3 facing every way, i.e. +90°: her S3 fan opens behind her, its spike toward the enemy (maintainer 2026-10-08: facing
- * down with the enemy on the right, the fan opens to the left; the first take, the angle as reported, had it the other way).
- * @param {{F?: {bone?: string, rot?: number}, B?: {bone?: string, rot?: number}}|null|undefined} entry
+ * The record of point `entry` that holds on skeleton `sk` now, with the bone it follows there: the side's (`back`: the
+ * Back model) when the skeleton has its bone, else the other side's (a model swapping Front ⇄ Back), else the side's own
+ * (a fixed spot, or a bone this skeleton lacks: `bone` null) — the side pointOn takes.
+ * @template {{bone?: string}} P
+ * @template B
+ * @param {{F?: P, B?: P}} entry
+ * @param {{findBone: (name: string) => B | null}} sk
+ * @param {boolean} back
+ * @returns {{ p: P | undefined, bone: B | null }}
+ */
+function sideOf(entry, sk, back) {
+  const mine = back ? entry.B || entry.F : entry.F || entry.B;
+  const other = mine === entry.F ? entry.B : entry.F;
+  for (const p of [mine, other]) {
+    const b = p?.bone ? sk.findBone(p.bone) : null;
+    if (b) return { p, bone: b };
+  }
+  return { p: mine, bone: null };
+}
+
+/**
+ * local patch (maintainer report, maintainer's decision 2026-10-08 「전체 적용」): the turn (radians, the Unity frame: y up) of
+ * point `entry` on skeleton `sk` now — what an effect that takes the point's rotation gets (FollowMountPoint
+ * `_keepOriginRotation` 0: render/fxgame.js lifted `rot`; 3 MUZZLE_POINT placed once) —, the side picked as pointOn does,
+ * or null (no record, no skeleton). A point that turns with its bone (char_points.py `rot` 1: the point Transform turns
+ * with it) gives that bone's world rotation: the Spine runtime here reports angles in its y-down frame, the client's
+ * (Unity, y up) turn is the negative — 아르케토's F_Muzzle / B_Muzzle read −90° in Skill_3 facing every way, i.e. +90°: her
+ * S3 fan opens behind her, its spike toward the enemy (maintainer 2026-10-08: facing down with the enemy on the right, the
+ * fan opens to the left; the first take, the angle as reported, had it the other way). 2026-12-14 (official client:
+ * `FollowMountPoint._FollowMountPoint` sets the effect's rotation to the point's, whatever the effect's own): any other
+ * point gives its own authored turn (`rz`, degrees; absent 0) — a BoneFollower without `followBoneRotation` leaves its
+ * Transform's rotation alone (`BoneFollower.DoLateUpdate`) —, no longer null, which kept the effect's own rotation.
+ * @param {{F?: {bone?: string, rot?: number, rz?: number}, B?: {bone?: string, rot?: number, rz?: number}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({getWorldRotationX: () => number}|null)}|null|undefined} sk
  * @param {boolean} back
  * @returns {number|null}
  */
 export function pointTurn(entry, sk, back) {
   if (!entry || !sk) return null;
-  const mine = back ? entry.B || entry.F : entry.F || entry.B;
-  const other = mine === entry.F ? entry.B : entry.F;
-  for (const p of [mine, other]) {
-    const b = p?.bone ? sk.findBone(p.bone) : null;
-    if (b) return /** @type {{rot?: number}} */ (p).rot === 1 && typeof b.getWorldRotationX === 'function' ? (-b.getWorldRotationX() * Math.PI) / 180 : null;
-  }
-  return null;
+  const { p, bone } = sideOf(entry, sk, back);
+  if (!p) return null;
+  if (bone && p.rot === 1) return typeof bone.getWorldRotationX === 'function' ? (-bone.getWorldRotationX() * Math.PI) / 180 : null;
+  return ((Number(p.rz) || 0) * Math.PI) / 180;
 }
 
 /**
@@ -121,11 +143,8 @@ export function pointTurn(entry, sk, back) {
  */
 export function pointScale(entry, sk, back) {
   if (!entry || !sk) return null;
-  const mine = back ? entry.B || entry.F : entry.F || entry.B;
-  const other = mine === entry.F ? entry.B : entry.F;
-  for (const p of [mine, other]) {
-    const b = p?.bone ? sk.findBone(p.bone) : null;
-    if (!b) continue;
+  const { p, bone: b } = sideOf(entry, sk, back);
+  if (b) {
     if (/** @type {{ls?: number}} */ (p).ls === 2 && typeof b.getWorldScaleX === 'function') return [b.getWorldScaleX(), /** @type {() => number} */ (b.getWorldScaleY)()];
     return /** @type {{ls?: number}} */ (p).ls ? [Number(b.scaleX), Number(b.scaleY)] : [1, 1];
   }
@@ -140,10 +159,9 @@ export const GRAPHIC_TILT = Object.freeze([-0.25881905, 0, 0, 0.96592583]);
 
 /**
  * 2026-11-02 (official client): the board direction [x, y] (not normalised) of point `entry`'s `Transform.up` — what the
- * client's `MountPoint.get_faceTo` gives: that up in the map's frame, its height dropped. A BoneFollower under the skeleton
- * turns with its bone (pointTurn t, or π − t on a skeleton flipped to face left — the flip itself is a negative y scale,
- * which `up` does not see), inside the model's `Graphic` (GRAPHIC_TILT: the board takes its up's y × cos 30°). A point that
- * does not turn keeps the Graphic's up. `facing`: the unit's side (< 0 left).
+ * client's `MountPoint.get_faceTo` gives: that up in the map's frame, its height dropped. The point's turn (pointTurn t),
+ * mirrored facing left when the skeleton's y 180° turns it (pointFlips), inside the model's `Graphic` (GRAPHIC_TILT: the
+ * board takes its up's y × cos 30°). `facing`: the unit's side (< 0 left).
  * @param {{F?: {bone?: string, rot?: number}, B?: {bone?: string, rot?: number}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({getWorldRotationX: () => number}|null)}|null|undefined} sk
  * @param {boolean} back
@@ -151,26 +169,31 @@ export const GRAPHIC_TILT = Object.freeze([-0.25881905, 0, 0, 0.96592583]);
  * @returns {number[]}
  */
 export function pointUp(entry, sk, back, facing) {
-  const t = pointTurn(entry, sk, back);
-  const a = t ?? 0;
+  const a = pointTurn(entry, sk, back) ?? 0;
   // facing left the point's Transform is turned y 180° with its skeleton (pointFlips): its up's x mirrored
-  return [(t != null && facing < 0 ? 1 : -1) * Math.sin(a), Math.cos(a) * (1 - 2 * GRAPHIC_TILT[0] ** 2)];
+  return [(facing < 0 && pointFlips(entry, sk, back) ? 1 : -1) * Math.sin(a), Math.cos(a) * (1 - 2 * GRAPHIC_TILT[0] ** 2)];
 }
 
 /**
  * 2026-11-18 (official client: `SpineAnimator.FlipSkeletonAnimation` faces a unit left by turning its skeleton's Transform
  * y 180° — `localEulerAngles.y` = 180 —, never by the skeleton's scale): whether point `entry` (its side as pointOn) takes
  * that turn into its world rotation, i.e. whether an effect that copies the point's rotation (FollowMountPoint
- * `_keepOriginRotation` 0, an effect placed at 3 MUZZLE_POINT) is mirrored — with the bone's own turn (pointTurn t, not
+ * `_keepOriginRotation` 0, an effect placed at 3 MUZZLE_POINT) is mirrored — with the point's own turn (pointTurn t, not
  * π − t) inside the mirror — when its model faces left. A BoneFollower that follows its bone's rotation (`rot` 1) sets
- * its rotation from the skeleton Transform's, so it always does; another point keeps its own [추정·미조사: a point
- * parented under the skeleton without `rot` would turn too; the tables do not record the parent]. Maintainer report
- * 2026-11-18: 고프닉's aura (`F_FX`) belongs on his bag facing left, 바르카리스 S2's weapon effect on her weapon.
- * @param {{F?: {bone?: string, rot?: number}, B?: {bone?: string, rot?: number}}|null|undefined} entry
+ * its rotation from the skeleton Transform's, so it always does (on this skeleton's bone); 2026-12-14 (official client:
+ * `BoneFollower.DoLateUpdate` sets no rotation without `followBoneRotation`) any other point does when it is a child of
+ * the skeleton's Transform (char_points.py / enemy_bindings.py `skel` 1: Front / Back, most enemies' Spine), not when it
+ * sits beside it under the switcher (HitPoint, HeadPoint). Maintainer report 2026-11-18: 고프닉's aura (`F_FX`) belongs on
+ * his bag facing left, 바르카리스 S2's weapon effect on her weapon.
+ * @param {{F?: {bone?: string, rot?: number, skel?: number}, B?: {bone?: string, rot?: number, skel?: number}}|null|undefined} entry
  * @param {{findBone: (name: string) => ({getWorldRotationX: () => number}|null)}|null|undefined} sk
  * @param {boolean} back
  */
-export const pointFlips = (entry, sk, back) => pointTurn(entry, sk, back) != null;
+export function pointFlips(entry, sk, back) {
+  if (!entry || !sk) return false;
+  const { p, bone } = sideOf(entry, sk, back);
+  return !!p && ((!!bone && p.rot === 1) || p.skel === 1);
+}
 
 /**
  * Where an operator's or token's model and shadow sit in its battle prefab (maintainer decision 2026-10-17: 望's placed

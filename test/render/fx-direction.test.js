@@ -113,14 +113,16 @@ test('L_OR_R: the side\'s own copy, not mirrored again; NONE: slot 0; an empty s
   assert.deepEqual(dirCopies(null, ['a', 'b'], 0, false).names, ['a', 'b']);
 });
 
-test('pointTurn: the bone\'s world rotation (radians, y up) when the point turns with it, else null', () => {
+test('pointTurn: the bone\'s world rotation (radians, y up) when the point turns with it, else its own authored turn `rz` (2026-12-14, FollowMountPoint takes the point\'s rotation)', () => {
   const sk = { findBone: (n) => (n === 'F_Muzzle' || n === 'B_Muzzle' ? { getWorldRotationX: () => -90 } : null) };
   const entry = { F: { bone: 'F_Muzzle', rot: 1, at: [168, 230] }, B: { bone: 'B_Muzzle', rot: 1, at: [169, 243] } };
   // the runtime's y-down angle −90° is the client's +90° (her fan opens behind her — maintainer 2026-10-08)
   assert.equal(pointTurn(entry, sk, false), Math.PI / 2);
   assert.equal(pointTurn(entry, sk, true), Math.PI / 2);
-  assert.equal(pointTurn({ F: { bone: 'F_Muzzle', rot: 0 } }, sk, false), null, 'a point that does not turn');
-  assert.equal(pointTurn({ F: { at: [0, 400] } }, sk, false), null, 'a fixed spot');
+  assert.equal(pointTurn({ F: { bone: 'F_Muzzle', rot: 0 } }, sk, false), 0, 'a point that does not turn: its own rotation, 0');
+  assert.equal(pointTurn({ F: { at: [0, 400] } }, sk, false), 0, 'a fixed spot');
+  assert.equal(pointTurn({ F: { bone: 'F_Muzzle', rz: 90 } }, sk, false), Math.PI / 2, 'its authored turn (char_points.py `rz`)');
+  assert.equal(pointTurn({ F: { bone: 'F_Gone', rot: 1, rz: -45 } }, sk, false), -Math.PI / 4, 'a bone the skeleton lacks: the Transform keeps its own');
   assert.equal(pointTurn(entry, null, false), null);
 });
 
@@ -135,14 +137,23 @@ test('pointUp (2026-11-02, MountPoint.get_faceTo): the point Transform\'s up on 
   assert.ok(near(pointUp(entry, at(-90), false, -1), [1, 0]));
   assert.ok(near(pointUp(entry, at(0), false, -1), [0, c30]));
   assert.ok(near(pointUp({ F: { at: [0, 400] } }, at(-90), false, -1), [0, c30]), 'a point that does not turn: the Graphic\'s up');
+  // 2026-12-14: an authored turn (`rz`), mirrored facing left only under the skeleton's Transform (`skel`)
+  assert.ok(near(pointUp({ F: { at: [0, 400], rz: 90 } }, at(0), false, -1), [-1, 0]), 'beside the skeleton: not mirrored');
+  assert.ok(near(pointUp({ F: { at: [0, 400], rz: 90, skel: 1 } }, at(0), false, -1), [1, 0]), 'under the skeleton: mirrored');
   assert.ok(near(pointUp(entry, null, false, 1), [0, c30]));
 });
 
 test('pointFlips (2026-11-18, official client SpineAnimator.FlipSkeletonAnimation; maintainer report: 고프닉 aura on his bag, 바르카리스 S2 weapon effect): an effect copying a turning point\'s rotation is mirrored facing left, the bone\'s turn inside', () => {
   const sk = { findBone: (n) => (n === 'F_FX' ? { getWorldRotationX: () => -106.6 } : null) };
   assert.equal(pointFlips({ F: { bone: 'F_FX', rot: 1 } }, sk, false), true, 'a BoneFollower following its bone\'s rotation turns with the skeleton\'s y 180°');
-  assert.equal(pointFlips({ F: { bone: 'F_FX', rot: 0 } }, sk, false), false);
+  assert.equal(pointFlips({ F: { bone: 'F_FX', rot: 0 } }, sk, false), false, 'beside the skeleton (the switcher\'s child)');
   assert.equal(pointFlips({ F: { at: [0, 400] } }, sk, false), false);
+  // 2026-12-14 (official client BoneFollower.DoLateUpdate: no rotation without followBoneRotation): a child of the
+  // skeleton's Transform turns with it all the same (char_points.py / enemy_bindings.py `skel`)
+  assert.equal(pointFlips({ F: { bone: 'F_FX', skel: 1 } }, sk, false), true, 'a BoneFollower without rotation under the skeleton');
+  assert.equal(pointFlips({ F: { at: [0, 400], skel: 1 } }, sk, false), true, 'a fixed spot under the skeleton');
+  assert.equal(pointFlips({ F: { bone: 'F_Gone', rot: 1 } }, sk, false), false, 'a bone the skeleton lacks, beside it');
+  assert.equal(pointFlips(null, sk, false), false);
   // the cause (docs/rules/fx.md 「마운트 회전」): π − t unmirrored put 고프닉's glint left of his head, not on his bag
   assert.doesNotMatch(SRC, /Math\.PI - t\b/, 'a point\'s turn facing left is a mirror (pointFlips), not π − t — docs/rules/fx.md 「마운트 회전」');
   assert.match(SRC, /get flip\(\) \{ return turns && pointFlips\(ptsOf\(v\)\?\.\[key\], v\.actor\?\.spine\?\.skeleton, !!v\.entryBack\) \? drawnSide\(v\) : null; \}/);

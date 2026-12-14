@@ -3013,73 +3013,43 @@ function skillDevice(ctx, d, label) {
 }
 
 /**
- * Official drawn size of enemy models (user playtest #6 item 9: 威龙 far too large) → enemies.json `modelScale`.
- * The official client scales every Spine model in its battle prefab (`dyn/battle/prefabs/enemies/<prefab>.prefab`,
- * bundles battle/enm_pfb_*.ab): world size = skeleton units × SkeletonDataAsset.scale (0.01 for all 1731 enemy
- * skeletons, refs/arts/enm_art_*.ab) × the transform scale of Graphic / FaceSwitcher / Spine above the renderer. That
- * transform product is MODEL_SCALE_STANDARD = 0.27 for 1454 of the 2147 enemy prefabs (2080 have exactly one Spine
- * renderer; also the FaceSwitcher of the operators' battle skins), and differs for the rest: the drones are shrunk (威龙 0.16 — its skeleton is 35 % wider than
- * 妖怪's, drawn at 0.20), the small 岁 relics enlarged (铜灯盘 0.5, 青铜镜 0.6). The renderer draws every skeleton at one
- * UNIT.modelScale, so an enemy's `modelScale` = its prefab's product / 0.27 (4 decimals; absent when 1).
- * Values: tools/local-extract/enemy_scales.py over the local client (2026-10-01), keyed by prefab (enemy_database
- * `prefabKey`, "enemy_" dropped) and grouped by the product; every other prefab of data/enemies.json is 0.27.
+ * Official drawn size of an enemy's model (user playtest #6 item 9: 威龙 far too large) → enemies.json `modelScale`,
+ * `modelScaleY`, `mirrorX`. The official client scales every Spine model in its battle prefab
+ * (`dyn/battle/prefabs/enemies/<prefab>.prefab`, bundles battle/enm_pfb_*.ab): world size = skeleton units ×
+ * SkeletonDataAsset.scale (0.01 for every enemy skeleton, refs/arts/enm_art_*.ab) × the transform scale of Graphic /
+ * FaceSwitcher / Spine above the renderer. tools/local-extract/enemy_bindings.py reads that product for every prefab
+ * (tools/assets/local-enemy-bindings.json `skeletons`: [[sx, sy]], signed; [] = no Spine model). Most are the standard
+ * MODEL_SCALE_STANDARD 0.27 (also the FaceSwitcher of the operators' battle skins); the drones are shrunk (威龙 0.16), the
+ * small 岁 relics enlarged (青铜镜 0.6). The renderer draws every skeleton at one UNIT.modelScale, so `modelScale` =
+ * |sx| / 0.27 (4 decimals; absent when 1); `modelScaleY` = sy / |sx| where the prefab stretches its model vertically (the
+ * 帝国炮火先兆者 pair, (0.19, 0.24)); `mirrorX` where sx is negative — the official mirrors the authored model (木制瑞印
+ * −0.4) and the renderer flips its facing on top of the normal direction flip (render/units.js). 2026-12-14: this replaced
+ * the hand tables MODEL_SCALES / MODEL_STRETCH_Y / MIRRORED_PREFABS, which a prefab added after their sweep (2026-10-01)
+ * never reached — 29 enemies were drawn at 0.27 (`enemy_1064_snsbr` 0.24, `enemy_1104_lfkght` 0.28 …). Stops on an enemy
+ * the table lacks (`skeletons` absent: run the extractor) or whose prefab draws several skeletons at different sizes (no
+ * one size to draw); {} without the table. docs/rules/render.md 「유닛 모델 크기」.
  */
 const MODEL_SCALE_STANDARD = 0.27;
-const MODEL_SCALES = new Map([
-  [0.16, ['1005_yokai_3']],
-  [0.18, ['1042_frostd']],
-  [0.19, ['1112_emppnt', '1112_emppnt_2']],
-  [0.2, ['1005_yokai', '1040_bombd', '1041_lazerd', '1041_lazerd_2']],
-  [0.216, ['1067_snslime']],
-  [0.22, ['1005_yokai_2', '1017_defdrn']],
-  [0.23, ['1158_divman', '1161_tidmag', '1161_tidmag_2']],
-  [0.24, ['1009_lurker', '1019_jshoot', '1019_jshoot_2', '1043_zomsbr', '1071_dftman', '1072_dlancer', '1116_liprr', '1116_liprr_2',
-    '1118_lidbox_2', '1160_hvyslr', '1160_hvyslr_2', '1162_magmot', '1165_duhond', '1165_duhond_2', '1168_dumage', '1168_dumage_2',
-    '1183_mlasrt', '1195_sfyin', '1195_sfyin_2', '1197_sfshu', '1197_sfshu_2', '1199_sfjin', '1203_sfhu', '1203_sfhu_2', '1207_sfji',
-    '1207_sfji_2', '1209_sfden', '1209_sfden_2', '1267_nhpbr', '1267_nhpbr_2', '1269_nhfly', '1270_nhstlk', '1270_nhstlk_2',
-    '1272_nhtank', '1272_nhtank_2', '1273_stmgun_2', '1275_dwlock_2', '1500_skulsr', '2002_bearmi', '2003_rockman', '2004_balloon',
-    '2005_axetro', '2008_flking', '2034_sythef']],
-  [0.25, ['1166_dusbr', '1166_dusbr_2', '1169_duphlx', '1169_duphlx_2', '1229_darmy', '1229_darmy_2']],
-  [0.26, ['1000_gopro_2', '1023_jmage', '1025_reveng', '1026_aghost', '1046_agent', '1249_lysdb_2', '1251_lysyta', '1251_lysyta_2',
-    '1252_lysytb_2', '1254_lypa_2', '1283_sgkill', '1283_sgkill_2', '1516_jakill', '1517_xi', '2001_duckmi']],
-  [0.28, ['1006_shield', '1010_demon', '1010_demon_2', '1061_zomshd', '1062_rager_2', '1069_icebrk_2', '1119_vofsd', '1170_dushld',
-    '1170_dushld_2', '1172_dugago', '1172_dugago_2', '1174_duholy', '1174_duholy_2', '1175_dushdo_2', '2025_syufo']],
-  [0.29, ['1081_sotisd', '1513_dekght', '1513_dekght_2']],
-  [0.297, ['2009_csaudc']],
-  [0.3, ['1001_bigbo', '1045_hammer', '1045_hammer_2', '1121_lifbos', '1121_lifbos_2', '1501_demonk', '1535_wlfmster']],
-  [0.31, ['1006_shield_2']],
-  [0.34, ['1006_shield_3']],
-  [0.35, ['1092_mdgint']],
-  [0.4, ['1196_msfyin', '1196_msfyin_2', '1198_msfshu', '1198_msfshu_2', '1202_msfzhi', '1202_msfzhi_2']],
-  [0.5, ['1208_msfji', '1208_msfji_2', '1210_msfden', '1210_msfden_2']],
-  [0.6, ['1200_msfjin', '1200_msfjin_2', '1204_msfhu', '1204_msfhu_2']],
-]);
-const MODEL_SCALE_BY_PREFAB = new Map();
-for (const [v, list] of MODEL_SCALES) for (const k of list) MODEL_SCALE_BY_PREFAB.set(`enemy_${k}`, Math.round((v / MODEL_SCALE_STANDARD) * 1e4) / 1e4);
-
-/**
- * Prefabs the official stretches **vertically** → enemies.json `modelScaleY` (the Graphic node's Y scale ÷ its X scale;
- * 1, absent, = uniform). MODEL_SCALES above only carries the horizontal product, so a model whose `Graphic` has
- * (sx, sy, sz) with sy ≠ sx is drawn too short by a uniform scale. Swept with tools/local-extract/enemy_model_offsets.py
- * over the local client (2026-10-05, PR #211 by @xcdoge): of 242 readable enemy prefabs only two are non-uniform, both
- * 1.263 — the pair 帝国炮火先兆者 / 帝国炮火中枢先兆者, Graphic scale (0.19, 0.24, 0.24) — so the official draws them 26 %
- * taller than their width-implied scale. (The same sweep found no per-model *position* correction for flyers: their
- * Graphic node sits at local (0,0,0), or at the (0,−0.2,−0.06) their ground-unit prefab family shares — unrelated to
- * `bounds.y`; render/units.js FLY_HOVER.) Taken with the mirror below by the owner's decision of 2026-10-06.
- */
-const MODEL_STRETCH_Y = new Map([
-  [1.263, ['1112_emppnt', '1112_emppnt_2']],
-]);
-const MODEL_STRETCH_Y_BY_PREFAB = new Map();
-for (const [v, list] of MODEL_STRETCH_Y) for (const k of list) MODEL_STRETCH_Y_BY_PREFAB.set(`enemy_${k}`, v);
-
-/**
- * Prefabs whose `Graphic` X scale is **negative** → enemies.json `mirrorX: true`: the official mirrors the authored
- * model horizontally, while this pipeline takes `abs(sx)` (enemy_scales.py / MODEL_SCALES), so the renderer flips this
- * model's facing on top of the normal direction flip (render/units.js). From the same sweep: `enemy_1196_msfyin`
- * (木制瑞印, Graphic scale (−0.4, 0.4, 0.24)) is the only such enemy of the 242.
- */
-const MIRRORED_PREFABS = new Set(['enemy_1196_msfyin']);
+function enemyModelSize(ctx, prefab, key) {
+  const binds = ctx.enemyBindings;
+  if (!binds) return {};
+  const rec = binds[key] ?? binds[prefab];
+  const where = 'tools/assets/local-enemy-bindings.json — run tools/local-extract/enemy_bindings.py (docs/rules/render.md 「유닛 모델 크기」)';
+  if (!rec || rec.missing) throw new Error(`${key}: no prefab row in ${where}`);
+  const sk = rec.skeletons;
+  if (!Array.isArray(sk)) throw new Error(`${key}: no \`skeletons\` (its model's size) in ${where}`);
+  if (sk.length > 1) throw new Error(`${key}: its prefab draws ${sk.length} skeletons at different sizes (${JSON.stringify(sk)}) in ${where}`);
+  if (!sk.length) return {};
+  const [sx, sy] = sk[0];
+  if (!(Math.abs(sx) > 0) || !(sy > 0)) throw new Error(`${key}: an unusable skeleton scale ${JSON.stringify(sk[0])} in ${where}`);
+  const r4 = (v) => Math.round(v * 1e4) / 1e4;
+  const modelScale = r4(Math.abs(sx) / MODEL_SCALE_STANDARD), modelScaleY = r4(sy / Math.abs(sx));
+  return {
+    ...(modelScale !== 1 ? { modelScale } : {}),
+    ...(modelScaleY !== 1 ? { modelScaleY } : {}),
+    ...(sx < 0 ? { mirrorX: true } : {}),
+  };
+}
 
 /**
  * The skeleton metadata of an enemy's model in data/assets.json: its local-client model (`spineLocal`, the official
@@ -3891,8 +3861,8 @@ function opHitAt(ctx, spine) {
 /**
  * An enemy's hit point (tools/assets/local-enemy-bindings.json `points.hit`: its animator's `_hitTransform`, the client's
  * `Entity.hitMountPoint` that `RangedAttack.GetTargetLocatable` aims the shots at) → enemies.json `hitAt` { F, B?, modes? }
- * in tiles on the model as opHitAt (`at` × 0.01 × the point's frame scale `sc`, which carries the prefab's Graphic scale —
- * not the hand table MODEL_SCALES). A point that follows a bone (无 fixed spot: 守墓石像, “斩胄之剑”, “破胄之锤”) is where
+ * in tiles on the model as opHitAt (`at` × 0.01 × the point's frame scale `sc`, which carries the prefab's Graphic scale
+ * as its drawn size does, enemyModelSize). A point that follows a bone (无 fixed spot: 守墓石像, “斩胄之剑”, “破胄之锤”) is where
  * that bone stands in the first frame of the mode's attack clip (tools/assets/op-mount-poses.json, mount-poses.mjs) — the
  * client reads the bone live as the shot leaves; `modes` { <mode>: { F, B? } } for an attack mode whose clip puts it
  * elsewhere (守墓石像 `Fly`). Throws on an enemy the table lacks or whose bone it does not pose; null without the table.
@@ -4239,8 +4209,7 @@ function buildEnemies(ctx) {
     const descRaw = mv(data.description);
     const giant = enemyGiantBoss(ctx, mv(data.prefabKey) || key, key);
     const blockVolume = enemyBlockVolume(ctx, mv(data.prefabKey) || key, key);
-    const modelScale = MODEL_SCALE_BY_PREFAB.get(mv(data.prefabKey) || key) ?? null;
-    const modelScaleY = MODEL_STRETCH_Y_BY_PREFAB.get(mv(data.prefabKey) || key) ?? null;
+    const modelSize = enemyModelSize(ctx, mv(data.prefabKey) || key, key);
     // (the clip its attack ability names, renamed by its first mode's `_replaceAnimPairs`, when the model has it)
     const timingRow = enemyTiming(ctx, mv(data.prefabKey) || key, key);
     checkEnemyKeySpeeds(timingRow, key);
@@ -4292,9 +4261,7 @@ function buildEnemies(ctx) {
       ...(blockVolume != null && blockVolume !== 1 ? { blockVolume } : {}),
       ...(STATIC_BODIES.has(key) ? { staticBody: true } : {}),
       ...(ENEMY_SKILL_DEVICES[key] ? { devices: ENEMY_SKILL_DEVICES[key].map((d) => skillDevice(ctx, d, `enemy ${key}`)) } : {}),
-      ...(modelScale != null && modelScale !== 1 ? { modelScale } : {}),
-      ...(modelScaleY != null && modelScaleY !== 1 ? { modelScaleY } : {}),
-      ...(MIRRORED_PREFABS.has(mv(data.prefabKey) || key) ? { mirrorX: true } : {}),
+      ...modelSize,
       ...(attackAnim ? { attackAnim } : {}),
       // how long after its death it leaves the battle's unit list (enemyRecycle; battle/deploy.js recycleDelay)
       ...enemyRecycle(ctx, timingRow, mv(data.prefabKey) || key, key),

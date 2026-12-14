@@ -10,9 +10,14 @@ The points are Transforms of the battle model (chararts/<charId>.ab `DefaultSkin
 sit at a fixed spot of the skeleton. Their local position is in skeleton units × the SkeletonDataAsset `scale` (0.01):
 char_245_cello Front/SpecialPoint0 (0.602, 1.785) = bone F_Weapon_Chord (60.2, 178.5) in the Idle pose.
 
-Writes { charId: { muzzle | hit | head | sp<N>: { F?: point, B?: point } } } with point = { bone?: name, rot?: 1, ls?: 1 | 2, noFlip?: 1, sc?: [sx, sy], at: [x, y] }
+Writes { charId: { muzzle | hit | head | sp<N>: { F?: point, B?: point } } } with point = { bone?: name, rot?: 1, ls?: 1 | 2, noFlip?: 1, skel?: 1, rz?: deg, sc?: [sx, sy], at: [x, y] }
 (`at` in skeleton units, y up; `bone` the bone it follows, `rot` when it also turns with the bone, `ls` when it takes the
-bone's local scale (2: its world scale), `noFlip` when it does not follow the skeleton's flip; `sc` the scale of the
+bone's local scale (2: its world scale), `noFlip` when it does not follow the skeleton's flip; `skel` when it is a child
+of the skeleton's own Transform (Front / Back, not the switcher): the client faces a unit left by turning that Transform
+y 180° (`SpineAnimator.FlipSkeletonAnimation`), so the point's rotation turns with it even without `rot` — a BoneFollower
+without `followBoneRotation` leaves its Transform's rotation alone (`BoneFollower.DoLateUpdate`); `rz` the point's own
+z turn in degrees where it does not follow the bone's (the authored local rotation, the client's for an effect that takes
+the point's rotation; absent = 0); `sc` the scale of the
 transforms above the point up to the prefab root where it is not the standard 0.27 — the point sits `at` × the skeleton's
 0.01 × sc from the root on the model's plane) to
 tools/assets/local-char-points.json (reviewed in git) and public/assets/local/fx/points.json (read by render/fxgame.js,
@@ -223,6 +228,12 @@ def points_of(path, root=None, env=None):
                         pt['ls'] = 2 if d.get('useAppliedLocalScale') else 1
                     if not d.get('followSkeletonFlip'):
                         pt['noFlip'] = 1
+            # (2026-12-14) under the skeleton's own Transform (Front / Back), or beside it (the switcher's HeadPoint, HitPoint)
+            skel, rz = point_turns(objs, tt, go_mbs, tr, 'rot' in pt)
+            if skel:
+                pt['skel'] = 1
+            if rz:
+                pt['rz'] = rz
             # every point sits in the Front / Back renderer's frame or the switcher's (HeadPoint, HitPoint) — the same
             # skeleton frame (both at the switcher's origin, scale 1)
             fs = frame_scale(objs, tt, tt(tr)['m_Father']['m_PathID'])
@@ -233,6 +244,27 @@ def points_of(path, root=None, env=None):
             for s1 in side:
                 out.setdefault(key, {})[s1] = pt
     return {k: {s1: v[s1] for s1 in ('F', 'B') if s1 in v} for k, v in out.items()} or None
+
+
+def is_skeleton(tt, go_mbs, tr):
+    """Whether Transform `tr` is a Spine skeleton's own (its GameObject carries a renderer with a `skeletonDataAsset`)."""
+    return any(isinstance(d.get('skeletonDataAsset'), dict) and d['skeletonDataAsset'].get('m_PathID')
+               for d in go_mbs.get(tt(tr)['m_GameObject']['m_PathID'], []))
+
+
+def point_turns(objs, tt, go_mbs, tr, follows_rot):
+    """(skel, rz) of point Transform `tr`: `skel` True when a skeleton's Transform is above it (the client's left-facing
+    y 180° turn of that Transform turns the point too), `rz` its own local z turn in degrees (0.1) where the BoneFollower
+    does not overwrite it (`follows_rot`: it does), 0 when none."""
+    import math
+    p, skel = tt(tr)['m_Father']['m_PathID'], False
+    while p in objs and not skel:
+        skel = is_skeleton(tt, go_mbs, p)
+        p = tt(p)['m_Father']['m_PathID']
+    q = tt(tr)['m_LocalRotation']
+    rz = 0 if follows_rot else round(math.degrees(2 * math.atan2(q['z'], q['w'])), 1)
+    rz = (rz + 180) % 360 - 180 if rz else 0
+    return skel, (0 if abs(rz) < 0.05 else rz)
 
 
 def frame_scale(objs, tt, tr):

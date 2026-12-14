@@ -48,6 +48,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from client_path import bundle, bundle_copies, bundle_files, client_data, kit_only, plain_bundle_name  # noqa: E402
 from char_modes import load_tree  # noqa: E402
+from char_points import MODEL_FRAME, frame_scale, point_turns  # noqa: E402
 from enemy_projectiles import reach_ground  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -331,13 +332,17 @@ def read_buff_templates(game):
 
 
 def points_of_bundle(f):
-    """{prefab root: {muzzle|hit|head|sp<N>: {F?/B?: {bone?, rot?, sc?, at: [x, y] skeleton units}}}} of one enemy bundle — the
-    reading of char_points.py (the enemies' SkeletonDataAsset sits in another bundle, refs/arts/enm_art_*: its scale is 0.01
-    for every enemy skeleton the battle prefabs point at — read 2026-10-31). `sc` [sx, sy] (2026-11-18): the scale of the
-    transforms above the point up to the prefab root (Graphic's), only where it is not the standard 0.27 — the point sits
-    `at` × 0.01 × sc from the root on the model's plane (tools/build-data.mjs enemyHitAt). Also the animators without a face
-    switcher (EmptyAnimator: 刺胄之弹, 淤困之茧; MeshAnimator), whose fields are `_hitTransform`, `_headTransform` and
-    `_muzzle` / `_muzzleTransform`."""
+    """{prefab root: {points: {muzzle|hit|head|sp<N>: {F?/B?: {bone?, rot?, skel?, rz?, sc?, at: [x, y] skeleton units}}},
+    skeletons: [[sx, sy], …]}} of one enemy bundle — the points as char_points.py reads them (the enemies' SkeletonDataAsset
+    sits in another bundle, refs/arts/enm_art_*: its scale is 0.01 for every enemy skeleton the battle prefabs point at — read
+    2026-10-31). `sc` [sx, sy] (2026-11-18): the scale of the transforms above the point up to the prefab root (Graphic's),
+    only where it is not the standard 0.27 — the point sits `at` × 0.01 × sc from the root on the model's plane
+    (tools/build-data.mjs enemyHitAt). Also the animators without a face switcher (EmptyAnimator: 刺胄之弹, 淤困之茧;
+    MeshAnimator), whose fields are `_hitTransform`, `_headTransform` and `_muzzle` / `_muzzleTransform`.
+    `skeletons` (2026-12-14): the drawn size of the prefab's Spine model — the product of the transform scales from the
+    prefab root (excluded) down to each skeleton renderer (Graphic × FaceSwitcher × Spine, signed: a negative x mirrors
+    the model), the distinct ones of the active renderers (of all when none is active: 镭射机关's is switched on in battle);
+    [] for a prefab without one. tools/build-data.mjs enemyModelSize reads it."""
     import aklz4  # noqa: F401
     import UnityPy
     env = UnityPy.load(str(f))
@@ -348,7 +353,7 @@ def points_of_bundle(f):
         if pid not in cache:
             cache[pid] = objs[pid].read_typetree()
         return cache[pid]
-    go_mbs, anims, tr_of_go = {}, [], {}
+    go_mbs, anims, tr_of_go, skels = {}, [], {}, []
     for pid, o in objs.items():
         t = o.type.name
         if t == 'Transform':
@@ -361,6 +366,9 @@ def points_of_bundle(f):
             go_mbs.setdefault(d['m_GameObject']['m_PathID'], []).append(d)
             if ('_faceSwitcher' in d and ('_front' in d or '_hitTransform' in d)) or is_plain_animator(d):
                 anims.append(d)
+            ref = d.get('skeletonDataAsset')
+            if isinstance(ref, dict) and ref.get('m_PathID'):
+                skels.append(d)
 
     def root_of(go):
         tr, name = tr_of_go.get(go), None
@@ -400,6 +408,12 @@ def points_of_bundle(f):
                             pt['ls'] = 2 if d.get('useAppliedLocalScale') else 1
                         if not d.get('followSkeletonFlip'):
                             pt['noFlip'] = 1
+                # (2026-12-14) whether the skeleton's left-facing turn turns it, and its own turn (char_points.py)
+                skel, rz = point_turns(objs, tt, go_mbs, tr, 'rot' in pt)
+                if skel:
+                    pt['skel'] = 1
+                if rz:
+                    pt['rz'] = rz
                 sc = frame_scale(objs, tt, tt(tr)['m_Father']['m_PathID'])
                 if abs(sc[0] - MODEL_FRAME) > 1e-4 or abs(sc[1] - MODEL_FRAME) > 1e-4:
                     pt['sc'] = [round(sc[0], 4), round(sc[1], 4)]
@@ -407,31 +421,31 @@ def points_of_bundle(f):
                 for s1 in side:
                     pts.setdefault(key, {})[s1] = pt
         if root and pts:
-            out.setdefault(root, pts)
+            out.setdefault(root, {'points': pts})
+    # the skeleton renderers' frames, per root: (active, [sx, sy])
+    frames = defaultdict(list)
+    for d in skels:
+        go = d['m_GameObject']['m_PathID']
+        tr, on = tr_of_go.get(go), bool(d.get('m_Enabled', 1))
+        t = tr
+        while t in objs:
+            on = on and bool(tt(tt(t)['m_GameObject']['m_PathID']).get('m_IsActive', 1))
+            t = tt(t)['m_Father']['m_PathID']
+        if tr in objs:
+            sx, sy = frame_scale(objs, tt, tr)
+            frames[root_of(go)].append((on, [round(sx, 4), round(sy, 4)]))
+    for root, lst in frames.items():
+        use = [v for on, v in lst if on] or [v for _on, v in lst]
+        out.setdefault(root, {'points': {}})['skeletons'] = [list(v) for v in dict.fromkeys(tuple(v) for v in use)]
+    for rec in out.values():
+        rec.setdefault('skeletons', [])
     return out
-
-
-# the standard scale of a battle model's frame (the Graphic node: tools/build-data.mjs MODEL_SCALE_STANDARD)
-MODEL_FRAME = 0.27
 
 
 def is_plain_animator(d):
     """An animator without a face switcher that names a hit point: EmptyAnimator (`_effectWhiteList`) or MeshAnimator
     (`_animation`) — the client's `Entity.hitMountPoint` is its `_hitTransform` as for the others."""
     return '_faceSwitcher' not in d and '_hitTransform' in d and ('_effectWhiteList' in d or '_animation' in d)
-
-
-def frame_scale(objs, tt, tr):
-    """(sx, sy): the product of the local scales of Transform `tr` and its parents, the prefab root's excluded."""
-    sx = sy = 1.0
-    while tr in objs:
-        t = tt(tr)
-        if t['m_Father']['m_PathID'] not in objs:
-            break
-        sx *= t['m_LocalScale']['x']
-        sy *= t['m_LocalScale']['y']
-        tr = t['m_Father']['m_PathID']
-    return sx, sy
 
 
 def read_points(game, pattern='battle/enm_pfb*.ab', keys=None):
@@ -1713,7 +1727,7 @@ def main():
     def reads(game, cache):
         P = cached(cache, 'enemies.pkl', lambda: read_enemies(game))
         PR = cached(cache, 'proj.pkl', lambda: read_projectiles(game))
-        PTS = cached(cache, 'points.pkl', lambda: read_points(game))
+        PTS = cached(cache, 'points-2.pkl', lambda: read_points(game))   # (-2, 2026-12-14: skel / rz, skeletons)
         if cache and (cache / 'fx_index.json').exists():
             FX = {k.lower(): v for k, v in json.loads((cache / 'fx_index.json').read_text()).items()}
         else:
@@ -1723,7 +1737,7 @@ def main():
         BT = cached(cache, 'buff_templates.pkl', lambda: read_buff_templates(game))
         TOK = cached(cache, 'tokens.pkl', lambda: read_tokens(game, set(DEV)))
         SKP = cached(cache, 'skill_prefabs.pkl', lambda: read_skill_prefabs(game, {k for v in DEV.values() for k in v}))
-        PTS = dict(PTS, **cached(cache, 'token_points.pkl', lambda: read_points(game, 'pkgrps/btl_pfb_tokens_*.ab', set(DEV))))
+        PTS = dict(PTS, **cached(cache, 'token_points-2.pkl', lambda: read_points(game, 'pkgrps/btl_pfb_tokens_*.ab', set(DEV))))
         BOX = cached(cache, 'root_colliders.pkl', lambda: read_root_colliders(game))
         GB = cached(cache, 'global_buffs.pkl', lambda: read_global_buffs(game))
         return P, PR, PTS, FX, BT, TOK, SKP, BOX, GB
@@ -1779,8 +1793,10 @@ def main():
                 r['hitRadius'] = c['r']
             if 'roff' in c:
                 r['hitRadiusOff'] = c['roff']
-        if PTS.get(root):
-            r['points'] = PTS[root]
+        if (PTS.get(root) or {}).get('points'):
+            r['points'] = PTS[root]['points']
+        # (2026-12-14) the drawn size of its Spine model (points_of_bundle `skeletons`; tools/build-data.mjs enemyModelSize)
+        r['skeletons'] = (PTS.get(root) or {}).get('skeletons', [])
         pk = []
         for ab in r['abilities']:
             for p in ab.get('projectiles') or []:

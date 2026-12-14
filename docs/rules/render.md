@@ -139,9 +139,15 @@
 
 ## 유닛 모델 크기 (2026-10-08, 관리자 제공 공식 PC 캡처)
 - 근거(클라이언트 EN): 오퍼레이터 전투 스킨 `chararts/<char>.ab defaultskin.prefab` FaceSwitcher 스케일 0.27 × SkeletonDataAsset 0.01(호시구마·첸 등
-  확인), 적도 같은 0.27 표준(`enemy_scales.py`), 타일 = Unity 1단위. 캐릭터 프리팹 `Graphic`이 X축 −30°로 기울어 30° 카메라(`projection.js OFFICIAL`)를 정면으로
+  확인), 적도 같은 0.27 표준(아래 「적」), 타일 = Unity 1단위. 캐릭터 프리팹 `Graphic`이 X축 −30°로 기울어 30° 카메라(`projection.js OFFICIAL`)를 정면으로
   보므로 화면에서 스켈레톤 1단위 = 발 위치의 타일당 px × 0.0027. 원본은 `UNIT.modelScale` 1/320(≈ 16 % 큼) → **0.0027**(`style.js`),
   머리 높이 `UNIT.headroom` 1.18 → 1.02(같은 비율; 이펙트 head/body 앵커·숫자 위치가 따라감).
+- 적(2026-12-14, 공식 클라에서 확인): 그림 크기는 프리팹 뿌리 아래 스켈레톤 렌더러까지의 Transform 크기 곱(Graphic × FaceSwitcher × Spine, 부호 있음)을
+  `tools/local-extract/enemy_bindings.py`가 프리팹마다 `skeletons`로 싣고 `tools/build-data.mjs enemyModelSize`가 `enemies.json` `modelScale`(|sx| ÷ 0.27)·
+  `modelScaleY`(sy ÷ |sx|, 帝国炮火先兆者 둘)·`mirrorX`(sx < 0, 木制瑞印)로 낸다. 전에는 손 표 `MODEL_SCALES`·`MODEL_STRETCH_Y`·`MIRRORED_PREFABS`(2026-10-01
+  스윕)였고 그 뒤에 들어온 적 29개가 0.27로 그려졌다(예 `enemy_1064_snsbr` 0.24, `enemy_1104_lfkght` 0.28, 다수 0.25). 렌더러가 켜진 것만 셈(모두 꺼져 있으면
+  전부 — `enemy_1183_mlasrt`), 크기가 다른 스켈레톤이 둘 이상이거나 표에 행이 없으면 build-data가 멈춘다. [화면 미확인]
+  재발 방지: 원인 제거 — build-data가 추출 표 `skeletons`를 읽음(손 표 삭제).
 - 소환물: 프리팹마다 곱이 달라(`pkgrps/btl_pfb_tokens_*.ab`) 적처럼 0.27 대비 계수 `units.js TOKEN_MODEL_K`: 医疗探机·诅咒娃娃 0.4, 香槟炸弹·
   银灰(svash2) 독수리 3종 0.25, 나머지 0.27(tokens.json 전부 확인; char_605/613·acloon은 프리팹 못 찾음 → 1).
 - 화면 대조(타일 폭 대비 키, 머리 끝~발): 琳琅诗怀雅 공식(공식 PC 캡처, 공격 중) 1.14 · 수정 전 1.24 · 수정 후 1.08;

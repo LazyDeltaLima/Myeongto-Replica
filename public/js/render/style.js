@@ -224,7 +224,7 @@ export function statusIconKey(key) {
 export const UNIT = Object.freeze({
   /**
    * Spine skeleton units → world tiles: the client's battle skin prefab (chararts `defaultskin.prefab`: FaceSwitcher scale
-   * 0.27 × SkeletonDataAsset scale 0.01; enemies the same 0.27 standard, tools/local-extract/enemy_scales.py) on a tile of 1
+   * 0.27 × SkeletonDataAsset scale 0.01; enemies the same 0.27 standard, tools/build-data.mjs enemyModelSize) on a tile of 1
    * Unity unit, drawn on a plane facing the 30° camera (charpack `Graphic` rotation −30° about X) — so on screen a skeleton
    * unit is 0.0027 × the camera's px per tile at the feet, as here. User report 2026-10-08 (official PC capture): it was
    * upstream's 1 / 320 (≈ 16 % too big).
