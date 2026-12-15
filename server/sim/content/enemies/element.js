@@ -316,12 +316,15 @@ function kitParasite(ab) {
   }];
 }
 
-/** 卷心籽 (ignited): its boom is projectile_enemy_ftzlc — CircleCollider2D 1.25, `_lifeTime` 0.4 s (deathBoom `delay`;
- *  until 2026-11-14 at the knock-out). */
-const FTZLC_BOOM = { r: 1.25, life: 0.4 };
+/** 卷心籽 (ignited): its boom is projectile_enemy_ftzlc — CircleCollider2D 1.25 — that its mode OnFire's talent `boom`
+ *  (projectile_on_killed) leaves as it falls: deathBoom `proj` — it strikes as the record's `life` (0.4 s) ends (until
+ *  2026-11-14 at the knock-out; until 2026-12-16 a constant here, the extraction missing a mode's talents). Its prefab has no
+ *  Muzzle, so the record has no `from` and the blast stands on its spot [추정·엔진: the client then makes the projectile
+ *  without a start point — docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄]. */
+const FTZLC_BOOM_RADIUS = 1.25;
 /** @type {AbKit} */
 function kitIgnitable(ab) {
-  return [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, type: 'arts', r: FTZLC_BOOM.r, delay: FTZLC_BOOM.life, cond: (e) => !!e.mem.ab.ignited, sil: true, ability: 'boom' })];
+  return [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, type: 'arts', r: FTZLC_BOOM_RADIUS, proj: 'boom', cond: (e) => !!e.mem.ab.ignited, sil: true, ability: 'boom' })];
 }
 
 /**

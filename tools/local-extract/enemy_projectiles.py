@@ -4,7 +4,8 @@
 An enemy ability that shoots names its projectile prefab (`_projectileKey`, fired from the model point
 `_mountPointType`, Entity.MountPointType) on the ability MonoBehaviour of its prefab (battle/enm_pfb_*.ab:
 `<id>/Modes/<mode>/Body/Attack|Combat` for the normal attack, `Skills/<name>` or `Modes/<mode>/…/Skills/<name>` for a
-skill, `Talents/<name>` for a talent — a talent's buff may name it in its blackboard, and the emitting node of the buff's
+skill, `Talents/<name>` or `Modes/<mode>/…/Talents/<name>` for a talent (卷心籽's boom lives in its mode OnFire; read only
+from the root, its row was empty until 2026-12-16) — a talent's buff may name it in its blackboard, and the emitting node of the buff's
 template the point it leaves: talent_emits). The projectile prefab
 (battle/prefabs/[uc]projectiles.ab) moves by one movement behaviour, recognised here by its serialized fields (the client's
 classes, namespace Torappu.Battle.Projectiles):
@@ -454,7 +455,7 @@ def enemy_entry(root, sub, proj_keys, templates=None):
     for gp, d, _ in sub:
         rel = gp[len(root) + 1:]
         m = re.search(r'(?:^|/)Skills?/([^/]+)', rel)
-        t = re.match(r'Talents/([^/]+)', rel)
+        t = re.search(r'(?:^|/)Talents/([^/]+)', rel)
         if m and d.get('_projectileKey'):
             lst = skills.setdefault(m.group(1), [])
             s = shot(d)

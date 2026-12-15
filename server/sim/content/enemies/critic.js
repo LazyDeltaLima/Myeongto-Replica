@@ -669,10 +669,11 @@ function kitSnowballer(ab, e) {
  */
 const WINBOM_BEGIN = 0.6, WINBOM_LOOP = 1;
 /**
- * “喷射罐”'s knock-out blast, projectile_enemy_winbom: its CircleCollider2D radius and LIMITED `_lifeTime` (no movement,
- * `_alwaysReachInTheEnd` with `_onlyCheckHitWhenReachTarget` — it strikes as its life ends, as 冰原卫法者's).
+ * “喷射罐”'s knock-out blast, projectile_enemy_winbom: its CircleCollider2D radius (no movement, `_alwaysReachInTheEnd` with
+ * `_onlyCheckHitWhenReachTarget` — it strikes as its LIMITED life ends, data/enemies.json `talentProj.Boom.life`: boomLife,
+ * as 冰原卫法者's; until 2026-12-16 a constant here, the extraction missing a mode's talents).
  */
-const WINBOM_BLAST_RADIUS = 1.55, WINBOM_BLAST_DELAY = 1;
+const WINBOM_BLAST_RADIUS = 1.55;
 
 /**
  * “喷射罐” / “喷爆罐” (enm_pfb_15). Its normal attack (WINBOM_BEGIN): an arts channel on its target within range (1, ground
@@ -680,7 +681,7 @@ const WINBOM_BLAST_RADIUS = 1.55, WINBOM_BLAST_DELAY = 1;
  * `Boom.attack@cooldown` s standing, and as the cast ends (ON_CAST_END, for any finish reason — AbilityStandard.OnCastEnd)
  * BuffToOwner enemy_winbom_attack_cd: DISARMED for `Boom.attack@attack_cd` (3) s — the next attack 7 s after the last
  * began (PRTS 「单次普通攻击持续4s…结束后进入3s冷却」). Talents/Boom (BslimeTalent_1, SILENCE line): knocked out, not while
- * 沉默 (projectile_on_killed), projectile_enemy_winbom where it fell — WINBOM_BLAST_DELAY s later arts ATK ×
+ * 沉默 (projectile_on_killed), projectile_enemy_winbom where it fell — its life (boomLife) later arts ATK ×
  * `Boom.atk_scale` (AdvancedApplyDamage MAGICAL, SPLASH) and `Boom.freeze` (10) s of 寒冷 (`_projectileBuffs` e2c_cold) on
  * the ground allies within WINBOM_BLAST_RADIUS (HitBehaviour `targetSide` 2: the operators' side only). Its
  * enemy_winbom_t[extinguish] puts out 紧急供暖器 (trap_winfire) in its 3 × 3, which no 规程 field has. The battle waits
@@ -736,9 +737,11 @@ function kitJetCanister(ab) {
     sil: true,
     death(c, b, e) {
       if (c.reason !== 'killed') return;
-      const x = e.x, y = e.y, atk = e.s.atk;
-      b.fx('telegraph', { x, y, r: WINBOM_BLAST_RADIUS, dur: WINBOM_BLAST_DELAY, kind: 'deathBoom', id: e.id, ability: 'Boom' });
-      b.after(WINBOM_BLAST_DELAY, () => {
+      // (centred on its spot, not its muzzle — talentProj.Boom.from stands 0.53 tiles to the side its model faces, and the sim
+      // holds no walking side of an enemy: archetypes.js talentShotSpot)
+      const x = e.x, y = e.y, atk = e.s.atk, life = boomLife(e, 'Boom');
+      b.fx('telegraph', { x, y, r: WINBOM_BLAST_RADIUS, dur: life, kind: 'deathBoom', id: e.id, ability: 'Boom' });
+      b.after(life, () => {
         b.fx('explode', { x, y, r: WINBOM_BLAST_RADIUS, kind: 'deathBoom', id: e.id, ability: 'Boom' });
         for (const u of areaAllies(b, e, x, y, WINBOM_BLAST_RADIUS)) {
           if (u.isFlying) continue;

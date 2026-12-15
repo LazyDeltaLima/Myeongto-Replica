@@ -2037,7 +2037,7 @@ test('“喷射罐”: a 4 s arts channel of 3 hits (0.6, 1.6, 2.6 s), then 3 s 
     h.b.kill(e, w);
     const n0 = hits.length;
     runFor(h, 0.95);
-    assert.equal(hits.length, n0, 'not before the projectile\'s 1 s life ends');
+    assert.equal(hits.length, n0, 'not before the projectile\'s 1 s life ends (data talentProj.Boom.life — its talent lives in a mode, tools/local-extract/enemy_projectiles.py reads those too; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄)');
     runFor(h, 0.1);
     const got = hits.slice(n0);
     if (silence) { assert.equal(got.length, 0, 'silenced: no blast'); continue; }

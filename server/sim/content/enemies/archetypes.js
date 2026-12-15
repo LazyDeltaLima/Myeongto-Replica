@@ -235,7 +235,7 @@ const deathSpawn = (key, cnt, extra = {}) => ({
  * stands: the buff owner's point its emitting node names (`EmitProjectile` `_mountPoint` MUZZLE → `Entity.GetMountPoint`, 공식
  * 클라에서 확인 2026-12-16) — the record's `from` (tools/build-data.mjs enemyTalentShotFroms) on the board from `e`'s spot
  * (shared/shotFlight.js boardOffset; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄) —, or `e`'s spot without one
- * (恶尘源石虫: no Muzzle). It fires with no target: the model's side is the one it stands on, `faceLr` for an enemy its walk does
+ * (恶尘源石虫, 卷心籽: no Muzzle). It fires with no target: the model's side is the one it stands on, `faceLr` for an enemy its walk does
  * not turn, else its right side [추정·엔진: the sim holds no walking side of an enemy; the three blasts' muzzles stand 0 or
  * 0.01 tiles off the middle, so the side moves the centre 0.02 tiles at most].
  * @param {Unit} e @param {string} name @returns {{ x: number, y: number }}
@@ -262,21 +262,20 @@ export function boomLife(e, name) {
  * `ability`: the official talent that fires it (all three: `boom`, its buff's projectile_on_killed) — the fx names it, so the
  * render draws that projectile's effects (render/fxgame.js eprojAreaFx / eprojTelegraph).
  * `proj`: the talent's projectile (data/enemies.json `talentProj[proj]`): the blast is centred where it is made (talentShotSpot)
- * and strikes as its life ends (boomLife). `delay` (s), without `proj`: that projectile's life as a constant (卷心籽: its
- * projectile_enemy_ftzlc has no record). 2026-11-14 (공식 클라에서 확인 — projectile_bslime / _snslime / _lrboom 1 s,
+ * and strikes as its life ends (boomLife); without one, on the enemy's spot at once. 2026-11-14 (공식 클라에서 확인 — projectile_bslime / _snslime / _lrboom 1 s,
  * projectile_enemy_ftzlc 0.4 s): the projectile stays where it is made (no movement), `_alwaysReachInTheEnd` with
  * `_onlyCheckHitWhenReachTarget` and `_hitNumType` INFINITY — it strikes every unit in its circle as its life ends, as
  * 冰原卫法者's (critic.js kitIceGuard): fx 'telegraph' { …, dur } as it appears, 'explode' then; the battle waits for it.
  * The ATK is the one it had as it fell (the action's `_cachedAtkKey` atk). Until 2026-11-14 it struck at the knock-out;
- * until 2026-12-16 its circle stood on the enemy's spot, not its muzzle.
- * @param {{ scale: number, type?: string, r?: number, status?: { key: string, dur: number, value?: number } | null, sil?: boolean, cond?: ((e: Unit, a: EnemyAbility) => unknown) | null, noAir?: boolean, ability?: string | null, delay?: number, proj?: string | null }} opts @returns {EnemyAbility}
+ * until 2026-12-16 its circle stood on the enemy's spot, not its muzzle, and 卷心籽's life was a constant (`delay`).
+ * @param {{ scale: number, type?: string, r?: number, status?: { key: string, dur: number, value?: number } | null, sil?: boolean, cond?: ((e: Unit, a: EnemyAbility) => unknown) | null, noAir?: boolean, ability?: string | null, proj?: string | null }} opts @returns {EnemyAbility}
  */
-const deathBoom = ({ scale, type = 'phys', r = BOOM_RADIUS, status = null, sil = true, cond = null, noAir = true, ability = null, delay = 0, proj = null }) => ({
+const deathBoom = ({ scale, type = 'phys', r = BOOM_RADIUS, status = null, sil = true, cond = null, noAir = true, ability = null, proj = null }) => ({
   sil,
   death(c, b, e, a) {
     if (c.reason !== 'killed' || (cond && !cond(e, a))) return;
     const { x, y } = proj ? talentShotSpot(e, proj) : e, atk = e.s.atk, tag = { kind: 'deathBoom', id: e.id, ...(ability ? { ability } : {}) };
-    const wait = proj ? boomLife(e, proj) : delay;
+    const wait = proj ? boomLife(e, proj) : 0;
     const strike = () => {
       b.fx('explode', { x, y, r, ...tag });
       for (const u of areaAllies(b, e, x, y, r)) {

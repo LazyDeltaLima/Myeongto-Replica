@@ -27,7 +27,8 @@ test('高能源石虫 / 冰爆源石虫 / 卷心籽: the death blast names its t
     h.run(0.1);
     // the projectile appears where it fell ('telegraph', its life as `dur`) and strikes as that life ends ('explode')
     const tg = fxOf(h, 'telegraph').filter((x) => x[4]?.kind === 'deathBoom');
-    assert.ok(tg.length === 1 && tg[0][4].id === e.id && tg[0][4].ability === 'boom' && tg[0][4].dur === (key === 'enemy_10065_ftzlc' ? 0.4 : 1), key);
+    assert.ok(tg.length === 1 && tg[0][4].id === e.id && tg[0][4].ability === 'boom' && tg[0][4].dur === (key === 'enemy_10065_ftzlc' ? 0.4 : 1),
+      `${key}: the blast waits its talent projectile's life (data/enemies.json talentProj — 卷心籽's talent lives in its mode OnFire, which tools/local-extract/enemy_projectiles.py must read too; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄)`);
     assert.equal(fxOf(h, 'explode').filter((x) => x[4]?.kind === 'deathBoom').length, 0, `${key}: not yet`);
     h.run(1);
     const ex = fxOf(h, 'explode').filter((x) => x[4]?.kind === 'deathBoom');

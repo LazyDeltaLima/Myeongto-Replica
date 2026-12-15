@@ -2598,6 +2598,14 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `BSLIME_BOOM.life`·`SNSLIME_BOOM.life`·`LRBOOM_LIFE`·`KRGRG_BLAST_DELAY` — 지움). 대상 없이 쏘므로 모델의 좌우는 서 있는 쪽 — 걸음으로 돌지 않는 적은
   `faceLr`, 아니면 오른쪽 [추정·엔진: 시뮬은 적의 걷는 좌우를 들지 않음 — 세 적의 총구는 가운데에서 0 또는 0.01칸이라 좌우가 중심을 많아야 0.02칸 옮김].
   총구가 없는 '악성 분진 원석충'(`enemy_1424_lrboom`)·'신입 제사장 수련생'(`enemy_10156_mncrer`)은 `from` 없이 그 자리 — 시작 점이 null인 투사체라 위 '가상적: 고치'와 같은 [추정·미조사].
+  재능은 프리팹 뿌리의 `Talents/`만이 아니라 모드 몸 아래(`Modes/<모드>/Body/Talents/<이름>`)에도 있다 — '양배추 씨앗'(`enemy_10065_ftzlc`)의 `boom`(모드 OnFire,
+  템플릿 `projectile_on_killed`, 블랙보드 `projectile` = `projectile_enemy_ftzlc`, 수명 0.4초)이 그렇다(공식 클라 프리팹에서 확인). 2026-12-16부터
+  `enemy_projectiles.py`가 둘 다 읽어 그 탄이 `talentProj.boom`으로 실리고 키트는 `deathBoom({ proj: 'boom' })`로 기록의 `life`를 읽는다(전: 추출 행이 비어 손 상수
+  `FTZLC_BOOM.life`). 그 프리팹은 `Graphic._muzzleTransform`이 비어(총구 없음) `from`이 없고 원은 그 자리 — 위 null 시작 점과 같은 [추정·미조사].
+  같은 고침으로 '제트 캐니스터'·'붐 캐니스터'(`enemy_1385_winbom`·`_2`, 모드 몸의 `Boom`)의 죽을 때 탄도 실려 `critic.js kitJetCanister`가 기다림을 `boomLife`로
+  읽지만(전: 손 상수 `WINBOM_BLAST_DELAY`), 원의 중심은 아직 그 자리: 그 총구는 모델이 보는 쪽으로 0.53칸 옆이라 시뮬이 적의 좌우를 들어야 한다.
+  '스카이베일 토스트기'(`enemy_10147_nsbomb`, `Passive`)·'갑주를 꿰뚫는 탄환'(`enemy_9016_acstmr`, `killed`, 총구 없음)의 재능 탄도 실리지만 시뮬은 읽지 않음.
+  재발 방지: `test/sim/enemy-death-shot-events.test.js`(양배추 씨앗의 0.4초)·`test/seasons-act3-enemies.test.js`(제트 캐니스터의 1초) — 모드 몸의 재능을 안 읽으면 둘 다 실패.
 - **키트가 직접 쏘는 투사체**(2026-12-14): 오퍼레이터 자신에게서 유닛으로 쏘는 키트의 투사체는 그 스킬 투사체 기록(`shot.skills[i]`)으로 `shared/tier1.js shotPath`를
   거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),
   스노우헌터 S2(`projectile_chr_snhunt_02`, 전: 손 값 16칸/초 → 10), 아르케토 S2의 첫 화살(`projectile_chr_archet_s2`, 전: 16 → 10; 튕김은 맞은 적 자리에서 16칸/초
