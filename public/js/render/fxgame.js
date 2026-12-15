@@ -887,7 +887,7 @@ export function stageTileFx(stage) {
 /**
  * 2026-11-12 (docs/rules/fx.md 「규정 대포 「염괴포」」, official client: token prefab trap_196_cnnon of pkgrps/btl_pfb_tokens_2.ab):
  * 规程 m10's 盐坨子炮, an enemy-side stage device the sim runs by its key (content/devices.js tickCannon) — its unit has no model
- * (shared/trap-tokens.js EMPTY_BODY_UNITS: the board draws the cannon), so its effects are the board's (createFxLayer setCannons / cannonFx). Its muzzle (`Graphic/Mesh/FixedMuzzle`, the MeshAnimator's
+ * (render/units.js `noModel`, by shared/stage-cannon.js CANNON_KEY: the board draws the cannon), so its effects are the board's (createFxLayer setCannons / cannonFx). Its muzzle (`Graphic/Mesh/FixedMuzzle`, the MeshAnimator's
  * `_muzzleTransform`: local (0, −0.138, −0.456), the mesh facing DOWN) stands 0.456 above the cannon and 0.138 along its
  * barrel; its SpecialPoint0 (`_specialPoint0`, the mesh node trap_196_cnnon) is at the root with the turn of the
  * 土石结构's (the same quaternion, MOUND_SP0_TURN) — every 盐坨子炮 of the data faces DOWN, the only turn read.
@@ -2498,8 +2498,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // 2026-10-11: an airborne (起飞) operator's feet are at the flyers' height (render/units.js `liftoff`; the client's
       // _spawnLocation FOOT / NONE is the entity's place, its fly height included) — 予愿安洁莉娜 S3's range ring is authored to
       // come down from there onto her tile (docs/rules/render.md 「이륙 높이」). (2026-10-21) A flying enemy's too (render/units.js
-      // `flying`: UnitInfo motion FLY or the snapshot's UF.FLYING, drawn `hover` up): its feet effects stayed on the road under it
-      if (v && (v.liftoff || v.flying)) {
+      // `flying`: UnitInfo motion FLY or the snapshot's UF.FLYING, drawn `hover` up): its feet effects stayed on the road under it.
+      // (2026-12-15) Any body drawn off the ground (`hover`: an enemy's prefab height — 吉祥物 −0.3 — or a levitation's rise)
+      if (v && (v.liftoff || v.flying || v.hover)) {
         return {
           get x() { return ex(v) + fdx(); }, get y() { return ey(v) + fdy(); }, get z() { return (v.z || 0) + (v.hover || 0) + fdz(); },
           get alive() { return v.alive; }, get remove() { return v.remove; }, id: v.id, info: v.info,

@@ -1,58 +1,84 @@
-// test/render/empty-body.test.js — 规程's 淤困之茧 (enemy_9036_acweb) drawn as its prefab has it (2026-11-12, docs/rules/render.md
-// 「규정 새 적 모델」): an EmptyAnimator and no Spine, but an enabled Shadow sprite and a UI mount point with no `_alwaysHideHp`
-// (CN battle/enm_pfb_37.ab) — no model and no avatar diamond, its shadow and HP bar as any enemy's (shared/trap-tokens.js
-// EMPTY_BODY_UNITS). Another enemy with no model still shows the diamond.
+// test/render/empty-body.test.js — units whose prefab draws no skeleton, drawn as the prefab has them (docs/rules/render.md
+// 「규정 새 적 모델」): no model and no avatar diamond, their shadow the prefab's own and their bars as any unit's of their
+// side. Which units those are is the data's `noModel` (tools/build-data.mjs: an enemy's `skeletons` [] — enemy_bindings.py —,
+// a summon's attack_timing.py no_model), read here from the committed data the way the field view reads it (lookupDef):
+// 规程's 淤困之茧 (enemy_9036_acweb — an EmptyAnimator, an enabled Shadow sprite: CN battle/enm_pfb_37.ab), 刺胄之弹
+// (enemy_9016_acstmr — no Shadow node: EN battle/enm_pfb_28.ab), 予愿安洁莉娜's S3 marker (token_10071_aglna2_agairp).
+// 盐坨子炮 (trap_196_cnnon) has none either: the 3D board draws its mesh. Another enemy with no model still shows the diamond.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
-import { EMPTY_BODY_UNITS, emptyBody, bodyless, noHpBar } from '../../shared/trap-tokens.js';
+import { setPlaces } from '../../public/js/render/fxpoints.js';
+import { noHpBar } from '../../shared/trap-tokens.js';
+
+const json = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8'));
+const ENEMIES = { ...json('data/enemies.json'), ...json('data/seasons/act3autochess/enemies.json') };
+const TOKENS = json('data/seasons/act3autochess/backups.json').tokens;
 
 let fake, UnitView;
 before(async () => {
   fake = installFakePixi();
   ({ UnitView } = await import('../../public/js/render/units.js'));
 });
-after(() => fake.restore());
+after(() => { fake.restore(); setPlaces(null); });
 
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
 const store = () => ({ picture: () => null, image: async () => null, hasBack: () => false, spineEntry: () => null, spine: { acquire: async () => null, release: () => {} } });
-const enemy = (defId) => new UnitView(fakeViewCtx(fake.P, { assets: store(), cam }),
-  { id: 9, side: 'enemy', kind: 'enemy', defId, spine: defId, tier: 1, x: 5, y: 10, maxHp: 1000 });
+const lookupDef = (info) => (info.side === 'enemy' ? ENEMIES[info.defId] : TOKENS[info.defId]) ?? null;
+const view = (defId, side = 'enemy', kind = 'enemy') => new UnitView(fakeViewCtx(fake.P, { assets: store(), cam, lookupDef }),
+  { id: 9, side, kind, defId, spine: defId, tier: 1, x: 5, y: 10, maxHp: 1000, dir: side === 'enemy' ? undefined : 'RIGHT' });
 let t = 0;
 const frames = (v, n) => { for (let i = 0; i < n; i++) { t += 1 / 60; v.update(1 / 60, cam(), t); } };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const settled = async (v) => { frames(v, 2); await wait(450); frames(v, 30); };   // past PIC_WAIT_MS: a modelless view shows its diamond now
+
+test('the data marks every unit whose prefab draws no skeleton: noModel (tools/build-data.mjs)', () => {
+  const enemies = Object.keys(ENEMIES).filter((k) => ENEMIES[k].noModel).sort();
+  assert.deepEqual(enemies, ['enemy_9016_acstmr', 'enemy_9036_acweb'], 'enemies.json noModel = enemy_bindings.py `skeletons` []');
+  assert.equal(TOKENS.token_10071_aglna2_agairp.noModel, true, 'backups.json tokens noModel = attack_timing.py no_model');
+});
 
 test('淤困之茧: no model, no diamond — its shadow and HP bar kept', async () => {
-  // (规程's 盐坨子炮 too: its mesh is the 3D board's, the unit layer adds only its bars — shared/trap-tokens.js)
-  assert.deepEqual([...EMPTY_BODY_UNITS], ['enemy_9036_acweb', 'trap_196_cnnon']);
-  assert.ok(emptyBody('enemy_9036_acweb') && !bodyless('enemy_9036_acweb'), 'not a bodiless marker: those hide shadow and bars');
-  const v = enemy('enemy_9036_acweb');
-  frames(v, 2);
-  await wait(450);   // past PIC_WAIT_MS: a modelless view would show its placeholder diamond now
-  frames(v, 30);
+  const v = view('enemy_9036_acweb');
+  await settled(v);
   assert.equal(v.actor, null);
   assert.equal(v.fallback.visible, false, 'no avatar diamond');
   assert.ok(v.shadow.alpha > 0.4, `its shadow (${v.shadow.alpha})`);
   assert.ok(!noHpBar('enemy_9036_acweb'), 'its HP bar as an enemy\'s (shown once damaged)');
 });
 
-test('刺胄之弹: no model, no diamond, no shadow — its HP bar kept (docs/rules/render.md 「규정 새 적 모델」)', async () => {
-  // EN battle/enm_pfb_28.ab enemy_9016_acstmr: EmptyAnimator, no Shadow node, a UIMountPoint, no `_alwaysHideHp` — what
-  // shows is its carrying projectile's trail (fxgame.js eshellRide); the icon's missile in a diamond is no part of it
-  assert.ok(bodyless('enemy_9016_acstmr') && !noHpBar('enemy_9016_acstmr'), 'shared/trap-tokens.js BODYLESS_TOKENS, its HP bar kept');
-  const v = enemy('enemy_9016_acstmr');
-  frames(v, 2);
-  await wait(450);
-  frames(v, 30);
+test('刺胄之弹: no model, no diamond, no shadow — its HP bar kept (docs/rules/render.md 「규정 새 적 모델」)', async (tt) => {
+  // EN battle/enm_pfb_28.ab enemy_9016_acstmr: EmptyAnimator, no Shadow node (places.json — model_place.py — `shadow` null),
+  // a UIMountPoint, no `_alwaysHideHp` — what shows is its carrying projectile's trail (fxgame.js eshellRide)
+  setPlaces({ enemy_9016_acstmr: { face: [0, 0, 0], scale: 0.27, graphic: [0, -0.2, -0.06], shadow: null } });
+  tt.after(() => setPlaces(null));
+  const v = view('enemy_9016_acstmr');
+  await settled(v);
   assert.equal(v.fallback.visible, false, 'no avatar diamond');
   assert.equal(v.shadow.alpha, 0, 'no shadow');
+  assert.ok(!noHpBar('enemy_9016_acstmr'), 'its HP bar kept');
+});
+
+test('予愿安洁莉娜\'s S3 marker: no model, no diamond, no shadow, no HP bar', async (tt) => {
+  setPlaces({ token_10071_aglna2_agairp: { face: [0, -0.2, -0.06], scale: 0.27, shadow: null } });
+  tt.after(() => setPlaces(null));
+  const v = view('token_10071_aglna2_agairp', 'ally', 'token');
+  await settled(v);
+  assert.equal(v.fallback.visible, false, 'no avatar diamond');
+  assert.equal(v.shadow.alpha, 0, 'no shadow');
+  assert.ok(noHpBar('token_10071_aglna2_agairp'), 'its `_alwaysHideHp`');
+});
+
+test('盐坨子炮: the board draws it — no diamond on the unit layer', async () => {
+  const v = view('trap_196_cnnon', 'enemy', 'trap');
+  await settled(v);
+  assert.equal(v.fallback.visible, false);
 });
 
 test('another enemy with no model still shows the placeholder diamond', async () => {
-  const v = enemy('enemy_1007_slime');
-  frames(v, 2);
-  await wait(450);
-  frames(v, 30);
+  const v = view('enemy_1007_slime');
+  await settled(v);
   assert.equal(v.fallback.visible, true);
 });

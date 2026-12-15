@@ -450,73 +450,94 @@ describe('impostor refresh slots', () => {
 // vertical offset), so a model whose art hangs below its origin keeps that hang and flies with it — 妖怪 at ≈ 0.9 tiles
 // of rotor clearance. The previous flat 0.32 left every flyer ~1 tile too low (the two 妖怪 drones even had their art
 // under the tile).
-describe('flying units hover FLY_HOVER above the ground, whatever their model', () => {
-  const boundsOf = (key) => { const sp = ASSETS.enemies[key].spine; return (sp.front || sp).bounds; };
-  const MODEL_K = { enemy_1005_yokai: 0.7407, enemy_1005_yokai_2: 0.8148, enemy_1040_bombd: 0.7407, enemy_1042_frostd: 0.6667 };
-  /** Independent algorithm: tiles the art bottom hangs below the unit's ground point. */
-  const sinkOf = (key) => (-boundsOf(key).y / 320) * MODEL_K[key];
+// docs/rules/render.md 「적 몸의 높이」 (official client): an enemy's body is drawn at its prefab root's `Enemy._height` (data
+// `height`, absent = 0), which its HeightController moves to 0.1 tiles a tick (3 tiles a game second, straight); a
+// levitation raises the target 0.65 and shakes the model from 0.2 s in; a dead flyer stays up. FLY_HOVER (1.3) is left for
+// the flyers no Enemy prefab draws (it was every flyer's lift before).
+describe('an enemy body stands at its prefab height (Enemy.HeightController)', () => {
+  const ENEMIES = { ...JSON.parse(readFileSync(path.join(ROOT, 'data/enemies.json'), 'utf8')), ...JSON.parse(readFileSync(path.join(ROOT, 'data/seasons/act3autochess/enemies.json'), 'utf8')) };
+  const TOKENS = JSON.parse(readFileSync(path.join(ROOT, 'data/tokens.json'), 'utf8'));
+  const ctxOf = () => fakeViewCtx(fake.P, { assets: store(), cam, lookupDef: (info) => (info.side === 'enemy' ? ENEMIES[info.defId] : TOKENS[info.defId]) ?? null });
+  const enemy = (defId, extra = {}) => new UnitView(ctxOf(), { id: 1, side: 'enemy', kind: 'enemy', defId, x: 5, y: 12, maxHp: 100, motion: ENEMIES[defId].stats.motion, ...extra }, {});
+  const run = (v, s, t0 = 0) => { for (let i = 0; i < Math.round(s * 60); i++) v.update(1 / 60, cam(), t0 + i / 60); };
 
-  test('FLY_HOVER is the client constant 0.35 in character space, i.e. 0.35 / 0.27 tiles', async () => {
+  test('FLY_HOVER is the client constant 0.35 in character space, i.e. 0.35 / 0.27 tiles (flyers without an Enemy prefab)', async () => {
     const { FLY_HOVER } = await import('../../public/js/render/units.js');
-    const STANDARD_PREFAB_SCALE = 0.27;   // enemies.json modelScale is a multiple of it (units.js enemyModelScale)
-    const want = 0.35 / STANDARD_PREFAB_SCALE;
-    assert.ok(Math.abs(FLY_HOVER - want) < 0.02, `FLY_HOVER ${FLY_HOVER} ≈ 0.35 / ${STANDARD_PREFAB_SCALE} = ${want.toFixed(3)} 格`);
+    const want = 0.35 / 0.27;
+    assert.ok(Math.abs(FLY_HOVER - want) < 0.02, `FLY_HOVER ${FLY_HOVER} ≈ ${want.toFixed(3)} 格`);
   });
 
-  test('every flyer of this mode gets the same lift, whatever its model hangs below its origin', async () => {
-    const { FLY_HOVER } = await import('../../public/js/render/units.js');
-    for (const key of Object.keys(MODEL_K)) {
-      const sink = sinkOf(key);
-      assert.ok(sink > 0, `${key}: the model does hang ${sink.toFixed(3)} tiles below its pivot`);
-      // the lift is model-independent, so a flyer's visible clearance is FLY_HOVER − sink, and it differs per model
-      assert.ok(FLY_HOVER - sink > 0.8, `${key}: 净高度 ${(FLY_HOVER - sink).toFixed(3)} 格（修复前 0.32 − sink 为负 → 贴地）`);
-    }
-    // with the old flat 0.32 the two 妖怪 drones had a negative clearance = art under the tile, and 寒霜 floated 0.25
-    assert.ok(0.32 - sinkOf('enemy_1005_yokai') < 0, 'before: 妖怪 −0.06 tiles');
-    assert.ok(0.32 - sinkOf('enemy_1042_frostd') > 0.2, 'before: 寒霜 floated 0.25 tiles (inconsistent)');
-    // a model whose art starts above its pivot (帝国炮火先兆者) gets the plain FLY_HOVER
-    assert.equal(boundsOf('enemy_1112_emppnt').y > 0, true, '帝国炮火先兆者 art bottom is above the origin');
-    assert.ok(FLY_HOVER > 1.2, 'the sub-tile 0.35 left every flyer about one tile low');
+  test('the data carries the prefab heights: 妖怪 1.2, 黑云 1.0, 주\'s 刃 1.5, a flyer at 0, 吉祥物 −0.3', () => {
+    assert.equal(ENEMIES.enemy_1005_yokai.height, 1.2);
+    assert.equal(ENEMIES.enemy_9009_acfort.height, 1);
+    assert.equal(ENEMIES.enemy_9014_acstma.height, 1.5);
+    assert.equal(ENEMIES.enemy_10146_nscola.height, 0.6);
+    assert.equal(ENEMIES.enemy_2124_dyjsfg.height, -0.3);
+    assert.equal(ENEMIES.enemy_10028_vtswd.stats.motion, 'FLY');
+    assert.equal(ENEMIES.enemy_10028_vtswd.height, undefined, 'a flyer whose prefab height is 0');
+    assert.equal(TOKENS.enemy_9012_acloon.height, 1, '炎佑\'s record carries its enemy prefab\'s height');
   });
 
-  test('a flying UnitView lifts by FLY_HOVER — its body and HP bar ride it, its shadow stays on the ground; a ground view keeps its feet on the tile', async (t) => {
-    const { FLY_HOVER } = await import('../../public/js/render/units.js');
-    const bounds = boundsOf('enemy_1005_yokai');
-    const entry = { skel: '/s/x.skel', atlas: '/s/x.atlas', textures: ['/s/x.png'], anims: { idle: 'Idle' }, animations: { Idle: 1 }, bounds };
-    const assets = {
-      picture: () => null, image: async () => null, spineEntry: () => entry,
-      spine: { acquire: async () => ({ animations: [{ name: 'Idle' }] }), release() {} },
-    };
-    const ctx = fakeViewCtx(fake.P, { assets, cam: cam, lookupDef: () => ({ modelScale: MODEL_K.enemy_1005_yokai }) });
-    // both views at the prefab's own place (the local table, by prefab name; without it a walker and a flyer differ)
+  test('it rises to its height at 3 tiles a game second, straight — its body and HP bar ride it, its shadow stays on the ground', async (t) => {
     setPlaces({ enemy_1005_yokai: { face: [0, 0, 0], scale: 0.2, shadow: { at: [0, 0], sx: 0.06, sy: 0.06 } } });
     t.after(() => setPlaces(null));
-    const fly = new UnitView(ctx, { id: 1, side: 'enemy', kind: 'enemy', defId: 'enemy_1005_yokai', x: 5, y: 12, maxHp: 100, motion: 'FLY' }, {});
+    const fly = enemy('enemy_1005_yokai');
     await tick(); await tick();
-    for (let i = 0; i < 180; i++) fly.update(1 / 60, cam(), i / 60);
-    assert.ok(Math.abs(fly.hover - FLY_HOVER) < 1e-3, `hover ${fly.hover.toFixed(3)} ≈ FLY_HOVER ${FLY_HOVER}`);
-    const ground = new UnitView(ctx, { id: 2, side: 'enemy', kind: 'enemy', defId: 'enemy_1005_yokai', x: 5, y: 12, maxHp: 100 }, {});
+    run(fly, 0.2);
+    assert.ok(Math.abs(fly.hover - 0.6) < 0.06, `0.2 s in: ${fly.hover.toFixed(3)} ≈ 0.6 (straight, not an ease)`);
+    run(fly, 1, 0.2);
+    assert.ok(Math.abs(fly.hover - 1.2) < 1e-9, `its prefab's 1.2, not FLY_HOVER: ${fly.hover}`);
+    const ground = new UnitView(ctxOf(), { id: 2, side: 'enemy', kind: 'enemy', defId: 'enemy_1005_yokai', x: 5, y: 12, maxHp: 100 }, {});
     await tick(); await tick();
-    for (let i = 0; i < 60; i++) ground.update(1 / 60, cam(), i / 60);
-    assert.equal(ground.hover, 0, 'a ground unit is not lifted');
-    // the same tile: the flyer's body (and the bar above it) is FLY_HOVER higher on screen, the shadows coincide
+    run(ground, 1);
+    assert.equal(ground.hover, 0, 'a unit on the ground against its data (a kit landed it) stands on its tile');
     const c = cam();
     const lift = c.project(5, 12, 0).y - c.project(5, 12, fly.hover).y;
-    assert.ok(lift > 0);
-    assert.ok(Math.abs((ground.screen.y - fly.screen.y) - lift) < 1e-6, `body lifted by the projected FLY_HOVER (${ground.screen.y - fly.screen.y} vs ${lift})`);
-    // the bar sits the head height above the body (the projected scale at the body's height, so not exactly `lift`)
-    assert.ok(fly.screen.top < fly.screen.y && Math.abs((fly.screen.y - fly.screen.top) - (ground.screen.y - ground.screen.top)) < 0.1 * (ground.screen.y - ground.screen.top), 'the HP bar keeps its head height over the body');
-    assert.ok(ground.screen.top - fly.screen.top > 0.9 * lift, `the HP bar rides the body (${ground.screen.top - fly.screen.top} vs ${lift})`);
+    assert.ok(Math.abs((ground.screen.y - fly.screen.y) - lift) < 1e-6, 'the body is lifted by the projected height');
+    assert.ok(ground.screen.top - fly.screen.top > 0.9 * lift, 'the HP bar rides the body');
     assert.ok(Math.abs(fly.shadow.position.y - ground.shadow.position.y) < 1e-9, 'the shadow stays on the ground');
   });
 
-  test('the flying ally 炎佑 (motion FLY) gets the same lift', async () => {
-    const { FLY_HOVER } = await import('../../public/js/render/units.js');
-    const ctx = fakeViewCtx(fake.P, { assets: store(), cam });
-    const y = new UnitView(ctx, { id: 3, side: 'ally', kind: 'token', defId: 'enemy_9012_acloon', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', motion: 'FLY' }, {});
+  test('a flyer whose prefab height is 0 stays on the road; 吉祥物 walks 0.3 below it', async () => {
+    const v = enemy('enemy_10028_vtswd');
+    const w = enemy('enemy_2124_dyjsfg');
     await tick(); await tick();
-    for (let i = 0; i < 180; i++) y.update(1 / 60, cam(), i / 60);
-    assert.ok(Math.abs(y.hover - FLY_HOVER) < 1e-3);
+    run(v, 1); run(w, 1);
+    assert.equal(v.hover, 0);
+    assert.ok(Math.abs(w.hover + 0.3) < 1e-9, `${w.hover}`);
+  });
+
+  test('a levitation raises it 0.65 and shakes the model from 0.2 s in; it comes down at the same speed, also when it dies', async () => {
+    const { LEVITATE } = await import('../../public/js/render/units.js');
+    const v = enemy('enemy_1005_yokai');
+    await tick(); await tick();
+    run(v, 1);
+    v.onStatus('levitate', true);
+    run(v, 0.15, 1);
+    assert.deepEqual(v.levShake, [0, 0], 'no shake before SHAKE_DELAY_TIME');
+    run(v, 0.5, 1.15);
+    assert.ok(Math.abs(v.hover - (1.2 + LEVITATE.raise)) < 1e-9, `raised to 1.85: ${v.hover}`);
+    let moved = 0;
+    for (let i = 0; i < 60; i++) { run(v, 1 / 60, 2 + i / 60); moved = Math.max(moved, Math.hypot(v.levShake[0], v.levShake[1])); }
+    assert.ok(moved > 0.005 && moved <= Math.hypot(0.02, 0.02) + 1e-9, `it shakes within (0.02, 0.02): ${moved}`);
+    v.onStatus('levitate', false);
+    run(v, 0.1, 3);
+    assert.deepEqual(v.levShake, [0, 0], 'released: back in place');
+    assert.ok(Math.abs(v.hover - (1.85 - 0.3)) < 0.06, `coming down at 3 tiles/s: ${v.hover}`);
+    run(v, 1, 3.1);
+    assert.equal(v.hover, 1.2);
+    v.onStatus('levitate', true);
+    run(v, 1, 4.1);
+    v.die();
+    run(v, 0.2, 5.1);
+    assert.ok(v.hover < 1.85 && v.hover >= 1.2, `dead: it comes down to its prefab height, no lower (${v.hover})`);
+  });
+
+  test('炎佑 (an ally its enemy prefab draws, motion FLY) flies at its prefab\'s 1.0', async () => {
+    const y = new UnitView(ctxOf(), { id: 3, side: 'ally', kind: 'token', defId: 'enemy_9012_acloon', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', motion: 'FLY' }, {});
+    await tick(); await tick();
+    run(y, 1);
+    assert.ok(Math.abs(y.hover - 1) < 1e-9, `${y.hover}`);
   });
 });
 

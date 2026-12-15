@@ -75,7 +75,8 @@ import { SpineActor } from './spine.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, statusIconKey, statusIconSuppressed } from './style.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
-import { noHpBar, noSpBar, flashHpBar, bodyless, emptyBody } from '../../../shared/trap-tokens.js'; // local patch; 2026-10-11 bodyless markers
+import { noHpBar, noSpBar, flashHpBar } from '../../../shared/trap-tokens.js'; // local patch
+import { CANNON_KEY } from '../../../shared/stage-cannon.js';
 import { UF_CAMOU, UF_LIFTOFF } from '../../../shared/local.js'; // local patch: 迷彩 icon; 起飞
 import { FacingMarker, facingTextures } from './facing.js'; // local patch: official facing marker
 import { EliteRing, eliteBadgeTexture, ELITE_BADGE } from './elite-mark.js'; // the prep elite ring (low quality) and badge (setting)
@@ -271,6 +272,57 @@ const RAISED_Z = 0.12;
  * ride the body (`hover`); range highlights are tiles.
  */
 export const FLY_HOVER = 1.3;
+/**
+ * An enemy's body height (docs/rules/render.md 「적 몸의 높이」, official client): its prefab root's `Enemy._height` (data
+ * `height`, tiles; absent = 0 — 妖怪 1.2, 黑云 1.0, 主's 刃 / 盾 1.5, 刺胄之弹 0, 吉祥物 −0.3) is the target of its
+ * `Enemy.HeightController`, which moves the drawn height towards it `DELTA_OFFSET` 0.1 tiles a tick — HEIGHT_SPEED tiles a
+ * game second at 30 ticks, straight —, before its alive check, so a dead flyer stays up until it is recycled. FLY_HOVER
+ * stays for the flyers no Enemy prefab draws (an airborne ally, a flying summon) and for an enemy whose kit turns its motion
+ * against its data (主's 刃 / 盾 shot down, 嘟嘎 taking off: the client moves those by buff nodes this view does not follow
+ * — AddHeightOffsetToSpine and the like, not read) [ASSUMED]. [ASSUMED·engine] the drawn height at its spawn is 0 (the
+ * entity's `VisualObject.height` before its first tick is not read): it rises at HEIGHT_SPEED.
+ */
+export const HEIGHT_SPEED = 3;
+/**
+ * A levitated enemy (the client's `Enemy.States.LevitateState._PlayAnimation`): `SetEnemyLevitateOffset(RAISE_HEIGHT_OFFSET
+ * 0.65)` raises its height target (HEIGHT_SPEED both ways: it comes down when the state ends or it dies), and its model
+ * shakes — `DOShakePosition(5 s, (0.02, 0.02, 0), vibrato 10, randomness 90°, snapping off, fadeOut on)`, looped, starting
+ * `SHAKE_DELAY_TIME` 0.2 s in; the state's end puts the model back where it stood (`m_beforePos`). [ASSUMED·engine] the
+ * shake's path is stock DOTween's (vibrato × duration points at random turns of the strength, fading, each a step longer
+ * than the last), drawn on screen x and height.
+ */
+export const LEVITATE = Object.freeze({ raise: 0.65, delay: 0.2, dur: 5, strength: Object.freeze([0.02, 0.02]), vibrato: 10, randomness: 90 });
+/** One loop of the levitation shake (LEVITATE): its points [x, height] and the time each is reached, shared by every view. */
+const LEV_SHAKE = (() => {
+  const n = Math.max(2, Math.floor(LEVITATE.vibrato * LEVITATE.dur)), [sx, sy] = LEVITATE.strength;
+  let seed = 0x2545f491;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  let mag = Math.hypot(sx, sy), ang = rnd() * 360, sum = 0;
+  const decay = mag / n, pts = new Float64Array(2 * n), at = new Float64Array(n);
+  for (let i = 0; i < n; i++) { sum += (i + 1) / n; at[i] = sum; }
+  for (let i = 0; i < n; i++) at[i] *= LEVITATE.dur / sum;
+  for (let i = 0; i < n - 1; i++) {
+    if (i > 0) ang = ang - 180 + (rnd() * 2 - 1) * LEVITATE.randomness;
+    const turn = ((rnd() * 2 - 1) * LEVITATE.randomness * Math.PI) / 180;   // about the up axis: x shrinks, z is clamped away
+    let x = Math.cos((ang * Math.PI) / 180) * Math.cos(turn) * mag, y = Math.sin((ang * Math.PI) / 180) * mag;
+    x = Math.max(-sx, Math.min(sx, x)); y = Math.max(-sy, Math.min(sy, y));
+    const len = Math.hypot(x, y) || 1;
+    pts[2 * i] = (x / len) * mag; pts[2 * i + 1] = (y / len) * mag;
+    mag -= decay;
+  }
+  return { pts, at };
+})();
+/** The levitation shake's offset [x, height] in tiles `t` game s into the loop, written into `out`. @param {number} t @param {number[]} out */
+function levShake(t, out) {
+  const { pts, at } = LEV_SHAKE;
+  const u = ((t % LEVITATE.dur) + LEVITATE.dur) % LEVITATE.dur;
+  let i = 0;
+  while (i < at.length - 1 && at[i] < u) i++;
+  const t0 = i ? at[i - 1] : 0, k = at[i] > t0 ? (u - t0) / (at[i] - t0) : 1;
+  const x0 = i ? pts[2 * i - 2] : 0, y0 = i ? pts[2 * i - 1] : 0;
+  out[0] = x0 + (pts[2 * i] - x0) * k; out[1] = y0 + (pts[2 * i + 1] - y0) * k;
+  return out;
+}
 /**
  * An airborne (起飞) operator whose client data sets its own lift (tiles), instead of FLY_HOVER: the trait blackboard's
  * `height_offset` (character_table), which her mode buffs move the model's graphic holder to (ModifyGraphicHolderHeight:
@@ -1224,7 +1276,8 @@ export class UnitView {
     this.enemyModel = this.isEnemy || !!info.walks;
     this.isBoss = !!info.boss;
     // enemies: the official prefab's size factor (1 for operators, summons and enemies at the standard size)
-    const def = this.enemyModel && ctx.lookupDef ? ctx.lookupDef(info) : null;
+    const rec = ctx.lookupDef ? ctx.lookupDef(info) : null;
+    const def = this.enemyModel ? rec : null;
     this.modelK = this.enemyModel ? enemyModelScale(def) : TOKEN_MODEL_K[info.defId] || 1; // summon prefab sizes; _applyPlace
     // a fast enemy walks on its model's own Run cycle when it has one (PR #275 by @xcdoge: 猎狗pro, moveSpeed 1.9, Run_Loop
     // 0.53 s next to Move_Loop 0.80 s; also 深池侦察犬 1.7). [ASSUMED] the threshold: faster than the standard 1
@@ -1261,16 +1314,26 @@ export class UnitView {
     this.hover = 0;               // flying: body height above the road / the ground under it
     this.sink = 0;                // 深水区: how far an enemy is drawn below the road (deepSink; z eases to −sink, its shadow fades out)
     this.liftoff = false;         // an airborne (起飞) operator: drawn at the flyers' height too (shared/local.js UF_LIFTOFF)
+    // a unit an Enemy prefab draws (an enemy, a walker, 炎佑 — its record's `assets.isEnemyModel`): its prefab's body height
+    // (the record's `height`, absent = 0; HEIGHT_SPEED) and whether its data flies; null without such a record (FLY_HOVER)
+    /** @type {number | null} */
+    this.prefabH = rec && (this.enemyModel || /** @type {{ isEnemyModel?: unknown } | undefined} */ (rec.assets)?.isEnemyModel) ? Number(rec.height) || 0 : null;
+    this.prefabFly = (/** @type {{ motion?: unknown } | undefined} */ (rec?.stats)?.motion ?? rec?.motion) === 'FLY';
+    this.levT = -1;               // game s since a levitation began (LEVITATE: its shake), −1 while none
+    this.levShake = [0, 0];        // the levitation shake's offset this frame [x, height] in tiles
     /** @type {{ from: number, to: number, wait: number, dur: number, t: number } | null} */
     this.liftTw = null;           // a LIFTOFF_HEIGHT `tween` row's height move in progress (_liftTween)
     /** @type {boolean | null | undefined} */
     this.liftUp = undefined;      // that row's airborne state last seen (undefined: never — shown at once; null: deployed — `born`)
     this.modelSX = NaN;           // the Spine model's display scale (x with the facing mirror) — render/fxgame.js specialPoint
     this.modelSY = NaN;
-    this.bodyless = bodyless(info.defId);   // a summon drawn by its effect only (shared/trap-tokens.js BODYLESS_TOKENS)
+    this.bodyless = false;        // drawn by its effect only, no shadow either: 望's 跟子 while its effect says so (drawnByFx)
     // a summon placed without a direction (its record's `noDir`, ui/facing.js hasFacing) shows no facing chevron
-    this.noDir = !!(ctx.lookupDef && ctx.lookupDef(info)?.noDir);
-    this.emptyBody = emptyBody(info.defId);  // 2026-11-12: no model or diamond, its shadow and bars kept (EMPTY_BODY_UNITS)
+    this.noDir = !!rec?.noDir;
+    // no model and no avatar diamond: its prefab draws no skeleton (the record's `noModel` — an EmptyAnimator: 刺胄之弹,
+    // 淤困之茧, 一会儿见！'s marker …), or the 3D board draws its mesh (盐坨子炮); its shadow is the prefab's (modelPlace: none
+    // for 刺胄之弹 and the marker), its bars as shared/trap-tokens.js says (docs/rules/render.md 「규정 새 적 모델」)
+    this.noModel = !!rec?.noModel || info.defId === CANNON_KEY;
     this.dir = this.enemyModel ? null : unitDir(info);
     // whether the direction is known (UnitInfo / piece `dir`), not just the legacy ±1: battle and scouting views show
     // the ground wedge only then (a derived RIGHT would mislabel an UP / DOWN operator)
@@ -1905,7 +1968,7 @@ export class UnitView {
     this.flying = !!(s.flags & UF.FLYING) || this.info.motion === 'FLY';
     this.liftoff = !!(s.flags & UF_LIFTOFF);
     // enemies keep to the road plane: ground enemies only ever walk low tiles (a rounding step onto a block edge must not
-    // pop them up), and a flyer hovers FLY_HOVER above the road whatever tile it crosses — the official lift is one
+    // pop them up), and a flyer hovers its height (_ownHeight) above the road whatever tile it crosses — the official lift is one
     // constant over the route (docs/research/12), so a block under it is no step (GitHub #277: a flyer passing over one
     // high-ground / forbidden block rose and dropped like stairs). Its shadow still lies on the tile top under it.
     // While sliding, the floor is read under the view's own (mid-flight) position, not the destination's.
@@ -2077,13 +2140,37 @@ export class UnitView {
     return true;
   }
 
-  /** How high this unit hovers when it flies or is airborne: FLY_HOVER, or its own take-off height (LIFTOFF_HEIGHT). */
+  /** How high this unit hovers when it flies or is airborne: its own height (_ownHeight), or its take-off height (LIFTOFF_HEIGHT). */
   /** @returns {number} */
   _liftHeight() {
     const h = !this.flying && this.liftoff ? LIFTOFF_HEIGHT[this.info.spine || this.info.defId] : null;
-    if (!h) return FLY_HOVER;
+    if (!h) return this._ownHeight();
     const highSkill = h.high != null && this.info.skillIndex === h.highSkill && (this.flags & UF.SKILL) && (this.zTarget ?? this.z) > RAISED_Z;
     return highSkill ? /** @type {number} */ (h.high) : h.lift;
+  }
+
+  /**
+   * The body height of a flyer or of a unit an Enemy prefab draws: its prefab's (`prefabH`, HEIGHT_SPEED) while its motion is
+   * its data's, else FLY_HOVER for a flyer and 0 on the ground.
+   * @returns {number}
+   */
+  _ownHeight() {
+    if (this.prefabH == null || this.flying !== this.prefabFly) return this.flying ? FLY_HOVER : 0;
+    return this.prefabH;
+  }
+
+  /**
+   * An Enemy prefab's drawn height this frame (the client's Enemy.HeightController, HEIGHT_SPEED): straight towards its
+   * target — `_ownHeight`, LEVITATE.raise more while levitated — at 0.1 tiles a tick, alive or dead; and the levitation
+   * shake (`levShake`) from LEVITATE.delay in. @param {number} gdt game seconds since the last frame
+   */
+  _enemyHeight(gdt) {
+    const lev = this.alive && this.statuses.has('levitate');
+    this.levT = lev ? (this.levT < 0 ? 0 : this.levT + gdt) : -1;
+    const to = this._ownHeight() + (lev ? LEVITATE.raise : 0), step = HEIGHT_SPEED * gdt;
+    this.hover = Math.abs(to - this.hover) <= step ? to : this.hover + Math.sign(to - this.hover) * step;
+    if (this.levT >= LEVITATE.delay) levShake(this.levT - LEVITATE.delay + (Number(this.id) || 0) * 0.37, this.levShake);
+    else { this.levShake[0] = 0; this.levShake[1] = 0; }
   }
 
   /** @param {unknown} f */
@@ -2825,7 +2912,8 @@ export class UnitView {
     // client's `Enemy.HeightController` holds the height its prefab gave it, and nothing of its death sets another
     const aloft = this.deadLook ? this.dying > 0 : this.dying > DIE_FADE_TAIL;
     const hoverTo = (this.flying || this.liftoff) && !this.glideS && (this.alive || (aloft && !this.down)) ? this._liftHeight() : 0;
-    if (this._liftTween(dt * (this.ctx.animRate?.() || 1))) this.riseDur = 0;
+    if (this.prefabH != null && !this.liftoff && !this.glideS) { this._enemyHeight(dt * (this.ctx.animRate?.() || 1)); this.riseDur = 0; }
+    else if (this._liftTween(dt * (this.ctx.animRate?.() || 1))) this.riseDur = 0;
     else if (this.riseDur > 0 && hoverTo > this.hover) this.hover = Math.min(hoverTo, this.hover + hoverTo / this.riseDur * dt * (this.ctx.animRate?.() || 1));
     else if (this.hover !== hoverTo) { this.riseDur = 0; this.hover = Math.abs(hoverTo - this.hover) < 1e-3 ? hoverTo : this.hover + (hoverTo - this.hover) * Math.min(1, dt * 6); }
     if (this.riseDur > 0 && this.hover >= hoverTo) this.riseDur = 0;
@@ -2869,9 +2957,9 @@ export class UnitView {
     // clip; a Spine model plays its own and keeps its place (GitHub #61: every ranged attack shoved the model aside)
     const lungeK = this.lunge > 0 && !(this.actor && this.spineReady) ? Math.sin(this.lunge * Math.PI) * 0.12 : 0;
     this.lunge = Math.max(0, this.lunge - dt * 5);
-    const lx = this.lungeDir.x * lungeK, ly = this.lungeDir.y * lungeK;
+    const lx = this.lungeDir.x * lungeK + this.levShake[0], ly = this.lungeDir.y * lungeK, lz = this.levShake[1];   // (+ a levitation's shake)
     let bx = p.x, by = p.y;
-    if (lungeK || this.modelDX || this.faceDX || this.modelDY || this.modelDZ) { const q = cam.project(this.x + this.modelDX + /** @type {number} */ (this.faceDX) + lx, this.y + /** @type {number} */ (this.modelDY) + ly, this.z + /** @type {number} */ (this.modelDZ) + this.hover + this.lift, LG_P); bx = q.x; by = q.y; }
+    if (lungeK || lx || lz || this.modelDX || this.faceDX || this.modelDY || this.modelDZ) { const q = cam.project(this.x + this.modelDX + /** @type {number} */ (this.faceDX) + lx, this.y + /** @type {number} */ (this.modelDY) + ly, this.z + /** @type {number} */ (this.modelDZ) + this.hover + this.lift + lz, LG_P); bx = q.x; by = q.y; }
     // how far the model's feet are drawn below the unit's point, in tiles on screen (fx/camera.js bodyZ: the body and head
     // anchors without a model point follow the model)
     if (!lungeK) this.modelDrop = this.modelPlace && s > 0 ? (by - p.y) / s : 0;
@@ -2972,9 +3060,9 @@ export class UnitView {
         if (this._tint !== tint) { this._tint = tint; /** @type {SpineActor} */ (this.actor).spine.tint = tint; }
       }
     }
-    // the diamond is only needed while no model shows (a cross-fade keeps whatever diamond was already up); a bodiless
-    // marker (shared/trap-tokens.js) shows none — only its effect —, nor does an empty body (EMPTY_BODY_UNITS: 淤困之茧)
-    if (this.bodyless || this.emptyBody) this.fallback.visible = false;
+    // the diamond is only needed while no model shows (a cross-fade keeps whatever diamond was already up); a unit whose
+    // prefab draws no skeleton (`noModel`) shows none — only its effect —, nor does 望's 跟子 while its effect draws it
+    if (this.bodyless || this.noModel) this.fallback.visible = false;
     else if (!spineShown) this._ensurePicture();
     if (!spineShown || this.swapT < 1) {
       const size = s * UNIT.diamond * (this.isBoss ? 1.5 : 1);

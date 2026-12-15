@@ -17,6 +17,11 @@ published fly-height data, so the value was read from the client and then measur
 origin (§6). An earlier attempt in this session (a per-model "anchor at the art bottom" term) was withdrawn — the client
 has no per-model term at all, and the screenshot agrees with a plain constant.
 
+**Superseded for enemies (2026-12-15, official client — docs/rules/render.md 「적 몸의 높이」)**: an enemy's body height is not
+the animator's fly offset but its prefab root's `Enemy._height`, which `Enemy.HeightController` moves the drawn height to
+(妖怪 and most drones 1.2, 黑云 1.0, a few flyers 0, one walker −0.3); `FLY_HOVER` stays only for flyers no Enemy prefab
+draws. The rest of this write-up is kept as the history of the old flat lift.
+
 **Tags** (as in research 11)
 - **[DATA]**: read from the official client. Local Windows client 2.7.71 (Unity 2021.3.39f1, files dated 2026-08-20):
   the client's class, field and method names and what those methods do (the maintainer's notes hold the details).

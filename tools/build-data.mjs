@@ -2041,6 +2041,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     ...(ownerBeside ? { ownerBeside: true } : null),
     // placed without the direction step (placeDirection: its prefab's build condition)
     ...placeDirection(ctx, tokenId, 'summon'),
+    // its prefab draws no skeleton (attack_timing.py no_model): only its effect shows — no model, no avatar diamond (render/units.js)
+    ...(ctx.attackTiming?.tokens?.[tokenId]?.noModel ? { noModel: true } : null),
     owners,
     // Defaults = first owner's variant; per-owner data in variants[owner].
     stats: first.stats, rangeGrid: first.rangeGrid, dmgType: first.dmgType, attackKind: first.attackKind,
@@ -2328,6 +2330,8 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       attackAnim: loon.attackAnim ?? null,
       ...withHitAt(loon.hitAt),
       abnormal: tokenAbnormal(ctx, 'enemy_9012_acloon'), ...tokenCategory(ctx, 'enemy_9012_acloon'), variants: {},
+      // its enemy prefab's body height (enemies.json `height`: its `Enemy.HeightController` draws it there, render/units.js)
+      ...(loon.height ? { height: loon.height } : {}),
       assets: { avatar: loon.iconId, spine: loon.spine, isEnemyModel: true },
     };
   } else warn('炎佑 enemy_9012_acloon missing from enemies');
@@ -3168,7 +3172,8 @@ function enemyModelSize(ctx, prefab, key) {
   const sk = rec.skeletons;
   if (!Array.isArray(sk)) throw new Error(`${key}: no \`skeletons\` (its model's size) in ${where}`);
   if (sk.length > 1) throw new Error(`${key}: its prefab draws ${sk.length} skeletons at different sizes (${JSON.stringify(sk)}) in ${where}`);
-  if (!sk.length) return {};
+  // no Spine model of its own (an EmptyAnimator — 刺胄之弹, 淤困之茧 — or a mesh): no model and no avatar diamond (render/units.js)
+  if (!sk.length) return { noModel: true };
   const [sx, sy] = sk[0];
   if (!(Math.abs(sx) > 0) || !(sy > 0)) throw new Error(`${key}: an unusable skeleton scale ${JSON.stringify(sk[0])} in ${where}`);
   const r4 = (v) => Math.round(v * 1e4) / 1e4;
@@ -3533,6 +3538,18 @@ function moveScaleOf(ms) {
     else throw new Error(`moveScale: unknown field ${k} ${JSON.stringify(v)} (tools/local-extract/attack_timing.py move_scale) — docs/rules/render.md 「적 키 표의 재생 배율」`);
   }
   return Object.keys(out).length ? out : null;
+}
+
+/**
+ * An enemy row's `height` (attack_timing.py root_height: its prefab root's `Enemy._height`, tiles above the ground; absent = 0)
+ * → enemies.json `height`, or null for 0. The client's `Enemy.HeightController` draws the body at it (render/units.js
+ * _enemyHeight — docs/rules/render.md 「적 몸의 높이」). Stops on a value that is no number.
+ */
+function enemyHeightOf(row, key) {
+  const h = row?.height;
+  if (h == null || h === 0) return null;
+  if (!Number.isFinite(h)) throw new Error(`enemy ${key}: height ${JSON.stringify(h)} is no number (tools/local-extract/attack_timing.py root_height) — docs/rules/render.md 「적 몸의 높이」`);
+  return h;
 }
 
 /** An enemy's row of local-attack-timing.json `enemies` (by its prefab, else its key), or undefined. */
@@ -4433,6 +4450,8 @@ function buildEnemies(ctx) {
       // { keep } stays at 1, { bySpeed } plays at the move speed itself, `range` [lo, hi] clamps it; display only: the
       // snapshot's `walk`, server/sim/snapshot.js walkScale — docs/rules/render.md 「적 키 표의 재생 배율」)
       ...(moveScaleOf(timingRow?.moveScale) ? { moveScale: moveScaleOf(timingRow?.moveScale) } : {}),
+      // the tiles its body is drawn above the ground (its prefab root's `_height`, enemyHeightOf; display only: render/units.js)
+      ...(enemyHeightOf(timingRow, key) != null ? { height: enemyHeightOf(timingRow, key) } : {}),
       // an enemy without a normal attack of its own (applyWay NONE / ATK 0) whose prefab's mode still has an Attack ability:
       // its attack slot comes round for its skills (the client's `Enemy.AttackWrapper.SearchTarget` asks `Unit.hasAttack`
       // = the mode's `_attack`, not the table, then whether that ability `isReady`) — content/enemies.js skillSlot

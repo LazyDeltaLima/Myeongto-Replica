@@ -1476,7 +1476,7 @@
 - 근거(CN 클라 데이터, 2026-10-11 설치본 — 이 클래스들은 EN 클라에 없어 데이터 필드만 읽음):
   - 표식 프리팹(`pkgrps/btl_pfb_tokens_5.ab` `token_10071_aglna2_agairp`): 그림이 `EmptyAnimator`(Spine 없음), 그림자 없음, `_alwaysHideHp`·`_alwaysHideSp` 1.
     보이는 것은 이펙트 `token_aglna2_agairp_01`(오렌지 스프라이트 + 바닥 메시, 이미 추출·연결됨)뿐 → **뽑을 모델이 없다**. 대신 마름모·그림자·HP 바·방향 표시를
-    그리지 않는다(`shared/trap-tokens.js BODYLESS_TOKENS`, `render/units.js`).
+    그리지 않는다(마름모: 데이터 `noModel` — 2026-12-15부터 손 표가 아니라 추출 `attack_timing.py no_model`; 그림자: `places.json` `shadow` null; HP 바: `shared/trap-tokens.js NO_HP_TOKENS`).
   - 이동(`[uc]skills.ab skchr_aglna2_3`의 재생성 컴포넌트 `_projectileKey projectile_chr_aglna2_s3_fly`, `_tileSelectorAbilityName TileSelectAbility`,
     `_placeholderTokenKey`, `_respawnTargetRow/ColBBKey`): 그녀가 투사체에 실려 날아가고(투사체의 follower 컴포넌트 `_faceToMoveDirection` 1), 도착한 칸에서
     재생성된다. 투사체 컨트롤러가 `_selectorRefreshInterval` 0.1초마다 목표 칸을 다시 고른다(움직이는 공중 적을 따라감). 이동 3종: StrightForward·TurnTarget

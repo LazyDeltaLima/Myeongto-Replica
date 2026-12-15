@@ -38,7 +38,9 @@ animator's key table plays for it when that is another name ('' = the table lack
 that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled that clip's length after its death, not 1 s
 (dead_keys; tools/build-data.mjs recycleDelay). An enemy's `roles` = {idle, move, die}: the clips its first mode's Idle /
 Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips); `moveScale` =
-how its walk clip follows its move speed when not the common way ({keep: 1} | {bySpeed: 1, range?: [lo, hi]}: move_scale).
+how its walk clip follows its move speed when not the common way ({keep: 1} | {bySpeed: 1, range?: [lo, hi]}: move_scale);
+`height` = its root unit's `_height` when not 0 (root_height: the tiles its body is drawn above the ground). A summon's
+`noModel` 1 = its prefab draws no skeleton (no_model).
 An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
 (anim_keys.py `skin.speed`, as an enemy's `animSpeed` from its prefab animator: anim_speeds).
 
@@ -291,6 +293,9 @@ def token_entries(files):
             if any(d.get('_useRealBornTimeFromAnim') for _, d, _ in sub):
                 e['realBorn'] = 1
             e.update(dead_clips(sub, tid, mode_paths(sub)))
+            # no skeleton of its own: drawn by its effect alone (no_model; tools/build-data.mjs summonRecord `noModel`)
+            if no_model(sub):
+                e['noModel'] = 1
             out[tid] = e
     return out
 
@@ -608,6 +613,22 @@ def move_scale(sub, root):
     return out or None
 
 
+def root_height(sub, root):
+    """The prefab root unit's `Enemy._height` (tiles above the ground, up), 0 without one. The client's
+    `Enemy.HeightController` takes it as the body's target height (`OnInit`) and moves the drawn height towards that target
+    `DELTA_OFFSET` 0.1 a tick (`_UpdateHeight`); a levitation raises the target by 0.65 (`LevitateState`). docs/rules/render.md
+    「적 몸의 높이」."""
+    unit = next((d for gp, d, _ in sub if gp == root and '_height' in d), None)
+    v = (unit or {}).get('_height') or 0
+    return num(v) if v else 0
+
+
+def no_model(sub):
+    """Whether a prefab draws no skeleton of its own: none of its components holds a `skeletonDataAsset` (its animator an
+    EmptyAnimator — 一会儿见！'s marker — or a mesh one). tools/build-data.mjs `noModel`; docs/rules/render.md 「규정 새 적 모델」."""
+    return not any(isinstance(d.get('skeletonDataAsset'), dict) and d['skeletonDataAsset'].get('m_PathID') for _, d, _ in sub)
+
+
 def with_clips(o, table):
     """`o` (an enemy row or a part of it) with `clip` beside every ability's `anim` key: the clip the animator's key table
     plays for it when that is another name, '' when the table lacks the key (no clip). A channel's clips (`chan`: keys of
@@ -681,6 +702,10 @@ def enemy_entries(path, wanted):
         ms = move_scale(sub, root)
         if ms:
             e['moveScale'] = ms
+        # how high its body is drawn above the ground (root_height; tools/build-data.mjs `height`, render/units.js _enemyHeight)
+        h = root_height(sub, root)
+        if h:
+            e['height'] = h
         # its 「Die」 clip per mode when it is recycled that long after its death (dead_clips; `with_clips` leaves it: no `anim`)
         e.update(dead_clips(sub, root, modes or [base]))
         e = with_clips(e, anim_table(sub, root)) if e else e
