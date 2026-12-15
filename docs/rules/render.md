@@ -714,7 +714,16 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
   S3 범위 원이 그녀 칸에 그대로 있음. 켈시 에스페란타 = 0(관리자 요청 「인게임 데이터와 같은지」 2026-10-12): 그녀의 charpack·`kalts2_*` 버프 템플릿 28개 어디에도
   ModifyGraphicHolderHeight가 없고 `_motionMode` 0(지상) — 재능의 이륙(`kalts2_t_1`)은 저지 모드만 바꾼다 → 클라는 그녀를 칸 위에 그린다(떠 보이는 것은 Spine
   그림 자체). 아레나에서 발이 칸 중심. 티피 = 0.8(관리자 결정 2026-10-12): `tippi_height_ctrl[tween]`이 두 스킬 블랙보드의 `attack@height_offset` 0.8로 그림 높이를
-  올림(고지대 분기 없음), 아레나 S1에서 확인. 이 셋 밖의 이륙 오퍼레이터는 1.3 그대로(지금 풀에는 없음 — 이륙 플래그를 쓰는 키트는 안젤리나·켈시·티피뿐).
+  올림(고지대 분기 없음), 아레나 S1에서 확인. 이 표 밖의 이륙 오퍼레이터는 1.3 그대로(표: 안젤리나·켈시·티피·콘트레일·타락사쿰·레이즈 더 썬더브링어).
+- (2026-12-15, 공식 클라에서 확인) 레이즈 더 썬더브링어(`char_1043_leizi2`)는 스킬이 돌지 않는 동안 이륙해 있고 높이는 0.4칸(1.3으로 떴었다). 값은 표가 아니라
+  캐릭터 팩의 버프 블랙보드에 있다: 재능 -1의 `leizi2_t_0`(`height_offset` 0.4, `height_duration` 0.8)이 배치 때 만드는 `leizi2_t_0[height]`(0.2초)가 끝날 때
+  올림(`Nodes.CreateBuff`가 새 버프에 도는 버프의 블랙보드 사본을 줌); 스킬의 착지 모드(`S1_Landing`·`S2_Landing`·`S3_Landing`)는 능력의 ON_SPELL_ON(`_preDelay`
+  S1 0.1333초, S2·S3 없음)에 `leizi2_height_ctrl_sN[tween]`으로 0까지(S1 0.1667·S2 0.1333·S3 0.1667초), 스킬 끝의 이륙 모드(`SN_TakeOff`)는 ON_SPELL_ON(S1 0.1초,
+  S2·S3 0.1333초)에 `leizi2_height_ctrl[tween]`으로 0.4까지(S1 0.3·S2·S3 0.2667초); ON_CAST_END의 `[finish]`·`[finish_sN_takeOff]`는 같은 높이를 곧바로(트윈이 끝난
+  뒤). `Unit.SetGraphicHolderHeightOffset`은 지금 높이에서 「원래 + offset」까지 게임 시간 트윈, `Interpolator` easeOutQuad(길이 0이면 곧바로). 그래서 화면
+  (`LIFTOFF_HEIGHT` `tween` 행, `UnitView._liftTween`)은 시뮬의 이륙 플래그 대신 스킬 플래그(`UF.SKILL`)를 신호로 그 시계대로 옮긴다 — 시뮬의 이륙
+  플래그는 이륙 클립(0.933·0.833초)이 끝나야 돌아오지만 높이는 그 안에서 오른다. 배치를 못 본 화면(관전 중 들어옴)은 곧바로 그 높이. 재발 방지:
+  `test/render/unitview.test.js` 「司霆惊蛰 rises and lands」.
 - 근거: 클라는 이륙을 비행 단위처럼 다룬다 [추정·미조사: 비행 높이 로직을 아직 안 읽음]. 안젤리나 더 멜로우 위시 S3 범위 원(`aglna2_skill_03_range_01`,
   발밑 FOOT 마운트)의 `static_offset`이 (0, −0.414, +0.666) — 발밑에서 0.666칸 아래(바닥 밑), 0.414칸 앞 — 으로, 발이 땅에 있으면 원이 한 칸 아래에 보이고
   (관리자 제보 「원형 이펙트가 약 한 칸 아래 타일에」), 비행 높이에서 시작하면 그녀 칸에 온다(디버그 아레나 확인). 다른 발밑 이펙트의 오프셋은 거의 0이다.

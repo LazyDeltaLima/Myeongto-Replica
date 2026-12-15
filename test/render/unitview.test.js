@@ -520,6 +520,54 @@ describe('flying units hover FLY_HOVER above the ground, whatever their model', 
   });
 });
 
+// docs/rules/render.md 「이륙 높이」 (레이즈 더 썬더브링어): 司霆惊蛰 (char_1043_leizi2) is airborne whenever no skill of hers
+// runs, at her charpack's height_offset 0.4 — not FLY_HOVER (she flew at 1.3 when LIFTOFF_HEIGHT had no row for her) —
+// and her height moves on the client's own clock: up 0.2 s after her deployment over 0.8 s, down at a skill's start
+// (S2: at once, over 0.1333 s), up again at its end (S2: after 0.1333 s, over 0.2667 s) though the sim's 起飞 flag comes
+// back only when the take-off clip is over.
+describe('司霆惊蛰 rises and lands on her charpack heights and clock', () => {
+  const LIFTOFF = 2048, SKILL = 16;   // shared/local.js UF_LIFTOFF, shared/constants.js UF.SKILL
+  const sample = (flags) => ({ x: 5, y: 12, hp: 100, maxHp: 100, sp: 0, spMax: 0, flags, anim: 0 });
+  const at = (v, flags, to, clock) => { // game s on her clock, 1/60 steps
+    for (; clock.t < to - 1e-9; clock.t += 1 / 60) { v.sync(sample(flags), clock.t); v.update(1 / 60, cam(), clock.t); }
+    return v.hover;
+  };
+
+  test('0.4 tiles, on the born / land / take-off steps of her mode buffs', async () => {
+    const { FLY_HOVER } = await import('../../public/js/render/units.js');
+    const ctx = fakeViewCtx(fake.P, { assets: store(), cam });
+    const v = new UnitView(ctx, { id: 1, side: 'ally', kind: 'chess', defId: 'char_1043_leizi2', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', skillIndex: 1 }, {});
+    v.onDeploy();
+    const c = { t: 0 };
+    assert.ok(at(v, LIFTOFF, 0.18, c) < 1e-6, 'still on her tile until leizi2_t_0[height] ends (0.2 s)');
+    const mid = at(v, LIFTOFF, 0.6, c);
+    assert.ok(mid > 0.1 && mid < 0.4, `rising over 0.8 s (${mid})`);
+    assert.ok(Math.abs(at(v, LIFTOFF, 1.05, c) - 0.4) < 1e-6, 'up at height_offset 0.4');
+    assert.ok(Math.abs(at(v, LIFTOFF, 2, c) - 0.4) < 1e-6 && Math.abs(0.4 - FLY_HOVER) > 0.5, 'held there, not at FLY_HOVER');
+    // S2: the skill starts — S2_Landing lowers her at once over 0.1333 s
+    const land = at(v, SKILL, 2.05, c);
+    assert.ok(land > 0 && land < 0.4, `landing (${land})`);
+    assert.ok(at(v, SKILL, 2.2, c) < 1e-6, 'down on her tile within the landing clip');
+    assert.ok(at(v, SKILL, 3, c) < 1e-6);
+    // the skill ends: the sim's 起飞 comes back only after the 0.933 s take-off clip, the height rises within it
+    assert.ok(at(v, 0, 3.1, c) < 1e-6, 'S2_TakeOff waits its _preDelay 0.1333 s');
+    const rise = at(v, 0, 3.25, c);
+    assert.ok(rise > 0 && rise < 0.4, `rising (${rise})`);
+    assert.ok(Math.abs(at(v, 0, 3.5, c) - 0.4) < 1e-6, 'up after 0.1333 + 0.2667 s, before the sim flag returns');
+    assert.ok(Math.abs(at(v, 0, 3.9, c) - 0.4) < 1e-6, 'held up while the take-off clip still plays');
+    assert.ok(Math.abs(at(v, LIFTOFF, 4.2, c) - 0.4) < 1e-6);
+    v.destroy();
+  });
+
+  test('a view that first sees her airborne (no deployment shown) draws her up at once', () => {
+    const ctx = fakeViewCtx(fake.P, { assets: store(), cam });
+    const v = new UnitView(ctx, { id: 2, side: 'ally', kind: 'chess', defId: 'char_1043_leizi2', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', skillIndex: 0 }, {});
+    const c = { t: 0 };
+    assert.ok(Math.abs(at(v, LIFTOFF, 1 / 60, c) - 0.4) < 1e-6);
+    v.destroy();
+  });
+});
+
 // GitHub #277 (@FrogThai): 飞机经过一格方块时会跟走楼梯一样，有高低差 — a flyer crossing one raised tile (high ground,
 // a forbidden block) rose onto the block and dropped back like a step, because the view added the tile's height under
 // it before its FLY_HOVER. The official lift is one constant over the route (docs/research/12: Vector3(0, 0.35, 0) added
