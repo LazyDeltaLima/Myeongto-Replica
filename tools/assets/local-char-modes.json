@@ -478,6 +478,57 @@
     ]
    }
   ],
+  "height": [
+   {
+    "mode": 9,
+    "at": 2,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.8333,
+    "buff": "aglna2_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 6,
+    "at": 2,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.8333,
+    "buff": "aglna2_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 5,
+    "at": 2,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "height_offset",
+    "toTr": true,
+    "dur": 0.8333,
+    "buff": "aglna2_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 8,
+    "at": 2,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "height_offset",
+    "toTr": true,
+    "dur": 0.8333,
+    "buff": "aglna2_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 7,
+    "at": 2,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.8333,
+    "buff": "aglna2_height_ctrl[tween]",
+    "ab": "attack"
+   }
+  ],
   "skillMode": [
    6,
    null,
@@ -506,6 +557,11 @@
     8,
     9
    ]
+  ],
+  "heightHigh": [
+   null,
+   null,
+   0.4
   ],
   "noRestart": [
    [],
@@ -4826,6 +4882,70 @@
      "leizi2_skill_02_start_down",
      "leizi2_skill_02_start"
     ]
+   }
+  ],
+  "height": [
+   {
+    "mode": 1,
+    "at": 4,
+    "wait": 0.1333,
+    "to": 0.0,
+    "dur": 0.1667,
+    "buff": "leizi2_height_ctrl_s1[tween]",
+    "ab": "anime"
+   },
+   {
+    "mode": 2,
+    "at": 4,
+    "wait": 0.1,
+    "to": 0.4,
+    "dur": 0.3,
+    "buff": "leizi2_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 3,
+    "at": 4,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.1333,
+    "buff": "leizi2_height_ctrl_s2[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": null,
+    "at": "born",
+    "wait": 0.2,
+    "to": 0.4,
+    "dur": 0.8,
+    "buff": "leizi2_t_0"
+   },
+   {
+    "mode": 6,
+    "at": 4,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.1667,
+    "buff": "leizi2_height_ctrl_s3[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 8,
+    "at": 4,
+    "wait": 0.1333,
+    "to": 0.4,
+    "dur": 0.2667,
+    "buff": "leizi2_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 5,
+    "at": 4,
+    "wait": 0.1333,
+    "to": 0.4,
+    "dur": 0.2667,
+    "buff": "leizi2_height_ctrl[tween]",
+    "ab": "attack"
    }
   ],
   "skillEnd": [
@@ -21566,6 +21686,46 @@
    }
   ],
   "start": "ctrail_birth_01_F",
+  "height": [
+   {
+    "mode": 1,
+    "at": 4,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "height_offset",
+    "dur": 0.8333,
+    "buff": "ctrail_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 6,
+    "at": 2,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.8333,
+    "buff": "ctrail_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 4,
+    "at": 4,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "height_offset",
+    "dur": 0.8333,
+    "buff": "ctrail_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 3,
+    "at": 2,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.8333,
+    "buff": "ctrail_height_ctrl[tween]",
+    "ab": "attack"
+   }
+  ],
   "skillEnd": [
    3,
    6
@@ -22798,6 +22958,46 @@
     ]
    },
    null
+  ],
+  "height": [
+   {
+    "mode": 3,
+    "at": 2,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.8333,
+    "buff": "tippi_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 4,
+    "at": 2,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "height_offset",
+    "dur": 0.8333,
+    "buff": "tippi_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 6,
+    "at": 2,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": 0.8333,
+    "buff": "tippi_height_ctrl[tween]",
+    "ab": "attack"
+   },
+   {
+    "mode": 1,
+    "at": 2,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "height_offset",
+    "dur": 0.8333,
+    "buff": "tippi_height_ctrl[tween]",
+    "ab": "attack"
+   }
   ],
   "skillEnd": [
    3,
@@ -24833,6 +25033,50 @@
      "e": 3,
      "o": 0
     }
+   }
+  ],
+  "height": [
+   {
+    "mode": 4,
+    "at": 4,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "fly_height",
+    "dur": null,
+    "durKey": "fly_duration",
+    "buff": "taraxa_fly",
+    "ab": "attack"
+   },
+   {
+    "mode": 1,
+    "at": 4,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "fly_height",
+    "dur": null,
+    "durKey": "fly_duration",
+    "buff": "taraxa_fly",
+    "ab": "attack"
+   },
+   {
+    "mode": 6,
+    "at": 4,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": null,
+    "durKey": "fly_end_duration",
+    "buff": "taraxa_fly_end",
+    "ab": "attack"
+   },
+   {
+    "mode": 3,
+    "at": 4,
+    "wait": 0.0,
+    "to": 0.0,
+    "dur": null,
+    "durKey": "fly_end_duration",
+    "buff": "taraxa_fly_end",
+    "ab": "attack"
    }
   ],
   "skillEnd": [

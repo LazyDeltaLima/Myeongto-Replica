@@ -383,32 +383,6 @@ void main(void) {
 }`;
 const WATER_LINE_P = { x: 0, y: 0, s: 0, depth: 0 };
 const WATER_BAND_P = { x: 0, y: 0, s: 0, depth: 0 };
-/** @type {Readonly<Record<string, LiftHeight>>} */
-const LIFTOFF_HEIGHT = Object.freeze({
-  char_1015_aglna2: { lift: 0.8, high: 0.4, highSkill: 2 },
-  // 凯尔希·思衡托: no ModifyGraphicHolderHeight in her charpack or any kalts2_* buff template, `_motionMode` 0 — her 起飞
-  // (kalts2_t_1) only changes her block mode, so the client draws her on her tile (maintainer request 2026-10-12)
-  char_1052_kalts2: { lift: 0 },
-  // 蒂比: her skills' `attack@height_offset` 0.8 (skill_table), which tippi_height_ctrl[tween] moves her graphic holder to
-  // (no high-ground variant) (maintainer decision 2026-10-12)
-  char_4191_tippi: { lift: 0.8 },
-  // 云迹: her skills' `attack@height_offset` 0.8 (skill_table), which ctrail_height_ctrl[tween] moves her graphic holder to
-  char_4165_ctrail: { lift: 0.8 },
-  // 风絮: her skills' `attack@fly_height` 0.4 (skill_table), which taraxa_fly's ModifyGraphicHolderHeight moves her graphic holder to
-  char_4222_taraxa: { lift: 0.4 },
-  // 司霆惊蛰 (official client: her charpack's buffs and their blackboards — no table holds these): airborne while no skill
-  // runs. leizi2_t_0 (talent -1, blackboard height_offset 0.4, height_duration 0.8) makes leizi2_t_0[height] at her birth
-  // (Nodes.CreateBuff hands the new buff a copy of the running buff's blackboard), which lifts her when its 0.2 s end
-  // (ON_BUFF_FINISH). Each skill's landing mode (S1_Landing / S2_Landing / S3_Landing) lowers her at its ability's ON_SPELL_ON (the
-  // `_preDelay`: S1 0.1333 s, S2 / S3 none) by leizi2_height_ctrl_sN[tween] (offset 0, duration S1 0.1667, S2 0.1333,
-  // S3 0.1667); its take-off mode (SN_TakeOff, at the skill's end) lifts her at ON_SPELL_ON (S1 0.1 s, S2 / S3 0.1333 s)
-  // by leizi2_height_ctrl[tween] (0.4 over S1 0.3 s, S2 / S3 0.2667 s). The ON_CAST_END nodes ([finish],
-  // [finish_sN_takeOff]) set the same heights at once, after the tweens are over.
-  char_1043_leizi2: {
-    lift: 0.4,
-    tween: { born: [0.2, 0.8], land: [[0.1333, 0.1667], [0, 0.1333], [0, 0.1667]], rise: [[0.1, 0.3], [0.1333, 0.2667], [0.1333, 0.2667]] },
-  },
-});
 /**
  * A push / pull slide (推拉, PR #380 by @xcdoge). The sim displaces at once — server/sim/battle/displacement.js walks its
  * 0.1-tile steps inside one call — and then holds the enemy in its 失衡 (UNBALANCE) state (PR #392's idea): a push for the
@@ -1226,11 +1200,13 @@ function bar(P, parent, color, alpha = 1) {
  * @typedef {{ change?: string | null, roles: SpineRoles }} TokenMode a manifest token mode (anims `tmodes[name]`)
  * @typedef {{ idle: string, die: string, mix: Readonly<Record<string, string>>, rise: Readonly<Record<string, string>> }} TokenWait the
  *   manifest mode a fallen summon waits in (anims `wait[name]`, waitForms)
- * @typedef {{ lift: number, high?: number, highSkill?: number, tween?: LiftTween }} LiftHeight
- * @typedef {readonly [number, number]} LiftStep a height move: [wait, duration] in game s from its cue (LIFTOFF_HEIGHT `tween`)
- * @typedef {{ born: LiftStep, land: readonly LiftStep[], rise: readonly LiftStep[] }} LiftTween an operator airborne
- *   whenever no skill of hers runs, whose height moves on its own clock: `born` from the deployment, `land` from a skill's
- *   start and `rise` from its end (both by UnitInfo skillIndex)
+ * @typedef {readonly [number, number, number]} LiftStep a height move: [height, wait, duration] in tiles and game s from
+ *   its cue (the record's `lift` `born` / `start` / `end`)
+ * @typedef {{ height: number, high?: number, highSkill?: number, born?: LiftStep, start?: readonly (LiftStep | null)[],
+ *   end?: readonly (LiftStep | null)[] }} LiftHeight an operator's take-off height (its data record's `lift`,
+ *   tools/build-data.mjs opLift — the charpack's ModifyGraphicHolderHeight moves): `height` while airborne (`high` on a
+ *   high-ground tile during skill `highSkill`); with `start` / `end` its height moves on its own clock — `born` from the
+ *   deployment, `start` from a skill's start and `end` from its end (both by UnitInfo skillIndex)
  * @typedef {{ begin?: string | null, loop?: string | null, end?: string | null }} ChanPart
  * @typedef {ChanPart & { down?: ChanPart | null, up?: ChanPart | null, ability?: string }} EnemySkillChan an enemy ability's three-part channel
  *   (`ability`: the ability it is, on a normal attack's `attackAnim.chan`)
@@ -1288,6 +1264,10 @@ export class UnitView {
     // bars it never shows: its prefab's `_alwaysHideHp` / `_alwaysHideSp` (the record's `hideHp` / `hideSp`, tools/build-data.mjs
     // tokenBars — 香槟炸弹, 一会儿见！'s marker …), and our own (shared/trap-tokens.js: 望's 棋子, 炎佑's SP)
     this.noHp = !!rec?.hideHp || noHpBar(info.defId);
+    // its take-off height and clock (the record's `lift`, tools/build-data.mjs opLift; none: drawn on its tile — 凯尔希·思衡托)
+    const lift = /** @type {{ lift?: LiftHeight | null } | null | undefined} */ (rec)?.lift;
+    /** @type {LiftHeight | null} */
+    this.liftRec = lift && typeof lift === 'object' && Number.isFinite(lift.height) ? lift : null;
     this.noSp = !!rec?.hideSp || noSpBar(info.defId);
     // a summon's life on its SP bar drawn as a running skill's (the official cast slider: 机动盾牌; sim snapshot.js unitInfo lifeBar)
     this.lifeCast = info.lifeBar === 'cast';
@@ -1318,9 +1298,9 @@ export class UnitView {
     this.levT = -1;               // game s since a levitation began (LEVITATE: its shake), −1 while none
     this.levShake = [0, 0];        // the levitation shake's offset this frame [x, height] in tiles
     /** @type {{ from: number, to: number, wait: number, dur: number, t: number } | null} */
-    this.liftTw = null;           // a LIFTOFF_HEIGHT `tween` row's height move in progress (_liftTween)
+    this.liftTw = null;           // a clocked `lift`'s height move in progress (_liftTween)
     /** @type {boolean | null | undefined} */
-    this.liftUp = undefined;      // that row's airborne state last seen (undefined: never — shown at once; null: deployed — `born`)
+    this.liftOn = undefined;      // its skill state last seen (undefined: never — shown at once; null: deployed — `born`)
     this.modelSX = NaN;           // the Spine model's display scale (x with the facing mirror) — render/fxgame.js specialPoint
     this.modelSY = NaN;
     this.bodyless = false;        // drawn by its effect only, no shadow either: 望's 跟子 while its effect says so (drawnByFx)
@@ -2110,25 +2090,27 @@ export class UnitView {
   }
 
   /**
-   * A LIFTOFF_HEIGHT row with a `tween` (an operator airborne whenever no skill of hers runs) moves `hover` itself while she
-   * lives: on its own clock from the cue — deployment, a skill's start, its end —, easing out (the client's
-   * Unit.SetGraphicHolderHeightOffset: a battle tween from the current height to origin + offset, Interpolator easeOutQuad,
-   * in game time; no duration = at once). Returns whether it did (false: the usual hover path runs).
+   * A clocked `lift` (LiftHeight `start` / `end`: an operator whose charpack moves her model at each skill's start and end)
+   * moves `hover` itself while she lives: on its own clock from the cue — deployment (`born`), a skill's start, its end —,
+   * easing out (the client's Unit.SetGraphicHolderHeightOffset: a battle tween from the current height to origin + offset,
+   * Interpolator easeOutQuad, in game time; no duration = at once). The cue is the skill flag (UF.SKILL), not the sim's 起飞
+   * flag, which follows the take-off and landing clips. Returns whether it did (false: the usual hover path runs).
    * @param {number} gdt game seconds since the last frame @returns {boolean}
    */
   _liftTween(gdt) {
-    const row = this.flying || !this.alive ? null : LIFTOFF_HEIGHT[this.info.spine || this.info.defId];
-    const tw = row?.tween;
-    if (!row || !tw) return false;
-    const up = !(this.flags & UF.SKILL);
-    if (up !== this.liftUp) {
-      const si = /** @type {number} */ (this.info.skillIndex) | 0;
-      const step = this.liftUp === undefined ? null : this.liftUp === null ? (up ? tw.born : null) : (up ? tw.rise : tw.land)[si];
-      this.liftUp = up;
-      this.liftTw = { from: this.hover, to: up ? row.lift : 0, wait: step?.[0] ?? 0, dur: step?.[1] ?? 0, t: 0 };
+    const row = this.flying || !this.alive ? null : this.liftRec;
+    if (!row?.start || !row.end) return false;
+    const on = !!(this.flags & UF.SKILL);
+    const si = /** @type {number} */ (this.info.skillIndex) | 0;
+    const rest = row.born?.[0] ?? 0;   // her height while no skill runs
+    if (on !== this.liftOn) {
+      const step = this.liftOn === undefined ? null : this.liftOn === null ? (on ? null : row.born) : (on ? row.start : row.end)[si];
+      this.liftOn = on;
+      const to = on ? row.start[si]?.[0] ?? this.hover : step ? step[0] : rest;
+      this.liftTw = { from: this.hover, to, wait: step?.[1] ?? 0, dur: step?.[2] ?? 0, t: 0 };
     }
     const w = this.liftTw;
-    if (!w) { this.hover = up ? row.lift : 0; return true; }   // held there (the sim's flag comes back only after the clip)
+    if (!w) return true;   // held where the last move left it (the sim's flags come back only after the clips)
     w.t += gdt;
     const k = w.t < w.wait ? 0 : w.dur > 0 ? Math.min(1, (w.t - w.wait) / w.dur) : 1;
     this.hover = w.from + (w.to - w.from) * (1 - (1 - k) * (1 - k));
@@ -2136,13 +2118,13 @@ export class UnitView {
     return true;
   }
 
-  /** How high this unit hovers when it flies or is airborne: its own height (_ownHeight), or its take-off height (LIFTOFF_HEIGHT). */
+  /** How high this unit hovers when it flies or is airborne: its own height (_ownHeight), or its take-off height (`lift`). */
   /** @returns {number} */
   _liftHeight() {
-    const h = !this.flying && this.liftoff ? LIFTOFF_HEIGHT[this.info.spine || this.info.defId] : null;
+    const h = !this.flying && this.liftoff ? this.liftRec : null;
     if (!h) return this._ownHeight();
     const highSkill = h.high != null && this.info.skillIndex === h.highSkill && (this.flags & UF.SKILL) && (this.zTarget ?? this.z) > RAISED_Z;
-    return highSkill ? /** @type {number} */ (h.high) : h.lift;
+    return highSkill ? /** @type {number} */ (h.high) : h.height;
   }
 
   /**
@@ -2623,7 +2605,7 @@ export class UnitView {
     if (!this.alive) this.revive();
     this._resetFace();
     this._bornStart(official);
-    if (LIFTOFF_HEIGHT[this.info.spine || this.info.defId]?.tween) { this.liftUp = null; this.liftTw = null; this.hover = 0; } // rises by its `born` step
+    if (this.liftRec?.start) { this.liftOn = null; this.liftTw = null; this.hover = 0; } // rises by its `born` step
     return official;
   }
 

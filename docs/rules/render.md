@@ -715,21 +715,34 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
 - 이륙(起飞, 시뮬 플래그 `liftoff`: 안젤리나 더 멜로우 위시 S1~S3, 켈시 에스페란타 재능(배치 내내), 蒂比 등)한 오퍼레이터를 비행 적과 같은 높이(`FLY_HOVER` 1.3칸)로
   그린다 — 몸·HP 바·발밑 이펙트가 함께 뜨고, 그림자와 방향 표시는 칸에 남는다. 내려앉으면(이륙 해제) 다시 내려온다.
 - (2026-10-12, 관리자 제보 「안젤리나 더 멜로우 위시가 돌아왔을 때 이륙 고도가 지금보다 낮다」) 캐릭터 데이터가 자기 이륙 높이를 가진 오퍼레이터는 그 값을 쓴다
-  (`render/units.js LIFTOFF_HEIGHT`): 안젤리나 더 멜로우 위시 = 특성 블랙보드 `height_offset` 0.8칸(character_table; 버프 노드 ModifyGraphicHolderHeight가
+  (2026-12-16부터 기록 `lift` — 아래 2026-12-16 줄): 안젤리나 더 멜로우 위시 = 특성 블랙보드 `height_offset` 0.8칸(character_table; 버프 노드 ModifyGraphicHolderHeight가
   그림 높이를 그 값으로 옮김 — `aglna2_s_2[chant_end]`, `aglna2_s_3[mode]`는 고지대 칸이면 0.4 → S3 고지대 0.4). [추정] 그 값이 칸(월드) 단위. 아레나에서
   S3 범위 원이 그녀 칸에 그대로 있음. 켈시 에스페란타 = 0(관리자 요청 「인게임 데이터와 같은지」 2026-10-12): 그녀의 charpack·`kalts2_*` 버프 템플릿 28개 어디에도
   ModifyGraphicHolderHeight가 없고 `_motionMode` 0(지상) — 재능의 이륙(`kalts2_t_1`)은 저지 모드만 바꾼다 → 클라는 그녀를 칸 위에 그린다(떠 보이는 것은 Spine
   그림 자체). 아레나에서 발이 칸 중심. 티피 = 0.8(관리자 결정 2026-10-12): `tippi_height_ctrl[tween]`이 두 스킬 블랙보드의 `attack@height_offset` 0.8로 그림 높이를
-  올림(고지대 분기 없음), 아레나 S1에서 확인. 이 표 밖의 이륙 오퍼레이터는 1.3 그대로(표: 안젤리나·켈시·티피·콘트레일·타락사쿰·레이즈 더 썬더브링어).
+  올림(고지대 분기 없음), 아레나 S1에서 확인. (2026-12-15부터) 높이 기록이 없는 이륙 오퍼레이터는 칸 위(0) — 공식도 높이 노드가 없으면 그래픽 홀더를 옮기지 않는다.
 - (2026-12-15, 공식 클라에서 확인) 레이즈 더 썬더브링어(`char_1043_leizi2`)는 스킬이 돌지 않는 동안 이륙해 있고 높이는 0.4칸(1.3으로 떴었다). 값은 표가 아니라
   캐릭터 팩의 버프 블랙보드에 있다: 재능 -1의 `leizi2_t_0`(`height_offset` 0.4, `height_duration` 0.8)이 배치 때 만드는 `leizi2_t_0[height]`(0.2초)가 끝날 때
   올림(`Nodes.CreateBuff`가 새 버프에 도는 버프의 블랙보드 사본을 줌); 스킬의 착지 모드(`S1_Landing`·`S2_Landing`·`S3_Landing`)는 능력의 ON_SPELL_ON(`_preDelay`
   S1 0.1333초, S2·S3 없음)에 `leizi2_height_ctrl_sN[tween]`으로 0까지(S1 0.1667·S2 0.1333·S3 0.1667초), 스킬 끝의 이륙 모드(`SN_TakeOff`)는 ON_SPELL_ON(S1 0.1초,
   S2·S3 0.1333초)에 `leizi2_height_ctrl[tween]`으로 0.4까지(S1 0.3·S2·S3 0.2667초); ON_CAST_END의 `[finish]`·`[finish_sN_takeOff]`는 같은 높이를 곧바로(트윈이 끝난
   뒤). `Unit.SetGraphicHolderHeightOffset`은 지금 높이에서 「원래 + offset」까지 게임 시간 트윈, `Interpolator` easeOutQuad(길이 0이면 곧바로). 그래서 화면
-  (`LIFTOFF_HEIGHT` `tween` 행, `UnitView._liftTween`)은 시뮬의 이륙 플래그 대신 스킬 플래그(`UF.SKILL`)를 신호로 그 시계대로 옮긴다 — 시뮬의 이륙
+  (기록 `lift`의 `born`·`start`·`end`, `UnitView._liftTween`)은 시뮬의 이륙 플래그 대신 스킬 플래그(`UF.SKILL`)를 신호로 그 시계대로 옮긴다 — 시뮬의 이륙
   플래그는 이륙 클립(0.933·0.833초)이 끝나야 돌아오지만 높이는 그 안에서 오른다. 배치를 못 본 화면(관전 중 들어옴)은 곧바로 그 높이. 재발 방지:
   `test/render/unitview.test.js` 「司霆惊蛰 rises and lands」.
+- (2026-12-16, 공식 클라에서 확인) 높이와 시계는 손 표가 아니라 추출에서 온다(손 표 `LIFTOFF_HEIGHT` 지움). `tools/local-extract/char_modes.py height_moves`가 캐릭터 팩에서
+  버프 템플릿에 `ModifyGraphicHolderHeight`가 있는 버프를 모드마다 적는다(`local-char-modes.json` `height`): 그 버프를 도는 능력의 사건(`_runActionOnEvent` 2
+  ON_CAST_START·4 ON_SPELL_ON — 4면 능력 `_preDelay`를 기다림), 높이·길이(버프 블랙보드의 `_OffsetKey`·`_durationKey` 값 — 값 없는 키는 0, 키가 없으면 키 이름),
+  모드 밖 버프(배치 때, `Buff.Event` ON_OWNER_BORN 12)와 그것이 만드는 버프(`CreateBuff`)의 끝(ON_BUFF_FINISH, 그 버프 `lifeTime`만큼 뒤). ON_CAST_END의 `[finish]`는
+  같은 높이를 다시 놓을 뿐이라 뺀다. 스킬 템플릿의 고지대 분기(`CheckHeightTypeOfRootTile` HIGHLAND)는 `heightHigh`. `tools/build-data.mjs opLift`가 빈 값을
+  스킬 블랙보드 `<능력>@<키>`(티피·콘트레일 `attack@height_offset` 0.8, 타락사쿰 `attack@fly_height` 0.4·`fly_duration` 0.5·`fly_end_duration` 0.35)나, 템플릿이
+  `<코드>_tr`에서 채우는 키면 특성 블랙보드(안젤리나 `height_offset` 0.8)로 채워 기록 `lift`에 싣는다(`chess.json`·`backups.json` 유닛, 조립 기록도). 모든 스킬이
+  시작(이륙·착지 모드)과 끝(`skillEnd` 모드)에 높이를 옮기면 `start`·`end`(스킬마다 [높이, 대기, 길이])와 `born`으로 시계를 싣고, 화면은 스킬 플래그를 신호로
+  그 시계대로 옮긴다 — 티피·콘트레일은 스킬 시작에 0.8까지 0.8333초, 끝에 0까지 0.8333초(콘트레일 이륙은 ON_SPELL_ON, `_preDelay` 0), 타락사쿰은 0.4까지
+  0.5초·0까지 0.35초. 전에는 이 셋이 시뮬의 이륙 플래그를 따라 지수 감쇠로 오르내려 착지가 착지 클립이 끝난 뒤에야 시작했다. 안젤리나 더 멜로우 위시는 S2의
+  오름이 캐릭터 팩이 아니라 영창 끝 버프(`aglna2_s_2[chant_end]`, 스킬 프리팹)에 있어 시계 없이 높이만(0.8, S3 고지대 0.4) — 이륙 플래그를 따른다(→ bundles 줄).
+  켈시 에스페란타는 높이 이동이 없어 기록이 없고 칸 위. 값이 표·블랙보드 어디에도 없거나 한 스킬에 둘이면 build-data가 멈춘다. 재발 방지: 원인 제거 —
+  `opLift`가 추출을 읽음; `test/render/unitview.test.js` 「蒂比 takes off and lands」.
 - 근거: 클라는 이륙을 비행 단위처럼 다룬다 [추정·미조사: 비행 높이 로직을 아직 안 읽음]. 안젤리나 더 멜로우 위시 S3 범위 원(`aglna2_skill_03_range_01`,
   발밑 FOOT 마운트)의 `static_offset`이 (0, −0.414, +0.666) — 발밑에서 0.666칸 아래(바닥 밑), 0.414칸 앞 — 으로, 발이 땅에 있으면 원이 한 칸 아래에 보이고
   (관리자 제보 「원형 이펙트가 약 한 칸 아래 타일에」), 비행 높이에서 시작하면 그녀 칸에 온다(디버그 아레나 확인). 다른 발밑 이펙트의 오프셋은 거의 0이다.

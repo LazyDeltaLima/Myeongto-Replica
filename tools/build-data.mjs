@@ -1333,6 +1333,9 @@ function buildChess(ctx) {
     // the model's hit point, where the shots aimed at it end (opHitAt)
     const hitAt = opHitAt(ctx, body);
     if (hitAt) rec.hitAt = hitAt;
+    // how high it is drawn when it takes off, and on what clock (opLift)
+    const lift = opLift(ctx, body);
+    if (lift) rec.lift = lift;
     out[chessId] = rec;
   }
 
@@ -1387,6 +1390,7 @@ function buildUnitHead(ctx, charId) {
     ...withRecycle(recycleDelays(ctx.attackTiming?.ops?.[charId], ctx.manifest?.chars?.[charId]?.spine?.front, `unit ${charId}`)),
     shot: opMounts(ctx, charId, opShot(ctx, charId, char.skills || []), attackAnim),
     ...(hitAt ? { hitAt } : null),
+    ...withLift(opLift(ctx, charId)),
   };
 }
 
@@ -4125,6 +4129,67 @@ function opHitAt(ctx, spine) {
       + 'tools/local-extract/char_points.py --id ' + spine + ' (docs/rules/sim.md 「투사체의 출발·도착 점」)');
   }
   return modelPoint(`${spine} hit`, h, F, B);
+}
+
+/** `{ lift }` of an operator that takes off (opLift), or nothing. */
+const withLift = (lift) => (lift ? { lift } : null);
+
+/**
+ * How high an operator's model is drawn when it takes off (起飞), from its charpack's graphic-holder height moves
+ * (tools/assets/local-char-modes.json `height`, char_modes.py height_moves: the buff template node ModifyGraphicHolderHeight)
+ * → `lift` { height, high?, highSkill?, born?, start?, end? } for render/units.js (docs/rules/render.md 「이륙 높이」).
+ * A move's height and duration are its buff's blackboard values, or — a key its buff lacks — the skill's ability
+ * blackboard `<ability>@<key>` (蒂比 `attack@height_offset`, 风絮 `attack@fly_height`), or with `toTr` the trait's (予愿安洁莉娜
+ * `height_offset` through aglna2_tr); every level and candidate must agree. `height` = the highest; `high` = the height a
+ * skill (`highSkill`) sets on a high-ground tile (`heightHigh`). When every skill moves the model both at its start (its
+ * take-off / landing mode, `switchTo` other than `skillEnd`) and at its end (`skillEnd`'s mode), the view runs them on
+ * their own clock: `start` / `end` [[to, wait, dur] per skill], `born` [to, wait, dur] from the deployment (a move outside
+ * the modes: 司霆惊蛰's leizi2_t_0). Otherwise (予愿安洁莉娜: S2 rises at its chant's end, a skill-prefab buff) only the heights,
+ * and the view follows the sim's 起飞 flag. null without moves (凯尔希·思衡托: none, drawn on her tile) or without the table.
+ */
+function opLift(ctx, charId) {
+  const row = ctx.charModes?.[charId];
+  const moves = row?.height;
+  if (!Array.isArray(moves) || !moves.length) return null;
+  const skills = ctx.charTable[charId]?.skills || [];
+  const one = (vals, what) => {
+    const set = [...new Set(vals.filter((v) => v != null))];
+    if (set.length > 1) throw new Error(`${charId}: ${what} differs between levels (${set.join(', ')}) — docs/rules/render.md 「이륙 높이」`);
+    return set[0];
+  };
+  const bb = (list, key) => (list || []).find((b) => b?.key === key)?.value;
+  const skillOf = (mode) => skills.findIndex((_, i) => (row.switchTo?.[i] || []).includes(mode) || row.skillEnd?.[i] === mode);
+  const value = (mv, f) => {
+    if (mv[f] != null) return mv[f];
+    const key = mv[`${f}Key`];
+    const si = mv.mode == null ? -1 : skillOf(mv.mode);
+    const v = mv[`${f}Tr`]
+      ? one((ctx.charTable[charId]?.trait?.candidates || []).map((c) => bb(c.blackboard, key)), `trait ${key}`)
+      : si >= 0 ? one((ctx.skillTable[skills[si].skillId]?.levels || []).map((l) => bb(l.blackboard, `${mv.ab}@${key}`)), `${skills[si].skillId} ${mv.ab}@${key}`)
+        : undefined;
+    if (typeof v !== 'number') {
+      throw new Error(`${charId}: no value for the height move ${mv.buff} \`${key}\` (mode ${mv.mode}) in its buff, skill or trait blackboard — `
+        + 'tools/local-extract/char_modes.py height_moves (docs/rules/render.md 「이륙 높이」)');
+    }
+    return v;
+  };
+  const res = moves.map((mv) => ({ ...mv, to: value(mv, 'to'), dur: value(mv, 'dur'), si: mv.mode == null ? null : skillOf(mv.mode) }));
+  const step = (list, what) => {
+    const uniq = [...new Map(list.map((m) => [JSON.stringify([m.to, m.wait, m.dur]), [m.to, m.wait, m.dur]])).values()];
+    if (uniq.length > 1) throw new Error(`${charId}: ${uniq.length} height moves at ${what} — docs/rules/render.md 「이륙 높이」`);
+    return uniq[0] ?? null;
+  };
+  const height = Math.max(...res.map((m) => m.to));
+  const born = step(res.filter((m) => m.at === 'born'), 'the deployment');
+  const start = skills.map((_, si) => step(res.filter((m) => m.si === si && m.mode !== row.skillEnd?.[si]), `skill ${si + 1}'s start`));
+  const end = skills.map((_, si) => step(res.filter((m) => m.si === si && m.mode === row.skillEnd?.[si]), `skill ${si + 1}'s end`));
+  const high = (row.heightHigh || []).map((h, si) => [h, si]).filter(([h]) => h != null);
+  if (high.length > 1) throw new Error(`${charId}: high-ground heights on ${high.length} skills — docs/rules/render.md 「이륙 높이」`);
+  if (skills.length && start.every(Boolean) && end.every(Boolean)) {
+    if (high.length) throw new Error(`${charId}: a high-ground height with clocked moves — docs/rules/render.md 「이륙 높이」`);
+    return { height, ...(born ? { born } : null), start, end };
+  }
+  return { height, ...(high.length ? { high: high[0][0], highSkill: high[0][1] } : null) };
 }
 
 /**

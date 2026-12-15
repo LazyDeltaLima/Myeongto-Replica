@@ -1,6 +1,6 @@
 // server/sim/content/kits/ops/op-ctrail.js — 云迹 (char_4165_ctrail) kit: 4★ 巡空者 (特种), a tier-2 piece of 规程 (act3autochess) (shared/seasons.js `act3autochess`,
 // docs/rules/diy.md 「새 시즌 아스테시아·콘트레일·에단」); both skills and the talent in both forms (she has no module). The same graph as 蒂比's and 予愿安洁莉娜's take-offs (flags `liftoff` + `blockFly`,
-// the fx 'takeoff', render/units.js LIFTOFF_HEIGHT, the `_TakeOff` / `_Landing` clips of tools/assets/anim-keys.mjs, their time and swing cut from shared/liftoff.js, as 风絮's).
+// the fx 'takeoff', the record's `lift` (render/units.js, tools/build-data.mjs opLift), the `_TakeOff` / `_Landing` clips of tools/assets/anim-keys.mjs, their time and swing cut from shared/liftoff.js, as 风絮's).
 //
 // Forms (data/seasons/act3autochess/chess.json): normal = E1 Lv60, skills at rank 4; elite = E2 Lv55, rank 7.
 // Sources: the record's tables; gamedata_const ba.liftoff; PRTS 云迹 (备注 of S2); charpack char_4165_ctrail (modes Default, S1_TakeOff, S1, S1_Landing, S2_TakeOff, S2, S2_Landing, Default_S1),

@@ -22,19 +22,19 @@ import { stripPotential } from './potential.js';
  */
 /**
  * data/backups.json (docs/DATA.md §18): the fields read here.
- * @typedef {{ [key: string]: any, skills?: SkillRecord[], modules?: ModuleRecord[], talents?: TalentRecord[],
+ * @typedef {{ [key: string]: unknown, skills?: SkillRecord[], modules?: ModuleRecord[], talents?: TalentRecord[],
  *   tokens?: string[], displayTokens?: string[], stats?: Stats, trait?: TraitRecord|null }} UnitForm
  *   `units[charId].forms[statusKey]`: the character at one training status
- * @typedef {{ [key: string]: any, charId?: string, forms?: Record<string, UnitForm>, powers?: string[],
- *   moduleNames?: Record<string, { name?: string|null, typeName?: string|null }>, assets?: Record<string, any> }} BackupUnit
- * @typedef {{ [key: string]: any, units?: Record<string, BackupUnit> }} Backups
+ * @typedef {{ [key: string]: unknown, charId?: string, forms?: Record<string, UnitForm>, powers?: string[],
+ *   moduleNames?: Record<string, { name?: string|null, typeName?: string|null }>, assets?: Record<string, unknown> }} BackupUnit
+ * @typedef {{ [key: string]: unknown, units?: Record<string, BackupUnit> }} Backups
  */
 
 /**
  * The character a chess record is drawn and fought with: its character template when it names one (`tmplId`: 阿米娅's 医疗 form
  * char_1037_amiya3, tools/build-data.mjs buildChess), else its `charId`. The client keys the body's model, effects, skills and
  * buff templates by the template's id; `charId` stays the operator (its name, bonds and ownership).
- * @param {any} chess a data/chess.json record
+ * @param {{ tmplId?: unknown, charId?: unknown } | null | undefined} chess a data/chess.json record
  * @returns {string | null}
  */
 export function chessBody(chess) {
@@ -134,6 +134,8 @@ export function composeUnitRecord(identity, unit, form, { skillIndex, moduleId =
     shot: unit.shot ?? null,
     // the model's hit point, where the shots aimed at it end (tools/build-data.mjs opHitAt)
     ...(unit.hitAt ? { hitAt: unit.hitAt } : null),
+    // how high its model is drawn when it takes off (tools/build-data.mjs opLift)
+    ...(unit.lift ? { lift: unit.lift } : null),
     skills: skills.map((s) => ({ ...s, isDefault: s.index === skillIndex })),
   });
   if (golden && equipLevel > 0) {
@@ -151,11 +153,12 @@ export function composeUnitRecord(identity, unit, form, { skillIndex, moduleId =
  * decision 2026-10-05): a NORMAL base chess (not the elite, not a 自选 slot) whose official stand-in is another
  * character — the 55 chess of DATA.md §18 (53 of them in this season's shop; the hidden 百炼嘉维尔 t5 / 妮芙 t6 forms are
  * retired). A PRESET (特许) chess always fields its own operator ("预设棋子…无论是否持有都由本人上场").
- * @param {any} chess data/chess.json record
+ * @param {{ backup?: { charId?: unknown } | null, isGolden?: unknown, isDiy?: unknown, chessType?: unknown, baseId?: unknown,
+ *   chessId?: unknown, charId?: unknown } | null | undefined} chess data/chess.json record
  */
 export function isDroppableChess(chess) {
   const b = chess && typeof chess === 'object' ? chess.backup : null;
-  return !!(b && !chess.isGolden && !chess.isDiy && chess.chessType === 'NORMAL'
+  return !!(chess && b && !chess.isGolden && !chess.isDiy && chess.chessType === 'NORMAL'
     && (!chess.baseId || chess.baseId === chess.chessId)
     && typeof b.charId === 'string' && b.charId && b.charId !== chess.charId);
 }

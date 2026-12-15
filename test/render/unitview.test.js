@@ -542,12 +542,15 @@ describe('an enemy body stands at its prefab height (Enemy.HeightController)', (
 });
 
 // docs/rules/render.md 「이륙 높이」 (레이즈 더 썬더브링어): 司霆惊蛰 (char_1043_leizi2) is airborne whenever no skill of hers
-// runs, at her charpack's height_offset 0.4 — not FLY_HOVER (she flew at 1.3 when LIFTOFF_HEIGHT had no row for her) —
+// runs, at her charpack's height_offset 0.4 — not FLY_HOVER (she flew at 1.3 when the view had no height for her) —
 // and her height moves on the client's own clock: up 0.2 s after her deployment over 0.8 s, down at a skill's start
 // (S2: at once, over 0.1333 s), up again at its end (S2: after 0.1333 s, over 0.2667 s) though the sim's 起飞 flag comes
-// back only when the take-off clip is over.
+// back only when the take-off clip is over. The heights and clocks are her data record's `lift` (tools/build-data.mjs
+// opLift over char_modes.py height_moves), the record the field view's lookupDef hands the view.
 describe('司霆惊蛰 rises and lands on her charpack heights and clock', () => {
   const LIFTOFF = 2048, SKILL = 16;   // shared/local.js UF_LIFTOFF, shared/constants.js UF.SKILL
+  const UNITS = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).units;
+  const lookupDef = () => UNITS.char_1043_leizi2;
   const sample = (flags) => ({ x: 5, y: 12, hp: 100, maxHp: 100, sp: 0, spMax: 0, flags, anim: 0 });
   const at = (v, flags, to, clock) => { // game s on her clock, 1/60 steps
     for (; clock.t < to - 1e-9; clock.t += 1 / 60) { v.sync(sample(flags), clock.t); v.update(1 / 60, cam(), clock.t); }
@@ -556,7 +559,8 @@ describe('司霆惊蛰 rises and lands on her charpack heights and clock', () =>
 
   test('0.4 tiles, on the born / land / take-off steps of her mode buffs', async () => {
     const { FLY_HOVER } = await import('../../public/js/render/units.js');
-    const ctx = fakeViewCtx(fake.P, { assets: store(), cam });
+    assert.ok(UNITS.char_1043_leizi2.lift?.born, 'her record carries her clocked lift (node tools/build-data.mjs --offline)');
+    const ctx = fakeViewCtx(fake.P, { assets: store(), cam, lookupDef });
     const v = new UnitView(ctx, { id: 1, side: 'ally', kind: 'chess', defId: 'char_1043_leizi2', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', skillIndex: 1 }, {});
     v.onDeploy();
     const c = { t: 0 };
@@ -581,10 +585,40 @@ describe('司霆惊蛰 rises and lands on her charpack heights and clock', () =>
   });
 
   test('a view that first sees her airborne (no deployment shown) draws her up at once', () => {
-    const ctx = fakeViewCtx(fake.P, { assets: store(), cam });
+    const ctx = fakeViewCtx(fake.P, { assets: store(), cam, lookupDef });
     const v = new UnitView(ctx, { id: 2, side: 'ally', kind: 'chess', defId: 'char_1043_leizi2', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', skillIndex: 0 }, {});
     const c = { t: 0 };
     assert.ok(Math.abs(at(v, LIFTOFF, 1 / 60, c) - 0.4) < 1e-6);
+    v.destroy();
+  });
+});
+
+// docs/rules/render.md 「이륙 높이」 (2026-12-16): 蒂比 (char_4191_tippi) takes off as a skill starts — her S1_TakeOff mode's
+// tippi_height_ctrl[tween] at ON_CAST_START, to her skill's attack@height_offset 0.8 over 0.8333 s — and lands as it ends
+// (S1_Landing: to 0 over 0.8333 s), while the sim's 起飞 flag stays on through the landing clip: the view follows the
+// skill flag on her record's clock (`lift` start / end), not the flag.
+describe('蒂比 takes off and lands on her charpack clock', () => {
+  const LIFTOFF = 2048, SKILL = 16;
+  const rec = Object.values(JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8'))).find((c) => c.charId === 'char_4191_tippi');
+  const sample = (flags) => ({ x: 5, y: 12, hp: 100, maxHp: 100, sp: 0, spMax: 0, flags, anim: 0 });
+  const at = (v, flags, to, clock) => {
+    for (; clock.t < to - 1e-9; clock.t += 1 / 60) { v.sync(sample(flags), clock.t); v.update(1 / 60, cam(), clock.t); }
+    return v.hover;
+  };
+
+  test('up over 0.8333 s at the skill start, down over 0.8333 s at its end', () => {
+    assert.ok(rec?.lift?.start, 'her record carries her clocked lift (node tools/build-data.mjs --offline)');
+    const ctx = fakeViewCtx(fake.P, { assets: store(), cam, lookupDef: () => rec });
+    const v = new UnitView(ctx, { id: 3, side: 'ally', kind: 'chess', defId: rec.chessId, spine: 'char_4191_tippi', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', skillIndex: 0 }, {});
+    v.onDeploy();
+    const c = { t: 0 };
+    assert.ok(at(v, 0, 1, c) < 1e-6, 'on her tile while no skill runs');
+    const mid = at(v, SKILL | LIFTOFF, 1.4, c);
+    assert.ok(mid > 0.4 && mid < 0.8, `rising, easing out (${mid})`);
+    assert.ok(Math.abs(at(v, SKILL | LIFTOFF, 2, c) - 0.8) < 1e-6, 'up at attack@height_offset 0.8');
+    const land = at(v, LIFTOFF, 2.4, c);
+    assert.ok(land > 0 && land < 0.4, `landing from the skill's end, the 起飞 flag still on (${land})`);
+    assert.ok(at(v, LIFTOFF, 2.9, c) < 1e-6, 'down after 0.8333 s though the landing clip still holds the flag');
     v.destroy();
   });
 });

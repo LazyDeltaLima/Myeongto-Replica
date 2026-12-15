@@ -13,6 +13,8 @@ keys each mode's attack fires (`_projectileKey` under Modes/<name>/: a ranged mo
 `battle.ON_PROJECTILE_HIT.<key>`):
   { "char_1035_wisdel": { "modes": ["Default", "S2", "S2_Overload", "S3"],
                           "proj": [["projectile_chr_wisdel_default"], ["projectile_chr_wisdel_s2"], …] }, … }
+`height` = the graphic-holder height moves (height_moves) and `heightHigh` a skill's high-ground height (skill_heights), which
+tools/build-data.mjs opLift turns into the records' `lift` (docs/rules/render.md 「이륙 높이」).
 
 Usage (from the repo root; --client = the EN client's Arknights_Data folder):
   .venv-extract/bin/python tools/local-extract/char_modes.py [--client <…/Arknights_Data>] [--id char_…]…
@@ -1151,7 +1153,143 @@ def cast_target_swing(d):
     return {k: v for k, v in t.items() if v['s'] == 2}
 
 
-def modes_of(path, projectiles=None, tree=None):
+HEIGHT_NODE = '+ModifyGraphicHolderHeight'
+BUFF_START, OWNER_BORN = 0, 12   # Buff.Event ON_BUFF_START / ON_OWNER_BORN (BUFF_FINISH 1 above)
+
+
+def _height_nodes(o, acc, high=False):
+    """Append to `acc` every ModifyGraphicHolderHeight node under `o` as (node, high): `high` = inside the succeed branch of
+    an IfElse on CheckHeightTypeOfRootTile HIGHLAND (the height it sets only on a high-ground tile)."""
+    if isinstance(o, dict):
+        t = str(o.get('$type', ''))
+        if t.endswith(HEIGHT_NODE):
+            acc.append((o, high))
+        cond = o.get('_conditionNode') if t.endswith('+IfElse') else None
+        if isinstance(cond, dict) and str(cond.get('$type', '')).endswith('+CheckHeightTypeOfRootTile') and cond.get('_heightType') == 'HIGHLAND':
+            _height_nodes(o.get('_succeedNodes'), acc, True)
+            _height_nodes(o.get('_failNodes'), acc, high)
+            return
+        for v in o.values():
+            _height_nodes(v, acc, high)
+    elif isinstance(o, list):
+        for v in o:
+            _height_nodes(v, acc, high)
+
+
+def _trait_fill(nodes, key):
+    """Whether a template fills blackboard `key` from the operator's trait buff (`<codename>_tr`) when its own lacks it
+    (AssignBuffBlackboardFromOthers: 予愿安洁莉娜's aglna2_height_ctrl[tween] / aglna2_s_2[chant_end] → aglna2_tr's height_offset)."""
+    found = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if (str(o.get('$type', '')).endswith('+AssignBuffBlackboardFromOthers') and o.get('_blackboardKey') == key
+                    and str(o.get('_buffKey') or '').endswith('_tr')):
+                found.append(o)
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(nodes)
+    return bool(found)
+
+
+def _height_move(node, nodes, bb, wait):
+    """One graphic-holder height move: `to` / `dur` = the buff blackboard's value of the node's `_OffsetKey` / `_durationKey`
+    (a key it lists without a value: 0), else null with the key named (`toKey` / `durKey`: build-data reads it from the
+    skill's ability blackboard `<ab>@<key>`, or with `tr` the trait's), or the node's own `_offset` / `_duration` when it
+    names no key; `wait` s after the cue."""
+    own = {b.get('key'): float(b.get('value') or 0) for b in bb or [] if isinstance(b, dict) and isinstance(b.get('key'), str)}
+    mv = {'wait': round(wait, 4)}
+    for f, key_f, def_f in (('to', '_OffsetKey', '_offset'), ('dur', '_durationKey', '_duration')):
+        k = node.get(key_f) or ''
+        if not k:
+            mv[f] = round(float(node.get(def_f) or 0), 4)
+        elif k in own:
+            mv[f] = round(own[k], 4)
+        else:
+            mv[f] = None
+            mv[f + 'Key'] = k
+            if _trait_fill(nodes, k):
+                mv[f + 'Tr'] = True
+    return mv
+
+
+def height_moves(tree, mode_paths, templates):
+    """2026-12-16, official client: the graphic-holder height moves of an operator (the buff template node
+    ModifyGraphicHolderHeight, which Unit.SetGraphicHolderHeightOffset tweens from the current height to origin + offset over
+    the duration, easeOutQuad in game time — docs/rules/render.md 「이륙 높이」). [{ mode, at, ab?, wait, to, dur, … }]:
+    `mode` = the mode index whose ability runs the buff (null: a buff outside the modes, at the operator's birth — `at`
+    'born'), `at` = the ability event it runs on (`_runActionOnEvent` 2 ON_CAST_START, 4 ON_SPELL_ON — `wait` then holds the
+    ability's `_preDelay`), `ab` = the ability's name (its skill blackboard prefix). A buff template's own nodes count at its
+    start (ON_BUFF_START, ON_OWNER_BORN); a buff it creates (CreateBuff, with a copy of its blackboard) at that buff's end
+    (ON_BUFF_FINISH) adds the created buff's `lifeTime` (司霆惊蛰 leizi2_t_0 → leizi2_t_0[height], 0.2 s). The ON_CAST_END
+    [finish] buffs set the same heights again once the tweens are over and are left out. None when there is none."""
+    by_go = {}
+    for gp, d, _pid in tree:
+        by_go.setdefault((d.get('m_GameObject') or {}).get('m_PathID'), []).append(d)
+    out = []
+    for gp, d, _pid in tree:
+        buffs = d.get('_buffs')
+        if not isinstance(buffs, list):
+            continue
+        ev = d.get('_runActionOnEvent')
+        mode = next((i for i, mp in enumerate(mode_paths) if mp and (gp == mp or gp.startswith(mp + '/'))), None)
+        if mode is not None and ev not in (2, 4):
+            continue   # (ON_CAST_END: the [finish] buffs; a mode's passive buffs move nothing in the pool)
+        pre = 0.0
+        if ev == 4:
+            ab = next((x for x in by_go.get((d.get('m_GameObject') or {}).get('m_PathID'), []) if '_preDelay' in x and x is not d), None)
+            pre = float(ab.get('_preDelay') or 0) if ab else 0.0
+        for b in buffs:
+            tk = b.get('templateKey') if isinstance(b, dict) else None
+            t = templates.get(tk) if isinstance(tk, str) else None
+            if not t:
+                continue
+            found = []
+            for e in (BUFF_START, OWNER_BORN):
+                acc = []
+                _height_nodes(t.get(e) or [], acc)
+                found += [(n, hi, t.get(e), 0.0) for n, hi in acc]
+                # the buffs this one creates: their height at their own end, a copy of this blackboard
+                for o in t.get(e) or []:
+                    sub = o.get('_buff') if isinstance(o, dict) and str(o.get('$type', '')).endswith('+CreateBuff') else None
+                    st = templates.get((sub or {}).get('templateKey'))
+                    if st:
+                        acc = []
+                        _height_nodes(st.get(BUFF_FINISH) or [], acc)
+                        found += [(n, hi, st.get(BUFF_FINISH), float(sub.get('lifeTime') or 0)) for n, hi in acc]
+            for n, hi, nodes, after in found:
+                if hi:
+                    continue   # (a high-ground branch: skill_heights)
+                mv = {'mode': mode, 'at': ev if mode is not None else 'born', **_height_move(n, nodes, b.get('blackboard'), pre + after),
+                      'buff': tk}
+                if mode is not None:
+                    mv['ab'] = gp.split('/')[-1].lower()
+                if mv not in out:   # (one template's branches setting the same height: aglna2_height_ctrl[tween])
+                    out.append(mv)
+    return out or None
+
+
+def skill_heights(seen, templates):
+    """2026-12-16, official client: [height | null per skill] a skill's own templates set on a high-ground tile (a
+    ModifyGraphicHolderHeight in the HIGHLAND branch of CheckHeightTypeOfRootTile: 予愿安洁莉娜 S3 aglna2_s_3[mode] 0.4 where
+    elsewhere 0.8). `seen` = skill_templates' sets. None when no skill has one."""
+    out = []
+    for keys in seen:
+        acc = []
+        for k in sorted(keys):
+            for nodes in templates[k].values():
+                _height_nodes(nodes, acc)
+        vals = sorted({round(float(n.get('_offset') or 0), 4) for n, hi in acc if hi})
+        if len(vals) > 1:
+            raise SystemExit(f'char_modes: high-ground heights {vals} in one skill ({sorted(keys)}) — docs/rules/render.md 「이륙 높이」')
+        out.append(vals[0] if vals else None)
+    return out if any(x is not None for x in out) else None
+
+
+def modes_of(path, projectiles=None, tree=None, templates=None):
     """{ modes, proj, cast, hit, trail } of a charpack (per mode, in `_modes` order), or None:
     modes = the mode GameObject names; proj = the projectile keys under each mode; cast = the effects its attacks cast on
     the attacker; hit = those on the target (the emitters' hit lists + its own projectile's WhenHit / WhenReached); trail =
@@ -1573,6 +1711,10 @@ def modes_of(path, projectiles=None, tree=None):
     range_talents = range_talent_keys(tree)
     if range_talents:
         res['rangeTalents'] = range_talents
+    # 2026-12-16: the graphic-holder height moves (height_moves; `templates` = buff_templates, main's runs only)
+    heights = height_moves(tree, mode_paths, templates) if templates else None
+    if heights:
+        res['height'] = heights
     return res
 
 
@@ -2013,7 +2155,7 @@ def main():
             missing.append(cid)
             continue
         try:
-            m = modes_of(f, projectiles)
+            m = modes_of(f, projectiles, templates=templates)
         except Exception as e:  # a pack that fails to load is reported, the old entry kept
             print(f'FAIL {cid}: {e}', file=sys.stderr)
             continue
@@ -2033,6 +2175,10 @@ def main():
                   for x, p in zip(skill_switches(cid, pids, stree, templates) or [[] for _ in pids], pids)]
             if any(sw):
                 m['switchTo'] = [[n for n in x if n < len(m['modes'])] for x in sw]
+            # (2026-12-16) the height a skill's templates set on a high-ground tile (skill_heights: 予愿安洁莉娜 S3)
+            hh = skill_heights(skill_templates(cid, pids, stree, templates), templates)
+            if hh:
+                m['heightHigh'] = hh
             nr = skill_no_restarts(cid, pids, stree, templates, attack_modes)
             if nr:
                 m['noRestart'] = [[n for n in x if n < len(m['modes'])] for x in nr]

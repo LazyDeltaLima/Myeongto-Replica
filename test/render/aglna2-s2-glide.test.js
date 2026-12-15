@@ -17,6 +17,10 @@ import { UF } from '../../shared/constants.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
 const AGL = 'char_1015_aglna2';
+// the operators' data records (their `lift`: tools/build-data.mjs opLift), as the field view's lookupDef hands them over
+const UNITS = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).units;
+const CHESS = Object.values(JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8')));
+const recOf = (/** @type {string} */ id) => UNITS[id] ?? CHESS.find((c) => c.charId === id) ?? null;
 // 4 tiles at 6 tiles/s: the end clip as she arrives (2/3 s), home as it ends (fx/kinds.js aglGlideBack)
 const CHANT = { begin: 'Skill_2_Takeoff_Begin', loop: 'Skill_2_Takeoff_Loop', end: 'Skill_2_Takeoff_End', endAt: 4 / 6, total: 4 / 6 + 1, after: 'Skill_2_Begin' };
 
@@ -88,7 +92,7 @@ test('UnitView.glide: the model goes out at the sweep speed, holds at the end fo
     spineEntry: () => assets.chars[AGL].spine.front,
     spine: { acquire: async () => ({ animations: Object.keys(assets.chars[AGL].spine.front.animations).map((name) => ({ name })) }), release() {} },
   };
-  const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam }), { id: 1, side: 'ally', kind: 'chess', defId: AGL, x: 4, y: 10, maxHp: 1000 }, {});
+  const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam, lookupDef: () => recOf(AGL) }), { id: 1, side: 'ally', kind: 'chess', defId: AGL, x: 4, y: 10, maxHp: 1000 }, {});
   const step = (s, n = Math.round(s * 60)) => { for (let i = 0; i < n; i++) v.update(s / n, cam, 0); };
   const snap = { x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: UF_LIFTOFF, anim: 0 };   // airborne (起飞)
   v.sync(snap);
@@ -112,13 +116,14 @@ test('UnitView.glide: the model goes out at the sweep speed, holds at the end fo
 
 // Follow-up (maintainer 2026-10-12 「켈시 이격도 이륙 높이가 인게임 데이터와 같은지」): the lift of an airborne (起飞) operator is the
 // client's — 予愿安洁莉娜 0.8 (her trait height_offset), 凯尔希·思衡托 none (no height node in her data, her 起飞 is a block mode
-// only), 蒂比 0.8 (her skills' attack@height_offset), anyone else the flyers' FLY_HOVER.
+// only), 蒂比 0.8 (her skills' attack@height_offset, while her skill runs), anyone else the flyers' FLY_HOVER. The heights are
+// the records' `lift` (tools/build-data.mjs opLift), not a table of the view.
 test('airborne lift: 予愿安洁莉娜 0.8, 凯尔希·思衡托 stays on her tile, 蒂比 0.8, a flyer FLY_HOVER', () => {
   const cam = presetCamera('prep', { width: 1280, height: 720 });
   const st = { picture: () => null, image: async () => null, spineEntry: () => null, spine: { acquire: async () => null, release() {} } };
-  for (const [defId, want] of [[AGL, 0.8], ['char_1052_kalts2', 0], ['char_4191_tippi', 0.8]]) {
-    const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam }), { id: 1, side: 'ally', kind: 'chess', defId, x: 4, y: 10, maxHp: 1000 }, {});
-    v.sync({ x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: UF_LIFTOFF, anim: 0 });
+  for (const [defId, want, flags] of [[AGL, 0.8, UF_LIFTOFF], ['char_1052_kalts2', 0, UF_LIFTOFF], ['char_4191_tippi', 0.8, UF_LIFTOFF | UF.SKILL]]) {
+    const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam, lookupDef: () => recOf(defId) }), { id: 1, side: 'ally', kind: 'chess', defId, x: 4, y: 10, maxHp: 1000 }, {});
+    v.sync({ x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags, anim: 0 });
     for (let i = 0; i < 120; i++) v.update(1 / 60, cam, 0);
     assert.ok(Math.abs(v.hover - want) < 1e-3, `${defId}: ${v.hover} vs ${want}`);
   }

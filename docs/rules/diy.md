@@ -1535,7 +1535,7 @@
 - 실기 후속(2026-10-12 관리자: 「끝점에 닿자마자 이륙」, 「제자리에 돌아왔을 때 이륙 고도가 지금보다 낮다」): 처음 판(`777f8df6`)은 Takeoff_End가 2.5초의 마지막
   1초였고(끝점에서 약 0.8초 머묾) 복귀도 2.5초였다 → 위처럼 도착 즉시·도착 + 1초로. 높이: 그녀의 특성 블랙보드 `height_offset` 0.8(character_table, `[chant_end]`가
   `aglna2_tr`에서 가져와 그 높이로 올림; S3 `[mode]`는 고지대 칸이면 0.4)을 칸 단위로 써서, 비행 적 높이 `FLY_HOVER` 1.3 대신 0.8(S3 고지대 0.4)로 그린다 —
-  `render/units.js LIFTOFF_HEIGHT`, S1·S3 이륙에도 적용(`render.md` 「이륙 높이」). 아레나에서 S3 범위 원이 여전히 그녀 칸에 있음을 확인.
+  기록 `lift`(`tools/build-data.mjs opLift`), S1·S3 이륙에도 적용(`render.md` 「이륙 높이」). 아레나에서 S3 범위 원이 여전히 그녀 칸에 있음을 확인.
 - [추정·CN: 吟唱 컴포넌트는 `ChantBeforeSkill`을 이은 CN 전용 `ChantWithProjectileBeforeSkill`(`StartChant`를 덮어씀, 필드 `m_waitByProjectile`·`m_buffOnAfterEndAnim`)이라 메서드를 볼 수 없음. EN `ChantBeforeSkill.StartChant`는 begin·loop·end 클립 뒤 `DoStartSkill`을 부르고 `_afterEndAnim`은 없다] 복귀 = 끝 클립이 끝날 때(`_interruptProjectileOnEndAnim` + `_afterEndAnim` — 도착 0.67 + 1 + `Skill_2_Begin` 1 ≈ 吟唱 2.5초와 맞음), `Skill_2_Begin`이 吟唱 안이고 스킬 시작(공격)이 그 뒤라고 둠(공식 녹화 요청),
   `height_offset`이 칸(월드) 단위(비행 적의 0.35는 0.27 캐릭터 공간), 속도 일정(이동 컴포넌트의 속도 곡선 ≈0.95–1.13·`_speed` 4.8은 안 씀, PRTS 6.0), 복귀는 순간 이동(`_restoreOnEnd`), 활공 중 바닥 높이는 그녀 칸 기준,
   `Skill_2_Begin`(1초)의 마지막 0.17초 남짓 동안 시뮬은 이미 공격할 수 있음(吟唱 2.5초 뒤).
@@ -1743,7 +1743,7 @@
 - 재능 定风絮(`taraxa_t[aura]`): 현재 범위 안 아군(자신 포함) 가운데 차단 모드가 공중인 유닛에게 庇护(공용 `protect`, 같은 효과는 최고값)와 저지 +1(`taraxa_t[block]`). 매 틱 다시 판정(공식은 차단 모드 변경 때 즉시). 실제 비행 유닛은 아니다(PRTS).
 - S1 `skchr_taraxa_1`(何处着): 공격 간격 × `attack@base_attack_time`(FINAL_SCALER), 투사체 없는 `Heal` `attack@heal_scale` × 공격력, 대상은 다친 유닛 무작위(`_postFilter` HP_NOT_FULL_RANDOM).
 - S2 `skchr_taraxa_2`(扶风起): 공격력 +N%. 주 대상: 공식 클라에서 확인, `_Filter_HpRatioNotFullAscFlyFirst`가 `Character.blockMode`를 읽어 공중 차단 먼저, 그다음 HP 비율. 둘째 치료: `taraxa_s2[second_heal]`의 `CheckBlockMode TARGET FLY` — **주 대상이 공중 차단일 때만** 나가고, 대상은 나머지 다친 유닛 중 HP 비율 최저(`SecondSelector`, 차단 모드를 보지 않음). PRTS 비고 「额外治疗条件」이 이것이다. 주 치료가 닿으면 그 대상 3×3의 다른 다친 유닛 최대 `attack@splash_num` 명에게 `attack@heal_scale_2`(`projectile_chr_taraxa_s2_2`, PARACURVE 5칸/초 — 2026-12-15부터 두 탄 모두 기록으로: sim.md 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체). 둘째 치료에는 퍼짐이 없다(`_activeBuffs`는 공격 능력의 것).
-- 높이: `LIFTOFF_HEIGHT` 0.4(`attack@fly_height`). 시작·끝 효과는 키트 사건 `taraxaFly`, 둘째 치료는 `taraxaSecond`, 퍼짐은 `taraxaSplash`(탄마다 한 사건, `flight`; 주 치료 대상에서 출발해 궤적 `taraxa_skill_02_trail_02`, 닿으면 `taraxa_skill_02_hit_01`). 이륙 소리는 FlyStart 모드 능력의 시작 뱅크(키트 `kitHit`), 착륙 소리는 FlyEnd의 뱅크(`ends`).
+- 높이: 기록 `lift` 0.4(`attack@fly_height`, `tools/build-data.mjs opLift`). 시작·끝 효과는 키트 사건 `taraxaFly`, 둘째 치료는 `taraxaSecond`, 퍼짐은 `taraxaSplash`(탄마다 한 사건, `flight`; 주 치료 대상에서 출발해 궤적 `taraxa_skill_02_trail_02`, 닿으면 `taraxa_skill_02_hit_01`). 이륙 소리는 FlyStart 모드 능력의 시작 뱅크(키트 `kitHit`), 착륙 소리는 FlyEnd의 뱅크(`ends`).
 
 ### 우요우 `char_455_nothin` (T3, 상인)
 - 특성: 3초마다 DP −3, 모듈 MER-X −2(직업 `merchant`, 특성 bb). 못 내면 퇴각.
@@ -1930,7 +1930,7 @@
 - 모듈 AFT-Y 예측 불가능한 별자리표: 저지한 적에게 마법 취약 `damage_scale` − 1(`astesi_e_002_trait`, 저지가 끝나면 사라짐). 비비아나 AFT-Y와 같은 처리.
 
 ### 콘트레일 `char_4165_ctrail` (T2, 스카이레인저)
-- 티피·안젤리나 더 멜로우 위시와 같은 이륙이다: 플래그 `liftoff` + `blockFly`, 사건 `takeoff`, `render/units.js LIFTOFF_HEIGHT`(0.8, `attack@height_offset`), 클립은 `tools/assets/anim-keys.mjs`의 `_TakeOff`·`_Landing`. 모드 구성은 티피와 같고 `Default_S1`이 더 있다.
+- 티피·안젤리나 더 멜로우 위시와 같은 이륙이다: 플래그 `liftoff` + `blockFly`, 사건 `takeoff`, 기록 `lift`(0.8, `attack@height_offset`, `tools/build-data.mjs opLift`), 클립은 `tools/assets/anim-keys.mjs`의 `_TakeOff`·`_Landing`. 모드 구성은 티피와 같고 `Default_S1`이 더 있다.
 - 다른 점은 클립 시간이다. 프리팹에서 이륙·착륙 모드의 공격 능력은 그 클립이라(`_timeMode` 1, `_allowNoTarget`) 그동안 공격하지 않는다. 그래서 타락사쿰처럼 `FLY_CLIP`(네 클립 모두 1초) 동안 공격을 막고, 착륙 클립이 끝날 때 지상으로 돌아온다. 배치 때의 이륙 클립은 배치 직후 상태(`bornUntil`)가 끝난 뒤에 돈다. 티피(S1·S2 이륙·착륙 1초)와 안젤리나 더 멜로우 위시(S1·S2·S3 착륙, S3 이륙 1초)도 같다(2026-11-11, `kits/shared/liftoff.js`): 클립 동안 공격하지 않고, 이륙·착륙 모드로 바뀌며 휘두름이 끊기고(모든 모드 공격 능력 `_interruptAbilityOnDetach`), 착륙 클립 동안은 아직 공중이다. 안젤리나 더 멜로우 위시 S2에는 이륙 모드가 없고 시작 클립 `Skill_2_Begin`이 그 자리다(엔진, `sim.md` 「스킬 시작 클립」). 그녀 S1의 배치 때 이륙(`S1_TakeOff`, 클립 `Start_2`)은 배치 직후 상태 뒤에 1초 돈다(2026-11-11, 공식 클라에서 확인): S1의 `_defaultModeIndex` 5 = `S1_TakeOff`라 그 모드로 배치되고, 그 모드는 `Born` 클립을 바꾸지 않으며(`_excludeAnimKeys` Born, 배치 이펙트만 `aglna2_birth_type_02_01`) 이륙 클립은 그 모드의 공격 능력이라 배치 직후 상태가 끝나야 돈다. 공중 저지는 처음부터다(`aglna2_tr`: Default 모드가 아니면 FLY). 콘트레일·타락사쿰의 이륙·착륙도 같은 도우미다: 이륙·착륙 모드로 바뀌며 진행 중 휘두름이 끊긴다(전에는 두 키트가 착륙 때 안 끊었다; 이륙 때는 스킬 공격 모드로 바뀌며 엔진이 끊었다). S3이 끝나 집으로 날아가면 착륙 클립은 도착한 뒤다.
 - 지상에서는 지상 적만, 공중에서는 공중 적만 저지한다. 모든 모드의 공격이 투사체다(`projectile_chr_ctrail`, `_s2`).
 - 재능 저공 난류(`ctrail_t_1`): 지상 모드(`Default`·`Default_S1`)에서 방어력 +`def`, 그 밖의 모드에서 모든 피해의 공격력 ×`atk_scale`(방어 앞).
