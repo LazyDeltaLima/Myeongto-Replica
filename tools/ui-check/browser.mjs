@@ -15,8 +15,12 @@
 //   uiK        the PC UI-size factor (--ui-k on <html>, css/hud-art.css) to force, or a target px per unit (uiPxPerUnit)
 //              solved into one: our unit is linear in k at a given viewport, so two probes give the k
 //   steps      [{click: sel, nth, text} | {wait: sel, timeout} | {sleep: ms} | {move: [x, y]} | {hide: sel} | {key: name}
-//              | {style: css}] in order; a click is a mouse click (a tap with `touch`) at the centre of the nth visible
-//              match; style adds a stylesheet (a what-if, or breaking a cell on purpose to see a check fail).
+//              | {style: css} | {eval: js}] in order; a click is a mouse click (a tap with `touch`) at the centre of the nth
+//              visible match; style adds a stylesheet (a what-if, or breaking a cell on purpose to see a check fail);
+//              eval runs `js` in the page as the body of an async function (its promise is awaited, a throw fails the
+//              step) — the way into a screen that otherwise needs a server's room, by putting the state the server
+//              message would have set into the store: `globalThis.__SP__.store.patch('ui', { queue: {…} })` (main.js
+//              `__SP__`). Put a `wait` / `sleep` after it for the render.
 
 /* global document, requestAnimationFrame -- inside page.evaluate callbacks, which run in the browser */
 import fs from 'node:fs';
@@ -179,6 +183,9 @@ export async function runSteps(page, steps, { touch = false } = {}) {
       await page.keyboard.press(s.key);
     } else if (s.style != null) {
       await page.addStyleTag({ content: String(s.style) });
+    } else if (s.eval != null) {
+      // Runtime.evaluate (a string, not a function) is not held to the page's CSP, so no 'unsafe-eval' is needed
+      await page.evaluate(`(async () => { ${String(s.eval)}\n})()`);
     } else {
       throw new Error(`ui-check: unknown step ${JSON.stringify(s)}`);
     }
