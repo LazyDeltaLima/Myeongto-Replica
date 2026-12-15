@@ -85,7 +85,7 @@
 import { MOVE_SCALE, ROWS, COLS, ALLY_COLLIDER_RADIUS, TICK } from '../constants.js';
 import { GEO } from '../../../shared/constants.js';
 import { aggroCmp, areaSelectable, staysStill } from '../targeting.js';
-import { attackWindup, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.js';
+import { attackWindup, enemyAttackFrom, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.js';
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
@@ -1443,10 +1443,11 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       e2.stats.attacks++;
       b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });
       // its normal attack's official projectile (data/enemies.json `proj` — projectile_enemy_acduml / _acdumm, TRACE 10
-      // tiles/s; enemies/helpers.js shoot), bursting as it arrives
+      // tiles/s; enemies/helpers.js shoot), from its muzzle at the attack's strike (ai.js enemyAttackFrom: `attackAnim.from`)
+      // to the target's hit point, bursting as it arrives
       const shot = () => {
         if (!e2.alive || !t.alive) return;
-        shoot(b2, e2, t, e2.def?.proj, (/** @type {Unit | null} */ o) => { if (o && o.alive) pipeBurst(b2, e2, o, PIPE_SHOT_RADIUS[prefix], `${prefix}Hit`); });
+        shoot(b2, e2, t, e2.def?.proj, (/** @type {Unit | null} */ o) => { if (o && o.alive) pipeBurst(b2, e2, o, PIPE_SHOT_RADIUS[prefix], `${prefix}Hit`); }, { from: enemyAttackFrom(e2) });
       };
       const rec = /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim);
       multiHitTimes(rec, 0, castLength(e2, rec, null), null).forEach((at, k) => { if (k === 0) shot(); else b2.after(at, shot, { owner: e2 }); });
@@ -2690,8 +2691,6 @@ function kitArmor(ab, e) {
 // projectile_enemy_acspider(_2) / projectile_enemy_acspider_web
 
 const WEB_KEY = 'enemy_9036_acweb';
-/** projectile_enemy_acspider_web: TRACE_TARGET_WITH_SPEED (`_moveType` 1) at `_speed` 10 — as the normal attack's two shots. */
-const WEB_SHOT = Object.freeze({ key: 'projectile_enemy_acspider_web', move: 'TRACE_TARGET_WITH_SPEED', speed: 10, delay: 0 });
 /** The normal attack reaches the whole field (table rangeRadius −1). */
 const SPIDER_FIELD = 99;
 /** acspider[sk-poison-area]: the tile listener's buff triggers every `triggerInterval` 0.5 s (its damage: the skill's `interval`). */
@@ -2821,9 +2820,9 @@ function kitSpider(ab, e) {
       // themselves are drawn again before the spell (`_selectTargetSource` INPUT_TARGET, `_selectTargetTiming`
       // BEFORE_SPELL_START: AbilityStandard.UpdateTargets runs the selector anew — 공식 클라에서 확인), as `fire` does
       faceTo: (b2, e2) => netTargets(b2, e2)[0] ?? null,
-      fire(b2, e2) { // 【淤困捕食】
+      fire(b2, e2) { // 【淤困捕食】: Net's projectile (data/enemies.json skills Net `proj` — projectile_enemy_acspider_web, TRACE 10)
         for (const t of netTargets(b2, e2)) {
-          shoot(b2, e2, t, WEB_SHOT, (/** @type {Unit | null} */ t2) => {
+          shoot(b2, e2, t, net.proj, (/** @type {Unit | null} */ t2) => {
             if (!t2 || !t2.alive || !t2.deployed) return;
             const tile = [t2.tileR, t2.tileC];
             const w = b2.spawnEnemy(WEB_KEY, { route: { motion: 'WALK', start: tile, end: tile, checkpoints: [] }, pos: tile, countInTotal: false, mods: summonMods(b2, null, WEB_KEY) });

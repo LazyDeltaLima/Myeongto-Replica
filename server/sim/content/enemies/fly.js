@@ -237,8 +237,9 @@ function kitBombd(ab) {
         b._ev(['atk', e.id, t.id, 'droneBomb']);
         setForm(b, e, 'bombed');                           // UnitInfo.form: a view built later draws it bomb-less
         mode(b, e, 'S1');                                  // (the prefab's bomb-less mode: no attack ability)
-        // (from its Muzzle at the Attack clip's strike to the target's hit point: the skill's `proj.from`, ai.js enemyEnds)
-        b.addProjectile({ from: e, target: t, speed: PROJECTILE_SPEEDS.droneBomb, visual: 'droneBomb', source: e, hitDead: true, ends: enemyEnds(s?.proj?.from, e, t),
+        // (from its Muzzle at the Attack clip's strike to the target's hit point: the skill's `proj.from`, ai.js enemyEnds; at
+        // its `_speed`, the kind's speed without the record — render/fx/projectiles.js attack reads the same record)
+        b.addProjectile({ from: e, target: t, speed: s?.proj?.speed || PROJECTILE_SPEEDS.droneBomb, visual: 'droneBomb', source: e, hitDead: true, ends: enemyEnds(s?.proj?.from, e, t),
           onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ c) => { land(b, e, atk, c.target, c.x, c.y); landed = true; done(); } });
         b.after(BOMBD_POST_DELAY, () => { waited = true; done(); }, { owner: e });
       }, { owner: e });

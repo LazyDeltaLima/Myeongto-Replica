@@ -2576,6 +2576,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   자기 투사체로 쏘는 둘(적 '길을 잃은 거대 석상' `enemy_2003_rockman` StunAttack, 적 '폭탄새' `enemy_1040_bombd` boomb)이 `ai.js enemyEnds`로
   총구 → 명중점을 날고, fx 'enemyShot' `t`도 그 거리 / 속도라 렌더(`fxgame.js eshotFx`)가 그 시간 그대로 그린다. 클립이 없는 시전(채널·버프 시전 — 모두 HARPOON
   줄: '염의 가호' `enemy_9012_acloon` Skill, '가상적: 총' 3, '살카즈 왕정군 정예 캐스터' DeathEye, '축제 재즈 연주가' fire, '응집된 영혼의 잔해' Laser)과 투사체 기록 `projAlt`(시뮬이 안 읽음)는 `from`이 없다.
+  키트가 적의 일반 공격 탄을 스스로 쏘는 셋(2026-12-16; 전: 유닛 자리에서 유닛으로) — '가상적: 관'(`enemy_9021_acduml`)·'가상적: 현'(`enemy_9022_acdumm`)의
+  `bosses.js pipeCore`, 패스파인더 셋(`enemy_1213_mtrsnp`·`1216_cansld`·`1219_mtrbty`)의 HeadShot(`critic.js pathfinder`), '투석기'(`enemy_1388_wingnt`, `_2`)의
+  첫 투척(`critic.js kitSnowballer`) — 은 탄 기록(`proj`·`projModes`)에 점이 없어 `shoot`에 그때 휘두르는 공격 기록의 `from`(`ai.js enemyAttackFrom`
+  — 엔진 탄의 `enemyShotEnds`와 같은 기록: 지금 모드의 `attackAnim`, 막혀 싸울 때 그 `combat`)을 `opts.from`으로 넘긴다. '폭탄새'의 폭탄은 렌더도 같은 스킬 기록
+  (`fx/projectiles.js attack`의 'droneBomb' → `enemyKitShotOf`: 기록의 하나뿐인 스킬 탄, 그 `from`·`speed`)으로 총구 → 명중점 거리 / 속도로 그린다(전: 유닛 거리 / 5).
+  '가상적: 고치'의 거미줄 탄은 Net 스킬 기록(`skills` Net `proj`)을 그대로 쏜다(전: 같은 값을 되풀이한 키트 손 상수).
 - **키트가 직접 쏘는 투사체**(2026-12-14): 오퍼레이터 자신에게서 유닛으로 쏘는 키트의 투사체는 그 스킬 투사체 기록(`shot.skills[i]`)으로 `shared/tier1.js shotPath`를
   거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),
   스노우헌터 S2(`projectile_chr_snhunt_02`, 전: 손 값 16칸/초 → 10), 아르케토 S2의 첫 화살(`projectile_chr_archet_s2`, 전: 16 → 10; 튕김은 맞은 적 자리에서 16칸/초
@@ -2644,7 +2650,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), 틀 자리 `o`는 원인 제거 — 추출이 점마다 `fo`를 쓰고
   `build-data.mjs modelPoint`가 없으면 멈춤(`test/sim/mount-points.test.js`·`enemy-shot-ends.test.js`·`op-shot.test.js`가 값과 거리를 봄), `test/content/op_morphs.test.js` 「碰碰撞圆舞曲 …」·`op_taraxa.test.js` 「S2 扶风起 …」(버프가 쏘는 탄 — 추출이 모든 버프 목록을 읽음: 원인 제거), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」·「“打字机”'s prefab modes …」·「“打字机”'s S2 copy attack in the view …」,
-  `test/content/tokens_devices.test.js` 「流形 copying a ranged operator …」(소환물 평타·재능 탄 — 추출이 소환물 프리팹을 읽음: 원인 제거), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」·「the shooter keeps the side its turns left it on …」.
+  `test/content/tokens_devices.test.js` 「流形 copying a ranged operator …」(소환물 평타·재능 탄 — 추출이 소환물 프리팹을 읽음: 원인 제거), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」·「the shooter keeps the side its turns left it on …」,
+  `test/sim/enemy-shot-ends.test.js` 「a kit that fires its normal attack's projectile itself …」·`test/render/feedback1d-bombd.test.js` 「the bomb flies the sim's flight …」(되돌려 실패를 봄).
 - **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛의 모델이 서 있는 쪽의 점이다 — 좌우는 `ParseDirection(v, 0)` 또는 x가 ±0.2 넘으면 그 부호, 뒷모델은
   `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 옆이면 들고 있던 쪽 그대로, 0.2칸 안이면 안 돎(`FaceSwitcher`, `render/face-turn.js`가 그리는 규칙).
   2026-12-15부터 시뮬레이션도 그 면의 이력을 든다(전: 쏠 때마다 배치 방향에서 대상 쪽으로 한 번 돈 자세 [추정·엔진]) — 오퍼레이터·소환물은 유닛 `face`를

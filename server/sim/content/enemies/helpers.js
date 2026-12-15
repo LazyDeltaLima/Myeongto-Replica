@@ -494,15 +494,17 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
  * in seconds. A shot with its model point (`shot.from`: a skill's, tools/build-data.mjs enemySkillShotFroms) fired from the
  * shooter itself flies from that point to `t`'s hit point (ai.js enemyEnds — the projectile's `ends`), and its flight and the
  * fx `t` are that distance over the speed (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄); one leaving another unit or
- * a spot (a bounce, a chain's hop) flies from there to there.
+ * a spot (a bounce, a chain's hop) flies from there to there. `opts.from`: the model point in place of `shot.from` — a kit
+ * firing its normal attack's projectile (data/enemies.json `proj` / `projModes`, which carry none) passes the point of the
+ * attack it swings (ai.js enemyAttackFrom).
  * @param {Battle} b @param {{ x: number, y: number, id?: number }} from @param {Unit} t
  * @param {EnemyShot | null | undefined} shot @param {(target: Unit, at?: { x: number, y: number }) => unknown} onHit
- * @param {{ source?: Unit | null, zone?: boolean, visual?: string, hitDead?: boolean }} [opts] @returns {number}
+ * @param {{ source?: Unit | null, zone?: boolean, visual?: string, hitDead?: boolean, from?: unknown }} [opts] @returns {number}
  */
 export function shoot(b, from, t, shot, onHit, opts = {}) {
   const src = opts.source ?? (from && from.id != null ? from : null);
   const v = shot && shot.speed > 0 && shot.move !== 'ATTACH' && shot.move !== 'NONE' ? shot.speed : 0;
-  const ends = from === src && src ? enemyEnds(shot?.from, src, t) : null;
+  const ends = from === src && src ? enemyEnds(opts.from ?? shot?.from, src, t) : null;
   const d = ends ? hypot(t.x + ends.to[0] - from.x - ends.from[0], t.y + ends.to[1] - from.y - ends.from[1]) : hypot(t.x - from.x, t.y - from.y);
   const flight = v > 0 ? d / v : 0;
   if (shot) {

@@ -2450,8 +2450,20 @@ function enemyStrike(b, e, radius, reach, own) {
  * @param {Unit} e @param {Unit} t @param {boolean} second
  */
 function enemyShotEnds(e, t, second) {
+  return enemyEnds(enemyAttackFrom(e, second), e, t);
+}
+
+/**
+ * The model point enemy `e`'s normal-attack shot leaves (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄): the `from` of
+ * the ability it swings now (multiRecordOf — its mode's record, its `combat` one while that swings; tools/build-data.mjs
+ * enemyShotFroms), a DuoRangedAttack's `second` shot its `duo.from` — or null without the point. The engine's shots
+ * (enemyShotEnds) and a kit that fires that attack's projectile itself (content/enemies/helpers.js shoot `opts.from`:
+ * 管 / 弦, the 寻路者 HeadShot, “投石机”) read it.
+ * @param {Unit} e @param {boolean} [second]
+ */
+export function enemyAttackFrom(e, second = false) {
   const r = multiRecordOf(e);
-  return enemyEnds(second && r?.duo ? r.duo.from : r?.from, e, t);
+  return (second && r?.duo ? r.duo.from : r?.from) ?? null;
 }
 
 /**

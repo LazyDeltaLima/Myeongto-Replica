@@ -145,6 +145,27 @@ export function enemyFlightOf(ctx, def, src, tgt, emode, combat, second, tmode =
 }
 
 /**
+ * 2026-12-16: the skill projectile record an enemy kit flies under an 'atk' event of its own kind — 暴鸰's 'droneBomb'
+ * (server/sim/content/enemies/fly.js kitBombd: its boomb `proj`, data/enemies.json `skills[i].proj` with its `from` and
+ * `speed`) — the record's only skill projectile, or null (none, or more than one: the kind's speed, unit to unit).
+ * @param {unknown} def the shooter's data/enemies.json record
+ * @returns {{ from?: unknown, speed?: number } | null}
+ */
+export function enemyKitShotOf(def) {
+  const sk = def && typeof def === 'object' ? /** @type {{ skills?: unknown }} */ (def).skills : null;
+  if (!Array.isArray(sk)) return null;
+  /** @type {{ from?: unknown, speed?: number } | null} */
+  let out = null;
+  for (const s of sk) {
+    const p = s && typeof s === 'object' ? s.proj : null;
+    if (!p || typeof p !== 'object') continue;
+    if (out) return null;
+    out = p;
+  }
+  return out;
+}
+
+/**
  * 2026-12-14 (official client — AdvancedMovement.Comeback / ParacurveMovement.Comeback: back to the thrower's hitMountPoint): how
  * far a 回环射手's boomerang flies back — from the hit point of `tgt` it reached (its spot when the data has no muzzle: the throw
  * flew unit to unit) to thrower `src`'s own hit point, as the sim's ai.js throwBoomerang.
@@ -323,6 +344,16 @@ export class FxProjectiles {
     // operator's at its mode's (data/chess.json `shot`) — none drawn when the sim lands it at the strike (no projectile)
     let speed = projSpeed(kind), flight = dist;   // flight: the sim's (operator shots: muzzle → hit point, shotFlightOf)
     if (kind === 'enemy' && src.isEnemy) { try { speed = enemyProjSpeed(this.ctx.lookupDef?.(src.info), src.info?.form) || speed; } catch { /* keep */ } }
+    else if (kind === 'droneBomb' && src.isEnemy) {
+      // 2026-12-16: 暴鸰's bomb flies its skill record as the sim's kitBombd does — its muzzle at the Attack clip's strike →
+      // the target's hit point (the enemy model turned toward it, as ai.js enemyEnds) at the record's speed
+      let p = null;
+      try { p = enemyKitShotOf(this.ctx.lookupDef?.(src.info)); } catch { p = null; }
+      if (p) {
+        if (Number(p.speed) > 0) speed = Number(p.speed);
+        flight = recFlightOf(this.ctx, /** @type {Parameters<typeof recFlightOf>[1]} */ (p), { x: src.x, y: src.y, info: null }, tgt) ?? dist;
+      }
+    }
     else if (!src.isEnemy && kind !== 'boomerang') {
       const v = shotSpeedOf(this.ctx, src, tgt, dist);
       if (v === 0) return;

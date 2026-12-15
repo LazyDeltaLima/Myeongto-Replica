@@ -18,6 +18,7 @@ import { presetCamera } from '../../public/js/render/projection.js';
 import { ANIM } from '../../shared/constants.js';
 import { PROJ } from '../../public/js/render/style.js';
 import { PROJECTILE_SPEEDS } from '../../server/sim/constants.js';
+import { MODEL_PLANE_COS } from '../../shared/shotFlight.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -111,5 +112,27 @@ describe('D4 暴鸰: the drone lets go of its bomb on screen', () => {
     assert.equal(PROJ.droneBomb.look, 'shell', 'a bomb with a ground shadow, exploding where it lands');
     assert.equal(FX.fxSpec('phase', { kind: 'bombed', id: 5 }).a, 'none');
     assert.notEqual(FX.fxSpec('phase', { kind: 'crawl', id: 5 }).a, 'none', '掠海漂移体 keeps its puff');
+  });
+
+  test('the bomb flies the sim\'s flight: its boomb record — muzzle at the Attack strike → the target, at the record\'s speed', () => {
+    // docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄: the sim's kitBombd flies skills boomb `proj` from its `from` (ai.js
+    // enemyEnds); render/fx/projectiles.js attack reads the same record for the 'droneBomb' kind (until 2026-12-16 unit to unit)
+    const rec = JSON.parse(readFileSync(path.join(ROOT, 'data/enemies.json'), 'utf8'))[KEY];
+    const proj = rec.skills.find((x) => x.prefabKey === 'boomb')?.proj;
+    assert.ok(proj?.from?.F && proj.speed > 0, `${KEY}: skills boomb proj.from / speed (tools/build-data.mjs enemySkillShotFroms)`);
+    const view = (id, x, y, o = {}) => ({ id, x, y, z: 0, hover: 0, _headTiles: 1.2, alive: true, destroyed: false, maxHp: 3000, onHit() {}, ...o });
+    const drone = view(5, 6, 10, { isEnemy: true, info: { side: 'enemy', defId: KEY } }), op = view(6, 8, 10, { info: { side: 'ally', defId: 'char_x' } });
+    const fx = new FX.FxSystem({
+      P: fake.P, layers: fakeViewCtx(fake.P).layers, cam, heightAt: () => 0, settings: { quality: 'high', damageNumbers: true },
+      timeScale: () => 1, loadLevel: () => 0, subProfOf: () => null, view: () => null, screenSize: () => ({ width: 1280, height: 720 }), fieldTop: () => 120,
+      lookupDef: (info) => (info?.defId === KEY ? rec : null),
+    });
+    fx.attack(drone, op, 'droneBomb');
+    const pr = fx.projs[0];
+    assert.ok(pr, 'a bomb flies');
+    // the drone turned right (toward the op): its muzzle F on the model plane + its frame place o; the op's root (no record)
+    const from = [proj.from.F[0] + (proj.from.o?.[0] ?? 0), proj.from.F[1] * MODEL_PLANE_COS + (proj.from.o?.[1] ?? 0)];
+    const want = Math.hypot(2 - from[0], -from[1]) / proj.speed;
+    assert.ok(Math.abs(pr.dur - want) < 1e-9, `flight ${pr.dur} = muzzle → target ${want} (not unit to unit ${2 / proj.speed})`);
   });
 });

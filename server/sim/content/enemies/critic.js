@@ -12,6 +12,7 @@ import { unbalancedBleed, skill } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
 import { lifeTurns } from '../../projectiles.js';
+import { enemyAttackFrom } from '../../ai.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { Projectile } from '../../projectiles.js' */
@@ -375,7 +376,7 @@ function pathfinder(ab, e, { meleeDefault = false, idle = false, hit, pick = nul
       const t = c.targets[0];
       if (t) {
         const x = t.x, y = t.y;
-        shoot(b, e2, t, shot, (u) => hit(b, e2, u, x, y), { hitDead: true });
+        shoot(b, e2, t, shot, (u) => hit(b, e2, u, x, y), { hitDead: true, from: enemyAttackFrom(e2) });   // (from HeadShot's muzzle)
       }
       a.sp = Math.max(0, a.sp - cost);
     },
@@ -653,7 +654,7 @@ function kitSnowballer(ab, e) {
           if (!WINGNT_CROSS.some(([hw, hh]) => inBox(o.x, o.y, x, y, hw, hh))) continue;
           b.dealDamage(e2, o, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, isProjectile: true, tags: o === t ? [] : ['splash'] });
         }
-      }, { hitDead: true });
+      }, { hitDead: true, from: enemyAttackFrom(e2) });   // (from its Default attack's muzzle)
     },
   }];
 }

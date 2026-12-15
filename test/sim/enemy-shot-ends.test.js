@@ -117,3 +117,33 @@ test('the shots that leave through their own projectile — 迷路的巨像 Stun
     assert.ok(near(out[0].ends.from, rightOf(from)), `${id}: it leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].ends.from)} toward col ${col}`);
   }
 });
+
+test('a kit that fires its normal attack\'s projectile itself leaves the muzzle of the attack it swings (管, 寻路者 HeadShot, “投石机”)', () => {
+  // the kits shoot `proj` / `projModes[mode]` (which carry no point) with the point of the attack record they swing —
+  // content/enemies/helpers.js shoot `opts.from` ← ai.js enemyAttackFrom (until 2026-12-16 unit to unit)
+  const act3 = read('../../data/seasons/act3autochess/enemies.json');
+  for (const [id, season, mode, rec] of [
+    ['enemy_9021_acduml', null, null, (d) => d.attackAnim.from],                        // 假想敌：管 (bosses.js pipeCore)
+    ['enemy_1213_mtrsnp', 'act3autochess', 'HeadShot', (d) => d.attackAnim.modes.HeadShot.from],   // 寻路者狙击手 (critic.js pathfinder)
+    ['enemy_1388_wingnt', 'act3autochess', null, (d) => d.attackAnim.from],             // “投石机” (critic.js kitSnowballer)
+  ]) {
+    const from = rec(season ? act3[id] : ENEMIES[id]);
+    assert.ok(from?.F, `${id}: its attack record's from (tools/build-data.mjs enemyShotFroms; ${RULE})`);
+    const h = makeBattle({
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, ...(season ? { season } : {}),
+      defs: { chess: { t_wall: WALL } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+      units: [{ chessId: 't_wall', row: 9, col: 8 }],
+    });
+    h.step();
+    const e = h.spawn(id, { pos: [9, 6], routeIndex: 0, mods: { speedMul: 0 } });
+    for (const a of e.mem.ab?.list ?? []) if ('left' in a) a.cond = () => false;   // (its normal attack only)
+    const out = [];
+    const add = h.b.addProjectile.bind(h.b);
+    h.b.addProjectile = (p) => { if (p.source === e) { out.push({ p, mode: e.mode }); } return add(p); };
+    h.runUntil(() => out.length > 0, 30);
+    assert.ok(out.length > 0, `${id}: it shot`);
+    assert.equal(out[0].mode ?? null, mode, `${id}: shot in mode ${mode}`);
+    assert.ok(out[0].p.ends && near(out[0].p.ends.from, rightOf(from)),
+      `${id}: its shot leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].p.ends)} (helpers.js shoot opts.from ← ai.js enemyAttackFrom; ${RULE})`);
+  }
+});
