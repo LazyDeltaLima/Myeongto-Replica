@@ -86,15 +86,20 @@ test('the skill ending inside the 吟唱 leaves it at once', () => {
 });
 
 test('UnitView.glide: the model goes out at the sweep speed, holds at the end for the take-off clip, is back on the sampled tile 1 s after arriving, then rises to her own 0.8 over 1 s', async () => {
+  // (the rise: aglna2_s_2[chant_end], the chant's `_buffOnAfterEndAnim` — her record's `lift` S2 start step [0.8, 0, 1] in
+  // `chant`, counted from the glide's end and easing out like every ModifyGraphicHolderHeight move)
   const cam = presetCamera('prep', { width: 1280, height: 720 });
   const st = {
     picture: () => null, image: async () => null,
     spineEntry: () => assets.chars[AGL].spine.front,
     spine: { acquire: async () => ({ animations: Object.keys(assets.chars[AGL].spine.front.animations).map((name) => ({ name })) }), release() {} },
   };
-  const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam, lookupDef: () => recOf(AGL) }), { id: 1, side: 'ally', kind: 'chess', defId: AGL, x: 4, y: 10, maxHp: 1000 }, {});
+  const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam, lookupDef: () => recOf(AGL) }), { id: 1, side: 'ally', kind: 'chess', defId: AGL, x: 4, y: 10, maxHp: 1000, skillIndex: 1 }, {});
+  assert.deepEqual([recOf(AGL)?.lift?.start?.[1], recOf(AGL)?.lift?.chant], [[0.8, 0, 1], [1]], 'her S2 rises at the chant\'s end (node tools/build-data.mjs --offline)');
   const step = (s, n = Math.round(s * 60)) => { for (let i = 0; i < n; i++) v.update(s / n, cam, 0); };
-  const snap = { x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: UF_LIFTOFF, anim: 0 };   // airborne (起飞)
+  v.sync({ x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0 });
+  step(1 / 60);                    // on her tile, no skill
+  const snap = { x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: UF_LIFTOFF | UF.SKILL, anim: 0 };   // S2 on, airborne (起飞)
   v.sync(snap);
   v.glide(8, 10, { travel: 4 / 6, chant: 2.5 });
   step(1 / 3);
@@ -108,7 +113,8 @@ test('UnitView.glide: the model goes out at the sweep speed, holds at the end fo
   assert.deepEqual([v.x, v.y, v.glideS], [4, 10, null], 'back home at 4/6 + 1 s');
   step(0.5);
   const since = 1 / 3 + 1 + 0.4 + 0.5 - (4 / 6 + 1);   // game s since she got home
-  assert.ok(Math.abs(v.hover - 0.8 * since) < 0.03, `rising linearly: ${v.hover} vs ${0.8 * since}`);
+  const eased = 0.8 * (1 - (1 - since) ** 2);
+  assert.ok(Math.abs(v.hover - eased) < 0.03, `rising over 1 s, easing out: ${v.hover} vs ${eased}`);
   step(0.6);
   assert.equal(v.hover, 0.8, 'her trait height_offset, not the flyers\' height');
   assert.ok(0.8 < FLY_HOVER);
@@ -121,7 +127,7 @@ test('UnitView.glide: the model goes out at the sweep speed, holds at the end fo
 test('airborne lift: 予愿安洁莉娜 0.8, 凯尔希·思衡托 stays on her tile, 蒂比 0.8, a flyer FLY_HOVER', () => {
   const cam = presetCamera('prep', { width: 1280, height: 720 });
   const st = { picture: () => null, image: async () => null, spineEntry: () => null, spine: { acquire: async () => null, release() {} } };
-  for (const [defId, want, flags] of [[AGL, 0.8, UF_LIFTOFF], ['char_1052_kalts2', 0, UF_LIFTOFF], ['char_4191_tippi', 0.8, UF_LIFTOFF | UF.SKILL]]) {
+  for (const [defId, want, flags] of [[AGL, 0.8, UF_LIFTOFF | UF.SKILL], ['char_1052_kalts2', 0, UF_LIFTOFF], ['char_4191_tippi', 0.8, UF_LIFTOFF | UF.SKILL]]) {
     const v = new UnitView(fakeViewCtx(fake.P, { assets: st, cam: () => cam, lookupDef: () => recOf(defId) }), { id: 1, side: 'ally', kind: 'chess', defId, x: 4, y: 10, maxHp: 1000 }, {});
     v.sync({ x: 4, y: 10, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags, anim: 0 });
     for (let i = 0; i < 120; i++) v.update(1 / 60, cam, 0);

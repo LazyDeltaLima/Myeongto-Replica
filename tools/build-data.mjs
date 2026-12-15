@@ -43,7 +43,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, fliesFromPoint, shotClipAt, shotPoses, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
-import { ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
+import { BORN_TIME, ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
 import { bandBondIds } from '../shared/bandBonds.js';
 import { statusKey, composeUnitRecord, standInRecord, unitForm, chessBody } from '../shared/standIn.js';
 import { LOCAL_DIY_PICKS } from '../shared/local-diy.js';
@@ -4137,15 +4137,18 @@ const withLift = (lift) => (lift ? { lift } : null);
 /**
  * How high an operator's model is drawn when it takes off (起飞), from its charpack's graphic-holder height moves
  * (tools/assets/local-char-modes.json `height`, char_modes.py height_moves: the buff template node ModifyGraphicHolderHeight)
- * → `lift` { height, high?, highSkill?, born?, start?, end? } for render/units.js (docs/rules/render.md 「이륙 높이」).
+ * → `lift` { height, high?, highSkill?, born?, start?, end?, chant? } for render/units.js (docs/rules/render.md 「이륙 높이」).
  * A move's height and duration are its buff's blackboard values, or — a key its buff lacks — the skill's ability
  * blackboard `<ability>@<key>` (蒂比 `attack@height_offset`, 风絮 `attack@fly_height`), or with `toTr` the trait's (予愿安洁莉娜
  * `height_offset` through aglna2_tr); every level and candidate must agree. `height` = the highest; `high` = the height a
- * skill (`highSkill`) sets on a high-ground tile (`heightHigh`). When every skill moves the model both at its start (its
- * take-off / landing mode, `switchTo` other than `skillEnd`) and at its end (`skillEnd`'s mode), the view runs them on
- * their own clock: `start` / `end` [[to, wait, dur] per skill], `born` [to, wait, dur] from the deployment (a move outside
- * the modes: 司霆惊蛰's leizi2_t_0). Otherwise (予愿安洁莉娜: S2 rises at its chant's end, a skill-prefab buff) only the heights,
- * and the view follows the sim's 起飞 flag. null without moves (凯尔希·思衡托: none, drawn on her tile) or without the table.
+ * skill (`highSkill`) sets on a high-ground tile (`heightHigh`: 予愿安洁莉娜 S3's aglna2_s_3[mode], only where she lands after
+ * a 【移动】 — its respawn branch; its skill blackboard has no `height_duration`, so at once). When every skill moves the model
+ * both at its start (its take-off / landing mode, `switchTo` other than `skillEnd`; its default mode — `defaultMode`, the
+ * mode from the deployment, whose ability runs as the born state ends: BORN_TIME more; a move its chant's end gives, `at`
+ * 'chant' — listed in `chant`: the view counts it from the chant's end, UnitView.glide) and at its end (`skillEnd`'s mode),
+ * the view runs them on their own clock: `start` / `end` [[to, wait, dur] per skill], `born` [to, wait, dur] from the
+ * deployment (a move outside the modes: 司霆惊蛰's leizi2_t_0). Otherwise only the heights, and the view follows the sim's
+ * 起飞 flag. null without moves (凯尔希·思衡托: none, drawn on her tile) or without the table.
  */
 function opLift(ctx, charId) {
   const row = ctx.charModes?.[charId];
@@ -4158,11 +4161,12 @@ function opLift(ctx, charId) {
     return set[0];
   };
   const bb = (list, key) => (list || []).find((b) => b?.key === key)?.value;
-  const skillOf = (mode) => skills.findIndex((_, i) => (row.switchTo?.[i] || []).includes(mode) || row.skillEnd?.[i] === mode);
+  const skillOf = (mv) => (Number.isInteger(mv.skill) ? mv.skill : mv.mode == null ? -1 : skills.findIndex((_, i) => (row.switchTo?.[i] || []).includes(mv.mode)
+    || row.skillEnd?.[i] === mv.mode || row.defaultMode?.[i] === mv.mode));
   const value = (mv, f) => {
     if (mv[f] != null) return mv[f];
     const key = mv[`${f}Key`];
-    const si = mv.mode == null ? -1 : skillOf(mv.mode);
+    const si = skillOf(mv);
     const v = mv[`${f}Tr`]
       ? one((ctx.charTable[charId]?.trait?.candidates || []).map((c) => bb(c.blackboard, key)), `trait ${key}`)
       : si >= 0 ? one((ctx.skillTable[skills[si].skillId]?.levels || []).map((l) => bb(l.blackboard, `${mv.ab}@${key}`)), `${skills[si].skillId} ${mv.ab}@${key}`)
@@ -4173,7 +4177,11 @@ function opLift(ctx, charId) {
     }
     return v;
   };
-  const res = moves.map((mv) => ({ ...mv, to: value(mv, 'to'), dur: value(mv, 'dur'), si: mv.mode == null ? null : skillOf(mv.mode) }));
+  const res = moves.map((mv) => {
+    const si = skillOf(mv);
+    const wait = mv.mode != null && row.defaultMode?.[si] === mv.mode ? mv.wait + BORN_TIME : mv.wait;
+    return { ...mv, to: value(mv, 'to'), dur: value(mv, 'dur'), wait, si: si >= 0 ? si : null };
+  });
   const step = (list, what) => {
     const uniq = [...new Map(list.map((m) => [JSON.stringify([m.to, m.wait, m.dur]), [m.to, m.wait, m.dur]])).values()];
     if (uniq.length > 1) throw new Error(`${charId}: ${uniq.length} height moves at ${what} — docs/rules/render.md 「이륙 높이」`);
@@ -4185,11 +4193,15 @@ function opLift(ctx, charId) {
   const end = skills.map((_, si) => step(res.filter((m) => m.si === si && m.mode === row.skillEnd?.[si]), `skill ${si + 1}'s end`));
   const high = (row.heightHigh || []).map((h, si) => [h, si]).filter(([h]) => h != null);
   if (high.length > 1) throw new Error(`${charId}: high-ground heights on ${high.length} skills — docs/rules/render.md 「이륙 높이」`);
+  const chant = [...new Set(res.filter((m) => m.at === 'chant').map((m) => m.si))];
   if (skills.length && start.every(Boolean) && end.every(Boolean)) {
-    if (high.length) throw new Error(`${charId}: a high-ground height with clocked moves — docs/rules/render.md 「이륙 높이」`);
-    return { height, ...(born ? { born } : null), start, end };
+    return { height, ...(high.length ? { high: high[0][0], highSkill: high[0][1] } : null), ...(born ? { born } : null), start, end,
+      ...(chant.length ? { chant } : null) };
   }
-  return { height, ...(high.length ? { high: high[0][0], highSkill: high[0][1] } : null) };
+  if (high.length || chant.length) {
+    throw new Error(`${charId}: a ${high.length ? 'high-ground height' : 'chant-end move'} without a clock on every skill — docs/rules/render.md 「이륙 높이」`);
+  }
+  return { height };
 }
 
 /**

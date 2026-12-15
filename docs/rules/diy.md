@@ -1534,7 +1534,7 @@
   → 스킬 Idle/Loop. 吟唱 동안 공격 클립은 기다린다(시뮬도 무장해제). 활공 꼬리·`fly_range_01`은 도착까지만, `fly_end_01–03`은 돌아올 때(`fx.md`).
 - 실기 후속(2026-10-12 관리자: 「끝점에 닿자마자 이륙」, 「제자리에 돌아왔을 때 이륙 고도가 지금보다 낮다」): 처음 판(`777f8df6`)은 Takeoff_End가 2.5초의 마지막
   1초였고(끝점에서 약 0.8초 머묾) 복귀도 2.5초였다 → 위처럼 도착 즉시·도착 + 1초로. 높이: 그녀의 특성 블랙보드 `height_offset` 0.8(character_table, `[chant_end]`가
-  `aglna2_tr`에서 가져와 그 높이로 올림; S3 `[mode]`는 고지대 칸이면 0.4)을 칸 단위로 써서, 비행 적 높이 `FLY_HOVER` 1.3 대신 0.8(S3 고지대 0.4)로 그린다 —
+  `aglna2_tr`에서 가져와 그 높이로 올림; S3 `[mode]`는 【移动】이 내려놓은 고지대 칸이면 0.4)을 칸 단위로 써서, 비행 적 높이 `FLY_HOVER` 1.3 대신 0.8(그 경우 0.4)로 그린다 —
   기록 `lift`(`tools/build-data.mjs opLift`), S1·S3 이륙에도 적용(`render.md` 「이륙 높이」). 아레나에서 S3 범위 원이 여전히 그녀 칸에 있음을 확인.
 - [추정·CN: 吟唱 컴포넌트는 `ChantBeforeSkill`을 이은 CN 전용 `ChantWithProjectileBeforeSkill`(`StartChant`를 덮어씀, 필드 `m_waitByProjectile`·`m_buffOnAfterEndAnim`)이라 메서드를 볼 수 없음. EN `ChantBeforeSkill.StartChant`는 begin·loop·end 클립 뒤 `DoStartSkill`을 부르고 `_afterEndAnim`은 없다] 복귀 = 끝 클립이 끝날 때(`_interruptProjectileOnEndAnim` + `_afterEndAnim` — 도착 0.67 + 1 + `Skill_2_Begin` 1 ≈ 吟唱 2.5초와 맞음), `Skill_2_Begin`이 吟唱 안이고 스킬 시작(공격)이 그 뒤라고 둠(공식 녹화 요청),
   `height_offset`이 칸(월드) 단위(비행 적의 0.35는 0.27 캐릭터 공간), 속도 일정(이동 컴포넌트의 속도 곡선 ≈0.95–1.13·`_speed` 4.8은 안 씀, PRTS 6.0), 복귀는 순간 이동(`_restoreOnEnd`), 활공 중 바닥 높이는 그녀 칸 기준,

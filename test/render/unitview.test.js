@@ -623,6 +623,59 @@ describe('蒂比 takes off and lands on her charpack clock', () => {
   });
 });
 
+// docs/rules/render.md 「이륙 높이」 (2026-12-16, 안젤리나 더 멜로우 위시): 予愿安洁莉娜 (char_1015_aglna2) runs on her record's
+// clock too. S1 is her mode from the deployment (skchr_aglna2_1 `_defaultModeIndex` → S1_TakeOff), whose ability lifts her
+// as the born state ends; S3_TakeOff lifts her to her trait's 0.8 also on high ground (aglna2_height_ctrl[tween] has no
+// high-ground branch); only where S3's 【移动】 lands her is the height set at once, 0.4 on high ground (aglna2_s_3[mode]'s
+// respawn branch); S3 ending away from the tile it started on lands her only once she is back there (the tween's
+// located-tile check). S2's rise after the chant: test/render/aglna2-s2-glide.test.js.
+describe('予愿安洁莉娜 takes off and lands on her record clock', () => {
+  const LIFTOFF = 2048, SKILL = 16;
+  const rec = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).units.char_1015_aglna2;
+  const HIGH = new Set([5, 8]);   // high-ground columns on row 12 ('h', TILE_H.wall)
+  const heightAt = (r, c) => (r === 12 && HIGH.has(c) ? 0.42 : 0);
+  const at = (v, flags, to, clock, x = () => 5) => {
+    for (; clock.t < to - 1e-9; clock.t += 1 / 60) {
+      v.sync({ x: x(clock.t), y: 12, hp: 100, maxHp: 100, sp: 0, spMax: 0, flags, anim: 0 }, clock.t); v.update(1 / 60, cam(), clock.t);
+    }
+    return v.hover;
+  };
+  const view = (id, skillIndex) => new UnitView(fakeViewCtx(fake.P, { assets: store(), cam, heightAt, lookupDef: () => rec }),
+    { id, side: 'ally', kind: 'chess', defId: 'char_1015_aglna2', x: 5, y: 12, maxHp: 100, dir: 'RIGHT', skillIndex }, {});
+
+  test('S1 (on from the deployment): up after the born state over 0.8333 s, down at its end', () => {
+    assert.ok(rec?.lift?.start && rec.lift.chant, 'her record carries her clocked lift (node tools/build-data.mjs --offline)');
+    const v = view(1, 0);
+    v.onDeploy();
+    const c = { t: 0 };
+    assert.ok(at(v, SKILL | LIFTOFF, 0.98, c) < 1e-6, 'on her tile through the born state (1 s)');
+    const mid = at(v, SKILL | LIFTOFF, 1.4, c);
+    assert.ok(mid > 0.4 && mid < 0.8, `rising, easing out (${mid})`);
+    assert.ok(Math.abs(at(v, SKILL | LIFTOFF, 1.9, c) - 0.8) < 1e-6, 'up at her trait height_offset 0.8');
+    const land = at(v, LIFTOFF, 2.3, c);
+    assert.ok(land > 0 && land < 0.8, `landing from the skill's end (${land})`);
+    assert.ok(at(v, LIFTOFF, 2.8, c) < 1e-6, 'down after 0.8333 s');
+    v.destroy();
+  });
+
+  test('S3: 0.8 from a high-ground tile; at once where its move lands her — 0.4 on high ground; ending away, down only back home', () => {
+    const v = view(2, 2);
+    v.onDeploy();
+    const c = { t: 0 };
+    at(v, 0, 1.5, c);
+    assert.ok(Math.abs(at(v, SKILL | LIFTOFF, 2.4, c) - 0.8) < 1e-6, 'S3_TakeOff: her trait 0.8, not 0.4, on her high-ground tile');
+    const out = (to, t0) => (t) => Math.min(to, 5 + (t - t0) * 2.4);
+    assert.ok(Math.abs(at(v, SKILL | LIFTOFF, 3.5, c, out(7, 2.4)) - 0.8) < 1e-6, 'landed on low ground: 0.8');
+    assert.equal(at(v, SKILL | LIFTOFF, 4.5, c, out(8, 2.4)), 0.4, 'landed on high ground: 0.4 at once');
+    assert.equal(at(v, LIFTOFF, 5, c, () => 8), 0.4, 'S3 ended away from home: no landing there');
+    const back = (t) => Math.max(5, 8 - (t - 5) * 2);
+    assert.equal(at(v, LIFTOFF, 6.4, c, back), 0.4, 'held through the flight home');
+    assert.ok(at(v, LIFTOFF, 6.7, c, back) < 0.4, 'landing once back on her tile');
+    assert.ok(at(v, LIFTOFF, 7.4, c, back) < 1e-6, 'down after 0.8333 s');
+    v.destroy();
+  });
+});
+
 // GitHub #277 (@FrogThai): 飞机经过一格方块时会跟走楼梯一样，有高低差 — a flyer crossing one raised tile (high ground,
 // a forbidden block) rose onto the block and dropped back like a step, because the view added the tile's height under
 // it before its FLY_HOVER. The official lift is one constant over the route (docs/research/12: Vector3(0, 0.35, 0) added

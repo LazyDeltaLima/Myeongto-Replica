@@ -13,8 +13,9 @@ keys each mode's attack fires (`_projectileKey` under Modes/<name>/: a ranged mo
 `battle.ON_PROJECTILE_HIT.<key>`):
   { "char_1035_wisdel": { "modes": ["Default", "S2", "S2_Overload", "S3"],
                           "proj": [["projectile_chr_wisdel_default"], ["projectile_chr_wisdel_s2"], …] }, … }
-`height` = the graphic-holder height moves (height_moves) and `heightHigh` a skill's high-ground height (skill_heights), which
-tools/build-data.mjs opLift turns into the records' `lift` (docs/rules/render.md 「이륙 높이」).
+`height` = the graphic-holder height moves (height_moves, and a skill prefab's chant-end ones: skill_lift_moves), `heightHigh` a
+skill's high-ground height (skill_heights) and `defaultMode` [mode | null per skill] a skill prefab's default mode
+(skill_lift_moves), which tools/build-data.mjs opLift turns into the records' `lift` (docs/rules/render.md 「이륙 높이」).
 
 Usage (from the repo root; --client = the EN client's Arknights_Data folder):
   .venv-extract/bin/python tools/local-extract/char_modes.py [--client <…/Arknights_Data>] [--id char_…]…
@@ -295,18 +296,24 @@ def _template_refs(o, templates, acc):
             _template_refs(v, templates, acc)
 
 
+def _skill_parts(stree):
+    """{skill prefabId: [MonoBehaviour, …]} of the skill bundle tree, built once per run."""
+    if getattr(_skill_parts, '_tree', None) is not stree:
+        _skill_parts._tree, _skill_parts._by = stree, {}
+        for gp, d, _pid in stree:
+            _skill_parts._by.setdefault(gp.split('/')[0], []).append(d)
+    return _skill_parts._by
+
+
 def skill_templates(cid, prefabs, stree, templates):
     """[set of template keys per skill]: the buff templates its prefab names and the templates named after it, each followed
     through the templates it names in turn (skill_switches' walk; 2026-11-10 also down_switches')."""
     code = cid.split('_', 2)[-1]
-    if getattr(skill_switches, '_tree', None) is not stree:   # the skills' MonoBehaviours by prefab, once per run
-        skill_switches._tree, skill_switches._by = stree, {}
-        for gp, d, _pid in stree:
-            skill_switches._by.setdefault(gp.split('/')[0], []).append(d)
+    by = _skill_parts(stree)
     out = []
     for i, pid in enumerate(prefabs):
         start = set()
-        for d in skill_switches._by.get(pid, []) if pid else []:
+        for d in by.get(pid, []) if pid else []:
             _template_refs(d, templates, start)
         own = re.compile(rf'^{re.escape(code)}_(s_?|skill_?){i + 1}(\D|$)')
         start |= {k for k in templates if own.match(k)}
@@ -378,11 +385,11 @@ def skill_no_restarts(cid, prefabs, stree, templates, attack=None):
     prefab does not give is the one the skill's attacks read (`attack`: skill_attack_modes), else the node's own (巫恋 S1's switch_mode: 1)."""
     out = []
     for pid, seen in zip(prefabs, skill_templates(cid, prefabs, stree, templates)):
-        named = {}
-        for d in skill_switches._by.get(pid, []) if pid else []:
+        named, by = {}, _skill_parts(stree)
+        for d in by.get(pid, []) if pid else []:
             _buff_modes(d, named)
         stay, again = set(), set()
-        for d in skill_switches._by.get(pid, []) if pid else []:
+        for d in by.get(pid, []) if pid else []:
             if isinstance(d.get('_switchToMode'), int) and not d.get('_useAbilityHandleToggle'):
                 to = {d['_switchToMode'], 0} | ({d['_downMode']} if d.get('_switchToModeDown') else set())
                 (again if d.get('_restartFSM') else stay).update(n for n in to if n >= 0)
@@ -1289,6 +1296,33 @@ def skill_heights(seen, templates):
     return out if any(x is not None for x in out) else None
 
 
+def skill_lift_moves(pids, stree, templates, n_modes):
+    """2026-12-16, official client: what a skill prefab itself adds to an operator's height moves (height_moves) —
+    ([mode | null per skill] or None, [move, …]): its default mode (`_defaultModeIndex` > 0, the operator's mode from the
+    deployment while that skill is picked: 予愿安洁莉娜 S1 → S1_TakeOff, whose ability lifts her as the born state ends), and
+    the height moves of the buffs it gives as its chant's closing clip ends (ChantWithProjectileBeforeSkill
+    `_buffOnAfterEndAnim`: her S2 aglna2_s_2[chant_end] → the trait's `height_offset` over `height_duration` 1), as
+    { mode: null, at: 'chant', skill: <index>, wait, to, dur, … } (_height_move)."""
+    by = _skill_parts(stree)
+    modes, moves = [], []
+    for si, pid in enumerate(pids):
+        parts = by.get(pid, []) if pid else []
+        dm = next((d['_defaultModeIndex'] for d in parts if isinstance(d.get('_defaultModeIndex'), int)), None)
+        modes.append(dm if dm is not None and 0 < dm < n_modes else None)
+        for d in parts:
+            for b in d.get('_buffOnAfterEndAnim') or []:
+                t = templates.get(b.get('templateKey')) if isinstance(b, dict) else None
+                for e in (BUFF_START,):
+                    acc = []
+                    _height_nodes((t or {}).get(e) or [], acc)
+                    for n, hi in acc:
+                        mv = {'mode': None, 'at': 'chant', 'skill': si, **_height_move(n, t.get(e), b.get('blackboard'), 0.0),
+                              'buff': b['templateKey']}
+                        if not hi and mv not in moves:
+                            moves.append(mv)
+    return (modes if any(x is not None for x in modes) else None), moves
+
+
 def modes_of(path, projectiles=None, tree=None, templates=None):
     """{ modes, proj, cast, hit, trail } of a charpack (per mode, in `_modes` order), or None:
     modes = the mode GameObject names; proj = the projectile keys under each mode; cast = the effects its attacks cast on
@@ -2179,6 +2213,12 @@ def main():
             hh = skill_heights(skill_templates(cid, pids, stree, templates), templates)
             if hh:
                 m['heightHigh'] = hh
+            # (2026-12-16) a skill prefab's own part of the height moves: its default mode and its chant's end (skill_lift_moves)
+            dm, chant = skill_lift_moves(pids, stree, templates, len(m['modes']))
+            if chant:
+                m['height'] = (m.get('height') or []) + chant
+            if dm and m.get('height'):
+                m['defaultMode'] = dm
             nr = skill_no_restarts(cid, pids, stree, templates, attack_modes)
             if nr:
                 m['noRestart'] = [[n for n in x if n < len(m['modes'])] for x in nr]

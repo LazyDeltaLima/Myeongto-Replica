@@ -527,6 +527,17 @@
     "dur": 0.8333,
     "buff": "aglna2_height_ctrl[tween]",
     "ab": "attack"
+   },
+   {
+    "mode": null,
+    "at": "chant",
+    "skill": 1,
+    "wait": 0.0,
+    "to": null,
+    "toKey": "height_offset",
+    "toTr": true,
+    "dur": 1.0,
+    "buff": "aglna2_s_2[chant_end]"
    }
   ],
   "skillMode": [
@@ -562,6 +573,11 @@
    null,
    null,
    0.4
+  ],
+  "defaultMode": [
+   5,
+   null,
+   null
   ],
   "noRestart": [
    [],

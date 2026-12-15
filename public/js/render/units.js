@@ -1175,7 +1175,7 @@ function bar(P, parent, color, alpha = 1) {
  * @typedef {{ x1: number, y1: number, sx: number, sy: number, ux: number, uy: number, D: number, done: number, v: number,
  *   a: number, t: number, dur: number, at: number, live: boolean, lx: number, ly: number, ox: number, oy: number,
  *   run: boolean, wait: number, face: 'push' | 'keep' | null }} Slide a push / pull slide (slideTo)
- * @typedef {{ lx: number, ly: number, dx: number, dy: number, t: number, travel: number, back: number, rise: number }} Glide
+ * @typedef {{ lx: number, ly: number, dx: number, dy: number, t: number, travel: number, back: number }} Glide
  * @typedef {{ until: number, total: number, state: number }} DownState knocked out, waiting to redeploy (setDown)
  * @typedef {{ sprite: PIXI.Sprite, slot: ImpSlot | null, rt: PIXI.Texture | null, sc: number, acc: number, phase: number,
  *   dirty: boolean, last: number }} Impostor the skeleton drawn through the impostor atlas (_updateImpostor)
@@ -1203,10 +1203,12 @@ function bar(P, parent, color, alpha = 1) {
  * @typedef {readonly [number, number, number]} LiftStep a height move: [height, wait, duration] in tiles and game s from
  *   its cue (the record's `lift` `born` / `start` / `end`)
  * @typedef {{ height: number, high?: number, highSkill?: number, born?: LiftStep, start?: readonly (LiftStep | null)[],
- *   end?: readonly (LiftStep | null)[] }} LiftHeight an operator's take-off height (its data record's `lift`,
- *   tools/build-data.mjs opLift — the charpack's ModifyGraphicHolderHeight moves): `height` while airborne (`high` on a
- *   high-ground tile during skill `highSkill`); with `start` / `end` its height moves on its own clock — `born` from the
- *   deployment, `start` from a skill's start and `end` from its end (both by UnitInfo skillIndex)
+ *   end?: readonly (LiftStep | null)[], chant?: readonly number[] }} LiftHeight an operator's take-off height (its data
+ *   record's `lift`, tools/build-data.mjs opLift — the charpack's and skill prefabs' ModifyGraphicHolderHeight moves):
+ *   `height` while airborne; with `start` / `end` its height moves on its own clock — `born` from the deployment, `start`
+ *   from a skill's start (from its chant's end for a skill in `chant`) and `end` from its end (both by UnitInfo
+ *   skillIndex); `highSkill` the skill that moves her (【移动】): where it lands her she is at once at `high` on a
+ *   high-ground tile, else `height`, and its end lands her only on the tile she started it on (_liftTween)
  * @typedef {{ begin?: string | null, loop?: string | null, end?: string | null }} ChanPart
  * @typedef {ChanPart & { down?: ChanPart | null, up?: ChanPart | null, ability?: string }} EnemySkillChan an enemy ability's three-part channel
  *   (`ability`: the ability it is, on a normal attack's `attackAnim.chan`)
@@ -1281,7 +1283,6 @@ export class UnitView {
     this.slide = null;            // a push / pull slide (slideTo): held, then easing into the sim's position (update)
     /** @type {Glide | null} */
     this.glideS = null;           // a model glide away from its tile and back (glide): it owns the drawn position meanwhile
-    this.riseDur = 0;             // after a glide: the lift comes up linearly over this many game s (0 = the usual ease)
     /** @type {number|null} */
     this.shadowZ = null;          // an enemy flyer's shadow height (the tile top under it), else null: the shadow is at z
     /** @type {number|null} */
@@ -1297,8 +1298,11 @@ export class UnitView {
     this.prefabFly = (/** @type {{ motion?: unknown } | undefined} */ (rec?.stats)?.motion ?? rec?.motion) === 'FLY';
     this.levT = -1;               // game s since a levitation began (LEVITATE: its shake), −1 while none
     this.levShake = [0, 0];        // the levitation shake's offset this frame [x, height] in tiles
-    /** @type {{ from: number, to: number, wait: number, dur: number, t: number } | null} */
+    /** @type {{ from: number, to: number, wait: number, dur: number, t: number, chant: number, away: boolean } | null} */
     this.liftTw = null;           // a clocked `lift`'s height move in progress (_liftTween)
+    this.liftHX = NaN; this.liftHY = NaN;   // where her `highSkill` started (_liftTween: the client's located tile)
+    this.liftLX = NaN; this.liftLY = NaN;   // her position the frame before (_liftTween: landed = still on a tile)
+    this.liftMoved = false;       // her `highSkill` has moved her off that tile
     /** @type {boolean | null | undefined} */
     this.liftOn = undefined;      // its skill state last seen (undefined: never — shown at once; null: deployed — `born`)
     this.modelSX = NaN;           // the Spine model's display scale (x with the facing mirror) — render/fxgame.js specialPoint
@@ -2070,20 +2074,19 @@ export class UnitView {
    * "期间模型向前方移动（不改变所在地块及中心坐标）"). Clips: Skill_2_Takeoff_Begin / _Loop / _End over the 吟唱 (the
    * skill's ChantBeforeSkill `_animation`; the End clip — her take-off upward — as she reaches the end), then back home
    * as it ends (fx/kinds.js aglGlideBack) on Skill_2_Begin (`_afterEndAnim`, SpineActor.chant). She glides low and rises
-   * to her airborne height over `rise` game s once home (aglna2_s_2[chant_end]: ModifyGraphicHolderHeight over
-   * `height_duration` 1). [ASSUMED: constant speed (the movement's speed curve ≈0.95–1.13 not modelled).]
+   * to her airborne height once home (aglna2_s_2[chant_end], `_buffOnAfterEndAnim`: her `lift` S2 start step, counted from
+   * the glide's end — _liftTween). [ASSUMED: constant speed (the movement's speed curve ≈0.95–1.13 not modelled).]
    * @param {number} tx
    * @param {number} ty
-   * @param {{ travel?: number, chant?: number, rise?: number }} [o]
+   * @param {{ travel?: number, chant?: number }} [o]
    */
-  glide(tx, ty, { travel, chant, rise = 1 } = {}) {
+  glide(tx, ty, { travel, chant } = {}) {
     if (!Number.isFinite(tx) || !Number.isFinite(ty) || !(/** @type {number} */ (chant) > 0) || !this.alive || this.down) return;
     const g = this.glideS;
     const lx = g ? g.lx : this.x, ly = g ? g.ly : this.y;
     this.slide = null;
     const fly = Math.max(1e-3, Number(travel) || 0), back = aglGlideBack(fly, /** @type {number} */ (chant));
-    this.glideS = { lx, ly, dx: tx - lx, dy: ty - ly, t: 0, travel: fly, back, rise };
-    this.riseDur = 0;
+    this.glideS = { lx, ly, dx: tx - lx, dy: ty - ly, t: 0, travel: fly, back };
     if (this.actor && this.spineReady) {
       this.actor.chant({ begin: 'Skill_2_Takeoff_Begin', loop: 'Skill_2_Takeoff_Loop', end: 'Skill_2_Takeoff_End', endAt: fly, total: back, after: 'Skill_2_Begin' });
     }
@@ -2091,10 +2094,16 @@ export class UnitView {
 
   /**
    * A clocked `lift` (LiftHeight `start` / `end`: an operator whose charpack moves her model at each skill's start and end)
-   * moves `hover` itself while she lives: on its own clock from the cue — deployment (`born`), a skill's start, its end —,
-   * easing out (the client's Unit.SetGraphicHolderHeightOffset: a battle tween from the current height to origin + offset,
-   * Interpolator easeOutQuad, in game time; no duration = at once). The cue is the skill flag (UF.SKILL), not the sim's 起飞
-   * flag, which follows the take-off and landing clips. Returns whether it did (false: the usual hover path runs).
+   * moves `hover` itself while she lives: on its own clock from the cue — deployment (`born`), a skill's start (also one
+   * already on as she is deployed: 予愿安洁莉娜 S1, ON_DEPLOY), its end —, easing out (the client's
+   * Unit.SetGraphicHolderHeightOffset: a battle tween from the current height to origin + offset, Interpolator easeOutQuad,
+   * in game time; no duration = at once). The cue is the skill flag (UF.SKILL), not the sim's 起飞 flag, which follows the
+   * take-off and landing clips. A skill in `chant` rises as her glide ends (glide: aglna2_s_2[chant_end] is given as the
+   * chant's closing clip ends). `highSkill` (予愿安洁莉娜 S3, docs/rules/render.md 「이륙 높이」): where its 【移动】 lands her
+   * (the client respawns her there and aglna2_s_3[mode] sets the height at once — `high` on high ground, else `height`)
+   * and, as it ends away from the tile she started it on, no landing until she is back there (aglna2_height_ctrl[tween]
+   * moves her only when her root tile is the skill's located one) [ASSUMED: the landing then runs — the respawn at home
+   * is CN-only and unread]. Returns whether it did (false: the usual hover path runs).
    * @param {number} gdt game seconds since the last frame @returns {boolean}
    */
   _liftTween(gdt) {
@@ -2103,14 +2112,32 @@ export class UnitView {
     const on = !!(this.flags & UF.SKILL);
     const si = /** @type {number} */ (this.info.skillIndex) | 0;
     const rest = row.born?.[0] ?? 0;   // her height while no skill runs
+    const mover = row.high != null && si === row.highSkill;
+    const home = Math.abs(this.x - this.liftHX) < 1e-3 && Math.abs(this.y - this.liftHY) < 1e-3;
+    const still = this.x === this.liftLX && this.y === this.liftLY;
+    this.liftLX = this.x; this.liftLY = this.y;
     if (on !== this.liftOn) {
-      const step = this.liftOn === undefined ? null : this.liftOn === null ? (on ? null : row.born) : (on ? row.start : row.end)[si];
+      const was = this.liftOn;
+      const step = was === undefined ? null : was === null && !on ? row.born : (on ? row.start : row.end)[si];
       this.liftOn = on;
       const to = on ? row.start[si]?.[0] ?? this.hover : step ? step[0] : rest;
-      this.liftTw = { from: this.hover, to, wait: step?.[1] ?? 0, dur: step?.[2] ?? 0, t: 0 };
+      this.liftTw = { from: this.hover, to, wait: step?.[1] ?? 0, dur: step?.[2] ?? 0, t: 0,
+        chant: on && step && row.chant?.includes(si) ? 0 : -1, away: !on && !!step && mover && this.liftMoved };
+      if (on) { this.liftHX = this.x; this.liftHY = this.y; this.liftMoved = false; }
+    } else if (on && mover && !Number.isNaN(this.liftHX)) {
+      if (!home) this.liftMoved = true;
+      // landed by its 【移动】 (still on a tile, moved off her start this activation): at once, as the client's respawn
+      if (this.liftMoved && still && Math.abs(this.x - Math.round(this.x)) < 1e-3 && Math.abs(this.y - Math.round(this.y)) < 1e-3) {
+        this.hover = (this.zTarget ?? this.z) > RAISED_Z ? /** @type {number} */ (row.high) : row.height;
+        this.liftTw = null;
+        return true;
+      }
     }
     const w = this.liftTw;
     if (!w) return true;   // held where the last move left it (the sim's flags come back only after the clips)
+    if (w.chant === 0) { if (this.glideS) w.chant = 1; return true; }   // the chant's glide has not begun: held
+    if (w.chant === 1) { if (this.glideS) return true; w.chant = -1; }   // … nor ended; the rise counts from its end
+    if (w.away) { if (!(home && still)) return true; w.away = false; this.liftMoved = false; w.from = this.hover; }
     w.t += gdt;
     const k = w.t < w.wait ? 0 : w.dur > 0 ? Math.min(1, (w.t - w.wait) / w.dur) : 1;
     this.hover = w.from + (w.to - w.from) * (1 - (1 - k) * (1 - k));
@@ -2122,9 +2149,7 @@ export class UnitView {
   /** @returns {number} */
   _liftHeight() {
     const h = !this.flying && this.liftoff ? this.liftRec : null;
-    if (!h) return this._ownHeight();
-    const highSkill = h.high != null && this.info.skillIndex === h.highSkill && (this.flags & UF.SKILL) && (this.zTarget ?? this.z) > RAISED_Z;
-    return highSkill ? /** @type {number} */ (h.high) : h.height;
+    return h ? h.height : this._ownHeight();
   }
 
   /**
@@ -2605,7 +2630,7 @@ export class UnitView {
     if (!this.alive) this.revive();
     this._resetFace();
     this._bornStart(official);
-    if (this.liftRec?.start) { this.liftOn = null; this.liftTw = null; this.hover = 0; } // rises by its `born` step
+    if (this.liftRec?.start) { this.liftOn = null; this.liftTw = null; this.hover = 0; this.liftMoved = false; } // rises by its `born` step
     return official;
   }
 
@@ -2843,14 +2868,13 @@ export class UnitView {
         if (sl.t >= sl.dur - 1e-9 || sl.done >= sl.D - 1e-9 || sl.v <= 1e-9) { this.x = sl.lx; this.y = sl.ly; this.slide = null; }
       }
     }
-    // a glide (glide): out along its way, held at its end, back on the tile as it ends — the lift then rises
+    // a glide (glide): out along its way, held at its end, back on the tile as it ends — the lift then rises (_liftTween)
     if (this.glideS) {
       const g = this.glideS;
       g.t += dt * (this.ctx.animRate?.() || 1);
       if (g.t >= g.back || !this.alive || this.down) {
         this.glideS = null;
         this.x = g.lx; this.y = g.ly;
-        this.riseDur = g.rise > 0 ? g.rise : 0;
       } else {
         const k = Math.min(1, g.t / g.travel);
         this.x = g.lx + g.dx * k; this.y = g.ly + g.dy * k;
@@ -2891,11 +2915,9 @@ export class UnitView {
     // client's `Enemy.HeightController` holds the height its prefab gave it, and nothing of its death sets another
     const aloft = this.deadLook ? this.dying > 0 : this.dying > DIE_FADE_TAIL;
     const hoverTo = (this.flying || this.liftoff) && !this.glideS && (this.alive || (aloft && !this.down)) ? this._liftHeight() : 0;
-    if (this.prefabH != null && !this.liftoff && !this.glideS) { this._enemyHeight(dt * (this.ctx.animRate?.() || 1)); this.riseDur = 0; }
-    else if (this._liftTween(dt * (this.ctx.animRate?.() || 1))) this.riseDur = 0;
-    else if (this.riseDur > 0 && hoverTo > this.hover) this.hover = Math.min(hoverTo, this.hover + hoverTo / this.riseDur * dt * (this.ctx.animRate?.() || 1));
-    else if (this.hover !== hoverTo) { this.riseDur = 0; this.hover = Math.abs(hoverTo - this.hover) < 1e-3 ? hoverTo : this.hover + (hoverTo - this.hover) * Math.min(1, dt * 6); }
-    if (this.riseDur > 0 && this.hover >= hoverTo) this.riseDur = 0;
+    if (this.prefabH != null && !this.liftoff && !this.glideS) this._enemyHeight(dt * (this.ctx.animRate?.() || 1));
+    else if (this._liftTween(dt * (this.ctx.animRate?.() || 1))) { /* a clocked lift moved it */ }
+    else if (this.hover !== hoverTo) this.hover = Math.abs(hoverTo - this.hover) < 1e-3 ? hoverTo : this.hover + (hoverTo - this.hover) * Math.min(1, dt * 6);
     const p = cam.project(this.x, this.y, this.z + this.hover + this.lift, this.screen);
     this.placed = true;
     const s = p.s;
