@@ -268,11 +268,11 @@ export const FLY_HOVER = 1.3;
  * An enemy's body height (docs/rules/render.md 「적 몸의 높이」, official client): its prefab root's `Enemy._height` (data
  * `height`, tiles; absent = 0 — 妖怪 1.2, 黑云 1.0, 主's 刃 / 盾 1.5, 刺胄之弹 0, 吉祥物 −0.3) is the target of its
  * `Enemy.HeightController`, which moves the drawn height towards it `DELTA_OFFSET` 0.1 tiles a tick — HEIGHT_SPEED tiles a
- * game second at 30 ticks, straight —, before its alive check, so a dead flyer stays up until it is recycled. FLY_HOVER
- * stays for the flyers no Enemy prefab draws (an airborne ally, a flying summon) and for an enemy whose kit turns its motion
- * against its data (主's 刃 / 盾 shot down, 嘟嘎 taking off: the client moves those by buff nodes this view does not follow
- * — AddHeightOffsetToSpine and the like, not read) [ASSUMED]. [ASSUMED·engine] the drawn height at its spawn is 0 (the
- * entity's `VisualObject.height` before its first tick is not read): it rises at HEIGHT_SPEED.
+ * game second at 30 ticks, straight —, before its alive check, so a dead flyer stays up until it is recycled. A change of
+ * motion or mode moves no height (ChangeMotionMode and SwitchMode never touch that target): 主's 刃 / 盾 shot down stay at
+ * 1.5, 守墓石像 flies at its 0. FLY_HOVER stays for the flyers no Enemy prefab draws (an airborne ally, a flying summon).
+ * [ASSUMED·engine] the drawn height at its spawn is 0 (the entity's `VisualObject.height` before its first tick is not
+ * read): it rises at HEIGHT_SPEED.
  */
 export const HEIGHT_SPEED = 3;
 /**
@@ -1292,10 +1292,9 @@ export class UnitView {
     this.sink = 0;                // 深水区: how far an enemy is drawn below the road (deepSink; z eases to −sink, its shadow fades out)
     this.liftoff = false;         // an airborne (起飞) operator: drawn at the flyers' height too (shared/local.js UF_LIFTOFF)
     // a unit an Enemy prefab draws (an enemy, a walker, 炎佑 — its record's `assets.isEnemyModel`): its prefab's body height
-    // (the record's `height`, absent = 0; HEIGHT_SPEED) and whether its data flies; null without such a record (FLY_HOVER)
+    // (the record's `height`, absent = 0; HEIGHT_SPEED), whatever motion a kit gives it; null without such a record (FLY_HOVER)
     /** @type {number | null} */
     this.prefabH = rec && (this.enemyModel || /** @type {{ isEnemyModel?: unknown } | undefined} */ (rec.assets)?.isEnemyModel) ? Number(rec.height) || 0 : null;
-    this.prefabFly = (/** @type {{ motion?: unknown } | undefined} */ (rec?.stats)?.motion ?? rec?.motion) === 'FLY';
     this.levT = -1;               // game s since a levitation began (LEVITATE: its shake), −1 while none
     this.levShake = [0, 0];        // the levitation shake's offset this frame [x, height] in tiles
     /** @type {{ from: number, to: number, wait: number, dur: number, t: number, chant: number, away: boolean } | null} */
@@ -2153,12 +2152,12 @@ export class UnitView {
   }
 
   /**
-   * The body height of a flyer or of a unit an Enemy prefab draws: its prefab's (`prefabH`, HEIGHT_SPEED) while its motion is
-   * its data's, else FLY_HOVER for a flyer and 0 on the ground.
+   * The body height of a flyer or of a unit an Enemy prefab draws: its prefab's (`prefabH`, HEIGHT_SPEED) in any motion —
+   * the client's ChangeMotionMode leaves the HeightController's target alone —, else FLY_HOVER for a flyer and 0 on the ground.
    * @returns {number}
    */
   _ownHeight() {
-    if (this.prefabH == null || this.flying !== this.prefabFly) return this.flying ? FLY_HOVER : 0;
+    if (this.prefabH == null) return this.flying ? FLY_HOVER : 0;
     return this.prefabH;
   }
 

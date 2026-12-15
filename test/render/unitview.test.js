@@ -490,7 +490,11 @@ describe('an enemy body stands at its prefab height (Enemy.HeightController)', (
     const ground = new UnitView(ctxOf(), { id: 2, side: 'enemy', kind: 'enemy', defId: 'enemy_1005_yokai', x: 5, y: 12, maxHp: 100 }, {});
     await tick(); await tick();
     run(ground, 1);
-    assert.equal(ground.hover, 0, 'a unit on the ground against its data (a kit landed it) stands on its tile');
+    // a kit's motion change moves no height (the client's ChangeMotionMode leaves the HeightController's target alone)
+    assert.ok(Math.abs(ground.hover - 1.2) < 1e-9, `a unit on the ground against its data (a kit landed it) keeps its prefab's height: ${ground.hover}`);
+    ground.prefabH = 0;            // the same model standing at 0: the reference for the lift
+    run(ground, 1, 1);
+    assert.equal(ground.hover, 0);
     const c = cam();
     const lift = c.project(5, 12, 0).y - c.project(5, 12, fly.hover).y;
     assert.ok(Math.abs((ground.screen.y - fly.screen.y) - lift) < 1e-6, 'the body is lifted by the projected height');
