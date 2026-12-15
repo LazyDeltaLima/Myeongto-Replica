@@ -3350,7 +3350,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** @param {View} src @param {number | null} [mode] @param {number | null} [mount] */
   function shotFrom(src, mode = null, mount = null) {
     const mp = Number.isInteger(mount) ? mount : Number.isInteger(mode) ? bindOf(src)?.shotFrom?.[/** @type {number} */ (mode)] : null;
-    if (mp === 7) return { x: mx(src), y: src.y, z: (src.z || 0) + (src.hover || 0) };   // MountPointType GROUND
+    // MountPointType GROUND; FOOT (0) the Spine transform (Unit.footPoint: the model's root — 莫菲丝's 卡尔顿 rush, 2026-12-15)
+    if (mp === 7 || mp === 0) return { x: mx(src), y: src.y, z: (src.z || 0) + (src.hover || 0) };
     const key = Number.isInteger(mp) ? pointKey(mountSpawn({ type: /** @type {number} */ (mp) })) : null;
     const p = (key && specialPoint(src, shotAt, key)) || specialPoint(src, shotAt, 'muzzle');
     return onModel(src, p || bodyPoint(camRef, src, SHOT_HEIGHT.launch, mx(src)));
@@ -4555,7 +4556,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const go = () => {
         if (trailFull() || (!back && (u.alive === false || u.remove))) return;
         // (2026-12-15) a shot from another unit with a `mount` (MountPointType) leaves that unit's point (铁钳号·原型机's muzzle), else its hit point
-        const from = back || fromPt ? { x, y, z: shotTo(op).z } : fromU ? (Number.isInteger(p.mount) ? shotFrom(fromU, null, p.mount) : shotTo(fromU)) : shotFrom(op, null, p.mount);
+        const from = back || fromPt ? { x, y, z: fromPt && (p.mount === 0 || p.mount === 7) ? 0 : shotTo(op).z } : fromU ? (Number.isInteger(p.mount) ? shotFrom(fromU, null, p.mount) : shotTo(fromU)) : shotFrom(op, null, p.mount);
         const ox = back || fromPt ? x : fromU ? fromU.x : op.x, oy = back || fromPt ? y : fromU ? fromU.y : op.y;
         // (2026-12-14) one shot: the sim's own flight when the event carries it (a kit's shotPath — muzzle → hit point); from another
         // unit too since 2026-12-15 (铁钳号·原型机's — the events of the other `from` shots carry none)

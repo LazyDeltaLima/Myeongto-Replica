@@ -27,8 +27,9 @@ own ability fires (battle/prefabs/[uc]skills.ab, the shallowest that names one) 
 of its own and no table duration fires it (能天使 S1's projectile_angel); `anim` = that ability's `_animKey` (absent when
 it plays none), `combat` 1 = the prefab strikes a blocked enemy with an ability of its own that has no projectile
 (号角 S1's `BlockedMeleeAttack`, clip Skill_1_A beside the shot's Skill_1_B).
-`emits` = { buffKey: { key, mount | group, loop, mp, start } } on an operator's entry (its charpack's buffs: talents) and on a
-skill's (its prefab's buffs): the projectiles a buff template shoots with an EmitProjectileUseAbilitySelector node (buff_emits —
+`emits` = { buffKey: { key, mount | group, loop, mp, start } } on an operator's entry (its charpack's buffs: talents, modes) and
+on a skill's (its prefab's buffs) — the buffs an ability holds and those it hands to its targets (BUFF_LISTS: 风絮 S2's
+taraxa_s2[splash] in her attack's `_activeBuffs`): the projectiles a buff template shoots with an EmitProjectileUseAbilitySelector node (buff_emits —
 the key in the buff's blackboard `projectile`; 逻各斯 T1 logos_t_1's projectile_chr_logos_t from a random one of SPECIAL_0–5,
 S1 logos_s_1[kill]'s projectile_chr_logos_s1_2 from the executed enemy's HIT point, `start` BUFF_OWNER). A module's own
 override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_e_002_t_1: the same key and points) is not read.
@@ -57,7 +58,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_points import token_files  # noqa: E402
-from char_modes import load_tree, skills_tree, char_skill_prefabs, buff_templates, END_ABILITY, chess_records, body_id  # noqa: E402
+from char_modes import load_tree, skills_tree, char_skill_prefabs, buff_templates, END_ABILITY, chess_records, body_id, TARGET_BUFF_KEYS  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of  # noqa: E402
 from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, charpack, FACE_FLAGS  # noqa: E402
 import enemy_projectiles as ep  # noqa: E402
@@ -163,6 +164,11 @@ def ranged(ab, attack, group):
     return True, attack[1]
 
 
+# the buff lists of an ability whose templates buff_emits reads: those its owner holds (`_buffs`, `_passiveBuffs`) and those it
+# hands to its targets (`_activeBuffs`: 风絮 S2's taraxa_s2[splash] on the unit her heal reaches, whose HIT point it leaves)
+BUFF_LISTS = ('_buffs', '_passiveBuffs') + TARGET_BUFF_KEYS
+
+
 def buff_emits(items, templates):
     """{buffKey: {key, mount | group + loop, start?}} of the buffs among `items` ([MonoBehaviour]) whose template shoots with an
     EmitProjectileUseAbilitySelector node (Nodes.EmitProjectileUseAbilitySelector.Execute: the projectile is the blackboard's
@@ -172,7 +178,7 @@ def buff_emits(items, templates):
     written as `start`). An unknown mount name or a buff with two different such nodes stops the run."""
     out = {}
     for d in items:
-        for b in d.get('_buffs') or []:
+        for b in (b for f in BUFF_LISTS for b in d.get(f) or []):
             if not isinstance(b, dict):
                 continue
             bb = {x.get('key'): x.get('valueStr') for x in b.get('blackboard') or [] if isinstance(x, dict)}
@@ -349,7 +355,7 @@ def skill_shots(C, wanted, templates=None, tokens=()):
         if sid not in wanted:
             continue
         read.add(sid)
-        if d.get('_buffs'):
+        if any(d.get(f) for f in BUFF_LISTS):
             buffs.setdefault(sid, []).append(d)
         key = d.get('_projectileKey')
         if '_animKey' in d and not key and re.match(r'Blocked[^/]*$', rest):

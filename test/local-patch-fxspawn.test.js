@@ -176,7 +176,8 @@ test('fxgame: lifted() takes the point of pointKey(spawn) from the table; body /
   // 2026-10-10 (client RangedAttack._GetMountPoint): the mode's `shotFrom` point (GROUND = the feet), else the Muzzle; the
   // target's hit point when the table has it
   assert.match(src, /const p = \(key && specialPoint\(src, shotAt, key\)\) \|\| specialPoint\(src, shotAt, 'muzzle'\);/);
-  assert.match(src, /if \(mp === 7\) return \{ x: mx\(src\), y: src\.y, z: \(src\.z \|\| 0\) \+ \(src\.hover \|\| 0\) \};/);   // mx: MODEL_SHIFT
+  // (2026-12-15) FOOT (0) too: Unit.footPoint is the Spine transform, the model's root
+  assert.match(src, /if \(mp === 7 \|\| mp === 0\) return \{ x: mx\(src\), y: src\.y, z: \(src\.z \|\| 0\) \+ \(src\.hover \|\| 0\) \};/);   // mx: MODEL_SHIFT
   assert.match(src, /const shotTo = \(t\) => onModel\(t, specialPoint\(t, hitAt, 'hit'\) \|\| bodyPoint\(camRef, t, SPAWN_FRAC\[2\], mx\(t\), hitAt\)\);/);
   // 2026-10-31: both ends on the model's plane (fxpoints.js onModelPlane: a mount point's own height on the tilted Graphic)
   assert.equal(src.match(/return onModel\(src, p \|\| bodyPoint\(camRef, src, SHOT_HEIGHT\.launch, mx\(src\)\)\);/g)?.length, 3, 'shotFrom, droneFrom, eshotFrom');

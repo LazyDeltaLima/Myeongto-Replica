@@ -533,14 +533,14 @@
         ["p1",1,"op","chess_char_3_01_a",1,null,2471.7,1,569,0,0,2721,0,0,1],
         ["p1",2,"op","chess_char_3_04_a",0,null,2110.9,1,553,3,7392,2375,190,10,2],
         ["p1",3,"op","chess_char_2_21_b",0,"uniequip_002_sidero",3111.9,1,10,2,22903,9216,4433,90,4],
-        ["p1",4,"op","chess_char_3_07_a",1,null,3410,1,11,12,58880,20187,7311,49,3],
+        ["p1",4,"op","chess_char_3_07_a",1,null,3410,1,11,12,58880,20187,7285,49,3],
         ["p1",5,"op","chess_char_2_22_b",0,"uniequip_002_halo",1093.75,1,1,3,72050,2127,1701,45,14],
         ["p1",6,"op","chess_char_2_23_b",0,"uniequip_002_cuttle",2592.48,1,3,26,27607,0,0,35,2],
         ["p1",7,"op","chess_char_2_24_b",0,"uniequip_002_bdhkgt",1810.6,1,8,28,127552,1024,427,49,2],
         ["p1",8,"op","chess_char_3_02_a",2,null,1898.6,1,4,1,20717,0,0,10,1],
         ["p1",9,"op","chess_char_3_03_a",1,null,1367.08,1,9,0,0,5788,16696,46,4],
-        ["p1",10,"op","chess_char_3_05_a",1,null,0,0,12,6,44073,10303,4218,53,2],
-        ["p1",11,"op","chess_char_3_06_a",1,null,1711.6,1,13,0,0,25194,15517,46,2],
+        ["p1",10,"op","chess_char_3_05_a",1,null,0,0,12,6,44073,10303,4189,53,2],
+        ["p1",11,"op","chess_char_3_06_a",1,null,1711.6,1,13,0,0,25194,15573,46,2],
         ["p1",12,"op","chess_char_3_08_a",1,null,1233.1,1,6,3,29630,2172,2172,96,2]
       ],
       "enemies": {
@@ -563,10 +563,10 @@
         "enemy_2085_skzjxd_2": [1,1,0,0,12131],
         "trap_196_cnnon": [1,1,0,0,60000]
       },
-      "hooks": [1,110,4200,716,716,1727,1993,7421,89,97,39,39,23,30870,945,61,96,8,1,89,3,0,0],
+      "hooks": [1,110,4200,716,716,1727,1993,7414,89,97,39,39,23,30870,945,61,96,8,1,89,3,0,0],
       "events": {"atk":925,"bounty":5,"castHit":5,"deploy":14,"die":89,"dmg":1712,"engage":9,"face":66,"fx":187,"heal":691,"hide":14,"layer":3,"leak":8,"skill":77,"spawn":108,"status":698,"swing":790,"tplfx":4,"voidHit":10},
       "fx": {"cannon":22,"charges":6,"devour":1,"dodge":5,"drone":70,"droneBack":2,"enemyShot":3,"enemySkill":3,"explode":11,"garrison":3,"kitHit":6,"shieldBreak":1,"stacks":23,"steal":4,"summon":1,"talent":1,"taraxaFly":4,"taraxaSecond":8,"telegraph":6,"volley":3,"zone":4},
-      "snaps": "6606ff5e d5791391 218043b8 b6796c19 c80ced16 bc1410a5 f18ce03c 42dd9d5f 1646795a 5f6769de 9bf28a57 ba5fd515 9d34f33b 3199bae8"
+      "snaps": "6606ff5e d5791391 218043b8 b6796c19 c80ced16 bc1410a5 f18ce03c 42dd9d5f 1646795a 88f46d6b 3798c806 6f575200 5f1e716a 45eb00c1"
     },
     "roster-009": {
       "about": "pass 0 band 3: chess_char_3_10_a chess_char_3_12_a chess_char_3_13_a chess_char_3_19_a chess_char_3_11_a chess_char_3_20_a chess_char_3_18_a chess_char_3_09_a chess_char_3_14_a chess_char_3_15_a chess_char_3_16_a chess_char_3_17_a token_10018_robrta_mach token_10018_robrta_mach token_10028_vigil_wolf",
@@ -689,8 +689,8 @@
         "enemy_9006_actoxi": [1,1,0,10951,48522]
       },
       "hooks": [1,116,5100,2049,2049,5396,5405,5289,82,99,201,198,0,29512,91,66,96,12,1,61,0,0,0],
-      "events": {"atk":2692,"bounty":6,"castHit":14,"deploy":20,"die":87,"dmg":5359,"engage":13,"face":58,"fx":979,"heal":397,"leak":12,"skill":399,"spawn":114,"status":151,"swing":2029,"tplfx":141,"voidHit":56},
-      "fx": {"aoe":4,"charges":2,"devour":7,"dodge":19,"dp":7,"enemyShot":1,"enemySkill":21,"enemySkillEnd":1,"explode":1,"kitHit":638,"overclock":1,"parry":40,"phase":24,"sp":129,"summon":30,"talent":7,"taraxaFly":7,"taraxaSplash":15,"telegraph":5,"volley":5,"zone":15},
+      "events": {"atk":2692,"bounty":6,"castHit":14,"deploy":20,"die":87,"dmg":5359,"engage":13,"face":58,"fx":986,"heal":397,"leak":12,"skill":399,"spawn":114,"status":151,"swing":2029,"tplfx":141,"voidHit":56},
+      "fx": {"aoe":4,"charges":2,"devour":7,"dodge":19,"dp":7,"enemyShot":1,"enemySkill":21,"enemySkillEnd":1,"explode":1,"kitHit":638,"overclock":1,"parry":40,"phase":24,"sp":129,"summon":30,"talent":7,"taraxaFly":7,"taraxaSplash":22,"telegraph":5,"volley":5,"zone":15},
       "snaps": "219851eb be539524 96d7ebf6 08408bd2 9c8ba36f 7a775946 fa868532 af929019 82abbcf2 b8897fc3 bc6fa5de 4b7dbbbd c7d94db2 23a1addb 1f1e5c3e 8946a190 9ce94d4e"
     },
     "roster-011": {

@@ -95,7 +95,7 @@ test('风絮 S2\'s splash: its projectile\'s trail flies from her target to each
   const plan = KIT_OFFICIAL.taraxaSplash.taraxa({ id: 1, from: 2, tgt: [3] }, {});
   const [fly] = plan.play.flatMap((p) => tplPlays(p, { keys: { projectile_chr_taraxa_s2_2: { held: [], once: [], end: [], trail: ['trail_02'], hit: ['hit_01'] } } }));
   assert.equal(fly.n, 'trail_02');
-  assert.deepEqual([fly.fly, fly.from, fly.to], [5, 'from', 'tgt']);
+  assert.deepEqual([fly.fly, fly.from, fly.to, fly.arc], [5, 'from', 'tgt', 1]);   // (its PARACURVE `_raiseHeight` 1)
   assert.deepEqual(fly.hit, ['hit_01']);
 });
 

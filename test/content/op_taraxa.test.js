@@ -8,6 +8,8 @@ import { ACT3, field, done, cast, fill, realMatch } from '../helpers/seasonPiece
 import { FLY_CLIP } from '../../server/sim/content/kits/ops/op-taraxa.js';
 import { evadesGround } from '../../server/sim/targeting.js';
 import { skillModeIndex } from '../../shared/skill-modes.js';
+import { shotPath, emitRec, emitFrom } from '../../server/sim/content/kits/shared/tier1.js';
+import { hitMountOf } from '../../shared/shotFlight.js';
 
 const A = 'chess_char_3_06_a', B = 'chess_char_3_06_b';
 const FORMS = [A, B];
@@ -132,10 +134,15 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     h.run(0.8);
     h.battle.fx = fx;
     const g = healsBy(h, u).slice(n);
-    // the flight the render draws (kitofficial.js taraxaSplash): from the unit her heal reached, to the units the splash heals
-    assert.ok(splash.length >= 1, `${id}: the splash announced`);
-    assert.equal(splash[0].from, y.id, `${id}: the flight starts at her target`);
-    assert.deepEqual([...splash[0].tgt].sort(), g.slice(1, 1 + splash[0].tgt.length).map((c) => c.target.id).sort(), `${id}: to the units it heals`);
+    // the flight the render draws (kitofficial.js taraxaSplash): from the unit her heal reached, to the units the splash heals —
+    // one event per shot, its `flight` by the record (data shot.emits taraxa_s2[splash]: the reached unit's HIT point, PARACURVE 5)
+    const sp = splash.slice(0, bb['attack@splash_num']);
+    assert.ok(sp.length >= 1, `${id}: the splash announced`);
+    assert.ok(sp.every((o) => o.from === y.id && o.tgt.length === 1), `${id}: the flight starts at her target, one shot each`);
+    assert.deepEqual(sp.map((o) => o.tgt[0]).sort(), g.slice(1, 1 + sp.length).map((c) => c.target.id).sort(), `${id}: to the units it heals`);
+    const sRec = emitRec(u, 'projectile_chr_taraxa_s2_2');
+    assert.deepEqual([sRec.speed, sRec.move, sRec.start, sRec.points.map((p) => p.mount)], [5, 'PARACURVE', 'BUFF_OWNER', ['HIT']], `${id}: its record`);
+    for (const o of sp) near(o.flight, shotPath(y, { from: hitMountOf(y.def.hitAt, null), speed: 5 }, h.b.units.find((x) => x.id === o.tgt[0])).flight, `${id}: hit point → hit point`);
     assert.equal(g[0].target, y, `${id}: the lowest ratio`);
     near(g[0].amount ?? u.s.atk * bb['attack@heal_scale'], u.s.atk * bb['attack@heal_scale'], `${id}: main heal`);
     assert.ok(g.length <= 1 + bb['attack@splash_num'], `${id}: no second heal on a grounded target`);
@@ -149,8 +156,19 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     air.hp = 8e8; y.hp = 1e8;
     h.step();
     n = healsBy(h, u).length;
+    const second = [];
+    h.battle.fx = function spy(k, o) {
+      // (her S2 muzzle at the strike → the unit's hit point, at the record's speed: data shot.emits taraxa_s2[second_heal], TRACE 10)
+      if (k === 'taraxaSecond') second.push({ ...o, want: shotPath(u, { ...emitFrom(u, emitRec(u, 'projectile_chr_taraxa_s2_1').points[0]), speed: 10 }, h.b.units.find((x) => x.id === o.tgt[0])).flight });
+      return fx.call(this, k, o);
+    };
     h.runUntil(() => healsBy(h, u).filter((c) => c.opts?.moment !== 'projectile_chr_taraxa_s2_2').length > healsBy(h, u).slice(0, n).filter((c) => c.opts?.moment !== 'projectile_chr_taraxa_s2_2').length + 1, 8);
+    h.battle.fx = fx;
     const after = healsBy(h, u).slice(n).filter((c) => c.opts?.moment !== 'projectile_chr_taraxa_s2_2');
+    const p2 = emitRec(u, 'projectile_chr_taraxa_s2_1').points[0];
+    assert.deepEqual([p2.mount, p2.mp, emitFrom(u, p2).from], ['MUZZLE', 2, p2.skillFrom?.[1]], `${id}: her muzzle, posed in S2's mode`);
+    assert.ok(second.length >= 1 && second.every((o) => o.tgt.length === 1 && o.flight > 0), `${id}: the second heal announced with its flight`);
+    for (const o of second) near(o.flight, o.want, `${id}: muzzle → hit point`);
     assert.ok(u.skill.spec.attack.heal.pick(h.b, u, [y, air])[0] === air, `${id}: air block mode first, though her HP ratio is the higher`);
     assert.ok(after.some((c) => c.target === air), `${id}: the airborne one is healed`);
     assert.ok(after.some((c) => c.target === y), `${id}: and the second heal the lowest other`);

@@ -526,13 +526,14 @@ export const KIT_OFFICIAL = {
   // (2026-11-16) and 予愿安洁莉娜 S3's landing: her range where she landed (AGLNA2_EDGE)
   aglnaFlight: { aglna2: AGLNA2_EDGE },
   // (2026-11-05) 风絮: the FlyStart / FlyEnd modes' cast effects (their attack ability's `_castEffects`), the 'skill' / 'atk' bindings
-  // draw only the mode that attacks; S2's second heal (taraxa_s2[second_heal], projectile_chr_taraxa_s2_1 at speed 10)
+  // draw only the mode that attacks; S2's second heal (taraxa_s2[second_heal], projectile_chr_taraxa_s2_1 at speed 10; 2026-12-15: over the sim's `flight`, her muzzle → the unit's hit point)
   taraxaFly: { taraxa: cite(['char_4222_taraxa/Modes/S1_FlyStart/Body/Attack', 'char_4222_taraxa/Modes/S1_FlyEnd/Body/Attack'], (o) => ({ play: [{ n: o.up ? 'taraxa_land' : 'taraxa_takeoff', on: 'op', life: 1 }] })) },
   // 2026-11-06: 薇薇安娜 S1's 蓄力 state: vvana_s_1[mode] (the SP full twice) creates vvana_s_1_enhance_mark, which holds vvana_skill_01_S_buff until the skill ends
   vvanaCharge: { vvana: cite('vvana_s_1_enhance_mark', (o) => ({ stop: ['vvanaS1'], play: o.form === 'charged' ? [{ tpl: 'vvana_s_1_enhance_mark', on: 'op', life: 'tag', tag: 'vvanaS1' }] : [] })) },
   taraxaSecond: { taraxa: cite('projectile_chr_taraxa_s2_1', () => ({ play: [{ tpl: 'projectile_chr_taraxa_s2_1', fly: 10, to: 'tgt', on: 'op' }] })) },
-  // 2026-11-06: the splash heals (taraxa_s2[splash], projectile_chr_taraxa_s2_2 at speed 5) fly from the unit her heal reached, its hit on each as it lands
-  taraxaSplash: { taraxa: cite('projectile_chr_taraxa_s2_2', () => ({ play: [{ tpl: 'projectile_chr_taraxa_s2_2', fly: 5, to: 'tgt', from: 'from', on: 'op' }] })) },
+  // 2026-11-06: the splash heals (taraxa_s2[splash], projectile_chr_taraxa_s2_2 at speed 5) fly from the unit her heal reached, its hit on each as it lands;
+  // 2026-12-15: one event per shot, over the sim's `flight` (hit point → hit point), on its PARACURVE `_raiseHeight` 1
+  taraxaSplash: { taraxa: cite('projectile_chr_taraxa_s2_2', () => ({ play: [{ tpl: 'projectile_chr_taraxa_s2_2', fly: 5, to: 'tgt', from: 'from', on: 'op', arc: 1 }] })) },
   kalts2Takeoff: { kalts2: cite('kalts2_s_3[withdraw]', () => ({ play: [{ tpl: 'kalts2_s_3[withdraw]', on: 'picks' }] })) },
   // … and, S3 picked, the head mark kalts2_skill_03_indicator_head_01 on the operators it would pick while she is not
   // flying (skchr_kalts2_3/Indicator → kalts2_s_3[indicator_fx][fx]): `ids` marked now, `off` no longer
@@ -911,10 +912,10 @@ export const KIT_OFFICIAL = {
       : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'), { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] }
         : o.k === 'logos:s1shot' ? { play: [{ n: 'logos_skill1_trail_02', fly: 3, to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }] } : null)),
     // (2026-12-03) 莫菲丝 T2 碰碰撞圆舞曲: a fallen (or unstacked) 卡尔顿's rush, projectile_chr_morphs_ghost_dead — its `_mainEffect`
-    // from the 卡尔顿 (`from`, its spot when it has fallen) to the enemy (`tgt`) at the sim's speed (`spd`), its `_effectsWhenHit` as
-    // it lands; 'morphs:rushHit' (the landing) only sounds
+    // from the 卡尔顿 (`from`, its spot when it has fallen; 2026-12-15: its FOOT point, `mount`) to the enemy (`tgt`) over the sim's
+    // `flight` (its `fly` 3 only the fallback), its `_effectsWhenHit` as it lands; 'morphs:rushHit' (the landing) only sounds
     morphs: cite('projectile_chr_morphs_ghost_dead', (o) => (o.k === 'morphs:rush'
-      ? { play: [{ n: 'morphs_ghost_attack_01_trail_01', fly: Number(o.spd), to: 'tgt', from: 'from', fromDead: true, hit: ['morphs_ghost_attack_01_hit_01'] }] } : null)),
+      ? { play: [{ n: 'morphs_ghost_attack_01_trail_01', fly: 3, to: 'tgt', from: 'from', fromDead: true, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}), hit: ['morphs_ghost_attack_01_hit_01'] }] } : null)),
   },
   // (2026-11-03) 斥罪 T2 荆棘环身: judge_t_2 ON_TAKE_DAMAGE — InverseDamage, then judge_reboun_hit_01 on the MODIFIER_SOURCE (`target`)
   thorns: { judge: cite('judge_t_2', () => ({ play: [once('judge_reboun_hit_01', 'target')] })) },

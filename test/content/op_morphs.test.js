@@ -13,6 +13,7 @@ import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { realPickMatch } from '../helpers/diyPickMatch.js';
+import { shotEnds } from '../../shared/shotFlight.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -216,13 +217,19 @@ test('碰碰撞圆舞曲: a 卡尔顿 knocked out rushes at an enemy within 1.5 
     const e = h.spawn('enemy_res', { pos: [11, 5] });
     h.step();
     dice(h, 0.99);
+    const at = { x: e.x, y: e.y };   // (where the enemy stands as the rush leaves)
     h.b.kill(a, null);
     h.run(1);
     const ticks = byTag(h, u, 'morphs:t2').filter((x) => x.target === e);
     assert.equal(ticks.length, 5, `T${tier}: 5 ticks`);
-    // projectile_chr_morphs_ghost_dead: its flight from the fallen 卡尔顿 (BORN sound), its HIT sound as it lands
+    // projectile_chr_morphs_ghost_dead: its flight from the fallen 卡尔顿 (BORN sound), its HIT sound as it lands — by its
+    // record (data shot.emits.morphs_t_2: FOOT of the 卡尔顿, MountPointType 0, TRACE 3) to the enemy's hit point
+    const rec = Object.values(u.def.shot.emits).find((r) => r.key === 'projectile_chr_morphs_ghost_dead');
+    assert.deepEqual([rec.speed, rec.start, rec.points.map((p) => [p.mount, p.mp])], [3, 'BUFF_OWNER', [['FOOT', 0]]], `T${tier}: its record`);
     const rush = fxOf(h, 'kitHit').filter((o) => o.k === 'morphs:rush');
-    assert.deepEqual(rush.map((o) => [o.src, o.from, o.tgt, o.spd]), [[u.id, a.id, e.id, 3]], `T${tier}: the rush leaves`);
+    assert.deepEqual(rush.map((o) => [o.src, o.from, o.tgt, o.mount]), [[u.id, a.id, e.id, 0]], `T${tier}: the rush leaves`);
+    const { to } = shotEnds(null, a, { ...at, hitAt: e.def?.hitAt, mode: e.mode ?? null });
+    approx(rush[0].flight, Math.hypot(at.x + to[0] - a.x, at.y + to[1] - a.y) / rec.speed, `T${tier}: root → the enemy's hit point at its speed`, 1e-9);
     assert.deepEqual(fxOf(h, 'kitHit').filter((o) => o.k === 'morphs:rushHit').map((o) => o.id), [e.id], `T${tier}: and lands`);
     const pen = (k) => Math.min(k * t1.pen_per_stack, 50);
     // tick k (0-based) runs with k stacks (each tick adds one after its damage)

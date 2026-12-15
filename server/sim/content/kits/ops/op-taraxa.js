@@ -17,12 +17,14 @@
 //   `FilterUtil._Filter_HpRatioNotFullAscFlyFirst` reads `Character.blockMode`). When that target's block mode is air (taraxa_s2[second_heal] ON_ABILITY_CAST_ON_TARGET CheckBlockMode TARGET FLY —
 //   the 「额外治疗条件」 of PRTS) a second shot goes to the lowest other injured unit in range (SecondSelector, `_excludeTarget`), attack@heal_scale × ATK. As the main shot lands
 //   (taraxa_s2[splash] `_activeBuffs`) up to attack@splash_num other injured units in the 3×3 around its target (SplashSelector x-4, lowest HP ratio first) get a shot (projectile_chr_taraxa_s2_2,
-//   speed 5) healing attack@heal_scale_2 × ATK. The second shot carries no splash: `_activeBuffs` are the attack's.
+//   PARACURVE 5) healing attack@heal_scale_2 × ATK. The second shot carries no splash: `_activeBuffs` are the attack's. Both fly by their records (data `shot.emits`, the
+//   templates' EmitProjectileUseAbilitySelector): the second from her muzzle (TRACE 10), the splash from the reached unit's hit point (`_hookStartPoint`), each to the
+//   healed unit's hit point.
 
-import { num, talentBb, skillRec, batMod, up, holdProtect, PROTECT_TICK_HOLD } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, holdProtect, PROTECT_TICK_HOLD, emitRec, emitFrom, shotPath } from '../shared/tier1.js';
+import { hitMountOf } from '../../../../../shared/shotFlight.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
-import { hypot } from '../../../detmath.js';
 import { holdTakeOff, landAfter, LANDS } from '../shared/liftoff.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -33,8 +35,8 @@ const S1 = 'skchr_taraxa_1';
 const S2 = 'skchr_taraxa_2';
 /** Skill_1_Begin, Skill_1_End, Skill_2_Begin, Skill_2_End are all this long (data/assets.json `animations`; test/content/op_taraxa.test.js). */
 export const FLY_CLIP = 1;
-/** projectile_chr_taraxa_s2_1 / _2 `_speed`. */
-const SECOND_SPEED = 10, SPLASH_SPEED = 5;
+/** S2's second heal and splash heals (data `shot.emits`: taraxa_s2[second_heal] from her muzzle, taraxa_s2[splash] from the hit point of the unit her heal reached). */
+const SECOND_SHOT = 'projectile_chr_taraxa_s2_1', SPLASH_SHOT = 'projectile_chr_taraxa_s2_2';
 /** range x-4: the tile and the eight around it. */
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 const FLY_KEY = 'taraxa_fly_mode';
@@ -90,15 +92,25 @@ export default {
             if (!main || !airBlock(main)) return;
             const other = battle.injuredAlliesInKeys(unit.rangeKeys, unit).find((a) => a !== main);
             if (!other) return;
-            battle.fx('taraxaSecond', { x: unit.x, y: unit.y, id: unit.id, tgt: [other.id] });
-            battle.after(hypot(other.x - unit.x, other.y - unit.y) / SECOND_SPEED, () => healOf(battle, unit, other, secondScale), { owner: unit });
+            // her muzzle as S2's mode poses it at the strike → the unit's hit point, at the record's speed (`flight` the view's time)
+            const rec = emitRec(unit, SECOND_SHOT);
+            const { flight } = shotPath(unit, { ...emitFrom(unit, rec.points[0]), speed: rec.speed }, other);
+            battle.fx('taraxaSecond', { x: unit.x, y: unit.y, id: unit.id, tgt: [other.id], flight });
+            battle.after(flight, () => healOf(battle, unit, other, secondScale), { owner: unit });
           },
           onHit({ battle, unit, target }) {
             if (!target || !(splashN > 0) || !(splashScale > 0)) return;
             const keys = new Set(absoluteRangeKeys(X4, target.tileR, target.tileC, 'RIGHT', 0));
             const near = battle.injuredAlliesInKeys(keys, unit).filter((a) => a !== target).slice(0, splashN);
-            if (near.length) battle.fx('taraxaSplash', { x: target.x, y: target.y, id: unit.id, from: target.id, tgt: near.map((a) => a.id) });
-            for (const a of near) battle.after(hypot(a.x - target.x, a.y - target.y) / SPLASH_SPEED, () => healOf(battle, unit, a, splashScale, 'projectile_chr_taraxa_s2_2'), { owner: unit });
+            if (!near.length) return;
+            // the reached unit's hit point (`_hookStartPoint` BUFF_OWNER, HIT) → each one's, PARACURVE at the record's speed (the
+            // board distance; one event per shot: its `flight` the view's time)
+            const rec = emitRec(unit, SPLASH_SHOT), from = { from: hitMountOf(target.def?.hitAt, target.mode ?? null), speed: rec.speed };
+            for (const a of near) {
+              const { flight } = shotPath(target, from, a);
+              battle.fx('taraxaSplash', { x: target.x, y: target.y, id: unit.id, from: target.id, tgt: [a.id], flight });
+              battle.after(flight, () => healOf(battle, unit, a, splashScale, SPLASH_SHOT), { owner: unit });
+            }
           },
         },
       },

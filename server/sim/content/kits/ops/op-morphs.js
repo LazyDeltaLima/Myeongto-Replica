@@ -54,7 +54,7 @@
 //   (morphs_s_2[nightmare]); its wake 'aoe' names the enemy (`tgt`: [nightmare_listener]'s ON_NIGHTMARE_WAKE effect) and sounds
 //   morphs_nightmare_wake_aoe; the T2 rush is projectile_chr_morphs_ghost_dead from the 卡尔顿 (BORN as it leaves, HIT as it lands).
 
-import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, emitRec, shotPath } from '../shared/tier1.js';
 import { absoluteRangeKeys, aggroCmp } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS } from '../../../constants.js';
@@ -92,8 +92,8 @@ const WAKE_RADIUS = 1.0;
 const WAKE_KEY = 'morphs:wakeBurst', WAKE_BURST = 0.01;
 /** S3's splash radius around each target. */
 const S3_SPLASH_RADIUS = 1.5;
-/** The T2 rush's flight speed (tiles / s). */
-const RUSH_SPEED = 3;
+/** The T2 rush's projectile (data `shot.emits.morphs_t_2`: TRACE 3 tiles / s from the 卡尔顿's FOOT point). */
+const RUSH_SHOT = 'projectile_chr_morphs_ghost_dead';
 const STACK_KEY = 'morphs:stack';
 /** S1's damage: the moment of its `_hitEffects` (render/fx/kitofficial.js `hit`). */
 const S1_MOMENT = S1;
@@ -226,17 +226,23 @@ export default {
       }, { owner: unit });
     };
     /**
-     * T2: 卡尔顿 `s` at (x, y) rushes at a random enemy within range_radius — projectile_chr_morphs_ghost_dead, its flight and
-     * BORN sound as it leaves (`from` the 卡尔顿, which may have fallen), its HIT sound as it lands on a living target.
-     * @param {Battle} battle @param {Unit} unit @param {Unit} s @param {number} x @param {number} y
+     * T2: 卡尔顿 `s` rushes at a random enemy within range_radius — projectile_chr_morphs_ghost_dead (morphs_t_2's
+     * EmitProjectileUseAbilitySelector: `_hookStartPoint` BUFF_OWNER — the 卡尔顿 holding the buff —, `_mountPoint` FOOT, its
+     * Spine transform: the model's root) to the enemy's hit point at its record's speed; its flight and BORN sound as it
+     * leaves (`from` the 卡尔顿, which may have fallen; `mount` FOOT, `flight` the view's time), its HIT sound as it lands
+     * on a living target.
+     * @param {Battle} battle @param {Unit} unit @param {Unit} s
      */
-    const rush = (battle, unit, s, x, y) => {
+    const rush = (battle, unit, s) => {
       if (!up(unit) || !(rushScale > 0)) return;
+      const { x, y } = s;
       const foes = battle.foesInRadius(x, y, rushRadius, true).filter((e) => e.alive);
       if (!foes.length) return;
       const target = battle.rng.pick(foes);
-      battle.fx('kitHit', { x, y, src: unit.id, from: s.id, tgt: target.id, spd: RUSH_SPEED, k: 'morphs:rush' });
-      battle.addProjectile({ from: { x, y }, target, speed: RUSH_SPEED, visual: 'none', source: unit,
+      const rec = emitRec(unit, RUSH_SHOT);
+      const { speed, ends, flight } = shotPath(s, { speed: rec.speed }, target);   // (FOOT: no `from`, the root)
+      battle.fx('kitHit', { x, y, src: unit.id, from: s.id, tgt: target.id, mount: rec.points[0].mp, flight, k: 'morphs:rush' });
+      battle.addProjectile({ from: { x, y }, target, speed, ends, visual: 'none', source: unit,
         onHit: (/** @type {{ target: Unit | null }} */ ctx) => {
           if (ctx.target) battle.fx('kitHit', { x: ctx.target.x, y: ctx.target.y, id: ctx.target.id, src: unit.id, k: 'morphs:rushHit' });
           if (up(unit) && target.alive) dotOn(battle, unit, target);
@@ -252,7 +258,7 @@ export default {
     /** A 卡尔顿 knocked out once or losing its stack: the re-summon roll, the T2 rush, the S1 star. @param {Battle} battle @param {Unit} unit @param {Unit} s @param {boolean} byHer */
     const lost = (battle, unit, s, byHer) => {
       regen(battle, unit, [s.tileR, s.tileC], byHer);
-      rush(battle, unit, s, s.x, s.y);
+      rush(battle, unit, s);
       if (unit.skill?.id === S1) stateOf(unit).stars = Math.min(num(b1.max_stack_cnt, 5), stateOf(unit).stars + 1);
     };
 

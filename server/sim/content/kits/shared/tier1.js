@@ -397,6 +397,35 @@ export function shotPath(unit, shot, t) {
 }
 
 /**
+ * @typedef {{ mount: string, mp: number | null, from?: unknown, skillFrom?: unknown[] }} EmitPoint
+ * @typedef {{ key: string, speed: number, move?: string, loop?: string, start?: string, points: EmitPoint[] }} EmitRec
+ */
+/**
+ * The record of projectile `key` a buff of `unit` shoots (data `shot.emits`, by buff key — tools/build-data.mjs opShot from
+ * op_projectiles.py buff_emits: a buff template's EmitProjectileUseAbilitySelector). Looked up by the projectile, not the
+ * buff key: a buff key written in a kit is read as one the kit draws (tools/build-fx-plays.mjs kitNamedKeys). Throws on
+ * one the record lacks or that does not fly.
+ * @param {Unit} unit @param {string} key
+ * @returns {EmitRec}
+ */
+export function emitRec(unit, key) {
+  const all = /** @type {Record<string, EmitRec>} */ (unit.def?.shot?.emits ?? {});
+  const rec = Object.values(all).find((r) => r.key === key);
+  if (!(Number(rec?.speed) > 0) || !rec?.points?.length) throw new Error(`${unit.def?.charId ?? unit.id}: no flying ${key} projectile in its shot record (tools/build-data.mjs opShot emits)`);
+  return rec;
+}
+
+/**
+ * Where point `p` of an emit record leaves `unit` now: posed in the attack mode it is in (`skillFrom[i]` under skill i's mode,
+ * as ai.js modeShot picks a mode's shot), else in the Default mode's clip (`from`). A shot record for shotPath / shotEnds.
+ * @param {Unit} unit @param {EmitPoint} p
+ */
+export function emitFrom(unit, p) {
+  const i = unit.skill && unit.skill.active && !unit.skill.spec?.baseClip ? unit.def?.skill?.index : null;
+  return { from: (Number.isInteger(i) && p.skillFrom?.[/** @type {number} */ (i)]) || p.from };
+}
+
+/**
  * A skill's projectile thrown at `t` (a unit, followed until it reaches, or where it fell; or a point), which makes an area
  * where it lands: it flies `shot` (the operator's own record, data `shot.skills[i]` / `shot.throws[i]`: TRACE_TARGET_WITH_SPEED or PARACURVE)
  * from the muzzle, does nothing on the way (`_onlyCheckHitWhenReachTarget` / `_hitAfterReached`) and stops `dur` s after its

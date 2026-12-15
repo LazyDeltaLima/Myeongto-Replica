@@ -56,7 +56,7 @@
 //   below; docs/rules/fx.md). [ASSUMED·not yet checked: two 逻各斯 on one shot apply one scale; every enemy shot's movement is
 //   adjustable — docs/rules/sim.md 「moveScale」]
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom } from '../shared/tier1.js';
 import { isElite, elementDmg } from '../shared/tier6.js';
 import { hasHp } from '../../../damage.js';
 import { COLS, ROWS } from '../../../constants.js';
@@ -82,13 +82,6 @@ const T1_EMIT = 'projectile_chr_logos_t', S1_EMIT = 'projectile_chr_logos_s1_2';
 /** Enemy projectiles slowed by a running 延异视阈 (projectile → Map of the unit id holding it → its scale). */
 const SLOWED = new WeakMap();
 
-/** The record of projectile `key` a buff of `unit` shoots (data `shot.emits`, tools/build-data.mjs opShot). @param {Unit} unit @param {string} key */
-function emitRec(unit, key) {
-  const all = /** @type {Record<string, { key: string, speed: number, loop?: string, points: { mp: number | null, from: unknown, skillFrom: unknown[] }[] }>} */ (unit.def?.shot?.emits ?? {});
-  const rec = Object.values(all).find((r) => r.key === key);
-  if (!(Number(rec?.speed) > 0) || !rec?.points?.length) throw new Error(`${unit.def?.charId ?? unit.id}: no flying ${key} projectile in its shot record (tools/build-data.mjs opShot emits)`);
-  return rec;
-}
 /** Where `t` is hit, as shotEnds takes it (shared/tier1.js shotPath). @param {Unit} t */
 const aimOf = (t) => ({ x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null });
 
@@ -102,10 +95,8 @@ const aimOf = (t) => ({ x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, 
 function t1Path(battle, unit, t, faceTo) {
   const rec = emitRec(unit, T1_EMIT), pts = rec.points;
   const p = pts.length > 1 && rec.loop === 'RANDOM' ? pts[battle.rng.int(pts.length)] : pts[0];
-  const i = unit.skill && unit.skill.active && !unit.skill.spec?.baseClip ? unit.def?.skill?.index : null;   // (ai.js modeShot)
-  const at = (Number.isInteger(i) && p.skillFrom[/** @type {number} */ (i)]) || p.from;
   const f = faceTo ?? t;
-  const { from } = shotEnds(/** @type {Parameters<typeof shotEnds>[0]} */ ({ from: at }), unit, { x: f.x, y: f.y });
+  const { from } = shotEnds(emitFrom(unit, p), unit, { x: f.x, y: f.y });
   const { to } = shotEnds(null, unit, aimOf(t));
   const ends = { from, to };
   return { speed: rec.speed, ends, mount: p.mp, flight: hypot(t.x + to[0] - unit.x - from[0], t.y + to[1] - unit.y - from[1]) / rec.speed };

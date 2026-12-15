@@ -2585,6 +2585,14 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   S1의 후속 탄(`projectile_chr_logos_s1_2`, `logos_s_1[kill]`: `_hookStartPoint` → 처형된 적, HIT)은 그 적의 명중점에서 대상의 명중점으로 기록의 속도로
   [추정·엔진: 쓰러진 적의 모델 면은 대상 쪽으로 돈 것으로 잡음 — 적 명중점은 거의 다 가운데라 차이 없음]; 사건 'kitHit' 'logos:s1shot'의 `flight`로
   렌더도 같은 시간(2026-12-15; 전: 렌더 손 속도 3·두 유닛 뿌리 거리).
+  버프가 쏘는 탄 셋도 같은 기록(`shot.emits`, 키트는 `shared/tier1.js emitRec`·`emitFrom`, 2026-12-15; 전: 손 값으로 유닛 뿌리에서 뿌리로) — 추출은 능력이 든 버프
+  (`_buffs`·`_passiveBuffs`)와 대상에게 주는 버프(`_activeBuffs`·`_additiveActiveBuffs`)를 모두 읽는다(`op_projectiles.py BUFF_LISTS`; 전체 실행에서 이 셋만 새로 나옴).
+  모피어스(`char_4152_morphs`) 재능 2 돌진 `projectile_chr_morphs_ghost_dead`(`morphs_t_2`: `_hookStartPoint` → 버프 주인 = 쓰러지거나 겹침을 잃은 칼튼,
+  `_mountPoint` FOOT — `Unit.footPoint`, 그 Spine 트랜스폼이라 모델 뿌리, 공식 클라에서 확인)는 칼튼 뿌리에서 적의 명중점으로 TRACE 3칸/초, 사건 'kitHit'
+  'morphs:rush'의 `mount` 0·`flight`(렌더 `fxgame.js shotFrom`이 FOOT를 GROUND처럼 뿌리로). 타락사쿰(`char_4222_taraxa`) S2 둘째 치료 `projectile_chr_taraxa_s2_1`
+  (`taraxa_s2[second_heal]`, MUZZLE)은 그녀의 총구(S2 모드 공격 클립 타격 시각의 자세 `skillFrom[1]`)에서 그 유닛의 명중점으로 10칸/초, 퍼짐
+  `projectile_chr_taraxa_s2_2`(그녀 공격의 `_activeBuffs` `taraxa_s2[splash]`: `_hookStartPoint` → 주 치료가 닿은 유닛, HIT)는 그 유닛의 명중점에서 각 유닛의
+  명중점으로 PARACURVE 5칸/초(`_raiseHeight` 1) — 사건 'taraxaSecond'·'taraxaSplash'(탄마다 하나)의 `flight`로 렌더도 같은 시간.
   스테인리스(`char_4072_ironmn`)의 게 장치 '글룸핀서호 - 프로토타입'(`token_10027_ironmn_pile3`, 2026-12-15; 전: 손 값 10칸/초로 스킬 시작 때 유닛에서 유닛으로)는
   소환물 스킬 `sktok_ironmn_pile3` 능력 자체의 `_projectileKey`(`_mountPointType` MUZZLE, `_animKey` Attack, `_waitForAttackEvent` 1, `_faceToDefault` 1)로
   쏜다(공식 클라에서 확인) — `op_projectiles.py token_skills`가 자료의 소환물 스킬도 읽어 그 행에 `mp`·`face`(1이 아닐 때)·`wait`/`pre`(기다리지 않을 때)를
@@ -2622,7 +2630,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `_actions`의 EmitProjectile 노드는 없음)은 타격 때 바로 맞힌다(오퍼레이터의 엑시아 평타와 같은 약속; 전: 원거리면 'bolt'·'arrow'를 손 속도로 날림).
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
-- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」,
+- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_morphs.test.js` 「碰碰撞圆舞曲 …」·`op_taraxa.test.js` 「S2 扶风起 …」(버프가 쏘는 탄 — 추출이 모든 버프 목록을 읽음: 원인 제거), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」,
   `test/content/tokens_devices.test.js` 「流形 copying a ranged operator …」(소환물 평타·재능 탄 — 추출이 소환물 프리팹을 읽음: 원인 제거), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」·「the shooter keeps the side its turns left it on …」.
 - **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛의 모델이 서 있는 쪽의 점이다 — 좌우는 `ParseDirection(v, 0)` 또는 x가 ±0.2 넘으면 그 부호, 뒷모델은
   `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 옆이면 들고 있던 쪽 그대로, 0.2칸 안이면 안 돎(`FaceSwitcher`, `render/face-turn.js`가 그리는 규칙).

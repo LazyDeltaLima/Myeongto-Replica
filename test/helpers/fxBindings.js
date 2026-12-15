@@ -77,7 +77,7 @@ const KIT_O = [
   { skill: 'dminon:spread', cells: [[0, 0]] }, { skill: 'dminon:boundary', cells: [[0, 0]] },   // 테리토리야's tile hits
   { on: 1 },   // 메커니스트's 屏障 breaking while S2 runs
   { k: 'amiya3:s1' },   // 아미야 의료 형태 S1
-  { skill: 'morphs:wake' }, { k: 'morphs:rush', spd: 3 },   // 莫菲丝's 噩梦 waking, her 卡尔顿's rush
+  { skill: 'morphs:wake' }, { k: 'morphs:rush', mount: 0, flight: 0.5 },   // 莫菲丝's 噩梦 waking, her 卡尔顿's rush
 ];
 const KIT_C = [0, 1, 2].flatMap((skill) => [false, true].flatMap((back) => [false, true].map((foe) => ({ skill, back, foe }))));
 
