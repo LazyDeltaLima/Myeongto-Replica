@@ -28,7 +28,8 @@
 // one `attackAnim…duo.mount`) leave their point at the strike of each attack clip as an operator's do: written under its
 // prefab key as `"<clip>@<clip seconds>": { muzzle | sp<N>: { F: [x, y] } }` (enemyShotPoses) and read by build-data's
 // enemyShotFroms; so do its skills' shots (`skills[i].proj`) at the strike of their cast's clip (enemySkillShotPoses,
-// build-data enemySkillShotFroms). It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
+// build-data enemySkillShotFroms), and its talents' (`talentProj`) in the first frame of its attack clip (enemyTalentShotPoses,
+// build-data enemyTalentShotFroms). It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
 // build-data → this → build-data. Any shooter it cannot pose (no point record, no such bone or clip, no skeleton on disk)
 // stops it with the list.
 //
@@ -234,6 +235,25 @@ export function enemySkillShotPoses(skills, skillCast, where = '') {
   return out;
 }
 
+/**
+ * Every pose an enemy's flying talent shots need: [{ rec, point, clip, t, key, where }] — each `talentProj` shot (data/enemies.json,
+ * build-data enemyProjectiles: the point its buff template's emitting node names, enemy_projectiles.py talent_emits) that homes from
+ * a model point, posed in the first frame of its first attack mode's clip (the stance between swings, as enemyHitAt's). A talent
+ * fires on an event, not in a clip of its own: the client reads the bone where the last drawn frame left it [추정·엔진: the frame
+ * before the event — 假想敌：蚀裂's muzzle stands still in its Idle, Move and Attack clips; only its Die clip moves it]. One whose
+ * enemy has no attack clip is listed with no key (mount-poses / build-data stop on it). build-data enemyTalentShotFroms writes
+ * each one's `from`; the kits fly it through content/enemies/helpers.js shoot.
+ */
+export function enemyTalentShotPoses(talentProj, attackAnim, where = '') {
+  const out = [];
+  const clip = typeof attackAnim?.clip === 'string' ? attackAnim.clip : null;
+  for (const [name, s] of Object.entries(talentProj && typeof talentProj === 'object' ? talentProj : {})) {
+    if (!homesFromPoint(s)) continue;
+    out.push({ rec: s, point: mountKey(s.mount), clip, t: 0, key: clip ? poseKey(clip, 0) : null, where: `${where} talent ${name} (${s.mount})` });
+  }
+  return out;
+}
+
 function units() {
   const files = ['data/chess.json', 'data/backups.json'];
   const seasons = join(ROOT, 'data/seasons');
@@ -261,8 +281,9 @@ function enemies() {
     for (const [key, e] of Object.entries(JSON.parse(readFileSync(abs, 'utf8')))) {
       const spine = e?.spine ?? key;
       if (!out.has(spine)) out.set(spine, { anim: e?.attackAnim ?? null, proj: e?.proj ?? null, projModes: e?.projModes ?? null, where: `${rel} ${key}`, skills: [] });
-      // (its skill shots, of every record on that model)
-      out.get(spine).skills.push(...enemySkillShotPoses(e?.skills, e?.skillCast, `${rel} ${key}`));
+      // (its skill and talent shots, of every record on that model)
+      out.get(spine).skills.push(...enemySkillShotPoses(e?.skills, e?.skillCast, `${rel} ${key}`),
+        ...enemyTalentShotPoses(e?.talentProj, e?.attackAnim, `${rel} ${key}`));
     }
   }
   return out;

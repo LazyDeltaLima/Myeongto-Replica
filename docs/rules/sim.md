@@ -2582,6 +2582,14 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   — 엔진 탄의 `enemyShotEnds`와 같은 기록: 지금 모드의 `attackAnim`, 막혀 싸울 때 그 `combat`)을 `opts.from`으로 넘긴다. '폭탄새'의 폭탄은 렌더도 같은 스킬 기록
   (`fx/projectiles.js attack`의 'droneBomb' → `enemyKitShotOf`: 기록의 하나뿐인 스킬 탄, 그 `from`·`speed`)으로 총구 → 명중점 거리 / 속도로 그린다(전: 유닛 거리 / 5).
   '가상적: 고치'의 거미줄 탄은 Net 스킬 기록(`skills` Net `proj`)을 그대로 쏜다(전: 같은 값을 되풀이한 키트 손 상수).
+  적 재능 탄(2026-12-16; 전: 유닛 자리에서 유닛으로)도 총구 → 명중점이다: '가상적: 침식'(`enemy_9006_actoxi`)의 독 구름은 재능 버프 템플릿
+  `enemy_actoxi_deadrattle`의 ON_OWNER_KILLED_BY_MAIN_TARGET(`Buff.Event` 29) `IfElse` 두 갈래 모두 `EmitProjectile`(`_mountPoint` MUZZLE,
+  `_sourceType` BUFF_OWNER — 처치자 직업이 NONE·TRAP이면 대상이 자신, 아니면 처치자)로 쏜다(공식 클라에서 확인). `enemy_projectiles.py talent_emits`가
+  재능 능력 버프의 템플릿에서 그 노드의 점을 읽어(노드가 비면 블랙보드 `projectile`, 주인 점이 아닌 출발·두 점이면 멈춤) `talentProj[이름].mount`로 싣고,
+  `mount-poses.mjs enemyTalentShotPoses`가 그 점을 첫 공격 클립의 첫 프레임에 세워 `build-data.mjs enemyTalentShotFroms`가 `from`을 싣는다
+  [추정·엔진: 재능은 클립 없이 사건에 쏘므로 클라는 마지막으로 그린 프레임의 본 자리를 읽음 — 침식의 총구는 Idle·Move·Attack에서 움직이지 않고 Die에서만 움직임].
+  `dot.js`는 그 `from`을 `shoot`에, '가상적: 경파'(`enemy_9031_acrefd`)의 죽을 때 탄(`reflection.js kitMirrorWave`, 프리팹 능력 `_mountPointType` MUZZLE)은
+  쓰러진 자신에게서 쏘아 기록의 `from`을 탄다(전: 그 자리 점에서). 둘 다 자료를 되풀이한 손 대체 기록은 지움(자료 없는 빌드는 날지 않고 곧바로).
 - **키트가 직접 쏘는 투사체**(2026-12-14): 오퍼레이터 자신에게서 유닛으로 쏘는 키트의 투사체는 그 스킬 투사체 기록(`shot.skills[i]`)으로 `shared/tier1.js shotPath`를
   거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),
   스노우헌터 S2(`projectile_chr_snhunt_02`, 전: 손 값 16칸/초 → 10), 아르케토 S2의 첫 화살(`projectile_chr_archet_s2`, 전: 16 → 10; 튕김은 맞은 적 자리에서 16칸/초

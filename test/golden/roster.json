@@ -1088,10 +1088,10 @@
         "enemy_5601_entlec": [3,3,0,0,8768],
         "enemy_9006_actoxi": [30,30,0,9605,699840]
       },
-      "hooks": [1,144,5560,326,326,2120,2844,5717,112,122,147,144,5,19836,3560,49,110,0,1,216,4,1,59],
+      "hooks": [1,144,5560,326,326,2120,2844,5717,112,122,147,144,5,19836,3560,49,110,0,1,219,4,1,59],
       "events": {"atk":384,"bounty":6,"castHit":123,"deploy":31,"die":122,"dmg":2070,"engage":11,"face":140,"fx":604,"heal":1415,"layer":4,"skill":290,"spawn":131,"status":1026,"swing":405,"tplfx":120,"voidHit":79},
       "fx": {"anchor":5,"aoe":46,"burst":1,"candle":3,"dodge":59,"ember":2,"enemyShot":30,"enemySkill":2,"garrison":4,"healAoe":67,"kitHit":7,"overload":4,"phase":3,"revive":3,"roadTiles":1,"sp":81,"splash":5,"stacks":7,"substitute":2,"summon":3,"swap":2,"telegraph":1,"teleport":9,"zone":257},
-      "snaps": "d74899fd 3b077fe1 964b1fc4 c0f588a5 900f1eb0 320082fb a718a6e4 cad3a3e2 ae639491 1d11a0cf a42ea477 35d22ee8 f0d679b2 97517201 dad826e5 c625bbd7 c684d4af 1e81e8a9 242dc117"
+      "snaps": "d74899fd 3b077fe1 964b1fc4 c0f588a5 baf38f22 ac984161 089b0076 f7e497b4 16193ae7 29a634c5 3a420a2d 652b0796 8792bc40 e0f13583 1b8d3203 f645dcf5 9f93f93d 79e04b3f b2022789"
     },
     "roster-016": {
       "about": "pass 0 band 6: chess_char_5_19_b chess_char_6_03_a chess_char_6_06_a chess_char_5_17_b chess_char_5_20_b chess_char_5_21_b chess_char_5_22_b chess_char_5_23_b chess_char_6_01_a chess_char_6_02_a chess_char_6_04_a chess_char_6_05_a token_10017_skadi2_dedant",

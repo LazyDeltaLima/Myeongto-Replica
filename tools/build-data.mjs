@@ -40,7 +40,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, enemySkillShotPoses, fliesFromPoint, shotClipAt, shotPoses, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, enemySkillShotPoses, enemyTalentShotPoses, fliesFromPoint, shotClipAt, shotPoses, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { BORN_TIME, ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -4283,7 +4283,17 @@ function enemySkillShotFroms(ctx, spine, skills, skillCast) {
   poseFroms(ctx, spine, enemySkillShotPoses(skills, skillCast, spine));
 }
 
-/** Each pose of `poses` (enemyShotPoses' / enemySkillShotPoses' entries) → its record's `from` (enemyShotFroms). */
+/**
+ * Where an enemy's flying talent shots leave its model (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄): each `talentProj`
+ * shot that homes from a model point (the point its buff template's emitting node names) gets `from` { F } as enemyShotFroms — its
+ * point where the bone stands in the first frame of the enemy's attack clip (mount-poses.mjs enemyTalentShotPoses). 假想敌：蚀裂's
+ * poison cloud (content/enemies/dot.js), 假想敌：镜波's throw (reflection.js). Mutates the shots.
+ */
+function enemyTalentShotFroms(ctx, spine, shots, attackAnim) {
+  if (shots) poseFroms(ctx, spine, enemyTalentShotPoses(shots.talentProj, attackAnim, spine));
+}
+
+/** Each pose of `poses` (enemyShotPoses' / enemySkillShotPoses' / enemyTalentShotPoses' entries) → its record's `from` (enemyShotFroms). */
 function poseFroms(ctx, spine, poses) {
   const pts = ctx.enemyBindings?.[spine]?.points;
   if (!ctx.mountPoses || !pts) return;
@@ -4621,6 +4631,7 @@ function buildEnemies(ctx) {
     if (attackModes) { attackAnim.mode0 = enemyTiming(ctx, mv(data.prefabKey) || key, key).mode0; attackAnim.modes = attackModes; }
     const shots = enemyProjectiles(ctx, mv(data.prefabKey) || key, key);
     enemyShotFroms(ctx, mv(data.prefabKey) || key, attackAnim, shots);
+    enemyTalentShotFroms(ctx, mv(data.prefabKey) || key, shots, attackAnim);
     const stealth = enemyStealth(ctx, mv(data.prefabKey) || key, key);
     const skillCast = enemySkillCast(ctx, ctx.manifest, mv(data.prefabKey) || key, key);
     const skills = withSkillProjectiles(enemySkills(data.skills, `enemy ${key}`), shots);

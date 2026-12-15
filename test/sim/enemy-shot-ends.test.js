@@ -147,3 +147,33 @@ test('a kit that fires its normal attack\'s projectile itself leaves the muzzle 
       `${id}: its shot leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].p.ends)} (helpers.js shoot opts.from ← ai.js enemyAttackFrom; ${RULE})`);
   }
 });
+
+test('a talent\'s shot leaves the muzzle its buff template names (假想敌：蚀裂\'s 毒雾, 假想敌：镜波\'s throw)', () => {
+  // data/enemies.json `talentProj[name].from` (tools/build-data.mjs enemyTalentShotFroms: the template's EmitProjectile
+  // `_mountPoint`, tools/local-extract/enemy_projectiles.py talent_emits) — content/enemies/dot.js and reflection.js fly it
+  // from there through helpers.js shoot (until 2026-12-16 unit to unit)
+  const act3 = read('../../data/seasons/act3autochess/enemies.json');
+  for (const [id, season, talent, other] of [
+    ['enemy_9006_actoxi', null, '1', null],                         // 假想敌：蚀裂 → its killer
+    ['enemy_9031_acrefd', 'act3autochess', 'refracting', 'enemy_9006_actoxi'],   // 假想敌：镜波 → the nearby lowest-RES enemy
+  ]) {
+    const from = (season ? act3 : ENEMIES)[id].talentProj?.[talent]?.from;
+    assert.ok(from?.F, `${id}: its talent shot's from (tools/build-data.mjs enemyTalentShotFroms; ${RULE})`);
+    const h = makeBattle({
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, ...(season ? { season } : {}),
+      defs: { chess: { t_wall: WALL } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+      units: [{ chessId: 't_wall', row: 9, col: 8 }],
+    });
+    h.step();
+    const e = h.spawn(id, { pos: [9, 6], routeIndex: 0, mods: { speedMul: 0 } });
+    if (other) { const o = h.spawn(other, { pos: [9, 7], routeIndex: 0, mods: { speedMul: 0 } }); o.s.res = -100; }
+    const out = [];
+    const add = h.b.addProjectile.bind(h.b);
+    h.b.addProjectile = (p) => { if (p.source === e) out.push(p); return add(p); };
+    h.b.kill(e, h.b.allies()[0]);
+    h.step();
+    assert.equal(out.length, 1, `${id}: it threw its talent shot`);
+    assert.ok(out[0].ends && near(out[0].ends.from, rightOf(from)),
+      `${id}: its talent shot leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].ends)} (helpers.js shoot; ${RULE})`);
+  }
+});

@@ -67,7 +67,7 @@ function kitMirrorEye(ab) {
  * holds (ON_OWNER_KILLED, not SILENCED) its RandomBuff casts at once: the selector (AdvancedSelector, its own side, ground
  * and air, enemies only, itself left out, circle `refracting.range_radius` 1.2) takes one enemy — the lowest RES, the
  * table's 「周围法抗最低的敌人」 (its `_postFilter` 79 is a CN-only sort: [추정·CN: ties go to the nearest]) — and throws
- * projectile_enemy_acrefd (PARACURVE, 4 tiles/s) at it from where it fell; on the hit the target gains acrefd[magic-resistance]
+ * projectile_enemy_acrefd (PARACURVE, 4 tiles/s) at it from its muzzle where it fell; on the hit the target gains acrefd[magic-resistance]
  * RES +`refracting.acrefd[magic-resistance].magic_resistance` (10), INFINITY, one at a time (maxStackCnt 1: a second
  * 镜波's adds nothing). Nobody in reach, or the target gone before the hit: nothing.
  * @type {AbKit}
@@ -81,10 +81,10 @@ function kitMirrorWave(ab) {
       const t = b.enemiesInRadius(e.x, e.y, r).filter((o) => o !== e && o.alive && !o.hidden && !o.s.flags.untargetable)
         .sort((p, q) => p.s.res - q.s.res || hypot(p.x - e.x, p.y - e.y) - hypot(q.x - e.x, q.y - e.y) || p.id - q.id)[0];
       if (!t) return;
-      const proj = (e.def.raw.talentProj && e.def.raw.talentProj.refracting) || { key: 'projectile_enemy_acrefd', move: 'PARACURVE', speed: 4 };
-      shoot(b, { x: e.x, y: e.y }, t, proj, (u) => {
+      // (from its muzzle — the record's `from` — to the target's hit point since 2026-12-16; before, from its spot to the target's)
+      shoot(b, e, t, e.def.raw.talentProj?.refracting ?? null, (u) => {
         if (u && u.alive) b.addBuff(u, { key: 'ab:acrefdRes', persist: true, refresh: 'keep', visible: true, mods: { resFlat: res }, fxTag: 'buff:acrefd[magic-resistance]' });
-      }, { source: e });
+      });
     },
   }];
 }

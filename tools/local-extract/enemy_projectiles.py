@@ -4,7 +4,8 @@
 An enemy ability that shoots names its projectile prefab (`_projectileKey`, fired from the model point
 `_mountPointType`, Entity.MountPointType) on the ability MonoBehaviour of its prefab (battle/enm_pfb_*.ab:
 `<id>/Modes/<mode>/Body/Attack|Combat` for the normal attack, `Skills/<name>` or `Modes/<mode>/…/Skills/<name>` for a
-skill, `Talents/<name>` for a talent — a talent's buff may name it in its blackboard). The projectile prefab
+skill, `Talents/<name>` for a talent — a talent's buff may name it in its blackboard, and the emitting node of the buff's
+template the point it leaves: talent_emits). The projectile prefab
 (battle/prefabs/[uc]projectiles.ab) moves by one movement behaviour, recognised here by its serialized fields (the client's
 classes, namespace Torappu.Battle.Projectiles):
 
@@ -65,7 +66,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from char_modes import load_tree  # noqa: E402
+from char_modes import load_tree, buff_templates, TARGET_BUFF_KEYS  # noqa: E402
 from client_path import bundle_files, client_data, clients, earlier, enemy_keys  # noqa: E402
 from attack_timing import mode_paths, num  # noqa: E402
 
@@ -259,6 +260,52 @@ def shot(d):
     return {'key': d['_projectileKey'], 'mount': enum(MOUNTS, d.get('_mountPointType'))}
 
 
+# the buff lists of a talent ability whose templates talent_emits reads: those its owner holds and those it hands on
+TALENT_BUFFS = ('_buffs', '_passiveBuffs') + TARGET_BUFF_KEYS
+
+
+def emit_nodes(o):
+    """Every projectile-emitting node (one with `_projectileKey` and `_mountPoint`: Nodes.EmitProjectile and its kin) of a
+    buff template's actions, nested ones too (an IfElse's `_succeedNodes` / `_failNodes`)."""
+    if isinstance(o, dict):
+        if '_projectileKey' in o and '_mountPoint' in o:
+            yield o
+        for v in o.values():
+            yield from emit_nodes(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from emit_nodes(v)
+
+
+def talent_emits(d, templates, proj_keys, where):
+    """{projectile key: mount name} of the projectiles the buffs of talent ability `d` shoot through their templates
+    (config/buff_template_holder.ab): an emitting node's projectile is its `_projectileKey`, or the buff blackboard's
+    `projectile` when the node names none (both naming different ones stops the run), and it leaves the buff owner's
+    `_mountPoint` (`_sourceType` BUFF_OWNER — 假想敌：蚀裂's enemy_actoxi_deadrattle: MUZZLE). A node that starts elsewhere
+    (its target, a projectile, the root tile, a mount group, another source) or two mounts for one projectile stop the run."""
+    out = {}
+    for f in TALENT_BUFFS:
+        for b in d.get(f) or []:
+            if not isinstance(b, dict):
+                continue
+            bb = {x.get('key'): x.get('valueStr') for x in b.get('blackboard') or [] if isinstance(x, dict)}
+            for n in emit_nodes(templates.get(b.get('templateKey')) or {}):
+                own, named = n.get('_projectileKey') or '', bb.get('projectile') or ''
+                if own and named and own != named:
+                    raise SystemExit(f'{where} {b.get("templateKey")}: an emitting node names {own}, the blackboard {named} — read which one it shoots')
+                key = own or named
+                if key not in proj_keys:
+                    continue
+                if n.get('_sourceType') != 'BUFF_OWNER' or any(n.get(k) for k in ('_useTargetAsStartPoint', '_useSourceProjectileAsStartPoint',
+                                                                                    '_emitOnRootTile', '_useMountPointGroup')):
+                    raise SystemExit(f'{where} {b.get("templateKey")}: {key} leaves somewhere other than its owner\'s mount point — read where')
+                m = n.get('_mountPoint')
+                if m not in MOUNTS or out.get(key, m) != m:
+                    raise SystemExit(f'{where} {b.get("templateKey")}: {key} leaves {m!r} (and {out.get(key)!r}) — read which point')
+                out[key] = m
+    return out
+
+
 def strings(o):
     if isinstance(o, dict):
         for v in o.values():
@@ -384,7 +431,7 @@ def attack_motion(root, sub):
     return out
 
 
-def enemy_entry(root, sub, proj_keys):
+def enemy_entry(root, sub, proj_keys, templates=None):
     modes = mode_paths(sub) or []
     if not modes or not modes[0]:
         bodies = sorted({gp.rsplit('/Body/', 1)[0] for gp, _, _ in sub if '/Body/' in gp})
@@ -414,12 +461,15 @@ def enemy_entry(root, sub, proj_keys):
             if s not in lst:
                 lst.append(s)
         if t:
-            for v in strings({k: v for k, v in d.items() if k not in ('m_GameObject', 'm_Script', 'm_Name')}):
-                if v in proj_keys:
-                    lst = talents.setdefault(t.group(1), [])
-                    s = shot(d) if d.get('_projectileKey') == v else {'key': v}
-                    if s not in lst:
-                        lst.append(s)
+            # a projectile the ability names (its own `_projectileKey`, a buff's blackboard) or one its buffs' templates shoot:
+            # the ability's own leaves its `_mountPointType`, a template's its emitting node's `_mountPoint` (talent_emits)
+            emits = talent_emits(d, templates or {}, proj_keys, f'{root} {rel}')
+            named = [v for v in strings({k: v for k, v in d.items() if k not in ('m_GameObject', 'm_Script', 'm_Name')}) if v in proj_keys]
+            for v in named + [v for v in emits if v not in named]:
+                lst = talents.setdefault(t.group(1), [])
+                s = shot(d) if d.get('_projectileKey') == v else {'key': v, **({'mount': emits[v]} if v in emits else {})}
+                if s not in lst:
+                    lst.append(s)
     motion = attack_motion(root, sub)
     if motion:
         out['motion'] = motion
@@ -433,11 +483,12 @@ def enemy_entry(root, sub, proj_keys):
 def read_enemies(C, wanted, proj):
     """{prefab root: entry} of the `wanted` enemies in one client's enemy prefab bundles."""
     enemies = {}
+    templates = buff_templates(C)   # (the talents' buff templates: talent_emits)
     for f in bundles(C, 'battle/enm_pfb*.ab').values():
         tree, _ = load_tree(f, comp_index=True)   # `$comp`: the component order a SelectorTrigger finds its selector in
         for root in sorted({gp.split('/')[0] for gp, _, _ in tree} & wanted):
             sub = [(gp, d, pid) for gp, d, pid in tree if gp == root or gp.startswith(root + '/')]
-            enemies[root] = enemy_entry(root, sub, proj)   # {} = read, shoots nothing
+            enemies[root] = enemy_entry(root, sub, proj, templates)   # {} = read, shoots nothing
     return enemies
 
 

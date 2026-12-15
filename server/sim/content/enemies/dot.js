@@ -146,9 +146,11 @@ export const DOT_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Objec
       // (the zone names talent `1` for the render: its projectile's reach effect enemy_actoxi_idle is the cloud)
       const cloud = (/** @type {number} */ x, /** @type {number} */ y) => dmgZone(b, null, x, y, T(ab, '1.projectile_range') ?? 0.8, T(ab, '1.projectile_life_time') ?? 0, T(ab, '1.interval') ?? 1, atk * (T(ab, '1.damage_atk_scale') ?? 0), 'arts', 'poison', null, 0, { by: e, ability: '1' });
       // the cloud flies as its talent's official projectile (data/enemies.json talentProj['1'] — projectile_enemy_actoxi, a
-      // PARACURVE at 5 tiles/s; until 2026-10-10 8); since 2026-10-31 its fx 'enemyShot' draws the official flight;
-      // the stand-in for data without it names the same projectile
-      if (k) shoot(b, e, k, normShot(e.def?.raw?.talentProj?.['1']) ?? { key: 'projectile_enemy_actoxi', move: 'PARACURVE', speed: 5, delay: 0 }, (_t, h) => cloud(h ? h.x : k.x, h ? h.y : k.y), { hitDead: true, zone: true });
+      // PARACURVE at 5 tiles/s; until 2026-10-10 8); since 2026-10-31 its fx 'enemyShot' draws the official flight. It leaves
+      // its muzzle (the template enemy_actoxi_deadrattle's EmitProjectile `_mountPoint` MUZZLE, the record's `from`) for the
+      // killer's hit point (since 2026-12-16; before, unit to unit). Data without the record: no flight, the cloud at once
+      const shot = e.def?.raw?.talentProj?.['1'];
+      if (k) shoot(b, e, k, normShot(shot), (_t, h) => cloud(h ? h.x : k.x, h ? h.y : k.y), { hitDead: true, zone: true, from: shot?.from });
       else cloud(e.x, e.y);
     },
   }],

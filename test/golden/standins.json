@@ -535,7 +535,7 @@
       "hooks": [1,131,5888,679,679,1911,2024,108,118,118,34,31,0,26351,339,73,110,0,1,118,2,2,9],
       "events": {"atk":772,"bounty":4,"deploy":18,"die":118,"dmg":1584,"engage":9,"face":90,"fx":287,"heal":95,"layer":2,"skill":65,"spawn":125,"status":178,"swing":788,"tplfx":16,"voidHit":398},
       "fx": {"aoe":1,"burst":2,"dodge":13,"dp":50,"enemyShot":39,"garrison":2,"slash":94,"sp":10,"strike":10,"zone":66},
-      "snaps": "a3627d49 93e1f934 d61ee463 4529e6c8 dc945c26 b9bb7960 1c43e480 cc841339 948f2ca6 e9632c1b ff8c8c60 ee631113 f0378732 90273e41 35e5e92b 9e5778b9 8d9e9b14 aa0e4daf 97d25ace 7f8ca628"
+      "snaps": "a3627d49 93e1f934 d61ee463 4529e6c8 dc945c26 b9bb7960 1c43e480 cc841339 948f2ca6 e9632c1b ff8c8c60 ee631113 f0378732 90273e41 35e5e92b 0ae1d819 41c9e03c 0cc53cac a78bd2bc 59c4bd99"
     },
     "standin-10": {
       "about": "elite band 7 as stand-ins: chess_char_6_17_b→char_608_acpion chess_char_6_13_b→char_615_acspec chess_char_6_19_b→char_615_acspec chess_char_6_12_b→char_612_accast chess_char_6_15_b→char_614_acsupo chess_char_6_18_b→char_612_accast chess_char_6_20_b→char_613_acmedc",
