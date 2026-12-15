@@ -35,7 +35,9 @@
 //   notes fixed 温蒂's and 鸿雪's summons misfiring their effects, which is read as that recast and withdrawn (maintainer
 //   decision 2026-12-02) [ASSUMED·CN: the tables show no trace of the fix (still no skillTriggerDataList row) — what the
 //   fixed CN client casts is not settled; once per deployment, as before] — and it also fires with every S3 of hers
-//   while it stands on one of the 4 tiles around her. It fires with her ATK at its cast but as its own damage (the official
+//   while it stands within `dist` (1) tiles of her, Manhattan, as she starts it (her S3's TriggerTokenSkillWithinManhattanDistance →
+//   Character.RemoteTrigSkill: the cannon casts its own skill). Its shot leaves at its Skill clip's OnAttack frame (0.333 s,
+//   `_waitForAttackEvent`) at the nearest enemy of its 4-1 taken as the cast starts. It fires with her ATK at its cast but as its own damage (the official
 //   cannon skill: SetAtkScaleAsHostBased turns its atk_scale into atk_scale × her ATK ÷ its own ATK, so the hit, its 移动创伤
 //   and their kills are the cannon's, as 白铁's 铁钳号 and W's mines) and with its own force (+1 by 蓄水炮强化).
 // - T2 蓄水炮强化 (the cannon's talent, x-5): while the cannon stands on one of the 4 tiles around her she gains `sp` SP every
@@ -52,22 +54,24 @@
 // - S3 液氮大炮 (MANUAL, data DEFAULT on its 4-1 box): at once, the enemy of the 4-1 with the shortest remaining path and
 //   every enemy within 1.2 of it (air units too) take atk_scale × ATK arts, the 移动创伤 (`value` × `dist` per tile moved,
 //   true damage, `duration` s) and a push of `force` along her facing; the cannon fires too (above). The shot flies
-//   (`projectile_weedy_s3`: speed 8, `_alwaysHitTraceTargetInTheEnd`, the splash on arrival): the target is taken as the cast
+//   (`projectile_weedy_s3`, `_alwaysHitTraceTargetInTheEnd`, the splash on arrival — her S3's and the cannon skill's shot
+//   records: data `shot.skills[2]` / `skillShots`, the muzzle → the target's hit point at `_speed` 8, shared/tier1.js
+//   shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」): the target is taken as the cast
 //   starts, the damage, the 移动创伤 and the pushes come where it is when the shot lands. Pushes go along the shooter's facing
 //   (the official `knockback[dir]`: `_useSourceDirection` — a target within 45° of it and over 0.25 tile away, else away
 //   from the shooter at force level −2, Battle.push).
 
-import { num, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, giveSp, shotPath } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hypot } from '../../../detmath.js';
 import { linkShot } from '../../../linkcast.js';
-import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+/** @import { ShotHit } from '../../../ai.js' */
 
 const S1 = 'skchr_weedy_1';
 const S2 = 'skchr_weedy_2';
@@ -86,8 +90,6 @@ const RUPTURE_MAX_STEP = 4;
 /** 工程蓄水炮's life when the token carries no `duration` talent (E2: 20 s). */
 const LIFE_FALLBACK = 20;
 const TAG_NITRO = 'weedy:nitro';
-/** `projectile_weedy_s3` `_speed` (温蒂's and the cannon's 液氮炮). */
-const NITRO_SPEED = 8;
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -159,11 +161,16 @@ export function nitroTarget(battle, { shooter, grid, pick }) {
   return target;
 }
 
-/** @param {Battle} battle @param {{ shooter: Unit, src: Unit, atk: number, sbb: Bb, grid?: Grid | null, force: number, pick?: 'path' | 'nearest', target?: Unit | null }} opts */
-export function liquidNitrogen(battle, { shooter, src, atk, sbb, grid, force, pick, target = nitroTarget(battle, { shooter, grid, pick }) }) {
+/**
+ * @param {Battle} battle
+ * @param {{ shooter: Unit, src: Unit, atk: number, sbb: Bb, shot: Parameters<typeof shotPath>[1], grid?: Grid | null, force: number, pick?: 'path' | 'nearest', target?: Unit | null }} opts
+ *   `shot`: the projectile's record
+ */
+export function liquidNitrogen(battle, { shooter, src, atk, sbb, shot, grid, force, pick, target = nitroTarget(battle, { shooter, grid, pick }) }) {
   if (!target) return false;
   const amount = atk * num(sbb.atk_scale, 1);
-  const rup = { duration: num(sbb.duration), perTile: num(sbb.value) * num(sbb.dist, 1), interval: num(sbb.interval, 0.066) };
+  // 移动创伤 `value` per tile (PRTS "1200伤害/格"; `dist` is the reach of the cannon trigger, not a factor)
+  const rup = { duration: num(sbb.duration), perTile: num(sbb.value), interval: num(sbb.interval, 0.066) };
   const dir = along(shooter);
   const from = { x: shooter.x, y: shooter.y, fwd: shooter.fwd };   // the push is the shooter's as it fired (knockback[dir])
   /** @param {number} x @param {number} y @param {Unit | null} [only] the one it hits (a cut one: its target) */
@@ -179,26 +186,16 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, grid, force, pi
       battle.push(e, force, { from: shooter.alive ? shooter : from, dir, shot: true });
     }
   };
-  // the shot homes on its target at NITRO_SPEED and lands where the target is (or was, if it fell: `_alwaysHitTraceTargetInTheEnd`),
-  // also after its shooter left — all but 温蒂's own, which her cast waits for (linkcast.js: cut before, it hits its target alone
-  // at once); flown here rather than as a Battle projectile, whose landing would mark the damage as a
-  // projectile's for the view
-  const seq = target.deploySeq;
-  const shot = { x: shooter.x, y: shooter.y, tx: target.x, ty: target.y };
-  const flying = { done: false, stop() {
-    flying.done = true;
-    if (target.alive && !target.hidden && target.deploySeq === seq) land(target.x, target.y, target);
-  } };
-  if (shooter.kind !== 'token') linkShot(shooter, flying);
-  battle.every(TICK, (b, sched) => {
-    if (flying.done) { sched.cancel(); return; }
-    if (target.alive && !target.hidden && target.deploySeq === seq) { shot.tx = target.x; shot.ty = target.y; }
-    const dx = shot.tx - shot.x, dy = shot.ty - shot.y, d = hypot(dx, dy), step = NITRO_SPEED * TICK;
-    if (d > step + 1e-9) { shot.x += (dx / d) * step; shot.y += (dy / d) * step; return; }
-    sched.cancel();
-    flying.done = true;
-    land(shot.tx, shot.ty);
-  });
+  // projectile_weedy_s3 by its record (`shot`: her S3's shot.skills[2], the cannon's skillShots.sktok_weedy_token) from the
+  // shooter's muzzle to the target's hit point at its `_speed` (shared/tier1.js shotPath; docs/rules/sim.md 「투사체의 출발·도착
+  // 점」), landing where the target is (or was, if it fell: `_alwaysHitTraceTargetInTheEnd`), also after its shooter left — all
+  // but 温蒂's own, which her cast waits for (linkcast.js: cut before, it hits its target alone at once). A flying shot's
+  // damage is 远程途径 (damage.js isProjectile), as the official projectile's.
+  const { speed, ends } = shotPath(shooter, shot, target);
+  const p = battle.addProjectile({ from: shooter, target, speed, ends, visual: 'none', source: shooter, hitDead: true,
+    onHit: (/** @type {ShotHit} */ c) => land(c.x, c.y),
+    onCut: (/** @type {ShotHit} */ c) => { if (c.target) land(c.target.x, c.target.y, c.target); } });
+  if (shooter.kind !== 'token') linkShot(shooter, p);
   return true;
 }
 
@@ -215,12 +212,22 @@ function cannonKit(t, owner) {
   const atkUp = num(tokTalent(def, 'atk', 'base_force_level')?.bb?.atk);      // PUS-X stage 2+: 温蒂 ATK +atk beside it
   const sk = def.skill ?? null;
   const sbb = sk?.bb ?? {};
+  const shot = def.skillShots?.[sk?.id ?? ''] ?? null;   // projectile_weedy_s3 from its muzzle (tools/build-data.mjs tokenSkillShots)
   const AHEAD = [[0, 1], [0, 2], [0, 3]];
   return {
     skill: sk ? {
       kind: 'instant',
+      // its own cast or one 温蒂's S3 calls (Character.RemoteTrigSkill): the nearest enemy of its 4-1 taken as it starts
+      // (`_selectTargetTiming` 0), 温蒂's ATK then (SetAtkScaleAsHostBased.OnCastStart), the shot at its Skill clip's OnAttack
+      // frame (`_waitForAttackEvent`; none when it left or the enemy is gone by then)
       onStart({ battle, unit }) {
-        liquidNitrogen(battle, { shooter: unit, src: unit, atk: owner.s.atk, sbb, grid: sk.rangeGrid ?? GRID_4_1, force: num(sbb.force) + forceUp, pick: 'nearest' });
+        const target = nitroTarget(battle, { shooter: unit, grid: sk.rangeGrid ?? GRID_4_1, pick: 'nearest' });
+        if (!target) return;
+        const atk = owner.s.atk;
+        battle.after(Number(shot?.at) || 0, () => {
+          if (!up(unit) || !target.alive) return;
+          liquidNitrogen(battle, { target, shooter: unit, src: unit, atk, sbb, shot, force: num(sbb.force) + forceUp });
+        }, { owner: unit });
       },
     } : null,
     trait: {
@@ -318,17 +325,19 @@ export default {
         },
         [S3]: {
           kind: 'instant',
-          onStart({ battle, unit, skill }) { skill.castPick = nitroTarget(battle, { shooter: unit, grid: s3?.rangeGrid ?? GRID_4_1 }); },   // (`_selectTargetTiming` 0)
-          onStrike({ battle, unit, skill }) {
-            if (skill.castPick?.alive) liquidNitrogen(battle, { target: skill.castPick, shooter: unit, src: unit, atk: unit.s.atk, sbb: b3, grid: s3?.rangeGrid ?? GRID_4_1, force: num(b3.force) + bonus(unit, unit.blocking.length), pick: 'path' });
-            // "如果蓄水炮在周围4格内的话也会同样进行发射" (its own skill numbers, force and damage, her ATK)
+          onStart({ battle, unit, skill }) {
+            skill.castPick = nitroTarget(battle, { shooter: unit, grid: s3?.rangeGrid ?? GRID_4_1 });   // (`_selectTargetTiming` 0)
+            // "如果蓄水炮在周围4格内的话也会同样进行发射": her S3's buff weedy_s_3[call_token_skill] (ON_BUFF_START,
+            // TriggerTokenSkillWithinManhattanDistance) has each cannon of hers within `dist` tiles (Manhattan) cast its own
+            // skill (Character.RemoteTrigSkill → BasicSkill.IsTriggerable — not the automatic operations' once-per-deployment)
+            const reach = num(b3.dist, 1);
             for (const c of cannonsOf(battle, unit)) {
-              if (!beside(c, unit)) continue;
-              const cs = c.def.skill ?? null;
-              const cbb = cs?.bb ?? b3;
-              const up1 = num(tokTalent(c.def, 'base_force_level')?.bb?.base_force_level);
-              liquidNitrogen(battle, { shooter: c, src: c, atk: unit.s.atk, sbb: cbb, grid: cs?.rangeGrid ?? GRID_4_1, force: num(cbb.force) + up1, pick: 'nearest' });
+              if (Math.abs(c.tileR - unit.tileR) + Math.abs(c.tileC - unit.tileC) > reach || !c.canAct || !c.skill || c.skill.pending) continue;
+              c.skill.activate('weedy', { free: true });
             }
+          },
+          onStrike({ battle, unit, skill }) {
+            if (skill.castPick?.alive) liquidNitrogen(battle, { target: skill.castPick, shooter: unit, src: unit, atk: unit.s.atk, sbb: b3, shot: unit.def?.shot?.skills?.[2], force: num(b3.force) + bonus(unit, unit.blocking.length) });
           },
         },
       },

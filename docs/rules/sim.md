@@ -2592,8 +2592,15 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   소환물 기본 모델(`tokenSpine`)의 Attack OnAttack 프레임 0.067초, 점은 `mount-poses.mjs tokenShotPoses`가 그 모델에서 세운 총구. 키트는 스킬 시작에
   대상을 잡고(2.5 % 流失도 그때) 그 시각에 `shotPath`로 총구 → 적의 명중점을 기록의 속도로 쏘며(그때 장치가 없거나 대상이 쓰러졌으면 안 쏨), 총구는
   `face` 2라 대상 쪽으로 돌지 않은 배치 방향의 모델 점이다(`shotFlight.js shotEnds`). 사건 'kitHit' 'ironmn:crab'의 `mount`·`flight`로 렌더
-  (`fxgame.js planShots` — 다른 유닛에서 나가는 비행도 사건에 `flight`가 있으면 그 시간)도 같은 점·시간. 다른 소환물의 스킬 탄(위디의 '공학용 저수포' 등)은 아직
-  추출 행이 없다.
+  (`fxgame.js planShots` — 다른 유닛에서 나가는 비행도 사건에 `flight`가 있으면 그 시간)도 같은 점·시간.
+  위디(`char_400_weedy`)의 S3 액체 질소 탄과 그녀의 '공학용 저수포'(`token_10009_weedy_cannon`, 스킬 `sktok_weedy_token`)의 같은 탄(`projectile_weedy_s3`,
+  2026-12-15; 전: 손 값 8칸/초로 키트의 제 고리가 유닛에서 유닛으로, 저수포는 스킬 시작 때 바로)도 같은 길이다 — 그녀 S3는 `shot.skills[2]`(Skill_3 0.333초의
+  총구), 저수포는 소환물 기록 `skillShots.sktok_weedy_token`(능력 `_animKey` Skill, `_waitForAttackEvent` 1, `_faceToTarget` 1 — Skill 클립 OnAttack 0.333초의
+  총구, 대상 쪽으로 돎)으로 `shotPath`를 거쳐 엔진 투사체(`addProjectile`+`ends`)로 난다(그래서 피해가 원거리 途径). 저수포는 시전 시작에 4-1의 가장 가까운
+  적을 잡고(`_selectTargetTiming` 0) 그 시각에 쏜다(그때 저수포가 없거나 대상이 쓰러졌으면 안 쏨). 위디 S3가 저수포를 부르는 것은 그녀 S3 시작의 버프
+  `weedy_s_3[call_token_skill]`(ON_BUFF_START `TriggerTokenSkillWithinManhattanDistance`: 블랙보드 `dist` 맨해튼 거리 안의 그녀 소환물마다
+  `Character.RemoteTrigSkill`)이라 저수포가 제 스킬을 시전한다(공식 클라에서 확인; 전: 그녀의 타격 때 저수포 자리에서 바로 쏨). 남은 소환물 스킬 탄(위셔델·
+  '타자기'·유동체)은 아직 추출 행이 없다.
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.

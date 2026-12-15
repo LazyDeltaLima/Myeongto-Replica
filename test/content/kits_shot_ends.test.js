@@ -2,7 +2,7 @@
 // point, as her attack's shot does (docs/rules/sim.md 「투사체의 출발·도착 점」 비행): a `battle.addProjectile` that leaves
 // the unit itself (`from: unit`) at a unit carries the `ends` of its shot record (shared/tier1.js shotPath →
 // shared/shotFlight.js shotEnds), not a hand speed from the unit's spot — a summon's skill shot (白铁's 铁钳号·原型机) by its
-// `skillShots` record the same way. The exceptions say why.
+// `skillShots` record the same way (温蒂's 工程蓄水炮 too, its `from: shooter`). The exceptions say why.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,14 +21,14 @@ test('kit projectiles from the operator carry the muzzle → hit point ends (sho
       // the call's options up to its first callback: where it leaves, what it flies at, at what speed
       const head = s.slice(i, s.indexOf('on', s.indexOf('{', i) + 1) > 0 ? Math.min(s.length, i + 400) : i + 400);
       const opts = head.slice(0, head.search(/\bon[A-Z]\w*\s*[:(]/) > 0 ? head.search(/\bon[A-Z]\w*\s*[:(]/) : head.length);
-      if (!/\bfrom: unit\b/.test(opts) || !/\btarget\b/.test(opts) || !/\bspeed\b/.test(opts)) continue;
+      if (!/\bfrom: (?:unit|shooter)\b/.test(opts) || !/\btarget\b/.test(opts) || !/\bspeed\b/.test(opts)) continue;
       seen.push(f);
       if (!/\bends\b/.test(opts) && !NO_RECORD[f]) missing.push(`${f}: ${opts.split('\n')[0].trim()}`);
     }
   }
   assert.deepEqual(missing, [], 'a kit projectile from the operator without `ends` — fly it through shared/tier1.js shotPath with its '
     + 'shot record (docs/rules/sim.md 「투사체의 출발·도착 점」), or list why it has none');
-  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', 'op-logos.js', 'op-ironmn.js', ...Object.keys(NO_RECORD)]) {
+  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', 'op-logos.js', 'op-ironmn.js', 'op-weedy.js', ...Object.keys(NO_RECORD)]) {
     assert.ok(seen.includes(f), `${f}: its projectile from the operator was found (the sweep ran)`);
   }
 });

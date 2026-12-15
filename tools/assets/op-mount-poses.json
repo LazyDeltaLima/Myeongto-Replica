@@ -212,5 +212,6 @@
  "enemy_9034_acblk": {"Attack@0.4":{"muzzle":{"F":[244.43,116.92]}}},
  "enemy_9035_acspider": {},
  "enemy_9035_acspider_2": {},
+ "token_10009_weedy_cannon": {"Skill@0.333":{"muzzle":{"F":[151.58,195.66],"B":[151.58,195.66]}}},
  "token_10027_ironmn_pile3": {"Attack@0.067":{"muzzle":{"F":[149,169.41],"B":[149,169.41]}}}
 }
