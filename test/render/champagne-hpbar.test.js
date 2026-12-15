@@ -1,10 +1,13 @@
 // test/render/champagne-hpbar.test.js — 琳琅诗怀雅's 香槟炸弹 (token_10031_swire2_gdtrap) never shows an HP bar: PRTS 香槟炸弹
-// 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (the owner's report of 2026-10-08, 「香槟会掉血，会被治疗」). Allies
-// otherwise always draw one (render/units.js _updateHud). Only the bar changes; its HP and healing stay as they are.
+// 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (the owner's report of 2026-10-08, 「香槟会掉血，会被治疗」) — its prefab's
+// `_alwaysHideHp`, the record's `hideHp` (tools/build-data.mjs tokenBars), read here from the committed data the way the field
+// view reads it (lookupDef). Allies otherwise always draw one (render/units.js _updateHud). Only the bar changes; its HP
+// and healing stay as they are.
 // Run: node --test test/render/champagne-hpbar.test.js
 
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 
@@ -16,7 +19,9 @@ before(async () => {
 after(() => fake.restore());
 
 const cam = () => presetCamera('normal', { width: 1280, height: 720 });
-const view = (defId, id) => new UnitView(fakeViewCtx(fake.P, { cam }), { id, side: 'ally', kind: 'summon', defId, tier: 1, x: 11, y: 10, maxHp: 1000, hp: 1000 }, {});
+const TOKENS = JSON.parse(readFileSync(new URL('../../data/tokens.json', import.meta.url), 'utf8'));
+const lookupDef = (info) => TOKENS[info.defId] ?? null;
+const view = (defId, id) => new UnitView(fakeViewCtx(fake.P, { cam, lookupDef }), { id, side: 'ally', kind: 'token', defId, tier: 1, x: 11, y: 10, maxHp: 1000, hp: 1000 }, {});
 const frames = (v) => { for (let i = 0; i < 2; i++) v.update(1 / 60, cam(), i / 60); };
 // allies draw the official bars (render/hud-bars.js AllyBars, docs/rules/ui.md 「전투 화면 UI」); the plain bars stay hidden
 const bar = (v) => [v.lpBars.root.visible, v.hpBg.visible || v.hpFill.visible || v.hpGhost.visible];

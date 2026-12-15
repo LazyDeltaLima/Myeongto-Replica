@@ -501,7 +501,7 @@
 
 **소환물·표시**
 - 토큰 모델은 미러에 없을 수 있다 → `tools/local-extract/extract.py TOKEN_SPINES`에 추가해 클라이언트에서 뽑고 `fetch-assets --local-spines`로 매니페스트에 싣는다.
-- HP 바 없는 함정형 소환물은 `shared/trap-tokens.js`(`noHpBar`)에 등록한다. 방향 없이 놓는 소환물은 손으로 적지 않는다 — 프리팹 값이 데이터 `noDir`로 온다(`tools/local-extract/build_direction.py --id <token>`, `docs/rules/ui.md` 「방향 없이 놓는 유닛」).
+- HP·SP 바는 손으로 적지 않는다 — 프리팹 `_alwaysHideHp`·`_alwaysHideSp`가 데이터 `hideHp`·`hideSp`로 온다(`tools/local-extract/attack_timing.py --id <token>`, `docs/rules/render.md` 「규정 새 적 모델」); 프리팹이 숨기지 않는데 우리가 숨기는 것만 `shared/trap-tokens.js`(`noHpBar`). 방향 없이 놓는 소환물은 손으로 적지 않는다 — 프리팹 값이 데이터 `noDir`로 온다(`tools/local-extract/build_direction.py --id <token>`, `docs/rules/ui.md` 「방향 없이 놓는 유닛」).
 - 공식 이펙트: 오퍼레이터 번들은 `fx_extract.py --bundle <key>`, 소환물 이펙트는 공용 팩에서 `--pack pkgrps/btl_pfb_fx_token_N.ab --match`.
   게임 이벤트 연결은 `fxgame.js`(왕 `stoneFx` 참고).
 
@@ -1476,7 +1476,7 @@
 - 근거(CN 클라 데이터, 2026-10-11 설치본 — 이 클래스들은 EN 클라에 없어 데이터 필드만 읽음):
   - 표식 프리팹(`pkgrps/btl_pfb_tokens_5.ab` `token_10071_aglna2_agairp`): 그림이 `EmptyAnimator`(Spine 없음), 그림자 없음, `_alwaysHideHp`·`_alwaysHideSp` 1.
     보이는 것은 이펙트 `token_aglna2_agairp_01`(오렌지 스프라이트 + 바닥 메시, 이미 추출·연결됨)뿐 → **뽑을 모델이 없다**. 대신 마름모·그림자·HP 바·방향 표시를
-    그리지 않는다(마름모: 데이터 `noModel` — 2026-12-15부터 손 표가 아니라 추출 `attack_timing.py no_model`; 그림자: `places.json` `shadow` null; HP 바: `shared/trap-tokens.js NO_HP_TOKENS`).
+    그리지 않는다(마름모: 데이터 `noModel` — 2026-12-15부터 손 표가 아니라 추출 `attack_timing.py no_model`; 그림자: `places.json` `shadow` null; HP·SP 바: 데이터 `hideHp`·`hideSp` — 2026-12-16부터 손 표가 아니라 추출 `attack_timing.py hidden_bars`).
   - 이동(`[uc]skills.ab skchr_aglna2_3`의 재생성 컴포넌트 `_projectileKey projectile_chr_aglna2_s3_fly`, `_tileSelectorAbilityName TileSelectAbility`,
     `_placeholderTokenKey`, `_respawnTargetRow/ColBBKey`): 그녀가 투사체에 실려 날아가고(투사체의 follower 컴포넌트 `_faceToMoveDirection` 1), 도착한 칸에서
     재생성된다. 투사체 컨트롤러가 `_selectorRefreshInterval` 0.1초마다 목표 칸을 다시 고른다(움직이는 공중 적을 따라감). 이동 3종: StrightForward·TurnTarget

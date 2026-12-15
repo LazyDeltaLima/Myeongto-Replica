@@ -1966,6 +1966,56 @@ async function loadOtherShopStates() {
 }
 
 /**
+ * The modes whose own bar setting (local-attack-timing.json `modeHide`) no view of ours draws, with why; any other mode
+ * setting stops the build — say how the view shows that mode's bars first.
+ */
+const MODE_BARS_NOT_DRAWN = Object.freeze({
+  // the 路标形态 marker is a 重构体 switched to S3 (prosts_s_3[mode]): the sim makes no unit of it — the tile is held for
+  // Mon3tr (server/sim/content/kits/ops/op-monstr.js), the view draws the marker as an effect
+  token_10050_monstr_prosts: Object.freeze(['S3']),
+});
+
+/**
+ * The bars a summon's prefab never shows (tools/assets/local-attack-timing.json `tokens`, attack_timing.py hidden_bars: its
+ * root Token's `_alwaysHideHp` / `_alwaysHideSp`) → `hideHp` / `hideSp` true (render/units.js draws no HP / SP bar). A mode
+ * of its own setting stops the build unless MODE_BARS_NOT_DRAWN lists it; {} without the table or the summon's row.
+ * docs/rules/render.md 「규정 새 적 모델」 모델 없는 유닛.
+ */
+function tokenBars(ctx, tokenId) {
+  const row = ctx.attackTiming?.tokens?.[tokenId];
+  if (!row) return {};
+  for (const mode of Object.keys(row.modeHide || {})) {
+    if (!MODE_BARS_NOT_DRAWN[tokenId]?.includes(mode)) {
+      throw new Error(`tokenBars: ${tokenId}: its prefab mode ${mode} sets its own bars (${JSON.stringify(row.modeHide[mode])}, `
+        + 'tools/assets/local-attack-timing.json `modeHide`) — show them by mode in render/units.js or list it in MODE_BARS_NOT_DRAWN');
+    }
+  }
+  return { ...(row.hideHp ? { hideHp: true } : null), ...(row.hideSp ? { hideSp: true } : null) };
+}
+
+/**
+ * A summon's drawn size (render/units.js modelK) as an enemy's (enemyModelSize): its prefab's skeleton frame scale / the
+ * standard 0.27 → `modelScale` (4 decimals; absent when 1). The frame is its hit point's (tools/assets/local-char-points.json
+ * `hit` `sc`, absent = 0.27: the HitPoint sits beside the skeleton renderers under the face switcher, or on the one-sided
+ * animator itself — 2026-12-16, all 43 summon prefabs: the same as model_place.py's skeleton node `scale`): 医疗探机 ·
+ * 诅咒娃娃 · `token_10008_cqbw_box` 0.4, 香槟炸弹 · the three eagles · `token_10029_slent2_protrb` 0.25. Stops on a frame that
+ * is not uniform or differs between the faces; {} without the table (opHitAt stops on a summon it lacks).
+ * docs/rules/render.md 「유닛 모델 크기」.
+ */
+function tokenModelSize(ctx, tokenId) {
+  const h = ctx.charPoints?.[tokenId]?.hit;
+  if (!h) return {};
+  const scs = [h.F, h.B].filter(Boolean).map((p) => p.sc ?? [MODEL_SCALE_STANDARD, MODEL_SCALE_STANDARD]);
+  const [sx, sy] = scs[0] ?? [MODEL_SCALE_STANDARD, MODEL_SCALE_STANDARD];
+  if (!(sx > 0) || sx !== sy || scs.some((s) => s[0] !== sx || s[1] !== sy)) {
+    throw new Error(`tokenModelSize: ${tokenId}: its hit point's frame scale ${JSON.stringify(scs)} (tools/assets/local-char-points.json) `
+      + 'is not one uniform size — say how render/units.js draws it (docs/rules/render.md 「유닛 모델 크기」)');
+  }
+  const modelScale = Math.round((sx / MODEL_SCALE_STANDARD) * 1e4) / 1e4;
+  return modelScale !== 1 ? { modelScale } : {};
+}
+
+/**
  * A summon's shop-state display (summonRecord `displayType`): the season's own entry; for a summon its table does not
  * list (a 自选 pick's summon newer than the table — 莫菲丝's 卡尔顿 is HIDDEN in 规程's table and missing from 盟约's), the
  * entry of another season's table; null for UNLISTED_HAND_SUMMONS (no table may list one). A summon no table lists stops
@@ -2043,6 +2093,9 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     ...placeDirection(ctx, tokenId, 'summon'),
     // its prefab draws no skeleton (attack_timing.py no_model): only its effect shows — no model, no avatar diamond (render/units.js)
     ...(ctx.attackTiming?.tokens?.[tokenId]?.noModel ? { noModel: true } : null),
+    // the bars its prefab never shows (tokenBars) and its model's drawn size (tokenModelSize; render/units.js)
+    ...tokenBars(ctx, tokenId),
+    ...tokenModelSize(ctx, tokenId),
     owners,
     // Defaults = first owner's variant; per-owner data in variants[owner].
     stats: first.stats, rangeGrid: first.rangeGrid, dmgType: first.dmgType, attackKind: first.attackKind,
@@ -2336,6 +2389,8 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       abnormal: tokenAbnormal(ctx, 'enemy_9012_acloon'), ...tokenCategory(ctx, 'enemy_9012_acloon'), variants: {},
       // its enemy prefab's body height (enemies.json `height`: its `Enemy.HeightController` draws it there, render/units.js)
       ...(loon.height ? { height: loon.height } : {}),
+      // its enemy prefab's drawn size (enemies.json `modelScale`, enemyModelSize — render/units.js modelK)
+      ...(loon.modelScale ? { modelScale: loon.modelScale } : {}),
       assets: { avatar: loon.iconId, spine: loon.spine, isEnemyModel: true },
     };
   } else warn('炎佑 enemy_9012_acloon missing from enemies');

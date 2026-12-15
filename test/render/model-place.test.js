@@ -30,8 +30,11 @@ after(() => fake.restore());
 afterEach(() => setPlaces(null));
 
 const assets = { picture: () => null, image: async () => null, spineEntry: () => null, spine: { acquire: async () => null, release() {} } };
+// a summon's record from the committed data, as the field view's lookupDef finds it (render/app/host.js unitRecordOf)
+const TOKENS = { ...JSON.parse(readFileSync(path.join(ROOT, 'data/tokens.json'), 'utf8')), ...JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).tokens };
+const lookupDef = (info) => (info.kind === 'token' ? TOKENS[info.defId] ?? null : null);
 const view = (defId, kind = 'token', side = 'ally', x = 10, y = 9) =>
-  new UnitView(fakeViewCtx(fake.P, { assets, cam }), { id: 1, side, kind, defId, spine: defId, x, y, maxHp: 1 }, {});
+  new UnitView(fakeViewCtx(fake.P, { assets, cam, lookupDef }), { id: 1, side, kind, defId, spine: defId, x, y, maxHp: 1 }, {});
 
 test('the standard prefab values: the skeleton node (0, −0.16, −0.1) at 0.27, the shadow (0, −0.17) at 507 × 162 px × 0.12', () => {
   assert.deepEqual([...STANDARD_PLACE.face], [0, -0.16, -0.1]);
@@ -137,19 +140,32 @@ test('an enemy\'s model and shadow stand at its prefab place; its HUD on the poi
   assert.ok(Math.abs((u.shadow.scale.x * u.shadow.texture.width) / p.s - 0.507) < 0.02, 'the table\'s 0.1 shadow');
 });
 
-test('a view built before the table re-reads it: its own side offset, scale and no shadow', () => {
+test('a view built before the table re-reads it: its own side offset and no shadow; its size is its record\'s either way', () => {
   const c = cam();
   const v = view('token_10057_svash2_eagle1');
   v.update(1 / 60, c, 0);
-  assert.ok(v.shadow.alpha > 0 && v.modelK === 0.25 / 0.27, 'before: the standard shadow, the hand table\'s size');
+  assert.ok(v.shadow.alpha > 0, 'before: the standard shadow');
+  assert.equal(v.modelK, TOKENS.token_10057_svash2_eagle1.modelScale, 'the record\'s size (tools/build-data.mjs tokenModelSize)');
   setPlaces({
-    token_10057_svash2_eagle1: { face: [0.03, -0.16, -0.1], scale: 0.25, shadow: null },
+    token_10057_svash2_eagle1: { face: [0.03, -0.16, -0.1], scale: 0.4, shadow: null },
   });
   v.update(1 / 60, c, 0);
   const o = modelOffset([0.03, -0.16, -0.1]), q = c.project(10 + o.dx, 9 + o.dy, o.dz, P0());
   assert.ok(Math.abs(v.root.position.x - q.x) < 1e-6, 'the model 0.03 column aside');
   assert.equal(v.shadow.alpha, 0, 'the prefab draws no shadow');
-  assert.ok(Math.abs(v.modelK - 0.25 / 0.27) < 1e-9);
+  assert.equal(v.modelK, TOKENS.token_10057_svash2_eagle1.modelScale, 'a summon\'s size stays its record\'s (the table\'s scale is an operator\'s only)');
+});
+
+test('a summon\'s drawn size is its record\'s `modelScale` — its prefab\'s skeleton frame / 0.27 (docs/rules/render.md 「유닛 모델 크기」)', () => {
+  const want = { token_10000_silent_healrb: 0.4, token_10006_vodfox_doll: 0.4, token_10008_cqbw_box: 0.4, token_10031_swire2_gdtrap: 0.25,
+    token_10057_svash2_eagle1: 0.25, token_10057_svash2_eagle2: 0.25, token_10057_svash2_eagle3: 0.25, token_10029_slent2_protrb: 0.25 };
+  for (const [id, sc] of Object.entries(want)) {
+    assert.ok(Math.abs(TOKENS[id].modelScale - sc / 0.27) < 1e-4, `${id}: modelScale ${TOKENS[id].modelScale} = ${sc} / 0.27`);
+    assert.equal(view(id).modelK, TOKENS[id].modelScale, `${id}: drawn at it`);
+  }
+  const others = Object.keys(TOKENS).filter((id) => id.startsWith('token_') && !(id in want));
+  assert.ok(others.length > 20 && others.every((id) => TOKENS[id].modelScale === undefined), 'every other summon at the standard 0.27');
+  assert.equal(view('token_10064_wang_stone1').modelK, 1);
 });
 
 test('bodyZ: the body and head anchors without a model point follow the model\'s feet (modelDrop)', () => {

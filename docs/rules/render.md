@@ -148,8 +148,13 @@
   스윕)였고 그 뒤에 들어온 적 29개가 0.27로 그려졌다(예 `enemy_1064_snsbr` 0.24, `enemy_1104_lfkght` 0.28, 다수 0.25). 렌더러가 켜진 것만 셈(모두 꺼져 있으면
   전부 — `enemy_1183_mlasrt`), 크기가 다른 스켈레톤이 둘 이상이거나 표에 행이 없으면 build-data가 멈춘다. [화면 미확인]
   재발 방지: 원인 제거 — build-data가 추출 표 `skeletons`를 읽음(손 표 삭제).
-- 소환물: 프리팹마다 곱이 달라(`pkgrps/btl_pfb_tokens_*.ab`) 적처럼 0.27 대비 계수 `units.js TOKEN_MODEL_K`: 医疗探机·诅咒娃娃 0.4, 香槟炸弹·
-  银灰(svash2) 독수리 3종 0.25, 나머지 0.27(tokens.json 전부 확인; char_605/613·acloon은 프리팹 못 찾음 → 1).
+- 소환물(2026-12-16, 공식 클라에서 확인): 프리팹(`pkgrps/btl_pfb_tokens_*.ab`)마다 스켈레톤 틀의 크기가 달라 적처럼 기록의 `modelScale`(틀 크기 ÷ 0.27)로 그린다 —
+  `tools/build-data.mjs tokenModelSize`가 `tools/assets/local-char-points.json`의 피격 점(`hit`) 틀 크기 `sc`(없으면 0.27; 피격 점은 얼굴 스위처 아래 스켈레톤
+  옆이나 한쪽 애니메이터 자신에 있어 그 틀이 곧 스켈레톤의 틀 — 소환물 프리팹 43개 모두 `model_place.py`의 노드 `scale`과 같음)에서 `tokens.json`·`backups.json`
+  `tokens`에 싣는다: 医疗探机·诅咒娃娃·`token_10008_cqbw_box` 0.4, 香槟炸弹·실버애쉬 더 레인프로스트(`char_1055_svash2`) 독수리 셋·`token_10029_slent2_protrb` 0.25,
+  나머지 0.27. 틀이 고르지 않거나 두 얼굴이 다르면 build-data가 멈춘다. 炎佑는 적 기록의 `modelScale`을 옮긴다. 전에는 손 표 `units.js TOKEN_MODEL_K`(2026-10-08)가
+  `places.json`이 없을 때만 쓰였고 그 표 밖의 둘(`cqbw_box`·`slent2_protrb`)은 그때 0.27로 그려졌다. 오퍼레이터의 크기는 `places.json` 노드 배율(아래 절)대로.
+  재발 방지: 원인 제거 — build-data가 추출 표를 읽음(손 표 삭제); `test/render/model-place.test.js`.
 - 화면 대조(타일 폭 대비 키, 머리 끝~발): 琳琅诗怀雅 공식(공식 PC 캡처, 공격 중) 1.14 · 수정 전 1.24 · 수정 후 1.08;
   赤刃明霄陈 S3 공식 녹화 1.07 · 수정 전 아레나 1.35 · 수정 후 ≈ 1.17(계산). 자세가 달라 ±8 % 오차 [추정] — 판단은 클라이언트 수치로 했다.
   공식 이펙트(월드 단위)는 바뀌지 않으므로 모델 대비 이펙트 크기도 공식에 가까워진다(첸 S3 용 머리가 몸에 가리던 것).
@@ -192,8 +197,8 @@
   표를 찾고 없으면 표준값(표가 없는 컴퓨터도). EN 클라에 없는 予愿安洁莉娜·克莱门莎·予愿安洁莉娜의 소환물은 CN 클라에서 읽음(앞 둘은 표준값,
   소환물은 스켈레톤 없는 노드·그림자 없음); 적 프리팹인 “炎佑”는 `battle/enm_pfb_*.ab`에서 — 위치값 (0, −0.2, −0.06)과 배율 0.27이 `Graphic` 자체에
   있고(판 위 값, 비행 적과 같은 꼴) 그림자는 `Shadow/Sprite`. 표가 늦게 오면 뷰가
-  다시 읽는다(`placesVersion`). `units.js`가 몸을 그 자리(`faceDX`·`modelDY`·`modelDZ`: 몸만, `modelDX`는 유닛 전체)에, 배율을 노드 배율/0.27(`modelK`,
-  표가 없으면 `TOKEN_MODEL_K`)로, 그림자를 프리팹 자리·크기로 그리고, 그림자 없는 프리팹은 그림자를 끈다. 적은 다음 절(2026-10-24).
+  다시 읽는다(`placesVersion`). `units.js`가 몸을 그 자리(`faceDX`·`modelDY`·`modelDZ`: 몸만, `modelDX`는 유닛 전체)에, 오퍼레이터는 배율을 노드 배율/0.27(`modelK`;
+  소환물은 기록의 `modelScale` — 「유닛 모델 크기」)로, 그림자를 프리팹 자리·크기로 그리고, 그림자 없는 프리팹은 그림자를 끈다. 적은 다음 절(2026-10-24).
 - 따라가는 것과 아닌 것(공식 기준):
   - HP 바·HUD는 **유닛 점에 그대로**: 공식 `UIUnitHUD.Attach`가 `hud_unit`을 유닛의 `_uiMountPoint`에 붙이는데 오퍼레이터 프리팹은 비어 있어
     `Unit.OnAwake`가 유닛 자신의 transform으로 채운다(ui.md 「뜨는 높이」) — 모델 노드가 아니다. 그래서 `hud_unit` 중심도 **유닛 점 위 0**
@@ -420,7 +425,8 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
 - 늦게 본 공격의 와인드업(`24651207` ← `6326dd4d`, 중범죄수 철구): upstream 조건 `per`는 우리에게 로컬 strike 스킬 클립(머드락 S2 `Skill_1`, sim.md
   「스킬 클립·스킬 모드 번호 교정」)도 포함하므로 `this.clipPerAttack &&`로 좁혔다 — 적만 전체 클립, strike 스킬 클립은 타격 프레임부터(`test/local-patch-skill-clips.test.js`).
 - 샴페인 폭탄(스와이어 디 엘리건트 위트의 소환물) HP 바 숨김(`c5672804` ← `dd23572b`, **관리자 결정 2026-10-09**): PRTS 香槟炸弹 备注
-  「即使自身生命值未满，模型下方也不会显示生命值槽」. `shared/trap-tokens.js NO_HP_TOKENS`에 한 줄 — HP 바만 숨기고 피해·치유는 그대로.
+  「即使自身生命值未满，模型下方也不会显示生命值槽」. `shared/trap-tokens.js NO_HP_TOKENS`에 한 줄 — HP 바만 숨기고 피해·치유는 그대로
+  (2026-12-16부터 손 표가 아니라 프리팹 `_alwaysHideHp`를 읽은 기록의 `hideHp` — 「규정 새 적 모델」 모델 없는 유닛).
   upstream의 무적 `5f98baec`은 2026-10-11에 받았다가 2026-12-11에 걷었다(`sim.md` 「upstream 0.2.3 이식」 — 무적이 아니라 분류 TRAP_OR_ITEM이라 아무것도 안 닿는다).
 - 드래그 중 놓을 수 있는 칸에 서기(`18c6fa79` ← `9405aae6`, **관리자 결정 2026-10-09**): 끄는 오퍼레이터는 놓을 수 있는 칸(보드·대기석) 위에서는 그 칸에
   서고(`render/drag.js dragStandTile` → `boardWorld`, 드롭 트윈과 같은 점), 그 밖(놓을 수 없는 칸·상점 띠)에서는 포인터 아래 `DRAG_HOLD_TILES`.
@@ -1721,7 +1727,7 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 
 새 시즌 「규정」의 적 중 지금 `data/assets.json`에 없던 96종(시즌 표 `data/seasons/act3autochess/enemies.json`)을 넣었다. `fetch-assets.mjs`가 시즌마다의 적 표도 읽고(`seasonEnemyIds`), 78종은 다른 적처럼 웹 모델(Ark-Models). 규정 자신의 적 18종(`enemy_9024`–`9040`)은 웹에 없고 EN 클라에도 없어 CN 클라 핫업데이트본의 `refs/arts/enm_art_30.ab`에서 뽑는다(`extract.py ENEMY_SPINES`, 15종) — 로컬 추출물이 없으면 아이콘. 가상적: 기계(`enemy_9029_acfnc_2`)·지느러미 숨은 핵심(`enemy_9037_aceel_2`)은 프리팹의 Spine이 바탕 적의 스켈레톤을 읽어 바탕 적의 로컬 모델을 쓴다(`plan.mjs`). 정체의 고치(`enemy_9036_acweb`)는 프리팹에 Spine이 없다(CN `battle/enm_pfb_37.ab`: `EmptyAnimator`). 그림은 묶인 오퍼레이터 위 거미줄 이펙트(fx.md 「규정 보스 고치·지느러미의 이펙트」)이고, 모델도 아이콘 마름모도 그리지 않는다(2026-11-12; 2026-12-15부터 손 표 `EMPTY_BODY_UNITS`가 아니라 데이터 `noModel` — 아래 「모델 없는 유닛」). 안젤리나 더 멜로우 위시 S3의 표식(`token_10071_aglna2_agairp`)·'갑주를 꿰뚫는 탄환'과 달리 프리팹에 그림자(켜진 SpriteRenderer, 알파 0.5)와 UI 자리(`UIMountPoint`, `_alwaysHideHp` 없음)가 있어 그림자와 체력 바는 다른 적처럼 둔다 [추정·엔진: `ShadowController`가 몸 없는 적의 그림자 크기를 어떻게 정하는지 안 읽음 — 다른 적의 기본 크기]. 시험 `test/render/empty-body.test.js`.
 - '가상적: 주'의 '갑주를 꿰뚫는 탄환'(`enemy_9016_acstmr`, 2026-12-13, 공식 클라에서 확인 — EN `battle/enm_pfb_28.ab`): `BObjectFollowerEnemy`에 `EmptyAnimator`뿐, Spine도 `Shadow` 노드도 없고 UI 자리(`UIMountPoint`, `_alwaysHideHp` 없음)는 있다. 보이는 것은 그것을 태운 투사체의 꼬리 `enemy_acstmr_move`(fx.md 「투사체 꼬리 방향」)뿐 — 그래서 모델·아이콘 마름모·그림자 없음, 체력 바는 다른 적처럼(그때는 손 표 `BODYLESS_TOKENS`, 2026-12-15부터 아래 「모델 없는 유닛」). 전에는 모델이 없어 아이콘 마름모(오른쪽을 향한 미사일 그림)가 탄과 같이 날아, 왼쪽으로 날 때도 오른쪽을 보는 미사일이 그려졌다(사용자 제보 2026-11-26 「미사일이 위아래가 뒤집혀 날아감」의 원인으로 봄 — 추론, 화면으로 맞대지 않음). 시험 `test/render/empty-body.test.js`. [화면 미확인]
-- 모델 없는 유닛(2026-12-15, 공식 클라에서 확인 — 프리팹 사실을 손으로 다시 적은 `shared/trap-tokens.js` `EMPTY_BODY_UNITS`·`BODYLESS_TOKENS`를 지움): 프리팹이 스켈레톤을 하나도 그리지 않으면(`skeletonDataAsset`을 든 컴포넌트가 없음 — `EmptyAnimator`) 데이터에 `noModel: true` — 적은 `tools/local-extract/enemy_bindings.py`의 `skeletons` `[]`(`build-data.mjs enemyModelSize`: '갑주를 꿰뚫는 탄환'·정체의 고치), 소환물은 `attack_timing.py no_model`(`summonRecord`: 안젤리나 더 멜로우 위시 S3의 표식과 `token_10039_ulpia_block`·`token_10055_phatm2_mndclv`·`token_10058_sbell2_icetgt`·`token_10065_demetr_dmtpos` — 다섯 모두 `EmptyAnimator`; 넷은 전에 모델이 없어 아이콘 마름모로 그려졌다). 화면(`render/units.js noModel`)은 모델도 아이콘 마름모도 그리지 않는다. 그림자는 프리팹의 것(`model_place.py` `places.json` `shadow` — 없으면 null: 탄환·표식은 그림자 없음, 고치는 있음), 체력 바는 `NO_HP_TOKENS`(`_alwaysHideHp`)대로. 염괴포(`trap_196_cnnon`)는 메시를 3D 판이 그려 유닛 층이 막대만 그린다(`shared/stage-cannon.js CANNON_KEY`). 재발 방지: 원인 제거 — 추출이 읽음; `test/render/empty-body.test.js`(커밋된 데이터의 `noModel`로 그림). [화면 미확인]
+- 모델 없는 유닛(2026-12-15, 공식 클라에서 확인 — 프리팹 사실을 손으로 다시 적은 `shared/trap-tokens.js` `EMPTY_BODY_UNITS`·`BODYLESS_TOKENS`를 지움): 프리팹이 스켈레톤을 하나도 그리지 않으면(`skeletonDataAsset`을 든 컴포넌트가 없음 — `EmptyAnimator`) 데이터에 `noModel: true` — 적은 `tools/local-extract/enemy_bindings.py`의 `skeletons` `[]`(`build-data.mjs enemyModelSize`: '갑주를 꿰뚫는 탄환'·정체의 고치), 소환물은 `attack_timing.py no_model`(`summonRecord`: 안젤리나 더 멜로우 위시 S3의 표식과 `token_10039_ulpia_block`·`token_10055_phatm2_mndclv`·`token_10058_sbell2_icetgt`·`token_10065_demetr_dmtpos` — 다섯 모두 `EmptyAnimator`; 넷은 전에 모델이 없어 아이콘 마름모로 그려졌다). 화면(`render/units.js noModel`)은 모델도 아이콘 마름모도 그리지 않는다. 그림자는 프리팹의 것(`model_place.py` `places.json` `shadow` — 없으면 null: 탄환·표식은 그림자 없음, 고치는 있음), 체력·SP 바는 프리팹의 뿌리 `Token` `_alwaysHideHp`·`_alwaysHideSp`대로 — `attack_timing.py hidden_bars`가 소환물 행에 `hideHp`·`hideSp`를, `build-data.mjs tokenBars`가 기록에 싣고 `render/units.js`(`noHp`·`noSp`)가 읽는다(2026-12-16, 공식 클라에서 확인 — 소환물 프리팹 43개: 香槟炸弹·표식(SP도)·독수리 셋·`token_10029_slent2_protrb`·`token_10054_phatm2_encdool`·`token_10056_angel2_target`·`token_10068_kalts2_mtship`; 전에는 손 표 `NO_HP_TOKENS`에 香槟炸弹·표식만 있어 나머지 일곱의 바가 그려졌다). 모드가 제 값을 정하는 것(`modeHide` — 重构体 `token_10050_monstr_prosts`의 S3 路标形态, 우리 시뮬은 그 유닛을 만들지 않음)은 build-data가 `MODE_BARS_NOT_DRAWN`에 없으면 멈춘다. 왕의 바둑돌은 프리팹이 숨기지 않는데(`_alwaysHideHp` 0) 우리가 숨긴다(`shared/trap-tokens.js NO_HP_TOKENS`, [추정·미조사]: 공식 HUD가 소환물 HP 바를 언제 보이는지 — Token `_alwaysShowHp` — 안 읽음). 재발 방지: 원인 제거 — 추출이 읽음; `test/render/empty-body.test.js`. 염괴포(`trap_196_cnnon`)는 메시를 3D 판이 그려 유닛 층이 막대만 그린다(`shared/stage-cannon.js CANNON_KEY`). 재발 방지: 원인 제거 — 추출이 읽음; `test/render/empty-body.test.js`(커밋된 데이터의 `noModel`로 그림). [화면 미확인]
 - 확인: `test/feedback1d-models.test.js`(커밋된 메타데이터·`_2`의 바탕 모델·웹 모델 없음). [화면 미확인: 클립 역할(`anims` — `A_`/`B_` 형태가 있는 적, 공격 클립이 `Idle`로 잡힌 `acfnca`·`achest`)과 크기·위치는 아레나·실제 판에서 안 봄]
 
 ## 손 칸 장비 모델 (2026-11-11, 관리자 요청 「장비를 2D 아이콘 대신 모델로, 두 시즌 같이」)

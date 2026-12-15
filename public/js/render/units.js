@@ -100,7 +100,9 @@ export function unitDir(info) {
 }
 /**
  * Official size factor of an enemy's model (enemies.json `modelScale`: its battle prefab's scale / the standard 0.27;
- * 1 when absent or unusable) — applied on top of UNIT.modelScale to the skeleton and to the head (bar) height.
+ * 1 when absent or unusable) — applied on top of UNIT.modelScale to the skeleton and to the head (bar) height. A summon's
+ * record carries the same field (tokens.json / backups.json `tokens`: tools/build-data.mjs tokenModelSize — 医疗探机 0.4,
+ * 香槟炸弹 0.25 …).
  * @param {{ modelScale?: unknown } | null | undefined} rec
  */
 export function enemyModelScale(rec) {
@@ -120,16 +122,6 @@ export function enemyModelScaleY(rec) {
   const k = Number(rec && rec.modelScaleY);
   return Number.isFinite(k) && k > 0.2 && k < 5 ? k : 1;
 }
-/**
- * Official size factor of a summon's model: its battle prefab (pkgrps/btl_pfb_tokens_*.ab) Spine transform product / the
- * standard 0.27, like an enemy's `modelScale` (2026-10-08, client EN; every other tokens.json summon is 0.27).
- */
-/** @type {Readonly<Record<string, number>>} */
-export const TOKEN_MODEL_K = Object.freeze({
-  token_10000_silent_healrb: 0.4 / 0.27, token_10006_vodfox_doll: 0.4 / 0.27,
-  token_10031_swire2_gdtrap: 0.25 / 0.27, token_10057_svash2_eagle1: 0.25 / 0.27, token_10057_svash2_eagle2: 0.25 / 0.27,
-  token_10057_svash2_eagle3: 0.25 / 0.27,
-});
 /**
  * Seconds of the death clip of a manifest Spine entry (`anims.die`, else a 'Die' clip, as SpineActor.dieClip; its
  * `animations` duration), 0 when it has none — 131 of the 135 operator Back models (GitHub issue #25).
@@ -1278,7 +1270,8 @@ export class UnitView {
     // enemies: the official prefab's size factor (1 for operators, summons and enemies at the standard size)
     const rec = ctx.lookupDef ? ctx.lookupDef(info) : null;
     const def = this.enemyModel ? rec : null;
-    this.modelK = this.enemyModel ? enemyModelScale(def) : TOKEN_MODEL_K[info.defId] || 1; // summon prefab sizes; _applyPlace
+    // (an enemy's or a summon's record: its prefab's size; an operator's comes with its place, _applyPlace)
+    this.modelK = this.enemyModel || info.kind === 'token' ? enemyModelScale(rec) : 1;
     // a fast enemy walks on its model's own Run cycle when it has one (PR #275 by @xcdoge: 猎狗pro, moveSpeed 1.9, Run_Loop
     // 0.53 s next to Move_Loop 0.80 s; also 深池侦察犬 1.7). [ASSUMED] the threshold: faster than the standard 1
     this.moveFast = this.enemyModel && Number(def?.stats?.moveSpeed) > 1;
@@ -1292,7 +1285,10 @@ export class UnitView {
     this._applyPlace();
     this.mirrorX = this.enemyModel && !!(def && def.mirrorX);
     this.isToken = info.kind === 'token';
-    this.noSp = noSpBar(info.defId);   // 2026-10-23: 炎佑 shows its HP bar only (shared/trap-tokens.js)
+    // bars it never shows: its prefab's `_alwaysHideHp` / `_alwaysHideSp` (the record's `hideHp` / `hideSp`, tools/build-data.mjs
+    // tokenBars — 香槟炸弹, 一会儿见！'s marker …), and our own (shared/trap-tokens.js: 望's 棋子, 炎佑's SP)
+    this.noHp = !!rec?.hideHp || noHpBar(info.defId);
+    this.noSp = !!rec?.hideSp || noSpBar(info.defId);
     // a summon's life on its SP bar drawn as a running skill's (the official cast slider: 机动盾牌; sim snapshot.js unitInfo lifeBar)
     this.lifeCast = info.lifeBar === 'cast';
     this.hpFlash = flashHpBar(info.defId) ? 0 : -1; // ≥ 0: the HP bar shows only this many seconds more (HP_FLASH)
@@ -2812,8 +2808,8 @@ export class UnitView {
   /**
    * A unit's place in its battle prefab (fxpoints.js modelPlace, docs/rules/render.md 「모델 위치값·그림자」): the model is
    * drawn off its unit's point by its skeleton node's place (`faceDX`, `modelDY`, `modelDZ` — the body only; `modelDX`
-   * moves the whole unit), the shadow where and as large as the prefab's sprite (none when it has none), an operator's or
-   * token's model at the node's scale (an enemy's is enemies.json `modelScale`). Read again when the local table arrives
+   * moves the whole unit), the shadow where and as large as the prefab's sprite (none when it has none), an operator's
+   * model at the node's scale (an enemy's and a summon's are their records' `modelScale`). Read again when the local table arrives
    * (placesVersion).
    */
   _applyPlace() {
@@ -2825,7 +2821,8 @@ export class UnitView {
     this.faceDX = off ? off.dx : 0;
     this.modelDY = off ? off.dy : 0;
     this.modelDZ = off ? off.dz : 0;
-    if (this.modelPlace?.own && !this.enemyModel) this.modelK = this.modelPlace.k;
+    // (an operator's size is its place's; an enemy's and a summon's are their records' — the constructor)
+    if (this.modelPlace?.own && !this.enemyModel && info.kind === 'op') this.modelK = this.modelPlace.k;
     // hud_unit's centre over the unit's point (hud-bars.js header): on it, as the client, once the model stands at its
     // prefab place; HUD_ANCHOR over it while the model stands on the point
     /** @type {number} */
@@ -3192,7 +3189,7 @@ export class UnitView {
     const showBars = !prep && this.alive && this.info.kind !== 'item';
     const damaged = this.hp < this.maxHp - 0.5;
     if (this.hpFlash > 0) this.hpFlash = Math.max(0, this.hpFlash - dt);
-    const showHp = showBars && (!this.isEnemy || damaged || this.isBoss) && !noHpBar(this.info.defId) && this.hpFlash !== 0; // local patch: traps
+    const showHp = showBars && (!this.isEnemy || damaged || this.isBoss) && !this.noHp && this.hpFlash !== 0;
     const bw = clamp(s * (this.isBoss ? UNIT.bossBarWidth : UNIT.barWidth), 24, this.isBoss ? 260 : 96);
     const bh = clamp(s * (this.isBoss ? 0.12 : 0.075), 3, this.isBoss ? 12 : 7);
     // a knocked-down operator's HUD is its redeploy ring alone, drawn at full strength over the greyed model
@@ -3621,9 +3618,9 @@ export class UnitView {
     if (f & UF.SLEEP) push('sleep');
     if (f & UF.COLD && !(f & UF.FROZEN)) push('cold');
     // local patch (maintainer report 2026-10-07, official capture: 望's stones carry no badge; then "소환물 위에 붙어 있는 노란 방패
-    // 모양 아이콘을 제거해줘"): no shield icon over a summon — a trap's standing invulnerability (shared/trap-tokens.js) is no
-    // status, and the view cannot tell a skill's short one from it (only the UF.INVULN flag) [추정: summons show none]
-    if (f & UF.INVULN && !this.isToken && !noHpBar(this.info?.defId)) push('invuln');
+    // 모양 아이콘을 제거해줘"): no shield icon over a summon — a trap's standing invulnerability is no status, and the view
+    // cannot tell a skill's short one from it (only the UF.INVULN flag) [추정: summons show none]
+    if (f & UF.INVULN && !this.isToken) push('invuln');
     if (f & UF.STEALTH) push(f & UF_CAMOU ? 'camou' : 'stealth'); // local patch: 迷彩 (위장) has its own icon
     for (const k of this.statuses) {
       if (out.length >= 4) break;

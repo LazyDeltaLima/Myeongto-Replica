@@ -11,7 +11,6 @@ import { readFileSync } from 'node:fs';
 import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { setPlaces } from '../../public/js/render/fxpoints.js';
-import { noHpBar } from '../../shared/trap-tokens.js';
 
 const json = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8'));
 const ENEMIES = { ...json('data/enemies.json'), ...json('data/seasons/act3autochess/enemies.json') };
@@ -46,7 +45,7 @@ test('淤困之茧: no model, no diamond — its shadow and HP bar kept', async 
   assert.equal(v.actor, null);
   assert.equal(v.fallback.visible, false, 'no avatar diamond');
   assert.ok(v.shadow.alpha > 0.4, `its shadow (${v.shadow.alpha})`);
-  assert.ok(!noHpBar('enemy_9036_acweb'), 'its HP bar as an enemy\'s (shown once damaged)');
+  assert.equal(v.noHp, false, 'its HP bar as an enemy\'s (shown once damaged)');
 });
 
 test('刺胄之弹: no model, no diamond, no shadow — its HP bar kept (docs/rules/render.md 「규정 새 적 모델」)', async (tt) => {
@@ -58,7 +57,7 @@ test('刺胄之弹: no model, no diamond, no shadow — its HP bar kept (docs/ru
   await settled(v);
   assert.equal(v.fallback.visible, false, 'no avatar diamond');
   assert.equal(v.shadow.alpha, 0, 'no shadow');
-  assert.ok(!noHpBar('enemy_9016_acstmr'), 'its HP bar kept');
+  assert.equal(v.noHp, false, 'its HP bar kept');
 });
 
 test('予愿安洁莉娜\'s S3 marker: no model, no diamond, no shadow, no HP bar', async (tt) => {
@@ -68,7 +67,18 @@ test('予愿安洁莉娜\'s S3 marker: no model, no diamond, no shadow, no HP ba
   await settled(v);
   assert.equal(v.fallback.visible, false, 'no avatar diamond');
   assert.equal(v.shadow.alpha, 0, 'no shadow');
-  assert.ok(noHpBar('token_10071_aglna2_agairp'), 'its `_alwaysHideHp`');
+  assert.ok(v.noHp && v.noSp, 'its `_alwaysHideHp` / `_alwaysHideSp` (the record\'s hideHp / hideSp, tools/build-data.mjs tokenBars)');
+});
+
+test('a summon\'s prefab that hides its HP bar: the record\'s hideHp, read by the view — no hand list (tools/build-data.mjs tokenBars)', () => {
+  const all = { ...json('data/tokens.json'), ...json('data/backups.json').tokens, ...TOKENS };
+  const hidden = Object.keys(all).filter((k) => all[k].hideHp).sort();
+  // the prefabs' root Token `_alwaysHideHp` 1 (official client, 2026-12-16 — all 43 summon prefabs read)
+  assert.deepEqual(hidden, ['token_10029_slent2_protrb', 'token_10031_swire2_gdtrap', 'token_10054_phatm2_encdool', 'token_10056_angel2_target',
+    'token_10057_svash2_eagle1', 'token_10057_svash2_eagle2', 'token_10057_svash2_eagle3', 'token_10068_kalts2_mtship', 'token_10071_aglna2_agairp']);
+  const v = new UnitView(fakeViewCtx(fake.P, { assets: store(), cam, lookupDef: (info) => all[info.defId] ?? null }),
+    { id: 3, side: 'ally', kind: 'token', defId: 'token_10031_swire2_gdtrap', spine: 'token_10031_swire2_gdtrap', tier: 1, x: 5, y: 10, maxHp: 1000, dir: 'RIGHT' });
+  assert.ok(v.noHp && !v.noSp, '香槟炸弹: no HP bar, its SP kept');
 });
 
 test('盐坨子炮: the board draws it — no diamond on the unit layer', async () => {

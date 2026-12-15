@@ -40,7 +40,8 @@ that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled t
 Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips); `moveScale` =
 how its walk clip follows its move speed when not the common way ({keep: 1} | {bySpeed: 1, range?: [lo, hi]}: move_scale);
 `height` = its root unit's `_height` when not 0 (root_height: the tiles its body is drawn above the ground). A summon's
-`noModel` 1 = its prefab draws no skeleton (no_model).
+`noModel` 1 = its prefab draws no skeleton (no_model); `hideHp` / `hideSp` 1 = its prefab never shows its HP / SP bar,
+`modeHide` a mode's own setting of the two (hidden_bars).
 An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
 (anim_keys.py `skin.speed`, as an enemy's `animSpeed` from its prefab animator: anim_speeds).
 
@@ -296,7 +297,30 @@ def token_entries(files):
             # no skeleton of its own: drawn by its effect alone (no_model; tools/build-data.mjs summonRecord `noModel`)
             if no_model(sub):
                 e['noModel'] = 1
+            e.update(hidden_bars(sub, tid))
             out[tid] = e
+    return out
+
+
+def hidden_bars(sub, root):
+    """The bars a summon's prefab never shows: its root Token's `_alwaysHideHp` / `_alwaysHideSp` → `hideHp` / `hideSp` 1,
+    and `modeHide` {mode: {hp?, sp?: 0 | 1}} for a mode (`Modes/<name>`) whose own overridable `_alwaysHideHp` /
+    `_alwaysHideSp` is defined (重构体's S3 路标形态). tools/build-data.mjs tokenBars; docs/rules/render.md 「규정 새 적 모델」."""
+    out, modes = {}, {}
+    unit = next((d for gp, d, _ in sub if gp == root and '_alwaysHideHp' in d), None) or {}
+    for field, key in (('_alwaysHideHp', 'hideHp'), ('_alwaysHideSp', 'hideSp')):
+        if unit.get(field):
+            out[key] = 1
+    for gp, d, _ in sub:
+        m = re.fullmatch(re.escape(root) + r'/Modes/([^/]+)', gp)
+        if not m:
+            continue
+        for field, key in (('_alwaysHideHp', 'hp'), ('_alwaysHideSp', 'sp')):
+            v = d.get(field)
+            if isinstance(v, dict) and v.get('isDefined'):
+                modes.setdefault(m.group(1), {})[key] = 1 if v.get('value') else 0
+    if modes:
+        out['modeHide'] = dict(sorted(modes.items()))
     return out
 
 
