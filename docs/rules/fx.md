@@ -4375,7 +4375,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
   `target`을 더함. S2 펄스: `judge_s_2[aoe]` 틱마다 `AOEDamage` 뒤 `judge_skill_02_weapon_hit_01`을 그녀에게(맞은 적이 없어도) — 사건 `aoe`.
 - 로고스(`char_4133_logos`) S1 처형: `logos_s_1`이 처형한 적에 `logos_skill1_hit_03`(사건 `logosExecute`). 처형 뒤 후속 탄
   `projectile_chr_logos_s1_2`(PARACURVE `_speed` 3·`_raiseHeight` 0.5)는 쓰러진 적에서(`kitHit` `logos:s1shot`의 `from` — 렌더 `planShots`
-  `fromDead`: 그 뷰가 없으면 사건 자리) 대상에게, 맞을 때 `logos_skill1_hit_02`.
+  `fromDead`: 그 뷰가 없으면 사건 자리) 대상에게 사건의 `flight` 동안(2026-12-15; 전: 손 속도 3·뿌리 거리), 맞을 때 `logos_skill1_hit_02`.
 - 로고스 재능 1 탄 `projectile_chr_logos_t`(PARACURVE `_speed` 8·`_raiseHeight` 0.3; EN·CN 프리팹 같음): 쏠 때 `_effectsWhenStart`
   `logos_talent_start_01`, 비행 `logos_talent_trail_01`(`kitHit` `logos:t1shot`), 맞을 때 `logos_talent_hit_01`(시뮬 `logosLexicon`). 렌더
   `planShots`가 `arc`(올림 높이)를 받는다. 2026-12-15부터 비행은 사건의 `mount`(시뮬이 뽑은 SPECIAL_0~5의 MountPointType)에서 사건의 `flight` 동안

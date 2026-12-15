@@ -904,7 +904,7 @@ export const KIT_OFFICIAL = {
     // (BUFF_SOURCE) until the lock ends (`on` 0); T1 语汇演化's shot projectile_chr_logos_t (PARACURVE `_speed` 8,
     // `_raiseHeight` 0.3: its `_effectsWhenStart` logos_talent_start_01, its flight — its hit lands with the sim's
     // 'logosLexicon'; 2026-12-15: from the point the sim drew, `mount` — one of SPECIAL_0–5 —, over the sim's `flight`); S1 殁亡's follow-up projectile_chr_logos_s1_2 (`_speed` 3, `_raiseHeight` 0.5) from the enemy it
-    // executed (`from`) to `target`, its `_effectsWhenHit` as it lands
+    // executed (`from`) to `target` over the sim's `flight` (its `fly` only the fallback), its `_effectsWhenHit` as it lands
     logos: cite(['logos_s_2[lock]', 'projectile_chr_logos_t', 'projectile_chr_logos_s1_2'], (o) => (o.k === 'logos:lock'
       ? { stop: ['logosLock'], play: Number(o.on) ? [{ n: 'logos_skill2_line_01', line: ['src', 'id'], tag: 'logosLock' }] : [] }
       : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'), { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] }

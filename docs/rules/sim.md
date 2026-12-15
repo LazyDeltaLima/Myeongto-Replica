@@ -2583,7 +2583,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   공격 모드마다의 공격 클립 타격 시각에 세운다(그의 여섯 점은 한 모드의 클립 안에서 움직이지 않고 S3 모드에서만 높다 — `skillFrom[2]`). 키트는 대상을 뽑은 뒤
   점을 뽑아 그 점(지금 모드의 자세, 공격이 친 적 쪽을 본 면)에서 대상의 명중점까지 날리고, 사건 'kitHit' 'logos:t1shot'의 `mount`·`flight`로 렌더도 같은 점·시간.
   S1의 후속 탄(`projectile_chr_logos_s1_2`, `logos_s_1[kill]`: `_hookStartPoint` → 처형된 적, HIT)은 그 적의 명중점에서 대상의 명중점으로 기록의 속도로
-  [추정·엔진: 쓰러진 적의 모델 면은 대상 쪽으로 돈 것으로 잡음 — 적 명중점은 거의 다 가운데라 차이 없음].
+  [추정·엔진: 쓰러진 적의 모델 면은 대상 쪽으로 돈 것으로 잡음 — 적 명중점은 거의 다 가운데라 차이 없음]; 사건 'kitHit' 'logos:s1shot'의 `flight`로
+  렌더도 같은 시간(2026-12-15; 전: 렌더 손 속도 3·두 유닛 뿌리 거리).
   스테인리스(`char_4072_ironmn`)의 게 장치 '글룸핀서호 - 프로토타입'(`token_10027_ironmn_pile3`, 2026-12-15; 전: 손 값 10칸/초로 스킬 시작 때 유닛에서 유닛으로)는
   소환물 스킬 `sktok_ironmn_pile3` 능력 자체의 `_projectileKey`(`_mountPointType` MUZZLE, `_animKey` Attack, `_waitForAttackEvent` 1, `_faceToDefault` 1)로
   쏜다(공식 클라에서 확인) — `op_projectiles.py token_skills`가 자료의 소환물 스킬도 읽어 그 행에 `mp`·`face`(1이 아닐 때)·`wait`/`pre`(기다리지 않을 때)를

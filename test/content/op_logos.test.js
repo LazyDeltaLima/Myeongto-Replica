@@ -474,12 +474,16 @@ test('his kit moments for the official effects: S2\'s lock on / off (logos_s_2[l
     const { h, u } = field({ tier: 6, elite: true, skill: 0, seed: 3 });
     const low = h.spawn('enemy_low', { pos: [10, 7] }), far = h.spawn('enemy_dummy', { pos: [10, 6] });
     cast(h, u);
-    h.run(0.5);
+    assert.ok(h.runUntil(() => kit(h, 'logos:s1shot').length > 0, 0.5), 'the follow-up shot leaves');
+    const t0 = h.b.time;
     assert.ok(!low.alive, 'executed');
     const s1 = kit(h, 'logos:s1shot');
     assert.equal(s1.length, 1);
     assert.deepEqual([s1[0].src, s1[0].from], [u.id, low.id], 'leaves the executed enemy');
     assert.equal(s1[0].target, far.id, 'for the enemy still standing');
+    // the view flies it over the sim's flight (render/fxgame.js planShots), so its hit effect lands with the damage
+    assert.ok(s1[0].flight > 0 && h.runUntil(() => tagged(h, u, 'logosPerish').length > 0, 3), 'a flight, then the hit');
+    assert.ok(Math.abs(h.b.time - t0 - s1[0].flight) <= 2 * h.b.dt + 1e-9, `lands after its flight: ${h.b.time - t0} vs ${s1[0].flight}`);
     done(h);
   }
   {

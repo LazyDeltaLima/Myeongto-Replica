@@ -243,7 +243,9 @@ export default {
       const s1 = emitRec(unit, S1_EMIT);
       const ends = { from: shotEnds(/** @type {Parameters<typeof shotEnds>[0]} */ ({ from: hitMountOf(e.def?.hitAt, e.mode ?? null) }), { x: e.x, y: e.y }, { x: t.x, y: t.y }).from,
         to: shotEnds(null, e, aimOf(t)).to };
-      battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot' });
+      // `flight` the view's time (fxgame.js planShots: a shot from another unit flies the event's flight when it has one)
+      const flight = hypot(t.x + ends.to[0] - e.x - ends.from[0], t.y + ends.to[1] - e.y - ends.from[1]) / s1.speed;
+      battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot', flight });
       battle.addProjectile({
         from: { x: e.x, y: e.y }, target: t, speed: s1.speed, ends, visual: 'bolt', source: unit,
         onHit: (/** @type {ShotHit} */ { target }) => { if (target && target.alive) battle.dealDamage(unit, target, { amount: left, type: 'arts', isSkill: true, tags: ['skill', 'logosPerish'] }); },
