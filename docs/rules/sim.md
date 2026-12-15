@@ -2612,11 +2612,17 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   명중점 → 그 칸)를 싣고 렌더가 그 시간으로 난다(전: 두 뿌리 거리 / 4).
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
-- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」, `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.
+- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」, `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」.
 - **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛이 보는 쪽의 모델 점이다 — 배치 방향에서 대상 쪽으로 돈 자세(`shotFacing`: 좌우는 `ParseDirection(v, 0)` 또는 x가
   ±0.2 넘으면 그 부호, 뒷모델은 `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 0.2칸 안이면 안 돎 — `render/face-turn.js turnFace`와 같은 규칙).
-  [추정·엔진: 시뮬레이션은 모델이 앞·뒤 중 어느 쪽을 들고 있는지의 이력과 능력의 방향 플래그(`_faceToDefault` 등)를 이 거리에 쓰지 않는다 — 공격의 대상마다 배치
-  방향에서 그 대상 쪽으로 한 번 돈 자세로 잡고, 렌더도 같은 규칙으로 시간을 잡는다(그려지는 꼬리는 실제 모델의 점에서)]. 대상은 자기 배치 방향의 모델, 적은
+  [추정·엔진: 시뮬레이션은 모델이 앞·뒤 중 어느 쪽을 들고 있는지의 이력을 이 거리에 쓰지 않는다 — 공격의 대상마다 배치 방향에서 그 대상 쪽으로 한 번 돈 자세로
+  잡고, 렌더도 같은 규칙으로 시간을 잡는다(그려지는 꼬리는 실제 모델의 점에서)]. 쏘는 능력의 방향 플래그(2026-12-15, `AbstractAnimatedAbility.DealWithFaceDirection`)는
+  탄 기록의 `face`(1이 아닐 때 — `build-data.mjs opShot`: 모드 공격은 `local-attack-timing.json`의 그 능력 플래그, 스킬 제 능력은 `op_projectiles.py skill_shots`,
+  소환물 스킬은 `tokenSkillShots`)로 `shotEnds`가 읽는다: 2(`_faceToDefault` — 엑시아 더 뉴 커버넌트 S2, 인디고 S1·S2,
+  모피어스 S3·스테인리스의 게 장치)는 돌지 않은 배치 방향의 모델, 3(`_faceToFront` — 쏜즈 S3)은 앞모델에 지금 좌우, 0(플래그 없음 — 프라마닉스 평타, 에이야퍄들라 S3, 노시스 S3,
+  파피루스 S2)은 돌지 않고 지금 쪽, 4·1은 대상 쪽 [추정·엔진: 「지금 쪽」은 이력이 없어 배치 방향의 면으로 잡음 — 시뮬은 `u.faced`·`u.faceTgt`를, 렌더는
+  모델의 면을 들고 있으나 둘이 같은 값을 내야 해서 안 씀]. 능력에 방향 필드가 아예 없으면(쏜즈 더 로드스타 S3 `PolygonProjectileToTile` 등) 1처럼 —
+  `attack_timing.py`와 같은 약속. 대상은 자기 배치 방향의 모델, 적은
   가운데 쪽(오른쪽) — 적 모델은 걷는 쪽을 보는데 시뮬레이션이 그것을 안 들고, 명중점이 가운데에서 벗어난 적은 넷뿐이다.
 - **자료**: 날아가는 shot(`speed` > 0)마다 `from` { F: [du, dv], B?: [du, dv] } — 기본 모델(스킨은 전투를 안 바꿈) 위 총구·특수점의 자리, 모델 뿌리에서 칸 단위
   (du는 앞 모델이 보는 쪽, 왼쪽을 볼 때는 뒤집음; dv는 모델 위로; B는 뒷모델, 없으면 F). `GROUND`는 [0, 0]. 오퍼레이터마다 `hitAt`(hit 점, 같은 꼴).

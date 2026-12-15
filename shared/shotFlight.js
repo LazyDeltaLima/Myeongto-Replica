@@ -90,16 +90,20 @@ export function hitMountOf(hitAt, mode) {
  * The ends of a shot from shooter `s` at target `t`: { from: [dx, dy] from the shooter's root, to: [dx, dy] from the
  * target's }, each [0, 0] where the data has no point (an extract-less build: unit to unit as before). `shot`: the
  * shooter's shot record (its `from`); `t.hitAt` / `t.mode`: the target's hit points and attack mode. The target stands
- * on its own deploy side (a summon's / an enemy's `dir`; only four enemies' hit points are off their middle). A shot whose
- * ability faces its deploy direction (`face` 2, `_faceToDefault`: 铁钳号·原型机's skill — tools/build-data.mjs tokenSkillShots)
- * leaves the shooter's deploy-side model, not turned toward the target.
+ * on its own deploy side (a summon's / an enemy's `dir`; only four enemies' hit points are off their middle). The shooter's
+ * side is where the firing ability turns it (`face`, the ability's flag — tools/build-data.mjs opShot / tokenSkillShots;
+ * the client's `AbstractAnimatedAbility.DealWithFaceDirection`): absent / 1 / 4 toward its target; 2 (`_faceToDefault`:
+ * 新约能天使 S2, 铁钳号·原型机's skill) its deploy direction; 3 (`_faceToFront`: 棘刺 S3) its front — the side it faces now,
+ * the Front model; 0 (no flag: 初雪's attack, 艾雅法拉 S3) no turn — the side it faces now.
+ * [추정·엔진: the sim keeps no history of the model's side — "the side it faces now" is taken as its deploy side]
  * @param {{from?: unknown, face?: number}|null|undefined} shot its `from`: a ModelPoint
  * @param {{x: number, y: number, dir?: string}} s
  * @param {{x: number, y: number, dir?: string|null, hitAt?: unknown, mode?: string|null}} t
  * @returns {{ from: number[], to: number[] }}
  */
 export function shotEnds(shot, s, t) {
-  const face = shot?.face === 2 ? shotFacing(s.dir) : shotFacing(s.dir, t.x - s.x, t.y - s.y);
+  const f = shot?.face;
+  const face = f === 2 || f === 0 ? shotFacing(s.dir) : f === 3 ? { lr: shotFacing(s.dir).lr, back: false } : shotFacing(s.dir, t.x - s.x, t.y - s.y);
   const from = boardOffset(/** @type {ModelPoint | null | undefined} */ (shot?.from), face) || [0, 0];
   const to = boardOffset(hitMountOf(t.hitAt, t.mode), shotFacing(t.dir)) || [0, 0];
   return { from, to };

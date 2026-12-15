@@ -2070,8 +2070,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
 /**
  * The projectiles a summon's skills fire from their own ability (tools/assets/local-op-projectiles.json `skills`, read for the
  * summons' skills too — op_projectiles.py token_skills) → `{ skillShots: { <skillId>: shot } }`, a shot as opShot's (`key`,
- * `mount`, the movement) with `mp` (its Entity.MountPointType: the view's point), `face` 2 when the ability faces its deploy
- * direction (`_faceToDefault`: shared/shotFlight.js shotEnds does not turn it), and for a flying one from a model point the
+ * `mount`, the movement) with `mp` (its Entity.MountPointType: the view's point), `face` its facing flag when not 1 (2
+ * `_faceToDefault`: shared/shotFlight.js shotEnds does not turn it to the target), and for a flying one from a model point the
  * clip and clip time it leaves at (`clip` / `at`: the ability's `_animKey` in the summon's default model — tokenSpine —, its
  * OnAttack frame, or `_preDelay` when it does not wait) and the point's spot there (`from`, op-mount-poses.json under the
  * summon's id, mount-poses.mjs tokenShotPoses); a HIT one leaves its hit point. The kit flies it by shared/tier1.js shotPath
@@ -3785,7 +3785,8 @@ function tokenAttackAnim(ctx, tokenId) {
  * projectile prefab, the model point, its movement as data/enemies.json `proj`), or `{ move: 'NONE', speed: 0 }` without
  * a key when the attack has no projectile (its hit lands at the strike); `combat: 1` = the mode attacks the enemies it
  * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`); `drone` = a 驭械术师's attached drones' projectiles; `melee` = the projectile its blocked ability fires
- * instead (号角 S2's `BlockedRangedAttack`). A skill's own flying shot carries `clip` / `at`, the clip and clip time its
+ * instead (号角 S2's `BlockedRangedAttack`); `face` = the firing ability's facing flag when not 1 (abilityFace: the mode attack's
+ * local-attack-timing.json one, a skill's own ability's op_projectiles.py one) — the model side its muzzle is on (shared/shotFlight.js shotEnds). A skill's own flying shot carries `clip` / `at`, the clip and clip time its
  * ability lets it go at (throwClip). server/sim/ai.js opShot times the hit by it,
  * render/fx/speeds.js opProjSpeed draws it over the same time. null when the operator was not read.
  */
@@ -3797,13 +3798,20 @@ function opShot(ctx, charId, charSkills) {
   // a 驭械术师's attached drones, each with a projectile of its own (server/sim/ai.js droneShots)
   const drones = (list) => (Array.isArray(list) && list.length
     ? { drone: list.map((a) => ({ key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }) })) } : {});
+  // the facing flag of mode m's attack ability (local-attack-timing.json, the same ability: abilityFace) — where the model turns
+  // as it fires, so the side its muzzle is on (shared/shotFlight.js shotEnds)
+  const timing = ctx.attackTiming?.ops?.[charId];
+  const modeFace = (m) => {
+    const i = Array.isArray(timing?.modes) ? timing.modes.indexOf(t.modes?.[m]) : -1;
+    return i >= 0 ? abilityFace(timing.attack?.[i]) : {};
+  };
   const rec = (m) => {
     if (!Number.isInteger(m) || m < 0 || m >= t.attack.length) return null;
     // a mode whose attack ability was not read (a skill that attacks through its kit: 灵知 S2): not the Default's shot
     if (none.has(m)) return m > 0 ? { move: 'OTHER', speed: 0 } : null;
     const a = t.attack[m];
     const out = a && typeof a.key === 'string'
-      ? { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }) }
+      ? { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...modeFace(m) }
       : { move: 'NONE', speed: 0 };
     const near = t.melee?.[m];
     return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...(src.projectiles?.[near.key] || { move: 'NONE', speed: 0 }) } } : {}), ...drones(t.drone?.[m]) };
@@ -3815,7 +3823,8 @@ function opShot(ctx, charId, charSkills) {
     const a = src.skills?.[lv?.prefabId ?? sk?.skillId];
     const d = Number(lv?.duration);
     if (!a || typeof a.key !== 'string' || !(timed ? d > 0 : d <= 0)) return null;
-    const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...(a.combat ? { combat: 1 } : {}), ...drones(a.drone) };
+    const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...abilityFace(a),
+      ...(a.combat ? { combat: 1 } : {}), ...drones(a.drone) };
     // `clip` / `at`: the clip and clip time it leaves at (throwClip; opMounts turns them into its `from`)
     return fliesFromPoint(shot) ? { ...shot, ...throwClip(ctx, charId, sk) } : shot;
   };

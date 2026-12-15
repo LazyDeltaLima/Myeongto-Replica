@@ -33,7 +33,8 @@ the key in the buff's blackboard `projectile`; 逻各斯 T1 logos_t_1's projecti
 S1 logos_s_1[kill]'s projectile_chr_logos_s1_2 from the executed enemy's HIT point, `start` BUFF_OWNER). A module's own
 override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_e_002_t_1: the same key and points) is not read.
 The summons' skills in data/ are read as `skills` rows too (token_skills: 白铁's 铁钳号·原型机 sktok_ironmn_pile3), with the
-`mp` / `face` / `wait` + `pre` of their ability (skill_shots) — tools/build-data.mjs tokenSkillShots.
+`mp` / `wait` + `pre` of their ability (skill_shots) — tools/build-data.mjs tokenSkillShots. A `skills` row's `face` = its
+ability's facing flag when not 1 (skill_shots; 2 `_faceToDefault`: W S3, 莉瑟尔 S2).
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack,
 a skill or a projectile prefab decides it — by default the EN client, then the CN one for what the EN one lacks
@@ -286,8 +287,10 @@ def skill_shots(C, wanted, templates=None, tokens=()):
     fires (能天使 S1's projectile_angel, 号角 S1's projectile_chr_horn_s1, 冻河 S2's projectile_chr_tocka_s2); tools/build-data.mjs
     opShot takes it for a skill without table duration. A summon's skill (`tokens`, token_skills: no skill_cast.py row times it)
     also carries what tools/build-data.mjs tokenSkillShots needs from its ability: `mp` the Entity.MountPointType number (the
-    view's point), `face` its facing flag when not 1 (attack_timing.py FACE_FLAGS: 2 `_faceToDefault` — it shoots from its
-    deploy side's model), and `wait` 0 + `pre` when it does not wait for its clip's OnAttack frame."""
+    view's point) and `wait` 0 + `pre` when it does not wait for its clip's OnAttack frame. Every row carries `face`, the
+    ability's facing flag when not 1 (attack_timing.py FACE_FLAGS as it writes them: 0 none set — it does not turn —,
+    2 `_faceToDefault`, 3 `_faceToFront`, 4 `_faceToFirstCastTarget`; an ability without the fields is 1): the side of the
+    model the shot leaves (shared/shotFlight.js shotEnds)."""
     found, read, bare, drone, buffs = {}, set(), set(), {}, {}
     for gp, d, _ in skills_tree(C):
         sid, _, rest = gp.partition('/')
@@ -311,10 +314,11 @@ def skill_shots(C, wanted, templates=None, tokens=()):
         if sid not in found or rank < found[sid][0]:
             mount = node[1] if node else ep.enum(ep.MOUNTS, d.get('_mountPointType')) if isinstance(d.get('_mountPointType'), int) else None
             anim = d.get('_animKey')
-            own = {}
+            # `face`: where the ability turns its unit as it fires, when not to its target (every skill's — shotEnds reads it)
+            face = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0) if any(f in d for f in FACE_FLAGS) else 1
+            own = {'face': face} if face != 1 else {}
             if sid in tokens:
-                face = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0)
-                own = {**({'mp': ep.MOUNTS.index(mount)} if mount else {}), **({'face': face} if face != 1 else {}),
+                own = {**({'mp': ep.MOUNTS.index(mount)} if mount else {}), **own,
                        **({'wait': 0, 'pre': d.get('_preDelay') or 0} if d.get('_waitForAttackEvent') == 0 else {})}
             found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {}), **own})
     out = {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}

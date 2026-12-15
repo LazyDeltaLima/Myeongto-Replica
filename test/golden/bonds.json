@@ -1233,7 +1233,7 @@
       "hooks": [1,30,1538,140,140,200,200,0,19,19,8,6,0,7448,37,3,19,0,1,19,0,0,0],
       "events": {"atk":188,"castHit":2,"deploy":8,"die":19,"dmg":200,"engage":8,"face":24,"fx":97,"skill":14,"spawn":30,"status":64,"swing":151},
       "fx": {"aoe":1,"haul":53,"hunterReload":11,"pull":27,"sleep":2,"strike":2,"volley":1},
-      "snaps": "b722fd3f c1ddf8b6 a903b13e 01a3d066 209371b2 b0e33820"
+      "snaps": "b722fd3f 8d1181e3 b339de1b a5a13507 d83000b3 78457175"
     },
     "bond-skillfulShip-high": {
       "about": "灵巧 high: tier 1 layers 999; chess_char_5_08_b chess_char_5_05_b chess_char_5_07_b chess_char_1_14_b chess_char_2_04_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b",

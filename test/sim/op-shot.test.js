@@ -15,6 +15,7 @@ import { TICK } from '../../server/sim/constants.js';
 import { arenaStage, createSandbagBattle, arenaOp, keepSandbags } from '../../public/js/debug/sandbag.js';
 import { opProjSpeed } from '../../public/js/render/fx/speeds.js';
 import { shotFlightOf } from '../../public/js/render/fx/projectiles.js';
+import { shotEnds, MODEL_PLANE_COS } from '../../shared/shotFlight.js';
 
 const stages = JSON.parse(readFileSync(new URL('../../data/stages.json', import.meta.url), 'utf8'));
 const chess = JSON.parse(readFileSync(new URL('../../data/chess.json', import.meta.url), 'utf8'));
@@ -122,6 +123,35 @@ describe('operator shots (data/chess.json `shot`)', () => {
     // facing left (an enemy behind her): her muzzle mirrors
     assert.ok(Math.abs(shotFlightOf(ctx, op, { ...foe, x: 0 }) - Math.hypot(3 - du, (hit.F[1] - dv) * COS30)) < 1e-9, 'mirrored muzzle');
     assert.equal(shotFlightOf({ lookupDef: () => ({}) }, op, foe), null, 'no muzzle in the data: unit to unit');
+  });
+
+  test('the firing ability\'s facing flag picks the model side the shot leaves (shotEnds `face`; docs/rules/sim.md 「모델의 앞·뒤와 좌우」)', () => {
+    // the data carries the flag of the ability that fires each shot (tools/build-data.mjs opShot): 初雪's attack turns her
+    // nowhere (0), 新约能天使 S2 to her deploy direction (2), 棘刺 S3 to his front (3); a target-facing one has none
+    const backups = JSON.parse(readFileSync(new URL('../../data/backups.json', import.meta.url), 'utf8'));
+    const slbell = chess.chess_char_3_14_a.shot.base, angel2 = chess.chess_char_6_13_a.shot.skills[1];
+    const thorns = backups.units.char_293_thorns.shot.skills[2];
+    assert.deepEqual([slbell.face, angel2.face, thorns.face, chess[INSIDE].shot.base.face], [0, 2, 3, undefined], 'the flags in data/');
+    assert.equal(simdata.normalizeChess(chess.chess_char_3_14_a).shot?.base?.face, 0, 'the sim keeps the flag (simdata normOpShot)');
+    const behind = { x: 0, y: 10 }, up = { x: 3, y: 12 };
+    const me = { x: 3, y: 10, dir: 'RIGHT' };
+    const mirrored = (p) => [-p.from.F[0], p.from.F[1] * MODEL_PLANE_COS];
+    // turning to the target: a target behind mirrors the muzzle, one above shows the Back model
+    assert.deepEqual(shotEnds(chess[INSIDE].shot.base, me, behind).from, mirrored(chess[INSIDE].shot.base));
+    // 0 / 2: no turn toward the target — the deploy side's Front model [추정·엔진 for 0: no history of the side it holds]
+    for (const p of [slbell, angel2]) {
+      assert.deepEqual(shotEnds(p, me, behind).from, [p.from.F[0], p.from.F[1] * MODEL_PLANE_COS], `${p.key}: not mirrored`);
+      assert.deepEqual(shotEnds(p, me, up).from, [p.from.F[0], p.from.F[1] * MODEL_PLANE_COS], `${p.key}: not the Back model`);
+    }
+    assert.deepEqual(shotEnds(angel2, { ...me, dir: 'UP' }, behind).from, [angel2.from.B[0], angel2.from.B[1] * MODEL_PLANE_COS], 'deployed up: the Back model');
+    // 3: its front — the Front model, the left / right it holds (its deploy side's)
+    assert.deepEqual(shotEnds({ ...angel2, face: 3 }, { ...me, dir: 'UP' }, up).from, [angel2.from.F[0], angel2.from.F[1] * MODEL_PLANE_COS], 'front: the Front model');
+    assert.deepEqual(shotEnds({ ...angel2, face: 3 }, { ...me, dir: 'LEFT' }, { x: 6, y: 10 }).from, mirrored(angel2), 'front: its side kept');
+    // the view takes the same record (render/fx/projectiles.js shotFlightOf): the same ends
+    const ctx = { lookupDef: (info) => chess[info.defId] ?? null };
+    const op = { x: 3, y: 10, dir: 'RIGHT', info: { side: 'ally', defId: 'chess_char_3_14_a' } };
+    const e = shotEnds(slbell, op, { x: 0, y: 10 });
+    assert.ok(Math.abs(shotFlightOf(ctx, op, { x: 0, y: 10, isEnemy: true, info: null }) - Math.hypot(-3 - e.from[0], -e.from[1])) < 1e-9, 'the view flies the same');
   });
 
   test('opShot: the running skill\'s mode, else the Default; an enemy the unit blocks gets the blocked attack (none)', () => {

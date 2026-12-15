@@ -494,7 +494,8 @@ export function normShot(p) {
  * (1: the mode's blocked attack has no projectile), `melee` (the one it fires instead: 号角 S2) and `drone` (a 驭械术师's
  * attached drones' own projectiles, ai.js droneShots), or undefined when absent. A shot without a key (`{ move: 'NONE',
  * speed: 0 }`: the attack has no projectile) normalises to { key: null, move: 'NONE', speed: 0, delay: 0 }; a skill
- * entry null = the skill keeps the Default mode's; `move` OTHER = not read (ai.js opShot: the kind's speed). `turns` /
+ * entry null = the skill keeps the Default mode's; `move` OTHER = not read (ai.js opShot: the kind's speed); `face` the firing
+ * ability's facing flag when not 1 (shared/shotFlight.js shotEnds). `turns` /
  * `wait`: normShot (迷迭香 S2's hit comes at the end of its 1.2 s life, 寒檀 S2's 0.6 s after it reached: the data's `land`);
  * `trace`: an AttachToTarget that hits its own target in the end
  * wherever that one stands, while it lives (烛煌 S3; the others hit only the enemies in their collider — ai.js).
@@ -507,7 +508,9 @@ function normOpShot(s) {
     const n = normShot(typeof p.key === 'string' ? p : { ...p, key: '' });
     if (!n) return null;
     const from = normMount(p.from);
-    return { ...n, key: n.key || null, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}), ...(from ? { from } : {}) };
+    // `face`: the firing ability's facing flag when not 1 (shared/shotFlight.js shotEnds: the side its muzzle is on)
+    const face = Number.isInteger(p.face) && p.face >= 0 && p.face <= 4 && p.face !== 1 ? { face: p.face } : {};
+    return { ...n, key: n.key || null, ...face, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}), ...(from ? { from } : {}) };
   };
   // a buff's projectiles by buff key (`emits`: 逻各斯 T1 logos_t_1, S1 logos_s_1[kill]) — normShot plus `points` [{ mount, mp: its
   // Entity.MountPointType, from (the Default mode's), skillFrom[i] (skill i's mode, null = the Default one's) }], `loop`, `start`
@@ -557,7 +560,7 @@ function normHitAt(m) {
 /**
  * A summon's skill shots (tokens.json `skillShots` { <skillId>: shot }, tools/build-data.mjs tokenSkillShots: the projectile its
  * skill's own ability fires) → { <skillId>: normShot + `from` (its model point at the shot), `mp` (Entity.MountPointType),
- * `face` (2: it shoots from its deploy side — shared/shotFlight.js shotEnds), `at` (clip seconds to the shot) }, or null.
+ * `face` (its ability's facing flag when not 1: 2 it shoots from its deploy side — shared/shotFlight.js shotEnds), `at` (clip seconds to the shot) }, or null.
  * @param {unknown} m
  */
 function normSkillShots(m) {
