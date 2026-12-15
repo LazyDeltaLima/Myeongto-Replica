@@ -8,7 +8,7 @@
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
 import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, mode, setForm, targetsNear, byPriority } from './helpers.js';
-import { unbalancedBleed, skill } from './archetypes.js';
+import { unbalancedBleed, skill, talentShotSpot, boomLife } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
 import { lifeTurns } from '../../projectiles.js';
@@ -31,11 +31,11 @@ import { enemyAttackFrom } from '../../ai.js';
 
 /**
  * 冰原卫法者 / 冰原御法者's knock-out blast, projectile_enemy_krgrg (battle/prefabs/[uc]projectiles): its CircleCollider2D
- * radius, and its LIMITED `_lifeTime` — no movement, `_alwaysReachInTheEnd` with `_onlyCheckHitWhenReachTarget`, so it
- * strikes as its life ends (docs/rules/sim.md 「오퍼레이터 투사체」: the same reading as 迷迭香 S2's shell). The data's
- * talentProj.Boom.life is the same 1.2.
+ * radius. Its LIMITED `_lifeTime` (no movement, `_alwaysReachInTheEnd` with `_onlyCheckHitWhenReachTarget`, so it strikes as
+ * its life ends — docs/rules/sim.md 「오퍼레이터 투사체」: the same reading as 迷迭香 S2's shell) and its point are the data's
+ * talentProj.Boom (archetypes.js boomLife, talentShotSpot).
  */
-const KRGRG_BLAST_RADIUS = 1.65, KRGRG_BLAST_DELAY = 1.2;
+const KRGRG_BLAST_RADIUS = 1.65;
 
 /**
  * 速射轻弩手 / 速射劲弩手's `Muzzle` and 马特奥的近卫's `Muzzle_1` / `Muzzle_2` at their shots (muzzleAt): the bone in Skill /
@@ -122,8 +122,8 @@ function bombBlast(b, e, at, r, scale, atk = e.s.atk) {
 
 /**
  * 冰原卫法者 / 冰原御法者 (enm_pfb_9). Talents/Boom: a BslimeTalent_1 whose buff krgrg_t_boom (projectile_on_killed: on its
- * knock-out, not while 沉默 — the handbook line is SILENCE) emits projectile_enemy_krgrg where it fell; KRGRG_BLAST_DELAY s
- * later every ground unit of both sides within KRGRG_BLAST_RADIUS takes its ATK × `boom.atk_scale` as arts (the projectile's
+ * knock-out, not while 沉默 — the handbook line is SILENCE) emits projectile_enemy_krgrg at its muzzle (talentShotSpot; until
+ * 2026-12-16 at its spot); as that projectile's life ends (boomLife) every ground unit of both sides within KRGRG_BLAST_RADIUS takes its ATK × `boom.atk_scale` as arts (the projectile's
  * AdvancedApplyDamage MAGICAL, SPLASH) and `boom.cold` s of 寒冷 (its buff enemy_krgrg_boom: e2c_cold on an operator, c2e_cold
  * on an enemy — the second cold of an enemy freezes it, Battle.applyStatus). Talents/unbalanced_bleed: unbalancedBleed.
  * The battle waits for the blast.
@@ -135,10 +135,10 @@ function kitIceGuard(ab) {
     sil: true,
     death(c, b, e) {
       if (c.reason !== 'killed') return;
-      const x = e.x, y = e.y, atk = e.s.atk;
-      // the projectile appears where it fell (its `_effectsToTargetWhenStart`), the blast is its end
-      b.fx('telegraph', { x, y, r: KRGRG_BLAST_RADIUS, dur: KRGRG_BLAST_DELAY, kind: 'deathBoom', id: e.id, ability: 'Boom' });
-      b.after(KRGRG_BLAST_DELAY, () => {
+      const { x, y } = talentShotSpot(e, 'Boom'), atk = e.s.atk, life = boomLife(e, 'Boom');
+      // the projectile appears at its muzzle (its `_effectsToTargetWhenStart`), the blast is its end
+      b.fx('telegraph', { x, y, r: KRGRG_BLAST_RADIUS, dur: life, kind: 'deathBoom', id: e.id, ability: 'Boom' });
+      b.after(life, () => {
         b.fx('explode', { x, y, r: KRGRG_BLAST_RADIUS, kind: 'deathBoom', id: e.id, ability: 'Boom' });
         for (const u of bothSidesAt(b, e, x, y, KRGRG_BLAST_RADIUS)) {
           if (scale > 0) hurt(b, e, u, atk * scale, 'arts', { tags: ['splash'] });

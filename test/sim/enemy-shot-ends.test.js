@@ -177,3 +177,34 @@ test('a talent\'s shot leaves the muzzle its buff template names (假想敌：�
       `${id}: its talent shot leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].ends)} (helpers.js shoot; ${RULE})`);
   }
 });
+
+test('a death blast that stays where it is made centres on its muzzle (高能源石虫, 冰爆源石虫, 冰原卫法者) and strikes as its life ends', () => {
+  // data/enemies.json `talentProj.Boom` (`move` NONE): `from` (tools/build-data.mjs enemyTalentShotFroms — the template's
+  // EmitProjectile MUZZLE) and `life`; content/enemies/archetypes.js deathBoom `proj` and critic.js kitIceGuard read both
+  // (talentShotSpot, boomLife — until 2026-12-16 the blast stood on the enemy's spot, and 冰原卫法者's life was a hand constant)
+  const act3 = read('../../data/seasons/act3autochess/enemies.json');
+  for (const [id, season] of [['enemy_1021_bslime', null], ['enemy_1067_snslime', null], ['enemy_1191_krgrg', 'act3autochess']]) {
+    const rec = (season ? act3 : ENEMIES)[id].talentProj?.Boom;
+    assert.ok(rec?.from?.F && rec.life > 0, `${id}: its death blast's from and life (tools/build-data.mjs enemyTalentShotFroms; ${RULE})`);
+    const h = makeBattle({
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, ...(season ? { season } : {}),
+      defs: { chess: { t_wall: WALL } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+      units: [{ chessId: 't_wall', row: 9, col: 8 }],
+    });
+    h.step();
+    const e = h.spawn(id, { pos: [9, 6], routeIndex: 0, mods: { speedMul: 0 } });
+    h.b.kill(e, h.b.allies()[0]);
+    h.step();
+    const at = [e.x + rightOf(rec.from)[0], e.y + rightOf(rec.from)[1]];
+    const close = (a, b) => Math.abs(a[0] - b[0]) < 0.006 && Math.abs(a[1] - b[1]) < 0.006;   // (fx places are rounded to 0.01)
+    const fx = (kind) => h.eventsOf('fx').filter((x) => x[1] === kind && x[4]?.kind === 'deathBoom' && x[4].id === e.id);
+    const tg = fx('telegraph');
+    assert.ok(tg.length === 1 && close([tg[0][2], tg[0][3]], at) && tg[0][4].dur === rec.life,
+      `${id}: the blast appears at its muzzle ${JSON.stringify(at)} for ${rec.life} s, got ${JSON.stringify(tg[0])} (archetypes.js talentShotSpot; ${RULE})`);
+    h.run(rec.life + 0.1);
+    const ex = fx('explode');
+    assert.ok(ex.length === 1 && close([ex[0][2], ex[0][3]], at), `${id}: it strikes there, got ${JSON.stringify(ex[0])} (${RULE})`);
+  }
+  // (a prefab without the point — 恶尘源石虫, 新手祭司学徒: no Muzzle — leaves its blast without `from`: the enemy's spot)
+  assert.equal(act3.enemy_1424_lrboom.talentProj.Boom.from, undefined, 'enemy_1424_lrboom: no Muzzle, no from');
+});

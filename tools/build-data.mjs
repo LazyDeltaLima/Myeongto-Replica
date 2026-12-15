@@ -4284,10 +4284,12 @@ function enemySkillShotFroms(ctx, spine, skills, skillCast) {
 }
 
 /**
- * Where an enemy's flying talent shots leave its model (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄): each `talentProj`
- * shot that homes from a model point (the point its buff template's emitting node names) gets `from` { F } as enemyShotFroms — its
- * point where the bone stands in the first frame of the enemy's attack clip (mount-poses.mjs enemyTalentShotPoses). 假想敌：蚀裂's
- * poison cloud (content/enemies/dot.js), 假想敌：镜波's throw (reflection.js). Mutates the shots.
+ * Where an enemy's talent shots leave its model (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄): each `talentProj`
+ * shot that homes from a model point or stays at one (`move` NONE; the point its buff template's emitting node names) gets
+ * `from` { F } as enemyShotFroms — its point where the bone stands in the first frame of the enemy's attack clip
+ * (mount-poses.mjs enemyTalentShotPoses). 假想敌：蚀裂's poison cloud (content/enemies/dot.js), 假想敌：镜波's throw
+ * (reflection.js); the death blasts of 高能源石虫 / 冰爆源石虫 (archetypes.js deathBoom) and 冰原卫法者 (critic.js kitIceGuard)
+ * centred there. A prefab without the point (恶尘源石虫, 新手祭司学徒: no Muzzle) leaves its shot without `from`. Mutates the shots.
  */
 function enemyTalentShotFroms(ctx, spine, shots, attackAnim) {
   if (shots) poseFroms(ctx, spine, enemyTalentShotPoses(shots.talentProj, attackAnim, spine));

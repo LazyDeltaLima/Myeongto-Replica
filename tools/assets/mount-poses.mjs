@@ -28,7 +28,7 @@
 // one `attackAnim…duo.mount`) leave their point at the strike of each attack clip as an operator's do: written under its
 // prefab key as `"<clip>@<clip seconds>": { muzzle | sp<N>: { F: [x, y] } }` (enemyShotPoses) and read by build-data's
 // enemyShotFroms; so do its skills' shots (`skills[i].proj`) at the strike of their cast's clip (enemySkillShotPoses,
-// build-data enemySkillShotFroms), and its talents' (`talentProj`) in the first frame of its attack clip (enemyTalentShotPoses,
+// build-data enemySkillShotFroms), and its talents' (`talentProj`, the death blasts that stay where they are made too) in the first frame of its attack clip (enemyTalentShotPoses,
 // build-data enemyTalentShotFroms). It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
 // build-data → this → build-data. Any shooter it cannot pose (no point record, no such bone or clip, no skeleton on disk)
 // stops it with the list.
@@ -236,19 +236,26 @@ export function enemySkillShotPoses(skills, skillCast, where = '') {
 }
 
 /**
- * Every pose an enemy's flying talent shots need: [{ rec, point, clip, t, key, where }] — each `talentProj` shot (data/enemies.json,
+ * A talent shot that stays where it is made (`move` NONE: a death blast — `EmitProjectile` creates it at its node's point, and its
+ * HitBehaviour strikes inside its collider as its life ends, `OnProjectileStop`) at a model point.
+ */
+const staysAtPoint = (s) => !!s && typeof s.key === 'string' && s.move === 'NONE' && !!mountKey(s.mount);
+
+/**
+ * Every pose an enemy's talent shots need: [{ rec, point, clip, t, key, where }] — each `talentProj` shot (data/enemies.json,
  * build-data enemyProjectiles: the point its buff template's emitting node names, enemy_projectiles.py talent_emits) that homes from
- * a model point, posed in the first frame of its first attack mode's clip (the stance between swings, as enemyHitAt's). A talent
+ * a model point or stays at one (staysAtPoint: 高能源石虫's, 冰爆源石虫's and 冰原卫法者's death blasts), posed in the first frame of its
+ * first attack mode's clip (the stance between swings, as enemyHitAt's). A talent
  * fires on an event, not in a clip of its own: the client reads the bone where the last drawn frame left it [추정·엔진: the frame
  * before the event — 假想敌：蚀裂's muzzle stands still in its Idle, Move and Attack clips; only its Die clip moves it]. One whose
  * enemy has no attack clip is listed with no key (mount-poses / build-data stop on it). build-data enemyTalentShotFroms writes
- * each one's `from`; the kits fly it through content/enemies/helpers.js shoot.
+ * each one's `from`; the kits fly it through content/enemies/helpers.js shoot, or centre the blast there (archetypes.js talentShotSpot).
  */
 export function enemyTalentShotPoses(talentProj, attackAnim, where = '') {
   const out = [];
   const clip = typeof attackAnim?.clip === 'string' ? attackAnim.clip : null;
   for (const [name, s] of Object.entries(talentProj && typeof talentProj === 'object' ? talentProj : {})) {
-    if (!homesFromPoint(s)) continue;
+    if (!homesFromPoint(s) && !staysAtPoint(s)) continue;
     out.push({ rec: s, point: mountKey(s.mount), clip, t: 0, key: clip ? poseKey(clip, 0) : null, where: `${where} talent ${name} (${s.mount})` });
   }
   return out;
