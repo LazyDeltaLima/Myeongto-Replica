@@ -114,11 +114,11 @@ test('空弦 S2 \'volley\' `from`: each bounce flies trail_02 from the enemy the
   layer.onEvent(['fx', 'volley', 0, 0, { id: 4, targets: [8], skill: 'archet_2' }], views);
   assert.deepEqual(take('spawn'), ['spawn:archet_skill_02_trail_01'], 'her shot (projectile_chr_archet_s2 `_mainEffect`)');
   layer.onEvent(['skill', 4, 0], views);   // an instant skill: the bounces come after its window
-  layer.onEvent(['fx', 'volley', 0, 0, { id: 4, targets: [9], from: 8, skill: 'archet_2' }], views);
+  layer.onEvent(['fx', 'volley', 0, 0, { id: 4, targets: [9], from: 8, speed: 6, skill: 'archet_2' }], views);
   assert.deepEqual(take('spawn'), [], 'the drawn arrow has not reached 8 yet');
   layer.update(0.25);   // 2 tiles at 10 tiles / s
   assert.deepEqual(take().filter((s) => /trail|hit/.test(s)).sort(), ['attackHit:archet_skill_02_hit@8', 'spawn:archet_skill_02_trail_02']);
-  layer.update(0.2);   // 1 tile at its `_speedAfterFirstReach` 6
+  layer.update(0.2);   // 1 tile at the event's `speed` (its `_speedAfterFirstReach` 6)
   assert.deepEqual(take('attackHit'), ['attackHit:archet_skill_02_hit@9']);
 }));
 

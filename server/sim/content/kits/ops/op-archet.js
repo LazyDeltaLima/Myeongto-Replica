@@ -3,6 +3,7 @@
 
 import { canTargetEnemy } from '../../../targeting.js';
 import { bodyDist } from '../../../body.js';
+import { hypot } from '../../../detmath.js';
 import {
   num, defOf, talentBb, moduleTalentBb, altSkills, instantKindOf, groundAspd, alive, fx, enemiesOn, isLeader, giveSp,
 } from '../shared/tier3.js';
@@ -18,16 +19,22 @@ function profileMul(battle, unit, target) {
   return typeof m === 'number' && Number.isFinite(m) ? m : 1;
 }
 /**
- * Targetable enemies within `r` tiles of (x, y), nearest first (spawn order breaks ties), excluding `skip`.
- * @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {number} r @param {Set<Unit> | null} [skip]
+ * Targetable enemies within `r` tiles of (x, y), nearest first (spawn order breaks ties), excluding `skip`. Nearest by the
+ * edge of their body, or with `byPos` by their own spot (a NearestRangeSelector's order, checked against the official
+ * client: the squared distance of each one's map position to the point).
+ * @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {number} r @param {Set<Unit> | null} [skip] @param {boolean} [byPos]
  */
-function enemiesAround(battle, unit, x, y, r, skip = null) {
+function enemiesAround(battle, unit, x, y, r, skip = null, byPos = false) {
   const out = battle.foesInRadius(x, y, r).filter((/** @type {Unit} */ e) => !(skip && skip.has(e)) && canTargetEnemy(unit, e, { canHitFly: true }));
-  const d = (/** @type {Unit} */ e) => bodyDist(e, x, y);
+  const d = (/** @type {Unit} */ e) => (byPos ? hypot(e.x - x, e.y - y) : bodyDist(e, x, y));
   return out.sort((a, b) => d(a) - d(b) || (a.spawnSeq ?? a.id) - (b.spawnSeq ?? b.id));
 }
-/** 周围 (around a target) for 空弦's scatter / bounce arrows [ASSUMED radius, tiles: not in the data]. */
+/** 周围 (around a target) for 空弦's scatter / bounce arrows: S2's bounce reaches that far (projectile_chr_archet_s2's
+ *  selector circle, r 1.5 with `_ignoreRangeScale` — official client); S1's scatter [ASSUMED·미조사: its own range not read]. */
 const AROUND_R = 1.5;
+/** 空弦 S2: the hits on one enemy after the first come this far apart (projectile_chr_archet_s2's BounceHitBehaviour
+ *  `_perDamageInterval` with `_bounceTimesAsDamageTimes`, no blackboard key in skchr_archet_2 — official client). */
+const PURSUIT_HIT_IV = 0.15;
 
 /** @type {KitFns} */
 export default {
@@ -84,26 +91,36 @@ export default {
                 const first = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0];
                 if (!first) return;
                 const seen = new Set();
-                // 'volley' { targets, from? }: the arrow's flight for the client — from her, then on every bounce from the enemy
-                // it left (`from`; projectile_chr_archet_s2 `_mainEffectToReplace` archet_skill_02_trail_02 after the first reach)
-                // The first leaves her muzzle for the enemy's hit point at projectile_chr_archet_s2's `_speed` (shot.skills[1]:
-                // shotPath, docs/rules/sim.md 「투사체의 출발·도착 점」); a bounce leaves the spot of the enemy it reached at 16 tiles / s
-                // [추정·미조사: BouncedAdvancedMovement's bounce speed and points not yet checked against the client]
-                const fire = (/** @type {{ x: number, y: number }} */ from, /** @type {Unit} */ target, /** @type {number} */ n, /** @type {{ speed: number, ends: { from: number[], to: number[] } } | null} */ first = null) => {
+                // 'volley' { targets, from?, speed? }: the arrow's flight for the client — from her, then on every bounce from the
+                // enemy it left (`from`, at `speed`; projectile_chr_archet_s2 `_mainEffectToReplace` archet_skill_02_trail_02 after
+                // the first reach). Checked against the official client (docs/rules/sim.md 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체):
+                // the first leaves her muzzle for the enemy's hit point at the projectile's `_speed` (shot.skills[1]: shotPath); on
+                // a reach its BounceHitBehaviour hits that enemy now and schedules the rest of its n hits PURSUIT_HIT_IV apart, then
+                // at once turns it (BouncedAdvancedMovement.ChangeTraceTarget) from where it is — the hit point it reached — to the
+                // next one's hit point at `_speedAfterFirstReach` (the record's `bounce`)
+                const shot = unit.def?.shot?.skills?.[1];
+                const bounce = Number(shot?.bounce);
+                if (!(bounce > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: skchr_archet_2's shot has no \`bounce\` speed (tools/local-extract/enemy_projectiles.py movement)`);
+                const fire = (/** @type {{ x: number, y: number }} */ from, /** @type {Unit} */ target, /** @type {number} */ n, /** @type {{ speed: number, ends: { from: number[], to: number[] } }} */ path) => {
                   seen.add(target);
                   battle.addProjectile({
-                    from, target, speed: first ? first.speed : 16, ...(first ? { ends: first.ends } : {}), visual: 'arrow', source: unit, hitDead: true,
+                    from, target, speed: path.speed, ends: path.ends, visual: 'arrow', source: unit, hitDead: true,
                     onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x, y }) => {
-                      if (t && t.alive) for (let i = 0; i < n && t.alive; i++) physHit(battle, unit, t, sc, 'archetPursuit');
+                      if (t && t.alive) {
+                        physHit(battle, unit, t, sc, 'archetPursuit');
+                        for (let i = 1; i < n; i++) battle.after(i * PURSUIT_HIT_IV, () => { if (t.alive) physHit(battle, unit, t, sc, 'archetPursuit'); });
+                      }
                       if (n <= 1) return;
-                      const next = enemiesAround(battle, unit, x, y, AROUND_R, seen)[0];
+                      const next = enemiesAround(battle, unit, x, y, AROUND_R, seen, true)[0];
                       if (!next) return;
-                      fire({ x, y }, next, n - 1);
-                      fx(battle, 'volley', unit, { targets: [next.id], from: target.id, skill: 'archet_2' });
+                      // from the hit point it reached (that enemy's, as the shot at it aimed) to the next one's
+                      const ends = { from: shotPath(unit, shot, target).ends.to, to: shotPath(unit, shot, next).ends.to };
+                      fire({ x, y }, next, n - 1, { speed: bounce, ends });
+                      fx(battle, 'volley', unit, { targets: [next.id], from: target.id, speed: bounce, skill: 'archet_2' });
                     },
                   });
                 };
-                const path = shotPath(unit, unit.def?.shot?.skills?.[1], first);
+                const path = shotPath(unit, shot, first);
                 fire(unit, first, times, path);
                 fx(battle, 'volley', unit, { targets: [first.id], skill: 'archet_2', flight: path.flight });
               },

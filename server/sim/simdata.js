@@ -498,7 +498,8 @@ export function normShot(p) {
  * ability's facing flag when not 1 (shared/shotFlight.js shotEnds). `turns` /
  * `wait`: normShot (迷迭香 S2's hit comes at the end of its 1.2 s life, 寒檀 S2's 0.6 s after it reached: the data's `land`);
  * `trace`: an AttachToTarget that hits its own target in the end
- * wherever that one stands, while it lives (烛煌 S3; the others hit only the enemies in their collider — ai.js).
+ * wherever that one stands, while it lives (烛煌 S3; the others hit only the enemies in their collider — ai.js); `bounce`: the
+ * speed of a bouncing one's legs after its first reach (`_speedAfterFirstReach`: 空弦 S2, kits op-archet.js).
  * @param {Record<string, any> | null | undefined} s
  */
 function normOpShot(s) {
@@ -510,7 +511,8 @@ function normOpShot(s) {
     const from = normMount(p.from);
     // `face`: the firing ability's facing flag when not 1 (shared/shotFlight.js shotEnds: the side its muzzle is on)
     const face = Number.isInteger(p.face) && p.face >= 0 && p.face <= 4 && p.face !== 1 ? { face: p.face } : {};
-    return { ...n, key: n.key || null, ...face, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}), ...(from ? { from } : {}) };
+    const bounce = Number(p.bounce) > 0 ? { bounce: Number(p.bounce) } : {};
+    return { ...n, key: n.key || null, ...face, ...bounce, ...(p.trace ? { trace: true } : {}), ...(p.combat ? { combat: true } : {}), ...(p.melee ? { melee: normShot(p.melee) } : {}), ...(Array.isArray(p.drone) ? { drone: p.drone.map((/** @type {{ key?: string, from?: Record<string, unknown> }} */ d) => { const f = normMount(d.from); return { ...normShot(d), ...(f ? { from: f } : {}) }; }) } : {}), ...(from ? { from } : {}) };
   };
   // a buff's projectiles by buff key (`emits`: 逻各斯 T1 logos_t_1, S1 logos_s_1[kill]) — normShot plus `points` [{ mount, mp: its
   // Entity.MountPointType, from (the Default mode's), skillFrom[i] (skill i's mode, null = the Default one's) }], `loop`, `start`

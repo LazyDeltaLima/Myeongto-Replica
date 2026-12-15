@@ -15246,6 +15246,7 @@
    "enemy_2001_duckmi spawn:aura duckmi_buff_02_start → self"
   ],
   "roster-039": [
+   "- spawn archet_skill_02_hit → enemy",
    "- spawn archet_skill_02_trail_01",
    "- spawn archet_skill_02_trail_02",
    "- spawn common_enemy_hit_01 → ally",

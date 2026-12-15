@@ -3078,9 +3078,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return true;
   }
   // 2026-10-24 (묶음 S9): a bouncing skill shot's later flights — 空弦 S2's projectile_chr_archet_s2 `_replaceMainEffectWhenReach`
-  // with `_mainEffectToReplace` archet_skill_02_trail_02, at its `_speedAfterFirstReach` 6 tiles / s (EN [uc]projectiles.ab)
-  /** @type {Readonly<Record<string, { name: string, speed: number } | undefined>>} */
-  const BOUNCE_SHOT = Object.freeze({ archet: Object.freeze({ name: 'archet_skill_02_trail_02', speed: 6 }) });
+  // with `_mainEffectToReplace` archet_skill_02_trail_02 (EN [uc]projectiles.ab); they fly at the speed the sim's event carries
+  // (its `_speedAfterFirstReach`, data shot `bounce`: server kits op-archet.js)
+  /** @type {Readonly<Record<string, { name: string } | undefined>>} */
+  const BOUNCE_SHOT = Object.freeze({ archet: Object.freeze({ name: 'archet_skill_02_trail_02' }) });
   const shotLand = new WeakMap();   // view → when the last skill shot drawn at it lands (clockS)
   /**
    * 2026-10-21 (이펙트 연결 전수 ①): a skill's own projectile (modes.json skills[i].shot, char_modes.py — the `_mainEffect`
@@ -3088,7 +3089,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * events of skills whose window has no attack to carry it (takeShot): 流星 S2 'volley', 崖心 S2 'pull', 波登可 S2 / 锡人 /
    * 引星棘刺 'zone'. At the sim's speed of that skill's shot (data/chess.json shot.skills[i]: speeds.js opShot; none read:
    * 10 tiles / s [추정]) on its PARACURVE `height` arc (a thrown one: its own record's), from her muzzle; a `_line` of the list (崖心's rope) runs from her to
-   * the flying head (ropeLine). `land` runs as it lands. `via` { from, name, speed }: a bounce of that shot (BOUNCE_SHOT) from
+   * the flying head (ropeLine). `land` runs as it lands. `via` { from, name, speed }: a bounce of that shot (BOUNCE_SHOT, at the event's `speed`) from
    * the unit `from` it reached. The flight time (s), or -1 with nothing to fly.
    * @param {View} src
    * @param {View | Anchor | null | undefined} to
@@ -3189,8 +3190,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const src = views.get(e[1] === 'pull' ? o.src : o.id);
     const ids = e[1] === 'pull' ? [o.id] : Array.isArray(o.targets) ? o.targets : [];
     // (2026-10-24, 묶음 S9) a bounce ('volley' `from`: the enemy the arrow left — 空弦 S2) flies after the skill's window, once
-    // the drawn arrow has reached `from` (shotLand: the sim's arrow is faster than the client's)
-    const bounce = o.from != null ? BOUNCE_SHOT[/** @type {string} */ (bundleOf(src)?.bundle)] : null, at = bounce ? views.get(o.from) : null;
+    // the drawn arrow has reached `from` (shotLand: a drawn flight can end after the sim's reach)
+    const trail = o.from != null && Number(o.speed) > 0 ? BOUNCE_SHOT[/** @type {string} */ (bundleOf(src)?.bundle)] : null;
+    const bounce = trail ? { ...trail, speed: Number(o.speed) } : null, at = bounce ? views.get(o.from) : null;
     if ((!src?._fxSkillOn && !at) || !ids.length || (o.from != null && !at)) return false;
     const sk = skillBind(src), hits = extracted(src, sk?.shotHit?.length ? sk.shotHit : sk?.target);
     let n = 0;

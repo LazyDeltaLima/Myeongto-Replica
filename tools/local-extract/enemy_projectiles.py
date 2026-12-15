@@ -11,7 +11,8 @@ template the point it leaves: talent_emits). The projectile prefab
 classes, namespace Torappu.Battle.Projectiles):
 
   AdvancedMovement   `_moveType` (AdvancedMovement.MoveType: TRACE_TARGET_WITH_SPEED, FIXED_DIRECTION …), `_speed`,
-                     `_delayToStart` (delay), `_delayAfterReached` (stay), `_constDirection` with `_useConstDirection`
+                     `_delayToStart` (delay), `_delayAfterReached` (stay), `_constDirection` with `_useConstDirection`;
+                     a BouncedAdvancedMovement's `_speedAfterFirstReach` → `bounce` (the speed of its legs after the first)
   ParacurveMovement  `_raiseHeight` → move PARACURVE `height`, `_noRaiseHeightThreshold` → `noRaise` (within it of its
                      target at launch it does not rise; render/fx/projectiles.js lobZ): the horizontal speed is `_speed` towards the target's current
                      position (the client's ParacurveMovement.OnInit / _CalculateNextPosition: flight time = horizontal
@@ -100,7 +101,19 @@ BASIC_MOVEMENT = {'_rotateToTarget', '_forceReachedWhenTimeup', '_useSourceDirec
 
 
 def movement(d):
-    """(move, fields) of a movement MonoBehaviour, or None when `d` is none."""
+    """(move, fields) of a movement MonoBehaviour, or None when `d` is none. A bouncing one (BouncedAdvancedMovement,
+    BouncedWithParacurveMovement) adds `bounce` = its `_speedAfterFirstReach`: every leg after its first reach flies at it
+    (the client's BouncedAdvancedMovement.OnInit sets the speed to it once ChangeTraceTarget has turned it to the next target)."""
+    m = _movement(d)
+    if m is not None and '_speedAfterFirstReach' in d:
+        v = d['_speedAfterFirstReach']
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or v <= 0:
+            raise SystemExit(f'a bouncing movement whose `_speedAfterFirstReach` is no speed: {v!r}')
+        m['bounce'] = num(v)
+    return m
+
+
+def _movement(d):
     if '_moveType' in d:
         out = {'move': enum(MOVES, d['_moveType']), 'speed': num(d.get('_speed', 0))}
         if d.get('_delayToStart'):

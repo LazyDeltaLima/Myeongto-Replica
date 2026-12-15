@@ -1245,6 +1245,21 @@ test('3_21 空弦 S2 箭矢·追猎 (charges): times hits on the target, then bo
     const order = [...new Set(hits.map((c) => c.target.defId))].map(ids);
     const vol = h.eventsOf('fx').filter((e) => e[1] === 'volley' && e[4]?.id === u.id).map((e) => [e[4].from ?? null, ...e[4].targets]);
     assert.deepEqual(vol, [[null, order[0]], [order[0], order[1]], [order[1], order[2]]]);
+    // official (docs/rules/sim.md 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체): an enemy's hits come 0.15 s apart
+    // (`_perDamageInterval`), the bounce leaves at the first one and flies at the record's `bounce` (`_speedAfterFirstReach`)
+    const bounce = u.def.shot.skills[1].bounce;
+    assert.equal(bounce, 6, 'projectile_chr_archet_s2 `_speedAfterFirstReach` (tools/local-extract/enemy_projectiles.py movement)');
+    const at = (k) => hits.filter((c) => c.target.defId === k).map((c) => c.t);
+    for (const k of new Set(hits.map((c) => c.target.defId))) {
+      const ts = at(k);
+      for (let i = 1; i < ts.length; i++) assert.ok(ts[i] - ts[0] > 0.15 * i - 1e-9 && ts[i] - ts[0] < 0.15 * i + h.TICK + 1e-9, `${k}: hits ${ts.join(', ')} not 0.15 s apart`);
+    }
+    const firsts = [...new Set(hits.map((c) => c.target.defId))].map((k) => at(k)[0]);
+    for (let i = 1; i < firsts.length; i++) {
+      const fly = firsts[i] - firsts[i - 1];   // 1 tile between the dummies (no hit points: unit to unit)
+      assert.ok(Math.abs(fly - 1 / bounce) <= 2 * h.TICK, `bounce ${i} flew ${fly} s, not 1 tile at ${bounce} tiles / s`);
+    }
+    assert.deepEqual(h.eventsOf('fx').filter((e) => e[1] === 'volley' && e[4]?.from != null).map((e) => e[4].speed), [bounce, bounce], 'the event carries the bounce speed (render/fxgame.js skillShotFx)');
     done(h);
   }
   // a lone target takes all the hits of the first volley only (no one to bounce to)
