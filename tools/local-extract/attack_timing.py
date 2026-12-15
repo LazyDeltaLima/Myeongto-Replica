@@ -39,7 +39,8 @@ that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled t
 (dead_keys; tools/build-data.mjs recycleDelay). An enemy's `roles` = {idle, move, die}: the clips its first mode's Idle /
 Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips); `moveScale` =
 how its walk clip follows its move speed when not the common way ({keep: 1} | {bySpeed: 1, range?: [lo, hi]}: move_scale);
-`height` = its root unit's `_height` when not 0 (root_height: the tiles its body is drawn above the ground). A summon's
+`height` = its root unit's `_height` when not 0 (root_height: the tiles its body is drawn above the ground), `spineLike` 1
+when its root unit has `_useSpineLikeHeightUpdate` (spine_like: that height is drawn along its model's plane). A summon's
 `noModel` 1 = its prefab draws no skeleton (no_model); `hideHp` / `hideSp` 1 = its prefab never shows its HP / SP bar,
 `modeHide` a mode's own setting of the two (hidden_bars).
 An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
@@ -647,6 +648,15 @@ def root_height(sub, root):
     return num(v) if v else 0
 
 
+def spine_like(sub, root):
+    """Whether the prefab root unit has `Enemy._useSpineLikeHeightUpdate`: the client's `HeightController
+    ._UpdateSpineHeightControl` then moves an extra transform between the root and its `Graphic` so that, while it flies,
+    the model stands its height along its own (−30°-turned) up instead of straight up (docs/rules/render.md 「적 몸의 높이」
+    몸 기울기). Its `_spineLikeHeightUpdateRatio` only scales a moving tile's shift, which this mode has none of."""
+    unit = next((d for gp, d, _ in sub if gp == root and '_height' in d), None)
+    return bool((unit or {}).get('_useSpineLikeHeightUpdate'))
+
+
 def no_model(sub):
     """Whether a prefab draws no skeleton of its own: none of its components holds a `skeletonDataAsset` (its animator an
     EmptyAnimator — 一会儿见！'s marker — or a mesh one). tools/build-data.mjs `noModel`; docs/rules/render.md 「규정 새 적 모델」."""
@@ -730,6 +740,9 @@ def enemy_entries(path, wanted):
         h = root_height(sub, root)
         if h:
             e['height'] = h
+        # that height drawn along the model's plane (spine_like; tools/build-data.mjs `spineLike`, render/units.js _spineLift)
+        if spine_like(sub, root):
+            e['spineLike'] = 1
         # its 「Die」 clip per mode when it is recycled that long after its death (dead_clips; `with_clips` leaves it: no `anim`)
         e.update(dead_clips(sub, root, modes or [base]))
         e = with_clips(e, anim_table(sub, root)) if e else e

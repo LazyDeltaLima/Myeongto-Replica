@@ -2393,6 +2393,7 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       abnormal: tokenAbnormal(ctx, 'enemy_9012_acloon'), ...tokenCategory(ctx, 'enemy_9012_acloon'), variants: {},
       // its enemy prefab's body height (enemies.json `height`: its `Enemy.HeightController` draws it there, render/units.js)
       ...(loon.height ? { height: loon.height } : {}),
+      ...(loon.spineLike ? { spineLike: true } : {}),
       // its enemy prefab's drawn size (enemies.json `modelScale`, enemyModelSize — render/units.js modelK)
       ...(loon.modelScale ? { modelScale: loon.modelScale } : {}),
       assets: { avatar: loon.iconId, spine: loon.spine, isEnemyModel: true },
@@ -3615,6 +3616,18 @@ function enemyHeightOf(row, key) {
   return h;
 }
 
+/**
+ * An enemy row's `spineLike` (attack_timing.py spine_like: its prefab root's `Enemy._useSpineLikeHeightUpdate`) → enemies.json
+ * `spineLike: true`, or null: while it flies the client draws its height along its model's own up, not straight up
+ * (render/units.js _spineLift — docs/rules/render.md 「적 몸의 높이」 몸 기울기). Stops on a value it does not know.
+ */
+function enemySpineLikeOf(row, key) {
+  const v = row?.spineLike;
+  if (v == null) return null;
+  if (v !== 1) throw new Error(`enemy ${key}: spineLike ${JSON.stringify(v)} is not 1 (tools/local-extract/attack_timing.py spine_like) — docs/rules/render.md 「적 몸의 높이」`);
+  return true;
+}
+
 /** An enemy's row of local-attack-timing.json `enemies` (by its prefab, else its key), or undefined. */
 function enemyTiming(ctx, spineId, key) {
   return ctx.attackTiming?.enemies?.[spineId] ?? ctx.attackTiming?.enemies?.[key];
@@ -4611,6 +4624,9 @@ function buildEnemies(ctx) {
       ...(moveScaleOf(timingRow?.moveScale) ? { moveScale: moveScaleOf(timingRow?.moveScale) } : {}),
       // the tiles its body is drawn above the ground (its prefab root's `_height`, enemyHeightOf; display only: render/units.js)
       ...(enemyHeightOf(timingRow, key) != null ? { height: enemyHeightOf(timingRow, key) } : {}),
+      // that height drawn along the model's plane while it flies (its prefab root's `_useSpineLikeHeightUpdate`,
+      // enemySpineLikeOf; display only: render/units.js _spineLift)
+      ...(enemySpineLikeOf(timingRow, key) ? { spineLike: true } : {}),
       // an enemy without a normal attack of its own (applyWay NONE / ATK 0) whose prefab's mode still has an Attack ability:
       // its attack slot comes round for its skills (the client's `Enemy.AttackWrapper.SearchTarget` asks `Unit.hasAttack`
       // = the mode's `_attack`, not the table, then whether that ability `isReady`) — content/enemies.js skillSlot

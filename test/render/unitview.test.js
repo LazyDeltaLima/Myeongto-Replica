@@ -543,6 +543,32 @@ describe('an enemy body stands at its prefab height (Enemy.HeightController)', (
     run(y, 1);
     assert.ok(Math.abs(y.hover - 1) < 1e-9, `${y.hover}`);
   });
+
+  test('开天汽水瓶 / 遮天面包机 (`_useSpineLikeHeightUpdate`) stand their height along the model\'s up from the first frame; on the ground straight up', async (t) => {
+    // docs/rules/render.md 「적 몸의 높이」 몸 기울기: HeightController.OnInit moves the first tick at once, and
+    // _UpdateSpineHeightControl puts the Graphic (0, h cos θ, h sin θ + R) off the root while it flies, 10 % a tick
+    const { SPINE_LIKE } = await import('../../public/js/render/units.js');
+    assert.equal(ENEMIES.enemy_10146_nscola.spineLike, true);
+    assert.equal(ENEMIES.enemy_10147_nsbomb.spineLike, true);
+    assert.equal(ENEMIES.enemy_1005_yokai.spineLike, undefined, 'the other flyers lift straight up');
+    assert.ok(Math.abs(SPINE_LIKE.cos - Math.cos(Math.PI / 6)) < 1e-6 && Math.abs(SPINE_LIKE.up - 0.5) < 1e-6, 'the Graphic\'s X −30°');
+    setPlaces({ enemy_10146_nscola: { face: [0, 0, 0], scale: 0.27, shadow: { at: [0, 0], sx: 0.08, sy: 0.08 } } });
+    t.after(() => setPlaces(null));
+    const v = enemy('enemy_10146_nscola');
+    const h = 0.6, dy = h * Math.cos(Math.PI / 6), dz = h * 0.5 - h;
+    assert.equal(v.hover, h, 'its root at its height before its first frame (not rising at 3 tiles a second)');
+    assert.ok(Math.abs(v.spineDY - dy) < 1e-6 && Math.abs(v.spineDZ - dz) < 1e-6, `${v.spineDY}, ${v.spineDZ}`);
+    await tick(); await tick();
+    run(v, 0.5);
+    const c = cam();
+    assert.ok(Math.abs(v.root.position.y - c.project(5, 12 + dy, h + dz).y) < 1e-6, 'the body h cos 30° rows back and h sin 30° up');
+    assert.ok(c.project(5, 12, 0).y - v.root.position.y > 1.9 * (c.project(5, 12, 0).y - c.project(5, 12, h * 0.5).y), 'the drawn lift is not the straight one');
+    v.flying = false;              // a kit grounds it: the extra transform eases back to 0, 10 % a tick
+    run(v, 1 / 30, 0.5);
+    assert.ok(Math.abs(v.spineDY - dy * 0.9) < 0.01 * dy, `one tick: ${v.spineDY} ≈ ${dy * 0.9}`);
+    run(v, 3, 0.6);
+    assert.ok(Math.abs(v.spineDY) < 1e-3 && Math.abs(v.spineDZ) < 1e-3 && v.hover === h, 'on the ground its root\'s straight lift');
+  });
 });
 
 // docs/rules/render.md 「이륙 높이」 (레이즈 더 썬더브링어): 司霆惊蛰 (char_1043_leizi2) is airborne whenever no skill of hers

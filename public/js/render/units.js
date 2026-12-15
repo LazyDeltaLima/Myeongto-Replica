@@ -83,7 +83,7 @@ import { EliteRing, eliteBadgeTexture, ELITE_BADGE } from './elite-mark.js'; // 
 import { faceOf, turnFace, turnWidth, dirVector, enemyLr, NEAR_SQ, SWITCH_TIME } from './face-turn.js'; // an operator turns to its target (「공격 방향」)
 import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2's glide: when her model is back
 import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手's boomerang in her hand (Spine skin 'Bullet')
-import { loadPlaces, modelPlace, placesVersion } from './fxpoints.js'; // a model's place and shadow in its battle prefab
+import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
 import { TILE_STEALTH_FX } from './fxstatus.js'; // a tile's 隐匿 effect leaves the model's colour
 import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greyed, outlined picture left on its tile
 import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark } from './hud-bars.js'; // local patch: official battle HUD
@@ -272,9 +272,27 @@ export const FLY_HOVER = 1.3;
  * motion or mode moves no height (ChangeMotionMode and SwitchMode never touch that target): 主's 刃 / 盾 shot down stay at
  * 1.5, 守墓石像 flies at its 0. FLY_HOVER stays for the flyers no Enemy prefab draws (an airborne ally, a flying summon).
  * [ASSUMED·engine] the drawn height at its spawn is 0 (the entity's `VisualObject.height` before its first tick is not
- * read): it rises at HEIGHT_SPEED.
+ * read): it rises at HEIGHT_SPEED — but for a SPINE_LIKE one, whose first tick moves it at once (known).
  */
 export const HEIGHT_SPEED = 3;
+/**
+ * An enemy whose prefab root sets `Enemy._useSpineLikeHeightUpdate` (data `spineLike`: 开天汽水瓶 / 遮天面包机) — docs/rules/render.md
+ * 「적 몸의 높이」 몸 기울기, official client. Its `HeightController.OnInit` marks the first tick to move at once, so its root
+ * stands at its height from its first tick. Each tick, before the root moves, `_UpdateSpineHeightControl` moves a transform
+ * the client puts between the root and its `Graphic` (`Enemy.extraSpineControl`): while it flies, towards (0, h cos θ,
+ * h sin θ + R) in Unity's frame — θ its Graphic's turn (GRAPHIC_TILT, X −30°), h its `_height`, R its root's drawn height
+ * (`m_curHeight`) — DELTA_OFFSET (`ease`) of the way a tick, at once on that first tick; in any other motion towards 0.
+ * The root's own lift cancels out: the model stands h along its own up (h cos 30° rows back, h sin 30° up) where another
+ * flyer's stands h straight up — on the 30° camera twice as high on screen. The prefab's `_spineLikeHeightUpdateRatio` only
+ * scales a moving tile's shift, which this mode has none of. `cos` / `up` = cos θ / −sin θ (Unity's z points down).
+ * [ASSUMED·engine] its first view starts settled: the controller is pooled with the entity (`HeightController.Reset` keeps
+ * `m_curHeight`), so a reused one starts there, a new one a tick off and eases back — which a spawn gets is not read.
+ */
+export const SPINE_LIKE = Object.freeze({
+  ease: 0.1,
+  cos: 1 - 2 * GRAPHIC_TILT[0] ** 2,
+  up: -2 * GRAPHIC_TILT[0] * GRAPHIC_TILT[3],
+});
 /**
  * A levitated enemy (the client's `Enemy.States.LevitateState._PlayAnimation`): `SetEnemyLevitateOffset(RAISE_HEIGHT_OFFSET
  * 0.65)` raises its height target (HEIGHT_SPEED both ways: it comes down when the state ends or it dies), and its model
@@ -1295,6 +1313,11 @@ export class UnitView {
     // (the record's `height`, absent = 0; HEIGHT_SPEED), whatever motion a kit gives it; null without such a record (FLY_HOVER)
     /** @type {number | null} */
     this.prefabH = rec && (this.enemyModel || /** @type {{ isEnemyModel?: unknown } | undefined} */ (rec.assets)?.isEnemyModel) ? Number(rec.height) || 0 : null;
+    // its height drawn along its model's plane (the record's `spineLike`, SPINE_LIKE): the root at its height from the first
+    // frame, the body off it by (spineDY rows, spineDZ up) — settled at the start
+    this.spineLike = this.prefabH != null && rec?.spineLike === true;
+    this.spineDY = 0; this.spineDZ = 0;
+    if (this.spineLike) { this.hover = /** @type {number} */ (this.prefabH); if (this.flying) this._spineLift(1); }
     this.levT = -1;               // game s since a levitation began (LEVITATE: its shake), −1 while none
     this.levShake = [0, 0];        // the levitation shake's offset this frame [x, height] in tiles
     /** @type {{ from: number, to: number, wait: number, dur: number, t: number, chant: number, away: boolean } | null} */
@@ -2169,10 +2192,23 @@ export class UnitView {
   _enemyHeight(gdt) {
     const lev = this.alive && this.statuses.has('levitate');
     this.levT = lev ? (this.levT < 0 ? 0 : this.levT + gdt) : -1;
+    if (this.spineLike) this._spineLift(gdt);   // before the root moves (the client reads m_curHeight first)
     const to = this._ownHeight() + (lev ? LEVITATE.raise : 0), step = HEIGHT_SPEED * gdt;
     this.hover = Math.abs(to - this.hover) <= step ? to : this.hover + Math.sign(to - this.hover) * step;
     if (this.levT >= LEVITATE.delay) levShake(this.levT - LEVITATE.delay + (Number(this.id) || 0) * 0.37, this.levShake);
     else { this.levShake[0] = 0; this.levShake[1] = 0; }
+  }
+
+  /**
+   * A SPINE_LIKE enemy's body offset from its root (`spineDY` rows back, `spineDZ` up): while it flies towards its height
+   * along its model's up less its root's (`hover`), else towards 0, SPINE_LIKE.ease of the way a tick (30 a game second:
+   * HEIGHT_SPEED / ease). @param {number} gdt game seconds since the last frame (1: settle at once)
+   */
+  _spineLift(gdt) {
+    const h = this.prefabH || 0;
+    const ty = this.flying ? SPINE_LIKE.cos * h : 0, tz = this.flying ? SPINE_LIKE.up * h - this.hover : 0;
+    const k = gdt >= 1 ? 1 : 1 - Math.pow(1 - SPINE_LIKE.ease, (gdt * HEIGHT_SPEED) / SPINE_LIKE.ease);
+    this.spineDY += (ty - this.spineDY) * k; this.spineDZ += (tz - this.spineDZ) * k;
   }
 
   /** @param {unknown} f */
@@ -2957,9 +2993,10 @@ export class UnitView {
     // clip; a Spine model plays its own and keeps its place (GitHub #61: every ranged attack shoved the model aside)
     const lungeK = this.lunge > 0 && !(this.actor && this.spineReady) ? Math.sin(this.lunge * Math.PI) * 0.12 : 0;
     this.lunge = Math.max(0, this.lunge - dt * 5);
-    const lx = this.lungeDir.x * lungeK + this.levShake[0], ly = this.lungeDir.y * lungeK, lz = this.levShake[1];   // (+ a levitation's shake)
+    // (+ a levitation's shake, + a SPINE_LIKE enemy's body off its root: spineDY / spineDZ)
+    const lx = this.lungeDir.x * lungeK + this.levShake[0], ly = this.lungeDir.y * lungeK + this.spineDY, lz = this.levShake[1] + this.spineDZ;
     let bx = p.x, by = p.y;
-    if (lungeK || lx || lz || this.modelDX || this.faceDX || this.modelDY || this.modelDZ) { const q = cam.project(this.x + this.modelDX + /** @type {number} */ (this.faceDX) + lx, this.y + /** @type {number} */ (this.modelDY) + ly, this.z + /** @type {number} */ (this.modelDZ) + this.hover + this.lift + lz, LG_P); bx = q.x; by = q.y; }
+    if (lungeK || lx || ly || lz || this.modelDX || this.faceDX || this.modelDY || this.modelDZ) { const q = cam.project(this.x + this.modelDX + /** @type {number} */ (this.faceDX) + lx, this.y + /** @type {number} */ (this.modelDY) + ly, this.z + /** @type {number} */ (this.modelDZ) + this.hover + this.lift + lz, LG_P); bx = q.x; by = q.y; }
     // how far the model's feet are drawn below the unit's point, in tiles on screen (fx/camera.js bodyZ: the body and head
     // anchors without a model point follow the model)
     if (!lungeK) this.modelDrop = this.modelPlace && s > 0 ? (by - p.y) / s : 0;
