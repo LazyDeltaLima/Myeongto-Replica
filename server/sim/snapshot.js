@@ -4,7 +4,7 @@
 //   (sp / spMax of a summon with a life bar — unit.countdown, content/tokens.js startCountdown — are the seconds of its life
 //   left / its whole life)
 // UnitInfo = { id, kind, side, ownerId, defId, name, tier, golden, spine, avatar, x, y, facing, dir, maxHp, motion?, boss?, uid?,
-//   form?, skillIndex?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar? }  (skin = the owning player's outfit skinId — a
+//   form?, skillIndex?, skillId?, moduleId?, items?, standInFor?, diy?, skin?, lifeBar? }  (skin = the owning player's outfit skinId — a
 //   summon its owner operator's, which the client maps to the summon's own outfit through that skin's tokenSkinMap:
 //   display only, docs/rules/upstream.md 「오퍼레이터 스킨」; standInFor = the replaced operator's charId of a 补位
 //   stand-in; diy = a 自选 piece's pick { charId, skillIndex, uniEquipId } — defId is its slot, spine / avatar the operator's;
@@ -67,6 +67,9 @@ export function unitInfo(u) {
     uid: u.uid ?? undefined,
     // DESIGN §16: the equipped skill's index (the renderer / audio pick that skill's Spine clip and sound)
     skillIndex: u.side === 'ally' && Number.isInteger(d.skill?.index) ? d.skill.index : undefined,
+    // a summon's skill id when the data has the projectile its skill's ability fires (`skillShots`: 打字机's S2 copy) — the view
+    // flies its skill attack on that record (render/fx/speeds.js opShot, as ai.js tokenSkillShot)
+    skillId: u.kind === 'token' && d.skillShots && typeof d.skill?.id === 'string' && d.skill.id in d.skillShots ? d.skill.id : undefined,
     // DESIGN §16: an elite ally's equipped module (uniEquipId | 'none'; display only — a teammate's unit in a shared
     // field shows its owner's module in the detail card)
     moduleId: u.side === 'ally' && d.golden && typeof d.loadout?.moduleId === 'string' ? d.loadout.moduleId : undefined,

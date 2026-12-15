@@ -2621,16 +2621,20 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `Others/Direction/Talents/2`(SpawnTokenCommon 옆, `_mountPointType` HIT)이 쏘므로(공식 클라에서 확인) 같은 `flight`를 기록 `shot.talents[2]`로 싣는다(2026-12-15).
 - **소환물의 일반 공격 탄**(2026-12-15; 전: 소환물은 탄 기록이 없어 종류별 손 속도(`PROJECTILE_SPEEDS`)로 유닛에서 유닛으로): 소환물 프리팹
   (`pkgrps/btl_pfb_tokens_*`)의 모드 공격 능력을 오퍼레이터 것처럼 읽는다 — `op_projectiles.py token_entries`가 `tokens` 행(`modes`·`attack`·`combat`, 모드 밖
-  재능 능력의 탄 `talents`)을 쓰고 `build-data.mjs tokenShot`이 소환물 기록 `shot` { base(Default 모드), modes(공격 기록 `attackAnim.modes`에 있는 모드 중 다른 것),
-  talents }을 만든다 — 날아가는 탄은 그 모드 공격 기록의 클립·타격 시각(`clip`·`at`, `mount-poses.mjs shotClipAt`)과 그때의 총구(`from`, `tokenShotPoses`),
+  재능 능력의 탄 `talents`)을 쓰고 `build-data.mjs tokenShot`이 소환물 기록 `shot` { base(Default 모드), modes(행의 다른 모드 중 탄이 다른 것 — 공격 기록은
+  `attackAnim.modes`의 것, 거기 없으면 Default 것: 2026-12-16부터 공격 기록이 Default와 같아 빠지는 '타자기'의 S3도), talents }을 만든다 — 날아가는 탄은 그 모드 공격 기록의 클립·타격 시각(`clip`·`at`, `mount-poses.mjs shotClipAt`)과 그때의 총구(`from`, `tokenShotPoses`),
   HIT 탄은 명중점. `ai.js modeShot`이 소환물은 공격 덮어쓰기 스킬의 `skillShots`, 아니면 지금 모드(`allyMode`)의 것, 아니면 `base`를 읽고, 렌더
-  (`fx/speeds.js opShot`)는 `base`를 읽는다. 그래서 '타자기'의 평타는 `projectile_chr_bgsnow_subbow`(총구, Attack 0.067초, TRACE 10칸/초), 위디의 '공학용
+  (`fx/speeds.js opShot`)는 스킬이 켜진 동안 UnitInfo `skillId`(그 스킬의 탄 기록이 있는 소환물만)의 `skillShots`, 아니면 `base`를 읽는다(모드는 아직 안
+  읽음: 시뮬의 모드 전환이 화면에 가지 않음). '타자기'의 모드(2026-12-16, 공식 클라에서 확인 — 버프 템플릿의 `CheckCharacterDefaultDirection` DOWN과 `SwitchMode`, 모두 `_restartFSM`):
+  배치 방향이 아래면 `bgsnow_subbow_direction`으로 Default[D](Attack_Down 클립과 그 총구), S3 복사가 시작하면 `bgsnow_subbow_s3[switch]`로 S3 / S3[D]
+  (`projectile_chr_bgsnow_subbow_s3`), 끝나면 Default / Default[D] — 키트 `op-bgsnow.js`가 `allyMode`로 부름(전: 늘 Default). 모드 전환은 두 모드의 공격 기록이
+  같아도 전환이다(`SwitchMode`는 능력을 떼고 붙임: 휘두르던 공격이 끊기고 새 모드 공격이 준비됨 — `allyMode`가 세던 기록을 버려 `updateAlly`가 전환으로 받음). 그래서 '타자기'의 평타는 `projectile_chr_bgsnow_subbow`(총구, Attack 0.067초, TRACE 10칸/초), 위디의 '공학용
   저수포' 평타는 `projectile_weedy_cannon`(총구, Attack_Loop 0.033초, 10칸/초)으로 난다. 공격 능력에 투사체가 없는 소환물(유동체의 모든 모드 — 원거리
   복사도, 사일런스의 메딕프로브 `token_10000_silent_healrb` 등; 두 클라의 소환물 프리팹 전수에서 모드 밖 투사체는 유동체 재능 2와 트라고디아(`char_1042_phatm2`)의 소환물 `token_10054_phatm2_encdool`의 붙는 탄(ATTACH, 날지 않음)뿐,
   `_actions`의 EmitProjectile 노드는 없음)은 타격 때 바로 맞힌다(오퍼레이터의 엑시아 평타와 같은 약속; 전: 원거리면 'bolt'·'arrow'를 손 속도로 날림).
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
-- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_morphs.test.js` 「碰碰撞圆舞曲 …」·`op_taraxa.test.js` 「S2 扶风起 …」(버프가 쏘는 탄 — 추출이 모든 버프 목록을 읽음: 원인 제거), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」,
+- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_morphs.test.js` 「碰碰撞圆舞曲 …」·`op_taraxa.test.js` 「S2 扶风起 …」(버프가 쏘는 탄 — 추출이 모든 버프 목록을 읽음: 원인 제거), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」·「“打字机”'s prefab modes …」·「“打字机”'s S2 copy attack in the view …」,
   `test/content/tokens_devices.test.js` 「流形 copying a ranged operator …」(소환물 평타·재능 탄 — 추출이 소환물 프리팹을 읽음: 원인 제거), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」·「the shooter keeps the side its turns left it on …」.
 - **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛의 모델이 서 있는 쪽의 점이다 — 좌우는 `ParseDirection(v, 0)` 또는 x가 ±0.2 넘으면 그 부호, 뒷모델은
   `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 옆이면 들고 있던 쪽 그대로, 0.2칸 안이면 안 돎(`FaceSwitcher`, `render/face-turn.js`가 그리는 규칙).

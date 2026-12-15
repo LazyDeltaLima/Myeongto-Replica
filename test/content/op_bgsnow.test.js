@@ -12,6 +12,8 @@ import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { opShot } from '../../server/sim/ai.js';
+import { unitInfo } from '../../server/sim/snapshot.js';
+import { shotKeyOf } from '../../public/js/render/fx/projectiles.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -40,9 +42,9 @@ const ENEMIES = { enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly
 const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => [null, Y, X].map((m) => [t, true, m]))];
 
 /** 鸿雪 as uid 1 at (10, 5) facing RIGHT; `tok` = the typewriter piece's tile (uid 2) or null. */
-function field({ tier = 5, elite = false, mod = null, skill = 0, tok = null, tokFirst = false, seed = 5, others = [] } = {}) {
+function field({ tier = 5, elite = false, mod = null, skill = 0, tok = null, tokDir = null, tokFirst = false, seed = 5, others = [] } = {}) {
   const op = { uid: 1, diy: { slot: SLOT[tier], charId: SNOW, skillIndex: skill, uniEquipId: mod }, elite, row: 10, col: 5 };
-  const piece = tok ? [{ uid: 2, kind: 'token', tokenId: TOK, ownerUid: 1, row: tok[0], col: tok[1] }] : [];
+  const piece = tok ? [{ uid: 2, kind: 'token', tokenId: TOK, ownerUid: 1, row: tok[0], col: tok[1], ...(tokDir ? { dir: tokDir } : {}) }] : [];
   const h = makeBattle({
     defs: { enemies: ENEMIES }, timeLimit: 900, autoFinish: false, seed,
     flags: { dpPerSec: 0, dpMax: 999 }, hooks: ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'death', 'deploy', 'attack', 'dodge'], captureNoisy: true,
@@ -314,6 +316,19 @@ test('“打字机”\'s S2 copy attack flies projectile_chr_bgsnow_subbow_s2 by
   }
 });
 
+test('“打字机”\'s S2 copy attack in the view: its UnitInfo names its skill (`skillId`, only a summon whose data has that skill\'s shot) and the view flies projectile_chr_bgsnow_subbow_s2 while the skill is on, its own one otherwise (render/fx/speeds.js opShot as ai.js tokenSkillShot)', () => {
+  for (const skill of [1, 0]) {
+    const { h, t } = field({ tier: 6, elite: true, skill, tok: [11, 5], seed: 4 });
+    const info = unitInfo(t);
+    assert.equal(info.skillId, skill === 1 ? 'sktok_bgsnow_2' : undefined, `S${skill + 1} copy: its UnitInfo skillId`);
+    const ctx = { lookupDef: () => TOKREC };
+    const view = (on) => ({ info, _fxSkillOn: on, x: 0, y: 0 });
+    assert.equal(shotKeyOf(ctx, view(true)), skill === 1 ? 'projectile_chr_bgsnow_subbow_s2' : TOKREC.shot.base.key, `S${skill + 1} copy, skill on`);
+    assert.equal(shotKeyOf(ctx, view(false)), TOKREC.shot.base.key, `S${skill + 1} copy, skill off`);
+    done(h);
+  }
+});
+
 test('“打字机”\'s S3 copy ends with her S3 (its time, or her leaving the field): bgsnow_s_3[atk_up] ON_BUFF_FINISH finishes subbow_s_3[switch_mode] on her tokens; not cast again', () => {
   for (const leave of [false, true]) {
     const { h, u, t } = field({ tier: 6, elite: true, skill: 2, tok: [11, 5], seed: 4 });
@@ -330,6 +345,32 @@ test('“打字机”\'s S3 copy ends with her S3 (its time, or her leaving the 
     assert.deepEqual(t.liveRangeGrid, TOKREC.rangeGrid, 'its own range back');
     h.run(5);
     assert.ok(!t.skill.active && t.skill.activations === 1, 'not cast again (ability cooldown INFINITY)');
+    done(h);
+  }
+});
+
+test('“打字机”\'s prefab modes (docs/rules/sim.md 「투사체의 출발·도착 점」 소환물의 일반 공격 탄): deployed facing down it is in Default[D] (bgsnow_subbow_direction); its S3 copy switches it to S3 / S3[D] (bgsnow_subbow_s3[switch]), whose attacks fly projectile_chr_bgsnow_subbow_s3, and back as it ends — each switch drops the attack it counted for (SwitchMode)', () => {
+  const m = TOKREC.shot?.modes ?? {};
+  assert.ok(m.S3?.key === 'projectile_chr_bgsnow_subbow_s3' && m.S3.clip === 'Attack' && m['S3[D]']?.key === m.S3.key && m['Default[D]']?.key === TOKREC.shot.base.key,
+    'the S3 mode\'s shot in the data although its attack record is the Default one (tools/build-data.mjs tokenShot: every mode of its row)');
+  for (const down of [false, true]) {
+    const D = (x) => (down ? `${x}[D]` : x);
+    const { h, u, t } = field({ tier: 6, elite: true, skill: 2, tok: down ? [11, 7] : [11, 5], tokDir: down ? 'DOWN' : null, seed: 4 });
+    assert.equal(t.mode, down ? 'Default[D]' : null, `deployed ${down ? 'facing down: Default[D]' : 'facing right: Default'}`);
+    const shots = [];
+    const add = h.b.addProjectile.bind(h.b);
+    h.b.addProjectile = (p) => { if (p.source === t) shots.push({ key: opShot(t)?.key, mode: t.mode }); return add(p); };
+    h.spawn('enemy_dummy', { pos: down ? [9, 7] : [11, 7] });
+    assert.ok(h.runUntil(() => t.skill.active, 1), 'the copy runs');
+    assert.equal(t.mode, D('S3'), 'its S3 copy: S3');
+    shots.length = 0;
+    h.run(3);
+    assert.ok(shots.length >= 1 && shots.every((x) => x.mode === D('S3') && x.key === m.S3.key), `its attacks meanwhile fly the S3 projectile (${JSON.stringify(shots)})`);
+    assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
+    u.skill.timeLeft = 0.5;
+    assert.ok(h.runUntil(() => !t.skill.active, 2), 'her S3 ends: the copy with it');
+    assert.equal(t.mode, down ? 'Default[D]' : null, 'back to its Default mode');
+    assert.equal(opShot(t)?.key, TOKREC.shot.base.key, 'its normal attack\'s projectile again');
     done(h);
   }
 });

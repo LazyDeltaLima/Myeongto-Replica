@@ -2140,7 +2140,8 @@ function poseTokenShots(ctx, tokenId, recs) {
  * attack has none — 流形's: its hit lands at the strike —; `combat: 1` a blocked attack without one; `face` its attack record's
  * facing flag when not 1), with the clip and clip time a flying one leaves at (`clip` / `at`: mount-poses.mjs shotClipAt of its
  * attack record, tokenAttackAnim) and the point's spot there (`from`, poseTokenShots); `modes` { mode name: shot } of the
- * prefab modes its attack record lists (`attackAnim.modes`: the ones server/sim/ai.js allyMode can put it in) whose shot differs;
+ * prefab's other modes (the ones server/sim/ai.js allyMode can put it in — by their record in `attackAnim.modes`, else the
+ * Default one's) whose shot differs;
  * `talents` { talent number: shot } of a talent's ability outside the modes that fires a flying one (流形's split
  * projectile_chr_mlyss_wtrman from its HIT point: `from` its hitAt). server/sim/ai.js opShot flies its normal attacks by it, the
  * view (render/fx/speeds.js opShot: `base`) draws them over the same time. null without the table or the summon's row. Throws on
@@ -2178,8 +2179,11 @@ function tokenShot(ctx, tokenId, anim) {
   };
   const base = anim ? rec('Default', anim) : null;
   const modes = {};
-  for (const [name, r] of Object.entries(anim?.modes || {})) {
-    const m = rec(name, r);
+  // (every mode of its row: one its attack record does not list attacks by the Default record — tokenAttackAnim drops a mode
+  // whose record is the same — and may still fire another projectile: 打字机's S3, projectile_chr_bgsnow_subbow_s3)
+  for (const name of anim ? t.modes : []) {
+    if (name === 'Default') continue;
+    const m = rec(name, anim.modes && name in anim.modes ? anim.modes[name] : anim);
     if (m && JSON.stringify(m) !== JSON.stringify(base)) modes[name] = m;
   }
   const talents = {};

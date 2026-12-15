@@ -58,6 +58,12 @@ function skillIdx(src) {
   return typeof i === 'number' && Number.isInteger(i) ? i : 0;
 }
 
+/** The shot record view `src` attacks with now (speeds.js opShot: its mode's; a summon's skill one by UnitInfo `skillId`). @param {unknown} def @param {FxView} src */
+function viewShot(def, src) {
+  const id = src.info?.skillId;
+  return opShot(def, !!src._fxSkillOn, skillIdx(src), typeof id === 'string' ? id : null);
+}
+
 /**
  * 2026-10-16: the speed of operator view `src`'s shot at `tgt` the sim flies (render/fx/speeds.js opProjSpeed: its
  * data/chess.json `shot` of the mode it attacks in, render/fxgame.js keeping `_fxSkillOn`), 0 = no flight, null = not read.
@@ -69,7 +75,8 @@ export function shotSpeedOf(ctx, src, tgt, dist) {
   // the swing's own word that its main target is an enemy it blocks (render/fxgame.js `_fxCombat`, the sim's 'swing' 7th field), and
   // this target blocked within reach: another target of that swing the sim flies at is held by someone else or stands apart
   const blockedNear = !!(src._fxCombat && tgt && tgt.isEnemy && ((tgt.flags ?? 0) & UF.BLOCKED) && dist <= 1.2);
-  return opProjSpeed(def, { skillOn: !!src._fxSkillOn, skillIndex: src.info?.skillIndex, blockedNear });
+  const skillId = typeof src.info?.skillId === 'string' ? src.info.skillId : null;
+  return opProjSpeed(def, { skillOn: !!src._fxSkillOn, skillIndex: src.info?.skillIndex, skillId, blockedNear });
 }
 
 /**
@@ -82,7 +89,7 @@ export function shotSpeedOf(ctx, src, tgt, dist) {
 export function shotFlightOf(ctx, src, tgt, mode = null) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  return recFlightOf(ctx, opShot(def, !!src._fxSkillOn, skillIdx(src)), src, tgt, mode);
+  return recFlightOf(ctx, viewShot(def, src), src, tgt, mode);
 }
 
 /** A view as shotFlightOf takes it. @typedef {Parameters<typeof shotFlightOf>[1]} ShotView */
@@ -146,7 +153,7 @@ export function enemyFlightOf(ctx, def, src, tgt, emode, combat, second, tmode =
 export function backFlightOf(ctx, src, tgt, mode = null) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const at = endsOf(ctx, opShot(def, !!src._fxSkillOn, skillIdx(src)), src, tgt, mode)?.to ?? [0, 0];
+  const at = endsOf(ctx, viewShot(def, src), src, tgt, mode)?.to ?? [0, 0];
   const home = shotEnds(null, { x: 0, y: 0 }, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir, face: src.face ?? null, hitAt: hitAtOf(def) }).to;
   return Math.hypot(src.x + home[0] - tgt.x - at[0], src.y + home[1] - tgt.y - at[1]);
 }
@@ -168,7 +175,7 @@ export function shotArcOf(ctx, src) {
 export function shotLobOf(ctx, src) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const p = opShot(def, !!src._fxSkillOn, skillIdx(src));
+  const p = viewShot(def, src);
   return lobOf(p);
 }
 
@@ -232,7 +239,7 @@ export function flightSink(rec, prev = 0) {
 export function shotGroundOf(ctx, src) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const p = opShot(def, !!src._fxSkillOn, skillIdx(src));
+  const p = viewShot(def, src);
   return Array.isArray(p?.ground) && p.ground.length ? p.ground : null;
 }
 
@@ -240,7 +247,7 @@ export function shotGroundOf(ctx, src) {
 export function shotKeyOf(ctx, src) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const p = opShot(def, !!src._fxSkillOn, skillIdx(src));
+  const p = viewShot(def, src);
   return p && typeof p.key === 'string' ? p.key : null;
 }
 

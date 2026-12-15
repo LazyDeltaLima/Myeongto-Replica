@@ -2224,11 +2224,17 @@ export function enemyMode(b, e, mode = null, restartFsm = true) {
 /**
  * Summon `u` is in its prefab's mode `mode` from now on (null = its Default): its attack record is that mode's (tokens.json
  * `attackAnim.modes`, attackRecordOf) — its kit calls it where the client's buffs run `SwitchMode`. The switch itself (the
- * swing cut, the new mode's attack ready) is updateAlly's, as an operator's.
+ * swing cut, the new mode's attack ready) is updateAlly's, as an operator's — also between two modes whose attacks have one
+ * record (打字机's Default → S3, only its projectile differs: the data lists no record of its own for S3): `SwitchMode` detaches
+ * the old mode's abilities and attaches the new one's whatever they are, so the record it counts for is dropped (`atkMode` null)
+ * and updateAlly takes the switch.
  * @param {Unit} u @param {string | null} [mode]
  */
 export function allyMode(u, mode = null) {
-  u.mode = mode === u.def?.attackAnim?.mode0 ? null : mode;
+  const m = mode === u.def?.attackAnim?.mode0 ? null : mode;
+  if ((u.mode ?? null) === m) return;
+  u.mode = m;
+  if (u.atkMode !== undefined && attackModeOf(u) === u.atkMode) u.atkMode = null;
 }
 
 /**

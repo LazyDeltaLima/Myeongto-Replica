@@ -67,6 +67,8 @@ export function renderInfo(u) {
     // DESIGN §16 loadout of an ally (UnitInfo.skillIndex / moduleId): the Spine actor plays that skill's clip, and a
     // tap hands them to the detail card (a teammate's unit shows its owner's skill / module)
     skillIndex: typeof u.skillIndex === 'number' && Number.isInteger(u.skillIndex) ? u.skillIndex : undefined,
+    // a summon's skill whose ability fires a projectile of its own (UnitInfo.skillId: 打字机's S2 copy — fx/speeds.js opShot)
+    skillId: typeof u.skillId === 'string' ? u.skillId : undefined,
     moduleId: typeof u.moduleId === 'string' ? u.moduleId : undefined,
     // Scouted hand and temp units have details but no field attack range.
     area: typeof u.area === 'string' ? u.area : undefined,

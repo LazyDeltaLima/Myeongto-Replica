@@ -54,6 +54,11 @@
 //   and finish. It ends when the typewriter leaves, or when her S3 ends for any reason (its time, her leaving the field):
 //   her bgsnow_s_3[atk_up] ON_BUFF_FINISH finishes subbow_s_3[switch_mode] on her tokens (FinishTokenBuffsById).
 //   Confirmed in the official client.
+// - The typewriter's prefab modes (Default, Default[D], S3, S3[D] — data `attackAnim.modes` / `shot.modes`): its buffs switch
+//   them by CheckCharacterDefaultDirection DOWN, its deploy direction — bgsnow_subbow_direction at deploy (down: Default[D],
+//   its Attack_Down clip and muzzle), bgsnow_subbow_s3[switch] as the S3 copy starts (S3 / S3[D]: projectile_chr_bgsnow_subbow_s3)
+//   and ends (Default / Default[D]); every one of those SwitchMode nodes restarts its state machine (`_restartFSM`; confirmed
+//   in the official client). The kit names them (ai.js allyMode).
 
 import { num, up, traitBb, skillRec, batMod, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
@@ -61,6 +66,7 @@ import { bodyKeys, bodyInRange } from '../../../body.js';
 import { toLocal } from '../../../dir.js';
 import { hasHp } from '../../../damage.js';
 import { COLS } from '../../../constants.js';
+import { allyMode } from '../../../ai.js';
 /** @import { KitFns, KitChess, KitSpec, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -76,6 +82,10 @@ const TS3 = 'sktok_bgsnow_3';
 const FRONT_3 = Object.freeze([[0, 0], [0, 1], [0, 2], [0, 3]]);
 /** 点题's two 持续伤害 hits (PRTS 伤害分类 attackType BUFF). */
 const TAG_PRECIS = 'bgsnow:precis';
+/** The typewriter's prefab modes its buffs switch it to (header): the S3 copy's, and each one's facing-down twin. */
+const MODE_S3 = 'S3';
+/** @param {string} m */
+const downOf = (m) => `${m}[D]`;
 /** 自动打字机: the typewriter's life when neither the token nor the talent carries it (PRTS: 持续25秒 at E2). */
 const LIFE_FALLBACK = 25;
 
@@ -141,6 +151,11 @@ function typewriterKit(t, owner, chess) {
   };
   /** @param {Unit} u */
   const skillOn = (u) => !!(u.skill && u.skill.active);
+  // its prefab mode now (header): the S3 copy's while it runs, else Default — the facing-down one when deployed facing down
+  const modeNow = () => {
+    const m = sk?.id === TS3 && skillOn(t) ? MODE_S3 : null;
+    return t.dir === 'DOWN' ? downOf(m ?? String(def.attackAnim?.mode0 ?? 'Default')) : m;
+  };
   /** @type {KitSkill | null} */
   let skill = null;
   if (sk?.id === TS1) skill = { kind: 'toggle', mods: { atkPct: num(tb.atk) } };
@@ -159,6 +174,9 @@ function typewriterKit(t, owner, chess) {
       targeting: { rangeGrid: sk.rangeGrid ?? [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]] },
       mods: { batPct: batMod(tb.base_attack_time, { stats: def.stats }) },
       attack: { atkScale: num(tb['attack@atk_scale'], 1) },
+      // bgsnow_subbow_s3[switch]: into S3 / S3[D] as it starts, back as it ends
+      onStart({ unit }) { allyMode(unit, modeNow()); },
+      onEnd({ unit }) { allyMode(unit, modeNow()); },
     };
   }
   return {
@@ -180,7 +198,9 @@ function typewriterKit(t, owner, chess) {
       // runs SpShowBuff (Unit.SetSpShowedBuff → Character.get_hudPluginMask), and its withdraw buff does not (confirmed in
       // the official client; docs/rules/diy.md 「선발 추가 제시카 더 리버레이티드·파죰카·에이야퍄들라」)
       battle.on('deploy', (ctx) => {
-        if (ctx.unit !== unit || !(life > 0)) return;
+        if (ctx.unit !== unit) return;
+        allyMode(unit, modeNow());   // bgsnow_subbow_direction (header)
+        if (!(life > 0)) return;
         const seq = unit.deploySeq;
         battle.after(life, () => { if (unit.alive && unit.deploySeq === seq) battle.retreat(unit, { reason: 'expired', permanent: true, dying: true }); }, { owner: unit });
       }, { owner: unit });
