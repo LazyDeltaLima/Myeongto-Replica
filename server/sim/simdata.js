@@ -660,6 +660,21 @@ export function normalizeEnemy(key, e) {
 }
 
 /**
+ * A summon's own projectiles (tokens.json `shot`, tools/build-data.mjs tokenShot) → { base, modes?, talents? }: `base` / `modes`
+ * { prefab mode: shot } its normal attack's, as an operator's mode shot (normOpShot: ai.js opShot reads them by its mode,
+ * allyMode), `talents` { talent number: shot } a talent's ability's (normSkillShots' form: 流形's split), or undefined.
+ * @param {unknown} s
+ */
+function normTokenShot(s) {
+  if (!s || typeof s !== 'object') return undefined;
+  const r = /** @type {{ base?: unknown, modes?: Record<string, unknown>, talents?: unknown }} */ (s);
+  const one = (/** @type {unknown} */ p) => normOpShot({ base: p })?.base ?? null;
+  const modes = Object.fromEntries(Object.entries(r.modes && typeof r.modes === 'object' ? r.modes : {}).map(([k, v]) => [k, one(v)]).filter(([, v]) => v));
+  const talents = normSkillShots(r.talents);
+  return { base: one(r.base), ...(Object.keys(modes).length ? { modes } : {}), ...(talents ? { talents } : {}) };
+}
+
+/**
  * Normalise a token record (+ optional owner-specific variant: `t.variants[ownerChessId]`).
  * @param {string} id @param {Record<string, any>} t0 @param {string | null} [ownerChessId]
  * @param {Record<string, any> | null} [variantOverride]
@@ -711,6 +726,8 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     hitAt: normMount(t0.hitAt),
     // the projectiles its skills' own abilities fire, by skill id (normSkillShots: 铁钳号·原型机's), or null
     skillShots: normSkillShots(t0.skillShots),
+    // its own projectiles (normTokenShot: its normal attacks' by prefab mode, a talent's — 流形's split), or undefined
+    shot: normTokenShot(t0.shot),
     // chess/token records carry a talent array; enemy-shaped records (炎佑 enemy_9012_acloon) one `{ bb, bbStr }` object
     talents: (Array.isArray(t.talents) ? t.talents : t.talents && typeof t.talents === 'object' ? [t.talents] : [])
       .filter((/** @type {unknown} */ x) => x && typeof x === 'object')

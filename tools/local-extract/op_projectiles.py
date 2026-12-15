@@ -35,13 +35,17 @@ override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_
 The summons' skills in data/ are read as `skills` rows too (token_skills: 白铁's 铁钳号·原型机 sktok_ironmn_pile3), with the
 `mp` / `wait` + `pre` of their ability (skill_shots) — tools/build-data.mjs tokenSkillShots. A `skills` row's `face` = its
 ability's facing flag when not 1 (skill_shots; 2 `_faceToDefault`: W S3, 莉瑟尔 S2).
+`tokens` = { summon id: row }: the summons' own prefabs (pkgrps/btl_pfb_tokens_*.ab, token_entries) read as an operator's
+(`modes`, `attack`, `combat` … — 打字机's projectile_chr_bgsnow_subbow, 流形's attacks none), with `talents` { talent number:
+{ key, mount, mp, anim? } } of a talent's ability outside the modes that fires one (流形's split projectile_chr_mlyss_wtrman)
+— tools/build-data.mjs tokenShot.
 
 Usage (from the repo root; --client = an Arknights_Data folder, repeatable: the first client that has an operator's pack,
 a skill or a projectile prefab decides it — by default the EN client, then the CN one for what the EN one lacks
 (client_path.py); an operator or skill neither client has keeps the row of the earlier run, with its projectiles):
   .venv-extract/bin/python tools/local-extract/op_projectiles.py [--client <EN …/Arknights_Data>] [--client <CN …/Arknights_Data>] [--id char_…]…
---id reads only those operators and their skills (and the projectiles they fire): every other row stays as the earlier run
-wrote it.
+--id reads only those operators, their skills and their summons (and the projectiles they fire), `--id token_…` only that
+summon and its skills: every other row stays as the earlier run wrote it.
 Everything read is (c) Hypergryph; only these names and numbers are kept.
 """
 import argparse
@@ -52,6 +56,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from char_points import token_files  # noqa: E402
 from char_modes import load_tree, skills_tree, char_skill_prefabs, buff_templates, END_ABILITY, chess_records, body_id  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of  # noqa: E402
 from attack_timing import mode_paths, mode_pointers, under, pick, all_char_ids, charpack, FACE_FLAGS  # noqa: E402
@@ -196,7 +201,11 @@ def buff_emits(items, templates):
 
 
 def op_entry(path, templates=None):
-    tree, _ = load_tree(path)
+    return tree_entry(load_tree(path)[0], path, templates)
+
+
+def tree_entry(tree, path, templates=None):
+    """op_entry's row of a prefab's tree (an operator's charpack, or one summon's part of a tokens bundle: token_entries)."""
     modes = mode_paths(tree)
     if not modes:
         return None
@@ -252,31 +261,74 @@ def emitted(d):
     return None
 
 
-def token_skills(cids=None):
-    """{skill prefabId} of the summons in data/ (tokens.json and backups.json `tokens`, every season's too: each variant's
-    `skill` and `bySkill[i].skill`) — of the summons of the operators `cids` only when given (an owner is a chess id, its
-    chess record's body, or a 선발 form `<charId>@…`). A summon's skill that shoots (白铁's 铁钳号·原型机 sktok_ironmn_pile3,
-    projectile_chr_ironmn_pile3 from its muzzle) is read as an operator's skill is (skill_shots, `tokens`)."""
+def summons(cids=None):
+    """{summon id: [its data/ records]} (tokens.json and backups.json `tokens`, every season's too) — of the operators `cids`
+    only when given (an owner is a chess id, its chess record's body, or a 선발 form `<charId>@…`)."""
     chess = {c.get('chessId'): body_id(c) for c in chess_records()}
     files = [ROOT / 'data/tokens.json', ROOT / 'data/backups.json', *sorted((ROOT / 'data/seasons').glob('*/tokens.json')),
              *sorted((ROOT / 'data/seasons').glob('*/backups.json'))]
-    out = set()
+    out = {}
     for path in files:
         if not path.exists():
             continue
         d = json.loads(path.read_text(encoding='utf-8'))
         recs = d.get('tokens') or {} if path.name == 'backups.json' else d
-        for t in recs.values():
+        for tid, t in recs.items():
             if not isinstance(t, dict):
                 continue
             owners = {o.split('@')[0] if o.startswith('char_') else chess.get(o) for o in t.get('owners') or []}
             if cids is not None and not owners & set(cids):
                 continue
-            for v in [t, *(t.get('variants') or {}).values()]:
-                for s in [v.get('skill'), *((a or {}).get('skill') for a in (v.get('bySkill') or {}).values())]:
-                    sid = (s or {}).get('prefabId') or (s or {}).get('skillId')
-                    if isinstance(sid, str) and sid:
-                        out.add(sid)
+            out.setdefault(tid, []).append(t)
+    return out
+
+
+def token_skills(recs):
+    """{skill prefabId} of the summons `recs` (summons(): each variant's `skill` and `bySkill[i].skill`). A summon's skill that
+    shoots (白铁's 铁钳号·原型机 sktok_ironmn_pile3, projectile_chr_ironmn_pile3 from its muzzle) is read as an operator's
+    skill is (skill_shots, `tokens`)."""
+    out = set()
+    for t in (t for lst in recs.values() for t in lst):
+        for v in [t, *(t.get('variants') or {}).values()]:
+            for s in [v.get('skill'), *((a or {}).get('skill') for a in (v.get('bySkill') or {}).values())]:
+                sid = (s or {}).get('prefabId') or (s or {}).get('skillId')
+                if isinstance(sid, str) and sid:
+                    out.add(sid)
+    return out
+
+
+# a summon's ability outside its modes that fires a projectile of its own: a talent's (流形's `Others/Direction/Talents/2`,
+# its split's projectile_chr_mlyss_wtrman beside the SpawnTokenCommon)
+TALENT = re.compile(r'(?:^|/)Talents/(\d+)$')
+
+
+def token_entries(files, templates=None):
+    """{summon id: its row} of {summon id: its pkgrps/btl_pfb_tokens_*.ab} (one bundle holds many): op_entry's row of its
+    prefab (`modes`, `attack` … — the projectiles of its normal attacks, as an operator's), and `talents` { talent number:
+    { key, mount, mp, anim? } } for a talent's ability outside the modes that fires one (TALENT). Any other ability outside
+    the modes that names a projectile stops the run."""
+    out, trees = {}, {}
+    for tid, f in files.items():
+        if f not in trees:
+            trees[f] = load_tree(f)[0]
+        sub = [x for x in trees[f] if x[0] == tid or x[0].startswith(tid + '/')]
+        e = tree_entry(sub, f'{f} {tid}', templates)
+        if e is None:
+            continue
+        talents = {}
+        for gp, d, _ in sub:
+            key = d.get('_projectileKey')
+            if not isinstance(key, str) or not key or gp.startswith(tid + '/Modes/'):
+                continue
+            m = TALENT.search(gp)
+            if not m:
+                raise SystemExit(f'{tid}: {gp} fires {key} outside its modes — read what casts it')
+            rec = shot_rec(key, d)
+            anim = d.get('_animKey')
+            talents[m.group(1)] = {**rec, 'mp': d.get('_mountPointType'), **({'anim': anim} if isinstance(anim, str) and anim else {})}
+        if talents:
+            e['talents'] = talents
+        out[tid] = e
     return out
 
 
@@ -348,17 +400,23 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--client', action='append', help='an Arknights_Data folder (repeatable; default: EN, then CN — client_path.py)')
     ap.add_argument('--out', default=str(OUT))
-    ap.add_argument('--id', action='append', default=[], help='only this operator (repeatable): every other row stays as the earlier run wrote it')
+    ap.add_argument('--id', action='append', default=[], help='only this operator, or this summon (token_…; repeatable): every other row stays as the earlier run wrote it')
     args = ap.parse_args()
-    cids = args.id or all_char_ids()
+    # (--id token_…: that summon's row and its skills only; an operator's id reads the operator and its summons)
+    cids = [i for i in args.id if not i.startswith('token_')] if args.id else all_char_ids()
     prefabs = char_skill_prefabs()
     wanted = skills_of(cids, prefabs) if args.id else {sid for lst in prefabs.values() for sid in lst if isinstance(sid, str)}
-    tokens = token_skills(cids if args.id else None)   # their summons' skills too (白铁's 铁钳号·原型机)
+    owned = summons(cids if args.id else None)
+    if args.id:
+        owned.update({t: v for t, v in summons().items() if t in args.id})
+    tokens = token_skills(owned)   # their summons' skills too (白铁's 铁钳号·原型机)
     wanted |= tokens
+    # and the summons' own prefabs (their normal attacks, a talent's projectile: token_entries)
+    token_ids = sorted(t for t in owned if t.startswith('token_'))
     order = clients(args.client)
-    ops, read, skills, skills_read = {}, set(), {}, set()
+    ops, read, skills, skills_read, toks = {}, set(), {}, set(), {}
     for client in order:
-        n_ops, n_skills = len(ops), len(skills)
+        n_ops, n_skills, n_toks = len(ops), len(skills), len(toks)
         templates = buff_templates(client)
         for cid in cids:
             f = None if cid in read else charpack(client, cid)
@@ -371,10 +429,11 @@ def main():
         shots, sread = skill_shots(Path(client), wanted - skills_read, templates, tokens)
         skills.update(shots)
         skills_read |= sread
-        print(f'{client}: {len(ops) - n_ops} operators, {len(skills) - n_skills} skill shots')
+        toks.update(token_entries(token_files(client, [t for t in token_ids if t not in toks]), templates))
+        print(f'{client}: {len(ops) - n_ops} operators, {len(skills) - n_skills} skill shots, {len(toks) - n_toks} summons')
     for cid in sorted(set(cids) - read):
         print('missing', cid, file=sys.stderr)
-    for e in ops.values():   # JSON: a mode with no attack ability read is null in the list too, told apart by `none`
+    for e in [*ops.values(), *toks.values()]:   # JSON: a mode with no attack ability read is null in the list too, told apart by `none`
         e['none'] = [i for i, a in enumerate(e['attack']) if a == 'none']
         e['attack'] = [None if a == 'none' else a for a in e['attack']]
         if not e['none']:
@@ -383,16 +442,19 @@ def main():
             del e['combat']
     prev = earlier(args.out)
     shot_keys = lambda o, s: ({a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values(), *(x for l in (e.get('drone') or {}).values() for x in l),
-                                                                    *(e.get('emits') or {}).values()] if isinstance(a, dict)}
+                                                                    *(e.get('emits') or {}).values(), *(e.get('talents') or {}).values()] if isinstance(a, dict)}
                               | {a['key'] for v in s.values() for a in [v, *(v.get('drone') or []), *(v.get('emits') or {}).values()] if a.get('key')})
-    fresh = shot_keys(ops, skills)  # the projectiles of the rows read this run
+    fresh = shot_keys({**ops, **toks}, skills)  # the projectiles of the rows read this run
     if args.id:
         old_ops, old_skills = kept_all(prev.get('ops') or {}, read), kept_all(prev.get('skills') or {}, skills_read)
+        old_toks = kept_all(prev.get('tokens') or {}, toks)
     else:
         old_ops, old_skills = kept(prev.get('ops') or {}, read, cids), kept(prev.get('skills') or {}, skills_read, wanted)
+        old_toks = kept(prev.get('tokens') or {}, toks, token_ids)
     ops.update(old_ops)
     skills.update(old_skills)
-    keys = shot_keys(ops, skills)
+    toks.update(old_toks)
+    keys = shot_keys({**ops, **toks}, skills)
     old_p = prev.get('projectiles') or {}
     # an --id run reads only its rows' projectiles again; the others keep the earlier run's records
     projectiles = {k: v for k, v in old_p.items() if k in keys and k not in fresh} if args.id else {}
@@ -402,10 +464,11 @@ def main():
     projectiles.update(read_p)
     # a key no client has: the earlier run's record (a kept row's), else no movement
     projectiles.update({k: old_p.get(k, {'move': 'NONE', 'speed': 0}) for k in keys - set(projectiles)})
-    out = {'projectiles': dict(sorted(projectiles.items())), 'ops': dict(sorted(ops.items())), 'skills': dict(sorted(skills.items()))}
+    out = {'projectiles': dict(sorted(projectiles.items())), 'ops': dict(sorted(ops.items())), 'skills': dict(sorted(skills.items())),
+           'tokens': dict(sorted(toks.items()))}
     Path(args.out).write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
-    old = [*old_ops, *old_skills]
-    print(f'{len(ops)} operators, {len(skills)} skill shots, {len(projectiles)} projectiles → {args.out}'
+    old = [*old_ops, *old_skills, *old_toks]
+    print(f'{len(ops)} operators, {len(skills)} skill shots, {len(toks)} summons, {len(projectiles)} projectiles → {args.out}'
           + (f'; read {", ".join(sorted(read))}, the other {len(old)} rows kept' if args.id else f'; kept from the earlier run: {", ".join(old)}' if old else ''))
 
 

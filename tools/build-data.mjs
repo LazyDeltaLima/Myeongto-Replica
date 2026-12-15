@@ -40,7 +40,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, fliesFromPoint, shotPoses, tokenShotPoses } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, fliesFromPoint, shotClipAt, shotPoses, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -2031,6 +2031,7 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
   const ownerBeside = ownerTexts.some((d) => /只能放置于[^，。；]*四周/.test(stripRich(d) || ''));
   const shows = (list) => Array.isArray(list) && list.includes('display');
   const displayed = Object.values(variants).some((v) => shows(v.sources) || Object.values(v.bySkill || {}).some((a) => shows(a.sources)));
+  const attackAnim = tokenAttackAnim(ctx, tokenId);
   return {
     tokenId, kind: 'summon', name: char.name, appellation: char.appellation || null,
     desc: stripRich(first.trait.desc), descRaw: first.trait.descRaw,
@@ -2055,13 +2056,15 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     // it leaves with its operator (tokenLeaves; server/sim/content/tokens.js installOwnerExit)
     ...tokenLeaves(ctx, tokenId),
     // its prefab's attack clip and ability timing (tokenAttackAnim; server/sim/ai.js attackTiming)
-    ...withAttackAnim(tokenAttackAnim(ctx, tokenId)),
+    ...withAttackAnim(attackAnim),
     // how long after its death it leaves the battle's unit list, per prefab mode (recycleDelays; battle/deploy.js recycleDelay)
     ...withRecycle(recycleDelays(ctx.attackTiming?.tokens?.[tokenId], tokenSpine(ctx, tokenId), `token ${tokenId}`)),
     // where the enemies' shots at it end (its prefab's hit point, as an operator's)
     ...withHitAt(opHitAt(ctx, tokenId)),
     // the projectiles its skills' own abilities fire, by skill id (tokenSkillShots: 铁钳号·原型机's)
     ...tokenSkillShots(ctx, tokenId, variants),
+    // the projectiles of its normal attacks and its talents' abilities (tokenShot: 打字机's, 工程蓄水炮's, 流形's split)
+    ...tokenShot(ctx, tokenId, attackAnim),
     variants,
     assets: { avatar: tokenId, spine: tokenId },
   };
@@ -2108,16 +2111,87 @@ function tokenSkillShots(ctx, tokenId, variants) {
     out[id] = shot;
   }
   if (!Object.keys(out).length) return null;
-  // `from` of the posed ones (mount-poses.mjs tokenShotPoses), none without the table
-  for (const p of ctx.mountPoses ? tokenShotPoses(out, tokenId) : []) {
+  poseTokenShots(ctx, tokenId, out);
+  return { skillShots: out };
+}
+
+/**
+ * `from` of a summon's flying shots `recs` ({ name: shot } with the `clip` / `at` each leaves at) that leave a model point
+ * (mount-poses.mjs tokenShotPoses: op-mount-poses.json under the summon's id); none without the table. Throws on one the
+ * table does not pose.
+ */
+function poseTokenShots(ctx, tokenId, recs) {
+  for (const p of ctx.mountPoses ? tokenShotPoses(recs, tokenId) : []) {
     const row = p.key && p.point ? ctx.mountPoses[tokenId]?.[p.key]?.[p.point] : null;
     if (!row?.F) {
       throw new Error(`${tokenId}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} in ${MOUNT_POSES_FILE} `
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
-    out[p.sid].from = poseFrom(ctx, tokenId, p.point, row);
+    recs[p.sid].from = poseFrom(ctx, tokenId, p.point, row);
   }
-  return { skillShots: out };
+}
+
+/**
+ * A summon's own projectiles (tools/assets/local-op-projectiles.json `tokens`, op_projectiles.py token_entries: its prefab read
+ * as an operator's) → `{ shot: { base, modes?, talents? } }` (docs/rules/sim.md 「투사체의 출발·도착 점」): `base` the projectile
+ * of its Default mode's normal attack, a shot as opShot's (`key`, `mount`, the movement; `{ move: 'NONE', speed: 0 }` when the
+ * attack has none — 流形's: its hit lands at the strike —; `combat: 1` a blocked attack without one; `face` its attack record's
+ * facing flag when not 1), with the clip and clip time a flying one leaves at (`clip` / `at`: mount-poses.mjs shotClipAt of its
+ * attack record, tokenAttackAnim) and the point's spot there (`from`, poseTokenShots); `modes` { mode name: shot } of the
+ * prefab modes its attack record lists (`attackAnim.modes`: the ones server/sim/ai.js allyMode can put it in) whose shot differs;
+ * `talents` { talent number: shot } of a talent's ability outside the modes that fires a flying one (流形's split
+ * projectile_chr_mlyss_wtrman from its HIT point: `from` its hitAt). server/sim/ai.js opShot flies its normal attacks by it, the
+ * view (render/fx/speeds.js opShot: `base`) draws them over the same time. null without the table or the summon's row. Throws on
+ * a field of the row it does not read, and on a flying shot it cannot time.
+ */
+function tokenShot(ctx, tokenId, anim) {
+  const src = ctx.opProjectiles;
+  const t = src?.tokens?.[tokenId];
+  if (!t || !Array.isArray(t.attack)) return null;
+  for (const k of ['melee', 'drone', 'emits']) {
+    if (t[k]) throw new Error(`${tokenId}: its prefab's \`${k}\` in tools/assets/local-op-projectiles.json is not read for a summon — read it (tokenShot)`);
+  }
+  const none = new Set(t.none || []);
+  const proj = (a) => ({ key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }) });
+  const fly = (shot, at, what) => {
+    if (fliesFromPoint(shot) && shot.mount === 'HIT') {
+      const h = opHitAt(ctx, tokenId);
+      if (h) shot.from = h;
+    } else if (fliesFromPoint(shot)) {
+      if (!at) throw new Error(`${tokenId} ${what}: no clip and time for its flying shot ${shot.key} — data/assets.json tokens, docs/rules/sim.md 「투사체의 출발·도착 점」`);
+      shot.clip = at.clip;
+      shot.at = at.t;
+    }
+    return shot;
+  };
+  // mode `name`'s attack shot with its attack record `rec` (tokenAttackAnim), null without one
+  const rec = (name, r) => {
+    const i = t.modes.indexOf(name);
+    if (i < 0 || none.has(i) || !r) return null;
+    const a = t.attack[i];
+    const shot = a && typeof a.key === 'string' ? proj(a) : { move: 'NONE', speed: 0 };
+    if (Number.isInteger(r.face) && r.face !== 1) shot.face = r.face;
+    if (t.combat?.[i]) shot.combat = 1;
+    return fly(shot, shotClipAt(r), `mode ${name}`);
+  };
+  const base = anim ? rec('Default', anim) : null;
+  const modes = {};
+  for (const [name, r] of Object.entries(anim?.modes || {})) {
+    const m = rec(name, r);
+    if (m && JSON.stringify(m) !== JSON.stringify(base)) modes[name] = m;
+  }
+  const talents = {};
+  for (const [n, a] of Object.entries(t.talents || {})) {
+    const shot = { ...proj(a), ...(Number.isInteger(a.mp) ? { mp: a.mp } : {}) };
+    if (!(Number(shot.speed) > 0)) continue;   // (one that does not fly: 酒神's 本能的召唤 lure, an ATTACH)
+    const sp = tokenSpine(ctx, tokenId);
+    const clip = a.anim && sp?.animations?.[a.anim] > 0 ? a.anim : null;
+    talents[n] = fly(shot, clip && Number.isFinite(sp?.hits?.[clip]?.[0]) ? { clip, t: Math.round(sp.hits[clip][0] * 1000) / 1000 } : null, `talent ${n}`);
+  }
+  const out = { ...(base ? { base } : {}), ...(Object.keys(modes).length ? { modes } : {}), ...(Object.keys(talents).length ? { talents } : {}) };
+  if (!Object.keys(out).length) return null;
+  poseTokenShots(ctx, tokenId, tokenShotRecs({ shot: out }));   // (the records themselves: `from` lands in `out`)
+  return { shot: out };
 }
 
 /** `{ hitAt }` of a hit point (opHitAt / enemyHitAt), or nothing without one. */

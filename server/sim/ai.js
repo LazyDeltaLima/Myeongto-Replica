@@ -1105,8 +1105,9 @@ function targetCount(u, prof) {
  * attacks in — its running skill's, as attackClipOf picks the clip, else the Default one — { key, move, speed, delay };
  * a shot with `speed` 0 has no flight (no projectile, or an AttachToTarget / NONE one: the hit at the strike, `delay`
  * after it). An enemy the unit blocks is struck by the mode's blocked attack (CombatState's `Body/Combat`) — no
- * projectile when the mode's has none (`combat`: 拉普兰德). undefined = not read (a token, a device, test data, a shot
- * whose movement the extract does not know — `move` OTHER): the profile's PROJECTILE_SPEEDS kind.
+ * projectile when the mode's has none (`combat`: 拉普兰德). A summon's: its skill's while that overrides its attack
+ * (tokenSkillShot), else its own (tokenShot). undefined = not read (a device, test data, a shot whose movement the extract
+ * does not know — `move` OTHER): the profile's PROJECTILE_SPEEDS kind.
  * @param {Unit} u @param {Unit | null} [target]
  */
 export function opShot(u, target = null) {
@@ -1122,7 +1123,8 @@ export function opShot(u, target = null) {
  */
 function modeShot(u) {
   const s = u.def?.shot;
-  if (!s) return tokenSkillShot(u);
+  if (u.def?.type === 'token') return tokenSkillShot(u) ?? tokenShot(u);
+  if (!s) return undefined;
   const i = u.def.skill?.index;
   return (u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) ? s.skills[i] : null) || s.base;
 }
@@ -1135,6 +1137,16 @@ function modeShot(u) {
 function tokenSkillShot(u) {
   const own = u.def?.skillShots, id = u.def?.skill?.id;
   return own && typeof id === 'string' && u.skill?.attackOverride() ? own[id] ?? undefined : undefined;
+}
+/**
+ * A summon's normal attack (data `shot`, tools/build-data.mjs tokenShot: its prefab's attack ability as an operator's — 打字机's
+ * projectile_chr_bgsnow_subbow from its muzzle, 流形's none) of the prefab mode it is in (allyMode), else its Default one's;
+ * undefined = not read.
+ * @param {Unit} u
+ */
+function tokenShot(u) {
+  const s = u.def?.shot;
+  return (u.mode != null && s && 'modes' in s ? s.modes?.[u.mode] : null) ?? s?.base ?? undefined;
 }
 /** @type {Readonly<{ key: null, move: string, speed: number, delay: number, turns?: number, wait?: number, trace?: boolean, from?: undefined }>} */
 const NO_FLIGHT = Object.freeze({ key: null, move: 'NONE', speed: 0, delay: 0 });

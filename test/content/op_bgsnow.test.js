@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { opShot } from '../../server/sim/ai.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -289,22 +290,26 @@ test('“打字机”\'s skill is the copy of hers, free once per deployment: S1
   }
 });
 
-test('“打字机”\'s S2 copy attack flies projectile_chr_bgsnow_subbow_s2 by its skill shot record (muzzle → hit point at 10); its other attacks do not (docs/rules/sim.md 「투사체의 출발·도착 점」)', () => {
-  const rec = TOKREC.skillShots?.sktok_bgsnow_2;
+test('“打字机”\'s S2 copy attack flies projectile_chr_bgsnow_subbow_s2 by its skill shot record (muzzle → hit point at 10); its normal attacks fly projectile_chr_bgsnow_subbow by its own record (docs/rules/sim.md 「투사체의 출발·도착 점」)', () => {
+  const rec = TOKREC.skillShots?.sktok_bgsnow_2, base = TOKREC.shot?.base;
   assert.ok(rec?.from?.F && rec.speed === 10 && rec.mp === 2 && rec.clip === 'Attack', 'its skill shot record (tools/build-data.mjs tokenSkillShots)');
+  assert.ok(base?.key === 'projectile_chr_bgsnow_subbow' && base.from?.F && base.speed === 10 && base.clip === 'Attack', 'its normal attack\'s record (tools/build-data.mjs tokenShot)');
   for (const skill of [1, 0]) {
     const { h, t } = field({ tier: 6, elite: true, skill, tok: [11, 5], seed: 4 });
     const shots = [];
     const add = h.b.addProjectile.bind(h.b);
-    h.b.addProjectile = (p) => { if (p.source === t) shots.push({ speed: p.speed, ends: p.ends, skill: !!t.skill?.attackOverride() }); return add(p); };
+    h.b.addProjectile = (p) => { if (p.source === t) shots.push({ speed: p.speed, ends: p.ends, key: opShot(t)?.key, skill: !!t.skill?.attackOverride() }); return add(p); };
     h.spawn('enemy_dummy', { pos: [11, 7] });
     h.run(4);
     assert.ok(shots.length >= 2, `S${skill + 1} copy: it shot (${shots.length})`);
-    const own = shots.filter((s) => s.speed === rec.speed && s.ends);
+    const own = shots.filter((s) => s.key === rec.key);
     if (skill === 1) {
       assert.equal(own.length, 1, 'S2 copy: one shot by its record (its cast attack)');
-      assert.ok(own[0].skill && shots.filter((x) => x.skill).length === 1, 'S2 copy: the cast\'s attack is that shot, the only one');
+      assert.ok(own[0].skill && own[0].speed === rec.speed && own[0].ends && shots.filter((x) => x.skill).length === 1, 'S2 copy: the cast\'s attack is that shot, the only one');
     } else assert.equal(own.length, 0, 'S1 copy: no attack of it reads the S2 record');
+    // the others: its own normal attack's record — from its muzzle at 10 (before: the arrow kind's speed, unit to unit)
+    const plain = shots.filter((s) => !s.skill);
+    assert.ok(plain.length >= 1 && plain.every((s) => s.key === base.key && s.speed === base.speed && s.ends), `S${skill + 1} copy: its normal attacks fly by its own record`);
     done(h);
   }
 });

@@ -396,6 +396,31 @@ test('流形 under her S3: each split copy stands at once and its event carries 
   assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
 });
 
+test('流形 copying a ranged operator: its Range mode attack has no projectile (the hit at the strike); its talent 2 split carries its prefab ability\'s flight (hit point → tile at 4, shot.talents[2]; docs/rules/sim.md 「투사체의 출발·도착 점」)', REAL, () => {
+  const sniper = chessRec({ id: 'test_sniper', profession: 'SNIPER', skill: null, stats: { atk: 300, bat: 0.2, maxHp: 1000 }, rangeGrid: [[0, 0], [0, 1], [0, 2], [1, 1], [-1, 1]] });
+  const h = makeBattle({
+    defs: { chess: { test_sniper: sniper }, enemies: { enemy_dummy: dummy() } }, captureNoisy: true,
+    units: [{ chessId: 'chess_char_6_11_b', row: 12, col: 3, uid: 1 }, { chessId: 'test_sniper', row: 11, col: 5, uid: 2 }, { kind: 'token', tokenId: TOKEN_IDS.manifold, row: 10, col: 5, uid: 3, ownerUid: 1 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 7] }], autoFinish: false, timeLimit: 60,
+  });
+  h.step();
+  const m = h.b.allyUnits.find((x) => x.defId === TOKEN_IDS.manifold && !x.mem.isClone);
+  const rec = m.def.shot?.talents?.['2'];
+  assert.ok(rec?.from?.F && rec.speed === 4 && rec.move === 'PARACURVE' && m.def.shot.modes?.Range?.speed === 0, 'its records (tools/build-data.mjs tokenShot: Range no flight, talent 2 HIT PARACURVE 4)');
+  let flown = 0;
+  const add = h.b.addProjectile.bind(h.b);
+  h.b.addProjectile = (q) => { if (q.source?.defId === TOKEN_IDS.manifold && q.speed > 0) flown++; return add(q); };
+  assert.ok(h.runUntil(() => m.mem.mlyss?.ranged, BLOCK_S + 2), 'a ranged copy');
+  assert.ok(h.runUntil(() => h.eventsOf('fx').some((x) => x[1] === 'split'), 20), 'a talent split');
+  assert.equal(flown, 0, 'no flying shot from a ranged 流形 (before: a bolt at the kind\'s speed)');
+  for (const s of h.eventsOf('fx').filter((x) => x[1] === 'split').map((x) => x[4])) {
+    const cl = h.b.allyUnits.find((x) => x.id === s.id);
+    const want = shotPath(m, rec, { x: cl.x, y: cl.y }).flight;
+    assert.ok(s.s3 === 0 && s.flight > 0 && Math.abs(s.flight - want) < 1e-9, `split ${s.id}: flight ${s.flight} (record ${want})`);
+  }
+  assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
+});
+
 test('香槟炸弹: the first ground enemy on its tile takes owner ATK × atk_scale (×2 after duration_switch s) and sluggish', REAL, () => {
   const bb = tokDef(TOKEN_IDS.champagne, 'chess_char_3_04_a').skill.bb;
   // armed for > duration_switch before contact: two hits

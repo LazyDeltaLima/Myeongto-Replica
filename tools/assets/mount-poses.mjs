@@ -134,7 +134,17 @@ export function tokenShotPoses(skillShots, where = '') {
   return out;
 }
 
-/** The summons of data/ (each season's too) with skill shots: [{ id, skillShots, rel }]. */
+/**
+ * A summon record's shots as { name: shot } (tokenShotPoses' input): its skill shots by skill id (`skillShots`) and its own
+ * (`shot`, build-data tokenShot: `base`, `mode <name>`, `talent <n>`) — build-data poses the same names.
+ */
+export function tokenShotRecs(t) {
+  const s = t?.shot && typeof t.shot === 'object' ? t.shot : {};
+  return { ...(t?.skillShots || {}), ...(s.base ? { base: s.base } : {}), ...Object.fromEntries(Object.entries(s.modes || {}).map(([k, v]) => [`mode ${k}`, v])),
+    ...Object.fromEntries(Object.entries(s.talents || {}).map(([k, v]) => [`talent ${k}`, v])) };
+}
+
+/** The summons of data/ (each season's too) with shots: [{ id, skillShots, rel }] (`skillShots` all its shots, tokenShotRecs). */
 function tokens() {
   const files = ['data/tokens.json', 'data/backups.json'];
   const seasons = join(ROOT, 'data/seasons');
@@ -144,7 +154,7 @@ function tokens() {
     const abs = join(ROOT, rel);
     if (!existsSync(abs)) continue;
     const d = JSON.parse(readFileSync(abs, 'utf8'));
-    for (const [id, t] of Object.entries((rel.endsWith('backups.json') ? d.tokens : d) || {})) if (t?.skillShots) out.push({ id, skillShots: t.skillShots, rel });
+    for (const [id, t] of Object.entries((rel.endsWith('backups.json') ? d.tokens : d) || {})) if (t?.skillShots || t?.shot) out.push({ id, skillShots: tokenShotRecs(t), rel });
   }
   return out;
 }
@@ -253,7 +263,7 @@ function main() {
       e.points.add(p.point);
     }
   }
-  // a summon's skill shot (tokenShotPoses), posed on its model as an operator's
+  // a summon's skill shots and its own (tokenShotPoses), posed on its model as an operator's
   for (const { id, skillShots, rel } of tokens()) {
     for (const p of tokenShotPoses(skillShots, `${rel} ${id}`)) {
       if (!p.point) { problems.push(`${p.where}: a mount that is not a model point`); continue; }

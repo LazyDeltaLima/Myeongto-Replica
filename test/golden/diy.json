@@ -4222,7 +4222,7 @@
       "hooks": [1,92,5587,153,153,2628,2626,11573,6,88,11,11,0,8154,15,3,82,78,1,6,0,0,2],
       "events": {"atk":194,"castHit":5,"deploy":7,"die":10,"dmg":2626,"engage":3,"face":35,"fx":883,"leak":78,"skill":22,"spawn":88,"status":54,"swing":156,"voidHit":2},
       "fx": {"dodge":2,"evadeReady":3,"expose":791,"frostNova":9,"haul":78},
-      "snaps": "70e7dadf cd9c742f b9725a31 248aa3bf a54afab0 233b69ca 913053c8 f2b8f73d 78ee6a69 88878d50 80c64f89 03f61096 ae7f626f d454c7a6 c079995a 94fedc04 94711e07 b625dbe7 74246514"
+      "snaps": "70e7dadf cd9c742f b9725a31 248aa3bf a54afab0 233b69ca 7128e3a7 fe7aa152 99ab6d6e 33ec7897 574d224a f0e8b315 5165dbe1 fb638014 e5aab568 e1200ff6 32c504dc be4dc329 3c1f08ca"
     },
     "diy-summon-closur": {
       "about": "chen3/S1 closur/S3 token_10066_closur_ourbase",
