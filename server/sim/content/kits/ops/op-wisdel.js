@@ -17,8 +17,11 @@
 // 迷彩」; a 孤立 她 is not selected) — no distance polling.
 // 魂灵之影 (shadowKit): no attack; once its skill is ready and a targetable GROUND enemy stands in her range (PF
 // sktok_wisdel_wward SkillTrigger `_targetMotion 1`, `_fetchHost 1`; PRTS 「不可对空」) it casts on one — unmarked first
-// (`_withoutThisBuff` wisdel_t_1[bomb]), then the usual target order: arts (its ATK), 停顿, her 残影, then 0-2 SP to the
-// SHADOW itself (BT token_wisdel_skill_end ModifySp _targetType BUFF_OWNER, forced) — not to her.
+// (`_withoutThisBuff` wisdel_t_1[bomb]), then the usual target order; 0-2 SP to the SHADOW itself as it casts (BT
+// token_wisdel_skill_end ModifySp _targetType BUFF_OWNER, forced) — not to her. Its skill's ability fires
+// projectile_chr_wisdel_token (`_mountPointType` MUZZLE, `_animKey` Attack, `_waitForAttackEvent` 1) at its Attack clip's
+// OnAttack frame by its record (data `skillShots.sktok_wisdel_wward`: the muzzle → the enemy's hit point at `_speed` 15,
+// shared/tier1.js shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」), and where it reaches: arts (its ATK), 停顿, her 残影.
 // S1 定点清算: the next attack — splash 1.1, 2 more aftershocks at append_atk_scale (S1_Shock's two shots, flying with the
 // main one and stopping S1_SHOCKS_AT after they reach), every enemy it hits (main, splash, aftershocks) stunned stun_duration s
 // (表 「使所有目标晕眩」).
@@ -45,13 +48,14 @@ import { waitTurns } from '../../../projectiles.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { attackTiming, laterSpell } from '../../../ai.js';
 import { atDeployLimit } from '../../tokens.js';
-import { talentBb } from '../shared/tier1.js';
+import { talentBb, shotPath } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitFn, KitChess, KitDef, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { Profile } from '../../../professions.js' */
+/** @import { ShotHit } from '../../../ai.js' */
 
 /** @param {unknown} v */
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -98,8 +102,8 @@ function shadowTarget(battle, owner, t) {
 }
 
 /**
- * 魂灵之影: no attack; its skill (cast by its own tick once ready, with a ground enemy in 维什戴尔's range) hits one enemy:
- * arts (its ATK), 停顿, her 残影, then 0-2 SP to itself.
+ * 魂灵之影: no attack; its skill (cast by its own tick once ready, with a ground enemy in 维什戴尔's range) shoots one enemy
+ * (header): arts (its ATK), 停顿, her 残影 where its shot reaches; 0-2 SP to itself as it casts.
  * @param {Record<string, unknown>} bb @returns {KitSpec}
  */
 function wisdelWard(bb) {
@@ -113,13 +117,26 @@ function wisdelWard(bb) {
         const t = unit.mem.wisdelTarget;
         unit.mem.wisdelTarget = null;
         if (live(owner) && t && t.alive) {
-          // src: the effects are in her bundles (kitofficial.js); its sounds: the skill's RangedAttack ON, then its shot's HIT
-          battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id, k: ['wisdel:tokenon', 'wisdel:token'] });
-          battle.dealDamage(unit, t, { amount: unit.s.atk, type: 'arts', isSkill: true, tags: ['summon'] });
-          if (t.alive) {
-            battle.applyStatus(t, 'sluggish', { duration: slug, source: unit });
-            battle.addBuff(t, { key: markKey(owner), duration: Infinity, source: owner, visible: true });
-          }
+          // projectile_chr_wisdel_token by its record (tools/build-data.mjs tokenSkillShots), at its clip's OnAttack frame
+          // (none when the shade or the enemy is gone by then); a shot whose enemy falls on the way fizzles
+          const shot = unit.def?.skillShots?.[unit.def?.skill?.id ?? ''] ?? null;
+          battle.after(Number(shot?.at) || 0, () => {
+            if (!live(unit) || !t.alive) return;
+            const { speed, ends, flight } = shotPath(unit, shot, t);
+            // src: the effects are in her bundles (kitofficial.js), the line from the shade's muzzle (`mount`) over the sim's
+            // `flight`; its sounds: the skill's RangedAttack ON, then its shot's HIT as it reaches
+            battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id, mount: shot?.mp, flight, k: ['wisdel:tokenon', ['wisdel:token', flight]] });
+            battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'none', source: unit,
+              onHit: (/** @type {ShotHit} */ c) => {
+                const e = c.target;
+                if (!e || !e.alive) return;
+                battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'arts', isSkill: true, tags: ['summon'] });
+                if (e.alive) {
+                  battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
+                  battle.addBuff(e, { key: markKey(owner), duration: Infinity, source: owner, visible: true });
+                }
+              } });
+          }, { owner: unit });
         }
         // token_wisdel_skill_end: an integer of [sp_min, sp_max) to the shadow (BUFF_OWNER), forced (reason 'init')
         const sp = Math.floor(spMin + battle.rng() * Math.max(0, spMax - spMin));

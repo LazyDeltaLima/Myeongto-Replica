@@ -5,7 +5,7 @@ import {
   num, bv, tbb, tdesc, moduleBb, parseN, live, isTok, onDefaultSkill, selectedSkill, AROUND8, N4, FOUR_WAYS, freeTiles, bstate,
   enemiesIn,
 } from '../shared/tier6.js';
-import { holdProtect } from '../shared/tier1.js';
+import { holdProtect, shotPath } from '../shared/tier1.js';
 import { allyMode } from '../../../ai.js';
 import { hasPower } from '../shared/powers.js';
 import { FORCED_EXIT } from '../../../constants.js';
@@ -103,9 +103,15 @@ function refill(battle, unit, there, t, dur) {
   battle.fx('refresh', { x: there.x, y: there.y, id: there.id, src: t.id, by: unit.id });
 }
 
+/** The 流形's skill under her S3: its EmitProjectileS3 (data `skillShots`, tools/build-data.mjs tokenSkillShots). */
+const TOKEN_S3 = 'sktok_mlyss_wtrman_3';
+
 /**
  * A split copy of the ranged 流形 `t` on tile (r, c), lasting `dur` s (the 'deploy' listener copies `t` into it). `s3`: her S3's
  * (SpawnTokenS3 `_buffsToToken` mlyss_wtrman_s3[summon_mark]: its skill buff effect is mlyss_s_3[buff_refresh]'s — the 'split' `s3`, render/fxstatus.js SUMMON_FX).
+ * The copy stands at once: SpawnTokenS3 and EmitProjectileS3 are two abilities of the token skill, the spawn does not wait for
+ * the projectile (official client). An S3 split carries that projectile's `flight` (projectile_chr_mlyss_wtrman: the 流形's hit
+ * point → the tile, PARACURVE at `_speed` 4 — shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」), which the view draws.
  * @param {Battle} battle @param {Unit} unit @param {string} tokId @param {Unit} t @param {number} r @param {number} c @param {number} dur @param {boolean} [s3]
  */
 function splitCopy(battle, unit, tokId, t, r, c, dur, s3 = false) {
@@ -114,7 +120,9 @@ function splitCopy(battle, unit, tokId, t, r, c, dur, s3 = false) {
   try { cl = battle.spawnToken(unit, tokId, r, c, { kit: { skill: null } }); } finally { unit.mem.mlyssCloneOf = null; }
   if (!cl) return null;
   cloneTime(battle, cl, dur);
-  battle.fx('split', { x: cl.x, y: cl.y, id: cl.id, src: t.id, s3: s3 ? 1 : 0, by: unit.id });   // `by` her: render/fx/kitofficial.js
+  const shot = s3 ? t.def?.skillShots?.[TOKEN_S3] : null;
+  const flown = shot ? { flight: shotPath(t, shot, { x: cl.x, y: cl.y }).flight } : null;
+  battle.fx('split', { x: cl.x, y: cl.y, id: cl.id, src: t.id, s3: s3 ? 1 : 0, ...flown, by: unit.id });   // `by` her: render/fx/kitofficial.js
   return cl;
 }
 

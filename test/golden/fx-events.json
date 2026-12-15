@@ -5256,7 +5256,6 @@
    "- spawn enemy_actoxi_die_2_hit → ally",
    "- spawn enemy_actoxi_die_2_start → enemy",
    "- spawn enemy_actoxi_idle",
-   "- spawn enemy_nhpbr_attack_hit → ally",
    "- spawn enemy_nhpbr_attack_range",
    "- spawn enemy_nhstlk_attack_hit_01 → ally",
    "- spawn token_wisdel_attack_01_hit → enemy",
@@ -5288,7 +5287,6 @@
    "char_1035_wisdel spawn:born equipment_system_bombarder_buff_x → self",
    "char_1035_wisdel spawn:born wisdel_birth_01_start → self",
    "char_1035_wisdel status wisdel_camouflage_buff_01",
-   "enemy_1267_nhpbr_2 spawn:cast enemy_nhpbr_attack_start → self",
    "enemy_1270_nhstlk_2 spawn:cast enemy_nhstlk_attack_start → self",
    "token_10035_wisdel_wward spawn:born token_wisdel_birth_01_start → self",
    "token_10035_wisdel_wward spawn:tokAura token_wisdel_buff_01 → self"

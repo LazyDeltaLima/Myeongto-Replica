@@ -1122,9 +1122,19 @@ export function opShot(u, target = null) {
  */
 function modeShot(u) {
   const s = u.def?.shot;
-  if (!s) return undefined;
+  if (!s) return tokenSkillShot(u);
   const i = u.def.skill?.index;
   return (u.skill && u.skill.active && !u.skill.spec?.baseClip && Number.isInteger(i) ? s.skills[i] : null) || s.base;
+}
+/**
+ * A summon's skill attack (its attack override while the cast waits for it: 鸿雪's 打字机 S2 copy sktok_bgsnow_2, a CastSkill
+ * whose own attack fires projectile_chr_bgsnow_subbow_s2) flies the projectile its skill's ability fires — data `skillShots`
+ * (tools/build-data.mjs tokenSkillShots: its muzzle at its clip's OnAttack frame); its other attacks are not read (undefined).
+ * @param {Unit} u
+ */
+function tokenSkillShot(u) {
+  const own = u.def?.skillShots, id = u.def?.skill?.id;
+  return own && typeof id === 'string' && u.skill?.attackOverride() ? own[id] ?? undefined : undefined;
 }
 /** @type {Readonly<{ key: null, move: string, speed: number, delay: number, turns?: number, wait?: number, trace?: boolean, from?: undefined }>} */
 const NO_FLIGHT = Object.freeze({ key: null, move: 'NONE', speed: 0, delay: 0 });

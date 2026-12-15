@@ -195,7 +195,9 @@ test("위셔델: the shade's strike is sktok_wisdel_wward's, and the shade's eve
   assert.deepEqual(strike.play.map((p) => [p.n, p.bundle]), [['token_wisdel_attack_01_start', 'wisdel_token'], ['token_wisdel_attack_01_line', 'wisdel_token'], ['token_wisdel_attack_01_hit', 'wisdel_token']]);
   assert.deepEqual([strike.play[1].fly, strike.play[1].from, strike.play[1].to, strike.play[2].after], [15, 'id', 'target', 'fly'], 'projectile_chr_wisdel_token `_speed` 15');
   const kit = readFileSync(path.join(KITS, 'ops/op-wisdel.js'), 'utf8');
-  assert.match(kit, /battle\.fx\('burst', \{[^}]*src: owner\.id, target: t\.id, k: \[[^\]]*\] \}\)/);
+  // (2026-12-15) the line leaves the shade's muzzle over the sim's flight (its shot record, docs/rules/sim.md 「투사체의 출발·도착 점」)
+  assert.match(kit, /battle\.fx\('burst', \{[^}]*src: owner\.id, target: t\.id, mount: [^,]+, flight, k: \[.*\] \}\)/);
+  assert.equal(kitOfficialPlan('burst', { id: 2, src: 1, target: 3, mount: 2, flight: 0.2 }, 'wisdel').play[1].mount, 2, 'the line from its MUZZLE');
   assert.match(kit, /battle\.fx\('summon', \{[^}]*src: unit\.id \}\)/);
 
 });

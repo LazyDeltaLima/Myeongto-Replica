@@ -4579,7 +4579,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         return dur;
       };
       const wait = (Number(p.gap) || 0) * k;
-      const dur = Math.hypot(mx(u) - (back ? x : op.x), u.y - (back ? y : op.y)) / speed;
+      // (2026-12-15) the time `after: 'fly'` waits: the flight go() draws — the sim's when the event carries it, else from where it
+      // leaves (another unit's flight from that unit, not from the operator: 혼령의 그림자's line)
+      const ox = back || fromPt ? x : fromU ? fromU.x : op.x, oy = back || fromPt ? y : fromU ? fromU.y : op.y;
+      const dur = !back && tos.length === 1 && Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(mx(u) - ox, u.y - oy) / speed;
       longest = Math.max(longest, wait + dur);
       if (wait > 0) castsDelayed.push({ t: clockS + wait, run: go }); else go();
     });

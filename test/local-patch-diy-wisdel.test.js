@@ -158,6 +158,28 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     assert.ok(casts >= 1 && hitPost >= 1, 'it strikes the ground enemy');
   });
 
+  test('a shadow\'s shot: projectile_chr_wisdel_token from its muzzle at its Attack OnAttack frame, the hit where it reaches (docs/rules/sim.md 「투사체의 출발·도착 점」)', () => {
+    const h = arena(0);
+    const u = h.unit(1);
+    h.run(1);
+    const [w] = shadesOf(h, u);
+    const rec = w.def.skillShots?.sktok_wisdel_wward;
+    assert.ok(rec?.from?.F && rec.speed === 15 && rec.mp === 2 && rec.at > 0, 'its skill shot record (tools/build-data.mjs tokenSkillShots)');
+    const post = h.spawn('enemy_post', { pos: [10, 7] });
+    let castAt = null, hitAt = null;
+    h.b.on('skillStart', (c) => { if (c.unit === w && castAt == null) castAt = h.b.time; });
+    h.b.on('damaged', (c) => { if (c.source === w && c.target === post && hitAt == null) hitAt = h.b.time; });
+    w.skill.gainSp(99, 'init');
+    while (hitAt == null && h.b.time < 10) h.step();
+    const burst = h.eventsOf('fx').find((x) => x[1] === 'burst' && x[4].id === w.id)?.[4];
+    assert.ok(castAt != null && hitAt != null && burst, 'it cast, shot and hit');
+    assert.ok(burst.mount === 2 && burst.flight > 0 && burst.target === post.id, 'the shot\'s point and flight ride the event');
+    const late = hitAt - castAt;
+    assert.ok(late >= rec.at + burst.flight - 2 * h.b.dt - 1e-9 && late <= rec.at + burst.flight + 3 * h.b.dt,
+      `the hit ${late.toFixed(3)} s after the cast: the OnAttack frame ${rec.at} + the flight ${burst.flight.toFixed(3)} (not at once)`);
+    assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
+  });
+
   test('D8: S3 — the first shadow of the cast starts with `sp` (3) SP, the second with none', () => {
     const h = arena(2);
     const u = h.unit(1);

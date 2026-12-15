@@ -2599,11 +2599,20 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   총구, 대상 쪽으로 돎)으로 `shotPath`를 거쳐 엔진 투사체(`addProjectile`+`ends`)로 난다(그래서 피해가 원거리 途径). 저수포는 시전 시작에 4-1의 가장 가까운
   적을 잡고(`_selectTargetTiming` 0) 그 시각에 쏜다(그때 저수포가 없거나 대상이 쓰러졌으면 안 쏨). 위디 S3가 저수포를 부르는 것은 그녀 S3 시작의 버프
   `weedy_s_3[call_token_skill]`(ON_BUFF_START `TriggerTokenSkillWithinManhattanDistance`: 블랙보드 `dist` 맨해튼 거리 안의 그녀 소환물마다
-  `Character.RemoteTrigSkill`)이라 저수포가 제 스킬을 시전한다(공식 클라에서 확인; 전: 그녀의 타격 때 저수포 자리에서 바로 쏨). 남은 소환물 스킬 탄(위셔델·
-  '타자기'·유동체)은 아직 추출 행이 없다.
+  `Character.RemoteTrigSkill`)이라 저수포가 제 스킬을 시전한다(공식 클라에서 확인; 전: 그녀의 타격 때 저수포 자리에서 바로 쏨).
+  위셔델(`char_1035_wisdel`)의 '혼령의 그림자'(`token_10035_wisdel_wward`, 스킬 `sktok_wisdel_wward`, 2026-12-15; 전: 시전 때 바로 피해, 렌더만 15칸/초
+  선을 그녀 자리에서 셈)도 같은 길이다 — 능력이 `projectile_chr_wisdel_token`(`_mountPointType` MUZZLE, `_animKey` Attack, `_waitForAttackEvent` 1, HARPOON
+  `_speed` 15)을 Attack 클립 OnAttack 0.033초에 총구에서 쏘고, 마법 피해·정지·그녀의 잔영은 닿을 때(대상이 도중에 쓰러지면 사라짐) — 사건 'burst'의
+  `mount`·`flight`로 렌더 선도 그 총구·시간이고 명중 이펙트는 그 시간 뒤(`planShots`의 `after: 'fly'`가 이제 출발 유닛 기준·사건 `flight`). 그림자 SP
+  0~2는 그대로 시전 때. '타자기'(`token_10026_bgsnow_subbow`)의 S2 복사 `sktok_bgsnow_2`는 제 공격이 있는 CastSkill이라 그 공격(공격 덮어쓰기)의 탄이
+  `projectile_chr_bgsnow_subbow_s2`(MUZZLE, Attack OnAttack 0.067초, 10칸/초) — `ai.js modeShot`이 오퍼레이터 기록이 없는 소환물은 공격 덮어쓰기
+  동안 `skillShots[그 스킬]`을 읽는다(전: 일반 공격처럼 화살 손 속도로 유닛에서 유닛으로). 소환물의 일반 공격 탄은 아직 종류별 손 속도로 유닛에서 유닛으로 [추정·미조사: 소환물 프리팹 공격 능력의 `_projectileKey`를 추출이 안 읽음]. 유동체
+  (`token_10030_mlyss_wtrman`) S3의 `sktok_mlyss_wtrman_3`은 SpawnTokenS3와 EmitProjectileS3가 따로인 두 능력이라(분열체는 탄을 기다리지 않고 바로 섬,
+  공식 클라에서 확인) 탄 `projectile_chr_mlyss_wtrman`(HIT, PARACURVE 4칸/초)은 그림뿐 — 키트가 S3 분열 사건 'split'에 기록으로 잰 `flight`(유동체
+  명중점 → 그 칸)를 싣고 렌더가 그 시간으로 난다(전: 두 뿌리 거리 / 4).
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
-- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.
+- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」, `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」.
 - **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛이 보는 쪽의 모델 점이다 — 배치 방향에서 대상 쪽으로 돈 자세(`shotFacing`: 좌우는 `ParseDirection(v, 0)` 또는 x가
   ±0.2 넘으면 그 부호, 뒷모델은 `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 0.2칸 안이면 안 돎 — `render/face-turn.js turnFace`와 같은 규칙).
   [추정·엔진: 시뮬레이션은 모델이 앞·뒤 중 어느 쪽을 들고 있는지의 이력과 능력의 방향 플래그(`_faceToDefault` 등)를 이 거리에 쓰지 않는다 — 공격의 대상마다 배치

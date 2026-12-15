@@ -8,6 +8,7 @@ import { genericKit } from '../../server/sim/content/generic.js';
 import { spawnYanyou, spawnMapChar, TOKEN_IDS, wolfShadows, wolfShadowInterval, wolfTacticalPoint, tileFree, findSummonTile, summonToken } from '../../server/sim/content/tokens.js';
 import { startColdWind, kjeragColdWind, activateTurrets, terrainAt, deviceOverridesOf } from '../../server/sim/content/devices.js';
 import { HUSK_REBIRTH } from '../../server/sim/content/enemies.js';
+import { shotPath } from '../../server/sim/content/kits/shared/tier1.js';
 import { AUTO_TRIGGER_INTERVAL, BLOCK_SKILL_TICK, COLS } from '../../server/sim/constants.js';
 
 const BLOCK_S = BLOCK_SKILL_TICK * AUTO_TRIGGER_INTERVAL;
@@ -368,6 +369,31 @@ test('流形 ranged copy splits into a timed clone every N attacks', REAL, () =>
   h.runUntil(() => !clone.alive, tal.interval + 1);
   approx(clone.deathAt - clone.deployedAt, tal.interval, 0.05, 'clone lifetime');
   checkInvariants(h.b);
+});
+
+test('流形 under her S3: each split copy stands at once and its event carries EmitProjectileS3\'s flight (hit point → tile at 4, its skillShots record; docs/rules/sim.md 「투사체의 출발·도착 점」)', REAL, () => {
+  const sniper = chessRec({ id: 'test_sniper', profession: 'SNIPER', skill: null, stats: { atk: 300, bat: 0.2, maxHp: 1000 }, rangeGrid: [[0, 0], [0, 1], [0, 2], [1, 1], [-1, 1]] });
+  const h = makeBattle({
+    defs: { chess: { test_sniper: sniper }, enemies: { enemy_dummy: dummy() } }, captureNoisy: true,
+    units: [{ chessId: 'chess_char_6_11_b', row: 12, col: 3, uid: 1 }, { chessId: 'test_sniper', row: 11, col: 5, uid: 2 }, { kind: 'token', tokenId: TOKEN_IDS.manifold, row: 10, col: 5, uid: 3, ownerUid: 1 }],
+    enemies: [{ key: 'enemy_dummy', pos: [10, 7] }], autoFinish: false, timeLimit: 60,
+  });
+  h.step();
+  const u = h.unit(1), m = h.b.allyUnits.find((x) => x.defId === TOKEN_IDS.manifold && !x.mem.isClone);
+  const rec = m.def.skillShots?.sktok_mlyss_wtrman_3;
+  assert.ok(rec?.from?.F && rec.speed === 4 && rec.mp === 1 && rec.move === 'PARACURVE', 'its skill shot record (HIT, PARACURVE 4)');
+  assert.ok(h.runUntil(() => m.mem.mlyss?.ranged, BLOCK_S + 2), 'a ranged copy');
+  u.skill.activate('manual', { free: true });
+  h.run(0.5);
+  const splits = h.eventsOf('fx').filter((x) => x[1] === 'split' && x[4].s3 === 1).map((x) => x[4]);
+  assert.ok(splits.length >= 2, `S3 split copies (${splits.length})`);
+  for (const s of splits) {
+    const cl = h.b.allyUnits.find((x) => x.id === s.id);
+    // the hit point to the tile over 4 tiles / s (shotPath), not the roots' distance
+    const want = shotPath(m, rec, { x: cl.x, y: cl.y }).flight, roots = Math.hypot(cl.x - m.x, cl.y - m.y) / rec.speed;
+    assert.ok(s.flight > 0 && Math.abs(s.flight - want) < 1e-9 && Math.abs(want - roots) > 1e-3, `split ${s.id}: flight ${s.flight} (record ${want}, roots ${roots})`);
+  }
+  assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
 });
 
 test('香槟炸弹: the first ground enemy on its tile takes owner ATK × atk_scale (×2 after duration_switch s) and sluggish', REAL, () => {

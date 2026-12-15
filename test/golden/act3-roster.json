@@ -1250,7 +1250,7 @@
       "hooks": [1,109,5700,1415,1415,4298,6183,2040,42,88,42,42,0,28992,6788,40,74,39,1,50,4,5,9],
       "events": {"atk":2613,"bounty":3,"deploy":35,"die":49,"dmg":4353,"engage":13,"face":20,"fx":309,"heal":591,"hide":10,"layer":4,"leak":39,"skill":89,"spawn":89,"status":1258,"swing":1451,"tplfx":8,"voidHit":36},
       "fx": {"burst":5,"candle":1,"cannon":20,"counter":1,"disappear":2,"dodge":9,"dp":2,"enemyShot":15,"enemySkill":9,"enemySkillEnd":1,"explode":53,"garrison":4,"healAoe":6,"kitHit":51,"liberate":20,"link":17,"mark":6,"phase":12,"reborn":1,"shield":28,"shieldBreak":23,"stacks":5,"summon":5,"teleport":6,"undying":1,"vvanaS3Later":2,"zone":4},
-      "snaps": "1d3d4373 b427990d 6caa79e6 ffe9cee0 aeef0d8a d189cb18 b11f849b bb9e870b db02a686 6d1bc910 392f26e3 79456315 e32c97ba 751337cb 56b13377 4b3a5240 495e373c e47f5655 80e3bb1f"
+      "snaps": "1d3d4373 248dcde0 5da31a0b ba861259 d6c68797 c6e87411 64896e5a 41d7ed6a 7ecbb3bf 549d08b5 978e7752 49482124 7d6f33b3 23ec8dc6 443fcf82 f5214d71 87b9b891 88127048 97683dbe"
     },
     "roster-019": {
       "about": "pass 0 band 6: chess_char_5_05_b chess_char_5_24_a chess_char_5_02_b chess_char_5_03_b chess_char_5_04_b chess_char_5_06_b chess_char_5_08_b chess_char_5_25_a chess_char_5_26_a chess_char_5_01_b chess_char_5_07_b chess_char_5_09_b",

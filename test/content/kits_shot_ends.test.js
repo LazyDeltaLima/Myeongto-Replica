@@ -28,7 +28,7 @@ test('kit projectiles from the operator carry the muzzle → hit point ends (sho
   }
   assert.deepEqual(missing, [], 'a kit projectile from the operator without `ends` — fly it through shared/tier1.js shotPath with its '
     + 'shot record (docs/rules/sim.md 「투사체의 출발·도착 점」), or list why it has none');
-  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', 'op-logos.js', 'op-ironmn.js', 'op-weedy.js', ...Object.keys(NO_RECORD)]) {
+  for (const f of ['op-meteo.js', 'op-cqbw.js', 'op-greyy2.js', 'op-snhunt.js', 'op-slchan.js', 'op-tocka.js', 'op-logos.js', 'op-ironmn.js', 'op-weedy.js', 'op-wisdel.js', ...Object.keys(NO_RECORD)]) {
     assert.ok(seen.includes(f), `${f}: its projectile from the operator was found (the sweep ran)`);
   }
 });

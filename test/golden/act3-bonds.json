@@ -2296,7 +2296,7 @@
       "hooks": [1,48,3016,448,448,808,865,1878,24,35,37,36,0,12357,48,11,21,0,1,24,9,2,2],
       "events": {"atk":483,"deploy":27,"die":35,"dmg":865,"engage":10,"face":38,"fx":203,"heal":44,"hide":8,"layer":9,"skill":73,"spawn":44,"status":159,"swing":480,"tplfx":14,"voidHit":2},
       "fx": {"aoe":8,"beam":5,"burst":2,"cannon":13,"disappear":2,"dodge":2,"dp":27,"ebnhlzVolley":1,"enemySkill":5,"enemySkillEnd":5,"explode":6,"flame":5,"garrison":9,"haul":24,"kitHit":17,"mitmReborn":3,"mitmSkill":3,"mysticHeld":2,"mysticStore":7,"pull":12,"riposte":2,"shield":1,"sp":5,"summon":14,"tockaFx":12,"tockaMove":11},
-      "snaps": "6dbd162f 8f58a106 cffb8ca1 41171075 25924245 9c7e247a e01403f1 d9551821 8e31ad8b 7c5e1b05"
+      "snaps": "6dbd162f 52bc57ae 78cefb39 7c3be0ed adde782d 1dfb7472 ca117cc9 de6a4079 9616ae43 2c887cfd"
     },
     "bond-yanShip-low": {
       "about": "炎 low: tier 1 layers 1; chess_char_1_14_a chess_char_3_01_a chess_char_2_24_a chess_char_3_06_a chess_char_4_24_a chess_char_4_25_a chess_char_4_26_a chess_char_4_27_a",

@@ -636,12 +636,13 @@ export const KIT_OFFICIAL = {
     })),
   },
   // 위셔델's 혼령의 그림자 strike: sktok_wisdel_wward `_castEffects` on the shade, then projectile_chr_wisdel_token (`_speed` 15, `_throwEffect`
-  // `_mainEffect`) with its `_effectsWhenHit` on the target. The sim strikes at once: the cast and the shot leave at that moment
+  // `_mainEffect`) with its `_effectsWhenHit` on the target. The sim's event comes as the shot leaves (its Attack clip's OnAttack
+  // frame, one step after the cast): the line from the shade's muzzle (`mount`) over the sim's `flight` (2026-12-15)
   burst: {
-    wisdel: cite(['sktok_wisdel_wward', 'projectile_chr_wisdel_token'], () => ({
+    wisdel: cite(['sktok_wisdel_wward', 'projectile_chr_wisdel_token'], (o) => ({
       play: [
         { ...once('token_wisdel_attack_01_start', 'id'), bundle: 'wisdel_token' },
-        { n: 'token_wisdel_attack_01_line', fly: 15, from: 'id', to: 'target', bundle: 'wisdel_token' },
+        { n: 'token_wisdel_attack_01_line', fly: 15, from: 'id', to: 'target', bundle: 'wisdel_token', ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) },
         { ...once('token_wisdel_attack_01_hit', 'target'), after: 'fly', bundle: 'wisdel_token' },
       ],
     })),

@@ -289,6 +289,26 @@ test('“打字机”\'s skill is the copy of hers, free once per deployment: S1
   }
 });
 
+test('“打字机”\'s S2 copy attack flies projectile_chr_bgsnow_subbow_s2 by its skill shot record (muzzle → hit point at 10); its other attacks do not (docs/rules/sim.md 「투사체의 출발·도착 점」)', () => {
+  const rec = TOKREC.skillShots?.sktok_bgsnow_2;
+  assert.ok(rec?.from?.F && rec.speed === 10 && rec.mp === 2 && rec.clip === 'Attack', 'its skill shot record (tools/build-data.mjs tokenSkillShots)');
+  for (const skill of [1, 0]) {
+    const { h, t } = field({ tier: 6, elite: true, skill, tok: [11, 5], seed: 4 });
+    const shots = [];
+    const add = h.b.addProjectile.bind(h.b);
+    h.b.addProjectile = (p) => { if (p.source === t) shots.push({ speed: p.speed, ends: p.ends, skill: !!t.skill?.attackOverride() }); return add(p); };
+    h.spawn('enemy_dummy', { pos: [11, 7] });
+    h.run(4);
+    assert.ok(shots.length >= 2, `S${skill + 1} copy: it shot (${shots.length})`);
+    const own = shots.filter((s) => s.speed === rec.speed && s.ends);
+    if (skill === 1) {
+      assert.equal(own.length, 1, 'S2 copy: one shot by its record (its cast attack)');
+      assert.ok(own[0].skill && shots.filter((x) => x.skill).length === 1, 'S2 copy: the cast\'s attack is that shot, the only one');
+    } else assert.equal(own.length, 0, 'S1 copy: no attack of it reads the S2 record');
+    done(h);
+  }
+});
+
 test('“打字机”\'s S3 copy ends with her S3 (its time, or her leaving the field): bgsnow_s_3[atk_up] ON_BUFF_FINISH finishes subbow_s_3[switch_mode] on her tokens; not cast again', () => {
   for (const leave of [false, true]) {
     const { h, u, t } = field({ tier: 6, elite: true, skill: 2, tok: [11, 5], seed: 4 });
