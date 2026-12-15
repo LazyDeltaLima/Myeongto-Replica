@@ -108,8 +108,10 @@ describe('operator shots (data/chess.json `shot`)', () => {
     // a sandbag standing in a mode whose hit point is 1.5 tiles higher on its model (as 守墓石像's Fly, data/enemies.json `hitAt.modes`)
     const HIT = { F: [0, 0.5], B: [0, 0.5], modes: { Fly: { F: [0, 2], B: [0, 2] } } };
     const inMode = (mode) => (e) => { if (e.def.hitAt !== HIT) e.def = { ...e.def, hitAt: HIT }; e.mode = mode; };
-    const [du, dv] = chess[INSIDE].shot.base.from.F;
-    const want = (hv) => Math.hypot(3 - du, (hv - dv) * COS30) / 10;
+    // (`o`: where each model's frame stands off its root on the board — tools/build-data.mjs modelPoint; the sandbag's HIT has none)
+    const [du, dv] = chess[INSIDE].shot.base.from.F, [ox, oy] = chess[INSIDE].shot.base.from.o ?? [0, 0];
+    assert.ok(oy < -0.1, `her muzzle's frame stands toward the camera: ${ox}, ${oy}`);
+    const want = (hv) => Math.hypot(3 - du - ox, (hv - dv) * COS30 - oy) / 10;
     for (const d of delays(INSIDE, 3, 3, inMode(null))) assert.ok(lands(d, want(0.5)), `its own hit point: ${d} / ${want(0.5)}`);
     for (const d of delays(INSIDE, 3, 3, inMode('Fly'))) assert.ok(lands(d, want(2)), `the Fly mode's: ${d} / ${want(2)}`);
     // the view (render/fx/projectiles.js shotFlightOf, render/fxgame.js trailShot's flight time): the same ends from the same data
@@ -120,10 +122,11 @@ describe('operator shots (data/chess.json `shot`)', () => {
     const foe = { x: 6, y: 10, isEnemy: true, info: { side: 'enemy', defId: STATUE } };
     const hit = enemies[STATUE].hitAt;
     assert.ok(hit.modes?.Fly, 'the statue has a Fly hit point');
-    assert.ok(Math.abs(shotFlightOf(ctx, op, foe) - Math.hypot(3 - du, (hit.F[1] - dv) * COS30)) < 1e-9);
-    assert.ok(Math.abs(shotFlightOf(ctx, op, foe, 'Fly') - Math.hypot(3 + hit.modes.Fly.F[0] - du, (hit.modes.Fly.F[1] - dv) * COS30)) < 1e-9);
-    // facing left (an enemy behind her): her muzzle mirrors
-    assert.ok(Math.abs(shotFlightOf(ctx, op, { ...foe, x: 0 }) - Math.hypot(3 - du, (hit.F[1] - dv) * COS30)) < 1e-9, 'mirrored muzzle');
+    const [hx, hy] = hit.o ?? [0, 0], [fx, fy] = hit.modes.Fly.o ?? [0, 0];
+    assert.ok(Math.abs(shotFlightOf(ctx, op, foe) - Math.hypot(3 + hx - du - ox, (hit.F[1] - dv) * COS30 + hy - oy)) < 1e-9);
+    assert.ok(Math.abs(shotFlightOf(ctx, op, foe, 'Fly') - Math.hypot(3 + hit.modes.Fly.F[0] + fx - du - ox, (hit.modes.Fly.F[1] - dv) * COS30 + fy - oy)) < 1e-9);
+    // facing left (an enemy behind her): her muzzle mirrors, its frame's place does not
+    assert.ok(Math.abs(shotFlightOf(ctx, op, { ...foe, x: 0 }) - Math.hypot(3 - du + ox - hx, (hit.F[1] - dv) * COS30 + hy - oy)) < 1e-9, 'mirrored muzzle');
     assert.equal(shotFlightOf({ lookupDef: () => ({}) }, op, foe), null, 'no muzzle in the data: unit to unit');
   });
 
@@ -137,17 +140,19 @@ describe('operator shots (data/chess.json `shot`)', () => {
     assert.equal(simdata.normalizeChess(chess.chess_char_3_14_a).shot?.base?.face, 0, 'the sim keeps the flag (simdata normOpShot)');
     const behind = { x: 0, y: 10 }, up = { x: 3, y: 12 };
     const me = { x: 3, y: 10, dir: 'RIGHT' };
-    const mirrored = (p) => [-p.from.F[0], p.from.F[1] * MODEL_PLANE_COS];
+    // a side's point on the board: [du, dv] on the model's plane (mirrored when `m` −1), plus its frame's place `o`
+    const at = (p, side = 'F', m = 1) => [m * p.from[side][0] + (p.from.o?.[0] ?? 0), p.from[side][1] * MODEL_PLANE_COS + (p.from.o?.[1] ?? 0)];
+    const mirrored = (p) => at(p, 'F', -1);
     // turning to the target: a target behind mirrors the muzzle, one above shows the Back model
     assert.deepEqual(shotEnds(chess[INSIDE].shot.base, me, behind).from, mirrored(chess[INSIDE].shot.base));
     // 0 / 2: no turn toward the target — the deploy side's Front model [추정·엔진 for 0: no history of the side it holds]
     for (const p of [slbell, angel2]) {
-      assert.deepEqual(shotEnds(p, me, behind).from, [p.from.F[0], p.from.F[1] * MODEL_PLANE_COS], `${p.key}: not mirrored`);
-      assert.deepEqual(shotEnds(p, me, up).from, [p.from.F[0], p.from.F[1] * MODEL_PLANE_COS], `${p.key}: not the Back model`);
+      assert.deepEqual(shotEnds(p, me, behind).from, at(p), `${p.key}: not mirrored`);
+      assert.deepEqual(shotEnds(p, me, up).from, at(p), `${p.key}: not the Back model`);
     }
-    assert.deepEqual(shotEnds(angel2, { ...me, dir: 'UP' }, behind).from, [angel2.from.B[0], angel2.from.B[1] * MODEL_PLANE_COS], 'deployed up: the Back model');
+    assert.deepEqual(shotEnds(angel2, { ...me, dir: 'UP' }, behind).from, at(angel2, 'B'), 'deployed up: the Back model');
     // 3: its front — the Front model, the left / right it holds (its deploy side's)
-    assert.deepEqual(shotEnds({ ...angel2, face: 3 }, { ...me, dir: 'UP' }, up).from, [angel2.from.F[0], angel2.from.F[1] * MODEL_PLANE_COS], 'front: the Front model');
+    assert.deepEqual(shotEnds({ ...angel2, face: 3 }, { ...me, dir: 'UP' }, up).from, at(angel2), 'front: the Front model');
     assert.deepEqual(shotEnds({ ...angel2, face: 3 }, { ...me, dir: 'LEFT' }, { x: 6, y: 10 }).from, mirrored(angel2), 'front: its side kept');
     // the view takes the same record (render/fx/projectiles.js shotFlightOf): the same ends
     const ctx = { lookupDef: (info) => chess[info.defId] ?? null };
@@ -182,7 +187,7 @@ describe('operator shots (data/chess.json `shot`)', () => {
     both(['swing', u.id, 0.5, 'none'], 2);                // her flag-0 attack at one behind: no turn
     both(['atk', u.id, foe.id, 'none'], 2.5);             // (its strike: the swing turned it already)
     assert.deepEqual(halves(u.face), { lr: 1, ud: 'UP' }, 'no turn at a flag-0 swing or its strike');
-    assert.deepEqual(shotEnds(p, u, foe).from, [p.from.B[0], p.from.B[1] * MODEL_PLANE_COS], 'the shot leaves the Back model, not mirrored');
+    assert.deepEqual(shotEnds(p, u, foe).from, [p.from.B[0] + (p.from.o?.[0] ?? 0), p.from.B[1] * MODEL_PLANE_COS + (p.from.o?.[1] ?? 0)], 'the shot leaves the Back model, not mirrored');
     const ctx = { lookupDef: () => chess[SLBELL] };
     const sv = { x: u.x, y: u.y, dir: u.dir, face: vf, info: { side: 'ally' } };
     const e = shotEnds(p, u, foe);

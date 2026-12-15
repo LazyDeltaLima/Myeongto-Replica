@@ -3980,6 +3980,26 @@ const mountTiles = (p, sc = null) => {
 };
 
 /**
+ * A model point { F: [du, dv], B?: [du, dv] } (tiles on the model's plane from its frame's origin) with that frame's place
+ * on the board from the unit's root, `o` [dx, dy] (columns, rows; absent when 0): the point records' `fo`
+ * (char_points.py / enemy_bindings.py frame_offset — an operator's or token's FaceSwitcher under the Graphic turned X −30°,
+ * 0.189 rows toward the camera; an enemy's Graphic place, 0.2 rows for most walkers, 0 for most flyers). The official
+ * flight runs between the two points' map positions, which hold it (shared/shotFlight.js boardOffset, docs/rules/sim.md
+ * 「투사체의 출발·도착 점」). `recs`: the point records it was measured on (`{ F?, B? }` of the table); throws on a record
+ * without `fo` (a table older than it) or two sides that disagree.
+ */
+function modelPoint(where, recs, F, B = null) {
+  const fos = [recs?.F, recs?.B].filter(Boolean).map((r) => r.fo);
+  if (!fos.length || fos.some((f) => !Array.isArray(f) || f.length !== 2 || !f.every(Number.isFinite))) {
+    throw new Error(`${where}: a model point without its frame place \`fo\` — run tools/local-extract/char_points.py / enemy_bindings.py again `
+      + '(docs/rules/sim.md 「투사체의 출발·도착 점」)');
+  }
+  if (fos.some((f) => f[0] !== fos[0][0] || f[1] !== fos[0][1])) throw new Error(`${where}: its Front and Back frames stand apart (${JSON.stringify(fos)}) — read it (modelPoint)`);
+  const o = fos[0].map((x) => Math.round(x * 1000) / 1000 || 0);
+  return { F, ...(B && (B[0] !== F[0] || B[1] !== F[1]) ? { B } : {}), ...(o[0] || o[1] ? { o } : {}) };
+}
+
+/**
  * Where each flying shot of opShot's `shot` leaves the shooter's default model (skins do not change the battle) → the shot's
  * `from` { F: [du, dv], B?: [du, dv] }: the mount point (`mount`) at the strike of the mode's attack clip, in tiles on the
  * model from its root (a timed skill's own throw at its own clip and time, throwClip) — du along the Front model's facing (mirrored when it faces left), dv up the model; B the Back model
@@ -4027,7 +4047,10 @@ function opMounts(ctx, spine, shot, attackAnim) {
 /** A posed point (op-mount-poses.json row { F, B? }, skeleton units) → { F, B? } in tiles by the point record's frame scale. */
 function poseFrom(ctx, spine, point, row) {
   const pt = ctx.charPoints?.[spine]?.[point];
-  return { F: mountTiles(row.F, (pt?.F ?? pt?.B)?.sc), ...(row.B ? { B: mountTiles(row.B, (pt?.B ?? pt?.F)?.sc) } : {}) };
+  const F = mountTiles(row.F, (pt?.F ?? pt?.B)?.sc), B = row.B ? mountTiles(row.B, (pt?.B ?? pt?.F)?.sc) : null;
+  const m = modelPoint(`${spine} ${point}`, pt, F, B);
+  // (a posed Back point that lands where the Front one does is still written: the pose table's rows as they were)
+  return B && !m.B ? { ...m, B } : m;
 }
 
 /**
@@ -4046,7 +4069,7 @@ function opHitAt(ctx, spine) {
     throw new Error(`${spine}: ${h ? 'a hit point that follows a bone' : 'no hit point'} in tools/assets/local-char-points.json — `
       + 'tools/local-extract/char_points.py --id ' + spine + ' (docs/rules/sim.md 「투사체의 출발·도착 점」)');
   }
-  return { F, ...(B && (B[0] !== F[0] || B[1] !== F[1]) ? { B } : {}) };
+  return modelPoint(`${spine} hit`, h, F, B);
 }
 
 /**
@@ -4067,7 +4090,7 @@ function enemyHitAt(ctx, spine, attackAnim) {
     throw new Error(`${spine}: no hit point in tools/assets/local-enemy-bindings.json — tools/local-extract/enemy_bindings.py `
       + '(docs/rules/sim.md 「투사체의 출발·도착 점」)');
   }
-  const pair = (F, B) => ({ F, ...(B && (B[0] !== F[0] || B[1] !== F[1]) ? { B } : {}) });
+  const pair = (F, B) => modelPoint(`${spine} hit`, h, F, B);
   if (![h.F, h.B].some((p) => p?.bone)) {
     const face = (p) => (p && Array.isArray(p.at) ? mountTiles(p.at, p.sc) : null);
     return pair(face(h.F ?? h.B), h.B ? face(h.B) : null);
@@ -4111,7 +4134,7 @@ function enemyShotFroms(ctx, spine, attackAnim, shots) {
       throw new Error(`${spine}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} ${p.point ?? ''} in ${MOUNT_POSES_FILE} `
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
-    p.rec.from = { F: mountTiles(row.F, (pt.F ?? pt.B)?.sc) };
+    p.rec.from = modelPoint(`${spine} ${p.point}`, pt, mountTiles(row.F, (pt.F ?? pt.B)?.sc));
   }
 }
 

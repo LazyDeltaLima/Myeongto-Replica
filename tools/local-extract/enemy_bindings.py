@@ -48,7 +48,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from client_path import bundle, bundle_copies, bundle_files, client_data, kit_only, plain_bundle_name  # noqa: E402
 from char_modes import load_tree  # noqa: E402
-from char_points import MODEL_FRAME, frame_scale, point_turns  # noqa: E402
+from char_points import MODEL_FRAME, frame_offset, frame_scale, point_turns  # noqa: E402
 from enemy_projectiles import reach_ground  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -332,12 +332,13 @@ def read_buff_templates(game):
 
 
 def points_of_bundle(f):
-    """{prefab root: {points: {muzzle|hit|head|sp<N>: {F?/B?: {bone?, rot?, skel?, rz?, sc?, at: [x, y] skeleton units}}},
+    """{prefab root: {points: {muzzle|hit|head|sp<N>: {F?/B?: {bone?, rot?, skel?, rz?, sc?, at: [x, y] skeleton units, fo: [dx, dy]}}},
     skeletons: [[sx, sy], …]}} of one enemy bundle — the points as char_points.py reads them (the enemies' SkeletonDataAsset
     sits in another bundle, refs/arts/enm_art_*: its scale is 0.01 for every enemy skeleton the battle prefabs point at — read
     2026-10-31). `sc` [sx, sy] (2026-11-18): the scale of the transforms above the point up to the prefab root (Graphic's),
     only where it is not the standard 0.27 — the point sits `at` × 0.01 × sc from the root on the model's plane
-    (tools/build-data.mjs enemyHitAt). Also the animators without a face switcher (EmptyAnimator: 刺胄之弹, 淤困之茧;
+    (tools/build-data.mjs enemyHitAt); `fo` (2026-12-16) the board place of the point's frame from the root in tiles
+    (char_points.py frame_offset: an enemy's Graphic place, its FaceSwitcher at 0). Also the animators without a face switcher (EmptyAnimator: 刺胄之弹, 淤困之茧;
     MeshAnimator), whose fields are `_hitTransform`, `_headTransform` and `_muzzle` / `_muzzleTransform`.
     `skeletons` (2026-12-14): the drawn size of the prefab's Spine model — the product of the transform scales from the
     prefab root (excluded) down to each skeleton renderer (Graphic × FaceSwitcher × Spine, signed: a negative x mirrors
@@ -418,6 +419,8 @@ def points_of_bundle(f):
                 if abs(sc[0] - MODEL_FRAME) > 1e-4 or abs(sc[1] - MODEL_FRAME) > 1e-4:
                     pt['sc'] = [round(sc[0], 4), round(sc[1], 4)]
                 pt['at'] = [round(pos['x'] / 0.01, 2), round(pos['y'] / 0.01, 2)]
+                # (2026-12-16) where that frame stands on the board from the root: the Graphic's own place (char_points.py)
+                pt['fo'] = frame_offset(objs, tt, tt(tr)['m_Father']['m_PathID'])
                 for s1 in side:
                     pts.setdefault(key, {})[s1] = pt
         if root and pts:
@@ -1727,7 +1730,7 @@ def main():
     def reads(game, cache):
         P = cached(cache, 'enemies.pkl', lambda: read_enemies(game))
         PR = cached(cache, 'proj.pkl', lambda: read_projectiles(game))
-        PTS = cached(cache, 'points-2.pkl', lambda: read_points(game))   # (-2, 2026-12-14: skel / rz, skeletons)
+        PTS = cached(cache, 'points-3.pkl', lambda: read_points(game))   # (-3, 2026-12-16: fo)
         if cache and (cache / 'fx_index.json').exists():
             FX = {k.lower(): v for k, v in json.loads((cache / 'fx_index.json').read_text()).items()}
         else:
@@ -1737,7 +1740,7 @@ def main():
         BT = cached(cache, 'buff_templates.pkl', lambda: read_buff_templates(game))
         TOK = cached(cache, 'tokens.pkl', lambda: read_tokens(game, set(DEV)))
         SKP = cached(cache, 'skill_prefabs.pkl', lambda: read_skill_prefabs(game, {k for v in DEV.values() for k in v}))
-        PTS = dict(PTS, **cached(cache, 'token_points-2.pkl', lambda: read_points(game, 'pkgrps/btl_pfb_tokens_*.ab', set(DEV))))
+        PTS = dict(PTS, **cached(cache, 'token_points-3.pkl', lambda: read_points(game, 'pkgrps/btl_pfb_tokens_*.ab', set(DEV))))
         BOX = cached(cache, 'root_colliders.pkl', lambda: read_root_colliders(game))
         GB = cached(cache, 'global_buffs.pkl', lambda: read_global_buffs(game))
         return P, PR, PTS, FX, BT, TOK, SKP, BOX, GB

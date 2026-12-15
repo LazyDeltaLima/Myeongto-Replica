@@ -38,19 +38,23 @@ export function shotFacing(dir, dx = 0, dy = 0) {
 const sideOf = (f) => ({ lr: f.lr < 0 ? -1 : 1, back: f.ud === 'UP' });
 
 /**
- * The board offset [dx, dy] (columns, rows) from a unit's root of its model point `m` ({ F: [du, dv], B?: [du, dv] }:
- * a shot's `from`, a unit's `hitAt`) on side `face` (shotFacing), or null without one.
- * @param {{F?: number[], B?: number[]}|null|undefined} m
+ * The board offset [dx, dy] (columns, rows) from a unit's root of its model point `m` ({ F: [du, dv], B?: [du, dv], o?: [dx, dy] }:
+ * a shot's `from`, a unit's `hitAt`) on side `face` (shotFacing), or null without one. [du, dv] lie on the model's plane
+ * from its skeleton frame's origin, which stands `o` off the root on the board (the prefab's FaceSwitcher under the Graphic,
+ * an enemy's Graphic place — tools/build-data.mjs modelPoint; the left-facing turn is the skeleton's, below that frame, so
+ * `o` does not mirror; render/units.js draws the model there, `faceDX` / `modelDY`).
+ * @param {{F?: number[], B?: number[], o?: number[]}|null|undefined} m
  * @param {{ lr: number, back: boolean }} face
  * @returns {number[]|null}
  */
 export function boardOffset(m, face) {
   const p = face.back ? m?.B || m?.F : m?.F || m?.B;
   if (!Array.isArray(p) || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) return null;
-  return [p[0] * (face.lr < 0 ? -1 : 1), p[1] * MODEL_PLANE_COS];
+  const o = Array.isArray(m?.o) && Number.isFinite(m.o[0]) && Number.isFinite(m.o[1]) ? m.o : null;
+  return [p[0] * (face.lr < 0 ? -1 : 1) + (o ? o[0] : 0), p[1] * MODEL_PLANE_COS + (o ? o[1] : 0)];
 }
 
-/** A model point of a unit: { F: [du, dv], B?: [du, dv] } (boardOffset). @typedef {{ F?: number[], B?: number[] }} ModelPoint */
+/** A model point of a unit: { F: [du, dv], B?: [du, dv], o?: [dx, dy] } (boardOffset). @typedef {{ F?: number[], B?: number[], o?: number[] }} ModelPoint */
 
 /**
  * A unit's hit point in its attack mode `mode` (an enemy's `hitAt.modes`: 守墓石像 `Fly`), else its own.

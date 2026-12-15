@@ -530,14 +530,16 @@ function normOpShot(s) {
 
 /**
  * A model point of data/chess.json (a shot's `from`, a unit's `hitAt` — tools/build-data.mjs opMounts / opHitAt) →
- * { F: [du, dv], B: [du, dv] } in tiles on the model from its root (du along the Front model's facing, dv up; B the Back
- * model's, the Front one's when the data has none), or null when absent or malformed.
+ * { F: [du, dv], B: [du, dv], o?: [dx, dy] } in tiles on the model from its frame (du along the Front model's facing, dv up;
+ * B the Back model's, the Front one's when the data has none) and that frame's place on the board from the root (`o`,
+ * shared/shotFlight.js boardOffset), or null when absent or malformed.
  * @param {Record<string, any> | null | undefined} m
  */
 function normMount(m) {
   const pair = (/** @type {unknown} */ p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null);
   const F = pair(m?.F);
-  return F ? { F, B: pair(/** @type {Record<string, any>} */ (m).B) ?? F } : null;
+  const o = F ? pair(m?.o) : null;
+  return F ? { F, B: pair(/** @type {Record<string, any>} */ (m).B) ?? F, ...(o ? { o } : {}) } : null;
 }
 
 /**

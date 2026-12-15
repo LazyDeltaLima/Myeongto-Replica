@@ -2553,7 +2553,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   2026-11-18 전에는 시뮬레이션·렌더 모두 유닛 중심 거리라 늘 약 0.09 s 늦었다(혼 평타, 관리자 메모 「fx-Y 1행 계산」; 관리자 결정 2026-11-16 「공식과 같게」).
 - **비행**(2026-11-18): 오퍼레이터 일반 공격·치료의 날아가는 shot(`ai.js performAttack`, `opShot`의 `from`이 있을 때)은 `shared/shotFlight.js shotEnds`로 두 끝을 잡는다 —
   총구는 쏘는 쪽 뿌리에서, 명중점은 대상 뿌리에서 판 위로 [du × 좌우, dv × cos 30°](모델 `Graphic`이 x축 −30°라 모델 위로 dv인 점은 판에서 dv·cos 30° 뒤(+행);
-  `render/fxpoints.js modelOffset`과 같은 회전). 명중점은 대상 기록의 `hitAt`, 적은 그 적의 지금 공격 모드(`e.mode`)의 `hitAt.modes`(무덤지기 석상 Fly). 투사체
+  `render/fxpoints.js modelOffset`과 같은 회전)에 그 점이 든 스켈레톤 틀의 판 위 자리 `o`를 더한 곳(2026-12-16; 전: 틀 자리를 빼고 재어 틀이 유닛 뿌리에 있는
+  셈 — 아래 「자료」). 명중점은 대상 기록의 `hitAt`, 적은 그 적의 지금 공격 모드(`e.mode`)의 `hitAt.modes`(무덤지기 석상 Fly). 투사체
   (`server/sim/projectiles.js` `ends`)는 총구에서 나와 대상의 명중점(대상이 움직이면 따라감)까지 날고, 닿으면 예전처럼 대상 자리에서 맞힌다(확산 중심 그대로).
   렌더의 비행 시간(`fxgame.js trailShot`·`reachFx`, 절차 투사체 `fx/projectiles.js attack`)도 같은 함수(`fx/projectiles.js shotFlightOf`)라 명중 이펙트가 꼬리가 닿을 때 난다.
   자료에 총구가 없으면(추출 없는 빌드) 유닛에서 유닛으로. 적이 쏘는 탄은 아래 「적이 쏘는 탄」.
@@ -2634,7 +2635,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `_actions`의 EmitProjectile 노드는 없음)은 타격 때 바로 맞힌다(오퍼레이터의 엑시아 평타와 같은 약속; 전: 원거리면 'bolt'·'arrow'를 손 속도로 날림).
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
-- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_morphs.test.js` 「碰碰撞圆舞曲 …」·`op_taraxa.test.js` 「S2 扶风起 …」(버프가 쏘는 탄 — 추출이 모든 버프 목록을 읽음: 원인 제거), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」·「“打字机”'s prefab modes …」·「“打字机”'s S2 copy attack in the view …」,
+- 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), 틀 자리 `o`는 원인 제거 — 추출이 점마다 `fo`를 쓰고
+  `build-data.mjs modelPoint`가 없으면 멈춤(`test/sim/mount-points.test.js`·`enemy-shot-ends.test.js`·`op-shot.test.js`가 값과 거리를 봄), `test/content/op_morphs.test.js` 「碰碰撞圆舞曲 …」·`op_taraxa.test.js` 「S2 扶风起 …」(버프가 쏘는 탄 — 추출이 모든 버프 목록을 읽음: 원인 제거), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」·「“打字机”'s prefab modes …」·「“打字机”'s S2 copy attack in the view …」,
   `test/content/tokens_devices.test.js` 「流形 copying a ranged operator …」(소환물 평타·재능 탄 — 추출이 소환물 프리팹을 읽음: 원인 제거), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」·「the shooter keeps the side its turns left it on …」.
 - **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛의 모델이 서 있는 쪽의 점이다 — 좌우는 `ParseDirection(v, 0)` 또는 x가 ±0.2 넘으면 그 부호, 뒷모델은
   `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 옆이면 들고 있던 쪽 그대로, 0.2칸 안이면 안 돎(`FaceSwitcher`, `render/face-turn.js`가 그리는 규칙).
@@ -2653,7 +2655,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **자료**: 날아가는 shot(`speed` > 0)마다 `from` { F: [du, dv], B?: [du, dv] } — 기본 모델(스킨은 전투를 안 바꿈) 위 총구·특수점의 자리, 모델 뿌리에서 칸 단위
   (du는 앞 모델이 보는 쪽, 왼쪽을 볼 때는 뒤집음; dv는 모델 위로; B는 뒷모델, 없으면 F). `GROUND`는 [0, 0]. 오퍼레이터마다 `hitAt`(hit 점, 같은 꼴).
   스켈레톤 단위 × 0.01(SkeletonDataAsset) × 점 위 변환들의 크기(점 기록의 `sc` [sx, sy], 없으면 표준 0.27 — 기본 모델 FaceSwitcher, rules/render.md 「유닛 모델 크기」의
-  근거와 같은 값; 오퍼레이터는 헬라그·그라벨·마운틴·우타게 넷이 0.26) = 칸. 시뮬레이션 자료(`simdata.js normalizeChess`)는
+  근거와 같은 값; 오퍼레이터는 헬라그·그라벨·마운틴·우타게 넷이 0.26) = 칸. [du, dv]는 그 점의 틀(Front·Back 또는 FaceSwitcher) 원점에서 잰 것이고, 그 원점은 유닛
+  뿌리에 있지 않다 — 오퍼레이터·소환물은 FaceSwitcher가 `Graphic`(x축 −30°) 안 (0, −0.16, −0.1)이라 판에서 0.189행 앞(카메라 쪽), 적은 FaceSwitcher가 0이고
+  `Graphic` 자체가 제 자리(걷는 적 대부분 (0, −0.2, −0.06): 0.2행 앞, 나는 적 대부분 0, '충격의 기계' `enemy_9027_acfnca` 1.2행), 오퍼레이터 15명은 x로도 ±0.03~0.06.
+  공식 마운트 점(`Entity.muzzleMountPoint`·`hitMountPoint`의 `mapPositionV3`)은 그 자리를 포함하므로(프리팹 변환 체인, 공식 클라에서 확인 2026-12-16), 2026-12-16부터
+  자료가 틀의 판 위 자리 `o` [dx, dy](열·행, 0이면 없음)를 싣는다: `char_points.py`·`enemy_bindings.py frame_offset`이 점 기록마다 `fo` — 점의 부모부터 프리팹 뿌리
+  앞까지 위치·회전·크기를 합성한 것(오퍼레이터는 chararts의 DefaultSkin을 charpack `Graphic` 아래에 둠: `graphic_frame`), 판 위 x·y만 — 를 쓰고, `build-data.mjs
+  modelPoint`가 `from`·`hitAt`(적의 `modes`, 적 탄의 `from`·`duo.from`, 소환물 `skillShots`·`shot`, 버프 탄 `emits`의 점 모두)에 `o`로 옮기며 `fo`가 없거나 앞·뒤가
+  다르면 멈춘다. `shotFlight.js boardOffset`이 더한다(좌우 뒤집기는 틀 아래 스켈레톤의 것이라 `o`는 안 뒤집음). 렌더는 이미 모델을 그 자리에 그린다(`render/units.js
+  _applyPlace`의 `faceDX`·`modelDY`, `fxpoints.js modelPlace`) — 그래서 꼬리 출발점(본을 따름)과 비행 시간이 같은 자리. 전에는 두 끝이 같은 표준 틀이면 차이가
+  없었고 오퍼레이터 → 걷는 적은 0.011행, 나는 적·표준이 아닌 틀과는 약 0.19행 어긋났다. 시뮬레이션 자료(`simdata.js normalizeChess`)는
   `shot.*.from`·`hitAt`으로 읽고, 보충·선발 기록(`shared/standIn.js composeUnitRecord`)도 `hitAt`을 싣는다. 판 위 거리로 바꾸는 식과 쓰는 곳은 위 「비행」.
 - **총구는 쏘는 순간의 본 자리**: 점은 Spine 본을 따르는 Transform(BoneFollower)이라 쏠 때의 자리는 그 모드 공격 클립의 타격 시각(OnAttack 프레임, 없으면 클립 끝,
   `_waitForAttackEvent` 0이면 `_preDelay` — `ai.js attackTiming`과 같은 시각; 요새는 `RangedAttack` 클립)에 본이 있는 곳이다. 프리팹에 저장된 자리

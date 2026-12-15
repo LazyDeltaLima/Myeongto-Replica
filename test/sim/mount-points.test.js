@@ -66,15 +66,15 @@ describe('shot mount points in data/', () => {
     // 能天使: F_Muzzle is (−144, 76) in the prefab (her Idle), (118, 163) at her attack's OnAttack frame
     const angel = byBody('char_103_angel');
     assert.ok(angel.shot.skills[0].from.F[0] > 0.3, `能天使 S1 leaves ${angel.shot.skills[0].from.F} (${RULE})`);
-    assert.deepEqual(horn.hitAt, { F: [0, 0.486] });
+    assert.deepEqual(horn.hitAt, { F: [0, 0.486], o: [0, -0.189] });
   });
 
   test('the sim reads them: normalizeChess carries `from` and `hitAt`, B falling back to F', () => {
     const chess = read('data/chess.json');
     const rec = Object.values(chess).find((c) => c.assets?.spine === 'char_4039_horn');
     const op = simdata.normalizeChess(rec);
-    assert.deepEqual(op.shot.base.from, { F: [0.6, 0.625], B: rec.shot.base.from.B });
-    assert.deepEqual(op.hitAt, { F: [0, 0.486], B: [0, 0.486] });
+    assert.deepEqual(op.shot.base.from, { F: [0.6, 0.625], B: rec.shot.base.from.B, o: [0, -0.189] });
+    assert.deepEqual(op.hitAt, { F: [0, 0.486], B: [0, 0.486], o: [0, -0.189] });
     assert.equal(simdata.normalizeChess({ ...rec, hitAt: undefined }).hitAt, null);
   });
 });
@@ -103,23 +103,24 @@ describe('enemy and summon hit points in data/', () => {
 
   test('the frame scale and the bone: 守墓石像 by its mode, 刺胄之弹 without a face switcher, a summon on a larger frame', () => {
     const enemies = read('data/enemies.json');
-    // 守墓石像's `hitpoint` bone (Graphic 0.28): (0, 164) in its Walk clips, (−30, 355) in the Fly mode's `_2` clips
-    assert.deepEqual(enemies.enemy_1172_dugago.hitAt, { F: [0, 0.459], modes: { Fly: { F: [-0.084, 0.994] } } });
+    // 守墓石像's `hitpoint` bone (Graphic 0.28): (0, 164) in its Walk clips, (−30, 355) in the Fly mode's `_2` clips; its
+    // Graphic stands 0.2016 rows toward the camera (`o`: the frame's place on the board, char_points.py frame_offset)
+    assert.deepEqual(enemies.enemy_1172_dugago.hitAt, { F: [0, 0.459], o: [0, -0.202], modes: { Fly: { F: [-0.084, 0.994], o: [0, -0.202] } } });
     // 刺胄之弹's EmptyAnimator HitPoint (0, 1.8) on its 0.27 frame
-    assert.deepEqual(enemies.enemy_9016_acstmr.hitAt, { F: [0, 0.486] });
+    assert.deepEqual(enemies.enemy_9016_acstmr.hitAt, { F: [0, 0.486], o: [0, -0.2] });
     // “斩胄之剑”: R_Arm_Main2 in the first frame of its Attack clip — where the prefab saved it (its idle)
-    assert.deepEqual(enemies.enemy_9014_acstma.hitAt, { F: [-0.016, 1.294] });
-    // a summon on a 0.4 frame (token_10000_silent_healrb)
-    assert.deepEqual(read('data/tokens.json').token_10000_silent_healrb.hitAt, { F: [0, 0.72] });
+    assert.deepEqual(enemies.enemy_9014_acstma.hitAt, { F: [-0.016, 1.294], o: [0, -0.2] });
+    // a summon on a 0.4 frame (token_10000_silent_healrb), its FaceSwitcher under the Graphic turned X −30°
+    assert.deepEqual(read('data/tokens.json').token_10000_silent_healrb.hitAt, { F: [0, 0.72], o: [0, -0.189] });
   });
 
   test('the sim reads them: normalizeEnemy keeps the modes, normalizeToken the point', () => {
     const enemies = read('data/enemies.json');
     const e = simdata.normalizeEnemy('enemy_1172_dugago', enemies.enemy_1172_dugago);
-    assert.deepEqual(e.hitAt, { F: [0, 0.459], B: [0, 0.459], modes: { Fly: { F: [-0.084, 0.994], B: [-0.084, 0.994] } } });
+    assert.deepEqual(e.hitAt, { F: [0, 0.459], B: [0, 0.459], o: [0, -0.202], modes: { Fly: { F: [-0.084, 0.994], B: [-0.084, 0.994], o: [0, -0.202] } } });
     assert.equal(simdata.normalizeEnemy('x', { ...enemies.enemy_1172_dugago, hitAt: undefined }).hitAt, null);
     const t = read('data/tokens.json').token_10000_silent_healrb;
-    assert.deepEqual(simdata.normalizeToken('token_10000_silent_healrb', t).hitAt, { F: [0, 0.72], B: [0, 0.72] });
+    assert.deepEqual(simdata.normalizeToken('token_10000_silent_healrb', t).hitAt, { F: [0, 0.72], B: [0, 0.72], o: [0, -0.189] });
   });
 });
 

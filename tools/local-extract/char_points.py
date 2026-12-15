@@ -10,7 +10,7 @@ The points are Transforms of the battle model (chararts/<charId>.ab `DefaultSkin
 sit at a fixed spot of the skeleton. Their local position is in skeleton units × the SkeletonDataAsset `scale` (0.01):
 char_245_cello Front/SpecialPoint0 (0.602, 1.785) = bone F_Weapon_Chord (60.2, 178.5) in the Idle pose.
 
-Writes { charId: { muzzle | hit | head | sp<N>: { F?: point, B?: point } } } with point = { bone?: name, rot?: 1, ls?: 1 | 2, noFlip?: 1, skel?: 1, rz?: deg, sc?: [sx, sy], at: [x, y] }
+Writes { charId: { muzzle | hit | head | sp<N>: { F?: point, B?: point } } } with point = { bone?: name, rot?: 1, ls?: 1 | 2, noFlip?: 1, skel?: 1, rz?: deg, sc?: [sx, sy], at: [x, y], fo: [dx, dy] }
 (`at` in skeleton units, y up; `bone` the bone it follows, `rot` when it also turns with the bone, `ls` when it takes the
 bone's local scale (2: its world scale), `noFlip` when it does not follow the skeleton's flip; `skel` when it is a child
 of the skeleton's own Transform (Front / Back, not the switcher): the client faces a unit left by turning that Transform
@@ -19,7 +19,8 @@ without `followBoneRotation` leaves its Transform's rotation alone (`BoneFollowe
 z turn in degrees where it does not follow the bone's (the authored local rotation, the client's for an effect that takes
 the point's rotation; absent = 0); `sc` the scale of the
 transforms above the point up to the prefab root where it is not the standard 0.27 — the point sits `at` × the skeleton's
-0.01 × sc from the root on the model's plane) to
+0.01 × sc on the model's plane from the frame's origin; `fo` that origin's place on the board from the unit's root in
+tiles, the Graphic's X −30° turn included — frame_offset; absent in the skins' table) to
 tools/assets/local-char-points.json (reviewed in git) and public/assets/local/fx/points.json (read by render/fxgame.js,
 git-ignored beside the effects).
 
@@ -150,9 +151,11 @@ def char_ids(client):
     return sorted(ids), files
 
 
-def points_of(path, root=None, env=None):
+def points_of(path, root=None, env=None, outer=None, frame=True):
     """{ key: { F|B: point } } of one chararts bundle's DefaultSkin, or None without one; `root`: the animator of that
-    prefab (a token bundle and an owner's skinpack hold many); `env`: the bundle already loaded (UnityPy.load)."""
+    prefab (a token bundle and an owner's skinpack hold many); `env`: the bundle already loaded (UnityPy.load); `outer`:
+    the charpack Graphic a chararts model is put under (graphic_frame); `frame` False: no `fo` (a skin model, whose
+    Graphic is not read — nothing in the battle reads its points' place)."""
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     if env is None:
@@ -241,6 +244,9 @@ def points_of(path, root=None, env=None):
                 pt['sc'] = [round(fs[0], 4), round(fs[1], 4)]
             sc = skeleton_scale(objs, tt, go_mbs, tt(tr)['m_Father']['m_PathID']) or 0.01
             pt['at'] = [round(pos['x'] / sc, 2), round(pos['y'] / sc, 2)]
+            # (2026-12-16) where that frame stands on the board from the unit's root (frame_offset)
+            if frame:
+                pt['fo'] = frame_offset(objs, tt, tt(tr)['m_Father']['m_PathID'], outer)
             for s1 in side:
                 out.setdefault(key, {})[s1] = pt
     return {k: {s1: v[s1] for s1 in ('F', 'B') if s1 in v} for k, v in out.items()} or None
@@ -265,6 +271,49 @@ def point_turns(objs, tt, go_mbs, tr, follows_rot):
     rz = 0 if follows_rot else round(math.degrees(2 * math.atan2(q['z'], q['w'])), 1)
     rz = (rz + 180) % 360 - 180 if rz else 0
     return skel, (0 if abs(rz) < 0.05 else rz)
+
+
+def frame_offset(objs, tt, tr, outer=None):
+    """[dx, dy]: where the origin of Transform `tr` (a point's parent: the Front / Back renderer or the face switcher) stands on
+    the board from the prefab root, in tiles (x columns, y rows — Unity's world x / y; its z, the height, is left out): the
+    local positions, rotations and scales of `tr` and its parents composed up to the root (excluded) — an operator's or a
+    token's FaceSwitcher (0, −0.16, −0.1) under the Graphic turned X −30° stands 0.1886 rows toward the camera, an enemy's
+    Graphic (FaceSwitcher at 0) at its own place (0, −0.2, −0.06): 0.2 rows. `outer`: the (position, rotation, scale) dicts
+    of the Graphic a chararts prefab (DefaultSkin, its root) is put under in the unit's charpack prefab (graphic_frame),
+    composed last. The official flight distance runs between the points' map positions (docs/rules/sim.md
+    「투사체의 출발·도착 점」), so the frame's place counts as the point's own (tools/build-data.mjs `o`)."""
+    def apply(v, p, q, s):
+        v = [v[0] * s['x'], v[1] * s['y'], v[2] * s['z']]
+        # v rotated by the quaternion q: v + 2w (u × v) + 2 u × (u × v)
+        u, w = [q['x'], q['y'], q['z']], q['w']
+        c1 = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+        c2 = [u[1] * c1[2] - u[2] * c1[1], u[2] * c1[0] - u[0] * c1[2], u[0] * c1[1] - u[1] * c1[0]]
+        return [p[a] + v[i] + 2 * w * c1[i] + 2 * c2[i] for i, a in enumerate('xyz')]
+    v = [0.0, 0.0, 0.0]
+    while tr in objs:
+        t = tt(tr)
+        if t['m_Father']['m_PathID'] not in objs:
+            break
+        v = apply(v, t['m_LocalPosition'], t['m_LocalRotation'], t['m_LocalScale'])
+        tr = t['m_Father']['m_PathID']
+    if outer:
+        v = apply(v, *outer)
+    return [round(v[0], 4) + 0.0, round(v[1], 4) + 0.0]
+
+
+def graphic_frame(path, cid):
+    """(position, rotation, scale) of `<cid>/Graphic` in the unit's charpack bundle `path` — where the chararts model
+    (DefaultSkin) is put (frame_offset `outer`) — or None without one."""
+    import aklz4  # noqa: F401
+    import UnityPy
+    objs = {o.path_id: o for o in UnityPy.load(str(path)).objects}
+    trs = {pid: o.read_typetree() for pid, o in objs.items() if o.type.name == 'Transform'}
+    name = lambda t: objs[t['m_GameObject']['m_PathID']].read_typetree()['m_Name']  # noqa: E731
+    for t in trs.values():
+        f = trs.get(t['m_Father']['m_PathID'])
+        if f is not None and name(t) == 'Graphic' and f['m_Father']['m_PathID'] not in trs and name(f) == cid:
+            return t['m_LocalPosition'], t['m_LocalRotation'], t['m_LocalScale']
+    return None
 
 
 def frame_scale(objs, tt, tr):
@@ -309,7 +358,7 @@ def skin_points(games, owners=None, log=print):
     base = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
     differ = 0
     for key, e, env, root, _ in skin_prefabs(skins, games, owners, log):
-        pts = points_of(None, root, env)
+        pts = points_of(None, root, env, frame=False)
         if pts is None:
             raise SystemExit(f'skin_points: {key}: no animator under {root}')
         out[key] = {k: pts[k] for k in sorted(pts)}
@@ -345,7 +394,15 @@ def main():
             missing.append(cid)
             continue
         try:
-            pts = points_of(f, cid if cid in toks else None)
+            if cid in toks:
+                pts = points_of(f, cid)
+            else:
+                # an operator's chararts model sits under its charpack prefab's Graphic (frame_offset `outer`)
+                pack = bundle(a.client, f'charpack/{cid}.ab')
+                outer = graphic_frame(pack, cid) if pack else None
+                if outer is None:
+                    raise ValueError(f'no Graphic of charpack/{cid}.ab (the place of its model: frame_offset)')
+                pts = points_of(f, None, outer=outer)
         except Exception as e:  # a bundle that fails to load is reported, the old entry kept
             print(f'FAIL {cid}: {e}', file=sys.stderr)
             continue
