@@ -339,7 +339,8 @@ def points_of_bundle(f):
     only where it is not the standard 0.27 — the point sits `at` × 0.01 × sc from the root on the model's plane
     (tools/build-data.mjs enemyHitAt); `fo` (2026-12-16) the board place of the point's frame from the root in tiles
     (char_points.py frame_offset: an enemy's Graphic place, its FaceSwitcher at 0). Also the animators without a face switcher (EmptyAnimator: 刺胄之弹, 淤困之茧;
-    MeshAnimator), whose fields are `_hitTransform`, `_headTransform` and `_muzzle` / `_muzzleTransform`.
+    MeshAnimator), whose fields are `_hitTransform`, `_headTransform` and `_muzzle` / `_muzzleTransform`. `ui` {F} (2026-12-16):
+    the root unit's `_uiMountPoint` when the prefab sets one (the HUD's point; tools/build-data.mjs enemyUiPoint).
     `skeletons` (2026-12-14): the drawn size of the prefab's Spine model — the product of the transform scales from the
     prefab root (excluded) down to each skeleton renderer (Graphic × FaceSwitcher × Spine, signed: a negative x mirrors
     the model), the distinct ones of the active renderers (of all when none is active: 镭射机关's is switched on in battle);
@@ -378,6 +379,35 @@ def points_of_bundle(f):
             name = tt(d['m_GameObject']['m_PathID'])['m_Name']
             tr = d['m_Father']['m_PathID']
         return name
+
+    def point_of(tr):
+        """A point Transform's record (the points' format above)."""
+        pos = tt(tr)['m_LocalPosition']
+        pt = {}
+        for d in go_mbs.get(tt(tr)['m_GameObject']['m_PathID'], []):
+            if isinstance(d.get('boneName'), str) and d['boneName']:
+                pt['bone'] = d['boneName']
+                if d.get('followBoneRotation'):
+                    pt['rot'] = 1
+                # (2026-10-27) the BoneFollower's scale, as char_points.py: `ls` 1 bone scale / 2 world, `noFlip`
+                if d.get('followLocalScale'):
+                    pt['ls'] = 2 if d.get('useAppliedLocalScale') else 1
+                if not d.get('followSkeletonFlip'):
+                    pt['noFlip'] = 1
+        # (2026-12-14) whether the skeleton's left-facing turn turns it, and its own turn (char_points.py)
+        skel, rz = point_turns(objs, tt, go_mbs, tr, 'rot' in pt)
+        if skel:
+            pt['skel'] = 1
+        if rz:
+            pt['rz'] = rz
+        sc = frame_scale(objs, tt, tt(tr)['m_Father']['m_PathID'])
+        if abs(sc[0] - MODEL_FRAME) > 1e-4 or abs(sc[1] - MODEL_FRAME) > 1e-4:
+            pt['sc'] = [round(sc[0], 4), round(sc[1], 4)]
+        pt['at'] = [round(pos['x'] / 0.01, 2), round(pos['y'] / 0.01, 2)]
+        # (2026-12-16) where that frame stands on the board from the root: the Graphic's own place (char_points.py)
+        pt['fo'] = frame_offset(objs, tt, tt(tr)['m_Father']['m_PathID'])
+        return pt
+
     out = {}
     # (a prefab's face-switcher animator before a plain one it may also hold: the first one read wins)
     for an in sorted(anims, key=is_plain_animator):
@@ -397,34 +427,22 @@ def points_of_bundle(f):
                 if not (isinstance(ref, dict) and ref.get('m_FileID') == 0 and ref.get('m_PathID') in objs):
                     continue
                 tr = ref['m_PathID']
-                pos = tt(tr)['m_LocalPosition']
-                pt = {}
-                for d in go_mbs.get(tt(tr)['m_GameObject']['m_PathID'], []):
-                    if isinstance(d.get('boneName'), str) and d['boneName']:
-                        pt['bone'] = d['boneName']
-                        if d.get('followBoneRotation'):
-                            pt['rot'] = 1
-                        # (2026-10-27) the BoneFollower's scale, as char_points.py: `ls` 1 bone scale / 2 world, `noFlip`
-                        if d.get('followLocalScale'):
-                            pt['ls'] = 2 if d.get('useAppliedLocalScale') else 1
-                        if not d.get('followSkeletonFlip'):
-                            pt['noFlip'] = 1
-                # (2026-12-14) whether the skeleton's left-facing turn turns it, and its own turn (char_points.py)
-                skel, rz = point_turns(objs, tt, go_mbs, tr, 'rot' in pt)
-                if skel:
-                    pt['skel'] = 1
-                if rz:
-                    pt['rz'] = rz
-                sc = frame_scale(objs, tt, tt(tr)['m_Father']['m_PathID'])
-                if abs(sc[0] - MODEL_FRAME) > 1e-4 or abs(sc[1] - MODEL_FRAME) > 1e-4:
-                    pt['sc'] = [round(sc[0], 4), round(sc[1], 4)]
-                pt['at'] = [round(pos['x'] / 0.01, 2), round(pos['y'] / 0.01, 2)]
-                # (2026-12-16) where that frame stands on the board from the root: the Graphic's own place (char_points.py)
-                pt['fo'] = frame_offset(objs, tt, tt(tr)['m_Father']['m_PathID'])
+                pt = point_of(tr)
                 for s1 in side:
                     pts.setdefault(key, {})[s1] = pt
         if root and pts:
             out.setdefault(root, {'points': pts})
+    # (2026-12-16) the root unit's `_uiMountPoint` where the prefab sets one (开天汽水瓶 / 遮天面包机: Spine/UIPoint): the HUD's
+    # point (`UIUnitHUD.Attach` follows `unit.uiPoint`; empty, `Unit.OnAwake` takes the unit's own transform) — `ui` {F}
+    # (an enemy model has one skeleton); tools/build-data.mjs enemyUiPoint, docs/rules/ui.md 「전투 화면 UI」 뜨는 높이
+    for go, mbs in go_mbs.items():
+        for d in mbs:
+            ref = d.get('_uiMountPoint')
+            if '_height' not in d or not (isinstance(ref, dict) and ref.get('m_FileID') == 0 and ref.get('m_PathID') in objs):
+                continue
+            root = root_of(go)
+            if root:
+                out.setdefault(root, {'points': {}})['points']['ui'] = {'F': point_of(ref['m_PathID'])}
     # the skeleton renderers' frames, per root: (active, [sx, sy])
     frames = defaultdict(list)
     for d in skels:

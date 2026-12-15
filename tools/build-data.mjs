@@ -2394,6 +2394,8 @@ function buildTokens(ctx, chess, tokenOwners, enemies) {
       // its enemy prefab's body height (enemies.json `height`: its `Enemy.HeightController` draws it there, render/units.js)
       ...(loon.height ? { height: loon.height } : {}),
       ...(loon.spineLike ? { spineLike: true } : {}),
+      ...(loon.hideHp ? { hideHp: true } : {}),
+      ...(loon.uiPoint ? { uiPoint: loon.uiPoint } : {}),
       // its enemy prefab's drawn size (enemies.json `modelScale`, enemyModelSize — render/units.js modelK)
       ...(loon.modelScale ? { modelScale: loon.modelScale } : {}),
       assets: { avatar: loon.iconId, spine: loon.spine, isEnemyModel: true },
@@ -3628,6 +3630,43 @@ function enemySpineLikeOf(row, key) {
   return true;
 }
 
+/**
+ * An enemy row's HP-bar flags (attack_timing.py enemy_bars: its prefab root's `Enemy._alwaysShowHp` / `_alwaysHideHp`) →
+ * enemies.json `showHp: true` (the bar shows at full HP too: 圣堂剑士 and the three 寻路者 of 规程 — 2026-12-16) / `hideHp: true`
+ * (never; no enemy of this mode). The client's `Enemy.get_hudPluginMask` puts the HP slider in the HUD unless `_alwaysHideHp`,
+ * or the HP is full and `_alwaysShowHp` is off (render/units.js _updateHud; docs/rules/ui.md 「전투 화면 UI」 ② 적 HP). Stops
+ * on a value it does not know.
+ */
+function enemyBarsOf(row, key) {
+  const out = {};
+  for (const f of ['showHp', 'hideHp']) {
+    const v = row?.[f];
+    if (v == null) continue;
+    if (v !== 1) throw new Error(`enemy ${key}: ${f} ${JSON.stringify(v)} is not 1 (tools/local-extract/attack_timing.py enemy_bars) — docs/rules/ui.md 「전투 화면 UI」`);
+    out[f] = true;
+  }
+  if (out.showHp && out.hideHp) throw new Error(`enemy ${key}: both showHp and hideHp — read Enemy.get_hudPluginMask (docs/rules/ui.md 「전투 화면 UI」)`);
+  return out;
+}
+
+/**
+ * An enemy's HUD point when its prefab root sets `Enemy._uiMountPoint` (tools/assets/local-enemy-bindings.json `points.ui`,
+ * enemy_bindings.py) → enemies.json `uiPoint` [du, dv]: tiles on its model's plane from the origin its body is drawn at (its
+ * `Graphic`; du along its facing, dv up the model), or null — the HUD on the unit's point, as the client's `Unit.OnAwake`
+ * fills an empty one with the unit's own transform. `UIUnitHUD.Attach` follows `unit.uiPoint`, so the bars of such an enemy
+ * ride its body (开天汽水瓶 / 遮天面包机: Spine/UIPoint, a BoneFollower of the skeleton's `root` bone — at the skeleton's
+ * origin in its setup pose and in every clip of both models, read 2026-12-16 — so [0, 0]). Stops on a point off the model
+ * (no skeleton above it) or one that follows another bone (pose it first). docs/rules/ui.md 「전투 화면 UI」 뜨는 높이.
+ */
+function enemyUiPoint(ctx, spine) {
+  const p = ctx.enemyBindings?.[spine]?.points?.ui?.F;
+  if (!p) return null;
+  const where = `${spine}: its UI point (tools/assets/local-enemy-bindings.json points.ui, enemy_bindings.py)`;
+  if (!p.skel) throw new Error(`${where} is not on its model — say where render/units.js draws its HUD (docs/rules/ui.md 「전투 화면 UI」 뜨는 높이)`);
+  if (p.bone && p.bone !== 'root') throw new Error(`${where} follows bone ${p.bone} — pose it (tools/assets/mount-poses.mjs) before render/units.js can follow it (docs/rules/ui.md 「전투 화면 UI」 뜨는 높이)`);
+  return p.bone ? [0, 0] : mountTiles(p.at, p.sc);
+}
+
 /** An enemy's row of local-attack-timing.json `enemies` (by its prefab, else its key), or undefined. */
 function enemyTiming(ctx, spineId, key) {
   return ctx.attackTiming?.enemies?.[spineId] ?? ctx.attackTiming?.enemies?.[key];
@@ -4658,6 +4697,10 @@ function buildEnemies(ctx) {
       // that height drawn along the model's plane while it flies (its prefab root's `_useSpineLikeHeightUpdate`,
       // enemySpineLikeOf; display only: render/units.js _spineLift)
       ...(enemySpineLikeOf(timingRow, key) ? { spineLike: true } : {}),
+      // its HP bar at full HP too / never (its prefab root's `_alwaysShowHp` / `_alwaysHideHp`, enemyBarsOf; display only: render/units.js)
+      ...enemyBarsOf(timingRow, key),
+      // its HUD's point on its body when its prefab root sets `_uiMountPoint` (enemyUiPoint; display only: render/units.js)
+      ...(enemyUiPoint(ctx, mv(data.prefabKey) || key) ? { uiPoint: enemyUiPoint(ctx, mv(data.prefabKey) || key) } : {}),
       // an enemy without a normal attack of its own (applyWay NONE / ATK 0) whose prefab's mode still has an Attack ability:
       // its attack slot comes round for its skills (the client's `Enemy.AttackWrapper.SearchTarget` asks `Unit.hasAttack`
       // = the mode's `_attack`, not the table, then whether that ability `isReady`) — content/enemies.js skillSlot

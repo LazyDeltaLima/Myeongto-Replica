@@ -40,7 +40,8 @@ that mode} and `dieSpeed` its key-table speed when not 1: the unit is recycled t
 Move / Die keys play (base_roles; the view's model roles, tools/assets/spine.mjs loadEnemyAttackClips); `moveScale` =
 how its walk clip follows its move speed when not the common way ({keep: 1} | {bySpeed: 1, range?: [lo, hi]}: move_scale);
 `height` = its root unit's `_height` when not 0 (root_height: the tiles its body is drawn above the ground), `spineLike` 1
-when its root unit has `_useSpineLikeHeightUpdate` (spine_like: that height is drawn along its model's plane). A summon's
+when its root unit has `_useSpineLikeHeightUpdate` (spine_like: that height is drawn along its model's plane), `showHp` /
+`hideHp` 1 when it has `_alwaysShowHp` / `_alwaysHideHp` (enemy_bars: its HP bar at full HP / never). A summon's
 `noModel` 1 = its prefab draws no skeleton (no_model); `hideHp` / `hideSp` 1 = its prefab never shows its HP / SP bar,
 `modeHide` a mode's own setting of the two (hidden_bars).
 An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
@@ -657,6 +658,19 @@ def spine_like(sub, root):
     return bool((unit or {}).get('_useSpineLikeHeightUpdate'))
 
 
+def enemy_bars(sub, root):
+    """The prefab root unit's `Enemy._alwaysShowHp` / `_alwaysHideHp` → `showHp` / `hideHp` 1. The client's
+    `Enemy.get_hudPluginMask` puts the HP slider in the unit's HUD unless `_alwaysHideHp`, or its HP is full and
+    `_alwaysShowHp` is off (docs/rules/ui.md 「전투 화면 UI」 ② 적 HP). A mode (`Modes/<name>`) that defines its own
+    overridable `_alwaysHideHp` stops the run: no enemy of this mode has one (2026-12-16) — say how the view shows it first."""
+    unit = next((d for gp, d, _ in sub if gp == root and '_height' in d), None) or {}
+    for gp, d, _ in sub:
+        v = d.get('_alwaysHideHp')
+        if gp != root and isinstance(v, dict) and v.get('isDefined'):
+            raise SystemExit(f'{gp}: a mode that sets its own _alwaysHideHp ({v}) — read it (attack_timing.py enemy_bars)')
+    return {k: 1 for f, k in (('_alwaysShowHp', 'showHp'), ('_alwaysHideHp', 'hideHp')) if unit.get(f)}
+
+
 def no_model(sub):
     """Whether a prefab draws no skeleton of its own: none of its components holds a `skeletonDataAsset` (its animator an
     EmptyAnimator — 一会儿见！'s marker — or a mesh one). tools/build-data.mjs `noModel`; docs/rules/render.md 「규정 새 적 모델」."""
@@ -743,6 +757,8 @@ def enemy_entries(path, wanted):
         # that height drawn along the model's plane (spine_like; tools/build-data.mjs `spineLike`, render/units.js _spineLift)
         if spine_like(sub, root):
             e['spineLike'] = 1
+        # whether its HP bar shows at full HP / never (enemy_bars; tools/build-data.mjs `showHp` / `hideHp`, render/units.js)
+        e.update(enemy_bars(sub, root))
         # its 「Die」 clip per mode when it is recycled that long after its death (dead_clips; `with_clips` leaves it: no `anim`)
         e.update(dead_clips(sub, root, modes or [base]))
         e = with_clips(e, anim_table(sub, root)) if e else e

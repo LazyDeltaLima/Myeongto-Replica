@@ -894,7 +894,8 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
 - 구현: `hud-bars.js RespawnHud`(채움은 원소 고리와 같은 `RadialFill` 부채꼴 메시 — 스텐실 마스크 없이 스프라이트와 한 번에 그려짐: 12개 떠 있을 때 그리기 호출 36 → 1), `units.js _updateDownRing`. 그림은 로컬 추출(`extract.py --only ui/battlecommon`)이고,
   없으면 예전에 그리던 링(민트 호 + 남은 초, 「DP」/「!」)을 그대로 쓴다. 단독 그림 캡처(Windows Chrome)로 채움 방향·모양 확인, 디버그 아레나 확인 2026-10-31(관리자: 「공식이랑 거의 비슷」).
 
-**② 적 HP** (`EnemyBars`; 처음엔 맞기 전 숨김 — `_alwaysShowHp`는 圣堂剑士만 켜짐 — 보스는 늘 보임):
+**② 적 HP** (`EnemyBars`; 처음엔 맞기 전 숨김, 보스는 늘 보임):
+- 언제 보이나(2026-12-16, 공식 클라에서 확인 — `Enemy.get_hudPluginMask`·`get_hideHp`): HUD에 HP 슬라이더를 넣는 조건은 「프리팹 뿌리 `_alwaysHideHp`가 꺼져 있고, HP가 가득이 아니거나 `_alwaysShowHp`가 켜짐」. 두 시즌 적 프리팹 341개(EN, 없으면 CN) 중 `_alwaysShowHp`는 성당 검사(`enemy_10087_hlchgr`)와 규정의 寻路者 셋(`enemy_1213_mtrsnp`·`enemy_1216_cansld`·`enemy_1219_mtrbty`, 넷 다 탄환 SP `_showSpAsBulletMode`)만 켜지고 `_alwaysHideHp`는 하나도 없다(모드가 정의한 값도 없음). `attack_timing.py enemy_bars` → 적 행 `showHp`·`hideHp` → `build-data.mjs enemyBarsOf` → `enemies.json` `showHp`·`hideHp: true` → `render/units.js` `fullHpBar`·`noHp`. 전에는 넷도 맞기 전에 바가 없었다. 재발 방지: 원인 제거 — 추출이 읽음; `test/render/enemy-hud-point.test.js`. [화면 미확인]
 - 일반·정예: `enemy_hp_slider` 105×7 `#ea4700` α.7, 흰 α.7 잔상, `sprite_bg` 받침 8 × 8.55 크게(`enemy_slider_background`; 위 그림자 설명), `hud_unit` 아래 55.3(캡처 ≈110px).
 - 보스(거대 패널이 아닌 보스 — 铳·卢西恩 등): `enemy_boss_hp_slider` 130×9 `#ea2727` α.85, `hud_unit` 아래 43, `sprite_bg` 받침 10×8 크게
   (처음엔 딱딱한 사각형이라 테두리로 보였다 — 관리자 캡처 14로 그림자 받침임을 확인); 문양 `sprite_enemy_boss_hud_small`(57×65, 바 중심 7 아래)이 바 뒤에;
@@ -962,12 +963,18 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   `public/fonts`에 있음).
 - 뜨는 높이(관리자 「좀 높아 보임」, 2026-10-10 공식 클라로 확인 — 바꾸지 않음): `UIUnitHUD.Attach`가 `hud_unit`을 `UIFollower.Follow(unit.uiPoint,
   unit.hudOffset)`로 붙이고, `uiPoint` = 유닛 `_uiMountPoint`(프리팹에서 비어 있으면 `Unit.OnAwake`가 유닛 자신의 transform으로 채움 — 아미야·적 예시 모두 비어
-  있음), `hudOffset` 기본 0, 위치는 전투 카메라 뷰포트 → UI 카메라(`UIFollower._GetTargetPosition`). 숫자는 `_ShowDamageText` → `UIController.ShowModifierText` →
+  있음; 두 시즌 적 프리팹 341개 중 채워진 것은 스카이브레이크 탄산음료 `enemy_10146_nscola`·스카이베일 토스트기 `enemy_10147_nsbomb`뿐 — 2026-12-16, 아래), `hudOffset` 기본 0, 위치는 전투 카메라 뷰포트 → UI 카메라(`UIFollower._GetTargetPosition`). 숫자는 `_ShowDamageText` → `UIController.ShowModifierText` →
   `ShowNumericText`가 UI 글자 층에 붙이고 `UIPopup.InitPosition`이 `popup`(`hud_unit` 중심 위 150, 크기·배율 1)의 위치 + 흩어짐으로 **한 번** 놓는다.
   → HP 바(중심 아래 54.5)와 숫자(위 150)의 거리 204.5단위는 우리와 같다. `hud_unit` 중심은 오퍼레이터·소환물이 유닛 점(2026-10-23부터, 공식대로),
   적도 2026-10-24부터 유닛 점(모델이 프리팹 자리에 섬 — render.md 「모델 위치값·그림자 — 적 전부」); 모델이 점에 서 있는 장치만 점 위 24.5(`HUD_ANCHOR`,
   바 캡처로 맞춤 — 「① 아군 바」).
   달랐던 것 하나: 우리 숫자는 유닛을 따라 움직였다 — 공식은 생긴 자리에 남는다(2026-10-10 고침).
+  `_uiMountPoint`가 몸에 있는 적(2026-12-16, 공식 클라에서 확인 — EN `battle/enm_pfb_29.ab`): 두 적의 점은 `Graphic/FaceSwitcher/Spine/UIPoint`, 스켈레톤
+  `root` 뼈를 따르는 BoneFollower(`followZPosition` 켜짐 → z 0)이고 그 뼈는 두 모델의 셋업 자세·모든 클립에서 원점이라, 점은 몸이 그려지는 `Graphic` 원점(몸 기울기
+  `spineDY`·`spineDZ` 포함 — render.md 「적 몸의 높이」)이다. `enemy_bindings.py`가 뿌리 `_uiMountPoint`를 점 `ui`로 싣고(`local-enemy-bindings.json`),
+  `build-data.mjs enemyUiPoint`가 `enemies.json` `uiPoint` [du, dv](모델 면 위 칸, Graphic 원점부터)를 쓰며(모델 밖 점이나 `root` 아닌 뼈를 따르는 점이면 멈춤),
+  `render/units.js`가 `hudPt`(HUD·`num-official.js` 피해 숫자의 점)를 몸 원점 + 그 점으로 둔다. 전에는 바·숫자가 뿌리(곧게 든 높이)에 있었다. 재발 방지: 원인 제거 — 추출이 읽음;
+  `test/render/enemy-hud-point.test.js`. [화면 미확인]
 - 설정 「伤害数字样式 / 대미지 숫자 방식」: 공식(기본) / 전부 표시(예전 숫자 — 유형별 색·합산·줄 배치), `sp.pref.dmgNumberStyle`(`render/number-style.js`);
   「대미지 숫자 표시」를 켰을 때만 보인다. 2D 대체 화면(`ui/fallbackField.js`)의 숫자는 그대로.
 - 디버그 아레나·mock: 회복 `+180`만 뜨고 일반 피해는 숫자 없음; 테스트: 蕾缪안 S3 강제 표시, 같은 전투에 脆弱 ×1.6을 걸면 빨간 숫자가 생김.

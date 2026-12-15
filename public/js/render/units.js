@@ -1284,6 +1284,14 @@ export class UnitView {
     // bars it never shows: its prefab's `_alwaysHideHp` / `_alwaysHideSp` (the record's `hideHp` / `hideSp`, tools/build-data.mjs
     // tokenBars — 香槟炸弹, 一会儿见！'s marker …), and our own (shared/trap-tokens.js: 望's 棋子, 炎佑's SP)
     this.noHp = !!rec?.hideHp || noHpBar(info.defId);
+    // an enemy whose bar shows at full HP too: its prefab's `_alwaysShowHp` (the record's `showHp`, tools/build-data.mjs
+    // enemyBarsOf — 圣堂剑士, 规程's three 寻路者); the others' only once hurt (the client's `Enemy.get_hudPluginMask`)
+    this.fullHpBar = this.isEnemy && !!rec?.showHp;
+    // its HUD's point on its body (the record's `uiPoint` [du, dv]: its prefab root's `_uiMountPoint`, tools/build-data.mjs
+    // enemyUiPoint — 开天汽水瓶 / 遮天面包机), else the unit's point (`screen`) — docs/rules/ui.md 「전투 화면 UI」 뜨는 높이
+    const uiPt = this.enemyModel ? /** @type {{ uiPoint?: unknown } | null | undefined} */ (rec)?.uiPoint : null;
+    /** @type {[number, number] | null} */
+    this.uiPoint = Array.isArray(uiPt) && uiPt.length === 2 && uiPt.every(Number.isFinite) ? [uiPt[0], uiPt[1]] : null;
     // its take-off height and clock (the record's `lift`, tools/build-data.mjs opLift; none: drawn on its tile — 凯尔希·思衡托)
     const lift = /** @type {{ lift?: LiftHeight | null } | null | undefined} */ (rec)?.lift;
     /** @type {LiftHeight | null} */
@@ -1392,6 +1400,9 @@ export class UnitView {
     this.lastAtk = -1; this.atkInterval = defaultInterval(ctx, info);
     this.shake = 0;
     this.screen = /** @type {Projected & { top: number }} */ ({ x: 0, y: 0, s: 1, top: 0 });
+    // the screen point hud_unit stands on (the HUD, the damage numbers — num-official.js): `screen`, or the body's for a uiPoint
+    /** @type {Projected} */
+    this.hudPt = this.uiPoint ? { x: 0, y: 0, s: 1, depth: 0 } : this.screen;
     this.placed = false;          // set by the first update's projection: until then `screen` is not on screen (bounds)
     this.destroyed = false;
     this.form = typeof info.form === 'string' ? info.form : null;   // the unit's model form: an enemy's mode, a 傀儡师's 替身 (setForm, FORMS)
@@ -3001,6 +3012,13 @@ export class UnitView {
     // anchors without a model point follow the model)
     if (!lungeK) this.modelDrop = this.modelPlace && s > 0 ? (by - p.y) / s : 0;
     this.root.position.set(bx, by);
+    // the HUD rides the body where the prefab puts its UI point there (uiPoint): the body's origin (as placed above, without
+    // the lunge and the levitation's shake, which move the drawn model alone) + the point on the model's plane
+    if (this.uiPoint) {
+      const [du, dv] = this.uiPoint, fx = this.visFacing < 0 ? -1 : 1;
+      cam.project(this.x + this.modelDX + /** @type {number} */ (this.faceDX) + du * fx, this.y + /** @type {number} */ (this.modelDY) + this.spineDY + dv * SPINE_LIKE.cos,
+        this.z + /** @type {number} */ (this.modelDZ) + this.hover + this.lift + this.spineDZ + dv * SPINE_LIKE.up, this.hudPt);
+    }
     this.root.alpha = alpha;
     this.body.rotation = cam.lean || 0; // the side camera: the model stands turned with the board, its HUD does not (projection.js)
     this.root.zIndex = unitDepthKey(cam, this.x, this.y, this.lift);
@@ -3226,10 +3244,11 @@ export class UnitView {
   /** `at` = the screen point of the unit the prep HUD stands on: `screen`, or its home tile's while it is dragged. @param {number} dt @param {number} s @param {number} x @param {number} y @param {number} alpha @param {number} t @param {{ x: number, y: number }} [at] */
   _updateHud(dt, s, x, y, alpha, t, at = this.screen) {
     const prep = this.prep;
+    const hs = this.hudPt;   // hud_unit's point: the unit's, or its body's (uiPoint)
     const showBars = !prep && this.alive && this.info.kind !== 'item';
     const damaged = this.hp < this.maxHp - 0.5;
     if (this.hpFlash > 0) this.hpFlash = Math.max(0, this.hpFlash - dt);
-    const showHp = showBars && (!this.isEnemy || damaged || this.isBoss) && !this.noHp && this.hpFlash !== 0;
+    const showHp = showBars && (!this.isEnemy || damaged || this.isBoss || this.fullHpBar) && !this.noHp && this.hpFlash !== 0;
     const bw = clamp(s * (this.isBoss ? UNIT.bossBarWidth : UNIT.barWidth), 24, this.isBoss ? 260 : 96);
     const bh = clamp(s * (this.isBoss ? 0.12 : 0.075), 3, this.isBoss ? 12 : 7);
     // a knocked-down operator's HUD is its redeploy ring alone, drawn at full strength over the greyed model
@@ -3250,7 +3269,7 @@ export class UnitView {
       const g = this.maxHp > 0 ? clamp(this.ghostHp / this.maxHp, 0, 1) : 0;
       if (lp && this.isEnemy) {
         // (an enemy's SP is 圣堂剑士's bullets alone: sim/content/local-patch.js)
-        lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(this.screen.x, this.screen.y, hudU(this.ctx), s, dt,
+        lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(hs.x, hs.y, hudU(this.ctx), s, dt,
           { hp: k, ghost: g, ammo: this.spMax > 0 ? [this.sp, this.spMax] : null, sp: this.bsp ? clamp(this.bsp[0] / this.bsp[1], 0, 1) : null }, this.ctx.assets);
       } else if (lp) {
         // the bullet bar whenever the sim lists it (b.snap `ammo`, sim local-hud.js bulletView): a running ammo skill, or a
@@ -3258,7 +3277,7 @@ export class UnitView {
         const u = hudU(this.ctx), active = !!(this.flags & UF.SKILL) || this.lifeCast;
         const sp = this.spMax > 0 && !this.noSp ? clamp(this.sp / this.spMax, 0, 1) : null;
         const bar = shieldedBar(this.hp, this.maxHp, this.ghostHp, /** @type {number} */ (this.barrier));
-        lpBottom = /** @type {AllyBars} */ (this.lpBars).update(this.screen.x + sx, this.screen.y, u, { hp: bar.hp, ghost: bar.ghost, split: bar.split, sp, cast: active, ammo: this.ammo, overload: this.overload, overloaded: this.overloaded }, this.ctx.assets);      }
+        lpBottom = /** @type {AllyBars} */ (this.lpBars).update(hs.x + sx, hs.y, u, { hp: bar.hp, ghost: bar.ghost, split: bar.split, sp, cast: active, ammo: this.ammo, overload: this.overload, overloaded: this.overloaded }, this.ctx.assets);      }
       this.hpBg.position.set(x0 - 1, cy); this.hpBg.width = bw + 2; this.hpBg.height = bh + 2;
       this.hpGhost.position.set(x0, cy); this.hpGhost.width = bw * g; this.hpGhost.height = bh;
       this.hpFill.position.set(x0, cy); this.hpFill.width = bw * k; this.hpFill.height = bh;
@@ -3273,7 +3292,7 @@ export class UnitView {
     if (shielded && lp) { const u = hudU(this.ctx), b = /** @type {{ box: BarBox }} */ (this.lpBars).box; this.shieldBar.position.set(b.x0, b.top - 1.5 * u); this.shieldBar.width = b.w; this.shieldBar.height = Math.max(1.5, 2.5 * u); } // local patch: a strip over the official HP bar
     else if (shielded) { this.shieldBar.position.set(x0, cy - bh / 2 - 1); this.shieldBar.width = bw; this.shieldBar.height = Math.max(1.5, bh * 0.35); }
     // the official stored-charge mark over the unit (hud-bars.js SkillMark): an AUTO skill of several charges, while one is stored
-    if (this.lpMark) { if (showBars && /** @type {number} */ (this.charge) > 0) this.lpMark.update(this.screen.x + sx, this.screen.y, hudU(this.ctx), /** @type {number} */ (this.charge), this.ctx.assets, this); else this.lpMark.hide(); }
+    if (this.lpMark) { if (showBars && /** @type {number} */ (this.charge) > 0) this.lpMark.update(hs.x + sx, hs.y, hudU(this.ctx), /** @type {number} */ (this.charge), this.ctx.assets, this); else this.lpMark.hide(); }
     // SP
     const showSp = showBars && this.spMax > 0 && !this.noSp; // local patch: an enemy sends SP only for 圣堂剑士's bullets (sim/content/local-patch.js)
     this.spBg.visible = this.spFill.visible = showSp && !lp; // local patch: allies' SP is in their official bars
@@ -3339,13 +3358,13 @@ export class UnitView {
       // 2026-11-15: the row stands in only where the ring's art cannot come ('none'); while it loads, neither
       const art = want && !this._elRing ? epRingState(this.P, this.ctx.assets, side) : null;
       if (art === 'ready') { this._elRing = new ElementRing(this.P, this.hud, side); this._elRing.anchor = /** @type {number} */ (this.hudAnchor); }
-      const ring = want && !!this._elRing && this._elRing.update(this.ctx.assets, /** @type {string} */ (this.el), this.elementLeft(), this.elementCooling(), this.screen.x, this.screen.y, u, dt);
+      const ring = want && !!this._elRing && this._elRing.update(this.ctx.assets, /** @type {string} */ (this.el), this.elementLeft(), this.elementCooling(), hs.x, hs.y, u, dt);
       if (!ring && this._elRing) this._elRing.hide();
-      this._updateElementBar(want && !ring && art !== 'loading', lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.x0 : this.screen.x - w / 2, lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.w : w,
-        lpBottom || hudAnchorY(this.screen.y, u, this.hudAnchor) + 59 * u, 7 * u, s, t);
+      this._updateElementBar(want && !ring && art !== 'loading', lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.x0 : hs.x - w / 2, lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.w : w,
+        lpBottom || hudAnchorY(hs.y, u, this.hudAnchor) + 59 * u, 7 * u, s, t);
     }
     else this._updateElementBar(showBars && !!this.el, x0, bw, cy + bh / 2 + (showSp ? spH + 1.5 : 0) + 1, spH, s, t);
-    this._updateDownRing(!prep && !!this.down && !this.alive, x, this.screen.y - DOWN_LOOK.height * s, s, t);
+    this._updateDownRing(!prep && !!this.down && !this.alive, x, hs.y - DOWN_LOOK.height * s, s, t);
     // blocked marker at the feet (enemies held by a blocker)
     const blocked = !prep && this.alive && this.isEnemy && (this.flags & UF.BLOCKED);
     this.blockIcon.visible = !!blocked;

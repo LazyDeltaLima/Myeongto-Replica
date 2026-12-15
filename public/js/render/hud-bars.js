@@ -50,7 +50,7 @@
 //   respawnProgress — the time left drains; no number. Once available, cost_lack (the same disc with the cost glyph) while
 //   the card is not readyToSpawn (DP short, or no deploy slot left), else nothing — readyToSpawn has no tile check, so an
 //   operator waiting for its taken tile shows none. Sprites as above; none: units.js keeps its drawn ring.
-// Enemies (shown once hurt, bosses always — `_alwaysShowHp` is off but on 圣堂剑士):
+// Enemies (shown once hurt, at full HP too with the prefab's `_alwaysShowHp` — data `showHp`, units.js fullHpBar —, bosses always):
 //   - `enemy_hp_slider`: 105×7 #ea4700 α.7 over the white α.7 loss, the sprite_bg plate 8 × 8.55 larger
 //     (enemy_slider_background), 55.3 under hud_unit (CN captures: ≈ 110 px at 2000 wide);
 //   - `enemy_boss_hp_slider` (a boss without the giant panel: 铳, 卢西恩, …): 130×9 #ea2727 α.85, 43 under hud_unit, its

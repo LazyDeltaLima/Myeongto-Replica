@@ -42,7 +42,8 @@ const MAX = 80;
 // Generated once, at the first number (the HUD's CSS already uses the font, so it is normally loaded by then).
 /**
  * @typedef {'dmg' | 'heal' | 'blue' | 'block'} NumKind
- * @typedef {{ screen?: { x: number, y: number } | null, hudAnchor?: number }} NumView the unit view's fields read here
+ * @typedef {{ screen?: { x: number, y: number } | null, hudPt?: { x: number, y: number } | null, hudAnchor?: number }} NumView the unit view's fields read here
+ *   (`hudPt`: hud_unit's point — the unit's, or its body's for an enemy whose prefab sets its UI point there, units.js uiPoint)
  * @typedef {{ text: PIXI.Container, font: string, view: NumView | null, kind: NumKind, crit: boolean, age: number,
  *   dx: number, dy: number, x: number, y: number, anchor: number }} OffNum a number on screen (pooled per font)
  * @typedef {{ P: typeof PIXI, layers: { text: PIXI.Container },
@@ -111,7 +112,8 @@ export class OfficialNumbers {
     t.view = view; t.kind = kind; t.crit = crit; t.age = 0;
     t.dx = (Math.random() * 2 - 1) * OFFICIAL_NUM.spread[0];
     t.dy = (Math.random() * 2 - 1) * OFFICIAL_NUM.spread[1];
-    t.x = view.screen.x; t.y = view.screen.y; t.anchor = view.hudAnchor ?? HUD_ANCHOR; // hud_unit over the point (units.js)
+    const at = view.hudPt ?? view.screen;
+    t.x = at.x; t.y = at.y; t.anchor = view.hudAnchor ?? HUD_ANCHOR; // hud_unit over the point (units.js)
     if (this.live.length >= MAX) this._free(/** @type {OffNum} */ (this.live.shift()));
     this.live.push(t);
     this._place(t);
