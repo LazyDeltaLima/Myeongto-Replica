@@ -11,10 +11,13 @@ through.
   season families `act3-roster`, `act3-bonds`, `act3-matches`).
 - `test/golden.test.js` recomputes them and compares. On a mismatch it prints the scenario, the field and old → new.
 - `test/golden/fx-events.json` is the effect event golden (`tools/fx-golden.mjs`, `test/render/fx-golden.test.js`): the
-  battle scenarios of `roster`, `standins`, `diy` and `fields` replayed through the effect layer (`render/fxgame.js`),
-  per scenario the set of official effect prefabs each unit's events start. It needs the extracted effects (skipped
-  without them) and moves with the effect bindings, not with gameplay; after a corpus change or an intended binding
-  change, `node tools/fx-golden.mjs --update` (docs/rules/fx.md 「이벤트 기록 골든」).
+  battle scenarios of `roster`, `standins`, `diy`, `fields` and `bonds` (and its own `fxpaths` battles) replayed through
+  the effect layer (`render/fxgame.js`), per scenario the set of official effect prefabs each unit's events start. It
+  needs the extracted effects (skipped without them) and moves mostly with the effect bindings; after an intended binding
+  change, `node tools/fx-golden.mjs --update` (docs/rules/fx.md 「이벤트 기록 골든」). A gameplay change can move it too
+  (a unit that no longer casts, a device that no longer spawns), and its test checks only the fast subset by default, so
+  `npm run golden:update` recomputes it for every battle whose digest moved or is new (`--update --only` those ids, the
+  lines it adds and drops printed), and exits 1 with the command to run when it cannot (no extracted effects).
 
 ## The corpus
 
@@ -62,7 +65,8 @@ node tools/golden.mjs --twice                   # determinism: the corpus twice 
   committing it. If a digest moves, the refactor changed behaviour: find out why (the first differing value of `snaps`
   says when two runs parted, in 10-game-second steps) instead of updating the files.
 - **An intended gameplay change** (a fix, new content, a data rebuild): run `npm run golden:update` and commit the
-  changed files together with the change, saying in the commit message which scenarios moved and why.
+  changed files — `fx-events.json` included, which it updates for the moved battles — together with the change, saying
+  in the commit message which scenarios moved and why.
 - **Reviewing the diff:** every scenario is a block of its own and every unit / enemy / round is one line, so a diff
   shows which scenarios moved and which values changed. A change confined to the scenarios that contain the touched
   operator, enemy or rule is expected; a change everywhere (every `rngDraws`, every `snaps`) means something global

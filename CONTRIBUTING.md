@@ -67,7 +67,8 @@ render cases fail there) with WSL's mirrored networking, one file at a time:
 
 **Golden results** ([test/golden/README.md](test/golden/README.md)): a refactor never changes `test/golden/*.json`. An
 intended gameplay change runs `npm run golden:update` and commits the digests with the change, naming in the message
-which scenarios moved and why.
+which scenarios moved and why; it also recomputes the effect event golden (`test/golden/fx-events.json`) of the battles
+that moved, and stops with the command to run when the extracted effects are missing.
 
 **Regression guards** (maintainer decisions 2026-11-14, 2026-11-15): a fix for a cause that could come back first tries to
 remove the cause; a test is for what cannot be removed. A test only finds the mistake after someone made it again, and

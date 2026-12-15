@@ -23,11 +23,13 @@
 // (a back switch's `_backEffect`).
 //
 // Usage: node tools/fx-golden.mjs [--family roster,diy] [--only id,id] [--update] [--print id]
+// --update prints the lines it adds and drops before writing them. `npm run golden:update` runs `--update --only` itself for
+// the battles whose digest moved (tools/golden.mjs); a binding change still needs this tool's own run.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
-import { scenariosOf, battleOf, GOLDEN_DIR } from './golden.mjs';
+import { scenariosOf, battleOf, GOLDEN_DIR, FX_FAMILIES } from './golden.mjs';
 import { createFxLayer } from '../public/js/render/fxgame.js';
 import { syncStatusFx, statusSource } from '../public/js/render/fxstatus.js';
 import { fxBundleOf } from '../public/js/render/fxmap.js';
@@ -37,7 +39,7 @@ import { makeData, unitRecordOf } from '../public/js/render/app/host.js';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const FX_DIR = join(ROOT, 'public/assets/local/fx');
 export const FX_GOLDEN = join(GOLDEN_DIR, 'fx-events.json');
-export const FX_FAMILIES = Object.freeze(['roster', 'standins', 'diy', 'fields', 'bonds', 'fxpaths']);
+export { FX_FAMILIES }; // its home is golden.mjs: golden:update recomputes these families' moved battles here
 const DRAIN_EVERY = 3;
 const TICK = 1 / 30;
 
@@ -281,11 +283,13 @@ if (isMain) {
   if (opt.print) { for (const [id, lines] of Object.entries(got)) console.log(`${id}\n${lines.map((l) => `  ${l}`).join('\n')}`); process.exit(0); }
   const stored = loadFxGolden()?.scenarios ?? {};
   if (opt.update) {
+    const moved = compareFx(stored, got);
+    if (moved.length) console.log(formatFxDiffs(moved));
     const scenarios = only ? { ...stored, ...got } : got;
     const sorted = Object.fromEntries(Object.keys(scenarios).sort().map((k) => [k, scenarios[k]]));
     const doc = { about: 'tools/fx-golden.mjs: the official effect prefabs the battle events start, per unit and event kind (a set per scenario)', scenarios: sorted };
     writeFileSync(FX_GOLDEN, `${JSON.stringify(doc, null, 1)}\n`);
-    console.log(`wrote ${FX_GOLDEN.slice(ROOT.length + 1)} (${Object.keys(got).length} scenarios computed, ${ms} ms)`);
+    console.log(`wrote ${FX_GOLDEN.slice(ROOT.length + 1)} (${Object.keys(got).length} scenarios computed, ${moved.length} changed, ${ms} ms)`);
     process.exit(0);
   }
   const diffs = compareFx(stored, got);

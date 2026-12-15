@@ -7,7 +7,9 @@
 //
 // Usage:
 //   node tools/golden.mjs                 compare the corpus with test/golden/*.json (exit 1 on a difference)
-//   node tools/golden.mjs --update        recompute and rewrite test/golden/*.json   (npm run golden:update)
+//   node tools/golden.mjs --update        recompute and rewrite test/golden/*.json   (npm run golden:update); then the
+//                                         effect event golden's lines of every battle whose digest moved or is new
+//                                         (tools/fx-golden.mjs --update --only …; exit 1 when it cannot run: no extracted effects)
 //   options: --family roster,bonds,fields,matches,standins,diy,act3-roster,act3-bonds,act3-matches   --fast (the test's default subset)   --only <id,id>
 //            --jobs N (worker threads, default: up to 4)   --list   --coverage (skills cast, stages, enemies…)
 //            --twice  determinism: compute twice in this process (the second pass in reverse order) and compare
@@ -72,6 +74,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { availableParallelism } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { getData, getMode } from '../server/data.js';
 import { DataSource } from '../server/sim/simdata.js';
@@ -98,6 +101,11 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_CULTIVATION = Object.freeze({ potential: POTENTIAL_DEFAULT, cultivate: CULTIVATE_DEFAULT });
 export const GOLDEN_DIR = join(ROOT, 'test', 'golden');
 export const FAMILY_NAMES = Object.freeze(['roster', 'bonds', 'fields', 'matches', 'standins', 'diy', 'act3-roster', 'act3-bonds', 'act3-matches']);
+/**
+ * The families whose battles the effect event golden replays (tools/fx-golden.mjs, test/golden/fx-events.json): defined here
+ * because --update recomputes its lines for every scenario of these families whose battle digest moved.
+ */
+export const FX_FAMILIES = Object.freeze(['roster', 'standins', 'diy', 'fields', 'bonds', 'fxpaths']);
 
 const QUIET = Object.freeze({ warn() {}, error() {}, info() {}, log() {}, debug() {} });
 const data = getData({ log: QUIET });
@@ -1575,6 +1583,12 @@ if (isMain) {
   }
   if (opt.coverage) for (const f of families) if (!isMatchFamily(f)) console.log(f, JSON.stringify(coverage(digests[f]), null, 1));
   if (opt.update) {
+    // the effect event golden replays these battles, and its test checks only the fast subset: a battle that moved here is
+    // recomputed there now (its stored lines would otherwise wait for a GOLDEN_FULL run to be noticed)
+    const fxMoved = families.filter((f) => FX_FAMILIES.includes(f)).flatMap((f) => {
+      const battles = new Set(scenariosOf(f).filter((sc) => sc.kind !== 'match').map((sc) => sc.id));
+      return compareFamily(storedDigests(loadGolden(f)), digests[f]).map((d) => d.scenario).filter((id) => battles.has(id));
+    });
     mkdirSync(GOLDEN_DIR, { recursive: true });
     for (const f of families) {
       const merged = only || opt.fast ? { ...storedDigests(loadGolden(f)), ...digests[f] } : digests[f];
@@ -1582,6 +1596,16 @@ if (isMain) {
       console.log(`wrote ${goldenPath(f).slice(ROOT.length + 1)} (${Object.keys(digests[f]).length} scenarios computed)`);
     }
     console.log(`computed in ${ms} ms (jobs ${opt.twice ? 1 : jobs})`);
+    if (fxMoved.length) {
+      // a child process: fx-golden.mjs imports this module, which is still evaluating (top-level await) — a dynamic import would wait on itself
+      const fxArgs = ['tools/fx-golden.mjs', '--update', '--only'];
+      console.log(`effect event golden: ${fxMoved.length} battle(s) moved — node ${fxArgs.join(' ')} …`);
+      const run = spawnSync(process.execPath, [...fxArgs, fxMoved.join(',')], { cwd: ROOT, stdio: 'inherit' });
+      if (run.status !== 0) {
+        bad++;
+        console.error(`effect event golden NOT updated for ${fxMoved.length} battle(s) (exit ${run.status ?? run.signal}); where the extracted effects are (npm run setup), run:\n  node ${fxArgs.join(' ')} ${fxMoved.join(',')}`);
+      }
+    }
   } else if (!opt.twice) {
     for (const f of families) {
       const d = compareFamily(storedDigests(loadGolden(f)), digests[f]);
