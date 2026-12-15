@@ -3540,10 +3540,10 @@
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_1005_yokai_2":[18,18,0,1603,17654],"enemy_1005_yokai_3":[12,0,11,14962,52681],"enemy_9009_acfort":[12,0,12,13039,30315]},
-      "hooks": [1,64,6900,93,93,165,225,0,37,60,17,17,0,8917,0,0,42,23,1,22,0,0,0],
+      "hooks": [1,64,6900,93,93,165,225,0,37,60,17,17,0,8918,0,0,42,23,1,22,0,0,0],
       "events": {"atk":125,"deploy":19,"die":37,"dmg":184,"engage":9,"face":3,"fx":117,"leak":23,"skill":34,"spawn":57,"status":54,"swing":115},
       "fx": {"aoe":11,"beam":25,"enemyShot":5,"enemySkill":33,"flame":43},
-      "snaps": "7e17cf48 f5090b5c caf7dd98 aa5bef18 c694c84e 0f4080f0 40a6d0d1 b5123a52 295e1c6b 5e2d9a16 e93a3d64 5ed98307 0e12893f bf09a511 1f3005a1 7ea993fe 1af621d1 db397a4c ba9bf996 f343fb7c 550b3d49 c2ae4d40 aee28409"
+      "snaps": "7e17cf48 f5090b5c caf7dd98 aa5bef18 c694c84e 0f4080f0 40a6d0d1 b5123a52 295e1c6b b98c33e6 b8035c6b 5b0b0968 546ed768 98e5ecaa 8a46f926 1e8edb4a 9671e230 15cd67f5 39868da1 34a1ed6e 174f4d48 cb4447c9 ca3008ee"
     },
     "diy-081": {
       "about": "6_diy1_a=ifrit/S1 6_diy2_a=ifrit/S2 6_diy1_a=ifrit/S3 6_diy2_b=ifrit/S1 6_diy1_b=ifrit/S2 6_diy2_b=ifrit/S3 6_diy1_b=ifrit/S1/002_ifrit 6_diy2_b=ifrit/S2/002_ifrit 6_diy1_b=ifrit/S3/002_ifrit 6_diy2_b=ifrit/S1/003_ifrit 6_diy1_b=ifrit/S2/003_ifrit 6_diy2_b=ifrit/S3/003_ifrit",

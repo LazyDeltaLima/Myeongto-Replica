@@ -68,3 +68,52 @@ test('a DuoRangedAttack\'s second shot leaves its `_duoMountPointType` point (�
       `shot ${i + 1} leaves ${JSON.stringify(want)}, got ${JSON.stringify(out[i].ends?.from)} (DuoRangedAttack.CreateProjectile; ${RULE})`);
   }
 });
+
+/**
+ * Enemy `id` at (9, 6) with the wall(s) `cols` on row 9, its skills free to cast: the projectiles it fires and the fx
+ * 'enemyShot' it sends, until `done(out)` or 60 s.
+ */
+function skillShots(id, cols, done) {
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    defs: { chess: { t_wall: WALL } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+    units: cols.map((col) => ({ chessId: 't_wall', row: 9, col })),
+  });
+  h.step();
+  const e = h.spawn(id, { pos: [9, 6], routeIndex: 0, mods: { speedMul: 0 } });
+  const out = [], fx = [];
+  const add = h.b.addProjectile.bind(h.b);
+  h.b.addProjectile = (p) => { if (p.source === e) out.push(p); return add(p); };
+  const fx0 = h.b.fx.bind(h.b);
+  h.b.fx = (kind, o) => { if (kind === 'enemyShot' && o?.id === e.id) fx.push(o); return fx0(kind, o); };
+  h.runUntil(() => done(out, fx), 60);
+  return { e, out, fx };
+}
+
+/** A skill's `proj.from` on the board for a shot turned right (toward a wall at a higher column). */
+const rightOf = (p) => [p.F[0] + (p.o?.[0] ?? 0), p.F[1] * MODEL_PLANE_COS + (p.o?.[1] ?? 0)];
+const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
+const skillFrom = (id, name) => ENEMIES[id].skills.find((s) => s.prefabKey === name)?.proj?.from;
+
+test('an enemy skill shot through the kits\' shoot leaves its muzzle at the strike of the skill\'s clip (无胄盟清扫小队 PowerAttack)', () => {
+  const id = 'enemy_1183_mlasrt', from = skillFrom(id, 'PowerAttack');
+  assert.ok(from?.F, `${id}: skills PowerAttack proj.from (tools/build-data.mjs enemySkillShotFroms: Skill clip at 1.5 s; ${RULE})`);
+  const { out, fx } = skillShots(id, [8], (_o, f) => f.some((x) => x.key === 'projectile_enemy_mlasrt_s'));
+  const i = fx.findIndex((x) => x.key === 'projectile_enemy_mlasrt_s');
+  assert.ok(i >= 0, 'its PowerAttack fired');
+  const p = out.find((x) => x.ends && near(x.ends.from, rightOf(from)));
+  assert.ok(p, `the skill's shot leaves its muzzle ${JSON.stringify(rightOf(from))}: ${JSON.stringify(out.map((x) => x.ends))} (helpers.js shoot → ai.js enemyEnds; ${RULE})`);
+  // the fx `t` the view flies it over (render/fxgame.js eshotFx) is the same muzzle → hit point distance over its speed
+  const d = Math.hypot(2 - p.ends.from[0], -p.ends.from[1]);
+  assert.ok(Math.abs(fx[i].t - Math.round((d / 10) * 1000) / 1000) < 1e-9, `fx 'enemyShot' t ${fx[i].t} = ${d} / 10`);
+});
+
+test('the shots that leave through their own projectile — 迷路的巨像 StunAttack, 暴鸰 boomb — leave their muzzle too', () => {
+  for (const [id, name, cols, col] of [['enemy_2003_rockman', 'StunAttack', [8], 8], ['enemy_1040_bombd', 'boomb', [7], 7]]) {
+    const from = skillFrom(id, name);
+    assert.ok(from?.F, `${id}: skills ${name} proj.from (tools/build-data.mjs enemySkillShotFroms; ${RULE})`);
+    const { out } = skillShots(id, cols, (o) => o.length > 0);
+    assert.ok(out.length >= 1 && out[0].ends, `${id}: its ${name} projectile carries its ends (leaders.js / fly.js → ai.js enemyEnds; ${RULE})`);
+    assert.ok(near(out[0].ends.from, rightOf(from)), `${id}: it leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].ends.from)} toward col ${col}`);
+  }
+});

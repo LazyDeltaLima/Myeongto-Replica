@@ -2567,8 +2567,15 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (둘째 투사체 키가 첫째와 다르면 멈춤 — 지금은 '즈자이' `enemy_1517_xi` 둘째 형태·'완구 외발자전거' `enemy_10018_sgrobh` 모두 같은 키, SPECIAL_0) `duo.from`이 그 자리.
   렌더 비행 시간(`fxgame.js etrailShot` → `fx/projectiles.js enemyFlightOf`)도 같은 기록(모드는 묶음의 지금 모드, `combat`은 그 휘두르기의 `combatHit`, 한 프레임의 홀수
   번째 탄이 둘째 탄). 프리팹에 그 점이 없는 적(가상적: 고치 `enemy_9035_acspider`: Muzzle 없음 — 공식 `Entity.muzzleMountPoint`는 오류를 남기고 점을 안 줌)은
-  `from` 없이 유닛에서 유닛으로 [추정·미조사: 점 없는 투사체의 출발 자리는 안 읽음]. 적의 스킬 탄(`content/enemies/helpers.js shoot`·`leaders.js`·`fly.js`)은 아직
-  유닛 자리에서 나간다.
+  `from` 없이 유닛에서 유닛으로 [추정·미조사: 공식은 `RangedAttack.CreateProjectile`이 그 null을 시작 점으로 넘기고 `Projectile.Init`은 시작 점이 null이면
+  `BObject.Init`·`_InitInline`을 건너뜀(2026-12-16 공식 클라에서 확인) — 그렇게 남은 투사체가 날거나 닿는지는 안 읽음].
+  적의 스킬 탄(2026-12-16; 전: 유닛 자리에서 유닛으로)도 같다: 스킬 기록의 투사체(`enemies.json` `skills[i].proj`)가 모델 점에서 대상에게 날아가는 것
+  (TRACE·PARACURVE·HARPOON)이면 `mount-poses.mjs enemySkillShotPoses`가 그 점을 스킬 시전 기록(`skillCast[이름]`)의 클립 타격 시각에(시퀀스·병렬
+  시전은 클립이 있는 첫 하위 능력, 여러 발 쏘는 시전은 첫 발의 시각 [추정·엔진: 뒤 발의 본 자리는 안 셈]) 세우고 `build-data.mjs enemySkillShotFroms`가
+  `proj.from`으로 싣는다(두 시즌 37기록). 키트는 `content/enemies/helpers.js shoot`(쏘는 적 자신에게서 나갈 때 — 튕김·사슬의 다음 탄은 그 유닛에서)과
+  자기 투사체로 쏘는 둘(적 '길을 잃은 거대 석상' `enemy_2003_rockman` StunAttack, 적 '폭탄새' `enemy_1040_bombd` boomb)이 `ai.js enemyEnds`로
+  총구 → 명중점을 날고, fx 'enemyShot' `t`도 그 거리 / 속도라 렌더(`fxgame.js eshotFx`)가 그 시간 그대로 그린다. 클립이 없는 시전(채널·버프 시전 — 모두 HARPOON
+  줄: '염의 가호' `enemy_9012_acloon` Skill, '가상적: 총' 3, '살카즈 왕정군 정예 캐스터' DeathEye, '축제 재즈 연주가' fire, '응집된 영혼의 잔해' Laser)과 투사체 기록 `projAlt`(시뮬이 안 읽음)는 `from`이 없다.
 - **키트가 직접 쏘는 투사체**(2026-12-14): 오퍼레이터 자신에게서 유닛으로 쏘는 키트의 투사체는 그 스킬 투사체 기록(`shot.skills[i]`)으로 `shared/tier1.js shotPath`를
   거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),
   스노우헌터 S2(`projectile_chr_snhunt_02`, 전: 손 값 16칸/초 → 10), 아르케토 S2의 첫 화살(`projectile_chr_archet_s2`, 전: 16 → 10; 튕김은 맞은 적 자리에서 16칸/초
@@ -2698,7 +2705,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - 아래를 보는 공격(`Skill_Down_*`)은 데이터의 클립 그대로만.
 - 재발 방지: 원인 제거 — 생성기가 자세 표·점 표를 읽고 모르는 것에서 멈춤; 표 없이 만든 자료는 `test/sim/mount-points.test.js`(전수, 적·소환물 포함).
   비행: 원인 제거 — 시뮬레이션과 렌더가 한 함수(`shared/shotFlight.js shotEnds`)로 잡음; 시뮬레이션의 비행 시간은 `test/sim/op-shot.test.js`(샌드백·실제 판 경로·적 모드),
-  적이 쏘는 탄은 `test/sim/enemy-shot-ends.test.js`(총구·DuoRangedAttack 둘째 탄).
+  적이 쏘는 탄은 `test/sim/enemy-shot-ends.test.js`(총구·DuoRangedAttack 둘째 탄·스킬 탄).
 
 ## 작전 시작 차례 배치 (2026-10-10, 관리자 결정 「공식처럼 한 개씩, 部署 대사는 한 번」)
 - 근거(공식 클라, 오디오 담당이 찾음 — `audio.md` 「전투 시작」): `MainGameInBattle._StartBattle`이 먼저 `_Prebuilt`를 끝까지 돌린다 — 말 하나마다

@@ -7,9 +7,9 @@ import { ELEMENT, ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
 import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '../../targeting.js';
 import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
-import { normShot } from '../../simdata.js';
+import { normShot, normMount } from '../../simdata.js';
 import { attachTurns } from '../../projectiles.js';
-import { enemyMode, multiHitTimes } from '../../ai.js';
+import { enemyMode, multiHitTimes, enemyEnds } from '../../ai.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
 export { multiHitTimes };
@@ -105,6 +105,9 @@ export function abOf(b, e) {
     /** @type {EnemyShot | null} */
     const proj = normShot(s.proj);
     if (proj && s.proj.life > 0) proj.life = s.proj.life;
+    // `from`: its model point at the strike of the skill's clip (tools/build-data.mjs enemySkillShotFroms — shoot flies it from there)
+    const from = proj ? normMount(s.proj.from) : null;
+    if (proj && from) proj.from = from;
     const cast = (casts && casts[String(s.prefabKey).toLowerCase()]) || null;
     sk[s.prefabKey] = { name: s.prefabKey, cd: num(s.cooldown, 0), icd: num(s.initCooldown, 0), sp: num(s.spCost, 0), pri: num(s.priority, 0), bb: s.bb || {}, bs: s.bbStr || {}, proj, cast };
   }
@@ -488,7 +491,10 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
  * shooter), tgt, key, move, speed, t (flight s) } lets the client draw the official projectile (docs/SIM.md events);
  * `opts.zone` marks it `zone: 1` — it lands as an area whose fx 'zone' draws the projectile's reach effects (假想敌：蚀裂's
  * 毒雾). `onHit` also gets the projectile's arrival point ({ x, y }; none when it lands at once). Returns the flight time
- * in seconds.
+ * in seconds. A shot with its model point (`shot.from`: a skill's, tools/build-data.mjs enemySkillShotFroms) fired from the
+ * shooter itself flies from that point to `t`'s hit point (ai.js enemyEnds — the projectile's `ends`), and its flight and the
+ * fx `t` are that distance over the speed (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄); one leaving another unit or
+ * a spot (a bounce, a chain's hop) flies from there to there.
  * @param {Battle} b @param {{ x: number, y: number, id?: number }} from @param {Unit} t
  * @param {EnemyShot | null | undefined} shot @param {(target: Unit, at?: { x: number, y: number }) => unknown} onHit
  * @param {{ source?: Unit | null, zone?: boolean, visual?: string, hitDead?: boolean }} [opts] @returns {number}
@@ -496,7 +502,8 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
 export function shoot(b, from, t, shot, onHit, opts = {}) {
   const src = opts.source ?? (from && from.id != null ? from : null);
   const v = shot && shot.speed > 0 && shot.move !== 'ATTACH' && shot.move !== 'NONE' ? shot.speed : 0;
-  const d = hypot(t.x - from.x, t.y - from.y);
+  const ends = from === src && src ? enemyEnds(shot?.from, src, t) : null;
+  const d = ends ? hypot(t.x + ends.to[0] - from.x - ends.from[0], t.y + ends.to[1] - from.y - ends.from[1]) : hypot(t.x - from.x, t.y - from.y);
   const flight = v > 0 ? d / v : 0;
   if (shot) {
     b.fx('enemyShot', { x: from.x, y: from.y, id: src ? src.id : null, ...(from.id != null && from !== src ? { from: from.id } : {}),
@@ -508,7 +515,7 @@ export function shoot(b, from, t, shot, onHit, opts = {}) {
     return turns * TICK;
   }
   if (!(v > 0) || !(d > 1e-9)) { onHit(t); return 0; }
-  b.addProjectile({ from, target: t, speed: v, visual: opts.visual ?? 'enemy', source: src, hitDead: !!opts.hitDead, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, onHit: (c) => onHit(/** @type {Unit} */ (c.target), c) });
+  b.addProjectile({ from, target: t, speed: v, visual: opts.visual ?? 'enemy', source: src, hitDead: !!opts.hitDead, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends, onHit: (c) => onHit(/** @type {Unit} */ (c.target), c) });
   return flight;
 }
 

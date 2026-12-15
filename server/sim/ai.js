@@ -2451,7 +2451,17 @@ function enemyStrike(b, e, radius, reach, own) {
  */
 function enemyShotEnds(e, t, second) {
   const r = multiRecordOf(e);
-  const from = second && r?.duo ? r.duo.from : r?.from;
+  return enemyEnds(second && r?.duo ? r.duo.from : r?.from, e, t);
+}
+
+/**
+ * The ends of a shot enemy `e` fires at `t` from its model point `from` (a ModelPoint of the data: an attack record's `from`,
+ * enemyShotEnds; a skill shot's, content/enemies/helpers.js shoot — tools/build-data.mjs enemyShotFroms / enemySkillShotFroms)
+ * turned toward `t` (an enemy model has one skeleton: its Front points), and `t`'s hit point in its attack mode — or null
+ * without the point (unit to unit). docs/rules/sim.md 「투사체의 출발·도착 점」.
+ * @param {unknown} from @param {{ x: number, y: number }} e @param {Unit} t
+ */
+export function enemyEnds(from, e, t) {
   if (!from) return null;
   return shotEnds({ from }, { x: e.x, y: e.y }, { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null });
 }

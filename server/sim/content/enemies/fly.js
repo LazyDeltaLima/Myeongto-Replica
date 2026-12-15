@@ -7,7 +7,7 @@ import {
   setForm, expose, shoot, mode, remainingRoute,
   attachShot, atMultiHits,
 } from './helpers.js';
-import { enemyShot } from '../../ai.js';
+import { enemyShot, enemyEnds } from '../../ai.js';
 import { enemyAura, allyAura, selfFear, skill, kitSelfFear, ep } from './archetypes.js';
 import { aggroCmp } from '../../targeting.js';
 import { hypot } from '../../detmath.js';
@@ -237,7 +237,8 @@ function kitBombd(ab) {
         b._ev(['atk', e.id, t.id, 'droneBomb']);
         setForm(b, e, 'bombed');                           // UnitInfo.form: a view built later draws it bomb-less
         mode(b, e, 'S1');                                  // (the prefab's bomb-less mode: no attack ability)
-        b.addProjectile({ from: e, target: t, speed: PROJECTILE_SPEEDS.droneBomb, visual: 'droneBomb', source: e, hitDead: true,
+        // (from its Muzzle at the Attack clip's strike to the target's hit point: the skill's `proj.from`, ai.js enemyEnds)
+        b.addProjectile({ from: e, target: t, speed: PROJECTILE_SPEEDS.droneBomb, visual: 'droneBomb', source: e, hitDead: true, ends: enemyEnds(s?.proj?.from, e, t),
           onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ c) => { land(b, e, atk, c.target, c.x, c.y); landed = true; done(); } });
         b.after(BOMBD_POST_DELAY, () => { waited = true; done(); }, { owner: e });
       }, { owner: e });

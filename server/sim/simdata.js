@@ -535,7 +535,7 @@ function normOpShot(s) {
  * shared/shotFlight.js boardOffset), or null when absent or malformed.
  * @param {Record<string, any> | null | undefined} m
  */
-function normMount(m) {
+export function normMount(m) {
   const pair = (/** @type {unknown} */ p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null);
   const F = pair(m?.F);
   const o = F ? pair(m?.o) : null;

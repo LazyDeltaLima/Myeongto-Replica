@@ -27,7 +27,8 @@
 // by build-data's enemyHitAt. An enemy's own flying shots (data/enemies.json `proj` / `projModes`, a DuoRangedAttack's second
 // one `attackAnim…duo.mount`) leave their point at the strike of each attack clip as an operator's do: written under its
 // prefab key as `"<clip>@<clip seconds>": { muzzle | sp<N>: { F: [x, y] } }` (enemyShotPoses) and read by build-data's
-// enemyShotFroms. It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
+// enemyShotFroms; so do its skills' shots (`skills[i].proj`) at the strike of their cast's clip (enemySkillShotPoses,
+// build-data enemySkillShotFroms). It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
 // build-data → this → build-data. Any shooter it cannot pose (no point record, no such bone or clip, no skeleton on disk)
 // stops it with the list.
 //
@@ -199,6 +200,40 @@ export function enemyShotPoses(attackAnim, proj, projModes, where = '') {
   return out;
 }
 
+/**
+ * The clip and clip time an enemy skill's projectile leaves at — its cast record (data/enemies.json `skillCast[<name>]`,
+ * build-data enemySkillCast) at the strike (shotClipAt), in a sequence / parallel group the first sub-ability with a clip —, or null
+ * for a cast that names none (a channel: its begin / loop / end clips; a buff cast).
+ */
+export function skillCastClipAt(cast) {
+  if (!cast || typeof cast !== 'object') return null;
+  if (typeof cast.clip === 'string') return shotClipAt(cast);
+  for (const s of Array.isArray(cast.subs) ? cast.subs : []) { const at = skillCastClipAt(s); if (at) return at; }
+  return null;
+}
+
+/** A shot that flies to its target from a model point: content/enemies/helpers.js shoot (not a FIXED_DIRECTION one, lineShot). */
+const homesFromPoint = (s) => fliesFromPoint(s) && s.move !== 'FIXED_DIRECTION' && s.move !== 'ATTACH' && s.move !== 'NONE' && !!mountKey(s.mount);
+
+/**
+ * Every pose an enemy's flying skill shots need: [{ rec, point, clip, t, key, where }] — each skill's `proj` (data/enemies.json
+ * `skills[i].proj`) that homes from a model point, posed at the strike of its cast's clip (skillCastClipAt; the first strike of
+ * a cast that shoots several times). A cast without a clip (the channels and buff casts: every one a HARPOON line the kits draw
+ * their own way) is left out: its shot gets no `from`. build-data enemySkillShotFroms writes each one's `from`; the kits fly it
+ * through content/enemies/helpers.js shoot. `skills` / `skillCast` as data/enemies.json has them.
+ */
+export function enemySkillShotPoses(skills, skillCast, where = '') {
+  const out = [];
+  for (const sk of Array.isArray(skills) ? skills : []) {
+    const s = sk?.proj;
+    if (!homesFromPoint(s)) continue;
+    const at = skillCastClipAt(skillCast?.[String(sk.prefabKey).toLowerCase()]);
+    if (!at) continue;
+    out.push({ rec: s, point: mountKey(s.mount), clip: at.clip, t: at.t, key: poseKey(at.clip, at.t), where: `${where} skill ${sk.prefabKey} (${s.mount})` });
+  }
+  return out;
+}
+
 function units() {
   const files = ['data/chess.json', 'data/backups.json'];
   const seasons = join(ROOT, 'data/seasons');
@@ -225,7 +260,9 @@ function enemies() {
     if (!existsSync(abs)) continue;
     for (const [key, e] of Object.entries(JSON.parse(readFileSync(abs, 'utf8')))) {
       const spine = e?.spine ?? key;
-      if (!out.has(spine)) out.set(spine, { anim: e?.attackAnim ?? null, proj: e?.proj ?? null, projModes: e?.projModes ?? null, where: `${rel} ${key}` });
+      if (!out.has(spine)) out.set(spine, { anim: e?.attackAnim ?? null, proj: e?.proj ?? null, projModes: e?.projModes ?? null, where: `${rel} ${key}`, skills: [] });
+      // (its skill shots, of every record on that model)
+      out.get(spine).skills.push(...enemySkillShotPoses(e?.skills, e?.skillCast, `${rel} ${key}`));
     }
   }
   return out;
@@ -294,13 +331,13 @@ function main() {
   // shoots: the shot's point in each attack clip at its strike (enemyShotPoses). An enemy model has one skeleton: F only.
   const enemyPoints = JSON.parse(readFileSync(join(ROOT, ENEMY_POINTS_FILE), 'utf8'));
   const localAssets = existsSync(join(ROOT, 'data/local-assets.json')) ? JSON.parse(readFileSync(join(ROOT, 'data/local-assets.json'), 'utf8')) : null;
-  for (const [spine, { anim, proj, projModes, where }] of [...enemies()].sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [spine, { anim, proj, projModes, where, skills }] of [...enemies()].sort(([a], [b]) => a.localeCompare(b))) {
     const pts = enemyPoints[spine]?.points;
     const h = pts?.hit;
     const p = h?.F ?? h?.B;
     const clips = p?.bone ? enemyHitClips(anim) : [];
     if (p?.bone && !clips.length) { problems.push(`${where}: its hit point follows bone ${p.bone} and it has no attack clip to pose`); continue; }
-    const shots = enemyShotPoses(anim, proj, projModes, where);
+    const shots = [...enemyShotPoses(anim, proj, projModes, where), ...skills];
     if (!clips.length && !shots.length) continue;
     const e = assets.enemies?.[spine];
     // (the client's model when the build has it — data/local-assets.json lists the files of its `spineLocal` group, as the

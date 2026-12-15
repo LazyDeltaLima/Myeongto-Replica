@@ -17,7 +17,7 @@ import {
 } from './archetypes.js';
 import { ownStun } from '../../buffs.js';
 import { hypot, powi } from '../../detmath.js';
-import { ALMOST_VERTICAL, enemyCastStand, interruptEnemyCast, routeSide } from '../../ai.js';
+import { ALMOST_VERTICAL, enemyCastStand, enemyEnds, interruptEnemyCast, routeSide } from '../../ai.js';
 import { ENEMY_RECORD } from '../items/shared.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -483,8 +483,9 @@ function kitLeaderMisc(key, ab, e) {
         a.aim = null;
         if (!t || !t.alive || !t.deployed) return;
         // its official projectile (data/enemies.json skills StunAttack.proj — projectile_enemy_rockman, TRACE_TARGET_WITH_SPEED
-        // at 10 tiles/s; until 2026-10-10 8)
-        b.addProjectile({ from: e2, target: t, speed: s.proj?.speed || 10, visual: 'lob', source: e2, onHit: (/** @type {{ target: Unit | null }} */ c) => {
+        // at 10 tiles/s; until 2026-10-10 8), from its Muzzle at the Skill clip's strike to the target's hit point (the skill's
+        // `proj.from`, ai.js enemyEnds; until 2026-12-16 unit to unit)
+        b.addProjectile({ from: e2, target: t, speed: s.proj?.speed || 10, visual: 'lob', source: e2, ends: enemyEnds(s.proj?.from, e2, t), onHit: (/** @type {{ target: Unit | null }} */ c) => {
           if (!c.target || !c.target.alive) return;
           hurt(b, e2, c.target, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys');
           if (c.target.alive) b.applyStatus(c.target, 'stun', { duration: s.bb.stun ?? 0, source: e2 });

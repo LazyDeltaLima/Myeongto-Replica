@@ -40,7 +40,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pathToFileURL } from 'node:url'; // local patch (script guard)
 import { isDeepStrictEqual } from 'node:util';
-import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, fliesFromPoint, shotClipAt, shotPoses, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
+import { MOUNT_POSES_FILE, droneRecs, enemyShotPoses, enemySkillShotPoses, fliesFromPoint, shotClipAt, shotPoses, tokenShotPoses, tokenShotRecs } from './assets/mount-poses.mjs';
 import { Grid, DEPLOY_REFUSED_TILES, HAND_TILES } from '../server/sim/grid.js';
 import { TRIG_SORTS } from '../server/sim/targeting.js';
 import { BORN_TIME, ENEMY_COLLIDER_RADIUS } from '../server/sim/constants.js';
@@ -4269,9 +4269,25 @@ function enemyHitAt(ctx, spine, attackAnim) {
  * build; nothing without the tables. Mutates `attackAnim`.
  */
 function enemyShotFroms(ctx, spine, attackAnim, shots) {
+  if (shots) poseFroms(ctx, spine, enemyShotPoses(attackAnim, shots.proj, shots.projModes, spine));
+}
+
+/**
+ * Where an enemy's flying skill shots leave its model (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄): each skill `proj`
+ * of `skills` that homes from a model point gets `from` { F } as enemyShotFroms — its point where the bone stands at the strike of
+ * the skill's cast clip (mount-poses.mjs enemySkillShotPoses, `skillCast` by the skill's name). The kits fly it from there
+ * (server/sim/content/enemies/helpers.js shoot, through ai.js enemyEnds). A cast with no clip leaves its shot without `from`;
+ * the rest as enemyShotFroms. Mutates the skills' `proj`.
+ */
+function enemySkillShotFroms(ctx, spine, skills, skillCast) {
+  poseFroms(ctx, spine, enemySkillShotPoses(skills, skillCast, spine));
+}
+
+/** Each pose of `poses` (enemyShotPoses' / enemySkillShotPoses' entries) → its record's `from` (enemyShotFroms). */
+function poseFroms(ctx, spine, poses) {
   const pts = ctx.enemyBindings?.[spine]?.points;
-  if (!ctx.mountPoses || !pts || !shots) return;
-  for (const p of enemyShotPoses(attackAnim, shots.proj, shots.projModes, spine)) {
+  if (!ctx.mountPoses || !pts) return;
+  for (const p of poses) {
     const pt = p.point ? pts[p.point] : null;
     if (p.point && !pt) continue;
     const row = p.key ? ctx.mountPoses[spine]?.[p.key]?.[p.point] : null;
@@ -4607,13 +4623,15 @@ function buildEnemies(ctx) {
     enemyShotFroms(ctx, mv(data.prefabKey) || key, attackAnim, shots);
     const stealth = enemyStealth(ctx, mv(data.prefabKey) || key, key);
     const skillCast = enemySkillCast(ctx, ctx.manifest, mv(data.prefabKey) || key, key);
+    const skills = withSkillProjectiles(enemySkills(data.skills, `enemy ${key}`), shots);
+    enemySkillShotFroms(ctx, mv(data.prefabKey) || key, skills, skillCast);
     out[key] = {
       key, name, level: wantLevel, rank: mv(data.levelType, 'NORMAL'), handbookIndex: hb?.enemyIndex || null,
       desc: stripRich(descRaw), descRaw: richRaw(descRaw),
       applyWay, stats,
       abilities,
       talents: { bb: talents.bb, bbStr: talents.bbStr },
-      skills: withSkillProjectiles(enemySkills(data.skills, `enemy ${key}`), shots),
+      skills,
       ...(skillCast ? { skillCast } : {}),
       // the walk clip's key-table speed when it is not 1 (display only: tools/assets/spine.mjs overlayEnemyAttackKeys puts it
       // on the model's move role, render/spine.js plays the walk at it — docs/rules/render.md 「적 키 표의 재생 배율」)
