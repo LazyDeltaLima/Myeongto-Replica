@@ -4,9 +4,13 @@
 /**
  * @import { FxSystem } from './system.js'
  * @import { Camera } from '../projection.js'
- * @typedef {{ [key: string]: any }} Proj a flying shot's record (pooled with its sprites; render/fxgame.js's trail records
+ * @typedef {{ [key: string]: any }} Proj a flying shot's record (any: one pooled record for every look, its fields set per look — not split yet) (pooled with its sprites; render/fxgame.js's trail records
  *   are read by lobZ / flightSink the same way)
- * @typedef {{ lookupDef?: (info: any) => any } | null | undefined} DefCtx the effect context's data lookup
+ * @typedef {{ lookupDef?: (info: FxView['info']) => unknown } | null | undefined} DefCtx the effect context's data lookup
+ * @typedef {{ x: number, y: number, z?: number, hover?: number, _headTiles?: number, id?: string | number, isEnemy?: boolean,
+ *   flags?: number, facing?: number, dir?: string | null, face?: import('../../../../shared/faceTurn.js').FaceState | null,
+ *   info?: { skillIndex?: number, dir?: string, side?: string, form?: string | null, [key: string]: unknown } | null, _fxSkillOn?: boolean,
+ *   _fxCombat?: boolean }} FxView a unit view as these read it (render/units.js UnitView), or a bare place
  * @typedef {{ look: string, tint: number, glow: number, len: number, width: number, head: number, trail?: number,
  *   muzzle?: number, hit?: string, arc?: number, smoke?: number }} ProjSpec a projectile kind's look (style.js PROJ)
  */
@@ -48,17 +52,23 @@ const ARROW_KEY = 'projectile_arrow';
 const ARROW_SPEC = Object.freeze({ ...PROJ.arrow, look: 'sprite', muzzle: 0 });
 const ARROW_TILES_PER_PX = 0.4 / 100;
 
+/** The skill a view's unit has (UnitInfo `skillIndex`), 0 without one. @param {FxView} src */
+function skillIdx(src) {
+  const i = src.info?.skillIndex;
+  return typeof i === 'number' && Number.isInteger(i) ? i : 0;
+}
+
 /**
  * 2026-10-16: the speed of operator view `src`'s shot at `tgt` the sim flies (render/fx/speeds.js opProjSpeed: its
  * data/chess.json `shot` of the mode it attacks in, render/fxgame.js keeping `_fxSkillOn`), 0 = no flight, null = not read.
- * @param {DefCtx} ctx @param {any} src @param {any} tgt @param {number} dist
+ * @param {DefCtx} ctx @param {FxView} src @param {FxView} tgt @param {number} dist
  */
 export function shotSpeedOf(ctx, src, tgt, dist) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
   // the swing's own word that its main target is an enemy it blocks (render/fxgame.js `_fxCombat`, the sim's 'swing' 7th field), and
   // this target blocked within reach: another target of that swing the sim flies at is held by someone else or stands apart
-  const blockedNear = !!(src._fxCombat && tgt && tgt.isEnemy && (tgt.flags & UF.BLOCKED) && dist <= 1.2);
+  const blockedNear = !!(src._fxCombat && tgt && tgt.isEnemy && ((tgt.flags ?? 0) & UF.BLOCKED) && dist <= 1.2);
   return opProjSpeed(def, { skillOn: !!src._fxSkillOn, skillIndex: src.info?.skillIndex, blockedNear });
 }
 
@@ -67,15 +77,18 @@ export function shotSpeedOf(ctx, src, tgt, dist) {
  * far the sim flies operator view `src`'s shot at `tgt` — from its muzzle (opShot `from`) to `tgt`'s hit point (its record's
  * `hitAt`, in attack mode `mode`) on the board, shared/shotFlight.js shotEnds as the sim's server/sim/ai.js takes it — or
  * null when the data has no muzzle (unit to unit, as the sim then flies it).
- * @param {DefCtx} ctx @param {any} src @param {any} tgt @param {string | null} [mode]
+ * @param {DefCtx} ctx @param {FxView} src @param {FxView} tgt @param {string | null} [mode]
  */
 export function shotFlightOf(ctx, src, tgt, mode = null) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  return recFlightOf(ctx, opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0), src, tgt, mode);
+  return recFlightOf(ctx, opShot(def, !!src._fxSkillOn, skillIdx(src)), src, tgt, mode);
 }
 
 /** A view as shotFlightOf takes it. @typedef {Parameters<typeof shotFlightOf>[1]} ShotView */
+
+/** A unit record's hit points (`hitAt`), or null. @param {unknown} def */
+const hitAtOf = (def) => (def && typeof def === 'object' ? /** @type {{ hitAt?: unknown }} */ (def).hitAt ?? null : null);
 
 /**
  * The ends of shot record `p` (data/chess.json `shot.base` / `skills[i]`: its `from`) from view `src` at unit view `tgt` as
@@ -88,8 +101,9 @@ function endsOf(ctx, p, src, tgt, mode = null) {
   let tdef;
   try { tdef = tgt.info ? ctx?.lookupDef?.(tgt.info) ?? null : null; } catch { tdef = null; }
   const enemy = tgt.isEnemy || tgt.info?.side === 'enemy';
-  return shotEnds(p, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir },
-    { x: tgt.x, y: tgt.y, dir: enemy ? null : tgt.dir ?? tgt.info?.dir, hitAt: tdef?.hitAt, mode });
+  // (the shooter's and the target's model side as the events turned them — `face`, kept the sim's way: shared/faceTurn.js)
+  return shotEnds(p, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir, face: src.face ?? null },
+    { x: tgt.x, y: tgt.y, dir: enemy ? null : tgt.dir ?? tgt.info?.dir, face: enemy ? null : tgt.face ?? null, hitAt: hitAtOf(tdef), mode });
 }
 
 /**
@@ -132,15 +146,15 @@ export function enemyFlightOf(ctx, def, src, tgt, emode, combat, second, tmode =
 export function backFlightOf(ctx, src, tgt, mode = null) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const at = endsOf(ctx, opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0), src, tgt, mode)?.to ?? [0, 0];
-  const home = shotEnds(null, { x: 0, y: 0 }, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir, hitAt: def?.hitAt }).to;
+  const at = endsOf(ctx, opShot(def, !!src._fxSkillOn, skillIdx(src)), src, tgt, mode)?.to ?? [0, 0];
+  const home = shotEnds(null, { x: 0, y: 0 }, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir, face: src.face ?? null, hitAt: hitAtOf(def) }).to;
   return Math.hypot(src.x + home[0] - tgt.x - at[0], src.y + home[1] - tgt.y - at[1]);
 }
 
 /**
  * 2026-10-23 (official client): the raise height of an operator's shot that flies a parabola (opShot `move` PARACURVE,
  * ParacurveMovement `_raiseHeight` — 灰毫's shell 1), or null (a straight / unread one: the kind's stand-in arc).
- * @param {DefCtx} ctx @param {any} src
+ * @param {DefCtx} ctx @param {FxView} src
  */
 export function shotArcOf(ctx, src) {
   return shotLobOf(ctx, src)?.arc ?? null;
@@ -149,12 +163,12 @@ export function shotArcOf(ctx, src) {
 /**
  * The lob of an operator's shot: { arc: `_raiseHeight`, noRaise: `_noRaiseHeightThreshold` } of its PARACURVE shot record
  * (tools/local-extract/enemy_projectiles.py reads both), or null (a straight / unread one).
- * @param {DefCtx} ctx @param {any} src
+ * @param {DefCtx} ctx @param {FxView} src
  */
 export function shotLobOf(ctx, src) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const p = opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0);
+  const p = opShot(def, !!src._fxSkillOn, skillIdx(src));
   return lobOf(p);
 }
 
@@ -213,20 +227,20 @@ export function flightSink(rec, prev = 0) {
  * flies now that are made on the ground under it where it reached (opShot `ground`: an EffectBehaviour with
  * `_forceReachTargetGround` / `_followTargetGround`, tools/local-extract/enemy_projectiles.py reach_ground — 灰毫's and 号角's
  * shells), or null.
- * @param {DefCtx} ctx @param {any} src
+ * @param {DefCtx} ctx @param {FxView} src
  */
 export function shotGroundOf(ctx, src) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const p = opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0);
+  const p = opShot(def, !!src._fxSkillOn, skillIdx(src));
   return Array.isArray(p?.ground) && p.ground.length ? p.ground : null;
 }
 
-/** 2026-10-24: the key of the projectile an operator's shot flies now (opShot `key`), or null. @param {DefCtx} ctx @param {any} src */
+/** 2026-10-24: the key of the projectile an operator's shot flies now (opShot `key`), or null. @param {DefCtx} ctx @param {FxView} src */
 export function shotKeyOf(ctx, src) {
   let def;
   try { def = ctx?.lookupDef?.(src.info) ?? null; } catch { def = null; }
-  const p = opShot(def, !!src._fxSkillOn, Number.isInteger(src.info?.skillIndex) ? src.info.skillIndex : 0);
+  const p = opShot(def, !!src._fxSkillOn, skillIdx(src));
   return p && typeof p.key === 'string' ? p.key : null;
 }
 
@@ -246,7 +260,7 @@ export class FxProjectiles {
 
   /**
    * Ground decals: on a raised top they are drawn with that block row (tiles.surfaceLayer), else in groundFx.
-   * @param {any} sp @param {number} y @param {number} z
+   * @param {PIXI.Container} sp @param {number} y @param {number} z
    * @this {FxSystem}
    */
   _onGround(sp, y, z) {
@@ -255,7 +269,7 @@ export class FxProjectiles {
     if (sp.parent !== layer) layer.addChild(sp);
   }
 
-  /** @param {any} view @param {{ x: number, y: number, s: number, depth: number }} [out] @this {FxSystem} */
+  /** @param {FxView} view @param {{ x: number, y: number, s: number, depth: number }} [out] @this {FxSystem} */
   _chest(view, out = /** @type {FxSystem} */ (/** @type {unknown} */ (this))._p) {
     const z = (view.z || 0) + (view.hover || 0) + (view._headTiles ? view._headTiles * 0.45 : 0.5);
     return this._proj(view.x, view.y, z, out);
@@ -263,7 +277,7 @@ export class FxProjectiles {
 
   /**
    * Screen point `frac` of a unit's drawn model height above its feet (SHOT_HEIGHT: beams, a mortar's muzzle).
-   * @param {any} view @param {number} frac @param {{ x: number, y: number, s: number, depth: number }} [out]
+   * @param {FxView} view @param {number} frac @param {{ x: number, y: number, s: number, depth: number }} [out]
    * @this {FxSystem}
    */
   _bodyPt(view, frac, out = /** @type {FxSystem} */ (/** @type {unknown} */ (this))._p) {
@@ -277,7 +291,7 @@ export class FxProjectiles {
   /**
    * b.ev 'atk' visual. src/tgt are views (tgt may be null). `opts.inverse` (2026-10-10): a boomerang bowing to
    * the other side — 跃跃 S2's second boomerang (sim fx 'caperBoomerang2', client projectile_chr_caper_s2_1 `_inverseParacurve`).
-   * @param {any} src @param {any} tgt @param {string} kind @param {{ inverse?: boolean } | null} [opts]
+   * @param {FxView | null} src @param {FxView | null} tgt @param {string} kind @param {{ inverse?: boolean } | null} [opts]
    * @this {FxSystem}
    */
   attack(src, tgt, kind, opts = null) {
@@ -731,7 +745,7 @@ export class FxProjectiles {
    * leaving the shooter; a flight ≥ 0.45 real s climbs out of her first). The spot gets a thin ring closing in and
    * brightening plus the blast radius throbbing until the impact. The shell takes the shooter's lock on that spot: the
    * lock ends with this shell's 'bombard' (_landed).
-   * @param {any} src @param {number} x @param {number} y @param {number} r @param {number} flight
+   * @param {FxView | null} src @param {number} x @param {number} y @param {number} r @param {number} flight
    * @this {FxSystem}
    */
   mortar(src, x, y, r, flight) {

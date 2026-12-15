@@ -17,6 +17,7 @@ import { hudLists } from '../local-hud.js'; // local patch
 import { stormView, cannonCharge } from '../content/devices.js'; // 战场#06's 沙尘暴 for the client (fieldMeta); a 盐坨子炮's charge
 import { sandView } from '../content/bonds/nation/sargon.js'; // 规程 萨尔贡 6's 流沙 tiles for the client (fieldMeta)
 import { tileBindView } from '../content/enemies/leaders.js'; // “邪魔的利刃”'s 【国度】 tiles for the client (fieldMeta)
+import { turnByEvent } from '../ai.js';
 
 export class BattleEvents {
   /**
@@ -51,6 +52,10 @@ export class BattleEvents {
    * @this {Battle}
    */
   _ev(tuple) {
+    // an operator / summon turns by the events that turn its drawn model (ai.js turnByEvent: the side its shots leave) —
+    // recorded or not
+    const k = tuple[0];
+    if (k === 'swing' || k === 'face' || k === 'atk' || k === 'deploy') turnByEvent(this, tuple);
     if (!this.recordEvents) return;
     this._evq.push(tuple);
     if (this._evq.length > EVENT_BUFFER_CAP) this._evq.splice(0, this._evq.length - EVENT_BUFFER_CAP / 2);

@@ -392,7 +392,7 @@ export const alchemyOut = (battle) => battle.allyUnits.some((a) => a.mem && ((a.
 export function shotPath(unit, shot, t) {
   const speed = Number(shot?.speed);
   if (!(speed > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying skill shot in its record (tools/build-data.mjs opShot)`);
-  const ends = shotEnds(shot, unit, 'side' in t ? { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null } : { x: t.x, y: t.y });
+  const ends = shotEnds(shot, unit, 'side' in t ? { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, face: t.face, hitAt: t.def?.hitAt, mode: t.mode ?? null } : { x: t.x, y: t.y });
   return { speed, ends, flight: hypot(t.x + ends.to[0] - unit.x - ends.from[0], t.y + ends.to[1] - unit.y - ends.from[1]) / speed };
 }
 

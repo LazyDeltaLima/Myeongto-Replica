@@ -1062,7 +1062,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     그 아군 쪽으로 돈다(블레이즈 디 이그나이팅 스파크 S1 = 최대 HP 오퍼레이터, 체스트넛 S1 = 치료할 아군), Miss.Christine S2의 타일 선택자는 HATRED_DES 적 쪽. 점수가 같은 후보의 순서(`FilterUtil`의 작은 차이 묶음은 넣은 순서)는 남은
     경로·생성 순서로 둔다 [추정·엔진: 범위 질의의 후보 순서]. `_faceToFirstCastTarget`(4, 스펙터 디 언체인드 S1)은
     시전 대상 `m_castTargets`의 첫째라 그대로 둔다. `CastOnTileAbility._faceToTile`(첫 시전 칸)은 이 풀의 스킬 능력에 켜진 것이 없다.
-  - 렌더 `render/face-turn.js`(위 규칙 그대로), `units.js turnToward/turnTo/faceDeploy`, 상태 `view.face {lr, ud, dir4}`: 반전 = `lr`,
+  - 렌더 `render/face-turn.js`(위 규칙 그대로; 돌림 자체는 `shared/faceTurn.js allyTurn`·`turnFace` — 시뮬레이션도 같은 사건으로 같은 함수를 불러 탄이 나가는 면을 든다, rules/sim.md 「투사체의 출발·도착 점」 모델의 앞·뒤와 좌우), `units.js turnToward/turnTo/faceDeploy`, 상태 `view.face {lr, ud, dir4}`: 반전 = `lr`,
     Back 모델 = `ud === 'UP'`(`_wantsBack`), 재배치 때 배치 방향으로 초기화. `app.js faceEvent`가 이벤트의 **이펙트보다 먼저** 돌린다(시전 이펙트가 돈
     방향을 씀 — `fxgame.js facingDir`이 `face.dir4`). 'swing'·시전 'face' 없이 온 'atk'(키트가 따로 내는 공격)는 타격 때 그 대상으로 돈다. 키트의 공격은 시전과 타격이 같은 틱이라, `_faceToTarget`인 능력(모든 키트 공격의 대부분)은 공식과 같다(2026-11-07, 공식 클라에서 확인: `forceAttack`의 능력과 풀 전체 재능·`GeneralAbilities`·`Trigger` 능력 플래그를 훑음). 다른 것은 `forceAttack`의 `face`로 알린다: 이그제큐터 디 엑스 포에데레 재능 1 `Body/Talents/1`과 산크타 믹사파라토 S3 반격 `S3Attack`은 배치 방향, 호시구마 S3 `ChannelingMeleeAttack`은 돌지 않음. 재능 능력 중 나머지 하나 카넬리안 `Talents/1`은 플래그가 모두 0이지만 키트가 'atk'을 내지 않는다. 앞/뒤 모델 교체는 비동기라 휘두르던 클립을 새 모델이 이어 받는다(`spine.js swingElapsed`).
     도는 모습: `units.js turnTo` → `turnS`, `update`가 전투 시간(`animRate`)으로 진행하며 반전 배율에 `face-turn.js turnWidth`(각도의 cos)를 곱하고 절반에서

@@ -14,6 +14,7 @@ import { aggregateMods } from './buffs.js';
 import { flagsOf } from './snapshot.js';
 import { ASPD_MIN, ASPD_MAX, MOVE_SPEED_MIN, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER } from './constants.js';
 import { DIR_VEC, normDir } from './dir.js';
+import { faceOf } from '../../shared/faceTurn.js';
 /** @import { SkillRuntime } from './skills.js' */
 /** @import { Profile } from './professions.js' */
 
@@ -161,6 +162,12 @@ export class Unit {
     this.atkEndAt = /** @type {number | null} */ (null);
     this.faceTgt = /** @type {Unit | null} */ (null);        // the main target its latest swing turned it to (ai.js holdFaceTarget)
     this.faced = false;         // a swing turned it from its deploy direction; 'face' turns it back (ai.js faceIdle)
+    // an operator's / summon's model side — mirror `lr`, Back / Front `ud` — as the battle's turning events left it (ai.js
+    // turnByEvent, the view's own the same way: shared/faceTurn.js allyTurn); the side its shots leave (shared/shotFlight.js
+    // shotEnds). null for a unit with no such model (an enemy, a device)
+    this.face = this.side === 'enemy' || this.kind === 'device' ? null : faceOf(this.dir);
+    this._swingTurn = false;    // shared/faceTurn.js allyTurn: a swing / cast turn came since its last strike
+    this._atkTurnAt = -Infinity;   // … and when a strike last turned it
     this.lastAttackAt = -Infinity;
     this.atkCast = false;       // ai.js: the attack ability its attack / combat state started is casting (swing + recovery)
     this.attackEndAt = -Infinity;   // ai.js noteAttackEnd: when that cast last ended, cut or not (ON_AFTER_ATTACK)

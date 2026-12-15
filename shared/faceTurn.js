@@ -1,0 +1,168 @@
+// shared/faceTurn.js — which side an operator's / summon's model faces while it fights, turned by the battle's events.
+//
+// The client turns a unit as an ability starts (`AbstractAnimatedAbility.OnCastStart` → `DealWithFaceDirection`:
+// `Entity.FaceToTarget` → `FaceTo(target − own position)`, nothing within 0.2 tiles) and back to its deploy direction when
+// it has no target left and blocks nobody (`Character.States.IdleState.OnEnter` → `TryFaceToIdleDirection` →
+// `FaceToDirection(idle)`). The model follows in `CharacterAnimator.OnFaceChanged` → `FaceSwitcher.StartSwitch(lOrR,
+// fourDir)`: two independent halves —
+//   lOrR (mirror): `MapUtil.ParseDirection(dir, 0)` when that is LEFT / RIGHT, else the sign of dir.x beyond
+//     `TOLERANCE_L_OR_R_DIRECTION` 0.2, else unchanged;
+//   up / down (Back or Front model): fourDir = `ParseDirection(dir, ADDON_TO_L_OR_R_DIRECTION 0.25)` — the side
+//     directions get +0.25 —, applied by `FaceSwitcher._TryUpdateDirection`: UP from DOWN always; DOWN from UP when
+//     fourDir is DOWN (an attack) or anything but UP (idle); a LEFT / RIGHT fourDir keeps it.
+// The sim sends each turn as an event ('swing', 'face', a kit's 'atk' — server/sim/ai.js), and both the sim
+// (server/sim/ai.js turnByEvent: the side a shot leaves, shared/shotFlight.js shotEnds) and the view
+// (public/js/render/face-turn.js faceEvent: the model drawn) turn by those events through allyTurn here, so the two hold
+// the same side (docs/rules/sim.md 「투사체의 출발·도착 점」 모델의 앞·뒤와 좌우, docs/rules/render.md 「공격 방향」).
+// Map axes as the sim's: x = column, y = row, UP = +y (row 0 is the bottom). Pure: no Node API (the sim imports it).
+
+/** The four directions in the client's `SharedConsts.Direction` order (UP 0, RIGHT 1, DOWN 2, LEFT 3) and vectors. */
+const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
+const VEC = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+/** CharacterAnimator constants. */
+export const LR_TOLERANCE = 0.2;
+export const LR_ADDON = 0.25;
+/** Entity.FaceToTarget: no turn for a target this close (squared distance ≤ 0.04). */
+export const NEAR_SQ = 0.04;
+
+/** 'atk' kinds whose first id is the previous bounce target (sim ai.js chain), not the attacker. */
+export const CHAIN_KINDS = new Set(['chain', 'chainHeal']);
+
+/**
+ * 'atk' kinds that are the shot of the enemy's running ability, not its plain attack — 破城者's SkyProjectile missiles
+ * and “帝国的甲胄”'s Appear shots (sim bounty.js kitUareap, special.js vtskAppear: MultiRangedAttack): no plain-attack effects
+ * (render/fxgame.js), and no turn at the shot — the cast turned the enemy as it started (`_faceToTarget` reads the input
+ * target once, docs/rules/sim.md 「투사체 채널 스킬은 채널 동안 시전이다」 일반 공격도 휘두름 시작에 돈다; strikeTurn).
+ */
+export const ABILITY_SHOT_ATKS = new Set(['uareapMissile', 'vtskShot']);
+
+/**
+ * `MapUtil.ParseDirection(v, addon)`: the direction whose unit vector has the largest dot product with v normalised,
+ * LEFT / RIGHT getting `addon` on top (the first of equal ones wins). null for a zero vector.
+ * @param {number} dx @param {number} dy @param {number} [addon]
+ * @returns {string | null}
+ */
+export function parseDir(dx, dy, addon = 0) {
+  const len = Math.sqrt(dx * dx + dy * dy);   // (not Math.hypot: the sim runs it, engine-independent — server/sim/detmath.js)
+  if (!(len > 1e-9)) return null;
+  const x = dx / len, y = dy / len;
+  let best = -Infinity, at = 0;
+  for (let i = 0; i < 4; i++) {
+    const s = VEC[i][0] * x + VEC[i][1] * y + (i & 1 ? addon : 0);
+    if (s > best) { best = s; at = i; }
+  }
+  return DIRS[at];
+}
+
+/**
+ * The facing of a unit standing in its deploy direction `dir` (Character.OnBorn → FaceTo(direction)): `lr` ±1 (the
+ * mirror; UP / DOWN keep the default right), `ud` 'UP' | 'DOWN' (Back model for UP), `dir4` its 4-way face direction
+ * (`Entity.faceDirection` = ParseDirection(faceTo, 0): effects that turn with their owner read it), `to` the face
+ * vector itself (`Entity.m_faceTo`, normalised: a FollowDirection effect reads its x, 2026-10-22), `home` the deploy
+ * direction it was made for (faceNow). `third`: a three-faced model (the client's ThreeFaceAnimator `_down`: 铁钳号·原型机)
+ * shows its Down face — deployed, its callback gets the 4-way direction itself (FaceSwitcher.StartSwitch, immediately: Back
+ * for UP, Down for DOWN, Front for the sides); a later turn hands it the up / down half only (_DoSwitchFaceInternal:
+ * `m_currentUOrD`), so it shows Down for whatever is not UP.
+ * @typedef {{ lr: number, ud: string, dir4: string, to: { x: number, y: number }, third?: boolean, home?: string }} FaceState
+ * @param {string | null | undefined} dir
+ * @returns {FaceState}
+ */
+export function faceOf(dir) {
+  const d = typeof dir === 'string' && DIRS.includes(dir) ? dir : 'RIGHT';
+  const [x, y] = dirVector(d);
+  return { lr: dir === 'LEFT' ? -1 : 1, ud: dir === 'UP' ? 'UP' : 'DOWN', dir4: d, to: { x, y }, third: dir === 'DOWN', home: d };
+}
+
+/**
+ * Facing `f` of a unit now deployed toward `dir`: `f` itself, or a fresh deploy facing when the unit's direction changed
+ * since `f` was made (render/units.js setDir stands it in the new direction outright; a kit re-aiming a unit in battle).
+ * @param {FaceState} f @param {string | null | undefined} dir
+ * @returns {FaceState}
+ */
+export function faceNow(f, dir) {
+  return f.home == null || f.home === (typeof dir === 'string' && DIRS.includes(dir) ? dir : 'RIGHT') ? f : faceOf(dir);
+}
+
+/**
+ * Turn facing state `f` toward the vector (dx, dy) (`idle`: FaceToDirection(idle) — the way back to the deploy
+ * direction). Mutates `f`; returns 0 nothing changed, 1 the mirror / face direction changed, 2 the up / down half too
+ * (the model swaps Front ⇄ Back).
+ * @param {FaceState} f @param {number} dx @param {number} dy @param {boolean} [idle]
+ */
+export function turnFace(f, dx, dy, idle = false) {
+  const plain = parseDir(dx, dy, 0);
+  if (!plain) return 0;
+  const four = parseDir(dx, dy, LR_ADDON);
+  let lr = f.lr;
+  if (plain === 'LEFT') lr = -1;
+  else if (plain === 'RIGHT') lr = 1;
+  else if (dx < -LR_TOLERANCE) lr = -1;
+  else if (dx > LR_TOLERANCE) lr = 1;
+  let ud = f.ud;
+  if (four === 'UP') ud = 'UP';
+  else if (ud === 'UP' && (idle || four === 'DOWN')) ud = 'DOWN';
+  const changed = ud !== f.ud ? 2 : lr !== f.lr || plain !== f.dir4 ? 1 : 0;
+  const len = Math.sqrt(dx * dx + dy * dy);   // (not Math.hypot: the sim runs it, engine-independent — server/sim/detmath.js)
+  if (ud !== f.ud || lr !== f.lr) f.third = ud === 'DOWN';   // (StartSwitch calls back only when one of the two changed)
+  f.lr = lr; f.ud = ud; f.dir4 = plain; f.to = { x: dx / len, y: dy / len };
+  return changed;
+}
+
+/** The vector of a direction name (UP = +y). @param {string | null | undefined} dir */
+export function dirVector(dir) {
+  return VEC[Math.max(0, DIRS.indexOf(/** @type {string} */ (dir)))];
+}
+
+/**
+ * A unit as allyTurn / strikeTurn read it — a sim Unit or a render UnitView: its place, deploy direction, facing and the
+ * two notes of its last turn (`_swingTurn`: a swing / cast turn came since its last strike; `_atkTurnAt`: when a strike
+ * last turned it).
+ * @typedef {{ x: number, y: number, dir?: unknown, face?: FaceState | null, _swingTurn?: boolean, _atkTurnAt?: number }} TurnUnit
+ */
+
+/**
+ * The turn an operator's / summon's event `e` makes (docs/rules/render.md 「공격 방향」): the sim's swing ['swing', unit,
+ * windup, kind, base, face, …] with `face` its main target's id, 'D' its deploy direction (`_faceToDefault`) or 'F' its front
+ * (`Entity.FaceToFront`: FOUR_WAYS[faceLOrR] × 0.5 + DOWN — the side it faces now, the Front model; no 6th field: the attack
+ * turns it nowhere); ['face', unit, turn] a skill ability cast (sim ai.js castFace), `turn` as a swing's; ['face', unit] no
+ * target left → its deploy direction (idle). An 'atk' with no swing or cast turn before it (a kit's own attack) turns it to
+ * that target at the strike (strikeTurn) [추정: the client turns as that ability is cast, its flags unread]. Returns
+ * ['D', idle] (toward its deploy direction), ['V', dx, dy] (toward that vector), ['T', target] (toward that unit: nothing
+ * within 0.2 tiles) or null; notes the swing / strike turn on `v`. `v.face` must be set (an operator's, a summon's model).
+ * @template {TurnUnit} U
+ * @param {ReadonlyArray<unknown>} e @param {U} v @param {number} now @param {(id: unknown) => U | null | undefined} get
+ * @returns {['D', boolean] | ['V', number, number] | ['T', U] | null}
+ */
+export function allyTurn(e, v, now, get) {
+  const k = e[0];
+  if (k === 'face' && e.length < 3) return ['D', true];
+  if (k === 'swing' || k === 'face') {
+    v._swingTurn = true;
+    const f = k === 'face' ? e[2] : e[5];
+    if (f === 'D') return ['D', false];
+    if (f === 'F') return ['V', (v.face?.lr ?? 1) * 0.5, -1];
+    const t = f != null ? get(f) : null;
+    return t ? ['T', t] : null;
+  }
+  if (k !== 'atk') return null;
+  const t = strikeTurn(v, e, now, get);
+  return t ? ['T', t] : null;
+}
+
+/**
+ * The target an 'atk' event turns its attacker `v` to at the strike (allyTurn, render/face-turn.js faceEvent), or null:
+ * none for a bounce (its "source" is its previous target), a talent's own attack or the shot of an enemy's skill cast
+ * (ABILITY_SHOT_ATKS: its cast turned it as it started), the strike of a swing / cast that turned it already, or the other
+ * targets of the same attack.
+ * @template {TurnUnit} U
+ * @param {U} v @param {ReadonlyArray<unknown>} e @param {number} now @param {(id: unknown) => U | null | undefined} get
+ * @returns {U | null}
+ */
+export function strikeTurn(v, e, now, get) {
+  if (CHAIN_KINDS.has(/** @type {string} */ (e[3])) || ABILITY_SHOT_ATKS.has(/** @type {string} */ (e[3])) || e.length > 4) return null;
+  if (v._swingTurn) { v._swingTurn = false; v._atkTurnAt = now; return null; }
+  if (v._atkTurnAt === now) return null;
+  v._atkTurnAt = now;
+  const t = get(e[2]);
+  return t && t !== v ? t : null;
+}

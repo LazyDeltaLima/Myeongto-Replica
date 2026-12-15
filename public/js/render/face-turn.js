@@ -20,16 +20,12 @@
 // (`StartSwitch(immediately)`); a turn begun during another completes that one first (`_KillLastTween` → Kill(true)). Map axes as the sim's: x = column, y = row, UP = +y (row 0 is the
 // bottom). Pure logic (no PIXI); render/units.js UnitView holds the state.
 
-import { ABILITY_SHOT_ATKS, CHAIN_KINDS } from './app/tune.js';
+import { parseDir, faceOf, turnFace, dirVector, allyTurn, strikeTurn, LR_TOLERANCE, LR_ADDON, NEAR_SQ } from '../../../shared/faceTurn.js';
 
-/** The four directions in the client's `SharedConsts.Direction` order (UP 0, RIGHT 1, DOWN 2, LEFT 3) and vectors. */
-const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
-const VEC = [[0, 1], [1, 0], [0, -1], [-1, 0]];
-/** CharacterAnimator constants. */
-export const LR_TOLERANCE = 0.2;
-export const LR_ADDON = 0.25;
-/** Entity.FaceToTarget: no turn for a target this close (squared distance ≤ 0.04). */
-export const NEAR_SQ = 0.04;
+// the turn itself is shared with the sim, which turns by the same events (shared/faceTurn.js: the side a shot leaves)
+export { parseDir, faceOf, turnFace, dirVector, LR_TOLERANCE, LR_ADDON, NEAR_SQ };
+/** @typedef {import('../../../shared/faceTurn.js').FaceState} FaceState */
+
 /** FaceSwitcher `_switchTime` (the class default and every operator model's value, EN client chararts). */
 export const SWITCH_TIME = 0.15;
 
@@ -46,67 +42,6 @@ export function turnWidth(t, dur = SWITCH_TIME) {
   const k = Math.max(0, Math.min(1, t < h ? t / h : 1 - (t - h) / h));
   const y = k * Math.SQRT1_2, w = 1 - k + y;
   return (w * w - y * y) / (w * w + y * y);
-}
-
-/**
- * `MapUtil.ParseDirection(v, addon)`: the direction whose unit vector has the largest dot product with v normalised,
- * LEFT / RIGHT getting `addon` on top (the first of equal ones wins). null for a zero vector.
- * @param {number} dx @param {number} dy @param {number} [addon]
- * @returns {string | null}
- */
-export function parseDir(dx, dy, addon = 0) {
-  const len = Math.hypot(dx, dy);
-  if (!(len > 1e-9)) return null;
-  const x = dx / len, y = dy / len;
-  let best = -Infinity, at = 0;
-  for (let i = 0; i < 4; i++) {
-    const s = VEC[i][0] * x + VEC[i][1] * y + (i & 1 ? addon : 0);
-    if (s > best) { best = s; at = i; }
-  }
-  return DIRS[at];
-}
-
-/**
- * The facing of a unit standing in its deploy direction `dir` (Character.OnBorn → FaceTo(direction)): `lr` ±1 (the
- * mirror; UP / DOWN keep the default right), `ud` 'UP' | 'DOWN' (Back model for UP), `dir4` its 4-way face direction
- * (`Entity.faceDirection` = ParseDirection(faceTo, 0): effects that turn with their owner read it), `to` the face
- * vector itself (`Entity.m_faceTo`, normalised: a FollowDirection effect reads its x, 2026-10-22). `third`: a three-faced
- * model (the client's ThreeFaceAnimator `_down`: 铁钳号·原型机) shows its Down face — deployed, its callback gets the 4-way
- * direction itself (FaceSwitcher.StartSwitch, immediately: Back for UP, Down for DOWN, Front for the sides); a later turn
- * hands it the up / down half only (_DoSwitchFaceInternal: `m_currentUOrD`), so it shows Down for whatever is not UP.
- * @typedef {{ lr: number, ud: string, dir4: string, to: { x: number, y: number }, third?: boolean }} FaceState
- * @param {string} dir
- * @returns {FaceState}
- */
-export function faceOf(dir) {
-  const d = DIRS.includes(dir) ? dir : 'RIGHT';
-  const [x, y] = dirVector(d);
-  return { lr: dir === 'LEFT' ? -1 : 1, ud: dir === 'UP' ? 'UP' : 'DOWN', dir4: d, to: { x, y }, third: dir === 'DOWN' };
-}
-
-/**
- * Turn facing state `f` toward the vector (dx, dy) (`idle`: FaceToDirection(idle) — the way back to the deploy
- * direction). Mutates `f`; returns 0 nothing changed, 1 the mirror / face direction changed, 2 the up / down half too
- * (the model swaps Front ⇄ Back).
- * @param {FaceState} f @param {number} dx @param {number} dy @param {boolean} [idle]
- */
-export function turnFace(f, dx, dy, idle = false) {
-  const plain = parseDir(dx, dy, 0);
-  if (!plain) return 0;
-  const four = parseDir(dx, dy, LR_ADDON);
-  let lr = f.lr;
-  if (plain === 'LEFT') lr = -1;
-  else if (plain === 'RIGHT') lr = 1;
-  else if (dx < -LR_TOLERANCE) lr = -1;
-  else if (dx > LR_TOLERANCE) lr = 1;
-  let ud = f.ud;
-  if (four === 'UP') ud = 'UP';
-  else if (ud === 'UP' && (idle || four === 'DOWN')) ud = 'DOWN';
-  const changed = ud !== f.ud ? 2 : lr !== f.lr || plain !== f.dir4 ? 1 : 0;
-  const len = Math.hypot(dx, dy);
-  if (ud !== f.ud || lr !== f.lr) f.third = ud === 'DOWN';   // (StartSwitch calls back only when one of the two changed)
-  f.lr = lr; f.ud = ud; f.dir4 = plain; f.to = { x: dx / len, y: dy / len };
-  return changed;
 }
 
 /** UnitAnimator.CalculateDirection: an enemy model's mirror follows a face vector's x beyond this (map tiles). */
@@ -163,43 +98,18 @@ export function faceEvent(e, now, views) {
     if (k === 'face') { if (e[2] === -1 || e[2] === 1) v.enemyFaceTo?.(e[2]); return; }
     // a kit's swing with no target named (no 6th field) leaves the turn to its strike
     if (k === 'swing') v._swingTurn = e.length > 5 || e[7] != null;
-    const t = k === 'swing' ? (e[7] == null && e[5] != null ? views.get(e[5]) : null) : k === 'atk' ? strikeTurn(v, e, now, views) : null;
+    const t = k === 'swing' ? (e[7] == null && e[5] != null ? views.get(e[5]) : null) : k === 'atk' ? strikeTurn(v, e, now, (id) => views.get(id)) : null;
     if (t) v.enemyTurnToward(t.x, t.y);
     else if (k === 'swing' && e[7] === 'F') v.enemyFaceFront?.();
     return;
   }
   if (!v.face) return;
-  if (k === 'face' && e.length < 3) { v.faceDeploy?.(true); return; }
-  if (k === 'swing' || k === 'face') {
-    v._swingTurn = true;
-    const f = k === 'face' ? e[2] : e[5];
-    if (f === 'D') v.faceDeploy?.(false);
-    // Entity.FaceToFront: FOUR_WAYS[faceLOrR] × 0.5 + DOWN — the side it faces now (CharacterAnimator.faceLOrR: its
-    // FaceSwitcher's m_currentLOrR), not its deploy direction: the mirror stays, the Front model shows
-    else if (f === 'F') v.turnTo?.(v.face.lr * 0.5, -1);
-    else if (f != null) { const t = views.get(f); if (t) v.turnToward?.(t.x, t.y); }
-    return;
-  }
-  const t = strikeTurn(v, e, now, views);
-  if (t) v.turnToward?.(t.x, t.y);
-}
-
-/**
- * The target an 'atk' event turns its attacker `v` to at the strike (faceEvent), or null: none for a bounce (its "source"
- * is its previous target), a talent's own attack or the shot of an enemy's skill cast (ABILITY_SHOT_ATKS: its cast turned
- * it as it started), the strike of a swing / cast that turned it already, or the other targets of the same attack.
- * @param {TurnView} v @param {ReadonlyArray<unknown>} e @param {number} now @param {ReadonlyMap<unknown, TurnView>} views
- */
-function strikeTurn(v, e, now, views) {
-  if (/** @type {ReadonlySet<unknown>} */ (CHAIN_KINDS).has(e[3]) || /** @type {ReadonlySet<unknown>} */ (ABILITY_SHOT_ATKS).has(e[3]) || e.length > 4) return null;
-  if (v._swingTurn) { v._swingTurn = false; v._atkTurnAt = now; return null; }
-  if (v._atkTurnAt === now) return null;
-  v._atkTurnAt = now;
-  const t = views.get(e[2]);
-  return t && t !== v ? t : null;
-}
-
-/** The vector of a direction name (UP = +y). @param {string} dir */
-export function dirVector(dir) {
-  return VEC[Math.max(0, DIRS.indexOf(dir))];
+  // (the sim turns its own unit by the same call: server/sim/ai.js turnByEvent)
+  const o = allyTurn(e, v, now, (id) => views.get(id));
+  if (!o) return;
+  if (o[0] === 'D') v.faceDeploy?.(o[1]);
+  // Entity.FaceToFront: FOUR_WAYS[faceLOrR] × 0.5 + DOWN — the side it faces now (CharacterAnimator.faceLOrR: its
+  // FaceSwitcher's m_currentLOrR), not its deploy direction: the mirror stays, the Front model shows
+  else if (o[0] === 'V') v.turnTo?.(o[1], o[2]);
+  else v.turnToward?.(o[1].x, o[1].y);
 }

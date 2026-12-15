@@ -1,5 +1,9 @@
 // public/js/render/app/tune.js — camera, drag and highlight tunables of the field view.
 
+// 'atk' kinds the facing reads too, kept with it (shared/faceTurn.js): a bounce's ('chain', 'chainHeal': its first id is the
+// previous bounce target) and an enemy's running-ability shots (no plain-attack effects, no turn at the shot)
+import { CHAIN_KINDS, ABILITY_SHOT_ATKS } from '../../../../shared/faceTurn.js';
+
 const CAMERA_MS = 750;
 
 /** Camera pan to / from the enemy preview pen (configBlackBoard move_time 0.25, OutQuart: render/projection.js flyRig). */
@@ -23,16 +27,7 @@ const RANGE_GROUPS = new Set(['facing', 'range', 'rangeStand', 'select', 'sel', 
  */
 export const LEADER_HIT_STYLE = Object.freeze({ group: 'leaderHit', color: 0xff3b30, fill: 0.3, line: 0.95 });
 
-/** atk projectile kinds whose first id is the previous bounce target (sim ai.js), not the attacker. */
-const CHAIN_KINDS = new Set(['chain', 'chainHeal']);
-
-/**
- * 'atk' kinds that are the shot of the enemy's running ability, not its plain attack — 破城者's SkyProjectile missiles
- * and “帝国的甲胄”'s Appear shots (sim bounty.js kitUareap, special.js vtskAppear: MultiRangedAttack): no plain-attack effects (fxgame.js), and no turn at the shot — the cast
- * turned the enemy as it started (`_faceToTarget` reads the input target once, docs/rules/sim.md 「투사체 채널 스킬은 채널 동안
- * 시전이다」 일반 공격도 휘두름 시작에 돈다; face-turn.js strikeTurn).
- */
-export const ABILITY_SHOT_ATKS = new Set(['uareapMissile', 'vtskShot']);
+export { ABILITY_SHOT_ATKS };
 
 const DROP_PENDING_MS = 1300;
 

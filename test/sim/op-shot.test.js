@@ -16,6 +16,8 @@ import { arenaStage, createSandbagBattle, arenaOp, keepSandbags } from '../../pu
 import { opProjSpeed } from '../../public/js/render/fx/speeds.js';
 import { shotFlightOf } from '../../public/js/render/fx/projectiles.js';
 import { shotEnds, MODEL_PLANE_COS } from '../../shared/shotFlight.js';
+import { faceOf, turnFace, dirVector } from '../../shared/faceTurn.js';
+import { faceEvent } from '../../public/js/render/face-turn.js';
 
 const stages = JSON.parse(readFileSync(new URL('../../data/stages.json', import.meta.url), 'utf8'));
 const chess = JSON.parse(readFileSync(new URL('../../data/chess.json', import.meta.url), 'utf8'));
@@ -152,6 +154,50 @@ describe('operator shots (data/chess.json `shot`)', () => {
     const op = { x: 3, y: 10, dir: 'RIGHT', info: { side: 'ally', defId: 'chess_char_3_14_a' } };
     const e = shotEnds(slbell, op, { x: 0, y: 10 });
     assert.ok(Math.abs(shotFlightOf(ctx, op, { x: 0, y: 10, isEnemy: true, info: null }) - Math.hypot(-3 - e.from[0], -e.from[1])) < 1e-9, 'the view flies the same');
+  });
+
+  test('the shooter keeps the side its turns left it on, turned by the same events in the sim and the view (shared/faceTurn.js; docs/rules/sim.md 「모델의 앞·뒤와 좌우」)', () => {
+    // 初雪's attack turns her nowhere (flag 0): her shot leaves the side an earlier turn left her on — the sim's Unit `face`
+    // (ai.js turnByEvent, from Battle._ev) and the view's (render/face-turn.js faceEvent) take every turn alike
+    const SLBELL = 'chess_char_3_14_a', p = chess[SLBELL].shot.base;
+    assert.ok(p.face === 0 && p.from?.B, 'her attack: flag 0, a Back-model muzzle');
+    const b = createSandbagBattle(sim, ds, { stage, chessId: SLBELL, op: { row: 10, col: 3 }, bags: [{ row: 10, col: 6 }], spAuto: () => false });
+    for (let i = 0; i < 300 && !b.enemies.length; i++) b.step();
+    const u = arenaOp(b), foe = b.enemies[0];
+    assert.ok(u?.face && foe, 'deployed, with a facing');
+    u.face = faceOf(u.dir);
+    const vf = faceOf(u.dir);
+    const view = { x: u.x, y: u.y, dir: u.dir, face: vf, turnTo: (dx, dy, idle) => turnFace(vf, dx, dy, idle),
+      turnToward: (x, y) => turnFace(vf, x - u.x, y - u.y), faceDeploy: (idle) => { const [dx, dy] = dirVector(u.dir); turnFace(vf, dx, dy, idle); } };
+    const fv = { x: 0, y: 0 };
+    const views = new Map([[u.id, view], [foe.id, fv]]);
+    const t0 = b.time;
+    const both = (e, at) => { b.time = t0 + at; b._ev(e); faceEvent(e, at, views); };   // (each event at its own moment)
+    const halves = (f) => ({ lr: f.lr, ud: f.ud });
+    const put = (x, y) => { foe.x = fv.x = x; foe.y = fv.y = y; };
+    put(u.x + 0.3, u.y + 2);
+    both(['swing', u.id, 0.5, 'none', 0, foe.id], 1);   // a target-facing swing at one above: the Back model
+    assert.deepEqual(halves(u.face), { lr: 1, ud: 'UP' }, 'turned up');
+    put(u.x - 2, u.y);
+    both(['swing', u.id, 0.5, 'none'], 2);                // her flag-0 attack at one behind: no turn
+    both(['atk', u.id, foe.id, 'none'], 2.5);             // (its strike: the swing turned it already)
+    assert.deepEqual(halves(u.face), { lr: 1, ud: 'UP' }, 'no turn at a flag-0 swing or its strike');
+    assert.deepEqual(shotEnds(p, u, foe).from, [p.from.B[0], p.from.B[1] * MODEL_PLANE_COS], 'the shot leaves the Back model, not mirrored');
+    const ctx = { lookupDef: () => chess[SLBELL] };
+    const sv = { x: u.x, y: u.y, dir: u.dir, face: vf, info: { side: 'ally' } };
+    const e = shotEnds(p, u, foe);
+    assert.ok(Math.abs(shotFlightOf(ctx, sv, { x: foe.x, y: foe.y, isEnemy: true, info: null }) - Math.hypot(foe.x - u.x - e.from[0], foe.y - u.y - e.from[1])) < 1e-9, 'the view flies the same');
+    both(['atk', u.id, foe.id, 'none'], 3);               // a kit's strike with no swing before it: turns at the strike
+    assert.deepEqual(halves(u.face), { lr: -1, ud: 'UP' }, 'mirrored to one behind, the Back model kept beside it');
+    both(['swing', u.id, 0.5, 'none', 0, 'F'], 4);        // its front (flag 3): the side kept, the Front model
+    assert.deepEqual(halves(u.face), { lr: -1, ud: 'DOWN' }, 'front');
+    both(['swing', u.id, 0.5, 'none', 0, foe.id], 5); put(u.x + 0.3, u.y + 2); both(['swing', u.id, 0.5, 'none', 0, foe.id], 6);
+    both(['face', u.id], 7);                              // no target left: its deploy direction (idle)
+    assert.deepEqual(halves(u.face), { lr: 1, ud: 'DOWN' }, 'idle: its deploy side');
+    assert.deepEqual(halves(u.face), halves(vf), 'the view holds the same side');
+    both(['swing', u.id, 0.5, 'none', 0, foe.id], 8);
+    both(['deploy', u.id], 9);                            // a (re)deployment: its deploy direction outright
+    assert.deepEqual([halves(u.face), halves(vf)], [{ lr: 1, ud: 'DOWN' }, { lr: 1, ud: 'UP' }], 'redeployed (the view resets on onDeploy, not faceEvent)');
   });
 
   test('opShot: the running skill\'s mode, else the Default; an enemy the unit blocks gets the blocked attack (none)', () => {

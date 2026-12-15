@@ -2623,18 +2623,21 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), `test/content/op_bgsnow.test.js` 「“打字机”'s S2 copy attack …」,
-  `test/content/tokens_devices.test.js` 「流形 copying a ranged operator …」(소환물 평타·재능 탄 — 추출이 소환물 프리팹을 읽음: 원인 제거), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」.
-- **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛이 보는 쪽의 모델 점이다 — 배치 방향에서 대상 쪽으로 돈 자세(`shotFacing`: 좌우는 `ParseDirection(v, 0)` 또는 x가
-  ±0.2 넘으면 그 부호, 뒷모델은 `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 0.2칸 안이면 안 돎 — `render/face-turn.js turnFace`와 같은 규칙).
-  [추정·엔진: 시뮬레이션은 모델이 앞·뒤 중 어느 쪽을 들고 있는지의 이력을 이 거리에 쓰지 않는다 — 공격의 대상마다 배치 방향에서 그 대상 쪽으로 한 번 돈 자세로
-  잡고, 렌더도 같은 규칙으로 시간을 잡는다(그려지는 꼬리는 실제 모델의 점에서)]. 쏘는 능력의 방향 플래그(2026-12-15, `AbstractAnimatedAbility.DealWithFaceDirection`)는
-  탄 기록의 `face`(1이 아닐 때 — `build-data.mjs opShot`: 모드 공격은 `local-attack-timing.json`의 그 능력 플래그, 스킬 제 능력은 `op_projectiles.py skill_shots`,
-  소환물 스킬은 `tokenSkillShots`)로 `shotEnds`가 읽는다: 2(`_faceToDefault` — 엑시아 더 뉴 커버넌트 S2, 인디고 S1·S2,
-  모피어스 S3·스테인리스의 게 장치)는 돌지 않은 배치 방향의 모델, 3(`_faceToFront` — 쏜즈 S3)은 앞모델에 지금 좌우, 0(플래그 없음 — 프라마닉스 평타, 에이야퍄들라 S3, 노시스 S3,
-  파피루스 S2)은 돌지 않고 지금 쪽, 4·1은 대상 쪽 [추정·엔진: 「지금 쪽」은 이력이 없어 배치 방향의 면으로 잡음 — 시뮬은 `u.faced`·`u.faceTgt`를, 렌더는
-  모델의 면을 들고 있으나 둘이 같은 값을 내야 해서 안 씀]. 능력에 방향 필드가 아예 없으면(쏜즈 더 로드스타 S3 `PolygonProjectileToTile` 등) 1처럼 —
-  `attack_timing.py`와 같은 약속. 대상은 자기 배치 방향의 모델, 적은
-  가운데 쪽(오른쪽) — 적 모델은 걷는 쪽을 보는데 시뮬레이션이 그것을 안 들고, 명중점이 가운데에서 벗어난 적은 넷뿐이다.
+  `test/content/tokens_devices.test.js` 「流形 copying a ranged operator …」(소환물 평타·재능 탄 — 추출이 소환물 프리팹을 읽음: 원인 제거), `test/sim/op-shot.test.js` 「a 回环射手's boomerang …」·「the firing ability's facing flag …」·「the shooter keeps the side its turns left it on …」.
+- **모델의 앞·뒤와 좌우**: 총구는 쏠 때 그 유닛의 모델이 서 있는 쪽의 점이다 — 좌우는 `ParseDirection(v, 0)` 또는 x가 ±0.2 넘으면 그 부호, 뒷모델은
+  `ParseDirection(v, 0.25)`가 UP일 때, DOWN이면 앞모델, 옆이면 들고 있던 쪽 그대로, 0.2칸 안이면 안 돎(`FaceSwitcher`, `render/face-turn.js`가 그리는 규칙).
+  2026-12-15부터 시뮬레이션도 그 면의 이력을 든다(전: 쏠 때마다 배치 방향에서 대상 쪽으로 한 번 돈 자세 [추정·엔진]) — 오퍼레이터·소환물은 유닛 `face`를
+  가지고, 렌더가 모델을 돌리는 사건('swing'의 6번째 필드, 'face', 스윙 없이 오는 키트의 'atk', 'deploy')을 `Battle._ev`가 보낼 때마다 `ai.js turnByEvent`가
+  렌더 `face-turn.js faceEvent`와 같은 함수(`shared/faceTurn.js allyTurn` → `turnFace`)로 돌린다(기록하지 않는 전투도). 기절·빙결·수면, 쓰러짐이면 안 돌고,
+  재배치하면 배치 방향으로 바로 선다(그 자리에 내려앉기만 하는 `inPlace`는 아님). 그래서 쏘는 능력의 방향 플래그(`AbstractAnimatedAbility.DealWithFaceDirection`,
+  탄 기록의 `face`)는 그 능력이 시작할 때 이미 사건으로 돌았고(`swingFace`·`castFace`: 1·4 대상 쪽, 2 `_faceToDefault` 배치 방향(옆 배치면 뒷모델을 든 채),
+  3 `_faceToFront` 지금 좌우의 앞모델, 0 안 돎), 탄은 쏘는 순간의 그 면에서 나간다 — 한 공격의 대상이 여럿이어도 모두 같은 면(공식처럼 주 대상 쪽으로만 돎).
+  0(플래그 없음 — 프라마닉스 평타, 에이야퍄들라 S3, 노시스 S3, 파피루스 S2)이면 그 전의 돌림이 남긴 면, 3(쏜즈 S3)이면 그 좌우의 앞모델이다.
+  `shotEnds`는 쏘는 쪽(`s.face`)과 대상(`t.face`, 치료·아군 대상)의 그 면을 읽고, 렌더(`fx/projectiles.js endsOf`)는 뷰의 `face`를 넘겨 같은 값을 낸다.
+  면을 들지 않는 쪽(적 — 걷는 쪽을 보는데 시뮬레이션이 그것을 안 들고, 명중점이 가운데에서 벗어난 적은 넷뿐이라 가운데 쪽(오른쪽); 적 모델로 걷는 아군;
+  빈 자리)은 예전처럼 배치 방향에서 탄 기록의 `face`대로(없음·1·4 대상 쪽, 2·0 안 돎, 3 앞모델). 능력에 방향 필드가 아예 없으면(쏜즈 더 로드스타 S3
+  `PolygonProjectileToTile` 등) 1처럼 — `attack_timing.py`와 같은 약속. [추정·엔진: 렌더는 사건을 화면 시각(`renderT`)으로 받아 한 프레임에 여러 틱의
+  사건이 오면 키트의 연속 'atk' 돌림이 시뮬레이션과 갈릴 수 있고, 돌 때의 상대 위치는 각자의 유닛 자리(렌더는 보간된 자리)].
 - **자료**: 날아가는 shot(`speed` > 0)마다 `from` { F: [du, dv], B?: [du, dv] } — 기본 모델(스킨은 전투를 안 바꿈) 위 총구·특수점의 자리, 모델 뿌리에서 칸 단위
   (du는 앞 모델이 보는 쪽, 왼쪽을 볼 때는 뒤집음; dv는 모델 위로; B는 뒷모델, 없으면 F). `GROUND`는 [0, 0]. 오퍼레이터마다 `hitAt`(hit 점, 같은 꼴).
   스켈레톤 단위 × 0.01(SkeletonDataAsset) × 점 위 변환들의 크기(점 기록의 `sc` [sx, sy], 없으면 표준 0.27 — 기본 모델 FaceSwitcher, rules/render.md 「유닛 모델 크기」의

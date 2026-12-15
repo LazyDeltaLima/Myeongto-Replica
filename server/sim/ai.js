@@ -46,6 +46,7 @@ import { attachShot, lifeTurns } from './projectiles.js';
 import { hearStrike, openBareCast, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
+import { allyTurn, faceOf as deployFace, faceNow, turnFace, dirVector, NEAR_SQ } from '../../shared/faceTurn.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, Swing } from './units.js' */
 /** @import { SkillRuntime } from './skills.js' */
@@ -567,6 +568,30 @@ function faceIdle(b, u) {
   if (!u.faced || u.blocking.length) return;
   u.faced = false;
   b._ev(['face', u.id]);
+}
+
+/**
+ * An operator / summon turns by battle event `e` as the view turns its model (Battle._ev calls this for every 'swing',
+ * 'face', 'atk' and 'deploy', recorded or not): the same call, shared/faceTurn.js allyTurn, on its `face` — so the side
+ * its shots leave (shotEndsOf, shared/shotFlight.js shotEnds) is the side the view draws and times them from
+ * (render/fx/projectiles.js endsOf; docs/rules/sim.md 「투사체의 출발·도착 점」 모델의 앞·뒤와 좌우). A (re)deployment stands it
+ * in its deploy direction outright (render/units.js onDeploy → _resetFace; not a unit that only lands, `inPlace`); a unit
+ * down, dead, stunned, frozen or asleep does not turn (UnitView.turnTo: the snapshot's STUNNED / FROZEN / SLEEP).
+ * @param {Battle} b @param {ReadonlyArray<unknown>} e
+ */
+export function turnByEvent(b, e) {
+  const u = b.unitById(/** @type {number} */ (e[1]));
+  if (!u || !u.face) return;
+  if (u.walks) { u.face = null; return; }   // (an ally on an enemy model: its walk turns it, as an enemy's — the view keeps no facing)
+  if (e[0] === 'deploy') { if (e[2] !== 1) u.face = deployFace(u.dir); return; }
+  const f = (u.face = faceNow(u.face, u.dir));
+  const o = allyTurn(e, u, b.time, (id) => b.unitById(/** @type {number} */ (id)));
+  if (!o || !u.alive || !u.deployed) return;
+  const fl = u.s.flags;
+  if (fl.stun || fl.freeze || fl.sleep) return;
+  if (o[0] === 'D') { const [dx, dy] = dirVector(u.dir); turnFace(f, dx, dy, o[1]); }
+  else if (o[0] === 'V') turnFace(f, o[1], o[2]);
+  else { const dx = o[1].x - u.x, dy = o[1].y - u.y; if (dx * dx + dy * dy > NEAR_SQ) turnFace(f, dx, dy); }
 }
 
 /**
@@ -1160,7 +1185,7 @@ const NO_FLIGHT = Object.freeze({ key: null, move: 'NONE', speed: 0, delay: 0 })
 function shotEndsOf(u, t, shot) {
   if (!shot || !shot.from) return null;
   // (an enemy's model faces where it walks, which the sim does not hold: its middle side, as the view takes it)
-  return shotEnds(shot, u, { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null });
+  return shotEnds(shot, u, { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, face: t.face, hitAt: t.def?.hitAt, mode: t.mode ?? null });
 }
 
 /**
@@ -1331,7 +1356,7 @@ export function throwBoomerang(b, u, prof, t, info) {
     if (sent) return null;
     sent = true;
     if (!home()) { stop(x, y); return null; }
-    const back = shotEnds(null, { x, y }, { x: u.x, y: u.y, dir: u.dir, hitAt: u.def?.hitAt }).to;
+    const back = shotEnds(null, { x, y }, { x: u.x, y: u.y, dir: u.dir, face: u.face, hitAt: u.def?.hitAt }).to;
     // hitDead: flies on to the thrower's last position (hidden, or off the field), caught there when it is still home
     return b.addProjectile({ from: { x: x + (lead?.[0] ?? 0), y: y + (lead?.[1] ?? 0) }, target: u, speed: BOOMERANG_RETURN_SPEED, ends: { from: [0, 0], to: back },
       visual: 'boomerangReturn', source: u, hitDead: true,

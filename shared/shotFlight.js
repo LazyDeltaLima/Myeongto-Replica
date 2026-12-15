@@ -12,51 +12,30 @@
 // Also the follow target of a 捕网's effects (netFollow), which the sim and the view pick alike.
 // Pure: no Node API, no wall clock, no Math.random (the sim imports it).
 
+import { faceOf, faceNow, turnFace, NEAR_SQ } from './faceTurn.js';
+
 /** cos 30°: the board share of a model point's height (the Graphic's X −30°). */
 export const MODEL_PLANE_COS = Math.sqrt(3) / 2;
 
-/** Entity.FaceToTarget: no turn for a target this close (squared distance ≤ 0.04). */
-const NEAR_SQ = 0.04;
-/** CharacterAnimator: the sideways tolerance of the mirror and the side directions' addon (render/face-turn.js). */
-const LR_TOLERANCE = 0.2, LR_ADDON = 0.25;
-const VEC = [[0, 1], [1, 0], [0, -1], [-1, 0]];   // UP, RIGHT, DOWN, LEFT (SharedConsts.Direction)
-
-/** `MapUtil.ParseDirection(v, addon)` as an index into VEC (render/face-turn.js parseDir), −1 for a zero vector. @param {number} dx @param {number} dy @param {number} addon */
-function parse(dx, dy, addon) {
-  const len = Math.sqrt(dx * dx + dy * dy);
-  if (!(len > 1e-9)) return -1;
-  let best = -Infinity, at = 0;
-  for (let i = 0; i < 4; i++) {
-    const s = (VEC[i][0] * dx + VEC[i][1] * dy) / len + (i & 1 ? addon : 0);
-    if (s > best) { best = s; at = i; }
-  }
-  return at;
-}
-
 /**
- * The model side of a unit deployed toward `dir` ('UP' | 'RIGHT' | 'DOWN' | 'LEFT') that turns toward (dx, dy) as it
- * shoots — { lr: ±1 (mirrored when −1), back: the Back model } — by the client's turn (render/face-turn.js turnFace: the
- * mirror by ParseDirection(v, 0) or the sign of x beyond 0.2; the Back model for ParseDirection(v, 0.25) UP, the Front one
- * again for DOWN; within 0.2 tiles no turn). No (dx, dy): its deploy side.
- * [추정·엔진: the sim keeps no history of the model's side — the turn is taken from the deploy side, toward each target
- * of the attack; the view's model may still hold the Back side from an earlier turn]
+ * The model side of a unit deployed toward `dir` ('UP' | 'RIGHT' | 'DOWN' | 'LEFT') that turns toward (dx, dy) from its
+ * deploy facing — { lr: ±1 (mirrored when −1), back: the Back model } — by the client's turn (shared/faceTurn.js turnFace:
+ * the mirror by ParseDirection(v, 0) or the sign of x beyond 0.2; the Back model for ParseDirection(v, 0.25) UP, the Front
+ * one again for DOWN; within 0.2 tiles no turn). No (dx, dy): its deploy side. For a unit that keeps no facing of its own
+ * (shotEnds without `face`).
  * @param {string|null|undefined} dir
  * @param {number} [dx]
  * @param {number} [dy]
  * @returns {{ lr: number, back: boolean }}
  */
 export function shotFacing(dir, dx = 0, dy = 0) {
-  let lr = dir === 'LEFT' ? -1 : 1, back = dir === 'UP';
-  if (!(dx * dx + dy * dy > NEAR_SQ)) return { lr, back };
-  const plain = parse(dx, dy, 0), four = parse(dx, dy, LR_ADDON);
-  if (plain === 3) lr = -1;
-  else if (plain === 1) lr = 1;
-  else if (dx < -LR_TOLERANCE) lr = -1;
-  else if (dx > LR_TOLERANCE) lr = 1;
-  if (four === 0) back = true;
-  else if (four === 2) back = false;
-  return { lr, back };
+  const f = faceOf(dir);
+  if (dx * dx + dy * dy > NEAR_SQ) turnFace(f, dx, dy);
+  return sideOf(f);
 }
+
+/** The model side a facing shows. @param {import('./faceTurn.js').FaceState} f */
+const sideOf = (f) => ({ lr: f.lr < 0 ? -1 : 1, back: f.ud === 'UP' });
 
 /**
  * The board offset [dx, dy] (columns, rows) from a unit's root of its model point `m` ({ F: [du, dv], B?: [du, dv] }:
@@ -89,23 +68,26 @@ export function hitMountOf(hitAt, mode) {
 /**
  * The ends of a shot from shooter `s` at target `t`: { from: [dx, dy] from the shooter's root, to: [dx, dy] from the
  * target's }, each [0, 0] where the data has no point (an extract-less build: unit to unit as before). `shot`: the
- * shooter's shot record (its `from`); `t.hitAt` / `t.mode`: the target's hit points and attack mode. The target stands
- * on its own deploy side (a summon's / an enemy's `dir`; only four enemies' hit points are off their middle). The shooter's
- * side is where the firing ability turns it (`face`, the ability's flag — tools/build-data.mjs opShot / tokenSkillShots;
- * the client's `AbstractAnimatedAbility.DealWithFaceDirection`): absent / 1 / 4 toward its target; 2 (`_faceToDefault`:
- * 新约能天使 S2, 铁钳号·原型机's skill) its deploy direction; 3 (`_faceToFront`: 棘刺 S3) its front — the side it faces now,
- * the Front model; 0 (no flag: 初雪's attack, 艾雅法拉 S3) no turn — the side it faces now.
- * [추정·엔진: the sim keeps no history of the model's side — "the side it faces now" is taken as its deploy side]
+ * shooter's shot record (its `from`); `t.hitAt` / `t.mode`: the target's hit points and attack mode.
+ * A unit that keeps its facing (`face`: an operator's or a summon's FaceState — the sim's Unit `face`, the view's) shows the
+ * side its turns left it on: the battle's events turn it as each ability starts (`AbstractAnimatedAbility.OnCastStart` →
+ * `DealWithFaceDirection`, by the ability's flag: 1 / 4 to its target, 2 `_faceToDefault` its deploy direction, 3
+ * `_faceToFront` its front, 0 none — server/sim/ai.js swingFace / castFace) and back to its deploy direction with no target
+ * left, the sim (ai.js turnByEvent) and the view (render/face-turn.js faceEvent) alike (shared/faceTurn.js allyTurn), so
+ * a shot leaves the model as it stands at the strike, every target of the attack alike. A shooter without one (an enemy:
+ * its model faces where it walks, which the sim does not hold; a bare place) turns by the shot record's `face` from its
+ * deploy side — absent / 1 / 4 toward the target, 2 / 0 none, 3 the Front model; a target without one stands on its deploy
+ * side (an enemy on its middle side: only four enemies' hit points are off their middle).
  * @param {{from?: unknown, face?: number}|null|undefined} shot its `from`: a ModelPoint
- * @param {{x: number, y: number, dir?: string}} s
- * @param {{x: number, y: number, dir?: string|null, hitAt?: unknown, mode?: string|null}} t
+ * @param {{x: number, y: number, dir?: string|null, face?: import('./faceTurn.js').FaceState|null}} s
+ * @param {{x: number, y: number, dir?: string|null, face?: import('./faceTurn.js').FaceState|null, hitAt?: unknown, mode?: string|null}} t
  * @returns {{ from: number[], to: number[] }}
  */
 export function shotEnds(shot, s, t) {
   const f = shot?.face;
-  const face = f === 2 || f === 0 ? shotFacing(s.dir) : f === 3 ? { lr: shotFacing(s.dir).lr, back: false } : shotFacing(s.dir, t.x - s.x, t.y - s.y);
+  const face = s.face ? sideOf(faceNow(s.face, s.dir)) : f === 2 || f === 0 ? shotFacing(s.dir) : f === 3 ? { lr: shotFacing(s.dir).lr, back: false } : shotFacing(s.dir, t.x - s.x, t.y - s.y);
   const from = boardOffset(/** @type {ModelPoint | null | undefined} */ (shot?.from), face) || [0, 0];
-  const to = boardOffset(hitMountOf(t.hitAt, t.mode), shotFacing(t.dir)) || [0, 0];
+  const to = boardOffset(hitMountOf(t.hitAt, t.mode), t.face ? sideOf(faceNow(t.face, t.dir)) : shotFacing(t.dir)) || [0, 0];
   return { from, to };
 }
 
