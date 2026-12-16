@@ -2515,14 +2515,17 @@ test(`${nm('enemy_10127_rkmbst_2')}: M0 shield — physical / arts damage taken 
   }
 });
 
-test(`${nm('enemy_10156_mncrer')}: death heals nearby enemies (ATK×${tb('enemy_10156_mncrer', 'Boom.heal_scale')})`, () => {
+test(`${nm('enemy_10156_mncrer')}: its death heals nobody (the healing projectile starts at a muzzle the prefab lacks)`, () => {
+  // docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄: a projectile whose start point is null is never born and never ticks
   const h = arena();
   h.step();
   const e = put(h, 'enemy_10156_mncrer', [10, 7]);
   const o = put(h, 'enemy_1007_slime', [10, 6.5]);
   h.b.dealDamage(null, o, { amount: 500, type: 'true' });
+  const hp = o.hp;
   killed(h, e, null);
-  assert.equal(o.hp, o.s.maxHp);
+  h.run(1.5); // past the projectile's 0.7 s life (LIMITED)
+  assert.equal(o.hp, hp, 'no heal on its death (null start point → the projectile is never born)');
 });
 
 test(`${nm('enemy_10162_mnctpt')}: three hits per attack with a small splash`, () => {

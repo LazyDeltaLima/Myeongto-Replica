@@ -735,6 +735,8 @@ export const STATS_ONLY = Object.freeze({
   // summons (bonds/walker.js) and 宝藏探机's chest (bands/battle.js)
   enemy_9025_aclts: '“一个小节” is a bond summon (bonds/walker.js)', enemy_9026_acltm: '“一个乐部” is a bond summon (bonds/walker.js)',
   enemy_9038_achest: '“模拟宝藏” is a 指令 device of our side (bands/battle.js)',
+  // its death heal fires from a muzzle its prefab lacks: a projectile with a null start point is never born (special.js)
+  enemy_10156_mncrer: 'death heal never fires (null start point, docs/rules/sim.md 「투사체의 출발·도착 점」)',
 });
 
 // 圣杯 damage sharing (PRTS 愧悔魂灵圣杯: "令半径1.7范围内未受其他…圣杯影响的行动方式为地面的敌方单位受到的伤害降低至5%

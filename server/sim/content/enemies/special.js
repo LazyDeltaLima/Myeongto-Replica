@@ -1014,12 +1014,11 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     const keep = 1 - (T(ab, 'M0Shield.damage_resistance') ?? 0);
     b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: { physTakenMul: keep, artsTakenMul: keep, aspd: T(ab, 'M0Shield.attack_speed') ?? 0 } });
   } }],
-  enemy_10156_mncrer: (ab) => [{ sil: true, death(c, b, e) {         // 新手祭司学徒 · death: heals nearby enemies
-    if (c.reason !== 'killed') return;
-    const r = T(ab, 'Boom.projectile_range') ?? 1, amt = e.s.atk * (T(ab, 'Boom.heal_scale') ?? 0);
-    b.fx('explode', { x: e.x, y: e.y, r, kind: 'heal' });
-    for (const o of b.enemiesInRadius(e.x, e.y, r)) if (o !== e) b.heal(e, o, amt);
-  } }],
+  // 新手祭司学徒 (enemy_10156_mncrer) has no kit: its talent buff enemy_mncrer_heal fires the healing projectile
+  // projectile_enemy_mncrer_heal from the owner's MUZZLE when it is killed, but the prefab has no muzzle, so the
+  // projectile starts at null; Projectile.Init then skips BObject.Init and _InitInline, the projectile is never born and
+  // ObjectManager never ticks it, so it never stops and heals nobody (checked against the official client; until
+  // 2026-12-16 the kit healed the enemies within Boom.projectile_range on its death)
   enemy_10162_mnctpt: (ab) => [{                                     // 自制投石机 · 3 physical stones 0.3 s apart, 1.5 splash; 索敌不受阻挡影响
     // PRTS 天赋 「索敌不受阻挡影响，且不会因丢失目标而结束攻击」: its target selection ignores its block — a 隐匿 blocker (an
     // operator on the 排气格栅) is no target, so with nobody else in range it does not attack (the official game, community

@@ -13629,6 +13629,8 @@
    "enemy_1299_ymkilr spawn:cast enemy_ymkilr_attack_start_01 → self"
   ],
   "roster-026": [
+   "- spawn blemsh_skill_01_hit → enemy",
+   "- spawn blemsh_skill_01_hit_02 → enemy",
    "- spawn common_enemy_hit_01 → ally",
    "- spawn dekght_2_attack_01_hit → ally",
    "- spawn enemy_mncrer_attack_hit → ally",
@@ -13638,6 +13640,7 @@
    "- spawn kjera_token_hit_01 → enemy",
    "- spawn malist_drone_trail",
    "- spawn malist_hit_extra → enemy",
+   "- spawn shotst_skill_01_hit → enemy",
    "- spawn snhunt_skill_01_hit → enemy",
    "- spawn snhunt_talent_01_hit → enemy",
    "- spawn vigil_token_attack_hit_1 → enemy",
@@ -13689,6 +13692,7 @@
    "char_4054_malist attackHit malist_attack_hit → foe",
    "char_4054_malist attackStart malist_attack_buff_weapon",
    "char_4054_malist attackStart malist_attack_start",
+   "char_4054_malist skillBuff common_ignite_attack",
    "char_4054_malist spawn:born common_char_birth_01 → self",
    "char_4054_malist spawn:drone malist_drone → self",
    "char_4079_haini attackHit haini_attack_01_hit_01 → foe",
