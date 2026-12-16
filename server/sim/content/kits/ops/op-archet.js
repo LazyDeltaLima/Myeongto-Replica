@@ -2,7 +2,6 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { canTargetEnemy } from '../../../targeting.js';
-import { bodyDist } from '../../../body.js';
 import { hypot } from '../../../detmath.js';
 import {
   num, defOf, talentBb, moduleTalentBb, altSkills, instantKindOf, groundAspd, alive, fx, enemiesOn, isLeader, giveSp,
@@ -19,18 +18,20 @@ function profileMul(battle, unit, target) {
   return typeof m === 'number' && Number.isFinite(m) ? m : 1;
 }
 /**
- * Targetable enemies within `r` tiles of (x, y), nearest first (spawn order breaks ties), excluding `skip`. Nearest by the
- * edge of their body, or with `byPos` by their own spot (a NearestRangeSelector's order, checked against the official
- * client: the squared distance of each one's map position to the point).
- * @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {number} r @param {Set<Unit> | null} [skip] @param {boolean} [byPos]
+ * Targetable enemies around (x, y) as her arrows' NearestRangeSelector over a PhysicsRange circle of `r` tiles finds them,
+ * nearest first, excluding `skip` (checked against the official client — docs/rules/sim.md 「투사체의 출발·도착 점」 키트가
+ * 직접 쏘는 투사체): in the circle by a 2D physics overlap with their collider (foesInColliderRadius), ordered by the squared
+ * distance of each one's map position to the point (spawn order breaks ties).
+ * @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {number} r @param {Set<Unit> | null} [skip]
  */
-function enemiesAround(battle, unit, x, y, r, skip = null, byPos = false) {
-  const out = battle.foesInRadius(x, y, r).filter((/** @type {Unit} */ e) => !(skip && skip.has(e)) && canTargetEnemy(unit, e, { canHitFly: true }));
-  const d = (/** @type {Unit} */ e) => (byPos ? hypot(e.x - x, e.y - y) : bodyDist(e, x, y));
+function enemiesAround(battle, unit, x, y, r, skip = null) {
+  const out = battle.foesInColliderRadius(x, y, r).filter((/** @type {Unit} */ e) => !(skip && skip.has(e)) && canTargetEnemy(unit, e, { canHitFly: true }));
+  const d = (/** @type {Unit} */ e) => hypot(e.x - x, e.y - y);
   return out.sort((a, b) => d(a) - d(b) || (a.spawnSeq ?? a.id) - (b.spawnSeq ?? b.id));
 }
-/** 周围 (around a target) for 空弦's scatter / bounce arrows: S2's bounce reaches that far (projectile_chr_archet_s2's
- *  selector circle, r 1.5 with `_ignoreRangeScale` — official client); S1's scatter [ASSUMED·미조사: its own range not read]. */
+/** 周围 (around a target) for 空弦's scatter / bounce arrows: the selector circle of projectile_chr_archet_s1 (S1's
+ *  ScatteredProjectileHitBehaviour) and of projectile_chr_archet_s2 (S2's BounceHitBehaviour), r 1.5 with `_ignoreRangeScale`
+ *  in both — official client. */
 const AROUND_R = 1.5;
 /** 空弦 S2: the hits on one enemy after the first come this far apart (projectile_chr_archet_s2's BounceHitBehaviour
  *  `_perDamageInterval` with `_bounceTimesAsDamageTimes`, no blackboard key in skchr_archet_2 — official client). */
@@ -73,9 +74,16 @@ export default {
               attack: {
                 atkScale: num(s.bb.atk_scale, 1),
                 onHit({ battle, unit, target, x, y }) {
-                  const cx = target ? target.x : x, cy = target ? target.y : y;
-                  if (!Number.isFinite(cx) || !Number.isFinite(cy) || !(more > 0)) return;
-                  const others = enemiesAround(battle, unit, cx, cy, AROUND_R, new Set([target])).slice(0, more);
+                  // official (projectile_chr_archet_s1's ScatteredProjectileHitBehaviour on its reach — docs/rules/sim.md 「투사체의
+                  // 출발·도착 점」 키트가 직접 쏘는 투사체): its selector takes the `max_target` nearest around the arrow's own spot as it
+                  // reached (the target's hit point; its spot when the target is gone), and it scatters to those that are not its
+                  // target, at most `max_target` − 1. Each scattered arrow (projectile_chr_archet_s1_2) flies from there to its hit
+                  // point at its own `_speed` and lands its atk_scale_2 hit there; here they land at the reach (its record is not extracted)
+                  if (!(more > 0)) return;
+                  const at = target ? shotPath(unit, unit.def?.shot?.skills?.[0], target).ends.to : [0, 0];
+                  const cx = (target ? target.x : x) + at[0], cy = (target ? target.y : y) + at[1];
+                  if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
+                  const others = enemiesAround(battle, unit, cx, cy, AROUND_R).slice(0, more + 1).filter((/** @type {Unit} */ e) => e !== target).slice(0, more);
                   for (const e of others) physHit(battle, unit, e, sc2, 'archetScatter');
                   if (others.length) fx(battle, 'volley', unit, { targets: others.map((/** @type {Unit} */ e) => e.id), skill: 'archet_1' });
                 },
@@ -111,7 +119,7 @@ export default {
                         for (let i = 1; i < n; i++) battle.after(i * PURSUIT_HIT_IV, () => { if (t.alive) physHit(battle, unit, t, sc, 'archetPursuit'); });
                       }
                       if (n <= 1) return;
-                      const next = enemiesAround(battle, unit, x, y, AROUND_R, seen, true)[0];
+                      const next = enemiesAround(battle, unit, x, y, AROUND_R, seen)[0];
                       if (!next) return;
                       // from the hit point it reached (that enemy's, as the shot at it aimed) to the next one's
                       const ends = { from: shotPath(unit, shot, target).ends.to, to: shotPath(unit, shot, next).ends.to };

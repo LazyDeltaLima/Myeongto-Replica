@@ -2674,7 +2674,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `BounceHitBehaviour.Init`·`DoSelectTargetToHit`·`DealHitTarget`·`_DoEndBounce`·`_StopProjectile`, `BouncedAdvancedMovement.ChangeTraceTarget`·`OnInit`,
   `SelectorHitBehaviour.DealHitTarget`, `NearestRangeSelector`의 정렬): 닿으면 그 적을 곧바로 한 번 치고 남은 횟수(`times` − 1, 튕길 때마다 하나 적게)를
   `_perDamageInterval` 0.15초 간격으로 예약한다(`_bounceTimesAsDamageTimes` — 스킬 블랙보드에 그 키 없음). 같은 차례에 그 적의 자리(`mapPosition`)에서 반경 1.5
-  (선택기 원, `_ignoreRangeScale`) 안의 안 맞은 적 중 자리끼리 가장 가까운 적으로 방향을 바꾸고(`ChangeTraceTarget` — 예약된 타격을 기다리지 않음), 지금 자리(닿은
+  (선택기 `PhysicsRange` 원, `_ignoreRangeScale` — 적의 충돌체가 원과 겹치면 안, 2026-12-16부터; 전: 적 자리가 원 안) 안의 안 맞은 적 중 자리끼리 가장 가까운 적으로 방향을 바꾸고(`ChangeTraceTarget` — 예약된 타격을 기다리지 않음), 지금 자리(닿은
   명중점)에서 다음 적의 명중점으로 `_speedAfterFirstReach` 6칸/초로 난다. 튕김이 끝나도 투사체는 `times − 1` × 0.15초 남아 예약된 타격이 모두 들어간다.
   시뮬: 추출 `enemy_projectiles.py movement`가 `_speedAfterFirstReach`를 투사체 기록의 `bounce`로 싣고(`data/chess.json` `shot.skills[1].bounce`) 키트(`op-archet.js`)가
   그것을 읽으며(없으면 멈춤), 'volley' 튕김 사건이 그 `speed`를 실어 렌더(`fxgame.js skillShotFx`)가 같은 속도로 그린다. 같은 기록을 읽는 튕김(2026-12-16; 전: 같은 값을 키트마다
@@ -2683,7 +2683,17 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `bosses.js kitMachine`) — 모두 기록에 없으면 멈춘다(재발 방지: 원인 제거 — 추출 `movement`의 `bounce`를 읽음). 만트라 S3 넘친 마비의 `projectile_chr_mantra_s3_2`(4)만 손 값:
   버프 템플릿 `mantra_s_3[enemy_trigger]`의 `EmitProjectile` 노드가 쏘는 탄이라 추출(`op_projectiles.py buff_emits`는 `EmitProjectileUseAbilitySelector`만 읽음)에 행이 없다.
   전: 시뮬은 맞은 적 발밑에서 다음 적 발밑으로
-  손 값 16칸/초, 렌더는 손 값 6칸/초, 다섯 타격이 한꺼번에, 다음 적은 몸 가장자리까지의 거리로 골랐다. S1의 흩뿌림 반경 1.5는 아직 읽지 않음([ASSUMED·미조사], 코드 주석).
+  손 값 16칸/초, 렌더는 손 값 6칸/초, 다섯 타격이 한꺼번에, 다음 적은 몸 가장자리까지의 거리로 골랐다.
+  아르케토 S1 箭矢·散逸의 흩뿌림(2026-12-16, 공식 클라에서 확인 — 스킬 프리팹 `skchr_archet_1`(`ReplacementSkill` + `RangedAttack` `_projectileKey`
+  `projectile_chr_archet_s1`; `_extraProjectileKeys`의 `_s1_2`는 미리 불러오기뿐)과 투사체의 `ScatteredProjectileHitBehaviour.Init`·`DoSelectTargetToHit`·
+  `EmitScatteredProjectile`, `SelectorHitBehaviour.OnProjectileReached`·`_FindTargets_DISPOSE`, `NearestRangeSelector.SetData`): 화살이 닿으면(`_onlyCheckHitWhenReachTarget`)
+  그 투사체의 지금 자리(대상의 명중점)에서 선택기(`PhysicsRange` 원 r 1.5, `_ignoreRangeScale`; `NearestRangeSelector` — `_limitTargetNum`이라 최대 수는
+  블랙보드 `max_target` 4)가 가까운 적(자리끼리 거리) 4까지를 고르고, 그중 추적 대상이 아닌 적에게 `max_target` − 1까지 `projectile_chr_archet_s1_2`를
+  쏜다(피해 배율 `atk_scale_2`로 바꾼 피해 노드). 주 대상의 피해는 화살 자신(`_alwaysHitTraceTargetInTheEnd`)이 준다. 시뮬(`op-archet.js`): 원은 충돌체 겹침
+  (`foesInColliderRadius`), 중심은 S1 투사체 기록(`shot.skills[0]`)의 명중점, 가까운 넷에서 주 대상을 뺀 셋까지. 전: 주 대상 발밑에서 읽지 않은 반경 1.5
+  안을 몸 가장자리까지의 거리로, 주 대상을 먼저 빼고 셋. 흩뿌린 화살이 날아가는 것(`_s1_2` `_speed` 6, 닿을 때 피해)은 아직 아님 — 닿는 차례에 곧바로 친다
+  (그 투사체 기록을 추출이 안 읽음).
+  재발 방지: `test/content/kits_alt_t3.test.js` 「3_21 空弦 S1 scatter」(가까운 셋·충돌체 겹침 — 옛 원 검사로 되돌려 실패를 봄).
   재발 방지: `test/content/kits_alt_t3.test.js` 「3_21 空弦 S2」(타격 간격·튕김 비행 시간·사건의 속도). 토스카 S2(`projectile_chr_tocka_s2`, 2026-12-15; 전: 손 값 10칸/초로 유닛에서 유닛으로)는 능력 필드
   `_projectileKey`가 아니라 스킬 프리팹 `skchr_tocka_2` 뿌리 능력(`Skill_2`, `_waitForAttackEvent` 1)의 `_actions` 속 `EmitProjectile` 노드(`_mountPoint` MUZZLE,
   `_sourceType` SOURCE)가 쏜다(공식 클라에서 확인) — `op_projectiles.py emitted`가 그 노드도 그 능력의 샷으로 읽어 `shot.skills[1]`(Skill_2 0.8초의 총구)이 되고,

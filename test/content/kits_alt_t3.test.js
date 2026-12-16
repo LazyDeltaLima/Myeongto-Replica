@@ -1221,6 +1221,36 @@ test('3_21 空弦 S1 箭矢·散逸: next attack ×atk_scale + up to 3 other ene
   }
 });
 
+test('3_21 空弦 S1 scatter: the max_target nearest around the reach by position, in the 1.5 circle by collider overlap', () => {
+  // official (docs/rules/sim.md 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체): projectile_chr_archet_s1's ScatteredProjectileHitBehaviour
+  // — its NearestRangeSelector (max_target from the blackboard) over a PhysicsRange circle r 1.5 around the arrow's spot as it reached
+  const id = 'chess_char_3_21_a';
+  const b = SB(id, 'skchr_archet_1');
+  assert.equal(b.max_target, 4);
+  // her range is rows 9–11, cols 3–6 from (10, 3): the main enemy at col 6, the others placed beyond it (col ≥ 6.5) out of her reach
+  const run = (spots) => {
+    const keys = spots.map((_, i) => `enemy_o${i}`);
+    const h = makeBattle({ defs: { enemies: Object.fromEntries(['enemy_m', ...keys].map((k) => [k, dummy(k)])), chess: noGarrison(id) }, timeLimit: 60, hooks: ['damaged', 'attack'], captureNoisy: true,
+      units: [U(id, 'skchr_archet_1', 10, 3)], enemies: [{ key: 'enemy_m', pos: [10, 6] }, ...keys.map((key) => ({ key, pos: [1, 1] }))] });
+    const u = h.unit(id);
+    h.step();
+    const m = h.enemy('enemy_m');
+    keys.forEach((k, i) => { const e = h.enemy(k); e.x = m.x + spots[i][0]; e.y = m.y + spots[i][1]; });
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    h.run(1);
+    const main = atkHits(h, u, true);
+    assert.equal(main.length, 1);
+    assert.equal(main[0].target, m);
+    const hit = new Set(tagged(h, 'archetScatter', u).map((c) => c.target.defId));
+    done(h);
+    return keys.filter((k) => hit.has(k)).map((k) => keys.indexOf(k));
+  };
+  // nearest three of the four in the circle: not the one at 1.55
+  assert.deepEqual(run([[1, 0], [1, 1], [1, -1], [1.55, 0]]), [0, 1, 2]);
+  // 1.55 from the reach is in the circle by its 0.1 collider (1.5 + 0.1), 1.65 is not
+  assert.deepEqual(run([[1, 0], [1.55, 0], [1.65, 0]]), [0, 1]);
+});
+
 test('3_21 空弦 S2 箭矢·追猎 (charges): times hits on the target, then bounces with one hit fewer each time', () => {
   for (const id of BOTH('chess_char_3_21_a')) {
     const b = SB(id, 'skchr_archet_2');
