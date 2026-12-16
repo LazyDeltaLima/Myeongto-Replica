@@ -96,6 +96,12 @@ export class Unit {
     // an enemy its walk does not turn (the client's `Enemy.disableSwitchFaceByMove`: 圆仔, content/enemies/leaders.js): the side
     // its model faces, −1 left / 1 right — sent as it changes (event 'face') and in UnitInfo; null = its walk turns it
     this.faceLr = /** @type {number | null} */ (null);
+    // an enemy's body way ('UP' | 'side' | 'DOWN') and its model's left / right (±1) as its walk (walk.js walkFace), its casts
+    // and swings (ai.js enemyTurnToward) and pushes last turned them — the view's moveWay / visFacing by the same rules
+    // (shared/faceTurn.js): the clip a fixed-direction shot leaves (content/enemies/helpers.js fixedShotFrom), the side a
+    // talent's blast stands (archetypes.js talentShotSpot). Its first side is the view's (render/units.js: left)
+    this.bodyWay = 'side';
+    this.bodyLr = -1;
     // the pulls on an enemy's body and its speed, tiles/s (battle/displacement.js pull)
     this.pulled = /** @type {PulledBody | null} */ (null);
     this.slid = 0;       // tiles it has been pushed and pulled so far (battle/displacement.js _slideBody)

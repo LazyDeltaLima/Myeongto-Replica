@@ -40,13 +40,13 @@ import { ATTACK_PAUSE, PALSY_STOP, MIN_ANIM_SCALE, ALLY_COLLIDER_RADIUS, MOVE_SC
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf } from './targeting.js';
 import { reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
-import { legField, legX, legY, tileKey, steerStep, walkCursor, inWallTile, REACH_SQ } from './walk.js';
+import { legField, legX, legY, tileKey, steerStep, walkCursor, walkFace, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
 import { attachShot, lifeTurns } from './projectiles.js';
 import { hearStrike, openBareCast, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
-import { allyTurn, faceOf as deployFace, faceNow, turnFace, dirVector, NEAR_SQ } from '../../shared/faceTurn.js';
+import { allyTurn, strikeTurn, faceOf as deployFace, faceNow, turnFace, dirVector, faceWay, enemyLr, NEAR_SQ } from '../../shared/faceTurn.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, Swing } from './units.js' */
 /** @import { SkillRuntime } from './skills.js' */
@@ -581,6 +581,7 @@ function faceIdle(b, u) {
  */
 export function turnByEvent(b, e) {
   const u = b.unitById(/** @type {number} */ (e[1]));
+  if (u && !u.face && u.side === 'enemy') { enemyTurnByEvent(b, u, e); return; }
   if (!u || !u.face) return;
   if (u.walks) { u.face = null; return; }   // (an ally on an enemy model: its walk turns it, as an enemy's — the view keeps no facing)
   if (e[0] === 'deploy') { if (e[2] !== 1) u.face = deployFace(u.dir); return; }
@@ -592,6 +593,48 @@ export function turnByEvent(b, e) {
   if (o[0] === 'D') { const [dx, dy] = dirVector(u.dir); turnFace(f, dx, dy, o[1]); }
   else if (o[0] === 'V') turnFace(f, o[1], o[2]);
   else { const dx = o[1].x - u.x, dy = o[1].y - u.y; if (dx * dx + dy * dy > NEAR_SQ) turnFace(f, dx, dy); }
+}
+
+/**
+ * An enemy turns by battle event `e` as the view turns its model (render/face-turn.js faceEvent, the enemy's branch): its
+ * swing ['swing', unit, windup, kind, 0, aim, combat, turn] to `aim`, its main target, unless `turn` is set ('F': to its
+ * front, enemyFaceFront; 'N' / 'D': nowhere new); a kit's swing with no target named leaves the turn to its strike, and an
+ * 'atk' turns it to its target at the strike when no swing did (shared/faceTurn.js strikeTurn); ['face', unit, ±1] an enemy
+ * its walk does not turn faces that side. Its casts turn it by content/enemies.js enemyCastTurn.
+ * @param {Battle} b @param {Unit} u @param {ReadonlyArray<unknown>} e
+ */
+function enemyTurnByEvent(b, u, e) {
+  const k = e[0];
+  if (k === 'face') { if (e[2] === -1 || e[2] === 1) u.bodyLr = e[2]; return; }
+  if (k !== 'swing' && k !== 'atk') return;
+  if (k === 'swing') u._swingTurn = e.length > 5 || e[7] != null;
+  const get = (/** @type {unknown} */ id) => b.unitById(/** @type {number} */ (id));
+  const t = k === 'swing' ? (e[7] == null && e[5] != null ? get(e[5]) : null) : strikeTurn(u, e, b.time, get);
+  if (t) enemyTurnToward(u, t.x, t.y);
+  else if (k === 'swing' && e[7] === 'F') enemyFaceFront(u);
+}
+
+/**
+ * Enemy `e`'s ability turns it toward point (x, y) as its cast starts (`_faceToTarget`: `Entity.FaceToTarget`, nothing
+ * within 0.2 tiles): its body the FOUR_WAYS way (`Enemy.SetBodyDirectionWithPolicy`, DEFAULT_FOUR_WAYS) and its model's
+ * left / right (`UnitAnimator.CalculateDirection`) — shared/faceTurn.js faceWay / enemyLr, the view's
+ * render/units.js enemyTurnToward. docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄.
+ * @param {Unit} e @param {number} x @param {number} y
+ */
+export function enemyTurnToward(e, x, y) {
+  const dx = x - e.x, dy = y - e.y;
+  if (!(Number.isFinite(dx) && Number.isFinite(dy) && dx * dx + dy * dy > NEAR_SQ)) return;
+  e.bodyWay = faceWay(dx, dy);
+  e.bodyLr = enemyLr(dx, dy, e.bodyLr);
+}
+
+/**
+ * Enemy `e`'s ability turns it to its front (`_faceToFront`: `Entity.FaceToFront` = FaceTo(FOUR_WAYS[faceLOrR] × 0.5 +
+ * DOWN)): its model keeps its left / right and its body turns DOWN (the view's render/units.js enemyFaceFront).
+ * @param {Unit} e
+ */
+export function enemyFaceFront(e) {
+  e.bodyWay = 'DOWN';
 }
 
 /**
@@ -1914,7 +1957,7 @@ function walkRoute(b, e, R, leg, speed, dt) {
   const step = speed * dt;
   const lx = legX(leg), ly = legY(leg);
   const tx = lx - e.x, ty = ly - e.y;
-  if (tx * tx + ty * ty <= step * step) { e.x = lx; e.y = ly; return; }
+  if (tx * tx + ty * ty <= step * step) { if (dt > 0) walkFace(e, tx / dt, ty / dt); e.x = lx; e.y = ly; return; }
   const p = /** @type {Array<{ x: number, y: number }>} */ (R.pts)[0];   // (planned above)
   if (inWallTile(b, e)) steerStep(b, e, e.x, e.y, speed, dt);   // no direction from a wall tile (walk.js inWallTile)
   else steerStep(b, e, p.x, p.y, speed, dt);

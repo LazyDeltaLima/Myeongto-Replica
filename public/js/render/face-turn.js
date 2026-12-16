@@ -20,10 +20,11 @@
 // (`StartSwitch(immediately)`); a turn begun during another completes that one first (`_KillLastTween` → Kill(true)). Map axes as the sim's: x = column, y = row, UP = +y (row 0 is the
 // bottom). Pure logic (no PIXI); render/units.js UnitView holds the state.
 
-import { parseDir, faceOf, turnFace, dirVector, allyTurn, strikeTurn, LR_TOLERANCE, LR_ADDON, NEAR_SQ } from '../../../shared/faceTurn.js';
+import { parseDir, faceOf, turnFace, dirVector, allyTurn, strikeTurn, enemyLr, LR_TOLERANCE, LR_ADDON, NEAR_SQ, SPINE_LR_TOLERANCE } from '../../../shared/faceTurn.js';
 
-// the turn itself is shared with the sim, which turns by the same events (shared/faceTurn.js: the side a shot leaves)
-export { parseDir, faceOf, turnFace, dirVector, LR_TOLERANCE, LR_ADDON, NEAR_SQ };
+// the turn itself is shared with the sim, which turns by the same events (shared/faceTurn.js: the side a shot leaves; an
+// enemy's mirror, enemyLr — the sim's ai.js enemyTurnToward)
+export { parseDir, faceOf, turnFace, dirVector, enemyLr, LR_TOLERANCE, LR_ADDON, NEAR_SQ, SPINE_LR_TOLERANCE };
 /** @typedef {import('../../../shared/faceTurn.js').FaceState} FaceState */
 
 /** FaceSwitcher `_switchTime` (the class default and every operator model's value, EN client chararts). */
@@ -42,25 +43,6 @@ export function turnWidth(t, dur = SWITCH_TIME) {
   const k = Math.max(0, Math.min(1, t < h ? t / h : 1 - (t - h) / h));
   const y = k * Math.SQRT1_2, w = 1 - k + y;
   return (w * w - y * y) / (w * w + y * y);
-}
-
-/** UnitAnimator.CalculateDirection: an enemy model's mirror follows a face vector's x beyond this (map tiles). */
-export const SPINE_LR_TOLERANCE = 0.05;
-
-/**
- * The mirror (±1) of an enemy's model after its face turns to the vector (dx, dy) — `Entity.FaceTo(target − own position)`
- * → `Enemy.OnFaceChanged` → its Spine animator's `OnFaceChanged` (SingleSpineAnimator / MultiSpineAnimator) →
- * `UnitAnimator.CalculateDirection`: `ParseDirection(v, 0)` when that is LEFT / RIGHT, else the sign of v.x beyond
- * SPINE_LR_TOLERANCE, else (UP / DOWN) no change — `lr`. Unlike an operator's CharacterAnimator (turnFace) it has no
- * Back / Front half.
- * @param {number} dx @param {number} dy @param {number} lr
- */
-export function enemyLr(dx, dy, lr) {
-  const plain = parseDir(dx, dy, 0);
-  if (plain === 'LEFT') return -1;
-  if (plain === 'RIGHT') return 1;
-  if (!plain) return lr;
-  return dx < -SPINE_LR_TOLERANCE ? -1 : dx > SPINE_LR_TOLERANCE ? 1 : lr;
 }
 
 /**

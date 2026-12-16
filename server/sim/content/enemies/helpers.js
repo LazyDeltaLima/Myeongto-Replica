@@ -616,23 +616,33 @@ export function lineShot(b, unit, aim, shot, onHit, opts = {}) {
 }
 
 /**
- * Where fixed-direction skill shot `i` of `e` aimed at `aim` leaves (lineShot's `opts.at`; docs/rules/sim.md 「투사체의 출발·도착
- * 점」 적이 쏘는 탄): its shot record's `fromWays` (tools/build-data.mjs, mount-poses.mjs fixedShotPoses) — the clip the cast
- * plays by the FOUR_WAYS axis nearest to the aimed spot (AbstractAnimatedAbility.GetAnimKey `_upAnimKey` / `_downAnimKey` /
- * `_animKey`, a channel's `_up` / `_down` / `_default` set; UP, RIGHT, DOWN, LEFT — a tie takes the first) and spell `i`'s point
- * in it (MultiRangedAttack `_mountPointGroup`), the model facing the spot's side [추정: straight above / below it faces right].
+ * Where fixed-direction skill shot `i` of `e` leaves (lineShot's `opts.at`; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는
+ * 탄): its shot record's `fromWays` (tools/build-data.mjs, mount-poses.mjs fixedShotPoses) — the clip the cast plays by the
+ * way its body faces (AbstractAnimatedAbility.GetAnimKey `_downAnimKey` / `_upAnimKey` / `_animKey`, a channel's `_down` /
+ * `_up` / `_default` set: `e.bodyWay`, which its cast's `_faceToTarget` turned toward the target as it started unless that
+ * stood within 0.2 tiles — content/enemies.js enemyCastTurn) and spell `i`'s point in it (MultiRangedAttack
+ * `_mountPointGroup`), on the side its model faces (`e.bodyLr`; `faceLr` for an enemy its walk does not turn). Until
+ * 2026-12-16 the way and side were read from the aimed spot (a target straight above / below: the right side).
  * Undefined without the record (a build without the extracted tables): it leaves from its spot.
- * @param {Unit} e @param {{ x: number, y: number }} aim @param {EnemyShot | null | undefined} proj @param {number} [i]
+ * @param {Unit} e @param {EnemyShot | null | undefined} proj @param {number} [i]
  * @returns {{ x: number, y: number } | undefined}
  */
-export function fixedShotFrom(e, aim, proj, i = 0) {
+export function fixedShotFrom(e, proj, i = 0) {
   const ways = /** @type {Record<string, unknown[]> | undefined} */ (proj?.fromWays);
-  const dx = aim.x - e.x, dy = aim.y - e.y;
-  const turns = [dy, dx, -dy, -dx];
-  const list = ways?.[['UP', 'side', 'DOWN', 'side'][turns.indexOf(Math.max(...turns))]];
+  const list = ways?.[e.bodyWay];
   const m = Array.isArray(list) && list.length ? list[Math.min(i, list.length - 1)] : null;
-  const off = m ? boardOffset(/** @type {import('../../../../shared/shotFlight.js').ModelPoint} */ (m), { lr: dx < 0 ? -1 : 1, back: false }) : null;
+  const off = m ? boardOffset(/** @type {import('../../../../shared/shotFlight.js').ModelPoint} */ (m), { lr: modelLr(e), back: false }) : null;
   return off ? { x: e.x + off[0], y: e.y + off[1] } : undefined;
+}
+
+/**
+ * The side (±1) enemy `e`'s model faces now: `faceLr` for an enemy its walk does not turn (圆仔), else the side its walk,
+ * casts, swings and pushes left it (`bodyLr`, shared/faceTurn.js — the view's visFacing by the same rules).
+ * @param {Unit} e
+ */
+export function modelLr(e) {
+  const lr = e.faceLr ?? e.bodyLr;
+  return lr < 0 ? -1 : 1;
 }
 
 /**

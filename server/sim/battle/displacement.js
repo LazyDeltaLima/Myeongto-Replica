@@ -69,6 +69,8 @@ export class BattleDisplacement {
     this._enterSlide(e, b, (Math.ceil(speed / (SLIDE_FRICTION * TICK)) + 1) * TICK, lr);
     b.floor = this.time + UNBALANCE_MIN;
     if (lr && e.faceLr) e.faceLr = lr;
+    // (a push turns its model to the pusher — the view's 'haul' `lr`; the side its talent's blast stands, archetypes.js talentShotSpot)
+    if (lr && e.faceLr == null) e.bodyLr = lr;
     return true;
   }
 
@@ -408,6 +410,11 @@ export class BattleDisplacement {
     }
     if (moved > 0) {
       const dur = typeof durOpt === 'function' ? durOpt(moved) : durOpt;
+      // its model faces against its travel ('push'), keeps its side ('keep') or faces its travel — the view's slideTo, past
+      // 0.05 tiles
+      if (moved > 0.05 && e.faceLr == null && face !== 'keep') {
+        if (face === 'push') { if (Math.abs(ux) > 1e-3) e.bodyLr = ux < 0 ? 1 : -1; } else e.bodyLr = ux < 0 ? -1 : 1;
+      }
       this._indexEnemy(e);   // the next query sees it where it went (battle/lifecycle.js _tickUnits)
       this._unblock(e);
       // 失衡 ends the attack clip it stood for (PRTS 状态机: the states are exclusive — UNBALANCE, then DEFAULT → MOVE)

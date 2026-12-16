@@ -75,7 +75,7 @@ function kitCrossbow(ab) {
       if (!u || !u.alive) return;
       hurt(b, e, u, e.s.atk * (bb.atk_scale ?? 1), 'arts');
       if (bb.stun > 0 && u.alive) b.applyStatus(u, 'stun', { duration: bb.stun, source: e });
-    }, { source: e, at: fixedShotFrom(e, aim, s.proj) });
+    }, { source: e, at: fixedShotFrom(e, s.proj) });
   } })];
 }
 

@@ -11,8 +11,8 @@ import {
 } from './helpers.js';
 import { hypot } from '../../detmath.js';
 import { planLeg } from '../../ai.js';
-import { boardOffset, shotFacing } from '../../../../shared/shotFlight.js';
-import { expectedFinal } from './helpers.js'; // local patch: blocked numbers
+import { boardOffset } from '../../../../shared/shotFlight.js';
+import { expectedFinal, modelLr } from './helpers.js'; // local patch: blocked numbers
 import { mitigate, periodicDamage } from '../../damage.js'; // local patch: blocked numbers
 import { damageNumberFlag, blockedEvent } from '../../local-hud.js'; // local patch: blocked numbers
 /** @import { Battle } from '../../Battle.js' */
@@ -236,13 +236,13 @@ const deathSpawn = (key, cnt, extra = {}) => ({
  * 클라에서 확인 2026-12-16) — the record's `from` (tools/build-data.mjs enemyTalentShotFroms) on the board from `e`'s spot
  * (shared/shotFlight.js boardOffset; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄) —, or `e`'s spot without one (a build
  * without the extracted points). A prefab without a Muzzle (恶尘源石虫, 卷心籽, 新手祭司学徒) makes it at its animator's foot — the
- * Spine frame's origin, 0.2 rows below its spot (enemy_bindings.py points_of_bundle `muzzle` { foot }). It fires with no target: the model's side is the one it stands on, `faceLr` for an enemy its walk does
- * not turn, else its right side [추정·엔진: the sim holds no walking side of an enemy; the three blasts' muzzles stand 0 or
- * 0.01 tiles off the middle, so the side moves the centre 0.02 tiles at most].
+ * Spine frame's origin, 0.2 rows below its spot (enemy_bindings.py points_of_bundle `muzzle` { foot }). It fires with no target:
+ * the model's side is the one it faces as it falls (helpers.js modelLr — its walk, casts, swings and pushes turned it; until
+ * 2026-12-16 the right side whatever it faced).
  * @param {Unit} e @param {string} name @returns {{ x: number, y: number }}
  */
 export function talentShotSpot(e, name) {
-  const off = boardOffset(e?.def?.raw?.talentProj?.[name]?.from, shotFacing(e.faceLr != null && e.faceLr < 0 ? 'LEFT' : null));
+  const off = boardOffset(e?.def?.raw?.talentProj?.[name]?.from, { lr: modelLr(e), back: false });
   return off ? { x: e.x + off[0], y: e.y + off[1] } : { x: e.x, y: e.y };
 }
 

@@ -116,7 +116,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK, BUFF_PRIO } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt } from './enemies/helpers.js';
+import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -129,7 +129,7 @@ import { SPECIAL_KITS } from './enemies/special.js';
 import { BOUNTY_KITS } from './enemies/bounty.js';
 import { LEADER_KITS } from './enemies/leaders.js';
 import { hypot } from '../detmath.js';
-import { enemyHasAttack, enemyCastStand, interruptEnemyCast, palsyInterrupt } from '../ai.js';
+import { enemyHasAttack, enemyCastStand, interruptEnemyCast, palsyInterrupt, enemyTurnToward, enemyFaceFront } from '../ai.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, shoot, attachShot, alliesInTiles,
@@ -437,6 +437,8 @@ function castSkill(b, e, a, k = null) {
   const t = at > 1e-9 && !part ? null : part || !a.atStrike ? run(/** @type {AbFn} */ (a.fire)) : spell(/** @type {AbFn} */ (a.fire));
   if (p) castTargets(p, e, t);
   if (p && a.faceTo && p.face == null && p.tgt == null) castTargets(p, e, { faceTo: run(/** @type {AbFn} */ (a.faceTo)) });
+  // (its target named only now: the turn as the cast starts — Battle._ev saw the payload before)
+  if (p) enemyCastTurn(b, p);
   if (at > 1e-9) {
     b.after(at - 1e-9, () => {
       if (!e.alive || (k && (e.mem.ab.casting !== k || !(e.castLeft > 0) || e.castSwing))) return;
@@ -461,6 +463,32 @@ function castTargets(p, e, t) {
   if (!ids.length) return;
   p.tgt = ids[0];
   if (ids.length > 1) p.tgts = ids;
+}
+
+/**
+ * An enemy's cast turns it as it starts (fx 'enemySkill' payload `p` { id, ability, face | tgt, swing }; Battle._ev for every
+ * such fx, castSkill again once its fire named the target): the ability's facing flag (`AbstractAnimatedAbility.OnCastStart`
+ * → `DealWithFaceDirection`, the data's `face`, none = 1) — 1 toward the unit `face`, else `tgt` (ai.js enemyTurnToward),
+ * 3 to its front (enemyFaceFront) — read from the record the view reads it from (render/units.js onEnemySkill): its
+ * three-part channel's (chanCast, or the attack's channel `attackAnim.chan` of that ability), else its one clip's
+ * (castClip; none when its own swing plays the cast, `swing`), else it turns nowhere. So the clip a fixed-direction shot
+ * leaves by (helpers.js fixedShotFrom) is the one the view plays.
+ * @param {Battle} b @param {unknown} p
+ */
+export function enemyCastTurn(b, p) {
+  if (!p || typeof p !== 'object') return;
+  const o = /** @type {Record<string, unknown>} */ (p);
+  const e = o.id != null ? b.unitById(/** @type {number} */ (o.id)) : null;
+  if (!e || e.side !== 'enemy' || !e.alive || typeof o.ability !== 'string') return;
+  const raw = /** @type {{ skillCast?: Record<string, AbCastRec>, attackAnim?: { face?: unknown, chan?: ChanRec & { ability?: unknown } } }} */ (e.def?.raw || {});
+  const sc = raw.skillCast?.[o.ability.toLowerCase()] ?? null;
+  const rec = chanCast(sc), ac = raw.attackAnim;
+  const one = rec ? rec : ac?.chan && ac.chan.ability === o.ability && typeof ac.chan.loop === 'string' ? ac : o.swing ? null : castClip(e, sc, null)?.rec;
+  if (!one) return;
+  const face = one.face ?? 1;
+  const ft = o.face ?? o.tgt, t = ft != null ? b.unitById(/** @type {number} */ (ft)) : null;
+  if (face === 1 && t) enemyTurnToward(e, t.x, t.y);
+  else if (face === 3) enemyFaceFront(e);
 }
 
 /** Whether `u` is a unit of the battle (an operator, a summon, an enemy). @param {unknown} u @returns {u is Unit} */

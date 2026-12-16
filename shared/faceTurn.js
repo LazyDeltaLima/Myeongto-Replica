@@ -166,3 +166,48 @@ export function strikeTurn(v, e, now, get) {
   const t = get(e[2]);
   return t && t !== v ? t : null;
 }
+
+// An enemy's model has no Back / Front half: its body faces one of the four ways (`Entity.direction`, which picks the
+// clip set of a channel and the down / up clip of an ability — `AbstractAnimatedAbility.GetAnimKey`) and its Spine
+// model mirrors left / right. Both turn as its ability's cast starts (`_faceToTarget` → `Entity.FaceToTarget`, nothing
+// within 0.2 tiles; `_faceToFront`) and as its walk goes. The sim (server/sim/ai.js enemyTurnToward, walk.js walkFace: the
+// clip a fixed-direction shot leaves, the side a talent's death blast stands) and the view (render/units.js
+// enemyTurnToward, its walk) hold them by the rules here (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄).
+
+/** UnitAnimator.CalculateDirection: an enemy model's mirror follows a face vector's x beyond this (map tiles). */
+export const SPINE_LR_TOLERANCE = 0.05;
+/**
+ * An enemy's walk turns its body the FOUR_WAYS way of its velocity when its speed² is over WALK_WAY_SQ (tiles²/s²), and its
+ * model's left / right by the sign of the velocity's x when that is over WALK_LR_MIN (tiles/s) — unless its walk does not
+ * turn it (`Enemy.disableSwitchFaceByMove`: `faceLr`). [추정·엔진: the client faces the cursor's next direction while the
+ * next checkpoint is over 0.25 tiles away (`Enemy._MoveByCursor` → `FaceTo` → `OnFaceChanged`); the view knows only the
+ * walk's velocity, and the sim reads the same so the two agree.]
+ */
+export const WALK_WAY_SQ = 1e-4;
+export const WALK_LR_MIN = 0.08;
+
+/**
+ * The way an enemy faces a spot (dx, dy from it, map tiles): the FOUR_WAYS axis nearest to it, UP / DOWN or 'side' (a tie
+ * takes UP, then the sides, then DOWN) — `Enemy.SetBodyDirectionWithPolicy`, DEFAULT_FOUR_WAYS.
+ * @param {number} dx @param {number} dy
+ */
+export function faceWay(dx, dy) {
+  const ways = [dy, dx, -dy, -dx];
+  return ['UP', 'side', 'DOWN', 'side'][ways.indexOf(Math.max(...ways))];
+}
+
+/**
+ * The mirror (±1) of an enemy's model after its face turns to the vector (dx, dy) — `Entity.FaceTo(target − own position)`
+ * → `Enemy.OnFaceChanged` → its Spine animator's `OnFaceChanged` (SingleSpineAnimator / MultiSpineAnimator) →
+ * `UnitAnimator.CalculateDirection`: `ParseDirection(v, 0)` when that is LEFT / RIGHT, else the sign of v.x beyond
+ * SPINE_LR_TOLERANCE, else (UP / DOWN) no change — `lr`. Unlike an operator's CharacterAnimator (turnFace) it has no
+ * Back / Front half.
+ * @param {number} dx @param {number} dy @param {number} lr
+ */
+export function enemyLr(dx, dy, lr) {
+  const plain = parseDir(dx, dy, 0);
+  if (plain === 'LEFT') return -1;
+  if (plain === 'RIGHT') return 1;
+  if (!plain) return lr;
+  return dx < -SPINE_LR_TOLERANCE ? -1 : dx > SPINE_LR_TOLERANCE ? 1 : lr;
+}

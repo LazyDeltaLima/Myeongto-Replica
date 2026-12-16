@@ -4,6 +4,7 @@
 
 import { COLS } from './constants.js';
 import { hypot } from './detmath.js';
+import { faceWay, WALK_WAY_SQ, WALK_LR_MIN } from '../../shared/faceTurn.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
 /** @import { Grid } from './grid.js' */
@@ -163,8 +164,20 @@ export function steerStep(b, e, ax, ay, speed, dt) {
     const dot = mx * nx + my * ny;
     mx -= 2 * dot * nx; my -= 2 * dot * ny;
   }
+  if (dt > 0) walkFace(e, mx / dt, my / dt);
   e.x += mx;
   e.y += my;
+}
+
+/**
+ * Its walk at velocity (vx, vy) tiles/s turns enemy `e`'s body way and, unless its walk does not turn it (`faceLr`), its
+ * model's left / right (shared/faceTurn.js WALK_WAY_SQ / WALK_LR_MIN — the view's render/units.js the same by the
+ * snapshots' velocity; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄).
+ * @param {Unit} e @param {number} vx @param {number} vy
+ */
+export function walkFace(e, vx, vy) {
+  if (vx * vx + vy * vy > WALK_WAY_SQ) e.bodyWay = faceWay(vx, vy);
+  if (e.faceLr == null && Math.abs(vx) > WALK_LR_MIN) e.bodyLr = vx < 0 ? -1 : 1;
 }
 
 /**
@@ -177,7 +190,7 @@ export function steerStep(b, e, ax, ay, speed, dt) {
 export function walkCursor(b, e, r, c, x, y, speed, dt) {
   const step = speed * dt;
   const gx = x - e.x, gy = y - e.y;
-  if (gx * gx + gy * gy <= step * step) { e.x = x; e.y = y; return; }
+  if (gx * gx + gy * gy <= step * step) { if (dt > 0) walkFace(e, gx / dt, gy / dt); e.x = x; e.y = y; return; }
   let ax = x, ay = y;
   if (inWallTile(b, e)) { ax = e.x; ay = e.y; }
   else if (e.motion !== 'FLY') {

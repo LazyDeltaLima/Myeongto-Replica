@@ -184,7 +184,10 @@ test('a death blast that stays where it is made centres on its muzzle (高能源
   // (talentShotSpot, boomLife — until 2026-12-16 the blast stood on the enemy's spot, and 冰原卫法者's life was a hand constant)
   const act3 = read('../../data/seasons/act3autochess/enemies.json');
   // (恶尘源石虫 has no Muzzle: its animator's foot stands for it — the Spine frame's origin, 0.2 rows below its spot)
-  for (const [id, season] of [['enemy_1021_bslime', null], ['enemy_1067_snslime', null], ['enemy_1191_krgrg', 'act3autochess'], ['enemy_1424_lrboom', 'act3autochess']]) {
+  // on the side its model faces as it falls (helpers.js modelLr: the sim's `bodyLr`; until 2026-12-16 always its right; 喷射罐
+  // until then on its spot — critic.js kitJetCanister, whose muzzle stands 0.53 tiles to that side)
+  for (const [id, season, lr] of [['enemy_1021_bslime', null, 1], ['enemy_1067_snslime', null, -1], ['enemy_1191_krgrg', 'act3autochess', 1],
+    ['enemy_1424_lrboom', 'act3autochess', -1], ['enemy_1385_winbom', 'act3autochess', 1], ['enemy_1385_winbom', 'act3autochess', -1]]) {
     const rec = (season ? act3 : ENEMIES)[id].talentProj?.Boom;
     assert.ok(rec?.from?.F && rec.life > 0, `${id}: its death blast's from and life (tools/build-data.mjs enemyTalentShotFroms; ${RULE})`);
     const h = makeBattle({
@@ -194,17 +197,39 @@ test('a death blast that stays where it is made centres on its muzzle (高能源
     });
     h.step();
     const e = h.spawn(id, { pos: [9, 6], routeIndex: 0, mods: { speedMul: 0 } });
+    e.bodyLr = lr;
     h.b.kill(e, h.b.allies()[0]);
     h.step();
-    const at = [e.x + rightOf(rec.from)[0], e.y + rightOf(rec.from)[1]];
+    const at = [e.x + lr * rightOf(rec.from)[0], e.y + rightOf(rec.from)[1]];
     const close = (a, b) => Math.abs(a[0] - b[0]) < 0.006 && Math.abs(a[1] - b[1]) < 0.006;   // (fx places are rounded to 0.01)
     const fx = (kind) => h.eventsOf('fx').filter((x) => x[1] === kind && x[4]?.kind === 'deathBoom' && x[4].id === e.id);
     const tg = fx('telegraph');
     assert.ok(tg.length === 1 && close([tg[0][2], tg[0][3]], at) && tg[0][4].dur === rec.life,
-      `${id}: the blast appears at its muzzle ${JSON.stringify(at)} for ${rec.life} s, got ${JSON.stringify(tg[0])} (archetypes.js talentShotSpot; ${RULE})`);
+      `${id} facing ${lr}: the blast appears at its muzzle ${JSON.stringify(at)} for ${rec.life} s, got ${JSON.stringify(tg[0])} (archetypes.js talentShotSpot; ${RULE})`);
     h.run(rec.life + 0.1);
     const ex = fx('explode');
     assert.ok(ex.length === 1 && close([ex[0][2], ex[0][3]], at), `${id}: it strikes there, got ${JSON.stringify(ex[0])} (${RULE})`);
+  }
+  // an enemy's walk turns its model's side (walk.js walkFace, the view's walk the same — shared/faceTurn.js WALK_LR_MIN):
+  // 喷射罐 walking left falls with its muzzle on its left
+  {
+    const rec = act3.enemy_1385_winbom.talentProj.Boom;
+    const h = makeBattle({ content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600, season: 'act3autochess',
+      defs: { chess: { t_wall: WALL } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) }, units: [{ chessId: 't_wall', row: 1, col: 1 }] });
+    h.step();
+    const e = h.spawn('enemy_1385_winbom', { pos: [5, 7], routeIndex: 0 });
+    for (const lr of [1, -1]) {
+      e.bodyLr = lr;
+      const x0 = e.x;
+      h.run(0.5);
+      const way = Math.sign(e.x - x0);
+      assert.ok(Math.abs(e.x - x0) > 0.05 && e.bodyLr === way, `喷射罐 walking ${way} faces that side: ${e.bodyLr} (walk.js walkFace; ${RULE})`);
+    }
+    h.b.kill(e, h.b.allies()[0]);
+    h.step();
+    const lr = e.bodyLr, at = [e.x + lr * rightOf(rec.from)[0], e.y + rightOf(rec.from)[1]];
+    const tg = h.eventsOf('fx').find((x) => x[1] === 'telegraph' && x[4]?.id === e.id);
+    assert.ok(tg && Math.abs(tg[2] - at[0]) < 0.006 && Math.abs(tg[3] - at[1]) < 0.006, `喷射罐's blast on its walking side ${JSON.stringify(at)}, got ${JSON.stringify(tg)} (${RULE})`);
   }
   // a prefab without a Muzzle (恶尘源石虫, 卷心籽, 新手祭司学徒) makes it at its animator's foot (UnitAnimator.get_muzzleTransform →
   // get_footTransform, 공식 클라에서 확인): tools/local-extract/enemy_bindings.py points_of_bundle `muzzle` { foot }

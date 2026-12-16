@@ -18,6 +18,7 @@ import { stormView, cannonCharge } from '../content/devices.js'; // 战场#06's 
 import { sandView } from '../content/bonds/nation/sargon.js'; // 规程 萨尔贡 6's 流沙 tiles for the client (fieldMeta)
 import { tileBindView } from '../content/enemies/leaders.js'; // “邪魔的利刃”'s 【国度】 tiles for the client (fieldMeta)
 import { turnByEvent } from '../ai.js';
+import { enemyCastTurn } from '../content/enemies.js'; // an enemy's cast turns it as it starts
 
 export class BattleEvents {
   /**
@@ -56,6 +57,9 @@ export class BattleEvents {
     // recorded or not
     const k = tuple[0];
     if (k === 'swing' || k === 'face' || k === 'atk' || k === 'deploy') turnByEvent(this, tuple);
+    // an enemy turns too, by its swings and strikes (turnByEvent) and its casts' fx 'enemySkill' (content/enemies.js
+    // enemyCastTurn): the clip its fixed-direction shots leave, the side its talent's blast stands
+    else if (k === 'fx' && tuple[1] === 'enemySkill') enemyCastTurn(this, tuple[4]);
     if (!this.recordEvents) return;
     this._evq.push(tuple);
     if (this._evq.length > EVENT_BUFFER_CAP) this._evq.splice(0, this._evq.length - EVENT_BUFFER_CAP / 2);

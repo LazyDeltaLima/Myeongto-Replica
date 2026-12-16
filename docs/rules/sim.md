@@ -2612,11 +2612,21 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   능력의 아래·위 키를 키 표로 클립 이름으로 바꿔 `skillCast[이름].down`·`up`으로 싣고(두 시즌에 넷 — 위 셋과 '거대하고 못생긴 것' `enemy_1512_mcmstr` CutTree의 아래뿐),
   `enemy_projectiles.py shot`이 `_enableMountPointGroup`을 `byShot`으로(곧게 나는 스킬 탄 밖이면 `build-data.mjs`가 멈춤); `build-data.mjs`는 방향 클립의 길이·
   OnAttack 시각이 기본 클립과 다르면 멈춘다(시뮬은 기본 클립으로 잼). `mount-poses.mjs fixedShotPoses`가 방향(side·DOWN·UP)마다 발마다 점을 세워 `poseFroms`가
-  `proj.fromWays` { side, DOWN, UP: [발마다의 `from`] }를 싣고, 키트는 `helpers.js fixedShotFrom`(겨눈 자리에 가장 가까운 FOUR_WAYS 축, 같으면 UP·오른쪽·DOWN·왼쪽
-  순; 모델은 겨눈 쪽을 봄 [추정·엔진: 바로 위·아래면 오른쪽 — 몸의 좌우 규칙은 안 읽음])으로 `lineShot`의 출발점을 읽는다. 값은 손 표와 같다(속사 석궁병은 세 발이
-  같은 자리) — 전투 golden 그대로. 렌더는 방향 클립을 채널에만 튼다(bundles 줄).
-  재발 방지: `test/seasons-act3-enemies.test.js` 「速射轻弩手」·「马特奥的近卫: 直击」, `test/content/enemies_bosses.test.js` 「重弩突袭者: 直击 down / up」(자료의 `fromWays`가 없으면
-  유닛 자리에서 나가 실패).
+  `proj.fromWays` { side, DOWN, UP: [발마다의 `from`] }를 싣고, 키트는 `helpers.js fixedShotFrom`으로 `lineShot`의 출발점을 읽는다 — 클립은 몸의 방향
+  `e.bodyWay`, 좌우는 모델의 좌우(`modelLr`: `faceLr`, 아니면 `e.bodyLr`)로(2026-12-16부터; 전: 겨눈 자리에 가장 가까운 축과 겨눈 쪽, 바로 위·아래면 오른쪽).
+  몸은 시전 시작에 대상 쪽으로 돈다: 세 키트의 시전이 `{ faceTo: 대상 }`을 돌려주고(전: 속사 석궁병·근위병은 돌려주지 않아 화면이 몸을 안 돌리고 걷던 방향의
+  클립을 틂) `content/enemies.js enemyCastTurn`이 기록의 `face`(1 대상 쪽, 3 앞)대로 돌린다 — 대상이 0.2칸 안이면 안 돌고, 바로 위·아래면 좌우는 그대로
+  (아래 「적 몸의 방향과 좌우」).
+  재발 방지: `test/seasons-act3-enemies.test.js` 「速射轻弩手」(시전이 대상을 `face`로 알림)·「马特奥的近卫: 直击」, `test/content/enemies_bosses.test.js` 「重弩突袭者:
+  直击 down / up」(자료의 `fromWays`가 없으면 유닛 자리에서 나가 실패, 바로 위·아래는 서 있던 좌우).
+  **적 몸의 방향과 좌우**(2026-12-16; 전: 시뮬은 적의 몸을 들지 않음): 적 모델은 앞·뒤 모델이 없고 몸의 네 방향(`Entity.direction` — 채널 세트와 능력의 아래·위
+  클립을 고름)과 Spine 좌우만 있다. 둘 다 능력 시전 시작(`_faceToTarget` → `Entity.FaceToTarget`, 0.2칸 안이면 없음; `_faceToFront`는 몸만 아래)과 걸음에서 돈다.
+  몸 방향은 `Enemy.SetBodyDirectionWithPolicy` DEFAULT_FOUR_WAYS(`shared/faceTurn.js faceWay`), 좌우는 `UnitAnimator.CalculateDirection`(`enemyLr`:
+  `ParseDirection(v, 0)`이 좌·우면 그쪽, 위·아래면 x가 0.05칸 넘을 때만 그 부호, 아니면 그대로). 시뮬은 렌더(`render/units.js enemyTurnToward`·걸음)와 같은
+  규칙·사건으로 `Unit.bodyWay`·`bodyLr`를 든다: 휘두름·타격(`ai.js turnByEvent` → `enemyTurnByEvent`, 렌더 `face-turn.js faceEvent`와 같은 갈래), 시전의
+  fx 'enemySkill'(`enemyCastTurn`), 걸음(`walk.js walkFace` — 속도² 1e-4 넘으면 몸 방향, x 속도 0.08칸/초 넘으면 좌우 [추정·엔진: 클라는 다음 체크포인트가
+  0.25칸 넘게 남은 동안 커서의 다음 방향을 봄(`Enemy._MoveByCursor`) — 렌더가 스냅숏 속도만 알아 시뮬도 걸음 속도로 맞춤]), 밀기(`Enemy.KnockBack` → 미는 쪽을
+  봄 — 렌더의 'haul' `lr`·`slideTo`). 첫 좌우는 렌더처럼 왼쪽. 걸음으로 돌지 않는 적(`faceLr`, '원자')은 `faceLr`이 좌우다.
   키트가 적의 일반 공격 탄을 스스로 쏘는 셋(2026-12-16; 전: 유닛 자리에서 유닛으로) — '가상적: 관'(`enemy_9021_acduml`)·'가상적: 현'(`enemy_9022_acdumm`)의
   `bosses.js pipeCore`, 패스파인더 셋(`enemy_1213_mtrsnp`·`1216_cansld`·`1219_mtrbty`)의 HeadShot(`critic.js pathfinder`), '투석기'(`enemy_1388_wingnt`, `_2`)의
   첫 투척(`critic.js kitSnowballer`) — 은 탄 기록(`proj`·`projModes`)에 점이 없어 `shoot`에 그때 휘두르는 공격 기록의 `from`(`ai.js enemyAttackFrom`
@@ -2636,8 +2646,10 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `enemyTalentShotPoses`가 그것도 세워 `from`이 실리고(두 시즌 5기록: '고에너지 원석충' `enemy_1021_bslime`, '빙폭 원석충' `enemy_1067_snslime`·`_2`,
   '빙원 가드' `enemy_1191_krgrg`·`_2` — 그 총구는 본을 따르지 않는 프리팹 점), `archetypes.js deathBoom`(`proj`)과 `critic.js kitIceGuard`가 원의 중심을
   `talentShotSpot`(유닛 자리 + `boardOffset(from)`; 판 위로 0.05행, '빙원 가드'는 0.17행)에 두고 기다림을 기록의 `life`(`boomLife`)로 읽는다(전: 손 상수
-  `BSLIME_BOOM.life`·`SNSLIME_BOOM.life`·`LRBOOM_LIFE`·`KRGRG_BLAST_DELAY` — 지움). 대상 없이 쏘므로 모델의 좌우는 서 있는 쪽 — 걸음으로 돌지 않는 적은
-  `faceLr`, 아니면 오른쪽 [추정·엔진: 시뮬은 적의 걷는 좌우를 들지 않음 — 세 적의 총구는 가운데에서 0 또는 0.01칸이라 좌우가 중심을 많아야 0.02칸 옮김].
+  `BSLIME_BOOM.life`·`SNSLIME_BOOM.life`·`LRBOOM_LIFE`·`KRGRG_BLAST_DELAY` — 지움). 대상 없이 쏘므로 모델의 좌우는 쓰러질 때 보던 쪽(`helpers.js modelLr`,
+  위 「적 몸의 방향과 좌우」; 2026-12-16 전: 늘 오른쪽). '제트 캐니스터'·'붐 캐니스터'(`enemy_1385_winbom`·`_2`)의 폭발 원도 그렇다(`critic.js kitJetCanister`
+  → `talentShotSpot(e, 'Boom')`, 총구는 보는 쪽으로 0.53칸; 2026-12-16 전: 쓰러진 자리). 재발 방지: `test/sim/enemy-shot-ends.test.js` 「a death blast that stays…」
+  (좌우 둘, 걸어간 쪽).
   총구가 없는 '신입 제사장 수련생'(`enemy_10156_mncrer`)의 죽을 때 치유 탄(재능 버프 `enemy_mncrer_heal` ON_OWNER_KILLED → `EmitProjectile` MUZZLE
   `projectile_enemy_mncrer_heal`, 이동 없음·수명 0.7초·멈출 때 반경 `projectile_range` 안을 `AdvancedApplyHeal`)은 위대로 발에서 태어나 수명 끝에 반경 안의
   적을 출처 공격력 × `heal_scale`로 치유한다(`special.js`, `talentShotSpot`·`boomLife`; [추정·엔진: 쓰러진 출처의 공격력은 그때 값]) — 쓰러지는 순간(ON_OWNER_KILLED)은

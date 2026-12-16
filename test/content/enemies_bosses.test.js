@@ -243,6 +243,9 @@ test(`${nm('enemy_1404_msnip')}: 直击 down / up a column leaves from that clip
     const h = arena({ units: [{ chessId: 't_wall', row, col: 8 }] });
     h.step();
     const e = put(h, 'enemy_1404_msnip', [at, 8]);
+    // straight below / above, its cast's turn keeps the side its model faced (enemyLr; until 2026-12-16 the right side)
+    const lr = row === 12 ? 1 : -1;
+    e.bodyLr = lr;
     const s = skb('enemy_1404_msnip', 'CrossAttack');
     const w = h.unit('t_wall');
     h.run(s.initCooldown + 1.6);
@@ -250,7 +253,8 @@ test(`${nm('enemy_1404_msnip')}: 直击 down / up a column leaves from that clip
     assert.ok(shot, `row ${row}: shot`);
     const down = w.y < e.y;
     assert.deepEqual(shot[4].dir, [0, down ? -1 : 1]);
-    approx(shot[2], e.x + (down ? 0.409 : 0.415), 0.006, 'straight below / above: it faces right [추정]');
+    approx(shot[2], e.x + lr * (down ? 0.409 : 0.415), 0.006, `straight below / above: the side it faced (${lr}) — helpers.js fixedShotFrom modelLr`);
+    assert.equal(e.bodyWay, down ? 'DOWN' : 'UP', 'its cast turned its body to the target (content/enemies.js enemyCastTurn)');
     approx(shot[3], e.y + (down ? -0.153 : 0.547), 0.006);
     h.run(2);
     assert.ok(w.stats.taken > 0, `row ${row}: hit along its column`);

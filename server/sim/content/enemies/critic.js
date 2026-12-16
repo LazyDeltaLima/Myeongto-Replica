@@ -178,7 +178,9 @@ function kitRapidCrossbow(ab) {
     if (!t) return;
     const aim = { x: t.x, y: t.y };
     // the clip's event as the cast plays (a quicker attack time squeezes it and the gaps)
-    atMultiHits(b, e, s, (i) => crossShot(b, e, t, aim, s.proj, (u) => hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys'), undefined, fixedShotFrom(e, aim, s.proj, i)));
+    atMultiHits(b, e, s, (i) => crossShot(b, e, t, aim, s.proj, (u) => hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys'), undefined, fixedShotFrom(e, s.proj, i)));
+    // its ability turns it to that target as the cast starts (`_faceToTarget`: the way whose clip it plays)
+    return { faceTo: t };
   }, { cond: (b, e) => crossTargets(b, e).length > 0 })];
 }
 
@@ -213,7 +215,9 @@ function kitMatteoGuard(ab) {
       const aim = { x: t.x, y: t.y };
       // the clip's events at the scale the cast plays at (a quicker attack time squeezes them)
       atMultiHits(b, e, s, (i) => crossShot(b, e, t, aim, s.proj, (u, spot) => bombBlast(b, e, spot ?? u, r, scale), BOMB_TOUCH,
-        fixedShotFrom(e, aim, s.proj, i)));
+        fixedShotFrom(e, s.proj, i)));
+      // its ability turns it to that target as the cast starts (`_faceToTarget`: the way whose clip it plays)
+      return { faceTo: t };
     }, { cond: (b, e) => crossTargets(b, e).length > 0 }));
   }
   return out;
@@ -653,7 +657,8 @@ const WINBOM_BLAST_RADIUS = 1.55;
  * `Boom.attack@cooldown` s standing, and as the cast ends (ON_CAST_END, for any finish reason — AbilityStandard.OnCastEnd)
  * BuffToOwner enemy_winbom_attack_cd: DISARMED for `Boom.attack@attack_cd` (3) s — the next attack 7 s after the last
  * began (PRTS 「单次普通攻击持续4s…结束后进入3s冷却」). Talents/Boom (BslimeTalent_1, SILENCE line): knocked out, not while
- * 沉默 (projectile_on_killed), projectile_enemy_winbom where it fell — its life (boomLife) later arts ATK ×
+ * 沉默 (projectile_on_killed), projectile_enemy_winbom at its MUZZLE where it fell (talentShotSpot: the side its model faces as
+ * its walk, Flame's turn to its target and pushes left it) — its life (boomLife) later arts ATK ×
  * `Boom.atk_scale` (AdvancedApplyDamage MAGICAL, SPLASH) and `Boom.freeze` (10) s of 寒冷 (`_projectileBuffs` e2c_cold) on
  * the ground allies within WINBOM_BLAST_RADIUS (HitBehaviour `targetSide` 2: the operators' side only). Its
  * enemy_winbom_t[extinguish] puts out 紧急供暖器 (trap_winfire) in its 3 × 3, which no 规程 field has. The battle waits
@@ -709,9 +714,9 @@ function kitJetCanister(ab) {
     sil: true,
     death(c, b, e) {
       if (c.reason !== 'killed') return;
-      // (centred on its spot, not its muzzle — talentProj.Boom.from stands 0.53 tiles to the side its model faces, and the sim
-      // holds no walking side of an enemy: archetypes.js talentShotSpot)
-      const x = e.x, y = e.y, atk = e.s.atk, life = boomLife(e, 'Boom');
+      // (made at its muzzle — talentProj.Boom.from, 0.53 tiles to the side its model faces: archetypes.js talentShotSpot;
+      // until 2026-12-16 at its spot)
+      const { x, y } = talentShotSpot(e, 'Boom'), atk = e.s.atk, life = boomLife(e, 'Boom');
       b.fx('telegraph', { x, y, r: WINBOM_BLAST_RADIUS, dur: life, kind: 'deathBoom', id: e.id, ability: 'Boom' });
       b.after(life, () => {
         b.fx('explode', { x, y, r: WINBOM_BLAST_RADIUS, kind: 'deathBoom', id: e.id, ability: 'Boom' });

@@ -1736,9 +1736,18 @@ test('速射轻弩手: a bolt up its column leaves from the Skill_Up clip\'s Muz
   const e = put(h, GUNSHO, [9, 4], { tag: null });
   const shots = [];
   const fx0 = h.b.fx.bind(h.b);
-  h.b.fx = (kind, p) => { if (kind === 'enemyShot' && p?.id === e.id) shots.push({ x: p.x, y: p.y, dir: p.dir.join(',') }); return fx0(kind, p); };
+  // its cast names the target its ability turns to (`face` on fx 'enemySkill': the view turns its body and plays Skill_Up)
+  const casts = [];
+  h.b.fx = (kind, p) => {
+    if (kind === 'enemyShot' && p?.id === e.id) shots.push({ x: p.x, y: p.y, dir: p.dir.join(','), lr: e.bodyLr, way: e.bodyWay });
+    const out = fx0(kind, p);
+    if (kind === 'enemySkill' && p?.id === e.id && p.ability === 'CrossAttack') casts.push(out);
+    return out;
+  };
   h.runUntil(() => shots.length >= 1, 10);
-  assert.ok(Math.abs(shots[0].x - (4 + 0.236)) < 1e-6 && Math.abs(shots[0].y - (9 + 0.745)) < 1e-3 && shots[0].dir === '0,1', JSON.stringify(shots[0]));
+  // (straight above: the side its model faced stays — enemyLr; helpers.js fixedShotFrom modelLr)
+  assert.ok(Math.abs(shots[0].x - (4 + shots[0].lr * 0.236)) < 1e-6 && Math.abs(shots[0].y - (9 + 0.745)) < 1e-3 && shots[0].dir === '0,1' && shots[0].way === 'UP', JSON.stringify(shots[0]));
+  assert.ok(casts.length && casts[0]?.face === h.unit('t_wall').id, `CrossAttack's cast turns it to its target: ${JSON.stringify(casts[0])} (critic.js kitRapidCrossbow)`);
 });
 
 test('马特奥的近卫: 直击 — 2 bombs at its clip\'s events bursting on the first ally touched, ATK × 0.4 within 1.1 of where each stopped; damage taken × 0.6 while unblocked', () => {

@@ -81,6 +81,8 @@ import { UF_CAMOU, UF_LIFTOFF } from '../../../shared/local.js'; // local patch:
 import { FacingMarker, facingTextures } from './facing.js'; // local patch: official facing marker
 import { EliteRing, eliteBadgeTexture, ELITE_BADGE } from './elite-mark.js'; // the prep elite ring (low quality) and badge (setting)
 import { faceOf, turnFace, turnWidth, dirVector, enemyLr, NEAR_SQ, SWITCH_TIME } from './face-turn.js'; // an operator turns to its target (「공격 방향」)
+// an enemy's body way and its walk's turn, by the rules the sim holds it with (ai.js enemyTurnToward, walk.js walkFace)
+import { faceWay, WALK_WAY_SQ, WALK_LR_MIN } from '../../../shared/faceTurn.js';
 import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2's glide: when her model is back
 import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手's boomerang in her hand (Spine skin 'Bullet')
 import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
@@ -598,15 +600,9 @@ export function clipRec(c) {
   for (const s of Array.isArray(c.subs) ? c.subs : []) { const r = clipRec(s); if (r) return r; }
   return null;
 }
-/**
- * The way an enemy faces a spot (dx, dy from it, map tiles): the FOUR_WAYS axis nearest to it, UP / DOWN or 'side' (a tie
- * takes UP, then the sides, then DOWN) — as the sim aims 直击 shots (content/enemies/helpers.js fixedShotFrom).
- * @param {number} dx @param {number} dy
- */
-export function faceWay(dx, dy) {
-  const ways = [dy, dx, -dy, -dx];
-  return ['UP', 'side', 'DOWN', 'side'][ways.indexOf(Math.max(...ways))];
-}
+// The way an enemy faces a spot (shared/faceTurn.js faceWay — the sim's body way too: content/enemies/helpers.js
+// fixedShotFrom reads it)
+export { faceWay };
 
 /**
  * 要塞 (fortress) operators whose blocked and unblocked attacks are two clips of one role, per Spine id: [melee, ranged]
@@ -2036,9 +2032,10 @@ export class UnitView {
       }
     }
     // its walk turns its body too (Enemy._MoveByCursor: FaceTo its next direction while the next checkpoint is over 0.25
-    // tiles away → OnFaceChanged); the view knows only the walk's velocity
-    if (this.enemyModel && s.vx * s.vx + s.vy * s.vy > 1e-4) this.moveWay = faceWay(s.vx, s.vy);
-    if (this.enemyModel && !this.ownFace && !this.slide?.face && !(this.hauled > 0) && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
+    // tiles away → OnFaceChanged); the view knows only the walk's velocity (shared/faceTurn.js WALK_WAY_SQ / WALK_LR_MIN, as
+    // the sim's walk.js walkFace)
+    if (this.enemyModel && s.vx * s.vx + s.vy * s.vy > WALK_WAY_SQ) this.moveWay = faceWay(s.vx, s.vy);
+    if (this.enemyModel && !this.ownFace && !this.slide?.face && !(this.hauled > 0) && Math.abs(s.vx) > WALK_LR_MIN) this.visFacing = s.vx < 0 ? -1 : 1;
     // an operator on a kit's flight (snapshot anim MOVE: 予愿安洁莉娜 S3, whose flight `_faceToMoveDirection`) faces its
     // travel, and its own direction again once it stands
     else if (!this.enemyModel && (s.anim | 0) === ANIM.MOVE && Math.abs(s.vx) > 0.08) this.visFacing = s.vx < 0 ? -1 : 1;
