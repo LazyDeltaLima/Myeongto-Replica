@@ -3294,10 +3294,11 @@
   틀어 '지음'에게도 조준이 나오고 시전 이펙트는 하나도 안 나왔다. 이제 `enemy_record`가 선택 묶음 자식을 게임 오브젝트(`m_GameObject`)마다 읽어
   자식들의 시전·시전 대상 이펙트가 다르면 묶음에 `pick`(설정 순서, 자식마다 설정 트리거의 선택자 쪽·적 키)을 적고, `render_entry`(`emit_pick`)가 렌더
   부분에 `pick` [{ side, keys?, cast, castTgt }]로 자식만의 이름을 옮겨 부분의 `cast`·`castTgt`에서 뺀다(`never` 자식은 빼고 셈 — 사제 투석기는 `pick`
-  없음). 렌더 `ekitAttackFx`가 'beam' `to`에 대해 `epick`으로 첫 자식(쪽 비트: 시전자와 같은 편 1·다른 편 2, 적 키)을 골라 그 시전 이펙트를 관 위에,
-  시전 대상 이펙트를 `to` 위에 튼다. 키트 공격의 끝은 시뮬이 안 실어 반복 이펙트는 프리팹 제 길이 [추정·자료 없음: 시뮬이 그 시전의 끝을 안 실음].
-  `pick`은 키트 공격 'beam'만 읽으므로 다른 적에 생기면 시험이 막는다. [화면 미확인]
-  재발 방지: `test/render/enemy-cast-target-fx.test.js`(관·현 모양의 'beam'이 '지음'·오퍼레이터마다 제 자식의 이펙트만 트는지; 생성된 `enemy-modes.json`의
+  없음). 렌더 `eswingFx`가 'swing' 6번째 칸 대상에 대해 `epick`으로 첫 자식(쪽 비트: 시전자와 같은 편 1·다른 편 2, 적 키)을 골라 그 시전 이펙트를 관 위에,
+  시전 대상 이펙트를 대상 위에 시전(`beginCast`)의 것으로 튼다 — 반복 조준은 시전 끝(공격 클립 길이)까지. 2026-12-16까지는 키트 공격에 'swing'이
+  없어 'beam'에서 시전 없이 틀었고(`ekitAttackFx`, 지움), 조준은 프리팹 제 길이로 남았다.
+  `pick`은 대상을 싣는 'swing'만 읽으므로 대상 없이 치는 적(`estrikeFx`)에 생기면 시험이 막는다. [화면 미확인]
+  재발 방지: `test/render/enemy-cast-target-fx.test.js`(관·현 모양의 'swing'+'beam'이 '지음'·오퍼레이터마다 제 자식의 이펙트만 트는지, 조준이 시전 끝까지인지; 생성된 `enemy-modes.json`의
   `pick`이 키트 공격 적 셋에만 있는지).
 - 시뮬이 이름을 대는 설정 묶음 자식(2026-12-14, 공식 클라에서 확인 — EN charpack): 하루카(遥 `char_4202_haruka`)의 모드마다 공격은
   `Body/Attack`의 `_abilityConfigs` [`AttackAndShield`, `ShieldOnly`]이고, 시전 이펙트는 `AttackAndShield/FirstAttack`에만 있다(S1
@@ -3830,7 +3831,7 @@
   키트의 fire가 돌려준 유닛을 `tgt`(여럿이면 `tgts`, 주 대상 먼저)로 싣는다 — 채널 스킬만이 아니라 모두(`content/enemies.js castSkill`). 공식이 시전
   대상 위에 `_castTargetEffects`(`ON_CAST_START`)를 트는 능력은 모두 대상을 돌려준다: 래트킹 `DriftSand`·`SandStorm`, 검은 뿔의 루울 `skill`(막는 이),
   가상적: 기계 `SommonSquad`(두 대상). 적의 일반 공격 'swing'은 6번째 칸에 주 대상을 싣는다(`ai.js enemyAttack`; 적 모델은 사건으로 돌지 않아
-  `faceEvent`가 안 읽음) — 사제 투석기의 조준 표시. 가상적: 관의 공격은 키트가 직접 하여 fx 'beam' { from, to }가 대상을 싣는다(2026-12-16부터 'swing'도 6번째 칸에 대상을 싣지만 그 부분은 시전 이펙트가 `pick` 자식에만 있어 'beam'이 튼다).
+  `faceEvent`가 안 읽음) — 사제 투석기의 조준 표시. 가상적: 관의 공격은 키트가 직접 하여 'swing' 6번째 칸에 대상을 싣는다(`bosses.js pipeCore`, 2026-12-16부터; 그 전에는 fx 'beam' { from, to }만 실어 렌더가 'beam'에서 틀었음).
   조건을 풀어 새로 `tgt`가 붙은 다른 적 스킬은 없었다(골든 전투 훑기; 문드러진 응집 사도 `BornBugs`의 fire가 소환한 적을 돌려주던 것은 고침), 이펙트
   골든(`fx-events.json`)도 그대로 — 시전 시작에 `eskillFx` 투사체 꼬리가 새로 나가는 능력 없음.
 - 시전 대상 이펙트(2026-11-26, 공식 클라에서 확인): 능력의 `_castTargetEffects`(CastTargetEffectOptions) 중 시전 시작(`ON_CAST_START`)의 것은
@@ -3839,8 +3840,8 @@
   스킬은 'enemySkill'의 `tgt`(여럿이면 `tgts`) 위에 — 래트킹 `DriftSand`의 `mousek_skill_01_range_02`(십자 7칸 모래빛)·`_range`, `SandStorm`의
   `mousek_skill_02_range`, 검은 뿔의 루울 `skill`의 `enemy_xdelk_buff_03`(채널 `dur` 동안, 'enemySkillEnd'에 멈춤), 가상적: 기계 `SommonSquad`의
   `enemy_acfnc_skill_01_locked_01`(두 대상); 일반 공격은 'swing' 6번째 칸의 대상 위에 시전 끝까지 — 사제 투석기 `enemy_mnctpt_lockon_1`(`_2`는 이 모드에서 안 쓰는 자식 `Special`의 것 —
-  아래 「능력 묶음의 자식·COMBAT 상태 공격」)('swing'에 대상이 없으면 타격 'atk'의 대상에); 가상적: 관은 키트 공격의 'beam' `to`가 오퍼레이터일 때 그 위에 `enemy_acduml_lockon`('지음'을 칠 때는 없음 — 아래 「능력 묶음의 자식·COMBAT 상태 공격」 관·현 불릿). 반복(`o` 0)인 것의 끝은
-  일반 공격은 시전 끝(공격 클립 길이), 채널 스킬은 그 길이; 시뮬이 끝을 안 싣는 시전(채널 아닌 스킬, 관의 키트 공격)은 프리팹 제 길이
+  아래 「능력 묶음의 자식·COMBAT 상태 공격」)('swing'에 대상이 없으면 타격 'atk'의 대상에); 가상적: 관은 'swing' 대상이 오퍼레이터일 때 그 위에 `enemy_acduml_lockon`('지음'을 칠 때는 없음 — 아래 「능력 묶음의 자식·COMBAT 상태 공격」 관·현 불릿). 반복(`o` 0)인 것의 끝은
+  일반 공격은 시전 끝(공격 클립 길이 — 관의 키트 공격도, 2026-12-16부터), 채널 스킬은 그 길이; 시뮬이 끝을 안 싣는 시전(채널 아닌 스킬)은 프리팹 제 길이
   [추정·자료 없음: 시뮬이 그 시전의 끝(`ON_CAST_END`)을 안 실음]. 예전에는 `hit`에 합쳐져 래트킹의 모래 십자가 시전 2초 뒤 맞은 유닛마다 깔렸고, 사제 투석기는 맞은 이펙트 상한(둘)을 조준 둘이 채워 착탄
   `enemy_mnctpt_attack_hit`가 안 나왔다(이제 나옴).
   [화면 미확인]
@@ -3882,7 +3883,7 @@
   이펙트가 나오는지; `ON_ATTACK_FINISH` 시전 이펙트를 가진 적 능력을 모두 훑어 렌더가 셀 채널이 있는지, 다른 길이 세는 것은 까닭과 함께 목록),
   `test/content/enemy-cast-target.test.js`(바인딩의 `castTargetEffects`를 가진 능력을 모두 훑어 시전 시작 사건이 대상을 싣는지,
   키트가 제 사건으로 싣는 것은 까닭과 함께 목록), `test/render/enemy-cast-target-fx.test.js`(렌더가 시전 대상 위에 시전 시작에 트는지 — 스킬
-  `tgt`·`tgts`·채널, 'swing' 대상, 키트 공격 'beam'; 생성된 `enemy-modes.json`에서 바인딩의 시전 시작 `castTargetEffects`가 모두 `castTgt`이고
+  `tgt`·`tgts`·채널, 'swing' 대상(관·현의 `pick` 자식 포함); 생성된 `enemy-modes.json`에서 바인딩의 시전 시작 `castTargetEffects`가 모두 `castTgt`이고
   `hit`에 없는지), `test/render/enemy-tile-warn.test.js`(시뮬 콘텐츠의 칸 'telegraph' 종류를 모두 훑어 `TILE_WARN_SKILLS`에 있는지, 그 종류의 'explode'가 적을 `id` 아닌 `caster`로 싣는지(시전 안의 것은 까닭과 함께 목록), 그 적들이 그 능력을
   추출된 이펙트와 함께 바인딩하는지, `tiles` 있는 대체 칸·폭발이 `id` 유닛 쪽이 아닌 (x, y)에 그려지는지, '제국의 갑옷' `Appear`의 `tileFx`가 추출되는지); 칸 이펙트 읽기는 원인 제거 — 추출기가 템플릿에서 읽음.
 

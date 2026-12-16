@@ -804,7 +804,7 @@ def enemy_record(root, tree, fx_index, proj_keys, skills=None):
     # (`m_GameObject`), not per path — 假想敌：弦's two children are both named AbilityName; `sel` = the selector its config
     # trigger searches (the trigger's own GameObject's, SelectorTrigger), else the child's `_selector`. 假想敌：管's AttackEnemy
     # (a “余音” of its form: enemy_acduml_attack_start) / AbilityName (an operator: enemy_acduml_skill_start, the lock-on on it)
-    # were one part and drew neither (render_entry → `pick`, fxgame.js ekitAttackFx)
+    # were one part and drew neither (render_entry → `pick`, fxgame.js eswingFx / epick)
     def sel_side(s):
         return {'side': s.get('_targetSide') or 0, **({'keys': strs(s.get('_enemyKey'))} if s.get('_filterByEnemiesKey') else {})}
     for _gp, d, gpid in [x for x in tree] + [x for st in (skills or {}).values() for x in st]:

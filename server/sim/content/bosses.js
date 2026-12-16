@@ -1488,7 +1488,7 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       // START is the swing's own cue, audio.js _swingCues)
       const w = Math.round(attackWindup(e2) * 1000) / 1000;
       b2._ev(['swing', e2.id, w, 'enemy', 0, t.id, 0, null, null, 0, prefix === 'acdumm' ? [['acdumm:strike', w]] : null]);
-      b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });   // (its cast effects as it starts: render/fxgame.js ekitAttackFx)
+      b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });   // (its projectile's stand-in; the cast effects are the swing's: render/fxgame.js eswingFx)
       const rec = /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim);
       P.swing = { t, at: multiHitTimes(rec, w, castLength(e2, rec, null), null), el: 0, k: 0 };
       swingOn(b2, e2, 0);

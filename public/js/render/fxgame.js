@@ -7044,7 +7044,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * ON_CAST_START (enemy-modes.json `castTgt`, timed by `castTgtOpt` — enemy_bindings.py emit_part) on each of its cast's
    * targets as the cast starts: 鼠王's DriftSand sand cross mousek_skill_01_range_02 and SandStorm's mousek_skill_02_range on
    * the unit it casts on (the sim's 'enemySkill' `tgt`), 乌顶巨角卢鲁's enemy_xdelk_buff_03, 假想敌：械's two locks (`tgts`),
-   * 自制投石机's lock-on (its 'swing' target), 假想敌：管's (its kit attack's 'beam' `to`). A loop one (`o` 0, to ON_CAST_END)
+   * 自制投石机's lock-on (its 'swing' target), 假想敌：管's (its swing's target, eswingFx). A loop one (`o` 0, to ON_CAST_END)
    * lasts to the cast's end `end`, tagged `tag` on the caster (endCast / an 'enemySkillEnd' stop it); `end` null — a cast
    * whose end the sim does not send — its prefab's own run [추정·자료 없음: 시뮬이 그 시전의 끝을 안 실음]. Until 2026-11-26
    * they sat in `hit` and played on each unit the damage hit, seconds later.
@@ -7083,34 +7083,18 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return kids.find((k) => (Number(k.side) & bit) && (!Array.isArray(k.keys) || k.keys.includes(/** @type {string} */ (tgt.info?.defId)))) || null;
   }
   /**
-   * 2026-11-26: a kit's own normal attack (KIT_ATTACK_BEAMS — 假想敌：管 / 弦, no 'swing' / 'atk') as its 'beam' starts: the
-   * attack mode's ON_CAST_START cast effects on the caster and cast-target effects on `tgt`, of the child its group casts at
-   * `tgt` (epick: 管 at a “余音” enemy_acduml_attack_start, at an operator enemy_acduml_skill_start and the lock-on there;
-   * 弦 at a “余音” enemy_acdumm_attack_start). The sim sends no end for it: a loop one runs its prefab's own length
-   * [추정·자료 없음: 시뮬이 그 시전의 끝을 안 실음].
-   * @param {View} v
-   * @param {View | null | undefined} tgt
-   */
-  function ekitAttackFx(v, tgt) {
-    const part = epart(v, 'enemy')?.part;
-    if (!part) return;
-    const k = epick(part, v, tgt);
-    const cast = [...(part.cast || []), ...(k?.cast || [])].filter((n) => castPhase(part.opt?.[n] || null) === 'swing');
-    eplay(v, edirs(v, part, cast), { tag: 'cast' });
-    const ct = [...(part.castTgt || []), ...(k?.castTgt || [])];
-    if (ct.length) ecastTgtFx(v, { ...part, castTgt: ct }, [tgt], null, 'cast');
-  }
-  /**
    * @param {EPart} part
    * @param {string} phase
+   * @param {string[] | null | undefined} [names] (the part's `cast`)
    */
-  const phaseIn = (part, phase) => (part?.cast || []).filter((n) => castPhase(part.opt?.[n] || null) === phase);
+  const phaseIn = (part, phase, names = part?.cast) => (names || []).filter((n) => castPhase(part.opt?.[n] || null) === phase);
   /**
-   * @param {View} src
-   * @param {number} windup
-   * @param {unknown} kind (epart)
-   */
-  /**
+   * An enemy attack's swing: its cast (beginCast, to the attack clip's end) and the ON_CAST_START cast effects on the caster
+   * and cast-target effects on the swing's target `tgt`. A part whose selectable group's children differ (`pick`) adds the
+   * child the group casts at `tgt` (epick — 2026-11-26, official client: 假想敌：管 at a “余音” enemy_acduml_attack_start, at an
+   * operator enemy_acduml_skill_start and the lock-on enemy_acduml_lockon there, which a loop holds to the cast's end; 弦 at
+   * a “余音” enemy_acdumm_attack_start). Until 2026-12-16 管 / 弦 sent no swing (bosses.js pipeCore): those played at their
+   * kit attack's 'beam' with no cast, the lock-on to its prefab's own length.
    * @param {View} src
    * @param {number} windup
    * @param {unknown} kind (epart)
@@ -7122,8 +7106,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const c = beginCast(src, windup, p.mode);
     c.part = p.part;
     if (c.skip) return;
-    eplayCast(src, c, phaseIn(p.part, 'swing'));
-    if (tgt) ecastTgtFx(src, p.part, [tgt], c.end, 'castLoop'); else if (p.part.castTgt?.length) c.ctLate = p.part.castTgt;
+    const k = tgt ? epick(p.part, src, tgt) : null;
+    eplayCast(src, c, [...phaseIn(p.part, 'swing'), ...phaseIn(p.part, 'swing', k?.cast)]);
+    const part = k?.castTgt?.length ? { ...p.part, castTgt: [...(p.part.castTgt || []), ...k.castTgt] } : p.part;
+    if (tgt) ecastTgtFx(src, part, [tgt], c.end, 'castLoop'); else if (p.part.castTgt?.length) c.ctLate = p.part.castTgt;
   }
   /**
    * @param {View} src
@@ -8542,9 +8528,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     fireWeapon: 'projectile_enemy_acfort_skill', springBullet: 'projectile_enemy_actrpb', springCombo: 'projectile_enemy_actrpc',
     acdumlStrike: 'projectile_enemy_acduml', acdummStrike: 'projectile_enemy_acdumm', chainBuff: 'projectile_enemy_smsha_s',
   };
-  // (2026-11-26) the ones of them that are the enemy's normal attack, driven by its kit (bosses.js pipeCore: 假想敌：管 / 弦 —
-  // profile.noAttack, no 'swing' / 'atk'): the attack mode's cast effects and cast-target effects then (ekitAttackFx)
-  const KIT_ATTACK_BEAMS = new Set(['acdumlStrike', 'acdummStrike']);
   /**
    * Damage by `by` on `tid` around the landing of its official shot: the projectile's own hit effects are the shot's.
    * @param {unknown} by
@@ -10611,8 +10594,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           }
           if (e[1] === 'beam' && e[4] && SHOT_BEAMS[/** @type {string} */ (e[4].kind)]) {
             const o = /** @type {FxRec} */ (e[4]), from = views.get(o.from ?? o.id);
-            // 2026-11-26: a kit's own normal attack (KIT_ATTACK_BEAMS, no 'swing'): its cast and cast-target effects as it starts
-            if (from && KIT_ATTACK_BEAMS.has(/** @type {string} */ (o.kind)) && efoe(from) && eOn(from)) ekitAttackFx(from, views.get(o.to));
             const pr = from && views.get(o.to) ? eshotDrawable(views.get(o.caster) || from, /** @type {string} */ (SHOT_BEAMS[/** @type {string} */ (o.kind)])) : null;
             if (pr && !pr.link && efx(Array.isArray(pr.trail) ? pr.trail[0] : null)) { ownFx.add(e); return; } // its trail flies instead
           }
