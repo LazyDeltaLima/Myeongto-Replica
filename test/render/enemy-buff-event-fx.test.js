@@ -157,7 +157,47 @@ test('the extracted bindings: an ON_OWNER_KILLED CreateEffect on the buff\'s own
   const m = JSON.parse(readFileSync(MODES, 'utf8'));
   assert.deepEqual(m[MNCRER].buffEvent, { enemy_mncrer_heal_water: { 3: ['enemy_mncrer_die_start'] } });
   assert.ok(m.$fx.enemy_mncrer_die_start, `enemy_mncrer_die_start extracted (tools/local-extract/enemy_bindings.py --extract --id ${MNCRER})`);
+  // its talent Boom's projectile, from the template's EmitProjectile (enemy_bindings.py emit_part: a root talent's buff template)
+  assert.deepEqual(m[MNCRER].skills?.boom?.proj?.hit, ['enemy_mncrer_die_hit_1']);
+  assert.ok(m.$fx.enemy_mncrer_die_hit_1, `enemy_mncrer_die_hit_1 extracted (tools/local-extract/enemy_bindings.py --extract --id ${MNCRER})`);
   assert.deepEqual(m.enemy_1407_hummbd.buffEvent, { enemy_hummbd_t: { 3: ['enemy_hummbd_die_02'] } });
   // 狂欢时刻's enemy_cnvbln[killed]: its effect is on the units its CreateBuffInRange reaches
   assert.equal(m.enemy_10040_cnvbln?.buffEvent?.['enemy_cnvbln[killed]'], undefined);
+});
+
+// 2026-12-16 (docs/rules/fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트): 新手祭司学徒's death heal is its talent Boom's
+// projectile_enemy_mncrer_heal, which hits every unit of its side in its circle as its 0.7 s life ends; its `_effectsWhenHit`
+// enemy_mncrer_die_hit_1 (EffectBehaviour.OnHitTarget) plays on each — the one at full HP too, which gets no 'heal' event. The
+// sim's 'explode' names them (`hit`); by then the healer's view is gone (the render keeps the one it left at its 'die').
+test('新手祭司学徒 (sim → render): its death heal plays enemy_mncrer_die_hit_1 on every enemy it hits, after its view is gone', { skip: NO_FX }, async () => {
+  const fetch0 = globalThis.fetch;
+  try {
+    const h = makeBattle({ timeLimit: 900, autoFinish: false, seed: 5, units: [] });
+    h.step();
+    const e = h.spawn(MNCRER, { pos: [10, 6] }), hurt = h.spawn(MNCRER, { pos: [10, 6] }), full = h.spawn(MNCRER, { pos: [10, 6] });
+    hurt.hp = hurt.s.maxHp / 2;
+    const from = h.events.length;
+    h.b.kill(e, null);
+    let k = -1, ev = [];
+    for (let i = 0; i < 200 && k < 0; i++) {
+      h.step();
+      ev = h.events.slice(from);
+      k = ev.findIndex((x) => x[0] === 'fx' && x[1] === 'explode' && x[4]?.id === e.id);
+    }
+    assert.ok(k >= 0, 'the heal strikes');
+    assert.deepEqual([...ev[k][4].hit].sort(), [hurt.id, full.id].sort(), 'both units in its circle, healed or not');
+    assert.equal(ev[k][4].ability, 'Boom');
+    assert.ok(ev.some((x) => x[0] === 'heal' && x[1] === hurt.id) && !ev.some((x) => x[0] === 'heal' && x[1] === full.id), 'only the hurt one has a heal event');
+    const { L, seen } = await layer([BALLOON, MNCRER, 'enemy_1407_hummbd']);
+    const view = (u) => ({ id: u.id, x: u.x, y: u.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: u.id, side: 'enemy', defId: MNCRER, form: null } });
+    const views = new Map([e, hurt, full].map((u) => [u.id, view(u)]));
+    L.onEvent(['tick'], views);
+    L.onEvent(ev.find((x) => x[0] === 'die' && x[1] === e.id), views);
+    views.delete(e.id);   // its fade ended before the strike
+    seen.length = 0;
+    L.onEvent(ev[k], views);
+    const hits = seen.filter((p) => Array.isArray(p.names) && p.names.includes('enemy_mncrer_die_hit_1'));
+    assert.equal(hits.length, 2, `one on each unit hit: ${JSON.stringify(seen)}`);
+    assert.equal(L.ownsFx(ev[k]), true, 'no stand-in heal ring (the projectile has no effect of its own on the spot)');
+  } finally { globalThis.fetch = fetch0; }
 });

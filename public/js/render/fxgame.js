@@ -7368,6 +7368,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const dshells = [];   // { x, y, id, pr, src, marks: [live entries], done }
   /** @type {Map<unknown, { t: number, rec: Pick<DShell, 'src' | 'pr'> }>} */
   const dblasts = new Map();   // thrower id → { t: the battle clock of its blast, rec }
+  /** @type {Map<unknown, View>} */
+  const edead = new Map();   // a fallen enemy's id → its view (eprojAreaFx: a death talent's burst after the view is gone)
+  /** @param {unknown} id @param {View} v */
+  const edeadKeep = (id, v) => { if (!eOn(v)) return; edead.delete(id); edead.set(id, v); if (edead.size > 64) edead.delete(edead.keys().next().value); };
   /** @type {Map<unknown, { src: View, pr: { hit: string[] } }>} */
   const tileShots = new Map();   // enemy id → its running area projectile (TILE_AREA_SHOTS), kept past the enemy's death
   /** @param {Ev} e @param {Views} views */
@@ -7877,13 +7881,20 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   function eprojAreaFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]);
     if (!o || typeof o !== 'object' || o.id == null || typeof o.ability !== 'string' || !o.ability) return false;
-    const v = /** @type {View} */ (views.get(o.id));   // (eOn and `&& v` test it)
+    // (2026-12-16) a burst naming the units it hits (`hit`) may come after its fallen owner's view is gone: the view it left
+    const v = /** @type {View} */ (views.get(o.id) || (Array.isArray(o.hit) ? edead.get(o.id) : undefined));   // (eOn and `&& v` test it)
     const pr = (eOn(v) ? eskillPart(v, o.ability)?.proj : null) || (e[1] === 'zone' && !failed && q() !== 'low' ? ezoneShots.get(o.id) : null);
     if (e[1] === 'zone') ezoneShots.delete(o.id);
     if (!pr) return false;
     const flew = Array.isArray(pr.trail) && pr.trail.length > 0;
     const names = [...new Set([...(flew ? [] : [...(pr.start || []), ...(pr.targetStart || []), ...(pr.tileStart || [])]), ...(pr.reached || [])])].filter((n) => efx(n));
     const at = { x: Number(e[2]), y: Number(e[3]), z: 0 };
+    // 2026-12-16 (docs/rules/fx.md 「쓰러질 때 재능 이펙트」): a burst that names the units it hits (`hit`, not its damage or heal
+    // events — a unit healed at full HP has none): its projectile's `_effectsWhenHit` on each (EffectBehaviour.OnHitTarget)
+    // — 新手祭司学徒's death heal (projectile_enemy_mncrer_heal → enemy_mncrer_die_hit_1; no effect of its own on the spot)
+    const hitOn = e[1] === 'explode' && Array.isArray(o.hit) && v ? /** @type {string[]} */ (pr.hit || []).filter((/** @type {string} */ n) => !!efx(n)).slice(0, MAX_HIT_FX) : [];
+    if (hitOn.length) for (const id of /** @type {unknown[]} */ (o.hit)) { const t = views.get(id); if (t && t.alive !== false) eplay(v, hitOn, { at: t }); }
+    if (!names.length && hitOn.length) return true;
     // 2026-11-26 (docs/rules/sim.md 「래트킹·'즈자이'의 투사체」 화면): an area that stays where it was put (not flown there) hits
     // the units in it each period with its projectile's `_effectsWhenHit` (EffectBehaviour.OnHitTarget, every hit) — on each
     // unit its 'dmg' hits until it ends (ezoneHit), not only within eskillHit's 3 s of the cast: 鼠王's 沙狱 (projectile_mousek_s2
@@ -10668,6 +10679,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           }
           const v = views.get(e[1]);
           if (v?.info?.side === 'enemy' && e[2] !== 'forcedExit') edeathFx(v); // 2026-10-10: its dead effect
+          if (v?.info?.side === 'enemy') edeadKeep(e[1], v); // 2026-12-16: its view, for a death talent's burst after it is gone (eprojAreaFx)
           else if (v) allyDeathFx(v, dieIsDeath(e)); // 2026-10-11: an operator's / token's dead effect
           unitEndFx(e[1], v); // 2026-10-21: a kit plan's end effect where it stood (圣聆初雪's thawing tile)
           charges.delete(e[1]); // (its held charge effects: stopOwned above)
@@ -10890,7 +10902,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       lastAtk.clear(); healAtk.clear(); aimed.clear(); chainLines.clear(); strikes.clear(); lastHit.clear(); lastAttackFx.clear(); movers.clear(); notes.clear(); gone.clear(); disappeared.clear(); bbSwitches.length = 0; wolves.clear(); packs.clear(); lemMarks.clear(); lemMarkFx.clear();
       for (const r of trails) if (r.back && !r.lost) boomerangCaught(r.src); // local patch: back in hand for the next battle
       trails.length = 0; pending.length = 0; // local patch
-      castsDelayed.length = 0; zones.clear(); eborn.clear(); eskillSeen.clear(); elines.clear(); ebreath.clear(); eshotLand.clear(); eshotLast.clear(); emortars.length = 0; dshells.length = 0; dblasts.clear(); tileShots.clear(); ezoneHits.clear();
+      castsDelayed.length = 0; zones.clear(); eborn.clear(); eskillSeen.clear(); elines.clear(); ebreath.clear(); eshotLand.clear(); eshotLast.clear(); emortars.length = 0; dshells.length = 0; dblasts.clear(); edead.clear(); tileShots.clear(); ezoneHits.clear();
       deployed.clear(); onField.clear(); moved.clear(); startedOnce.clear(); opDead.clear(); ebuffs.clear(); // 2026-10-11
       linkAxes.clear(); linkRuns.clear(); // 2026-10-22
       brokeOwn.clear(); // 2026-10-23

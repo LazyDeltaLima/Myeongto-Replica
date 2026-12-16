@@ -1028,10 +1028,13 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     if (c.reason !== 'killed') return;
     b.fx('ownerKilled', { x: e.x, y: e.y, id: e.id, buff: 'enemy_mncrer_heal_water', ev: 3 });
     const { x, y } = talentShotSpot(e, 'Boom'), r = T(ab, 'Boom.projectile_range') ?? 0, scale = T(ab, 'Boom.heal_scale') ?? 0;
+    // fx 'explode' names the talent (`id`, `ability` Boom) and every unit its projectile hits (`hit`), healed or at full
+    // HP: the projectile's `_effectsWhenHit` enemy_mncrer_die_hit_1 plays on each (render/fxgame.js eprojAreaFx)
     const strike = () => {
-      b.fx('explode', { x, y, r, kind: 'heal' });
+      const hit = b.enemiesInRadius(x, y, r).filter((o) => o !== e && o.alive);
+      b.fx('explode', { x, y, r, kind: 'heal', id: e.id, ability: 'Boom', hit: hit.map((o) => o.id) });
       const amt = e.s.atk * scale;
-      for (const o of b.enemiesInRadius(x, y, r)) if (o !== e && o.alive) b.heal(e, o, amt);
+      for (const o of hit) b.heal(e, o, amt);
     };
     const life = boomLife(e, 'Boom');
     if (life > 0) b.after(life, strike, { holdsBattle: true }); else strike();

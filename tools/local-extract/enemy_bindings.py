@@ -1221,6 +1221,13 @@ def emit_part(abilities, projs):
         # projectile — its effects were left out of the table and of the extraction
         own = list(a.get('projectiles') or []) + [{'key': x['key'], 'mount': None} for x in a.get('otherProjectiles') or []
                                                    if x.get('field') == '_buffs.blackboard.valueStr']
+        # (2026-12-16) … and one its talent buff's template emits by name (EmitProjectile `_projectileKey`, template_info
+        # `projectiles`) when it has none of its own: 新手祭司学徒's Boom (enemy_mncrer_heal → projectile_enemy_mncrer_heal, its
+        # `_effectsWhenHit` enemy_mncrer_die_hit_1 on each unit it heals — docs/rules/fx.md 「쓰러질 때 재능 이펙트」). The
+        # root's talents only: a mode's talent buff (假想敌：鳍's Charge/StackPassive) or a general ability (盐坨子炮's
+        # TargetEffectManager) re-emits a projectile its own attack or skill already binds
+        if not own and a['path'].startswith('Talents/'):
+            own = [{'key': k, 'mount': None} for b in a.get('buffs') or [] for k in (b.get('template') or {}).get('projectiles') or []]
         for p in own:
             if proj is None and p['key'] in projs:
                 pr = projs[p['key']]

@@ -234,3 +234,24 @@ test('스펙터 디 언체인드: S2 plays the red ring on her saw (buff_02, mou
     assert.deepEqual(m.attach[m.modes.indexOf('S2')], ['ghost2_skill_02_buff_02', 'ghost2_skill_02_buff_03']);
     assert.deepEqual(TABLE.char_1023_ghost2.sp0.F.bone, 'B_W_Ring');
   });
+
+// 2026-12-16 (official client: an animator whose muzzle field is empty gives its foot Transform — docs/rules/sim.md 「투사체의
+// 출발·도착 점」): a prefab without a muzzle records its foot as `muzzle` { foot: 1, at [0, 0] } (enemy_bindings.py
+// points_of_bundle). The render table carries the same record as the reviewed one (rows moved one by one, not regenerated),
+// and a MUZZLE effect / shot of that enemy stands at its skeleton's origin (specialPoint → pointOn), not the unit's ground point.
+test('a prefab without a muzzle: its foot muzzle is in the render table too, and pointOn puts it at the skeleton\'s origin', { skip: !existsSync(ENEMY_MODES) && 'no extracted enemy effects' }, () => {
+  const em = JSON.parse(readFileSync(ENEMY_MODES, 'utf8'));
+  const rec = JSON.parse(readFileSync(new URL('tools/assets/local-enemy-bindings.json', ROOT), 'utf8'));
+  const missing = [];
+  let n = 0;
+  for (const [id, r] of Object.entries(rec)) {
+    const m = r?.points?.muzzle;
+    if (id.startsWith('$') || !m || !Object.values(m).some((s) => s?.foot) || !em[id]) continue;
+    n++;
+    if (JSON.stringify(em[id].points?.muzzle) !== JSON.stringify(m)) missing.push(id);
+  }
+  assert.ok(n > 200, `the foot muzzles of the reviewed record (${n})`);
+  assert.deepEqual(missing, [], 'move the row (enemy-modes.json points.muzzle = local-enemy-bindings.json\'s)');
+  const p = pointOn(em.enemy_10156_mncrer.points.muzzle, skel({}), false);
+  assert.ok(p && Math.abs(p.x) === 0 && Math.abs(p.y) === 0, `新手祭司学徒's muzzle is its foot: ${JSON.stringify(p)}`);
+});
