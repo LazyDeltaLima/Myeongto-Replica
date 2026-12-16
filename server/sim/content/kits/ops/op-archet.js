@@ -36,6 +36,8 @@ const AROUND_R = 1.5;
 /** 空弦 S2: the hits on one enemy after the first come this far apart (projectile_chr_archet_s2's BounceHitBehaviour
  *  `_perDamageInterval` with `_bounceTimesAsDamageTimes`, no blackboard key in skchr_archet_2 — official client). */
 const PURSUIT_HIT_IV = 0.15;
+/** 空弦 S2's projectile: each of its hits carries it as the 'dmg' moment (its `_effectsWhenHit` per hit — official client). */
+const S2_PROJECTILE = 'projectile_chr_archet_s2';
 
 /** @type {KitFns} */
 export default {
@@ -60,7 +62,9 @@ export default {
     if (num(bb.ability_range_forward_extend) > 0) tg.rangeExtend = Math.round(bb.ability_range_forward_extend);
     if (num(bb['attack@max_target']) > 1) tg.maxTargets = Math.floor(bb['attack@max_target']);
     if (Object.keys(tg).length) skill.targeting = tg;
-    const physHit = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ scale, /** @type {string} */ tag) => battle.dealDamage(unit, e, { amount: unit.s.atk * scale * profileMul(battle, unit, e), type: 'phys', isSkill: true, tags: ['skill', tag] });
+    // `moment`: the projectile whose `_effectsWhenHit` this hit makes (the 'dmg' moment, render/fx/kitofficial.js 'hit') — on a
+    // cancelled hit too (a projectile's OnHitTarget runs its behaviours before the damage)
+    const physHit = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ e, /** @type {number} */ scale, /** @type {string} */ tag, /** @type {string | null} */ moment = null) => battle.dealDamage(unit, e, { amount: unit.s.atk * scale * profileMul(battle, unit, e), type: 'phys', isSkill: true, tags: ['skill', tag], ...(moment ? { moment, momentOnVoid: true } : {}) });
     /** @type {KitSpec} */
     const kit = {
       skills: {
@@ -98,8 +102,9 @@ export default {
                       onHit: (/** @type {{ target: Unit | null }} */ { target: t }) => { if (t && t.alive) physHit(battle, unit, t, sc2, 'archetScatter'); },
                     });
                   }
-                  // 'volley' { targets, from, speed }: the scattered arrows leave the enemy the arrow reached (`from`) at `speed`
-                  fx(battle, 'volley', unit, { targets: others.map((/** @type {Unit} */ e) => e.id), ...(target ? { from: target.id, speed } : {}), skill: 'archet_1' });
+                  // 'volley' { targets, from, speed }: the scattered arrows leave the enemy the arrow reached (`from`) at `speed`; the
+                  // event's point is that enemy's (the client draws from it when its view is gone)
+                  fx(battle, 'volley', unit, { targets: others.map((/** @type {Unit} */ e) => e.id), ...(target ? { from: target.id, speed, x: from.x, y: from.y } : {}), skill: 'archet_1' });
                 },
               },
             };
@@ -129,8 +134,8 @@ export default {
                     from, target, speed: path.speed, ends: path.ends, visual: 'arrow', source: unit, hitDead: true,
                     onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x, y }) => {
                       if (t && t.alive) {
-                        physHit(battle, unit, t, sc, 'archetPursuit');
-                        for (let i = 1; i < n; i++) battle.after(i * PURSUIT_HIT_IV, () => { if (t.alive) physHit(battle, unit, t, sc, 'archetPursuit'); });
+                        physHit(battle, unit, t, sc, 'archetPursuit', S2_PROJECTILE);
+                        for (let i = 1; i < n; i++) battle.after(i * PURSUIT_HIT_IV, () => { if (t.alive) physHit(battle, unit, t, sc, 'archetPursuit', S2_PROJECTILE); });
                       }
                       if (n <= 1) return;
                       const next = enemiesAround(battle, unit, x, y, AROUND_R, seen)[0];

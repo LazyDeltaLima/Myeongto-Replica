@@ -2283,6 +2283,20 @@
 - 확인: 단위 `test/render/skill-shot-trail.test.js`. Windows Chrome 디버그 아레나: 维什戴尔 S1 `wisdel_skill_01_hit` 3·`_hit_02` 3, 일반 공격
   `wisdel_attack_01_hit_02` 3, S3 `wisdel_skill_03_hit_02` 2, 异客 S1 `pasngr_skill_01_hit` 3, 歌蕾蒂娅 S1 `glady_skill_01_hit` 7, 断崖 S1
   `ayer_skill_01_hit` 3, 오류 0. [화면 미확인: 폭발 크기·자리 공식 녹화 대조]
+- 아르케토(`char_332_archet`, 오퍼레이터) S1·S2의 둘째 화살 (2026-12-16, 공식 클라에서 확인): ① S2 튕기는 화살 `projectile_chr_archet_s2`의
+  맞힘 이펙트 `archet_skill_02_hit`(`EffectBehaviour` `_effectsWhenHit`)는 **타격마다** 나온다 — `BounceHitBehaviour`가 닿은 적을 곧바로 치고 나머지를
+  `_perDamageInterval` 0.15초 간격으로 예약(그 람다가 `DealHitTarget(대상, false)`)하고, 그것이 `SelectorHitBehaviour.DealHitTarget` →
+  `Projectile.DealHitTarget` → 가상 `OnHitTarget`(슬롯 52)으로 가서 행동마다 `OnHitTarget`, `EffectBehaviour.OnHitTarget`이 대상이 살아 있으면
+  `_effectsWhenHit`을 만든다(프리팹에 `_onlyPlayHitEffectOnce` 없음). 피해(`ActionController.OnHitTarget`)보다 먼저라 회피된 타격에도 나온다. 그래서
+  키트(`op-archet.js`)가 S2의 타격마다 'dmg' 순간 `projectile_chr_archet_s2`(`momentOnVoid`)를 싣고 `kitofficial.js` `hit.archet`이 그 키의
+  `hit`(`tpl` `role: 'hit'` — `build-fx-plays.mjs`가 바인딩 행에서 읽음)을 맞은 적에 한 번씩 그린다; `fxgame.js skillShotFx`는 S2 화살이 닿을 때
+  그리지 않는다(`BOUNCE_SHOT.archet_2.dmgHits`). 전: 그린 화살이 닿을 때 한 번(한 적에 다섯 번 치는 첫 적도 한 번). ② S1 흩뿌린 화살('volley'
+  `skill: 'archet_1'`, `from`·`speed`)은 `kitofficial.js volley.archet`이 `projectile_chr_archet_s1_2`의 `_mainEffect` `archet_skill_01_trail_02`를
+  닿은 적의 명중점에서(그 적이 방금 쓰러졌어도 — `fromDead`, 뷰가 없으면 사건의 점 = 그 적의 자리) 각 적에게 사건의 속도(기록 `scatter.speed` 6)로
+  날리고 닿을 때 그 `_effectsWhenHit` `archet_skill_01_hit_02`를 그린다(이름은 둘 다 `plays.json` — 손 이름 없음). 전: `skillShotFx`가 그것을 S2
+  튕김으로 보고 `BOUNCE_SHOT`의 S2 꼬리 `archet_skill_02_trail_02`를 그렸고(761c7eefd 앞에는 그녀의 총구에서 S1 꼬리로) 맞힘은 S1 두 이름 모두.
+  [화면 미확인] 재발 방지: `test/render/skill-shot-alt-fx.test.js` 「空弦 S2: its hit effect on each of its hits」·「空弦 S1 'volley' `from`」
+  (렌더 두 파일을 되돌려 실패를 봄).
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)
 

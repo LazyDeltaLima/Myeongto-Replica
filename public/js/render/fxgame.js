@@ -3078,9 +3078,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   }
   // 2026-10-24 (묶음 S9): a bouncing skill shot's later flights — 空弦 S2's projectile_chr_archet_s2 `_replaceMainEffectWhenReach`
   // with `_mainEffectToReplace` archet_skill_02_trail_02 (EN [uc]projectiles.ab); they fly at the speed the sim's event carries
-  // (its `_speedAfterFirstReach`, data shot `bounce`: server kits op-archet.js)
-  /** @type {Readonly<Record<string, { name: string } | undefined>>} */
-  const BOUNCE_SHOT = Object.freeze({ archet: Object.freeze({ name: 'archet_skill_02_trail_02' }) });
+  // (its `_speedAfterFirstReach`, data shot `bounce`: server kits op-archet.js). Keyed by the event's `skill` (2026-12-16: her
+  // S1's 'volley' `from` is its scattered arrows, render/fx/kitofficial.js volley). `dmgHits`: the shot's hits are not drawn as
+  // it lands — they are the sim's 'dmg' moments, one per hit (kitofficial.js hit: her S2 hits an enemy several times)
+  /** @type {Readonly<Record<string, { name: string, dmgHits?: boolean } | undefined>>} */
+  const BOUNCE_SHOT = Object.freeze({ archet_2: Object.freeze({ name: 'archet_skill_02_trail_02', dmgHits: true }) });
   const shotLand = new WeakMap();   // view → when the last skill shot drawn at it lands (clockS)
   /**
    * 2026-10-21 (이펙트 연결 전수 ①): a skill's own projectile (modes.json skills[i].shot, char_modes.py — the `_mainEffect`
@@ -3190,10 +3192,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const ids = e[1] === 'pull' ? [o.id] : Array.isArray(o.targets) ? o.targets : [];
     // (2026-10-24, 묶음 S9) a bounce ('volley' `from`: the enemy the arrow left — 空弦 S2) flies after the skill's window, once
     // the drawn arrow has reached `from` (shotLand: a drawn flight can end after the sim's reach)
-    const trail = o.from != null && Number(o.speed) > 0 ? BOUNCE_SHOT[/** @type {string} */ (bundleOf(src)?.bundle)] : null;
-    const bounce = trail ? { ...trail, speed: Number(o.speed) } : null, at = bounce ? views.get(o.from) : null;
+    const own = BOUNCE_SHOT[String(o.skill)] ?? null;
+    const trail = o.from != null && Number(o.speed) > 0 ? own : null;
+    const bounce = trail ? { name: trail.name, speed: Number(o.speed) } : null, at = bounce ? views.get(o.from) : null;
     if ((!src?._fxSkillOn && !at) || !ids.length || (o.from != null && !at)) return false;
-    const sk = skillBind(src), hits = extracted(src, sk?.shotHit?.length ? sk.shotHit : sk?.target);
+    const sk = skillBind(src), hits = own?.dmgHits ? [] : extracted(src, sk?.shotHit?.length ? sk.shotHit : sk?.target);
     let n = 0;
     for (const id of ids) {
       const tgt = views.get(id);

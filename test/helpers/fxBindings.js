@@ -40,6 +40,7 @@ export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]'
   'projectile_chr_bdhkgt_s2',   // (2026-12-02) 지에윈 S2's disc hits (op-bdhkgt.js)
   'projectile_chr_svash2_s3_bird',   // (2026-12-14) 凛御银灰 S3's bird from another operator (op-svash2.js jointTurn)
   'projectile_chr_narant_s2',   // (2026-12-09) 娜仁图亚 S2's way back (op-narant.js)
+  'projectile_chr_archet_s2',   // (2026-12-16) 空弦 S2's hits, one per hit (op-archet.js)
   'skchr_morphs_1',   // (2026-12-03) 莫菲丝 S1's strike (op-morphs.js)
   'necras_s_2',   // (2026-12-09) 死芒 S2's tick on a linked enemy (op-necras.js)
   // 묶음 S6 (2026-10-24)
@@ -67,7 +68,7 @@ export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]'
 /** The sample inputs a kit plan is called with (every branch of the plans in KIT_OFFICIAL). */
 const KIT_O = [
   {}, { left: 0 }, { left: 1 }, { n: 0 }, { n: 1 }, { n: 2 }, { n: 1, max: 3 }, { n: 2, max: 3 }, { n: 3, max: 3 }, { n: -1 }, { charged: 0 }, { charged: 1 },
-  { skill: 'swire2_3', targets: [4, 5] }, { token: 'token_10058_sbell2_icetgt' },
+  { skill: 'swire2_3', targets: [4, 5] }, { skill: 'archet_1', targets: [4, 5], from: 3, speed: 6 }, { token: 'token_10058_sbell2_icetgt' },
   { cells: [[0, 0, 1], [0, 1, 2], [0, 2, 5], [0, 3, 0]] }, { mode: 'Range' }, { mode: 'Melee' }, { signal: 'fireToToken' },
   { signal: 'bomb' }, { name: 'extradition' }, { id: 1, src: 1 }, { cap: 12, n: 12, sk: 1 }, { cap: 12, n: 12, sk: 2 },
   { cap: 12, n: 12, sk: 3 }, { duration: 5 }, { t: 3 }, { ids: [6], off: [7] }, { t: [[6, 0], [7, 1], null] }, { src: 6, cd: 1.5 },

@@ -164,6 +164,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       const o = { left: 0, t: 2, id: 1, of: 2, n: 2, cap: 3, name: 'extradition', cells: [[1, 1, 1], [2, 1, 3], [3, 1, 5], [4, 1, 0]], skill: 'swire2_3', targets: [2], token: 'token_10058_sbell2_icetgt', ids: [2], off: [3], picks: [2], src: 2, cd: 1.5 };
       if (n === 'whitw2Drones') o.t = [[2, 0], [3, 1]];
       if (n === 'tokenMode') o.born = 1;
+      if (n === 'volley') Object.assign(o, { skill: 'archet_1', from: 3, speed: 6 });   // (空弦 S1's scattered arrows)
       if (n === 'tockaFx') Object.assign(o, { s: 2, shot: 1 });
       if (n === 'seaArea') Object.assign(o, { pts: [[4, 9], [7, 10], [4, 12]], delay: 0.5, duration: 19 });
       if (n === 'shield' && b === 'lmlee') o.kind = 'lmlee';

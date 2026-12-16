@@ -74,7 +74,9 @@ import { whenPlays } from './conds.js';
  * as this play for `life` (none given: the key's LIMITED seconds) — with life 'unit' its `end` prefab as `end` —, and each
  * prefab it creates once (`once`) for its own duration. A projectile's key (its `trail` / `reach` / `hit`): with `fly`, the
  * flight is its one `_mainEffect`, with its `_effectsWhenHit` as `hit` when it flies `to` units, and each of its
- * `_effectsWhenReached` plays once on the event's point as it lands (`after: 'fly'`); without `fly`, they play once on `on`.
+ * `_effectsWhenReached` plays once on the event's point as it lands (`after: 'fly'`); without `fly`, they play once on `on`
+ * — with `role: 'hit'` (2026-12-16) its `_effectsWhenHit` instead, once on `on` (a projectile that hits one unit several
+ * times: the sim's 'dmg' moments, one per hit).
  * 2026-10-23 (묶음 K3): `when` (a state, render/fx/conds.js) also plays the key's rows behind conditions that hold in it —
  * `{ back }` the deployed direction, `{ stacks, bb }` a stack count and its bounds, `{ all: true }` the event stands for
  * every condition of the key's rows (the sim decided them; never a choice between prefabs — fx-bindings.test.js).
@@ -368,6 +370,10 @@ export const KIT_OFFICIAL = {
     // (2026-12-09) 娜仁图亚 S2 恶魇: projectile_chr_narant_s2's EffectBehaviour `_effectsWhenHit` narant_skill_02_hit_01 on each
     // enemy its way back hits (NarantS2HitBehaviour.DealHitTarget → the projectile's hit; op-narant.js S2_PROJECTILE)
     narant: cite('projectile_chr_narant_s2', (o) => (o.k === 'projectile_chr_narant_s2' ? { play: [once('narant_skill_02_hit_01', 'id')] } : null)),
+    // (2026-12-16) 空弦 S2: projectile_chr_archet_s2's EffectBehaviour `_effectsWhenHit` on each of its hits — BounceHitBehaviour hits
+    // the enemy it reached now and the rest `_perDamageInterval` apart, each through Projectile.DealHitTarget → OnHitTarget, whose
+    // behaviours make the hit effects (no `_onlyPlayHitEffectOnce`); the kit's moment on each hit (ops/op-archet.js)
+    archet: cite('projectile_chr_archet_s2', (o) => (o.k === 'projectile_chr_archet_s2' ? { play: [{ tpl: 'projectile_chr_archet_s2', role: 'hit', on: 'id' }] } : null)),
     // (2026-12-02) 지에윈 S2: the disc projectile_chr_bdhkgt_s2 (MultiHitBehaviour) — its `_effectsWhenHit` bdhkgt_skill_02_hit_01 on
     // each enemy it hits, every 1 s a while it stays (the kit's moment, ops/op-bdhkgt.js)
     bdhkgt: cite('projectile_chr_bdhkgt_s2', (o) => (o.k === 'projectile_chr_bdhkgt_s2' ? { play: [once('bdhkgt_skill_02_hit_01', 'id')] } : null)),
@@ -534,6 +540,11 @@ export const KIT_OFFICIAL = {
   // 2026-11-06: the splash heals (taraxa_s2[splash], projectile_chr_taraxa_s2_2 at speed 5) fly from the unit her heal reached, its hit on each as it lands;
   // 2026-12-15: one event per shot, over the sim's `flight` (hit point → hit point), on its PARACURVE `_raiseHeight` 1
   taraxaSplash: { taraxa: cite('projectile_chr_taraxa_s2_2', () => ({ play: [{ tpl: 'projectile_chr_taraxa_s2_2', fly: 5, to: 'tgt', from: 'from', on: 'op', arc: 1 }] })) },
+  // 2026-12-16: 空弦 S1's scattered arrows (projectile_chr_archet_s1's ScatteredProjectileHitBehaviour → projectile_chr_archet_s1_2):
+  // from the hit point of the enemy the arrow reached (`from`; just felled by it, as often) to each of `targets` at the record's
+  // speed (the event's `speed`), its `_effectsWhenHit` as each lands. Her S2 bounces are fxgame.js skillShotFx's
+  volley: { archet: cite('projectile_chr_archet_s1_2', (o) => (o.skill === 'archet_1' && o.from != null && Number(o.speed) > 0
+    ? { play: [{ tpl: 'projectile_chr_archet_s1_2', fly: Number(o.speed), to: 'targets', from: 'from', fromDead: true }] } : null)) },
   kalts2Takeoff: { kalts2: cite('kalts2_s_3[withdraw]', () => ({ play: [{ tpl: 'kalts2_s_3[withdraw]', on: 'picks' }] })) },
   // … and, S3 picked, the head mark kalts2_skill_03_indicator_head_01 on the operators it would pick while she is not
   // flying (skchr_kalts2_3/Indicator → kalts2_s_3[indicator_fx][fx]): `ids` marked now, `off` no longer
@@ -1269,9 +1280,10 @@ function momentPlan(o, bundle, plays) {
 export function tplPlays(p, plays) {
   const k = plays?.keys?.[p.tpl];
   if (!k) return [];
-  const { tpl, when, ...rest } = p;
+  const { tpl, when, role, ...rest } = p;
   /** @param {string} on @param {{ after?: string }} after */
   const reach = (on, after) => (k.reach || []).map((n) => ({ n, on, life: 'once', ...after }));
+  if (role === 'hit') return (k.hit || []).map((n) => ({ ...rest, n, on: rest.on ?? 'op', life: 'once' }));
   if (rest.fly != null) {
     if (k.trail?.length !== 1) return [];
     return [{ ...rest, n: k.trail[0], ...(rest.to && k.hit?.length ? { hit: [...k.hit] } : {}) }, ...reach('point', { after: 'fly' })];

@@ -25,6 +25,8 @@ export const PLAYS = Object.freeze({ keys: {
   'ep_fire_magic_res_down': { held: ['buff_burn'] },
   'ep_water_def_down': { held: ['buff_defdown'] },
   'archet_t_2': { held: ['archet_buff_01_start'] },
+  'projectile_chr_archet_s1_2': { trail: ['archet_skill_01_trail_02'], hit: ['archet_skill_01_hit_02'] },
+  'projectile_chr_archet_s2': { trail: ['archet_skill_02_trail_01'], hit: ['archet_skill_02_hit'] },
   'demkni_t_1': { held: ['demkni_buff_01_self'] },
   'catsld_t_1[shield_mark]': { held: ['token_cathy_catsld_shield_01'], end: ['token_cathy_catsld_shield_01_end'] },
   'cello_t_1': { held: ['cello_buff_01'] },

@@ -2,7 +2,9 @@
 // 「타격별 투사체·쏠 때 대상 이펙트」):
 //  - a skill whose window has no attack shoots its skill's projectile from its kit event (fxgame.js skillShotOut): 流星 S2's
 //    arrows ('volley'), 崖心 S2's harpoon ('pull'), 锡人's alchemy unit ('zone' — its reach effects as it lands); the hits
-//    wait for the landing; 空弦 S2's bounces ('volley' `from`, 2026-10-24 묶음 S9);
+//    wait for the landing; 空弦 S2's bounces ('volley' `from`, 2026-10-24 묶음 S9), its hits one per damage (2026-12-16: the
+//    'dmg' moment projectile_chr_archet_s2, render/fx/kitofficial.js hit); 空弦 S1's scattered arrows from the enemy the arrow
+//    reached (kitofficial.js volley, projectile_chr_archet_s1_2's plays);
 //  - an ability group casts one child per attack (client AbilityRandomGroup, char_modes.py ability_groups → altFx): the child
 //    of the clip the model swings plays its own cast / hits / shot-start effects (迷迭香, 凛御银灰, 仇白);
 //  - a mode with a COMBAT state ability (Body/Combat) casts and hits with its effects on a swing at an enemy it blocks
@@ -70,13 +72,18 @@ const files = {
     slchan: ['slchan_skill_01_trail', 'slchan_skill_02_line', 'slchan_skill_02_hit', 'slchan_skill_01_buff'],
     tinman: ['tinman_skill_02_trail_02', 'tinman_skill_02_range_01', 'tinman_skill_02_start_01'],
     gnosis: ['gnosis_attack_trail', 'gnosis_skill_01_trail', 'gnosis_attack_hit', 'gnosis_skill_01_hit'],
-    archet: ['archet_skill_02_trail_01', 'archet_skill_02_trail_02', 'archet_skill_02_hit'],
+    archet: ['archet_skill_02_trail_01', 'archet_skill_02_trail_02', 'archet_skill_02_hit', 'archet_skill_01_trail_02', 'archet_skill_01_hit_02', 'archet_skill_01_hit'],
     rosmon: ['rosmon_attack_A_start', 'rosmon_attack_B_start', 'rosmon_attack_A_start_02', 'rosmon_attack_A_hit_01', 'rosmon_attack_B_hit_01', 'rosmon_attack_A_hit_02'],
     qiubai: ['qiubai_attack_start_01', 'qiubai_attack_hit_01', 'qiubai_attack_combat_A_start_01', 'qiubai_attack_combat_A_hit_01', 'qiubai_attack_combat_B_start_01', 'qiubai_attack_combat_B_hit_01'],
   } },
   '/assets/local/fx/modes.json': Object.fromEntries(OPS.map((id) => [id, BIND(id)])),
   '/assets/local/fx/enemy-index.json': { bundles: {} },
   '/assets/local/fx/enemy-modes.json': { $fx: {} },
+  // (tools/build-fx-plays.mjs from the binding rows: the two projectiles' `_mainEffect` / `_effectsWhenHit`)
+  '/assets/local/fx/plays.json': { keys: {
+    projectile_chr_archet_s1_2: { held: [], once: [], end: [], trail: ['archet_skill_01_trail_02'], hit: ['archet_skill_01_hit_02'] },
+    projectile_chr_archet_s2: { held: [], once: [], end: [], trail: ['archet_skill_02_trail_01'], hit: ['archet_skill_02_hit'] },
+  } },
 };
 const settle = () => new Promise((r) => setTimeout(r, 10));
 
@@ -117,9 +124,39 @@ test('空弦 S2 \'volley\' `from`: each bounce flies trail_02 from the enemy the
   layer.onEvent(['fx', 'volley', 0, 0, { id: 4, targets: [9], from: 8, speed: 6, skill: 'archet_2' }], views);
   assert.deepEqual(take('spawn'), [], 'the drawn arrow has not reached 8 yet');
   layer.update(0.25);   // 2 tiles at 10 tiles / s
-  assert.deepEqual(take().filter((s) => /trail|hit/.test(s)).sort(), ['attackHit:archet_skill_02_hit@8', 'spawn:archet_skill_02_trail_02']);
+  assert.deepEqual(take().filter((s) => /trail|hit/.test(s)).sort(), ['spawn:archet_skill_02_trail_02'], 'no hit at the landing: the damage brings it');
   layer.update(0.2);   // 1 tile at the event's `speed` (its `_speedAfterFirstReach` 6)
-  assert.deepEqual(take('attackHit'), ['attackHit:archet_skill_02_hit@9']);
+  assert.deepEqual(take('attackHit'), []);
+}));
+
+test('空弦 S2: its hit effect on each of its hits — the \'dmg\' moment projectile_chr_archet_s2, 0.15 s apart', () => withLayer(async ({ layer, op, foe, take }) => {
+  const views = new Map([[4, op(4, 'char_332_archet', 1)], [8, foe(8, 2)]]);
+  layer.onEvent(['skill', 4, 1], views);
+  layer.onEvent(['fx', 'volley', 0, 0, { id: 4, targets: [8], skill: 'archet_2' }], views);
+  layer.onEvent(['skill', 4, 0], views);
+  layer.update(0.2);
+  take();
+  const hit = () => ['dmg', 8, 120, 'phys', 0, 4, 0, null, [['projectile_chr_archet_s2', 4]]];
+  for (let i = 0; i < 3; i++) { layer.onEvent(hit(), views); layer.update(0.15); }
+  assert.deepEqual(take().filter((s) => /hit/.test(s)), ['spawn:archet_skill_02_hit', 'spawn:archet_skill_02_hit', 'spawn:archet_skill_02_hit'],
+    'one per hit (Projectile.DealHitTarget → OnHitTarget → EffectBehaviour `_effectsWhenHit`)');
+  layer.onEvent(['voidHit', 8, 0, 'phys', 0, 4, 0, null, [['projectile_chr_archet_s2', 4]]], views);
+  assert.deepEqual(take().filter((s) => /hit/.test(s)), ['spawn:archet_skill_02_hit'], 'a dodged hit too: the behaviours run before the damage');
+}));
+
+test('空弦 S1 \'volley\' `from`: the scattered arrows fly trail_02 from the enemy the arrow reached, hit_02 as each lands', () => withLayer(async ({ layer, op, foe, take }) => {
+  const views = new Map([[4, op(4, 'char_332_archet', 0)], [8, foe(8, 2)], [9, foe(9, 3)], [10, foe(10, 2.6)]]);
+  layer.onEvent(['skill', 4, 1], views);
+  take();
+  views.get(8).alive = false;   // felled by the arrow that scatters
+  layer.onEvent(['fx', 'volley', 2, 0, { id: 4, targets: [9, 10], from: 8, speed: 6, x: 2, y: 0, skill: 'archet_1' }], views);
+  const out = take();
+  assert.deepEqual(out.filter((s) => s.startsWith('spawn')), ['spawn:archet_skill_01_trail_02', 'spawn:archet_skill_01_trail_02'],
+    'projectile_chr_archet_s1_2\'s `_mainEffect` at each (not S2\'s trail_02, not her S1 arrow from her muzzle)');
+  layer.update(0.12);   // 0.6 tiles at 6 tiles / s: the nearer one lands
+  assert.deepEqual(take('attackHit'), ['attackHit:archet_skill_01_hit_02@10']);
+  layer.update(0.1);
+  assert.deepEqual(take('attackHit'), ['attackHit:archet_skill_01_hit_02@9'], 'its `_effectsWhenHit` only (not the main arrow\'s hit)');
 }));
 
 test('崖心 S2 \'pull\': the harpoon at the enemy it drags (the event names her: `src`)', () => withLayer(async ({ layer, op, foe, take }) => {
