@@ -166,6 +166,8 @@ test('引星棘刺 ALC-Y stage 3 (规程): 视界 throws a special unit on the f
   assert.deepEqual(act3.aspd, [20, 20, 20, 10], 'stage 3: +10, doubled around the unit on (11,2)');
   // [추정·CN] counted from its reach, not during its flight (docs/rules/diy.md 「쏜즈 더 로드스타·르무엔 새 모듈」)
   assert.deepEqual(act3.inFlight, [10, 10, 10, 10], 'stage 3: not doubled while the unit flies');
+  // the record's `inTime` (projectile_chr_thorn2_e003_s1 `_onlyReachedInTime`, data shot.named — op_projectiles.py reads the
+  // module part's thorn2_e_003_deploy): the fx carries it, the renderer flies the unit over it and waits for it
   assert.deepEqual(act3.reach, [0.5], 'the fx carries the reach time the renderer waits for');
   // the special unit drawn (render/fx/kitofficial.js 'thorn2Extra': projectile_chr_thorn2_e003_s*), once, to its tile; the
   // talent's tile effect (thorn2_buff, 'roadTiles') also on its tile and the 8 around it
@@ -195,7 +197,7 @@ test('引星棘刺 ALC-Y stage 3 (规程): S3 “我的海疆”\'s area takes h
       units: [{ uid: 1, chessId: THORN_ACT3, row: 11, col: 0, dir: 'RIGHT', skillIndex: 2, moduleId }, { uid: 10, chessId: 'chess_char_2_01_a', row: 10, col: 1 }],
     });
     h.step();
-    h.run(1);   // the special unit has reached its tile (EXTRA_REACH)
+    h.run(1);   // the special unit has reached its tile (its record's `inTime`)
     const t = h.unit(1);
     const foe = h.spawn('e', { pos: [10.8, 3] });   // inside the triangle (0,11)–(1,10)–(4,11), far from the line (0,11)–(1,10)
     t.skill.gainSp(999, 'test');

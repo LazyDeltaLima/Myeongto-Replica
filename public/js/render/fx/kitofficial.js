@@ -44,6 +44,8 @@ import { whenPlays } from './conds.js';
  * units in order); or a flight `fly` (tiles / s) from the operator to the event's point —
  * a play with `after: 'fly'` starts when it lands; with `tag`, a later plan's `stop` ends it in the air. A 'point' play may
  * name its own ground point `at: [x, y]`.
+ * 2026-12-16: `flyIn` (s) in place of `fly`: a flight that lands that long after it leaves whatever its length (AdvancedMovement
+ * `_onlyReachedInTime`: its speed is re-set every tick to the distance left ÷ the time left).
  * 2026-11-10: a flight with `start` / `land` [x, y] leaves from / lands on a ground point of its own, `delay` s after the event
  * (a projectile's `_delayToStart`); a rule reads `left` (the event's unit faces left: the client's CheckFaceLOrR).
  * 2026-10-21: a flight with `to` (the event's field naming units) is a projectile at each unit from the operator's muzzle,
@@ -96,8 +98,6 @@ const necrasHit = (o) => ({ n: 'necras_skill_02_hit_01', on: 'id', life: 'tag', 
  */
 const evLob = (o) => (Number(o.height) > 0
   ? { arc: Number(o.height), ...(o.noRaise != null && Number.isFinite(Number(o.noRaise)) ? { noRaise: Number(o.noRaise) } : {}) } : {});
-/** 引星棘刺's special alchemy unit (projectile_chr_thorn2_e003_s*): AdvancedMovement `_speed` (tiles / s); its reach time comes with the event. */
-const THORN2_EXTRA_SPEED = 10;
 /** 引星棘刺 T2 视界's tile aura (Talent/2 tiles_ally CharacterSharedTileAuraAbility): `_effectInterval` (s) between its tile effects. */
 const THORN2_TILE_GAP = 0.06;
 /** @type {Readonly<Record<string, string>>} */
@@ -1167,14 +1167,16 @@ export const KIT_OFFICIAL = {
   },
   // 引星棘刺 ALC-Y stages 2 / 3 (2026-12-03, official client: the module's thorn2_e_003_deploy): the special alchemy unit she
   // throws as she deploys — projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill (Thorn2ExtraProjectile, AdvancedMovement
-  // TRACE_TARGET_WITH_SPEED `_speed` 10, reached by time `_onlyReachedInTime` 0.5): its `_mainEffect` thorn2_attack_trail flown
-  // from her to the event's point (cleared as it reaches), then its `_effectsWhenReached` thorn2_token_0N_buff on that tile
-  // from `reach` s on (the sim's EXTRA_REACH, kit op-thorn2.js: the tiles join her talent then and 'roadTiles' adds them)
+  // TRACE_TARGET_WITH_SPEED with `_onlyReachedInTime`: the client's AdvancedMovement.OnTick sets its speed every tick to the
+  // distance left ÷ the time left, so its `_speed` 10 is never flown): its `_mainEffect` thorn2_attack_trail flown from her to
+  // the event's point over `reach` s (`flyIn`: the record's `inTime` the kit sends — 2026-12-16; cleared as it reaches; none
+  // without it), then its `_effectsWhenReached` thorn2_token_0N_buff on that tile from `reach` s on (kit op-thorn2.js: the
+  // tiles join her talent then and 'roadTiles' adds them)
   // until she leaves (lifetime INFINITY, `_managedBySource`; her next deployment retires it — she has left by then) or, linked
   // to her S3 area ('seaArea' `link`, below), until that area ends if that is later — tagged for the `hold` there.
   thorn2Extra: {
     thorn2: cite(['projectile_chr_thorn2_e003_s1', 'projectile_chr_thorn2_e003_s2', 'projectile_chr_thorn2_e003_s3'], (o, c) => ({ play: [
-      { n: 'thorn2_attack_trail', fly: THORN2_EXTRA_SPEED },
+      ...(Number(o.reach) > 0 ? [{ n: 'thorn2_attack_trail', flyIn: Number(o.reach) }] : []),
       { n: `thorn2_token_0${Math.min(2, Math.max(0, c.skill)) + 1}_buff`, on: 'point', life: 'deployed', tag: 'thorn2Extra', after: Math.max(0, Number(o.reach) || 0) },
     ] })),
   },

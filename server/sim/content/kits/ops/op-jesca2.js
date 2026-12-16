@@ -63,7 +63,7 @@
 //   filter is her own hit-rate roll at the cast, not the target's dodge). Confirmed in the official client. The skill's
 //   end drops a pending shell.
 
-import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid, namedRec } from '../shared/tier1.js';
+import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid, namedRec, shotRecord } from '../shared/tier1.js';
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
@@ -82,9 +82,8 @@ const S3 = 'skchr_jesca2_3';
 /** Her summon 机动盾牌 (talent 灵活应变). */
 export const SHIELD = 'token_10032_jesca2_jckshd';
 /** S3 shell: its projectile, whose flight speed (tiles / s, `_speed` 5) is its record's (data `shot.named`, kits/shared/tier1.js
- *  namedRec), and its collision radius (PRTS 备注). */
+ *  namedRec), and its collision radius its `Selector` CircleCollider2D's (the record's `radius` 0.5, shotRecord; PRTS 备注 「碰撞半径0.5」). */
 const BOMB = 'projectile_chr_jesca2_s3_bomb';
-const BOMB_HIT_RADIUS = 0.5;
 /** The shell's explosion radius when the blackboard lacks it (PRTS "爆炸半径1.7"). */
 const BOMB_BLAST_FALLBACK = 1.7;
 /** Aura refresh period and buff life (s): the kits' aura convention (a unit leaving the tile loses it within one refresh). */
@@ -187,7 +186,7 @@ function shieldKit(owner, { s1Ext }) {
 
 /**
  * S3's shell: from her tile straight ahead to the centre of the farthest tile of her current range, at BOMB's record speed; the
- * first selectable enemy within BOMB_HIT_RADIUS (ground or air) or the end point sets it off.
+ * first selectable enemy within its collider's radius (`hitR`, ground or air) or the end point sets it off.
  * @param {Battle} battle @param {Unit} unit @param {Bb} b3
  */
 function fireBomb(battle, unit, b3) {
@@ -200,7 +199,9 @@ function fireBomb(battle, unit, b3) {
     radius: num(b3['attack@extrabomb.projectile_range'], BOMB_BLAST_FALLBACK),
     stun: num(b3['attack@extrabomb.stun'], 5),
     speed: namedRec(unit, BOMB).speed,
+    hitR: Number(shotRecord(unit, BOMB).radius),
   };
+  if (!(bomb.hitR > 0)) throw new Error(`${unit.def?.charId}: ${BOMB} without its collider radius (tools/local-extract/op_projectiles.py collider_radii)`);
   (unit.mem.jescaShells ??= []).push(bomb);
   // jesca2_s_3[bomb] InterruptCharacterAttack (_resetCD, then _resetAndClearCD): her swing is cut and her attack is ready
   // at once (Ability.ResetCooldown(false): no wait for the first period — confirmed in the official client)
@@ -218,10 +219,10 @@ function flyShells(battle, unit, dt) {
     const dx = s.tx - s.x, dy = s.ty - s.y;
     const d = hypot(dx, dy);
     const step = s.speed * dt;
-    let hit = battle.foesInRadius(s.x, s.y, BOMB_HIT_RADIUS).length > 0;
+    let hit = battle.foesInRadius(s.x, s.y, s.hitR).length > 0;
     if (!hit) {
       if (d <= step) { s.x = s.tx; s.y = s.ty; hit = true; } else { s.x += (dx / d) * step; s.y += (dy / d) * step; }
-      if (!hit && battle.foesInRadius(s.x, s.y, BOMB_HIT_RADIUS).length > 0) hit = true;
+      if (!hit && battle.foesInRadius(s.x, s.y, s.hitR).length > 0) hit = true;
     }
     if (hit) explode(battle, unit, s); else keep.push(s);
   }

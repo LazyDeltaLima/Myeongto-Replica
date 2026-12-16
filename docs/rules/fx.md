@@ -2353,6 +2353,16 @@
   `arc`에는 문턱이 없어 렌더 기본값 1.3칸이 들어가 1.3칸 안의 아군에게는 곧게 날았다. 재발 방지: `test/render/kit-event-fx.test.js`(키트
   사건이 기록 속도·높이를 실음, 속도 없는 사건은 안 그림), `test/render/ready-skill-fx.test.js`(튐 치유의 `arc`·`noRaise`),
   `test/content/op_ebnhlz.test.js`·`op_heyak.test.js`·`op_taraxa.test.js`·`op_meteo.test.js`(사건 = 기록). [화면 미확인]
+  다섯째 묶음(같은 날): 쏜즈 더 로드스타(`char_1039_thorn2`, 오퍼레이터) ALC-Y 2·3단계의 특수 연금 유닛(`thorn2Extra`,
+  `projectile_chr_thorn2_e003_s1`~`_s3`) — 모듈 부품(`thorn2_equip_2_2_p2`·`_2_3_p2`)의 버프 `thorn2_e_003_deploy`가 블랙보드의 칸으로
+  쏘는 투사체(`EmitProjectile` `_targetPosFromBB`, 스킬 번호마다 하나)라 추출 기록에 없었다. 추출기가 모듈 부품(`battle_equip_table`의
+  `resKey` → `[uc]equips.ab`)의 버프·투사체도 그 오퍼레이터 행에 더하고(`op_projectiles.py module_parts`·`add_modules`, 블랙보드 칸으로
+  쏘는 것은 `named`), 이동이 `TRACE_TARGET_WITH_SPEED`인 투사체의 `_onlyReachedInTime`을 기록 `inTime`으로 적는다
+  (`enemy_projectiles.py _movement`). **공식과 달랐던 것 고침**: 그 이동은 틱마다 속도를 남은 거리 ÷ 남은 시간으로 다시 두어(공식 클라의
+  `AdvancedMovement.OnTick`, `_moveType` 1일 때만) 거리와 상관없이 `inTime` 뒤에 닿는다 — `_speed` 10은 날지 않는다. 손 값 10으로
+  날리던 꼬리를 키트가 기록의 `inTime`을 `reach`로 싣고 규칙이 재생 `flyIn`(초)으로 그만큼 날린다(`fxgame.js`의 `fly` 재생 갈래;
+  손 상수 `THORN2_EXTRA_SPEED`·키트 `EXTRA_REACH` 지움 — 닿는 때 0.5초는 같음). 재발 방지: `test/sim/op-shot.test.js`(기록의
+  `inTime`·`named`), `test/render/kit-event-fx.test.js`(`flyIn`, `reach` 없으면 꼬리 없음), `test/content/modules_2801.test.js`.
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)
 
@@ -2777,9 +2787,9 @@
     FOUR_DIRECTION으로 돎), 만든 뒤에는 스스로 끝까지(5.7초, 반복 없음) — 그녀가 떠나도 안 꺼지고, 떠난 뒤에는 더 만들지 않음(`kitofficial.js` 'roadTiles'
     `after`·`dir`·`life: 'free'`). 전에는 한꺼번에 깔고 그녀가 떠날 때까지 붙들었다.
     2026-12-03: ALC-Y 2·3단계(규정)의 특수 연금 유닛 칸과 둘레 8칸도 유닛이 닿을 때 두 번째 `'roadTiles'` `cells`로 든다(시뮬 판정 `doubled`와 같은 칸 — `ChoseTileDatas.extraTiles`·
-    `_RefreshExtraTileEffects`는 이름만 읽음). 유닛 자체는 시뮬 `'thorn2Extra'`(배치 때, 그 칸, `reach` 닿는 때 — 키트 `EXTRA_REACH`): 투사체 `projectile_chr_thorn2_e003_s1`~`_s3`(그녀가 고른
-    스킬 번호, `Thorn2ExtraProjectile`) — `AdvancedMovement` `_moveType` 1·`_speed` 10이라 꼬리 `thorn2_attack_trail`을 초당 10칸으로 날리고(닿으면 지움,
-    `_clearMainEffectWhenReached`), `_onlyReachedInTime` 0.5라 `reach`(0.5초)에 `_effectsWhenReached` `thorn2_token_01_buff`~`03_buff`를 그 칸에, 그녀가 떠날 때까지
+    `_RefreshExtraTileEffects`는 이름만 읽음). 유닛 자체는 시뮬 `'thorn2Extra'`(배치 때, 그 칸, `reach` 닿는 때 — 그 투사체 기록의 `inTime`): 투사체 `projectile_chr_thorn2_e003_s1`~`_s3`(그녀가 고른
+    스킬 번호, `Thorn2ExtraProjectile`) — `AdvancedMovement` `_moveType` 1에 `_onlyReachedInTime` 0.5라 꼬리 `thorn2_attack_trail`을 거리와 상관없이 0.5초 동안 날리고(재생 `flyIn`;
+    닿으면 지움, `_clearMainEffectWhenReached`; 2026-12-16 전에는 `_speed` 10으로 날려 0.5초보다 일찍 닿게 그렸다 — 아래 「능력이 쏘는 투사체의 그림 속도」 다섯째 묶음), `reach`(0.5초)에 `_effectsWhenReached` `thorn2_token_01_buff`~`03_buff`를 그 칸에, 그녀가 떠날 때까지
     (`_lifeTimeType` INFINITY·`_managedBySource`; 다음 배치의 `RetireThorn2ExtraProjectile`은 그녀가 떠난 뒤라 따로 없음). 2026-12-09: S3 영역의 점이 된 유닛은
     그 영역에 이어져(`Thorn2ExtraProjectile.RegisterLink`·`m_links`) 그녀가 떠나도 영역이 끝날 때까지 남는다(모듈 문구 「自身离场时，未构成围绕区域的特殊炼金单元消失」) —
     시뮬 'seaArea'의 `link` [x, y](한 점 영역이면 선 없이 `pts` 빈 사건) → `kitofficial.js` 'seaArea'의 `hold` 항목이 그녀의 `thorn2Extra` 꼬리표 착지 이펙트에

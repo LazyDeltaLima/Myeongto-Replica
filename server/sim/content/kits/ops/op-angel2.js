@@ -10,7 +10,7 @@ import { TOKEN_IDS } from '../../tokens.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
 import { num, bv, tbb, live, hasPower, ANY, isTok, selectedSkill, batOf, aura } from '../shared/tier6.js';
-import { namedRec } from '../shared/tier1.js';
+import { namedRec, shotRecord } from '../shared/tier1.js';
 import { withDefaultSkill } from '../shared/chessPick.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -35,15 +35,22 @@ function decayingShield(battle, u, key, total, dur) {
 // initial/shield_max_duration per second ("屏障每秒衰减量为：初始屏障量/30"); a new one replaces the old one ("重复获得此
 // 屏障时，重置屏障量与衰减速度").
 
-// S3's 投递坐标 splash: her S3 mode's S3FireToToken fires projectile_chr_angel2_s3_start (CircleCollider2D radius 1.8, hits
-// every enemy once when it stops — `_hitNumType` INFINITY, `_onlyCheckHitWhenStop`)
-const AIRSTRIKE_RADIUS = 1.8;
+// S3's 投递坐标 splash: her S3 mode's S3FireToToken fires projectile_chr_angel2_s3_start (its CircleCollider2D — the record's
+// `radius`, shotRecord: 1.8 —; hits every enemy once when it stops — `_hitNumType` INFINITY, `_onlyCheckHitWhenStop`)
+const AIRSTRIKE = 'projectile_chr_angel2_s3_start';
 // 火力电台's bombing: PRTS 新约能天使 天赋 备注 「轰炸半径1.3，单轮多次轰炸之间间隔0.1s」; the client's TalentBomb
-// (`_triggerDelta` 0.1) fires projectile_chr_angel2_t1 (CircleCollider2D radius 1.3, life 0.3 s, hits when it stops)
-const BOMB_RADIUS = 1.3, BOMB_GAP = 0.1, BOMB_DELAY = lifeTurns(0.3) * TICK;   // (the end of its 0.3 s life: projectiles.js)
+// (`_triggerDelta` 0.1) fires projectile_chr_angel2_t1 (its record's `radius` 1.3 and `life` 0.3 s: it hits when it stops,
+// at the end of its life — projectiles.js lifeTurns)
+const BOMB = 'projectile_chr_angel2_t1', BOMB_GAP = 0.1;
 
 /** @type {KitFn} */
 function angel2(bb, chess, def) {
+  /** the S3 strike's radius, the bombing's radius and its delay (s) — from `unit`'s shot records @param {Unit} unit */
+  const recs = (unit) => {
+    const a = shotRecord(unit, AIRSTRIKE), b = shotRecord(unit, BOMB);
+    if (!(Number(a.radius) > 0) || !(Number(b.radius) > 0) || !(Number(b.life) > 0)) throw new Error(`${unit.def?.charId}: ${AIRSTRIKE} / ${BOMB} without a collider radius or life (tools/local-extract/op_projectiles.py collider_radii)`);
+    return { airstrike: Number(a.radius), bomb: Number(b.radius), delay: lifeTurns(Number(b.life)) * TICK };
+  };
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const sid = selectedSkill(chess, def);
   const steal = num(bb.steal), extra = Math.floor(num(bb.addtional_ammo_each));
@@ -93,8 +100,9 @@ function angel2(bb, chess, def) {
         const r = c.tileR, col = c.tileC;
         // `signal`: her S3 mode's first attack S3FireToToken (_animKey "Skill_3_Skill") — the client plays its clip; `speed`: its
         // projectile_chr_angel2_s3_start's record (data `shot.named`), at which the view flies its `_mainEffect`
-        battle.fx('airstrike', { x: col, y: r, id: unit.id, r: AIRSTRIKE_RADIUS, signal: 'fireToToken', speed: namedRec(unit, 'projectile_chr_angel2_s3_start').speed, k: 'angel2:s3fire' });
-        for (const e of battle.foesInRadius(col, r, AIRSTRIKE_RADIUS)) {
+        const R = recs(unit).airstrike;
+        battle.fx('airstrike', { x: col, y: r, id: unit.id, r: R, signal: 'fireToToken', speed: namedRec(unit, AIRSTRIKE).speed, k: 'angel2:s3fire' });
+        for (const e of battle.foesInRadius(col, r, R)) {
           if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb['attack@cannon_atk_scale'], 1), type: 'phys', isSkill: true, isSplash: true, tags: ['skill', 'delivery'] });
         }
         const waiting = battle.allyUnits.filter((a) => a.kind === 'op' && a.ownerId === unit.ownerId && !a.alive && !a.removed && a !== unit
@@ -163,7 +171,7 @@ function angel2(bb, chess, def) {
         // a module-replaced one included), or, while it runs a skill with a range of its own, that skill's grid (the
         // skill mode's attack takes the skill's rangeId). TalentBomb clears every mark when it starts casting: the
         // round's later bombings, BOMB_GAP apart, go to that target only while it is alive. Each one is born where the
-        // target stands (AttachToTarget, not following it) and hits radius BOMB_RADIUS there when its BOMB_DELAY life
+        // target stands (AttachToTarget, not following it) and hits its collider's radius there when its life
         // ends, even if the target or she has died meanwhile, with the damage computed when the round is made
         // (「预计算的物理普通伤害」). Until upstream 0.3.2 every success chose its own target with the consumer's sort, in its
         // current range, and hit radius 1 at once. Her 视野遮挡 rule is not modelled (the engine has no line of sight).
@@ -182,11 +190,11 @@ function angel2(bb, chess, def) {
         const bomb = (r, k) => {
           const t = r.target;
           if (!live(unit) || (k > 0 && !t.alive)) return;
-          const x = t.x, y = t.y;
-          battle.after(BOMB_DELAY, () => {
+          const x = t.x, y = t.y, b = recs(unit);
+          battle.after(b.delay, () => {
             // `k` (2026-10-29): the bombing landing — projectile_chr_angel2_t1 REACH (S3's fire-to-token strike has none)
-            battle.fx('airstrike', { x, y, id: unit.id, r: BOMB_RADIUS, tgt: t.id, k: 'angel2:t1' });
-            for (const e of battle.foesInRadius(x, y, BOMB_RADIUS, true)) { // splash around the target: 中点判定
+            battle.fx('airstrike', { x, y, id: unit.id, r: b.bomb, tgt: t.id, k: 'angel2:t1' });
+            for (const e of battle.foesInRadius(x, y, b.bomb, true)) { // splash around the target: 中点判定
               if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: r.amount, type: 'phys', isSkill: true, isSplash: true, tags: ['talent', 'airstrike'], k: [] });   // (no HIT bank: the fx above sounds its REACH)
             }
           });

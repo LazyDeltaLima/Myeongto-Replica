@@ -34,13 +34,19 @@ buff template shoots with an EmitProjectileUseAbilitySelector or an EmitProjecti
 `projectile`; 逻各斯 T1 logos_t_1's projectile_chr_logos_t from a random one of SPECIAL_0–5, S1 logos_s_1[kill]'s
 projectile_chr_logos_s1_2 from the executed enemy's HIT point, `start` BUFF_OWNER; 无言为真's mantra_s_3[enemy_trigger] from the
 holder's FOOT). A projectile record's `scatter` = the projectile its ScatteredProjectileHitBehaviour shoots on its reach (空弦 S1,
-client_projectiles), whose record is read with it. A module's own
-override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_e_002_t_1: the same key and points) is not read.
+client_projectiles), whose record is read with it. A record's `radius` = the radius of the CircleCollider2D on its root
+or a child (`Selector`, `Range`: what its hit behaviour overlaps — 新约能天使 S3's projectile_chr_angel2_s3_start 1.8,
+涤火杰西卡 S3's projectile_chr_jesca2_s3_bomb/Selector 0.5), with `roff` [x, y] for a circle off the root's centre (波登可 S2's
+spores); a projectile with several different circles stops the run (collider_radii). An operator's modules add their parts'
+buffs and projectiles to her entry (battle/prefabs/[uc]equips.ab, the roots battle_equip_table's parts name as `resKey`;
+module_parts): their `emits` beside hers (hers win on one buff key — 逻各斯 CCR-Δ's logos_t_1 is the same key and
+points) and their `named` (引星棘刺 ALC-Y's thorn2_e_003_deploy throws projectile_chr_thorn2_e003_s1 / _s2 / _s3 to a tile).
 The summons' skills in data/ are read as `skills` rows too (token_skills: 白铁's 铁钳号·原型机 sktok_ironmn_pile3), with the
 `mp` / `wait` + `pre` of their ability (skill_shots) — tools/build-data.mjs tokenSkillShots. A `skills` row's `face` = its
 ability's facing flag when not 1 (skill_shots; 2 `_faceToDefault`: W S3, 莉瑟尔 S2). `named` on an operator's entry and a
 skill's = the projectiles its abilities name (named_keys) and those its buffs' templates shoot to a tile (buff_emits TILE_EMIT:
-机械师 S3's charge), by key — tools/build-data.mjs opShot `shot.named`.
+机械师 S3's charge; an EmitProjectile to a blackboard's tile, `_targetPosFromBB`: 引星棘刺 ALC-Y's special unit), by key —
+tools/build-data.mjs opShot `shot.named`.
 `tokens` = { summon id: row }: the summons' own prefabs (pkgrps/btl_pfb_tokens_*.ab, token_entries) read as an operator's
 (`modes`, `attack`, `combat` … — 打字机's projectile_chr_bgsnow_subbow, 流形's attacks none), with `talents` { talent number:
 { key, mount, mp, anim? } } of a talent's ability outside the modes that fires one (流形's split projectile_chr_mlyss_wtrman)
@@ -251,7 +257,8 @@ def buff_emits(items, templates):
     """({buffKey: {key, mount | group + loop, mp, start?}}, [projectile key]) of the buffs among `items` ([MonoBehaviour]) — and
     of the buffs their templates hand on (handed()): those whose template shoots with an EmitProjectileUseAbilitySelector or an
     EmitProjectile node (emit_rec; nested nodes too) — a buff with two different such nodes stops the run —, and the keys the
-    TILE_EMIT nodes of their templates shoot (sorted; the row's `named`: a kit reads their records by key)."""
+    TILE_EMIT nodes and the EmitProjectile nodes to a blackboard's tile (`_targetPosFromBB`) of their templates shoot (sorted;
+    the row's `named`: a kit reads their records by key)."""
     out, tiles = {}, set()
     todo = [b for d in items for f in BUFF_LISTS for b in d.get(f) or [] if isinstance(b, dict)]
     seen = set()
@@ -267,6 +274,11 @@ def buff_emits(items, templates):
         for n in template_nodes(list(tpl.values())):
             if str(n.get('$type', '')).endswith(TILE_EMIT) and isinstance(n.get('_projectileKey'), str) and n['_projectileKey']:
                 tiles.add(n['_projectileKey'])
+            # an EmitProjectile to the tile its blackboard names (`_targetPosFromBB`: 引星棘刺 ALC-Y's thorn2_e_003_deploy, one
+            # projectile per skill behind CheckSkillIndex — emit_rec reads none of them, they leave from BUFF_OWNER)
+            tk2 = bb.get('projectile') or n.get('_projectileKey')
+            if str(n.get('$type', '')).endswith('+EmitProjectile') and n.get('_targetPosFromBB') and isinstance(tk2, str) and tk2:
+                tiles.add(tk2)
             rec = emit_rec(n, bb, b)
             if rec and rec not in recs:
                 recs.append(rec)
@@ -497,10 +509,12 @@ def client_projectiles(C, keys):
     ScatteredProjectileHitBehaviour (SCATTER_FIELDS; ScatteredProjectileHitBehaviour.EmitScatteredProjectile →
     BattleController.CreateProjectileFromProjectile, official client: on its reach it shoots that projectile from where it is at
     each enemy its selector picks) gets `scatter` = that projectile's key, whose record is read too (空弦 S1's
-    projectile_chr_archet_s1 → projectile_chr_archet_s1_2). Two of them on one root stop the run."""
+    projectile_chr_archet_s1 → projectile_chr_archet_s1_2). Two of them on one root stop the run. Each record gets its
+    collider's `radius` / `roff` (with_radius)."""
     allp = ep.projectiles(C)
-    rotate, scatter = set(), {}
+    rotate, scatter, circles = set(), {}, {}
     for f in ep.bundles(C, 'battle/prefabs/[[]uc[]]projectiles.ab').values():
+        circles.update(collider_radii(f))
         for gp, d, _ in load_tree(f)[0]:
             if '/' in gp:
                 continue
@@ -520,8 +534,116 @@ def client_projectiles(C, keys):
             r = {**r, 'move': 'OTHER'}
         if k in scatter:
             r = dict(sorted({**r, 'scatter': next(iter(scatter[k]))}.items()))
-        out[k] = r
+        out[k] = with_radius(k, r, circles.get(k))
     return out
+
+
+def collider_radii(f):
+    """{projectile key: [(radius, x offset, y offset)]} of the enabled CircleCollider2Ds of each prefab of bundle `f`, on its root
+    or a child (`Selector`, `Range`, `Selector/Selector0`), scaled by their GameObjects' local scales up to the root (a circle by
+    the larger of x / y, as Unity does) — the circle the projectile's hit behaviour overlaps the units with (MathUtil.CheckDistance
+    against the unit's own collider: shared/tier1.js shotRecord `radius`)."""
+    import aklz4  # noqa: F401  (registers the LZ4AK decoder)
+    import UnityPy
+    env = UnityPy.load(str(f))
+    name, father, scale, go_of_tr = {}, {}, {}, {}
+    cols = []
+    for o in env.objects:
+        t = o.type.name
+        if t == 'GameObject':
+            name[o.path_id] = o.read_typetree().get('m_Name')
+        elif t == 'Transform':
+            d = o.read_typetree()
+            g = d['m_GameObject']['m_PathID']
+            go_of_tr[o.path_id] = g
+            father[g] = d['m_Father']['m_PathID']
+            sc = d.get('m_LocalScale') or {}
+            scale[g] = (abs(sc.get('x', 1)), abs(sc.get('y', 1)))
+        elif t == 'CircleCollider2D':
+            cols.append(o)
+    out = {}
+    for o in cols:
+        d = o.read_typetree()
+        if not d.get('m_Enabled', 1):
+            continue
+        g = d['m_GameObject']['m_PathID']
+        sx, sy, root = 1.0, 1.0, g
+        while root is not None:
+            a, b = scale.get(root, (1, 1))
+            sx, sy = sx * a, sy * b
+            up = father.get(root)
+            if not up:
+                break
+            root = go_of_tr.get(up)
+        off = d.get('m_Offset') or {}
+        out.setdefault(name.get(root), []).append((round(d['m_Radius'] * max(sx, sy), 3), round(off.get('x', 0) * sx, 3), round(off.get('y', 0) * sy, 3)))
+    return out
+
+
+def with_radius(key, r, circles):
+    """Record `r` of projectile `key` with its collider's `radius` (and `roff` [x, y] off the root's centre), from collider_radii's
+    `circles` of it; unchanged without one. Several different circles stop the run (read which one its hit behaviour uses)."""
+    c = sorted(set(circles or []))
+    if not c:
+        return r
+    if len(c) > 1:
+        raise SystemExit(f'{key}: several CircleCollider2Ds {c} — read which one its hit behaviour overlaps (op_projectiles.py collider_radii)')
+    rad, dx, dy = c[0]
+    return dict(sorted({**r, 'radius': rad, **({'roff': [dx, dy]} if dx or dy else {})}.items()))
+
+
+def module_parts(cids):
+    """{charId: [part resKey]} of the operators `cids`' modules (uniequip_table charEquip → battle_equip_table phases' parts):
+    the roots of battle/prefabs/[uc]equips.ab a module adds to her (引星棘刺 ALC-Y's thorn2_equip_2_2_p2 / _2_3_p2, whose
+    PassiveBuffAbility holds thorn2_e_003_deploy)."""
+    excel = ROOT / '.cache/gamedata/excel'
+    try:
+        uni = json.loads((excel / 'uniequip_table.json').read_text(encoding='utf-8'))
+        battle = json.loads((excel / 'battle_equip_table.json').read_text(encoding='utf-8'))
+    except OSError as err:
+        raise SystemExit(f'{err}: the module tables (node tools/build-data.mjs downloads them into .cache/gamedata/excel/)')
+    out = {}
+    for cid in cids:
+        keys = []
+        for eid in (uni.get('charEquip') or {}).get(cid) or []:
+            for ph in (battle.get(eid) or {}).get('phases') or []:
+                for part in ph.get('parts') or []:
+                    k = part.get('resKey')
+                    if isinstance(k, str) and k and k not in keys:
+                        keys.append(k)
+        if keys:
+            out[cid] = keys
+    return out
+
+
+def equip_roots(C, want):
+    """{part resKey: [(GameObject path, MonoBehaviour, …)]} of the roots `want` a client's battle/prefabs/[uc]equips.ab has."""
+    out = {}
+    if not want:
+        return out
+    for f in ep.bundles(Path(C), 'battle/prefabs/[[]uc[]]equips.ab').values():
+        for x in load_tree(f)[0]:
+            root = x[0].split('/')[0]
+            if root in want:
+                out.setdefault(root, []).append(x)
+    return out
+
+
+def add_modules(e, parts):
+    """Operator row `e` with what her modules' parts `parts` ([(their equip_roots rows, the buff templates of that client)])
+    shoot: their buffs' `emits` beside hers (hers win on one buff key) and the keys their abilities name or their buffs
+    throw to a tile in her `named`."""
+    emits, named = dict(e.get('emits') or {}), set(e.get('named') or [])
+    for rows, templates in parts:
+        em, tiles = buff_emits((d for _, d, _ in rows), templates)
+        for k, v in em.items():
+            emits.setdefault(k, v)
+        named |= {*named_keys(rows), *tiles}
+    if emits:
+        e['emits'] = emits
+    if named:
+        e['named'] = sorted(named)
+    return e
 
 
 def scatter_keys(keys, recs):
@@ -548,9 +670,13 @@ def main():
     token_ids = sorted(t for t in owned if t.startswith('token_'))
     order = clients(args.client)
     ops, read, skills, skills_read, toks = {}, set(), {}, set(), {}
+    # her modules' parts (module_parts), each from the first client that has it, with that client's buff templates
+    equips, parts = module_parts(cids), {}
     for client in order:
         n_ops, n_skills, n_toks = len(ops), len(skills), len(toks)
         templates = buff_templates(client)
+        for k, rows in equip_roots(client, {k for ks in equips.values() for k in ks} - set(parts)).items():
+            parts[k] = (rows, templates)
         for cid in cids:
             f = None if cid in read else charpack(client, cid)
             if f is None:
@@ -566,6 +692,8 @@ def main():
         print(f'{client}: {len(ops) - n_ops} operators, {len(skills) - n_skills} skill shots, {len(toks) - n_toks} summons')
     for cid in sorted(set(cids) - read):
         print('missing', cid, file=sys.stderr)
+    for cid, e in ops.items():
+        add_modules(e, [parts[k] for k in equips.get(cid, []) if k in parts])
     for e in [*ops.values(), *toks.values()]:   # JSON: a mode with no attack ability read is null in the list too, told apart by `none`
         e['none'] = [i for i, a in enumerate(e['attack']) if a == 'none']
         e['attack'] = [None if a == 'none' else a for a in e['attack']]

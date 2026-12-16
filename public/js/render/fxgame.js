@@ -4436,14 +4436,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       }
       if (p.harpoon) { flight = Math.max(flight, planHarpoon(pb, name, /** @type {View} */ (op), p.harpoon, x, y, o, views)); n++; continue; }
       if (p.fly && (p.to || p.from)) { flight = Math.max(flight, planShots(pb, name, /** @type {View} */ (op), p, o, x, y, views)); n++; continue; }
-      if (p.fly) { // a projectile's `_mainEffect` from the operator to the event's point at `fly` tiles / s, along its flight
+      if (p.fly || p.flyIn) { // a projectile's `_mainEffect` from the operator to the event's point at `fly` tiles / s, along its flight
+        // (2026-12-16) `flyIn` s instead: one that lands that long after it leaves whatever the distance (AdvancedMovement
+        // `_onlyReachedInTime`, its speed re-set to the distance left ÷ the time left: 引星棘刺 ALC-Y's special unit)
         // (2026-11-06) `start` [x, y]: a shot that leaves from a ground point of its own (오올헤약 S3's lanes), not the operator;
         // (2026-11-10) `land` [x, y]: one that lands on a point other than the event's, `delay` s after the event (a projectile's
         // `_delayToStart`: 메커니스트 S3's charge, from the 结构性原理's tile to its stop tile)
         const fx0 = Array.isArray(p.start) ? Number(p.start[0]) : /** @type {View} */ (op).x, fy0 = Array.isArray(p.start) ? Number(p.start[1]) : /** @type {View} */ (op).y;
         const x1 = Array.isArray(p.land) ? Number(p.land[0]) : x, y1 = Array.isArray(p.land) ? Number(p.land[1]) : y;
         const wait = Number(p.delay) > 0 ? Number(p.delay) : 0;
-        const dur = Math.hypot(x1 - fx0, y1 - fy0) / p.fly, z = camRef ? bodyZ(camRef, /** @type {View} */ (op), SPAWN_FRAC[2]) - (/** @type {View} */ (op).z || 0) : 0.5;
+        const dur = Number(p.flyIn) > 0 ? Number(p.flyIn) : Math.hypot(x1 - fx0, y1 - fy0) / p.fly, z = camRef ? bodyZ(camRef, /** @type {View} */ (op), SPAWN_FRAC[2]) - (/** @type {View} */ (op).z || 0) : 0.5;
         flight = Math.max(flight, wait + dur);
         const z0 = /** @type {View} */ (op).z || 0;   // both ends drawn over their points (fx/camera.js liftX)
         const shoot = () => spawn(pb.bundle, name, glider(liftX(camRef, fx0, fy0, z0, z0 + z), fy0, liftX(camRef, x1, y1, z0, z0 + z), y1, dur, z0 + z), { owner: p.tag ? opId : null, buff: false, until: clockS + dur + 5, shotEnd: clockS + dur, ...(p.tag ? { tag: p.tag } : {}) }, { hook: op })

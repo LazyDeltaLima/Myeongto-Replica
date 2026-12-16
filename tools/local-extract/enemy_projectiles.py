@@ -12,7 +12,10 @@ classes, namespace Torappu.Battle.Projectiles):
 
   AdvancedMovement   `_moveType` (AdvancedMovement.MoveType: TRACE_TARGET_WITH_SPEED, FIXED_DIRECTION …), `_speed`,
                      `_delayToStart` (delay), `_delayAfterReached` (stay), `_constDirection` with `_useConstDirection`;
-                     a BouncedAdvancedMovement's `_speedAfterFirstReach` → `bounce` (the speed of its legs after the first)
+                     a BouncedAdvancedMovement's `_speedAfterFirstReach` → `bounce` (the speed of its legs after the first);
+                     a TRACE_TARGET_WITH_SPEED one's `_onlyReachedInTime` → `inTime`: it reaches its target that many s after
+                     it is made, whatever the distance (the client's AdvancedMovement.OnTick sets its speed every tick to the
+                     distance left ÷ the time left, so `_speed` is never flown; 引星棘刺's ALC-Y special unit)
   ParacurveMovement  `_raiseHeight` → move PARACURVE `height`, `_noRaiseHeightThreshold` → `noRaise` (within it of its
                      target at launch it does not rise; render/fx/projectiles.js lobZ): the horizontal speed is `_speed` towards the target's current
                      position (the client's ParacurveMovement.OnInit / _CalculateNextPosition: flight time = horizontal
@@ -126,6 +129,9 @@ def _movement(d):
             out['dir'] = enum(DIRS, d.get('_constDirection'))
         if d.get('_useSourceDirection'):
             out['sourceDir'] = 1
+        # TRACE_TARGET_WITH_SPEED (`_moveType` 1) only: the other move types fly `_speed` and leave `_onlyReachedInTime` unread
+        if d['_moveType'] == 1 and isinstance(d.get('_onlyReachedInTime'), (int, float)) and d['_onlyReachedInTime'] > 0:
+            out['inTime'] = num(d['_onlyReachedInTime'])
         return out
     if '_raiseHeight' in d and '_speed' in d:
         if not isinstance(d.get('_noRaiseHeightThreshold'), (int, float)):

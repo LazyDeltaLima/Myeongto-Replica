@@ -8,7 +8,7 @@ import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
 } from '../shared/tier5.js';
-import { alchemyOut, farthestForward, throwShot, toggleBuff } from '../shared/tier1.js';
+import { alchemyOut, farthestForward, throwShot, toggleBuff, shotRecord } from '../shared/tier1.js';
 import { attachPulses, stopSteps, waitTurns } from '../../../projectiles.js';
 import { hypot, roundHalfEven } from '../../../detmath.js';
 /** @import { KitFns } from '../shared/tier1.js' */
@@ -41,10 +41,13 @@ const SEA_DELAY = 0.5;
  */
 const SEA_TOKEN_LIFE = 0.5;
 /**
- * ALC-Y's special unit (projectile_chr_thorn2_e003_s1 / _s2 / _s3, AdvancedMovement `_onlyReachedInTime`): it reaches its
- * tile this long after the throw — 视界 doubles there from then on, and the 'thorn2Extra' fx's `reach` (render/fx/kitofficial.js).
+ * ALC-Y's special unit, the one of her skill (thorn2_e_003_deploy: CheckSkillIndex 0 / 1 / 2 → projectile_chr_thorn2_e003_s1 /
+ * _s2 / _s3). Its record's `inTime` (AdvancedMovement TRACE_TARGET_WITH_SPEED `_onlyReachedInTime`: the client's OnTick sets its
+ * speed to the distance left ÷ the time left, so it reaches its tile that long after the throw whatever the distance) is when
+ * 视界 doubles there, and the 'thorn2Extra' fx's `reach` (render/fx/kitofficial.js: the flight's time).
+ * @param {string | null} sid her skill
  */
-const EXTRA_REACH = 0.5;
+const extraKey = (sid) => `projectile_chr_thorn2_e003_s${/_([123])$/.exec(sid ?? '')?.[1] ?? '1'}`;
 
 /**
  * The area over tile centres `pts` ([x, y]): `{ point: [x, y] }` for one, else `{ poly, hull }` (convex, counter-clockwise;
@@ -490,7 +493,7 @@ export default {
           // thorn2_e_003_deploy): "自身部署时向攻击范围内正前方最远地块投掷一个特殊炼金单元，处于特殊炼金单元落点与周围8格内…受到的
           // 攻击速度效果翻倍" — as she is born (ON_OWNER_BORN: her last one retired, `RetireThorn2ExtraProjectile`) one unit on the
           // farthest tile straight ahead in her range; the doubled effect also on that tile and the 8 around it while she is
-          // on the field, from the moment the unit reaches its tile (EXTRA_REACH after the throw), not during its flight
+          // on the field, from the moment the unit reaches its tile (its record's `inTime` after the throw: extraKey), not during its flight
           // [추정·CN: Thorn2ExtraProjectile / Thorn2CardTalent exist only in the CN client's protected code, not read — when
           // the tiles join the aura is not settled by their names; maintainer decision 2026-12-03: from the reach. The
           // reached unit is also a point of her S3 area (`unit.mem.thorn2Extra`, read by skchr_thorn2_3 above);
@@ -522,7 +525,9 @@ export default {
             const target = special ? farthestForward(battle, unit, battle.ownRangeKeys(unit)) : null;
             // the special unit thrown to its tile (projectile_chr_thorn2_e003_s1 / _s2 / _s3 by her skill, drawn by
             // render/fx/kitofficial.js 'thorn2Extra': its reach effect `reach` s later)
-            if (target) battle.fx('thorn2Extra', { x: target.x, y: target.y, id: unit.id, reach: EXTRA_REACH });
+            const reach = target ? Number(shotRecord(unit, extraKey(selectedId(chess, unit.def))).inTime) : 0;
+            if (!(reach >= 0)) throw new Error(`${unit.def?.charId}: ${extraKey(selectedId(chess, unit.def))} without its \`inTime\` (tools/local-extract/enemy_projectiles.py)`);
+            if (target) battle.fx('thorn2Extra', { x: target.x, y: target.y, id: unit.id, reach });
             // Talent/2 global_ally `_passiveBuffs` thorn2_t_2[audio]: its PlayAudio thorn2_t_2_start as the talent attaches
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'thorn2:t2' });
             const R = battle.rect;
@@ -532,7 +537,7 @@ export default {
             // as it reaches: its tile and the 8 around it join (the talent's tile aura takes them as its extra tiles —
             // `ChoseTileDatas.extraTiles`, `CharacterSharedTileAuraAbility._RefreshExtraTileEffects`, names only), their
             // thorn2_buff with them (the tiles not already on a straight road)
-            flight = battle.after(EXTRA_REACH, () => {
+            flight = battle.after(reach, () => {
               flight = null;
               if (!on(unit)) return;
               const more = [];

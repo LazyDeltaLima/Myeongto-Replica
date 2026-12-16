@@ -294,3 +294,19 @@ describe('operator shots through the real match path (Match board → BattleSpec
     assert.ok(near(healT - atkT, dist / 5, TICK), `heal ${healT - atkT} s after the shot, ${dist} tiles at 5/s`);
   });
 });
+
+// A projectile's collider radius and a time-reached flight are read from the client (tools/local-extract/op_projectiles.py
+// collider_radii, enemy_projectiles.py `inTime`), not written in the kits: docs/rules/diy.md 「규정 선발 추가 리드 더 플레임
+// 섀도우·엑시아 더 뉴 커버넌트·티티」, docs/rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」.
+test('projectile records carry their collider radius, life and time-reached flight: 新约能天使 S3 / 火力电台, 涤火杰西卡 S3, 引星棘刺 ALC-Y (module part thorn2_e_003_deploy)', () => {
+  const P = JSON.parse(readFileSync(new URL('../../tools/assets/local-op-projectiles.json', import.meta.url), 'utf8'));
+  const rec = (k) => P.projectiles[k];
+  assert.equal(rec('projectile_chr_angel2_s3_start').radius, 1.8, 'the S3 strike: root CircleCollider2D');
+  assert.deepEqual([rec('projectile_chr_angel2_t1').radius, rec('projectile_chr_angel2_t1').life], [1.3, 0.3], 'the bombing: root CircleCollider2D, LIMITED life');
+  assert.equal(rec('projectile_chr_jesca2_s3_bomb').radius, 0.5, 'the shell: its Selector child CircleCollider2D');
+  assert.deepEqual(rec('projectile_chr_podego_s2').roff, [-0.03, 0.02], 'a circle off the root centre keeps its offset');
+  for (const k of ['projectile_chr_thorn2_e003_s1', 'projectile_chr_thorn2_e003_s2', 'projectile_chr_thorn2_e003_s3']) {
+    assert.equal(rec(k)?.inTime, 0.5, `${k}: AdvancedMovement _onlyReachedInTime (the module part's buff template throws it)`);
+    assert.ok(P.ops.char_1039_thorn2.named.includes(k), `${k} in 引星棘刺's named (op_projectiles.py module_parts)`);
+  }
+});
