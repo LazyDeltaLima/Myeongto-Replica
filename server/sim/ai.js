@@ -2379,18 +2379,22 @@ function enemyTargets(e, targets) {
  * setForm) names a mode that shoots another one (守墓石像 'fly' ↔ the client's `Fly`), else `proj`. A shot is
  * { key, move, speed, delay }; null = the official attack has no projectile (its hit lands at the strike, the hit effect
  * on the target — 妖怪MKII, 萨卡兹百夫长 …); undefined = not read (test units, data without the extract): the old shot at
- * PROJECTILE_SPEEDS.enemy.
+ * PROJECTILE_SPEEDS.enemy. While its blocked ability swings (`atkCombat`: a `_combat` of its own, syncCombat) and the shot
+ * says `combat: 1` (that ability holds no projectile — tools/build-data.mjs enemyProjectiles), null: the client's blocked
+ * enemy casts only `_combat` (Enemy CombatState → PickCombatAbility), whose hit lands at the strike — 은신 석궁병, 스컬슈레더,
+ * '제국의 갑옷' … (2026-12-17, 공식 클라에서 확인; until then they shot their Attack's projectile at their blocker).
  * @param {Unit} e
  */
 export function enemyShot(e) {
   const d = e.def;
   if (!d) return undefined;
   const pm = d.projModes;
+  let s = d.proj;
   if (pm && e.form != null) {
     const f = String(e.form).toLowerCase();
-    for (const k in pm) if (k.toLowerCase() === f) return pm[k];
+    for (const k in pm) if (k.toLowerCase() === f) { s = pm[k]; break; }
   }
-  return d.proj;
+  return e.atkCombat && s?.combat === 1 ? null : s;
 }
 
 /**

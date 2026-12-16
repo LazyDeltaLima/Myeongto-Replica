@@ -189,7 +189,8 @@ function enemyModeShot(proj, projModes, mode) {
 /**
  * Every pose an enemy's flying normal-attack shots need: [{ rec, point, clip, t, key, where }] — each attack record of
  * data/enemies.json `attackAnim` (its first mode's, its `combat`, each later mode's and its `combat`) whose mode's shot
- * (enemyModeShot) flies from a model point, posed in that record's clip at its strike (shotClipAt: the OnAttack frame, the
+ * (enemyModeShot) flies from a model point — a `combat` one only when that shot does not say `combat: 1` (the blocked
+ * swing has no projectile: build-data enemyProjectiles) —, posed in that record's clip at its strike (shotClipAt: the OnAttack frame, the
  * clip's end without one, `_preDelay` when the ability does not wait); a DuoRangedAttack's record (`duo.mount`, attack_timing.py
  * duo_fields) adds its second projectile's point in the same clip and time, `rec` then the record's `duo`; a shot of a mount
  * group one entry per point of the group (shotPointPoses: `group`, `size`, `loop`). build-data
@@ -200,12 +201,13 @@ export function enemyShotPoses(attackAnim, proj, projModes, where = '') {
   const out = [];
   if (!attackAnim || typeof attackAnim !== 'object') return out;
   const mode0 = attackAnim.mode0 ?? null;
-  const recs = [[attackAnim, mode0, 'attack'], [attackAnim.combat, mode0, 'combat']];
-  for (const [m, r] of Object.entries(attackAnim.modes || {})) recs.push([r, m, `mode ${m}`], [r?.combat, m, `mode ${m} combat`]);
-  for (const [r, m, label] of recs) {
+  const recs = [[attackAnim, mode0, 'attack', false], [attackAnim.combat, mode0, 'combat', true]];
+  for (const [m, r] of Object.entries(attackAnim.modes || {})) recs.push([r, m, `mode ${m}`, false], [r?.combat, m, `mode ${m} combat`, true]);
+  for (const [r, m, label, blocked] of recs) {
     if (!r || typeof r !== 'object' || r.empty === 1) continue;
     const s = enemyModeShot(proj, projModes, m);
-    if (!fliesFromPoint(s)) continue;
+    // (a blocked swing whose shot says `combat: 1` shoots nothing — build-data enemyProjectiles combatOf)
+    if (!fliesFromPoint(s) || (blocked && s.combat === 1)) continue;
     const at = shotClipAt(r);
     const base = (rec) => ({ rec, clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null });
     out.push(...shotPointPoses(s, base(r), `${where} ${label}`));

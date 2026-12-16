@@ -478,14 +478,16 @@ function normOpAttackAnim(a) {
  * An official projectile of data/enemies.json (`proj`, `projModes[mode]`, `skills[i].proj`, `talentProj[name]` — tools/
  * build-data.mjs enemyProjectiles) → { key, move, speed, delay }, or null when malformed. `speed` in tiles per second
  * (0 = it does not fly), `delay` its movement's `_delayToStart` (0 when none): `wait` the turns a flying one waits for it,
- * `turns` (ATTACH) the turn after it is fired in which the hit of one that does not fly comes (projectiles.js attachTurns).
+ * `turns` (ATTACH) the turn after it is fired in which the hit of one that does not fly comes (projectiles.js attachTurns);
+ * `combat` 1: a normal attack's whose blocked swing (`_combat`) has no projectile (ai.js enemyShot).
  * @param {Record<string, any> | null | undefined} p
- * @returns {{ key: string, move: string, speed: number, delay: number, turns?: number, wait?: number } | null}
+ * @returns {{ key: string, move: string, speed: number, delay: number, turns?: number, wait?: number, combat?: 1 } | null}
  */
 export function normShot(p) {
   if (!p || typeof p !== 'object' || typeof p.key !== 'string') return null;
   const speed = Number(p.speed), delay = Number(p.delay);
-  const n = { key: p.key, move: typeof p.move === 'string' ? p.move : 'NONE', speed: Number.isFinite(speed) && speed > 0 ? speed : 0, delay: Number.isFinite(delay) && delay > 0 ? delay : 0 };
+  const n = { key: p.key, move: typeof p.move === 'string' ? p.move : 'NONE', speed: Number.isFinite(speed) && speed > 0 ? speed : 0, delay: Number.isFinite(delay) && delay > 0 ? delay : 0,
+    ...(p.combat === 1 ? { combat: /** @type {1} */ (1) } : {}) };
   return n.move === 'ATTACH' ? { ...n, turns: attachTurns(p) } : n.delay > 0 ? { ...n, wait: waitTurns(n.delay) } : n;
 }
 

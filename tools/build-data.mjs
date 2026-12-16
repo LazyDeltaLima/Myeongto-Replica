@@ -3384,7 +3384,8 @@ function abilityFace(t) {
  * `talentProj` ({talent name: shot}). A shot = `{ key, mount, move, speed, … }`: the projectile prefab key, the model
  * point it leaves from (Entity.MountPointType) and its movement (`move` TRACE_TARGET_WITH_SPEED / PARACURVE / HARPOON /
  * FIXED_DIRECTION / ATTACH / NONE, `speed` tiles per second, `height` `delay` `link` `life` `dir` … as read) — the sim
- * times the hit by it (server/sim/ai.js enemyShot), the renderer and the sound plan bind the key. `proj: null` = the
+ * times the hit by it (server/sim/ai.js enemyShot), the renderer and the sound plan bind the key; `combat: 1` on a mode's
+ * shot = its blocked swing (`_combat`, attackAnim `combat`) has no projectile (combatOf). `proj: null` = the
  * prefab was read and its normal attack has no projectile (written for enemies with a range only); absent = not read.
  */
 /** The loop types of an enemy shot's mount group the sim takes (server/sim/ai.js mountGroupFrom; Entity.MountPointGroup.LoopType). */
@@ -3431,12 +3432,26 @@ function enemyProjectiles(ctx, spineId, key, applyWay) {
     return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(s.group ? { group: s.group, loop: s.loop } : {}),
       ...(s.byShot ? { byShot: s.byShot } : {}), ...shot };
   };
+  // (2026-12-17) a mode that shoots unblocked and swings a `_combat` ability of its own while blocked (attackAnim `combat`,
+  // ai.js syncCombat — the same test as the build's below) whose prefab Combat holds no `_projectileKey`: its shot gets
+  // `combat: 1`, the operators' flag (opShot) — the client's blocked enemy casts only `_combat` (Enemy CombatState →
+  // PickCombatAbility), so that swing hits at its strike (ai.js enemyShot: 은신 석궁병, 스컬슈레더, '제국의 갑옷' …). A Combat
+  // that shoots another projectile than its Attack's is not read: stop
+  const combatOf = (/** @type {any} */ m, /** @type {any} */ tm) => {
+    if (applyWay === 'MELEE' || !tm?.attack || !tm?.combat) return 0;
+    if (JSON.stringify(m.attack ?? null) === JSON.stringify(m.combat ?? null)) return 0;
+    if (m.attack && !m.combat) return 1;
+    throw new Error(`${spineId}: its blocked attack (Combat) shoots ${JSON.stringify(m.combat)}, not its Attack's ${JSON.stringify(m.attack ?? null)} — `
+      + 'teach the sim (ai.js enemyShot), the view and mount-poses.mjs enemyShotPoses its own shot first (docs/rules/sim.md 「일반 공격 타이밍」 원거리 적의 저지 공격)');
+  };
+  const withCombat = (/** @type {any} */ r, /** @type {any} */ m, /** @type {any} */ tm) => (r && combatOf(m, tm) ? { ...r, combat: 1 } : r);
   // null: the prefab was read and its normal attack has no projectile (the client hits at the strike)
-  const proj = rec(shotOf(e, t)) ?? null;
+  const proj = withCombat(rec(shotOf(e, t)), e, t) ?? null;
   const projModes = {};
   for (const m of e.modes || []) {
-    const r = rec(shotOf(m, !t ? undefined : m.name === t.mode0 || !t.modes ? t : t.modes[m.name] ?? t));
-    if (r && r.key !== proj?.key) projModes[m.name] = r;
+    const tm = !t ? undefined : m.name === t.mode0 || !t.modes ? t : t.modes[m.name] ?? t;
+    const r = withCombat(rec(shotOf(m, tm)), m, tm);
+    if (r && (r.key !== proj?.key || !!r.combat !== !!proj?.combat)) projModes[m.name] = r;
   }
   const lower = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.toLowerCase(), v]));
   const skills = lower(e.skills);
