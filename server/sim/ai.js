@@ -1173,6 +1173,17 @@ function tokenShot(u) {
   const s = u.def?.shot;
   return (u.mode != null && s && 'modes' in s ? s.modes?.[u.mode] : null) ?? s?.base ?? undefined;
 }
+/**
+ * The prefab mode whose shot record summon `u` flies now (tokenShot: data `shot.modes[mode]` — 打字机's Default[D], S3, S3[D]),
+ * null for its `base` one, its skill's (tokenSkillShot) or any other unit's. The 'atk' event's 10th field: the view reads that
+ * record as the sim does (render/fx/speeds.js opShot).
+ * @param {Unit} u
+ */
+function tokenShotMode(u) {
+  if (u.def?.type !== 'token' || u.mode == null) return null;
+  const m = u.def.shot?.modes;
+  return m && typeof m === 'object' && m[u.mode] && !tokenSkillShot(u) ? u.mode : null;
+}
 /** @type {Readonly<{ key: null, move: string, speed: number, delay: number, turns?: number, wait?: number, trace?: boolean, from?: undefined }>} */
 const NO_FLIGHT = Object.freeze({ key: null, move: 'NONE', speed: 0, delay: 0 });
 
@@ -1229,10 +1240,14 @@ export function performAttack(b, u, prof, targets, opts = null) {
     // opts.spell (1, 2 …): a later spell of the attack that struck last — an ability that strikes again after `_triggerDelta`
     // (MultiRangedAttack `_additionalTimes`) sent as an attack of its own — in the 8th field, so the view plays that cast's
     // ON_SPELL_ON effects again instead of starting another cast (docs/rules/fx.md 「시전 이펙트 시점·붙는 대상」 ①)
+    // the 10th field: a summon's prefab mode whose shot record this attack flies (tokenShotMode — display only: the view flies
+    // it that record's way, render/fx/speeds.js opShot)
     const ev = ['atk', u.id, t.id, vis];
-    if (opts?.signal || spell || k != null) ev.push(opts?.signal || null);
-    if (spell || k != null) ev.push(null, null, spell);
-    if (k != null) ev.push(k);
+    const sm = tokenShotMode(u);
+    if (opts?.signal || spell || k != null || sm) ev.push(opts?.signal || null);
+    if (spell || k != null || sm) ev.push(null, null, spell);
+    if (k != null || sm) ev.push(k ?? null);
+    if (sm) ev.push(sm);
     b._ev(ev);
     // the official shot of this attack (opShot): its flight time, or none (the hit at the strike)
     const shot = ranged ? opShot(u, t) : undefined;
@@ -2404,12 +2419,17 @@ function enemyStrike(b, e, radius, reach, own) {
   const duoLast = !deferred && duoOf(e)?.last === 1;
   /** @param {Unit} t @param {boolean} shotNow @param {boolean} [second] a DuoRangedAttack's second shot (enemyShotEnds) */
   const castOn = (t, shotNow, second = false) => {
-    b._ev(['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none']);
-    if (deferred) return;
     // a mount group's next point, one per cast target whether or not its shot flies (RebuildMountPointCacheIfNeeded); a
     // DuoRangedAttack's second shot leaves its duo point
-    const rec = multiRecordOf(e);
-    const point = second && rec?.duo ? null : mountGroupFrom(b, e, rec?.fromGroup);
+    const rec = deferred ? null : multiRecordOf(e);
+    const point = deferred || (second && rec?.duo) ? null : mountGroupFrom(b, e, rec?.fromGroup);
+    const ev = ['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none'];
+    // the 11th field: that point's index in the record's `fromGroup` (display only: the view flies the shot from it —
+    // render/fx/projectiles.js enemyFlightOf, fxgame.js etrailShot)
+    const pi = point && Array.isArray(rec?.fromGroup?.pts) ? rec.fromGroup.pts.indexOf(point) : -1;
+    if (pi >= 0) ev.push(null, null, null, null, null, null, pi);
+    b._ev(ev);
+    if (deferred) return;
     // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
     // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
     const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {

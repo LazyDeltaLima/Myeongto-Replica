@@ -94,6 +94,8 @@ declare module '../public/js/render/units.js' {
     _fxChannelAt?: number | null;
     /** its attack is at an enemy it blocks ('swing' e[6]) */
     _fxCombat?: boolean;
+    /** a summon's prefab mode whose shot record its last attack flew ('atk' e[9]: fx/projectiles.js viewShot) */
+    _fxShotMode?: string | null;
     /** a deploy that plays no deploy effect / a 【返回】 deploy (flushDeploys) */
     _fxQuietDeploy?: boolean;
     _fxReturn?: boolean;

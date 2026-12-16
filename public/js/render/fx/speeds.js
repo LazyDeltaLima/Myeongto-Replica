@@ -94,16 +94,22 @@ export function enemyProjSpeed(def, form = null) {
  * 2026-10-16: an operator's normal-attack shot record — data/chess.json `shot` (tools/build-data.mjs opShot: { base,
  * skills }) of the mode it attacks in: its running skill's (`skillOn`, skill `skillIndex`) when that skill has a mode of
  * its own, else the Default one — the sim's choice (server/sim/ai.js opShot). undefined = not read (the kind's speed).
- * A summon's while its skill runs: the projectile its skill's ability fires when the data has one under its skill id
- * (`skillShots[skillId]`, UnitInfo `skillId`: 打字机's S2 copy, server/sim/ai.js tokenSkillShot), else its `shot.base`.
+ * A summon's: the record of the prefab mode its attack flies in (`shot.modes[mode]` — the sim's 'atk' 10th field, server/sim/ai.js
+ * tokenShotMode: 打字机's Default[D], S3, S3[D]), else while its skill runs the projectile its skill's ability fires when the data
+ * has one under its skill id (`skillShots[skillId]`, UnitInfo `skillId`: 打字机's S2 copy, server/sim/ai.js tokenSkillShot), else
+ * its `shot.base`.
  * @param {unknown} d data/chess.json record (or a stand-in's / 自选 one, a summon's)
  * @param {boolean} skillOn
  * @param {number} skillIndex
  * @param {string | null} [skillId] a summon's skill (UnitInfo `skillId`)
+ * @param {string | null} [mode] a summon's prefab mode its attack flies in (the 'atk' event's 10th field)
  * @returns {any} any: render/fxgame.js skillShotOut reads its `speed` after an optional chain (`Number(s?.speed) > 0 ? s.speed`), which a ShotRec | undefined does not narrow — typed once that line is
  */
-export function opShot(d, skillOn, skillIndex, skillId = null) {
+export function opShot(d, skillOn, skillIndex, skillId = null, mode = null) {
   const def = defOf(d);
+  const ms = typeof mode === 'string' && def?.shot && typeof def.shot === 'object' ? /** @type {{ modes?: unknown }} */ (def.shot).modes : null;
+  const byMode = ms && typeof ms === 'object' ? rec(/** @type {Record<string, unknown>} */ (ms)[/** @type {string} */ (mode)]) : undefined;
+  if (byMode) return byMode;
   const ss = def ? def.skillShots : null;
   const tok = skillOn && typeof skillId === 'string' && ss && typeof ss === 'object' ? rec(/** @type {Record<string, unknown>} */ (ss)[skillId]) : undefined;
   if (tok) return tok;
@@ -119,11 +125,11 @@ export function opShot(d, skillOn, skillIndex, skillId = null) {
  * an enemy it holds (`blockedNear`: render/fx/projectiles.js shotSpeedOf) —, or null (not read, or a
  * movement the extract does not know — `move` OTHER: the kind's PROJECTILE_SPEEDS).
  * @param {unknown} def
- * @param {{ skillOn?: boolean, skillIndex?: number, skillId?: string | null, blockedNear?: boolean }} [o]
+ * @param {{ skillOn?: boolean, skillIndex?: number, skillId?: string | null, mode?: string | null, blockedNear?: boolean }} [o]
  * @returns {number|null}
  */
 export function opProjSpeed(def, o = {}) {
-  const p = opShot(def, !!o.skillOn, Number.isInteger(o.skillIndex) ? /** @type {number} */ (o.skillIndex) : 0, o.skillId ?? null);
+  const p = opShot(def, !!o.skillOn, Number.isInteger(o.skillIndex) ? /** @type {number} */ (o.skillIndex) : 0, o.skillId ?? null, o.mode ?? null);
   if (!p || p.move === 'OTHER') return null;
   if (p.combat && o.blockedNear) return 0;
   const v = Number(p.speed);

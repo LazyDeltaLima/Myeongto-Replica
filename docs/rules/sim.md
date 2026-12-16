@@ -2589,8 +2589,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `ai.js mountGroupFrom`으로 다음 점을 — 엔진 일반 공격(`enemyStrike`의 `castOn`: 탄이 날지 않는 가까운 대상도 차례를 씀)과 Net(`helpers.js shoot`) 각각
   제 차례로(유닛의 `mem.mountTurns`). 프리팹 전수(두 클라 `battle/enm_pfb*.ab`·소환물 번들): `_useMountGroup`은 고치 둘과 이 모드에 없는 `enemy_10026_vtzepl`뿐.
   `MultiRangedAttack`의 다른 필드 `_enableMountPointGroup`(발 수마다 `_mountPointGroup[spellCnt]`, 넘으면 `_mountPointType`)은 '마테오의 근위병'(`enemy_1409_bdguad*`)
-  CrossBomb([MUZZLE, SPECIAL_0] — 뼈 Muzzle_1·Muzzle_2)뿐이다 — 아래 「곧게 나는 적 스킬 탄」. 렌더 비행 시간은 아직 `fromGroup`을 안 읽음(bundles 줄).
-  재발 방지: `test/seasons-act3-enemies.test.js` 「假想敌：茧's shots leave its mount group…」.
+  CrossBomb([MUZZLE, SPECIAL_0] — 뼈 Muzzle_1·Muzzle_2)뿐이다 — 아래 「곧게 나는 적 스킬 탄」. 렌더도 같은 점(2026-12-16; 전: 렌더는 유닛에서 유닛으로 비행
+  시간을 재고 총구에서 그렸다): 시뮬이 고른 점의 색인을 엔진 공격의 'atk' 11번째 필드·Net의 fx 'enemyShot' `pt`에 싣고(표시 전용 — 사건 수는 그대로라 전투
+  golden 그대로), `fx/projectiles.js enemyFlightOf`가 기록의 `fromGroup.pts[색인]`을 출발점으로 비행 거리를 재며, `fxgame.js etrailShot`·`eshotFx`가 꼬리를
+  탄 기록 `group[색인]`(SPECIAL_4–7 → 렌더 표 `sp4`–`sp7`, 뼈를 따름)에서 그린다. 렌더가 같은 차례를 스스로 세지 않는 것은 꾸밈 사건이 부하 때 버려지고
+  도중에 들어온 화면은 앞 차례를 모르기 때문.
+  재발 방지: `test/seasons-act3-enemies.test.js` 「假想敌：茧's shots leave its mount group…」·「假想敌：茧's mount group point in the view…」.
   적의 스킬 탄(2026-12-16; 전: 유닛 자리에서 유닛으로)도 같다: 스킬 기록의 투사체(`enemies.json` `skills[i].proj`)가 모델 점에서 대상에게 날아가는 것
   (TRACE·PARACURVE·HARPOON)이면 `mount-poses.mjs enemySkillShotPoses`가 그 점을 스킬 시전 기록(`skillCast[이름]`)의 클립 타격 시각에(시퀀스·병렬
   시전은 클립이 있는 첫 하위 능력, 여러 발 쏘는 시전은 첫 발의 시각 [추정·엔진: 뒤 발의 본 자리는 안 셈]) 세우고 `build-data.mjs enemySkillShotFroms`가
@@ -2718,14 +2722,18 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   재능 능력의 탄 `talents`)을 쓰고 `build-data.mjs tokenShot`이 소환물 기록 `shot` { base(Default 모드), modes(행의 다른 모드 중 탄이 다른 것 — 공격 기록은
   `attackAnim.modes`의 것, 거기 없으면 Default 것: 2026-12-16부터 공격 기록이 Default와 같아 빠지는 '타자기'의 S3도), talents }을 만든다 — 날아가는 탄은 그 모드 공격 기록의 클립·타격 시각(`clip`·`at`, `mount-poses.mjs shotClipAt`)과 그때의 총구(`from`, `tokenShotPoses`),
   HIT 탄은 명중점. `ai.js modeShot`이 소환물은 공격 덮어쓰기 스킬의 `skillShots`, 아니면 지금 모드(`allyMode`)의 것, 아니면 `base`를 읽고, 렌더
-  (`fx/speeds.js opShot`)는 스킬이 켜진 동안 UnitInfo `skillId`(그 스킬의 탄 기록이 있는 소환물만)의 `skillShots`, 아니면 `base`를 읽는다(모드는 아직 안
-  읽음: 시뮬의 모드 전환이 화면에 가지 않음). '타자기'의 모드(2026-12-16, 공식 클라에서 확인 — 버프 템플릿의 `CheckCharacterDefaultDirection` DOWN과 `SwitchMode`, 모두 `_restartFSM`):
+  (`fx/speeds.js opShot`)는 공격 사건이 이름 지은 모드의 것(2026-12-16; 전: 모드를 몰라 아래로 놓인 '타자기'의 탄이 `base` 총구로 재어 약 0.06초 어긋남 —
+  'atk' 10번째 필드 `mode`, `ai.js tokenShotMode`: 소환물이 `shot.modes`의 기록을 쏠 때만, 표시 전용이라 전투 golden 그대로; `fxgame.js`가 그 사건에서 view의
+  `_fxShotMode`로 두고 `fx/projectiles.js viewShot`이 읽음), 아니면 스킬이 켜진 동안 UnitInfo `skillId`(그 스킬의 탄 기록이 있는 소환물만)의 `skillShots`,
+  아니면 `base`를 읽는다. 모드를 상태(새 fx 사건 + UnitInfo)로 싣지 않은 것은 새 사건이 전투 digest의 사건 수를 바꾸고, 쏠 때의 기록 하나만 필요해서다.
+  '타자기'의 모드(2026-12-16, 공식 클라에서 확인 — 버프 템플릿의 `CheckCharacterDefaultDirection` DOWN과 `SwitchMode`, 모두 `_restartFSM`):
   배치 방향이 아래면 `bgsnow_subbow_direction`으로 Default[D](Attack_Down 클립과 그 총구), S3 복사가 시작하면 `bgsnow_subbow_s3[switch]`로 S3 / S3[D]
   (`projectile_chr_bgsnow_subbow_s3`), 끝나면 Default / Default[D] — 키트 `op-bgsnow.js`가 `allyMode`로 부름(전: 늘 Default). 모드 전환은 두 모드의 공격 기록이
   같아도 전환이다(`SwitchMode`는 능력을 떼고 붙임: 휘두르던 공격이 끊기고 새 모드 공격이 준비됨 — `allyMode`가 세던 기록을 버려 `updateAlly`가 전환으로 받음). 그래서 '타자기'의 평타는 `projectile_chr_bgsnow_subbow`(총구, Attack 0.067초, TRACE 10칸/초), 위디의 '공학용
   저수포' 평타는 `projectile_weedy_cannon`(총구, Attack_Loop 0.033초, 10칸/초)으로 난다. 공격 능력에 투사체가 없는 소환물(유동체의 모든 모드 — 원거리
   복사도, 사일런스의 메딕프로브 `token_10000_silent_healrb` 등; 두 클라의 소환물 프리팹 전수에서 모드 밖 투사체는 유동체 재능 2와 트라고디아(`char_1042_phatm2`)의 소환물 `token_10054_phatm2_encdool`의 붙는 탄(ATTACH, 날지 않음)뿐,
   `_actions`의 EmitProjectile 노드는 없음)은 타격 때 바로 맞힌다(오퍼레이터의 엑시아 평타와 같은 약속; 전: 원거리면 'bolt'·'arrow'를 손 속도로 날림).
+  재발 방지: `test/content/op_bgsnow.test.js` 「“打字机”'s prefab mode in the view…」(렌더가 사건의 모드를 읽는지).
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), 틀 자리 `o`는 원인 제거 — 추출이 점마다 `fo`를 쓰고

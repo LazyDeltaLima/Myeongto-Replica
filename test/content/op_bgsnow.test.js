@@ -13,7 +13,8 @@ import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { opShot } from '../../server/sim/ai.js';
 import { unitInfo } from '../../server/sim/snapshot.js';
-import { shotKeyOf } from '../../public/js/render/fx/projectiles.js';
+import { shotKeyOf, shotFlightOf } from '../../public/js/render/fx/projectiles.js';
+import { shotEnds } from '../../shared/shotFlight.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -371,6 +372,43 @@ test('“打字机”\'s prefab modes (docs/rules/sim.md 「투사체의 출발�
     assert.ok(h.runUntil(() => !t.skill.active, 2), 'her S3 ends: the copy with it');
     assert.equal(t.mode, down ? 'Default[D]' : null, 'back to its Default mode');
     assert.equal(opShot(t)?.key, TOKREC.shot.base.key, 'its normal attack\'s projectile again');
+    done(h);
+  }
+});
+
+test('“打字机”\'s prefab mode in the view: each of its \'atk\' events names the mode whose shot record it flies (10th field, ai.js tokenShotMode — none in Default), and the view flies that record (render/fx/speeds.js opShot, fx/projectiles.js shotFlightOf) as the sim does — facing down from the Attack_Down muzzle (docs/rules/sim.md 「투사체의 출발·도착 점」 소환물의 일반 공격 탄)', () => {
+  for (const down of [false, true]) {
+    const D = (x) => (down ? `${x}[D]` : x);
+    const { h, u, t } = field({ tier: 6, elite: true, skill: 2, tok: down ? [11, 7] : [11, 5], tokDir: down ? 'DOWN' : null, seed: 4 });
+    const foe = h.spawn('enemy_dummy', { pos: down ? [9, 7] : [11, 7] });
+    const ctx = { lookupDef: () => TOKREC };
+    const info = unitInfo(t);
+    /** the view of the typewriter as render/fxgame.js keeps it after the 'atk' event `e` */
+    const view = (e) => ({ info, x: t.x, y: t.y, dir: t.dir, face: t.face ?? null, _fxSkillOn: !!t.skill?.active, _fxShotMode: typeof e[9] === 'string' ? e[9] : null });
+    const seen = new Set();
+    const check = (want, label) => {
+      const atks = h.eventsOf('atk').filter((e) => e[1] === t.id && !seen.has(e));
+      for (const e of atks) seen.add(e);
+      assert.ok(atks.length >= 1, `${label}: it attacks`);
+      for (const e of atks) {
+        assert.equal(e[9] ?? null, want, `${label}: the 'atk' 10th field`);
+        const rec = want ? TOKREC.shot.modes[want] : TOKREC.shot.base;
+        assert.equal(shotKeyOf(ctx, view(e)), rec.key, `${label}: the view's projectile`);
+        const sim = shotEnds(rec, { x: t.x, y: t.y, dir: t.dir, face: t.face ?? null }, { x: foe.x, y: foe.y, dir: null, face: null, hitAt: null });
+        approx(shotFlightOf(ctx, view(e), { x: foe.x, y: foe.y, isEnemy: true, info: null }),
+          Math.hypot(foe.x + sim.to[0] - t.x - sim.from[0], foe.y + sim.to[1] - t.y - sim.from[1]), `${label}: the view's flight is the record's muzzle → hit point`);
+      }
+    };
+    assert.ok(h.runUntil(() => t.skill.active, 3), 'the copy runs');
+    for (const e of h.eventsOf('atk')) seen.add(e);   // (an attack before its copy: its Default mode's)
+    h.run(3);
+    check(D('S3'), `${down ? 'down' : 'right'}, its S3 copy`);
+    assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
+    u.skill.timeLeft = 0.5;
+    assert.ok(h.runUntil(() => !t.skill.active, 2), 'her S3 ends: the copy with it');
+    for (const e of h.eventsOf('atk')) seen.add(e);   // (its attacks while the copy ran)
+    h.run(3);
+    check(down ? 'Default[D]' : null, `${down ? 'down' : 'right'}, after its copy`);
     done(h);
   }
 });

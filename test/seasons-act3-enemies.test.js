@@ -13,6 +13,7 @@ import * as bossesMod from '../server/sim/content/bosses.js';
 import { TICK, COLS } from '../server/sim/constants.js';
 import { bodyKeys, bodyOnTile, bodyInRange, colliderKeys } from '../server/sim/body.js';
 import { enemyEnds } from '../server/sim/ai.js';
+import { enemyFlightOf } from '../public/js/render/fx/projectiles.js';
 import { ENEMIES_LEFT_THE_TABLES, leftTheTables } from './helpers/act3LeftTables.js';
 import { silenceMismatches } from './helpers/enemySilence.js';
 
@@ -638,6 +639,28 @@ test('假想敌：茧\'s shots leave its mount group SPECIAL_4–7 in turn, one 
       assert.ok(p.ends && Math.abs(p.ends.from[0] - want[0]) < 1e-9 && Math.abs(p.ends.from[1] - want[1]) < 1e-9,
         `${net ? 'Net' : 'attack'} shot ${k + 1} leaves group point ${k % 4}: ${JSON.stringify(want)}, got ${JSON.stringify(p.ends?.from)} (${RULE})`);
     });
+  }
+});
+
+test('假想敌：茧\'s mount group point in the view: each attack\'s \'atk\' names the point it took (11th field), the view flies its shot from that point as the sim does (render/fx/projectiles.js enemyFlightOf); the Net\'s fx \'enemyShot\' names it too (`pt`)', () => {
+  const RULE = 'docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄 (ai.js enemyStrike castOn, helpers.js shoot)';
+  const { h, boss } = spiderField(SPIDER, { left: [[2, 3], [2, 5], [4, 3], [4, 5]], right: [[2, 15]] });
+  const atks = [], flights = [], pts = [];
+  let last = null;
+  const ev = h.b._ev.bind(h.b), fx = h.b.fx.bind(h.b), add = h.b.addProjectile.bind(h.b);
+  h.b._ev = (e) => { if (e[0] === 'atk' && e[1] === boss.id) { atks.push(e); last = e; } return ev(e); };
+  h.b.fx = (kind, d) => { if (kind === 'enemyShot' && d?.id === boss.id) { pts.push(d.pt); last = null; } return fx(kind, d); };
+  h.b.addProjectile = (p) => { if (p.source === boss && last && p.ends) { flights.push({ e: last, p }); last = null; } return add(p); };
+  h.runUntil(() => pts.length >= 5 && flights.length >= 5, 40);
+  assert.ok(atks.length >= 5 && flights.length >= 5, `attacks ${atks.length}, flying ${flights.length}`);
+  atks.forEach((e, k) => assert.equal(e[10], k % 4, `attack ${k + 1}: the point in turn, flying or not (${RULE})`));
+  assert.deepEqual(pts, pts.map((_, k) => k % 4), `Net: the fx 'enemyShot' pt in turn (${RULE})`);
+  const ctx = { lookupDef: (info) => info?.u?.def ?? null };
+  for (const { e, p } of flights) {
+    const t = p.target;
+    const sim = Math.hypot(t.x + p.ends.to[0] - boss.x - p.ends.from[0], t.y + p.ends.to[1] - boss.y - p.ends.from[1]);
+    const view = enemyFlightOf(ctx, E3[SPIDER], { x: boss.x, y: boss.y, info: null }, { x: t.x, y: t.y, dir: t.dir, info: { u: t, side: 'ally' } }, null, false, false, t.mode ?? null, e[10]);
+    assert.ok(view != null && Math.abs(view - sim) < 1e-9, `point ${e[10]}: the view's flight ${view} = the sim's ${sim} (${RULE})`);
   }
 });
 

@@ -7124,11 +7124,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return p;
   }
   /**
-   * Where an enemy's shot leaves: its `_mountPointType` point (enemy-modes.json points; GROUND = its feet), its muzzle.
+   * Where an enemy's shot leaves: its `_mountPointType` point (enemy-modes.json points; GROUND = its feet), its muzzle — or the
+   * point `point` (a points key: groupPointKey) when the sim names one.
    * @param {View} src
    * @param {unknown} mount
+   * @param {string | null} [point]
    */
-  function eshotFrom(src, mount) {
+  function eshotFrom(src, mount, point = null) {
+    const named = point ? specialPoint(src, shotAt, point) : null;
+    if (named) return onModel(src, named);
     if (mount === 7) return { x: mx(src), y: src.y, z: (src.z || 0) + (src.hover || 0) };
     const key = Number.isInteger(mount) ? pointKey(mountSpawn({ type: /** @type {number} */ (mount) })) : null;
     const p = (key && specialPoint(src, shotAt, key)) || specialPoint(src, shotAt, 'muzzle');
@@ -7142,6 +7146,31 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     let v;
     try { v = enemyProjSpeed(enemyDef(src.info?.defId), src.info?.form); } catch { v = null; }
     return v || projSpeed('enemy');
+  }
+  /**
+   * 2026-12-16: the enemy-modes.json points key of the mount group point the sim shot from (docs/rules/sim.md 「투사체의 출발·도착 점」
+   * 적이 쏘는 탄 — 假想敌：茧): index `i` (the 'atk' event's 11th field, the fx 'enemyShot' `pt`) of shot record `shot`'s `group`
+   * (data/enemies.json `proj` / a skill's `proj`: SPECIAL_4–7 → sp4–sp7), or null.
+   * @param {{ key?: unknown, group?: unknown } | null | undefined} shot @param {unknown} i
+   */
+  function groupPointKey(shot, i) {
+    const g = Number.isInteger(i) && Array.isArray(shot?.group) ? shot.group[/** @type {number} */ (i)] : null;
+    const m = typeof g === 'string' ? /^SPECIAL_(\d+)$/.exec(g) : null;
+    return m ? `sp${m[1]}` : null;
+  }
+  /**
+   * The data/enemies.json shot record of key `key` that enemy view `v` flies — its attack's `proj` or a skill's — or null.
+   * @param {View | null | undefined} v @param {unknown} key
+   * @returns {{ key?: unknown, group?: unknown } | null}
+   */
+  function skillProjOf(v, key) {
+    if (!v || typeof key !== 'string') return null;
+    let def;
+    try { def = enemyDef(v.info?.defId); } catch { def = null; }
+    const d = /** @type {{ proj?: { key?: unknown } | null, skills?: unknown } | null} */ (def && typeof def === 'object' ? def : null);
+    if (d?.proj?.key === key) return d.proj;
+    for (const s of Array.isArray(d?.skills) ? d.skills : []) if (s?.proj?.key === key) return s.proj;
+    return null;
   }
   /** @type {WeakMap<View, { t: number, n: number }>} the enemy shots of this frame per shooter (etrailShot: a DuoRangedAttack's second) */
   const eshotN = new WeakMap();
@@ -7172,13 +7201,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (trailFull()) return false;
     trailAtks.add(e);
     const dist = Math.hypot(tgt.x - src.x, tgt.y - src.y);
-    const from = eshotFrom(src, pr.mount);
+    // (2026-12-16) a mount group's shot leaves the point the sim took for this target (the 11th field: 假想敌：茧)
+    const pi = Number.isInteger(e[10]) ? /** @type {number} */ (e[10]) : null;
+    const from = eshotFrom(src, pr.mount, groupPointKey(shot, pi));
     // 2026-12-14: the sim's flight — its model point at the strike → the target's hit point (enemyFlightOf, ai.js enemyShotEnds);
     // the attacks of one spell come in one frame, the odd-numbered one a DuoRangedAttack's second shot
     let c = eshotN.get(src);
     if (!c || c.t !== clockS) eshotN.set(src, (c = { t: clockS, n: -1 }));
     const n = ++c.n;
-    const fly = erec(src) ? null : eflightOf(src, tgt, n % 2 === 1);
+    const fly = erec(src) ? null : eflightOf(src, tgt, n % 2 === 1, pi);
     launchTrail({ inst: null, esrc: src.id, etgt: tgt.id, tgt, x0: from.x, y0: from.y, z0: from.z, ...aimOf(tgt), k: 0,
       // (an enemy-record ally flies the sim's shot of its kind: the sim gives it an ally's speed)
       dur: Math.max(0.04, (fly ?? dist) / (erec(src) ? projSpeed(/** @type {string} */ (e[3])) : eshotSpeed(src))), ...((shot ? lobOf(shot) : lobOf(pr)) ?? { arc: 0 }) }, r[0], r[1]);
@@ -7186,15 +7217,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   }
   /**
    * How far enemy `src`'s normal-attack shot at `tgt` flies (render/fx/projectiles.js enemyFlightOf: the record of the mode it
-   * is in, its `combat` one when its swing was — units.js onSwing `combatHit`), or null (unit to unit).
-   * @param {View} src @param {View} tgt @param {boolean} second
+   * is in, its `combat` one when its swing was — units.js onSwing `combatHit`; `point` the mount group point the sim took), or
+   * null (unit to unit).
+   * @param {View} src @param {View} tgt @param {boolean} second @param {number | null} [point]
    */
-  function eflightOf(src, tgt, second) {
+  function eflightOf(src, tgt, second, point = null) {
     let def;
     try { def = enemyDef(src.info?.defId); } catch { def = null; }
     const m = emodeOf(src);
     const name = m == null ? null : /** @type {{ modes: ({ name?: string } | null)[] }} */ (ebindOf(src)).modes[m]?.name ?? null;
-    return enemyFlightOf({ lookupDef: unitDef }, /** @type {Parameters<typeof enemyFlightOf>[1]} */ (def), src, tgt, name, !!src.actor?.combatHit, second, emodeName(tgt));
+    return enemyFlightOf({ lookupDef: unitDef }, /** @type {Parameters<typeof enemyFlightOf>[1]} */ (def), src, tgt, name, !!src.actor?.combatHit, second, emodeName(tgt), point);
   }
   /**
    * The enemy's bound projectile `key` (enemy-modes.json: a mode's attack or a skill), or null.
@@ -7811,7 +7843,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (tgt && Array.isArray(pr.targetStart) && pr.targetStart.length) eplay(owner, pr.targetStart, { at: tgt });
     const r = efx(Array.isArray(pr.trail) ? pr.trail[0] : null);
     if (r && camRef && t > 0 && t <= (dir ? 12 : 6) && !pr.link && !trailFull()) {
-      const p0 = from === shooter ? eshotFrom(from, pr.mount) : shotTo(from);
+      // (2026-12-16) a mount group's shot from the point the sim took (`pt`: 假想敌：茧's Net — its skill's record names the group)
+      const p0 = from === shooter ? eshotFrom(from, pr.mount, groupPointKey(skillProjOf(shooter, o.key), o.pt)) : shotTo(from);
       /** @type {ShotRec} */
       let rec;
       if (dir) {
@@ -10258,6 +10291,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           const v = views?.get?.(e[1]); if (v) { v._fxCast = null; if (e[3] === 'back') v._fxReturn = true; } } // 2026-10-11: its deploy effect (flushDeploys); 2026-11-04: a 【返回】 (the sim's deploy key 'back': returnMode)
         else if (e[0] === 'spawn') { gone.delete(/** @type {Rec} */ (e[1])?.id ?? e[1]); disappeared.delete(/** @type {Rec} */ (e[1])?.id ?? e[1]); if (/** @type {Rec} */ (e[1])?.side === 'enemy' && /** @type {Rec} */ (e[1]).id != null) eborn.set(/** @type {Rec} */ (e[1]).id, clockS); } // 2026-10-10: its start effect (flushEnemyBirths)
         else if (e[0] === 'fx' && e[1] === 'summon' && e[4]) gone.delete(e[4].id);
+        // 2026-12-16: the prefab mode whose shot record a summon's attack flies (the sim's 'atk' 10th field, ai.js tokenShotMode:
+        // 打字机's Default[D] / S3 / S3[D]) — fx/projectiles.js viewShot reads it for this shot, at any quality
+        else if (e[0] === 'atk' && !CHAIN_KINDS.has(/** @type {string} */ (e[3]))) { const v = views?.get?.(e[1]); if (v) v._fxShotMode = typeof e[9] === 'string' ? e[9] : null; }
         // local patch: a stone spawned (its 'summon' fx of the same moment, if any, takes it off — stoneFx)
         if (e[0] === 'spawn' && e[1] && (/** @type {Rec} */ (e[1]).defId === STONE || /** @type {Rec} */ (e[1]).spine === STONE)) stoneBirth.add(/** @type {Rec} */ (e[1]).id);
       }

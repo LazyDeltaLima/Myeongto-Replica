@@ -10,7 +10,7 @@
  * @typedef {{ x: number, y: number, z?: number, hover?: number, _headTiles?: number, id?: string | number, isEnemy?: boolean,
  *   flags?: number, facing?: number, dir?: string | null, face?: import('../../../../shared/faceTurn.js').FaceState | null,
  *   info?: { skillIndex?: number, dir?: string, side?: string, form?: string | null, [key: string]: unknown } | null, _fxSkillOn?: boolean,
- *   _fxCombat?: boolean }} FxView a unit view as these read it (render/units.js UnitView), or a bare place
+ *   _fxCombat?: boolean, _fxShotMode?: string | null }} FxView a unit view as these read it (render/units.js UnitView), or a bare place
  * @typedef {{ look: string, tint: number, glow: number, len: number, width: number, head: number, trail?: number,
  *   muzzle?: number, hit?: string, arc?: number, smoke?: number }} ProjSpec a projectile kind's look (style.js PROJ)
  */
@@ -58,10 +58,14 @@ function skillIdx(src) {
   return typeof i === 'number' && Number.isInteger(i) ? i : 0;
 }
 
-/** The shot record view `src` attacks with now (speeds.js opShot: its mode's; a summon's skill one by UnitInfo `skillId`). @param {unknown} def @param {FxView} src */
+/**
+ * The shot record view `src` attacks with now (speeds.js opShot: its mode's; a summon's skill one by UnitInfo `skillId`, a
+ * summon's prefab mode one by `_fxShotMode` — the mode its last 'atk' named, render/fxgame.js onEvent).
+ * @param {unknown} def @param {FxView} src
+ */
 function viewShot(def, src) {
   const id = src.info?.skillId;
-  return opShot(def, !!src._fxSkillOn, skillIdx(src), typeof id === 'string' ? id : null);
+  return opShot(def, !!src._fxSkillOn, skillIdx(src), typeof id === 'string' ? id : null, src._fxShotMode ?? null);
 }
 
 /**
@@ -76,7 +80,7 @@ export function shotSpeedOf(ctx, src, tgt, dist) {
   // this target blocked within reach: another target of that swing the sim flies at is held by someone else or stands apart
   const blockedNear = !!(src._fxCombat && tgt && tgt.isEnemy && ((tgt.flags ?? 0) & UF.BLOCKED) && dist <= 1.2);
   const skillId = typeof src.info?.skillId === 'string' ? src.info.skillId : null;
-  return opProjSpeed(def, { skillOn: !!src._fxSkillOn, skillIndex: src.info?.skillIndex, skillId, blockedNear });
+  return opProjSpeed(def, { skillOn: !!src._fxSkillOn, skillIndex: src.info?.skillIndex, skillId, mode: src._fxShotMode ?? null, blockedNear });
 }
 
 /**
@@ -127,20 +131,25 @@ export function recFlightOf(ctx, p, src, tgt, mode = null) {
  * 2026-12-14: how far an enemy's normal-attack shot flies, as the sim's ai.js enemyShotEnds — from its model point at the strike
  * of the ability it swings (data/enemies.json `attackAnim` of prefab mode `emode`, its `combat` one when `combat`: the record's
  * `from`, a DuoRangedAttack's `second` shot its `duo.from`; tools/build-data.mjs enemyShotFroms) to the hit point of `tgt`
- * (its record by `ctx`, in attack mode `tmode`) — or null without the point (unit to unit).
- * @typedef {{ from?: unknown, combat?: ERec | null, duo?: { from?: unknown } | null }} ERec an enemy attack record (its `from`)
+ * (its record by `ctx`, in attack mode `tmode`) — or null without the point (unit to unit). `point`: the index in the record's
+ * mount group (`fromGroup.pts`) of the point the sim shot from (the 'atk' event's 11th field, ai.js mountGroupFrom: 假想敌：茧),
+ * which stands for its `from`.
+ * @typedef {{ from?: unknown, combat?: ERec | null, duo?: { from?: unknown } | null, fromGroup?: { pts?: unknown[] } | null }} ERec an
+ *   enemy attack record (its `from`)
  * @param {DefCtx} ctx @param {{ attackAnim?: ERec & { modes?: Record<string, ERec | null> | null } } | null | undefined} def the
  *   shooter's data/enemies.json record
  * @param {ShotView} src @param {ShotView} tgt
- * @param {string | null} emode @param {boolean} combat @param {boolean} second @param {string | null} [tmode]
+ * @param {string | null} emode @param {boolean} combat @param {boolean} second @param {string | null} [tmode] @param {number | null} [point]
  */
-export function enemyFlightOf(ctx, def, src, tgt, emode, combat, second, tmode = null) {
+export function enemyFlightOf(ctx, def, src, tgt, emode, combat, second, tmode = null, point = null) {
   const a = def?.attackAnim;
   if (!a || typeof a !== 'object') return null;
   /** @type {ERec | null | undefined} */
   let r = emode != null && a.modes && typeof a.modes === 'object' && emode in a.modes ? a.modes[emode] : a;
   if (combat && r?.combat) r = r.combat;
-  const from = second && r?.duo ? r.duo.from : r?.from;
+  const pts = r?.fromGroup?.pts;
+  const gp = Number.isInteger(point) && Array.isArray(pts) ? pts[/** @type {number} */ (point)] : null;
+  const from = gp ?? (second && r?.duo ? r.duo.from : r?.from);
   return from ? recFlightOf(ctx, { from }, { x: src.x, y: src.y, info: null }, tgt, tmode) : null;
 }
 

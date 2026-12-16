@@ -521,12 +521,16 @@ export function shoot(b, from, t, shot, onHit, opts = {}) {
   const src = opts.source ?? (from && from.id != null ? from : null);
   const v = shot && shot.speed > 0 && shot.move !== 'ATTACH' && shot.move !== 'NONE' ? shot.speed : 0;
   // (a skill shot of a mount group — 假想敌：茧's Net: the group's next point for this target, ai.js mountGroupFrom)
-  const ends = from === src && src ? enemyEnds(opts.from ?? mountGroupFrom(b, /** @type {Unit} */ (src), /** @type {{ loop?: string, pts?: unknown[] } | undefined} */ (shot?.fromGroup)) ?? shot?.from, src, t) : null;
+  const group = /** @type {{ loop?: string, pts?: unknown[] } | undefined} */ (shot?.fromGroup);
+  const gp = from === src && src && opts.from == null ? mountGroupFrom(b, /** @type {Unit} */ (src), group) : null;
+  const ends = from === src && src ? enemyEnds(opts.from ?? gp ?? shot?.from, src, t) : null;
+  // (the fx's `pt`: that point's index in the group — the view's trail leaves it, render/fxgame.js eshotFx)
+  const pt = gp && Array.isArray(group?.pts) ? group.pts.indexOf(gp) : -1;
   const d = ends ? hypot(t.x + ends.to[0] - from.x - ends.from[0], t.y + ends.to[1] - from.y - ends.from[1]) : hypot(t.x - from.x, t.y - from.y);
   const flight = v > 0 ? d / v : 0;
   if (shot) {
     b.fx('enemyShot', { x: from.x, y: from.y, id: src ? src.id : null, ...(from.id != null && from !== src ? { from: from.id } : {}),
-      tgt: t.id, key: shot.key, move: shot.move, speed: v, t: Math.round(flight * 1000) / 1000, ...(opts.zone ? { zone: 1 } : {}) });
+      tgt: t.id, key: shot.key, move: shot.move, speed: v, t: Math.round(flight * 1000) / 1000, ...(opts.zone ? { zone: 1 } : {}), ...(pt >= 0 ? { pt } : {}) });
   }
   if (shot?.move === 'ATTACH') {
     const turns = attachTurns(shot);
