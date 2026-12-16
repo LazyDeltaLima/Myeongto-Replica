@@ -445,11 +445,31 @@ export function namedRec(unit, key) {
  * @returns {ShotRecord}
  */
 export function shotRecord(unit, key) {
+  return defShotRecord(unit.def, key, unit.id);
+}
+
+/** shotRecord of a def (`def.raw.shot`): a kit's builder has the def before any unit. @param {KitDef} def @param {string} key @param {unknown} [who] @returns {ShotRecord} */
+function defShotRecord(def, key, who) {
   /** @typedef {ShotRecord | null | undefined} R */
-  const s = /** @type {{ named?: Record<string, ShotRecord>, base?: R, skills?: R[], throws?: R[], emits?: Record<string, ShotRecord> } | undefined} */ (unit.def?.raw?.shot);
+  const s = /** @type {{ named?: Record<string, ShotRecord>, base?: R, skills?: R[], throws?: R[], emits?: Record<string, ShotRecord> } | undefined} */ (def?.raw?.shot);
   const rec = s?.named?.[key] ?? [s?.base, ...(s?.skills ?? []), ...(s?.throws ?? []), ...Object.values(s?.emits ?? {})].find((r) => r?.key === key);
-  if (!rec) throw new Error(`${unit.def?.charId ?? unit.id}: no ${key} projectile in its shot records (tools/build-data.mjs opShot — tools/local-extract/op_projectiles.py --id)`);
+  if (!rec) throw new Error(`${def?.charId ?? who}: no ${key} projectile in its shot records (tools/build-data.mjs opShot — tools/local-extract/op_projectiles.py --id)`);
   return rec;
+}
+
+/**
+ * The CircleCollider2D of projectile `key` among `def`'s shot records (shotRecord; the builder of a kit reads it before any
+ * unit): `radius` (tiles) and `off`, its centre [x, y] off the projectile's (the record's `roff`, else [0, 0]) — the circle
+ * its hit behaviour overlaps the units with (op_projectiles.py collider_radii), for the splash, the cloud or the sweep a
+ * kit deals with it. Throws on a record without a radius.
+ * @param {KitDef} def @param {string} key
+ * @returns {{ radius: number, off: [number, number] }}
+ */
+export function shotCollider(def, key) {
+  const rec = defShotRecord(def, key);
+  const radius = Number(rec.radius);
+  if (!(radius > 0)) throw new Error(`${def?.charId}: ${key} without a collider radius in its shot record (tools/local-extract/op_projectiles.py collider_radii)`);
+  return { radius, off: rec.roff ? [Number(rec.roff[0]), Number(rec.roff[1])] : [0, 0] };
 }
 
 /**

@@ -3,7 +3,7 @@
 
 import {
   num, talentBb, moduleBb, up, enemiesInGrid, enemyInRange, installAura, spTimeBonus, skillBbOf,
-  throwShot, landedArea, holdStatus,
+  throwShot, landedArea, holdStatus, shotCollider,
 } from '../shared/tier1.js';
 import { lifeTurns } from '../../../projectiles.js';
 /** @import { KitFns } from '../shared/tier1.js' */
@@ -14,10 +14,10 @@ import { lifeTurns } from '../../../projectiles.js';
 // tier-local constants that exist nowhere in data
 
 /**
- * 波登可's spore cloud (projectile_chr_podego_s2's CircleCollider2D): its radius (tiles; PRTS 备注 "孢子群范围半径为0.9，可对空") and
- * its centre off the projectile.
+ * 波登可's spore cloud: projectile_chr_podego_s2, whose CircleCollider2D (the record's `radius` and `roff`, read by shotCollider:
+ * 0.9 — PRTS 备注 "孢子群范围半径为0.9，可对空" — its centre [−0.03, 0.02] off the projectile's) is the cloud.
  */
-const SPORE_RADIUS = 0.9, SPORE_OFF = [-0.03, 0.02];
+const SPORE = 'projectile_chr_podego_s2';
 /**
  * Turns from one hit of the cloud on an enemy to the next: its `_keepAlreadyHitTime` 1 s of battle time, which 30 of the
  * client's ticks fall just short of.
@@ -41,6 +41,7 @@ export default {
     const t = talentBb(chess, 0);
     const spBonus = num(moduleBb(chess).sp_recovery_per_sec);
     const dur = num(bb.projectile_delay_time, 5);
+    const { radius: sporeRadius, off: sporeOff } = shotCollider(def, SPORE);
     const S1 = 'skchr_podego_1';
     return {
       skills: {
@@ -55,12 +56,12 @@ export default {
             const amount = unit.s.atk * num(bb.atk_scale);
             const hit = (/** @type {Unit} */ e) => battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, canDodge: false, tags: ['dot', 'zone'] });
             const key = `spores:${unit.mem.sporeSeq = (unit.mem.sporeSeq ?? 0) + 1}`;
-            throwShot(battle, unit, def?.shot?.skills?.[1], t, { dur, key, zone: { radius: SPORE_RADIUS, skill: 'spores' }, onReach(x, y) {
+            throwShot(battle, unit, def?.shot?.skills?.[1], t, { dur, key, zone: { radius: sporeRadius, skill: 'spores' }, onReach(x, y) {
               /** @type {Map<Unit, number>} the turn each enemy may be hit again from, in or out of the cloud */
               const next = new Map();
               landedArea(battle, {
                 dur,
-                look: () => battle.foesInRadius(x + SPORE_OFF[0], y + SPORE_OFF[1], SPORE_RADIUS),
+                look: () => battle.foesInRadius(x + sporeOff[0], y + sporeOff[1], sporeRadius),
                 enter: () => ({ held: false }),
                 stay(e, st, f) {
                   const due = f >= (next.get(e) ?? 0);

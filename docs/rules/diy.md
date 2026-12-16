@@ -1413,6 +1413,13 @@
   적고(한 프리팹에 서로 다른 원이 여럿이면 추출이 멈춤), 키트가 `tier1.js shotRecord`(날지 않는 탄도 — `namedRec`은 나는 것만)로 읽는다.
   값은 전과 같다(손 값 `AIRSTRIKE_RADIUS`·`BOMB_RADIUS`·`BOMB_DELAY`·`BOMB_HIT_RADIUS` 지움). 재발 방지: `test/sim/op-shot.test.js`(기록의
   반지름·수명), `test/content/kits_alt_t6.test.js`·`op_jesca2.test.js`(키트가 기록으로 돔).
+  같은 날 넷을 더 옮김: 메테오라이트(`char_219_meteo`) S1·S2 폭발(`projectile_meteo_s1` 2.0·`_s2` 1.2), 포덴코(`char_258_podego`) S2 포자
+  구름(`projectile_chr_podego_s2` 0.9, 중심이 `roff` [−0.03, 0.02]만큼 비킴), 위셔델(`char_1035_wisdel`) 특성·S1·S2 과부하·S3의 폭발
+  (`projectile_chr_wisdel_default` 0.9·`_s1` 1.1·`_s2` 0.9·`_s3` 2.5 — S2 일반 공격의 여진도 `_s2`의 원으로, 엔진의 그 스플래시는 특성 것),
+  첸 더 던스트릭(`char_1050_chen3`) S3 검기(`projectile_chr_chen3_s3`의 `Selector` 1.3). 유닛이 생기기 전 키트를 만들 때 읽는 것(특성·스킬
+  `attack`의 `splashRadius`)은 `tier1.js shotCollider(def, key)`(정의의 `raw.shot`; 반지름 없으면 멈춤)로 읽는다. 손 값
+  `S1_RADIUS`·`S2_RADIUS`·`SPORE_RADIUS`·`SPORE_OFF`·`WIS_SPLASH`·`WIS_S1_SPLASH`·`WIS_S3_SPLASH`·`QI_RADIUS` 지움, 값 같음(golden 그대로).
+  재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_meteo.test.js`가 기록 값을 봄).
 
 ## 선발의 핵심 맹약 (2026-12-01, 관리자 결정)
 - 선발의 핵심 맹약은 표에 적힌 값이 아니다. 오퍼레이터 표(`character_table`)의 소속 태그(`mainPower`·`subPower`의 국가 `nationId`·그룹 `groupId`·팀 `teamId`)를 핵심 맹약의 `powerIdList`(공용 `autoChessData.bondInfoDict`, 시즌마다 같은 한 벌)와 맞춰 정하고, 맞는 것이 없으면 `constData.fallbackBondId`(협동방어 `emptyShip`)다(PRTS 「卫戍协议」 「甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约」). 맞는 맹약이 여럿이면 다 받는다. **어느 태그를 보는지는 시즌마다 다르다**(관리자 결정 2026-12-01, 공식 판에서 본 사례로):

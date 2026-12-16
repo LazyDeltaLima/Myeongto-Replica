@@ -45,7 +45,7 @@ import { DIRS, dirVec, normDir } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { weaknessRetype } from '../../items/battle.js';
-import { talentBb, thrownShot } from '../shared/tier1.js';
+import { talentBb, thrownShot, shotCollider } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitFn, KitSkill, KitDef } from '../shared/tier1.js' */
@@ -67,9 +67,12 @@ const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], uni
 /** @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b */
 const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 
-/** S3's 剑气 (FIXED_DIRECTION): its record in the piece's shot.throws (tools/build-data.mjs opShot) holds its `_speed`. */
+/**
+ * S3's 剑气 (FIXED_DIRECTION): its record in the piece's shot.throws (tools/build-data.mjs opShot) holds its `_speed`, and its
+ * `Selector` CircleCollider2D's `radius` (1.3: what it hits, shotCollider).
+ */
 const QI = 'projectile_chr_chen3_s3';
-const QI_RADIUS = 1.3, QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 0.4, S2_PASS_RADIUS = 1.7;
+const QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 0.4, S2_PASS_RADIUS = 1.7;
 /**
  * S3: the begin clip (s after the cast). EN client skchr_chen3_3: `_playSkillBeginAnim` 1, `_beginAnim` Skill_3_Begin;
  * its abilities start only once the begin clip has played (the client's BasicSkill.PlayBeginAnimation:
@@ -114,7 +117,7 @@ export function chen3QiAdvance(grid, st, dist) {
 
 /** @type {KitFn} */
 function chen3(bb, chess, def) {
-  const qiSpeed = Number(thrownShot(def, 'char_1050_chen3', QI).speed);
+  const qiSpeed = Number(thrownShot(def, 'char_1050_chen3', QI).speed), qiRadius = shotCollider(def, QI).radius;
   const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
   const moduleAspd = num(chess?.trait?.bb?.attack_speed, 0);
 
@@ -136,7 +139,7 @@ function chen3(bb, chess, def) {
       if (++steps % 9 === 0) battle.fx('swordStorm', { x, y, r: 0.5 }); // procedural fallback (render/fx.js)
       // local patch: only selectable enemies (PRTS AOE判定 "每个可以被选中的敌人": no unrevealed 隐匿 / untargetable)
       let struck = false;
-      for (const e of battle.foesInRadius(x, y, QI_RADIUS)) {
+      for (const e of battle.foesInRadius(x, y, qiRadius)) {
         if (!e.alive || hitSet.has(e.id)) continue;
         hitSet.add(e.id);
         struck = true;
