@@ -2339,6 +2339,20 @@
   — 손 상수 `CHARGE_SPEED`·`CHARGE_DELAY`를 지움. **착지가 0.05초 늦어짐**: 손 값의 `_delayToStart` 0.2는 공식 프리팹 값 0.25와 달랐다
   (`projectile_chr_mcnist_s3_token` 여섯 모두 0.25·20, 공식 클라에서 확인). 재발 방지: `test/content/op_mcnist.test.js`(기록 = 0.25·20,
   착지 시각, 사건의 `speed`·`delay`), `test/render/kit-event-fx.test.js`(키트 사건이 기록 속도를 실음), `test/render/season-pieces-fx.test.js`.
+  넷째 묶음(같은 날): 에벤홀츠(`char_4046_ebnhlz`, 오퍼레이터)의 저장 에너지(`ebnhlzVolley` — 일반 것 `speed`, 정예 것 `espeed`: 모드별
+  `projectile_chr_ebnhlz_charge`·`_elite`, S1 `_s1_charge`·`_s1_elite`, S3 `_s3_elite_charge`, named; 키트 `VOLLEY_KEYS`), 울피아누스
+  (`char_4145_ulpia`, 오퍼레이터) S1 닻(`anchor` 작살의 `fly`, `projectile_chr_ulpia_s1` — 키트가 이미 재던 `shotPath` `speed`), 스테인리스
+  (`char_4072_ironmn`, 오퍼레이터)의 소환물 '글룸핀서호 - 프로토타입' 탄(`ironmn:crab`, `shotPath` `speed` — 손 상수 `CRAB_SPEED` 지움, 속도가
+  없으면 시전 이펙트만), 오올헤약(`char_4027_heyak`, 오퍼레이터) S3 회오리(`heyak:wind`, `projectile_chr_heyak_s3`, named) — 시뮬도 같은
+  기록으로 날림: 속도 `_speed` 1, 거리 = 속도 × `_lifeTime` 4(키트 손 상수 `WIND_SPEED`·`WIND_RANGE` 지움, 값은 같음). **포물선 높이도 기록에서**:
+  규칙의 손 `arc` 대신 키트가 그 투사체 기록의 `height`(`_raiseHeight`)·`noRaise`(`_noRaiseHeightThreshold`)를 사건에 싣고
+  (`tier1.js shotLob` — 데이터 그대로의 기록 `unit.def.raw.shot`: simdata.js `normShot`은 높이를 버림) 규칙이 `evLob`으로 `arc`·`noRaise`를
+  `fxgame.js planShots`에 넘긴다 — 타락사쿰 S2 튐 치유(`projectile_chr_taraxa_s2_2` 1·−1), 메테오라이트 S2 포탄(`projectile_meteo_s2` 0.3·1.3),
+  W S1 수류탄(`projectile_chr_cqbw_s1` 0.3·1.3), 로고스 재능 1 탄(`projectile_chr_logos_t` 0.3·1.3)·S1 후속탄(`projectile_chr_logos_s1_2`
+  0.5·1.3). 높이 값은 손 값과 같았다. **공식과 달랐던 것 고침**: 타락사쿰의 튐 치유는 `_noRaiseHeightThreshold`가 −1(언제나 솟음)인데, 손
+  `arc`에는 문턱이 없어 렌더 기본값 1.3칸이 들어가 1.3칸 안의 아군에게는 곧게 날았다. 재발 방지: `test/render/kit-event-fx.test.js`(키트
+  사건이 기록 속도·높이를 실음, 속도 없는 사건은 안 그림), `test/render/ready-skill-fx.test.js`(튐 치유의 `arc`·`noRaise`),
+  `test/content/op_ebnhlz.test.js`·`op_heyak.test.js`·`op_taraxa.test.js`·`op_meteo.test.js`(사건 = 기록). [화면 미확인]
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)
 

@@ -56,7 +56,7 @@
 //   below; docs/rules/fx.md). [ASSUMED·not yet checked: two 逻各斯 on one shot apply one scale; every enemy shot's movement is
 //   adjustable — docs/rules/sim.md 「moveScale」]
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom, shotLob } from '../shared/tier1.js';
 import { isElite, elementDmg } from '../shared/tier6.js';
 import { hasHp } from '../../../damage.js';
 import { COLS, ROWS } from '../../../constants.js';
@@ -87,7 +87,7 @@ const SLOWED = new WeakMap();
  * 语汇演化's shot from `unit` at `t`: one of the record's points (RANDOM: `battle.rng` after the target's draw, as
  * MountPointGroup.GetNextMountPoint after the selector's), posed in the attack mode he is in (`skillFrom[i]` under skill i's
  * mode), on the side he faces toward `faceTo` (the enemy his attack struck; the shot's own target without one) → its ends,
- * speed, flight and MountPointType for the view.
+ * speed, lob (shotLob), flight and MountPointType for the view.
  * @param {Battle} battle @param {Unit} unit @param {Unit} t @param {Unit | null} faceTo
  */
 function t1Path(battle, unit, t, faceTo) {
@@ -97,7 +97,7 @@ function t1Path(battle, unit, t, faceTo) {
   const { from } = shotEnds(emitFrom(unit, p), unit, { x: f.x, y: f.y });
   const { to } = shotEnds(null, unit, shotEnd(t));
   const ends = { from, to };
-  return { speed: rec.speed, ends, mount: p.mp, flight: hypot(t.x + to[0] - unit.x - from[0], t.y + to[1] - unit.y - from[1]) / rec.speed };
+  return { speed: rec.speed, lob: shotLob(unit, T1_EMIT), ends, mount: p.mp, flight: hypot(t.x + to[0] - unit.x - from[0], t.y + to[1] - unit.y - from[1]) / rec.speed };
 }
 
 /** @param {KitChess} chess @param {string} id */
@@ -199,9 +199,9 @@ export default {
         const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
         if (!t) continue;
         const atk = unit.s.atk;   // the ATK at the launch (_cacheAtkToActions)
-        const { speed, ends, flight, mount } = t1Path(battle, unit, t, faceTo);
-        // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon'); `mount` its point, `flight` the view's time, `speed` its record's
-        battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot', mount, flight, speed });
+        const { speed, lob, ends, flight, mount } = t1Path(battle, unit, t, faceTo);
+        // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon'); `mount` its point, `flight` the view's time, `speed` and the lob its record's
+        battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot', mount, flight, speed, ...lob });
         battle.addProjectile({
           from: unit, target: t, speed, ends, visual: 'bolt', source: unit,
           onHit: (/** @type {ShotHit} */ { target }) => {
@@ -235,7 +235,7 @@ export default {
         to: shotEnds(null, e, shotEnd(t)).to };
       // `flight` the view's time (fxgame.js planShots: a shot from another unit flies the event's flight when it has one)
       const flight = hypot(t.x + ends.to[0] - e.x - ends.from[0], t.y + ends.to[1] - e.y - ends.from[1]) / s1.speed;
-      battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot', flight, speed: s1.speed });
+      battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot', flight, speed: s1.speed, ...shotLob(unit, S1_EMIT) });
       battle.addProjectile({
         from: { x: e.x, y: e.y }, target: t, speed: s1.speed, ends, visual: 'bolt', source: unit,
         onHit: (/** @type {ShotHit} */ { target }) => { if (target && target.alive) battle.dealDamage(unit, target, { amount: left, type: 'arts', isSkill: true, tags: ['skill', 'logosPerish'] }); },

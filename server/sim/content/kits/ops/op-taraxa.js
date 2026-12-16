@@ -21,7 +21,7 @@
 //   templates' EmitProjectileUseAbilitySelector): the second from her muzzle (TRACE 10), the splash from the reached unit's hit point (`_hookStartPoint`), each to the
 //   healed unit's hit point.
 
-import { num, talentBb, skillRec, batMod, up, holdProtect, PROTECT_TICK_HOLD, emitRec, emitFrom, shotPath } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, holdProtect, PROTECT_TICK_HOLD, emitRec, emitFrom, shotPath, shotLob } from '../shared/tier1.js';
 import { hitMountOf } from '../../../../../shared/shotFlight.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
@@ -105,11 +105,11 @@ export default {
             const near = battle.injuredAlliesInKeys(keys, unit).filter((a) => a !== target).slice(0, splashN);
             if (!near.length) return;
             // the reached unit's hit point (`_hookStartPoint` BUFF_OWNER, HIT) → each one's, PARACURVE at the record's speed (the
-            // board distance; one event per shot: its `flight` the view's time)
+            // board distance; one event per shot: its `flight` the view's time, its lob the record's — shotLob)
             const rec = emitRec(unit, SPLASH_SHOT), from = { from: hitMountOf(target.def?.hitAt, target.mode ?? null), speed: rec.speed };
             for (const a of near) {
               const { flight } = shotPath(target, from, a);
-              battle.fx('taraxaSplash', { x: target.x, y: target.y, id: unit.id, from: target.id, tgt: [a.id], flight, speed: rec.speed });
+              battle.fx('taraxaSplash', { x: target.x, y: target.y, id: unit.id, from: target.id, tgt: [a.id], flight, speed: rec.speed, ...shotLob(unit, SPLASH_SHOT) });
               battle.after(flight, () => healOf(battle, unit, a, splashScale, SPLASH_SHOT), { owner: unit });
             }
           },

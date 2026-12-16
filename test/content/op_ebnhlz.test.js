@@ -513,6 +513,10 @@ test('his kit moments for the charge effects (render/fxgame.js chargeSync): each
     assert.ok(h.runUntil(() => fx(h, 'ebnhlzVolley').length, 5), 'his attack releases them');
     const v = fx(h, 'ebnhlzVolley')[0];
     assert.deepEqual([v.id, v.target, v.n, v.e, v.s1 ?? 0, v.s3 ?? 0], [u.id, e.id, 3, 0, 0, 0]);
+    // (the normal energies' projectile_chr_ebnhlz_charge at its record's speed — kitofficial.js ebnhlzVolley draws no hand value;
+    // no elite one leaves, so no `espeed`)
+    assert.deepEqual([v.speed, v.espeed], [u.def.raw.shot.named.projectile_chr_ebnhlz_charge.speed, undefined]);
+    assert.equal(v.speed, 10, 'the record: `_speed` 10');
     assert.deepEqual(heldNow(h), [[0, 1]], 'the elite energy stays held at a normal enemy');
     assert.equal(fx(h, 'volley').length, 0, 'no stand-in volley');
     done(h);

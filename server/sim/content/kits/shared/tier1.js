@@ -417,19 +417,39 @@ export function emitRec(unit, key) {
   return rec;
 }
 
+/** @typedef {{ move: string, speed: number, delay?: number, life?: number, height?: number, noRaise?: number }} NamedRec a `shot.named` record (namedRec) */
 /**
  * The flight of projectile `key` that `unit`'s prefab names (data `shot.named`, tools/build-data.mjs opShot from op_projectiles.py
  * named_keys: an ability's projectile outside the attack modes too — 维伊's volley, 琳琅诗怀雅's coins, 伊内丝's recalled sentry):
- * { move, speed, delay? } (the data record as built: simdata.js does not normalise it; `delay` its `_delayToStart`) for a kit
- * that hands the view the speed it flies at (the event's `speed`, render/fx/kitofficial.js `fly`). Throws on one the record lacks
- * or that does not fly.
+ * { move, speed, delay?, life?, height?, noRaise? } (the data record as built: simdata.js does not normalise it; `delay` its
+ * `_delayToStart`, `life` its `_lifeTime`, `height` / `noRaise` a PARACURVE's lob) for a kit that hands the view the speed it
+ * flies at (the event's `speed`, render/fx/kitofficial.js `fly`). Throws on one the record lacks or that does not fly.
  * @param {Unit} unit @param {string} key
- * @returns {{ move: string, speed: number, delay?: number }}
+ * @returns {NamedRec}
  */
 export function namedRec(unit, key) {
-  const rec = /** @type {Record<string, { move: string, speed: number, delay?: number }> | undefined} */ (unit.def?.raw?.shot?.named)?.[key];
+  const rec = /** @type {Record<string, NamedRec> | undefined} */ (unit.def?.raw?.shot?.named)?.[key];
   if (!rec || !(Number(rec.speed) > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying ${key} projectile in its shot record (tools/build-data.mjs opShot named — tools/local-extract/op_projectiles.py --id)`);
   return rec;
+}
+
+/**
+ * The lob of projectile `key` of `unit`'s shot records when it flies a parabola (`move` PARACURVE: `height` its
+ * `_raiseHeight`, `noRaise` its `_noRaiseHeightThreshold`), as fields of a kit's fx event for the arc the view draws it on
+ * (render/fx/kitofficial.js `evLob` → fxgame.js planShots); none for a straight one or a key the records lack. Read from the
+ * data record as built (`unit.def.raw.shot`: `named`, `skills`, `throws`, `emits` — simdata.js normShot keeps no lob).
+ * @param {Unit} unit @param {string | null | undefined} key
+ * @returns {{ height?: number, noRaise?: number }}
+ */
+export function shotLob(unit, key) {
+  /** @typedef {{ key?: unknown, move?: unknown, height?: unknown, noRaise?: unknown }} LobRec */
+  const s = /** @type {{ named?: Record<string, LobRec>, skills?: (LobRec | null)[], throws?: (LobRec | null)[], emits?: Record<string, LobRec> } | undefined} */ (unit.def?.raw?.shot);
+  if (!key || !s) return {};
+  const rec = s.named?.[key] ?? [...(s.skills ?? []), ...(s.throws ?? []), ...Object.values(s.emits ?? {})].find((r) => r?.key === key);
+  const h = rec && rec.move === 'PARACURVE' ? Number(rec.height) : NaN;
+  if (!(h > 0)) return {};
+  const nr = rec?.noRaise == null ? NaN : Number(rec.noRaise);
+  return { height: h, ...(Number.isFinite(nr) ? { noRaise: nr } : {}) };
 }
 
 /**

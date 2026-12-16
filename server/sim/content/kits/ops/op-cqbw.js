@@ -65,7 +65,7 @@
 //   hides or turns 无敌 + 无法选中 (重生) — every targetable enemy within 1.2 of the bomb takes atk_scale × the cached ATK physical,
 //   无来源 (credited to her), and is stunned `stun` s.
 
-import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles, shotPath } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles, shotPath, shotLob } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { attachStopTime } from '../../../projectiles.js';
@@ -223,9 +223,9 @@ export default {
             const e = skill.castPick;
             if (!e?.alive) return;
             const atk = unit.s.atk, scale = num(b1.atk_scale, 1), stun = num(b1.stun);
-            // projectile_chr_cqbw_s1 (shot.skills[0]): her muzzle → the enemy's hit point (shotPath), drawn over that `flight` at the record's `speed`
-            const { speed, ends, flight } = shotPath(unit, unit.def?.shot?.skills?.[0], e);
-            battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade', flight, speed });
+            // projectile_chr_cqbw_s1 (shot.skills[0]): her muzzle → the enemy's hit point (shotPath), drawn over that `flight` at the record's `speed` on its lob (shotLob)
+            const grenade = unit.def?.shot?.skills?.[0], { speed, ends, flight } = shotPath(unit, grenade, e);
+            battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade', flight, speed, ...shotLob(unit, grenade?.key) });
             const hit = (/** @type {Unit} */ v) => {
               battle.dealDamage(unit, v, { amount: atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', GRENADE_TAG] });
               if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });

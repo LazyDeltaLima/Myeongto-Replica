@@ -161,7 +161,7 @@ test('the rules name prefabs the client binds for that operator', () => {
   for (const [n, by] of Object.entries(KIT_OFFICIAL)) {
     for (const [b, rule] of Object.entries(by)) {
       assert.equal(typeof rule, 'function');
-      const o = { left: 0, t: 2, id: 1, of: 2, n: 2, cap: 3, name: 'extradition', cells: [[1, 1, 1], [2, 1, 3], [3, 1, 5], [4, 1, 0]], skill: 'swire2_3', targets: [2], token: 'token_10058_sbell2_icetgt', ids: [2], off: [3], picks: [2], src: 2, cd: 1.5, speed: 10, mspeed: 10 };   // (`speed` / `mspeed`: a kit's record speeds)
+      const o = { left: 0, t: 2, id: 1, of: 2, n: 2, cap: 3, name: 'extradition', cells: [[1, 1, 1], [2, 1, 3], [3, 1, 5], [4, 1, 0]], skill: 'swire2_3', targets: [2], token: 'token_10058_sbell2_icetgt', ids: [2], off: [3], picks: [2], src: 2, cd: 1.5, speed: 10, mspeed: 10, espeed: 10 };   // (`speed` / `mspeed` / `espeed`: a kit's record speeds)
       if (n === 'whitw2Drones') o.t = [[2, 0], [3, 1]];
       if (n === 'tokenMode') o.born = 1;
       if (n === 'volley') Object.assign(o, { skill: 'archet_1', from: 3, speed: 6 });   // (空弦 S1's scattered arrows)
@@ -272,7 +272,9 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   const gp = kitOfficialPlan('pull', { id: 1, foes: [5] }, 'glady');
   assert.deepEqual(gp.play, [{ n: 'glady_skill_03_line', harpoon: { first: 0.3, second: 1, offset: -0.05, follow: 'foes', moving: 'glady_skill_03_range_04', reached: ['glady_skill_03_range_05'] } }]);
   // 乌尔比安 S1's anchors, the same class: the follow target's one flown (no line), its trail made the moving effect as it reaches
-  assert.deepEqual(kitOfficialPlan('anchor', { id: 1, foes: [5] }, 'ulpia', { skill: 0 }).play, [{ n: 'ulpia_skill_01_trail_01', harpoon: { fly: 10, init: true, first: 0, second: 1.3, offset: -0.05, follow: 'foes', moving: 'ulpia_skill_01_trail_01', reached: ['ulpia_skill_01_range_02'] } }]);
+  // (`fly`: the event's `speed`, projectile_chr_ulpia_s1's record — the kit's shotPath; none: not drawn)
+  assert.deepEqual(kitOfficialPlan('anchor', { id: 1, foes: [5], speed: 9 }, 'ulpia', { skill: 0 }).play, [{ n: 'ulpia_skill_01_trail_01', harpoon: { fly: 9, init: true, first: 0, second: 1.3, offset: -0.05, follow: 'foes', moving: 'ulpia_skill_01_trail_01', reached: ['ulpia_skill_01_range_02'] } }]);
+  assert.equal(kitOfficialPlan('anchor', { id: 1, foes: [5] }, 'ulpia', { skill: 0 }), null, 'no record speed: not drawn');
   assert.equal(kitOfficialPlan('anchor', { id: 1 }, 'ulpia', { skill: 2 }), null, 'S3\'s anchor: not this one');
   // 烛煌: downed loops until she stands (and gone with her), then the end cast
   const dn = kitOfficialPlan('downed', { id: 1 }, 'blaze2', { plays: FIXED });
@@ -469,8 +471,11 @@ test('the kits send what the rules read', () => {
   ]) assert.match(src(f), re, f);
   // the record speeds the kit rules fly their projectiles at (`speed`; docs/rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」 끝 항목)
   for (const [f, re] of [
-    ['op-meteo.js', /k: 'meteo:shell', flight, speed \}/], ['op-cqbw.js', /k: 'cqbw:grenade', flight, speed \}/],
-    ['op-logos.js', /k: 'logos:t1shot', mount, flight, speed \}/], ['op-logos.js', /k: 'logos:s1shot', flight, speed: s1\.speed \}/],
+    ['op-meteo.js', /k: 'meteo:shell', flight, speed, \.\.\.shotLob\(unit, shell\?\.key\) \}/], ['op-cqbw.js', /k: 'cqbw:grenade', flight, speed, \.\.\.shotLob\(unit, grenade\?\.key\) \}/],
+    ['op-logos.js', /k: 'logos:t1shot', mount, flight, speed, \.\.\.lob \}/], ['op-logos.js', /k: 'logos:s1shot', flight, speed: s1\.speed, \.\.\.shotLob\(unit, S1_EMIT\) \}/],
+    ['op-taraxa.js', /tgt: \[a\.id\], flight, speed: rec\.speed, \.\.\.shotLob\(unit, SPLASH_SHOT\) \}/], ['op-ulpia.js', /battle\.fx\('anchor', \{[^}]*flight, speed,/],
+    ['op-ironmn.js', /k: 'ironmn:crab', dir: unit\.dir,\s+\.\.\.\(Number\.isInteger\(shot\?\.mp\) \? \{ mount: shot\.mp \} : \{\}\), flight, speed \}/], ['op-heyak.js', /k: 'heyak:wind', speed \}/],
+    ['op-ebnhlz.js', /speed: namedRec\(unit, nk\)\.speed[^\n]*espeed: namedRec\(unit, ek\)\.speed/],
     ['op-morphs.js', /flight, speed, k: 'morphs:rush' \}/], ['op-mcnist.js', /battle\.fx\('charge', \{[^}]*speed: shot\.speed, delay,/],
   ]) assert.match(src(f), re, `${f}: the event carries its projectile record's speed`);
   assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids, \.\.\.\(k\.length \? \{ k \} : null\) \}\)/);
@@ -1034,12 +1039,15 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(kitOfficialPlan('kitHit', { id: 8, src: 1, k: 'logos:lock', on: 0 }, 'logos'), { stop: ['logosLock'], play: [], pass: false });
   // (the shots at their records' speeds, the event's `speed` — the kit's emitRec; none: the trail not drawn)
   assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 8, k: 'logos:t1shot', speed: 8 }, 'logos'),
-    [{ n: 'logos_talent_start_01', on: 'op', life: 'once' }, { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3 }]);
+    [{ n: 'logos_talent_start_01', on: 'op', life: 'once' }, { n: 'logos_talent_trail_01', fly: 8, to: 'target' }]);
+  // (their lob the record's too, the event's `height` / `noRaise` — kits/shared/tier1.js shotLob)
+  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 8, k: 'logos:t1shot', speed: 8, height: 0.3, noRaise: 1.3 }, 'logos')[1],
+    { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3, noRaise: 1.3 });
   assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 8, k: 'logos:t1shot' }, 'logos'), [{ n: 'logos_talent_start_01', on: 'op', life: 'once' }], 'no record speed: no trail');
   assert.deepEqual(p('logosLexicon', { id: 1, target: 8 }, 'logos'), [{ n: 'logos_talent_hit_01', on: 'target', life: 'once' }]);
   assert.deepEqual(p('logosExecute', { id: 1, target: 8 }, 'logos'), [{ n: 'logos_skill1_hit_03', on: 'target', life: 'once' }]);
   assert.deepEqual(p('bulletClear', { id: 1, n: 0 }, 'logos'), [{ n: 'logos_skill3_range_end_01', on: 'op', life: 'once' }]);
-  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 9, from: 8, k: 'logos:s1shot', speed: 3 }, 'logos'),
+  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 9, from: 8, k: 'logos:s1shot', speed: 3, height: 0.5 }, 'logos'),
     [{ n: 'logos_skill1_trail_02', fly: 3, to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }]);
   assert.equal(p('kitHit', { id: 1, src: 1, target: 9, from: 8, k: 'logos:s1shot' }, 'logos'), undefined, 'no record speed: not drawn');
 });
@@ -1050,14 +1058,16 @@ test('kitofficial.js (2026-11-07): 黍\'s sown tiles, 塔露拉 S2\'s counter, �
     { n: 'shu_talent_buff_01', on: 'point', at: [3, 2], slot: 'shuTile:2:3' }, { n: 'shu_talent_buff_01', on: 'point', at: [4, 2], slot: 'shuTile:2:4' }]);
   assert.deepEqual(p('blast', { id: 1, tgt: 9 }, 'oxi'), [{ n: 'oxi_skill_02_hit_01', on: 'tgt', life: 'once' }]);
   assert.equal(p('blast', { id: 1, tgt: 9, w: 1, lane: 0 }, 'oxi'), null, 'S3\'s explosions are fxgame.js\'s');
-  const crab = (dir) => p('kitHit', { id: 5, src: 1, tgt: 9, from: 5, k: 'ironmn:crab', dir }, 'ironmn');
+  const crab = (dir) => p('kitHit', { id: 5, src: 1, tgt: 9, from: 5, k: 'ironmn:crab', dir, speed: 10 }, 'ironmn');
   assert.equal(crab('UP')[0].n, 'token_ironmn_pile3_skill_03_start_up');
   assert.equal(crab('DOWN')[0].n, 'token_ironmn_pile3_skill_03_start_down');
   assert.equal(crab('LEFT')[0].n, 'token_ironmn_pile3_skill_03_start');
   assert.equal(crab('RIGHT')[1].n, 'token_ironmn_pile3_skill_03_trail');
   // (2026-12-15) the trail leaves the device's muzzle (the event's `mount`) and takes the sim's `flight` (fxgame.js planShots)
-  const shot = p('kitHit', { id: 5, src: 1, tgt: 9, from: 5, k: 'ironmn:crab', dir: 'RIGHT', mount: 2, flight: 0.3 }, 'ironmn')[1];
+  const shot = p('kitHit', { id: 5, src: 1, tgt: 9, from: 5, k: 'ironmn:crab', dir: 'RIGHT', mount: 2, flight: 0.3, speed: 10 }, 'ironmn')[1];
   assert.ok(shot.mount === 2 && shot.from === 'from' && shot.fly > 0, 'the trail from the device\'s muzzle');
+  assert.equal(p('kitHit', { id: 5, src: 1, tgt: 9, from: 5, k: 'ironmn:crab', dir: 'RIGHT', speed: 7 }, 'ironmn')[1].fly, 7, 'the event\'s record speed');
+  assert.equal(p('kitHit', { id: 5, src: 1, tgt: 9, from: 5, k: 'ironmn:crab', dir: 'RIGHT' }, 'ironmn').length, 1, 'no record speed: the cast, no trail');
   assert.deepEqual(p('aoe', { id: 5, src: 1, skill: 'ironmn:crab' }, 'ironmn'), [{ n: 'token_ironmn_pile3_skill_03_hit', bundle: 'ironmn_token', on: 'point', life: 'once' }]);
 });
 

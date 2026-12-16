@@ -65,7 +65,7 @@
 //   only elite ones, and at its end at most times_2 stay elite, the rest normal (up to times). "可主动关闭" is a manual
 //   operation (no automatic stop).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, toggleBuff, betterEnemyTiles, summonTiles } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, toggleBuff, betterEnemyTiles, summonTiles, namedRec } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { hasHp } from '../../../damage.js';
 import { COLS } from '../../../constants.js';
@@ -76,6 +76,16 @@ import { COLS } from '../../../constants.js';
 const S1 = 'skchr_ebnhlz_1';
 const S2 = 'skchr_ebnhlz_2';
 const S3 = 'skchr_ebnhlz_3';
+/**
+ * The stored energies' projectiles by the mode he attacks in — [the normal ones', the elite ones'] (the mode's ExChargeAttack
+ * `_projectileKey` / `_exProjectileKey`; S3 fires no normal one): their records in data `shot.named` (namedRec).
+ * @type {Readonly<Record<'base' | 's1' | 's3', readonly [string | null, string]>>}
+ */
+const VOLLEY_KEYS = Object.freeze({
+  base: ['projectile_chr_ebnhlz_charge', 'projectile_chr_ebnhlz_elite'],
+  s1: ['projectile_chr_ebnhlz_s1_charge', 'projectile_chr_ebnhlz_s1_elite'],
+  s3: [null, 'projectile_chr_ebnhlz_s3_elite_charge'],
+});
 /** 旧日残影, his S2 summon. */
 export const REMNANT = 'token_10024_ebnhlz_rcube';
 /** 闪回: activation radius = effect radius (PRTS 旧日残影 备注 "激活范围与技能生效的半径为1.35"). */
@@ -322,9 +332,11 @@ export default {
               rec.n = v.n; v.n = 0;
               if (eliteOrLeader(tg)) { rec.e = v.e; v.e = 0; }
               if (rec.n + rec.e > 0) {
-                // the energies' projectiles (render/fx/kitofficial.js ebnhlzVolley) and what stays held (the elite ones at
-                // another target)
-                battle.fx('ebnhlzVolley', { x: unit.x, y: unit.y, id: unit.id, target: tg.id, n: rec.n, e: rec.e, ...(rec.s3 ? { s3: 1 } : rec.s1 ? { s1: 1 } : null) });
+                // the energies' projectiles (render/fx/kitofficial.js ebnhlzVolley), each set at its record's speed (`speed` the
+                // normal ones', `espeed` the elite ones' — VOLLEY_KEYS), and what stays held (the elite ones at another target)
+                const [nk, ek] = VOLLEY_KEYS[rec.s3 ? 's3' : rec.s1 ? 's1' : 'base'];
+                battle.fx('ebnhlzVolley', { x: unit.x, y: unit.y, id: unit.id, target: tg.id, n: rec.n, e: rec.e, ...(rec.s3 ? { s3: 1 } : rec.s1 ? { s1: 1 } : null),
+                  ...(nk && rec.n ? { speed: namedRec(unit, nk).speed } : null), ...(rec.e ? { espeed: namedRec(unit, ek).speed } : null) });
                 held(battle, unit);
               }
             }

@@ -144,6 +144,8 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     assert.deepEqual([sRec.speed, sRec.move, sRec.start, sRec.points.map((p) => p.mount)], [5, 'PARACURVE', 'BUFF_OWNER', ['HIT']], `${id}: its record`);
     for (const o of sp) near(o.flight, shotPath(y, { from: hitMountOf(y.def.hitAt, null), speed: 5 }, h.b.units.find((x) => x.id === o.tgt[0])).flight, `${id}: hit point → hit point`);
     assert.ok(sp.every((o) => o.speed === sRec.speed), `${id}: the view draws it at the record's speed (kitofficial.js taraxaSplash — no hand value)`);
+    assert.ok(sp.length > 0 && sp.every((o) => o.height === 1 && o.noRaise === -1),
+      `${id}: and on the record's lob, \`_raiseHeight\` 1 and \`_noRaiseHeightThreshold\` −1 (tier1.js shotLob — no hand arc)`);
     assert.equal(g[0].target, y, `${id}: the lowest ratio`);
     near(g[0].amount ?? u.s.atk * bb['attack@heal_scale'], u.s.atk * bb['attack@heal_scale'], `${id}: main heal`);
     assert.ok(g.length <= 1 + bb['attack@splash_num'], `${id}: no second heal on a grounded target`);

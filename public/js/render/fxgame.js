@@ -4521,7 +4521,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * event's field `on` as the head passes it (its projection on the flight). (2026-11-01) `from` naming another field: from
    * that unit's HIT point instead of the operator's muzzle (冻河 S3's effect moving on from the ally it leaves); with
    * `fromDead` that unit may have just fallen (逻各斯 S1's follow-up from the enemy it executed — the event's point when its
-   * view is gone). (2026-11-03) `arc`: a PARACURVE projectile's `_raiseHeight` (tiles). (2026-11-06) `mount`: the
+   * view is gone). (2026-11-03) `arc`: a PARACURVE projectile's `_raiseHeight` (tiles), (2026-12-16) `noRaise` its
+   * `_noRaiseHeightThreshold` (fx/projectiles.js lobZ; else its default) — both the record's, sent with the event. (2026-11-06) `mount`: the
    * MountPointType it leaves from instead of the muzzle (维伊's stored energies). The longest flight's time (s).
    * @param {Views} views
    * @param {FxBundle} pb
@@ -4540,7 +4541,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const fromU = p.from && !back ? views.get(o[p.from]) : null;
     const fromPt = !!(p.from && !back && !fromU && p.fromDead);
     if (p.from && !back && !fromPt && (!fromU || (!p.fromDead && (fromU.alive === false || fromU.remove)))) return 0;
-    const arc = Number(p.arc) > 0 ? Number(p.arc) : 0;
+    const arc = Number(p.arc) > 0 ? Number(p.arc) : 0, noRaise = p.noRaise != null ? Number(p.noRaise) : NaN;
     const tos = /** @type {View[]} */ (back ? [op] : [o[p.to]].flat().map((id) => views.get(id)).filter((u) => u && u.alive !== false && !u.remove));
     let longest = 0;
     tos.forEach((u, k) => {
@@ -4552,7 +4553,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         // (2026-12-14) one shot: the sim's own flight when the event carries it (a kit's shotPath — muzzle → hit point); from another
         // unit too since 2026-12-15 (铁钳号·原型机's — the events of the other `from` shots carry none)
         const tx = mx(u), ty = u.y, dur = Math.max(0.04, !back && tos.length === 1 && Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(tx - ox, ty - oy) / speed);
-        const rec = { inst: null, tgt: u, x0: from.x, y0: from.y, z0: from.z, ...aimOf(u), k: 0, dur, arc };
+        const rec = { inst: null, tgt: u, x0: from.x, y0: from.y, z0: from.z, ...aimOf(u), k: 0, dur, arc, ...(arc && Number.isFinite(noRaise) ? { noRaise } : {}) };
         trails.push(rec);
         spawn(pb.bundle, name, { x: from.x, y: from.y, z: from.z }, { owner: null, buff: false, until: clockS + dur + 5 }, { drop: rec, hook: op })
           .then((l) => { if (!l) { const i = trails.indexOf(rec); if (i >= 0) trails.splice(i, 1); } });

@@ -166,9 +166,10 @@ export default {
             // 2026-12-14, official client (SnsantSkill2ProjectileEffectBehaviour, docs/rules/fx.md 「다른 필드 투사체」): of the
             // anchors, only the one on the effect's follow target (netFollow, as they leave) draws — its `_mainEffect` flown, then
             // its reach effects — until it stops: fx 'netStop' then (render/fxgame.js planHarpoon / harpoonStop). `foes`
-            // (render): the enemies caught, in the cast's order, `br` the block range that follow target is picked by
+            // (render): the enemies caught, in the cast's order, `br` the block range that follow target is picked by; `speed` its
+            // record's (the view's flight without `flight`)
             const mark = netFollow(unit.x, unit.y, net.foes, PULL_STOP_RADIUS);
-            battle.fx('anchor', { x: at.x, y: at.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: NET_REACH, flight,
+            battle.fx('anchor', { x: at.x, y: at.y, id: unit.id, fromX: unit.x, fromY: unit.y, r: NET_REACH, flight, speed,
               foes: net.foes.map((/** @type {Unit} */ e) => e.id), br: PULL_STOP_RADIUS });
             // each anchor's ON_PROJECTILE_STOP, however it ends (docs/rules/audio.md 「스킬·재능 투사체 소리」)
             const gone = () => battle.fx('kitHit', { x: at.x, y: at.y, id: unit.id, k: 'ulpia:s1stop' });

@@ -45,7 +45,7 @@
 // - No summon (the forms list no token).
 
 import { textCount } from '../shared/bounds.js';
-import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up, namedRec } from '../shared/tier1.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { dirVec, rotateOffset } from '../../../dir.js';
 import { hitRect } from '../../../body.js';
@@ -65,12 +65,12 @@ const S1_TARGETS = 2;
 const SHOTS = 9;
 /** S2's MultiRangedAttack `_triggerDelta`. */
 const SHOT_GAP = 0.05;
-/** S3 whirlwinds (PRTS 备注): lanes (facing-RIGHT row offsets: her row, "左1.0", "右1.0"), spawn delay, speed, flight, box. */
+/** S3 whirlwinds (PRTS 备注): lanes (facing-RIGHT row offsets: her row, "左1.0", "右1.0"), spawn delay, box. */
 const WIND_LANES = Object.freeze([0, 1, -1]);
 const WIND_DELAY = 0.3;
-const WIND_SPEED = 1;
-const WIND_RANGE = 4;
 const WIND_HALF = 0.5;
+/** S3's whirlwind projectile: its record in data `shot.named` (namedRec) gives its `_speed` and `_lifeTime` — its flight, speed × life. */
+const WIND_SHOT = 'projectile_chr_heyak_s3';
 /** "旋风在生成后1.77s内，攻击倍率由最低值线性递增至最大值". */
 const WIND_RAMP = 1.77;
 /** S3's 3-10 when the data carries no grid. */
@@ -92,7 +92,7 @@ const roguelikeOnly = (chess) => /集成战略/.test(String(chess?.trait?.module
 const activeModule = (chess) => (chess?.module?.active ? (chess.modules ?? []).find((m) => m && m.uniEquipId === /** @type {ModuleState} */ (chess.module).id) ?? null : null);
 /**
  * A whirlwind of S3 in flight (`unit.mem.heyakWinds`): its tile, its heading, the tiles left, its age, her deployment, its number.
- * @typedef {{ x: number, y: number, dx: number, dy: number, left: number, age: number, seq: number, n: number }} HeyakWind
+ * @typedef {{ x: number, y: number, dx: number, dy: number, speed: number, left: number, age: number, seq: number, n: number }} HeyakWind
  */
 /** Does the enemy's body touch the 1×1 square centred on (x, y)? @param {Unit} e @param {number} x @param {number} y */
 function inBox(e, x, y) {
@@ -132,8 +132,10 @@ export default {
         battle.after(delay, () => {
           // a whirlwind not yet out when she left is never released [ASSUMED·engine: "已存在的旋风" only fly on]
           if (!(unit.alive && unit.deployed && unit.deploySeq === seq)) return;
-          const w = { x: x0 + dc, y: y0 + dr, dx: fc, dy: fr, left: WIND_RANGE, age: 0, seq, n: ++unit.mem.heyakWindSeq };
-          battle.fx('kitHit', { x: w.x + fc * WIND_RANGE, y: w.y + fr * WIND_RANGE, sx: w.x, sy: w.y, id: unit.id, src: unit.id, n: w.n, k: 'heyak:wind' });
+          const rec = namedRec(unit, WIND_SHOT), speed = rec.speed, range = speed * Number(rec.life);
+          const w = { x: x0 + dc, y: y0 + dr, dx: fc, dy: fr, speed, left: range, age: 0, seq, n: ++unit.mem.heyakWindSeq };
+          // (`speed` its record's: the view flies it from the lane's start `sx` / `sy` to the event's point)
+          battle.fx('kitHit', { x: w.x + fc * range, y: w.y + fr * range, sx: w.x, sy: w.y, id: unit.id, src: unit.id, n: w.n, k: 'heyak:wind', speed });
           if (!windHit(battle, unit, w)) winds.push(w);
         }, { owner: unit });
       }
@@ -289,7 +291,7 @@ export default {
           battle.on('tick', ({ dt }) => {
             for (let i = winds.length - 1; i >= 0; i--) {
               const w = winds[i];
-              const step = Math.min(WIND_SPEED * dt, w.left);
+              const step = Math.min(w.speed * dt, w.left);
               w.x += w.dx * step;
               w.y += w.dy * step;
               w.left -= step;

@@ -102,6 +102,8 @@ test('S2 高爆弹头: one shell at atk_scale on every enemy within 1.2 of its t
     // its look: one shell, at the enemy it traces (render: projectile_meteo_s2's trail and hit)
     const shells = h.events.filter((e) => e[0] === 'fx' && e[1] === 'kitHit' && e[4]?.k === 'meteo:shell');
     assert.deepEqual(shells.map((e) => e[4].target), [t.id], `${id}: the shell's fx`);
+    // (drawn on projectile_meteo_s2's record lob, `_raiseHeight` 0.3 — kits/shared/tier1.js shotLob, no hand arc)
+    assert.deepEqual([shells[0][4].height, shells[0][4].noRaise], [0.3, 1.3], `${id}: the shell's lob`);
     h.run(bb.duration + 0.2);
     assert.ok(!mid.findBuff(`meteo_s_2:${u.id}`), `${id}: over`);
     done(h);

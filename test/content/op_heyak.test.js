@@ -256,6 +256,12 @@ test('S3 whirlwinds: they fly 4 tiles at most (`_speed` 1 × `_lifeTime` 4), a h
     const e = h.spawn('enemy_r50', { pos: [10, 9] });
     assert.ok(h.runUntil(() => u.skill.active, 2));
     assert.ok(h.runUntil(() => u.mem.heyakWinds.length > 0, 5), 'whirlwinds out');
+    // its speed and flight from projectile_chr_heyak_s3's record (`_speed` 1, `_lifeTime` 4: 4 tiles), drawn at that speed
+    const rec = u.def.raw.shot.named.projectile_chr_heyak_s3;
+    assert.deepEqual([rec.speed, rec.life], [1, 4], 'the record');
+    const ev = h.eventsOf('fx').find((x) => x[1] === 'kitHit' && x[4].k === 'heyak:wind'), wind = ev?.[4];
+    assert.ok(wind && wind.speed === rec.speed, 'the event: its record\'s speed');
+    approx(Math.hypot(ev[2] - wind.sx, ev[3] - wind.sy), rec.speed * rec.life, 'the event: to 4 tiles out');
     h.run(0.5);
     const atk = u.s.atk;
     h.b.retreat(u);

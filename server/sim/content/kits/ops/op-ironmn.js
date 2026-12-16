@@ -302,9 +302,9 @@ export default {
               // its muzzle (its deploy side's model) → the enemy's hit point (docs/rules/sim.md 「투사체의 출발·도착 점」)
               const { speed, ends, flight } = shotPath(unit, shot, target);
               // sktok_ironmn_pile3's `_castEffects` on the device, projectile_chr_ironmn_pile3's trail and hit (render/fx/kitofficial.js):
-              // `mount` its MountPointType, `flight` the sim's seconds
+              // `mount` its MountPointType, `flight` the sim's seconds, `speed` its record's
               battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, tgt: target.id, from: unit.id, k: 'ironmn:crab', dir: unit.dir,
-                ...(Number.isInteger(shot?.mp) ? { mount: shot.mp } : {}), flight });
+                ...(Number.isInteger(shot?.mp) ? { mount: shot.mp } : {}), flight, speed });
               battle.addProjectile({ from: unit, target, speed, ends, visual: 'none', source: unit, hitDead: true,
                 onHit: (/** @type {ShotHit} */ { target: t, x, y }) => {
                   if (t && t.alive) battle.dealDamage(unit, t, { amount: atk * atkScale, type: 'phys', isSkill: true, tags: ['summon', 'skill'] });

@@ -89,7 +89,13 @@ const NECRAS_TOKEN = 'necras_token';
 const necrasToken = (n, on = 'id') => ({ n, on, life: 'once', bundle: NECRAS_TOKEN });
 /** 死芒's link projectile's hit effect on its enemy `id`, until that link ends ('necrasLink' on 0) or she leaves. @param {KitEv} o */
 const necrasHit = (o) => ({ n: 'necras_skill_02_hit_01', on: 'id', life: 'tag', tag: `necrasLink:${o.id}`, leave: true });
-const CRAB_SPEED = 10;   // projectile_chr_ironmn_pile3 `_speed`: only for an event without the sim's `flight` (an older replay)
+/**
+ * A flown play's lob from its event — the projectile record's `height` (`_raiseHeight`) and `noRaise`
+ * (`_noRaiseHeightThreshold`) the kit sends (kits/shared/tier1.js shotLob): `arc` / `noRaise` of fxgame.js planShots; none
+ * for a straight one. @param {KitEv} o @returns {{ arc?: number, noRaise?: number }}
+ */
+const evLob = (o) => (Number(o.height) > 0
+  ? { arc: Number(o.height), ...(o.noRaise != null && Number.isFinite(Number(o.noRaise)) ? { noRaise: Number(o.noRaise) } : {}) } : {});
 /** 引星棘刺's special alchemy unit (projectile_chr_thorn2_e003_s*): AdvancedMovement `_speed` (tiles / s); its reach time comes with the event. */
 const THORN2_EXTRA_SPEED = 10;
 /** 引星棘刺 T2 视界's tile aura (Talent/2 tiles_ally CharacterSharedTileAuraAbility): `_effectInterval` (s) between its tile effects. */
@@ -542,7 +548,7 @@ export const KIT_OFFICIAL = {
   taraxaSecond: { taraxa: cite('projectile_chr_taraxa_s2_1', (o) => (Number(o.speed) > 0 ? { play: [{ tpl: 'projectile_chr_taraxa_s2_1', fly: Number(o.speed), to: 'tgt', on: 'op' }] } : null)) },
   // 2026-11-06: the splash heals (taraxa_s2[splash], projectile_chr_taraxa_s2_2 at the event's `speed`) fly from the unit her heal reached, its hit on each as it lands;
   // 2026-12-15: one event per shot, over the sim's `flight` (hit point → hit point), on its PARACURVE `_raiseHeight` 1
-  taraxaSplash: { taraxa: cite('projectile_chr_taraxa_s2_2', (o) => (Number(o.speed) > 0 ? { play: [{ tpl: 'projectile_chr_taraxa_s2_2', fly: Number(o.speed), to: 'tgt', from: 'from', on: 'op', arc: 1 }] } : null)) },
+  taraxaSplash: { taraxa: cite('projectile_chr_taraxa_s2_2', (o) => (Number(o.speed) > 0 ? { play: [{ tpl: 'projectile_chr_taraxa_s2_2', fly: Number(o.speed), to: 'tgt', from: 'from', on: 'op', ...evLob(o) }] } : null)) },
   // 2026-12-16: 空弦 S1's scattered arrows (projectile_chr_archet_s1's ScatteredProjectileHitBehaviour → projectile_chr_archet_s1_2):
   // from the hit point of the enemy the arrow reached (`from`; just felled by it, as often) to each of `targets` at the record's
   // speed (the event's `speed`), its `_effectsWhenHit` as each lands. Her S2 bounces are fxgame.js skillShotFx's
@@ -854,7 +860,7 @@ export const KIT_OFFICIAL = {
     // (2026-11-10) 메테오라이트 S2: its shell projectile_meteo_s2 (`_raiseHeight` 0.3; its `_effectsWhenHit` once, on the
     // enemy it traces: `_onlyPlayHitEffectOnTraceTarget`) — the kit's projectile, fired at the skill clip's strike (op-meteo.js),
     // at its record's speed (the event's `speed`, the kit's shotPath of `shot.skills[1]`; none: not drawn)
-    meteo: cite('projectile_meteo_s2', (o) => (o.k === 'meteo:shell' && Number(o.speed) > 0 ? { play: [{ n: 'meteo_skill_02_trail', fly: Number(o.speed), to: 'target', arc: 0.3, hit: ['meteo_skill_02_hit'] }] } : null)),
+    meteo: cite('projectile_meteo_s2', (o) => (o.k === 'meteo:shell' && Number(o.speed) > 0 ? { play: [{ n: 'meteo_skill_02_trail', fly: Number(o.speed), to: 'target', ...evLob(o), hit: ['meteo_skill_02_hit'] }] } : null)),
     // (2026-11-10) 아미야 의료 형태 S1: amiya3_s_1 ON_CALCULATE_DAMAGE of her attacks (family ATTACK) — CreateEffect
     // amiya3_skill_01_range on her as it heals the allies round her (kits/ops/op-amiya3.js 'amiya3:s1')
     amiya3: cite('amiya3_s_1', (o) => (o.k === 'amiya3:s1' ? { play: [once('amiya3_skill_01_range')] } : null)),
@@ -883,17 +889,18 @@ export const KIT_OFFICIAL = {
     // none: not drawn); S3's bomb projectile_chr_cqbw_s3 (no flight: `_effectsToTargetWhenStart` on the target
     // until it stops, then `_effectsWhenStop`); 此面向敌's skill sktok_cqbw_token (`_castEffects`: start as it arms, hit as it goes off)
     cqbw: cite(['projectile_chr_cqbw_s1', 'projectile_chr_cqbw_s3'], (o) => (o.k === 'cqbw:grenade'
-      ? (Number(o.speed) > 0 ? { play: [{ n: 'cqbw_skill_01_trail', fly: Number(o.speed), to: 'target', arc: 0.3, hit: ['cqbw_skill_01_hit'] }] } : null)
+      ? (Number(o.speed) > 0 ? { play: [{ n: 'cqbw_skill_01_trail', fly: Number(o.speed), to: 'target', ...evLob(o), hit: ['cqbw_skill_01_hit'] }] } : null)
       : o.k === 'cqbw:bomb' ? { play: ['cqbw_skill_03_buff', 'cqbw_skill_03_buff_02', 'cqbw_skill_03_buff_03'].map((n) => ({ n, on: 'target', life: 'tag', tag: `cqbwBomb${o.target}` })) }
         : o.k === 'cqbw:bombHit' ? { stop: [`cqbwBomb${o.target}`], play: [once('cqbw_skill_03_hit', 'point')] }
           : o.k === 'cqbw:mineArm' ? { play: [once('cqbw_skill_02_start', 'id')] }
             : o.k === 'cqbw:mineHit' ? { play: [once('cqbw_skill_02_hit_01', 'point')] } : null)),
-    // (2026-11-06) 오올헤약: S3's whirlwinds projectile_chr_heyak_s3 (`_speed` 1, from the lane's start `sx` / `sy` to the event's point;
+    // (2026-11-06) 오올헤약: S3's whirlwinds projectile_chr_heyak_s3 (at the event's `speed`, its record's — the kit's namedRec;
+    // none: not drawn; from the lane's start `sx` / `sy` to the event's point;
     // gone at a hit, `_effectsWhenHit` on the unit hit, or `_effectsWhenReached` at the end of the flight). The 浮空 of her skills
     // is the 'levitate' status's effect (fxstatus.js SOURCE_FX.levitate.heyak: the buff's heyak_cyclone_01_emit while it lasts);
     // 'heyak:lift' plays nothing here (2026-11-21: played once, the wrapper ended before its kid ever played)
     heyak: cite('projectile_chr_heyak_s3', (o) => (o.k === 'heyak:wind'
-      ? { play: [{ n: 'heyak_skill_03_trail_01', fly: 1, start: [o.sx, o.sy], tag: `heyakWind${Number(o.n) % 12}` }] }
+      ? (Number(o.speed) > 0 ? { play: [{ n: 'heyak_skill_03_trail_01', fly: Number(o.speed), start: [o.sx, o.sy], tag: `heyakWind${Number(o.n) % 12}` }] } : null)
       : o.k === 'heyak:windHit' ? { stop: [`heyakWind${Number(o.n) % 12}`], play: [once('heyak_skill_03_hit_01', 'id')] }
         : o.k === 'heyak:windEnd' ? { stop: [`heyakWind${Number(o.n) % 12}`], play: [once('heyak_skill_03_trail_01_end', 'point')] } : null)),
     gnosis: cite('char_206_gnosis/Others/Direction/Talents/2', () => ({ play: [{ n: 'gnosis_beidong_buff', on: 'op', life: 'deployed' }] })),
@@ -903,11 +910,12 @@ export const KIT_OFFICIAL = {
     // (2026-11-03) 白铁 T2 节约经费: a device of his recovered (ironmn_t_2 ON_OWNER_FINISH, a won Dice: RechargeToken) creates
     // ironmn_beidong_buff on him (BUFF_SOURCE)
     // (2026-11-07) and his crab device's cast: sktok_ironmn_pile3 `_castEffects` (`_directionType` 3: _up / _down / the plain one by its facing) on the device, its shot's `_mainEffect` to the target
-    // (2026-12-15: from the device's muzzle — the event's `mount` — over the sim's `flight`, fxgame.js planShots)
+    // (2026-12-15: from the device's muzzle — the event's `mount` — over the sim's `flight`, fxgame.js planShots; its `speed` the
+    // record's, the kit's shotPath — none: no trail)
     ironmn: cite(['ironmn_t_2', 'sktok_ironmn_pile3'], (o) => (o.k === 'ironmn_t_2' ? { play: [once('ironmn_beidong_buff')] }
       : o.k === 'ironmn:crab' ? { play: [{ n: CRAB_START[String(o.dir)] ?? 'token_ironmn_pile3_skill_03_start', bundle: 'ironmn_token', on: 'from', life: 'once' },
-        { n: 'token_ironmn_pile3_skill_03_trail', bundle: 'ironmn_token', fly: CRAB_SPEED, to: 'tgt', from: 'from', fromDead: true,
-          ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] } : null)),
+        ...(Number(o.speed) > 0 ? [{ n: 'token_ironmn_pile3_skill_03_trail', bundle: 'ironmn_token', fly: Number(o.speed), to: 'tgt', from: 'from', fromDead: true,
+          ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] : [])] } : null)),
     // 黍 S3 the mark an enemy holds on a sown tile until the skill ends (shu_s_3[enemy][mark], INFINITY)
     shu: cite('shu_s_3[enemy][mark]', (o) => (o.k === 'shu:mark' ? { play: [{ n: 'shu_talent_buff_03', on: 'tgt', life: 'skill' }] } : null)),
     // 老鲤 S3 lmlee_s_3[knockback] past its Dice: on the enemy struck
@@ -933,8 +941,8 @@ export const KIT_OFFICIAL = {
     logos: cite(['logos_s_2[lock]', 'projectile_chr_logos_t', 'projectile_chr_logos_s1_2'], (o) => (o.k === 'logos:lock'
       ? { stop: ['logosLock'], play: Number(o.on) ? [{ n: 'logos_skill2_line_01', line: ['src', 'id'], tag: 'logosLock' }] : [] }
       : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'),
-        ...(Number(o.speed) > 0 ? [{ n: 'logos_talent_trail_01', fly: Number(o.speed), to: 'target', arc: 0.3, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] : [])] }
-        : o.k === 'logos:s1shot' ? (Number(o.speed) > 0 ? { play: [{ n: 'logos_skill1_trail_02', fly: Number(o.speed), to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }] } : null) : null)),
+        ...(Number(o.speed) > 0 ? [{ n: 'logos_talent_trail_01', fly: Number(o.speed), to: 'target', ...evLob(o), ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] : [])] }
+        : o.k === 'logos:s1shot' ? (Number(o.speed) > 0 ? { play: [{ n: 'logos_skill1_trail_02', fly: Number(o.speed), to: 'target', from: 'from', fromDead: true, ...evLob(o), hit: ['logos_skill1_hit_02'] }] } : null) : null)),
     // (2026-12-03) 莫菲丝 T2 碰碰撞圆舞曲: a fallen (or unstacked) 卡尔顿's rush, projectile_chr_morphs_ghost_dead — its `_mainEffect`
     // from the 卡尔顿 (`from`, its spot when it has fallen; 2026-12-15: its FOOT point, `mount`) to the enemy (`tgt`) over the sim's
     // `flight` (its `fly` — the event's `speed`, the record's: the kit's emitRec; none: not drawn — the fallback), its
@@ -1037,16 +1045,18 @@ export const KIT_OFFICIAL = {
   // n first, the i-th from `_mountPointForProjectiles`[i] (SPECIAL_0–3) with its `_projectileKey`, then, only at an elite or
   // leader target (`ValidateTarget`), the elite e, the i-th from `_exMounts`[i] with its `_exProjectileKey`: Default
   // projectile_chr_ebnhlz_charge / _elite (SPECIAL_4), S1 _s1_charge / _s1_elite, S3 _s3_elite_charge (SPECIAL_0–4); TRACE,
-  // `_speed` 10 all, their `_mainEffect` and `_effectsWhenHit`. The sim sends `e` only when they leave.
+  // their `_mainEffect` and `_effectsWhenHit`, at the event's `speed` (the normal ones') / `espeed` (the elite ones') — their
+  // records', the kit's namedRec; a set without one is not drawn. The sim sends `e` only when they leave.
   ebnhlzVolley: {
     ebnhlz: cite(['projectile_chr_ebnhlz_charge', 'projectile_chr_ebnhlz_elite', 'projectile_chr_ebnhlz_s1_charge', 'projectile_chr_ebnhlz_s1_elite',
       'projectile_chr_ebnhlz_s3_elite_charge'], (o) => {
-      /** @param {string} trail @param {string} hit @returns {(mount: number) => KitPlay} */
-      const shot = (trail, hit) => (mount) => ({ n: trail, fly: 10, to: 'target', mount, hit: [hit] });
-      const n = Math.max(0, Number(o.n) || 0), e = Math.max(0, Number(o.e) || 0);
-      const [norm, ex, exMounts] = Number(o.s3) ? [null, shot('ebnhlz_skill_03_trail_red', 'ebnhlz_skill_03_hit_red'), [5, 6, 8, 9, 10]]
-        : Number(o.s1) ? [shot('ebnhlz_skill_01_trail_orange', 'ebnhlz_skill_01_hit_orange'), shot('ebnhlz_skill_01_trail_red', 'ebnhlz_skill_01_hit_red'), [10]]
-          : [shot('ebnhlz_attack_trail_orange', 'ebnhlz_attack_hit_orange'), shot('ebnhlz_attack_trail_red', 'ebnhlz_attack_hit_red'), [10]];
+      /** @param {string} trail @param {string} hit @param {number} fly @returns {(mount: number) => KitPlay} */
+      const shot = (trail, hit, fly) => (mount) => ({ n: trail, fly, to: 'target', mount, hit: [hit] });
+      const v = Number(o.speed) > 0 ? Number(o.speed) : 0, ev = Number(o.espeed) > 0 ? Number(o.espeed) : 0;
+      const n = v ? Math.max(0, Number(o.n) || 0) : 0, e = ev ? Math.max(0, Number(o.e) || 0) : 0;
+      const [norm, ex, exMounts] = Number(o.s3) ? [null, shot('ebnhlz_skill_03_trail_red', 'ebnhlz_skill_03_hit_red', ev), [5, 6, 8, 9, 10]]
+        : Number(o.s1) ? [shot('ebnhlz_skill_01_trail_orange', 'ebnhlz_skill_01_hit_orange', v), shot('ebnhlz_skill_01_trail_red', 'ebnhlz_skill_01_hit_red', ev), [10]]
+          : [shot('ebnhlz_attack_trail_orange', 'ebnhlz_attack_hit_orange', v), shot('ebnhlz_attack_trail_red', 'ebnhlz_attack_hit_red', ev), [10]];
       // (CreateProjectile fires no ex shot when the count passes its mounts)
       const play = [...(norm ? EBNHLZ_MOUNTS.slice(0, n).map(norm) : []), ...(e <= exMounts.length ? exMounts.slice(0, e).map(ex) : [])];
       return play.length ? { play } : null;
@@ -1213,13 +1223,13 @@ export const KIT_OFFICIAL = {
   },
   // 乌尔比安 S1's anchors (2026-12-14 official client: projectile_chr_ulpia_s1's SnsantSkill2ProjectileEffectBehaviour, the
   // class of 歌蕾蒂娅 S3's 捕网 below): of those the sim throws, one per enemy caught (`foes`), the one on the effect's follow
-  // target draws — its `_mainEffect` ulpia_skill_01_trail_01 flown to the point (NetCatcherMovement `_speed` 10, the sim's
-  // `flight`), no line; as it reaches, its `_effectsWhenReached` ulpia_skill_01_range_02 there and its
+  // target draws — its `_mainEffect` ulpia_skill_01_trail_01 flown to the point (the sim's `flight`; the event's `speed`
+  // its record's NetCatcherMovement `_speed`, the kit's shotPath — none: not drawn), no line; as it reaches, its `_effectsWhenReached` ulpia_skill_01_range_02 there and its
   // `_movingEffectsWhenReached` ulpia_skill_01_trail_01 in the flown one's place and turn (`_initMovingEffectWithMainEffect`),
   // which follows that enemy at once (no `_firstPartTime`) as it is dragged (`_adjustRangeEffectOffset` −0.05); all end as that
   // anchor stops (the sim's 'netStop'). `second`: its `_secondPartTime` 1.3 s
-  anchor: { ulpia: cite('projectile_chr_ulpia_s1', (o, c) => (c.skill === 0 ? { play: [
-    { n: 'ulpia_skill_01_trail_01', harpoon: { fly: 10, init: true, first: 0, second: 1.3, offset: -0.05, follow: 'foes', moving: 'ulpia_skill_01_trail_01', reached: ['ulpia_skill_01_range_02'] } },
+  anchor: { ulpia: cite('projectile_chr_ulpia_s1', (o, c) => (c.skill === 0 && Number(o.speed) > 0 ? { play: [
+    { n: 'ulpia_skill_01_trail_01', harpoon: { fly: Number(o.speed), init: true, first: 0, second: 1.3, offset: -0.05, follow: 'foes', moving: 'ulpia_skill_01_trail_01', reached: ['ulpia_skill_01_range_02'] } },
   ] } : null)) },
   pull: {
     glady: cite('projectile_chr_glady_s3_3', () => ({ play: [
