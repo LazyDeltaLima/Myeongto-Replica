@@ -12197,16 +12197,13 @@
     ],
     "buff": [],
     "target": [
-     "archet_skill_01_hit_02",
      "archet_skill_01_hit"
     ],
     "targetBuff": [],
     "shot": [
-     "archet_skill_01_trail_02",
      "archet_skill_01_trail"
     ],
     "shotHit": [
-     "archet_skill_01_hit_02",
      "archet_skill_01_hit"
     ]
    },
@@ -21758,6 +21755,10 @@
     4,
     6
    ]
+  ],
+  "defaultMode": [
+   7,
+   null
   ],
   "skills": [
    {

@@ -232,7 +232,7 @@
     평타 타격(`lastAtk`), 인자 없는 `castHit`의 기다리는 순간(`pendingHit`: 치우바이·울피아누스·위·아이린·체르니), 적 능력 타격 모두. 피해가 0인 일격·`silent`는 내지 않음.
     9번째 칸(키트 순간)은 피해를 기다리지 않는 이펙트에만 싣는다(2026-12-13, 키트가 피해에 `momentOnVoid`를 적음) — 버프 그래프에서 피해 노드 뒤의 `CreateEffect`는 피해가 취소되면(회피·무적·보호막이 다 받음) 돌지 않는다(2026-12-11 공식 클라에서 확인:
     `Entity.ApplyModifier`가 거짓 → 피해 노드가 실패 → 목록이 거기서 멈춤; 그 뒤 `AlwaysNext`도 실패 노드 바로 뒤가 아니면 닿지 않음 — 목록은 앞 노드가 건너뛰어지면 끝남). 싣는 것(공식 클라에서 확인):
-    유키 마코토 S3 `makoto_s3_1_standin`(ON_CALCULATE_DAMAGE), 엔텔레키아 S2(`AOEDamage._DealDamageAndEffect`가 피해 결과를 안 보고 `CreateEffect`), 위디 S3·나란투야 S2·지에윈 S2 원반(투사체
+    유키 마코토 S3 `makoto_s3_1_standin`(ON_CALCULATE_DAMAGE), 엔텔레키아 S2(`AOEDamage._DealDamageAndEffect`가 피해 결과를 안 보고 `CreateEffect`), 위디 S3·나란투야 S2·지에윈 S2 원반·아르케토 S2 튕기는 화살(투사체
     `_effectsWhenHit`·`_effectsWhenReached` — `Projectile.DealHitTarget`), 스노우헌터 재능 1(능력 `_actions`가 피해 앞에서 `CreateEffect`), 데겐블레허 S2(피해 전에 붙는 버프 `[blocked]`·`[not_blocked]`의 제 이펙트).
     모피어스 S1(능력 `MeleeAttack`의 `UberEffectEmitter` `_hitEffects` `morphs_skill_01_hit_01`, 2026-12-14). 안 싣는 것: 피해 노드 뒤의 `CreateEffect`(네크라스 S2·트라고디아 S2·홈바운드·쏜즈 더 로드스타 S2·S3·유키 마코토 S2·테리토리야·
     클레멘티아·스펙터 디 언체인드 S3(`ghost2_s_3[attack]`)·쥐 S2·프라마닉스 더 프레리타 재능·Miss.Christine 재능·위 재능·디아만테 S1·S2·만트라 재능·필라에 S2·님프 S3 — 님프는 마법 피해 뒤 `AlwaysNext`로 원소 피해까지 가지만 둘 다 같이 취소됨).
@@ -2301,6 +2301,14 @@
   튕김으로 보고 `BOUNCE_SHOT`의 S2 꼬리 `archet_skill_02_trail_02`를 그렸고(761c7eefd 앞에는 그녀의 총구에서 S1 꼬리로) 맞힘은 S1 두 이름 모두.
   [화면 미확인] 재발 방지: `test/render/skill-shot-alt-fx.test.js` 「空弦 S2: its hit effect on each of its hits」·「空弦 S1 'volley' `from`」
   (렌더 두 파일을 되돌려 실패를 봄).
+  ③ S1 주 화살 `projectile_chr_archet_s1`의 꼬리·맞힘은 제 것 하나씩(`archet_skill_01_trail`·`archet_skill_01_hit`, 2026-12-16, 공식 클라에서 확인):
+  그 `ScatteredProjectileHitBehaviour`의 `_projectileKey`(`projectile_chr_archet_s1_2`)는 `EmitScatteredProjectile`이
+  `CreateProjectileFromProjectile`로 따로 만드는 투사체라 그 꼬리·맞힘(②)은 주 화살의 것이 아니다. 전: `char_modes.py Projectiles.effects`가
+  행동의 `_projectileKey`·`_subProjectileKey`·`_childProjectileKey` 투사체의 이펙트를 통째로 합쳐 S1 `shot`이 `[_trail_02, _trail]`(주 화살이
+  흩뿌린 화살의 꼬리로 날았다 — `fxmap.js modelessTrail`은 `shot[0]`)·`shotHit`·`target`이 `[_hit_02, _hit]`(맞힘 둘). 풀의 오퍼레이터 중
+  그런 행동을 가진 투사체는 이것뿐이다(추출 전후 표 대조: 아르케토 S1만 바뀜). 적 탄은 `enemy_bindings.py`가 하위 투사체를 `sub`로 따로 적어 합치지
+  않는다(같은 클래스의 `projectile_enemy_ltsmag`는 쓰는 적이 없음). 재발 방지: 원인 제거 — `char_modes.py Projectiles.effects`가 투사체 제 행동의
+  이펙트만 읽음.
 - 버프가 쏘는 투사체의 그림 속도(2026-12-16): 토스카(`char_4244_tocka`, 오퍼레이터) S3 효과의 이동(`'tockaMove'`)은 `shot.emits`의 기록 속도를
   사건으로 받아 날린다(손 값 삭제) → 위 토스카 문단 「S3 효과의 이동」.
 

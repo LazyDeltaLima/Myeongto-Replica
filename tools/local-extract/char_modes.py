@@ -462,7 +462,6 @@ MANUAL_BURST = re.compile(r'^Full Burst$')
 # 'airstrike'), so its casts stay out of the mode's attack lists (its projectile is still listed in `proj`)
 TOKEN_FIRE = re.compile(r'FireToToken$')
 PROJ_HIT_KEYS = ('_effectsWhenHit', '_effectsWhenReached')
-PROJ_SUB_KEYS = ('_projectileKey', '_subProjectileKey', '_childProjectileKey')
 # a drone's ability GameObject (Funnel, Funnel_0, Funnel1, S1Funnel2, S2Funnel — not the attack that leads them: M0FunnelsNormalAttack)
 FUNNEL = re.compile(r'^(S\d)?Funnel_?\d*$')
 
@@ -594,12 +593,8 @@ class Projectiles:
                 d['$onRoot'] = gp == root
                 self.roots.setdefault(root, []).append(d)
 
-    def effects(self, key, done=None):
-        done = done if done is not None else set()
+    def effects(self, key):
         out = {'hit': [], 'trail': [], 'start': [], 'zone': [], 'aura': [], 'onProj': 0, 'line': [], 'first': [], 'lineHit': None}
-        if key in done:
-            return out
-        done.add(key)
         # the chain graphic the hit plays: ChainLightningHitBehaviour.get_effect = GetComponent — the first
         # ChainLightningEffectBehaviour of the root's components (溯光星源 S1's projectile has two, the first on the hit points)
         graphics = [d for d in self.roots.get(key, []) if '_playSpecialEffectOnFirstOne' in d]
@@ -638,16 +633,11 @@ class Projectiles:
                     out['lineHit'] = 1 if d.get('_playEffectOnHitPoint') == 1 else 0
                 if d.get('_playSpecialEffectOnFirstOne') == 1:
                     add(out['first'], effect_names(d.get('_specialHitEffect')))
-            for k in PROJ_SUB_KEYS:
-                if isinstance(d.get(k), str) and d[k]:
-                    sub = self.effects(d[k], done)
-                    for r in out:
-                        if r == 'onProj':
-                            out[r] |= sub[r]
-                        elif r == 'lineHit':
-                            out[r] = sub[r] if out[r] is None else out[r]
-                        else:
-                            add(out[r], sub[r])
+            # 2026-12-16, official client: a behaviour's `_projectileKey` (ScatteredProjectileHitBehaviour: 空弦 S1's
+            # projectile_chr_archet_s1 → its scattered arrows projectile_chr_archet_s1_2) names a projectile of its own, made by
+            # CreateProjectileFromProjectile with its own trail and `_effectsWhenHit` — not this projectile's (render/fx/kitofficial.js
+            # 'volley' draws them from plays.json). Until then its effects were merged here: her main arrow flew the scattered
+            # arrows' trail and played their hit beside its own
         return out
 
     def side(self, key):

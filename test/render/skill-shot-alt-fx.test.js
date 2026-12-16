@@ -149,7 +149,7 @@ test('空弦 S1 \'volley\' `from`: the scattered arrows fly trail_02 from the en
   layer.onEvent(['skill', 4, 1], views);
   take();
   views.get(8).alive = false;   // felled by the arrow that scatters
-  layer.onEvent(['fx', 'volley', 2, 0, { id: 4, targets: [9, 10], from: 8, speed: 6, x: 2, y: 0, skill: 'archet_1' }], views);
+  layer.onEvent(fxEvent('volley', { id: 4, targets: [9, 10], from: 8, speed: 6, x: 2, y: 0, skill: 'archet_1' }), views);
   const out = take();
   assert.deepEqual(out.filter((s) => s.startsWith('spawn')), ['spawn:archet_skill_01_trail_02', 'spawn:archet_skill_01_trail_02'],
     'projectile_chr_archet_s1_2\'s `_mainEffect` at each (not S2\'s trail_02, not her S1 arrow from her muzzle)');

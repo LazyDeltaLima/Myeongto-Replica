@@ -153,6 +153,7 @@ test('voidHit carries a kit\'s effect moment only where its DamageInfo says `mom
 // (`momentOnVoid`): the number of marks each file must carry and why. A new kit file with a damage moment fails here until it
 // is read and listed. (A heal's moment is not a damage's.)
 const VOID_MOMENTS = {
+  'op-archet.js': [1, 'S2 projectile_chr_archet_s2: BounceHitBehaviour.DealHitTarget → Projectile.DealHitTarget → OnHitTarget → `_effectsWhenHit` before the damage'],
   'op-bdhkgt.js': [1, 'S2 disc projectile_chr_bdhkgt_s2: MultiHitBehaviour → Projectile.DealHitTarget → `_effectsWhenHit`, no damage result read'],
   'op-blkkgt.js': [1, 'S2 blkkgt_s_2[blocked]/[not_blocked]: the buff\'s own effect, on before its first damage (check_block CreateBuff)'],
   'op-caledo.js': [0, 'type element: no voidHit at all'],
