@@ -5,11 +5,10 @@ import { COLS, TICK } from '../../../constants.js';
 import { attackCountdown } from '../../../ai.js';
 import { toLocal } from '../../../dir.js';
 import { num, talent, skillGrid, batPct, mods, lazySkills, whileOn } from '../shared/tier5.js';
+import { shotCollider } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
-/** 寒檀 S2 icicle splash radius (PRTS 备注 "冰凌溅射半径1.5"). */
-const ICICLE_RADIUS = 1.5;
-/** 寒檀 S2's icicle: on its tile as it is made, reached in the next step; its area hit (`_onlyCheckHitWhenStop`) comes as it stops, `_delayTime` 0.6 s later (projectiles.js attachTurns). */
+/** 寒檀 S2's icicle (its CircleCollider2D `radius` is the splash radius, PRTS 备注 "冰凌溅射半径1.5": shotCollider): on its tile as it is made, reached in the next step; its area hit (`_onlyCheckHitWhenStop`) comes as it stops, `_delayTime` 0.6 s later (projectiles.js attachTurns). */
 const ICICLE = 'projectile_chr_sntlla_s2';
 /** 寒檀 S2 icicle lines, lateral offsets in her facing-RIGHT frame: ① the line on her left, ② on her right, ③ her own, then ①. */
 const ICICLE_ROWS = [1, -1, 0];
@@ -23,6 +22,7 @@ export default {
   char_341_sntlla: (bb, chess, def) => {
     const t0 = talent(chess, 0);
     const scale = num(bb['attack@atk_scale'], 1), cold = num(bb['attack@cold']);
+    const radius = shotCollider(def, ICICLE).radius;
     const fall = num(def?.shot?.skills?.find((x) => x?.key === ICICLE)?.turns) * TICK;   // attack → impact (s)
     const resist = Math.min(1, Math.max(0, -num(t0.one_minus_status_resistance)));   // share of the duration removed
     return {
@@ -54,10 +54,10 @@ export default {
             const r = Math.floor(k / COLS), c = k % COLS;
             unit.lastAttackAt = battle.time;
             unit.stats.attacks++; // "攻击变为…召唤冰凌": every icicle is one of her attacks
-            battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: ICICLE_RADIUS, k: 'sntlla:s2' });   // `k`: its REACH — it is on its tile as it is made
+            battle.fx('iceSpike', { x: c, y: r, id: unit.id, r: radius, k: 'sntlla:s2' });   // `k`: its REACH — it is on its tile as it is made
             battle.after(fall, () => {
               const hit = [];
-              for (const e of battle.foesInRadius(c, r, ICICLE_RADIUS)) {
+              for (const e of battle.foesInRadius(c, r, radius)) {
                 battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'], k: [] });   // (no HIT bank)
                 if (e.alive && cold > 0) battle.applyStatus(e, 'cold', { duration: cold, source: unit });
                 if (e.alive) hit.push(e);

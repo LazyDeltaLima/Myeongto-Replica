@@ -54,7 +54,7 @@
 //   (morphs_s_2[nightmare]); its wake 'aoe' names the enemy (`tgt`: [nightmare_listener]'s ON_NIGHTMARE_WAKE effect) and sounds
 //   morphs_nightmare_wake_aoe; the T2 rush is projectile_chr_morphs_ghost_dead from the 卡尔顿 (BORN as it leaves, HIT as it lands).
 
-import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, emitRec, shotPath } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, emitRec, shotPath, shotCollider } from '../shared/tier1.js';
 import { absoluteRangeKeys, aggroCmp } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS } from '../../../constants.js';
@@ -90,8 +90,8 @@ const WAKE_RATIO = 0.4;
 const WAKE_RADIUS = 1.0;
 /** morphs_s_2[wake_burst]: its lifetime (blackboard `duration`); its end sets the blast off. */
 const WAKE_KEY = 'morphs:wakeBurst', WAKE_BURST = 0.01;
-/** S3's splash radius around each target. */
-const S3_SPLASH_RADIUS = 1.5;
+/** S3's projectile: its CircleCollider2D `radius` is the splash radius around each target (shotCollider). */
+const S3_SHOT = 'projectile_chr_morphs_s3';
 /** The T2 rush's projectile (data `shot.emits.morphs_t_2`: TRACE 3 tiles / s from the 卡尔顿's FOOT point). */
 const RUSH_SHOT = 'projectile_chr_morphs_ghost_dead';
 const STACK_KEY = 'morphs:stack';
@@ -120,8 +120,9 @@ const running =(unit, id) => unit.skill?.id === id && !!unit.skill.active;
 
 /** @type {KitFns} */
 export default {
-  char_4152_morphs: (bb, chess) => {
+  char_4152_morphs: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
+    const s3Splash = shotCollider(def, S3_SHOT).radius;
     const maxCnt = num(t0.max_token_cnt, 4), blockAdd = num(t0.block_cnt, 1);
     const spawnProb = num(t0.spawn_prob), spawnProbHer = num(t0.spawn_prob_morphs, 1);
     const rushScale = num(t1.damage_scale), penPer = num(t1.pen_per_stack);
@@ -333,8 +334,8 @@ export default {
             onHit({ battle, unit, target }) {
               if (!target) return;
               const amount = unit.s.atk * num(b3['attack@splash_atk_scale']);
-              const near = battle.foesInRadius(target.x, target.y, S3_SPLASH_RADIUS, true).filter((e) => e !== target && e.alive);
-              const mine = ghostsUp(unit).filter((s) => hypot(s.x - target.x, s.y - target.y) <= S3_SPLASH_RADIUS);
+              const near = battle.foesInRadius(target.x, target.y, s3Splash, true).filter((e) => e !== target && e.alive);
+              const mine = ghostsUp(unit).filter((s) => hypot(s.x - target.x, s.y - target.y) <= s3Splash);
               for (const e of [...near, ...mine]) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, isSplash: true, ignoreSleep: true, tags: ['skill', 'morphs:s3'] });
             },
           },

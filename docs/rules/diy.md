@@ -1433,6 +1433,13 @@
   1.7). 리프레사 S1의 1.7은 대체된 공격에 탄 기록이 없어 PRTS 값 그대로(`S1_SPLASH`로 이름만 바꿈; S2 탄은 재능 계산에서 이미 빠짐). 손 값
   `ORB_RADIUS`·`S3_SPLASH`·`S2_RADIUS`·`TRANSPORT_RADIUS`·`SKILL_SPLASH`와 그레이의 손 1.0 지움, 값 같음(golden 그대로).
   재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_liesel.test.js` 등 각 키트 시험이 키트를 돌림).
+  같은 날 다섯을 더 옮김: 만트라(`char_4204_mantra`) 의식 연쇄 뛰기 반지름(`projectile_chr_mantra_s2` 2)과 무언위진 튕김 반지름(`projectile_chr_mantra_s3_2`
+  2, 두 반지름이 한 손 상수 `JUMP_RADIUS`였음), `char_4152_morphs`(KR 이름 없음) S3 스플래시(`projectile_chr_morphs_s3` 1.5), 로즈몬티스(`char_391_rosmon`)
+  S2 스플래시(`projectile_chr_rosmon_s2` 1.5), 산탈라(`char_341_sntlla`) S2 얼음 송곳(`projectile_chr_sntlla_s2` 1.5), 위디(`char_400_weedy`) S2 물대포
+  (`projectile_weedy_s2` 0.9)와 S3 액체질소(`projectile_weedy_s3` 1.2; 포탑의 탄도 같은 기록이라 주인 위디의 기록에서 읽어 `liquidNitrogen`의 `splash`로 넘김). 손 값
+  `JUMP_RADIUS`·`S3_SPLASH_RADIUS`·`ROSMON_S2_SPLASH`·`ICICLE_RADIUS`·`WATER_SPLASH`·`NITRO_SPLASH`(위디 둘은 내보내던 것, 시험은 글로 씀) 지움, 값 같음(golden
+  그대로). 로즈몬티스 기본 공격의 0.9는 병과 프로필 줄이라 그대로.
+  재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_weedy.test.js` 등 각 키트 시험이 키트를 돌림).
 
 ## 선발의 핵심 맹약 (2026-12-01, 관리자 결정)
 - 선발의 핵심 맹약은 표에 적힌 값이 아니다. 오퍼레이터 표(`character_table`)의 소속 태그(`mainPower`·`subPower`의 국가 `nationId`·그룹 `groupId`·팀 `teamId`)를 핵심 맹약의 `powerIdList`(공용 `autoChessData.bondInfoDict`, 시즌마다 같은 한 벌)와 맞춰 정하고, 맞는 것이 없으면 `constData.fallbackBondId`(협동방어 `emptyShip`)다(PRTS 「卫戍协议」 「甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约」). 맞는 맹약이 여럿이면 다 받는다. **어느 태그를 보는지는 시즌마다 다르다**(관리자 결정 2026-12-01, 공식 판에서 본 사례로):

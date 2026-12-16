@@ -46,7 +46,7 @@
 //   another operator on her range starts a skill, every enemy on her range gets per_active 麻痹, max_trigger_cnt times per
 //   cast, a grant with no enemy there kept (备注 "在范围内不存在可选敌方单位时保留可付与次数").
 
-import { num, talentBb, traitBb, skillRec, batMod, up, once } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, batMod, up, once, shotCollider } from '../shared/tier1.js';
 import { elementDmg } from '../shared/tier6.js';
 import { burstDamageUp } from '../shared/tier5.js';
 import { hasHp } from '../../../damage.js';
@@ -66,15 +66,15 @@ const S1 = 'skchr_mantra_1';
 const S2 = 'skchr_mantra_2';
 const S3 = 'skchr_mantra_3';
 const ANY = Object.freeze({ canHitFly: true });
-/** 意识联协 / 无言为真 备注: "跳跃半径2.0", "速度3.2，弹射半径2.0". */
-const JUMP_RADIUS = 2.0;
+/** 意识联协's bounce projectile; its CircleCollider2D `radius` is the jump radius (PRTS 备注 "跳跃半径2.0": shotCollider). */
+const S2_SHOT = 'projectile_chr_mantra_s2';
 /** A jump's speed (tiles/s), checked against the official client: the bounce projectile's BouncedAdvancedMovement flies
  *  every leg after its first reach at `_speedAfterFirstReach` (the shot records' `bounce`, read in the kit) — 意识联协's
  *  projectile_chr_mantra_s2 3.2 (its first leg `_speed` 10 is the shot; data shot.skills[1]), 无言为真's
  *  projectile_chr_mantra_s3_2 4 (its first leg `_speed` 30 starts on the holder and aims at it: `_useTargetAsStartPoint`, so
  *  it lands in its first tick; data shot.emits — the EmitProjectile of mantra_s_3[enemy_trigger], the buff mantra_s_3[enemy]
  *  hands its holder: tools/local-extract/op_projectiles.py buff_emits). PRTS 备注 "速度3.2" holds for 意识联协 only. */
-const S3_SHOT = 'projectile_chr_mantra_s3_2';
+const S3_SHOT = 'projectile_chr_mantra_s3_2';   // its `radius` is 无言为真's jump radius (PRTS 备注 "弹射半径2.0": shotCollider)
 /** 无言为真 "麻痹层数上限降为2" (text only). */
 const S3_CAP = 2;
 /** 溢出麻痹 → bounce, checked against the official client: each holder's mantra_s_3[enemy_trigger] buff (its parent
@@ -149,13 +149,14 @@ export default {
     const s2Jump = Number(def.shot?.skills?.[1]?.bounce);
     // 无言为真's 溢出麻痹 projectile: `speed` its first leg (holder → holder), `bounce` its jumps (data shot.emits as data/chess.json
     // has it — the normalised one keeps no `bounce`: tools/build-data.mjs opShot)
+    const s2Radius = shotCollider(def, S2_SHOT).radius, s3Radius = shotCollider(def, S3_SHOT).radius;
     const s3Rec = /** @type {{ key?: string, speed?: number, bounce?: number }[]} */ (Object.values(def.raw?.shot?.emits ?? {})).find((r) => r?.key === S3_SHOT);
     const s3First = Number(s3Rec?.speed), s3Jump = Number(s3Rec?.bounce);
 
     /** 意识联协: `left` jumps from `from`, each to the nearest not-yet-hit enemy, at s2Jump. @param {Battle} battle @param {Unit} unit @param {{ x: number, y: number, id?: unknown }} from @param {Set<Unit>} hit @param {number} left @param {number} attackId */
     function chain(battle, unit, from, hit, left, attackId) {
       if (left <= 0) return;
-      const next = nearestFoe(battle, unit, from.x, from.y, JUMP_RADIUS, hit);
+      const next = nearestFoe(battle, unit, from.x, from.y, s2Radius, hit);
       if (!next) return;
       if (!(s2Jump > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: ${S2}'s shot has no \`bounce\` speed (tools/local-extract/enemy_projectiles.py movement — docs/rules/sim.md 「투사체의 출발·도착 점」)`);
       hit.add(next);
@@ -184,7 +185,7 @@ export default {
       /** @param {Unit} from @param {number} jumps */
       const jump = (from, jumps) => {
         if (jumps <= 0 || left <= 0) return;
-        const next = nearestFoe(battle, unit, from.x, from.y, JUMP_RADIUS, hit);
+        const next = nearestFoe(battle, unit, from.x, from.y, s3Radius, hit);
         if (!next) return;
         hit.add(next);
         left--;

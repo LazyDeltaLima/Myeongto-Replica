@@ -14,7 +14,7 @@ import { diyPool, validateDiyPicks, diyRecord } from '../../shared/diy.js';
 import { meleeOnHighGround } from '../../shared/highGround.js';
 import { positionClass, placeClass } from '../../server/match/board.js';
 import { PUSH_TILES, PUSH_TILES_EFFECT, runPull } from '../helpers/pull.js';
-import { CANNON, RUPTURE_KEY, NITRO_SPLASH, WATER_SPLASH, rupture } from '../../server/sim/content/kits/ops/op-weedy.js';
+import { CANNON, RUPTURE_KEY, rupture } from '../../server/sim/content/kits/ops/op-weedy.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -142,9 +142,9 @@ test('S2 水炮模式 (AUTO, SP_FULL): ATK +140 % / +170 %, interval ×3.2, rang
     const hit = from(h, u);
     const id = hit[0].dmg.attackId;
     const one = hit.filter((c) => c.dmg.attackId === id);
-    assert.ok(one.some((c) => c.target === main) && one.some((c) => c.target === side), `T${tier}: target + the ground enemy within ${WATER_SPLASH}`);
+    assert.ok(one.some((c) => c.target === main) && one.some((c) => c.target === side), `T${tier}: target + the ground enemy within 0.9`);
     assert.ok(!one.some((c) => c.target === far));
-    assert.ok(!from(h, u).some((c) => c.target === fly), `T${tier}: the flyer within ${WATER_SPLASH} is not hit (WALK_ONLY)`);
+    assert.ok(!from(h, u).some((c) => c.target === fly), `T${tier}: the flyer within 0.9 is not hit (WALK_ONLY)`);
     for (const c of one) approx(c.amount, u.s.atk, `T${tier}: full damage`);
     runPull(h.b, main, () => {});
     approx(main.x - 7, PUSH_TILES[0], `T${tier}: 小力 push (weight 0: 1.7 tiles)`, 0.06);
@@ -174,7 +174,7 @@ test('S3 液氮大炮 (MANUAL, DEFAULT on its 4-1 box): 290 % / 320 % ATK arts o
     assert.ok(h.runUntil(() => from(h, u, 'weedy:nitro').length > 0, 1), `T${tier}: the shot lands`);
     approx(h.b.time - ts, 2 / 8, `T${tier}: 2 tiles at speed 8`, 0.2);
     const shot = from(h, u, 'weedy:nitro');
-    assert.deepEqual(shot.map((c) => c.target.id).sort((a, b) => a - b), [t.id, fly.id].sort((a, b) => a - b), `T${tier}: within ${NITRO_SPLASH}`);
+    assert.deepEqual(shot.map((c) => c.target.id).sort((a, b) => a - b), [t.id, fly.id].sort((a, b) => a - b), `T${tier}: within 1.2`);
     for (const c of shot) { assert.equal(c.type, 'arts'); approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: arts`); }
     assert.ok(!shot.some((c) => c.target === out));
     runPull(h.b, t, () => {});

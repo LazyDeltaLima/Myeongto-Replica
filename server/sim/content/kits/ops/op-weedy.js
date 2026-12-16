@@ -61,7 +61,7 @@
 //   (the official `knockback[dir]`: `_useSourceDirection` — a target within 45° of it and over 0.25 tile away, else away
 //   from the shooter at force level −2, Battle.push).
 
-import { num, traitBb, skillRec, up, giveSp, shotPath } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, giveSp, shotPath, shotCollider } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
@@ -79,10 +79,10 @@ const S3 = 'skchr_weedy_3';
 export const CANNON = 'token_10009_weedy_cannon';
 /** S3's / the cannon skill's 4-1 when the data carries no grid. */
 const GRID_4_1 = Object.freeze([[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]]);
-/** PRTS S3 备注 "液氮炮溅射范围半径1.2". */
-export const NITRO_SPLASH = 1.2;
-/** PRTS S2 备注 "溅射范围为0.9半径". */
-export const WATER_SPLASH = 0.9;
+/** S2's projectile; its CircleCollider2D `radius` is the splash radius (PRTS 备注 "溅射范围为0.9半径": shotCollider). */
+const WATER_SHOT = 'projectile_weedy_s2';
+/** S3's and the cannon skill's projectile (the cannon's `skillShots` record is the same one); its `radius` is the 液氮炮 splash radius (PRTS 备注 "液氮炮溅射范围半径1.2": shotCollider on 温蒂's records). */
+const NITRO_SHOT = 'projectile_weedy_s3';
 /** The 移动创伤 buff on an enemy (one per enemy whoever applies it — PRTS: a new one only refreshes its duration). */
 export const RUPTURE_KEY = 'weedy:rupture';
 /** PRTS 特殊机制 移动创伤: an update whose distance difference is above this deals nothing. */
@@ -143,7 +143,7 @@ export function rupture(battle, src, e, { duration, perTile, interval }) {
 /**
  * One 液氮炮 of `shooter` (温蒂 or her cannon): the target of the skill range (`grid`, the shooter's facing) — `pick`
  * 'path' = the shortest remaining path (温蒂), 'nearest' = nearest to the shooter (the cannon) — and every enemy within
- * NITRO_SPLASH of it: atk_scale × 温蒂's ATK arts from `src`, the 移动创伤, a push of `force` along the shooter's facing.
+ * `splash` (the shot's collider radius) of it: atk_scale × 温蒂's ATK arts from `src`, the 移动创伤, a push of `force` along the shooter's facing.
  * Returns false when no enemy can be selected there (nothing fires).
  * @param {Battle} battle
  * @param {{ shooter: Unit, grid?: ReadonlyArray<ReadonlyArray<number>>|null, pick?: 'path' | 'nearest' }} opts
@@ -163,10 +163,10 @@ export function nitroTarget(battle, { shooter, grid, pick }) {
 
 /**
  * @param {Battle} battle
- * @param {{ shooter: Unit, src: Unit, atk: number, sbb: Bb, shot: Parameters<typeof shotPath>[1], grid?: Grid | null, force: number, pick?: 'path' | 'nearest', target?: Unit | null }} opts
+ * @param {{ shooter: Unit, src: Unit, atk: number, sbb: Bb, splash: number, shot: Parameters<typeof shotPath>[1], grid?: Grid | null, force: number, pick?: 'path' | 'nearest', target?: Unit | null }} opts
  *   `shot`: the projectile's record
  */
-export function liquidNitrogen(battle, { shooter, src, atk, sbb, shot, grid, force, pick, target = nitroTarget(battle, { shooter, grid, pick }) }) {
+export function liquidNitrogen(battle, { shooter, src, atk, sbb, splash, shot, grid, force, pick, target = nitroTarget(battle, { shooter, grid, pick }) }) {
   if (!target) return false;
   const amount = atk * num(sbb.atk_scale, 1);
   // 移动创伤 `value` per tile (PRTS "1200伤害/格"; `dist` is the reach of the cannon trigger, not a factor)
@@ -175,8 +175,8 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, shot, grid, for
   const from = { x: shooter.x, y: shooter.y, fwd: shooter.fwd };   // the push is the shooter's as it fired (knockback[dir])
   /** @param {number} x @param {number} y @param {Unit | null} [only] the one it hits (a cut one: its target) */
   const land = (x, y, only = null) => {
-    battle.fx('frostNova', { x, y, r: NITRO_SPLASH, id: shooter.id, src: shooter.id, target: target.id, dmgType: 'arts', skill: 'weedy_3' });
-    for (const e of only ? [only] : battle.foesInRadius(x, y, NITRO_SPLASH, true)) {
+    battle.fx('frostNova', { x, y, r: splash, id: shooter.id, src: shooter.id, target: target.id, dmgType: 'arts', skill: 'weedy_3' });
+    for (const e of only ? [only] : battle.foesInRadius(x, y, splash, true)) {
       if (!e.alive) continue;
       // the shot's hit effects on the target it traced (render/fx/kitofficial.js hit.weedy) — the projectile's, played whatever
       // the damage comes to (also on a cancelled hit: 'voidHit')
@@ -226,7 +226,7 @@ function cannonKit(t, owner) {
         const atk = owner.s.atk;
         battle.after(Number(shot?.at) || 0, () => {
           if (!up(unit) || !target.alive) return;
-          liquidNitrogen(battle, { target, shooter: unit, src: unit, atk, sbb, shot, force: num(sbb.force) + forceUp });
+          liquidNitrogen(battle, { target, shooter: unit, src: unit, atk, sbb, splash: shotCollider(owner.def, NITRO_SHOT).radius, shot, force: num(sbb.force) + forceUp });
         }, { owner: unit });
       },
     } : null,
@@ -279,11 +279,12 @@ function cannonKit(t, owner) {
 
 /** @type {KitFns} */
 export default {
-  char_400_weedy: (bb, chess) => {
+  char_400_weedy: (bb, chess, def) => {
     const tb = traitBb(chess);                         // PUS-X: value; PUS-Y: cnt / base_force_level
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
     const s3 = skillRec(chess, S3);
     const blockCnt = num(tb.cnt), blockForce = num(tb.base_force_level);
+    const waterSplash = shotCollider(def, WATER_SHOT).radius, nitroSplash = shotCollider(def, NITRO_SHOT).radius;
     /**
      * PUS-Y: +base_force_level while she blocks ≥ cnt enemies — counted when the attack starts (`weedyBlocked`, set at
      * `beforeAttack`: the first push of an attack frees an enemy before the second is pushed) or when S3 is cast.
@@ -309,7 +310,7 @@ export default {
           mods: { atkPct: num(b2.atk), batPct: num(b2.base_attack_time) },
           targeting: { rangeExtend: num(b2.ability_range_forward_extend) },
           attack: {
-            attack: 'ranged', projectile: 'bomb', splashRadius: WATER_SPLASH, canHitFly: false, hitAllBlocked: false, maxTargets: 1,
+            attack: 'ranged', projectile: 'bomb', splashRadius: waterSplash, canHitFly: false, hitAllBlocked: false, maxTargets: 1,
             // every enemy the shot hits is pushed once the hit is resolved (a push of the main target inside the hit would
             // move the splash centre: ai.js resolveHit centres it on the target after the main hit's callbacks)
             onEachHit({ unit, target }) {
@@ -337,7 +338,7 @@ export default {
             }
           },
           onStrike({ battle, unit, skill }) {
-            if (skill.castPick?.alive) liquidNitrogen(battle, { target: skill.castPick, shooter: unit, src: unit, atk: unit.s.atk, sbb: b3, shot: unit.def?.shot?.skills?.[2], force: num(b3.force) + bonus(unit, unit.blocking.length) });
+            if (skill.castPick?.alive) liquidNitrogen(battle, { target: skill.castPick, shooter: unit, src: unit, atk: unit.s.atk, sbb: b3, splash: nitroSplash, shot: unit.def?.shot?.skills?.[2], force: num(b3.force) + bonus(unit, unit.blocking.length) });
           },
         },
       },

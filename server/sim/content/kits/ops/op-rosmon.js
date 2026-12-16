@@ -3,7 +3,7 @@
 
 import { sortEnemyTargets } from '../../../targeting.js';
 import { summonToken } from '../../tokens.js';
-import { betterEnemyTiles, summonTiles, onDamagedOrVoid } from '../shared/tier1.js';
+import { betterEnemyTiles, summonTiles, onDamagedOrVoid, shotCollider } from '../shared/tier1.js';
 import { num, tbb, opsOf, selectedSkill, batOf } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -12,14 +12,15 @@ import { num, tbb, opsOf, selectedSkill, batOf } from '../shared/tier6.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 迷迭香 chess_char_6_12 (投掷手) — S2 末梢阻断; 歼灭战装备; 感知稳定
 
-/** S2 末梢阻断 "溅射范围扩大": radius 1.5 (PRTS 溅射半径一览, 技能: 迷迭香 末梢阻断 1.5; ×1.3 [ASSUMED] until 0.1.1). */
-const ROSMON_S2_SPLASH = 1.5;
+/** S2 末梢阻断 "溅射范围扩大": its projectile's CircleCollider2D `radius` is the splash radius (shotCollider; PRTS 溅射半径一览 1.5). */
+const S2_SHOT = 'projectile_chr_rosmon_s2';
 /** Tag of the after-shocks fired by S2 attacks (profile `shockTags`): they keep its stun chance after the skill ends. */
 const S2_SHOCK = 'rosmon:s2';
 
 /** @type {KitFn} */
 function rosmon(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1);
+  const s2Splash = shotCollider(def, S2_SHOT).radius;
   const sid = selectedSkill(chess, def);
   const prob = num(bb['attack@prob']), stun = num(bb['attack@stun']);
   const gearId = (chess?.tokens || []).find((t) => /rosmon_shield/.test(String(t))) || 'token_10012_rosmon_shield';
@@ -62,7 +63,7 @@ function rosmon(bb, chess, def) {
         onStart({ battle, unit }) {
           const p = /** @type {Profile} */ (unit.profile);
           unit.mem.rosSaved = { r: p.splashRadius, n: p.shockTimes, t: p.shockTags };
-          p.splashRadius = Math.max(num(p.splashRadius, 0.9), ROSMON_S2_SPLASH);
+          p.splashRadius = Math.max(num(p.splashRadius, 0.9), s2Splash);
           p.shockTimes = num(p.shockTimes, 2) + Math.floor(num(bb.add_times));
           p.shockTags = [S2_SHOCK];
           unit.mem.rosS2Ids = [battle._attackSeq + 1, Infinity];
