@@ -121,7 +121,6 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   r0?: number, dist?: number, x?: number, y?: number, follower?: boolean, buff?: string, broke?: unknown,
  *   [key: string]: unknown }} FxRec an 'fx'
  *   event's record (`e[4]`: the kit's fields, by the names these effects read)
- * @typedef {BattleEvent & { 4: FxRec }} FxRecEv an 'fx' event whose record its dispatch tested (`e[4] &&`)
  * @typedef {BattleEvent & { 4: FxRec & { buff: string } }} ParryEv a parry fx event (sim damage.js absorbShields: { id, buff, whole, broke })
  * @typedef {keyof typeof NOTE_FLIGHT} NoteMode a note's flight (fxmap.js NOTE_FLIGHT)
  * @typedef {{ id: unknown, owner: unknown, mode: NoteMode, fan: number, x: number, y: number, z: number, dx: number,
@@ -3926,20 +3925,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (s.l.inst.stopping || s.l.inst.done) { stackInts.delete(id); continue; }
       if (clockS >= s.next) { s.next = clockS + STACK_INT_CHECK_S; s.l.inst.setParam('level', s.level); }
     }
-  }
-  // 2026-10-23: 远眺's death (sim fx 'explode' kind 'expose', content/enemies/fly.js kitExposeOnDeath — killed, not silenced):
-  // its talent enemy_hummbd_t ON_OWNER_KILLED, when not SILENCED, CreateEffect enemy_hummbd_die_02 on it, then the
-  // CreateBuffInCircleRange the sim plays — instead of the 2D ring. On its body while it is still drawn, else where it fell.
-  const EXPOSE_FX = ['pfx_enemy_6', 'enemy_hummbd_die_02'];
-  /**
-   * @param {FxRecEv} e @param {Views} views
-   */
-  function exposeFx(e, views) {
-    if (failed || !index?.bundles?.[EXPOSE_FX[0]]?.includes(EXPOSE_FX[1])) return false;
-    const v = views?.get?.(e[4].id);
-    const at = v && !v.remove ? v : { x: Number(e[2]), y: Number(e[3]), z: 0 };   // where it fell: the tuple's x / y (Battle.fx)
-    spawn(EXPOSE_FX[0], EXPOSE_FX[1], at, { owner: null, buff: false, tag: 'expose', ...(v ? { on: v.id } : {}) }, { over: true, facing: v ? efacing(v) : 1 });
-    return true;
   }
   // 2026-10-31: the 暴露 itself (sim fx 'expose' on each operator it lands on, content/enemies/helpers.js expose) is the
   // client buff weak[limit], drawn by its own effect buff_weak[limit] while it lasts (render/fxstatus.js KEY_FX 'ab:exposed'):
@@ -7990,8 +7975,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * balloon_s[fly] end (1) as it lands.
    * 2026-12-16 (docs/rules/fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트): ev 3 (ON_OWNER_KILLED) of a buff it holds — what
    * that template's CreateEffect makes on it as it is killed (`buffEvent` under its own key): 新手祭司学徒's
-   * enemy_mncrer_die_start (sim fx 'ownerKilled'). It comes after its 'die' (stopOwned): played unowned like its dead effect
-   * (`_createEffectHoldBySource` false — the falling body does not hold it).
+   * enemy_mncrer_die_start (sim fx 'ownerKilled'), 远眺's enemy_hummbd_die_02 (its 'explode' kind 'expose', whose CreateBuffInCircleRange the
+   * sim plays). It comes after its 'die' (stopOwned): played unowned like its dead effect (`_createEffectHoldBySource` false —
+   * the falling body does not hold it).
    * @param {Views} views
    * @param {FxRec} o
    */
@@ -10617,7 +10603,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[1] === 'kitHit' && e[4]?.k === 'judge:barrier') judgeShield(e[4], views);
           if (e[1] === 'kitHit' && EKIT_HIT_FX[/** @type {string} */ (e[4]?.k)]) { if (ekitHitFx(/** @type {FxRec} */ (e[4]), views)) ownFx.add(e); return; }   // 2026-11-12
           if (e[1] === 'shieldBreak' && e[4] && brokeOwn.delete(e[4].id)) { ownFx.add(e); return; } // 2026-10-23: its official break drew it (parryFx)
-          if (e[1] === 'explode' && e[4]?.kind === 'expose' && exposeFx(/** @type {FxRecEv} */ (e), views)) { ownFx.add(e); return; }
           // 2026-10-31: 巨大的丑东西's self-destruct — its rebirth ability bomb[reborning] draws the official range and blast
           // from the fake death (erebornAbility, ON_CAST_START): not the stand-in ring and blast as well
           if ((e[1] === 'telegraph' || e[1] === 'explode') && e[4]?.kind === 'mechBomb' && rebornAbDrawn(views.get(e[4].id))) { ownFx.add(e); return; }

@@ -62,10 +62,12 @@ const BUGS_FX_LIFE = 1;
 // ---------------------------------------------------------------------------------------------------------------
 // kits
 
-/** 远眺: knocked out ⇒ 暴露 on every ally within r — PRTS 天赋 "（可被沉默；无视其可选性）": 隐匿 / untargetable ones too. @type {AbKit} */
+/** 远眺: knocked out ⇒ 暴露 on every ally within r — PRTS 天赋 "（可被沉默；无视其可选性）": 隐匿 / untargetable ones too. The fx names
+ *  its talent buff's ON_OWNER_KILLED moment (`buff`, `ev` 3: render/fxgame.js ebuffSwitch plays the CreateEffect enemy_hummbd_die_02
+ *  on it, then this CreateBuffInCircleRange). @type {AbKit} */
 function kitExposeOnDeath(ab) {
   const dur = T(ab, 'Expose.weak[limit]') ?? 0, scale = T(ab, 'Expose.damage_scale') ?? 1, r = T(ab, 'Expose.range_radius') ?? 1;
-  return [{ sil: true, death(c, b, e) { if (c.reason !== 'killed') return; b.fx('explode', { x: e.x, y: e.y, r, kind: 'expose', id: e.id }); for (const u of b.alliesInRadius(e.x, e.y, r)) expose(b, u, dur, scale); } }];
+  return [{ sil: true, death(c, b, e) { if (c.reason !== 'killed') return; b.fx('explode', { x: e.x, y: e.y, r, kind: 'expose', id: e.id, buff: 'enemy_hummbd_t', ev: 3 }); for (const u of b.alliesInRadius(e.x, e.y, r)) expose(b, u, dur, scale); } }];
 }
 
 /**

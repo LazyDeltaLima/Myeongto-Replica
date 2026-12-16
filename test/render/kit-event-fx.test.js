@@ -524,6 +524,10 @@ const files = { '/assets/local/fx/index.json': { bundles: {
   philae: ['philae_skill_02_hit_01', 'philae_skill_02_hit_02'], malist: ['malist_hit_extra'], indigo: ['indigo_skill_02_buff_03'],
   haini: ['haini_skill_02_buff_01', 'haini_skill_02_buff_02', 'haini_skill_02_weapon_01'], whitw2: ['whitw2_skill_03_mark_01', 'whitw2_skill_03_mark_02'],
 } } };
+// the enemy bindings the file reads (the layer keeps the first one it loads): 远眺's ON_OWNER_KILLED CreateEffect (enemy-modes.json
+// `buffEvent`, enemy_bindings.py) and the effect's prefab
+files['/assets/local/fx/enemy-modes.json'] = { $fx: { enemy_hummbd_die_02: ['pfx_enemy_6', 'enemy_hummbd_die_02'] },
+  enemy_1407_hummbd: { buffEvent: { enemy_hummbd_t: { 3: ['enemy_hummbd_die_02'] } } } };
 // 2026-10-31 (fx.md 「공용(절차) 이펙트 제거」): 赤刃明霄陈 S2's slashes, 丰川祥子's fever
 Object.assign(files['/assets/local/fx/index.json'].bundles, {
   chen3: [1, 2, 3, 4, 5, 6].map((i) => `chen3_skill_02_hit_0${i}`), oblvns: ['oblvns_combat_01_start'],
@@ -645,9 +649,9 @@ test('fxgame.js: slots on and around a unit, 泥岩\'s and “自在”\'s block
     const br2 = fxEvent('shieldBreak', { x: 0, y: 0, id: 6 });
     layer.onEvent(br2, views);
     assert.equal(layer.ownsFx(br2), false, 'once: a later break without its official effect keeps the stand-in');
-    // 远眺 killed (not silenced): enemy_hummbd_t's death effect instead of the 2D ring
+    // 远眺 killed (not silenced): enemy_hummbd_t's ON_OWNER_KILLED effect (ebuffSwitch, the sim names buff and ev 3) instead of the 2D ring
     views.set(7, { id: 7, x: 7, y: 0, alive: false, info: { id: 7, side: 'enemy', defId: 'enemy_1407_hummbd' } });
-    const ex = fxEvent('explode', { x: 7, y: 0, r: 1, kind: 'expose', id: 7 });
+    const ex = fxEvent('explode', { x: 7, y: 0, r: 1, kind: 'expose', id: 7, buff: 'enemy_hummbd_t', ev: 3 });
     layer.onEvent(ex, views);
     assert.deepEqual(got(), ['enemy_hummbd_die_02']);
     assert.equal(layer.ownsFx(ex), true);
