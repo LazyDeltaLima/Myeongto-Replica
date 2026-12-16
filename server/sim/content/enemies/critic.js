@@ -7,7 +7,7 @@
 
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
-import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, mode, setForm, targetsNear, byPriority } from './helpers.js';
+import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, mode, setForm, targetsNear, byPriority, fixedShotFrom } from './helpers.js';
 import { unbalancedBleed, skill, talentShotSpot, boomLife } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
@@ -37,21 +37,6 @@ import { enemyAttackFrom } from '../../ai.js';
  */
 const KRGRG_BLAST_RADIUS = 1.65;
 
-/**
- * 速射轻弩手 / 速射劲弩手's `Muzzle` and 马特奥的近卫's `Muzzle_1` / `Muzzle_2` at their shots (muzzleAt): the bone in Skill /
- * Skill_Down / Skill_Up at 1.033 s (the same through its three bolts) and in Skill_1 / _Down / _Up at 1.867 · 2.033 s (EN
- * client enemy_1403_gunsho.skel — _2's the same — and enemy_1409_bdguad_2.skel, skeleton units: Muzzle (223.41, 258.32),
- * (167.56, 31.78), (87.54, 404.12); Muzzle_1 (83.14, 107.33), (−78.65, 41.98), (33.43, 331.74); Muzzle_2 (208.91, 112.24),
- * (116.41, 21.96), (147.74, 302.85)); × 0.01 × the Graphic's 0.27, turned with it (X −30°: a row = cos 30° of the model's
- * height) and moved by its local (0, −0.2, −0.06) — the three prefabs share 重弩突袭者's Graphic. 马特奥的近卫's CrossBomb
- * (`_enableMountPointGroup`, `_mountPointGroup` [MUZZLE, SPECIAL_0]): bomb n leaves from group n — Muzzle_1, then
- * Muzzle_2 (MultiRangedAttack.CreateProjectile by its spell count; past the group, the ability's MUZZLE).
- */
-const GUNSHO_MUZZLE = { side: { f: 0.603, up: 0.404 }, DOWN: { f: 0.452, up: -0.126 }, UP: { f: 0.236, up: 0.745 } };
-const BDGUAD_MUZZLES = [
-  { side: { f: 0.224, up: 0.051 }, DOWN: { f: -0.212, up: -0.102 }, UP: { f: 0.090, up: 0.576 } },
-  { side: { f: 0.564, up: 0.062 }, DOWN: { f: 0.314, up: -0.149 }, UP: { f: 0.399, up: 0.508 } },
-];
 /** A bomb's touch radius: projectile_enemy_bdguad / projectile_enemy_boomer, BoomerHitBehaviour's selectors (CircleRange 0.3). */
 const BOMB_TOUCH = 0.3;
 
@@ -86,21 +71,6 @@ function bothSidesAt(b, src, x, y, r) {
 function crossShot(b, e, t, aim, proj, onHit, radius = undefined, from = undefined) {
   const at = t && t.alive && t.deployed ? { x: t.x, y: t.y } : aim;
   return lineShot(b, e, at, proj, (u, spot) => { if (u && u.alive) onHit(u, spot); }, { source: e, ...(radius != null ? { radius } : {}), ...(from ? { at: from } : {}) });
-}
-
-/**
- * Where a 直击 shot leaves (the projectile's `_mountPointType` MUZZLE, or a `_mountPointGroup` entry): the bone at the shot's
- * frame in the clip its direction picks — `_animKey` / `_downAnimKey` / `_upAnimKey` by the FOUR_WAYS axis nearest to the
- * aimed spot (UP, RIGHT, DOWN, LEFT; a tie takes the first), the model facing the spot's side — as 重弩突袭者's
- * (content/enemies/invisible.js CROSS_MUZZLE). `m`: { side, DOWN, UP } in map tiles from its position (forward along its
- * facing, up a row).
- * @param {Unit} e @param {{ x: number, y: number }} aim @param {Record<string, { f: number, up: number }>} m
- */
-function muzzleAt(e, aim, m) {
-  const dx = aim.x - e.x, dy = aim.y - e.y;
-  const ways = [dy, dx, -dy, -dx];
-  const p = m[['UP', 'side', 'DOWN', 'side'][ways.indexOf(Math.max(...ways))]], face = dx < 0 ? -1 : 1;
-  return { x: e.x + face * p.f, y: e.y + p.up };
 }
 
 /**
@@ -196,7 +166,8 @@ function kitLinePusher(ab) {
  * `times`), the first at its clip's event (`skillCast.hit`), the others `_triggerDelta` 0.1 s × the clip's scale apart
  * (skillCast `times` / `delta`, atMultiHits; until 2026-12-13 0.1 s whatever the scale); each its official
  * projectile_enemy_gunsho (FIXED_DIRECTION, as 重弩突袭者's: the first ally it touches) for physical ATK × `atk_scale`.
- * They leave from its MUZZLE at the shot's frame (muzzleAt, GUNSHO_MUZZLE; until 2026-11-12 from its centre).
+ * Each leaves its MUZZLE where the clip of its way puts it at that bolt's time (helpers.js fixedShotFrom, the data's
+ * `fromWays`; until 2026-11-12 from its centre, until 2026-12-16 a hand table of the first bolt's spot).
  * @type {AbKit}
  */
 function kitRapidCrossbow(ab) {
@@ -207,7 +178,7 @@ function kitRapidCrossbow(ab) {
     if (!t) return;
     const aim = { x: t.x, y: t.y };
     // the clip's event as the cast plays (a quicker attack time squeezes it and the gaps)
-    atMultiHits(b, e, s, () => crossShot(b, e, t, aim, s.proj, (u) => hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys'), undefined, muzzleAt(e, aim, GUNSHO_MUZZLE)));
+    atMultiHits(b, e, s, (i) => crossShot(b, e, t, aim, s.proj, (u) => hurt(b, e, u, e.s.atk * (s.bb.atk_scale ?? 1), 'phys'), undefined, fixedShotFrom(e, aim, s.proj, i)));
   }, { cond: (b, e) => crossTargets(b, e).length > 0 })];
 }
 
@@ -218,7 +189,8 @@ function kitRapidCrossbow(ab) {
  * BoomerHitBehaviour: it bursts on the first ally it touches) for physical ATK × `atk_scale` on the allies within
  * `projectile_range` of that spot. Talents/DmgResist: while unblocked (BlockedToggleChecker) physical and arts damage taken
  * × (1 − `DmgResist.damage_resistance`) (damage_resistance[inf]).
- * Bomb n leaves from `_mountPointGroup` n at its frame (muzzleAt, BDGUAD_MUZZLES; until 2026-11-12 from its centre).
+ * Bomb n leaves from `_mountPointGroup` n (MUZZLE, SPECIAL_0; past it MUZZLE) where the clip of its way puts it at its frame
+ * (helpers.js fixedShotFrom, the data's `fromWays`; until 2026-11-12 from its centre, until 2026-12-16 a hand table).
  * @type {AbKit}
  */
 function kitMatteoGuard(ab) {
@@ -241,7 +213,7 @@ function kitMatteoGuard(ab) {
       const aim = { x: t.x, y: t.y };
       // the clip's events at the scale the cast plays at (a quicker attack time squeezes them)
       atMultiHits(b, e, s, (i) => crossShot(b, e, t, aim, s.proj, (u, spot) => bombBlast(b, e, spot ?? u, r, scale), BOMB_TOUCH,
-        muzzleAt(e, aim, BDGUAD_MUZZLES[i] ?? BDGUAD_MUZZLES[0])));
+        fixedShotFrom(e, aim, s.proj, i)));
     }, { cond: (b, e) => crossTargets(b, e).length > 0 }));
   }
   return out;

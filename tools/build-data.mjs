@@ -3399,7 +3399,13 @@ function enemyProjectiles(ctx, spineId, key) {
     if (s.group && (!Array.isArray(s.group) || !s.group.length || !MOUNT_LOOPS.has(s.loop))) {
       throw new Error(`${spineId}: ${s.key} has a mount group ${JSON.stringify({ group: s.group, loop: s.loop })} the sim does not know — read MountPointGroup.GetNextMountPoint (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
     }
-    return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(s.group ? { group: s.group, loop: s.loop } : {}), ...(p || { move: 'NONE', speed: 0 }) };
+    // (2026-12-16) a MultiRangedAttack's point per spell (`byShot`, enemy_projectiles.py shot: 马特奥的近卫's CrossBomb): posed
+    // per spell for a fixed-direction skill shot only (mount-poses.mjs enemySkillShotPoses → `fromWays`)
+    if (s.byShot && (!Array.isArray(s.byShot) || !s.byShot.length || p?.move !== 'FIXED_DIRECTION')) {
+      throw new Error(`${spineId}: ${s.key} leaves a point per spell ${JSON.stringify(s.byShot)} on a ${p?.move ?? 'unknown'} shot the sim does not pose — read MultiRangedAttack.CreateProjectile (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+    }
+    return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(s.group ? { group: s.group, loop: s.loop } : {}),
+      ...(s.byShot ? { byShot: s.byShot } : {}), ...(p || { move: 'NONE', speed: 0 }) };
   };
   // null: the prefab was read and its normal attack has no projectile (the client hits at the strike)
   const proj = rec(e.attack ?? e.combat) ?? null;
@@ -3412,6 +3418,10 @@ function enemyProjectiles(ctx, spineId, key) {
   const skills = lower(e.skills);
   const talentProj = {};
   for (const [k, v] of Object.entries(e.talents || {})) { const r = rec(v[0]); if (r) talentProj[k] = r; }
+  // (a normal attack's or a talent's spell points are posed nowhere: read them before the sim flies them)
+  for (const r of [proj, ...Object.values(projModes), ...Object.values(talentProj)]) {
+    if (r?.byShot) throw new Error(`${spineId}: ${r.key} — a point per spell outside a skill: mount-poses.mjs does not pose it (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+  }
   return { proj, projModes, skills, talentProj, rec, ...attackMotion(e.motion, spineId) };
 }
 
@@ -3444,7 +3454,7 @@ function withSkillProjectiles(skills, P) {
 
 /**
  * How an enemy's skills are cast (tools/assets/local-attack-timing.json `enemies[…].skills`, tools/local-extract/
- * attack_timing.py) → enemies.json `skillCast` {skill name in lower case: { family, dur?, clip?, modeClips?, max?, time?, cd?,
+ * attack_timing.py) → enemies.json `skillCast` {skill name in lower case: { family, dur?, clip?, down?, up?, modeClips?, max?, time?, cd?,
  * cdKey?, chan?, times?, delta?, allEv?, hits?, resetMain?, waitFirst?, ignoreSil?, likeAttack? }}.
  * The client casts an enemy skill in place of a normal attack — at an attack slot, the skills first (the client's
  * `Enemy.AttackWrapper.SearchTarget` / `Cast`; `family` = its `_familyMask`, every skill of the mode has ATTACK and / or
@@ -3484,9 +3494,29 @@ function enemySkillCast(ctx, manifest, spineId, key) {
         throw new Error(`enemy ${key} skill ${name}: mode ${m} plays ${c || 'no clip'} (${anims[c] ?? '?'} s, strike ${hit2 ?? '-'}) where the sim times ${clip} (${dur} s, strike ${hit ?? '-'}) — teach the sim the mode's clip (docs/rules/render.md 「적 스킬의 한 클립」 모드 훅)`);
       }
     }
+    // the clips it plays instead when it faces down / up as it casts (`down` / `up`, attack_timing.py cast_fields:
+    // AbstractAnimatedAbility.GetAnimKey) — mount-poses.mjs poses its fixed-direction shots in each; the sim times every
+    // way by this record's clip, so a way's clip of another length or strikes stops the build
+    const ways = {};
+    for (const w of ['down', 'up']) {
+      const c = dur > 0 && typeof s[w] === 'string' ? s[w] : null;
+      if (c == null) continue;
+      if (!sameStrikes(c, clip, s.wait === 1)) {
+        throw new Error(`enemy ${key} skill ${name}: its ${w} clip ${c || '(none)'} (${anims[c] ?? '?'} s) is not timed as ${clip} (${dur} s) — teach the sim the way's clip (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄)`);
+      }
+      ways[w] = c;
+    }
+    // (a channel's down / up end clip: its shot leaves at the end clip's strike — chanEnd — in each way)
+    for (const w of ['down', 'up']) {
+      const c = s.chan && typeof s.chan === 'object' ? s.chan[w]?.end : null;
+      if (typeof c === 'string' && anims[s.chan.end] > 0 && !sameStrikes(c, s.chan.end, true)) {
+        throw new Error(`enemy ${key} skill ${name}: its ${w} end clip ${c} is not timed as ${s.chan.end} — teach the sim the way's clip (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄)`);
+      }
+    }
     return {
       ...(s.kind ? { kind: s.kind } : {}),
       ...(s.kind === 'buff' && s.wfc ? { wfc: 1 } : {}),
+      ...ways,
       ...(Array.isArray(s.subs) ? { subs: s.subs.map((c) => castOf(name, c)) } : {}),
       // a parallel group ended by one child (`_finishAllAbilitiesIfOneFinish`: its `_mainAbility`, the index among subs, or
       // without one the first to finish); a selectable group taking its children in turn (`_selectAbilitySequentially`)
@@ -3521,6 +3551,9 @@ function enemySkillCast(ctx, manifest, spineId, key) {
       } : {}),
     };
   };
+  /** Whether clip `a` plays as long as clip `b` and (`strikes`) has its OnAttack frames at the same times. */
+  const sameStrikes = (a, b, strikes) => typeof a === 'string' && anims[a] > 0 && anims[a] === anims[b]
+    && (!strikes || JSON.stringify(sp?.hits?.[a] ?? null) === JSON.stringify(sp?.hits?.[b] ?? null));
   /** `{ [field]: { dur, hit? } }` for a channel clip the model has (`hitOnly`: only when it has an OnAttack frame). */
   const chanClip = (field, clip, hitOnly = false) => {
     const dur = typeof clip === 'string' ? anims[clip] : null;
@@ -4322,7 +4355,9 @@ function enemyShotFroms(ctx, spine, attackAnim, shots) {
  * Where an enemy's flying skill shots leave its model (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄): each skill `proj`
  * of `skills` that homes from a model point gets `from` { F } as enemyShotFroms — its point where the bone stands at the strike of
  * the skill's cast clip (mount-poses.mjs enemySkillShotPoses, `skillCast` by the skill's name). The kits fly it from there
- * (server/sim/content/enemies/helpers.js shoot, through ai.js enemyEnds). A cast with no clip leaves its shot without `from`;
+ * (server/sim/content/enemies/helpers.js shoot, through ai.js enemyEnds). A fixed-direction shot gets `fromWays` { side, DOWN,
+ * UP: [each spell's `from`] } instead — its point in the clip of each way the cast faces, at each spell (mount-poses.mjs
+ * fixedShotPoses; helpers.js fixedShotFrom). A cast with no clip leaves its shot without `from`;
  * the rest as enemyShotFroms. Mutates the skills' `proj`.
  */
 function enemySkillShotFroms(ctx, spine, skills, skillCast) {
@@ -4344,7 +4379,8 @@ function enemyTalentShotFroms(ctx, spine, shots, attackAnim) {
 
 /**
  * Each pose of `poses` (enemyShotPoses' / enemySkillShotPoses' / enemyTalentShotPoses' entries) → its record's `from`
- * (enemyShotFroms); a mount group's point (`group` its index, `loop`) → its place in the record's `fromGroup` { loop, pts }.
+ * (enemyShotFroms); a mount group's point (`group` its index, `loop`) → its place in the record's `fromGroup` { loop, pts };
+ * a fixed-direction skill shot's (`way`, `shot`) → `fromWays` { side, DOWN, UP: [each spell's `from`] }.
  */
 function poseFroms(ctx, spine, poses) {
   const pts = ctx.enemyBindings?.[spine]?.points;
@@ -4358,6 +4394,8 @@ function poseFroms(ctx, spine, poses) {
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
     const at = modelPoint(`${spine} ${p.point}`, pt, mountTiles(row.F, (pt.F ?? pt.B)?.sc));
+    // (a fixed-direction skill shot: each way's clip, each spell — mount-poses.mjs fixedShotPoses)
+    if (p.way != null) { ((p.rec.fromWays ??= {})[p.way] ??= [])[p.shot] = at; continue; }
     if (p.group == null) { p.rec.from = at; continue; }
     p.rec.fromGroup ??= { loop: p.loop, pts: [] };
     p.rec.fromGroup.pts[p.group] = at;

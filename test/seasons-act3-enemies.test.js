@@ -1679,8 +1679,9 @@ test('速射轻弩手: 直击 on its row / column at any distance — 3 bolts 0.
   h.b.fx = (kind, p) => { if (kind === 'enemyShot' && p?.id === e.id) shots.push({ x: p.x, y: p.y, dir: p.dir.join(',') }); return fx0(kind, p); };
   h.runUntil(() => hits.length >= 3, 10);
   assert.equal(casts.length, 1);
-  // from its Muzzle in the Skill clip (facing left): 0.603 forward, 0.404 up
-  assert.ok(shots.length === 3 && shots.every((p) => Math.abs(p.x - (10 - 0.603)) < 1e-6 && Math.abs(p.y - 10.404) < 1e-6 && p.dir === '-1,0'), JSON.stringify(shots[0]));
+  // from its Muzzle in the Skill clip at each bolt's time (facing left): 0.603 forward, 0.404 up — the data's `fromWays`
+  // (mount-poses.mjs fixedShotPoses; a hand table until 2026-12-16), rows to 3 decimals
+  assert.ok(shots.length === 3 && shots.every((p) => Math.abs(p.x - (10 - 0.603)) < 1e-6 && Math.abs(p.y - 10.404) < 1e-3 && p.dir === '-1,0'), JSON.stringify(shots[0]));
   assert.deepEqual(hits.map((x) => x.t), [h.unit('t_wall'), h.unit('t_wall'), h.unit('t_wall')], 'three bolts, the aligned wall');
   assert.ok(hits.every((x) => Math.abs(x.n - E3[GUNSHO].stats.atk) < 1e-6), 'physical ATK × 1');
   assert.ok(Math.abs(hits[1].at - hits[0].at - 0.1) < 0.04 && Math.abs(hits[2].at - hits[1].at - 0.1) < 0.04, 'spaced 0.1 s');
@@ -1714,7 +1715,7 @@ test('速射轻弩手: a bolt up its column leaves from the Skill_Up clip\'s Muz
   const fx0 = h.b.fx.bind(h.b);
   h.b.fx = (kind, p) => { if (kind === 'enemyShot' && p?.id === e.id) shots.push({ x: p.x, y: p.y, dir: p.dir.join(',') }); return fx0(kind, p); };
   h.runUntil(() => shots.length >= 1, 10);
-  assert.ok(Math.abs(shots[0].x - (4 + 0.236)) < 1e-6 && Math.abs(shots[0].y - (9 + 0.745)) < 1e-6 && shots[0].dir === '0,1', JSON.stringify(shots[0]));
+  assert.ok(Math.abs(shots[0].x - (4 + 0.236)) < 1e-6 && Math.abs(shots[0].y - (9 + 0.745)) < 1e-3 && shots[0].dir === '0,1', JSON.stringify(shots[0]));
 });
 
 test('马特奥的近卫: 直击 — 2 bombs at its clip\'s events bursting on the first ally touched, ATK × 0.4 within 1.1 of where each stopped; damage taken × 0.6 while unblocked', () => {
@@ -1738,8 +1739,9 @@ test('马特奥的近卫: 直击 — 2 bombs at its clip\'s events bursting on t
   assert.equal(shots.length, 2);
   assert.ok(Math.abs(shots[1].at - shots[0].at - (2.033 - 1.867)) < 0.04, `the clip's next event (${(shots[1].at - shots[0].at).toFixed(3)})`);
   // facing left (the wall is on its left): Muzzle_1, then Muzzle_2 (`_mountPointGroup` MUZZLE, SPECIAL_0)
-  assert.ok(Math.abs(shots[0].x - (8 - 0.224)) < 1e-6 && Math.abs(shots[0].y - (10 + 0.051)) < 1e-6, `bomb 1 from Muzzle_1 (${shots[0].x}, ${shots[0].y})`);
-  assert.ok(Math.abs(shots[1].x - (8 - 0.564)) < 1e-6 && Math.abs(shots[1].y - (10 + 0.062)) < 1e-6, `bomb 2 from Muzzle_2 (${shots[1].x}, ${shots[1].y})`);
+  // (the data's `fromWays`, per spell — mount-poses.mjs fixedShotPoses; a hand table until 2026-12-16)
+  assert.ok(Math.abs(shots[0].x - (8 - 0.224)) < 1e-6 && Math.abs(shots[0].y - (10 + 0.051)) < 1e-3, `bomb 1 from Muzzle_1 (${shots[0].x}, ${shots[0].y})`);
+  assert.ok(Math.abs(shots[1].x - (8 - 0.564)) < 1e-6 && Math.abs(shots[1].y - (10 + 0.062)) < 1e-3, `bomb 2 from Muzzle_2 (${shots[1].x}, ${shots[1].y})`);
   // unblocked: arts × 0.6 after RES 30
   const before = e.hp;
   h.b.dealDamage(null, e, { amount: 1000, type: 'arts' });

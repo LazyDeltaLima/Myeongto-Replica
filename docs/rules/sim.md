@@ -2588,8 +2588,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `build-data.mjs poseFroms`가 휘두르는 기록·스킬 탄에 `fromGroup` { loop, pts }를 싣는다(`from`은 없음; 그룹 점이 하나라도 없으면 멈춤). 시뮬은 시전 대상마다
   `ai.js mountGroupFrom`으로 다음 점을 — 엔진 일반 공격(`enemyStrike`의 `castOn`: 탄이 날지 않는 가까운 대상도 차례를 씀)과 Net(`helpers.js shoot`) 각각
   제 차례로(유닛의 `mem.mountTurns`). 프리팹 전수(두 클라 `battle/enm_pfb*.ab`·소환물 번들): `_useMountGroup`은 고치 둘과 이 모드에 없는 `enemy_10026_vtzepl`뿐.
-  `MultiRangedAttack`의 다른 필드 `_enableMountPointGroup`(발 수마다 `_mountPointGroup[spellCnt]`)은 '마테오의 근위병'(`enemy_1409_bdguad*`) CrossBomb —
-  키트의 손 표(bundles 줄). 렌더 비행 시간은 아직 `fromGroup`을 안 읽음(bundles 줄).
+  `MultiRangedAttack`의 다른 필드 `_enableMountPointGroup`(발 수마다 `_mountPointGroup[spellCnt]`, 넘으면 `_mountPointType`)은 '마테오의 근위병'(`enemy_1409_bdguad*`)
+  CrossBomb([MUZZLE, SPECIAL_0] — 뼈 Muzzle_1·Muzzle_2)뿐이다 — 아래 「곧게 나는 적 스킬 탄」. 렌더 비행 시간은 아직 `fromGroup`을 안 읽음(bundles 줄).
   재발 방지: `test/seasons-act3-enemies.test.js` 「假想敌：茧's shots leave its mount group…」.
   적의 스킬 탄(2026-12-16; 전: 유닛 자리에서 유닛으로)도 같다: 스킬 기록의 투사체(`enemies.json` `skills[i].proj`)가 모델 점에서 대상에게 날아가는 것
   (TRACE·PARACURVE·HARPOON)이면 `mount-poses.mjs enemySkillShotPoses`가 그 점을 스킬 시전 기록(`skillCast[이름]`)의 클립 타격 시각에(시퀀스·병렬
@@ -2598,6 +2598,19 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   자기 투사체로 쏘는 둘(적 '길을 잃은 거대 석상' `enemy_2003_rockman` StunAttack, 적 '폭탄새' `enemy_1040_bombd` boomb)이 `ai.js enemyEnds`로
   총구 → 명중점을 날고, fx 'enemyShot' `t`도 그 거리 / 속도라 렌더(`fxgame.js eshotFx`)가 그 시간 그대로 그린다. 클립이 없는 시전(채널·버프 시전 — 모두 HARPOON
   줄: '염의 가호' `enemy_9012_acloon` Skill, '가상적: 총' 3, '살카즈 왕정군 정예 캐스터' DeathEye, '축제 재즈 연주가' fire, '응집된 영혼의 잔해' Laser)과 투사체 기록 `projAlt`(시뮬이 안 읽음)는 `from`이 없다.
+  **곧게 나는 적 스킬 탄**(FIXED_DIRECTION — 2026-12-16; 전: 같은 뼈를 손으로 잰 키트 표 `critic.js GUNSHO_MUZZLE`·`BDGUAD_MUZZLES`·`invisible.js CROSS_MUZZLE`):
+  '속사 경량 석궁병'·'속사 파워 석궁병'(`enemy_1403_gunsho`·`_2`)·'마테오의 근위병'의 직격(CrossAttack·CrossBomb)과 '강화 석궁 기습자'(`enemy_1404_msnip`)의
+  직격은 시전 때 대상 쪽으로 몸을 돌리고(`_faceToTarget`) 그 방향의 클립을 튼다 — `AbstractAnimatedAbility.GetAnimKey`가 아래면 `_downAnimKey`, 위면 `_upAnimKey`,
+  아니면 `_animKey`(공식 클라에서 확인), 채널은 `ThreePartChannelingAnimation`의 `_down`·`_up`·`_default` 세트. 탄은 그 클립에서 발마다의 시각(`multiHitTimes`:
+  첫 OnAttack, 다음은 `_triggerDelta` 뒤 또는 다음 OnAttack)에 그 발의 점(`byShot`, 없으면 `mount`)이 있는 자리에서 나간다. 추출: `attack_timing.py cast_fields`가
+  능력의 아래·위 키를 키 표로 클립 이름으로 바꿔 `skillCast[이름].down`·`up`으로 싣고(두 시즌에 넷 — 위 셋과 '거대하고 못생긴 것' `enemy_1512_mcmstr` CutTree의 아래뿐),
+  `enemy_projectiles.py shot`이 `_enableMountPointGroup`을 `byShot`으로(곧게 나는 스킬 탄 밖이면 `build-data.mjs`가 멈춤); `build-data.mjs`는 방향 클립의 길이·
+  OnAttack 시각이 기본 클립과 다르면 멈춘다(시뮬은 기본 클립으로 잼). `mount-poses.mjs fixedShotPoses`가 방향(side·DOWN·UP)마다 발마다 점을 세워 `poseFroms`가
+  `proj.fromWays` { side, DOWN, UP: [발마다의 `from`] }를 싣고, 키트는 `helpers.js fixedShotFrom`(겨눈 자리에 가장 가까운 FOUR_WAYS 축, 같으면 UP·오른쪽·DOWN·왼쪽
+  순; 모델은 겨눈 쪽을 봄 [추정·엔진: 바로 위·아래면 오른쪽 — 몸의 좌우 규칙은 안 읽음])으로 `lineShot`의 출발점을 읽는다. 값은 손 표와 같다(속사 석궁병은 세 발이
+  같은 자리) — 전투 golden 그대로. 렌더는 방향 클립을 채널에만 튼다(bundles 줄).
+  재발 방지: `test/seasons-act3-enemies.test.js` 「速射轻弩手」·「马特奥的近卫: 直击」, `test/content/enemies_bosses.test.js` 「重弩突袭者: 直击 down / up」(자료의 `fromWays`가 없으면
+  유닛 자리에서 나가 실패).
   키트가 적의 일반 공격 탄을 스스로 쏘는 셋(2026-12-16; 전: 유닛 자리에서 유닛으로) — '가상적: 관'(`enemy_9021_acduml`)·'가상적: 현'(`enemy_9022_acdumm`)의
   `bosses.js pipeCore`, 패스파인더 셋(`enemy_1213_mtrsnp`·`1216_cansld`·`1219_mtrbty`)의 HeadShot(`critic.js pathfinder`), '투석기'(`enemy_1388_wingnt`, `_2`)의
   첫 투척(`critic.js kitSnowballer`) — 은 탄 기록(`proj`·`projModes`)에 점이 없어 `shoot`에 그때 휘두르는 공격 기록의 `from`(`ai.js enemyAttackFrom`

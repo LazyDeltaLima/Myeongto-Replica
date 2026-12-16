@@ -10,6 +10,7 @@ import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
 import { attachTurns } from '../../projectiles.js';
 import { enemyMode, multiHitTimes, enemyEnds, mountGroupFrom } from '../../ai.js';
+import { boardOffset } from '../../../../shared/shotFlight.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
 export { multiHitTimes };
@@ -111,6 +112,10 @@ export function abOf(b, e) {
     // (its mount group's points, tools/build-data.mjs poseFroms: one per cast target in turn — shoot, ai.js mountGroupFrom)
     const pts = proj && Array.isArray(s.proj.fromGroup?.pts) ? s.proj.fromGroup.pts.map(normMount) : null;
     if (proj && pts?.length && pts.every(Boolean)) proj.fromGroup = { loop: s.proj.fromGroup.loop, pts };
+    // (a fixed-direction shot's point per way and spell, tools/build-data.mjs poseFroms — fixedShotFrom)
+    const ways = proj && s.proj.fromWays && typeof s.proj.fromWays === 'object'
+      ? Object.fromEntries(Object.entries(s.proj.fromWays).map(([w, l]) => [w, Array.isArray(l) ? l.map(normMount) : []])) : null;
+    if (proj && ways && Object.values(ways).every((l) => l.length && l.every(Boolean))) proj.fromWays = ways;
     const cast = (casts && casts[String(s.prefabKey).toLowerCase()]) || null;
     sk[s.prefabKey] = { name: s.prefabKey, cd: num(s.cooldown, 0), icd: num(s.initCooldown, 0), sp: num(s.spCost, 0), pri: num(s.priority, 0), bb: s.bb || {}, bs: s.bbStr || {}, proj, cast };
   }
@@ -596,6 +601,26 @@ export function lineShot(b, unit, aim, shot, onHit, opts = {}) {
   }
   return b.addProjectile({ from: { x: from.x, y: from.y }, dir: { x: dir[0], y: dir[1] }, speed, maxAge: life, visual: opts.visual ?? 'enemy', source: src, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0,
     sweep: (/** @type {{ x: number, y: number }} */ p) => touching(p.x, p.y), onHit: (c) => onHit(/** @type {Unit} */ (c.target), { x: c.x, y: c.y }), onExpire: () => opts.onExpire?.() });
+}
+
+/**
+ * Where fixed-direction skill shot `i` of `e` aimed at `aim` leaves (lineShot's `opts.at`; docs/rules/sim.md 「투사체의 출발·도착
+ * 점」 적이 쏘는 탄): its shot record's `fromWays` (tools/build-data.mjs, mount-poses.mjs fixedShotPoses) — the clip the cast
+ * plays by the FOUR_WAYS axis nearest to the aimed spot (AbstractAnimatedAbility.GetAnimKey `_upAnimKey` / `_downAnimKey` /
+ * `_animKey`, a channel's `_up` / `_down` / `_default` set; UP, RIGHT, DOWN, LEFT — a tie takes the first) and spell `i`'s point
+ * in it (MultiRangedAttack `_mountPointGroup`), the model facing the spot's side [추정: straight above / below it faces right].
+ * Undefined without the record (a build without the extracted tables): it leaves from its spot.
+ * @param {Unit} e @param {{ x: number, y: number }} aim @param {EnemyShot | null | undefined} proj @param {number} [i]
+ * @returns {{ x: number, y: number } | undefined}
+ */
+export function fixedShotFrom(e, aim, proj, i = 0) {
+  const ways = /** @type {Record<string, unknown[]> | undefined} */ (proj?.fromWays);
+  const dx = aim.x - e.x, dy = aim.y - e.y;
+  const turns = [dy, dx, -dy, -dx];
+  const list = ways?.[['UP', 'side', 'DOWN', 'side'][turns.indexOf(Math.max(...turns))]];
+  const m = Array.isArray(list) && list.length ? list[Math.min(i, list.length - 1)] : null;
+  const off = m ? boardOffset(/** @type {import('../../../../shared/shotFlight.js').ModelPoint} */ (m), { lr: dx < 0 ? -1 : 1, back: false }) : null;
+  return off ? { x: e.x + off[0], y: e.y + off[1] } : undefined;
 }
 
 /**

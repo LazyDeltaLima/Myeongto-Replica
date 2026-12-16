@@ -47,8 +47,8 @@ folds into data/enemies.json (`proj`, `skills[i].proj`, `talentProj`):
                                         "skills": { "Boomb": [ {…} ] }, "talents": { "1": [ {…} ] } } } }
 
 `attack` / `combat` = the projectile of the first mode's unblocked / blocked normal attack (absent: none — the attack
-hits at its strike, its hit effect on the target); a shot of a mount group adds `group` [points] and `loop` (shot); `modes` only
-when a later mode shoots another one. `motion` {mode
+hits at its strike, its hit effect on the target); a shot of a mount group adds `group` [points] and `loop`, one whose spells
+leave a point each `byShot` [points] (shot); `modes` only when a later mode shoots another one. `motion` {mode
 name: MotionMask} = whom each mode's normal attack can take by motion (attack_motion; tools/build-data.mjs folds it into
 `attackMotion` / `attackMotionModes`; absent: no mode's attack takes a unit of our side). Keys are the
 prefab roots (data/enemies.json `spine`); every prefab read has an entry ({} = it shoots nothing).
@@ -279,7 +279,10 @@ def shot(d):
     `_useMountGroup` (假想敌：茧's Attack and Net) adds `group` [mount names] and `loop`: `RangedAttack.UpdateTargets` →
     `RebuildMountPointCacheIfNeeded` takes one point of `_mountGroup` per cast target (`MountPointGroup.GetNextMountPoint`:
     LOOP the group's next one in turn across casts, RANDOM a battle-random one) and `CreateProjectile` leaves them in order,
-    `_mountPointType` only past them (공식 클라에서 확인 2026-12-16). An unknown loop type or point stops the run."""
+    `_mountPointType` only past them (공식 클라에서 확인 2026-12-16). An unknown loop type or point stops the run.
+    A MultiRangedAttack with `_enableMountPointGroup` (马特奥的近卫's CrossBomb) adds `byShot` [mount names]: its spell n leaves
+    `_mountPointGroup[n]`, past the list its `_mountPointType` (MultiRangedAttack.CreateProjectile by its spell count, 공식
+    클라에서 확인)."""
     out = {'key': d['_projectileKey'], 'mount': enum(MOUNTS, d.get('_mountPointType'))}
     if d.get('_useMountGroup'):
         g = d.get('_mountGroup') or {}
@@ -287,6 +290,11 @@ def shot(d):
         if not pts or any(not isinstance(i, int) or not 0 <= i < len(MOUNTS) for i in pts) or loop not in range(len(LOOPS)):
             raise SystemExit(f'{d["_projectileKey"]}: a mount group {g!r} this reader does not know — read GetNextMountPoint')
         out.update(group=[MOUNTS[i] for i in pts], loop=LOOPS[loop])
+    if d.get('_enableMountPointGroup'):
+        pts = d.get('_mountPointGroup') or []
+        if not pts or any(not isinstance(i, int) or not 0 <= i < len(MOUNTS) for i in pts) or d.get('_useMountGroup'):
+            raise SystemExit(f'{d["_projectileKey"]}: a spell mount group {pts!r} this reader does not know — read MultiRangedAttack.CreateProjectile')
+        out['byShot'] = [MOUNTS[i] for i in pts]
     return out
 
 

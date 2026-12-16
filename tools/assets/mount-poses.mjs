@@ -28,7 +28,7 @@
 // one `attackAnim…duo.mount`) leave their point at the strike of each attack clip as an operator's do: written under its
 // prefab key as `"<clip>@<clip seconds>": { muzzle | sp<N>: { F: [x, y] } }` (enemyShotPoses) and read by build-data's
 // enemyShotFroms; so do its skills' shots (`skills[i].proj`) at the strike of their cast's clip (enemySkillShotPoses,
-// build-data enemySkillShotFroms), and its talents' (`talentProj`, the death blasts that stay where they are made too) in the first frame of its attack clip (enemyTalentShotPoses,
+// build-data enemySkillShotFroms — a fixed-direction one in each way's clip at each spell, fixedShotPoses), and its talents' (`talentProj`, the death blasts that stay where they are made too) in the first frame of its attack clip (enemyTalentShotPoses,
 // build-data enemyTalentShotFroms). It reads data/ (the shots and attack clips build-data wrote), so the order after a change is
 // build-data → this → build-data. Any shooter it cannot pose (no point record, no such bone or clip, no skeleton on disk)
 // stops it with the list.
@@ -39,6 +39,7 @@ import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { multiHitTimes } from '../../server/sim/ai.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const MOUNT_POSES_FILE = 'tools/assets/op-mount-poses.json';
@@ -239,10 +240,46 @@ export function enemySkillShotPoses(skills, skillCast, where = '') {
   const out = [];
   for (const sk of Array.isArray(skills) ? skills : []) {
     const s = sk?.proj;
+    if (leavesFixedFromPoint(s)) { out.push(...fixedShotPoses(sk, skillCast?.[String(sk.prefabKey).toLowerCase()], `${where} skill ${sk.prefabKey}`)); continue; }
     if (!homesFromPoint(s)) continue;
     const at = skillCastClipAt(skillCast?.[String(sk.prefabKey).toLowerCase()]);
     if (!at) continue;
     out.push(...shotPointPoses(s, { rec: s, clip: at.clip, t: at.t, key: poseKey(at.clip, at.t) }, `${where} skill ${sk.prefabKey}`));
+  }
+  return out;
+}
+
+/** A FIXED_DIRECTION shot from a model point: content/enemies/helpers.js lineShot (its start, fixedShotFrom). */
+const leavesFixedFromPoint = (s) => fliesFromPoint(s) && s.move === 'FIXED_DIRECTION' && !!mountKey(s.mount);
+
+/**
+ * The poses of a fixed-direction skill shot (速射轻弩手 / 马特奥的近卫 直击, 重弩突袭者 直击): [{ rec, point, clip, t, key, way, shot,
+ * where }] — the cast plays the clip of the way it faces as it casts (AbstractAnimatedAbility.GetAnimKey: `_downAnimKey` /
+ * `_upAnimKey` / `_animKey` — cast `down` / `up` / `clip`; a channel's ThreePartChannelingAnimation `_down` / `_up` /
+ * `_default` end clip, the one its spell waits for — chan.end with `chanEnd`), and each of its spells (multiHitTimes: 1 +
+ * `times`, or the blackboard's `times`) leaves at its own clip time, from the spell's point of `byShot` (MultiRangedAttack
+ * `_mountPointGroup`, past it the shot's `mount`). build-data poseFroms writes them into the shot's `fromWays` { side, DOWN,
+ * UP: [each spell's `from`] }; the sim reads it (content/enemies/helpers.js fixedShotFrom). A cast without a clip is listed with
+ * no key (mount-poses / build-data stop on it).
+ */
+function fixedShotPoses(sk, cast, what) {
+  const s = sk.proj, bb = sk.bb && typeof sk.bb === 'object' ? sk.bb : null;
+  const chan = cast?.chan && typeof cast.chan === 'object' ? cast.chan : null;
+  /** @type {[string, string | null][]} */
+  const ways = chan ? [['side', chan.end], ['DOWN', chan.down?.end ?? chan.end], ['UP', chan.up?.end ?? chan.end]]
+    : [['side', cast?.clip], ['DOWN', cast?.down ?? cast?.clip], ['UP', cast?.up ?? cast?.clip]];
+  // (clip seconds: a channel's spell at its end clip's strike; a clip's spells as the sim times them, at scale 1)
+  const at = chan ? (Number.isFinite(cast?.chanEnd?.hit) ? [cast.chanEnd.hit] : null)
+    : (() => { const c = shotClipAt(cast); return c ? multiHitTimes(cast, c.t, cast.dur, bb) : null; })();
+  const out = [];
+  for (const [way, clip] of ways) {
+    (at ?? [null]).forEach((t, i) => {
+      const m = Array.isArray(s.byShot) && i < s.byShot.length ? s.byShot[i] : s.mount;
+      // (a spell past the clip's last OnAttack frame comes after the clip: its last frame)
+      const tt = typeof clip === 'string' && clip && t != null ? Math.round(Math.min(t, chan ? t : cast.dur) * 1000) / 1000 : null;
+      out.push({ rec: s, point: mountKey(m), clip: tt != null ? clip : null, t: tt, key: tt != null ? poseKey(clip, tt) : null,
+        way, shot: i, where: `${what} ${way} spell ${i} (${m})` });
+    });
   }
   return out;
 }

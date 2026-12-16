@@ -693,6 +693,11 @@ def with_clips(o, table):
     a = o.get('anim')
     if isinstance(a, str) and a and table.get(a) != a:
         out['clip'] = table.get(a, '')
+    # an ability's down / up keys (cast_fields) become their clips ('' = the table lacks the key)
+    if isinstance(a, str) and a:
+        for k in ('down', 'up'):
+            if isinstance(o.get(k), str) and o[k]:
+                out[k] = table.get(o[k], '')
     return out
 
 
@@ -879,6 +884,12 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     a = ability(d)
     if a and a.get('anim'):
         rec.update({k: a[k] for k in ('anim', 'max', 'wait', 'pre') if k in a})
+        # the keys it plays instead when its owner faces down / up as it casts (`_downAnimKey` / `_upAnimKey`:
+        # AbstractAnimatedAbility.GetAnimKey — down, then up, then `_animKey`; 速射轻弩手's and 马特奥的近卫's 直击 sets, whose
+        # shots leave the muzzle where that clip puts it: tools/assets/mount-poses.mjs enemySkillShotPoses)
+        for k, f in (('down', '_downAnimKey'), ('up', '_upAnimKey')):
+            if isinstance(d.get(f), str) and d[f]:
+                rec[k] = d[f]
     # where it turns as its cast starts (`face`, as the attack's: AbstractAnimatedAbility.OnCastStart → DealWithFaceDirection
     # — 1 its target, 0 not at all: 萨卡兹子裔工匠's charge_gunctrl, “自在”'s ShieldBurst); the view turns a channel by it
     if a and 'face' in a:
@@ -945,9 +956,11 @@ def hooked_skill(rec, where, hooks, own, table):
         r = {**r, **({'subs': [walk(s) for s in r['subs']]} if isinstance(r.get('subs'), list) else {})}
         keys = [v for c in [r.get('chan') or {}] for part in [c, c.get('down') or {}, c.get('up') or {}]
                 for v in (part.get('begin'), part.get('loop'), part.get('end')) if isinstance(v, str) and v]
+        # (an ability's down / up keys too: renamed by no hooker in the two seasons)
+        keys += [r[k] for k in ('down', 'up') if isinstance(r.get(k), str) and r[k]]
         for p, pairs, ex in ([base] if base else []) + others:
             if any(k in pairs or k in ex for k in keys):
-                raise SystemExit(f'{where}: mode {p} hooks a channel key of {keys} — read how its channel plays first')
+                raise SystemExit(f'{where}: mode {p} hooks a channel or down / up key of {keys} — read how its channel plays first')
         a = r.get('anim')
         if not isinstance(a, str) or not a:
             return r
