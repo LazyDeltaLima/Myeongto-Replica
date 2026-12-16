@@ -64,7 +64,7 @@ test('喷气人 (render): the takeoff and landing effects at those moments, no s
   const fetch0 = globalThis.fetch;
   try {
     const { e, ev } = runBalloon();
-    const { L, seen } = await layer([BALLOON, MNCRER]);
+    const { L, seen } = await layer([BALLOON, MNCRER, 'enemy_1407_hummbd']);
     const v = { id: e.id, x: e.x, y: e.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: e.id, side: 'enemy', defId: BALLOON, form: null },
       knowsForm: (/** @type {unknown} */ k) => k == null || k === 'Fly' };
     const views = new Map([[e.id, v]]);
@@ -109,7 +109,7 @@ test('新手祭司学徒 (sim → render): its death plays enemy_mncrer_die_star
     const ev = h.events.slice(from);
     const die = ev.findIndex((x) => x[0] === 'die' && x[1] === e.id), k = ev.findIndex((x) => x[0] === 'fx' && x[1] === 'ownerKilled' && x[4]?.id === e.id);
     assert.ok(die >= 0 && k > die, 'the moment comes after its \'die\' (the death hooks run after it)');
-    const { L, seen } = await layer([BALLOON, MNCRER]);
+    const { L, seen } = await layer([BALLOON, MNCRER, 'enemy_1407_hummbd']);
     const v = { id: e.id, x: e.x, y: e.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: e.id, side: 'enemy', defId: MNCRER, form: null } };
     const views = new Map([[e.id, v]]);
     L.onEvent(['tick'], views);
@@ -119,6 +119,37 @@ test('新手祭司学徒 (sim → render): its death plays enemy_mncrer_die_star
     L.onEvent(ev[k], views);
     assert.deepEqual(seen.filter((p) => Array.isArray(p.names)).flatMap((p) => p.names), ['enemy_mncrer_die_start']);
     assert.equal(L.ownsFx(ev[k]), true, 'no stand-in');
+  } finally { globalThis.fetch = fetch0; }
+});
+
+// 2026-12-16 (docs/rules/fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트): 远眺's death effect rides the sim's 'explode' kind 'expose'
+// ({ id, buff, ev: 3 }) that comes after its 'die' in the same tick. The render keeps a killed enemy's view in `views` while it fades
+// (app.js: v.alive false, units.js `dying` ≥ 0.25 s, dropped only by the frame's update after the tick's events ran in order), so
+// like its dead effect (edeathFx) the ev 3 moment plays on the falling body: here the real sim's order, a view that is down.
+test('远眺 (sim → render): its death \'explode\' expose comes after its \'die\' and plays enemy_hummbd_die_02 on the downed view', { skip: NO_FX }, async () => {
+  const fetch0 = globalThis.fetch;
+  try {
+    const HUM = 'enemy_1407_hummbd';
+    const h = makeBattle({ timeLimit: 900, autoFinish: false, seed: 5, units: [] });
+    h.step();
+    const e = h.spawn(HUM, { pos: [10, 6] });
+    const from = h.events.length;
+    h.b.kill(e, null);
+    h.step();
+    const ev = h.events.slice(from);
+    const die = ev.findIndex((x) => x[0] === 'die' && x[1] === e.id);
+    const k = ev.findIndex((x) => x[0] === 'fx' && x[1] === 'explode' && x[4]?.id === e.id && x[4].buff === 'enemy_hummbd_t' && x[4].ev === 3);
+    assert.ok(die >= 0 && k > die, 'the moment comes after its \'die\' (the death hooks run after it)');
+    const { L, seen } = await layer([BALLOON, MNCRER, HUM]);
+    const v = { id: e.id, x: e.x, y: e.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: e.id, side: 'enemy', defId: HUM, form: null } };
+    const views = new Map([[e.id, v]]);
+    L.onEvent(['tick'], views);
+    L.onEvent(ev[die], views);
+    v.alive = false;
+    seen.length = 0;
+    L.onEvent(ev[k], views);
+    assert.deepEqual(seen.filter((p) => Array.isArray(p.names)).flatMap((p) => p.names), ['enemy_hummbd_die_02']);
+    assert.equal(L.ownsFx(ev[k]), true, 'no stand-in ring');
   } finally { globalThis.fetch = fetch0; }
 });
 
