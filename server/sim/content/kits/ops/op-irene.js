@@ -37,7 +37,7 @@
 //   that clip ends the first bombardment and the others multi_hit_interval apart (MultiRangedAttack reads `times` /
 //   `hit_interval` under its `multi_` prefix); a shot finding no target hits nobody and still counts; a stun stops the rest.
 
-import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy, shotCollider } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { attachShot } from '../../../projectiles.js';
 /** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
@@ -49,8 +49,8 @@ const S2 = 'skchr_irene_2';
 const S3 = 'skchr_irene_3';
 /** PRTS S3 备注: "技能动画为固定时长（3.5秒），不受攻击速度影响". */
 const S3_DURATION = 3.5;
-/** PRTS S3 备注: "快速轰击可对空，溅射半径1.1". */
-const S3_SPLASH = 1.1;
+/** S3's bombardment: its projectile's collider radius is the splash (PRTS S3 备注: "快速轰击可对空，溅射半径1.1"). */
+const S3_SHOT = 'projectile_chr_irene_s_3';
 /** The skill ranges when a record carries none (data: 3-12 and x-1). */
 const R3_12 = Object.freeze([[1, 0], [1, 1], [0, 0], [0, 1], [0, 2], [0, 3], [-1, 0], [-1, 1]]);
 const X_1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, -1], [-1, 0], [-1, 1], [-2, 0]]);
@@ -84,7 +84,8 @@ function guardActivation(battle, unit, grid) {
 
 /** @type {KitFns} */
 export default {
-  char_4009_irene: (bb, chess) => {
+  char_4009_irene: (bb, chess, def) => {
+    const s3Splash = shotCollider(def, S3_SHOT).radius;
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
@@ -107,8 +108,8 @@ export default {
       if (!cands.length) return;
       const c = battle.rng.pick(cands);
       attachShot(battle, unit, c, null, (x, y) => {
-        battle.fx('aoe', { x, y, radius: S3_SPLASH, id: unit.id, skill: 'irene:judgment' });
-        for (const e of battle.foesInRadius(x, y, S3_SPLASH, true)) {
+        battle.fx('aoe', { x, y, radius: s3Splash, id: unit.id, skill: 'irene:judgment' });
+        for (const e of battle.foesInRadius(x, y, s3Splash, true)) {
           battle.dealDamage(unit, e, { amount: unit.s.atk * num(b3.multi_atk_scale, 1), type: 'phys', isSkill: true, isSplash: e !== c, tags: ['skill'] });
         }
       });

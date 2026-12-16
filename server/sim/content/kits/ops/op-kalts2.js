@@ -85,7 +85,7 @@
 //   3명」), so in a match S3 gives an anchor nobody places and she stays on her tile — the transport above waits for a season
 //   whose table shows it.
 
-import { num, talentBb, skillRec, batMod, up, tellDir } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, tellDir, shotCollider } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { releaseSkillSummon } from '../../tokens.js';
 import { COLS } from '../../../constants.js';
@@ -103,15 +103,15 @@ const S3 = 'skchr_kalts2_3';
 export const ANCHOR = 'token_10068_kalts2_mtship';
 /** 凯尔希's Mon3tr: her heals and their selection pass its 禁疗 (charpack `_mon3terId`). */
 const KALTS_MON3TR = 'token_10002_kalts_mon3tr';
-/** S2's damage / heal radius around the struck unit (PRTS S2 备注 "伤害与治疗溅射半径均为1.5"). */
-const S2_RADIUS = 1.5;
+/** S2's projectile: its collider radius is the damage / heal radius around the struck unit (PRTS S2 备注 "伤害与治疗溅射半径均为1.5"). */
+const S2_SHOT = 'projectile_chr_kalts2_s2_dmg';
 /** S1's aura refresh (charpack mode s1 Aura `_interval`). */
 const S1_AURA_IV = 0.3;
 /** S3: the first transport check after the cast (kalts2_s3_trigger_transporting triggerInterval). */
 const TRANSPORT_CHECK = 0.1;
-/** S3: the flight speed (projectile_chr_kalts2_s3_2 `_speed`) and its collision radius (PRTS S3 备注). */
+/** S3: the flight speed (projectile_chr_kalts2_s3_2 `_speed`); its collider radius is the collision radius (PRTS S3 备注). */
 const TRANSPORT_SPEED = 3.5;
-const TRANSPORT_RADIUS = 2.2;
+const TRANSPORT_SHOT = 'projectile_chr_kalts2_s3_2';
 /** S3: the operators chosen are withdrawn this long after the flight starts (kalts2_s_3[withdraw] firstTriggerInterval). */
 const WITHDRAW_DELAY = 0.6;
 /** S3: the take-off — Skill_3_Restart_Begin's OnAttack frame, where the flight projectile leaves (CN client clip). */
@@ -176,23 +176,24 @@ function enterT2(battle, unit, a, t1) {
  */
 function s2Burst(battle, unit, target, attackId, b2) {
   const x = target.x, y = target.y;
+  const radius = shotCollider(unit.def, S2_SHOT).radius;
   const atk = unit.s.atk;
   const dmgAmt = atk * num(b2['attack@atk_scale'], 1);
   const healAmt = atk * num(b2['attack@heal_scale'], 1);
   const slug = num(b2['attack@sluggish']);
   const onEnemy = target.side === 'enemy';
   const hurt = () => {
-    for (const e of battle.foesInRadius(x, y, S2_RADIUS, true)) {
+    for (const e of battle.foesInRadius(x, y, radius, true)) {
       if (!e.alive) continue;
       battle.dealDamage(unit, e, { amount: dmgAmt, type: 'true', isAttack: true, isSkill: true, attackId, tags: [TAG_S2] });
       if (onEnemy && slug > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
     }
   };
   const mend = () => {
-    for (const a of battle.alliesInRadius(x, y, S2_RADIUS)) if (battle.allySelectable(a, unit)) battle.heal(unit, a, healAmt, { ignoreHealFree: true });
+    for (const a of battle.alliesInRadius(x, y, radius)) if (battle.allySelectable(a, unit)) battle.heal(unit, a, healAmt, { ignoreHealFree: true });
   };
-  battle.fx('aoe', { x, y, radius: S2_RADIUS, id: unit.id, skill: TAG_S2, ally: !onEnemy });   // `ally`: the shot's kind (render: its official burst)
-  battle.fx('healAoe', { x, y, radius: S2_RADIUS, id: unit.id });
+  battle.fx('aoe', { x, y, radius, id: unit.id, skill: TAG_S2, ally: !onEnemy });   // `ally`: the shot's kind (render: its official burst)
+  battle.fx('healAoe', { x, y, radius, id: unit.id });
   if (onEnemy) { hurt(); mend(); } else { mend(); hurt(); }
 }
 
@@ -222,7 +223,8 @@ function collide(battle, unit, f) {
   const enter = unit.mem.kalts2Enter;
   if (!enter) return;
   const p = flightPoint(battle, f);
-  const r2 = TRANSPORT_RADIUS * TRANSPORT_RADIUS + 1e-9;
+  const radius = shotCollider(unit.def, TRANSPORT_SHOT).radius;
+  const r2 = radius * radius + 1e-9;
   for (const a of battle.allyUnits) {
     if (!otherOp(a, unit) || f.hit.has(a)) continue;
     if ((a.x - p.x) * (a.x - p.x) + (a.y - p.y) * (a.y - p.y) > r2) continue;

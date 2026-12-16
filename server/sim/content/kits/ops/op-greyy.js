@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-greyy.js — 格雷伊 (char_253_greyy) kit, tier 1.
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, skillBbOf } from '../shared/tier1.js';
+import { num, talentBb, skillBbOf, shotCollider } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 /** @type {KitFns} */
@@ -10,7 +10,7 @@ export default {
   // 1_14 格雷伊 静电释放: ASPD +attack_speed, the talent 停顿 lasts talent_scale × longer.
   // 静电场: attacks cause `sluggish` s of 停顿 to the attacked target.
   // Alternate S1 战术咏唱·β型: ASPD +attack_speed (the talent 停顿 keeps its length). Elite module SPC-Y: cost only.
-  char_253_greyy: (bb, chess) => {
+  char_253_greyy: (bb, chess, def) => {
     const sl = num(talentBb(chess, 0).sluggish);
     return {
       skills: {
@@ -20,8 +20,8 @@ export default {
           attack: sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl * num(bb.talent_scale, 1) } } : {},
         },
       },
-      // his splash radius is 1.0 tiles, not the 扩散术师 branch's 1.1 (PRTS 溅射半径一览 特殊: 格雷伊)
-      trait: { splashRadius: 1.0, ...(sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl } } : null) },
+      // his splash radius is his projectile's collider radius (1.0 tiles), not the 扩散术师 branch's 1.1 (PRTS 溅射半径一览 特殊: 格雷伊)
+      trait: { splashRadius: shotCollider(def, 'projectile_greyy').radius, ...(sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl } } : null) },
     };
   },
 };

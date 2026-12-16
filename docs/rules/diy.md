@@ -1427,6 +1427,12 @@
   (`projectile_chr_gdglow_funnel_s12_3` / `_s3_4`, 여덟 기록 모두 1.1). 손 값 `IGNITE_RADIUS`·`BLAZE_S3_SPLASH`·`MOTE_HIT_RADIUS`·`SPLASH`·
   `GRENADE_RADIUS`·`BOMB_RADIUS`·`BLAST_RADIUS` 지움(`BLAST_RADIUS`는 내보내던 것, 시험이 기록에서 읽음), 값 같음(golden 그대로).
   재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_gdglow.test.js`·`op_cqbw.test.js`·`op_amgoat.test.js`가 키트를 돌림).
+  같은 날 다섯을 더 옮김: 그레이 더 라이트닝베어러(`char_1027_greyy2`) S2 신호탄 반경(`projectile_chr_greyy2_s2` 1), 그레이(`char_253_greyy`) 특성
+  스플래시(`projectile_greyy` 1), 아이린(`char_4009_irene`) S3 폭격(`projectile_chr_irene_s_3` 1.1), 켈시 에스페란타(`char_1052_kalts2`) S2 의료
+  유닛(`projectile_chr_kalts2_s2_dmg` 1.5)과 S3 비행 충돌(`projectile_chr_kalts2_s3_2` 2.2), 리프레사(`char_4031_liesel`) S2 탄(`projectile_chr_liesel_s2_1`
+  1.7). 리프레사 S1의 1.7은 대체된 공격에 탄 기록이 없어 PRTS 값 그대로(`S1_SPLASH`로 이름만 바꿈; S2 탄은 재능 계산에서 이미 빠짐). 손 값
+  `ORB_RADIUS`·`S3_SPLASH`·`S2_RADIUS`·`TRANSPORT_RADIUS`·`SKILL_SPLASH`와 그레이의 손 1.0 지움, 값 같음(golden 그대로).
+  재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_liesel.test.js` 등 각 키트 시험이 키트를 돌림).
 
 ## 선발의 핵심 맹약 (2026-12-01, 관리자 결정)
 - 선발의 핵심 맹약은 표에 적힌 값이 아니다. 오퍼레이터 표(`character_table`)의 소속 태그(`mainPower`·`subPower`의 국가 `nationId`·그룹 `groupId`·팀 `teamId`)를 핵심 맹약의 `powerIdList`(공용 `autoChessData.bondInfoDict`, 시즌마다 같은 한 벌)와 맞춰 정하고, 맞는 것이 없으면 `constData.fallbackBondId`(협동방어 `emptyShip`)다(PRTS 「卫戍协议」 「甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约」). 맞는 맹약이 여럿이면 다 받는다. **어느 태그를 보는지는 시즌마다 다르다**(관리자 결정 2026-12-01, 공식 판에서 본 사례로):

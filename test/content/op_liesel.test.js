@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
-import { SKILL_SPLASH, LANDS } from '../../server/sim/content/kits/ops/op-liesel.js';
+import { S1_SPLASH, LANDS } from '../../server/sim/content/kits/ops/op-liesel.js';
 
 const A = 'chess_char_2_07_a', B = 'chess_char_2_07_b';
 const FORMS = [A, B];
@@ -42,7 +42,7 @@ test('T1: an attack with 3 enemies in its splash deals × damage_scale, with 2 i
 });
 
 test('S1: the next attack at atk_scale, with the wider splash; the normal attack keeps its own', () => {
-  assert.ok(SKILL_SPLASH > 1.1);
+  assert.ok(S1_SPLASH > 1.1);
   for (const id of FORMS) {
     const b1 = bbOf(id, S1);
     const { h, u } = field(id, { skill: 0 });

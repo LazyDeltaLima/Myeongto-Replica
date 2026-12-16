@@ -13,7 +13,7 @@
 //   Its damage reads her ATK on landing (PRTS: no cached ATK), × damage_scale when `projectile_targets_count` ≥ 3 (modifier key damage_up, else ignore_damage_up).
 //   Every enemy hit gets liesel_s_2[dot]: each second atk_scale × her ATK when the shot left, no source (PRTS), EXTEND with snapshot, one per 复奏 (`independentCharacterSource`).
 
-import { num, talentBb, skillRec, up, instantKind } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, instantKind, shotCollider } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
@@ -25,8 +25,10 @@ import { TICK } from '../../../constants.js';
 
 const S1 = 'skchr_liesel_1';
 const S2 = 'skchr_liesel_2';
-/** PRTS 备注 of S1 and S2: 溅射半径1.7. */
-export const SKILL_SPLASH = 1.7;
+/** S1's splash radius (PRTS 备注: 溅射半径1.7; its replaced attack has no projectile record of its own). */
+export const S1_SPLASH = 1.7;
+/** S2's shots: the collider radius of this projectile is their splash (PRTS 备注: 溅射半径1.7). */
+const S2_SHOT = 'projectile_chr_liesel_s2_1';
 /** After the shot leaves, in order (PRTS 备注 of S2): each hits as it stops, at the end of its `_lifeTime` (projectiles.js lifeTurns). */
 export const LANDS = Object.freeze([1.2, 1.6, 2.0].map((life) => lifeTurns(life) * TICK));
 const LOCK = 1.5;
@@ -42,12 +44,13 @@ function nextTarget(battle, unit, lock) {
 
 /** @type {KitFns} */
 export default {
-  char_4031_liesel: (bb, chess) => {
+  char_4031_liesel: (bb, chess, def) => {
+    const s2Splash = shotCollider(def, S2_SHOT).radius;
     const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
     const scale = num(t0.damage_scale, 1), minCnt = num(t0.min_target_cnt, 3);
     return {
       skills: {
-        [S1]: { kind: instantKind({ skill: { maxCharges: num(skillRec(chess, S1)?.maxChargeTime, 1) } }), attack: { atkScale: num(b1.atk_scale, 1), splashRadius: SKILL_SPLASH } },
+        [S1]: { kind: instantKind({ skill: { maxCharges: num(skillRec(chess, S1)?.maxChargeTime, 1) } }), attack: { atkScale: num(b1.atk_scale, 1), splashRadius: S1_SPLASH } },
         [S2]: {
           kind: instantKind({ skill: { maxCharges: num(skillRec(chess, S2)?.maxChargeTime, 1) } }),
           onStrike({ battle, unit }) {
@@ -62,7 +65,7 @@ export default {
               const cached = unit.s.atk;
               battle.after(land, () => {
                 if (!up(unit)) return;
-                const hits = battle.foesInRadius(t.x, t.y, SKILL_SPLASH, true);
+                const hits = battle.foesInRadius(t.x, t.y, s2Splash, true);
                 const mul = hits.length >= minCnt ? scale : 1;
                 for (const e of hits) {
                   battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), mul, type: 'arts', isAttack: true, isSkill: true, tags: ['liesel:shot'], k: [] });   // (no HIT bank: the 'aoe' below sounds its REACH)
@@ -76,7 +79,7 @@ export default {
                     },
                   });
                 }
-                battle.fx('aoe', { x: t.x, y: t.y, id: unit.id, r: SKILL_SPLASH, skill: 'liesel', k: 'liesel:s2reach' }); // `k`: each projectile's REACH, enemies or none (2026-11-07)
+                battle.fx('aoe', { x: t.x, y: t.y, id: unit.id, r: s2Splash, skill: 'liesel', k: 'liesel:s2reach' }); // `k`: each projectile's REACH, enemies or none (2026-11-07)
               }, { owner: unit });
             }
           },
@@ -91,7 +94,7 @@ export default {
           if (c.source !== unit || !d?.isAttack || d.tags?.includes('liesel:shot')) return;
           if (d.attackId !== seen) {
             seen = d.attackId;
-            const r = d.isSkill ? SKILL_SPLASH : /** @type {Profile} */ (unit.profile).splashRadius;
+            const r = d.isSkill ? S1_SPLASH : /** @type {Profile} */ (unit.profile).splashRadius;
             many = battle.foesInRadius(c.target.x, c.target.y, r, true).length >= minCnt;
           }
           if (many) d.mul *= scale;

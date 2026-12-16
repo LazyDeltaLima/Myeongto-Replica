@@ -12,7 +12,7 @@
 //   projectile_delay_time s and hits at once and every `interval` s (SelectorHitBehaviour: no `_waitFirstPeriod`, the timer runs once reached): every ground enemy within 1 tile (PRTS) takes atk_scale × her current ATK arts
 //   (PRTS "实时变化") and with `prob` sluggish s of 停顿 (the ability's greey2_t_1 on the skill's blackboard). She may leave: the orb stays until its time ends (PRTS).
 
-import { num, talentBb, traitBb, skillRec, up, giveSp, onDamagedOrVoid, shotPath } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, giveSp, onDamagedOrVoid, shotPath, shotCollider } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -21,13 +21,14 @@ import { sortEnemyTargets } from '../../../targeting.js';
 
 const S1 = 'skcom_quickattack[3]';
 const S2 = 'skchr_greyy2_2';
-const ORB_RADIUS = 1;    // PRTS 备注 of S2
+/** S2's orb: its projectile's collider radius is the tiles its ticks hit within (PRTS 备注 of S2: 1 tile). */
+const ORB_SHOT = 'projectile_chr_greyy2_s2';
 const GROUND = Object.freeze({ canHitFly: false });
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
-/** The orb, landed at (x, y): its ticks are its own, not owned by her (she may have left). @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {Bb} b2 */
-function beacon(battle, unit, x, y, b2) {
+/** The orb, landed at (x, y): its ticks are its own, not owned by her (she may have left). @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {Bb} b2 @param {number} radius */
+function beacon(battle, unit, x, y, b2, radius) {
   const dur = num(b2.projectile_delay_time), every = num(b2.interval, 1), scale = num(b2.atk_scale), prob = num(b2.prob), slow = num(b2.sluggish);
   const total = Math.ceil(dur / every - 1e-9);
   let n = 0;
@@ -35,7 +36,7 @@ function beacon(battle, unit, x, y, b2) {
   battle.every(every, (b, sc) => {
     // SelectorHitBehaviour `_playAudioWhenSelect`: each tick before it looks for targets, enemies or none
     b.fx('kitHit', { x, y, id: unit.id, k: 'greyy2:s2tick' });
-    for (const e of b.foesInRadius(x, y, ORB_RADIUS, true)) {
+    for (const e of b.foesInRadius(x, y, radius, true)) {
       if (e.isFlying) continue;
       b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'zone', 'greyy2:beacon'], k: [] });   // (no HIT bank: the two above)
       if (e.alive && prob > 0 && b.rng.chance(prob)) b.applyStatus(e, 'sluggish', { duration: slow, source: unit });
@@ -46,7 +47,8 @@ function beacon(battle, unit, x, y, b2) {
 
 /** @type {KitFns} */
 export default {
-  char_1027_greyy2: (bb, chess) => {
+  char_1027_greyy2: (bb, chess, def) => {
+    const orbRadius = shotCollider(def, ORB_SHOT).radius;
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
     const prob = num(t0['attack@prob']), slow = num(t0['attack@sluggish']);
     return {
@@ -62,9 +64,9 @@ export default {
             // the sim's own flight, drawn by nobody, traces the target as the client's does — projectile_chr_greyy2_s2 from her
             // muzzle to the target's hit point (shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」)
             const { speed, ends, flight } = shotPath(unit, unit.def?.shot?.skills?.[1], t);
-            battle.fx('zone', { x: t.x, y: t.y, id: unit.id, r: ORB_RADIUS, duration: flight + num(b2.projectile_delay_time) });
+            battle.fx('zone', { x: t.x, y: t.y, id: unit.id, r: orbRadius, duration: flight + num(b2.projectile_delay_time) });
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'greyy2:s2on' }); // the skill ability's ON
-            battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'none', source: unit, hitDead: true, onHit: (/** @type {ShotHit} */ c) => beacon(battle, unit, c.x, c.y, b2) });
+            battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'none', source: unit, hitDead: true, onHit: (/** @type {ShotHit} */ c) => beacon(battle, unit, c.x, c.y, b2, orbRadius) });
           },
         },
       },
