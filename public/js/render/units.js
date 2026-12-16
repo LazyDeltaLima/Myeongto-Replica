@@ -1324,6 +1324,10 @@ export class UnitView {
     // its height drawn along its model's plane (the record's `spineLike`, SPINE_LIKE): the root at its height from the first
     // frame, the body off it by (spineDY rows, spineDZ up) — settled at the start
     this.spineLike = this.prefabH != null && rec?.spineLike === true;
+    // lifted onto a high-ground root tile at its start (the record's `tileLift`, tools/build-data.mjs enemyTileLiftOf — 王权号令's
+    // pieces): `tileZ` that tile's top, added to its height target (_ownHeight) at once on its first sync
+    this.tileLift = this.prefabH != null && !!rec?.tileLift;
+    this.tileZ = 0;
     this.spineDY = 0; this.spineDZ = 0;
     if (this.spineLike) { this.hover = /** @type {number} */ (this.prefabH); if (this.flying) this._spineLift(1); }
     this.levT = -1;               // game s since a levitation began (LEVITATE: its shake), −1 while none
@@ -1991,7 +1995,12 @@ export class UnitView {
     if (this.alive) this.sink = this.slide ? deepSink(this.ctx, this.info, this.flying || this.liftoff, this.x, this.y)
       : deepSink(this.ctx, this.info, this.flying || this.liftoff, s.x, s.y);
     const gz = !this.enemyModel ? floor : this.sink ? -this.sink : 0;
-    if (this.zTarget == null) this.z = gz;
+    if (this.zTarget == null) {
+      this.z = gz;
+      // a flyer lifted onto its high-ground root tile as it starts (the record's `tileLift`, docs/rules/render.md 「적 몸의 높이」;
+      // the sim made it walk on any other tile): its body at its prefab height above that tile's top from its first frame
+      if (this.tileLift && this.flying) { this.tileZ = floor; this.hover = this._ownHeight(); }
+    }
     this.zTarget = gz;
     this.shadowZTarget = !this.enemyModel ? null : this.flying ? floor : this.sink || this.z < 0 ? 0 : null;
     if (this.shadowZTarget == null) this.shadowZ = null;
@@ -2187,12 +2196,13 @@ export class UnitView {
 
   /**
    * The body height of a flyer or of a unit an Enemy prefab draws: its prefab's (`prefabH`, HEIGHT_SPEED) in any motion —
-   * the client's ChangeMotionMode leaves the HeightController's target alone —, else FLY_HOVER for a flyer and 0 on the ground.
+   * the client's ChangeMotionMode leaves the HeightController's target alone —, plus its root tile's top when its start
+   * lifted it there (`tileZ`: AdjustEnemyHeightToRootTile), else FLY_HOVER for a flyer and 0 on the ground.
    * @returns {number}
    */
   _ownHeight() {
     if (this.prefabH == null) return this.flying ? FLY_HOVER : 0;
-    return this.prefabH;
+    return this.prefabH + this.tileZ;
   }
 
   /**

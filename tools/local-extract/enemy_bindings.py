@@ -838,6 +838,60 @@ def enemy_record(root, tree, fx_index, proj_keys, skills=None):
     return rec
 
 
+# (2026-12-16) the buff nodes that move an enemy's height target in the client (Enemy.HeightController: AdjustEnemyHeightToRootTile
+# → AdjustEnemyHeightByInitial, AddHeightOffsetToSpine → SetEnemyHeightOffset) or mark its next tick to move at once
+# (ChangeEnemyLevitateHeightImmediately, MarkEnemyHeightChanged) — docs/rules/render.md 「적 몸의 높이」
+HEIGHT_NODES = ('AdjustEnemyHeightToRootTile', 'AddHeightOffsetToSpine', 'ChangeEnemyLevitateHeightImmediately', 'MarkEnemyHeightChanged')
+
+
+def height_nodes(acts, ev, cond=None):
+    """The HEIGHT_NODES in a template event's node list (followed into IfElse branches): { ev, node, its scalar fields (no
+    `_` prefix, no target), `if` (an IfElse on Nodes.CheckHeightTypeOfRootTile: its `_heightType`, '!' before it in the fail
+    branch), `else` (the other branch's nodes: { node, motion } for a ChangeMotionMode, else { node }) }. 王权号令's pieces'
+    enemy_vtmstr_equip_tr: on a HIGHLAND root tile AdjustEnemyHeightToRootTile (`_instant`), else ChangeMotionMode WALK."""
+    out = []
+
+    def short(n):
+        typ = str((n or {}).get('$type') or '')
+        return typ.split('+')[-1].split(',')[0].strip()
+
+    def plain(n):
+        r = {'node': short(n)}
+        if r['node'] == 'ChangeMotionMode':
+            r['motion'] = n.get('_motionMode')
+            if n.get('_resetToDefault'):
+                r['reset'] = 1
+        return r
+    for n in acts if isinstance(acts, list) else []:
+        if not isinstance(n, dict):
+            continue
+        name = short(n)
+        if name in HEIGHT_NODES:
+            h = {'ev': ev, 'node': name}
+            for k, v in n.items():
+                if k == '$type' or k in ('_target', '_targetType') or isinstance(v, (dict, list)):
+                    continue
+                h[k.lstrip('_')] = (1 if v else 0) if isinstance(v, bool) else v
+            if cond:
+                h.update(cond)
+            out.append(h)
+        elif name == 'IfElse':
+            c = n.get('_conditionNode') or {}
+            ok, ko = n.get('_succeedNodes') or [], n.get('_failNodes') or []
+            ht = c.get('_heightType') if short(c) == 'CheckHeightTypeOfRootTile' else None
+            if ht is not None:
+                out += height_nodes(ok, ev, {'if': str(ht), 'else': [plain(x) for x in ko if isinstance(x, dict)]})
+                out += height_nodes(ko, ev, {'if': '!' + str(ht), 'else': [plain(x) for x in ok if isinstance(x, dict)]})
+            else:
+                out += height_nodes(ok, ev, dict(cond or {}, cond=short(c)))
+                out += height_nodes(ko, ev, dict(cond or {}, cond='!' + short(c)))
+        else:
+            for k, v in n.items():
+                if isinstance(v, list) and k != '$type':
+                    out += height_nodes(v, ev, dict(cond or {}, inside=name))
+    return out
+
+
 def template_info(key, BT, FX, proj_keys, depth=0, seen=None, GB=None):
     """A buff template's effects: `fx` (its effectKey + the CreateEffect-like nodes of ON_BUFF_START), `line`
     (CreateLineEffect of ON_BUFF_START: from the buff's source to its owner — not drawn here), `onEvent` { Buff.Event
@@ -1003,6 +1057,14 @@ def template_info(key, BT, FX, proj_keys, depth=0, seen=None, GB=None):
                         # effects (its held stun) as an effect of stun_back's end
                         bk = o.get('buffKey') if k == 'templateKey' else v if k == '_buffKey' and typ.endswith('+CreateBuffById') else None
                         for f, lst in (sub or {}).items():
+                            # (2026-12-16) a nested template's height nodes run on the unit that buff goes on, at its
+                            # own events: kept with `via` (its key) — build-data stops on them until they are read
+                            if f == 'height':
+                                for h in lst:
+                                    h2 = dict(h, via=v) if 'via' not in h else h
+                                    if h2 not in out.setdefault('height', []):
+                                        out['height'].append(h2)
+                                continue
                             if f == 'kills':
                                 tgt = out.setdefault('kills', [])
                                 tgt += [x for x in lst if x not in tgt]
@@ -1032,6 +1094,11 @@ def template_info(key, BT, FX, proj_keys, depth=0, seen=None, GB=None):
                 walk(v, ev)
     for ev, acts in (t.get('eventToActions') or {}).items():
         walk(acts, str(ev))
+        # (2026-12-16) the nodes that move the HeightController's target (HEIGHT_NODES): `height` [{ ev, node, its fields,
+        # `if` / `else` }] — tools/build-data.mjs enemyTileLiftOf reads them and stops on one it does not know
+        for h in height_nodes(acts, str(ev)):
+            if h not in out.setdefault('height', []):
+                out['height'].append(h)
     # (2026-11-12) a blink (Nodes.BlinkNode in ON_BUFF_START): the effects its CreateEffect nodes make before it (where the
     # unit leaves) and after it (where it lands) — 聆风猎手's enemy_shkrbt_blink: enemy_shkrbt_skill_01_start, then _end
     acts0 = (t.get('eventToActions') or {}).get('0') or (t.get('eventToActions') or {}).get(0) or []

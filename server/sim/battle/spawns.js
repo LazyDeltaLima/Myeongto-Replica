@@ -160,9 +160,14 @@ export class BattleSpawns {
     /** @type {EnemyMods} */
     const m0 = opts.mods || {};
     const m = { hpMul: mm(m0.hpMul, true), atkMul: mm(m0.atkMul), defMul: mm(m0.defMul), resMul: mm(m0.resMul), speedMul: mm(m0.speedMul) };
+    // an enemy whose passive buff checks its root tile as it starts (data `tileLift`, tools/build-data.mjs enemyTileLiftOf —
+    // 王权号令's pieces, official client): on a high-ground tile it keeps its motion (render/units.js lifts its body onto the
+    // tile), on any other its ChangeMotionMode gives it `low` (WALK) — docs/rules/render.md 「적 몸의 높이」
+    const lift = def.raw && def.raw.tileLift;
+    const motion = lift && lift.low && this.grid.isLow(Math.round(start[0]), Math.round(start[1])) ? lift.low : def.motion;
     const e = new Unit({
       id: ++this._idSeq, side: 'enemy', kind: 'enemy', def, defId: def.key ?? enemyKey, name: def.name,
-      x: start[1], y: start[0], motion: def.motion,
+      x: start[1], y: start[0], motion,
       base: {
         maxHp: def.maxHp * (m.hpMul ?? 1), atk: def.atk * (m.atkMul ?? 1), def: def.def * (m.defMul ?? 1), res: def.res * (m.resMul ?? 1),
         aspd: def.aspd + fin(m0.aspdAdd, 0), bat: def.bat, blockCnt: 0, moveSpeed: def.moveSpeed * (m.speedMul ?? 1), spRecovery: 0,

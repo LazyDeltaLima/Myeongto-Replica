@@ -3676,6 +3676,43 @@ function enemySpineLikeOf(row, key) {
 }
 
 /**
+ * An enemy whose passive buff's start lifts it onto a high-ground root tile (tools/assets/local-enemy-bindings.json: a buff
+ * template's `height`, enemy_bindings.py height_nodes) → enemies.json `tileLift` { low?: motion }, or null. The client:
+ * 王权号令's pieces (enemy_10028_vtswd / 10029_vtshld / 10030_vtwand) carry enemy_vtmstr_equip_tr, whose ON_BUFF_START runs
+ * an IfElse on CheckHeightTypeOfRootTile HIGHLAND — then AdjustEnemyHeightToRootTile `_instant` (Enemy.AdjustEnemyHeightByInitial:
+ * its body at its prefab height + its root tile's height from its first tick: render/units.js), else ChangeMotionMode to `low`
+ * (WALK; the buff's blackboard has no `motion`: battle/spawns.js spawnEnemy). Stops on any other height node, event, branch or
+ * buff (read the client's node first) — docs/rules/render.md 「적 몸의 높이」.
+ */
+function enemyTileLiftOf(ctx, prefab, key) {
+  const binds = ctx.enemyBindings;
+  const rec = binds && (binds[key] ?? binds[prefab]);
+  if (!rec || rec.missing) return null;
+  let out = null;
+  const where = `enemy ${key}: a height node in tools/assets/local-enemy-bindings.json (enemy_bindings.py height_nodes)`;
+  for (const ab of rec.abilities || []) {
+    for (const [field, list] of Object.entries(ab)) {
+      if (!Array.isArray(list)) continue;
+      for (const b of list) {
+        const hs = b?.template?.height;
+        if (!Array.isArray(hs) || !hs.length) continue;
+        const known = field === 'buffs' && b.by === 'passive' && hs.length === 1;
+        const h = hs[0];
+        const other = Object.keys(h).filter((k) => !['ev', 'node', 'instant', 'if', 'else'].includes(k));
+        const els = Array.isArray(h.else) ? h.else : null;
+        const low = els && els.length === 1 && els[0].node === 'ChangeMotionMode' && !els[0].reset && ['WALK', 'FLY'].includes(els[0].motion) ? els[0].motion : null;
+        if (!known || other.length || h.ev !== '0' || h.node !== 'AdjustEnemyHeightToRootTile' || h.instant !== 1 || h.if !== 'HIGHLAND'
+          || !els || (els.length && !low) || out) {
+          throw new Error(`${where} this build does not know: ${b.key} (${b.by}) ${JSON.stringify(hs)} — read the node in the client, then teach enemyTileLiftOf (docs/rules/render.md 「적 몸의 높이」)`);
+        }
+        out = low ? { low } : {};
+      }
+    }
+  }
+  return out;
+}
+
+/**
  * An enemy row's HP-bar flags (attack_timing.py enemy_bars: its prefab root's `Enemy._alwaysShowHp` / `_alwaysHideHp`) →
  * enemies.json `showHp: true` (the bar shows at full HP too: 圣堂剑士 and the three 寻路者 of 规程 — 2026-12-16) / `hideHp: true`
  * (never; no enemy of this mode). The client's `Enemy.get_hudPluginMask` puts the HP slider in the HUD unless `_alwaysHideHp`,
@@ -4761,6 +4798,9 @@ function buildEnemies(ctx) {
       // that height drawn along the model's plane while it flies (its prefab root's `_useSpineLikeHeightUpdate`,
       // enemySpineLikeOf; display only: render/units.js _spineLift)
       ...(enemySpineLikeOf(timingRow, key) ? { spineLike: true } : {}),
+      // lifted onto a high-ground root tile at its start, else its motion `low` (its passive buff's height node, enemyTileLiftOf:
+      // render/units.js, battle/spawns.js)
+      ...(enemyTileLiftOf(ctx, mv(data.prefabKey) || key, key) ? { tileLift: enemyTileLiftOf(ctx, mv(data.prefabKey) || key, key) } : {}),
       // its HP bar at full HP too / never (its prefab root's `_alwaysShowHp` / `_alwaysHideHp`, enemyBarsOf; display only: render/units.js)
       ...enemyBarsOf(timingRow, key),
       // its HUD's point on its body when its prefab root sets `_uiMountPoint` (enemyUiPoint; display only: render/units.js)

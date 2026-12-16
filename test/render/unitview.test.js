@@ -511,6 +511,24 @@ describe('an enemy body stands at its prefab height (Enemy.HeightController)', (
     assert.ok(Math.abs(w.hover + 0.3) < 1e-9, `${w.hover}`);
   });
 
+  test('王权号令\'s piece lands on a high-ground tile standing on its top from the first frame; one the sim made walk stays on the road', async () => {
+    // docs/rules/render.md 「적 몸의 높이」: enemy_vtmstr_equip_tr's ON_BUFF_START — AdjustEnemyHeightToRootTile `_instant` on HIGHLAND
+    for (const k of ['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand']) assert.deepEqual(ENEMIES[k].tileLift, { low: 'WALK' }, k);
+    const at = (h) => fakeViewCtx(fake.P, { assets: store(), cam, heightAt: () => h, lookupDef: (info) => ENEMIES[info.defId] ?? null });
+    const { UF } = await import('../../shared/constants.js');
+    const FLY = UF.FLYING;
+    const high = new UnitView(at(0.6), { id: 1, side: 'enemy', kind: 'enemy', defId: 'enemy_10028_vtswd', x: 5, y: 12, maxHp: 1, motion: 'FLY' }, {});
+    const low = new UnitView(at(0.6), { id: 2, side: 'enemy', kind: 'enemy', defId: 'enemy_10029_vtshld', x: 5, y: 12, maxHp: 1 }, {});
+    await tick(); await tick();
+    high.sync({ x: 5, y: 12, hp: 1, maxHp: 1, sp: 0, spMax: 0, flags: FLY, anim: 0 }, 0);
+    low.sync({ x: 5, y: 12, hp: 1, maxHp: 1, sp: 0, spMax: 0, flags: 0, anim: 0 }, 0);
+    assert.ok(Math.abs(high.hover - 0.6) < 1e-9, `at once on the tile's top, not at 3 tiles a second: ${high.hover}`);
+    high.update(1 / 60, cam(), 0); run(high, 1);
+    assert.ok(Math.abs(high.hover - 0.6) < 1e-9, `it stays there: ${high.hover}`);
+    run(low, 1);
+    assert.equal(low.hover, 0, 'walking (the sim\'s ChangeMotionMode on a low tile): no lift');
+  });
+
   test('a levitation raises it 0.65 and shakes the model from 0.2 s in; it comes down at the same speed, also when it dies', async () => {
     const { LEVITATE } = await import('../../public/js/render/units.js');
     const v = enemy('enemy_1005_yokai');

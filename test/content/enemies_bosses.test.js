@@ -5120,6 +5120,13 @@ for (const key of ['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwan
     h.run(3);
     assert.ok(q.alive && q.s.flags.invulnerable && q.s.flags.untargetable);
     assert.equal(q.stats.taken, 0);
+    // enemy_vtmstr_equip_tr's ON_BUFF_START on a tile that is no HIGHLAND: ChangeMotionMode WALK (data `tileLift.low`,
+    // battle/spawns.js — docs/rules/render.md 「적 몸의 높이」); the view learns it from the spawn record
+    assert.ok(h.b.grid.isLow(3, 6));
+    assert.equal(q.motion, 'WALK', 'a piece on a low tile walks');
+    assert.ok(!q.isFlying);
+    const born = h.eventsOf('spawn').find((f) => f[1].id === q.id);
+    assert.ok(born && born[1].motion !== 'FLY', 'its spawn record says it walks');
   });
 }
 
@@ -5341,6 +5348,9 @@ test('阿利斯泰尔 王权号令: a piece drops on a tile no operator can stan
   e.profile.noAttack = true;
   const on = () => h.b.enemies.find((q) => q.alive && /enemy_1002[89]|enemy_10030/.test(q.defId) && Math.round(q.y) === 3 && Math.round(q.x) === 1);
   assert.ok(h.runUntil(() => !!on(), 300), 'a piece fell on the forbidden tile');
+  // … a HIGHLAND tile: AdjustEnemyHeightToRootTile, its motion stays FLY (render/units.js lifts its body onto the tile)
+  assert.equal(g.tile(3, 1).height, 'HIGH');
+  assert.equal(on().motion, 'FLY', 'a piece on high ground keeps flying');
   h.run(1);
   assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'equip' && f[4].kind === 'pickup').length, 0, 'nobody picks it up');
 });
