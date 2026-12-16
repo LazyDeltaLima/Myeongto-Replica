@@ -41,6 +41,7 @@ export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]'
   'projectile_chr_svash2_s3_bird',   // (2026-12-14) 凛御银灰 S3's bird from another operator (op-svash2.js jointTurn)
   'projectile_chr_narant_s2',   // (2026-12-09) 娜仁图亚 S2's way back (op-narant.js)
   'projectile_chr_archet_s2',   // (2026-12-16) 空弦 S2's hits, one per hit (op-archet.js)
+  'projectile_chr_ines_guard_back',   // (2026-12-17) 伊内丝 S3's recalled sentry, one per enemy it strikes (op-ines.js RECALL)
   'skchr_morphs_1',   // (2026-12-03) 莫菲丝 S1's strike (op-morphs.js)
   'necras_s_2',   // (2026-12-09) 死芒 S2's tick on a linked enemy (op-necras.js)
   // 묶음 S6 (2026-10-24)

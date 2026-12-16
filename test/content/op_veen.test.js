@@ -329,15 +329,17 @@ test('her kit moments for the official effects: each store (fx mysticStore, its 
     u.skill.gainSp(999);
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     const near = h.spawn('enemy_fly', { pos: [10, 8.2] });
-    // the first leg is drawn as it leaves, attack@delay after the main hit, and hits as it reaches — after its flight
+    // (2026-12-17) the first leg is sent as the main hit reaches (the view holds veen_skill_03_trail_02 there `wait` s —
+    // SetDelayToStart), leaves attack@delay later and hits as it reaches — after its flight
     const legHits = () => h.hooksOf('damaged').filter((c) => c.source === u && (c.dmg?.tags || []).includes('veenBounce'));
     assert.ok(h.runUntil(() => fx(h, 'veenBounce').length >= 1, 6));
-    const left = h.b.time;
+    const sent = h.b.time, delay = skillOf(5, false, S3).bb['attack@delay'];
     const main = h.hooksOf('damaged').find((c) => c.source === u && c.dmg?.isAttack);
-    approx(left - main.t, skillOf(5, false, S3).bb['attack@delay'], 'it leaves attack@delay after the reach', 0.04);
-    assert.equal(legHits().length, 0, 'no bounce damage as it leaves');
+    approx(sent - main.t, 0, 'sent as it reaches', 0.04);
+    assert.equal(fx(h, 'veenBounce')[0].wait, delay, 'the wait it stays there: attack@delay');
+    assert.equal(legHits().length, 0, 'no bounce damage as it reaches');
     assert.ok(h.runUntil(() => legHits().length >= 1, 2));
-    assert.ok(legHits()[0].t - left > 0.1, 'its damage as it reaches the next enemy');
+    assert.ok(legHits()[0].t - sent > delay + 0.1, 'its damage as it reaches the next enemy, after the wait and its flight');
     assert.ok(h.runUntil(() => fx(h, 'veenBounce').length >= 2, 6));
     assert.equal(fx(h, 'veenVolley')[0].s3, 1, 'under S3');
     assert.deepEqual(fx(h, 'veenBounce').slice(0, 2).map((o) => [o.from, o.target]), [[e.id, near.id], [near.id, e.id]]);

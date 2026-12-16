@@ -78,6 +78,7 @@ const files = {
       'kalts2_skill_02_range_damage_01_delay'],
     swire2: ['swire2_skill_03_trail', 'swire2_skill_03_hit_02'],
     ines: ['ines_skill_03_label_trail_01', 'ines_skill_03_pullLabel_line_01', 'ines_skill_03_label_hit_01', 'ines_skill_03_getLabel_01', 'ines_skill_03_getLabel_range_01'],
+    veen: ['veen_skill_03_trail_02', 'veen_skill_03_hit_02'],
   } },
   '/assets/local/fx/modes.json': Object.fromEntries(['char_1021_kroos2', 'char_1052_kalts2'].filter((id) => MODES[id]).map((id) => [id, BIND(id)])),
   '/assets/local/fx/plays.json': PLAYS,   // 琳琅诗怀雅's coin by its projectile key
@@ -148,12 +149,26 @@ test('琳琅诗怀雅 S3: a coin at each paid enemy, 0.07 s apart, its hit as it
   assert.deepEqual(take('attackHit').sort(), ['attackHit:swire2_skill_03_hit_02@8', 'attackHit:swire2_skill_03_hit_02@9']);
 }));
 
-test('伊内丝 S3: the sentry flies back to her, hitting the enemies it passes, its reach effects on her', () => withLayer(async ({ layer, unit, take }) => {
+test('伊内丝 S3: the sentry flies back to her, its hit on each enemy as the sim strikes it, its reach effects on her', () => withLayer(async ({ layer, unit, take }) => {
   const views = new Map([[1, unit(1, 'ally', 'char_4087_ines')], [8, unit(8, 'enemy', 'enemy_x', 2)]]);
-  layer.onEvent(fxEvent('beam', { x: 4, y: 0, tx: 0, ty: 0, id: 1, hits: [8], speed: 10 }), views);
+  layer.onEvent(fxEvent('beam', { x: 4, y: 0, tx: 0, ty: 0, id: 1, speed: 10 }), views);
   assert.deepEqual(take('spawn'), ['spawn:ines_skill_03_label_trail_01']);
-  layer.update(0.25);   // 2 tiles at 10 tiles / s: the enemy halfway
-  assert.deepEqual(take('attackHit'), ['attackHit:ines_skill_03_label_hit_01@8']);
+  layer.update(0.25);   // 2 tiles at 10 tiles / s: the enemy halfway — no hit drawn but the sim's (2026-12-17)
+  assert.deepEqual(take().filter((p) => p.includes('label_hit')), [], 'nothing as the drawn head passes');
+  // the strike: its 'dmg' moment (op-ines.js RECALL) — projectile_chr_ines_guard_back's `_effectsWhenHit` on the enemy struck
+  layer.onEvent(['dmg', 8, 100, 'phys', 0, 1, 0, null, [['projectile_chr_ines_guard_back', 1]]], views);
+  assert.deepEqual(take('spawn'), ['spawn:ines_skill_03_label_hit_01']);
   layer.update(0.25);
   assert.deepEqual(take('spawn').sort(), ['spawn:ines_skill_03_getLabel_01', 'spawn:ines_skill_03_getLabel_range_01']);
+}));
+
+test('维伊 S3 (2026-12-17): a bounce sent as the bolt reaches an enemy holds its trail_02 there `wait` s, then flies it to the next', () => withLayer(async ({ layer, unit, take }) => {
+  const views = new Map([[1, unit(1, 'ally', 'char_4226_veen')], [8, unit(8, 'enemy', 'enemy_x', 2)], [9, unit(9, 'enemy', 'enemy_x', 4)]]);
+  layer.onEvent(fxEvent('veenBounce', { x: 2, y: 0, id: 1, target: 9, from: 8, speed: 5, wait: 0.4 }), views);
+  assert.deepEqual(take('spawn'), ['spawn:veen_skill_03_trail_02'], 'drawn at once, where it reached');
+  layer.update(0.3);
+  layer.update(0.3);   // 0.6 s: held 0.4 s, 1 of its 2 tiles at 5 tiles / s flown
+  assert.deepEqual(take('attackHit'), []);
+  layer.update(0.3);   // 0.9 s: past the 0.4 s hold + 0.4 s flight
+  assert.deepEqual(take('attackHit'), ['attackHit:veen_skill_03_hit_02@9']);
 }));

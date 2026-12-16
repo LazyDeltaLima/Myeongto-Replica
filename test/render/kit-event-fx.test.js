@@ -244,17 +244,20 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   assert.deepEqual(kitOfficialPlan('stacks', { id: 1, buff: 'mudrok:layers', n: 2 }, 'mudrok').play, [{ n: 'mudrok_buff_01_begin', on: 'op', life: 'once' }]);
   assert.equal(kitOfficialPlan('stacks', { id: 5, src: 1, buff: 'billro:mark', n: 5 }, 'billro'), null, "the mark's stacks are fxstatus.js STACK_FX's");
   // 伊内丝: a new sentry replaces the old one; her recall ('beam', 2026-10-21) ends it and flies it back to her —
-  // projectile_chr_ines_guard_back with its line, a hit on each enemy it passes, its reach effects on her as it lands
+  // projectile_chr_ines_guard_back with its line, its reach effects on her as it lands
   const s = kitOfficialPlan('sentry', { id: 1 }, 'ines');
   assert.deepEqual(s.stop, ['inesSentry']);
   assert.deepEqual(s.play.map((x) => [x.n, x.on, x.life]), [['ines_label_start_01', 'point', 'once'], ['ines_label_01', 'point', 'tag'], ['ines_range_01', 'point', 'tag']]);
-  const rc = kitOfficialPlan('beam', { id: 1, hits: [5], speed: 10 }, 'ines');   // (`speed`: projectile_chr_ines_guard_back's record, the kit's namedRec)
-  assert.equal(kitOfficialPlan('beam', { id: 1, hits: [5] }, 'ines'), null, 'no record speed: not drawn');
+  const rc = kitOfficialPlan('beam', { id: 1, speed: 10 }, 'ines');   // (`speed`: projectile_chr_ines_guard_back's record, the kit's namedRec)
+  assert.equal(kitOfficialPlan('beam', { id: 1 }, 'ines'), null, 'no record speed: not drawn');
   assert.deepEqual(rc.stop, ['inesSentry']);
   assert.equal(rc.pass, false);
   // (2026-10-24, 묶음 S4) the standing sentry's stop effect first
   assert.deepEqual(rc.play[0], { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' });
-  assert.deepEqual(rc.play[1], { n: 'ines_skill_03_label_trail_01', fly: 10, from: 'point', rope: 'ines_skill_03_pullLabel_line_01', pass: { n: 'ines_skill_03_label_hit_01', on: 'hits' } });
+  assert.deepEqual(rc.play[1], { n: 'ines_skill_03_label_trail_01', fly: 10, from: 'point', rope: 'ines_skill_03_pullLabel_line_01' });
+  // (2026-12-17) its `_effectsWhenHit` on each enemy struck: the strike's 'dmg' moment (op-ines.js RECALL), not the drawn head
+  assert.deepEqual(kitOfficialPlan('hit', { k: 'projectile_chr_ines_guard_back', src: 1, id: 5 }, 'ines').play, [{ n: 'ines_skill_03_label_hit_01', on: 'id', life: 'once' }]);
+  assert.equal(kitOfficialPlan('hit', { k: 'projectile_chr_ines_guard', src: 1, id: 5 }, 'ines'), null);
   assert.deepEqual(rc.play.slice(2).map((x) => [x.n, x.on, x.after]), [['ines_skill_03_getLabel_01', 'op', 'fly'], ['ines_skill_03_getLabel_range_01', 'op', 'fly']]);
   // 琳琅诗怀雅 S3's end: her S3_End mode's casts (2026-10-21), and a coin at each paid enemy, 0.07 s apart; her other coin
   // events have no rule
@@ -511,7 +514,7 @@ test('溯光星源 S3 and 伊内丝 S3 (2026-10-24, 묶음 S4): one line through
   assert.deepEqual(l.play, [{ n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' }]);
   assert.equal(kitOperator({ id: 3, ids: [7, 8] }, 'link'), 3);
   assert.equal(kitOfficialPlan('link', { id: 3, ids: [7, 8] }, 'halo2', { skill: 1 }), null, 'her S2 pull keeps its stand-in');
-  assert.deepEqual(kitOfficialPlan('beam', { id: 3, x: 1, y: 2, tx: 4, ty: 2, hits: [], speed: 10 }, 'ines').play[0], { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' });
+  assert.deepEqual(kitOfficialPlan('beam', { id: 3, x: 1, y: 2, tx: 4, ty: 2, speed: 10 }, 'ines').play[0], { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' });
   // a one-field line runs through its list in order; a `life: 'skill'` line ends with the operator's skill
   assert.match(GAME, /p\.line\.length === 1 \? \[o\[p\.line\[0\]\]\]\.flat\(\)\.map\(\(id, i, a\) => \[id, a\[i \+ 1\]\]\)\.slice\(0, -1\)/);
   assert.match(GAME, /if \(l\.skill && l\.owner === \(v\.id \?\? v\.info\.id\)\) l\.until = Math\.min\(l\.until, clockS\);/);
@@ -1140,6 +1143,9 @@ test('kitOfficialPlan (2026-11-03): 贝洛内\'s S3 moves and return; Mon3tr\'s 
   assert.equal(p('veenBounce', { id: 1, target: 9, from: 8 }, 'veen'), undefined, 'no record speed: not drawn');
   assert.deepEqual(p('veenBounce', { id: 1, target: 9, from: 8, speed: 10 }, 'veen'),
     [{ n: 'veen_skill_03_trail_02', fly: 10, to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'] }]);
+  // (2026-12-17) sent as the bolt reaches `from`: its trail_02 held there the event's `wait` (SetDelayToStart), then flown
+  assert.deepEqual(p('veenBounce', { id: 1, target: 9, from: 8, speed: 6, wait: 0.4 }, 'veen'),
+    [{ n: 'veen_skill_03_trail_02', fly: 6, to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'], stay: 0.4 }]);
 });
 
 test('fxgame.js (2026-11-03): 贝洛内\'s and Mon3tr\'s moves play on them, Mon3tr\'s marker where she left; 维伊\'s volley flies to its target', async () => {

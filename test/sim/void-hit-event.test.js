@@ -163,6 +163,7 @@ const VOID_MOMENTS = {
   'op-etlchi.js': [1, 'S2 etlchi_s_2 AOEDamage._DealDamageAndEffect: CreateEffect after ApplyModifier without its result'],
   'op-ghost2.js': [0, 'ghost2_s_3[attack]: AdvancedApplyDamage → CreateEffect'],
   'op-hbound.js': [0, 'hbound_s_1[dot] / hbound_s_2[buff]: CreateEffect after the damage node'],
+  'op-ines.js': [1, 'S3 projectile_chr_ines_guard_back: HitBehaviour.DealHitTarget → Projectile.DealHitTarget → OnHitTarget → `_effectsWhenHit` before the damage'],
   'op-ju.js': [0, 'ju_s_2[damage]: AdvancedApplyDamage → PlayAudio → AlwaysNext → CreateEffect (ends at the PlayAudio)'],
   'op-kaitou.js': [0, 'kaitou_s_*[ep_damage]: AdvancedApplyDamage ELEMENT → CreateEffect'],
   'op-makoto.js': [1, 'S3 makoto_s3_1_standin: ON_CALCULATE_DAMAGE; S2 makoto_s2_fear_damage / fear_aura_inst_kill after the damage'],

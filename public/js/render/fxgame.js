@@ -225,7 +225,9 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  * @typedef {{ inst: FxInstance | null, tgt: View | null | undefined, x0: number, y0: number, z0?: number, tx: number, ty: number,
  *   tz?: number, k: number, dur: number, arc?: number, key?: string | null, src?: View, back?: number, rate?: number,
  *   phase?: number, ride?: View, d0?: number, gx?: number, gy?: number, still?: boolean, sink?: number,
- *   flown?: boolean, lost?: boolean, lostHold?: number, hx?: number, hy?: number, side?: SideCurve | null, sideD?: number, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails)
+ *   flown?: boolean, lost?: boolean, lostHold?: number, hx?: number, hy?: number, side?: SideCurve | null, sideD?: number,
+ *   stay?: number, [key: string]: unknown }} ShotRec a flying trail (`trails`: trailShot, launchTrail, stepTrails; `stay`: s it
+ *   still stays where it leaves — planShots)
  * @typedef {{ t: number, run: () => void, esrc?: unknown, etgt?: unknown, rate?: number }} Delayed a delayed run on the
  *   battle clock (`castsDelayed`)
  * @typedef {{ src: View, names: string[], buff: boolean, t: number, done?: Set<unknown> }} Pend a hit waiting for its
@@ -3473,7 +3475,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       }
       // a slowed shot whose target fell: the sim's fizzled (the view would crawl on to the empty spot)
       if (/** @type {number} */ (rec.rate) < 1 && rec.tgt && (rec.tgt.alive === false || rec.tgt.remove)) { finishShot(rec.inst); trails.splice(i, 1); continue; }
-      rec.k += g * (rec.rate ?? 1) / rec.dur;
+      // (2026-12-17) one that stays where it leaves (planShots `stay`: a projectile's SetDelayToStart) flies once that is over
+      let gs = g;
+      if (rec.stay) {
+        rec.stay -= g;
+        if (rec.stay > 0) { placeTrail(rec); continue; }
+        gs = -rec.stay; rec.stay = 0;
+      }
+      rec.k += gs * (rec.rate ?? 1) / rec.dur;
       placeTrail(rec);
       if (rec.k >= 1 && rec.back) { // local patch: turns back at the hit point
         // (2026-12-09) one that flew on (boomerangOn) comes back from where it is: its way back timed from there
@@ -4519,8 +4528,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * records (stepTrails flies them, followed targets): from the operator's muzzle to each unit of the event's field `p.to`
    * (`gap` s apart — 琳琅诗怀雅 S3's coins, RandomGold `_triggerDelta`), or (`from: 'point'`) from the event's point back to
    * the operator (伊内丝 S3's recalled 影哨). On landing `hit` plays on its unit; `rope` runs from the operator to the head
-   * (ropeLine — the guard_back projectile's line, `_useEndPointAsStartPos`); `pass` { n, on } plays on each unit of the
-   * event's field `on` as the head passes it (its projection on the flight). (2026-11-01) `from` naming another field: from
+   * (ropeLine — the guard_back projectile's line, `_useEndPointAsStartPos`). (2026-12-17) `stay` (s): each stays where it leaves
+   * that long, then flies (a projectile's SetDelayToStart — 维伊 S3's bounces, sent as the bolt reaches the enemy it leaves); its
+   * landing comes that much later. (Until 2026-12-17 a `pass` { n, on } played on each unit of the event's field `on` as the
+   * head passed it — 伊内丝 S3's recall, whose hits are now the sim's 'dmg' moments.) (2026-11-01) `from` naming another field: from
    * that unit's HIT point instead of the operator's muzzle (冻河 S3's effect moving on from the ally it leaves); with
    * `fromDead` that unit may have just fallen (逻各斯 S1's follow-up from the enemy it executed — the event's point when its
    * view is gone). (2026-11-03) `arc`: a PARACURVE projectile's `_raiseHeight` (tiles), (2026-12-16) `noRaise` its
@@ -4544,6 +4555,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const fromPt = !!(p.from && !back && !fromU && p.fromDead);
     if (p.from && !back && !fromPt && (!fromU || (!p.fromDead && (fromU.alive === false || fromU.remove)))) return 0;
     const arc = Number(p.arc) > 0 ? Number(p.arc) : 0, noRaise = p.noRaise != null ? Number(p.noRaise) : NaN;
+    const stay = Number(p.stay) > 0 ? Number(p.stay) : 0;
     const tos = /** @type {View[]} */ (back ? [op] : [o[p.to]].flat().map((id) => views.get(id)).filter((u) => u && u.alive !== false && !u.remove));
     let longest = 0;
     tos.forEach((u, k) => {
@@ -4555,22 +4567,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         // (2026-12-14) one shot: the sim's own flight when the event carries it (a kit's shotPath — muzzle → hit point); from another
         // unit too since 2026-12-15 (铁钳号·原型机's — the events of the other `from` shots carry none)
         const tx = mx(u), ty = u.y, dur = Math.max(0.04, !back && tos.length === 1 && Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(tx - ox, ty - oy) / speed);
-        const rec = { inst: null, tgt: u, x0: from.x, y0: from.y, z0: from.z, ...aimOf(u), k: 0, dur, arc, ...(arc && Number.isFinite(noRaise) ? { noRaise } : {}) };
+        const rec = { inst: null, tgt: u, x0: from.x, y0: from.y, z0: from.z, ...aimOf(u), k: 0, dur, arc, ...(arc && Number.isFinite(noRaise) ? { noRaise } : {}), ...(stay ? { stay } : {}) };
         trails.push(rec);
-        spawn(pb.bundle, name, { x: from.x, y: from.y, z: from.z }, { owner: null, buff: false, until: clockS + dur + 5 }, { drop: rec, hook: op })
+        spawn(pb.bundle, name, { x: from.x, y: from.y, z: from.z }, { owner: null, buff: false, until: clockS + stay + dur + 5 }, { drop: rec, hook: op })
           .then((l) => { if (!l) { const i = trails.indexOf(rec); if (i >= 0) trails.splice(i, 1); } });
         if (rope) ropeLine(pb.bundle, rope, op, rec, 0);
-        if (hits.length && !back) castsDelayed.push({ t: clockS + dur, run: () => { if (u.alive !== false && !u.remove) play(op, 'attackHit', 0, { at: u, names: hits, aim: op }); } });
-        const pn = p.pass ? pickName(pb, p.pass.n) : null;
-        if (pn) {
-          const L2 = (tx - from.x) ** 2 + (ty - from.y) ** 2;
-          for (const id of [o[p.pass.on]].flat()) {
-            const v = views.get(id);
-            if (!v) continue;
-            const f = L2 > 1e-9 ? Math.max(0, Math.min(1, ((v.x - from.x) * (tx - from.x) + (v.y - from.y) * (ty - from.y)) / L2)) : 0;
-            castsDelayed.push({ t: clockS + f * dur, run: () => { if (v.alive !== false && !v.remove) play(op, 'attackHit', 0, { at: v, names: [pn], aim: op }); } });
-          }
-        }
+        const land = (/** @type {number} */ t) => { if (hits.length && !back) castsDelayed.push({ t, run: () => { if (u.alive !== false && !u.remove) play(op, 'attackHit', 0, { at: u, names: hits, aim: op }); } }); };
+        // (one that stays: its flight timed as it leaves, to where its target is then — the sim's leaves then too)
+        const leave = clockS + stay;
+        if (stay) castsDelayed.push({ t: leave, run: () => { if (u.alive !== false && !u.remove) rec.dur = Math.max(0.04, Math.hypot(mx(u) - ox, u.y - oy) / speed); land(leave + rec.dur); } });
+        else land(clockS + dur);
         return dur;
       };
       const wait = (Number(p.gap) || 0) * k;
@@ -4578,7 +4584,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // leaves (another unit's flight from that unit, not from the operator: 혼령의 그림자's line)
       const ox = back || fromPt ? x : fromU ? fromU.x : op.x, oy = back || fromPt ? y : fromU ? fromU.y : op.y;
       const dur = !back && tos.length === 1 && Number(o.flight) > 0 ? Number(o.flight) : Math.hypot(mx(u) - ox, u.y - oy) / speed;
-      longest = Math.max(longest, wait + dur);
+      longest = Math.max(longest, wait + stay + dur);
       if (wait > 0) castsDelayed.push({ t: clockS + wait, run: go }); else go();
     });
     return longest;

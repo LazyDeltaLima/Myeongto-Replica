@@ -2363,6 +2363,20 @@
   날리던 꼬리를 키트가 기록의 `inTime`을 `reach`로 싣고 규칙이 재생 `flyIn`(초)으로 그만큼 날린다(`fxgame.js`의 `fly` 재생 갈래;
   손 상수 `THORN2_EXTRA_SPEED`·키트 `EXTRA_REACH` 지움 — 닿는 때 0.5초는 같음). 재발 방지: `test/sim/op-shot.test.js`(기록의
   `inTime`·`named`), `test/render/kit-event-fx.test.js`(`flyIn`, `reach` 없으면 꼬리 없음), `test/content/modules_2801.test.js`.
+- 비이·이네스 S3 투사체의 그림 때(2026-12-17, 공식 클라에서 확인 — `BounceHitBehaviour.DoSelectTargetToHit`·`BouncedAdvancedMovement.ChangeTraceTarget`
+  → `SetDelayToStart`, `HitBehaviour.OnTriggerEnter2D` → `DealHitTarget` → `OnHitTarget`; 피해 때는 `diy.md` 「선발 추가 벨로네·비이·지마 더 레이징
+  타이드·Mon3tr」). **공식과 달랐던 것 고침**: ① 비이(`char_4226_veen`, 오퍼레이터) S3 튕김은 탄이 적에 닿은 뒤 `_overwritedMainEffectAfterFirstHit`
+  `veen_skill_03_trail_02`로 바뀐 투사체가 블랙보드 `delay`(`attack@delay` 0.4초) 동안 그 자리에 있다가 날아간다. 사건 `veenBounce`는 떠날 때
+  나가 그 0.4초 동안 아무것도 안 그렸다 → 키트(`op-veen.js bounces`)가 닿을 때 기다림 `wait`을 실어 보내고, 규칙(`kitofficial.js veenBounce`)의
+  재생 `stay`(초)로 `fxgame.js planShots`가 꼬리를 떠나는 적의 맞는 점에 그만큼 두었다가(`stepTrails`, `ShotRec.stay`) 날리며, 비행 시간은 떠날 때
+  대상의 자리로 다시 잰다(시뮬도 그때 떠남) — 닿음 이펙트도 그때부터. ② 이네스(`char_4087_ines`, 오퍼레이터) S3 회수 `projectile_chr_ines_guard_back`의 `_effectsWhenHit`
+  `ines_skill_03_label_hit_01`은 원이 적에 들어가 칠 때 나온다(피해보다 먼저라 회피된 것도). 그림은 부를 때 미리 돈 목록(`hits`)의 적이 비행선에
+  투영된 때(최대 0.14초 늦게, 그 사이 움직인 적은 다를 수 있음) `pass`로 틀었다 → 키트가 칠 때마다 'dmg' 순간 `projectile_chr_ines_guard_back`
+  (`momentOnVoid`)을 싣고 `kitofficial.js hit.ines`가 그 적에 튼다; `hits`와 `planShots`의 `pass` 갈래는 지움(쓰는 것이 이것뿐). 이펙트 golden
+  `roster-040`·`roster-041`의 그 줄이 그녀의 `attackHit`에서 주인 없는 `spawn`으로 바뀜(그 적에 한 번). 재발 방지:
+  `test/render/talent-side-fx.test.js`(비이 꼬리는 사건 때 나오고 닿음은 기다림 + 비행 뒤, 이네스 맞힘은 머리가 지날 때가 아니라 'dmg' 순간에 —
+  비이 것은 `stay`를 빼서 실패를 봄), `test/render/kit-event-fx.test.js`(규칙), `test/content/op_veen.test.js`(사건은 닿을 때·`wait` = `attack@delay`),
+  `test/sim/talent-shot-events.test.js`(목록 없음, 칠 때 순간), `test/sim/void-hit-event.test.js`(취소된 타격 표에 `op-ines.js`). [화면 미확인]
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)
 

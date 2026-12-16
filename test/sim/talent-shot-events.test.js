@@ -59,7 +59,7 @@ test('寒芒克洛丝 in her skill: no talent swing — the roll stays at the hi
   assert.ok(hits.every((c) => c.dmg.signal == null));
 });
 
-test('伊内丝 S3: the recalled sentry strikes the enemies on its way as its circle reaches them, and names them for the view', REAL, () => {
+test('伊内丝 S3: the recalled sentry strikes the enemies on its way as its circle reaches them, each strike naming its projectile for the view', REAL, () => {
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy() } }, timeLimit: 20, autoFinish: false, seed: 1, captureNoisy: true,
     units: [{ uid: 1, chessId: 'chess_char_4_04_a', row: 10, col: 2, dir: 'RIGHT', skillIndex: 2 }],
@@ -84,8 +84,12 @@ test('伊内丝 S3: the recalled sentry strikes the enemies on its way as its ci
   assert.equal(recall().length, 0, 'nothing struck as it is recalled');
   h.run(1);
   const struck = recall();
-  assert.deepEqual(struck.map((c) => c.target.id), beam[4].hits, 'the enemy on its way, not the one off it — the one the view was told');
   assert.equal(struck.length, 1);
+  assert.ok(Math.abs(struck[0].target.y - u.y) < 0.5, 'the enemy on its way (her row), not the one off it');
+  // (2026-12-17) its `_effectsWhenHit` is drawn as it strikes: the strike's 'dmg' moment names the projectile (a dodged one's too —
+  // momentOnVoid), no list swept ahead at the recall (render/fx/kitofficial.js hit.ines)
+  assert.equal(beam[4].hits, undefined, 'no hit list swept ahead');
+  assert.ok(struck[0].dmg.moment === 'projectile_chr_ines_guard_back' && struck[0].dmg.momentOnVoid === true, 'the strike carries its projectile moment');
   const rec = u.def.raw.shot.named.projectile_chr_ines_guard_back;
   assert.ok(struck[0].t > t0 + 0.02 && struck[0].t < t0 + 4 / rec.speed, `struck on its way (${(struck[0].t - t0).toFixed(3)} s after the recall)`);
   // the speed the view flies it back at: projectile_chr_ines_guard_back's record (data shot.named — kitofficial.js beam, no hand value)

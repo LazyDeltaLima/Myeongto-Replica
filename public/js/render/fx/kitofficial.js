@@ -50,9 +50,9 @@ import { whenPlays } from './conds.js';
  * (a projectile's `_delayToStart`); a rule reads `left` (the event's unit faces left: the client's CheckFaceLOrR).
  * 2026-10-21: a flight with `to` (the event's field naming units) is a projectile at each unit from the operator's muzzle,
  * `gap` s apart, followed, playing `hit` [names] on it as it lands; one with `from: 'point'` flies from the event's point
- * back to the operator; either may carry `rope` (a line from the operator to the flying head) and `pass` { n, on } (`n` on
- * each unit of field `on` as the head passes it). A `harpoon` { first, second, offset, follow, moving?, reached? } play
- * (2026-12-14) is a net's line from the operator to its `moving` effect, made with `reached` on the event's point; the moving
+ * back to the operator; either may carry `rope` (a line from the operator to the flying head). 2026-12-17: `stay` (s): the
+ * projectile stays where it leaves that long before it flies (a projectile's SetDelayToStart: 维伊 S3's bounces).
+ * A `harpoon` { first, second, offset, follow, moving?, reached? } play (2026-12-14) is a net's line from the operator to its `moving` effect, made with `reached` on the event's point; the moving
  * effect follows the follow target of field `follow` after `first` s, and all end with the sim's 'netStop' (fxgame.js planHarpoon).
  * With `fly` (tiles / s; the event's `flight` when it has one) it has no line: `n` is the net's own effect flown from the
  * operator to the point, where `reached` and `moving` are made as it lands — `init`: the moving one in the flown one's turn,
@@ -380,6 +380,11 @@ export const KIT_OFFICIAL = {
     // the enemy it reached now and the rest `_perDamageInterval` apart, each through Projectile.DealHitTarget → OnHitTarget, whose
     // behaviours make the hit effects (no `_onlyPlayHitEffectOnce`); the kit's moment on each hit (ops/op-archet.js)
     archet: cite('projectile_chr_archet_s2', (o) => (o.k === 'projectile_chr_archet_s2' ? { play: [{ tpl: 'projectile_chr_archet_s2', role: 'hit', on: 'id' }] } : null)),
+    // (2026-12-17) 伊内丝 S3 独影归途: the recalled sentry projectile_chr_ines_guard_back's EffectBehaviour `_effectsWhenHit`
+    // ines_skill_03_label_hit_01 on each enemy its circle enters (HitBehaviour.OnTriggerEnter2D → DealHitTarget → OnHitTarget,
+    // before the damage: a dodged strike too) — the kit's moment on each strike (ops/op-ines.js RECALL). Before, the view played it
+    // as the drawn head passed each enemy of a list the kit swept ahead at the recall
+    ines: cite('projectile_chr_ines_guard_back', (o) => (o.k === 'projectile_chr_ines_guard_back' ? { play: [once('ines_skill_03_label_hit_01', 'id')] } : null)),
     // (2026-12-02) 지에윈 S2: the disc projectile_chr_bdhkgt_s2 (MultiHitBehaviour) — its `_effectsWhenHit` bdhkgt_skill_02_hit_01 on
     // each enemy it hits, every 1 s a while it stays (the kit's moment, ops/op-bdhkgt.js)
     bdhkgt: cite('projectile_chr_bdhkgt_s2', (o) => (o.k === 'projectile_chr_bdhkgt_s2' ? { play: [once('bdhkgt_skill_02_hit_01', 'id')] } : null)),
@@ -469,14 +474,15 @@ export const KIT_OFFICIAL = {
   },
   // 伊内丝 S3 独影归途 (2026-10-21): the sentry recalled — projectile_chr_ines_guard_back (at the event's `speed`, its record's:
   // kits/shared/tier1.js namedRec) from where it stood back
-  // to her: `_mainEffect` label_trail_01, its line pullLabel_line_01 from her to it (`_useEndPointAsStartPos`), label_hit_01
-  // on each enemy it strikes on its way (`_effectsWhenHit`, the kit's `hits`), getLabel_01 + getLabel_range_01 where it
-  // reaches her (`_effectsWhenReached`, `_useTraceTargetWhenReach`). 2026-10-24 (묶음 S4): the standing sentry stops there —
+  // to her: `_mainEffect` label_trail_01, its line pullLabel_line_01 from her to it (`_useEndPointAsStartPos`),
+  // getLabel_01 + getLabel_range_01 where it reaches her (`_effectsWhenReached`, `_useTraceTargetWhenReach`); its
+  // `_effectsWhenHit` label_hit_01 on each enemy it strikes is the 'dmg' moment's (`hit.ines` above, since 2026-12-17: as the
+  // sim strikes, not as the drawn head passes). 2026-10-24 (묶음 S4): the standing sentry stops there —
   // projectile_chr_ines_guard's `_effectsWhenStop` pullLabel_01 where it stood
   beam: {
     ines: cite(['projectile_chr_ines_guard_back', 'projectile_chr_ines_guard'], (o) => (Number(o.speed) > 0 ? { stop: ['inesSentry'], play: [
       { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' },
-      { n: 'ines_skill_03_label_trail_01', fly: Number(o.speed), from: 'point', rope: 'ines_skill_03_pullLabel_line_01', pass: { n: 'ines_skill_03_label_hit_01', on: 'hits' } },
+      { n: 'ines_skill_03_label_trail_01', fly: Number(o.speed), from: 'point', rope: 'ines_skill_03_pullLabel_line_01' },
       { n: 'ines_skill_03_getLabel_01', on: 'op', life: 'once', after: 'fly' },
       { n: 'ines_skill_03_getLabel_range_01', on: 'op', life: 'once', after: 'fly' },
     ] } : null)),
@@ -1064,10 +1070,14 @@ export const KIT_OFFICIAL = {
   },
   // (2026-11-03) 维伊 S3 用赤铁铭记: each bounce of projectile_chr_veen_s3 — after its first hit its
   // `_overwritedMainEffectAfterFirstHit` veen_skill_03_trail_02 flies on from the enemy it leaves (`from`) to the next
-  // (`target`), `_repalceEffectsWhenHit` veen_skill_03_hit_02 as it lands (the sim sends the leg as it leaves — its attack@delay
-  // after the reach — and deals the bounce as it lands), at the event's `speed` (its record's `_speedAfterFirstReach`, kits op-veen.js)
+  // (`target`), `_repalceEffectsWhenHit` veen_skill_03_hit_02 as it lands (the sim deals the bounce as it lands), at the event's
+  // `speed` (its record's `_speedAfterFirstReach`, kits op-veen.js). 2026-12-17 (official client: BounceHitBehaviour.DoSelectTargetToHit
+  // → BouncedAdvancedMovement.ChangeTraceTarget → SetDelayToStart): the sim sends the leg as the bolt reaches `from`, and the
+  // projectile — its trail_02 — stays there the event's `wait` (the projectile blackboard's `delay`, attack@delay) before it
+  // flies (`stay`); before, the event came as it left and nothing was drawn for that wait
   veenBounce: { veen: cite('projectile_chr_veen_s3', (o) => (Number(o.speed) > 0
-    ? { play: [{ n: 'veen_skill_03_trail_02', fly: Number(o.speed), to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'] }] } : null)) },
+    ? { play: [{ n: 'veen_skill_03_trail_02', fly: Number(o.speed), to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'],
+      ...(Number(o.wait) > 0 ? { stay: Number(o.wait) } : null) }] } : null)) },
   // (2026-11-03) 赫拉格 SBL-Y 热的雪: the revive (helage_trait_e → helage_trait_e[heal], ON_BUFF_FINISH: HealViaMaxHpRatio and
   // CreateEffect uniequip_002_musha_02 on him) — a prefab of the shared module effects (bundle `uniequip`)
   undying: {

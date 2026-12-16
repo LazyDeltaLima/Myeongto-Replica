@@ -162,9 +162,10 @@ export default {
         const to = next;
         // from the hit point it reached (the enemy's, as the bolt at it aimed; its spot once that one fell) to the next one's
         const ends = { from: cur ? shotPath(unit, shot, cur).ends.to : [0, 0], to: shotPath(unit, shot, to).ends.to };
+        // sent as it reaches: `from` the enemy it reached (render/fx/kitofficial.js veenBounce holds veen_skill_03_trail_02 there
+        // `wait` s — SetDelayToStart — then flies it to `target` at `speed`)
+        battle.fx('veenBounce', { x: cx, y: cy, id: unit.id, target: to.id, ...(cur ? { from: cur.id } : null), speed, wait });
         battle.after(wait, () => {
-          // `from`: the enemy it leaves (render/fx/kitofficial.js veenBounce flies veen_skill_03_trail_02 from it at `speed`)
-          battle.fx('veenBounce', { x: cx, y: cy, id: unit.id, target: to.id, ...(cur ? { from: cur.id } : null), speed });
           battle.addProjectile({
             from: { x: cx, y: cy }, target: to, speed, ends, visual: 'none', source: unit, hitDead: true,
             onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x: hx, y: hy }) => {

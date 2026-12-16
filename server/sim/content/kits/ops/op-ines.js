@@ -80,21 +80,17 @@ export default withDefaults({
                 }
                 return out.sort((p, q) => p.d - q.d || p.e.id - q.e.id).map(({ e }) => e);
               };
-              // `hits`: the enemies it strikes on its way, in order, as the field stands now (the renderer flies projectile_chr_ines_guard_back
-              // at `speed` and plays its hit effect on each as it passes); the sim sweeps every step below
-              const seen = new Set();
-              for (let lead = 0; seen.size < max; lead += speed * TICK) {
-                for (const e of entering(Math.min(lead, L), seen)) if (seen.size < max) seen.add(e);
-                if (lead >= L) break;
-              }
-              battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, hits: [...seen].map((e) => e.id), speed });
+              // the renderer flies projectile_chr_ines_guard_back back at `speed`; its `_effectsWhenHit` on each enemy struck is that
+              // strike's 'dmg' moment (RECALL — render/fx/kitofficial.js hit.ines), a dodged one too (EffectBehaviour.OnHitTarget comes
+              // before the damage)
+              battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, speed });
               const t0 = battle.time, struck = new Set();
               const sweep = () => {
                 const lead = Math.min(L, (battle.time - t0) * speed);
                 for (const e of entering(lead, struck)) {
                   if (struck.size >= max) break;
                   struck.add(e);
-                  battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill', 'sentryRecall'] });
+                  battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill', 'sentryRecall'], moment: RECALL, momentOnVoid: true });
                 }
                 return lead >= L || struck.size >= max;
               };
