@@ -56,7 +56,7 @@
 //   a passive of the S3 pick (S3Passive): the effect leaves with her.
 // Statuses: 晕眩 (S1, S3), 虚弱 (T2).
 
-import { num, up, talentBb, skillRec, giveSp, alliesInGridOf, shotPath } from '../shared/tier1.js';
+import { num, up, talentBb, skillRec, giveSp, alliesInGridOf, shotPath, emitRec } from '../shared/tier1.js';
 /** @import { KitFns, Bb, DmgRec } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -77,6 +77,8 @@ export const SHIELD = 'tocka:shield', AUTO = 'tocka:auto', BONUS = 'tocka:bonus'
  * 2nd and 3rd time it arrives there (ON_BUFF_START) — display only: one buff whose `fxTag` is that count (≤ 3).
  */
 export const VISIT = 'tocka:visit';
+/** The projectile tocka_s3[trigger]'s EmitProjectile moves her S3 effect on with (data shot.emits, op_projectiles.py buff_emits). */
+const S3_MOVE = 'projectile_tocka_s3_effect';
 /** The client ability her normal attack is while she holds T2's mark (the attack group's T2Attack): the swing's signal. */
 const T2_SIGNAL = 'T2Attack';
 /** tocka_s2[trigger] / [auto_skill]: their trigger interval (s). */
@@ -252,8 +254,9 @@ function s3Pick(battle, src) {
 /** @param {Battle} battle @param {Unit} src @param {Unit} a @param {Bb} b3 @param {Bb | null} t2 @param {Unit | null} [from] */
 function s3Apply(battle, src, a, b3, t2, from = null) {
   // the move's projectile_tocka_s3_effect from the ally it leaves (tocka_s3[trigger] ON_BUFF_TRIGGER EmitProjectile, to the
-  // new holder's tile: display only — the buff is on at once, CreateBuffUseAbilitySelector)
-  if (from) battle.fx('tockaMove', { x: a.x, y: a.y, id: a.id, from: from.id, src: src.id });
+  // new holder's tile: display only — the buff is on at once, CreateBuffUseAbilitySelector), at the speed of its record
+  // (shot.emits — the view flies it at that, render/fx/kitofficial.js 'tockaMove')
+  if (from) battle.fx('tockaMove', { x: a.x, y: a.y, id: a.id, from: from.id, src: src.id, speed: emitRec(src, S3_MOVE).speed });
   putFx(battle, src, a, 3);
   const vk = keyOf(VISIT, src), seen = /** @type {BuffRec[]} */ (a.buffs).find((b) => b.key === vk);
   const n = Math.min(3, (seen?.fxTag ?? 0) + 1);

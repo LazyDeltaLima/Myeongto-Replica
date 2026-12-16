@@ -226,6 +226,11 @@ test('S3: when the holder starts its skill — it and she get ATK +70 % / +90 % 
     assert.ok(bi && bu, 'the bonus on both');
     assert.deepEqual([bi.mods.atkPct, bu.mods.atkPct, bi.timeLeft], [b3.bonus_init_atk, b3.bonus_init_atk, b3.bonus_duration]);
     assert.ok(!fxOf(ins, 'tocka:s3', u) && fxOf(hd, 'tocka:s3', u), 'moved to 红豆');
+    // the move's projectile_tocka_s3_effect flies at its record's speed (data shot.emits['tocka_s3[trigger]'], the view's 'tockaMove')
+    const rec = BACKUPS.units[ID].shot?.emits?.['tocka_s3[trigger]'];
+    assert.equal(rec?.key, 'projectile_tocka_s3_effect', 'the move\'s projectile in her shot record (op_projectiles.py buff_emits)');
+    assert.deepEqual(h.eventsOf('fx').filter((e) => e[1] === 'tockaMove' && e[4]?.src === u.id).map((e) => [e[4].from, e[4].id, e[4].speed]),
+      [[ins.id, hd.id, rec.speed]], 'the move event: from 隐现 to 红豆 at the record\'s speed (docs/rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」)');
     h.run(1.02);
     approx(bi.mods.atkPct, b3.bonus_init_atk - b3.bonus_atk_dec_per_sec, 'falling');
     // after her S3: the move still happens, without the SP

@@ -1771,6 +1771,10 @@
   - S3 효과의 이동(`'tockaMove'`): `tocka_s3[trigger]` ON_BUFF_TRIGGER의 EmitProjectile `projectile_tocka_s3_effect`(`_mainEffect`
     `tocka_skill_03_buff_trail_01`, AdvancedMovement 6칸/초)가 새 주인에게 — 출발은 떠나는 아군의 HIT 점 [추정·엔진: 강제 발동한 버프 노드의 SOURCE를
     그 버프의 주인으로 봄]. 버프는 바로 옮겨 가고(CreateBuffUseAbilitySelector) 투사체는 그림만(`kitofficial.js` `fly` + `from` 칸, `fxgame.js planShots`).
+    속도는 추출 기록에서(2026-12-16): `op_projectiles.py buff_emits`가 스킬 `skchr_tocka_3`의 `emits['tocka_s3[trigger]']`(`projectile_tocka_s3_effect`,
+    HIT, `start` TARGET, 속도 6)를 적고 `build-data.mjs opShot`이 `shot.emits`로 펴면 키트(`op-tocka.js s3Apply`)가 그 `speed`를 사건에 싣고
+    렌더가 그것으로 날린다(기록이 없으면 키트가 멈춤). 전: 렌더의 손 값 `fly: 6`(한 사실 두 곳). 재발 방지: `test/content/op_tocka.test.js` 「S3: when
+    the holder starts its skill」(사건의 `speed` = 기록 — 키트에서 `speed`를 빼 실패를 봄).
   - 재능 1 치유: 치유 사건의 순간 `tocka_t1[heal_core]`(ON_BUFF_START `tocka_heal_01_hit_01`, `kitofficial.js 'hit'`).
   - 재능 2 공격: 공격 묶음(AbilityFirstSucceedGroup)의 첫 자식 `T2Attack`은 자기 검증기(`SelfConditionalValidator`, 그녀의 `tocka_t2[aoe_mark]`)가
     맞을 때만 나간다 → `char_modes.py mode_parts`가 이런 자식을 `talentAtk[mode]['T2Attack']`(꼬리 `tocka_attack_02_trail_01`, 타격
@@ -2297,6 +2301,8 @@
   튕김으로 보고 `BOUNCE_SHOT`의 S2 꼬리 `archet_skill_02_trail_02`를 그렸고(761c7eefd 앞에는 그녀의 총구에서 S1 꼬리로) 맞힘은 S1 두 이름 모두.
   [화면 미확인] 재발 방지: `test/render/skill-shot-alt-fx.test.js` 「空弦 S2: its hit effect on each of its hits」·「空弦 S1 'volley' `from`」
   (렌더 두 파일을 되돌려 실패를 봄).
+- 버프가 쏘는 투사체의 그림 속도(2026-12-16): 토스카(`char_4244_tocka`, 오퍼레이터) S3 효과의 이동(`'tockaMove'`)은 `shot.emits`의 기록 속도를
+  사건으로 받아 날린다(손 값 삭제) → 위 토스카 문단 「S3 효과의 이동」.
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)
 

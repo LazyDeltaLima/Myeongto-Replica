@@ -166,6 +166,7 @@ test('the rules name prefabs the client binds for that operator', () => {
       if (n === 'tokenMode') o.born = 1;
       if (n === 'volley') Object.assign(o, { skill: 'archet_1', from: 3, speed: 6 });   // (空弦 S1's scattered arrows)
       if (n === 'tockaFx') Object.assign(o, { s: 2, shot: 1 });
+      if (n === 'tockaMove') Object.assign(o, { speed: 6 });   // (冻河 S3's effect moving on: its record's speed)
       if (n === 'seaArea') Object.assign(o, { pts: [[4, 9], [7, 10], [4, 12]], delay: 0.5, duration: 19 });
       if (n === 'shield' && b === 'lmlee') o.kind = 'lmlee';
       if (n === 'buff' && b === 'jesca2') Object.assign(o, { kind: 'turn', shield: 2 });

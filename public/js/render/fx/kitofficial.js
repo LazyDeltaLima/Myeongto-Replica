@@ -1184,9 +1184,11 @@ export const KIT_OFFICIAL = {
     }),
   },
   // … and her S3 effect moving on (`from` the ally it leaves, `id` the next holder): tocka_s3[trigger]'s EmitProjectile
-  // projectile_tocka_s3_effect (`_mainEffect` tocka_skill_03_buff_trail_01, AdvancedMovement 6 tiles / s) to the new
-  // holder [추정·엔진: from the ally it leaves — the node's SOURCE in a forced ON_BUFF_TRIGGER read as the buff's owner]
-  tockaMove: { tocka: cite('projectile_tocka_s3_effect', () => ({ play: [{ n: 'tocka_skill_03_buff_trail_01', fly: 6, to: 'id', from: 'from' }] })) },
+  // projectile_tocka_s3_effect (`_mainEffect` tocka_skill_03_buff_trail_01) to the new holder, at the event's `speed` (the
+  // projectile's AdvancedMovement, from the kit's shot.emits record) [추정·엔진: from the ally it leaves — the node's SOURCE in a
+  // forced ON_BUFF_TRIGGER read as the buff's owner]
+  tockaMove: { tocka: cite('projectile_tocka_s3_effect', (o) => (Number(o.speed) > 0
+    ? { play: [{ n: 'tocka_skill_03_buff_trail_01', fly: Number(o.speed), to: 'id', from: 'from' }] } : null)) },
   // (2026-11-01) 塔露拉 T2's footprint (a tile her oxi_fire_field_lease holds, `dur` s from its latest lease — the sim sends a
   // re-lease again): the TimedTileLeaseAbility's `_effectKey` oxi_buff_01 on the tile, one per tile
   zone: {
