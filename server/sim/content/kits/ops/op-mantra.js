@@ -69,15 +69,12 @@ const ANY = Object.freeze({ canHitFly: true });
 /** 意识联协 / 无言为真 备注: "跳跃半径2.0", "速度3.2，弹射半径2.0". */
 const JUMP_RADIUS = 2.0;
 /** A jump's speed (tiles/s), checked against the official client: the bounce projectile's BouncedAdvancedMovement flies
- *  every leg after its first reach at `_speedAfterFirstReach` — 意识联协's projectile_chr_mantra_s2 3.2 (its first leg
- *  `_speed` 10 is the shot; the S2 shot record's `bounce`, read in the kit), 无言为真's projectile_chr_mantra_s3_2 4 (its
- *  first leg `_speed` 30 starts on the holder and aims at it: `_useTargetAsStartPoint`, so it lands in its first tick).
- *  PRTS 备注 "速度3.2" holds for 意识联协 only. S3's stays written here: the extraction reads no record of a projectile a
- *  buff template shoots with an EmitProjectile node (mantra_s_3[enemy_trigger]; tools/local-extract/op_projectiles.py
- *  buff_emits reads EmitProjectileUseAbilitySelector only). */
-const S3_JUMP_SPEED = 4;
-/** 无言为真's first leg (holder → holder): projectile_chr_mantra_s3_2's `_speed`. */
-const S3_FIRST_SPEED = 30;
+ *  every leg after its first reach at `_speedAfterFirstReach` (the shot records' `bounce`, read in the kit) — 意识联协's
+ *  projectile_chr_mantra_s2 3.2 (its first leg `_speed` 10 is the shot; data shot.skills[1]), 无言为真's
+ *  projectile_chr_mantra_s3_2 4 (its first leg `_speed` 30 starts on the holder and aims at it: `_useTargetAsStartPoint`, so
+ *  it lands in its first tick; data shot.emits — the EmitProjectile of mantra_s_3[enemy_trigger], the buff mantra_s_3[enemy]
+ *  hands its holder: tools/local-extract/op_projectiles.py buff_emits). PRTS 备注 "速度3.2" holds for 意识联协 only. */
+const S3_SHOT = 'projectile_chr_mantra_s3_2';
 /** 无言为真 "麻痹层数上限降为2" (text only). */
 const S3_CAP = 2;
 /** 溢出麻痹 → bounce, checked against the official client: each holder's mantra_s_3[enemy_trigger] buff (its parent
@@ -150,6 +147,10 @@ export default {
     const s3On = (unit) => !!(unit.skill && unit.skill.active && unit.skill.id === S3 && unit.mem.mantraS3);
     // 意识联协's jump speed: its shot record's `bounce` (data shot.skills[1], tools/local-extract/enemy_projectiles.py movement)
     const s2Jump = Number(def.shot?.skills?.[1]?.bounce);
+    // 无言为真's 溢出麻痹 projectile: `speed` its first leg (holder → holder), `bounce` its jumps (data shot.emits as data/chess.json
+    // has it — the normalised one keeps no `bounce`: tools/build-data.mjs opShot)
+    const s3Rec = /** @type {{ key?: string, speed?: number, bounce?: number }[]} */ (Object.values(def.raw?.shot?.emits ?? {})).find((r) => r?.key === S3_SHOT);
+    const s3First = Number(s3Rec?.speed), s3Jump = Number(s3Rec?.bounce);
 
     /** 意识联协: `left` jumps from `from`, each to the nearest not-yet-hit enemy, at s2Jump. @param {Battle} battle @param {Unit} unit @param {{ x: number, y: number, id?: unknown }} from @param {Set<Unit>} hit @param {number} left @param {number} attackId */
     function chain(battle, unit, from, hit, left, attackId) {
@@ -175,6 +176,7 @@ export default {
     function bounce(battle, unit, holder) {
       const amount = unit.s.atk * num(b3.atk_scale);
       if (!(amount > 0)) return;
+      if (!(s3First > 0 && s3Jump > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying ${S3_SHOT} with a \`bounce\` speed in its shot record's \`emits\` (tools/local-extract/op_projectiles.py buff_emits — docs/rules/sim.md 「투사체의 출발·도착 점」)`);
       const hit = new Set([holder]);
       /** @param {Unit} t */
       const elem = (t) => battle.dealDamage(unit, t, { amount, type: 'elemental', element: 'neural', canDodge: false, isSkill: true, tags: ['skill', 'mantraOverflow'] });
@@ -186,9 +188,9 @@ export default {
         if (!next) return;
         hit.add(next);
         left--;
-        battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s3jump', from: from.id, target: next.id, speed: S3_JUMP_SPEED });
+        battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s3jump', from: from.id, target: next.id, speed: s3Jump });
         battle.addProjectile({
-          from: { x: from.x, y: from.y }, target: next, speed: S3_JUMP_SPEED, visual: 'bolt', source: unit,
+          from: { x: from.x, y: from.y }, target: next, speed: s3Jump, visual: 'bolt', source: unit,
           onHit: (/** @type {ShotHit} */ { target }) => {
             if (target && target.alive) elem(target);
             // each object it hits sounds mantra_s_3_element (mantra_s_3[enemy_trigger] EmitProjectile ON_HIT_OBJECT actions:
@@ -203,7 +205,7 @@ export default {
       // AdvancedMovement.OnTick moves, then checks the reach (projectiles.js: a shot first flies in the next step); it hits
       // the holder there, then jumps
       battle.addProjectile({
-        from: { x: holder.x, y: holder.y }, target: holder, speed: S3_FIRST_SPEED, visual: 'none', source: unit, hitDead: true,
+        from: { x: holder.x, y: holder.y }, target: holder, speed: s3First, visual: 'none', source: unit, hitDead: true,
         onHit: (/** @type {ShotHit} */ { target }) => {
           if (target && hasHp(target)) { elem(target); left--; }
           battle.fx('mantraArc', { x: holder.x, y: holder.y, id: unit.id, target: holder.id, k: 'mantra:s3' }); // mantra_s_3[enemy_trigger]'s ON_HIT_OBJECT PlayProjectileAudio mantra_s_3_element

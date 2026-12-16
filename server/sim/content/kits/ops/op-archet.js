@@ -77,15 +77,29 @@ export default {
                   // official (projectile_chr_archet_s1's ScatteredProjectileHitBehaviour on its reach — docs/rules/sim.md 「투사체의
                   // 출발·도착 점」 키트가 직접 쏘는 투사체): its selector takes the `max_target` nearest around the arrow's own spot as it
                   // reached (the target's hit point; its spot when the target is gone), and it scatters to those that are not its
-                  // target, at most `max_target` − 1. Each scattered arrow (projectile_chr_archet_s1_2) flies from there to its hit
-                  // point at its own `_speed` and lands its atk_scale_2 hit there; here they land at the reach (its record is not extracted)
+                  // target, at most `max_target` − 1. Each scattered arrow (the S1 record's `scatter`: projectile_chr_archet_s1_2,
+                  // EmitScatteredProjectile → BattleController.CreateProjectileFromProjectile) flies from that spot to the enemy's
+                  // hit point at its own `_speed` and lands its atk_scale_2 hit there
                   if (!(more > 0)) return;
-                  const at = target ? shotPath(unit, unit.def?.shot?.skills?.[0], target).ends.to : [0, 0];
+                  const shot = unit.def?.shot?.skills?.[0];
+                  const at = target ? shotPath(unit, shot, target).ends.to : [0, 0];
                   const cx = (target ? target.x : x) + at[0], cy = (target ? target.y : y) + at[1];
                   if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
                   const others = enemiesAround(battle, unit, cx, cy, AROUND_R).slice(0, more + 1).filter((/** @type {Unit} */ e) => e !== target).slice(0, more);
-                  for (const e of others) physHit(battle, unit, e, sc2, 'archetScatter');
-                  if (others.length) fx(battle, 'volley', unit, { targets: others.map((/** @type {Unit} */ e) => e.id), skill: 'archet_1' });
+                  if (!others.length) return;
+                  // (the normalised shot keeps no `scatter`: the record as data/chess.json has it — tools/build-data.mjs opShot)
+                  const scatter = /** @type {{ speed?: number } | undefined} */ (unit.def?.raw?.shot?.skills?.[0]?.scatter);
+                  const speed = Number(scatter?.speed);
+                  if (!(speed > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: skchr_archet_1's shot has no \`scatter\` record (tools/local-extract/op_projectiles.py client_projectiles — docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+                  const from = { x: target ? target.x : x, y: target ? target.y : y };
+                  for (const e of others) {
+                    battle.addProjectile({
+                      from, target: e, speed, ends: { from: at, to: shotPath(unit, shot, e).ends.to }, visual: 'arrow', source: unit, hitDead: true,
+                      onHit: (/** @type {{ target: Unit | null }} */ { target: t }) => { if (t && t.alive) physHit(battle, unit, t, sc2, 'archetScatter'); },
+                    });
+                  }
+                  // 'volley' { targets, from, speed }: the scattered arrows leave the enemy the arrow reached (`from`) at `speed`
+                  fx(battle, 'volley', unit, { targets: others.map((/** @type {Unit} */ e) => e.id), ...(target ? { from: target.id, speed } : {}), skill: 'archet_1' });
                 },
               },
             };

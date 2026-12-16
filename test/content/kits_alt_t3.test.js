@@ -1206,6 +1206,10 @@ test('3_21 空弦 S1 箭矢·散逸: next attack ×atk_scale + up to 3 other ene
       enemies: [{ key: 'enemy_e1', pos: [10, 6] }, { key: 'enemy_e2', pos: [9, 6] }, { key: 'enemy_e3', pos: [11, 6] }, { key: 'enemy_e4', pos: [10, 7] }, { key: 'enemy_e5', pos: [9, 7] }] });
     const u = h.unit(id);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    // the scattered arrows (projectile_chr_archet_s1_2, the record's `scatter`) leave the reached enemy as the main arrow hits
+    // and fly to theirs at 6 tiles/s: none has hit at the reach (docs/rules/sim.md 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체)
+    assert.ok(h.runUntil(() => atkHits(h, u, true).length === 1, 5));
+    assert.equal(tagged(h, 'archetScatter', u).length, 0, 'the scattered arrows fly before they hit (the record\'s `scatter`)');
     h.run(1);
     const main = atkHits(h, u, true);
     assert.equal(main.length, 1);
@@ -1237,7 +1241,7 @@ test('3_21 空弦 S1 scatter: the max_target nearest around the reach by positio
     const m = h.enemy('enemy_m');
     keys.forEach((k, i) => { const e = h.enemy(k); e.x = m.x + spots[i][0]; e.y = m.y + spots[i][1]; });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
-    h.run(1);
+    h.run(2);   // (the scattered arrows fly 6 tiles/s from the reach)
     const main = atkHits(h, u, true);
     assert.equal(main.length, 1);
     assert.equal(main[0].target, m);

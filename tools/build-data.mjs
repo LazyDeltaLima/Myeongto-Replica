@@ -4085,7 +4085,8 @@ function tokenAttackAnim(ctx, tokenId) {
  * skill keeps the Default one; `{ move: 'OTHER', speed: 0 }` when its mode has no attack ability read; a skill without
  * a mode and without table duration takes its prefab's own shot — its next attack / bullets fire it; `throws[i]` the one a
  * timed skill i's prefab throws by an ability of its own, absent when no skill has one). A shot = `{ key, mount, move, speed, … }` (the
- * projectile prefab, the model point, its movement as data/enemies.json `proj`), or `{ move: 'NONE', speed: 0 }` without
+ * projectile prefab, the model point, its movement as data/enemies.json `proj`; `scatter` { key, move, speed } the projectile it
+ * scatters on its reach — 空弦 S1), or `{ move: 'NONE', speed: 0 }` without
  * a key when the attack has no projectile (its hit lands at the strike); `combat: 1` = the mode attacks the enemies it
  * blocks with a blocked ability that has none (拉普兰德's `Body/Combat`); `drone` = a 驭械术师's attached drones' projectiles; `melee` = the projectile its blocked ability fires
  * instead (号角 S2's `BlockedRangedAttack`); `face` = the firing ability's facing flag when not 1 (abilityFace: the mode attack's
@@ -4098,9 +4099,20 @@ function opShot(ctx, charId, charSkills) {
   const t = src?.ops?.[charId];
   if (!t || !Array.isArray(t.attack)) return null;
   const none = new Set(t.none || []);
+  // a projectile's record (its movement, as data/enemies.json `proj`); `scatter` { key, move, speed } the projectile its
+  // ScatteredProjectileHitBehaviour shoots from where it reached at each enemy its selector picks (op_projectiles.py
+  // client_projectiles: 空弦 S1's projectile_chr_archet_s1 → projectile_chr_archet_s1_2, kits op-archet.js)
+  const proj = (k) => {
+    const r = src.projectiles?.[k];
+    if (!r) return { move: 'NONE', speed: 0 };
+    if (r.scatter === undefined) return r;
+    const s = src.projectiles?.[r.scatter];
+    if (!s) throw new Error(`${charId}: ${k} scatters ${r.scatter}, which tools/assets/local-op-projectiles.json has no record of — run tools/local-extract/op_projectiles.py --id ${charId}`);
+    return { ...r, scatter: { key: r.scatter, move: s.move, speed: s.speed } };
+  };
   // a 驭械术师's attached drones, each with a projectile of its own (server/sim/ai.js droneShots)
   const drones = (list) => (Array.isArray(list) && list.length
-    ? { drone: list.map((a) => ({ key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }) })) } : {});
+    ? { drone: list.map((a) => ({ key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key) })) } : {});
   // the facing flag of mode m's attack ability (local-attack-timing.json, the same ability: abilityFace) — where the model turns
   // as it fires, so the side its muzzle is on (shared/shotFlight.js shotEnds)
   const timing = ctx.attackTiming?.ops?.[charId];
@@ -4114,10 +4126,10 @@ function opShot(ctx, charId, charSkills) {
     if (none.has(m)) return m > 0 ? { move: 'OTHER', speed: 0 } : null;
     const a = t.attack[m];
     const out = a && typeof a.key === 'string'
-      ? { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...modeFace(m) }
+      ? { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), ...modeFace(m) }
       : { move: 'NONE', speed: 0 };
     const near = t.melee?.[m];
-    return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...(src.projectiles?.[near.key] || { move: 'NONE', speed: 0 }) } } : {}), ...drones(t.drone?.[m]) };
+    return { ...out, ...(t.combat?.[m] ? { combat: 1 } : {}), ...(near ? { melee: { key: near.key, ...(near.mount ? { mount: near.mount } : {}), ...proj(near.key) } } : {}), ...drones(t.drone?.[m]) };
   };
   // a skill's own shot (`skills[prefabId]`: its prefab's ability fires it) for a skill with no mode and no table duration —
   // its next attack / its bullets (维什戴尔 S1, 号角 S1); a timed skill's projectile is an ability of its own (`throws`)
@@ -4126,7 +4138,7 @@ function opShot(ctx, charId, charSkills) {
     const a = src.skills?.[lv?.prefabId ?? sk?.skillId];
     const d = Number(lv?.duration);
     if (!a || typeof a.key !== 'string' || !(timed ? d > 0 : d <= 0)) return null;
-    const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...(src.projectiles?.[a.key] || { move: 'NONE', speed: 0 }), ...abilityFace(a),
+    const shot = { key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key), ...abilityFace(a),
       ...(a.combat ? { combat: 1 } : {}), ...drones(a.drone) };
     // `clip` / `at`: the clip and clip time it leaves at (throwClip; opMounts turns them into its `from`)
     return fliesFromPoint(shot) ? { ...shot, ...throwClip(ctx, charId, sk) } : shot;
@@ -4150,7 +4162,7 @@ function opShot(ctx, charId, charSkills) {
     for (const [bk, r] of Object.entries(e || {})) {
       const names = r.group ?? [r.mount];
       emits[bk] = { key: r.key, points: names.map((mount, i) => ({ mount, mp: r.mp[i] })), ...(r.loop ? { loop: r.loop } : {}), ...(r.start ? { start: r.start } : {}),
-        ...(src.projectiles?.[r.key] || { move: 'NONE', speed: 0 }) };
+        ...proj(r.key) };
     }
   }
   const emitted = Object.keys(emits).length ? { emits } : {};

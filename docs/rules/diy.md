@@ -814,7 +814,7 @@
   - 튕김 속도(2026-12-04, 공식 클라에서 확인해 고침): 튕김 탄의 `BouncedAdvancedMovement._speedAfterFirstReach` — S2 의식 연계 3.2칸/초(PRTS 비고와 같음),
     S3 침묵이 곧 진실의 넘친 마비 튕김 `projectile_chr_mantra_s3_2` **4칸/초**(전에는 PRTS 비고 「速度3.2」). 근거는 `fx.md` 「선발 만트라 키트 순간 이펙트」.
     golden: `diy-019`·`diy-020`, act3-roster `roster-023`. S2의 3.2는 2026-12-16부터 키트가 손 값 대신 투사체 기록 `shot.skills[1].bounce`를 읽는다(`sim.md`
-    「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체); S3의 4는 손 값(추출에 행 없음, 같은 곳).
+    「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체); S3의 4(첫 구간 30)도 2026-12-16부터 버프가 쏘는 탄의 기록 `shot.emits`의 `bounce`·`speed`(같은 곳).
   - 넘친 마비가 튕김이 되는 때(2026-12-06, 공식 클라에서 확인해 고침): 보유자마다 버프 `mantra_s_3[enemy_trigger]`가 0.1초마다 돈다(부모
     `mantra_s_3[enemy]`가 `mantra_s_3[enemy_trigger].interval`을 0.1로 채움 — 데이터 키 없음; `Buff.Reset`의 블랙보드 `interval`, 처음 한 주기 기다림,
     `PrecisePeriodicTimer`는 나머지를 넘김). 쉬는 중이면 넘친 마비가 있는 첫 틱에 하나를 보내고 한 차례를 시작한다; 차례 안에서는 틱마다 `time`에

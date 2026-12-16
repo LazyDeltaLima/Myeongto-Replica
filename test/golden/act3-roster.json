@@ -2507,19 +2507,19 @@
         }
       },
       "units": [
-        ["p1",1,"op","chess_char_3_10_b",0,"none",3285.4,1,626,1,9805,3359,0,18,1],
-        ["p1",2,"op","chess_char_3_12_b",0,"uniequip_003_blemsh",3482.6,1,443,9,235757,30668,74172,103,68],
-        ["p1",3,"op","chess_char_3_13_b",0,"uniequip_003_vulpis",0,0,439,1,38657,4390,155,12,12],
-        ["p1",4,"op","chess_char_3_07_b",0,"none",4024.79,1,577,0,0,4318,0,0,0],
-        ["p1",5,"op","chess_char_3_11_b",0,"uniequip_003_skadi",10857.43,1,509,7,170900,23264,7727,55,2],
-        ["p1",6,"op","chess_char_3_18_b",0,"none",5851.79,1,605,1,297321,5743,0,41,0],
-        ["p1",7,"op","chess_char_3_08_b",0,"none",1523.5,1,752,0,2912,1524,0,9,1],
-        ["p1",8,"op","chess_char_3_09_b",0,"none",1076.02,1,731,1,13872,2257,0,29,3],
-        ["p1",9,"op","chess_char_3_14_b",0,"uniequip_003_vigil",1427.03,1,471,3,126699,2474,0,84,6],
+        ["p1",1,"op","chess_char_3_10_b",0,"none",3285.4,1,728,1,9805,3359,0,18,1],
+        ["p1",2,"op","chess_char_3_12_b",0,"uniequip_003_blemsh",3482.6,1,482,9,236671,30668,74172,103,68],
+        ["p1",3,"op","chess_char_3_13_b",0,"uniequip_003_vulpis",0,0,478,1,38657,4390,155,12,12],
+        ["p1",4,"op","chess_char_3_07_b",0,"none",4024.79,1,658,0,0,4318,0,0,0],
+        ["p1",5,"op","chess_char_3_11_b",0,"uniequip_003_skadi",10857.43,1,563,7,170900,23264,7727,54,2],
+        ["p1",6,"op","chess_char_3_18_b",0,"none",5851.79,1,698,1,297321,5743,0,41,0],
+        ["p1",7,"op","chess_char_3_08_b",0,"none",1523.5,1,887,0,2912,1524,0,9,1],
+        ["p1",8,"op","chess_char_3_09_b",0,"none",1076.02,1,864,1,13872,2257,0,29,3],
+        ["p1",9,"op","chess_char_3_14_b",0,"uniequip_003_vigil",1427.03,1,513,3,126699,2474,0,84,6],
         ["p1",10,"op","chess_char_3_15_b",0,"none",1562.26,1,4,1,221840,2364,0,131,63],
-        ["p1",11,"op","chess_char_3_16_b",0,"uniequip_003_archet",1848,1,458,10,622106,7417,0,127,79],
-        ["p1",12,"op","chess_char_3_17_b",0,"none",327.25,1,659,3,43838,4434,0,13,2],
-        ["p1","~1","token","token_10028_vigil_wolf",null,null,1026,1,564,0,418,1461,0,16,null]
+        ["p1",11,"op","chess_char_3_16_b",0,"uniequip_003_archet",1848,1,497,10,621192,7417,0,127,79],
+        ["p1",12,"op","chess_char_3_17_b",0,"none",327.25,1,768,3,43838,4434,0,13,2],
+        ["p1","~1","token","token_10028_vigil_wolf",null,null,1026,1,636,0,418,1461,0,16,null]
       ],
       "enemies": {
         "enemy_10094_crstf": [1,1,0,0,13931],
@@ -2535,10 +2535,10 @@
         "enemy_9009_acfort": [1,1,0,11249,83588],
         "enemy_9011_acrefr": [9,6,3,23848,820004]
       },
-      "hooks": [1,79,4949,769,769,2069,2161,145,50,67,236,235,0,8192,42,36,51,14,1,53,6,8,15],
-      "events": {"atk":945,"bounty":3,"deploy":28,"die":53,"dmg":2159,"engage":12,"face":99,"fx":349,"heal":90,"layer":6,"leak":14,"skill":476,"spawn":64,"status":293,"swing":802,"tplfx":159,"voidHit":17},
+      "hooks": [1,79,4949,768,768,2068,2160,144,50,67,236,235,0,8192,42,36,51,14,1,53,6,8,15],
+      "events": {"atk":944,"bounty":3,"deploy":28,"die":53,"dmg":2158,"engage":12,"face":99,"fx":349,"heal":90,"layer":6,"leak":14,"skill":476,"spawn":64,"status":293,"swing":802,"tplfx":159,"voidHit":17},
       "fx": {"blink":3,"bounce":66,"burst":8,"dodge":15,"dp":18,"enemySkill":4,"explode":2,"garrison":6,"kitHit":1,"parry":2,"phase":1,"revive":5,"shield":2,"shieldBreak":2,"sp":141,"summon":6,"telegraph":1,"volley":59,"wolfShadowLost":1,"wolfSwitch":2,"zone":4},
-      "snaps": "05c0b706 c7b83da0 8e78a4c0 8fb7ec8c 8020c82b f2ef39c2 3e0eb616 1d378cc0 9e0a3ecf 4efb8ade 18adf32e c76a4adf d3c2ffb6 7ac368eb 9d322563 2c2e5a6e b1cb7e25"
+      "snaps": "05c0b706 c7b83da0 a1e26285 3e3812ac 5fec3ecb 2e1acee2 25b5beb6 a68ba5e0 e5771cef 5becf77e c3a5874e 2ebe12be cedf389b 5f7ff95a 3456d9a2 11255fc3 aafe2188"
     },
     "roster-036": {
       "about": "pass 1 band 4: chess_char_3_19_b chess_char_3_21_b chess_char_3_23_b chess_char_3_25_b chess_char_3_26_b chess_char_3_27_b chess_char_3_20_b chess_char_4_03_a chess_char_3_24_b chess_char_4_01_a chess_char_4_02_a chess_char_4_04_a token_10018_robrta_mach token_10018_robrta_mach token_10041_cathy_catsld token_10041_cathy_catsld",

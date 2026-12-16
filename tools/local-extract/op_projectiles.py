@@ -29,9 +29,12 @@ it plays none), `combat` 1 = the prefab strikes a blocked enemy with an ability 
 (号角 S1's `BlockedMeleeAttack`, clip Skill_1_A beside the shot's Skill_1_B).
 `emits` = { buffKey: { key, mount | group, loop, mp, start } } on an operator's entry (its charpack's buffs: talents, modes) and
 on a skill's (its prefab's buffs) — the buffs an ability holds and those it hands to its targets (BUFF_LISTS: 风絮 S2's
-taraxa_s2[splash] in her attack's `_activeBuffs`): the projectiles a buff template shoots with an EmitProjectileUseAbilitySelector node (buff_emits —
-the key in the buff's blackboard `projectile`; 逻各斯 T1 logos_t_1's projectile_chr_logos_t from a random one of SPECIAL_0–5,
-S1 logos_s_1[kill]'s projectile_chr_logos_s1_2 from the executed enemy's HIT point, `start` BUFF_OWNER). A module's own
+taraxa_s2[splash] in her attack's `_activeBuffs`) and the buffs their templates hand on (an AddBuff's `_buff`): the projectiles a
+buff template shoots with an EmitProjectileUseAbilitySelector or an EmitProjectile node (buff_emits — the key in the buff's blackboard
+`projectile`; 逻各斯 T1 logos_t_1's projectile_chr_logos_t from a random one of SPECIAL_0–5, S1 logos_s_1[kill]'s
+projectile_chr_logos_s1_2 from the executed enemy's HIT point, `start` BUFF_OWNER; 无言为真's mantra_s_3[enemy_trigger] from the
+holder's FOOT). A projectile record's `scatter` = the projectile its ScatteredProjectileHitBehaviour shoots on its reach (空弦 S1,
+client_projectiles), whose record is read with it. A module's own
 override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_e_002_t_1: the same key and points) is not read.
 The summons' skills in data/ are read as `skills` rows too (token_skills: 白铁's 铁钳号·原型机 sktok_ironmn_pile3), with the
 `mp` / `wait` + `pre` of their ability (skill_shots) — tools/build-data.mjs tokenSkillShots. A `skills` row's `face` = its
@@ -169,40 +172,94 @@ def ranged(ab, attack, group):
 BUFF_LISTS = ('_buffs', '_passiveBuffs') + TARGET_BUFF_KEYS
 
 
-def buff_emits(items, templates):
-    """{buffKey: {key, mount | group + loop, start?}} of the buffs among `items` ([MonoBehaviour]) whose template shoots with an
-    EmitProjectileUseAbilitySelector node (Nodes.EmitProjectileUseAbilitySelector.Execute: the projectile is the blackboard's
+def template_nodes(o):
+    """Every action node of a buff template's event lists, nested ones too (an IfElse's branches, a loop's body), but not the
+    actions an emitted projectile runs on its hit (an EmitProjectile's `_actions`) nor the template of a buff it hands on."""
+    if isinstance(o, list):
+        for v in o:
+            yield from template_nodes(v)
+    elif isinstance(o, dict):
+        if '$type' in o:
+            yield o
+        for k, v in o.items():
+            if k not in ('_actions', '_buff') and isinstance(v, (dict, list)):
+                yield from template_nodes(v)
+
+
+def handed(o):
+    """The buffs a buff template hands on (an AddBuff node's `_buff`, with its own templateKey and blackboard: 无言为真's
+    mantra_s_3[enemy] gives its holder mantra_s_3[enemy_trigger])."""
+    for n in template_nodes(o):
+        b = n.get('_buff')
+        if isinstance(b, dict) and isinstance(b.get('templateKey'), str) and b['templateKey']:
+            yield b
+
+
+def emit_rec(n, bb, buff):
+    """buff_emits' record of an emitting node `n` of buff `buff` (blackboard `bb`), or None for a node that is no such shot.
+    EmitProjectileUseAbilitySelector (Nodes.EmitProjectileUseAbilitySelector.Execute): the projectile is the blackboard's
     `projectile`, else the node's `_projectileKey`; `_CreateProjectileInternal`: it leaves the start entity's point — a point of
     `_mountPointGroup` by its `loopType` (MountPointGroup.GetNextMountPoint: RANDOM = a battle-random one per projectile) when
     `_useMountPointGroup`, else `_mountPoint` —; the start entity is the source unless `_hookStartPoint` names `_startPointTarget`,
-    written as `start`). An unknown mount name or a buff with two different such nodes stops the run."""
+    written as `start`. EmitProjectile (Nodes.EmitProjectile.Execute, official client): the projectile is the blackboard's
+    `projectile`, else `_projectileKey`; it leaves `_mountPoint` of the source (`_sourceType` BUFF_SOURCE: the buff's caster),
+    or with `_useTargetAsStartPoint` of its target (`_targetType`, written as `start`: 无言为真's mantra_s_3[enemy_trigger] from the
+    holder's FOOT); one that leaves a projectile, its root tile or a point of the blackboard is not read. An unknown mount name
+    stops the run."""
+    t = str(n.get('$type', ''))
+    if t.endswith('+EmitProjectileUseAbilitySelector'):
+        if n.get('_useProjectilePos'):
+            return None
+        group = n.get('_mountPointGroup') if n.get('_useMountPointGroup') else None
+        names = list((group or {}).get('mountPoints') or []) if group else [n.get('_mountPoint')]
+        start = {'start': n.get('_startPointTarget')} if n.get('_hookStartPoint') else {}
+    elif t.endswith('+EmitProjectile'):
+        if n.get('_useSourceProjectileAsStartPoint') or n.get('_startPosFromBB') or n.get('_emitOnRootTile'):
+            return None
+        if n.get('_useTargetAsStartPoint'):
+            start = {'start': n.get('_targetType')}
+        elif n.get('_sourceType') == 'BUFF_SOURCE':
+            start = {}
+        else:
+            return None
+        group, names = None, [n.get('_mountPoint')]
+    else:
+        return None
+    key = bb.get('projectile') or n.get('_projectileKey')
+    if not isinstance(key, str) or not key:
+        return None
+    bad = [m for m in names if m not in ep.MOUNTS]
+    if bad or not names:
+        raise SystemExit(f'{buff.get("buffKey")}: an {t.rsplit("+", 1)[-1]} with the mount(s) {bad or names!r} — read which point it leaves')
+    # `mp`: the points' Entity.MountPointType values (the view's shotFrom takes them)
+    return {'key': key, **({'group': names, 'loop': group.get('loopType')} if group else {'mount': names[0]}), 'mp': [ep.MOUNTS.index(m) for m in names], **start}
+
+
+def buff_emits(items, templates):
+    """{buffKey: {key, mount | group + loop, mp, start?}} of the buffs among `items` ([MonoBehaviour]) — and of the buffs their
+    templates hand on (handed()) — whose template shoots with an EmitProjectileUseAbilitySelector or an EmitProjectile node
+    (emit_rec; nested nodes too). A buff with two different such nodes stops the run."""
     out = {}
-    for d in items:
-        for b in (b for f in BUFF_LISTS for b in d.get(f) or []):
-            if not isinstance(b, dict):
-                continue
-            bb = {x.get('key'): x.get('valueStr') for x in b.get('blackboard') or [] if isinstance(x, dict)}
-            nodes = [n for ev in (templates.get(b.get('templateKey')) or {}).values() for n in ev
-                     if isinstance(n, dict) and str(n.get('$type', '')).endswith('+EmitProjectileUseAbilitySelector')]
-            recs = []
-            for n in nodes:
-                key = bb.get('projectile') or n.get('_projectileKey')
-                if not isinstance(key, str) or not key or n.get('_useProjectilePos'):
-                    continue
-                group = n.get('_mountPointGroup') if n.get('_useMountPointGroup') else None
-                names = list((group or {}).get('mountPoints') or []) if group else [n.get('_mountPoint')]
-                bad = [m for m in names if m not in ep.MOUNTS]
-                if bad or not names:
-                    raise SystemExit(f'{b.get("buffKey")}: an EmitProjectileUseAbilitySelector with the mount(s) {bad or names!r} — read which point it leaves')
-                # `mp`: the points' Entity.MountPointType values (the view's shotFrom takes them)
-                rec = {'key': key, **({'group': names, 'loop': group.get('loopType')} if group else {'mount': names[0]}), 'mp': [ep.MOUNTS.index(m) for m in names],
-                       **({'start': n.get('_startPointTarget')} if n.get('_hookStartPoint') else {})}
-                if rec not in recs:
-                    recs.append(rec)
-            if len(recs) > 1:
-                raise SystemExit(f'{b.get("buffKey")}: its template {b.get("templateKey")} shoots {recs} — read which one is which')
-            if recs:
-                out[b.get('buffKey') or b.get('templateKey')] = recs[0]
+    todo = [b for d in items for f in BUFF_LISTS for b in d.get(f) or [] if isinstance(b, dict)]
+    seen = set()
+    while todo:
+        b = todo.pop(0)
+        tk = b.get('templateKey')
+        if (b.get('buffKey'), tk) in seen:
+            continue
+        seen.add((b.get('buffKey'), tk))
+        bb = {x.get('key'): x.get('valueStr') for x in b.get('blackboard') or [] if isinstance(x, dict)}
+        tpl = templates.get(tk) or {}
+        recs = []
+        for n in template_nodes(list(tpl.values())):
+            rec = emit_rec(n, bb, b)
+            if rec and rec not in recs:
+                recs.append(rec)
+        if len(recs) > 1:
+            raise SystemExit(f'{b.get("buffKey")}: its template {tk} shoots {recs} — read which one is which')
+        if recs:
+            out[b.get('buffKey') or tk] = recs[0]
+        todo += list(handed(list(tpl.values())))
     return out
 
 
@@ -388,18 +445,50 @@ def skill_shots(C, wanted, templates=None, tokens=()):
     return out, read
 
 
+# a ScatteredProjectileHitBehaviour's serialized fields beside its `_projectileKey` (a HitBehaviour's selector and period: 空弦 S1's
+# projectile_chr_archet_s1) — the other root behaviours that name a projectile (BounceHitBehaviour's kin, the enemies'
+# `_defaultDirection` ones) have no `_selector`
+SCATTER_FIELDS = {'_selector', '_intervalBbKey', '_onlyCheckHitWhenReachTarget', '_projectileKey'}
+
+
 def client_projectiles(C, keys):
     """{key: record} of the projectile prefabs among `keys` that a client has. A root with a movement behaviour this
     reader does not know (`_rotateToTarget` is the ProjectileMovement base's field — 丰川祥子's notes
     `projectile_chr_oblvns_talent`, 安洁莉娜 S2's `projectile_aglina_s2`) is no NONE (an effect carrier at its target,
-    银灰's `projectile_svrash`): `move` OTHER, the flight not read (the sim keeps the kind's speed)."""
+    银灰's `projectile_svrash`): `move` OTHER, the flight not read (the sim keeps the kind's speed). A root with a
+    ScatteredProjectileHitBehaviour (SCATTER_FIELDS; ScatteredProjectileHitBehaviour.EmitScatteredProjectile →
+    BattleController.CreateProjectileFromProjectile, official client: on its reach it shoots that projectile from where it is at
+    each enemy its selector picks) gets `scatter` = that projectile's key, whose record is read too (空弦 S1's
+    projectile_chr_archet_s1 → projectile_chr_archet_s1_2). Two of them on one root stop the run."""
     allp = ep.projectiles(C)
-    out = {k: allp[k] for k in keys if k in allp}
+    rotate, scatter = set(), {}
     for f in ep.bundles(C, 'battle/prefabs/[[]uc[]]projectiles.ab').values():
         for gp, d, _ in load_tree(f)[0]:
-            if gp in out and out[gp]['move'] == 'NONE' and '_rotateToTarget' in d:
-                out[gp] = {**out[gp], 'move': 'OTHER'}
+            if '/' in gp:
+                continue
+            if '_rotateToTarget' in d:
+                rotate.add(gp)
+            if SCATTER_FIELDS <= set(d) and isinstance(d['_projectileKey'], str) and d['_projectileKey']:
+                scatter.setdefault(gp, set()).add(d['_projectileKey'])
+    want = {k for k in keys if k in allp}
+    for k in sorted(want & set(scatter)):
+        if len(scatter[k]) > 1:
+            raise SystemExit(f'{k}: several ScatteredProjectileHitBehaviours {sorted(scatter[k])} — read which one fires when')
+        want |= {s for s in scatter[k] if s in allp}
+    out = {}
+    for k in want:
+        r = allp[k]
+        if r['move'] == 'NONE' and k in rotate:
+            r = {**r, 'move': 'OTHER'}
+        if k in scatter:
+            r = dict(sorted({**r, 'scatter': next(iter(scatter[k]))}.items()))
+        out[k] = r
     return out
+
+
+def scatter_keys(keys, recs):
+    """The scattered projectiles (`scatter`, client_projectiles) of the records `recs` of `keys`: kept with them."""
+    return {recs[k]['scatter'] for k in keys if isinstance(recs.get(k), dict) and isinstance(recs[k].get('scatter'), str)}
 
 
 def main():
@@ -462,12 +551,14 @@ def main():
     toks.update(old_toks)
     keys = shot_keys({**ops, **toks}, skills)
     old_p = prev.get('projectiles') or {}
+    keys |= scatter_keys(keys, old_p)   # a kept projectile's scattered one
     # an --id run reads only its rows' projectiles again; the others keep the earlier run's records
     projectiles = {k: v for k, v in old_p.items() if k in keys and k not in fresh} if args.id else {}
     read_p = {}
     for client in order:
         read_p.update(client_projectiles(Path(client), (fresh if args.id else keys) - set(read_p)))
     projectiles.update(read_p)
+    keys |= set(read_p)   # (with the scattered ones client_projectiles read)
     # a key no client has: the earlier run's record (a kept row's), else no movement
     projectiles.update({k: old_p.get(k, {'move': 'NONE', 'speed': 0}) for k in keys - set(projectiles)})
     out = {'projectiles': dict(sorted(projectiles.items())), 'ops': dict(sorted(ops.items())), 'skills': dict(sorted(skills.items())),

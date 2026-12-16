@@ -2680,8 +2680,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   그것을 읽으며(없으면 멈춤), 'volley' 튕김 사건이 그 `speed`를 실어 렌더(`fxgame.js skillShotFx`)가 같은 속도로 그린다. 같은 기록을 읽는 튕김(2026-12-16; 전: 같은 값을 키트마다
   손으로 듦): 나란투야·브리지드 S1(`kits/shared/bouncing.js`, `shot.skills[0].bounce` 6)·만트라 S2(`op-mantra.js`, `shot.skills[1].bounce` 3.2), 적 '총을 부수는 리드'
   (`enemy_9019_actrpb`) 元素护盾 탄(`skills[].proj.bounce` 6 — 적 스킬 기록에는 `helpers.js abOf`가 실음)·'가상적: 기계'(`enemy_9029_acfnc_2`) 일반 공격의 튕김(`proj.bounce` 4,
-  `bosses.js kitMachine`) — 모두 기록에 없으면 멈춘다(재발 방지: 원인 제거 — 추출 `movement`의 `bounce`를 읽음). 만트라 S3 넘친 마비의 `projectile_chr_mantra_s3_2`(4)만 손 값:
-  버프 템플릿 `mantra_s_3[enemy_trigger]`의 `EmitProjectile` 노드가 쏘는 탄이라 추출(`op_projectiles.py buff_emits`는 `EmitProjectileUseAbilitySelector`만 읽음)에 행이 없다.
+  `bosses.js kitMachine`), 만트라 S3 넘친 마비의 `projectile_chr_mantra_s3_2`(첫 구간 `_speed` 30, 튕김 4 — 2026-12-16부터, 전: 키트 손 값) — 모두 기록에 없으면 멈춘다
+  (재발 방지: 원인 제거 — 추출 `movement`의 `bounce`를 읽음). 만트라 S3 탄은 능력이 아니라 버프가 쏜다(공식 클라에서 확인): 스킬 프리팹 `skchr_mantra_3`의 오라 능력
+  `Aura/AuraE`가 적에게 거는 `mantra_s_3[enemy]`의 템플릿이 `AddBuff` 노드의 `_buff`로 보유자에게 `mantra_s_3[enemy_trigger]`를 주고, 그 템플릿의 `EmitProjectile` 노드
+  (`_sourceType` BUFF_SOURCE·`_targetType` BUFF_OWNER·`_useTargetAsStartPoint`, `_mountPoint` FOOT)가 쏜다. 추출 `op_projectiles.py buff_emits`가 건네지는 버프의 템플릿까지
+  따라가고 `EmitProjectile` 노드도 읽어(`emit_rec`: 출발이 대상이면 `start` = `_targetType`) 그 스킬 행의 `emits`로 싣고, `build-data.mjs opShot`이 `shot.emits`로,
+  키트가 정규화 전 기록(`def.raw.shot.emits` — `simdata.js normOpShot`의 `emits`는 `bounce`를 안 넘김)에서 `speed`·`bounce`를 읽는다.
   전: 시뮬은 맞은 적 발밑에서 다음 적 발밑으로
   손 값 16칸/초, 렌더는 손 값 6칸/초, 다섯 타격이 한꺼번에, 다음 적은 몸 가장자리까지의 거리로 골랐다.
   아르케토 S1 箭矢·散逸의 흩뿌림(2026-12-16, 공식 클라에서 확인 — 스킬 프리팹 `skchr_archet_1`(`ReplacementSkill` + `RangedAttack` `_projectileKey`
@@ -2691,9 +2695,14 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   블랙보드 `max_target` 4)가 가까운 적(자리끼리 거리) 4까지를 고르고, 그중 추적 대상이 아닌 적에게 `max_target` − 1까지 `projectile_chr_archet_s1_2`를
   쏜다(피해 배율 `atk_scale_2`로 바꾼 피해 노드). 주 대상의 피해는 화살 자신(`_alwaysHitTraceTargetInTheEnd`)이 준다. 시뮬(`op-archet.js`): 원은 충돌체 겹침
   (`foesInColliderRadius`), 중심은 S1 투사체 기록(`shot.skills[0]`)의 명중점, 가까운 넷에서 주 대상을 뺀 셋까지. 전: 주 대상 발밑에서 읽지 않은 반경 1.5
-  안을 몸 가장자리까지의 거리로, 주 대상을 먼저 빼고 셋. 흩뿌린 화살이 날아가는 것(`_s1_2` `_speed` 6, 닿을 때 피해)은 아직 아님 — 닿는 차례에 곧바로 친다
-  (그 투사체 기록을 추출이 안 읽음).
-  재발 방지: `test/content/kits_alt_t3.test.js` 「3_21 空弦 S1 scatter」(가까운 셋·충돌체 겹침 — 옛 원 검사로 되돌려 실패를 봄).
+  안을 몸 가장자리까지의 거리로, 주 대상을 먼저 빼고 셋. 흩뿌린 화살은 그 자리(주 대상의 명중점)에서 고른 적의 명중점으로 `projectile_chr_archet_s1_2`의
+  `_speed` 6칸/초로 날아(`EmitScatteredProjectile` → `BattleController.CreateProjectileFromProjectile`, `_alwaysHitTraceTargetInTheEnd`) 닿을 때 `atk_scale_2` 피해를 준다
+  (2026-12-16; 전: 닿는 차례에 곧바로 침). 추출 `op_projectiles.py client_projectiles`가 투사체 뿌리의 `ScatteredProjectileHitBehaviour`(필드 `_selector`·`_intervalBbKey`·
+  `_onlyCheckHitWhenReachTarget`·`_projectileKey`로 알아봄 — 같은 필드를 가진 적 탄 `projectile_enemy_ltsmag`도 같은 클래스)를 그 기록의 `scatter`(키)로 싣고 그 탄의 기록도 읽으며,
+  `build-data.mjs opShot`이 `scatter` { key, move, speed }로 펴서 `shot.skills[0].scatter`, 키트가 정규화 전 기록(`def.raw`)에서 읽는다(없으면 멈춤). 'volley' 사건은
+  `from`(닿은 주 대상)·`speed`를 싣는다.
+  재발 방지: `test/content/kits_alt_t3.test.js` 「3_21 空弦 S1 scatter」(가까운 셋·충돌체 겹침 — 옛 원 검사로 되돌려 실패를 봄)·「3_21 空弦 S1 箭矢·散逸」(닿는 차례에는
+  흩뿌린 화살의 피해가 없음 — 옛 곧바로 치는 키트로 되돌려 실패를 봄).
   재발 방지: `test/content/kits_alt_t3.test.js` 「3_21 空弦 S2」(타격 간격·튕김 비행 시간·사건의 속도). 토스카 S2(`projectile_chr_tocka_s2`, 2026-12-15; 전: 손 값 10칸/초로 유닛에서 유닛으로)는 능력 필드
   `_projectileKey`가 아니라 스킬 프리팹 `skchr_tocka_2` 뿌리 능력(`Skill_2`, `_waitForAttackEvent` 1)의 `_actions` 속 `EmitProjectile` 노드(`_mountPoint` MUZZLE,
   `_sourceType` SOURCE)가 쏜다(공식 클라에서 확인) — `op_projectiles.py emitted`가 그 노드도 그 능력의 샷으로 읽어 `shot.skills[1]`(Skill_2 0.8초의 총구)이 되고,
