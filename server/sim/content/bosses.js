@@ -97,6 +97,7 @@ import { lifeTurns, pulseTurns } from '../projectiles.js';
 import { hitRect, bodyInRadius } from '../body.js';
 import { effectRecord } from './support/index.js';
 import { isNormalDamage } from '../damage.js';
+import { boomLife } from './enemies/archetypes.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { AttackProfile } from '../ai.js' */
@@ -709,18 +710,21 @@ function fireShell(b, boss, target, skill, speed) {
  * every 1 s while it stays (each its own 1 s): `killed.value` 无来源 physical splash damage + `killed.stun` s stun, credited
  * to 胄 as before. Units deployed or moved into it later are hit too. Until 2026-10-14 the units standing there at the
  * arrival took a `killed.duration` (10) s stun and a 10-tick DoT instead (the 剑 / 锤 dive blast — acstma_s_1[reach_target],
- * a snapshot — stays stunBlast).
+ * a snapshot — stays stunBlast). Its life is the projectile record's (data/enemies.json `talentProj.killed.life`: boomLife;
+ * until 2026-12-16 a constant 9.95 here). The projectile is made at the shell's muzzle, which its EmptyAnimator lacks: the
+ * client then takes the animator's own Transform (`EmptyAnimator.get_muzzleTransform` → its foot, 공식 클라에서 확인 2026-12-16),
+ * so the projectile is born and the zone stands (docs/rules/sim.md 「투사체의 출발·도착 점」).
  */
-const SHELL_ZONE_LIFE = 9.95, SHELL_ZONE_REHIT = 1;
+const SHELL_ZONE_REHIT = 1;
 /** @param {Battle} b @param {Unit} src @param {Unit} by @param {number} r @param {number} c @param {number} dmg @param {number} stun @param {string} skill */
 function shellZone(b, src, by, r, c, dmg, stun, skill) {
-  const kind = 'helmShell';
+  const kind = 'helmShell', life = boomLife(by, 'killed');
   // the boss's skill names the projectile that carried the shell: the render plays its reach effect (enemy_acstmr_explode)
   b.fx('explode', { x: c, y: r, r: 1.5, kind, tiles: 'box', ...(src !== by && skill ? { id: src.id, ability: skill } : {}) });
   // its talent `killed` names the projectile whose reach effect (enemy_acstmr_explode_range) the render draws for the zone
-  b.fx('zone', { x: c, y: r, r: 1.5, dur: SHELL_ZONE_LIFE, kind, tiles: 'box', id: by.id, ability: 'killed' });
+  b.fx('zone', { x: c, y: r, r: 1.5, dur: life, kind, tiles: 'box', id: by.id, ability: 'killed' });
   const last = new Map();                                   // unit → time of its last hit (_keepAlreadyHitTime)
-  const end = b.time + SHELL_ZONE_LIFE;
+  const end = b.time + life;
   const sweep = () => {
     for (const u of areaAlliesInTiles(b, by, r, c, 'box', 1)) {
       const t = last.get(u);

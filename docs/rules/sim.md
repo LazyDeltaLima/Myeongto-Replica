@@ -2566,14 +2566,19 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   둘째 탄)은 `_duoMountPointType` 점에서 나간다(`DuoRangedAttack.CreateProjectile`, 공식 클라에서 확인) — `attack_timing.py duo_fields`가 `duo.mount`로 싣고
   (둘째 투사체 키가 첫째와 다르면 멈춤 — 지금은 '즈자이' `enemy_1517_xi` 둘째 형태·'완구 외발자전거' `enemy_10018_sgrobh` 모두 같은 키, SPECIAL_0) `duo.from`이 그 자리.
   렌더 비행 시간(`fxgame.js etrailShot` → `fx/projectiles.js enemyFlightOf`)도 같은 기록(모드는 묶음의 지금 모드, `combat`은 그 휘두르기의 `combatHit`, 한 프레임의 홀수
-  번째 탄이 둘째 탄). **시작 점이 null인 투사체는 없는 것과 같다**(2026-12-16, 공식 클라에서 확인): 쏘는 쪽이 고른 점이 프리팹에 없으면
-  (`Entity.muzzleMountPoint`는 오류를 남기고 null) `BattleController.CreateProjectile` → `Projectile.Init`이 시작 점 null을 받아 `BObject.Init`·`_InitInline`을
+  번째 탄이 둘째 탄). **총구가 없는 프리팹은 발에서 쏜다**(2026-12-16, 공식 클라에서 확인): 유닛의 MUZZLE은 `Unit.get_muzzlePoint` →
+  `UnitAnimator.FetchMuzzleTransform` → 애니메이터의 `get_muzzleTransform`인데, 다섯 애니메이터(SingleSpineAnimator·CharacterAnimator·MultiSpineAnimator·
+  MeshAnimator·EmptyAnimator) 모두 총구 필드가 비면 `get_footTransform`을 준다 — Spine 애니메이터는 (지금 면의) 스켈레톤 Transform, EmptyAnimator는 자기
+  Transform. 그래서 적의 MUZZLE은 null이 되지 않고(`Entity.muzzleMountPoint`의 null 갈래는 애니메이터가 없는 유닛뿐), 총구 없는 적의 MUZZLE 탄은 그 틀의
+  원점(`Graphic` 자리, 판 위 [0, −0.2])에서 나간다. 추출(`enemy_bindings.py points_of_bundle`)은 이제 그 점을 `muzzle` { foot: 1 }으로 읽지만
+  자료에 아직 옮기지 않아 그 탄들은 지금 `from` 없이 유닛 자리에서 난다(bundles 줄). **시작 점이 null인 투사체는 없는 것과 같다**(2026-12-16,
+  공식 클라에서 확인 — 위대로 적의 MUZZLE에선 생기지 않음): `BattleController.CreateProjectile` → `Projectile.Init`이 시작 점 null을 받으면 `BObject.Init`·`_InitInline`을
   건너뛴다 — 수명·최대 타격 수·추적 대상·행동들의 `Init`이 안 서고, `_InitInline` 끝의 `OnProjectileBorn` → `Born`이 불리지 않아 `borned`가 거짓으로 남는다.
   `ObjectManager.OnFixedUpdate`·`OnLateFixedUpdate`는 `validAndBorned`인 것만 틱하므로 그 투사체는 한 번도 틱하지 않아 날지도, 수명이 다해 멈추지도
   (`Projectile.OnTick`의 수명·출처 무효 검사 → `StopMe` → `OnProjectileStop` → `HitBehaviour.OnProjectileStop`), 닿지도 않는다 — 피해·치유·버프·맞힘 이펙트가
   없고 주 이펙트(`OnProjectileBorn`의 `_CreateMainEffect`)도 안 그린다. 밖에서 멈추게 하는 길(`Interrupt`·`TryEliminate`·`RecycleSelfImmediately`)만 남는데,
   `RangedAttack`이 쏜 것은 `_waitForProjectileInvalid`일 때 시전 끝 `ClearProjectile`이 끊고, 재능 버프가 `EmitProjectile`로 쏜 것은 그 목록에 들지 않는다.
-  그래서 '신입 제사장 수련생'(`enemy_10156_mncrer`)의 죽을 때 치유는 없다(아래 적 재능 탄). '가상적: 고치'(`enemy_9035_acspider`)는 이 경우가 아니다: 일반 공격·
+  (2026-12-16 하루 동안 '신입 제사장 수련생'의 죽을 때 치유를 이 경우로 보아 지웠으나, 그 프리팹은 SingleSpineAnimator라 발에서 쏜다 — 아래 적 재능 탄.) '가상적: 고치'(`enemy_9035_acspider`)는 이 경우가 아니다: 일반 공격·
   Net 둘 다 `RangedAttack`의 `_useMountGroup`이 켜져 `_mountGroup`(SPECIAL_4–7, `loopType` 1 = 차례로 돎)의 점에서 쏜다 — `UpdateTargets` →
   `RebuildMountPointCacheIfNeeded`가 시전 대상마다 `GetNextMountPoint`를 쌓고 `CreateProjectile`이 하나씩 꺼내며(다 쓰면 `_mountPointType`), 그 프리팹의
   SpecialPoint4–7(Spine 뼈 Muzzle_1·_4·_6·_3)이 있다(공식 클라에서 확인). 우리 추출은 `_useMountGroup`을 안 읽어 MUZZLE로 보고 `from`이 없어 유닛에서
@@ -2607,18 +2612,20 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `BSLIME_BOOM.life`·`SNSLIME_BOOM.life`·`LRBOOM_LIFE`·`KRGRG_BLAST_DELAY` — 지움). 대상 없이 쏘므로 모델의 좌우는 서 있는 쪽 — 걸음으로 돌지 않는 적은
   `faceLr`, 아니면 오른쪽 [추정·엔진: 시뮬은 적의 걷는 좌우를 들지 않음 — 세 적의 총구는 가운데에서 0 또는 0.01칸이라 좌우가 중심을 많아야 0.02칸 옮김].
   총구가 없는 '신입 제사장 수련생'(`enemy_10156_mncrer`)의 죽을 때 치유 탄(재능 버프 `enemy_mncrer_heal` ON_OWNER_KILLED → `EmitProjectile` MUZZLE
-  `projectile_enemy_mncrer_heal`, 이동 없음·수명 0.7초·멈출 때 반경 `projectile_range` 안을 `AdvancedApplyHeal`)은 시작 점이 null이라 위대로 치유하지 않는다 —
-  키트는 치유하지 않고 쓰러지는 순간(ON_OWNER_KILLED)만 이펙트에 알린다(2026-12-16; 전: 쓰러진 자리에서 곧바로 반경 안의 적을 치유 — 이펙트는 fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트). 총구가 없는 '악성 분진 원석충'(`enemy_1424_lrboom`)은 `from` 없이 그 자리
-  [추정·미조사: 그 프리팹 `_muzzleTransform`을 안 봄 — 비었으면 위의 null 시작 점이라 폭발이 없다].
-  재발 방지: `test/content/enemies_bosses.test.js` 「…its death heals nobody…」.
+  `projectile_enemy_mncrer_heal`, 이동 없음·수명 0.7초·멈출 때 반경 `projectile_range` 안을 `AdvancedApplyHeal`)은 위대로 발에서 태어나 수명 끝에 반경 안의
+  적을 출처 공격력 × `heal_scale`로 치유한다(`special.js`, `talentShotSpot`·`boomLife`; [추정·엔진: 쓰러진 출처의 공격력은 그때 값]) — 쓰러지는 순간(ON_OWNER_KILLED)은
+  이펙트에도 알린다(fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트). 2026-12-16 전: 쓰러진 자리에서 곧바로 치유, 그날 한때: 치유 없음(null 시작 점으로 봄).
+  총구가 없는 '악성 분진 원석충'(`enemy_1424_lrboom`, SingleSpineAnimator)·'갑주를 꿰뚫는 탄환'(`enemy_9016_acstmr`, EmptyAnimator — `bosses.js shellZone`이
+  기록의 `life`를 읽음, 전: 손 상수 `SHELL_ZONE_LIFE`)의 탄도 발에서 태어난다(공식 클라 프리팹에서 확인).
+  재발 방지: `test/content/enemies_bosses.test.js` 「…its death heals the enemies around it…」.
   재능은 프리팹 뿌리의 `Talents/`만이 아니라 모드 몸 아래(`Modes/<모드>/Body/Talents/<이름>`)에도 있다 — '양배추 씨앗'(`enemy_10065_ftzlc`)의 `boom`(모드 OnFire,
   템플릿 `projectile_on_killed`, 블랙보드 `projectile` = `projectile_enemy_ftzlc`, 수명 0.4초)이 그렇다(공식 클라 프리팹에서 확인). 2026-12-16부터
   `enemy_projectiles.py`가 둘 다 읽어 그 탄이 `talentProj.boom`으로 실리고 키트는 `deathBoom({ proj: 'boom' })`로 기록의 `life`를 읽는다(전: 추출 행이 비어 손 상수
-  `FTZLC_BOOM.life`). 그 프리팹은 `Graphic._muzzleTransform`이 비어(총구 없음) `from`이 없고 원은 그 자리 [추정·미조사: 재능 템플릿의 쏘는 노드·점을
-  다시 안 봄 — MUZZLE로 쏘면 위의 null 시작 점이라 폭발이 없다].
+  `FTZLC_BOOM.life`). 그 프리팹은 `Graphic._muzzleTransform`이 비었지만 SingleSpineAnimator라 탄은 발에서 태어나고(템플릿 `projectile_on_killed`의 `EmitProjectile`
+  MUZZLE·BUFF_OWNER, 공식 클라에서 확인 2026-12-16) 원은 지금 그 자리(발 [0, −0.2]은 위의 bundles 줄).
   같은 고침으로 '제트 캐니스터'·'붐 캐니스터'(`enemy_1385_winbom`·`_2`, 모드 몸의 `Boom`)의 죽을 때 탄도 실려 `critic.js kitJetCanister`가 기다림을 `boomLife`로
   읽지만(전: 손 상수 `WINBOM_BLAST_DELAY`), 원의 중심은 아직 그 자리: 그 총구는 모델이 보는 쪽으로 0.53칸 옆이라 시뮬이 적의 좌우를 들어야 한다.
-  '스카이베일 토스트기'(`enemy_10147_nsbomb`, `Passive`)·'갑주를 꿰뚫는 탄환'(`enemy_9016_acstmr`, `killed`, 총구 없음)의 재능 탄도 실리지만 시뮬은 읽지 않음.
+  '스카이베일 토스트기'(`enemy_10147_nsbomb`, `Passive`)의 재능 탄도 실리지만 시뮬은 읽지 않음('갑주를 꿰뚫는 탄환' `killed`는 위대로 수명을 읽음).
   재발 방지: `test/sim/enemy-death-shot-events.test.js`(양배추 씨앗의 0.4초)·`test/seasons-act3-enemies.test.js`(제트 캐니스터의 1초) — 모드 몸의 재능을 안 읽으면 둘 다 실패.
 - **키트가 직접 쏘는 투사체**(2026-12-14): 오퍼레이터 자신에게서 유닛으로 쏘는 키트의 투사체는 그 스킬 투사체 기록(`shot.skills[i]`)으로 `shared/tier1.js shotPath`를
   거쳐 총구 → 명중점을 그 기록의 `_speed`로 난다 — 메테오라이트 S2(`projectile_meteo_s2`), W S1(`projectile_chr_cqbw_s1`), 그레이 더 라이트닝베어러 S2(`projectile_chr_greyy2_s2`),

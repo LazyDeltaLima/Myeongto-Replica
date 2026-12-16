@@ -2515,17 +2515,23 @@ test(`${nm('enemy_10127_rkmbst_2')}: M0 shield — physical / arts damage taken 
   }
 });
 
-test(`${nm('enemy_10156_mncrer')}: its death heals nobody (the healing projectile starts at a muzzle the prefab lacks)`, () => {
-  // docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄: a projectile whose start point is null is never born and never ticks
+test(`${nm('enemy_10156_mncrer')}: its death heals the enemies around it as its projectile's 0.7 s life ends`, () => {
+  // docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄: a prefab without a muzzle shoots from its animator's foot — the
+  // projectile is born (it is not a null start point), stays, and heals within Boom.projectile_range as its life ends
   const h = arena();
   h.step();
   const e = put(h, 'enemy_10156_mncrer', [10, 7]);
   const o = put(h, 'enemy_1007_slime', [10, 6.5]);
-  h.b.dealDamage(null, o, { amount: 500, type: 'true' });
-  const hp = o.hp;
+  const far = put(h, 'enemy_1007_slime', [10, 4]);
+  for (const u of [o, far]) h.b.dealDamage(null, u, { amount: 500, type: 'true' });
+  const hp = o.hp, farHp = far.hp, amt = e.s.atk * tb('enemy_10156_mncrer', 'Boom.heal_scale');
+  assert.ok(amt > 0 && tb('enemy_10156_mncrer', 'Boom.projectile_range') > 0, 'the data holds the heal');
   killed(h, e, null);
-  h.run(1.5); // past the projectile's 0.7 s life (LIMITED)
-  assert.equal(o.hp, hp, 'no heal on its death (null start point → the projectile is never born)');
+  h.run(0.6);
+  assert.equal(o.hp, hp, 'not yet: the projectile heals as it stops (LIMITED life 0.7 s)');
+  h.run(0.3);
+  approx(o.hp - hp, Math.min(500, amt), 1e-6, 'healed by ATK × heal_scale as the life ends');
+  assert.equal(far.hp, farHp, 'outside projectile_range: not healed');
   // docs/rules/fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트: EmitProjectile still succeeds, so enemy_mncrer_heal_water's
   // CreateEffect enemy_mncrer_die_start follows — the kit names that moment (ON_OWNER_KILLED), not when silenced
   assert.deepEqual(fxOf(h, e, 'ownerKilled').map((x) => [x.buff, x.ev]), [['enemy_mncrer_heal_water', 3]],

@@ -430,6 +430,31 @@ def points_of_bundle(f):
                 pt = point_of(tr)
                 for s1 in side:
                     pts.setdefault(key, {})[s1] = pt
+        # (2026-12-16) no muzzle Transform: the animator's foot Transform is the muzzle (공식 클라에서 확인 —
+        # `Unit.get_muzzlePoint` → `UnitAnimator.FetchMuzzleTransform` → the class's `get_muzzleTransform`, which falls back
+        # to `get_footTransform` when the field is empty: SingleSpineAnimator its `_skeleton`'s Transform, CharacterAnimator /
+        # MultiSpineAnimator the active face's `skeleton`, EmptyAnimator its own Transform). So a MUZZLE shot of such a prefab
+        # starts there, never at a null point (docs/rules/sim.md 「투사체의 출발·도착 점」): `muzzle` { at [0, 0], fo: that
+        # Transform's board place, foot: 1 }.
+        if 'muzzle' not in pts and root:
+            def foot_of(mb):
+                ref = mb if isinstance(mb, dict) else None
+                if not (ref and ref.get('m_FileID') == 0 and ref.get('m_PathID') in objs):
+                    return None
+                return tr_of_go.get(tt(ref['m_PathID'])['m_GameObject']['m_PathID'])
+            if '_front' in an:
+                feet = [('F', foot_of((an.get('_front') or {}).get('skeleton'))), ('B', foot_of((an.get('_back') or {}).get('skeleton')))]
+            elif '_skeleton' in an:
+                feet = [('FB', foot_of(an['_skeleton']))]
+            elif '_effectWhiteList' in an:   # EmptyAnimator: get_footTransform is its own Transform
+                feet = [('FB', tr_of_go.get(an['m_GameObject']['m_PathID']))]
+            else:   # MeshAnimator: its foot (`_useGraphicFootAsFootTransform` → `_graphicFootTransform`, else its renderer's)
+                feet = []   # is not read — no muzzle record, as before (none of the bound enemies: merge_foot check 2026-12-16)
+            for side, tr in feet:
+                if tr is None:
+                    continue
+                for s1 in side:
+                    pts.setdefault('muzzle', {})[s1] = {'foot': 1, 'at': [0, 0], 'fo': frame_offset(objs, tt, tr)}
         if root and pts:
             out.setdefault(root, {'points': pts})
     # (2026-12-16) the root unit's `_uiMountPoint` where the prefab sets one (开天汽水瓶 / 遮天面包机: Spine/UIPoint): the HUD's

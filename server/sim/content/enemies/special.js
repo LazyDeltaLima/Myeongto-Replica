@@ -13,7 +13,7 @@ import {
 import { lifeTurns } from '../../projectiles.js';
 import {
   unblockable, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, lowHpBuff, deathBoom, setFloat, float,
-  reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3,
+  reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3, talentShotSpot, boomLife,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
 import { enemyShot, shotSpeed, enemyCastStand } from '../../ai.js';
@@ -1014,16 +1014,27 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     const keep = 1 - (T(ab, 'M0Shield.damage_resistance') ?? 0);
     b.addBuff(e, { key: 'ab:m0', persist: true, visible: true, mods: { physTakenMul: keep, artsTakenMul: keep, aspd: T(ab, 'M0Shield.attack_speed') ?? 0 } });
   } }],
-  // 新手祭司学徒 heals nobody as it dies: its talent buffs enemy_mncrer_heal / _heal_water fire their projectiles from the
-  // owner's MUZZLE when it is killed, but the prefab has no muzzle, so they start at null; Projectile.Init then skips
-  // BObject.Init and _InitInline, the projectile is never born and ObjectManager never ticks it, so it never stops and
-  // heals nobody (checked against the official client; until 2026-12-16 the kit healed the enemies within
-  // Boom.projectile_range on its death). EmitProjectile still returns true (CreateProjectile hands the unborn projectile
-  // back), so enemy_mncrer_heal_water's next node runs: CreateEffect enemy_mncrer_die_start on it — unless it is silenced
-  // (its CheckAbnormalFlag SILENCED first; `sil`). This kit only names that moment for the effect layer (fx 'ownerKilled'
-  // { buff, ev: 3 = ON_OWNER_KILLED }, render/fxgame.js ebuffSwitch)
-  enemy_10156_mncrer: () => [{ sil: true, death(c, b, e) {
-    if (c.reason === 'killed') b.fx('ownerKilled', { x: e.x, y: e.y, id: e.id, buff: 'enemy_mncrer_heal_water', ev: 3 });
+  // 新手祭司学徒 · death: heals the enemies around it. Its talent buff enemy_mncrer_heal fires projectile_enemy_mncrer_heal
+  // (no movement, LIMITED life 0.7 s — data/enemies.json `talentProj.Boom`, boomLife — `_onlyCheckHitWhenStop`, INFINITY
+  // hits) from the owner's MUZZLE when it is killed; as it stops it heals every unit of the owner's side within
+  // `Boom.projectile_range` (AdvancedApplyHeal: the source's ATK × `Boom.heal_scale` then [추정·엔진: the dead source's ATK is
+  // read as it stands then]). The prefab has no muzzle Transform, but the animator then gives its foot (SingleSpineAnimator
+  // `_skeleton`, 공식 클라에서 확인 2026-12-16), so the projectile is born where it fell (talentShotSpot; until 2026-12-16 the kit healed at
+  // once, and for part of that day nobody, read as a null start point). enemy_mncrer_heal_water's
+  // projectile only fills a fountain (FillWater: none in this mode); its next node CreateEffect enemy_mncrer_die_start runs —
+  // unless it is silenced (both templates check SILENCED first; `sil`): fx 'ownerKilled' { buff, ev: 3 = ON_OWNER_KILLED }
+  // for the effect layer (render/fxgame.js ebuffSwitch). docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄.
+  enemy_10156_mncrer: (ab) => [{ sil: true, death(c, b, e) {
+    if (c.reason !== 'killed') return;
+    b.fx('ownerKilled', { x: e.x, y: e.y, id: e.id, buff: 'enemy_mncrer_heal_water', ev: 3 });
+    const { x, y } = talentShotSpot(e, 'Boom'), r = T(ab, 'Boom.projectile_range') ?? 0, scale = T(ab, 'Boom.heal_scale') ?? 0;
+    const strike = () => {
+      b.fx('explode', { x, y, r, kind: 'heal' });
+      const amt = e.s.atk * scale;
+      for (const o of b.enemiesInRadius(x, y, r)) if (o !== e && o.alive) b.heal(e, o, amt);
+    };
+    const life = boomLife(e, 'Boom');
+    if (life > 0) b.after(life, strike, { holdsBattle: true }); else strike();
   } }],
   enemy_10162_mnctpt: (ab) => [{                                     // 自制投石机 · 3 physical stones 0.3 s apart, 1.5 splash; 索敌不受阻挡影响
     // PRTS 天赋 「索敌不受阻挡影响，且不会因丢失目标而结束攻击」: its target selection ignores its block — a 隐匿 blocker (an
