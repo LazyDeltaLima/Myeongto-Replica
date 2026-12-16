@@ -245,6 +245,7 @@ function cageBlock(battle, cage, refresh = false) {
   const cands = [];
   for (const e of battle.enemies) {
     if (!e.alive || e.hidden || e.blockedBy) continue;
+    if (e.def.raw?.noCombat) continue;   // no `_combat` ability in any mode: Enemy.CheckBlockable refuses it (Battle._searchBlockees)
     const f = e.s.flags;
     if (f.unblockable || f.levitate || f.fear || f.sleep) continue;
     const dx = e.x - cage.tileC, dy = e.y - cage.tileR;

@@ -772,9 +772,25 @@ def enemy_entries(path, wanted):
         roles = base_roles(sub, root, base)
         if roles:
             e['roles'] = roles
+        # the modes whose UnitMode points at no `_combat` ability (combatless; tools/build-data.mjs enemyNoCombatOf)
+        nc = [p.split('/')[-1] for p in (modes if modes and len(modes) > 1 else [base]) if p and combatless(sub, p)]
+        if nc:
+            e['noCombat'] = nc
         if e:
             out[root] = e
     return out
+
+
+def combatless(sub, base):
+    """Whether the UnitMode on mode GameObject `base` points at no `_combat` ability. The client's `Enemy.get_hasCombat` is
+    then false in that mode (`Unit.get_hasCombat` = the current mode's `UnitMode.get_hasCombat`, `_combat` set; `Enemy`
+    adds: no DISABLE_COMBAT), and `Enemy.CheckBlockableWithoutCheckRange` refuses every blocker — an operator's search,
+    a device's, a 牢笼's (docs/rules/sim.md 「누가 막나」). A mode without a UnitMode is not combatless here (not read)."""
+    um = next((d for gp, d, _ in sub if gp == base and '_bodyTransform' in d), None)
+    if um is None:
+        return False
+    ref = um.get('_combat')
+    return not (isinstance(ref, dict) and ref.get('m_PathID'))
 
 
 # the keys the enemy's states play by name (`Enemy` idle / move / dead states: `Idle`, `Enemy.PlayMoveAnim` `Move`, `Die`)
@@ -1065,7 +1081,15 @@ def main():
                 ops[cid] = e
         # an enemy's prefab key is its own: a later client adds only the enemies the earlier ones lack
         for f in ([] if args.id else enemy_bundles(client).values()):
-            enemies.update({k: v for k, v in enemy_entries(f, wanted).items() if k not in enemies})
+            for k, v in enemy_entries(f, wanted).items():
+                if k not in enemies:
+                    enemies[k] = v
+                elif v.get('noCombat') != enemies[k].get('noCombat'):
+                    # a battle rule (who may be blocked) follows the later client's prefab — the CN one, updated first:
+                    # 假想敌：铳 (enemy_9017_achunt) has a Default `_combat` there, not in EN (2026-12-16)
+                    enemies[k].pop('noCombat', None)
+                    if v.get('noCombat'):
+                        enemies[k]['noCombat'] = v['noCombat']
         n_tokens = len(tokens)
         tokens.update(token_entries(token_files(client, [t for t in token_ids if t not in tokens])))
         print(f'{client}: {len(ops) - n_ops} operators, {len(enemies) - n_enemies} enemies, {len(tokens) - n_tokens} summons')

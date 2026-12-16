@@ -5128,6 +5128,18 @@ for (const key of ['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwan
     const born = h.eventsOf('spawn').find((f) => f[1].id === q.id);
     assert.ok(born && born[1].motion !== 'FLY', 'its spawn record says it walks');
   });
+
+  test(`${nm(key)}: a piece walking on a ground tile is never blocked — its mode has no \`_combat\` ability (data noCombat)`, () => {
+    // Enemy.CheckBlockableWithoutCheckRange asks hasCombat first (docs/rules/sim.md 「누가 막나」 저지 능력이 없는 모드)
+    assert.equal(E[key].noCombat, true, 'attack_timing.py combatless → build-data enemyNoCombatOf');
+    const h = bossArena({ units: [{ chessId: 't_wall', row: 3, col: 7 }] });
+    h.step();
+    const q = put(h, key, [3, 6], { tag: 'part', route: { motion: 'FLY', start: [3, 6], end: [3, 6], steps: [{ t: 'wait', s: 999 }] } });
+    q.x = 6.45;   // in the wall's ground block circle (0.7071), still on its own tile (no pick-up)
+    h.run(1);
+    assert.ok(q.alive && q.motion === 'WALK');
+    assert.ok(!q.blockedBy && !h.unit('t_wall').blocking.includes(q), 'a ground piece in contact stays unblocked');
+  });
 }
 
 test('阿利斯泰尔 防护背心: an animated vest gives a barrier and −80 % physical / arts damage from the guarded side — first its front (its route\'s way, −x here), then the other side with each vest (wherever the vest lay)', () => {

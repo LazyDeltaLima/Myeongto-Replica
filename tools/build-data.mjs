@@ -3664,6 +3664,21 @@ function enemyHeightOf(row, key) {
 }
 
 /**
+ * An enemy row's `noCombat` (attack_timing.py combatless: the modes whose UnitMode points at no `_combat` ability) →
+ * enemies.json `noCombat: true` when it lists every mode of the prefab, else null. The client's `Enemy.get_hasCombat` is
+ * false in such a mode and `Enemy.CheckBlockableWithoutCheckRange` refuses every blocker, so an enemy without one in any
+ * mode is never blocked (battle/blocking.js _searchBlockees, op-phatm2.js cageBlock — docs/rules/sim.md 「누가 막나」).
+ * Some modes only (the sim does not follow those prefab modes yet): null. Stops on a value that is no list of names.
+ */
+function enemyNoCombatOf(row, key) {
+  const v = row?.noCombat;
+  if (v == null) return null;
+  if (!Array.isArray(v) || !v.length || !v.every((m) => typeof m === 'string' && m)) throw new Error(`enemy ${key}: noCombat ${JSON.stringify(v)} is no list of mode names (tools/local-extract/attack_timing.py combatless) — docs/rules/sim.md 「누가 막나」`);
+  const all = row.modes ? [row.mode0, ...Object.keys(row.modes)] : null;
+  return !all || all.every((m) => v.includes(m)) ? true : null;
+}
+
+/**
  * An enemy row's `spineLike` (attack_timing.py spine_like: its prefab root's `Enemy._useSpineLikeHeightUpdate`) → enemies.json
  * `spineLike: true`, or null: while it flies the client draws its height along its model's own up, not straight up
  * (render/units.js _spineLift — docs/rules/render.md 「적 몸의 높이」 몸 기울기). Stops on a value it does not know.
@@ -4801,6 +4816,8 @@ function buildEnemies(ctx) {
       // lifted onto a high-ground root tile at its start, else its motion `low` (its passive buff's height node, enemyTileLiftOf:
       // render/units.js, battle/spawns.js)
       ...(enemyTileLiftOf(ctx, mv(data.prefabKey) || key, key) ? { tileLift: enemyTileLiftOf(ctx, mv(data.prefabKey) || key, key) } : {}),
+      // no mode of its prefab has a `_combat` ability: never blocked (enemyNoCombatOf; battle/blocking.js _searchBlockees)
+      ...(enemyNoCombatOf(timingRow, key) ? { noCombat: true } : {}),
       // its HP bar at full HP too / never (its prefab root's `_alwaysShowHp` / `_alwaysHideHp`, enemyBarsOf; display only: render/units.js)
       ...enemyBarsOf(timingRow, key),
       // its HUD's point on its body when its prefab root sets `_uiMountPoint` (enemyUiPoint; display only: render/units.js)

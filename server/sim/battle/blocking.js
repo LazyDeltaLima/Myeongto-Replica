@@ -96,6 +96,9 @@ export class BattleBlocking {
    * (恐惧 / 诱导 carry it), 浮空, and 沉睡 (SLEEPING = 无法行动+无敌+不可阻挡: a sleeper takes no block slot, DESIGN §24.9);
    * once it wakes it is blocked again only by a blocker with room.
    * Nor one in 失衡 (the client's UnbalanceState carries BLOCK_FREE): it is blocked again once the push / pull is over.
+   * Nor one whose prefab mode has no `_combat` ability (Enemy.CheckBlockableWithoutCheckRange asks `hasCombat` first —
+   * `Unit.get_hasCombat` = the current UnitMode's `_combat` is set): data `noCombat` (tools/build-data.mjs enemyNoCombatOf,
+   * every mode without one — 王权号令's pieces on a ground tile, 鸭爵, 盐风主教昆图斯, 假想敌：管 …).
    * Out of turn: searchBlockeeImmediate. The 迷狂牢笼 (PropLikeStaticBlockToken) does not search this way: its kit
    * (op-phatm2.js cageBlock) — every other device searches like an operator (Trap → Token → Character).
    * @param {Unit} u @param {boolean} [all]
@@ -119,6 +122,8 @@ export class BattleBlocking {
     const cands = [];
     const consider = (/** @type {Unit} */ e) => {
       if (e.blockedBy || e.hidden || !e.alive) return;
+      // an enemy no mode of which has a `_combat` ability (data `noCombat`): Enemy.get_hasCombat false → never blockable
+      if (e.def.raw?.noCombat) return;
       const f = e.s.flags;
       if (f.unblockable || f.levitate || f.fear || f.sleep) return;
       if (this.time < /** @type {number} */ (e.unbalanceUntil) - 1e-9) return;   // 失衡 is BLOCK_FREE (UnbalanceState.abnormalFlagMask)
