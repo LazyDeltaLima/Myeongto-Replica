@@ -2608,7 +2608,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `faceLr`, 아니면 오른쪽 [추정·엔진: 시뮬은 적의 걷는 좌우를 들지 않음 — 세 적의 총구는 가운데에서 0 또는 0.01칸이라 좌우가 중심을 많아야 0.02칸 옮김].
   총구가 없는 '신입 제사장 수련생'(`enemy_10156_mncrer`)의 죽을 때 치유 탄(재능 버프 `enemy_mncrer_heal` ON_OWNER_KILLED → `EmitProjectile` MUZZLE
   `projectile_enemy_mncrer_heal`, 이동 없음·수명 0.7초·멈출 때 반경 `projectile_range` 안을 `AdvancedApplyHeal`)은 시작 점이 null이라 위대로 치유하지 않는다 —
-  키트가 없다(2026-12-16; 전: 쓰러진 자리에서 곧바로 반경 안의 적을 치유). 총구가 없는 '악성 분진 원석충'(`enemy_1424_lrboom`)은 `from` 없이 그 자리
+  키트는 치유하지 않고 쓰러지는 순간(ON_OWNER_KILLED)만 이펙트에 알린다(2026-12-16; 전: 쓰러진 자리에서 곧바로 반경 안의 적을 치유 — 이펙트는 fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트). 총구가 없는 '악성 분진 원석충'(`enemy_1424_lrboom`)은 `from` 없이 그 자리
   [추정·미조사: 그 프리팹 `_muzzleTransform`을 안 봄 — 비었으면 위의 null 시작 점이라 폭발이 없다].
   재발 방지: `test/content/enemies_bosses.test.js` 「…its death heals nobody…」.
   재능은 프리팹 뿌리의 `Talents/`만이 아니라 모드 몸 아래(`Modes/<모드>/Body/Talents/<이름>`)에도 있다 — '양배추 씨앗'(`enemy_10065_ftzlc`)의 `boom`(모드 OnFire,

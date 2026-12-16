@@ -2526,6 +2526,14 @@ test(`${nm('enemy_10156_mncrer')}: its death heals nobody (the healing projectil
   killed(h, e, null);
   h.run(1.5); // past the projectile's 0.7 s life (LIMITED)
   assert.equal(o.hp, hp, 'no heal on its death (null start point → the projectile is never born)');
+  // docs/rules/fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트: EmitProjectile still succeeds, so enemy_mncrer_heal_water's
+  // CreateEffect enemy_mncrer_die_start follows — the kit names that moment (ON_OWNER_KILLED), not when silenced
+  assert.deepEqual(fxOf(h, e, 'ownerKilled').map((x) => [x.buff, x.ev]), [['enemy_mncrer_heal_water', 3]],
+    'its death names the talent buff\'s ON_OWNER_KILLED moment (fx \'ownerKilled\')');
+  const s = put(h, 'enemy_10156_mncrer', [10, 8]);
+  h.b.applyStatus(s, 'silence', { duration: 30 });
+  killed(h, s, null);
+  assert.deepEqual(fxOf(h, s, 'ownerKilled'), [], 'silenced: its CheckAbnormalFlag SILENCED stops the list before the effect');
 });
 
 test(`${nm('enemy_10162_mnctpt')}: three hits per attack with a small splash`, () => {

@@ -7977,6 +7977,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!v?.info || !(v.info.side === 'enemy' || v.info.walks)) return false;
     return typeof v.knowsForm === 'function' && !!v.knowsForm(o.form);
   }
+  const BUFF_EV_OWNER_KILLED = 3;   // Buff.Event ON_OWNER_KILLED
   /**
    * 2026-12-07 (docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」 길조의 비린 `Stun`): a sim 'phase'
    * { id, buff, on } naming the moment one of its own passive buffs is enabled (on) or disabled — what that buff template's
@@ -7987,6 +7988,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * event `ev` (Buff.Event) of a buff its buffs' nodes create — what that event creates on its owner, once (enemy-modes.json
    * `buffEvent` { buff key: { event: [effects] } }): 喷气人's balloon_s[trigger] tick (2) as it takes off, its
    * balloon_s[fly] end (1) as it lands.
+   * 2026-12-16 (docs/rules/fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트): ev 3 (ON_OWNER_KILLED) of a buff it holds — what
+   * that template's CreateEffect makes on it as it is killed (`buffEvent` under its own key): 新手祭司学徒's
+   * enemy_mncrer_die_start (sim fx 'ownerKilled'). It comes after its 'die' (stopOwned): played unowned like its dead effect
+   * (`_createEffectHoldBySource` false — the falling body does not hold it).
    * @param {Views} views
    * @param {FxRec} o
    */
@@ -7996,7 +8001,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const b = ebindOf(v), key = /** @type {string} */ (o.buff);
     const ns = (o.ev != null ? b?.buffEvent?.[key]?.[String(o.ev)] : b?.[o.on ? 'buffEnable' : 'buffDisable']?.[key] || []) || [];
     const play = ns.filter((n) => efx(n));
-    if (play.length) eplay(/** @type {View} */ (v), play);
+    if (play.length) eplay(/** @type {View} */ (v), play, Number(o.ev) === BUFF_EV_OWNER_KILLED ? { owner: null, tag: 'dead' } : {});
     return play.length > 0;
   }
   /**

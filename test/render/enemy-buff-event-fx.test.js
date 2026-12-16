@@ -16,7 +16,7 @@ import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 
 const MODES = new URL('../../public/assets/local/fx/enemy-modes.json', import.meta.url);
 const NO_FX = !existsSync(MODES) && 'no extracted enemy effects';
-const BALLOON = 'enemy_2004_balloon', LANCER = 'enemy_1072_dlancer';
+const BALLOON = 'enemy_2004_balloon', LANCER = 'enemy_1072_dlancer', MNCRER = 'enemy_10156_mncrer';
 const guard = chessRec({ id: 'gd', profession: 'WARRIOR', skill: null, rangeGrid: [[0, 0]], stats: { hp: 1e9, atk: 0, def: 0, bat: 99, blockCnt: 9 } });
 
 /** 喷气人 walking into a guard that never dies: it takes off, flies its 7 s and lands. */
@@ -45,7 +45,7 @@ test('萨卡兹穿刺手 (sim): its rush status names its speed layers\' client 
   assert.equal(on?.[5]?.fx, 'buff:dlancer_t[core]', 'the rush is shown with its layers\' buff (render/fxstatus.js)');
 });
 
-/** A dry effect layer on the extracted bindings of `ids`. */
+/** A dry effect layer on the extracted bindings of `ids` (the module keeps the first index it loads: every test asks for all). */
 async function layer(ids) {
   const M = JSON.parse(readFileSync(MODES, 'utf8'));
   const m = { $fx: {} }, bundles = {};
@@ -64,7 +64,7 @@ test('喷气人 (render): the takeoff and landing effects at those moments, no s
   const fetch0 = globalThis.fetch;
   try {
     const { e, ev } = runBalloon();
-    const { L, seen } = await layer([BALLOON]);
+    const { L, seen } = await layer([BALLOON, MNCRER]);
     const v = { id: e.id, x: e.x, y: e.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: e.id, side: 'enemy', defId: BALLOON, form: null },
       knowsForm: (/** @type {unknown} */ k) => k == null || k === 'Fly' };
     const views = new Map([[e.id, v]]);
@@ -91,4 +91,42 @@ test('the extracted bindings: 喷气人\'s nested buff events by key and event; 
   // overrideKey is no effect at all (enemy_bindings.py template_info)
   assert.equal(m[LANCER].buffEvent, undefined);
   assert.deepEqual(m[LANCER].buffFx['dlancer_t[core]'], ['dlancer_buff_01_start']);
+});
+
+// 2026-12-16 (docs/rules/fx.md 「적 이펙트 바인딩」 쓰러질 때 재능 이펙트, 공식 클라에서 확인): 新手祭司学徒's talent buff
+// enemy_mncrer_heal_water, ON_OWNER_KILLED: CheckAbnormalFlag SILENCED → EmitProjectile (true, though its null-start projectile
+// is never born) → CreateEffect enemy_mncrer_die_start on the BUFF_OWNER. The extraction keeps it under that buff's own key
+// and event 3; the sim names the moment after its 'die' ('ownerKilled'); the render plays it unowned on the falling body.
+test('新手祭司学徒 (sim → render): its death plays enemy_mncrer_die_start from its talent buff\'s ON_OWNER_KILLED', { skip: NO_FX }, async () => {
+  const fetch0 = globalThis.fetch;
+  try {
+    const h = makeBattle({ timeLimit: 900, autoFinish: false, seed: 5, units: [] });
+    h.step();
+    const e = h.spawn(MNCRER, { pos: [10, 6] });
+    const from = h.events.length;
+    h.b.kill(e, null);
+    h.step();
+    const ev = h.events.slice(from);
+    const die = ev.findIndex((x) => x[0] === 'die' && x[1] === e.id), k = ev.findIndex((x) => x[0] === 'fx' && x[1] === 'ownerKilled' && x[4]?.id === e.id);
+    assert.ok(die >= 0 && k > die, 'the moment comes after its \'die\' (the death hooks run after it)');
+    const { L, seen } = await layer([BALLOON, MNCRER]);
+    const v = { id: e.id, x: e.x, y: e.y, alive: true, isEnemy: true, form: null, flags: 0, statuses: new Set(), info: { id: e.id, side: 'enemy', defId: MNCRER, form: null } };
+    const views = new Map([[e.id, v]]);
+    L.onEvent(['tick'], views);
+    L.onEvent(ev[die], views);
+    v.alive = false;
+    seen.length = 0;
+    L.onEvent(ev[k], views);
+    assert.deepEqual(seen.filter((p) => Array.isArray(p.names)).flatMap((p) => p.names), ['enemy_mncrer_die_start']);
+    assert.equal(L.ownsFx(ev[k]), true, 'no stand-in');
+  } finally { globalThis.fetch = fetch0; }
+});
+
+test('the extracted bindings: an ON_OWNER_KILLED CreateEffect on the buff\'s owner only (新手祭司学徒, 远眺), not one on the units it hands a buff to', { skip: NO_FX }, () => {
+  const m = JSON.parse(readFileSync(MODES, 'utf8'));
+  assert.deepEqual(m[MNCRER].buffEvent, { enemy_mncrer_heal_water: { 3: ['enemy_mncrer_die_start'] } });
+  assert.ok(m.$fx.enemy_mncrer_die_start, `enemy_mncrer_die_start extracted (tools/local-extract/enemy_bindings.py --extract --id ${MNCRER})`);
+  assert.deepEqual(m.enemy_1407_hummbd.buffEvent, { enemy_hummbd_t: { 3: ['enemy_hummbd_die_02'] } });
+  // 狂欢时刻's enemy_cnvbln[killed]: its effect is on the units its CreateBuffInRange reaches
+  assert.equal(m.enemy_10040_cnvbln?.buffEvent?.['enemy_cnvbln[killed]'], undefined);
 });

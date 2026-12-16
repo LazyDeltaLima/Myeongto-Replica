@@ -882,6 +882,17 @@ def template_info(key, BT, FX, proj_keys, depth=0, seen=None, GB=None):
                 shot = {'proj': o['_projectileKey'], 'ability': str(o.get('_abilityName') or '')}
                 if shot not in out.setdefault('tileShot', []):
                     out['tileShot'].append(shot)
+            # (2026-12-16) what its ON_OWNER_KILLED (Buff.Event 3) creates on its owner itself (Nodes.CreateEffect, `_targetType`
+            # BUFF_OWNER — not an effect on the units a node of the same event hands a buff to, nor one on its TARGET):
+            # `killedFx`, read by render_entry into `buffEvent` { buff key: { '3': [...] } }. The list runs in order and stops
+            # at a node that fails (ActionUtil.RunActions): 新手祭司学徒's enemy_mncrer_heal_water creates
+            # enemy_mncrer_die_start after its EmitProjectile, which returns true even for a projectile with a null start point
+            # (BattleController.CreateProjectile returns it; official client) — the sim names the moment (fx { id, buff, ev })
+            if depth == 0 and ev == '3' and typ.endswith('+CreateEffect') and o.get('_targetType') == 'BUFF_OWNER' \
+                    and isinstance(o.get('_effectKey'), str) and o['_effectKey'].lower() in FX:
+                lst = out.setdefault('killedFx', [])
+                if o['_effectKey'] not in lst:
+                    lst.append(o['_effectKey'])
             gk = o.get('_globalBuffPrefabKey')
             if typ.endswith('+CreateTileBindingGlobalBuff') and isinstance(gk, str) and gk:
                 fx = ((GB or {}).get(gk) or {}).get('tileEffect')
@@ -1604,6 +1615,16 @@ def render_entry(r, projs):
                         if names and not (ev == '1' and sk in buff_fx):
                             lst = buff_event.setdefault(sk, {}).setdefault(ev, [])
                             lst += [x for x in names if x not in lst]
+    # (2026-12-16) and what a buff it holds creates on it as it is killed (template `killedFx`, ON_OWNER_KILLED) — by that
+    # buff's own key under '3': 新手祭司学徒's enemy_mncrer_heal_water → enemy_mncrer_die_start, 远眺's enemy_hummbd_t →
+    # enemy_hummbd_die_02 (render/fxgame.js ebuffSwitch, played where it falls: not held by it)
+    for a in r['abilities']:
+        for kk in ('buffs', 'activeBuffs', 'passiveBuffs'):
+            for b in a.get(kk) or []:
+                names = [x for x in (b.get('template') or {}).get('killedFx') or [] if x not in STATUS_DRAWN]
+                if names and b.get('key'):
+                    lst = buff_event.setdefault(b['key'], {}).setdefault('3', [])
+                    lst += [x for x in names if x not in lst]
     if buff_event:
         out['buffEvent'] = buff_event
     if switched['24']:
