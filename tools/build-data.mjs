@@ -3377,7 +3377,8 @@ function abilityFace(t) {
 
 /**
  * The official projectiles of an enemy (tools/assets/local-enemy-projectiles.json, tools/local-extract/enemy_projectiles.py)
- * → enemies.json `proj` (its normal attack's shot: the unblocked one, Attack, else the blocked one, Combat), `projModes`
+ * → enemies.json `proj` (its normal attack's shot: that of the ability its swing is timed by — swingSlot, the attack's own
+ * pick: a melee enemy's blocked one, Combat, when it has one of its own, else the unblocked one, Attack, else Combat), `projModes`
  * ({mode name: shot} — a later mode that shoots another one), `skills[i].proj` (+ `projAlt`: the skill's other shots;
  * the skill matched by its GameObject name, case-insensitive — the client's `Skills/Boomb` is the table's `boomb`) and
  * `talentProj` ({talent name: shot}). A shot = `{ key, mount, move, speed, … }`: the projectile prefab key, the model
@@ -3388,10 +3389,17 @@ function abilityFace(t) {
  */
 /** The loop types of an enemy shot's mount group the sim takes (server/sim/ai.js mountGroupFrom; Entity.MountPointGroup.LoopType). */
 const MOUNT_LOOPS = new Set(['LOOP', 'RANDOM']);
-function enemyProjectiles(ctx, spineId, key) {
+function enemyProjectiles(ctx, spineId, key, applyWay) {
   const src = ctx.enemyProjectiles;
   const e = src?.enemies?.[spineId] ?? src?.enemies?.[key];
   if (!e) return null;
+  const t = enemyTiming(ctx, spineId, key);
+  // (2026-12-17) a mode's shot is the one of the ability its swing uses (swingSlot); a prefab without a timing row: Attack's,
+  // else Combat's
+  const shotOf = (/** @type {any} */ m, /** @type {any} */ tm) => {
+    const slot = swingSlot(tm, applyWay);
+    return slot === 'none' ? null : slot ? m[slot] : m.attack ?? m.combat;
+  };
   const rec = (s, talent = false) => {
     if (!s || typeof s.key !== 'string') return null;
     const p = src.projectiles?.[s.key];
@@ -3424,10 +3432,10 @@ function enemyProjectiles(ctx, spineId, key) {
       ...(s.byShot ? { byShot: s.byShot } : {}), ...shot };
   };
   // null: the prefab was read and its normal attack has no projectile (the client hits at the strike)
-  const proj = rec(e.attack ?? e.combat) ?? null;
+  const proj = rec(shotOf(e, t)) ?? null;
   const projModes = {};
   for (const m of e.modes || []) {
-    const r = rec(m.attack ?? m.combat);
+    const r = rec(shotOf(m, !t ? undefined : m.name === t.mode0 || !t.modes ? t : t.modes[m.name] ?? t));
     if (r && r.key !== proj?.key) projModes[m.name] = r;
   }
   const lower = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.toLowerCase(), v]));
@@ -3796,6 +3804,21 @@ function enemyHasAttackSlot(ctx, spineId, key) {
       + '(emptyAttack \'?\'): name its MonoScript in attack_timing.py EMPTY_ATTACK (docs/rules/sim.md 「적 스킬 = 일반 공격 차례」)');
   }
   return t.emptyAttack === 'active';
+}
+
+/**
+ * Which record of a mode's local-enemy-projectiles.json row its normal attack's shot is (enemyProjectiles): that of the
+ * ability meleePick times its swing by, from the mode's local-attack-timing.json record `t` — 'combat' when that is its own
+ * `combat` ability, 'attack' otherwise, 'none' when the mode has no such ability; null without a record (not read). A melee
+ * enemy strikes only its blocker, with its `combat` ability: 乌萨斯突击者队长's and 新生血裔's Combat holds no
+ * `_projectileKey` and hits at the strike, and their Attack, which shoots, takes only a unit holding a buff no unit of this
+ * mode holds (`mark_neutral[effect]`, `enemy_bmbcar1_passive`), so it is never cast (docs/rules/sim.md 「일반 공격 타이밍」,
+ * 공식 클라에서 확인 2026-12-17).
+ */
+function swingSlot(t, applyWay) {
+  if (!t) return null;
+  const ab = meleePick(t, applyWay);
+  return ab == null ? 'none' : ab === t.combat ? 'combat' : 'attack';
 }
 
 /** An enemy's attack ability (local-attack-timing.json `enemies`): the blocked one (Combat) for a melee enemy, else Attack. */
@@ -4817,7 +4840,7 @@ function buildEnemies(ctx) {
     if (enemyCombat && enemyTiming(ctx, mv(data.prefabKey) || key, key)?.attack) attackAnim.combat = enemyAttackAnim(ctx.manifest, mv(data.prefabKey) || key, enemyCombat, true, timingRow);
     const attackModes = attackAnim ? enemyModeAnims(ctx, mv(data.prefabKey) || key, key, applyWay, attackAnim) : null;
     if (attackModes) { attackAnim.mode0 = enemyTiming(ctx, mv(data.prefabKey) || key, key).mode0; attackAnim.modes = attackModes; }
-    const shots = enemyProjectiles(ctx, mv(data.prefabKey) || key, key);
+    const shots = enemyProjectiles(ctx, mv(data.prefabKey) || key, key, applyWay);
     enemyShotFroms(ctx, mv(data.prefabKey) || key, attackAnim, shots);
     enemyTalentShotFroms(ctx, mv(data.prefabKey) || key, shots, attackAnim);
     const stealth = enemyStealth(ctx, mv(data.prefabKey) || key, key);

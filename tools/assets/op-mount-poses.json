@@ -171,7 +171,6 @@
  "enemy_1283_sgkill_2": {"Attack@0.4":{"muzzle":{"F":[157.54,278.31]}}},
  "enemy_1305_mhslim": {"Attack@0.667":{"muzzle":{"F":[-1.65,186.17]}}},
  "enemy_1305_mhslim_2": {"Attack@0.667":{"muzzle":{"F":[-1.65,186.17]}}},
- "enemy_1360_dfello": {"Combat@0.4":{"muzzle":{"F":[32.65,84.69]}}},
  "enemy_1361_dthrow": {"Attack@1":{"muzzle":{"F":[176.66,282.62]}}},
  "enemy_1361_dthrow_2": {"Attack@1":{"muzzle":{"F":[176.48,282.68]}}},
  "enemy_1373_ltnhor": {"Attack@0.667":{"muzzle":{"F":[100.61,122.88]}}},

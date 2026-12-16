@@ -154,6 +154,12 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   // season's tables add an enemy)
   assert.deepEqual(E3.enemy_1111_ucommd_2.attackAnim, { clip: 'Combat', dur: 1.167, hit: 0.6, max: 1.1 });
   assert.deepEqual(E3.enemy_1401_pogpro_2.attackAnim, { clip: 'Attack', dur: 1.067, hit: 0.467, max: 1, det: 1 });
+  // a melee enemy's shot is the one of the ability it swings (tools/build-data.mjs swingSlot): 突击者队长's and 新生血裔's
+  // Combat has no projectile, and their Attack, which shoots, is never cast here (its selector wants a buff no unit of the
+  // mode holds) — no `proj` for the strike to fly (docs/rules/sim.md 「일반 공격 타이밍」). 突击者队长's row is read: its
+  // Attack's motion stands (tools/assets/local-enemy-projectiles.json, enemy_projectiles.py --season-new)
+  for (const k of ['enemy_1111_ucommd_2', 'enemy_1360_dfello']) assert.ok(!E3[k].proj && !E3[k].attackAnim.from, `${k}: its Combat shoots nothing — docs/rules/sim.md 「일반 공격 타이밍」`);
+  assert.equal(E3.enemy_1111_ucommd_2.attackMotion, 1);
   const noClip = fresh.filter((k) => !E3[k].attackAnim);
   assert.deepEqual(noClip.sort(), ['enemy_9027_acfnca', 'enemy_9036_acweb', 'enemy_9038_achest']);
   for (const k of noClip) assert.equal(E3[k].applyWay, 'NONE', k);
