@@ -643,24 +643,26 @@ export const KIT_OFFICIAL = {
   // billro_beidong_buff_03 (modes.json attach[2]): her Default mode's look stays through that skill (fxgame.js
   // defaultModeFx ends it at the start, this plays it again until the end)
   // 涤火杰西卡 S3's shell (kits/ops/op-jesca2.js): ExtraBomb's `_castEffects` as it fires, projectile_chr_jesca2_s3_bomb's
-  // `_mainEffect` along its flight to the end point of her range ('bombardShell' x / y; speed 5), and its `_effectsWhenStop`
-  // where it stops — the first enemy it touches, often before that end point ('bombard' x / y), which ends the flight
+  // `_mainEffect` along its flight to the end point of her range ('bombardShell' x / y) at its record's speed (the event's `speed`,
+  // the kit's namedRec; none: not drawn), and its `_effectsWhenStop` where it stops — the first enemy it touches, often before
+  // that end point ('bombard' x / y), which ends the flight
   bombardShell: {
-    jesca2: cite(['char_1034_jesca2/Modes/S3/Body/Attack/ExtraBomb', 'projectile_chr_jesca2_s3_bomb'], () => ({
-      play: [{ n: 'jesca2_skill_03_start_02', life: 'once', cast: true }, { n: 'jesca2_skill_03_trail_02', fly: 5, tag: 'jesca2Shell' }],
-    })),
+    jesca2: cite(['char_1034_jesca2/Modes/S3/Body/Attack/ExtraBomb', 'projectile_chr_jesca2_s3_bomb'], (o) => (Number(o.speed) > 0 ? {
+      play: [{ n: 'jesca2_skill_03_start_02', life: 'once', cast: true }, { n: 'jesca2_skill_03_trail_02', fly: Number(o.speed), tag: 'jesca2Shell' }],
+    } : null)),
   },
-  // 위셔델's 혼령의 그림자 strike: sktok_wisdel_wward `_castEffects` on the shade, then projectile_chr_wisdel_token (`_speed` 15, `_throwEffect`
-  // `_mainEffect`) with its `_effectsWhenHit` on the target. The sim's event comes as the shot leaves (its Attack clip's OnAttack
-  // frame, one step after the cast): the line from the shade's muzzle (`mount`) over the sim's `flight` (2026-12-15)
+  // 위셔델's 혼령의 그림자 strike: sktok_wisdel_wward `_castEffects` on the shade, then projectile_chr_wisdel_token (`_throwEffect`
+  // `_mainEffect`, at its record's speed — the event's `speed`, data `skillShots`; none: not drawn) with its `_effectsWhenHit` on the
+  // target. The sim's event comes as the shot leaves (its Attack clip's OnAttack frame, one step after the cast): the line from
+  // the shade's muzzle (`mount`) over the sim's `flight` (2026-12-15)
   burst: {
-    wisdel: cite(['sktok_wisdel_wward', 'projectile_chr_wisdel_token'], (o) => ({
+    wisdel: cite(['sktok_wisdel_wward', 'projectile_chr_wisdel_token'], (o) => (Number(o.speed) > 0 ? {
       play: [
         { ...once('token_wisdel_attack_01_start', 'id'), bundle: 'wisdel_token' },
-        { n: 'token_wisdel_attack_01_line', fly: 15, from: 'id', to: 'target', bundle: 'wisdel_token', ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) },
+        { n: 'token_wisdel_attack_01_line', fly: Number(o.speed), from: 'id', to: 'target', bundle: 'wisdel_token', ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) },
         { ...once('token_wisdel_attack_01_hit', 'target'), after: 'fly', bundle: 'wisdel_token' },
       ],
-    })),
+    } : null)),
   },
   bombard: {
     jesca2: cite('projectile_chr_jesca2_s3_bomb', () => ({ stop: ['jesca2Shell'], play: [once('jesca2_skill_03_hit_02', 'point')] })),
@@ -712,14 +714,15 @@ export const KIT_OFFICIAL = {
     ] })),
   },
   // 新约能天使: S3's strike on her coordinate (`signal` fireToToken: S3FireToToken fires projectile_chr_angel2_s3_start —
-  // `_mainEffect` angel2_skill_3_begin_trail_01 at `_speed` 10, its `_effectsWhenReached` angel2_skill_3_begin_range_01 where
+  // `_mainEffect` angel2_skill_3_begin_trail_01 at its record's speed (the event's `speed`, the kit's namedRec; none: not
+  // drawn), its `_effectsWhenReached` angel2_skill_3_begin_range_01 where
   // it lands; its cast angel2_skill_3_begin_start_001 — an empty prefab — on her: char_modes.py keeps that ability's casts out
   // of the S3 mode's attack bindings, which played it with every attack, 2026-10-21); her talent's bomb
   // (CommonAbilities/TalentBomb: projectile_chr_angel2_t1 without a trail, `_hitEffects` angel2_buff_01_trail_01 on the
   // enemy it marks, `tgt`). angel2_skill_3_ground_01: no client reference.
   airstrike: {
     angel2: cite(['char_1041_angel2/Modes/S3/Body/Attack/S3FireToToken', 'projectile_chr_angel2_s3_start', 'char_1041_angel2/Others/Direction/CommonAbilities/TalentBomb'], (o) => (o.signal === 'fireToToken'
-      ? { play: [{ tpl: 'char_1041_angel2/Modes/S3/Body/Attack/S3FireToToken', on: 'op', life: 'once' }, { tpl: 'projectile_chr_angel2_s3_start', fly: 10 }] }
+      ? (Number(o.speed) > 0 ? { play: [{ tpl: 'char_1041_angel2/Modes/S3/Body/Attack/S3FireToToken', on: 'op', life: 'once' }, { tpl: 'projectile_chr_angel2_s3_start', fly: Number(o.speed) }] } : null)
       : { play: [once('angel2_buff_01_trail_01', 'tgt')] })),
   },
   // 缪尔赛思: her 流形 copies an operator (mlyss_wtrman_switch_melee_trigger / _range_trigger: CreateEffect
@@ -730,16 +733,17 @@ export const KIT_OFFICIAL = {
   // (2026-11-07) … a ranged 流形 splits (talent 2 SpawnTokenCommon every N attacks, S3 SpawnTokenS3 on its x-5 tiles): the copy
   // `id` takes mlyss_wtrman_summon[trigger] (INFINITY, `overrideEffectKey` token_10030_mlyss_wtrman_split_start_01) while it
   // stands, and the 流形's EmitProjectile / EmitProjectileS3 flies projectile_chr_mlyss_wtrman (`_mainEffect` _split_trail_01,
-  // `_speed` 4) from it (`src`) to that tile — `_raiseHeight` 0.8 only beyond `_noRaiseHeightThreshold` 1.3, so none to a
+  // at its record's speed: the event's `speed`, the token's `shot.talents[2]` / `skillShots`; none: that projectile not drawn)
+  // from it (`src`) to that tile — `_raiseHeight` 0.8 only beyond `_noRaiseHeightThreshold` 1.3, so none to a
   // neighbouring tile. (2026-11-16) The copy is born in mode Recharge (its mlyss_wtrman_t_1[trigger] puddle token_10030_mlyss_wtrman_c0)
   // with mlyss_wtrman_range[mark]: its mlyss_wtrman_born_trigger (triggerInterval 0.2 s) casts mlyss_wtrman_switch_range with
   // _c0_to_c3, whose `_preDelay` 1 s ends the mode; its mlyss_wtrman_summon[override] ON_BUFF_FINISH plays _c3_to_c0 as it goes
   split: {
-    mlyss: cite(['mlyss_wtrman_summon[trigger]', 'projectile_chr_mlyss_wtrman', 'mlyss_wtrman_t_1[trigger]', 'mlyss_wtrman_born_trigger', 'mlyss_wtrman_summon[override]'], () => ({ play: [
+    mlyss: cite(['mlyss_wtrman_summon[trigger]', 'projectile_chr_mlyss_wtrman', 'mlyss_wtrman_t_1[trigger]', 'mlyss_wtrman_born_trigger', 'mlyss_wtrman_summon[override]'], (o) => ({ play: [
       { tpl: 'mlyss_wtrman_summon[trigger]', bundle: 'mlyss_token', on: 'id', life: 'unit', end: 'token_10030_mlyss_wtrman_c3_to_c0' },
       { n: 'token_10030_mlyss_wtrman_c0', bundle: 'mlyss_token', on: 'id', life: MANIFOLD_BORN_TRIGGER + MANIFOLD_SWITCH },
       { n: 'token_10030_mlyss_wtrman_c0_to_c3', bundle: 'mlyss_token', on: 'id', life: 'once', after: MANIFOLD_BORN_TRIGGER },
-      { tpl: 'projectile_chr_mlyss_wtrman', bundle: 'mlyss_token', fly: 4, from: 'src', to: 'id' }] })),
+      ...(Number(o.speed) > 0 ? [{ tpl: 'projectile_chr_mlyss_wtrman', bundle: 'mlyss_token', fly: Number(o.speed), from: 'src', to: 'id' }] : [])] })),
   },
   // … S3 refills a 流形 or copy already on those tiles (`_buffsToExistToken` mlyss_wtrman_[summon_refresh]: ON_BUFF_START
   // token_10030_mlyss_wtrman_refresh_01 on it); the casting 流形 is one of them (its own tile is in x-5), and its cast is

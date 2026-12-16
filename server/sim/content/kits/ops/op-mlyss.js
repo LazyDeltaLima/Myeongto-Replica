@@ -112,7 +112,7 @@ const TOKEN_S3 = 'sktok_mlyss_wtrman_3';
  * The copy stands at once: SpawnTokenS3 and EmitProjectileS3 are two abilities of the token skill, the spawn does not wait for
  * the projectile (official client); so does its talent 2's split (SpawnTokenCommon beside the projectile's ability). A split
  * carries that projectile's `flight` (projectile_chr_mlyss_wtrman: the 流形's hit point → the tile, PARACURVE at `_speed` 4 —
- * shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」), which the view draws.
+ * shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」) and its `speed`, which the view draws.
  * @param {Battle} battle @param {Unit} unit @param {string} tokId @param {Unit} t @param {number} r @param {number} c @param {number} dur @param {boolean} [s3]
  */
 function splitCopy(battle, unit, tokId, t, r, c, dur, s3 = false) {
@@ -124,7 +124,8 @@ function splitCopy(battle, unit, tokId, t, r, c, dur, s3 = false) {
   // (its talent 2's: the same projectile from the 流形's prefab ability `Others/Direction/Talents/2` beside its SpawnTokenCommon —
   // data `shot.talents[2]`, tools/build-data.mjs tokenShot)
   const shot = s3 ? t.def?.skillShots?.[TOKEN_S3] : t.def?.shot?.talents?.['2'];
-  const flown = shot ? { flight: shotPath(t, shot, { x: cl.x, y: cl.y }).flight } : null;
+  const path = shot ? shotPath(t, shot, { x: cl.x, y: cl.y }) : null;
+  const flown = path ? { flight: path.flight, speed: path.speed } : null;
   battle.fx('split', { x: cl.x, y: cl.y, id: cl.id, src: t.id, s3: s3 ? 1 : 0, ...flown, by: unit.id });   // `by` her: render/fx/kitofficial.js
   return cl;
 }

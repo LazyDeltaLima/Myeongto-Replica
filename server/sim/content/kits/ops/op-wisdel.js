@@ -124,8 +124,8 @@ function wisdelWard(bb) {
             if (!live(unit) || !t.alive) return;
             const { speed, ends, flight } = shotPath(unit, shot, t);
             // src: the effects are in her bundles (kitofficial.js), the line from the shade's muzzle (`mount`) over the sim's
-            // `flight`; its sounds: the skill's RangedAttack ON, then its shot's HIT as it reaches
-            battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id, mount: shot?.mp, flight, k: ['wisdel:tokenon', ['wisdel:token', flight]] });
+            // `flight` at the record's `speed`; its sounds: the skill's RangedAttack ON, then its shot's HIT as it reaches
+            battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id, mount: shot?.mp, flight, speed, k: ['wisdel:tokenon', ['wisdel:token', flight]] });
             battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'none', source: unit,
               onHit: (/** @type {ShotHit} */ c) => {
                 const e = c.target;

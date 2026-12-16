@@ -53,7 +53,7 @@
 //   a shield stands next to her (the mark: at the cast, or a shield deployed during the skill — at most one pending), she
 //   fires a shell as soon as she is not stunned / frozen / asleep / disarmed: an attack that spends no bullet, cuts her
 //   swing and leaves her attack ready at once (jesca2_s_3[bomb] InterruptCharacterAttack _resetAndClearCD — the cooldown
-//   is cleared, not restarted; confirmed in the official client); it flies at BOMB_SPEED from her
+//   is cleared, not restarted; confirmed in the official client); it flies at its record's speed (BOMB) from her
 //   position to the centre of the farthest tile straight ahead of her current range, hits the first enemy it touches
 //   (BOMB_HIT_RADIUS, ground or air) or the end point, and explodes: every selectable enemy within
 //   attack@extrabomb.projectile_range is stunned attack@extrabomb.stun s, then takes attack@extrabomb.atk_scale × her ATK at
@@ -63,7 +63,7 @@
 //   filter is her own hit-rate roll at the cast, not the target's dodge). Confirmed in the official client. The skill's
 //   end drops a pending shell.
 
-import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid, namedRec } from '../shared/tier1.js';
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
@@ -81,8 +81,9 @@ const S2 = 'skchr_jesca2_2';
 const S3 = 'skchr_jesca2_3';
 /** Her summon 机动盾牌 (talent 灵活应变). */
 export const SHIELD = 'token_10032_jesca2_jckshd';
-/** S3 shell (PRTS 备注 / projectile_chr_jesca2_s3_bomb): flight speed (tiles / s) and collision radius. */
-const BOMB_SPEED = 5;
+/** S3 shell: its projectile, whose flight speed (tiles / s, `_speed` 5) is its record's (data `shot.named`, kits/shared/tier1.js
+ *  namedRec), and its collision radius (PRTS 备注). */
+const BOMB = 'projectile_chr_jesca2_s3_bomb';
 const BOMB_HIT_RADIUS = 0.5;
 /** The shell's explosion radius when the blackboard lacks it (PRTS "爆炸半径1.7"). */
 const BOMB_BLAST_FALLBACK = 1.7;
@@ -185,7 +186,7 @@ function shieldKit(owner, { s1Ext }) {
 }
 
 /**
- * S3's shell: from her tile straight ahead to the centre of the farthest tile of her current range, at BOMB_SPEED; the
+ * S3's shell: from her tile straight ahead to the centre of the farthest tile of her current range, at BOMB's record speed; the
  * first selectable enemy within BOMB_HIT_RADIUS (ground or air) or the end point sets it off.
  * @param {Battle} battle @param {Unit} unit @param {Bb} b3
  */
@@ -198,12 +199,14 @@ function fireBomb(battle, unit, b3) {
     scale: num(b3['attack@extrabomb.atk_scale'], 2.5),
     radius: num(b3['attack@extrabomb.projectile_range'], BOMB_BLAST_FALLBACK),
     stun: num(b3['attack@extrabomb.stun'], 5),
+    speed: namedRec(unit, BOMB).speed,
   };
   (unit.mem.jescaShells ??= []).push(bomb);
   // jesca2_s_3[bomb] InterruptCharacterAttack (_resetCD, then _resetAndClearCD): her swing is cut and her attack is ready
   // at once (Ability.ResetCooldown(false): no wait for the first period — confirmed in the official client)
   unit.swing = null; unit.castLeft = 0; unit.atkCd = 0;
-  battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / BOMB_SPEED, signal: 'extraBomb', attackTurn: 1, k: 'jesca2:s3shell' });
+  // `speed`: the view flies the shell's `_mainEffect` at it (render/fx/kitofficial.js 'bombardShell')
+  battle.fx('bombardShell', { x: bomb.tx, y: bomb.ty, id: unit.id, r: bomb.radius, t: hypot(bomb.tx - bomb.x, bomb.ty - bomb.y) / bomb.speed, speed: bomb.speed, signal: 'extraBomb', attackTurn: 1, k: 'jesca2:s3shell' });
 }
 
 /** Move the shells one tick; a shell touching an enemy or reaching its end point explodes. @param {Battle} battle @param {Unit} unit @param {number} dt */
@@ -214,7 +217,7 @@ function flyShells(battle, unit, dt) {
   for (const s of list) {
     const dx = s.tx - s.x, dy = s.ty - s.y;
     const d = hypot(dx, dy);
-    const step = BOMB_SPEED * dt;
+    const step = s.speed * dt;
     let hit = battle.foesInRadius(s.x, s.y, BOMB_HIT_RADIUS).length > 0;
     if (!hit) {
       if (d <= step) { s.x = s.tx; s.y = s.ty; hit = true; } else { s.x += (dx / d) * step; s.y += (dy / d) * step; }

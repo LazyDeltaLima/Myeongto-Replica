@@ -347,6 +347,10 @@ test('S3 shell: with her shield next to her at the cast it flies ahead at 5 tile
     const atk = u.s.atk;
     // the shell cuts her swing and clears her attack cooldown (InterruptCharacterAttack _resetAndClearCD) — not a restart
     assert.ok(h.runUntil(() => (u.mem.jescaShells?.length ?? 0) > 0, 1), `${label(f)}: the shell is fired`);
+    // its speed is projectile_chr_jesca2_s3_bomb's record (data `shot.named`, kits/shared/tier1.js namedRec), and it rides the event
+    const rec = u.def.raw.shot.named.projectile_chr_jesca2_s3_bomb;
+    assert.equal(rec.speed, 5, `${label(f)}: the record's _speed`);
+    assert.equal(h.eventsOf('fx').find((x) => x[1] === 'bombardShell' && x[4].id === u.id)?.[4].speed, rec.speed, `${label(f)}: the event's speed (render/fx/kitofficial.js 'bombardShell')`);
     assert.ok(u.atkCd === 0 && !u.swing, `${label(f)}: her attack is ready at once (cooldown ${u.atkCd})`);
     assert.ok(h.runUntil(() => bombHits(h, u).length > 0, 2), `${label(f)}: the shell lands`);
     // from (10, 4) to the enemy at (10, 7): it touches it 0.5 before, at x 6.5, i.e. 2.5 tiles in 0.5 s

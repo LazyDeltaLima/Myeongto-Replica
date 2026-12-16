@@ -174,6 +174,7 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     const burst = h.eventsOf('fx').find((x) => x[1] === 'burst' && x[4].id === w.id)?.[4];
     assert.ok(castAt != null && hitAt != null && burst, 'it cast, shot and hit');
     assert.ok(burst.mount === 2 && burst.flight > 0 && burst.target === post.id, 'the shot\'s point and flight ride the event');
+    assert.equal(burst.speed, rec.speed, 'its record speed rides the event (render/fx/kitofficial.js \'burst\' flies the line at it)');
     const late = hitAt - castAt;
     assert.ok(late >= rec.at + burst.flight - 2 * h.b.dt - 1e-9 && late <= rec.at + burst.flight + 3 * h.b.dt,
       `the hit ${late.toFixed(3)} s after the cast: the OnAttack frame ${rec.at} + the flight ${burst.flight.toFixed(3)} (not at once)`);

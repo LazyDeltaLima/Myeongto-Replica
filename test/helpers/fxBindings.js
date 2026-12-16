@@ -69,7 +69,7 @@ export const HIT_KEYS = Object.freeze(['bubble_t_1[atk_down]', 'etlchi_s_2[aoe]'
 const KIT_O = [
   {}, { left: 0 }, { left: 1 }, { n: 0 }, { n: 1 }, { n: 2 }, { n: 1, max: 3 }, { n: 2, max: 3 }, { n: 3, max: 3 }, { n: -1 }, { charged: 0 }, { charged: 1 },
   { skill: 'swire2_3', targets: [4, 5], speed: 8 }, { skill: 'archet_1', targets: [4, 5], from: 3, speed: 6 }, { token: 'token_10058_sbell2_icetgt' },
-  { cells: [[0, 0, 1], [0, 1, 2], [0, 2, 5], [0, 3, 0]] }, { mode: 'Range' }, { mode: 'Melee' }, { signal: 'fireToToken' },
+  { cells: [[0, 0, 1], [0, 1, 2], [0, 2, 5], [0, 3, 0]] }, { mode: 'Range' }, { mode: 'Melee' }, { signal: 'fireToToken', speed: 10 },
   { signal: 'bomb' }, { name: 'extradition' }, { id: 1, src: 1 }, { cap: 12, n: 12, sk: 1 }, { cap: 12, n: 12, sk: 2 },
   { cap: 12, n: 12, sk: 3 }, { duration: 5 }, { t: 3 }, { ids: [6], off: [7] }, { t: [[6, 0], [7, 1], null] }, { src: 6, cd: 1.5 },
   { s: 1 }, { s: 2, shot: 1 }, { s: 3 }, { n: 6, max: 6 }, { dur: 4, tile: 31 },   // 冻河's 触发型效果, 塔露拉's 奥术 / footprint
@@ -77,6 +77,7 @@ const KIT_O = [
   { k: 'snhunt_t[effect]', by: 4, fly: 1 },   // … on a flying unit
   { skill: 'dminon:spread', cells: [[0, 0]] }, { skill: 'dminon:boundary', cells: [[0, 0]] },   // 테리토리야's tile hits
   { on: 1 },   // 메커니스트's 屏障 breaking while S2 runs
+  { speed: 10 },   // a projectile a kit hands its record speed (涤火杰西卡's shell, 维什戴尔's shade, 缪尔赛思's split)
   { k: 'amiya3:s1' },   // 아미야 의료 형태 S1
   { skill: 'morphs:wake' }, { k: 'morphs:rush', mount: 0, flight: 0.5 },   // 莫菲丝's 噩梦 waking, her 卡尔顿's rush
 ];

@@ -392,6 +392,7 @@ test('流形 under her S3: each split copy stands at once and its event carries 
     // the hit point to the tile over 4 tiles / s (shotPath), not the roots' distance
     const want = shotPath(m, rec, { x: cl.x, y: cl.y }).flight, roots = Math.hypot(cl.x - m.x, cl.y - m.y) / rec.speed;
     assert.ok(s.flight > 0 && Math.abs(s.flight - want) < 1e-9 && Math.abs(want - roots) > 1e-3, `split ${s.id}: flight ${s.flight} (record ${want}, roots ${roots})`);
+    assert.equal(s.speed, rec.speed, `split ${s.id}: the record speed the view flies it at`);
   }
   assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
 });
@@ -417,6 +418,7 @@ test('流形 copying a ranged operator: its Range mode attack has no projectile 
     const cl = h.b.allyUnits.find((x) => x.id === s.id);
     const want = shotPath(m, rec, { x: cl.x, y: cl.y }).flight;
     assert.ok(s.s3 === 0 && s.flight > 0 && Math.abs(s.flight - want) < 1e-9, `split ${s.id}: flight ${s.flight} (record ${want})`);
+    assert.equal(s.speed, rec.speed, `split ${s.id}: the record speed the view flies it at`);
   }
   assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
 });

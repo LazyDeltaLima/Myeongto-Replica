@@ -2319,7 +2319,14 @@
   `ChargeAttackS2` `_projectileKey`·`_mergeProjectileKey`)와 S3 튕김(`veenBounce`), 스와이어 디 엘리건트 위트(`char_1033_swire2`, 오퍼레이터)
   S3 끝의 금화(`coin`, `CommonAbilities/RandomGold` — 이 모드에서 S3가 닫히지 않아 보내는 키트가 없음), 이네스(`char_4087_ines`,
   오퍼레이터) S3 회수(`beam`, S3 공격의 `_extraProjectileKeys`). 값은 전과 같다(10·5·10·10·8·10). 사건에 속도가 없으면 그리지 않는다.
-  재발 방지: `test/content/op_taraxa.test.js`·`op_veen.test.js`·`test/sim/talent-shot-events.test.js`(사건 속도 = 기록),
+  둘째 묶음(같은 날): 제시카 더 리버레이티드(`char_1034_jesca2`, 오퍼레이터) S3 포탄(`bombardShell`, `projectile_chr_jesca2_s3_bomb` 5 —
+  시뮬의 비행도 같은 기록을 읽어 키트의 손 상수 `BOMB_SPEED`를 지움), 엑시아 더 뉴 커버넌트(`char_1041_angel2`, 오퍼레이터) S3 좌표 포격
+  (`airstrike` `fireToToken`, `projectile_chr_angel2_s3_start` 10 — named), 소환물의 스킬·재능 탄은 이미 키트가 비행 시간을 재던 기록
+  (`skillShots`·`shot.talents`, `shotPath`)의 `speed`를 함께 실음: 위셔델(`char_1035_wisdel`, 선발 오퍼레이터)의 혼령의 그림자 일격(`burst`,
+  `sktok_wisdel_wward` → `projectile_chr_wisdel_token` 15), 뮤엘시스(`char_249_mlyss`, 오퍼레이터)의 유동체 분열(`split`,
+  `projectile_chr_mlyss_wtrman` 4 — 재능 2 `shot.talents[2]`·S3 `skillShots.sktok_mlyss_wtrman_3`; 속도가 없으면 탄만 빼고 복제의 이펙트는 그림).
+  재발 방지: `test/content/op_taraxa.test.js`·`op_veen.test.js`·`op_jesca2.test.js`·`kits_alt_t6.test.js`(엑시아 더 뉴 커버넌트 S3)·
+  `tokens_devices.test.js`(유동체 분열)·`test/local-patch-diy-wisdel.test.js`·`test/sim/talent-shot-events.test.js`(사건 속도 = 기록),
   `test/render/kit-event-fx.test.js`(속도 없는 사건은 안 그림).
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)

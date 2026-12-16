@@ -884,6 +884,9 @@ test('6_13 新约能天使 S3: the 投递坐标 bombardment hits every enemy wit
   const boom = dealt(h, u, tagged('delivery'));
   assert.ok(boom.some((c) => c.target === near), '1.7 from the coordinate: inside radius 1.8 (radius 1 missed it)');
   assert.ok(!boom.some((c) => c.target === far), '1.9: outside');
+  // the view flies its `_mainEffect` at the projectile's record speed the event carries (data `shot.named`, kits/shared/tier1.js namedRec)
+  const fire = h.eventsOf('fx').find((e) => e[1] === 'airstrike' && e[4].signal === 'fireToToken')?.[4];
+  assert.ok(fire && fire.speed === u.def.raw.shot.named.projectile_chr_angel2_s3_start.speed && fire.speed === 10, `the event's speed (${fire?.speed})`);
   done(h);
 });
 

@@ -193,23 +193,26 @@ test('the rules name prefabs the client binds for that operator', () => {
 // 2026-11-07: 위셔델's kit reused 蕾缪安's 'bombardShell', and a shade's strike and arrival drew the generic ring (the shade has no bundle of
 // its own name, so without `src` the stand-in stayed)
 test("위셔델: the shade's strike is sktok_wisdel_wward's, and the shade's events name her", () => {
-  const strike = kitOfficialPlan('burst', { id: 2, src: 1, target: 3 }, 'wisdel');
+  const strike = kitOfficialPlan('burst', { id: 2, src: 1, target: 3, speed: 15 }, 'wisdel');
   assert.deepEqual(strike.play.map((p) => [p.n, p.bundle]), [['token_wisdel_attack_01_start', 'wisdel_token'], ['token_wisdel_attack_01_line', 'wisdel_token'], ['token_wisdel_attack_01_hit', 'wisdel_token']]);
-  assert.deepEqual([strike.play[1].fly, strike.play[1].from, strike.play[1].to, strike.play[2].after], [15, 'id', 'target', 'fly'], 'projectile_chr_wisdel_token `_speed` 15');
+  // (`speed`: projectile_chr_wisdel_token's record, data `skillShots` — the kit's shotPath; none: not drawn)
+  assert.deepEqual([strike.play[1].fly, strike.play[1].from, strike.play[1].to, strike.play[2].after], [15, 'id', 'target', 'fly'], 'the event\'s record speed');
+  assert.equal(kitOfficialPlan('burst', { id: 2, src: 1, target: 3 }, 'wisdel'), null, 'no record speed: not drawn');
   const kit = readFileSync(path.join(KITS, 'ops/op-wisdel.js'), 'utf8');
   // (2026-12-15) the line leaves the shade's muzzle over the sim's flight (its shot record, docs/rules/sim.md 「투사체의 출발·도착 점」)
-  assert.match(kit, /battle\.fx\('burst', \{[^}]*src: owner\.id, target: t\.id, mount: [^,]+, flight, k: \[.*\] \}\)/);
-  assert.equal(kitOfficialPlan('burst', { id: 2, src: 1, target: 3, mount: 2, flight: 0.2 }, 'wisdel').play[1].mount, 2, 'the line from its MUZZLE');
+  assert.match(kit, /battle\.fx\('burst', \{[^}]*src: owner\.id, target: t\.id, mount: [^,]+, flight, speed, k: \[.*\] \}\)/);
+  assert.equal(kitOfficialPlan('burst', { id: 2, src: 1, target: 3, mount: 2, flight: 0.2, speed: 15 }, 'wisdel').play[1].mount, 2, 'the line from its MUZZLE');
   assert.match(kit, /battle\.fx\('summon', \{[^}]*src: unit\.id \}\)/);
 
 });
 
 test('涤火杰西卡 S3\'s shell: the bomb\'s cast and flight as it fires, its stop effect where it stops; her other attacks do not cast it', () => {
   const ctx = { skill: 2 };
-  const fire = kitOfficialPlan('bombardShell', { id: 1, t: 0.6 }, 'jesca2', ctx);
+  const fire = kitOfficialPlan('bombardShell', { id: 1, t: 0.6, speed: 5 }, 'jesca2', ctx);
   assert.deepEqual(fire.play.map((p) => p.n), ['jesca2_skill_03_start_02', 'jesca2_skill_03_trail_02']);
   assert.equal(fire.play[0].cast, true, 'played as her cast: the facing picks its _up / _down copy');
-  assert.deepEqual([fire.play[1].fly, fire.play[1].tag], [5, 'jesca2Shell'], 'speed 5, as the sim (op-jesca2.js BOMB_SPEED)');
+  assert.deepEqual([fire.play[1].fly, fire.play[1].tag], [5, 'jesca2Shell'], 'the event\'s speed: projectile_chr_jesca2_s3_bomb\'s record, the sim\'s (op-jesca2.js namedRec)');
+  assert.equal(kitOfficialPlan('bombardShell', { id: 1, t: 0.6 }, 'jesca2', ctx), null, 'no record speed: not drawn');
   const stop = kitOfficialPlan('bombard', { id: 1, r: 1.7 }, 'jesca2', ctx);
   assert.deepEqual(stop.stop, ['jesca2Shell'], 'a shell bursting early ends its flight there');
   assert.deepEqual(stop.play.map((p) => [p.n, p.on]), [['jesca2_skill_03_hit_02', 'point']]);
@@ -349,8 +352,10 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   assert.deepEqual(rf.stop, ['mudSleep']);
   assert.deepEqual(rf.play.map((x) => [x.n, x.life]), [['mudrok_skill_03_awake', 'once'], ['mudrok_skill_03_awake_02', 'once'], ['mudrok_skill_03_buff', 'skill']]);
   // 新约能天使: S3's shot flies to her coordinate and its reach effect waits for it; the talent bomb hits the marked enemy
-  const as = kitOfficialPlan('airstrike', { id: 1, signal: 'fireToToken' }, 'angel2', { plays: FIXED });
+  // (`speed`: projectile_chr_angel2_s3_start's record, the kit's namedRec; none: not drawn)
+  const as = kitOfficialPlan('airstrike', { id: 1, signal: 'fireToToken', speed: 10 }, 'angel2', { plays: FIXED });
   assert.deepEqual(as.play, [{ n: 'angel2_skill_3_begin_start_001', on: 'op', life: 'once' }, { n: 'angel2_skill_3_begin_trail_01', fly: 10 }, { n: 'angel2_skill_3_begin_range_01', on: 'point', life: 'once', after: 'fly' }]);
+  assert.equal(kitOfficialPlan('airstrike', { id: 1, signal: 'fireToToken' }, 'angel2', { plays: FIXED }), null, 'no record speed: not drawn');
   assert.deepEqual(kitOfficialPlan('airstrike', { id: 1, tgt: 9 }, 'angel2').play, [{ n: 'angel2_buff_01_trail_01', on: 'tgt', life: 'once' }]);
   // 寒檀 S2's icicle: projectile_chr_sntlla_s2's `_effectsWhenReached` where it lands (its `_effectsWhenHit` is no kit event's)
   assert.deepEqual(kitOfficialPlan('iceSpike', { id: 1, x: 2, y: 3 }, 'sntlla', { plays: FIXED }).play, [{ n: 'sntlla_skill_02_start_01', on: 'point', life: 'once' }]);
@@ -364,11 +369,14 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   // … its split: the copy holds summon[trigger]'s split_start_01 while it stands, the shot flies from the 流形 (`src`) to it; a
   // refill: refresh_01 on the refilled one, and on the casting 流形 SpawnTokenS3's cast too; a melee 流形's S3 pulse; all hers (`by`)
   // (2026-11-16: born in mode Recharge, its puddle until its switch to Range — c0 → c3 after born_trigger's 0.2 s —, c3 → c0 as it goes)
-  assert.deepEqual(kitOfficialPlan('split', { id: 9, src: 4, by: 1 }, 'mlyss', { plays: FIXED }).play, [
+  // (the shot at the event's `speed`: projectile_chr_mlyss_wtrman's record, the token's shot — the kit's shotPath; none: no shot)
+  const splitCopy = [
     { n: 'token_10030_mlyss_wtrman_split_start_01', bundle: 'mlyss_token', on: 'id', life: 'unit', end: 'token_10030_mlyss_wtrman_c3_to_c0' },
     { n: 'token_10030_mlyss_wtrman_c0', bundle: 'mlyss_token', on: 'id', life: 1.2 },
-    { n: 'token_10030_mlyss_wtrman_c0_to_c3', bundle: 'mlyss_token', on: 'id', life: 'once', after: 0.2 },
-    { n: 'token_10030_mlyss_wtrman_split_trail_01', bundle: 'mlyss_token', fly: 4, from: 'src', to: 'id' }]);
+    { n: 'token_10030_mlyss_wtrman_c0_to_c3', bundle: 'mlyss_token', on: 'id', life: 'once', after: 0.2 }];
+  assert.deepEqual(kitOfficialPlan('split', { id: 9, src: 4, by: 1, speed: 4 }, 'mlyss', { plays: FIXED }).play, [
+    ...splitCopy, { n: 'token_10030_mlyss_wtrman_split_trail_01', bundle: 'mlyss_token', fly: 4, from: 'src', to: 'id' }]);
+  assert.deepEqual(kitOfficialPlan('split', { id: 9, src: 4, by: 1 }, 'mlyss', { plays: FIXED }).play, splitCopy, 'no record speed: no shot');
   // its fall (docs/rules/fx.md 「뮤엘시스 유동체의 쓰러짐」): back to c0 by the mode it fell in, the puddle until it stands again where
   // it lay, then c0 → its form; its deployment (`born`) the same switch on it, the puddle for the cast's 1 s
   const down = (mode) => kitOfficialPlan('manifoldDown', { id: 4, by: 1, mode, t: 26 }, 'mlyss').play.map((p) => [p.n, p.on, p.life]);
@@ -451,7 +459,7 @@ test('the kits send what the rules read', () => {
   for (const [f, re] of [
     ['op-demetr.js', /second: 1, k: 'demetr:s3fly'/], ['op-demetr.js', /back: 1, k: 'demetr:s3back'/],
     ['op-monstr.js', /fromX, fromY, k: 'monstr:s3move'/], ['op-monstr.js', /back: 1, k: 'monstr:s3back'/],
-    ['op-shu.js', /tiles: fresh, k: 'shu:t1'/], ['op-shu.js', /src: unit\.id, k: 'shu:back'/], ['op-angel2.js', /signal: 'fireToToken', k: 'angel2:s3fire'/],
+    ['op-shu.js', /tiles: fresh, k: 'shu:t1'/], ['op-shu.js', /src: unit\.id, k: 'shu:back'/], ['op-angel2.js', /signal: 'fireToToken', speed: namedRec\([^)]+\)\.speed, k: 'angel2:s3fire'/],
     ['op-lumen.js', /chargeStageKey\(unit, 'lumen', n\)/], ['op-haruka.js', /k: 'haruka:lev'/], ['op-mantra.js', /k: 'mantra:s3'/],
     ['op-logos.js', /k: 'logos:s1kill'/], ['op-lmlee.js', /kind: 'lmlee', k: 'lmlee:t2'/], ['op-jesca2.js', /kind: 'turn', shield: t\.id, k: 'jesca2:turn'/],
     ['op-swire2.js', /k: 'swire2:heal'/], ['op-swire2.js', /k: 'swire2:healhit'/], ['op-swire2.js', /k: 'swire2:throw'/], ['op-vendla.js', /k: 'vendla:s2'/],
