@@ -38,12 +38,14 @@
 // - S3 “用赤铁铭记” (MANUAL, 21 / 18 bullets, data DEFAULT): ASPD +attack_speed; 备注 "技能期间发射的储存能量与转置能量不会
 //   产生伤害，维伊仅在每次攻击时根据当前储存能量与转置能量消耗相应数量的弹药（不考虑是否足够），并令本次攻击获得相应弹射次数":
 //   an attack spends 1 bullet per stored energy and merge_cnt per 转置能量 (none without) and its main hit
-//   (attack@base_atk_scale × ATK) bounces that many times, every 0.5 s within 1.7 tiles (备注 "弹射间隔0.5，弹射半径1.7"),
-//   to the enemy it has hit the fewest times, never the one it is on while another is in reach, the nearest of equals
+//   (attack@base_atk_scale × ATK) bounces that many times within 1.7 tiles (备注 "弹射半径1.7": its selector circle), to the
+//   enemy it has hit the fewest times, never the one it is on while another is in reach, the nearest of equals
 //   (projectile_chr_veen_s3: `_sortTargetsByHitCountAsc`, `_allowRepetitionIfNoTarget` — text "优先不同目标"), each
-//   attack@bounce_atk_scale × the cached ATK arts. The skill ends when the bullets run out.
+//   attack@bounce_atk_scale × the cached ATK arts as the bolt reaches that enemy: it waits attack@delay (0.4 s) and flies on at
+//   its `_speedAfterFirstReach` — the 备注's "弹射间隔0.5" is that wait and a short leg (`bounces`, checked against the official
+//   client). The skill ends when the bullets run out.
 
-import { num, talentBb, moduleBb, traitBb, skillRec, batMod, toggleBuff, namedRec } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, batMod, toggleBuff, namedRec, shotPath } from '../shared/tier1.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -54,9 +56,10 @@ const S1 = 'skchr_veen_1';
 const S2 = 'skchr_veen_2';
 const S3 = 'skchr_veen_3';
 const ANY = Object.freeze({ canHitFly: true });
-/** 用赤铁铭记 备注 "弹射间隔0.5，弹射半径1.7". */
-const BOUNCE_IV = 0.5;
+/** 用赤铁铭记 备注 "弹射半径1.7" (projectile_chr_veen_s3's selector circle, `_ignoreRangeScale`). */
 const BOUNCE_R = 1.7;
+/** S3's attack projectile: its record (data shot.skills) holds the bounce legs' speed (`bounce`). */
+const S3_SHOT = 'projectile_chr_veen_s3';
 const S2_STACK = 'veen:s2stack';
 /** S2 at its stack cap: veen_s_2_buff_full[effect] (veen_skill_02_buff_03) on her until the skill ends (render/fxstatus.js KEY_FX). */
 const S2_FULL = 'veen:s2full';
@@ -126,32 +129,55 @@ export default {
       battle.dealDamage(unit, t, { amount: atk * scale * unit.s.atkScaleMul, type: 'arts', isAttack: true, isSkill, attackId, tags: ['veen'] });
       warOn(battle, unit, t, stacks);
     }
-    /** S3: `n` bounces from `from`, every BOUNCE_IV s, each bounce × the cached `atk`. @param {Battle} battle @param {Unit} unit @param {Unit} from @param {number} n @param {number} atk @param {number} attackId */
+    /**
+     * S3: the main bolt (projectile_chr_veen_s3) reached `from` and bounces on `n` times, each bounce × the cached `atk` as it
+     * reaches the enemy it flies to. Checked against the official client: on each reach its BounceHitBehaviour (`_onlyCheckHitWhenReachTarget`)
+     * hits the enemy it traced (none that fell on the way: `_dontHitWhenTargetDead`), then at once picks the next from that enemy's
+     * spot — its selector circle (BOUNCE_R), the fewest hits first (`_sortTargetsByHitCountAsc`), the nearest of equals, not the one
+     * it is on while another is in reach (`_allowRepetitionIfNoTarget`) — and BouncedAdvancedMovement.ChangeTraceTarget sends it
+     * from where it is to that one's hit point at `_speedAfterFirstReach` (the record's `bounce`) after the projectile blackboard's
+     * `delay` (the skill's attack@delay; `_delayToBounce` without it). Nobody in reach: the bounces left are lost.
+     * @param {Battle} battle @param {Unit} unit @param {Unit} from @param {number} n @param {number} atk @param {number} attackId
+     */
     function bounces(battle, unit, from, n, atk, attackId) {
-      const hit = new Map([[from, 1]]);
-      let cur = from;
-      const step = (/** @type {number} */ left) => {
+      const shot = unit.def?.shot?.skills?.find((/** @type {{ key?: string } | null} */ r) => r?.key === S3_SHOT);
+      const speed = Number(shot?.bounce);
+      if (!(speed > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: ${S3_SHOT} has no \`bounce\` speed (tools/local-extract/enemy_projectiles.py movement)`);
+      const wait = Math.max(0, num(b3['attack@delay'], 0));
+      const hit = new Map();
+      /** It reaches `cur` (null: that one fell on the way) at (x, y), `left` bounces to go. @param {Unit | null} cur @param {number} x @param {number} y @param {number} left */
+      const reach = (cur, x, y, left) => {
+        if (cur) hit.set(cur, (hit.get(cur) ?? 0) + 1);
         if (left <= 0) return;
-        battle.after(BOUNCE_IV, () => {
-          const near = battle.enemiesInRadius(cur.x, cur.y, BOUNCE_R).filter((e) => canTargetEnemy(unit, e, ANY));
-          let pool = near.filter((e) => e !== cur);
-          if (!pool.length) pool = near;
-          let next = null, bn = Infinity, bd = Infinity;
-          for (const e of pool) {
-            const n = hit.get(e) ?? 0, d = hypot(e.x - cur.x, e.y - cur.y);
-            if (n < bn || (n === bn && (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && next && e.spawnSeq < next.spawnSeq)))) { bn = n; bd = d; next = e; }
-          }
-          if (!next) return;   // nobody within reach: the bounces left are lost
-          // `from`: the enemy it leaves (projectile_chr_veen_s3's flight on at its record's `speed`, render/fx/kitofficial.js)
-          battle.fx('veenBounce', { x: cur.x, y: cur.y, id: unit.id, target: next.id, from: cur.id, speed: namedRec(unit, 'projectile_chr_veen_s3').speed });
-          hit.set(next, (hit.get(next) ?? 0) + 1);
-          cur = next;
-          battle.dealDamage(unit, next, { amount: atk * num(b3['attack@bounce_atk_scale'], 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, attackId, tags: ['veen', 'veenBounce'], k: 'skill' });   // projectile_chr_veen_s3's HIT on each enemy it bounces to, S3 over or not
-          warOn(battle, unit, next, 1);
-          step(left - 1);
+        const cx = cur ? cur.x : x, cy = cur ? cur.y : y;
+        const near = battle.enemiesInRadius(cx, cy, BOUNCE_R).filter((e) => canTargetEnemy(unit, e, ANY));
+        let pool = near.filter((e) => e !== cur);
+        if (!pool.length) pool = near;
+        let next = null, bn = Infinity, bd = Infinity;
+        for (const e of pool) {
+          const k = hit.get(e) ?? 0, d = hypot(e.x - cx, e.y - cy);
+          if (k < bn || (k === bn && (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && next && e.spawnSeq < next.spawnSeq)))) { bn = k; bd = d; next = e; }
+        }
+        if (!next) return;
+        const to = next;
+        // from the hit point it reached (the enemy's, as the bolt at it aimed; its spot once that one fell) to the next one's
+        const ends = { from: cur ? shotPath(unit, shot, cur).ends.to : [0, 0], to: shotPath(unit, shot, to).ends.to };
+        battle.after(wait, () => {
+          // `from`: the enemy it leaves (render/fx/kitofficial.js veenBounce flies veen_skill_03_trail_02 from it at `speed`)
+          battle.fx('veenBounce', { x: cx, y: cy, id: unit.id, target: to.id, ...(cur ? { from: cur.id } : null), speed });
+          battle.addProjectile({
+            from: { x: cx, y: cy }, target: to, speed, ends, visual: 'none', source: unit, hitDead: true,
+            onHit: (/** @type {{ target: Unit | null, x: number, y: number }} */ { target: t, x: hx, y: hy }) => {
+              if (t && t.alive) {
+                battle.dealDamage(unit, t, { amount: atk * num(b3['attack@bounce_atk_scale'], 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, attackId, tags: ['veen', 'veenBounce'], k: 'skill' });   // projectile_chr_veen_s3's HIT on each enemy it bounces to, S3 over or not
+                warOn(battle, unit, t, 1);
+              }
+              reach(t, hx, hy, left - 1);
+            },
+          });
         });
       };
-      step(n);
+      reach(from, from.x, from.y, n);
     }
     /**
      * A stored energy / 转置能量 of the volley landing: its projectile's HIT sound — her ChargeAttack ability's

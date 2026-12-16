@@ -2,13 +2,18 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { bodyDist } from '../../../body.js';
+import { hypot } from '../../../detmath.js';
+import { TICK } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { AURA, num, tbb, grid, enemiesOnRange, pulse, isSel, alt, instantKind, withDefaults } from '../shared/tier4.js';
-import { onDamagedOrVoid, namedRec } from '../shared/tier1.js';
+import { onDamagedOrVoid, namedRec, shotCollider } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
+
+/** S3's recalled sentry (named by her S3 attack's `_extraProjectileKeys`). */
+const RECALL = 'projectile_chr_ines_guard_back';
 
 export default withDefaults({
   // ===== 伊内丝 (agent) S2 暗夜无明 — stealth, +ATK, +1 DP & steal ASPD per attack; talents 影织 / 影哨
@@ -48,28 +53,52 @@ export default withDefaults({
             kind: 'duration', duration: s3Dur, spCost: 0, spType: 'none', trigger: 'NEVER',
             onStart({ battle, unit }) {
               battle.addBuff(unit, { key: 'ines:s3', mods: { atkPct: num(bb.atk) }, visible: true });
-              // 立刻收回影哨: the sentry flies back to her and hits ≤ max_target enemies on its way (within
-              // projectile_range of the segment, [ASSUMED] nearest to its start first)
+              // 立刻收回影哨: the sentry flies back to her (projectile_chr_ines_guard_back, TRACE at its record's speed) and hits up
+              // to max_target enemies on its way. Checked against the official client: its HitBehaviour (no `_onlyCheckHitWhenReachTarget`)
+              // hits each enemy its circle enters (OnTriggerEnter2D → _DoTargetEnter → DealHitTarget) as it flies — the circle the
+              // prefab's 1.0 `_scaleble` CircleRange, loaded (`_rangeToLoad`) × projectile_range —, once each (`_hitNumType` 1,
+              // `_maxHitNum` from the blackboard). [ASSUMED] two entering in one step: the nearer to its head first (the client's
+              // queued trigger events within a step are not read)
               const from = unit.mem.inesSentryAt;
               if (!unit.mem.sentry || !from) return;
               unit.mem.sentry = null;
               unit.mem.inesSentryAt = null;
               const ax = from.x, ay = from.y, bx = unit.x, by = unit.y;
-              const L2 = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
-              const w = num(bb.projectile_range, 1.4);
-              const hits = [];
-              for (const e of battle.aliveEnemies()) {
-                if (!canTargetEnemy(unit, e, { canHitFly: true })) continue;
-                const t = L2 > 1e-9 ? Math.max(0, Math.min(1, ((e.x - ax) * (bx - ax) + (e.y - ay) * (by - ay)) / L2)) : 0;
-                const d = bodyDist(e, ax + t * (bx - ax), ay + t * (by - ay));
-                if (d <= w + 1e-9) hits.push({ e, t, d });
-              }
-              hits.sort((a, b) => a.t - b.t || a.d - b.d || a.e.id - b.e.id);
+              const L = hypot(bx - ax, by - ay);
+              const w = num(bb.projectile_range, 1) * shotCollider(def, RECALL).radius;
+              const max = Math.max(1, Math.floor(num(bb.max_target, 4)));
+              const speed = namedRec(unit, RECALL).speed;
               const amount = unit.s.atk * num(bb.atk_scale, 1.1); // one projectile: ATK taken when it flies back
-              const struck = hits.slice(0, Math.max(1, Math.floor(num(bb.max_target, 4)))).map(({ e }) => e);
-              for (const e of struck) battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill', 'sentryRecall'] });
-              // `hits`: the enemies it struck on its way, in order (the renderer flies projectile_chr_ines_guard_back at its record's `speed`)
-              battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, hits: struck.map((e) => e.id), speed: namedRec(unit, 'projectile_chr_ines_guard_back').speed });
+              /** The enemies its circle overlaps with its head `lead` tiles on its way, none of `seen`, the nearest first. @param {number} lead @param {Set<Unit>} seen */
+              const entering = (lead, seen) => {
+                const f = L > 1e-9 ? Math.min(1, lead / L) : 1, hx = ax + f * (bx - ax), hy = ay + f * (by - ay);
+                const out = [];
+                for (const e of battle.aliveEnemies()) {
+                  if (seen.has(e) || !canTargetEnemy(unit, e, { canHitFly: true })) continue;
+                  const d = bodyDist(e, hx, hy);
+                  if (d <= w + 1e-9) out.push({ e, d });
+                }
+                return out.sort((p, q) => p.d - q.d || p.e.id - q.e.id).map(({ e }) => e);
+              };
+              // `hits`: the enemies it strikes on its way, in order, as the field stands now (the renderer flies projectile_chr_ines_guard_back
+              // at `speed` and plays its hit effect on each as it passes); the sim sweeps every step below
+              const seen = new Set();
+              for (let lead = 0; seen.size < max; lead += speed * TICK) {
+                for (const e of entering(Math.min(lead, L), seen)) if (seen.size < max) seen.add(e);
+                if (lead >= L) break;
+              }
+              battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, hits: [...seen].map((e) => e.id), speed });
+              const t0 = battle.time, struck = new Set();
+              const sweep = () => {
+                const lead = Math.min(L, (battle.time - t0) * speed);
+                for (const e of entering(lead, struck)) {
+                  if (struck.size >= max) break;
+                  struck.add(e);
+                  battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill', 'sentryRecall'] });
+                }
+                return lead >= L || struck.size >= max;
+              };
+              if (!sweep()) battle.every(TICK, (b, sched) => { if (sweep()) sched.cancel(); });
             },
             onEnd({ battle, unit }) { battle.removeBuff(unit, 'ines:s3'); },
           }),

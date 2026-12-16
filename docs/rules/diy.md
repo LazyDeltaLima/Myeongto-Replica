@@ -980,6 +980,13 @@
   - 비이 S3 '적철에 새겨라'의 튕김: 이 탄이 **맞힌 횟수가 가장 적은** 적부터, 지금 맞은 적은 다른 적이 닿는 곳에 없을 때만, 같으면 가까운 순
     (투사체 `projectile_chr_veen_s3` `_sortTargetsByHitCountAsc`·`_allowRepetitionIfNoTarget`, 공식 클라에서 확인). upstream은 「아직 안 맞은 적 → 다른 적 → 같은 적」
     (순서를 추정 표시).
+  - **비이 S3 튕김과 이네스 S3 회수는 투사체가 닿을 때 친다**(2026-12-17, 공식 클라에서 확인 — `BounceHitBehaviour.DoSelectTargetToHit`·`BouncedAdvancedMovement.OnInit`·
+    `ChangeTraceTarget`, `SelectorHitBehaviour.OnProjectileReached`, `HitBehaviour.OnTriggerEnter2D`·`_DoTargetEnter`). 비이: 탄이 적에 닿으면 그 적을 치고(쓰러진 적은 안 침,
+    `_dontHitWhenTargetDead`) 곧바로 그 자리에서 다음 적을 고른 뒤, 투사체 블랙보드 `delay`(스킬 `attack@delay` 0.4초)만큼 그 자리에 있다가 `_speedAfterFirstReach`(6, 기록
+    `bounce`)로 다음 적의 맞는 점까지 날아가 닿을 때 친다 — 비고의 「弹射间隔0.5」는 이 0.4초와 짧은 비행이다. 2026-11-03~12-16에는 0.5초마다 튕김을 떠날 때 쳤고 그림은
+    탄 속도 10으로 날았다. 이네스: 되돌아오는 영초(`projectile_chr_ines_guard_back`, 초당 10칸)의 원(프리팹 1.0 `_scaleble` × `projectile_range`)이 날아가며 처음 겹치는
+    적을 그때 친다(최대 `max_target`, 한 번씩) — 2026-10-21~12-16에는 부르는 순간 길 위의 적을 한꺼번에 쳤다. 한 틱에 둘이 들어오면 머리에 가까운 쪽부터 [추정: 한 물리
+    단계 안 트리거 사건 차례는 안 읽음]. 그림의 맞힘 목록은 부를 때의 자리로 같은 훑기를 미리 돌린 것. 재발 방지: test/content/op_veen.test.js, test/sim/talent-shot-events.test.js
   - 비이 재능 2 전쟁 기술의 5초는 중첩마다 새로(`veen_t_2[damage]` overrideType STACK·`clearAllStackCntWhenTimeUp`·`refreshRemainingTimeWhenStackMax`, `Buff._AddStack`은
     남은 시간을 큰 쪽으로 — 공식 클라에서 확인). 그녀는 자기 표식이 있는 적을 고르지 않는다(모든 모드 공격 선택기의 `_buffKeyExcluded` `veen_t_2[damage]`, 출처 거르기).
   - 비이의 저장 에너지와 지마 S2 꺾임 없는 집념의 「둘째 시전부터」는 배치마다 처음부터: 공식은 배치마다 새 유닛(`sim.md` 「누가 막나」 주기 — `OnAllocate` →

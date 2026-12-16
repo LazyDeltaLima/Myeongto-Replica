@@ -229,7 +229,7 @@ test('S2 “以鲜血洗去” (MANUAL, data DEFAULT): 28 s, attack interval 3.0
   }
 });
 
-test('S3 “用赤铁铭记” (MANUAL, data DEFAULT): 18 / 21 bullets, ASPD +110 / +140; an attack spends 1 bullet per stored energy and 3 per 转置能量 (none without), its stored shots deal nothing and its main hit bounces that many times — every 0.5 s within 1.7 tiles, a new enemy first — for 130 % / 140 % of the cached ATK, each with a 战争技艺 stack', () => {
+test('S3 “用赤铁铭记” (MANUAL, data DEFAULT): 18 / 21 bullets, ASPD +110 / +140; an attack spends 1 bullet per stored energy and 3 per 转置能量 (none without), its stored shots deal nothing and its main hit bounces that many times — within 1.7 tiles, a new enemy first, each leg leaving attack@delay after the reach at the bounce speed of its record and hitting as it reaches — for 130 % / 140 % of the cached ATK, each with a 战争技艺 stack', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const b = sk.bb;
@@ -249,9 +249,9 @@ test('S3 “用赤铁铭记” (MANUAL, data DEFAULT): 18 / 21 bullets, ASPD +11
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), 4), `T${tier}: her first attack`);
     h.step();
     approx(u.s.aspd, 100 + b.attack_speed + 15, `T${tier}: ASPD (+ T1's 15: the volley spent the 转置能量)`, 1e-9);
-    // (2.3 s: her S3 shot leaves her SPECIAL_4 point, a third of a tile behind her — data/chess.json `shot.skills[2].from`,
-    // docs/rules/sim.md 「투사체의 출발·도착 점」 — and lands about 0.24 s after the attack; the 4 bounces take 2 s more)
-    h.run(2.3);
+    // (3 s: her S3 shot leaves her SPECIAL_4 point, a third of a tile behind her — data/chess.json `shot.skills[2].from`,
+    // docs/rules/sim.md 「투사체의 출발·도착 점」 — and lands about 0.24 s after the attack; the 4 bounces take about 2.4 s more)
+    h.run(3);
     // the first attack: 1 + 3 = 4 bullets, the main hit then 4 bounces (e ↔ near: a new enemy first, then back)
     assert.equal(u.skill.ammoLeft, b['attack@trigger_time'] - 4, `T${tier}: 4 bullets`);
     assert.equal(h.hooksOf('ammoUsed').filter((c) => c.unit === u).length, 4);
@@ -262,7 +262,12 @@ test('S3 “用赤铁铭记” (MANUAL, data DEFAULT): 18 / 21 bullets, ASPD +11
     approx(of[0].amount, atk * b['attack@base_atk_scale'], `T${tier}: the main hit`);
     assert.deepEqual(of.map((c) => c.target.id), [e.id, near.id, e.id, near.id, e.id], `T${tier}: a new enemy first, then between them`);
     for (const c of of.slice(1)) approx(c.amount, atk * b['attack@bounce_atk_scale'], `T${tier}: bounce at the cached ATK`);
-    for (let i = 2; i < of.length; i++) approx(of[i].t - of[i - 1].t, 0.5, `T${tier}: 0.5 s apart`, 0.08);
+    // each leg: it waits attack@delay where it reached, then flies hit point to hit point at projectile_chr_veen_s3's
+    // `_speedAfterFirstReach` (shot.skills[2].bounce) — not the bolt's own speed (BouncedAdvancedMovement, official client)
+    const rec = u.def.shot.skills.find((r) => r?.key === 'projectile_chr_veen_s3');
+    assert.ok(rec.bounce > 0 && rec.bounce !== rec.speed && b['attack@delay'] > 0, `T${tier}: a bounce speed and a delay in the data`);
+    const legs = of.slice(1).map((c, i) => c.t - of[i].t);
+    for (const g of legs) assert.ok(g > b['attack@delay'] + 1 / rec.bounce && g < b['attack@delay'] + 2 / rec.bounce + 0.1, `T${tier}: a leg of ${g.toFixed(3)} s — the delay and a 1.2-tile flight at ${rec.bounce}`);
     assert.ok(!of.some((c) => c.target === far), `T${tier}: 1.7 tiles at most`);
     assert.equal(near.findBuff(`veen:war:${u.id}`).stacks, 2, `T${tier}: a 战争技艺 stack per bounce`);
     // attacks without stored energy spend nothing; the skill ends when the bullets run out
@@ -324,10 +329,19 @@ test('her kit moments for the official effects: each store (fx mysticStore, its 
     u.skill.gainSp(999);
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     const near = h.spawn('enemy_fly', { pos: [10, 8.2] });
+    // the first leg is drawn as it leaves, attack@delay after the main hit, and hits as it reaches — after its flight
+    const legHits = () => h.hooksOf('damaged').filter((c) => c.source === u && (c.dmg?.tags || []).includes('veenBounce'));
+    assert.ok(h.runUntil(() => fx(h, 'veenBounce').length >= 1, 6));
+    const left = h.b.time;
+    const main = h.hooksOf('damaged').find((c) => c.source === u && c.dmg?.isAttack);
+    approx(left - main.t, skillOf(5, false, S3).bb['attack@delay'], 'it leaves attack@delay after the reach', 0.04);
+    assert.equal(legHits().length, 0, 'no bounce damage as it leaves');
+    assert.ok(h.runUntil(() => legHits().length >= 1, 2));
+    assert.ok(legHits()[0].t - left > 0.1, 'its damage as it reaches the next enemy');
     assert.ok(h.runUntil(() => fx(h, 'veenBounce').length >= 2, 6));
     assert.equal(fx(h, 'veenVolley')[0].s3, 1, 'under S3');
     assert.deepEqual(fx(h, 'veenBounce').slice(0, 2).map((o) => [o.from, o.target]), [[e.id, near.id], [near.id, e.id]]);
-    assert.ok(fx(h, 'veenBounce').every((o) => o.speed > 0 && o.speed === u.def.raw.shot.named.projectile_chr_veen_s3.speed), 'each bounce drawn at projectile_chr_veen_s3\'s record speed');
+    assert.ok(fx(h, 'veenBounce').every((o) => o.speed > 0 && o.speed === u.def.raw.shot.named.projectile_chr_veen_s3.bounce), 'each bounce drawn at projectile_chr_veen_s3\'s `_speedAfterFirstReach`');
     done(h);
   }
 });

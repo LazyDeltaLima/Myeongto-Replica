@@ -59,7 +59,7 @@ test('寒芒克洛丝 in her skill: no talent swing — the roll stays at the hi
   assert.ok(hits.every((c) => c.dmg.signal == null));
 });
 
-test('伊内丝 S3: the recalled sentry names the enemies it struck', REAL, () => {
+test('伊内丝 S3: the recalled sentry strikes the enemies on its way as its circle reaches them, and names them for the view', REAL, () => {
   const h = makeBattle({
     defs: { enemies: { enemy_dummy: dummy() } }, timeLimit: 20, autoFinish: false, seed: 1, captureNoisy: true,
     units: [{ uid: 1, chessId: 'chess_char_4_04_a', row: 10, col: 2, dir: 'RIGHT', skillIndex: 2 }],
@@ -74,13 +74,20 @@ test('伊内丝 S3: the recalled sentry names the enemies it struck', REAL, () =
   u.mem.sentry = new Set();
   u.mem.inesSentryAt = { x: u.x + 4, y: u.y };
   u.skill.end('test');
+  const t0 = h.b.time;
   assert.ok(u.skill.activate('test', { free: true }));
   const beam = h.eventsOf('fx').find((e) => e[1] === 'beam');
   assert.ok(beam, 'the recall');
-  const struck = h.hooksOf('damaged').filter((c) => c.dmg.tags.includes('sentryRecall')).map((c) => c.target.id);
-  assert.equal(struck.length, 1, 'the enemy on its way, not the one off it');
-  assert.deepEqual(beam[4].hits, struck);
-  // the speed the view flies it back at: projectile_chr_ines_guard_back's record (data shot.named — kitofficial.js beam, no hand value)
+  const recall = () => h.hooksOf('damaged').filter((c) => c.dmg.tags.includes('sentryRecall'));
+  // projectile_chr_ines_guard_back's HitBehaviour hits each enemy its circle (1.0 × projectile_range) enters as it flies:
+  // not at the recall for one 2 tiles from where it stood, but on its way, before it reaches her 4 tiles on
+  assert.equal(recall().length, 0, 'nothing struck as it is recalled');
+  h.run(1);
+  const struck = recall();
+  assert.deepEqual(struck.map((c) => c.target.id), beam[4].hits, 'the enemy on its way, not the one off it — the one the view was told');
+  assert.equal(struck.length, 1);
   const rec = u.def.raw.shot.named.projectile_chr_ines_guard_back;
+  assert.ok(struck[0].t > t0 + 0.02 && struck[0].t < t0 + 4 / rec.speed, `struck on its way (${(struck[0].t - t0).toFixed(3)} s after the recall)`);
+  // the speed the view flies it back at: projectile_chr_ines_guard_back's record (data shot.named — kitofficial.js beam, no hand value)
   assert.ok(rec.speed > 0 && beam[4].speed === rec.speed, 'drawn at its record speed');
 });

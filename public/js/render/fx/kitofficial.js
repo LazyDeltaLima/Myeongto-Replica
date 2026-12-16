@@ -1064,8 +1064,8 @@ export const KIT_OFFICIAL = {
   },
   // (2026-11-03) 维伊 S3 用赤铁铭记: each bounce of projectile_chr_veen_s3 — after its first hit its
   // `_overwritedMainEffectAfterFirstHit` veen_skill_03_trail_02 flies on from the enemy it leaves (`from`) to the next
-  // (`target`), `_repalceEffectsWhenHit` veen_skill_03_hit_02 as it lands (the sim deals the bounce as it leaves), at the event's
-  // `speed` (its record's — kits/shared/tier1.js namedRec)
+  // (`target`), `_repalceEffectsWhenHit` veen_skill_03_hit_02 as it lands (the sim sends the leg as it leaves — its attack@delay
+  // after the reach — and deals the bounce as it lands), at the event's `speed` (its record's `_speedAfterFirstReach`, kits op-veen.js)
   veenBounce: { veen: cite('projectile_chr_veen_s3', (o) => (Number(o.speed) > 0
     ? { play: [{ n: 'veen_skill_03_trail_02', fly: Number(o.speed), to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'] }] } : null)) },
   // (2026-11-03) 赫拉格 SBL-Y 热的雪: the revive (helage_trait_e → helage_trait_e[heal], ON_BUFF_FINISH: HealViaMaxHpRatio and
