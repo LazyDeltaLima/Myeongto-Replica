@@ -501,3 +501,28 @@ test('破城者 / 萨卡兹子裔责罚者 (real kits): the cast names the unit 
     assert.equal(cast[4].tgt, undefined, `${key}: no tgt`);
   }
 });
+
+test('a one-clip skill of the data plays its `down` / `up` clip when the body faces that way after the turn (GetAnimKey), else its clip — the way the sim picks the muzzle', async () => {
+  // 速射轻弩兵 CrossAttack: Skill, Skill_Down, Skill_Up; 巨大的丑东西 CutTree (face 0, no turn): Skill / Skill_Down by the walk's way
+  const GS = 'enemy_1403_gunsho', MC = 'enemy_1512_mcmstr';
+  const gs = recOf(GS), mc = recOf(MC);
+  const c = gs.skillCast.crossattack;
+  assert.ok(c.clip === 'Skill' && c.down === 'Skill_Down' && c.up === 'Skill_Up', 'data: the three clips');
+  assert.ok(mc.skillCast.cuttree.down === 'Skill_Down' && mc.skillCast.cuttree.face === 0, 'data: CutTree');
+  const A = assets.enemies[GS].spine?.animations ?? assets.enemies[GS].spineLocal.animations;
+  assert.ok(A.Skill_Down && A.Skill_Up, 'the model has both');
+  let uid = 90;
+  for (const [aim, clip] of [[[0, -3], 'Skill_Down'], [[0, 3], 'Skill_Up'], [[3, 0], 'Skill']]) {
+    const v = await view(GS, uid++, 8, 9, gs);
+    assert.equal(v.onEnemySkill('CrossAttack', 0, { len: 1.567, aim: { x: 8 + aim[0], y: 9 + aim[1] } }), true);
+    assert.equal(v.actor.current, clip, `aim ${aim}: ${clip} (the way ${faceWay(aim[0], aim[1])})`);
+  }
+  // `face` 0: no turn, the way it last walked
+  const w = await view(MC, uid++, 8, 9, mc);
+  w.moveWay = 'DOWN';
+  assert.equal(w.onEnemySkill('CutTree', 0, { len: 2.333, aim: { x: 8, y: 12 } }), true);
+  assert.equal(w.actor.current, 'Skill_Down', 'CutTree: its body faces DOWN');
+  const s = await view(MC, uid, 8, 9, mc);
+  assert.equal(s.onEnemySkill('CutTree', 0, { len: 2.333 }), true);
+  assert.equal(s.actor.current, 'Skill', 'CutTree: its side');
+});

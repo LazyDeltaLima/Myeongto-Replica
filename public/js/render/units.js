@@ -600,7 +600,7 @@ export function clipRec(c) {
 }
 /**
  * The way an enemy faces a spot (dx, dy from it, map tiles): the FOUR_WAYS axis nearest to it, UP / DOWN or 'side' (a tie
- * takes UP, then the sides, then DOWN) — as the sim aims 直击 shots (content/enemies/critic.js muzzleAt).
+ * takes UP, then the sides, then DOWN) — as the sim aims 直击 shots (content/enemies/helpers.js fixedShotFrom).
  * @param {number} dx @param {number} dy
  */
 export function faceWay(dx, dy) {
@@ -2481,7 +2481,11 @@ export class UnitView {
       // the mode's hooker renames the key: 假想敌：械 WithArmor's B_Skill_1; '' plays nothing), else the record's
       const mcs = one.modeClips && typeof one.modeClips === 'object' ? /** @type {Record<string, unknown>} */ (one.modeClips) : null;
       const mc = this.form && mcs ? mcs[this.form] : undefined;
-      const clip = typeof mc === 'string' ? mc : one.clip;
+      // the clip its body's way plays (`AbstractAnimatedAbility.GetAnimKey`: `_faceToTarget` — the data's `down` / `up` —
+      // takes the down / up key when the body faces DOWN / UP, after the turn above; the same way picks the sim's muzzle,
+      // helpers.js fixedShotFrom)
+      const way = this.moveWay === 'DOWN' ? one.down : this.moveWay === 'UP' ? one.up : null;
+      const clip = typeof mc === 'string' ? mc : typeof way === 'string' && way && this.actor.has(way) ? way : one.clip;
       if (!clip || !this.actor.has(clip)) return false;
       const dur = this.actor.dur(clip);
       // the record's cast length (castLength — `UpdatePlaybackSpeed` plays the clip × clamp(attack time / clip, 0.1, max)):
