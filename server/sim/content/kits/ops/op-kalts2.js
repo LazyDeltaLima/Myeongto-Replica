@@ -176,7 +176,7 @@ function enterT2(battle, unit, a, t1) {
  */
 function s2Burst(battle, unit, target, attackId, b2) {
   const x = target.x, y = target.y;
-  const radius = shotCollider(unit.def, S2_SHOT).radius;
+  const radius = shotCollider(unit.def, S2_SHOT, b2).radius;
   const atk = unit.s.atk;
   const dmgAmt = atk * num(b2['attack@atk_scale'], 1);
   const healAmt = atk * num(b2['attack@heal_scale'], 1);
@@ -223,7 +223,7 @@ function collide(battle, unit, f) {
   const enter = unit.mem.kalts2Enter;
   if (!enter) return;
   const p = flightPoint(battle, f);
-  const radius = shotCollider(unit.def, TRANSPORT_SHOT).radius;
+  const radius = shotCollider(unit.def, TRANSPORT_SHOT, null).radius   // (no blackboard of hers carries projectile_range: its scalable circle as drawn);
   const r2 = radius * radius + 1e-9;
   for (const a of battle.allyUnits) {
     if (!otherOp(a, unit) || f.hit.has(a)) continue;

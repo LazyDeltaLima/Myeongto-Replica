@@ -37,7 +37,9 @@ holder's FOOT). A projectile record's `scatter` = the projectile its ScatteredPr
 client_projectiles), whose record is read with it. A record's `radius` = the radius of the CircleCollider2D on its root
 or a child (`Selector`, `Range`: what its hit behaviour overlaps — 新约能天使 S3's projectile_chr_angel2_s3_start 1.8,
 涤火杰西卡 S3's projectile_chr_jesca2_s3_bomb/Selector 0.5), with `roff` [x, y] for a circle off the root's centre (波登可 S2's
-spores); a projectile with several different circles stops the run (collider_radii). An operator's modules add their parts'
+spores) and `load` 'scale' / 'set' when a hit behaviour resizes that circle from its blackboard as the projectile is made
+(its `_rangeToLoad`: × `projectile_range` for a `_scaleble` CircleRange, else that value — shared/tier1.js shotCollider);
+a projectile with several different circles stops the run (collider_radii). An operator's modules add their parts'
 buffs and projectiles to her entry (battle/prefabs/[uc]equips.ab, the roots battle_equip_table's parts name as `resKey`;
 module_parts): their `emits` beside hers (hers win on one buff key — 逻各斯 CCR-Δ's logos_t_1 is the same key and
 points) and their `named` (引星棘刺 ALC-Y's thorn2_e_003_deploy throws projectile_chr_thorn2_e003_s1 / _s2 / _s3 to a tile).
@@ -542,12 +544,16 @@ def collider_radii(f):
     """{projectile key: [(radius, x offset, y offset)]} of the enabled CircleCollider2Ds of each prefab of bundle `f`, on its root
     or a child (`Selector`, `Range`, `Selector/Selector0`), scaled by their GameObjects' local scales up to the root (a circle by
     the larger of x / y, as Unity does) — the circle the projectile's hit behaviour overlaps the units with (MathUtil.CheckDistance
-    against the unit's own collider: shared/tier1.js shotRecord `radius`)."""
+    against the unit's own collider: shared/tier1.js shotRecord `radius`) — and how the projectile sizes it as it is made
+    (official client: HitBehaviour.Init / AuraHitBehaviour.Init → Range.Reset → CircleRange.InitCollidersIfNot): a circle
+    whose GameObject's CircleRange is some hit behaviour's `_rangeToLoad` gets 'scale' (`_scaleble`: radius = the
+    blackboard's `projectile_range` × this radius) or 'set' (radius = that value, this one unused); None for a circle no hit
+    behaviour loads (kept as drawn). Each entry: (radius, x offset, y offset, load)."""
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
     env = UnityPy.load(str(f))
     name, father, scale, go_of_tr = {}, {}, {}, {}
-    cols = []
+    cols, ranges, loaded = [], {}, set()
     for o in env.objects:
         t = o.type.name
         if t == 'GameObject':
@@ -561,6 +567,16 @@ def collider_radii(f):
             scale[g] = (abs(sc.get('x', 1)), abs(sc.get('y', 1)))
         elif t == 'CircleCollider2D':
             cols.append(o)
+        elif t == 'MonoBehaviour':
+            try:
+                d = o.read_typetree()
+            except Exception:
+                continue
+            if '_scaleble' in d:   # a CircleRange (its fields: `_extendable`, `_scaleble`)
+                ranges[d['m_GameObject']['m_PathID']] = (o.path_id, d['_scaleble'])
+            r = d.get('_rangeToLoad')
+            if isinstance(r, dict) and r.get('m_PathID'):
+                loaded.add(r['m_PathID'])
     out = {}
     for o in cols:
         d = o.read_typetree()
@@ -576,20 +592,23 @@ def collider_radii(f):
                 break
             root = go_of_tr.get(up)
         off = d.get('m_Offset') or {}
-        out.setdefault(name.get(root), []).append((round(d['m_Radius'] * max(sx, sy), 3), round(off.get('x', 0) * sx, 3), round(off.get('y', 0) * sy, 3)))
+        rng = ranges.get(g)
+        load = ('scale' if rng[1] else 'set') if rng and rng[0] in loaded else None
+        out.setdefault(name.get(root), []).append((round(d['m_Radius'] * max(sx, sy), 3), round(off.get('x', 0) * sx, 3), round(off.get('y', 0) * sy, 3), load))
     return out
 
 
 def with_radius(key, r, circles):
-    """Record `r` of projectile `key` with its collider's `radius` (and `roff` [x, y] off the root's centre), from collider_radii's
-    `circles` of it; unchanged without one. Several different circles stop the run (read which one its hit behaviour uses)."""
-    c = sorted(set(circles or []))
+    """Record `r` of projectile `key` with its collider's `radius` (and `roff` [x, y] off the root's centre, `load` 'scale' / 'set'
+    when a hit behaviour loads it: shared/tier1.js shotCollider), from collider_radii's `circles` of it; unchanged without one.
+    Several different circles stop the run (read which one its hit behaviour uses)."""
+    c = sorted(set(circles or []), key=repr)
     if not c:
         return r
     if len(c) > 1:
         raise SystemExit(f'{key}: several CircleCollider2Ds {c} — read which one its hit behaviour overlaps (op_projectiles.py collider_radii)')
-    rad, dx, dy = c[0]
-    return dict(sorted({**r, 'radius': rad, **({'roff': [dx, dy]} if dx or dy else {})}.items()))
+    rad, dx, dy, load = c[0]
+    return dict(sorted({**r, 'radius': rad, **({'roff': [dx, dy]} if dx or dy else {}), **({'load': load} if load else {})}.items()))
 
 
 def module_parts(cids):

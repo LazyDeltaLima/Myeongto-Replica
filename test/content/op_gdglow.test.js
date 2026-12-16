@@ -199,7 +199,7 @@ test('S3 澄净闪耀 (GDGLOW_SKILL_2: an enemy anywhere): 30 s, no attack of he
   }
 });
 
-test('T1 信标的愤怒: per drone 1.5 % × its stacks (from 1, +1 per miss, sure at 40): ~10 % of the drone attacks; the blast — atk_scale_2 × ATK arts within 1.1 of the target (air too), no ramp (FUN-X stage 3 375 %), 停顿 under S3 — sends the drone back and restarts its count; reset at a deployment', () => {
+test('T1 信标的愤怒: per drone 1.5 % × its stacks (from 1, +1 per miss, sure at 40): ~10 % of the drone attacks; the blast — atk_scale_2 × ATK arts within 1.0 of the target (its fixed 1.1 circle loads projectile_range, none of her blackboards has it → 1; air too), no ramp (FUN-X stage 3 375 %), 停顿 under S3 — sends the drone back and restarts its count; reset at a deployment', () => {
   for (const f of [[5, false, null], [6, true, FX]]) {
     const [tier, elite, mod] = f;
     const tb = talentOf(tier, elite, mod, 0).bb;
@@ -212,7 +212,7 @@ test('T1 信标的愤怒: per drone 1.5 % × its stacks (from 1, +1 per miss, su
     assert.ok(h.runUntil(() => mine(h, u).some((c) => c.dmg.tags?.includes(BLAST_TAG)), 3), `${label(f)}: blast`);
     const blast = mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG));
     const hitT = new Set(blast.map((c) => c.target));
-    assert.ok(hitT.has(e) && hitT.has(near) && !hitT.has(far), `${label(f)}: within ${u.def.raw.shot.named.projectile_chr_gdglow_funnel_s12_3.radius} of the target (air too), not 2 tiles away`);
+    assert.ok(hitT.has(e) && hitT.has(near) && !hitT.has(far), `${label(f)}: within 1.0 of the target (air too), not 2 tiles away`);
     for (const c of blast) {
       approx(c.amount, u.s.atk * tb['attack@atk_scale_2'], `${label(f)}: ${tb['attack@atk_scale_2'] * 100} % ATK, no ramp`);
       assert.deepEqual([c.type, c.dmg.isSkill], ['arts', true]);
@@ -302,9 +302,10 @@ test('信标的愤怒 replaces the drone\'s hit; each drone keeps its ramp acros
 // sets it on the target's spot (no follow), `_immediatelyReach` in its first tick (the step after the roll), then
 // `_delayAfterReached` `_delayTime` 0.32 s as a coroutine of round(0.32 × 30) = 10 fixed frames whose first is counted in that
 // same step — the stop in the coroutine pass of the 10th step after the roll, i.e. 11 ticks; HitBehaviour
-// `_onlyCheckHitWhenStop` with a 1.1 circle — the damage lands as it stops, on whoever is within 1.1 of that spot then, and
+// `_onlyCheckHitWhenStop` with a fixed 1.1 circle its HitBehaviour loads (`_rangeToLoad`: projectile_range, none → 1) — the
+// damage lands as it stops, on whoever is within 1.0 of that spot then, and
 // without `_stopWhenSourceInvalid` it lands after she left too, with her ATK as it lands (AdvancedApplyDamage reads the source). docs/rules/diy.md 「선발 추가 나란투야·골든글로우·네크라스·이프리트」.
-test('信标的愤怒\'s blast lands 11 ticks after the roll (its projectile stops 0.32 s after it reached the spot), on the enemies within 1.1 of the target\'s spot then — after she left too, with her ATK without buffs', () => {
+test('信标的愤怒\'s blast lands 11 ticks after the roll (its projectile stops 0.32 s after it reached the spot), on the enemies within 1.0 of the target\'s spot then — after she left too, with her ATK without buffs', () => {
   assert.equal(BLAST_DELAY, 0.32);
   approx(BLAST_LAND, 11 / 30, 'the stop: the step after the roll + 10 fixed frames, after the units (here the 11th step\'s timers)');
   const { h, u } = field({ tier: 6, elite: true, mod: FY, skill: 2 });
@@ -315,6 +316,7 @@ test('信标的愤怒\'s blast lands 11 ticks after the roll (its projectile sto
   u.skill.gainSp(999);
   assert.ok(h.runUntil(() => blastFx().length > 0, 3), 'a blast');
   const t0 = h.b.time, buffed = u.s.atk;
+  assert.equal(blastFx()[0][4].radius, 1, 'the blast circle as made: the fixed 1.1 takes projectile_range, none → 1 (docs/rules/diy.md 「투사체 원의 반경」)');
   const boom = blastFx()[0][4].k;
   assert.ok(Array.isArray(boom) && boom.length === 1 && boom[0][0] === 'gdglow:boom3' && boom[0][1] === BLAST_LAND, 'its STOP sound rides the event, BLAST_LAND later');
   u.mem.gdStacks = [-1e9, -1e9, -1e9]; // no other blast
@@ -329,7 +331,7 @@ test('信标的愤怒\'s blast lands 11 ticks after the roll (its projectile sto
   const dt = h.b.time - t0;
   assert.ok(Math.abs(dt - BLAST_LAND) < 1e-9, `11 ticks later (${dt})`);
   const hit = blasts();
-  assert.ok(hit.every((c) => c.target === late), 'the spot is where the target stood: the newcomer within 1.1, not the target that walked off');
+  assert.ok(hit.every((c) => c.target === late), 'the spot is where the target stood: the newcomer within 1.0, not the target that walked off');
   const tb = talentOf(6, true, FY, 0).bb;
   for (const c of hit) {
     approx(c.amount, u.base.atk * (u.cultMul?.atk ?? 1) * tb['attack@atk_scale_2'], 'her ATK without buffs once she left');

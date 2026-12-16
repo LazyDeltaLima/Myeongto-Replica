@@ -179,7 +179,7 @@ export default {
      */
     const blast = (battle, unit, d, t, sluggish) => {
       const x = t.x, y = t.y, s3 = unit.def?.skill?.index === 2;
-      const radius = shotCollider(unit.def, s3 ? BLAST_SHOT_S3 : BLAST_SHOT_S12).radius;
+      const radius = shotCollider(unit.def, s3 ? BLAST_SHOT_S3 : BLAST_SHOT_S12, bb).radius;
       stopDrone(unit, d, -1); // back to her (stopped as its timer comes due: nothing left, no restoring)
       battle.fx('explode', { x, y, radius, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast',
         k: [[s3 ? 'gdglow:boom3' : 'gdglow:boom12', BLAST_LAND]] }); // its STOP (_s3_boom / _s12_boom)

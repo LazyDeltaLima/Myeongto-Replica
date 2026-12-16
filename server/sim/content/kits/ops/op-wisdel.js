@@ -182,8 +182,8 @@ function wisdel(bb, chess, def) {
   const mainScale = num(t0['attack@main_atk_scale'], 1.15);
   const markProb = num(t0['attack@prob'], 0.15), bombScale = num(t0['attack@bomb_atk_scale'], 1.5);
   const bombStun = num(t0['attack@stun'], 1), bombR = num(t0['attack@range_radius'], 1.1);
-  const splash = shotCollider(def, SHOTS.n).radius, s1Splash = shotCollider(def, SHOTS.s1).radius;
-  const s2Splash = shotCollider(def, SHOTS.s2).radius, s3Splash = shotCollider(def, SHOTS.s3).radius;
+  const splash = shotCollider(def, SHOTS.n, tb, 'attack@').radius, s1Splash = shotCollider(def, SHOTS.s1, bb).radius;
+  const s2Splash = shotCollider(def, SHOTS.s2, bb).radius, s3Splash = shotCollider(def, SHOTS.s3, bb).radius;
 
   /** The 残影 of a target: explode it (prob `p`) — called by an aftershock of hers striking a marked enemy. @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} p */
   const tryBomb = (battle, unit, e, p) => {

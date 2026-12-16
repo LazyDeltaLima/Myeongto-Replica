@@ -3,7 +3,7 @@
 
 import { TICK } from '../../../constants.js';
 import { num, defOf, talentBb, traitBb, onTiles, gridKeys, fx, copyGrid } from '../shared/tier3.js';
-import { skillRec } from '../shared/tier1.js';
+import { skillRec, shotCollider } from '../shared/tier1.js';
 /** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -27,7 +27,7 @@ export default {
     const sDirect = num(bb['forcer_s_2[hit_directly].stun'], num(bb.stun, 1));
     const sWall = num(bb.stun, sDirect);
     const sBrush = num(bb['forcer_s_2[brush].stun'], sDirect);
-    const brushR = num(bb.projectile_range, 0.33);   // projectile_chr_forcer_s2's circle (1 tile × projectile_range)
+    const brushR = shotCollider(def, 'projectile_chr_forcer_s2', bb).radius;   // its scalable 1-tile circle × projectile_range
     /** @type {KitSpec} */
     const kit = {
       skills: {

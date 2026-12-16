@@ -69,6 +69,7 @@ import { isHpLoss } from './damage.js';
 import { absoluteRangeKeys } from './targeting.js';
 import { bodyKeys, bodyInRange, bodyInRangeTile } from './body.js';
 import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
+import { shotRadius } from './projectiles.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, ProfessionState } from './units.js' */
 /** @import { HitEv, DamagedEv } from './content/support/index.js' */
@@ -802,7 +803,8 @@ export const SUB = Object.freeze({
 /**
  * The unit def fields resolveProfile and the tunables read (Unit `def`: the normalised chess / token / enemy / device).
  * @typedef {{ profession: string, subProf?: string | null, traitBb?: TraitBb, trait?: string | null, charId?: string,
- *   raw?: { charId?: string, trait?: { rangeGrid?: unknown } } | null, attackKind?: string | null, dmgType?: string | null,
+ *   raw?: { charId?: string, trait?: { rangeGrid?: unknown }, shot?: { base?: { key?: unknown, radius?: unknown, load?: unknown } | null } | null } | null,
+ *   attackKind?: string | null, dmgType?: string | null,
  *   projectile?: string | null, canHitFly?: boolean | null, targetPriority?: string | null, splashRadius?: number | null,
  *   type?: string, stats: { atk: number }, [key: string]: unknown }} ProfileDef
  */
@@ -901,6 +903,11 @@ export function resolveProfile(def, kitTrait = null) {
   };
   const tune = def.subProf && TUNE[def.subProf];
   if (tune) Object.assign(p, tune(tb, def, p));
+  // a splash is the circle of the normal attack's projectile as it is made (projectiles.js shotRadius: a circle its hit
+  // behaviour loads takes the trait's attack@projectile_range — 扩散术师 Pith's fixed 0.9 becomes 1.1), when its record has one;
+  // the table's radius above stays for a unit whose record has none
+  const base = def.raw?.shot?.base;
+  if (p.splashRadius > 0 && base && Number(base.radius) > 0) p.splashRadius = shotRadius(base, tb, 'attack@');
   // data-provided fields (build-data parsed them from trait text) take precedence over table defaults,
   // except for 'none' (no normal attack: phalanx/librator/bard) and 'heal' kinds whose attack shape stays table-defined.
   const ak = def.attackKind ? String(def.attackKind).toLowerCase() : null;

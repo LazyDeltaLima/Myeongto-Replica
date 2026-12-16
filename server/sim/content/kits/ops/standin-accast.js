@@ -22,7 +22,7 @@
 // - Module SPC-X "攻击范围扩大": her range becomes the module's own grid (the 3×3 caster range + the tile [0,3]; shared
 //   tier5 moduleRangeUp), so the S3 burst covers it too; HP / ATK in the stats; T2 +20 % at level 3 (composed talents).
 
-import { num, talentBb, skillRec, statBuff, installAura, up } from '../shared/tier1.js';
+import { num, talentBb, skillRec, statBuff, installAura, up, shotCollider } from '../shared/tier1.js';
 import { moduleRangeUp } from '../shared/tier5.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -33,6 +33,8 @@ import { moduleRangeUp } from '../shared/tier5.js';
 const S1 = 'skchr_accast_1';
 const S2 = 'skchr_accast_2';
 const S3 = 'skchr_accast_3';
+/** Her normal attack's and her skills' attack projectiles (S1 / S3: the skill mode's). */
+const BASE_SHOT = 'projectile_char_accast', SKILL_SHOT = 'projectile_char_accast_skill';
 /** Refresh period / length of the S2 aura buff (the non-stacking aura convention of the kits). */
 const AURA_IV = 0.25;
 const AURA_DUR = 0.4;
@@ -58,14 +60,17 @@ function casterAtk(battle, unit, v) {
 
 /** @type {KitFns} */
 export default {
-  char_612_accast: (bb, chess) => {
+  char_612_accast: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = chess?.trait?.bb ?? {};
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    // each splash is her shot's circle as it is made: the fixed circles of projectile_char_accast (0.9) and
+    // projectile_char_accast_skill (1.3) both take the attack's projectile_range (docs/rules/diy.md 「투사체 원의 반경」)
+    const splash = (/** @type {Record<string, unknown>} */ b, /** @type {string} */ key) => shotCollider(def, key, b, 'attack@').radius;
     return {
-      trait: { splashRadius: num(tb['attack@projectile_range'], 1.1) },
+      trait: { splashRadius: splash(tb, BASE_SHOT) },
       skills: {
-        [S1]: { kind: 'duration', mods: { aspd: num(b1.attack_speed) }, attack: { splashRadius: num(b1['attack@projectile_range'], 1.5) } },
+        [S1]: { kind: 'duration', mods: { aspd: num(b1.attack_speed) }, attack: { splashRadius: splash(b1, SKILL_SHOT) } },
         [S2]: {
           kind: 'duration',
           mods: { aspd: num(b2.attack_speed) },
@@ -75,7 +80,7 @@ export default {
           kind: 'duration',
           mods: { aspd: num(b3.attack_speed) },
           targeting: { maxTargets: Math.max(1, Math.floor(num(b3['attack@max_target'], 2))) },
-          attack: { splashRadius: num(b3['attack@projectile_range'], 1.2) },
+          attack: { splashRadius: splash(b3, SKILL_SHOT) },
           onStart({ battle, unit }) {
             const scale = num(b3.atk_scale_aoe, 1);
             for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile)) {

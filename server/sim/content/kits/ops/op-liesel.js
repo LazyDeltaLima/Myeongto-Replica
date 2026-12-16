@@ -45,7 +45,7 @@ function nextTarget(battle, unit, lock) {
 /** @type {KitFns} */
 export default {
   char_4031_liesel: (bb, chess, def) => {
-    const s2Splash = shotCollider(def, S2_SHOT).radius;
+    const s2Splash = shotCollider(def, S2_SHOT, bb).radius;
     const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
     const scale = num(t0.damage_scale, 1), minCnt = num(t0.min_target_cnt, 3);
     return {

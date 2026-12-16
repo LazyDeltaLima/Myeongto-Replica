@@ -83,6 +83,28 @@ export const stopSteps = (sec) => Math.max(1, roundHalfEven(sec / CLIENT_TICK));
  */
 export const attachStopTime = (sec) => (1 + stopSteps(sec)) * TICK;
 /**
+ * The radius of a projectile record's circle as the projectile is made (docs/rules/diy.md 「투사체 원의 반경」; 공식 클라에서
+ * 확인: HitBehaviour.Init → Range.Reset → CircleRange.InitCollidersIfNot): a circle no hit behaviour loads keeps its prefab
+ * `radius`; one that is loaded (`load`, tools/local-extract/op_projectiles.py collider_radii) takes the projectile's blackboard
+ * `projectile_range` (1 without the key) — times the prefab radius for a `_scaleble` circle ('scale'), that value alone
+ * otherwise ('set'). `bb` is the blackboard the projectile carries (null: none) and `at` the prefix its keys have there
+ * ('attack@' for an attack's projectile in a skill's or trait's blackboard). Throws on a string value (a range id, not a
+ * circle) and on a load it does not know.
+ * @param {{ key?: unknown, radius?: unknown, load?: unknown }} rec @param {Readonly<Record<string, unknown>> | null | undefined} bb
+ * @param {string} [at]
+ * @returns {number}
+ */
+export function shotRadius(rec, bb, at = '') {
+  const drawn = Number(rec.radius);
+  if (rec.load == null) return drawn;
+  const raw = bb?.[at + 'projectile_range'];
+  if (typeof raw === 'string') throw new Error(`${rec.key}: ${at}projectile_range "${raw}" is a range id, not a circle radius (projectiles.js shotRadius)`);
+  const v = raw == null ? 1 : Number(raw);
+  if (rec.load === 'scale') return v * drawn;
+  if (rec.load === 'set') return v;
+  throw new Error(`${rec.key}: unknown circle load ${String(rec.load)} (tools/local-extract/op_projectiles.py collider_radii)`);
+}
+/**
  * The turn an AttachToTarget shot's hit comes in (its data record: `delay` = `_delayToStart`, `land` = when the hit of one
  * that hits at its stop / the end of its `life` comes — tools/local-extract/enemy_projectiles.py attach_land): the end of its
  * life, the stop after its reach, or the reach itself — never the turn it is fired in.

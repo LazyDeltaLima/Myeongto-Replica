@@ -21,7 +21,7 @@ export default {
         },
       },
       // his splash radius is his projectile's collider radius (1.0 tiles), not the 扩散术师 branch's 1.1 (PRTS 溅射半径一览 特殊: 格雷伊)
-      trait: { splashRadius: shotCollider(def, 'projectile_greyy').radius, ...(sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl } } : null) },
+      trait: { splashRadius: shotCollider(def, 'projectile_greyy', chess?.trait?.bb ?? null, 'attack@').radius, ...(sl > 0 ? { onHitStatus: { key: 'sluggish', duration: sl } } : null) },
     };
   },
 };

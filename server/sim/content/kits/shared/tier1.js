@@ -31,7 +31,7 @@ import { bodyTileReach, bodyInRange } from '../../../body.js';
 import { isHpLoss } from '../../../damage.js';
 import { toLocal } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
-import { stopSteps } from '../../../projectiles.js';
+import { stopSteps, shotRadius } from '../../../projectiles.js';
 import { shotEnds } from '../../../../../shared/shotFlight.js';
 import { shotEnd } from '../../../ai.js';
 /** @import { Battle } from '../../../Battle.js' */
@@ -433,7 +433,7 @@ export function namedRec(unit, key) {
   return rec;
 }
 
-/** @typedef {{ key?: string, move?: string, speed?: number, life?: number, radius?: number, roff?: [number, number], inTime?: number }} ShotRecord a projectile record of `unit.def.raw.shot` (shotRecord) */
+/** @typedef {{ key?: string, move?: string, speed?: number, life?: number, radius?: number, roff?: [number, number], load?: 'scale' | 'set', inTime?: number }} ShotRecord a projectile record of `unit.def.raw.shot` (shotRecord) */
 /**
  * The record of projectile `key` among `unit`'s shot records as built (`unit.def.raw.shot`: `named`, `base`, `skills`, `throws`,
  * `emits` — tools/build-data.mjs opShot from op_projectiles.py; simdata.js normShot keeps neither `life` nor `radius`), flying or
@@ -461,13 +461,17 @@ function defShotRecord(def, key, who) {
  * The CircleCollider2D of projectile `key` among `def`'s shot records (shotRecord; the builder of a kit reads it before any
  * unit): `radius` (tiles) and `off`, its centre [x, y] off the projectile's (the record's `roff`, else [0, 0]) — the circle
  * its hit behaviour overlaps the units with (op_projectiles.py collider_radii), for the splash, the cloud or the sweep a
- * kit deals with it. Throws on a record without a radius.
- * @param {KitDef} def @param {string} key
+ * kit deals with it. The radius is the one the projectile has once made (projectiles.js shotRadius): a circle its hit
+ * behaviour loads takes `bb`'s `<at>projectile_range` (× the prefab radius when it scales) — `bb` the blackboard the
+ * projectile carries (the skill's for its ability's shot, with `at` 'attack@' for an attack's shot; null: none), which a
+ * loaded record must be given. Throws on a record without a radius, and on a loaded one called without `bb`.
+ * @param {KitDef} def @param {string} key @param {Readonly<Record<string, unknown>> | null} [bb] @param {string} [at]
  * @returns {{ radius: number, off: [number, number] }}
  */
-export function shotCollider(def, key) {
+export function shotCollider(def, key, bb, at = '') {
   const rec = defShotRecord(def, key);
-  const radius = Number(rec.radius);
+  if (rec.load != null && bb === undefined) throw new Error(`${def?.charId}: ${key}'s circle is sized from its blackboard (load ${rec.load}) — pass shotCollider the blackboard the projectile carries, null for none (docs/rules/diy.md 「투사체 원의 반경」)`);
+  const radius = shotRadius(rec, bb, at);
   if (!(radius > 0)) throw new Error(`${def?.charId}: ${key} without a collider radius in its shot record (tools/local-extract/op_projectiles.py collider_radii)`);
   return { radius, off: rec.roff ? [Number(rec.roff[0]), Number(rec.roff[1])] : [0, 0] };
 }

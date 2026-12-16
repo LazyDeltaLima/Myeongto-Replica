@@ -10,7 +10,7 @@ import { TOKEN_IDS } from '../../tokens.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
 import { num, bv, tbb, live, hasPower, ANY, isTok, selectedSkill, batOf, aura } from '../shared/tier6.js';
-import { namedRec, shotRecord } from '../shared/tier1.js';
+import { namedRec, shotRecord, shotCollider } from '../shared/tier1.js';
 import { withDefaultSkill } from '../shared/chessPick.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -47,9 +47,10 @@ const BOMB = 'projectile_chr_angel2_t1', BOMB_GAP = 0.1;
 function angel2(bb, chess, def) {
   /** the S3 strike's radius, the bombing's radius and its delay (s) — from `unit`'s shot records @param {Unit} unit */
   const recs = (unit) => {
-    const a = shotRecord(unit, AIRSTRIKE), b = shotRecord(unit, BOMB);
-    if (!(Number(a.radius) > 0) || !(Number(b.radius) > 0) || !(Number(b.life) > 0)) throw new Error(`${unit.def?.charId}: ${AIRSTRIKE} / ${BOMB} without a collider radius or life (tools/local-extract/op_projectiles.py collider_radii)`);
-    return { airstrike: Number(a.radius), bomb: Number(b.radius), delay: lifeTurns(Number(b.life)) * TICK };
+    const b = shotRecord(unit, BOMB);
+    if (!(Number(b.life) > 0)) throw new Error(`${unit.def?.charId}: ${BOMB} without a life (tools/local-extract/op_projectiles.py)`);
+    // both circles scale with projectile_range, which none of her blackboards carries: as drawn (docs/rules/diy.md 「투사체 원의 반경」)
+    return { airstrike: shotCollider(unit.def, AIRSTRIKE, null).radius, bomb: shotCollider(unit.def, BOMB, null).radius, delay: lifeTurns(Number(b.life)) * TICK };
   };
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {};
   const sid = selectedSkill(chess, def);

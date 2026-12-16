@@ -65,7 +65,7 @@ export default withDefaults({
               unit.mem.inesSentryAt = null;
               const ax = from.x, ay = from.y, bx = unit.x, by = unit.y;
               const L = hypot(bx - ax, by - ay);
-              const w = num(bb.projectile_range, 1) * shotCollider(def, RECALL).radius;
+              const w = shotCollider(def, RECALL, bb).radius;
               const max = Math.max(1, Math.floor(num(bb.max_target, 4)));
               const speed = namedRec(unit, RECALL).speed;
               const amount = unit.s.atk * num(bb.atk_scale, 1.1); // one projectile: ATK taken when it flies back

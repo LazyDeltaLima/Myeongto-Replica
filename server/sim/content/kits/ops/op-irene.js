@@ -85,7 +85,7 @@ function guardActivation(battle, unit, grid) {
 /** @type {KitFns} */
 export default {
   char_4009_irene: (bb, chess, def) => {
-    const s3Splash = shotCollider(def, S3_SHOT).radius;
+    const s3Splash = shotCollider(def, S3_SHOT, bb).radius;
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);

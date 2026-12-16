@@ -175,7 +175,7 @@ function plantBomb(battle, unit, e, cached, b3, blocked) {
   /** @param {number} x @param {number} y */
   const burst = (x, y) => {
     const mul = up(unit) ? blocked : 1; // a withdrawn W lends her bombs no module
-    const foes = battle.foesInRadius(x, y, shotCollider(unit.def, BOMB_SHOT).radius, true);
+    const foes = battle.foesInRadius(x, y, shotCollider(unit.def, BOMB_SHOT, b3).radius, true);
     // `n`: the enemies it hits — the bomb checks its hits as it stops (`_onlyCheckHitWhenStop`, no hit cap), and its HIT sounds
     // on each of them (none when its target fell alone)
     battle.fx('kitHit', { x, y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:bombHit', n: foes.length });
@@ -211,7 +211,7 @@ export default {
     const tb = traitBb(chess);                    // ART-X atk_scale · ART-Y def_penetrate_fixed
     const blocked = num(tb.atk_scale, 1);
     const b1 = bbOf(chess, S1), b3 = bbOf(chess, S3);
-    const splash = shotCollider(def, SPLASH_SHOT).radius, grenadeRadius = shotCollider(def, GRENADE_SHOT).radius;
+    const splash = shotCollider(def, SPLASH_SHOT, chess?.trait?.bb ?? null, 'attack@').radius, grenadeRadius = shotCollider(def, GRENADE_SHOT, b1).radius;
     return {
       trait: { splashRadius: splash },
       skills: {

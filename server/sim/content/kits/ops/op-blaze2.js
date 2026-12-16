@@ -41,7 +41,7 @@ export default {
   char_1040_blaze2: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
     const sid = selectedId(chess, def);
-    const lose = num(bb.lose_hp_scale), s3Splash = shotCollider(def, S3_SHOT).radius;
+    const lose = num(bb.lose_hp_scale), s3Splash = shotCollider(def, S3_SHOT, bb).radius;
     /** @param {Battle} battle @param {Unit} unit */
     const burnTiles = (battle, unit) => {
       const tiles = unit.mem.blazeTiles;

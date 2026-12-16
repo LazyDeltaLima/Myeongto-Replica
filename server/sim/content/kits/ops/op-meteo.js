@@ -46,7 +46,7 @@ function rangeFoes(battle, unit) {
 export default {
   char_219_meteo: (_bb, chess, def) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
-    const s1Radius = shotCollider(def, S1_SHOT).radius, s2Radius = shotCollider(def, S2_SHOT).radius;
+    const s1Radius = shotCollider(def, S1_SHOT, b1).radius, s2Radius = shotCollider(def, S2_SHOT, b2).radius;
     const prob = num(t0.prob), boost = num(t0.atk);
     /** One roll of the talent; on success meteo_t_1 holds until `release` takes it off. @param {Battle} battle @param {Unit} unit */
     const roll = (battle, unit) => {

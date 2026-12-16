@@ -66,7 +66,7 @@ test('S1 霰射弹头: the next attack at atk_scale explodes on 2.0; the attack 
     h.step();
     approx(hp[0] - t.hp, u.s.atk * scale, `${id}: atk_scale`);
     // (the blast: projectile_meteo_s1's collider, the record's `radius` — the kit reads it, no hand value)
-    assert.equal(shotCollider(u.def, 'projectile_meteo_s1').radius, 2.0, id);
+    assert.equal(shotCollider(u.def, 'projectile_meteo_s1', null).radius, 2.0, id)   // (her S1 blackboard has no projectile_range: the scalable circle as drawn);
     assert.ok(Math.abs(mid.x - t.x) < 2.0 && Math.abs(mid.x - t.x) > 1, 'set-up');
     approx(hp[1] - mid.hp, u.s.atk * scale, `${id}: 1.7 away inside the 2.0 blast`);
     assert.equal(out.hp, hp[2], `${id}: 2.2 away is out`);
@@ -93,7 +93,7 @@ test('S2 高爆弹头: one shell at atk_scale on every enemy within 1.2 of its t
     cast(u);
     h.runUntil(() => t.hp < hp[0] - atk * bb.atk_scale * 0.99 || mid.hp < hp[1], 5);
     h.step();
-    assert.equal(shotCollider(u.def, 'projectile_meteo_s2').radius, 1.2, id);
+    assert.equal(shotCollider(u.def, 'projectile_meteo_s2', null).radius, 1.2, id);
     assert.ok(Math.abs(mid.x - t.x) < 1.2, 'set-up');
     assert.ok(mid.hp <= hp[1] - atk * bb.atk_scale + 1e-6, `${id}: 1.1 away inside the 1.2 blast`);
     const debuff = mid.findBuff(`meteo_s_2:${u.id}`);

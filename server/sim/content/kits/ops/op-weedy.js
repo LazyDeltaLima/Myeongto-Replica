@@ -226,7 +226,7 @@ function cannonKit(t, owner) {
         const atk = owner.s.atk;
         battle.after(Number(shot?.at) || 0, () => {
           if (!up(unit) || !target.alive) return;
-          liquidNitrogen(battle, { target, shooter: unit, src: unit, atk, sbb, splash: shotCollider(owner.def, NITRO_SHOT).radius, shot, force: num(sbb.force) + forceUp });
+          liquidNitrogen(battle, { target, shooter: unit, src: unit, atk, sbb, splash: shotCollider(owner.def, NITRO_SHOT, sbb).radius, shot, force: num(sbb.force) + forceUp });
         }, { owner: unit });
       },
     } : null,
@@ -284,7 +284,7 @@ export default {
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
     const s3 = skillRec(chess, S3);
     const blockCnt = num(tb.cnt), blockForce = num(tb.base_force_level);
-    const waterSplash = shotCollider(def, WATER_SHOT).radius, nitroSplash = shotCollider(def, NITRO_SHOT).radius;
+    const waterSplash = shotCollider(def, WATER_SHOT, b2).radius, nitroSplash = shotCollider(def, NITRO_SHOT, b3).radius;
     /**
      * PUS-Y: +base_force_level while she blocks ≥ cnt enemies — counted when the attack starts (`weedyBlocked`, set at
      * `beforeAttack`: the first push of an attack frees an enemy before the second is pushed) or when S3 is cast.
