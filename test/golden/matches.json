@@ -351,7 +351,7 @@
         },
         {
           "round": 13,
-          "ai_0": [1,29,13,2,2,6,8,"92c95702",167,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/40, preciShip 2/35, sargonShip 0/8, soloShip 1/0, steadShip 2/36, suntShip 1/0, swiftShip 1/20, visiShip 1/36, yanShip 0/1",29,29,0,136]
+          "ai_0": [1,29,13,2,2,6,8,"92c95702",177,"arcaneShip 0/2, kjeragShip 0/8, lateranoShip 1/47, preciShip 2/35, sargonShip 0/8, soloShip 1/0, steadShip 2/36, suntShip 1/0, swiftShip 1/20, visiShip 1/39, yanShip 0/1",29,29,0,136]
         }
       ],
       "players": {
@@ -365,9 +365,9 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 0,
           "reward": 425,
-          "stats": {"activatedLayers":191,"bossDamage":780000,"dmgDealt":3010042,"gold":149,"itemsEquipped":11,"kills":289,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":25},
+          "stats": {"activatedLayers":201,"bossDamage":780000,"dmgDealt":3039901,"gold":149,"itemsEquipped":11,"kills":291,"leaks":0,"lpLost":0,"merges":6,"perfectRounds":13,"refreshes":25},
           "lineup": ["4_14_b@12,5","6_01_a@12,6[4_08_e_a+3_01_e_a]","2_01_a@12,7","6_09_a@11,8","1_01_b@10,3","4_01_b@10,5[3_08_e_a+1_05_e_b]","2_17_a@10,6[4_12_e_a]","5_01_a@9,5[5_01_e_a+3_11_e_b]"],
-          "bonds": ["arcaneShip 0/2","kjeragShip 0/8","lateranoShip 2/40","miraShip 1/0","preciShip 2/45","sargonShip 0/8","soloShip 1/0","steadShip 1/40","suntShip 1/0","swiftShip 1/30","visiShip 1/36","yanShip 0/1"]
+          "bonds": ["arcaneShip 0/2","kjeragShip 0/8","lateranoShip 2/47","miraShip 1/0","preciShip 2/45","sargonShip 0/8","soloShip 1/0","steadShip 1/40","suntShip 1/0","swiftShip 1/30","visiShip 1/39","yanShip 0/1"]
         }
       }
     },

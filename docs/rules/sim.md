@@ -2570,8 +2570,9 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `UnitAnimator.FetchMuzzleTransform` → 애니메이터의 `get_muzzleTransform`인데, 다섯 애니메이터(SingleSpineAnimator·CharacterAnimator·MultiSpineAnimator·
   MeshAnimator·EmptyAnimator) 모두 총구 필드가 비면 `get_footTransform`을 준다 — Spine 애니메이터는 (지금 면의) 스켈레톤 Transform, EmptyAnimator는 자기
   Transform. 그래서 적의 MUZZLE은 null이 되지 않고(`Entity.muzzleMountPoint`의 null 갈래는 애니메이터가 없는 유닛뿐), 총구 없는 적의 MUZZLE 탄은 그 틀의
-  원점(`Graphic` 자리, 판 위 [0, −0.2])에서 나간다. 추출(`enemy_bindings.py points_of_bundle`)은 이제 그 점을 `muzzle` { foot: 1 }으로 읽지만
-  자료에 아직 옮기지 않아 그 탄들은 지금 `from` 없이 유닛 자리에서 난다(bundles 줄). **시작 점이 null인 투사체는 없는 것과 같다**(2026-12-16,
+  원점(`Graphic` 자리, 판 위 [0, −0.2])에서 나간다. 추출(`enemy_bindings.py points_of_bundle`)이 그 점을 `muzzle` { foot: 1, at [0, 0], fo }로 읽어
+  (`local-enemy-bindings.json` 235행 — MeshAnimator의 발은 안 읽음, 그런 적은 바인딩에 없음) 그 탄에 `from` { F [0, 0], o [0, −0.2] }가 실린다(2026-12-16 —
+  지금 쏘는 것은 '악성 분진 원석충'·'양배추 씨앗'·'신입 제사장 수련생'의 재능 탄; 전: `from` 없이 유닛 자리에서). **시작 점이 null인 투사체는 없는 것과 같다**(2026-12-16,
   공식 클라에서 확인 — 위대로 적의 MUZZLE에선 생기지 않음): `BattleController.CreateProjectile` → `Projectile.Init`이 시작 점 null을 받으면 `BObject.Init`·`_InitInline`을
   건너뛴다 — 수명·최대 타격 수·추적 대상·행동들의 `Init`이 안 서고, `_InitInline` 끝의 `OnProjectileBorn` → `Born`이 불리지 않아 `borned`가 거짓으로 남는다.
   `ObjectManager.OnFixedUpdate`·`OnLateFixedUpdate`는 `validAndBorned`인 것만 틱하므로 그 투사체는 한 번도 틱하지 않아 날지도, 수명이 다해 멈추지도
@@ -2579,10 +2580,17 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   없고 주 이펙트(`OnProjectileBorn`의 `_CreateMainEffect`)도 안 그린다. 밖에서 멈추게 하는 길(`Interrupt`·`TryEliminate`·`RecycleSelfImmediately`)만 남는데,
   `RangedAttack`이 쏜 것은 `_waitForProjectileInvalid`일 때 시전 끝 `ClearProjectile`이 끊고, 재능 버프가 `EmitProjectile`로 쏜 것은 그 목록에 들지 않는다.
   (2026-12-16 하루 동안 '신입 제사장 수련생'의 죽을 때 치유를 이 경우로 보아 지웠으나, 그 프리팹은 SingleSpineAnimator라 발에서 쏜다 — 아래 적 재능 탄.) '가상적: 고치'(`enemy_9035_acspider`)는 이 경우가 아니다: 일반 공격·
-  Net 둘 다 `RangedAttack`의 `_useMountGroup`이 켜져 `_mountGroup`(SPECIAL_4–7, `loopType` 1 = 차례로 돎)의 점에서 쏜다 — `UpdateTargets` →
-  `RebuildMountPointCacheIfNeeded`가 시전 대상마다 `GetNextMountPoint`를 쌓고 `CreateProjectile`이 하나씩 꺼내며(다 쓰면 `_mountPointType`), 그 프리팹의
-  SpecialPoint4–7(Spine 뼈 Muzzle_1·_4·_6·_3)이 있다(공식 클라에서 확인). 우리 추출은 `_useMountGroup`을 안 읽어 MUZZLE로 보고 `from`이 없어 유닛에서
-  유닛으로 난다.
+  Net 둘 다 `RangedAttack`의 `_useMountGroup`이 켜져 `_mountGroup`(SPECIAL_4–7, `loopType` 1 LOOP)의 점에서 쏜다 — `UpdateTargets` →
+  `RebuildMountPointCacheIfNeeded`가 시전 대상마다 `MountPointGroup.GetNextMountPoint`(LOOP: 그룹의 `m_index` 자리를 주고 하나 넘김 — 시전을 넘어 이어짐,
+  능력마다 제 그룹; RANDOM 0: 전투 난수)를 쌓고 `CreateProjectile`이 하나씩 꺼내며(다 쓰면 `_mountPointType` MUZZLE — 이 프리팹엔 총구가 없어 발), 그
+  프리팹의 SpecialPoint4–7(Spine 뼈 Muzzle_1·_4·_6·_3)이 있다(공식 클라에서 확인). 2026-12-16부터(전: 유닛에서 유닛으로) `enemy_projectiles.py shot`이
+  그 그룹을 `group`(점 이름)·`loop`로 싣고(모르는 loop·점이면 멈춤, `build-data.mjs`도 LOOP·RANDOM 밖이면 멈춤), `mount-poses.mjs`가 점마다 세워
+  `build-data.mjs poseFroms`가 휘두르는 기록·스킬 탄에 `fromGroup` { loop, pts }를 싣는다(`from`은 없음; 그룹 점이 하나라도 없으면 멈춤). 시뮬은 시전 대상마다
+  `ai.js mountGroupFrom`으로 다음 점을 — 엔진 일반 공격(`enemyStrike`의 `castOn`: 탄이 날지 않는 가까운 대상도 차례를 씀)과 Net(`helpers.js shoot`) 각각
+  제 차례로(유닛의 `mem.mountTurns`). 프리팹 전수(두 클라 `battle/enm_pfb*.ab`·소환물 번들): `_useMountGroup`은 고치 둘과 이 모드에 없는 `enemy_10026_vtzepl`뿐.
+  `MultiRangedAttack`의 다른 필드 `_enableMountPointGroup`(발 수마다 `_mountPointGroup[spellCnt]`)은 '마테오의 근위병'(`enemy_1409_bdguad*`) CrossBomb —
+  키트의 손 표(bundles 줄). 렌더 비행 시간은 아직 `fromGroup`을 안 읽음(bundles 줄).
+  재발 방지: `test/seasons-act3-enemies.test.js` 「假想敌：茧's shots leave its mount group…」.
   적의 스킬 탄(2026-12-16; 전: 유닛 자리에서 유닛으로)도 같다: 스킬 기록의 투사체(`enemies.json` `skills[i].proj`)가 모델 점에서 대상에게 날아가는 것
   (TRACE·PARACURVE·HARPOON)이면 `mount-poses.mjs enemySkillShotPoses`가 그 점을 스킬 시전 기록(`skillCast[이름]`)의 클립 타격 시각에(시퀀스·병렬
   시전은 클립이 있는 첫 하위 능력, 여러 발 쏘는 시전은 첫 발의 시각 [추정·엔진: 뒤 발의 본 자리는 안 셈]) 세우고 `build-data.mjs enemySkillShotFroms`가
@@ -2622,7 +2630,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   템플릿 `projectile_on_killed`, 블랙보드 `projectile` = `projectile_enemy_ftzlc`, 수명 0.4초)이 그렇다(공식 클라 프리팹에서 확인). 2026-12-16부터
   `enemy_projectiles.py`가 둘 다 읽어 그 탄이 `talentProj.boom`으로 실리고 키트는 `deathBoom({ proj: 'boom' })`로 기록의 `life`를 읽는다(전: 추출 행이 비어 손 상수
   `FTZLC_BOOM.life`). 그 프리팹은 `Graphic._muzzleTransform`이 비었지만 SingleSpineAnimator라 탄은 발에서 태어나고(템플릿 `projectile_on_killed`의 `EmitProjectile`
-  MUZZLE·BUFF_OWNER, 공식 클라에서 확인 2026-12-16) 원은 지금 그 자리(발 [0, −0.2]은 위의 bundles 줄).
+  MUZZLE·BUFF_OWNER, 공식 클라에서 확인 2026-12-16) 원은 발(판 위 [0, −0.2])에 선다.
   같은 고침으로 '제트 캐니스터'·'붐 캐니스터'(`enemy_1385_winbom`·`_2`, 모드 몸의 `Boom`)의 죽을 때 탄도 실려 `critic.js kitJetCanister`가 기다림을 `boomLife`로
   읽지만(전: 손 상수 `WINBOM_BLAST_DELAY`), 원의 중심은 아직 그 자리: 그 총구는 모델이 보는 쪽으로 0.53칸 옆이라 시뮬이 적의 좌우를 들어야 한다.
   '스카이베일 토스트기'(`enemy_10147_nsbomb`, `Passive`)의 재능 탄도 실리지만 시뮬은 읽지 않음('갑주를 꿰뚫는 탄환' `killed`는 위대로 수명을 읽음).

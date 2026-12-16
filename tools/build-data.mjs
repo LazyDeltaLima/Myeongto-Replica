@@ -3386,6 +3386,8 @@ function abilityFace(t) {
  * times the hit by it (server/sim/ai.js enemyShot), the renderer and the sound plan bind the key. `proj: null` = the
  * prefab was read and its normal attack has no projectile (written for enemies with a range only); absent = not read.
  */
+/** The loop types of an enemy shot's mount group the sim takes (server/sim/ai.js mountGroupFrom; Entity.MountPointGroup.LoopType). */
+const MOUNT_LOOPS = new Set(['LOOP', 'RANDOM']);
 function enemyProjectiles(ctx, spineId, key) {
   const src = ctx.enemyProjectiles;
   const e = src?.enemies?.[spineId] ?? src?.enemies?.[key];
@@ -3393,7 +3395,11 @@ function enemyProjectiles(ctx, spineId, key) {
   const rec = (s) => {
     if (!s || typeof s.key !== 'string') return null;
     const p = src.projectiles?.[s.key];
-    return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(p || { move: 'NONE', speed: 0 }) };
+    // (2026-12-16) a RangedAttack's mount group (enemy_projectiles.py shot: 假想敌：茧): one of its points per cast target in turn
+    if (s.group && (!Array.isArray(s.group) || !s.group.length || !MOUNT_LOOPS.has(s.loop))) {
+      throw new Error(`${spineId}: ${s.key} has a mount group ${JSON.stringify({ group: s.group, loop: s.loop })} the sim does not know — read MountPointGroup.GetNextMountPoint (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+    }
+    return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(s.group ? { group: s.group, loop: s.loop } : {}), ...(p || { move: 'NONE', speed: 0 }) };
   };
   // null: the prefab was read and its normal attack has no projectile (the client hits at the strike)
   const proj = rec(e.attack ?? e.combat) ?? null;
@@ -4303,9 +4309,10 @@ function enemyHitAt(ctx, spine, attackAnim) {
  * each later mode's) gets `from` { F: [du, dv] } in tiles on the model as opMounts — the point (local-enemy-bindings.json
  * `points.muzzle` / `sp<N>`) where its bone stands at that record's strike (tools/assets/op-mount-poses.json), × its frame
  * scale `sc`; a DuoRangedAttack's `duo` the same for its second shot's point (`duo.mount`). The sim flies the shot from it
- * (server/sim/ai.js enemyShotEnds), the view times it alike (render/fx/projectiles.js enemyFlightOf). A prefab without
- * the point (假想敌：茧: no Muzzle) leaves its record without `from` (unit to unit); a point the pose table lacks stops the
- * build; nothing without the tables. Mutates `attackAnim`.
+ * (server/sim/ai.js enemyShotEnds), the view times it alike (render/fx/projectiles.js enemyFlightOf). A shot of a mount group
+ * (its `group`: 假想敌：茧) gets `fromGroup` { loop, pts: [each point's `from`] } instead (poseFroms; the sim takes one per cast
+ * target, ai.js mountGroupFrom). A prefab without the point leaves its record without `from` (unit to unit); a point the pose
+ * table lacks stops the build; nothing without the tables. Mutates `attackAnim`.
  */
 function enemyShotFroms(ctx, spine, attackAnim, shots) {
   if (shots) poseFroms(ctx, spine, enemyShotPoses(attackAnim, shots.proj, shots.projModes, spine));
@@ -4328,13 +4335,17 @@ function enemySkillShotFroms(ctx, spine, skills, skillCast) {
  * `from` { F } as enemyShotFroms — its point where the bone stands in the first frame of the enemy's attack clip
  * (mount-poses.mjs enemyTalentShotPoses). 假想敌：蚀裂's poison cloud (content/enemies/dot.js), 假想敌：镜波's throw
  * (reflection.js); the death blasts of 高能源石虫 / 冰爆源石虫 (archetypes.js deathBoom) and 冰原卫法者 (critic.js kitIceGuard)
- * centred there. A prefab without the point (恶尘源石虫, 新手祭司学徒: no Muzzle) leaves its shot without `from`. Mutates the shots.
+ * centred there. A prefab without a Muzzle (恶尘源石虫, 卷心籽, 新手祭司学徒) shoots from its animator's foot, its `muzzle` { foot }
+ * (enemy_bindings.py points_of_bundle). Mutates the shots.
  */
 function enemyTalentShotFroms(ctx, spine, shots, attackAnim) {
   if (shots) poseFroms(ctx, spine, enemyTalentShotPoses(shots.talentProj, attackAnim, spine));
 }
 
-/** Each pose of `poses` (enemyShotPoses' / enemySkillShotPoses' / enemyTalentShotPoses' entries) → its record's `from` (enemyShotFroms). */
+/**
+ * Each pose of `poses` (enemyShotPoses' / enemySkillShotPoses' / enemyTalentShotPoses' entries) → its record's `from`
+ * (enemyShotFroms); a mount group's point (`group` its index, `loop`) → its place in the record's `fromGroup` { loop, pts }.
+ */
 function poseFroms(ctx, spine, poses) {
   const pts = ctx.enemyBindings?.[spine]?.points;
   if (!ctx.mountPoses || !pts) return;
@@ -4346,7 +4357,16 @@ function poseFroms(ctx, spine, poses) {
       throw new Error(`${spine}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} ${p.point ?? ''} in ${MOUNT_POSES_FILE} `
         + '— run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
     }
-    p.rec.from = modelPoint(`${spine} ${p.point}`, pt, mountTiles(row.F, (pt.F ?? pt.B)?.sc));
+    const at = modelPoint(`${spine} ${p.point}`, pt, mountTiles(row.F, (pt.F ?? pt.B)?.sc));
+    if (p.group == null) { p.rec.from = at; continue; }
+    p.rec.fromGroup ??= { loop: p.loop, pts: [] };
+    p.rec.fromGroup.pts[p.group] = at;
+  }
+  // (a group with a point the prefab lacks stops the build: where that cast target's shot leaves is not read)
+  for (const p of poses) {
+    if (p.group != null && !(p.rec.fromGroup?.pts.length === p.size && p.rec.fromGroup.pts.every(Boolean))) {
+      throw new Error(`${spine}: ${p.where} — a mount group point without its pose or prefab point: read what the client does with it (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+    }
   }
 }
 

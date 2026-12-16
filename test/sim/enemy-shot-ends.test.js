@@ -183,7 +183,8 @@ test('a death blast that stays where it is made centres on its muzzle (高能源
   // EmitProjectile MUZZLE) and `life`; content/enemies/archetypes.js deathBoom `proj` and critic.js kitIceGuard read both
   // (talentShotSpot, boomLife — until 2026-12-16 the blast stood on the enemy's spot, and 冰原卫法者's life was a hand constant)
   const act3 = read('../../data/seasons/act3autochess/enemies.json');
-  for (const [id, season] of [['enemy_1021_bslime', null], ['enemy_1067_snslime', null], ['enemy_1191_krgrg', 'act3autochess']]) {
+  // (恶尘源石虫 has no Muzzle: its animator's foot stands for it — the Spine frame's origin, 0.2 rows below its spot)
+  for (const [id, season] of [['enemy_1021_bslime', null], ['enemy_1067_snslime', null], ['enemy_1191_krgrg', 'act3autochess'], ['enemy_1424_lrboom', 'act3autochess']]) {
     const rec = (season ? act3 : ENEMIES)[id].talentProj?.Boom;
     assert.ok(rec?.from?.F && rec.life > 0, `${id}: its death blast's from and life (tools/build-data.mjs enemyTalentShotFroms; ${RULE})`);
     const h = makeBattle({
@@ -205,6 +206,10 @@ test('a death blast that stays where it is made centres on its muzzle (高能源
     const ex = fx('explode');
     assert.ok(ex.length === 1 && close([ex[0][2], ex[0][3]], at), `${id}: it strikes there, got ${JSON.stringify(ex[0])} (${RULE})`);
   }
-  // (a prefab without the point — 恶尘源石虫, 新手祭司学徒: no Muzzle — leaves its blast without `from`: the enemy's spot)
-  assert.equal(act3.enemy_1424_lrboom.talentProj.Boom.from, undefined, 'enemy_1424_lrboom: no Muzzle, no from');
+  // a prefab without a Muzzle (恶尘源石虫, 卷心籽, 新手祭司学徒) makes it at its animator's foot (UnitAnimator.get_muzzleTransform →
+  // get_footTransform, 공식 클라에서 확인): tools/local-extract/enemy_bindings.py points_of_bundle `muzzle` { foot }
+  for (const [id, name] of [['enemy_1424_lrboom', 'Boom'], ['enemy_10065_ftzlc', 'boom'], ['enemy_10156_mncrer', 'Boom']]) {
+    const from = (act3[id] ?? ENEMIES[id]).talentProj?.[name]?.from;
+    assert.deepEqual(from, { F: [0, 0], o: [0, -0.2] }, `${id}: no Muzzle — its foot (${RULE})`);
+  }
 });

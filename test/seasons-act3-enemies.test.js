@@ -12,6 +12,7 @@ import * as enemiesMod from '../server/sim/content/enemies.js';
 import * as bossesMod from '../server/sim/content/bosses.js';
 import { TICK, COLS } from '../server/sim/constants.js';
 import { bodyKeys, bodyOnTile, bodyInRange, colliderKeys } from '../server/sim/body.js';
+import { enemyEnds } from '../server/sim/ai.js';
 import { ENEMIES_LEFT_THE_TABLES, leftTheTables } from './helpers/act3LeftTables.js';
 import { silenceMismatches } from './helpers/enemySilence.js';
 
@@ -130,7 +131,8 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   // tools/local-extract/attack_timing.py / enemy_projectiles.py --season-new: 假想敌：茧 shoots projectile_enemy_acspider
   // (TRACE 10), its 【淤困捕食】 Net plays Skill_1 to its clip (_timeMode 1); 假想敌：械 隐秘核心's three skills have the attack
   // and combat families and restart its attack (resetMain); 矩兽's CombatAoe has the COMBAT family only
-  assert.deepEqual(E3.enemy_9035_acspider.proj, { key: 'projectile_enemy_acspider', mount: 'MUZZLE', life: 10, move: 'TRACE_TARGET_WITH_SPEED', speed: 10 });
+  // (its RangedAttack's `_useMountGroup`: SPECIAL_4–7 in turn — the next test)
+  assert.deepEqual(E3.enemy_9035_acspider.proj, { key: 'projectile_enemy_acspider', mount: 'MUZZLE', group: ['SPECIAL_4', 'SPECIAL_5', 'SPECIAL_6', 'SPECIAL_7'], loop: 'LOOP', life: 10, move: 'TRACE_TARGET_WITH_SPEED', speed: 10 });
   assert.deepEqual(Object.keys(E3.enemy_9029_acfnc_2.skillCast).sort(), ['launcharmor', 'sksummonarmor', 'sommonsquad']);
   for (const c of Object.values(E3.enemy_9029_acfnc_2.skillCast)) assert.ok(c.family === 3 && c.resetMain === 1, JSON.stringify(c));
   assert.equal(E3.enemy_2124_dyjsfg.skillCast.combataoe.family, 2);
@@ -612,6 +614,31 @@ test('假想敌：茧: never walks; each shot volley takes the max_target highes
   h.b.sharedBoss.hp = 0.45e7;
   runFor(h, 1.1);
   assert.ok(boss.findBuff('boss:acspiderEvade'), 'the 50 % step');
+});
+
+test('假想敌：茧\'s shots leave its mount group SPECIAL_4–7 in turn, one per target across casts, the attack and Net each their own turn', () => {
+  // RangedAttack `_useMountGroup` (Attack and Net: `_mountGroup` LOOP [SPECIAL_4 … 7]) — RebuildMountPointCacheIfNeeded takes the
+  // group's next point per cast target (MountPointGroup.GetNextMountPoint), 공식 클라에서 확인; docs/rules/sim.md 「투사체의 출발·도착 점」
+  const RULE = 'docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄 (enemy_projectiles.py shot, build-data poseFroms, ai.js mountGroupFrom)';
+  const atk = E3[SPIDER].attackAnim.fromGroup, web = NET(SPIDER).proj.fromGroup;
+  assert.ok(atk?.loop === 'LOOP' && atk.pts.length === 4 && web?.loop === 'LOOP' && web.pts.length === 4, `attackAnim / Net proj fromGroup: ${RULE}`);
+  assert.ok(!E3[SPIDER].attackAnim.from, 'no single point beside its group');
+  const { h, boss } = spiderField(SPIDER, { left: [[2, 3], [2, 5], [4, 3], [4, 5]], right: [[2, 15]] });
+  const shots = [];
+  let netNext = false;
+  const fx = h.b.fx.bind(h.b), add = h.b.addProjectile.bind(h.b);
+  h.b.fx = (kind, d) => { if (kind === 'enemyShot' && d?.key === 'projectile_enemy_acspider_web') netNext = true; return fx(kind, d); };
+  h.b.addProjectile = (p) => { if (p.source === boss) { shots.push({ net: netNext, p }); netNext = false; } return add(p); };
+  h.runUntil(() => shots.filter((x) => x.net).length >= 3, 30);
+  for (const net of [false, true]) {
+    const list = shots.filter((x) => x.net === net), g = net ? web : atk;
+    assert.ok(list.length >= 3, `${net ? 'Net' : 'attack'}: ${list.length} shots`);
+    list.forEach(({ p }, k) => {
+      const want = enemyEnds(g.pts[k % 4], boss, p.target).from;
+      assert.ok(p.ends && Math.abs(p.ends.from[0] - want[0]) < 1e-9 && Math.abs(p.ends.from[1] - want[1]) < 1e-9,
+        `${net ? 'Net' : 'attack'} shot ${k + 1} leaves group point ${k % 4}: ${JSON.stringify(want)}, got ${JSON.stringify(p.ends?.from)} (${RULE})`);
+    });
+  }
 });
 
 test('淤困之茧: 【淤困捕食】 webs max_target random operators of every field on their tiles; bound: no attack, block or skill start; −4 % HP a second, 25 s; its operator gone, it goes', () => {

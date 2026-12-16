@@ -9,7 +9,7 @@ import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
 import { attachTurns } from '../../projectiles.js';
-import { enemyMode, multiHitTimes, enemyEnds } from '../../ai.js';
+import { enemyMode, multiHitTimes, enemyEnds, mountGroupFrom } from '../../ai.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
 export { multiHitTimes };
@@ -108,6 +108,9 @@ export function abOf(b, e) {
     // `from`: its model point at the strike of the skill's clip (tools/build-data.mjs enemySkillShotFroms — shoot flies it from there)
     const from = proj ? normMount(s.proj.from) : null;
     if (proj && from) proj.from = from;
+    // (its mount group's points, tools/build-data.mjs poseFroms: one per cast target in turn — shoot, ai.js mountGroupFrom)
+    const pts = proj && Array.isArray(s.proj.fromGroup?.pts) ? s.proj.fromGroup.pts.map(normMount) : null;
+    if (proj && pts?.length && pts.every(Boolean)) proj.fromGroup = { loop: s.proj.fromGroup.loop, pts };
     const cast = (casts && casts[String(s.prefabKey).toLowerCase()]) || null;
     sk[s.prefabKey] = { name: s.prefabKey, cd: num(s.cooldown, 0), icd: num(s.initCooldown, 0), sp: num(s.spCost, 0), pri: num(s.priority, 0), bb: s.bb || {}, bs: s.bbStr || {}, proj, cast };
   }
@@ -504,7 +507,8 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
 export function shoot(b, from, t, shot, onHit, opts = {}) {
   const src = opts.source ?? (from && from.id != null ? from : null);
   const v = shot && shot.speed > 0 && shot.move !== 'ATTACH' && shot.move !== 'NONE' ? shot.speed : 0;
-  const ends = from === src && src ? enemyEnds(opts.from ?? shot?.from, src, t) : null;
+  // (a skill shot of a mount group — 假想敌：茧's Net: the group's next point for this target, ai.js mountGroupFrom)
+  const ends = from === src && src ? enemyEnds(opts.from ?? mountGroupFrom(b, /** @type {Unit} */ (src), /** @type {{ loop?: string, pts?: unknown[] } | undefined} */ (shot?.fromGroup)) ?? shot?.from, src, t) : null;
   const d = ends ? hypot(t.x + ends.to[0] - from.x - ends.from[0], t.y + ends.to[1] - from.y - ends.from[1]) : hypot(t.x - from.x, t.y - from.y);
   const flight = v > 0 ? d / v : 0;
   if (shot) {

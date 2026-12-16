@@ -2406,6 +2406,10 @@ function enemyStrike(b, e, radius, reach, own) {
   const castOn = (t, shotNow, second = false) => {
     b._ev(['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none']);
     if (deferred) return;
+    // a mount group's next point, one per cast target whether or not its shot flies (RebuildMountPointCacheIfNeeded); a
+    // DuoRangedAttack's second shot leaves its duo point
+    const rec = multiRecordOf(e);
+    const point = second && rec?.duo ? null : mountGroupFrom(b, e, rec?.fromGroup);
     // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击
     // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
     const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
@@ -2414,7 +2418,7 @@ function enemyStrike(b, e, radius, reach, own) {
     };
     if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
       const shot = enemyShot(e);
-      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyShotEnds(e, t, second), onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
+      b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyShotEnds(e, t, second, point), onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
     } else if (enemyShot(e)?.turns && radius > 0) {
       // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
       b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
@@ -2446,11 +2450,31 @@ function enemyStrike(b, e, radius, reach, own) {
  * The ends of enemy `e`'s normal-attack shot at `t` (shared/shotFlight.js shotEnds; docs/rules/sim.md 「투사체의 출발·도착 점」):
  * its model point at the strike of the ability it swings (multiRecordOf's `from`, tools/build-data.mjs enemyShotFroms — a
  * DuoRangedAttack's `second` shot its `duo.from`) turned toward `t` (an enemy model has one skeleton: its Front points), and
- * `t`'s hit point — or null without the point (unit to unit, as before).
- * @param {Unit} e @param {Unit} t @param {boolean} second
+ * `t`'s hit point — or null without the point (unit to unit, as before). `point`: the record's mount group point this cast
+ * target takes (mountGroupFrom), which stands for its `from`.
+ * @param {Unit} e @param {Unit} t @param {boolean} second @param {unknown} [point]
  */
-function enemyShotEnds(e, t, second) {
-  return enemyEnds(enemyAttackFrom(e, second), e, t);
+function enemyShotEnds(e, t, second, point = null) {
+  return enemyEnds(point ?? enemyAttackFrom(e, second), e, t);
+}
+
+/**
+ * The point of a mount group enemy `e`'s next shot leaves (docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄): a RangedAttack with
+ * `_useMountGroup` (假想敌：茧's Attack and Net) takes one point of its group per cast target (`RangedAttack.UpdateTargets` →
+ * `RebuildMountPointCacheIfNeeded` → `MountPointGroup.GetNextMountPoint`, 공식 클라에서 확인): LOOP the group's next one in turn —
+ * its index runs on across casts, each ability its own group —, RANDOM a battle-random one. `group` = the data's `fromGroup`
+ * { loop, pts } (tools/build-data.mjs poseFroms: an attack record's, a skill shot's); null without one.
+ * @param {Battle} b @param {Unit} e @param {{ loop?: string, pts?: unknown[] } | null | undefined} group
+ */
+export function mountGroupFrom(b, e, group) {
+  const pts = group?.pts;
+  if (!Array.isArray(pts) || !pts.length) return null;
+  if (group?.loop === 'RANDOM') return pts[b.rng.int(pts.length)];
+  /** @type {Map<unknown, number>} */
+  const turns = (e.mem.mountTurns ??= new Map());
+  const i = turns.get(pts) ?? 0;
+  turns.set(pts, (i + 1) % pts.length);
+  return pts[i];
 }
 
 /**
@@ -2513,7 +2537,7 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
   }
 }
 
-/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number, duo?: { n: number, last?: number, from?: import('../../shared/shotFlight.js').ModelPoint }, from?: import('../../shared/shotFlight.js').ModelPoint }} MultiRec */
+/** @typedef {{ times?: number, delta?: number, allEv?: number | boolean, hits?: number[], dur?: number, duo?: { n: number, last?: number, from?: import('../../shared/shotFlight.js').ModelPoint }, from?: import('../../shared/shotFlight.js').ModelPoint, fromGroup?: { loop?: string, pts?: unknown[] } }} MultiRec */
 
 /**
  * The DuoRangedAttack fields of the ability enemy `e` swings with (multiRecordOf; data/enemies.json `attackAnim…duo`,

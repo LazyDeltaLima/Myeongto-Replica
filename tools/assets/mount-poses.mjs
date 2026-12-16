@@ -162,6 +162,18 @@ function tokens() {
 }
 
 /**
+ * The pose entries of enemy shot `s` at one clip time: one for its `mount`, or one per point of its mount group (`group`,
+ * enemy_projectiles.py shot — 假想敌：茧: each with `group` its index, `size`, `loop`; build-data poseFroms writes them into
+ * the record's `fromGroup`). `base` is the entry without its point.
+ */
+function shotPointPoses(s, base, what) {
+  if (Array.isArray(s.group)) {
+    return s.group.map((m, i) => ({ ...base, point: mountKey(m), group: i, size: s.group.length, loop: s.loop, where: `${what} group ${i} (${m})` }));
+  }
+  return [{ ...base, point: mountKey(s.mount), where: `${what} (${s.mount})` }];
+}
+
+/**
  * The shot of an enemy's attack mode `mode` (data/enemies.json `projModes` by the prefab mode's name, else `proj` — build-data
  * enemyProjectiles), or null.
  */
@@ -178,7 +190,8 @@ function enemyModeShot(proj, projModes, mode) {
  * data/enemies.json `attackAnim` (its first mode's, its `combat`, each later mode's and its `combat`) whose mode's shot
  * (enemyModeShot) flies from a model point, posed in that record's clip at its strike (shotClipAt: the OnAttack frame, the
  * clip's end without one, `_preDelay` when the ability does not wait); a DuoRangedAttack's record (`duo.mount`, attack_timing.py
- * duo_fields) adds its second projectile's point in the same clip and time, `rec` then the record's `duo`. build-data
+ * duo_fields) adds its second projectile's point in the same clip and time, `rec` then the record's `duo`; a shot of a mount
+ * group one entry per point of the group (shotPointPoses: `group`, `size`, `loop`). build-data
  * enemyShotFroms writes each one's `from`; the sim reads it through the record it swings (server/sim/ai.js enemyShotEnds).
  * `attackAnim` / `proj` / `projModes` as data/enemies.json has them.
  */
@@ -193,10 +206,9 @@ export function enemyShotPoses(attackAnim, proj, projModes, where = '') {
     const s = enemyModeShot(proj, projModes, m);
     if (!fliesFromPoint(s)) continue;
     const at = shotClipAt(r);
-    const pose = (rec, mount, what) => out.push({ rec, point: mountKey(mount), clip: at?.clip ?? null, t: at?.t ?? null,
-      key: at ? poseKey(at.clip, at.t) : null, where: `${where} ${what} (${mount})` });
-    pose(r, s.mount, label);
-    if (r.duo && typeof r.duo === 'object' && r.duo.mount && r.duo.mount !== 'GROUND') pose(r.duo, r.duo.mount, `${label} duo`);
+    const base = (rec) => ({ rec, clip: at?.clip ?? null, t: at?.t ?? null, key: at ? poseKey(at.clip, at.t) : null });
+    out.push(...shotPointPoses(s, base(r), `${where} ${label}`));
+    if (r.duo && typeof r.duo === 'object' && r.duo.mount && r.duo.mount !== 'GROUND') out.push(...shotPointPoses({ mount: r.duo.mount }, base(r.duo), `${where} ${label} duo`));
   }
   return out;
 }
@@ -230,7 +242,7 @@ export function enemySkillShotPoses(skills, skillCast, where = '') {
     if (!homesFromPoint(s)) continue;
     const at = skillCastClipAt(skillCast?.[String(sk.prefabKey).toLowerCase()]);
     if (!at) continue;
-    out.push({ rec: s, point: mountKey(s.mount), clip: at.clip, t: at.t, key: poseKey(at.clip, at.t), where: `${where} skill ${sk.prefabKey} (${s.mount})` });
+    out.push(...shotPointPoses(s, { rec: s, clip: at.clip, t: at.t, key: poseKey(at.clip, at.t) }, `${where} skill ${sk.prefabKey}`));
   }
   return out;
 }
@@ -398,8 +410,8 @@ function main() {
       if (!s.point) { problems.push(`${s.where}: a mount that is not a model point`); continue; }
       if (!s.key) { problems.push(`${s.where}: no attack clip to pose`); continue; }
       const pt = pts?.[s.point];
-      // (a prefab without that point — 假想敌：茧 `enemy_9035_acspider`: no Muzzle — is left unposed: the client's `Entity.muzzleMountPoint` logs an
-      // error and gives none, and build-data enemyShotFroms gives the shot no `from` — unit to unit)
+      // (a prefab without that point is left unposed, and build-data enemyShotFroms gives the shot no `from` — unit to unit; a
+      // prefab without a Muzzle has its foot there, enemy_bindings.py points_of_bundle — a MeshAnimator's is not read)
       if (pts && !pt) continue;
       const at = spot(pt?.F ?? pt?.B, s.clip, s.t, s.point);
       if (at) rows[s.key] = { ...rows[s.key], [s.point]: { F: at } };

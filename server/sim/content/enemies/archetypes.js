@@ -234,8 +234,9 @@ const deathSpawn = (key, cnt, extra = {}) => ({
  * Where a talent's projectile that stays where it is made (data/enemies.json `talentProj[name]`, `move` NONE — a death blast)
  * stands: the buff owner's point its emitting node names (`EmitProjectile` `_mountPoint` MUZZLE → `Entity.GetMountPoint`, 공식
  * 클라에서 확인 2026-12-16) — the record's `from` (tools/build-data.mjs enemyTalentShotFroms) on the board from `e`'s spot
- * (shared/shotFlight.js boardOffset; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄) —, or `e`'s spot without one
- * (恶尘源石虫, 卷心籽: no Muzzle). It fires with no target: the model's side is the one it stands on, `faceLr` for an enemy its walk does
+ * (shared/shotFlight.js boardOffset; docs/rules/sim.md 「투사체의 출발·도착 점」 적이 쏘는 탄) —, or `e`'s spot without one (a build
+ * without the extracted points). A prefab without a Muzzle (恶尘源石虫, 卷心籽, 新手祭司学徒) makes it at its animator's foot — the
+ * Spine frame's origin, 0.2 rows below its spot (enemy_bindings.py points_of_bundle `muzzle` { foot }). It fires with no target: the model's side is the one it stands on, `faceLr` for an enemy its walk does
  * not turn, else its right side [추정·엔진: the sim holds no walking side of an enemy; the three blasts' muzzles stand 0 or
  * 0.01 tiles off the middle, so the side moves the centre 0.02 tiles at most].
  * @param {Unit} e @param {string} name @returns {{ x: number, y: number }}
