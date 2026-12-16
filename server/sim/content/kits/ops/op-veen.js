@@ -43,7 +43,7 @@
 //   (projectile_chr_veen_s3: `_sortTargetsByHitCountAsc`, `_allowRepetitionIfNoTarget` — text "优先不同目标"), each
 //   attack@bounce_atk_scale × the cached ATK arts. The skill ends when the bullets run out.
 
-import { num, talentBb, moduleBb, traitBb, skillRec, batMod, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, batMod, toggleBuff, namedRec } from '../shared/tier1.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -142,8 +142,8 @@ export default {
             if (n < bn || (n === bn && (d < bd - 1e-9 || (Math.abs(d - bd) <= 1e-9 && next && e.spawnSeq < next.spawnSeq)))) { bn = n; bd = d; next = e; }
           }
           if (!next) return;   // nobody within reach: the bounces left are lost
-          // `from`: the enemy it leaves (projectile_chr_veen_s3's flight on, render/fx/kitofficial.js)
-          battle.fx('veenBounce', { x: cur.x, y: cur.y, id: unit.id, target: next.id, from: cur.id });
+          // `from`: the enemy it leaves (projectile_chr_veen_s3's flight on at its record's `speed`, render/fx/kitofficial.js)
+          battle.fx('veenBounce', { x: cur.x, y: cur.y, id: unit.id, target: next.id, from: cur.id, speed: namedRec(unit, 'projectile_chr_veen_s3').speed });
           hit.set(next, (hit.get(next) ?? 0) + 1);
           cur = next;
           battle.dealDamage(unit, next, { amount: atk * num(b3['attack@bounce_atk_scale'], 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, attackId, tags: ['veen', 'veenBounce'], k: 'skill' });   // projectile_chr_veen_s3's HIT on each enemy it bounces to, S3 over or not
@@ -274,8 +274,13 @@ export default {
             list.push(i === 0 ? { pre, main, post } : { pre: [], main: { atk: main.atk, scale: main.scale, bounces: 0 }, post: [] });
             v.q.set(tg.id, list);
           });
-          // (`s2` / `s3`: the skill mode — its ChargeAttack ability's projectiles, render/fx/kitofficial.js)
-          if (t || s) battle.fx('veenVolley', { x: unit.x, y: unit.y, id: unit.id, target: ctx.targets[0].id, stored: s, merged: t, ...(s3 ? { s3: 1 } : skillOn(unit, S2) ? { s2: 1 } : null) });
+          // (`s2` / `s3`: the skill mode — its ChargeAttack ability's projectiles, render/fx/kitofficial.js —; `speed` / `mspeed` the
+          // records' of the stored and the merged one it fires: ChargeAttackDefault projectile_chr_veen / _merged, ChargeAttackS2 _s2 / _s2_merged)
+          if (t || s) {
+            const pk = s2on ? 'projectile_chr_veen_s2' : 'projectile_chr_veen';
+            const fly = s3 ? null : { speed: namedRec(unit, pk).speed, mspeed: namedRec(unit, `${pk}_merged`).speed };
+            battle.fx('veenVolley', { x: unit.x, y: unit.y, id: unit.id, target: ctx.targets[0].id, stored: s, merged: t, ...(s3 ? { s3: 1 } : s2on ? { s2: 1 } : null), ...fly });
+          }
         }, { owner: unit });
       },
     };

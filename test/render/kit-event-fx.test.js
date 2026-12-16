@@ -161,7 +161,7 @@ test('the rules name prefabs the client binds for that operator', () => {
   for (const [n, by] of Object.entries(KIT_OFFICIAL)) {
     for (const [b, rule] of Object.entries(by)) {
       assert.equal(typeof rule, 'function');
-      const o = { left: 0, t: 2, id: 1, of: 2, n: 2, cap: 3, name: 'extradition', cells: [[1, 1, 1], [2, 1, 3], [3, 1, 5], [4, 1, 0]], skill: 'swire2_3', targets: [2], token: 'token_10058_sbell2_icetgt', ids: [2], off: [3], picks: [2], src: 2, cd: 1.5 };
+      const o = { left: 0, t: 2, id: 1, of: 2, n: 2, cap: 3, name: 'extradition', cells: [[1, 1, 1], [2, 1, 3], [3, 1, 5], [4, 1, 0]], skill: 'swire2_3', targets: [2], token: 'token_10058_sbell2_icetgt', ids: [2], off: [3], picks: [2], src: 2, cd: 1.5, speed: 10, mspeed: 10 };   // (`speed` / `mspeed`: a kit's record speeds)
       if (n === 'whitw2Drones') o.t = [[2, 0], [3, 1]];
       if (n === 'tokenMode') o.born = 1;
       if (n === 'volley') Object.assign(o, { skill: 'archet_1', from: 3, speed: 6 });   // (空弦 S1's scattered arrows)
@@ -245,7 +245,8 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   const s = kitOfficialPlan('sentry', { id: 1 }, 'ines');
   assert.deepEqual(s.stop, ['inesSentry']);
   assert.deepEqual(s.play.map((x) => [x.n, x.on, x.life]), [['ines_label_start_01', 'point', 'once'], ['ines_label_01', 'point', 'tag'], ['ines_range_01', 'point', 'tag']]);
-  const rc = kitOfficialPlan('beam', { id: 1, hits: [5] }, 'ines');
+  const rc = kitOfficialPlan('beam', { id: 1, hits: [5], speed: 10 }, 'ines');   // (`speed`: projectile_chr_ines_guard_back's record, the kit's namedRec)
+  assert.equal(kitOfficialPlan('beam', { id: 1, hits: [5] }, 'ines'), null, 'no record speed: not drawn');
   assert.deepEqual(rc.stop, ['inesSentry']);
   assert.equal(rc.pass, false);
   // (2026-10-24, 묶음 S4) the standing sentry's stop effect first
@@ -256,11 +257,13 @@ test('kitOfficialPlan: the moments and lifetimes of the templates', () => {
   // events have no rule
   // (2026-10-23) by their client keys: the S3_End trigger's held casts, the coin projectile's `_mainEffect` / `_effectsWhenHit`
   const ends = ['swire2_skill_03_range', 'swire2_skill_03_start_03', 'swire2_skill_03_start_03_02'].map((n) => ({ n, cast: true }));
-  assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [5, 6] }, 'swire2', { plays: FIXED }).play,
+  // (`speed`: the coin projectile's record, kits/shared/tier1.js namedRec; none: no coin drawn)
+  assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [5, 6], speed: 8 }, 'swire2', { plays: FIXED }).play,
     [...ends, { n: 'swire2_skill_03_trail', fly: 8, to: 'targets', gap: 0.07, hit: ['swire2_skill_03_hit_02'] }]);
   assert.equal(kitOfficialPlan('coin', { id: 1, n: 3 }, 'swire2'), null);
   assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [] }, 'swire2', { plays: FIXED }).play, ends);
-  assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [5] }, 'swire2').play, [], 'without the plays: none');
+  assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [5] }, 'swire2', { plays: FIXED }).play, ends, 'no record speed: no coin');
+  assert.deepEqual(kitOfficialPlan('coin', { id: 1, n: 0, skill: 'swire2_3', targets: [5], speed: 8 }, 'swire2').play, [], 'without the plays: none');
   // 歌蕾蒂娅 S3's end: the 捕网 on the follow target of the enemies caught — its line, its reach and moving effects (2026-12-14,
   // SnsantSkill2ProjectileEffectBehaviour: ended by the sim's 'netStop', not after a fixed 1.3 s)
   const gp = kitOfficialPlan('pull', { id: 1, foes: [5] }, 'glady');
@@ -489,7 +492,7 @@ test('溯光星源 S3 and 伊内丝 S3 (2026-10-24, 묶음 S4): one line through
   assert.deepEqual(l.play, [{ n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' }]);
   assert.equal(kitOperator({ id: 3, ids: [7, 8] }, 'link'), 3);
   assert.equal(kitOfficialPlan('link', { id: 3, ids: [7, 8] }, 'halo2', { skill: 1 }), null, 'her S2 pull keeps its stand-in');
-  assert.deepEqual(kitOfficialPlan('beam', { id: 3, x: 1, y: 2, tx: 4, ty: 2, hits: [] }, 'ines').play[0], { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' });
+  assert.deepEqual(kitOfficialPlan('beam', { id: 3, x: 1, y: 2, tx: 4, ty: 2, hits: [], speed: 10 }, 'ines').play[0], { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' });
   // a one-field line runs through its list in order; a `life: 'skill'` line ends with the operator's skill
   assert.match(GAME, /p\.line\.length === 1 \? \[o\[p\.line\[0\]\]\]\.flat\(\)\.map\(\(id, i, a\) => \[id, a\[i \+ 1\]\]\)\.slice\(0, -1\)/);
   assert.match(GAME, /if \(l\.skill && l\.owner === \(v\.id \?\? v\.info\.id\)\) l\.until = Math\.min\(l\.until, clockS\);/);
@@ -1094,15 +1097,18 @@ test('kitOfficialPlan (2026-11-03): 贝洛内\'s S3 moves and return; Mon3tr\'s 
     [{ n: 'token_monstr_prosts_skill_03_start', on: 'point', life: 'once', bundle: 'monstr_token' }, { n: 'monstr_skill_03_begin_02', on: 'op', life: 'once' }, { n: 'monstr_skill_03_begin_03', on: 'point', at: [4, 10], life: 'tag', tag: 'monstrMark', leave: true }]);
   // the marker lasts until the 【返回】 — the RespawnEnd cast's end, 0.4 s after the skill's (its WithdrawTokens) —, not the skill's end
   assert.deepEqual(kitOfficialPlan('teleport', { id: 1, fromX: 6, fromY: 10, back: 1 }, 'monstr'), { pass: false, stop: ['monstrMark'], play: [{ n: 'monstr_skill_03_end_02', on: 'point', life: 'once' }] });
-  const shot = (n, hit) => ({ n, fly: 10, to: 'target', hit: [hit] });
-  assert.deepEqual(p('veenVolley', { id: 1, target: 8, stored: 2, merged: 1 }, 'veen'),
-    [{ ...shot('veen_trail_02', 'veen_attack_rank_02_hit_02'), mount: 5 }, { ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02'), mount: 6 }, { ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02'), mount: 8 }]);
-  assert.deepEqual(p('veenVolley', { id: 1, target: 8, stored: 1, merged: 0, s2: 1 }, 'veen'), [{ ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02'), mount: 5 }]);
+  // (each at its own record's speed, the event's `speed` / `mspeed` — kits/shared/tier1.js namedRec; none: not drawn)
+  const shot = (n, hit, fly) => ({ n, fly, to: 'target', hit: [hit] });
+  assert.deepEqual(p('veenVolley', { id: 1, target: 8, stored: 2, merged: 1, speed: 9, mspeed: 7 }, 'veen'),
+    [{ ...shot('veen_trail_02', 'veen_attack_rank_02_hit_02', 7), mount: 5 }, { ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02', 9), mount: 6 }, { ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02', 9), mount: 8 }]);
+  assert.deepEqual(p('veenVolley', { id: 1, target: 8, stored: 1, merged: 0, s2: 1, speed: 10, mspeed: 10 }, 'veen'), [{ ...shot('veen_trail_01', 'veen_attack_rank_01_hit_02', 10), mount: 5 }]);
+  assert.equal(p('veenVolley', { id: 1, target: 8, stored: 1, merged: 0 }, 'veen'), undefined, 'no record speeds: not drawn');
   assert.equal(p('veenVolley', { id: 1, target: 8, stored: 1, merged: 1, s3: 1 }, 'veen'), undefined, 'under S3 not drawn');
   // 涤火杰西卡's shield: the turn effect is on the shield, not on her (jesca2_jckshd_dir_set[effect] `_buffOwner` BUFF_SOURCE), for the buff's 1 s
   assert.deepEqual(p('buff', { id: 1, kind: 'turn', shield: 7 }, 'jesca2'), [{ n: 'token_jesca2_jckshd_turnaround_01', bundle: 'jesca2_token', on: 'shield', life: 1 }]);
   assert.equal(p('buff', { id: 1, kind: 'turn' }, 'jesca2'), undefined);
-  assert.deepEqual(p('veenBounce', { id: 1, target: 9, from: 8 }, 'veen'),
+  assert.equal(p('veenBounce', { id: 1, target: 9, from: 8 }, 'veen'), undefined, 'no record speed: not drawn');
+  assert.deepEqual(p('veenBounce', { id: 1, target: 9, from: 8, speed: 10 }, 'veen'),
     [{ n: 'veen_skill_03_trail_02', fly: 10, to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'] }]);
 });
 
@@ -1121,7 +1127,7 @@ test('fxgame.js (2026-11-03): 贝洛内\'s and Mon3tr\'s moves play on them, Mon
     ev('teleport', { id: 1, fromX: 1, fromY: 0 });
     ev('teleport', { id: 2, x: 2, y: 0, fromX: 4, fromY: 1 });
     ev('teleport', { id: 2, x: 4, y: 1, fromX: 2, fromY: 0, back: 1 });
-    ev('veenVolley', { id: 3, target: 9, stored: 1, merged: 1 });
+    ev('veenVolley', { id: 3, target: 9, stored: 1, merged: 1, speed: 10, mspeed: 10 });
     assert.deepEqual(got(), ['demetr_skill3_restart_begin_01@1', 'monstr_skill_03_begin_02@2', 'monstr_skill_03_begin_03@null', 'monstr_skill_03_end_02@null',
       'token_monstr_prosts_skill_03_start@null', 'veen_trail_01@null', 'veen_trail_02@null'].sort());
   } finally { globalThis.fetch = fetch0; }

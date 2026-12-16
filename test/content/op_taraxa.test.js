@@ -143,6 +143,7 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     const sRec = emitRec(u, 'projectile_chr_taraxa_s2_2');
     assert.deepEqual([sRec.speed, sRec.move, sRec.start, sRec.points.map((p) => p.mount)], [5, 'PARACURVE', 'BUFF_OWNER', ['HIT']], `${id}: its record`);
     for (const o of sp) near(o.flight, shotPath(y, { from: hitMountOf(y.def.hitAt, null), speed: 5 }, h.b.units.find((x) => x.id === o.tgt[0])).flight, `${id}: hit point → hit point`);
+    assert.ok(sp.every((o) => o.speed === sRec.speed), `${id}: the view draws it at the record's speed (kitofficial.js taraxaSplash — no hand value)`);
     assert.equal(g[0].target, y, `${id}: the lowest ratio`);
     near(g[0].amount ?? u.s.atk * bb['attack@heal_scale'], u.s.atk * bb['attack@heal_scale'], `${id}: main heal`);
     assert.ok(g.length <= 1 + bb['attack@splash_num'], `${id}: no second heal on a grounded target`);
@@ -169,6 +170,7 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     assert.deepEqual([p2.mount, p2.mp, emitFrom(u, p2).from], ['MUZZLE', 2, p2.skillFrom?.[1]], `${id}: her muzzle, posed in S2's mode`);
     assert.ok(second.length >= 1 && second.every((o) => o.tgt.length === 1 && o.flight > 0), `${id}: the second heal announced with its flight`);
     for (const o of second) near(o.flight, o.want, `${id}: muzzle → hit point`);
+    assert.ok(second.every((o) => o.speed === emitRec(u, 'projectile_chr_taraxa_s2_1').speed), `${id}: the view draws it at the record's speed (kitofficial.js taraxaSecond — no hand value)`);
     assert.ok(u.skill.spec.attack.heal.pick(h.b, u, [y, air])[0] === air, `${id}: air block mode first, though her HP ratio is the higher`);
     assert.ok(after.some((c) => c.target === air), `${id}: the airborne one is healed`);
     assert.ok(after.some((c) => c.target === y), `${id}: and the second heal the lowest other`);

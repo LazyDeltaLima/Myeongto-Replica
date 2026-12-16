@@ -92,7 +92,7 @@ test('every operator with a ReadySkillEffect has it in modes.json, extracted, an
 });
 
 test('风絮 S2\'s splash: its projectile\'s trail flies from her target to each unit healed, its hit as it lands', () => {
-  const plan = KIT_OFFICIAL.taraxaSplash.taraxa({ id: 1, from: 2, tgt: [3] }, {});
+  const plan = KIT_OFFICIAL.taraxaSplash.taraxa({ id: 1, from: 2, tgt: [3], speed: 5 }, {});   // (`speed`: the kit's shot.emits record)
   const [fly] = plan.play.flatMap((p) => tplPlays(p, { keys: { projectile_chr_taraxa_s2_2: { held: [], once: [], end: [], trail: ['trail_02'], hit: ['hit_01'] } } }));
   assert.equal(fly.n, 'trail_02');
   assert.deepEqual([fly.fly, fly.from, fly.to, fly.arc], [5, 'from', 'tgt', 1]);   // (its PARACURVE `_raiseHeight` 1)

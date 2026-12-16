@@ -48,7 +48,7 @@ const CASES = [
     layer.update(0.6);
   }],
   ['维伊: the stored energies leaving with an attack (a kit plan, no stand-in)', 'char_4226_veen', 0, 'veen_trail_01', async ({ ev }) => {
-    ev('veenVolley', { id: 1, target: 8, stored: 1, merged: 1 });
+    ev('veenVolley', { id: 1, target: 8, stored: 1, merged: 1, speed: 10, mspeed: 10 });
   }],
   ['耶拉 S2: the locked drones\' hits', 'char_4013_kjera', 1, 'kjera_token_skill_02_hit_F_L_01', async ({ layer, views, ev }) => {
     layer.onEvent(['skill', 1, 1], views);

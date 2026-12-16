@@ -289,6 +289,10 @@ test('her kit moments for the official effects: each store (fx mysticStore, its 
     assert.ok(h.runUntil(() => fx(h, 'veenVolley').length, 4), 'her attack releases them');
     const v = fx(h, 'veenVolley')[0];
     assert.deepEqual([v.id, v.target, v.stored, v.merged, v.s2 ?? 0, v.s3 ?? 0], [u.id, e.id, 1, 1, 0, 0]);
+    // the speeds the view draws them at: ChargeAttackDefault's projectiles' records (data shot.named — kitofficial.js veenVolley, no hand value)
+    const named = u.def.raw.shot.named;
+    assert.deepEqual([v.speed, v.mspeed], [named.projectile_chr_veen.speed, named.projectile_chr_veen_merged.speed]);
+    assert.ok(v.speed > 0 && v.mspeed > 0, 'records that fly');
     h.run(0.5);
     assert.deepEqual(shown(h, e.id, `veen:war:${u.id}`), [1], '战争技艺 reaches the renderer');
     assert.equal(e.findBuff(`veen:war:${u.id}`).status ?? null, null, 'still no status of the catalogue');
@@ -303,6 +307,8 @@ test('her kit moments for the official effects: each store (fx mysticStore, its 
     assert.ok(h.runUntil(() => u.skill.active, 4));
     assert.ok(h.runUntil(() => fx(h, 'veenVolley').length, 4));
     assert.equal(fx(h, 'veenVolley')[0].s2, 1, 'under S2');
+    const named = u.def.raw.shot.named, v2 = fx(h, 'veenVolley')[0];
+    assert.deepEqual([v2.speed, v2.mspeed], [named.projectile_chr_veen_s2.speed, named.projectile_chr_veen_s2_merged.speed], 'ChargeAttackS2\'s records');
     // 3 转置能量 (9 stacks) + the main shot: past the cap of 8 at once
     h.step();
     assert.deepEqual(shown(h, u.id, 'veen:s2full'), [1], 'the cap shown');
@@ -321,6 +327,7 @@ test('her kit moments for the official effects: each store (fx mysticStore, its 
     assert.ok(h.runUntil(() => fx(h, 'veenBounce').length >= 2, 6));
     assert.equal(fx(h, 'veenVolley')[0].s3, 1, 'under S3');
     assert.deepEqual(fx(h, 'veenBounce').slice(0, 2).map((o) => [o.from, o.target]), [[e.id, near.id], [near.id, e.id]]);
+    assert.ok(fx(h, 'veenBounce').every((o) => o.speed > 0 && o.speed === u.def.raw.shot.named.projectile_chr_veen_s3.speed), 'each bounce drawn at projectile_chr_veen_s3\'s record speed');
     done(h);
   }
 });

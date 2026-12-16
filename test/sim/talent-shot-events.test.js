@@ -80,4 +80,7 @@ test('伊内丝 S3: the recalled sentry names the enemies it struck', REAL, () =
   const struck = h.hooksOf('damaged').filter((c) => c.dmg.tags.includes('sentryRecall')).map((c) => c.target.id);
   assert.equal(struck.length, 1, 'the enemy on its way, not the one off it');
   assert.deepEqual(beam[4].hits, struck);
+  // the speed the view flies it back at: projectile_chr_ines_guard_back's record (data shot.named — kitofficial.js beam, no hand value)
+  const rec = u.def.raw.shot.named.projectile_chr_ines_guard_back;
+  assert.ok(rec.speed > 0 && beam[4].speed === rec.speed, 'drawn at its record speed');
 });

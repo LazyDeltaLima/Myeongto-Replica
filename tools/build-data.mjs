@@ -4166,7 +4166,12 @@ function opShot(ctx, charId, charSkills) {
     }
   }
   const emitted = Object.keys(emits).length ? { emits } : {};
-  return base || skills.some(Boolean) || throws.some(Boolean) || emitted.emits ? { base, skills, ...thrown, ...emitted } : null;
+  // (2026-12-16) every projectile her prefab's abilities name, by key (op_projectiles.py named_keys: those outside the modes too —
+  // 维伊's volley, 琳琅诗怀雅's coins, 伊内丝's recalled sentry): the record a kit reads the flight of one its ability fires from
+  // (kits/shared/tier1.js namedRec), which it hands the view as the event's `speed`
+  const named = Object.fromEntries((t.named || []).map((k) => [k, proj(k)]));
+  const keyed = Object.keys(named).length ? { named } : {};
+  return base || skills.some(Boolean) || throws.some(Boolean) || emitted.emits || keyed.named ? { base, skills, ...thrown, ...emitted, ...keyed } : null;
 }
 
 /**

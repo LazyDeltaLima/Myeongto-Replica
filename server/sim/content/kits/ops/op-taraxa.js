@@ -92,10 +92,11 @@ export default {
             if (!main || !airBlock(main)) return;
             const other = battle.injuredAlliesInKeys(unit.rangeKeys, unit).find((a) => a !== main);
             if (!other) return;
-            // her muzzle as S2's mode poses it at the strike → the unit's hit point, at the record's speed (`flight` the view's time)
+            // her muzzle as S2's mode poses it at the strike → the unit's hit point, at the record's speed (`flight` the view's time, `speed`
+            // the one it draws the shot with: render/fx/kitofficial.js)
             const rec = emitRec(unit, SECOND_SHOT);
             const { flight } = shotPath(unit, { ...emitFrom(unit, rec.points[0]), speed: rec.speed }, other);
-            battle.fx('taraxaSecond', { x: unit.x, y: unit.y, id: unit.id, tgt: [other.id], flight });
+            battle.fx('taraxaSecond', { x: unit.x, y: unit.y, id: unit.id, tgt: [other.id], flight, speed: rec.speed });
             battle.after(flight, () => healOf(battle, unit, other, secondScale), { owner: unit });
           },
           onHit({ battle, unit, target }) {
@@ -108,7 +109,7 @@ export default {
             const rec = emitRec(unit, SPLASH_SHOT), from = { from: hitMountOf(target.def?.hitAt, target.mode ?? null), speed: rec.speed };
             for (const a of near) {
               const { flight } = shotPath(target, from, a);
-              battle.fx('taraxaSplash', { x: target.x, y: target.y, id: unit.id, from: target.id, tgt: [a.id], flight });
+              battle.fx('taraxaSplash', { x: target.x, y: target.y, id: unit.id, from: target.id, tgt: [a.id], flight, speed: rec.speed });
               battle.after(flight, () => healOf(battle, unit, a, splashScale, SPLASH_SHOT), { owner: unit });
             }
           },

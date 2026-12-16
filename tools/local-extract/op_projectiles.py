@@ -298,8 +298,30 @@ def tree_entry(tree, path, templates=None):
         if ds:
             drone[str(i)] = ds
     emits = buff_emits((d for _, d, _ in tree), templates or {})
+    named = named_keys(tree)
     return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {}),
-            **({'emits': emits} if emits else {})}
+            **({'emits': emits} if emits else {}), **({'named': named} if named else {})}
+
+
+# an ability's field that names a projectile prefab: `_projectileKey`, 维伊's ChargeAttack `_mergeProjectileKey`, 伊内丝 S3's
+# `_extraProjectileKeys` (a list), 黑键's `_exProjectileKey`
+NAMED_FIELD = re.compile(r'^_\w*[pP]rojectileKeys?$')
+
+
+def named_keys(tree):
+    """Every projectile key the abilities of a prefab's tree name (NAMED_FIELD, a string or a list of them), sorted — the modes'
+    and those outside them (维伊's Trait/ChargeableGroup volley projectile_chr_veen / _merged / _s2 / _s2_merged, 琳琅诗怀雅's
+    CommonAbilities/RandomGold projectile_chr_swire2_s_3, 伊内丝's recalled sentry projectile_chr_ines_guard_back): their records
+    (`projectiles`) are what a kit reads the flight of a projectile its ability fires from (tools/build-data.mjs opShot `named`)."""
+    out = set()
+    for _, d, _ in tree:
+        for f, v in d.items():
+            if not NAMED_FIELD.match(f):
+                continue
+            for k in v if isinstance(v, list) else [v]:
+                if isinstance(k, str) and k:
+                    out.add(k)
+    return sorted(out)
 
 
 def emitted(d):
@@ -538,6 +560,7 @@ def main():
     prev = earlier(args.out)
     shot_keys = lambda o, s: ({a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values(), *(x for l in (e.get('drone') or {}).values() for x in l),
                                                                     *(e.get('emits') or {}).values(), *(e.get('talents') or {}).values()] if isinstance(a, dict)}
+                              | {k for e in o.values() for k in e.get('named') or []}
                               | {a['key'] for v in s.values() for a in [v, *(v.get('drone') or []), *(v.get('emits') or {}).values()] if a.get('key')})
     fresh = shot_keys({**ops, **toks}, skills)  # the projectiles of the rows read this run
     if args.id:

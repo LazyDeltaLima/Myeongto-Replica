@@ -4,7 +4,7 @@
 import { bodyDist } from '../../../body.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { AURA, num, tbb, grid, enemiesOnRange, pulse, isSel, alt, instantKind, withDefaults } from '../shared/tier4.js';
-import { onDamagedOrVoid } from '../shared/tier1.js';
+import { onDamagedOrVoid, namedRec } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -68,8 +68,8 @@ export default withDefaults({
               const amount = unit.s.atk * num(bb.atk_scale, 1.1); // one projectile: ATK taken when it flies back
               const struck = hits.slice(0, Math.max(1, Math.floor(num(bb.max_target, 4)))).map(({ e }) => e);
               for (const e of struck) battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill', 'sentryRecall'] });
-              // `hits`: the enemies it struck on its way, in order (the renderer flies projectile_chr_ines_guard_back)
-              battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, hits: struck.map((e) => e.id) });
+              // `hits`: the enemies it struck on its way, in order (the renderer flies projectile_chr_ines_guard_back at its record's `speed`)
+              battle.fx('beam', { x: ax, y: ay, tx: bx, ty: by, id: unit.id, hits: struck.map((e) => e.id), speed: namedRec(unit, 'projectile_chr_ines_guard_back').speed });
             },
             onEnd({ battle, unit }) { battle.removeBuff(unit, 'ines:s3'); },
           }),

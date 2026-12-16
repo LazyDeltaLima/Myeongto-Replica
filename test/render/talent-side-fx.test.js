@@ -140,7 +140,7 @@ test('凯尔希·思衡托 S2: the cast of the target\'s side; landing, its half
 
 test('琳琅诗怀雅 S3: a coin at each paid enemy, 0.07 s apart, its hit as it lands', () => withLayer(async ({ layer, unit, take }) => {
   const views = new Map([[1, unit(1, 'ally', 'char_1033_swire2')], [8, unit(8, 'enemy', 'enemy_x', 1)], [9, unit(9, 'enemy', 'enemy_x', 2)]]);
-  layer.onEvent(['fx', 'coin', 0, 0, { id: 1, n: 0, spent: 2, skill: 'swire2_3', targets: [8, 9] }], views);
+  layer.onEvent(['fx', 'coin', 0, 0, { id: 1, n: 0, spent: 2, skill: 'swire2_3', targets: [8, 9], speed: 8 }], views);
   assert.deepEqual(take('spawn'), ['spawn:swire2_skill_03_trail'], 'the first coin now');
   layer.update(0.08);
   assert.deepEqual(take('spawn'), ['spawn:swire2_skill_03_trail'], 'the second 0.07 s later');
@@ -150,7 +150,7 @@ test('琳琅诗怀雅 S3: a coin at each paid enemy, 0.07 s apart, its hit as it
 
 test('伊内丝 S3: the sentry flies back to her, hitting the enemies it passes, its reach effects on her', () => withLayer(async ({ layer, unit, take }) => {
   const views = new Map([[1, unit(1, 'ally', 'char_4087_ines')], [8, unit(8, 'enemy', 'enemy_x', 2)]]);
-  layer.onEvent(fxEvent('beam', { x: 4, y: 0, tx: 0, ty: 0, id: 1, hits: [8] }), views);
+  layer.onEvent(fxEvent('beam', { x: 4, y: 0, tx: 0, ty: 0, id: 1, hits: [8], speed: 10 }), views);
   assert.deepEqual(take('spawn'), ['spawn:ines_skill_03_label_trail_01']);
   layer.update(0.25);   // 2 tiles at 10 tiles / s: the enemy halfway
   assert.deepEqual(take('attackHit'), ['attackHit:ines_skill_03_label_hit_01@8']);

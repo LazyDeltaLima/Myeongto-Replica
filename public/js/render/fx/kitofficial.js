@@ -461,21 +461,23 @@ export const KIT_OFFICIAL = {
       { n: 'ines_range_01', on: 'point', life: 'tag', tag: 'inesSentry' },
     ] })),
   },
-  // 伊内丝 S3 独影归途 (2026-10-21): the sentry recalled — projectile_chr_ines_guard_back (10 tiles / s) from where it stood back
+  // 伊内丝 S3 独影归途 (2026-10-21): the sentry recalled — projectile_chr_ines_guard_back (at the event's `speed`, its record's:
+  // kits/shared/tier1.js namedRec) from where it stood back
   // to her: `_mainEffect` label_trail_01, its line pullLabel_line_01 from her to it (`_useEndPointAsStartPos`), label_hit_01
   // on each enemy it strikes on its way (`_effectsWhenHit`, the kit's `hits`), getLabel_01 + getLabel_range_01 where it
   // reaches her (`_effectsWhenReached`, `_useTraceTargetWhenReach`). 2026-10-24 (묶음 S4): the standing sentry stops there —
   // projectile_chr_ines_guard's `_effectsWhenStop` pullLabel_01 where it stood
   beam: {
-    ines: cite(['projectile_chr_ines_guard_back', 'projectile_chr_ines_guard'], () => ({ stop: ['inesSentry'], play: [
+    ines: cite(['projectile_chr_ines_guard_back', 'projectile_chr_ines_guard'], (o) => (Number(o.speed) > 0 ? { stop: ['inesSentry'], play: [
       { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' },
-      { n: 'ines_skill_03_label_trail_01', fly: 10, from: 'point', rope: 'ines_skill_03_pullLabel_line_01', pass: { n: 'ines_skill_03_label_hit_01', on: 'hits' } },
+      { n: 'ines_skill_03_label_trail_01', fly: Number(o.speed), from: 'point', rope: 'ines_skill_03_pullLabel_line_01', pass: { n: 'ines_skill_03_label_hit_01', on: 'hits' } },
       { n: 'ines_skill_03_getLabel_01', on: 'op', life: 'once', after: 'fly' },
       { n: 'ines_skill_03_getLabel_range_01', on: 'op', life: 'once', after: 'fly' },
-    ] })),
+    ] } : null)),
   },
   // 琳琅诗怀雅 S3 (2026-10-21): the purse paid out as the skill ends — her common ability RandomGold (charpack Others/Direction/
-  // CommonAbilities, `_triggerDelta` 0.07 s) shoots projectile_chr_swire2_s_3 (8 tiles / s, `_mainEffect` swire2_skill_03_trail,
+  // CommonAbilities, `_triggerDelta` 0.07 s) shoots projectile_chr_swire2_s_3 (at the event's `speed`, its record's — kits/shared/tier1.js
+  // namedRec; no kit sends this end: in this mode her S3 never closes, op-swire2.js —, `_mainEffect` swire2_skill_03_trail,
   // `_effectsWhenHit` swire2_skill_03_hit_02) at each marked enemy a coin goes to (the kit's `targets`, in order)
   // (2026-10-21) The skill's end switches her to mode S3_End (swire2_skill_3 ON_BUFF_FINISH SwitchMode), whose Body/Trigger
   // ability (Skill_3_End) casts swire2_skill_03_start_03, _start_03_02 and swire2_skill_03_range (`_useFourDirectionalFace`)
@@ -485,7 +487,7 @@ export const KIT_OFFICIAL = {
   coin: {
     swire2: cite(['projectile_chr_swire2_s_3', 'char_1033_swire2/Modes/S3_End/Body/Trigger', 'char_1033_swire2/Modes/S1/Body/Trigger/HealAlly'], (o) => (o.skill === 'swire2_3' ? { play: [
       { tpl: 'char_1033_swire2/Modes/S3_End/Body/Trigger', cast: true },
-      ...(Array.isArray(o.targets) && o.targets.length ? [{ tpl: 'projectile_chr_swire2_s_3', fly: 8, to: 'targets', gap: 0.07 }] : []),
+      ...(Array.isArray(o.targets) && o.targets.length && Number(o.speed) > 0 ? [{ tpl: 'projectile_chr_swire2_s_3', fly: Number(o.speed), to: 'targets', gap: 0.07 }] : []),
     ] } : o.skill === 'swire2_1' && o.heal != null ? { play: [once('swire2_skill_01_hit', 'heal')] } : null)),
   },
   swire2Heal: { swire2: cite('char_1033_swire2/Modes/S1/Body/Trigger/HealAlly', () => ({ play: [{ tpl: 'char_1033_swire2/Modes/S1/Body/Trigger/HealAlly', cast: true }] })) },
@@ -532,14 +534,15 @@ export const KIT_OFFICIAL = {
   // (2026-11-16) and 予愿安洁莉娜 S3's landing: her range where she landed (AGLNA2_EDGE)
   aglnaFlight: { aglna2: AGLNA2_EDGE },
   // (2026-11-05) 风絮: the FlyStart / FlyEnd modes' cast effects (their attack ability's `_castEffects`), the 'skill' / 'atk' bindings
-  // draw only the mode that attacks; S2's second heal (taraxa_s2[second_heal], projectile_chr_taraxa_s2_1 at speed 10; 2026-12-15: over the sim's `flight`, her muzzle → the unit's hit point)
+  // draw only the mode that attacks; S2's second heal (taraxa_s2[second_heal], projectile_chr_taraxa_s2_1; 2026-12-15: over the sim's `flight`, her muzzle → the unit's hit point;
+  // 2026-12-16: at the event's `speed`, the kit's shot.emits record's)
   taraxaFly: { taraxa: cite(['char_4222_taraxa/Modes/S1_FlyStart/Body/Attack', 'char_4222_taraxa/Modes/S1_FlyEnd/Body/Attack'], (o) => ({ play: [{ n: o.up ? 'taraxa_land' : 'taraxa_takeoff', on: 'op', life: 1 }] })) },
   // 2026-11-06: 薇薇安娜 S1's 蓄力 state: vvana_s_1[mode] (the SP full twice) creates vvana_s_1_enhance_mark, which holds vvana_skill_01_S_buff until the skill ends
   vvanaCharge: { vvana: cite('vvana_s_1_enhance_mark', (o) => ({ stop: ['vvanaS1'], play: o.form === 'charged' ? [{ tpl: 'vvana_s_1_enhance_mark', on: 'op', life: 'tag', tag: 'vvanaS1' }] : [] })) },
-  taraxaSecond: { taraxa: cite('projectile_chr_taraxa_s2_1', () => ({ play: [{ tpl: 'projectile_chr_taraxa_s2_1', fly: 10, to: 'tgt', on: 'op' }] })) },
-  // 2026-11-06: the splash heals (taraxa_s2[splash], projectile_chr_taraxa_s2_2 at speed 5) fly from the unit her heal reached, its hit on each as it lands;
+  taraxaSecond: { taraxa: cite('projectile_chr_taraxa_s2_1', (o) => (Number(o.speed) > 0 ? { play: [{ tpl: 'projectile_chr_taraxa_s2_1', fly: Number(o.speed), to: 'tgt', on: 'op' }] } : null)) },
+  // 2026-11-06: the splash heals (taraxa_s2[splash], projectile_chr_taraxa_s2_2 at the event's `speed`) fly from the unit her heal reached, its hit on each as it lands;
   // 2026-12-15: one event per shot, over the sim's `flight` (hit point → hit point), on its PARACURVE `_raiseHeight` 1
-  taraxaSplash: { taraxa: cite('projectile_chr_taraxa_s2_2', () => ({ play: [{ tpl: 'projectile_chr_taraxa_s2_2', fly: 5, to: 'tgt', from: 'from', on: 'op', arc: 1 }] })) },
+  taraxaSplash: { taraxa: cite('projectile_chr_taraxa_s2_2', (o) => (Number(o.speed) > 0 ? { play: [{ tpl: 'projectile_chr_taraxa_s2_2', fly: Number(o.speed), to: 'tgt', from: 'from', on: 'op', arc: 1 }] } : null)) },
   // 2026-12-16: 空弦 S1's scattered arrows (projectile_chr_archet_s1's ScatteredProjectileHitBehaviour → projectile_chr_archet_s1_2):
   // from the hit point of the enemy the arrow reached (`from`; just felled by it, as often) to each of `targets` at the record's
   // speed (the event's `speed`), its `_effectsWhenHit` as each lands. Her S2 bounces are fxgame.js skillShotFx's
@@ -1004,18 +1007,18 @@ export const KIT_OFFICIAL = {
   bulletClear: { logos: cite('char_4133_logos/Modes/S3_End/Body/Attack', () => ({ play: [once('logos_skill3_range_end_01')] })) },
   // (2026-11-03) 维伊: the stored energies and 转置能量 leaving with an attack — her ChargeableGroup's ChargeAttackDefault /
   // ChargeAttackS2 fire projectile_chr_veen / _merged (under S2 projectile_chr_veen_s2 / _s2_merged: the same effects; TRACE,
-  // `_speed` 10 all): `_mainEffect` veen_trail_01 / veen_trail_02 to the attack's `target`, `_effectsWhenHit`
+  // at the event's `speed` / `mspeed`, their records' — kits/shared/tier1.js namedRec): `_mainEffect` veen_trail_01 / veen_trail_02 to the attack's `target`, `_effectsWhenHit`
   // veen_attack_rank_01_hit_02 / veen_attack_rank_02_hit_02. (2026-11-06) MergeableChargeRangeAttack.CreateProjectile: the
   // i-th projectile leaves from `_mountPointForProjectiles`[i], the merged ones first. Under S3 no energy flies:
   // ChargeAttackS3's `_onlyAssignChargeCntToBaseAbility` hands the count to her attack (its bounces) and fires nothing
   veenVolley: {
     veen: cite(['projectile_chr_veen', 'projectile_chr_veen_merged', 'projectile_chr_veen_s2', 'projectile_chr_veen_s2_merged'], (o) => {
-      if (Number(o.s3)) return null;
+      if (Number(o.s3) || !(Number(o.speed) > 0) || !(Number(o.mspeed) > 0)) return null;
       const merged = Math.max(0, Number(o.merged) || 0), total = merged + Math.max(0, Number(o.stored) || 0);
       return {
         play: VEEN_MOUNTS.slice(0, total).map((mount, i) => (i < merged
-          ? { n: 'veen_trail_02', fly: 10, to: 'target', mount, hit: ['veen_attack_rank_02_hit_02'] }
-          : { n: 'veen_trail_01', fly: 10, to: 'target', mount, hit: ['veen_attack_rank_01_hit_02'] })),
+          ? { n: 'veen_trail_02', fly: Number(o.mspeed), to: 'target', mount, hit: ['veen_attack_rank_02_hit_02'] }
+          : { n: 'veen_trail_01', fly: Number(o.speed), to: 'target', mount, hit: ['veen_attack_rank_01_hit_02'] })),
       };
     }),
   },
@@ -1040,8 +1043,10 @@ export const KIT_OFFICIAL = {
   },
   // (2026-11-03) 维伊 S3 用赤铁铭记: each bounce of projectile_chr_veen_s3 — after its first hit its
   // `_overwritedMainEffectAfterFirstHit` veen_skill_03_trail_02 flies on from the enemy it leaves (`from`) to the next
-  // (`target`), `_repalceEffectsWhenHit` veen_skill_03_hit_02 as it lands (the sim deals the bounce as it leaves)
-  veenBounce: { veen: cite('projectile_chr_veen_s3', () => ({ play: [{ n: 'veen_skill_03_trail_02', fly: 10, to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'] }] })) },
+  // (`target`), `_repalceEffectsWhenHit` veen_skill_03_hit_02 as it lands (the sim deals the bounce as it leaves), at the event's
+  // `speed` (its record's — kits/shared/tier1.js namedRec)
+  veenBounce: { veen: cite('projectile_chr_veen_s3', (o) => (Number(o.speed) > 0
+    ? { play: [{ n: 'veen_skill_03_trail_02', fly: Number(o.speed), to: 'target', from: 'from', fromDead: true, hit: ['veen_skill_03_hit_02'] }] } : null)) },
   // (2026-11-03) 赫拉格 SBL-Y 热的雪: the revive (helage_trait_e → helage_trait_e[heal], ON_BUFF_FINISH: HealViaMaxHpRatio and
   // CreateEffect uniequip_002_musha_02 on him) — a prefab of the shared module effects (bundle `uniequip`)
   undying: {

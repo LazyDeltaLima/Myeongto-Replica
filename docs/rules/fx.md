@@ -2311,6 +2311,16 @@
   이펙트만 읽음.
 - 버프가 쏘는 투사체의 그림 속도(2026-12-16): 토스카(`char_4244_tocka`, 오퍼레이터) S3 효과의 이동(`'tockaMove'`)은 `shot.emits`의 기록 속도를
   사건으로 받아 날린다(손 값 삭제) → 위 토스카 문단 「S3 효과의 이동」.
+- 능력이 쏘는 투사체의 그림 속도(2026-12-16): 키트 규칙(`kitofficial.js`)의 `fly`는 손 값이 아니라 사건의 `speed`(키트가 그 투사체 키의
+  추출 기록에서 실음)다. 기록은 둘 — 버프가 쏘는 것은 `shot.emits`(`tier1.js emitRec`), 그 밖에 오퍼레이터 프리팹의 능력이 이름을 적은 모든
+  투사체는 `shot.named`(`op_projectiles.py named_keys`: 능력의 `_…ProjectileKey(s)` 필드 — 모드 밖 것도, `build-data.mjs opShot` →
+  `tier1.js namedRec`). 옮긴 것: 타락사쿰(`char_4222_taraxa`, 오퍼레이터) S2 두 번째 치유·튐 치유(`taraxaSecond`·`taraxaSplash`, emits),
+  비이(`char_4226_veen`, 오퍼레이터)의 저장 에너지(`veenVolley` `speed`·`mspeed` — `Trait/ChargeableGroup`의 `ChargeAttackDefault`·
+  `ChargeAttackS2` `_projectileKey`·`_mergeProjectileKey`)와 S3 튕김(`veenBounce`), 스와이어 디 엘리건트 위트(`char_1033_swire2`, 오퍼레이터)
+  S3 끝의 금화(`coin`, `CommonAbilities/RandomGold` — 이 모드에서 S3가 닫히지 않아 보내는 키트가 없음), 이네스(`char_4087_ines`,
+  오퍼레이터) S3 회수(`beam`, S3 공격의 `_extraProjectileKeys`). 값은 전과 같다(10·5·10·10·8·10). 사건에 속도가 없으면 그리지 않는다.
+  재발 방지: `test/content/op_taraxa.test.js`·`op_veen.test.js`·`test/sim/talent-shot-events.test.js`(사건 속도 = 기록),
+  `test/render/kit-event-fx.test.js`(속도 없는 사건은 안 그림).
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)
 
