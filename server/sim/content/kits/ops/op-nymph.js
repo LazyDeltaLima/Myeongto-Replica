@@ -78,10 +78,10 @@ export default {
         skchr_nymph_2: () => ({
           kind: maxCharges(chess, def) > 1 ? 'charges' : 'instant',
           attack: {
-            atkScale: num(bb.atk_scale, 1), splashRadius: num(bb.projectile_range, 1.5),
+            atkScale: num(bb.atk_scale, 1), splashRadius: num(bb.projectile_range, 1), // its fixed circle takes projectile_range (docs/rules/diy.md 「투사체 원의 반경」)
             onHit({ battle, unit, target, x, y }) {
               if (target && target.alive) battle.applyStatus(target, 'fear', { duration: num(bb.fear), source: unit });
-              battle.fx('aoe', { x, y, id: unit.id, r: num(bb.projectile_range, 1.5), skill: 'nymph' });
+              battle.fx('aoe', { x, y, id: unit.id, r: num(bb.projectile_range, 1), skill: 'nymph' });
             },
           },
         }),

@@ -10,7 +10,7 @@ import {
   num, on, talent, traitBb, mods, dist, isAbyssal, isOp, selectedId, lazySkills, instantKind,
   permBuff,
 } from '../shared/tier5.js';
-import { thrownShot, shotPath, onDamagedOrVoid } from '../shared/tier1.js';
+import { thrownShot, shotPath, onDamagedOrVoid, shotCollider } from '../shared/tier1.js';
 import { netFollow } from '../../../../../shared/shotFlight.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -129,8 +129,9 @@ export default {
     const tokenId = chess?.skill?.overrideTokenKey ?? /** @type {{ skill?: { raw?: { overrideTokenKey?: string } } | null } | null | undefined} */ (def)?.skill?.raw?.overrideTokenKey ?? 'token_10039_ulpia_block';
     const trig = def?.skill?.trigger?.grid ?? chess?.skill?.trigger?.customRangeGrid ?? [[0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [0, 6]];
     const reach = Math.max(1, ...trig.filter((/** @type {number[]} */ p) => p[0] === 0).map((/** @type {number[]} */ p) => p[1]));
-    const radius = num(bb.projectile_range, 1.5);
     const anchor = thrownShot(def, 'char_4145_ulpia', ANCHOR);
+    // the anchor's HitBehaviour loads projectile_range (1 without the key) onto its scalable 1.0 circle (docs/rules/diy.md 「투사체 원의 반경」)
+    const radius = num(bb.projectile_range, 1) * shotCollider(def, ANCHOR).radius;
     return {
       skills: lazySkills({
         skchr_ulpia_1: () => ({

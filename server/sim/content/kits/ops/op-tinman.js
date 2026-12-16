@@ -92,7 +92,9 @@ function alchemyUnit(battle, unit, { at, skill, area, radius, dur, dmg, wither, 
  */
 export function tinmanKit(bb, chess, def) {
   const dur = num(bb.projectile_delay_time, 10);
-  const radius = num(bb.projectile_range, 1.5);
+  // the unit's AuraHitBehaviour loads its circle from projectile_range (a fixed CircleRange: that radius as is, 1 without the key —
+  // docs/rules/diy.md 「투사체 원의 반경」)
+  const radius = num(bb.projectile_range, 1);
   const dmgScale = num(bb.atk_scale);
   const healRatio = num(bb.hp_recovery_per_sec_ratio);
   const wither = num(talentBb(chess, 1)['skill@damage_scale'], 1);

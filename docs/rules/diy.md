@@ -1440,6 +1440,19 @@
   `JUMP_RADIUS`·`S3_SPLASH_RADIUS`·`ROSMON_S2_SPLASH`·`ICICLE_RADIUS`·`WATER_SPLASH`·`NITRO_SPLASH`(위디 둘은 내보내던 것, 시험은 글로 씀) 지움, 값 같음(golden
   그대로). 로즈몬티스 기본 공격의 0.9는 병과 프로필 줄이라 그대로.
   재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_weedy.test.js` 등 각 키트 시험이 키트를 돌림).
+- **투사체 원의 반경** (2026-12-16, 공식 클라에서 확인 — `HitBehaviour.Init`·`AuraHitBehaviour.Init`·`Range.Reset`·`PhysicsRange.OnInit`·
+  `CircleRange.InitCollidersIfNot`·`UpdateExtend`): 타격 행동에 `_rangeToLoad`가 있으면 투사체를 만들 때 그 원을 다시 잰다 — 값은 투사체
+  블랙보드의 `projectile_range`(없으면 1; 스킬의 `attack@projectile_range`가 공격 투사체의 것)에 `range_scale`을 곱한 것(`HitBehaviour`는
+  `_ignoreRangeScale`이 아닐 때). 원(`CircleRange`)이 `_scaleble`이면 반경 = 그 값 × 프리팹 원의 반경, 아니면 반경 = 그 값(프리팹 원의 반경은
+  안 쓰임). `_rangeToLoad`가 없는 타격 행동(로즈몬티스 `projectile_chr_rosmon_A`, 선택기·튕김 행동)은 프리팹 원 그대로. 그래서 기록 `radius`
+  (`op_projectiles.py collider_radii`)만으로는 반경이 정해지지 않는다: 예비 오퍼레이터 Pith(`char_612_accast`)의 평타 탄은 고정 원 0.9이지만
+  특성 `attack@projectile_range` 1.1이 반경이다(PRTS 溅射半径一览의 0.9는 원을 읽은 값). 키트 넷은 공식과 같다: 틴맨(`char_4151_tinman`)
+  S1·S2(고정 원, `projectile_range` 1·2), 울피아누스(`char_4145_ulpia`) S3 닻(늘는 원 1.0 × 1.8 — 키트가 기록 원을 곱함), 메커니스트(`char_4230_mcnist`)
+  S3(늘는 원 1.0 × 1.5)와 S1(`SelectorHitBehaviour`의 `_resetRangeSelectorByBB`, 늘는 원 1.0 — 그 클래스는 안 읽음, 어느 쪽이든
+  1.1), 님프(`char_4146_nymph`) S2(고정 원 1.5 = `projectile_range` 1.5). 키트의 손 기본값(1.5)은 키가 없을 때의 공식 값 1로 바꿈(자료엔 늘
+  키가 있어 동작 같음, golden 그대로). 병과 프로필의 손 반경(`professions.js` 炮手 1.0·投掷手 0.9·扩散术师 1.1·要塞 1.0)도 이 모드의
+  유닛마다 공식과 같다(炮手·투척수 탄은 늘는 원, 要塞 탄은 고정 원에 키 없음 = 1, Pith는 특성 1.1). 프로필이 기록을 읽게 하려면 기록에 원의
+  `_scaleble`·`_rangeToLoad`가 먼저 실려야 한다 — 남은 일은 bundles의 「투사체 원의 반경 공식」 줄. 의사 코드로만 읽음(`dis.py` 대조 안 함).
 
 ## 선발의 핵심 맹약 (2026-12-01, 관리자 결정)
 - 선발의 핵심 맹약은 표에 적힌 값이 아니다. 오퍼레이터 표(`character_table`)의 소속 태그(`mainPower`·`subPower`의 국가 `nationId`·그룹 `groupId`·팀 `teamId`)를 핵심 맹약의 `powerIdList`(공용 `autoChessData.bondInfoDict`, 시즌마다 같은 한 벌)와 맞춰 정하고, 맞는 것이 없으면 `constData.fallbackBondId`(협동방어 `emptyShip`)다(PRTS 「卫戍协议」 「甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约」). 맞는 맹약이 여럿이면 다 받는다. **어느 태그를 보는지는 시즌마다 다르다**(관리자 결정 2026-12-01, 공식 판에서 본 사례로):

@@ -233,7 +233,7 @@ function chargeGraf(battle, mcn, t, b3) {
   battle.fx('charge', { x: t.x, y: t.y, id: t.id, src: mcn.id, dir: t.dir, tx: stop[1], ty: stop[0], left: left ? 1 : 0, speed: shot.speed, delay, ...(banks ? { k: 'mcnist:s3born' } : null) });
   battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
   t.mem.charging = false;
-  const atk = mcn.s.atk, scale = num(b3.atk_scale, 3), radius = num(b3.projectile_range, 1.5);
+  const atk = mcn.s.atk, scale = num(b3.atk_scale, 3), radius = num(b3.projectile_range, 1); // × its scalable 1.0 circle (docs/rules/diy.md 「투사체 원의 반경」)
   battle.after(delay + dist / shot.speed, () => {
     battle.fx('aoe', { x: stop[1], y: stop[0], radius, id: mcn.id, skill: 'mcnist:charge', ...(banks ? { k: 'mcnist:s3reach' } : null) });
     for (const e of battle.foesInColliderRadius(stop[1], stop[0], radius)) {
