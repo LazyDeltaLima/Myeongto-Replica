@@ -3392,9 +3392,21 @@ function enemyProjectiles(ctx, spineId, key) {
   const src = ctx.enemyProjectiles;
   const e = src?.enemies?.[spineId] ?? src?.enemies?.[key];
   if (!e) return null;
-  const rec = (s) => {
+  const rec = (s, talent = false) => {
     if (!s || typeof s.key !== 'string') return null;
     const p = src.projectiles?.[s.key];
+    // (2026-12-17) a shot whose reach is a time, not its `_speed` (docs/rules/sim.md 「투사체가 닿고 멈추는 때」): the sim
+    // (ai.js shotSpeed, content/enemies/helpers.js shoot) and the renderer (render/fx/speeds.js) fly an enemy shot at `speed`.
+    // `inTime` (a TRACE_TARGET_WITH_SPEED one's `_onlyReachedInTime`: AdvancedMovement.OnTick sets the speed to the distance
+    // left ÷ the time left) — no enemy of the mode shoots one (정체화된 환상 α's, 의태 기계's are other modes'); a
+    // TRACE_TARGET_WITHIN_TIME one homes over its life left (the same OnTick) — only a talent shot its kit times by its `life`
+    // (遮天面包机's bomb, content/enemies/bounty.js kitNsbomb)
+    if (p?.inTime != null) {
+      throw new Error(`${spineId}: ${s.key} reaches its target ${p.inTime} s after it is made (\`_onlyReachedInTime\`), not at its speed — teach the sim (ai.js shotSpeed, enemies/helpers.js shoot) and render/fx/speeds.js first (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)`);
+    }
+    if (!talent && p?.move === 'TRACE_TARGET_WITHIN_TIME') {
+      throw new Error(`${spineId}: ${s.key} homes over its life (TRACE_TARGET_WITHIN_TIME), not at its speed, on an attack or a skill the sim flies at \`speed\` — teach ai.js shotSpeed / enemies/helpers.js shoot first (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)`);
+    }
     // (2026-12-16) a RangedAttack's mount group (enemy_projectiles.py shot: 假想敌：茧): one of its points per cast target in turn
     if (s.group && (!Array.isArray(s.group) || !s.group.length || !MOUNT_LOOPS.has(s.loop))) {
       throw new Error(`${spineId}: ${s.key} has a mount group ${JSON.stringify({ group: s.group, loop: s.loop })} the sim does not know — read MountPointGroup.GetNextMountPoint (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
@@ -3421,7 +3433,7 @@ function enemyProjectiles(ctx, spineId, key) {
   const lower = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k.toLowerCase(), v]));
   const skills = lower(e.skills);
   const talentProj = {};
-  for (const [k, v] of Object.entries(e.talents || {})) { const r = rec(v[0]); if (r) talentProj[k] = r; }
+  for (const [k, v] of Object.entries(e.talents || {})) { const r = rec(v[0], true); if (r) talentProj[k] = r; }
   // (a normal attack's or a talent's spell points are posed nowhere: read them before the sim flies them)
   for (const r of [proj, ...Object.values(projModes), ...Object.values(talentProj)]) {
     if (r?.byShot) throw new Error(`${spineId}: ${r.key} — a point per spell outside a skill: mount-poses.mjs does not pose it (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
@@ -3453,7 +3465,7 @@ function withSkillProjectiles(skills, P) {
   return skills.map((sk) => {
     const shots = P.skills[String(sk.prefabKey).toLowerCase()];
     if (!shots || !shots.length) return sk;
-    const [first, ...rest] = shots.map(P.rec).filter(Boolean);
+    const [first, ...rest] = shots.map((s) => P.rec(s)).filter(Boolean);
     return { ...sk, ...(first ? { proj: first } : {}), ...(rest.length ? { projAlt: rest } : {}) };
   });
 }

@@ -10,7 +10,7 @@ import { attachTurns } from '../../projectiles.js';
 import { canTargetAlly } from '../../targeting.js';
 import { interruptEnemyCast } from '../../ai.js';
 import { T, hurt, areaAllies, byPriority, remainingRoute, spawnChildren, auraBuff, atCastEvent, atMultiHits, canCast, mode, setForm, attachShot } from './helpers.js';
-import { skill } from './archetypes.js';
+import { skill, boomLife } from './archetypes.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { AbState, AbSkill, AbList, AbFn, AbKit, EnemyAbility, EnemyKit } from '../enemies.js' */
@@ -28,8 +28,6 @@ import { skill } from './archetypes.js';
 /** 开天汽水瓶's HP loss period, s: enemy_nscola[passive]'s trigger (the prefab's `triggerInterval` 0.1, blackboard `interval`
  *  default 0.1 — the loss per trigger is `fixed_value_damage` × that interval). */
 const NSCOLA_LOSS_EVERY = 0.1;
-/** 遮天面包机's bomb flight, s: projectile_enemy_nsbomb AdvancedMovement `_onlyReachedInTime` 0.5 (`_forceReachedWhenTimeup`). */
-const NSBOMB_FALL = 0.5;
 /** 破城者's shot count without a 指挥官's order: the buff uareap_s[assign_addition_cnt] sets its MainMultiRangedAttack's
  *  blackboard `times` to 3 (6 with enemy_uacomd_extra_power, which no 规程 enemy gives) — a buff template value. */
 const UAREAP_SHOTS = 3;
@@ -81,8 +79,10 @@ function kitNscola(ab) {
 /**
  * 遮天面包机 (enemy_10147_nsbomb, 悬赏·飞行; EN prefab battle/enm_pfb_29): every `Passive.interval` (2.5) s, the first that
  * long after it appears, while not blocked (enemy_nsbomb[passive] → TriggerAbility Bomb, `_castDirectly`) it drops a bomb
- * on the spot under it (RangedAttack, SelfSelector, `_projectileDestination` INPUT_VEC3_WITH_TILE_HEIGHT): NSBOMB_FALL s
- * later the bomb hits every ground ally within `Passive.range_radius` (1) of that spot (HitBehaviour: the other side,
+ * on the spot under it (RangedAttack, SelfSelector, `_projectileDestination` INPUT_VEC3_WITH_TILE_HEIGHT): its talent
+ * projectile's life later (data `talentProj.Passive.life` 0.5 — projectile_enemy_nsbomb, AdvancedMovement
+ * TRACE_TARGET_WITHIN_TIME: the client's OnTick flies it the distance left ÷ the projectile's time left, so it comes down as
+ * its life ends, `_forceReachedWhenTimeup`; its `_onlyReachedInTime` is read for TRACE_TARGET_WITH_SPEED only) the bomb hits every ground ally within `Passive.range_radius` (1) of that spot (HitBehaviour: the other side,
  * ground, `_ignoreCamouflage`) for ATK × `Passive.atk_scale` (2) physical. It needs no target — it bombs empty ground as
  * well. Stunned (frozen, 失衡 …) it still drops them (공식 클라에서 확인): the node's `_checkCanUseAblityFlag` is off, so
  * nothing asks `canUseAtkOrCbt`; AbilityStandard.CastDirectly and its `_DoCast` test no stun, and Entity.OnTick ticks the
@@ -96,9 +96,10 @@ function kitNsbomb(ab) {
     iv: every,
     tick(b, e) {
       if (e.blockedBy || !e.alive || e.hidden) return;
-      const x = e.x, y = e.y, atk = e.s.atk * scale;
-      b.fx('telegraph', { x, y, r, dur: NSBOMB_FALL, kind: 'nsbomb', id: e.id, ability: 'Bomb' });
-      b.after(NSBOMB_FALL, () => {
+      const x = e.x, y = e.y, atk = e.s.atk * scale, fall = boomLife(e, 'Passive');
+      if (!(fall > 0)) throw new Error(`${e.defId}: its bomb (talentProj.Passive) without its life — rebuild data/ with tools/assets/local-enemy-projectiles.json`);
+      b.fx('telegraph', { x, y, r, dur: fall, kind: 'nsbomb', id: e.id, ability: 'Bomb' });
+      b.after(fall, () => {
         b.fx('explode', { x, y, r, kind: 'nsbomb', id: e.id, ability: 'Bomb' });
         if (atk > 0) for (const u of areaAllies(b, e, x, y, r)) if (!u.isFlying) hurt(b, e, u, atk, 'phys', { tags: ['splash', 'nsbomb'] });
       }, { holdsBattle: true });
