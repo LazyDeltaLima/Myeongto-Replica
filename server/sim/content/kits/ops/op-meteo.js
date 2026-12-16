@@ -68,9 +68,9 @@ export default {
             const lucky = roll(battle, unit);
             const scale = num(b2.atk_scale, 1), def = num(b2.def), dur = num(b2.duration);
             // projectile_meteo_s2 (shot.skills[1]): from her muzzle to the enemy's hit point (shotPath; docs/rules/sim.md
-            // 「투사체의 출발·도착 점」); its look: the trail over that `flight` and its hit there (render/fx/kitofficial.js 'kitHit' meteo:shell)
+            // 「투사체의 출발·도착 점」); its look: the trail over that `flight` and its hit there, at the record's `speed` (render/fx/kitofficial.js 'kitHit' meteo:shell)
             const { speed, ends, flight } = shotPath(unit, unit.def?.shot?.skills?.[1], e);
-            battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: e.id, k: 'meteo:shell', flight });
+            battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: e.id, k: 'meteo:shell', flight, speed });
             const land = (/** @type {Unit[]} */ foes) => {
               for (const v of foes) {
                 battle.dealDamage(unit, v, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SHELL_TAG] });

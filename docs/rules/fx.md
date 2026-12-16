@@ -2328,6 +2328,17 @@
   재발 방지: `test/content/op_taraxa.test.js`·`op_veen.test.js`·`op_jesca2.test.js`·`kits_alt_t6.test.js`(엑시아 더 뉴 커버넌트 S3)·
   `tokens_devices.test.js`(유동체 분열)·`test/local-patch-diy-wisdel.test.js`·`test/sim/talent-shot-events.test.js`(사건 속도 = 기록),
   `test/render/kit-event-fx.test.js`(속도 없는 사건은 안 그림).
+  셋째 묶음(같은 날): 메테오라이트(`char_219_meteo`, 오퍼레이터) S2 포탄(`kitHit` `meteo:shell`, `projectile_meteo_s2` 8)·W(`char_113_cqbw`,
+  오퍼레이터) S1 수류탄(`cqbw:grenade`, `projectile_chr_cqbw_s1` 8) — 키트가 비행 시간을 재던 `shot.skills`의 `shotPath` `speed`; 로고스
+  (`char_4133_logos`, 오퍼레이터) 재능 1 탄(`logos:t1shot`, `projectile_chr_logos_t` 8 — 속도가 없으면 시작 이펙트만)·S1 후속탄
+  (`logos:s1shot`, `projectile_chr_logos_s1_2` 3)·모피어스(`char_4152_morphs`, 오퍼레이터) 칼튼의 돌진(`morphs:rush`,
+  `projectile_chr_morphs_ghost_dead` 3) — emits(`emitRec`); 메커니스트(`char_4230_mcnist`, 오퍼레이터) S3 구조적 원리의 돌진(`charge`) —
+  스킬의 버프가 칸으로 쏘는 투사체(`mcnist_s_3_projectile_real`의 `EmitProjectileToTileUseSelector`)라 추출기가 버프 템플릿의 그 노드
+  `_projectileKey`를 스킬 행 `named`로 적고(`op_projectiles.py buff_emits`, 넘겨 주는 버프는 `_buff`와 `_buffData` 둘 다 따라감)
+  `opShot`이 그 오퍼레이터의 `shot.named`에 합친다. 키트는 방향·좌우로 고른 기록의 `speed`·`delay`로 시뮬의 착지 시각을 재고 사건에도 실음
+  — 손 상수 `CHARGE_SPEED`·`CHARGE_DELAY`를 지움. **착지가 0.05초 늦어짐**: 손 값의 `_delayToStart` 0.2는 공식 프리팹 값 0.25와 달랐다
+  (`projectile_chr_mcnist_s3_token` 여섯 모두 0.25·20, 공식 클라에서 확인). 재발 방지: `test/content/op_mcnist.test.js`(기록 = 0.25·20,
+  착지 시각, 사건의 `speed`·`delay`), `test/render/kit-event-fx.test.js`(키트 사건이 기록 속도를 실음), `test/render/season-pieces-fx.test.js`.
 
 ### 상시 능력 버프 — 공통 능력의 영구 버프 이펙트 (2026-10-16, 이펙트 연결 전수)
 
@@ -4828,7 +4839,7 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 - **체스트넛 S2 같은 대상 치료탄**: `ContinuouslyRangedHeal`이 앞 공격과 같은 아군을 치료할 때 `_secondProjectileKey` `projectile_chr_chnut_3`(타격 `chnut_skill_02_hit_02`, 꼬리는 `_2`와 같은 `chnut_skill_02_trail`)을 쏜다. `char_modes.py`가 그 키를 모드의 `talentAtk` `Second`로 적고, 키트가 같은 아군일 때 공격 신호 `Second`를 붙인다(`beforeAttack`의 `ctx.signal` → 'atk' 다섯째 칸; 같은 능력이라 휘두름·시전 이펙트는 그대로). 치료 기록(`healAtk`)도 신호를 실어 `modePart`가 타격을 바꾼다.
 - **재키 S2 반격 클립**: S2 모드의 유일한 능력 `StrikeBack`(`_animKey` `Skill_Loop`)을 키트 반격이 'atk' 신호 `StrikeBack`으로 알리고 `SIGNAL_CLIPS`가 `Skill_Loop`를 타격 프레임부터 튼다(이펙트는 전처럼 S2 모드의 `jaksel_skill_02_start`·`jaksel_skill_01_hit`).
 - **외드레르 S2 클립**: S2 모드 공격 키는 `Attack`이지만 같은 능력의 `UberAnimationEffectEmitter`(`_sourceAnimKey` `Attack`, `_loopType` 1)가 시전마다 `_replaceGroup`에서 하나를 전투 난수로 골라 그 `anim`(`Skill_2_Loop_A`·`_B`)을 주인에게 튼다(`OnCastStart`·`_CalculatePlayIndex`, 공식 클라에서 확인). `anim-keys.mjs`가 그런 능력의 클립을 그 묶음의 첫 것으로 읽어 S2 역할이 `Skill_2_Begin`·`Skill_2_Loop_A`/`_B` 무작위·`Skill_2_Idle`이 됐다(전에는 평타 `Attack`으로 그림). 끝 클립 `Skill_2_End`는 토글 스킬(`ToggleSkillWithEndAnimation` `_endAnim`)이 꺼질 때 것인데 이 모드는 배치마다 한 번 켜고 끄지 않아 나오지 않는다(우요우 S2와 같음). 묶음 이펙트(`clipFx`)는 전부터 그 클립 이름으로 갈렸다. 시뮬의 공격 시점도 2026-11-12부터 같은 클립이다(rules/sim.md 「클립을 키로 찾는 법」).
-- **메커니스트 S3 돌진**: `mcnist_s_3_projectile_real`이 구조적 원리의 배치 방향(위·아래, 그 밖은 좌우)과 왼쪽을 보는지(`CheckFaceLOrR`)로 `projectile_chr_mcnist_s3_token`·`_right`·`_up`·`_up_right`·`_down`·`_down_right` 중 하나를 그 칸에서 멈출 칸으로 쏜다. 키트의 `charge`가 `src`(그녀)·`dir`을 싣고, 렌더가 그 유닛 모습의 좌우(`visFacing`)로 꼬리 `token_mcnist_mcgraf_skill_03_trail_*`을 `_delayToStart` 0.2초 뒤 초당 20칸으로 날린다(`kitofficial.js 'charge'`, 재생 `fly`의 `end`·`delay`). 멈춘 칸의 `_effectsWhenReached` `token_mcnist_mcgraf_skill_03_hit_01`은 키트 `aoe` `mcnist:charge` 때, 공격마다의 십자 `projectile_chr_mcnist_s3`의 `_effectsToTileWhenStart` `mcnist_skill_03_hit_01`은 던질 때(`aoe` `mcnist:cross`, 대상 칸 가운데) — 대체 그림(돌진 선·범위 표시)은 안 그린다. [추정·화면: 위·아래 배치 때 좌우는 그 순간 모습의 좌우로 봄 — 공식도 모델 뒤집기를 보지만 우리 렌더의 뒤집기 시점과 같은지 안 봄]
+- **메커니스트 S3 돌진**: `mcnist_s_3_projectile_real`이 구조적 원리의 배치 방향(위·아래, 그 밖은 좌우)과 왼쪽을 보는지(`CheckFaceLOrR`)로 `projectile_chr_mcnist_s3_token`·`_right`·`_up`·`_up_right`·`_down`·`_down_right` 중 하나를 그 칸에서 멈출 칸으로 쏜다. 키트의 `charge`가 `src`(그녀)·`dir`을 싣고, 렌더가 그 유닛 모습의 좌우(`visFacing`)로 꼬리 `token_mcnist_mcgraf_skill_03_trail_*`을 그 투사체 기록의 `_delayToStart`(0.25초) 뒤 `_speed`(초당 20칸)로 날린다 — 키트가 기록(`shot.named`)을 사건의 `delay`·`speed`로 실음(아래 「능력이 쏘는 투사체의 그림 속도」 셋째 묶음; `kitofficial.js 'charge'`, 재생 `fly`의 `end`·`delay`). 멈춘 칸의 `_effectsWhenReached` `token_mcnist_mcgraf_skill_03_hit_01`은 키트 `aoe` `mcnist:charge` 때, 공격마다의 십자 `projectile_chr_mcnist_s3`의 `_effectsToTileWhenStart` `mcnist_skill_03_hit_01`은 던질 때(`aoe` `mcnist:cross`, 대상 칸 가운데) — 대체 그림(돌진 선·범위 표시)은 안 그린다. [추정·화면: 위·아래 배치 때 좌우는 그 순간 모습의 좌우로 봄 — 공식도 모델 뒤집기를 보지만 우리 렌더의 뒤집기 시점과 같은지 안 봄]
 - **메커니스트 `Attack_B`**: CN charpack의 공격·저지 능력 키는 둘 다 `Attack_A`, 스킬 프리팹·스킨 키 표에도 그 이름이 없어 클라가 틀지 않는다.
 - **시데로카 재능 1**: 정해진 처치 수를 채우면 `sidero_t_1[attack_speed]`(`overrideEffectKey` `sidero_buff_01_start`, INFINITY)를 상태 표로. S1 시작 `sidero_skill_01_start`는 이 모드의 기물 스킬이 공용 `skcom_heal_self`라 아무도 부르지 않는다.
 - **미스 크리스틴 S2 영혼구**(2026-12-09): `ProjectileToTileAbility`가 한 번 던지는 `projectile_chr_christ_s2` — 키트 `zone`이 던질 때 `flight`를 싣고, 렌더가 `skills[1].throw` `christ_skill_02_trail_01`을 그 시간만큼 날린 뒤 `_effectsWhenReached` `christ_skill_02_range`를 도착 칸에 머무는 동안 둔다(지에윈 S2와 같은 `zoneFx` 길, diy.md 「미스 크리스틴」). 던진 꼬리는 그 투사체 자신의 기록(`data` 기물 기록 `shot.throws[i]`)의 호로 난다 — 영혼구는 `PARACURVE` 높이 0.6·`noRaise` 0.3(2026-12-09, `skillShotOut` `thrown` → `lobOf`; 재발 방지: `test/render/season-pieces-fx.test.js` 「the thrown projectile flies on its own record's lob」).

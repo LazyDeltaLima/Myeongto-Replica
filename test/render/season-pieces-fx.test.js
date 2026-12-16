@@ -66,7 +66,7 @@ test('메테오라이트 S2: the kit\'s shell flies meteo_skill_02_trail and pla
   const views = new Map([[1, unit(1, 'ally', 'char_219_meteo', 0, 1)], [2, unit(2, 'enemy', 'enemy_1007_slime', 2)], [3, unit(3, 'enemy', 'enemy_1007_slime', 2.5)]]);
   layer.onEvent(['skill', 1, 1], views);
   take();
-  layer.onEvent(fxEvent('kitHit', { x: 0, y: 0, id: 1, src: 1, target: 2, k: 'meteo:shell' }), views);
+  layer.onEvent(fxEvent('kitHit', { x: 0, y: 0, id: 1, src: 1, target: 2, k: 'meteo:shell', speed: 8 }), views);   // (`speed`: its record's, the kit's shotPath)
   for (let i = 0; i < 10; i++) layer.update(0.1);
   layer.onEvent(['dmg', 2, 900, 'phys', 0, 1, 0, null], views);
   layer.onEvent(['dmg', 3, 900, 'phys', 0, 1, 0, null], views);
@@ -78,7 +78,7 @@ test('메커니스트 S3: the 结构性原理\'s charge flies the trail of its d
   const tok = (dir, facing) => ({ ...unit(7, 'ally', 'token_10069_mcnist_mcgraf', 3), dir, visFacing: facing });
   const run = (dir, facing) => {
     const views = new Map([[1, unit(1, 'ally', 'char_4230_mcnist', 0, 2)], [7, tok(dir, facing)]]);
-    layer.onEvent(fxEvent('charge', { x: 3, y: 0, id: 7, src: 1, dir, tx: 3, ty: 4 }), views);
+    layer.onEvent(fxEvent('charge', { x: 3, y: 0, id: 7, src: 1, dir, tx: 3, ty: 4, speed: 20, delay: 0.25 }), views);
     for (let i = 0; i < 6; i++) layer.update(0.1);
     return take().filter((n) => n.includes('_trail_'));
   };
@@ -95,9 +95,10 @@ test('메커니스트 S3: the 结构性原理\'s charge flies the trail of its d
   assert.deepEqual([count(a, 'token_mcnist_mcgraf_skill_03_hit_01'), count(a, 'mcnist_skill_03_hit_01')], [1, 1], `${a}`);
 }));
 
-test('메커니스트 S3 charge plan: from the 结构性原理\'s tile to its stop tile, 0.2 s late, 20 tiles / s', () => {
-  const [p] = kitOfficialPlan('charge', { x: 3, y: 0, id: 7, src: 1, dir: 'RIGHT', tx: 6, ty: 0 }, 'mcnist', {}).play;
-  assert.deepEqual([p.start, p.land, p.delay, p.fly, p.bundle], [[3, 0], [6, 0], 0.2, 20, 'mcnist_token']);
+test('메커니스트 S3 charge plan: from the 结构性原理\'s tile to its stop tile, at its record\'s delay and speed (the event\'s)', () => {
+  const [p] = kitOfficialPlan('charge', { x: 3, y: 0, id: 7, src: 1, dir: 'RIGHT', tx: 6, ty: 0, speed: 20, delay: 0.25 }, 'mcnist', {}).play;
+  assert.deepEqual([p.start, p.land, p.delay, p.fly, p.bundle], [[3, 0], [6, 0], 0.25, 20, 'mcnist_token']);
+  assert.equal(kitOfficialPlan('charge', { x: 3, y: 0, id: 7, src: 1, dir: 'RIGHT', tx: 6, ty: 0 }, 'mcnist', {}), null, 'no record speed: not drawn');
 });
 
 test('레이지 아이언하이드 T1 knock-out burst: projectile_chr_acrbot_t2\'s start effect on its tile (the CN char pack, bundle acrbot)', () => {

@@ -229,7 +229,7 @@ export default {
      * T2: 卡尔顿 `s` rushes at a random enemy within range_radius — projectile_chr_morphs_ghost_dead (morphs_t_2's
      * EmitProjectileUseAbilitySelector: `_hookStartPoint` BUFF_OWNER — the 卡尔顿 holding the buff —, `_mountPoint` FOOT, its
      * Spine transform: the model's root) to the enemy's hit point at its record's speed; its flight and BORN sound as it
-     * leaves (`from` the 卡尔顿, which may have fallen; `mount` FOOT, `flight` the view's time), its HIT sound as it lands
+     * leaves (`from` the 卡尔顿, which may have fallen; `mount` FOOT, `flight` the view's time, `speed` its record's), its HIT sound as it lands
      * on a living target.
      * @param {Battle} battle @param {Unit} unit @param {Unit} s
      */
@@ -241,7 +241,7 @@ export default {
       const target = battle.rng.pick(foes);
       const rec = emitRec(unit, RUSH_SHOT);
       const { speed, ends, flight } = shotPath(s, { speed: rec.speed }, target);   // (FOOT: no `from`, the root)
-      battle.fx('kitHit', { x, y, src: unit.id, from: s.id, tgt: target.id, mount: rec.points[0].mp, flight, k: 'morphs:rush' });
+      battle.fx('kitHit', { x, y, src: unit.id, from: s.id, tgt: target.id, mount: rec.points[0].mp, flight, speed, k: 'morphs:rush' });
       battle.addProjectile({ from: { x, y }, target, speed, ends, visual: 'none', source: unit,
         onHit: (/** @type {{ target: Unit | null }} */ ctx) => {
           if (ctx.target) battle.fx('kitHit', { x: ctx.target.x, y: ctx.target.y, id: ctx.target.id, src: unit.id, k: 'morphs:rushHit' });

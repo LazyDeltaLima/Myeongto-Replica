@@ -38,7 +38,9 @@ client_projectiles), whose record is read with it. A module's own
 override of such a buff (battle/prefabs/[uc]equips.ab, 逻各斯 CCR-Δ's logos_e_002_t_1: the same key and points) is not read.
 The summons' skills in data/ are read as `skills` rows too (token_skills: 白铁's 铁钳号·原型机 sktok_ironmn_pile3), with the
 `mp` / `wait` + `pre` of their ability (skill_shots) — tools/build-data.mjs tokenSkillShots. A `skills` row's `face` = its
-ability's facing flag when not 1 (skill_shots; 2 `_faceToDefault`: W S3, 莉瑟尔 S2).
+ability's facing flag when not 1 (skill_shots; 2 `_faceToDefault`: W S3, 莉瑟尔 S2). `named` on an operator's entry and a
+skill's = the projectiles its abilities name (named_keys) and those its buffs' templates shoot to a tile (buff_emits TILE_EMIT:
+机械师 S3's charge), by key — tools/build-data.mjs opShot `shot.named`.
 `tokens` = { summon id: row }: the summons' own prefabs (pkgrps/btl_pfb_tokens_*.ab, token_entries) read as an operator's
 (`modes`, `attack`, `combat` … — 打字机's projectile_chr_bgsnow_subbow, 流形's attacks none), with `talents` { talent number:
 { key, mount, mp, anim? } } of a talent's ability outside the modes that fires one (流形's split projectile_chr_mlyss_wtrman)
@@ -182,17 +184,22 @@ def template_nodes(o):
         if '$type' in o:
             yield o
         for k, v in o.items():
-            if k not in ('_actions', '_buff') and isinstance(v, (dict, list)):
+            if k not in ('_actions', *HANDED_FIELDS) and isinstance(v, (dict, list)):
                 yield from template_nodes(v)
 
 
+# a node's field that holds a buff it hands on, with its own templateKey and blackboard: an AddBuff / CreateBuff's `_buff`, and
+# the `_buffData` of the nodes that give one by data (机械师 S3: mcnist_s_3_projectile → _projectile_token → _projectile_real)
+HANDED_FIELDS = ('_buff', '_buffData')
+
+
 def handed(o):
-    """The buffs a buff template hands on (an AddBuff node's `_buff`, with its own templateKey and blackboard: 无言为真's
-    mantra_s_3[enemy] gives its holder mantra_s_3[enemy_trigger])."""
+    """The buffs a buff template hands on (HANDED_FIELDS: 无言为真's mantra_s_3[enemy] gives its holder mantra_s_3[enemy_trigger])."""
     for n in template_nodes(o):
-        b = n.get('_buff')
-        if isinstance(b, dict) and isinstance(b.get('templateKey'), str) and b['templateKey']:
-            yield b
+        for f in HANDED_FIELDS:
+            b = n.get(f)
+            if isinstance(b, dict) and isinstance(b.get('templateKey'), str) and b['templateKey']:
+                yield b
 
 
 def emit_rec(n, bb, buff):
@@ -235,11 +242,17 @@ def emit_rec(n, bb, buff):
     return {'key': key, **({'group': names, 'loop': group.get('loopType')} if group else {'mount': names[0]}), 'mp': [ep.MOUNTS.index(m) for m in names], **start}
 
 
+# a buff template's node that shoots a projectile to a tile, its `_projectileKey` (机械师 S3's mcnist_s_3_projectile_real: one of
+# projectile_chr_mcnist_s3_token[_right / _up / _up_right / _down / _down_right] by the token's direction and side)
+TILE_EMIT = '+EmitProjectileToTileUseSelector'
+
+
 def buff_emits(items, templates):
-    """{buffKey: {key, mount | group + loop, mp, start?}} of the buffs among `items` ([MonoBehaviour]) — and of the buffs their
-    templates hand on (handed()) — whose template shoots with an EmitProjectileUseAbilitySelector or an EmitProjectile node
-    (emit_rec; nested nodes too). A buff with two different such nodes stops the run."""
-    out = {}
+    """({buffKey: {key, mount | group + loop, mp, start?}}, [projectile key]) of the buffs among `items` ([MonoBehaviour]) — and
+    of the buffs their templates hand on (handed()): those whose template shoots with an EmitProjectileUseAbilitySelector or an
+    EmitProjectile node (emit_rec; nested nodes too) — a buff with two different such nodes stops the run —, and the keys the
+    TILE_EMIT nodes of their templates shoot (sorted; the row's `named`: a kit reads their records by key)."""
+    out, tiles = {}, set()
     todo = [b for d in items for f in BUFF_LISTS for b in d.get(f) or [] if isinstance(b, dict)]
     seen = set()
     while todo:
@@ -252,6 +265,8 @@ def buff_emits(items, templates):
         tpl = templates.get(tk) or {}
         recs = []
         for n in template_nodes(list(tpl.values())):
+            if str(n.get('$type', '')).endswith(TILE_EMIT) and isinstance(n.get('_projectileKey'), str) and n['_projectileKey']:
+                tiles.add(n['_projectileKey'])
             rec = emit_rec(n, bb, b)
             if rec and rec not in recs:
                 recs.append(rec)
@@ -260,7 +275,7 @@ def buff_emits(items, templates):
         if recs:
             out[b.get('buffKey') or tk] = recs[0]
         todo += list(handed(list(tpl.values())))
-    return out
+    return out, sorted(tiles)
 
 
 def op_entry(path, templates=None):
@@ -297,8 +312,8 @@ def tree_entry(tree, path, templates=None):
         ds = drones(tree, p, i == 0) if p else []
         if ds:
             drone[str(i)] = ds
-    emits = buff_emits((d for _, d, _ in tree), templates or {})
-    named = named_keys(tree)
+    emits, tiles = buff_emits((d for _, d, _ in tree), templates or {})
+    named = sorted({*named_keys(tree), *tiles})
     return {'modes': [p.split('/')[-1] if p else '?' for p in modes], 'attack': attack, 'combat': combat, **({'melee': melee} if melee else {}), **({'drone': drone} if drone else {}),
             **({'emits': emits} if emits else {}), **({'named': named} if named else {})}
 
@@ -459,11 +474,12 @@ def skill_shots(C, wanted, templates=None, tokens=()):
                        **({'wait': 0, 'pre': d.get('_preDelay') or 0} if d.get('_waitForAttackEvent') == 0 else {})}
             found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {}), **own})
     out = {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}
-    # a skill's buffs that shoot (buff_emits: 逻各斯 S1's logos_s_1[kill]) — on its entry, which may have no shot of its own
+    # a skill's buffs that shoot (buff_emits: 逻各斯 S1's logos_s_1[kill]; `named` the keys they shoot to a tile, 机械师 S3's
+    # charge) — on its entry, which may have no shot of its own
     for sid, items in buffs.items():
-        em = buff_emits(items, templates or {})
-        if em:
-            out[sid] = {**out.get(sid, {}), 'emits': em}
+        em, tiles = buff_emits(items, templates or {})
+        if em or tiles:
+            out[sid] = {**out.get(sid, {}), **({'emits': em} if em else {}), **({'named': tiles} if tiles else {})}
     return out, read
 
 
@@ -561,7 +577,8 @@ def main():
     shot_keys = lambda o, s: ({a['key'] for e in o.values() for a in [*e['attack'], *(e.get('melee') or {}).values(), *(x for l in (e.get('drone') or {}).values() for x in l),
                                                                     *(e.get('emits') or {}).values(), *(e.get('talents') or {}).values()] if isinstance(a, dict)}
                               | {k for e in o.values() for k in e.get('named') or []}
-                              | {a['key'] for v in s.values() for a in [v, *(v.get('drone') or []), *(v.get('emits') or {}).values()] if a.get('key')})
+                              | {a['key'] for v in s.values() for a in [v, *(v.get('drone') or []), *(v.get('emits') or {}).values()] if a.get('key')}
+                              | {k for v in s.values() for k in v.get('named') or []})
     fresh = shot_keys({**ops, **toks}, skills)  # the projectiles of the rows read this run
     if args.id:
         old_ops, old_skills = kept_all(prev.get('ops') or {}, read), kept_all(prev.get('skills') or {}, skills_read)

@@ -297,9 +297,11 @@ test('S3 charge: the 结构性原理 runs along its facing to the farthest free 
     const atk = u.s.atk;
     assert.ok(atk > atk0, label(f));
     assert.ok(!t.alive, `${label(f)}: off the field while it charges`);
-    // from (11, 3) to (11, 7): 4 tiles ⇒ 0.2 + 4 / 20 s
+    // from (11, 3) to (11, 7): 4 tiles ⇒ `_delayToStart` + 4 / `_speed` s of projectile_chr_mcnist_s3_token_right (its record)
+    const rec = u.def.raw.shot.named.projectile_chr_mcnist_s3_token_right;
+    assert.deepEqual([rec.delay, rec.speed], [0.25, 20], `${label(f)}: its record`);
     assert.ok(h.runUntil(() => t.alive, 1), `${label(f)}: lands`);
-    approx(h.b.time - cast, 0.2 + 4 / 20, `${label(f)}: flight time`, 0.1);
+    approx(h.b.time - cast, 0.25 + 4 / 20, `${label(f)}: flight time`, 0.04);
     assert.deepEqual([t.tileR, t.tileC], [11, 7], `${label(f)}: the farthest tile before the enemy`);
     approx(t.hp, t.s.maxHp, `${label(f)}: a new deployment (full HP)`);
     approx(barrier(t, 'mcnist:t2:barrier').shield, t.s.maxHp * 0.4, `${label(f)}: 生命方程 again`);
@@ -307,7 +309,7 @@ test('S3 charge: the 结构性原理 runs along its facing to the farthest free 
     assert.deepEqual(sortN(ch.map((c) => c.target.id)), sortN([wall.id, hit2.id]), `${label(f)}: within 1.5 of (11, 7), the flyer too`);
     // its look: her plan picks the trail by the token's direction (render/fx/kitofficial.js 'charge')
     const fx = h.events.filter((e) => e[0] === 'fx' && e[1] === 'charge').map((e) => e[4]);
-    assert.deepEqual(fx.map((o) => [o.src, o.id, o.dir, o.tx, o.ty]), [[u.id, t.id, 'RIGHT', 7, 11]], `${label(f)}: the charge's fx`);
+    assert.deepEqual(fx.map((o) => [o.src, o.id, o.dir, o.tx, o.ty, o.speed, o.delay]), [[u.id, t.id, 'RIGHT', 7, 11, 20, 0.25]], `${label(f)}: the charge's fx, its record's speed and delay`);
     // its sounds: the projectile's BORN as it flies, its REACH as it lands (sideways: projectile_chr_mcnist_s3_token[_right] has banks)
     const land = h.events.filter((e) => e[0] === 'fx' && e[1] === 'aoe' && e[4]?.skill === 'mcnist:charge').map((e) => e[4].k);
     assert.deepEqual([fx.map((o) => o.k), land], [['mcnist:s3born'], ['mcnist:s3reach']], `${label(f)}: the charge's sounds`);

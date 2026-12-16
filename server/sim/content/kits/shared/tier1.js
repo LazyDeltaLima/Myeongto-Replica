@@ -420,13 +420,14 @@ export function emitRec(unit, key) {
 /**
  * The flight of projectile `key` that `unit`'s prefab names (data `shot.named`, tools/build-data.mjs opShot from op_projectiles.py
  * named_keys: an ability's projectile outside the attack modes too — 维伊's volley, 琳琅诗怀雅's coins, 伊内丝's recalled sentry):
- * { move, speed } (the data record as built: simdata.js does not normalise it) for a kit that hands the view the speed it flies at
- * (the event's `speed`, render/fx/kitofficial.js `fly`). Throws on one the record lacks or that does not fly.
+ * { move, speed, delay? } (the data record as built: simdata.js does not normalise it; `delay` its `_delayToStart`) for a kit
+ * that hands the view the speed it flies at (the event's `speed`, render/fx/kitofficial.js `fly`). Throws on one the record lacks
+ * or that does not fly.
  * @param {Unit} unit @param {string} key
- * @returns {{ move: string, speed: number }}
+ * @returns {{ move: string, speed: number, delay?: number }}
  */
 export function namedRec(unit, key) {
-  const rec = /** @type {Record<string, { move: string, speed: number }> | undefined} */ (unit.def?.raw?.shot?.named)?.[key];
+  const rec = /** @type {Record<string, { move: string, speed: number, delay?: number }> | undefined} */ (unit.def?.raw?.shot?.named)?.[key];
   if (!rec || !(Number(rec.speed) > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying ${key} projectile in its shot record (tools/build-data.mjs opShot named — tools/local-extract/op_projectiles.py --id)`);
   return rec;
 }

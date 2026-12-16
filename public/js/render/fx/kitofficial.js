@@ -826,15 +826,17 @@ export const KIT_OFFICIAL = {
   // ParticleEffect._CheckIfAlive; render/fxgame.js `maxLife`) — a burst with a glow that loops for those 2 s
   // (2026-11-10) 메커니스트 S3: the 结构性原理's charge is mcnist_s_3_projectile_real's EmitProjectileToTileUseSelector — by its deploy
   // direction (UP / DOWN, else the side) and whether it faces left (CheckFaceLOrR): projectile_chr_mcnist_s3_token[_right / _up /
-  // _up_right / _down / _down_right], each one's `_mainEffect` from its tile to the stop tile (`_delayToStart` 0.2, speed 20:
-  // kits/ops/op-mcnist.js CHARGE_DELAY / CHARGE_SPEED); its `_effectsWhenReached` at the landing is the 'aoe' below
+  // _up_right / _down / _down_right], each one's `_mainEffect` from its tile to the stop tile after its `_delayToStart`, at its
+  // `_speed` (the event's `delay` / `speed`: its record, kits/ops/op-mcnist.js chargeShot; no speed: not drawn); its
+  // `_effectsWhenReached` at the landing is the 'aoe' below
   charge: {
     mcnist: cite(['projectile_chr_mcnist_s3_token', 'projectile_chr_mcnist_s3_token_right', 'projectile_chr_mcnist_s3_token_up',
       'projectile_chr_mcnist_s3_token_up_right', 'projectile_chr_mcnist_s3_token_down', 'projectile_chr_mcnist_s3_token_down_right'], (o, c) => {
       const left = !!c.left;
       const n = o.dir === 'UP' ? (left ? 'trail_02_up_left' : 'trail_02_up_right')
         : o.dir === 'DOWN' ? (left ? 'trail_03_down_left' : 'trail_03_down_right') : left ? 'trail_01_left' : 'trail_01_right';
-      return { play: [{ n: `token_mcnist_mcgraf_skill_03_${n}`, bundle: 'mcnist_token', fly: 20, delay: 0.2, start: [Number(o.x), Number(o.y)], land: [Number(o.tx), Number(o.ty)] }] };
+      return Number(o.speed) > 0 ? { play: [{ n: `token_mcnist_mcgraf_skill_03_${n}`, bundle: 'mcnist_token', fly: Number(o.speed), delay: Number(o.delay) || 0,
+        start: [Number(o.x), Number(o.y)], land: [Number(o.tx), Number(o.ty)] }] } : null;
     }),
   },
   kitHit: {
@@ -849,9 +851,10 @@ export const KIT_OFFICIAL = {
     // sim's HP loss, silent: the node creates no effect) and its CreateEffect common_magic_hit_01, bound to mizuki_skill_03_hit_02
     // in her binding, on her (op-mizuki.js)
     mizuki: cite('mizuki_s_3[damage]', (o) => (o.k === 'mizuki_s_3[damage]' ? { play: [once('mizuki_skill_03_hit_02')] } : null)),
-    // (2026-11-10) 메테오라이트 S2: its shell projectile_meteo_s2 (`_speed` 8, `_raiseHeight` 0.3; its `_effectsWhenHit` once, on the
-    // enemy it traces: `_onlyPlayHitEffectOnTraceTarget`) — the kit's projectile, fired at the skill clip's strike (op-meteo.js)
-    meteo: cite('projectile_meteo_s2', (o) => (o.k === 'meteo:shell' ? { play: [{ n: 'meteo_skill_02_trail', fly: 8, to: 'target', arc: 0.3, hit: ['meteo_skill_02_hit'] }] } : null)),
+    // (2026-11-10) 메테오라이트 S2: its shell projectile_meteo_s2 (`_raiseHeight` 0.3; its `_effectsWhenHit` once, on the
+    // enemy it traces: `_onlyPlayHitEffectOnTraceTarget`) — the kit's projectile, fired at the skill clip's strike (op-meteo.js),
+    // at its record's speed (the event's `speed`, the kit's shotPath of `shot.skills[1]`; none: not drawn)
+    meteo: cite('projectile_meteo_s2', (o) => (o.k === 'meteo:shell' && Number(o.speed) > 0 ? { play: [{ n: 'meteo_skill_02_trail', fly: Number(o.speed), to: 'target', arc: 0.3, hit: ['meteo_skill_02_hit'] }] } : null)),
     // (2026-11-10) 아미야 의료 형태 S1: amiya3_s_1 ON_CALCULATE_DAMAGE of her attacks (family ATTACK) — CreateEffect
     // amiya3_skill_01_range on her as it heals the allies round her (kits/ops/op-amiya3.js 'amiya3:s1')
     amiya3: cite('amiya3_s_1', (o) => (o.k === 'amiya3:s1' ? { play: [once('amiya3_skill_01_range')] } : null)),
@@ -875,11 +878,12 @@ export const KIT_OFFICIAL = {
       : o.k === 'mantra:s2' ? { play: [once('mantra_skill_02_hit_01', 'point')] }
         : o.k === 'mantra:s1el' || o.k === 'mantra:s2el' || o.k === 'mantra:s3' ? { play: [once('mantra_bounce_hit_01', 'point')] }
           : o.k === 'mantra:s2jump' || o.k === 'mantra:s3jump' ? { play: [{ n: 'mantra_bounce_trail_01', fly: Number(o.speed), from: 'from', to: 'target' }] } : null)),
-    // (2026-11-06) W: S1's grenade projectile_chr_cqbw_s1 (`_speed` 8, `_raiseHeight` 0.3: its `_effectsWhenHit` once, on the target it
-    // traces: `_onlyPlayHitEffectOnTraceTarget`); S3's bomb projectile_chr_cqbw_s3 (no flight: `_effectsToTargetWhenStart` on the target
+    // (2026-11-06) W: S1's grenade projectile_chr_cqbw_s1 (`_raiseHeight` 0.3: its `_effectsWhenHit` once, on the target it
+    // traces: `_onlyPlayHitEffectOnTraceTarget`; at its record's speed — the event's `speed`, the kit's shotPath of `shot.skills[0]`;
+    // none: not drawn); S3's bomb projectile_chr_cqbw_s3 (no flight: `_effectsToTargetWhenStart` on the target
     // until it stops, then `_effectsWhenStop`); 此面向敌's skill sktok_cqbw_token (`_castEffects`: start as it arms, hit as it goes off)
     cqbw: cite(['projectile_chr_cqbw_s1', 'projectile_chr_cqbw_s3'], (o) => (o.k === 'cqbw:grenade'
-      ? { play: [{ n: 'cqbw_skill_01_trail', fly: 8, to: 'target', arc: 0.3, hit: ['cqbw_skill_01_hit'] }] }
+      ? (Number(o.speed) > 0 ? { play: [{ n: 'cqbw_skill_01_trail', fly: Number(o.speed), to: 'target', arc: 0.3, hit: ['cqbw_skill_01_hit'] }] } : null)
       : o.k === 'cqbw:bomb' ? { play: ['cqbw_skill_03_buff', 'cqbw_skill_03_buff_02', 'cqbw_skill_03_buff_03'].map((n) => ({ n, on: 'target', life: 'tag', tag: `cqbwBomb${o.target}` })) }
         : o.k === 'cqbw:bombHit' ? { stop: [`cqbwBomb${o.target}`], play: [once('cqbw_skill_03_hit', 'point')] }
           : o.k === 'cqbw:mineArm' ? { play: [once('cqbw_skill_02_start', 'id')] }
@@ -921,19 +925,22 @@ export const KIT_OFFICIAL = {
     // are the sim's). Her barrier's loop is judge_t_1's judge_shield_all_01 (the talent's buff; fxgame.js judgeShield takes the event's `level`)
     judge: cite('judge_t_1[effect]', (o) => (o.k === 'judge:barrier' ? { play: [once(Number(o.on) ? 'judge_shield_start_01' : 'judge_shield_break_01')] } : null)),
     // (2026-11-03) 逻各斯: S2 提喻's lock — logos_s_2[lock] on the target, its ON_BUFF_ENABLE line logos_skill2_line_01 from him
-    // (BUFF_SOURCE) until the lock ends (`on` 0); T1 语汇演化's shot projectile_chr_logos_t (PARACURVE `_speed` 8,
+    // (BUFF_SOURCE) until the lock ends (`on` 0); T1 语汇演化's shot projectile_chr_logos_t (PARACURVE,
     // `_raiseHeight` 0.3: its `_effectsWhenStart` logos_talent_start_01, its flight — its hit lands with the sim's
-    // 'logosLexicon'; 2026-12-15: from the point the sim drew, `mount` — one of SPECIAL_0–5 —, over the sim's `flight`); S1 殁亡's follow-up projectile_chr_logos_s1_2 (`_speed` 3, `_raiseHeight` 0.5) from the enemy it
-    // executed (`from`) to `target` over the sim's `flight` (its `fly` only the fallback), its `_effectsWhenHit` as it lands
+    // 'logosLexicon'; 2026-12-15: from the point the sim drew, `mount` — one of SPECIAL_0–5 —, over the sim's `flight`); S1 殁亡's follow-up projectile_chr_logos_s1_2 (`_raiseHeight` 0.5) from the enemy it
+    // executed (`from`) to `target` over the sim's `flight`, its `_effectsWhenHit` as it lands. Both at their records' speeds (the
+    // event's `speed`, the kit's emitRec — data `shot.emits`; the flight's `fly` without a `flight`; none: that trail not drawn)
     logos: cite(['logos_s_2[lock]', 'projectile_chr_logos_t', 'projectile_chr_logos_s1_2'], (o) => (o.k === 'logos:lock'
       ? { stop: ['logosLock'], play: Number(o.on) ? [{ n: 'logos_skill2_line_01', line: ['src', 'id'], tag: 'logosLock' }] : [] }
-      : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'), { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] }
-        : o.k === 'logos:s1shot' ? { play: [{ n: 'logos_skill1_trail_02', fly: 3, to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }] } : null)),
+      : o.k === 'logos:t1shot' ? { play: [once('logos_talent_start_01'),
+        ...(Number(o.speed) > 0 ? [{ n: 'logos_talent_trail_01', fly: Number(o.speed), to: 'target', arc: 0.3, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}) }] : [])] }
+        : o.k === 'logos:s1shot' ? (Number(o.speed) > 0 ? { play: [{ n: 'logos_skill1_trail_02', fly: Number(o.speed), to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }] } : null) : null)),
     // (2026-12-03) 莫菲丝 T2 碰碰撞圆舞曲: a fallen (or unstacked) 卡尔顿's rush, projectile_chr_morphs_ghost_dead — its `_mainEffect`
     // from the 卡尔顿 (`from`, its spot when it has fallen; 2026-12-15: its FOOT point, `mount`) to the enemy (`tgt`) over the sim's
-    // `flight` (its `fly` 3 only the fallback), its `_effectsWhenHit` as it lands; 'morphs:rushHit' (the landing) only sounds
-    morphs: cite('projectile_chr_morphs_ghost_dead', (o) => (o.k === 'morphs:rush'
-      ? { play: [{ n: 'morphs_ghost_attack_01_trail_01', fly: 3, to: 'tgt', from: 'from', fromDead: true, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}), hit: ['morphs_ghost_attack_01_hit_01'] }] } : null)),
+    // `flight` (its `fly` — the event's `speed`, the record's: the kit's emitRec; none: not drawn — the fallback), its
+    // `_effectsWhenHit` as it lands; 'morphs:rushHit' (the landing) only sounds
+    morphs: cite('projectile_chr_morphs_ghost_dead', (o) => (o.k === 'morphs:rush' && Number(o.speed) > 0
+      ? { play: [{ n: 'morphs_ghost_attack_01_trail_01', fly: Number(o.speed), to: 'tgt', from: 'from', fromDead: true, ...(Number.isInteger(o.mount) ? { mount: o.mount } : {}), hit: ['morphs_ghost_attack_01_hit_01'] }] } : null)),
   },
   // (2026-11-03) 斥罪 T2 荆棘环身: judge_t_2 ON_TAKE_DAMAGE — InverseDamage, then judge_reboun_hit_01 on the MODIFIER_SOURCE (`target`)
   thorns: { judge: cite('judge_t_2', () => ({ play: [once('judge_reboun_hit_01', 'target')] })) },

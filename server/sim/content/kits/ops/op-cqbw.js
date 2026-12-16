@@ -223,9 +223,9 @@ export default {
             const e = skill.castPick;
             if (!e?.alive) return;
             const atk = unit.s.atk, scale = num(b1.atk_scale, 1), stun = num(b1.stun);
-            // projectile_chr_cqbw_s1 (shot.skills[0]): her muzzle → the enemy's hit point (shotPath), drawn over that `flight`
+            // projectile_chr_cqbw_s1 (shot.skills[0]): her muzzle → the enemy's hit point (shotPath), drawn over that `flight` at the record's `speed`
             const { speed, ends, flight } = shotPath(unit, unit.def?.shot?.skills?.[0], e);
-            battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade', flight });
+            battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade', flight, speed });
             const hit = (/** @type {Unit} */ v) => {
               battle.dealDamage(unit, v, { amount: atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', GRENADE_TAG] });
               if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });

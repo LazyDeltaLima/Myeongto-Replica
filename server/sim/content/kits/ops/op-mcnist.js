@@ -53,13 +53,14 @@
 //   projectile_range "x-6"; air units too) takes attack@atk_scale × her ATK of the throw, arts; the enemies her 结构性原理
 //   blocks are her targets too (setExtraRange: their tiles while the skill runs). The cast (or, without a 结构性原理 on the
 //   field, its next deployment during the skill — and every later one) makes it charge along its facing to the farthest
-//   passable, deployable low tile before an enemy's tile or high ground: CHARGE_DELAY s + the distance at CHARGE_SPEED, then
+//   passable, deployable low tile before an enemy's tile or high ground: its projectile's `_delayToStart` s + the distance at
+//   its `_speed` (chargeShot: data `shot.named`), then
 //   every enemy within projectile_range (1.5) of the stop tile takes atk_scale × her ATK physical, and the 结构性原理 is
 //   deployed anew there (free; a new deployment: full HP, 生命方程 again — not a 移动). While the skill runs, each deployment of
 //   it carries a weaken aura of range_radius (1.5, 中点判定): 虚弱 atk (50 %) on the enemies inside, 2.5 % weaker every second
 //   (atk_interval / interval), gone at 0 or when the skill ends.
 
-import { num, skillRec, batMod, up } from '../shared/tier1.js';
+import { num, skillRec, batMod, up, namedRec } from '../shared/tier1.js';
 import { COLS, TICK } from '../../../constants.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { dirVec } from '../../../dir.js';
@@ -82,9 +83,17 @@ const S2_KEY = 'mcnist:s2:barrier';
 /** S3 cross (range_table x-6: the plus of reach 2 around the landing tile) and its landing delay (PRTS 备注). */
 const X6 = Object.freeze([[2, 0], [1, 0], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, 0], [-2, 0]]);
 const X6_DELAY = lifeTurns(0.8) * TICK;   // (the end of its 0.8 s life: projectiles.js)
-/** S3 charge (projectile_chr_mcnist_s3_token_*: `_delayToStart` 0.2, speed 20 tiles / s). */
-const CHARGE_DELAY = 0.2;
-const CHARGE_SPEED = 20;
+/**
+ * S3 charge: the projectile mcnist_s_3_projectile_real shoots from the 结构性原理's tile (EmitProjectileToTileUseSelector) by its
+ * deploy direction (UP / DOWN, else the side) and whether it faces left (CheckFaceLOrR) — projectile_chr_mcnist_s3_token[_right /
+ * _up / _up_right / _down / _down_right] —, its record (data `shot.named`, tools/local-extract/op_projectiles.py buff_emits): it
+ * waits `delay` (`_delayToStart`) and flies at `speed`.
+ * @param {Unit} mcn @param {string} dir @param {boolean} left
+ */
+const chargeShot = (mcn, dir, left) => {
+  const side = dir === 'UP' ? '_up' : dir === 'DOWN' ? '_down' : '';
+  return namedRec(mcn, `projectile_chr_mcnist_s3_token${side}${left ? '' : '_right'}`);
+};
 /** Weaken aura refresh / buff life (s) and its fallback numbers (mcgraf hidden talent: atk −0.5, +0.025 per 1 s). */
 const AURA = 0.2;
 const AURA_DUR = 0.25;
@@ -219,11 +228,13 @@ function chargeGraf(battle, mcn, t, b3) {
   const ft = t.faced && t.faceTgt && t.faceTgt.alive ? t.faceTgt : null;
   const left = ft && ft.x !== t.x ? ft.x < t.x : t.dir === 'LEFT';
   const banks = !((t.dir === 'UP' || t.dir === 'DOWN') && !left);
-  battle.fx('charge', { x: t.x, y: t.y, id: t.id, src: mcn.id, dir: t.dir, tx: stop[1], ty: stop[0], left: left ? 1 : 0, ...(banks ? { k: 'mcnist:s3born' } : null) });
+  const shot = chargeShot(mcn, t.dir, left), delay = Number(shot.delay) || 0;
+  // (`speed` / `delay`: the view flies its trail by the record, render/fx/kitofficial.js 'charge')
+  battle.fx('charge', { x: t.x, y: t.y, id: t.id, src: mcn.id, dir: t.dir, tx: stop[1], ty: stop[0], left: left ? 1 : 0, speed: shot.speed, delay, ...(banks ? { k: 'mcnist:s3born' } : null) });
   battle.retreat(t, { reason: 'expired', permanent: true, dying: true });
   t.mem.charging = false;
   const atk = mcn.s.atk, scale = num(b3.atk_scale, 3), radius = num(b3.projectile_range, 1.5);
-  battle.after(CHARGE_DELAY + dist / CHARGE_SPEED, () => {
+  battle.after(delay + dist / shot.speed, () => {
     battle.fx('aoe', { x: stop[1], y: stop[0], radius, id: mcn.id, skill: 'mcnist:charge', ...(banks ? { k: 'mcnist:s3reach' } : null) });
     for (const e of battle.foesInColliderRadius(stop[1], stop[0], radius)) {
       if (e.alive) battle.dealDamage(mcn, e, { amount: atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'mcnist:charge'] });

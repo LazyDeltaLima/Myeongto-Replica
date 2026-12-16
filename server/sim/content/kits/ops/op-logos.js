@@ -200,8 +200,8 @@ export default {
         if (!t) continue;
         const atk = unit.s.atk;   // the ATK at the launch (_cacheAtkToActions)
         const { speed, ends, flight, mount } = t1Path(battle, unit, t, faceTo);
-        // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon'); `mount` its point, `flight` the view's time
-        battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot', mount, flight });
+        // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon'); `mount` its point, `flight` the view's time, `speed` its record's
+        battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot', mount, flight, speed });
         battle.addProjectile({
           from: unit, target: t, speed, ends, visual: 'bolt', source: unit,
           onHit: (/** @type {ShotHit} */ { target }) => {
@@ -235,7 +235,7 @@ export default {
         to: shotEnds(null, e, shotEnd(t)).to };
       // `flight` the view's time (fxgame.js planShots: a shot from another unit flies the event's flight when it has one)
       const flight = hypot(t.x + ends.to[0] - e.x - ends.from[0], t.y + ends.to[1] - e.y - ends.from[1]) / s1.speed;
-      battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot', flight });
+      battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot', flight, speed: s1.speed });
       battle.addProjectile({
         from: { x: e.x, y: e.y }, target: t, speed: s1.speed, ends, visual: 'bolt', source: unit,
         onHit: (/** @type {ShotHit} */ { target }) => { if (target && target.alive) battle.dealDamage(unit, target, { amount: left, type: 'arts', isSkill: true, tags: ['skill', 'logosPerish'] }); },

@@ -467,6 +467,12 @@ test('the kits send what the rules read', () => {
     ['op-titi.js', /k: 'titi:awake'/], ['op-philae.js', /kn: 'philae:aoehit'/], ['op-svash2.js', /kn: 'svash2:s2redhit'/],
     ['op-phatm2.js', /k: boom \? \['phatm2:boom', 'phatm2:boomstart'\] : 'phatm2:boomstart', kn: 'phatm2:boomhit' \}\)/],
   ]) assert.match(src(f), re, f);
+  // the record speeds the kit rules fly their projectiles at (`speed`; docs/rules/fx.md 「투사체 정지 이펙트·스킬 투사체 명중」 끝 항목)
+  for (const [f, re] of [
+    ['op-meteo.js', /k: 'meteo:shell', flight, speed \}/], ['op-cqbw.js', /k: 'cqbw:grenade', flight, speed \}/],
+    ['op-logos.js', /k: 'logos:t1shot', mount, flight, speed \}/], ['op-logos.js', /k: 'logos:s1shot', flight, speed: s1\.speed \}/],
+    ['op-morphs.js', /flight, speed, k: 'morphs:rush' \}/], ['op-mcnist.js', /battle\.fx\('charge', \{[^}]*speed: shot\.speed, delay,/],
+  ]) assert.match(src(f), re, `${f}: the event carries its projectile record's speed`);
   assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids, \.\.\.\(k\.length \? \{ k \} : null\) \}\)/);
   assert.match(src('op-halo2.js'), /if \(unit\.def\?\.skill\?\.index === 2\) for \(const id of ids\) if \(!heard\.includes\(id\)\) \{ heard\.push\(id\); k\.push\('halo2:s3link'\); \}/);
   assert.match(src('op-ines.js'), /const ax = from\.x, ay = from\.y[\s\S]*battle\.fx\('beam', \{ x: ax, y: ay, /);
@@ -1026,13 +1032,16 @@ test('kitOfficialPlan (2026-11-03): 斥罪\'s barrier start / break, reflect and
   assert.deepEqual(lock.stop, ['logosLock']);
   assert.deepEqual(lock.play, [{ n: 'logos_skill2_line_01', line: ['src', 'id'], tag: 'logosLock' }]);
   assert.deepEqual(kitOfficialPlan('kitHit', { id: 8, src: 1, k: 'logos:lock', on: 0 }, 'logos'), { stop: ['logosLock'], play: [], pass: false });
-  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 8, k: 'logos:t1shot' }, 'logos'),
+  // (the shots at their records' speeds, the event's `speed` — the kit's emitRec; none: the trail not drawn)
+  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 8, k: 'logos:t1shot', speed: 8 }, 'logos'),
     [{ n: 'logos_talent_start_01', on: 'op', life: 'once' }, { n: 'logos_talent_trail_01', fly: 8, to: 'target', arc: 0.3 }]);
+  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 8, k: 'logos:t1shot' }, 'logos'), [{ n: 'logos_talent_start_01', on: 'op', life: 'once' }], 'no record speed: no trail');
   assert.deepEqual(p('logosLexicon', { id: 1, target: 8 }, 'logos'), [{ n: 'logos_talent_hit_01', on: 'target', life: 'once' }]);
   assert.deepEqual(p('logosExecute', { id: 1, target: 8 }, 'logos'), [{ n: 'logos_skill1_hit_03', on: 'target', life: 'once' }]);
   assert.deepEqual(p('bulletClear', { id: 1, n: 0 }, 'logos'), [{ n: 'logos_skill3_range_end_01', on: 'op', life: 'once' }]);
-  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 9, from: 8, k: 'logos:s1shot' }, 'logos'),
+  assert.deepEqual(p('kitHit', { id: 1, src: 1, target: 9, from: 8, k: 'logos:s1shot', speed: 3 }, 'logos'),
     [{ n: 'logos_skill1_trail_02', fly: 3, to: 'target', from: 'from', fromDead: true, arc: 0.5, hit: ['logos_skill1_hit_02'] }]);
+  assert.equal(p('kitHit', { id: 1, src: 1, target: 9, from: 8, k: 'logos:s1shot' }, 'logos'), undefined, 'no record speed: not drawn');
 });
 
 test('kitofficial.js (2026-11-07): 黍\'s sown tiles, 塔露拉 S2\'s counter, 白铁\'s crab device', () => {
@@ -1070,12 +1079,12 @@ test('fxgame.js (2026-11-03): 斥罪\'s and 逻各斯\'s kit moments play on the
     ev('aoe', { id: 1, skill: 'judge:atonement', n: 0 });
     ev('logosExecute', { id: 2, target: 9 });
     ev('bulletClear', { id: 2, n: 0 });
-    ev('kitHit', { x: 8, y: 0, id: 2, src: 2, target: 9, from: 8, k: 'logos:s1shot' });
+    ev('kitHit', { x: 8, y: 0, id: 2, src: 2, target: 9, from: 8, k: 'logos:s1shot', speed: 3 });
     assert.deepEqual(got(), ['judge_reboun_hit_01@9', 'judge_shield_all_01@1', 'judge_shield_break_01@1', 'judge_shield_start_01@1', 'judge_skill_02_weapon_hit_01@1',
       'logos_skill1_hit_03@9', 'logos_skill1_trail_02@null', 'logos_skill3_range_end_01@2'].sort());
     // the S1 follow-up needs the unit it leaves only while it may be dead (`fromDead`): without its view, the event's point
     views.delete(8);
-    ev('kitHit', { x: 8, y: 0, id: 2, src: 2, target: 9, from: 8, k: 'logos:s1shot' });
+    ev('kitHit', { x: 8, y: 0, id: 2, src: 2, target: 9, from: 8, k: 'logos:s1shot', speed: 3 });
     assert.deepEqual(got(), ['logos_skill1_trail_02@null']);
   } finally { globalThis.fetch = fetch0; }
 });

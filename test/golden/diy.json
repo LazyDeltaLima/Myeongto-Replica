@@ -4286,11 +4286,11 @@
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1288_duskls":[18,1,17,2526,57285],"enemy_1288_duskls_2":[38,0,38,7757,106688],"enemy_1292_duskld":[34,0,34,2834,43928]},
-      "hooks": [1,102,5695,130,130,218,217,2,5,97,3,3,0,2226,141,17,90,89,1,11,0,0,1],
+      "enemies": {"enemy_1288_duskls":[18,1,17,2526,57285],"enemy_1288_duskls_2":[38,0,38,7751,106688],"enemy_1292_duskld":[34,0,34,2840,43928]},
+      "hooks": [1,102,5695,130,130,218,217,2,5,97,3,3,0,2226,143,17,90,89,1,11,0,0,1],
       "events": {"atk":130,"deploy":9,"die":8,"dmg":206,"engage":2,"fx":42,"leak":89,"skill":6,"spawn":96,"status":102,"swing":135,"voidHit":17},
       "fx": {"aoe":9,"charge":1,"dodge":1,"ember":12,"evadeReady":2,"revive":10,"shield":7},
-      "snaps": "6b006441 59c47d59 40a3de89 914b7f81 44187380 966acce9 cad22464 362a1048 17edc0e3 47285cbf f09a958f d3f2527e 68c25407 b184fada e052dcf6 28724340 1fc18ff9 31890d9f b2a4c57a"
+      "snaps": "6b006441 59c47d59 f5aed009 c59ea604 41240a2e 5db0fa8b 875d45ce 55e54af6 050e9cf1 2b01d49d 50f63f0d 0129b1e0 d8b58ed1 28b6941c 967e98cc d8254ec2 40a30327 de714025 3d3d3660"
     }
   }
 }
