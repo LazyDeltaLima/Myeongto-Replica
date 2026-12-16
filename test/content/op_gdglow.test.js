@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
-import { BLAST_RADIUS, BLAST_DELAY, BLAST_LAND, DRONE_TAG, BLAST_TAG } from '../../server/sim/content/kits/ops/op-gdglow.js';
+import { BLAST_DELAY, BLAST_LAND, DRONE_TAG, BLAST_TAG } from '../../server/sim/content/kits/ops/op-gdglow.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -212,7 +212,7 @@ test('T1 信标的愤怒: per drone 1.5 % × its stacks (from 1, +1 per miss, su
     assert.ok(h.runUntil(() => mine(h, u).some((c) => c.dmg.tags?.includes(BLAST_TAG)), 3), `${label(f)}: blast`);
     const blast = mine(h, u).filter((c) => c.dmg.tags?.includes(BLAST_TAG));
     const hitT = new Set(blast.map((c) => c.target));
-    assert.ok(hitT.has(e) && hitT.has(near) && !hitT.has(far), `${label(f)}: within ${BLAST_RADIUS} of the target (air too), not 2 tiles away`);
+    assert.ok(hitT.has(e) && hitT.has(near) && !hitT.has(far), `${label(f)}: within ${u.def.raw.shot.named.projectile_chr_gdglow_funnel_s12_3.radius} of the target (air too), not 2 tiles away`);
     for (const c of blast) {
       approx(c.amount, u.s.atk * tb['attack@atk_scale_2'], `${label(f)}: ${tb['attack@atk_scale_2'] * 100} % ATK, no ramp`);
       assert.deepEqual([c.type, c.dmg.isSkill], ['arts', true]);

@@ -7,6 +7,7 @@ import {
   AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
   skillRange, burstSpUp, elementHit, whileOn, burstDamageUp,
 } from '../shared/tier5.js';
+import { shotCollider } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -15,14 +16,14 @@ import {
 const NEARBY_RADIUS = 1.7;
 /** 烛煌 绝处重燃: 不死 and 无敌 as she goes down (s) — the talent prefab's own blackboard `inv_duration` (buff blaze2_t_2[undead]). */
 const DOWN_UNDEAD = 0.3;
-/** 烛煌 S3 "攻击变为群体攻击": splash radius around the target (tiles). PRTS 技能3 备注 "攻击溅射半径1.7". */
-const BLAZE_S3_SPLASH = 1.7;
+/** 烛煌 S3's bolt (its collider's radius is the splash around the target: PRTS 技能3 备注 "攻击溅射半径1.7"). */
+const S3_SHOT = 'projectile_chr_blaze2_s3';
 
 /** @type {KitFns} */
 export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 烛煌 — S3 众恶的焚场 (ammo): skill range 4-11 (the targets; the DEFAULT cast still needs an enemy in 3-1), ATK +,
-  // BAT −1.3 s, "攻击变为群体攻击" = one target + a BLAZE_S3_SPLASH (1.7) splash around it (PRTS 备注 "攻击溅射半径1.7",
+  // BAT −1.3 s, "攻击变为群体攻击" = one target + a splash of its bolt's collider radius (1.7) around it (PRTS 备注 "攻击溅射半径1.7",
   // 中点判定 — so the fire reaches past the diamond; it used to hit every enemy inside it instead, community report E1
   // after 0.1.0), +attack@atk_scale ATK elemental damage to every enemy of the attack in a burn burst (main and splash),
   // dealt BEFORE the attack's own damage ("于攻击造成伤害前判定元素爆发并造成元素伤害": a 'hit' hook — so a hit that kills
@@ -40,7 +41,7 @@ export default {
   char_1040_blaze2: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess), tm = talent(chess, -1);
     const sid = selectedId(chess, def);
-    const lose = num(bb.lose_hp_scale);
+    const lose = num(bb.lose_hp_scale), s3Splash = shotCollider(def, S3_SHOT).radius;
     /** @param {Battle} battle @param {Unit} unit */
     const burnTiles = (battle, unit) => {
       const tiles = unit.mem.blazeTiles;
@@ -110,11 +111,11 @@ export default {
           mods: mods({ atkPct: num(bb.atk), batPct: batPct(bb.base_attack_time, chess) }),
           targeting: skillGrid(chess, def) ? { rangeGrid: skillGrid(chess, def) } : undefined,
           attack: {
-            splashRadius: BLAZE_S3_SPLASH,
+            splashRadius: s3Splash,
             // the fire of each landed bolt (the screen rings splash attacks by sub-profession; 本源术师 is not one): once
             // per attack at the main target / its spot — from the profile it was fired with, so the last bolt too
             onHit({ battle, unit, target, x, y }) {
-              battle.fx('splash', { x, y, ...(target && target.alive ? { id: target.id } : {}), src: unit.id, r: BLAZE_S3_SPLASH, element: 'burn' });
+              battle.fx('splash', { x, y, ...(target && target.alive ? { id: target.id } : {}), src: unit.id, r: s3Splash, element: 'burn' });
             },
           },
           onStart({ unit }) { unit.mem.blazeAcc = 0; },

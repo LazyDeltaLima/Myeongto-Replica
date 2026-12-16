@@ -1420,6 +1420,13 @@
   `attack`의 `splashRadius`)은 `tier1.js shotCollider(def, key)`(정의의 `raw.shot`; 반지름 없으면 멈춤)로 읽는다. 손 값
   `S1_RADIUS`·`S2_RADIUS`·`SPORE_RADIUS`·`SPORE_OFF`·`WIS_SPLASH`·`WIS_S1_SPLASH`·`WIS_S3_SPLASH`·`QI_RADIUS` 지움, 값 같음(golden 그대로).
   재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_meteo.test.js`가 기록 값을 봄).
+  같은 날 다섯을 더 옮김: 에이야퍄들라(`char_180_amgoat`) S2 폭발(`projectile_amgoat_s2` 1.5), 블레이즈 디 이그나이팅 스파크
+  (`char_1040_blaze2`) S3 스플래시(`projectile_chr_blaze2_s3` 1.7 — 절처중연 기절 반경 1.7은 탄이 아니라 재능 반경이라 그대로), 시빌라이트
+  에테르나(`char_4134_cetsyr`) 微尘 충돌(`projectile_chr_cetsyr_talent` 0.4), W(`char_113_cqbw`) 일반 공격 스플래시·S1 유탄·S3 폭탄
+  (`projectile_chr_cqbw` 1.0·`_s1` 1.2·`_s3` 1.2; 이 면향적 지뢰 1.35는 토큰 반경이라 그대로), 골든글로우(`char_377_gdglow`) 信标的愤怒 폭발
+  (`projectile_chr_gdglow_funnel_s12_3` / `_s3_4`, 여덟 기록 모두 1.1). 손 값 `IGNITE_RADIUS`·`BLAZE_S3_SPLASH`·`MOTE_HIT_RADIUS`·`SPLASH`·
+  `GRENADE_RADIUS`·`BOMB_RADIUS`·`BLAST_RADIUS` 지움(`BLAST_RADIUS`는 내보내던 것, 시험이 기록에서 읽음), 값 같음(golden 그대로).
+  재발 방지: 원인 제거 — 키트가 기록을 읽음(`test/content/op_gdglow.test.js`·`op_cqbw.test.js`·`op_amgoat.test.js`가 키트를 돌림).
 
 ## 선발의 핵심 맹약 (2026-12-01, 관리자 결정)
 - 선발의 핵심 맹약은 표에 적힌 값이 아니다. 오퍼레이터 표(`character_table`)의 소속 태그(`mainPower`·`subPower`의 국가 `nationId`·그룹 `groupId`·팀 `teamId`)를 핵심 맹약의 `powerIdList`(공용 `autoChessData.bondInfoDict`, 시즌마다 같은 한 벌)와 맞춰 정하고, 맞는 것이 없으면 `constData.fallbackBondId`(협동방어 `emptyShip`)다(PRTS 「卫戍协议」 「甄选加入的干员会根据其实际阵营所属分配核心盟约，若没有可匹配的则改为分配协防干员盟约」). 맞는 맹약이 여럿이면 다 받는다. **어느 태그를 보는지는 시즌마다 다르다**(관리자 결정 2026-12-01, 공식 판에서 본 사례로):

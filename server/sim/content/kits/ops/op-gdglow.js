@@ -58,7 +58,7 @@
 // - S3 澄净闪耀 (MANUAL, data GDGLOW_SKILL_2 — "全场存在可选目标时释放技能", the rule named after it; 30 s): "停止攻击", range the
 //   whole field, ATK +atk, 3 drones; every drone hit — and every blast (PRTS 备注) — 停顿 attack@sluggish s.
 
-import { num, talentBb, skillRec, statBuff } from '../shared/tier1.js';
+import { num, talentBb, skillRec, statBuff, shotCollider } from '../shared/tier1.js';
 /** @import { KitFns, KitChess, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -71,8 +71,9 @@ import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLef
 const S1 = 'skchr_gdglow_1';
 const S2 = 'skchr_gdglow_2';
 const S3 = 'skchr_gdglow_3';
-/** 信标的愤怒's blast radius (PRTS 备注 "自爆伤害半径1.1"; no blackboard key). */
-export const BLAST_RADIUS = 1.1;
+/** 信标的愤怒's blast projectiles, one set under S1 / S2 and one under S3 (each one's collider radius is the blast: PRTS 备注
+ *  "自爆伤害半径1.1", no blackboard key; the extracted records carry the same 1.1 on all eight). */
+const BLAST_SHOT_S12 = 'projectile_chr_gdglow_funnel_s12_3', BLAST_SHOT_S3 = 'projectile_chr_gdglow_funnel_s3_4';
 /** 信标的愤怒's blast projectile stops this long after it reaches the target's spot: its AttachToTarget `_delayTime` (`_delayAfterReached`). */
 export const BLAST_DELAY = 0.32;
 /**
@@ -177,14 +178,15 @@ export default {
      * @param {Battle} battle @param {Unit} unit @param {Drone} d @param {Unit} t @param {number} sluggish
      */
     const blast = (battle, unit, d, t, sluggish) => {
-      const x = t.x, y = t.y;
+      const x = t.x, y = t.y, s3 = unit.def?.skill?.index === 2;
+      const radius = shotCollider(unit.def, s3 ? BLAST_SHOT_S3 : BLAST_SHOT_S12).radius;
       stopDrone(unit, d, -1); // back to her (stopped as its timer comes due: nothing left, no restoring)
-      battle.fx('explode', { x, y, radius: BLAST_RADIUS, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast',
-        k: [[unit.def?.skill?.index === 2 ? 'gdglow:boom3' : 'gdglow:boom12', BLAST_LAND]] }); // its STOP (_s3_boom / _s12_boom)
+      battle.fx('explode', { x, y, radius, id: unit.id, dmgType: 'arts', skill: 'gdglow:blast',
+        k: [[s3 ? 'gdglow:boom3' : 'gdglow:boom12', BLAST_LAND]] }); // its STOP (_s3_boom / _s12_boom)
       battle.after(BLAST_LAND, () => {
         // her ATK as it lands; gone from the field, without her buffs (her finish cleared them — as 老鲤's S2 burst, op-lmlee.js)
         const atk = unit.alive ? unit.s.atk : Math.max(0, unit.base.atk * (unit.cultMul?.atk ?? 1));
-        for (const e of battle.foesInRadius(x, y, BLAST_RADIUS, true)) {
+        for (const e of battle.foesInRadius(x, y, radius, true)) {
           if (!e.alive) continue;
           battle.dealDamage(unit, e, { amount: atk * blastScale, type: 'arts', isSkill: true, tags: ['skill', BLAST_TAG], k: [] });   // no HIT bank: its STOP, the fx `explode`
           if (sluggish > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: sluggish, source: unit });

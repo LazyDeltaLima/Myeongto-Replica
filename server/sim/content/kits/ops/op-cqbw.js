@@ -9,7 +9,7 @@
 // (zh_CN, as built into backups.json); PRTS W, 此面向敌 and 溅射半径一览 (the 备注 quoted below); the client's skill prefabs
 // ([uc]skills skchr_cqbw_1 / 2 / 3, sktok_cqbw_token) and buff templates (cqbw_t_1, cqbw_t_2, cqbw_e_dmg,
 // cqbw_e_sp[kill_with_projectile] / [kill_with_token], cqbw_e_003_t).
-// - Trait (炮手) "攻击造成群体物理伤害": ranged physical, every enemy within SPLASH of the struck one takes the hit in full
+// - Trait (炮手) "攻击造成群体物理伤害": ranged physical, every enemy within its projectile's collider radius (1.0) of the struck one takes the hit in full
 //   (the aoesniper profile), air units too (data canHitFly); her 3-10, blocks 1, ground enemies target her (no flag).
 //   PRTS 溅射半径一览 gives the 炮手 1.0 — the profile keeps the 扩散术师's 1.1 — so the kit's trait sets 1.0.
 // - Module ART-X “佣兵的行囊” "攻击被阻挡的敌人时攻击力提升至110%" (trait bb atk_scale; cqbw_e_dmg: AtkScaleUp on every damage
@@ -38,7 +38,7 @@
 //   the cast cuts her swing and she does not attack through `Skill_1`, scaled to her attack interval; `_shouldCastLikeAttack`
 //   only counts it as an attack for attack-triggered talents): the target is taken as the cast starts (`_selectTargetTiming` 0,
 //   `_postFilter` HATRED_DES, one target), the grenade (`projectile_chr_cqbw_s1`, speed 8) leaves on the clip's OnAttack frame:
-//   atk_scale × ATK physical to every enemy within GRENADE_RADIUS (PRTS 备注 "榴弹爆炸范围半径为1.2") of where it lands, air
+//   atk_scale × ATK physical to every enemy within its grenade's collider radius (PRTS 备注 "榴弹爆炸范围半径为1.2") of where it lands, air
 //   units too (`_targetMotion` 3), each stunned `stun` s after its hit.
 // - S2 惊吓盒子 (AUTO, data DEFAULT — "下次攻击变为…埋下地雷"): the attack it is cast for plants a 此面向敌 on a free deployable
 //   tile of her range instead (melee or ranged: 此面向敌 "部署位置=全部位"). PRTS 备注: "攻击范围内不存在可部署位时，技能不会
@@ -65,7 +65,7 @@
 //   hides or turns 无敌 + 无法选中 (重生) — every targetable enemy within 1.2 of the bomb takes atk_scale × the cached ATK physical,
 //   无来源 (credited to her), and is stunned `stun` s.
 
-import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles, shotPath, shotLob } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles, shotPath, shotLob, shotCollider } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { attachStopTime } from '../../../projectiles.js';
@@ -82,18 +82,16 @@ const S2 = 'skchr_cqbw_2';
 const S3 = 'skchr_cqbw_3';
 /** Her summon “此面向敌” (S2 惊吓盒子). */
 export const MINE = 'token_10008_cqbw_box';
-/** PRTS 溅射半径一览: 炮手 1.0. */
-const SPLASH = 1.0;
-/** PRTS S1 备注 "榴弹爆炸范围半径为1.2". */
-const GRENADE_RADIUS = 1.2;
+/** Her projectiles, each one's collider radius the blast it deals: the attack's (PRTS 溅射半径一览: 炮手 1.0), S1's grenade
+ *  (PRTS S1 备注 "榴弹爆炸范围半径为1.2") and S3's bomb (PRTS S3 备注 "爆炸半径为1.2"). */
+const SPLASH_SHOT = 'projectile_chr_cqbw', GRENADE_SHOT = 'projectile_chr_cqbw_s1', BOMB_SHOT = 'projectile_chr_cqbw_s3';
 const GRENADE_TAG = 'cqbw:grenade';
 /** PRTS 此面向敌 备注 "触发及爆炸的半径均为1.35，触发后延迟1.5s爆炸". */
 const MINE_RADIUS = 1.35;
 const MINE_DELAY = 1.5;
 /** 此面向敌's lifetime when its token record carries none (token talent `duration`: 120 s). */
 const MINE_LIFE = 120;
-/** PRTS S3 备注 "爆炸半径为1.2，延迟3s引爆": it stops 3 s after it reached its target, the step after it was fired (projectiles.js). */
-const BOMB_RADIUS = 1.2;
+/** PRTS S3 备注 "延迟3s引爆": it stops 3 s after it reached its target, the step after it was fired (projectiles.js). */
 const BOMB_DELAY = attachStopTime(3);
 /** 设伏 ART-Y: one ATK stack every second from the deployment (PRTS 备注 "部署后每秒获得一层"). */
 const RAMP_IV = 1;
@@ -177,7 +175,7 @@ function plantBomb(battle, unit, e, cached, b3, blocked) {
   /** @param {number} x @param {number} y */
   const burst = (x, y) => {
     const mul = up(unit) ? blocked : 1; // a withdrawn W lends her bombs no module
-    const foes = battle.foesInRadius(x, y, BOMB_RADIUS, true);
+    const foes = battle.foesInRadius(x, y, shotCollider(unit.def, BOMB_SHOT).radius, true);
     // `n`: the enemies it hits — the bomb checks its hits as it stops (`_onlyCheckHitWhenStop`, no hit cap), and its HIT sounds
     // on each of them (none when its target fell alone)
     battle.fx('kitHit', { x, y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:bombHit', n: foes.length });
@@ -206,15 +204,16 @@ function plantBomb(battle, unit, e, cached, b3, blocked) {
 
 /** @type {KitFns} */
 export default {
-  char_113_cqbw: (bb, chess) => {
+  char_113_cqbw: (bb, chess, def) => {
     const t0 = talentAt(chess, 0)?.bb ?? {};     // 设伏 (ART-Y stage 3: interval 8)
     const ramp = talentAt(chess, 2)?.bb ?? {};   // ART-Y stage 3 hidden talent: atk / max_stack_cnt
     const t1 = talentAt(chess, 1)?.bb ?? {};     // 落井下石 (ART-X stage 2+: damage_scale, sp)
     const tb = traitBb(chess);                    // ART-X atk_scale · ART-Y def_penetrate_fixed
     const blocked = num(tb.atk_scale, 1);
     const b1 = bbOf(chess, S1), b3 = bbOf(chess, S3);
+    const splash = shotCollider(def, SPLASH_SHOT).radius, grenadeRadius = shotCollider(def, GRENADE_SHOT).radius;
     return {
-      trait: { splashRadius: SPLASH },
+      trait: { splashRadius: splash },
       skills: {
         [S1]: {
           kind: 'instant',
@@ -233,7 +232,7 @@ export default {
             // (her cast lasts until it lands; cut before, it hits the target alone at once: linkcast.js)
             linkShot(unit, battle.addProjectile({
               from: unit, target: e, speed, ends, visual: 'bomb', source: unit, hitDead: true,
-              onHit: (/** @type {ShotHit} */ c) => { for (const v of battle.foesInRadius(c.x, c.y, GRENADE_RADIUS, true)) hit(v); },
+              onHit: (/** @type {ShotHit} */ c) => { for (const v of battle.foesInRadius(c.x, c.y, grenadeRadius, true)) hit(v); },
               onCut: () => hit(e),
             }));
           },

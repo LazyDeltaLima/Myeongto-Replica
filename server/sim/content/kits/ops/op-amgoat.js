@@ -48,7 +48,7 @@
 //   (no row of its own in skillTriggerDataList: the client's _DefaultTriggerSkill, a selectable enemy on its rangeId).
 // - No summon (the forms list no token).
 
-import { num, talentBb, traitBb, skillRec, statBuff, installAura, batMod, giveSp, onHitBy } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, statBuff, installAura, batMod, giveSp, onHitBy, shotCollider } from '../shared/tier1.js';
 import { hasHp } from '../../../damage.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
@@ -60,8 +60,8 @@ import { bodyInRange } from '../../../body.js';
 const S1 = 'skchr_amgoat_1';
 const S2 = 'skchr_amgoat_2';
 const S3 = 'skchr_amgoat_3';
-/** S2 点燃: the explosion radius (PRTS 备注 "爆炸范围为半径1.5"; no blackboard key). */
-const IGNITE_RADIUS = 1.5;
+/** S2 点燃's projectile: its collider's radius is the explosion's (PRTS 备注 "爆炸范围为半径1.5"; no blackboard key). */
+const IGNITE_SHOT = 'projectile_amgoat_s2';
 /** S3 火山's 技能范围 x-3 when the data carries no grid (range_table x-3: the tiles within 3 steps). */
 const X3 = Object.freeze([[3, 0], [2, -1], [2, 0], [2, 1], [1, -2], [1, -1], [1, 0], [1, 1], [1, 2], [0, -3], [0, -2], [0, -1],
   [0, 0], [0, 1], [0, 2], [0, 3], [-1, -2], [-1, -1], [-1, 0], [-1, 1], [-1, 2], [-2, -1], [-2, 0], [-2, 1], [-3, 0]]);
@@ -97,7 +97,8 @@ function carriedAura(battle, unit, { key, select, mods, value }) {
 
 /** @type {KitFns} */
 export default {
-  char_180_amgoat: (bb, chess) => {
+  char_180_amgoat: (bb, chess, def) => {
+    const igniteRadius = shotCollider(def, IGNITE_SHOT).radius;
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const carried = /携带时/.test(String(talentRec(chess, 0)?.desc ?? ''));
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
@@ -132,12 +133,12 @@ export default {
             onEachHit({ battle, unit, target, kind }) {
               if (kind !== 'main' || !target) return;
               const atk = unit.s.atk, x = target.x, y = target.y;
-              for (const e of battle.foesInRadius(x, y, IGNITE_RADIUS, true)) {
+              for (const e of battle.foesInRadius(x, y, igniteRadius, true)) {
                 if (e === target) continue;
                 battle.dealDamage(unit, e, { amount: atk * num(b2.atk_scale, 1), type: 'arts', isAttack: true, isSplash: true, isSkill: true, tags: [IGNITE_TAG] });
               }
               if (hasHp(target)) battle.dealDamage(unit, target, { amount: atk * num(b2.atk_scale_2, num(b2.atk_scale, 1)), type: 'arts', isAttack: true, isSkill: true, tags: [IGNITE_TAG] });
-              battle.fx('explosion', { x, y, id: unit.id, r: IGNITE_RADIUS, dmgType: 'arts' });
+              battle.fx('explosion', { x, y, id: unit.id, r: igniteRadius, dmgType: 'arts' });
             },
           },
         },

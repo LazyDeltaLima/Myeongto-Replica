@@ -10,14 +10,15 @@ import {
   AURA, AURA_DUR, num, tbb, moduleBb, grid, enemyHasTag, whileDeployed, toggleBuff, skillActive, isSel, alt,
   withDefaults,
 } from '../shared/tier4.js';
+import { shotCollider } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
-/** 魔王 T1 微尘: collision radius of one mote (PRTS 备注 0.4); orbit radius / speed come from the talent bb. */
-const MOTE_HIT_RADIUS = 0.4;
+/** 魔王 T1 微尘: the mote's projectile, whose collider's radius is its collision radius (PRTS 备注 0.4); orbit radius / speed come from the talent bb. */
+const MOTE_SHOT = 'projectile_chr_cetsyr_talent';
 
 /**
  * The 魔王 whose 魔王残响 acts for `unit`'s side: the first of that player's 魔王 on the field (alive and deployed — PRTS:
@@ -65,7 +66,7 @@ export default withDefaults({
   //       hitting an enemy deals 220 %/260 % ATK true damage + 3 s bind and respawns like any mote [ASSUMED]; 鼓舞: other
   //       allies in range ATK + 65 %/80 % of her ATK)
   char_4134_cetsyr: (bb, chess, def) => {
-    const t0 = tbb(def, 0), t1 = tbb(def, 1), mb = moduleBb(def);
+    const t0 = tbb(def, 0), t1 = tbb(def, 1), mb = moduleBb(def), moteHitRadius = shotCollider(def, MOTE_SHOT).radius;
     const g = grid(def.skill?.rangeGrid);
     const redistIv = Math.max(0.5, num(bb['attack@cetsyr_s_3[cal_hp_ratio].interval'], 2));
     const S1 = isSel(def, 'skchr_cetsyr_1'), S2 = isSel(def, 'skchr_cetsyr_2'), S3 = isSel(def, 'skchr_cetsyr_3');
@@ -178,7 +179,7 @@ export default withDefaults({
             }
             const keep = S3 && skillActive(unit); // S3: “微尘”不再消失
             const key = `cetsyr:mote:${unit.id}`;
-            const cands = battle.alliesInRadius(unit.x, unit.y, orbit + MOTE_HIT_RADIUS + 0.01, unit.ownerId).filter((a) => a !== unit && a.kind === 'op' && !a.findBuff(key));
+            const cands = battle.alliesInRadius(unit.x, unit.y, orbit + moteHitRadius + 0.01, unit.ownerId).filter((a) => a !== unit && a.kind === 'op' && !a.findBuff(key));
             if (!cands.length) return;
             const motes = unit.mem.motes, cap = motes.length, t = battle.time - num(unit.deployedAt, 0);
             // the orbit turns with her direction: angle 0 = straight ahead, π/2 = her left hand
@@ -191,7 +192,7 @@ export default withDefaults({
               for (const a of cands) {
                 if (a.findBuff(key)) continue;
                 const d = hypot(a.x - mx, a.y - my);
-                if (d <= MOTE_HIT_RADIUS + 1e-9 && d < hd) { hd = d; hit = a; }
+                if (d <= moteHitRadius + 1e-9 && d < hd) { hd = d; hit = a; }
               }
               if (!hit) continue;
               battle.addBuff(hit, { key, duration: num(t0.talent_duration, 6), visible: true, source: unit });
