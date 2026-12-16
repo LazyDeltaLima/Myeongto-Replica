@@ -1503,7 +1503,7 @@
       "hooks": [1,35,5700,720,720,865,865,59,16,26,21,20,65,15661,234,10,24,10,1,18,0,0,0],
       "events": {"atk":820,"deploy":11,"die":16,"dmg":865,"engage":7,"face":7,"fx":18,"heal":59,"leak":10,"skill":41,"spawn":32,"status":296,"swing":735,"tplfx":1},
       "fx": {"counter":2,"featherArrow":2,"flame":2,"garrisonGrant":1,"healField":1,"revive":2,"stone":2,"taunt":6},
-      "snaps": "ff56e706 b4b50494 a158b209 78105f98 6a112a25 aa971672 31d285fc df867047 ee2de096 40c9ff59 d0b7db90 55bdff8c 8c19d51d 7822db34 b4a01034 f204c662 98f27402 15baff62 168b90e2"
+      "snaps": "ff56e706 b4b50494 a158b209 78105f98 6a112a25 aa971672 31d285fc ef22b665 6a02ef3f d3d12c84 891e9141 987be285 96d479b4 72a4eec1 e5525361 959c57ff ba94837f 0c575ddf 241c991b"
     },
     "bond-swiftShip-low": {
       "about": "迅捷 low: tier 1 layers 1; chess_char_4_23_a chess_char_4_22_a chess_char_1_19_a chess_char_1_01_a chess_char_4_24_a chess_char_4_25_a chess_char_4_26_a chess_char_3_01_a",

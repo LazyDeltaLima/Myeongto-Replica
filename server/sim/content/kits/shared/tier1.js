@@ -33,6 +33,7 @@ import { toLocal } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
 import { stopSteps } from '../../../projectiles.js';
 import { shotEnds } from '../../../../../shared/shotFlight.js';
+import { shotEnd } from '../../../ai.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { ChessRecord, TalentRecord } from '../../../../../shared/loadoutRecord.js' */
@@ -386,13 +387,14 @@ export const alchemyOut = (battle) => battle.allyUnits.some((a) => a.mem && ((a.
 
 /**
  * How a kit's projectile `shot` (a record of `shot.skills` / `shot.throws`) flies from `unit` to `t` (a unit or a point):
- * its two ends (shotEnds: the muzzle, a unit's hit point) and the seconds between them at its `speed`.
+ * its two ends (shotEnds: the muzzle, a unit's hit point — each on the side its model faces, ai.js shotEnd) and the seconds
+ * between them at its `speed`.
  * @param {Unit} unit @param {{ speed?: number, from?: unknown } | null | undefined} shot @param {Unit | { x: number, y: number }} t
  */
 export function shotPath(unit, shot, t) {
   const speed = Number(shot?.speed);
   if (!(speed > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: no flying skill shot in its record (tools/build-data.mjs opShot)`);
-  const ends = shotEnds(shot, unit, 'side' in t ? { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, face: t.face, hitAt: t.def?.hitAt, mode: t.mode ?? null } : { x: t.x, y: t.y });
+  const ends = shotEnds(shot, shotEnd(unit), 'side' in t ? shotEnd(t) : { x: t.x, y: t.y });
   return { speed, ends, flight: hypot(t.x + ends.to[0] - unit.x - ends.from[0], t.y + ends.to[1] - unit.y - ends.from[1]) / speed };
 }
 

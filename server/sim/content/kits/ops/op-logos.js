@@ -62,6 +62,7 @@ import { hasHp } from '../../../damage.js';
 import { COLS, ROWS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 import { shotEnds, hitMountOf } from '../../../../../shared/shotFlight.js';
+import { shotEnd } from '../../../ai.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -82,9 +83,6 @@ const T1_EMIT = 'projectile_chr_logos_t', S1_EMIT = 'projectile_chr_logos_s1_2';
 /** Enemy projectiles slowed by a running 延异视阈 (projectile → Map of the unit id holding it → its scale). */
 const SLOWED = new WeakMap();
 
-/** Where `t` is hit, as shotEnds takes it (shared/tier1.js shotPath). @param {Unit} t */
-const aimOf = (t) => ({ x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null });
-
 /**
  * 语汇演化's shot from `unit` at `t`: one of the record's points (RANDOM: `battle.rng` after the target's draw, as
  * MountPointGroup.GetNextMountPoint after the selector's), posed in the attack mode he is in (`skillFrom[i]` under skill i's
@@ -97,7 +95,7 @@ function t1Path(battle, unit, t, faceTo) {
   const p = pts.length > 1 && rec.loop === 'RANDOM' ? pts[battle.rng.int(pts.length)] : pts[0];
   const f = faceTo ?? t;
   const { from } = shotEnds(emitFrom(unit, p), unit, { x: f.x, y: f.y });
-  const { to } = shotEnds(null, unit, aimOf(t));
+  const { to } = shotEnds(null, unit, shotEnd(t));
   const ends = { from, to };
   return { speed: rec.speed, ends, mount: p.mp, flight: hypot(t.x + to[0] - unit.x - from[0], t.y + to[1] - unit.y - from[1]) / rec.speed };
 }
@@ -230,10 +228,11 @@ export default {
       lexicon(battle, unit);
       const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
       if (!t || !(left > 0)) return;
-      // projectile_chr_logos_s1_2 leaving the fallen enemy's HIT point for the target's (BORN; audio.js)
+      // projectile_chr_logos_s1_2 leaving the fallen enemy's HIT point (its model on the side it last faced, ai.js shotEnd)
+      // for the target's (BORN; audio.js)
       const s1 = emitRec(unit, S1_EMIT);
-      const ends = { from: shotEnds(/** @type {Parameters<typeof shotEnds>[0]} */ ({ from: hitMountOf(e.def?.hitAt, e.mode ?? null) }), { x: e.x, y: e.y }, { x: t.x, y: t.y }).from,
-        to: shotEnds(null, e, aimOf(t)).to };
+      const ends = { from: shotEnds(/** @type {Parameters<typeof shotEnds>[0]} */ ({ from: hitMountOf(e.def?.hitAt, e.mode ?? null) }), shotEnd(e), { x: t.x, y: t.y }).from,
+        to: shotEnds(null, e, shotEnd(t)).to };
       // `flight` the view's time (fxgame.js planShots: a shot from another unit flies the event's flight when it has one)
       const flight = hypot(t.x + ends.to[0] - e.x - ends.from[0], t.y + ends.to[1] - e.y - ends.from[1]) / s1.speed;
       battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: t.id, from: e.id, k: 'logos:s1shot', flight });

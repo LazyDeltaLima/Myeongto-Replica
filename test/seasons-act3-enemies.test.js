@@ -12,7 +12,7 @@ import * as enemiesMod from '../server/sim/content/enemies.js';
 import * as bossesMod from '../server/sim/content/bosses.js';
 import { TICK, COLS } from '../server/sim/constants.js';
 import { bodyKeys, bodyOnTile, bodyInRange, colliderKeys } from '../server/sim/body.js';
-import { enemyEnds } from '../server/sim/ai.js';
+import { enemyEnds, modelLr } from '../server/sim/ai.js';
 import { enemyFlightOf } from '../public/js/render/fx/projectiles.js';
 import { ENEMIES_LEFT_THE_TABLES, leftTheTables } from './helpers/act3LeftTables.js';
 import { silenceMismatches } from './helpers/enemySilence.js';
@@ -650,16 +650,17 @@ test('假想敌：茧\'s mount group point in the view: each attack\'s \'atk\' n
   const ev = h.b._ev.bind(h.b), fx = h.b.fx.bind(h.b), add = h.b.addProjectile.bind(h.b);
   h.b._ev = (e) => { if (e[0] === 'atk' && e[1] === boss.id) { atks.push(e); last = e; } return ev(e); };
   h.b.fx = (kind, d) => { if (kind === 'enemyShot' && d?.id === boss.id) { pts.push(d.pt); last = null; } return fx(kind, d); };
-  h.b.addProjectile = (p) => { if (p.source === boss && last && p.ends) { flights.push({ e: last, p }); last = null; } return add(p); };
+  h.b.addProjectile = (p) => { if (p.source === boss && last && p.ends) { flights.push({ e: last, p, lr: modelLr(boss), face: p.target.face ? { ...p.target.face } : null }); last = null; } return add(p); };
   h.runUntil(() => pts.length >= 5 && flights.length >= 5, 40);
   assert.ok(atks.length >= 5 && flights.length >= 5, `attacks ${atks.length}, flying ${flights.length}`);
   atks.forEach((e, k) => assert.equal(e[10], k % 4, `attack ${k + 1}: the point in turn, flying or not (${RULE})`));
   assert.deepEqual(pts, pts.map((_, k) => k % 4), `Net: the fx 'enemyShot' pt in turn (${RULE})`);
   const ctx = { lookupDef: (info) => info?.u?.def ?? null };
-  for (const { e, p } of flights) {
+  for (const { e, p, lr, face } of flights) {
     const t = p.target;
     const sim = Math.hypot(t.x + p.ends.to[0] - boss.x - p.ends.from[0], t.y + p.ends.to[1] - boss.y - p.ends.from[1]);
-    const view = enemyFlightOf(ctx, E3[SPIDER], { x: boss.x, y: boss.y, info: null }, { x: t.x, y: t.y, dir: t.dir, info: { u: t, side: 'ally' } }, null, false, false, t.mode ?? null, e[10]);
+    // (its model on the side it faces, as the view's visFacing holds it — ai.js modelLr)
+    const view = enemyFlightOf(ctx, E3[SPIDER], { x: boss.x, y: boss.y, isEnemy: true, visFacing: lr, info: null }, { x: t.x, y: t.y, dir: t.dir, face, info: { u: t, side: 'ally' } }, null, false, false, t.mode ?? null, e[10]);
     assert.ok(view != null && Math.abs(view - sim) < 1e-9, `point ${e[10]}: the view's flight ${view} = the sim's ${sim} (${RULE})`);
   }
 });

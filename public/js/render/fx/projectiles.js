@@ -8,7 +8,7 @@
  *   are read by lobZ / flightSink the same way)
  * @typedef {{ lookupDef?: (info: FxView['info']) => unknown } | null | undefined} DefCtx the effect context's data lookup
  * @typedef {{ x: number, y: number, z?: number, hover?: number, _headTiles?: number, id?: string | number, isEnemy?: boolean,
- *   flags?: number, facing?: number, dir?: string | null, face?: import('../../../../shared/faceTurn.js').FaceState | null,
+ *   flags?: number, facing?: number, visFacing?: number, dir?: string | null, face?: import('../../../../shared/faceTurn.js').FaceState | null,
  *   info?: { skillIndex?: number, dir?: string, side?: string, form?: string | null, [key: string]: unknown } | null, _fxSkillOn?: boolean,
  *   _fxCombat?: boolean, _fxShotMode?: string | null }} FxView a unit view as these read it (render/units.js UnitView), or a bare place
  * @typedef {{ look: string, tint: number, glow: number, len: number, width: number, head: number, trail?: number,
@@ -101,20 +101,24 @@ export function shotFlightOf(ctx, src, tgt, mode = null) {
 /** A unit record's hit points (`hitAt`), or null. @param {unknown} def */
 const hitAtOf = (def) => (def && typeof def === 'object' ? /** @type {{ hitAt?: unknown }} */ (def).hitAt ?? null : null);
 
+/** Whether view `v` is an enemy's (its model faces `visFacing`, the sim's ai.js modelLr). @param {ShotView} v */
+const enemyView = (v) => !!(v.isEnemy || v.info?.side === 'enemy');
+
 /**
  * The ends of shot record `p` (data/chess.json `shot.base` / `skills[i]`: its `from`) from view `src` at unit view `tgt` as
  * shared/shotFlight.js shotEnds takes them — the target's hit point by its record's `hitAt` in attack mode `mode` — or null
- * without the record's muzzle or a target.
+ * without the record's muzzle or a target. Each end on the side its model faces now, as the sim's ai.js shotEnd: an
+ * operator's / summon's `face`, an enemy's `visFacing` (its walk, casts, swings and pushes turned it, render/units.js).
  * @param {DefCtx} ctx @param {Parameters<typeof shotEnds>[0] | undefined} p @param {ShotView} src @param {ShotView} tgt @param {string | null} [mode]
  */
 function endsOf(ctx, p, src, tgt, mode = null) {
   if (!p || !p.from || !tgt) return null;
   let tdef;
   try { tdef = tgt.info ? ctx?.lookupDef?.(tgt.info) ?? null : null; } catch { tdef = null; }
-  const enemy = tgt.isEnemy || tgt.info?.side === 'enemy';
-  // (the shooter's and the target's model side as the events turned them — `face`, kept the sim's way: shared/faceTurn.js)
-  return shotEnds(p, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir, face: src.face ?? null },
-    { x: tgt.x, y: tgt.y, dir: enemy ? null : tgt.dir ?? tgt.info?.dir, face: enemy ? null : tgt.face ?? null, hitAt: hitAtOf(tdef), mode });
+  const enemy = enemyView(tgt);
+  // (the shooter's and the target's model side as the events turned them — `face` / `visFacing`, kept the sim's way: shared/faceTurn.js)
+  return shotEnds(p, { x: src.x, y: src.y, dir: src.dir ?? src.info?.dir, face: src.face ?? null, lr: !src.face && enemyView(src) ? src.visFacing ?? null : null },
+    { x: tgt.x, y: tgt.y, dir: enemy ? null : tgt.dir ?? tgt.info?.dir, face: enemy ? null : tgt.face ?? null, lr: enemy ? tgt.visFacing ?? null : null, hitAt: hitAtOf(tdef), mode });
 }
 
 /**
@@ -150,7 +154,8 @@ export function enemyFlightOf(ctx, def, src, tgt, emode, combat, second, tmode =
   const pts = r?.fromGroup?.pts;
   const gp = Number.isInteger(point) && Array.isArray(pts) ? pts[/** @type {number} */ (point)] : null;
   const from = gp ?? (second && r?.duo ? r.duo.from : r?.from);
-  return from ? recFlightOf(ctx, { from }, { x: src.x, y: src.y, info: null }, tgt, tmode) : null;
+  // (the model on the side it faces now: its swing turned it toward its target as it started — ai.js enemyEnds)
+  return from ? recFlightOf(ctx, { from }, { x: src.x, y: src.y, isEnemy: src.isEnemy, visFacing: src.visFacing, info: null }, tgt, tmode) : null;
 }
 
 /**
@@ -355,12 +360,12 @@ export class FxProjectiles {
     if (kind === 'enemy' && src.isEnemy) { try { speed = enemyProjSpeed(this.ctx.lookupDef?.(src.info), src.info?.form) || speed; } catch { /* keep */ } }
     else if (kind === 'droneBomb' && src.isEnemy) {
       // 2026-12-16: 暴鸰's bomb flies its skill record as the sim's kitBombd does — its muzzle at the Attack clip's strike →
-      // the target's hit point (the enemy model turned toward it, as ai.js enemyEnds) at the record's speed
+      // the target's hit point (the enemy model on the side it faces, as ai.js enemyEnds) at the record's speed
       let p = null;
       try { p = enemyKitShotOf(this.ctx.lookupDef?.(src.info)); } catch { p = null; }
       if (p) {
         if (Number(p.speed) > 0) speed = Number(p.speed);
-        flight = recFlightOf(this.ctx, /** @type {Parameters<typeof recFlightOf>[1]} */ (p), { x: src.x, y: src.y, info: null }, tgt) ?? dist;
+        flight = recFlightOf(this.ctx, /** @type {Parameters<typeof recFlightOf>[1]} */ (p), { x: src.x, y: src.y, isEnemy: true, visFacing: src.visFacing, info: null }, tgt) ?? dist;
       }
     }
     else if (!src.isEnemy && kind !== 'boomerang') {

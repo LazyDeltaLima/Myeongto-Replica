@@ -1238,8 +1238,28 @@ const NO_FLIGHT = Object.freeze({ key: null, move: 'NONE', speed: 0, delay: 0 })
  */
 function shotEndsOf(u, t, shot) {
   if (!shot || !shot.from) return null;
-  // (an enemy's model faces where it walks, which the sim does not hold: its middle side, as the view takes it)
-  return shotEnds(shot, u, { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, face: t.face, hitAt: t.def?.hitAt, mode: t.mode ?? null });
+  return shotEnds(shot, shotEnd(u), shotEnd(t));
+}
+
+/**
+ * Unit `u` as shared/shotFlight.js shotEnds takes either end of a shot: its place, deploy direction and facing (an
+ * operator's, a summon's), its hit points in the attack mode it is in, and an enemy's model side now (modelLr) — the view's
+ * render/fx/projectiles.js endsOf the same way (`visFacing`). docs/rules/sim.md 「투사체의 출발·도착 점」 적 몸의 방향과 좌우.
+ * @param {Unit} u
+ */
+export function shotEnd(u) {
+  const enemy = u.side === 'enemy';
+  return { x: u.x, y: u.y, dir: enemy ? null : u.dir, face: u.face, hitAt: u.def?.hitAt, mode: u.mode ?? null, lr: enemy && !u.face ? modelLr(u) : null };
+}
+
+/**
+ * The side (±1) enemy `e`'s model faces now: `faceLr` for an enemy its walk does not turn (圆仔), else the side its walk,
+ * casts, swings and pushes left it (`bodyLr`, shared/faceTurn.js — the view's visFacing by the same rules).
+ * @param {Unit} e
+ */
+export function modelLr(e) {
+  const lr = e.faceLr ?? e.bodyLr;
+  return lr < 0 ? -1 : 1;
 }
 
 /**
@@ -2556,13 +2576,15 @@ export function enemyAttackFrom(e, second = false) {
 /**
  * The ends of a shot enemy `e` fires at `t` from its model point `from` (a ModelPoint of the data: an attack record's `from`,
  * enemyShotEnds; a skill shot's, content/enemies/helpers.js shoot — tools/build-data.mjs enemyShotFroms / enemySkillShotFroms)
- * turned toward `t` (an enemy model has one skeleton: its Front points), and `t`'s hit point in its attack mode — or null
- * without the point (unit to unit). docs/rules/sim.md 「투사체의 출발·도착 점」.
- * @param {unknown} from @param {{ x: number, y: number }} e @param {Unit} t
+ * on the side its model faces now (modelLr: its swing or cast turned it toward its target as it started — an enemy model has
+ * one skeleton, its Front points), and `t`'s hit point in its attack mode on the side `t` faces (shotEnd) — or null without
+ * the point (unit to unit). An ally that shoots this way (an ally on an enemy record) turns toward `t` at the shot.
+ * docs/rules/sim.md 「투사체의 출발·도착 점」.
+ * @param {unknown} from @param {Unit} e @param {Unit} t
  */
 export function enemyEnds(from, e, t) {
   if (!from) return null;
-  return shotEnds({ from }, { x: e.x, y: e.y }, { x: t.x, y: t.y, dir: t.side === 'enemy' ? null : t.dir, hitAt: t.def?.hitAt, mode: t.mode ?? null });
+  return shotEnds({ from }, e.side === 'enemy' ? shotEnd(e) : { x: e.x, y: e.y }, shotEnd(t));
 }
 
 /**

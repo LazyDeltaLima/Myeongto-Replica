@@ -130,6 +130,28 @@ describe('operator shots (data/chess.json `shot`)', () => {
     assert.equal(shotFlightOf({ lookupDef: () => ({}) }, op, foe), null, 'no muzzle in the data: unit to unit');
   });
 
+  test('an enemy target is hit on the side its model faces now (ai.js shotEnd modelLr; the view\'s visFacing — docs/rules/sim.md 「적 몸의 방향과 좌우」)', () => {
+    // a sandbag with a hit point off its middle (as 狼之主 `enemy_1535_wlfmster`, data/enemies.json `hitAt` F [0.18, 0.6]),
+    // its model turned to side `lr` (its walk, casts, swings and pushes turn `bodyLr`; until 2026-12-16 always the right side)
+    const HIT = { F: [0.3, 0.5] };
+    const side = (lr) => (e) => { if (e.def.hitAt !== HIT) e.def = { ...e.def, hitAt: HIT }; e.bodyLr = lr; };
+    const [du, dv] = chess[INSIDE].shot.base.from.F, [ox, oy] = chess[INSIDE].shot.base.from.o ?? [0, 0];
+    const want = (lr) => Math.hypot(3 + 0.3 * lr - du - ox, (0.5 - dv) * COS30 - oy) / 10;
+    assert.ok(want(-1) + TICK < want(1), 'the two sides land on different steps');
+    for (const lr of [-1, 1]) for (const d of delays(INSIDE, 3, 3, side(lr))) assert.ok(lands(d, want(lr)), `facing ${lr}: ${d} / ${want(lr)}`);
+    // the view: the enemy view's visFacing (render/fx/projectiles.js endsOf)
+    const WOLF = 'enemy_1535_wlfmster';
+    const enemies = JSON.parse(readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
+    const hit = enemies[WOLF].hitAt, [hx, hy] = hit.o ?? [0, 0];
+    assert.ok(Math.abs(hit.F[0]) > 0.1, `${WOLF}: its hit point is off its middle`);
+    const ctx = { lookupDef: (info) => (info.side === 'enemy' ? enemies[WOLF] : chess[info.defId]) };
+    const op = { x: 3, y: 10, dir: 'RIGHT', info: { side: 'ally', defId: INSIDE } };
+    for (const lr of [-1, 1]) {
+      const foe = { x: 6, y: 10, isEnemy: true, visFacing: lr, info: { side: 'enemy', defId: WOLF } };
+      assert.ok(Math.abs(shotFlightOf(ctx, op, foe) - Math.hypot(3 + lr * hit.F[0] + hx - du - ox, (hit.F[1] - dv) * COS30 + hy - oy)) < 1e-9, `the view, facing ${lr}`);
+    }
+  });
+
   test('the firing ability\'s facing flag picks the model side the shot leaves (shotEnds `face`; docs/rules/sim.md 「모델의 앞·뒤와 좌우」)', () => {
     // the data carries the flag of the ability that fires each shot (tools/build-data.mjs opShot): 初雪's attack turns her
     // nowhere (0), 新约能天使 S2 to her deploy direction (2), 棘刺 S3 to his front (3); a target-facing one has none

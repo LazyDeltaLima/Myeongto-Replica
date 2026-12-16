@@ -9,7 +9,7 @@ import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
 import { attachTurns } from '../../projectiles.js';
-import { enemyMode, multiHitTimes, enemyEnds, mountGroupFrom } from '../../ai.js';
+import { enemyMode, multiHitTimes, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
 import { boardOffset } from '../../../../shared/shotFlight.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
@@ -523,7 +523,7 @@ export function shoot(b, from, t, shot, onHit, opts = {}) {
   // (a skill shot of a mount group — 假想敌：茧's Net: the group's next point for this target, ai.js mountGroupFrom)
   const group = /** @type {{ loop?: string, pts?: unknown[] } | undefined} */ (shot?.fromGroup);
   const gp = from === src && src && opts.from == null ? mountGroupFrom(b, /** @type {Unit} */ (src), group) : null;
-  const ends = from === src && src ? enemyEnds(opts.from ?? gp ?? shot?.from, src, t) : null;
+  const ends = from === src && src ? enemyEnds(opts.from ?? gp ?? shot?.from, /** @type {Unit} */ (src), t) : null;
   // (the fx's `pt`: that point's index in the group — the view's trail leaves it, render/fxgame.js eshotFx)
   const pt = gp && Array.isArray(group?.pts) ? group.pts.indexOf(gp) : -1;
   const d = ends ? hypot(t.x + ends.to[0] - from.x - ends.from[0], t.y + ends.to[1] - from.y - ends.from[1]) : hypot(t.x - from.x, t.y - from.y);
@@ -635,15 +635,8 @@ export function fixedShotFrom(e, proj, i = 0) {
   return off ? { x: e.x + off[0], y: e.y + off[1] } : undefined;
 }
 
-/**
- * The side (±1) enemy `e`'s model faces now: `faceLr` for an enemy its walk does not turn (圆仔), else the side its walk,
- * casts, swings and pushes left it (`bodyLr`, shared/faceTurn.js — the view's visFacing by the same rules).
- * @param {Unit} e
- */
-export function modelLr(e) {
-  const lr = e.faceLr ?? e.bodyLr;
-  return lr < 0 ? -1 : 1;
-}
+/** The side (±1) an enemy's model faces now (ai.js modelLr, which shot ends read too). */
+export { modelLr };
 
 /**
  * The length of a skill's cast (docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 시전 길이), by the class of its ability

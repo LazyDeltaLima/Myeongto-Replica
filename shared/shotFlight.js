@@ -78,22 +78,26 @@ export function hitMountOf(hitAt, mode) {
  * `DealWithFaceDirection`, by the ability's flag: 1 / 4 to its target, 2 `_faceToDefault` its deploy direction, 3
  * `_faceToFront` its front, 0 none — server/sim/ai.js swingFace / castFace) and back to its deploy direction with no target
  * left, the sim (ai.js turnByEvent) and the view (render/face-turn.js faceEvent) alike (shared/faceTurn.js allyTurn), so
- * a shot leaves the model as it stands at the strike, every target of the attack alike. A shooter without one (an enemy:
- * its model faces where it walks, which the sim does not hold; a bare place) turns by the shot record's `face` from its
- * deploy side — absent / 1 / 4 toward the target, 2 / 0 none, 3 the Front model; a target without one stands on its deploy
- * side (an enemy on its middle side: only four enemies' hit points are off their middle).
+ * a shot leaves the model as it stands at the strike, every target of the attack alike. An enemy's model (`lr`: the side ±1
+ * it faces now — the sim's ai.js modelLr, the view's `visFacing`; its walk, casts, swings and pushes turned it by
+ * shared/faceTurn.js enemyLr, `UnitAnimator.CalculateDirection`) shows that side, shooter and target alike: it has one
+ * skeleton, its Front points. A shooter with neither (a bare place) turns by the shot record's `face` from its deploy side —
+ * absent / 1 / 4 toward the target, 2 / 0 none, 3 the Front model; a target with neither stands on its deploy side.
  * @param {{from?: unknown, face?: number}|null|undefined} shot its `from`: a ModelPoint
- * @param {{x: number, y: number, dir?: string|null, face?: import('./faceTurn.js').FaceState|null}} s
- * @param {{x: number, y: number, dir?: string|null, face?: import('./faceTurn.js').FaceState|null, hitAt?: unknown, mode?: string|null}} t
+ * @param {{x: number, y: number, dir?: string|null, face?: import('./faceTurn.js').FaceState|null, lr?: number|null}} s
+ * @param {{x: number, y: number, dir?: string|null, face?: import('./faceTurn.js').FaceState|null, lr?: number|null, hitAt?: unknown, mode?: string|null}} t
  * @returns {{ from: number[], to: number[] }}
  */
 export function shotEnds(shot, s, t) {
   const f = shot?.face;
-  const face = s.face ? sideOf(faceNow(s.face, s.dir)) : f === 2 || f === 0 ? shotFacing(s.dir) : f === 3 ? { lr: shotFacing(s.dir).lr, back: false } : shotFacing(s.dir, t.x - s.x, t.y - s.y);
+  const face = s.face ? sideOf(faceNow(s.face, s.dir)) : s.lr ? modelSide(s.lr) : f === 2 || f === 0 ? shotFacing(s.dir) : f === 3 ? { lr: shotFacing(s.dir).lr, back: false } : shotFacing(s.dir, t.x - s.x, t.y - s.y);
   const from = boardOffset(/** @type {ModelPoint | null | undefined} */ (shot?.from), face) || [0, 0];
-  const to = boardOffset(hitMountOf(t.hitAt, t.mode), t.face ? sideOf(faceNow(t.face, t.dir)) : shotFacing(t.dir)) || [0, 0];
+  const to = boardOffset(hitMountOf(t.hitAt, t.mode), t.face ? sideOf(faceNow(t.face, t.dir)) : t.lr ? modelSide(t.lr) : shotFacing(t.dir)) || [0, 0];
   return { from, to };
 }
+
+/** The side an enemy's model shows facing `lr` (±1): it has no Back model. @param {number} lr */
+const modelSide = (lr) => ({ lr: lr < 0 ? -1 : 1, back: false });
 
 /**
  * The follow target of a 捕网 / anchor's effects (official client: NetCatcherProjectile.GetEffectFollowTarget, read by its

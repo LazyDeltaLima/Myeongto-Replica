@@ -2556,7 +2556,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **비행**(2026-11-18): 오퍼레이터 일반 공격·치료의 날아가는 shot(`ai.js performAttack`, `opShot`의 `from`이 있을 때)은 `shared/shotFlight.js shotEnds`로 두 끝을 잡는다 —
   총구는 쏘는 쪽 뿌리에서, 명중점은 대상 뿌리에서 판 위로 [du × 좌우, dv × cos 30°](모델 `Graphic`이 x축 −30°라 모델 위로 dv인 점은 판에서 dv·cos 30° 뒤(+행);
   `render/fxpoints.js modelOffset`과 같은 회전)에 그 점이 든 스켈레톤 틀의 판 위 자리 `o`를 더한 곳(2026-12-16; 전: 틀 자리를 빼고 재어 틀이 유닛 뿌리에 있는
-  셈 — 아래 「자료」). 명중점은 대상 기록의 `hitAt`, 적은 그 적의 지금 공격 모드(`e.mode`)의 `hitAt.modes`(무덤지기 석상 Fly). 투사체
+  셈 — 아래 「자료」). 명중점은 대상 기록의 `hitAt`, 적은 그 적의 지금 공격 모드(`e.mode`)의 `hitAt.modes`(무덤지기 석상 Fly)이고, 적 대상의 명중점은 그 모델이 지금 보는 쪽에 선다(아래 「적 몸의 방향과 좌우」). 투사체
   (`server/sim/projectiles.js` `ends`)는 총구에서 나와 대상의 명중점(대상이 움직이면 따라감)까지 날고, 닿으면 예전처럼 대상 자리에서 맞힌다(확산 중심 그대로).
   렌더의 비행 시간(`fxgame.js trailShot`·`reachFx`, 절차 투사체 `fx/projectiles.js attack`)도 같은 함수(`fx/projectiles.js shotFlightOf`)라 명중 이펙트가 꼬리가 닿을 때 난다.
   자료에 총구가 없으면(추출 없는 빌드) 유닛에서 유닛으로. 적이 쏘는 탄은 아래 「적이 쏘는 탄」.
@@ -2564,7 +2564,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   휘두르는 능력 기록(`enemies.json` `attackAnim` — 첫 모드, 그 `combat`, 나중 모드마다와 그 `combat`)의 `from` { F }: 그 모드 탄의 `_mountPointType` 점
   (`local-enemy-bindings.json` `points.muzzle`·`sp<N>`, 115개 중 108개가 본을 따름)이 그 기록의 클립 타격 시각에 있는 자리 — `mount-poses.mjs enemyShotPoses`가
   적 전투 Spine(클라 모델이 빌드에 있으면 그것, `spineLocal`)으로 세워 `op-mount-poses.json`의 적 프리팹 키 `"<clip>@<초>"`에 쓰고 `build-data.mjs enemyShotFroms`가
-  싣는다(두 시즌 기록 150개). 적 모델은 뼈대 하나라 F만, 쏠 때 대상 쪽으로 돈다(`shotFacing(없음, dx, dy)`). DuoRangedAttack의 홀수 번째 시전(둘째 대상, `last`의
+  싣는다(두 시즌 기록 150개). 적 모델은 뼈대 하나라 F만, 좌우는 모델이 쏠 때 보는 쪽이다(`ai.js modelLr` — 휘두름 시작에 대상 쪽으로 돈 쪽; 아래 「적 몸의 방향과 좌우」, 2026-12-16 전: 쏠 때 오퍼레이터 규칙으로 대상 쪽). DuoRangedAttack의 홀수 번째 시전(둘째 대상, `last`의
   둘째 탄)은 `_duoMountPointType` 점에서 나간다(`DuoRangedAttack.CreateProjectile`, 공식 클라에서 확인) — `attack_timing.py duo_fields`가 `duo.mount`로 싣고
   (둘째 투사체 키가 첫째와 다르면 멈춤 — 지금은 '즈자이' `enemy_1517_xi` 둘째 형태·'완구 외발자전거' `enemy_10018_sgrobh` 모두 같은 키, SPECIAL_0) `duo.from`이 그 자리.
   렌더 비행 시간(`fxgame.js etrailShot` → `fx/projectiles.js enemyFlightOf`)도 같은 기록(모드는 묶음의 지금 모드, `combat`은 그 휘두르기의 `combatHit`, 한 프레임의 홀수
@@ -2627,6 +2627,17 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   fx 'enemySkill'(`enemyCastTurn`), 걸음(`walk.js walkFace` — 속도² 1e-4 넘으면 몸 방향, x 속도 0.08칸/초 넘으면 좌우 [추정·엔진: 클라는 다음 체크포인트가
   0.25칸 넘게 남은 동안 커서의 다음 방향을 봄(`Enemy._MoveByCursor`) — 렌더가 스냅숏 속도만 알아 시뮬도 걸음 속도로 맞춤]), 밀기(`Enemy.KnockBack` → 미는 쪽을
   봄 — 렌더의 'haul' `lr`·`slideTo`). 첫 좌우는 렌더처럼 왼쪽. 걸음으로 돌지 않는 적(`faceLr`, '원자')은 `faceLr`이 좌우다.
+  투사체의 두 끝도 이 좌우를 탄다(2026-12-16; 전: `shared/shotFlight.js shotEnds`가 적에게 오퍼레이터 규칙 — 쏘는 적은 쏠 때 허용 0.2칸으로 대상 쪽,
+  기록 `face` 0·2·3이면 오른쪽, 적 대상의 명중점은 늘 오른쪽): `shotEnds`가 적 모델의 좌우 `lr`을 받아 출발점(총구·기록의 점)과 명중점을 그쪽에 세운다 — 시뮬은
+  `ai.js shotEnd`(유닛 하나를 투사체 끝으로: 적이면 `modelLr`; 엔진 탄 `enemyEnds`·오퍼레이터 탄 `shotEndsOf`·키트 `tier1.js shotPath`·로고스 S1 후속 탄의
+  쓰러진 적), 렌더는 `fx/projectiles.js endsOf`(적 뷰의 `visFacing`; `enemyFlightOf`·'droneBomb'). 휘두름이 대상 쪽으로 돌린 뒤라 대부분 같고, 바로 위·아래
+  대상(허용 0.05칸 안이면 그대로), 돌지 않는 공격·재능 탄(죽을 때 '가상적: 경파'·'가상적: 침식'의 탄은 쓰러질 때 보던 쪽), 명중점이 가운데에서 벗어난 다섯
+  ('무덤지기 석상' Fly·자로, '늑대 군주' `enemy_1535_wlfmster`·'부유의 표류체' `enemy_2025_syufo`·'갑주를 베는 검'·'갑주를 부수는 해머' `enemy_9014_acstma`·`9015_acstmb`)에서 달라진다.
+  오퍼레이터 대상은 적의 탄에서도 지금 좌우(`face`)의 명중점이다(전: 시뮬은 배치 방향, 렌더는 지금 좌우). '갑주를 베는 검'·'갑주를 부수는 해머'의 복사본은 [copy_health]
+  끝의 SetBodyDirection RIGHT(`_onlyChangeFace`·`_force`)로 오른쪽을 보고 나온다 — 시뮬 `bosses.js kitBlade`가 `bodyLr` 1(렌더 `units.js` BLADE_BACK `face` 1과 같은 사실).
+  '가상적: 관'·'가상적: 현'(`bosses.js pipeCore`)의 일반 공격은 키트가 쏘며 돌기 사건을 보내지 않아 시뮬·렌더 모두 서 있던 쪽에서 쏜다(별도 줄).
+  재발 방지: `test/sim/op-shot.test.js` 「an enemy target is hit on the side its model faces now」, `test/sim/enemy-shot-ends.test.js` 「a kit that fires its normal attack's
+  projectile itself…」·「a talent's shot leaves the muzzle…」(옛 `shotEnds`로 되돌려 실패를 봄).
   키트가 적의 일반 공격 탄을 스스로 쏘는 셋(2026-12-16; 전: 유닛 자리에서 유닛으로) — '가상적: 관'(`enemy_9021_acduml`)·'가상적: 현'(`enemy_9022_acdumm`)의
   `bosses.js pipeCore`, 패스파인더 셋(`enemy_1213_mtrsnp`·`1216_cansld`·`1219_mtrbty`)의 HeadShot(`critic.js pathfinder`), '투석기'(`enemy_1388_wingnt`, `_2`)의
   첫 투척(`critic.js kitSnowballer`) — 은 탄 기록(`proj`·`projModes`)에 점이 없어 `shoot`에 그때 휘두르는 공격 기록의 `from`(`ai.js enemyAttackFrom`
@@ -2714,7 +2725,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   공격 모드마다의 공격 클립 타격 시각에 세운다(그의 여섯 점은 한 모드의 클립 안에서 움직이지 않고 S3 모드에서만 높다 — `skillFrom[2]`). 키트는 대상을 뽑은 뒤
   점을 뽑아 그 점(지금 모드의 자세, 공격이 친 적 쪽을 본 면)에서 대상의 명중점까지 날리고, 사건 'kitHit' 'logos:t1shot'의 `mount`·`flight`로 렌더도 같은 점·시간.
   S1의 후속 탄(`projectile_chr_logos_s1_2`, `logos_s_1[kill]`: `_hookStartPoint` → 처형된 적, HIT)은 그 적의 명중점에서 대상의 명중점으로 기록의 속도로
-  [추정·엔진: 쓰러진 적의 모델 면은 대상 쪽으로 돈 것으로 잡음 — 적 명중점은 거의 다 가운데라 차이 없음]; 사건 'kitHit' 'logos:s1shot'의 `flight`로
+  (그 적의 모델이 쓰러질 때 보던 쪽 — 위 「적 몸의 방향과 좌우」; 2026-12-16 전: 대상 쪽으로 돈 것으로 짐작해 잡음); 사건 'kitHit' 'logos:s1shot'의 `flight`로
   렌더도 같은 시간(2026-12-15; 전: 렌더 손 속도 3·두 유닛 뿌리 거리).
   버프가 쏘는 탄 셋도 같은 기록(`shot.emits`, 키트는 `shared/tier1.js emitRec`·`emitFrom`, 2026-12-15; 전: 손 값으로 유닛 뿌리에서 뿌리로) — 추출은 능력이 든 버프
   (`_buffs`·`_passiveBuffs`)와 대상에게 주는 버프(`_activeBuffs`·`_additiveActiveBuffs`)를 모두 읽는다(`op_projectiles.py BUFF_LISTS`; 전체 실행에서 이 셋만 새로 나옴).

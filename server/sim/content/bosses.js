@@ -817,6 +817,9 @@ function kitBlade(ab, e, b, tpl) {
       // attack ability turns '斩胄之剑' to its direction, not its target (enemies.json attackAnim.modes.Back_End `face` 2)
       enemyMode(b2, n, 'Back_End', false);
       setForm(b2, n, 'backEnd', 'kitHit', { k: n.defId === 'enemy_9015_acstmb' ? 'acstmb:back' : 'acstma:back' });
+      // [copy_health] ends with SetBodyDirection RIGHT `_onlyChangeFace` `_force`: its model faces right as it enters (the
+      // view's render/units.js BLADE_BACK `face` 1) — the side its hit point stands on (ai.js shotEnd)
+      n.bodyLr = 1;
     }
     b2.kill(e2, null);
   };

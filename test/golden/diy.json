@@ -1374,7 +1374,7 @@
       "hooks": [1,156,6812,1000,1000,1162,1201,0,60,142,39,39,0,17807,285,58,117,81,1,62,0,9,135],
       "events": {"atk":1030,"deploy":36,"die":61,"dmg":1201,"engage":12,"face":34,"fx":200,"leak":81,"skill":78,"spawn":133,"status":117,"swing":1045,"voidHit":137},
       "fx": {"burst":9,"dodge":135,"kitHit":32,"shield":3,"shieldBreak":2,"teleport":7,"undying":2,"vvanaCharge":8,"vvanaS3Later":2},
-      "snaps": "95ecff04 121c66f2 7671202f 0c8dca30 90a46921 84d58539 1a8fdec8 0198c01e 0dc63dc9 bb7ffbcd a5c85882 2017d1a6 04f61234 d9a18116 cefb2c39 1faeb6e6 3090a3c9 67e4c035 946b9082 9fc93857 79c70e4f a33840c3 b3635a3c"
+      "snaps": "95ecff04 121c66f2 7671202f 0c8dca30 90a46921 84d58539 1a8fdec8 0198c01e 0dc63dc9 bb7ffbcd 0dce8e02 9c3f3726 9a34a7b4 75ad4696 a04a21b9 ed76dc66 b2c7f949 9f4145b5 22634602 1e921dd7 d45723cf 6d458643 8163cfbc"
     },
     "diy-033": {
       "about": "5_diy1_b=demetr/S1/002_demetr 5_diy2_b=demetr/S2/002_demetr 5_diy1_b=demetr/S3/002_demetr 6_diy1_a=demetr/S1 6_diy2_a=demetr/S2 6_diy1_a=demetr/S3 6_diy2_b=demetr/S1 6_diy1_b=demetr/S2 6_diy2_b=demetr/S3 6_diy1_b=demetr/S1/002_demetr 6_diy2_b=demetr/S2/002_demetr 6_diy1_b=demetr/S3/002_demetr",
@@ -2788,13 +2788,13 @@
       "bossHpLeft": null,
       "rngDraws": 1371,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":3,"total":117,"perfect":false,"leaks":114,"leaksUncounted":0,"coins":0,"dmg":665130,"bossDmg":0,"heal":0,"deaths":15,"layerGains":{}}},
+      "players": {"p1":{"killed":3,"total":117,"perfect":false,"leaks":114,"leaksUncounted":0,"coins":0,"dmg":664810,"bossDmg":0,"heal":0,"deaths":15,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_6_diy1_b",0,"uniequip_003_heyak",1956.9,1,7,0,104151,0,0,106,30],
         ["p1",2,"op","chess_char_6_diy2_b",1,"uniequip_003_heyak",1956.9,1,1594,0,98430,1957,0,374,4],
         ["p1",3,"op","chess_char_6_diy1_b",2,"uniequip_003_heyak",1956.9,1,15,0,54072,0,0,65,2],
         ["p1",4,"op","chess_char_6_diy2_b",0,"uniequip_004_heyak",231.03,1,5,0,87024,1715,0,126,27],
-        ["p1",5,"op","chess_char_6_diy1_b",1,"uniequip_004_heyak",1945.9,1,1604,1,68063,1946,0,328,3],
+        ["p1",5,"op","chess_char_6_diy1_b",1,"uniequip_004_heyak",1945.9,1,1604,1,67743,1946,0,328,3],
         ["p1",6,"op","chess_char_6_diy2_b",2,"uniequip_004_heyak",1945.9,1,1441,0,127299,1946,0,66,2],
         ["p1",7,"op","chess_char_5_diy1_a",0,null,1588.4,1,1398,0,4118,1588,0,115,7],
         ["p1",8,"op","chess_char_5_diy2_a",1,null,1588.4,1,1573,0,2386,3177,0,32,3],
@@ -2809,11 +2809,11 @@
         ["p1","~3","token","token_10066_closur_ourbase",null,null,0,0,1548,0,0,3054,0,0,0],
         ["p1","~4","token","token_10066_closur_ourbase",null,null,1353.01,1,1581,0,0,1701,0,0,0]
       ],
-      "enemies": {"enemy_1166_dusbr_2":[39,2,37,9474,156811],"enemy_1169_duphlx_2":[57,1,56,15512,219308],"enemy_1172_dugago":[21,0,21,20762,289011]},
-      "hooks": [1,152,6684,1463,1463,1610,1610,0,22,138,87,89,0,33735,744,48,117,114,1,24,0,0,0],
-      "events": {"atk":1539,"deploy":33,"die":24,"dmg":1610,"engage":12,"face":9,"fx":554,"leak":114,"skill":184,"spawn":135,"status":1206,"swing":952},
-      "fx": {"disappear":4,"dp":21,"kitHit":518,"revive":2,"stone":2,"summon":7},
-      "snaps": "d07c7cd5 9b8aa003 d4d0ffa3 5fc8fa2a 76e4b59a b9bd05fc 53f59f2e 814c15a1 5a0f725a bd015191 7dec7d2a 03c2e7ec 0d7da26b 04cbbf8c 8d734878 1f515de7 bc6b3722 5976759c 966d41f1 a7daf724 268035fa 7910b332 389eb1e7"
+      "enemies": {"enemy_1166_dusbr_2":[39,2,37,9474,156893],"enemy_1169_duphlx_2":[57,1,56,15512,219308],"enemy_1172_dugago":[21,0,21,20762,288609]},
+      "hooks": [1,152,6684,1463,1463,1610,1610,0,22,138,87,89,0,33735,743,48,117,114,1,24,0,0,0],
+      "events": {"atk":1539,"deploy":33,"die":24,"dmg":1610,"engage":12,"face":9,"fx":555,"leak":114,"skill":184,"spawn":135,"status":1206,"swing":952},
+      "fx": {"disappear":4,"dp":21,"kitHit":519,"revive":2,"stone":2,"summon":7},
+      "snaps": "d07c7cd5 9b8aa003 d4d0ffa3 5fc8fa2a 76e4b59a b9bd05fc 53f59f2e e6c73398 90c963db c5fcd4ae 543cc5a5 50c85a0f 6ae71714 3a31faf7 e915cacb f4068508 5e580651 f51a9a83 c3c0f1aa 2d2e1357 bbf922f1 91cc35fd 88e486cc"
     },
     "diy-065": {
       "about": "5_diy1_b=closur/S1/002_closur 5_diy2_b=closur/S2/002_closur 5_diy1_b=closur/S3/002_closur 6_diy1_a=closur/S1 6_diy2_a=closur/S2 6_diy1_a=closur/S3 6_diy2_b=closur/S1 6_diy1_b=closur/S2 6_diy2_b=closur/S3 6_diy1_b=closur/S1/002_closur 6_diy2_b=closur/S2/002_closur 6_diy1_b=closur/S3/002_closur",
@@ -3044,9 +3044,9 @@
       "bossHpLeft": null,
       "rngDraws": 0,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":4,"total":123,"perfect":false,"leaks":119,"leaksUncounted":0,"coins":0,"dmg":221695,"bossDmg":0,"heal":206809,"deaths":19,"layerGains":{}}},
+      "players": {"p1":{"killed":4,"total":123,"perfect":false,"leaks":119,"leaksUncounted":0,"coins":0,"dmg":221695,"bossDmg":0,"heal":206807,"deaths":19,"layerGains":{}}},
       "units": [
-        ["p1",1,"op","chess_char_6_diy1_a",0,null,0,0,718,0,9966,5147,8000,61,3],
+        ["p1",1,"op","chess_char_6_diy1_a",0,null,0,0,718,0,9966,5144,7997,61,3],
         ["p1",2,"op","chess_char_6_diy2_a",1,null,0,0,799,0,8173,3584,5667,50,2],
         ["p1",3,"op","chess_char_6_diy1_a",2,null,1907.4,1,681,0,7492,18174,7617,44,1],
         ["p1",4,"op","chess_char_6_diy2_b",0,"none",981.42,1,962,0,7357,19880,7419,34,1],
@@ -3062,11 +3062,11 @@
         ["-","~2","device","trap_1105_accrate",null,null,100,1,2,0,0,0,0,0,null],
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
-      "enemies": {"enemy_1019_jshoot_2":[57,4,52,136066,167045],"enemy_1299_ymkilr_2":[27,0,27,79135,69532],"enemy_1422_lrsldr_2":[39,0,39,19328,93269]},
-      "hooks": [1,153,6900,1481,1481,3040,3040,2158,23,141,26,22,0,26023,0,19,123,118,1,30,0,0,0],
+      "enemies": {"enemy_1019_jshoot_2":[57,4,52,136064,167045],"enemy_1299_ymkilr_2":[27,0,27,79135,69532],"enemy_1422_lrsldr_2":[39,0,39,19328,93269]},
+      "hooks": [1,153,6900,1481,1481,3040,3040,2157,23,141,26,22,0,26023,0,19,123,118,1,30,0,0,0],
       "events": {"atk":1673,"deploy":27,"die":23,"dmg":2795,"engage":12,"face":18,"fx":37,"heal":408,"leak":118,"skill":48,"spawn":138,"status":63,"swing":1528,"voidHit":245},
       "fx": {"shield":35,"undying":2},
-      "snaps": "32c87ce0 1f3558d2 a802e29f a2d746ee a55c5ad6 428ded89 3d7c4140 e2834bad 89c862f8 a6e7359f d30d4efd 069e4910 84b93516 33c74d55 02150127 c96ac212 338bc478 58085b88 dd7dbd13 321ef2e9 39372dad 1a4fabb0 291d7d0c"
+      "snaps": "32c87ce0 1f3558d2 a802e29f a2d746ee a55c5ad6 428ded89 3d7c4140 e2834bad 89c862f8 a6e7359f d30d4efd 069e4910 84b93516 33c74d55 02150127 c96ac212 338bc478 58085b88 ca0221a4 ee4800b8 5321a5a2 6a2fb446 141306a8"
     },
     "diy-071": {
       "about": "5_diy1_a=hodrer/S1 5_diy2_a=hodrer/S2 5_diy1_a=hodrer/S3 5_diy2_b=hodrer/S1 5_diy1_b=hodrer/S2 5_diy2_b=hodrer/S3 5_diy1_b=hodrer/S1/002_hodrer 5_diy2_b=hodrer/S2/002_hodrer 5_diy1_b=hodrer/S3/002_hodrer 5_diy2_b=hodrer/S1/003_hodrer 5_diy1_b=hodrer/S2/003_hodrer 5_diy2_b=hodrer/S3/003_hodrer",

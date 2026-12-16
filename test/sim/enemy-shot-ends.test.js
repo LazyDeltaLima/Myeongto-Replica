@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
-import { enemyMode } from '../../server/sim/ai.js';
+import { enemyMode, modelLr } from '../../server/sim/ai.js';
 import { MODEL_PLANE_COS } from '../../shared/shotFlight.js';
 import { enemyFlightOf } from '../../public/js/render/fx/projectiles.js';
 
@@ -92,6 +92,8 @@ function skillShots(id, cols, done) {
 
 /** A skill's `proj.from` on the board for a shot turned right (toward a wall at a higher column). */
 const rightOf = (p) => [p.F[0] + (p.o?.[0] ?? 0), p.F[1] * MODEL_PLANE_COS + (p.o?.[1] ?? 0)];
+/** A model point `p` on the board on side `lr` (±1) of the model (its frame's place `o` does not mirror). */
+const sideOf = (p, lr) => [lr * p.F[0] + (p.o?.[0] ?? 0), p.F[1] * MODEL_PLANE_COS + (p.o?.[1] ?? 0)];
 const near = (a, b) => Math.abs(a[0] - b[0]) < 1e-9 && Math.abs(a[1] - b[1]) < 1e-9;
 const skillFrom = (id, name) => ENEMIES[id].skills.find((s) => s.prefabKey === name)?.proj?.from;
 
@@ -122,10 +124,12 @@ test('a kit that fires its normal attack\'s projectile itself leaves the muzzle 
   // the kits shoot `proj` / `projModes[mode]` (which carry no point) with the point of the attack record they swing —
   // content/enemies/helpers.js shoot `opts.from` ← ai.js enemyAttackFrom (until 2026-12-16 unit to unit)
   const act3 = read('../../data/seasons/act3autochess/enemies.json');
-  for (const [id, season, mode, rec] of [
-    ['enemy_9021_acduml', null, null, (d) => d.attackAnim.from],                        // 假想敌：管 (bosses.js pipeCore)
-    ['enemy_1213_mtrsnp', 'act3autochess', 'HeadShot', (d) => d.attackAnim.modes.HeadShot.from],   // 寻路者狙击手 (critic.js pathfinder)
-    ['enemy_1388_wingnt', 'act3autochess', null, (d) => d.attackAnim.from],             // “投石机” (critic.js kitSnowballer)
+  // (the model side it shoots from is the one it faces at the shot, ai.js modelLr: the engine attack's swing turned 寻路者 and
+  // “投石机” toward the wall; 管's own attack sends no turn yet — it stays on its first side)
+  for (const [id, season, mode, rec, turned] of [
+    ['enemy_9021_acduml', null, null, (d) => d.attackAnim.from, false],                        // 假想敌：管 (bosses.js pipeCore)
+    ['enemy_1213_mtrsnp', 'act3autochess', 'HeadShot', (d) => d.attackAnim.modes.HeadShot.from, true],   // 寻路者狙击手 (critic.js pathfinder)
+    ['enemy_1388_wingnt', 'act3autochess', null, (d) => d.attackAnim.from, true],             // “投石机” (critic.js kitSnowballer)
   ]) {
     const from = rec(season ? act3[id] : ENEMIES[id]);
     assert.ok(from?.F, `${id}: its attack record's from (tools/build-data.mjs enemyShotFroms; ${RULE})`);
@@ -139,12 +143,14 @@ test('a kit that fires its normal attack\'s projectile itself leaves the muzzle 
     for (const a of e.mem.ab?.list ?? []) if ('left' in a) a.cond = () => false;   // (its normal attack only)
     const out = [];
     const add = h.b.addProjectile.bind(h.b);
-    h.b.addProjectile = (p) => { if (p.source === e) { out.push({ p, mode: e.mode }); } return add(p); };
+    h.b.addProjectile = (p) => { if (p.source === e) { out.push({ p, mode: e.mode, lr: modelLr(e) }); } return add(p); };
     h.runUntil(() => out.length > 0, 30);
     assert.ok(out.length > 0, `${id}: it shot`);
     assert.equal(out[0].mode ?? null, mode, `${id}: shot in mode ${mode}`);
-    assert.ok(out[0].p.ends && near(out[0].p.ends.from, rightOf(from)),
-      `${id}: its shot leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].p.ends)} (helpers.js shoot opts.from ← ai.js enemyAttackFrom; ${RULE})`);
+    if (turned) assert.equal(out[0].lr, 1, `${id}: its swing turned it toward the wall (ai.js turnByEvent)`);
+    const want = sideOf(from, out[0].lr);
+    assert.ok(out[0].p.ends && near(out[0].p.ends.from, want),
+      `${id}: its shot leaves ${JSON.stringify(want)}, got ${JSON.stringify(out[0].p.ends)} (helpers.js shoot opts.from ← ai.js enemyAttackFrom; ${RULE})`);
   }
 });
 
@@ -170,11 +176,14 @@ test('a talent\'s shot leaves the muzzle its buff template names (假想敌：�
     const out = [];
     const add = h.b.addProjectile.bind(h.b);
     h.b.addProjectile = (p) => { if (p.source === e) out.push(p); return add(p); };
+    // a buff's EmitProjectile turns it nowhere: it throws from the side its model faces (ai.js modelLr) — left here, though
+    // its target stands right (until 2026-12-16 turned toward the target)
+    e.bodyLr = -1;
     h.b.kill(e, h.b.allies()[0]);
     h.step();
     assert.equal(out.length, 1, `${id}: it threw its talent shot`);
-    assert.ok(out[0].ends && near(out[0].ends.from, rightOf(from)),
-      `${id}: its talent shot leaves ${JSON.stringify(rightOf(from))}, got ${JSON.stringify(out[0].ends)} (helpers.js shoot; ${RULE})`);
+    assert.ok(out[0].ends && near(out[0].ends.from, sideOf(from, -1)),
+      `${id}: its talent shot leaves ${JSON.stringify(sideOf(from, -1))}, got ${JSON.stringify(out[0].ends)} (helpers.js shoot; ${RULE})`);
   }
 });
 
