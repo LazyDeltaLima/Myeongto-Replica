@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
-import { BOUNCE_RADIUS, BOUNCE_SPEED } from '../../server/sim/content/kits/shared/bouncing.js';
+import { BOUNCE_RADIUS } from '../../server/sim/content/kits/shared/bouncing.js';
 
 const A = 'chess_char_3_15_a', B = 'chess_char_3_15_b';
 const FORMS = [A, B];
@@ -77,7 +77,10 @@ test('S1: each bounce flies at the slower speed', () => {
   const clock = new Map();
   h.b.on('damaged', (c) => { if (c.dmg?.isSkill && !clock.has(c.target)) clock.set(c.target, h.b.time); });
   h.runUntil(() => clock.has(a) && clock.has(b), 10);
-  near(Math.abs(clock.get(b) - clock.get(a)), Math.hypot(a.x - b.x, a.y - b.y) / BOUNCE_SPEED, 'the gap', 0.08);
+  // the jumps fly at the S1 shot record's `bounce` (projectile_chr_brigid_s1 `_speedAfterFirstReach` 6, official client)
+  const speed = ACT3.chess[B].shot.skills[0].bounce;
+  assert.equal(speed, 6, 'the record carries the bounce speed');
+  near(Math.abs(clock.get(b) - clock.get(a)), Math.hypot(a.x - b.x, a.y - b.y) / speed, 'the gap', 0.08);
   done(h);
 });
 

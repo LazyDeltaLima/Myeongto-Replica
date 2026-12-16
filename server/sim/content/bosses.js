@@ -217,9 +217,19 @@ const CONFESSION_PICK = 0.03;
  * “碎铳之簧” skill shots (official client, research boss-patterns §1 #8 / #12). 元素护盾 bullet (projectile_enemy_actrpb):
  * the damage × `_atkScaleRatePerBounce` 0.8 per bounce, the next target within the selector circle 1.7
  * (`_ignoreRangeScale`), a unit hit less than `_keepAlreadyHitTime` 0.7 s ago is not picked again unless nobody else is
- * there (`_allowRepetitionIfNoTarget`: the same one again), bounces fly `_speedAfterFirstReach` 6 tiles/s.
+ * there (`_allowRepetitionIfNoTarget`: the same one again), bounces fly `_speedAfterFirstReach` (the record's `bounce`, 6).
  */
-const SPRING_BOUNCE_FALLOFF = 0.8, SPRING_BOUNCE_RANGE = 1.7, SPRING_BOUNCE_KEEP = 0.7, SPRING_BOUNCE_SPEED = 6;
+const SPRING_BOUNCE_FALLOFF = 0.8, SPRING_BOUNCE_RANGE = 1.7, SPRING_BOUNCE_KEEP = 0.7;
+/**
+ * A bouncing shot's speed after its first reach: the record's `bounce` (`_speedAfterFirstReach`, tools/local-extract/
+ * enemy_projectiles.py movement). A record without one stops: the bounces would fly at a speed nobody read.
+ * @param {{ key?: unknown, bounce?: unknown } | null | undefined} shot @param {string} who
+ */
+function bounceSpeed(shot, who) {
+  const v = Number(shot?.bounce);
+  if (!(v > 0)) throw new Error(`${who}: ${String(shot?.key ?? 'its shot')} has no \`bounce\` speed (tools/local-extract/enemy_projectiles.py movement — docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+  return v;
+}
 /**
  * Leaders that are 自缚 and cannot be blocked — the 天赋 line of every 巨型单位 page (PRTS 假想敌：胄 (both copies) "自缚、
  * 不可阻挡", 假想敌：管 (+ 隐秘核心) / 盐风主教昆图斯 / 阿利斯泰尔，帝国余晖 / “萨米的意志” "自缚 … 无法被阻挡"). 自缚 (PRTS
@@ -1149,8 +1159,8 @@ function kitSpring(ab, e) {
   const skillReady = () => !!sk && P.up && P.sp >= sk.sp;
   const elementBullet = (/** @type {Battle} */ b, /** @type {Unit} */ e2, /** @type {Unit} */ t0) => { // `times` hits, ATK 100 % phys × 0.8 per bounce + erosion `ep_damage_ratio` each
     const times = /** @type {AbSkill} */ (sk).bb.times || 1, ratio = /** @type {AbSkill} */ (sk).bb.ep_damage_ratio || 0;
-    // the bounces fly at SPRING_BOUNCE_SPEED; without a projectile every hit lands at once, as the first one
-    const proj = /** @type {AbSkill} */ (sk).proj, bounce = proj && { ...proj, speed: SPRING_BOUNCE_SPEED };
+    // the bounces fly at the record's `bounce`; without a projectile every hit lands at once, as the first one
+    const proj = /** @type {AbSkill} */ (sk).proj, bounce = proj && { ...proj, speed: bounceSpeed(proj, e2.defId) };
     const lastHit = new Map();
     const fly = (/** @type {Unit} */ from, /** @type {Unit | null} */ t, /** @type {number} */ k) => {
       if (!t || k >= times) return;
@@ -2328,8 +2338,8 @@ const isFncArmor = (o) => o.alive && o.defId === FNC_ARMOR;
 const FNC_BRANCH = Object.freeze({ L: 'left_acfncb', R: 'right_acfncb' });
 /** The normal attack reaches the whole field (table rangeRadius −1). */
 const FNC_FIELD = 99;
-/** projectile_enemy_acfnc_2: bounces fly `_speedAfterFirstReach` 4, × `_atkScaleRatePerBounce` 0.8 each. */
-const FNC_BOUNCE_SPEED = 4, FNC_BOUNCE_FALLOFF = 0.8;
+/** projectile_enemy_acfnc_2: bounces fly `_speedAfterFirstReach` (the record's `bounce`, 4), × `_atkScaleRatePerBounce` 0.8 each. */
+const FNC_BOUNCE_FALLOFF = 0.8;
 /**
  * projectile_enemy_acfnca (【威光冲击】's area): a laser from one 冲击之械 to the other — LaserHitBehaviour's box, `_laserWidth`
  * 2.9 wide, from the caster's position to the projectile on the other one (AttachToTarget `_immediatelyReach`), met by an
@@ -2451,7 +2461,9 @@ function kitMachine(ab, e, b, tpl) {
     const others = ground(b2).filter((u) => u !== from);
     const nx = others.length ? b2.rng.pick(others) : (from.alive ? from : null);
     if (!nx) return;
-    shoot(b2, from, nx, { key: 'projectile_enemy_acfnc_2', move: 'TRACE_TARGET_WITH_SPEED', speed: FNC_BOUNCE_SPEED, delay: 0 }, (/** @type {Unit | null} */ t) => {
+    // its own shot (data/enemies.json `proj`) on, at its `bounce` speed
+    const shot = e2.def?.proj, speed = bounceSpeed(e2.def?.raw?.proj, e2.defId);
+    shoot(b2, from, nx, shot ? { key: shot.key, move: shot.move, speed, delay: 0 } : null, (/** @type {Unit | null} */ t) => {
       if (!t || !t.alive || !e2.alive) return;   // `_dontHitWhenTargetDead`
       b2.dealDamage(e2, t, { amount: e2.s.atk * powi(FNC_BOUNCE_FALLOFF, k), type: 'phys', isAttack: true, tags: ['fncBounce'] });
       bounce(b2, e2, t, k + 1);

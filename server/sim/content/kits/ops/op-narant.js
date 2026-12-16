@@ -147,7 +147,7 @@ function installMiss(battle, unit, phys, arts) {
 
 /** @type {KitFns} */
 export default {
-  char_4138_narant: (bb, chess) => {
+  char_4138_narant: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
     const hidden = moduleBb(chess);
@@ -204,7 +204,7 @@ export default {
         [S1]: {
           kind: 'toggle',
           targeting: { rangeGrid: shortenGrid(chess.rangeGrid ?? [[0, 1]], Math.max(0, -Math.round(num(b1.ability_range_forward_extend, -1)))) },
-          attack: { atkScale: num(b1['attack@atk_scale'], 1), boomerangOnward: bouncing(count(b1['attack@times'], 3)) },
+          attack: { atkScale: num(b1['attack@atk_scale'], 1), boomerangOnward: bouncing(count(b1['attack@times'], 3), def.shot?.skills?.[0]) },
         },
         [S2]: {
           kind: 'duration',

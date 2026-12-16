@@ -32,8 +32,9 @@ export { attachShot, attachPulses } from '../../projectiles.js';
  *   map?: boolean, delay?: number } | null, pos?: number[], tag?: string | null, countInTotal?: boolean }} SpawnChildOpts
  * A buff's `onTick` / `onExpire` argument (battle/status.js).
  * @typedef {{ battle: Battle, unit: Unit, buff: Buff }} BuffTick
- * An enemy's projectile record (simdata.js normShot of data/enemies.json `proj` / `skills[].proj`, plus a skill's `life`).
- * @typedef {{ [key: string]: unknown, key: string, move: string, speed: number, delay: number, life?: number, turns?: number }} EnemyShot
+ * An enemy's projectile record (simdata.js normShot of data/enemies.json `proj` / `skills[].proj`, plus a skill's `life` and
+ * `bounce`).
+ * @typedef {{ [key: string]: unknown, key: string, move: string, speed: number, delay: number, life?: number, turns?: number, bounce?: number }} EnemyShot
  */
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -105,7 +106,14 @@ export function abOf(b, e) {
     // (content/enemies.js skillSlot), null when the prefab was not read
     /** @type {EnemyShot | null} */
     const proj = normShot(s.proj);
-    if (proj && s.proj.life > 0) proj.life = s.proj.life;
+    // (a projectile whose prefab takes its life from the ability's blackboard — `lifeBB`, SimpleProjectile.GetLifeTime with
+    // `_getLifeTimeFromBB`: `projectile_life_time`, the prefab's `_lifeTime` unread — lives that long: 萨卡兹枯朽战车's
+    // 秽蚀轰击 shell, 萨米的意志's 自然涌动 lasso)
+    const life = s.proj?.lifeBB ? num(s.bb?.projectile_life_time, 0) : num(s.proj?.life, 0);
+    if (proj && life > 0) proj.life = life;
+    // `bounce`: a bouncing one's speed after its first reach (`_speedAfterFirstReach`, tools/local-extract/enemy_projectiles.py
+    // movement — “碎铳之簧”'s 元素护盾 bullet)
+    if (proj && num(s.proj.bounce, 0) > 0) proj.bounce = s.proj.bounce;
     // `from`: its model point at the strike of the skill's clip (tools/build-data.mjs enemySkillShotFroms — shoot flies it from there)
     const from = proj ? normMount(s.proj.from) : null;
     if (proj && from) proj.from = from;

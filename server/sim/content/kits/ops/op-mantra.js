@@ -70,9 +70,11 @@ const ANY = Object.freeze({ canHitFly: true });
 const JUMP_RADIUS = 2.0;
 /** A jump's speed (tiles/s), checked against the official client: the bounce projectile's BouncedAdvancedMovement flies
  *  every leg after its first reach at `_speedAfterFirstReach` — 意识联协's projectile_chr_mantra_s2 3.2 (its first leg
- *  `_speed` 10 is the shot), 无言为真's projectile_chr_mantra_s3_2 4 (its first leg `_speed` 30 starts on the holder and
- *  aims at it: `_useTargetAsStartPoint`, so it lands in its first tick). PRTS 备注 "速度3.2" holds for 意识联协 only. */
-const S2_JUMP_SPEED = 3.2;
+ *  `_speed` 10 is the shot; the S2 shot record's `bounce`, read in the kit), 无言为真's projectile_chr_mantra_s3_2 4 (its
+ *  first leg `_speed` 30 starts on the holder and aims at it: `_useTargetAsStartPoint`, so it lands in its first tick).
+ *  PRTS 备注 "速度3.2" holds for 意识联协 only. S3's stays written here: the extraction reads no record of a projectile a
+ *  buff template shoots with an EmitProjectile node (mantra_s_3[enemy_trigger]; tools/local-extract/op_projectiles.py
+ *  buff_emits reads EmitProjectileUseAbilitySelector only). */
 const S3_JUMP_SPEED = 4;
 /** 无言为真's first leg (holder → holder): projectile_chr_mantra_s3_2's `_speed`. */
 const S3_FIRST_SPEED = 30;
@@ -139,23 +141,26 @@ function nearestFoe(battle, unit, x, y, r, skip) {
 
 /** @type {KitFns} */
 export default {
-  char_4204_mantra: (bb, chess) => {
+  char_4204_mantra: (bb, chess, def) => {
     const t0 = talentBb(chess, 0);
     const tb = traitBb(chess);   // PRI-X: damage_scale
     const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
     const s3 = skillRec(chess, S3);
     /** @param {Unit} unit */
     const s3On = (unit) => !!(unit.skill && unit.skill.active && unit.skill.id === S3 && unit.mem.mantraS3);
+    // 意识联协's jump speed: its shot record's `bounce` (data shot.skills[1], tools/local-extract/enemy_projectiles.py movement)
+    const s2Jump = Number(def.shot?.skills?.[1]?.bounce);
 
-    /** 意识联协: `left` jumps from `from`, each to the nearest not-yet-hit enemy, at S2_JUMP_SPEED. @param {Battle} battle @param {Unit} unit @param {{ x: number, y: number, id?: unknown }} from @param {Set<Unit>} hit @param {number} left @param {number} attackId */
+    /** 意识联协: `left` jumps from `from`, each to the nearest not-yet-hit enemy, at s2Jump. @param {Battle} battle @param {Unit} unit @param {{ x: number, y: number, id?: unknown }} from @param {Set<Unit>} hit @param {number} left @param {number} attackId */
     function chain(battle, unit, from, hit, left, attackId) {
       if (left <= 0) return;
       const next = nearestFoe(battle, unit, from.x, from.y, JUMP_RADIUS, hit);
       if (!next) return;
+      if (!(s2Jump > 0)) throw new Error(`${unit.def?.charId ?? unit.id}: ${S2}'s shot has no \`bounce\` speed (tools/local-extract/enemy_projectiles.py movement — docs/rules/sim.md 「투사체의 출발·도착 점」)`);
       hit.add(next);
-      battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s2jump', from: from.id, target: next.id, speed: S2_JUMP_SPEED });
+      battle.fx('kitHit', { x: next.x, y: next.y, id: unit.id, k: 'mantra:s2jump', from: from.id, target: next.id, speed: s2Jump });
       battle.addProjectile({
-        from: { x: from.x, y: from.y }, target: next, speed: S2_JUMP_SPEED, visual: 'bolt', source: unit, hitDead: true,
+        from: { x: from.x, y: from.y }, target: next, speed: s2Jump, visual: 'bolt', source: unit, hitDead: true,
         onHit: (/** @type {ShotHit} */ { target, x, y }) => {
           if (target && target.alive) {
             const d = battle.dealDamage(unit, target, { amount: unit.s.atk * num(b2['attack@chain.atk_scale'], 1), type: 'arts', isAttack: true, isSkill: true, tags: ['chain'], attackId });

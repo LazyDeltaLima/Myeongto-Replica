@@ -2659,7 +2659,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (선택기 원, `_ignoreRangeScale`) 안의 안 맞은 적 중 자리끼리 가장 가까운 적으로 방향을 바꾸고(`ChangeTraceTarget` — 예약된 타격을 기다리지 않음), 지금 자리(닿은
   명중점)에서 다음 적의 명중점으로 `_speedAfterFirstReach` 6칸/초로 난다. 튕김이 끝나도 투사체는 `times − 1` × 0.15초 남아 예약된 타격이 모두 들어간다.
   시뮬: 추출 `enemy_projectiles.py movement`가 `_speedAfterFirstReach`를 투사체 기록의 `bounce`로 싣고(`data/chess.json` `shot.skills[1].bounce`) 키트(`op-archet.js`)가
-  그것을 읽으며(없으면 멈춤), 'volley' 튕김 사건이 그 `speed`를 실어 렌더(`fxgame.js skillShotFx`)가 같은 속도로 그린다. 전: 시뮬은 맞은 적 발밑에서 다음 적 발밑으로
+  그것을 읽으며(없으면 멈춤), 'volley' 튕김 사건이 그 `speed`를 실어 렌더(`fxgame.js skillShotFx`)가 같은 속도로 그린다. 같은 기록을 읽는 튕김(2026-12-16; 전: 같은 값을 키트마다
+  손으로 듦): 나란투야·브리지드 S1(`kits/shared/bouncing.js`, `shot.skills[0].bounce` 6)·만트라 S2(`op-mantra.js`, `shot.skills[1].bounce` 3.2), 적 '총을 부수는 리드'
+  (`enemy_9019_actrpb`) 元素护盾 탄(`skills[].proj.bounce` 6 — 적 스킬 기록에는 `helpers.js abOf`가 실음)·'가상적: 기계'(`enemy_9029_acfnc_2`) 일반 공격의 튕김(`proj.bounce` 4,
+  `bosses.js kitMachine`) — 모두 기록에 없으면 멈춘다(재발 방지: 원인 제거 — 추출 `movement`의 `bounce`를 읽음). 만트라 S3 넘친 마비의 `projectile_chr_mantra_s3_2`(4)만 손 값:
+  버프 템플릿 `mantra_s_3[enemy_trigger]`의 `EmitProjectile` 노드가 쏘는 탄이라 추출(`op_projectiles.py buff_emits`는 `EmitProjectileUseAbilitySelector`만 읽음)에 행이 없다.
+  전: 시뮬은 맞은 적 발밑에서 다음 적 발밑으로
   손 값 16칸/초, 렌더는 손 값 6칸/초, 다섯 타격이 한꺼번에, 다음 적은 몸 가장자리까지의 거리로 골랐다. S1의 흩뿌림 반경 1.5는 아직 읽지 않음([ASSUMED·미조사], 코드 주석).
   재발 방지: `test/content/kits_alt_t3.test.js` 「3_21 空弦 S2」(타격 간격·튕김 비행 시간·사건의 속도). 토스카 S2(`projectile_chr_tocka_s2`, 2026-12-15; 전: 손 값 10칸/초로 유닛에서 유닛으로)는 능력 필드
   `_projectileKey`가 아니라 스킬 프리팹 `skchr_tocka_2` 뿌리 능력(`Skill_2`, `_waitForAttackEvent` 1)의 `_actions` 속 `EmitProjectile` 노드(`_mountPoint` MUZZLE,
@@ -4622,7 +4627,9 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   모드 전환」 남은 것). W가 쓰러져도 우리 엔진은 시전을 끊지 않아(기절·필드 이탈·失衡만) 폭탄은 제때 터진다.
 - **함락의 제사장(`enemy_2050_smsha`) `ChainBuff` 「반자연의 선물」**: 사슬 투사체(`ChainLightningHitBehaviour`)가 도약하는 동안 시전 — 도약은 0.1초대라 클립 안에서 끝나 시전 길이는
   그대로다. 끊긴 시전은 남은 도약을 지운다(이 투사체는 멈출 때 치지 않음). 기절 면역이라 실제로는 빙결·필드 이탈 등이 끊는다.
-- **'사미의 의지'(`enemy_9033_acdeer`) `Lasso` 「자연의 요동」**: 대상마다 올가미 투사체 `projectile_enemy_smdeer_s`(수명 = 블랙보드 `projectile_life_time` 10초)가
+- **'사미의 의지'(`enemy_9033_acdeer`) `Lasso` 「자연의 요동」**: 대상마다 올가미 투사체 `projectile_enemy_smdeer_s`(수명 = 블랙보드 `projectile_life_time` 10초 — 프리팹의
+  `_getLifeTimeFromBB`, `SimpleProjectile.GetLifeTime`이 `_lifeTime` 5 대신 읽음, 공식 클라에서 확인; 추출이 `lifeBB`로 싣고 `build-data.mjs`는 그 탄의 `life`를 빼며
+  `helpers.js abOf`가 스킬 블랙보드 값으로 채움 — 살카즈 부패의 전차(`enemy_1272_nhtank`) 秽蚀轰击 탄 `projectile_enemy_nhtank_polluted`도 같음, 2026-12-16)가
   능력 버프 `enemy_smdeer_lasso_damage`(기절, 1초마다 법술 피해)를 닿은 때(주문 다음 단계)부터 살아 있는 동안만 싣는다(틱은 위 「투사체가 닿고 멈추는 때」) — 멈추면 `_detachAllBuffsWhenStopped`로 기절·피해가 같이 떨어진다. 멈추는 때:
   수명 끝, 대상이 쓰러지거나 필드를 떠남(`_stopIfTargetDead`·`_stopIfTargetDisappeared`), 보스가 쓰러짐(`_stopWhenSourceInvalid`), 시전이 끊김. **올가미가 있는 동안 보스는
   시전 중**이라 고드름(冰凌)도 다른 스킬도 없고, 60초 쿨은 마지막 올가미가 끝날 때 다시 돈다 — 올가미가 공격 간격(6초)보다 일찍 끝나면(대상 철수) 시전은 시전 시작 6초까지 이어진다(「적 스킬 = 일반 공격 차례」 시전 길이, 2026-11-14). 전에는 시전 길이 0이라 올가미 중에도 고드름을 쐈고 쿨이 시전 시작부터 돌았으며, 기절은

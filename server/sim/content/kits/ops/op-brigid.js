@@ -26,7 +26,7 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
-  char_4177_brigid: (bb, chess) => {
+  char_4177_brigid: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), near = num(traitBb(chess).atk_scale, 1), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
     const needed = Math.floor(num(t0.trigger_damage_count)), prob = num(t0.prob);
     return {
@@ -35,7 +35,7 @@ export default {
           kind: instantKind({ skill: { maxCharges: num(skillRec(chess, S1)?.maxChargeTime, 1) } }),
           attack: {
             atkScale: num(b1.atk_scale, 1),
-            boomerangOnward: bouncing(num(b1.times)),
+            boomerangOnward: bouncing(num(b1.times), def.shot?.skills?.[0]),
           },
         },
         [S2]: {

@@ -3404,8 +3404,12 @@ function enemyProjectiles(ctx, spineId, key) {
     if (s.byShot && (!Array.isArray(s.byShot) || !s.byShot.length || p?.move !== 'FIXED_DIRECTION')) {
       throw new Error(`${spineId}: ${s.key} leaves a point per spell ${JSON.stringify(s.byShot)} on a ${p?.move ?? 'unknown'} shot the sim does not pose — read MultiRangedAttack.CreateProjectile (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
     }
+    // (a prefab with `_getLifeTimeFromBB` — `lifeBB`, enemy_projectiles.py: SimpleProjectile.GetLifeTime reads the casting
+    // ability's blackboard `projectile_life_time`, never its `_lifeTime` — keeps no `life`: the sim takes the skill's
+    // blackboard, server/sim/content/enemies/helpers.js abOf)
+    const shot = p?.lifeBB ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'life')) : (p || { move: 'NONE', speed: 0 });
     return { key: s.key, ...(s.mount ? { mount: s.mount } : {}), ...(s.group ? { group: s.group, loop: s.loop } : {}),
-      ...(s.byShot ? { byShot: s.byShot } : {}), ...(p || { move: 'NONE', speed: 0 }) };
+      ...(s.byShot ? { byShot: s.byShot } : {}), ...shot };
   };
   // null: the prefab was read and its normal attack has no projectile (the client hits at the strike)
   const proj = rec(e.attack ?? e.combat) ?? null;
@@ -3421,6 +3425,8 @@ function enemyProjectiles(ctx, spineId, key) {
   // (a normal attack's or a talent's spell points are posed nowhere: read them before the sim flies them)
   for (const r of [proj, ...Object.values(projModes), ...Object.values(talentProj)]) {
     if (r?.byShot) throw new Error(`${spineId}: ${r.key} — a point per spell outside a skill: mount-poses.mjs does not pose it (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
+    // (a life from the blackboard is read from a skill's: the sim has no blackboard of a normal attack's or a talent's shot)
+    if (r?.lifeBB) throw new Error(`${spineId}: ${r.key} takes its life from the blackboard (\`_getLifeTimeFromBB\`) outside a skill — teach the sim which blackboard (docs/rules/sim.md 「투사체의 출발·도착 점」)`);
   }
   return { proj, projModes, skills, talentProj, rec, ...attackMotion(e.motion, spineId) };
 }
