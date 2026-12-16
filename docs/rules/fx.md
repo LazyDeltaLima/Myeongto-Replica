@@ -3830,7 +3830,7 @@
   키트의 fire가 돌려준 유닛을 `tgt`(여럿이면 `tgts`, 주 대상 먼저)로 싣는다 — 채널 스킬만이 아니라 모두(`content/enemies.js castSkill`). 공식이 시전
   대상 위에 `_castTargetEffects`(`ON_CAST_START`)를 트는 능력은 모두 대상을 돌려준다: 래트킹 `DriftSand`·`SandStorm`, 검은 뿔의 루울 `skill`(막는 이),
   가상적: 기계 `SommonSquad`(두 대상). 적의 일반 공격 'swing'은 6번째 칸에 주 대상을 싣는다(`ai.js enemyAttack`; 적 모델은 사건으로 돌지 않아
-  `faceEvent`가 안 읽음) — 사제 투석기의 조준 표시. 가상적: 관의 공격은 키트가 직접 하여 'swing'이 없고, fx 'beam' { from, to }가 대상을 싣는다.
+  `faceEvent`가 안 읽음) — 사제 투석기의 조준 표시. 가상적: 관의 공격은 키트가 직접 하여 fx 'beam' { from, to }가 대상을 싣는다(2026-12-16부터 'swing'도 6번째 칸에 대상을 싣지만 그 부분은 시전 이펙트가 `pick` 자식에만 있어 'beam'이 튼다).
   조건을 풀어 새로 `tgt`가 붙은 다른 적 스킬은 없었다(골든 전투 훑기; 문드러진 응집 사도 `BornBugs`의 fire가 소환한 적을 돌려주던 것은 고침), 이펙트
   골든(`fx-events.json`)도 그대로 — 시전 시작에 `eskillFx` 투사체 꼬리가 새로 나가는 능력 없음.
 - 시전 대상 이펙트(2026-11-26, 공식 클라에서 확인): 능력의 `_castTargetEffects`(CastTargetEffectOptions) 중 시전 시작(`ON_CAST_START`)의 것은

@@ -348,12 +348,27 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
     assert.equal(h.eventsOf('fx').filter((e) => e[1] === 'kitHit' && e[4]?.k === 'thorn2:t2').length, 1);
   });
 
-  test('가상적: 관 and 현: the shot\'s strike (관 phase 2 and 현 only) and its REACH at the burst', () => {
+  test('가상적: 관 and 현: the swing sounds the strike once (관 phase 2 its START, 현 its ON at the strike), its REACH at the burst', () => {
     const units = new Map([[1, { def: 'enemy_9021_acduml' }], [2, { def: 'enemy_9021_acduml_2' }], [3, { def: 'enemy_9022_acdumm' }]]);
     const of = (id) => units.get(id);
-    assert.equal(kitHitKey('beam', { from: 1, kind: 'acdumlStrike' }, of), null, 'phase 1: no bank for its strike');
-    assert.equal(kitHitKey('beam', { from: 2, kind: 'acdumlStrike' }, of), 'acduml:strike2');
-    assert.equal(kitHitKey('beam', { from: 3, kind: 'acdummStrike' }, of), 'acdumm:strike');
+    // (bosses.js pipeCore sends a swing since 2026-12-16: the 'beam' as it starts sounds nothing more — it sounded the
+    // strike when no swing came, and with the swing 관 phase 2's START would sound twice)
+    for (const [id, kind] of [[1, 'acdumlStrike'], [2, 'acdumlStrike'], [3, 'acdummStrike']]) assert.equal(kitHitKey('beam', { from: id, kind }, of), null, `${id}`);
+    const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
+    a.ctx = { currentTime: 0 };
+    a.voice = () => false;
+    const played = [];
+    a._play = (url, o) => { played.push({ f: stem(url), delay: o?.delay ?? null }); };
+    a.setFieldUnits([{ id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_9021_acduml_2' }, { id: 3, kind: 'enemy', side: 'enemy', spine: 'enemy_9022_acdumm' }, { id: 9, kind: 'op', side: 'ally', spine: 'char_002_amiya' }]);
+    // the kit's events (bosses.js pipeCore): its swing (the 11th field 현's ON key at the strike), then its 'beam'
+    a.handleBattleEvents([['swing', 2, 0.833, 'enemy', 0, 9, 0, null, null, 0, null], ['fx', 'beam', 0, 0, { from: 2, to: 9, kind: 'acdumlStrike' }]]);
+    const start = manifest.audio.sfx.units.enemy_9021_acduml_2.cues.find((c) => c.at === 's');
+    assert.equal(played.filter((p) => p.f === stem(start.u)).length, 1, '관 phase 2: its START once, from its swing');
+    played.length = 0;
+    a.handleBattleEvents([['swing', 3, 0.5, 'enemy', 0, 9, 0, null, null, 0, [['acdumm:strike', 0.5]]], ['fx', 'beam', 0, 0, { from: 3, to: 9, kind: 'acdummStrike' }]]);
+    const on = played.filter((p) => p.f === fileOf('acdumm:strike'));
+    assert.equal(on.length, 1, '현: its ON once');
+    assert.equal(on[0].delay, 0.5, '현: its ON at the strike');
     assert.equal(kitHitKey('explode', { kind: 'acdumlHit' }, of), 'acduml:reach');
     assert.equal(kitHitKey('explode', { kind: 'acdummHit' }, of), 'acdumm:reach');
     assert.ok(manifest.audio.sfx.kit['acduml:reach'] && manifest.audio.sfx.kit['acdumm:reach']);

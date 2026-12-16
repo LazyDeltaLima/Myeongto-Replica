@@ -1430,24 +1430,51 @@ function pipeBurst(b, e, at, r, kind) {
  * `_postFilter` HATRED_DES — aggroCmp); 1 + `_additionalTimes` shots (管 3, 弦 1) `_triggerDelta` (0.25) × the swing's
  * scale apart (data attackAnim `times` / `delta`, multiHitTimes; until 2026-12-13 0.25 s whatever the scale), each a
  * pipeBurst of `PIPE_SHOT_RADIUS` (until 2026-10-15 it struck only 余音 and only pulsed them: no damage of its own, no
- * attack without one).
+ * attack without one). The attack is a swing as the engine's (ai.js enemyAttack; its record `wait` 1, `face` 1 — the
+ * prefab's attack ability): it turns to its target as it starts (the 'swing' 6th field — ai.js turnByEvent, the view's
+ * render/face-turn.js faceEvent: the side its muzzle shoots from) and plays its Attack clip, the first shot at the clip's
+ * OnAttack frame (attackWindup), the rest after it; a stun cuts what is left (canCast). Until 2026-12-16 it sent no swing:
+ * the first shot left as the attack started, from the side it last stood, with no Attack clip.
  * @param {AbState} ab @param {Unit} e @param {Battle} b @param {Tpl} tpl @param {{ form: string, prefix: string }} opts @returns {EnemyAbility}
  */
 function pipeCore(ab, e, b, tpl, { form, prefix }) {
   const hi = T(ab, `1.${prefix}_t_1[high_hp].interval`) ?? 40, lo = T(ab, `1.${prefix}_t_1[low_hp].interval`) ?? hi, thr = T(ab, '1.hp_ratio') ?? 0;
   const key = ab.tS['1.enemy_key'] ?? ECHO_KEY;
-  const P = { acc: 0, atk: Infinity, castEnd: -Infinity };   // first strike as soon as an echo of its form exists (engine attack rule)
+  // first strike as soon as an echo of its form exists (engine attack rule); `swing`: the attack playing — its target, its
+  // shots' times from its start (`at`), how far it is (`el`) and how many have left (`k`)
+  /** @type {{ acc: number, atk: number, castEnd: number, swing: { t: Unit, at: number[], el: number, k: number } | null }} */
+  const P = { acc: 0, atk: Infinity, castEnd: -Infinity, swing: null };
   ab.ownAttack = true;   // its skill takes the turn of this loop's attack (ownAttackTurn)
   const summon = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     const got = branchSpawn(b2, tpl, 'summon_enemy', 0, { mods: summonMods(b2, null, key), at: { x: e2.x, y: e2.y }, fallback: () => [b2.spawnEnemy(key, { pos: [e2.y, e2.x], route: toGoal(b2, e2.x, e2.y), mods: summonMods(b2, null, key) })].filter(Boolean) });
     for (const u of got) if (u.defId === ECHO_KEY && form === 'gold') setEchoForm(b2, u, 'gold');
     b2.fx('summon', { x: e2.x, y: e2.y, id: e2.id, key, n: got.length });
   };
+  // its normal attack's official projectile (data/enemies.json `proj` — projectile_enemy_acduml / _acdumm, TRACE 10
+  // tiles/s; enemies/helpers.js shoot), from its muzzle at the attack's strike (ai.js enemyAttackFrom: `attackAnim.from`)
+  // to the target's hit point, bursting as it arrives
+  const shot = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ t) => {
+    if (!e2.alive || !t.alive) return;
+    shoot(b2, e2, t, e2.def?.proj, (/** @type {Unit | null} */ o) => { if (o && o.alive) pipeBurst(b2, e2, o, PIPE_SHOT_RADIUS[prefix], `${prefix}Hit`); }, { from: enemyAttackFrom(e2) });
+  };
+  // the swing runs on: a stun (…) cuts it, no shot left (the engine's rule, ai.js cutEnemySwing); each shot whose moment came
+  // leaves — the first counts the attack (OnOutputAttackOrHeal: the first spell only)
+  const swingOn = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {number} */ dt) => {
+    const sw = /** @type {{ t: Unit, at: number[], el: number, k: number }} */ (P.swing);
+    if (!canCast(e2, false, b2)) { P.swing = null; return; }
+    sw.el += dt;
+    for (; sw.k < sw.at.length && sw.el >= sw.at[sw.k] - 1e-9; sw.k++) {
+      if (sw.k === 0) { e2.lastAttackAt = b2.time; e2.stats.attacks++; }
+      shot(b2, e2, sw.t);
+    }
+    if (sw.k >= sw.at.length) P.swing = null;
+  };
   return {
     spawn(b2, e2) { /** @type {AttackProfile} */ (e2.profile).noAttack = true; aspdFloor(b2, e2); },
     tick(b2, e2, a, dt) {
       P.acc += dt;
       if (P.acc >= (e2.hpRatio < thr ? lo : hi)) { P.acc = 0; summon(b2, e2); }
+      if (P.swing) { P.atk += dt; swingOn(b2, e2, dt); return; }   // (its cooldown runs from the swing's start)
       if (!canCast(e2, false, b2)) return;
       P.atk += dt;
       if (P.atk < e2.s.interval || b2.time < P.castEnd - 1e-9) return;
@@ -1456,18 +1483,15 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       const t = echoes.length ? b2.rng.pick(echoes) : allTargets(b2, e2).sort(aggroCmp)[0];   // 优先攻击…形态余音, else an operator
       if (!t) return;
       P.atk = 0;
-      e2.lastAttackAt = b2.time;
-      e2.stats.attacks++;
-      b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });
-      // its normal attack's official projectile (data/enemies.json `proj` — projectile_enemy_acduml / _acdumm, TRACE 10
-      // tiles/s; enemies/helpers.js shoot), from its muzzle at the attack's strike (ai.js enemyAttackFrom: `attackAnim.from`)
-      // to the target's hit point, bursting as it arrives
-      const shot = () => {
-        if (!e2.alive || !t.alive) return;
-        shoot(b2, e2, t, e2.def?.proj, (/** @type {Unit | null} */ o) => { if (o && o.alive) pipeBurst(b2, e2, o, PIPE_SHOT_RADIUS[prefix], `${prefix}Hit`); }, { from: enemyAttackFrom(e2) });
-      };
+      // the swing: it turns to `t` (6th field; its record's `face` 1 — enemySwingTurn null) and plays its Attack clip, the
+      // first shot at its OnAttack frame; 弦's ON bank sounds then (the 11th field, `[key, s]`; 管 has none — its phase 2's
+      // START is the swing's own cue, audio.js _swingCues)
+      const w = Math.round(attackWindup(e2) * 1000) / 1000;
+      b2._ev(['swing', e2.id, w, 'enemy', 0, t.id, 0, null, null, 0, prefix === 'acdumm' ? [['acdumm:strike', w]] : null]);
+      b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });   // (its cast effects as it starts: render/fxgame.js ekitAttackFx)
       const rec = /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim);
-      multiHitTimes(rec, 0, castLength(e2, rec, null), null).forEach((at, k) => { if (k === 0) shot(); else b2.after(at, shot, { owner: e2 }); });
+      P.swing = { t, at: multiHitTimes(rec, w, castLength(e2, rec, null), null), el: 0, k: 0 };
+      swingOn(b2, e2, 0);
     },
   };
 }

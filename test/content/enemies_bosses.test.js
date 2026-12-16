@@ -4636,8 +4636,11 @@ test('假想敌：管: whole-field normal attack — 3 shots 0.25 s apart, each 
   const e = put(h, 'enemy_9021_acduml', [3, 12], { tag: 'boss' });
   assert.equal(e.s.interval, E.enemy_9021_acduml.stats.bat * 100 / 20);
   const hits = hitsBy(h, e);
-  // no 余音 yet: the operator the aggro order puts first (t_wall3, deployed last) — 4 tiles at 10 tiles/s
+  // no 余音 yet: the operator the aggro order puts first (t_wall3, deployed last) — the first shot at the Attack clip's
+  // OnAttack frame (0.833 s, its swing), then 4 tiles at 10 tiles/s
   h.run(1.2);
+  assert.equal(hits.length, 0, 'none before the strike (until 2026-12-16 the first shot left as the attack started)');
+  h.run(0.8);
   const atC = hits.filter((x) => x.to === c);
   assert.equal(atC.length, 3, 'three shots');
   approx(atC[1].t - atC[0].t, 0.25, 0.02);
@@ -5739,7 +5742,8 @@ const turnsSpaced = (turns, interval, what) => {
 test('假想敌：管: 【裂管之奏】 takes the turn of its own whole-field attack — no turn closer than its attack interval', () => {
   const h = pipeArena('act1autochess_h07_03');
   const e = put(h, 'enemy_9021_acduml', [3, 12], { tag: 'boss' });
-  const turns = turnsOf(h, e, 130, (u) => u.stats.attacks);
+  // (an attack's turn is its swing's start: its shots — and the attack count — come at its strike)
+  const turns = turnsOf(h, e, 130, () => h.eventsOf('swing').filter((x) => x[1] === e.id).length);
   assert.ok(turns.some((t) => t[1] === 'cast'), 'the skill was cast');
   assert.ok(turns.filter((t) => t[1] === 'atk').length >= 3);
   turnsSpaced(turns, e.s.interval, '管');

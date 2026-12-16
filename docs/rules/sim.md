@@ -2635,7 +2635,9 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   ('무덤지기 석상' Fly·자로, '늑대 군주' `enemy_1535_wlfmster`·'부유의 표류체' `enemy_2025_syufo`·'갑주를 베는 검'·'갑주를 부수는 해머' `enemy_9014_acstma`·`9015_acstmb`)에서 달라진다.
   오퍼레이터 대상은 적의 탄에서도 지금 좌우(`face`)의 명중점이다(전: 시뮬은 배치 방향, 렌더는 지금 좌우). '갑주를 베는 검'·'갑주를 부수는 해머'의 복사본은 [copy_health]
   끝의 SetBodyDirection RIGHT(`_onlyChangeFace`·`_force`)로 오른쪽을 보고 나온다 — 시뮬 `bosses.js kitBlade`가 `bodyLr` 1(렌더 `units.js` BLADE_BACK `face` 1과 같은 사실).
-  '가상적: 관'·'가상적: 현'(`bosses.js pipeCore`)의 일반 공격은 키트가 쏘며 돌기 사건을 보내지 않아 시뮬·렌더 모두 서 있던 쪽에서 쏜다(별도 줄).
+  '가상적: 관'·'가상적: 현'(`bosses.js pipeCore`)의 일반 공격도 키트가 'swing'(6번째 칸 대상)을 보내 시작에 대상 쪽으로 돈다(아래 「假想敌：管·弦 일반 공격」;
+  2026-12-16 전: 돌기 사건이 없어 시뮬·렌더 모두 서 있던 쪽 — 첫 좌우 왼쪽 — 의 총구에서 쐈다). 재발 방지: `test/sim/enemy-shot-ends.test.js` 「a kit that fires its
+  normal attack's projectile itself…」(관이 벽 쪽 오른쪽에서 쏨).
   재발 방지: `test/sim/op-shot.test.js` 「an enemy target is hit on the side its model faces now」, `test/sim/enemy-shot-ends.test.js` 「a kit that fires its normal attack's
   projectile itself…」·「a talent's shot leaves the muzzle…」(옛 `shotEnds`로 되돌려 실패를 봄).
   키트가 적의 일반 공격 탄을 스스로 쏘는 셋(2026-12-16; 전: 유닛 자리에서 유닛으로) — '가상적: 관'(`enemy_9021_acduml`)·'가상적: 현'(`enemy_9022_acdumm`)의
@@ -3278,6 +3280,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (선택기 side ENEMY, `_postFilter` HATRED_DES — `aggroCmp`). 관은 세 발(`_additionalTimes` 2, `_triggerDelta` 0.25 s), 현은 한 발. 발마다 투사체가
   닿을 때 그 자리 반경 안 오퍼레이터에게 ATK 100 % 법술(凋亡 없음): 관 1.8(`projectile_enemy_acduml` CircleCollider2D), 현 1.6(`_acdumm`), 투사체
   `_hitNumType` INFINITY·`_onlyCheckHitWhenReachTarget`·`_ignoreCamouflage` → `areaAllies`. PRTS의 현 반경 3.0은 클라 값이 없다.
+  공격은 엔진 공격처럼 휘두름이다(2026-12-16, 프리팹 공격 능력의 추출 기록 `tools/assets/local-attack-timing.json`: 관·현 모두 `wait` 1·`face` 1·`sel` 0):
+  시작에 대상을 고르고 그쪽으로 돌며(`_faceToTarget` — 'swing' 6번째 칸, `ai.js turnByEvent`·렌더 `face-turn.js faceEvent`) Attack 클립을 틀고,
+  첫 발은 클립의 OnAttack 프레임(`attackWindup` — 관 0.833초·현 0.5초 × 배율)에, 나머지는 그 뒤 `delta` × 배율에 나간다. 기절(`canCast`)은 남은 발을 끊고,
+  공격 수는 첫 발에 센다. 소리: 관 2단계의 START는 'swing'의 제 신호, 현의 ON은 키트가 'swing' 11번째 칸에 타격 때(`[['acdumm:strike', 휘두름]]`)로 싣는다
+  (`docs/rules/audio.md` 적 줄). 전에는 휘두름이 없어 공격 시작에 첫 발이 나가고 Attack 클립이 안 나왔으며, 소리는 'beam'이 시작에 냈다.
+  시험 `enemies_bosses.test.js` 「假想敌：管: whole-field…」(타격 전에는 맞음 없음)·「…takes the turn of its own whole-field attack」(차례는 휘두름 시작).
 - **余音도 맞는다**: 투사체 `_alwaysHitTraceTargetInTheEnd` — 겨냥한 余音이 ATK 100 % 법술 피해 1회를 받는다(타수 1, 【合奏】 SP +1, 피격 펄스·형태
   전환 타수). 우리 `taken` 훅이 이 피해(태그 `echoStrike`)를 오퍼레이터 피해처럼 펄스로 센다. 그래서 관 혼자서도 暗 余音을 약 4번 공격(10타)이면 金으로
   바꾸고 그 뒤로는 다른 余音이나 오퍼레이터를 친다. 실제 판 14라운드(단독 험지) 余音은 17타 — SP 12를 채워 합주할 수 있다.

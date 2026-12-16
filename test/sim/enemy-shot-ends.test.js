@@ -125,9 +125,10 @@ test('a kit that fires its normal attack\'s projectile itself leaves the muzzle 
   // content/enemies/helpers.js shoot `opts.from` ← ai.js enemyAttackFrom (until 2026-12-16 unit to unit)
   const act3 = read('../../data/seasons/act3autochess/enemies.json');
   // (the model side it shoots from is the one it faces at the shot, ai.js modelLr: the engine attack's swing turned 寻路者 and
-  // “投石机” toward the wall; 管's own attack sends no turn yet — it stays on its first side)
+  // “投石机” toward the wall, 管's own swing too — bosses.js pipeCore, its 'swing' 6th field; until 2026-12-16 it sent none and
+  // shot from its first side, the left)
   for (const [id, season, mode, rec, turned] of [
-    ['enemy_9021_acduml', null, null, (d) => d.attackAnim.from, false],                        // 假想敌：管 (bosses.js pipeCore)
+    ['enemy_9021_acduml', null, null, (d) => d.attackAnim.from, true],                         // 假想敌：管 (bosses.js pipeCore)
     ['enemy_1213_mtrsnp', 'act3autochess', 'HeadShot', (d) => d.attackAnim.modes.HeadShot.from, true],   // 寻路者狙击手 (critic.js pathfinder)
     ['enemy_1388_wingnt', 'act3autochess', null, (d) => d.attackAnim.from, true],             // “投石机” (critic.js kitSnowballer)
   ]) {

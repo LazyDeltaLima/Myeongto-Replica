@@ -355,14 +355,13 @@ export function kitEachCount(ex) {
  */
 export function kitHitKey(fx, ex, unitOf) {
   if (!ex || typeof ex !== 'object') return null;
-  const def = (/** @type {unknown} */ id) => unitOf(id)?.def || '';
   switch (fx) {
     // 2026-10-22: 帝国炮火先兆者's aim (a shell fired at a spot)
     case 'bombardShell': return emppnt(unitOf(ex.id)) ? 'emppnt:aim' : null;
     // 2026-11-07: 가상적: 관's and 현's shot arriving (projectile_enemy_acduml / _acdumm REACH, its burst)
     case 'explode': return ex.kind === 'acdumlHit' ? 'acduml:reach' : ex.kind === 'acdummHit' ? 'acdumm:reach' : null;
-    // 2026-11-07: their strike: 관's phase 2 START (attack.0.1 / .2, one file), 현's ON (.attack.0.1 / .2, one file); 관's phase 1 has no bank for it
-    case 'beam': return ex.kind === 'acdumlStrike' && def(ex.from) === 'enemy_9021_acduml_2' ? 'acduml:strike2' : ex.kind === 'acdummStrike' ? 'acdumm:strike' : null;
+    // (their strike — 관's phase 2 START, 현's ON — is their swing's since 2026-12-16: the START its own cue, 현's ON the kit's key on
+    // the 'swing' 11th field at the strike, bosses.js pipeCore; until then this 'beam' sounded both as the attack started)
     // 2026-10-30: 叙拉古 [ex]'s proc — act2autochess_bond_eff_siracusa[ex][buff] PlayAudio siracusa_ex_attack on the target
     // after its effect (the bond's only 'bondProc')
     case 'bondProc': return ex.src === 'bond:siracusaShip' ? 'siracusa:ex' : null;
