@@ -5620,8 +5620,25 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // the event just announced (app.js hands the event to this layer before it sets the view's form)
   /** @param {View | null | undefined} v */
   const heldOf = (v, form = v?.form) => heldMode(bindOf(v), v?.info?.spine || v?.info?.defId, skillIdx(v), form);
+  /**
+   * 2026-12-16 (docs/rules/sim.md 「투사체의 출발·도착 점」 소환물의 일반 공격 탄): a summon's running skill that switches no mode
+   * (attackMode −1) and names no shot of its own (modes.json `skills[i].shot`) is a buff on it, not its attack — 打字机's S1
+   * copy sktok_bgsnow_1, an ActiveBuffAbility —, so it attacks with the abilities of the mode it holds (its `base`, the
+   * facing-down one by downOf), as the sim's (op-bgsnow.js modeNow). Before, the view read −1 and drew the Default mode's
+   * trail and the name rule's stand-ins (no `_down` cast). A summon's attacking copy (打字机's S2: skills[1].shot) keeps −1
+   * and its own shot (modelessTrail); an operator's own mode-less skill keeps −1 (fx.md 「모드를 바꾸지 않는 스킬의 공격」).
+   * @param {View | null | undefined} v
+   */
+  const tokenBuffSkill = (v) => v?.info?.kind === 'token' && !(/** @type {unknown[] | undefined} */ (bindOf(v)?.skills?.[skillIdx(v)]?.shot)?.length);
   /** @param {View | null | undefined} v */
-  const modeNow = (v) => { const h = heldOf(v); if (h > 0) return h; const t = tmodeOf(v); return t >= 0 ? t : downOf(v, attackMode(bindOf(v), !!/** @type {View} */ (v)._fxSkillOn, skillIdx(v), subOf(v))); };
+  const modeNow = (v) => {
+    const h = heldOf(v);
+    if (h > 0) return h;
+    const t = tmodeOf(v);
+    if (t >= 0) return t;
+    const bind = bindOf(v), on = !!(/** @type {View} */ (v)._fxSkillOn), n = attackMode(bind, on, skillIdx(v), subOf(v));
+    return downOf(v, n === -1 && on && tokenBuffSkill(v) ? attackMode(bind, false, skillIdx(v)) : n);
+  };
   /**
    * 2026-11-16 (official client, SpecifyUnitModeEffect): the owner's unit mode index (`Unit.currentModeIndex`, its prefab's
    * `_modes` — the bind's `modes`) a prefab's `unitMode` asks for: 0 unless a skill or form holds another. The sim ends a dying

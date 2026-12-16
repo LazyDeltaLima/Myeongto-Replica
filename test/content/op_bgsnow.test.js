@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
@@ -15,6 +15,7 @@ import { opShot } from '../../server/sim/ai.js';
 import { unitInfo } from '../../server/sim/snapshot.js';
 import { shotKeyOf, shotFlightOf } from '../../public/js/render/fx/projectiles.js';
 import { shotEnds } from '../../shared/shotFlight.js';
+import { createFxLayer } from '../../public/js/render/fxgame.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -409,6 +410,64 @@ test('“打字机”\'s prefab mode in the view: each of its \'atk\' events nam
     for (const e of h.eventsOf('atk')) seen.add(e);   // (its attacks while the copy ran)
     h.run(3);
     check(down ? 'Default[D]' : null, `${down ? 'down' : 'right'}, after its copy`);
+    done(h);
+  }
+});
+
+const FX = new URL('../../public/assets/local/fx/', import.meta.url);
+const NO_FX = !existsSync(new URL('modes.json', FX)) && 'no extracted effects';
+/**
+ * The effect prefabs render/fxgame.js starts for the typewriter's swing + attack events `evs` (the sim's) on `foe`, its skill
+ * on or off (the trace, as test/render/shared-skill-fx.test.js).
+ */
+async function typewriterFx(t, foe, evs, skillOn) {
+  const fxJson = (f) => JSON.parse(readFileSync(new URL(f, FX), 'utf8'));
+  const files = { '/assets/local/fx/index.json': fxJson('index.json'), '/assets/local/fx/modes.json': fxJson('modes.json'),
+    '/assets/local/fx/enemy-index.json': { bundles: {} }, '/assets/local/fx/enemy-modes.json': { $fx: {} } };
+  const settle = () => new Promise((r) => setTimeout(r, 10));
+  const fetch0 = globalThis.fetch;
+  globalThis.fetch = async (url) => (files[url] ? { ok: true, json: async () => files[url] } : { ok: false, json: async () => null });
+  try {
+    const seen = [];
+    const layer = createFxLayer({ host: null, above: null, quality: () => 'high', dry: true, trace: (p) => seen.push(p),
+      unitDef: (info) => (info?.side === 'enemy' ? null : TOKREC) });
+    await settle();
+    const views = new Map([[t.id, { id: t.id, x: t.x, y: t.y, dir: t.dir, alive: true, info: unitInfo(t) }],
+      [foe.id, { id: foe.id, x: foe.x, y: foe.y, z: 0, alive: true, info: { id: foe.id, side: 'enemy', defId: 'enemy_dummy' } }]]);
+    layer.onEvent(['deploy', t.id], views); layer.update(0.1, null); await settle();
+    if (skillOn) { layer.onEvent(['skill', t.id, 1], views); layer.update(0.1, null); await settle(); }
+    seen.length = 0;
+    for (const e of evs) { layer.onEvent(e, views); layer.update(0.3, null); }
+    layer.update(0.8, null);
+    return [...new Set(seen.filter((p) => !/^skill(Start|Buff)$/.test(p.kind || '')).flatMap((p) => p.names || []))].sort();
+  } finally { globalThis.fetch = fetch0; }
+}
+
+test('“打字机”\'s S1 copy (sktok_bgsnow_1, a buff — no mode, no shot of its own) in the view: its attacks are those of the mode it holds, Default / Default[D] as the sim\'s, not the −1 stand-ins; its S2 copy keeps its own shot (render/fxgame.js modeNow tokenBuffSkill; docs/rules/sim.md 「투사체의 출발·도착 점」 소환물의 일반 공격 탄)', { skip: NO_FX }, async () => {
+  const bind = JSON.parse(readFileSync(new URL('modes.json', FX), 'utf8'))[TOK];
+  for (const [skill, down] of [[0, false], [0, true], [1, false]]) {
+    const why = `S${skill + 1} copy, ${down ? 'down' : 'right'}`;
+    const { h, t } = field({ tier: 6, elite: true, skill, tok: down ? [11, 7] : [11, 5], tokDir: down ? 'DOWN' : null, seed: 4 });
+    const foe = h.spawn('enemy_dummy', { pos: down ? [9, 7] : [11, 7] });
+    assert.ok(h.runUntil(() => t.skill.active, 3), `${why}: the copy runs`);
+    assert.equal(unitInfo(t).skillIndex, skill, `${why}: its view's skill index`);
+    const mode = t.mode ?? 'Default';
+    assert.equal(mode, down ? 'Default[D]' : 'Default', `${why}: the sim's prefab mode`);
+    const n0 = (h.eventsOf('atk'), h.events.length);   // (eventsOf drains the battle's events first)
+    const after = (kind, i0, id) => h.eventsOf(kind).find((e) => e[1] === id && h.events.indexOf(e) >= i0);
+    assert.ok(h.runUntil(() => after('atk', n0, t.id), 4), `${why}: it attacks`);
+    const a0 = h.events.indexOf(/** @type {unknown[]} */ (after('atk', n0, t.id)));
+    assert.ok(h.runUntil(() => after('dmg', a0, foe.id), 2), `${why}: its shot lands`);
+    const own = (e) => (e[0] === 'swing' || e[0] === 'atk') && e[1] === t.id;
+    const span = h.events.slice(n0, h.events.indexOf(/** @type {unknown[]} */ (after('dmg', a0, foe.id))) + 1);
+    const evs = span.slice(span.findIndex(own)).filter((e) => own(e) || (e[0] === 'dmg' && e[1] === foe.id));   // (from its swing: earlier shots' hits left out)
+    const on = await typewriterFx(t, foe, evs, true), off = await typewriterFx(t, foe, evs, false);
+    if (skill === 1) assert.ok(on.includes('token_bgsnow_subbow_skill_02_hit_01') && !on.includes(bind.cast[0][0]), `${why}: its own attack (${on.join(' + ')})`);
+    else {
+      assert.deepEqual(on, off, `${why}: the attack effects with the copy on = without it`);
+      const cast = bind.cast[bind.modes.indexOf(mode)][0];
+      assert.ok(on.includes(cast), `${why}: the ${mode} mode's cast ${cast} (${on.join(' + ')})`);
+    }
     done(h);
   }
 });

@@ -2733,7 +2733,12 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   저수포' 평타는 `projectile_weedy_cannon`(총구, Attack_Loop 0.033초, 10칸/초)으로 난다. 공격 능력에 투사체가 없는 소환물(유동체의 모든 모드 — 원거리
   복사도, 사일런스의 메딕프로브 `token_10000_silent_healrb` 등; 두 클라의 소환물 프리팹 전수에서 모드 밖 투사체는 유동체 재능 2와 트라고디아(`char_1042_phatm2`)의 소환물 `token_10054_phatm2_encdool`의 붙는 탄(ATTACH, 날지 않음)뿐,
   `_actions`의 EmitProjectile 노드는 없음)은 타격 때 바로 맞힌다(오퍼레이터의 엑시아 평타와 같은 약속; 전: 원거리면 'bolt'·'arrow'를 손 속도로 날림).
-  재발 방지: `test/content/op_bgsnow.test.js` 「“打字机”'s prefab mode in the view…」(렌더가 사건의 모드를 읽는지).
+  모드를 바꾸지 않고 자기 탄도 없는 소환물 스킬(모드 바인딩 `skills[i].shot` 없음 — '타자기'의 S1 복사 `sktok_bgsnow_1`, 무한 버프의 ActiveBuffAbility)은
+  공격이 아니라 버프라, 그동안의 공격은 지금 든 모드의 능력이 한다(2026-12-16, 렌더 `fxgame.js modeNow`·`tokenBuffSkill`: 프리팹의 기본 모드, 아래로 놓였으면
+  `downOf`로 Default[D] — 시뮬 `op-bgsnow.js modeNow`와 같음; 전: 렌더가 모드 −1로 읽어 Default 꼬리와 이름 규칙 대역을 그렸고 아래 방향 시전
+  `token_bgsnow_subbow_attack_start_01_down`이 빠짐). 자기 공격이 있는 복사(S2 `skills[1].shot`)는 −1 그대로 자기 탄(`modelessTrail`), 오퍼레이터 자기
+  스킬의 −1도 그대로(fx.md 「모드를 바꾸지 않는 스킬의 공격」).
+  재발 방지: `test/content/op_bgsnow.test.js` 「“打字机”'s prefab mode in the view…」(렌더가 사건의 모드를 읽는지)·「“打字机”'s S1 copy … in the view …」(되돌려 실패를 봄).
 - **루프슈터의 부메랑**(2026-12-14, `ai.js throwBoomerang`): 던질 때는 공격의 기록대로 총구 → 대상의 명중점, 돌아올 때는 닿은 명중점에서 던진 이의 명중점으로
   (`AdvancedMovement.Comeback`·`ParacurveMovement.Comeback`: `m_targetMountPoint` = 시전자 `hitMountPoint`, 공식 클라에서 확인). 렌더 `fx/projectiles.js backFlightOf`가 같은 거리.
 - 재발 방지: `test/content/kits_shot_ends.test.js`(키트가 오퍼레이터에게서 쏘는 투사체 전수, 예외는 까닭과 함께), 틀 자리 `o`는 원인 제거 — 추출이 점마다 `fo`를 쓰고
