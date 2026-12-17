@@ -334,6 +334,8 @@ export default {
             // IsTriggerable asks CastSkill.IsAvailable, which waits for the cannon ability's Ability.get_isReady: its cooldown,
             // the Skill clip's length (`_timeMode` 1 — skillShots `cd`, tools/build-data.mjs tokenSkillShots), runs from its
             // last cast, so a cannon that fired its own skill less than that before her S3 starts does not fire again
+            // [ASSUMED: the clip's own length — whether an attack speed change shortens that cooldown with the clip is not
+            // checked against the client yet]
             const reach = num(b3.dist, 1);
             for (const c of cannonsOf(battle, unit)) {
               if (Math.abs(c.tileR - unit.tileR) + Math.abs(c.tileC - unit.tileC) > reach || !c.canAct || !c.skill || c.skill.pending) continue;
