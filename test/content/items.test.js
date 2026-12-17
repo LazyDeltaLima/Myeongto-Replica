@@ -987,7 +987,9 @@ test('家族徽章 (叙拉古): ATK +2 %/s while 隐匿 (max +100 %) until the f
     const e = foe(h);
     const hp0 = e.hp;
     hitTrue(h, u, e, 100);
-    return { ramp, dealt: hp0 - e.hp, atkAfter: u.s.atk / atk0, atk0, u };
+    const dealt = hp0 - e.hp;
+    h.step(2); // [end][finish] ends [end] at the carrier's next buff tick
+    return { ramp, dealt, atkAfter: u.s.atk / atk0, atk0, u };
   };
   let r = run([A('6_11')]);
   close(r.ramp, 1.2, '+2 % per whole second over 10.5 s', 1e-9);

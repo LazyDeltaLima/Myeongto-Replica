@@ -1539,6 +1539,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   → **스킬이 끝날 때 쓰러짐**(`battle.kill`, 죽인 쪽 없음 — 쓰러짐 효과·불굴·에기르가 봄; 이전 추정: `dying` 철수).
 - **패밀리 배지(장비 `chess_item_6_11_e`)**: 은신에 들어가면 `[buff]`가 1초마다(`waitFirstTriggerInterval`) +0.02 → **은신 한 번의 온전한 1초마다**(이전: 0.25초마다
   매끄럽게), 은신이 풀리면 `[end]`(+짝이면 `[ex]`)가 **첫 일반 피해**에 끝남(이전: 아무 피해). 
+  2026-12-18(공식 클라에서 확인 — 템플릿 노드 차례와 `Nodes.AdvancedApplyDamage.Execute`·`Buff.OnLateTick`·`BuffContainer.Tick`): ① `[ex]`는 제 참 피해가
+  취소되면(무적·수면 대상, 다 받는 보호막) `AdvancedApplyDamage`가 거짓이라 `[ex][finish]`를 안 만들어 **남고**, 다음 일반 피해에 그때의 공격력으로 다시 친다 —
+  새 은신 중에도(`[buff]` 시작은 `[end]`만 끝내고 그 값을 이어받음). 일반 피해가 대상을 쓰러뜨린 타격이면 ON_OUTPUT_DAMAGE가 그 타격보다 먼저라 `[ex]`는
+  산 대상을 친 것 — 씀(두 번째 피해는 안 냄). ② `[end]`·`[ex]`를 끝내는 `[finish]`는 ON_BUFF_LATE_ENABLE = 주인의 다음 버프 틱이라, 같은 틱의 다른 일반 피해도
+  공격력을 받고 `[ex]`도 다시 친다(우리: 그 틱이 끝난 뒤 처음 도는 확인에서 지움). ③ `[ex]`는 은신이 풀릴 때 짝을 들었으면 보너스가 0이어도(1초 못 된 은신)
+  붙는다. ④ `[ex]`의 공격력: `_cachedAtkKey`는 `_forceUseProjectileCachedAtk`·`_getCachedAtkFromBlackboard`가 둘 다 켜졌을 때만 읽고(둘 다 꺼짐) 그 밖에는
+  `CalculateDamageBySource` = 주인의 그때 공격력 × `atk_scale` → 우리 `u.s.atk × atk_scale`과 같음(추정 풀림). 이전: 첫 타격에 둘을 한꺼번에 쓰고, 보너스가
+  0이면 `[ex]`가 없었음. 재발 방지: `test/content/family-crest-timing.test.js` 「[ex] stays armed when its true damage is cancelled」.
 - **특질 `act1autochess_gar_event_consume_ammo`** (2026-10-31): 본 능력은 버프 템플릿이 아니라 동적 능력 프리팹(`battle/prefabs/[uc]dynamicabilities`,
   룬 `char_dynamic_ability_new`, 클래스 `ListenAmmoConsumeAbility`). 공식 클라에서 확인: `ON_AMMO_CONSUME`은 탄약 계수기(`AbilityEventCounter.DealCountEvent`
   → `OnEventCountConsumed`)가 **세는 이벤트 한 번마다**(공격·조준 한 번, 그때 쓴 발 수 `consumeCnt`는 이 특질이 안 씀) 나고, 검사기는 오퍼레이터만(직업 마스크에
@@ -5774,7 +5782,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `'voidHit'`: 기습 수류탄(`act1autochess_acarm064_buff[core]`)·최루가스(`act1autochess_acarm058_buff`)·전율의 빅토리아 해머(`act1autochess_acarm045_buff`)·쉐라그 만년빙
   (`act1vautochess_acarm003_buff`)·「电流维式重锤」(`act3autochess_equip_acarm140`, 거름 있음)는 `items/shared.js onDamageEnemies`, 「多功能补剂」(`…acarm131`, 거름 있음)·
   패밀리 배지(`act2autochess_equip_acarm122_global_buff[end]`·`[ex]`, 거름 있음 — `[ex]`의 참 피해가 취소되면(무적·수면, 다 받는 보호막) `AdvancedApplyDamage`가
-  거짓이라 그 뒤 타격 이펙트는 없음), 카시미어 6 `[ex]`·시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 제 참 피해가 취소되면 `FixedValueDamage`가
+  거짓이라 그 뒤 타격 이펙트는 없고 `[ex]`가 남아 다음 일반 피해에 다시 침 — 위 「패밀리 배지」 2026-12-18), 카시미어 6 `[ex]`·시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 제 참 피해가 취소되면 `FixedValueDamage`가
   거짓이라 굴림만, 공포·이펙트 없음 — 2026-12-17부터 HP에 닿은 타격에서도 같음), 아케인 취약(`act2autochess_bond_eff_arcane`), 주둔 마터호른
   `…firstdamgecold`·미즈키 `…attackslow`(ON_OUTPUT_DAMAGE). 받는 쪽 ON_TAKE_DAMAGE에 거름이 없는 위장복(`…acarm055`)·Misery 「消解空间」(`act3autochess_band22_buff`)도
   회피·무적·수면으로 취소된 타격에 돈다. 거름 있는 그래프도 모든 `'voidHit'`에 돈다(2026-12-17, 버프 템플릿으로 가림 — 공식 클라에서 확인): 우리 처리기 취소

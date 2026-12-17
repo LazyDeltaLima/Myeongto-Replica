@@ -178,23 +178,52 @@ export const BUFFS = {
   // 家族徽章 (叙拉古): while 隐匿 ATK grows atk_per_sec/s up to +max_atk until the first damage after 隐匿 ends
   //   (or leaving the field); + 叙拉古正装 ⇒ that first hit also deals atk_scale × ATK true damage.
   //   Client buff graph act2autochess_equip_acarm122_global_buff: entering 隐匿 starts a [buff] that ticks once a second
-  //   (waitFirstTriggerInterval) adding atk_per_sec — so it grows in whole seconds of each 隐匿 stint; leaving 隐匿 hands
-  //   the value to [end] (and [ex] with the partner), which end on the first 普通伤害 instance (FilterDamageModifer NORMAL:
-  //   not 溅射 / 持续 / 附加, `_filterModifierCancelled`). That filter leaves out only a damage cancelled before ON_OUTPUT_DAMAGE:
-  //   every cancelled hit of ours — dodged, 无敌 / 沉睡, a barrier's or 限伤, all cancelled after it — spends the bonus too
-  //   ('voidHit'; items/shared.js onDamageEnemies). [ex]'s AdvancedApplyDamage returns false when its own true damage is
-  //   cancelled (无敌 / 沉睡, a barrier that takes it whole): the graph stops there, no strike. Until 2026-10-31: a smooth
-  //   growth and any damage ended it
+  //   (waitFirstTriggerInterval) adding atk_per_sec — so it grows in whole seconds of each 隐匿 stint — and takes over the
+  //   value of an unspent [end], finishing it; leaving 隐匿 hands the value to [end] and, while the carrier holds the
+  //   partner (AutoChessCheckHasEquip at that moment), arms [ex] (UNIQUE) — with any stint, a bonus still 0 included.
+  //   Each acts on the carrier's 普通伤害 (FilterDamageModifer NORMAL: not 溅射 / 持续 / 附加, `_filterModifierCancelled`, which
+  //   leaves out only a damage cancelled before ON_OUTPUT_DAMAGE: every cancelled hit of ours — dodged, 无敌 / 沉睡, a
+  //   barrier's or 限伤 — counts, 'voidHit'; items/shared.js onDamageEnemies):
+  //   - [end] creates [end][finish], whose ON_BUFF_LATE_ENABLE finishes [end] at the carrier's next buff tick (Buff.OnLateTick
+  //     in BuffContainer.Tick): the other hits of that tick keep the ATK too; we drop it at the next tick's poll.
+  //   - [ex] runs AdvancedApplyDamage (PURE, `atk_scale`, the carrier's ATK at that moment — `_cachedAtkKey` is read only
+  //     with `_forceUseProjectileCachedAtk` and `_getCachedAtkFromBlackboard`, both off) and only when that returns true
+  //     (its own damage not cancelled: 无敌 / 沉睡, a barrier that takes it whole) creates [ex][finish] (ends [end] and [ex]
+  //     at the next buff tick). A cancelled one leaves [ex] armed for the next 普通伤害, whatever the ATK then and even
+  //     under a new 隐匿 ([buff] finishes only [end]). ON_OUTPUT_DAMAGE runs before the hit itself lands, so a hit that kills
+  //     its target counted the strike on a living one: spent here without a second damage.
+  //   Until 2026-10-31: a smooth growth and any damage ended it; until 2026-12-18: [ex] went with [end] on the first hit,
+  //   needed a bonus above 0, and both ended at once.
   act2autochess_equip_acarm122_global_buff: late(function chess_item_6_11_e(battle, u, p, S, rec) {
     const partner = partnerOf(p, battle);
     const key = S.key('stealth');
     const per = num(p.atk_per_sec), max = num(p.max_atk, 1);
-    /** @type {{ bonus: number, seq: number, since: number | null, ticks: number }} */
-    const st = { bonus: 0, seq: -1, since: null, ticks: 0 };
+    /** [end] holds `bonus` (end) / [ex] armed (ex); endAt / exAt: the tick their [finish] was created (−1 none) */
+    const st = { bonus: 0, seq: -1, since: /** @type {number | null} */ (null), ticks: 0, end: false, ex: false, endAt: -1, exAt: -1, busy: false };
+    const sync = () => {
+      if (u.deploySeq === st.seq) return;
+      Object.assign(st, { seq: u.deploySeq, bonus: 0, since: null, end: false, ex: false, endAt: -1, exAt: -1 });
+    };
+    // the [finish] buffs' ON_BUFF_LATE_ENABLE: the buffs end once the tick that created them is over
+    const settle = () => {
+      if (st.endAt >= 0 && battle.time > st.endAt + 1e-9) {
+        st.endAt = -1; st.end = false; st.bonus = 0;
+        battle.removeBuff(u, key);
+      }
+      if (st.exAt >= 0 && battle.time > st.exAt + 1e-9) { st.exAt = -1; st.ex = false; }
+    };
+    // [buff] ON_BUFF_FINISH: [end] with the value, [ex] with the partner
+    const endStint = () => {
+      st.since = null;
+      st.end = true;
+      if (partner && carries(battle, u, partner)) st.ex = true;
+    };
     S.every(0, () => {
-      if (u.deploySeq !== st.seq) { st.seq = u.deploySeq; st.bonus = 0; st.since = null; }
-      if (!onField(u) || !memberOf(battle, u, 'siracusaShip') || !u.s.flags.stealth) { st.since = null; return; }
-      if (st.since === null) { st.since = battle.time; st.ticks = 0; }
+      sync(); settle();
+      if (!onField(u) || !memberOf(battle, u, 'siracusaShip')) { st.since = null; return; }
+      if (!u.s.flags.stealth) { if (st.since !== null) endStint(); return; }
+      // [buff] ON_BUFF_START: takes over an unspent [end] (AssignBuffBlackboardFromOthers) and finishes it
+      if (st.since === null) { st.since = battle.time; st.ticks = 0; st.end = false; st.endAt = -1; }
       const k = Math.floor(battle.time - st.since + 1e-6);
       if (k <= st.ticks) return;
       st.ticks = k;
@@ -202,22 +231,34 @@ export const BUFFS = {
       st.bonus = Math.min(max, st.bonus + per);
       S.buff(u, { key, mods: directMods({ atk: st.bonus }), refresh: 'replace' });
     });
-    /** @param {HitEv | DamagedEv} c */
-    const spend = (c) => {
-      if (c.source !== u || !isNormalDamage(c.dmg) || st.bonus <= 0
-        || u.deploySeq !== st.seq || !onField(u) || u.s.flags.stealth) return;
-      // Read stealth at the damage event: the first hit can land before the next growth poll.
-      // Claim the bonus before the combo's synchronous damage can re-enter this handler; keep its ATK for the combo.
-      st.bonus = 0;
-      if (partner && carries(battle, u, partner) && c.target && c.target.alive && c.target.side === 'enemy') {
-        const landed = battle.dealDamage(u, c.target, { amount: u.s.atk * num(p.atk_scale), type: 'true', canDodge: false, tags: procTags('crest') }) > 0;
-        if (landed) battle.fx('strike', { x: c.target.x, y: c.target.y, id: c.target.id, src: 'item:chess_item_6_11_e', key: rec.id, from: u.id });
+    /** @param {HitEv | DamagedEv} c @param {boolean} landedHit */
+    const spend = (c, landedHit) => {
+      if (c.source !== u || !isNormalDamage(c.dmg) || st.busy) return;
+      sync();
+      if (!onField(u)) return;
+      settle();
+      // Read stealth at the damage event: the first hit can land before the next poll.
+      if (st.since !== null && !u.s.flags.stealth) endStint();
+      if (st.end && st.endAt < 0 && !u.s.flags.stealth) st.endAt = battle.time;
+      const e = c.target;
+      if (!st.ex || !e || e.side !== 'enemy') return;
+      // this hit brought it to 0 ('damaged' comes before the death is processed)
+      let landed = landedHit && (!e.alive || e.hp <= 0);
+      if (!landed && e.alive) {
+        // the guard keeps a normal hit nested in the strike's own damage from striking again
+        st.busy = true;
+        try {
+          landed = battle.dealDamage(u, e, { amount: u.s.atk * num(p.atk_scale), type: 'true', canDodge: false, tags: procTags('crest') }) > 0;
+        } finally { st.busy = false; }
       }
-      battle.removeBuff(u, key);
+      if (!landed) return;
+      if (st.exAt < 0) st.exAt = battle.time;
+      if (st.end && st.endAt < 0) st.endAt = battle.time;
+      battle.fx('strike', { x: e.x, y: e.y, id: e.id, src: 'item:chess_item_6_11_e', key: rec.id, from: u.id });
     };
-    S.on('damaged', (c) => { if (c.amount > 0) spend(c); });
-    S.on('voidHit', (c) => spend(c));
-    S.on('death', (c) => { if (c.unit === u) st.bonus = 0; });
+    S.on('damaged', (c) => { if (c.amount > 0) spend(c, true); });
+    S.on('voidHit', (c) => spend(c, false));
+    S.on('death', (c) => { if (c.unit === u) st.seq = -1; });
   }),
   // 叙拉古正装: allies on the two tiles beside the carrier ("左右两格", perpendicular to its direction: the facing-RIGHT
   // offsets (±1, 0) rotated by its dir) get ASPD +attack_speed

@@ -35,30 +35,89 @@ test('Family Crest consumes the first damage immediately after stealth is remove
     const hp = h.enemy('enemy_dummy').hp;
     hit(h);
     close(hp - h.enemy('enemy_dummy').hp, 100 + (suit ? atk * 8 : 0));
-    close(u.s.atk, u.base.atk);
     assert.equal(crestHits(h).length, suit ? 1 : 0);
+    // [end][finish] / [ex][finish] end the two at the carrier's next buff tick (ON_BUFF_LATE_ENABLE): a second hit of the
+    // same tick still has the ATK and strikes again
     hit(h);
-    assert.equal(crestHits(h).length, suit ? 1 : 0, 'the second damage cannot reuse the charge');
+    close(u.s.atk, atk);
+    assert.equal(crestHits(h).length, suit ? 2 : 0);
+    h.step(2); // a hit between steps belongs to the tick the next step runs
+    close(u.s.atk, u.base.atk);
+    hit(h);
+    assert.equal(crestHits(h).length, suit ? 2 : 0, 'a later damage cannot reuse the charge');
     checkInvariants(h.b);
     assert.deepEqual(h.b.errors, []);
   }
 });
 
-test('Family Crest ignores damage while stealth is active, including after a polled exit and re-entry', () => {
+test('Family Crest keeps the ATK through damage under stealth; an armed [ex] strikes even under a new stealth', () => {
   const h = fixture(), u = h.unit(1);
   const atk = u.s.atk;
-  hit(h);
-  close(u.s.atk, atk);
-  h.b.removeBuff(u, 'stealth');
-  h.run(0.3); // The old poll has armed the charge, but a new stealth period still protects it.
-  h.b.applyStatus(u, 'stealth', { duration: 20 });
   hit(h);
   assert.equal(crestHits(h).length, 0);
   close(u.s.atk, atk);
   h.b.removeBuff(u, 'stealth');
+  h.run(0.3); // the poll has seen the stint end: [end] holds the ATK, [ex] is armed
+  h.b.applyStatus(u, 'stealth', { duration: 20 });
+  hit(h); // [ex] has no stealth check and a new [buff] finishes only [end] (taking over its ATK)
+  assert.equal(crestHits(h).length, 1);
+  close(crestHits(h)[0].amount, atk * 8);
+  h.step(2);
+  close(u.s.atk, atk);
+  h.b.removeBuff(u, 'stealth');
+  hit(h); // this stint's end armed a new [ex]
+  assert.equal(crestHits(h).length, 2);
+  h.step(2);
+  close(u.s.atk, u.base.atk);
+});
+
+test('Family Crest [ex] stays armed when its true damage is cancelled, and strikes the next ordinary hit with the ATK then', () => {
+  const h = fixture(), u = h.unit(1), e = h.enemy('enemy_dummy');
+  h.b.removeBuff(u, 'stealth');
+  assert.ok(h.b.applyStatus(e, 'sleep', { duration: 0.5 }));
+  const hp = e.hp;
+  hit(h); // 沉睡: the hit and [ex]'s AdvancedApplyDamage are both cancelled — no [ex][finish]
+  assert.equal(crestHits(h).length, 0);
+  assert.equal(e.hp, hp);
+  h.run(0.6); // [end] went with that hit's tick; the sleep is over
+  close(u.s.atk, u.base.atk);
   hit(h);
   assert.equal(crestHits(h).length, 1);
+  close(crestHits(h)[0].amount, u.base.atk * 8);
+  h.step(2);
+  hit(h);
+  assert.equal(crestHits(h).length, 1, 'spent once it landed');
+  checkInvariants(h.b);
+  assert.deepEqual(h.b.errors, []);
+});
+
+test('Family Crest arms [ex] after a stealth stint too short to grow, and spends it on a hit that kills its target', () => {
+  const h = fixture();
+  const u = h.unit(1);
+  h.b.removeBuff(u, 'stealth');
+  hit(h);
+  h.step(2);
+  assert.equal(crestHits(h).length, 1);
+  h.b.applyStatus(u, 'stealth', { duration: 20 });
+  h.run(0.5); // no whole second: the bonus stays 0, yet the stint's end arms [ex]
   close(u.s.atk, u.base.atk);
+  h.b.removeBuff(u, 'stealth');
+  hit(h);
+  h.step(2);
+  assert.equal(crestHits(h).length, 2);
+  close(crestHits(h)[1].amount, u.base.atk * 8);
+  // ON_OUTPUT_DAMAGE runs before the hit lands: on a killing hit [ex] struck a living target, so it is spent
+  h.b.applyStatus(u, 'stealth', { duration: 20 });
+  h.run(0.5);
+  h.b.removeBuff(u, 'stealth');
+  const e = h.enemy('enemy_dummy');
+  hit(h, e.hp + 1);
+  assert.ok(!e.alive);
+  const e2 = h.spawn('dummy', { pos: [10, 8] });
+  h.step(2);
+  h.b.dealDamage(u, e2, { amount: 100, type: 'true', canDodge: false });
+  assert.equal(crestHits(h).length, 2);
+  assert.deepEqual(h.b.errors, []);
 });
 
 test('Family Crest does not re-arm the spent charge at the next poll, and can charge again under new stealth', () => {
@@ -102,6 +161,7 @@ test('Family Crest claims the charge before synchronous ordinary damage re-enter
   hit(h);
   assert.equal(nested, 1);
   close(hp - h.enemy('enemy_dummy').hp, 100 + atk * 8 + 7);
+  h.step(2);
   close(u.s.atk, u.base.atk);
   assert.deepEqual(h.b.errors, []);
 });
