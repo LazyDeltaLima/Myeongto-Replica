@@ -1865,7 +1865,7 @@
           "title": {"id":"comment_6","name":"挥金如土","picId":"comment_icon_6","text":"消耗资金最多"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":200,"bossDamage":240336,"dmgDealt":3103658,"gold":123,"itemsEquipped":14,"kills":288,"leaks":30,"lpLost":5,"merges":3,"perfectRounds":11,"refreshes":10},
+          "stats": {"activatedLayers":200,"bossDamage":240049,"dmgDealt":3103371,"gold":123,"itemsEquipped":14,"kills":288,"leaks":30,"lpLost":5,"merges":3,"perfectRounds":11,"refreshes":10},
           "lineup": ["4_14_a@12,3[6_05_e_a+3_07_e_a]","1_17_b@11,3[4_03_e_a+1_01_e_a]","6_02_a@11,8","6_11_a@10,3","3_12_a@10,4","1_19_b@10,7[4_05_e_a+6_09_e_a]","3_05_a@10,8[3_08_e_a+4_07_e_b]","5_12_b@9,8[5_09_e_a+3_03_e_a]"],
           "bonds": ["arcaneShip 2/47","deputShip 0/2","emptyShip 0/2","kazimierzShip 1/8","maniShip 1/0","preciShip 1/47","raidShip 1/28","skillfulShip 0/2","soloShip 0/2","steadShip 0/23","suntShip 1/0","swiftShip 1/70","yanShip 0/1"]
         },
@@ -1879,7 +1879,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":230,"bossDamage":539664,"dmgDealt":3899595,"gold":128,"itemsEquipped":20,"kills":315,"leaks":4,"lpLost":1,"merges":4,"perfectRounds":11,"refreshes":14},
+          "stats": {"activatedLayers":230,"bossDamage":539951,"dmgDealt":3899882,"gold":128,"itemsEquipped":20,"kills":315,"leaks":4,"lpLost":1,"merges":4,"perfectRounds":11,"refreshes":14},
           "lineup": ["1_17_a@12,3","4_01_b@12,8[4_05_e_a+4_02_e_a]","6_12_a@11,3[5_02_e_a+3_05_e_a]","5_12_a@11,8","1_01_b@10,3[1_05_e_b+3_01_e_b]","5_07_a@10,7[1_02_e_a+3_05_e_b]","3_05_a@10,8[4_03_e_a]","6_01_a@9,8[6_02_e_a+3_02_e_a]"],
           "bonds": ["arcaneShip 2/32","deputShip 0/8","kazimierzShip 0/8","lateranoShip 1/20","preciShip 2/36","raidShip 1/127","sargonShip 0/2","steadShip 1/7","suntShip 1/8","swiftShip 0/24"]
         }

@@ -15,7 +15,7 @@ import { tileBindView } from '../../server/sim/content/enemies/leaders.js';
 import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn, enemyMode } from '../../server/sim/ai.js';
 import { enemyHasCombat, prefabUnblockable, PREFAB_UNBLOCKABLE } from '../../server/sim/battle/blocking.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
-import { MOVE_SCALE } from '../../server/sim/constants.js';
+import { MOVE_SCALE, COLS } from '../../server/sim/constants.js';
 import { leftTheTables } from '../helpers/act3LeftTables.js';
 import { silenceMismatches } from '../helpers/enemySilence.js';
 
@@ -5123,7 +5123,7 @@ test('阿利斯泰尔: 王权号令 strikes a plus shape (ATK×2) and drops equi
   approx(h.unit('t_wall').stats.taken + h.unit('t_wall2').stats.taken, 2 * e.s.atk * 2);
   const eq = h.b.units.filter((u) => /enemy_100(28|29|30)/.test(u.defId));
   assert.equal(eq.length, 1);
-  // (picked up where it fell — its buffs, boss:equip's invulnerable / untargetable among them, ended as it left:
+  // (picked up where it fell — its buffs, boss:equip's untargetable among them, ended as it left:
   // Entity.OnFinish → BuffContainer.Clear, battle/deploy.js _remove)
   assert.ok(!eq[0].alive && !eq[0].buffs.length, 'its buffs end with it');
   h.run(2.2);
@@ -5154,13 +5154,21 @@ test('阿利斯泰尔 SP: +1/s through a stun (SpController stops only for SP_RE
 });
 
 for (const key of ['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand']) {
-  test(`${nm(key)}: dropped equipment is inert (invulnerable, untargetable, never moves) until animated`, () => {
+  // enemy_vtmstr_equip_tr (prefab CommonAbilities/Ability0): TARGET_FREE · ALLY_TARGET_FREE · UNMOVABLE_PRIVATE · HEAL_FREE,
+  // immune 0 · 11 · 12 · 16 + combo SLEEPING, no INVINCIBLE (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」)
+  test(`${nm(key)}: dropped equipment is inert (untargetable, never moves, not invulnerable) until animated`, () => {
     const h = bossArena({ units: [{ chessId: 't_gun', row: 12, col: 3 }] });
     h.step();
     const q = put(h, key, [3, 6], { tag: 'part', move: true, route: { motion: 'FLY', start: [3, 6], end: [3, 6], steps: [{ t: 'wait', s: 999 }] } });
     h.run(3);
-    assert.ok(q.alive && q.s.flags.invulnerable && q.s.flags.untargetable);
-    assert.equal(q.stats.taken, 0);
+    assert.ok(q.alive && q.s.flags.untargetable && q.s.flags.noMove && q.s.flags.healFree);
+    assert.ok(!q.s.flags.invulnerable, 'no INVINCIBLE in its passive buff');
+    assert.equal(q.stats.taken, 0, 'the gun never selects it');
+    const gun = h.unit('t_gun');
+    for (const st of ['stun', 'disarm', 'silence', 'freeze', 'sleep']) assert.equal(h.b.applyStatus(q, st, { duration: 5, source: gun }), false, `immune to ${st}`);
+    // damage that reaches it without a selector hurts it (IsUnhurtableWithModifier: INVINCIBLE or disappeared only)
+    h.b.dealDamage(null, q, { amount: 30, type: 'true', canDodge: false, sourceless: true });
+    assert.equal(q.hp, q.s.maxHp - 30);
     // enemy_vtmstr_equip_tr's ON_BUFF_START on a tile that is no HIGHLAND: ChangeMotionMode WALK (data `tileLift.low`,
     // battle/spawns.js — docs/rules/render.md 「적 몸의 높이」); the view learns it from the spawn record
     assert.ok(h.b.grid.isLow(3, 6));
@@ -5382,6 +5390,38 @@ test('阿利斯泰尔 冲击式施术单元: 莫非王土 puts a 黄金回响 on
 
 // official: equipment prefab Talents/2 (aura on its own tile `0-1`: enemy_vtmstr_equip_A/B/C[char], validator profession
 // mask 639, targetMotion WALK_ONLY) — the operator standing there takes it; one piece per operator
+// sbell2_t1[enemy_enter] / [s2_dot] skip an enemy holding TARGET_FREE, INVINCIBLE or INVISIBLE (CheckAbnormalFlags, any of
+// them): 王权号令's pieces, untargetable but not invulnerable, take no snow damage (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」)
+test('real match path: 圣聆初雪\'s snow spares a piece of 王权号令 lying on it, an ordinary enemy there takes it', async () => {
+  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 11 }).start();
+  h.toPrep(4);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  give(m, ps, 'chess_char_6_02_a', 'board', legalTileFor(m, ps, 'chess_char_6_02_a'));
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'eq', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  b.start();
+  m.dispose?.();
+  const sb = b.allyUnits.find((u) => u.def?.charId === 'char_1046_sbell2');
+  assert.ok(sb, '圣聆初雪 on the field');
+  b.step();
+  // a piece and a pinned slime on low tiles of her range, where her snow lies (talent `first_snow`, then each interval)
+  const low = (sb.rangeKeys || []).map((k) => [Math.floor(k / COLS), k % COLS]).filter(([r, c]) => b.grid.inRect(r, c) && b.grid.isLow(r, c) && !b.unitAt(r, c));
+  assert.ok(low.length >= 2, 'low tiles in her range');
+  const pin = (/** @type {number[]} */ t) => ({ motion: 'WALK', start: t, end: t, steps: [{ t: 'wait', s: 999 }] });
+  const pieces = [], slimes = [];
+  for (const t of low.slice(0, 3)) {
+    pieces.push(b.spawnEnemy('enemy_10029_vtshld', { pos: t, route: pin(t), tag: 'part', countInTotal: false }));
+    slimes.push(b.spawnEnemy('enemy_1007_slime', { pos: t, route: pin(t), mods: { speedMul: 0 } }));
+  }
+  while (b.time < 20 && !b.finished) { b.step(); b.drainEvents(); }
+  assert.ok(slimes.some((x) => x && x.stats.taken > 0), 'the snow hurt an ordinary enemy on it');
+  assert.ok(pieces.every((q) => q && q.alive && q.stats.taken === 0), 'no piece took snow damage');
+});
+
 test('阿利斯泰尔 equipment: an operator on a piece\'s tile picks it up — 未装配刀片 ATK +30 %, 防护背心 DEF +30 %; one piece per operator, the piece is gone', () => {
   const units = [{ chessId: 't_blade', row: 10, col: 6 }, { chessId: 't_wall', row: 11, col: 6 }];
   const h = bossArena({ units, chess: { t_wall: WALL('t_wall', { def: 300 }) } });

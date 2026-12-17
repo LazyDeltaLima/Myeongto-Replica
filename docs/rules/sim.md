@@ -3418,6 +3418,16 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     열고, 그 피해와 창 안의 다른 피해마다 무출처 법술 `2.value` 800(`NoSourceDamage` `_multiplierByKey` false → `cnt`를 읽지 않음, ×1) + `2.not_combat` 10 s
     战栗. 800은 무출처라 다시 장전·창을 건드리지 않는다. 원소 손상은 이 「준 피해」에 들지 않는다(원소 피해는 `ON_AFTER_OUTPUT_ELEMENT_DAMAGE` 83만, 장비 템플릿은
     `ON_OUTPUT_DAMAGE` 11만 들음). 둘 다 공식 대조 14·15번(옛 [ASSUMED]).
+- **놓인 장비의 이상 플래그** (2026-12-17, 공식 클라에서 확인): 프리팹 `CommonAbilities/Ability0`의 상시 버프 `enemy_vtmstr_equip_tr`가
+  TARGET_FREE(2)·ALLY_TARGET_FREE(15)·UNMOVABLE_PRIVATE(22)·HEAL_FREE(7)를 켜고 기절·缴械·침묵·빙결(0·11·12·16)과 수면(콤보 SLEEPING)에 면역이다 —
+  **무적(INVINCIBLE 5)은 없다**. 어느 쪽 선택기도 장비를 고르지 않지만(`TargetOptions._VerifyAdvanced`), 피해를 무효로 하는 것은 무적이거나 사라진 대상뿐이라
+  (`Entity.OnTakeDamage` → `IsUnhurtableWithModifier`: 무적·사라짐일 때만 그 안에서 대상 불가를 봄) 선택기 없이 닿은 피해는 장비(HP 100·방어 0)를 깎는다.
+  우리: `kitEquip`의 `boss:equip`이 `untargetable`·`noMove`·`healFree`와 면역(`EQUIP_IMMUNE`)을 준다. 선택기 없이 칸·주변을 도는 피해 가운데 공식이 이 플래그로
+  거르는 것은 우리도 거른다 — 圣聆初雪(`char_1046_sbell2`) 눈의 들어설 때·S2 지속 피해(`sbell2_t1[enemy_enter]`·`[s2_dot]`의 `CheckAbnormalFlags`
+  TARGET_FREE·INVINCIBLE·INVISIBLE, 하나라도 있으면 건너뜀), 규정 시라쿠사 6(`act3autochess_bond_eff_siracusa_power[enemy]` `AOEDamage`의 TargetOptions —
+  적 같은 편 ALLY_TARGET_FREE를 거름). 옛 동작(2026-12-17까지): `invulnerable`로 어떤 피해도 안 들어가고 다른 편 상태 이상도 안 붙었다. 테스트
+  `enemies_bosses.test.js` 「… dropped equipment is inert …」·「real match path: 圣聆初雪's snow spares a piece …」.
+  재발 방지: test/content/enemies_bosses.test.js
 - **黄金回响**: 【莫非王土】가 冲击式施术单元을 활성화하면 `enemy_vtlionk_s2`가 그 장비 칸에 `trap_185_vtlntw`(SpawnTokenOnTargetTile, 레벨 1 PHASE_0)를 놓고
   장비를 지운다. 적 진영 장치(토큰 프리팹 `_sideType` ENEMY, `pkgrps/btl_pfb_tokens_1`): HP 8000·ATK 425·DEF 150·RES 70(character_table), 일반 공격
   3.8 s마다 범위 `x-1`(자기 칸에서 맨해튼 2 이내 13칸) 오퍼레이터 1명(엔진 순서 저지자 → 도발 → 최근 배치 = HATRED_DES)에게 ATK 100 % 법술(Attack

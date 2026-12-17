@@ -901,7 +901,7 @@
         "weightless": 4,
         "zone": 147
       },
-      "snaps": "729b1759 2f86b55c 9a5534aa fb77d054 34373993 45907249 ccc27907 b4498051 8d608704 5263f030 54abba8b 2397123a bc21407b 425a14ad 4661ef97 52c3db8c 2a901e47 02190381 f5938fe3 f1d4ee06"
+      "snaps": "729b1759 2f86b55c 9a5534aa fb77d054 34373993 45907249 79d29720 4d1b7cd5 9215e6bb ae8737dd d0a5b1c0 830d626e a04e7532 d9bf335f f9b2a4ee 3e3ef9d5 2ddacca6 4d8a10ed 4e84dad5 dc89b9b4"
     },
     "boss-boss_6-solo": {
       "about": "阿利斯泰尔，帝国余晖 solo pool 3980000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",
@@ -953,7 +953,7 @@
       "hooks": [1,46,6000,262,262,445,445,1152,30,32,25,24,0,11444,95,2,20,2,1,26,0,0,0],
       "events": {"atk":341,"deploy":20,"die":30,"dmg":423,"engage":7,"face":17,"fx":196,"heal":6,"hide":6,"leak":2,"skill":52,"spawn":36,"status":339,"swing":276,"voidHit":22},
       "fx": {"appear":3,"bandage":1,"charges":12,"disappear":3,"enemySkill":18,"equip":10,"featherArrow":7,"flame":4,"garrisonGrant":1,"healField":1,"jungleSoul":2,"mote":26,"motes":22,"redistribute":15,"reweave":1,"rockslide":1,"sandChains":5,"slash":30,"stacks":3,"summon":6,"sword":3,"talent":5,"telegraph":12,"truesilver":3,"vest":2},
-      "snaps": "2d90b160 42703204 bd2d0242 f42c8826 021b6243 4d6b72bb 0dab2222 a0f5b5bd a81905e2 e85c8680 e1b329dd 011b9f38 7e8d6eac 698ac031 669b0f66 8756d41b e294fea2 57f9e2ff c9f4ebe8 7329574f"
+      "snaps": "2d90b160 79b79109 b5769472 0e8e79d6 e1bb28f9 004629ee 10796987 2a0cd690 3ccbddd7 b326d922 a965f7be c06ecb65 6b0cef2a 5e13ec34 da6a1564 1045c175 6a87cf4d c176e086 95e3e19a a2a211af"
     },
     "boss-boss_7-pair": {
       "about": "“萨米的意志” pair pool 4000000: chess_char_6_03_b chess_char_6_06_b chess_char_6_07_b chess_char_6_01_b chess_char_6_02_b chess_char_6_04_b chess_char_6_05_b chess_char_6_08_b chess_char_6_09_b chess_char_6_11_b token_10017_skadi2_dedant token_10030_mlyss_wtrman | chess_char_6_15_b chess_char_6_19_b chess_char_5_01_b chess_char_6_17_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b chess_char_6_18_b chess_char_6_20_b",
@@ -1679,7 +1679,7 @@
       "hooks": [1,24,5100,14,14,44,118,3536,10,14,7,6,7,10877,13,0,11,0,1,10,0,0,0],
       "events": {"atk":17,"bounty":1,"castHit":1,"deploy":13,"die":14,"dmg":45,"engage":2,"face":6,"fx":53,"skill":13,"spawn":20,"status":130,"swing":19},
       "fx": {"bombard":7,"bombardShell":7,"kitHit":6,"lightning":3,"lock":7,"scorchBurst":7,"snow":5,"stacks":5,"storm":1,"talent":1,"tide":4},
-      "snaps": "5ce7a074 96023e34 f8f01d47 17bf2830 47459332 9890336d 95688523 5cf4e0a7 5066ee30 b963f833 39955ae4 04ed9f5e 82a0ff1f 507e5696 80ea5df0 6f049cc8 b27ae63e"
+      "snaps": "7fa15d2a fb292726 a684e9d6 6ddd4c80 df74f445 eaf20518 e7137436 3385d984 80b60067 7e88ccc3 bb50e2a1 9d71c32e 4a4f4082 8d841693 90f7b594 aeb51477 f57ebf5b"
     },
     "unite-2": {
       "about": "联防 2 helper(s), 11 leaked: chess_char_6_15_b chess_char_6_17_b chess_char_6_09_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b token_10030_mlyss_wtrman | chess_char_6_19_b chess_char_5_01_b chess_char_5_05_b chess_char_5_06_b chess_char_6_18_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b",
@@ -1731,7 +1731,7 @@
       "hooks": [1,38,6900,158,158,212,437,352,10,16,11,9,0,22301,111,9,11,0,1,10,0,0,0],
       "events": {"atk":298,"bounty":1,"deploy":23,"die":16,"dmg":209,"engage":4,"face":97,"fx":1032,"heal":178,"skill":20,"spawn":33,"status":77,"swing":195,"voidHit":3},
       "fx": {"blink":3,"copy":1,"drone":397,"drones":4,"garrisonGrant":1,"manifoldUp":1,"radiantSword":1,"shieldBreak":3,"summon":1,"sunBurst":1,"talent":3,"whitw2Drones":616},
-      "snaps": "d61f5cf2 1b835a00 5b438afd e1e84311 a43dd230 1d8cbff0 8d47410b a90f0e9f 822245f9 f3e4d3ed f88036f5 f0261a9e e0023ba1 e3e757fe bebbc86f 79535f0b de46554d b4455cc8 5d968ace 3292fe9d ac91db88 cf04b2d7 4b7d4950"
+      "snaps": "d61f5cf2 4ea9e475 a395785c 590fcf15 45a6b724 b805820d 35b21fc0 c0598e92 fd52c9a7 f391952a f4841d71 c3a45aee 8794540c 7b969a28 10e32414 8692d48f 186fa05a 39601ca1 2f777a43 9737ddac 443dc328 b33212e5 0f79a785"
     },
     "unite-4-wide": {
       "about": "联防 4 helper(s), 11 leaked: chess_char_5_08_b chess_char_5_11_b chess_char_5_13_b chess_char_5_14_b chess_char_5_07_b chess_char_5_10_b chess_char_5_12_b chess_char_5_15_b | chess_char_5_19_b chess_char_4_01_b chess_char_5_17_b chess_char_5_20_b chess_char_5_21_b chess_char_5_22_b chess_char_5_23_b chess_char_4_02_b | chess_char_4_11_b chess_char_4_04_b chess_char_4_07_b chess_char_4_09_b chess_char_4_06_b chess_char_4_10_b chess_char_4_12_b chess_char_4_13_b token_10041_cathy_catsld token_10041_cathy_catsld | chess_char_4_17_b chess_char_4_18_b chess_char_4_19_b chess_char_4_22_b chess_char_4_16_b chess_char_4_14_b chess_char_4_20_b chess_char_4_21_b",
@@ -1866,7 +1866,7 @@
       "hooks": [1,54,10350,273,273,1259,1743,5975,15,27,22,21,5,45337,185,9,11,0,1,15,0,0,0],
       "events": {"atk":681,"bounty":1,"deploy":43,"die":27,"dmg":1259,"engage":3,"face":107,"fx":1966,"heal":731,"skill":43,"spawn":37,"status":680,"swing":280},
       "fx": {"airstrike":2,"blink":3,"bombard":5,"bombardShell":5,"camouflage":3,"charges":2,"drone":635,"drones":5,"garrisonGrant":2,"kitHit":1,"link":2,"lock":5,"manifoldDown":5,"manifoldUp":6,"mote":103,"motes":118,"redistribute":60,"reweave":4,"snow":5,"spGift":1,"stacks":21,"sunBurst":2,"talent":4,"tide":7,"whitw2Drones":960},
-      "snaps": "ba243311 b9789227 ff21f732 2fd942c7 31244efc 395d81ce 783d5074 9d7cf1c4 0f1b3adf 0b67cd2f 2f6e57b9 fe10bb01 c6083ceb 05005c47 448768da 13414c19 deef0a23 88dd9004 f84afd1d 392bb162 268b472d dfefec69 08182a03 f77af48d 1760f89d fec99f5c 465d0773 f7cf9cbf e1f46adc d0accd2e b15298cf 2bf63b7a 793adcd3 6d646720 33340518"
+      "snaps": "ba243311 b0d1ca24 5af9726a 0044637f 002ff2c6 c370088a 1af74161 4d92ed1e 89729ce6 c0ae6c0d 9100da56 e1aca1eb 7933aa53 8c0e1644 f1f14661 563ba8d8 fa4f8217 2c402e9c 3bb49880 845c2e20 dc23ba9e bd27ecda ee9d9cf9 042332e7 36628087 e2ef8cbb 60ad459c d56ee688 f316e3b4 9f75c923 4e92bd63 bd816674 0f23bd47 024b37c3 27c440bb"
     }
   }
 }

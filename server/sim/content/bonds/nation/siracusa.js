@@ -107,8 +107,11 @@ function installSiracusaAct3(battle, pid, bb, members) {
     const limit = num(bb.abnormal_buff_count_limit, 2);
     for (const e of battle.enemies.slice()) {
       if (!e.alive || !e.deployed || abnormalCount(e) < limit) continue;
+      // AOEDamage's TargetOptions (targetSide ALLY of the enemy, `ignoreAllyTargetFree` off) drop an ALLY_TARGET_FREE enemy:
+      // 王权号令's pieces (공식 클라에서 확인 2026-12-17). [추정·엔진: our other `untargetable` enemies are left out the same way —
+      // as critic.js bothSidesAt]
       for (const x of battle.enemiesInRadius(e.x, e.y, 1.1)) {
-        if (x.alive) battle.dealDamage(null, x, { amount, type: 'true', canDodge: false, sourceless: true, isSplash: true, tags: ['bond:siracusa'] });
+        if (x.alive && !x.s.flags.untargetable) battle.dealDamage(null, x, { amount, type: 'true', canDodge: false, sourceless: true, isSplash: true, tags: ['bond:siracusa'] });
       }
       S.tplFx(battle, e, 'map_v079_hit01', e);
     }

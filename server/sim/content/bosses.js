@@ -2096,12 +2096,15 @@ function kitLion(ab, e, b) {
   ];
 }
 
+/** The statuses a piece is immune to (enemy_vtmstr_equip_tr abnormalImmunes 0 · 11 · 12 · 16, combo immune SLEEPING). */
+const EQUIP_IMMUNE = Object.freeze(['stun', 'disarm', 'silence', 'freeze', 'sleep']);
+
 /** Whether operator `u` holds one of 王权号令's pieces (enemy_vtmstr_equip_char[A/B/C]). @param {Unit} u */
 const holdsEquip = (u) => Object.values(HELD_BUFF).some((k) => u.findBuff(k));
 
 /**
- * 王权号令's pieces (official client — research boss-patterns §2): inert where they lie (invulnerable, untargetable, never
- * move) until 莫非王土 animates one. Each carries an aura on its own tile (prefab Talents/2, range `0-1`) that hands its
+ * 王权号令's pieces (official client — research boss-patterns §2): inert where they lie (untargetable, never move, no
+ * INVINCIBLE — see `spawn`) until 莫非王土 animates one. Each carries an aura on its own tile (prefab Talents/2, range `0-1`) that hands its
  * `[char]` buff to an operator standing there — at any moment, so also one deployed, redeployed or moved there later —
  * of any class (profession mask 639: no summon, no device) on the ground (targetMotion WALK_ONLY: no 起飞 operator). The
  * buff (enemy_vtmstr_equip_A/B/C[char]) refuses an operator that already holds a piece; else the operator keeps it for
@@ -2122,7 +2125,15 @@ function kitEquip(ab, e) {
     b.kill(q, null);
   };
   return [{
-    spawn(b, q) { b.addBuff(q, { key: 'boss:equip', persist: true, flags: { invulnerable: true, untargetable: true, noMove: true } }); },
+    // the prefab's CommonAbilities/Ability0 passive buff enemy_vtmstr_equip_tr: abnormal flags TARGET_FREE · ALLY_TARGET_FREE
+    // (untargetable — no selector of either side takes it), UNMOVABLE_PRIVATE (noMove), HEAL_FREE (healFree); immune to
+    // STUNNED · DISARMED · SILENCED · FROZEN and the combo SLEEPING. No INVINCIBLE: the client voids damage only on an
+    // INVINCIBLE or disappeared entity (Entity.OnTakeDamage → IsUnhurtableWithModifier), so damage that reaches a piece
+    // without a selector hurts it (공식 클라에서 확인 — docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」; until 2026-12-17 invulnerable)
+    spawn(b, q, a, abx) {
+      b.addBuff(q, { key: 'boss:equip', persist: true, flags: { untargetable: true, noMove: true, healFree: true } });
+      abx.immune = new Set([...(abx.immune || []), ...EQUIP_IMMUNE]);
+    },
     tick(b, q) {
       if (!EQUIP_KEYS.includes(q.defId)) return;
       const u = b.unitAt(Math.round(q.y), Math.round(q.x));

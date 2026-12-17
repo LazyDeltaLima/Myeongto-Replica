@@ -518,7 +518,7 @@
       "hooks": [1,102,4200,576,576,1252,1566,4776,55,87,25,24,0,18237,310,51,73,30,1,69,4,0,0],
       "events": {"atk":658,"bounty":3,"castHit":8,"deploy":27,"die":57,"dmg":1290,"engage":10,"face":58,"fx":204,"heal":76,"layer":4,"leak":30,"skill":48,"spawn":89,"status":477,"swing":611,"tplfx":10},
       "fx": {"aoe":1,"disappear":2,"dp":24,"enemySkill":5,"enemySkillReady":4,"explode":1,"garrison":2,"kitHit":71,"liberate":10,"mitmReborn":4,"mitmSkill":2,"palsy":6,"phase":17,"pulse":12,"saltWard":2,"stacks":14,"summon":2,"takeoff":3,"telegraph":3,"zone":19},
-      "snaps": "d3498a63 eb012a9a d6e88103 f8ab0a4b 8ccc1f9b 6d65c8b0 c5df2fc8 d839546c e64a1153 1ec5f37c 40953b91 8bf6cfaa 1766e18a 948934e6"
+      "snaps": "d3498a63 7c608c5d 16baa168 4e387ca6 e8c5d6d8 f897e736 6614be5a 057acffa 8a256e0a f20623fb db6cd28e 951947ef b6d01a43 8c85ea58"
     },
     "roster-008": {
       "about": "pass 0 band 3: chess_char_3_01_a chess_char_3_04_a chess_char_2_21_b chess_char_3_07_a chess_char_2_22_b chess_char_2_23_b chess_char_2_24_b chess_char_3_02_a chess_char_3_03_a chess_char_3_05_a chess_char_3_06_a chess_char_3_08_a",
@@ -578,7 +578,7 @@
       "hooks": [1,110,4200,716,716,1727,1993,7410,89,97,39,39,23,30870,945,61,96,8,1,89,3,0,0],
       "events": {"atk":925,"bounty":5,"castHit":5,"deploy":14,"die":89,"dmg":1712,"engage":9,"face":66,"fx":187,"heal":691,"hide":14,"layer":3,"leak":8,"skill":77,"spawn":108,"status":698,"swing":789,"tplfx":4,"voidHit":10},
       "fx": {"cannon":22,"charges":6,"devour":1,"dodge":5,"drone":70,"droneBack":2,"enemyShot":3,"enemySkill":3,"explode":11,"garrison":3,"kitHit":6,"shieldBreak":1,"stacks":23,"steal":4,"summon":1,"talent":1,"taraxaFly":4,"taraxaSecond":8,"telegraph":6,"volley":3,"zone":4},
-      "snaps": "6606ff5e 1e95eca8 f6a14869 367f3a50 1918e0fb 0d25ecb6 37f78137 4ddd6cd4 c5440346 71bf0e58 220f0a5b 057d21d4 e304f95c e20ca400"
+      "snaps": "6606ff5e 4736bf59 e76393a1 f881d649 e17ef5ab 52a7ab85 b6362899 261c2d8b 44471f95 d4fd23fd 013e0d07 2cd3a156 12bdd28c dd8bd640"
     },
     "roster-009": {
       "about": "pass 0 band 3: chess_char_3_10_a chess_char_3_12_a chess_char_3_13_a chess_char_3_19_a chess_char_3_11_a chess_char_3_20_a chess_char_3_18_a chess_char_3_09_a chess_char_3_14_a chess_char_3_15_a chess_char_3_16_a chess_char_3_17_a token_10018_robrta_mach token_10018_robrta_mach token_10028_vigil_wolf",
@@ -639,7 +639,7 @@
       "hooks": [1,123,4200,677,677,1464,1463,9010,85,105,26,22,0,14607,247,80,94,12,1,100,2,0,2],
       "events": {"atk":989,"bounty":3,"deploy":29,"die":93,"dmg":1462,"engage":12,"face":61,"fx":141,"heal":19,"layer":2,"leak":12,"skill":48,"spawn":109,"status":511,"swing":732,"tplfx":11,"voidHit":3},
       "fx": {"blink":2,"camouflage":3,"dodge":2,"dp":7,"enemyShot":7,"enemySkill":21,"enemySkillEnd":2,"enemySkillReady":19,"explode":2,"garrison":2,"kitHit":55,"parry":1,"shield":2,"shieldBreak":1,"sp":3,"summon":5,"telegraph":1,"teleport":1,"wolfCount":1,"wolfShadow":2,"wolfShadowLost":1,"wolfSwitch":1},
-      "snaps": "f41cc607 1dee3284 36f74032 bda819bb fd42369b 2ab7dbcb 2769f62d 7e4fc84f 2ad8febe 4a3b1a16 7756ab82 d59bf204 9d5bcd3a 404c00f0"
+      "snaps": "f41cc607 247b3e9a 356277cd d2bf0a73 3ecb3ad9 225e5a8b 4f0a3e2b 297ec676 0e00e983 76dbdfcd 0dc00e63 cb0cf4fd ef07b37a 3ee2002b"
     },
     "roster-010": {
       "about": "pass 0 band 4: chess_char_3_01_b chess_char_3_21_a chess_char_3_23_a chess_char_3_25_a chess_char_3_26_a chess_char_3_27_a chess_char_3_04_b chess_char_3_24_a chess_char_3_02_b chess_char_3_03_b chess_char_3_05_b chess_char_3_06_b token_10041_cathy_catsld token_10041_cathy_catsld",
@@ -2158,7 +2158,7 @@
       "hooks": [1,92,3300,673,673,1409,1600,4083,67,71,29,27,0,18597,163,23,73,0,1,71,2,0,0],
       "events": {"atk":705,"bounty":2,"castHit":4,"deploy":19,"die":71,"dmg":1408,"engage":9,"face":66,"fx":97,"heal":81,"hide":4,"layer":2,"skill":56,"spawn":87,"status":272,"swing":701,"tplfx":41},
       "fx": {"aoe":4,"disappear":4,"dp":4,"enemyShot":9,"enemySkill":4,"explode":2,"garrison":1,"kitHit":1,"mitmReborn":4,"passengers":4,"summon":45,"takeoff":1,"zone":14},
-      "snaps": "12cc5774 c351abd2 33689d35 72ee8eb9 ed906789 9fc49e90 3cce3e65 6dbe7442 180cfd9f df729c63 09d99553"
+      "snaps": "12cc5774 340efc14 495894eb c6bbf796 576a15b3 9829f11a 9ae0c687 4179b197 aa2d9249 ef667c5a d6c8d041"
     },
     "roster-030": {
       "about": "pass 1 band 3: chess_char_2_03_b chess_char_2_21_a chess_char_2_06_b chess_char_2_22_a chess_char_2_23_a chess_char_2_24_a chess_char_2_01_b chess_char_2_02_b chess_char_2_04_b chess_char_2_05_b chess_char_2_07_b chess_char_2_08_b",
@@ -2599,7 +2599,7 @@
       "hooks": [1,91,5100,710,710,1280,1290,1448,50,75,48,49,0,12926,22,71,57,16,1,52,14,0,0],
       "events": {"atk":715,"bounty":2,"deploy":32,"die":59,"dmg":1275,"engage":12,"face":24,"fx":145,"heal":589,"layer":14,"leak":16,"skill":100,"spawn":75,"status":257,"swing":746,"tplfx":14,"voidHit":12},
       "fx": {"aoe":1,"dollEnd":1,"dp":2,"ebnhlzVolley":5,"enemyShot":8,"enemySkill":8,"explode":6,"garrison":1,"kitHit":15,"mysticHeld":5,"mysticStore":36,"palsy":4,"parry":12,"revive":1,"stacks":4,"stone":1,"substitute":1,"summon":5,"telegraph":3,"veenVolley":2,"zone":24},
-      "snaps": "34969cf6 5529b75a e57321f5 56c9da1d 787b9743 6811ca8e 64209d19 86177fcd bf9c2aca 1fcd9e79 520f77e7 2a32ec80 4594ad10 871f451a 75bbf255 6322a415 288bfa98"
+      "snaps": "34969cf6 9c864d48 e3add307 4fc04e5d 08b9a1a2 0d075eb3 50d4e157 3c508ddf 9d954b48 5a57ecd2 1c5d7948 56eae20e cab1ab12 61dd4830 304a548e efdbb081 e983b155"
     },
     "roster-037": {
       "about": "pass 1 band 4: chess_char_4_07_a chess_char_4_13_a chess_char_4_14_a chess_char_4_16_a chess_char_4_10_a chess_char_4_15_a chess_char_4_08_a chess_char_4_11_a chess_char_4_05_a chess_char_4_06_a chess_char_4_09_a chess_char_4_12_a token_10027_ironmn_pile1 token_10027_ironmn_pile1 token_10009_weedy_cannon",
@@ -3018,7 +3018,7 @@
       "hooks": [1,109,6900,1495,1495,3024,3003,17164,56,96,186,186,0,27673,1344,48,82,40,1,92,4,0,51],
       "events": {"atk":1582,"bounty":2,"castHit":96,"deploy":24,"die":56,"dmg":2963,"endScale":5,"engage":11,"face":46,"fx":1299,"heal":1212,"layer":4,"leak":40,"skill":372,"spawn":97,"status":1780,"swing":1564,"tplfx":239,"voidHit":67},
       "fx": {"anchor":28,"aoe":4,"blessing":1,"blink":1,"dodge":51,"dp":4,"enemySkill":21,"explode":2,"expose":1,"frostNova":58,"garrison":222,"garrisonGrant":1,"haul":513,"healField":3,"kitHit":188,"netStop":28,"palsy":12,"parry":17,"revive":1,"riposte":3,"snow":89,"sp":3,"stacks":15,"summon":22,"telegraph":1,"tockaFx":7,"vvanaCharge":3},
-      "snaps": "74ea4456 366409e5 a699a23c 87cd4a9a a0e8a918 a789506c 4db3563d b63fe743 49cb77a4 1e297da4 f2464e60 75195ee1 d75c6020 78d42ec0 f87c495f d0fc73df 8e7c5749 591a08f8 c095495f 4eac4a89 3348a3b5 aac85107 5272a86a"
+      "snaps": "74ea4456 4a5964fc dad1a522 e5c929ed e9839eec 35927e2c 65a06788 060f4e32 4d863015 c7402012 9d95993c d244ec5f 6d8f7d9e fcdfc33d fc4ba364 259f699b 20304256 adbb91d6 0646f6be ab98b0c1 5e038ad8 10bd5f2a eb8dbf4d"
     },
     "roster-044": {
       "about": "pass 1 band 6: chess_char_5_17_b chess_char_5_16_b chess_char_5_24_b chess_char_5_14_b chess_char_5_19_b chess_char_5_15_b chess_char_5_18_b chess_char_5_20_b chess_char_5_21_b chess_char_5_23_b chess_char_5_25_b chess_char_5_26_b token_10050_monstr_prosts token_10026_bgsnow_subbow",

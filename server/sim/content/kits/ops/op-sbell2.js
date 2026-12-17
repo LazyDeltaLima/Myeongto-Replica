@@ -13,6 +13,9 @@ import { onDamagedOrVoid } from '../shared/tier1.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 圣聆初雪 chess_char_6_02 (阵法术师) — S3 群山俯首; 无垠的雪景; 圣山的祝福; module 千分之一的心
 
+/** An enemy the snow's damage skips: TARGET_FREE (untargetable) or INVINCIBLE (sbell2_t1 CheckAbnormalFlags). @param {Unit} e */
+const snowSpared = (e) => !!(e.s.flags.untargetable || e.s.flags.invulnerable);
+
 /** @type {KitFn} */
 function sbell2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), mod = moduleBb(chess);
@@ -137,6 +140,9 @@ function sbell2(bb, chess, def) {
         const S2 = unit.mem.sbellS2;
         // every snow effect follows the tile of the enemy's position, not its 0.1 collider: the client's snow is a tile
         // listener (sbell2_t1[enemy_enter] / [enemy_leave]) fed by Enemy._UpdateCurrentTile → Tile.AddEnemy / RemoveEnemy
+        // its damage (sbell2_t1[enemy_enter] and [s2_dot]) skips an enemy holding any of TARGET_FREE · INVINCIBLE ·
+        // INVISIBLE (CheckAbnormalFlags: true on the first flag it finds, then IfNot) — so 王权号令's untargetable pieces
+        // take none (공식 클라에서 확인 2026-12-17; INVISIBLE not followed yet: our 隐匿 still takes it)
         for (const e of battle.enemies) {
           if (!e.alive || e.hidden) continue;
           const k = keyOf(e);
@@ -145,7 +151,7 @@ function sbell2(bb, chess, def) {
             last.set(e, k);
             const hadSnow = prev !== undefined && !e.isFlying && snow.has(prev);
             if (hadSnow) { snow.delete(prev); touch(unit, prev); } // first enemy leaving clears it
-            if (!e.isFlying && snow.has(k) && scale > 0) {
+            if (!e.isFlying && snow.has(k) && scale > 0 && !snowSpared(e)) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'snow'], moment: 'sbell2_t1[enemy_enter]', k: [] });
               // sbell2_t1[enemy_enter]: PlayAudio sbell2_snow_tile_enter_damage_audio on it after the damage (audio.js kitKeys)
               battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, k: 'sbell2:enter' });
@@ -162,7 +168,7 @@ function sbell2(bb, chess, def) {
         dotAcc -= 1;
         let hit = 0;
         for (const e of battle.enemies) {
-          if (!e.alive || e.hidden || e.isFlying || !bodyInKeys(e, snow)) continue;
+          if (!e.alive || e.hidden || e.isFlying || snowSpared(e) || !bodyInKeys(e, snow)) continue;
           battle.dealDamage(unit, e, { amount: unit.s.atk * S2.dot, type: 'arts', isSkill: true, tags: ['skill', 'snow'], moment: 'sbell2_t1[s2_dot]', k: [] });
           hit++;
         }
