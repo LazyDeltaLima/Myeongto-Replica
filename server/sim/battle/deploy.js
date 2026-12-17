@@ -506,16 +506,21 @@ export class BattleDeploy {
   }
 
   /**
-   * Leak: an enemy reached its goal.
-   * @param {Unit} e
+   * Leak: an enemy reached its goal (the client's `Enemy.ReachExit`: its ReachExitState, then `FinishMe(REACH_EXIT)` —
+   * no death: no `kill` hook, no 'die', its recycle delay 1 s). `unharmful`: the client's `Enemy.OnFinish` passes a
+   * REACH_EXIT on to `BattleController.OnEnemyReachedExit` (battle event, stage alarm, the game mode's escape) only for an
+   * enemy that is not `unharmful` — an unharmful one leaves with no leak recorded, no `enemyLeak` hook and a 'leak' event
+   * whose third field 1 tells the view and the sound so (shared/protocol.js leakIsHarmful; docs/rules/sim.md
+   * 「해 없는 경로 끝 퇴장」).
+   * @param {Unit} e @param {{ unharmful?: boolean }} [opts]
    * @this {Battle}
    */
-  leak(e) {
+  leak(e, { unharmful = false } = {}) {
     if (!e || !e.alive || e.side !== 'enemy') return;
-    this._recordLeak(e, false);
+    if (!unharmful) this._recordLeak(e, false);
     this._remove(e, 'leak');
-    this._ev(['leak', e.id]);
-    if (this._hooks.enemyLeak) this.emit('enemyLeak', { enemy: e });
+    this._ev(unharmful ? ['leak', e.id, 1] : ['leak', e.id]);
+    if (!unharmful && this._hooks.enemyLeak) this.emit('enemyLeak', { enemy: e });
   }
 
   /**

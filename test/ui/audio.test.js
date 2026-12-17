@@ -815,6 +815,17 @@ describe('漏怪 sound', () => {
     } finally { restore(); }
   });
 
+  test('an unharmful enemy\'s reach exit (斩胄之剑\'s dive landing: [\'leak\', id, 1]) sounds no alarm', async () => {
+    const { a, urls, settle, restore } = await rig();
+    try {
+      const url = manifest.audio.sfx.battle.leak;
+      a.handleBattleEvents([['leak', 7, 1]]);
+      await settle();
+      assert.equal(askedCount(urls, url), 0, 'Enemy.OnFinish hands an unharmful one to no OnEnemyReachedExit');
+      assert.equal(askedCount(urls, manifest.audio.sfx.battle.enemyDie), 0, 'and it is no death');
+    } finally { restore(); }
+  });
+
   test('leaks of one disaster are ONE alarm (the cue is 1.44 s long), a later one rings again', async () => {
     const { a, fw, urls, settle, restore } = await rig();
     try {

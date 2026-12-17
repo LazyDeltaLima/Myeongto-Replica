@@ -132,7 +132,7 @@
 
 import { GEO, ANIM } from '../../../shared/constants.js';
 import { wideHalves, widenStageData } from '../../../shared/wideField.js';
-import { dieIsDeath, fxDir, fxForm } from '../../../shared/protocol.js';
+import { dieIsDeath, fxDir, fxForm, leakIsHarmful } from '../../../shared/protocol.js';
 import { Camera, presetCamera, lerpCamera, flyRig, easeInOutCubic, easeOutQuart, pickTile, normRect, SIDE_BY, stageCameraConfig } from './projection.js';
 import { SnapshotBuffer, frameTime } from './interp.js';
 import { TileField } from './tiles.js';
@@ -2342,13 +2342,16 @@ export async function createFieldView(host, options = {}) {
         break;
       }
       case 'leak': {
+        // (an unharmful enemy's reach exit — 斩胄之剑's dive landing — fades out the same way, without the tile's flash
+        // or the screen's: the client hands it to no OnEnemyReachedExit, shared/protocol.js leakIsHarmful)
+        const harm = leakIsHarmful(e);
         const v = views.get(e[1]);
         if (v) {
-          leakFlash(v.x, v.y);
+          if (harm) leakFlash(v.x, v.y);
           v.alive = false;
           v.dying = 0.25; v.dieDur = 0.25;
         }
-        fx.leak();
+        if (harm) fx.leak();
         break;
       }
       case 'status': { const v = views.get(e[1]); if (v) v.onStatus?.(e[2], !!e[3], e[3] ? statusSource(/** @type {StatusViews} */ (views), e) : null); break; }

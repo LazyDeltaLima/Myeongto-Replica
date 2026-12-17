@@ -1331,6 +1331,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - 재배치: 손패의 소환물 카드는 주인이 서 있을 때만 놓인다(`Deck.SpawnCharacterOrToken`이 `TokenCard.hostIsAlive`를 봄). `enableRespawn`은 주인이 설 때까지 기다린다. 시본과 방호 유닛은 주인과 떠난 뒤 주인이 다시 서면 제 재배치 시간 뒤 제 칸에 돌아온다. 수명이 다해 카드로 돌아간 것은 칸을 잡지 않는다(`Battle.isReservedTile`).
 - 재발 방지: 원인 제거 — 자료가 정하고 듣는 곳이 하나; `test/sim/owner-exit.test.js`(자료의 소환물 전부 × 쓰러짐·철수).
 
+## 해 없는 경로 끝 퇴장 (2026-12-17, 공식 클라에서 확인)
+
+적이 경로 끝에 닿으면 공식은 `Enemy.ReachExit`로 상태 기계를 `ReachExitState`(`OnEnter`: 저지 풀기 → `_PlayAnimation` — 프리팹 `_useSpecificReachExitAnim`이 켜져 있고 `ReachExit` 클립이 있으면 그것, 아니면 그 모드의 `Move`(움직임이 없으면 `Idle`)를 틀고 DOTween 시퀀스로 사라짐)로 바꾼 뒤 `FinishMe(REACH_EXIT)`한다 — 죽음이 아니다(`Entity.IfReasonIsDeath`는 2·3·5·8). 그다음 `Enemy.OnFinish`는 그 적이 `unharmful`이 **아닐 때만** `BattleController.OnEnemyReachedExit`(전투 사건, 무대 경보 `ON_ENEMY_REACHED_EXIT`, 게임 모드의 탈출 처리 `AutoChessGameManager.OnEnemyReachExit`)를 부른다. 해 없는 적(스테이지의 `isUnharmfulAndAlwaysCountAsKilled`, 소환 노드의 `_unharmful`)은 그 어느 것도 없이 회수 지연 1초 뒤 사라진다.
+- 시뮬: `Battle.leak(e, { unharmful: true })` — 누출 기록(`_recordLeak`)·`enemyLeak` 훅이 없고, 'leak' 사건의 셋째 칸 `1`을 `shared/protocol.js leakIsHarmful` 하나로 화면(`app.js`: 칸·화면 번쩍임 없이 사라짐)과 소리(`audio.js`: 경보 없음)가 읽는다. 'die' 사건·`kill` 훅은 어느 누출에도 없다(`death` 훅은 이유 `leak`).
+- 가상적: 주의 '칼날'·'방패'('갑주를 베는 검'·'갑주를 부수는 해머', `enemy_9014_acstma`·`9015_acstmb`, 적)의 돌진 도착: 돌진 버프 `acstma_s_1`(·`acstmb_s_1`)이 경로를 대상 칸으로 바꿔(`EnemyChangeRouteToTargetUseSelector`) 도착이 경로 끝이고, `ON_OWNER_REACH_EXIT`가 3×3 폭발(`CreateBuffInRange` `[reach_target]`)과 복제(`SummonEnemiesFollowBranchRoute`, `_unharmful`)를 낸다. 스테이지(`level_act1autochess_h08_01`)의 둘은 `isUnharmfulAndAlwaysCountAsKilled`라 해 없는 퇴장이다(`bosses.js kitBlade` `replace(…, true)`). 【瘫痪】 끝(`[special_stun]` `ON_BUFF_FINISH`의 `InstantKill`)만 죽음(`kill`)이다. 전에는 도착도 `kill`이라 'die'·쓰러짐 클립·`kill`/`death`(이유 `killed`) 훅이 났다.
+- 걸어서 경로 끝에 닿는 일반 누출(`ai.js` → `leak(e)`)은 해 있는 누출 그대로다: 두 시즌 웨이브에서 해 없는 스폰(`data/waves.json` `unharmful`)은 이 둘과, 키트가 경로만 읽는 분기 자리표(`enemy_1005_yokai`)뿐이다.
+- 재발 방지: `test/content/enemies_bosses.test.js` 「“斩胄之剑” dive that lands」(사건·훅·누출 기록), `test/ui/audio.test.js` 「an unharmful enemy's reach exit … sounds no alarm」.
+
 ## 인형사 <대역>의 공격 범위 (2026-11-26, 공식 클라에서 확인)
 - 문제(관리자 제보): 카제마루(`char_4016_kazema`)가 치명상으로 <대역>(替身)이 되면 주변 8칸을 쳐야 하는데, 본체 범위(1-1, 자기 칸과 정면 1칸) 그대로라 배치 방향 정면만 쳤다. 처음 가져온 upstream 코드부터 범위를 바꾸는 곳이 없었다(회귀 아님). S2 「종이 공예 쌍영」이 소환하는 대역 토큰(`token_10022_kazema_shadow`)은 자기 범위(3×3)라 원래 맞았다.
 - 공식: 인형사 특성 블랙보드의 `talent_override_rangeid_flag` 1과 특성 자체의 `rangeId`(카제마루 x-4 = 자기 칸과 주변 8칸; 공식 표에서는 이 모드에 없는 维荻(`char_4107_vrdant`) x-4, 双月(`char_4124_iana`) x-1, 若叶睦(`char_4183_mortis`) 1-1도 같음, 스펙터 디 언체인드는 플래그 없음). 공식 클라에서 확인: `Character.GetModeRangeId`가 스킬 범위 다음으로, 지금 모드에서 유효한 재능(`BasicTalent.CheckValidModeTalent` — 재능의 부모 모드가 지금 모드)의 `GetOverrideAttackRangeID`(플래그 > 0이면 그 재능의 `rangeId`)를 쓴다. 본체 범위가 1-1이니 특성의 부모 모드는 <대역> 모드다.
@@ -3260,7 +3268,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   오퍼레이터는 칸을 떠나지 않으니 쏠 때 대상 칸 그대로(`fireShell`). 골든: 필드 boss-boss_1-solo·pair, hidden-boss_8-solo·pair, 매치 coop4-ABYSS-7·
   coop2-NORMAL-8-serverrun(더 빨리 닿아 장판·격추 시점이 바뀜). 테스트 `boss-patterns-real.test.js`(실제 boss_1 판 0.45칸/s).
 - **옛 동작**: 도착 순간 3×3에 있던 유닛만 `killed.duration` 10 s 기절 + 10회 DoT(`boss:helmShellDot`). 그 자리 유닛 기준 총 피해는 같았다.
-- 斩胄之剑·破胄之锤의 돌진 폭발(`acstma_s_1[reach_target]`)은 공식도 도착 순간 스냅샷이라 그대로(`stunBlast`). 테스트 `enemies_bosses.test.js`
+- 斩胄之剑·破胄之锤의 돌진 폭발(`acstma_s_1[reach_target]`)은 공식도 도착 순간 스냅샷이라 그대로(`stunBlast`). 도착은 죽음이 아니라 해 없는 경로 끝 퇴장 → 「해 없는 경로 끝 퇴장」. 테스트 `enemies_bosses.test.js`
   「假想敌：胄 + 刺胄之弹…」.
 - 돌진(출격 모드)은 프리팹 모드 `Skill`이다(2026-12-17, 공식 클라에서 확인 — 프리팹 `enemy_9014_acstma`, 버프 템플릿 `switch_mode_restart_fsm`): 掷剑/掷锤
   `Skills/1`의 `BuffToOwner`가 시전 끝(`_runActionOnEvent` 3 ON_CAST_END)에 `acstma_s_1[mode]`(블랙보드 `mode` 1, `ON_BUFF_START` SwitchMode `_restartFSM`)와

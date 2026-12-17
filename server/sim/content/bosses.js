@@ -787,7 +787,8 @@ function kitShell(ab, e) {
  *   Once, after `max_hit_cnt` damage instances: 【瘫痪】 ('down') — `special_stun_duration` s, but it ends with its own
  *     `stun` s stun ("该晕眩结束时也会结束【瘫痪】"): ground unit, damage taken ×`damage_scale`; when it ends, replaced.
  *   Replaced: a new 初始模式 copy with its current HP is summoned on its `<hand>_origin` route (at home without a template),
- *     then it is killed (强制击杀自身; a part: no kill count, no bounty). The copy is a new unit [ASSUMED: only its HP is
+ *     then it is killed after 【瘫痪】 (强制击杀自身; a part: no kill count, no bounty) or, arriving, leaves through the
+ *     end of its route — REACH_EXIT, unharmful, no death (battle/deploy.js leak `unharmful`). The copy is a new unit [ASSUMED: only its HP is
  *     inherited] — its 掷剑 starts from the initial cooldown again, so the data's cooldown (80 s) never comes into play.
  *     The copy's mode in the client is Back_End (mode 2): the same passive [unmovable], attack and 掷剑 (cooldowns too) as
  *     the first mode — only its entrance clip (Back_End, facing its default way), effect and, for 斩胄之剑, its attack's turn
@@ -808,7 +809,12 @@ function kitBlade(ab, e, b, tpl) {
       fxTag: 'buff:acstma_passive[unmovable]|acstmb_passive[unmovable]' });
     else b2.removeBuff(e, 'boss:hover');
   };
-  const replace = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // 以关卡预设路径召唤一个继承自身生命值的初始模式的 copy，随后强制击杀自身
+  // 以关卡预设路径召唤一个继承自身生命值的初始模式的 copy，随后强制击杀自身 — `arrived`: the dive reached the end of its route
+  // instead (acstma_s_1's ON_OWNER_REACH_EXIT summons the copy; 2026-12-17, 공식 클라에서 확인: `Enemy.ReachExit` → its
+  // ReachExitState (the mode's Move clip, no `_useSpecificReachExitAnim` here) → `FinishMe(REACH_EXIT)`, no death), and the
+  // blade, `isUnharmfulAndAlwaysCountAsKilled` in the stage (the copy `_unharmful`), leaves as an unharmful leak: no
+  // 'die', no `kill` hook, no leak recorded, no alarm (battle/deploy.js leak). Only the end of 【瘫痪】 (InstantKill) kills it.
+  const replace = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {boolean} */ arrived) => {
     P.state = 'gone';
     e2.motion = 'FLY';
     const origin = hand ? branchRoute(tpl, `${hand}_origin`) : null;
@@ -830,7 +836,8 @@ function kitBlade(ab, e, b, tpl) {
       // view's render/units.js BLADE_BACK `face` 1) — the side its hit point stands on (ai.js shotEnd)
       n.bodyLr = 1;
     }
-    b2.kill(e2, null);
+    if (arrived) b2.leak(e2, { unharmful: true });
+    else b2.kill(e2, null);
   };
   const shotDown = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // 【瘫痪】
     P.state = 'down';
@@ -838,7 +845,7 @@ function kitBlade(ab, e, b, tpl) {
     const stun = bb.stun ?? 0;
     b2.applyStatus(e2, 'stun', { duration: stun, source: null, force: true });
     b2.addBuff(e2, { key: 'boss:downed', duration: Math.min(bb.special_stun_duration ?? stun, stun), visible: true,
-      mods: { dmgTakenMul: bb.damage_scale ?? 1 }, onExpire: () => { if (e2.alive && P.state === 'down') replace(b2, e2); } });
+      mods: { dmgTakenMul: bb.damage_scale ?? 1 }, onExpire: () => { if (e2.alive && P.state === 'down') replace(b2, e2, false); } });
     b2.fx('phase', { x: e2.x, y: e2.y, id: e2.id, kind: 'shotDown' });
   };
   return [
@@ -868,9 +875,10 @@ function kitBlade(ab, e, b, tpl) {
         if (P.state !== 'dive' || !canCast(e2, false, b2)) return;                         // a stunned blade does not fly on
         const t = /** @type {{ r: number, c: number }} */ (P.target);   // (set as it dives)
         if (!stepToward(e2, t.c, t.r, e2.s.moveSpeed * MOVE_SCALE * dt)) return;
-        // arrival: 3×3 stun + DoT (无来源: credited to 胄, as the shell's), then the 初始模式 copy takes over
+        // arrival: 3×3 stun + DoT (无来源: credited to 胄, as the shell's), then the 初始模式 copy takes over and it
+        // leaves through the end of its route (REACH_EXIT, unharmful: no death)
         stunBlast(b2, leader(b2) || e2, e2, t.r, t.c, bb.stun ?? 0, bb.dot_damage ?? 0, bb.dot_duration ?? 0, 'bladeDive');
-        replace(b2, e2);
+        replace(b2, e2, true);
       },
     },
     s && {

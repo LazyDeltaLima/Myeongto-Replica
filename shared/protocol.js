@@ -871,6 +871,15 @@ export const EV = Object.freeze({
 export const dieIsDeath = (ev) => ev[2] === 'killed' || !!ev[3];
 
 /**
+ * Whether a `b.ev` 'leak' tuple ['leak', id, 1?] is a harmful one: the client's `Enemy.OnFinish` hands a REACH_EXIT to
+ * `BattleController.OnEnemyReachedExit` (the battle event, the stage alarm ON_ENEMY_REACHED_EXIT, the game mode's
+ * escape) only when the enemy is not `unharmful`; an unharmful one (the third field 1: Battle.leak `unharmful`) leaves
+ * through its ReachExitState with neither the alarm nor the tile's leak flash (docs/rules/sim.md 「해 없는 경로 끝 퇴장」).
+ * @param {readonly unknown[]} ev
+ */
+export const leakIsHarmful = (ev) => !ev[2];
+
+/**
  * The model form a `b.ev` 'fx' tuple ['fx', kind, x, y, extra] puts its unit in: `extra.form` (sim content/enemies/helpers.js
  * setForm — 转译基底·α's forms, a 逐火 余烬 and its revival, a leader's 重生, 守墓石像's modes, 掠海漂移体's crawl; a 傀儡师's 替身,
  * sim professions.js; a string is that clip set, null the base one), undefined for any other tuple. A form is state, not decoration: a view that misses

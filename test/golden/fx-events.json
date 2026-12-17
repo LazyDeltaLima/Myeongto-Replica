@@ -10015,7 +10015,6 @@
    "char_430_fartth spawn:born common_char_birth_01 → self",
    "char_430_fartth spawn:born uniequip_002_fartth_01 → self",
    "char_430_fartth spawn:emit fartth_skill_03_buff_02_XZ → self",
-   "enemy_10027_vtsk eskillEnd MultiCombat",
    "enemy_10027_vtsk spawn:born enemy_vtsk_birth_01 → self",
    "enemy_10027_vtsk spawn:cast enemy_vtsk_skill_01_trail_01 → self",
    "enemy_10027_vtsk spawn:cast enemy_vtsk_skill_02_start_01 → self",

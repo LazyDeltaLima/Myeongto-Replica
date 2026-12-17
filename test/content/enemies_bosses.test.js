@@ -15,6 +15,7 @@ import { tileBindView } from '../../server/sim/content/enemies/leaders.js';
 import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn, enemyMode } from '../../server/sim/ai.js';
 import { enemyHasCombat, prefabUnblockable, PREFAB_UNBLOCKABLE } from '../../server/sim/battle/blocking.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
+import { leakIsHarmful } from '../../shared/protocol.js';
 import { MOVE_SCALE, COLS } from '../../server/sim/constants.js';
 import { leftTheTables } from '../helpers/act3LeftTables.js';
 import { silenceMismatches } from '../helpers/enemySilence.js';
@@ -4099,6 +4100,7 @@ for (const key of ['enemy_9014_acstma', 'enemy_9015_acstmb']) {
     assert.ok(p.alive && p.motion === 'WALK', 'still 瘫痪');
     h.run(0.3);                                                       // the stun ends → 【瘫痪】 ends (not the 20 s)
     assert.ok(!p.alive, 'the old one is killed');
+    assert.ok(h.eventsOf('die').some((x) => x[1] === p.id && x[2] === 'killed'), 'the end of 【瘫痪】 is a death (InstantKill)');
     const n = alive(h, key);
     assert.equal(n.length, 1);
     assert.notEqual(n[0].id, p.id);
@@ -4128,6 +4130,9 @@ test('“斩胄之剑” dive that lands: 3×3 stun + physical DoT at the lowest
   const s = skb('enemy_9014_acstma', '1');
   h.run(s.initCooldown + strikeOf(p, '1') + 0.1);
   assert.ok(p.alive && !p.s.flags.invulnerable, 'flying from the blink start (5,16) to t_wall (5,15)');
+  /** @type {unknown[]} */
+  const kills = [];
+  h.b.on('kill', (c) => { kills.push(c.victim); });
   p.hp -= 1000;
   h.runUntil(() => statuses(h, h.unit('t_wall').id, 'stun').length > 0, 30);
   approx(statuses(h, h.unit('t_wall').id, 'stun')[0].duration, s.bb.stun);
@@ -4135,6 +4140,15 @@ test('“斩胄之剑” dive that lands: 3×3 stun + physical DoT at the lowest
   assert.equal(statuses(h, h.unit('t_wall3').id, 'stun').length, 0);
   assert.ok(h.unit('t_wall').findBuff('boss:bladeDiveDot'));
   assert.ok(!p.alive);
+  // no death: the dive reaches the end of its route (acstma_s_1 ON_OWNER_REACH_EXIT → Enemy.ReachExit, REACH_EXIT) and the
+  // blade is unharmful — no 'die', no `kill` hook, no leak recorded, a 'leak' event marked unharmful (no alarm, no flash;
+  // docs/rules/sim.md 「해 없는 경로 끝 퇴장」 — until 2026-12-17 it was killed)
+  assert.equal(p.removeReason, 'leak', 'it left through its route\'s end');
+  assert.equal(h.eventsOf('die').filter((x) => x[1] === p.id).length, 0, 'no die event');
+  assert.equal(kills.filter((v) => v === p).length, 0, 'no kill hook');
+  assert.deepEqual(h.eventsOf('leak').filter((x) => x[1] === p.id), [['leak', p.id, 1]], 'one unharmful leak event');
+  assert.ok(!leakIsHarmful(['leak', p.id, 1]));
+  assert.equal(h.result().perPlayer.p1.leaked.length, 0, 'no leak recorded');
   const n = alive(h, 'enemy_9014_acstma')[0];
   assert.ok(n && n.id !== p.id && n.s.flags.invulnerable);
   assert.deepEqual([n.y, n.x], origin.start);

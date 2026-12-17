@@ -55,7 +55,7 @@
 // which follows the store).
 
 import { PHASE, PREBUILT_INTERVAL, UF } from '../../shared/constants.js';
-import { dieIsDeath } from '../../shared/protocol.js';
+import { dieIsDeath, leakIsHarmful } from '../../shared/protocol.js';
 import { enemyRecordMode } from '../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
 import { mediaUrl } from './media.js';
 import { officialGain, groupGain, battleGain, modeEntry, BATTLE_GROUP, VOICE_GAIN, startSkillLoop, stopSkillLoop, stopSkillLoops, holdsSkillLoop, skillLoopOf, loopGain, stopUnitLoops, skillExtrasOf, castCuesOf, skillBeginOf, dollSwitchSfx, bankPlayOf, sitePlayOf, battleSitePlay, playPitch, skillEndOf, modeOn, roleGroup, cueSetOf, cueAbility, pickVariant, cuesAt, cueFile } from './audioOfficial.js'; // local patch: official mix + skill-mode sounds + skill loops / extras + bank play values
@@ -2461,6 +2461,9 @@ export class AudioManager {
           // stage (manifest `sfx.battle.leak`, bank battle.ON_ENEMY_REACHED_EXIT, file b_ui_alarmenter).
           // `LEAK_SFX_GAP_MS` keeps it to one alarm at a time (the official bank's own maxSoundAllowed 1).
           this._enemyOut(e[1], now); // 2026-10-10: the time without an enemy (noEnemyMs)
+          // an unharmful enemy's reach exit sounds no alarm: the client's Enemy.OnFinish skips OnEnemyReachedExit for it
+          // (shared/protocol.js leakIsHarmful)
+          if (!leakIsHarmful(e)) continue;
           if (now - (this.lastLeakSfxAt ?? -Infinity) < LEAK_SFX_GAP_MS) continue;
           if (typeof this.getManifest()?.audio?.sfx?.battle?.leak !== 'string') continue;
           this.lastLeakSfxAt = now;
