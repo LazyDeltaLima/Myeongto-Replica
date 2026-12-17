@@ -785,9 +785,9 @@ function statue(ab) {
       e.hp = e.s.maxHp;
       ab2.immune = new Set([...(ab2.immune || []), 'levitate']);
       setForm(b, e, 'stone', 'stone', { dur });
-      mode(b, e, 'Stone');   // (the prefab's mode 1; unblockable, its melee Combat finds no target)
+      mode(b, e, 'Stone');   // (the prefab's mode 1; its Talent/stone holds BLOCK_FREE — data `unblockable` —, its melee Combat finds no target)
       b.addBuff(e, {
-        key: 'ab:stone', duration: dur, visible: true, flags: { noMove: true, selfBound: true, unblockable: true, noDisplace: true },
+        key: 'ab:stone', duration: dur, visible: true, flags: { noMove: true, selfBound: true, noDisplace: true },
         mods: { defFlat: T(ab, 'stone.def') ?? 0, resFlat: T(ab, 'stone.magic_resistance') ?? 0 },
         onExpire: (/** @type {BuffTick} */ { battle }) => {
           if (!e.alive) return;

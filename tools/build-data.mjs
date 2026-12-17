@@ -3715,9 +3715,28 @@ function enemyHeightOf(row, key) {
  * enemyMode; docs/rules/sim.md 「누가 막나」). Stops on a value that is no list of names.
  */
 function enemyNoCombatOf(row, key) {
-  const v = row?.noCombat;
+  return enemyModeSetOf(row, key, 'noCombat', 'combatless');
+}
+
+/**
+ * An enemy row's `unblockable` (attack_timing.py block_free: the modes in which an own buff of an attached ability of its
+ * prefab carries the abnormal flag BLOCK_FREE — a common ability's in every mode, a mode's own while it is on) →
+ * enemies.json `unblockable`: true in every mode, else { mode0, modes }. The client's `Enemy.CheckBlockable` refuses such
+ * an enemy and its `Enemy.OnTick` releases it from its blocker (battle/blocking.js _syncPrefabUnblockable, the enemy's
+ * prefab mode `e.mode` — ai.js enemyMode; docs/rules/sim.md 「누가 막나」). Stops on a value that is no list of names.
+ */
+function enemyUnblockableOf(row, key) {
+  return enemyModeSetOf(row, key, 'unblockable', 'block_free');
+}
+
+/**
+ * A list of mode names of an enemy row (`field`, written by attack_timing.py `fn`) → true when it names every mode of the
+ * prefab (or the prefab has one), else { mode0, modes }, null without one. Stops on a value that is no list of names.
+ */
+function enemyModeSetOf(row, key, field, fn) {
+  const v = row?.[field];
   if (v == null) return null;
-  if (!Array.isArray(v) || !v.length || !v.every((m) => typeof m === 'string' && m)) throw new Error(`enemy ${key}: noCombat ${JSON.stringify(v)} is no list of mode names (tools/local-extract/attack_timing.py combatless) — docs/rules/sim.md 「누가 막나」`);
+  if (!Array.isArray(v) || !v.length || !v.every((m) => typeof m === 'string' && m)) throw new Error(`enemy ${key}: ${field} ${JSON.stringify(v)} is no list of mode names (tools/local-extract/attack_timing.py ${fn}) — docs/rules/sim.md 「누가 막나」`);
   const all = row.modes ? [row.mode0, ...Object.keys(row.modes)] : null;
   if (!all || all.every((m) => v.includes(m))) return true;
   return { mode0: row.mode0, modes: v.slice() };
@@ -4898,6 +4917,9 @@ function buildEnemies(ctx) {
       // the modes of its prefab without a `_combat` ability (true: every one): not blocked in them (enemyNoCombatOf;
       // battle/blocking.js enemyHasCombat)
       ...(enemyNoCombatOf(timingRow, key) ? { noCombat: enemyNoCombatOf(timingRow, key) } : {}),
+      // the modes in which a passive buff of its prefab holds BLOCK_FREE (true: every one): never blocked in them, released
+      // as it enters one (enemyUnblockableOf; battle/blocking.js _syncPrefabUnblockable)
+      ...(enemyUnblockableOf(timingRow, key) ? { unblockable: enemyUnblockableOf(timingRow, key) } : {}),
       // its HP bar at full HP too / never (its prefab root's `_alwaysShowHp` / `_alwaysHideHp`, enemyBarsOf; display only: render/units.js)
       ...enemyBarsOf(timingRow, key),
       // its HUD's point on its body when its prefab root sets `_uiMountPoint` (enemyUiPoint; display only: render/units.js)

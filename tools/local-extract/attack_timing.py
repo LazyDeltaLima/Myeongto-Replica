@@ -776,9 +776,46 @@ def enemy_entries(path, wanted):
         nc = [p.split('/')[-1] for p in (modes if modes and len(modes) > 1 else [base]) if p and combatless(sub, p)]
         if nc:
             e['noCombat'] = nc
+        # the modes in which a passive buff of its prefab holds BLOCK_FREE (block_free; tools/build-data.mjs enemyUnblockableOf)
+        bf = block_free(sub, root, modes if modes and len(modes) > 1 else [base])
+        if bf:
+            e['unblockable'] = bf
         if e:
             out[root] = e
     return out
+
+
+# the ability classes whose buffs sit on their owner while they are attached, by MonoScript PathID (the same in the EN and
+# CN clients; enemy_bindings.py BUFF_CLASSES): a PassiveBuffAbility's `_buffs`, an AuraAbility's `_passiveBuffs`
+OWN_BUFFS = {3800760148018415462: '_buffs', 9073738633337710967: '_passiveBuffs'}
+BLOCK_FREE = 3   # AbnormalFlag BLOCK_FREE (不可阻挡)
+
+
+def block_free(sub, root, modes):
+    """[mode name]: the modes of the prefab in which an own buff of an attached ability (OWN_BUFFS) carries the abnormal flag
+    BLOCK_FREE. One that the root's `_commonAbilities` lists, or that sits straight under the root (Talents/X), is
+    attached for the enemy's whole life (every mode); one straight under a mode (its Talent(s)/X, Body/GeneralAbilities/X,
+    Body/Talents/X) while that mode is on (Unit.ActivateMode; enemy_bindings.py `direct`). The client's `Enemy.OnTick`
+    releases such an enemy from its blocker and `Enemy.CheckBlockable` refuses it (docs/rules/sim.md 「누가 막나」 프리팹의
+    「저지 불가」). One nested deeper (under an ability that attaches it while it runs): none in the two seasons — the run
+    stops so that it is read first."""
+    names = [p for p in modes if p]
+    common = {(p or {}).get('m_PathID') for gp, d, _ in sub if gp == root for p in d.get('_commonAbilities') or [] if isinstance(p, dict)}
+    always, held = False, set()
+    for gp, d, pid in sub:
+        field = OWN_BUFFS.get((d.get('m_Script') or {}).get('m_PathID'))
+        if not field or not any(isinstance(b, dict) and BLOCK_FREE in (((b.get('attributes') or {}).get('abnormalFlags')) or [])
+                                for b in d.get(field) or []):
+            continue
+        own = next((p for p in names if p != root and gp.startswith(p + '/')), None)
+        rest = re.sub(r'^Body/', '', gp[len(own) + 1:]) if own else gp[len(root) + 1:]
+        if pid in common or (own is None and rest.count('/') <= 1):
+            always = True
+        elif own and rest.count('/') <= 1:
+            held.add(own)
+        else:
+            raise SystemExit(f'{root}: a BLOCK_FREE buff of {gp} is neither common nor straight under a mode — read when it is attached first')
+    return [p.split('/')[-1] for p in names if always or p in held]
 
 
 def combatless(sub, base):
@@ -1084,12 +1121,15 @@ def main():
             for k, v in enemy_entries(f, wanted).items():
                 if k not in enemies:
                     enemies[k] = v
-                elif v.get('noCombat') != enemies[k].get('noCombat'):
+                else:
                     # a battle rule (who may be blocked) follows the later client's prefab — the CN one, updated first:
-                    # 假想敌：铳 (enemy_9017_achunt) has a Default `_combat` there, not in EN (2026-12-16)
-                    enemies[k].pop('noCombat', None)
-                    if v.get('noCombat'):
-                        enemies[k]['noCombat'] = v['noCombat']
+                    # 假想敌：铳 (enemy_9017_achunt) has a Default `_combat` there, not in EN (2026-12-16), and its BLOCK_FREE
+                    # in the charge mode S1 only, not in a common ability (2026-12-17)
+                    for f in ('noCombat', 'unblockable'):
+                        if v.get(f) != enemies[k].get(f):
+                            enemies[k].pop(f, None)
+                            if v.get(f):
+                                enemies[k][f] = v[f]
         n_tokens = len(tokens)
         tokens.update(token_entries(token_files(client, [t for t in token_ids if t not in tokens])))
         print(f'{client}: {len(ops) - n_ops} operators, {len(enemies) - n_enemies} enemies, {len(tokens) - n_tokens} summons')

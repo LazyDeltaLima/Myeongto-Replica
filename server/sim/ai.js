@@ -2295,6 +2295,7 @@ export function enemyMode(b, e, mode = null, restartFsm = true) {
   if (e.swing) cutSwing(e);
   if (e.castSwing) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; }
   e.castSwing = false;
+  b._syncPrefabUnblockable(e);   // the new mode's BLOCK_FREE passive, or none (battle/blocking.js)
   b._buffCheck(e);   // OnUnitSwitchMode (battle/status.js _buffCheck)
   return true;
 }

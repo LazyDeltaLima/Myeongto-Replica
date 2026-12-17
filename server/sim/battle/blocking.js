@@ -88,7 +88,42 @@ export function enemyHasCombat(e) {
   return !nc.modes.includes(e.mode ?? nc.mode0);
 }
 
+/** The buff that stands for a BLOCK_FREE passive of the enemy's prefab (_syncPrefabUnblockable). */
+export const PREFAB_UNBLOCKABLE = 'prefab:unblockable';
+
+/**
+ * Whether a passive buff of enemy `e`'s prefab holds BLOCK_FREE (abnormal flag 3, 不可阻挡) in the mode it is in: data
+ * `unblockable` (tools/build-data.mjs enemyUnblockableOf — a common ability's buff in every mode, a mode's own while it is
+ * on) — true, or { mode0, modes } matched against `e.mode` (null = its first), as enemyHasCombat.
+ * @param {Unit} e @returns {boolean}
+ */
+export function prefabUnblockable(e) {
+  const v = /** @type {true | { mode0: string, modes: string[] } | undefined} */ (e.def?.raw?.unblockable);
+  if (!v) return false;
+  if (v === true) return true;
+  return v.modes.includes(e.mode ?? v.mode0);
+}
+
 export class BattleBlocking {
+  /**
+   * Enemy `e` holds its prefab's BLOCK_FREE passive in the mode it is in now (prefabUnblockable): a persistent buff
+   * PREFAB_UNBLOCKABLE with the `unblockable` flag, added or taken away — as it spawns (battle/spawns.js spawnEnemy) and as
+   * it switches its prefab mode (ai.js enemyMode: `Unit.ActivateMode` attaches the new mode's abilities and detaches the
+   * old one's, and their passive buffs with them). The flag does what the client's BLOCK_FREE does: no blocker takes it
+   * (_searchBlockees, the 迷狂牢笼), the enemy's own tick releases it from a blocker (ai.js updateEnemy — `Enemy.OnTick` →
+   * `ReleaseFromBlocker`), and the selectors that ask for the flag see it. It stands for what the kits used to add by hand
+   * (`bosses.js` SELF_BOUND, 斩胄之剑's anchor, 碎铳之簧, 假想敌：铳's charge, 守墓石像's stone, 转译基底·α's 幽灵 …).
+   * docs/rules/sim.md 「누가 막나」.
+   * @param {Unit} e
+   * @this {Battle}
+   */
+  _syncPrefabUnblockable(e) {
+    const on = prefabUnblockable(e);
+    const has = /** @type {Buff[]} */ (e.buffs).some((x) => x.key === PREFAB_UNBLOCKABLE);
+    if (on && !has) this.addBuff(e, { key: PREFAB_UNBLOCKABLE, persist: true, flags: { unblockable: true } });
+    else if (!on && has) this.removeBuff(e, PREFAB_UNBLOCKABLE);
+  }
+
   /**
    * Ally / device `u`'s search for enemies to block — the blocker's side of the contact rule, as the official client does
    * it (Character.OnTick → `m_findBlockeeTicker.Tick()` → _SearchBlockee). Every blocker searches in its own tick, after

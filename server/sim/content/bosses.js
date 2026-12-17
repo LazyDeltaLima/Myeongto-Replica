@@ -243,14 +243,10 @@ export const SELF_BOUND = Object.freeze([
   'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9021_acduml', 'enemy_9021_acduml_2', 'enemy_1521_dslily',
   'enemy_9032_aclionk', 'enemy_9033_acdeer',
 ]);
-/**
- * Of SELF_BOUND, those whose prefab passive also carries 不可阻挡 (BLOCK_FREE, abnormal flag 3): 胄 `acstmk_passive`,
- * 昆图斯 `dslily_common_unmove`, 萨米的意志 `enemy_smdeer_passive` (공식 클라에서 확인 2026-12-17). 管 (`acduml_passive`)
- * and 阿利斯泰尔 (`enemy_vtlionk_unmove`) hold UNMOVABLE_PRIVATE alone: they are not blocked only because no mode of
- * theirs has a `_combat` ability (data `noCombat`, battle/blocking.js enemyHasCombat) — a selector that asks for BLOCK_FREE
- * (不眠雪山's, bonds/giant.js) takes them. docs/rules/sim.md 「누가 막나」.
- */
-const SELF_BOUND_BLOCK_FREE = Object.freeze(['enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_1521_dslily', 'enemy_9033_acdeer']);
+// (不可阻挡 is no part of 自缚: 胄, 昆图斯 and 萨米的意志 hold it through their prefab's common passive — data `unblockable`,
+// battle/blocking.js _syncPrefabUnblockable —; 管 (`acduml_passive`) and 阿利斯泰尔 (`enemy_vtlionk_unmove`) hold
+// UNMOVABLE_PRIVATE alone and are not blocked only because no mode of theirs has a `_combat` ability (data `noCombat`) — a
+// selector that asks for BLOCK_FREE (不眠雪山's, bonds/giant.js) takes them. docs/rules/sim.md 「누가 막나」)
 /** Enemy SP per second when a time-SP record gives no `increment` (the four that have one give 1). */
 const ENEMY_SP_PER_SEC = 1;
 
@@ -480,7 +476,7 @@ export function registerMeta() {}
 function onSpawn(b, e) {
   const kit = BOSS_KITS[e.defId] ?? DEVICE_KITS[e.defId];
   if (typeof kit !== 'function') return;
-  if (SELF_BOUND.includes(e.defId)) b.addBuff(e, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true, ...(SELF_BOUND_BLOCK_FREE.includes(e.defId) ? { unblockable: true } : null) } });
+  if (SELF_BOUND.includes(e.defId)) b.addBuff(e, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true } });
   const tpl = templateOf(b);
   const ab = abOf(b, e);
   /** @type {AbList} */
@@ -845,8 +841,9 @@ function kitBlade(ab, e, b, tpl) {
     {
       spawn(b2, e2) {
         hover(b2, true);
-        // 自缚 (moved by hand) · 不可阻挡 · 失衡免疫 (PRTS 天赋 "{{特殊机制|静态刚体}}，不可阻挡、失衡免疫…" — data `staticBody` too)
-        b2.addBuff(e2, { key: 'boss:anchor', persist: true, flags: { noMove: true, selfBound: true, unblockable: true, noDisplace: true } });
+        // 自缚 (moved by hand) · 失衡免疫 (PRTS 天赋 "{{特殊机制|静态刚体}}，不可阻挡、失衡免疫…" — data `staticBody` too); its 不可阻挡
+        // is CommonAbilities/Ability0 `acstma/acstmb_passive` (data `unblockable`, battle/blocking.js _syncPrefabUnblockable)
+        b2.addBuff(e2, { key: 'boss:anchor', persist: true, flags: { noMove: true, selfBound: true, noDisplace: true } });
         if (BLADE_ATK_SCALE[e2.defId]) /** @type {AttackProfile} */ (e2.profile).atkScale = BLADE_ATK_SCALE[e2.defId];
         /** @type {AttackProfile} */ (e2.profile).canTarget = (/** @type {Unit} */ u) => !u.isFlying;   // "…不可对空" (below)
       },
@@ -943,7 +940,8 @@ function kitGun(ab, e, b) {
   // CommonAbilities/Ability0 (always). 规程's table (2.7.91) moves it into 【最终之罚】 (「技能持续期间，无法被阻挡」) and its
   // prefab into the passive buff achunt_s_1[speed] of Modes/S1 (abnormal flag BLOCK_FREE, the charge's duration), while
   // Modes/Default gains a `_combat` ability (the same shot, `_alwaysIncludeTarget`, one target): blocked, the gun shoots
-  // its blocker (official CN client prefab enemy_9017_achunt)
+  // its blocker (official CN client prefab enemy_9017_achunt). The data's `unblockable` is that later prefab's (S1 only:
+  // attack_timing.py takes the CN client's), so the default season's table line keeps the EN prefab's common one here
   const alwaysFree = (e.def?.abilities ?? []).some((/** @type {{ text?: string } | null} */ a) => a && a.text === '无法被阻挡');
   const endCharge = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { // achunt_s_1[reached] / achunt_s_1[speed]'s end: SwitchMode back to Default
     P.charge = null;
@@ -1032,7 +1030,7 @@ function kitGun(ab, e, b) {
         b2._cutAttackStand(e2); e2.atkStandUntil = -Infinity;   // the mode switch's `_restartFSM`: out of its attack recovery
         enemyMode(b2, e2, 'S1');   // the charge mode has no attack ability
         P.charge = { target: null, tx: t.x, ty: t.y, until: b2.time + dur, next: b2.time + TRACE_SEARCH, hit: new Set() };
-        b2.addBuff(e2, { key: 'boss:charge', duration: dur, visible: true, mods: { moveFlat: T(ab, '3.move_speed') ?? 0 }, flags: alwaysFree ? { disarm: true } : { disarm: true, unblockable: true } });
+        b2.addBuff(e2, { key: 'boss:charge', duration: dur, visible: true, mods: { moveFlat: T(ab, '3.move_speed') ?? 0 }, flags: { disarm: true } });   // (its BLOCK_FREE in S1: data `unblockable`)
         // OnCastOnTarget: no route to the target nor to a tile beside it → no trace (the mode and its speed stay)
         if (!retrace(b2, e2, t)) clearTrace(e2);
         setForm(b2, e2, 'charge', 'charge', { tx: t.x, ty: t.y, kind: 'finalPenance' });
@@ -1113,7 +1111,7 @@ function kitGun(ab, e, b) {
           // SwitchMode 0 (restart) and the trace off — comes as it runs out, at the end of the spring's buff tick (`onExpire`;
           // until 2026-12-12 the kit's own clock ended it, and a 失衡 spring kept chasing until the 失衡 was over). A later cast
           // replaces it (a new 5 s, no end in between)
-          b2.addBuff(sp, { key: 'boss:dash', duration: s2.bb.dog_duration ?? 0, visible: true, flags: { invulnerable: true, noMove: true, unblockable: true, disarm: true },
+          b2.addBuff(sp, { key: 'boss:dash', duration: s2.bb.dog_duration ?? 0, visible: true, flags: { invulnerable: true, noMove: true, disarm: true },
             fxTag: 'buff:achunt_dog_silence', onExpire: (/** @type {{ battle: Battle, unit: Unit }} */ { battle, unit }) => endDash(battle, unit) });
           b2.fx('dash', { x: sp.x, y: sp.y, id: sp.id, tx: e2.x, ty: e2.y });
         }
@@ -1207,8 +1205,9 @@ function kitSpring(ab, e) {
   };
   return [
     {
-      // BLOCK_FREE for good (CommonAbilities/Ability0 `actrp*_passive`: abnormalFlags [3]) — until 2026-10-15 only while shielded
-      spawn(b) { b.addBuff(e, { key: 'boss:unblockable', persist: true, flags: { unblockable: true } }); raise(b); },
+      // BLOCK_FREE for good (CommonAbilities/Ability0 `actrp*_passive`: data `unblockable`, battle/blocking.js
+      // _syncPrefabUnblockable) — until 2026-10-15 only while shielded
+      spawn(b) { raise(b); },
       before(c, b, e2) {
         const t = byDef(targetsNear(b, e2, range()));
         if (t) c.targets = [t];
@@ -2508,7 +2507,7 @@ function kitMachine(ab, e, b, tpl) {
   return [
     {
       spawn(b2, e2) {
-        b2.addBuff(e2, { key: 'boss:selfBound', persist: true, flags: { bind: true, noMove: true, unblockable: true, noDisplace: true } });
+        b2.addBuff(e2, { key: 'boss:selfBound', persist: true, flags: { bind: true, noMove: true, noDisplace: true } });   // (不可阻挡: data `unblockable`)
         e2.base.rangeRadius = FNC_FIELD;
         if (hidden) summonArmor(b2, e2, false);
       },
@@ -2698,7 +2697,7 @@ function kitArmor(ab, e) {
     {
       spawn(b2, e2) {
         b2.addBuff(e2, { key: 'boss:hover', persist: true, visible: true, flags: { invulnerable: true, untargetable: true } });
-        b2.addBuff(e2, { key: 'boss:anchor', persist: true, flags: { noMove: true, selfBound: true, unblockable: true, noDisplace: true } });
+        b2.addBuff(e2, { key: 'boss:anchor', persist: true, flags: { noMove: true, selfBound: true, noDisplace: true } });   // (不可阻挡: data `unblockable`)
         /** @type {AttackProfile} */ (e2.profile).noAttack = true;
       },
       taken(c) { // SetTakeDamageMoveBackEnemyParam
@@ -2845,7 +2844,7 @@ function kitSpider(ab, e) {
   return [
     {
       spawn(b2, e2) {
-        b2.addBuff(e2, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true, unblockable: true, noDisplace: true } });
+        b2.addBuff(e2, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true, noDisplace: true } });   // (不可阻挡: data `unblockable`)
         e2.base.rangeRadius = SPIDER_FIELD;
         /** @type {AttackProfile} */ (e2.profile).maxTargets = batch;
       },

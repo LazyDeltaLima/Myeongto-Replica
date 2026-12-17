@@ -1168,7 +1168,7 @@ function kitTranslator(ab, e) {
     P.done = true;
     b.removeBuff(e2, 'ab:origin');
     ab.immune = null;
-    b.addBuff(e2, { key: 'ab:form', persist: true, visible: true, mods: mods(PRE[/** @type {string} */ (P.form)]), flags: P.form === 'youling' ? { unblockable: true } : null });
+    b.addBuff(e2, { key: 'ab:form', persist: true, visible: true, mods: mods(PRE[/** @type {string} */ (P.form)]) });   // (幽灵's 无法被阻挡: MoveC's `enemy_mpplai_modeC[passive]`, data `unblockable`)
     if (P.form !== 'youling') {
       const melee = P.form === 'fuchou';
       Object.assign(/** @type {AttackProfile} */ (e2.profile), { noAttack: false, melee, dmgType: melee ? 'phys' : 'arts', maxTargets: melee ? 1 : 2 });
@@ -1439,6 +1439,6 @@ export const LEADER_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Ob
     /** @type {AttackProfile} */ (e.profile).noAttack = true;
     mode(b, e, 'Speed');   // enemy_xdpeng_t[switch] SwitchMode 1: no attack ability
     setForm(b, e, 'Speed');   // Skills/switch's Die_3 (the egg breaks), then Idle_2 / Move_2 / Die_2 (render/units.js FORMS)
-    b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, flags: { unblockable: true }, mods: { moveMul: 1 + (T(ab, 'speed.move_speed') ?? 0) } });
+    b.addBuff(e, { key: 'ab:noEgg', persist: true, visible: true, mods: { moveMul: 1 + (T(ab, 'speed.move_speed') ?? 0) } });
   })],
 }));

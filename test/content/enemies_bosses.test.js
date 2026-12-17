@@ -13,7 +13,7 @@ import * as bossesMod from '../../server/sim/content/bosses.js';
 import { spawnYanyou } from '../../server/sim/content/tokens.js';
 import { tileBindView } from '../../server/sim/content/enemies/leaders.js';
 import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn, enemyMode } from '../../server/sim/ai.js';
-import { enemyHasCombat } from '../../server/sim/battle/blocking.js';
+import { enemyHasCombat, prefabUnblockable, PREFAB_UNBLOCKABLE } from '../../server/sim/battle/blocking.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
 import { MOVE_SCALE } from '../../server/sim/constants.js';
 import { leftTheTables } from '../helpers/act3LeftTables.js';
@@ -5202,6 +5202,31 @@ test('巨大的丑东西 (enemy_1512_mcmstr): blocked in its first mode, not in 
   enemyMode(h.b, q, null);
   h.run(0.5);
   assert.ok(q.blockedBy === wall, 'back in its first mode: blocked again');
+});
+
+test('守墓石像 (enemy_1172_dugago): its prefab\'s BLOCK_FREE passive of mode Stone (data unblockable) frees it from its blocker as it enters the mode and holds off every blocker there; back in Walk it is blocked again', () => {
+  // the flag comes from the prefab (attack_timing.py block_free → build-data enemyUnblockableOf → blocking.js
+  // _syncPrefabUnblockable), not from the kit: Enemy.OnTick releases a BLOCK_FREE enemy (docs/rules/sim.md 「누가 막나」)
+  const key = 'enemy_1172_dugago';
+  assert.deepEqual(E[key].unblockable, { mode0: 'Walk', modes: ['Stone'] }, 'attack_timing.py block_free → build-data enemyUnblockableOf');
+  assert.equal(E.enemy_9018_actrpa.unblockable, true, '碎铳之簧: CommonAbilities actrpa_passive');
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 3, col: 7 }] });
+  h.step();
+  const wall = h.unit('t_wall');
+  const q = put(h, key, [3, 6], { tag: 'part', route: { motion: 'WALK', start: [3, 6], end: [3, 6], steps: [{ t: 'wait', s: 999 }] } });
+  q.profile.noAttack = true;
+  q.x = 6.45;
+  assert.ok(!prefabUnblockable(q) && !q.s.flags.unblockable);
+  h.run(0.5);
+  assert.ok(q.blockedBy === wall, 'mode Walk: blocked');
+  enemyMode(h.b, q, 'Stone');
+  assert.ok(prefabUnblockable(q) && q.findBuff(PREFAB_UNBLOCKABLE) && q.s.flags.unblockable, 'mode Stone: its BLOCK_FREE passive is on');
+  h.run(0.5);
+  assert.ok(!q.blockedBy && !wall.blocking.includes(q), 'BLOCK_FREE: released by its own tick, and no blocker takes it again');
+  enemyMode(h.b, q, null);
+  assert.ok(!q.findBuff(PREFAB_UNBLOCKABLE) && !q.s.flags.unblockable, 'back in Walk: the passive is gone with the mode');
+  h.run(0.5);
+  assert.ok(q.blockedBy === wall, 'mode Walk: blocked again');
 });
 
 test('巨大的丑东西 (enemy_1512_mcmstr): knocked out while blocked, its blocker lets go at once (Enemy.DoFakeDeath → ReleaseFromBlocker) and the 大祭司 that stands up is never blocked', () => {

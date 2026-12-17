@@ -234,6 +234,7 @@ export class BattleSpawns {
       if (this.sharedBoss) { e.bossPool = this.sharedBoss; this._syncBossHp(e); }
     }
     e.hp = e.bossPool ? e.hp : e.s.maxHp;
+    this._syncPrefabUnblockable(e);   // its prefab's BLOCK_FREE passive in its first mode (battle/blocking.js)
     this.units.push(e);
     this.enemies.push(e);
     this._allUnits.push(e);   // born: the end of the battle's unit list (deploy.js _deploy)
