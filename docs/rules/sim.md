@@ -199,6 +199,11 @@
       다시 배치되면(보스가 쓰러진 뒤에도) 뿌리 칸으로 다시 받는다 → 키트는 전투의 칸 목록을 쌓고, 새로 든 칸의 아군과 그 칸에 배치되는
       아군에게 끝없는 버프를 준다(`leaders.js`; 전에는 지금 칸 둘레 3×3만 따라다녔다). 테스트: 「【国度】 stays on every tile it passed」(고치기
       전 코드에서 실패 확인).
+      칸은 보스가 새 칸에 드는 그 틱에 더한다(2026-12-17, 공식 클라에서 확인): `Enemy.OnTick`이 매 프레임 이동 뒤 `_UpdateCurrentTile`로 칸을
+      다시 보고, 칸이 바뀌면 `OnRootTileChanged` → 버프의 ON_OWNER_ROOT_TILE_CHANGED가 곧바로 돈다 → 키트는 매 틱 칸을 비교한다(전에는 0.5초
+      틱이라 최대 0.5초 늦게 덮었다). 테스트: 「【国度】 grows the tick the boss crosses into a new tile」(고치기 전 코드에서 실패 확인).
+      뒤에 배치되는 캐릭터(쓰러진 뒤 재배치·【移动】의 새 캐릭터)는 태어날 때 `BattleController.RegisterUnit`이 전역 버프마다 `TryAddBuff`를 불러
+      `VerifyUnitTile`(뿌리 칸이 덮인 칸인지)로 받는다(2026-12-17, 공식 클라에서 확인; 【移动】은 아래 「【移动】과 전역 버프」).
       화면(2026-11-26, 공식 클라에서 확인): 전역 버프의 `_tileEffect` `enemy_smgrd_buff_03_range`가 새로 덮인 칸마다 떠서 전투 끝까지 남는다 →
       키트가 칸을 더할 때마다 fx `tileBind`(더한 칸만)를 내고 `Battle.fieldMeta` `tileBind`가 지금까지의 칸을 싣는다(docs/rules/fx.md 「적 이펙트
       바인딩」 칸 묶음 전역 버프의 칸 이펙트; 전에는 칸에 아무것도 안 그려졌다). 테스트: `test/render/smgrd-fog-fx.test.js`.

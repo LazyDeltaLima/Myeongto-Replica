@@ -11,6 +11,7 @@ import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { spawnYanyou } from '../../server/sim/content/tokens.js';
+import { tileBindView } from '../../server/sim/content/enemies/leaders.js';
 import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn } from '../../server/sim/ai.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
 import { MOVE_SCALE } from '../../server/sim/constants.js';
@@ -3201,6 +3202,32 @@ test(`${nm('enemy_2048_smgrd')}: 【国度】 stays on every tile it passed — 
   assert.equal(w2.s.aspd, cut);
   assert.ok(h.b.moveRedeploy(w2, 12, 3));
   assert.ok(!w2.findBuff('ab:blackFog'), 'a 【移动】 onto a clear tile ends it');
+});
+
+test(`${nm('enemy_2048_smgrd')}: 【国度】 grows the tick the boss crosses into a new tile`, () => {
+  // official: Enemy.OnTick updates the root tile after the move each frame and the talent buff's ON_OWNER_ROOT_TILE_CHANGED
+  // adds the 3×3 at once (docs/rules/sim.md 「적 비행 유닛 공격 전수 조사」, '데몬의 칼날'); a timer tick here leaves it late
+  const h = arena();
+  h.step();
+  const e = put(h, 'enemy_2048_smgrd', [10, 8], { move: true });
+  e.profile.noAttack = true;
+  let r0 = Math.round(e.y), c0 = Math.round(e.x), crossed = 0;
+  for (let i = 0; i < 600 && crossed < 4; i++) {
+    h.step();
+    const r = Math.round(e.y), c = Math.round(e.x);
+    if (r === r0 && c === c0) continue;
+    crossed++;
+    r0 = r; c0 = c;
+    const fog = new Set((tileBindView(h.b)?.[0]?.tiles ?? []).map(([x, y]) => `${y},${x}`));
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const tr = r + dr, tc = c + dc;
+        if (!h.b.grid.inBounds(tr, tc) || h.b.grid.tile(tr, tc).build === 'NONE') continue;
+        assert.ok(fog.has(`${tr},${tc}`), `tile ${tr},${tc} fogged the tick the boss reached ${r},${c} (t=${h.b.time})`);
+      }
+    }
+  }
+  assert.ok(crossed >= 2, `the boss walked over ${crossed} tile boundaries`);
 });
 
 test(`${nm('enemy_2050_smsha')}: 【反自然馈赠】 chains over ${skb('enemy_2050_smsha', 'ChainBuff').bb['chain.max_target']} enemies (move ×${1 + skb('enemy_2050_smsha', 'ChainBuff').bb.move_speed}, ASPD +${skb('enemy_2050_smsha', 'ChainBuff').bb.attack_speed}); silence stops it`, () => {

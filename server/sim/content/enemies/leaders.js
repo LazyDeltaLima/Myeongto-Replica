@@ -569,7 +569,8 @@ function kitLeaderMisc(key, ab, e) {
         if (st.blackFog) return /** @type {{ tiles: Set<number>, aspd: number }} */ (st.blackFog);
         // the global buff is made once, with the first boss's ability values
         const fog = st.blackFog = { tiles: /** @type {Set<number>} */ (new Set()), aspd: T(ab, 'BlackFog.attack_speed') ?? 0 };
-        // a character deployed later gets it by its root tile (AbstractBindingTileGlobalBuff.VerifyUnitTile) — after a 【移动】
+        // a character deployed later gets it by its root tile (BattleController.RegisterUnit, on every unit's birth, hands it
+        // to each global buff's TryAddBuff → AbstractBindingTileGlobalBuff.VerifyUnitTile; checked in the official client) — after a 【移动】
         // too: the mover is a new character, its buff ended with the old one (Battle.moveRedeploy; until 2026-11-26 a move
         // kept the old buff and skipped this, so a move off the 国度 kept the cut)
         b.on('deploy', ({ unit }) => {
@@ -578,7 +579,9 @@ function kitLeaderMisc(key, ab, e) {
         return fog;
       };
       return [{
-        iv: 0.5,
+        // every tick (checked in the official client): Enemy.OnTick updates the enemy's tile after its move each frame
+        // (_UpdateCurrentTile → OnRootTileChanged → the buffs' ON_OWNER_ROOT_TILE_CHANGED), so the 国度 grows the frame the
+        // boss crosses into a new tile. Until 2026-12-17 the kit compared tiles on a 0.5 s tick, up to 0.5 s late.
         tick(b, e2, a) {
           const r = Math.round(e2.y), cc = Math.round(e2.x);
           if (a.r === r && a.c === cc) return;
