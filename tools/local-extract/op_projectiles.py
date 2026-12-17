@@ -453,7 +453,9 @@ def skill_shots(C, wanted, templates=None, tokens=()):
     fires (能天使 S1's projectile_angel, 号角 S1's projectile_chr_horn_s1, 冻河 S2's projectile_chr_tocka_s2); tools/build-data.mjs
     opShot takes it for a skill without table duration. A summon's skill (`tokens`, token_skills: no skill_cast.py row times it)
     also carries what tools/build-data.mjs tokenSkillShots needs from its ability: `mp` the Entity.MountPointType number (the
-    view's point) and `wait` 0 + `pre` when it does not wait for its clip's OnAttack frame. Every row carries `face`, the
+    view's point), `wait` 0 + `pre` when it does not wait for its clip's OnAttack frame, and `tm` 1 when its `_timeMode` is 1
+    (the ability's cooldown is its clip's length: 工程蓄水炮's sktok_weedy_token — what Ability.get_isReady waits for when
+    温蒂's S3 calls it, Character.RemoteTrigSkill → BasicSkill.IsTriggerable). Every row carries `face`, the
     ability's facing flag when not 1 (attack_timing.py FACE_FLAGS as it writes them: 0 none set — it does not turn —,
     2 `_faceToDefault`, 3 `_faceToFront`, 4 `_faceToFirstCastTarget`; an ability without the fields is 1): the side of the
     model the shot leaves (shared/shotFlight.js shotEnds)."""
@@ -485,7 +487,8 @@ def skill_shots(C, wanted, templates=None, tokens=()):
             own = {'face': face} if face != 1 else {}
             if sid in tokens:
                 own = {**({'mp': ep.MOUNTS.index(mount)} if mount else {}), **own,
-                       **({'wait': 0, 'pre': d.get('_preDelay') or 0} if d.get('_waitForAttackEvent') == 0 else {})}
+                       **({'wait': 0, 'pre': d.get('_preDelay') or 0} if d.get('_waitForAttackEvent') == 0 else {}),
+                       **({'tm': 1} if d.get('_timeMode') == 1 else {})}
             found[sid] = (rank, {'key': key, **({'mount': mount} if mount else {}), **({'anim': anim} if isinstance(anim, str) and anim else {}), **own})
     out = {sid: {**v[1], **({'combat': 1} if sid in bare else {}), **({'drone': drone[sid]} if sid in drone else {})} for sid, v in found.items()}
     # a skill's buffs that shoot (buff_emits: 逻各斯 S1's logos_s_1[kill]; `named` the keys they shoot to a tile, 机械师 S3's

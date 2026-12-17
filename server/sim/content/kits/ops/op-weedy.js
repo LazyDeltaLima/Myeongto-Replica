@@ -330,10 +330,14 @@ export default {
             skill.castPick = nitroTarget(battle, { shooter: unit, grid: s3?.rangeGrid ?? GRID_4_1 });   // (`_selectTargetTiming` 0)
             // "如果蓄水炮在周围4格内的话也会同样进行发射": her S3's buff weedy_s_3[call_token_skill] (ON_BUFF_START,
             // TriggerTokenSkillWithinManhattanDistance) has each cannon of hers within `dist` tiles (Manhattan) cast its own
-            // skill (Character.RemoteTrigSkill → BasicSkill.IsTriggerable — not the automatic operations' once-per-deployment)
+            // skill (Character.RemoteTrigSkill → BasicSkill.IsTriggerable — not the automatic operations' once-per-deployment).
+            // IsTriggerable asks CastSkill.IsAvailable, which waits for the cannon ability's Ability.get_isReady: its cooldown,
+            // the Skill clip's length (`_timeMode` 1 — skillShots `cd`, tools/build-data.mjs tokenSkillShots), runs from its
+            // last cast, so a cannon that fired its own skill less than that before her S3 starts does not fire again
             const reach = num(b3.dist, 1);
             for (const c of cannonsOf(battle, unit)) {
               if (Math.abs(c.tileR - unit.tileR) + Math.abs(c.tileC - unit.tileC) > reach || !c.canAct || !c.skill || c.skill.pending) continue;
+              if (battle.time - c.skill.lastStart < num(c.def?.skillShots?.[c.skill.id]?.cd) - 1e-9) continue;
               c.skill.activate('weedy', { free: true });
             }
           },

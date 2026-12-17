@@ -327,6 +327,25 @@ test('S3 with the cannon beside her: it fires its own 液氮炮 too (its nearest
   }
 });
 
+test('S3 calls the cannon only when its skill is ready again: within its Skill clip (`cd`, _timeMode 1) of its own cast it does not fire (Ability.get_isReady)', () => {
+  for (const [wait, fires] of [[0.4, false], [1.0, true]]) {
+    const { h, u, c } = field({ tier: 6, elite: true, skill: 2, cannon: [11, 5] });
+    c.skill.charges = 0;
+    const cd = c.def.skillShots?.[c.skill.id]?.cd;
+    approx(cd, 0.867, 'the cooldown is the Skill clip (data: tools/build-data.mjs tokenSkillShots `cd`)');
+    h.spawn('enemy_dummy', { pos: [10, 9] });
+    h.spawn('enemy_dummy', { pos: [11, 7] });
+    assert.ok(c.skill.activate('test', { free: true }), 'its own cast');
+    h.run(wait);
+    const before = c.skill.activations;
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 1));
+    assert.equal(c.skill.activations - before, fires ? 1 : 0,
+      `S3 ${wait} s after the cannon's own cast — docs/rules/diy.md 「소환물의 SP 0 수동 스킬은 배치마다 한 번」 (its cooldown)`);
+    done(h);
+  }
+});
+
 test('PUS-X trait: redeployed on a 高台 she gets half her cost back (not at the battle start, not on the ground); PUS-Y trait: blocking two enemies her pushes are one level stronger', () => {
   for (const [tile, ranged] of [[[10, 2], true], [[10, 5], false]]) {
     for (const mod of [X, Y, null]) {

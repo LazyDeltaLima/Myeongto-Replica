@@ -2136,7 +2136,8 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
  * `_faceToDefault`: shared/shotFlight.js shotEnds does not turn it to the target), and for a flying one from a model point the
  * clip and clip time it leaves at (`clip` / `at`: the ability's `_animKey` in the summon's default model — tokenSpine —, its
  * OnAttack frame, or `_preDelay` when it does not wait) and the point's spot there (`from`, op-mount-poses.json under the
- * summon's id, mount-poses.mjs tokenShotPoses); a HIT one leaves its hit point. The kit flies it by shared/tier1.js shotPath
+ * summon's id, mount-poses.mjs tokenShotPoses); a HIT one leaves its hit point. `cd` = the ability's cooldown when the
+ * extraction marks its `_timeMode` 1 (`tm`): its clip's length. The kit flies it by shared/tier1.js shotPath
  * (白铁's 铁钳号·原型机, docs/rules/sim.md 「투사체의 출발·도착 점」). Throws on a flying shot it cannot time or pose; nothing
  * without a shot or without the table.
  */
@@ -2166,6 +2167,13 @@ function tokenSkillShots(ctx, tokenId, variants) {
       }
       shot.clip = clip;
       shot.at = Math.round(at * 1000) / 1000;
+    }
+    if (a.tm === 1) {
+      // `cd`: the ability's cooldown when its `_timeMode` is 1 — its clip's length (Ability.get_isReady waits for it before
+      // Character.RemoteTrigSkill → BasicSkill.IsTriggerable lets 温蒂's S3 call 工程蓄水炮's skill again)
+      const clip = [a.anim, a.anim && `${a.anim}_Loop`].find((n) => n && sp?.animations?.[n] > 0);
+      if (!clip) throw new Error(`${tokenId} ${id}: its skill's ability times its cooldown by its clip (_timeMode 1) but the model has no clip ${a.anim ?? '(none)'} — data/assets.json tokens`);
+      shot.cd = Math.round(Number(sp.animations[clip]) * 1000) / 1000;
     }
     out[id] = shot;
   }

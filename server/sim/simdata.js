@@ -566,14 +566,15 @@ function normHitAt(m) {
 /**
  * A summon's skill shots (tokens.json `skillShots` { <skillId>: shot }, tools/build-data.mjs tokenSkillShots: the projectile its
  * skill's own ability fires) → { <skillId>: normShot + `from` (its model point at the shot), `mp` (Entity.MountPointType),
- * `face` (its ability's facing flag when not 1: 2 it shoots from its deploy side — shared/shotFlight.js shotEnds), `at` (clip seconds to the shot) }, or null.
+ * `face` (its ability's facing flag when not 1: 2 it shoots from its deploy side — shared/shotFlight.js shotEnds), `at` (clip seconds to the shot),
+ * `cd` (the ability's cooldown when it is its clip's length, `_timeMode` 1: 工程蓄水炮's skill) }, or null.
  * @param {unknown} m
  */
 function normSkillShots(m) {
   if (!m || typeof m !== 'object') return null;
-  /** @type {Record<string, NonNullable<ReturnType<typeof normShot>> & { from?: ReturnType<typeof normMount>, mp?: number, face?: number, at?: number }>} */
+  /** @type {Record<string, NonNullable<ReturnType<typeof normShot>> & { from?: ReturnType<typeof normMount>, mp?: number, face?: number, at?: number, cd?: number }>} */
   const out = {};
-  /** @typedef {{ key?: unknown, move?: unknown, speed?: unknown, delay?: unknown, from?: Record<string, unknown>, mp?: unknown, face?: unknown, at?: unknown }} SkillShotRec */
+  /** @typedef {{ key?: unknown, move?: unknown, speed?: unknown, delay?: unknown, from?: Record<string, unknown>, mp?: unknown, face?: unknown, at?: unknown, cd?: unknown }} SkillShotRec */
   for (const [k, v] of Object.entries(/** @type {Record<string, SkillShotRec>} */ (m))) {
     const n = normShot(/** @type {Parameters<typeof normShot>[0]} */ (v));
     if (!n) continue;
@@ -581,7 +582,8 @@ function normSkillShots(m) {
     const int = (/** @type {unknown} */ x) => (typeof x === 'number' && Number.isInteger(x) ? x : null);
     const mp = int(v.mp), face = int(v.face);
     out[k] = { ...n, ...(from ? { from } : {}), ...(mp != null ? { mp } : {}), ...(face != null ? { face } : {}),
-      ...(typeof v.at === 'number' && Number.isFinite(v.at) ? { at: v.at } : {}) };
+      ...(typeof v.at === 'number' && Number.isFinite(v.at) ? { at: v.at } : {}),
+      ...(typeof v.cd === 'number' && v.cd > 0 ? { cd: v.cd } : {}) };
   }
   return Object.keys(out).length ? out : null;
 }
