@@ -816,7 +816,13 @@ const MACHINE_ARMOR = Object.freeze({
 });
 // (`face` 1: the copy's buff acstma_s_1 / acstmb_s_1[copy_health] ends with SetBodyDirection RIGHT `_onlyChangeFace`
 // `_force` — Entity.FaceTo(RIGHT, force) —, and Back_End's attack (`_faceToDefault`: FaceToDirection) keeps it there)
-const BLADE_BACK = Object.freeze({ backEnd: Object.freeze({ change: 'Back_End', face: 1, roles: Object.freeze({ idle: 'Idle_B', deploy: 'Idle_B', move: loop('Idle_B') }) }) });
+// 2026-12-17 (official client, prefab + acstma_s_1): its dive (server kitBlade → form 'dive') is mode Skill — the buff's
+// TriggerAbility Launch_End plays that common ability's clip once over the flight (a cast clip: a stun or a walk replayed
+// cuts it, `castOver`, as 假想敌：淤困's Start), then the mode's own Move (its hooker maps only Die → Back_Begin)
+const BLADE_BACK = Object.freeze({
+  backEnd: Object.freeze({ change: 'Back_End', face: 1, roles: Object.freeze({ idle: 'Idle_B', deploy: 'Idle_B', move: loop('Idle_B') }) }),
+  dive: Object.freeze({ change: 'Launch_End', castOver: true, roles: Object.freeze({ move: loop('Move'), die: 'Back_Begin' }) }),
+});
 /** A manifest token mode (anims `tmodes[name]`) → its FORMS-shaped specs (UnitView._tmodeSpec). */
 /** @type {WeakMap<TokenMode, { loud: FormMode, quiet: FormMode }>} */
 const TMODE_SPECS = new WeakMap();

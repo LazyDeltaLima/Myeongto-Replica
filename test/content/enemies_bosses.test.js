@@ -4069,6 +4069,11 @@ for (const key of ['enemy_9014_acstma', 'enemy_9015_acstmb']) {
     assert.deepEqual([p.y, p.x], blink.start, 'blinked to the start of its blink route');
     assert.equal(p.mode, 'Skill', '出击模式 is the prefab mode Skill (acstma_s_1[mode] on ON_CAST_END)');
     assert.ok(!p.s.flags.disarm, 'no 缴械 buff: the mode has no attack ability (attackAnim.modes.Skill null)');
+    // the view's form of mode Skill, on the dive's own fx: acstma_s_1's TriggerAbility Launch_End plays as it sets off
+    // (render/units.js FORMS dive; docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」 갑주 칼날·해머의 돌진 줄)
+    const dive = h.eventsOf('fx').find((f) => f[1] === 'charge' && f[4]?.id === p.id);
+    assert.ok(dive && dive[4].kind === 'bladeDive' && dive[4].form === 'dive', 'the dive\'s charge names form \'dive\'');
+    assert.equal(p.form, 'dive', 'kept on the unit (UnitInfo form: a view built later)');
     const g = h.unit('t_gun');
     const seen = [];
     h.b.on('damaged', (c) => { if (c.target === boss) seen.push(c); }, { priority: -1e9 });

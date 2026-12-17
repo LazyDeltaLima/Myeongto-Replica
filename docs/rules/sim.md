@@ -3268,7 +3268,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   일반 공격이 없다(데이터 `attackAnim.modes.Skill` null). 시뮬: `bosses.js kitBlade`의 掷 `fire`가 `ai.js enemyMode(…, 'Skill', false)` — `Launch_Begin`에
   공격 이벤트가 없어 `atStrike`가 시전 끝(1.367초)이므로 공식과 같은 때이고, 그 자리에서 끊을 시전이 없다. 전에는 첫 모드에 숨은 缴械 버프 `boss:sortie`로
   공격만 막았다(일반 공격이 없는 것은 같아 golden 그대로). 저지는 그대로(뿌리 `_commonAbilities`의 BLOCK_FREE, 「누가 막나」). 재발 방지:
-  `test/content/enemies_bosses.test.js` 「初始模式 invulnerable; 掷 blinks …」(`mode` `Skill`).
+  `test/content/enemies_bosses.test.js` 「初始模式 invulnerable; 掷 blinks …」(`mode` `Skill`). 돌진 버프의 `TriggerAbility` `Launch_End`는 클립만 튼다
+  (이펙트·판정 없음, 걷기를 멈추지 않음) → 화면 형태 `dive`, rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」 갑주 칼날·해머의 돌진 줄.
 - 【瘫痪】 뒤 '갑주를 베는 검'·'갑주를 부수는 해머' 복제는 공식에서 모드 2 `Back_End`(2026-11-03 프리팹 `enemy_9014_acstma`·`enemy_9015_acstmb`로 확인):
   첫 모드와 판정이 같다 — 패시브 `[unmovable]`(같은 이상 상태 플래그)·공격·掷剑(쿨다운 포함) 모두 같고, 등장 클립(`Back_End`, 대상 아닌 기본 방향)·시전 이펙트
   (`enemy_acstma_back_end`/`enemy_acstmb_back_end`)·소리만 다르다 → 시뮬은 복제를 첫 모드로 그대로 둔다(`bosses.js kitBlade`). 화면에는 복제가 이미 내던

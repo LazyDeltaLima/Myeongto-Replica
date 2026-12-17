@@ -573,8 +573,8 @@ const FORM_MODES = Object.freeze({
   enemy_9011_acrefr: Object.freeze({ stopped: 'NoRef' }),
   enemy_9017_achunt: Object.freeze({ charge: 'S1' }),
   // 2026-11-14: the blades' copy (server kitBlade → form 'backEnd'): mode Back_End — its own BornAnim (enemy-modes.json
-  // modes[2].skills['2']: enemy_acstma_back_end on its Back_End clip)
-  enemy_9014_acstma: Object.freeze({ backEnd: 'Back_End' }), enemy_9015_acstmb: Object.freeze({ backEnd: 'Back_End' }),
+  // modes[2].skills['2']: enemy_acstma_back_end on its Back_End clip); 2026-12-17: their dive ('dive') is mode Skill
+  enemy_9014_acstma: Object.freeze({ backEnd: 'Back_End', dive: 'Skill' }), enemy_9015_acstmb: Object.freeze({ backEnd: 'Back_End', dive: 'Skill' }),
   enemy_1040_bombd: Object.freeze({ bombed: 'S1' }),
   enemy_9024_acsgnt: Object.freeze({ Giant: 'Giant', SnowyMountain: 'SnowyMountain' }),   // 谢拉格's giant (a walking ally)
   // 2026-11-11: 规程's 寻路者 trio (ammo mode) and 无畏掷弹兵 after its bombs (render/units.js FORMS)

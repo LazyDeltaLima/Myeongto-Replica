@@ -782,7 +782,7 @@ function kitShell(ab, e) {
  *     acstma_s_1[mode] (锤: acstmb_…; switch_mode_restart_fsm, blackboard `mode` 1) switches it to the prefab mode Skill — no
  *     passive (vulnerable), its attack and combat abilities empty (no normal attack: enemies.json attackAnim.modes.Skill
  *     null) — and acstma_s_1 blinks it to the start of its `<hand>_blink` route and sends it at the tile of the lowest-ATK
- *     operator (无视无法选择).
+ *     operator (无视无法选择), playing Launch_End once as it sets off (view form 'dive').
  *   Arriving (no 【瘫痪】): `stun` s stun + `dot_damage`/s for `dot_duration` s on the 3×3 around it, then it is replaced.
  *   Once, after `max_hit_cnt` damage instances: 【瘫痪】 ('down') — `special_stun_duration` s, but it ends with its own
  *     `stun` s stun ("该晕眩结束时也会结束【瘫痪】"): ground unit, damage taken ×`damage_scale`; when it ends, replaced.
@@ -892,7 +892,11 @@ function kitBlade(ab, e, b, tpl) {
           e2.x = blink.start[1]; e2.y = blink.start[0];
           b2.fx('blink', { x: e2.x, y: e2.y, id: e2.id, fx: from.x, fy: from.y });
         }
-        b2.fx('charge', { x: e2.x, y: e2.y, id: e2.id, tx: t.tileC, ty: t.tileR, kind: 'bladeDive' });
+        // form 'dive' = mode Skill (render/units.js FORMS): acstma_s_1's ON_BUFF_START ends with TriggerAbility Launch_End —
+        // the common ability CommonAbilities/Launch_End (EmptyAnimatedAbility, no effect) plays its clip once while it
+        // flies on (2026-12-17, 공식 클라에서 확인: the same TriggerAbility path as 假想敌：淤困's Reborn, content/enemies/
+        // element.js kitParasite), then mode Skill's own Move (its hooker maps only Die → Back_Begin)
+        setForm(b2, e2, 'dive', 'charge', { tx: t.tileC, ty: t.tileR, kind: 'bladeDive' });
       },
     },
     s2 && entrance(s2, 'Default'),

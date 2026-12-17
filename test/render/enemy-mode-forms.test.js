@@ -325,6 +325,26 @@ test('假想敌：淤困: a cast cut by a stun takes its form back',{ skip: !hav
   assert.ok(!e.findBuff('ab:parasiteAttached'), 'nothing attached');
 });
 
+// 2026-12-17 (공식 클라에서 확인 — 프리팹 enemy_9014_acstma·9015_acstmb, 버프 템플릿 acstma_s_1): the blades' 掷 dive is mode
+// Skill; acstma_s_1's ON_BUFF_START ends with TriggerAbility Launch_End (CommonAbilities/Launch_End) — its clip once while it
+// flies, then the mode's own Move; the mode's hooker maps Die → Back_Begin
+for (const ID of ['enemy_9014_acstma', 'enemy_9015_acstmb']) {
+  modelTest(`${ID}: its dive plays Launch_End once, then mode Skill's Move; dies on Back_Begin`, ID, async () => {
+    const h = arena([9, 2]);
+    h.step();
+    const e = h.spawn(ID, { pos: [9, 8], routeIndex: 0 });
+    const v = await view(ID, e.x, e.y);
+    let r = { forms: [] };
+    for (let i = 0; i < 120 && !r.forms.length; i++) r = play(h, e, v, 1);
+    assert.deepEqual(r.forms, [['dive', 'Launch_End']], 'the dive: Launch_End');
+    assert.equal(v.actor.mode, 'change');
+    v.sync({ x: e.x, y: e.y, hp: 1000, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: ANIM.MOVE, vx: 0.5 }, 0);
+    frames(v, clipLen(ID, 'Launch_End') + 0.05);
+    assert.equal(v.actor.current, 'Move', 'then mode Skill\'s Move (not the hovering Idle_B)');
+    assert.deepEqual([v.actor.roles.move.loop, v.actor.roles.die], ['Move', 'Back_Begin']);
+  });
+}
+
 modelTest('简饲源石虫 below half HP: StartRun\'s Skill_Begin, then mode Run\'s Idle_B / Move_B / Die_B / Attack_B', 'enemy_10001_trslim', async () => {
   const ID = 'enemy_10001_trslim';
   const h = arena(null);
