@@ -434,14 +434,14 @@ function hammerHooks(battle, u, hs) {
     }
   });
   // 电流 (规程, act3autochess_equip_acarm140_global_buff), per buff: ON_OUTPUT_DAMAGE (a damage cancelled before it left out
-  // — not a 无敌 / 沉睡 or dodged one, cancelled after it: onDamageEnemies `cancelFilter`; its FilterDamageModifer names
+  // — none of ours, all cancelled after it: onDamageEnemies; its FilterDamageModifer names
   // IS_CONTINUOUS with `_filterSharedMask` off, so 持续伤害 counts) Dice palsy_prob ⇒ 1 麻痹 stack
   // (palsy[stack]); ON_CALCULATE_DAMAGE against a 麻痹 target DEF_PENETRATE / MAGIC_RESIST_PENETRATE +def_penetrate /
   // +magic_resist_penetrate (无视 that share of DEF and RES) for that damage. The graph's christ_t_1[damage] exception is
   // element damage here, which onDamageEnemies leaves out anyway. Nothing in it doubles
   onDamageEnemies(S, u, (t) => {
     for (const h of hs.on.palsy) if (chance(battle, num(h.p.palsy_prob))) battle.applyStatus(t, 'palsy', { value: 1, source: u });
-  }, true);
+  });
   S.on('hit', (c) => {
     if (!hs.on.palsy.length || c.source !== u || !c.target || c.target.side !== 'enemy' || c.dmg.type === 'element' || !c.target.findBuff('palsy')) return;
     for (const h of hs.on.palsy) {

@@ -79,8 +79,8 @@ function installKazimierz(battle, pid, bb, members) {
     const u = /** @type {Unit} */ (ctx.source), t = ctx.target, dmg = ctx.dmg;
     // kazimierz[ex] ON_OUTPUT_DAMAGE: every 普通伤害 instance (attack type NORMAL — skill hits too, not 溅射 / 持续 / 附加)
     // while the member blocks nobody. Its `_filterModifierCancelled` leaves out only a damage cancelled before
-    // ON_OUTPUT_DAMAGE: a dodged hit and one on a 无敌 / 沉睡 target (cancelled after it, in OnTakeDamage) carry it too
-    // ('voidHit'; on a 无敌 / 沉睡 target the true damage is cancelled as well)
+    // ON_OUTPUT_DAMAGE: every cancelled hit of ours carries it too ('voidHit' — dodged, 无敌 / 沉睡, a barrier's or 限伤,
+    // all cancelled after it; items/shared.js onDamageEnemies), its own true damage then cancelled or not by itself
     if (!isEnemyTarget(t) || !isNormalDamage(dmg)) return;
     if (u.blocking && u.blocking.length) return;
     // 'addition': the template's DamageViaAttr is attackType ADDITION (有限加速器 counts no 附加伤害, items/battle.js)
@@ -88,8 +88,8 @@ function installKazimierz(battle, pid, bb, members) {
   };
   for (const u of members) onUnitDamaged(battle, u, onDmg);
   const memberSet = new Set(members);
-  battle.on('voidHit', (/** @type {HitEv & { why: string }} */ c) => {
-    if (c.source && memberSet.has(c.source) && (c.why === 'invulnerable' || c.why === 'dodge')) onDmg({ ...c, amount: 0, type: c.dmg.type });
+  battle.on('voidHit', (/** @type {HitEv} */ c) => {
+    if (c.source && memberSet.has(c.source)) onDmg({ ...c, amount: 0, type: c.dmg.type });
   });
 }
 

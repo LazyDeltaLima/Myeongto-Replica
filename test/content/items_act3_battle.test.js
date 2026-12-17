@@ -272,6 +272,12 @@ test('电流维式重锤 (a hammer here): 5 % ⇒ 1 麻痹 stack; against a 麻�
   forceRng(h, 0);
   h.b.dealDamage(u, e, { amount: 10, type: 'true', canDodge: false, tags: ['dot'] });
   assert.equal(e.findBuff('palsy')?.stacks, 2, 'a second stack from 持续伤害');
+  // a hit the target's ON_TAKE_DAMAGE cancels (a barrier's BlockDamage / CancelModifier: a `hit` handler's cancel) rolls
+  // too — its `_filterModifierCancelled` sees a cancel made before ON_OUTPUT_DAMAGE only, and this one comes after
+  const off = h.b.on('hit', (/** @type {any} */ c) => { if (c.target === e) c.dmg.cancel = true; }, { priority: -1000 });
+  assert.equal(hit(h, u, e, 2000), 0, 'cancelled');
+  assert.equal(e.findBuff('palsy')?.stacks, 3, 'a third stack from a cancelled hit — docs/rules/sim.md 「무적·수면 대상에게 간 피해의 계산」 (items/shared.js onDamageEnemies)');
+  h.b.off(off);
   done(h);
 });
 

@@ -55,8 +55,14 @@ export default withDefaults({
       },
       talents: [
         { install(battle, unit) { // 凝神: ATK +15 % when not hurt for 10 s
-          battle.on('damaged', (c) => { if (c.target === unit && c.amount > 0 && !isHpLoss(c.dmg)) unit.mem.lastHurt = battle.time; }, { owner: unit }); // (a 流失 is not 受伤害)
-          battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.lastHurt = -Infinity; }, { owner: unit });
+          // The client's ToggleablePassiveBuffAbility with an AdvancedCompoundToggleChecker (`_disableWhenAppliedModifier`,
+          // `_disableWhenAppliedDamageModifier`; `delay` = its restore delay): it starts off with its next-on time `delay`
+          // after it is attached (deploy, `_isInitToggled` false), and each damage modifier applied to her with a real HP
+          // change switches it off and moves that time on. Applied = the owner's OnAppliedModifier, which a cancelled
+          // modifier never reaches (a dodge, 无敌, a barrier that takes it whole, 限伤 — no 'damaged' here); a damage
+          // modifier is HP (an element 损伤 is not one); a 流失 is not 受伤害 (PRTS) (rules/sim.md 「무적·수면 대상에게 간 피해의 계산」)
+          battle.on('damaged', (c) => { if (c.target === unit && c.amount > 0 && c.type !== 'element' && !isHpLoss(c.dmg)) unit.mem.lastHurt = battle.time; }, { owner: unit });
+          battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.lastHurt = battle.time; }, { owner: unit });
           whileDeployed(battle, unit, 0.1, () => toggleBuff(battle, unit, 'fartth:focus', battle.time - (unit.mem.lastHurt ?? -Infinity) >= num(t0.delay, 10) - 1e-9, { atkPct: num(t0.atk, 0.15) }));
         } },
         { install(battle, unit) { // 屏息 (2nd half): skill attacks ignore physical dodge

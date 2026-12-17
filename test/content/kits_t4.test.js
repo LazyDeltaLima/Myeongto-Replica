@@ -957,7 +957,13 @@ test('远牙 S3: infinite line, ATK +80 %, ×1.25 beyond the normal range, taunt
     units: [{ chessId: id, row: 10, col: 2 }], timeLimit: 120, hooks: ['damaged'], captureNoisy: true });
   h.run(0.2);
   const u = h.unit(id);
-  approx(u.s.atk, u.base.atk * (1 + t0.atk), 1e-9, 'not hurt ⇒ +15 %');
+  // 凝神 starts off: the client's toggle checker sets its first on time `delay` after the talent is attached
+  assert.equal(u.findBuff('fartth:focus'), null, 'not on at deploy');
+  h.run(t0.delay);
+  approx(u.s.atk, u.base.atk * (1 + t0.atk), 1e-9, 'not hurt for `delay` s ⇒ +15 %');
+  h.b.dealDamage(null, u, { type: 'element', element: 'burn', amount: 100 });
+  h.run(0.2);
+  assert.ok(u.findBuff('fartth:focus'), 'an element 损伤 is no damage modifier: kept');
   const far = h.spawn('enemy_far', { pos: [10, 10] });
   h.spawn('enemy_near', { pos: [10, 5] });
   assert.ok(h.runUntil(() => u.skill.active, 60));

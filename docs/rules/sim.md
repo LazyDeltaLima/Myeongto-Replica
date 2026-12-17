@@ -5754,11 +5754,17 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   취소된 타격의 피해 종류), `acsgnt` 설산 형태(覆雪坐定)의 FrozenBreak(`acsgnt[frozen-break]` ON_CALCULATE_DAMAGE — 빙결 해제는 `'voidHit'`에서도). ② `'damaged'`와 함께
   `'voidHit'`: 기습 수류탄(`act1autochess_acarm064_buff[core]`)·최루가스(`act1autochess_acarm058_buff`)·전율의 빅토리아 해머(`act1autochess_acarm045_buff`)·쉐라그 만년빙
   (`act1vautochess_acarm003_buff`)·「电流维式重锤」(`act3autochess_equip_acarm140`, 거름 있음)는 `items/shared.js onDamageEnemies`, 「多功能补剂」(`…acarm131`, 거름 있음)·
-  패밀리 배지(`act2autochess_equip_acarm122_global_buff[end]`·`[ex]`, 거름 있음 — 무적·수면 대상이면 `[ex]` 피해가 취소되어 그 뒤는 없음), 카시미어 6 `[ex]`·
-  시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 무적·수면 대상이면 굴림만, 공포·이펙트 없음), 아케인 취약(`act2autochess_bond_eff_arcane`), 주둔 마터호른
+  패밀리 배지(`act2autochess_equip_acarm122_global_buff[end]`·`[ex]`, 거름 있음 — `[ex]`의 참 피해가 취소되면(무적·수면, 다 받는 보호막) `AdvancedApplyDamage`가
+  거짓이라 그 뒤 타격 이펙트는 없음), 카시미어 6 `[ex]`·시라쿠사 6 `[ex][buff]`(act2, 거름 있음 — 시라쿠사는 제 참 피해가 취소되면 `FixedValueDamage`가
+  거짓이라 굴림만, 공포·이펙트 없음 — 2026-12-17부터 HP에 닿은 타격에서도 같음), 아케인 취약(`act2autochess_bond_eff_arcane`), 주둔 마터호른
   `…firstdamgecold`·미즈키 `…attackslow`(ON_OUTPUT_DAMAGE). 받는 쪽 ON_TAKE_DAMAGE에 거름이 없는 위장복(`…acarm055`)·Misery 「消解空间」(`act3autochess_band22_buff`)도
-  회피·무적·수면으로 취소된 타격에 돈다. 거름 있는 그래프는 `why`가 'invulnerable'·'dodge'일 때만 돈다 [추정·미조사: 처리기 취소·限伤을 클라가 어디서 하는지는 안 읽음]
-  (`outputOnVoid`). 그대로 둔 것: 피해 배율만 바꾸는 것, `_filterModifierCancelled`가 있는 ON_AFTER_OUTPUT_DAMAGE·ON_TAKE_DAMAGE(「伊比利亚骨刺刀」 `…acarm133`,
+  회피·무적·수면으로 취소된 타격에 돈다. 거름 있는 그래프도 모든 `'voidHit'`에 돈다(2026-12-17, 버프 템플릿으로 가림 — 공식 클라에서 확인): 우리 처리기 취소
+  ('cancel')가 흉내 내는 받는 쪽 취소는 이 모드에서 모두 대상 ON_TAKE_DAMAGE의 `BlockDamage`(템플릿 132개 모두 ON_TAKE_DAMAGE — 횟수·법술 보호막
+  `enemy_lysdb`·`enemy_acpupp`·`actrpc_t_1`)나 `CancelModifier`(변형의 베이스 α `enemy_mpplai_passive_p0`, 엔텔레키아 촛불 `entlec_a[damage_etlchi_only]`)이고
+  限伤('limit')은 게임 모드 `OnEntityApplyModifier`라 둘 다 출처 ON_OUTPUT 뒤다. 출처 사건 전에 취소하는 대상 ON_BEFORE_APPLYING_MODIFIER의
+  `CancelModifier`(`immune_env_damage`·`acloon_gather_attribute`·`enemy_mpascl_*` 등 15개)는 이 모드에서 아군이 적에게 낸 피해를 거르지 않는다(환경 피해,
+  炎佑가 받는 원소 손상, 이 모드에 없는 적). 그래서 그 거름은 우리 취소된 타격을 하나도 빼지 않는다(전의 `outputOnVoid`를 지움; 재발 방지:
+  `test/content/items_act3_battle.test.js` 「电流维式重锤 …」의 취소된 타격). 그대로 둔 것: 피해 배율만 바꾸는 것, `_filterModifierCancelled`가 있는 ON_AFTER_OUTPUT_DAMAGE·ON_TAKE_DAMAGE(「伊比利亚骨刺刀」 `…acarm133`,
   해구 실험체 `…acarm078`, 규정 아케인·이베리아·카시미어·시라쿠사·옌 6), 실제 깎인 HP를 보는 것(`…acarm132` `FilterModifierByRealDelta`, 坚守·乌萨斯 몫).
 - 받는 쪽 계산(2026-12-14 공식 클라에서 확인): `BattleFormula.CalculateDamage(target, source, triggerTargetEvent, triggerSourceEvent, …)`는 출처
   `OnCalculateDamage` → 대상 `Entity.OnBeingCalculateDamage`(→ `BuffContainer.OnBeingCalculateDamage`: 끝나거나 꺼진 버프만 건너뛰고 그 버프의
@@ -5792,7 +5798,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   (`char_4027_heyak`) CCR-Y SP(`heyak_e_003[sp]` = `v035_common_addsp`). 그대로 둔 것: `_filterModifierCancelled`가 있는 올가 S2(`alga_2[try_add]`), 피해 값을 보는 Miss.Christine S1·에벤홀츠
   MSC-Δ·엔텔레키아 촛불·가비알 디 인빈서블 S3, HP를 보는 엔텔레키아 재능 2, ON_APPLIED_MODIFIER인 첸 더 던스트릭 재능 2·하루카 재능 1, 처치를 보는 W(`char_113_cqbw`) SP, 거름 없는 ON_TAKE_DAMAGE이지만
   `IfModifierTarget`이 취소된 수정자를 거르는 W ART-Y 공격력 누적 해제(`cqbw_e_003_t` — src rules/diy.md 「선발 추가 W·오올헤약·클로저」),
-  파투스 재능 1(엔진 능력 `ToggleablePassiveBuffAbility`가 다치는 것을 어떻게 보는지 안 읽음 [추정·미조사]), ON_AFTER_OUTPUT_DAMAGE인 파투스(`char_430_fartth`)
+  파투스 재능 1(아래 줄), ON_AFTER_OUTPUT_DAMAGE인 파투스(`char_430_fartth`)
   모듈 SP(`fartth_e_trait[SP]` — 아래 줄, 처음에 `'voidHit'`에도 달았다가 되돌림).
 - 출처의 ON_AFTER_OUTPUT_DAMAGE는 취소된 수정자에 안 돈다(2026-12-14, 공식 클라에서 확인): 그것을 부르는 곳은 대상 `Entity.OnAppliedModifier`(출처의
   `BuffContainer.OnAfterOutputDamage`)이고, 그 함수는 `Entity.ApplyModifier`가 취소되지 않은 수정자의 `DoApplyModifier` 뒤에만 부른다. 그래서 거름이 없어도
@@ -5801,6 +5807,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `'voidHit'`·`calc`를 단 처리기(위 목록)는 템플릿이 모두 ON_CALCULATE_DAMAGE·ON_OUTPUT_MODIFIER·ON_OUTPUT_DAMAGE·ON_TAKE_DAMAGE다 — 규정의 아케인·카시미어·시라쿠사 6
   (`act3autochess_bond_eff_arcane`·`…_kazimierz_power[ex_damage]`·`…_siracusa_power`)은 ON_AFTER_OUTPUT_DAMAGE이고 `'voidHit'`이 없다. 재발 방지:
   `test/content/kits_alt_t4.test.js` 「远牙 module DEA-Y: a hit its target dodges or takes while 无敌 gives no SP」.
+- 파투스(远牙 `char_430_fartth`) 재능 1 凝神(2026-12-17, 공식 클라에서 확인): 프리팹 `Talents`의 `ToggleablePassiveBuffAbility`(`fartth_t_1`)와
+  `AdvancedCompoundToggleChecker`(`_disableWhenAppliedModifier`·`_disableWhenAppliedDamageModifier`, `_isInitToggled` 거짓, 재능 블랙보드 `delay` 10 =
+  다시 켜지는 시간). 능력이 붙을 때(배치) 꺼진 채 다음 켜짐 = 그때 + `delay`이고, 검사기는 주인의 사건 10(`Entity.OnAppliedModifier`)에서
+  `Modifier.get_isDamage`(피해 종류가 NONE·HEAL이 아니고 대상이 HP)이고 `realDelta` ≠ 0인 수정자마다 끄고 다음 켜짐을 지금 + `delay`로 미룬다.
+  `OnAppliedModifier`는 취소되지 않은 수정자에만 오므로 회피·무적·수면·다 받는 보호막·처리기 취소·限伤된 타격은 다침이 아니고(`'damaged'`만),
+  원소 손상(대상 EP, `isElementDamage`)도 아니다. 전에는 배치하자마자 켜졌고 원소 손상에도 꺼졌다(`op-fartth.js`). 流失은 PRTS대로 다침이 아님(공식 수정자 꼴은 안 읽음).
+  재발 방지: `test/content/kits_t4.test.js` 「远牙 S3 …」.
 - 키트 `'damaged'` 처리기 ②(이름 i~o, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). ① `'voidHit'`에도(`onDamagedOrVoid`): 이네스(`char_4087_ines`)
   S3 피해마다 코스트(`ines_s_3` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0` 검사도 뺌), 제시카 더 리버레이티드(`char_1034_jesca2`) 재능 2 방패의 SP
   (`jesca2_t_2[sp]` ON_TAKE_DAMAGE 거름 없음), 페넌스(`char_4065_judge`) 재능 2 반격(`judge_t_2` `InverseDamage` `_filterModifierCancelled` 거짓 — 보호막이 있을 때),
