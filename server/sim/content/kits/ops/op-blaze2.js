@@ -50,9 +50,14 @@ export default {
       const dmgTick = unit.mem.blazeAcc2 >= 1 - 1e-9;
       if (dmgTick) unit.mem.blazeAcc2 -= 1;
       // the position's tile, not the 0.1 collider: the client's burning tile is a tile listener (blaze2_s_2[on_tile] /
-      // [leave_tile]) fed by the enemy's current tile (Enemy._UpdateCurrentTile → Tile.AddEnemy → OnEntityEnter)
+      // [leave_tile]) fed by the enemy's current tile (Enemy._UpdateCurrentTile → Tile.AddEnemy → OnEntityEnter). The
+      // listener's TargetValidator (enemy side, ground, advanced options on, `ignoreTargetFree` off) refuses a TARGET_FREE
+      // enemy before [on_tile] — its slow and its damage — is added (BuffToEnemyTileListener._BuffToEnemy →
+      // TargetValidator.Validate → TargetOptions._VerifyAdvanced; 공식 클라에서 확인 2026-12-18): 王权号令's pieces
+      // lying on a burning tile. [추정·엔진: our one `untargetable` flag stands for TARGET_FREE and ALLY_TARGET_FREE alike, so
+      // an enemy that is only ALLY_TARGET_FREE in the client would burn there and is spared here — as critic.js bothSidesAt]
       for (const e of battle.enemies) {
-        if (!e.alive || e.hidden || e.isFlying || !bodyInKeys(e, tiles)) continue;
+        if (!e.alive || e.hidden || e.isFlying || e.s.flags.untargetable || !bodyInKeys(e, tiles)) continue;
         battle.addBuff(e, { key: `blaze2:ground:${unit.id}`, duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + num(bb.move_speed)) } });
         if (!dmgTick) continue;
         const d = battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill', 'blazeGround'] });

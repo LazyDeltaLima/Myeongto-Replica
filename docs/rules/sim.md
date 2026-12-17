@@ -3434,9 +3434,13 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   우리: `kitEquip`의 `boss:equip`이 `untargetable`·`noMove`·`healFree`와 면역(`EQUIP_IMMUNE`)을 준다. 선택기 없이 칸·주변을 도는 피해 가운데 공식이 이 플래그로
   거르는 것은 우리도 거른다 — 圣聆初雪(`char_1046_sbell2`) 눈의 들어설 때·S2 지속 피해(`sbell2_t1[enemy_enter]`·`[s2_dot]`의 `CheckAbnormalFlags`
   TARGET_FREE·INVINCIBLE·INVISIBLE, 하나라도 있으면 건너뜀), 규정 시라쿠사 6(`act3autochess_bond_eff_siracusa_power[enemy]` `AOEDamage`의 TargetOptions —
-  적 같은 편 ALLY_TARGET_FREE를 거름). 옛 동작(2026-12-17까지): `invulnerable`로 어떤 피해도 안 들어가고 다른 편 상태 이상도 안 붙었다. 테스트
-  `enemies_bosses.test.js` 「… dropped equipment is inert …」·「real match path: 圣聆初雪's snow spares a piece …」.
-  재발 방지: test/content/enemies_bosses.test.js
+  적 같은 편 ALLY_TARGET_FREE를 거름), 블레이즈 디 이그나이팅 스파크(`char_1040_blaze2`) S2 불타는 칸(2026-12-18 확인: 칸 리스너
+  `BuffToEnemyTileListener._BuffToEnemy`가 `blaze2_s_2[on_tile]`의 감속·피해를 붙이기 전에 `_targetValidator`(적 편·지상, 고급 옵션 켬,
+  `ignoreTargetFree` 꺼짐)로 다른 편 TARGET_FREE를 거름 → `op-blaze2.js burnTiles`에 `untargetable` 거름, [추정·엔진] 우리 플래그 하나가
+  ALLY_TARGET_FREE만인 적도 거른다). 옛 동작(2026-12-17까지): `invulnerable`로 어떤 피해도 안 들어가고 다른 편 상태 이상도 안 붙었다. 테스트
+  `enemies_bosses.test.js` 「… dropped equipment is inert …」·「real match path: 圣聆初雪's snow spares a piece …」, `kits_alt_t5.test.js`
+  「real match path: 烛煌 S2 burning tiles spare a piece of 王权号令 …」.
+  재발 방지: test/content/enemies_bosses.test.js, test/content/kits_alt_t5.test.js
 - **黄金回响**: 【莫非王土】가 冲击式施术单元을 활성화하면 `enemy_vtlionk_s2`가 그 장비 칸에 `trap_185_vtlntw`(SpawnTokenOnTargetTile, 레벨 1 PHASE_0)를 놓고
   장비를 지운다. 적 진영 장치(토큰 프리팹 `_sideType` ENEMY, `pkgrps/btl_pfb_tokens_1`): HP 8000·ATK 425·DEF 150·RES 70(character_table), 일반 공격
   3.8 s마다 범위 `x-1`(자기 칸에서 맨해튼 2 이내 13칸) 오퍼레이터 1명(엔진 순서 저지자 → 도발 → 최근 배치 = HATRED_DES)에게 ATK 100 % 법술(Attack

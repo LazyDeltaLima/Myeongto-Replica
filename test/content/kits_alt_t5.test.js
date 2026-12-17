@@ -355,6 +355,56 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
   }
 });
 
+// official: the burning tile's BuffToEnemyTileListener validates the enemy (TargetValidator, advanced options, TARGET_FREE
+// refused) before blaze2_s_2[on_tile] — docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」 놓인 장비의 이상 플래그
+test('real match path: 烛煌 S2 burning tiles spare a piece of 王权号令 lying on them, the enemy she hit there burns', async () => {
+  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { checkLoadout } = await import('../../shared/protocol.js');
+  const { terrainAt } = await import('../../server/sim/content/devices.js');
+  const id = 'chess_char_5_03_a';
+  const loadout = checkLoadout({ [id]: { skill: rec(id, 'skchr_blaze2_2').index } }, (x) => ds.rawChess(x)).loadout;
+  assert.ok(loadout, 'S2 is a legal loadout');
+  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, loadout }];
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+  h.toPrep(4);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  give(m, ps, id, 'board', legalTileFor(m, ps, id));
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'bz', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  b.start();
+  m.dispose?.();
+  const u = b.allyUnits.find((x) => x.def?.charId === 'char_1040_blaze2');
+  assert.ok(u, '烛煌 on the field');
+  assert.equal(u.skill?.id, 'skchr_blaze2_2');
+  b.step();
+  // a pinned slime and a piece on the same plain low tiles of her range (no field terrain: 深水区 hurts on its own): she
+  // hits the slime, its tile burns under the piece too
+  const low = (u.rangeKeys || []).map((k) => [Math.floor(k / COLS), k % COLS])
+    .filter(([r, c]) => b.grid.inRect(r, c) && b.grid.isLow(r, c) && !b.unitAt(r, c) && !terrainAt(b, r, c));
+  assert.ok(low.length >= 2, 'low tiles in her range');
+  const pin = (/** @type {number[]} */ t) => ({ motion: 'WALK', start: t, end: t, steps: [{ t: 'wait', s: 999 }] });
+  const pieces = [], slimes = [];
+  for (const t of low.slice(0, 3)) {
+    pieces.push(b.spawnEnemy('enemy_10029_vtshld', { pos: t, route: pin(t), tag: 'part', countInTotal: false }));
+    slimes.push(b.spawnEnemy('enemy_1007_slime', { pos: t, route: pin(t), mods: { speedMul: 0, atkMul: 0, hpMul: 1e3 } }));
+  }
+  u.skill.gainSp(1000);
+  let burnt = false;
+  while (b.time < 15 && !b.finished) {
+    b.step();
+    burnt ||= slimes.some((x) => x?.findBuff(`blaze2:ground:${u.id}`));
+    for (const q of pieces) assert.equal(q?.findBuff(`blaze2:ground:${u.id}`) ?? null, null, 'no piece is slowed by a burning tile: op-blaze2.js burnTiles must skip an untargetable enemy (docs/rules/sim.md 놓인 장비의 이상 플래그)');
+    b.drainEvents();
+  }
+  assert.ok(u.skill.activations > 0, 'S2 cast');
+  assert.ok(burnt, 'a slime stood on a burning tile');
+  assert.ok(pieces.every((q) => q && q.alive && q.stats.taken === 0), 'no piece took burning-tile damage: op-blaze2.js burnTiles must skip an untargetable enemy (docs/rules/sim.md 놓인 장비의 이상 플래그)');
+  assert.deepEqual(b.errors, [], 'no handler error');
+});
+
 test('烛煌 / 妮芙 module PRI-Y: SP +0.2/s while an enemy in range is in an element burst, and no ×1.1 burst damage', () => {
   for (const [id, moduleId] of [['chess_char_5_03_b', 'uniequip_003_blaze2'], ['chess_char_5_22_b', 'uniequip_003_nymph']]) {
     const h = run({
