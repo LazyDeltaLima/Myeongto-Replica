@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isSimPrivate } from '../server/http/simPrivate.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
@@ -1219,7 +1220,7 @@ describe('screen helpers', () => {
 // 15; color-mix() by Safari < 16.2; backdrop-filter needs its -webkit- twin before Safari 18).
 
 const CSS_FILES = walk(path.join(PUBLIC, 'css'), '.css');
-const BROWSER_JS = [...JS_FILES, ...walk(path.join(ROOT, 'shared'), '.js'), ...walk(path.join(ROOT, 'server/sim'), '.js').filter((f) => !/nodeData\.js$/i.test(f))];
+const BROWSER_JS = [...JS_FILES, ...walk(path.join(ROOT, 'shared'), '.js'), ...walk(path.join(ROOT, 'server/sim'), '.js').filter((f) => !isSimPrivate(f))];
 /** Rules of a stylesheet as { selector, body } (flat; @media blocks are walked into). */
 function cssRules(src) {
   const out = [];

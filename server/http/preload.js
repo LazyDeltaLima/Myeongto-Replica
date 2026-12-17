@@ -19,6 +19,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT } from './config.js';
 import { buildTag } from './buildTag.js';
+import { isSimPrivate } from './simPrivate.js'; // never served (static.js `deny`): the Node-only data loader
 
 export const PRELOAD_URL = '/preload.json';
 
@@ -32,12 +33,10 @@ const SCRIPTS = Object.freeze(['/vendor/pixi.min.js', '/vendor/pixi-spine.js']);
  */
 /** @type {Readonly<Record<string, string[]>>} */
 const RUNTIME_DIRS = Object.freeze({ '/sim/content/index.js': ['.'], '/sim/content/kits/index.js': ['ops'] });
-/** Never served (server/http/static.js SIM_PRIVATE): the Node-only data loader. */
-const PRIVATE = /\/nodedata\.js$/i;
 
 /** Plain URL path → file on disk (server/http/static.js mounts); null when it is not a served module. @param {string} p @param {string} [root] */
 export function fileOfUrl(p, root = ROOT) {
-  if (p.startsWith('/sim/')) return PRIVATE.test(p) ? null : path.join(root, 'server', 'sim', p.slice(5));
+  if (p.startsWith('/sim/')) return isSimPrivate(p) ? null : path.join(root, 'server', 'sim', p.slice(5));
   if (p.startsWith('/shared/')) return path.join(root, 'shared', p.slice(8));
   if (p.startsWith('/data/')) return null;
   return path.join(root, 'public', p.slice(1));

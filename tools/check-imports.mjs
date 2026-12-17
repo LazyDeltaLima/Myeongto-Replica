@@ -2,15 +2,18 @@
 //
 // server/sim is served to the browser, so it must not import the match, the lobby, the HTTP entry,
 // the net layer, public/, or any Node builtin. server/match must not import public/ or that net layer.
-// server/data.js is allowed (the Node loader reaches it on purpose).
+// server/data.js is allowed (the Node loader reaches it on purpose), and so is a Node builtin in a Node-only file of
+// server/sim (server/http/simPrivate.js SIM_PRIVATE: never served, only Node loads it) — both listed as notes.
 //
-// Default exit code is 0 even when violations are listed. --strict exits 1 when any are listed.
+// Default exit code is 0 even when violations are listed. --strict exits 1 when any are listed (`npm run check:imports`
+// and CI run it strict: the tree has none).
 // Usage: node tools/check-imports.mjs [--strict] [--root <dir>]
 
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { builtinModules } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { isSimPrivate } from '../server/http/simPrivate.js';
 
 const HTTP_SPECS = new Set([
   'http', 'https', 'http2', 'net', 'tls', 'dgram', 'ws',
@@ -213,6 +216,7 @@ export function classify(spec, fromFile, area) {
     if (resolved === 'server/index.js') return { code: 'sim-entry', resolved };
     if (isHttp(spec, resolved)) return { code: 'sim-http', resolved };
     if (resolved === 'public' || resolved.startsWith('public/')) return { code: 'sim-client', resolved };
+    if (isBuiltin(spec) && isSimPrivate(fromFile)) return { note: true, resolved };
     if (escaped || isBuiltin(spec)) return { code: 'sim-node', resolved };
     if (resolved === 'server/data.js') return { note: true, resolved };
     return null;

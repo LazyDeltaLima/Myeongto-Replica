@@ -79,7 +79,7 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | path | what |
 |---|---|
 | `server/index.js` | the process entry (`npm start`); `startServer()` wires `server/http/` |
-| `server/http/` | `config.js` (environment), `websocket.js` (sessions, `/ws`), `static.js` (the mounts), `media.js`, `files.js` (MIME, gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`, `/changelog.json`, `/preload.json`), `changelog.js` (the lobby patch notes from CHANGELOG.md), `preload.js` (the match screen's modules as one flat list, for the lobby to download ahead), `common.js`, `boot.js` (banner, shutdown) |
+| `server/http/` | `config.js` (environment), `websocket.js` (sessions, `/ws`), `static.js` (the mounts), `media.js`, `files.js` (MIME, gzip, ETag, ranges), `buildTag.js`, `routes.js` (`/healthz`, `/changelog.json`, `/preload.json`), `changelog.js` (the lobby patch notes from CHANGELOG.md), `preload.js` (the match screen's modules as one flat list, for the lobby to download ahead), `common.js`, `boot.js` (banner, shutdown), `simPrivate.js` (the Node-only files of `server/sim/`, never served) |
 | `server/net.js` | sessions and reconnect tokens, rate limits, message validation |
 | `server/lobby.js` | rooms, seats, AI seats, spectators; starts a `Match` |
 | `server/data.js` | loads `data/*.json` once (frozen) |
@@ -183,9 +183,10 @@ public/assets/ ─────────▶ public/js/render/, public/js/audio
   which official effect prefabs the corpus battles' events start (`tools/fx-golden.mjs`).
 - **Import boundaries** (`tools/check-imports.mjs`, `npm run check:imports`): `server/sim/` is served to browsers, so it
   may not import the match, the lobby, the server entry, the net layer (`ws`, `node:http` …), `public/` or any Node
-  builtin; `server/match/` may not import `public/` or the net layer. The one listed exception is
-  `server/sim/nodeData.js`, the Node-only data loader the browser never loads, and `test/check-imports.test.js` pins
-  that list. The kit layout test (`test/content/kits_layout.test.js`) also refuses Node-only imports, clocks and
+  builtin; `server/match/` may not import `public/` or the net layer. The one exception is the Node-only files of
+  `server/sim/` (`server/http/simPrivate.js SIM_PRIVATE`: `nodeData.js`, the data loader the browser never loads — the
+  static server refuses it and the preload list leaves it out), whose Node builtins are listed as notes. The script is
+  `--strict` (exit 1 on any violation, so CI stops), and `test/check-imports.test.js` pins the tree at no violations. The kit layout test (`test/content/kits_layout.test.js`) also refuses Node-only imports, clocks and
   `Math.random` in kits.
 - **Lint and types.** `npm run lint` is a correctness-only ESLint (`eslint.config.js`: warnings are allowed, errors
   are not); `npm run typecheck` checks a JSDoc slice (`jsconfig.json` for the server, `jsconfig.browser.json` for the

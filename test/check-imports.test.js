@@ -1,8 +1,8 @@
-// Boundary checker: fixture rules, plus the real tree's current violation list.
+// Boundary checker: fixture rules, plus the real tree (no violations; CI runs it strict).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -89,22 +89,49 @@ test('sim and match rules on a fixture tree', () => {
   }
 });
 
-test('this repo: only the Node data loader crosses the sim boundary', () => {
-  const { violations, notes } = scan(ROOT);
-  assert.deepEqual(violations.map((v) => `${v.file}:${v.line}: ${v.spec} [${v.code}]`), [
-    'server/sim/nodeData.js:11: node:fs [sim-node]',
-    'server/sim/nodeData.js:12: node:path [sim-node]',
-    'server/sim/nodeData.js:13: node:url [sim-node]',
-  ]);
-  assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.resolved === 'server/data.js'));
-  assert.ok(notes.every((n) => n.resolved === 'server/data.js'));
+test('a Node-only file of server/sim (server/http/simPrivate.js) may use Node builtins, nothing else', () => {
+  const root = fixture({
+    'server/sim/nodeData.js': `
+      import fs from 'node:fs';
+      import '../match/Match.js';
+    `,
+    'server/sim/other.js': `
+      import fs from 'node:fs';
+    `,
+  });
+  try {
+    const { violations, notes } = scan(root);
+    assert.deepEqual(violations.map((v) => `${v.file} ${v.spec} ${v.code}`).sort(), [
+      'server/sim/nodeData.js ../match/Match.js sim-match',
+      'server/sim/other.js node:fs sim-node',
+    ]);
+    assert.deepEqual(notes.map((n) => `${n.file} ${n.spec}`), ['server/sim/nodeData.js node:fs']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
-test('the CLI lists hits and fails only with --strict', () => {
-  const loose = spawnSync(process.execPath, ['tools/check-imports.mjs'], { cwd: ROOT, encoding: 'utf8' });
-  assert.equal(loose.status, 0);
-  assert.match(loose.stdout, /server\/sim\/nodeData\.js:11: node:fs \[sim-node\]/);
-  const strict = spawnSync(process.execPath, ['tools/check-imports.mjs', '--strict'], { cwd: ROOT, encoding: 'utf8' });
-  assert.equal(strict.status, 1);
-  assert.match(strict.stdout, /node:fs/);
+test('this repo: no violations; only the Node data loader crosses the sim boundary, as notes', () => {
+  const { violations, notes } = scan(ROOT);
+  assert.deepEqual(violations.map((v) => `${v.file}:${v.line}: ${v.spec} [${v.code}]`), [],
+    'an import crosses the sim boundary: server/sim runs in the browser (tools/check-imports.mjs header)');
+  assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.spec === 'node:fs'));
+  assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.resolved === 'server/data.js'));
+  assert.ok(notes.every((n) => n.resolved === 'server/data.js' || n.file === 'server/sim/nodeData.js'));
+});
+
+test('the CLI lists hits and fails only with --strict; npm run check:imports is strict', () => {
+  const root = fixture({ 'server/sim/bad.js': `import fs from 'node:fs';\n` });
+  try {
+    const loose = spawnSync(process.execPath, ['tools/check-imports.mjs', '--root', root], { cwd: ROOT, encoding: 'utf8' });
+    assert.equal(loose.status, 0);
+    assert.match(loose.stdout, /server\/sim\/bad\.js:1: node:fs \[sim-node\]/);
+    const strict = spawnSync(process.execPath, ['tools/check-imports.mjs', '--strict', '--root', root], { cwd: ROOT, encoding: 'utf8' });
+    assert.equal(strict.status, 1);
+    assert.match(strict.stdout, /node:fs/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+  assert.match(pkg.scripts['check:imports'], /--strict/, 'CI runs npm run check:imports: without --strict a new violation does not stop it');
 });
