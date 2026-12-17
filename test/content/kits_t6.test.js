@@ -230,6 +230,54 @@ test('圣聆初雪: snow damages walking enemies (75 % ATK) and slows them; S3 l
   checkInvariants(h.b);
 });
 
+// sbell2_t1[enemy_enter] / [s2_dot] / [enemy_leave] skip an enemy holding TARGET_FREE · INVINCIBLE · INVISIBLE
+// (CheckAbnormalFlags, any one): a 隐匿 enemy in effect takes no snow damage, no slow and does not clear the snow; 反隐
+// (an abnormal immunity to INVISIBLE) or a block turns the flag off (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」)
+test('real match path: 圣聆初雪\'s snow spares a 隐匿 enemy in effect — no damage, no slow, the snow stays; a revealed one takes it', async () => {
+  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { terrainAt } = await import('../../server/sim/content/devices.js');
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 11 }).start();
+  h.toPrep(4);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  give(m, ps, 'chess_char_6_02_a', 'board', legalTileFor(m, ps, 'chess_char_6_02_a'));
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'sn', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  b.start();
+  m.dispose?.();
+  const sb = b.allyUnits.find((u) => u.def?.charId === 'char_1046_sbell2');
+  assert.ok(sb, '圣聆初雪 on the field');
+  const snowed = () => (sb.rangeKeys || []).map((k) => [Math.floor(k / COLS), k % COLS])
+    .filter(([r, c]) => sb.mem.snow.has(r * COLS + c) && !b.unitAt(r, c) && !b.enemies.some((e) => e.alive && Math.round(e.y) === r && Math.round(e.x) === c) && !terrainAt(b, r, c));
+  while (b.time < 12 && snowed().length < 3) { b.step(); b.drainEvents(); }
+  const low = snowed();
+  assert.ok(low.length >= 3, 'three snowed tiles without terrain in her range');
+  const pin = (/** @type {number[]} */ t) => ({ motion: 'WALK', start: t, end: t, steps: [{ t: 'wait', s: 999 }] });
+  const put = (/** @type {number[]} */ t) => b.spawnEnemy('enemy_1007_slime', { pos: t, route: pin(t), mods: { speedMul: 0, hpMul: 1000 } });
+  const [hid, lit, plain] = low.slice(0, 3).map(put);
+  for (const e of [hid, lit]) b.addBuff(e, { key: 'test:stealth', persist: true, flags: { stealth: true } });
+  b.applyStatus(lit, 'reveal', { duration: 999, source: sb });
+  const snowOn = new Map();
+  b.on('damaged', (/** @type {{ target: { id: string }, dmg?: { tags?: string[] } }} */ c) => {
+    if (c.dmg?.tags?.includes('snow')) snowOn.set(c.target.id, (snowOn.get(c.target.id) || 0) + 1);
+  }, { priority: -1000 });
+  while (b.time < 20 && !b.finished) { b.step(); b.drainEvents(); }
+  assert.ok(snowOn.get(lit.id) && snowOn.get(plain.id), 'the snow hurts an ordinary enemy and a revealed one');
+  assert.ok(lit.findBuff('sbell2:snow') && plain.findBuff('sbell2:snow'), 'and slows them');
+  assert.ok(!snowOn.get(hid.id), 'no snow damage on a 隐匿 enemy in effect');
+  assert.ok(!hid.findBuff('sbell2:snow'), 'no slow on it');
+  // it walks off its snow tile: [enemy_leave] needs the slow it never held, so the snow stays
+  const k = hid.y * COLS + hid.x;
+  assert.ok(sb.mem.snow.has(k), 'snow under it');
+  const [nr, nc] = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([dr, dc]) => [hid.y + dr, hid.x + dc]).find(([r, c]) => b.grid.inRect(r, c) && b.grid.isLow(r, c)) || [];
+  assert.ok(nr !== undefined, 'a low tile next to it');
+  hid.x = nc; hid.y = nr;
+  b.step();
+  assert.ok(sb.mem.snow.has(k), 'its leaving does not clear the snow');
+});
+
 test("圣聆初雪: every change of the snow map is sent in 'snow' `cells` (the render's tile effects), a cleared tile at 0", () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 5 }],

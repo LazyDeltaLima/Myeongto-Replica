@@ -3433,14 +3433,20 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   (`Entity.OnTakeDamage` → `IsUnhurtableWithModifier`: 무적·사라짐일 때만 그 안에서 대상 불가를 봄) 선택기 없이 닿은 피해는 장비(HP 100·방어 0)를 깎는다.
   우리: `kitEquip`의 `boss:equip`이 `untargetable`·`noMove`·`healFree`와 면역(`EQUIP_IMMUNE`)을 준다. 선택기 없이 칸·주변을 도는 피해 가운데 공식이 이 플래그로
   거르는 것은 우리도 거른다 — 圣聆初雪(`char_1046_sbell2`) 눈의 들어설 때·S2 지속 피해(`sbell2_t1[enemy_enter]`·`[s2_dot]`의 `CheckAbnormalFlags`
-  TARGET_FREE·INVINCIBLE·INVISIBLE, 하나라도 있으면 건너뜀), 규정 시라쿠사 6(`act3autochess_bond_eff_siracusa_power[enemy]` `AOEDamage`의 TargetOptions —
+  TARGET_FREE·INVINCIBLE·INVISIBLE, 하나라도 있으면 건너뜀; 2026-12-18 더 확인: `Attributes.GetAbnormalFlag`는 그 플래그의 이상 면역이 있으면 거짓 —
+  반은신(反隐)은 INVISIBLE 이상 면역(`svash2_s_2[signal]`·`iana_t_1`·규정 아케인 `[immune_invisible]`)이고 저지되면 은신 버프가 꺼지므로 INVISIBLE은
+  우리 `targeting.js enemyStealthed`와 같다 → `op-sbell2.js snowSpared`가 그것도 봄. 같은 체인에서 `IfNot` 뒤가 다 멈추므로 거르는 적은 감속
+  `sbell2_t1[move_slow]`도 S2 지속 피해 버프도 안 받고(0.5초 트리거가 플래그·비행이면 감속을 거둠), `[enemy_enter]`·`[enemy_leave]`는
+  `CheckMotionMode` WALK(모드가 같을 때만 참)라 비행 적도 감속·칸 지우기·S2 寒冷 없음; `[enemy_leave]`는 감속을 가졌던 적만 칸을 지우고 S2 寒冷을
+  줌 — 다음 칸에 눈이 있어도 줌(옛 동작: 눈 없는 칸으로 나갈 때만). 재능 2 `sbell2_t2[hit_cold]`도 때린 적이 같은 세 플래그 중 하나면 寒冷 없음), 규정 시라쿠사 6(`act3autochess_bond_eff_siracusa_power[enemy]` `AOEDamage`의 TargetOptions —
   적 같은 편 ALLY_TARGET_FREE를 거름), 블레이즈 디 이그나이팅 스파크(`char_1040_blaze2`) S2 불타는 칸(2026-12-18 확인: 칸 리스너
   `BuffToEnemyTileListener._BuffToEnemy`가 `blaze2_s_2[on_tile]`의 감속·피해를 붙이기 전에 `_targetValidator`(적 편·지상, 고급 옵션 켬,
   `ignoreTargetFree` 꺼짐)로 다른 편 TARGET_FREE를 거름 → `op-blaze2.js burnTiles`에 `untargetable` 거름, [추정·엔진] 우리 플래그 하나가
   ALLY_TARGET_FREE만인 적도 거른다). 옛 동작(2026-12-17까지): `invulnerable`로 어떤 피해도 안 들어가고 다른 편 상태 이상도 안 붙었다. 테스트
   `enemies_bosses.test.js` 「… dropped equipment is inert …」·「real match path: 圣聆初雪's snow spares a piece …」, `kits_alt_t5.test.js`
   「real match path: 烛煌 S2 burning tiles spare a piece of 王权号令 …」.
-  재발 방지: test/content/enemies_bosses.test.js, test/content/kits_alt_t5.test.js
+  `kits_t6.test.js` 「real match path: 圣聆初雪's snow spares a 隐匿 enemy in effect …」.
+  재발 방지: test/content/enemies_bosses.test.js, test/content/kits_alt_t5.test.js, test/content/kits_t6.test.js
 - **黄金回响**: 【莫非王土】가 冲击式施术单元을 활성화하면 `enemy_vtlionk_s2`가 그 장비 칸에 `trap_185_vtlntw`(SpawnTokenOnTargetTile, 레벨 1 PHASE_0)를 놓고
   장비를 지운다. 적 진영 장치(토큰 프리팹 `_sideType` ENEMY, `pkgrps/btl_pfb_tokens_1`): HP 8000·ATK 425·DEF 150·RES 70(character_table), 일반 공격
   3.8 s마다 범위 `x-1`(자기 칸에서 맨해튼 2 이내 13칸) 오퍼레이터 1명(엔진 순서 저지자 → 도발 → 최근 배치 = HATRED_DES)에게 ATK 100 % 법술(Attack

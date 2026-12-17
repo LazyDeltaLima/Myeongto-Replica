@@ -6,6 +6,7 @@ import { bodyInKeys } from '../../../body.js';
 import { num, tbb, moduleBb, live, keyOf, enemiesIn, isTok, instantKind, AROUND8, aura } from '../shared/tier6.js';
 import { hypot } from '../../../detmath.js';
 import { onDamagedOrVoid } from '../shared/tier1.js';
+import { enemyStealthed } from '../../../targeting.js';
 /** @import { KitFns, KitFn, KitSkill, KitTalent } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -13,8 +14,13 @@ import { onDamagedOrVoid } from '../shared/tier1.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 圣聆初雪 chess_char_6_02 (阵法术师) — S3 群山俯首; 无垠的雪景; 圣山的祝福; module 千分之一的心
 
-/** An enemy the snow's damage skips: TARGET_FREE (untargetable) or INVINCIBLE (sbell2_t1 CheckAbnormalFlags). @param {Unit} e */
-const snowSpared = (e) => !!(e.s.flags.untargetable || e.s.flags.invulnerable);
+/**
+ * An enemy holding any of TARGET_FREE (untargetable) · INVINCIBLE · INVISIBLE (隐匿 in effect): sbell2_t1[enemy_enter] /
+ * [enemy_character] / [s2_dot] and sbell2_t2[hit_cold] check these three with CheckAbnormalFlags (true on any one) and skip
+ * it. 隐匿 is INVISIBLE only while it is in effect: blocked, its stealth buff is toggled off; 反隐 is an abnormal immunity to
+ * INVISIBLE, under which Attributes.GetAbnormalFlag reads false — targeting.js enemyStealthed. @param {Unit} e
+ */
+const snowSpared = (e) => !!(e.s.flags.untargetable || e.s.flags.invulnerable || enemyStealthed(e));
 
 /** @type {KitFn} */
 function sbell2(bb, chess, def) {
@@ -140,26 +146,29 @@ function sbell2(bb, chess, def) {
         const S2 = unit.mem.sbellS2;
         // every snow effect follows the tile of the enemy's position, not its 0.1 collider: the client's snow is a tile
         // listener (sbell2_t1[enemy_enter] / [enemy_leave]) fed by Enemy._UpdateCurrentTile → Tile.AddEnemy / RemoveEnemy
-        // its damage (sbell2_t1[enemy_enter] and [s2_dot]) skips an enemy holding any of TARGET_FREE · INVINCIBLE ·
-        // INVISIBLE (CheckAbnormalFlags: true on the first flag it finds, then IfNot) — so 王权号令's untargetable pieces
-        // take none (공식 클라에서 확인 2026-12-17; INVISIBLE not followed yet: our 隐匿 still takes it)
+        // (enemy validator: either motion). [enemy_enter] and [enemy_leave] act only on a WALK enemy (CheckMotionMode
+        // reads the motion mode) and [enemy_enter] skips a snowSpared one (CheckAbnormalFlags, then IfNot ends the chain):
+        // such an enemy takes no damage, no slow (sbell2_t1[move_slow]; its 0.5 s trigger takes the slow away again
+        // once the enemy flies or holds a flag) and no S2 dot; leaving, [enemy_leave] clears the tile and gives S2's
+        // 寒冷 only to an enemy that held the slow — so neither a flier nor a spared enemy clears the snow
         for (const e of battle.enemies) {
           if (!e.alive || e.hidden) continue;
           const k = keyOf(e);
           const prev = last.get(e);
           if (prev !== k) {
             last.set(e, k);
-            const hadSnow = prev !== undefined && !e.isFlying && snow.has(prev);
+            const hadSnow = prev !== undefined && !e.isFlying && !snowSpared(e) && snow.has(prev);
             if (hadSnow) { snow.delete(prev); touch(unit, prev); } // first enemy leaving clears it
             if (!e.isFlying && snow.has(k) && scale > 0 && !snowSpared(e)) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'snow'], moment: 'sbell2_t1[enemy_enter]', k: [] });
               // sbell2_t1[enemy_enter]: PlayAudio sbell2_snow_tile_enter_damage_audio on it after the damage (audio.js kitKeys)
               battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, k: 'sbell2:enter' });
             }
-            if (S2 && hadSnow && !snow.has(k) && e.alive && S2.cold > 0) battle.applyStatus(e, 'cold', { duration: S2.cold, source: unit });
+            // [enemy_leave] gives c2e_cold on leaving a snow tile, whether the next tile has snow or not
+            if (S2 && hadSnow && e.alive && S2.cold > 0) battle.applyStatus(e, 'cold', { duration: S2.cold, source: unit });
           }
           const L = snow.get(k);
-          if (L && e.alive && slow) battle.addBuff(e, { key: 'sbell2:snow', duration: 0.2, refresh: 'replace', mods: { moveMul: Math.max(0, 1 + slow * L) }, source: unit });
+          if (L && e.alive && slow && !e.isFlying && !snowSpared(e)) battle.addBuff(e, { key: 'sbell2:snow', duration: 0.2, refresh: 'replace', mods: { moveMul: Math.max(0, 1 + slow * L) }, source: unit });
         }
         flush(battle, unit);
         if (!S2 || !(S2.dot > 0)) { dotAcc = 0; return; }
@@ -180,11 +189,12 @@ function sbell2(bb, chess, def) {
     { install(battle, unit) { // 圣山的祝福
       const cold = num(t1.cold), selfFreeze = num(t1.freeze), eFreeze = num(t1.c2e_freeze), hr = num(t1.hp_ratio, 1);
       battle.on('deploy', ({ unit: u }) => { if (u === unit) unit.mem.blessUsed = false; }, { owner: unit });
-      // sbell2_t2[hit_cold] is ON_TAKE_DAMAGE without a FilterDamageModifer: a hit cancelled at her chills its source too
+      // sbell2_t2[hit_cold] is ON_TAKE_DAMAGE without a FilterDamageModifer: a hit cancelled at her chills its source too;
+      // a source holding TARGET_FREE · INVINCIBLE · INVISIBLE is not chilled (CheckAbnormalFlags on MODIFIER_SOURCE)
       onDamagedOrVoid(battle, unit, (ctx) => {
         if (ctx.target !== unit || !(cold > 0) || ctx.type === 'element') return;
         const s = ctx.source;
-        if (s && s.side === 'enemy' && s.alive) battle.applyStatus(s, 'cold', { duration: cold, source: unit });
+        if (s && s.side === 'enemy' && s.alive && !snowSpared(s)) battle.applyStatus(s, 'cold', { duration: cold, source: unit });
       });
       battle.on('fatal', (ctx) => {
         if (ctx.unit !== unit || ctx.prevented || unit.mem.blessUsed) return;
