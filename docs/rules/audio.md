@@ -511,7 +511,7 @@
   넷째 묶음(2026-12-03): 사건 처리 안의 오퍼레이터 줄 — 缇缇 S3 깨움이 잠재운 적마다(`wake`의 `kn`, 잠재운 뒤 `n`을 채움),
   荒芜拉普兰德 S3 늑대 풀림(`drones`의 `k`, 늑대마다), 塔露拉 S3 파도의 갈래마다 簇火(`oxiWave`의 `kn`), 溯光星源 S3 새로 묶인 적마다
   (`link`의 `k` — 이번 스킬에서 들은 적은 `unit.mem.haloHeard`, 스킬 시작에 비움; 예전 audio 기록 `haloLinked`와 같음), 引星棘刺 S3
-  장판이 닿을 때(`seaArea`의 `[키, delay]`), 予愿安洁莉娜 S2 吟唱 끝(`dash`의 `[aglna2:s2begin, chant]`), 本能的召唤 떠남(`aoe`
+  장판이 닿을 때(`seaArea`의 `[키, delay]`), 予愿安洁莉娜 S2 활공 복귀(`dash`의 `[aglna2:s2begin, aglGlideBack(…)]`, 아래 「안젤리나 더 멜로우 위시」), 本能的召唤 떠남(`aoe`
   phatm2:call — Boom·boom_start `k`, boom_hit `kn`), 澄闪·耶拉 드론 뒤 0.6 초 소리(`drone`의 `[…end, 0.6]`). `haloLinkCount`는
   `audio.js`에서 없어졌다.
   다섯째 묶음(2026-12-03): 魔王 微尘 돌아옴(`op-cetsyr.js announce` — 같은 `cap`·`sk`의 지난 `motes`보다 늘어난 수를 `kc`, 그때 스킬의
@@ -755,8 +755,9 @@
     (`CommonAbility/RespawnBorn` BuffDuringCastingFixed audioSignal `kalts2_respawn_range`) → 둘 다 fx `teleport`. 2026-12-11부터 앵커가 손패로 오지 않아 이 셋과 앵커 BORN은
     대전에 안 나온다(`diy.md` 「선발 추가 3명」, 도달 시험 `OUT_OF_REACH`).
   - 안젤리나 더 멜로우 위시(CN 클라): 모델의 `AudioWhenPlayAnimation`이 클립 Born·Skill_1_Begin → `aglna2_born`, Skill_2_Begin → `aglna2_s_2[Begin]`,
-    Skill_3_Restart_Begin → `aglna2_restart`(`ON_PLAY_ANIMATION`, 이 뱅크 셋뿐) — 배치(비행 착지는 안 냄)·S1 시작·S2 활공의 吟唱 끝(`ChantWithProjectileBeforeSkill`
-    `_afterEndAnim` Skill_2_Begin → fx `dash`의 `chant`초 뒤)·S3 귀환 비행 시작(`RestoreAbility` 클립, fx `aglnaFlight` `signal: 'comeback'`)에 sim 순간으로
+    Skill_3_Restart_Begin → `aglna2_restart`(`ON_PLAY_ANIMATION`, 이 뱅크 셋뿐) — 배치(비행 착지는 안 냄)·S1 시작·S2 활공에서 모델이 돌아올 때(`ChantWithProjectileBeforeSkill`
+    `_afterEndAnim` Skill_2_Begin → fx `dash`의 `shared/aglnaGlide.js aglGlideBack`초 뒤 — 화면이 그 클립을 트는 순간과 같은 식. 2026-12-17까지는
+    吟唱 끝 `chant`초 뒤라 화면의 클립보다 약 0.8초 늦었다; 재발 방지: 원인 제거 — 키트·화면·이펙트가 한 함수를 읽음)·S3 귀환 비행 시작(`RestoreAbility` 클립, fx `aglnaFlight` `signal: 'comeback'`)에 sim 순간으로
     낸다(렌더러 클립이 아니라 모델 없이도 남). [추정·CN: 클립 시작에 냄 — 클래스가 CN 전용] [추정·CN: S1은 시작 때 Skill_1_Begin — S1 모드가 Born을 그
     클립으로 바꿈] S2 활공 투사체 BORN(fx `dash`), 맞은 적마다 공중 띄우기·지면 속박(`aglna2_s_2[enemy]` CreateBuff audioSignal → sim 'status'의
     적용자로 가림; 하한: 이미 그 상태인 적은 새 'status'가 없어 무음), S3 비행 몸체 `projectile_chr_aglna2_s3_fly` BORN(fx `aglnaFlight` 시작; [추정·CN:

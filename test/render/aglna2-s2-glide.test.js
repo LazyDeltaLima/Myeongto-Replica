@@ -21,7 +21,7 @@ const AGL = 'char_1015_aglna2';
 const UNITS = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).units;
 const CHESS = Object.values(JSON.parse(readFileSync(path.join(ROOT, 'data/chess.json'), 'utf8')));
 const recOf = (/** @type {string} */ id) => UNITS[id] ?? CHESS.find((c) => c.charId === id) ?? null;
-// 4 tiles at 6 tiles/s: the end clip as she arrives (2/3 s), home as it ends (fx/kinds.js aglGlideBack)
+// 4 tiles at 6 tiles/s: the end clip as she arrives (2/3 s), home as it ends (shared/aglnaGlide.js aglGlideBack)
 const CHANT = { begin: 'Skill_2_Takeoff_Begin', loop: 'Skill_2_Takeoff_Loop', end: 'Skill_2_Takeoff_End', endAt: 4 / 6, total: 4 / 6 + 1, after: 'Skill_2_Begin' };
 
 let fake, SpineActor, UnitView, FLY_HOVER;

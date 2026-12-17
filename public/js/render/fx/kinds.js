@@ -259,17 +259,3 @@ export function wallTiles(x, y, axis, rect) {
   // the battle grid: 19 rows, 37 columns (the 8-player mode's wide 联防 field; a stage is 21 wide)
   return out.filter(([r, c]) => r >= 0 && r <= 18 && c >= 0 && c <= 36);
 }
-
-/**
- * 予愿安洁莉娜 S2's glide (the 'dash' fx with `chant`; render/units.js glide, render/fxgame.js 'dash'): her model takes off
- * upward with Skill_2_Takeoff_End (1 s) as soon as it reaches the end of the sweep (`travel` game s), and is back on her
- * tile as that clip ends — the skill's `_interruptProjectileOnEndAnim` puts it home (projectile follower `_restoreOnEnd`)
- * and its `_afterEndAnim` Skill_2_Begin plays there with aglna2_s_2[chant_end] (maintainer report 2026-10-12 「끝점에 닿자마자
- * 이륙」). Never past the 2.5 s 吟唱. [ASSUMED: the return as the end clip ends — the class is CN-only and unchecked.]
- */
-export const AGL_S2_TAKEOFF_END = 1;
-/** When (game s after the cast) her model is back home: see AGL_S2_TAKEOFF_END. @param {unknown} travel @param {number} chant */
-export function aglGlideBack(travel, chant) {
-  const t = Math.max(0, Number(travel) || 0) + AGL_S2_TAKEOFF_END;
-  return chant > 0 ? Math.min(chant, t) : t;
-}

@@ -83,7 +83,7 @@ import { EliteRing, eliteBadgeTexture, ELITE_BADGE } from './elite-mark.js'; // 
 import { faceOf, turnFace, turnWidth, dirVector, enemyLr, NEAR_SQ, SWITCH_TIME } from './face-turn.js'; // an operator turns to its target (「공격 방향」)
 // an enemy's body way and its walk's turn, by the rules the sim holds it with (ai.js enemyTurnToward, walk.js walkFace)
 import { faceWay, WALK_WAY_SQ, WALK_LR_MIN } from '../../../shared/faceTurn.js';
-import { aglGlideBack } from './fx/kinds.js'; // 予愿安洁莉娜 S2's glide: when her model is back
+import { aglGlideBack } from '../../../shared/aglnaGlide.js'; // 予愿安洁莉娜 S2's glide: when her model is back
 import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手's boomerang in her hand (Spine skin 'Bullet')
 import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
 import { TILE_STEALTH_FX } from './fxstatus.js'; // a tile's 隐匿 effect leaves the model's colour
@@ -2112,7 +2112,7 @@ export class UnitView {
    * stays there and is back on her tile as the `chant` game s end; her tile and the sim's position never move (PRTS 备注
    * "期间模型向前方移动（不改变所在地块及中心坐标）"). Clips: Skill_2_Takeoff_Begin / _Loop / _End over the 吟唱 (the
    * skill's ChantBeforeSkill `_animation`; the End clip — her take-off upward — as she reaches the end), then back home
-   * as it ends (fx/kinds.js aglGlideBack) on Skill_2_Begin (`_afterEndAnim`, SpineActor.chant). She glides low and rises
+   * as it ends (shared/aglnaGlide.js aglGlideBack) on Skill_2_Begin (`_afterEndAnim`, SpineActor.chant). She glides low and rises
    * to her airborne height once home (aglna2_s_2[chant_end], `_buffOnAfterEndAnim`: her `lift` S2 start step, counted from
    * the glide's end — _liftTween). [ASSUMED: constant speed (the movement's speed curve ≈0.95–1.13 not modelled).]
    * @param {number} tx

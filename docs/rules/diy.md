@@ -1596,7 +1596,7 @@
 - 고친 것: 시뮬은 그녀의 칸·좌표를 그대로 둔다(공식과 같음). `op-aglna2.js glide`가 끝점을 비행 통과 가능 칸(`grid.flyPassable`)을 따라 최대 4칸으로
   계산해 쓸기 길이와 fx `dash`(`tx`/`ty`/`t`)에 같이 쓴다(전에는 맵 끝이어도 4칸). 렌더: `app.js`가 `dash`(`chant` > 0)에서 `UnitView.glide`를 부르고,
   뷰가 모델을 6칸/초로 끝점까지 보내고, 닿자마자 Takeoff_End(1초, 위로 이륙)를 그 자리에서 튼 뒤 그 클립이 끝나면 원래 칸으로 되돌린다
-  (`fx/kinds.js aglGlideBack` = 도착 + 1초, 吟唱 2.5초를 넘지 않음; 뷰 위치를 바꾸므로 HP 바·그림자·붙은 이펙트도 따라감). 그동안 높이 0, 돌아온 뒤 그녀의
+  (`shared/aglnaGlide.js aglGlideBack` = 도착 + 1초, 吟唱 2.5초를 넘지 않음 — 키트의 `Skill_2_Begin` 소리와 `fxgame.js`의 `fly_end_01–03`도 이 함수로 같은 순간, 2026-12-17; 뷰 위치를 바꾸므로 HP 바·그림자·붙은 이펙트도 따라감). 그동안 높이 0, 돌아온 뒤 그녀의
   이륙 높이(아래)까지 1초에 걸쳐 일정하게 오른다. 클립은 `SpineActor.chant`: Takeoff_Begin → Takeoff_Loop → 도착 때 Takeoff_End → 돌아와서 `Skill_2_Begin`
   → 스킬 Idle/Loop. 吟唱 동안 공격 클립은 기다린다(시뮬도 무장해제). 활공 꼬리·`fly_range_01`은 도착까지만, `fly_end_01–03`은 돌아올 때(`fx.md`).
 - 실기 후속(2026-10-12 관리자: 「끝점에 닿자마자 이륙」, 「제자리에 돌아왔을 때 이륙 고도가 지금보다 낮다」): 처음 판(`777f8df6`)은 Takeoff_End가 2.5초의 마지막

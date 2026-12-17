@@ -34,7 +34,7 @@
 //   (吟唱: no attack, 无敌, the control statuses refused — 备注 "持有无敌、不可阻挡、晕眩/冻结/小睡/沉睡免疫，一减状态抵抗率×0")
 //   while a sweep released from her tile along her direction (备注 "宽3.0×厚1.3、飞行速度6.0的弹道…终点位于前方至多4.0格"; it
 //   goes through walls and stops at the last tile a flyer can cross) hits each selectable enemy once — her model rides it out
-//   and is back as the 吟唱 ends, her tile and position unchanged (备注 "期间模型向前方移动（不改变所在地块及中心坐标）"): an air unit 缚地 buff_duration_ground_bound s, any other 浮空
+//   and is back within the 吟唱 (shared/aglnaGlide.js aglGlideBack), her tile and position unchanged (备注 "期间模型向前方移动（不改变所在地块及中心坐标）"): an air unit 缚地 buff_duration_ground_bound s, any other 浮空
 //   buff_duration_levitate s (aglna2_s_2[enemy]: CheckMotionMode FLY; halved on weight > 3 by both terms). The 22 s,
 //   ATK +atk and the attack interval change (a flat base_attack_time s) run from the cast (the client's
 //   `_buffsWhenStartChant` carries them); range 3-10, attacks turn arts and hit attack@max_target targets. `mass_level`
@@ -70,6 +70,7 @@ import { RESIST_STATUSES } from '../../../buffs.js';
 import { TICK, COLS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 import { holdTakeOff, landAfter } from '../shared/liftoff.js';
+import { aglGlideBack } from '../../../../../shared/aglnaGlide.js';
 /** @import { KitFns, KitChess, KitSpec, DmgRec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -186,12 +187,13 @@ function glide(battle, unit, speed, lev, gb, chant = 0) {
     }
     return lead >= dist;
   };
-  // `chant`: how long her glide (the S2 吟唱) lasts. Her model rides the sweep out to (tx, ty) and is back on her tile as the
-  // 吟唱 ends — her tile and position stay (备注 "期间模型向前方移动（不改变所在地块及中心坐标）"): render/units.js glide plays
+  // `chant`: how long her glide (the S2 吟唱) lasts. Her model rides the sweep out to (tx, ty) and is back on her tile as its
+  // take-off clip ends, within the 吟唱 (shared/aglnaGlide.js) — her tile and position stay (备注 "期间模型向前方移动（不改变所在地块及中心坐标）"): render/units.js glide plays
   // it, render/fxgame.js the official glide trail and its end (aglna2_s_2[flying] / [chant_end])
-  // `k`: the sweep's BORN, then (2026-11-01) Skill_2_Begin (ChantWithProjectileBeforeSkill `_afterEndAnim`) as the glide's
-  // 吟唱 ends, `chant` s on: its AudioWhenPlayAnimation signal [추정·CN: at the clip's start — the class is CN-only]
-  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / speed, chant, k: ['aglna2:s2fly', ['aglna2:s2begin', Math.max(0, Number(chant) || 0)]] });
+  // `k`: the sweep's BORN, then Skill_2_Begin (ChantWithProjectileBeforeSkill `_afterEndAnim`) as her model is back home —
+  // the moment the view plays that clip (shared/aglnaGlide.js aglGlideBack; until 2026-12-17 the 吟唱's end, `chant` s on):
+  // its AudioWhenPlayAnimation signal [추정·CN: at the clip's start, the return as the end clip ends — the class is CN-only]
+  battle.fx('dash', { x: x0, y: y0, id: unit.id, tx: x0 + fc * dist, ty: y0 + fr * dist, t: dist / speed, chant, k: ['aglna2:s2fly', ['aglna2:s2begin', aglGlideBack(dist / speed, chant)]] });
   if (sweep()) return;
   battle.every(TICK, (b, sched) => { if (sweep()) sched.cancel(); });
 }
