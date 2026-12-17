@@ -66,7 +66,8 @@
 //                            (each tile's ally hit 1 s after the ice reaches it); 自然涌动 stun + arts DoT; <50 %: damage taken
 //                            ×(1−0.6), 2 targets; Doom at 600 s (LP −30). Targets via fairOrder (two players alternate).
 // The huge leaders (SELF_BOUND: 胄 ×2, 管 ×2, 昆图斯, 阿利斯泰尔, 萨米的意志 — the 巨型单位 of the default season's data) are
-// 自缚 + 无法被阻挡 (PRTS 天赋): a persistent noMove + unblockable buff from spawn, so they never walk their route.
+// 自缚 + 无法被阻挡 (PRTS 天赋): a persistent noMove buff from spawn, so they never walk their route — unblockable too where
+// their prefab says so (SELF_BOUND_BLOCK_FREE), else through their modes without `_combat` (data `noCombat`).
 // Every leader (tag boss) takes 侵蚀 gauge damage like any enemy (no official table, prefab or level grants an immunity:
 // docs/rules/sim.md 「리더 적의 침식」).
 // An airborne (起飞) operator is no selection of a ground leader or part (对地规避: canTargetAlly, the damage pipeline,
@@ -242,6 +243,14 @@ export const SELF_BOUND = Object.freeze([
   'enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_9021_acduml', 'enemy_9021_acduml_2', 'enemy_1521_dslily',
   'enemy_9032_aclionk', 'enemy_9033_acdeer',
 ]);
+/**
+ * Of SELF_BOUND, those whose prefab passive also carries 不可阻挡 (BLOCK_FREE, abnormal flag 3): 胄 `acstmk_passive`,
+ * 昆图斯 `dslily_common_unmove`, 萨米的意志 `enemy_smdeer_passive` (공식 클라에서 확인 2026-12-17). 管 (`acduml_passive`)
+ * and 阿利斯泰尔 (`enemy_vtlionk_unmove`) hold UNMOVABLE_PRIVATE alone: they are not blocked only because no mode of
+ * theirs has a `_combat` ability (data `noCombat`, battle/blocking.js enemyHasCombat) — a selector that asks for BLOCK_FREE
+ * (不眠雪山's, bonds/giant.js) takes them. docs/rules/sim.md 「누가 막나」.
+ */
+const SELF_BOUND_BLOCK_FREE = Object.freeze(['enemy_9013_acstmk', 'enemy_9013_acstmk_2', 'enemy_1521_dslily', 'enemy_9033_acdeer']);
 /** Enemy SP per second when a time-SP record gives no `increment` (the four that have one give 1). */
 const ENEMY_SP_PER_SEC = 1;
 
@@ -471,7 +480,7 @@ export function registerMeta() {}
 function onSpawn(b, e) {
   const kit = BOSS_KITS[e.defId] ?? DEVICE_KITS[e.defId];
   if (typeof kit !== 'function') return;
-  if (SELF_BOUND.includes(e.defId)) b.addBuff(e, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true, unblockable: true } });
+  if (SELF_BOUND.includes(e.defId)) b.addBuff(e, { key: 'boss:selfBound', persist: true, flags: { noMove: true, selfBound: true, ...(SELF_BOUND_BLOCK_FREE.includes(e.defId) ? { unblockable: true } : null) } });
   const tpl = templateOf(b);
   const ab = abOf(b, e);
   /** @type {AbList} */

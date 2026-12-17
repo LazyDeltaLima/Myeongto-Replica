@@ -11,6 +11,7 @@ import { PHASE } from '../../shared/constants.js';
 import { DATA, makeMatch, give, legalTileFor } from './harness.js';
 import { FakeBattle } from './fakeBattle.js';
 import { Battle } from '../../server/sim/Battle.js';
+import { enemyHasCombat } from '../../server/sim/battle/blocking.js';
 
 const BAND = 'band_ducklord';
 const PARAMS = DATA.bands[BAND].buffs.find((b) => b.key === 'round_start_all_player_change_enemy_2');
@@ -75,7 +76,7 @@ test('#7 圆仔 brought by 鸭爵 is never blocked: it walks past a board full o
     b.step();
     yz = yz || b.enemies.find((e) => e.defId === YUANZAI) || null;
     if (yz && yz.alive && yz.blockedBy) blocked++;
-    if (yz && yz.alive && !yz.s.flags.unblockable) blockable++;
+    if (yz && yz.alive && enemyHasCombat(yz)) blockable++;
   }
   assert.ok(yz, 'spawned');
   assert.equal(blocked, 0, 'never blocked (ticks blocked)');
@@ -108,7 +109,7 @@ test('#7 鸭爵 runs at +300 % move speed once hurt (PRTS: 受伤后移动速度
   const b = realBattle(m, { ...opts, spawns: [{ ...spec, time: 0 }], timeLimit: 600 });
   let d = null;
   for (let t = 0; t < 30 && !d; t++) { b.step(); d = b.enemies.find((e) => e.defId === DUCK) || null; }
-  assert.ok(d && d.s.flags.unblockable);
+  assert.ok(d && !enemyHasCombat(d), 'no mode of its prefab has a `_combat` ability (data noCombat)');
   const v = d.s.moveSpeed;
   b.dealDamage(null, d, { amount: 1, type: 'true' });
   const run = DATA.enemies[DUCK].talents.bb['run.attack@move_speed'];

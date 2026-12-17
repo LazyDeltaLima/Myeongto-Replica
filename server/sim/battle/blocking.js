@@ -70,6 +70,24 @@ export function blockOffset(held, e, bx, by) {
   return { x: dir.x * len, y: dir.y * len };
 }
 
+/**
+ * The client's `Enemy.get_hasCombat` without its DISABLE_COMBAT (20) half, which the sim does not model:
+ * whether enemy `e`'s current prefab mode has a `_combat` ability — `Unit.get_hasCombat` = `m_currentMode`'s
+ * `UnitMode._combat` is set. Data `noCombat` (tools/build-data.mjs enemyNoCombatOf): true = no mode has one, { mode0,
+ * modes } = the modes without one, matched against the mode the kit put it in (`e.mode`, null = its first: ai.js
+ * enemyMode). `Enemy.CheckBlockableWithoutCheckRange` asks it before anything else, so such an enemy is refused by every
+ * blocker — an operator's or a device's search (_searchBlockees), a 迷狂牢笼's (op-phatm2.js cageBlock). An enemy already
+ * blocked as it switches into such a mode stays blocked: `Unit.OnSwitchMode` releases nobody, and neither the blocker's
+ * `UpdateBlockees` nor the enemy's `OnTick` asks it again (공식 클라에서 확인). docs/rules/sim.md 「누가 막나」.
+ * @param {Unit} e @returns {boolean}
+ */
+export function enemyHasCombat(e) {
+  const nc = /** @type {true | { mode0: string, modes: string[] } | undefined} */ (e.def.raw?.noCombat);
+  if (!nc) return true;
+  if (nc === true) return false;
+  return !nc.modes.includes(e.mode ?? nc.mode0);
+}
+
 export class BattleBlocking {
   /**
    * Ally / device `u`'s search for enemies to block — the blocker's side of the contact rule, as the official client does
@@ -96,9 +114,8 @@ export class BattleBlocking {
    * (恐惧 / 诱导 carry it), 浮空, and 沉睡 (SLEEPING = 无法行动+无敌+不可阻挡: a sleeper takes no block slot, DESIGN §24.9);
    * once it wakes it is blocked again only by a blocker with room.
    * Nor one in 失衡 (the client's UnbalanceState carries BLOCK_FREE): it is blocked again once the push / pull is over.
-   * Nor one whose prefab mode has no `_combat` ability (Enemy.CheckBlockableWithoutCheckRange asks `hasCombat` first —
-   * `Unit.get_hasCombat` = the current UnitMode's `_combat` is set): data `noCombat` (tools/build-data.mjs enemyNoCombatOf,
-   * every mode without one — 王权号令's pieces on a ground tile, 鸭爵, 盐风主教昆图斯, 假想敌：管 …).
+   * Nor one whose prefab mode has no `_combat` ability (enemyHasCombat — every mode: 王权号令's pieces on a ground tile,
+   * 鸭爵, 盐风主教昆图斯, 假想敌：管 …; some: 吉兆飞鳞's Stun, 巨大的丑东西's Bird …).
    * Out of turn: searchBlockeeImmediate. The 迷狂牢笼 (PropLikeStaticBlockToken) does not search this way: its kit
    * (op-phatm2.js cageBlock) — every other device searches like an operator (Trap → Token → Character).
    * @param {Unit} u @param {boolean} [all]
@@ -122,8 +139,8 @@ export class BattleBlocking {
     const cands = [];
     const consider = (/** @type {Unit} */ e) => {
       if (e.blockedBy || e.hidden || !e.alive) return;
-      // an enemy no mode of which has a `_combat` ability (data `noCombat`): Enemy.get_hasCombat false → never blockable
-      if (e.def.raw?.noCombat) return;
+      // its prefab mode has no `_combat` ability (data `noCombat`): Enemy.get_hasCombat false → not blockable
+      if (!enemyHasCombat(e)) return;
       const f = e.s.flags;
       if (f.unblockable || f.levitate || f.fear || f.sleep) return;
       if (this.time < /** @type {number} */ (e.unbalanceUntil) - 1e-9) return;   // 失衡 is BLOCK_FREE (UnbalanceState.abnormalFlagMask)

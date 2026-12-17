@@ -14,6 +14,7 @@ import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/batt
 import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
+import { enemyHasCombat } from '../../server/sim/battle/blocking.js';
 
 const FLOATER = 'enemy_2025_syufo';   // 掠海漂移体 (海嗣, ELEMENT faction)
 const PARROT = 'enemy_10045_parrot';  // 吉兆飞鳞 (悬赏·飞行II)
@@ -164,7 +165,7 @@ test('#1 吉兆飞鳞: a stun grounds it for Stun.duration s (unblockable), then
   const down = e.mem.ab.t['Stun.duration'];
   assert.ok(down > 0 && e.isFlying);
   h.b.applyStatus(e, 'stun', { duration: 0.5 });
-  assert.ok(!e.isFlying && e.s.flags.unblockable, '晕眩模式: no float, still unblockable');
+  assert.ok(!e.isFlying && !enemyHasCombat(e), '晕眩模式: no float, still unblockable (mode Stun has no `_combat` ability)');
   approx(e.findBuff('stun').timeLeft, down, 1e-9);
   h.run(down - 0.2);
   assert.ok(!e.isFlying);

@@ -11,7 +11,7 @@ import {
 import { lifeTurns } from '../../projectiles.js';
 /** @import { Projectile } from '../../projectiles.js' */
 import {
-  unblockable, maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, stunSkill, lowHpBuff, lowHpMode,
+  maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, stunSkill, lowHpBuff, lowHpMode,
   freeAllPrisoners, reborn, frontGuard, unbalanced, hitsWall, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
   spSkill, spPool, spSkillHit, blockerOnly, reachTargets,
 } from './archetypes.js';
@@ -735,11 +735,12 @@ function kitUglyThing(ab) {
           }
         }, { owner: e });
       },
-      onReborn(b, e) {                              // 大祭司形态: 不进行攻击，无法被阻挡，每秒受到真实伤害
+      onReborn(b, e) {                              // 大祭司形态: 不进行攻击，无法被阻挡 (mode Bird: no `_combat`, no BLOCK_FREE buff —
+                                                    // battle/blocking.js enemyHasCombat)，每秒受到真实伤害
         P.pilot = true;
         /** @type {AttackProfile} */ (e.profile).noAttack = true;
         b.addBuff(e, {
-          key: 'ab:pilot', persist: true, visible: true, flags: { unblockable: true }, interval: 1,
+          key: 'ab:pilot', persist: true, visible: true, interval: 1,
           mods: { moveMul: 1 + run.spd, defFlat: run.def != null ? run.def - e.base.def : 0, resFlat: run.res != null ? run.res - e.base.res : 0 },
           onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (run.dmg > 0) battle.dealDamage(null, unit, { amount: run.dmg, type: 'true', canDodge: false, tags: ['enemyAbility', 'pilotBurn'] }); },
         });
@@ -1342,7 +1343,7 @@ function kitYuanzai(ab) {
     for (const u of b.allies()) if (u.kind === 'op') n += Math.sign(Math.round(u.x) - col);
     if (n) face(b, e, n > 0 ? 1 : -1);
   };
-  return [unblockable(), frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, (b, e, a) => {
+  return [frontGuard(T(ab, 'Weakness.damage_resistance') ?? 0, (b, e, a) => {
     // its last step (`Enemy.lastMoveDirVec`: the walk's, not a push's)
     const dx = e.x - S.px, dy = e.y - S.py, d = hypot(dx, dy);
     const walked = e.moving && !e.hidden && !S.hid && !unbalancedNow(b, e) && d > 1e-5;

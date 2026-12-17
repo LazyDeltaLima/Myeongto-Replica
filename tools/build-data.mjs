@@ -3708,17 +3708,19 @@ function enemyHeightOf(row, key) {
 
 /**
  * An enemy row's `noCombat` (attack_timing.py combatless: the modes whose UnitMode points at no `_combat` ability) →
- * enemies.json `noCombat: true` when it lists every mode of the prefab, else null. The client's `Enemy.get_hasCombat` is
- * false in such a mode and `Enemy.CheckBlockableWithoutCheckRange` refuses every blocker, so an enemy without one in any
- * mode is never blocked (battle/blocking.js _searchBlockees, op-phatm2.js cageBlock — docs/rules/sim.md 「누가 막나」).
- * Some modes only (the sim does not follow those prefab modes yet): null. Stops on a value that is no list of names.
+ * enemies.json `noCombat`: true when it lists every mode of the prefab, else { mode0, modes } — the prefab's first mode
+ * and the modes without one. The client's `Enemy.get_hasCombat` is false in such a mode (`Unit.get_hasCombat` = the
+ * current UnitMode's `_combat` is set) and `Enemy.CheckBlockableWithoutCheckRange` refuses every blocker, so an enemy is
+ * not blocked while it stands in one (battle/blocking.js enemyHasCombat, the enemy's prefab mode `e.mode` — ai.js
+ * enemyMode; docs/rules/sim.md 「누가 막나」). Stops on a value that is no list of names.
  */
 function enemyNoCombatOf(row, key) {
   const v = row?.noCombat;
   if (v == null) return null;
   if (!Array.isArray(v) || !v.length || !v.every((m) => typeof m === 'string' && m)) throw new Error(`enemy ${key}: noCombat ${JSON.stringify(v)} is no list of mode names (tools/local-extract/attack_timing.py combatless) — docs/rules/sim.md 「누가 막나」`);
   const all = row.modes ? [row.mode0, ...Object.keys(row.modes)] : null;
-  return !all || all.every((m) => v.includes(m)) ? true : null;
+  if (!all || all.every((m) => v.includes(m))) return true;
+  return { mode0: row.mode0, modes: v.slice() };
 }
 
 /**
@@ -4893,8 +4895,9 @@ function buildEnemies(ctx) {
       // lifted onto a high-ground root tile at its start, else its motion `low` (its passive buff's height node, enemyTileLiftOf:
       // render/units.js, battle/spawns.js)
       ...(enemyTileLiftOf(ctx, mv(data.prefabKey) || key, key) ? { tileLift: enemyTileLiftOf(ctx, mv(data.prefabKey) || key, key) } : {}),
-      // no mode of its prefab has a `_combat` ability: never blocked (enemyNoCombatOf; battle/blocking.js _searchBlockees)
-      ...(enemyNoCombatOf(timingRow, key) ? { noCombat: true } : {}),
+      // the modes of its prefab without a `_combat` ability (true: every one): not blocked in them (enemyNoCombatOf;
+      // battle/blocking.js enemyHasCombat)
+      ...(enemyNoCombatOf(timingRow, key) ? { noCombat: enemyNoCombatOf(timingRow, key) } : {}),
       // its HP bar at full HP too / never (its prefab root's `_alwaysShowHp` / `_alwaysHideHp`, enemyBarsOf; display only: render/units.js)
       ...enemyBarsOf(timingRow, key),
       // its HUD's point on its body when its prefab root sets `_uiMountPoint` (enemyUiPoint; display only: render/units.js)

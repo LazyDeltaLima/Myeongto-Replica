@@ -45,9 +45,6 @@ const stealth = () => ({
   },
 });
 
-/** 无法被阻挡. @returns {EnemyAbility} */
-const unblockable = () => ({ spawn(b, e) { b.addBuff(e, { key: 'ab:unblockable', flags: { unblockable: true }, persist: true }); } });
-
 /**
  * "受到伤害时开始奔跑，移动速度+N%" (鸭爵 `run.attack@move_speed`): the first damage it takes ⇒ move speed ×(1 + v) for good —
  * PRTS 鸭爵 天赋 "移动速度+400%" for v 4, PRTS 卫戍协议：盟约 下半/PRTS盟约记录 鸭爵 备注 "受伤后移动速度+300%" for the act2 v 3.
@@ -531,6 +528,10 @@ function reborn({ dur = 0, hpRatio = 1, invincible = 0, invincibleUntargetable =
       a.noAtk = /** @type {AttackProfile} */ (e.profile).noAttack;
       e.unbalanceUntil = -Infinity;   // a 重生 is a forced state change: it ends a 失衡 (PRTS 失衡位移机制 「例如复活」)
       rebirthCleanse(b, e);
+      // `Enemy.DoFakeDeath` calls `ReleaseFromBlocker` first (공식 클라에서 확인, docs/rules/sim.md 深池逐火 余烬 줄): its
+      // blocker lets go at the knock-out. Until 2026-12-17 nothing did — the rebirth buff's stun kept ai.js from the release
+      // its 不可阻挡 asks for, so it stood up still blocked unless its new form carried a hand-made 不可阻挡
+      b._unblock(e);
       e.hp = Math.min(1, e.s.maxHp);
       if (onKo) safe(b, e, () => onKo(b, e, a));
       if (!(dur > 0)) { finish(b, e, a); return true; }
@@ -1033,7 +1034,7 @@ const kitEp = (el, ...keys) => (ab) => [ep(el, T(ab, ...keys) ?? 0)];
 const kitStealth = () => [stealth()];
 
 /** @param {boolean} [artsOnly] @returns {AbKit} */
-const kitTimes = (artsOnly = false) => () => [times(artsOnly), unblockable()];
+const kitTimes = (artsOnly = false) => () => [times(artsOnly)];
 
 /** @type {AbKit} */
 const kitRefraction = (ab) => [refraction(T(ab, 'refracting.magic_resistance', 'Refracting.magic_resistance') ?? 0)];
@@ -1090,7 +1091,7 @@ const kitPolluted = (ab) => [{
 
 // used by the other enemy modules (content/enemies.js and content/enemies/*.js)
 export {
-  stealth, unblockable, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
+  stealth, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
   noAirTargets, resist, immuneTo, spSkill, spPool, spSkillHit, stunSkill, blockerOnly, reachTargets, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
   unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,

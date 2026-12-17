@@ -12,7 +12,7 @@ import {
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
 import {
-  unblockable, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, lowHpBuff, deathBoom, setFloat, float,
+  runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3, talentShotSpot, boomLife,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
@@ -184,8 +184,9 @@ function kitParrot(ab) {
       a.down = true;
       setFloat(b, e, false);
       b.removeBuff(e, 'ab:parrotRun');
-      b.addBuff(e, { key: 'ab:parrotDown', flags: { unblockable: true }, persist: true });
-      mode(b, e, 'Stun', false);   // parrot_a[fly] ON_BUFF_DISABLE SwitchMode 2 (no restart): no attack ability there
+      // parrot_a[fly] ON_BUFF_DISABLE SwitchMode 2 (no restart): no attack ability there, and no `_combat` — not blockable
+      // while it lasts (battle/blocking.js enemyHasCombat; its mode holds no BLOCK_FREE buff, 공식 클라에서 확인)
+      mode(b, e, 'Stun', false);
       if (down > 0) b.applyStatus(e, 'stun', { duration: down, source: null });
       // the model's mode Stun (its hooker: Die → Stun_Die; Idle / Move / Default excluded, so the Stun clip goes on): render/units.js FORMS
       e.form = 'Stun';
@@ -199,7 +200,6 @@ function kitParrot(ab) {
       // outlasts the mode stun keeps it down; so does a 缚地 (flag `groundbind`)
       if (a.down && !e.s.flags.stun && !e.s.flags.groundbind) {
         a.down = false;
-        b.removeBuff(e, 'ab:parrotDown');
         b.removeBuff(e, 'ab:parrotRun');
         setFloat(b, e, true);
         mode(b, e, null);   // parrot_a[fly] ON_BUFF_ENABLE SwitchMode 0
@@ -415,7 +415,7 @@ function kitBus(ab, { camel = true } = {}) {
       mark(b, e, a);
     },
   };
-  return camel ? [unblockable(), bus] : [bus];
+  return [bus];
 }
 
 /**
@@ -690,7 +690,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_1067_snslime_2: kitIceSlime,                                 // 冰爆源石虫·α (规程) · same (EN prefab: the same Boom talent)
   enemy_1069_icebrk_2: kitFrozenAtk,                                 // 雪怪小队破冰者 · ×3 vs frozen
   enemy_1064_snsbr: kitFrozenAtk,                                    // 雪怪小队 (规程) · ×1.5 vs frozen (EN prefab: template e2c_frozen_atkscale)
-  enemy_1026_aghost: () => [unblockable()],                          // 幽灵组长 · unblockable
+  enemy_1026_aghost: () => [],                                       // 幽灵组长 · unblockable (data noCombat)
   enemy_1062_rager_2: (ab) => [{ iv: 1, tick(b, e) { const v = T(ab, 'periodic_damage.damage') ?? 0; if (v > 0) b.dealDamage(null, e, periodicDamage(v)); } }], // 狂暴宿主组长 · "自身每秒受到500无来源真实伤害" (damage, not 流失)
   enemy_1183_mlasrt: kitSweeper,                                     // 无胄盟清扫小队 · erosion; PowerAttack (spCost 3): a ×1.5 shot
   enemy_1273_stmgun_2: (ab) => {                                     // 高准度伦蒂尼姆城防自行炮 · locks the highest max-HP unit in range, bombards the highest HP% on its 9 tiles
@@ -778,8 +778,8 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     },
   }],
   enemy_1501_demonk: () => [maxTargets(2)],                          // 萨卡兹百夫长 · attacks 2 targets
-  enemy_2001_duckmi: (ab) => [unblockable(), runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)],   // 鸭爵 · unblockable, no attack; runs +400 % once hurt
-  enemy_2001_duckmi_2: (ab) => [unblockable(), runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)], // 鸭爵 (鸭爵 strategy) · same, +300 %
+  enemy_2001_duckmi: (ab) => [runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)],   // 鸭爵 · unblockable, no attack; runs +400 % once hurt
+  enemy_2001_duckmi_2: (ab) => [runWhenHit(T(ab, 'run.attack@move_speed') ?? 0)], // 鸭爵 (鸭爵 strategy) · same, +300 %
   enemy_10159_mntrjn: (ab) => kitBus(ab),                                       // 伊利昂的木驮兽 · unblockable; carries up to 5 passengers, −20 % speed each
   enemy_2009_csaudc: kitEp('neural', 'combat.attack@ep_damage_ratio'), // 骇笑看客 · neural on hit
   enemy_2010_csdcr: (ab) => [ep('neural', T(ab, 'attack.attack@ep_damage_ratio') ?? 0), { // 绯红歌伶 · neural on hit; every 20 hits taken: global enemy ASPD up

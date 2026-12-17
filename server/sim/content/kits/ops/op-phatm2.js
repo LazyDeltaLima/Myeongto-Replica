@@ -67,6 +67,7 @@ import { isElite, onElementHit, elementDmg } from '../shared/tier6.js';
 import { releaseSkillSummon } from '../../tokens.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
+import { enemyHasCombat } from '../../../battle/blocking.js';
 import { hasHp, burstLocked } from '../../../damage.js';
 import { MIN_DAMAGE_RATIO, BLOCK_RADIUS_SQ, TICK } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
@@ -245,7 +246,7 @@ function cageBlock(battle, cage, refresh = false) {
   const cands = [];
   for (const e of battle.enemies) {
     if (!e.alive || e.hidden || e.blockedBy) continue;
-    if (e.def.raw?.noCombat) continue;   // no `_combat` ability in any mode: Enemy.CheckBlockable refuses it (Battle._searchBlockees)
+    if (!enemyHasCombat(e)) continue;   // its mode has no `_combat` ability: Enemy.CheckBlockable refuses it (battle/blocking.js)
     const f = e.s.flags;
     if (f.unblockable || f.levitate || f.fear || f.sleep) continue;
     const dx = e.x - cage.tileC, dy = e.y - cage.tileR;

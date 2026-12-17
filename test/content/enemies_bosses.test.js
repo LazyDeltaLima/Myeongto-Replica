@@ -12,7 +12,8 @@ import * as enemiesMod from '../../server/sim/content/enemies.js';
 import * as bossesMod from '../../server/sim/content/bosses.js';
 import { spawnYanyou } from '../../server/sim/content/tokens.js';
 import { tileBindView } from '../../server/sim/content/enemies/leaders.js';
-import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn } from '../../server/sim/ai.js';
+import { attackWindup, attackStand, interruptEnemyCast, enemySwingTurn, enemyMode } from '../../server/sim/ai.js';
+import { enemyHasCombat } from '../../server/sim/battle/blocking.js';
 import { canTargetEnemy } from '../../server/sim/targeting.js';
 import { MOVE_SCALE } from '../../server/sim/constants.js';
 import { leftTheTables } from '../helpers/act3LeftTables.js';
@@ -402,7 +403,7 @@ for (const key of TIMES_KEYS) {
     const e = put(h, key, [10, 7], { mods: { hpMul: 3 } });   // the round's HP multiplier (攻坚装备) scales the hit count (PR #272)
     const n = E[key].stats.maxHp * 3;
     assert.equal(e.s.maxHp, n);
-    assert.ok(e.s.flags.unblockable);
+    assert.ok(!enemyHasCombat(e), 'unblockable: no mode of its prefab has a `_combat` ability (data noCombat)');
     const g = h.unit('t_gun');
     const type = artsOnly ? 'arts' : 'phys';
     if (artsOnly) { h.b.dealDamage(g, e, { amount: 1e7, type: 'phys' }); assert.equal(e.hp, n, 'physical hits do not count'); }
@@ -2000,7 +2001,8 @@ test(`${nm('enemy_1026_aghost')}: unblockable`, () => {
   h.step();
   const e = put(h, 'enemy_1026_aghost', [9, 5]);
   h.step(3);
-  assert.ok(e.s.flags.unblockable && !e.blockedBy);
+  // its prefab holds no BLOCK_FREE buff: no mode has a `_combat` ability (data noCombat, battle/blocking.js enemyHasCombat)
+  assert.ok(!enemyHasCombat(e) && !e.s.flags.unblockable && !e.blockedBy && !h.unit('t_wall').blocking.includes(e));
 });
 
 test(`${nm('enemy_1062_rager_2')}: loses ${tb('enemy_1062_rager_2', 'periodic_damage.damage')} HP per second`, () => {
@@ -2068,7 +2070,7 @@ for (const key of ['enemy_2001_duckmi', 'enemy_2001_duckmi_2']) {
     h.step();
     const e = put(h, key, [10, 7], { move: true });
     const v = e.s.moveSpeed;
-    assert.ok(e.s.flags.unblockable);
+    assert.ok(!enemyHasCombat(e), 'unblockable: no mode of its prefab has a `_combat` ability (data noCombat)');
     assert.ok(e.profile.noAttack);
     h.b.dealDamage(null, e, { amount: 1, type: 'true' });
     approx(e.s.moveSpeed, v * (1 + tb(key, 'run.attack@move_speed')));
@@ -2080,7 +2082,7 @@ for (const key of ['enemy_2001_duckmi', 'enemy_2001_duckmi_2']) {
 test(`${nm('enemy_10159_mntrjn')}: unblockable`, () => {
   const h = arena();
   h.step();
-  assert.ok(put(h, 'enemy_10159_mntrjn', [10, 7]).s.flags.unblockable);
+  assert.ok(!enemyHasCombat(put(h, 'enemy_10159_mntrjn', [10, 7])), 'unblockable: no mode of its prefab has a `_combat` ability (data noCombat)');
 });
 
 const BUS = 'enemy_10159_mntrjn';
@@ -3276,7 +3278,7 @@ for (const key of ['enemy_2085_skzjxd', 'enemy_2085_skzjxd_2']) {
     const h = arena({ units: [{ chessId: 't_wall', row: 10, col: 5 }], hooks: ['blocked'] });
     h.step();
     const e = put(h, key, [10, 7], { move: true, route: { motion: 'WALK', start: [10, 7], end: [10, 2], checkpoints: [] } });
-    assert.ok(e.s.flags.unblockable);
+    assert.ok(!enemyHasCombat(e), 'unblockable: no mode of its prefab has a `_combat` ability (data noCombat)');
     assert.ok(e.profile.noAttack);
     h.runUntil(() => e.x < 4, 60);
     assert.ok(e.x < 4, `passed the wall (x ${e.x})`);
@@ -3444,7 +3446,7 @@ test(`${nm('enemy_1512_mcmstr')}: melee ×${tb('enemy_1512_mcmstr', 'combat.atta
   assert.equal(st.length, 1);
   approx(st[0].duration, skb('enemy_1512_mcmstr', 'bomb[reborning]').bb.stun);
   h.run(tb('enemy_1512_mcmstr', 'reborn.duration') - 2.3 + 0.1);
-  assert.ok(e.profile.noAttack && e.s.flags.unblockable);
+  assert.ok(e.profile.noAttack && e.mode === 'Bird' && !enemyHasCombat(e), 'unblockable: mode Bird has no `_combat` ability');
   assert.equal(e.s.def, tb('enemy_1512_mcmstr', 'bird_run.def'));
   assert.equal(e.s.res, tb('enemy_1512_mcmstr', 'bird_run.magic_resistance'));
   const hp = e.hp;
@@ -5175,6 +5177,47 @@ for (const key of ['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwan
     assert.ok(!q.blockedBy && !h.unit('t_wall').blocking.includes(q), 'a ground piece in contact stays unblocked');
   });
 }
+
+test('巨大的丑东西 (enemy_1512_mcmstr): blocked in its first mode, not in mode Bird — that mode has no `_combat` ability (data noCombat modes); one blocked as it switches stays blocked', () => {
+  // Enemy.CheckBlockableWithoutCheckRange asks hasCombat (the current UnitMode's `_combat`) first, only at a search: Unit.OnSwitchMode
+  // releases nobody (docs/rules/sim.md 「누가 막나」 저지 능력이 없는 모드)
+  const key = 'enemy_1512_mcmstr';
+  assert.deepEqual(E[key].noCombat, { mode0: 'Default', modes: ['Bird'] }, 'attack_timing.py combatless → build-data enemyNoCombatOf');
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 3, col: 7 }] });
+  h.step();
+  const wall = h.unit('t_wall');
+  const q = put(h, key, [3, 6], { tag: 'part', route: { motion: 'WALK', start: [3, 6], end: [3, 6], steps: [{ t: 'wait', s: 999 }] } });
+  q.profile.noAttack = true;
+  q.x = 6.45;
+  assert.ok(enemyHasCombat(q));
+  h.run(0.5);
+  assert.ok(q.blockedBy === wall, 'its first mode has a `_combat` ability: blocked');
+  enemyMode(h.b, q, 'Bird');
+  assert.ok(!enemyHasCombat(q) && !q.s.flags.unblockable);
+  h.run(0.5);
+  assert.ok(q.blockedBy === wall, 'blocked before the switch: stays blocked');
+  h.b._unblock(q);
+  h.run(0.5);
+  assert.ok(!q.blockedBy && !wall.blocking.includes(q), 'mode Bird: no blocker takes it again');
+  enemyMode(h.b, q, null);
+  h.run(0.5);
+  assert.ok(q.blockedBy === wall, 'back in its first mode: blocked again');
+});
+
+test('巨大的丑东西 (enemy_1512_mcmstr): knocked out while blocked, its blocker lets go at once (Enemy.DoFakeDeath → ReleaseFromBlocker) and the 大祭司 that stands up is never blocked', () => {
+  const h = bossArena({ units: [{ chessId: 't_wall', row: 3, col: 7 }] });
+  h.step();
+  const wall = h.unit('t_wall');
+  const q = put(h, 'enemy_1512_mcmstr', [3, 6], { tag: 'part', route: { motion: 'WALK', start: [3, 6], end: [3, 6], steps: [{ t: 'wait', s: 999 }] } });
+  q.profile.noAttack = true;
+  q.x = 6.45;
+  h.run(0.5);
+  assert.ok(q.blockedBy === wall);
+  h.b.dealDamage(wall, q, { amount: 1e9, type: 'true', canDodge: false });
+  assert.ok(q.alive && !q.blockedBy && !wall.blocking.includes(q), 'released at the knock-out (reborn(), archetypes.js)');
+  h.run(tb('enemy_1512_mcmstr', 'reborn.duration') + 1);
+  assert.ok(q.alive && q.mode === 'Bird' && !q.blockedBy && !wall.blocking.includes(q), 'mode Bird: not blocked again');
+});
 
 test('阿利斯泰尔 防护背心: an animated vest gives a barrier and −80 % physical / arts damage from the guarded side — first its front (its route\'s way, −x here), then the other side with each vest (wherever the vest lay)', () => {
   const h = bossArena({ units: [{ chessId: 't_gun', row: 10, col: 4 }, { chessId: 't_mage', row: 10, col: 16 }], kits: { t_gun: NOATK, t_mage: NOATK } });

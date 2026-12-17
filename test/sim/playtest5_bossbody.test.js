@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { bodyKeys, bodyDist, bodyInKeys, bodyOnTile, bodyTileReach, hitRect, normHitArea } from '../../server/sim/body.js';
 import { COLS } from '../../server/sim/constants.js';
+import { enemyHasCombat } from '../../server/sim/battle/blocking.js';
 
 const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.meta.url), 'utf8'));
 const tiles = (keys) => keys.map((k) => [Math.floor(k / COLS), k % COLS]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -185,7 +186,8 @@ test('#10: every huge boss is 自缚 and unblockable (PRTS 天赋) — in its re
     h.run(2); // 管 spawns at 1 s
     const e = h.b.enemies.find((x) => x.defId === key);
     assert.ok(e, `${tpl}: ${key} spawned`);
-    assert.ok(e.s.flags.noMove && e.s.flags.unblockable, `${key}: 自缚 + 无法被阻挡`);
+    // 无法被阻挡: a BLOCK_FREE passive (bosses.js SELF_BOUND_BLOCK_FREE) or no mode with a `_combat` ability (data noCombat)
+    assert.ok(e.s.flags.noMove && (e.s.flags.unblockable || !enemyHasCombat(e)), `${key}: 自缚 + 无法被阻挡`);
     assert.ok(!e.s.flags.bind, `${key}: 自缚 is not recognised as 束缚`);
   }
 });
