@@ -4060,10 +4060,15 @@ for (const key of ['enemy_9014_acstma', 'enemy_9015_acstmb']) {
     const origin = handRoute(key, 'origin'), blink = handRoute(key, 'blink');
     const p = put(h, key, origin.start, { tag: 'part' });              // pinned: the dive never lands
     assert.ok(p.s.flags.invulnerable && p.s.flags.untargetable && p.s.flags.unblockable);
-    h.run(s.initCooldown + strikeOf(p, '1') + 0.1);   // (the dive leaves as Launch_Begin has played: it has no attack event)
+    // (the dive leaves as Launch_Begin has played: it has no attack event, so its spell is the cast's end — ON_CAST_END)
+    approx(strikeOf(p, '1'), castLen(p, '1'), 1e-9, 'the spell of 掷 is its cast\'s end');
+    h.run(s.initCooldown + strikeOf(p, '1') - 0.05);
+    assert.equal(p.mode ?? null, null, 'still its first mode while Launch_Begin plays');
+    h.run(0.15);
     assert.ok(!p.s.flags.invulnerable && !p.s.flags.untargetable, '出击模式');
     assert.deepEqual([p.y, p.x], blink.start, 'blinked to the start of its blink route');
-    assert.ok(p.s.flags.disarm, '出击模式: no normal attack');
+    assert.equal(p.mode, 'Skill', '出击模式 is the prefab mode Skill (acstma_s_1[mode] on ON_CAST_END)');
+    assert.ok(!p.s.flags.disarm, 'no 缴械 buff: the mode has no attack ability (attackAnim.modes.Skill null)');
     const g = h.unit('t_gun');
     const seen = [];
     h.b.on('damaged', (c) => { if (c.target === boss) seen.push(c); }, { priority: -1e9 });

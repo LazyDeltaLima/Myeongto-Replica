@@ -775,10 +775,14 @@ function kitShell(ab, e) {
 
 /**
  * “斩胄之剑” / “破胄之锤” (PRTS 天赋 + 技能 掷剑 / 掷锤; numbers from skill 1's blackboard).
- *   初始模式 ('hover'): 无敌 + 自缚 [ASSUMED: also untargetable, so operators spend no attacks on it]; AoE physical attack
- *     on every ally in its range (锤 150 % ATK, BLADE_ATK_SCALE).
- *   掷剑 (skill 1 cd / icd, an operator on the field) → 出击模式 ('dive'): no normal attack, vulnerable; blinks to the start
- *     of its `<hand>_blink` route and flies at the tile of the lowest-ATK operator (无视无法选择).
+ *   初始模式 ('hover'): 无敌 + 自缚 — its modes Default / Back_End's passive acstma_passive[unmovable] (INVINCIBLE,
+ *     UNMOVABLE_PRIVATE); untargetable too: PRTS 异常效果 无敌 「无法被不同阵营选中」 (docs/rules/sim.md 「“自在” 부활 뒤 무적은
+ *     선택도 안 됨」); AoE physical attack on every ally in its range (锤 150 % ATK, BLADE_ATK_SCALE).
+ *   掷剑 (skill 1 cd / icd, an operator on the field) → 出击模式 ('dive'): as the cast ends (its BuffToOwner on ON_CAST_END)
+ *     acstma_s_1[mode] (锤: acstmb_…; switch_mode_restart_fsm, blackboard `mode` 1) switches it to the prefab mode Skill — no
+ *     passive (vulnerable), its attack and combat abilities empty (no normal attack: enemies.json attackAnim.modes.Skill
+ *     null) — and acstma_s_1 blinks it to the start of its `<hand>_blink` route and sends it at the tile of the lowest-ATK
+ *     operator (无视无法选择).
  *   Arriving (no 【瘫痪】): `stun` s stun + `dot_damage`/s for `dot_duration` s on the 3×3 around it, then it is replaced.
  *   Once, after `max_hit_cnt` damage instances: 【瘫痪】 ('down') — `special_stun_duration` s, but it ends with its own
  *     `stun` s stun ("该晕眩结束时也会结束【瘫痪】"): ground unit, damage taken ×`damage_scale`; when it ends, replaced.
@@ -878,7 +882,10 @@ function kitBlade(ab, e, b, tpl) {
         if (!t) return;
         P.state = 'dive'; P.hits = 0; P.target = { r: t.tileR, c: t.tileC };
         hover(b2, false);
-        b2.addBuff(e2, { key: 'boss:sortie', persist: true, flags: { disarm: true } }); // 出击模式：不进行普通攻击
+        // 出击模式：不进行普通攻击 — the mode Skill (acstma_s_1[mode]), whose attack ability is empty (until 2026-12-17 a hidden 缴械
+        // buff 'boss:sortie' in its first mode). Its FSM restart cuts nothing here: Launch_Begin has no
+        // attack event, so this runs as the cast ends (castSkill `atStrike`), where the client's ON_CAST_END runs it
+        enemyMode(b2, e2, 'Skill', false);
         const blink = hand ? branchRoute(tpl, `${hand}_blink`) : null;
         if (blink && Array.isArray(blink.start)) {
           const from = { x: e2.x, y: e2.y };
@@ -2183,6 +2190,8 @@ function spawnGolden(b, boss, d, pos) {
 function kitGolden() {
   return [{
     spawn(b, e) {
+      // `unblockable` is no BLOCK_FREE buff (no data `unblockable`: that reads enemy prefabs): a token (`Trap`) is no Enemy,
+      // and a blocker takes Enemies only (`Character._AddBlockee` → `Enemy.RegisterBlocker`, docs/rules/sim.md 「누가 막나」)
       b.addBuff(e, { key: 'boss:golden', persist: true, flags: { noMove: true, noDisplace: true, unblockable: true } });
       const r0 = Math.round(e.y), c0 = Math.round(e.x);
       // range x-1: the tiles within Manhattan 2 (the radius alone would also take the (1, 2) tiles at 2.24 + collider)

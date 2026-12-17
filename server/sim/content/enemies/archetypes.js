@@ -672,7 +672,8 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = n
  * until `delay` s after its begin: `hits` HP of 特殊生命值机制 (every damage instance removes 1 — PRTS 特殊机制
  * §特殊生命值机制; engine flag hitCount), no attack (缴械), walking its route on — 隐匿 (`stealthy`: targetable only while
  * blocked and for 3 s after the husk's own block ends — targeting.js
- * enemyStealthed; drawn solid meanwhile) and / or unblockable (`unblock`: 再生's 傀儡 "不可被阻挡"). Killing the husk is
+ * enemyStealthed; drawn solid meanwhile); 再生's 傀儡 "不可被阻挡" is its mode Prop's BLOCK_FREE passive (data `unblockable`,
+ * battle/blocking.js _syncPrefabUnblockable — until 2026-12-17 a hand flag here). Killing the husk is
  * the real death; a husk still standing after `delay` s goes through a second 重生 (the client's SwitchToRebornState: the
  * same HUSK_REBIRTH s, as guarded, its statuses cleared) and stands up in its first form with full HP, and every later
  * knock-out starts it again ("一次又一次地站起").
@@ -681,9 +682,9 @@ function artsBarrier(amount, { key = 'ab:artsBarrier', whileUp = null, fxTag = n
  * fx (setForm): 'ember' {id, dur, form: 'fallen'} at the knock-out, 'ember' {id, hits, dur, form: 'husk'} as the husk begins,
  * 'revive' {id, kind: 'rise', form: 'husk'} as its second 重生 does (its sound), 'revive' {id, form: 'revived'} when it stands up (the
  * renderer switches the model's clip set: render/units.js FORMS).
- * @param {{ hits: number | undefined, delay: number | undefined, born?: number, stealthy?: boolean, unblock?: boolean, onHusk?: ((b: Battle, e: Unit) => unknown) | null, key?: string, mode?: string }} opts @returns {EnemyAbility}
+ * @param {{ hits: number | undefined, delay: number | undefined, born?: number, stealthy?: boolean, onHusk?: ((b: Battle, e: Unit) => unknown) | null, key?: string, mode?: string }} opts @returns {EnemyAbility}
  */
-function husk({ hits, delay, born = 0, stealthy = true, unblock = false, onHusk = null, key = 'ab:ember', mode: toMode }) {
+function husk({ hits, delay, born = 0, stealthy = true, onHusk = null, key = 'ab:ember', mode: toMode }) {
   /** @param {Battle} b @param {Unit} e @param {EnemyAbility} a */
   const revive = (b, e, a) => {
     if (!e.alive || a.state !== 'husk') return;
@@ -712,7 +713,7 @@ function husk({ hits, delay, born = 0, stealthy = true, unblock = false, onHusk 
     if (!e.alive || a.state !== 'husk') return;
     rebirthCooldowns(e);
     if (toMode !== undefined) mode(b, e, toMode);   // the husk's prefab mode; its blocked swing, if any, is an empty one — 逐火 embers' Prop `_combat`, data `attackAnim.modes.Prop.empty` —, and the husk is disarmed besides
-    b.addBuff(e, { key, visible: true, persist: true, flags: { disarm: true, ...(stealthy ? { stealth: true } : {}), ...(unblock ? { unblockable: true } : {}) } });
+    b.addBuff(e, { key, visible: true, persist: true, flags: { disarm: true, ...(stealthy ? { stealth: true } : {}) } });
     // its 无敌 is the status of the ember's own INVINCIBLE buff (the client's Prop-mode BornAnim enemy_duskls_invincible →
     // enemy_duskls_revive_2; render/fxstatus.js draws a `…:inv` status by the enemy's `inv` effects, 2026-10-23)
     if (born > 0) guard(b, e, a, born); else a.rebornUntil = b.time;
