@@ -379,11 +379,11 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
   const addonN = work.bonds.banAddon ?? bans?.addon ?? 0;
   return html`
     <${Sec} title=${t('盟约禁用抽取')} sub=${t('每局随机禁用的盟约数 — 只从设为「随机」的盟约中抽取')}>
-      <${Row} label=${t('国家盟约（核心）随机禁用')} official=${t('难度默认 {n}', { n: bans?.core ?? 0 })}>
+      <${Row} label=${t('核心盟约随机禁用')} official=${t('难度默认 {n}', { n: bans?.core ?? 0 })}>
         <${Stepper} value=${coreN} min=${banLimits.core[0]} max=${banLimits.core[1]} disabled=${readonly} testid="custom-ban-core"
           onChange=${(/** @type {number} */ v) => set('bonds', 'banCore', v === (bans?.core ?? null) ? null : v)} />
       <//>
-      <${Row} label=${t('职业·特性盟约（附加）随机禁用')} official=${t('难度默认 {n}', { n: bans?.addon ?? 0 })}>
+      <${Row} label=${t('附加盟约随机禁用')} official=${t('难度默认 {n}', { n: bans?.addon ?? 0 })}>
         <${Stepper} value=${addonN} min=${banLimits.addon[0]} max=${banLimits.addon[1]} disabled=${readonly}
           onChange=${(/** @type {number} */ v) => set('bonds', 'banAddon', v === (bans?.addon ?? null) ? null : v)} />
       <//>
@@ -393,11 +393,11 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
     <//>
     <${Sec} title=${t('逐个盟约设置')}>
       <div class="crx-legend"><span><i class="lg-r"></i>${t('随机：交给抽取')}</span><span><i class="lg-b"></i>${t('禁用：每局缺席')}</span><span><i class="lg-a"></i>${t('允许：不会被抽为缺席')}</span></div>
-      <div class="crx-note">${t('国家盟约（核心）· {n}', { n: core.length })}</div>
+      <div class="crx-note">${t('核心盟约（{n}）', { n: core.length })}</div>
       <div class="crx-bonds">${core.map((b) => card(b))}</div>
-      <div class="crx-note">${t('职业·特性盟约（附加）· {n}', { n: addon.length })}</div>
+      <div class="crx-note">${t('附加盟约（{n}）', { n: addon.length })}</div>
       <div class="crx-bonds">${addon.map((b) => card(b))}</div>
-      <div class="crx-note">${t('不参与官方抽取的盟约 · {n}', { n: fixed.length })}</div>
+      <div class="crx-note">${t('不参与官方抽取的盟约（{n}）', { n: fixed.length })}</div>
       <div class="crx-bonds">${fixed.map((b) => card(b, true))}</div>
       <div class="crx-note">${t('始终禁用 {b} · 始终允许 {a} · 随机 {r}（其中核心 {c} · 附加 {d} 个缺席）— 只有缺席盟约的干员不会出现在商店和自选中',
         { b: nBan, a: nAllow, r: core.length + addon.length - nBan - nAllow, c: coreN, d: addonN })}</div>
