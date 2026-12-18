@@ -34,7 +34,7 @@
 
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, Tooltip, Modal, TierChip, natSizeVars } from './components.js';
-import { Img } from './gameComponents.js';
+import { GIcon, Img } from './gameComponents.js';
 import { bannedPerBond, disabledBondSets, briefingBondTip, diyBannedPieces } from './gameLogic.js';
 import { bondIconUrl } from './assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
@@ -431,7 +431,7 @@ export function BannedGroups({ model, onChess = null }) {
     </div>`)}
     ${custom.length ? html`<div key="custom" class="brief-bgroup brief-bgroup--custom" data-group="custom">
       <${Tooltip} text=${t('自定义规则中逐个禁用的干员（{n}）', { n: custom.length })}>
-        <div class="brief-bgroup__bond"><${InfoBond} bond=${{ bondId: '', name: t('个别禁用') }} off=${true} small=${true} glyph=${html`<${Icon} name="user" />`} /></div>
+        <div class="brief-bgroup__bond"><${InfoBond} bond=${{ bondId: '', name: t('个别禁用') }} off=${true} small=${true} glyph=${html`<${GIcon} name="gear" />`} /></div>
       <//>
       ${splitBar}${ops(custom)}
     </div>` : null}

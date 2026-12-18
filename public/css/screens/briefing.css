@@ -188,7 +188,9 @@
 .ibd.is-off .ibd__icon { filter: brightness(0) invert(.79); opacity: 1; }
 .ibd__glyph { font-size: calc(var(--ou) * 40); font-weight: 700; color: #031712; }
 .ibd.is-off .ibd__glyph { color: #c9c9c9; }
-.ibd__glyph .icon { width: 1em; height: 1em; fill: currentColor; } /* 个别禁用 group: an icon in place of the bond's */
+/* 个别禁用 group: the custom rules' gear (GIcon gear, the 规则 switch's ⚙) in place of the bond's glyph, as tall as the
+   bond glyphs beside it (.ibd__icon at the fallback 100 px: 60 / 128, small 45 / 128) */
+.ibd__glyph .icon { display: block; width: calc(var(--ou) * 60 / 128 * 100); height: calc(var(--ou) * 60 / 128 * 100); fill: currentColor; }
 /* img_bond_banned 38 × 38 at (29, 32) from the disc's middle */
 .ibd__mark, .ibd__x { position: absolute; left: calc(50% + var(--ou) * 10); top: calc(50% - var(--ou) * 51); width: calc(var(--ou) * 38); height: calc(var(--ou) * 38); }
 .ibd__x { display: grid; place-items: center; border-radius: 50%; background: var(--red); color: #fff; }
@@ -200,6 +202,7 @@
 .ibd--sm { height: calc(var(--ou) * 130); }
 .ibd--sm .ibd__disc { top: calc(var(--ou) * 53); }
 .ibd--sm .ibd__icon { width: calc(var(--ou) * 45 / 128 * var(--nw, 100)); height: calc(var(--ou) * 45 / 128 * var(--nh, 100)); }
+.ibd--sm .ibd__glyph .icon { width: calc(var(--ou) * 45 / 128 * 100); height: calc(var(--ou) * 45 / 128 * 100); }
 .ibd--sm .ibd__mark, .ibd--sm .ibd__x { left: calc(50% + var(--ou) * 11); top: calc(50% - var(--ou) * 46.65); }
 .ibd--sm .ibd__name { top: calc(var(--ou) * 105); width: calc(var(--ou) * 145); font-size: max(calc(var(--ou) * 21), 10px); }
 .brief-legend { display: flex; align-items: center; gap: .08rem; flex-wrap: wrap; font-size: .14rem; color: var(--text-dim); margin-top: -.06rem; }
