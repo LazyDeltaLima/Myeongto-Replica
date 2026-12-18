@@ -383,6 +383,12 @@ function setPhase(phase, variant) {
   applyGapVariants();
   const pub = S.pub;
   if (params.has('ruleset')) pub.ruleset = params.get('ruleset');
+  // the custom rules' 干员 tab: three operators the ruleset bans one by one (matchInfo 个别禁用 group)
+  if (VARIANTS.has('opban')) {
+    const ops = visibleChess().filter((c) => !pub.bannedChess.includes(c.chessId)).slice(0, 3);
+    pub.ruleset = { preset: 'custom', custom: { ops: { pick: Object.fromEntries(ops.map((c) => [c.charId, 'ban'])) } } };
+    pub.bannedChess = [...pub.bannedChess, ...ops.map((c) => c.chessId)];
+  }
   pub.phase = phase;
   store.set({ match: emptyMatch(), ticker: [], emotes: [] });
   awayStore.set({ away: false });

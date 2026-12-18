@@ -53,7 +53,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
 /**
  * @typedef {{ sets: { drawn: Set<string>, off: Set<string> }, stateOf: (bondId: string) => 'off'|'drawn'|null,
  *   bonds: DataJson[], core: DataJson[], addon: DataJson[], banned: string[], perBond: Map<string, number>,
- *   bannedGroups: Array<{ bond: DataJson, chess: string[] }>,
+ *   bannedGroups: Array<{ bond: DataJson, chess: string[] }>, customBanned: string[],
  *   diyBanned: Array<{ slotId: string, charId: string, name: string }>,
  *   custom: Array<{ key: string, tab: string, text: string }> | null,
  *   groups: { groups: string[][], picked: number } | null, addonIncomplete: boolean, bannedAll: string[] }} MatchInfoModel
@@ -77,7 +77,9 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  *   its banned members by tier, also when it has none; custom: a 自定义 match's differences from the official rules
  *   (ui/customSummary.js), null for the other presets; groups: 规程 solo's two core bond groups (m.public bondGroups,
  *   the bonds the data knows, in the server's order) and the picked one, else null; addonIncomplete: an add-on bond is
- *   in D (the 附加盟约 tip); bannedAll: m.public bannedChess as it is (the bond detail's banned members)
+ *   in D (the 附加盟约 tip); bannedAll: m.public bannedChess as it is (the bond detail's banned members);
+ *   customBanned: the banned chess a 自定义 match's 干员 tab bans (ruleset custom ops.pick 'ban', maintainer request
+ *   2026-12-19 — the official view has no such group: BannedGroups draws it after the bond groups), by tier
  */
 export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = null, priv = null, diyData = null, bans = undefined } = {}) {
   const sets = disabledBondSets(pub, mode?.inactiveBondIds);
@@ -96,7 +98,10 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
     const members = new Set(Array.isArray(bond.visibleMembers) ? bond.visibleMembers : []);
     return { bond, chess: known.filter((id) => members.has(id)) };
   });
-  const listed = new Set(bannedGroups.flatMap((g) => g.chess));
+  const opBan = pub?.ruleset?.preset === 'custom' && pub.ruleset.custom?.ops?.pick && typeof pub.ruleset.custom.ops.pick === 'object'
+    ? new Set(Object.entries(pub.ruleset.custom.ops.pick).filter(([, v]) => v === 'ban').map(([k]) => k)) : null;
+  const customBanned = opBan ? known.filter((id) => opBan.has(chess(id)?.charId)) : [];
+  const listed = new Set([...bannedGroups.flatMap((g) => g.chess), ...customBanned]);
   const bondIds = new Set(list.map((b) => b.bondId));
   const bg = pub?.bondGroups;
   const groups = bg && Array.isArray(bg.groups) && bg.groups.length === 2 && bg.groups.every(Array.isArray) && (bg.picked === 0 || bg.picked === 1)
@@ -105,7 +110,7 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
     groups, addonIncomplete: addon.some((b) => sets.drawn.has(b.bondId)),
     bannedAll: (Array.isArray(pub?.bannedChess) ? pub.bannedChess : []).filter((/** @type {unknown} */ id) => typeof id === 'string'),
     sets, stateOf, bonds: list, core, addon,
-    banned: known.filter((id) => listed.has(id)), perBond: bannedPerBond(list, known), bannedGroups,
+    banned: known.filter((id) => listed.has(id)), perBond: bannedPerBond(list, known), bannedGroups, customBanned,
     diyBanned: priv && diyData ? diyBannedPieces(priv, chess, diyData) : [],
     custom: customLines(pub, list, mode, bans),
   };
@@ -169,16 +174,18 @@ export function InfoTitle({ kind, title, micro, extra = null, bar: barName = nul
 /**
  * One bond as the stage-info view draws it (bond_item, or the bond panel of a banned group): the mint disc with a dark
  * glyph, or — greyed — the grey disc, a grey glyph and the banned mark; the name under it.
- * @param {{ bond: DataJson, off: boolean, small?: boolean }} props
+ * `glyph`: drawn in the disc in place of the bond's icon (the 个别禁用 group: no bond).
+ * @param {{ bond: DataJson, off: boolean, small?: boolean, glyph?: unknown }} props
  */
-export function InfoBond({ bond, off, small = false }) {
+export function InfoBond({ bond, off, small = false, glyph = null }) {
   const bg = outerArt(off ? 'img_bond_banned_bkg' : 'img_bond_bkg');
   const mark = off ? outerArt('img_bond_banned') : null;
-  const glyph = [...(bond?.name || '?')][0];
+  const initial = [...(bond?.name || '?')][0];
   return html`<span class=${cx('ibd', off && 'is-off', small && 'ibd--sm')}>
     <span class=${cx('ibd__disc', !bg && 'no-art')} style=${bg ? `--disc:url("${bg}")` : null}>
-      <${Img} src=${bondIconUrl(data.get('assets'), bond?.bondId)} class="ibd__icon" onLoad=${natSizeVars}
-        fallback=${html`<span class="ibd__glyph">${glyph}</span>`} />
+      ${glyph ? html`<span class="ibd__glyph">${glyph}</span>`
+        : html`<${Img} src=${bondIconUrl(data.get('assets'), bond?.bondId)} class="ibd__icon" onLoad=${natSizeVars}
+          fallback=${html`<span class="ibd__glyph">${initial}</span>`} />`}
       ${off ? (mark ? html`<img class="ibd__mark" src=${mark} alt=${t('禁用')} draggable=${false} />`
         : html`<span class="ibd__x" aria-label=${t('禁用')}><${Icon} name="close" /></span>`) : null}
     </span>
@@ -407,18 +414,27 @@ export function ChessIcon({ id = null, src = null, name = '', tier = null, banne
  */
 export function BannedGroups({ model, onChess = null }) {
   const split = outerArt('img_bond_banned_split');
+  /** @param {string[]} chess */
+  const ops = (chess) => html`<div class="brief-bgroup__chess">
+    ${chess.map((id) => onChess
+      ? html`<button key=${id} type="button" class="brief-bchess ibanned__one" data-chess=${id} onClick=${() => onChess(id)}><${ChessIcon} id=${id} banned=${true} /></button>`
+      : html`<span key=${id} class="brief-bchess" data-chess=${id}><${ChessIcon} id=${id} banned=${true} /></span>`)}
+  </div>`;
+  const splitBar = html`<i class="brief-bgroup__split" aria-hidden="true" style=${split ? `background-image:url("${split}")` : null}></i>`;
+  const custom = model.customBanned || [];
   return html`<div class="brief-bgroups">
     ${(model.bannedGroups || []).map(({ bond, chess }) => html`<div key=${bond.bondId} class="brief-bgroup" data-bond=${bond.bondId}>
       <${Tooltip} text=${briefingBondTip(bond.name, model.stateOf(bond.bondId), model.perBond.get(bond.bondId) || 0)}>
         <div class="brief-bgroup__bond"><${InfoBond} bond=${bond} off=${true} small=${true} /></div>
       <//>
-      <i class="brief-bgroup__split" aria-hidden="true" style=${split ? `background-image:url("${split}")` : null}></i>
-      <div class="brief-bgroup__chess">
-        ${chess.map((id) => onChess
-          ? html`<button key=${id} type="button" class="brief-bchess ibanned__one" data-chess=${id} onClick=${() => onChess(id)}><${ChessIcon} id=${id} banned=${true} /></button>`
-          : html`<span key=${id} class="brief-bchess" data-chess=${id}><${ChessIcon} id=${id} banned=${true} /></span>`)}
-      </div>
+      ${splitBar}${ops(chess)}
     </div>`)}
+    ${custom.length ? html`<div key="custom" class="brief-bgroup brief-bgroup--custom" data-group="custom">
+      <${Tooltip} text=${t('自定义规则中逐个禁用的干员（{n}）', { n: custom.length })}>
+        <div class="brief-bgroup__bond"><${InfoBond} bond=${{ bondId: '', name: t('个别禁用') }} off=${true} small=${true} glyph=${html`<${Icon} name="user" />`} /></div>
+      <//>
+      ${splitBar}${ops(custom)}
+    </div>` : null}
   </div>`;
 }
 

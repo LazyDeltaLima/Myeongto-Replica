@@ -2286,5 +2286,7 @@
   "始终禁用 {b} 名 · 始终允许 {a} 名": "Always banned {b} · always allowed {a}",
   "始终禁用干员：{names}": "Always banned operators: {names}",
   "始终允许干员：{names}": "Always allowed operators: {names}",
-  "{names} 等 {n} 名": "{names} and others ({n})"
+  "{names} 等 {n} 名": "{names} and others ({n})",
+  "个别禁用": "Banned one by one",
+  "自定义规则中逐个禁用的干员（{n}）": "Operators the custom rules ban one by one ({n})"
 }

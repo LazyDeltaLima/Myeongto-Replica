@@ -188,6 +188,7 @@
 .ibd.is-off .ibd__icon { filter: brightness(0) invert(.79); opacity: 1; }
 .ibd__glyph { font-size: calc(var(--ou) * 40); font-weight: 700; color: #031712; }
 .ibd.is-off .ibd__glyph { color: #c9c9c9; }
+.ibd__glyph .icon { width: 1em; height: 1em; fill: currentColor; } /* 个别禁用 group: an icon in place of the bond's */
 /* img_bond_banned 38 × 38 at (29, 32) from the disc's middle */
 .ibd__mark, .ibd__x { position: absolute; left: calc(50% + var(--ou) * 10); top: calc(50% - var(--ou) * 51); width: calc(var(--ou) * 38); height: calc(var(--ou) * 38); }
 .ibd__x { display: grid; place-items: center; border-radius: 50%; background: var(--red); color: #fff; }

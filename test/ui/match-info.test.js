@@ -452,3 +452,18 @@ test('the title icons as the official screens: 核心盟约 the starburst, 附�
     await data.invalidate('local');
   }
 });
+
+test('个别禁用 (custom rules 干员 tab, ops.pick ban): its own group after the bond groups, counted; none without the ruleset', () => {
+  const shop = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && !c.isDiy && !c.isHidden && Number.isInteger(c.tier));
+  const [a, b] = shop;
+  const pub = { bannedChess: [a.chessId, b.chessId], ruleset: { preset: 'custom', custom: { ops: { pick: { [a.charId]: 'ban', [b.charId]: 'allow' } } } } };
+  const m = matchInfoModel(pub, SRC('mode_multi_hard'));
+  assert.deepEqual(m.customBanned, [a.chessId]);
+  assert.ok(m.banned.includes(a.chessId), 'counted in 本局禁用干员');
+  const groups = [...walk(BannedGroups({ model: m }))].filter((v) => hasClass(v, 'brief-bgroup'));
+  const last = groups[groups.length - 1];
+  assert.equal(last.props['data-group'], 'custom');
+  assert.deepEqual([...walk(last)].filter((v) => v.type === ChessIcon).map((v) => v.props.id), [a.chessId]);
+  assert.ok([...walk(last)].find((v) => v.type === InfoBond).props.glyph, 'an icon in place of a bond');
+  assert.deepEqual(matchInfoModel({ bannedChess: [a.chessId] }, SRC('mode_multi_hard')).customBanned, []);
+});
