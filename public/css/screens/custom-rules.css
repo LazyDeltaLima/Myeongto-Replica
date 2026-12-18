@@ -37,7 +37,8 @@
 .crx-presets__k { color: var(--text-lo); letter-spacing: .08em; }
 .crx-select, .crx-name { min-width: 2.6rem; height: .38rem; padding: 0 .1rem; border: 1px solid var(--line-3); background: rgba(0, 0, 0, .35);
   color: var(--text-hi); font: inherit; font-weight: 700; }
-.crx-select option { background: #151a18; }
+.crx .dd { --dd-on: var(--custom); }
+.crx-presetsel .dd__btn { min-width: 2.6rem; height: .38rem; border-color: var(--line-3); font-weight: 700; }
 .crx-presets .btn { white-space: nowrap; }
 .crx-hi { border-color: var(--custom) !important; color: var(--custom-hi) !important; }
 .crx-danger:not(:disabled) { color: #ff8c7a !important; border-color: rgba(231, 49, 24, .45) !important; }
@@ -238,6 +239,8 @@
   .crx-presets .btn { height: 28px; padding: 0 8px; }
   .crx-presets .btn:not(.crx-hi) .btn__label { display: none; }
   .crx-select { min-width: 0; flex: 1 1 auto; height: 28px; }
+  .crx-presetsel { flex: 1 1 auto; }
+  .crx-presetsel .dd__btn { width: 100%; min-width: 0; height: 28px; }
   .crx-row { min-height: 30px; padding: 3px 8px; }
   .crx-bonds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .crx-step button { width: max(.34rem, 26px); height: max(.34rem, 26px); }

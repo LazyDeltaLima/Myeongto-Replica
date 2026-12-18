@@ -15,7 +15,7 @@
 //   openCustomRules({ rules, readonly, roomMode, difficulty, grade, size, players, onApply })   CustomRulesDialog (mounted by the lobby and the room)
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Icon, Button, Modal, confirmDialog, Roman, roman } from './components.js';
+import { html, Icon, Button, Modal, confirmDialog, Roman, roman, Dropdown } from './components.js';
 import { Img } from './gameComponents.js';
 import { bondIconUrl, enemyIconUrl, factionIconUrl, lentTypeIconUrl } from './assetUrls.js';
 import { createStore, useStore, loadPref, savePref } from '../store.js';
@@ -285,10 +285,9 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
               onInput=${(/** @type {InputEv} */ e) => setRenaming(e.target.value)}
               onKeyDown=${(/** @type {KeyboardEvent & InputEv} */ e) => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }}
               onBlur=${() => { if (active && renaming != null) renamePreset(active.id, renaming); setRenaming(null); }} />`
-          : html`<select class="crx-select" value=${active ? active.id : ''} onChange=${(/** @type {Event & { target: HTMLSelectElement }} */ e) => pick(e.target.value)} data-testid="custom-preset-select">
-              <option value="">${t('（未选择预设）')}</option>
-              ${store.presets.map((p) => html`<option key=${p.id} value=${p.id}>${p.name}</option>`)}
-            </select>`}
+          : html`<${Dropdown} class="crx-presetsel" ariaLabel=${t('预设')} value=${active ? active.id : ''} set=${false} data-testid="custom-preset-select"
+              onChange=${(/** @type {string} */ v) => pick(v)}
+              items=${[{ value: '', label: t('（未选择预设）') }, ...store.presets.map((p) => ({ value: p.id, label: p.name }))]} />`}
         <${Button} variant="secondary" size="sm" icon="check" class="crx-hi" onClick=${save}>${t('保存')}<//>
         <${Button} variant="secondary" size="sm" icon="plus" class="crx-wide" onClick=${() => newPreset()}>${t('新建预设')}<//>
         <${Button} variant="secondary" size="sm" icon="edit" class="crx-wide" disabled=${!active} onClick=${() => setRenaming(active?.name ?? '')}>${t('改名')}<//>

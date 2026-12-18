@@ -22,6 +22,7 @@ const { CultivationSelects, CultivationSection, cultivateName } = await import('
 const { DiyPickerView } = await import('../../public/js/screens/diy.js');
 const { KITTED_CHARS } = await import('../../server/sim/content/kits/index.js');
 const { data } = await import('../../public/js/data.js');
+const { Dropdown } = await import('../../public/js/ui/components.js');
 await data.loadAll('chess', 'garrisons', 'assets', 'bonds', 'effects', 'backups');
 
 const get = (id) => data.lookup('chess', id);
@@ -68,23 +69,22 @@ test('a row: portrait / name pick, three skill slots (an empty one for a two-ski
   assert.equal(row({ level: 'elite' }).props['data-variant'], 'elite');
 });
 
-test('a row\'s 潜能 / 练度 selects: the defaults quiet, a changed one marked; a change sets the operator\'s settings', () => {
+test('a row\'s 潜能 / 练度 dropdowns: the defaults quiet, a changed one marked; a change sets the operator\'s settings', () => {
   const sets = [];
   const r = row({ onOps: (id, p) => sets.push([id, p]) });
-  const sel = find(r, (v) => v.type === 'select');
-  assert.deepEqual(sel.map((s) => [s.props['data-cult'], s.props.value]), [['potential', '6'], ['cultivate', '3']]);
-  assert.equal(find(r, (v) => hasClass(v, 'is-off')).length, 0, 'the defaults are not marked');
-  sel[0].props.onChange({ currentTarget: { value: '2' } });
-  sel[1].props.onChange({ currentTarget: { value: '0' } });
+  const sel = find(r, (v) => v.type === Dropdown);
+  assert.deepEqual(sel.map((s) => [s.props['data-cult'], s.props.value, s.props.size]), [['potential', '6', 'sm'], ['cultivate', '3', 'sm']]);
+  assert.deepEqual(sel.map((s) => s.props.off), [false, false], 'the defaults are not marked');
+  sel[0].props.onChange('2');
+  sel[1].props.onChange('0');
   assert.deepEqual(sets, [[CHAR(INSIDE), { potential: 2 }], [CHAR(INSIDE), { cultivate: 0 }]]);
-  const options = find(sel[0], (v) => v.type === 'option').map((o) => textOf(o));
-  assert.deepEqual(options, ['潜能 1', '潜能 2', '潜能 3', '潜能 4', '潜能 5', '潜能 6']);
-  assert.deepEqual(find(sel[1], (v) => v.type === 'option').map((o) => textOf(o)), ['未精英化', '精英1', '精英2', '精英2 Lv.60']);
-  // changed: the select is marked, the row flagged and counted as changed
+  assert.deepEqual(sel[0].props.items.map((o) => o.label), ['潜能 1', '潜能 2', '潜能 3', '潜能 4', '潜能 5', '潜能 6']);
+  assert.deepEqual(sel[1].props.items.map((o) => o.label), ['未精英化', '精英1', '精英2', '精英2 Lv.60']);
+  // changed: the dropdown is marked, the row flagged and counted as changed
   const c = row({ ops: { [CHAR(INSIDE)]: { potential: 2 } } });
   assert.ok(hasClass(c, 'is-changed'));
   assert.equal(find(c, (v) => hasClass(v, 'lo-card__flag')).length, 1);
-  assert.deepEqual(find(c, (v) => hasClass(v, 'is-off')).map((v) => v.props.class.includes('lo-cult__pot')), [true]);
+  assert.deepEqual(find(c, (v) => v.type === Dropdown && v.props.off).map((v) => v.props.class.includes('lo-cult__pot')), [true]);
   // a chess marked not owned: the 替补 tag, the settings say they do not apply now
   const s = row({ notOwned: true });
   assert.ok(hasClass(s, 'is-standin'));
@@ -132,9 +132,9 @@ test('自选编队: an owned pick\'s picker row carries its operator\'s selects'
     const tree = DiyPickerView({ m: null, tier, picks, kitted: [...KITTED_CHARS], onDone() {}, onClose() {}, order: [], edits: {}, ops, onOps: (c, p) => sets.push([c, p]) });
     return find(tree, (v) => hasClass(v, 'diy-opt') && v.props['data-char'] === charId)[0];
   };
-  const sel = [...find(rowOf(5, 'char_1050_chen3'), (v) => v.type === 'select'), ...find(rowOf(6, 'char_1035_wisdel'), (v) => v.type === 'select')];
+  const sel = [...find(rowOf(5, 'char_1050_chen3'), (v) => v.type === Dropdown), ...find(rowOf(6, 'char_1035_wisdel'), (v) => v.type === Dropdown)];
   assert.deepEqual(sel.map((s) => s.props.value), ['6', '3', '6', '1'], '赤刃明霄陈 (tier V): the defaults; 维什戴尔 (tier VI): 潜能 6, 精英1');
-  sel[2].props.onChange({ currentTarget: { value: '4' } });
+  sel[2].props.onChange('4');
   assert.deepEqual(sets, [['char_1035_wisdel', { potential: 4 }]]);
   assert.ok(!find(rowOf(6, 'char_1035_wisdel'), (v) => textOf(v) === '原型干员没有潜能与练度').length);
 });

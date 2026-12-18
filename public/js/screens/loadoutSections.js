@@ -14,31 +14,38 @@ import { moduleTypeIconUrl, profGlyphUrl } from '../ui/assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { MODULE_NONE, PROF_ORDER, PROF_NAME, skillLabel, moduleBadge, attrRows, skillTags, traitLines, moduleRecord } from '../ui/loadoutModel.js';
+/** @import { DataJson } from '../data.js' */
+/** @import { SkillRecord, ModuleRecord, ChessRecord, TalentRecord } from '../../../shared/loadoutRecord.js' */
+/**
+ * @typedef {ReturnType<typeof import('../ui/loadoutModel.js').chessOptions>['skillOptions'][number]} SkillOpt
+ * @typedef {{ id: string, rec: ModuleRecord | null, isDefault?: boolean }} ModuleOpt
+ */
 import { atPotential } from '../../../shared/potential.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
- * The controls a roster row holds: a 技能 / 模组 quick choice (a button) and a 潜能 / 练度 select (inside a `.lo-select`
- * wrapper). A click that lands inside one of them keeps that control's own action — the row's skill / module button
- * selects the row through its own handler and a phone stays on the list (PR #301), a select opens its own list
+ * The controls a roster row holds: a 技能 / 模组 quick choice (a button) and a 潜能 / 练度 dropdown (a `.dd`, its button
+ * — ui/components.js Dropdown). A click that lands inside one of them keeps that control's own action — the row's skill /
+ * module button selects the row through its own handler and a phone stays on the list (PR #301), a dropdown opens its list
  * (`screens/loadout.js RosterRow` and `screens/diy.js DiyRow`, which share `rowControlHit`).
  */
-export const ROW_CONTROL_SELECTOR = 'button, select, .lo-select, input, textarea, a';
+export const ROW_CONTROL_SELECTOR = 'button, select, .dd, input, textarea, a';
 
 /**
  * Whether a click on a row hit one of the row's own controls rather than the row itself. Anchored to the row: the match
  * must be inside the click's own `.lo-card`, so an ancestor that merely matches the selector (the list wrapped in a
  * button or a link) does not swallow the row's clicks. No usable target (a synthetic call) counts as a row click.
- * @param {any} e the click event
+ * @param {{ target?: unknown } | null | undefined} e the click event (its target: an element, or the tests' stand-in with `closest`)
  * @returns {boolean}
  */
 export function rowControlHit(e) {
-  const target = e?.target;
-  const hit = target?.closest?.(ROW_CONTROL_SELECTOR) ?? null;
+  const target = /** @type {{ closest?: (sel: string) => { contains: (n: unknown) => boolean } | null } | null | undefined} */ (e?.target);
+  if (typeof target?.closest !== 'function') return false;
+  const hit = target.closest(ROW_CONTROL_SELECTOR);
   if (!hit) return false;
-  const row = target.closest('.lo-card') ?? null;
+  const row = target.closest('.lo-card');
   return !!row && row.contains(hit);
 }
 
@@ -46,7 +53,7 @@ export function rowControlHit(e) {
  * The 职业 filter chips of the 干员调配 roster (screens/loadout.js `Filters`), drawn from here because the 自选编队 picker
  * filters its list by profession too: one markup, so the two rows cannot drift apart. Hook-free — the caller passes the
  * current profession and its setter. A chip toggles: the active one clears the filter.
- * @param {{ m: any, prof: string|null, onProf: (prof: string|null) => void }} props
+ * @param {{ m: DataJson, prof: string|null, onProf: (prof: string|null) => void }} props
  */
 export function ProfFilter({ m, prof, onProf }) {
   return html`<div class="lo-chips lo-chips--prof" role="group" aria-label=${t('职业')}>
@@ -56,7 +63,7 @@ export function ProfFilter({ m, prof, onProf }) {
   </div>`;
 }
 
-/** Skill icon URL for a SkillRecord (assets manifest `skills[iconId]` / `skillsById`), null when absent. @param {any} m @param {any} rec */
+/** Skill icon URL for a SkillRecord (assets manifest `skills[iconId]` / `skillsById`), null when absent. @param {DataJson} m @param {SkillRecord | null | undefined} rec */
 function skillIconOf(m, rec) {
   const skills = m && typeof m === 'object' ? m.skills : null;
   if (!skills || !rec) return null;
@@ -68,7 +75,7 @@ function skillIconOf(m, rec) {
 
 /**
  * Skill icon with the official selection outline; falls back to a lettered tile.
- * @param {{ m: any, rec: any, index: number, on?: boolean, size?: string }} props
+ * @param {{ m: DataJson, rec: SkillRecord | null | undefined, index: number, on?: boolean, size?: string }} props
  */
 export function SkillIcon({ m, rec, index, on = false, size = 'md' }) {
   const src = skillIconOf(m, rec);
@@ -81,7 +88,7 @@ export function SkillIcon({ m, rec, index, on = false, size = 'md' }) {
 /**
  * Module icon URL: the official type icon from the local-client art (`local-assets.json` groups.module, matched
  * case-insensitively by typeName), else manifest `modules[icon]` / `uniequip[icon]` when the asset pipeline provides one.
- * @param {any} m @param {any} rec
+ * @param {DataJson} m @param {ModuleRecord | null | undefined} rec
  */
 function moduleIconOf(m, rec) {
   if (!rec) return null;
@@ -100,7 +107,7 @@ function moduleIconOf(m, rec) {
 
 /**
  * Module badge tile: the official type icon when the local-client art has it, else the type letter; ⊘ for 不装备.
- * @param {{ m: any, rec: any, id: string, size?: string }} props
+ * @param {{ m: DataJson, rec: ModuleRecord | null | undefined, id: string, size?: string }} props
  */
 export function ModuleGlyph({ m, rec, id, size = 'md' }) {
   const src = rec ? moduleIconOf(m, rec) : null;
@@ -116,7 +123,7 @@ export function ModuleGlyph({ m, rec, id, size = 'md' }) {
 
 /**
  * One skill of the 技能 section: icon, slot, name, the 默认 / 已装备 badges, the SP tags and the description.
- * @param {{ m: any, opt: any, on: boolean, level: 'normal'|'elite', onPick: (index: number) => void, locked?: boolean }} props
+ * @param {{ m: DataJson, opt: SkillOpt, on: boolean, level: 'normal'|'elite', onPick: (index: number) => void, locked?: boolean }} props
  */
 export function SkillOption({ m, opt, on, level, onPick, locked = false }) {
   const rec = level === 'elite' ? opt.elite || opt.normal : opt.normal || opt.elite;
@@ -148,7 +155,7 @@ export function SkillOption({ m, opt, on, level, onPick, locked = false }) {
  * The chosen module's card: its stat bonus, the 特性 it fights with, its talent changes — read at the operator's 潜能
  * (`potential`, 0.2.2: the elite composed at it first, shared/potential.js atPotential, as 局内数值 and the battle do; the
  * data record is the full-potential one — 余's 闲云隐市 「生命上限2%（+0.5%）」 is 「1.5%」 at 潜能1). null = full potential.
- * @param {{ m: any, golden: any, opt: { id: string, rec: any, isDefault?: boolean }, potential?: number|null }} props
+ * @param {{ m: DataJson, golden: ChessRecord | null | undefined, opt: ModuleOpt, potential?: number|null }} props
  */
 export function ModuleInfo({ m, golden, opt, potential = null }) {
   if (!golden) return null;
@@ -165,7 +172,7 @@ export function ModuleInfo({ m, golden, opt, potential = null }) {
   // 特性: the trait the elite fights with under this module (the class trait, or the module's rewrite of it), then the
   // module's extra line under PRTS's own label 特性追加 — the line adds to the class trait (item 16.2)
   const lines = traitLines(rec.traitOverride);
-  const talents = (Array.isArray(rec.talentChanges) ? rec.talentChanges : []).filter((/** @type {any} */ t) => t && (t.name || t.desc) && !t.hidden);
+  const talents = (Array.isArray(rec.talentChanges) ? rec.talentChanges : []).filter((/** @type {TalentRecord | null} */ t) => t && (t.name || t.desc) && !t.hidden);
   return html`<div class="lo-minfo">
     <div class="lo-minfo__title"><${Img} src=${moduleIconOf(m, rec)} class="lo-minfo__icon" /><span class="lo-minfo__type num">${rec.typeName || ''}</span><b>${rec.name || rec.uniEquipId}</b>
       ${opt.isDefault ? html`<span class="lo-badge lo-badge--def">${t('默认')}</span>` : null}</div>
@@ -175,7 +182,7 @@ export function ModuleInfo({ m, golden, opt, potential = null }) {
     </div>
     ${lines.base ? html`<div class="lo-minfo__row" data-trait="base"><span class="lo-minfo__k">${t('特性')}</span><${RichText} class="lo-minfo__v" text=${lines.base} /></div>` : null}
     ${lines.added ? html`<div class="lo-minfo__row" data-trait="added"><span class="lo-minfo__k">${t('特性追加')}</span><${RichText} class="lo-minfo__v" text=${lines.added} /></div>` : null}
-    ${talents.map((/** @type {any} */ tal, /** @type {number} */ i) => html`<div key=${i} class="lo-minfo__row"><span class="lo-minfo__k">${t('天赋')}</span>
+    ${talents.map((/** @type {TalentRecord} */ tal, /** @type {number} */ i) => html`<div key=${i} class="lo-minfo__row"><span class="lo-minfo__k">${t('天赋')}</span>
       <span class="lo-minfo__v">${tal.name ? html`<b class="lo-minfo__tname">${tal.name}</b>` : null}<${RichText} text=${tal.descRaw || tal.desc || ''} /></span></div>`)}
   </div>`;
 }
@@ -184,11 +191,11 @@ export function ModuleInfo({ m, golden, opt, potential = null }) {
  * 技能 section: the 普通 / 精锐 preview toggle (the elite's records at Lv.7) and one `SkillOption` card per selectable
  * slot. `onLevel` switches the preview, `onPick(index)` the choice. `locked` (a 自选 prototype's fixed skill) draws the
  * cards read-only — the toggle stays live, it only changes the preview.
- * @param {{ m: any, chess: any, golden: any, skillOptions: any[], skill: number|null, level: 'normal'|'elite',
+ * @param {{ m: DataJson, chess: ChessRecord | null | undefined, golden: ChessRecord | null | undefined, skillOptions: SkillOpt[], skill: number|null, level: 'normal'|'elite',
  *   onLevel: (level: 'normal'|'elite') => void, onPick: (index: number) => void, locked?: boolean }} props
  */
 export function SkillSection({ m, chess, golden, skillOptions, skill, level, onLevel, onPick, locked = false }) {
-  /** @param {any} c */
+  /** @param {ChessRecord | null | undefined} c */
   const lv = (c) => c?.status?.skillLevel ?? '—';
   return html`<section class="lo-sec">
     <header class="lo-sec__head">
@@ -208,7 +215,7 @@ export function SkillSection({ m, chess, golden, skillOptions, skill, level, onL
  * 模组 section: the module cards the caller offers (the roster: 不装备 + every module of the elite; the picker: its own
  * filtered list, 不装备 first) and the chosen one's `ModuleInfo`. Null without an elite form. `locked` (a 自选 prototype's
  * fixed module) draws the cards read-only.
- * @param {{ m: any, golden: any, moduleOptions: Array<{ id: string, rec: any, isDefault?: boolean }>,
+ * @param {{ m: DataJson, golden: ChessRecord | null | undefined, moduleOptions: ModuleOpt[],
  *   module: string|null, onPick: (id: string) => void, potential?: number|null, locked?: boolean }} props
  */
 export function ModuleSection({ m, golden, moduleOptions, module, onPick, potential = null, locked = false }) {

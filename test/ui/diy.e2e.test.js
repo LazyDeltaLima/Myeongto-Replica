@@ -42,7 +42,7 @@ const rowPoint = (page, sel) => page.evaluate((selector) => {
   for (let y = Math.round(r.top) + 1; y < r.bottom - 1; y += 2) {
     for (let x = Math.round(r.left) + 1; x < r.right - 1; x += 2) {
       const el = document.elementFromPoint(x, y);
-      if (el && row.contains(el) && !el.closest('button, select, .lo-quick, .lo-select')) return { x, y };
+      if (el && row.contains(el) && !el.closest('button, select, .lo-quick, .dd')) return { x, y };
     }
   }
   return null;
@@ -206,7 +206,7 @@ describe('自选编队 picker on a phone: the detail\'s own 取消 / 确认 (rea
       const row = el?.querySelector('.diy-opt[data-char="char_4132_ascln"]');
       return { skill: on('[data-skill]')?.dataset.skill, module: on('[data-module]')?.dataset.module,
         potential: on('[data-potential]')?.dataset.potential, cultivate: on('[data-cultivate]')?.dataset.cultivate,
-        rowPotential: row?.querySelector('select[data-cult="potential"]')?.value };
+        rowPotential: row?.querySelector('[data-cult="potential"]')?.dataset.value };
     }, picker);
     const openDetail = async () => {
       await c.page.$eval(`${picker} .diy-opt[data-char="${ASCLN}"]`, (e) => e.scrollIntoView({ block: 'nearest' }));

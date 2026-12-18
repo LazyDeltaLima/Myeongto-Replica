@@ -516,6 +516,59 @@
 @keyframes tip-up { from { transform: translateY(4px); } }
 @keyframes tip-down { from { transform: translateY(-4px); } }
 
+/* ---- dropdown (components.js Dropdown) --------------------------------------------------------------- */
+/* The button: the 干员调配 filter's former .lo-select (height, line, dark fill, mint caret); `.dd__stack` stacks the
+   chosen item with an invisible copy of every item (`.dd__g`, with room for the list's count and ✓), so the button is
+   as wide as the widest item, and the list (its width) never cuts one. */
+.dd { position: relative; display: inline-flex; min-width: 0; }
+.dd__btn { position: relative; display: inline-flex; align-items: center; gap: .06rem; min-width: 1.6rem; max-width: 100%; height: max(.4rem, 24px);
+  padding: 0 .3rem 0 .1rem; border: 1px solid var(--line); color: var(--text-hi); font: inherit; font-size: max(.15rem, 11px);
+  white-space: nowrap; cursor: pointer; text-align: left;
+  background: rgba(0, 0, 0, .35) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='%234ed8af' d='M7 9l5 6 5-6z'/></svg>") no-repeat right .05rem center / .2rem .2rem; }
+.dd__btn:hover { border-color: var(--line-3); }
+.dd__btn:focus-visible, .dd.is-open .dd__btn { outline: none; border-color: var(--mint-700); }
+.dd.is-set .dd__btn { border-color: var(--dd-on, var(--mint-700)); }
+.dd__btn:disabled { opacity: .45; cursor: default; }
+.dd__k { flex: none; font-size: max(.13rem, 10px); color: var(--text-dim); letter-spacing: .06em; }
+.dd__stack { display: inline-grid; grid-template-columns: minmax(0, max-content); min-width: 0; overflow: hidden; }
+.dd__stack > * { grid-area: 1 / 1; }
+.dd__v, .dd__g { display: inline-flex; align-items: center; gap: .08rem; min-width: 0; }
+.dd__g { visibility: hidden; font-weight: 700; } /* bold: the chosen item is bold in the list */
+.dd__l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dd__i { flex: none; display: inline-grid; place-items: center; width: max(.24rem, 16px); height: max(.24rem, 16px); object-fit: contain; }
+img.dd__i { opacity: .85; }
+.dd__i.tier { --tier-h: max(.24rem, 16px); }
+/* the open list: on <body>, the tooltip's plate (fill, line, shadow) */
+.dd-list { position: fixed; z-index: var(--z-tooltip); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: .04rem 0;
+  background: rgba(10, 13, 12, .97); border: 1px solid var(--line-2); box-shadow: 0 .06rem .2rem rgba(0, 0, 0, .55);
+  font-size: max(.15rem, 11px); scrollbar-width: thin; }
+.dd-list__grp { padding: .1rem .14rem .03rem; font-size: max(.12rem, 10px); color: var(--text-dim); letter-spacing: .08em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-list__grp:not(:first-child) { margin-top: .04rem; border-top: 1px solid var(--line); }
+.dd-opt { display: flex; align-items: center; gap: .08rem; min-height: max(.36rem, 24px); padding: 0 .12rem 0 .14rem; color: var(--text-md);
+  white-space: nowrap; cursor: pointer; }
+.dd-opt:hover, .dd-opt.is-active { background: rgba(255, 255, 255, .06); color: var(--text-hi); }
+.dd-opt.is-active { box-shadow: inset 2px 0 0 var(--mint-500); }
+.dd-opt.is-sel { color: var(--mint-400); font-weight: 700; }
+.dd-opt.is-off { opacity: .45; cursor: default; }
+.dd-opt__l { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dd-opt__n { flex: none; font-size: max(.13rem, 10px); color: var(--text-lo); font-weight: 400; }
+.dd-opt__ck { flex: none; width: max(.18rem, 13px); height: max(.18rem, 13px); fill: currentColor; visibility: hidden; }
+.dd-opt.is-sel .dd-opt__ck { visibility: visible; }
+.sp-coarse .dd-opt { min-height: var(--tap-min); }
+/* the compact cell of a list row (干员调配 潜能 / 练度): no line, quiet; a value off the default in mint */
+.dd--sm .dd__btn { width: 100%; min-width: 0; height: max(.32rem, 22px); padding: 0 max(.26rem, 18px) 0 max(.06rem, 4px); border-color: transparent;
+  background-color: rgba(255, 255, 255, .03); font-size: max(.14rem, 10px); color: var(--text-lo); }
+.dd--sm .dd__btn:hover, .dd--sm.is-open .dd__btn, .dd--sm .dd__btn:focus-visible { border-color: var(--line-3); }
+.dd--sm.is-off .dd__btn { border-color: var(--mint-700); background-color: rgba(78, 216, 175, .08); color: var(--mint-400); font-weight: 700; }
+.sp-coarse .dd--sm .dd__btn { height: max(.32rem, 28px); }
+.dd-list--sm { font-size: max(.14rem, 10px); }
+/* the compact list fits the cell's width like a native select: the button is sized by the labels alone (no ✓ room, as
+   the row's column is fixed) and the list's own padding, gap and ✓ add up to the button's (its left pad + caret pad) */
+.dd--sm .dd__g .dd-opt__ck { display: none; }
+.dd-list--sm .dd-opt { gap: max(.04rem, 3px); padding: 0 max(.08rem, 6px) 0 max(.06rem, 4px); }
+.dd-list--sm .dd-opt__ck { width: max(.14rem, 9px); height: max(.14rem, 9px); }
+
 /* ---- progress bar ----------------------------------------------------------------------------------- */
 .pbar { --pc: var(--mint-500); --ph: .1rem; display: flex; flex-direction: column; gap: .05rem; min-width: .8rem; }
 .pbar__meta { display: flex; justify-content: space-between; align-items: baseline; gap: .1rem; font-size: .14rem; color: var(--text-lo); }

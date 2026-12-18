@@ -2,7 +2,7 @@
 //
 // Exports: html (bound htm), Icon, Button, Panel, MicroLabel, Chevrons, HexBadge, TierChip,
 // BondDisc, SevenSeg, Countdown, Modal, confirmDialog/alertDialog + DialogHost, Tooltip +
-// TooltipLayer, ProgressBar, Tabs, Spinner, AvatarFrame, PhaseBanner, ResultDialog, PingPill, OnlinePill, DifficultyTag,
+// TooltipLayer, Dropdown, ProgressBar, Tabs, Spinner, AvatarFrame, PhaseBanner, ResultDialog, PingPill, OnlinePill, DifficultyTag,
 // DifficultyIcon, TextField, UiHosts (mount once: dialogs + tooltips), useTicker, secondsLeft/hasDeadline,
 // roman(), doctorNo().
 //
@@ -11,7 +11,7 @@
 // (orange ≤10 s), chevron phase banners. Motion 150–250 ms. All sizes are rem (1rem = 100 design
 // px at 1920×1080, see css/theme.css).
 
-import { h, Fragment } from '../../vendor/preact.module.js';
+import { h, Fragment, createPortal } from '../../vendor/preact.module.js';
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from '../../vendor/hooks.module.js';
 import htm from '../../vendor/htm.module.js';
 import { DIFFICULTY_NAMES, DIFFICULTY_COLORS, FAST_GRADE, gradeDifficulty } from '../../../shared/constants.js';
@@ -751,6 +751,154 @@ export function TooltipLayer() {
   const ready = pos && pos.id === tipState.id;
   return html`<div ref=${boxRef} class=${cx('tooltip', ready && 'is-shown', ready && `tooltip--${pos.place}`)} role="tooltip"
     style=${ready ? `top:${pos.top}px;left:${pos.left}px` : 'top:-9999px;left:-9999px'}>${tipState.content}</div>`;
+}
+
+// ---- Dropdown ----------------------------------------------------------------------------------
+
+/**
+ * One choice of a Dropdown: `icon` draws the picture before the label (a function: each place that shows it gets its own
+ * vnode), `n` a count after it, `off` an item that cannot be chosen.
+ * @typedef {{ value: string, label: string, icon?: () => unknown, n?: number | null, off?: boolean }} DropdownItem
+ * A Dropdown entry: an item or a group heading (`{ group }`).
+ * @typedef {DropdownItem | { group: string }} DropdownEntry
+ */
+
+/** @param {DropdownEntry} x @returns {x is DropdownItem} */
+const isDropdownItem = (x) => !('group' in x);
+let dropdownSeq = 0;
+
+/**
+ * The shared select (maintainer decision 2026-12-18): a native <option> cannot hold a picture, so the list is drawn here.
+ * The button shows the chosen item (its picture and label, after the optional key `label`); it is at least as wide as the
+ * widest item (an invisible copy of every item sizes it, as a native select sizes itself), and the open list is exactly
+ * the button's width — where the button is squeezed narrower, the list's labels end in an ellipsis instead. The list
+ * opens on <body> (a dialog's overflow does not clip it, its transform does not move it), below the button or, when
+ * that does not fit and above has more room, above it; at most 6.4rem tall, scrolled so the chosen item is centred.
+ * Keys: ↑ / ↓ / Home / End move, Enter / Space choose, Esc closes (before the dialog's Esc), Tab closes; a press
+ * outside, a scroll outside the list and a resize close it. Touch screens: items --tap-min tall, the button keeps its
+ * size with an invisible --tap-min hit area (css/devices.css). `size` 'sm' = the compact cell of a list row (no
+ * border; `off` marks a value that is not the default). `set` (default: a non-empty value) draws the chosen-filter
+ * border. Other `data-*` props go on the button, with `data-value`.
+ * @param {{ items: DropdownEntry[], value: string, onChange?: (value: string) => void, label?: unknown, ariaLabel?: string,
+ *   size?: 'md'|'sm', set?: boolean, off?: boolean, disabled?: boolean, title?: string, class?: string,
+ *   [data: `data-${string}`]: unknown }} props
+ */
+export function Dropdown({ items, value, onChange, label, ariaLabel, size = 'md', set, off = false, disabled = false, title, class: cls, ...rest }) {
+  const btnRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
+  const listRef = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const idRef = useRef('');
+  if (!idRef.current) idRef.current = `dd${++dropdownSeq}`;
+  const id = idRef.current;
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [pos, setPos] = useState(/** @type {{ left: number, top: number, width: number, maxHeight: number, up: boolean } | null} */ (null));
+  const opts = items.filter(isDropdownItem);
+  const hasIcons = opts.some((o) => o.icon);
+  const cur = opts.find((o) => o.value === value) || opts[0];
+  const curIdx = cur ? opts.indexOf(cur) : -1;
+  const isSet = set ?? !!value;
+  const close = () => { setOpen(false); setPos(null); };
+  const show = () => { if (disabled || !opts.length) return; setActive(curIdx); setOpen(true); };
+  /** @param {DropdownItem | undefined} o */
+  const choose = (o) => {
+    if (!o || o.off) return;
+    close();
+    if (o.value !== value) onChange?.(o.value);
+  };
+  /** @param {number} from @param {number} step @returns {number} the next item that can be chosen, or `from` */
+  const step = (from, step) => {
+    for (let i = from + step; i >= 0 && i < opts.length; i += step) if (!opts[i].off) return i;
+    return from;
+  };
+  const onKey = (/** @type {KeyboardEvent} */ e) => {
+    const k = e.key;
+    if (!open) {
+      if (k === 'ArrowDown' || k === 'ArrowUp' || k === 'Enter' || k === ' ') { e.preventDefault(); show(); }
+      return;
+    }
+    if (k === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    else if (k === 'Tab') close();
+    else if (k === 'ArrowDown' || k === 'ArrowUp') { e.preventDefault(); setActive((a) => step(a, k === 'ArrowDown' ? 1 : -1)); }
+    else if (k === 'Home' || k === 'End') { e.preventDefault(); setActive(k === 'Home' ? step(-1, 1) : step(opts.length, -1)); }
+    else if (k === 'Enter' || k === ' ') { e.preventDefault(); choose(opts[active]); }
+  };
+  useEffect(() => { if (disabled && open) close(); }, [disabled, open]);
+  // place the list once it is drawn (off screen first): below or above the button, its width
+  useLayoutEffect(() => {
+    if (!open || pos) return;
+    const btn = btnRef.current, list = listRef.current;
+    if (!btn || !list) return;
+    const r = btn.getBoundingClientRect(), gap = 4, edge = 8;
+    const cap = (parseFloat(getComputedStyle(document.documentElement).fontSize) || 100) * 6.4;
+    const below = Math.min(cap, window.innerHeight - r.bottom - gap - edge), above = Math.min(cap, r.top - gap - edge);
+    const want = list.scrollHeight;
+    const up = !(want <= below || below >= above);
+    const maxHeight = Math.max(0, up ? above : below);
+    const width = Math.round(r.width);
+    const left = Math.max(edge, Math.min(r.left, window.innerWidth - edge - width));
+    const top = up ? r.top - gap - Math.min(want, maxHeight) : r.bottom + gap;
+    setPos({ left: Math.round(left), top: Math.round(top), width, maxHeight: Math.floor(maxHeight), up });
+  });
+  // centre the chosen item once placed; keep the keyboard's item in view
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!open || !pos || !list) return;
+    const sel = /** @type {HTMLElement | null} */ (list.querySelector('.dd-opt.is-sel'));
+    if (sel) list.scrollTop = sel.offsetTop - (list.clientHeight - sel.offsetHeight) / 2;
+  }, [open, !!pos]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!open || !pos || !list || active < 0) return;
+    const el = /** @type {HTMLElement | null} */ (list.querySelector(`#${id}-${active}`));
+    if (!el) return;
+    if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = el.offsetTop + el.offsetHeight - list.clientHeight;
+  }, [active]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const inside = (/** @type {EventTarget | null} */ t) => t instanceof Node && (!!btnRef.current?.contains(t) || !!listRef.current?.contains(t));
+    const onDown = (/** @type {PointerEvent} */ e) => { if (!inside(e.target)) close(); };
+    const onScroll = (/** @type {Event} */ e) => { if (!(e.target instanceof Node && listRef.current?.contains(e.target))) close(); };
+    document.addEventListener('pointerdown', onDown, true);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', onDown, true);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+  const pic = (/** @type {DropdownItem} */ o) => (o.icon ? o.icon() : hasIcons ? html`<span class="dd__i"></span>` : null);
+  let n = -1;
+  const list = open && typeof document !== 'undefined' ? createPortal(html`<div ref=${listRef} id=${id} role="listbox" aria-label=${ariaLabel}
+      class=${cx('dd-list', `dd-list--${size}`, pos?.up && 'is-up')} onMouseDown=${(/** @type {MouseEvent} */ e) => e.preventDefault()}
+      style=${pos ? `left:${pos.left}px;top:${pos.top}px;width:${pos.width}px;max-height:${pos.maxHeight}px` : 'left:-9999px;top:-9999px;visibility:hidden'}>
+    ${items.map((x, k) => {
+      if (!isDropdownItem(x)) return html`<div key=${`g${k}`} class="dd-list__grp" role="presentation">${x.group}</div>`;
+      const i = ++n;
+      const sel = x.value === cur?.value;
+      return html`<div key=${x.value} id=${`${id}-${i}`} role="option" aria-selected=${sel ? 'true' : 'false'} aria-disabled=${x.off ? 'true' : undefined}
+          data-value=${x.value} class=${cx('dd-opt', sel && 'is-sel', x.off && 'is-off', i === active && 'is-active')}
+          onClick=${() => choose(x)} onMouseEnter=${() => { if (!x.off) setActive(i); }}>
+        ${pic(x)}<span class="dd-opt__l">${x.label}</span>
+        ${x.n != null ? html`<span class="dd-opt__n num">${x.n}</span>` : null}
+        <${Icon} name="check" class="dd-opt__ck" />
+      </div>`;
+    })}
+  </div>`, document.body) : null;
+  return html`<span class=${cx('dd', `dd--${size}`, open && 'is-open', isSet && 'is-set', off && 'is-off', cls)}>
+    <button ref=${btnRef} type="button" class="dd__btn" disabled=${disabled} title=${title} aria-label=${ariaLabel}
+        aria-haspopup="listbox" aria-expanded=${open ? 'true' : 'false'} aria-controls=${open ? id : undefined}
+        aria-activedescendant=${open && active >= 0 ? `${id}-${active}` : undefined} data-value=${value} ...${rest}
+        onClick=${() => (open ? close() : show())} onKeyDown=${onKey}>
+      ${label != null ? html`<span class="dd__k">${label}</span>` : null}
+      <span class="dd__stack">
+        <span class="dd__v">${cur?.icon ? cur.icon() : null}<span class="dd__l">${cur?.label}</span></span>
+        ${opts.map((o) => html`<span key=${o.value} class="dd__g" aria-hidden="true">${hasIcons ? html`<span class="dd__i"></span>` : null}<span>${o.label}</span>${o.n != null ? html`<span class="dd-opt__n num">${o.n}</span>` : null}<span class="dd-opt__ck"></span></span>`)}
+      </span>
+    </button>
+    ${list}
+  </span>`;
 }
 
 // ---- ProgressBar, Tabs, Spinner ----------------------------------------------------------------

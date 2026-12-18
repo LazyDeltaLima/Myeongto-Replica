@@ -4,17 +4,18 @@
 // texts, localized by the data overlay), default 潜能 6 / 精英阶段2-60级. Official: 调度手册 「卫戍协议中干员潜能由自身已
 // 持有干员潜能决定」 and 「提升已持有的干员，将为卫戍协议中同名的干员提供加成」 (an operator the player does not own fights
 // at 潜能 1 with no bonus: set by hand for a 特许 one; a NORMAL one not owned is its stand-in, which has neither).
-// CultivationSelects: two compact selects (a roster row, a 自选 slot card); CultivationSection: the detail's segmented
+// CultivationSelects: two compact dropdowns (ui/components.js Dropdown, size 'sm') (a roster row, a 自选 slot card); CultivationSection: the detail's segmented
 // controls with the tier's effect. Hook-free views (the tests draw them). The settings live in ui/loadoutSync.js
 // (`ops`, synced with room.loadout); the model is ui/loadoutModel.js opsOf / setOps.
 
-import { html, MicroLabel } from '../ui/components.js';
+import { html, MicroLabel, Dropdown } from '../ui/components.js';
 import { data } from '../data.js';
 import { opsOf } from '../ui/loadoutModel.js';
 import { CULTIVATE_EFFECTS, POTENTIAL_MIN, POTENTIAL_MAX } from '../../../shared/potential.js';
 import { t, N_ } from '../../../shared/i18n.js';
+/** @import { LoadoutOps } from '../ui/loadoutModel.js' */
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const POTENTIALS = Array.from({ length: POTENTIAL_MAX - POTENTIAL_MIN + 1 }, (_, i) => POTENTIAL_MIN + i);
 const TIERS = CULTIVATE_EFFECTS.map((_, i) => i);
@@ -37,7 +38,7 @@ export function cultivateDesc(n) {
  * The cultivation the card view draws (screens/loadout.js DeckCard, after upstream 0.3.3): the operator's 潜能 / 练度 and
  * whether either is off the default. 潜能 is editable for every operator here (this server runs no content plugins).
  * @param {string} charId
- * @param {Record<string, any>|null|undefined} ops
+ * @param {LoadoutOps|null|undefined} ops
  * @returns {{ potential: number, cultivate: number, potentialOn: boolean, changed: boolean }}
  */
 export function cultivationView(charId, ops) {
@@ -46,8 +47,8 @@ export function cultivationView(charId, ops) {
 }
 
 /**
- * Two compact selects — 潜能 and 练度 — of operator `charId` under the stored settings `ops` (a roster row, a 自选 slot).
- * @param {{ charId: string, ops: Record<string, any>, onSet: (charId: string, patch: { potential?: number, cultivate?: number }) => void,
+ * Two compact dropdowns — 潜能 and 练度 — of operator `charId` under the stored settings `ops` (a roster row, a 自选 slot).
+ * @param {{ charId: string, ops: LoadoutOps|null|undefined, onSet: (charId: string, patch: { potential?: number, cultivate?: number }) => void,
  *   note?: string|null, disabled?: boolean }} props `note`: why the settings do not apply now (a 补位 stand-in), shown as
  *   the tooltip; `disabled`: the controls are not the player's to change here (a 自选 pick another slot already holds)
  */
@@ -57,25 +58,19 @@ export function CultivationSelects({ charId, ops, onSet, note = null, disabled =
   const set = (/** @type {{ potential?: number, cultivate?: number }} */ patch) => onSet(charId, patch);
   // a setting off the default stands out (mint); the default stays quiet — it is the same on every row
   return html`<span class=${cx('lo-cult', cur.changed && 'is-changed', note && 'is-moot')} data-char=${charId} title=${note || undefined}>
-    <span class=${cx('lo-select', 'lo-cult__sel', 'lo-cult__pot', cur.potential !== 6 && 'is-off')}>
-      <select value=${String(cur.potential)} aria-label=${t('潜能')} data-cult="potential" disabled=${disabled}
-        onChange=${(/** @type {{ currentTarget: HTMLSelectElement }} */ e) => set({ potential: Number(e.currentTarget.value) })}>
-        ${POTENTIALS.map((n) => html`<option key=${n} value=${String(n)}>${t('潜能 {n}', { n })}</option>`)}
-      </select>
-    </span>
-    <span class=${cx('lo-select', 'lo-cult__sel', 'lo-cult__tier', cur.cultivate !== TIERS.length - 1 && 'is-off')} title=${note ? undefined : cultivateName(cur.cultivate)}>
-      <select value=${String(cur.cultivate)} aria-label=${t('练度')} data-cult="cultivate" disabled=${disabled}
-        onChange=${(/** @type {{ currentTarget: HTMLSelectElement }} */ e) => set({ cultivate: Number(e.currentTarget.value) })}>
-        ${TIERS.map((n) => html`<option key=${n} value=${String(n)}>${t(SHORT_NAMES[n])}</option>`)}
-      </select>
-    </span>
+    <${Dropdown} size="sm" class="lo-cult__sel lo-cult__pot" off=${cur.potential !== 6} set=${false} ariaLabel=${t('潜能')} data-cult="potential"
+      disabled=${disabled} value=${String(cur.potential)} onChange=${(/** @type {string} */ v) => set({ potential: Number(v) })}
+      items=${POTENTIALS.map((n) => ({ value: String(n), label: t('潜能 {n}', { n }) }))} />
+    <${Dropdown} size="sm" class="lo-cult__sel lo-cult__tier" off=${cur.cultivate !== TIERS.length - 1} set=${false} ariaLabel=${t('练度')} data-cult="cultivate"
+      disabled=${disabled} value=${String(cur.cultivate)} title=${note ? undefined : cultivateName(cur.cultivate)}
+      onChange=${(/** @type {string} */ v) => set({ cultivate: Number(v) })} items=${TIERS.map((n) => ({ value: String(n), label: t(SHORT_NAMES[n]) }))} />
   </span>`;
 }
 
 /**
  * The detail's 潜能 / 练度 section: 潜能 1–6 and the four 练度 tiers as segmented buttons, the tier's official effect,
  * the rule in one line, and — for a chess the player marked not owned — that its stand-in has neither.
- * @param {{ charId: string, ops: Record<string, any>, onSet: (charId: string, patch: object) => void, standIn?: boolean }} props
+ * @param {{ charId: string, ops: LoadoutOps|null|undefined, onSet: (charId: string, patch: { potential?: number, cultivate?: number }) => void, standIn?: boolean }} props
  */
 export function CultivationSection({ charId, ops, onSet, standIn = false }) {
   if (!charId) return null;

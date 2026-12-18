@@ -21,6 +21,7 @@ const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k) };
 const { DeckCard, TierMark, DeckBar, DeckHelp, loadoutViewPref } = await import('../../public/js/screens/loadout.js');
 const { data } = await import('../../public/js/data.js');
+const { Dropdown } = await import('../../public/js/ui/components.js');
 const { Img, PromotionIcon } = await import('../../public/js/ui/gameComponents.js');
 const { chessPortraitUrl, chessAvatarUrl } = await import('../../public/js/ui/assetUrls.js');
 await data.loadAll('chess', 'garrisons', 'assets', 'bonds', 'effects', 'backups');
@@ -148,9 +149,9 @@ test('快速配置: the skills, the elite\'s modules (不装备 first) or the �
   assert.deepEqual(mods.map((b) => b.props['data-module']), ['none', 'uniequip_002_inside']);
   mods[0].props.onClick();
   assert.deepEqual(changes, [[INSIDE, { skill: 0 }], [INSIDE, { module: 'none' }]]);
-  const sel = find(card({ quick: 'cult', ...on }), (v) => v.type === 'select');
+  const sel = find(card({ quick: 'cult', ...on }), (v) => v.type === Dropdown);
   assert.deepEqual(sel.map((s) => s.props['data-cult']), ['potential', 'cultivate']);
-  sel[0].props.onChange({ currentTarget: { value: '3' } });
+  sel[0].props.onChange('3');
   assert.deepEqual(sets, [[CHAR(INSIDE), { potential: 3 }]]);
   // a chess without an elite form has no modules to choose
   const noElite = DeckCard({ m: null, chess: get(INSIDE), golden: null, entries: {}, ops: {}, quick: 'module', onPick() {}, onChange() {}, onOps() {} });
