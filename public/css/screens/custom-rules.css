@@ -212,15 +212,15 @@
 .crx-fxcard { flex-direction: column; align-items: flex-start; justify-content: center; gap: .01rem; min-height: .5rem; color: inherit; font: inherit; text-align: left; }
 .crx-fxcard .crx-bond__n { display: flex; align-items: center; gap: .06rem; flex: none; max-width: 100%; }
 .crx-fxcard:hover { border-color: var(--line-3); }
-/* touch screens: the 回合 tab's new controls and the picker are 44 px (maintainer decision 2026-12-04 8: the new section only) */
-.sp-coarse .crx-rstrip button, .sp-coarse .crx-pickbtn, .sp-coarse .crx-fxcard, .sp-coarse .crx-undo { min-height: var(--tap-min, 44px); }
-.sp-coarse .crx-undo { min-width: var(--tap-min, 44px); }
-.sp-coarse .crx-rpanel .crx-seg button, .sp-coarse .crx-rbase .crx-seg button, .sp-coarse .crx-fxfilters .crx-seg button, .sp-coarse .crx-cumchart .crx-seg button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
-.sp-coarse .crx-wrow .crx-step button, .sp-coarse .crx-rcount .crx-step button { width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
-.sp-coarse .crx-wrow .crx-step input, .sp-coarse .crx-rcount .crx-step input { height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
-.sp-coarse .crx-fxpick .modal__actions .btn { min-height: var(--tap-min, 44px); }
-.sp-coarse .crx-opbar .crx-seg button, .sp-coarse .crx-op .crx-tri button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
-.sp-coarse .crx-opbar .crx-name { height: var(--tap-min, 44px); }
+/* touch screens: the controls keep their drawn size and get devices.css's invisible hit areas (docs/rules/ui.md
+   「디자인 원칙」, maintainer decision 2026-12-19: this replaced 44 px visible heights, which made the touched parts thicker
+   than their neighbours on a phone). Buttons that touch sideways (segments, − / +, the three-way switch) do not grow
+   sideways: a − area over the number input took the press that should focus it. */
+.crx-seg, .crx-tri, .crx-step { --tap-w: 100%; }
+/* the preset row's buttons stand side by side (on a phone icon-only): no sideways growth; a 回合 panel's 还原 / 收起
+   sits right under the 机变 segments: no vertical growth */
+.crx-presets { --tap-w: 100%; }
+.crx-undo { --tap-h: 100%; }
 
 /* narrow / short screens (phones in landscape): no title, the tab names only, the preset row folds its rarer buttons */
 /* ---- the match's summary (js/ui/customSummary.js) ---- */
@@ -268,10 +268,12 @@
   .crx-step button { width: max(.34rem, 26px); height: max(.34rem, 26px); }
   .crx-step button .icon { width: max(.16rem, 12px); height: max(.16rem, 12px); }
   .crx-step input { height: max(.34rem, 26px); }
+  /* a weight's number: 17 px wide at .42rem, under the 24 px floor of a touch target that cannot grow (an input has no ::before) */
+  .crx-w .crx-step input { width: max(.42rem, 32px); }
   .crx-sw { width: max(.52rem, 40px); height: max(.26rem, 22px); border-radius: 11px; }
   .crx-sw::after { width: max(.2rem, 16px); height: max(.2rem, 16px); top: 2px; left: 2px; }
   .crx-sw.is-on::after { left: calc(100% - max(.2rem, 16px) - 2px); }
-  .crx-tri button, .crx-seg button { min-height: 24px; }
+  .crx-tri button, .crx-seg button, .crx-undo { min-height: 24px; }
   .crx-stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .crx-rstrip { flex-direction: row; flex-wrap: wrap; }
   .crx-rstrip__row { display: contents; }
