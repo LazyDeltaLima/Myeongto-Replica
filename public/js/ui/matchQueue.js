@@ -58,7 +58,7 @@ import { store, useStore, serverNow } from '../store.js';
 import { audio } from '../audio.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { presetName } from './ruleset.js';
-import { customSummary } from './customSummary.js';
+import { customSummary, customOpNames } from './customSummary.js';
 import { customDiffs, officialBans } from '../../../shared/ruleset.js';
 import { data, getMode } from '../data.js';
 import { pickedSeason, seasonFields, seasonName } from './season.js';
@@ -233,8 +233,9 @@ export function customFound(custom, difficulty, size, season) {
   const base = { bans: officialBans(cfg, difficulty, size), rounds, difficulty: DIFFICULTIES.includes(difficulty) ? difficulty : null };
   // stages, 特训敌人 types and leaders: the room's season first, then whichever public season lends it (data.lendable)
   const own = { stage: (/** @type {string} */ id) => st.lookup('stages', id), type: (/** @type {string} */ id) => st.get('factions')?.types?.[id] };
+  const opNames = customOpNames(st.get('chess'), st.get('backups'));
   /** @type {Record<string, (id: string) => { name?: string, hidden?: boolean } | null | undefined>} */
-  const lookup = { bond: (id) => st.lookup('bonds', id), boss: (id) => st.lookup('bosses', id) ?? data.lendable('bosses', id),
+  const lookup = { bond: (id) => st.lookup('bonds', id), op: (id) => (opNames.has(id) ? { name: opNames.get(id) } : null), boss: (id) => st.lookup('bosses', id) ?? data.lendable('bosses', id),
     stage: (id) => own.stage(id) ?? data.lendable('stages', id), type: (id) => own.type(id) ?? data.lendable('types', id),
     effect: (id) => st.lookup('effects', id) ?? data.lendable('effects', id) };
   // a round's effect only another season has (shared/seasonBorrow.js): its record joins the room's for the values
@@ -246,7 +247,7 @@ export function customFound(custom, difficulty, size, season) {
 }
 
 /** The files customFound reads. */
-export const CUSTOM_NAME_FILES = Object.freeze(['config', 'bonds', 'bosses', 'stages', 'factions', 'effects']);
+export const CUSTOM_NAME_FILES = Object.freeze(['config', 'bonds', 'bosses', 'stages', 'factions', 'effects', 'chess', 'backups']);
 
 /** The data store of a room's season: the page's own (`data`) for its season or none given, else that season's peer. @param {unknown} season */
 export function customStore(season) {

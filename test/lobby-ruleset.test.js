@@ -11,6 +11,7 @@ import { StubMatch } from '../server/match/StubMatch.js';
 import { TestClient } from './helpers/wsClient.js';
 import { ERR } from '../shared/constants.js';
 import { validateC2S } from '../shared/protocol.js';
+import { CUSTOM_VERSION } from '../shared/ruleset.js';
 
 function clientPool(getUrl) {
   const open = new Set();
@@ -67,7 +68,7 @@ test('protocol: room.create takes an optional preset; room.setRuleset takes exac
   for (const preset of [undefined, null, '', 'zany', 'CASUAL', 1, {}, []]) {
     assert.notEqual(validateC2S({ t: 'room.setRuleset', preset }), null, JSON.stringify(preset));
   }
-  for (const custom of [null, 1, 'x', [], { pad: 'x'.repeat(9000) }]) {
+  for (const custom of [null, 1, 'x', [], { pad: 'x'.repeat(17000) }]) {
     assert.notEqual(validateC2S({ t: 'room.setRuleset', preset: 'custom', custom }), null, JSON.stringify(custom).slice(0, 40));
     assert.notEqual(validateC2S({ t: 'room.create', mode: 'solo', difficulty: 'NORMAL', ruleset: 'custom', custom }), null);
   }
@@ -144,7 +145,7 @@ describe('room ruleset (lobby)', () => {
     const st = await createRoom(host, { ruleset: 'custom', custom: { leaders: { hp: 5000 }, stages: { info: true }, junk: 1 } });
     assert.equal(presetOf(st), 'custom');
     assert.equal(st.ruleset.custom.leaders.hp, 1000, 'clamped into 10–1000 %');
-    assert.equal(st.ruleset.custom.v, 2);
+    assert.equal(st.ruleset.custom.v, CUSTOM_VERSION);
     assert.equal('junk' in st.ruleset.custom, false);
     assert.equal(st.ruleset.options.battlefieldInfo, true, 'the options follow the settings');
     assert.equal(st.ruleset.options.infoReroll, false);

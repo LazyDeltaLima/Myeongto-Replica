@@ -45,6 +45,6 @@ export { normalizeResult } from './gameLogic/result.js';
 export { DEFAULT_PLAYER_COLORS, SPARE_PLAYER_COLORS, MIN_COLOR_DE, colorDistance, playerColors, leaderOf, assistSum, hasUnitCharts, damageRanking, playerSum, leaderPool, uniteFlows } from './gameLogic/resultCharts.js';
 export { chessLoadout, unitLoadout, unitCultivation } from './gameLogic/loadout.js';
 export { standInIds, fieldsStandIn, standInOf, ownStandIn, cardStandIn, memberStandIn, standInGetter, standInLoadout, deployedRecord, deployedModuleId, standInLabel, standInForText, standInTip } from './gameLogic/standIn.js';
-export { diyPicks, ownDiyPick, diyRecordFor, ownDiyRecord, cardDiy, unitPick, diyGetter, pickGetter, isDiyRecord, diyBannedPieces, diyPickOff } from './gameLogic/diy.js';
+export { diyPicks, ownDiyPick, diyRecordFor, ownDiyRecord, cardDiy, unitPick, diyGetter, pickGetter, isDiyRecord, diyBannedPieces, diyPickOff, diyOffRule } from './gameLogic/diy.js';
 export { ROUND_DAMAGE_ROWS, roundDamageSource, roundDamageRows } from './gameLogic/roundDamage.js';
 export { panelSide, panelSlots, PANEL_RIGHT_GAP, PANEL_RIGHT_BOTTOM, PANEL_RIGHT_BOTTOM_SHOP, BPOP, bondPopupPlace } from './gameLogic/panel.js';

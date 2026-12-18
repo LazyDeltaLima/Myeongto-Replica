@@ -14,6 +14,28 @@ import {
   uiUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl, bondIconUrl, bandIconUrl,
 } from './assetUrls.js';
 
+/**
+ * The items of a 盟约 Dropdown (components.js; maintainer decision 2026-12-18): 全部盟约, then the 核心盟约 and the 附加盟约
+ * under their headings (the custom rules' 盟约 tab order and names), each with its glyph — the 干员调配 filter
+ * (screens/loadout.js) and the custom rules' 干员 tab (ui/customRules.js). `bonds` comes sorted core first; `count`
+ * gives an item its number (the 干员 tab: the operators of the bond), `all` the 全部 item's label.
+ * @param {unknown} m data/assets.json @param {Array<{ bondId?: unknown, name?: unknown, isCore?: unknown }>} bonds
+ * @param {{ count?: ((bondId: string) => number) | null, all?: string, allCount?: number | null }} [opts]
+ * @returns {import('./components.js').DropdownEntry[]}
+ */
+export function bondDropdownItems(m, bonds, { count = null, all = tr('全部盟约'), allCount = null } = {}) {
+  /** @param {{ bondId?: unknown, name?: unknown }} b */
+  const item = (b) => {
+    const id = String(b.bondId), src = bondIconUrl(m, id);
+    return { value: id, label: String(b.name), n: count ? count(id) : null,
+      icon: () => (src ? html`<img class="dd__i" src=${src} alt="" draggable=${false} />` : html`<span class="dd__i"></span>`) };
+  };
+  const core = bonds.filter((b) => b.isCore), addon = bonds.filter((b) => !b.isCore);
+  return [{ value: '', label: all, n: allCount },
+    ...(core.length ? [{ group: tr('核心盟约') }, ...core.map(item)] : []),
+    ...(addon.length ? [{ group: tr('附加盟约') }, ...addon.map(item)] : [])];
+}
+
 /** @param {...unknown} p */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 

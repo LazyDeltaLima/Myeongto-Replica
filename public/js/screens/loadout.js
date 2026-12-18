@@ -38,7 +38,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel, Button, TierChip, Roman, TextField, Countdown, Spinner, confirmDialog, hasDeadline, Modal, Fragment, Dropdown } from '../ui/components.js';
-import { Img, UnitThumb, PromotionIcon } from '../ui/gameComponents.js';
+import { Img, UnitThumb, PromotionIcon, bondDropdownItems } from '../ui/gameComponents.js';
 import { chessAvatarUrl, chessPortraitUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../ui/assetUrls.js';
 import { skinArt, skinPic, skinsStore, SKINS_KEY, setSkins, clearSkin, skinAvatarUrl } from '../ui/skins.js';
 import { GarrisonBlock } from '../ui/detailPanel.js';
@@ -292,24 +292,6 @@ function Detail({ m, chess, golden, entries, ops = {}, onChange, onOps, onReset,
 // ---- filters -------------------------------------------------------------------------------------------------------------
 
 /**
- * The 盟约 filter's items: 全部盟约, then the 核心盟约 and the 附加盟约 under their headings (the custom rules' order and
- * names), each with its glyph. `bonds` comes sorted core first.
- * @param {DataJson} m @param {DataJson[]} bonds
- * @returns {import('../ui/components.js').DropdownEntry[]}
- */
-function bondItems(m, bonds) {
-  /** @param {DataJson} b */
-  const item = (b) => {
-    const id = String(b.bondId), src = bondIconUrl(m, id);
-    return { value: id, label: String(b.name), icon: () => (src ? html`<img class="dd__i" src=${src} alt="" draggable=${false} />` : html`<span class="dd__i"></span>`) };
-  };
-  const core = bonds.filter((b) => b.isCore), addon = bonds.filter((b) => !b.isCore);
-  return [{ value: '', label: t('全部盟约') },
-    ...(core.length ? [{ group: t('核心盟约') }, ...core.map(item)] : []),
-    ...(addon.length ? [{ group: t('附加盟约') }, ...addon.map(item)] : [])];
-}
-
-/**
  * The roster's filters; `onDeck` (the list view): a button at the end that switches to the 卡片视图.
  * @param {{ m: DataJson, filters: RosterFilters, onFilters: (filters: RosterFilters) => void, bonds: DataJson[], onDeck?: (() => void) | null }} props
  */
@@ -329,7 +311,7 @@ function Filters({ m, filters, onFilters, bonds, onDeck = null }) {
     <div class="lo-frow">
       <${ProfFilter} m=${m} prof=${filters.prof} onProf=${(/** @type {string | null} */ prof) => set({ prof })} />
       <${Dropdown} class="lo-bondsel" label=${t('盟约')} ariaLabel=${t('按盟约筛选')} value=${filters.bond || ''}
-        onChange=${(/** @type {string} */ v) => set({ bond: v || null })} items=${bondItems(m, bonds)} />
+        onChange=${(/** @type {string} */ v) => set({ bond: v || null })} items=${bondDropdownItems(m, bonds)} />
       <button type="button" class=${cx('lo-toggle', filters.changedOnly && 'is-on')} aria-pressed=${filters.changedOnly ? 'true' : 'false'}
         onClick=${() => set({ changedOnly: !filters.changedOnly })}><i class="lo-toggle__box"><${Icon} name="check" /></i>${t('仅看已调整')}</button>
       ${onDeck ? html`<button type="button" class="lo-tbtn lo-viewbtn" data-testid="loadout-view-deck" onClick=${onDeck}

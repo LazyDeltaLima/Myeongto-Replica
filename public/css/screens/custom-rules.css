@@ -111,6 +111,17 @@
 .crx-tri .on-random { color: var(--text-hi); background: rgba(255, 255, 255, .12); }
 .crx-tri .on-ban { color: #fff; background: rgba(231, 49, 24, .6); }
 .crx-tri .on-allow { color: #06110d; background: var(--mint-500); }
+/* 干员 tab (maintainer decision 2026-12-18): the 盟约 tab's cards with the operator's avatar and bond glyphs */
+.crx-ops { grid-template-columns: repeat(auto-fill, minmax(2.9rem, 1fr)); }
+.crx-op .crx-bond__i { width: .36rem; height: .36rem; object-fit: cover; }
+.crx-op__b { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: .02rem; }
+.crx-op__bonds { display: flex; gap: .03rem; height: .16rem; }
+.crx-op__bonds img { width: .16rem; height: .16rem; opacity: .7; }
+.crx-opgrp { display: flex; flex-direction: column; gap: .06rem; }
+.crx-opbar { display: flex; flex-wrap: wrap; align-items: center; gap: .08rem; margin: .04rem 0 .02rem; }
+.crx-opbar .crx-name { width: 1.7rem; min-width: 0; }
+.crx-opsel .dd__btn { min-width: 1.9rem; height: .38rem; border-color: var(--line-3); font-weight: 700; }
+.crx-opsum { margin-top: .06rem; }
 
 .crx-chart { width: 100%; height: 2.3rem; background: rgba(0, 0, 0, .25); border: 1px solid var(--line); }
 .crx-chart text { fill: #8a948f; font-size: 13px; }
@@ -208,6 +219,8 @@
 .sp-coarse .crx-wrow .crx-step button, .sp-coarse .crx-rcount .crx-step button { width: var(--tap-min, 44px); height: var(--tap-min, 44px); }
 .sp-coarse .crx-wrow .crx-step input, .sp-coarse .crx-rcount .crx-step input { height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
 .sp-coarse .crx-fxpick .modal__actions .btn { min-height: var(--tap-min, 44px); }
+.sp-coarse .crx-opbar .crx-seg button, .sp-coarse .crx-op .crx-tri button { min-height: var(--tap-min, 44px); min-width: var(--tap-min, 44px); }
+.sp-coarse .crx-opbar .crx-name { height: var(--tap-min, 44px); }
 
 /* narrow / short screens (phones in landscape): no title, the tab names only, the preset row folds its rarer buttons */
 /* ---- the match's summary (js/ui/customSummary.js) ---- */
@@ -231,7 +244,9 @@
   .crx .modal__head { display: none; }
   .crx .modal__body { padding: 6px 10px; gap: 6px; }
   .crx .modal__actions { padding: 6px 10px; gap: 6px; }
-  .crx-main { gap: 8px; }
+  /* 96 px: the 干员 tab's name (오퍼레이터) breaks in 2.1rem (84 px here) */
+  .crx-main { gap: 8px; grid-template-columns: 96px minmax(0, 1fr); }
+  .crx-tab > span { white-space: nowrap; letter-spacing: 0; }
   .crx-tab { height: auto; min-height: 30px; padding: 4px 6px; }
   .crx-tab small { display: none; }
   .crx-presets { flex-wrap: nowrap; padding: 4px 6px; gap: 5px; overflow-x: auto; }
@@ -243,6 +258,13 @@
   .crx-presetsel .dd__btn { width: 100%; min-width: 0; height: 28px; }
   .crx-row { min-height: 30px; padding: 3px 8px; }
   .crx-bonds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* the 干员 tab's four filters on one line */
+  .crx-opbar { flex-wrap: nowrap; gap: 6px; }
+  .crx-opsel { flex: 1 1 0; min-width: 0; }
+  .crx-opsel .dd__btn { width: 100%; min-width: 0; height: 28px; }
+  .crx-opbar .crx-seg { flex: none; flex-wrap: nowrap; }
+  .crx-opbar .crx-name { flex: 1 1 0; width: auto; height: 28px; }
+  .crx-legend { gap: 2px 10px; }
   .crx-step button { width: max(.34rem, 26px); height: max(.34rem, 26px); }
   .crx-step button .icon { width: max(.16rem, 12px); height: max(.16rem, 12px); }
   .crx-step input { height: max(.34rem, 26px); }

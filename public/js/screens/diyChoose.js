@@ -38,7 +38,7 @@ import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchInfoDialog, matchInfoModel } from '../ui/matchInfo.js';
 import { MatchIntelDialog } from '../ui/matchIntel.js';
 import { actions } from '../ui/gameActions.js';
-import { sortedPlayers, diyPickOff, diyChooseRows, toggleDiyChoice, settleDiyChoice, startStepCount } from '../ui/gameLogic.js';
+import { sortedPlayers, diyPickOff, diyOffRule, diyChooseRows, toggleDiyChoice, settleDiyChoice, startStepCount } from '../ui/gameLogic.js';
 import { useStore } from '../store.js';
 import { data, localAsset } from '../data.js';
 import { audio } from '../audio.js';
@@ -47,16 +47,15 @@ import { diyPresetStore, bandRecommendation, linkBand, BASE_LINK } from '../ui/d
 import { applyPresetChoice } from '../ui/factionPick.js';
 import { flushDiySync, resendDiySync, loadoutStore } from '../ui/loadoutSync.js';
 import { t } from '../../../shared/i18n.js';
-import { seasonFeature } from '../../../shared/seasons.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 /** @type {Record<number, string>} */
 const ROMAN = { 1: 'Ⅰ', 2: 'Ⅱ', 3: 'Ⅲ', 4: 'Ⅳ', 5: 'Ⅴ', 6: 'Ⅵ' };
 
 /**
  * The sprites the CSS draws (custom properties on the screen): the season's extract, else none (the CSS fills).
- * @param {any} m the assets manifest
+ * @param {unknown} m the assets manifest
  */
 function artVars(m) {
   const art = (/** @type {string} */ n) => uiUrl(m, `diyChooseArt/${n}`);
@@ -70,7 +69,7 @@ function artVars(m) {
 
 /**
  * One tier row (auto_chess_diy_choose_level_view): its cards from the right, the tier mark and n/limit.
- * @param {{ m: any, row: ReturnType<typeof diyChooseRows>[number], ready: boolean, onTap: (slotId: string) => void, ops: any }} props
+ * @param {{ m: unknown, row: ReturnType<typeof diyChooseRows>[number], ready: boolean, onTap: (slotId: string) => void, ops: Parameters<typeof DiyCard>[0]['ops'] }} props
  */
 function TierRow({ m, row, ready, onTap, ops }) {
   const has = row.slots.length > 0;
@@ -92,7 +91,7 @@ function TierRow({ m, row, ready, onTap, ops }) {
 
 /**
  * panel_team_selected: the 已选择自选编队 mark (select_doc_chess ×4, select_doc_main, select_doc_arrow, select_doc_text).
- * @param {{ m: any }} props
+ * @param {{ m: unknown }} props
  */
 function DoneMark({ m }) {
   const art = (/** @type {string} */ n) => uiUrl(m, `diyChooseArt/${n}`);
@@ -110,7 +109,7 @@ function DoneMark({ m }) {
 /**
  * 自选预设 on 确定自选编队 (see the header): `bandId` = my strategy; `locked` while ready (or a request runs);
  * `onBusy(true|false)` around applying a choice (the screen holds its cards and 准备就绪 meanwhile).
- * @param {{ bandId: string, band: any, off: string[]|null, locked: boolean, onBusy?: (busy: boolean) => void }} props
+ * @param {{ bandId: string, band: Parameters<typeof bandRecommendation>[0], off: string[]|null, locked: boolean, onBusy?: (busy: boolean) => void }} props
  */
 export function DiyPresetBox({ bandId, band, off, locked, onBusy }) {
   const links = useStore((s) => s.links, Object.is, diyPresetStore);
@@ -184,7 +183,7 @@ export function DiyChooseScreen() {
   const D = { chess: data.get('chess'), backups: data.get('backups') };
   /** @param {string} id */
   const getChess = (id) => data.lookup('chess', id);
-  const rule = { coreBan: seasonFeature(roomSeason, 'coreBondBan'), isCore: (/** @type {string} */ b) => !!data.lookup('bonds', b)?.isCore };
+  const rule = diyOffRule(roomSeason, pub?.ruleset, (b) => data.lookup('bonds', b));
   const rows = diyChooseRows(view, ready ? srv : order, (slotId, pick) => diyPickOff(slotId, pick, off, getChess, D, rule));
   /** @param {string} slotId */
   const tap = (slotId) => {

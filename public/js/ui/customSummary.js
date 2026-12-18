@@ -11,7 +11,7 @@
 import { html, MicroLabel } from './components.js';
 import {
   sanitizeCustom, CUSTOM_OFFICIAL, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, CUSTOM_SP_FAMILIES,
-  customRoundPlan, customPlanMode, customMatchRows, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff, ENEMY_FOLD_START,
+  customRoundPlan, customPlanMode, customMatchRows, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff, ENEMY_FOLD_START, customOperators,
 } from '../../../shared/ruleset.js';
 import { t, N_ } from '../../../shared/i18n.js';
 
@@ -20,6 +20,16 @@ const STAT_LABELS = { hp: N_('生命值'), atk: N_('攻击力'), def: N_('防御
 
 /** @param {number} n */
 const fmt = (n) => Number(n).toLocaleString('en-US');
+
+/** The most operator names a summary line lists (the rest are counted). */
+const OP_NAMES_MAX = 10;
+
+/**
+ * The display names of the operators a custom ruleset can set (shared/ruleset.js customOperators) by charId, for
+ * customSummary's `name('op', id)`. @param {unknown} chess data/chess.json @param {unknown} backups data/backups.json
+ * @returns {Map<string, string>}
+ */
+export const customOpNames = (chess, backups) => new Map(customOperators(chess, backups).map((o) => [o.charId, o.name]));
 
 /** The enemies' base orders (enemies.base), short — the 回合 tab's 基础顺序 and the summary line. @type {Readonly<Record<string, string>>} */
 export const BASE_LABELS = { FUNNY: N_('标准'), NORMAL: N_('险境'), HARD: N_('绝境'), ABYSS: N_('终极'), none: N_('清空') };
@@ -54,11 +64,12 @@ export const fxVals = (f) => [f.atk !== 1 && t('攻击力 {v}', { v: pctText(f.a
  * The lines of a custom ruleset's differences from the official rules.
  * @param {unknown} raw the custom settings (m.public.ruleset.custom)
  * @param {{ solo?: boolean, bans?: { core?: number, addon?: number } | null, rounds?: number | null, difficulty?: string | null,
- *   name?: (kind: 'bond'|'boss'|'stage'|'type'|'effect', id: string) => string, hidden?: (bossId: string) => boolean,
+ *   name?: (kind: 'bond'|'op'|'boss'|'stage'|'type'|'effect', id: string) => string, hidden?: (bossId: string) => boolean,
  *   mode?: Parameters<typeof customMatchRows>[0], modes?: unknown, effects?: unknown }} [ctx]
  *   solo: a 独立模拟 match (no co-op-only lines); bans / rounds / difficulty: the difficulty's official bond ban counts,
  *   round count and the difficulty the enemies' base order compares with (config.json bans[difficulty],
- *   modes[modeId].lastRound / .difficulty — as customDiffs takes them); name: a display name of a bond, leader, stage,
+ *   modes[modeId].lastRound / .difficulty — as customDiffs takes them); name: a display name of a bond, operator (by
+ *   charId: customOpNames), leader, stage,
  *   特训敌人 type (factions.json types; its 「特训敌人·」 is dropped here) or ENEMY effect (effects.json);
  *   hidden: whether a leader is a 隐秘核心 one (bosses.json `hidden` — the 假想敌 leaders are in both groups under one name);
  *   mode / modes / effects: the room's mode record, config.json modes and the season's effects.json — without them the
@@ -76,7 +87,7 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, d
    * @param {string} text
    */
   const add = (key, text) => out.push({ key, tab: key.split('.')[0], text });
-  /** @typedef {'bond'|'boss'|'stage'|'type'|'effect'} NameKind */
+  /** @typedef {'bond'|'op'|'boss'|'stage'|'type'|'effect'} NameKind */
   /**
    * @param {NameKind} kind
    * @param {readonly string[]} ids
@@ -101,6 +112,15 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, d
   const allowed = picks.filter(([, v]) => v === 'allow').map(([id]) => id);
   if (banned.length) add('bonds.pick.ban', t('始终禁用盟约：{names}', { names: names('bond', banned) }));
   if (allowed.length) add('bonds.pick.allow', t('始终允许盟约：{names}', { names: names('bond', allowed) }));
+  // 干员: the operators set one by one (a long list names the first OP_NAMES_MAX)
+  const opPicks = Object.entries(c.ops.pick);
+  /** @param {string[]} ids */
+  const opNames = (ids) => (ids.length <= OP_NAMES_MAX ? names('op', ids)
+    : t('{names} 等 {n} 名', { names: names('op', ids.slice(0, OP_NAMES_MAX)), n: ids.length }));
+  const opBan = opPicks.filter(([, v]) => v === 'ban').map(([id]) => id);
+  const opAllow = opPicks.filter(([, v]) => v === 'allow').map(([id]) => id);
+  if (opBan.length) add('ops.pick.ban', t('始终禁用干员：{names}', { names: opNames(opBan) }));
+  if (opAllow.length) add('ops.pick.allow', t('始终允许干员：{names}', { names: opNames(opAllow) }));
 
   // 回合: the round count, the base order (customDiffs: not when it is the room's own difficulty) and the rounds set by
   // hand — their 机变 (随机 with its weights when they were set) and their enemy effect, one line each

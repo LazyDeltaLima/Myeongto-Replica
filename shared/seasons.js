@@ -91,6 +91,21 @@ export function bondsOff(bonds, off, { coreBan = false, isCore = null } = {}) {
 }
 
 /**
+ * Whether operator `charId` with `bonds` is out of the match — out of the shop pool (server/match/pool.js
+ * bannedChessFor) or, a 自选 pick, out of its stock (player/diy.js initDiyStock; the client's diyPickOff): a custom
+ * ruleset's operator setting first (`pick`, shared/ruleset.js ops.pick — 'ban' always out, 'allow' never), else the
+ * bonds (bondsOff).
+ * @param {unknown} charId @param {unknown} bonds @param {Set<string>} off
+ * @param {{ coreBan?: boolean, isCore?: ((bondId: string) => boolean) | null, pick?: Readonly<Record<string, string>> | null }} [opts]
+ */
+export function operatorOff(charId, bonds, off, { pick = null, ...rule } = {}) {
+  const p = pick && typeof charId === 'string' && Object.hasOwn(pick, charId) ? pick[charId] : null;
+  if (p === 'ban') return true;
+  if (p === 'allow') return false;
+  return bondsOff(bonds, off, rule);
+}
+
+/**
  * @typedef {Readonly<{ id: string, public: boolean, name: string, mark: string, features: Readonly<Record<string, boolean>> }>} Season
  * @type {Record<string, Season>}
  */

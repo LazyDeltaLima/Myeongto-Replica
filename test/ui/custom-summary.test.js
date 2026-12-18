@@ -182,3 +182,14 @@ test('the screens show it: MatchInfo (briefing, draft dialog), the in-game 本�
   assert.match(read('public/js/ui/matchIntel.js'), /keepUnbanned\(customStagePool\(mode\.stages, custom, ownStage\), \(id\) => id, custom\?\.stages\?\.ban\)\.length/);
   assert.match(read('public/js/ui/matchChrome.js'), /rules\.preset !== 'classic' \? html`<span class="stephead__tags"><span class=\$\{`rtag rtag--\$\{rules\.preset\}`\} data-testid="match-ruleset">/);
 });
+
+test('干员 (ops.pick): one line for the banned and one for the allowed operators, named; a long list counts the rest', () => {
+  const name = (/** @type {string} */ k, /** @type {string} */ id) => (k === 'op' ? `N:${id}` : id);
+  const l = customSummary({ ops: { pick: { a: 'ban', b: 'allow', c: 'ban' } } }, { name });
+  assert.deepEqual(l.map((x) => [x.key, x.tab]), [['ops.pick.ban', 'ops'], ['ops.pick.allow', 'ops']]);
+  assert.match(l[0].text, /N:a.*N:c/);
+  assert.match(l[1].text, /N:b/);
+  const many = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`o${String(i).padStart(2, '0')}`, 'ban']));
+  const [line] = customSummary({ ops: { pick: many } }, { name });
+  assert.ok(line.text.includes('N:o09') && !line.text.includes('N:o10') && line.text.includes('14'), line.text);
+});

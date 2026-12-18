@@ -1,6 +1,7 @@
-// 커스텀 규칙 설정 창 (maintainer decisions 2026-10-18): the settings of the custom 규칙 모드 — six tabs (盟约 · 回合
-// · 敌人类型 · 领袖 · 战场 · 进程; 敌人类型 = the 特训敌人 types, maintainer decision 2026-11-15; 回合 = the round count and
-// each round's 机变 and enemy effect, maintainer decisions 2026-12-04 / 2026-12-07), the preset row on top (ui/customRulesStore.js: 预设 picker, 保存 · 新建 · 改名 · 删除, the count of
+// 커스텀 규칙 설정 창 (maintainer decisions 2026-10-18): the settings of the custom 규칙 모드 — seven tabs (盟约 · 干员 ·
+// 回合 · 敌人类型 · 领袖 · 战场 · 进程; 敌人类型 = the 特训敌人 types, maintainer decision 2026-11-15; 回合 = the round count and
+// each round's 机变 and enemy effect, maintainer decisions 2026-12-04 / 2026-12-07; 干员 = each operator always out or
+// in, maintainer decision 2026-12-18), the preset row on top (ui/customRulesStore.js: 预设 picker, 保存 · 新建 · 改名 · 删除, the count of
 // settings that differ from the official ones and the unsaved mark, 复制代码 · 粘贴代码) and 休闲值 / 官方值 / 取消 / 应用.
 // The ⚙ of the 规则 switch opens it (ui/ruleset.js): in the lobby it edits the lobby's settings, in a room the host's
 // edit the room's (room.setRuleset), anybody else sees them read-only with 保存为我的预设.
@@ -15,8 +16,9 @@
 //   openCustomRules({ rules, readonly, roomMode, difficulty, grade, size, players, onApply })   CustomRulesDialog (mounted by the lobby and the room)
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Icon, Button, Modal, confirmDialog, Roman, roman, Dropdown } from './components.js';
-import { Img } from './gameComponents.js';
+import { html, Icon, Button, Modal, confirmDialog, Roman, roman, Dropdown, TierChip } from './components.js';
+import { Img, bondDropdownItems } from './gameComponents.js';
+import { skinAvatarUrl } from './skins.js';
 import { bondIconUrl, enemyIconUrl, factionIconUrl, lentTypeIconUrl } from './assetUrls.js';
 import { createStore, useStore, loadPref, savePref } from '../store.js';
 import { data, useData, getMode, localAsset } from '../data.js';
@@ -30,7 +32,7 @@ import {
   sanitizeCustom, customDiffs, customRoundPlan, customPrepSeconds, customStagePool, customPoolCount, poolMultipliers, CUSTOM_OFFICIAL, CUSTOM_CASUAL,
   CUSTOM_LIMITS, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, officialBans, customBanLimits, seasonOfficialOptions, customEnemyRows,
   customPlanMode, customBaseMode, customSpDefault, customSpRound, customSpCards, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
-  ENEMY_FOLD_START, customMatchRows, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES,
+  ENEMY_FOLD_START, customMatchRows, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES, customOperators,
 } from '../../../shared/ruleset.js';
 import { BASE_LABELS, SP_SHORT, weightPct, fxVals } from './customSummary.js';
 import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableEffect, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
@@ -62,6 +64,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  */
 const TABS = [
   { id: 'bonds', name: N_('盟约'), micro: 'BONDS', keys: ['bonds.'] },
+  { id: 'ops', name: N_('干员'), micro: 'OPERATORS', keys: ['ops.'] },
   { id: 'enemies', name: N_('回合'), micro: 'ROUNDS', keys: ['enemies.', 'flow.rounds'] },
   { id: 'types', name: N_('敌人类型'), micro: 'ENEMY TYPES', keys: ['types.'] },
   { id: 'bosses', name: N_('敌方领袖'), micro: 'LEADERS', keys: ['bosses.', 'leaders.'] },
@@ -179,7 +182,7 @@ async function fitToSeason(rules, from) {
   const season = data.season();
   const lenders = borrowSeasons(season).map((sid) => [sid, data.seasonStore(sid)]).filter(([, st]) => st);
   await Promise.all(lenders.flatMap(([, st]) => ['stages', 'factions', 'bosses', 'effects'].map((n) => st.load(n))));
-  const own = Object.fromEntries(['bonds', 'bosses', 'stages', 'factions', 'config', 'effects'].map((n) => [n, data.getRaw(n)]));
+  const own = Object.fromEntries(['bonds', 'bosses', 'stages', 'factions', 'config', 'effects', 'chess', 'backups'].map((n) => [n, data.getRaw(n)]));
   /** @type {[string, { stages?: unknown, factions?: unknown, bosses?: unknown, effects?: unknown }][]} */
   const foreign = lenders.map(([sid, st]) => [sid, { stages: st.getRaw('stages'), factions: st.getRaw('factions'), bosses: st.getRaw('bosses'), effects: st.getRaw('effects') }]);
   return fitCustomToSeason(rules, own, foreign, { season, from });
@@ -190,7 +193,7 @@ async function fitToSeason(rules, from) {
  *   grade: number | null, size: number, players: (() => number) | null, onApply: ((rules: Rules) => void) | null }} p
  */
 function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, size, players, onApply }) {
-  useData('config', 'bonds', 'bosses', 'stages', 'factions', 'assets', 'local', 'effects', 'choices', 'items');
+  useData('config', 'bonds', 'bosses', 'stages', 'factions', 'assets', 'local', 'effects', 'choices', 'items', 'chess', 'backups');
   const [own, setWork] = useState(init);
   // read-only: what the room has now (its host may change it while this is open)
   const liveRules = useStore(() => (live ? live() : null));
@@ -401,6 +404,86 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
       <div class="crx-note">${t('始终禁用 {b} · 始终允许 {a} · 随机 {r}（其中核心 {c} · 附加 {d} 个缺席）— 只有缺席盟约的干员不会出现在商店和自选中',
         { b: nBan, a: nAllow, r: core.length + addon.length - nBan - nAllow, c: coreN, d: addonN })}</div>
     <//>`;
+}
+
+// ---- 干员: each operator always out or in (maintainer decision 2026-12-18) ----------------------------------------
+
+/** An operator's setting (ops.pick; absent = 默认: its bonds decide). @type {Readonly<Record<string, string>>} */
+const OP_PICK_LABELS = { def: N_('默认'), ban: N_('禁用'), allow: N_('允许') };
+const OP_TIERS = [1, 2, 3, 4, 5, 6];
+
+/**
+ * The 干员 tab: the season's shop operators by tier and its 自选 picks (shared/ruleset.js customOperators), each 默认 /
+ * 禁用 / 允许 (ops.pick — shared/seasons.js operatorOff), filtered by tier and bond (the shared Dropdown, their counts
+ * following the other filter), 全部 / 已更改 and a name search.
+ * @param {PaneProps} p
+ */
+function OpsPane({ work, set, readonly }) {
+  const m = data.get('assets');
+  const [tier, setTier] = useState('');
+  const [bond, setBond] = useState('');
+  const [onlySet, setOnlySet] = useState(false);
+  const [query, setQuery] = useState('');
+  const pick = work.ops.pick;
+  const ops = customOperators(data.get('chess'), data.get('backups'));
+  /** @param {string} id @param {string} v */
+  const setPick = (id, v) => {
+    const next = { ...pick };
+    if (v === 'def') delete next[id]; else next[id] = v;
+    set('ops', 'pick', next);
+  };
+  /** @typedef {ReturnType<typeof customOperators>[number]} Op */
+  /** @param {Op} o @param {string} tv */
+  const inTier = (o, tv) => !tv || (tv === 'diy' ? o.tier == null : String(o.tier) === tv);
+  /** @param {Op} o @param {string} bv */
+  const inBond = (o, bv) => !bv || o.bonds.includes(bv);
+  const q = query.trim().toLowerCase();
+  const shown = ops.filter((o) => inTier(o, tier) && inBond(o, bond) && (!onlySet || Object.hasOwn(pick, o.charId)) && (!q || o.name.toLowerCase().includes(q)));
+  const byBond = ops.filter((o) => inBond(o, bond));
+  const byTier = ops.filter((o) => inTier(o, tier));
+  const bonds = (data.list('bonds') || []).filter((b) => ops.some((o) => o.bonds.includes(String(b.bondId))));
+  const tierItems = [{ value: '', label: t('全部阶级'), n: byBond.length },
+    ...OP_TIERS.map((n) => ({ value: String(n), label: t('{tier}阶', { tier: n }), n: byBond.filter((o) => o.tier === n).length,
+      icon: () => html`<${TierChip} tier=${n} size="sm" class="dd__i" />` })),
+    { value: 'diy', label: t('自选干员'), n: byBond.filter((o) => o.tier == null).length }];
+  const bondItems = bondDropdownItems(m, bonds, { count: (id) => byTier.filter((o) => o.bonds.includes(id)).length });
+  /** @param {Op} o */
+  const card = (o) => {
+    const v = pick[o.charId] || 'def';
+    return html`<div key=${o.charId} class=${cx('crx-bond', 'crx-op', v === 'ban' && 'is-ban', v === 'allow' && 'is-allow')} data-op=${o.charId}>
+      <${Img} src=${skinAvatarUrl(m, { charId: o.charId }, { own: true })} class="crx-bond__i" />
+      <span class="crx-op__b">
+        <span class="crx-bond__n">${o.name}</span>
+        <span class="crx-op__bonds">${o.bonds.map((b) => html`<${Img} key=${b} src=${bondIconUrl(m, b)} />`)}</span>
+      </span>
+      <span class="crx-tri" role="radiogroup" aria-label=${o.name}>${['def', 'ban', 'allow'].map((k) => html`<button key=${k} type="button" role="radio"
+        aria-checked=${v === k ? 'true' : 'false'} class=${v === k ? `on-${k === 'def' ? 'random' : k}` : ''} disabled=${readonly}
+        onClick=${() => setPick(o.charId, k)}>${t(OP_PICK_LABELS[k])}</button>`)}</span>
+    </div>`;
+  };
+  /** @param {string} title @param {Op[]} list @param {string} key */
+  const group = (title, list, key) => (list.length ? html`<div key=${key} class="crx-opgrp" data-group=${key}>
+      <div class="crx-note">${title}</div>
+      <div class="crx-bonds crx-ops">${list.map(card)}</div>
+    </div>` : null);
+  const nBan = Object.values(pick).filter((v) => v === 'ban').length;
+  const nAllow = Object.values(pick).filter((v) => v === 'allow').length;
+  const diy = shown.filter((o) => o.tier == null);
+  return html`<${Sec} title=${t('逐个干员设置')} sub=${t('与盟约禁用分开，逐个设定')}>
+    <div class="crx-legend"><span><i class="lg-r"></i>${t('默认：盟约全部缺席时不出现')}</span><span><i class="lg-b"></i>${t('禁用：每局都不出现')}</span><span><i class="lg-a"></i>${t('允许：盟约缺席也会出现')}</span></div>
+    <div class="crx-opbar">
+      <${Dropdown} class="crx-opsel" ariaLabel=${t('按阶级筛选')} value=${tier} onChange=${setTier} items=${tierItems} data-testid="custom-op-tier" />
+      <${Dropdown} class="crx-opsel" ariaLabel=${t('按盟约筛选')} value=${bond} onChange=${setBond} items=${bondItems} data-testid="custom-op-bond" />
+      <${Seg} options=${[{ v: 'all', label: t('全部') }, { v: 'set', label: t('已更改 {n}', { n: nBan + nAllow }) }]} value=${onlySet ? 'set' : 'all'}
+        onChange=${(/** @type {string} */ v) => setOnlySet(v === 'set')} />
+      <input class="crx-name" type="search" value=${query} placeholder=${t('搜索干员名')} aria-label=${t('搜索干员名')} maxLength="24"
+        onInput=${(/** @type {InputEv} */ e) => setQuery(e.target.value)} />
+    </div>
+    ${OP_TIERS.map((n) => group(t('商店 {tier}阶（{n}）', { tier: n, n: shown.filter((o) => o.tier === n).length }), shown.filter((o) => o.tier === n), `t${n}`))}
+    ${group(t('自选干员（{n}）— 禁用后无法在确定自选编队中选择', { n: diy.length }), diy, 'diy')}
+    ${shown.length ? null : html`<div class="crx-note crx-opnone">${t('没有符合条件的干员')}</div>`}
+    <div class="crx-note crx-opsum">${t('始终禁用 {b} 名 · 始终允许 {a} 名', { b: nBan, a: nAllow })}</div>
+  <//>`;
 }
 
 // ---- 回合: the round count and each round's 机变 and enemy effect (maintainer decisions 2026-12-04 / 2026-12-07) -----
@@ -1254,7 +1337,7 @@ function PoolSec({ work, set, readonly, solo, size, players, config }) {
 }
 
 /** @type {Readonly<Record<string, (p: PaneProps) => unknown>>} */
-const PANES = { bonds: BondsPane, enemies: RoundsPane, types: TypesPane, bosses: BossesPane, stages: StagesPane, flow: FlowPane };
+const PANES = { bonds: BondsPane, ops: OpsPane, enemies: RoundsPane, types: TypesPane, bosses: BossesPane, stages: StagesPane, flow: FlowPane };
 
 /** The tabs' names, for tests. */
 export const CUSTOM_TABS = Object.freeze(TABS.map((x) => x.id));

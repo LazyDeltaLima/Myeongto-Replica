@@ -288,3 +288,52 @@ test('keepUnbanned: the bans leave one at least (all banned = the official list)
   assert.equal(keepUnbanned(list, ([id]) => id, ['a', 'b', 'c']), list);
   assert.equal(keepUnbanned(list, ([id]) => id, []), list);
 });
+
+// ---- 干员 tab: ops.pick (maintainer decision 2026-12-18) -------------------------------------------------------------
+
+test('ops.pick: kept as ban / allow by charId (the rest dropped), one diff per operator, version 3', async () => {
+  const { sanitizeCustom: san, customDiffs: diffs, CUSTOM_VERSION: V, CUSTOM_LIMITS: L } = await import('../shared/ruleset.js');
+  const c = san({ ops: { pick: { char_1050_chen3: 'ban', char_498_inside: 'allow', char_x: 'maybe', 'a b': 'ban' } } });
+  assert.deepEqual({ ...c.ops.pick }, { char_1050_chen3: 'ban', char_498_inside: 'allow' });
+  assert.equal(c.v, V);
+  assert.equal(V, 3);
+  assert.deepEqual(diffs(c).filter((d) => d.startsWith('ops.')), ['ops.pick.char_1050_chen3', 'ops.pick.char_498_inside']);
+  assert.deepEqual({ ...san({}).ops.pick }, {});
+  const many = Object.fromEntries(Array.from({ length: L.ops + 20 }, (_, i) => [`char_${String(i).padStart(4, '0')}`, 'ban']));
+  assert.equal(Object.keys(san({ ops: { pick: many } }).ops.pick).length, L.ops);
+});
+
+test('customOperators: the shop operators (GameData.visibleChess) by tier, then the 自选 picks, each charId once', async () => {
+  const { customOperators, isShopChess } = await import('../shared/ruleset.js');
+  const { GameData } = await import('../server/match/gamedata.js');
+  const { getData } = await import('../server/data.js');
+  const data = getData();
+  const ops = customOperators(data.chess, data.backups);
+  const gd = new GameData(data, 'mode_multi_hard');
+  const shop = ops.filter((o) => o.tier != null);
+  assert.deepEqual(shop.map((o) => o.charId).sort(), gd.visibleChess.map((id) => gd.chess(id).charId).sort());
+  assert.deepEqual(shop.map((o) => o.tier), shop.map((o) => o.tier).sort((a, b) => a - b));
+  assert.deepEqual(ops.filter((o) => o.tier == null).map((o) => o.charId), Object.keys(data.backups.diy.operators));
+  assert.equal(new Set(ops.map((o) => o.charId)).size, ops.length);
+  assert.ok(!isShopChess({ ...data.chess.chess_char_1_01_a, isGolden: true }) && isShopChess(data.chess.chess_char_1_01_a));
+});
+
+test('fitCustomToSeason drops the operators the season does not have', async () => {
+  const { fitCustomToSeason } = await import('../shared/seasonBorrow.js');
+  const { getData } = await import('../server/data.js');
+  const data = getData();
+  const { rules, dropped } = fitCustomToSeason({ ops: { pick: { char_1050_chen3: 'ban', char_9999_none: 'allow' } } }, data, []);
+  assert.deepEqual({ ...rules.ops.pick }, { char_1050_chen3: 'ban' });
+  assert.equal(dropped, 1);
+});
+
+test('operatorOff: the ruleset\'s setting first (ban / allow), else the bonds (bondsOff)', async () => {
+  const { operatorOff } = await import('../shared/seasons.js');
+  const off = new Set(['a']);
+  const pick = { x: 'ban', y: 'allow' };
+  assert.equal(operatorOff('x', ['b'], new Set(), { pick }), true, 'banned with nothing off');
+  assert.equal(operatorOff('y', ['a'], off, { pick }), false, 'allowed with its bond off');
+  assert.equal(operatorOff('z', ['a'], off, { pick }), true);
+  assert.equal(operatorOff('z', ['a', 'b'], off, { pick }), false);
+  assert.equal(operatorOff('z', ['a'], off), true);
+});

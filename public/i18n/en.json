@@ -2272,5 +2272,19 @@
   "投票移席 · {n}/{m}": "Vote to move · {n}/{m}",
   "已投票 · {n}/{m}": "Voted · {n}/{m}",
   "其他博士全部同意后，创建者将移至观战席": "The host is away: once every other Doctor agrees, the host moves to a spectator seat",
-  "你暂时离开期间，其他博士将你移至观战席": "The other Doctors moved you to a spectator seat while you were away"
+  "你暂时离开期间，其他博士将你移至观战席": "The other Doctors moved you to a spectator seat while you were away",
+  "逐个干员设置": "Per-operator settings",
+  "与盟约禁用分开，逐个设定": "Set one by one, apart from the bond bans",
+  "默认：盟约全部缺席时不出现": "Default: out when every bond of it is absent",
+  "禁用：每局都不出现": "Banned: out every match",
+  "允许：盟约缺席也会出现": "Allowed: in even when its bonds are absent",
+  "按阶级筛选": "Filter by tier",
+  "已更改 {n}": "Changed {n}",
+  "搜索干员名": "Search names",
+  "商店 {tier}阶（{n}）": "Shop tier {tier} ({n})",
+  "自选干员（{n}）— 禁用后无法在确定自选编队中选择": "Custom Squad Operators ({n}) — a banned one cannot be chosen in Confirm Custom Squad",
+  "始终禁用 {b} 名 · 始终允许 {a} 名": "Always banned {b} · always allowed {a}",
+  "始终禁用干员：{names}": "Always banned operators: {names}",
+  "始终允许干员：{names}": "Always allowed operators: {names}",
+  "{names} 等 {n} 名": "{names} and others ({n})"
 }

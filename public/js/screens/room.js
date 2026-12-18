@@ -86,7 +86,7 @@ import { resolveRuleset, officialBans } from '../../../shared/ruleset.js';
 import { presetName } from '../ui/ruleset.js';
 import { CustomRulesDialog, openCustomRules } from '../ui/customRules.js';
 import { customDraft, customRulesStore } from '../ui/customRulesStore.js';
-import { customSummary } from '../ui/customSummary.js';
+import { customSummary, customOpNames } from '../ui/customSummary.js';
 import { data, useData, getBond, getBoss, getConfig, getMode } from '../data.js';
 import { chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { Sprite } from '../ui/gameComponents.js';
@@ -336,7 +336,8 @@ export function inviteMessage(room, name) {
   ];
   if (rs.custom) {
     const mode = DIFFICULTIES.includes(diff) ? getMode(modeIdFor('coop', diff)) : null;
-    const lookup = { bond: getBond, boss: getBoss, stage: (/** @type {string} */ id) => data.lendable('stages', id), type: (/** @type {string} */ id) => data.lendable('types', id),
+    const opNames = customOpNames(data.get('chess'), data.get('backups'));
+    const lookup = { bond: getBond, op: (/** @type {string} */ id) => (opNames.has(id) ? { name: opNames.get(id) } : null), boss: getBoss, stage: (/** @type {string} */ id) => data.lendable('stages', id), type: (/** @type {string} */ id) => data.lendable('types', id),
       effect: (/** @type {string} */ id) => data.lookup('effects', id) };
     const lines = customSummary(rs.custom, {
       bans: officialBans(getConfig(), diff, room?.size),

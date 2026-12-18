@@ -12,15 +12,15 @@
 // `potential` for another player's unit): the record is composed at it (an owned pick; a prototype has none).
 
 import { diyRecordOf } from '../../../../shared/diy.js';
-import { bondsOff } from '../../../../shared/seasons.js';
+import { operatorOff, seasonFeature } from '../../../../shared/seasons.js';
 /** @import { Bag } from './shared.js' */
-/** @import { DiyPick } from '../../../../shared/diy.js' */
+/** @import { DiyPick, DiyData } from '../../../../shared/diy.js' */
 import { isObj } from './shared.js';
 
 /**
  * The player's 自选 picks in this match (m.private.diy; {} when absent).
  * @param {Bag | null | undefined} priv
- * @returns {Record<string, any>}
+ * @returns {Bag}
  */
 export function diyPicks(priv) {
   return isObj(priv) && isObj(priv.diy) ? priv.diy : {};
@@ -29,7 +29,7 @@ export function diyPicks(priv) {
 /**
  * The pick the player's own piece / card of chess record `chess` fields: its slot's in m.private.diy, or null (not a DIY
  * slot, or one the player did not fill). A composed record (`diyFor`) names its slot itself.
- * @param {any} priv @param {any} chess
+ * @param {Bag | null | undefined} priv @param {Bag | null | undefined} chess
  */
 export function ownDiyPick(priv, chess) {
   if (!isObj(chess) || !chess.isDiy) return null;
@@ -47,8 +47,8 @@ const CACHE = new WeakMap();
 /**
  * The 自选 record of DIY slot record `chess` (normal or elite) filled with `pick` (shared/diy.js diyRecordOf), cached
  * per data; null for an illegal pick or missing data.
- * @param {any} chess the slot's own chess.json record @param {Bag | null | undefined} pick `{ charId, skillIndex, uniEquipId }`
- * @param {{ chess?: any, backups?: any }} data
+ * @param {Bag | null | undefined} chess the slot's own chess.json record @param {Bag | null | undefined} pick `{ charId, skillIndex, uniEquipId }`
+ * @param {DiyData | null | undefined} data
  */
 export function diyRecordFor(chess, pick, data) {
   if (!isObj(chess) || !chess.isDiy) return null;
@@ -67,7 +67,7 @@ export function diyRecordFor(chess, pick, data) {
 
 /**
  * The record the player's own piece / card of `chess` shows: its 自选 record (own pick), or null.
- * @param {any} chess @param {Bag | null | undefined} priv @param {{ chess?: any, backups?: any }} data
+ * @param {Bag | null | undefined} chess @param {Bag | null | undefined} priv @param {DiyData | null | undefined} data
  */
 export function ownDiyRecord(chess, priv, data) {
   const pick = ownDiyPick(priv, chess);
@@ -77,7 +77,7 @@ export function ownDiyRecord(chess, priv, data) {
 /**
  * The 自选 record a card of `chess` shows for this viewer, or null: a unit that carries `diy` (another player's — the
  * sim's UnitInfo, prep scouting, a result lineup entry), else the player's own piece / card (m.private.diy).
- * @param {any} chess @param {{ priv?: any, unit?: any, data?: any }} o
+ * @param {Bag | null | undefined} chess @param {{ priv?: Bag | null, unit?: Bag | null, data?: DiyData | null }} o
  */
 export function cardDiy(chess, { priv = null, unit = null, data = null } = {}) {
   if (!isObj(chess) || !chess.isDiy) return null;
@@ -87,7 +87,7 @@ export function cardDiy(chess, { priv = null, unit = null, data = null } = {}) {
 
 /**
  * A unit's 自选 pick with its potential (UnitInfo `diy` + `potential`, 0.2.2), or null.
- * @param {any} unit
+ * @param {Bag | null | undefined} unit
  * @returns {Bag | null}
  */
 export function unitPick(unit) {
@@ -99,20 +99,22 @@ export function unitPick(unit) {
  * id → the player's 自选 record of a filled DIY slot (both forms), else the chess record: the lookup the player's own
  * pieces and cards resolve against (names, art, position, the loadout / range of a 自选 piece — shared/protocol.js
  * resolveLoadout then reads the pick's skill and module as the record's defaults).
- * @param {(id: string) => any} getChess @param {any} priv m.private (or a getter of the current one) @param {any} data
- * @returns {(id: string) => any}
+ * @param {(id: string) => Bag | null | undefined} getChess @param {object | null | undefined | (() => object | null | undefined)} priv m.private (or a getter of the current one)
+ *   @param {DiyData | null | (() => DiyData | null)} data
+ * @returns {(id: string) => Bag | null | undefined}
  */
 export function diyGetter(getChess, priv, data) {
   return (id) => {
     const c = getChess(id);
-    return ownDiyRecord(c, typeof priv === 'function' ? priv() : priv, typeof data === 'function' ? data() : data) || c;
+    const p = /** @type {Bag | null | undefined} */ (typeof priv === 'function' ? priv() : priv);
+    return ownDiyRecord(c, p, typeof data === 'function' ? data() : data) || c;
   };
 }
 
 /**
  * id → the 自选 record of a slot filled with `pick` (another player's unit), else the chess record.
- * @param {(id: string) => any} getChess @param {Bag | null | undefined} pick @param {{ chess?: any, backups?: any }} data
- * @returns {(id: string) => any}
+ * @param {(id: string) => Bag | null | undefined} getChess @param {Bag | null | undefined} pick @param {DiyData | null | undefined} data
+ * @returns {(id: string) => Bag | null | undefined}
  */
 export function pickGetter(getChess, pick, data) {
   return (id) => {
@@ -128,7 +130,7 @@ export const isDiyRecord = (rec) => isObj(rec) && typeof rec.diyFor === 'string'
  * The player's slotted 自选 pieces this match leaves out of the shop because every bond of the operator is switched off
  * (m.private.diyBanned — the server's initDiyStock: no stock), in slot order: [{ slotId, charId, name }] (the operator's
  * name from its composed record; the charId when the data lacks it). [] without any.
- * @param {any} priv m.private @param {(id: string) => any} getChess @param {{ chess?: any, backups?: any }} data
+ * @param {Bag | null | undefined} priv m.private @param {(id: string) => Bag | null | undefined} getChess @param {DiyData | null | undefined} data
  */
 export function diyBannedPieces(priv, getChess, data) {
   const ids = Array.isArray(priv?.diyBanned) ? priv.diyBanned.filter((/** @type {unknown} */ id) => typeof id === 'string') : [];
@@ -146,14 +148,26 @@ export function diyBannedPieces(priv, getChess, data) {
 
 /**
  * Whether this match would leave 自选 pick `pick` of slot `slotId` out of the shop (the server's initDiyStock: every bond
- * of the composed record is off) — for picks the server has not judged yet, e.g. a preset the strategy draft previews.
- * @param {string} slotId @param {any} pick `{ charId, … }` @param {Set<string>} off the bonds off this match (public
- *   disabledBonds: drawn + the mode's) @param {(id: string) => any} getChess @param {{ chess?: any, backups?: any }} data
- * @param {{ coreBan?: boolean, isCore?: ((bondId: string) => boolean) | null }} [rule] the season's ban rule
- *   (shared/seasons.js bondsOff: 规程 coreBondBan — every core bond off)
+ * of the composed record is off, or a custom ruleset bans the operator) — for picks the server has not judged yet, e.g.
+ * a preset the strategy draft previews.
+ * @param {string} slotId @param {Bag | null | undefined} pick `{ charId, … }` @param {Set<string>} off the bonds off this match (public
+ *   disabledBonds: drawn + the mode's) @param {(id: string) => Bag | null | undefined} getChess @param {DiyData | null | undefined} data
+ * @param {ReturnType<typeof diyOffRule> | {}} [rule] the match's ban rule (diyOffRule)
  */
 export function diyPickOff(slotId, pick, off, getChess, data, rule = {}) {
-  if (!off?.size || !isObj(pick) || typeof pick.charId !== 'string') return false;
+  if (!isObj(pick) || typeof pick.charId !== 'string') return false;
   const chess = getChess(slotId);
-  return bondsOff((chess ? diyRecordFor(chess, pick, data) : null)?.bonds, off, rule);
+  return operatorOff(pick.charId, (chess ? diyRecordFor(chess, pick, data) : null)?.bonds, off, rule);
+}
+
+/**
+ * The ban rule of a match for diyPickOff (shared/seasons.js operatorOff): the season's (规程 coreBondBan — every core bond
+ * off) and a custom ruleset's operator settings (m.public.ruleset.custom ops.pick).
+ * @param {string | null | undefined} season @param {unknown} ruleset m.public.ruleset
+ * @param {(bondId: string) => unknown} bond a bond record by id (bonds.json)
+ */
+export function diyOffRule(season, ruleset, bond) {
+  const custom = isObj(ruleset) && isObj(ruleset.custom) ? ruleset.custom : null;
+  const pick = custom && isObj(custom.ops) && isObj(custom.ops.pick) ? /** @type {Record<string, string>} */ (custom.ops.pick) : null;
+  return { coreBan: seasonFeature(season, 'coreBondBan'), isCore: (/** @type {string} */ b) => { const r = bond(b); return isObj(r) && !!r.isCore; }, pick };
 }

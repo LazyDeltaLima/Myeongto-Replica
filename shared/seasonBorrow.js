@@ -29,7 +29,7 @@
 // customEnemyRows).
 
 import { SEASONS, seasonOf } from './seasons.js';
-import { sanitizeCustom, customBanLimits, CUSTOM_FIRST_HALF_STAGES } from './ruleset.js';
+import { sanitizeCustom, customBanLimits, customOperators, CUSTOM_FIRST_HALF_STAGES } from './ruleset.js';
 
 /** The files a borrow changes. */
 export const BORROW_FILES = Object.freeze(['stages', 'enemies', 'factions', 'bosses', 'waves', 'effects']);
@@ -293,8 +293,8 @@ export function withBorrowed(own, foreign, ids, extraStages = []) {
 /**
  * Custom settings with only what `season`'s data can use (maintainer request 2026-11-19): settings made in another
  * season — a share code, a preset kept before the settings were stored per season — name that season's bonds, leaders,
- * stages and 特训敌人 types, its bond ban range and what it borrowed. Kept: the bonds (`bonds.pick`) and leaders
- * (`bosses.ban`) the season has; `bosses.extra` only the leaders another season lends it (borrowPlan); the ban counts
+ * stages and 特训敌人 types, its bond ban range and what it borrowed. Kept: the bonds (`bonds.pick`), operators
+ * (`ops.pick`: shared/ruleset.js customOperators of its chess and backups) and leaders (`bosses.ban`) the season has; `bosses.extra` only the leaders another season lends it (borrowPlan); the ban counts
  * within its range (customBanLimits); `stages.firstHalf` only where its data has those stages; `stages.extra` only
  * what another season lends it (borrowPlan: not its own, not one that plays as its own); `stages.ban` only its own
  * stages and those extra ones; `types.pick` 'ban' / 'force' of its own draw and 'allow' / 'force' of a type another
@@ -305,7 +305,7 @@ export function withBorrowed(own, foreign, ids, extraStages = []) {
  * match ignores whatever this drops (GameData keeps the ids its data knows and caps the ban counts), so a fitted ruleset
  * plays the same; the room's summary and the dialog then show what the match plays.
  * @param {unknown} raw custom settings
- * @param {{ bonds?: unknown, bosses?: unknown, stages?: unknown, factions?: unknown, config?: unknown, effects?: unknown }} own the season's
+ * @param {{ bonds?: unknown, bosses?: unknown, stages?: unknown, factions?: unknown, config?: unknown, effects?: unknown, chess?: unknown, backups?: unknown }} own the season's
  *   own files (a borrowed record in them is skipped)
  * @param {[string, PlanFiles][]} foreign [season, files] in borrowSeasons(season) order
  * @param {{ season?: string, from?: string | null }} [opts]
@@ -332,6 +332,8 @@ export function fitCustomToSeason(raw, own, foreign, { season, from = null } = {
   }
   const ownBonds = own?.bonds;
   const bondPick = isObj(ownBonds) ? Object.fromEntries(keep(Object.entries(bonds.pick), ([k]) => Object.hasOwn(ownBonds, k))) : bonds.pick;
+  const ops = isObj(own?.chess) ? new Set(customOperators(own.chess, own.backups).map((o) => o.charId)) : null;
+  const opPick = ops ? Object.fromEntries(keep(Object.entries(c.ops.pick), ([k]) => ops.has(k))) : c.ops.pick;
   const bossBan = ownBosses ? keep(c.bosses.ban, (id) => Object.hasOwn(ownBosses, id)) : c.bosses.ban;
   // what another season lends: borrowPlan on the own records only (a room's borrowed ones are in a browser's view)
   const fxIds = [...new Set(strs(Object.values(c.enemies.rounds).map((o) => o.fx)).filter((x) => x !== ''))].sort();
@@ -368,6 +370,7 @@ export function fitCustomToSeason(raw, own, foreign, { season, from = null } = {
       ...c,
       enemies: { ...c.enemies, rounds },
       bonds: { ...bonds, banCore, banAddon, pick: bondPick },
+      ops: { pick: opPick },
       types: { ...c.types, pick: typePick },
       bosses: { ...c.bosses, ban: bossBan, extra: bossExtra },
       stages: { ...c.stages, firstHalf, extra, ban },

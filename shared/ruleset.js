@@ -66,12 +66,16 @@ export const isQueuePreset = (v) => typeof v === 'string' && QUEUE_PRESETS.inclu
 
 /**
  * The settings' format version (the stored presets and the share codes carry it; sanitizeCustom reads older ones). 2:
- * the enemies' round effects (`enemies.base` / `enemies.rounds`) in place of the stat percents and steps.
+ * the enemies' round effects (`enemies.base` / `enemies.rounds`) in place of the stat percents and steps. 3: the
+ * operators set one by one (`ops.pick`).
  */
-export const CUSTOM_VERSION = 2;
+export const CUSTOM_VERSION = 3;
 
-/** The largest custom settings object the wire takes (JSON length; protocol.js isCustomWire): every round set too. */
-export const CUSTOM_MAX_JSON = 8192;
+/**
+ * The largest custom settings object the wire takes (JSON length; protocol.js isCustomWire): every round set and every
+ * operator of a season set one by one too.
+ */
+export const CUSTOM_MAX_JSON = 16384;
 
 /**
  * The ranges of the numeric settings (maintainer decisions 2026-10-18). The bond ban counts keep the official range of
@@ -93,6 +97,8 @@ export const CUSTOM_LIMITS = Object.freeze({
   weight: Object.freeze([0, 100]),
   /** list / map sizes: far above the data's 23 bonds, 10 leaders and 11 stages */
   ids: 48,
+  /** the operators set one by one (ops.pick): far above a season's 112 shop and 50 自选 operators */
+  ops: 256,
 });
 
 /**
@@ -116,6 +122,12 @@ export const CUSTOM_PREP_MODES = Object.freeze(['official', 'x1.5', 'x2', 'fixed
 /** A bond's setting: random (absent: left to the draw), always banned (official absence), never drawn. */
 export const CUSTOM_BOND_PICKS = Object.freeze(['ban', 'allow']);
 /**
+ * An operator's setting (ops.pick, maintainer decision 2026-12-18): as the bonds leave it (absent: out of the shop and
+ * of the 自选 stock once every bond of it is absent — shared/seasons.js operatorOff), out every match, or in every match
+ * whatever its bonds.
+ */
+export const CUSTOM_OP_PICKS = Object.freeze(['ban', 'allow']);
+/**
  * A 特训敌人 type's setting: random (absent: left to the draw), never drawn, always drawn; 'allow' joins another
  * season's type to the draw (shared/seasonBorrow.js — absent, such a type stays out).
  */
@@ -126,6 +138,8 @@ export const OFFICIAL_TYPE_COUNT = 3;
 /**
  * Every custom setting at its official value. `null` = the difficulty's own value (the bond ban counts, the round count).
  *   bonds    banCore / banAddon: bonds drawn absent each match · noLayerCap: no 999-layer cap · pick: { bondId: 'ban'|'allow' }
+ *   ops      pick: { charId: 'ban'|'allow' } — a shop operator (customOperators) or a 自选 pick out of the shop / 自选 stock
+ *            every match, or in it whatever bonds are absent (CUSTOM_OP_PICKS; the 自选 lineup still takes a banned one)
  *   enemies  the round effects of every enemy, the leaders too (maintainer decisions 2026-12-04, 2026-12-07): base — the
  *            order the rounds take their ENEMY effect from (CUSTOM_ENEMY_BASES, null = the room's difficulty's own) ·
  *            rounds: { [round]: { fx?, sp?, w? } } the rounds set by hand, only the fields set (absent = the base's):
@@ -149,6 +163,7 @@ export const OFFICIAL_TYPE_COUNT = 3;
 export const CUSTOM_OFFICIAL = deepFreeze({
   v: CUSTOM_VERSION,
   bonds: { banCore: null, banAddon: null, noLayerCap: false, pick: {} },
+  ops: { pick: {} },
   enemies: { base: null, rounds: {} },
   leaders: { hp: 100, atk: 100, def: 100, res: 100 },
   types: { count: null, pick: {} },
@@ -163,6 +178,7 @@ export const CUSTOM_OFFICIAL = deepFreeze({
  * @typedef {{
  *   v: number,
  *   bonds: { banCore: number|null, banAddon: number|null, noLayerCap: boolean, pick: Record<string, string> },
+ *   ops: { pick: Record<string, string> },
  *   enemies: { base: string|null, rounds: Record<string, CustomRound> },
  *   leaders: { hp: number, atk: number, def: number, res: number },
  *   types: { count: number|null, pick: Record<string, string> },
@@ -226,13 +242,13 @@ export function sanitizeCustom(raw) {
   /** @param {string} k @returns {Record<string, unknown>} */
   const sec = (k) => { const v = r[k]; return isObj(v) ? v : {}; };
   const O = CUSTOM_OFFICIAL;
-  const b = sec('bonds'), e = sec('enemies'), l = sec('leaders'), ty = sec('types'), bo = sec('bosses'), s = sec('stages'), f = sec('flow'), p = sec('pool');
+  const b = sec('bonds'), o = sec('ops'), e = sec('enemies'), l = sec('leaders'), ty = sec('types'), bo = sec('bosses'), s = sec('stages'), f = sec('flow'), p = sec('pool');
   const pct = (/** @type {unknown} */ v, /** @type {number} */ d) => intIn(v, CUSTOM_LIMITS.pct, d);
-  /** @param {unknown} m @param {readonly string[]} list */
-  const picks = (m, list) => {
+  /** @param {unknown} m @param {readonly string[]} list @param {number} [max] */
+  const picks = (m, list, max = CUSTOM_LIMITS.ids) => {
     /** @type {Record<string, string>} */
     const out = {};
-    if (isObj(m)) for (const k of Object.keys(m).filter(isIdStr).sort().slice(0, CUSTOM_LIMITS.ids)) { const v = m[k]; if (typeof v === 'string' && list.includes(v)) out[k] = v; }
+    if (isObj(m)) for (const k of Object.keys(m).filter(isIdStr).sort().slice(0, max)) { const v = m[k]; if (typeof v === 'string' && list.includes(v)) out[k] = v; }
     return out;
   };
   const pick = picks(b.pick, CUSTOM_BOND_PICKS);
@@ -246,6 +262,7 @@ export function sanitizeCustom(raw) {
       noLayerCap: bool(b.noLayerCap, O.bonds.noLayerCap),
       pick,
     },
+    ops: { pick: picks(o.pick, CUSTOM_OP_PICKS, CUSTOM_LIMITS.ops) },
     enemies: { base: oneOf(e.base, CUSTOM_ENEMY_BASES, null), rounds: customRounds(e.rounds) },
     leaders: { hp: pct(l.hp, 100), atk: pct(l.atk, 100), def: pct(l.def, 100), res: pct(l.res, 100) },
     types: { count: intOrNull(ty.count, CUSTOM_LIMITS.types), pick: picks(ty.pick, CUSTOM_TYPE_PICKS) },
@@ -462,7 +479,8 @@ export function officialBans(config, difficulty, size) {
 
 /**
  * The settings that differ from the official ones, as dotted paths grouped by the dialog's tab (`bonds.banCore`,
- * `bonds.pick.yanShip`, `bosses.ban.boss_5`, `enemies.rounds.6.sp` …: one per bond, leader, stage and round field set).
+ * `bonds.pick.yanShip`, `ops.pick.char_1035_wisdel`, `bosses.ban.boss_5`, `enemies.rounds.6.sp` …: one per bond, operator,
+ * leader, stage and round field set).
  * `base` gives the difficulty's own values of the `null` fields (bans { core, addon }, rounds, the difficulty the
  * enemies' base order names): an explicit value equal to them is no difference.
  * @param {unknown} raw
@@ -478,6 +496,7 @@ export function customDiffs(raw, base = {}) {
   if (!same(c.bonds.banAddon, base.bans?.addon)) out.push('bonds.banAddon');
   if (c.bonds.noLayerCap !== O.bonds.noLayerCap) out.push('bonds.noLayerCap');
   for (const k of Object.keys(c.bonds.pick)) out.push(`bonds.pick.${k}`);
+  for (const k of Object.keys(c.ops.pick)) out.push(`ops.pick.${k}`);
   if (c.enemies.base !== null && c.enemies.base !== base.difficulty) out.push('enemies.base');
   for (const [r, o] of Object.entries(c.enemies.rounds)) for (const k of Object.keys(o)) out.push(`enemies.rounds.${r}.${k}`);
   for (const [k, v] of Object.entries(c.leaders)) if (v !== /** @type {Record<string, unknown>} */ (O.leaders)[k]) out.push(`leaders.${k}`);
@@ -496,6 +515,40 @@ export function customDiffs(raw, base = {}) {
   if (c.flow.prep !== O.flow.prep) out.push('flow.prep');
   for (const k of /** @type {const} */ (['lpCapOff', 'lpShared', 'routePreview', 'bandDup'])) if (c.flow[k] !== O.flow[k]) out.push(`flow.${k}`);
   for (const k of /** @type {const} */ (['chess', 'items'])) if (c.pool[k] !== O.pool[k]) out.push(`pool.${k}`);
+  return out;
+}
+
+/**
+ * Whether a data/chess.json record is a shop operator: a visible base (normal) chess with a whole tier — not an elite
+ * form, a 自选 slot or a hidden twin (server/match/gamedata.js visibleChess; the custom rules' 干员 tab).
+ * @param {unknown} c @returns {c is Record<string, unknown>}
+ */
+export const isShopChess = (c) => isObj(c) && !!c.visible && !c.isGolden && !c.isDiy && !c.isHidden && Number.isInteger(c.tier);
+
+/**
+ * The operators a custom ruleset sets one by one (ops.pick) in a season's data: its shop operators (isShopChess) by tier
+ * and shopSortId, then its 自选 picks (data/backups.json diy.operators: the picks this server offers) in table order,
+ * each charId once. `tier` is null for a 自选 pick.
+ * @param {unknown} chess data/chess.json @param {unknown} backups data/backups.json
+ * @returns {{ charId: string, tier: number | null, name: string, bonds: string[] }[]}
+ */
+export function customOperators(chess, backups) {
+  const seen = new Set();
+  /** @type {{ charId: string, tier: number | null, name: string, bonds: string[] }[]} */
+  const out = [];
+  /** @param {unknown} id @param {number | null} tier @param {Record<string, unknown>} r */
+  const add = (id, tier, r) => {
+    if (typeof id !== 'string' || !id || seen.has(id)) return;
+    seen.add(id);
+    out.push({ charId: id, tier, name: typeof r.name === 'string' ? r.name : id, bonds: Array.isArray(r.bonds) ? r.bonds.filter((x) => typeof x === 'string') : [] });
+  };
+  const shop = Object.values(isObj(chess) ? chess : {}).filter(isShopChess);
+  /** @param {unknown} v */
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  shop.sort((x, y) => num(x.tier) - num(y.tier) || num(x.shopSortId) - num(y.shopSortId) || String(x.chessId).localeCompare(String(y.chessId)));
+  for (const c of shop) add(c.charId, /** @type {number} */ (c.tier), c);
+  const diy = isObj(backups) && isObj(backups.diy) && isObj(backups.diy.operators) ? backups.diy.operators : {};
+  for (const [id, r] of Object.entries(diy)) if (isObj(r)) add(id, null, r);
   return out;
 }
 

@@ -57,6 +57,16 @@ test('diyPickOff: a pick not sent yet (the draft\'s preset preview) is off when 
   assert.equal(G.diyPickOff('chess_nope', pick, new Set(wisdelBonds), getChess, D), false, 'no slot');
 });
 
+test('diyPickOff + diyOffRule: a custom ruleset\'s operator setting (ops.pick) decides before the bonds', () => {
+  const wisdelBonds = DATA.backups.diy.operators[WISDEL].bonds;
+  const pick = { charId: WISDEL, skillIndex: 0 };
+  const bond = (/** @type {string} */ b) => DATA.bonds[b];
+  const rule = (/** @type {string} */ v) => G.diyOffRule('act2autochess', { preset: 'custom', custom: { ops: { pick: { [WISDEL]: v } } } }, bond);
+  assert.equal(G.diyPickOff(T6A, pick, new Set(), getChess, D, rule('ban')), true, 'banned with nothing off');
+  assert.equal(G.diyPickOff(T6A, pick, new Set(wisdelBonds), getChess, D, rule('allow')), false, 'allowed with every bond off');
+  assert.equal(G.diyPickOff(T6A, pick, new Set(wisdelBonds), getChess, D, G.diyOffRule('act2autochess', null, bond)), true, 'no ruleset: the bonds');
+});
+
 test('#11 the match-info model and its line: the own banned 自选 piece is named; nothing without priv / diyBanned', () => {
   const pub = { bannedChess: [], drawnDisabledBonds: [], modeId: 'mode_multi_hard' };
   const model = matchInfoModel(pub, { bonds: [], chess: getChess, priv, diyData: D });

@@ -27,7 +27,7 @@
 import { getConfig, getMode } from '../data.js';
 import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
-import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff } from '../../shared/ruleset.js';
+import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff, isShopChess } from '../../shared/ruleset.js';
 import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf } from '../../shared/constants.js';
 
 /**
@@ -193,10 +193,7 @@ export class GameData {
     this._items = this.raw.items && typeof this.raw.items === 'object' ? this.raw.items : {};
     this._bonds = this.raw.bonds && typeof this.raw.bonds === 'object' ? this.raw.bonds : {};
     /** visible, shop-eligible base (normal) chess ids */
-    this.visibleChess = Object.keys(chess).filter((id) => {
-      const c = chess[id];
-      return c && c.visible && !c.isGolden && !c.isDiy && !c.isHidden && Number.isInteger(c.tier);
-    }).sort();
+    this.visibleChess = Object.keys(chess).filter((id) => isShopChess(chess[id])).sort();
     /**
      * Shop item ids by tier (sim/simdata.js isShopItem: normal EQUIP, not hidden, not effect-only — the special
      * 维式重锤 and 突变细胞 are never sold). Every "shop item" draw uses it: the shop item slot (pool.js), the 道具补给 /
@@ -934,6 +931,15 @@ export class GameData {
   bondPick(bondId) {
     const p = this.custom?.bonds?.pick;
     return p && Object.hasOwn(p, bondId) ? p[bondId] : null;
+  }
+  /**
+   * A custom ruleset's operator settings (ops.pick: charId → 'ban' | 'allow'; shared/seasons.js operatorOff), null =
+   * none (the official rules: the bonds alone decide).
+   * @returns {Readonly<Record<string, string>> | null}
+   */
+  get opPicks() {
+    const p = this.custom?.ops?.pick;
+    return p && Object.keys(p).length ? p : null;
   }
 
   get bandDraft() {

@@ -39,7 +39,7 @@ import { KITTED_CHARS } from '../../sim/content/kits/index.js';
 import { checkDiyPicks } from '../../../shared/protocol.js';
 import { diyRecord, diySlot, diyTokenOwner } from '../../../shared/diy.js';
 import { atPotential } from '../../../shared/potential.js';
-import { bondsOff, seasonFeature } from '../../../shared/seasons.js';
+import { operatorOff, seasonFeature } from '../../../shared/seasons.js';
 
 const posIntOr = (/** @type {unknown} */ v, /** @type {number} */ d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
 const isObj = (/** @type {unknown} */ v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -147,7 +147,7 @@ export class PlayerDiy {
   /**
    * Fix the 自选 picks for the match (see the header): the seat's picks re-checked against this match's data and kits;
    * a slot whose record cannot be composed is left empty. With picks, `this.gd` becomes the player's data view.
-   * @param {any} picks `{ [slotBaseId]: { charId, skillIndex?, uniEquipId? } | null }`
+   * @param {unknown} picks `{ [slotBaseId]: { charId, skillIndex?, uniEquipId? } | null }`
    * @param {{ kitted?: Iterable<string> }} [opts] the operators with a kit (default: the registry's KITTED_CHARS; tests may
    *   widen it to slot an operator whose kit is still being written)
    * @returns {boolean} false when the picks are malformed (nothing changes) or the player is a bot
@@ -187,7 +187,8 @@ export class PlayerDiy {
 
   /**
    * The stock of each slotted DIY piece (see the header), once the match has drawn its bans: `off` = the bonds switched
-   * off this match (drawn + the mode's static list). A piece all of whose bonds are off gets none (`diyBanned`).
+   * off this match (drawn + the mode's static list). A piece all of whose bonds are off gets none (`diyBanned`), and so
+   * does an operator a custom ruleset bans, while one it allows keeps its stock (gd.opPicks; shared/seasons.js operatorOff).
    * @param {Set<string>} off
    * @this {PlayerState}
    */
@@ -195,11 +196,12 @@ export class PlayerDiy {
     this.diyStock = new DiyStock();
     const banned = [];
     const gd = this.m.gd;
+    const rule = { coreBan: seasonFeature(this.m.season, 'coreBondBan'), isCore: (/** @type {string} */ b) => !!gd.bond(b)?.isCore, pick: gd.opPicks };
     for (const slotId of Object.keys(this.diy || {})) {
       const rec = this._diyRecords.get(slotId);
       const slot = diySlot(slotId, gd.raw);
       if (!rec || !slot) continue;
-      if (bondsOff(rec.bonds, off, { coreBan: seasonFeature(this.m.season, 'coreBondBan'), isCore: (b) => !!gd.bond(b)?.isCore })) { banned.push(slotId); continue; }
+      if (operatorOff(this.diy[slotId]?.charId, rec.bonds, off, rule)) { banned.push(slotId); continue; }
       const cap = gd.poolCopies(slotId);
       if (!(cap > 0)) continue;
       this.diyStock.entries.set(slotId, { cap, left: cap, tier: gd.tierOf(slotId), shopLevel: slot.shopLevel });

@@ -2478,8 +2478,9 @@
       },
       "custom": {
         "rules": {
-          "v": 2,
+          "v": 3,
           "bonds": {"banCore":1,"banAddon":2,"noLayerCap":false,"pick":{"sargonShip":"allow","yanShip":"ban"}},
+          "ops": {"pick":{}},
           "enemies": {"base":null,"rounds":{}},
           "leaders": {"hp":100,"atk":100,"def":100,"res":100},
           "types": {"count":null,"pick":{}},
@@ -2585,8 +2586,9 @@
       },
       "custom": {
         "rules": {
-          "v": 2,
+          "v": 3,
           "bonds": {"banCore":null,"banAddon":null,"noLayerCap":true,"pick":{}},
+          "ops": {"pick":{}},
           "enemies": {"base":"HARD","rounds":{"5":{"fx":"aceffect_enemy_3"},"8":{"fx":""},"15":{"fx":"aceffect_enemy_2_2"}}},
           "leaders": {"hp":70,"atk":130,"def":80,"res":200},
           "types": {"count":null,"pick":{}},

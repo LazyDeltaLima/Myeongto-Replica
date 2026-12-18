@@ -40,7 +40,7 @@ import { bondIconUrl } from './assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
 import { data, localAsset } from '../data.js';
 import { t, dn } from '../../../shared/i18n.js';
-import { customSummary, CustomRulesInfo } from './customSummary.js';
+import { customSummary, CustomRulesInfo, customOpNames } from './customSummary.js';
 import { officialBans } from '../../../shared/ruleset.js';
 
 /** @typedef {import('../data.js').DataJson} DataJson */
@@ -119,7 +119,8 @@ function customLines(pub, bonds, mode, bans) {
   const rs = pub?.ruleset;
   if (rs?.preset !== 'custom') return null;
   const bondNames = new Map(bonds.map((b) => [b.bondId, b.name]));
-  const name = (/** @type {string} */ kind, /** @type {string} */ id) => (kind === 'bond' ? bondNames.get(id) : kind === 'type' ? data.lendable('types', id)?.name
+  const opNames = customOpNames(data.get('chess'), data.get('backups'));
+  const name = (/** @type {string} */ kind, /** @type {string} */ id) => (kind === 'bond' ? bondNames.get(id) : kind === 'op' ? opNames.get(id) : kind === 'type' ? data.lendable('types', id)?.name
     : kind === 'stage' ? data.lendable('stages', id)?.name : kind === 'effect' ? data.lookup('effects', id)?.name : data.lookup('bosses', id)?.name) || id;
   return customSummary(rs.custom, {
     solo: String(/** @type {Pub} */ (pub).modeId || '').includes('single'),

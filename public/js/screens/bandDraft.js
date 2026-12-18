@@ -61,9 +61,8 @@ import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchIntelDialog } from '../ui/matchIntel.js';
 import { MatchInfoDialog, matchInfoModel, ChessIcon } from '../ui/matchInfo.js';
 import { actions, act } from '../ui/gameActions.js';
-import { normalizeDraft, sortedPlayers, diyPickOff, startStepCount, hasDiyChooseStep } from '../ui/gameLogic.js';
+import { normalizeDraft, sortedPlayers, diyPickOff, diyOffRule, startStepCount, hasDiyChooseStep } from '../ui/gameLogic.js';
 import { store, useStore } from '../store.js';
-import { seasonFeature } from '../../../shared/seasons.js';
 import { lpSharedBandOff } from '../../../shared/ruleset.js';
 import { FactionIcon } from '../ui/faction.js';
 import { diyPresetStore, bandPresetChoice, bandRecommendation, linkBand, selectPreset, clearRosterSlot, choiceRoster, KEEP_LINK, BASE_LINK, presetSeasonOf } from '../ui/diyPresets.js';
@@ -523,7 +522,7 @@ export function DraftPresetRow({ band, choice, link, presets, base, live, off, l
   const diyData = { chess: data.get('chess'), backups: data.get('backups') };
   /** @param {string} id */
   const getChess = (id) => data.lookup('chess', id);
-  const rule = { coreBan: seasonFeature(store.get().room?.season, 'coreBondBan'), isCore: (/** @type {string} */ b) => !!data.lookup('bonds', b)?.isCore };
+  const rule = diyOffRule(store.get().room?.season, store.get().match?.public?.ruleset, (b) => data.lookup('bonds', b));
   return html`<div class="draft-preset" data-testid="draft-preset">
     <div class="draft-preset__head" title=${t('确认选择时套用，超时自动选择时也会套用；选择阵营预设时聊天阵营一并切换')}><${MicroLabel} tone="mint">DIY PRESET</${MicroLabel}><label for="draft-preset-sel">${t('自选预设')}</label>
       ${tags.map((k) => html`<span key=${k} class=${`draft-preset__tag is-${TAG[k][0]}`}>${TAG[k][1]}</span>`)}</div>

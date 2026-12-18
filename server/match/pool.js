@@ -25,7 +25,7 @@
 // (`extra`, after its own): one player's 自选 stock (0.2.0, player/diy.js diyRollEntries) — weighted by its copies like
 // any chess, drawn by that player's shop only.
 
-import { bondsOff } from '../../shared/seasons.js';
+import { operatorOff } from '../../shared/seasons.js';
 /** @import { Piece } from './player/pieces.js' */
 /** @typedef {ReturnType<typeof import('../sim/rng.js').createRng>} Rng */
 
@@ -38,7 +38,8 @@ import { bondsOff } from '../../shared/seasons.js';
  * is never drawn; the counts are drawn from the bonds left to the draw. The draw shuffles the same lists as the official
  * one and takes the first eligible ones, so the rng stream (and every later setup draw) is the official one.
  * 规程 (shared/seasons.js coreBondBan, `opts.coreBan`): an operator with a core bond is banned once every core bond of it is
- * in D ∪ inactive, its add-on bonds or not (shared/seasons.js bondsOff).
+ * in D ∪ inactive, its add-on bonds or not (shared/seasons.js bondsOff). A custom ruleset's operator settings
+ * (gd.opPicks, maintainer decision 2026-12-18) ban an operator every match or keep it whatever its bonds (bannedChessFor).
  * 规程's solo match (shared/seasons.js soloBondGroups, `opts.soloGroups`; not a custom ruleset, which keeps its own counts):
  * the core bonds are not drawn by count but split in two (`groups`, each in table order): the same shuffle of the core
  * list as the official draw, its first ⌊n/2⌋ the right group, the rest the left one. The briefing picks the group that
@@ -57,8 +58,8 @@ export function drawDisabledBonds(gd, rng, { coreBan = false, soloGroups = false
     const bond = gd.bond(b);
     return bond && Number(bond.weight) > 0 && !gd.modeInactiveBonds.has(b);
   });
-  const core = eligible.filter((b) => /** @type {Record<string, any>} */ (gd.bond(b)).isCore);
-  const addon = eligible.filter((b) => !/** @type {Record<string, any>} */ (gd.bond(b)).isCore);
+  const core = eligible.filter((b) => /** @type {Record<string, unknown>} */ (gd.bond(b)).isCore);
+  const addon = eligible.filter((b) => !/** @type {Record<string, unknown>} */ (gd.bond(b)).isCore);
   /** @param {string} b */
   const random = (b) => gd.bondPick(b) == null;
   const forced = eligible.filter((b) => gd.bondPick(b) === 'ban');
@@ -81,14 +82,16 @@ export function drawDisabledBonds(gd, rng, { coreBan = false, soloGroups = false
 
 /**
  * The visible chess banned when `off` are the bonds off this match (drawn + the mode's static list): every bond of it
- * off, or with `coreBan` every core bond of it (shared/seasons.js bondsOff). No randomness.
+ * off, or with `coreBan` every core bond of it — unless a custom ruleset sets the operator (gd.opPicks: 'ban' always
+ * banned, 'allow' never; shared/seasons.js operatorOff). No randomness.
  * @param {import('./gamedata.js').GameData} gd @param {Set<string>} off @param {boolean} [coreBan]
  * @returns {string[]}
  */
 export function bannedChessFor(gd, off, coreBan = false) {
   /** @param {string} b */
   const isCore = (b) => !!gd.bond(b)?.isCore;
-  return gd.visibleChess.filter((id) => bondsOff(gd.chess(id)?.bonds, off, { coreBan, isCore }));
+  const pick = gd.opPicks;
+  return gd.visibleChess.filter((id) => { const c = gd.chess(id); return operatorOff(c?.charId, c?.bonds, off, { coreBan, isCore, pick }); });
 }
 
 /**
@@ -286,7 +289,7 @@ export class SharedPool {
  * so the rolls keep leaving the item out until enough copies leave ownership; a piece that leaves takes its mark along.
  */
 export class SharedItemPool {
-  /** @param {import('./gamedata.js').GameData} gd @param {() => Iterable<any>} players every seat of the match (eliminated ones hold nothing) */
+  /** @param {import('./gamedata.js').GameData} gd @param {() => Iterable<import('./PlayerState.js').PlayerState>} players every seat of the match (eliminated ones hold nothing) */
   constructor(gd, players) { this.gd = gd; this.players = players; }
   /**
    * The cap of an item's base, or null (uncapped).

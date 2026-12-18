@@ -73,7 +73,7 @@ test('presets: add (shown in the picker), save, rename, delete; the lobby settin
   assert.equal(S.presetOf('p1'), null);
   assert.equal(S.customRulesStore.get().active, null, 'the shown preset was deleted');
   assert.equal(S.customDraft().flow.rounds, 18, 'the lobby settings stay');
-  assert.equal(stored().v, 2);
+  assert.equal(stored().v, 3);
 });
 
 test('the preset list is bounded', () => {
@@ -111,7 +111,7 @@ test('share code: only the settings that differ from the official ones, compress
     leaders: { hp: 150 }, stages: { ban: ['act2autochess_m02'] } });
   assert.deepEqual(S.customDelta(CUSTOM_OFFICIAL), {});
   const code = await S.encodeCustomCode(rules);
-  assert.match(code, /^SPC2j?\.[A-Za-z0-9_-]+$/);
+  assert.match(code, /^SPC3j?\.[A-Za-z0-9_-]+$/);
   assert.ok(code.length < 240, `short: ${code.length}`);
   const back = await S.decodeCustomCode(` ${code.slice(0, 20)}\n${code.slice(20)} `);
   assert.equal(back.ok, true);
@@ -181,9 +181,9 @@ test('the lobby and the room: room.create / room.setRuleset carry the settings; 
   assert.match(read('public/index.html'), /css\/screens\/custom-rules\.css/);
 });
 
-test('the dialog has its six tabs and no 「后续更新生效」 tag (a match reads every setting); every text has its English', async () => {
+test('the dialog has its seven tabs and no 「后续更新生效」 tag (a match reads every setting); every text has its English', async () => {
   const { CUSTOM_TABS } = await import('../../public/js/ui/customRules.js');
-  assert.deepEqual([...CUSTOM_TABS], ['bonds', 'enemies', 'types', 'bosses', 'stages', 'flow']);
+  assert.deepEqual([...CUSTOM_TABS], ['bonds', 'ops', 'enemies', 'types', 'bosses', 'stages', 'flow']);
   assert.doesNotMatch(read('public/js/ui/customRules.js'), /后续更新生效|PENDING/);
   const en = JSON.parse(read('public/i18n/en.json'));
   const src = read('public/js/ui/customRules.js');
