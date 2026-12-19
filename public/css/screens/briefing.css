@@ -195,8 +195,9 @@
 .ibd__mark, .ibd__x { position: absolute; left: calc(50% + var(--ou) * 10); top: calc(50% - var(--ou) * 51); width: calc(var(--ou) * 38); height: calc(var(--ou) * 38); }
 .ibd__x { display: grid; place-items: center; border-radius: 50%; background: var(--red); color: #fff; }
 .ibd__x .icon { width: 70%; height: 70%; }
-.ibd__name { position: absolute; left: 50%; top: calc(var(--ou) * 115); width: calc(var(--ou) * 140); transform: translateX(-50%);
-  text-align: center; white-space: nowrap; font-size: max(calc(var(--ou) * 19), 10px); line-height: 1.1; color: rgba(244, 244, 244, .6); }
+/* line-height 1.3, lifted 0.1em: the CJK glyphs overflow a 1.1 box by 2-3 px (the text stays where it was) */
+.ibd__name { position: absolute; left: 50%; top: calc(var(--ou) * 115); width: calc(var(--ou) * 140); transform: translate(-50%, -.1em);
+  text-align: center; white-space: nowrap; font-size: max(calc(var(--ou) * 19), 10px); line-height: 1.3; color: rgba(244, 244, 244, .6); }
 .ibd:not(.is-off) .ibd__name { color: rgba(244, 244, 244, .85); }
 /* the bond panel of a banned group: 110 × 130, disc 12 above the middle, 45-unit glyph box, mark at (30, 28), name 52 under */
 .ibd--sm { height: calc(var(--ou) * 130); }
