@@ -5,12 +5,17 @@
 // AutoChessDragState._equipStatusPanel), EN client; sprites img_EquipSlot_* from the same bundle
 // (tools/local-extract/extract.py ui/battle job). Root scale 0.8; the pill (334 × 152, pivot bottom centre) stands 120
 // units over the follow point; per slot (±54 of the pill centre, +2): a #1e1e1e box 90 × 90, the item icon, a white
-// sliced frame (img_EquipSlot_frame2, border 4); the slot the item goes into (index = equipped count) adds Root_Empty
+// sliced frame (img_EquipSlot_frame2, border 4). The icon is the item's skill icon, grey / gold plate drawn in, as on the
+// detail card's equipped-item row: _GetEquipIconSprite takes ArtCollection.GetSkillIcon of the equipment chess's
+// mainSkill (the same chess data as that row) — official client (docs/rules/ui.md 「정비 화면 HUD」 「장비 아이콘
+// 바탕」); the bare item picture only when the manifest lacks the skill icon; the slot the item goes into (index = equipped count) adds Root_Empty
 // (img_EquipSlot_frame3 + img_EquipSlot_SlotGlow × #55ffeb additive, alpha 1 ↔ .4 over .7 s); both slots used (the drop
 // opens the replace dialog): red brackets (frame1_red) and the dark-red matte (img_EquipSlot_glow α .71) with the swap
 // icon and a pulsing label. Show / close / equipped timings are the prefab's legacy clips. [추정] the follow point:
 // .7 of the hovered tile's depth (KR capture: the pill's bottom ≈ the tile's far edge); the full-state label text is
-// set at run time (not in the data) — 「장비 교체」 here. Without the sprites nothing is drawn (upstream look).
+// set at run time (not in the data) — 「장비 교체」 here. The sprites come from the local client art, else from the public
+// mirror's copy (data/assets.json `ui['equipSlot/img_equipslot_<name>']`, as the swap dialog's art); without either
+// nothing is drawn (upstream look).
 //
 // An operator with more slots (规程's “暴躁铁皮”: 4, elite 6 — its record's `equipSlots`) gets the pill widened by one
 // 108-unit slot each, with a frame per slot [추정·화면: the official panel of such an operator is not seen yet — the CN
@@ -23,7 +28,8 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
 import { localAsset, data } from '../data.js';
-import { itemIconUrl } from './assetUrls.js';
+import { itemIconUrl, uiUrl } from './assetUrls.js';
+import { itemSkillIconUrl } from './gameComponents.js';
 import { canPlace, dropIntent, tileKey } from './gameLogic.js';
 import { useTileScreen } from './facingWheel.js';
 import { t } from '../../../shared/i18n.js';
@@ -42,14 +48,15 @@ export const FOLLOW_DEPTH = 0.7;
 /** @typedef {NonNullable<ReturnType<typeof equipHoverState>> & { equipped?: boolean }} HoverState */
 
 /**
- * The popup sprites when the local client art is installed, else null (no popup — the upstream look).
+ * The popup sprites from the local client art, else the public mirror's copy; null when a sprite is in neither (no popup —
+ * the upstream look).
  * @returns {Record<string, string> | null}
  */
 export function equipHoverArt() {
   /** @type {Record<string, string>} */
   const out = {};
   for (const k of SPRITES) {
-    const url = localAsset(G, `img_EquipSlot_${k}`);
+    const url = localAsset(G, `img_EquipSlot_${k}`) || uiUrl(data.get('assets'), `equipSlot/img_equipslot_${k.toLowerCase()}`);
     if (!url) return null;
     out[k] = url;
   }
@@ -60,12 +67,14 @@ export function equipHoverArt() {
  * What the popup shows while item `itemUid` is dragged over `tile` (render/drag.js tileHover: { row, col, area, idx }):
  * the operator there takes it (canPlace 'equip'), else null.
  * @param {PlaceCtx | null | undefined} ctx @param {number} itemUid
- * @param {{ row: number, col: number, area: string, idx?: number } | null | undefined} tile
+ * @param {{ row: number, col: number, area?: string, idx?: number } | null | undefined} tile
  */
 export function equipHoverState(ctx, itemUid, tile) {
-  if (!ctx?.pieces || !tile || (tile.area !== 'board' && tile.area !== 'hand')) return null;
+  // the fallback field (ui/fallbackField.js, no WebGL) reports board tiles as { row, col } without an area
+  const area = tile ? tile.area ?? 'board' : null;
+  if (!ctx?.pieces || !tile || (area !== 'board' && area !== 'hand')) return null;
   /** @type {{ area: 'board', row: number, col: number } | { area: 'hand', idx: number }} */
-  const target = tile.area === 'board' ? { area: 'board', row: tile.row, col: tile.col } : { area: 'hand', idx: tile.idx ?? tile.col };
+  const target = area === 'board' ? { area: 'board', row: tile.row, col: tile.col } : { area: 'hand', idx: tile.idx ?? tile.col };
   const res = canPlace(ctx, itemUid, target);
   if (!res.ok || res.action !== 'equip') return null;
   const occ = target.area === 'hand' ? ctx.handAt?.get(target.idx) : ctx.boardAt?.get(tileKey(target.row, target.col));
@@ -100,7 +109,9 @@ function followPoint(g) {
 
 /** @param {{ i: number, id: string | null, target: boolean, flash: boolean, art: Record<string, string> }} props */
 function Slot({ i, id, target, flash, art }) {
-  const icon = id ? itemIconUrl(data.get('assets'), data.lookup('items', id)) : null;
+  const m = data.get('assets');
+  const item = id ? data.lookup('items', id) : null;
+  const icon = item ? itemSkillIconUrl(m, item) || itemIconUrl(m, item) : null;
   return html`<span class=${['eqh__slot', target && 'is-target', flash && 'is-flash'].filter(Boolean).join(' ')} style=${`--i:${i}`}>
     <span class="eqh__equip">
       <i class="eqh__box"></i>

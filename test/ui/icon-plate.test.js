@@ -81,6 +81,8 @@ describe('the official card draws an item with its skill icon', () => {
     assert.match(ruleWith(hud, '.dart__pane .ditem .uthumb.has-skill-icon .uthumb__art') || '', /background: var\(--uthumb-skill\)/, `equipped-item row — ${WHY2}`);
     assert.match(ruleWith(hud, '.dart__pane .ditem .uthumb.has-skill-icon .uthumb__art > *') || '', /display: none/, `equipped-item row hides the bare picture — ${WHY2}`);
     assert.match(read('public/js/ui/detailArt.js'), /const plate = itemSkillIconUrl\(m, item\)/, `item card skill tab — ${WHY2}`);
+    assert.match(read('public/js/ui/equipHover.js'), /itemSkillIconUrl\(m, item\) \|\| itemIconUrl\(m, item\)/,
+      `the board's equipment-slot popup (UIAutoChessDragEquipPanel._GetEquipIconSprite: the same GetSkillIcon) — ${WHY2}`);
     assert.match(ruleWith(hud, '.dart__pane--skill .dskill__icon--item.is-plate') || '', /border: 0; background: none/, `item card skill tab draws no CSS frame on it — ${WHY2}`);
   });
 });

@@ -762,7 +762,9 @@
    text_hp / text_sp 22) are Novecentowide-Normal — the free Novecento Wide Normal (maintainer decision 2026-11-11;
    docs/rules/ui.md 「HUD 숫자 글꼴」) */
 .dart__lv small { font-size: .15rem; margin-top: .06rem; font-family: 'Novecento Wide', var(--font-num); letter-spacing: 0; }
-.dart__lv b { font-size: .44rem; font-weight: 400; line-height: .8; font-family: 'Novecento Wide', var(--font-num); letter-spacing: 0; }
+/* the level's line box holds its glyphs (a .8 line cut the digit's ink 3-9 px by its own box); the negative margins take
+   back the added half-leading, so the digit stays where the .8 line put it */
+.dart__lv b { font-size: .44rem; font-weight: 400; line-height: 1.2; margin: -.2em 0; font-family: 'Novecento Wide', var(--font-num); letter-spacing: 0; }
 .dart__mid { display: flex; align-items: flex-end; gap: .1rem; margin-top: .04rem; padding-left: .06rem; }
 .dart__stats { display: flex; flex-direction: column; min-width: 1.2rem; }
 .dart__stat { display: flex; align-items: baseline; gap: .04rem; font-size: .175rem; line-height: .22rem; color: #b2b2b2; text-shadow: 0 1px 2px #000; }

@@ -65,5 +65,7 @@
 .eqh__swap { position: relative !important; display: flex !important; align-items: center; gap: calc(var(--eh) * 6); animation: eqh-pink 1s ease-in-out infinite alternate; }
 .eqh__swap-icon { position: relative !important; width: calc(var(--eh) * 53); height: calc(var(--eh) * 46); background: currentColor;
   -webkit-mask: var(--eqh-icon) center / 100% 100% no-repeat; mask: var(--eqh-icon) center / 100% 100% no-repeat; }
-.eqh__label { position: relative !important; font-size: calc(var(--eh) * 30); line-height: 1; font-weight: 500; white-space: nowrap; }
+/* the prefab's Text box is 38 high for its 30 font: a line of 1 cut the Korean glyphs 2 px (centred in .eqh__swap, so the
+   taller line box moves nothing) */
+.eqh__label { position: relative !important; font-size: calc(var(--eh) * 30); line-height: calc(38 / 30); font-weight: 500; white-space: nowrap; }
 @keyframes eqh-pink { from { color: #fff; } to { color: #ffcaca; } }

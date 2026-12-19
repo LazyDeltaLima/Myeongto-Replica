@@ -54,6 +54,9 @@ describe('local patch: official equip-slot popup', () => {
     // a bench operator: the hand row, the slot index as the column
     assert.deepEqual(equipHoverState(ctx, eq.uid, { row: GEO.HAND_ROW, col: 0, area: 'hand', idx: 0 }),
       { uid: bench.uid, itemId: EQUIP, row: GEO.HAND_ROW, col: 0, items: [], slots: 2, full: false });
+    // the fallback field (no WebGL, ui/fallbackField.js) reports a board tile as { row, col } without an area
+    assert.deepEqual(equipHoverState(ctx, eq.uid, { row: 10, col: 4 })?.items, ['chess_item_1_02_e_a'],
+      'a board tile without an area is a board tile: the fallback field showed no popup');
   });
 
   test('an operator with more slots (规程 “暴躁铁皮” 4): the popup has them all, and two items are not full yet', () => {

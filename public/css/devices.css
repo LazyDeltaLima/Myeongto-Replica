@@ -67,7 +67,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .toolbtn, .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
   .modal__close, .tabs__tab, .btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
-  .crx-fxcard, .rwtag__later, .lo-mod) {
+  .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab) {
   position: relative;
 }
 .sp-coarse :is(.readybtn, .toolbtn)::after,
@@ -75,7 +75,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
   .modal__close, .tabs__tab, .btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
-  .crx-fxcard, .rwtag__later, .lo-mod):where(:not(.readybtn, .toolbtn))::before {
+  .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
   width: max(100%, var(--tap-w, var(--tap-min))); height: max(100%, var(--tap-h, var(--tap-min)));
@@ -93,6 +93,15 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* 稍后 is the last child of the head's column (.rwtag, which clips its children on the themes with sprite art) and sits
    against its bottom padding: its area grows upwards only, over the head's text, so the clip cuts nothing off at the bottom */
 .rwtag__later { --tap-top: 100%; --tap-ty: -100%; }
+/* the official unit card's tabs (ui/detailArt.js, .34rem tall, side by side): not sideways; the area grows up into the
+   free band between the 生命 bar's tiles row and the tabs (.57rem: the 生命 bar and its value are no control) and down
+   into the pane's top padding (.14rem), each short of its end — 38 px on a phone, under --tap-min, so the measure spec
+   lists them. A card with no 生命 bar (an enemy / device / summon whose numbers are not known yet) has its tiles row
+   .06rem over the tabs: the area reaches over the bottom of that row, which holds no button there (the 攻击范围 tile and
+   the stat lines; the bond tiles are the operator card's, which always has the bar). The tabs stand over the pane (a
+   later sibling at the same z-index, which would take the presses in the overlap while it scrolls, as on a phone). */
+.dart__tabs { --tap-w: 100%; --tap-top: calc(100% + .12rem); --tap-ty: -100%; --tap-h: min(var(--tap-min), calc(100% + .62rem)); }
+.sp-coarse .dart__tabs { z-index: 2; }
 /* a dropdown (components.js Dropdown) sits in a row of filters or beside its twin (潜能 / 练度): it grows up and down only */
 .dd { --tap-w: 100%; }
 /* the corner sits on the bottom edge: its buttons grow downwards only — opened, ⚙ 📖 ⛶ reach the shop's 调度中心 card
