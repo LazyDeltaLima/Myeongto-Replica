@@ -622,13 +622,25 @@ export function OrderRow({ p, i, picked, cur, self, ready, gd, art = null, check
 }
 
 /**
- * 「【effect】 description」 of a strategy (the data's description usually opens with the 【effect】 already).
+ * The 【effect】 head a strategy's description still lacks: '' when the text already names the effect, as the Chinese
+ * 【…】 or as the [ … ] the other languages' tables write (data/i18n — the Korean and English descriptions open with
+ * 「[집중 케어]」 / 「[Intensive Monitoring]」, so a 【…】 head in front of them said the name twice).
+ * @param {{ effectName?: string }} band @param {string} text
+ */
+export function bandEffectHead(band, text) {
+  const n = band.effectName;
+  if (!n) return '';
+  const s = String(text);
+  return s.includes(`【${n}】`) || s.includes(`[${n}]`) ? '' : `【${n}】`;
+}
+
+/**
+ * 「【effect】 description」 of a strategy (the data's description usually opens with the effect already: bandEffectHead).
  * @param {{ band: Bag, class?: string }} props
  */
 function BandText({ band, class: cls }) {
   const text = band.descRaw || band.desc || '';
-  const head = band.effectName && !String(text).includes(`【${band.effectName}】`) ? `【${band.effectName}】` : '';
-  return html`<p class=${cls}>${head}<${RichText} text=${text} /></p>`;
+  return html`<p class=${cls}>${bandEffectHead(band, text)}<${RichText} text=${text} /></p>`;
 }
 
 /** BAND_DRAFT screen. */

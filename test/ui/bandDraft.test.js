@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { normalizeDraft } from '../../public/js/ui/gameLogic.js';
 import { makeMatch, DATA } from '../match/harness.js';
-import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetPreviewPicks, presetChoiceTags, presetOptions, draftArt, cutSkipArrow } from '../../public/js/screens/bandDraft.js';
+import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetPreviewPicks, presetChoiceTags, presetOptions, draftArt, cutSkipArrow, bandEffectHead } from '../../public/js/screens/bandDraft.js';
 import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
 
 const TURN_MS = BAND_TURN_SECONDS * 1000;
@@ -412,4 +412,27 @@ test('规程 draft sections: every bandType has a header, each type is one run i
     for (const b of shown) assert.ok(BAND_SECTIONS[b.bandType], `${b.bandId}: bandType ${b.bandType} has a header`);
   }
   assert.ok(Object.values(DATA.bands).every((b) => b.bandType == null), '盟约 strategies have no bandType, so no header');
+});
+
+describe('strategy detail: the effect is named once (bandEffectHead)', () => {
+  test('every strategy of every season and language: no 【effect】 head in front of a text that already names it', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const dir = new URL('../../data/i18n/', import.meta.url);
+    let seen = 0;
+    /** @param {string} where @param {Record<string, { effectName?: string, desc?: string, descRaw?: string }>} bands */
+    const check = (where, bands) => {
+      for (const [id, b] of Object.entries(bands || {})) {
+        const text = String(b.descRaw || b.desc || '');
+        if (!b.effectName || !text) continue;
+        seen++;
+        const head = bandEffectHead(b, text);
+        assert.ok(head === '' || !text.includes(b.effectName),
+          `${where} ${id}: the detail would show 「${head}${text.slice(0, 30)}…」 — the effect name twice; bandEffectHead must see the [ ] form too (docs/rules/ui.md 「upstream 0.3.3 화면 가져오기 — 전략 선택」)`);
+      }
+    };
+    check('zh', DATA.bands);
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) check(f, JSON.parse(readFileSync(new URL(f, dir), 'utf8')).files?.bands);
+    assert.ok(seen > 100, `the sweep ran over the strategies (${seen})`);
+    assert.equal(bandEffectHead({ effectName: '重点监护' }, '开始作战时'), '【重点监护】', 'a text without the name still gets its head');
+  });
 });
