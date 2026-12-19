@@ -555,7 +555,6 @@ img.dd__i { opacity: .85; }
 .dd-opt__n { flex: none; font-size: max(.13rem, 10px); color: var(--text-lo); font-weight: 400; }
 .dd-opt__ck { flex: none; width: max(.18rem, 13px); height: max(.18rem, 13px); fill: currentColor; visibility: hidden; }
 .dd-opt.is-sel .dd-opt__ck { visibility: visible; }
-.sp-coarse .dd-opt { min-height: var(--tap-min); }
 /* the compact cell of a list row (干员调配 潜能 / 练度): no line, quiet; a value off the default in mint */
 .dd--sm .dd__btn { width: 100%; min-width: 0; height: max(.32rem, 22px); padding: 0 max(.26rem, 18px) 0 max(.06rem, 4px); border-color: transparent;
   background-color: rgba(255, 255, 255, .03); font-size: max(.14rem, 10px); color: var(--text-lo); }

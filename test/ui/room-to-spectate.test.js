@@ -72,7 +72,7 @@ test('SeatCard ⋯: the tag and every item carry the touch area; the items\' are
   const css = readFileSync(path.join(ROOT, 'public/css/screens/room.css'), 'utf8');
   assert.match(css, /\.rseat__more \{ --tap-top: 0%; --tap-ty: 0%; \}/, 'the ⋯ grows downwards only: centred, the own card\'s reached into the next card\'s open menu item');
   assert.match(css, /\.rseat__menu-list \{ display: grid; gap: calc\(14 \* var\(--u\)\); --tap-h: 100%; \}/, 'not up or down into the other item (14 units apart)');
-  assert.match(css, /\.sp-coarse \.rseat__menu-list > \.rseat__pick \{ height: auto; min-height: var\(--tap-min\); \}/, 'the item itself is --tap-min tall on a touch screen');
+  assert.doesNotMatch(css, /\.sp-coarse[^{]*\.rseat__pick/, 'the item keeps the desktop height on a touch screen (24 px or more, spec tap.except): the two items are 14 units apart, a 44 px item would hide the card art');
 });
 
 test('移至观战席 texts are translated', () => {
