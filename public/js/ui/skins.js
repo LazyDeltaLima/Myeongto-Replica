@@ -44,7 +44,7 @@ export const SKIN_ART_URL = '/assets/local/spine/skin/art.json';
  */
 /** @typedef {{ byOwner: Map<string, SkinRow[]>, bySkin: Map<string, SkinRow> }} SkinCatalog loadSkinCatalog's record */
 /** @typedef {{ skins?: unknown, [key: string]: unknown }} SkinList skins.json / art.json as fetched */
-/** An operator record a picture is drawn for, by the fields read here (a chess / 自选 / 补位 record). @typedef {{ charId?: string, tmplId?: string|null }} SkinRec */
+/** An operator record a picture is drawn for, by the fields read here (a chess / 自选 / 补位 record). @typedef {{ charId?: string, tmplId?: string|null, assets?: { avatar?: string, portrait?: string } }} SkinRec */
 
 /** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

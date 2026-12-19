@@ -451,7 +451,7 @@ function OpsPane({ work, set, readonly }) {
   const card = (o) => {
     const v = pick[o.charId] || 'def';
     return html`<div key=${o.charId} class=${cx('crx-bond', 'crx-op', v === 'ban' && 'is-ban', v === 'allow' && 'is-allow')} data-op=${o.charId}>
-      <${Img} src=${skinAvatarUrl(m, { charId: o.charId }, { own: true })} class="crx-bond__i" />
+      <${Img} src=${skinAvatarUrl(m, { charId: o.charId, assets: o.avatar ? { avatar: o.avatar } : undefined }, { own: true })} class="crx-bond__i" />
       <span class="crx-op__b">
         <span class="crx-bond__n">${o.name}</span>
         <span class="crx-op__bonds">${o.bonds.map((b) => html`<${Img} key=${b} src=${bondIconUrl(m, b)} />`)}</span>

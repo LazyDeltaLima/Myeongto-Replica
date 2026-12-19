@@ -318,6 +318,28 @@ test('customOperators: the shop operators (GameData.visibleChess) by tier, then 
   assert.ok(!isShopChess({ ...data.chess.chess_char_1_01_a, isGolden: true }) && isShopChess(data.chess.chess_char_1_01_a));
 });
 
+test('customOperators: every operator of every season draws an avatar in the 干员 tab (its own assets.avatar first)', async () => {
+  // docs/rules/ui.md 「커스텀 규칙」: an operator whose art is filed under another id than its charId (阿米娅
+  // char_002_amiya draws char_1037_amiya3) lost its icon when the tab looked the avatar up by charId alone
+  const { customOperators } = await import('../shared/ruleset.js');
+  const { chessAvatarUrl } = await import('../public/js/ui/assetUrls.js');
+  const { SEASONS } = await import('../shared/seasons.js');
+  const { getData } = await import('../server/data.js');
+  const manifest = JSON.parse(readFileSync(new URL('../data/assets.json', import.meta.url), 'utf8'));
+  const missing = [];
+  let amiya = 0;
+  for (const season of Object.keys(SEASONS)) {
+    const data = getData({ season });
+    for (const o of customOperators(data.chess, data.backups)) {
+      const url = chessAvatarUrl(manifest, { charId: o.charId, assets: o.avatar ? { avatar: o.avatar } : undefined });
+      if (!url) missing.push(`${season} ${o.charId}`);
+      if (o.charId === 'char_002_amiya') { amiya++; assert.ok(url, '阿米娅 draws its assets.avatar (char_1037_amiya3)'); }
+    }
+  }
+  assert.ok(amiya > 0, 'the sweep reached 阿米娅 (char_002_amiya), whose art is not filed under its charId');
+  assert.deepEqual(missing, [], 'operators with no avatar in the custom rules 干员 tab: customOperators must carry the record\'s assets.avatar (docs/rules/ui.md 「커스텀 규칙」)');
+});
+
 test('fitCustomToSeason drops the operators the season does not have', async () => {
   const { fitCustomToSeason } = await import('../shared/seasonBorrow.js');
   const { getData } = await import('../server/data.js');

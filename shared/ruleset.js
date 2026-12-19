@@ -528,19 +528,22 @@ export const isShopChess = (c) => isObj(c) && !!c.visible && !c.isGolden && !c.i
 /**
  * The operators a custom ruleset sets one by one (ops.pick) in a season's data: its shop operators (isShopChess) by tier
  * and shopSortId, then its 自选 picks (data/backups.json diy.operators: the picks this server offers) in table order,
- * each charId once. `tier` is null for a 自选 pick.
+ * each charId once. `tier` is null for a 自选 pick. `avatar`: the record's own avatar art (chess.json assets.avatar), for an
+ * operator whose art is filed under another id than its charId (阿米娅 char_002_amiya draws char_1037_amiya3); null
+ * for a 自选 pick, whose art is its charId's.
  * @param {unknown} chess data/chess.json @param {unknown} backups data/backups.json
- * @returns {{ charId: string, tier: number | null, name: string, bonds: string[] }[]}
+ * @returns {{ charId: string, tier: number | null, name: string, bonds: string[], avatar: string | null }[]}
  */
 export function customOperators(chess, backups) {
   const seen = new Set();
-  /** @type {{ charId: string, tier: number | null, name: string, bonds: string[] }[]} */
+  /** @type {{ charId: string, tier: number | null, name: string, bonds: string[], avatar: string | null }[]} */
   const out = [];
   /** @param {unknown} id @param {number | null} tier @param {Record<string, unknown>} r */
   const add = (id, tier, r) => {
     if (typeof id !== 'string' || !id || seen.has(id)) return;
     seen.add(id);
-    out.push({ charId: id, tier, name: typeof r.name === 'string' ? r.name : id, bonds: Array.isArray(r.bonds) ? r.bonds.filter((x) => typeof x === 'string') : [] });
+    const avatar = isObj(r.assets) && typeof r.assets.avatar === 'string' && r.assets.avatar ? r.assets.avatar : null;
+    out.push({ charId: id, tier, name: typeof r.name === 'string' ? r.name : id, bonds: Array.isArray(r.bonds) ? r.bonds.filter((x) => typeof x === 'string') : [], avatar });
   };
   const shop = Object.values(isObj(chess) ? chess : {}).filter(isShopChess);
   /** @param {unknown} v */
