@@ -159,7 +159,11 @@ test('enemy effects carry their values; the multipliers against the room\'s offi
     ['enemies.rounds.fx', `敌方强化效果：第 5 回合 ${xix}、第 8 回合 攻坚装备XXIX (攻击力 +13%、生命值 +20%)`],
     ['enemies.cum.final', '对比官方绝境的最终攻势：攻击力 ×1.24、生命值 ×1.11'],
   ]);
-  assert.deepEqual(mid[0].items, [`第 5 回合：${xix}`, '第 8 回合：攻坚装备XXIX (攻击力 +13%、生命值 +20%)']);
+  assert.deepEqual(mid[0].group?.items, [`第 5 回合：敌方效果 ${xix}`, '第 8 回合：敌方效果 攻坚装备XXIX (攻击力 +13%、生命值 +20%)']);
+  // a round with both its 机变 and its enemy effect set: one item, the 机变 first; the 机变 line shares the group
+  const both = of({ 5: { sp: 'shop', fx: 'aceffect_enemy_9' }, 7: { sp: '' }, 8: { fx: '' } });
+  assert.deepEqual(both[0].group?.items, [`第 5 回合：机变 商店 / 敌方效果 ${xix}`, '第 7 回合：机变 无', '第 8 回合：敌方效果 无']);
+  assert.ok(both[0].key === 'enemies.rounds.sp' && both[1].key === 'enemies.rounds.fx' && both[0].group === both[1].group, 'the two round lines share one group');
   // a higher-looking effect in the place of the official one may leave the HP lower
   assert.equal(of({ 5: { fx: 'aceffect_enemy_9' } })[1].text, '对比官方绝境的最终攻势：攻击力 ×1.10、生命值 ×0.92');
   // the 隐秘核心 alone: named, not numbered, and only its multiplier line

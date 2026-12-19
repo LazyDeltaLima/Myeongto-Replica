@@ -1145,9 +1145,9 @@ describe('screen helpers', () => {
     assert.deepEqual(lines.slice(1), ['8 人同盟 / 自定义', '自定义规则', '- 敌方领袖：生命值 150%', '- 所有回合共享目标生命值']);
     lines = inviteMessage({ ...room, ruleset: { preset: 'custom' } }, 'Host').split('\n');
     assert.equal(lines[2], '自定义规则：与官方规则相同');
-    // the rounds whose enemy effect was set: one bullet each below the line's head
-    lines = inviteMessage({ ...room, ruleset: { preset: 'custom', custom: { enemies: { rounds: { 5: { fx: '' }, 8: { fx: '' } } } } } }, 'Host').split('\n');
-    assert.deepEqual(lines.slice(3, 6), ['- 敌方强化效果', '  • 第 5 回合：无效果', '  • 第 8 回合：无效果']);
+    // the rounds set by hand: once, under 回合设置, one bullet per round with its 机变 then its enemy effect
+    lines = inviteMessage({ ...room, ruleset: { preset: 'custom', custom: { enemies: { rounds: { 5: { fx: '' }, 6: { sp: 'shop', fx: '' }, 8: { sp: '' } } } } } }, 'Host').split('\n');
+    assert.deepEqual(lines.slice(3), ['- 回合设置', '  • 第 5 回合：敌方效果 无', '  • 第 6 回合：机变 商店 / 敌方效果 无', '  • 第 8 回合：机变 无']);
   });
 
   test('room: spectator seats (community report #26) — isSpectating; roomFacts never counts a spectator as a player', async () => {

@@ -318,7 +318,8 @@ export function inviteLink(code, season = DEFAULT_SEASON) {
 /**
  * The copied invitation: the link with its invitation line (#103: 「{name}邀请你加入卫戍协议：盟约【{difficulty}】」), then
  * the room's size and 规则 preset, and in a 自定义 room its differences from the official rules, one per line, as the
- * match screens list them (ui/customSummary.js) — the rounds of a line that lists them as bullets below it.
+ * match screens list them (ui/customSummary.js); the rounds set by hand once, under 回合设置, one bullet per round with
+ * its 机变 and its enemy effect (maintainer decision 2026-12-19).
  * @param {RoomState | null | undefined} room room.state payload
  * @param {string} name the inviting Doctor's name
  * @returns {string}
@@ -347,7 +348,15 @@ export function inviteMessage(room, name) {
       hidden: (id) => !!getBoss(id)?.hidden,
       mode, modes: getConfig()?.modes, effects: data.getRaw('effects'),
     });
-    if (lines.length) out.push(t('自定义规则'), ...lines.flatMap((l) => (l.items ? [`- ${l.head}`, ...l.items.map((x) => `  • ${x}`)] : [`- ${l.text}`])));
+    const printed = new Set();
+    /** @param {(typeof lines)[number]} l */
+    const block = (l) => {
+      if (!l.group) return [`- ${l.text}`];
+      if (printed.has(l.group.key)) return [];
+      printed.add(l.group.key);
+      return [`- ${l.group.head}`, ...l.group.items.map((x) => `  • ${x}`)];
+    };
+    if (lines.length) out.push(t('自定义规则'), ...lines.flatMap(block));
     else out.push(t('{who}：{list}', { who: t('自定义规则'), list: t('与官方规则相同') }));
   }
   return out.join('\n');

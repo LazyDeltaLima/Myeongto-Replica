@@ -131,21 +131,29 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, d
   const at = (/** @type {number} */ r, /** @type {string} */ what) => `${t('第 {n} 回合', { n: r })} ${what}`;
   /** @param {string | undefined} sp @param {Record<string, number> | undefined} w */
   const spText = (sp, w) => (sp === '' ? t('无') : sp && sp !== 'random' ? t(SP_SHORT[sp] ?? sp) : w ? `${t('随机')} (${weightText(w)})` : t('随机'));
-  const sps = set.filter(([, o]) => o.sp !== undefined || o.w).map(([r, o]) => at(r, spText(o.sp, o.w)));
+  const hasSp = (/** @type {typeof set[number][1]} */ o) => o.sp !== undefined || !!o.w;
+  const sps = set.filter(([, o]) => hasSp(o)).map(([r, o]) => at(r, spText(o.sp, o.w)));
   if (sps.length) add('enemies.rounds.sp', t('{who}：{list}', { who: t('机变回合'), list: sps.join(t('、')) }));
   // the 隐秘核心 is the round after the plan's last one: named, not numbered
   const plan = mode ? customRoundPlan(customPlanMode(mode, modes, base), c.flow.rounds) : null;
+  const where = (/** @type {number} */ r) => (plan?.hidden && r === plan.rounds.length + 1 ? t('隐秘核心') : t('第 {n} 回合', { n: r }));
   const buffs = enemyEffectBuffs(effects), supplyOf = enemySupplyBuff(effects);
-  const fxs = set.filter(([, o]) => o.fx !== undefined).map(([r, o]) => {
-    const where = plan?.hidden && r === plan.rounds.length + 1 ? t('隐秘核心') : t('第 {n} 回合', { n: r });
-    const vals = o.fx ? fxVals(enemyEffectStep(ENEMY_FOLD_START, o.fx, buffs, supplyOf)) : '';
-    const what = o.fx ? `${name('effect', o.fx)}${vals ? ` (${vals})` : ''}` : t('无效果');
-    return { inline: `${where} ${what}`, item: t('{who}：{list}', { who: where, list: what }) };
-  });
-  if (fxs.length) {
-    const head = t('敌方强化效果');
-    add('enemies.rounds.fx', t('{who}：{list}', { who: head, list: fxs.map((x) => x.inline).join(t('、')) }));
-    Object.assign(out[out.length - 1], { head, items: fxs.map((x) => x.item) });
+  /** @param {string} fx */
+  const fxWhat = (fx) => {
+    const vals = fx ? fxVals(enemyEffectStep(ENEMY_FOLD_START, fx, buffs, supplyOf)) : '';
+    return fx ? `${name('effect', fx)}${vals ? ` (${vals})` : ''}` : '';
+  };
+  const fxs = set.filter(([, o]) => o.fx !== undefined).map(([r, o]) => `${where(r)} ${o.fx ? fxWhat(o.fx) : t('无效果')}`);
+  if (fxs.length) add('enemies.rounds.fx', t('{who}：{list}', { who: t('敌方强化效果'), list: fxs.join(t('、')) }));
+  // the same rounds for a text that sets them one below another (the copied invitation): each round once, its 机变
+  // then its enemy effect (maintainer decision 2026-12-19), on both lines (whichever comes first prints it)
+  const roundItems = set.filter(([, o]) => hasSp(o) || o.fx !== undefined).map(([r, o]) => t('{who}：{list}', { who: where(r), list: [
+    hasSp(o) && t('机变 {x}', { x: spText(o.sp, o.w) }),
+    o.fx !== undefined && t('敌方效果 {x}', { x: o.fx ? fxWhat(o.fx) : t('无') }),
+  ].filter(Boolean).join(' / ') }));
+  if (roundItems.length) {
+    const group = { key: 'enemies.rounds', head: t('回合设置'), items: roundItems };
+    for (const l of out) if (l.key === 'enemies.rounds.sp' || l.key === 'enemies.rounds.fx') l.group = group;
   }
   // the enemies' ATK / HP against the room's official order, at the 最终攻势 (left out while both are ×1.00) and at the
   // 隐秘核心 when it differs from that
@@ -209,8 +217,9 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, d
 }
 
 /**
- * One summary line; `head` / `items`: a line that lists rounds, for a text that sets them one below another.
- * @typedef {{ key: string, tab: string, text: string, head?: string, items?: string[] }} SummaryLine
+ * One summary line; `group`: the block a text that sets items one below another prints in place of this line and the
+ * others carrying the same group (the 机变 and enemy effect lines: one item per round).
+ * @typedef {{ key: string, tab: string, text: string, group?: { key: string, head: string, items: string[] } }} SummaryLine
  */
 
 /**
