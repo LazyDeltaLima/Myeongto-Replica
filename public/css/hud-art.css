@@ -619,8 +619,12 @@
 /* common_chess_level 30×30 centred 33.5 left / 30 under the item's centre */
 .gm.has-hud-art .bpop__member .uthumb__tier { left: calc(var(--u) * -10.5); top: auto; bottom: calc(var(--u) * -7); transform: none; z-index: 1; }
 /* char_name_text: its rect centred 66.8 under the item's, text top-aligned (upper centre) → the name's top ≈ 11 under the avatar.
-   The Korean glyphs' ink runs ~2 px past a 1.1 line box: 4 units of padding hold it, and the box starts 4 higher so the text stays put */
+   The Korean glyphs' ink runs ~2 px past a 1.1 line box: 4 units of padding hold it, and the box starts 4 higher so the text stays put.
+   The rect is 35.52 high and the text wraps; MultilineBestFit shrinks the font until the lines fit it (ui/fitLine.js fitLines
+   reads the max-height: the rect plus the padding). [ASSUMED·engine: a line is measured as this 1.1 line box — whether
+   Unity's line height of the font × lineSpacing .8 is the same was not compared; docs/rules/ui.md 「구성원 이름」] */
 .gm.has-hud-art .bpop__mname { position: absolute; left: 50%; top: calc(var(--u) * 89); transform: translateX(-50%); width: calc(var(--u) * 112);
+  max-height: calc(var(--u) * (35.52 + 8));
   padding: calc(var(--u) * 4) 0; font-size: calc(var(--u) * 16); color: #fff; text-align: center; white-space: normal; overflow: visible; line-height: 1.1; }
 .gm.has-hud-art .bpop__member.is-on .bpop__mname, .gm.has-hud-art .bpop__member.is-owned .bpop__mname { color: #fff; }
 /* the < > arrows outside the panel (btn_prev / btn_next, 100×100 at −344 / +339, 12.8 above the panel's centre) */
