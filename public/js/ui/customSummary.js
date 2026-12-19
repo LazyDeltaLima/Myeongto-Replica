@@ -8,7 +8,8 @@
 // The co-op-only settings (prep, 目标生命值) are left out of a solo match, where they do nothing (gamedata.js).
 // customSummary is pure (unit-tested); CustomRulesInfo draws it. Styles: css/screens/custom-rules.css (.crs-*).
 
-import { html, MicroLabel } from './components.js';
+import { html, MicroLabel, Icon } from './components.js';
+import { useState } from '../../vendor/hooks.module.js';
 import {
   sanitizeCustom, CUSTOM_OFFICIAL, CUSTOM_FIRST_HALF_STAGES, OFFICIAL_TYPE_COUNT, CUSTOM_SP_FAMILIES,
   customRoundPlan, customPlanMode, customMatchRows, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff, ENEMY_FOLD_START, customOperators,
@@ -123,37 +124,32 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, d
   if (opAllow.length) add('ops.pick.allow', t('始终允许干员：{names}', { names: opNames(opAllow) }));
 
   // 回合: the round count, the base order (customDiffs: not when it is the room's own difficulty) and the rounds set by
-  // hand — their 机变 (随机 with its weights when they were set) and their enemy effect, one line each
+  // hand under 回合设置, one item per round: its 机变 (随机 with its weights when they were set), then its enemy effect
+  // (maintainer decision 2026-12-19: one chip, one block in the copied invitation)
   if (c.flow.rounds !== null && c.flow.rounds !== rounds) add('flow.rounds', t('回合数 {n}', { n: c.flow.rounds }));
   const base = c.enemies.base;
   if (base !== null && base !== difficulty) add('enemies.base', t('{who}：{list}', { who: t('基础顺序'), list: t(BASE_LABELS[base] ?? base) }));
   const set = Object.entries(c.enemies.rounds).map(([r, o]) => /** @type {[number, typeof o]} */ ([Number(r), o])).sort((a, b) => a[0] - b[0]);
-  const at = (/** @type {number} */ r, /** @type {string} */ what) => `${t('第 {n} 回合', { n: r })} ${what}`;
   /** @param {string | undefined} sp @param {Record<string, number> | undefined} w */
   const spText = (sp, w) => (sp === '' ? t('无') : sp && sp !== 'random' ? t(SP_SHORT[sp] ?? sp) : w ? `${t('随机')} (${weightText(w)})` : t('随机'));
   const hasSp = (/** @type {typeof set[number][1]} */ o) => o.sp !== undefined || !!o.w;
-  const sps = set.filter(([, o]) => hasSp(o)).map(([r, o]) => at(r, spText(o.sp, o.w)));
-  if (sps.length) add('enemies.rounds.sp', t('{who}：{list}', { who: t('机变回合'), list: sps.join(t('、')) }));
   // the 隐秘核心 is the round after the plan's last one: named, not numbered
   const plan = mode ? customRoundPlan(customPlanMode(mode, modes, base), c.flow.rounds) : null;
   const where = (/** @type {number} */ r) => (plan?.hidden && r === plan.rounds.length + 1 ? t('隐秘核心') : t('第 {n} 回合', { n: r }));
   const buffs = enemyEffectBuffs(effects), supplyOf = enemySupplyBuff(effects);
   /** @param {string} fx */
   const fxWhat = (fx) => {
-    const vals = fx ? fxVals(enemyEffectStep(ENEMY_FOLD_START, fx, buffs, supplyOf)) : '';
-    return fx ? `${name('effect', fx)}${vals ? ` (${vals})` : ''}` : '';
+    if (!fx) return t('无');
+    const vals = fxVals(enemyEffectStep(ENEMY_FOLD_START, fx, buffs, supplyOf));
+    return `${name('effect', fx)}${vals ? ` (${vals})` : ''}`;
   };
-  const fxs = set.filter(([, o]) => o.fx !== undefined).map(([r, o]) => `${where(r)} ${o.fx ? fxWhat(o.fx) : t('无效果')}`);
-  if (fxs.length) add('enemies.rounds.fx', t('{who}：{list}', { who: t('敌方强化效果'), list: fxs.join(t('、')) }));
-  // the same rounds for a text that sets them one below another (the copied invitation): each round once, its 机变
-  // then its enemy effect (maintainer decision 2026-12-19), on both lines (whichever comes first prints it)
   const roundItems = set.filter(([, o]) => hasSp(o) || o.fx !== undefined).map(([r, o]) => t('{who}：{list}', { who: where(r), list: [
     hasSp(o) && t('机变 {x}', { x: spText(o.sp, o.w) }),
-    o.fx !== undefined && t('敌方效果 {x}', { x: o.fx ? fxWhat(o.fx) : t('无') }),
+    o.fx !== undefined && t('敌方效果 {x}', { x: fxWhat(o.fx) }),
   ].filter(Boolean).join(' / ') }));
   if (roundItems.length) {
-    const group = { key: 'enemies.rounds', head: t('回合设置'), items: roundItems };
-    for (const l of out) if (l.key === 'enemies.rounds.sp' || l.key === 'enemies.rounds.fx') l.group = group;
+    add('enemies.rounds', t('回合设置'));
+    out[out.length - 1].items = roundItems;
   }
   // the enemies' ATK / HP against the room's official order, at the 最终攻势 (left out while both are ×1.00) and at the
   // 隐秘核心 when it differs from that
@@ -217,19 +213,41 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, d
 }
 
 /**
- * One summary line; `group`: the block a text that sets items one below another prints in place of this line and the
- * others carrying the same group (the 机变 and enemy effect lines: one item per round).
- * @typedef {{ key: string, tab: string, text: string, group?: { key: string, head: string, items: string[] } }} SummaryLine
+ * One summary line; `items`: a line that lists rounds (回合设置), its `text` the head and one item per round below it.
+ * @typedef {{ key: string, tab: string, text: string, items?: string[] }} SummaryLine
  */
 
+/** A 回合设置 chip shows every round up to this many; past it, ROUND_ITEMS_FOLDED and 「另外 n 个」 to unfold. */
+export const ROUND_ITEMS_MAX = 4;
+const ROUND_ITEMS_FOLDED = 3;
+
 /**
- * The custom rules block: the 自定义规则 title and one chip per line (none: 与官方规则相同).
- * @param {{ lines: Array<{ key: string, tab: string, text: string }>, class?: string }} props
+ * The 回合设置 chip: its head, one row per round, folded past ROUND_ITEMS_MAX (maintainer decision 2026-12-19).
+ * @param {{ line: SummaryLine }} props
+ */
+function RoundsChip({ line }) {
+  const [open, setOpen] = useState(false);
+  const items = line.items ?? [];
+  const fold = items.length > ROUND_ITEMS_MAX;
+  const shown = fold && !open ? items.slice(0, ROUND_ITEMS_FOLDED) : items;
+  return html`<li class=${`crs__i crs__i--${line.tab} crs__i--block`} data-key=${line.key}>
+    <span class="crs__head">${line.text}</span>
+    ${shown.map((x, i) => html`<span key=${i} class="crs__row">• ${x}</span>`)}
+    ${fold ? html`<button type="button" class="crs__more tapx" aria-expanded=${open ? 'true' : 'false'} data-testid="custom-rounds-more"
+        onClick=${() => setOpen(!open)}>${open ? t('收起') : t('另外 {n} 个', { n: items.length - ROUND_ITEMS_FOLDED })}<${Icon} name=${open ? 'chevronUp' : 'chevronDown'} /></button>` : null}
+  </li>`;
+}
+
+/**
+ * The custom rules block: the 自定义规则 title and one chip per line (none: 与官方规则相同); a line with rounds is
+ * RoundsChip.
+ * @param {{ lines: SummaryLine[], class?: string }} props
  */
 export function CustomRulesInfo({ lines, class: cls = '' }) {
   return html`<div class=${`crs ${cls}`.trim()} data-testid="custom-rules-info">
     <h3 class="crs__h"><span class="rtag rtag--custom">${t('自定义')}</span><span>${t('自定义规则')}</span><${MicroLabel}>CUSTOM RULES</${MicroLabel}></h3>
-    ${lines.length ? html`<ul class="crs__list">${lines.map((l) => html`<li key=${l.key} class=${`crs__i crs__i--${l.tab}`} data-key=${l.key}>${l.text}</li>`)}</ul>`
+    ${lines.length ? html`<ul class="crs__list">${lines.map((l) => (l.items ? html`<${RoundsChip} key=${l.key} line=${l} />`
+      : html`<li key=${l.key} class=${`crs__i crs__i--${l.tab}`} data-key=${l.key}>${l.text}</li>`))}</ul>`
       : html`<p class="crs__none">${t('与官方规则相同')}</p>`}
   </div>`;
 }

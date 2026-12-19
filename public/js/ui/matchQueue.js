@@ -223,7 +223,7 @@ export const mmss = (ms) => {
  * files lack. Until the files have loaded a name is its id: the caller holds useCustomNames(season).
  * @param {unknown} custom the room's custom settings (room.matchFound `custom`)
  * @param {string} difficulty @param {number} size @param {unknown} [season] the room's season (row.season)
- * @returns {{ n: number, lines: string[], items: ReturnType<typeof customSummary> }}
+ * @returns {{ n: number, lines: ReturnType<typeof customSummary> }}
  */
 export function customFound(custom, difficulty, size, season) {
   const st = customStore(season);
@@ -243,7 +243,7 @@ export function customFound(custom, difficulty, size, season) {
   const lentFx = (customBorrowIds(custom)?.effects ?? []).filter((id) => !ownFx?.[id]).map((id) => [id, data.lendable('effects', id)]).filter(([, e]) => lendableEffect(e));
   const lines = customSummary(custom, { ...base, name: (kind, id) => lookup[kind](id)?.name || id, hidden: (id) => !!lookup.boss(id)?.hidden,
     mode, modes: cfg?.modes, effects: lentFx.length ? { ...Object.fromEntries(lentFx), ...ownFx } : ownFx });
-  return { n: customDiffs(custom, base).length, lines: lines.map((l) => l.text), items: lines };
+  return { n: customDiffs(custom, base).length, lines };
 }
 
 /** The files customFound reads. */
@@ -432,6 +432,7 @@ function FoundCustom({ custom, difficulty, size, season }) {
   const { n, lines } = customFound(custom, difficulty, size, season);
   return html`<div class="queue-dialog__custom" data-testid="found-custom">
     <b>${presetName('custom')} · ${t('与官方不同的设置 {n} 项', { n })}</b>
-    ${lines.length ? html`<ul>${lines.map((l, i) => html`<li key=${i}>${l}</li>`)}</ul>` : null}
+    ${lines.length ? html`<ul>${lines.map((l, i) => html`<li key=${i}>${l.text}${l.items
+      ? html`<ul>${l.items.map((x, j) => html`<li key=${j}>${x}</li>`)}</ul>` : null}</li>`)}</ul>` : null}
   </div>`;
 }

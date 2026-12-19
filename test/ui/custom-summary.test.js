@@ -80,9 +80,11 @@ test('回合 (maintainer decisions 2026-12-04 / 2026-12-07): the base order, the
   const l = customSummary(c, { name, rounds: 14, difficulty: 'HARD' });
   assert.deepEqual(l.map((x) => [x.key, x.text]), [
     ['flow.rounds', '回合数 16'], ['enemies.base', '基础顺序：终极'],
-    ['enemies.rounds.sp', '机变回合：第 3 回合 无、第 6 回合 随机 (悬赏 64 %、商店 18 %、战术 18 %)、第 9 回合 随机 (悬赏 50 %、补给 50 %)、第 11 回合 战术'],
-    ['enemies.rounds.fx', '敌方强化效果：第 5 回合 effect:aceffect_enemy_8、第 13 回合 无效果'], ['leaders.stats', '敌方领袖：生命值 150%'],
+    ['enemies.rounds', '回合设置'], ['leaders.stats', '敌方领袖：生命值 150%'],
   ]);
+  // one item per round set by hand, in round order: its 机变, then its enemy effect
+  assert.deepEqual(l[2].items, ['第 3 回合：机变 无', '第 5 回合：敌方效果 effect:aceffect_enemy_8', '第 6 回合：机变 随机 (悬赏 64 %、商店 18 %、战术 18 %)',
+    '第 9 回合：机变 随机 (悬赏 50 %、补给 50 %)', '第 11 回合：机变 战术', '第 13 回合：敌方效果 无']);
   assert.ok(!customSummary(c, { name, rounds: 14, difficulty: 'ABYSS' }).some((x) => x.key === 'enemies.base'), "the room's own difficulty as the base is no line (as customDiffs)");
   assert.deepEqual(customSummary({ enemies: { base: 'none' } }).map((x) => x.text), ['基础顺序：清空']);
   assert.deepEqual(new Set(l.map((x) => x.tab)), new Set(customDiffs(c, { rounds: 14, difficulty: 'HARD' }).map((d) => d.split('.')[0])));
@@ -156,21 +158,21 @@ test('enemy effects carry their values; the multipliers against the room\'s offi
   // two rounds: 5 replaces the official 补给线II, 8 has none officially; the change carries to the end
   const mid = of({ 5: { fx: 'aceffect_enemy_9' }, 8: { fx: 'aceffect_enemy_13' } });
   assert.deepEqual(text(mid), [
-    ['enemies.rounds.fx', `敌方强化效果：第 5 回合 ${xix}、第 8 回合 攻坚装备XXIX (攻击力 +13%、生命值 +20%)`],
+    ['enemies.rounds', '回合设置'],
     ['enemies.cum.final', '对比官方绝境的最终攻势：攻击力 ×1.24、生命值 ×1.11'],
   ]);
-  assert.deepEqual(mid[0].group?.items, [`第 5 回合：敌方效果 ${xix}`, '第 8 回合：敌方效果 攻坚装备XXIX (攻击力 +13%、生命值 +20%)']);
-  // a round with both its 机变 and its enemy effect set: one item, the 机变 first; the 机变 line shares the group
+  assert.deepEqual(mid[0].items, [`第 5 回合：敌方效果 ${xix}`, '第 8 回合：敌方效果 攻坚装备XXIX (攻击力 +13%、生命值 +20%)']);
+  // a round with both its 机变 and its enemy effect set: one item, the 机变 first
   const both = of({ 5: { sp: 'shop', fx: 'aceffect_enemy_9' }, 7: { sp: '' }, 8: { fx: '' } });
-  assert.deepEqual(both[0].group?.items, [`第 5 回合：机变 商店 / 敌方效果 ${xix}`, '第 7 回合：机变 无', '第 8 回合：敌方效果 无']);
-  assert.ok(both[0].key === 'enemies.rounds.sp' && both[1].key === 'enemies.rounds.fx' && both[0].group === both[1].group, 'the two round lines share one group');
+  assert.deepEqual(both[0].items, [`第 5 回合：机变 商店 / 敌方效果 ${xix}`, '第 7 回合：机变 无', '第 8 回合：敌方效果 无']);
   // a higher-looking effect in the place of the official one may leave the HP lower
   assert.equal(of({ 5: { fx: 'aceffect_enemy_9' } })[1].text, '对比官方绝境的最终攻势：攻击力 ×1.10、生命值 ×0.92');
   // the 隐秘核心 alone: named, not numbered, and only its multiplier line
   assert.deepEqual(text(of({ [mode.lastRound + 1]: { fx: 'aceffect_enemy_9' } })), [
-    ['enemies.rounds.fx', `敌方强化效果：隐秘核心 ${xix}`],
+    ['enemies.rounds', '回合设置'],
     ['enemies.cum.hidden', '对比官方绝境的隐秘核心：攻击力 ×1.10、生命值 ×1.11'],
   ]);
+  assert.deepEqual(of({ [mode.lastRound + 1]: { fx: 'aceffect_enemy_9' } })[0].items, [`隐秘核心：敌方效果 ${xix}`]);
   // nothing set: no line at all; another base order alone: the multipliers
   assert.deepEqual(of({}), []);
   assert.deepEqual(customSummary({ enemies: { base: 'ABYSS' } }, ctx).map((x) => x.key).slice(0, 2), ['enemies.base', 'enemies.cum.final']);

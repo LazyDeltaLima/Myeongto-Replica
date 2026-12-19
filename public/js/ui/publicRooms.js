@@ -230,7 +230,7 @@ function CustomPanel({ row, anchor }) {
   const up = below < 160 && chip.top - frame.top > below;
   const style = `left:${Math.max(0, chip.left - frame.left)}px; ${up ? `bottom:${frame.bottom - chip.top + 4}px` : `top:${chip.bottom - frame.top + 4}px`}`;
   return html`<div class=${`pubroom__panel${up ? ' is-up' : ''}`} style=${style} data-testid="pubroom-custom">
-    <${CustomRulesInfo} lines=${found.items} class="crs--sm" />
+    <${CustomRulesInfo} lines=${found.lines} class="crs--sm" />
     <button type="button" class="pubroom__all tapx" onClick=${() => openCustomRules({ rules: row.custom, readonly: true, roomMode: 'coop', difficulty: row.difficulty, size: seatsOf(row.size) })}>
       <${Icon} name="book" />${t('查看全部设置')}
     </button>

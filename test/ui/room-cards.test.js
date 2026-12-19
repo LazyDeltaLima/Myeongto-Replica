@@ -221,7 +221,7 @@ test('customFound: a custom room\'s settings in the confirmation — the count o
   changed.flow.rounds = 10;
   const r = customFound(changed, 'NORMAL', 4);
   assert.ok(r.n >= 1, 'the round count differs');
-  assert.ok(r.lines.length >= 1 && r.lines.every((l) => typeof l === 'string' && l));
+  assert.ok(r.lines.length >= 1 && r.lines.every((l) => typeof l.text === 'string' && l.text));
   // the enemies' base order compares with the room's difficulty (customDiffs base.difficulty), as the settings dialog does
   assert.equal(customFound({ enemies: { base: 'NORMAL' } }, 'NORMAL', 4).n, 0, "the room's own difficulty as the base");
   assert.equal(customFound({ enemies: { base: 'ABYSS' } }, 'NORMAL', 4).n, 1);
@@ -251,8 +251,8 @@ test('customFound: the public list names a 规程 room\'s bonds and leaders from
     const st = customStore(SEASON);
     assert.ok(st !== data, 'a room of another season reads that season\'s store');
     await Promise.all([st.loadAll(...CUSTOM_NAME_FILES), data.loadAll(...CUSTOM_NAME_FILES)]);
-    const room = customFound(custom, 'NORMAL', 4, SEASON).items;
-    const text = room.map((l) => l.text).join('\n');
+    const room = customFound(custom, 'NORMAL', 4, SEASON).lines;
+    const text = room.flatMap((l) => [l.text, ...(l.items ?? [])]).join('\n');
     assert.ok(!/preciShip|boss_16|aceffect/.test(text), `names, not ids (the summary must read the room's season's files: docs/rules/ui.md 「공개방」 커스텀 요약의 이름):\n${text}`);
     assert.ok(text.includes(st.lookup('bonds', 'preciShip').name) && text.includes(st.lookup('bosses', 'boss_16').name), text);
     assert.ok(text.includes(st.lookup('effects', 'aceffect_enemy_8').name), `the round effect by its name (CUSTOM_NAME_FILES has effects):\n${text}`);
@@ -289,7 +289,7 @@ test('customFound: a leader borrowed from another season (bosses.extra) is named
     for (let i = 0; i < 50 && !data.lendable('bosses', 'boss_11'); i++) await new Promise((r) => setTimeout(r, 20));
     const lent = data.lendable('bosses', 'boss_11');
     assert.ok(lent?.name, 'the lending season has loaded');
-    const text = customFound(custom, 'NORMAL', 4).items.map((l) => l.text).join('\n');
+    const text = customFound(custom, 'NORMAL', 4).lines.map((l) => l.text).join('\n');
     assert.ok(!text.includes('boss_11') && text.includes(lent.name), `the borrowed leader by name (docs/rules/ui.md 「다른 시즌 리더 적」):\n${text}`);
   } finally {
     globalThis.fetch = saved;

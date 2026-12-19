@@ -1886,6 +1886,7 @@
   "第 {n} 回合": "Round {n}",
   "敌方强化效果": "Enemy effect",
   "回合设置": "Rounds",
+  "另外 {n} 个": "{n} more",
   "机变 {x}": "Improv {x}",
   "敌方效果 {x}": "Enemy effect {x}",
   "对比官方{difficulty}的最终攻势：{list}": "Final Assault vs. official {difficulty}: {list}",

@@ -348,15 +348,7 @@ export function inviteMessage(room, name) {
       hidden: (id) => !!getBoss(id)?.hidden,
       mode, modes: getConfig()?.modes, effects: data.getRaw('effects'),
     });
-    const printed = new Set();
-    /** @param {(typeof lines)[number]} l */
-    const block = (l) => {
-      if (!l.group) return [`- ${l.text}`];
-      if (printed.has(l.group.key)) return [];
-      printed.add(l.group.key);
-      return [`- ${l.group.head}`, ...l.group.items.map((x) => `  • ${x}`)];
-    };
-    if (lines.length) out.push(t('自定义规则'), ...lines.flatMap(block));
+    if (lines.length) out.push(t('自定义规则'), ...lines.flatMap((l) => [`- ${l.text}`, ...(l.items ?? []).map((x) => `  • ${x}`)]));
     else out.push(t('{who}：{list}', { who: t('自定义规则'), list: t('与官方规则相同') }));
   }
   return out.join('\n');

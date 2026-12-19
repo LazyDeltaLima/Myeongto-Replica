@@ -234,6 +234,14 @@
 .crs__list { display: flex; flex-wrap: wrap; gap: .06rem; margin: 0; padding: 0; list-style: none; }
 .crs__i { padding: .03rem .1rem; border: 1px solid var(--line-3); border-left: 3px solid var(--custom); background: rgba(0, 0, 0, .3);
   font-size: max(.15rem, 11px); line-height: 1.35; color: var(--text-md); }
+/* 回合设置 (maintainer decision 2026-12-19): one chip the full width, a row per round, folded past ROUND_ITEMS_MAX
+   (customSummary.js) with 「另外 n 个」 / 收起 in the chip's own colours */
+.crs__i--block { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; }
+.crs__row { padding-left: .6em; }
+.crs__more { display: inline-flex; align-items: center; gap: .03rem; margin: .02rem 0 0 .6em; padding: 0; border: 0; background: none;
+  color: var(--custom-hi); font: inherit; cursor: pointer; }
+.crs__more .icon { width: 1.1em; height: 1.1em; }
+.crs__more:hover { color: var(--text-hi); }
 .crs__none { margin: 0; font-size: max(.14rem, 11px); color: var(--text-lo); }
 .crs--sm { padding: .06rem .1rem .08rem; }
 .crs--sm .crs__h { font-size: max(.16rem, 12px); margin-bottom: .06rem; }
