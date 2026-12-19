@@ -234,14 +234,12 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
     try { onApply?.(work); } finally { close(); }
   };
   const save = () => {
-    // @ts-expect-error 'ok' is not a toast kind (ui/toasts.js TOAST_KINDS): the toast shows as 'info'
-    if (active) { savePreset(active.id, work); toast(t('已保存预设「{name}」', { name: active.name }), 'ok'); return; }
+    if (active) { savePreset(active.id, work); toast(t('已保存预设「{name}」', { name: active.name }), 'success'); return; }
     newPreset();
   };
   const newPreset = (name = nextPresetName(t('预设'))) => {
     const id = addPreset(name, work);
-    // @ts-expect-error 'ok' is not a toast kind (ui/toasts.js TOAST_KINDS): the toast shows as 'info'
-    if (id) toast(t('已保存预设「{name}」', { name: presetOf(id)?.name ?? name }), 'ok');
+    if (id) toast(t('已保存预设「{name}」', { name: presetOf(id)?.name ?? name }), 'success');
     else toast(t('预设已满，请先删除不用的预设'), 'warn');
   };
   const remove = async () => {
@@ -256,8 +254,7 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
   };
   const copyCode = async () => {
     const code = await encodeCustomCode(work, data.season());
-    // @ts-expect-error 'ok' is not a toast kind (ui/toasts.js TOAST_KINDS): the toast shows as 'info'
-    if (await copyText(code)) toast(t('已复制规则代码'), 'ok');
+    if (await copyText(code)) toast(t('已复制规则代码'), 'success');
     else setPaste({ text: code, copy: true });
   };
   const readCode = async () => {
@@ -269,8 +266,7 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
     setPaste(null);
     if (r.newer) toast(t('已读取规则代码（来自更新的版本，本版本没有的设置保持官方值）'), 'warn');
     else if (dropped) toast(t('已读取规则代码（本赛季用不到的 {n} 项设置已去除）', { n: dropped }), 'warn');
-    // @ts-expect-error 'ok' is not a toast kind (ui/toasts.js TOAST_KINDS): the toast shows as 'info'
-    else toast(t('已读取规则代码'), 'ok');
+    else toast(t('已读取规则代码'), 'success');
   };
   const saveMine = () => newPreset(nextPresetName(t('房间规则')));
 
