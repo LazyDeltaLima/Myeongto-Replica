@@ -515,7 +515,7 @@
       "combat": "client",
       "boost": null,
       "setup": {"stageId":"act2autochess_m04","bossId":"boss_3","hiddenBossId":"boss_8","factions":["FLY","TIMES","DOT"]},
-      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":9,"bossPoolLeft":0,"virtualMs":118400},
+      "end": {"victory":true,"roundsPassed":14,"hiddenReached":false,"hiddenCleared":false,"reason":"victory","teamLp":14,"bossPoolLeft":0,"virtualMs":118400},
       "rng": {"setup":25,"shop":490,"waves":0,"draft":40,"bots":21596,"meta":7},
       "errors": {"engine":0,"logged":0,"sim":0,"dispatcher":0},
       "rounds": [
@@ -591,12 +591,12 @@
           "victory": true,
           "roundsPassed": 14,
           "eliminatedRound": null,
-          "lp": 7,
+          "lp": 11,
           "bandId": "band_sarkazb",
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":160,"bossDamage":812763,"dmgDealt":2978623,"gold":133,"itemsEquipped":15,"kills":322,"leaks":31,"lpLost":17,"merges":4,"perfectRounds":9,"refreshes":19},
+          "stats": {"activatedLayers":160,"bossDamage":770455,"dmgDealt":2944930,"gold":133,"itemsEquipped":15,"kills":320,"leaks":31,"lpLost":17,"merges":4,"perfectRounds":9,"refreshes":19},
           "lineup": ["1_01_b@11,7","3_01_a@11,8","3_18_a@10,4[4_04_e_b+4_02_e_b]","4_10_b@10,5[2_04_e_b]","6_07_a@10,8[4_10_e_a]","1_08_b@9,4","6_16_a@9,8","4_02_b@9,9[4_07_e_a+3_11_e_b]"],
           "bonds": ["arcaneShip 2/50","lateranoShip 1/13","miraShip 1/16","preciShip 0/10","raidShip 0/11","sargonShip 0/10","siracusaShip 1/56","soloShip 1/6","steadShip 0/5","suntShip 1/0","swiftShip 1/19"]
         },
@@ -605,12 +605,12 @@
           "victory": true,
           "roundsPassed": 14,
           "eliminatedRound": null,
-          "lp": 2,
+          "lp": 3,
           "bandId": "band_dusk",
           "title": {"id":"comment_5","name":"万事俱备","picId":"comment_icon_5","text":"装备配发数量最多"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":105,"bossDamage":604737,"dmgDealt":2699458,"gold":133,"itemsEquipped":19,"kills":287,"leaks":46,"lpLost":20,"merges":2,"perfectRounds":9,"refreshes":24},
+          "stats": {"activatedLayers":105,"bossDamage":647045,"dmgDealt":2733170,"gold":133,"itemsEquipped":19,"kills":287,"leaks":46,"lpLost":20,"merges":2,"perfectRounds":9,"refreshes":24},
           "lineup": ["5_22_a@11,8","4_10_a@10,5[2_01_e_a+1_01_e_b]","5_14_a@10,7[4_04_e_b+1_01_e_b]","1_08_b@10,8[4_07_e_b+4_06_e_b]","1_10_b@9,4","1_02_a@9,7","3_14_a@9,8[4_08_e_a+1_02_e_a]","3_18_a@9,9[4_02_e_b]"],
           "bonds": ["arcaneShip 0/2","deputShip 0/3","kazimierzShip 0/4","kjeragShip 1/13","preciShip 0/12","sargonShip 0/10","siracusaShip 1/28","soloShip 1/0","steadShip 1/18","suntShip 1/0","swiftShip 1/46","victoriaShip 0/3","visiShip 0/15"]
         }

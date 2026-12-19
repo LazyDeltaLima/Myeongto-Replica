@@ -1404,13 +1404,19 @@ for (const key of ['enemy_1355_mrfly', 'enemy_1355_mrfly_2']) {
   });
 }
 
-test(`${nm('enemy_1042_frostd')}: operators within ${tb('enemy_1042_frostd', 'defup.range_radius')} tiles lose 50 ASPD`, () => {
-  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 6 }, { chessId: 't_mage', row: 12, col: 3 }] });
+// frostd_t_attack_speed_down is an ATTACK_SPEED MULTIPLIER (prefab formulaItem 1): it scales the operator's whole attack
+// speed, buffs included — docs/rules/sim.md 「규정 적·보스」 프로스트 (until 2026-12-20 it added −50)
+test(`${nm('enemy_1042_frostd')}: operators within ${tb('enemy_1042_frostd', 'defup.range_radius')} tiles: ASPD ×(1 + ${tb('enemy_1042_frostd', 'atkSpeedDown.attack_speed')})`, () => {
+  const h = arena({ units: [{ chessId: 't_gun', row: 10, col: 6 }, { chessId: 't_mage', row: 9, col: 6 }, { chessId: 't_blade', row: 12, col: 3 }] });
   h.step();
+  const [plain, fast] = [h.unit('t_gun'), h.unit('t_mage')];
+  h.b.addBuff(fast, { key: 'test:aspd', persist: true, mods: { aspd: 100 } });
   put(h, 'enemy_1042_frostd', [10, 7]);
   h.run(0.6);
-  assert.equal(h.unit('t_gun').s.aspd, 100 + tb('enemy_1042_frostd', 'atkSpeedDown.attack_speed') * 100);
-  assert.equal(h.unit('t_mage').s.aspd, 100);
+  const k = 1 + tb('enemy_1042_frostd', 'atkSpeedDown.attack_speed');
+  assert.equal(plain.s.aspd, 100 * k);
+  assert.equal(fast.s.aspd, 200 * k, 'the buffed attack speed is scaled too (a MULTIPLIER, not −50 added)');
+  assert.equal(h.unit('t_blade').s.aspd, 100, 'out of range: untouched');
 });
 
 test(`${nm('enemy_1040_bombd')}: no normal attack; ONE bomb on the target + its 8 tiles, then move speed ×${skb('enemy_1040_bombd', 'boomb').bb.move_speed}`, () => {
