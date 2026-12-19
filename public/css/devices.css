@@ -119,6 +119,14 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse .ewheel__panel .ewheel__nav.is-next::before { left: 0; right: auto; }
 .sp-coarse .ewheel__dot::before { inset: -.02rem -.05rem -.2rem; width: auto; height: auto; transform: none; }
 
+/* a settings slider (声音 / 聊天提示 / 画面 tabs): the input is its own hit area, and a pseudo-element cannot sit on an input,
+   so the box itself is --tap-min tall while the visible track stays thin: the transparent borders are part of the hit
+   area. The row grows with it, so the area never reaches over the row above or below. */
+:where(.sp-coarse) .set-range {
+  height: var(--tap-min); border: calc((var(--tap-min) - .08rem) / 2) solid transparent; border-left-width: 0; border-right-width: 0;
+  background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2);
+}
+
 /* Phones in landscape (short touch screens: 1rem ≈ 40 px here): the most used controls grow a little so they are
    comfortable to hit and to read, without changing the official layout. */
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
@@ -136,8 +144,9 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .ewheel__panel { scale: 1.3; transform-origin: 0 100%; }
   .fwheel__cancel { min-height: 30px; }
   .set-toggle, .set-seg button { height: max(.38rem, 30px); }
-  /* a taller range input whose visible track stays thin: transparent borders are part of the hit area */
-  .set-range { height: 30px; border: 11px solid transparent; border-left-width: 0; border-right-width: 0; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2); }
+  /* a taller range input whose visible track stays thin (8 px): transparent borders are part of the hit area, which is
+     --tap-min tall (a change of the 44 px token reaches here through the same calc) */
+  .set-range { height: var(--tap-min); border: calc((var(--tap-min) - 8px) / 2) solid transparent; border-left-width: 0; border-right-width: 0; background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2); }
   .field--lg .field__box { height: max(.68rem, 40px); }
   /* the title's emblem shrinks to make room for the button row under the login box (关于本服务器), as the Chinese fork
      servers do on phones (maintainer decision 2026-10-13) */
