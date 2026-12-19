@@ -261,6 +261,11 @@
   .crx-presetsel .dd__btn { width: 100%; min-width: 0; height: 28px; }
   .crx-row { min-height: 30px; padding: 3px 8px; }
   .crx-bonds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* the 干员 tab's cards (maintainer decision 2026-12-19, mockup C): the avatar and the bond icons under the name grow
+     (at .36rem / .16rem they were 14 / 6 px on a 740 phone) */
+  .crx-op .crx-bond__i { width: 28px; height: 28px; }
+  .crx-op__bonds { height: 12px; gap: 3px; }
+  .crx-op__bonds img { width: 12px; height: 12px; opacity: .85; }
   /* the 干员 tab's four filters on one line */
   .crx-opbar { flex-wrap: nowrap; gap: 6px; }
   .crx-opsel { flex: 1 1 0; min-width: 0; }
