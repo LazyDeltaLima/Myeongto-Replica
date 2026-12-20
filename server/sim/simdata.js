@@ -51,12 +51,12 @@ import { attachTurns, waitTurns } from './projectiles.js';
 
 /**
  * Flatten an Arknights blackboard `[{key,value,valueStr}]` (or a plain object) into `{ key: value }`.
- * @param {Record<string, any> | Record<string, any>[] | null | undefined} bb
+ * @param {DataRec | DataRec[] | null | undefined} bb
  */
 export function flattenBlackboard(bb) {
   if (!bb) return {};
   if (!Array.isArray(bb)) return { ...bb };
-  /** @type {Record<string, any>} */
+  /** @type {DataRec} */
   const out = {};
   for (const e of bb) {
     if (!e || e.key == null) continue;
@@ -73,7 +73,7 @@ const num = (/** @type {unknown} */ v, d = 0) => (typeof v === 'number' && Numbe
  * item" pools (pool_equip_normal …) draw from: a normal EQUIP item with a tier, neither hidden by the official shop
  * table (`hideInShop`: the Arts) nor one of the effect-only items build-data marks `shopExcluded` (the special
  * 维式重锤 of 维多利亚 / 洛洛, 突变细胞 — tools/build-data.mjs SHOP_EXCLUDED_ITEMS).
- * @param {Record<string, any> | null | undefined} it
+ * @param {DataRec | null | undefined} it
  */
 export function isShopItem(it) {
   return !!it && typeof it === 'object' && !it.isGolden && !it.hideInShop && !it.shopExcluded && it.itemType === 'EQUIP' && Number.isInteger(it.tier);
@@ -125,7 +125,7 @@ export function normTriggerRule(v) {
 
 /**
  * Normalise the skill part of a chess/token record. Returns null when there is no skill.
- * @param {Record<string, any> | null | undefined} rec
+ * @param {DataRec | null | undefined} rec
  */
 export function normalizeSkill(rec) {
   const s = rec && (rec.skill ?? null);
@@ -247,11 +247,11 @@ function normClose(c) {
  * data skill `cast.trig` (tools/build-data.mjs skillTrig — a CastSkill's `_trigger`, docs/rules/sim.md 「스킬 프리팹의 대상
  * 트리거」) → { sel, min, side, motion, extend, filter, post, grid, notBuff, hpAtMost, cond }, or null without one. `post`: the
  * selector's `_postFilter` (targeting.js trigFirst).
- * @param {Record<string, any> | null | undefined} t
+ * @param {DataRec | null | undefined} t
  */
 function normSkillTrig(t) {
   if (!t || typeof t !== 'object' || typeof t.sel !== 'string') return null;
-  const int = (/** @type {any} */ v, /** @type {number} */ d) => (Number.isInteger(v) ? v : d);
+  const int = (/** @type {unknown} */ v, /** @type {number} */ d) => (typeof v === 'number' && Number.isInteger(v) ? v : d);
   return {
     sel: t.sel,
     min: Math.max(0, int(t.min, 1)),
@@ -273,7 +273,7 @@ function normSkillTrig(t) {
   };
 }
 
-/** @param {Record<string, any> | null | undefined} st */
+/** @param {DataRec | null | undefined} st */
 function normStats(st) {
   st = st || {};
   return {
@@ -295,21 +295,27 @@ function normStats(st) {
 }
 
 /**
+ * A raw data record (research / data JSON) as this layer reads it, field by field. Its normalised result (ChessDef, SkillDef …) reaches nearly every kit,
+ * so typing the record is the data layer's own task.
+ * @typedef {Record<string, any>} DataRec — any: a raw record's fields are read by name across the kits (a typed def is its own task)
+ */
+
+/**
  * An OpDef as SimData hands it out: normalizeChess's def plus the loadout it was built for (getChess / getStandIn /
  * getDiy) and, for a 自选 slot, its summons' variant key (`tokenOwner`, shared/diy.js diyTokenOwner).
- * @typedef {ReturnType<typeof normalizeChess> & { loadout?: Record<string, any> | null, tokenOwner?: string }} ChessDef
+ * @typedef {ReturnType<typeof normalizeChess> & { loadout?: DataRec | null, tokenOwner?: string }} ChessDef
  */
 
 /**
  * Normalise a chess record (research 03 shape or data/chess.json shape) into an OpDef.
- * @param {Record<string, any>} rec
+ * @param {DataRec} rec
  */
 export function normalizeChess(rec) {
   const id = rec.chessId ?? rec.id;
   const golden = !!(rec.isGolden ?? rec.golden ?? /_b$/.test(String(id)));
   const baseId = rec.baseChessId ?? rec.baseId ?? String(id).replace(/_b$/, '_a');
   const skill = normalizeSkill(rec);
-  const talents = (rec.talents ?? []).map((/** @type {Record<string, any>} */ t) => ({
+  const talents = (rec.talents ?? []).map((/** @type {DataRec} */ t) => ({
     name: t.name ?? '',
     description: t.description ?? t.desc ?? '',
     bb: t.bb ? { ...t.bb } : flattenBlackboard(t.blackboard),
@@ -375,7 +381,7 @@ export { composeStats, composeTalents, loadoutRecord };
 
 /**
  * Cache key suffix of a resolved non-default loadout ('' for the default).
- * @param {Record<string, any> | null | undefined} lo
+ * @param {DataRec | null | undefined} lo
  */
 export function loadoutKey(lo) {
   return lo && !lo.isDefault ? `|s${lo.skillIndex}|m${lo.moduleId ?? ''}${lo.potentialIsDefault === false ? `|p${lo.potential}` : ''}` : '';
@@ -398,7 +404,7 @@ export function immuneSet(v, extra = null) {
  * normAttackAnim's record.
  * @typedef {{ dur: number, born?: number, hit: number | null, max: number, pre: number, wait: boolean, sel: number,
  *   face: number, begin: number, esc: number, mix?: number, mixEnd?: number, mixFrom?: Record<string, number>, end?: string, clip?: string, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
- *   sub?: AttackAnim | null, noClip?: boolean, loopAt?: number, mode0?: any, modes?: Record<string, AttackAnim | null> }} AttackAnim
+ *   sub?: AttackAnim | null, noClip?: boolean, loopAt?: number, mode0?: unknown, modes?: Record<string, AttackAnim | null> }} AttackAnim
  */
 
 /**
@@ -407,10 +413,11 @@ export function immuneSet(v, extra = null) {
  * OnAttack frame (null = none: the strike lands as the swing ends), the ability's `_maxAnimScale` (−1 → Infinity: no
  * bound; absent → 1, the rule before the client values were read), `_preDelay`, `_waitForAttackEvent` (absent → true)
  * and `_selectTargetTiming` (ai.js attackTiming), and where the swing turns its unit (`face`, ai.js swingFace).
- * @param {any} a
+ * @param {DataRec | null | undefined} a
  * @returns {AttackAnim | null}
  */
 export function normAttackAnim(a) {
+  if (!a) return null; // (nothing to read: the checks below would end in null the same way)
   // (a record that plays no clip keeps the length of the clip on the track only when that clip's OnAttack wakes it: ai.js attackTiming)
   const dur = a?.noClip ? (a.wait !== 0 && Number(a.dur) > 0 && Number.isFinite(Number(a.hit)) && a.hit != null ? Number(a.dur) : 0) : Number(a?.dur);
   if (!a?.noClip && !(Number.isFinite(dur) && dur > 0)) return null;
@@ -463,12 +470,12 @@ export function normAttackAnim(a) {
 
 /**
  * data/chess.json `attackAnim` { base, skills, signals? } → the same of normAttackAnim (a skill without a mode of its own: null), or null.
- * @param {Record<string, any> | null | undefined} a
+ * @param {DataRec | null | undefined} a
  */
 function normOpAttackAnim(a) {
   if (!a || typeof a !== 'object') return null;
   const base = normAttackAnim(a.base);
-  const skills = Array.isArray(a.skills) ? a.skills.map((/** @type {Record<string, any> | null} */ s) => normAttackAnim(s)) : [];
+  const skills = Array.isArray(a.skills) ? a.skills.map((/** @type {DataRec | null} */ s) => normAttackAnim(s)) : [];
   // the clips of the abilities that take the attack's turn (Profile.attackTurn), by signal
   const signals = a.signals ? Object.fromEntries(Object.entries(a.signals).map(([k, v]) => [k, normAttackAnim(v)])) : null;
   return base || skills.some(Boolean) ? { base, skills, ...(signals ? { signals } : null) } : null;
@@ -480,7 +487,7 @@ function normOpAttackAnim(a) {
  * (0 = it does not fly), `delay` its movement's `_delayToStart` (0 when none): `wait` the turns a flying one waits for it,
  * `turns` (ATTACH) the turn after it is fired in which the hit of one that does not fly comes (projectiles.js attachTurns);
  * `combat` 1: a normal attack's whose blocked swing (`_combat`) has no projectile (ai.js enemyShot).
- * @param {Record<string, any> | null | undefined} p
+ * @param {DataRec | null | undefined} p
  * @returns {{ key: string, move: string, speed: number, delay: number, turns?: number, wait?: number, combat?: 1 } | null}
  */
 export function normShot(p) {
@@ -502,11 +509,11 @@ export function normShot(p) {
  * `trace`: an AttachToTarget that hits its own target in the end
  * wherever that one stands, while it lives (烛煌 S3; the others hit only the enemies in their collider — ai.js); `bounce`: the
  * speed of a bouncing one's legs after its first reach (`_speedAfterFirstReach`: 空弦 S2, kits op-archet.js).
- * @param {Record<string, any> | null | undefined} s
+ * @param {DataRec | null | undefined} s
  */
 function normOpShot(s) {
   if (!s || typeof s !== 'object') return undefined;
-  const one = (/** @type {Record<string, any> | null} */ p) => {
+  const one = (/** @type {DataRec | null} */ p) => {
     if (!p || typeof p !== 'object') return null;
     const n = normShot(typeof p.key === 'string' ? p : { ...p, key: '' });
     if (!n) return null;
@@ -537,26 +544,26 @@ function normOpShot(s) {
  * { F: [du, dv], B: [du, dv], o?: [dx, dy] } in tiles on the model from its frame (du along the Front model's facing, dv up;
  * B the Back model's, the Front one's when the data has none) and that frame's place on the board from the root (`o`,
  * shared/shotFlight.js boardOffset), or null when absent or malformed.
- * @param {Record<string, any> | null | undefined} m
+ * @param {DataRec | null | undefined} m
  */
 export function normMount(m) {
   const pair = (/** @type {unknown} */ p) => (Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) ? [p[0], p[1]] : null);
   const F = pair(m?.F);
   const o = F ? pair(m?.o) : null;
-  return F ? { F, B: pair(/** @type {Record<string, any>} */ (m).B) ?? F, ...(o ? { o } : {}) } : null;
+  return F ? { F, B: pair(/** @type {DataRec} */ (m).B) ?? F, ...(o ? { o } : {}) } : null;
 }
 
 /**
  * An enemy's `hitAt` (tools/build-data.mjs enemyHitAt) → normMount's { F, B } plus `modes` { <attack mode>: { F, B } } where
  * a mode puts the point elsewhere (a hit point that follows a bone: 守墓石像 `Fly`), or null.
- * @param {Record<string, any> | null | undefined} m
+ * @param {DataRec | null | undefined} m
  */
 function normHitAt(m) {
   const base = normMount(m);
   if (!base) return null;
   /** @type {Record<string, typeof base>} */
   const modes = {};
-  for (const [k, v] of Object.entries(/** @type {Record<string, any>} */ (m).modes && typeof /** @type {Record<string, any>} */ (m).modes === 'object' ? /** @type {Record<string, any>} */ (m).modes : {})) {
+  for (const [k, v] of Object.entries(/** @type {DataRec} */ (m).modes && typeof /** @type {DataRec} */ (m).modes === 'object' ? /** @type {DataRec} */ (m).modes : {})) {
     const n = normMount(v);
     if (n) modes[k] = n;
   }
@@ -590,7 +597,7 @@ function normSkillShots(m) {
 
 /**
  * { name: shot } of normShot (the `projModes` / `talentProj` maps), or null when empty.
- * @param {Record<string, any> | null | undefined} m
+ * @param {DataRec | null | undefined} m
  */
 function normShots(m) {
   if (!m || typeof m !== 'object') return null;
@@ -602,7 +609,7 @@ function normShots(m) {
 
 /**
  * Normalise an enemy record (research 05 shape or data/enemies.json shape) into an EnemyDef.
- * @param {string} key @param {Record<string, any>} e
+ * @param {string} key @param {DataRec} e
  */
 export function normalizeEnemy(key, e) {
   const st = e.stats ?? e;
@@ -684,8 +691,8 @@ function normTokenShot(s) {
 
 /**
  * Normalise a token record (+ optional owner-specific variant: `t.variants[ownerChessId]`).
- * @param {string} id @param {Record<string, any>} t0 @param {string | null} [ownerChessId]
- * @param {Record<string, any> | null} [variantOverride]
+ * @param {string} id @param {DataRec} t0 @param {string | null} [ownerChessId]
+ * @param {DataRec | null} [variantOverride]
  */
 export function normalizeToken(id, t0, ownerChessId = null, variantOverride = null) {
   const variant = variantOverride ?? (ownerChessId && t0.variants ? t0.variants[ownerChessId] : null);
@@ -739,7 +746,7 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
     // chess/token records carry a talent array; enemy-shaped records (炎佑 enemy_9012_acloon) one `{ bb, bbStr }` object
     talents: (Array.isArray(t.talents) ? t.talents : t.talents && typeof t.talents === 'object' ? [t.talents] : [])
       .filter((/** @type {unknown} */ x) => x && typeof x === 'object')
-      .map((/** @type {Record<string, any>} */ x) => ({ name: x.name ?? '', description: x.desc ?? x.description ?? '', bb: x.bb ? { ...x.bb } : flattenBlackboard(x.blackboard), bbStr: x.bbStr ? { ...x.bbStr } : {}, rangeGrid: toArrayOfPairs(x.rangeGrid), tokenKey: x.tokenKey ?? null })),
+      .map((/** @type {DataRec} */ x) => ({ name: x.name ?? '', description: x.desc ?? x.description ?? '', bb: x.bb ? { ...x.bb } : flattenBlackboard(x.blackboard), bbStr: x.bbStr ? { ...x.bbStr } : {}, rangeGrid: toArrayOfPairs(x.rangeGrid), tokenKey: x.tokenKey ?? null })),
     tokens: [],
     count: num(t.count, 1),
     // how the owner (with its loadout) produces this token: ⊆ ['talent','skill','display'] (data variant / bySkill);
@@ -756,14 +763,14 @@ export function normalizeToken(id, t0, ownerChessId = null, variantOverride = nu
 
 /**
  * Accepts a stage entry and returns a sim-ready stage `{ id, rows (bottom-first strings), legend, devices }`.
- * @param {string} id @param {Record<string, any> | null | undefined} s
+ * @param {string} id @param {DataRec | null | undefined} s
  */
 export function normalizeStage(id, s) {
   if (!s) return null;
   if (s._norm) return s;
   let rows = s.rows ?? s.grid ?? null;
   if (!rows && Array.isArray(s.rowsTopDown)) rows = [...s.rowsTopDown].reverse().map((/** @type {unknown} */ l) => String(l).replace(/^\s*\d+\s/, ''));
-  const devices = (s.devices ?? []).map((/** @type {Record<string, any>} */ d) => ({
+  const devices = (s.devices ?? []).map((/** @type {DataRec} */ d) => ({
     key: d.key ?? d.id,
     name: d.name ?? d.key,
     row: num(d.row ?? (Array.isArray(d.pos) ? d.pos[0] : d.pos?.row), -1),
@@ -778,7 +785,7 @@ export function normalizeStage(id, s) {
   return { _norm: true, id: s.id ?? s.stageId ?? id, name: s.name ?? id, rows, legend: s.legend ?? s.tiles ?? null, devices, special: s.special ?? null, raw: s };
 }
 
-/** @param {any} v */
+/** @param {DataRec | unknown[] | null | undefined} v */
 function pairOf(v) {
   if (Array.isArray(v)) return [num(v[0]), num(v[1])];
   if (v && typeof v === 'object') return [num(v.row ?? v.r), num(v.col ?? v.c)];
@@ -787,7 +794,7 @@ function pairOf(v) {
 
 /**
  * Normalise a route (research `{m,s,e,cp}` or data `{motion,start,end,checkpoints}`) into a RouteSpec.
- * @param {Record<string, any> | null | undefined} r
+ * @param {DataRec | null | undefined} r
  */
 export function normalizeRoute(r) {
   if (!r) return null;
@@ -830,7 +837,7 @@ function normCpType(t) {
  * Convert a wave template (research roundLevels entry or data/waves.json entry) into `{ routes, spawns }`.
  * Research actions: `{ key, n, pre, int, route }` inside waves[].fragments[].actions (times are cumulative:
  * wave.preDelay + fragment.preDelay + action.pre).
- * @param {Record<string, any> | null | undefined} tpl @param {{ mods?: Record<string, any> | null, tag?: string }} [opts]
+ * @param {DataRec | null | undefined} tpl @param {{ mods?: DataRec | null, tag?: string }} [opts]
  */
 export function spawnsFromTemplate(tpl, { mods = null, tag = undefined } = {}) {
   if (!tpl) return { routes: [], spawns: [] };
@@ -841,8 +848,8 @@ export function spawnsFromTemplate(tpl, { mods = null, tag = undefined } = {}) {
       if (s.action && String(s.action).toUpperCase() !== 'SPAWN') continue; // non-spawn actions are content's job
       const key = s.enemyKey ?? s.key;
       if (!key) continue;
-      /** @type {{ time: number, enemyKey: any, routeIndex: number, count: number, interval: number, mods: any, tag: any, bounty: any,
-       *   sourcePlayerId: any, countInTotal?: boolean, hidden?: boolean, group?: any }} */
+      /** @type {{ time: number, enemyKey: string, routeIndex: number, count: number, interval: number, mods: DataRec | undefined, tag: string | undefined, bounty: number | undefined,
+       *   sourcePlayerId: string | undefined, countInTotal?: boolean, hidden?: boolean, group?: string | number }} */
       const sp = {
         time: num(s.time ?? s.t, 0), enemyKey: key, routeIndex: num(s.routeIndex ?? s.route, 0),
         count: Math.max(1, num(s.count ?? s.n, 1)), interval: num(s.interval ?? s.int, 0),
@@ -884,18 +891,18 @@ const IS_NODE = typeof process !== 'undefined' && !!(process && process.versions
 
 /**
  * Node default loader (./nodeData.js) or null in browsers.
- * @type {{ loadGenerated(): Promise<Record<string, any> | null>, reloadGenerated(): Promise<Record<string, any> | null>,
- *   loadResearch(): Record<string, any> } | null}
+ * @type {{ loadGenerated(): Promise<DataRec | null>, reloadGenerated(): Promise<DataRec | null>,
+ *   loadResearch(): DataRec } | null}
  */
 let nodeLoader = null;
 /**
  * Raw generated data (Node: data/*.json) or the data injected with setSimData (browser).
- * @type {Record<string, any> | null}
+ * @type {DataRec | null}
  */
 let generatedCache = null;
 /**
  * Raw research maps (Node only; loaded lazily).
- * @type {Record<string, any> | null}
+ * @type {DataRec | null}
  */
 let researchCache = null;
 let injected = false;
@@ -915,11 +922,11 @@ function loadResearch() {
   return researchCache;
 }
 
-/** @param {any} v @param {string} idKey */
+/** @param {DataRec | DataRec[] | null | undefined} v @param {string} idKey */
 function asMap(v, idKey) {
   if (!v) return null;
   if (Array.isArray(v)) {
-    /** @type {Record<string, any>} */
+    /** @type {DataRec} */
     const m = {};
     for (const x of v) if (x && x[idKey] != null) m[x[idKey]] = x;
     return m;
@@ -928,7 +935,7 @@ function asMap(v, idKey) {
   return v;
 }
 
-/** @param {any} v @param {string} key */
+/** @param {DataRec | DataRec[] | null | undefined} v @param {string} key */
 function unwrap(v, key) {
   if (v && typeof v === 'object' && !Array.isArray(v) && v[key] && typeof v[key] === 'object' && Object.keys(v).length <= 4) return v[key];
   return v;
@@ -961,7 +968,7 @@ export function freezeDef(d) {
  * garrisons, bands … of a battle from it (content/support/index.js dataFile).
  */
 export class DataSource {
-  /** @param {Record<string, any>} [raw] @param {DataSource | null} [fallback] */
+  /** @param {DataRec} [raw] @param {DataSource | null} [fallback] */
   constructor(raw = {}, fallback = null) {
     this.all = raw && typeof raw === 'object' ? raw : {};
     this.raw = {
@@ -980,26 +987,26 @@ export class DataSource {
     this._stage = new Map();
   }
 
-  /** @param {string} id @returns {Record<string, any> | null} */
+  /** @param {string} id @returns {DataRec | null} */
   rawChess(id) { return this.raw.chess[id] ?? this.fallback?.rawChess(id) ?? null; }
-  /** @param {string} key @returns {Record<string, any> | null} */
+  /** @param {string} key @returns {DataRec | null} */
   rawEnemy(key) {
     return this.raw.enemies[key] ?? this.raw.enemies['enemy_' + key] ?? this.raw.enemies[String(key).replace(/^enemy_/, '')] ?? this.fallback?.rawEnemy(key) ?? null;
   }
   /**
    * A token record: data/tokens.json, else the 自选 picks' summons (data/backups.json `tokens`).
-   * @param {string} id @returns {Record<string, any> | null}
+   * @param {string} id @returns {DataRec | null}
    */
   rawToken(id) { return this.raw.tokens[id] ?? this.fallback?.rawToken(id) ?? this.rawBackups()?.tokens?.[id] ?? null; }
-  /** @param {string} id @returns {Record<string, any> | null} */
+  /** @param {string} id @returns {DataRec | null} */
   rawStage(id) { return this.raw.stages[id] ?? this.fallback?.rawStage(id) ?? null; }
-  /** @param {string} id @returns {Record<string, any> | null} */
+  /** @param {string} id @returns {DataRec | null} */
   rawWave(id) { return this.raw.waves[id] ?? this.fallback?.rawWave(id) ?? null; }
-  /** data/backups.json (`{ units, diy }`) of this source or its fallback, or null. @returns {Record<string, any> | null} */
+  /** data/backups.json (`{ units, diy }`) of this source or its fallback, or null. @returns {DataRec | null} */
   rawBackups() { return this.raw.backups ?? (typeof this.fallback?.rawBackups === 'function' ? this.fallback.rawBackups() : null); }
   /**
    * A data/effects.json record of this source, its fallback, or the default game data (Node / the injected data).
-   * @param {string} id @returns {Record<string, any> | null}
+   * @param {string} id @returns {DataRec | null}
    */
   rawEffect(id) {
     const own = this.raw.effects && Object.prototype.hasOwnProperty.call(this.raw.effects, id) ? this.raw.effects[id] : null;
@@ -1024,7 +1031,7 @@ export class DataSource {
    * its own def for that loadout. `loadout.diy` (`{ charId, skillIndex, uniEquipId }`): the 自选 def of a DIY slot
    * (getDiy; null when the pick is not legal for that slot). `loadout.potential` (1–6): the record at that potential
    * (loadoutRecord; not for a stand-in).
-   * @param {string} id @param {Record<string, any> | null} [loadout]
+   * @param {string} id @param {DataRec | null} [loadout]
    */
   getChess(id, loadout = null) {
     if (loadout && loadout.diy && typeof loadout.diy === 'object') return this.getDiy(id, loadout.diy, loadout.potential);
@@ -1119,7 +1126,7 @@ export class DataSource {
    * (token skill of that slot, count, sources) and `.byModule[id]` (module token attributes, trait, talents).
    * `def.sources` / `def.count` are those of the owner's loadout (a hand piece exists only when `sources` has more
    * than 'display'; PlayerState / the kits' skill summons read them from here).
-   * @param {string} id @param {string | null} [ownerChessId] @param {Record<string, any> | null} [ownerLoadout]
+   * @param {string} id @param {string | null} [ownerChessId] @param {DataRec | null} [ownerLoadout]
    */
   getToken(id, ownerChessId = null, ownerLoadout = null) {
     if (ownerChessId && ownerLoadout && ownerLoadout.diy && typeof ownerLoadout.diy === 'object') return this.getDiyToken(id, ownerChessId, ownerLoadout.diy, ownerLoadout.potential);
@@ -1135,7 +1142,7 @@ export class DataSource {
     if (!r && ownerChessId) {
       // look inside the owner chess record
       const owner = this.rawChess(ownerChessId);
-      const t = (owner?.tokens ?? []).find((/** @type {Record<string, any> | null} */ x) => x && typeof x === 'object' && (x.tokenId ?? x.id) === id);
+      const t = (owner?.tokens ?? []).find((/** @type {DataRec | null} */ x) => x && typeof x === 'object' && (x.tokenId ?? x.id) === id);
       if (t) r = t;
     }
     let owner = ownerChessId;
@@ -1264,7 +1271,7 @@ export async function reloadDataSources() {
 
 /**
  * Build a DataSource from an injected object (maps or a DataSource instance).
- * @param {any} data
+ * @param {any} data — any: an injected maps object, a DataSource or a duck-typed source (tests, tools); told apart below, and the result is read as a DataSource by every caller
  */
 export function toDataSource(data) {
   if (!data) return getDefaultSource();
@@ -1285,8 +1292,8 @@ export function toDataSource(data) {
  * content/index.js installContent (every Battle, however constructed). An entry with `standIn: true` (补位) maps its
  * chess id to the stand-in def (`getChess(id, { standIn: true })`) the same way, and one with `diy` (自选: `{ charId,
  * skillIndex, uniEquipId }`) to its 自选 def (`getChess(id, { diy })`); a `potential` (1–6) rides along (0.2.2).
- * @param {Record<string, any>} ds DataSource
- * @param {Record<string, any>[]} players PlayerBattleInput[] (spec players)
+ * @param {DataRec} ds DataSource
+ * @param {DataRec[]} players PlayerBattleInput[] (spec players)
  */
 export function withUnitLoadouts(ds, players) {
   if (!ds || typeof ds.getChess !== 'function' || isLoadoutView(ds)) return ds;
@@ -1300,7 +1307,7 @@ export function withUnitLoadouts(ds, players) {
       const diy = u.diy && typeof u.diy === 'object' ? u.diy : null;
       const pot = u.standIn !== true && isPotential(u.potential) ? u.potential : null;
       if (u.skillIndex != null || u.moduleId != null || u.standIn === true || diy || pot != null) any = true;
-      /** @type {{ skillIndex: any, moduleId: any, standIn?: boolean, diy?: Record<string, any>, potential?: number }} */
+      /** @type {{ skillIndex: number | null, moduleId: string | null, standIn?: boolean, diy?: DataRec, potential?: number }} */
       const lo = { skillIndex: u.skillIndex ?? null, moduleId: u.moduleId ?? null };
       if (u.standIn === true) lo.standIn = true;
       if (diy) lo.diy = diy;
@@ -1314,9 +1321,9 @@ export function withUnitLoadouts(ds, players) {
   }
   if (!any) return ds;
   const view = Object.create(ds);
-  view.getChess = (/** @type {string} */ id, /** @type {Record<string, any> | null} */ loadout = null) => ds.getChess(id, loadout ?? map.get(id) ?? null);
+  view.getChess = (/** @type {string} */ id, /** @type {DataRec | null} */ loadout = null) => ds.getChess(id, loadout ?? map.get(id) ?? null);
   if (typeof ds.getToken === 'function') {
-    view.getToken = (/** @type {string} */ id, /** @type {string | null} */ owner = null, /** @type {Record<string, any> | null} */ ownerLoadout = null) => ds.getToken(id, owner, ownerLoadout ?? (owner != null ? map.get(owner) ?? null : null));
+    view.getToken = (/** @type {string} */ id, /** @type {string | null} */ owner = null, /** @type {DataRec | null} */ ownerLoadout = null) => ds.getToken(id, owner, ownerLoadout ?? (owner != null ? map.get(owner) ?? null : null));
   }
   view.loadoutConflicts = [...conflicts];
   return view;
