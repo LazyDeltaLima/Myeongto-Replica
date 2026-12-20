@@ -53,7 +53,7 @@ import { DEFAULT_SEASON, SEASONS, isSeasonId, seasonDataDir, seasonFeature } fro
 import { pickCoreBonds, powersOf } from './diy-bonds.mjs';
 import { UI_THEME_SEASONS } from '../shared/protocol.js';
 import { buildCards, cardExtra, CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
-import { ENEMY_FOLD_START, enemyEffectStep } from '../shared/ruleset.js';
+import { ENEMY_FOLD_START, enemyEffectStep, enemySupplyBuff } from '../shared/ruleset.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
 import { normalizeFlat } from './gamedata-flat.mjs';
 import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPath, waveOrigin } from './level-fields.mjs';
@@ -6330,7 +6330,7 @@ function seasonEnemyMultipliers(base, season) {
  * The steps of the enemy effects (activity_table effectInfoDataDict / effectBuffInfoDataDict, data/effects.json): 攻坚装备
  * (aceffect_enemy_3) ATK and HP, 补给线II (aceffect_enemy_2_2) HP, 补给线 (aceffect_enemy_2) HP, 急行军 (aceffect_enemy_1)
  * speed. 盟约: 1.1 / 1.2 / 1.2 / 1.08 / +0.15; 规程 gives 1.11 / 1.2 / 1.3 / 1.08 / +0.3 under the same ids.
- * [ASSUMED·서버] 规程's single grades (the co-op modes fold their known orders: SEASON_ENEMY_ROUND_EFFECTS) take the
+ * [ASSUMED·서버] 规程's single grades 1–19 (the co-op modes and 规程等级20 fold their known orders: SEASON_ENEMY_ROUND_EFFECTS) take the
  * 盟约 per-round step counts (research 01 A3, by modeType × modeDifficulty; the
  * single rows moved to official play, SEASON_ENEMY_MULTIPLIERS) with these steps: which enemy effects a round carries
  * is the server's, and 规程's 34 new ENEMY effects (攻坚装备XIII–LVII,
@@ -6355,22 +6355,30 @@ function enemySteps(effects) {
  * commit 2e572d7ec, hand-ported) — 急行军 and every attack-speed add are gone, HP ×11.19 and ATK ×2.14 at round 15. Its
  * 2.7.91 curve is to the last digit the earlier order, the server's `global_effects` of two CN matches on 2026-11-25
  * (upstream PR #1013): ['8', '6', '1', '7', '2_2', '7', '7', '9', '16', '2_2', '8', '10', '15', '7', '2_2']. One
- * effect per round with the season's values reproduces every point of the 2.8.01 curve; [ASSUMED·서버: which id where
- * several effects share those values — one without attack speed, of the same exclusion family]. Co-op 标准 / 险境 /
- * 绝境: the community tool 路标档案馆 「出怪预览」 (lubiao.wiki tools/garrison-spawn-preview, `buffSchedulesByVariant` of
+ * effect per round with the season's values reproduces every point of the 2.8.01 curve; which id where several effects
+ * share those values was [ASSUMED] until the server records below. Co-op 标准 / 险境 / 绝境: the community tool 路标档案馆 「出怪预览」 (lubiao.wiki tools/garrison-spawn-preview, `buffSchedulesByVariant` of
  * 规程, still the pre-2026-12-02 orders), which names no source; its 终极 order is the 2026-11-25 server's above, its
  * 绝境 rounds 8 / 10 / 11 agree with official CN health-bar measurements (maintainer decision 2026-11-27: the tool is
  * trusted), and upstream reports CN measurements of all three matching every round's HP and ATK (upstream history
- * §37.376, 2026-11-29; the measurements are not public). The single grades keep the stack table above (the tool has no
- * single order). [ASSUMED·서버: the same order on every stage of a mode; 标准 / 险境 / 绝境 unchanged by the 2026-12-02
- * update — no measurement after it]
+ * §37.376, 2026-11-29; the measurements are not public). [ASSUMED·서버: the same order on every stage of a mode; 标准 /
+ * 险境 / 绝境 unchanged by the 2026-12-02 update — no measurement after it]
+ * The ids of co-op 终极's rounds 1, 7 and 11 (upstream PR #1091, 2026-12-13): the server's per-round `global_effects`
+ * of four CN co-op 终极 matches on the 2026-12-02 tables (2026-12-05 – 12-10), the same in all four — 攻坚装备XIV (`7`)
+ * where the curve had XIX (`9`: the same values and exclusion list), and 攻坚装备XXV (`11`, HP ×1.2 on the 攻坚装备
+ * list) where it had 补给线VI (`2_3`, the same HP on the 补给线 list): ordinary enemies keep the curve, the 器物
+ * hit-count units take round 7's ×1.2 too. Solo 规程等级20 (`mode_single_20`; upstream issue #1015, 2026-12-12): the
+ * server's per-round `global_effects` of 20 CN solo matches on the same tables (2026-12-07 / 08, five maps, 134 rounds),
+ * one list whatever the map — the co-op 终极 ids but none in rounds 3 and 8: HP ×9.60 and ATK ×2.14 at round 15, no move
+ * or attack speed. Both are records a player posted, not public match data. Solo 规程等级1–19 keep the stack table (no
+ * record of theirs).
  */
 const SEASON_ENEMY_ROUND_EFFECTS = {
   act3autochess: Object.fromEntries(Object.entries({
     mode_multi_funny: ['4', '2', '-', '-', '-', '2', '-', '-', '-', '-', '-', '3', '-', '-'],
     mode_multi_normal: ['4', '7', '-', '7', '2', '2', '12', '14', '13', '2', '13', '13', '20', '-', '2'],
     mode_multi_hard: ['7', '7', '-', '7', '2_2', '7', '7', '-', '2_2', '2_2', '7', '2_3', '21', '21', '2'],
-    mode_multi_abyss: ['9', '7', '2', '7', '2_3', '7', '2_3', '2', '16', '38', '9', '2_3', '27', '27', '2'],
+    mode_multi_abyss: ['7', '7', '2', '7', '2_3', '7', '11', '2', '16', '38', '7', '2_3', '27', '27', '2'],
+    mode_single_20: ['7', '7', '-', '7', '2_3', '7', '11', '-', '16', '38', '7', '2_3', '27', '27', '2'],
   }).map(([m, ids]) => [m, ids.map((id) => (id === '-' ? null : `aceffect_enemy_${id}`))])),
 };
 
@@ -6380,10 +6388,13 @@ const SEASON_ENEMY_ROUND_EFFECTS = {
  * the round's own share `{ atk?, hp?, speed?, supplyHp?, aspdAdd? }` (factors on the row before, `aspdAdd` added) for a
  * round no single effect gives — the fold is the match's (shared/ruleset.js enemyEffectStep: a custom match stacks its
  * round effects with it). `kAtk` / `kHp` count the ATK / HP buffs (the custom round plan's drop order reads them). `supplyHp` = the share of `hp` from the
- * HP-only buffs, whose `enemy_exclude` leaves out the 器物 hit-count keys and two leader summons — the engine takes it
- * back out of those (archetypes.js `times`, bosses.js supplyExcluded, which read the 补给线 effects' lists). `buffsOf`
- * stops on an id the season lacks, a buff or field it does not know, or an exclusion list the engine would not honour:
- * an HP-only buff must leave out exactly the 补给线II keys, any other exactly the 攻坚装备 keys (all of them our side's units).
+ * max_hp buffs whose own `enemy_exclude` is the 补给线II list (the 器物 hit-count keys and two leader summons out; the
+ * match's enemySupplyBuff, so a match and the generator class a buff alike) — the engine takes it back out of those
+ * (archetypes.js `times`, bosses.js supplyExcluded, which read the 补给线 effects' lists). An HP-only buff on the
+ * 攻坚装备 list (攻坚装备XXV `aceffect_enemy_11`) is not a share: the 器物 take it. `buffsOf` stops on an id the season
+ * lacks, a buff or field it does not know, or an exclusion list the engine would not honour: an HP-only buff must leave
+ * out exactly the 补给线II keys or exactly the 攻坚装备 keys, any other exactly the 攻坚装备 keys (all of those our side's
+ * units).
  * @param {Record<string, { effectType?: string, buffs?: { key: string, bb?: Record<string, number>, bbStr?: Record<string, string> }[] }>} effects
  */
 function enemyRoundFold(effects) {
@@ -6405,7 +6416,7 @@ function enemyRoundFold(effects) {
         : b.key === 'enemy_attribute_add' ? keys.every((k) => k === 'attack_speed')
           : b.key === 'env_gbuff_new' ? b.bbStr?.key === 'enemy_move_speed_mul' && keys.every((k) => k === 'move_speed') : false;
       if (!known || !keys.length) throw new Error(`enemy round effects ${at}: ${id} buff ${b.key} ${JSON.stringify(bb)} is not one the round scale knows`);
-      if (excl(b) !== (hpOnly ? supplyList : plainList)) throw new Error(`enemy round effects ${at}: ${id} buff ${b.key} leaves out other enemies than the engine does`);
+      if (excl(b) !== plainList && !(hpOnly && excl(b) === supplyList)) throw new Error(`enemy round effects ${at}: ${id} buff ${b.key} leaves out other enemies than the engine does`);
     }
     return buffs;
   };
@@ -6415,7 +6426,8 @@ function enemyRoundFold(effects) {
    * The state after one round's entry: the match's fold (shared/ruleset.js enemyEffectStep, which custom rules stack
    * with too) on the checked buffs. @param {FoldState} s @param {null | string | Record<string, number>} entry @param {string} at
    */
-  const step = (s, entry, at) => enemyEffectStep(s, entry, (id) => buffsOf(id, at));
+  const supplyOf = enemySupplyBuff(effects);
+  const step = (s, entry, at) => enemyEffectStep(s, entry, (id) => buffsOf(id, at), supplyOf);
   /** The config row of a state. @param {FoldState} s */
   const row = (s) => ({
     atk: cleanNum(s.atk), hp: cleanNum(s.hp), speed: cleanNum(s.speed), kAtk: s.kAtk, kHp: s.kHp,

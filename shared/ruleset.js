@@ -648,8 +648,8 @@ export function customRoundPlan(mode, n = null) {
 /**
  * The fold of the enemies' round effects (config.json enemyScale / enemyEffects; tools/build-data.mjs builds and checks
  * the rows with it): the multipliers from ×1, `kAtk` / `kHp` counting the ATK / HP buffs, `supplyHp` the share of `hp`
- * from the HP-only buffs (补给线: the 器物 hit-count keys and two leader summons do not take it — archetypes.js `times`,
- * bosses.js supplyExcluded).
+ * from the 补给线 buffs (enemySupplyBuff: the 器物 hit-count keys and two leader summons do not take it — archetypes.js
+ * `times`, bosses.js supplyExcluded).
  * @typedef {{ atk: number, hp: number, speed: number, kAtk: number, kHp: number, aspdAdd: number, supplyHp: number }} EnemyFold
  */
 /** @type {Readonly<EnemyFold>} */
@@ -660,15 +660,15 @@ export const ENEMY_FOLD_START = Object.freeze({ atk: 1, hp: 1, speed: 1, kAtk: 0
  * (`buffsOf(id)`) multiply in, `enemy_attribute_mul` atk / max_hp, `env_gbuff_new` enemy_move_speed_mul ×(1 + move_speed),
  * and `enemy_attribute_add` attack_speed adds up (`aspdAdd`) — or a round's own share `{ atk?, hp?, speed?, supplyHp?,
  * aspdAdd? }` (factors on the state, `aspdAdd` added: a round no single effect gives). A max_hp buff joins `supplyHp`
- * when `supplyOf(buff)` says the 补给线 exclusions are its own (default: an HP-only buff — what tools/build-data.mjs
- * checks every buff of an official order against; a match asks enemySupplyBuff, as 规程's HP-only 攻坚装备 XXV / XLVI /
- * XLIX / LI leave the 器物 hit-count keys in).
+ * when `supplyOf(buff)` says the 补给线 exclusions are its own — enemySupplyBuff, for a match, the custom rules' screens
+ * and tools/build-data.mjs alike: by the buff's own enemy_exclude, not by its missing ATK, as 规程's HP-only 攻坚装备
+ * XXV / XLVI / XLIX / LI leave the 器物 hit-count keys in.
  * @param {Readonly<EnemyFold>} s @param {unknown} entry
  * @param {(id: string) => readonly EffectBuff[]} buffsOf
- * @param {(b: EffectBuff) => boolean} [supplyOf]
+ * @param {(b: EffectBuff) => boolean} supplyOf
  * @returns {EnemyFold}
  */
-export function enemyEffectStep(s, entry, buffsOf, supplyOf = (b) => b.bb?.atk == null) {
+export function enemyEffectStep(s, entry, buffsOf, supplyOf) {
   const n = { ...s };
   if (entry == null) return n;
   if (typeof entry === 'object') {
