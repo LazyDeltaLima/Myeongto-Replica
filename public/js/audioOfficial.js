@@ -13,6 +13,21 @@
 
 import { sfxOut } from './audioSnapshot.js'; // local patch: sounds outside the mixer snapshot bus
 
+// ---- the manifest shapes this file reads (data/assets.json audio.sfx; tools/assets/skill-mode-sfx.mjs writes them) ----------
+/** A unit's mixer groups by role (`skills`: by skill index); the rest of the keys are the other roles'. @typedef {{ skills?: ArrayLike<unknown>, [role: string]: unknown }} SfxGrp */
+/** One attack sound signal: `at` 's' swing | 'a' strike | 'd' impact, `u` its file, `or` weighted files, `ab` ability, `k` group child, `sp` spell. @typedef {{ at?: string, u?: string, g?: unknown, v?: number, p?: unknown, dl?: number, pl?: unknown, loop?: unknown, ab?: string|null, k?: number|null, sp?: number|null, or?: SfxCueOr[] }} SfxCue */
+/** One weighted file of a cue's `or`. @typedef {{ u?: string, w?: number, v?: number, dl?: number, pl?: unknown }} SfxCueOr */
+/** The child group of an ability (`how`: 'rand' | 'loop' | 'cond' | 'first'; `n` children, 1-based picks). @typedef {{ n: number, how?: string, once?: boolean, diff?: boolean, sig?: Record<string, number|undefined>, first?: number, def?: number, melee?: number, ranged?: number }} SfxSel */
+/** `sel` by ability. @typedef {Record<string, SfxSel|undefined>} SfxSelByAbility */
+/** What one unit remembers of the group picks of a set: `used` any pick yet, `last` / `loop` the last child, `bag` the children left of a `once` round. @typedef {{ used?: boolean, last?: number, loop?: number, bag?: number[] }} SfxPickMem */
+/** A skill mode's entry (`modes[skillIndex]`); the rest of the keys are read by audio.js. @typedef {{ attack?: unknown, on?: unknown, hit?: unknown, grp?: SfxGrp, mix?: Record<string, { vol?: number }|null|undefined>, cues?: SfxCue[], sel?: SfxSelByAbility, sub?: Record<string, { cues?: SfxCue[], sel?: SfxSelByAbility }|undefined>, [key: string]: unknown }} SfxMode */
+/** A skill's end bank or loop. @typedef {{ url?: string, grp?: unknown, vol?: number, pl?: unknown, b?: unknown, mode?: unknown, start?: unknown }} SfxBankRef */
+/** A skill's extra one-shot. @typedef {{ url?: string, grp?: unknown, vol?: number, stop?: number, pl?: unknown, b?: unknown }} SfxExtra */
+/** `sfx.units[defId]`; the rest of the keys are read by audio.js. @typedef {{ grp?: SfxGrp, modes?: Record<number, SfxMode|null|undefined>, ends?: Record<number, SfxBankRef|null|undefined>, loops?: Record<number, SfxBankRef|null|undefined>, extras?: Record<number, SfxExtra[]|null|undefined>, castCues?: Record<number, SfxCue[]|null|undefined>, begin?: Record<number, unknown>, cues?: SfxCue[], sel?: SfxSelByAbility, [key: string]: unknown }} SfxUnit */
+/** The parts of data/assets.json this file reads. @typedef {{ audio?: { sfx?: { bank?: Record<string, unknown>, battle?: Record<string, unknown>, pl?: { battle?: Record<string, unknown> } } } }} SfxManifest */
+/** A running skill loop (startSkillLoop). @typedef {{ url: string, src: AudioBufferSourceNode|null, gain: GainNode|null, stopped: boolean, fade: number }} SkillLoopRec */
+/** The part of the AudioManager the skill loops use. @typedef {{ ctx?: AudioContext|null, volumes?: { muted?: boolean }, _skillLoops?: Map<unknown, SkillLoopRec>, _buffer: (url: string) => PromiseLike<AudioBuffer|null|undefined>|AudioBuffer|null|undefined, getManifest?: () => SfxManifest|null|undefined }} SkillLoopHost */
+
 /** Linear gain of each mixer group (Default snapshot, parents included). @type {Readonly<Record<string, number>>} */
 export const GROUP_GAIN = Object.freeze({
   Battle_P_NAtk: 0.348, Battle_P_NImp: 0.336, Battle_P_SAtk: 0.428, Battle_P_SImp: 0.348, Battle_P_Field: 0.267,
@@ -49,9 +64,9 @@ export const groupGain = (/** @type {unknown} */ g) => (typeof g === 'string' &&
  * client plays louder than 1 stays louder; audio.js `_play` caps the node gain at 1.5).
  * @param {string} defId the unit's model id (sfx.units key)
  * @param {'attack'|'hit'|'skill'|'die'|'born'|'on'} role
- * @param {any} entry sfx.units[defId] (its `grp`)
+ * @param {SfxUnit|null|undefined} entry sfx.units[defId] (its `grp`)
  * @param {{ vol?: number }|null|undefined} mix the role's bank mix
- * @param {{ grp?: any, skillIndex?: number|null, mode?: boolean }} [o] a mode's own groups / the skill index of a
+ * @param {{ grp?: SfxGrp, skillIndex?: number|null, mode?: boolean }} [o] a mode's own groups / the skill index of a
  *   `skill` start sound
  */
 export function officialGain(defId, role, entry, mix, o = {}) {
@@ -76,7 +91,7 @@ export const battleGain = (/** @type {string} */ name) => groupGain(BATTLE_GROUP
 /**
  * The skill-mode entry of a unit for its running skill: sfx.units[defId].modes[skillIndex] when it has a sound for the
  * role, else null.
- * @param {any} entry sfx.units[defId]
+ * @param {SfxUnit|null|undefined} entry sfx.units[defId]
  * @param {number|null|undefined} skillIndex
  * @param {'attack'|'hit'|null} [role]
  */
@@ -90,7 +105,7 @@ export function modeEntry(entry, skillIndex, role = null) {
 /**
  * 2026-10-10: the ON sound of a running skill mode — `modes[i].on` (null: the mode has none) when the mode has
  * an attack sound of its own; undefined when no such mode runs (the unit's own `on` then).
- * @param {any} entry sfx.units[defId] @param {number|null|undefined} skillIndex
+ * @param {SfxUnit|null|undefined} entry sfx.units[defId] @param {number|null|undefined} skillIndex
  * @returns {string|null|undefined}
  */
 export function modeOn(entry, skillIndex) {
@@ -102,15 +117,15 @@ export function modeOn(entry, skillIndex) {
 /**
  * 2026-10-10, docs/rules/audio.md 「스킬 종료음」: the bank a unit's skill sounds as it ends
  * (sfx.units[defId].ends[skillIndex] = { url, grp?, vol? }, tools/assets/skill-mode-sfx.mjs skillEnds) or null.
- * @param {any} entry sfx.units[defId] @param {number|null|undefined} skillIndex
+ * @param {SfxUnit|null|undefined} entry sfx.units[defId] @param {number|null|undefined} skillIndex
  */
-export const skillEndOf = (entry, skillIndex) => (Number.isInteger(skillIndex) && typeof entry?.ends?.[/** @type {number} */ (skillIndex)]?.url === 'string' ? entry.ends[/** @type {number} */ (skillIndex)] : null);
+export const skillEndOf = (entry, skillIndex) => (Number.isInteger(skillIndex) && typeof entry?.ends?.[/** @type {number} */ (skillIndex)]?.url === 'string' ? /** @type {SfxBankRef & { url: string }} */ (entry.ends[/** @type {number} */ (skillIndex)]) : null);
 
 /**
  * 2026-10-10, docs/rules/audio.md 「효과음 재생: 피치·동시 재생 상한」: the play values of a sound file —
  * manifest `sfx.bank[url]` = [minPitch, maxPitch, maxSoundAllowed (0 = no cap), popOldest] (tools/assets/skill-mode-sfx.mjs
  * bankPlayTable; 공식 클라 SoundFXBank.Play, SoundFXBank.SoundFX._SetAudioChannel) or null.
- * @param {any} manifest data/assets.json @param {string} url
+ * @param {SfxManifest|null|undefined} manifest data/assets.json @param {string} url
  * @returns {[number, number, number, number]|null}
  */
 export function bankPlayOf(manifest, url) {
@@ -131,7 +146,7 @@ export function sitePlayOf(v) {
 /**
  * The own values of the battle sound (`sfx.battle[name]`) that plays `url` — a deploy or death sound known by its url only
  * (deploySfxUrl, deathSfxUrl); the build stops when two battle sounds of one file differ. Null when it has none.
- * @param {{ audio?: { sfx?: { battle?: Record<string, unknown>, pl?: { battle?: Record<string, unknown> } } } } | null | undefined} manifest data/assets.json
+ * @param {SfxManifest|null|undefined} manifest data/assets.json
  * @param {string} url
  */
 export function battleSitePlay(manifest, url) {
@@ -163,7 +178,7 @@ const LOOP_FADE_S = 0.25;
  * Start unit `key`'s loop of `url` at `gain` (a running one of that unit is replaced). local patch:
  * `o.loop` false = a one-shot held under that key so the skill's end can cut it (塑心 S3's melody: its ctrlStop bank),
  * `o.fade` = the fade (s) stopSkillLoop cuts it with (default LOOP_FADE_S).
- * @param {any} mgr the AudioManager @param {unknown} key @param {unknown} url @param {number} gain
+ * @param {SkillLoopHost} mgr the AudioManager @param {unknown} key @param {unknown} url @param {number} gain
  * `o.play` = the place's own bank values (sitePlayOf), else the file table's.
  * @param {{ loop?: boolean, fade?: number, play?: unknown }} [o]
  */
@@ -171,6 +186,7 @@ export function startSkillLoop(mgr, key, url, gain, o = {}) {
   if (!mgr?.ctx || typeof url !== 'string' || mgr.volumes?.muted) return;
   stopSkillLoop(mgr, key);
   const loops = (mgr._skillLoops ||= new Map());
+  /** @type {SkillLoopRec} */
   const rec = { url, src: null, gain: null, stopped: false, fade: Number.isFinite(o.fade) && /** @type {number} */ (o.fade) >= 0 ? /** @type {number} */ (o.fade) : LOOP_FADE_S };
   loops.set(key, rec);
   Promise.resolve(mgr._buffer(url)).then((buf) => {
@@ -190,13 +206,13 @@ export function startSkillLoop(mgr, key, url, gain, o = {}) {
   }, () => {});
 }
 
-/** Fade out and stop unit `key`'s loop (no-op without one). @param {any} mgr the AudioManager @param {unknown} key */
+/** Fade out and stop unit `key`'s loop (no-op without one). @param {SkillLoopHost} mgr the AudioManager @param {unknown} key */
 export function stopSkillLoop(mgr, key) {
   const rec = mgr?._skillLoops?.get(key);
   if (!rec) return;
-  mgr._skillLoops.delete(key);
+  mgr._skillLoops?.delete(key);
   rec.stopped = true;
-  if (!rec.src || !mgr.ctx) return;
+  if (!rec.src || !rec.gain || !mgr.ctx) return;
   try {
     const t = mgr.ctx.currentTime;
     rec.gain.gain.cancelScheduledValues(t);
@@ -211,7 +227,7 @@ export const holdsSkillLoop = (mgr, key) => !!mgr._skillLoops?.has(key);
 
 /**
  * local patch: stop every held sound of unit `id` — its loop (key `id`) and its held one-shots (keys `id:…`).
- * @param {any} mgr the AudioManager @param {string|number} id
+ * @param {SkillLoopHost} mgr the AudioManager @param {string|number} id
  */
 export function stopUnitLoops(mgr, id) {
   const pre = `${id}:`;
@@ -221,18 +237,18 @@ export function stopUnitLoops(mgr, id) {
 /**
  * local patch: the extra one-shots of a unit's skill (sfx.units[defId].extras[skillIndex], tools/assets/
  * skill-mode-sfx.mjs skillExtras) — [{ url, grp?, vol?, stop? }], `stop` = cut with that fade when the skill ends.
- * @param {any} entry sfx.units[defId] @param {number|null|undefined} skillIndex
+ * @param {SfxUnit|null|undefined} entry sfx.units[defId] @param {number|null|undefined} skillIndex
  */
 export const skillExtrasOf = (entry, skillIndex) => {
   const l = Number.isInteger(skillIndex) ? entry?.extras?.[/** @type {number} */ (skillIndex)] : null;
-  return Array.isArray(l) ? l.filter((x) => typeof x?.url === 'string') : [];
+  return Array.isArray(l) ? l.filter(/** @param {SfxExtra} x @returns {x is SfxExtra & { url: string }} */ (x) => typeof x?.url === 'string') : [];
 };
 
 /**
  * 2026-10-29, docs/rules/audio.md 「스킬 시전 능력 소리」: a CastSkill's own ability cues (sfx.units[def].castCues[skillIndex],
  * skill-mode-sfx.mjs castCues), each with its wait in game seconds from the 'skill' event's `[strike, end]` (`at` 's' 0,
  * 'a' the strike, 'e' the end; without timing 0). [{ cue, after }]
- * @param {any} entry sfx.units[def] @param {number|null|undefined} skillIndex @param {unknown} timing [strike, end]
+ * @param {SfxUnit|null|undefined} entry sfx.units[def] @param {number|null|undefined} skillIndex @param {unknown} timing [strike, end]
  * @param {number} [lead]
  */
 export const castCuesOf = (entry, skillIndex, timing, lead = 0) => {
@@ -247,25 +263,25 @@ export const castCuesOf = (entry, skillIndex, timing, lead = 0) => {
 /**
  * 2026-11-12, docs/rules/audio.md 「스킬 효과음」: the begin clip (game seconds) a cast of skill `skillIndex` plays before its skill
  * ability is cast (sfx.units[def].begin, skill-mode-sfx.mjs skillBeginLeads; 0 without one) — the ability's START waits it.
- * @param {any} entry sfx.units[def] @param {number|null|undefined} skillIndex
+ * @param {SfxUnit|null|undefined} entry sfx.units[def] @param {number|null|undefined} skillIndex
  */
 export const skillBeginOf = (entry, skillIndex) => {
   const v = Number.isInteger(skillIndex) ? Number(entry?.begin?.[/** @type {number} */ (skillIndex)]) : 0;
   return Number.isFinite(v) && v > 0 ? v : 0;
 };
 
-/** Stop every skill loop (a new field). @param {any} mgr the AudioManager */
+/** Stop every skill loop (a new field). @param {SkillLoopHost} mgr the AudioManager */
 export function stopSkillLoops(mgr) {
   for (const key of [...(mgr?._skillLoops?.keys() || [])]) stopSkillLoop(mgr, key);
 }
 
 /**
  * The loop entry of a unit's skill (sfx.units[defId].loops[skillIndex]) or null.
- * @param {any} entry sfx.units[defId] @param {number|null|undefined} skillIndex
+ * @param {SfxUnit|null|undefined} entry sfx.units[defId] @param {number|null|undefined} skillIndex
  */
-export const skillLoopOf = (entry, skillIndex) => (Number.isInteger(skillIndex) && entry?.loops?.[/** @type {number} */ (skillIndex)]?.url ? entry.loops[/** @type {number} */ (skillIndex)] : null);
-/** Its gain: the bank's mixer group × its volume. @param {any} loop skillLoopOf's entry */
-export const loopGain = (loop) => groupGain(loop?.grp) * (Number.isFinite(loop?.vol) && loop.vol > 0 ? loop.vol : 1);
+export const skillLoopOf = (entry, skillIndex) => (Number.isInteger(skillIndex) && entry?.loops?.[/** @type {number} */ (skillIndex)]?.url ? /** @type {SfxBankRef & { url: string }} */ (entry.loops[/** @type {number} */ (skillIndex)]) : null);
+/** Its gain: the bank's mixer group × its volume. @param {SfxBankRef|null|undefined} loop skillLoopOf's entry */
+export const loopGain = (loop) => groupGain(loop?.grp) * (typeof loop?.vol === 'number' && Number.isFinite(loop.vol) && loop.vol > 0 ? loop.vol : 1);
 
 /**
  * local patch (maintainer report 2026-10-08 「이격 스펙터 S2 종료 후 대역 전환」): the sounds of a dollkeeper's form switch (sim
@@ -335,8 +351,8 @@ export function battleOverOf(losses, selfId) {
 /**
  * The cue set an attack of unit entry `entry` sounds while skill `mode` (its index, null = none) runs: the mode's own
  * (`modes[mode].cues`, [] = it attacks in silence), else the Default's; null when the manifest has no cues (the role path).
- * @param {any} entry sfx.units[defId] @param {number|null|undefined} mode @param {string|null} [sub] a mode it switched to
- * @returns {{ cues: any[], sel?: any, mode: boolean }|null}
+ * @param {SfxUnit|null|undefined} entry sfx.units[defId] @param {number|null|undefined} mode @param {string|null} [sub] a mode it switched to
+ * @returns {{ cues: SfxCue[], sel?: SfxSelByAbility, mode: boolean }|null}
  */
 export function cueSetOf(entry, mode, sub = null) {
   const m = Number.isInteger(mode) ? entry?.modes?.[/** @type {number} */ (mode)] : null;
@@ -349,7 +365,7 @@ export function cueSetOf(entry, mode, sub = null) {
 
 /**
  * The ability of a strike: 'combat' for a melee one when the set has both, 'attack' for a ranged one; null with one kind.
- * @param {{ cues: any[] } | null | undefined} set cueSetOf @param {boolean} melee
+ * @param {{ cues: SfxCue[] } | null | undefined} set cueSetOf @param {boolean} melee
  */
 export function cueAbility(set, melee) {
   const kinds = new Set((set?.cues || []).map((c) => c?.ab).filter(Boolean));
@@ -362,8 +378,8 @@ export function cueAbility(set, melee) {
  * twice, `once` each before any repeats; Loop: in turn) or a conditional group (`cond`: the melee / ranged child, `first` on
  * the mode's first attack), or an AbilityFirstSucceedGroup (`first`, 2026-11-01: the child the sim's swing names — `sig` by
  * its GameObject name, sim 'swing' 9th field — else `def`, the plain attack); null without a group.
- * @param {any} sel the set's sel (by ability) @param {string|null} ab
- * @param {{ melee: boolean, mem: any, random: () => number, signal?: string|null }} o
+ * @param {SfxSelByAbility|null|undefined} sel the set's sel (by ability) @param {string|null|undefined} ab
+ * @param {{ melee: boolean, mem: SfxPickMem, random: () => number, signal?: string|null }} o
  *   `mem` = this unit's memory for the set ({ last, bag, loop, first })
  */
 export function pickVariant(sel, ab, o) {
@@ -392,7 +408,7 @@ export function pickVariant(sel, ab, o) {
 
 /**
  * The cues of one moment of an attack: `at` of the chosen ability / child / spell (a cue without one belongs to every).
- * @param {{ cues: any[] } | null | undefined} set cueSetOf @param {string} at @param {string|null} ab
+ * @param {{ cues: SfxCue[] } | null | undefined} set cueSetOf @param {string} at @param {string|null|undefined} ab
  * @param {number|null|undefined} k @param {number|null|undefined} sp a spell index
  */
 export function cuesAt(set, at, ab, k, sp) {
@@ -406,17 +422,18 @@ export function cuesAt(set, at, ab, k, sp) {
  * The file one play of a cue sounds, its bank volume and its delay (s): one of `or` drawn by weight
  * (SoundFXBank._GenerateWeightedRandomSound), else `u`. null when the cue has none. `pl`: that file's own bank values when
  * they differ from the file table's (sitePlayOf).
- * @param {any} c a cue of cueSetOf @param {() => number} [random]
+ * @param {SfxCue|null|undefined} c a cue of cueSetOf @param {() => number} [random]
  */
 export function cueFile(c, random = Math.random) {
-  /** @type {any[]} */
-  const or = Array.isArray(c?.or) ? c.or.filter((/** @type {any} */ x) => typeof x?.u === 'string') : [];
-  if (or.length) {
-    const tot = or.reduce((a, x) => a + (x.w > 0 ? x.w : 0), 0);
+  const or = Array.isArray(c?.or) ? c.or.filter(/** @param {SfxCueOr} x @returns {x is SfxCueOr & { u: string }} */ (x) => typeof x?.u === 'string') : [];
+  const fin = (/** @type {unknown} */ v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const weight = (/** @type {SfxCueOr} */ x) => (typeof x.w === 'number' && x.w > 0 ? x.w : 0);
+  if (c && or.length) {
+    const tot = or.reduce((a, x) => a + weight(x), 0);
     let r = random() * (tot || or.length);
     let x = or[or.length - 1];
-    for (const y of or) { r -= tot ? (y.w > 0 ? y.w : 0) : 1; if (r < 0) { x = y; break; } }
-    return { url: x.u, vol: Number.isFinite(x.v) ? x.v : (Number.isFinite(c.v) ? c.v : 1), delay: Number(x.dl) > 0 ? Number(x.dl) : 0, ...(x.pl ? { pl: x.pl } : {}) };
+    for (const y of or) { r -= tot ? weight(y) : 1; if (r < 0) { x = y; break; } }
+    return { url: x.u, vol: fin(x.v) ?? fin(c.v) ?? 1, delay: Number(x.dl) > 0 ? Number(x.dl) : 0, ...(x.pl ? { pl: x.pl } : {}) };
   }
-  return typeof c?.u === 'string' ? { url: c.u, vol: Number.isFinite(c.v) ? c.v : 1, delay: Number(c.dl) > 0 ? Number(c.dl) : 0, ...(c.pl ? { pl: c.pl } : {}) } : null;
+  return typeof c?.u === 'string' ? { url: c.u, vol: fin(c.v) ?? 1, delay: Number(c.dl) > 0 ? Number(c.dl) : 0, ...(c.pl ? { pl: c.pl } : {}) } : null;
 }
