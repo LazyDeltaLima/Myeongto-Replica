@@ -39,6 +39,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, MicroLabel, Button, TierChip, Roman, TextField, Countdown, Spinner, confirmDialog, hasDeadline, Modal, Fragment, Dropdown } from '../ui/components.js';
 import { Img, UnitThumb, PromotionIcon, bondDropdownItems } from '../ui/gameComponents.js';
+import { ChessIcon } from '../ui/matchInfo.js';
 import { chessAvatarUrl, chessPortraitUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl } from '../ui/assetUrls.js';
 import { skinArt, skinPic, skinsStore, SKINS_KEY, setSkins, clearSkin, skinAvatarUrl } from '../ui/skins.js';
 import { GarrisonBlock } from '../ui/detailPanel.js';
@@ -197,10 +198,7 @@ export function RosterRow({ m, chess, golden, entries, ops = {}, selected, onPic
   return html`<div role="listitem" data-chess=${chess.chessId} data-variant=${elite ? 'elite' : 'normal'}
       class=${cx('lo-card', `lo-card--t${chess.tier}`, selected && 'is-sel', changed && 'is-changed', notOwned && 'is-standin')}>
     <button type="button" class="lo-card__pick" aria-pressed=${selected ? 'true' : 'false'} title=${chess.name} onClick=${() => onPick(chess.chessId)}>
-      <span class="lo-card__art">
-        <${Img} src=${skinAvatarUrl(m, chess, { own: true }, skinCtx)} fallback=${html`<span class="lo-card__glyph">${[...(chess.name || '?')][0]}</span>`} />
-        <${TierChip} tier=${chess.tier} size="sm" class="lo-card__tier" />
-      </span>
+      <${ChessIcon} src=${skinAvatarUrl(m, chess, { own: true }, skinCtx)} name=${chess.name || '?'} tier=${chess.tier} class="lo-chess" />
       <span class="lo-card__id">
         <span class="lo-card__name">${chess.name}</span>
         <span class="lo-card__bonds">${(chess.bonds || []).map((/** @type {string} */ b) => html`<${Img} key=${b} src=${bondIconUrl(m, b)} class="lo-card__bond"
@@ -416,7 +414,7 @@ function DiyDeckCard({ m, tier, slots, picks, onOpen }) {
   return html`<button type="button" class=${cx('lo-op', 'lo-op--diy', `lo-op--t${tier}`)} data-diy-tier=${tier} onClick=${onOpen}
       title=${t('{tier}阶 自选名额：持有的 6★ 干员或原型干员', { tier })}>
     <span class="lo-diy__frame">
-      ${recs.length ? html`<span class="lo-diy__faces">${recs.map((r, i) => html`<${Img} key=${i} src=${skinAvatarUrl(m, r, { own: true }, skinCtx)} class="lo-diy__face" fallback=${html`<span class="lo-diy__face">${[...(r.name || '?')][0]}</span>`} />`)}</span>`
+      ${recs.length ? html`<span class="lo-diy__faces">${recs.map((r, i) => html`<${ChessIcon} key=${i} src=${skinAvatarUrl(m, r, { own: true }, skinCtx)} name=${r.name || '?'} tier=${0} class="lo-chess" />`)}</span>`
         : html`<${Icon} name="user" class="lo-diy__glyph" />`}
     </span>
     <span class="lo-diy__label">${t('甄选干员')}</span>

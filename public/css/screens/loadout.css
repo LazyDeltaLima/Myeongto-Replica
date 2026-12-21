@@ -168,10 +168,12 @@
 .lo .lo-card.is-sel { background: linear-gradient(90deg, rgba(78, 216, 175, .1), rgba(78, 216, 175, .02) 60%); border-color: var(--mint-700); border-left-color: var(--tc); box-shadow: 0 0 0 1px var(--mint-500) inset; }
 .lo-card button:focus-visible, .lo-card select:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 1px; }
 .lo-card__pick { display: flex; align-items: center; gap: max(.1rem, 6px); min-width: 0; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
-.lo-card__art { position: relative; flex: none; width: var(--art); height: var(--art); overflow: hidden; background: #1b201e; border: 1px solid var(--line-2); }
-.lo-card__art > img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.lo-card__glyph { display: grid; place-items: center; width: 100%; height: 100%; font-size: max(.24rem, 16px); font-weight: 900; color: var(--text-dim); }
-.lo-card__tier { position: absolute; left: 1px; top: 1px; z-index: 1; transform-origin: 0 0; transform: scale(.8); }
+/* the operator thumbnail of this screen group is the official outer-screen chess icon (ui/matchInfo.js ChessIcon): its white
+   card (96 × 95 of the 90-unit avatar, 2.5 above-left of it) fills a square of --lo-art, so a row keeps the old box's size;
+   the tier sprite (only where a row passes a tier) hangs out left-below as in the client. The row's own button carries
+   the tooltip. docs/rules/ui.md 「오퍼레이터 설정 썸네일」 */
+.chessico.lo-chess { --ci: calc(var(--lo-art, var(--art)) * 90 / 96); pointer-events: none;
+  margin: calc(var(--cu) * 2.5) calc(var(--cu) * 3.5) calc(var(--cu) * 3.5) calc(var(--cu) * 2.5); }
 .lo-card__id { display: flex; flex-direction: column; gap: max(.03rem, 2px); min-width: 0; }
 .lo-card__name { font-size: max(.17rem, 12px); font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lo-card__bonds { display: flex; flex-wrap: wrap; gap: max(.04rem, 3px); min-height: max(.16rem, 12px); }
@@ -405,9 +407,7 @@
 .own-card--t4 { --tc: var(--tier-4); } .own-card--t5 { --tc: var(--tier-5); } .own-card--t6 { --tc: var(--tier-6); }
 .own-card:hover { background: rgba(255, 255, 255, .06); border-color: var(--line-3); }
 .own-card__op, .own-card__sub { display: flex; align-items: center; gap: .07rem; min-width: 0; }
-.own-card__ava { flex: none; display: grid; place-items: center; width: max(.46rem, 28px); height: max(.46rem, 28px); overflow: hidden; background: #0a0d0c; border: 1px solid var(--line-2); }
-.own-card__ava img { width: 100%; height: 100%; object-fit: cover; }
-.own-card__ava b { font-size: max(.18rem, 12px); color: var(--text-lo); }
+.own-card { --lo-art: max(.46rem, 28px); }
 .own-card__txt { display: flex; flex-direction: column; min-width: 0; }
 .own-card__name { font-size: max(.16rem, 11px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .own-card__txt small { font-size: max(.12rem, 9px); color: var(--text-lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -420,7 +420,6 @@
 .own-card.is-off { background: rgba(159, 212, 255, .07); border-color: rgba(159, 212, 255, .35); }
 .own-card.is-off .own-card__op { opacity: .5; filter: grayscale(.8); }
 .own-card.is-off .own-card__sub { opacity: 1; }
-.own-card.is-off .own-card__sub .own-card__ava { border-color: var(--ice); }
 .own-card.is-off .own-card__state { color: var(--ice); }
 .own-card.is-off .own-switch { background: var(--bg-4); }
 .own-card.is-off .own-switch > i { right: auto; left: 2px; background: var(--ice); }
@@ -908,8 +907,8 @@
 .lo-diy__frame { position: relative; display: grid; place-items: center; width: 74%; aspect-ratio: 1 / 1.25; color: rgba(255, 255, 255, .78);
   border-left: 2px solid rgba(255, 255, 255, .5); border-right: 2px solid rgba(255, 255, 255, .5); }
 .lo-diy__glyph { width: 52%; height: 52%; }
-.lo-diy__faces { display: flex; flex-direction: column; gap: 4px; width: 70%; }
-.lo-diy__face { display: grid; place-items: center; width: 100%; aspect-ratio: 1; object-fit: cover; background: #1a1f1d; border: 1px solid var(--tc); font-weight: 900; }
+.lo-diy__faces { display: flex; flex-direction: column; gap: 4px; width: 70%; container-type: inline-size; }
+.lo-diy__faces .chessico.lo-chess { --lo-art: 100cqw; }
 .lo-diy__label { font-size: max(.16rem, 11px); font-weight: 800; letter-spacing: .1em; }
 .lo-diy__n { font-size: max(.3rem, 16px); color: var(--text-lo); }
 .lo-diy__n b { color: var(--text-hi); font-size: max(.4rem, 20px); }

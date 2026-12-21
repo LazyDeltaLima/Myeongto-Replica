@@ -26,6 +26,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Button, TierChip, TextField } from '../ui/components.js';
 import { Img, BandIcon } from '../ui/gameComponents.js';
+import { ChessIcon } from '../ui/matchInfo.js';
 import { chessAvatarUrl, chessPortraitUrl, profIconUrl, profGlyphUrl, subProfIconUrl, bondIconUrl, uiUrl, withDiyChooseArt } from '../ui/assetUrls.js';
 import { DiyCard, diyCardArt, cssUrlVars, CARD_NAME_FIT } from '../ui/diyCard.js';
 import { fitLine } from '../ui/fitLine.js';
@@ -173,7 +174,7 @@ function DiyRow({ m, tier, opt, ch, takenTier, choice, index, selected, ops, onO
       class=${cx('diy-opt', 'lo-card', `lo-card--t${tier}`, index > 0 && 'is-on', selected && 'is-sel', taken && 'is-taken')} onClick=${onRowClick}>
     <button type="button" class="diy-opt__pick lo-card__pick" aria-pressed=${index > 0 ? 'true' : 'false'} disabled=${taken}
         title=${note || name} onClick=${() => onSel(opt.charId)}>
-      <span class="lo-card__art"><${Img} src=${skinPic(u, 'avatar', skinCtx, { own: true }) || avatarOf(m, u)} fallback=${html`<span class="lo-card__glyph">${[...name][0]}</span>`} /></span>
+      <${ChessIcon} src=${skinPic(u, 'avatar', skinCtx, { own: true }) || avatarOf(m, u)} name=${name} tier=${0} class="lo-chess" />
       <span class="lo-card__id">
         <span class="lo-card__name">${name}</span>
         <span class="lo-card__bonds">${(opt.bonds || []).map((b) => html`<${Img} key=${b} src=${bondIconUrl(m, b)} class="lo-card__bond" alt=${bondName(b)}

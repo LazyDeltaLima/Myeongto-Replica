@@ -11,7 +11,7 @@
 
 import { useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, TierChip, Icon } from '../ui/components.js';
-import { Img } from '../ui/gameComponents.js';
+import { ChessIcon } from '../ui/matchInfo.js';
 import { skinArt, skinAvatarUrl } from '../ui/skins.js';
 import { data } from '../data.js';
 import { PROF_NAME } from '../ui/loadoutModel.js';
@@ -48,7 +48,7 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
       class=${cx('own-card', `own-card--t${chess.tier}`, !owned && 'is-off')} onClick=${() => onToggle(chess.chessId, !owned)}
       title=${owned ? t('点击标记为未持有：由 {standIn} 上场', { standIn: si?.name || t('替补干员') }) : t('点击恢复为持有')}>
     <span class="own-card__op">
-      <span class="own-card__ava"><${Img} src=${skinAvatarUrl(m, chess, { own: true }, sk)} fallback=${html`<b>${[...(chess.name || '?')][0]}</b>`} /></span>
+      <${ChessIcon} src=${skinAvatarUrl(m, chess, { own: true }, sk)} name=${chess.name || '?'} tier=${0} class="lo-chess" />
       <span class="own-card__txt">
         <b class="own-card__name">${chess.name}</b>
         <small>${t(/** @type {Record<string, string>} */ (PROF_NAME)[chess.profession] || '')}${chess.subProfessionName ? ` · ${chess.subProfessionName}` : ''}</small>
@@ -56,7 +56,7 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
     </span>
     <span class="own-card__arrow" aria-hidden="true"><${Icon} name="chevronRight" /></span>
     <span class="own-card__sub" data-standin=${si?.charId || ''}>
-      <span class="own-card__ava own-card__ava--sub">${si ? html`<${Img} src=${skinAvatarUrl(m, si.record, { own: true }, sk)} fallback=${html`<b>${[...(si.name || '?')][0]}</b>`} />` : null}</span>
+      <${ChessIcon} src=${si ? skinAvatarUrl(m, si.record, { own: true }, sk) : null} name=${si ? si.name || '?' : ''} tier=${0} class="lo-chess" />
       <span class="own-card__txt">
         <b class="own-card__name">${si ? si.name : '—'}</b>
         <small>${si ? `${t(/** @type {Record<string, string>} */ (PROF_NAME)[si.profession] || '')}${slot ? ` · ${slot} ${(/** @type {NonNullable<typeof skill>} */ (skill)).name || ''}` : ''}` : t('无替补数据')}</small>
