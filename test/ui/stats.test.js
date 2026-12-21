@@ -827,4 +827,21 @@ describe('升天 progress', () => {
     assert.equal(agg.byAscension[2].games, 2);
     assert.equal(agg.byAscension[3].wins, 1);
   });
+
+  test('the settlement\'s 升天 box: the step cleared, the next unlock and the new best against the records before this match', async () => {
+    const { ascensionOutcome } = await import('../../public/js/screens/result.js');
+    const res = (step, over = {}) => baseResult({ seed: 100 + step, victory: true, ascension: step, modeId: 'mode_multi_abyss', difficulty: 'ABYSS', ...over });
+    const S = 'act2autochess';
+    const before = [asc(2), asc(1, { solo: true })]; // best A2, A3 unlocked
+    // main.js stored this match's record first: it is left out of 「before」
+    const mine = buildRecord(res(3), { myId: 'p1', now: 50, ruleset: 'ascension', season: S });
+    assert.deepEqual(ascensionOutcome(res(3), 'p1', [mine, ...before], S), { step: 3, coop: true, unlock: 4, best: { from: 2, to: 3 }, mul: 1.15 });
+    assert.deepEqual(ascensionOutcome(res(2), 'p1', before, S), { step: 2, coop: true, unlock: null, best: null, mul: 1.1 }, 'a step cleared before: nothing new');
+    const first = ascensionOutcome(res(1, { modeId: 'mode_single_abyss' }), 'p1', [], S);
+    assert.deepEqual(first, { step: 1, coop: false, unlock: 2, best: { from: 0, to: 1 }, mul: 1.05 }, 'the first clear, solo');
+    assert.equal(ascensionOutcome(res(10), 'p1', [], S)?.unlock, null, 'no step past A10');
+    assert.equal(ascensionOutcome(res(5, { victory: false }), 'p1', [], S), null, 'a defeat: no box');
+    assert.equal(ascensionOutcome(baseResult({ victory: true }), 'p1', [], S), null, 'no step: no box');
+    assert.deepEqual(ascensionOutcome(res(3), 'p1', before.map((r) => ({ ...r, season: 'act3autochess' })), S)?.best, { from: 0, to: 3 }, 'another season\'s records do not count');
+  });
 });

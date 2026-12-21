@@ -28,7 +28,7 @@ import { t } from '../../shared/i18n.js';
  * @template S
  * @param {S} initial initial state object
  * @returns {{ get: () => S, set: (patch: Partial<S> | ((s: S) => Partial<S>)) => void,
- *             patch: (key: keyof S, value: object | ((prev: any) => object)) => void,
+ *             patch: <K extends keyof S>(key: K, value: object | ((prev: S[K]) => object)) => void,
  *             subscribe: (fn: (s: S, prev: S) => void) => () => void, reset: () => void }}
  */
 export function createStore(initial) {
@@ -89,6 +89,7 @@ export const initialState = Object.freeze({
     queueCountsBy: null /* its `seasons`: { [season]: { counts, counts8 } } of the other offered seasons */,
     queueRooms: null /* its `rooms`: { [season]: n } public rooms in their lobby (the hub's 公开房间 N) */,
     seasons: null /* the offered 卫戍协议 seasons (first pong; null = not known yet), ui/season.js */, season: null /* the picked one */,
+    features: null /* the hidden season switches the server runs (first pong `features`; [] = none, null = not known yet), ui/season.js */,
     pendingSeason: null /* the invitation link's season (&season=) */,
     serverLost: null /* { text }: the official server-lost dialog over a match the server ended (main.js) */ },
 });
@@ -97,7 +98,7 @@ export const initialState = Object.freeze({
  * The app state: initialState with its empty slots typed by what the page puts there — the server's records (room.state,
  * the m.* pushes) and the small UI bits are read field by field (`Bag`) — and what the page sets on it later (ui/chat.js:
  * the chat's block list and notice mark, the room's chat factions — room.factions).
- * @typedef {{ [key: string]: any }} Bag
+ * @typedef {{ [key: string]: any }} Bag any: the server's records and the UI bits, read field by field all over the page (a typed record per message is types/ work)
  * @typedef {{ id: number, text: string, at: number, type: string | null, playerId: string | null, round: number | null,
  *   priority: number }} TickerLine a `m.ticker` line (main.js)
  * @typedef {{ seq: number, playerId: string, id: string, set: string, at: number }} EmoteEvent a `m.emote` event (main.js)
@@ -119,7 +120,7 @@ export const store = createStore(/** @type {AppState} */ (initialState));
 /**
  * Which screen the router shows for a given app state:
  * not entered → title; m.public.phase ≠ LOBBY or room.inMatch → game; in a room → room; else lobby.
- * @param {any} s store state
+ * @param {Partial<AppState> | null | undefined} s store state
  * @returns {'title'|'lobby'|'room'|'game'}
  */
 export function selectRoute(s) {
@@ -133,7 +134,7 @@ export function selectRoute(s) {
 
 /**
  * The player's place in the room's seat reservations (room.state `spectators[].reserved`, server/lobby.js header), or 0.
- * @param {any} room room.state payload
+ * @param {Bag | null | undefined} room room.state payload
  * @param {string|null|undefined} playerId
  * @returns {number}
  */
@@ -145,7 +146,7 @@ export function reservedRank(room, playerId) {
 /**
  * Whether the player holds one of the room's spectator seats (room.state `spectators`; community report #26, a remake
  * feature): it is no player of the room or its match, watches like an eliminated player and may not act.
- * @param {any} room room.state payload
+ * @param {Bag | null | undefined} room room.state payload
  * @param {string|null|undefined} playerId
  * @returns {boolean}
  */
@@ -157,7 +158,7 @@ export function isSpectating(room, playerId) {
  * The notice after a `welcome` that starts a brand-new server session (the server restarted, or this session expired
  * on it: a new playerId) while a room or a match was on screen — everything shown is gone. Null when nothing is lost
  * (the first welcome, a resumed session, only the title / lobby on screen).
- * @param {any} prev store state before the welcome
+ * @param {Partial<AppState> | null | undefined} prev store state before the welcome
  * @param {string|null|undefined} playerId the welcome's playerId
  * @returns {string|null}
  */
@@ -180,13 +181,15 @@ export function serverNow() {
 
 /**
  * Shallow equality for plain objects / arrays (use as `useStore(sel, shallowEqual)`).
- * @param {any} a
- * @param {any} b
+ * @template T
+ * @param {T} x
+ * @param {T} y
  * @returns {boolean}
  */
-export function shallowEqual(a, b) {
-  if (Object.is(a, b)) return true;
-  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+export function shallowEqual(x, y) {
+  if (Object.is(x, y)) return true;
+  if (!x || !y || typeof x !== 'object' || typeof y !== 'object') return false;
+  const a = /** @type {Record<string, unknown>} */ (x), b = /** @type {Record<string, unknown>} */ (y);
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   const ka = Object.keys(a);
   const kb = Object.keys(b);
@@ -198,32 +201,38 @@ export function shallowEqual(a, b) {
 // ---- tiny persisted preferences (localStorage, failure-tolerant) --------------------------------
 
 /**
+ * A stored preference read with a literal fallback: its whole primitive type (loadPref).
+ * @template T
+ * @typedef {T extends boolean ? boolean : T extends string ? string : T extends number ? number : T} PrefOf
+ */
+
+/**
  * Read a JSON preference from localStorage. The stored value is whatever was saved, so a literal fallback (`true`,
  * `'list'`) types the result as its whole primitive type.
  * @template T
  * @param {string} key
  * @param {T} fallback
- * @returns {T extends boolean ? boolean : T extends string ? string : T extends number ? number : T}
+ * @returns {PrefOf<T>}
  */
 export function loadPref(key, fallback) {
   try {
     const raw = globalThis.localStorage?.getItem(`sp.pref.${key}`);
-    return raw == null ? /** @type {any} */ (fallback) : JSON.parse(raw);
+    return raw == null ? /** @type {PrefOf<T>} */ (fallback) : JSON.parse(raw);
   } catch {
-    return /** @type {any} */ (fallback);
+    return /** @type {PrefOf<T>} */ (fallback);
   }
 }
 
 /**
  * Write a JSON preference to localStorage (silently ignores quota/privacy errors).
  * @param {string} key
- * @param {any} value
+ * @param {unknown} value
  */
 export function savePref(key, value) {
   try { globalThis.localStorage?.setItem(`sp.pref.${key}`, JSON.stringify(value)); } catch { /* ignore */ }
 }
 
-const identity = (/** @type {any} */ s) => s;
+const identity = (/** @type {any} */ s) => s; // any: the default selector hands back the whole state as the hook's T
 
 /**
  * Preact hook: subscribe to a slice of a store. Re-renders only when the selected value changes
@@ -231,7 +240,7 @@ const identity = (/** @type {any} */ s) => s;
  * @template S, T
  * @param {(s: S) => T} [selector]
  * @param {(a: T, b: T) => boolean} [isEqual]
- * @param {{ get: () => any } & ReturnType<typeof createStore>} [target] store to read (defaults to the app store; its state is
+ * @param {{ get: () => any } & ReturnType<typeof createStore>} [target] any: a store of any state (the selector's S; JSDoc cannot tie a default parameter to S) store to read (defaults to the app store; its state is
  *   the selector's `S`)
  * @returns {T}
  */
@@ -248,9 +257,9 @@ export function useStore(selector = identity, isEqual = Object.is, target = stor
   valRef.current = value;
 
   useLayoutEffect(() => {
-    const check = (/** @type {any} */ s) => {
+    const check = (/** @type {unknown} */ s) => {
       let next;
-      try { next = selRef.current(s); } catch { return; }
+      try { next = selRef.current(/** @type {S} */ (s)); } catch { return; }
       if (!eqRef.current(next, /** @type {T} */ (valRef.current))) force();
     };
     const unsub = target.subscribe(check);

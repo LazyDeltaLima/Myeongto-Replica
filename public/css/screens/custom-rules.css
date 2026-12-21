@@ -19,6 +19,7 @@
 .rpick__gear:hover { opacity: 1; background: rgba(255, 255, 255, .04); }
 .rpick__gear.is-active { opacity: 1; background: var(--custom-a); box-shadow: inset 0 -3px 0 var(--d-color); }
 .rtag--custom { color: var(--custom); }
+.rtag--ascension { color: var(--ascension); }
 .lobby-rules__sum { font-size: max(.13rem, 10px); color: var(--custom-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 3rem; }
 .lobby-rules__sum b { color: var(--text-hi); }
 
@@ -243,6 +244,9 @@
 .crs__more .icon { width: 1.1em; height: 1.1em; }
 .crs__more:hover { color: var(--text-hi); }
 .crs__none { margin: 0; font-size: max(.14rem, 11px); color: var(--text-lo); }
+/* the 升天 box (the settlement's 升天 line, screens/result.js; the briefing's rules): the same box in the 升天 colour */
+.crs--asc { --custom: var(--ascension); background: rgba(255, 31, 110, .06); border-color: var(--ascension-a); }
+.crs--asc .crs__i b { color: var(--mint-400); }
 .crs--sm { padding: .06rem .1rem .08rem; }
 .crs--sm .crs__h { font-size: max(.16rem, 12px); margin-bottom: .06rem; }
 .crs--sm .crs__h .micro { display: none; }

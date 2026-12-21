@@ -27,7 +27,7 @@ import {
   recordsOfRuleset, achievementRuleset,
 } from '../ui/stats.js';
 import { RulesetSwitch } from '../ui/ruleset.js';
-import { RULE_PRESETS } from '../../../shared/ruleset.js';
+import { seasonPresets, DEFAULT_PRESET } from '../../../shared/ruleset.js';
 import { openStats } from './stats.js';
 import { seasonName } from '../ui/season.js';
 import { seasonArt } from '../ui/seasonArt.js';
@@ -304,10 +304,13 @@ export function AchievementDialog({ onClose }) {
   const gd = useMemo(() => makeLookups(ready), [ready, data.locale(), season]);
   // the season on screen (data.js setSeason): each season has its own records, levels and achievements
   const seasonRecords = useMemo(() => recordsOfSeason(peekStatsRecords(), season), [season]);
-  const [ruleset, setRuleset] = useState(() => achievementRuleset(seasonRecords, loadPref(ACHV_RULESET_PREF, null)));
+  // the season's 规则 switch (shared/ruleset.js seasonPresets: 盟约 has 升天 in 休闲's place where the server runs it)
+  const presets = seasonPresets(season, useStore((s) => s.ui.features));
+  const [picked, setRuleset] = useState(() => achievementRuleset(seasonRecords, loadPref(ACHV_RULESET_PREF, null), presets));
+  const ruleset = presets.includes(picked) ? picked : DEFAULT_PRESET;
   /** @param {string} p */
   const pickRuleset = (p) => { setRuleset(p); savePref(ACHV_RULESET_PREF, { ruleset: p, at: Date.now() }); };
-  const counts = useMemo(() => Object.fromEntries(RULE_PRESETS.map((p) => [p, recordsOfRuleset(seasonRecords, p).length])), [seasonRecords]);
+  const counts = useMemo(() => Object.fromEntries(presets.map((p) => [p, recordsOfRuleset(seasonRecords, p).length])), [seasonRecords, presets]);
   const records = useMemo(() => recordsOfRuleset(seasonRecords, ruleset), [seasonRecords, ruleset]);
   const agg = useMemo(() => aggregateStats(records), [records]);
   // a title in an alphabetic script (English …): ": " between its halves, as on the hub and the title screen
@@ -334,7 +337,7 @@ export function AchievementDialog({ onClose }) {
         <${MatchRecords} maxima=${agg.maxima} manifest=${gd.m} />
         <${BondRecords} agg=${agg} gd=${gd} />
         <${StrategyRecords} agg=${agg} gd=${gd} records=${records} />
-        <div class="achv__rules" data-testid="achievement-ruleset"><${RulesetSwitch} value=${ruleset} onPick=${pickRuleset} counts=${counts} class="rtrack" /></div>`}
+        <div class="achv__rules" data-testid="achievement-ruleset"><${RulesetSwitch} value=${ruleset} onPick=${pickRuleset} counts=${counts} presets=${presets} class="rtrack" /></div>`}
     </div>
     <footer class="achv__foot">
       <span><${Icon} name="info" />${t('本机记录：只保存在这个浏览器里')}</span>

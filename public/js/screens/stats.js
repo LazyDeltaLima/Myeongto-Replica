@@ -33,13 +33,18 @@ import { ResultView } from './result.js';
 import { toast, toastError } from '../ui/toasts.js';
 import {
   loadStats, saveStats, emptyStats, importStats, exportStats, aggregateStats, countsTowardStats, selfRowOf, roundsOf,
-  recordToResult, recordSeason, MAX_RECORDS, FULL_KEEP, IMPORT_MAX_CHARS, LEGACY_RULESET,
+  recordToResult, recordSeason, ascensionProgress, MAX_RECORDS, FULL_KEEP, IMPORT_MAX_CHARS, LEGACY_RULESET,
 } from '../ui/stats.js';
+import { seasonPresets, seasonPreset, ASCENSION_PRESET } from '../../../shared/ruleset.js';
+
+/** @import { DataJson } from '../data.js' */
+/** @import { GameLookups } from '../ui/gameComponents.js' */
+/** @import { StatsAggregate, StatsRecord } from '../ui/stats.js' */
 import { t, N_ } from '../../../shared/i18n.js';
 import { RulesetSwitch, lobbyRuleset } from '../ui/ruleset.js';
 import { activeSeason } from '../ui/season.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
+/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /** Rows of 对局记录 shown at first and added by each 显示更多. */
@@ -117,16 +122,16 @@ function exportFilename(now = new Date()) {
   return `stronghold-stats-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.json`;
 }
 
-/** One labelled number card. @param {{ label: string, micro: string, value: any, tone?: string }} props */
-function StatCard({ label, micro, value, tone }) {
-  return html`<div class=${cx('st-card', tone && `st-card--${tone}`)}>
+/** One labelled number card (`stat`: its data-stat, for tests). @param {{ label: string, micro: string, value: unknown, tone?: string, stat?: string }} props */
+function StatCard({ label, micro, value, tone, stat }) {
+  return html`<div class=${cx('st-card', tone && `st-card--${tone}`)} data-stat=${stat}>
     <${MicroLabel} tone=${tone === 'gold' ? 'gold' : 'mint'}>${micro}<//>
     <b class="st-card__num num">${value}</b>
     <span class="st-card__label">${label}</span>
   </div>`;
 }
 
-/** @param {{ title: string, micro: string, children?: any, class?: string }} props */
+/** @param {{ title: string, micro: string, children?: unknown, class?: string }} props */
 function Section({ title, micro, children, class: cls }) {
   return html`<section class=${cx('st-sec', cls)}>
     <h3 class="st-sec__h"><span>${title}</span><${MicroLabel}>${micro}<//></h3>
@@ -134,28 +139,39 @@ function Section({ title, micro, children, class: cls }) {
   </section>`;
 }
 
-/** 总览: cards, the per-difficulty table, the six titles, and the line about what counts. @param {{ agg: any, gd: any }} props */
-function Overview({ agg, gd }) {
-  const rows = DIFFICULTIES.filter((d) => agg.byDifficulty[d]).concat(Object.keys(agg.byDifficulty).filter((d) => !DIFFICULTIES.includes(d)));
-  const titles = (Array.isArray(gd.config?.titles) ? gd.config.titles : []).map((/** @type {any} */ x) => ({ ...x, count: agg.titles[x.id]?.count || 0 }));
+/** The name of a 升天 step (「升天 A3」). @param {unknown} n */
+export const ascensionName = (n) => t('升天 A{n}', { n: String(n) });
+
+/**
+ * 总览: cards, the per-difficulty table (per step in the 升天 view: `best` is then the best step cleared, 0 for none —
+ * ui/stats.js ascensionProgress), the six titles, and the line about what counts. One 隐秘核心 card for all modes, its
+ * clears with the reaches beside them (maintainer decision 2026-12-21).
+ * @param {{ agg: StatsAggregate, gd: GameLookups, best?: number | null }} props
+ */
+function Overview({ agg, gd, best = null }) {
+  const asc = best != null;
+  const rows = asc
+    ? Object.keys(agg.byAscension).map(Number).sort((a, b) => a - b).map((n) => ({ key: String(n), name: ascensionName(n), color: 'var(--ascension)', v: agg.byAscension[n] }))
+    : DIFFICULTIES.filter((d) => agg.byDifficulty[d]).concat(Object.keys(agg.byDifficulty).filter((d) => !DIFFICULTIES.includes(d)))
+      .map((d) => ({ key: d, name: difficultyName(d), color: /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[d] || 'var(--text-lo)', v: agg.byDifficulty[d] }));
+  const titles = (Array.isArray(gd.config?.titles) ? gd.config.titles : []).map((/** @type {DataJson} */ x) => ({ ...x, count: agg.titles[x.id]?.count || 0 }));
   return html`<${Section} title=${t('总览')} micro="OVERVIEW">
     <div class="st-cards">
+      ${asc ? html`<${StatCard} micro="BEST STAGE" stat="best-stage" value=${best ? `A${best}` : '—'} label=${t('最高通关阶段')} tone="gold" />` : null}
       <${StatCard} micro="GAMES" value=${fmtNum(agg.count)} label=${t('总局数')} />
       <${StatCard} micro="WINS" value=${fmtNum(agg.wins)} label=${t('胜场')} tone="mint" />
       <${StatCard} micro="WIN RATE" value=${pct(agg.wins, agg.count)} label=${t('胜率')} tone="gold" />
-      <${StatCard} micro="HIDDEN CORE" value=${fmtNum(agg.hidden.reached)} label=${t('到达隐秘核心')} />
-      <${StatCard} micro="HIDDEN CLEAR" value=${fmtNum(agg.hidden.cleared)} label=${t('通关隐秘核心')} />
+      <${StatCard} micro="HIDDEN CORE" stat="hidden" value=${html`${fmtNum(agg.hidden.cleared)}<small class="st-card__of"> / ${t('{n} 到达', { n: fmtNum(agg.hidden.reached) })}</small>`} label=${t('通关隐秘核心')} />
       <${StatCard} micro="BEST ROUND" value=${fmtNum(agg.rounds.max)} label=${t('最远回合')} />
       <${StatCard} micro="TIME PLAYED" value=${playedText(agg.duration.totalMs)} label=${t('累计时长')} />
     </div>
     <p class="st-split"><span>${t('单人')} <b class="num">${fmtNum(agg.byMode.solo)}</b></span><span>${t('同盟')} <b class="num">${fmtNum(agg.byMode.coop)}</b></span></p>
     ${rows.length ? html`<div class="st-tablewrap"><table class="st-table">
-      <thead><tr><th>${t('难度')}</th><th class="num">${t('局数')}</th><th class="num">${t('胜场')}</th><th class="num">${t('胜率')}</th><th class="num">${t('隐秘核心通关')}</th></tr></thead>
+      <thead><tr><th>${asc ? t('阶段') : t('难度')}</th><th class="num">${t('局数')}</th><th class="num">${t('胜场')}</th><th class="num">${t('胜率')}</th><th class="num">${t('隐秘核心通关')}</th></tr></thead>
       <tbody>
-        ${rows.map((d) => {
-          const v = agg.byDifficulty[d];
-          return html`<tr key=${d}>
-            <td class="st-diff" style=${`--d-color:${/** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[d] || 'var(--text-lo)'}`}>${difficultyName(d)}</td>
+        ${rows.map(({ key, name, color, v }) => {
+          return html`<tr key=${key}>
+            <td class="st-diff" style=${`--d-color:${color}`}>${name}</td>
             <td class="num">${fmtNum(v.games)}</td>
             <td class="num">${fmtNum(v.wins)}</td>
             <td class="num">${pct(v.wins, v.games)}</td>
@@ -166,7 +182,7 @@ function Overview({ agg, gd }) {
     </table></div>` : null}
     ${titles.length ? html`<h4 class="st-sub">${t('称号')}</h4>
       <div class="st-titles">
-        ${titles.map((/** @type {any} */ x) => html`<div key=${x.id} class=${cx('st-title', !x.count && 'is-none')} title=${x.text || ''}>
+        ${titles.map((/** @type {DataJson} */ x) => html`<div key=${x.id} class=${cx('st-title', !x.count && 'is-none')} title=${x.text || ''}>
           <${Img} src=${titleIconUrl(gd.m, x.picId)} class="st-title__icon" fallback=${html`<${Icon} name="crown" />`} />
           <div class="st-title__text"><span>${x.name}</span><b class="num">${fmtNum(x.count)}</b></div>
         </div>`)}
@@ -176,7 +192,7 @@ function Overview({ agg, gd }) {
   <//>`;
 }
 
-/** 策略: per-band used / passed / pass rate, most used first (the maintainer's headline ask). @param {{ agg: any, gd: any }} props */
+/** 策略: per-band used / passed / pass rate, most used first (the maintainer's headline ask). @param {{ agg: StatsAggregate, gd: GameLookups }} props */
 function Bands({ agg, gd }) {
   const rows = Object.entries(agg.bands).sort((a, b) => (b[1].games - a[1].games) || (b[1].wins - a[1].wins));
   return html`<${Section} title=${t('策略')} micro="STRATEGIES">
@@ -204,7 +220,7 @@ const SUM_ROWS = [
   ['refreshes', N_('刷新次数')], ['leaks', N_('未击倒')], ['lpLost', N_('损失生命')],
 ];
 
-/** 战斗累计: the self player's sums over the settled matches. @param {{ agg: any }} props */
+/** 战斗累计: the self player's sums over the settled matches. @param {{ agg: StatsAggregate }} props */
 function CombatSums({ agg }) {
   const rows = SUM_ROWS.filter(([k]) => Number.isFinite(agg.sums[k]));
   return html`<${Section} title=${t('战斗累计')} micro="COMBAT TOTALS">
@@ -216,7 +232,7 @@ function CombatSums({ agg }) {
 
 /**
  * One 对局记录 row: what it was, who won, whether it counted and whether the settlement can be re-viewed.
- * @param {{ rec: any, gd: any, onOpen: (rec: any) => void }} props
+ * @param {{ rec: StatsRecord, gd: GameLookups, onOpen: (rec: StatsRecord) => void }} props
  */
 function HistoryRow({ rec, gd, onOpen }) {
   const self = selfRowOf(rec);
@@ -233,7 +249,7 @@ function HistoryRow({ rec, gd, onOpen }) {
       tabIndex=${view ? 0 : undefined}
       onClick=${view ? open : undefined} onKeyDown=${view ? (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } } : undefined}>
     <td class="st-t">${dateTime(rec.t)}</td>
-    <td>${difficultyName(rec.difficulty)}</td>
+    <td>${rec.ascension ? ascensionName(rec.ascension) : difficultyName(rec.difficulty ?? '')}</td>
     <td>${rec.roomMode === 'solo' ? t('单人') : rec.roomMode === 'coop' ? t('同盟') : '—'}</td>
     <td><span class="st-band">${band ? html`<${BandIcon} bandId=${band.bandId} size="xs" />${band.name}` : self?.bandId || '—'}</span></td>
     <td class="st-res">${quit ? html`<span class="t-quit">${t('中途退出')}</span>` : html`<span class=${won ? 't-win' : 't-lose'}>${won ? t('胜') : t('负')}</span>`}
@@ -246,7 +262,7 @@ function HistoryRow({ rec, gd, onOpen }) {
 
 /**
  * 对局记录: every stored match, newest first, HISTORY_PAGE rows at a time.
- * @param {{ records: any[], gd: any, onOpen: (rec: any) => void }} props
+ * @param {{ records: StatsRecord[], gd: GameLookups, onOpen: (rec: StatsRecord) => void }} props
  */
 function History({ records, gd, onOpen }) {
   const [shown, setShown] = useState(HISTORY_PAGE);
@@ -254,7 +270,7 @@ function History({ records, gd, onOpen }) {
   return html`<${Section} title=${t('对局记录')} micro=${`HISTORY / ${records.length}`}>
     ${rows.length ? html`<div class="st-tablewrap"><table class="st-table st-table--history">
       <thead><tr><th>${t('时间')}</th><th>${t('难度')}</th><th>${t('模式')}</th><th>${t('策略')}</th><th>${t('结果')}</th><th class="num">${t('回合')}</th><th class="st-go">${t('结算')}</th></tr></thead>
-      <tbody>${rows.map((/** @type {any} */ r) => html`<${HistoryRow} key=${r.id} rec=${r} gd=${gd} onOpen=${onOpen} />`)}</tbody>
+      <tbody>${rows.map((r) => html`<${HistoryRow} key=${r.id} rec=${r} gd=${gd} onOpen=${onOpen} />`)}</tbody>
     </table></div>
     ${records.length > shown ? html`<div class="st-more"><${Button} size="sm" variant="secondary" onClick=${() => setShown(shown + HISTORY_PAGE)}>${t('显示更多（还有 {n} 局）', { n: records.length - shown })}<//></div>` : null}
     <p class="st-hint">${t('点击一行，回看该局结算；中途退出的对局只留记录。')} ${t('最多保留最近 {max} 局，只有最新的 {full} 局能回看结算。', { max: MAX_RECORDS, full: FULL_KEEP })}</p>`
@@ -264,7 +280,7 @@ function History({ records, gd, onOpen }) {
 
 /**
  * A stored match re-viewed as its settlement screen: the full game data is loaded now (the lobby alone never loads it).
- * @param {{ rec: any, onBack: () => void }} props
+ * @param {{ rec: StatsRecord, onBack: () => void }} props
  */
 function Replay({ rec, onBack }) {
   const gd = useGameData();
@@ -302,9 +318,15 @@ function StatsScreen({ tab, ruleset }) {
 
   // 규칙 모드 (header): every tab reads the chosen ruleset's records — of the 卫戍协议 season on screen (ui/season.js;
   // maintainer decision 2026-11-01: the statistics are per season)
+  // the season's switch (shared/ruleset.js seasonPresets): a remembered preset it lacks shows 经典 — 盟约's 休闲 where 升天
+  // took its place (maintainer decision 2026-12-21: those records stay, out of sight)
   const season = useStore(activeSeason);
-  const records = useMemo(() => stats.records.filter((r) => (r.ruleset || LEGACY_RULESET) === ruleset && recordSeason(r) === season), [stats, ruleset, season]);
+  const features = useStore((s) => s.ui.features);
+  const presets = seasonPresets(season, features);
+  const shown = seasonPreset(ruleset, season, features);
+  const records = useMemo(() => stats.records.filter((r) => (r.ruleset || LEGACY_RULESET) === shown && recordSeason(r) === season), [stats, shown, season]);
   const agg = useMemo(() => aggregateStats(records), [records]);
+  const best = shown === ASCENSION_PRESET ? ascensionProgress(records).best : null;
   const reload = () => setStats(loadStats());
 
   const doExport = () => {
@@ -329,8 +351,8 @@ function StatsScreen({ tab, ruleset }) {
       reload();
       const tail = (skipped ? t('（跳过重复 {skipped} 条）', { skipped }) : '') + (dropped ? t('（{n} 条无法读取）', { n: dropped }) : '');
       toast(added ? t('已导入 {added} 条记录{tail}', { added, tail }) : t('没有新记录（全部与现有数据重复）'), 'success');
-    } catch (/** @type {any} */ err) {
-      toast(err?.code === 'stats-newer-version' ? t('导入失败：这份文件由更新版本的客户端导出，请先升级客户端') : t('导入失败：不是有效的统计导出文件'), 'error');
+    } catch (err) {
+      toast(/** @type {{ code?: unknown } | null} */ (err)?.code === 'stats-newer-version' ? t('导入失败：这份文件由更新版本的客户端导出，请先升级客户端') : t('导入失败：不是有效的统计导出文件'), 'error');
     }
   };
   const doClear = async () => {
@@ -355,7 +377,7 @@ function StatsScreen({ tab, ruleset }) {
     <header class="st-top">
       <div class="st-top__left">
         <${Button} variant="ghost" size="md" icon="chevronLeft" class="st-back" onClick=${closeStats} aria-label=${t('返回')} title=${t('返回 (Esc)')}>${t('返回')}<//>
-        <${RulesetSwitch} value=${ruleset} class="st-rules" onPick=${(/** @type {string} */ p) => statsStore.set({ ruleset: p })} />
+        <${RulesetSwitch} value=${shown} presets=${presets} class="st-rules" onPick=${(/** @type {string} */ p) => statsStore.set({ ruleset: p })} />
       </div>
       <div class="st-top__center">
         <${MicroLabel} tone="mint">STATISTICS // ${tabInfo.micro}<//>
@@ -381,8 +403,8 @@ function StatsScreen({ tab, ruleset }) {
             : !records.length ? html`<p class="st-empty" data-testid="stats-ruleset-empty">${t('这个规则还没有记录。可在左上角切换规则。')}</p>`
             : tab === 'bands' ? html`<${Bands} agg=${agg} gd=${gd} />`
               : tab === 'totals' ? html`<${CombatSums} agg=${agg} />`
-                : tab === 'history' ? html`<${History} key=${ruleset} records=${records} gd=${gd} onOpen=${setReplay} />`
-                  : html`<${Overview} agg=${agg} gd=${gd} />`}
+                : tab === 'history' ? html`<${History} key=${shown} records=${records} gd=${gd} onOpen=${setReplay} />`
+                  : html`<${Overview} agg=${agg} gd=${gd} best=${best} />`}
     </main>
   </div>`;
 }

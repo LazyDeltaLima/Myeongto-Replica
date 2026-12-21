@@ -240,6 +240,7 @@
 .hub-ach__rs { margin-left: auto; padding: 0 .05rem; font-size: calc(.11 * var(--t)); font-weight: 700; line-height: 1.45; white-space: nowrap; color: #f5c26b; border: 1px solid currentColor; }
 .hub-ach__rs.rtag--casual { color: var(--mint-400); }
 .hub-ach__rs.rtag--custom { color: var(--custom); }
+.hub-ach__rs.rtag--ascension { color: var(--ascension); }
 .hub-ach__rs + .hub-ach__lv { margin-left: .06rem; }
 .hub-tile {
   display: flex;

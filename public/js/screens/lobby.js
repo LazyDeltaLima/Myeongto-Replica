@@ -79,7 +79,7 @@ import { PublicRooms, roomsWaiting, queueTarget } from '../ui/publicRooms.js';
 import { SeasonChip, pickedSeason, offeredSeasonsOf, seasonFields, seasonQueueCounts, seasonQuickCounts, seasonName } from '../ui/season.js';
 import { seasonInfo, seasonFeature, DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { RulesetSwitch, lobbyRuleset, lobbyQueueRuleset, saveLobbyRuleset, queueCountOf } from '../ui/ruleset.js';
-import { QUEUE_PRESETS, PRESET_LABELS, isQueuePreset, customDiffs, officialBans } from '../../../shared/ruleset.js';
+import { QUEUE_PRESETS, PRESET_LABELS, isQueuePreset, customDiffs, officialBans, seasonPresets } from '../../../shared/ruleset.js';
 import { CustomRulesDialog, openCustomRules } from '../ui/customRules.js';
 import { customRulesStore, customDraft } from '../ui/customRulesStore.js';
 import { PatchNotesModal, usePatchNotes, isUnseen, markSeen, Inline } from '../ui/patchNotes.js';
@@ -96,6 +96,11 @@ import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
 import { data, getConfig, getMode, getStage, useData } from '../data.js';
 import { t, tc, tParts, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
+
+/** @import { DataJson } from '../data.js' */
+/** @import { Seg, PatchEntry } from '../ui/patchNotes.js' */
+/** @typedef {{ id: string, name: string, en: string, icon: string, desc: string, params?: Record<string, unknown> }} ModeCard an entry of MODE_CARDS */
+/** @typedef {{ draft?: unknown, presets: Array<{ id: string, name: string, rules: unknown }>, active: string | null }} CustomRulesStore the custom rules' store (ui/customRules.js) */
 
 /**
  * Official mode texts (activity_table act2autochess.modeDataDict), fallback when config.json is absent.
@@ -336,11 +341,11 @@ function TipsPager({ at, total = 0, onStep, prev = t('上一条'), next = t('下
 /**
  * The main lines of a release for the hub's 更新 card: the first change of each group (`### heading`), then the
  * further changes in order, up to `n`; the closing 기여 group (credits) is left out.
- * @param {{ blocks?: Array<{ h?: string, ul?: any[] }> }} entry
+ * @param {{ blocks?: Array<{ h?: string, ul?: Seg[][] }> }} entry
  * @param {number} n
  */
 export function newsLines(entry, n) {
-  const firsts = /** @type {any[]} */ ([]), rest = /** @type {any[]} */ ([]);
+  const firsts = /** @type {Seg[][]} */ ([]), rest = /** @type {Seg[][]} */ ([]);
   const seen = new Set();
   let group = '';
   for (const b of entry?.blocks || []) {
@@ -356,7 +361,7 @@ function useTips() {
   const cfg = getConfig();
   const fallback = FALLBACK_TIPS.map((x) => t(x));
   const tips = Array.isArray(cfg?.tips)
-    ? cfg.tips.map((/** @type {any} */ x) => (typeof x === 'string' ? x : x?.tip)).filter((/** @type {unknown} */ x) => typeof x === 'string' && x)
+    ? cfg.tips.map((/** @type {DataJson} */ x) => (typeof x === 'string' ? x : x?.tip)).filter((/** @type {unknown} */ x) => typeof x === 'string' && x)
     : fallback;
   const list = tips.length ? tips : fallback;
   const [idx, setIdx] = useState(() => Math.floor(Math.random() * list.length));
@@ -376,7 +381,7 @@ function useTips() {
  * `patchNotesSeen`, ui/patchNotes.js) is marked NEW for this visit, and on a short screen opens its tab. Without patch
  * notes (/changelog.json unreachable) only the tips show. 查看全部 asks the hub (`onAll(fresh)`) to open the 更新记录
  * dialog: drawn in here it would stay inside the left column's layer, under the right column and the entry cards.
- * @param {{ short: boolean, notes: any[] | null, onAll: (fresh: boolean) => void }} props
+ * @param {{ short: boolean, notes: PatchEntry[] | null, onAll: (fresh: boolean) => void }} props
  */
 function HubNotes({ short, notes, onAll }) {
   const tips = useTips();
@@ -563,12 +568,16 @@ export function countAll(c) {
 /**
  * The Doctors a 快速匹配 player can be grouped with at a difficulty: the quick queue and every ruleset × size queue of that
  * difficulty (docs/rules/ui.md 「빠른 매칭」: the quick side shows the whole difficulty).
- * @param {Record<string, any> | null | undefined} counts4 @param {Record<string, any> | null | undefined} counts8
- * @param {Record<string, any> | null | undefined} quick @param {string} difficulty
+ * @param {Record<string, unknown> | null | undefined} counts4 @param {Record<string, unknown> | null | undefined} counts8
+ * @param {Record<string, unknown> | null | undefined} quick @param {string} difficulty
  */
 export function quickWaiting(counts4, counts8, quick, difficulty) {
-  /** @param {Record<string, any> | null | undefined} c */
-  const of = (c) => (c && typeof c === 'object' ? Object.values(c).reduce((a, byD) => a + countAll(byD?.[difficulty]), 0) : 0);
+  /** @param {Record<string, unknown> | null | undefined} c @returns {number} */
+  const of = (c) => {
+    let n = 0;
+    if (c && typeof c === 'object') for (const byD of Object.values(c)) n += countAll(byD && typeof byD === 'object' ? /** @type {Record<string, unknown>} */ (byD)[difficulty] : 0);
+    return n;
+  };
   return of(counts4) + of(counts8) + countAll(quick?.[difficulty]);
 }
 
@@ -576,7 +585,7 @@ export function quickWaiting(counts4, counts8, quick, difficulty) {
  * One of the three entries at the bottom right of the hub (独立模拟 / 同盟模拟 / 同盟匹配): opens its dialog. 同盟匹配's
  * carries two badges in its top left, across from its icon (maintainer decision 2026-11-20; the line that stood above
  * the three entries is gone): the season's waiting Doctors and the public rooms of every season — a 0 dimmed, in place.
- * @param {{ card: any, onOpen: (id: string) => void, waiting?: number | null, rooms?: number | null }} props
+ * @param {{ card: ModeCard, onOpen: (id: string) => void, waiting?: number | null, rooms?: number | null }} props
  */
 export function HubEntry({ card, onOpen, waiting = null, rooms = null }) {
   /** @param {number} n @param {string} text @param {string} testid */
@@ -615,13 +624,15 @@ function AchievementCard({ onOpen, openTick }) {
   const cfg = data.get('config');
   const season = data.season();
   const statsOpen = useStatsOpen();
-  // the 规则 模式 成就统计 opens on (maintainer decision 2026-11-08): its LV and trophies, marked with the mode's name
+  const features = useStore((s) => s.ui.features);
+  // the 规则 模式 成就统计 opens on (maintainer decision 2026-11-08): its LV and trophies, marked with the mode's name —
+  // one of the season's switch (seasonPresets), as the window's
   const { lv, trophies, ruleset } = useMemo(() => {
     const all = recordsOfSeason(peekStatsRecords(), season);
-    const rs = achievementRuleset(all, loadPref(ACHV_RULESET_PREF, null));
+    const rs = achievementRuleset(all, loadPref(ACHV_RULESET_PREF, null), seasonPresets(season, features));
     const records = recordsOfRuleset(all, rs);
     return { lv: levelOf(certTotal(records, cfg?.rewards, selfRowOf), cfg?.rewards?.milestones).lv, trophies: aggregateStats(records).trophies, ruleset: rs };
-  }, [cfg, season, statsOpen, openTick]);
+  }, [cfg, season, statsOpen, openTick, features]);
   const medal = trophyMedalOf(trophies, cfg?.trophies?.medals);
   return html`<button type="button" class="hub-ach" onClick=${onOpen} title=${t('成就统计（本机记录）')}>
     <span class="hub-ach__scene" aria-hidden="true">
@@ -651,7 +662,7 @@ function AchievementCard({ onOpen, openTick }) {
  * A plate of the hub's right column on short screens (≤ 520 px tall), where the left column gives way: 成就统计 and
  * 加入同盟 / 观战 (which opens 选择同盟方式, whose join card holds the key) [ASSUMED·자료 없음: a remake layout for small
  * screens; css/screens/lobby.css shows them only then].
- * @param {{ glyph: any, label: string, onClick: () => void, class?: string }} props
+ * @param {{ glyph: unknown, label: string, onClick: () => void, class?: string }} props
  */
 function SidePlate({ glyph, label, onClick, class: cls }) {
   return html`<button type="button" class=${`hub-plate ${cls}`} onClick=${onClick}>
@@ -787,7 +798,7 @@ export function SizeSwitch({ value, onPick, counts = null, disabled = false, cla
  * 2026-11-20 — 同盟模拟 is private, 同盟匹配's 创建公开联合 public): the official matching range switch's pill — the other side folds its name away and shows its icon alone; the name
  * stays in the DOM, so the track keeps its width and the picked pill grows across it as the other `.rtrack` switches do,
  * css/screens/room.css). `editable` false or `busy`: the buttons disabled (a guest's read-only view).
- * @param {{ value: boolean, onPick: (on: boolean) => void, editable?: boolean, busy?: any, fold?: boolean, tip?: string | null, class?: string, 'data-testid'?: string | null }} props
+ * @param {{ value: boolean, onPick: (on: boolean) => void, editable?: boolean, busy?: unknown, fold?: boolean, tip?: string | null, class?: string, 'data-testid'?: string | null }} props
  */
 export function PublicSwitch({ value, onPick, editable = true, busy = false, fold = false, tip = null, class: cls = '', 'data-testid': testid = null }) {
   /** @param {boolean} on @param {string} icon @param {string} label */
@@ -826,7 +837,7 @@ function RowKey({ text }) {
  * lobby's chip, the one place a season is picked. A picked 自定义's summary is CustomBrief, in the brief at the left.
  * No 公开 row (maintainer decision 2026-11-20): 同盟模拟 makes a private room; a public one is made from 同盟匹配's list
  * (创建公开联合, the lobby's 'pa' dialog).
- * @param {{ roomMode: string, ruleset: string, onRuleset: (p: string) => void, onGear?: (() => void) | null, size?: number, onSize?: ((n: number) => void) | null, quick?: boolean, counts4?: any, counts8?: any, readOnly?: boolean, sizeLocked?: boolean }} props
+ * @param {{ roomMode: string, ruleset: string, onRuleset: (p: string) => void, onGear?: (() => void) | null, size?: number, onSize?: ((n: number) => void) | null, quick?: boolean, counts4?: Record<string, unknown> | null, counts8?: Record<string, unknown> | null, readOnly?: boolean, sizeLocked?: boolean }} props
  */
 export function ProtoRules({ roomMode, ruleset, onRuleset, onGear, size, onSize, quick = false, counts4 = null, counts8 = null, readOnly = false, sizeLocked = false }) {
   const matching = roomMode === 'match';
@@ -862,7 +873,7 @@ export function ProtoRules({ roomMode, ruleset, onRuleset, onGear, size, onSize,
  * A picked 自定义's line at the end of 选择模拟协议's brief (maintainer decision 2026-11-08: out of the rule rows, so the
  * right column stands the same for every 规则): 自定义规则：the preset in use and how many settings differ from the
  * official ones (CustomSummary; 同盟匹配 has no 自定义, and a solo room is never an 8-seat one).
- * @param {{ roomMode: string, ruleset: string, customRules: any, difficulty: string, grade?: number | null }} props
+ * @param {{ roomMode: string, ruleset: string, customRules: CustomRulesStore, difficulty: string, grade?: number | null }} props
  */
 export function CustomBrief({ roomMode, ruleset, customRules, difficulty, grade = null }) {
   if (roomMode === 'match' || ruleset !== 'custom') return null;
@@ -897,10 +908,10 @@ export function QuickRange({ quick, onQuick }) {
 
 /**
  * @typedef {{ roomMode: 'solo' | 'coop' | 'match', difficulty: string, onDifficulty: (d: string) => void, onClose: () => void,
- *   onStart?: () => void, busy: string | null, online: boolean, rules?: any, waiting?: ((d: string) => number) | null,
- *   action?: string | null, hint?: string | null, readOnly?: boolean, range?: any, brief?: any, grade?: number | null,
- *   onGrade?: ((g: number) => void) | null, stage?: any, rooms?: ((d: string) => number) | null,
- *   head?: { icon: string, name: string, en: string } | null, sub?: any, wait?: any, locked?: boolean }} ProtocolSelectProps
+ *   onStart?: () => void, busy: string | null, online: boolean, rules?: unknown, waiting?: ((d: string) => number) | null,
+ *   action?: string | null, hint?: string | null, readOnly?: boolean, range?: unknown, brief?: unknown, grade?: number | null,
+ *   onGrade?: ((g: number) => void) | null, stage?: unknown, rooms?: ((d: string) => number) | null,
+ *   head?: { icon: string, name: string, en: string } | null, sub?: unknown, wait?: unknown, locked?: boolean }} ProtocolSelectProps
  */
 /**
  * 选择模拟协议 (laid out after the event's second screen): full screen — the selected difficulty's official picture and
@@ -992,7 +1003,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
  * (the key field with 观战, the recent keys that only fill it, 加入同盟). 同盟模拟 itself opens 选择模拟协议 (maintainer
  * decision 2026-11-08: the room is made at the difficulty, 规则, 人数 and 赛季 picked there, no second step in the room).
  * `short`: the screen is at most 520 px tall — the key field's placeholder is the field's name alone.
- * @param {{ onClose: () => void, code: string, onCode: (v: string) => void, codeOk: boolean, online: boolean, busy: string | null, onJoin: () => void, onSpectate: () => void, recent: string[], focusKey?: any, short?: boolean }} props
+ * @param {{ onClose: () => void, code: string, onCode: (v: string) => void, codeOk: boolean, online: boolean, busy: string | null, onJoin: () => void, onSpectate: () => void, recent: string[], focusKey?: boolean, short?: boolean }} props
  */
 export function AllianceSelect({ onClose, code, onCode, codeOk, online, busy, onJoin, onSpectate, recent, focusKey, short = false }) {
   return html`<${Modal} open=${true} onClose=${onClose} class="ally" veilClass="proto-veil">
@@ -1141,7 +1152,7 @@ export function LobbyScreen() {
   const editCustom = () => openCustomRules({ rules: customDraft(), roomMode: roomMode === 'solo' ? 'solo' : 'coop', difficulty,
     grade: graded ? grade : null, size: big ? LARGE_SEATS : MAX_SEATS, onApply: () => pickRuleset('custom') });
 
-  /** @param {string} kind @param {() => any} fn */
+  /** @param {string} kind @param {() => unknown} fn */
   const run = async (kind, fn) => {
     if (inFlight.current) return;
     if (!online) { toast(t('尚未连接到服务器，请稍候'), 'warn'); return; }
@@ -1162,9 +1173,12 @@ export function LobbyScreen() {
   const openPublicNew = () => { setRuleset(queueRuleset); setOpen('pa'); };
   // the waiting dialog's 以公开联合等待 (ui/matchQueue.js): out of the queue, then a public room of its conditions — a
   // 快速匹配 queue's ruleset and size are the lobby's remembered ones
-  /** @param {any} q the queue's conditions (ui/matchQueue.js) */
-  const queuePublic = (q) => openPublicRoom({ mode: 'coop', difficulty: q.difficulty, ruleset: q.quick ? queueRuleset : q.ruleset ?? queueRuleset,
-    ...sizeFields('coop', q.quick ? size : seatsOf(q.size)), ...seasonFields(q.season ?? season) }, { queued: true });
+  /** @param {Record<string, unknown>} raw the queue's conditions (ui/matchQueue.js) */
+  const queuePublic = (raw) => {
+    const q = /** @type {{ difficulty?: string, quick?: boolean, ruleset?: string, size?: unknown, season?: string }} */ (raw);
+    return openPublicRoom({ mode: 'coop', difficulty: q.difficulty, ruleset: q.quick ? queueRuleset : q.ruleset ?? queueRuleset,
+      ...sizeFields('coop', q.quick ? size : seatsOf(q.size)), ...seasonFields(q.season ?? season) }, { queued: true });
+  };
   // 开始匹配: the drop-down's season (queueTarget)
   const queue = () => run('create', () => (quick ? joinQuickQueue(difficulty, queueSeason, anySeason)
     : joinQueue(difficulty, queueRuleset, big ? LARGE_SEATS : MAX_SEATS, queueSeason, anySeason)));
@@ -1206,7 +1220,7 @@ export function LobbyScreen() {
   const totalRooms = countAll(queueRooms);
   const waitHere = matching && queued;
   // 开始匹配's second line: what it looks for (header; the drop-down's `target`, the chip's `season`)
-  /** @param {any} text */
+  /** @param {unknown} text */
   const bold = (text) => html`<b>${text}</b>`;
   const targetLine = target === 'all' ? tParts('{target} 公开联合，新联合 {season}', { target: bold(t('所有赛季')), season: bold(seasonName(season)) })
     : target === season ? tParts('{season} 赛季', { season: bold(seasonName(target)) })
@@ -1279,7 +1293,7 @@ export function LobbyScreen() {
 /**
  * Beside a picked 自定义: the preset whose settings are in use (none when they were changed after it) and how many
  * settings differ from the official ones of the chosen difficulty (and room size: an 8-seat room's official bans).
- * @param {{ rules: any, store: { presets: Array<{ id: string, name: string, rules: any }>, active: string | null }, roomMode: string, difficulty: string, grade?: number | null, size: number }} props
+ * @param {{ rules: unknown, store: CustomRulesStore, roomMode: string, difficulty: string, grade?: number | null, size: number }} props
  */
 export function CustomSummary({ rules, store: st, roomMode, difficulty, grade = null, size }) {
   // a 规程 solo room compares with its 规程等级's mode and difficulty

@@ -11,8 +11,9 @@
 // every season.
 
 import { useState, useEffect, useRef } from '../../vendor/hooks.module.js';
-import { DEFAULT_SEASON, isSeasonId, seasonInfo, seasonOf, newestPublicSeason, offeredSeasons } from '../../../shared/seasons.js';
+import { DEFAULT_SEASON, isSeasonId, seasonInfo, seasonOf, newestPublicSeason, offeredSeasons, offeredFeatures } from '../../../shared/seasons.js';
 import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
+/** @import { AppState } from '../store.js' */
 import { html } from './components.js';
 import { toast } from './toasts.js';
 import { t } from '../../../shared/i18n.js';
@@ -26,7 +27,7 @@ export const SEASON_PREF = 'season';
  * takes the public seasons and the remembered pick as offered: the title, the season's data and main.js's entry film
  * are decided at boot, before the pong, and a guess of the default alone turned a 规程 player's page into 盟约 for its
  * first moments — the entry film then saw the season change under it and did not play. A pong that does not name the
- * pick corrects it. @param {any} s store state @returns {string[]}
+ * pick corrects it. @param {AppState} s store state @returns {string[]}
  */
 export function offeredSeasonsOf(s) {
   const known = s?.ui?.seasons;
@@ -38,12 +39,12 @@ export function offeredSeasonsOf(s) {
   return list.length ? list : [DEFAULT_SEASON];
 }
 
-/** Whether the page shows the season picker: the server offers several. @param {any} s */
+/** Whether the page shows the season picker: the server offers several. @param {AppState} s */
 export const hasSeasonPicker = (s) => offeredSeasonsOf(s).length > 1;
 
 /**
  * The picked season, when the server offers it; else the newest public season (a player who never picked one), else
- * the default. @param {any} s @returns {string}
+ * the default. @param {AppState} s @returns {string}
  */
 export function pickedSeason(s) {
   const id = s?.ui?.season;
@@ -55,7 +56,7 @@ export function pickedSeason(s) {
 
 /**
  * The season on screen: the room's (room.state `season`, absent = the default), else an invitation's while it waits
- * (ui.pendingSeason), else the picked one. @param {any} s @returns {string}
+ * (ui.pendingSeason), else the picked one. @param {AppState} s @returns {string}
  */
 export function activeSeason(s) {
   if (s?.room) return seasonOf(s.room.season);
@@ -88,7 +89,7 @@ export const seasonFields = (season) => (season !== DEFAULT_SEASON && isSeasonId
 
 /**
  * The waiting Doctors of a season's queues (lobby.queueCounts: the default season's `counts` / `counts8` → ui.queueCounts
- * / queueCounts8, the others' `seasons` → ui.queueCountsBy). @param {any} s @param {string} season @param {boolean} large
+ * / queueCounts8, the others' `seasons` → ui.queueCountsBy). @param {AppState} s @param {string} season @param {boolean} large
  */
 export function seasonQueueCounts(s, season, large) {
   if (seasonOf(season) === DEFAULT_SEASON) return large ? s.ui.queueCounts8 : s.ui.queueCounts;
@@ -96,7 +97,7 @@ export function seasonQueueCounts(s, season, large) {
   return (large ? c?.counts8 : c?.counts) ?? null;
 }
 
-/** The 快速匹配 queue's waiting Doctors of a season, { [difficulty]: n } (lobby.queueCounts `quick` → ui.queueQuick). @param {any} s @param {string} season */
+/** The 快速匹配 queue's waiting Doctors of a season, { [difficulty]: n } (lobby.queueCounts `quick` → ui.queueQuick). @param {AppState} s @param {string} season */
 export function seasonQuickCounts(s, season) {
   if (seasonOf(season) === DEFAULT_SEASON) return s.ui.queueQuick ?? null;
   return s.ui.queueCountsBy?.[season]?.quick ?? null;
@@ -151,10 +152,18 @@ export function inviteSeasonOf(search, invited) {
 
 /**
  * Wire the picker once (main.js): the first pong's `seasons`, and the pick following a room of another season.
- * @param {{ net: any, target?: typeof store, notify?: (text: string) => void }} deps
+ * @param {{ net: { on: (type: string, fn: (m: unknown) => void) => () => void }, target?: typeof store, notify?: (text: string) => void }} deps
  */
 export function installSeasons({ net, target = store, notify = (text) => toast(text, 'info', { ttl: 5000 }) }) {
-  const offPong = net.on('pong', (/** @type {{ seasons?: unknown } | null | undefined} */ m) => {
+  const offPong = net.on('pong', (/** @type {unknown} */ raw) => {
+    const m = /** @type {{ seasons?: unknown, features?: unknown } | null | undefined} */ (raw);
+    // the hidden season switches the server runs (shared/seasons.js offeredFeatures: 升天 behind SP_FEATURES): named by
+    // the first pong only when there are some, so a first pong without them is none (`[]`); later pongs never carry them
+    const had = target.get().ui.features;
+    if (Array.isArray(m?.features)) {
+      const features = offeredFeatures(/** @type {unknown[]} */ (m.features).filter((f) => typeof f === 'string').join(','));
+      if (!Array.isArray(had) || !shallowEqual(features, had)) target.patch('ui', { features });
+    } else if (!Array.isArray(had)) target.patch('ui', { features: [] });
     // the first pong names the seasons only when there are several (Lobby.connectInfo): a first pong without them
     // means the default alone; later pongs never carry them
     if (!Array.isArray(m?.seasons)) {
@@ -249,10 +258,14 @@ export function SeasonSeg({ season, testid = null }) {
     title=${t('赛季')}>${seasonName(id)}</span>`;
 }
 
-/** shallowEqual that compares one level of arrays inside (the `offered` list). @param {any} a @param {any} b */
-function shallowEqualDeep(a, b) {
-  if (a === b) return true;
-  if (!a || !b) return false;
+/**
+ * shallowEqual that compares one level of arrays inside (the `offered` list).
+ * @template {object} T @param {T} x @param {T} y
+ */
+function shallowEqualDeep(x, y) {
+  if (x === y) return true;
+  if (!x || !y) return false;
+  const a = /** @type {Record<string, unknown>} */ (x), b = /** @type {Record<string, unknown>} */ (y);
   const ka = Object.keys(a);
   if (ka.length !== Object.keys(b).length) return false;
   return ka.every((k) => (Array.isArray(a[k]) && Array.isArray(b[k]) ? shallowEqual(a[k], b[k]) : Object.is(a[k], b[k])));

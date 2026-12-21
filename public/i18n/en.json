@@ -1374,7 +1374,6 @@
   "总局数": "Games",
   "胜场": "Wins",
   "胜率": "Win rate",
-  "到达隐秘核心": "Hidden Core reached",
   "通关隐秘核心": "Hidden Core cleared",
   "最远回合": "Best round",
   "累计时长": "Time played",
@@ -2289,5 +2288,15 @@
   "始终允许干员：{names}": "Always allowed operators: {names}",
   "{names} 等 {n} 名": "{names} and others ({n})",
   "个别禁用": "Banned one by one",
-  "自定义规则中逐个禁用的干员（{n}）": "Operators the custom rules ban one by one ({n})"
+  "自定义规则中逐个禁用的干员（{n}）": "Operators the custom rules ban one by one ({n})",
+  "A{n} 通关": "A{n} cleared",
+  "A{n} 已解锁": "A{n} unlocked",
+  "（同盟全员）": "(the whole alliance)",
+  "最高记录 {from} → {to}": "Best {from} → {to}",
+  "最高记录 {to}": "Best {to}",
+  "奖杯：终极模拟奖励 ×{mul}": "Trophies: Ultimate Simulation reward ×{mul}",
+  "升天 A{n}": "Ascension A{n}",
+  "最高通关阶段": "Best stage cleared",
+  "{n} 到达": "{n} reached",
+  "阶段": "Stage"
 }

@@ -125,6 +125,22 @@ test('installSeasons: the first pong offers the seasons; a room of another seaso
   assert.equal(told.length, 1);
 }));
 
+test('installSeasons: the first pong\'s `features` (the hidden season switches) → ui.features; none named is []', () => withStorage(() => {
+  const handlers = {};
+  const net = { on: (t, fn) => { handlers[t] = fn; return () => {}; } };
+  const target = createStore(state({ season: DEFAULT_SEASON }));
+  installSeasons({ net, target, notify: () => {} });
+  assert.equal(target.get().ui.features, null, 'not known before the first pong');
+  handlers.pong({ t: 'pong', c: 1, n: 3, features: ['ascension', 'bogus', 7] });
+  assert.deepEqual(target.get().ui.features, ['ascension'], 'only the known switches');
+  handlers.pong({ t: 'pong', c: 2, n: 3 }); // a later pong: nothing
+  assert.deepEqual(target.get().ui.features, ['ascension']);
+  const other = createStore(state({ season: DEFAULT_SEASON }));
+  installSeasons({ net, target: other, notify: () => {} });
+  handlers.pong({ t: 'pong', c: 1, n: 3 }); // a server running none
+  assert.deepEqual(other.get().ui.features, []);
+}));
+
 test('the browser tab names the season on screen (maintainer decision 2026-11-13)', () => withStorage(() => {
   globalThis.document = { title: '卫戍协议：盟约 / STRONGHOLD PROTOCOL' };
   try {

@@ -47,7 +47,7 @@
 // saveStats / their helpers.
 
 import { LARGE_SEATS, PHASE, MAX_ASCENSION, FIRST_ASCENSION, isAscensionStep } from '../../../shared/constants.js';
-import { isRulePreset, rulesetKey, ASCENSION_PRESET } from '../../../shared/ruleset.js';
+import { isRulePreset, rulesetKey, ASCENSION_PRESET, RULE_PRESETS, DEFAULT_PRESET } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON } from '../../../shared/seasons.js';
 
 /** Current record-envelope version (bump + add a MIGRATIONS step when the record shape changes). */
@@ -428,17 +428,19 @@ export function recordsOfRuleset(records, ruleset) {
 
 /**
  * The 规则 模式 成就统计 and the hub card show (maintainer decision 2026-11-08): the one picked last in the window, or the
- * one of the match played last, whichever came later; 经典 with neither.
+ * one of the match played last, whichever came later; 经典 with neither, and for one the season's switch lacks (`presets`,
+ * shared/ruleset.js seasonPresets: a 休闲 match of 盟约 where 升天 took its place).
  * @param {StatsRecord[]} records @param {{ ruleset?: unknown, at?: unknown } | null} saved the window's last pick (pref `achv.ruleset`)
+ * @param {readonly string[]} [presets] the presets of the season's 规则 switch
  * @returns {string}
  */
-export function achievementRuleset(records, saved) {
+export function achievementRuleset(records, saved, presets = RULE_PRESETS) {
   /** @type {StatsRecord | null} */
   let last = null;
   for (const r of Array.isArray(records) ? records : []) if (Number.isFinite(r?.t) && (!last || r.t > last.t)) last = r;
   const pick = saved && isRulePreset(saved.ruleset) && Number.isFinite(saved.at) ? saved : null;
-  if (pick && (!last || /** @type {number} */ (pick.at) >= last.t)) return /** @type {string} */ (pick.ruleset);
-  return last ? recordRuleset(last) : 'classic';
+  const shown = pick && (!last || /** @type {number} */ (pick.at) >= last.t) ? /** @type {string} */ (pick.ruleset) : last ? recordRuleset(last) : DEFAULT_PRESET;
+  return presets.includes(shown) ? shown : DEFAULT_PRESET;
 }
 
 /**

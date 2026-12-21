@@ -93,6 +93,8 @@
 .st-card__num { font-size: max(.3rem, 17px); font-weight: 900; line-height: 1.15; color: var(--text-hi); overflow-wrap: anywhere; }
 .st-card--mint .st-card__num { color: var(--mint-400); }
 .st-card--gold .st-card__num { color: var(--amber); }
+/* the 隐秘核心 card: the clears, the reaches beside them small (maintainer decision 2026-12-21) */
+.st-card__of { font-size: .6em; font-weight: 700; color: var(--text-md); }
 .st-card__label { font-size: max(.14rem, 10px); color: var(--text-md); letter-spacing: .06em; }
 .st-split { display: flex; gap: .26rem; margin: .1rem 0 .14rem; font-size: max(.15rem, 11px); color: var(--text-md); }
 .st-split b { margin-left: .06rem; font-size: max(.18rem, 12px); color: var(--text-hi); }
