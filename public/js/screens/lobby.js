@@ -64,6 +64,7 @@ import { Sprite, Img } from '../ui/gameComponents.js';
 import { uiUrl } from '../ui/assetUrls.js';
 import { toast, toastError } from '../ui/toasts.js';
 import { openGuide } from '../ui/guide.js';
+import { useFitLine } from '../ui/fitLine.js';
 import { useStatsOpen } from './stats.js';
 import { SweepReport } from './sweep.js';
 import { AchievementDialog, ACHV_RULESET_PREF } from './achievements.js';
@@ -926,6 +927,11 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
   if (ginfo) difficulty = ginfo.difficulty;
   const info = ginfo || difficultyInfo(roomMode === 'solo' ? 'solo' : 'coop', difficulty);
   const label = action || (roomMode === 'solo' ? t('开始独立模拟') : roomMode === 'match' ? t('开始匹配') : t('创建同盟'));
+  // the start button's label shrinks to one line in front of the hatched deco (ui/fitLine.js; css/screens/lobby.css
+  // `.proto-foot .proto-start__label`); the button is not there while the list is read-only or waiting, and a label with a
+  // second line (`sub`) keeps its own wrapping
+  const labelRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useFitLine(labelRef, `${label}|${sub ? 1 : 0}|${busy === 'create' ? 1 : 0}|${readOnly ? 1 : 0}|${wait ? 1 : 0}`, { min: 14 });
   const defaultHint = roomMode === 'solo' ? t('创建后即可开始模拟') : roomMode === 'match' ? t('寻找同一难度、规则和人数的公开联合与博士') : t('非公开同盟 · 创建后用邀请码邀请好友或添加 AI 队友');
   return html`<${Modal} open=${true} onClose=${onClose} class="proto" veilClass="proto-veil">
     <div class="proto__body" style=${`--d-color:${ginfo ? ginfo.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty]}`} data-difficulty=${difficulty} data-mode=${roomMode}>
@@ -969,7 +975,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
             ${range}
             <button type="button" class=${`proto-start${roomMode === 'coop' && !action ? ' ally-create__go' : ''}`} data-testid="proto-start" disabled=${!online || busy === 'create'} aria-busy=${busy === 'create' ? 'true' : 'false'} onClick=${onStart}>
               <span class="proto-start__mark" aria-hidden="true"><span class="proto-start__rook"><i>[</i><${Icon} name="rook" /><i>]</i></span><small>STRONGHOLD<br />PROTOCOL</small></span>
-              <span class=${`proto-start__label${sub ? ' has-sub' : ''}`}>${busy === 'create' ? html`<${Spinner} size="sm" />` : null}${sub
+              <span ref=${sub ? null : labelRef} class=${`proto-start__label${sub ? ' has-sub' : ''}`}>${busy === 'create' ? html`<${Spinner} size="sm" />` : null}${sub
                 ? html`<span class="proto-start__lines"><span>${label}</span><small class="proto-start__sub" data-testid="proto-start-sub">${sub}</small></span>` : label}</span>
               <span class="proto-start__deco" aria-hidden="true"></span>
             </button>

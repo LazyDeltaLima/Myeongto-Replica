@@ -648,11 +648,13 @@
   position: relative;
   flex: none;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto 1em;
+  grid-template-columns: auto minmax(0, 1fr) auto 1em;
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: .12rem;
+  column-gap: .12rem;
+  row-gap: 0;
   min-height: max(.44rem, 30px);
-  padding: .02rem .2rem;
+  padding: .05rem .2rem;
   font: inherit;
   text-align: left;
   white-space: nowrap;
@@ -671,14 +673,21 @@
   background: linear-gradient(90deg, #3a2a22, #1a1b1c 75%);
   background: linear-gradient(90deg, color-mix(in srgb, var(--d-color) 55%, #151617), #1a1b1c 75%);
 }
-.grow__glyph { width: max(.26rem, 18px); height: max(.26rem, 18px); color: var(--d-color); }
-.grow__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.grow__name b { font-size: min(calc(.2 * var(--t)), .3rem); font-weight: 900; letter-spacing: .03em; }
-.grow__name small { margin-left: .08rem; font-size: calc(.13 * var(--t)); color: #9a9f9d; }
+.grow__glyph { grid-row: 1 / 3; grid-column: 1; width: max(.26rem, 18px); height: max(.26rem, 18px); color: var(--d-color); }
+/* two lines a row (maintainer decision 2026-12-21, 시안 B: one line cut the small name — 「비교적 짧은 시뮬…」 — and each row sized
+   its own columns, so the code and rounds did not line up): the name's grade on top with the rounds, the difficulty's
+   small name under it with the code (right-aligned under the rounds). `.grow__name` is unwrapped into the row's grid;
+   the 1.45 line height is the font box, so the glyphs are not cut by their own box. */
+.grow__name { display: contents; overflow: visible; }
+.grow__name b, .grow__name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.45; }
+.grow__name b { grid-row: 1; grid-column: 2; font-size: min(calc(.2 * var(--t)), .3rem); font-weight: 900; letter-spacing: .03em; }
+.grow__name small { grid-row: 2; grid-column: 2; margin: 0; font-size: calc(.13 * var(--t)); color: #9a9f9d; }
 .grow.is-on .grow__name small { color: #d8dcda; }
-.grow__code, .grow__rounds { font-size: calc(.13 * var(--t)); color: #8b908e; }
+.grow__code, .grow__rounds { justify-self: end; line-height: 1.45; font-size: calc(.13 * var(--t)); color: #8b908e; }
+.grow__rounds { grid-row: 1; grid-column: 3; }
+.grow__code { grid-row: 2; grid-column: 3; }
 .grow__rounds b { color: #cfd3d1; }
-.grow__tick { display: grid; place-items: center; color: #fff; }
+.grow__tick { grid-row: 1 / 3; grid-column: 4; display: grid; place-items: center; color: #fff; }
 .pcard__stage .icon { width: 1.1em; height: 1.1em; }
 .pcard__stamp {
   position: absolute;
@@ -744,18 +753,20 @@
 .proto-start__mark small { font-family: var(--font-display); font-size: calc(.08 * var(--t)); font-weight: 800; letter-spacing: .06em; line-height: 1.1; text-align: center; }
 .proto-start__label { position: relative; display: inline-flex; align-items: center; gap: .1rem; min-width: 0; font-size: calc(.4 * var(--t)); font-weight: 900; letter-spacing: .08em; white-space: nowrap; }
 /* 选择模拟协议's own button (.proto-foot; the room's GoButton shares the rules above and makes its own choice in
-   css/screens/room.css — upstream §35.18 review: these rules once reached it too): the label wraps onto a second line (the button
-   grows: min-height above) rather than being cut, and stops at .46rem — 大's size — on a screen taller than 520 px, the
-   mark's rook at .4rem (upstream §35.18's leftover: English 开始独立模拟 was cut at every desktop size, even at 小 at 1440x900;
+   css/screens/room.css — upstream §35.18 review: these rules once reached it too): the label shrinks to one line in front of the hatched deco (screens/lobby.js and
+   room.js fit it with ui/fitLine.js `useFitLine`, not under 14 px; only a label that still does not fit wraps — `is-wrap`,
+   and the button grows: min-height above — rather than being cut), and stops at .46rem — 大's size — on a screen taller
+   than 520 px, the mark's rook at .4rem (upstream §35.18's leftover: English 开始独立模拟 was cut at every desktop size, even at 小 at 1440x900;
    the short-screen block has its own caps). [ASSUMED·자료 없음] the label's caps */
-.proto-foot .proto-start__label { flex: 1 1 auto; padding-right: 8%; font-size: min(calc(.4 * var(--t)), .46rem); white-space: normal; line-height: 1.1; }
+.proto-foot .proto-start__label { flex: 1 1 auto; padding-right: calc(14% + 10px); font-size: min(calc(.4 * var(--t)), .46rem); white-space: nowrap; line-height: 1.1; }
+.proto-foot .proto-start__label.is-wrap, .proto-foot .proto-start__label.has-sub { white-space: normal; }
 .proto-foot .proto-start__rook { font-size: min(calc(.36 * var(--t)), .4rem); }
 .proto-start__deco {
   position: absolute;
   right: 0;
   top: 0;
   bottom: 0;
-  width: 26%;
+  width: 14%;
   clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%);
   background: repeating-linear-gradient(135deg, rgba(0, 0, 0, .28) 0 5px, transparent 5px 11px), linear-gradient(90deg, rgba(13, 42, 35, .2), rgba(13, 42, 35, .6));
 }
@@ -897,7 +908,7 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
   font-size: calc(.22 * var(--t));
   font-weight: 700;
   letter-spacing: .08em;
-  text-align: center;
+  text-align: left;
   text-transform: uppercase;
   text-overflow: ellipsis;
   color: #f2f4f3;
@@ -1024,8 +1035,10 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
   .pcard { padding: 6px 10px; gap: 2px; border-radius: 10px; }
   .pcard.is-on { transform: translateX(-16px); }
   .pcard__desc, .pcard__effects, .pcard__meta { display: none; }
-  .grow { grid-template-columns: auto minmax(0, 1fr) auto 1em; padding: 2px 10px; min-height: 30px; }
+  .grow { padding: 3px 10px; min-height: 44px; }
   .grow__code { display: none; }
+  .grow__name b { font-size: 12px; }
+  .grow__name small, .grow__rounds { font-size: 9px; }
   .grow.is-on { transform: translateX(-12px); }
   .pcard__head { min-width: 0; }
   .pcard__glyph { flex: none; }
@@ -1079,7 +1092,7 @@ button.ally-card:disabled .ally-card__bar { filter: grayscale(.5) brightness(.8)
      text (screens/lobby.js AllianceSelect `short`), 11–13 px, and 观战 at most 14 px; an ellipsis should a pack's
      name still be longer. [ASSUMED·자료 없음] the caps */
   .ally-key input::placeholder { font-size: clamp(11px, calc(.26 * var(--t)), 13px); }
-  /* the empty field takes the placeholder's size, so the placeholder sits in the middle like the key will (upstream §35.51: on the
+  /* the empty field takes the placeholder's size, so the placeholder sits where the key will start, next to the icon (the hub's JoinBox field too) (upstream §35.51: on the
      28 px key's baseline it sat 6–9 px below the key icon and 观战 at 特大) */
   .ally-key input:placeholder-shown { font-size: clamp(11px, calc(.26 * var(--t)), 13px); }
   .ally-key__spec { font-size: min(calc(.26 * var(--t)), 14px); }

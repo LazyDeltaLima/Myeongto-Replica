@@ -61,6 +61,7 @@
 // Texts go through t() (docs/I18N.md).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
+import { useFitLine } from '../ui/fitLine.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, LARGE_MIN_PLAYERS, MAX_SEATS, MIN_SPECTATORS, ROOM_AWAY_MS, SPECTATOR_SEATS, seatsOf, modeIdFor, gradeDifficulty, isGrade } from '../../../shared/constants.js';
 import { SeatMark } from '../ui/faction.js'; // local patch
 import {
@@ -760,6 +761,9 @@ function PublicToggle({ option, busy, onPick }) {
  * @param {{ label: unknown, onClick?: (() => void) | null, disabled: boolean, loading?: boolean, ready?: boolean | null, icon?: string | null, testid?: string | null }} props
  */
 function GoButton({ label, onClick = null, disabled, loading = false, ready = null, icon = null, testid = null }) {
+  // the label shrinks to one line in front of the hatched deco (ui/fitLine.js; the label's CSS size is the start)
+  const labelRef = useRef(/** @type {HTMLElement | null} */ (null));
+  useFitLine(labelRef, `${typeof label === 'string' ? label : ''}|${loading}|${ready}|${icon}`, { min: 14 });
   return html`<button type="button" class=${`proto-start rs-go${ready ? ' is-ready' : ''}`} disabled=${disabled} onClick=${onClick}
       aria-busy=${loading ? 'true' : 'false'} data-testid=${testid}>
     ${ready != null
@@ -767,7 +771,7 @@ function GoButton({ label, onClick = null, disabled, loading = false, ready = nu
       : icon
         ? html`<span class="rs-go__icon" aria-hidden="true"><${Icon} name=${icon} /></span>`
         : html`<span class="proto-start__mark" aria-hidden="true"><span class="proto-start__rook"><i>[</i><${Icon} name="rook" /><i>]</i></span><small>STRONGHOLD<br />PROTOCOL</small></span>`}
-    <span class="proto-start__label">${loading ? html`<${Spinner} size="sm" />` : null}${label}</span>
+    <span ref=${labelRef} class="proto-start__label">${loading ? html`<${Spinner} size="sm" />` : null}${label}</span>
     <span class="proto-start__deco" aria-hidden="true"></span>
   </button>`;
 }

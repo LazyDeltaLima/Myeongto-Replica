@@ -476,7 +476,8 @@
 /* a public room's auto start count (自动开始): the seconds in tabular figures, so the line does not shift as they count */
 .room-bar__auto b { font-weight: inherit; font-variant-numeric: tabular-nums; }
 .rs-go.proto-start { flex: none; width: min(4.6rem, 40vw); }
-.rs-go .proto-start__label { flex: 1 1 auto; padding-right: 8%; font-size: min(calc(.4 * var(--t)), .46rem); white-space: normal; line-height: 1.1; }
+.rs-go .proto-start__label { flex: 1 1 auto; padding-right: calc(14% + 10px); font-size: min(calc(.4 * var(--t)), .46rem); white-space: nowrap; line-height: 1.1; }
+.rs-go .proto-start__label.is-wrap { white-space: normal; }
 .rs-go .proto-start__rook { font-size: min(calc(.36 * var(--t)), .4rem); }
 .rs-go .proto-start__mark small { font-size: min(calc(.08 * var(--t)), .1rem); }
 .rs-go__box { flex: none; display: grid; place-items: center; width: max(.5rem, 28px); height: max(.5rem, 28px); border: 3px solid currentColor; border-radius: 6px; }
