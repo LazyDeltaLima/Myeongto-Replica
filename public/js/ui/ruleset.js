@@ -45,7 +45,7 @@ export function rulesetTips(presets = RULE_PRESETS, season = null) {
   const lines = presets.map((p) => t('【{name}】{tip}', { name: t(/** @type {Record<string, string>} */ (PRESET_LABELS)[p]), tip: rulesetTip(p, season) }));
   for (const [k, o] of Object.entries(RULE_OPTIONS)) {
     if (!o.note || !QUEUE_PRESETS.some((p) => resolveRuleset(p).options[k] !== o.official)) continue;
-    lines.push(t('※ {label} — {note}', { label: t(o.label), note: t(o.note, { n: (o.noteN ?? 0).toLocaleString('en-US') }) }));
+    lines.push(t('※ {label}，{note}', { label: t(o.label), note: t(o.note, { n: (o.noteN ?? 0).toLocaleString('en-US') }) }));
   }
   return lines.join('\n');
 }

@@ -1095,7 +1095,7 @@ export function RoomScreen() {
           ${info.effects.map((e) => html`<li key=${e}>${e}</li>`)}
           <li>${t('共')} <b class="num">${roomRules.custom?.flow?.rounds ?? info.rounds}</b> ${tc('rounds', '回合')}${info.hidden ? t('，满足条件时进入隐秘核心') : ''}</li>
           <li>${t('独立模拟中休整期与机变阶段不限时')}</li>
-          ${room.console ? html`<li class="rs-brief__console"><b>${t('控制台模式')}</b> — ${t('自由更改干员、装备、敌人、回合、首领与盟约层数；不结算，也不计入统计、成就和战绩；对局中可以反馈')}</li>` : null}
+          ${room.console ? html`<li class="rs-brief__console"><b>${t('控制台模式')}</b>${t('：')}${t('自由更改干员、装备、敌人、回合、首领与盟约层数；不结算，也不计入统计、成就和战绩；对局中可以反馈')}</li>` : null}
         </ul>
       </aside>`}
     </main>

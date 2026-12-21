@@ -376,7 +376,7 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
   const coreN = work.bonds.banCore ?? bans?.core ?? 0;
   const addonN = work.bonds.banAddon ?? bans?.addon ?? 0;
   return html`
-    <${Sec} title=${t('盟约禁用抽取')} sub=${t('每局随机禁用的盟约数 — 只从设为「随机」的盟约中抽取')}>
+    <${Sec} title=${t('盟约禁用抽取')} sub=${t('每局随机禁用的盟约数，只从设为「随机」的盟约中抽取')}>
       <${Row} label=${t('核心盟约随机禁用')} official=${t('难度默认 {n}', { n: bans?.core ?? 0 })}>
         <${Stepper} value=${coreN} min=${banLimits.core[0]} max=${banLimits.core[1]} disabled=${readonly} testid="custom-ban-core"
           onChange=${(/** @type {number} */ v) => set('bonds', 'banCore', v === (bans?.core ?? null) ? null : v)} />
@@ -385,7 +385,7 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
         <${Stepper} value=${addonN} min=${banLimits.addon[0]} max=${banLimits.addon[1]} disabled=${readonly}
           onChange=${(/** @type {number} */ v) => set('bonds', 'banAddon', v === (bans?.addon ?? null) ? null : v)} />
       <//>
-      <${Row} label=${t('解除盟约层数上限')} note=${t('官方规则下每个盟约最多 999 层 — 解除后没有上限')} official=${t('官方：{n}', { n: 999 })}>
+      <${Row} label=${t('解除盟约层数上限')} note=${t('官方规则下每个盟约最多 999 层，解除后没有上限')} official=${t('官方：{n}', { n: 999 })}>
         <${Switch} on=${work.bonds.noLayerCap} disabled=${readonly} onChange=${(/** @type {boolean} */ v) => set('bonds', 'noLayerCap', v)} />
       <//>
     <//>
@@ -476,7 +476,7 @@ function OpsPane({ work, set, readonly }) {
         onInput=${(/** @type {InputEv} */ e) => setQuery(e.target.value)} />
     </div>
     ${OP_TIERS.map((n) => group(t('商店 {tier}阶（{n}）', { tier: n, n: shown.filter((o) => o.tier === n).length }), shown.filter((o) => o.tier === n), `t${n}`))}
-    ${group(t('自选干员（{n}）— 禁用后无法在确定自选编队中选择', { n: diy.length }), diy, 'diy')}
+    ${group(t('自选干员（{n}）：禁用后无法在确定自选编队中选择', { n: diy.length }), diy, 'diy')}
     ${shown.length ? null : html`<div class="crx-note crx-opnone">${t('没有符合条件的干员')}</div>`}
     <div class="crx-note crx-opsum">${t('始终禁用 {b} 名，始终允许 {a} 名', { b: nBan, a: nAllow })}</div>
   <//>`;
@@ -707,7 +707,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
         </div>`;
       })}</div>
       ${items ? html`<div class="crx-note crx-wnote" data-testid="custom-item-line">${items}</div>` : null}
-      ${live.length <= CUSTOM_SP_MIN_FAMILIES ? html`<div class="crx-note crx-wnote">${t('只剩两种类型，不能再降为 0 — 只剩一种就等于固定为该类型')}</div>` : null}
+      ${live.length <= CUSTOM_SP_MIN_FAMILIES ? html`<div class="crx-note crx-wnote">${t('只剩两种类型，不能再降为 0；只剩一种就等于固定为该类型')}</div>` : null}
     </div>` : null}` : null;
   const kNote = k === 'random' ? t('按下面的比例抽取类型') : items || (k ? String(choices?.families?.[k]?.desc ?? '') : t('这个回合前没有选卡'));
   const curFx = o.fx !== undefined ? o.fx : dfltFx(c.pr);
@@ -839,7 +839,7 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
         <div class="crx-note">${t('官方顺序未使用的效果：{n}', { n: b.length })}</div>
         <div class="crx-bonds crx-fxcards">${b.map(card)}</div>`
         : html`<div class="crx-bonds crx-fxcards">${lead}${fxSorted(infos).map(card)}</div>`}
-      <div class="crx-note">${big ? t('「计次型除外」：该效果的生命值提升不作用于计次型敌人（器物）与两种领袖召唤物 — 补给线系列都是如此')
+      <div class="crx-note">${big ? t('「计次型除外」：该效果的生命值提升不作用于计次型敌人（器物）与两种领袖召唤物，补给线系列都是如此')
         : t('补给线系列的生命值提升不作用于计次型敌人（器物）')}</div>
     </div>
   <//>`;
@@ -986,7 +986,7 @@ function TypesPane({ work, set, readonly }) {
     </div>`;
   };
   return html`
-    <${Sec} title=${t('特训敌人类型')} sub=${t('每局抽取的类型 — 即简报中显示的类型')}>
+    <${Sec} title=${t('特训敌人类型')} sub=${t('每局抽取的类型，即简报中显示的类型')}>
       <${Row} label=${t('每局抽取的类型数')} official=${t('官方 {n}', { n: OFFICIAL_TYPE_COUNT })}
           note=${t('{lo} – {hi}。每种类型占 15 个回合中的 3 个，其余回合为「特异」', { lo: CUSTOM_LIMITS.types[0], hi: CUSTOM_LIMITS.types[1] })}>
         <${Stepper} value=${count} min=${CUSTOM_LIMITS.types[0]} max=${CUSTOM_LIMITS.types[1]} disabled=${readonly} testid="custom-type-count"
@@ -1250,7 +1250,7 @@ function FlowPane({ work, set, readonly, solo, mode, size, players, config }) {
   const custom = (p) => customPrepSeconds(work.flow, p);
   const preps = [{ v: 'official', label: t('官方') }, { v: 'x1.5', label: '×1.5' }, { v: 'x2', label: '×2' }, { v: 'fixed', label: t('固定秒数') }];
   return html`
-    <${Sec} title=${t('休整期')} sub=${solo ? t('仅同盟 — 独立模拟按官方规则不限时') : t('仅同盟')}>
+    <${Sec} title=${t('休整期')} sub=${solo ? t('仅同盟：独立模拟按官方规则不限时') : t('仅同盟')}>
       <${Row} label=${t('休整期时长')} locked=${solo}>
         <${Seg} options=${preps} value=${work.flow.prep} disabled=${readonly || solo} onChange=${(/** @type {string} */ v) => set('flow', 'prep', v)} />
       <//>
@@ -1265,16 +1265,16 @@ function FlowPane({ work, set, readonly, solo, mode, size, players, config }) {
       </div>` : null}
     <//>
     <${Sec} title=${t('目标生命值')} sub=${t('仅同盟')}>
-      <${Row} label=${t('解除每回合目标生命值减少上限')} note=${t('官方：一回合最多减少 10 — 解除后漏怪多少就减少多少')} official=${t('官方：{n}', { n: 10 })} locked=${solo}>
+      <${Row} label=${t('解除每回合目标生命值减少上限')} note=${t('官方：一回合最多减少 10；解除后漏怪多少就减少多少')} official=${t('官方：{n}', { n: 10 })} locked=${solo}>
         <${Switch} on=${work.flow.lpCapOff} disabled=${readonly || solo} onChange=${(/** @type {boolean} */ v) => set('flow', 'lpCapOff', v)} />
       <//>
-      <${Row} label=${t('所有回合共享目标生命值')} note=${t('像最终攻势一样，整个同盟共用一个目标生命值（初始值之和）— 不会单独淘汰，归零时全员失败')}
+      <${Row} label=${t('所有回合共享目标生命值')} note=${t('像最终攻势一样，整个同盟共用一个目标生命值（初始值之和），不会单独淘汰，归零时全员失败')}
           official=${t('官方：仅最终攻势')} locked=${solo}>
         <${Switch} on=${work.flow.lpShared} disabled=${readonly || solo} onChange=${(/** @type {boolean} */ v) => set('flow', 'lpShared', v)} />
       <//>
     <//>
     ${solo ? null : html`<${Sec} title=${t('策略')}>
-      <${Row} label=${t('允许重复选择策略')} note=${t('队友已选的策略也可以选择 — 全队只生效一次的策略（如外勤医疗）多人选择也不会叠加')}
+      <${Row} label=${t('允许重复选择策略')} note=${t('队友已选的策略也可以选择，全队只生效一次的策略（如外勤医疗）多人选择也不会叠加')}
           official=${t('官方：不能重复')}>
         <${Switch} on=${work.flow.bandDup} disabled=${readonly} onChange=${(/** @type {boolean} */ v) => set('flow', 'bandDup', v)} />
       <//>
@@ -1318,10 +1318,10 @@ function PoolSec({ work, set, readonly, solo, size, players, config }) {
    * @param {unknown[]} list
    */
   const row = (label, list, cls = '') => html`<span class="k">${label}</span>${list.map((n, i) => html`<span key=${i} class=${cls}>${n}</span>`)}`;
-  return html`<${Sec} title=${t('商店卡池')} sub=${t('当前人数的官方数量乘以百分比 — 干员：同盟为独立模拟的 ×2、8 人同盟 ×4；装备：8 人同盟 ×2')}>
+  return html`<${Sec} title=${t('商店卡池')} sub=${t('当前人数的官方数量乘以百分比。干员：同盟为独立模拟的 ×2、8 人同盟 ×4；装备：8 人同盟 ×2')}>
     ${pct('chess', t('干员卡池'), t('每名干员在共享卡池中的张数（自选干员的个人库存也一样）'))}
     ${pct('items', t('装备库存'), t('每件商店装备全队同时持有的上限'))}
-    <div class="crx-note">${t('{who}的每阶数量 — 部分干员和装备的官方数量与本阶不同，同样按比例增减', { who })}</div>
+    <div class="crx-note">${t('{who}的每阶数量。部分干员和装备的官方数量与本阶不同，同样按比例增减', { who })}</div>
     <div class="crx-ptable" style="--cols:6" data-testid="custom-pool-table">
       ${row(t('阶级'), tiers.map((k) => html`<${Roman} n=${k} />`))}
       ${row(t('干员（官方）'), chess)}
