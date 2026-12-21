@@ -201,6 +201,9 @@
   .cxp__main > .cxp__tabs, .cxp__head .cxp__x { display: none; }
   .cxp__body { padding: calc(var(--cpx) * 8) calc(var(--cpx) * 10); gap: calc(var(--cpx) * 6); }
   .cxp__step i.w { display: none; }
+  /* the pick's small window is 268 wide and the list beside the rail 359: at the desktop's left 128 its 关闭 and 精锐 were cut off
+     by the list's edge */
+  .cxp__pop { left: calc(var(--cpx) * 40); }
   /* right of the player list's column (its first avatar stood under the tab and lost its presses) */
   .cxp-launch { left: 70px; top: calc(var(--cpx) * 70); }
   .cxp-launch .cxp__kbd { display: none; }
