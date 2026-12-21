@@ -174,6 +174,33 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     await err(b, { t: 'room.setDifficulty', difficulty: 'HARD', ascension: 2 }, ERR.BAD_MSG);
   });
 
+  test("the host's unlocked steps: room.create / room.setDifficulty ascensionOpen, kept no ready, gone with the host or the preset", async () => {
+    assert.equal(validateC2S({ t: 'room.setDifficulty', difficulty: 'ABYSS', ascensionOpen: 6 }), null);
+    assert.notEqual(validateC2S({ t: 'room.create', mode: 'coop', difficulty: 'ABYSS', ruleset: 'ascension', ascensionOpen: 11 }), null);
+    const h = await pool.player('H');
+    const st = await createRoom(h, { ruleset: 'ascension', ascension: 3, ascensionOpen: 6 });
+    assert.equal(st.ascensionOpen, 6);
+    const g = await pool.player('G');
+    await ok(g, { t: 'room.join', code: st.code });
+    await ok(g, { t: 'room.ready', ready: true });
+    await h.waitFor('room.state', (s) => seatOf(s, g.id)?.ready === true);
+    await ok(h, { t: 'room.setDifficulty', difficulty: 'ABYSS', ascensionOpen: 7 });
+    const moved = await g.waitFor('room.state', (s) => s.ascensionOpen === 7);
+    assert.equal(seatOf(moved, g.id).ready, true, 'the unlock is no setting: the guest stays ready');
+    assert.equal(moved.ascension, 3);
+    assert.equal(srv.lobby.roomSnapshot(srv.lobby.getRoom(st.code)).ascensionOpen, 7, 'the hand-over carries it');
+    await ok(h, { t: 'room.leave' });
+    const passed = await g.waitFor('room.state', (s) => s.hostId === g.id);
+    assert.equal('ascensionOpen' in passed, false, "the old host's unlock goes with the host");
+    await ok(g, { t: 'room.setDifficulty', difficulty: 'ABYSS', ascensionOpen: 2 });
+    await g.waitFor('room.state', (s) => s.ascensionOpen === 2);
+    await ok(g, { t: 'room.setRuleset', preset: 'classic' });
+    const classic = await g.waitFor('room.state', (s) => s.ruleset.preset === 'classic');
+    assert.equal('ascensionOpen' in classic, false);
+    await err(g, { t: 'room.setDifficulty', difficulty: 'HARD', ascensionOpen: 2 }, ERR.BAD_MSG);
+    await err(g, { t: 'room.create', mode: 'coop', difficulty: 'HARD', ascensionOpen: 2 }, ERR.BAD_MSG);
+  });
+
   test('no AI teammates: room.addBot refused; turning a room 升天 frees its AI seats; turning back drops the step', async () => {
     const h = await pool.player('H');
     const st = await createRoom(h, { ruleset: 'ascension' });

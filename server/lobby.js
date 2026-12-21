@@ -42,7 +42,9 @@
 //     room list, m.public) chosen by room.create / room.setDifficulty { ascension } (absent: the first, or the room's
 //     own on setDifficulty; in any other room BAD_MSG) and plays 终极模拟 whatever difficulty is asked. It has no AI
 //     teammates: room.addBot is refused (ROOM_FULL), turning a room 升天 frees its AI seats and a handed-over one is
-//     dropped. The server does not check which steps a player has unlocked (the page keeps that).
+//     dropped. The server does not check which steps a player has unlocked (the page keeps that). The host's page sends
+//     its unlocked steps with room.create / room.setDifficulty { ascensionOpen } (room.state `ascensionOpen`, the
+//     hand-over), so a guest's 选择模拟协议 shows how far the host may go; it goes with the 升天 preset and the host.
 //     ▸ room.start requires every other human to be connected and ready; the host's start counts as the host's
 //     ready (the host may still toggle room.ready for display).
 //   * room.kick {seat, playerId} (community report #17, owner approved): before the match only, the host removes another
@@ -470,6 +472,8 @@ export class Room {
     this.grade = null;
     /** @type {number | null} 升天 (header): the step of a room of the ascension preset, else null */
     this.ascension = null;
+    /** @type {number | null} 升天 (header): the host's unlocked steps (1..n) as the host's page sent them, else null */
+    this.ascensionOpen = null;
     /** 공개방 (header): on the room list and a matchmaking candidate; `publicSince` = made public / back from a match */
     this.public = false;
     this.publicSince = 0;
@@ -598,6 +602,7 @@ export class Room {
       ...(this.grade !== null ? { grade: this.grade } : {}),
       // 升天 (header), only in a 升天 room
       ...(this.ascension !== null ? { ascension: this.ascension } : {}),
+      ...(this.ascension !== null && this.ascensionOpen !== null ? { ascensionOpen: this.ascensionOpen } : {}),
       // 공개방 (header): the list, its auto start and the running count (server time)
       public: this.public,
       autoStart: this.autoStart,
@@ -849,16 +854,16 @@ export class Lobby {
   /**
    * @param {Session} session
    * @param {{ mode: 'solo' | 'coop', difficulty: string, ruleset?: string, custom?: unknown, size?: number, season?: string,
-   *   grade?: number, public?: boolean, ascension?: number }} msg
+   *   grade?: number, public?: boolean, ascension?: number, ascensionOpen?: number }} msg
    */
-  create(session, { mode, difficulty, ruleset, custom, size, season = DEFAULT_SEASON, grade, public: listed = false, ascension }) {
+  create(session, { mode, difficulty, ruleset, custom, size, season = DEFAULT_SEASON, grade, public: listed = false, ascension, ascensionOpen }) {
     if (size === LARGE_SEATS && mode !== 'coop') return fail(ERR.BAD_MSG, 'only a co-op room has 8 seats');
     if (listed && mode !== 'coop') return fail(ERR.BAD_MSG, 'only a co-op room is public'); // 공개방 (header)
     if (!this.seasons.has(season)) return fail(ERR.BAD_MSG, 'season not offered');
     const rules = this.seasonRuleset(resolveRuleset({ preset: ruleset, custom }), season);
     // 升天 (header): a step, 终极模拟, no 规程等级
     const asc = rules.preset === ASCENSION_PRESET;
-    if (ascension !== undefined && !asc) return fail(ERR.BAD_MSG, 'only an ascension room has a step');
+    if ((ascension !== undefined || ascensionOpen !== undefined) && !asc) return fail(ERR.BAD_MSG, 'only an ascension room has a step');
     const graded = mode === 'solo' && seasonFeature(season, 'soloGrades') && !asc;
     if (grade !== undefined && !graded) return fail(ERR.BAD_MSG, 'only a graded solo room has a grade');
     const roomGrade = graded ? (grade ?? firstGrade(difficulty)) : null;
@@ -884,6 +889,7 @@ export class Lobby {
     room.season = season;
     room.grade = roomGrade;
     room.ascension = asc ? (ascension ?? FIRST_ASCENSION) : null;
+    room.ascensionOpen = asc ? (ascensionOpen ?? null) : null;
     room.public = listed === true;
     room.publicSince = room.public ? this.now() : 0;
     room.ownerKey = key;
@@ -1215,14 +1221,17 @@ export class Lobby {
     return OK;
   }
 
-  /** @param {Session} session @param {{ difficulty: string, grade?: number, ascension?: number }} msg */
-  setDifficulty(session, { difficulty, grade, ascension }) {
+  /** @param {Session} session @param {{ difficulty: string, grade?: number, ascension?: number, ascensionOpen?: number }} msg */
+  setDifficulty(session, { difficulty, grade, ascension, ascensionOpen }) {
     const room = this.roomOf(session);
     if (!room) return fail(ERR.NOT_IN_ROOM);
     if (room.hostId !== session.playerId) return fail(ERR.NOT_HOST);
     if (room.match) return fail(ERR.ROOM_STARTED);
     if (grade !== undefined && room.grade === null) return fail(ERR.BAD_MSG, 'only a graded solo room has a grade');
-    if (ascension !== undefined && room.ascension === null) return fail(ERR.BAD_MSG, 'only an ascension room has a step');
+    if ((ascension !== undefined || ascensionOpen !== undefined) && room.ascension === null) return fail(ERR.BAD_MSG, 'only an ascension room has a step');
+    // the host's unlocked steps (header 「升天」): what the guests' 选择模拟协议 shows, no setting — nobody's ready changes
+    const openMoved = ascensionOpen !== undefined && ascensionOpen !== room.ascensionOpen;
+    if (openMoved) room.ascensionOpen = ascensionOpen;
     // a graded room (header): the grade, or the first one of the difficulty; its difficulty follows
     const nextGrade = room.grade !== null ? (grade ?? firstGrade(difficulty)) : null;
     if (nextGrade !== null) difficulty = gradeDifficulty(nextGrade);
@@ -1237,7 +1246,7 @@ export class Lobby {
       this.cancelAutoStart(room); // a setting changed: the count starts again (header 「공개방」)
       for (const s of room.seats) if (s && !s.isBot && s.playerId !== room.hostId) s.ready = false;
       this.broadcastState(room);
-    }
+    } else if (openMoved) this.broadcastState(room);
     return OK;
   }
 
@@ -2150,6 +2159,7 @@ export class Lobby {
   fitAscension(room) {
     const asc = room.ruleset.preset === ASCENSION_PRESET;
     if (asc === (room.ascension !== null)) return;
+    room.ascensionOpen = null; // the host's page sends it with the step (room.setDifficulty)
     if (!asc) {
       room.ascension = null;
       if (room.mode === 'solo' && seasonFeature(room.season, 'soloGrades')) room.grade = firstGrade(room.difficulty);
@@ -2283,6 +2293,8 @@ export class Lobby {
     const pick = humans.find((s) => s.connected) || humans[0] || null;
     const prev = room.hostId;
     room.hostId = pick ? pick.playerId : null;
+    // 升天 (header): the unlocked steps were the old host's; the new host's page sends its own
+    if (prev !== room.hostId) room.ascensionOpen = null;
     if (pick && prev !== pick.playerId) {
       if (!room.match) pick.ready = false;
       this.log.info(`[lobby] ${room.code} host → ${pick.name}`);
@@ -2379,6 +2391,7 @@ export class Lobby {
       ...(room.season !== DEFAULT_SEASON ? { season: room.season } : {}),
       ...(room.grade !== null ? { grade: room.grade } : {}),
       ...(room.ascension !== null ? { ascension: room.ascension } : {}),
+      ...(room.ascensionOpen !== null ? { ascensionOpen: room.ascensionOpen } : {}),
       ...(room.console ? { console: true } : {}), // local patch: 콘솔 모드
       hostId: room.hostId,
       spectatorSeats: room.spectatorSeats,
@@ -2428,6 +2441,7 @@ export class Lobby {
     if (room.ruleset.preset === ASCENSION_PRESET) {
       // 升天 (header): its step, 终极模拟, no AI seat
       room.ascension = isAscensionStep(snap.ascension) ? snap.ascension : FIRST_ASCENSION;
+      room.ascensionOpen = isAscensionStep(snap.ascensionOpen) ? snap.ascensionOpen : null;
       room.difficulty = ASCENSION_DIFFICULTY;
     } else if (mode === 'solo' && seasonFeature(room.season, 'soloGrades')) {
       room.grade = isGrade(snap.grade) ? snap.grade : firstGrade(snap.difficulty);

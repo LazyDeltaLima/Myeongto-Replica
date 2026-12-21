@@ -567,16 +567,18 @@ export const C2S = {
   // the server refuses one it does not offer); `grade`: a solo room's 规程等级 in a season with them (shared/constants.js
   // MAX_GRADE; absent = the first grade of `difficulty`; refused in any other room); `public`: a co-op room on the
   // public room list (server/lobby.js 「공개방」; absent = private, true in a solo room is refused); `ascension`: a 升天
-  // room's step (shared/constants.js MAX_ASCENSION; absent = the first; refused in any other room — server/lobby.js 「升天」)
+  // room's step (shared/constants.js MAX_ASCENSION; absent = the first; refused in any other room — server/lobby.js 「升天」),
+  // `ascensionOpen` the host's unlocked steps (1..n) its page counted (the guests see them; never checked)
   'room.create': { mode: (v) => v === 'solo' || v === 'coop', difficulty: (v) => DIFFICULTIES.includes(v), ruleset: isRulePreset,
     custom: isCustomWire, size: isRoomSize, season: isSeasonId, grade: isGrade, public: isBool, ascension: isAscensionStep,
-    $optional: ['ruleset', 'custom', 'size', 'season', 'grade', 'public', 'ascension'] },
+    ascensionOpen: isAscensionStep, $optional: ['ruleset', 'custom', 'size', 'season', 'grade', 'public', 'ascension', 'ascensionOpen'] },
   'room.join': { code: (v) => isStr(v, ROOM_CODE_LEN + 2) && /^[A-Za-z0-9]+$/.test(v) },
   'room.leave': {},
   'room.ready': { ready: isBool },
   // `grade` as in room.create (a graded room: absent = the first grade of `difficulty`); `ascension` as in room.create (a
-  // 升天 room: absent = its step stays; the difficulty stays 终极模拟)
-  'room.setDifficulty': { difficulty: (v) => DIFFICULTIES.includes(v), grade: isGrade, ascension: isAscensionStep, $optional: ['grade', 'ascension'] },
+  // 升天 room: absent = its step stays; the difficulty stays 终极模拟), `ascensionOpen` as in room.create (absent = it stays)
+  'room.setDifficulty': { difficulty: (v) => DIFFICULTIES.includes(v), grade: isGrade, ascension: isAscensionStep, ascensionOpen: isAscensionStep,
+    $optional: ['grade', 'ascension', 'ascensionOpen'] },
   // 규칙 모드 (host, before the match; server/lobby.js setRuleset): room.state.ruleset; `custom` as in room.create
   'room.setRuleset': { preset: isRulePreset, custom: isCustomWire, $optional: ['custom'] },
   // the co-op room option 「AI 队友最后选择」 (GitHub #338; host, before the match): the strategy and 机变 drafts order every
