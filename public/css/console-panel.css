@@ -204,8 +204,9 @@
   /* the pick's small window is 268 wide and the list beside the rail 359: at the desktop's left 128 its 关闭 and 精锐 were cut off
      by the list's edge */
   .cxp__pop { left: calc(var(--cpx) * 40); }
-  /* right of the player list's column (its first avatar stood under the tab and lost its presses) */
-  .cxp-launch { left: 70px; top: calc(var(--cpx) * 70); }
+  /* the tab's touch area covers the team list's first avatar: the console mode is on only in solo on a deployed server,
+     where that list is not shown (maintainer decision 2026-12-21) */
+  .cxp-launch { left: calc(var(--cpx) * 8); top: calc(var(--cpx) * 70); }
   .cxp-launch .cxp__kbd { display: none; }
   /* the phone mockup is in CSS px: one mockup pixel is 1px here. 1rem / 83.33 (the desktop's unit) made it 0.48px on a
      phone (1rem = 40px), the whole sheet half the mockup's size and its controls 10–13px tall */
