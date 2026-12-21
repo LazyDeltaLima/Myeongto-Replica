@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHROME, hasChrome, sleep } from '../e2e/client.mjs';
+import { CHROME, hasChrome, sleep, pinSeason } from '../e2e/client.mjs';
 import { NAME_MAX_LEN } from '../../shared/constants.js';
 import { launchBrowser } from '../e2e/browser.mjs';
 
@@ -74,6 +74,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
 
   test('中文 by default; English in place, kept across a reload; ?lang=zh back to Chinese', async () => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     await page.setViewport({ width: 1600, height: 900 });
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
@@ -94,7 +95,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
     assert.match(await text(page, '.title-conn'), /Connect|Ready to connect/);
     assert.equal(await page.$eval('.title-login input', (el) => el.placeholder), `Callsign (max ${NAME_MAX_LEN} chars)`);
     assert.deepEqual(await page.evaluate(() => ({ lang: document.documentElement.lang, title: document.title, pref: localStorage.getItem('sp.pref.lang') })),
-      { lang: 'en', title: 'Stronghold Protocol: Alliance · Web Simulation', pref: '"en"' });
+      { lang: 'en', title: 'Stronghold Protocol: Alliance / Web Simulation', pref: '"en"' });
     // the game texts follow (data/i18n/en.json applied by data.js)
     await page.waitForFunction(() => globalThis.__SP__?.data?.locale() === 'en', { timeout: 8000 });
     assert.equal(await page.evaluate(() => globalThis.__SP__.data.get('config').modes.mode_multi_abyss.name), 'Ultimate Simulation');
@@ -115,6 +116,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
   });
   test('a pack dropped into the language folder or into packs/ shows in the menu and switches; English fills its gaps', async () => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     await page.setViewport({ width: 1600, height: 900 });
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
@@ -160,6 +162,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
   });
   test('the shipped 日本語 / 한국어 / 繁體中文 packs: the official game texts, their UI strings, the 设置 note of a machine-translated pack', async () => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     await page.setViewport({ width: 1600, height: 900 });
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
@@ -218,12 +221,13 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
   }));
   const expectedLanguage = {
     zh: { current: 'zh', document: 'zh-CN', dataLang: 'zh', script: 'cjk', title: '卫戍协议：盟约 / STRONGHOLD PROTOCOL', start: '开始', selected: 'zh', saved: 'zh' },
-    en: { current: 'en', document: 'en', dataLang: 'en', script: 'alphabetic', title: 'Stronghold Protocol: Alliance · Web Simulation', start: 'Start', selected: 'en', saved: 'en' },
+    en: { current: 'en', document: 'en', dataLang: 'en', script: 'alphabetic', title: 'Stronghold Protocol: Alliance / Web Simulation', start: 'Start', selected: 'en', saved: 'en' },
     'zh-TW': { current: 'zh-TW', document: 'zh-TW', dataLang: 'zh-TW', script: 'cjk', title: '衛戍協議：盟約 / STRONGHOLD PROTOCOL', start: '開始', selected: 'zh-TW', saved: 'zh-TW' },
   };
 
   test('a late English pack cannot overwrite a newer Traditional Chinese selection; its cache remains reusable', async (t) => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     t.after(() => page.close());
     await page.goto(`${base}/?lang=zh`, { waitUntil: 'networkidle0' });
     await holdPacks(page, ['en']);
@@ -241,6 +245,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
 
   test('selecting the displayed default language cancels a pending pack', async (t) => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     t.after(() => page.close());
     await page.goto(`${base}/?lang=zh`, { waitUntil: 'networkidle0' });
     await holdPacks(page, ['en']);
@@ -255,6 +260,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
 
   test('repeated selections reuse a pending pack and still supersede an intervening selection', async (t) => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     t.after(() => page.close());
     await page.goto(`${base}/?lang=zh`, { waitUntil: 'networkidle0' });
     await holdPacks(page, ['en', 'zh-TW']);
@@ -273,6 +279,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
 
   test('a failed latest selection keeps the last successful UI and menu; an older pack stays stale', async (t) => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     t.after(() => page.close());
     await page.goto(`${base}/?lang=zh`, { waitUntil: 'networkidle0' });
     await holdPacks(page, ['en', 'zh-TW']);
@@ -289,6 +296,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
 
   test('a stale failure leaves a newer pending dropdown selection intact', async (t) => {
     const page = await browser.newPage();
+    await pinSeason(page, 'act2autochess'); // these texts are 盟约's; a first visit opens the newest season (规程)
     t.after(() => page.close());
     await page.goto(`${base}/?lang=zh`, { waitUntil: 'networkidle0' });
     await holdPacks(page, ['en', 'zh-TW']);
