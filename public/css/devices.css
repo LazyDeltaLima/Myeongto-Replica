@@ -69,7 +69,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-assist, .lo-quickbtn, .lo-confirm, .lo-qseg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
-  .brief2-map__zoom, .gchat__btn, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
+  .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
   .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
   .lo-bbar__tier) {
   position: relative;
@@ -82,7 +82,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope,
   .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-assist, .lo-quickbtn, .lo-confirm, .lo-qseg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
-  .brief2-map__zoom, .gchat__btn, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
+  .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
   .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
@@ -93,6 +93,11 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* the exit button: upwards only (it stands in the screen's corner). Its area reached over the player list under it, so a
    press on the own row left the match on a small phone */
 .gtop__exit { --tap-top: 100%; --tap-ty: -100%; }
+/* the room chat's 收起 (–) sits in the panel head right over the log's first line, which is pressable (it opens that player's
+   block button): upwards only, over the head's top and the screen above the panel. 屏蔽 (block button under a line) keeps the
+   centred area: it stands in its line's own padding and the lines next to it. 解除屏蔽 (24 px, inside the 「已屏蔽」 line
+   between two pressable lines) has no area: it stays as drawn and the audit spec lists it in tap.except */
+.chat__x { --tap-top: 100%; --tap-ty: -100%; }
 /* rows of buttons that touch: no sideways growth (难度 / 规则, 关闭 · 韩语 · 日语, tabs, the corner's ⋯ ⚙ 📖 ⛶, the room's
    统计 · 设置 · 玩法说明); the 交流 panel inside the corner keeps its own pager areas (below) */
 .set-seg, .dpick, .tabs, .gm__corner, .rs-tools { --tap-w: 100%; }
