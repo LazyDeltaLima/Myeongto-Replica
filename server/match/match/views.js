@@ -199,6 +199,8 @@ export class MatchViews {
       difficulty: this.difficulty,
       // 규칙 모드 (shared/ruleset.js): the client hides what the ruleset turns off (the briefing's battlefield card, 重新抽取)
       ruleset: this.ruleset,
+      // 升天 (server/lobby.js 「升天」): the step, only in a 升天 match
+      ...(this.ascension !== null ? { ascension: this.ascension } : {}),
       stageId: this.stageId,
       factions: this.factions.slice(),
       disabledBonds: [...new Set([...this.disabledBonds, ...this.staticInactiveBonds])].sort(),

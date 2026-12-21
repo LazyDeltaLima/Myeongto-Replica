@@ -15,6 +15,8 @@
 //   opts.ruleset     { preset, custom? } | string (optional) 규칙 모드 (shared/ruleset.js resolveRuleset; missing =
 //                                              classic): which remake conveniences the match turns on (this.ruleset.options);
 //                                              a custom one carries its settings (this.ruleset.custom)
+//   opts.ascension 1..10 (optional)            the step of a 升天 match (ruleset preset `ascension`, server/lobby.js 「升天」;
+//                                              ignored under any other preset): this.ascension, m.public `ascension`
 //   opts.size        4 | 8 (optional)            a co-op room's size (shared/constants.js ROOM_SIZES; missing = 4): 8 = the
 //                                              8-player mode, whose numbers come from config.eightPlayer (gamedata.js),
 //                                              scaled by opts.seats.length (5–8 players)
@@ -204,7 +206,7 @@
 //   common.js        what the modules share (FLOW_TICKER_PRIORITY, DELAYS, BAND_TURN_SECONDS — re-exported here, OK,
 //                    fail, BOSS_CLOCK_MS)
 
-import { PHASE, modeIdFor, seatsOf } from '../../shared/constants.js';
+import { PHASE, isAscensionStep, modeIdFor, seatsOf } from '../../shared/constants.js';
 import { Battle } from '../sim/Battle.js';
 import { DataSource } from '../sim/simdata.js';
 import { createRng, deriveSeed } from '../sim/rng.js';
@@ -236,7 +238,7 @@ import { MatchRestart } from './match/restart.js';
 import { MatchSurrender } from './match/surrender.js';
 import { MatchBandSkill } from './match/bandSkill.js';
 /** @import { MetaRegistry } from './effectsMeta.js' */
-import { resolveRuleset } from '../../shared/ruleset.js';
+import { ASCENSION_PRESET, resolveRuleset } from '../../shared/ruleset.js';
 import { borrowedData } from './borrow.js';
 import { DEFAULT_SEASON, seasonFeature, seasonOf } from '../../shared/seasons.js';
 
@@ -273,7 +275,7 @@ function dataSourceFor(data) {
  * What `new Match` takes (the MATCH INTERFACE above): the callbacks and the seats are required, the rest has defaults.
  * @typedef {{ seats: ConstructorParameters<typeof PlayerState>[1][], send: (playerId: string, msg: import('../lobby.js').MatchMsg) => unknown,
  *   broadcast: (msg: import('../lobby.js').MatchMsg) => void, onEnd: { (summary: Record<string, unknown>): void, consoleWrapped?: boolean }, roomCode?: string, mode?: string, difficulty?: string,
- *   modeId?: string, ruleset?: unknown, size?: number, aiPicksLast?: boolean, spectators?: string[],
+ *   modeId?: string, ruleset?: unknown, ascension?: number, size?: number, aiPicksLast?: boolean, spectators?: string[],
  *   factionOf?: (playerId: string) => string | null, seed?: number, matchNo?: number, data?: Record<string, unknown>,
  *   season?: string, seasonData?: (season: string) => unknown, log?: { info: Function, warn: Function, error: Function, debug?: Function },
  *   now?: () => number, scheduler?: RealScheduler, registry?: MetaRegistry, BattleClass?: typeof Battle,
@@ -308,6 +310,8 @@ export class Match {
     this.season = seasonOf(opts.season);
     /** 규칙 모드 (opts.ruleset, shared/ruleset.js): { preset, options, custom? }, fixed for the match */
     this.ruleset = resolveRuleset(opts.ruleset);
+    /** @type {number | null} 升天 (opts.ascension, shared/constants.js MAX_ASCENSION): the step of a match of that preset, else null */
+    this.ascension = this.ruleset.preset === ASCENSION_PRESET && isAscensionStep(opts.ascension) ? /** @type {number} */ (opts.ascension) : null;
     // a custom ruleset may borrow other seasons' battlefields and 特训敌人 types (shared/seasonBorrow.js): the match's data
     // is its season's with them (borrow.js; opts.seasonData = another season's data) — the browser merges its own the
     // same way for its battles; the effect registry stays the season's

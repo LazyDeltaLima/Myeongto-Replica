@@ -87,6 +87,7 @@ export function makeMatch(o = {}) {
     headlessSliceMs: o.headlessSliceMs,
     aiPicksLast: o.aiPicksLast,
     ruleset: o.ruleset,
+    ...(o.ascension !== undefined ? { ascension: o.ascension } : {}),
     size: o.size,
   });
   const m = h.m;

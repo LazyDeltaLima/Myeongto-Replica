@@ -77,6 +77,19 @@ export const gradeDifficulty = (grade) => (grade >= GRADE_FIRST.ABYSS ? 'ABYSS' 
 /** The first 规程等级 of a difficulty: a graded room asked for a difficulty alone. @param {string} difficulty */
 export const firstGrade = (difficulty) => GRADE_FIRST[difficulty] ?? 1;
 
+/**
+ * 升天 steps (feat, maintainer decisions 2026-12-21; shared/ruleset.js the `ascension` preset, shared/seasons.js
+ * `ascension`): a room of that preset, solo or co-op, carries a step 1–MAX_ASCENSION (room.state / m.public
+ * `ascension`) and plays 终极模拟 (ASCENSION_DIFFICULTY) — the step stands where the difficulty would.
+ */
+export const MAX_ASCENSION = 10;
+/** The step a room takes when it turns 升天 without naming one. */
+export const FIRST_ASCENSION = 1;
+/** The difficulty every 升天 room plays. */
+export const ASCENSION_DIFFICULTY = 'ABYSS';
+/** A 升天 step of a room (1–MAX_ASCENSION). @param {unknown} v */
+export const isAscensionStep = (v) => Number.isInteger(v) && /** @type {number} */ (v) >= FIRST_ASCENSION && /** @type {number} */ (v) <= MAX_ASCENSION;
+
 // modeId in data/config.json = `mode_${type}_${difficulty.toLowerCase()}` with type single|multi; a solo room with a
 // 规程等级 (above): `mode_single_<grade>`, 极速模拟 `mode_single_funny`
 /** @param {string} roomMode @param {string} difficulty @param {number|null} [grade] */

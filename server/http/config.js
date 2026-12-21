@@ -20,7 +20,7 @@ const NET_OPTION_KEYS = ['reconnectWindowMs', 'heartbeatMs', 'helloTimeoutMs', '
   'maxConnectionsPerAddr', 'heavyPerSec', 'heavyBurst', 'trustProxy'];
 const LOBBY_OPTION_KEYS = ['lobbyGraceMs', 'maxRooms', 'maxRoomsPerAddr', 'maxMatchesPerAddr', 'resyncMinGapMs', 'soloReconnectWindowMs',
   'joinRateMax', 'joinRateWindowMs', 'kickBlockMs', 'autoStartMs', 'awayMs', 'nudgeCooldownMs',
-  'queueConfirmMs', 'queueFallbackMs', 'queueGraceMs', 'maxQueuedPerAddr', 'queueVoteMs', 'queueVoteCooldownMs', 'publicSkipMs', 'seasons'];
+  'queueConfirmMs', 'queueFallbackMs', 'queueGraceMs', 'maxQueuedPerAddr', 'queueVoteMs', 'queueVoteCooldownMs', 'publicSkipMs', 'seasons', 'features'];
 
 /**
  * Where to listen: the `port` / `host` options, else PORT / HOST, else port 3000 on 0.0.0.0.

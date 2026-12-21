@@ -6,6 +6,9 @@
 //                   a relaxed 限伤 on leaders (a hit over the limit lands as the limit instead of being cancelled)
 //   custom  (自定义) the room's host picks every setting (CUSTOM_OFFICIAL lists them); never in the public matchmaking
 //                   (QUEUE_PRESETS): only for 独立模拟 and the rooms made with a code
+//   ascension (升天) a season with the switch `ascension` (shared/seasons.js, hidden until released) has it in 休闲's
+//                   place: classic options on 终极模拟 with a step (feat, maintainer decisions 2026-12-21 — the step, the
+//                   AI seats and the queue are the lobby's, server/lobby.js 「升天」; seasonPresets)
 //
 // RULE_OPTIONS is the one table of the boolean options. Every option has its official value and its casual value; the
 // classic preset is derived from the official values, so a new option keeps classic official by construction. A custom
@@ -23,7 +26,7 @@
 
 import { N_ } from './i18n.js';
 import { BOSS_HIT_LIMIT, LARGE_SEATS } from './constants.js';
-import { seasonFeature } from './seasons.js';
+import { seasonFeature, seasonOpen } from './seasons.js';
 
 /**
  * `note` = one line for players who do not know the rule (the switch's tooltip; `{n}` = the option's `noteN`).
@@ -44,23 +47,61 @@ export const RULE_OPTIONS = Object.freeze({
     note: N_('对敌方领袖单次造成 {n} 以上的伤害在官方规则下整个无效，放宽后按 {n} 计算'), noteN: BOSS_HIT_LIMIT }),
 });
 
-/** The presets of the 规则 switch, in menu order. */
+/** The presets of the 规则 switch, in menu order (a season without 升天: seasonPresets). */
 export const RULE_PRESETS = Object.freeze(['classic', 'casual', 'custom']);
 
 /** The presets of the public matchmaking (server/matchmaking.js): custom never queues (maintainer decision 2026-10-18). */
 export const QUEUE_PRESETS = Object.freeze(['classic', 'casual']);
 
+/** The 升天 preset (header). */
+export const ASCENSION_PRESET = 'ascension';
+
+/**
+ * The 规则 switch and the queues of a season with 升天 (maintainer decisions 2026-12-21: 升天 takes 休闲's place, the
+ * other seasons keep theirs; 升天 queues too).
+ */
+export const ASCENSION_RULE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET, 'custom']);
+export const ASCENSION_QUEUE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET]);
+
+/** Every preset of any season: what the wire and the stats records take. */
+const ALL_PRESETS = Object.freeze(['classic', 'casual', ASCENSION_PRESET, 'custom']);
+const ALL_QUEUE_PRESETS = Object.freeze(['classic', 'casual', ASCENSION_PRESET]);
+
 /** A room's preset before anyone picks one, and the ruleset of a match given none (tests, tools, the golden corpus). */
 export const DEFAULT_PRESET = 'classic';
 
-/** The presets' names (player-facing, through t()). */
-export const PRESET_LABELS = Object.freeze({ classic: N_('经典'), casual: N_('休闲'), custom: N_('自定义') });
+/** The presets' names (player-facing, through t()); 升天 is a working name. */
+export const PRESET_LABELS = Object.freeze({ classic: N_('经典'), casual: N_('休闲'), [ASCENSION_PRESET]: N_('升天'), custom: N_('自定义') });
 
-/** @param {unknown} v */
-export const isRulePreset = (v) => typeof v === 'string' && RULE_PRESETS.includes(v);
+/** A preset of some season (the wire's check: the lobby maps it to the room's season, seasonPreset). @param {unknown} v */
+export const isRulePreset = (v) => typeof v === 'string' && ALL_PRESETS.includes(v);
 
-/** @param {unknown} v */
-export const isQueuePreset = (v) => typeof v === 'string' && QUEUE_PRESETS.includes(v);
+/** A queue preset of some season (room.queue; the matchmaker maps it, seasonPreset). @param {unknown} v */
+export const isQueuePreset = (v) => typeof v === 'string' && ALL_QUEUE_PRESETS.includes(v);
+
+/**
+ * Whether a season runs 升天 on a server (or its page) whose released hidden switches are `open`
+ * (shared/seasons.js seasonOpen, offeredFeatures).
+ * @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open
+ */
+export const hasAscension = (season, open) => seasonOpen(season, 'ascension', open);
+
+/** The 规则 switch of a season (header). @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open */
+export const seasonPresets = (season, open) => (hasAscension(season, open) ? ASCENSION_RULE_PRESETS : RULE_PRESETS);
+
+/** The matchmaking presets of a season. @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open */
+export const seasonQueuePresets = (season, open) => (hasAscension(season, open) ? ASCENSION_QUEUE_PRESETS : QUEUE_PRESETS);
+
+/**
+ * The preset a room or a queue of `season` plays for the one asked: that one when the season has it, else classic — a
+ * remembered or handed-over 休闲 in a season with 升天, a 升天 where it is not open (maintainer decisions 2026-12-21).
+ * @param {unknown} preset @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open
+ * @returns {string}
+ */
+export function seasonPreset(preset, season, open) {
+  const p = typeof preset === 'string' ? preset : DEFAULT_PRESET;
+  return seasonPresets(season, open).includes(p) ? p : DEFAULT_PRESET;
+}
 
 // ---- custom settings ---------------------------------------------------------------------------------------------
 
@@ -979,7 +1020,8 @@ export function customPrepSeconds(flow, p) {
 
 /** @typedef {{ preset: string, options: Readonly<Record<string, boolean>>, custom?: Readonly<typeof CUSTOM_OFFICIAL> }} Ruleset */
 
-const PRESET_RULESETS = Object.freeze(Object.fromEntries(QUEUE_PRESETS.map((preset) => {
+// 升天 plays every option at its official value (maintainer decision 2026-12-21: classic rules)
+const PRESET_RULESETS = Object.freeze(Object.fromEntries(ALL_QUEUE_PRESETS.map((preset) => {
   const pick = preset === 'casual' ? 'casual' : 'official';
   const options = Object.freeze(Object.fromEntries(Object.entries(RULE_OPTIONS).map(([k, o]) => [k, o[pick]])));
   return [preset, Object.freeze({ preset, options })];
@@ -1037,7 +1079,7 @@ export function rulesetWire(rs) {
 }
 
 /**
- * The key a ruleset is counted under: the matchmaking queues (server/matchmaking.js, classic / casual — a custom
+ * The key a ruleset is counted under: the matchmaking queues (server/matchmaking.js, classic / casual / ascension — a custom
  * room queues alone, filled by quick players) and the stats records (public/js/ui/stats.js: custom matches count apart, maintainer decision 2026-10-18).
  */
 export const rulesetKey = (/** @type {unknown} */ rs) => resolveRuleset(rs).preset;

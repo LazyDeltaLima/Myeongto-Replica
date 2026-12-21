@@ -2983,6 +2983,15 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 
 재발 방지: `test/ui/status-bubbles.test.js`(규정 실제 판 경로의 완벽 작전 — 서버·브라우저 전투 둘 다 그 필드가 끝날 때, 정산 전 —·탈락·퇴장 줄, 맹약은 없음, 차례), `test/match/bosshit-ticker.test.js`(단계·퍼센트), `test/match/standin-ownership.test.js`(정예 줄의 기물·대체).
 
+## 규칙 모드 — 승천 (2026-12-22, 관리자 결정 2026-12-21, 공개 전)
+- 공식에 없는 단계식 상위 난이도(`feat`). 맹약(`act2autochess`)의 규칙 줄에서 **캐주얼 자리에 「승천」**(임시 이름, `升天`)이 들어가 클래식 / 승천 / 커스텀이 된다. 다른 시즌(규정)의 규칙 줄은 그대로다. 시즌 기능 `shared/seasons.js ascension`(맹약만 켬), 프리셋 목록 `shared/ruleset.js seasonPresets`·`seasonQueuePresets`.
+- **숨김 손잡이**: 공개 전이라 `HIDDEN_FEATURES`의 기능은 서버의 환경 변수 `SP_FEATURES`(쉼표 목록, `SP_SEASONS` 꼴)가 이름을 댈 때만 켜진다(`offeredFeatures`·`seasonOpen`, `server/lobby.js features`). 서버는 첫 pong에 `features`를 싣는다. 손잡이가 꺼져 있으면 모든 것이 예전 그대로다.
+- 승천은 **클래식 규칙**이다(모든 옵션이 공식 값, `resolveRuleset('ascension')`). 캐주얼 편의 기능은 커스텀 창의 「캐주얼 값으로」(`CUSTOM_CASUAL`)에만 남는다. 그 시즌에 없는 프리셋은 클래식으로 읽는다(`seasonPreset`): 승천이 켜진 맹약의 기억된·인계된 `casual`, 승천이 없는 곳의 `ascension`.
+- 방(`server/lobby.js` 머리말 「升天」): 승천 방은 솔로·협동(4인·8인) 모두 **단계 1–10**(`ascension`, `shared/constants.js MAX_ASCENSION`)을 갖고 난이도는 **초월 고정**이다. `room.create { ascension? }`·`room.setDifficulty { ascension? }`(없으면 1, 또는 그 방의 단계; 다른 방이면 `BAD_MSG`), `room.state`·공개방 목록·매칭 제안의 방 카드·인계 스냅숏·`m.public`에 `ascension`. **AI 팀원 없음**: `room.addBot`은 `ROOM_FULL`, 승천으로 바꾸면 AI 좌석이 비고, 인계된 AI 좌석은 버린다. 서버는 해금을 검증하지 않는다(해금은 브라우저 기록).
+- 매칭(`server/matchmaking.js` 머리말 「升天」): 승천 대기열은 초월이고, **그룹을 만들지 않으며**(사람끼리도, 빠른 매칭 박사와도) 8인 「바로 시작」 투표도 없다(`BAD_TARGET`) — 아무도 고르지 않은 단계로 방이 서지 않게. 맞는 승천 공개방(같은 인원)이 생길 때까지 기다리고, 제안은 **먼저 공개된 방부터**다(사람 수를 보지 않음). 빠른 매칭 박사는 지금처럼 승천 공개방도 받는다(잠정). 맹약의 캐주얼 대기열은 없어지고 `casual`로 줄을 서면 클래식 대기열이다. `lobby.queueCounts`의 그 시즌 칸은 `classic`·`ascension`.
+- 화면(규칙 줄·단계 고르기·브리핑 승천 규칙), 해금·기록, 사다리 수치는 아직 없다 [화면 미확인].
+- 재발 방지: `test/lobby-ascension.test.js`.
+
 ## 규정 모드 — 규정 등급 1~20·고속 시뮬레이션, 해금 없음, 8인, 커스텀 (2026-11-12, 관리자 결정 2026-11-08·2026-11-11·2026-11-15·2026-11-16)
 
 - **모드**(관리자 결정 2026-11-08): 규정의 다인 모드는 지난 시즌처럼 난이도 넷(`mode_multi_funny`~`abyss`, 혼자·팀). 1인은 공식 규정의 단계식 모드 — 규정 등급 1~20(`mode_single_1`~`20`; 표의 `modeDifficulty`로 1~4 표준·5~8 험지·9~14 극한·15~20 초월)과 고속 시뮬레이션(极速模拟 `mode_single_funny`, 9라운드). 훈련 모드(入门协议)·시즌 상점·주기 보상·칭호는 넣지 않는다. 지금 시즌(맹약)은 난이도 넷 그대로.

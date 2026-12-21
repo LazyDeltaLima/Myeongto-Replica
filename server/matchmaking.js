@@ -97,9 +97,16 @@
 //     entry keeps its place and takes the new `anySeason`. A room of another season seats the player in that season
 //     (the client switches its season as an invitation does). The entry's room.queueState says `anySeason: true`, so
 //     the client's waiting and confirmation name the target.
+//   * 升天 (feat, maintainer decisions 2026-12-21; server/lobby.js 「升天」): a season with it queues classic / ascension
+//     (shared/ruleset.js seasonQueuePresets — its casual queue is gone; a casual asked there queues classic,
+//     seasonPreset). room.queue { ruleset: 'ascension' } waits for 终极模拟 whatever difficulty it names. An ascension
+//     queue never forms a group, of humans or with quick players, and has no 「바로 시작」 vote (BAD_TARGET): nobody would
+//     have picked the step of a new room. Its players wait for a public 升天 room of their size, offered the earliest
+//     `publicSince` first (not the most humans); the step is the room host's. A quick player of 终极模拟 may still be
+//     offered a 升天 room (any room fits a quick player).
 
-import { ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, DIFFICULTIES, seatsOf } from '../shared/constants.js';
-import { QUEUE_PRESETS, resolveRuleset, rulesetKey } from '../shared/ruleset.js';
+import { ASCENSION_DIFFICULTY, ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, DIFFICULTIES, seatsOf } from '../shared/constants.js';
+import { ASCENSION_PRESET, resolveRuleset, rulesetKey, seasonPreset, seasonQueuePresets } from '../shared/ruleset.js';
 import { sendSession } from './net.js';
 import { DEFAULT_SEASON } from '../shared/seasons.js';
 import { roomEntry } from './local-patch.js';
@@ -216,7 +223,9 @@ export class Matchmaker {
   queue(session, { difficulty, ruleset: preset, size, quick = false, season = DEFAULT_SEASON, anySeason = false }) {
     const lobby = this.lobby;
     if (!lobby.seasons.has(season)) return fail(ERR.BAD_MSG, 'season not offered');
-    const ruleset = quick ? null : rulesetKey(preset);
+    // the season's queue preset (header 「升天」): a casual where 升天 took its place queues classic
+    const ruleset = quick ? null : seasonPreset(rulesetKey(preset), season, lobby.features);
+    if (ruleset === ASCENSION_PRESET) difficulty = ASCENSION_DIFFICULTY;
     const cap = quick ? 0 : seatsOf(size);
     const pool = poolKey(difficulty, season);
     const qk = quick ? quickOf(pool) : queueKey(difficulty, ruleset, cap, season);
@@ -275,6 +284,7 @@ export class Matchmaker {
     if (!entry) return fail(ERR.WRONG_PHASE, 'not queued');
     if (entry.group || entry.offer) return fail(ERR.ALREADY, entry.group?.vote ? 'a vote is running' : 'a match was found: answer it first');
     if (entry.cap <= MAX_SEATS) return fail(ERR.BAD_TARGET, 'only an 8-player queue votes');
+    if (entry.ruleset === ASCENSION_PRESET) return fail(ERR.BAD_TARGET, 'an ascension queue waits for a public room'); // header 「升天」
     const late = this.lobby.restartNotice?.startRefusal();
     if (late) return late;
     if (this.lobby.now() < (this.voteCooldown.get(entry.qk) ?? -Infinity)) return fail(ERR.RATE, 'a vote just failed');
@@ -412,9 +422,10 @@ export class Matchmaker {
       const qks = [...(this.pools.get(pool) ?? [])];
       for (const qk of qks) this.dropSeated(this.queueOf(qk));
       const quick = this.queueOf(quickKey).filter((e) => this.available(e));
+      // an ascension queue forms no group (header 「升天」): its players wait for a public room
       const regular = qks.filter((qk) => qk !== quickKey)
         .map((qk) => this.queueOf(qk).filter((e) => this.available(e)))
-        .filter((live) => live.length)
+        .filter((live) => live.length && live[0].ruleset !== ASCENSION_PRESET)
         .sort((a, b) => a[0].joinedAt - b[0].joinedAt);
       let members = null;
       let spec = null;
@@ -438,7 +449,8 @@ export class Matchmaker {
 
   /**
    * Offer the pool's waiting players, the longest-waiting first, the public room that fits each best: the most humans,
-   * then the earliest `publicSince` (header 「공개방」). @param {string} pool
+   * then the earliest `publicSince` (header 「공개방」); an ascension player the earliest `publicSince` alone (header
+   * 「升天」). @param {string} pool
    */
   offerRooms(pool) {
     const lobby = this.lobby;
@@ -452,7 +464,7 @@ export class Matchmaker {
     for (const e of waiting) {
       const best = rooms
         .filter((r) => this.candidate(r, e) && this.fits(r, e) && this.openSeats(r) > 0 && !this.skipped(e.playerId, r.code, now) && !lobby.kickedFrom(r, e.playerId))
-        .sort((a, b) => b.activeHumans().length - a.activeHumans().length || a.publicSince - b.publicSince)[0];
+        .sort((a, b) => (e.ruleset === ASCENSION_PRESET ? 0 : b.activeHumans().length - a.activeHumans().length) || a.publicSince - b.publicSince)[0];
       if (best) this.offer(e, best);
     }
   }
@@ -877,14 +889,14 @@ export class Matchmaker {
   }
 
   /**
-   * The humans waiting in every queue of a room size (header): { [ruleset]: { [difficulty]: n } }, every preset and
-   * difficulty listed. @param {number} [cap] 4, or 8 for the 8-player queues @param {string} [season]
+   * The humans waiting in every queue of a room size (header): { [ruleset]: { [difficulty]: n } }, every queue preset of
+   * the season (seasonQueuePresets) and difficulty listed. @param {number} [cap] 4, or 8 for the 8-player queues @param {string} [season]
    * @returns {Record<string, Record<string, number>>}
    */
   counts(cap = MAX_SEATS, season = DEFAULT_SEASON) {
     /** @type {Record<string, Record<string, number>>} */
     const out = {};
-    for (const p of QUEUE_PRESETS) out[p] = Object.fromEntries(DIFFICULTIES.map((d) => [d, 0]));
+    for (const p of seasonQueuePresets(season, this.lobby.features)) out[p] = Object.fromEntries(DIFFICULTIES.map((d) => [d, 0]));
     for (const q of this.queues.values()) {
       for (const e of q) {
         if (e.group || e.quick || e.cap !== cap || e.season !== season || !out[/** @type {string} */ (e.ruleset)] || !(e.difficulty in out[/** @type {string} */ (e.ruleset)])) continue;

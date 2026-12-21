@@ -73,7 +73,28 @@ export const SEASON_FEATURES = Object.freeze({
    * game; tools/diy-bonds.mjs, read by tools/build-data.mjs; docs/rules/diy.md 「선발의 핵심 맹약」). The 盟约 rule: every tag
    * of every power — 焰影苇草 was 维多利亚 there. */
   pickBondPerPower: false,
+  /** The 规则 switch offers 升天 in 休闲's place: classic rules (shared/ruleset.js `ascension`) on 终极模拟 with a step
+   * 1–10 (shared/constants.js MAX_ASCENSION), no AI teammates, and its matchmaking queue waits for a public room (feat,
+   * maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」). Not released yet (HIDDEN_FEATURES). */
+  ascension: false,
 });
+
+/**
+ * Season switches not released yet: on only where the server names them in its `SP_FEATURES` list (comma-separated,
+ * like SP_SEASONS) — the lobby (server/lobby.js `features`) and the page that server's first pong told (`features`).
+ * A switch here stays off everywhere else, whatever the season's entry says (seasonOpen).
+ */
+export const HIDDEN_FEATURES = Object.freeze(/** @type {(keyof typeof SEASON_FEATURES)[]} */ (['ascension']));
+
+/**
+ * The hidden switches a server turns on: those its `SP_FEATURES` list names.
+ * @param {string | null | undefined} [extra] the SP_FEATURES value
+ * @returns {string[]}
+ */
+export function offeredFeatures(extra) {
+  const named = new Set(String(extra ?? '').split(',').map((s) => s.trim()));
+  return HIDDEN_FEATURES.filter((f) => named.has(f));
+}
 
 /**
  * Whether a piece of `bonds` is left out of the match when `off` are the bonds off (drawn + the mode's): every bond off,
@@ -111,7 +132,7 @@ export function operatorOff(charId, bonds, off, { pick = null, ...rule } = {}) {
  */
 export const SEASONS = {
   // 卫戍协议：盟约 下半 (the tables name both halves 盟约; this server runs the second only, so the page says 盟约)
-  act2autochess: Object.freeze({ id: 'act2autochess', public: true, name: N_('盟约'), mark: 'ALLIANCE', features: SEASON_FEATURES }),
+  act2autochess: Object.freeze({ id: 'act2autochess', public: true, name: N_('盟约'), mark: 'ALLIANCE', features: Object.freeze({ ...SEASON_FEATURES, ascension: true }) }),
   // 卫戍协议：规程 (CN from 2026-11-08): built from its own tables (tools/build-data.mjs --season act3autochess); public
   // from 2.0.0
   act3autochess: Object.freeze({ id: 'act3autochess', public: true, name: N_('规程'), mark: 'REGULATION',
@@ -166,6 +187,18 @@ export const seasonDataDir = (id) => (seasonOf(id) === DEFAULT_SEASON ? '' : `se
  * @param {keyof typeof SEASON_FEATURES} name
  */
 export const seasonFeature = (id, name) => SEASONS[seasonOf(id)].features[name] === true;
+
+/**
+ * A season's rule switch as a server (or its page) runs it: seasonFeature, and a hidden switch (HIDDEN_FEATURES) only
+ * when `open` — the server's offered ones (offeredFeatures) — names it.
+ * @param {unknown} id @param {keyof typeof SEASON_FEATURES} name
+ * @param {ReadonlySet<string> | readonly string[] | null | undefined} open
+ */
+export function seasonOpen(id, name, open) {
+  if (!seasonFeature(id, name)) return false;
+  if (!HIDDEN_FEATURES.includes(name)) return true;
+  return open instanceof Set ? open.has(name) : Array.isArray(open) && open.includes(name);
+}
 
 /**
  * The season a page opens in for a player who never picked one (maintainer decision 2026-11-13: the newest season): the
