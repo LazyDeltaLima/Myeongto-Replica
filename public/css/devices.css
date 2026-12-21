@@ -68,17 +68,20 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
-  .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button) {
+  .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-assist, .lo-quickbtn, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
+  .brief2-map__zoom, .gchat__btn, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
+  .lo-bbar__tier) {
   position: relative;
 }
-.sp-coarse :is(.readybtn, .toolbtn)::after,
+.sp-coarse :is(.readybtn, .toolbtn, .lo-bbar__tier)::after,
 .sp-coarse :is(.tapx, .gtop__exit, .gtop__iconbtn, .enemybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
   .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
   .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope,
-  .sw-ranks button):where(:not(.readybtn, .toolbtn))::before {
+  .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-assist, .lo-quickbtn, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
+  .brief2-map__zoom, .gchat__btn, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
   width: max(100%, var(--tap-w, var(--tap-min))); height: max(100%, var(--tap-h, var(--tap-min)));
@@ -165,6 +168,32 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse button.sw-eth--sm { overflow: visible; }
 .sp-coarse .sw-ethumbs--grid { padding: 2px; }
 .sp-coarse .sw-search input { height: var(--tap-min); }
+/* the operator loadout (screens/loadout.js; css/screens/loadout.css) and the 1/3 briefing's map. The three tabs touch (not
+   sideways) and sit in a strip that scrolls sideways, which clips upwards and downwards too: the strip carries the area's
+   room as padding it gives back as margin (nothing moves). ⓘ stands 6 px right of 返回: its area grows to the right only.
+   筛选 · ⋯ in the deck's top bar are 6 px apart: 3 px each way (they stay under 44 wide — the measure spec lists them);
+   the list view's 卡片视图 sits right under the search field (5 px between their boxes): it grows downwards only (so does 恢复默认 of the detail, under the drawer's 收起 bar; so do the picker's footer buttons, under its list), and the field's
+   input overhangs its box by 5 px each way, no more (the measure spec lists it). A row's quick choices (skills, modules) are
+   --q wide and 4 px apart, so 2 px each way meet exactly; the modules' strip scrolls, so it carries 2 px of room the same
+   way. 详情 › closes a row of the 自选 picker: it grows left, into the column gap. The 导航 tiers of the deck's bottom bar touch
+   (not sideways; the strip scrolls, as the tabs' does: room as padding). The briefing's 🔍 sits in the map's bottom-right
+   corner: up and left, over the picture. */
+.lo-tabs, .lo-bbar__tiers { --tap-w: 100%; }
+.sp-coarse .lo-tabs { padding-block: 13px; margin-block: -13px; }
+.sp-coarse .lo-bbar__tiers { padding: 8px 0; margin: calc(.14rem - 8px) 0 -8px; }
+.lo-info { --tap-left: 0%; --tap-tx: 0%; }
+.lo-popbtn { --tap-w: calc(100% + 6px); }
+.lo-viewbtn, .lo-dhead__reset, .diy-pick__foot { --tap-top: 0%; --tap-ty: 0%; }
+.sp-coarse .lo-card__mods { padding: 2px; margin: -2px; }
+.sp-coarse .diy-opt__det { position: relative; --tap-left: 100%; --tap-tx: -100%; }
+.brief2-map__zoom { --tap-left: 100%; --tap-tx: -100%; --tap-top: 100%; --tap-ty: -100%; }
+.sp-coarse .lo-search .field__input { height: calc(max(.56rem, 28px) + 10px); }
+/* inside the deck's 筛选 popover the filters wrap: 仅看已调整 stands under the profession chips and the 盟约 dropdown (its own
+   area grows 8 px up) under the search field, so there the toggle grows 8 px down only and the input keeps its box */
+.sp-coarse .lo-pop .lo-search .field__input { height: 100%; }
+.lo-pop .lo-toggle { --tap-top: 0%; --tap-ty: 0%; --tap-h: calc(100% + 8px); }
+/* the direction wheel's 取消 tag (the official art's invisible tap box over it) takes no press while the tag is hidden */
+.sp-coarse .fwheel__cancel.pwheel__tap:not(.is-on)::before { pointer-events: none; }
 /* the key text fields (hub 加入同盟 box, 加入同盟 · 观战 key box) are inputs: no pseudo-element can sit on them, so the input
    itself is --tap-min tall and overhangs its box evenly (transparent, so the field looks as before; its row has no control
    above or below it) */
