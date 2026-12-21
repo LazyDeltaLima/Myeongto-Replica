@@ -288,7 +288,7 @@ export function DeviceDetailArt({ device, snapHp = null, live = null }) {
     ].filter(Boolean) } : null,
     { id: 'device', label: N_('装置机制'), nodes: [
       ...(Array.isArray(device?.lines) ? device.lines : []).map((line, i) => html`<p class="dtext" key=${`l${i}`}>${line}</p>`),
-      Array.isArray(device?.facts) && device.facts.length ? html`<p key="f" class="dtext dart__facts"><b>${t('这一格')}</b> ${device.facts.join(' · ')}</p>` : null,
+      Array.isArray(device?.facts) && device.facts.length ? html`<p key="f" class="dtext dart__facts"><b>${t('这一格')}</b> ${device.facts.join(t('、'))}</p>` : null,
     ].filter(Boolean) },
   ].filter(Boolean));
   const cur = tabs.find((x) => x.id === tab) || tabs[0];
@@ -453,7 +453,7 @@ export function ItemDetailArt({ item, piece = null, editable = false, onDestroy 
       magic
         ? html`<p key="u" class="dhint"><${Icon} name="info" />${t('将其拖拽至战场上的格子使用')}</p>`
         : html`<p key="u" class="dhint"><${Icon} name="info" />${t('拖拽至干员身上进行配发（每名干员最多 2 件，配发后无法取下）')}${item?.mergeable ? t('；2 件相同装备自动合成进阶装备') : ''}</p>`,
-      item?.shopExcluded ? html`<p key="x" class="dhint dhint--source"><${Icon} name="info" />${t('调度中心不出售 · 获取途径：{source}', { source: item.shopExcludedBy || t('效果获得') })}</p>` : null,
+      item?.shopExcluded ? html`<p key="x" class="dhint dhint--source"><${Icon} name="info" />${t('调度中心不出售，获取途径：{source}', { source: item.shopExcludedBy || t('效果获得') })}</p>` : null,
       piece && editable && onDestroy ? html`<div key="a" class="dactions"><${Button} variant="danger" onClick=${() => onDestroy(piece, item)}>${t('销毁道具')}<//></div>` : null,
     ].filter(Boolean) },
   ].filter(Boolean));
@@ -588,7 +588,7 @@ export function TokenDetailArt({ token, piece = null, ownerId = null, snapHp = n
         <div class="dart__tier">
           <${TierChip} tier=${owner?.tier ?? 1} golden=${!!owner?.isGolden} size="md" />
           ${mapChar
-            ? html`<span class="dtag-kind">${t('干员')}</span><span class="dtag-kind">${t(/** @type {Record<string, string>} */ (PROF_NAME)[/** @type {string} */ (token.profession)]) || token.profession || ''} · ${token.position === 'MELEE' ? t('近战位') : t('远程位')}</span>`
+            ? html`<span class="dtag-kind">${t('干员')}</span><span class="dtag-kind">${t(/** @type {Record<string, string>} */ (PROF_NAME)[/** @type {string} */ (token.profession)]) || token.profession || ''}${t('、')}${token.position === 'MELEE' ? t('近战位') : t('远程位')}</span>`
             : html`<span class="dtag-token">${t('召唤物')}</span>`}
           ${/** @type {number} */ (piece?.count) > 1 ? html`<span class="dtag-kind num">×${/** @type {CardPiece} */ (piece).count}</span>` : null}
           <i class="dart__split"></i>

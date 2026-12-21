@@ -176,7 +176,7 @@ export function RegRoundResult({ pack, perfect, lost = 0, onDone = null, still =
   }, [prefab, kind, loss]);
   const textFor = useMemo(() => (/** @type {PNode} */ node) => bannerText(node), []);
   if (!binds?.show) return null;
-  const label = kind === 'perfect' ? t('战斗结束 · 完美作战！') : kind === 'miss' ? t('战斗结束 · 目标生命值减少 {n}', { n: loss }) : t('战斗结束');
+  const label = kind === 'perfect' ? t('战斗结束，完美作战！') : kind === 'miss' ? t('战斗结束，目标生命值减少 {n}', { n: loss }) : t('战斗结束');
   return html`<${PrefabBanner} pack=${pack} prefab=${prefab} show=${binds.show} texts=${binds.texts} active=${binds.active}
     textFor=${textFor} onDone=${onDone} still=${still} label=${label} testid="result-dialog" />`;
 }

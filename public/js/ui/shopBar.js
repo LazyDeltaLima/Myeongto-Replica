@@ -234,7 +234,7 @@ function SkillBadge({ chess, lo, standIn = false }) {
   const src = custom ? skillRecordIconUrl(m, lo.skill, { empty: false }) : skillIconUrl(m, chess);
   const slot = Number.isInteger(lo.skill.index) ? `S${lo.skill.index + 1}` : null;
   const mod = lo.module && !lo.module.none ? lo.module : null;
-  const tip = `${slot ? t('技能 {slot}：{name}', { slot, name: lo.skill.name || '' }) : t('技能：{name}', { name: lo.skill.name || '' })}${custom ? t('（已调配）') : ''}${mod ? t(' · 模组：{name}', { name: mod.name }) : lo.module?.none ? t(' · 未装备模组') : ''}`;
+  const tip = `${slot ? t('技能 {slot}：{name}', { slot, name: lo.skill.name || '' }) : t('技能：{name}', { name: lo.skill.name || '' })}${custom ? t('（已调配）') : ''}${mod ? t('，模组：{name}', { name: mod.name }) : lo.module?.none ? t('，未装备模组') : ''}`;
   return html`<span class=${cx('scard__skill', custom && 'is-custom')} title=${tip} aria-label=${tip} data-skill=${lo.skill.skillId || ''}>
     <${Img} src=${src} fallback=${slot ? html`<span class="scard__sglyph num">${slot}</span>` : html`<${GIcon} name="bolt" />`} />
     ${mod && mod.typeName ? html`<span class="scard__mod" data-type=${mod.typeName}><${Img} src=${moduleTypeIconUrl(data.get('local'), mod.typeName)} class="scard__modicon" />${mod.typeName}</span>` : null}
@@ -319,7 +319,7 @@ function LevelCard({ shop, reason, armed = false, onTap, fx = null }) {
   const max = lv >= (shop?.maxLevel ?? 6);
   const price = shop?.upgradePrice ?? 0;
   return html`<button type="button" class=${cx('lvcard', max && 'is-max', reason && 'is-disabled', armed && 'is-armed')} data-lv=${lv} onClick=${() => !reason && onTap()}
-      title=${reason || (armed ? t('再次点击确认升级（{price} 资金）', { price }) : t('升级调度中心（{price} 资金） · {key}', { price, key: hotkeyLabelOf('levelUp') }))} aria-disabled=${reason ? 'true' : 'false'}
+      title=${reason || (armed ? t('再次点击确认升级（{price} 资金）', { price }) : t('升级调度中心（{price} 资金，{key}）', { price, key: hotkeyLabelOf('levelUp') }))} aria-disabled=${reason ? 'true' : 'false'}
       aria-pressed=${String(!!armed)}>
     ${!max ? html`<${HexBadge} value=${price} tone=${reason && reason !== t('调度中心已达最高等级') ? 'dark' : 'gold'} size="md" class="lvcard__price" />` : null}
     <span class="lvcard__frame">
@@ -539,7 +539,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
   if (collapsed) {
     return html`<div class="shopbar-tab" ref=${barRef}>
       <div class="shopbar-tab__funds"><${CoinGlyph} /><b class="num">${funds}</b></div>
-      ${canExpand ? html`<button type="button" class="shopbar-tab__btn" title=${`${t('展开商店')} · ${hotkeyLabelOf('shop')}`} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(false)}><${Icon} name="chevronLeft" />${t('展开商店')}</button>` : null}
+      ${canExpand ? html`<button type="button" class="shopbar-tab__btn" title=${t('展开商店（{key}）', { key: hotkeyLabelOf('shop') })} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(false)}><${Icon} name="chevronLeft" />${t('展开商店')}</button>` : null}
     </div>`;
   }
 
@@ -557,11 +557,11 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
     <div class="shopbar__tools">
       <span class="shopbar__remain">${t('剩余可放置角色：')}<b class=${cx('num', remaining === 0 && 't-orange')}>${remaining}</b></span>
       <button type="button" class=${cx('toolbtn', 'toolbtn--ice', frozen && 'is-on')} disabled=${!!frzReason} onClick=${onFreeze}
-        title=${frzReason || (frozen ? t('解冻商店 · {key}', { key: hk.freeze }) : t('冻结商店（下回合保留） · {key}', { key: hk.freeze }))}>
+        title=${frzReason || (frozen ? t('解冻商店（{key}）', { key: hk.freeze }) : t('冻结商店（下回合保留，{key}）', { key: hk.freeze }))}>
         <${Img} src=${uiUrl(data.get('assets'), frozen ? 'shopPanel/frozen_icon2' : 'shopPanel/frozen_icon')} class="toolbtn__img" fallback=${html`<${Icon} name="snow" />`} />
         <span>${frozen ? t('解冻') : t('冻结')}</span><kbd>${hk.freeze}</kbd>
       </button>
-      <button type="button" class=${cx('toolbtn', 'toolbtn--amber', shop.refreshBoost && !refReason && 'is-boost')} disabled=${!!refReason || refreshBusy} onClick=${onRefresh} title=${refReason || (refreshBusy ? t('正在刷新…') : t('刷新商店 · {key}', { key: hk.refresh }))}>
+      <button type="button" class=${cx('toolbtn', 'toolbtn--amber', shop.refreshBoost && !refReason && 'is-boost')} disabled=${!!refReason || refreshBusy} onClick=${onRefresh} title=${refReason || (refreshBusy ? t('正在刷新…') : t('刷新商店（{key}）', { key: hk.refresh }))}>
         <${Img} src=${uiUrl(data.get('assets'), 'shopPanel/refresh_icon')} class="toolbtn__img" fallback=${html`<${Icon} name="refresh" />`} />
         <span>${t('刷新')}</span>
         ${free > 0 ? html`<span class="toolbtn__free">${t('免费 ×{free}', { free })}</span>` : html`<${HexBadge} value=${shop.refreshPrice ?? 1} tone=${refReason || refreshBusy ? 'dark' : 'gold'} size="sm" />`}
@@ -598,7 +598,7 @@ export function ShopBar({ priv, editable, collapsed, canExpand = true, onCollaps
           <b class="funds__num num">${funds}</b>
         </div>
         <span class="funds__label">${t('目前资金')}</span>
-        <button type="button" class="funds__collapse" title=${`${t('收起')} · ${hotkeyLabelOf('shop')}`} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(true)}><${Icon} name="close" />${t('收起')}</button>
+        <button type="button" class="funds__collapse" title=${t('收起（{key}）', { key: hotkeyLabelOf('shop') })} aria-keyshortcuts=${hotkeyLabelOf('shop')} onClick=${() => onCollapse(true)}><${Icon} name="close" />${t('收起')}</button>
       </div>
     </div>
   </section>`;

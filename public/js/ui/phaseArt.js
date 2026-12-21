@@ -141,7 +141,7 @@ export function RoundStartBanner({ round, gold = null, watching = false, remain 
   const r = String(Math.max(0, Math.trunc(Number(round) || 0))).padStart(2, '0');
   const g = Number.isFinite(gold) && /** @type {number} */ (gold) > 0 ? Math.trunc(/** @type {number} */ (gold)) : 0;
   return html`<div class=${['parb', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style} role="status" aria-live="polite"
-      aria-label=${watching ? `${t('回合 {r}', { r })} · ${t('观战中')}` : g ? t('回合 {r} · 获得 {g}', { r, g }) : t('回合 {r}', { r })}>
+      aria-label=${watching ? `${t('回合 {r}', { r })}${t('，')}${t('观战中')}` : g ? t('回合 {r}，获得 {g}', { r, g }) : t('回合 {r}', { r })}>
     <div class="parb__c" style=${box(0, 0, 1280, 720)}>
       <i class="parb__bg" style=${box(2.3, 2.8, 631.8, 298.6)} aria-hidden="true"><i class="parb__line" style=${box(-2, -0.6, 496, 169.2)}></i></i>
       <i class="parb__tile" style=${box(0, 0, 583.4, 222.2)} aria-hidden="true"></i>
@@ -233,7 +233,7 @@ export function BattleEndBanner({ perfect, lost = 0, duration = 1800, onDone }) 
   const rt = (x, y, w, h) => box(W / 2 + x, H / 2 + y, w, h);
   const ALPHA = [0.6, 1, 0.2, 0.6, 0.4, 1];
   return html`<div class=${['parb', 'prb', perfect ? 'is-perfect' : 'is-miss', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
-      role="status" aria-live="polite" aria-label=${perfect ? t('战斗结束 · 完美作战！') : n > 0 ? t('战斗结束 · 目标生命值减少 {n}', { n }) : t('战斗结束')}>
+      role="status" aria-live="polite" aria-label=${perfect ? t('战斗结束，完美作战！') : n > 0 ? t('战斗结束，目标生命值减少 {n}', { n }) : t('战斗结束')}>
     <div class="parb__c" style=${box(0, 0, 1280, 720)}>
       <i class="prb__bg" style=${P.bg} aria-hidden="true">
         <i class="prb__line" style=${box(-2, -0.6, 496, 169.2)}></i>

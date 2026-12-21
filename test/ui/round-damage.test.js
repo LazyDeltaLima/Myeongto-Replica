@@ -82,7 +82,7 @@ test('settings: the panel is on by default with the automatic style; bad values 
 test('strings: every new panel / settings string has its English and Korean', () => {
   const en = JSON.parse(readFileSync(new URL('../../public/i18n/en.json', import.meta.url), 'utf8'));
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko/ui.json', import.meta.url), 'utf8'));
-  for (const k of ['回合伤害统计', '伤害统计样式', '自动', '详细', '简洁', '回合 {n}', '另外 {n} 名 · 合计', '伤害', '实时', '收起', '合计']) {
+  for (const k of ['回合伤害统计', '伤害统计样式', '自动', '详细', '简洁', '回合 {n}', '另外 {n} 名，合计', '伤害', '实时', '收起', '合计']) {
     assert.ok(typeof en[k] === 'string' && en[k], `en: ${k}`);
     assert.ok(typeof ko[k] === 'string' && ko[k], `ko: ${k}`);
   }

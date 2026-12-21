@@ -138,14 +138,14 @@ export function RoundDamage({ pub, priv, myId, place, spectator = false }) {
           const val = html`<span class="rdmg__val num">${fmtNum(r.value)}${full ? html`<small>${pct(r.share)}</small>` : null}</span>`;
           const bar = html`<span class="rdmg__track"><i class=${r.parts ? 'is-stack' : heal ? 'is-heal' : ''} style=${`width:${(r.bar * 100).toFixed(1)}%`}>${r.parts
             ? TYPE_MARKS.map(([id], k) => ((/** @type {number[]} */ (r.parts))[k] > 0 ? html`<span key=${id} class=${`is-${id}`} style=${`flex-grow:${(/** @type {number[]} */ (r.parts))[k].toFixed(3)}`}></span>` : null)) : null}</i></span>`;
-          return html`<li key=${r.uid} class=${cx('rdmg__row', !heal && i === 0 && r.value > 0 && 'is-top')} title=${`${name} · ${fmtNum(r.value)}`}>
+          return html`<li key=${r.uid} class=${cx('rdmg__row', !heal && i === 0 && r.value > 0 && 'is-top')} title=${`${name}: ${fmtNum(r.value)}`}>
             <span class=${cx('rdmg__av avfr', golden && 'is-golden')}><span class="avfr__av"><${Img} src=${rec ? skinAvatarUrl(m, rec, { skin: r.piece.skin }, sk) : null} alt=""
               fallback=${html`<b class="rdmg__glyph">${[...name][0] || '?'}</b>`} /></span><i class="avfr__fr" aria-hidden="true"></i></span>
             ${full ? html`<span class="rdmg__nm">${name}</span>${val}${bar}` : html`${bar}${val}`}
           </li>`;
         })}
       </ol>
-      <footer class="rdmg__ft"><span>${rest > 0 ? t('另外 {n} 名 · 合计', { n: rest }) : t('合计')}</span><b class="num">${fmtNum(total)}</b></footer>
+      <footer class="rdmg__ft"><span>${rest > 0 ? t('另外 {n} 名，合计', { n: rest }) : t('合计')}</span><b class="num">${fmtNum(total)}</b></footer>
     </section>` : null}
   </div>`;
 }

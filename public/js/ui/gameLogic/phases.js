@@ -40,7 +40,7 @@ export function phaseMode(phase) {
 /** @param {string | null | undefined} phase */
 export const isCombatPhase = (phase) => COMBAT_PHASES.has(phase);
 /**
- * The HUD's "你已被淘汰 · 可继续观战队友" pill of an eliminated player: outside combat only — in combat and in the SETTLE
+ * The HUD's "你已被淘汰，可继续观战队友" pill of an eliminated player: outside combat only — in combat and in the SETTLE
  * after it the combat HUD (screens/game.js CombatHud, rendered for mode 'settle' too) already says it, and two
  * elimination banners never show at once.
  * @param {boolean} alive

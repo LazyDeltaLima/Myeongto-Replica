@@ -303,7 +303,7 @@ describe('1 / 5: the bench stays reachable on a notched phone; effect-only items
     assert.ok(special?.shopExcluded && cell?.shopExcluded, 'items.json marks them');
     const plain = data.list('items').find((i) => i.itemType === 'EQUIP' && !i.shopExcluded && !i.isGolden);
     const note = (item) => [...walk(ItemDetail({ item, piece: null, editable: false }))].find((n) => hasClass(n, 'dhint--source'));
-    assert.match(textOf(note(special)), /调度中心不出售 · 获取途径：维多利亚盟约每25层 \/ 洛洛的定制品/);
+    assert.match(textOf(note(special)), /调度中心不出售，获取途径：维多利亚盟约每25层 \/ 洛洛的定制品/);
     assert.match(textOf(note(cell)), /昆图斯/);
     assert.equal(note(plain), undefined, 'a shop item has no such line');
   });

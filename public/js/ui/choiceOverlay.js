@@ -324,8 +324,8 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
         <div class="spov__titles">
           <${MicroLabel} tone="mint">${command ? t('更换指令') : personal ? t('教鞭选择') : t('CONTINGENCY // 机变阶段')}</${MicroLabel}>
           <h2 class=${cx('spov__title', special && 'is-special')}><span class="spov__name">${sentText(sp.name, rawFam?.name, fam?.name) || fam?.name || t('机变')}</span><span class="spov__bar">|</span><span class="spov__desc"><${RichText} text=${sentText(sp.desc, rawFam?.desc, fam?.desc) || fam?.desc || t('选择一项')} /></span></h2>
-          <p class="spov__notice">${command ? [source, t('被动效果保留')].filter(Boolean).join(' · ') : t('选择后不可更改')}</p>${/* local patch: the official notice (css/phase-art.css; hidden without the art) */ ''}
-          <p class="spov__sub">${timed ? (personal ? t('休整期结束时未选择将自动选定') : t('倒计时结束后仍未选定将自动分配')) : t('选择一项（无时间限制）')}${mine == null && myTurn ? t(' · 点击卡牌选中，再次点击确认') : ''}</p>
+          <p class="spov__notice">${command ? [source, t('被动效果保留')].filter(Boolean).join(t('，')) : t('选择后不可更改')}</p>${/* local patch: the official notice (css/phase-art.css; hidden without the art) */ ''}
+          <p class="spov__sub">${timed ? (personal ? t('休整期结束时未选择将自动选定') : t('倒计时结束后仍未选定将自动分配')) : t('选择一项（无时间限制）')}${mine == null && myTurn ? `${t('。')}${t('点击卡牌选中，再次点击确认')}` : ''}</p>
         </div>
         <div class="spov__turn">
           ${personal ? html`<span class="spov__turntxt is-personal">${command ? t('从候选中选择一项指令') : t('从候选中选择一项战术特训')}</span>`
@@ -352,7 +352,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
         })}
       </div>` : null}
       ${command ? html`<div class="spov__now">${now ? html`<${Img} src=${bandIconUrl(data.get('assets'), now.bandId)} class="spov__nowicon" fallback=${html`<span class="spov__nowicon is-glyph">${[...(now.bandName || '?')][0]}</span>`} />
-          <span>${t('当前指令')} <b>${now.name}</b> · ${now.bandName}</span><em>${t('→ 将被替换')}</em>`
+          <span>${t('当前指令')} <b>${now.name}</b>${t('，')}${now.bandName}</span><em>${t('→ 将被替换')}</em>`
         : html`<span>${t('当前没有指令')}</span>`}</div>` : null}
       ${turnFlash && theme && packBanners(theme).yourTurn ? html`<div class="spov__pfturn"><${RegYourTurn} pack=${theme} still=${themeStill} /></div>`
         : turnFlash && art.cls ? html`<${YourTurn} />` : null}
@@ -373,7 +373,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
               <span class=${cx('spcard__icon', r.skillIcon && 'is-skill')}><${Img} src=${r.icon} fallback=${r.kind === 'command' ? html`<span class="spcard__glyph">${[...(r.bandName || r.name || '?')][0]}</span>` : html`<${GIcon} name=${r.kind === 'bounty' ? 'target' : 'bolt'} />`} /></span>
               <span class="spcard__title">
                 <b class="spcard__name">${r.name}</b>
-                ${r.kind === 'command' && (r.bandName || r.stage) ? html`<span class="spcard__band">${r.bandName}${r.stage ? html`${r.bandName ? ' · ' : ''}<b>${t('{n}/{total}阶段', { n: r.stage.n, total: r.stage.of })}</b>` : null}</span>` : null}
+                ${r.kind === 'command' && (r.bandName || r.stage) ? html`<span class="spcard__band">${r.bandName}${r.stage ? html`${r.bandName ? t('，') : ''}<b>${t('{n}/{total}阶段', { n: r.stage.n, total: r.stage.of })}</b>` : null}</span>` : null}
                 ${r.team || (r.kind === 'bounty' && r.coin) ? html`<span class="spcard__tags">
                   ${r.team ? html`<span class="spcard__tag spcard__tag--team">${t('全队获得')}</span>` : null}
                   ${r.kind === 'bounty' && r.coin ? html`<span class="spcard__tag spcard__tag--coin">${t('赏金 {coin}', { coin: r.coin })}</span>` : null}
