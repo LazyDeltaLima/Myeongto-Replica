@@ -34,7 +34,10 @@
 //                      (base + per·L arts, sourceless but credited to the member hit, ≤ 1 per cd_duration per member;
 //                      无来源 damage uses the chance and hits nobody, a 流失 never does — PRTS 备注 / 作战机制)
 //                      + 脆弱 ×damage_scale for weak[limit] s, applied before the thorn (client buff graph stead[ex])
-//   助力 deputShip     all operators DEF +(base + per·L), redeploy time ×(1 + respawn_time)
+//   助力 deputShip     all operators DEF +(base + per·L), redeploy time ×(1 + respawn_time); in a 升天 match only (feat,
+//                      battle flag `ascension`, shared/ruleset.js ASCENSION_DEPUT — [ASSUMED·자료 없음: the official bond has
+//                      no such stage]): at L ≥ minLayers a member's heal (not a 生命回复 tick) gives every operator of its
+//                      player in the member's attack range ASPD +(aspdBase + aspdPerLayer·L) for `duration` s, refreshed
 //   突袭 raidShip      a member jumps — retreat + free redeploy next to a ground enemy (a 隐匿, asleep or untargetable one
 //                      too), the highest 嘲讽 then the most advanced first — on: its passive skill (once per battle), its
 //                      ready MANUAL or AUTO skill with no enemy on its own / front tile, its AUTO skill's start (not blocking),
@@ -59,7 +62,7 @@
 // say), `death` 10 (不屈, the bond slot of the revive/redeploy convention); everything else 0.
 
 import { normDir, rotateOffset } from '../../../dir.js';
-import { bodyKeys, bodyOnTile } from '../../../body.js';
+import { bodyInRange, bodyKeys, bodyOnTile } from '../../../body.js';
 import { isHpLoss } from '../../../damage.js';
 import { HAND_TILES } from '../../../grid.js';
 import {
@@ -67,11 +70,13 @@ import {
   fxOn, tplFx, N4, N8, directMods, COLS,
 } from '../../support/index.js';
 import { templatesOf } from '../shared.js';
+import { isAscensionStep } from '../../../../../shared/constants.js';
+import { ASCENSION_DEPUT, ascensionDeputAspd } from '../../../../../shared/ruleset.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
 /** @import { BondBb, BuffRec } from '../shared.js' */
-/** @import { LayerGainEv, DeployEv, UnitEv, SkillEv, DeathEv, HitEv, DamagedEv } from '../../support/index.js' */
+/** @import { LayerGainEv, DeployEv, UnitEv, SkillEv, DeathEv, HitEv, DamagedEv, HealEv } from '../../support/index.js' */
 /**
  * A player's add-on bond state for the battle (makeState): its operators, the tier, numbers and members of each add-on
  * bond it has active, and what the passives keep between layer changes.
@@ -86,7 +91,7 @@ export const ID = Object.freeze({
   deput: 'deputShip', raid: 'raidShip', indom: 'indomShip', empty: 'emptyShip', solo: 'soloShip', sunt: 'suntShip',
 });
 export const KEY = Object.freeze({
-  preci: 'bond:preciShip', stead: 'bond:steadShip', deput: 'bond:deputShip', skillful: 'bond:skillfulShip',
+  preci: 'bond:preciShip', stead: 'bond:steadShip', deput: 'bond:deputShip', deputAspd: 'bond:deputShip:aspd', skillful: 'bond:skillfulShip',
   raid: 'bond:raidShip', raidAspd: 'bond:raidShip:aspd', empty: 'bond:emptyShip', emptyDmg: 'bond:emptyShip:dmg',
   solo: 'bond:soloShip', sunt: 'bond:suntShip', arcane: 'bond:arcaneShip',
 });
@@ -659,6 +664,23 @@ export function install(battle) {
       if (member) { gained += u.skill.gainSp(num(bb.normal_sp), 'bond'); tplFx(battle, u, 'bond_charge_battle_01', null); }
       if (power) { gained += u.skill.gainSp(num(bb.power_sp), 'bond'); tplFx(battle, u, 'bond_charge_battle_01', null); }
       if (gained > 0) fxOn(battle, 'sp', u, 'bond:swiftShip', 'proc', { n: gained });
+    });
+  }
+
+  // 助力's 升天 stage (header): judged on each heal of a member, with the live layers (an IN_BATTLE gain past the
+  // threshold counts from the next heal); the operators in its current attack range (a skill's range included) take it
+  if (isAscensionStep(battle.flags.ascension) && has(ID.deput)) {
+    battle.on('heal', (/** @type {HealEv} */ c) => {
+      const s = c.source;
+      if (!s || s.kind !== 'op' || (c.opts && c.opts.regen) || !onField(s)) return;
+      const st = byPid[s.ownerId];
+      if (!st || !st.tiers[ID.deput] || !st.members[ID.deput].has(s)) return;
+      const aspd = ascensionDeputAspd(L(battle, st, ID.deput));
+      if (!(aspd > 0)) return;
+      const keys = s.rangeKeySet ?? new Set(s.rangeKeys ?? []);
+      for (const u of st.ops) {
+        if (onField(u) && bodyInRange(u, keys)) battle.addBuff(u, { key: KEY.deputAspd, source: s, duration: ASCENSION_DEPUT.duration, refresh: 'extend', mods: { aspd } });
+      }
     });
   }
 

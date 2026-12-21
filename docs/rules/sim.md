@@ -5899,3 +5899,10 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 다른 프리셋의 매치는 단계가 와도 그대로다(`Match.ascension`은 승천 프리셋에서만). 세 회차(카드·유물)는 아직 없다 — A1이 완성이 아니라 숨김 손잡이 뒤에 둔다.
 - 측정 도구(관리자 노트의 승천 측정 도구)는 이 표를 `GameData.ascensionScales`로 읽는다.
 - 재발 방지: `test/match/ascension-ladder.test.js`(단계 규칙, 실린 레코드, 단계마다 모든 라운드의 적·리더 배율과 리더 풀, 보스 웨이브, 실제 경로), 골든 `asc-solo-ABYSS-13-A10-boosted`·`asc-coop2-ABYSS-15-A5-boosted`.
+
+## 승천 조력 2단계 (2026-12-22, 관리자 결정 2026-12-12·2026-12-19, 수치 잠정, 공개 전)
+
+- 공식 `조력`(`deputShip`, 부가 맹약)에는 없는 효과다(`feat`). **승천 매치에서만**(단계와 상관없이) 켠다: 매치가 모든 전투(일반·연합 방어·보스·능력치 미리보기)의 스펙에 `flags.ascension`(단계)을 싣고(`shared/ruleset.js simRuleFlags(ruleset, Match.ascension)` — 승천 프리셋이 아니면 싣지 않아 다른 매치의 스펙·golden은 그대로), 전투는 그 깃발이 있을 때만 훅을 건다.
+- 효과: 그 플레이어의 `조력`이 발동 중이고 **중첩 수 30 이상**이면, `조력` 구성원 오퍼레이터가 치유할 때(생명 회복 속도 틱 `regen`은 치유가 아님) 그 구성원의 **지금 공격 범위**(스킬 범위 포함, `bodyInRange`) 안에 있는 그 플레이어의 필드 오퍼레이터 전원에게 공격 속도 **+(10 + 0.3 × 중첩 수)**, **5초**, 다시 걸리면 갱신(`refresh: 'extend'`, 새 값). 중첩 수는 치유할 때의 실시간 값이다(전투 중 획득 포함). 값은 한 곳 `shared/ruleset.js ASCENSION_DEPUT`(`ascensionDeputAspd`)이고 전투(`server/sim/content/bonds/addon/battle.js`)와 맹약 팝업이 읽는다. 수치·조건은 [ASSUMED·자료 없음: 공식에 없는 단계 — 관리자 플레이 모델로 잼, 문턱 20과 30은 측정으로 가를 수 없어 일단 30].
+- 맹약 팝업(`public/js/ui/bondStrip.js ascensionDeputLines`): 승천 매치의 `조력` 팝업은 「맹약 효과」 끝에 규칙 한 줄, 「현재 효과」 끝에 그 중첩 수의 공속(30 미만이면 문턱)을 더한다. 다른 매치·다른 맹약은 공식 문구 그대로. `[화면 미확인]`
+- 재발 방지: `test/match/ascension-deput.test.js`(실제 경로: 30층에서 구성원 치유 → 범위 안 전원 +19·5초, 범위 밖 없음, 29층·클래식·`regen` 틱은 없음), `test/ui/ascension-deput-popup.test.js`.

@@ -2323,5 +2323,8 @@
   "升天模拟": "Ascension Simulation",
   "固定为终极模拟": "Always Ultimate Simulation",
   "阶段由创建者决定（A1–A{n}）": "The host picks the stage (A1–A{n})",
-  "升天规则 A{n}": "Ascension rules A{n}"
+  "升天规则 A{n}": "Ascension rules A{n}",
+  "<升天>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+({base}+{per}×层数)</>，持续{dur}秒（再次触发时刷新）": "<Ascension> At {min}+ stacks, when a [{name}] operator heals, every operator in its attack range gains <@ba.vup>+({base}+{per}×Stacks)</> ASPD for {dur}s (refreshed by the next heal)",
+  "<升天>【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+{v}</>，持续{dur}秒": "<Ascension> When a [{name}] operator heals, every operator in its attack range gains <@ba.vup>+{v}</> ASPD for {dur}s",
+  "<升天>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度提升": "<Ascension> At {min}+ stacks: when a [{name}] operator heals, every operator in its attack range gains ASPD"
 }

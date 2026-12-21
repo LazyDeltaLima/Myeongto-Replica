@@ -25,7 +25,7 @@
 // layer cap). docs/rules/ui.md 「규칙 모드」 has the rules and their evidence.
 
 import { N_ } from './i18n.js';
-import { BOSS_HIT_LIMIT, LARGE_SEATS } from './constants.js';
+import { BOSS_HIT_LIMIT, LARGE_SEATS, isAscensionStep } from './constants.js';
 import { seasonFeature, seasonOpen } from './seasons.js';
 
 /**
@@ -862,6 +862,22 @@ export function ascensionScales(step, asc, supplyOf, solo) {
   return { enemy: fold(false), leader: fold(true), leaderHp: solo ? rules.leaderHp.solo : rules.leaderHp.coop };
 }
 
+/**
+ * 升天's second stage of 助力 (deputShip; feat, maintainer decisions 2026-12-12 / 2026-12-19, the numbers provisional
+ * [ASSUMED·자료 없음: the official 助力 has no such stage — the condition and the numbers were set on the maintainer's play
+ * model]): in a 升天 match (any step), while a player's 助力 is active with at least `minLayers` layers, a heal one of
+ * its members makes (not a 生命回复 tick) gives every operator of that player in the member's attack range ASPD
+ * +(aspdBase + aspdPerLayer × layers) for `duration` s, refreshed by the next. One source: the battle
+ * (server/sim/content/bonds/addon/battle.js, on the battle flag `ascension` simRuleFlags sets) and the bond popup.
+ */
+export const ASCENSION_DEPUT = Object.freeze({ bond: 'deputShip', minLayers: 30, aspdBase: 10, aspdPerLayer: 0.3, duration: 5 });
+
+/** 升天 助力's ASPD at `layers` (ASCENSION_DEPUT), 0 below its threshold. @param {number} layers */
+export function ascensionDeputAspd(layers) {
+  const L = Number(layers) || 0;
+  return L >= ASCENSION_DEPUT.minLayers ? ASCENSION_DEPUT.aspdBase + ASCENSION_DEPUT.aspdPerLayer * L : 0;
+}
+
 /** What each 升天 step adds to a co-op match's trophies (ascensionTrophyMul). */
 export const ASCENSION_TROPHY_PER_STEP = 0.05;
 
@@ -1202,15 +1218,18 @@ export const rulesetKey = (/** @type {unknown} */ rs) => resolveRuleset(rs).pres
  *   bossHitClamp  true: a leader's hit over the 限伤 lands as the limit (休闲, custom 按上限计算)
  *   bossHitLimit  the custom 限伤 value, 0 = none (custom 不限制) — shared/constants.js bossHitLimitOf
  *   noLayerCap    true: no per-bond layer cap (custom 解除盟约层数上限) — shared/constants.js layerCapOf
+ *   ascension     the 升天 step of a match of that preset (`ascension`: Match.ascension, null elsewhere) — what the
+ *                 battle plays only there (ASCENSION_DEPUT)
  * (the enemy stat settings reach the battles as spawn mods and `flags.enemyScale`: server/match/gamedata.js enemyScale
  * / leaderScale).
- * @param {unknown} rs
- * @returns {{ bossHitClamp?: true, bossHitLimit?: number, noLayerCap?: true }}
+ * @param {unknown} rs @param {unknown} [ascension]
+ * @returns {{ bossHitClamp?: true, bossHitLimit?: number, noLayerCap?: true, ascension?: number }}
  */
-export function simRuleFlags(rs) {
+export function simRuleFlags(rs, ascension = null) {
   const r = resolveRuleset(rs);
-  /** @type {{ bossHitClamp?: true, bossHitLimit?: number, noLayerCap?: true }} */
+  /** @type {{ bossHitClamp?: true, bossHitLimit?: number, noLayerCap?: true, ascension?: number }} */
   const flags = {};
+  if (r.preset === ASCENSION_PRESET && isAscensionStep(ascension)) flags.ascension = /** @type {number} */ (ascension);
   for (const [k, o] of Object.entries(RULE_OPTIONS)) {
     if (o.scope === 'sim' && o.flag && r.options[k] !== o.official) /** @type {Record<string, unknown>} */ (flags)[o.flag] = true;
   }

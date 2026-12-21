@@ -40,6 +40,8 @@ import { formatBondEffect } from './richText.js';
 import { bondIconUrl, uiUrl } from './assetUrls.js';
 import { store } from '../store.js';
 import { seasonFeature } from '../../../shared/seasons.js';
+import { isAscensionStep } from '../../../shared/constants.js';
+import { ASCENSION_DEPUT, ascensionDeputAspd } from '../../../shared/ruleset.js';
 import { data } from '../data.js';
 import { bondBoardStyle, bondBoardOf, hudArt } from './hudArt.js'; // local patch
 import { fitLinesRef } from './fitLine.js';
@@ -243,6 +245,24 @@ export function swappedBond(b, effectId, eff) {
 }
 
 /**
+ * 升天's second stage of 助力 in the bond popup (shared/ruleset.js ASCENSION_DEPUT; feat, docs/rules/sim.md 「승천 조력
+ * 2단계」): `rule` under 盟约效果, `now` under 当前效果 (its ASPD at `layers`, or what it waits for below the threshold);
+ * null for another bond or outside a 升天 match (`step`: m.public `ascension`).
+ * @param {string} bondId @param {unknown} step @param {number} layers @param {string} name the bond's shown name
+ * @returns {{ rule: string, now: string } | null}
+ */
+export function ascensionDeputLines(bondId, step, layers, name) {
+  if (bondId !== ASCENSION_DEPUT.bond || !isAscensionStep(step)) return null;
+  const { minLayers: min, aspdBase: base, aspdPerLayer: per, duration: dur } = ASCENSION_DEPUT;
+  const v = ascensionDeputAspd(layers);
+  return {
+    rule: t('<升天>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+({base}+{per}×层数)</>，持续{dur}秒（再次触发时刷新）', { min, name, base, per, dur }),
+    now: v > 0 ? t('<升天>【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+{v}</>，持续{dur}秒', { name, v: Math.round(v * 10) / 10, dur })
+      : t('<升天>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度提升', { min, name }),
+  };
+}
+
+/**
  * Bond detail popup.
  * @param {{ bondId: string, entry?: StripBond | null, priv?: PopupPriv | null, banned?: string[], onClose: () => void,
  *   onMember?: (chessId:string, items?:string[]|null, standInFor?:string|null, diy?:unknown)=>void,
@@ -302,6 +322,7 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
   const harmonyText = harmonyBy.length ? t('{names} 在场：核心盟约激活人数 +{harmony}', { names: harmonyBy.map((x) => x.name), harmony })
     : t('{harmonyName}已激活：核心盟约激活人数 +{harmony}', { harmonyName, harmony });
   const board = bondBoardOf(th, count, active, theme);
+  const asc = off ? null : ascensionDeputLines(bondId, store.get().match?.public?.ascension, layers, b.name);
   return html`<div class=${cx('bpop', 'brackets', `bpop--${at}`, over && 'is-over', owner && 'is-other', theme && 'bpop--pf')} data-place=${at} data-owner=${owner || null}
       role="dialog" aria-label=${owner ? t('{owner} 的盟约：{name}', { owner, name: b.name }) : t('盟约：{name}', { name: b.name })}>
     <button type="button" class="bpop__close" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
@@ -328,11 +349,11 @@ export function BondPopup({ bondId, entry, priv, banned = [], onClose, onMember,
     ${hasNow ? html`<section class=${cx('bpop__sec', 'bpop__sec--now', active && 'is-active')}>
       ${swapBand != null ? html`<p class="bpop__swap" role="note">⇄ ${t('策略「{band}」：此盟约改为另一方向的效果', { band: swapBand })}</p>` : null}
       <h4>${t('当前效果')} ${b.noStack ? null : html`<small class="num">${t('（{layers} 层）', { layers })}</small>`}</h4>
-      <${RichText} as="p" text=${formatBondEffect(b, layers)} class="bpop__desc" />
+      <${RichText} as="p" text=${asc ? `${formatBondEffect(b, layers)}\n${asc.now}` : formatBondEffect(b, layers)} class="bpop__desc" />
     </section>` : null}
     <section class="bpop__sec">
       <h4>${t('盟约效果')}</h4>
-      <${RichText} as="p" text=${b.descRaw || b.desc} class="bpop__desc" />
+      <${RichText} as="p" text=${asc ? `${b.descRaw || b.desc}\n${asc.rule}` : b.descRaw || b.desc} class="bpop__desc" />
     </section>
     <section class="bpop__sec">
       <h4>${t('成员')} <small>${memberHeadCount(members, countsHand)}/${members.length}</small></h4>
