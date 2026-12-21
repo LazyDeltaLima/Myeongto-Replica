@@ -40,8 +40,8 @@ export function diyCardArt(m) {
 /** `--name:url("…")` declarations of [name, url] pairs. @param {(string | null | undefined)[][]} pairs */
 export const cssUrlVars = (pairs) => pairs.filter(([, v]) => v).map(([k, v]) => `${k}:url("${v}")`).join(';');
 
-/** txt_char_name bestFit (1–18): down to 6 px, never wrapped (ui/fitLine.js). */
-export const CARD_NAME_FIT = Object.freeze({ min: 6, wrap: false, step: 0.5 });
+/** txt_char_name bestFit (1–18): down to 4 px, never wrapped (ui/fitLine.js). */
+export const CARD_NAME_FIT = Object.freeze({ min: 4, wrap: false, step: 0.5 });
 
 /** @param {{ phase?: unknown } | null | undefined} status */
 const phaseOf = (status) => Math.max(0, Math.min(2, Number(status?.phase ?? 2) | 0));

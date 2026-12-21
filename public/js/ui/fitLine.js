@@ -1,6 +1,6 @@
 // Unity's bestFit on one line, for a Text the official prefab marks bestFit: the font shrinks until the line fits its box.
 // Two users: the briefing's text_tips (screens/briefing.js: not under 9 px, then it wraps — `is-wrap`) and the 自选编队
-// card's name (ui/diyCard.js, txt_char_name bestFit 1–18: down to 6 px, never wrapped or cut). Measured after each
+// card's name (ui/diyCard.js, txt_char_name bestFit 1–18: down to 4 px, never wrapped or cut). Measured after each
 // render, on resize and once the page's fonts are in; the box's own CSS size is the start every time.
 // fitLines is the client's other fit, Torappu.UI.MultilineBestFit (a script beside the Text, which turns bestFit off):
 // the text wraps in its box and the font goes down one whole size at a time from its own until the wrapped lines fit

@@ -477,7 +477,7 @@ describe('自选编队 tab (screens/diy.js)', () => {
     const card = readFileSync(path.join(ROOT, 'public/js/ui/diyCard.js'), 'utf8');
     assert.match(card, /<\$\{LevelColumn\} /, 'the level column (obj_left_info_part) is part of the card — docs/rules/ui.md 「카드」');
     assert.match(card, /useFitLine\(nameRef, name, CARD_NAME_FIT\)/, 'txt_char_name bestFit — docs/rules/ui.md 「카드」');
-    assert.match(card, /CARD_NAME_FIT = Object\.freeze\(\{ min: 6, wrap: false/);
+    assert.match(card, /CARD_NAME_FIT = Object\.freeze\(\{ min: 4, wrap: false/);
     const css = readFileSync(path.join(ROOT, 'public/css/screens/diychoose.css'), 'utf8');
     assert.doesNotMatch(css.match(/\.dccard__name \{[^}]*\}/)[0], /text-overflow/, 'no ellipsis on the card name');
     for (const f of ['public/js/screens/diyChoose.js', 'public/js/screens/diy.js']) {
