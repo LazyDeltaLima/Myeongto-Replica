@@ -228,7 +228,7 @@
   .draft-detail__art .bandicon { --bi: 1.55rem; }
   .draft-detail .draft-preset { padding: 0; border: 0; background: none; }
   .draft-detail .draft-preset__head, .draft-detail .draft-preset__slots, .draft-detail .draft-preset__foot { display: none; }
-  .draft-detail .draft-preset__lbl { display: inline; }
+  .draft-detail .draft-preset__dd .dd__k { display: inline; color: var(--mint-400); }
 }
 
 /* ---- the official sprites (bandDraft.js draftArt: data/assets.json ui bandChoose/*, maintainer decision 2026-11-08) ----
@@ -414,37 +414,20 @@
 .draft-preset__tag.is-link { color: var(--mint-400); border-color: var(--mint-700); }
 .draft-preset__tag.is-rec { color: var(--ice); border-color: rgba(159, 212, 255, .45); }
 .draft-preset__tag.is-off { color: var(--text-dim); border-style: dashed; border-color: rgba(255, 255, 255, .28); }
-/* the dropdown (bandDraft.js PresetPicker): the faction's icon before each name; the list floats (fixed, placed by the
-   script under or above the button) so opening it never grows the pane */
-.draft-preset__pick { display: flex; flex-direction: column; gap: .03rem; min-width: 0; }
-.draft-preset__sel, .draft-preset__opt { display: flex; align-items: center; gap: .06rem; width: 100%; min-width: 0; text-align: left;
-  font-size: max(.15rem, 10px); color: var(--text-hi); background: var(--bg-1); border: 1px solid var(--line-2); }
-.draft-preset__sel { height: max(.4rem, 26px); padding: 0 .08rem; }
-.draft-preset__sel:hover:not(:disabled), .draft-preset__sel[aria-expanded="true"] { border-color: var(--mint-700); }
-.draft-preset__sel:disabled { opacity: .6; }
-/* the row's name inside the button: only on a phone, where the row is its dropdown alone */
-.draft-preset__lbl { display: none; flex: none; color: var(--mint-400); white-space: nowrap; }
-.draft-preset__optname { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the dropdown (bandDraft.js PresetPicker = the shared Dropdown, components.css 「dropdown」): the faction's icon before each
+   name. The key 自选预设 inside the button only where the row has no head of its own (a phone's short pane, below) */
+.draft-preset__dd { align-self: flex-start; max-width: 100%; }
+.draft-preset__dd .dd__k { display: none; }
 /* the icon's states (no words): no preset = the icon left uncoloured, grey (maintainer 2026-10-13); off this match = the
-   briefing's img_bond_banned mark on its corner (local art; without it the dimmed name below) */
-.draft-preset__icw { position: relative; flex: none; display: inline-grid; place-items: center; margin-right: .04rem; }
-.is-empty .draft-preset__ico.chat__facico { background: var(--text-dim); }
-.is-empty > .draft-preset__optname { color: var(--text-lo); }
+   briefing's img_bond_banned mark on its corner (local art; without it the icon dimmed) */
+.draft-preset__icw { position: relative; }
+.draft-preset__icw .draft-preset__ico { width: 100%; height: 100%; }
+.draft-preset__icw.is-empty .draft-preset__ico.chat__facico { background: var(--text-dim); }
+.draft-preset__icw.is-off { opacity: .45; }
 /* the briefing's place for it: top-right of the icon (client: img_bond_banned at (29, 32) from the disc's middle) */
 .draft-preset__ban { position: absolute; right: -.07rem; top: -.07rem; width: max(.18rem, 13px); height: max(.18rem, 13px); pointer-events: none;
   filter: drop-shadow(0 0 1px #000); }
-.draft-preset__ico.chat__facico { width: max(.22rem, 17px); height: max(.22rem, 17px); }
-.draft-preset__ico.is-glyph { flex: none; width: max(.2rem, 15px); height: max(.2rem, 15px); color: var(--mint-400); }
-.draft-preset__caret { flex: none; margin-left: auto; width: 0; height: 0; border-left: .05rem solid transparent; border-right: .05rem solid transparent;
-  border-top: .06rem solid var(--text-lo); }
-.draft-preset__sel[aria-expanded="true"] .draft-preset__caret { transform: rotate(180deg); }
-.draft-preset__list { position: fixed; z-index: 30; visibility: hidden; overflow-y: auto; list-style: none; margin: 0; padding: .03rem;
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .03rem;
-  background: rgba(8, 11, 10, .98); border: 1px solid var(--mint-700); box-shadow: 0 .08rem .24rem rgba(0, 0, 0, .6); }
-.draft-preset__opt { height: max(.34rem, 24px); padding: 0 .06rem; background: rgba(255, 255, 255, .04); border-color: transparent; }
-.draft-preset__opt:hover { background: rgba(255, 255, 255, .1); border-color: var(--fac, var(--line-3)); }
-.draft-preset__opt.is-on { border-color: var(--fac, var(--mint-400)); box-shadow: inset 0 0 0 1px var(--fac, var(--mint-400)); }
-.draft-preset__sel.is-off .draft-preset__optname, .draft-preset__opt.is-off .draft-preset__optname { color: var(--text-lo); }
+.draft-preset__ico.is-glyph { color: var(--mint-400); }
 /* the slots by tier (maintainer decision 2026-10-13): a plate per tier — the stage info's group bar
    (prefab_auto_chess_stage_info_chess_banned_group img_bkg = img_content_bkg, a flat rgb(31, 31, 31) at 40 %) over the dark
    list panel it lies on in the client (the briefing's .brief-banned), so it reads as a box on this lighter pane — with a

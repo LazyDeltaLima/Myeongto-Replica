@@ -25,7 +25,7 @@
 // (ui/factionPick.js applyPresetChoice: the chat faction follows; a faction this match disables is still applied, 本局禁用).
 // Once my pick has landed, the row of my strategy applies a new choice at once (the faction row under the order list did
 // that until 2026-10-13 and is gone, maintainer request; no 「…预设已套用 · 撤销」 notice in the draft either, maintainer
-// request 2026-10-13). The choice is a dropdown of our own (PresetPicker) so each faction carries its icon. The preview
+// request 2026-10-13). The choice is the shared Dropdown (PresetPicker) so each faction carries its icon. The preview
 // shows each slot's tier and operator icon (name in the tooltip). A linked strategy's card carries the faction's badge. After the last pick
 // a timed draft kept 编队确认 (m.public.draft.confirm, the server's DRAFT_CONFIRM_SECONDS): the row could still change the
 // picks, 准备完毕 (g.draftReady) ended it once every human was done — switched off on the server since 2026-10-13
@@ -49,8 +49,8 @@
 // a turn change (a pick, a skip, a turn that runs out, an AI pick) closes it, the end of the draft unmounts it, and it
 // never touches the highlighted band or the buttons.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Button, Icon, MicroLabel, TierChip, useTicker, secondsLeft } from '../ui/components.js';
+import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
+import { html, Button, Icon, Dropdown, MicroLabel, TierChip, useTicker, secondsLeft } from '../ui/components.js';
 import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, namesHead } from '../ui/gameComponents.js';
 import { chessAvatarUrl, chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { CARD_KEY, cardStore, seatOperator, seatArtSrc, seatCardSkin } from '../ui/seatArt.js';
@@ -413,55 +413,17 @@ export function presetOptions(presets, off, { keep = true } = {}) {
 }
 
 /**
- * The 自选预设 dropdown (maintainer request 2026-10-13: an icon before each faction — a native <select> draws no image):
- * a button showing the choice, and the list floating over the pane (fixed: the pane's overflow cannot cut it; under the
- * button, or above it without room below). Escape, a tap outside, a scroll or a resize closes it. No words beside the names (maintainer decision 2026-10-13): a faction without a
- * preset has its icon left uncoloured (grey), a faction this match disables carries the
- * briefing's own img_bond_banned mark top-right of its icon (as the briefing draws it; without that local art the dimmed
- * name); both say so in the tooltip.
+ * The 自选预设 dropdown: the shared Dropdown (ui/components.js; docs/rules/ui.md 「공용 드롭다운」, maintainer decision
+ * 2026-12-20) whose items carry the faction's icon (maintainer request 2026-10-13: a native <select> draws no image).
+ * No words beside the names (maintainer decision 2026-10-13): a faction without a preset has its icon left uncoloured
+ * (grey), a faction this match disables carries the briefing's own img_bond_banned mark top-right of its icon (as the
+ * briefing draws it; without that local art the dimmed icon); both say so in the tooltip of the icon and of the button.
+ * A banned faction can still be chosen (it is applied, 本局禁用), so no item is `off`. The key 自选预设 shows in the
+ * button only where the row has no head of its own (a phone's short pane, css/screens/draft.css).
  * @param {{ choice: string, presets: Record<string, Bag>, off: string[]|null, locked: boolean, onChoice: (v: string) => void,
  *   keep?: boolean }} props keep: offer 保持当前编队 (presetOptions)
  */
 export function PresetPicker({ choice, presets, off, locked, onChoice, keep = true }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(/** @type {HTMLElement | null} */ (null));
-  useEffect(() => { if (locked) setOpen(false); }, [locked]);
-  // the opened list floats over the pane (maintainer request 2026-10-13: opening it must not grow the pane into a scroll):
-  // fixed under the button, or above it when the viewport has no room below, as wide as the button
-  useLayoutEffect(() => {
-    if (!open) return;
-    const btn = ref.current?.querySelector('.draft-preset__sel');
-    const list = /** @type {HTMLElement | null | undefined} */ (ref.current?.querySelector('.draft-preset__list'));
-    if (!btn || !list) return;
-    const r = btn.getBoundingClientRect();
-    const h = list.offsetHeight;
-    const below = window.innerHeight - r.bottom - 4;
-    const up = h > below && r.top - 4 > below;
-    list.style.left = `${r.left}px`;
-    list.style.width = `${r.width}px`;
-    list.style.top = up ? `${Math.max(4, r.top - 2 - h)}px` : `${r.bottom + 2}px`;
-    list.style.maxHeight = `${Math.max(below, r.top - 4) - 2}px`;
-    list.style.visibility = 'visible';
-  }, [open]);
-  useEffect(() => {
-    if (!open) return undefined;
-    /** @param {Event} e */
-    const away = (e) => { if (ref.current && !ref.current.contains(/** @type {Node | null} */ (e.target))) setOpen(false); };
-    /** @param {KeyboardEvent} e */
-    const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
-    // a fixed list would stay behind when the pane scrolls or the window resizes: close it instead
-    /** @param {Event} e */
-    const moved = (e) => { if (!ref.current?.querySelector('.draft-preset__list')?.contains(/** @type {Node | null} */ (e.target))) setOpen(false); };
-    const resized = () => setOpen(false);
-    document.addEventListener('pointerdown', away, true);
-    document.addEventListener('keydown', esc, true);
-    document.addEventListener('scroll', moved, true);
-    window.addEventListener('resize', resized);
-    return () => {
-      document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true);
-      document.removeEventListener('scroll', moved, true); window.removeEventListener('resize', resized);
-    };
-  }, [open]);
   const opts = presetOptions(presets, off, { keep });
   const cur = opts.find((o) => o.v === choice) || opts[0];
   const ban = localAsset('ui/outer', 'img_bond_banned');
@@ -469,23 +431,13 @@ export function PresetPicker({ choice, presets, off, locked, onChoice, keep = tr
   const tip = (o) => [o.label, o.empty && t('尚未设置预设'), o.off && t('本局禁用')].filter(Boolean).join(' · ');
   // 保持当前编队 ✓ / 不使用预设 − (glyphs: they have no faction icon)
   /** @param {PresetOption} o */
-  const line = (o) => html`<span class="draft-preset__icw">${o.f ? html`<${FactionIcon} f=${o.f} class="chat__facico draft-preset__ico" />`
+  const icon = (o) => () => html`<span class=${cx('dd__i', 'draft-preset__icw', o.empty && 'is-empty', o.off && !ban && 'is-off')} title=${tip(o)} style=${o.f ? `--fac:${o.f.color}` : null}>
+    ${o.f ? html`<${FactionIcon} f=${o.f} class="chat__facico draft-preset__ico" />`
     : html`<${Icon} name=${o.v === KEEP_LINK ? 'check' : 'minus'} class="draft-preset__ico is-glyph" />`}
-    ${o.off && ban ? html`<img class="draft-preset__ban" src=${ban} alt="" draggable=${false} />` : null}</span><span class="draft-preset__optname">${o.label}</span>`;
-  /** @param {PresetOption} o */
-  const stateCls = (o) => cx(o.empty && 'is-empty', o.off && 'is-off');
-  return html`<div class="draft-preset__pick" ref=${ref}>
-    <button type="button" id="draft-preset-sel" data-testid="draft-preset-select" data-value=${cur.v}
-      aria-haspopup="listbox" aria-expanded=${open ? 'true' : 'false'} disabled=${locked} style=${cur.f ? `--fac:${cur.f.color}` : null}
-      class=${cx('draft-preset__sel', stateCls(cur))} title=${tip(cur)}
-      onClick=${() => setOpen(!open)}><span class="draft-preset__lbl" aria-hidden="true">${t('自选预设')} · </span>${line(cur)}<i class="draft-preset__caret" aria-hidden="true"></i></button>
-    ${open ? html`<ul class="draft-preset__list" role="listbox" aria-label=${t('自选预设')}>
-      ${opts.map((o) => html`<li key=${o.v} role="option" aria-selected=${o.v === choice ? 'true' : 'false'}>
-        <button type="button" class=${cx('draft-preset__opt', o.v === choice && 'is-on', stateCls(o))} data-preset=${o.v} title=${tip(o)}
-          style=${o.f ? `--fac:${o.f.color}` : null} onClick=${() => { setOpen(false); if (o.v !== choice) onChoice(o.v); }}>${line(o)}</button>
-      </li>`)}
-    </ul>` : null}
-  </div>`;
+    ${o.off && ban ? html`<img class="draft-preset__ban" src=${ban} alt="" draggable=${false} />` : null}</span>`;
+  const items = opts.map((o) => ({ value: o.v, label: o.label, icon: icon(o) }));
+  return html`<${Dropdown} class="draft-preset__dd" items=${items} value=${cur.v} set=${false} disabled=${locked} onChange=${onChoice}
+    label=${t('自选预设')} ariaLabel=${t('自选预设')} title=${tip(cur)} id="draft-preset-sel" data-testid="draft-preset-select" />`;
 }
 
 /**
@@ -560,7 +512,7 @@ export function DraftPresetRow({ band, choice, link, presets, base, live, off, l
       })}
     </div>`)}</div>
     <div class="draft-preset__foot">
-      <label class="draft-preset__keep" title=${t('确认选择时套用，超时自动选择时也会套用；选择阵营预设时聊天阵营一并切换')}><input type="checkbox"
+      <label class="draft-preset__keep tapx" title=${t('确认选择时套用，超时自动选择时也会套用；选择阵营预设时聊天阵营一并切换')}><input type="checkbox"
         checked=${remember && choice !== KEEP_LINK} disabled=${locked || choice === KEEP_LINK} onChange=${(/** @type {{ currentTarget: HTMLInputElement }} */ e) => onRemember(e.currentTarget.checked)} />${t('记住此策略的预设')}</label>
       ${onEdit ? html`<${Button} variant="ghost" size="sm" icon="edit" class="draft-preset__edit" data-testid="draft-preset-edit" disabled=${locked}
         title=${t('在自选编队中编辑此预设')} onClick=${() => onEdit()}>${t('编辑自选编队')}<//>` : null}

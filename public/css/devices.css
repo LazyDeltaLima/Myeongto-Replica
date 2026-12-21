@@ -65,7 +65,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
    same sideways). The groups are listed after this rule; test/ui/devices.e2e.test.js 「touch areas never take a neighbour's press」 sweeps every screen. */
 :where(.sp-coarse) :where(.tapx, .gtop__exit, .gtop__iconbtn, .enemybtn, .readybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
   .toolbtn, .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
-  .modal__close, .tabs__tab, .btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
+  .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab) {
   position: relative;
@@ -73,7 +73,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse :is(.readybtn, .toolbtn)::after,
 .sp-coarse :is(.tapx, .gtop__exit, .gtop__iconbtn, .enemybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
   .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
-  .modal__close, .tabs__tab, .btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
+  .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab):where(:not(.readybtn, .toolbtn))::before {
   content: '';
@@ -119,7 +119,16 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* stacked pairs: the lower one grows down — an empty seat card's 添加 AI 队友 under its 邀请, the 自选 preset slots over
    编辑; the strategy draft's 查看禁用 / 技能与模组 (full-width, between the order list's avatars and the tip) stay as drawn */
 .rseat__add, .draft-preset__edit, .draft-detail__btns { --tap-top: 0%; --tap-ty: 0%; }
-.draft-order__info, .draft-order__loadout { --tap-h: 100%; }
+/* the strategy draft's side column (bandDraft.js): 敌方情报 | 盟约信息 side by side (not sideways), 干员调配 under them .1rem
+   apart. The pair stands under the order list's last avatar (a control: a press on it opens that player's card), so it does
+   not grow upwards and stays at its drawn height (24 px or more, listed in the audit spec's tap.except); 干员调配 grows
+   downwards, over the tip and the panel's end */
+.draft-order__info { --tap-h: 100%; }
+.draft-order__loadout { --tap-top: 0%; --tap-ty: 0%; }
+/* 「记住此策略的预设」: the 13 px check box is no target, its label (class tapx) is — a press on the text toggles it. 3/3: centred
+   in the band (the band's own height, short of the cards under it); 2/3: downwards only, 24 px, under the slots */
+.dcpreset__keep { --tap-w: 100%; --tap-h: max(.5rem, 30px); }
+.draft-preset__keep { --tap-w: 100%; --tap-h: 24px; --tap-top: 0%; --tap-ty: 0%; }
 /* buttons under a block they must not reach into: a dialog's footer (the scrolled body above it), the title's 玩法说明 /
    ⚙ / ⛶ (under 开始) and 服务器信息 (under ⛶) */
 .modal__actions, .title-conn__tools, .title-links { --tap-top: 0%; --tap-ty: 0%; }

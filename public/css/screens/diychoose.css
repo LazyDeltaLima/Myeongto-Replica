@@ -31,9 +31,9 @@
 }
 .dchoose__body.is-ready .dcpreset { left: 0; }
 .dcpreset__k { display: flex; flex-direction: column; flex: none; line-height: 1.15; }
-.dcpreset__k b { font-weight: 700; color: #f2f2f2; white-space: nowrap; }
-.dcpreset .draft-preset__pick { flex: none; width: max(2.3rem, 140px); }
-.dcpreset .draft-preset__lbl { display: none; }
+.dcpreset__k b { font-weight: 700; line-height: 1.3; color: #f2f2f2; white-space: nowrap; }
+.dcpreset .draft-preset__dd { flex: none; align-self: center; }
+.dcpreset__keep input { accent-color: var(--mint-500); }
 .dcpreset__keep { display: inline-flex; align-items: center; gap: .05rem; flex: none; white-space: nowrap; font-size: max(.13rem, 10px); color: #c3cac7; cursor: pointer; }
 .dcpreset__hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: max(.12rem, 10px); color: #9aa3a0; }
 .dcpreset.is-locked { opacity: .55; }
@@ -163,6 +163,8 @@
 .dchoose__btn.is-cancel { background: var(--dc-cancel, linear-gradient(90deg, #e8e8e8, #bdbdbd)) center / 100% 100% no-repeat; }
 .dchoose__btn:disabled { cursor: default; filter: grayscale(.4) brightness(.85); }
 .dchoose__btn:focus-visible { outline: .03rem solid #fff; outline-offset: .02rem; }
+/* `all: unset` reset the position the touch hit area (devices.css, listed there) hangs on */
+.sp-coarse .dchoose__btn { position: relative; }
 
 /* ---- phones (landscape, short): smaller cards and bar ---- */
 @media (max-height: 520px) {

@@ -106,7 +106,7 @@ describe('3/3 自选预设 box: the lineup it shows is the match\'s (real server
         };
       });
       await page.click(box);
-      await page.click('.draft-preset__opt[data-preset="yan"]');
+      await page.click('.dd-list [role="option"][data-value="yan"]');
       assert.equal(await page.$eval('[data-testid="diy-choose-ready"]', (el) => el.disabled), true, '准备就绪 waits while the box applies');
       await page.click('[data-testid="diy-choose-ready"]');
       await page.waitForSelector(`${box}:not([disabled])`, { timeout: 10000 });

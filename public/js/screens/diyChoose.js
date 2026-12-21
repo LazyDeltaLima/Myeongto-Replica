@@ -146,7 +146,7 @@ export function DiyPresetBox({ bandId, band, off, locked, onBusy }) {
     <span class="dcpreset__k"><${MicroLabel} tone="mint">DIY PRESET</${MicroLabel}><b>${t('自选预设')}</b></span>
     <${PresetPicker} choice=${choice} presets=${presets} off=${off} locked=${locked || busy} onChoice=${pick} keep=${false} />
     ${tags.map((k) => html`<span key=${k} class=${`draft-preset__tag is-${TAG[k][0]}`}>${TAG[k][1]}</span>`)}
-    <label class="dcpreset__keep" title=${t('选择阵营预设时聊天阵营一并切换')}><input type="checkbox" checked=${remember} disabled=${locked}
+    <label class="dcpreset__keep tapx" title=${t('选择阵营预设时聊天阵营一并切换')}><input type="checkbox" checked=${remember} disabled=${locked}
       onChange=${(/** @type {{ currentTarget: HTMLInputElement }} */ e) => keep(e.currentTarget.checked)} />${t('记住此策略的预设')}</label>
     <span class="dcpreset__hint">${t('切换预设后，下方卡片换成该预设的编队；已选择的卡片只保留干员未变的位置')}</span>
   </div>`;
