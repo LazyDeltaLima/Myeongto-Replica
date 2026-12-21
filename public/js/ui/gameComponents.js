@@ -183,6 +183,33 @@ export function withoutNameHead(text, name) {
   return head ? s.slice(head.length).replace(/^\s+/, '') : s;
 }
 
+/**
+ * The 【effect】 head in front of a strategy's description, for a view titled with the strategy's own name (the strategy
+ * select, the 队员信息 strategy window): '' when the text already opens with it (the Korean and English tables write
+ * 「[집중 케어]」 / 「[Intensive Monitoring]」, so a 【…】 head in front of them said the name twice — namesHead).
+ * @param {{ effectName?: string }} band @param {string} text
+ */
+export function bandEffectHead(band, text) {
+  const n = band.effectName;
+  return !n || namesHead(text, n) ? '' : `【${n}】`;
+}
+
+/**
+ * A strategy's name over its text: the right HUD's 查看 detail (ui/bandSkill.js, the active 指令's stage) and the
+ * 队员信息 strategy window (ui/playerDetail.js, a player's strategy) are this one panel (css/screens/game-panels.css
+ * .bskill__detail; the window's larger letters are a modifier class of its own, css/player-detail.css .pdetail__look).
+ * @param {{ name: string, text: string, head?: string, class?: string, [key: string]: unknown }} props
+ *   text: rich text (a description's descRaw); head: plain text in front of it (bandEffectHead), one
+ *   rich text with it (the HUD's markup as it was: one p.rt — .rt alone would collapse the text's line breaks); the rest goes on the
+ *   panel (role, aria-label, pointer handlers — a ref does not reach it: Preact keeps a component's ref)
+ */
+export function BandTip({ name, text, head = '', class: cls, ...rest }) {
+  return html`<div class=${cx('bskill__detail', cls)} ...${rest}>
+    <b class="bskill__name">${name}</b>
+    <${RichText} as="p" class="bskill__desc" text=${`${head}${text}`} />
+  </div>`;
+}
+
 /** Golden (elite) chess? @param {PieceLike | null | undefined} piece @param {{ isGolden?: unknown } | null} [chess] */
 export const isGoldenPiece = (piece, chess) => !!(piece?.golden || chess?.isGolden || (typeof piece?.id === 'string' && /_b$/.test(piece.id) && piece.kind !== 'item'));
 

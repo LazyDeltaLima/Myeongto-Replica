@@ -2705,8 +2705,8 @@ upstream 0.3.3(`dev` eff7d93ab)의 공식 느낌 화면을 손으로 이식한�
 ## 전략 효과 이름은 한 번 (2026-12-21, 관리자 제보)
 
 - 전략 설명(`bands.json` `desc`·`descRaw`)은 모든 언어에서 효과 이름 머리로 시작한다: 중국어 「【协力共进】」, 한국어·영어 표는 「[협력 전진]」·「[Joint Advance]」. 효과 이름을 제목으로 따로 보이는 화면은 설명의 그 머리를 떼고 보인다 — 「본 판 정보」 서랍의 전략 칸(전략 이름 옆 작은 효과 이름), 강화 효과 목록(항목 이름), S.W.E.E.P. 보고서 전략 상세(효과 이름 제목). 전에는 셋 다 「협력 전진」을 두 번 보였다(관리자 제보 2026-12-21: 전략 팽 `band_fang`). 전략 선택 화면의 설명은 제목이 전략 이름이라 거꾸로, 머리가 없는 설명에만 「【효과】」를 앞에 붙인다.
-- 한 곳에서 판정한다: `ui/gameComponents.js` `namesHead`(설명이 이미 이름을 머리로 다는지 — 【…】와 [ … ] 둘 다)·`withoutNameHead`(맨 앞 머리와 그 뒤 빈칸·줄바꿈을 뗌), 전략 선택의 `screens/bandDraft.js bandEffectHead`도 `namesHead`를 읽는다. 이름과 똑같은 머리만 뗀다 — 규정 단계 머리 「【溃心领域-1级】」(단계가 붙음)는 그대로. 액티브 전략 툴팁은 제목이 전략 이름이라 설명을 그대로 둔다.
-- 재발 방지: `test/ui/bandDraft.test.js` 「views titled with the effect name drop the text's own head」(두 시즌·모든 언어의 전략 전부), `test/ui/player-detail.test.js` 「the strategy 🔍 opens…」(서랍의 실제 설명).
+- 한 곳에서 판정한다: `ui/gameComponents.js` `namesHead`(설명이 이미 이름을 머리로 다는지 — 【…】와 [ … ] 둘 다)·`withoutNameHead`(맨 앞 머리와 그 뒤 빈칸·줄바꿈을 뗌), 전략 이름을 제목으로 단 곳의 「【효과】」 머리 `bandEffectHead`(전략 선택은 아직 `screens/bandDraft.js`의 같은 함수, 팀원 정보 창 전략 창은 `ui/gameComponents.js`)도 `namesHead`를 읽는다. 이름과 똑같은 머리만 뗀다 — 규정 단계 머리 「【溃心领域-1级】」(단계가 붙음)는 그대로. 액티브 전략 툴팁은 제목이 전략 이름이라 설명을 그대로 둔다.
+- 재발 방지: `test/ui/bandDraft.test.js` 「views titled with the effect name drop the text's own head」(두 시즌·모든 언어의 전략 전부), `test/ui/player-detail.test.js` 「the strategy 🔍 opens a small window…」(전략 창의 실제 설명).
 
 ## upstream 0.3.3 화면 가져오기 — 대기실·협의 가동 (관리자 결정 2026-11-07)
 
@@ -3254,11 +3254,16 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
     `detail_list_back`은 Sliced(64×68, 테두리 왼 7·아래 10·오른 9·위 11)라 9-slice 마스크(`-webkit-mask-box-image`, --k 단위)로 칠한다 — 한 장을 100 % × 100 %로
     늘린 마스크는 5단위 모서리가 상자와 같이 늘어 길고 납작한 곡선이 됐다(관리자 제보 2026-11-19 「모서리 라운드 처리가 이상해」). 그림이 없거나 마스크
     테두리를 못 쓰는 브라우저(Firefox)는 같은 색의 둥근 상자(반지름 5단위). 재발 방지: `test/ui/player-detail.test.js` 「white sprites the client tints are masks」.
-- 전략 🔍(관리자 결정 2026-12-21): 줄 끝 전략 칸(`part_team_info`: 초상 `team_avatar`·틀 `team_check_frame`·🔍 `team_check_icon`) 전체가 단추이고, 누르면 이 창을
-  닫고 「본 판 정보」 서랍을 그 플레이어의 전략(「STRATEGY // ○○의 전략」 — 팀원 진지를 볼 때의 그 칸, 자기 줄은 「나의 전략」)으로 연다. 서랍이 닫히거나 「적 정보」
-  탭으로 가면 다시 자기(또는 보고 있는 진지의) 전략. 새 창을 만들지 않고 있는 칸을 다시 쓴다(관리자 결정 — 시안 없음). 누름 영역은 최소 44 px. 전략이 없는 줄은
-  그림만. [추정·화면: 공식 🔍가 여는 것은 못 봄 — 같은 이름의 공용 전략 상세 창 `auto_chess_band_detail_dialog`(박사 아바타·이름·「의 전략」·#번호, 전략 초상·초기
-  체력, 전략 이름, 설명)로 읽힘, mix-Q 「팀원 정보 화면」 ③] `ui/playerDetail.js onBand` → `ui/teamPanel.js` → `screens/game.js`(`bandPid`).
+- 전략 🔍(관리자 결정 2026-12-21, 시안 C — 처음의 「본 판 정보」 서랍 열기를 바꿈): 줄 끝 전략 칸(`part_team_info`: 초상 `team_avatar`·틀
+  `team_check_frame`·🔍 `team_check_icon`) 전체가 단추이고(누름 영역 최소 44 px), 그 플레이어의 전략 이름·설명만 보이는 작은 창을 이 창 위에 같이 띄운다.
+  창은 오른쪽 HUD 전략 「보기」 설명 판(`.bskill__detail`)과 한 부품(`ui/gameComponents.js BandTip`)이고 글자만 크게: 이름 24·설명 20단위(HUD는 20·16),
+  휴대폰에서도 13·11 px 아래로 안 감, 폭 440단위, 긴 설명은 판 안에서만 스크롤. 자리는 「보기」처럼 누른 🔍 왼쪽 12단위, 위는 🔍 가운데에서 80단위 위,
+  화면 밖이면 안으로. 열고 닫기: 마우스를 🔍에 올리면 뜨고 🔍와 창에서 떠나면 닫힘(사이를 건너는 0.15초), 누르면 열려 남음(마우스가 올라가 있던
+  🔍를 눌러도 남음 — 닫히면 누른 뜻과 반대), 남은 창은 그 🔍를 다시 누르거나 창 밖을 누르거나 Esc로 닫음; 창 밖 누르기·Esc는 작은 창만 닫고 이 창은
+  남는다(다른 줄의 🔍를 누르면 그 줄로 옮김). 설명 머리는 제목이 전략 이름이라 「【효과】」를 한 번(`bandEffectHead`, 위 「전략 효과 이름은 한 번」).
+  전략이 없는 줄은 그림만. [추정·화면: 공식 🔍가 여는 것은 못 봄 — 같은 이름의 공용 전략 상세 창 `auto_chess_band_detail_dialog`(박사 아바타·이름·
+  「의 전략」·#번호, 전략 초상·초기 체력, 전략 이름, 설명)로 읽히나 그 창은 크다는 관리자 판단으로 쓰지 않음, mix-Q 「팀원 정보 화면」 ③]
+  `ui/playerDetail.js BandLook`·`nextBandLook` ← `ui/teamPanel.js`(상태). 재발 방지: `test/ui/player-detail.test.js` 「the strategy 🔍 opens a small window」.
 - 맹약 칸 = 위 HUD 맹약 칸(`.bslot`: 원판·문양·중첩 수·이름, 같은 글꼴)을 줄 높이의 0.8로 줄인 것, 단계 Ⅰ·Ⅱ와 「n/m」은 뺀다(관리자 결정 2026-11-15 — 공식
   `autochess_player_detail_bond_item`에 단계 노드가 없음). 하나도 없으면 공식 `icon_noinfo`(「NO INFO」).
 - 맹약·오퍼레이터 목록이 칸을 넘으면 가로로 넘긴다 — 공식 `part_bond`·`part_operator`는 Scroll View, 넘칠 때 오른쪽에 `list_arrow`. 위 HUD 맹약 칸과 같은 처리기(`ui/bondStrip.js H_SCROLL`)로 세로 휠이 가로로 넘기고 마우스로 끌어 넘기며, 터치는 브라우저 기본 스크롤(관리자 제보 2026-11-20 「맹약이 길어지면 스크롤이 안 됨」 — 전에는 `overflow-x`만 있어 마우스로는 넘길 수 없었다). 재발 방지: `test/ui/player-detail.test.js` 「the bond and operator lists scroll」.

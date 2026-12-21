@@ -173,8 +173,10 @@ test("the bond and operator lists scroll as the HUD strip does: a vertical wheel
   assert.equal(prevented, 1);
 });
 
-test("the strategy 🔍 opens that player's strategy in the 本局信息 drawer, its text naming the effect once", async () => {
-  // the browser data store reads the strategies from disk (the default season's file: band_fang)
+test("the strategy 🔍 opens a small window of that player's strategy over the dialog, its text naming the effect once", async () => {
+  // maintainer decision 2026-12-21 (mockup C): the right HUD's 查看 panel beside the 🔍; the dialog stays under it, a press
+  // outside or Esc closes the window alone (docs/rules/ui.md 「팀원 정보 창」). The browser data store reads the strategies
+  // from disk (the default season's file: band_fang).
   const saved = globalThis.fetch;
   globalThis.fetch = async (url) => {
     const name = String(url).split('?')[0].split('/').pop();
@@ -182,31 +184,75 @@ test("the strategy 🔍 opens that player's strategy in the 本局信息 drawer,
   };
   try {
     const { data } = await import('../../public/js/data.js');
+    const { nextBandLook, bandLookKey, bandLookView } = await import('../../public/js/ui/playerDetail.js');
     await data.loadAll('bands');
     const players = [{ playerId: 'p_0', name: 'A', bandId: 'band_fang' }, { playerId: 'p_1', name: 'B', bandId: 'band_fang' }, { playerId: 'p_2', name: 'C' }];
     const geo = { left: 0, top: 0, width: 900, height: 300, k: 1,
       rows: [0, 1, 2].map((i) => ({ top: i * 100, height: 100, hole: 98, at: 10, ah: 80 })) };
-    const picked = [];
+    const acts = [];
+    const onLook = (kind, pid) => acts.push(pid ? `${kind}:${pid}` : kind);
     const cells = (v) => [...walk(v)].filter((n) => hasClass(n, 'pdetail__band'));
-    const on = cells(PlayerDetail({ players, myId: 'p_0', geo, onBand: (id) => picked.push(id) }));
+    const on = cells(PlayerDetail({ players, myId: 'p_0', geo, onLook }));
     assert.deepEqual(on.map((n) => n.type), ['button', 'button', 'div'], 'a strategy portrait is the 🔍 button; a player without one keeps the plain cell');
     on[1].props.onClick();
-    assert.deepEqual(picked, ['p_1'], "the 🔍 hands that row's player on (docs/rules/ui.md 「팀원 정보 창」)");
-    assert.ok(cells(PlayerDetail({ players, myId: 'p_0', geo })).every((n) => n.type === 'div'), 'no onBand: the portrait only shows');
+    on[1].props.onPointerEnter({ pointerType: 'mouse' });
+    on[1].props.onPointerLeave({ pointerType: 'mouse' });
+    on[1].props.onPointerEnter({ pointerType: 'touch' });
+    assert.deepEqual(acts, ['press:p_1', 'enter:p_1', 'leave:p_1'], "the 🔍 reports its row's player: a press, a mouse over and off (a touch only presses)");
+    assert.ok(cells(PlayerDetail({ players, myId: 'p_0', geo })).every((n) => n.type === 'div'), 'no onLook: the portrait only shows');
 
-    const panel = read('public/js/ui/teamPanel.js');
-    assert.match(panel, /onBand=\$\{onBand \? \(\/\*\* @type \{string\} \*\/ id\) => \{ setDetail\(false\); onBand\(id\); \} : null\}/, 'the dialog closes as the drawer opens');
-    const game = read('public/js/screens/game.js');
-    assert.match(game, /onBand=\$\{\(\/\*\* @type \{string\} \*\/ id\) => \{ setBandPid\(id\); setDrawer\('info'\); \}\}/, 'game.js opens 本局信息 on that player');
-    assert.match(game, /const bandOf = bandPid \|\| scoutPid;/, "the drawer's strategy is the 🔍's player before the scouted board's");
+    // the window's state: a press opens and closes it, a mouse opens it until it leaves, a pressed one outlasts the mouse
+    let l = nextBandLook(null, 'press', 'p_1');
+    assert.deepEqual(l, { pid: 'p_1', by: 'press' });
+    assert.deepEqual(nextBandLook(l, 'press', 'p_0'), { pid: 'p_0', by: 'press' }, "another row's 🔍 moves the window there");
+    assert.equal(nextBandLook(l, 'press', 'p_1'), null, 'its own 🔍 again closes it');
+    assert.equal(nextBandLook(l, 'leave'), l, 'a pressed window stays as the mouse leaves');
+    assert.equal(nextBandLook(l, 'enter', 'p_0'), l, 'and a mouse over another 🔍 does not take it');
+    assert.equal(nextBandLook(l, 'close'), null);
+    l = nextBandLook(null, 'enter', 'p_1');
+    assert.deepEqual(l, { pid: 'p_1', by: 'hover' });
+    assert.equal(nextBandLook(l, 'leave'), null, 'a hovered window closes as the mouse leaves');
+    assert.deepEqual(nextBandLook(l, 'press', 'p_1'), { pid: 'p_1', by: 'press' }, "a mouse's press on the hovered 🔍 keeps the window (it was there first)");
 
-    const { InfoTab } = await import('../../public/js/ui/enemyDrawer.js');
+    // the open window: the row's 🔍 marked, the window in the dialog, its veil only when pressed
+    const dlg = PlayerDetail({ players, myId: 'p_0', geo, look: { pid: 'p_1', by: 'press' }, onLook });
+    assert.ok(hasClass(dlg, 'pdetail') && hasClass(dlg, 'is-looking'), 'the dialog stays, under the window');
+    assert.deepEqual(cells(dlg).map((n) => hasClass(n, 'is-on')), [false, true, false]);
+    const win = [...walk(dlg)].find((n) => n.type?.name === 'BandLook');
+    assert.ok(win && win.props.player.playerId === 'p_1' && win.props.by === 'press', 'the window of the pressed row');
+    assert.ok(![...walk(PlayerDetail({ players, myId: 'p_0', geo, look: { pid: 'p_2', by: 'press' }, onLook }))].some((n) => n.type?.name === 'BandLook'),
+      'none for a player without a strategy');
+
+    acts.length = 0;
+    const [veil, box] = bandLookView({ player: players[1], by: 'press', onLook });
+    let stopped = 0;
+    veil.props.onPointerDown({ preventDefault() {}, stopPropagation() { stopped++; } });
+    assert.deepEqual(acts, ['close'], 'a press outside closes the window');
+    assert.equal(stopped, 1, "and goes no further: the dialog's own veil does not close the dialog");
+    assert.equal(bandLookView({ player: players[1], by: 'hover', onLook })[0], null, 'a hovered window puts no veil up');
+    acts.length = 0;
+    let esc = 0;
+    assert.equal(bandLookKey({ key: 'Escape', preventDefault() {}, stopImmediatePropagation() { esc++; } }, onLook), true);
+    assert.equal(bandLookKey({ key: 'a', preventDefault() {}, stopImmediatePropagation() { esc++; } }, onLook), false);
+    assert.deepEqual(acts, ['close'], 'Esc closes the window alone');
+    assert.equal(esc, 1, 'before the other Esc listeners');
+
+    // the panel is the HUD 查看 detail's (one part), titled with the strategy's name: its text names the effect once
     const band = data.lookup('bands', 'band_fang');
-    const tab = InfoTab({ pub: null, priv: null, onChess: () => {}, bandId: 'band_fang', bandOwner: 'B' });
-    const desc = [...walk(tab)].find((n) => n.props?.class === 'iband__desc');
-    assert.ok(desc && band.effectName && String(band.descRaw || band.desc).startsWith(`【${band.effectName}】`), 'the case: a text opening with its effect');
-    assert.ok(!String(desc.props.text).includes(band.effectName),
-      `the drawer titles the strategy with 「${band.effectName}」, so its text drops the same head (docs/rules/ui.md 「전략 효과 이름은 한 번」): ${desc.props.text}`);
+    const tip = [...walk(box)].find((n) => n.type?.name === 'BandTip');
+    assert.ok(tip && tip.props.class === 'pdetail__look' && tip.props.name === band.name, 'the shared BandTip panel, the strategy name as its title');
+    const panel = tip.type(tip.props);
+    assert.ok(hasClass(panel, 'bskill__detail'), "the HUD 查看 detail's own panel class");
+    const desc = [...walk(panel)].find((n) => n.props?.class === 'bskill__desc');
+    const shown = String(desc.props.text);
+    assert.ok(band.effectName, 'the case: a strategy with an effect name');
+    assert.equal(shown.split(band.effectName).length - 1, 1, `the effect named once: ${shown}`);
+    assert.ok(shown.startsWith(`【${band.effectName}】`) || shown.startsWith(`[${band.effectName}]`), 'and as its head');
+
+    const panelSrc = read('public/js/ui/teamPanel.js');
+    assert.doesNotMatch(panelSrc, /onBand/, 'the 🔍 no longer closes the dialog for the 本局信息 drawer');
+    assert.doesNotMatch(read('public/js/screens/game.js'), /bandPid|onBand/, 'game.js no longer opens the drawer for it');
+    assert.match(read('public/js/ui/bandSkill.js'), /<\$\{BandTip\} role="tooltip"/, 'the HUD 查看 detail is the same panel');
   } finally {
     globalThis.fetch = saved;
   }

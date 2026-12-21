@@ -31,9 +31,7 @@ describe('the drawer shows the watched player\'s 策略 while scouting', () => {
   test('game.js derives the scouted player and hands bandId / bandOwner to the drawer (source)', () => {
     const game = read('public/js/screens/game.js');
     assert.match(game, /const scoutPid = watchingOther && field\?\.prep && typeof field\.fieldId === 'string' && field\.fieldId\.startsWith\('n:'\) \? field\.fieldId\.slice\(2\) : null/);
-    // the 队员信息 🔍's player first (ui/playerDetail.js onBand), else the scouted board's; one's own row is 我的策略
-    assert.match(game, /const bandOf = bandPid \|\| scoutPid;/);
-    assert.match(game, /const scoutBandId = bandOf && bandOf !== myId \? ownerBandId\(pub, bandOf\) : null/);
+    assert.match(game, /const scoutBandId = scoutPid \? ownerBandId\(pub, scoutPid\) : null/);
     assert.match(game, /bandId=\$\{scoutBandId\} bandOwner=\$\{scoutBandOwner\}/);
   });
 

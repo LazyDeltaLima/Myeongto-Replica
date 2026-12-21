@@ -14,8 +14,9 @@
 // portrait (its 🔍 likely opens the strategy's details), closing by a tap outside or on an avatar, an eliminated
 // player's row under the row_dead_cover, a solo match without the dialog (its list is hidden)]
 
+import { useEffect, useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, BondDisc, doctorNo } from './components.js';
-import { Img } from './gameComponents.js';
+import { Img, BandTip, bandEffectHead } from './gameComponents.js';
 import { sortBonds } from './gameLogic.js';
 import { bondIconUrl, bandIconUrl } from './assetUrls.js';
 import { bondBoardOf } from './hudArt.js';
@@ -129,19 +130,117 @@ function Operators({ lineup, own, skins }) {
   </div>`;
 }
 
+/** The strategy window's place in --u units (like the HUD 查看 detail): its right edge this far left of the pressed 🔍,
+ *  its top this far above the 🔍's middle, kept on screen (4 px from the edges). */
+const LOOK_GAP = 12, LOOK_LIFT = 80, LOOK_EDGE = 4;
+
+/**
+ * @typedef {{ pid: string, by: 'hover' | 'press' }} BandLookState  the strategy window open on a row: by a mouse over
+ *   its 🔍 ('hover': it closes as the mouse leaves) or by a press ('press': it stays until a press on the 🔍 again, outside
+ *   the window, or Esc)
+ * @typedef {'enter' | 'leave' | 'press' | 'close'} BandLookKind  a mouse over / off a 🔍 or the window, a press on a
+ *   🔍, a press outside the window or Esc
+ * @typedef {(kind: BandLookKind, pid?: string) => void} BandLookAct  ui/teamPanel.js bandLookAct
+ */
+
+/**
+ * The strategy window after one report: a mouse over a 🔍 opens it until the mouse leaves (as the right HUD's 查看,
+ * ui/bandSkill.js), a press on a 🔍 opens it to stay — a press on a hovered one keeps it (a mouse reaches the 🔍 before it
+ * presses: a toggle there would close what the press meant to open) — and a press on the 🔍 of a pressed one closes it;
+ * 'close' closes it.
+ * The 队员信息 dialog under it is never touched. ui/teamPanel.js delays a 'leave' a moment so the mouse can cross from the
+ * 🔍 to the window.
+ * @param {BandLookState | null} look @param {BandLookKind} kind @param {string} [pid]
+ * @returns {BandLookState | null}
+ */
+export function nextBandLook(look, kind, pid) {
+  if (kind === 'enter') return look?.by === 'press' || !pid ? look : { pid, by: 'hover' };
+  if (kind === 'leave') return look?.by === 'hover' ? null : look;
+  if (kind === 'press') return !pid || (look?.pid === pid && look.by === 'press') ? null : { pid, by: 'press' };
+  return null;
+}
+
+/**
+ * Esc while the window is open: it closes the window alone, before anything else that listens for the key.
+ * @param {{ key: string, preventDefault: () => void, stopImmediatePropagation: () => void }} e @param {BandLookAct} act
+ */
+export function bandLookKey(e, act) {
+  if (e.key !== 'Escape') return false;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  act('close');
+  return true;
+}
+
+/**
+ * The window's markup: the veil (a pressed window only) and the panel. null for a player whose strategy is unknown.
+ * @param {{ player: PdPlayer, by: BandLookState['by'], onLook: BandLookAct, box?: { current: HTMLDivElement | null } | null }} props
+ */
+export function bandLookView({ player, by, onLook, box = null }) {
+  const band = player.bandId ? data.lookup('bands', player.bandId) : null;
+  if (!band) return null;
+  const pid = player.playerId;
+  const text = band.descRaw || band.desc || '';
+  const mouse = (/** @type {{ pointerType?: string }} */ e) => e.pointerType === 'mouse';
+  return [by === 'press' ? html`<i key="veil" class="pdetail__lookveil" aria-hidden="true"
+      onPointerDown=${(/** @type {PointerEvent} */ e) => { e.preventDefault(); e.stopPropagation(); onLook('close'); }}></i>` : null,
+    html`<div key="look" ref=${box} class="pdetail__lookbox" data-testid="pdetail-look"
+        onPointerEnter=${(/** @type {PointerEvent} */ e) => { if (mouse(e)) onLook('enter', pid); }}
+        onPointerLeave=${(/** @type {PointerEvent} */ e) => { if (mouse(e)) onLook('leave', pid); }}>
+      <i class="pdetail__lookunit" aria-hidden="true"></i>
+      <${BandTip} class="pdetail__look" role="dialog" aria-label=${band.name || ''} name=${band.name || ''} text=${text} head=${bandEffectHead(band, text)} />
+    </div>`];
+}
+
+/**
+ * The strategy window of a row's 🔍 (maintainer decision 2026-12-21, mockup C): the right HUD's 查看 detail panel (BandTip)
+ * with larger letters, beside the pressed 🔍 over the dialog; a press outside it (its veil) or Esc closes it alone and
+ * the dialog stays. The veil is only up for a pressed window: a hovered one closes as the mouse leaves.
+ * @param {{ player: PdPlayer, by: BandLookState['by'], onLook: BandLookAct }} props
+ */
+function BandLook({ player, by, onLook }) {
+  const box = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const act = useRef(onLook);
+  act.current = onLook;
+  const pid = player.playerId;
+  // placed against the pressed 🔍 after every render (the dialog re-renders on a resize and on m.public)
+  useLayoutEffect(() => {
+    const el = box.current;
+    const host = /** @type {HTMLElement | null} */ (el?.offsetParent || null);
+    const cell = host?.querySelector(`.pdetail__row[data-pid="${CSS.escape(pid)}"] .pdetail__band`);
+    const unit = el?.querySelector('.pdetail__lookunit');
+    if (!el || !host || !cell || !unit) return;
+    const u = unit.getBoundingClientRect().width / 100;
+    const c = cell.getBoundingClientRect(), h0 = host.getBoundingClientRect();
+    const w = el.offsetWidth, h = el.offsetHeight;
+    const x = Math.max(LOOK_EDGE, c.left - LOOK_GAP * u - w);
+    const y = Math.max(LOOK_EDGE, Math.min(window.innerHeight - h - LOOK_EDGE, c.top + c.height / 2 - LOOK_LIFT * u));
+    el.style.left = `${Math.round(x - h0.left)}px`;
+    el.style.top = `${Math.round(y - h0.top)}px`;
+  });
+  // Esc closes the window alone (before anything else that listens for it)
+  useEffect(() => {
+    const onKey = (/** @type {KeyboardEvent} */ e) => { bandLookKey(e, act.current); };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
+  return bandLookView({ player, by, onLook, box });
+}
+
 /**
  * The dialog: one row per player, at the list rows' places (`geo`, measured by ui/teamPanel.js against the list).
  * @param {{ players: PdPlayer[], myId: string, geo: { left: number, top: number, width: number, height: number, k: number,
  *   rows: Array<{ top: number, height: number, hole: number, at: number, ah: number }> },
  *   bondBacks?: ((playerId: unknown) => import('./prefab/hud.js').BondBacks | null) | null,
- *   onBand?: ((playerId: string) => void) | null }} props
- *   onBand: the strategy portrait's 🔍 pressed — the official part_team_info team_check_icon, read as opening that
- *   player's strategy detail [ASSUMED·화면: what the official 🔍 opens is not seen; ours opens the 本局信息 drawer on that
- *   player's 策略, docs/rules/ui.md 「팀원 정보 창」]; null = the portrait only shows
+ *   look?: BandLookState | null, onLook?: BandLookAct | null }} props
+ *   look / onLook: the strategy portrait's 🔍 — the official part_team_info team_check_icon, read as opening that player's
+ *   strategy detail [ASSUMED·화면: what the official 🔍 opens is not seen; ours opens a small window of that player's
+ *   strategy over the dialog (BandLook), docs/rules/ui.md 「팀원 정보 창」]: `look` the window open (ui/teamPanel.js keeps
+ *   it), `onLook` what the 🔍 and the window report; null = the portrait only shows
  *   bondBacks: each row's bond discs in the theme its player wears (official: the row's own theme board — docs/rules/ui.md
  *   「우르수스 단결단 테마 HUD」 다른 플레이어; ui/prefab/hud.js useSeatBondBacks), null = the default look for every row
  */
-export function PlayerDetail({ players, myId, geo, bondBacks = null, onBand = null }) {
+export function PlayerDetail({ players, myId, geo, bondBacks = null, look = null, onLook = null }) {
   const others = settingsStore.get().otherSkins !== false;
   const m = data.get('assets');
   const eqArt = (/** @type {string} */ name, /** @type {string} */ sprite) => { const u = localAsset('ui/battlecommon', sprite); return u ? `--pd-${name}:url("${u}");` : ''; };
@@ -149,7 +248,8 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, onBand = nu
     + artVar('arrow', 'list_arrow') + artVar('frame', 'char_avatar_frame') + artVar('gold', 'char_avatar_gold_gradient')
     + artVar('tframe', 'team_check_frame') + artVar('tcheck', 'team_check_icon')
     + eqArt('eqbg', 'equip_bg') + eqArt('eqn', 'equip_normal_icon') + eqArt('eqg', 'equip_gold_icon');
-  return html`<div class="pdetail" role="dialog" aria-label=${t('同盟成员信息')}
+  const lookOf = look ? players.find((p) => p.playerId === look.pid && p.bandId) || null : null;
+  return html`<div class=${cx('pdetail', look?.by === 'press' && lookOf && 'is-looking')} role="dialog" aria-label=${t('同盟成员信息')}
       style=${`left:${geo.left}px;top:${geo.top}px;width:${geo.width}px;height:${geo.height}px;--k:${geo.k};${vars}`}>
     ${players.map((p, i) => {
       const g = geo.rows[i];
@@ -161,7 +261,8 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, onBand = nu
       const lvlArt = localAsset('season/act3autochess/playerdetailshoplevel', `shop_level_${lvl}`);
       const band = p.bandId ? data.lookup('bands', p.bandId) : null;
       const bandArt = p.bandId ? bandIconUrl(m, p.bandId) : null;
-      return html`<div key=${p.playerId} class=${cx('pdetail__row', own && 'is-self', p.alive === false && 'is-dead')}
+      const on = look?.pid === p.playerId;
+      return html`<div key=${p.playerId} data-pid=${p.playerId} class=${cx('pdetail__row', own && 'is-self', p.alive === false && 'is-dead')}
           style=${`top:${g.top - geo.top}px;height:${g.height}px;--at:${g.at}px;--ah:${g.ah}px`}>
         <i class="pdetail__hole" style=${`width:${g.hole}px`}></i>
         <div class="pdetail__card">
@@ -172,8 +273,11 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, onBand = nu
         </div>
         <div class="pdetail__part is-bonds"><${Bonds} bonds=${bonds} unit=${(g.ah * 0.82 / 84).toFixed(3)} backs=${bondBacks ? bondBacks(p.playerId) : null} /><i class="pdetail__more" aria-hidden="true"></i></div>
         <div class="pdetail__part is-ops"><${Operators} lineup=${lineup} own=${own} skins=${own ? null : playerSkins(players, p.playerId, others)} /><i class="pdetail__more" aria-hidden="true"></i></div>
-        ${band && onBand ? html`<button type="button" class="pdetail__band is-look" data-testid="pdetail-band"
-            title=${band.name || undefined} aria-label=${`${t('查看策略')} · ${band.name || ''}`} onClick=${() => onBand(p.playerId)}>
+        ${band && onLook ? html`<button type="button" class=${cx('pdetail__band', 'is-look', on && 'is-on')} data-testid="pdetail-band"
+            aria-expanded=${String(on)} aria-label=${`${t('查看策略')} · ${band.name || ''}`}
+            onPointerEnter=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') onLook('enter', p.playerId); }}
+            onPointerLeave=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') onLook('leave', p.playerId); }}
+            onClick=${() => onLook('press', p.playerId)}>
           <span class="pdetail__bandimg"><${Img} src=${bandArt} /></span>
           <i class="pdetail__bandfr" aria-hidden="true"></i>
           <i class="pdetail__check" aria-hidden="true"></i>
@@ -184,6 +288,7 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, onBand = nu
         </div>`}
       </div>`;
     })}
+    ${lookOf && onLook ? html`<${BandLook} key=${`look:${lookOf.playerId}`} player=${lookOf} by=${/** @type {BandLookState} */ (look).by} onLook=${onLook} />` : null}
   </div>`;
 }
 

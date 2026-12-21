@@ -463,12 +463,8 @@ function MatchScreen() {
   const watchingOther = !!watching && watching !== home && watching !== ownFieldId(myId);
   // watching a teammate's prep board: the 本局信息 drawer shows THEIR 策略 in place of one's own (user playtest #2 item 2)
   const scoutPid = watchingOther && field?.prep && typeof field.fieldId === 'string' && field.fieldId.startsWith('n:') ? field.fieldId.slice(2) : null;
-  // a 队员信息 row's strategy 🔍 (ui/playerDetail.js onBand) opens the 本局信息 drawer on that player's 策略 until it closes
-  const [bandPid, setBandPid] = useState(/** @type {string | null} */ (null));
-  useEffect(() => { if (drawer !== 'info') setBandPid(null); }, [drawer]);
-  const bandOf = bandPid || scoutPid;
-  const scoutBandId = bandOf && bandOf !== myId ? ownerBandId(pub, bandOf) : null;
-  const scoutBandOwner = bandOf && bandOf !== myId ? (playerName(players.find((p) => p.playerId === bandOf)?.name) || null) : null;
+  const scoutBandId = scoutPid ? ownerBandId(pub, scoutPid) : null;
+  const scoutBandOwner = scoutPid ? (playerName(players.find((p) => p.playerId === scoutPid)?.name) || null) : null;
   const personalChoice = !spectator && alive ? normalizePersonalChoice(pub, priv, myId) : null;
   const hasPersonalChoice = !!personalChoice;
   const editable = phase === PHASE.PREP && !!priv && alive && !priv.ready && !watchingOther && !hasPersonalChoice;
@@ -2021,7 +2017,6 @@ function MatchScreen() {
         screen while it is open (css/phase-art.css .gm__side) */ ''}
     <div class="gm__side">
       <${TeamPanel} pub=${pub} myId=${myId} watching=${watchingNow} bubbles=${bubbles} onWatch=${watchPlayer} cap=${lpCap} uniteLocal=${uniteLocal} bondBacks=${seatBacks}
-        onBand=${(/** @type {string} */ id) => { setBandPid(id); setDrawer('info'); }}
         self=${Number.isFinite(priv?.lp) ? { lp: priv.lp, pending: liveLpNow.pending, unite: liveLpNow.unite, left: liveLpNow.left } : null}
         observe=${cc ? { canObserve: (/** @type {Parameters<typeof observeTarget>[0]} */ p) => observeTarget(p, pub, myId, { observing: watchingOther }), observing: watchingOther, onBack: backHome } : null}
         after=${html`<${RoundDamage} pub=${pub} priv=${priv} myId=${myId} place="phone" spectator=${spectator} />`} />

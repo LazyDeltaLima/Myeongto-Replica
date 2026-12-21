@@ -23,7 +23,7 @@
 
 import { useState, useEffect, useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
-import { Img, RichText } from './gameComponents.js';
+import { Img, BandTip } from './gameComponents.js';
 import { bandIconUrl } from './assetUrls.js';
 import { actions } from './gameActions.js';
 import { data } from '../data.js';
@@ -341,10 +341,7 @@ export function BandSkill({ view, priv, phase, combat, place = null }) {
         ${cost > 0 ? html`<b class=${cx('bskill__cost', 'num', short && 'is-short')}>${cost}</b>` : null}
         ${counter ? html`<span class=${cx('bskill__count', 'num', counter.text === '0' && 'is-zero')}>${counter.icon === 'clock' ? CLOCK : counter.icon === 'lock' ? LOCK : null}${counter.target != null ? html`<span class="bskill__cv">${counter.value}</span>/${counter.target}` : counter.text}</span>` : null}
       </div>
-      ${open && !drag ? html`<div class="bskill__detail" role="tooltip">
-        <b class="bskill__name">${name}</b>
-        <${RichText} as="p" class="bskill__desc" text=${desc} />
-      </div>` : null}
+      ${open && !drag ? html`<${BandTip} role="tooltip" name=${name} text=${desc} />` : null}
     </div>
     ${drag ? html`<div class="bskill-drag" aria-hidden="true">
       <${Arrow} x0=${drag.x0} y0=${drag.y0} x1=${drag.x} y1=${drag.y} />

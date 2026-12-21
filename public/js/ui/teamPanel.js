@@ -37,7 +37,7 @@ import { MissTag, uniteRemaining } from './hud.js';
 import { AvatarBadges } from './avatarBadges.js';
 import { StatusBubble, bubbleArt, scheduleBubbles } from './statusBubbles.js';
 import { useStore } from '../store.js';
-import { PlayerDetail, measureDetail, goFrameStyle, streakTopStyle } from './playerDetail.js';
+import { PlayerDetail, measureDetail, goFrameStyle, streakTopStyle, nextBandLook } from './playerDetail.js';
 import { localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
@@ -129,16 +129,25 @@ export function rowLpTip(lp, cap = 10) {
  *   compact?: boolean, teamLp?: number|null, self?: { lp?: number|null, pending: number, unite: boolean, left?: number|null } | null,
  *   cap?: number, uniteLocal?: Record<string, number> | null, after?: unknown,
  *   bondBacks?: ((playerId: unknown) => import('./prefab/hud.js').BondBacks | null) | null,
- *   onBand?: ((playerId: string) => void) | null,
  *   observe?: null | { canObserve: (p: PubPlayer) => { fieldId?: string, reason?: string|null, back?: boolean },
  *     observing: boolean, onBack: () => void } }} props
  *   uniteLocal: the local 联防 replica's per-leaker counts while it is on screen (battle runner state().uniteLeft), else null
  *   after: drawn at the end of the list, positioned against it (the phone's round damage chip, ui/roundDamage.js)
  *   bondBacks: the bond disc board of the theme each player wears (ui/prefab/hud.js useSeatBondBacks), for the 队员信息 rows
- *   onBand: a 队员信息 row's strategy 🔍 pressed (ui/playerDetail.js onBand): the dialog closes and this opens that strategy
  */
-export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = false, observe = null, self: selfLive = null, cap = 10, uniteLocal = null, after = null, bondBacks = null, onBand = null }) {
+export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = false, observe = null, self: selfLive = null, cap = 10, uniteLocal = null, after = null, bondBacks = null }) {
   const [detail, setDetail] = useState(false);
+  // a 队员信息 row's strategy window (ui/playerDetail.js BandLook, over the dialog, which stays open under it)
+  const [look, setLook] = useState(/** @type {import('./playerDetail.js').BandLookState | null} */ (null));
+  const lookOff = useRef(/** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined));
+  /** @type {import('./playerDetail.js').BandLookAct} */
+  const bandLookAct = (kind, pid) => {
+    clearTimeout(lookOff.current);
+    // a mouse leaving the 🔍 or the window closes it a moment later: time to cross the gap between them
+    if (kind === 'leave') lookOff.current = setTimeout(() => setLook((l) => nextBandLook(l, 'leave')), 150);
+    else setLook((l) => nextBandLook(l, kind, pid));
+  };
+  useEffect(() => () => clearTimeout(lookOff.current), []);
   const [geo, setGeo] = useState(/** @type {ReturnType<typeof measureDetail>} */ (null));
   const [resized, setResized] = useState(0);
   const asideRef = useRef(/** @type {HTMLElement | null} */ (null));
@@ -147,6 +156,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
   useEffect(() => { setDetail(false); }, [phaseKey, watching, observe?.observing]);
   const players = sortedPlayers(pub);
   const open = detail && players.length > 1;
+  useEffect(() => { if (!open) { clearTimeout(lookOff.current); setLook(null); } }, [open]);
   // 规程's avatar bubbles from the broadcast lines (re-rendered while one shows or waits its turn)
   const season = useStore((s) => s.room?.season);
   const lines = useStore((s) => s.ticker);
@@ -246,8 +256,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
         ${bubble ? html`<${EmoteBubble} key=${bubble.seq} id=${bubble.id} set=${bubble.set} class="team__bubble" />` : null}
       </div>`;
     })}
-    ${open && geo ? html`<${PlayerDetail} players=${players} myId=${myId} geo=${geo} bondBacks=${bondBacks}
-      onBand=${onBand ? (/** @type {string} */ id) => { setDetail(false); onBand(id); } : null} />` : null}
+    ${open && geo ? html`<${PlayerDetail} players=${players} myId=${myId} geo=${geo} bondBacks=${bondBacks} look=${look} onLook=${bandLookAct} />` : null}
     ${after}
   </aside>`];
 }
