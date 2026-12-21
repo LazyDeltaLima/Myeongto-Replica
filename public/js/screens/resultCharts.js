@@ -98,10 +98,10 @@ export function DamageTab({ r, myId, colors, Thumb }) {
     <span class=${cx('rch-val num', !on && 'is-off')}>${v > 0 ? fmtNum(v) : '—'}</span>`;
   /** @param {ReturnType<typeof damageRanking>[number]} x @param {string} name @param {ChartPlayer} p */
   const tip = (x, name, p) => [
-    `${name} · ${p.name}`,
+    `${name} / ${p.name}`,
     `${t('造成伤害')}: ${Math.round(/** @type {number} */ (x.unit.dmg)).toLocaleString('en-US')}`,
-    r.bossPools.final ? `${t('领袖伤害')} · ${t('最终攻势')}: ${Math.round(/** @type {number} */ (x.unit.final)).toLocaleString('en-US')}` : null,
-    r.bossPools.hidden ? `${t('领袖伤害')} · ${t('隐秘核心')}: ${Math.round(/** @type {number} */ (x.unit.hidden)).toLocaleString('en-US')}` : null,
+    r.bossPools.final ? `${t('领袖伤害')} / ${t('最终攻势')}: ${Math.round(/** @type {number} */ (x.unit.final)).toLocaleString('en-US')}` : null,
+    r.bossPools.hidden ? `${t('领袖伤害')} / ${t('隐秘核心')}: ${Math.round(/** @type {number} */ (x.unit.hidden)).toLocaleString('en-US')}` : null,
     pool ? `${t('占领袖生命值')} (${roundName}): ${pctOf(leaderOf(x.unit, round), pool.maxHp)}` : null,
     x.unit.summon ? t('含召唤物') : null,
   ].filter(Boolean).join('\n');
@@ -110,8 +110,8 @@ export function DamageTab({ r, myId, colors, Thumb }) {
       <div class="rch-seg-ctl" role="group">${/** @type {('sum'|'final'|'hidden')[]} */ (['sum', 'final', 'hidden']).map((k) => html`<button key=${k} type="button" aria-pressed=${round === k ? 'true' : 'false'} onClick=${() => setRound(k)}>${t(ROUND_NAMES[k])}</button>`)}</div></div>` : null}
     <div class="rch-pool">
       <div class="rch-pool__h">${byLeader
-        ? html`<span>${t('领袖生命值')}${r.bossPools.hidden ? ` · ${roundName}` : ''}</span><span>${pool ? html`<b class="num">${fmtNum(pool.dealt)}</b> / ${fmtNum(pool.maxHp)} · ${pool.dealt >= pool.maxHp ? t('已击败') : t('剩余生命值 {n}', { n: fmtNum(pool.maxHp - pool.dealt) })}` : '—'}</span>`
-        : html`<span>${t('造成伤害')} · ${t('全局')}</span><span><b class="num">${fmtNum(teamTotal)}</b></span>`}</div>
+        ? html`<span>${t('领袖生命值')}${r.bossPools.hidden ? ` / ${roundName}` : ''}</span><span>${pool ? html`<b class="num">${fmtNum(pool.dealt)}</b> / ${fmtNum(pool.maxHp)}, ${pool.dealt >= pool.maxHp ? t('已击败') : t('剩余生命值 {n}', { n: fmtNum(pool.maxHp - pool.dealt) })}` : '—'}</span>`
+        : html`<span>${t('造成伤害')} / ${t('全局')}</span><span><b class="num">${fmtNum(teamTotal)}</b></span>`}</div>
       ${coop && base > 0 ? html`<${Stack} max=${base} segs=${[
         ...players.map((p) => ({ key: p.playerId, n: share(p), color: colors.get(p.playerId)?.color, cls: focus && focus !== p.playerId && 'is-dim', title: `${p.name}: ${Math.round(share(p)).toLocaleString('en-US')} (${pctOf(share(p), base)})` })),
         ...(byLeader && pool && pool.dealt < pool.maxHp ? [{ key: 'left', n: pool.maxHp - pool.dealt, cls: 'is-left', title: t('剩余生命值 {n}', { n: fmtNum(pool.maxHp - pool.dealt) }) }] : []),
@@ -121,8 +121,8 @@ export function DamageTab({ r, myId, colors, Thumb }) {
     <div class="rch-rank" role="list">
       <div class="rch-row is-head">
         <span></span><span></span><span class="rch-cap">${t('点击排序')}</span>
-        <button type="button" class=${cx('rch-colh', byLeader && 'is-off')} aria-pressed=${byLeader ? 'false' : 'true'} onClick=${() => setSort('total')}>${t('造成伤害')} · ${t('全局')}</button>
-        <button type="button" class=${cx('rch-colh', !byLeader && 'is-off')} aria-pressed=${byLeader ? 'true' : 'false'} onClick=${() => setSort('leader')}>${t('领袖伤害')}${r.bossPools.hidden ? ` · ${roundName}` : ''}</button>
+        <button type="button" class=${cx('rch-colh', byLeader && 'is-off')} aria-pressed=${byLeader ? 'false' : 'true'} onClick=${() => setSort('total')}>${t('造成伤害')} / ${t('全局')}</button>
+        <button type="button" class=${cx('rch-colh', !byLeader && 'is-off')} aria-pressed=${byLeader ? 'true' : 'false'} onClick=${() => setSort('leader')}>${t('领袖伤害')}${r.bossPools.hidden ? ` / ${roundName}` : ''}</button>
       </div>
       ${shown.map((x, i) => {
         const p = /** @type {ChartPlayer} */ (byId.get(x.playerId)), color = colors.get(x.playerId)?.color, name = unitName(gd, x.unit);
@@ -136,7 +136,7 @@ export function DamageTab({ r, myId, colors, Thumb }) {
       })}
     </div>
     ${rows.length > TOP_DAMAGE ? html`<button type="button" class="rch-more" onClick=${() => setAll(!all)}>${all ? t('仅显示前 {n} 名', { n: TOP_DAMAGE }) : t('显示全部 {n} 名', { n: rows.length })}</button>` : null}
-    <p class="rch-cap">${t('颜色 = 玩家 · 两列各自按比例绘制')}</p>
+    <p class="rch-cap">${t('颜色 = 玩家，两列各自按比例绘制')}</p>
   </div>`;
 }
 
@@ -167,7 +167,7 @@ export function UniteTab({ r, myId, colors, Thumb }) {
       })} />
       <span class="rch-end num">${t('{n} 只', { n: fl.helpedTotal.get(h.playerId) || 0 })}</span>
     </div>`);
-    flow = html`<h3 class="rch-h">${t('替队友击倒的敌人')} <span class="rch-cap">· ${t('颜色 = 放走该敌人的玩家')}</span></h3>${flow}`;
+    flow = html`<h3 class="rch-h">${t('替队友击倒的敌人')} <span class="rch-cap">${t('颜色 = 放走该敌人的玩家')}</span></h3>${flow}`;
   } else {
     const rows = [...players].sort((a, b) => (fl.sent.get(b.playerId) || 0) - (fl.sent.get(a.playerId) || 0));
     const max = Math.max(1, ...rows.map((p) => Math.max(fl.sent.get(p.playerId) || 0, (fl.rescued.get(p.playerId) || 0) + (fl.through.get(p.playerId) || 0))));
@@ -181,13 +181,13 @@ export function UniteTab({ r, myId, colors, Thumb }) {
             const n = fl.helped(h.playerId, l.playerId);
             return { key: h.playerId, n, label: n, color: color(h.playerId), title: pairTitle(h.playerId, l.playerId, n) };
           }),
-          { key: 'other', n: other, label: other, cls: 'is-other', title: `${t('其他')}: ${other} — ${t('非干员击倒（地形等）')}` },
+          { key: 'other', n: other, label: other, cls: 'is-other', title: `${t('其他')}: ${other} (${t('非干员击倒（地形等）')})` },
           { key: 'through', n: through, label: through, cls: 'is-through', title: `${t('突破')}: ${through}` },
         ]} />
         <span class="rch-end num">${rescued}<small> / ${sent}</small></span>
       </div>`;
     });
-    flow = html`<h3 class="rch-h">${t('放走的敌人由谁击倒')} <span class="rch-cap">· ${t('颜色 = 击倒的玩家 · 斜线 = 突破')}</span></h3>${flow}`;
+    flow = html`<h3 class="rch-h">${t('放走的敌人由谁击倒')} <span class="rch-cap">${t('颜色 = 击倒的玩家，斜线 = 突破')}</span></h3>${flow}`;
   }
   const rank = all ? fl.ranking : fl.ranking.slice(0, TOP_UNITE);
   const maxN = Math.max(1, ...fl.ranking.map((x) => x.n));
@@ -212,7 +212,7 @@ export function UniteTab({ r, myId, colors, Thumb }) {
         const p = /** @type {ChartPlayer} */ (players.find((q) => q.playerId === x.playerId)), nm = unitName(gd, x.unit);
         const by = Object.entries(/** @type {Record<string, number>} */ (x.unit.assist)).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
         return html`<div key=${`${x.playerId}:${x.unit.id}:${i}`} role="listitem" class=${cx('rch-row is-one', i < 3 && 'is-top', focus && focus !== x.playerId && 'is-dim', x.playerId === myId && 'is-mine')}
-            title=${[`${nm} · ${p.name}`, ...by.map(([l, n]) => `${t('{name}的敌人', { name: name(l) })}: ${n}`)].join('\n')}>
+            title=${[`${nm} / ${p.name}`, ...by.map(([l, n]) => `${t('{name}的敌人', { name: name(l) })}: ${n}`)].join('\n')}>
           <span class="rch-no num">${i + 1}</span>
           <span class=${cx('rch-thumb', x.unit.sold && 'is-sold')}><${Thumb} u=${x.unit} gd=${gd} own=${x.playerId === myId} pid=${x.playerId} /></span>
           <span class="rch-nm"><b>${nm}</b><small><i class="rch-dot" style=${`background:${color(x.playerId)}`}></i>${p.name}${x.unit.sold ? html`<em>${t('已出售')}</em>` : null}${x.unit.summon ? html`<em>${t('含召唤物')}</em>` : null}</small></span>
@@ -222,7 +222,7 @@ export function UniteTab({ r, myId, colors, Thumb }) {
         </div>`;
       })}</div>
       ${fl.ranking.length > TOP_UNITE ? html`<button type="button" class="rch-more" onClick=${() => setAll(!all)}>${all ? t('仅显示前 {n} 名', { n: TOP_UNITE }) : t('显示全部 {n} 名', { n: fl.ranking.length })}</button>` : null}
-      <p class="rch-cap">${t('只计入其他玩家放走的敌人 · 全局累计')}</p>
+      <p class="rch-cap">${t('只计入其他玩家放走的敌人，全局累计')}</p>
     </div>` : null}
   </div>`;
 }

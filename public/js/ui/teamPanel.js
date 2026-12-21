@@ -220,7 +220,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
       const card = cardState(p);
       const sb = sched?.shown.get(p.playerId);
       return html`<div key=${p.playerId} class=${cx('team__row', self && 'is-self', inTeam && 'is-team', watched && 'is-watched', p.alive === false && 'is-dead', goTag && 'has-go')}>
-        <button type="button" class="team__btn" onClick=${() => setDetail((d) => !d)} title=${inTeam && !self ? `${title} · ${t('与你在同一战场')}` : title} aria-expanded=${players.length > 1 ? String(open) : undefined}>
+        <button type="button" class="team__btn" onClick=${() => setDetail((d) => !d)} title=${inTeam && !self ? `${title} (${t('与你在同一战场')})` : title} aria-expanded=${players.length > 1 ? String(open) : undefined}>
           <${PlayerAvatar} player=${p} self=${self} />
           ${inTeam ? html`<span class=${cx('team__frame', !frameArt && 'team__frame--plain')} style=${frameArt ? `--frame:url("${frameArt}")` : undefined} aria-hidden="true"></span>` : null}
           <span class="team__seat num">P${(p.seat ?? 0) + 1}</span>

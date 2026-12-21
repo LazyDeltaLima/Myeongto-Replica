@@ -69,10 +69,10 @@ const FOLD_ICON = html`<svg class="cxp__fold" viewBox="0 0 24 24" aria-hidden="t
 /** con.presetBoard `layers` (server/local-debug-board.js DEBUG_LAYER_LEVELS) and their labels */
 const LAYER_LEVELS = [['keep', N_('保持当前')], ['normal', N_('常规')], ['strong', N_('较多')], ['max', N_('上限')]];
 const NOTE_TEXT = {
-  cleared: N_('最终攻势已通关——不结算，回到第{round}回合的整备'),
-  hiddenCleared: N_('隐秘核心已通关——不结算，回到第{round}回合的整备'),
-  defeat: N_('首领回合失败——不结算，回到第{round}回合的整备'),
-  eliminated: N_('目标生命值耗尽——不淘汰，生命值恢复，重新进行第{round}回合'),
+  cleared: N_('最终攻势已通关。不结算，回到第{round}回合的整备'),
+  hiddenCleared: N_('隐秘核心已通关。不结算，回到第{round}回合的整备'),
+  defeat: N_('首领回合失败。不结算，回到第{round}回合的整备'),
+  eliminated: N_('目标生命值耗尽。不淘汰，生命值恢复，重新进行第{round}回合'),
 };
 
 /**
@@ -134,7 +134,7 @@ export function ConsolePanel({ con, pub, priv, phase }) {
   if (!con) return null;
   const prep = phase === PHASE.PREP;
   const live = con.console === true;
-  const foldTip = `${t('收起')} · ${t('{key} 键显示 / 隐藏', { key: CONSOLE_KEY })}`;
+  const foldTip = `${t('收起')} (${t('{key} 键显示 / 隐藏', { key: CONSOLE_KEY })})`;
   const head = html`<div class="cxp__head">
     <span class="cxp__tag">CONSOLE</span><b class="cxp__title">${t('控制台')}</b>
     <span class="cxp__sub" title=${live ? t('自由更改干员、装备、敌人、回合、首领与盟约层数；不结算，也不计入统计、成就和战绩') : null}>${live ? t('不计入统计、成就和战绩') : t('本地调试')}</span>
@@ -151,10 +151,10 @@ export function ConsolePanel({ con, pub, priv, phase }) {
     : tab === 'round' ? html`<${RoundTab} con=${con} pub=${pub} prep=${prep} onEnd=${() => setEnding(true)} />`
     : html`<${BondsTab} con=${con} priv=${priv} prep=${prep} />`;
   const foot = tab === 'ops' || tab === 'items'
-    ? html`<div class="cxp__foot"><span>${tab === 'ops' ? t('点击直接加入备战区 · 三个相同棋子自动合成') : t('点击加入备战区 · 拖到干员身上装备')}</span></div>`
-    : tab === 'enemies' ? html`<div class="cxp__foot"><span>${t('点击加入下一场作战 · 也显示在敌情预览和效果列表')}</span></div>`
+    ? html`<div class="cxp__foot"><span>${tab === 'ops' ? t('点击直接加入备战区，三个相同棋子自动合成') : t('点击加入备战区，拖到干员身上装备')}</span></div>`
+    : tab === 'enemies' ? html`<div class="cxp__foot"><span>${t('点击加入下一场作战，也显示在敌情预览和效果列表')}</span></div>`
     : tab === 'round' ? html`<div class="cxp__foot"><span>${live ? t('首领回合胜利、淘汰都不结算，回到该回合整备') : t('本地调试：结算照常记录')}</span></div>`
-    : html`<div class="cxp__foot"><span>${t('层数从下一场作战起生效 · 「重置」= 全部归零')}</span></div>`;
+    : html`<div class="cxp__foot"><span>${t('层数从下一场作战起生效，「重置」= 全部归零')}</span></div>`;
   return html`
     <${ConsoleNote} note=${con.note} />
     ${open ? html`<div class="cxp" role="dialog" aria-label=${t('控制台')}>
@@ -185,7 +185,7 @@ function ConsoleNote({ note }) {
   return html`<div class="cxp-note" role="status" aria-live="polite" onClick=${() => setShown(null)}>
     <span class="cxp__tag">CONSOLE</span>
     <span><b>${t(/** @type {Record<string, string>} */ (NOTE_TEXT)[shown.kind], { round: shown.round })}</b>
-      <small>${t('可以换首领或回合再试 · 要结束请到 控制台 ▸ 回合 ▸ 结束控制台')}</small></span>
+      <small>${t('可以换首领或回合再试。要结束请到 控制台 ▸ 回合 ▸ 结束控制台')}</small></span>
   </div>`;
 }
 
@@ -437,7 +437,7 @@ function EnemiesTab({ con, prep }) {
       <span class="cxp__k">${t('数量')}</span><span class="cxp__step"><i onClick=${() => setN(Math.max(1, n - 1))}>−</i><b class="num">${n}</b><i onClick=${() => setN(Math.min(20, n + 1))}>+</i></span></div>
     <div class="cxp__grid g7">
       ${shown.map((e) => html`<button key=${e.key} type="button" class="cxp__cell" disabled=${!prep} onClick=${() => add(e)}
-          title=${e.twin ? `${e.name} · HP ${e.hp}` : e.name}>
+          title=${e.twin ? `${e.name} (HP ${e.hp})` : e.name}>
         <${Pic} kind="enemy" src=${enemyIconUrl(m, e.key)}>${e.rank === 'ELITE' ? html`<span class="cxp__flag elite">${t('精英')}</span>`
           : e.rank === 'BOSS' ? html`<span class="cxp__flag boss">${t('首领')}</span>` : null}
           ${e.twin ? html`<span class="cxp__flag hp num">HP ${e.hp}</span>` : null}<//>
@@ -540,7 +540,7 @@ function BondsTab({ con, priv, prep }) {
       <span class="cxp-slot"><div class=${cx('bslot', st?.active && 'is-active')} style=${board.style} data-full=${board.full ? '1' : null}>
         <${BondDisc} name=${tName(b.name)} icon=${bondIconUrl(m, b.bondId)} layers=${b.noStack ? undefined : cur} tier=${st?.tier ?? 0}
           maxTier=${Math.max(1, th.length)} active=${!!st?.active} size="sm" showName=${false} /></div></span>
-      <span class="cxp__bname">${tName(b.name)}<small><b>${st?.count ?? 0}</b> / ${th.join('·')}</small></span>
+      <span class="cxp__bname">${tName(b.name)}<small><b>${st?.count ?? 0}</b> / ${th.join(', ')}</small></span>
       <span class="cxp__sp"></span>
       ${b.noStack ? html`<span class="cxp__nostack">${t('没有层数')}</span>` : html`<span class="cxp__step">
         <i class="w" onClick=${() => !busy && prep && set(b.bondId, cur - 10)}>−10</i><i onClick=${() => !busy && prep && set(b.bondId, cur - 1)}>−</i>

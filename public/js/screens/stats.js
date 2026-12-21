@@ -194,7 +194,7 @@ function Bands({ agg, gd }) {
           </tr>`;
         })}
       </tbody>
-    </table></div>` : html`<p class="st-empty">${t('还没有记录 —— 完成一局对局后，这里会开始积累。')}</p>`}
+    </table></div>` : html`<p class="st-empty">${t('还没有记录。完成一局对局后，这里会开始积累。')}</p>`}
   <//>`;
 }
 
@@ -210,7 +210,7 @@ function CombatSums({ agg }) {
   return html`<${Section} title=${t('战斗累计')} micro="COMBAT TOTALS">
     ${rows.length ? html`<div class="st-sums">
       ${rows.map(([k, label]) => html`<div key=${k} class="st-sum"><span>${t(label)}</span><b class="num">${fmtNum(agg.sums[k])}</b></div>`)}
-    </div>` : html`<p class="st-empty">${t('还没有记录 —— 完成一局对局后，这里会开始积累。')}</p>`}
+    </div>` : html`<p class="st-empty">${t('还没有记录。完成一局对局后，这里会开始积累。')}</p>`}
   <//>`;
 }
 
@@ -251,14 +251,14 @@ function HistoryRow({ rec, gd, onOpen }) {
 function History({ records, gd, onOpen }) {
   const [shown, setShown] = useState(HISTORY_PAGE);
   const rows = records.slice(0, shown);
-  return html`<${Section} title=${t('对局记录')} micro=${`HISTORY · ${records.length}`}>
+  return html`<${Section} title=${t('对局记录')} micro=${`HISTORY / ${records.length}`}>
     ${rows.length ? html`<div class="st-tablewrap"><table class="st-table st-table--history">
       <thead><tr><th>${t('时间')}</th><th>${t('难度')}</th><th>${t('模式')}</th><th>${t('策略')}</th><th>${t('结果')}</th><th class="num">${t('回合')}</th><th class="st-go">${t('结算')}</th></tr></thead>
       <tbody>${rows.map((/** @type {any} */ r) => html`<${HistoryRow} key=${r.id} rec=${r} gd=${gd} onOpen=${onOpen} />`)}</tbody>
     </table></div>
     ${records.length > shown ? html`<div class="st-more"><${Button} size="sm" variant="secondary" onClick=${() => setShown(shown + HISTORY_PAGE)}>${t('显示更多（还有 {n} 局）', { n: records.length - shown })}<//></div>` : null}
     <p class="st-hint">${t('点击一行，回看该局结算；中途退出的对局只留记录。')} ${t('最多保留最近 {max} 局，只有最新的 {full} 局能回看结算。', { max: MAX_RECORDS, full: FULL_KEEP })}</p>`
-      : html`<p class="st-empty">${t('还没有记录 —— 完成一局对局后，这里会开始积累。')}</p>`}
+      : html`<p class="st-empty">${t('还没有记录。完成一局对局后，这里会开始积累。')}</p>`}
   <//>`;
 }
 
@@ -377,8 +377,8 @@ function StatsScreen({ tab, ruleset }) {
     <main class="st-body" data-tab=${tab}>
       ${!ready ? html`<div class="st-loading"><${Spinner} size="md" /></div>`
         : stats.newer ? html`<p class="st-empty">${t('检测到更新版本的统计数据，请先升级客户端再查看，以免覆盖数据。')}</p>`
-          : empty ? html`<p class="st-empty">${t('还没有记录 —— 完成一局对局后，这里会开始积累。')}</p>`
-            : !records.length ? html`<p class="st-empty" data-testid="stats-ruleset-empty">${t('这个规则还没有记录 —— 可在左上角切换规则。')}</p>`
+          : empty ? html`<p class="st-empty">${t('还没有记录。完成一局对局后，这里会开始积累。')}</p>`
+            : !records.length ? html`<p class="st-empty" data-testid="stats-ruleset-empty">${t('这个规则还没有记录。可在左上角切换规则。')}</p>`
             : tab === 'bands' ? html`<${Bands} agg=${agg} gd=${gd} />`
               : tab === 'totals' ? html`<${CombatSums} agg=${agg} />`
                 : tab === 'history' ? html`<${History} key=${ruleset} records=${records} gd=${gd} onOpen=${setReplay} />`

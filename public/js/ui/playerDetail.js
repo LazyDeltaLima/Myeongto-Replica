@@ -278,7 +278,7 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, look = null
         <div class="pdetail__part is-bonds"><${Bonds} bonds=${bonds} unit=${(g.ah * 0.82 / 84).toFixed(3)} backs=${bondBacks ? bondBacks(p.playerId) : null} /><i class="pdetail__more" aria-hidden="true"></i></div>
         <div class="pdetail__part is-ops"><${Operators} lineup=${lineup} own=${own} skins=${own ? null : playerSkins(players, p.playerId, others)} /><i class="pdetail__more" aria-hidden="true"></i></div>
         ${band && onLook ? html`<button type="button" class=${cx('pdetail__band', 'is-look', on && 'is-on')} data-testid="pdetail-band"
-            aria-expanded=${String(on)} aria-label=${`${t('查看策略')} · ${band.name || ''}`}
+            aria-expanded=${String(on)} aria-label=${`${t('查看策略')} (${band.name || ''})`}
             onPointerEnter=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') onLook('enter', p.playerId); }}
             onPointerLeave=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') onLook('leave', p.playerId); }}
             onClick=${() => onLook('press', p.playerId)}>

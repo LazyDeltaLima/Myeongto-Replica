@@ -53,7 +53,7 @@ describe('screen wake lock setting', () => {
   test('the strings exist in English and Korean', () => {
     const en = JSON.parse(read('public/i18n/en.json'));
     const ko = JSON.parse(read('public/i18n/ko.json'));
-    for (const k of ['保持屏幕常亮', '战斗中', '始终', '防止屏幕自动熄灭。战斗中：仅在作战阶段 · 始终：浏览游戏期间一直保持（无需全屏）。需要 HTTPS 和浏览器支持。',
+    for (const k of ['保持屏幕常亮', '战斗中', '始终', '防止屏幕自动熄灭。战斗中：仅在作战阶段。始终：浏览游戏期间一直保持（无需全屏）。需要 HTTPS 和浏览器支持。',
       '添加到主屏幕的应用需要 iOS 18.4 或更高版本，低电量模式下可能不生效。']) {
       assert.ok(en[k] && ko[k], k);
     }

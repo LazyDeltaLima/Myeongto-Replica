@@ -155,7 +155,7 @@ const QUALITY_LABEL = Object.fromEntries(QUALITY);
 function AutoQualityHint() {
   const [q, setQ] = useState(autoQuality);
   useEffect(() => onAutoQuality(setQ), []);
-  return html`<p class="set-hint" data-testid="auto-quality"><strong>${t('当前：{q}', { q: t(QUALITY_LABEL[q]) })}</strong>${' · '}${t('自动：画面持续卡顿时降为「中」，恢复流畅后回到「高」。')}</p>`;
+  return html`<p class="set-hint" data-testid="auto-quality"><strong>${t('当前：{q}', { q: t(QUALITY_LABEL[q]) })}</strong>${' / '}${t('自动：画面持续卡顿时降为「中」，恢复流畅后回到「高」。')}</p>`;
 }
 /** 协议启动画面: the VS scene or the compact cards (settings.vsLoading). @type {[boolean, string][]} */
 const VS_SCREEN_LOOKS = [[true, N_('VS 演出')], [false, N_('简洁')]];
@@ -340,7 +340,7 @@ function WakeLockSetting({ s }) {
           class=${s.screenWakeLock === id ? 'is-on' : ''} onClick=${() => updateSettings({ screenWakeLock: id })}>${label(id)}</button>`)}
       </div>
     </div>
-    <p class="set-hint">${t('防止屏幕自动熄灭。战斗中：仅在作战阶段 · 始终：浏览游戏期间一直保持（无需全屏）。需要 HTTPS 和浏览器支持。')}${ios
+    <p class="set-hint">${t('防止屏幕自动熄灭。战斗中：仅在作战阶段。始终：浏览游戏期间一直保持（无需全屏）。需要 HTTPS 和浏览器支持。')}${ios
       ? ` ${t('添加到主屏幕的应用需要 iOS 18.4 或更高版本，低电量模式下可能不生效。')}` : ''}</p>`;
 }
 
@@ -461,7 +461,7 @@ export function SettingsModal({ open, onClose }) {
       <//>` : null}
       ${tab === 'keys' ? html`<${SetPanel} id="keys">
         <${HotkeySection} keys=${s.keys} touchUi=${touchUi} />
-        <p class="set-hint">${touchUi ? t('触屏操作：点击单位选中（撤退 / 出售）· 长按单位或卡牌查看详情 · 拖动部署后滑动选择朝向') : t('右键查看详情')}</p>
+        <p class="set-hint">${touchUi ? t('触屏操作：点击单位选中（撤退 / 出售），长按单位或卡牌查看详情，拖动部署后滑动选择朝向') : t('右键查看详情')}</p>
       <//>` : null}
       ${tab === 'diag' ? html`<${SetPanel} id="diag"><${DiagSection} /><//>` : null}
     </div>
