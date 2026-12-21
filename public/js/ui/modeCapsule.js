@@ -6,7 +6,7 @@
 // teammate, an empty seat).
 // css/screens/room.css `.rs-mode`, css/screens/lobby.css `.pubroom__seat`.
 
-import { DIFFICULTY_NAMES } from '../../../shared/constants.js';
+import { DIFFICULTY_NAMES, isAscensionStep } from '../../../shared/constants.js';
 import { html, DifficultyIcon, Icon } from './components.js';
 import { uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
@@ -49,16 +49,20 @@ export function modeArt(difficulty, m = data.get('assets')) {
 /**
  * The capsule's 规则 | 难度 | 人数 parts. `name`: the difficulty's (or 规程等级's) name, the difficulty's own by default;
  * `code`: its AC-MP code, none when absent; `size`: none when null; `ids`: the waiting room's test ids; `quick`: a
- * 快速匹配 queue's target — 快速匹配 in the 规则 part (it takes any ruleset).
+ * 快速匹配 queue's target — 快速匹配 in the 规则 part (it takes any ruleset). `ascension`: a 升天 room's step — the 难度
+ * part names it 「A{n}」 without a code, its name and light in the 升天 colour (maintainer decision 2026-12-21; the
+ * 终极模拟 icon stays: a picture).
  * @param {{ art: ReturnType<typeof modeArt>, ruleset: RulesetLike, difficulty: string, name?: string | null,
- *   code?: string | null, size?: number | null, ids?: boolean, quick?: boolean }} props
+ *   code?: string | null, size?: number | null, ids?: boolean, quick?: boolean, ascension?: number | null }} props
  */
-export function ModeSegs({ art, ruleset, difficulty, name = null, code = null, size = null, ids = false, quick = false }) {
+export function ModeSegs({ art, ruleset, difficulty, name = null, code = null, size = null, ids = false, quick = false, ascension = null }) {
+  const asc = isAscensionStep(ascension);
+  if (asc) { name = `A${ascension}`; code = null; }
   const label = name ?? ((/** @type {Record<string, string>} */ (DIFFICULTY_NAMES))[difficulty] ? t((/** @type {Record<string, string>} */ (DIFFICULTY_NAMES))[difficulty]) : '');
   return [
     quick ? html`<span key="r" class="rs-mode__seg rs-mode__rules rtag--quick">${t('快速匹配')}</span>`
       : html`<span key="r" class=${`rs-mode__seg rs-mode__rules rtag--${typeof ruleset === 'string' ? ruleset : ruleset?.preset}`} data-testid=${ids ? 'room-ruleset' : null}>${presetName(ruleset)}</span>`,
-    html`<span key="d" class="rs-mode__seg rs-mode__diff">
+    html`<span key="d" class=${`rs-mode__seg rs-mode__diff${asc ? ' is-asc' : ''}`} style=${asc ? '--rm-c:var(--ascension)' : null} data-testid=${ids ? 'room-step' : null}>
       ${art.light ? html`<i class="rs-mode__light" aria-hidden="true"></i>` : null}
       ${art.icon ? html`<i class=${`rs-mode__ico${art.root.tint ? ' is-tint' : ''}`} aria-hidden="true"></i>` : html`<${DifficultyIcon} difficulty=${difficulty} />`}
       <span class="rs-mode__name">${label}</span>${code ? html`<span class="num rs-mode__code">${code}</span>` : null}
@@ -71,15 +75,15 @@ export function ModeSegs({ art, ruleset, difficulty, name = null, code = null, s
  * The capsule, read-only and drawn only (a public room's row, matchmaking's offer and target): `season` adds the season
  * part in front (a room of another season than the picked one, the offered room's; ui/season.js SeasonSeg) — 'all' is
  * 所有赛季, the matchmaking's target when the list's drop-down looks in every season (ui/matchQueue.js QueueWait);
- * `quick`: 快速匹配 in the 规则 part (ModeSegs).
+ * `quick`: 快速匹配 in the 规则 part, `ascension`: a 升天 room's step (ModeSegs).
  * @param {{ season?: string | null, ruleset: RulesetLike, difficulty: string, size?: number | null, quick?: boolean,
- *   class?: string, testid?: string | null }} props
+ *   class?: string, testid?: string | null, ascension?: number | null }} props
  */
-export function ModeCapsule({ season = null, ruleset, difficulty, size = null, quick = false, class: cls = '', testid = null }) {
+export function ModeCapsule({ season = null, ruleset, difficulty, size = null, quick = false, class: cls = '', testid = null, ascension = null }) {
   const art = modeArt(difficulty);
   return html`<span class=${`rs-mode is-ro rs-mode--tag${art.bg ? '' : ' no-art'} ${cls}`.trim()} style=${art.style} data-testid=${testid}>
     ${season === 'all' ? html`<span class="rs-mode__seg rs-mode__season is-all">${t('所有赛季')}</span>` : season ? html`<${SeasonSeg} season=${season} />` : null}
-    <${ModeSegs} art=${art} ruleset=${ruleset} difficulty=${difficulty} size=${size} quick=${quick} />
+    <${ModeSegs} art=${art} ruleset=${ruleset} difficulty=${difficulty} size=${size} quick=${quick} ascension=${ascension} />
   </span>`;
 }
 

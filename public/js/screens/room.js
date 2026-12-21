@@ -62,7 +62,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { useFitLine } from '../ui/fitLine.js';
-import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, LARGE_MIN_PLAYERS, MAX_SEATS, MIN_SPECTATORS, ROOM_AWAY_MS, SPECTATOR_SEATS, seatsOf, modeIdFor, gradeDifficulty, isGrade } from '../../../shared/constants.js';
+import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, LARGE_MIN_PLAYERS, MAX_SEATS, MIN_SPECTATORS, ROOM_AWAY_MS, SPECTATOR_SEATS, seatsOf, modeIdFor, gradeDifficulty, isGrade, isAscensionStep } from '../../../shared/constants.js';
 import { SeatMark } from '../ui/faction.js'; // local patch
 import {
   html, Button, Icon, MicroLabel, AvatarFrame, Tooltip, Spinner, Modal, TextField, confirmDialog, doctorNo, useTicker,
@@ -77,13 +77,14 @@ import { ConsoleToggle } from '../ui/consoleToggle.js'; // local patch: 콘솔 �
 import { net } from '../net.js';
 import { useDocClass, useMediaQuery, SHORT_SCREEN_QUERY, FullscreenButton } from '../ui/device.js';
 import { store, useStore, shallowEqual, emptyMatch, isSpectating, reservedRank, savePref, serverNow } from '../store.js';
-import { difficultyInfo, gradeInfo, gradeName, ProtocolSelect, ProtoRules, CustomBrief, PublicSwitch } from './lobby.js';
+import { difficultyInfo, gradeInfo, gradeName, ProtocolSelect, ProtoRules, CustomBrief, PublicSwitch, ascensionOf } from './lobby.js';
+import { ascensionName } from './stats.js';
 import { RoomChat } from '../ui/chat.js';
 import { ExitTile } from '../ui/matchChrome.js';
 import { audio } from '../audio.js';
 import { t, tc } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
-import { resolveRuleset, officialBans } from '../../../shared/ruleset.js';
+import { resolveRuleset, officialBans, ASCENSION_PRESET } from '../../../shared/ruleset.js';
 import { presetName } from '../ui/ruleset.js';
 import { CustomRulesDialog, openCustomRules } from '../ui/customRules.js';
 import { customDraft, customRulesStore } from '../ui/customRulesStore.js';
@@ -107,7 +108,7 @@ import { modeArt, ModeSegs } from '../ui/modeCapsule.js';
  *   hostId?: string | null, seats?: unknown, spectators?: unknown, spectatorSeats?: number, maxBots?: number | null,
  *   largeBots?: boolean, aiPicksLast?: boolean, public?: boolean, autoStart?: boolean, autoStartAt?: number | null,
  *   console?: boolean, inMatch?: boolean, ruleset?: unknown, hostVote?: { ids?: unknown, of?: unknown } | null,
- *   [key: string]: unknown }} RoomState
+ *   ascension?: number, ascensionOpen?: number, [key: string]: unknown }} RoomState
  * @typedef {{ seat: number, playerId: string, name: string, isBot: boolean, ready: boolean, connected: boolean, card?: string,
  *   awaySince?: number, nudgeUntil?: number, [key: string]: unknown }} SeatRecord a taken seat of room.state
  * @typedef {{ playerId: string, name?: string, connected?: boolean, reserved?: number, [key: string]: unknown }} SpectatorRecord
@@ -191,7 +192,8 @@ export function roomFacts(room, myId) {
   const seatsOpen = large && (largeBots ? occupied.length < LARGE_MIN_PLAYERS : humans.length < LARGE_MIN_PLAYERS || botCount > 0);
   return {
     seats, occupied, humans, mine, isHost, readyHumans, isReady, maxBots, botCount, large, seatsOpen,
-    canAddBot: room?.mode !== 'solo' && (!large || largeBots) && isHost && (maxBots == null || botCount < maxBots),
+    // a 升天 room has no AI teammates (server/lobby.js 「升天」: room.addBot refuses)
+    canAddBot: room?.mode !== 'solo' && (!large || largeBots) && isHost && (maxBots == null || botCount < maxBots) && room?.ascension == null,
     emptySeats: seats.filter((s) => !s).length,
     canStart: isHost && othersReady && !!mine && !seatsOpen,
     othersReady,
@@ -733,10 +735,11 @@ function SpectatorSeatsSelect({ facts, busy, onPick }) {
 function ModeBar({ room, rules, sizeOpt, info, editable, busy, onOpen }) {
   const art = modeArt(room.difficulty ?? '');
   const name = typeof room.grade === 'number' && isGrade(room.grade) ? gradeName(room.grade) : null;
+  const ascension = isAscensionStep(room.ascension) ? room.ascension : null;
   return html`<button type="button" class=${`rs-mode${editable ? ' is-edit' : ' is-ro'}${art.bg ? '' : ' no-art'}`} style=${art.style}
       disabled=${editable && !!busy} onClick=${onOpen} data-testid="room-difficulty" title=${editable ? t('选择模拟协议') : t('由创建者设置')}>
     <${RoomSeasonSeg} />
-    <${ModeSegs} art=${art} ruleset=${rules} difficulty=${room.difficulty} name=${name} code=${info.code} size=${sizeOpt ? sizeOpt.size : null} ids=${true} />
+    <${ModeSegs} art=${art} ruleset=${rules} difficulty=${room.difficulty} name=${name} code=${info.code} size=${sizeOpt ? sizeOpt.size : null} ids=${true} ascension=${ascension} />
     ${editable ? html`<span class="rs-mode__knob" aria-hidden="true">${art.knob ? null : html`<${Icon} name="refresh" />`}</span>` : null}
   </button>`;
 }
@@ -812,7 +815,7 @@ export function RoomScreen() {
   useEffect(() => { if (skinPack) void loadSkinCatalog(); }, [skinPack]);
   const [picking, setPicking] = useState(false);
   // 选择模拟协议 over the room (open, and the host's picks before 确认)
-  const [proto, setProto] = useState(/** @type {null | { difficulty: string, ruleset: string, size: number, grade: number | null }} */ (null));
+  const [proto, setProto] = useState(/** @type {null | { difficulty: string, ruleset: string, size: number, grade: number | null, ascension: number | null }} */ (null));
   // a running auto start count (room.state.autoStartAt), redrawn every second for everybody in the room; so is a seat whose
   // page hides (its 「자리 비움」 band comes after ROOM_AWAY_MS) or the host's call cooldown (대기실 호출, header)
   const seatClock = Array.isArray(room?.seats) && room.seats.some((/** @type {unknown} */ s) => {
@@ -824,6 +827,15 @@ export function RoomScreen() {
   const notifyPerm = useStore((n) => n.perm, Object.is, notifyStore);
   const callAlert = useStore((s) => s.callAlert !== false, Object.is, settingsStore);
   useEffect(() => { notifyStore.set({ perm: notifyPermission() }); }, []); // changed in the browser's settings meanwhile
+
+  // 升天 (docs/rules/ui.md 「규칙 모드 — 승천」): the host's page tells the guests its unlocked steps (room.setDifficulty
+  // { ascensionOpen }; the server keeps no unlocks). A room it made or changed carries them; a room it took over (the
+  // host left, the room was handed over) has none until this page sends them once.
+  const ascTaken = !!room && room.hostId === me.playerId && isAscensionStep(room.ascension) && room.ascensionOpen == null;
+  useEffect(() => {
+    if (!ascTaken || !room) return;
+    net.request('room.setDifficulty', { difficulty: 'ABYSS', ascension: room.ascension, ascensionOpen: ascensionOf(room.season).unlocked }).catch(() => {});
+  }, [ascTaken, room?.code]);
 
   if (!room) return null;
   const online = conn.status === 'online';
@@ -966,7 +978,8 @@ export function RoomScreen() {
   // took them, and an accepted difficulty becomes the remembered one (`lobby.difficulty`). Everybody else opens it
   // read-only.
   const protoEditable = facts.isHost;
-  const openProto = () => setProto({ difficulty: room.difficulty, ruleset: roomRules.preset, size: seatsOf(room.size), grade: graded ? room.grade : null });
+  const openProto = () => setProto({ difficulty: room.difficulty, ruleset: roomRules.preset, size: seatsOf(room.size), grade: graded ? room.grade : null,
+    ascension: isAscensionStep(room.ascension) ? /** @type {number} */ (room.ascension) : null });
   const closeProto = () => setProto(null);
   const confirmProto = async () => {
     if (!proto) return;
@@ -974,7 +987,13 @@ export function RoomScreen() {
     if (ruleset !== roomRules.preset
       && !(await run('rules', () => net.request('room.setRuleset', ruleset === 'custom' ? { preset: ruleset, custom: customDraft() } : { preset: ruleset })))) return;
     if (sizeOpt && size !== sizeOpt.size && !(await setSize(size))) return;
-    if (isGrade(grade)) {
+    if (ruleset === ASCENSION_PRESET) {
+      // always sent: turning the room 升天 starts it at A1 with no unlocks (server/lobby.js fitAscension)
+      const own = ascensionOf(room.season);
+      const step = Math.min(proto.ascension ?? own.unlocked, Math.max(own.unlocked, room.ascension ?? 1));
+      if (!(await run('diff', () => net.request('room.setDifficulty', { difficulty: 'ABYSS', ascension: step, ascensionOpen: own.unlocked })))) return;
+      savePref('lobby.ascension', step);
+    } else if (isGrade(grade)) {
       if (grade !== room.grade) {
         if (!(await run('diff', () => net.request('room.setDifficulty', { difficulty: gradeDifficulty(/** @type {number} */ (grade)), grade })))) return;
         savePref('lobby.grade', grade);
@@ -986,6 +1005,8 @@ export function RoomScreen() {
     if (alive.current) closeProto();
   };
   const protoHint = facts.humans.length > 1 ? t('更改后，其他博士需要重新准备就绪') : '';
+  // the page's own 升天 unlocks and best (ui/stats.js ascensionProgress), read while 选择模拟协议 is open
+  const hostAsc = proto ? ascensionOf(room.season) : { best: 0, unlocked: 1 };
   // the 规则 row's 自定义 summary: the room's settings while it stays 自定义, else the lobby's (what 确认 would send)
   const keepsCustom = proto?.ruleset === 'custom' && isCustom;
   const protoCustom = keepsCustom ? { ...customRules, draft: roomRules.custom } : customRules;
@@ -1089,7 +1110,7 @@ export function RoomScreen() {
       })}
       ${coop ? null : html`<aside class="solo-brief rs-brief brackets">
         <${MicroLabel} tone="mint">BRIEFING<//>
-        <h2>${graded ? gradeName(room.grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[room.difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[room.difficulty]) : ''} <span class="num t-dim">${info.code}</span></h2>
+        <h2>${isAscensionStep(room.ascension) ? ascensionName(/** @type {number} */ (room.ascension)) : graded ? gradeName(room.grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[room.difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[room.difficulty]) : ''} <span class="num t-dim">${info.code}</span></h2>
         <p>${info.desc}</p>
         <ul>
           ${info.effects.map((e) => html`<li key=${e}>${e}</li>`)}
@@ -1123,16 +1144,19 @@ export function RoomScreen() {
     ${proto ? protoEditable
       ? html`<${ProtocolSelect} roomMode=${protoMode} difficulty=${proto.difficulty} onDifficulty=${(/** @type {string} */ d) => setProto({ ...proto, difficulty: d })}
           grade=${proto.grade} onGrade=${(/** @type {number | null} */ g) => setProto({ ...proto, grade: g })}
-          onClose=${closeProto} onStart=${confirmProto} busy=${busy === 'diff' || busy === 'rules' || busy === 'size' ? 'create' : null} online=${online} action=${t('确认')} hint=${protoHint}
+          onClose=${closeProto} onStart=${confirmProto} busy=${busy === 'diff' || busy === 'rules' || busy === 'size' ? 'create' : null} online=${online} action=${t('确认')} hint=${protoHint || (proto.ruleset === ASCENSION_PRESET ? null : '')}
+          asc=${proto.ruleset === ASCENSION_PRESET ? { step: proto.ascension ?? hostAsc.unlocked, onStep: (/** @type {number} */ n) => setProto({ ...proto, ascension: n }),
+            open: Math.max(hostAsc.unlocked, room.ascension ?? 1), best: hostAsc.best } : null}
           brief=${html`<${CustomBrief} roomMode=${protoMode} ruleset=${proto.ruleset} customRules=${protoCustom} difficulty=${proto.difficulty} grade=${proto.grade} />`}
-          rules=${html`<${ProtoRules} roomMode=${protoMode} ruleset=${proto.ruleset} onRuleset=${(/** @type {string} */ r) => setProto({ ...proto, ruleset: r })}
+          rules=${html`<${ProtoRules} roomMode=${protoMode} ruleset=${proto.ruleset} onRuleset=${(/** @type {string} */ r) => setProto({ ...proto, ruleset: r })} season=${room.season}
             onGear=${editCustom} size=${proto.size}
             onSize=${sizeOpt ? (/** @type {number} */ n) => setProto({ ...proto, size: n }) : null} sizeLocked=${!!sizeOpt && proto.size > MAX_SEATS && !sizeOpt.shrinkable} />`} />`
       : html`<${ProtocolSelect} roomMode=${protoMode} difficulty=${room.difficulty} onDifficulty=${() => {}} onClose=${closeProto} grade=${graded ? room.grade : null}
           online=${online} readOnly=${true}
+          asc=${isAscensionStep(room.ascension) ? { step: room.ascension, open: isAscensionStep(room.ascensionOpen) ? room.ascensionOpen : null, best: hostAsc.best, guest: true } : null}
           brief=${html`<${CustomBrief} roomMode=${protoMode} ruleset=${roomRules.preset} difficulty=${room.difficulty} grade=${graded ? room.grade : null}
             customRules=${isCustom ? { ...customRules, draft: roomRules.custom } : customRules} />`}
-          rules=${html`<${ProtoRules} roomMode=${protoMode} ruleset=${roomRules.preset} onRuleset=${() => {}} onGear=${customGear} readOnly=${true}
+          rules=${html`<${ProtoRules} roomMode=${protoMode} ruleset=${roomRules.preset} onRuleset=${() => {}} onGear=${customGear} readOnly=${true} season=${room.season}
             size=${seatsOf(room.size)}
             onSize=${sizeOpt ? () => {} : null} />`} />` : null}
     <${CustomRulesDialog} />

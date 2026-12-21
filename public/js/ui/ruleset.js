@@ -7,10 +7,13 @@
 
 import { html, Icon, Tooltip } from './components.js';
 import { GIcon } from './gameComponents.js';
-import { RULE_OPTIONS, RULE_PRESETS, QUEUE_PRESETS, PRESET_LABELS, DEFAULT_PRESET, resolveRuleset, isRulePreset, isQueuePreset, seasonOfficialOptions } from '../../../shared/ruleset.js';
+import { RULE_OPTIONS, PRESET_LABELS, DEFAULT_PRESET, ASCENSION_PRESET, resolveRuleset, isRulePreset, isQueuePreset, seasonOfficialOptions,
+  seasonPresets, ascensionStack, enemyEffectBuffs } from '../../../shared/ruleset.js';
+import { MAX_ASCENSION } from '../../../shared/constants.js';
 import { loadPref, savePref, useStore } from '../store.js';
 import { activeSeason } from './season.js';
-import { t } from '../../../shared/i18n.js';
+import { getConfig } from '../data.js';
+import { t, N_ } from '../../../shared/i18n.js';
 
 /**
  * What a preset changes against the official rules: the options it turns on, then those it turns off (none for 经典).
@@ -21,6 +24,7 @@ import { t } from '../../../shared/i18n.js';
  */
 export function rulesetTip(preset, season = null) {
   if (preset === 'custom') return t('由创建者逐项设置，不能用于同盟匹配');
+  if (preset === ASCENSION_PRESET) return t('终极模拟上逐级增强敌方（A1–A{n}），通关后解锁下一级', { n: MAX_ASCENSION });
   const always = seasonOfficialOptions(season);
   const options = { ...resolveRuleset(preset).options, ...always };
   /** @type {string[]} */
@@ -39,12 +43,12 @@ export function rulesetTip(preset, season = null) {
 /**
  * The switch's tooltip: one line per preset of the switch, then a footnote for each option a fixed preset changes that
  * has a `note` (what the official rule does, for players who never met it — 限伤).
- * @param {readonly string[]} [presets] @param {unknown} [season] the season on screen (rulesetTip)
+ * @param {readonly string[]} presets @param {unknown} [season] the season on screen (rulesetTip)
  */
-export function rulesetTips(presets = RULE_PRESETS, season = null) {
+export function rulesetTips(presets, season = null) {
   const lines = presets.map((p) => t('【{name}】{tip}', { name: t(/** @type {Record<string, string>} */ (PRESET_LABELS)[p]), tip: rulesetTip(p, season) }));
   for (const [k, o] of Object.entries(RULE_OPTIONS)) {
-    if (!o.note || !QUEUE_PRESETS.some((p) => resolveRuleset(p).options[k] !== o.official)) continue;
+    if (!o.note || !presets.some((p) => p !== 'custom' && resolveRuleset(p).options[k] !== o.official)) continue;
     lines.push(t('※ {label}，{note}', { label: t(o.label), note: t(o.note, { n: (o.noteN ?? 0).toLocaleString('en-US') }) }));
   }
   return lines.join('\n');
@@ -76,28 +80,33 @@ export const saveLobbyRuleset = (preset) => {
 
 /**
  * Humans waiting in a matchmaking queue: one preset and difficulty, or the preset's total when `difficulty` is null.
- * @param {any} counts store ui.queueCounts
+ * @param {unknown} counts store ui.queueCounts
  * @param {string} preset
  * @param {string | null} [difficulty]
  * @returns {number}
  */
 export function queueCountOf(counts, preset, difficulty = null) {
-  const row = counts && typeof counts === 'object' ? counts[preset] : null;
-  if (!row || typeof row !== 'object') return 0;
+  const raw = counts && typeof counts === 'object' ? /** @type {Record<string, unknown>} */ (counts)[preset] : null;
+  if (!raw || typeof raw !== 'object') return 0;
+  const row = /** @type {Record<string, number>} */ (raw);
   if (difficulty != null) return Number.isFinite(row[difficulty]) ? row[difficulty] : 0;
   return Object.values(row).reduce((n, v) => n + (Number.isFinite(v) ? v : 0), 0);
 }
 
 /**
- * The 经典 / 休闲 / 自定义 switch (styled like the room's difficulty picker). `counts` = { [preset]: n } shows the waiting
+ * The 经典 / 休闲 (升天) / 自定义 switch (styled like the room's difficulty picker); `presets` the season's by default
+ * (shared/ruleset.js seasonPresets of the season on screen and the server's released switches). `counts` = { [preset]: n } shows the waiting
  * Doctors beside each preset (the lobby's 同盟匹配). `onGear` adds the ⚙ after 自定义 (it works for a Doctor who may not
  * pick: the settings open read-only); `customLock` locks 自定义 with that line on top of the tooltip (同盟匹配).
  * @param {{ value: unknown, editable?: boolean, busy?: boolean, onPick: (p: string) => void, counts?: Record<string, number> | null,
- *   class?: string, presets?: readonly string[], onGear?: (() => void) | null, customLock?: string | null }} props
+ *   class?: string, presets?: readonly string[] | null, onGear?: (() => void) | null, customLock?: string | null }} props
  */
-export function RulesetSwitch({ value, editable = true, busy = false, onPick, counts = null, class: cls = '', presets = RULE_PRESETS, onGear = null, customLock = null }) {
+export function RulesetSwitch({ value, editable = true, busy = false, onPick, counts = null, class: cls = '', presets: given = null, onGear = null, customLock = null }) {
   const cur = resolveRuleset(value).preset;
-  const tips = rulesetTips(presets, useStore(activeSeason));
+  const season = useStore(activeSeason);
+  const features = useStore((s) => s.ui.features);
+  const presets = given ?? seasonPresets(season, features);
+  const tips = rulesetTips(presets, season);
   return html`<${Tooltip} text=${customLock ? `${customLock}\n${tips}` : tips}>
     <div class=${`dpick rpick ${cls}`.trim()} role="radiogroup" aria-label=${t('规则')}>
       ${presets.map((p) => {
@@ -115,4 +124,79 @@ export function RulesetSwitch({ value, editable = true, busy = false, onPick, co
       })}
     </div>
   <//>`;
+}
+
+// ---- 升天 steps on screen (maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」) ----------------------
+
+/** A buff field of an ENEMY effect as the step lines name it: a multiplier (a percent) or an added value. */
+const ASC_STAT = Object.freeze({
+  atk: { name: N_('攻击力'), mul: true },
+  max_hp: { name: N_('生命值'), mul: true },
+  attack_speed: { name: N_('攻击速度'), mul: false },
+});
+/** @param {number} v @param {boolean} mul */
+const ascAmount = (v, mul) => (mul ? `+${Math.round((v - 1) * 1000) / 10}%` : `+${Math.round(v * 10) / 10}`);
+
+/**
+ * The stats an ENEMY effect of the ladder changes, from its record (config.json `ascension.effects`, the one source the
+ * match folds): [{ key, text }] in the record's order, a field the line does not name left out.
+ * @param {string} id @param {(id: string) => { bb: Record<string, number> }[]} buffsOf
+ */
+function effectStats(id, buffsOf) {
+  /** @type {{ key: string, value: number, mul: boolean }[]} */
+  const out = [];
+  for (const b of buffsOf(id)) {
+    for (const [k, v] of Object.entries(b.bb ?? {})) {
+      const s = /** @type {Record<string, { name: string, mul: boolean }>} */ (ASC_STAT)[k];
+      if (s && Number.isFinite(v)) out.push({ key: k, value: v, mul: s.mul });
+    }
+  }
+  return out;
+}
+
+/**
+ * The line of one ladder rule: what it does (`replaced`: the rule it takes the place of shown as old → new, the step
+ * list's 「더하는 것」) for a solo or co-op room (the leader HP rows differ).
+ * @param {{ step: number, rule: import('../../../shared/ruleset.js').AscensionRule }} row @param {boolean} coop
+ * @param {boolean} [replaced] @param {unknown} [config] config.json
+ */
+export function ascensionRuleLine({ rule: r }, coop, replaced = false, config = getConfig()) {
+  if ('leaderHp' in r) return t('领袖生命值 ×{mul}', { mul: (coop ? r.leaderHp.coop : r.leaderHp.solo).toFixed(1) });
+  if ('aspdAdd' in r) return t('所有敌人攻击速度 +{n}', { n: r.aspdAdd });
+  const asc = /** @type {{ ascension?: { effects?: unknown } } | null} */ (config)?.ascension;
+  const buffsOf = /** @type {(id: string) => { bb: Record<string, number> }[]} */ (enemyEffectBuffs(asc?.effects ?? null));
+  const old = replaced && 'replaces' in r ? effectStats(r.replaces, buffsOf) : [];
+  const parts = effectStats(r.effect, buffsOf).map(({ key, value, mul }) => {
+    const name = t(/** @type {Record<string, { name: string }>} */ (ASC_STAT)[key].name);
+    const was = old.find((o) => o.key === key);
+    return was ? `${name} ${ascAmount(was.value, mul)} → ${ascAmount(value, mul)}` : `${name} ${ascAmount(value, mul)}`;
+  });
+  let line = parts.length ? t('敌方{list}', { list: parts.join(t('、')) }) : t('敌方强化');
+  if ('leaders' in r && r.leaders === false) line += t('（领袖除外）');
+  return line;
+}
+
+/**
+ * What 升天 step `step` adds (the step list's row, ascensionRuleLine with the rule it replaces), '' for no step.
+ * @param {number} step @param {boolean} coop @param {unknown} [config] config.json
+ */
+export function ascensionStepLine(step, coop, config = getConfig()) {
+  const stack = ascensionStack(step);
+  const row = stack ? stack[stack.length - 1] : null;
+  if (!row || row.step !== step) return '';
+  const line = ascensionRuleLine(row, coop, true, config);
+  const r = row.rule;
+  if ('replaces' in r) {
+    const was = ascensionStack(step - 1)?.find((x) => 'effect' in x.rule && x.rule.effect === r.replaces);
+    if (was) return `${line}${t('（替换 A{n}）', { n: was.step })}`;
+  }
+  return line;
+}
+
+/**
+ * The rules in force at 升天 step `step` (shared/ruleset.js ascensionStack), a line each 「A{n} …」.
+ * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {string[]}
+ */
+export function ascensionStackLines(step, coop, config = getConfig()) {
+  return (ascensionStack(step) ?? []).map((row) => t('A{n} {rule}', { n: row.step, rule: ascensionRuleLine(row, coop, false, config) }));
 }

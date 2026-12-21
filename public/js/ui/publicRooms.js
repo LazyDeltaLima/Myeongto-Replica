@@ -41,7 +41,7 @@ import { customFound, useCustomNames } from './matchQueue.js';
  * @typedef {{ kind: string, host?: boolean, card?: string, skin?: string }} RoomSeat
  * @typedef {{ code: string, season?: string, host?: { name?: string, no?: string }, difficulty: string, ruleset?: { preset?: string },
  *   custom?: unknown, size?: number, seats?: Array<RoomSeat | null>, state: string, round?: number, spectators?: number,
- *   spectatorSeats?: number, since?: number }} RoomRow
+ *   spectatorSeats?: number, since?: number, ascension?: number }} RoomRow
  */
 /** @typedef {{ code: string, el: HTMLElement | null, hover?: boolean }} CustomOpen a custom chip whose panel is open */
 /** @typedef {{ frame: DOMRect, chip: DOMRect }} Anchor the list's frame and the chip, where the panel goes */
@@ -250,7 +250,7 @@ function RoomRow({ row, fit, other, busy, onJoin, onSpectate, customOpen, onCust
   const specFull = (row.spectators ?? 0) >= (row.spectatorSeats ?? 0);
   return html`<li class=${`pubroom${fit === 'fit' ? ' is-fit' : ''}${live ? ' is-live' : ''}`} data-code=${row.code} style=${`--dc:${/** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[row.difficulty] || 'var(--amber)'}`}>
     <span class="pubroom__main">
-    <span class="pubroom__mode"><${ModeCapsule} season=${other ? row.season ?? DEFAULT_SEASON : null} ruleset=${row.ruleset?.preset} difficulty=${row.difficulty} size=${size} /></span>
+    <span class="pubroom__mode"><${ModeCapsule} season=${other ? row.season ?? DEFAULT_SEASON : null} ruleset=${row.ruleset?.preset} difficulty=${row.difficulty} size=${size} ascension=${row.ascension ?? null} /></span>
     <span class="pubroom__who">
       <span class="pubroom__host"><b>${row.host?.name || t('博士')}</b><small class="num">#${row.host?.no ?? ''}</small></span>
       <span class="pubroom__tags">

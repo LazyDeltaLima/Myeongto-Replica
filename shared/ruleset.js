@@ -806,20 +806,35 @@ export const ASCENSION_EFFECT_IDS = Object.freeze([...new Set(ASCENSION_LADDER.f
  * @returns {{ effects: { id: string, leaders: boolean }[], aspdAdd: number, leaderHp: { solo: number, coop: number } } | null}
  */
 export function ascensionRules(step) {
-  if (!Number.isInteger(step) || /** @type {number} */ (step) < 1 || /** @type {number} */ (step) > ASCENSION_LADDER.length) return null;
+  const stack = ascensionStack(step);
+  if (!stack) return null;
   /** @type {{ id: string, leaders: boolean }[]} */
-  let effects = [];
+  const effects = [];
   let aspdAdd = 0;
   let leaderHp = { solo: 1, coop: 1 };
-  for (const r of ASCENSION_LADDER.slice(0, /** @type {number} */ (step))) {
-    if ('effect' in r) {
-      if ('replaces' in r) effects = effects.filter((e) => e.id !== r.replaces);
-      effects.push({ id: r.effect, leaders: !('leaders' in r) || r.leaders !== false });
-    }
+  for (const { rule: r } of stack) {
+    if ('effect' in r) effects.push({ id: r.effect, leaders: !('leaders' in r) || r.leaders !== false });
     if ('aspdAdd' in r) aspdAdd += r.aspdAdd;
     if ('leaderHp' in r) leaderHp = { ...r.leaderHp };
   }
   return { effects, aspdAdd, leaderHp };
+}
+
+/** A rule of ASCENSION_LADDER. @typedef {typeof ASCENSION_LADDER[number]} AscensionRule */
+
+/**
+ * The ladder rules in force at 升天 step `step`, in ladder order with their steps (1-based): steps 1..step less those a
+ * later one of them takes the place of — an effect its `replaces` names, a leader HP row the next leader HP row. What
+ * ascensionRules folds and what the screens list (the briefing shows only the rules in force, maintainer decision
+ * 2026-12-21); null for no step.
+ * @param {unknown} step
+ * @returns {{ step: number, rule: AscensionRule }[] | null}
+ */
+export function ascensionStack(step) {
+  if (!Number.isInteger(step) || /** @type {number} */ (step) < 1 || /** @type {number} */ (step) > ASCENSION_LADDER.length) return null;
+  const rows = ASCENSION_LADDER.slice(0, /** @type {number} */ (step)).map((rule, i) => ({ step: i + 1, rule }));
+  return rows.filter(({ step: n, rule: r }) => !rows.some(({ step: m, rule: x }) => m > n
+    && (('effect' in r && 'replaces' in x && x.replaces === r.effect) || ('leaderHp' in r && 'leaderHp' in x))));
 }
 
 /**

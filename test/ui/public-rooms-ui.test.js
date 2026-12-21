@@ -115,7 +115,7 @@ test('two entries by who plays: 同盟模拟 private (no 公开 row), 同盟匹�
     assert.ok(EN[k] && KO[k], `the entry tooltip has its English and Korean: ${k}`);
   }
   // 创建公开联合 (pa): the matching screen's ruleset carried over, back = the list, a public room
-  assert.match(lobby, /const openPublicNew = \(\) => \{ setRuleset\(queueRuleset\); setOpen\('pa'\); \};/);
+  assert.match(lobby, /const openPublicNew = \(\) => \{ setRuleset\(shownQueue\); setOpen\('pa'\); \};/);
   assert.match(lobby, /onClose=\$\{\(\) => setOpen\(publicNew \? 'match' : null\)\}/);
   // the list ↔ 创建公开联合 is one dialog (one key): a remount fades a new veil in from transparent and the hub flashes
   assert.match(lobby, /const protoKey = publicNew \? 'match' : open;/, 'the matching screen and 创建公开联合 share ProtocolSelect\'s key (docs/rules/ui.md 「공개방」)');
@@ -142,7 +142,7 @@ test('two entries by who plays: 同盟模拟 private (no 公开 row), 同盟匹�
   const { PUBLIC_OFFER_MS } = await load('public/js/ui/matchQueue.js');
   assert.equal(PUBLIC_OFFER_MS, 60_000);
   const mq = read('public/js/ui/matchQueue.js');
-  assert.match(mq, /const late = !!onPublic && Date\.now\(\) - queue\.since >= PUBLIC_OFFER_MS;/);
+  assert.match(mq, /const late = !!onPublic && \(asc \|\| Date\.now\(\) - queue\.since >= PUBLIC_OFFER_MS\);/);
   assert.match(mq, /data-testid="queue-public"[\s\S]{0,80}onClick=\$\{\(\) => go\('public', \(\) => onPublic\(queue\)\)\}>\$\{t\('以公开联合等待'\)\}/);
   // the list: 创建公开联合 at its head and in an empty list
   const pr = read('public/js/ui/publicRooms.js');
@@ -220,7 +220,7 @@ test('the target and the waiting in 同盟匹配\'s screen (mockup round six): �
   assert.match(mq, /if \(!queue \|\| \(inline && !queue\.found\)\) return null;/, 'the dialog keeps the confirmation and the vote, the waiting is inline');
   const wait = mq.slice(mq.indexOf('export function QueueWait('), mq.indexOf('function FoundRoom('));
   assert.match(wait, /<\$\{ModeCapsule\} season=\$\{queue\.anySeason \? 'all' : queue\.season\} quick=\$\{queue\.quick\}/);
-  assert.match(wait, /const late = !!onPublic && Date\.now\(\) - queue\.since >= PUBLIC_OFFER_MS;/);
+  assert.match(wait, /const late = !!onPublic && \(asc \|\| Date\.now\(\) - queue\.since >= PUBLIC_OFFER_MS\);/);
   assert.match(wait, /data-testid="queue-public"\s*onClick=\$\{\(\) => go\('public', \(\) => onPublic\(queue\)\)\}>\$\{t\('以公开联合等待'\)\}/);
   assert.match(wait, /aria-label=\$\{t\('取消匹配'\)\} onClick=\$\{cancel\}>\$\{primary \? null : t\('取消匹配'\)\}/, '取消匹配 as its icon beside an action');
   // 所有赛季 as the capsule's season part

@@ -59,7 +59,7 @@ import { audio } from '../audio.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { presetName } from './ruleset.js';
 import { customSummary, customOpNames } from './customSummary.js';
-import { customDiffs, officialBans } from '../../../shared/ruleset.js';
+import { customDiffs, officialBans, ASCENSION_PRESET } from '../../../shared/ruleset.js';
 import { data, getMode } from '../data.js';
 import { pickedSeason, seasonFields, seasonName } from './season.js';
 import { seasonOf } from '../../../shared/seasons.js';
@@ -203,8 +203,15 @@ export const joinQuickQueue = (difficulty, season = null, anySeason = false) =>
 /** room.queueVote: propose 「바로 시작」 in the 8-player queue the player waits in (header). @returns {Promise<unknown>} */
 export const proposeStart = () => net.request('room.queueVote', {});
 
-/** Whether a queue offers 「바로 시작」: an 8-player queue with LARGE_MIN_PLAYERS or more waiting, no group pending. @param {{ found?: unknown, size?: unknown, count?: number } | null | undefined} queue */
-export const canProposeStart = (queue) => !!queue && !queue.found && seatsOf(queue.size) > MAX_SEATS && (queue.count ?? 0) >= LARGE_MIN_PLAYERS;
+/** Whether a queue offers 「바로 시작」: an 8-player queue with LARGE_MIN_PLAYERS or more waiting, no group pending. @param {{ found?: unknown, size?: unknown, count?: number, ruleset?: unknown, quick?: unknown } | null | undefined} queue */
+export const canProposeStart = (queue) => !!queue && !queue.found && !ascensionQueue(queue) && seatsOf(queue.size) > MAX_SEATS && (queue.count ?? 0) >= LARGE_MIN_PLAYERS;
+
+/**
+ * A 升天 queue (server/matchmaking.js 「升天」: it forms no group and waits for a 升天 public room, maintainer decision
+ * 2026-12-21): its waiting offers 以公开联合等待 from the start, and no 8-player vote.
+ * @param {{ ruleset?: unknown, quick?: unknown } | null | undefined} queue store ui.queue
+ */
+export const ascensionQueue = (queue) => !!queue && queue.quick !== true && queue.ruleset === ASCENSION_PRESET;
 
 /** How long a queue waits before the dialog offers 以公开联合等待 (header; maintainer decision 2026-11-20: a minute). */
 export const PUBLIC_OFFER_MS = 60_000;
@@ -336,8 +343,9 @@ export function MatchQueueDialog({ onPublic = null, inline = false }) {
     <//>`;
   }
 
-  // 以公开联合等待 (header) after a minute of waiting
-  const late = !!onPublic && Date.now() - queue.since >= PUBLIC_OFFER_MS;
+  // 以公开联合等待 (header) after a minute of waiting, a 升天 queue's from the start
+  const asc = ascensionQueue(queue);
+  const late = !!onPublic && (asc || Date.now() - queue.since >= PUBLIC_OFFER_MS);
   return html`<${Modal} open=${true} micro="MATCHMAKING" title=${t('正在匹配同盟…')} closeOnBackdrop=${false} onClose=${cancel} class="queue-dialog"
     actions=${html`<${Button} variant="secondary" icon="close" loading=${busy === 'cancel'} onClick=${cancel}>${t('取消匹配')}<//>
       ${canProposeStart(queue) ? html`<${Button} variant="primary" icon="play" loading=${busy === 'vote'} onClick=${() => run('vote', { t: 'room.queueVote' })}>${t('提议提前开始')}<//>` : null}
@@ -349,10 +357,12 @@ export function MatchQueueDialog({ onPublic = null, inline = false }) {
         <span class="queue-dialog__mode">${t('同盟模拟')} / ${name}</span>
         ${quickWait ? html`<span>${t('同难度等待中的博士：{count}', { count: queue.count })}</span>
           <span class="t-lo">${t('规则、人数不限，进入空位')}</span>`
+        : asc ? html`<span>${t('正在寻找升天公开联合')}</span>`
         : html`<span>${t('排队中的博士：{count}/{n}', { count: Math.min(cap, queue.count), n: cap })}</span>
           <span class="t-lo">${t('凑齐 {n} 名博士后开始', { n: cap })}</span>`}
-        ${cap > MAX_SEATS ? html`<span class="t-lo">${t('满 {n} 名可投票提前开始', { n: LARGE_MIN_PLAYERS })}</span>` : null}
-        ${late ? html`<span class="queue-dialog__offer" data-testid="queue-public-line">${t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入，空位也可由 AI 队友补上')}</span>` : null}
+        ${cap > MAX_SEATS && !asc ? html`<span class="t-lo">${t('满 {n} 名可投票提前开始', { n: LARGE_MIN_PLAYERS })}</span>` : null}
+        ${late ? html`<span class="queue-dialog__offer" data-testid="queue-public-line">${asc ? t('升天匹配不会自动组队。以公开联合等待，匹配升天的博士会加入')
+          : t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入，空位也可由 AI 队友补上')}</span>` : null}
       </div>
     </div>
   <//>`;
@@ -379,17 +389,20 @@ export function QueueWait({ onPublic = null }) {
   };
   const cancel = () => go('cancel', () => net.request('room.unqueue', {}));
   const cap = seatsOf(queue.size);
-  const late = !!onPublic && Date.now() - queue.since >= PUBLIC_OFFER_MS;
+  const asc = ascensionQueue(queue);
+  const late = !!onPublic && (asc || Date.now() - queue.since >= PUBLIC_OFFER_MS);
   const primary = canProposeStart(queue)
     ? html`<${Button} variant="primary" icon="play" loading=${busy === 'vote'} data-testid="queue-vote" onClick=${() => go('vote', () => net.request('room.queueVote', {}))}>${t('提议提前开始')}<//>`
     : late ? html`<${Button} variant="primary" icon="signal" loading=${busy === 'public'} data-testid="queue-public"
       onClick=${() => go('public', () => onPublic(queue))}>${t('以公开联合等待')}<//>` : null;
   const count = queue.quick ? t('同难度 {count} 名，规则、人数不限', { count: queue.count })
+    : asc ? t('正在寻找升天公开联合')
     : cap > MAX_SEATS ? t('{count}/{n}，满 {m} 名可投票提前开始', { count: Math.min(cap, queue.count), n: cap, m: LARGE_MIN_PLAYERS })
       : t('{count}/{n}，凑齐 {n} 名后开始', { count: Math.min(cap, queue.count), n: cap });
   return [
     html`<p key="h" class="proto-hint">${late
-      ? html`<span class="proto-wait__offer" data-testid="queue-public-line">${t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入')}</span>`
+      ? html`<span class="proto-wait__offer" data-testid="queue-public-line">${asc ? t('升天匹配不会自动组队。以公开联合等待，匹配升天的博士会加入')
+        : t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入')}</span>`
       : html`<span data-testid="queue-wait-hint">${t('匹配中也可使用列表。从列表加入将退出匹配')}</span>`}</p>`,
     html`<div key="t" class="proto-target" data-testid="queue-target"><span class="proto-target__k">${t('匹配对象')}</span>
       <${ModeCapsule} season=${queue.anySeason ? 'all' : queue.season} quick=${queue.quick} ruleset=${queue.ruleset} difficulty=${queue.difficulty}
@@ -416,7 +429,7 @@ function FoundRoom({ room, season, difficulty }) {
   const page = useStore(pickedSeason);
   return html`<div class="queue-dialog__room" data-testid="found-room">
     <span class="queue-dialog__host"><b>${room.host?.name || t('博士')}</b><small class="num">#${room.host?.no ?? ''}</small><span class="t-lo">${t('的公开联合')}</span></span>
-    <${ModeCapsule} season=${season} ruleset=${room.ruleset?.preset} difficulty=${difficulty} size=${size} testid="found-capsule" />
+    <${ModeCapsule} season=${season} ruleset=${room.ruleset?.preset} difficulty=${difficulty} size=${size} ascension=${room.ascension ?? null} testid="found-capsule" />
     <${RoomSeats} seats=${room.seats} size=${size} />
     <span class="t-lo">${t('接受后加入该联合，由创建者开始模拟')}</span>
     ${seasonOf(season) !== seasonOf(page) ? html`<span class="queue-dialog__offer" data-testid="found-switch">${t('接受后将切换到「{season}」赛季', { season: seasonName(season) })}</span>` : null}

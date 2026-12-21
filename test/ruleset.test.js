@@ -75,7 +75,7 @@ test('matchmaking key = the preset; sim flags only where a preset leaves the off
 test('the switch tooltip: one line per preset without a colon inside, then the 限伤 footnote with BOSS_HIT_LIMIT', async () => {
   const { rulesetTips } = await import('../public/js/ui/ruleset.js');
   const { BOSS_HIT_LIMIT } = await import('../shared/constants.js');
-  const lines = rulesetTips().split('\n');
+  const lines = rulesetTips(RULE_PRESETS).split('\n');
   assert.equal(lines.length, RULE_PRESETS.length + 1);
   assert.equal(lines[0], '【经典】与官方规则相同');
   assert.equal(lines[1], '【休闲】使用战场信息、重新抽取、移动型领袖路线预览、领袖限伤放宽');
@@ -83,6 +83,9 @@ test('the switch tooltip: one line per preset without a colon inside, then the �
   for (const l of lines) assert.ok(!/[:：]/.test(l), `no colon in ${l}`);
   assert.ok(lines[3].startsWith('※ 领袖限伤放宽，') && lines[3].includes(BOSS_HIT_LIMIT.toLocaleString('en-US')), lines[3]);
   assert.equal(rulesetTips(QUEUE_PRESETS).split('\n').length, QUEUE_PRESETS.length + 1, 'the stats / queue lists name their presets only');
+  const asc = rulesetTips(['classic', 'ascension', 'custom']).split('\n');
+  assert.equal(asc.length, 3, '升天 in 休闲\'s place: no 限伤 footnote (no preset of the list changes it)');
+  assert.match(asc[1], /^【升天】终极模拟上逐级增强敌方（A1–A10）/);
 });
 
 test("规程's briefing shows the battlefield in every mode (its official stage-info view has the map preview); 盟约 keeps it 休闲", async () => {

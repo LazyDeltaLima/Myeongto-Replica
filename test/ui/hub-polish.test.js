@@ -63,7 +63,7 @@ test('同盟模拟 opens 选择模拟协议 (规则, 人数, cards, 创建同盟
   assert.match(src, /\$\{open === 'solo' \|\| open === 'match' \|\| open === 'coop' \|\| publicNew \? html`<\$\{ProtocolSelect\} key=\$\{protoKey\} roomMode=\$\{roomMode\}/);
   assert.match(src, /onSize=\$\{roomMode === 'solo' \? null : pickSize\}[^>]* \/>/);
   // room.create carries what the dialog picked
-  assert.match(src, /\{ mode: roomMode, \.\.\.gradeFields, ruleset: roomRuleset, \.\.\.sizeFields\(roomMode, big \? LARGE_SEATS : MAX_SEATS\), \.\.\.seasonFields\(season\) \}/);
+  assert.match(src, /\{ mode: roomMode, \.\.\.gradeFields, \.\.\.ascFields, ruleset: roomRuleset, \.\.\.sizeFields\(roomMode, big \? LARGE_SEATS : MAX_SEATS\), \.\.\.seasonFields\(season\) \}/);
   // no 赛季 row (maintainer decision 2026-11-13): the lobby's chip is the one place a season is picked
   const rules = src.slice(src.indexOf('export function ProtoRules('), src.lastIndexOf('/**', src.indexOf('export function CustomBrief(')));
   assert.doesNotMatch(rules, /proto-season|SeasonPick|t\('赛季'\)/);
