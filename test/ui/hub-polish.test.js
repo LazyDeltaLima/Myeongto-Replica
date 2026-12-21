@@ -94,7 +94,8 @@ test('lobby.css: the left column = the top bar group, one row of keys, the menu 
   assert.doesNotMatch(css, /\.proto-list > :first-child \{ margin-top: auto; \}/);
   // the phone keeps the left column where it fits beside the entries, its keys touch sized
   assert.match(css, /@media \(max-height: 520px\) and \(min-width: 760px\) \{[^@]*\.hub-side \{ display: flex;[^@]*--chip-h: 32px/);
-  assert.doesNotMatch(read('public/css/devices.css'), /\.tips/);
+  // devices.css only sets the 作战提示 box's invisible touch areas (--tap-* directions), never its visible sizes
+  assert.doesNotMatch(read('public/css/devices.css'), /^\.tips[^{\n]*\{[^}]*\b(?:height|width|padding|font-size)\s*:/m);
 });
 
 test('lobby.css: the top bar row shares one height (--hub-bar-h); the phone keeps the pills\' own; the hub stage is symmetric', () => {
