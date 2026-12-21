@@ -101,7 +101,7 @@ describe('the invited page: what a refusal turns into (ui/inviteSpectate.js)', (
     assert.equal(inviteRefusal(null, 'K7QX'), null);
   });
   test('the room line: seats, waiting room or round, spectator seats', () => {
-    assert.equal(inviteRoomLine(room), '博士 4/4 · 等待室 · 观战席 1/2');
-    assert.equal(inviteRoomLine({ ...room, round: 3 }), '博士 4/4 · 第 3 回合 · 观战席 1/2');
+    assert.equal(inviteRoomLine(room), '博士 4/4、等待室、观战席 1/2');
+    assert.equal(inviteRoomLine({ ...room, round: 3 }), '博士 4/4、第 3 回合、观战席 1/2');
   });
 });

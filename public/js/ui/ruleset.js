@@ -20,7 +20,7 @@ import { t } from '../../../shared/i18n.js';
  * @returns {string}
  */
 export function rulesetTip(preset, season = null) {
-  if (preset === 'custom') return t('由创建者逐项设置 · 不能用于同盟匹配');
+  if (preset === 'custom') return t('由创建者逐项设置，不能用于同盟匹配');
   const always = seasonOfficialOptions(season);
   const options = { ...resolveRuleset(preset).options, ...always };
   /** @type {string[]} */
@@ -33,7 +33,7 @@ export function rulesetTip(preset, season = null) {
   }
   if (!on.length && !off.length) return t('与官方规则相同');
   return [on.length ? t('使用{list}', { list: on.join(t('、')) }) : '', off.length ? t('没有{list}', { list: off.join(t('、')) }) : '']
-    .filter(Boolean).join(' · ');
+    .filter(Boolean).join(t('；'));
 }
 
 /**

@@ -46,7 +46,7 @@
 // seats are taken; 8 asks first when AI seats would go.
 // 대기실 호출 (docs/rules/ui.md 「대기실 호출」, maintainer decisions 2026-12-01 and 2026-12-02, a remake feature): a seat
 // whose page has been hidden ROOM_AWAY_MS (room.state seats[].awaySince) shows the 「자리 비움」 band where the 连接中断 one
-// sits (group_disconnect, neutral grey), to everybody; the host's band holds 呼叫 (room.nudge), 「호출함 · n초」 while the
+// sits (group_disconnect, neutral grey), to everybody; the host's band holds 呼叫 (room.nudge), 「호출함(n초)」 while the
 // server's cooldown runs (seats[].nudgeUntil). A seated guest whose browser has not been asked yet gets 「호출 알림 받기」
 // at the end of the status line (it asks for the notification permission).
 // The host moves another Doctor to a spectator seat (docs/rules/ui.md 「박사 자리에서 관전석으로 옮기기」, maintainer
@@ -55,8 +55,8 @@
 // the menu is the second press; locked while every spectator seat is taken).
 // Away host (docs/rules/ui.md 「자리 비운 방장을 관전석으로」, maintainer decision 2026-12-05): on the away host's card the
 // band holds, for a seated guest, 移至观战席 where the host's 呼叫 sits (room.voteHostAway; hostVoteOption): every other
-// connected Doctor must vote — 「이동 투표 · n/m」 while a vote is open (room.state hostVote; short: the phone's band is
-// about 107 px wide), 「투표함 · n/m」 once this
+// connected Doctor must vote — 「이동 투표 n/m」 while a vote is open (room.state hostVote; short: the phone's band is
+// about 107 px wide), 「투표함 n/m」 once this
 // page voted; one Doctor alone moves the host at once.
 // Texts go through t() (docs/I18N.md).
 
@@ -528,7 +528,7 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
   // even with a ready flag set (a guest who readied, then took over the host role).
   const state = offline ? 'offline' : isHostSeat ? 'host' : seat.ready || seat.isBot ? 'ready' : 'waiting';
   const lit = state === 'ready' || state === 'host';
-  // 대기실 호출 (header): the 「자리 비움」 band, to everybody; its 呼叫 the host's (the server's cooldown as 「호출함 · n초」)
+  // 대기실 호출 (header): the 「자리 비움」 band, to everybody; its 呼叫 the host's (the server's cooldown as 「호출함(n초)」)
   const now = serverNow();
   const away = seatAway(seat, now);
   const callLeft = away && facts.isHost && !isMe ? nudgeLeft(seat, now) : 0;
@@ -564,15 +564,15 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
     ${away ? html`<div class="rseat__away" data-testid="seat-away">
       <span class="rseat__away-said"><${Icon} name="moon" />${t('暂时离开')}</span>
       ${!facts.isHost || isMe ? null : callLeft > 0
-        ? html`<${Button} variant="secondary" size="sm" icon="bell" disabled=${true} data-testid="seat-called">${t('已呼叫 · {n}秒', { n: callLeft })}<//>`
+        ? html`<${Button} variant="secondary" size="sm" icon="bell" disabled=${true} data-testid="seat-called">${t('已呼叫（{n}秒）', { n: callLeft })}<//>`
         : html`<${Button} variant="secondary" size="sm" icon="bell" loading=${busy === `nudge${index}`} data-testid="seat-call"
             title=${t('提醒这位博士回到等待室')} onClick=${() => onNudge(index, seat.playerId)}>${t('呼叫')}<//>`}
       ${!vote ? null : vote.voted
         ? html`<${Button} variant="secondary" size="sm" icon="eye" disabled=${true} data-testid="seat-voted"
-            title=${t('其他博士全部同意后，创建者将移至观战席')}>${t('已投票 · {n}/{m}', { n: vote.n, m: vote.of })}<//>`
+            title=${t('其他博士全部同意后，创建者将移至观战席')}>${t('已投票 {n}/{m}', { n: vote.n, m: vote.of })}<//>`
         : html`<${Button} variant="secondary" size="sm" icon="eye" loading=${busy === 'hostvote'} disabled=${vote.full} data-testid="seat-vote"
             title=${vote.full ? t('观战席已满') : t('其他博士全部同意后，创建者将移至观战席')}
-            onClick=${() => onVoteHost(seat.playerId)}>${vote.of ? t('投票移席 · {n}/{m}', { n: vote.n, m: vote.of }) : t('移至观战席')}<//>`}
+            onClick=${() => onVoteHost(seat.playerId)}>${vote.of ? t('投票移席 {n}/{m}', { n: vote.n, m: vote.of }) : t('移至观战席')}<//>`}
     </div>` : null}
     ${offline ? html`<span class="rseat__lost"><i class="rseat__lost-ico" aria-hidden="true"><${Icon} name="wifiOff" /></i>${t('连接中断')}</span>` : null}
     ${seat.isBot && facts.isHost ? html`<button type="button" class="rseat__kick" disabled=${busy === `rm${index}`} onClick=${() => onRemoveBot(index)}
@@ -995,7 +995,7 @@ export function RoomScreen() {
   const statusLine = !online
     ? html`<span class="t-orange"><${Icon} name="wifiOff" />${t('连接中断，正在重连…')}</span>`
     : facts.spectating
-      ? html`<span class="t-lo"><${Icon} name="eye" />${myReserved ? t('已预约座位（第 {n} 位）· 有空位时自动入座', { n: myReserved }) : t('观战中 · 不占博士席位，模拟开始后可切换观看各位博士')}</span>`
+      ? html`<span class="t-lo"><${Icon} name="eye" />${myReserved ? t('已预约座位（第 {n} 位），有空位时自动入座', { n: myReserved }) : t('观战中。不占博士席位，模拟开始后可切换观看各位博士')}</span>`
     : !coop
       ? html`<span class="t-mint">${t('*模拟协议已就绪，准许进入模拟')}</span>`
     : autoLeft != null
@@ -1009,10 +1009,10 @@ export function RoomScreen() {
         : facts.seatsOpen
         ? html`<span class="t-lo">${t('八人同盟需至少 5 名博士才能开始')}</span>`
         : room.public === true
-        ? html`<span class="t-lo room-bar__pub"><${Icon} name="signal" />${t('公开联合 · 显示在同盟匹配的列表中，条件相符的博士会通过匹配加入')}</span>`
+        ? html`<span class="t-lo room-bar__pub"><${Icon} name="signal" />${t('公开联合：显示在同盟匹配的列表中，条件相符的博士会通过匹配加入')}</span>`
         : html`<span class="t-lo">${t('等待所有博士准备就绪')}</span>`
       : myReady
-        ? html`<span class="t-mint">${t('已就绪 · 等待创建者开始模拟')}</span>`
+        ? html`<span class="t-mint">${t('已就绪，等待创建者开始模拟')}</span>`
         : html`<span class="t-lo">${t('准备就绪后，创建者即可开始模拟')}</span>`;
   const aiLast = aiLastOption(room, me.playerId);
   const m = data.get('assets');

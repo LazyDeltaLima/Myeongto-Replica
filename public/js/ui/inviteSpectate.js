@@ -44,14 +44,14 @@ export function offerSpectate(err, code) {
 }
 
 /**
- * The room line: 博士 4/4 · 等待室 | 第 3 回合 · 观战席 1/4
+ * The room line: 博士 4/4、等待室、观战席 1/4 | 博士 4/4、第 3 回合、观战席 1/4
  * @param {{ round: number, players: number, seats: number, spectators: number, spectatorSeats: number }} room the refusal's
  *   summary (server/lobby.js joinRefusalInfo)
  */
 export function inviteRoomLine(room) {
   const where = room.round > 0 ? t('第 {r} 回合', { r: room.round }) : t('等待室');
   return [t('博士 {n}/{max}', { n: room.players, max: room.seats }), where,
-    t('观战席 {n}/{max}', { n: room.spectators, max: room.spectatorSeats })].join(' · ');
+    t('观战席 {n}/{max}', { n: room.spectators, max: room.spectatorSeats })].join(t('、'));
 }
 
 /** @type {Readonly<Record<string, string>>} */

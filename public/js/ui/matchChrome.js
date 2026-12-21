@@ -150,7 +150,7 @@ export function ExitModal({ open, onClose, solo, onAway }) {
         <${SeatReserveButton} reserved=${reserved} />
         <${Button} variant="danger" icon="exit" loading=${busy === 'quit'} onClick=${quit}>${t('离开观战')}<//>`}>
       <div class="exitm"><p>${t('离开观战席并返回大厅，本局模拟不受影响；观战席空着时可以凭同盟密钥再次观战。')}</p>
-        ${reserved ? html`<p class="t-amber" data-testid="seat-reserved">${t('已预约座位（第 {n} 位）· 有空位时自动入座', { n: reserved })}</p>` : null}</div>
+        ${reserved ? html`<p class="t-amber" data-testid="seat-reserved">${t('已预约座位（第 {n} 位），有空位时自动入座', { n: reserved })}</p>` : null}</div>
     <//>`;
   }
   const away = async () => {

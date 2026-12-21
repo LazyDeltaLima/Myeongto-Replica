@@ -445,7 +445,7 @@ describe('spectator seats (community report #26, real server)', { skip: !ENABLED
         keep: document.querySelector('.invite-spec__keep input')?.checked ?? null,
       }));
       assert.match(shown.title, /房间已满/);
-      assert.equal(shown.line, `${room.code}博士 4/4 · 等待室 · 观战席 0/2`);
+      assert.equal(shown.line, `${room.code}博士 4/4、等待室、观战席 0/2`);
       assert.equal(shown.keep, true, '自动入座 on by default');
       assert.deepEqual((await inv.toasts()).filter((x) => /房间已满/.test(x)), [], 'no error toast instead');
       await inv.shot('offer');

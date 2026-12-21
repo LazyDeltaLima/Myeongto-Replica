@@ -265,12 +265,12 @@ describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the gue
     assert.equal(nudgeLeft(seat(), now), 0);
   });
 
-  test('SeatCard: the band to everybody, 呼叫 the host\'s for another Doctor, 「호출함 · n초」 disabled while the cooldown runs', () => {
+  test('SeatCard: the band to everybody, 呼叫 the host\'s for another Doctor, 「호출함(n초)」 disabled while the cooldown runs', () => {
     const src = seatCardSrc();
     assert.match(src, /const away = seatAway\(seat, now\);/, 'the band does not depend on who looks');
     assert.match(src, /\$\{away \? html`<div class="rseat__away" data-testid="seat-away">/);
     assert.match(src, /\$\{!facts\.isHost \|\| isMe \? null : callLeft > 0/, 'the button: the host, not on the own card');
-    assert.match(src, /disabled=\$\{true\} data-testid="seat-called">\$\{t\('已呼叫 · \{n\}秒', \{ n: callLeft \}\)\}/);
+    assert.match(src, /disabled=\$\{true\} data-testid="seat-called">\$\{t\('已呼叫（\{n\}秒）', \{ n: callLeft \}\)\}/);
     assert.match(src, /data-testid="seat-call"[\s\S]*onClick=\$\{\(\) => onNudge\(index, seat\.playerId\)\}>\$\{t\('呼叫'\)\}/);
     assert.match(src, /\$\{away \? ' is-away' : ''\}/, 'the dimmed portrait');
   });
@@ -342,11 +342,11 @@ describe('the room screen: 「자리 비움」 band, the host\'s 呼叫, the gue
   test('the room screen\'s texts are translated', () => {
     const en = JSON.parse(read('public/i18n/en.json'));
     const ko = JSON.parse(read('public/i18n/ko/ui.json'));
-    for (const k of ['暂时离开', '呼叫', '已呼叫 · {n}秒', '提醒这位博士回到等待室', '接收呼叫通知', '离开标签页时，也能通过浏览器通知收到创建者的呼叫',
+    for (const k of ['暂时离开', '呼叫', '已呼叫（{n}秒）', '提醒这位博士回到等待室', '接收呼叫通知', '离开标签页时，也能通过浏览器通知收到创建者的呼叫',
       '移至观战席', '将这位博士移至观战席', '你已被移至观战席', '{name} 将你移至观战席']) {
       assert.ok(en[k], `en: ${k}`);
       assert.ok(ko[k], `ko: ${k}`);
     }
-    assert.equal(ko['已呼叫 · {n}秒'], '호출함 · {n}초');
+    assert.equal(ko['已呼叫（{n}秒）'], '호출함({n}초)');
   });
 });

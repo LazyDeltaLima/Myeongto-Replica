@@ -272,7 +272,7 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
 
   const presetRow = readonly
     ? html`<div class="crx-presets">
-        <span class="crx-ro">${t('由创建者设置 · 仅可查看')}</span>
+        <span class="crx-ro">${t('由创建者设置，仅可查看')}</span>
         <span class="crx-presets__sp"></span>
         <span class="crx-diff" data-testid="custom-diff-count">${t('与官方不同的设置 {n} 项', { n: diffs.length })}</span>
         <${Button} variant="secondary" size="sm" icon="copy" onClick=${saveMine}>${t('保存为我的预设')}<//>
@@ -292,7 +292,7 @@ function CustomRulesBody({ init, readonly, live, roomMode, difficulty, grade, si
         <${Button} variant="secondary" size="sm" icon="edit" class="crx-wide" disabled=${!active} onClick=${() => setRenaming(active?.name ?? '')}>${t('改名')}<//>
         <${Button} variant="secondary" size="sm" icon="trash" class="crx-wide crx-danger" disabled=${!active} onClick=${remove}>${t('删除')}<//>
         <span class="crx-presets__sp"></span>
-        <span class="crx-diff" data-testid="custom-diff-count">${t('与官方不同的设置 {n} 项', { n: diffs.length })}${dirty ? html` · ${t('未保存')} <i class="crx-dot"></i>` : null}</span>
+        <span class="crx-diff" data-testid="custom-diff-count">${t('与官方不同的设置 {n} 项', { n: diffs.length })}${dirty ? html`${t('，')}${t('未保存')} <i class="crx-dot"></i>` : null}</span>
         <${Button} variant="secondary" size="sm" icon="copy" onClick=${copyCode}>${t('复制代码')}<//>
         <${Button} variant="secondary" size="sm" icon="paste" onClick=${() => setPaste({ text: '' })}>${t('粘贴代码')}<//>
       </div>`;
@@ -397,7 +397,7 @@ function BondsPane({ work, set, readonly, mode, bans, banLimits }) {
       <div class="crx-bonds">${addon.map((b) => card(b))}</div>
       <div class="crx-note">${t('不参与官方抽取的盟约（{n}）', { n: fixed.length })}</div>
       <div class="crx-bonds">${fixed.map((b) => card(b, true))}</div>
-      <div class="crx-note">${t('始终禁用 {b} · 始终允许 {a} · 随机 {r}（其中核心 {c} · 附加 {d} 个缺席）— 只有缺席盟约的干员不会出现在商店和自选中',
+      <div class="crx-note">${t('始终禁用 {b}，始终允许 {a}，随机 {r}（其中核心 {c}，附加 {d} 个缺席）。只有缺席盟约的干员不会出现在商店和自选中',
         { b: nBan, a: nAllow, r: core.length + addon.length - nBan - nAllow, c: coreN, d: addonN })}</div>
     <//>`;
 }
@@ -478,7 +478,7 @@ function OpsPane({ work, set, readonly }) {
     ${OP_TIERS.map((n) => group(t('商店 {tier}阶（{n}）', { tier: n, n: shown.filter((o) => o.tier === n).length }), shown.filter((o) => o.tier === n), `t${n}`))}
     ${group(t('自选干员（{n}）— 禁用后无法在确定自选编队中选择', { n: diy.length }), diy, 'diy')}
     ${shown.length ? null : html`<div class="crx-note crx-opnone">${t('没有符合条件的干员')}</div>`}
-    <div class="crx-note crx-opsum">${t('始终禁用 {b} 名 · 始终允许 {a} 名', { b: nBan, a: nAllow })}</div>
+    <div class="crx-note crx-opsum">${t('始终禁用 {b} 名，始终允许 {a} 名', { b: nBan, a: nAllow })}</div>
   <//>`;
 }
 
@@ -605,7 +605,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
   /** @param {SpWeights} w @param {boolean} [short] */
   const wText = (w, short = false) => {
     const W = /** @type {Record<string, number>} */ (/** @type {unknown} */ (w)), p = weightPct(W);
-    return CUSTOM_SP_FAMILIES.filter((f) => W[f] > 0).map((f) => `${short ? t(SP_SHORT[f]) : famName(f)} ${p[f]} %`).join(' · ');
+    return CUSTOM_SP_FAMILIES.filter((f) => W[f] > 0).map((f) => `${short ? t(SP_SHORT[f]) : famName(f)} ${p[f]} %`).join(t('、'));
   };
   /** where the default 随机 weights come from @param {{ sp: string, from: number | null }} dd @param {number} src */
   const wBase = (dd, src) => (dd.sp === 'random' && dd.from === src ? t('官方比例')
@@ -689,11 +689,11 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
   const kOpts = ['', 'random', ...CUSTOM_SP_FAMILIES].map((v) => ({ v, label: kindName(v) }));
   const items = k === 'supply' || k === 'shop' || (k === 'random' && wOpen === pick) ? itemLine(pick) : '';
   const weightBlock = d && k === 'random' && wNow ? html`<div class="crx-wline">
-      <span class=${cx('crx-wline__t', wEdited && 'is-over')}>${wSrc} · ${wText(wNow)}${wEdited ? html` <i class="crx-dot"></i>` : null}</span>
+      <span class=${cx('crx-wline__t', wEdited && 'is-over')}>${wSrc}${t('，')}${wText(wNow)}${wEdited ? html` <i class="crx-dot"></i>` : null}</span>
       <${Button} variant="secondary" size="sm" class="crx-undo" onClick=${() => setWOpen(wOpen === pick ? 0 : pick)} data-testid="custom-weights-toggle">${wOpen === pick ? t('收起') : t('编辑权重')}<//>
     </div>
     ${wOpen === pick ? html`<div class="crx-row crx-wrow">
-      <div class="crx-row__l"><span>${t('随机权重')}${wEdited ? html` <i class="crx-dot"></i>` : null}</span><em>${t('按这个比例抽取四种类型 · 0 为不出现')}</em></div>
+      <div class="crx-row__l"><span>${t('随机权重')}${wEdited ? html` <i class="crx-dot"></i>` : null}</span><em>${t('按这个比例抽取四种类型，0 为不出现')}</em></div>
       <span class="crx-official">${wBase(d, c.pr.src)}: ${wText(d.w, true)}</span>
       ${wEdited ? html`<${Button} variant="secondary" size="sm" icon="refresh" class="crx-undo" disabled=${readonly} onClick=${() => edit(pick, { w: undefined })}>${t('还原')}<//>` : null}
       <div class="crx-wgrid">${CUSTOM_SP_FAMILIES.map((f) => {
@@ -713,14 +713,14 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
   const curFx = o.fx !== undefined ? o.fx : dfltFx(c.pr);
   const fxNowList = fxNow(pick);
   const panel = html`<div class="crx-rpanel" data-testid="custom-round-panel">
-    <div class="crx-rpanel__h">${t('第 {n} 回合', { n: pick })}${placeName(pick) ? ` · ${placeName(pick)}` : ''}${set0[pick] ? html` <i class="crx-dot"></i>` : null}</div>
+    <div class="crx-rpanel__h">${t('第 {n} 回合', { n: pick })}${placeName(pick) ? `${t('，')}${placeName(pick)}` : ''}${set0[pick] ? html` <i class="crx-dot"></i>` : null}</div>
     ${d ? html`<${Row} label=${html`${t('机变回合')}${o.sp !== undefined ? html` <i class="crx-dot"></i>` : null}`} note=${kNote} official=${t('官方：{n}', { n: kindName(d.sp) })}>
       <${Seg} options=${kOpts} value=${k} disabled=${readonly}
         onChange=${(/** @type {string} */ v) => edit(pick, v === 'random' ? { sp: v } : { sp: v, w: undefined })} />
     <//>` : null}
     ${weightBlock}
     <${Row} label=${html`${t('敌方强化效果')}${o.fx !== undefined ? html` <i class="crx-dot"></i>` : null}`}
-        note=${t('到第 {n} 回合累计 攻击力 ×{a} · 生命值 ×{h}', { n: pick - 1, a: (prev?.atk ?? 1).toFixed(2), h: (prev?.hp ?? 1).toFixed(2) })}
+        note=${t('到第 {n} 回合累计 攻击力 ×{a}，生命值 ×{h}', { n: pick - 1, a: (prev?.atk ?? 1).toFixed(2), h: (prev?.hp ?? 1).toFixed(2) })}
         official=${t('官方：{n}', { n: fxName(c ? baseEntries(c.pr) : []) })}>
       <button type="button" class="crx-select crx-pickbtn" disabled=${readonly} data-testid="custom-fx-pick" onClick=${() => setPicking(true)}>
         <b>${fxName(fxNowList)}</b><small>${fxNowList.length ? fxNowList.map((e) => entryText(e, byId).vals).join(' + ') : t('不加新效果')}</small>
@@ -733,7 +733,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
     const r = Number(key), cc = cellOf(r), dd = spDefault(r);
     const out = [];
     /** @param {string} what @param {string} note @param {string} now @param {CustomRound} undo */
-    const line = (what, note, now, undo) => html`<${Row} key=${`${r}-${what}`} label=${html`${t('第 {n} 回合 · {what}', { n: r, what })} <i class="crx-dot"></i>`}
+    const line = (what, note, now, undo) => html`<${Row} key=${`${r}-${what}`} label=${html`${t('第 {n} 回合：{what}', { n: r, what })} <i class="crx-dot"></i>`}
         note=${cc ? note : t('不在当前回合数内')}>
       <span class="crx-now">${now}</span>
       <${Button} variant="secondary" size="sm" icon="refresh" class="crx-undo" disabled=${readonly} onClick=${() => edit(r, undo)}>${t('还原')}<//>
@@ -752,15 +752,15 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
 
   return html`
     <${Sec} title=${t('回合')} sub=${t('增加时在最终攻势前加入轮换后期波次的追加回合，减少时先去掉敌人能力相同的中期普通回合')}>
-      <${Row} cls="crx-rcount" label=${t('回合数')} note=${t('{lo} – {hi} · 追加回合重复后期回合的敌方强化效果', { lo: CUSTOM_LIMITS.rounds[0], hi: CUSTOM_LIMITS.rounds[1] })}
+      <${Row} cls="crx-rcount" label=${t('回合数')} note=${t('{lo} – {hi}。追加回合重复后期回合的敌方强化效果', { lo: CUSTOM_LIMITS.rounds[0], hi: CUSTOM_LIMITS.rounds[1] })}
           official=${t('官方 {n}', { n: official })}>
         <${Stepper} value=${work.flow.rounds ?? official} min=${CUSTOM_LIMITS.rounds[0]} max=${CUSTOM_LIMITS.rounds[1]} disabled=${readonly} testid="custom-rounds"
           onChange=${(/** @type {number} */ v) => set('flow', 'rounds', v === official ? null : v)} />
       <//>
     <//>
     <${Sec} title=${t('回合构成')} sub=${t('每个回合的机变（选卡）与敌方强化效果（一直叠加到模拟结束）')}>
-      <${Row} cls="crx-rbase" label=${t('基础顺序')} note=${graded ? `${t('机变回合与敌方强化效果都按该难度的官方顺序 — 官方更新时未修改的回合随之改变')} · ${t('单人等级的官方顺序没有资料 [推定·无资料]')}`
-          : t('机变回合与敌方强化效果都按该难度的官方顺序 — 官方更新时未修改的回合随之改变')} official=${t('官方：{n}', { n: BASE_LABELS[own] ? t(BASE_LABELS[own]) : own })}>
+      <${Row} cls="crx-rbase" label=${t('基础顺序')} note=${graded ? `${t('机变回合与敌方强化效果都按该难度的官方顺序，官方更新时未修改的回合随之改变')}${t('。')}${t('单人等级的官方顺序没有资料 [推定，无资料]')}`
+          : t('机变回合与敌方强化效果都按该难度的官方顺序，官方更新时未修改的回合随之改变')} official=${t('官方：{n}', { n: BASE_LABELS[own] ? t(BASE_LABELS[own]) : own })}>
         <${Seg} options=${baseOpts} value=${enemies.base ?? own} disabled=${readonly}
           onChange=${(/** @type {string} */ v) => set('enemies', 'base', v === own ? null : v)} />
       <//>
@@ -770,7 +770,7 @@ function RoundsPane({ work, set, setWork, readonly, mode, base, config, modeId, 
         ${plan.hidden ? html`<span><i class="lg-hid"></i>${t('隐秘核心（满足条件时）')}</span>` : null}<span><i class="lg-ext"></i>${t('已修改')}</span>
         ${plan.rounds.some((r) => r.kind === 'ext') ? html`<span>${t('追加回合（←原波次）')}</span>` : null}</div>
       ${panel}
-      <div class="crx-note">${t('已修改的回合 · {n}', { n: changes.length })}</div>
+      <div class="crx-note">${t('已修改的回合：{n}', { n: changes.length })}</div>
       ${changes}
     <//>
     <${CumSec} work=${work} mode=${mode} />
@@ -828,15 +828,15 @@ function EffectPicker({ r, cur, infos, official, hasOfficial, prev, modes, onPic
   const a = fxSorted(infos.filter((f) => used.has(f.id) && pass(f)), kind, asc), b = fxSorted(infos.filter((f) => !used.has(f.id) && pass(f)), kind, asc);
   return html`<${Modal} open=${true} title=${t('第 {n} 回合的敌方强化效果', { n: r })} micro="ENEMY EFFECT" onClose=${onClose} class=${cx('crx-fxpick', !big && 'crx-fxpick--sm')}
       actions=${html`<span class="crx-foot__sp"></span><${Button} variant="secondary" onClick=${onClose}>${t('取消')}<//>`}>
-    <div class="crx-note">${t('官方：{n}', { n: official })} · ${t('到第 {n} 回合累计 攻击力 ×{a} · 生命值 ×{h}', { n: r - 1, a: (prev?.atk ?? 1).toFixed(2), h: (prev?.hp ?? 1).toFixed(2) })}</div>
+    <div class="crx-note">${t('官方：{n}，到第 {r} 回合累计 攻击力 ×{a}，生命值 ×{h}', { n: official, r: r - 1, a: (prev?.atk ?? 1).toFixed(2), h: (prev?.hp ?? 1).toFixed(2) })}</div>
     ${big ? html`<div class="crx-fxfilters">
       <${Seg} options=${famOpts} value=${fam} onChange=${setFam} />
       <${Seg} options=${kindOpts} value=${kind} onChange=${(/** @type {string} */ v) => { setKind(v); setAsc(false); }} onRepeat=${() => setAsc((x) => !x)} />
     </div>` : null}
     <div class="crx-fxscroll">
-      ${big ? html`<div class="crx-note">${t('官方顺序使用的效果 · {n}', { n: a.length })}</div>
+      ${big ? html`<div class="crx-note">${t('官方顺序使用的效果：{n}', { n: a.length })}</div>
         <div class="crx-bonds crx-fxcards">${lead}${a.map(card)}</div>
-        <div class="crx-note">${t('官方顺序未使用的效果 · {n}', { n: b.length })}</div>
+        <div class="crx-note">${t('官方顺序未使用的效果：{n}', { n: b.length })}</div>
         <div class="crx-bonds crx-fxcards">${b.map(card)}</div>`
         : html`<div class="crx-bonds crx-fxcards">${lead}${fxSorted(infos).map(card)}</div>`}
       <div class="crx-note">${big ? t('「计次型除外」：该效果的生命值提升不作用于计次型敌人（器物）与两种领袖召唤物 — 补给线系列都是如此')
@@ -871,17 +871,17 @@ function CumSec({ work, mode }) {
   /** @param {ReturnType<typeof customEnemyRows>} rs @param {number | 'boss' | 'hidden'} at */
   const cell = (rs, at) => {
     const r = at === 'boss' ? rs.rounds[rs.rounds.length - 1] : at === 'hidden' ? rs.hidden : at < rs.rounds.length ? rs.rounds[at - 1] : null;
-    return r ? `×${r.atk.toFixed(2)} · ×${r.hp.toFixed(2)}` : '—';
+    return r ? `×${r.atk.toFixed(2)} / ×${r.hp.toFixed(2)}` : '—';
   };
   /** @type {{ at: number | 'boss' | 'hidden', label: string }[]} */
   const cols = [...CUM_ROUNDS.filter((r) => r < Math.max(off.rounds.length, cus.rounds.length)).map((r) => ({ at: r, label: String(r) })),
     { at: 'boss', label: t('最终攻势') }, ...(off.hidden || cus.hidden ? [{ at: /** @type {'hidden'} */ ('hidden'), label: t('隐秘核心') }] : [])];
   const stats = [{ v: 'hp', label: t('生命值') }, { v: 'atk', label: t('攻击力') }];
-  return html`<${Sec} title=${t('累计倍率')} sub=${t('敌方强化效果叠加到该回合的值 · 敌方领袖的生命值不受效果的生命值提升影响')}>
+  return html`<${Sec} title=${t('累计倍率')} sub=${t('敌方强化效果叠加到该回合的值。敌方领袖的生命值不受效果的生命值提升影响')}>
     <div class="crx-ptable crx-cum" style=${`--cols:${cols.length}`} data-testid="custom-cum-table">
       <span class="k">${t('回合')}</span>${cols.map((c) => html`<span key=${`r${c.at}`}>${c.label}</span>`)}
-      <span class="k">${t('官方（攻击力 · 生命值）')}</span>${cols.map((c) => html`<span key=${`o${c.at}`}>${cell(off, c.at)}</span>`)}
-      <span class="k">${t('自定义（攻击力 · 生命值）')}</span>${cols.map((c) => html`<span key=${`c${c.at}`} class="v">${cell(cus, c.at)}</span>`)}
+      <span class="k">${t('官方（攻击力 / 生命值）')}</span>${cols.map((c) => html`<span key=${`o${c.at}`}>${cell(off, c.at)}</span>`)}
+      <span class="k">${t('自定义（攻击力 / 生命值）')}</span>${cols.map((c) => html`<span key=${`c${c.at}`} class="v">${cell(cus, c.at)}</span>`)}
     </div>
     <${Row} cls="crx-cumchart" label=${t('累计倍率图表')} note=${t('虚线为该难度的官方顺序')}>
       <${Seg} options=${stats} value=${stat} onChange=${(/** @type {string} */ v) => setStat(v === 'atk' ? 'atk' : 'hp')} />
@@ -988,12 +988,12 @@ function TypesPane({ work, set, readonly }) {
   return html`
     <${Sec} title=${t('特训敌人类型')} sub=${t('每局抽取的类型 — 即简报中显示的类型')}>
       <${Row} label=${t('每局抽取的类型数')} official=${t('官方 {n}', { n: OFFICIAL_TYPE_COUNT })}
-          note=${t('{lo} – {hi} · 每种类型占 15 个回合中的 3 个，其余回合为「特异」', { lo: CUSTOM_LIMITS.types[0], hi: CUSTOM_LIMITS.types[1] })}>
+          note=${t('{lo} – {hi}。每种类型占 15 个回合中的 3 个，其余回合为「特异」', { lo: CUSTOM_LIMITS.types[0], hi: CUSTOM_LIMITS.types[1] })}>
         <${Stepper} value=${count} min=${CUSTOM_LIMITS.types[0]} max=${CUSTOM_LIMITS.types[1]} disabled=${readonly} testid="custom-type-count"
           onChange=${(/** @type {number} */ v) => set('types', 'count', v === OFFICIAL_TYPE_COUNT ? null : v)} />
       <//>
       <div class="crx-legend"><span><i class="lg-r"></i>${t('随机：交给抽取')}</span><span><i class="lg-b"></i>${t('禁用：不会出现')}</span><span><i class="lg-a"></i>${t('固定：每局出现')}</span></div>
-      <div class="crx-note">${t('参与抽取的类型 · {n}', { n: types.length })}</div>
+      <div class="crx-note">${t('参与抽取的类型：{n}', { n: types.length })}</div>
       <div class="crx-bonds crx-types">${types.map((ty) => {
         const v = pick[ty.type] || 'random';
         return html`<div key=${ty.type} class=${cx('crx-bond', v === 'ban' && 'is-ban', v === 'force' && 'is-allow')} data-type=${ty.type} title=${ty.desc || ''}>
@@ -1004,11 +1004,11 @@ function TypesPane({ work, set, readonly }) {
               onClick=${() => setPick(ty.type, k)}>${t(TYPE_PICK_LABELS[k])}</button>`)}</span>
         </div>`;
       })}</div>
-      <div class="crx-note" data-testid="custom-type-note">${t('固定 {f} · 禁用 {b} · 随机 {r} — 每局 {n} 种：先放入固定类型，其余从随机类型中抽取；固定类型多于类型数时，类型数随之增加',
+      <div class="crx-note" data-testid="custom-type-note">${t('固定 {f}，禁用 {b}，随机 {r}。每局 {n} 种：先放入固定类型，其余从随机类型中抽取；固定类型多于类型数时，类型数随之增加',
         { f: nForce + nLentForce, b: nBan, r: types.length - nForce - nBan + nLentAllow, n: drawn })}</div>
     <//>
-    ${lenders.map(({ sid, list }) => html`<${Sec} key=${sid} title=${t('其他赛季的特训敌人类型 · {season}', { season: t(seasonInfo(sid).name) })}
-        sub=${t('加入本局的抽取 — 本赛季没有的敌人按该赛季的数据出现 · 官方：没有')}>
+    ${lenders.map(({ sid, list }) => html`<${Sec} key=${sid} title=${t('其他赛季的特训敌人类型：{season}', { season: t(seasonInfo(sid).name) })}
+        sub=${t('加入本局的抽取。本赛季没有的敌人按该赛季的数据出现。官方：没有')}>
       <div class="crx-legend"><span><i class="lg-b"></i>${t('不加入：不会出现（默认）')}</span><span><i class="lg-r"></i>${t('随机：加入抽取')}</span><span><i class="lg-a"></i>${t('固定：每局出现')}</span></div>
       <div class="crx-bonds crx-types" data-testid=${`custom-lent-types-${sid}`}>${list.map((ty) => lentCard(ty, sid))}</div>
     <//>`)}`;
@@ -1094,14 +1094,14 @@ function BossesPane({ work, set, setWork, readonly, mode }) {
   const hasHidden = Object.keys(mode?.hiddenBossWeights || {}).length > 0;
   const modes = [{ v: 'void', label: t('无效（官方）') }, { v: 'clamp', label: t('按上限计算') }, { v: 'none', label: t('不限制') }];
   return html`
-    <${Sec} title=${t('最终攻势敌方领袖')} sub=${t('禁用的领袖不会被抽到 — 至少保留 1 名 · 其余按官方权重抽取')}>
+    <${Sec} title=${t('最终攻势敌方领袖')} sub=${t('禁用的领袖不会被抽到，至少保留 1 名。其余按官方权重抽取')}>
       <div class="crx-bosses">${finals.map(card)}</div>
     <//>
     <${Sec} title=${t('隐秘核心领袖')} sub=${hasHidden ? t('同样的规则') : t('本难度没有隐秘核心')}>
       <div class="crx-bosses">${hiddens.map(card)}</div>
     <//>
-    ${lenders.map(({ sid, list }) => html`<${Sec} key=${sid} title=${t('其他赛季的敌方领袖 · {season}', { season: t(seasonInfo(sid).name) })}
-        sub=${t('点击加入同组的抽取 — 按本赛季该组最高的权重抽取 · 官方：没有')}>
+    ${lenders.map(({ sid, list }) => html`<${Sec} key=${sid} title=${t('其他赛季的敌方领袖：{season}', { season: t(seasonInfo(sid).name) })}
+        sub=${t('点击加入同组的抽取。按本赛季该组最高的权重抽取。官方：没有')}>
       ${[[false, t('最终攻势敌方领袖')], [true, t('隐秘核心领袖')]].map(([hidden, label]) => {
         const group = list.filter((/** @type {Bag} */ b) => !!b.hidden === hidden);
         return group.length ? html`<div key=${String(hidden)} class="crx-note">${label}</div>
@@ -1115,11 +1115,11 @@ function BossesPane({ work, set, setWork, readonly, mode }) {
       ${pct('res', t('法术抗性'))}
     <//>
     <${Sec} title=${t('领袖限伤')} sub=${t('对敌方领袖单次造成的伤害')}>
-      <${Row} label=${t('超过上限的一击')} note=${t('官方：达到上限的一击整个无效 · 按上限计算：只计上限的伤害（与休闲规则相同）')}>
+      <${Row} label=${t('超过上限的一击')} note=${t('官方：达到上限的一击整个无效。按上限计算：只计上限的伤害（与休闲规则相同）')}>
         <${Seg} options=${modes} value=${work.bosses.hitMode} disabled=${readonly} onChange=${(/** @type {string} */ v) => setWork((w) => sanitizeCustom({ ...w, bosses: { ...w.bosses, hitMode: v } }))} />
       <//>
       <${Row} label=${t('上限值')} official=${t('官方 {n}', { n: fmt(CUSTOM_OFFICIAL.bosses.hitLimit) })}
-          note=${t('{lo} – {hi} · 更高请选「不限制」', { lo: fmt(CUSTOM_LIMITS.hitLimit[0]), hi: fmt(CUSTOM_LIMITS.hitLimit[1]) })} locked=${work.bosses.hitMode === 'none'}>
+          note=${t('{lo} – {hi}。更高请选「不限制」', { lo: fmt(CUSTOM_LIMITS.hitLimit[0]), hi: fmt(CUSTOM_LIMITS.hitLimit[1]) })} locked=${work.bosses.hitMode === 'none'}>
         <${Stepper} value=${work.bosses.hitLimit} min=${CUSTOM_LIMITS.hitLimit[0]} max=${CUSTOM_LIMITS.hitLimit[1]} step=${100000} wide=${true}
           disabled=${readonly || work.bosses.hitMode === 'none'} onChange=${(/** @type {number} */ v) => set('bosses', 'hitLimit', v)} />
       <//>
@@ -1202,7 +1202,7 @@ function StagesPane({ work, set, setWork, readonly, mode }) {
         <${Switch} on=${work.stages.firstHalf} disabled=${readonly} testid="custom-stage-first-half" onChange=${setFirstHalf} />
       <//>
     <//>` : null}
-    <${Sec} title=${t('战场池')} sub=${t('使用 {n} / {total} — 点击图片禁用 · 至少保留 1 张', { n: used, total: pool.size })}>
+    <${Sec} title=${t('战场池')} sub=${t('使用 {n} / {total}。点击图片禁用，至少保留 1 张', { n: used, total: pool.size })}>
       <div class="crx-stages">${all.map((s) => {
         const off = !pool.has(s.id);
         const isBan = ban.has(s.id);
@@ -1214,8 +1214,8 @@ function StagesPane({ work, set, setWork, readonly, mode }) {
         </button>`;
       })}</div>
     <//>
-    ${lenders.map(({ sid, list }) => html`<${Sec} key=${sid} title=${t('其他赛季的战场 · {season}', { season: t(seasonInfo(sid).name) })}
-        sub=${t('点击加入本局的战场池 — 与本赛季的战场同权重抽取 · 官方：没有')}>
+    ${lenders.map(({ sid, list }) => html`<${Sec} key=${sid} title=${t('其他赛季的战场：{season}', { season: t(seasonInfo(sid).name) })}
+        sub=${t('点击加入本局的战场池。与本赛季的战场同权重抽取。官方：没有')}>
       <div class="crx-stages" data-testid=${`custom-lent-stages-${sid}`}>${list.map((/** @type {Bag} */ s) => {
         const on = extra.has(s.id);
         return html`<button key=${s.id} type="button" class=${cx('crx-stage', !on && 'is-off')} disabled=${readonly}

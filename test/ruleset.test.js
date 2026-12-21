@@ -79,7 +79,7 @@ test('the switch tooltip: one line per preset without a colon inside, then the �
   assert.equal(lines.length, RULE_PRESETS.length + 1);
   assert.equal(lines[0], '【经典】与官方规则相同');
   assert.equal(lines[1], '【休闲】使用战场信息、重新抽取、移动型领袖路线预览、领袖限伤放宽');
-  assert.equal(lines[2], '【自定义】由创建者逐项设置 · 不能用于同盟匹配');
+  assert.equal(lines[2], '【自定义】由创建者逐项设置，不能用于同盟匹配');
   for (const l of lines) assert.ok(!/[:：]/.test(l), `no colon in ${l}`);
   assert.ok(lines[3].startsWith('※ 领袖限伤放宽 — ') && lines[3].includes(BOSS_HIT_LIMIT.toLocaleString('en-US')), lines[3]);
   assert.equal(rulesetTips(QUEUE_PRESETS).split('\n').length, QUEUE_PRESETS.length + 1, 'the stats / queue lists name their presets only');
