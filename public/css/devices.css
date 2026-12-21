@@ -70,6 +70,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-assist, .lo-quickbtn, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
   .brief2-map__zoom, .gchat__btn, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
+  .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
   .lo-bbar__tier) {
   position: relative;
 }
@@ -81,7 +82,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope,
   .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-assist, .lo-quickbtn, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
-  .brief2-map__zoom, .gchat__btn, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit):where(:not(.readybtn, .toolbtn))::before {
+  .brief2-map__zoom, .gchat__btn, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
+  .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
   width: max(100%, var(--tap-w, var(--tap-min))); height: max(100%, var(--tap-h, var(--tap-min)));
@@ -192,6 +194,26 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
    area grows 8 px up) under the search field, so there the toggle grows 8 px down only and the input keeps its box */
 .sp-coarse .lo-pop .lo-search .field__input { height: 100%; }
 .lo-pop .lo-toggle { --tap-top: 0%; --tap-ty: 0%; --tap-h: calc(100% + 8px); }
+/* the console sheet (ui/consolePanel.js, css/console-panel.css; a phone shows it as a left sheet at 1 px per mockup pixel):
+   its controls keep the desktop sheet's heights and take the 44 px as hit area. The text fields are inputs, so the input
+   itself is --tap-min tall with transparent top and bottom borders (the visible box is the inset line) and a negative
+   margin that gives the row its old height back. */
+.sp-coarse .cxp :is(.cxp__search, .cxp__select, .cxp__step input) {
+  --cx-h: 30px; box-sizing: border-box; height: var(--tap-min); margin-block: calc((var(--cx-h) - var(--tap-min)) / 2);
+  border-style: solid; border-color: transparent; border-width: calc((var(--tap-min) - var(--cx-h)) / 2) 0;
+  background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2);
+}
+/* the bond discs of the 맹약 tab only show the bond (no press); each is 0.4 px taller than its row's pitch, so a disc would
+   take the press of the one under it */
+.sp-coarse .cxp-slot .bond { pointer-events: none; }
+/* the stepper's − / + stand against the input (no sideways growth) */
+.cxp__step { --tap-w: 100%; }
+/* a full-width button stands under a row of fields whose own areas reach down into the gap: it grows downwards only (over the
+   section text under it) */
+.cxp__btn.full { --tap-top: 0%; --tap-ty: 0%; }
+.sp-coarse .cxp .cxp__select { --cx-h: 28px; }
+.sp-coarse .cxp .cxp__step input { --cx-h: 28px; box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line); }
+.sp-coarse .cxp .cxp__brow .cxp__step input { --cx-h: 26px; }
 /* the direction wheel's 取消 tag (the official art's invisible tap box over it) takes no press while the tag is hidden */
 .sp-coarse .fwheel__cancel.pwheel__tap:not(.is-on)::before { pointer-events: none; }
 /* the key text fields (hub 加入同盟 box, 加入同盟 · 观战 key box) are inputs: no pseudo-element can sit on them, so the input
