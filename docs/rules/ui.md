@@ -2989,8 +2989,10 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
 - 승천은 **클래식 규칙**이다(모든 옵션이 공식 값, `resolveRuleset('ascension')`). 캐주얼 편의 기능은 커스텀 창의 「캐주얼 값으로」(`CUSTOM_CASUAL`)에만 남는다. 그 시즌에 없는 프리셋은 클래식으로 읽는다(`seasonPreset`): 승천이 켜진 맹약의 기억된·인계된 `casual`, 승천이 없는 곳의 `ascension`.
 - 방(`server/lobby.js` 머리말 「升天」): 승천 방은 솔로·협동(4인·8인) 모두 **단계 1–10**(`ascension`, `shared/constants.js MAX_ASCENSION`)을 갖고 난이도는 **초월 고정**이다. `room.create { ascension? }`·`room.setDifficulty { ascension? }`(없으면 1, 또는 그 방의 단계; 다른 방이면 `BAD_MSG`), `room.state`·공개방 목록·매칭 제안의 방 카드·인계 스냅숏·`m.public`에 `ascension`. **AI 팀원 없음**: `room.addBot`은 `ROOM_FULL`, 승천으로 바꾸면 AI 좌석이 비고, 인계된 AI 좌석은 버린다. 서버는 해금을 검증하지 않는다(해금은 브라우저 기록).
 - 매칭(`server/matchmaking.js` 머리말 「升天」): 승천 대기열은 초월이고, **그룹을 만들지 않으며**(사람끼리도, 빠른 매칭 박사와도) 8인 「바로 시작」 투표도 없다(`BAD_TARGET`) — 아무도 고르지 않은 단계로 방이 서지 않게. 맞는 승천 공개방(같은 인원)이 생길 때까지 기다리고, 제안은 **먼저 공개된 방부터**다(사람 수를 보지 않음). 빠른 매칭 박사는 지금처럼 승천 공개방도 받는다(잠정). 맹약의 캐주얼 대기열은 없어지고 `casual`로 줄을 서면 클래식 대기열이다. `lobby.queueCounts`의 그 시즌 칸은 `classic`·`ascension`.
-- 사다리 수치는 `docs/rules/sim.md` 「승천 사다리」. 화면(규칙 줄·단계 고르기·브리핑 승천 규칙), 해금·기록은 아직 없다 [화면 미확인].
-- 재발 방지: `test/lobby-ascension.test.js`.
+- 사다리 수치는 `docs/rules/sim.md` 「승천 사다리」. 화면(규칙 줄·단계 고르기·브리핑 승천 규칙·결산 상자·통계의 승천 보기)은 아직 없다 [화면 미확인].
+- **보상·해금 기록**(관리자 결정 2026-12-21, 협동 배율은 잠정): 솔로 승천은 다른 솔로 판처럼 트로피가 없다. 협동 승천의 트로피는 초월 표 값 × (1 + 0.05 × 단계)(반올림, `shared/ruleset.js ascensionTrophyMul` — 결산 `server/match/results.js trophiesFor`와 화면이 같이 읽음). `m.result`에 그 판의 `ascension`이 실리고, 브라우저 기록(`public/js/ui/stats.js`)이 그 단계를 기록마다 지닌다(그만두기 기록은 `m.public`에서). 해금은 따로 저장하지 않고 기록에서 센다(`ascensionProgress`): 「최고로 깬 단계」 = 팀이 이긴 정산된 승천 기록의 가장 높은 단계(솔로·협동 하나, 탈락한 팀원과 방장 해금으로 깬 손님도 팀의 클리어를 받음), 해금 = 그다음 단계까지(처음 A1, 최대 A10). 그 최고 기록은 기록 수 상한·저장 예산에 밀려 지워지지 않는다(`capRecords`, `fitToBudget`); 「비우기」는 해금도 지운다. 서버는 해금을 검증하지 않는다.
+- 줄인 기록(최근 30판 밖)이 시즌을 잃던 것을 고침: 줄인 꼴이 `season`을 빼먹어 규정 기록이 맹약 통계에 섞였다.
+- 재발 방지: `test/lobby-ascension.test.js`, `test/ui/stats.test.js` 「升天 progress」, `test/match/results.test.js` 「升天」.
 
 ## 규정 모드 — 규정 등급 1~20·고속 시뮬레이션, 해금 없음, 8인, 커스텀 (2026-11-12, 관리자 결정 2026-11-08·2026-11-11·2026-11-15·2026-11-16)
 

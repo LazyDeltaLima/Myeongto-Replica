@@ -847,6 +847,20 @@ export function ascensionScales(step, asc, supplyOf, solo) {
   return { enemy: fold(false), leader: fold(true), leaderHp: solo ? rules.leaderHp.solo : rules.leaderHp.coop };
 }
 
+/** What each 升天 step adds to a co-op match's trophies (ascensionTrophyMul). */
+export const ASCENSION_TROPHY_PER_STEP = 0.05;
+
+/**
+ * The trophy multiplier of a co-op 升天 match at `step` (maintainer decisions 2026-12-21: co-op 升天 gives trophies, the
+ * 终极模拟 table's × (1 + 0.05 × step), provisional; a solo match gives none, as every solo match): 1 for no step. One
+ * source: the settlement (server/match/results.js) and the settlement screen's 升天 box read it.
+ * [ASSUMED·자료 없음: the official game has no such difficulty]
+ * @param {unknown} step
+ */
+export function ascensionTrophyMul(step) {
+  return ascensionRules(step) ? 1 + ASCENSION_TROPHY_PER_STEP * /** @type {number} */ (step) : 1;
+}
+
 /** A mode record as the round effects read it (config.json modes[id]). @typedef {{ type?: string, difficulty?: string, spRounds?: unknown, enemyScale?: Record<string, Record<string, number>>, enemyEffects?: Record<string, unknown> }} EffectMode */
 
 /**

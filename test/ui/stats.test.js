@@ -14,7 +14,7 @@ import {
   STATS_VERSION, MAX_RECORDS, MAX_CHARS, FULL_KEEP, emptyStats, buildRecord, recordId, appendRecord, recordResult, recordQuit,
   loadStats, saveStats, migrateStats, normalizeRecord, importStats, exportStats, aggregateStats, selfRowOf, roomModeOf,
   recordToResult, compactRecord, fitToBudget, countsTowardStats, roundsOf, clearedRounds, createLiveMatch, observeMatch,
-  buildQuitRecord, installStatsRecorder, liveMatch, MIGRATIONS,
+  buildQuitRecord, installStatsRecorder, liveMatch, MIGRATIONS, ascensionProgress, ascensionPeak, capRecords,
 } from '../../public/js/ui/stats.js';
 import { createStore, emptyMatch } from '../../public/js/store.js';
 import { normalizeResult } from '../../public/js/ui/gameLogic.js';
@@ -767,5 +767,64 @@ describe('local stats: 규칙 모드 (records keep their ruleset; the ones befor
     assert.equal(normalizeRecord({ ...old, ruleset: 'zany' }).ruleset, 'casual', 'an unknown preset too');
     assert.equal(normalizeRecord({ ...old, ruleset: 'custom' }).ruleset, 'custom', 'custom matches count apart (maintainer decision 2026-10-18)');
     assert.equal(normalizeRecord({ ...old, ruleset: 'classic' }).ruleset, 'classic');
+  });
+});
+
+// ---- 升天 (docs/rules/ui.md 「규칙 모드 — 승천」) -----------------------------------------------------------------------
+
+describe('升天 progress', () => {
+  const asc = (step, { victory = true, now = step, seed = step, solo = false, ruleset = 'ascension' } = {}) => buildRecord(
+    baseResult({ seed, victory, ascension: step, modeId: solo ? 'mode_single_abyss' : 'mode_multi_abyss', difficulty: 'ABYSS' }),
+    { myId: 'p1', now, ruleset, season: 'act2autochess' });
+
+  test('a record keeps the step of a 升天 match only; quit and re-view keep it too', () => {
+    assert.equal(asc(3).ascension, 3);
+    assert.equal(asc(3, { ruleset: 'classic' }).ascension, undefined, 'no step outside the preset');
+    assert.equal(normalizeRecord({ ...asc(3), ascension: 11 }).ascension, undefined, 'out of 1–10');
+    assert.equal(recordToResult(asc(3)).ascension, 3);
+    assert.equal(compactRecord(asc(3)).ascension, 3, 'kept by compaction');
+    const state = { me: { playerId: 'p1' }, room: { code: 'R', mode: 'coop', season: 'act2autochess' },
+      match: { public: { phase: PHASE.PREP, round: 4, modeId: 'mode_multi_abyss', ruleset: 'ascension', ascension: 6, players: [{ playerId: 'p1', seat: 0, alive: true }] }, result: null } };
+    const live = createLiveMatch();
+    observeMatch(live, state);
+    assert.equal(buildQuitRecord(state, { live, now: 9 }).ascension, 6);
+  });
+
+  test('the best step cleared counts settled team wins, solo and co-op as one; the next step unlocks in order', () => {
+    assert.deepEqual(ascensionProgress([]), { best: 0, unlocked: 1 });
+    const recs = [asc(2, { solo: true }), asc(5, { victory: false }), asc(3), asc(4, { ruleset: 'classic' })];
+    assert.deepEqual(ascensionProgress(recs), { best: 3, unlocked: 4 });
+    // an eliminated teammate / a guest of a higher unlock: the team's clear is theirs (rec.victory, not the own row)
+    const guest = asc(7);
+    guest.players[0].victory = false;
+    assert.deepEqual(ascensionProgress([...recs, guest]), { best: 7, unlocked: 8 });
+    assert.deepEqual(ascensionProgress([asc(10)]), { best: 10, unlocked: 10 });
+  });
+
+  test('the best clear survives the record cap and the storage budget', () => {
+    const peak = asc(9, { now: -1, seed: 999 });
+    const old = [...manyRecords(MAX_RECORDS + 5).records, peak];
+    const capped = capRecords(old);
+    assert.equal(capped.length, MAX_RECORDS);
+    assert.ok(capped.includes(peak), 'the A9 clear is older than every kept record and still kept');
+    assert.equal(ascensionPeak(capped), peak);
+    assert.equal(capRecords(old.slice(0, 10)).length, 10, 'under the cap: as is');
+    const fit = fitToBudget(old, 20_000);
+    assert.equal(ascensionProgress(fit).best, 9, 'the budget never drops it');
+    assert.ok(JSON.stringify({ v: STATS_VERSION, records: fit }).length <= 20_000 + 100);
+    assert.equal(ascensionProgress(appendRecord({ v: STATS_VERSION, records: capped }, asc(1, { now: 1e6, seed: 77 })).stats.records).best, 9);
+  });
+
+  test('a compacted record keeps its season (it used to fall back to the default season)', () => {
+    const rec = buildRecord(baseResult(), { myId: 'p1', now: 1, season: 'act3autochess' });
+    assert.equal(rec.season, 'act3autochess');
+    assert.equal(normalizeRecord(compactRecord(rec)).season, 'act3autochess');
+  });
+
+  test('aggregateStats counts the 升天 steps apart', () => {
+    const agg = aggregateStats([asc(2), asc(2, { victory: false, seed: 20 }), asc(3)]);
+    assert.deepEqual(Object.keys(agg.byAscension).sort(), ['2', '3']);
+    assert.equal(agg.byAscension[2].games, 2);
+    assert.equal(agg.byAscension[3].wins, 1);
   });
 });

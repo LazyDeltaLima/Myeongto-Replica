@@ -31,6 +31,12 @@
 // from m.public.ruleset) and the stats page counts each ruleset apart. A record from before rulesets (envelope v1, or a
 // row without the field) counts as 休闲 — those matches had the reroll and the battlefield preview.
 //
+// 升天 (feat, maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」): a record of that preset keeps its
+// step (`ascension`, m.result / m.public). The unlocks live here and nowhere else: the best step cleared is the highest
+// step of a settled 升天 record the team won (solo and co-op alike, a guest's clear under the host's unlock too), and the
+// steps up to the one after it are unlocked (ascensionProgress). The record of that best step survives every cap and
+// budget (capRecords, fitToBudget), so old matches going never take an unlock back; 清空 does.
+//
 // Format evolution: the envelope carries a version (`STATS_VERSION`); `migrateStats` walks records through a chain of
 // per-version steps and every loaded / imported record passes `normalizeRecord`, a strict schema: missing fields get
 // defaults, unknown fields and oversized values are dropped, a row it cannot salvage is dropped. An envelope from a
@@ -40,8 +46,8 @@
 // Pure logic, no Preact / DOM: Node-testable (test/ui/stats.test.js); localStorage is touched only by loadStats /
 // saveStats / their helpers.
 
-import { LARGE_SEATS, PHASE } from '../../../shared/constants.js';
-import { isRulePreset, rulesetKey } from '../../../shared/ruleset.js';
+import { LARGE_SEATS, PHASE, MAX_ASCENSION, FIRST_ASCENSION, isAscensionStep } from '../../../shared/constants.js';
+import { isRulePreset, rulesetKey, ASCENSION_PRESET } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON } from '../../../shared/seasons.js';
 
 /** Current record-envelope version (bump + add a MIGRATIONS step when the record shape changes). */
@@ -86,17 +92,17 @@ const DAMAGED_KEY = `${FULL_KEY}.damaged`;
  *   modeId: string | null, difficulty: string | null, stageId?: string | null, bossId?: string | null,
  *   hiddenBossId?: string | null, seed?: number | null, durationMs?: number | null, teamLp?: number | null,
  *   bossPools?: BossPools | null, uniteRounds?: number | null, roomMode: 'solo' | 'coop' | null, ruleset: string,
- *   selfId?: string | null, season?: string, compact?: boolean, players: PlayerRow[] }} StatsRecord
+ *   ascension?: number, selfId?: string | null, season?: string, compact?: boolean, players: PlayerRow[] }} StatsRecord
  * @typedef {{ v: number, records: StatsRecord[] }} StatsEnvelope
  * @typedef {{ victory: boolean, roundsPassed: number | null, hiddenReached: boolean, hiddenCleared: boolean,
  *   reason: string | null, modeId: string | null, difficulty: string | null, bossId?: string | null,
  *   hiddenBossId?: string | null, seed?: number | null, durationMs?: number | null, teamLp?: number | null,
- *   players: PlayerRow[], lastRound?: number | null, bossPools?: BossPools, uniteRounds?: number | null }} RecordResult
+ *   players: PlayerRow[], lastRound?: number | null, bossPools?: BossPools, uniteRounds?: number | null, ascension?: number }} RecordResult
  *   the m.result-shaped payload of a record (recordToResult)
  * @typedef {{ games: number, wins: number, hiddenCleared: number }} ModeTally
  * @typedef {{ total: number, count: number, excluded: number, wins: number, rounds: { total: number, max: number },
  *   duration: { totalMs: number }, hidden: { reached: number, cleared: number }, byDifficulty: Record<string, ModeTally>,
- *   byMode: { solo: number, coop: number }, titles: Record<string, { count: number }>,
+ *   byAscension: Record<string, ModeTally>, byMode: { solo: number, coop: number }, titles: Record<string, { count: number }>,
  *   bands: Record<string, { games: number, wins: number }>, sums: Record<string, number>, trophies: number,
  *   modes: { solo: ModeTally, coop: ModeTally }, bonds: Record<string, { games: number }>,
  *   maxima: Record<string, number | null> }} StatsAggregate  aggregateStats
@@ -311,6 +317,8 @@ export function normalizeRecord(raw) {
   // is not the default one: every record before seasons — and every record of the default season — has none
   const season = str(r.season, 32);
   if (season && season !== DEFAULT_SEASON) rec.season = season;
+  // 升天's step (header), only on a record of that preset
+  if (rec.ruleset === ASCENSION_PRESET && isAscensionStep(r.ascension)) rec.ascension = /** @type {number} */ (r.ascension);
   if (r.compact === true) rec.compact = true;
   // an id-less (hand-made) record gets a content id, so both copies of it land on the same key
   if (!rec.id) rec.id = `c.${fnv1a(JSON.stringify(rec))}`;
@@ -363,7 +371,7 @@ export function migrateStats(raw) {
     if (rec && !seen.has(rec.id)) { seen.add(rec.id); normalized.push(rec); }
   }
   normalized.sort(newestFirst);
-  const kept = normalized.slice(0, MAX_RECORDS);
+  const kept = capRecords(normalized);
   const dropped = records.length - kept.length;
   // storage is rewritten (self-healed) when a row went, the order changed or an id-less row got its content id
   changed ||= dropped > 0 || kept.some((rec, i) => !isObj(records[i]) || rec.id !== (/** @type {Record<string, unknown>} */ (records[i])).id);
@@ -443,11 +451,61 @@ export function recordsOfSeason(records, season) {
   return season ? list.filter((r) => recordSeason(r) === season) : list;
 }
 
+// ---- 升天 progress ---------------------------------------------------------------------------------------------
+
+/**
+ * Whether a record is a 升天 clear: settled, of that preset with a step, and the team won (maintainer decisions 2026-12-21:
+ * a clear unlocks the next step for the whole room — an eliminated teammate and a guest above their own unlock included).
+ * @param {StatsRecord | null | undefined} r
+ */
+const ascensionCleared = (r) => !!r && r.end === 'settled' && recordRuleset(r) === ASCENSION_PRESET && isAscensionStep(r.ascension) && r.victory === true;
+
+/**
+ * The record of the best 升天 step cleared (the newest of that step), or null: what keeps the unlocks (header).
+ * @param {StatsRecord[]} records
+ * @returns {StatsRecord | null}
+ */
+export function ascensionPeak(records) {
+  /** @type {StatsRecord | null} */
+  let best = null;
+  for (const r of Array.isArray(records) ? records : []) {
+    if (ascensionCleared(r) && (!best || /** @type {number} */ (r.ascension) > /** @type {number} */ (best.ascension)
+      || (r.ascension === best.ascension && r.t > best.t))) best = r;
+  }
+  return best;
+}
+
+/**
+ * 升天 progress from the records (header): `best` the highest step cleared (0 = none), `unlocked` the highest step that
+ * may be picked — steps unlock in order, the one after the best (FIRST_ASCENSION with none, MAX_ASCENSION at most).
+ * Pass the records of the season on screen (recordsOfSeason).
+ * @param {StatsRecord[]} records
+ * @returns {{ best: number, unlocked: number }}
+ */
+export function ascensionProgress(records) {
+  const best = /** @type {number} */ (ascensionPeak(records)?.ascension ?? 0);
+  return { best, unlocked: Math.min(MAX_ASCENSION, Math.max(FIRST_ASCENSION, best + 1)) };
+}
+
+/**
+ * The newest MAX_RECORDS of a newest-first list, with the best 升天 clear (ascensionPeak) in place of the last one when it
+ * would fall off: an unlock never goes with old matches.
+ * @param {StatsRecord[]} records newest first
+ * @returns {StatsRecord[]}
+ */
+export function capRecords(records) {
+  if (records.length <= MAX_RECORDS) return records;
+  const kept = records.slice(0, MAX_RECORDS);
+  const peak = ascensionPeak(records);
+  if (peak && !kept.includes(peak)) kept[MAX_RECORDS - 1] = peak;
+  return kept;
+}
+
 // ---- compaction + the storage budget ---------------------------------------------------------------------------
 
 /** @type {(keyof StatsRecord)[]} */
 const COMPACT_FRAME = ['id', 'v', 't', 'end', 'victory', 'roundsPassed', 'lastRound', 'hiddenReached', 'hiddenCleared', 'reason', 'modeId',
-  'difficulty', 'roomMode', 'ruleset', 'durationMs', 'selfId'];
+  'difficulty', 'roomMode', 'ruleset', 'ascension', 'season', 'durationMs', 'selfId'];
 
 /**
  * The compact form of a record: the frame and the player's OWN row without lineup, bonds and name — everything the
@@ -484,9 +542,15 @@ export function fitToBudget(records, maxChars = MAX_CHARS) {
   /** @type {StatsRecord[]} */
   const kept = [];
   let used = 40; // the envelope itself
-  const peakId = highestBondRecord(records.slice(0, MAX_RECORDS))?.record.id;
-  records.slice(0, MAX_RECORDS).forEach((r, i) => {
-    const rec = i < FULL_KEEP || r.id === peakId ? r : compactRecord(r);
+  const list = capRecords(records);
+  const peakId = highestBondRecord(list)?.record.id;
+  // the record of the best 升天 step (header) is always kept: its room is set aside before the others are counted
+  const asc = ascensionPeak(list);
+  const ascForm = (/** @type {StatsRecord} */ r, /** @type {number} */ i) => (i < FULL_KEEP || r.id === peakId ? r : compactRecord(r));
+  if (asc) used += JSON.stringify(ascForm(asc, list.indexOf(asc))).length + 1;
+  list.forEach((r, i) => {
+    const rec = ascForm(r, i);
+    if (r === asc) { kept.push(rec); return; }
     const n = JSON.stringify(rec).length + 1;
     if (kept.length && used + n > maxChars) return;
     used += n;
@@ -567,6 +631,7 @@ export function buildRecord(res, ctx = {}) {
     uniteRounds: num(r.uniteRounds),
     roomMode: roomModeOf(str(r.modeId), ctx.roomMode),
     ruleset: rulesetKey(ctx.ruleset),
+    ascension: r.ascension,
     season: str(ctx.season),
     selfId: myId,
     players: r.players,
@@ -669,6 +734,7 @@ export function buildQuitRecord(state, ctx = {}) {
     teamLp: num(pub.teamLp),
     roomMode: roomModeOf(str(pub.modeId), state.room?.mode),
     ruleset: rulesetKey(pub.ruleset),
+    ascension: pub.ascension,
     season: str(state.room?.season),
     selfId: myId,
     players: [{
@@ -709,6 +775,7 @@ export function recordToResult(rec) {
   if (Number.isFinite(r.lastRound)) res.lastRound = r.lastRound;
   if (r.bossPools) res.bossPools = r.bossPools;
   if (Number.isFinite(r.uniteRounds)) res.uniteRounds = r.uniteRounds;
+  if (r.ascension) res.ascension = r.ascension;
   return res;
 }
 
@@ -721,7 +788,7 @@ export function recordToResult(rec) {
 export function appendRecord(stats, record) {
   if (!record || !record.id) return { stats, added: false };
   if (stats.records.some((r) => r.id === record.id)) return { stats, added: false };
-  const records = [record, ...stats.records].slice(0, MAX_RECORDS);
+  const records = capRecords([record, ...stats.records]);
   return { stats: { v: STATS_VERSION, records }, added: true };
 }
 
@@ -772,7 +839,7 @@ export function mergeStats(a, b) {
     const rec = normalizeRecord(r);
     if (rec) byId.set(rec.id, rec);
   }
-  const records = [...byId.values()].sort(newestFirst).slice(0, MAX_RECORDS);
+  const records = capRecords([...byId.values()].sort(newestFirst));
   return { v: STATS_VERSION, records };
 }
 
@@ -890,7 +957,7 @@ export function aggregateStats(records) {
     rounds: { total: 0, max: 0 },
     duration: { totalMs: 0 },
     hidden: { reached: 0, cleared: 0 },
-    byDifficulty: {}, byMode: { solo: 0, coop: 0 },
+    byDifficulty: {}, byAscension: {}, byMode: { solo: 0, coop: 0 },
     titles: {}, bands: {}, sums: {},
     trophies: 0,
     modes: { solo: { games: 0, wins: 0, hiddenCleared: 0 }, coop: { games: 0, wins: 0, hiddenCleared: 0 } },
@@ -913,6 +980,12 @@ export function aggregateStats(records) {
     bd.games++;
     if (won) bd.wins++;
     if (rec.hiddenCleared) bd.hiddenCleared++;
+    if (rec.ascension) {
+      const ba = (out.byAscension[rec.ascension] ||= { games: 0, wins: 0, hiddenCleared: 0 });
+      ba.games++;
+      if (won) ba.wins++;
+      if (rec.hiddenCleared) ba.hiddenCleared++;
+    }
 
     if (rec.roomMode === 'solo' || rec.roomMode === 'coop') out.byMode[rec.roomMode]++;
 

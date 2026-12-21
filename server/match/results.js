@@ -16,7 +16,9 @@ import { bondList } from './bondsMeta.js';
 import { boardOrder } from './board.js';
 import { unitRows } from './unitTally.js';
 import { chatFaction } from '../../shared/local.js';
+import { ascensionTrophyMul } from '../../shared/ruleset.js';
 /** @typedef {{ victory: boolean, hiddenReached: boolean, hiddenCleared: boolean, reason: string }} MatchOutcome */
+/** A config.titles record as the titles read it. @typedef {{ id?: string, stat?: unknown, rule?: unknown, onlyOnWin?: unknown, name?: string, picId?: string, text?: string, [key: string]: unknown }} TitleRec */
 /** @import { Match } from './Match.js' */
 /** @import { PlayerState } from './PlayerState.js' */
 /** @import { GameData } from './gamedata.js' */
@@ -48,22 +50,23 @@ const STAT_OF = {
  * @param {boolean} victory
  */
 export function assignTitles(gd, players, victory) {
-  /** @type {Record<string, any>[]} */
+  /** @type {TitleRec[]} */
   const titles = Array.isArray(gd.titles) ? gd.titles : Array.isArray(gd.config.titles) ? gd.config.titles : [];
-  /** @type {Array<{ ps: PlayerState, t: Record<string, any>, ti: number, rank: number, rel: number }>} */
+  /** @type {Array<{ ps: PlayerState, t: TitleRec, ti: number, rank: number, rel: number }>} */
   const cands = [];
   titles.forEach((t, ti) => {
     if (!t || typeof t.stat !== 'string' || !Object.hasOwn(STAT_OF, t.stat)) return;
+    const stat = STAT_OF[t.stat];
     if (t.onlyOnWin && !victory) return;
     if (t.rule === 'min') {
-      const vals = players.filter((ps) => ps.alive).map((ps) => ({ ps, v: Math.max(0, Number(STAT_OF[t.stat](ps)) || 0) }));
+      const vals = players.filter((ps) => ps.alive).map((ps) => ({ ps, v: Math.max(0, Number(stat(ps)) || 0) }));
       if (!vals.length) return;
       const best = Math.min(...vals.map((x) => x.v));
       const sorted = vals.slice().sort((a, b) => a.v - b.v);
       for (const { ps, v } of vals) cands.push({ ps, t, ti, rank: sorted.findIndex((x) => x.v === v), rel: (best + 1) / (v + 1) });
       return;
     }
-    const vals = players.map((ps) => ({ ps, v: Number(STAT_OF[t.stat](ps)) || 0 }));
+    const vals = players.map((ps) => ({ ps, v: Number(stat(ps)) || 0 }));
     const best = Math.max(0, ...vals.map((x) => x.v));
     if (best <= 0) return;
     const sorted = vals.slice().sort((a, b) => b.v - a.v);
@@ -85,6 +88,8 @@ export function assignTitles(gd, players, victory) {
 }
 
 /**
+ * The trophies of a row: the config table's value for the difficulty, none in a solo match; a 升天 match (gd.ascension,
+ * plays 终极模拟) multiplies it by its step's factor (shared/ruleset.js ascensionTrophyMul, rounded).
  * @param {GameData} gd
  * @param {number} roundsPassed
  * @param {boolean} hiddenCleared
@@ -99,7 +104,7 @@ function trophiesFor(gd, roundsPassed, hiddenCleared) {
     }
   }
   if (hiddenCleared && tr.hiddenCore && Number.isFinite(tr.hiddenCore[gd.difficulty])) n = tr.hiddenCore[gd.difficulty];
-  return n;
+  return gd.ascension ? Math.round(n * ascensionTrophyMul(gd.ascension)) : n;
 }
 
 /**
@@ -109,7 +114,7 @@ function trophiesFor(gd, roundsPassed, hiddenCleared) {
 function rewardFor(gd, roundsPassed) {
   const rw = gd.config.rewards;
   if (!rw || !Array.isArray(rw.baseByRoundsPassed)) return 0;
-  const row = rw.baseByRoundsPassed.filter((/** @type {Record<string, any>} */ r) => r.round <= roundsPassed).pop();
+  const row = rw.baseByRoundsPassed.filter((/** @type {{ round: number, count: number }} */ r) => r.round <= roundsPassed).pop();
   if (!row) return 0;
   const df = (rw.difficultyFactor && rw.difficultyFactor[gd.difficulty]) || 1;
   const mf = (rw.modeFactor && rw.modeFactor[gd.isSolo ? 'SINGLE' : 'MULTI']) || 1;
@@ -183,6 +188,9 @@ export function buildResult(m, outcome) {
     teamLp: m.teamLp != null ? Math.max(0, Math.round(m.teamLp)) : null,
     modeId: m.modeId,
     difficulty: m.difficulty,
+    // the 升天 step of the match (Match.ascension): the browser's record keeps it — its unlocks and best step are counted
+    // from the records (public/js/ui/stats.js ascensionProgress)
+    ...(m.ascension != null ? { ascension: m.ascension } : {}),
     stageId: m.stageId,
     bossId: m.bossId,
     hiddenBossId: m.hiddenBossId,
