@@ -204,8 +204,10 @@
 .draft-detail__btns .btn--lg { height: .92rem; font-size: calc(.3 * var(--t)); }
 /* 跳过 beside 确认选择, the same width (maintainer decision 2026-11-08); 跳过's icon is the client's own arrow, cut out of
    bandChoose/btn_skip (bandDraft.js cutSkipArrow) and tinted like the label */
-.draft-skip.btn { min-width: 0; padding: 0 .14rem; white-space: nowrap; }
-.draft-skip .btn__label { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 .1em; min-width: 0; }
+/* the icon sits .1rem from the label like every Button's icon (components.css .btn gap); a phone's half-width cell (79.6 px)
+   has 66.4 px inside, so the side padding is .1rem too or the icon wraps onto its own line */
+.draft-skip.btn { min-width: 0; padding: 0 .1rem; white-space: nowrap; }
+.draft-skip .btn__label { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 .1rem; min-width: 0; }
 /* （已用） under the label, small: the half-width cell has no room for it beside */
 .draft-skip__used { flex-basis: 100%; font-size: .5em; line-height: 1.1; letter-spacing: 0; }
 .draft-skip__ico { flex: none; width: 1.3em; height: .9em; background: currentColor;
