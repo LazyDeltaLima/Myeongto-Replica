@@ -86,11 +86,13 @@
 .cxp__pic.item > img { inset: 17%; width: 66%; height: 66%; object-fit: contain; }
 .cxp__pic .cxp__tier { position: absolute; left: 1px; top: 1px; z-index: 2; --tier-h: calc(var(--cpx) * 19); } /* components.js TierChip */
 .cxp__flag { position: absolute; right: 0; bottom: 0; z-index: 2; font-size: calc(var(--cpx) * 9.5); font-weight: 700; padding: 1px calc(var(--cpx) * 3); background: rgba(0,0,0,.8); color: var(--text-lo); }
-.cxp__flag.diy { color: #1a0f00; background: var(--amber, #f6a329); }
-.cxp__flag.magic { color: #fff; background: #8a5cf6; }
-.cxp__flag.elite { color: #1a0f00; background: var(--gold, #f2c14e); }
-.cxp__flag.boss { color: #fff; background: var(--red); }
-.cxp__flag.hp { right: auto; bottom: auto; left: 0; top: 0; color: var(--text-hi); font-weight: 600; }
+/* the kinds are cxp__flag--*, not bare classes: a bare `diy` took the loadout screen's `.diy` block rules (screens/loadout.css),
+   and on a short screen its two-column grid stretched the tag 110 px wide over the pick's icon */
+.cxp__flag--diy { color: #1a0f00; background: var(--amber, #f6a329); }
+.cxp__flag--magic { color: #fff; background: #8a5cf6; }
+.cxp__flag--elite { color: #1a0f00; background: var(--gold, #f2c14e); }
+.cxp__flag--boss { color: #fff; background: var(--red); }
+.cxp__flag--hp { right: auto; bottom: auto; left: 0; top: 0; color: var(--text-hi); font-weight: 600; }
 .cxp__foot { flex: none; display: flex; align-items: center; gap: calc(var(--cpx) * 8); padding: calc(var(--cpx) * 7) calc(var(--cpx) * 12); border-top: 1px solid var(--line);
   font-size: calc(var(--cpx) * 12); color: var(--text-lo); background: rgba(0,0,0,.25); }
 .cxp__foot b { color: var(--mint-400); }

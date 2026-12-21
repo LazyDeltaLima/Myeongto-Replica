@@ -296,7 +296,7 @@ function OpsTab({ con, priv, prep }) {
     <div class="cxp__grid g6">
       ${shown.map((e) => html`<button key=${e.key} type="button" class=${cx('cxp__cell', e.hidden && 'hid')} disabled=${!prep} onClick=${(/** @type {{ currentTarget: HTMLElement }} */ ev) => add(e, ev)} title=${e.name}>
         <${Pic} src=${avatar(e)} tier=${e.kind === 'diy' ? 0 : e.tiers[0]}>
-          ${e.kind === 'diy' ? html`<span class="cxp__flag diy">${t('自选')}</span>` : e.hidden ? html`<span class="cxp__flag">${t('隐藏')}</span>` : null}
+          ${e.kind === 'diy' ? html`<span class="cxp__flag cxp__flag--diy">${t('自选')}</span>` : e.hidden ? html`<span class="cxp__flag">${t('隐藏')}</span>` : null}
         <//><span class="nm">${e.name}</span></button>`)}
     </div>
     ${popEntry ? html`<${DiyPop} key=${popEntry.key} entry=${popEntry} at=${/** @type {NonNullable<typeof pop>} */ (pop).at} priv=${priv} tierF=${tier} prep=${prep} onClose=${() => setPop(null)} />` : null}`;
@@ -403,7 +403,7 @@ function ItemsTab({ prep }) {
       ${shown.map((e) => { const rec = data.lookup('items', e.key); const rar = uiUrl(m, `itemRarity/r${Math.min(6, Math.max(1, e.tier || 1))}`);
         return html`<button key=${e.key} type="button" class="cxp__cell" disabled=${!prep} onClick=${() => add(e)} title=${e.name}>
           <span class="cxp__pic item" style=${rar ? `--rar:url("${rar}")` : undefined}>${itemIconUrl(m, rec) ? html`<img src=${itemIconUrl(m, rec)} alt="" loading="lazy" />` : null}
-            ${e.magic ? html`<span class="cxp__flag magic">${t('特殊')}</span>` : golden ? html`<span class="cxp__flag elite">${t('强化')}</span>` : null}</span>
+            ${e.magic ? html`<span class="cxp__flag cxp__flag--magic">${t('特殊')}</span>` : golden ? html`<span class="cxp__flag cxp__flag--elite">${t('强化')}</span>` : null}</span>
           <span class="nm">${e.name}</span></button>`; })}
     </div>`;
 }
@@ -438,9 +438,9 @@ function EnemiesTab({ con, prep }) {
     <div class="cxp__grid g7">
       ${shown.map((e) => html`<button key=${e.key} type="button" class="cxp__cell" disabled=${!prep} onClick=${() => add(e)}
           title=${e.twin ? `${e.name} (HP ${e.hp})` : e.name}>
-        <${Pic} kind="enemy" src=${enemyIconUrl(m, e.key)}>${e.rank === 'ELITE' ? html`<span class="cxp__flag elite">${t('精英')}</span>`
-          : e.rank === 'BOSS' ? html`<span class="cxp__flag boss">${t('首领')}</span>` : null}
-          ${e.twin ? html`<span class="cxp__flag hp num">HP ${e.hp}</span>` : null}<//>
+        <${Pic} kind="enemy" src=${enemyIconUrl(m, e.key)}>${e.rank === 'ELITE' ? html`<span class="cxp__flag cxp__flag--elite">${t('精英')}</span>`
+          : e.rank === 'BOSS' ? html`<span class="cxp__flag cxp__flag--boss">${t('首领')}</span>` : null}
+          ${e.twin ? html`<span class="cxp__flag cxp__flag--hp num">HP ${e.hp}</span>` : null}<//>
         <span class="nm">${e.name}</span></button>`)}
     </div>
     ${queued.length ? html`<div class="cxp__queue">
