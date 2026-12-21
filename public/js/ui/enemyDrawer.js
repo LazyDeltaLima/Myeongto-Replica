@@ -11,7 +11,7 @@
 // It closes with its ×, the left 🔍, Esc or a press outside it (screens/game.js, gameLogic/shortcuts.js drawerClosesOnPress).
 
 import { html, Icon, Tabs, MicroLabel } from './components.js';
-import { Img, UnitThumb, BandIcon, RichText, GIcon } from './gameComponents.js';
+import { Img, UnitThumb, BandIcon, RichText, GIcon, withoutNameHead } from './gameComponents.js';
 import { groupEnemies, factionTypes } from './gameLogic.js';
 import { matchInfoModel, MatchInfo } from './matchInfo.js';
 import { factionIconUrl } from './assetUrls.js';
@@ -90,7 +90,7 @@ export function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null })
     ${band ? html`<div class="iband">
       <${BandIcon} bandId=${band.bandId} size="md" />
       <div><${MicroLabel} tone="mint">STRATEGY // ${bandOwner ? t('{bandOwner} 的策略', { bandOwner }) : t('我的策略')}</${MicroLabel}><b>${band.name} <small class="t-lo">${band.effectName}</small></b>
-        <${RichText} text=${band.descRaw || band.desc} class="iband__desc" /></div>
+        <${RichText} text=${withoutNameHead(band.descRaw || band.desc, band.effectName)} class="iband__desc" /></div>
     </div>` : null}
     <${MatchInfo} model=${model} onChess=${onChess} />
   </div>`;

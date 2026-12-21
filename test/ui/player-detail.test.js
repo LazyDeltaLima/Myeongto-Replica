@@ -172,3 +172,42 @@ test("the bond and operator lists scroll as the HUD strip does: a vertical wheel
   assert.equal(fits.scrollLeft, 0, 'a list that fits leaves the wheel alone');
   assert.equal(prevented, 1);
 });
+
+test("the strategy 🔍 opens that player's strategy in the 本局信息 drawer, its text naming the effect once", async () => {
+  // the browser data store reads the strategies from disk (the default season's file: band_fang)
+  const saved = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const name = String(url).split('?')[0].split('/').pop();
+    try { const body = read(`data/${name}`); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
+  };
+  try {
+    const { data } = await import('../../public/js/data.js');
+    await data.loadAll('bands');
+    const players = [{ playerId: 'p_0', name: 'A', bandId: 'band_fang' }, { playerId: 'p_1', name: 'B', bandId: 'band_fang' }, { playerId: 'p_2', name: 'C' }];
+    const geo = { left: 0, top: 0, width: 900, height: 300, k: 1,
+      rows: [0, 1, 2].map((i) => ({ top: i * 100, height: 100, hole: 98, at: 10, ah: 80 })) };
+    const picked = [];
+    const cells = (v) => [...walk(v)].filter((n) => hasClass(n, 'pdetail__band'));
+    const on = cells(PlayerDetail({ players, myId: 'p_0', geo, onBand: (id) => picked.push(id) }));
+    assert.deepEqual(on.map((n) => n.type), ['button', 'button', 'div'], 'a strategy portrait is the 🔍 button; a player without one keeps the plain cell');
+    on[1].props.onClick();
+    assert.deepEqual(picked, ['p_1'], "the 🔍 hands that row's player on (docs/rules/ui.md 「팀원 정보 창」)");
+    assert.ok(cells(PlayerDetail({ players, myId: 'p_0', geo })).every((n) => n.type === 'div'), 'no onBand: the portrait only shows');
+
+    const panel = read('public/js/ui/teamPanel.js');
+    assert.match(panel, /onBand=\$\{onBand \? \(\/\*\* @type \{string\} \*\/ id\) => \{ setDetail\(false\); onBand\(id\); \} : null\}/, 'the dialog closes as the drawer opens');
+    const game = read('public/js/screens/game.js');
+    assert.match(game, /onBand=\$\{\(\/\*\* @type \{string\} \*\/ id\) => \{ setBandPid\(id\); setDrawer\('info'\); \}\}/, 'game.js opens 本局信息 on that player');
+    assert.match(game, /const bandOf = bandPid \|\| scoutPid;/, "the drawer's strategy is the 🔍's player before the scouted board's");
+
+    const { InfoTab } = await import('../../public/js/ui/enemyDrawer.js');
+    const band = data.lookup('bands', 'band_fang');
+    const tab = InfoTab({ pub: null, priv: null, onChess: () => {}, bandId: 'band_fang', bandOwner: 'B' });
+    const desc = [...walk(tab)].find((n) => n.props?.class === 'iband__desc');
+    assert.ok(desc && band.effectName && String(band.descRaw || band.desc).startsWith(`【${band.effectName}】`), 'the case: a text opening with its effect');
+    assert.ok(!String(desc.props.text).includes(band.effectName),
+      `the drawer titles the strategy with 「${band.effectName}」, so its text drops the same head (docs/rules/ui.md 「전략 효과 이름은 한 번」): ${desc.props.text}`);
+  } finally {
+    globalThis.fetch = saved;
+  }
+});

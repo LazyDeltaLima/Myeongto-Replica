@@ -133,11 +133,15 @@ function Operators({ lineup, own, skins }) {
  * The dialog: one row per player, at the list rows' places (`geo`, measured by ui/teamPanel.js against the list).
  * @param {{ players: PdPlayer[], myId: string, geo: { left: number, top: number, width: number, height: number, k: number,
  *   rows: Array<{ top: number, height: number, hole: number, at: number, ah: number }> },
- *   bondBacks?: ((playerId: unknown) => import('./prefab/hud.js').BondBacks | null) | null }} props
+ *   bondBacks?: ((playerId: unknown) => import('./prefab/hud.js').BondBacks | null) | null,
+ *   onBand?: ((playerId: string) => void) | null }} props
+ *   onBand: the strategy portrait's 🔍 pressed — the official part_team_info team_check_icon, read as opening that
+ *   player's strategy detail [ASSUMED·화면: what the official 🔍 opens is not seen; ours opens the 本局信息 drawer on that
+ *   player's 策略, docs/rules/ui.md 「팀원 정보 창」]; null = the portrait only shows
  *   bondBacks: each row's bond discs in the theme its player wears (official: the row's own theme board — docs/rules/ui.md
  *   「우르수스 단결단 테마 HUD」 다른 플레이어; ui/prefab/hud.js useSeatBondBacks), null = the default look for every row
  */
-export function PlayerDetail({ players, myId, geo, bondBacks = null }) {
+export function PlayerDetail({ players, myId, geo, bondBacks = null, onBand = null }) {
   const others = settingsStore.get().otherSkins !== false;
   const m = data.get('assets');
   const eqArt = (/** @type {string} */ name, /** @type {string} */ sprite) => { const u = localAsset('ui/battlecommon', sprite); return u ? `--pd-${name}:url("${u}");` : ''; };
@@ -168,11 +172,16 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null }) {
         </div>
         <div class="pdetail__part is-bonds"><${Bonds} bonds=${bonds} unit=${(g.ah * 0.82 / 84).toFixed(3)} backs=${bondBacks ? bondBacks(p.playerId) : null} /><i class="pdetail__more" aria-hidden="true"></i></div>
         <div class="pdetail__part is-ops"><${Operators} lineup=${lineup} own=${own} skins=${own ? null : playerSkins(players, p.playerId, others)} /><i class="pdetail__more" aria-hidden="true"></i></div>
-        <div class="pdetail__band" title=${band?.name || undefined}>
+        ${band && onBand ? html`<button type="button" class="pdetail__band is-look" data-testid="pdetail-band"
+            title=${band.name || undefined} aria-label=${`${t('查看策略')} · ${band.name || ''}`} onClick=${() => onBand(p.playerId)}>
           <span class="pdetail__bandimg"><${Img} src=${bandArt} /></span>
           <i class="pdetail__bandfr" aria-hidden="true"></i>
           <i class="pdetail__check" aria-hidden="true"></i>
-        </div>
+        </button>` : html`<div class="pdetail__band" title=${band?.name || undefined}>
+          <span class="pdetail__bandimg"><${Img} src=${bandArt} /></span>
+          <i class="pdetail__bandfr" aria-hidden="true"></i>
+          <i class="pdetail__check" aria-hidden="true"></i>
+        </div>`}
       </div>`;
     })}
   </div>`;

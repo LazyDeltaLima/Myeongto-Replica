@@ -12,6 +12,7 @@ import { normalizeDraft } from '../../public/js/ui/gameLogic.js';
 import { makeMatch, DATA } from '../match/harness.js';
 import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetPreviewPicks, presetChoiceTags, presetOptions, draftArt, cutSkipArrow, bandEffectHead } from '../../public/js/screens/bandDraft.js';
 import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
+import { withoutNameHead } from '../../public/js/ui/gameComponents.js';
 
 const TURN_MS = BAND_TURN_SECONDS * 1000;
 
@@ -427,12 +428,36 @@ describe('strategy detail: the effect is named once (bandEffectHead)', () => {
         seen++;
         const head = bandEffectHead(b, text);
         assert.ok(head === '' || !text.includes(b.effectName),
-          `${where} ${id}: the detail would show 「${head}${text.slice(0, 30)}…」 — the effect name twice; bandEffectHead must see the [ ] form too (docs/rules/ui.md 「upstream 0.3.3 화면 가져오기 — 전략 선택」)`);
+          `${where} ${id}: the detail would show 「${head}${text.slice(0, 30)}…」 — the effect name twice; bandEffectHead must see the [ ] form too (ui/gameComponents.js namesHead; docs/rules/ui.md 「전략 효과 이름은 한 번」)`);
       }
     };
     check('zh', DATA.bands);
     for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) check(f, JSON.parse(readFileSync(new URL(f, dir), 'utf8')).files?.bands);
     assert.ok(seen > 100, `the sweep ran over the strategies (${seen})`);
     assert.equal(bandEffectHead({ effectName: '重点监护' }, '开始作战时'), '【重点监护】', 'a text without the name still gets its head');
+  });
+
+  test('views titled with the effect name drop the text\'s own head (withoutNameHead): every strategy, season and language', async () => {
+    const { readFileSync, readdirSync } = await import('node:fs');
+    const read = (/** @type {URL} */ u) => JSON.parse(readFileSync(u, 'utf8'));
+    const dir = new URL('../../data/i18n/', import.meta.url);
+    let cut = 0;
+    /** @param {string} where @param {Record<string, { effectName?: string, desc?: string, descRaw?: string }>} bands */
+    const check = (where, bands) => {
+      for (const [id, b] of Object.entries(bands || {})) {
+        const text = String(b.descRaw || b.desc || '');
+        if (!b.effectName || !text) continue;
+        const body = withoutNameHead(text, b.effectName);
+        if (body !== text) cut++;
+        assert.ok(!body.startsWith(`【${b.effectName}】`) && !body.startsWith(`[${b.effectName}]`) && !/^\s/.test(body),
+          `${where} ${id}: a view titled 「${b.effectName}」 would show 「${body.slice(0, 30)}…」 — the effect name twice (docs/rules/ui.md 「전략 효과 이름은 한 번」)`);
+      }
+    };
+    check('zh', DATA.bands);
+    check('zh act3autochess', read(new URL('../../data/seasons/act3autochess/bands.json', import.meta.url)));
+    for (const f of readdirSync(dir).filter((x) => x.endsWith('.json'))) check(f, read(new URL(f, dir)).files?.bands);
+    assert.ok(cut > 200, `the sweep cut heads off the strategies' texts (${cut})`);
+    assert.equal(withoutNameHead('【溃心领域-1级】\n拖拽使用', '溃心领域'), '【溃心领域-1级】\n拖拽使用', 'a stage head carrying its level stays');
+    assert.equal(withoutNameHead('[협력 전진]\n패시브 효과', '협력 전진'), '패시브 효과');
   });
 });

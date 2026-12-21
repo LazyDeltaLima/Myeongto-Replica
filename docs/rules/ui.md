@@ -2702,6 +2702,12 @@ upstream 0.3.3(`dev` eff7d93ab)의 공식 느낌 화면을 손으로 이식한�
 - **다듬기**(관리자 결정 2026-11-08, 시안 뒤): 상세는 공식 `panel_team_detail`처럼 **설명만** 스크롤하고(아래 끝이 흐려짐) 그림·이름·선발 프리셋은 고정, 프리셋 칸은 조금 작게 해 티어 판 오른쪽에 여백. 「건너뛰기」와 「선택 확인」은 같은 폭 두 칸(우리 단추), 건너뛰기 아이콘만 공식 화살표 — 공식 클라는 이 화살표를 따로 두지 않고 `btn_skip` 캡슐 안에 그려 두므로 그 자리를 한 번 잘라 흰 글리프로 바꿔 쓴다(`cutSkipArrow`). 다 쓴 건너뛰기는 「(사용 완료)」를 이름 아래 작게. 왼쪽 열은 장식·이름 카드·단추·안내문이 한 시작선에서 시작하고, 상태 칸은 카드 높이와 같은 정사각. 결정 중 칸은 누구 차례든 공식 모래시계 `shallow_main`(손가락 `youturn_finger`는 공식에선 위 막대 「당신의 차례」 쪽 그림이라 이 칸에서 뺌; 8인 압축 줄은 모래시계만). 공식 그림(`data/assets.json` ui `bandChoose/*`)이 모두 있을 때만 두 부분을 공식 소재로 그리고, 없으면 위 CSS 모양 그대로: 상세는 `team_info_back` 바탕·`team_icon_frame`(Sliced) 그림 틀·`team_hp_back` HP 칸·`team_id_title`/`team_intro_title` 제목 판, 왼쪽 열은 `prefab_auto_chess_band_choose_player_card_item`대로 줄 배경 #373737 32 %, 카드 81 · 상태 칸 81(줄 100 기준), 대기 = #505050 40 % 위 `player_card_waiting` 점, 결정 중 = `player_card_selecting` 판(111) 위 모래시계와 「결정 중」, 고른 전략 = `player_card_team_frame` 안 + 옆 `player_card_ready`, 내 줄 = `myself_highlight`(`player_card_self_frame` Sliced를 줄 위에, `icon_self_room` 꼬리표, 왼쪽 `team_list_selected_arrow`), 판은 `panel_player`의 `player_list_back`(Sliced)·`player_list_back_dec`·`player_list_dec_back`. 크기는 줄 높이에 맞춘 단위라 휴대폰에서도 같은 비율. [추정·화면: 내 줄 화살표의 방향(오른쪽을 가리키게 90° 돌림)·흔들림, 결정 중 칸 안 모래시계와 글자의 자리, 상세 제목 판의 크기는 공식 화면과 나란히 보지 않음]
 - 확인: `test/ui/bandDraft.test.js`·`match-info.test.js`·`eight-player-ui.test.js`·`diy-presets.test.js`, 브라우저(Windows Chrome) `test/ui/mock.e2e.test.js` 「band pick」·`devices.e2e.test.js` 「match HUD … fits」(네 기기). 화면: 단독 실제 판(1600×900, 휴대폰 가로 844×390)과 목업 하네스의 연합 4인(같은 두 크기), 목업 하네스에 8명을 넣은 연합 8인(같은 두 크기; 휴대폰은 줄 목록이 스크롤) — 시안과 같은 배치, 휴대폰의 「건너뛰기」가 넘치던 것을 고침.
 
+## 전략 효과 이름은 한 번 (2026-12-21, 관리자 제보)
+
+- 전략 설명(`bands.json` `desc`·`descRaw`)은 모든 언어에서 효과 이름 머리로 시작한다: 중국어 「【协力共进】」, 한국어·영어 표는 「[협력 전진]」·「[Joint Advance]」. 효과 이름을 제목으로 따로 보이는 화면은 설명의 그 머리를 떼고 보인다 — 「본 판 정보」 서랍의 전략 칸(전략 이름 옆 작은 효과 이름), 강화 효과 목록(항목 이름), S.W.E.E.P. 보고서 전략 상세(효과 이름 제목). 전에는 셋 다 「협력 전진」을 두 번 보였다(관리자 제보 2026-12-21: 전략 팽 `band_fang`). 전략 선택 화면의 설명은 제목이 전략 이름이라 거꾸로, 머리가 없는 설명에만 「【효과】」를 앞에 붙인다.
+- 한 곳에서 판정한다: `ui/gameComponents.js` `namesHead`(설명이 이미 이름을 머리로 다는지 — 【…】와 [ … ] 둘 다)·`withoutNameHead`(맨 앞 머리와 그 뒤 빈칸·줄바꿈을 뗌), 전략 선택의 `screens/bandDraft.js bandEffectHead`도 `namesHead`를 읽는다. 이름과 똑같은 머리만 뗀다 — 규정 단계 머리 「【溃心领域-1级】」(단계가 붙음)는 그대로. 액티브 전략 툴팁은 제목이 전략 이름이라 설명을 그대로 둔다.
+- 재발 방지: `test/ui/bandDraft.test.js` 「views titled with the effect name drop the text's own head」(두 시즌·모든 언어의 전략 전부), `test/ui/player-detail.test.js` 「the strategy 🔍 opens…」(서랍의 실제 설명).
+
 ## upstream 0.3.3 화면 가져오기 — 대기실·협의 가동 (관리자 결정 2026-11-07)
 
 대기실(`screens/room.js`·`css/screens/room.css`)을 upstream 행사 대기실 배치(upstream PR #643·0.3.3)로 손 이식하고 우리 요소를 시안대로 넣었다. 판 시작에는 upstream 「协议启动！」 화면을 upstream 순서대로(우리 로딩 화면보다 먼저) 붙였다. 새 시즌 공개 때 함께 공개한다.
@@ -3247,6 +3253,11 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
     `detail_list_back`은 Sliced(64×68, 테두리 왼 7·아래 10·오른 9·위 11)라 9-slice 마스크(`-webkit-mask-box-image`, --k 단위)로 칠한다 — 한 장을 100 % × 100 %로
     늘린 마스크는 5단위 모서리가 상자와 같이 늘어 길고 납작한 곡선이 됐다(관리자 제보 2026-11-19 「모서리 라운드 처리가 이상해」). 그림이 없거나 마스크
     테두리를 못 쓰는 브라우저(Firefox)는 같은 색의 둥근 상자(반지름 5단위). 재발 방지: `test/ui/player-detail.test.js` 「white sprites the client tints are masks」.
+- 전략 🔍(관리자 결정 2026-12-21): 줄 끝 전략 칸(`part_team_info`: 초상 `team_avatar`·틀 `team_check_frame`·🔍 `team_check_icon`) 전체가 단추이고, 누르면 이 창을
+  닫고 「본 판 정보」 서랍을 그 플레이어의 전략(「STRATEGY // ○○의 전략」 — 팀원 진지를 볼 때의 그 칸, 자기 줄은 「나의 전략」)으로 연다. 서랍이 닫히거나 「적 정보」
+  탭으로 가면 다시 자기(또는 보고 있는 진지의) 전략. 새 창을 만들지 않고 있는 칸을 다시 쓴다(관리자 결정 — 시안 없음). 누름 영역은 최소 44 px. 전략이 없는 줄은
+  그림만. [추정·화면: 공식 🔍가 여는 것은 못 봄 — 같은 이름의 공용 전략 상세 창 `auto_chess_band_detail_dialog`(박사 아바타·이름·「의 전략」·#번호, 전략 초상·초기
+  체력, 전략 이름, 설명)로 읽힘, mix-Q 「팀원 정보 화면」 ③] `ui/playerDetail.js onBand` → `ui/teamPanel.js` → `screens/game.js`(`bandPid`).
 - 맹약 칸 = 위 HUD 맹약 칸(`.bslot`: 원판·문양·중첩 수·이름, 같은 글꼴)을 줄 높이의 0.8로 줄인 것, 단계 Ⅰ·Ⅱ와 「n/m」은 뺀다(관리자 결정 2026-11-15 — 공식
   `autochess_player_detail_bond_item`에 단계 노드가 없음). 하나도 없으면 공식 `icon_noinfo`(「NO INFO」).
 - 맹약·오퍼레이터 목록이 칸을 넘으면 가로로 넘긴다 — 공식 `part_bond`·`part_operator`는 Scroll View, 넘칠 때 오른쪽에 `list_arrow`. 위 HUD 맹약 칸과 같은 처리기(`ui/bondStrip.js H_SCROLL`)로 세로 휠이 가로로 넘기고 마우스로 끌어 넘기며, 터치는 브라우저 기본 스크롤(관리자 제보 2026-11-20 「맹약이 길어지면 스크롤이 안 됨」 — 전에는 `overflow-x`만 있어 마우스로는 넘길 수 없었다). 재발 방지: `test/ui/player-detail.test.js` 「the bond and operator lists scroll」.
@@ -3259,12 +3270,12 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
 - 그림은 CN 전투 번들의 네 프리팹과 그 첫 칸의 아바타 칸 `player_status_item`이 쓰는 스프라이트(`season/act3autochess/playerdetail`,
   `tools/local-extract/season_ui.py`의 `prefabs`), 기본 테마의 `playerdetailshoplevel`, 장비 막대는 `ui/battlecommon` — 로컬 추출이 없으면 CSS 모양. 명함 그림은 넣지 않음(어두운 판; 우리 명함은 다른 묶음 거리), 맹약 원판은 그 줄 플레이어가 입은 테마(기본이면 우리 기본 테마 색, 아래 「우르수스 단결단 테마 HUD」 다른 플레이어).
 - [추정·화면: 켜진 맹약만 나오는지(1라운드 화면의 팀원 NOINFO·내 줄 독행으로 읽음), 오퍼레이터가 필드만인지 정비 구역까지인지와 차례(우리는 필드만, 등급 →
-  정예 → 필드 차례), 장비 막대가 장비 없는 오퍼레이터에게도 있는지(우리는 장비 있는 오퍼레이터만), 전략 초상의 🔍(우리는 누르기 없음, 툴팁에 전략 이름),
+  정예 → 필드 차례), 장비 막대가 장비 없는 오퍼레이터에게도 있는지(우리는 장비 있는 오퍼레이터만), 전략 초상의 🔍가 여는 것(우리는 아래 「전략 🔍」 — 공식 공용 전략 상세 창 `auto_chess_band_detail_dialog`로 읽힘),
   닫기(우리는 창 밖·아바타 누르기, 단계·라운드가 바뀌거나 보는 전장이 바뀌면 닫음), 탈락한 줄의 `row_dead_cover`(우리는 어두운 덮개), 1인 판(목록이 숨어 창도
   없음)] — 공식 캡처로 볼 것은 `bundles/` mix-Q 「팀원 정보 화면」 줄.
 - 확인: `test/match/player-detail.test.js`(실제 판 길에서 `lineup` — 필드만·등급 차례·정예·장비 알약(황금)·탈락 뒤 빈 목록), `test/ui/player-detail.test.js`(켜진
   맹약만·줄 자리·아바타 높이·#번호 = 로비 번호·완벽 연승·상점 레벨·장비 알약, 아바타 누르기 = 창, 「前往查看」 틀과 그 위 연승 표시, 흰 스프라이트는 마스크로만,
-  스타일 연결). 화면:
+  스타일 연결, 전략 🔍 = 그 플레이어의 전략 서랍). 화면:
   Windows Chrome 1600×900·휴대폰 터치 844×390(2026-11-19, 개발 모의 화면 PREP 규정) — 잘린 글자 0(가로로 밀리는 오퍼레이터 목록 밖 칸 제외), 세 카드 높이·위아래 =
   아바타 ±0px, 가운데 맞춤 ±0px, 실패한 요청 0. 실제 판은 관리자가 확인.
   재발 방지: `test/ui/player-detail.test.js` 「white sprites the client tints are masks」

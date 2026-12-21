@@ -24,7 +24,7 @@
 
 import { useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Modal, TierChip, Roman } from '../ui/components.js';
-import { Img, RichText, GIcon } from '../ui/gameComponents.js';
+import { Img, RichText, GIcon, withoutNameHead } from '../ui/gameComponents.js';
 import { natSizeVars } from '../ui/components.js';
 import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, itemIconUrl } from '../ui/assetUrls.js';
 import { skinArt, skinAvatarUrl } from '../ui/skins.js';
@@ -275,7 +275,7 @@ function BandPanel({ band, m }) {
     </div>
     <div class="sw-text">
       ${band.effectName ? html`<h4 class="sw-text__h">${band.effectName}</h4>` : null}
-      <${RichText} as="p" text=${band.descRaw || band.desc || ''} />
+      <${RichText} as="p" text=${band.effectName ? withoutNameHead(band.descRaw || band.desc, band.effectName) : band.descRaw || band.desc || ''} />
       ${bonds.length ? html`<p class="sw-text__bonds">${t('相关盟约')}${bonds.map((/** @type {DataJson} */ b) => html`<span key=${b.bondId} class="sw-chip">
         <${Img} src=${bondIconUrl(m, b.bondId)} />${b.name}</span>`)}</p>` : null}
     </div>

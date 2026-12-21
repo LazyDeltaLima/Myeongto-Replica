@@ -51,7 +51,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, TierChip, useTicker, secondsLeft } from '../ui/components.js';
-import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite } from '../ui/gameComponents.js';
+import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, namesHead } from '../ui/gameComponents.js';
 import { chessAvatarUrl, chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { CARD_KEY, cardStore, seatOperator, seatArtSrc, seatCardSkin } from '../ui/seatArt.js';
 import { useCardOperators } from '../ui/seatCards.js';
@@ -624,14 +624,12 @@ export function OrderRow({ p, i, picked, cur, self, ready, gd, art = null, check
 /**
  * The 【effect】 head a strategy's description still lacks: '' when the text already names the effect, as the Chinese
  * 【…】 or as the [ … ] the other languages' tables write (data/i18n — the Korean and English descriptions open with
- * 「[집중 케어]」 / 「[Intensive Monitoring]」, so a 【…】 head in front of them said the name twice).
+ * 「[집중 케어]」 / 「[Intensive Monitoring]」, so a 【…】 head in front of them said the name twice — ui/gameComponents.js namesHead).
  * @param {{ effectName?: string }} band @param {string} text
  */
 export function bandEffectHead(band, text) {
   const n = band.effectName;
-  if (!n) return '';
-  const s = String(text);
-  return s.includes(`【${n}】`) || s.includes(`[${n}]`) ? '' : `【${n}】`;
+  return !n || namesHead(text, n) ? '' : `【${n}】`;
 }
 
 /**

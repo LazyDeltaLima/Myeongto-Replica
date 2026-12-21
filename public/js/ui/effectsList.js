@@ -8,7 +8,7 @@
 
 import { useState, useEffect, useRef } from '../../vendor/hooks.module.js';
 import { html } from './components.js';
-import { Img, RichText, GIcon } from './gameComponents.js';
+import { Img, RichText, GIcon, withoutNameHead } from './gameComponents.js';
 import { effectIconUrl, uiUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tName, N_ } from '../../../shared/i18n.js';
@@ -126,7 +126,7 @@ export function BuffButton({ effects, theme = null }) {
         <div class="buffs__text">
           <p class="buffs__head"><b class="buffs__name">${tName(e.name) || t('效果')}</b><span class="buffs__kind">${t(KIND[/** @type {string} */ (e.iconKind)] || '')}${e.counterText ? ` · ${bountyCounterText(e)}` : e.counter != null && e.counter !== '' ? ` · ${e.counter}` : ''}</span></p>
           ${Number.isFinite(e.roundFunds) ? html`<p class="buffs__desc">${t('每回合开始时额外获得 {n} 资金', { n: e.roundFunds })}${/** @type {number} */ (e.stack) > 1 ? html` <span class="buffs__kind">${t('已使用 {n} 个', { n: e.stack })}</span>` : null}</p>`
-            : html`<${RichText} as="p" class="buffs__desc" text=${effectDesc(e)} />`}
+            : html`<${RichText} as="p" class="buffs__desc" text=${withoutNameHead(effectDesc(e), tName(e.name))} />`}
         </div>
       </li>`)}</ul>
     </div>` : null}

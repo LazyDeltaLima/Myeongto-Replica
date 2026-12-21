@@ -156,6 +156,33 @@ export function RichText({ text, class: cls, as = 'span' }) {
       : s.text))}<//>`;
 }
 
+/** The heads a description opens with to name its effect: the Chinese 【…】 and the [ … ] the other languages' tables write. */
+const nameHeads = (/** @type {string} */ name) => [`【${name}】`, `[${name}]`];
+
+/**
+ * Does a description already name `name` as its 【…】 / [ … ] head? (data/i18n: the Korean and English descriptions open
+ * with 「[집중 케어]」 / 「[Intensive Monitoring]」, the Chinese with 【重点监护】.)
+ * @param {unknown} text @param {unknown} name
+ */
+export function namesHead(text, name) {
+  if (typeof name !== 'string' || !name) return false;
+  const s = String(text ?? '');
+  return nameHeads(name).some((h) => s.includes(h));
+}
+
+/**
+ * A description without the 【name】 / [name] head it opens with — for a view that already shows `name` as its title, so
+ * the name is not said twice (a strategy's 「协力共进」 title over 「【协力共进】第8、10…」). A head that is not exactly the
+ * name stays: 规程's stage heads carry the level (「【溃心领域-1级】」).
+ * @param {unknown} text @param {unknown} name
+ */
+export function withoutNameHead(text, name) {
+  const s = String(text ?? '');
+  if (typeof name !== 'string' || !name) return s;
+  const head = nameHeads(name).find((h) => s.startsWith(h));
+  return head ? s.slice(head.length).replace(/^\s+/, '') : s;
+}
+
 /** Golden (elite) chess? @param {PieceLike | null | undefined} piece @param {{ isGolden?: unknown } | null} [chess] */
 export const isGoldenPiece = (piece, chess) => !!(piece?.golden || chess?.isGolden || (typeof piece?.id === 'string' && /_b$/.test(piece.id) && piece.kind !== 'item'));
 

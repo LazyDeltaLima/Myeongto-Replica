@@ -138,6 +138,10 @@
 .pdetail[style*='--pd-tframe'] .pdetail__bandfr { border: 0; background: var(--pd-tframe) center / 100% 100% no-repeat; }
 .pdetail__check { position: absolute; right: calc(2px * var(--k)); bottom: calc(2px * var(--k)); width: calc(30px * var(--k)); height: calc(30px * var(--k)); pointer-events: none;
   background: var(--pd-tcheck, none) center / contain no-repeat; }
+/* the 🔍 opens that player's strategy (playerDetail.js onBand): the whole cell is the button, its press area at least 44 px */
+.pdetail__band.is-look { display: block; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pdetail__band.is-look::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+.pdetail__band.is-look:hover .pdetail__check, .pdetail__band.is-look:focus-visible .pdetail__check { filter: brightness(1.35); }
 
 /* 前往查看 over a teammate's avatar while the dialog is open (the official 规程 player_status_item normal_ob_part,
    maintainer report 2026-11-19): btn_ob_other — a white frame with its glow and a top band, tinted — over the whole
