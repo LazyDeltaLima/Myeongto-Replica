@@ -1687,7 +1687,7 @@ function MatchScreen() {
     setUnitStats({ seq: msg.seq, round: msg.round, units: new Map(msg.units.filter((/** @type {Fields} */ u) => u && Number.isInteger(u.uid)).map((/** @type {Fields} */ u) => [u.uid, u])) });
   }), []);
   const prepStatsUid = (phase === PHASE.PREP || phase === PHASE.SP_DRAFT || phase === PHASE.ROUND_START) && showPrep && alive
-    && !!resolved?.piece && (resolved.type === 'chess' || resolved.type === 'token') && placeCtx.pieces.get(resolved.piece.uid)?.area === 'board'
+    && !!resolved?.piece && (resolved.type === 'chess' || resolved.type === 'token') && placeCtx.pieces.get(/** @type {number} */ (resolved.piece.uid))?.area === 'board'
     ? resolved.piece.uid : null;
   useEffect(() => {
     if (prepStatsUid == null) return undefined;
@@ -1710,22 +1710,22 @@ function MatchScreen() {
     const cannon = resolved?.type === 'device' && resolved.device?.key === 'cannon' ? resolved.device : null;
     if (cannon && id == null) {
       return () => {
-        const s = view ? view.cannonCountdown(cannon.row, cannon.col) : null;
+        const s = view ? view.cannonCountdown(/** @type {number} */ (cannon.row), /** @type {number} */ (cannon.col)) : null;
         return typeof s === 'number' ? { src: 'device', countdown: s } : null;
       };
     }
     if (cannon && cc && battleRunner && field?.local && !showPrep) {
       const fid = field.fieldId;
       return () => {
-        const e = /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).unitStats(id, fid);
-        return e ? { ...e, src: 'battle', countdown: /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).cannonCountdown(id, fid) } : null;
+        const e = /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).unitStats(/** @type {number} */ (id), fid);
+        return e ? { ...e, src: 'battle', countdown: /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).cannonCountdown(/** @type {number} */ (id), fid) } : null;
       };
     }
-    const pieceUid = id == null && Number.isInteger(resolved?.piece?.uid) ? /** @type {NonNullable<typeof resolved>} */ (resolved).piece.uid : null;
+    const pieceUid = id == null && Number.isInteger(resolved?.piece?.uid) ? /** @type {number} */ (/** @type {NonNullable<typeof resolved>} */ (resolved).piece?.uid) : null;
     if ((id == null && pieceUid == null) || !cc || !battleRunner || !field?.local || showPrep) return null;
     const fid = field.fieldId;
     return () => {
-      const uid = id ?? /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).unitIdOf(pieceUid, myId, fid);
+      const uid = id ?? (pieceUid == null ? null : /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).unitIdOf(pieceUid, myId, fid));
       const e = uid != null ? /** @type {NonNullable<typeof battleRunner>} */ (battleRunner).unitStats(uid, fid) : null;
       return e ? { ...e, src: 'battle' } : null;
     };

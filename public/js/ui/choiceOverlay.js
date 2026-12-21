@@ -24,7 +24,7 @@
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Countdown, MicroLabel, Button, useScrollEdges } from './components.js';
-import { Img, RichText, PlayerAvatar, GIcon } from './gameComponents.js';
+import { Img, RichText, PlayerAvatar, GIcon, itemSkillIconUrl } from './gameComponents.js';
 import { itemIconUrl, enemyIconUrl, uiUrl, bandIconUrl } from './assetUrls.js';
 import { bandSkillText } from './bandSkill.js';
 import { richTextPlain } from './richText.js';
@@ -52,9 +52,9 @@ const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ')
  * @typedef {{ family: string | null, name: string | null, desc: string | null, untimed: boolean, cards: SpCard[],
  *   order: string[], turnPid: string | null, pickOf: Map<string, number>, command?: SpCommand,
  *   [key: string]: unknown }} SpView  normalizeSp(...) / normalizePersonalChoice(...)
- * @typedef {{ kind: string, name: string, desc: string, tier: number | null, icon: string | null, team: boolean,
- *   coin: number | null, bandName?: string, stage?: { n: number, of: number } | null, cost?: number | null }} SpCardView
- *   a card's display fields
+ * @typedef {{ kind: string, name: string, desc: string, tier: number | null, icon: string | null, skillIcon?: boolean,
+ *   team: boolean, coin: number | null, bandName?: string, stage?: { n: number, of: number } | null, cost?: number | null }} SpCardView
+ *   a card's display fields (`skillIcon`: an item card's icon is its skill icon, the plate drawn in)
  */
 
 /** @param {unknown} t */
@@ -95,12 +95,14 @@ export function resolveSpCard(card, family) {
   const kind = card.kind === 'item' || item ? 'item' : card.kind === 'bounty' || bounty || family === 'bounty' ? 'bounty' : 'tactic';
   const enemyKey = card.enemyKey || bounty?.enemyKey || eff?.params?.enemy_id || null;
   const team = card.team ?? tactic?.team ?? (eff?.decoIconId === 'icon_team_buff');
+  // the official card (AutoChessBattleEffectChooseDraftItemView, 공식 클라에서 확인): an item draws its trap's skill icon
+  // (_RenderEquipItem — the plate and frame drawn in; itemIconUrl only where the server has no skill icons), a bounty its
+  // enemy (_RenderEnemyItem), a 机变 card its effect's effectDecoIconId from the buff icons (_RenderBuffItem)
+  const skillIcon = item ? itemSkillIconUrl(m, item) : null;
   let icon = null;
-  if (item) icon = itemIconUrl(m, item);
+  if (item) icon = skillIcon || itemIconUrl(m, item);
   else if (kind === 'bounty' && enemyKey) icon = enemyIconUrl(m, enemyKey);
-  else if ((card.tacticKind || tactic?.kind) === 'terrain') icon = uiUrl(m, 'buffIcon/icon_stage_buff');
-  else if ((card.tacticKind || tactic?.kind) === 'enemyDebuff') icon = uiUrl(m, 'buffIcon/icon_enemy_debuff');
-  else icon = uiUrl(m, `buffIcon/${team ? 'icon_team_buff' : 'icon_player_buff'}`);
+  else if (eff?.decoIconId) icon = uiUrl(m, `buffIcon/${eff.decoIconId}`);
   return {
     kind,
     name: tName(card.name) || item?.name || eff?.name || bounty?.name || tactic?.name || t('机变'),
@@ -108,6 +110,7 @@ export function resolveSpCard(card, family) {
     desc: fillShowTag(cardText(card, item?.descRaw || eff?.descRaw || '', rawRich) || item?.desc || eff?.desc || bounty?.desc || tactic?.desc || '', null, itemShowValue(item, 0)),
     tier: Number.isFinite(card.tier) ? card.tier : item?.tier ?? bounty?.tier ?? null,
     icon,
+    skillIcon: !!skillIcon,
     team: !!team,
     coin: card.coin ?? bounty?.coin ?? eff?.enemyPrice ?? null,
   };
@@ -367,7 +370,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
             <span class="spcard__glow" aria-hidden="true"></span>
             <${CardScroll}>
             <span class="spcard__head">
-              <span class="spcard__icon"><${Img} src=${r.icon} fallback=${r.kind === 'command' ? html`<span class="spcard__glyph">${[...(r.bandName || r.name || '?')][0]}</span>` : html`<${GIcon} name=${r.kind === 'bounty' ? 'target' : 'bolt'} />`} /></span>
+              <span class=${cx('spcard__icon', r.skillIcon && 'is-skill')}><${Img} src=${r.icon} fallback=${r.kind === 'command' ? html`<span class="spcard__glyph">${[...(r.bandName || r.name || '?')][0]}</span>` : html`<${GIcon} name=${r.kind === 'bounty' ? 'target' : 'bolt'} />`} /></span>
               <span class="spcard__title">
                 <b class="spcard__name">${r.name}</b>
                 ${r.kind === 'command' && (r.bandName || r.stage) ? html`<span class="spcard__band">${r.bandName}${r.stage ? html`${r.bandName ? ' · ' : ''}<b>${t('{n}/{total}阶段', { n: r.stage.n, total: r.stage.of })}</b>` : null}</span>` : null}

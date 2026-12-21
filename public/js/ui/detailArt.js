@@ -623,8 +623,8 @@ export function TokenDetailArt({ token, piece = null, ownerId = null, snapHp = n
 /**
  * @param {{ uid?: number, piece?: CardPiece } | null} p screens/game.js `drag` or `facing`
  * @param {Map<number, unknown>} pieces indexPieces(priv)
- * @param {{ priv?: unknown, backups?: unknown }} [opts] resolveDetail's: the player's m.private (its 自选 picks and 补位 list)
- * @returns {Record<string, unknown> | null} a resolveDetail result of type 'chess'
+ * @param {Parameters<typeof resolveDetail>[2]} [opts] resolveDetail's: the player's m.private (its 自选 picks and 补位 list)
+ * @returns {import('./detailPanel.js').Detail | null} a resolveDetail result of type 'chess'
  */
 export function placingDetail(p, pieces, opts) {
   if (!p || !Number.isInteger(p.uid)) return null;

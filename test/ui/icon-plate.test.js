@@ -86,3 +86,49 @@ describe('the official card draws an item with its skill icon', () => {
     assert.match(ruleWith(hud, '.dart__pane--skill .dskill__icon--item.is-plate') || '', /border: 0; background: none/, `item card skill tab draws no CSS frame on it — ${WHY2}`);
   });
 });
+
+// docs/rules/ui.md 「정비 화면 HUD」 「선택 카드의 그림」: the official 机变 / 悬赏 / 机密商店 card
+// (AutoChessBattleEffectChooseDraftItemView) draws an item with its skill icon (_RenderEquipItem) and a 机变 card with its
+// effect's effectDecoIconId (_RenderBuffItem) — no icon picked by the card's kind or team flag.
+describe('the choice cards draw the official card\'s icon', () => {
+  const WHY3 = 'docs/rules/ui.md 「정비 화면 HUD」 「선택 카드의 그림」: the official card draws the item\'s skill icon and the 机变 effect\'s effectDecoIconId';
+
+  test('every 机变 card of both seasons has an effectDecoIconId the manifest holds', () => {
+    const ui = JSON.parse(read('data/assets.json')).ui;
+    for (const dir of ['data', 'data/seasons/act3autochess']) {
+      const cards = JSON.parse(read(`${dir}/choices.json`)).cards.tactic;
+      const effects = { ...JSON.parse(read('data/effects.json')), ...JSON.parse(read(`${dir}/effects.json`)) };
+      assert.ok(cards.length > 20, `${dir}: the tactic cards were read`);
+      for (const c of cards) {
+        const id = effects[c.effectId]?.decoIconId;
+        assert.ok(id && ui[`buffIcon/${id}`], `${dir} ${c.effectId}: no buff icon ${id} — ${WHY3}`);
+      }
+    }
+  });
+
+  test('resolveSpCard: a 机变 card shows its effectDecoIconId, an item card its skill icon', async () => {
+    globalThis.fetch = async (url) => {
+      try { const body = read(`data/${String(url).split('/').pop()}`); return { ok: true, status: 200, json: async () => JSON.parse(body) }; } catch { return { ok: false, status: 404, json: async () => ({}) }; }
+    };
+    const { data } = await import('../../public/js/data.js');
+    const { resolveSpCard } = await import('../../public/js/ui/choiceOverlay.js');
+    const { itemSkillIconUrl } = await import('../../public/js/ui/gameComponents.js');
+    await data.loadAll('choices', 'effects', 'items', 'assets', 'enemies');
+    const m = data.get('assets');
+    const seen = new Set();
+    for (const c of data.get('choices').cards.tactic) {
+      const view = resolveSpCard({ idx: 0, takenBy: null, kind: 'tactic', id: c.effectId, team: c.team, tacticKind: c.kind }, 'tactic');
+      const id = data.lookup('effects', c.effectId).decoIconId;
+      assert.equal(view.icon, m.ui[`buffIcon/${id}`], `${c.effectId} (${c.kind}): ${view.icon} — ${WHY3}`);
+      seen.add(id);
+    }
+    assert.ok(seen.has('icon_boss_debuff') && seen.has('icon_enemy_debuff'), `the 判决 cards (icon_boss_debuff) beside the other 敌方 cards were checked: ${[...seen]}`);
+    const items = Object.values(data.get('items')).slice(0, 30);
+    for (const it of items) {
+      const view = resolveSpCard({ idx: 0, takenBy: null, kind: 'item', itemId: it.id }, 'shop');
+      assert.ok(view.icon && view.icon === itemSkillIconUrl(m, it) && view.skillIcon, `${it.id}: ${view.icon} — ${WHY3}`);
+    }
+    assert.match(read('public/css/phase-art.css'), /\.spov\.has-phase-art \.spcard--item \.spcard__icon\.is-skill \{ background: none; box-shadow: none; \}/,
+      `the skill icon draws on no plate of ours (the official icon 86 has no node under it) — ${WHY3}`);
+  });
+});

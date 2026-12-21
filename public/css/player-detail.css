@@ -98,16 +98,20 @@
    #e9871c with gold_gradient —, the tier at the bottom-left, the equipment bar over the top (16 × 5 a slot, a filled
    slot #f9dc27) [추정·화면: the bar only on an operator that carries something] */
 .pdetail__ops { padding-left: calc(10px * var(--k)); }
-.pdetail__op { position: relative; flex: none; width: calc(64px * var(--k)); height: calc(64px * var(--k)); }
-.pdetail__av { position: absolute; left: 50%; top: 50%; width: calc(56px * var(--k)); height: calc(56px * var(--k)); transform: translate(-50%, -50%); overflow: hidden; background: #222; }
-.pdetail__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pdetail__glyph { display: grid; place-items: center; width: 100%; height: 100%; color: #ccc; font-style: normal; font-size: calc(22px * var(--k)); }
-.pdetail__fr { position: absolute; inset: 0; pointer-events: none; border: calc(2px * var(--k)) solid #8a8a8a; }
-.pdetail[style*='--pd-frame'] .pdetail__fr {
+/* The item itself (.avfr, its edge --avfr = 64 official units): the portrait 56 in the middle, the frame over it — the
+   char_avatar_frame mask (--pd-frame on an ancestor's style) or a 2-unit grey border without the art. One rule for every
+   row that borrows the item: the round damage rows (ui/roundDamage.js, maintainer decision 2026-12-21). */
+.avfr { position: relative; flex: none; width: var(--avfr); height: var(--avfr); }
+.avfr__av { position: absolute; inset: 6.25%; overflow: hidden; background: #222; }
+.avfr__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.avfr__fr { position: absolute; inset: 0; pointer-events: none; border: calc(var(--avfr) / 32) solid #8a8a8a; }
+[style*='--pd-frame'] .avfr__fr {
   border: 0; background: #8a8a8a; -webkit-mask: var(--pd-frame) center / 100% 100% no-repeat; mask: var(--pd-frame) center / 100% 100% no-repeat;
 }
-.pdetail__op.is-golden .pdetail__fr { border-color: #e9871c; }
-.pdetail[style*='--pd-frame'] .pdetail__op.is-golden .pdetail__fr { background: #e9871c; }
+.avfr.is-golden .avfr__fr { border-color: #e9871c; }
+[style*='--pd-frame'] .avfr.is-golden .avfr__fr { background: #e9871c; }
+.pdetail__op { --avfr: calc(64px * var(--k)); }
+.pdetail__glyph { display: grid; place-items: center; width: 100%; height: 100%; color: #ccc; font-style: normal; font-size: calc(22px * var(--k)); }
 .pdetail__gg { position: absolute; left: 50%; bottom: calc(3px * var(--k)); width: calc(56px * var(--k)); height: calc(22px * var(--k)); transform: translateX(-50%); pointer-events: none;
   background: var(--pd-gold, linear-gradient(0deg, rgba(233, 135, 28, .55), rgba(233, 135, 28, 0))) center / 100% 100% no-repeat; }
 .pdetail__rk {

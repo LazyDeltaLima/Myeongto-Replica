@@ -140,6 +140,10 @@
 .spov.has-phase-art .spcard__icon, .spov.has-phase-art .spov__grid--3 .spcard__icon { width: calc(var(--pu) * 86); height: calc(var(--pu) * 86); padding: 0; border: 0;
   background: rgba(0, 0, 0, .35); box-shadow: 0 0 0 calc(var(--pu) * 1) rgba(255, 255, 255, .12); }
 .spov.has-phase-art .spcard--bounty .spcard__icon { border: 0; background: #1b1b1b; }
+/* an item's skill icon has its plate and frame drawn in, and the official icon (86) has no node under it
+   (AutoChessBattleEffectChooseDraftItemView._RenderEquipItem): no plate, frame or shadow of ours */
+.spov.has-phase-art .spcard--item .spcard__icon.is-skill { background: none; box-shadow: none; }
+.spov.has-phase-art .spcard--item .spcard__icon.is-skill img { filter: none; }
 .spov.has-phase-art .spcard__name { font-size: calc(var(--pu) * 20); line-height: 1.3; letter-spacing: .02em; color: #fff; }
 .spov.has-phase-art .spcard__tag { font-size: calc(var(--pu) * 12); padding: 0 calc(var(--pu) * 6); }
 .spov.has-phase-art .spcard__desc { font-size: calc(var(--pu) * 16); line-height: 1.5; color: rgba(206, 206, 206, .8); padding: 0 calc(var(--pu) * 4); }

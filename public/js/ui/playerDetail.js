@@ -64,6 +64,10 @@ const artVar = (/** @type {string} */ name, /** @type {string} */ sprite) => {
   return u ? `--pd-${name}:url("${u}");` : '';
 };
 
+/** The operator item's frame (char_avatar_frame) as `--pd-frame` for a style, '' without the local extract: the rows that
+ *  borrow the item (css/player-detail.css .avfr — the round damage rows, ui/roundDamage.js) set it on their own root. */
+export const avatarFrameVar = () => artVar('frame', 'char_avatar_frame');
+
 /**
  * The dialog's bonds of a player: the lit ones (official: a teammate's 1st-round row reads NOINFO while the own row shows
  * its lit 独行 — CN capture 2026-11-15), in the HUD strip's order.
@@ -119,9 +123,9 @@ function Operators({ lineup, own, skins }) {
       // the field's equipment bar (render/hud-bars.js EquipBar): equip_bg with a white pill per item, a golden item's
       // gold pill; none without items or past two slots (the field shows none there either)
       const eq = Array.isArray(u.equip) && u.equip.length && !(/** @type {number} */ (u.slots) > 2) ? u.equip.slice(0, 2) : null;
-      return html`<span key=${i} class=${cx('pdetail__op', u.golden && 'is-golden')} title=${name || undefined}>
-        <span class="pdetail__av"><${Img} src=${src} fallback=${html`<i class="pdetail__glyph">${[...(name || '?')][0]}</i>`} /></span>
-        <i class="pdetail__fr" aria-hidden="true"></i>
+      return html`<span key=${i} class=${cx('pdetail__op avfr', u.golden && 'is-golden')} title=${name || undefined}>
+        <span class="avfr__av"><${Img} src=${src} fallback=${html`<i class="pdetail__glyph">${[...(name || '?')][0]}</i>`} /></span>
+        <i class="avfr__fr" aria-hidden="true"></i>
         ${u.golden ? html`<i class="pdetail__gg" aria-hidden="true"></i>` : null}
         <b class="pdetail__rk num">${ROMAN[tier]}</b>
         ${eq ? html`<span class="pdetail__eq" aria-label=${`${eq.length}/2`}>${eq.map((g, k) => html`<i key=${k} class=${cx(k ? 'is-r' : 'is-l', g && 'is-gold')}></i>`)}</span>` : null}
@@ -245,7 +249,7 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, look = null
   const m = data.get('assets');
   const eqArt = (/** @type {string} */ name, /** @type {string} */ sprite) => { const u = localAsset('ui/battlecommon', sprite); return u ? `--pd-${name}:url("${u}");` : ''; };
   const vars = artVar('card', 'name_card_cover') + artVar('combo', 'combo_win_back') + artVar('list', 'detail_list_back')
-    + artVar('arrow', 'list_arrow') + artVar('frame', 'char_avatar_frame') + artVar('gold', 'char_avatar_gold_gradient')
+    + artVar('arrow', 'list_arrow') + avatarFrameVar() + artVar('gold', 'char_avatar_gold_gradient')
     + artVar('tframe', 'team_check_frame') + artVar('tcheck', 'team_check_icon')
     + eqArt('eqbg', 'equip_bg') + eqArt('eqn', 'equip_normal_icon') + eqArt('eqg', 'equip_gold_icon');
   const lookOf = look ? players.find((p) => p.playerId === look.pid && p.bandId) || null : null;

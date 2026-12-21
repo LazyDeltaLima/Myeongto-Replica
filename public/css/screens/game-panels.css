@@ -82,9 +82,18 @@
 .dhead__icon img { width: 88%; height: 88%; object-fit: contain; }
 .dhead__icon .icon { width: .5rem; height: .5rem; color: var(--mint-500); }
 .dhead__icon.is-golden { border-color: var(--gold); }
-.dhead__icon--enemy { background: radial-gradient(circle, #3a1c18, #140d0c); border-color: rgba(255, 90, 74, .45); }
-.dhead__icon--enemy.is-boss { border-color: var(--orange-hi); box-shadow: 0 0 .18rem rgba(255, 110, 40, .45); }
-.dhead__icon--enemy.is-elite { border-color: var(--gold-2); }
+/* the head's box takes the nearest official box of each kind (maintainer decision 2026-12-21): an item's skill icon
+   alone, its plate and frame drawn in (docs/rules/ui.md 「장비 아이콘 바탕」); a summon in the bond popup member's
+   avatar_border (83 round the portrait 76) redrawn in CSS, a grey inner ring (this card is the look without the
+   official art); an enemy in the 悬赏 card's icon box (css/phase-art.css .spcard--bounty .spcard__icon: #1b1b1b, no frame) */
+.dhead__icon--skill { background: none; border: 0; }
+.dhead__icon--skill img { width: 100%; height: 100%; }
+.dhead__icon--token { position: relative; background: #222; border: 0; }
+.dhead__icon--token img { width: 91.57%; height: 91.57%; object-fit: cover; }
+.dhead__icon--token::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  box-shadow: inset 0 0 0 calc(1.1rem * 3 / 83) rgba(120, 120, 120, .55), 0 0 0 1px rgba(0, 0, 0, .5); }
+.dhead__icon--enemy { background: #1b1b1b; border: 0; }
+.dhead__icon--enemy img { width: 100%; height: 100%; object-fit: cover; }
 .dhead__info { display: flex; flex-direction: column; gap: .05rem; min-width: 0; padding-top: .02rem; flex: 1; }
 .dhead__chips { display: flex; align-items: center; gap: .08rem; flex-wrap: wrap; }
 .dhead__name { font-size: .32rem; font-weight: 900; letter-spacing: .04em; line-height: 1.2; }
@@ -816,10 +825,12 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .rdmg__row { display: grid; align-items: center; gap: calc(var(--q) * 7); height: calc(var(--q) * 31); padding: 0 calc(var(--q) * 9) 0 calc(var(--q) * 6); }
 .is-full .rdmg__row { grid-template-columns: calc(var(--q) * 24) minmax(0, 1fr) auto; grid-template-rows: auto calc(var(--q) * 5); row-gap: calc(var(--q) * 2); }
 .is-compact .rdmg__row { grid-template-columns: calc(var(--q) * 26) minmax(0, 1fr) calc(var(--q) * 48); height: calc(var(--q) * 29); }
-.rdmg__av { width: calc(var(--q) * 24); height: calc(var(--q) * 24); display: grid; place-items: center; overflow: hidden; background: #1b2422; border: 1px solid rgba(255, 255, 255, .14); font-size: calc(var(--q) * 12); }
-.rdmg__av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* the portrait: the 队员信息 dialog's operator item (autochess_player_detail_chess_item — the portrait 56 in
+   char_avatar_frame 64, css/player-detail.css .avfr; maintainer decision 2026-12-21), at the row's own size */
+.rdmg__av { --avfr: calc(var(--q) * 24); font-size: calc(var(--q) * 12); }
+.rdmg__glyph { display: grid; place-items: center; width: 100%; height: 100%; color: #ccc; }
 .is-full .rdmg__av { grid-row: 1 / span 2; }
-.is-compact .rdmg__av { width: calc(var(--q) * 26); height: calc(var(--q) * 26); }
+.is-compact .rdmg__av { --avfr: calc(var(--q) * 26); }
 .rdmg__nm { font-size: calc(var(--q) * 12.5); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #dbe7e3; }
 .rdmg__val { font-size: calc(var(--q) * 13); font-weight: 700; text-align: right; white-space: nowrap; }
 .rdmg__val small { font-size: calc(var(--q) * 10.5); font-weight: 500; color: #8ea39d; margin-left: calc(var(--q) * 4); }

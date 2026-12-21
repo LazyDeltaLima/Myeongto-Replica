@@ -36,7 +36,7 @@
 
 import { useEffect } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, MicroLabel, Button, confirmDialog, useTicker } from './components.js';
-import { Img, RichText, UnitThumb, BondGlyph, GIcon, diyToken } from './gameComponents.js';
+import { Img, RichText, UnitThumb, BondGlyph, GIcon, diyToken, itemSkillIconUrl } from './gameComponents.js';
 import { attackInterval, rangeGridBox, fmtNum, tileKey, chessLoadout, nextThreshold, bondRequireCount, bondTier, briefingBondTip, pieceBondIds, grantedBonds, morphPairings, ownStandIn, standInOf, standInLoadout, standInLabel, standInTip, standInForText, ownDiyRecord, ownDiyPick, diyRecordFor, pickGetter, unitPick, unitCultivation } from './gameLogic.js';
 import { chessPortraitUrl, loadoutSkillIconUrl, skillRecordIconUrl, profIconUrl, subProfIconUrl, itemIconUrl, enemyIconUrl, tokenAvatarUrl, factionIconUrl, uiUrl, moduleTypeIconUrl } from './assetUrls.js';
 import { abilityRows } from './abilityLines.js';
@@ -52,6 +52,41 @@ import { skinArt, skinPic, cardWorn } from './skins.js';
 import { settingsStore } from './settings.js';
 import { tokenVariantFor } from './gameLogic/loadout.js';
 import { hasShowTag, fillShowTag, garrisonShowValue, itemShowValue } from '../../../shared/showTag.js';
+
+/**
+ * The records the cards read, the fields they read (the rest unknown) — ui/detailArt.js's, and the ones only this file reads.
+ * @typedef {import('./detailArt.js').CardStats} CardStats
+ * @typedef {import('./detailArt.js').CardChess} CardChess
+ * @typedef {import('./detailArt.js').CardPiece} CardPiece
+ * @typedef {import('./detailArt.js').LiveEntry} LiveEntry
+ * @typedef {import('./detailArt.js').CardTalent} CardTalent
+ * @typedef {import('./detailArt.js').ItemCard} ItemCard
+ * @typedef {import('./detailArt.js').TokenCard} TokenCard
+ * @typedef {{ desc?: string, descRaw?: string, [key: string]: unknown }} TraitRec  a record's 特性
+ * @typedef {{ skillId?: string, name?: string, desc?: string, descRaw?: string, spType?: string, skillType?: string,
+ *   initSp?: number, spCost?: number, duration?: number, maxChargeTime?: number, index?: number, [key: string]: unknown }} SkillRec
+ * @typedef {CardChess & { garrisonIds?: string[], equipSlots?: number, bonds?: string[], sellPrice?: number, appellation?: string,
+ *   subProfessionName?: string, position?: string, skill?: SkillRec, trait?: TraitRec, talents?: unknown }} DetailChess
+ *   a chess record as the old card reads it
+ * @typedef {{ uid?: number, id: string, [key: string]: unknown }} CarriedItem  an item a piece carries
+ * @typedef {CardPiece & { uid?: number, items?: CarriedItem[], sellPrice?: number, ownerUid?: number, showTag?: number }} DetailPiece
+ * @typedef {{ bondId?: string, thresholds?: number[], count?: number, tier?: number, active?: boolean, harmony?: number,
+ *   [key: string]: unknown }} BondEntry  m.private.bonds[]
+ * @typedef {{ garrisonId?: string, descRaw?: string, desc?: string, eventTypeIcon?: string | null, eventType?: string,
+ *   eventTypeDesc?: string, [key: string]: unknown }} GarrisonRec  a garrisons.json record
+ * @typedef {{ key?: string, name?: string, rank?: string, acTypes?: string[], acType?: string, stats?: CardStats,
+ *   abilities?: unknown[], descRaw?: string, desc?: string, [key: string]: unknown }} EnemyRec  an enemies.json record
+ * @typedef {{ base?: Record<string, number>, src?: string, [key: string]: unknown }} LiveStats  a live entry read by key
+ * @typedef {Map<number, unknown>} PieceIndex  indexPieces(priv): entries `{ piece, … }` (pieceAt reads them)
+ * @typedef {{ uid?: number, id?: number, side?: string, defId?: string, kind?: string, standInFor?: unknown, diy?: unknown,
+ *   skin?: unknown, ownerId?: string | null, items?: unknown, [key: string]: unknown }} DetailUnit  a field unit (UnitInfo)
+ * @typedef {{ playerId?: string, showTags?: unknown, [key: string]: unknown }} DetailPriv  the player's m.private
+ * @typedef {{ type: 'chess'|'item'|'enemy'|'token'|'device', chess?: DetailChess, item?: ItemCard, enemy?: EnemyRec,
+ *   token?: TokenCard, device?: Parameters<typeof DeviceDetail>[0]['device'], piece?: DetailPiece | null,
+ *   standIn?: DetailChess | null, diy?: Record<string, unknown> | null, hint?: string | null, unitItems?: string[] | null,
+ *   cultOpts?: Record<string, unknown>, skin?: unknown, showTags?: Record<string, number>, unitId?: number,
+ *   ownerId?: string | null, count?: number, [key: string]: unknown }} Detail  what a detail target shows (resolveDetail)
+ */
 
 /** @param {...unknown} p */
 const cx = (...p) => p.flat().filter(Boolean).join(' ');
@@ -103,7 +138,8 @@ export function rangeGridStyle(box) {
  * with now: a running skill's range, rangeExtend included), else the loadout record's attack range at deployment
  * (shared/loadoutRecord.js attackRangeGrid: an elite's module grid, a passive range skill, the 特性's 攻击距离 — the same
  * tiles as the board overlay and the deploy wheel), else the record's own.
- * @param {any} live unitStatsEntry (+ src) or null @param {any} rec loadout-resolved record @param {any} chess
+ * @param {LiveEntry | null} live unitStatsEntry (+ src) or null @param {Parameters<typeof attackRangeGrid>[0]} rec loadout-resolved
+ *   record @param {{ rangeGrid?: number[][] | null, [key: string]: unknown } | null} chess
  * @returns {number[][]|null}
  */
 export function cardRangeGrid(live, rec, chess) {
@@ -126,7 +162,7 @@ export function RangeGrid({ grid, class: cls }) {
   return html`<div class=${cx('rgrid', cls)} style=${rangeGridStyle(box)} aria-label=${t('攻击范围')}>${cells}</div>`;
 }
 
-/** @param {{ k: any, v: any, sub?: any, tone?: string | null, title?: string }} props */
+/** @param {{ k: unknown, v: unknown, sub?: unknown, tone?: string | null, title?: string }} props */
 function Stat({ k, v, sub, tone = null, title }) {
   return html`<div class=${cx('dstat', tone && `is-${tone}`)} title=${title}><span class="dstat__k">${k}</span><span class="dstat__row"><b class="dstat__v num">${v}</b>${sub ? html`<small>${sub}</small>` : null}</span></div>`;
 }
@@ -138,12 +174,12 @@ const STAT_EPS = { interval: 0.005, res: 0.05, moveSpeed: 0.005 };
  * How a live stat compares with the unit's base (the official card's colours): 'up' (green) when it helps — higher,
  * or a shorter attack interval —, 'down' (red) when it hurts, null when equal or unknown.
  * @param {string} key maxHp | atk | def | res | interval | blockCnt | moveSpeed
- * @param {any} cur @param {any} base
+ * @param {number | null | undefined} cur @param {number | null | undefined} base
  * @returns {'up'|'down'|null}
  */
 export function statTone(key, cur, base) {
   if (!Number.isFinite(cur) || !Number.isFinite(base)) return null;
-  const d = cur - base;
+  const d = /** @type {number} */ (cur) - /** @type {number} */ (base);
   if (Math.abs(d) < (STAT_EPS[key] ?? 0.5)) return null;
   return (key === 'interval' ? d < 0 : d > 0) ? 'up' : 'down';
 }
@@ -151,26 +187,28 @@ export function statTone(key, cur, base) {
 /**
  * One stat of the card: the live value (when `live` has it) coloured against `live.base`, with the difference as the
  * small text; else the record value.
- * @param {any} live unitStatsEntry (+ src) or null
+ * @param {object | null | undefined} entry unitStatsEntry (+ src) or null (read by key: LiveStats)
  * @param {string} key unitStatsEntry key
- * @param {any} fallback record value
- * @param {(v: any) => any} [fmt]
- * @returns {{ v: any, tone: 'up'|'down'|null, sub: string|null, title: string|undefined }}
+ * @param {number | null | undefined} fallback record value
+ * @param {(v: number) => string} [fmt]
+ * @returns {{ v: string, tone: 'up'|'down'|null, sub: string|null, title: string|undefined }}
  */
-export function liveStat(live, key, fallback, fmt = fmtNum) {
-  const cur = live && Number.isFinite(live[key]) ? live[key] : null;
+export function liveStat(entry, key, fallback, fmt = fmtNum) {
+  const live = /** @type {LiveStats | null | undefined} */ (entry);
+  const cur = live && Number.isFinite(live[key]) ? /** @type {number} */ (live[key]) : null;
   if (cur == null) return { v: fallback == null ? '—' : fmt(fallback), tone: null, sub: null, title: undefined };
-  const base = live.base && Number.isFinite(live.base[key]) ? live.base[key] : null;
+  const lb = /** @type {LiveStats} */ (live).base;
+  const base = lb && Number.isFinite(lb[key]) ? lb[key] : null;
   const tone = statTone(key, cur, base);
   let sub = null;
   if (tone) {
-    const d = cur - base;
+    const d = cur - /** @type {number} */ (base);
     sub = key === 'interval' ? `${d > 0 ? '+' : '−'}${Math.abs(d).toFixed(2)}` : `${d > 0 ? '+' : '−'}${key === 'res' || key === 'moveSpeed' ? Math.round(Math.abs(d) * 10) / 10 : fmtNum(Math.abs(d))}`;
   }
   return { v: fmt(cur), tone, sub, title: base != null ? t('基础 {v}', { v: fmt(base) }) : undefined };
 }
 
-/** The tag of a live stats block: 实时 (battle) / 开战时 (the prep preview). @param {{ live: any }} props */
+/** The tag of a live stats block: 实时 (battle) / 开战时 (the prep preview). @param {{ live: { src?: string } | null | undefined }} props */
 function LiveTag({ live }) {
   if (!live) return null;
   const battle = live.src === 'battle';
@@ -183,15 +221,16 @@ const fmtRes = (/** @type {number} */ v) => (Number.isFinite(v) ? String(Math.ro
 
 /**
  * HP bar of the card header: the live HP in battle, else the snapshot's.
- * @param {any} live @param {{ hp: number, max: number } | null | undefined} snapHp
+ * @param {object | null | undefined} entry the live entry (read by key: LiveStats) @param {{ hp: number, max: number } | null | undefined} snapHp
  * @returns {{ hp: number, max: number } | null}
  */
-export function hpOf(live, snapHp) {
-  if (live && live.src === 'battle' && Number.isFinite(live.hp) && Number.isFinite(live.maxHp)) return { hp: live.hp, max: live.maxHp };
+export function hpOf(entry, snapHp) {
+  const live = /** @type {LiveStats | null | undefined} */ (entry);
+  if (live && live.src === 'battle' && Number.isFinite(live.hp) && Number.isFinite(live.maxHp)) return { hp: /** @type {number} */ (live.hp), max: /** @type {number} */ (live.maxHp) };
   return snapHp || null;
 }
 
-/** @param {{ title: any, micro?: string, children?: any, class?: string }} props */
+/** @param {{ title: unknown, micro?: string, children?: unknown, class?: string }} props */
 function Section({ title, micro, children, class: cls }) {
   return html`<section class=${cx('dsec', cls)}>
     <h4 class="dsec__title">${title}${micro ? html`<${MicroLabel}>${micro}</${MicroLabel}>` : null}</h4>
@@ -229,16 +268,17 @@ export function MorphPairings({ off = null, carried = null }) {
 /**
  * A bond item's own line (items.json `giveBondId`): "与变形同构体一同装备时，携带者视为【X】成员" — 本局禁用 when the mode never
  * activates X; on a wearer that also carries a 变形同构体 (`carried`) it is in effect (生效中).
- * @param {{ item: any, off?: Set<string>|null, carried?: Array<string|{id:string}>|null }} props
+ * @param {{ item: ItemCard | null, off?: Set<string>|null, carried?: Array<string|{id:string}>|null }} props
  */
 export function MorphGrantLine({ item, off = null, carried = null }) {
   const bond = item && !item.canGiveBond && typeof item.giveBondId === 'string' ? data.lookup('bonds', item.giveBondId) : null;
-  if (!bond) return null;
+  if (!bond || !item) return null;
   const morph = data.list('items').find((r) => r && r.canGiveBond);
   if (!morph) return null;
-  const isOff = isOffIn(off, item.giveBondId);
-  const worn = grantedBonds(carried, (id) => data.lookup('items', id)).includes(item.giveBondId);
-  return html`<p class=${cx('dhint', 'dhint--morph', worn && 'is-worn', isOff && 'is-off')} data-bond=${item.giveBondId}>
+  const giveBondId = String(item.giveBondId);
+  const isOff = isOffIn(off, giveBondId);
+  const worn = grantedBonds(carried, (id) => data.lookup('items', id)).includes(giveBondId);
+  return html`<p class=${cx('dhint', 'dhint--morph', worn && 'is-worn', isOff && 'is-off')} data-bond=${giveBondId}>
     <${Icon} name="info" /><span>${t('与{morph}一同装备时，携带者视为【{bond}】成员', { morph: morph.name, bond: bond.name })}${isOff ? html`<span class="dmorph__tag is-off">${t('本局禁用')}</span>` : null}${worn
       ? html`<span class="dmorph__tag is-on">${isOff ? t('已搭配') : t('生效中')}</span>` : null}</span>
   </p>`;
@@ -260,7 +300,7 @@ function ItemRow({ itemId, carried = null, off = null }) {
 /**
  * The unit's bonds right under the header: icon, name, the player's member count / next threshold, reached tier.
  * `granted`: the bonds among them the unit holds through 变形同构体 (dashed chip, 同构 tag).
- * @param {{ bondIds: string[], bonds?: any[], onBond?: ((bondId: string) => void) | null, off?: Set<string>|null, granted?: string[] }} props —
+ * @param {{ bondIds: string[], bonds?: BondEntry[], onBond?: ((bondId: string) => void) | null, off?: Set<string>|null, granted?: string[] }} props —
  *   off: the bonds the mode never activates (gameLogic modeOffBonds): 本局禁用 instead of the count
  */
 export function BondChips({ bondIds, bonds = [], onBond = null, off = null, granted = [] }) {
@@ -273,16 +313,17 @@ export function BondChips({ bondIds, bonds = [], onBond = null, off = null, gran
       const rec = data.lookup('bonds', id);
       // a bond this mode never activates (gameLogic modeOffBonds): 本局禁用, no count or tier pips
       const isOff = !!(off && typeof off.has === 'function' && off.has(id));
-      const e = mine.get(id) || null;
-      const th = Array.isArray(e?.thresholds) && e.thresholds.length ? e.thresholds : Array.isArray(rec?.thresholds) ? rec.thresholds : [];
-      const count = Number.isFinite(e?.count) ? e.count : 0;
-      const tier = isOff ? 0 : Number.isFinite(e?.tier) ? e.tier : bondTier(count, th, rec?.maxCount ?? null);
-      const active = !isOff && (e ? !!e.active : tier > 0);
+      const e0 = mine.get(id) || null;
+      const e = /** @type {BondEntry} */ (e0 || {});
+      const th = Array.isArray(e.thresholds) && e.thresholds.length ? e.thresholds : Array.isArray(rec?.thresholds) ? rec.thresholds : [];
+      const count = Number.isFinite(e.count) ? /** @type {number} */ (e.count) : 0;
+      const tier = isOff ? 0 : Number.isFinite(e.tier) ? /** @type {number} */ (e.tier) : bondTier(count, th, rec?.maxCount ?? null);
+      const active = !isOff && (e0 ? !!e.active : tier > 0);
       const next = nextThreshold(count, th);
       const cap = bondRequireCount(rec, th); // the client's m: the bond's one activeCount (gameLogic bondRequireCount)
       const isoTag = iso.has(id) ? t('（变形同构体）') : '';
       // the count holds 调和's +1 (the server's bond entry says so, DESIGN §21.26)
-      const harmonyTag = !isOff && Number.isInteger(e?.harmony) && e.harmony > 0 ? t('（含调和 +{harmony}）', { harmony: e.harmony }) : '';
+      const harmonyTag = !isOff && Number.isInteger(e.harmony) && /** @type {number} */ (e.harmony) > 0 ? t('（含调和 +{harmony}）', { harmony: e.harmony }) : '';
       const label = isOff ? briefingBondTip(rec?.name || id, 'off')
         : `${rec?.name || id}${isoTag}${cap != null ? t('：在场 {count}/{cap}', { count, cap }) : t('：在场 {count}', { count })}${harmonyTag}${active ? t('，已激活 {tier} 阶', { tier }) : t('，未激活')}`;
       const body = isOff
@@ -309,10 +350,10 @@ export function BondChips({ bondIds, bonds = [], onBond = null, off = null, gran
 /**
  * 特性 text of the record the unit fights with (DESIGN §16: `lo.record` = the chosen module's traitOverride, or the
  * no-module traitBase for 不装备 — data `trait` is the default module's). Also the 干员调配 screen's (screens/loadout.js).
- * @param {any} c @param {boolean} golden @param {{ record?: any } | null | undefined} lo
+ * @param {{ trait?: unknown }} c @param {boolean} golden @param {{ record?: { trait?: unknown } | null } | null | undefined} lo
  */
 export function traitText(c, golden, lo) {
-  const t = (lo?.record || c).trait || {};
+  const t = /** @type {TraitRec} */ ((lo?.record || c).trait || {});
   if (!golden) return t.descRaw || t.desc || '';
   // the class trait (or the module's rewrite of it), then the record's own module line — also for a record cloned for
   // another skill or module (a 不装备 record carries none). Until 0.1.2 a clone fell back to the class trait (Grok review
@@ -344,31 +385,31 @@ export function garrisonTypeIconKey(garrison) {
  * A 特质's text with its 「{showtag_value_1}」 filled (shared/showTag.js): the player's number (m.private `showTags`) on the
  * player's own operators and cards; elsewhere (another player's, the loadout screen) the counter clause is left out and a
  * growing 特质 shows its first value.
- * @param {any} garrison garrisons.json record (localised)
+ * @param {GarrisonRec | null} garrison garrisons.json record (localised)
  * @param {Record<string, number>|null} [showTags] m.private showTags
  */
 export function garrisonText(garrison, showTags = null) {
   const raw = garrison?.descRaw || garrison?.desc || '';
   if (!hasShowTag(raw)) return raw;
-  const v = showTags && Number.isFinite(showTags[garrison.garrisonId]) ? showTags[garrison.garrisonId] : null;
-  return fillShowTag(raw, v, garrisonShowValue(garrison, null));
+  const v = showTags && Number.isFinite(showTags[/** @type {string} */ (garrison?.garrisonId)]) ? showTags[/** @type {string} */ (garrison?.garrisonId)] : null;
+  return fillShowTag(raw, v, garrisonShowValue(/** @type {Parameters<typeof garrisonShowValue>[0]} */ (garrison), null));
 }
 
 /**
  * An item's text with its 「{showtag_value_1}」 filled (定期存折's funds): the piece's own number (player/views.js pieceView
  * `showTag`), else the funds it gives in the round it comes (a shop or reward card).
- * @param {any} item items.json record (localised)
- * @param {any} [piece] the item's piece
+ * @param {ItemCard | null | undefined} item items.json record (localised)
+ * @param {DetailPiece | null} [piece] the item's piece
  */
 export function itemText(item, piece = null) {
   const raw = item?.descRaw || item?.desc || '';
   if (!hasShowTag(raw)) return raw;
-  return fillShowTag(raw, Number.isFinite(piece?.showTag) ? piece.showTag : null, itemShowValue(item, 0));
+  return fillShowTag(raw, Number.isFinite(piece?.showTag) ? /** @type {number} */ (piece?.showTag) : null, itemShowValue(/** @type {Parameters<typeof itemShowValue>[0]} */ (item), 0));
 }
 
 /**
  * The operator's own effect (特质, garrisons.json): trigger chip + description, compact. `showTags`: garrisonText's.
- * @param {{ garrison: any, m: any, showTags?: Record<string, number> | null }} props
+ * @param {{ garrison: GarrisonRec, m: unknown, showTags?: Record<string, number> | null }} props
  */
 export function GarrisonBlock({ garrison, m, showTags = null }) {
   return html`<section class="dgarrison" aria-label=${t('特质')} data-garrison=${garrison.garrisonId || ''}>
@@ -383,9 +424,9 @@ export function GarrisonBlock({ garrison, m, showTags = null }) {
   </section>`;
 }
 
-/** The talents the card lists (天赋): the loadout record's named, not hidden ones. @param {any} rec @returns {any[]} */
+/** The talents the card lists (天赋): the loadout record's named, not hidden ones. @param {{ talents?: unknown } | null | undefined} rec @returns {CardTalent[]} */
 export function chessTalents(rec) {
-  return (Array.isArray(rec?.talents) ? rec.talents : []).filter((/** @type {any} */ t) => t && t.name && !t.hidden);
+  return (Array.isArray(rec?.talents) ? rec.talents : []).filter((/** @type {CardTalent | null} */ t) => t && t.name && !t.hidden);
 }
 
 /**
@@ -394,10 +435,12 @@ export function chessTalents(rec) {
  * `chess` the chess record (the range's fallback), `live` the live / start-of-battle entry (liveStat) or null — the
  * record's own numbers, untagged. A plain function (its root node keeps the key), shared by the detail card and the
  * 干员调配 screen (screens/loadout.js 局内数值, GitHub issue #64): one block, so the two never disagree.
- * @param {{ rec: any, chess: any, live?: any }} p
+ * @param {{ rec: unknown, chess: { rangeGrid?: number[][] | null, [key: string]: unknown } | null,
+ *   live?: LiveEntry | null }} p
  */
-export function chessStatsBlock({ rec, chess, live = null }) {
-  const s = rec?.stats || {};
+export function chessStatsBlock({ rec: r, chess, live = null }) {
+  const rec = /** @type {(Parameters<typeof attackRangeGrid>[0] & { stats?: CardStats }) | null} */ (r);
+  const s = /** @type {CardStats} */ (rec?.stats || {});
   const interval = attackInterval(s.bat, s.aspd);
   // live (battle) / start-of-battle (prep) values against the base, else the record's (liveStat)
   const st = {
@@ -425,31 +468,32 @@ export function chessStatsBlock({ rec, chess, live = null }) {
 /**
  * A skill's tags (SP type, trigger, initial SP · cost, duration, charges): the operator card's, a map character's and a
  * summon's. A passive skill's SP type and trigger both read 被动 (ON_DEPLOY / PASSIVE): one tag.
- * @param {any} sk
+ * @param {SkillRec} sk
  */
 export function skillTags(sk) {
-  const sp = t(SP_TYPE[sk.spType]) || t('技力');
-  const trig = t(SKILL_TYPE[sk.skillType]) || t('自动触发');
+  const sp = t(SP_TYPE[sk.spType || '']) || t('技力');
+  const trig = t(SKILL_TYPE[sk.skillType || '']) || t('自动触发');
   return html`
     <span class="dsp dsp--${sk.spType === 'INCREASE_WHEN_ATTACK' ? 'atk' : sk.spType === 'INCREASE_WHEN_TAKEN_DAMAGE' ? 'def' : 'time'}">${sp}</span>
     ${trig !== sp ? html`<span class="dsp dsp--trig">${trig}</span>` : null}
     ${sk.spType !== 'ON_DEPLOY' && sk.skillType !== 'PASSIVE' ? html`<span class="dsp__num"><${GIcon} name="bolt" />${t('初始')} <b class="num">${sk.initSp ?? 0}</b> ${t('· 消耗')} <b class="num">${sk.spCost ?? 0}</b></span>` : null}
-    ${sk.duration > 0 ? html`<span class="dsp__num">${t('持续')} <b class="num">${sk.duration}</b>s</span>` : null}
-    ${sk.maxChargeTime > 1 ? html`<span class="dsp__num">${t('充能')} <b class="num">${sk.maxChargeTime}</b></span>` : null}`;
+    ${(sk.duration ?? 0) > 0 ? html`<span class="dsp__num">${t('持续')} <b class="num">${sk.duration}</b>s</span>` : null}
+    ${(sk.maxChargeTime ?? 0) > 1 ? html`<span class="dsp__num">${t('充能')} <b class="num">${sk.maxChargeTime}</b></span>` : null}`;
 }
 
-/** The line under a skill text the game contradicts (SKILL_TEXT_NOTES), or null. @param {any} sk */
+/** The line under a skill text the game contradicts (SKILL_TEXT_NOTES), or null. @param {SkillRec | null} sk */
 export function skillTextNote(sk) {
-  const note = sk && SKILL_TEXT_NOTES[sk.skillId];
+  const note = sk && SKILL_TEXT_NOTES[sk.skillId || ''];
   return note ? html`<p class="dhint dhint--rule" data-skill-note=${sk.skillId}><${Icon} name="info" />${t(note)}</p>` : null;
 }
 
 /**
  * An operator's card (the old box; the official look is ui/detailArt.js ChessDetailArt): its blocks in CHESS_SECTIONS order.
- * @param {{ chess: any, piece?: any, unit?: any, snapHp?: { hp: number, max: number } | null, editable?: boolean,
- *   onSell: Function, bonds?: any[], offBonds?: Set<string> | null, loadout?: any, onBond?: ((bondId: string) => void) | null,
- *   live?: any, hint?: string | null, unitItems?: any[] | null, standIn?: any, diy?: any, cultOpts?: any,
- *   showTags?: Record<string, number> | null, skin?: any }} props
+ * @param {{ chess: DetailChess, piece?: DetailPiece | null, unit?: unknown, snapHp?: { hp: number, max: number } | null, editable?: boolean,
+ *   onSell: Function, bonds?: BondEntry[], offBonds?: Set<string> | null, loadout?: unknown, onBond?: ((bondId: string) => void) | null,
+ *   live?: LiveEntry | null, hint?: string | null, unitItems?: string[] | null, standIn?: DetailChess | null,
+ *   diy?: Record<string, unknown> | null, cultOpts?: Record<string, unknown> | null, showTags?: Record<string, number> | null,
+ *   skin?: unknown }} props
  */
 export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bonds, offBonds = null, loadout, onBond, live = null, hint = null, unitItems = null, standIn = null, diy = null, cultOpts = null, showTags = null, skin = null }) {
   const m = data.get('assets');
@@ -477,7 +521,7 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
   const garrison = Array.isArray(c.garrisonIds) && c.garrisonIds[0] ? data.lookup('garrisons', c.garrisonIds[0]) : null;
   const items = Array.isArray(piece?.items) ? piece.items : [];
   // equipment slots: the record's `equipSlots` (规程's “暴躁铁皮” 4 / 6, server gamedata equipSlotsOf), else 2
-  const slots = Number.isInteger(c.equipSlots) && c.equipSlots > 0 ? c.equipSlots : 2;
+  const slots = Number.isInteger(c.equipSlots) && /** @type {number} */ (c.equipSlots) > 0 ? /** @type {number} */ (c.equipSlots) : 2;
   // the bonds the unit counts for: its own + a 变形同构体 pairing's (its piece's items; without one: `unitItems` — a
   // teammate's unit's UnitInfo items, a bond popup 同构 row's wearer's)
   const carried = piece ? items : (Array.isArray(unitItems) ? unitItems : []);
@@ -485,7 +529,7 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
   const bondIds = pieceBondIds(c, carried, getItem);
   const grantedIds = bondIds.filter((b) => !(Array.isArray(c.bonds) && c.bonds.includes(b)));
   const sell = piece?.sellPrice ?? c.sellPrice ?? 1; // the piece's own price (规程's 海沫 / 温蒂: player/views.js pieceView)
-  /** @type {Record<string, any>} */
+  /** @type {Record<string, import('./detailArt.js').DetailBlock | null>} */
   const blocks = {};
   blocks.head = html`
     <div key="head" class="dhead">
@@ -504,7 +548,7 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
         ${si ? html`<span class="dhead__for" data-for=${c.chessId}>${standInForText(c.name)}</span>` : html`<span class="dhead__en">${c.appellation || ''}</span>`}
         <div class="dhead__class">
           <${Img} src=${profIconUrl(m, body.profession)} class="dhead__prof" />
-          <span>${t(/** @type {Record<string, string>} */ (PROF_NAME)[body.profession]) || body.profession || ''}</span>
+          <span>${t(/** @type {Record<string, string>} */ (PROF_NAME)[body.profession || '']) || body.profession || ''}</span>
           <i class="sep"></i>
           <${Img} src=${subProfIconUrl(m, body)} class="dhead__sub" />
           <span>${body.subProfessionName || ''}</span>
@@ -540,20 +584,20 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
     <//>` : null;
   // (a 变形同构体 / bond item row shows its pairing against what this operator carries: ItemRow `carried`)
   blocks.equip = piece?.kind === 'chess' ? html`<${Section} key="equip" title=${t('装备')} micro=${`EQUIP ${items.length}/${slots}`} class="dsec--equip">
-      ${items.length ? items.map((/** @type {any} */ it) => html`<${ItemRow} key=${it.uid} itemId=${it.id} carried=${items} off=${offBonds} />`) : html`<p class="t-dim dempty">${t('拖拽装备至该干员以配发（最多 {n} 件）', { n: slots })}</p>`}
+      ${items.length ? items.map((/** @type {CarriedItem} */ it) => html`<${ItemRow} key=${it.uid} itemId=${it.id} carried=${items} off=${offBonds} />`) : html`<p class="t-dim dempty">${t('拖拽装备至该干员以配发（最多 {n} 件）', { n: slots })}</p>`}
     <//>`
     // no own piece (a teammate's unit, a bond popup's 变形同构体 row): what it carries, read-only
     : !piece && carried.length ? html`<${Section} key="equip" title=${t('装备')} micro=${`EQUIP ${carried.length}/2`} class="dsec--equip">
-      ${carried.map((/** @type {string} */ id, /** @type {number} */ i) => html`<${ItemRow} key=${`${i}:${id}`} itemId=${id} carried=${carried} off=${offBonds} />`)}
+      ${/** @type {string[]} */ (carried).map((id, i) => html`<${ItemRow} key=${`${i}:${id}`} itemId=${id} carried=${carried} off=${offBonds} />`)}
     <//>` : null;
   const talents = chessTalents(fr);
   blocks.talents = talents.length ? html`<${Section} key="talents" title=${t('天赋')} micro="TALENT" class="dsec--talent">
-      ${talents.map((/** @type {any} */ t, /** @type {number} */ i) => html`<div key=${i} class="dtalent"><b>${t.name}</b><${RichText} text=${t.descRaw || t.desc} class="dtext" /></div>`)}
+      ${talents.map((/** @type {CardTalent} */ t, /** @type {number} */ i) => html`<div key=${i} class="dtalent"><b>${t.name}</b><${RichText} text=${t.descRaw || t.desc} class="dtext" /></div>`)}
     <//>` : null;
   blocks.actions = piece && editable && piece.kind !== 'item' ? html`<div key="actions" class="dactions">
       <${Button} variant="amber" icon="close" class="dpanel__sell" onClick=${() => onSell(piece, si || c)}>${t('出售')}<span class="dsell num">+${sell}</span><//>
     </div>` : null;
-  const out = CHESS_SECTIONS.map((k) => blocks[k]).filter(Boolean);
+  const out = /** @type {import('./detailArt.js').DetailBlock[]} */ (CHESS_SECTIONS.map((k) => blocks[k]).filter(Boolean));
   // a merge-completing shop / reward card: where the elite goes (shopBar mergeHint), right under the header
   if (hint) out.splice(1, 0, html`<p key="merge" class="dhint dhint--merge"><${Icon} name="info" />${t('可晋升：{hint}', { hint })}</p>`);
   return out;
@@ -565,13 +609,16 @@ export function ChessDetail({ chess, piece, unit, snapHp, editable, onSell, bond
  * official text leaves out (items.json `note`: 突变细胞 returns to the hand after each use) is shown under the effect.
  * 变形同构体 lists its pairings (its 天赋栏: MorphPairings, `offBonds` marks 本局禁用); a bond item says which bond it gives
  * a 变形同构体 wearer (MorphGrantLine). (An equipped item is shown on its wearer's card: ChessDetail's 装备 rows.)
- * @param {{ item: any, piece?: any, editable?: boolean, onDestroy: Function, offBonds?: Set<string> | null }} props
+ * @param {{ item: ItemCard, piece?: DetailPiece | null, editable?: boolean, onDestroy: Function, offBonds?: Set<string> | null }} props
  */
 export function ItemDetail({ item, piece, editable, onDestroy, offBonds = null }) {
   const m = data.get('assets');
+  // the item's skill icon, its plate and frame drawn in (the official card's — docs/rules/ui.md 「장비 아이콘 바탕」): no
+  // plate or frame of ours; a server without skill icons draws the item picture on the plate as before
+  const skillIcon = itemSkillIconUrl(m, item);
   return html`
     <div class="dhead dhead--item">
-      <div class=${cx('dhead__icon', item.isGolden && 'is-golden')}><${Img} src=${itemIconUrl(m, item)} fallback=${html`<${GIcon} name="bolt" />`} /></div>
+      <div class=${cx('dhead__icon', skillIcon ? 'dhead__icon--skill' : item.isGolden && 'is-golden')}><${Img} src=${skillIcon || itemIconUrl(m, item)} fallback=${html`<${GIcon} name="bolt" />`} /></div>
       <div class="dhead__info">
         <div class="dhead__chips"><${TierChip} tier=${item.tier} golden=${item.isGolden} size="lg" />${item.isGolden ? html`<span class="dtag-elite">${t('进阶')}</span>` : null}
           <span class="dtag-kind">${item.itemType === 'MAGIC' ? t('奇术') : t('装备')}</span></div>
@@ -590,13 +637,13 @@ export function ItemDetail({ item, piece, editable, onDestroy, offBonds = null }
     ${piece && editable ? html`<div class="dactions"><${Button} variant="danger" onClick=${() => onDestroy(piece, item)}>${t('销毁道具')}<//></div>` : null}`;
 }
 
-/** An enemy record's immunities (stats.immunities), in words. @param {any} s @returns {string[]} */
-export const enemyImmunities = (s) => Object.entries(s?.immunities || {}).filter(([, v]) => v).map(([k]) => /** @type {Record<string, string>} */ ({ stun: t('晕眩'), silence: t('沉默'), sleep: t('沉睡'), frozen: t('冻结'), levitate: t('浮空') })[k] || k);
+/** An enemy record's immunities (stats.immunities), in words. @param {{ immunities?: unknown, [key: string]: unknown } | null | undefined} s @returns {string[]} */
+export const enemyImmunities = (s) => Object.entries(/** @type {Record<string, unknown>} */ (s?.immunities || {})).filter(([, v]) => v).map(([k]) => /** @type {Record<string, string>} */ ({ stun: t('晕眩'), silence: t('沉默'), sleep: t('沉睡'), frozen: t('冻结'), levitate: t('浮空') })[k] || k);
 
-/** @param {{ enemy: any, snapHp?: { hp: number, max: number } | null, count?: number, live?: any }} props */
+/** @param {{ enemy: EnemyRec, snapHp?: { hp: number, max: number } | null, count?: number, live?: LiveEntry | null }} props */
 function EnemyDetail({ enemy, snapHp, count, live = null }) {
   const m = data.get('assets');
-  const s = enemy.stats || {};
+  const s = /** @type {CardStats} */ (enemy.stats || {});
   const types = Array.isArray(enemy.acTypes) ? enemy.acTypes : enemy.acType ? [enemy.acType] : [];
   const factions = data.get('factions')?.types || {};
   const imm = enemyImmunities(s);
@@ -610,7 +657,7 @@ function EnemyDetail({ enemy, snapHp, count, live = null }) {
   };
   return html`
     <div class="dhead dhead--enemy">
-      <div class=${cx('dhead__icon', 'dhead__icon--enemy', enemy.rank === 'BOSS' && 'is-boss', enemy.rank === 'ELITE' && 'is-elite')}>
+      <div class="dhead__icon dhead__icon--enemy">
         <${Img} src=${enemyIconUrl(m, enemy.key)} fallback=${html`<${GIcon} name="skull" />`} />
       </div>
       <div class="dhead__info">
@@ -632,7 +679,7 @@ function EnemyDetail({ enemy, snapHp, count, live = null }) {
       <${Stat} k=${t('法术抗性')} ...${st.res} />
       <${Stat} k=${t('移动速度')} ...${st.moveSpeed} />
       <${Stat} k=${t('攻击间隔')} ...${st.interval} />
-      <${Stat} k=${t('攻击范围')} v=${s.rangeRadius > 0 ? s.rangeRadius : t('近战')} />
+      <${Stat} k=${t('攻击范围')} v=${(s.rangeRadius ?? 0) > 0 ? s.rangeRadius : t('近战')} />
       <${Stat} k=${t('目标价值')} v=${s.lpr ?? 1} />
     </div>
     ${imm.length ? html`<p class="dhint"><${Icon} name="shield" />${t('免疫：{list}', { list: imm })}</p>` : null}
@@ -646,25 +693,28 @@ function EnemyDetail({ enemy, snapHp, count, live = null }) {
  * summon deploys with the board; a skill's summon (赫默's 医疗探机, 巫恋's 诅咒娃娃) once at the battle start and again
  * with each skill (`startDeploy`: shared/constants.js SKILL_SUMMON_START_DEPLOY, the PRTS reading the user settled) —
  * or, with the switch off, only when its owner's skill fires. null for tokens that are no hand piece.
- * @param {any} token tokens.json record
+ * @param {TokenCard | null} token tokens.json record
  * @param {boolean} [startDeploy] the sim's switch (tests pass both values)
  */
 export function summonDeployHint(token, startDeploy = SKILL_SUMMON_START_DEPLOY) {
   if (!token || token.kind !== 'summon' || token.placeable !== true) return null;
-  const talent = Object.values(token.variants || {}).some((v) => (v?.sources || []).includes('talent'));
+  const talent = Object.values(token.variants || {}).some((v) => { const src = /** @type {{ sources?: unknown } | null} */ (v)?.sources; return Array.isArray(src) && src.includes('talent'); });
   if (talent) return t('作战开始时在摆放的位置部署');
   return startDeploy
     ? t('作战开始时在摆放的位置部署一次，之后所属干员每次发动技能时再次出现（未摆放则不会出现）')
     : t('所属干员发动技能时才在摆放的位置出现（未摆放则不会出现）');
 }
 
+/** The piece of an indexPieces entry. @param {PieceIndex | null | undefined} pieces @param {number | undefined} uid @returns {DetailPiece | null} */
+const pieceAt = (pieces, uid) => /** @type {{ piece?: DetailPiece } | undefined} */ (uid == null ? undefined : pieces?.get(uid))?.piece || null;
+
 /**
  * Chess id of the operator owning a token piece (`ownerUid`), from the player's own pieces (indexPieces).
- * @param {any} piece @param {Map<number, any> | null | undefined} pieces
+ * @param {DetailPiece | null | undefined} piece @param {PieceIndex | null | undefined} pieces
  */
 function tokenOwnerId(piece, pieces) {
   if (!piece || piece.kind !== 'token' || !Number.isInteger(piece.ownerUid)) return null;
-  const owner = pieces?.get(piece.ownerUid)?.piece;
+  const owner = pieceAt(pieces, piece.ownerUid);
   return owner && owner.kind === 'chess' ? owner.id : null;
 }
 
@@ -672,10 +722,10 @@ function tokenOwnerId(piece, pieces) {
  * A band map character's card (TokenDetail): labelled 干员 with its class (医疗 · 远程位), its 特性, the four stats, its
  * skill — the operator card's row (icon, SP, duration), its text and SKILL_TEXT_NOTES — and its talents, all from the
  * tokens.json record. Until 0.2.1 it took the summon path: 召唤物, base stats only (GitHub #260).
- * @param {{ token: any, snapHp?: { hp: number, max: number } | null, live?: any, m: any }} props
+ * @param {{ token: TokenCard, snapHp?: { hp: number, max: number } | null, live?: LiveEntry | null, m: unknown }} props
  */
 function MapCharDetail({ token, snapHp, live, m }) {
-  const s = token.stats || {};
+  const s = /** @type {CardStats} */ (token.stats || {});
   const hp = hpOf(live, snapHp);
   const st = {
     maxHp: liveStat(live, 'maxHp', s.maxHp), atk: liveStat(live, 'atk', s.atk), def: liveStat(live, 'def', s.def),
@@ -686,13 +736,13 @@ function MapCharDetail({ token, snapHp, live, m }) {
   const trait = token.trait?.descRaw || token.trait?.desc || token.descRaw || token.desc || '';
   return html`
     <div class="dhead dhead--item" data-map-char=${token.tokenId}>
-      <div class="dhead__icon"><${Img} src=${tokenAvatarUrl(m, token.tokenId)} fallback=${html`<${GIcon} name="target" />`} /></div>
+      <div class="dhead__icon dhead__icon--token"><${Img} src=${tokenAvatarUrl(m, token.tokenId)} fallback=${html`<${GIcon} name="target" />`} /></div>
       <div class="dhead__info">
         <div class="dhead__chips"><span class="dtag-kind">${t('干员')}</span></div>
         <h3 class="dhead__name">${token.name}</h3>
         <div class="dhead__class">
           <${Img} src=${profIconUrl(m, token.profession)} class="dhead__prof" />
-          <span>${t(/** @type {Record<string, string>} */ (PROF_NAME)[token.profession]) || token.profession || ''}</span>
+          <span>${t(/** @type {Record<string, string>} */ (PROF_NAME)[token.profession || '']) || token.profession || ''}</span>
           <span class="dhead__pos">${token.position === 'MELEE' ? t('近战位') : t('远程位')}</span>
         </div>
         ${hp ? html`<div class="dhp"><i style=${`width:${Math.max(0, Math.min(100, (hp.hp / Math.max(1, hp.max)) * 100))}%`}></i><span class="num">${fmtNum(hp.hp)} / ${fmtNum(hp.max)}</span></div>` : null}
@@ -716,13 +766,13 @@ function MapCharDetail({ token, snapHp, live, m }) {
       ${skillTextNote(sk)}
     <//>` : null}
     ${talents.length ? html`<${Section} title=${t('天赋')} micro="TALENT" class="dsec--talent">
-      ${talents.map((/** @type {any} */ x, /** @type {number} */ i) => html`<div key=${i} class="dtalent"><b>${x.name}</b><${RichText} text=${x.descRaw || x.desc} class="dtext" /></div>`)}
+      ${talents.map((/** @type {CardTalent} */ x, /** @type {number} */ i) => html`<div key=${i} class="dtalent"><b>${x.name}</b><${RichText} text=${x.descRaw || x.desc} class="dtext" /></div>`)}
     <//>` : null}`;
 }
 
 /**
  * A summon's card (or a band map character's: MapCharDetail): its owner's variant's stats, talents and token skill.
- * @param {{ token: any, piece?: any, ownerId?: string | null, snapHp?: { hp: number, max: number } | null, live?: any }} props
+ * @param {{ token: TokenCard, piece?: DetailPiece | null, ownerId?: string | null, snapHp?: { hp: number, max: number } | null, live?: LiveEntry | null }} props
  */
 export function TokenDetail({ token, piece, ownerId = null, snapHp = null, live = null }) {
   const m = data.get('assets');
@@ -731,21 +781,21 @@ export function TokenDetail({ token, piece, ownerId = null, snapHp = null, live 
   if (token?.kind === 'mapChar') return MapCharDetail({ token, snapHp, live, m });
   // the owner's variant: its stats, talents and token skill (a golden owner's summon is stronger)
   const v0 = tokenVariantFor(token, ownerId);
-  const s = v0?.stats || token.stats || {};
+  const s = /** @type {CardStats} */ (v0?.stats || token.stats || {});
   const hp = hpOf(live, snapHp);
   const st = {
     maxHp: liveStat(live, 'maxHp', s.maxHp), atk: liveStat(live, 'atk', s.atk), def: liveStat(live, 'def', s.def),
     blockCnt: liveStat(live, 'blockCnt', s.blockCnt, (v) => String(v)),
   };
   // what the summon does lives in its talent (凯瑟琳's 支援装置: "使攻击范围内一名友方干员获得…屏障") or token skill (诅咒娃娃)
-  const talents = (v0?.talents || []).filter((/** @type {any} */ t) => t && t.name && t.desc);
+  const talents = (/** @type {CardTalent[]} */ (v0?.talents || [])).filter((t) => t && t.name && t.desc);
   const skill = v0?.skill && v0.skill.desc && !/^skcom_withdraw/.test(String(v0.skill.skillId || '')) ? v0.skill : null;
   const hint = piece ? summonDeployHint(token) : null;
   return html`
     <div class="dhead dhead--item">
-      <div class="dhead__icon"><${Img} src=${tokenAvatarUrl(m, token.tokenId)} fallback=${html`<${GIcon} name="target" />`} /></div>
+      <div class="dhead__icon dhead__icon--token"><${Img} src=${tokenAvatarUrl(m, token.tokenId)} fallback=${html`<${GIcon} name="target" />`} /></div>
       <div class="dhead__info">
-        <div class="dhead__chips"><span class="dtag-token">${t('召唤物')}</span>${piece?.count > 1 ? html`<span class="dtag-kind num">×${piece.count}</span>` : null}</div>
+        <div class="dhead__chips"><span class="dtag-token">${t('召唤物')}</span>${(piece?.count ?? 0) > 1 ? html`<span class="dtag-kind num">×${piece?.count}</span>` : null}</div>
         <h3 class="dhead__name">${token.name}</h3>
         ${hp ? html`<div class="dhp"><i style=${`width:${Math.max(0, Math.min(100, (hp.hp / Math.max(1, hp.max)) * 100))}%`}></i><span class="num">${fmtNum(hp.hp)} / ${fmtNum(hp.max)}</span></div>` : null}
       </div>
@@ -758,7 +808,7 @@ export function TokenDetail({ token, piece, ownerId = null, snapHp = null, live 
     ${hint ? html`<p class="dhint"><${Icon} name="info" />${hint}</p>` : null}
     ${token.descRaw || token.desc ? html`<${Section} title=${t('说明')}><${RichText} as="p" text=${token.descRaw || token.desc} class="dtext" /><//>` : null}
     ${skill ? html`<${Section} title=${t('技能')}><p class="dtext"><b>${skill.name}</b> ${skill.desc}</p><//>` : null}
-    ${talents.length ? html`<${Section} title=${t('天赋')}>${talents.map((/** @type {any} */ t, /** @type {number} */ i) => html`<p class="dtext" key=${i}><b>${t.name}</b> ${t.desc}</p>`)}<//>` : null}`;
+    ${talents.length ? html`<${Section} title=${t('天赋')}>${talents.map((/** @type {CardTalent} */ t, /** @type {number} */ i) => html`<p class="dtext" key=${i}><b>${t.name}</b> ${t.desc}</p>`)}<//>` : null}`;
 }
 
 /**
@@ -771,8 +821,8 @@ export function TokenDetail({ token, piece, ownerId = null, snapHp = null, live 
  * attack range, the trap's skill — their prefabs leave `_disableClickCharacterInfo` off): the stat grid and range mini-map
  * (the turret's), the device's own skill text from the level data (`device.skill`), then the mechanism lines with the
  * numbers the sim runs (upstream's 装置机制, ours) and what the tile allows.
- * @param {{ device: { key?:string, name:string, tag:string, lines:string[], facts?:string[], stats?:{k:string,v:any}[],
- *   skill?:{name:string,text:string}, range?:number[][] }, snapHp?: { hp:number, max:number }|null, live?: any }} props
+ * @param {{ device: { key?:string, name:string, tag:string, lines:string[], facts?:string[], stats?:{k:string,v:unknown}[],
+ *   skill?:{name:string,text:string}, range?:number[][], unitId?: number, row?: number, col?: number, [key: string]: unknown }, snapHp?: { hp:number, max:number }|null, live?: LiveEntry | null }} props
  */
 function DeviceDetail({ device, snapHp = null, live = null }) {
   const hp = hpOf(live, snapHp);
@@ -805,11 +855,12 @@ function DeviceDetail({ device, snapHp = null, live = null }) {
 
 /**
  * Resolve what a detail target shows.
- * @param {{ kind:'piece'|'chess'|'item'|'enemy'|'unit'|'token'|'device', id?:string, uid?:number, unit?:any, count?:number,
- *   foreign?:boolean, owner?:string|null, [key: string]: any } | null} target `foreign` / `owner`: a chess card of another player's (no 特质 numbers
+ * @param {{ kind:'piece'|'chess'|'item'|'enemy'|'unit'|'token'|'device', id?:string, uid?:number, unit?:DetailUnit, count?:number,
+ *   foreign?:boolean, owner?:string|null, hint?: string | null, items?: unknown, diy?: unknown, cultivation?: unknown,
+ *   standInFor?: unknown, device?: unknown, [key: string]: unknown } | null} target `foreign` / `owner`: a chess card of another player's (no 特质 numbers
  *   of the viewer's)
- * @param {Map<number, any> | null | undefined} pieces indexPieces(priv)
- * @param {{ priv?: any, backups?: any }} [opts] 0.2.0 补位: the player's own pieces and cards of a chess in
+ * @param {PieceIndex | null | undefined} pieces indexPieces(priv)
+ * @param {{ priv?: DetailPriv | null, backups?: unknown }} [opts] 0.2.0 补位: the player's own pieces and cards of a chess in
  *   m.private.standIns — a unit carrying `standInFor`, and a teammate's bond popup row that says it (`target.standInFor`)
  *   — resolve with `standIn` (the composed stand-in record the card shows: portrait, name, body, with the chess's
  *   bonds and 特质); 0.2.0 自选编队: the player's own pieces and cards of a DIY slot it filled (m.private.diy) — and a
@@ -826,35 +877,34 @@ export function resolveDetail(target, pieces, opts = {}) {
   if (d && d.type === 'chess' && priv && priv.showTags && typeof priv.showTags === 'object') {
     // (a detail resolved: `target` was not null)
     const foreign = /** @type {NonNullable<typeof target>} */ (target).kind === 'chess' && (!!/** @type {NonNullable<typeof target>} */ (target).foreign || (/** @type {NonNullable<typeof target>} */ (target).owner != null && /** @type {NonNullable<typeof target>} */ (target).owner !== priv.playerId));
-    if (d.piece || (/** @type {NonNullable<typeof target>} */ (target).kind === 'chess' && !foreign)) d.showTags = priv.showTags;
+    if (d.piece || (/** @type {NonNullable<typeof target>} */ (target).kind === 'chess' && !foreign)) d.showTags = /** @type {Record<string, number>} */ (priv.showTags);
   }
   return d;
 }
 
 /**
- * @param {Parameters<typeof resolveDetail>[0]} target @param {Map<number, any> | null | undefined} pieces
- * @param {{ priv?: any, backups?: any }} [opts]
- * @returns {Record<string, any>|null}
+ * @param {Parameters<typeof resolveDetail>[0]} target @param {PieceIndex | null | undefined} pieces
+ * @param {{ priv?: DetailPriv | null, backups?: unknown }} [opts]
+ * @returns {Detail | null}
  */
 function resolveDetailOf(target, pieces, { priv = null, backups = data.get('backups') } = {}) {
   if (!target) return null;
   // a stage device (#228): the screen resolved the device's stage entry (gameLogic.deviceInfo / deviceTipAt); in a battle
   // `unitId` is the crate / turret unit whose snapshot tuple gives the live HP
   if (target.kind === 'device') {
-    const device = target.device && typeof target.device === 'object' ? target.device : null;
+    const device = target.device && typeof target.device === 'object' ? /** @type {NonNullable<Detail['device']>} */ (target.device) : null;
     return device ? { type: 'device', device, ...(Number.isInteger(device.unitId) ? { unitId: device.unitId } : {}) } : null;
   }
-  const ownSi = (/** @type {any} */ c) => ownStandIn(c, priv, backups);
+  const ownSi = (/** @type {DetailChess | null} */ c) => ownStandIn(c, priv, backups);
   const dd = { chess: data.get('chess'), backups };
   /** the own card of chess `c`: its 自选 record and pick when the player filled that DIY slot */
-  const ownDiy = (/** @type {any} */ c) => {
+  const ownDiy = (/** @type {DetailChess | null} */ c) => {
     const rec = c ? ownDiyRecord(c, priv, dd) : null;
     return rec ? { chess: rec, diy: ownDiyPick(priv, c) } : null;
   };
   if (target.kind === 'piece') {
-    const e = pieces?.get(/** @type {number} */ (target.uid));
-    if (!e) return null;
-    const p = e.piece;
+    const p = pieceAt(pieces, target.uid);
+    if (!p) return null;
     if (p.kind === 'item') { const it = data.lookup('items', p.id); return it ? { type: 'item', item: it, piece: p } : null; }
     if (p.kind === 'token') { const t = data.lookup('tokens', p.id) || diyToken(p.id); return t ? { type: 'token', token: t, piece: p, ownerId: tokenOwnerId(p, pieces) } : null; }
     const c = data.lookup('chess', p.id);
@@ -872,7 +922,7 @@ function resolveDetailOf(target, pieces, { priv = null, backups = data.get('back
     const foreign = !!target.foreign || (target.owner != null && !!priv && target.owner !== priv.playerId);
     // (a teammate's 自选 row hands its unit's pick on, `target.diy`: their operator, not the empty 甄选干员 slot — 0.2.1)
     const mate = foreign && c && target.diy && typeof target.diy === 'object' ? diyRecordFor(c, target.diy, dd) : null;
-    const d = mate ? { chess: mate, diy: target.diy } : foreign ? null : ownDiy(c);
+    const d = mate ? { chess: mate, diy: /** @type {Record<string, unknown>} */ (target.diy) } : foreign ? null : ownDiy(c);
     // 0.2.2: a teammate's member card reads its unit's 潜能 / 练度 when the row hands it on (`target.cultivation`), else
     // the defaults (never the viewer's own settings)
     const cv = foreign ? (target.cultivation !== undefined ? { cultivation: target.cultivation } : { ops: null }) : null;
@@ -888,7 +938,8 @@ function resolveDetailOf(target, pieces, { priv = null, backups = data.get('back
   if (target.kind === 'token') { const t = data.lookup('tokens', target.id) || diyToken(target.id); return t ? { type: 'token', token: t } : null; }
   if (target.kind === 'unit') {
     const u = target.unit || {};
-    const own = Number.isInteger(u.uid) ? pieces?.get(u.uid) : null;
+    const ownPiece = Number.isInteger(u.uid) ? pieceAt(pieces, u.uid) : null;
+    const own = ownPiece ? { piece: ownPiece } : null;
     if (u.side === 'enemy') { const en = data.lookup('enemies', u.defId); return en ? { type: 'enemy', enemy: en, unitId: u.id } : null; }
     // a hand item on a scouted prep board (m.field units, kind 'item'): the item's own card
     if (u.kind === 'item') { const it = data.lookup('items', u.defId); return it ? { type: 'item', item: it } : null; }
@@ -920,9 +971,10 @@ function resolveDetailOf(target, pieces, { priv = null, backups = data.get('back
 
 /**
  * The panel.
- * @param {{ detail:any, editable:boolean, snapHp?:{hp:number,max:number}|null, onSell:(piece:any)=>void, onDestroy:(piece:any)=>void,
- *   bonds?: any[], offBonds?: Set<string>|null, loadout?: any, ops?: any, onBond?: ((bondId:string)=>void) | null, side?: 'left'|'right',
- *   shopOpen?: boolean, live?: any, voice?: boolean }} props
+ * @param {{ detail: Detail | null, editable:boolean, snapHp?:{hp:number,max:number}|null, onSell:(piece: DetailPiece)=>void,
+ *   onDestroy:(piece: DetailPiece)=>void, bonds?: BondEntry[], offBonds?: Set<string>|null, loadout?: unknown, ops?: unknown,
+ *   onBond?: ((bondId:string)=>void) | null, side?: 'left'|'right', shopOpen?: boolean,
+ *   live?: LiveEntry | (() => LiveEntry | null) | null, voice?: boolean }} props
  *   bonds: the owner's m.private.bonds (counts / tiers of the bond chips); offBonds: the bonds this mode never activates
  *   (gameLogic modeOffBonds — their chips and the 变形同构体 pairing lines read 本局禁用); loadout: m.private.loadout (DESIGN §16) for
  *   the player's own operators and shop cards; a teammate's unit gets its owner's choice (gameLogic unitLoadout); null
@@ -948,7 +1000,7 @@ export function DetailPanel({ detail, editable, snapHp, onSell, onDestroy, bonds
   if (!detail) return null;
   let liveNow = null;
   try { liveNow = getter ? getter() : live && typeof live === 'object' ? live : null; } catch { liveNow = null; }
-  const sellIt = async (/** @type {any} */ piece, /** @type {any} */ chess) => {
+  const sellIt = async (/** @type {DetailPiece} */ piece, /** @type {DetailChess | null} */ chess) => {
     const golden = piece.golden || chess?.isGolden;
     if (golden) {
       const ok = await confirmDialog({ title: t('出售精锐干员'), text: t('确定要出售精锐干员「{name}」吗？出售后获得 {price} 资金。', { name: chess?.name || '', price: piece.sellPrice ?? chess?.sellPrice ?? 1 }), okText: t('出售'), danger: true });
@@ -956,7 +1008,7 @@ export function DetailPanel({ detail, editable, snapHp, onSell, onDestroy, bonds
     }
     onSell(piece);
   };
-  const destroyIt = async (/** @type {any} */ piece, /** @type {any} */ item) => {
+  const destroyIt = async (/** @type {DetailPiece} */ piece, /** @type {ItemCard | null} */ item) => {
     const ok = await confirmDialog({ title: t('销毁道具'), text: t('道具无法出售。确定要销毁「{name}」吗？', { name: item?.name || '' }), okText: t('销毁'), danger: true });
     if (ok) onDestroy(piece);
   };

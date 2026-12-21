@@ -6051,6 +6051,9 @@ function buildChoices(ctx, effects, items, chess) {
   const tactic = [];
   for (const e of Object.values(effects)) {
     if (e.effectType !== 'BUFF_GAIN') continue;
+    // the official 机变 card draws its effect's effectDecoIconId (AutoChessBattleEffectChooseDraftItemView._RenderBuffItem;
+    // ui/choiceOverlay.js resolveSpCard reads it): a card without one has no icon to show
+    if (!e.decoIconId) throw new Error(`tactic card ${e.effectId}: no effectDecoIconId (the 机变 card's icon)`);
     let kind = 'ally', stageId = null;
     if (/^enemydebuff_select/.test(e.effectId)) kind = 'enemyDebuff';
     else if (/^map_m0\d/.test(e.effectId)) { kind = 'terrain'; stageId = `act1autochess_m0${/^map_m0(\d)/.exec(e.effectId)[1]}`; }
