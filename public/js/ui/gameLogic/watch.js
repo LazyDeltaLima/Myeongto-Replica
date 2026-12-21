@@ -90,7 +90,7 @@ export function fieldLabel(field, pub, myId) {
   if (field.kind === 'unite') return ps.includes(myId) ? t('联防（自己）') : t('联防阵地');
   if (field.kind === 'boss' || field.kind === 'hidden') {
     if (ps.includes(myId)) return ps.length > 1 ? t('全景') : t('自己');
-    return ps.map((id) => names.get(id) || t('博士')).join(' · ') || t('领袖战场');
+    return ps.map((id) => names.get(id) || t('博士')).join(t('、')) || t('领袖战场');
   }
   if (ps.includes(myId) || field.fieldId === ownFieldId(myId)) return t('自己');
   const id = ps[0] ?? String(field.fieldId || '').replace(/^n:/, '');

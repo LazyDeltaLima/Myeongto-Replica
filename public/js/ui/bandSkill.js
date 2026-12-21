@@ -333,7 +333,7 @@ export function BandSkill({ view, priv, phase, combat, place = null }) {
       onMouseEnter=${() => { if (!press.current) setOpen(true); }} onMouseLeave=${() => { if (!press.current) setOpen(false); }}>
       <button type="button" class="bskill__look" aria-expanded=${open} onClick=${() => setOpen((o) => !o)}>${LOOK}<span>${t('查看')}</span></button>
       <div class="bskill__band" ref=${ring} role="button" tabIndex="0"
-        aria-label=${`${name}${canUse && target === 'NO_TARGET' ? ` · ${t('点击使用')}` : canUse ? ` · ${t('拖拽使用')}` : ''}`}
+        aria-label=${`${name}${canUse && target === 'NO_TARGET' ? `${t('，')}${t('点击使用')}` : canUse ? `${t('，')}${t('拖拽使用')}` : ''}`}
         onPointerDown=${onDown} onPointerMove=${onMove} onPointerUp=${onUp} onPointerCancel=${stop} onLostPointerCapture=${() => { if (press.current?.moved) stop(); }}
         onKeyDown=${(/** @type {KeyboardEvent} */ e) => { if ((e.key === 'Enter' || e.key === ' ') && canUse && target === 'NO_TARGET') { e.preventDefault(); e.stopPropagation(); actions.bandSkill({}); } }}>
         <span class="bskill__ring"><${Img} src=${bandIconUrl(data.get('assets'), bandId)} class="bskill__icon"

@@ -1753,6 +1753,7 @@
   "。": ". ",
   "；": "; ",
   "，": ", ",
+  "：": ": ",
   "官方：{n}，到第 {r} 回合累计 攻击力 ×{a}，生命值 ×{h}": "Official: {n}. Total through round {r}: ATK ×{a}, HP ×{h}",
   "规则": "Rules",
   "【{name}】{tip}": "[{name}] {tip}",

@@ -296,7 +296,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* …and the login box grows by what those two buttons grew, so the connection row under 开始 stays on one line */
 .sp-coarse .title-screen { --login-w: calc(4.9rem + 2 * (max(.36rem, 28px) - .36rem + max(.06rem, 14px) - .06rem)); }
 /* standalone / fullscreen: the browser bars are gone, nothing to reserve */
-.sp-standalone .rotate-hint__micro::after { content: ' · PWA'; }
+.sp-standalone .rotate-hint__micro::after { content: ' / PWA'; }
 
 /* reduced motion: camera-free UI pieces that animate continuously stop (the global rule in theme.css shortens the rest) */
 @media (prefers-reduced-motion: reduce) {

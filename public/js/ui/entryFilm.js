@@ -88,7 +88,7 @@ async function prepareSound(cueKey, fallback, season) {
  */
 export function allianceFilm(mount = mountAllianceIntro) {
   return {
-    label: t('卫戍协议') + ' · ' + t('盟约'),
+    label: t('卫戍协议') + t('：') + t('盟约'),
     preload: (ms) => preloadSprites(undefined, ms),
     mount,
     span: INTRO_SPAN,
@@ -109,7 +109,7 @@ export function allianceFilm(mount = mountAllianceIntro) {
 export function clipSeasonFilm(season) {
   let loaded = /** @type {LoadedFilm | null} */ (null), reveal = /** @type {ReturnType<typeof titleReveal> | null} */ (null);
   return {
-    label: t('卫戍协议') + ' · ' + t('规程'),
+    label: t('卫戍协议') + t('：') + t('规程'),
     preload: async (ms) => { loaded = await loadClipFilm(season, ms); return !!loaded; },
     mount: (host) => {
       const scene = mountClipFilm(host, /** @type {LoadedFilm} */ (loaded));

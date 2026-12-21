@@ -14,6 +14,7 @@
 //                        `again`: the same tile pressed once more (the screen hid it during the press), no entry animation
 
 import { html, Icon } from './components.js';
+import { t } from '../../../shared/i18n.js';
 
 /**
  * @param {{ tip: { key: string, again?: boolean, terrain: { name: string, tag?: string, lines?: string[], facts?: string[] } } | null }} props
@@ -30,6 +31,6 @@ export function TileToast({ tip }) {
       ${tr.tag && tr.tag !== tr.name ? html`<span class="ttoast__tag">${tr.tag}</span>` : null}
     </div>
     ${lines.map((line, i) => html`<p class="ttoast__text" key=${i}>${line}</p>`)}
-    ${facts.length ? html`<p class="ttoast__text ttoast__facts">${facts.join(' · ')}</p>` : null}
+    ${facts.length ? html`<p class="ttoast__text ttoast__facts">${facts.join(t('、'))}</p>` : null}
   </div>`;
 }
