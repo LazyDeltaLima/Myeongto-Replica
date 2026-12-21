@@ -12,8 +12,8 @@
 //   battleArt(kind)        { cls, style } — the sprite variables of a dialog when the local art has all of them
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, gradeName } from './components.js';
-import { DIFFICULTY_NAMES } from '../../../shared/constants.js';
+import { html, gradeName, ascensionName } from './components.js';
+import { DIFFICULTY_NAMES, isAscensionStep } from '../../../shared/constants.js';
 import { modeGrade } from '../../../shared/seasons.js';
 import { uiUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
@@ -989,16 +989,19 @@ export function modePanelArt(modeId) {
  * that fills the panel was not read, the names match. The text never runs under the top bar's centre (a narrow phone):
  * its box ends 4 px before it and the font shrinks to fit, measured on render and resize.
  * 盟约 draws its modeIcon (at most 35 × 35) where 规程's emblem is — 24 high, centred 3.6 right of the box's left edge —
- * with a glow of the mode's colour in place of the picture's own.
- * @param {{ modeId: string, art: { url: string, icon: boolean }, difficulty?: string|null }} props
+ * with a glow of the mode's colour in place of the picture's own. A 升天 match (`ascension`, m.public's step) is named
+ * 「升天 An」 in the 升天 colour (feat, docs/rules/ui.md 「규칙 모드 — 승천」).
+ * @param {{ modeId: string, art: { url: string, icon: boolean }, difficulty?: string|null, ascension?: unknown }} props
  */
-export function ModePanel({ modeId, art, difficulty = null }) {
+export function ModePanel({ modeId, art, difficulty = null, ascension = null }) {
   const ref = useRef(/** @type {HTMLElement|null} */ (null));
   const season = data.season();
   const grade = modeGrade(modeId, season);
   const mode = data.get('config')?.modes?.[modeId];
-  const name = grade !== null ? gradeName(grade) : /** @type {Readonly<Record<string, string>>} */ (DIFFICULTY_NAMES)[difficulty || ''] ? t(/** @type {Readonly<Record<string, string>>} */ (DIFFICULTY_NAMES)[difficulty || '']) : mode?.name ? t(mode.name) : '';
-  const color = /^#[0-9a-f]{6}$/i.test(mode?.color || '') ? mode.color : null; // config modes[].color = the table's modeColor
+  const asc = isAscensionStep(ascension);
+  const name = asc ? ascensionName(ascension) : grade !== null ? gradeName(grade) : /** @type {Readonly<Record<string, string>>} */ (DIFFICULTY_NAMES)[difficulty || ''] ? t(/** @type {Readonly<Record<string, string>>} */ (DIFFICULTY_NAMES)[difficulty || '']) : mode?.name ? t(mode.name) : '';
+  // config modes[].color = the table's modeColor
+  const color = asc ? 'var(--ascension)' : /^#[0-9a-f]{6}$/i.test(mode?.color || '') ? mode.color : null;
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || typeof getComputedStyle !== 'function') return undefined;

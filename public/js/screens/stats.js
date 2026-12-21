@@ -22,7 +22,7 @@
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS } from '../../../shared/constants.js';
-import { html, Icon, MicroLabel, Spinner, Button, confirmDialog } from '../ui/components.js';
+import { html, Icon, MicroLabel, Spinner, Button, confirmDialog, ascensionName } from '../ui/components.js';
 import { useGameData, makeLookups, BandIcon, Img } from '../ui/gameComponents.js';
 import { data, useData } from '../data.js';
 import { fmtNum } from '../ui/gameLogic.js';
@@ -139,8 +139,8 @@ function Section({ title, micro, children, class: cls }) {
   </section>`;
 }
 
-/** The name of a 升天 step (「升天 A3」). @param {unknown} n */
-export const ascensionName = (n) => t('升天 A{n}', { n: String(n) });
+/** The name of a 升天 step (ui/components.js, the one the difficulty tags use). */
+export { ascensionName };
 
 /**
  * 总览: cards, the per-difficulty table (per step in the 升天 view: `best` is then the best step cleared, 0 for none —

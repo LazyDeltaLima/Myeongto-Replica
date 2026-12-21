@@ -194,9 +194,18 @@ export function ascensionStepLine(step, coop, config = getConfig()) {
 }
 
 /**
- * The rules in force at 升天 step `step` (shared/ruleset.js ascensionStack), a line each 「A{n} …」.
+ * The rules in force at 升天 step `step` (shared/ruleset.js ascensionStack): the step each comes from and its line (the
+ * briefing's 升天 box, ui/matchInfo.js, draws the step apart).
+ * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {{ step: number, text: string }[]}
+ */
+export function ascensionStackRows(step, coop, config = getConfig()) {
+  return (ascensionStack(step) ?? []).map((row) => ({ step: row.step, text: ascensionRuleLine(row, coop, false, config) }));
+}
+
+/**
+ * The rules in force at 升天 step `step` (ascensionStackRows), a line each 「A{n} …」.
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {string[]}
  */
 export function ascensionStackLines(step, coop, config = getConfig()) {
-  return (ascensionStack(step) ?? []).map((row) => t('A{n} {rule}', { n: row.step, rule: ascensionRuleLine(row, coop, false, config) }));
+  return ascensionStackRows(step, coop, config).map((row) => t('A{n} {rule}', { n: row.step, rule: row.text }));
 }

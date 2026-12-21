@@ -14,7 +14,7 @@
 import { h, Fragment, createPortal } from '../../vendor/preact.module.js';
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from '../../vendor/hooks.module.js';
 import htm from '../../vendor/htm.module.js';
-import { DIFFICULTY_NAMES, DIFFICULTY_COLORS, FAST_GRADE, gradeDifficulty } from '../../../shared/constants.js';
+import { DIFFICULTY_NAMES, DIFFICULTY_COLORS, FAST_GRADE, gradeDifficulty, isAscensionStep } from '../../../shared/constants.js';
 import { modeGrade } from '../../../shared/seasons.js';
 import { doctorNo } from '../../../shared/doctorNo.js';
 import { t } from '../../../shared/i18n.js';
@@ -1110,16 +1110,22 @@ export function DifficultyIcon({ difficulty, class: cls }) {
 /** A 规程等级's name (docs/rules/ui.md 「규정 모드」): 极速模拟 or 规程等级 N. @param {number} grade */
 export const gradeName = (grade) => (grade === FAST_GRADE ? t('极速模拟') : t('规程等级 {n}', { n: grade }));
 
+/** The name of a 升天 step (「升天 A3」; feat, docs/rules/ui.md 「규칙 모드 — 승천」). @param {unknown} n */
+export const ascensionName = (n) => t('升天 A{n}', { n: String(n) });
+
 /**
  * Difficulty tag: coloured glyph + name (标准/险境/绝境/终极模拟). With the match's `modeId` (and `season`, else the
- * loaded data's): a 规程等级 mode names its grade (shared/seasons.js modeGrade).
- * @param {{ difficulty: string, size?: 'sm'|'md'|'lg', class?: string, code?: string, modeId?: string, season?: string }} props
+ * loaded data's): a 规程等级 mode names its grade (shared/seasons.js modeGrade). With a 升天 step (`ascension`, the
+ * match's m.public / m.result `ascension`): 「升天 An」 in the 升天 colour over the 终极模拟 glyph.
+ * @param {{ difficulty: string, size?: 'sm'|'md'|'lg', class?: string, code?: string, modeId?: string, season?: string,
+ *   ascension?: unknown }} props
  */
-export function DifficultyTag({ difficulty, size = 'md', class: cls, code, modeId, season }) {
+export function DifficultyTag({ difficulty, size = 'md', class: cls, code, modeId, season, ascension }) {
   const grade = modeId ? modeGrade(modeId, season || data.season()) : null;
   if (grade !== null) difficulty = gradeDifficulty(grade);
-  const name = grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : difficulty || '—';
-  const color = /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || 'var(--text-lo)';
+  const asc = isAscensionStep(ascension);
+  const name = asc ? ascensionName(ascension) : grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : difficulty || '—';
+  const color = asc ? 'var(--ascension)' : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || 'var(--text-lo)';
   return html`<span class=${cx('dtag', `dtag--${size}`, cls)} style=${`--d-color:${color}`}>
     <${DifficultyIcon} difficulty=${difficulty} class="dtag__icon" />
     <span class="dtag__name">${name}</span>

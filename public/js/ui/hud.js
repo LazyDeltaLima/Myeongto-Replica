@@ -483,9 +483,9 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
     <div class="gtop__left">
       <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')} class="gtop__exit tapx" />
       <div class=${cx('gtop__meta', modeArt && 'has-mode')}>
-        ${modeArt ? html`<${ModePanel} modeId=${pub?.modeId} art=${modeArt} difficulty=${pub?.difficulty} />` : null}
+        ${modeArt ? html`<${ModePanel} modeId=${pub?.modeId} art=${modeArt} difficulty=${pub?.difficulty} ascension=${pub?.ascension} />` : null}
         <${LivePing} />
-        ${!modeArt && pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} modeId=${pub.modeId} size="sm" />` : null}
+        ${!modeArt && pub?.difficulty ? html`<${DifficultyTag} difficulty=${pub.difficulty} modeId=${pub.modeId} ascension=${pub.ascension} size="sm" />` : null}
       </div>
     </div>
 

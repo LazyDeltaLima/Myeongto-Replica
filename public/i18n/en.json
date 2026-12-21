@@ -2322,5 +2322,6 @@
   "在终极模拟的规则上加入 A{n} 及以下阶段的规则": "The Ultimate Simulation rules plus those of the stages up to A{n}",
   "升天模拟": "Ascension Simulation",
   "固定为终极模拟": "Always Ultimate Simulation",
-  "阶段由创建者决定（A1–A{n}）": "The host picks the stage (A1–A{n})"
+  "阶段由创建者决定（A1–A{n}）": "The host picks the stage (A1–A{n})",
+  "升天规则 A{n}": "Ascension rules A{n}"
 }

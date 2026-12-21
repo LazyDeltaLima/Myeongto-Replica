@@ -8,7 +8,7 @@
 // too (maintainer decision 2026-11-26): there the vote's banner sits under StepHeader.
 
 import { useState } from '../../vendor/hooks.module.js';
-import { html, Button, Modal, PingPill, DifficultyTag, Countdown, MicroLabel, Icon, gradeName } from './components.js';
+import { html, Button, Modal, PingPill, DifficultyTag, Countdown, MicroLabel, Icon, gradeName, ascensionName } from './components.js';
 import { data, localAsset } from '../data.js';
 import { seasonArt } from './seasonArt.js';
 import { settingsStore } from './settings.js';
@@ -28,7 +28,7 @@ import { canProposeRestart, canProposeRoomReturn, restartVoters, RestartVoteBann
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { resolveRuleset, PRESET_LABELS } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON, seasonOf, modeGrade } from '../../../shared/seasons.js';
-import { DIFFICULTY_NAMES, DIFFICULTY_COLORS, gradeDifficulty } from '../../../shared/constants.js';
+import { DIFFICULTY_NAMES, DIFFICULTY_COLORS, gradeDifficulty, isAscensionStep } from '../../../shared/constants.js';
 
 /**
  * Exit dialog lines. 放弃模拟 (g.leave → room.leave) ends the run on the server as 'abandoned' and returns to the
@@ -271,7 +271,8 @@ export function stepHeadArt(step, difficulty, season, theme = null) {
  * The left chain of the start-step header after the exit tile (official auto_chess_stage_info_state panel_top, the
  * 选择策略 / 3/3 bars' group_game_info; maintainer decision 2026-11-18, the mockup as chosen): the mode plate (its picture
  * with the mode's name in the mode's colour, as the official KR and CN screens draw it) | the 规则 mode when not 经典 |
- * the divider | (规程) the theme's character and the speech bubble 「n/N title」 / (盟约) 「n/N title」. The 本局信息
+ * the divider | (规程) the theme's character and the speech bubble 「n/N title」 / (盟约) 「n/N title」. A 升天 match
+ * (m.public `ascension`) names the plate 「升天 An」 in the 升天 colour and needs no 规则 tag beside it (feat). The 本局信息
  * button the official bars put between the plate and the divider is left out (maintainer decision 2026-11-18). Without
  * the plate's picture, the difficulty tag. Positions and sizes in prefab units (css/screens/briefing.css .stephead__chain).
  * @param {{ step: number, of: number, title: string, pub: Pub | null | undefined, season?: unknown,
@@ -285,15 +286,16 @@ export function StepChain({ step, of, title, pub, season = data.season(), theme 
   const difficulty = grade !== null ? gradeDifficulty(grade) : pub?.difficulty || null;
   const art = stepHeadArt(step, mode?.difficulty || difficulty, season, theme);
   const first = step === 1;
-  const name = grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : mode?.name ? t(mode.name) : '';
-  const color = /^#[0-9a-f]{6}$/i.test(mode?.color || '') ? mode.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || null;
+  const asc = isAscensionStep(pub?.ascension) ? /** @type {number} */ (pub?.ascension) : null;
+  const name = asc !== null ? ascensionName(asc) : grade !== null ? gradeName(grade) : /** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty]) : mode?.name ? t(mode.name) : '';
+  const color = asc !== null ? 'var(--ascension)' : /^#[0-9a-f]{6}$/i.test(mode?.color || '') ? mode.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty] || null;
   const plate = !difficulty ? null : art.plate
     ? html`<span class=${`sh-mode is-step${first ? 1 : 2}`} style=${`--mt:url("${art.plate}")${color ? `;--mc:${color}` : ''}`} data-testid="step-mode"><b>${name}</b></span>`
-    : html`<span class="sh-mode is-tag" data-testid="step-mode"><${DifficultyTag} difficulty=${difficulty} modeId=${pub?.modeId} season=${season} /></span>`;
+    : html`<span class="sh-mode is-tag" data-testid="step-mode"><${DifficultyTag} difficulty=${difficulty} modeId=${pub?.modeId} season=${season} ascension=${asc} /></span>`;
   const num = html`<span class="sh-num"><b>${step}</b><i><s class="sh-num__sl">/</s>${of}</i></span>`;
   return html`<div class=${`stephead__chain ${art.cn ? 'is-cn' : 'is-en'} is-step${step}`}>
     ${plate}
-    ${rules.preset !== 'classic' ? html`<span class="stephead__tags"><span class=${`rtag rtag--${rules.preset}`} data-testid="match-ruleset">${t(/** @type {Record<string, string>} */ (PRESET_LABELS)[rules.preset])}</span></span>` : null}
+    ${rules.preset !== 'classic' && asc === null ? html`<span class="stephead__tags"><span class=${`rtag rtag--${rules.preset}`} data-testid="match-ruleset">${t(/** @type {Record<string, string>} */ (PRESET_LABELS)[rules.preset])}</span></span>` : null}
     <i class=${`sh-split${art.split ? '' : ' is-flat'}`} style=${art.split ? `--split:url("${art.split}")` : null} aria-hidden="true"></i>
     ${art.cn && art.char !== null ? html`<i class="sh-char" style=${art.char ? `--char:url("${art.char}")` : null} aria-hidden="true"></i>` : null}
     ${art.cn
