@@ -195,6 +195,13 @@ export async function collect(plan) {
     return us;
   };
   const all = (sel, root = document) => [...root.querySelectorAll(sel)];
+  // an element's client box (clientLeft / Top / Width / Height) in screen px: those are in its own units, an ancestor's CSS
+  // `scale` draws it larger (a rounding under 1 px is no scale)
+  const clientBox = (el, q = el.getBoundingClientRect()) => {
+    const kx = el.offsetWidth && Math.abs(q.width - el.offsetWidth) >= 1 ? q.width / el.offsetWidth : 1;
+    const ky = el.offsetHeight && Math.abs(q.height - el.offsetHeight) >= 1 ? q.height / el.offsetHeight : 1;
+    return { clientLeft: el.clientLeft * kx, clientTop: el.clientTop * ky, clientWidth: el.clientWidth * kx, clientHeight: el.clientHeight * ky };
+  };
   const res = { viewport: [document.documentElement.clientWidth, document.documentElement.clientHeight], text: [], heights: [], centres: [], padding: [], filled: [], images: [] };
 
   // the sweeps over the roots
@@ -213,18 +220,20 @@ export async function collect(plan) {
       range.setEndAfter(own[own.length - 1]);
       const t = range.getBoundingClientRect();
       const cs = getComputedStyle(el);
+      const own0 = clientBox(el);
       const clips = [];
       for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
         const ps = getComputedStyle(p);
         if (ps.overflowX === 'visible' && ps.overflowY === 'visible') continue;
         const q = p.getBoundingClientRect();
-        clips.push({ label: label(p), rect: box(q), clientLeft: p.clientLeft, clientTop: p.clientTop, clientWidth: p.clientWidth, clientHeight: p.clientHeight, ox: ps.overflowX, oy: ps.overflowY });
+        const cb = clientBox(p, q);
+        clips.push({ label: label(p), rect: box(q), clientLeft: cb.clientLeft, clientTop: cb.clientTop, clientWidth: cb.clientWidth, clientHeight: cb.clientHeight, ox: ps.overflowX, oy: ps.overflowY });
       }
       res.text.push({
         label: label(el), text: own.map((n) => n.textContent.trim()).join(' ').slice(0, 40),
         except: plan.textExcept.findIndex((s) => el.closest(s)),
         textRect: box(t), inline: cs.display === 'inline', textOverflow: cs.textOverflow,
-        self: { rect: box(el.getBoundingClientRect()), clientLeft: el.clientLeft, clientTop: el.clientTop, clientWidth: el.clientWidth, clientHeight: el.clientHeight },
+        self: { rect: box(el.getBoundingClientRect()), clientLeft: own0.clientLeft, clientTop: own0.clientTop, clientWidth: own0.clientWidth, clientHeight: own0.clientHeight },
         client: [el.clientWidth, el.clientHeight], scroll: [el.scrollWidth, el.scrollHeight], ox: cs.overflowX, oy: cs.overflowY, clips,
       });
     }
@@ -308,9 +317,10 @@ export async function collect(plan) {
         const s = getComputedStyle(p);
         if (s.overflowX === 'visible' && s.overflowY === 'visible') continue;
         const q = p.getBoundingClientRect();
-        const l = q.left + p.clientLeft, t = q.top + p.clientTop;
+        const cb = clientBox(p, q);
+        const l = q.left + cb.clientLeft, t = q.top + cb.clientTop;
         const scrolls = (o) => o === 'auto' || o === 'scroll';
-        out.push({ l, t, r: l + (p.clientWidth || q.width), b: t + (p.clientHeight || q.height), sx: scrolls(s.overflowX), sy: scrolls(s.overflowY) });
+        out.push({ l, t, r: l + (cb.clientWidth || q.width), b: t + (cb.clientHeight || q.height), sx: scrolls(s.overflowX), sy: scrolls(s.overflowY) });
       }
       return out;
     };
