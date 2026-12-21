@@ -13,8 +13,10 @@
 //              enemy_handbook_table levelInfoList: E … SS — with the enemy's own number beside it).
 // ⓘ opens 玩法说明 at its 进阶图鉴 chapter. The report and the codex are full-screen Modals (focus trap; Esc closes the
 // codex first, then the report; the focus returns to the lobby's button). The tab is remembered (sp.pref).
-// The upstream drawing is its own: the backdrop, the section heads and the tiles are CSS, no official prefab of the
-// report (ActAutoChessHandbook*) was read for it. Styles: css/screens/sweep.css (sw-*).
+// The upstream drawing is its own: the backdrop, the section heads and the layout are CSS, no official prefab of the
+// report (ActAutoChessHandbook*) was read for it. The tiles and the left box draw the official handbook's plates when
+// they are extracted (handbookArt: ui/handbook img_list_item_bkg, img_item_bkg_selected, img_left_bkg — maintainer
+// decision 2026-12-21), the upstream CSS tiles otherwise. Styles: css/screens/sweep.css (sw-*).
 //   装备报告 — 规程 only (shared/seasons.js equipReport; maintainer decision 2026-11-15, after upstream 377fb09c / 2f07ea84 and
 //              the official report, BV11NW869ELq part 1 ≈ 33:20): the base (non-golden) equipment of items.json by tier
 //              1–6, shopSortId within a tier (shop-excluded pieces stay: the official tier-4 row has one the shop never
@@ -510,6 +512,20 @@ function EnemyCodex({ open, m, onClose }) {
 
 // ---- the screen --------------------------------------------------------------------------------------------------------
 
+/**
+ * The official handbook's plates (ui/handbook, extract.py): the tile plate `img_list_item_bkg`, its selected frame
+ * `img_item_bkg_selected` and the left panel's plate `img_left_bkg`. With all three the body carries `has-hb-art` and
+ * the pictures as `--hb-*` variables (css/screens/sweep.css draws them only under that class); without, the CSS tiles
+ * and the bracket box stay.
+ * @returns {{ cls: string | null, style: string | null }}
+ */
+function handbookArt() {
+  const urls = [['--hb-tile', 'img_list_item_bkg'], ['--hb-sel', 'img_item_bkg_selected'], ['--hb-left', 'img_left_bkg']]
+    .map(([k, n]) => [k, localAsset('ui/handbook', n)]);
+  if (urls.some(([, u]) => !u)) return { cls: null, style: null };
+  return { cls: 'has-hb-art', style: urls.map(([k, u]) => `${k}:url("${u}")`).join(';') };
+}
+
 /** First page of 玩法说明's 进阶图鉴 chapter (0 when the pages are not listed). */
 function handbookPage() {
   const i = guidePages().findIndex((p) => p.key === 'autochess_handbook_1');
@@ -544,6 +560,7 @@ export function SweepReport({ onClose }) {
   const band = data.lookup('bands', bandSel) || bands[0] || null;
   const firstBoss = ready ? bossList()[0] : null;
   const eSel = enemySel || (firstBoss ? { kind: 'boss', id: firstBoss.bossId } : null);
+  const hb = handbookArt();
 
   let left = null;
   let right;
@@ -582,7 +599,7 @@ export function SweepReport({ onClose }) {
           onClick=${() => setTab(x.id)}><span class="sw-tab__icon">${x.icon()}</span><span>${t(x.name)}</span></button>`)}
       </nav>
     </header>
-    <main class="sw-body" data-tab=${tab}>
+    <main class=${cx('sw-body', hb.cls)} style=${hb.style} data-tab=${tab}>
       <aside class="sw-left">${left}</aside>
       <div class="sw-right">${right}</div>
     </main>

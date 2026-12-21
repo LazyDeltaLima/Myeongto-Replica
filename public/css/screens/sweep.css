@@ -293,7 +293,40 @@ button.sw-eth:hover { border-color: #fff; }
   .sw-tab__icon { display: none; }
   .sw-sec__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* The official handbook's plates (ui/handbook; screens/sweep.js handbookArt puts has-hb-art and --hb-tile / --hb-sel /
+   --hb-left on .sw-body when all three are extracted — maintainer decision 2026-12-21, the pictures as they are):
+   · a tile is the 148 plate img_list_item_bkg (its round plate 118 × 118 at x 15–133, y 5–123, a shadow under it), its
+     name in the band under the plate (y 123–148), the picture inside the plate on its centre (10 above the tile's);
+   · the selected frame img_item_bkg_selected is 153 of the 148 tile, 9 above its centre (the frame's centre on the
+     plate's), drawn over the tile;
+   · the left box is img_left_bkg (356 × 210: a 20 % black plate with light brackets and corner crosses — the bracket
+     corners .sw-hero__c are part of it); the picture sits in the bracket box (30 left of the plate's centre, 140 of
+     210 tall), the bond disc (200 of 356) 27 left of and 4 above the centre.
+   The prefab layout of the tiles and the box could not be read again (the EN client dropped the event's bundle): the
+   sizes are the 2026-11-17 prefab values, the inside placement is measured on the sprites' pixels [ASSUMED: no source
+   for the placement — the official name band, whether the 策略 / 敌方 / 装备 tiles use the bond tile's plate]. Hover:
+   none in the official (a touch game), brightness here. Phones (height 520 or less) hide the tile names as before. */
+.has-hb-art .sw-tile { background: var(--hb-tile) center / 100% 100% no-repeat; border: 0; border-radius: 0; box-shadow: none; transition: filter var(--t-fast); }
+.has-hb-art .sw-tile:hover { transform: none; box-shadow: none; filter: brightness(1.25); }
+.has-hb-art .sw-tile.is-on { outline: 0; box-shadow: none; }
+.has-hb-art .sw-tile.is-on::before { content: ''; position: absolute; z-index: 1; left: 50%; top: calc(50% - 100% * 9 / 148); width: calc(100% * 153 / 148); aspect-ratio: 1;
+  transform: translate(-50%, -50%); pointer-events: none; background: var(--hb-sel) center / 100% 100% no-repeat; }
+.has-hb-art .sw-tile__in { border-radius: 0; }
+.has-hb-art .sw-tile__cap { top: calc(100% * 123 / 148); bottom: 0; display: flex; align-items: center; justify-content: center; padding: 0 .04rem; background: none; color: rgba(238, 242, 241, .86); }
+@media (max-height: 520px) { .has-hb-art .sw-tile__cap { display: none; } }
+.has-hb-art .sw-face { width: calc(100% * 96 / 148); margin-bottom: calc(100% * 20 / 148); }
+.has-hb-art .sw-art { width: calc(100% * 100 / 148); margin-bottom: calc(100% * 20 / 148); }
+.has-hb-art .sw-glyph { width: calc(100% * 84 / 148); margin-bottom: calc(100% * 20 / 148); }
+.has-hb-art .sw-item { inset: calc(100% * 14 / 148) calc(100% * 24 / 148) calc(100% * 34 / 148); }
+.has-hb-art .sw-tile__hp { right: calc(100% * 17 / 148); top: calc(100% * 7 / 148); }
+.has-hb-art .sw-hero__box, .has-hb-art .sw-hero__box.is-art, .has-hb-art .sw-hero__box.is-item { width: auto; max-width: 100%; aspect-ratio: 356 / 210;
+  background: var(--hb-left) center / 100% 100% no-repeat; box-shadow: none; }
+.has-hb-art .sw-hero__c { display: none; }
+.has-hb-art .sw-hero__box > .sw-hero__img, .has-hb-art .sw-hero__box > .sw-disc { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.has-hb-art .sw-hero__box > .sw-hero__img { left: calc(50% - 100% * 30 / 356); height: calc(100% * 140 / 210); width: auto; aspect-ratio: 1; }
+.has-hb-art .sw-hero__box.is-mark > .sw-disc { --dw: calc(100% * 200 / 356); left: calc(50% - 100% * 27 / 356); top: calc(50% - 100% * 4 / 210); }
+.has-hb-art .sw-hero__tier { left: calc(100% * 36 / 356); top: calc(100% * 30 / 210); }
 @media (prefers-reduced-motion: reduce) {
   .sw__mist { animation: none; }
-  .sw-tile { transition: none; }
+  .sw-tile, .has-hb-art .sw-tile { transition: none; }
 }

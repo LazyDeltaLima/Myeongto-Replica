@@ -68,7 +68,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
-  .ally-key__spec, .ally-card__bar) {
+  .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button) {
   position: relative;
 }
 .sp-coarse :is(.readybtn, .toolbtn)::after,
@@ -77,7 +77,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
-  .ally-key__spec, .ally-card__bar):where(:not(.readybtn, .toolbtn))::before {
+  .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope,
+  .sw-ranks button):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
   width: max(100%, var(--tap-w, var(--tap-min))); height: max(100%, var(--tap-h, var(--tap-min)));
@@ -148,6 +149,22 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .tips__pager { --tap-top: 100%; --tap-ty: -100%; }
 .tips__more { --tap-top: 0%; --tap-ty: 0%; }
 .ally-card__bar { --tap-top: 100%; --tap-ty: -100%; }
+/* the S.W.E.E.P. report and its enemy codex (screens/sweep.js; css/screens/sweep.css). Their top bars are 44 px on a
+   phone: 返回, ⓘ, the report tabs, the codex's 返回 and its filter chip grow centred, to the bar's height (the tabs
+   touch: not sideways); the search field is an input, so the input itself is --tap-min tall in its box (transparent,
+   the box looks as before; the codex body starts under the bar). 查看 sits in its box's head right over the enemy
+   thumbnails: upwards only, over the text above (no control). The 40 px thumbnails stand ~3 px apart and grow 2 px each
+   way (a thumbnail clips its picture to its box, which cut its own area: on a touch screen it does not, the picture and
+   the number fit inside; the type panel's thumbnail grid scrolls, so it keeps 2 px of room for them at its edges). The
+   codex's rank tabs touch and stand right under the bar's search field: downwards only, over the detail's head
+   (no control) — lifted over it, as the detail is a later sibling drawn above them. */
+.sw-tabs, .sw-ranks { --tap-w: 100%; }
+.sw-look { --tap-top: 100%; --tap-ty: -100%; }
+.sw-ranks { --tap-top: 0%; --tap-ty: 0%; }
+.sp-coarse .sw-ranks { position: relative; z-index: 1; }
+.sp-coarse button.sw-eth--sm { overflow: visible; }
+.sp-coarse .sw-ethumbs--grid { padding: 2px; }
+.sp-coarse .sw-search input { height: var(--tap-min); }
 /* the key text fields (hub 加入同盟 box, 加入同盟 · 观战 key box) are inputs: no pseudo-element can sit on them, so the input
    itself is --tap-min tall and overhangs its box evenly (transparent, so the field looks as before; its row has no control
    above or below it) */
