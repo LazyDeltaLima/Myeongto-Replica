@@ -97,6 +97,22 @@ test('lobby.css: the left column = the top bar group, one row of keys, the menu 
   assert.doesNotMatch(read('public/css/devices.css'), /\.tips/);
 });
 
+test('lobby.css: the top bar row shares one height (--hub-bar-h); the phone keeps the pills\' own; the hub stage is symmetric', () => {
+  const css = read('public/css/screens/lobby.css');
+  assert.match(css, /\.lobby-hub > \.topbar \{ --hub-bar-h: \.36rem; --hub-pill-h: var\(--hub-bar-h\); \}/);
+  assert.match(css, /\.sp-coarse \.lobby-hub > \.topbar \{ --hub-bar-h: max\(\.36rem, 28px\); \}/);
+  assert.match(css, /@media \(max-height: 520px\) \{ \.lobby-hub > \.topbar \{ --hub-pill-h: \.32rem; \} \}/);
+  assert.match(css, /\.topbar__tools \.btn--square\.btn--sm \{ --sq: var\(--hub-bar-h\);/);
+  assert.match(css, /\.season-chip \{[^}]*height: var\(--hub-bar-h,/);
+  // the touch layout does not grow the visible squares (the invisible touch areas are devices.css's)
+  assert.doesNotMatch(css, /\.sp-coarse \.topbar__tools \.btn--square/);
+  assert.match(css, /\n\.hub-stage \{[^}]*padding: \.1rem \.44rem \.36rem \.44rem;/);
+  const title = read('public/css/screens/title.css');
+  assert.match(title, /\.title-conn \{ --conn-h: \.36rem; \}/);
+  assert.match(title, /\.title-conn \.ping \{ height: var\(--conn-h\);/);
+  assert.match(read('public/css/devices.css'), /\.title-fs, \.title-settings \{ width: var\(--conn-h, \.36rem\); height: var\(--conn-h, \.36rem\);/);
+});
+
 test('选择模拟协议: 快速匹配 is the official range switch over the start button; 规则 / 人数 are range tracks; 自定义 in the brief', async () => {
   const src = read('public/js/screens/lobby.js');
   const rules = src.slice(src.indexOf('export function ProtoRules('), src.lastIndexOf('/**', src.indexOf('export function CustomBrief(')));
