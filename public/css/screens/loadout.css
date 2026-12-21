@@ -907,8 +907,9 @@
 .lo-diy__frame { position: relative; display: grid; place-items: center; width: 74%; aspect-ratio: 1 / 1.25; color: rgba(255, 255, 255, .78);
   border-left: 2px solid rgba(255, 255, 255, .5); border-right: 2px solid rgba(255, 255, 255, .5); }
 .lo-diy__glyph { width: 52%; height: 52%; }
-.lo-diy__faces { display: flex; flex-direction: column; gap: 4px; width: 70%; container-type: inline-size; }
-.lo-diy__faces .chessico.lo-chess { --lo-art: 100cqw; }
+/* a face fills the faces column: 70% of the frame (74% of the card's content box, less its 2 px side borders); written out
+   from --opw instead of a container query, which the browsers we support do not all have */
+.lo-diy__faces { --lo-art: calc(.7 * (.74 * (var(--opw) - .2rem - 2px) - 4px)); display: flex; flex-direction: column; gap: 4px; width: var(--lo-art); }
 .lo-diy__label { font-size: max(.16rem, 11px); font-weight: 800; letter-spacing: .1em; }
 .lo-diy__n { font-size: max(.3rem, 16px); color: var(--text-lo); }
 .lo-diy__n b { color: var(--text-hi); font-size: max(.4rem, 20px); }
