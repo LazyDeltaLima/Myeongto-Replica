@@ -93,7 +93,7 @@ test('a row\'s 潜能 / 练度 dropdowns: the defaults quiet, a changed one mark
 });
 
 test('the head names the four columns; CultivationSelects without an operator draws nothing', () => {
-  assert.deepEqual(find(RosterHead(), (v) => hasClass(v, 'lo-list__h')).map((v) => textOf(v)), ['干员', '技能', '模组精锐', '潜能 · 练度']);
+  assert.deepEqual(find(RosterHead(), (v) => hasClass(v, 'lo-list__h')).map((v) => textOf(v)), ['干员', '技能', '模组精锐', '潜能 / 练度']);
   assert.equal(CultivationSelects({ charId: null, ops: {}, onSet: () => {} }), null);
 });
 

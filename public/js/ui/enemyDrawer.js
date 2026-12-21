@@ -45,7 +45,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
   const boss = pub?.bossId ? data.lookup('bosses', pub.bossId) : null;
   return html`<div class="edrawer__body">
     <div class="edrawer__sum">
-      <span>${tParts('第 {r} 回合 · 即将迎击 {n} 名敌人', { r: html`<b class="num">${pub?.round ?? '-'}</b>`, n: html`<b class="num t-orange">${total}</b>`, count: total })}</span>
+      <span>${tParts('第 {r} 回合，即将迎击 {n} 名敌人', { r: html`<b class="num">${pub?.round ?? '-'}</b>`, n: html`<b class="num t-orange">${total}</b>`, count: total })}</span>
       ${types.length ? html`<${FactionChips} types=${types} />` : null}
     </div>
     ${rows.length ? html`<div class="elist">
@@ -67,7 +67,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
     ${boss ? html`<div class="eboss">
       <${UnitThumb} kind="enemy" id=${boss.enemyKey} size="md" />
       <div><${MicroLabel} tone="gold">${t('ENEMY LEADER // 敌方领袖')}</${MicroLabel}><b>${boss.name}</b>
-        <span class="t-lo">${t('第 {r} 回合 · 最终攻势', { r: (/** @type {Pub} */ (pub)).bossRound ?? data.get('config')?.modes?.[(/** @type {Pub} */ (pub)).modeId]?.bossRound ?? (/** @type {Pub} */ (pub)).lastRound ?? 14 })}</span></div>
+        <span class="t-lo">${t('第 {r} 回合，最终攻势', { r: (/** @type {Pub} */ (pub)).bossRound ?? data.get('config')?.modes?.[(/** @type {Pub} */ (pub)).modeId]?.bossRound ?? (/** @type {Pub} */ (pub)).lastRound ?? 14 })}</span></div>
     </div>` : null}
   </div>`;
 }

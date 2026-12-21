@@ -212,7 +212,7 @@ test('the bottom bar says a locked loadout (its full text the title), with or wi
     assert.equal(chip.length, 1);
     assert.equal(chip[0].props.title, '本局的调配已锁定');
     assert.equal(chip[0].props.role, 'status');
-    assert.equal(textOf(chip[0]), '本局已锁定 · 下一局生效');
+    assert.equal(textOf(chip[0]), '本局已锁定，下一局生效');
   }
 });
 

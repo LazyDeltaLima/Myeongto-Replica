@@ -108,7 +108,7 @@ test('publicOption: a co-op room\'s state, the host switches it; the switch send
 test('two entries by who plays: 同盟模拟 private (no 公开 row), 同盟匹配\'s 创建公开联合 and the queue\'s offer public with auto start', async () => {
   const lobby = read('public/js/screens/lobby.js');
   assert.doesNotMatch(lobby, /proto-public|onPub\b|publicField/, '同盟模拟 has no 公开 row (maintainer decision 2026-11-20)');
-  assert.match(lobby, /t\('非公开同盟 · 创建后用邀请码邀请好友或添加 AI 队友'\)/);
+  assert.match(lobby, /t\('非公开同盟：创建后用邀请码邀请好友或添加 AI 队友'\)/);
   assert.match(lobby, /N_\('用邀请码召集好友，或与 AI 队友一起进行的非公开同盟。'\)/);
   assert.match(lobby, /N_\('寻找公开联合加入、自动匹配，或创建公开联合等待其他博士。'\)/);
   for (const k of ['用邀请码召集好友，或与 AI 队友一起进行的非公开同盟。', '寻找公开联合加入、自动匹配，或创建公开联合等待其他博士。']) {
@@ -206,8 +206,8 @@ test('matchQueue: lobby.rooms fills ui.publicRooms; an offer keeps its room; any
 test('the target and the waiting in 同盟匹配\'s screen (mockup round six): 开始匹配\'s second line, the right column waits, the picks locked; the offer names its season', async () => {
   const lobby = read('public/js/screens/lobby.js');
   // S1: the start button's second line, from the drop-down's target and the chip season
-  assert.match(lobby, /target === 'all' \? tParts\('\{target\} 公开联合 · 新联合 \{season\}', \{ target: bold\(t\('所有赛季'\)\), season: bold\(seasonName\(season\)\) \}\)/);
-  assert.match(lobby, /target === season \? tParts\('\{season\} 赛季', \{ season: bold\(seasonName\(target\)\) \}\)\s*: tParts\('\{season\} 赛季 · 匹配成功后将切换赛季'/);
+  assert.match(lobby, /target === 'all' \? tParts\('\{target\} 公开联合，新联合 \{season\}', \{ target: bold\(t\('所有赛季'\)\), season: bold\(seasonName\(season\)\) \}\)/);
+  assert.match(lobby, /target === season \? tParts\('\{season\} 赛季', \{ season: bold\(seasonName\(target\)\) \}\)\s*: tParts\('\{season\} 赛季，匹配成功后将切换赛季'/);
   assert.match(lobby, /sub=\$\{matching \? targetLine : null\} wait=\$\{waitHere \? html`<\$\{QueueWait\} onPublic=\$\{queuePublic\} \/>` : null\} locked=\$\{waitHere\}/);
   assert.match(lobby, /const waitHere = matching && queued;/);
   // W1: the wait takes the hint, range switch and start button's place; the rule rows and the cards are locked
@@ -254,13 +254,13 @@ test('every new text has its English and Korean', () => {
   const keys = ['公开联合', '仅匹配对象', '进行中（观战）', '所有赛季', '房间 {n}', '匹配对象', '设置 {n} 项不同', '查看全部设置', '参加', '公开', '不公开',
     '等待 {n} 分钟', '进行中 · 第{n}回合', '确定将「{name}」移出同盟吗？对方 10 分钟内无法再次加入。', '接受后加入该联合，由创建者开始模拟',
     '公开房间 {n}', '自动开始', '满员且所有博士准备就绪后，倒计时结束即自动开始模拟', '{n} 秒后自动开始',
-    '非公开同盟 · 创建后用邀请码邀请好友或添加 AI 队友', '创建公开联合', '公开联合 · 显示在同盟匹配列表中，匹配中的博士会加入', '目前没有公开联合',
+    '非公开同盟：创建后用邀请码邀请好友或添加 AI 队友', '创建公开联合', '公开联合：显示在同盟匹配列表中，匹配中的博士会加入', '目前没有公开联合',
     '点击「开始匹配」等待，或创建公开联合，匹配中的博士会进入空位', '以公开联合等待', '超过 1 分钟仍未凑齐 · 以公开联合等待，同条件匹配的博士会加入，空位也可由 AI 队友补上',
     '「开始匹配」寻找这里选的赛季 · 所有赛季时博士之间按当前赛季（{season}）匹配 · 加入其他赛季的联合会切换到该赛季',
     '正在寻找博士', '{count}/{n} · 凑齐 {n} 名后开始', '{count}/{n} · 满 {m} 名可投票提前开始', '同难度 {count} 名 · 规则、人数不限',
     '匹配中也可使用列表 · 从列表加入将退出匹配', '超过 1 分钟仍未凑齐 · 以公开联合等待，同条件匹配的博士会加入', '接受后将切换到「{season}」赛季'];
   // the start button's target line goes through tParts (its names in bold)
-  for (const k of ['{target} 公开联合 · 新联合 {season}', '{season} 赛季', '{season} 赛季 · 匹配成功后将切换赛季']) {
+  for (const k of ['{target} 公开联合，新联合 {season}', '{season} 赛季', '{season} 赛季，匹配成功后将切换赛季']) {
     assert.ok(read('public/js/screens/lobby.js').includes(`tParts('${k}'`), `used: ${k}`);
     assert.ok(EN[k] && KO[k], `en / ko: ${k}`);
   }

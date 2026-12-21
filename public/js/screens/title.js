@@ -313,7 +313,7 @@ export function TitleScreen() {
 
     <div class="title-corner title-corner--tl" data-reveal="top">
       <span class="title-corner__mark"></span>
-      <div><${MicroLabel} tone="mint">RHODES ISLAND // SIMULATION SERVICE<//><br /><${MicroLabel}>TACTICAL CO-OP NODE · 02<//></div>
+      <div><${MicroLabel} tone="mint">RHODES ISLAND // SIMULATION SERVICE<//><br /><${MicroLabel}>TACTICAL CO-OP NODE 02<//></div>
     </div>
     <div class="title-corner title-corner--tr" data-reveal="top">
       <div>
@@ -339,7 +339,7 @@ export function TitleScreen() {
       <div class="title-login" data-reveal="bottom">
         ${pendingJoin ? html`<div class="title-invite">
           <span class="title-invite__head"><${Icon} name="key" /><span>${t('收到同盟邀请')}</span><b class="num">${pendingJoin}</b></span>
-          <span class="title-invite__hint t-lo">${t('· 输入代号后将自动加入')}</span>
+          <span class="title-invite__hint t-lo">${t('输入代号后将自动加入')}</span>
           <${InviteSeason} />
         </div>` : null}
         <${TextField} label=${t('博士代号')} micro="CALLSIGN" size="lg" icon="user" value=${name} maxLength=${NAME_MAX_LEN}
@@ -376,9 +376,9 @@ export function TitleScreen() {
 
     <footer class="title-foot" data-reveal="side">
       <${ResumeMatchButton} />
-      <span>${t('非官方同人复刻 · 与上海鹰角网络 / Yostar 无关 · 仅限非商业用途 · 游戏素材版权归原权利人所有')}</span>
-      <${MicroLabel}>v${APP_VERSION} · WEB SIMULATION<//>
-      ${DEV_BUILD ? html`<span class="title-dev" role="note">${t('开发版 · 不稳定，请勿用于公开服务器')}</span>` : null}
+      <span>${t('非官方同人复刻，与上海鹰角网络 / Yostar 无关，仅限非商业用途，游戏素材版权归原权利人所有')}</span>
+      <${MicroLabel}>v${APP_VERSION} / WEB SIMULATION<//>
+      ${DEV_BUILD ? html`<span class="title-dev" role="note">${t('开发版：不稳定，请勿用于公开服务器')}</span>` : null}
     </footer>
   </div>`;
 }

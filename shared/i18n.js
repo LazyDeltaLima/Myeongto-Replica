@@ -494,7 +494,7 @@ const isMarkup = (v) => !!v && typeof v === 'object' && !own(v, 'dn') && (!Array
  * its placeholders; a param that is markup (a vnode, or an array holding vnodes) is kept as it is, the others render as
  * in t() ({ dn } names, lists, plural forms). Adjacent text joins, empty text is dropped, so the Chinese pieces are the
  * text around the markup exactly as written before:
- *   html`<span>${tParts('第 {r} 回合 · 最终攻势', { r: html`<b class="num">${n}</b>` })}</span>`
+ *   html`<span>${tParts('第 {r} 回合，最终攻势', { r: html`<b class="num">${n}</b>` })}</span>`
  * @param {unknown} msgid
  * @param {Record<string, unknown> | unknown[] | null} [params]
  * @returns {unknown[]} strings and the markup params, in the order of the translation

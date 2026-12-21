@@ -24,7 +24,7 @@
 // 卡片视图 (optional, PR #643 split item 5 / PR #811; the list stays the default): the 干员调配 tab laid out after the
 // event's 物资调配处 — the roster as cards in tier groups scrolling sideways (two rows a group, a tall tier marker before
 // each), the 甄选干员 cards (自选编队) closing tiers 5 and 6, a bottom bar jumping to a tier, and 快速配置 (skills,
-// modules, or 潜能 · 练度 beside every card). A card opens the same Detail as the list, in a drawer over the left of the
+// modules, or 潜能 / 练度 beside every card). A card opens the same Detail as the list, in a drawer over the left of the
 // deck; Esc peels back one layer at a time on this tab (a popover, 快速配置, the drawer, then the overlay), and leaving
 // the tab closes them. The choice is kept in this browser (loadPref 'loadout.view').
 // Sources: the tier marker is the official shopLevelSprite/shop_level_tag_1..6 (data/assets.json; also in the local
@@ -174,7 +174,7 @@ export function RosterHead() {
     <span class="lo-list__h lo-list__h--op">${t('干员')}</span>
     <span class="lo-list__h lo-list__h--skills">${t('技能')}</span>
     <span class="lo-list__h lo-list__h--mods" title=${t('模组仅在精锐形态生效')}>${t('模组')}<small>${t('精锐')}</small></span>
-    <span class="lo-list__h lo-list__h--cult">${t('潜能')} · ${t('练度')}</span>
+    <span class="lo-list__h lo-list__h--cult">${t('潜能')} / ${t('练度')}</span>
   </div>`;
 }
 
@@ -508,7 +508,7 @@ function DeckView({ m, list, getChess, st, selId, quick, onPick, onChange, onOps
 
 /**
  * The deck's bottom bar: jump to a tier (the open 自选 slots above 5 / 6), 确认配置 while 快速配置 is on, and — while this
- * match's loadout is locked (`locked`: the full notice, its title) — a 「本局已锁定 · 下一局生效」 chip: the bar is the one
+ * match's loadout is locked (`locked`: the full notice, its title) — a 「本局已锁定，下一局生效」 chip: the bar is the one
  * strip every width and 快速配置 keep on screen (the top bar's note is cut short or hidden on narrow screens).
  * @param {{ counts: Record<number, number>, active: number, onJump: (tier: number) => void, diyOpen: Record<number, number>, quick: string | null, onConfirm: () => void, locked?: string | null }} props
  */
@@ -521,7 +521,7 @@ export function DeckBar({ counts, active, onJump, diyOpen, quick, onConfirm, loc
         <span class="lo-bbar__roman num"><${Roman} n=${tier} /></span><span>${t('{tier}阶', { tier })}</span>
       </button>`)}
     </div>
-    ${locked ? html`<span class="lo-bbar__lock" role="status" data-testid="loadout-deck-locked" title=${locked}><${Icon} name="info" /><span>${t('本局已锁定 · 下一局生效')}</span></span>` : null}
+    ${locked ? html`<span class="lo-bbar__lock" role="status" data-testid="loadout-deck-locked" title=${locked}><${Icon} name="info" /><span>${t('本局已锁定，下一局生效')}</span></span>` : null}
     ${quick ? html`<button type="button" class="lo-confirm" data-testid="loadout-quick-done" onClick=${onConfirm}><${Icon} name="check" />${t('确认配置')}</button>` : null}
   </nav>`;
 }
@@ -544,7 +544,7 @@ function DeckBarLive({ sink, ...props }) {
  */
 const DECK_HELP = Object.freeze([
   [N_('卡片视图'), N_('干员按阶级横向排列；点干员卡在左侧打开详情（与列表视图相同）。←/→ 切换干员，Esc 逐层收起。')],
-  [N_('快速配置'), N_('在每张卡旁直接切换技能、模组，或潜能·练度；改动即时保存，点「确认配置」收起。')],
+  [N_('快速配置'), N_('在每张卡旁直接切换技能、模组，或潜能、练度；改动即时保存，点「确认配置」收起。')],
   [N_('干员持有'), N_('标记未持有的干员，开局时由官方替补干员上场；局外设置，下一局生效。')],
   [N_('甄选干员'), N_('5阶、6阶末尾的卡片即自选编队：持有的 6★ 干员或原型干员，只进入你自己的商店。')],
   [N_('筛选与导入导出'), N_('「筛选」按阶级、职业、盟约、名字查找，或切换回列表视图；「更多」里导出 / 导入调配、全部恢复默认。')],
@@ -562,7 +562,7 @@ export function DeckHelp({ onClose }) {
 /** @type {Record<string, string[]>} */
 const SYNC_TEXT = {
   idle: ['', ''], pending: [N_('保存中…'), 'is-busy'], sending: [N_('同步中…'), 'is-busy'], synced: [N_('已同步'), 'is-ok'],
-  locked: [N_('本局已锁定 · 下一局生效'), 'is-warn'], error: [N_('同步失败'), 'is-bad'],
+  locked: [N_('本局已锁定，下一局生效'), 'is-warn'], error: [N_('同步失败'), 'is-bad'],
 };
 /** The 干员持有 tab's status line: the setting never applies to a running match. @type {Record<string, string[]>} */
 const OWN_SYNC_TEXT = { ...SYNC_TEXT, locked: [N_('下一局生效'), 'is-warn'] };
@@ -908,12 +908,12 @@ function LoadoutScreen({ st }) {
   // 干员持有 is out of match: a running match keeps the list its seat had at its start
   const ownLocked = inMatch && !!phase && phase !== PHASE.LOBBY;
   const ownText = ownLocked ? t('干员持有是局外设置：本局按开局时的设置进行，修改将在下一局生效')
-    : t('局外设置，下一局生效 · 联机时只影响你自己的棋子 · 默认全部持有');
+    : t('局外设置，下一局生效。联机时只影响你自己的棋子。默认全部持有');
   // 自选编队 reaches a running match while its briefing / strategy draft runs (server match.setDiy, 맹약별 선발 프리셋)
   const diyLive = inMatch && (phase === PHASE.INFO_CHECK || phase === PHASE.BAND_DRAFT);
-  const diyText = diyLive ? t('选择策略结束前修改立即用于本局 · 联机时只进入你自己的商店')
+  const diyText = diyLive ? t('选择策略结束前修改立即用于本局。联机时只进入你自己的商店')
     : ownLocked ? t('本局的自选编队已锁定（选择策略结束后无法修改），修改将在下一局生效')
-    : t('局外设置，下一局生效 · 联机时只进入你自己的商店');
+    : t('局外设置，下一局生效。联机时只进入你自己的商店');
 
   const deck = view === 'deck';
   const lockedText = t('本局的调配已锁定（选择策略结束后无法修改），修改将在下一局生效');
@@ -968,14 +968,14 @@ function LoadoutScreen({ st }) {
         ${inMatch && hasDeadline(infoDeadline) ? html`<${Countdown} deadline=${infoDeadline} size="sm" gauge=${false} label=${t('确认本局信息')} class="lo-deadline" />` : null}
         ${quick ? html`<span class="lo-qbar__k">${t('快速编辑')}</span>
           <div class="lo-qseg" role="tablist" aria-label=${t('快速编辑')}>
-            ${/** @type {['skill' | 'module' | 'cult', string][]} */ ([['skill', t('技能')], ['module', t('模组')], ['cult', `${t('潜能')} · ${t('练度')}`]]).map(([k, l]) => html`<button key=${k} type="button" role="tab"
+            ${/** @type {['skill' | 'module' | 'cult', string][]} */ ([['skill', t('技能')], ['module', t('模组')], ['cult', `${t('潜能')} / ${t('练度')}`]]).map(([k, l]) => html`<button key=${k} type="button" role="tab"
               data-quick=${k} aria-selected=${quick === k ? 'true' : 'false'} class=${cx(quick === k && 'is-on')} onClick=${() => setQuick(k)}>${l}</button>`)}
           </div>`
         : html`${syncText && st.sync !== 'locked' ? html`<span class=${cx('lo-sync', syncCls)} role="status">${t(syncText)}</span>` : null}
           <span class="lo-count">${t('已调整')} <b class="num">${nChanged}</b><span class="num t-dim">/${roster.length}</span></span>
           <div class="lo-popwrap">
             <button type="button" class=${cx('lo-tbtn', 'lo-popbtn', (menu === 'filter' || nFilters) && 'is-on')} aria-expanded=${menu === 'filter' ? 'true' : 'false'}
-                data-testid="loadout-filter" onClick=${() => setMenu(menu === 'filter' ? null : 'filter')} title=${t('筛选干员 · 切换列表视图')}>
+                data-testid="loadout-filter" onClick=${() => setMenu(menu === 'filter' ? null : 'filter')} title=${t('筛选干员 / 切换列表视图')}>
               <${Icon} name="search" /><span class="lo-tbtn__l">${t('筛选')}</span>${nFilters ? html`<b class="lo-tbtn__n num">${nFilters}</b>` : null}</button>
             ${menu === 'filter' ? html`<div class="lo-pop lo-pop--filter">
               <${Filters} m=${m} filters=${st.filters} bonds=${bonds} onFilters=${(/** @type {RosterFilters} */ filters) => loadoutStore.set({ filters })} />
@@ -1154,7 +1154,7 @@ export function LoadoutButton({ from, size = 'md', variant = 'secondary', class:
   // 0.2.0 自选编队: how many DIY slots the player filled
   const nDiy = diyCount(diy);
   return html`<button type="button" class=${cx('btn', `btn--${variant}`, `btn--${size}`, 'lo-entry', cls)} data-testid="loadout-open"
-      onClick=${() => openLoadout(from)} title=${t('调整干员携带的技能与模组 · 干员持有')}>
+      onClick=${() => openLoadout(from)} title=${t('调整干员携带的技能与模组，及干员持有')}>
     <${Icon} name="edit" class="btn__icon lo-entry__icon" />
     <span class="btn__label">${label}</span>
     ${n ? html`<span class="lo-entry__n num" aria-label=${t('{n} 名干员已调整', { n })}>${n}</span>` : null}

@@ -43,14 +43,14 @@ test('the README shows the deployed version, with no upstream base beside it (ma
   const readme = read('README.md');
   // shields.io escapes a '-' inside a badge field as '--'; bump the README with APP_VERSION
   assert.match(readme, new RegExp(`badge/version-${APP_VERSION.replace(/-/g, '--').replace(/\./g, '\\.')}-`), 'the README badge');
-  assert.match(readme, new RegExp(`\`v${APP_VERSION.replace(/\./g, '\\.')} · WEB SIMULATION\``), 'the title-screen footer quoted in the README');
+  assert.match(readme, new RegExp(`\`v${APP_VERSION.replace(/\./g, '\\.')} / WEB SIMULATION\``), 'the title-screen footer quoted in the README');
   assert.ok(!/BASE \d|badge\/base-/.test(readme), 'no upstream base shown: the hard fork stays at 0.2.0 for good');
 });
 
 test('the release version is what players see', () => {
   // docs/rules/README.md 「버전 표기」: one version since 1.2.0 — APP_VERSION is ours, localVersion() only repeats it
   assert.equal(localVersion(), APP_VERSION);
-  assert.match(read('public/js/screens/title.js'), /v\$\{APP_VERSION\} · WEB SIMULATION/, 'title screen footer');
+  assert.match(read('public/js/screens/title.js'), /v\$\{APP_VERSION\} \/ WEB SIMULATION/, 'title screen footer');
   assert.ok(!/PROTOCOL v1/.test(read('public/js/screens/title.js')), 'no protocol number posing as a version');
   // the server's entry is server/index.js; the banner and /healthz live in server/http/ (boot.js, routes.js)
   assert.match(read('server/http/boot.js'), /Stronghold Protocol: Alliance v\$\{APP_VERSION\}`/, 'boot banner');

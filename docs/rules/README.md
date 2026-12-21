@@ -125,9 +125,9 @@
     언어 팩의 `app` 범위 `>=0.2.0`도 그대로 맞는다.
   - 옛 규칙(2.0.16까지; 관리자 결정 2026-10-12, 2026-10-13·2026-10-26 고침): 끝자리가 기본이고, 가운데 자리는 고를 수 있는 콘텐츠(전장·적)
     추가·전투 규칙 체계 교체·관리자가 큰 판으로 정한 묶음일 때였다(1.6.0 = 저지·행동 순서 교체). 그 전(2026-10-12 전)에는 `feat` 커밋이 하나라도 있으면 가운데 자리였다.
-- 보이는 곳: 타이틀 `v1.2.0 · WEB SIMULATION`(title.js 1줄, 영어 — 관리자 결정), `/healthz`의 `app`·`local`, 서버 시작 로그.
+- 보이는 곳: 타이틀 `v1.2.0 / WEB SIMULATION`(title.js 1줄, 영어 — 관리자 결정), `/healthz`의 `app`·`local`, 서버 시작 로그.
 - **버전 올리는 법:** `APP_VERSION`, `package.json`·`package-lock.json`의 version, `CHANGELOG.md` 첫 항목(`## x.y.z — 날짜`), 저장소 `README.md`의 버전 배지와
-  `v… · WEB SIMULATION` 문구를 함께 고쳐 커밋한다(`test/version.test.js`가 확인. README에 배포 버전을 쓰기로 한 관리자 결정 2026-10-09).
+  `v… / WEB SIMULATION` 문구를 함께 고쳐 커밋한다(`test/version.test.js`가 확인. README에 배포 버전을 쓰기로 한 관리자 결정 2026-10-09).
 
 ## 테스트
 - 전체 `node --test`: **실패 0이 기준.** 하드 포크부터 upstream 테스트도 우리 것이라, 로컬 동작 변경으로 깨지던 원본 테스트는 「의도한 실패」로

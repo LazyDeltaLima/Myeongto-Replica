@@ -51,7 +51,7 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
       <${ChessIcon} src=${skinAvatarUrl(m, chess, { own: true }, sk)} name=${chess.name || '?'} tier=${0} class="lo-chess" />
       <span class="own-card__txt">
         <b class="own-card__name">${chess.name}</b>
-        <small>${t(/** @type {Record<string, string>} */ (PROF_NAME)[chess.profession] || '')}${chess.subProfessionName ? ` · ${chess.subProfessionName}` : ''}</small>
+        <small>${t(/** @type {Record<string, string>} */ (PROF_NAME)[chess.profession] || '')}${chess.subProfessionName ? ` / ${chess.subProfessionName}` : ''}</small>
       </span>
     </span>
     <span class="own-card__arrow" aria-hidden="true"><${Icon} name="chevronRight" /></span>
@@ -59,7 +59,7 @@ export function OwnCard({ m, chess, backups, owned, onToggle }) {
       <${ChessIcon} src=${si ? skinAvatarUrl(m, si.record, { own: true }, sk) : null} name=${si ? si.name || '?' : ''} tier=${0} class="lo-chess" />
       <span class="own-card__txt">
         <b class="own-card__name">${si ? si.name : '—'}</b>
-        <small>${si ? `${t(/** @type {Record<string, string>} */ (PROF_NAME)[si.profession] || '')}${slot ? ` · ${slot} ${(/** @type {NonNullable<typeof skill>} */ (skill)).name || ''}` : ''}` : t('无替补数据')}</small>
+        <small>${si ? `${t(/** @type {Record<string, string>} */ (PROF_NAME)[si.profession] || '')}${slot ? ` / ${slot} ${(/** @type {NonNullable<typeof skill>} */ (skill)).name || ''}` : ''}` : t('无替补数据')}</small>
       </span>
     </span>
     <span class="own-card__state"><i class="own-switch" aria-hidden="true"><i></i></i>${owned ? t('持有') : t('未持有')}</span>

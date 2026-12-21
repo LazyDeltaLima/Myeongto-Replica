@@ -324,10 +324,10 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
       await sleep(400);
       assert.deepEqual(await touchAreaThefts(page), [], `${dev} hub`);
       if (await page.evaluate(() => [...document.querySelectorAll('.hub-plate--join')].some((x) => x.getBoundingClientRect().width > 1))) {
-        await tapText('.hub-plate--join'); // narrow phones: the 加入同盟 · 观战 screen opens from a plate
+        await tapText('.hub-plate--join'); // narrow phones: the 加入同盟 / 观战 screen opens from a plate
         await page.waitForSelector('.ally', { timeout: 5000 });
         await sleep(500);
-        assert.deepEqual(await touchAreaThefts(page), [], `${dev} 加入同盟 · 观战`);
+        assert.deepEqual(await touchAreaThefts(page), [], `${dev} 加入同盟 / 观战`);
         await page.keyboard.press('Escape');
         await sleep(400);
       }

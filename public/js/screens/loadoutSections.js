@@ -224,7 +224,7 @@ export function ModuleSection({ m, golden, moduleOptions, module, onPick, potent
   return html`<section class="lo-sec lo-sec--mod">
     <header class="lo-sec__head">
       <h3>${t('模组')}<${MicroLabel}>MODULE<//></h3>
-      <span class="lo-sec__note">${t('仅精锐干员装备 · 模组等级')} <b class="num">${golden.status?.equipLevel ?? 1}</b></span>
+      <span class="lo-sec__note">${t('仅精锐干员装备，模组等级')} <b class="num">${golden.status?.equipLevel ?? 1}</b></span>
     </header>
     <div class="lo-mods" role="radiogroup" aria-label=${t('选择模组')}>
       ${moduleOptions.map((mo) => html`<button key=${mo.id} type="button" role="radio" aria-checked=${mo.id === module ? 'true' : 'false'}

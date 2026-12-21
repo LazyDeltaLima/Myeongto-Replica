@@ -79,7 +79,7 @@ export function CultivationSection({ charId, ops, onSet, standIn = false }) {
   return html`<section class=${cx('lo-sec', 'lo-sec--cult', standIn && 'is-moot')} aria-label=${t('潜能与练度')} data-char=${charId}>
     <header class="lo-sec__head">
       <h3>${t('潜能与练度')}<${MicroLabel}>POTENTIAL<//></h3>
-      ${cur.changed ? html`<span class="lo-badge lo-badge--changed">${t('已调整')}</span>` : html`<span class="lo-badge lo-badge--plain">${t('满潜能 · 精英2 Lv.60')}</span>`}
+      ${cur.changed ? html`<span class="lo-badge lo-badge--changed">${t('已调整')}</span>` : html`<span class="lo-badge lo-badge--plain">${t('满潜能，精英2 Lv.60')}</span>`}
     </header>
     <div class="lo-cult__row">
       <span class="lo-cult__k">${t('潜能')}</span>

@@ -36,7 +36,7 @@
 //   minute (ui/matchQueue.js 以公开联合等待, `onPublic` here: room.unqueue, then the queue's conditions).
 // On a short screen (≤ 520 px tall, a landscape phone) the left column narrows to three cards — the 成就统计 strip, 加入同盟,
 // and 作战提示 | 更新 as tabs (maintainer decision 2026-11-08) —; on a phone too narrow for it, it gives way, as upstream's:
-// 成就统计 and 加入同盟 · 观战 become plates under 干员调配 (the latter opens AllianceSelect: the key alone).
+// 成就统计 and 加入同盟 / 观战 become plates under 干员调配 (the latter opens AllianceSelect: the key alone).
 // The top bar: 返回, ping, the 在线 count, 设置, 全屏 (玩法说明 there until maintainer request 2026-11-18: it stays on the title and in the step header), and at the right the season chip (ui/season.js) and the resume
 // button. Not taken from upstream: its own lobby picture / music (ui/lobbyMedia.js, hubScene.js) and its versions.
 // 规则 모드 (shared/ruleset.js, maintainer decisions 2026-10-15, 2026-10-18): the 规则 switch picks 经典 / 休闲 / 自定义 for
@@ -469,7 +469,7 @@ function DifficultyCard({ roomMode, difficulty, selected, onSelect, disabled = f
       <span class="pcard__name">${t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[difficulty])}</span>
       ${waiting != null ? html`<span class=${`pcard__wait${waiting > 0 ? ' is-on' : ''}`} data-testid=${`queue-count-${difficulty}`}>${t('等待 {n}', { n: waiting })}</span>` : null}
       ${rooms != null ? html`<span class=${`pcard__wait pcard__rooms${rooms > 0 ? ' is-on' : ''}`} data-testid=${`room-count-${difficulty}`}>${t('房间 {n}', { n: rooms })}</span>
-        <span class="pcard__wait pcard__both">${t('{n} · 房间 {m}', { n: waiting ?? 0, m: rooms })}</span>` : null}
+        <span class="pcard__wait pcard__both">${t('{n} / 房间 {m}', { n: waiting ?? 0, m: rooms })}</span>` : null}
     </span>
     <span class="pcard__desc">${info.desc}</span>
     <span class="pcard__effects">${info.effects.map((e) => html`<span key=${e}>${e}</span>`)}</span>
@@ -649,7 +649,7 @@ function AchievementCard({ onOpen, openTick }) {
 
 /**
  * A plate of the hub's right column on short screens (≤ 520 px tall), where the left column gives way: 成就统计 and
- * 加入同盟 · 观战 (which opens 选择同盟方式, whose join card holds the key) [ASSUMED·자료 없음: a remake layout for small
+ * 加入同盟 / 观战 (which opens 选择同盟方式, whose join card holds the key) [ASSUMED·자료 없음: a remake layout for small
  * screens; css/screens/lobby.css shows them only then].
  * @param {{ glyph: any, label: string, onClick: () => void, class?: string }} props
  */
@@ -860,13 +860,13 @@ export function ProtoRules({ roomMode, ruleset, onRuleset, onGear, size, onSize,
 
 /**
  * A picked 自定义's line at the end of 选择模拟协议's brief (maintainer decision 2026-11-08: out of the rule rows, so the
- * right column stands the same for every 规则): 自定义规则 · the preset in use and how many settings differ from the
+ * right column stands the same for every 规则): 自定义规则：the preset in use and how many settings differ from the
  * official ones (CustomSummary; 同盟匹配 has no 自定义, and a solo room is never an 8-seat one).
  * @param {{ roomMode: string, ruleset: string, customRules: any, difficulty: string, grade?: number | null }} props
  */
 export function CustomBrief({ roomMode, ruleset, customRules, difficulty, grade = null }) {
   if (roomMode === 'match' || ruleset !== 'custom') return null;
-  return html`<span class="proto-brief__rules" data-testid="proto-custom-brief">${t('自定义规则')} · <${CustomSummary} rules=${customRules.draft} store=${customRules} roomMode=${roomMode} difficulty=${difficulty} grade=${grade} size=${MAX_SEATS} /></span>`;
+  return html`<span class="proto-brief__rules" data-testid="proto-custom-brief">${tParts('{who}：{list}', { who: t('自定义规则'), list: html`<${CustomSummary} rules=${customRules.draft} store=${customRules} roomMode=${roomMode} difficulty=${difficulty} grade=${grade} size=${MAX_SEATS} />` })}</span>`;
 }
 
 /**
@@ -932,7 +932,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
   // second line (`sub`) keeps its own wrapping
   const labelRef = useRef(/** @type {HTMLElement | null} */ (null));
   useFitLine(labelRef, `${label}|${sub ? 1 : 0}|${busy === 'create' ? 1 : 0}|${readOnly ? 1 : 0}|${wait ? 1 : 0}`, { min: 14 });
-  const defaultHint = roomMode === 'solo' ? t('创建后即可开始模拟') : roomMode === 'match' ? t('寻找同一难度、规则和人数的公开联合与博士') : t('非公开同盟 · 创建后用邀请码邀请好友或添加 AI 队友');
+  const defaultHint = roomMode === 'solo' ? t('创建后即可开始模拟') : roomMode === 'match' ? t('寻找同一难度、规则和人数的公开联合与博士') : t('非公开同盟：创建后用邀请码邀请好友或添加 AI 队友');
   return html`<${Modal} open=${true} onClose=${onClose} class="proto" veilClass="proto-veil">
     <div class="proto__body" style=${`--d-color:${ginfo ? ginfo.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty]}`} data-difficulty=${difficulty} data-mode=${roomMode}>
       <div class="proto__bg" aria-hidden="true"></div>
@@ -987,7 +987,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
 }
 
 /**
- * 加入同盟 · 观战 (laid out after the event's screen after 同盟模拟), opened by the 加入同盟 · 观战 plate of a phone too narrow
+ * 加入同盟 / 观战 (laid out after the event's screen after 同盟模拟), opened by the 加入同盟 / 观战 plate of a phone too narrow
  * for the hub's left column: full screen — a radar at the left with 玩法说明 under it, at the right the 加入同盟 card alone
  * (the key field with 观战, the recent keys that only fill it, 加入同盟). 同盟模拟 itself opens 选择模拟协议 (maintainer
  * decision 2026-11-08: the room is made at the difficulty, 规则, 人数 and 赛季 picked there, no second step in the room).
@@ -1001,7 +1001,7 @@ export function AllianceSelect({ onClose, code, onCode, codeOk, online, busy, on
       <header class="proto-top">
         <${BackPlate} onClick=${onClose} class="ally__back" />
         <div class="proto-title">
-          <h2 class="modal__title">${t('加入同盟 · 观战')}</h2>
+          <h2 class="modal__title">${t('加入同盟 / 观战')}</h2>
           <span class="proto-title__mode ally__mode"><${Icon} name="users" />${t('同盟模拟')}<i>ALLIANCE SIMULATION</i></span>
         </div>
       </header>
@@ -1076,7 +1076,7 @@ export function LobbyScreen() {
   const [grade, setGrade] = useState(lobbyGrade);
   const publicRooms = useStore((s) => s.ui.publicRooms ?? null);
   // the open dialog: 'solo' | 'match' (选择模拟协议) | 'coop' (选择模拟协议 → 创建同盟, private) | 'pa' (同盟匹配's
-  // 创建公开联合: the same screen, a public room) | 'join' (加入同盟 · 观战, AllianceSelect)
+  // 创建公开联合: the same screen, a public room) | 'join' (加入同盟 / 观战, AllianceSelect)
   const [open, setOpen] = useState(/** @type {'solo' | 'match' | 'coop' | 'pa' | 'join' | null} */ (null));
   const [sweepOpen, setSweepOpen] = useState(false);
   const [achOpen, setAchOpen] = useState(false);
@@ -1208,9 +1208,9 @@ export function LobbyScreen() {
   // 开始匹配's second line: what it looks for (header; the drop-down's `target`, the chip's `season`)
   /** @param {any} text */
   const bold = (text) => html`<b>${text}</b>`;
-  const targetLine = target === 'all' ? tParts('{target} 公开联合 · 新联合 {season}', { target: bold(t('所有赛季')), season: bold(seasonName(season)) })
+  const targetLine = target === 'all' ? tParts('{target} 公开联合，新联合 {season}', { target: bold(t('所有赛季')), season: bold(seasonName(season)) })
     : target === season ? tParts('{season} 赛季', { season: bold(seasonName(target)) })
-      : tParts('{season} 赛季 · 匹配成功后将切换赛季', { season: bold(seasonName(target)) });
+      : tParts('{season} 赛季，匹配成功后将切换赛季', { season: bold(seasonName(target)) });
 
   return html`<div class="screen lobby-screen lobby-hub">
     <${HubBackdrop} />
@@ -1242,7 +1242,7 @@ export function LobbyScreen() {
         <${SweepPlate} onClick=${() => setSweepOpen(true)} />
         <${LoadoutButton} from="lobby" size="lg" class="hub-plate hub-plate--loadout lobby-loadout" label=${t('干员调配')} />
         <${SidePlate} class="hub-plate--ach" glyph=${html`<${AchBadge} />`} label=${t('成就统计')} onClick=${() => setAchOpen(true)} />
-        <${SidePlate} class="hub-plate--join" glyph=${html`<${Icon} name="key" />`} label=${t('加入同盟 · 观战')} onClick=${() => setOpen('join')} />
+        <${SidePlate} class="hub-plate--join" glyph=${html`<${Icon} name="key" />`} label=${t('加入同盟 / 观战')} onClick=${() => setOpen('join')} />
       </aside>
       <section class="hub-entries" aria-label=${t('模拟方式')}>
         ${MODE_CARDS.map((c) => html`<${HubEntry} key=${c.id} card=${c} onOpen=${setOpen} waiting=${c.id === 'match' ? hubWaiting : null}
@@ -1262,7 +1262,7 @@ export function LobbyScreen() {
         onCreate=${openPublicNew} />` : null}
       head=${publicNew ? PUBLIC_HEAD : null}
       action=${matching && quick ? t('开始快速匹配') : publicNew ? t('创建公开联合') : null}
-      hint=${matching && quick ? t('规则与人数随匹配到的队列而定') : publicNew ? t('公开联合 · 显示在同盟匹配列表中，匹配中的博士会加入') : null}
+      hint=${matching && quick ? t('规则与人数随匹配到的队列而定') : publicNew ? t('公开联合：显示在同盟匹配列表中，匹配中的博士会加入') : null}
       range=${matching ? html`<${QuickRange} quick=${quick} onQuick=${pickQuick} />` : null}
       brief=${html`<${CustomBrief} roomMode=${roomMode} ruleset=${shownRuleset} customRules=${customRules} difficulty=${difficulty} grade=${graded ? grade : null} />`}
       rules=${html`<${ProtoRules} roomMode=${roomMode} ruleset=${shownRuleset} onRuleset=${pickRuleset} onGear=${editCustom}

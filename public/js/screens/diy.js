@@ -68,7 +68,7 @@ export const diyData = () => ({ chess: data.get('chess'), backups: data.get('bac
  */
 const avatarOf = (m, unit, elite = false) => chessAvatarUrl(m, unit && { charId: unit.charId, assets: { avatar: elite ? unit.assets?.avatarGolden : unit.assets?.avatar } });
 /** @param {any} u */
-const classLine = (u) => `${t(/** @type {Record<string, string>} */ (PROF_NAME)[u?.profession] || '') || ''}${u?.subProfessionName ? ` · ${u.subProfessionName}` : ''}`;
+const classLine = (u) => `${t(/** @type {Record<string, string>} */ (PROF_NAME)[u?.profession] || '') || ''}${u?.subProfessionName ? ` / ${u.subProfessionName}` : ''}`;
 /** @param {string} id */
 const bondName = (id) => data.lookup('bonds', id)?.name || id;
 
@@ -126,7 +126,7 @@ function DiyHead() {
     <span class="lo-list__h lo-list__h--op">${t('干员')}</span>
     <span class="lo-list__h lo-list__h--skills">${t('技能')}</span>
     <span class="lo-list__h lo-list__h--mods" title=${t('模组仅在精锐形态生效')}>${t('模组')}<small>${t('精锐')}</small></span>
-    <span class="lo-list__h lo-list__h--cult">${t('潜能')} · ${t('练度')}</span>
+    <span class="lo-list__h lo-list__h--cult">${t('潜能')} / ${t('练度')}</span>
   </div>`;
 }
 

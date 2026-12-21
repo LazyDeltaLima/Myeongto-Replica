@@ -442,11 +442,11 @@ test('tools: template writes a skeleton (or adds the missing msgids to a pack), 
     assert.equal(ok.status, 0, `${ok.stdout}${ok.stderr}`);
     assert.match(ok.stdout, /public\/i18n\/qaa\.json \(qaa, qaa\): \d+ msgids used, 1 translated \([\d.]+ %\), \d+ missing, 0 errors/);
     pack['还剩 {n} 秒'] = 'x';
-    pack['第 {r} 回合 · 最终攻势'] = 'Runde';
+    pack['第 {r} 回合，最终攻势'] = 'Runde';
     fs.writeFileSync(path.join(root, 'public/i18n/qaa.json'), JSON.stringify(pack));
     const bad = run('check', 'qaa', '--strict');
     assert.equal(bad.status, 1);
-    assert.match(bad.stdout, /error {4}public\/i18n\/qaa\.json: drops \{r\}: 第 \{r\} 回合 · 最终攻势 {2}→ {2}Runde/);
+    assert.match(bad.stdout, /error {4}public\/i18n\/qaa\.json: drops \{r\}: 第 \{r\} 回合，最终攻势 {2}→ {2}Runde/);
     const all = run('check', '--all');
     assert.match(all.stdout, /public\/i18n\/en\.json \(English, en, complete\): (\d+) msgids used, \1 translated \(100 %\), 0 missing, 0 errors/);
     const body = writePackIndex(root);

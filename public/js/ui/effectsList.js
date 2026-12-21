@@ -124,7 +124,7 @@ export function BuffButton({ effects, theme = null }) {
       <ul class="buffs__list">${list.map((e, i) => html`<li key=${e.id ?? i} class=${`buffs__row buffs__row--${e.iconKind || 'x'}`}>
         <span class="buffs__icon"><${Img} src=${effectIconUrl(m, e)} fallback=${html`<${GIcon} name="bolt" />`} /></span>
         <div class="buffs__text">
-          <p class="buffs__head"><b class="buffs__name">${tName(e.name) || t('效果')}</b><span class="buffs__kind">${t(KIND[/** @type {string} */ (e.iconKind)] || '')}${e.counterText ? ` · ${bountyCounterText(e)}` : e.counter != null && e.counter !== '' ? ` · ${e.counter}` : ''}</span></p>
+          <p class="buffs__head"><b class="buffs__name">${tName(e.name) || t('效果')}</b><span class="buffs__kind">${[t(KIND[/** @type {string} */ (e.iconKind)] || ''), e.counterText ? bountyCounterText(e) : e.counter != null && e.counter !== '' ? String(e.counter) : ''].filter(Boolean).join(' / ')}</span></p>
           ${Number.isFinite(e.roundFunds) ? html`<p class="buffs__desc">${t('每回合开始时额外获得 {n} 资金', { n: e.roundFunds })}${/** @type {number} */ (e.stack) > 1 ? html` <span class="buffs__kind">${t('已使用 {n} 个', { n: e.stack })}</span>` : null}</p>`
             : html`<${RichText} as="p" class="buffs__desc" text=${withoutNameHead(effectDesc(e), tName(e.name))} />`}
         </div>
