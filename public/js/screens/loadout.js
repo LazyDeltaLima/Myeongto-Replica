@@ -148,7 +148,7 @@ function exportFilename(now = new Date(), what = 'loadout') {
 function QuickSkill({ m, opt, on, elite, onPick }) {
   const rec = elite ? opt.elite || opt.normal : opt.normal || opt.elite;
   const tags = quickSkillTags(rec);
-  const label = `${skillLabel(opt.index)} · ${rec?.name || t('未知技能')} · ${tags.sp} · ${t('初始')} ${tags.init ?? '—'} / ${t('消耗')} ${tags.cost ?? '—'} · ${t('持续')} ${tags.duration}`;
+  const label = [skillLabel(opt.index), rec?.name || t('未知技能'), tags.sp, `${t('初始')} ${tags.init ?? '—'} / ${t('消耗')} ${tags.cost ?? '—'}`, `${t('持续')} ${tags.duration}`].join(t('，'));
   return html`<button type="button" class=${cx('lo-q', 'lo-q--skill', on && 'is-on')} data-skill=${opt.index} aria-pressed=${on ? 'true' : 'false'}
       aria-label=${label} title=${label} onClick=${() => onPick(opt.index)}>
     <${SkillIcon} m=${m} rec=${rec} index=${opt.index} on=${on} size="q" />
@@ -160,7 +160,7 @@ function QuickSkill({ m, opt, on, elite, onPick }) {
  * @param {{ m: DataJson, opt: ModuleOpt, on: boolean, onPick: (id: string) => void }} props
  */
 function QuickModule({ m, opt, on, onPick }) {
-  const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} · ${opt.rec?.name || opt.id}`;
+  const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} / ${opt.rec?.name || opt.id}`;
   return html`<button type="button" class=${cx('lo-q', 'lo-q--mod', on && 'is-on')} data-module=${opt.id} aria-pressed=${on ? 'true' : 'false'}
       aria-label=${label} title=${label} onClick=${() => onPick(opt.id)}>
     <${ModuleGlyph} m=${m} rec=${opt.rec} id=${opt.id} size="q" />

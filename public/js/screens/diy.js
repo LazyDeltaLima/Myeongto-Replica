@@ -100,7 +100,7 @@ function rowChoices(charId, slotId, D) {
 function QuickSkill({ m, opt, on, elite, onPick, disabled = false }) {
   const rec = elite ? opt.elite || opt.normal : opt.normal || opt.elite;
   const tags = quickSkillTags(rec);
-  const label = `${skillLabel(opt.index)} · ${rec?.name || t('未知技能')} · ${tags.sp} · ${t('初始')} ${tags.init ?? '—'} / ${t('消耗')} ${tags.cost ?? '—'} · ${t('持续')} ${tags.duration}`;
+  const label = [skillLabel(opt.index), rec?.name || t('未知技能'), tags.sp, `${t('初始')} ${tags.init ?? '—'} / ${t('消耗')} ${tags.cost ?? '—'}`, `${t('持续')} ${tags.duration}`].join(t('，'));
   return html`<button type="button" class=${cx('lo-q', 'lo-q--skill', on && 'is-on')} data-skill=${opt.index} aria-pressed=${on ? 'true' : 'false'}
       aria-label=${label} title=${label} disabled=${disabled} onClick=${() => onPick(opt.index)}>
     <${SkillIcon} m=${m} rec=${rec} index=${opt.index} on=${on} size="q" />
@@ -112,7 +112,7 @@ function QuickSkill({ m, opt, on, elite, onPick, disabled = false }) {
  * @param {{ m: any, opt: { id: string, rec: any }, on: boolean, onPick: (id: string) => void, disabled?: boolean }} props
  */
 function QuickModule({ m, opt, on, onPick, disabled = false }) {
-  const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} · ${opt.rec?.name || opt.id}`;
+  const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} / ${opt.rec?.name || opt.id}`;
   return html`<button type="button" class=${cx('lo-q', 'lo-q--mod', on && 'is-on')} data-module=${opt.id} aria-pressed=${on ? 'true' : 'false'}
       aria-label=${label} title=${label} disabled=${disabled} onClick=${() => onPick(opt.id)}>
     <${ModuleGlyph} m=${m} rec=${opt.rec} id=${opt.id} size="q" />
@@ -566,7 +566,7 @@ export function DiyPresetBar({ presets, active, onSelect, onDelete, links = null
     ${chatFactionsOf(presetSeasonOf()).map((f) => {
       const has = !!presets?.[f.id];
       return html`<button key=${f.id} type="button" class=${cx('diy-preset', has && 'has-preset', active === f.id && 'is-on')} style=${`--fac:${f.color}`}
-        aria-pressed=${active === f.id ? 'true' : 'false'} data-preset=${f.id} title=${`${t(f.name)} · ${has ? t('已保存预设') : t('尚未设置预设')}`}
+        aria-pressed=${active === f.id ? 'true' : 'false'} data-preset=${f.id} title=${`${t(f.name)} / ${has ? t('已保存预设') : t('尚未设置预设')}`}
         onClick=${() => onSelect(f.id)}><${FactionIcon} f=${f} /><span>${t(f.name)}</span></button>`;
     })}
     ${on && presets?.[on.id] ? html`<${Button} variant="ghost" size="sm" icon="close" class="diy-presets__del" data-testid="diy-preset-delete"
@@ -644,9 +644,9 @@ export function PresetBandLinksView({ target, links, bands, onToggle, open = fal
   /** @param {any} b */
   const tip = (b) => {
     const w = at(b);
-    if (w === target) return `${b.name} · ${byRec(b) ? t('推荐：以该阵营为核心的策略，点击取消') : t('已关联此预设，点击取消')}`;
-    if (w) return `${b.name} · ${t('已关联{where}，点击改为关联此预设', { where: whereName(w) })}`;
-    return `${b.name} · ${t('点击关联此预设')}`;
+    if (w === target) return `${b.name} / ${byRec(b) ? t('推荐：以该阵营为核心的策略，点击取消') : t('已关联此预设，点击取消')}`;
+    if (w) return `${b.name} / ${t('已关联{where}，点击改为关联此预设', { where: whereName(w) })}`;
+    return `${b.name} / ${t('点击关联此预设')}`;
   };
   /** @param {string | null} w */
   const badge = (w) => (w === BASE_LINK ? html`<${Icon} name="minus" class="diy-band__mark is-glyph" />`
@@ -704,7 +704,7 @@ function DiyLineup({ m, picks, legal, ops, onOpen }) {
             return html`<div key=${s.slotId} class=${cx('diy-slot', rec ? 'is-filled' : 'is-empty', illegal && 'is-bad')} data-slot=${s.slotId}
                 data-char=${rec ? pick.charId : null} style=${`--i:${i}`} title=${illegal ? bad : null}>
               ${rec ? html`<${DiyCard} m=${m} slotId=${s.slotId} pick=${pick} tier=${tier} ops=${ops} testid="diy-slot-card"
-                  label=${`${rec.name} · ${label}`} onTap=${() => onOpen(tier)} />`
+                  label=${`${rec.name} / ${label}`} onTap=${() => onOpen(tier)} />`
                 : html`<button type="button" class="diy-slot__fill" aria-label=${label} onClick=${() => onOpen(tier)}>
                   ${art('pop_diy_item_add') ? null : html`<${Icon} name="plus" />`}</button>`}
               ${illegal ? html`<span class="diy-slot__bad" role="img" aria-label=${bad}><${Icon} name="warn" /></span>` : null}
@@ -730,7 +730,7 @@ function DiyFold({ open, onToggle, active, links, bands }) {
   return html`<div class="diy__fold">
     <button type="button" class="diy-fold" aria-expanded=${open ? 'true' : 'false'} aria-label=${t('展开阵营预设、关联策略与说明')} onClick=${() => onToggle(!open)}>
       <span class="diy-fold__marks" aria-hidden="true"><b>✕</b><i>◆</i><i>◇</i><i>◇</i></span>
-      <span class="diy-fold__en" aria-hidden="true">BOND PRESET · LINKED STRATEGY</span>
+      <span class="diy-fold__en" aria-hidden="true">BOND PRESET / LINKED STRATEGY</span>
       <span class="diy-fold__frame"><span class="diy-fold__no" aria-hidden="true">NO.</span>
         <span class="diy-fold__k">${t('阵营预设')}</span><b class="diy-fold__v">${on ? t(on.name) : t('不使用预设')}</b>
         <span class="diy-fold__k">${t('关联策略')}</span><b class=${cx('diy-fold__v', !n && 'is-dim')}>${n ? t('{n}个', { n }) : t('无')}</b></span>

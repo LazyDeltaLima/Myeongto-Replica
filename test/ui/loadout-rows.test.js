@@ -55,7 +55,7 @@ test('a row: portrait / name pick, three skill slots (an empty one for a two-ski
   const skills = find(r, (v) => hasClass(v, 'lo-q--skill'));
   assert.deepEqual(skills.map((b) => [b.props['data-skill'], b.props['aria-pressed']]), [[0, 'false'], [1, 'true']], 'S2 is the default');
   assert.equal(find(r, (v) => hasClass(v, 'lo-q--empty')).length, 1, 'the third slot stays empty');
-  assert.match(skills[0].props['aria-label'], /^S1 · “不惹麻烦” · /);
+  assert.match(skills[0].props['aria-label'], /^S1，“不惹麻烦”，/);
   const mods = find(r, (v) => hasClass(v, 'lo-q--mod'));
   assert.deepEqual(mods.map((b) => [b.props['data-module'], b.props['aria-pressed']]), [['none', 'false'], ['uniequip_002_inside', 'true']]);
   skills[0].props.onClick();

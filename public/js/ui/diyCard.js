@@ -98,7 +98,7 @@ export function DiyCard({ m, slotId, pick, tier, chosen = false, off = false, lo
   const state = off ? t('本局禁用') : chosen ? t('已选择') : null;
   return html`<button type="button" class=${cx('dccard', chosen && 'is-on', off && 'is-off')} data-tier=${tier} data-slot=${slotId} data-char=${pick?.charId}
       data-testid=${testid} aria-pressed=${chosen ? 'true' : 'false'} aria-disabled=${off || locked ? 'true' : 'false'}
-      aria-label=${label || null} title=${state ? `${name} · ${state}` : name} onClick=${() => onTap(slotId)}>
+      aria-label=${label || null} title=${state ? `${name} / ${state}` : name} onClick=${() => onTap(slotId)}>
     <i class="dccard__slab" aria-hidden="true"></i>
     <span class="dccard__char" aria-hidden="true">
       <span class="dccard__por">${rec ? html`<img src=${skinPic(rec, 'portrait', skinCtx, { own: true }) || chessPortraitUrl(m, elite || rec)} alt="" draggable=${false} />` : null}</span>
