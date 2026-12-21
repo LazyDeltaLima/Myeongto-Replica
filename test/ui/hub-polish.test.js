@@ -114,6 +114,16 @@ test('lobby.css: the top bar row shares one height (--hub-bar-h); the phone keep
   assert.match(read('public/css/devices.css'), /\.title-fs, \.title-settings \{ width: var\(--conn-h, \.36rem\); height: var\(--conn-h, \.36rem\);/);
 });
 
+test('the room\'s tool squares: white icons of one size (mint only when pressed), no touch growth; the phone 干员调配 plate reads at 11 px', () => {
+  const room = read('public/css/screens/room.css');
+  const game = read('public/css/screens/game.css');
+  // mint means "chosen / in progress" (ui.md 「색」): the global mint on the gear and the fullscreen square is gone, the pressed state (.btn.is-active) keeps it
+  assert.doesNotMatch(game, /\.settings-btn \.btn__icon, \.fs-btn \.btn__icon/);
+  assert.match(room, /\.rs-tools :is\(\.stats-entry, \.settings-btn, \.fs-btn\) \.icon \{ width: max\(\.22rem, 18px\);/);
+  assert.doesNotMatch(room, /pointer: coarse[^{]*\{\s*\.rs-tools \.btn--square/);
+  assert.match(room, /\.rs-top__right \.rs-loadout \{ font-size: 11px; white-space: nowrap; \}/);
+});
+
 test('选择模拟协议: 快速匹配 is the official range switch over the start button; 规则 / 人数 are range tracks; 自定义 in the brief', async () => {
   const src = read('public/js/screens/lobby.js');
   const rules = src.slice(src.indexOf('export function ProtoRules('), src.lastIndexOf('/**', src.indexOf('export function CustomBrief(')));

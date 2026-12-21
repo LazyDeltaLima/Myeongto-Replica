@@ -40,11 +40,7 @@
 .rs-clock { display: flex; flex-direction: column; gap: .02rem; min-width: 0; }
 .rs-clock > b { font-size: calc(.2 * var(--t)); font-weight: 700; white-space: nowrap; }
 .rs-tools { display: flex; gap: .08rem; margin-left: .1rem; }
-.rs-tools :is(.settings-btn, .fs-btn) .icon { width: max(.22rem, 18px); height: max(.22rem, 18px); }
-/* a finger's size on a touch screen (an iPad's .36rem is under 20 px) */
-@media (pointer: coarse), (any-pointer: coarse) {
-  .rs-tools .btn--square { --sq: max(.36rem, 32px); height: max(.36rem, 32px); }
-}
+.rs-tools :is(.stats-entry, .settings-btn, .fs-btn) .icon { width: max(.22rem, 18px); height: max(.22rem, 18px); }
 .rs-top__right { display: flex; align-items: center; gap: .14rem; }
 .rs .rs-loadout {
   --pl-ink: #222b28;
@@ -675,6 +671,7 @@
   .rs-go .proto-start__mark { display: none; }
   .rs-go .proto-start__label { font-size: min(calc(.46 * var(--t)), calc(20px + var(--t-step))); }
   .rs-tools { margin-left: 0; }
+  .rs-top__right .rs-loadout { font-size: 11px; white-space: nowrap; }
   .rs-tools > :not(.modal), .rs-key__k { display: none; }
   .ailast__opt { font-size: min(calc(.24 * var(--t)), calc(13px + var(--t-step))); }
 }
