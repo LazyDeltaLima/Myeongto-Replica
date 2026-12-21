@@ -17,6 +17,10 @@
 // leaderScale, bossHpMul) and the shop pool sizes (poolCopies, itemPoolCopies) come out of the accessors below; without settings every accessor is the official
 // one (and returns the same object shapes, so a classic battle spec is unchanged).
 //
+// A 升天 match (the constructor's `ascension`, a step of shared/ruleset.js ASCENSION_LADDER) plays the step's rules on top
+// of the official ones: its enemy effects and added attack speed on every enemy of every round (enemyScale; the leaders
+// without the effects the ladder keeps off them: leaderScale) and its leader HP multiplier (bossHpMul) — ascensionScales.
+//
 // An 8-player co-op match (shared/constants.js LARGE_SEATS; the constructor's `seats`) reads config.eightPlayer over the
 // 4-player values: the shop pool and item stock multipliers, the bond ban counts, the overtime drain, the 隐秘核心
 // threshold, the leader HP head count, the 机变 card count and the 联防 helpers (`large`; null in every other match).
@@ -27,8 +31,8 @@
 import { getConfig, getMode } from '../data.js';
 import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
-import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff, isShopChess } from '../../shared/ruleset.js';
-import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf } from '../../shared/constants.js';
+import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff, isShopChess, ascensionScales, enemySupplyBuff } from '../../shared/ruleset.js';
+import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf, isAscensionStep } from '../../shared/constants.js';
 
 /**
  * @param {Readonly<Record<string, any>> | null | undefined} map any: a data file — its records are read field by field by ~190 callers of the accessors below (a typed record per file is types/ work)
@@ -172,10 +176,11 @@ export class GameData {
    * @param {string} modeId e.g. 'mode_multi_hard'
    * @param {Readonly<import('../../shared/ruleset.js').CustomSettings> | null} [custom] a custom ruleset's settings
    *   (sanitizeCustom), null = the official rules
-   * @param {{ seats?: number, players?: number }} [opts] `seats`: the co-op room size (LARGE_SEATS = the 8-player mode,
-   *   header); `players`: the seats the match started with (an 8-player room's numbers follow it; missing = full)
+   * @param {{ seats?: number, players?: number, ascension?: number | null }} [opts] `seats`: the co-op room size (LARGE_SEATS = the 8-player mode,
+   *   header); `players`: the seats the match started with (an 8-player room's numbers follow it; missing = full);
+   *   `ascension`: the 升天 step of the match (header; missing = none)
    */
-  constructor(data, modeId, custom = null, { seats, players } = {}) {
+  constructor(data, modeId, custom = null, { seats, players, ascension } = {}) {
     this.raw = data && typeof data === 'object' ? data : {};
     this.config = getConfig(this.raw) || {};
     this.modeId = modeId;
@@ -223,6 +228,11 @@ export class GameData {
     this._lentRounds = null;
     /** the custom settings (header), null = official */
     this.custom = custom && typeof custom === 'object' ? custom : null;
+    /** @type {number | null} the 升天 step (header), null outside 升天 */
+    this.ascension = isAscensionStep(ascension) ? /** @type {number} */ (ascension) : null;
+    /** ascensionScales memo: { step, scales } */
+    /** @type {{ step: number, scales: ReturnType<typeof ascensionScales> } | null} */
+    this._ascMemo = null;
     const n = this.custom?.flow?.rounds;
     /**
      * The custom round plan (shared/ruleset.js customRoundPlan), null while the round count is the mode's own: `rounds`
@@ -275,7 +285,37 @@ export class GameData {
    */
   bossHpMul(bossId) { // eslint-disable-line no-unused-vars
     const hp = this.custom?.leaders?.hp;
-    return Number.isFinite(hp) && hp !== 100 ? /** @type {number} */ (hp) / 100 : 1;
+    const custom = Number.isFinite(hp) && hp !== 100 ? /** @type {number} */ (hp) / 100 : 1;
+    return custom * (this.ascensionScales()?.leaderHp ?? 1);
+  }
+
+  /**
+   * The 升天 step's scales (shared/ruleset.js ascensionScales over config.json `ascension`, the 补给线 shares classed by
+   * this season's effects): { enemy, leader, leaderHp }, null outside 升天.
+   */
+  ascensionScales() {
+    const step = this.ascension;
+    if (step == null) return null;
+    if (this._ascMemo?.step !== step) {
+      this._ascMemo = { step, scales: ascensionScales(step, this.config.ascension, enemySupplyBuff(this.raw.effects), this.isSolo) };
+    }
+    return this._ascMemo.scales;
+  }
+
+  /**
+   * A round's multipliers (baseEnemyScale's shape) with a 升天 fold on top: HP / ATK / speed and the 补给线 share times
+   * the fold's, its attack speed added.
+   * @param {ReturnType<GameData['baseEnemyScale']>} o @param {import('../../shared/ruleset.js').EnemyFold | null | undefined} f
+   */
+  _withAscension(o, f) {
+    if (!f) return o;
+    const supply = (o.supplyHpMul ?? 1) * f.supplyHp;
+    const aspdAdd = (o.aspdAdd ?? 0) + f.aspdAdd;
+    return {
+      hpMul: o.hpMul * f.hp, atkMul: o.atkMul * f.atk, speedMul: o.speedMul * f.speed,
+      ...(supply !== 1 ? { supplyHpMul: supply } : {}),
+      ...(aspdAdd !== 0 ? { aspdAdd } : {}),
+    };
   }
 
   /**
@@ -736,22 +776,23 @@ export class GameData {
   /**
    * Enemy multipliers of round r for every enemy but the leaders (their parts, escorts and the 特训 enemies included):
    * baseEnemyScale — a custom match changes them only through its round effects (maintainer decision 2026-12-04: no
-   * percents for them). The leaders take leaderScale.
+   * percents for them), under 升天 with its step's fold on top (ascensionScales `enemy`). The leaders take leaderScale.
    * @param {number} r
    */
   enemyScale(r) {
-    return this.baseEnemyScale(r);
+    return this._withAscension(this.baseEnemyScale(r), this.ascensionScales()?.enemy);
   }
 
   /**
    * Multipliers of the leaders of round r (the 最终攻势 / 隐秘核心 leaders: their ATK / speed / DEF / RES — HP is the shared
    * pool, bossHpMul — and their mid-fight summons, content/bosses.js summonMods, which take the HP too): the round's
-   * (baseEnemyScale), under a custom 规则 match times its 敌方领袖 percents (their speed keeps the round's); `defMul` /
+   * (baseEnemyScale; under 升天 with its step's leader fold on top, ascensionScales `leader`), under a custom 规则 match
+   * times its 敌方领袖 percents (their speed keeps the round's); `defMul` /
    * `resMul` only when not 100 % (a spawn reads a missing one as 1; RES stays ≤ 100 in the unit's stats, units.js).
    * @param {number} r
    */
   leaderScale(r) {
-    const base = this.baseEnemyScale(r);
+    const base = this._withAscension(this.baseEnemyScale(r), this.ascensionScales()?.leader);
     const l = this.custom?.leaders;
     if (!l) return base;
     /** @param {number | undefined} v */

@@ -53,7 +53,7 @@ import { DEFAULT_SEASON, SEASONS, isSeasonId, seasonDataDir, seasonFeature } fro
 import { pickCoreBonds, powersOf } from './diy-bonds.mjs';
 import { UI_THEME_SEASONS } from '../shared/protocol.js';
 import { buildCards, cardExtra, CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
-import { ENEMY_FOLD_START, enemyEffectStep, enemySupplyBuff } from '../shared/ruleset.js';
+import { ENEMY_FOLD_START, enemyEffectStep, enemySupplyBuff, ASCENSION_EFFECT_IDS, ASCENSION_EFFECT_SEASON, ascensionScales } from '../shared/ruleset.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
 import { normalizeFlat } from './gamedata-flat.mjs';
 import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPath, waveOrigin } from './level-fields.mjs';
@@ -6819,7 +6819,35 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       ...borrowedBossListConstants(ac),
     },
     ...uiThemesOf(ac),
+    ...ascensionConfig(),
   };
+}
+
+/**
+ * The 升天 ladder's enemy effects (feat; shared/ruleset.js ASCENSION_LADDER) for a season with the switch `ascension`
+ * (shared/seasons.js): config.json `ascension.effects`, the records of the ENEMY effects the ladder names as
+ * ASCENSION_EFFECT_SEASON's generated effects.json has them (data/seasons/<that season>/effects.json — build that season
+ * first), their id, type and buffs as they are: the match folds them as round effects (server/match/gamedata.js ascensionScales). An id
+ * that file lacks as an ENEMY effect stops the build, and so does a step the match could not fold.
+ */
+function ascensionConfig() {
+  if (!seasonFeature(SEASON, 'ascension')) return {};
+  const file = join(ROOT, 'data', seasonDataDir(ASCENSION_EFFECT_SEASON), 'effects.json');
+  if (!existsSync(file)) throw new Error(`ascension: ${file} is missing (build --season ${ASCENSION_EFFECT_SEASON} first)`);
+  const fx = JSON.parse(readFileSync(file, 'utf8'));
+  const effects = {};
+  for (const id of ASCENSION_EFFECT_IDS) {
+    const rec = fx[id];
+    if (!rec || rec.effectType !== 'ENEMY' || !Array.isArray(rec.buffs) || !rec.buffs.length) {
+      throw new Error(`ascension: ${file} has no ENEMY effect ${id} (shared/ruleset.js ASCENSION_LADDER)`);
+    }
+    // what the match folds: the buffs (the names and descriptions stay that season's texts, its effects.json and overlays —
+    // 规程 is CN-only, so this season's EN overlay would have none of them)
+    effects[id] = { effectId: rec.effectId, effectType: rec.effectType, buffs: rec.buffs };
+  }
+  const asc = { season: ASCENSION_EFFECT_SEASON, effects };
+  for (let step = 1; ascensionScales(step, asc, () => true, true); step++);
+  return { ascension: asc };
 }
 
 /** The voice packs a theme of skinDataDict may name (voicePackType); another value stops the build. */

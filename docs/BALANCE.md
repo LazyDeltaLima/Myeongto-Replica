@@ -309,6 +309,29 @@ The previous pass layered per-round enemy HP × s / ATK × √s (all 8 modes, e.
 `bossHpMul()` = 1, `bossPoolHp()` = the official pool). Difficulty questions are now answered by measuring (§3), not by
 tuning. `tools/balance.mjs --tuning` remains accepted and has no effect on the numbers.
 
+**升天** (a remake difficulty above 终极, maintainer decisions 2026-12-18 / 2026-12-21, hidden until released; not a
+tuning of the official modes, which keep the official numbers): a 升天 match adds its step's rules on top of the official
+table — `shared/ruleset.js ASCENSION_LADDER`, played by `GameData.ascensionScales` (`enemyScale` / `leaderScale` /
+`bossHpMul`; `docs/rules/sim.md` 「승천 사다리」). The steps were measured on whole runs (the maintainer's play model,
+top-player variant for solo, the co-op model for 4 players) against 终极 [ASSUMED·관리자 플레이 모델]:
+
+| step | adds | leader HP solo / co-op | solo avg / bad luck (%p) | co-op 4 avg (%p) |
+|---|---|---|---|---|
+| A1 | 攻坚装备XL `aceffect_enemy_19` (ATK +10 %, HP +8 %), not on the leaders | — | −4.3 / −2.0 | −4.7 |
+| A2 | leader HP | ×1.1 / ×1.2 | −5.0 / −5.7 | −4.7 |
+| A3 | 攻坚装备XLVII `aceffect_enemy_26` (ATK +5 %) | | −9.0 / −9.3 | −8.7 |
+| A4 | leader HP | ×1.2 / ×1.4 | −10.3 / −12.3 | −9.3 |
+| A5 | attack speed +10 (leaders too) | | −12.7 / −13.7 | −15.3 |
+| A6 | leader HP | ×1.3 / ×1.6 | −13.0 / −17.0 | −17.3 |
+| A7 | 攻坚装备XXXV `aceffect_enemy_15` (HP +4 %, attack speed +5) | | −16.3 / −21.0 | −18.0 |
+| A8 | leader HP | ×1.4 / ×1.8 | −18.0 / −24.0 | −21.3 |
+| A9 | 攻坚装备XXXIX `aceffect_enemy_18` (ATK +10 %) in place of XLVII | | −20.7 / −24.7 | −24.7 |
+| A10 | leader HP | ×1.5 / ×2.0 | −24.0 / −29.3 | −30.7 |
+
+Every step's effects reach every enemy from round 1 (escorts and 特训 enemies included); their HP buffs skip the 器物
+hit-count keys as 补给线's do. The co-op column was measured before the three card / relic picks moved to rounds 4 / 7 / 10
+and before A1's effect; the solo column with both. The picks themselves are not in the match yet.
+
 ---
 
 ## 5. Bots (server/match/bot.js)

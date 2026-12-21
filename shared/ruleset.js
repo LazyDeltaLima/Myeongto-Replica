@@ -765,6 +765,88 @@ export function enemySupplyBuff(effects) {
   };
 }
 
+// ---- 升天 ladder -------------------------------------------------------------------------------------------------
+
+/** The season whose ENEMY effects the 升天 ladder plays (规程; tools/build-data.mjs carries their records). */
+export const ASCENSION_EFFECT_SEASON = 'act3autochess';
+
+/**
+ * The 升天 ladder (feat, maintainer decisions 2026-12-18 / 2026-12-21; [ASSUMED·자료 없음: the official game has no such
+ * difficulty — the numbers were set on the maintainer's play model]): step n plays the rules of steps 1..n on top of
+ * 终极模拟, on every enemy from round 1 to the end — the steps differ only in numbers. A rule is one of
+ *   { effect, leaders?, replaces? }  an ENEMY effect of ASCENSION_EFFECT_SEASON (its record: config.json
+ *                                    `ascension.effects`, tools/build-data.mjs), folded as a round's effect
+ *                                    (enemyEffectStep: its max_hp buff skips the 器物 hit-count keys its enemy_exclude
+ *                                    lists); `leaders: false` keeps it off the 最终攻势 / 隐秘核心 leaders and their summons
+ *                                    (escorts and 特训 enemies take it); `replaces`: in place of that earlier effect
+ *   { aspdAdd }                      attack speed added to every enemy's, the leaders' too
+ *   { leaderHp: { solo, coop } }     the leaders' shared HP pool × that, in place of the earlier step's
+ * One table: the match (server/match/gamedata.js ascensionScales), the generator and the measurement tools read it.
+ */
+export const ASCENSION_LADDER = Object.freeze([
+  Object.freeze({ effect: 'aceffect_enemy_19', leaders: false }), // A1 攻坚装备XL: ATK +10 %, HP +8 %
+  Object.freeze({ leaderHp: Object.freeze({ solo: 1.1, coop: 1.2 }) }), // A2
+  Object.freeze({ effect: 'aceffect_enemy_26' }), // A3 攻坚装备XLVII: ATK +5 %
+  Object.freeze({ leaderHp: Object.freeze({ solo: 1.2, coop: 1.4 }) }), // A4
+  Object.freeze({ aspdAdd: 10 }), // A5
+  Object.freeze({ leaderHp: Object.freeze({ solo: 1.3, coop: 1.6 }) }), // A6
+  Object.freeze({ effect: 'aceffect_enemy_15' }), // A7 攻坚装备XXXV: HP +4 %, attack speed +5
+  Object.freeze({ leaderHp: Object.freeze({ solo: 1.4, coop: 1.8 }) }), // A8
+  Object.freeze({ effect: 'aceffect_enemy_18', replaces: 'aceffect_enemy_26' }), // A9 攻坚装备XXXIX (ATK +10 %) for XLVII
+  Object.freeze({ leaderHp: Object.freeze({ solo: 1.5, coop: 2.0 }) }), // A10
+]);
+
+/** The ENEMY effect ids the ladder names, in ladder order (what tools/build-data.mjs carries). */
+export const ASCENSION_EFFECT_IDS = Object.freeze([...new Set(ASCENSION_LADDER.flatMap((r) => ('effect' in r ? [r.effect] : [])))]);
+
+/**
+ * The rules of 升天 step `step` (steps 1..step of ASCENSION_LADDER): its effects in order (an effect `replaces` names
+ * left out), the attack speed added and the leader HP multipliers; null for no step (anything but 1..ladder length).
+ * @param {unknown} step
+ * @returns {{ effects: { id: string, leaders: boolean }[], aspdAdd: number, leaderHp: { solo: number, coop: number } } | null}
+ */
+export function ascensionRules(step) {
+  if (!Number.isInteger(step) || /** @type {number} */ (step) < 1 || /** @type {number} */ (step) > ASCENSION_LADDER.length) return null;
+  /** @type {{ id: string, leaders: boolean }[]} */
+  let effects = [];
+  let aspdAdd = 0;
+  let leaderHp = { solo: 1, coop: 1 };
+  for (const r of ASCENSION_LADDER.slice(0, /** @type {number} */ (step))) {
+    if ('effect' in r) {
+      if ('replaces' in r) effects = effects.filter((e) => e.id !== r.replaces);
+      effects.push({ id: r.effect, leaders: !('leaders' in r) || r.leaders !== false });
+    }
+    if ('aspdAdd' in r) aspdAdd += r.aspdAdd;
+    if ('leaderHp' in r) leaderHp = { ...r.leaderHp };
+  }
+  return { effects, aspdAdd, leaderHp };
+}
+
+/**
+ * What 升天 step `step` does to a match (server/match/gamedata.js): `enemy` / `leader` the folds (enemyEffectStep from
+ * ENEMY_FOLD_START) every non-leader enemy and the leaders (with their summons) take on top of the round's, `leaderHp`
+ * the pool multiplier of a solo or co-op match; null for no step. `asc` is config.json `ascension` (its `effects`
+ * records); `supplyOf` the match season's enemySupplyBuff (a borrowed effect folds as the own ones). An effect the
+ * records lack stops it: the data was built without the ladder's effects.
+ * @param {unknown} step @param {unknown} asc @param {(b: EffectBuff) => boolean} supplyOf @param {boolean} solo
+ * @returns {{ enemy: EnemyFold, leader: EnemyFold, leaderHp: number } | null}
+ */
+export function ascensionScales(step, asc, supplyOf, solo) {
+  const rules = ascensionRules(step);
+  if (!rules) return null;
+  const buffs = enemyEffectBuffs(isObj(asc) ? asc.effects : null);
+  for (const e of rules.effects) {
+    if (!buffs(e.id).length) throw new Error(`升天 A${step}: config.json ascension.effects has no ENEMY effect ${e.id} (tools/build-data.mjs)`);
+  }
+  /** @param {boolean} leader @returns {EnemyFold} */
+  const fold = (leader) => {
+    let s = ENEMY_FOLD_START;
+    for (const e of rules.effects) if (!leader || e.leaders) s = enemyEffectStep(s, e.id, buffs, supplyOf);
+    return rules.aspdAdd ? enemyEffectStep(s, { aspdAdd: rules.aspdAdd }, buffs, supplyOf) : { ...s };
+  };
+  return { enemy: fold(false), leader: fold(true), leaderHp: solo ? rules.leaderHp.solo : rules.leaderHp.coop };
+}
+
 /** A mode record as the round effects read it (config.json modes[id]). @typedef {{ type?: string, difficulty?: string, spRounds?: unknown, enemyScale?: Record<string, Record<string, number>>, enemyEffects?: Record<string, unknown> }} EffectMode */
 
 /**

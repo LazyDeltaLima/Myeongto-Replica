@@ -16,7 +16,8 @@
 //                                              classic): which remake conveniences the match turns on (this.ruleset.options);
 //                                              a custom one carries its settings (this.ruleset.custom)
 //   opts.ascension 1..10 (optional)            the step of a 升天 match (ruleset preset `ascension`, server/lobby.js 「升天」;
-//                                              ignored under any other preset): this.ascension, m.public `ascension`
+//                                              ignored under any other preset): this.ascension, m.public `ascension`; its
+//                                              GameData plays the step's ladder rules (gamedata.js ascensionScales)
 //   opts.size        4 | 8 (optional)            a co-op room's size (shared/constants.js ROOM_SIZES; missing = 4): 8 = the
 //                                              8-player mode, whose numbers come from config.eightPlayer (gamedata.js),
 //                                              scaled by opts.seats.length (5–8 players)
@@ -323,7 +324,7 @@ export class Match {
     // 8-player numbers — scaled by the seats the match starts with and fixed for it: a player eliminated or gone later
     // changes them no more than in a 4-player match (maintainer decision 2026-11-01)
     this.gd = new GameData(this.data, this.modeId, this.ruleset.custom ?? null,
-      { seats: this.size, players: opts.seats.length });
+      { seats: this.size, players: opts.seats.length, ascension: this.ascension });
     if (!this.difficulty) this.difficulty = this.gd.difficulty;
     this.isSolo = this.mode === 'solo' || this.gd.isSolo;
     /** 「AI 队友最后选择」 (opts.aiPicksLast, GitHub #338): humans draft before AI seats (MatchPhases.humansFirst) */
