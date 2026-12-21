@@ -1288,5 +1288,5 @@ export function CustomSummary({ rules, store: st, roomMode, difficulty, grade = 
   const mode = DIFFICULTIES.includes(diff) ? getMode(modeIdFor(roomMode === 'solo' ? 'solo' : 'coop', diff, graded ? grade : null)) : null;
   const n = customDiffs(rules, { bans: officialBans(getConfig(), diff, size), rounds: mode?.lastRound ?? null, difficulty: mode?.difficulty ?? null }).length;
   const p = st.presets.find((x) => x.id === st.active && JSON.stringify(x.rules) === JSON.stringify(rules));
-  return html`<span class="lobby-rules__sum" data-testid="custom-summary">${p ? html`<b>${p.name}</b> · ` : null}${t('与官方不同的设置 {n} 项', { n })}</span>`;
+  return html`<span class="lobby-rules__sum" data-testid="custom-summary">${p ? html`<b>${p.name}</b>${t('，')}` : null}${t('与官方不同的设置 {n} 项', { n })}</span>`;
 }

@@ -529,7 +529,7 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
         // the words as the active language has them, its fallbacks included (a pack need not hold every string)
         const say = (s) => page.evaluate(async (s) => (await import('/shared/i18n.js')).t(s), s);
         await page.waitForFunction((label) => document.querySelector('.spov')?.getAttribute('aria-label') === label, {}, await say('教鞭选择'));
-        assert.equal(await page.$eval('.spov__title', (el) => el.textContent), `${await say('教鞭 · 战术特训')}|${await say('请选择一项战术特训')}`);
+        assert.equal(await page.$eval('.spov__title', (el) => el.textContent), `${await say('教鞭：战术特训')}|${await say('请选择一项战术特训')}`);
         assert.match(await page.$eval('.spov__sub', (el) => el.textContent), new RegExp(await say('休整期结束时未选择将自动选定')));
         assert.equal(await page.$eval('[data-testid="ready-why"]', (el) => el.textContent), await say('请先完成教鞭选择'));
         assert.equal((await mockState(page)).personalChoice.id, first.id, 'language switch keeps the same pending offer');

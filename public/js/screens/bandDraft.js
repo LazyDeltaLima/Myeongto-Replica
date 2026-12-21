@@ -428,7 +428,7 @@ export function PresetPicker({ choice, presets, off, locked, onChoice, keep = tr
   const cur = opts.find((o) => o.v === choice) || opts[0];
   const ban = localAsset('ui/outer', 'img_bond_banned');
   /** @param {PresetOption} o */
-  const tip = (o) => [o.label, o.empty && t('尚未设置预设'), o.off && t('本局禁用')].filter(Boolean).join(' · ');
+  const tip = (o) => [o.label, o.empty && t('尚未设置预设'), o.off && t('本局禁用')].filter(Boolean).join(t('，'));
   // 保持当前编队 ✓ / 不使用预设 − (glyphs: they have no faction icon)
   /** @param {PresetOption} o */
   const icon = (o) => () => html`<span class=${cx('dd__i', 'draft-preset__icw', o.empty && 'is-empty', o.off && !ban && 'is-off')} title=${tip(o)} style=${o.f ? `--fac:${o.f.color}` : null}>
@@ -481,7 +481,7 @@ export function DraftPresetRow({ band, choice, link, presets, base, live, off, l
     <${PresetPicker} choice=${choice} presets=${presets} off=${off} locked=${locked} onChoice=${onChoice} />
     <div class="draft-preset__slots">${groups.map((g) => html`<div key=${g.tier ?? '?'} class="draft-preset__grp" data-tier=${g.tier ?? ''}
         style=${g.tier ? `--gc: var(--tier-${g.tier})` : null}>
-      ${g.tier ? html`<span class="draft-preset__tier" title=${[t('{tier}阶 自选', { tier: g.tier }), g.shop && t('调度中心等级 {level} 起出现在商店', { level: g.shop })].filter(Boolean).join(' · ')}>
+      ${g.tier ? html`<span class="draft-preset__tier" title=${[t('{tier}阶 自选', { tier: g.tier }), g.shop && t('调度中心等级 {level} 起出现在商店', { level: g.shop })].filter(Boolean).join(t('，'))}>
         <${TierChip} tier=${g.tier} size="sm" /></span>` : null}
       ${g.slots.map(({ id, tier }) => {
         const u = pickUnit(picks[id]);
@@ -493,10 +493,10 @@ export function DraftPresetRow({ band, choice, link, presets, base, live, off, l
           return html`<button key=${id} type="button" class="draft-preset__slot is-empty is-edit" data-slot=${id} title=${add} aria-label=${add}
             data-testid="draft-preset-add" onClick=${() => onEdit(id)}><${ChessIcon} title=${add} class="draft-preset__ava" /></button>`;
         }
-        const tip = [t('{tier}阶', { tier: tier || '?' }), name, gone && t('本局禁用')].filter(Boolean).join(' · ');
+        const tip = [t('{tier}阶', { tier: tier || '?' }), name, gone && t('本局禁用')].filter(Boolean).join(t('，'));
         if (onEdit && !locked) {
-          const swap = `${tip} · ${t('更换')}`;
-          const rm = `${tip} · ${t('清空')}`;
+          const swap = `${tip}${t('，')}${t('更换')}`;
+          const rm = `${tip}${t('，')}${t('清空')}`;
           return html`<span key=${id} class=${cx('draft-preset__slot', 'is-edit', gone && 'is-off')} data-slot=${id}>
             <button type="button" class="draft-preset__hit" title=${swap} aria-label=${swap} data-testid="draft-preset-swap" onClick=${() => onEdit(id)}>
               <${ChessIcon} src=${skinPic(u, 'avatar', sk, { own: true }) || pickAvatar(m, u)} name=${name} banned=${gone} title=${swap} class="draft-preset__ava" />
@@ -848,7 +848,7 @@ export function BandDraftScreen() {
         </div>` : html`<p class="t-dim draft-detail__body">${t('选择一个策略查看详情')}</p>`}
         <div class="draft-detail__actions">
           ${confirmOn && inDraft ? html`<div class="draft-confirm" role="status" data-testid="draft-confirm">
-            <b>${t('策略已确定 · 编队确认')}</b>
+            <b>${t('策略已确定，编队确认')}</b>
             <p>${t('倒计时结束前仍可在上方更改自选预设，更改后立即套用。全员准备完毕后立即开始')}</p>
             <${Button} variant="primary" size="lg" icon="check" active=${meReady} disabled=${meReady} loading=${busy === 'ready'}
               data-testid="draft-ready" onClick=${readyUp}>${meReady ? t('已准备') : t('准备完毕')}<//>

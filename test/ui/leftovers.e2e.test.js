@@ -167,7 +167,7 @@ describe('client leftovers — mock harness', { skip: !ENABLED && 'set SP_E2E=1 
     ({ page, problems } = await open('phase=FINAL_ASSAULT&variant=drain'));
     await page.waitForSelector('.otwarn[data-state="drain"]', { timeout: 3000 });
     const d1 = await page.$eval('.otwarn', (el) => el.textContent);
-    assert.match(d1, /超时 · 生命值 −1\/秒/);
+    assert.match(d1, /超时：生命值 −1\/秒/);
     assert.ok(await page.$('.gtop__center .lp--danger'), 'the team LP tower turns red');
     const lost = async () => Number((await page.$eval('.otwarn__lost b', (el) => el.textContent)) || 0);
     const l1 = await lost();

@@ -110,8 +110,8 @@ export const seasonName = (id) => t(seasonInfo(id).name);
  * static one is 盟约's). @param {string} id
  */
 export const seasonTitle = (id) => (seasonOf(id) === DEFAULT_SEASON
-  ? t('卫戍协议：盟约 · STRONGHOLD PROTOCOL')
-  : t('卫戍协议：{season} · STRONGHOLD PROTOCOL', { season: seasonName(id) }));
+  ? t('卫戍协议：盟约 / STRONGHOLD PROTOCOL')
+  : t('卫戍协议：{season} / STRONGHOLD PROTOCOL', { season: seasonName(id) }));
 
 /** The remembered pick (boot). @returns {string|null} */
 export function loadPickedSeason() {

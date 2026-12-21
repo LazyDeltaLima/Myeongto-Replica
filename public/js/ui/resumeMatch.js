@@ -72,10 +72,10 @@ export function ResumeMatchButton() {
         <${Button} variant="primary" icon="check" data-testid="resume-take-over" disabled=${busy} onClick=${() => takeOver(confirm)}>${t('在此页面继续')}<//>` : null}>
       ${confirm ? html`
         <p>${t('此对局正在本浏览器的其他窗口中进行。在此窗口继续后，另一个窗口将断开。')}</p>
-        <p><b>${t('{name} · 同盟 {code}', { name: confirm.name || t('博士'), code: confirm.code || '—' })}</b></p>`
+        <p><b>${t('{name}（同盟 {code}）', { name: confirm.name || t('博士'), code: confirm.code || '—' })}</b></p>`
       : html`
         <p>${t('选择已关闭窗口的对局。服务器重启或对局过期后无法恢复。')}</p>
         ${items.map((item) => html`<${Button} key=${item.id} variant="secondary" block=${true} disabled=${busy} onClick=${() => resume(item)}>
-          ${t('{name} · 同盟 {code}', { name: item.name || t('博士'), code: item.code || '—' })}<//>`)}`}
+          ${t('{name}（同盟 {code}）', { name: item.name || t('博士'), code: item.code || '—' })}<//>`)}`}
     <//>`;
 }

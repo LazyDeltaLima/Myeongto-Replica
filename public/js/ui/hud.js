@@ -388,7 +388,7 @@ export function OvertimeWarning({ ot }) {
       <${LocalSprite} name="blood_icon" class="otwarn__icon" fallback=${html`<${Icon} name="rook" class="otwarn__icon" />`} />
     </span>
     <span class="otwarn__tag">DOT</span>
-    <span class="otwarn__txt">${tParts('超时 · 生命值 {n}/秒', { n: html`<b class="num">−${ot.perSec}</b>` })}</span>
+    <span class="otwarn__txt">${tParts('超时：生命值 {n}/秒', { n: html`<b class="num">−${ot.perSec}</b>` })}</span>
     ${/** @type {number} */ (ot.lost) > 0 ? html`<span class="otwarn__lost">${t('已流失')} <b class="num">${ot.lost}</b></span>` : null}
     <span key=${ot.secs} class="otwarn__tick num" aria-hidden="true">−${ot.perSec}</span>
   </div>`;
@@ -496,7 +496,7 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
           chev=${btn.left.back ? '◀◀' : null} on=${!!drawer && !pen} onClick=${onLeft} testid="check-player" pack=${theme} />
       <//>
       ${pf.band && theme ? html`<div class="gtop__band--pf" role="status" title=${lpTip || undefined}
-          aria-label=${`${t('回合')} ${roundText} · ${t('目标生命值')} ${Number.isFinite(lp) ? lp : '--'}`}>
+          aria-label=${`${t('回合')} ${roundText}${t('，')}${t('目标生命值')} ${Number.isFinite(lp) ? lp : '--'}`}>
         <${LiveRegBand} pack=${theme} pub=${pub} hud=${hud} round=${roundText} lp=${Number.isFinite(lp) ? lp : null} pending=${pending}
           miss=${phase === PHASE.UNITE ? miss : null} still=${themeStill} />
       </div>` : html`<div class="roundbox">

@@ -290,26 +290,26 @@ export function MatchQueueDialog({ onPublic = null, inline = false }) {
   const run = (/** @type {string} */ kind, /** @type {{ t: string, [key: string]: unknown }} */ msg) => go(kind, () => net.request(msg.t, msg));
   const cancel = () => run('cancel', { t: 'room.unqueue' });
   const cap = seatsOf(queue.size);
-  // waiting for 快速匹配: no ruleset or size yet; once a group forms its ruleset and size (「经典 · 4人」)
+  // waiting for 快速匹配: no ruleset or size yet; once a group forms its ruleset and size (「经典 / 4人」)
   const quickWait = queue.quick && !queue.found;
-  const name = t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[queue.difficulty] || queue.difficulty) + (quickWait ? ` · ${t('快速匹配')}`
-    : (queue.ruleset ? ` · ${presetName(queue.ruleset)}` : '') + (queue.quick || cap !== MAX_SEATS ? ` · ${t('{n}人', { n: cap })}` : ''))
-    + (queue.quick && queue.found ? ` · ${t('快速匹配')}` : '');
+  const name = t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[queue.difficulty] || queue.difficulty) + (quickWait ? ` / ${t('快速匹配')}`
+    : (queue.ruleset ? ` / ${presetName(queue.ruleset)}` : '') + (queue.quick || cap !== MAX_SEATS ? ` / ${t('{n}人', { n: cap })}` : ''))
+    + (queue.quick && queue.found ? ` / ${t('快速匹配')}` : '');
 
   if (queue.found?.vote) {
     const f = queue.found, v = f.vote;
     const answered = f.mine || v.no;
     return html`<${Modal} open=${true} tone="amber" micro="START NOW" title=${t('提前开始投票')} closeOnBackdrop=${false} class="queue-dialog"
       actions=${answered
-        ? html`<span class="queue-dialog__wait"><${Spinner} size="sm" />${f.mine ? t('已赞成 · 等待其他博士投票…') : t('已反对 · 等待其他博士投票…')}</span>`
+        ? html`<span class="queue-dialog__wait"><${Spinner} size="sm" />${f.mine ? t('已赞成，等待其他博士投票…') : t('已反对，等待其他博士投票…')}</span>`
         : html`<${Button} variant="secondary" loading=${busy === 'decline'} onClick=${() => run('decline', { t: 'room.queueAccept', accept: false })}>${t('继续等待')}<//>
           <${Button} variant="primary" icon="play" loading=${busy === 'accept'} onClick=${() => run('accept', { t: 'room.queueAccept', accept: true })}>${t('赞成开始')}<//>`}>
       <div class="queue-dialog__body">
         <${Countdown} deadline=${f.deadline} total=${f.total} warnAt=${5} label="VOTE" onWarn=${answered ? null : timerCue} />
         <div class="queue-dialog__lines">
-          <span class="queue-dialog__mode">${t('同盟模拟')} · ${name}</span>
+          <span class="queue-dialog__mode">${t('同盟模拟')} / ${name}</span>
           <span>${v.by ? t('{name} 提议以当前人数开始', { name: v.by }) : t('有博士提议以当前人数开始')}</span>
-          <span class="t-lo">${t('赞成 {yes} · 反对 {no} / {players}', { yes: f.accepted, no: v.declined, players: f.players })}</span>
+          <span class="t-lo">${t('赞成 {yes}，反对 {no}（共 {players} 名）', { yes: f.accepted, no: v.declined, players: f.players })}</span>
           <span class="t-lo">${t('满 {n} 名赞成即由赞成的博士开始，其余博士继续匹配', { n: v.need })}</span>
         </div>
       </div>
@@ -326,7 +326,7 @@ export function MatchQueueDialog({ onPublic = null, inline = false }) {
       <div class="queue-dialog__body">
         <${Countdown} deadline=${f.deadline} total=${f.total} warnAt=${5} label="CONFIRM" onWarn=${f.mine ? null : timerCue} />
         <div class="queue-dialog__lines">
-          <span class="queue-dialog__mode">${t('同盟模拟')} · ${name}${queue.anySeason ? ` · ${t('所有赛季')}` : ''}</span>
+          <span class="queue-dialog__mode">${t('同盟模拟')} / ${name}${queue.anySeason ? ` / ${t('所有赛季')}` : ''}</span>
           ${f.room ? html`<${FoundRoom} room=${f.room} season=${f.season} difficulty=${queue.difficulty} />`
             : html`<span>${t('{players} 名博士', { players: f.players })}</span>
               <span class="t-lo">${t('已接受 {accepted}/{players}', { accepted: f.accepted, players: f.players })}</span>`}
@@ -346,13 +346,13 @@ export function MatchQueueDialog({ onPublic = null, inline = false }) {
     <div class="queue-dialog__body">
       <div class="queue-dialog__clock num">${mmss(Date.now() - queue.since)}</div>
       <div class="queue-dialog__lines">
-        <span class="queue-dialog__mode">${t('同盟模拟')} · ${name}</span>
+        <span class="queue-dialog__mode">${t('同盟模拟')} / ${name}</span>
         ${quickWait ? html`<span>${t('同难度等待中的博士：{count}', { count: queue.count })}</span>
           <span class="t-lo">${t('规则、人数不限，进入空位')}</span>`
         : html`<span>${t('排队中的博士：{count}/{n}', { count: Math.min(cap, queue.count), n: cap })}</span>
           <span class="t-lo">${t('凑齐 {n} 名博士后开始', { n: cap })}</span>`}
         ${cap > MAX_SEATS ? html`<span class="t-lo">${t('满 {n} 名可投票提前开始', { n: LARGE_MIN_PLAYERS })}</span>` : null}
-        ${late ? html`<span class="queue-dialog__offer" data-testid="queue-public-line">${t('超过 1 分钟仍未凑齐 · 以公开联合等待，同条件匹配的博士会加入，空位也可由 AI 队友补上')}</span>` : null}
+        ${late ? html`<span class="queue-dialog__offer" data-testid="queue-public-line">${t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入，空位也可由 AI 队友补上')}</span>` : null}
       </div>
     </div>
   <//>`;
@@ -384,13 +384,13 @@ export function QueueWait({ onPublic = null }) {
     ? html`<${Button} variant="primary" icon="play" loading=${busy === 'vote'} data-testid="queue-vote" onClick=${() => go('vote', () => net.request('room.queueVote', {}))}>${t('提议提前开始')}<//>`
     : late ? html`<${Button} variant="primary" icon="signal" loading=${busy === 'public'} data-testid="queue-public"
       onClick=${() => go('public', () => onPublic(queue))}>${t('以公开联合等待')}<//>` : null;
-  const count = queue.quick ? t('同难度 {count} 名 · 规则、人数不限', { count: queue.count })
-    : cap > MAX_SEATS ? t('{count}/{n} · 满 {m} 名可投票提前开始', { count: Math.min(cap, queue.count), n: cap, m: LARGE_MIN_PLAYERS })
-      : t('{count}/{n} · 凑齐 {n} 名后开始', { count: Math.min(cap, queue.count), n: cap });
+  const count = queue.quick ? t('同难度 {count} 名，规则、人数不限', { count: queue.count })
+    : cap > MAX_SEATS ? t('{count}/{n}，满 {m} 名可投票提前开始', { count: Math.min(cap, queue.count), n: cap, m: LARGE_MIN_PLAYERS })
+      : t('{count}/{n}，凑齐 {n} 名后开始', { count: Math.min(cap, queue.count), n: cap });
   return [
     html`<p key="h" class="proto-hint">${late
-      ? html`<span class="proto-wait__offer" data-testid="queue-public-line">${t('超过 1 分钟仍未凑齐 · 以公开联合等待，同条件匹配的博士会加入')}</span>`
-      : html`<span data-testid="queue-wait-hint">${t('匹配中也可使用列表 · 从列表加入将退出匹配')}</span>`}</p>`,
+      ? html`<span class="proto-wait__offer" data-testid="queue-public-line">${t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入')}</span>`
+      : html`<span data-testid="queue-wait-hint">${t('匹配中也可使用列表。从列表加入将退出匹配')}</span>`}</p>`,
     html`<div key="t" class="proto-target" data-testid="queue-target"><span class="proto-target__k">${t('匹配对象')}</span>
       <${ModeCapsule} season=${queue.anySeason ? 'all' : queue.season} quick=${queue.quick} ruleset=${queue.ruleset} difficulty=${queue.difficulty}
         size=${queue.quick ? null : cap} testid="queue-target-capsule" /></div>`,
@@ -424,14 +424,14 @@ function FoundRoom({ room, season, difficulty }) {
 }
 
 /**
- * The confirmation's custom block: 「自定义 · 与官方不同的设置 n 项」 and the lines (customFound).
+ * The confirmation's custom block: 「自定义，与官方不同的设置 n 项」 and the lines (customFound).
  * @param {{ custom: unknown, difficulty: string, size: number, season: unknown }} props
  */
 function FoundCustom({ custom, difficulty, size, season }) {
   useCustomNames(season);
   const { n, lines } = customFound(custom, difficulty, size, season);
   return html`<div class="queue-dialog__custom" data-testid="found-custom">
-    <b>${presetName('custom')} · ${t('与官方不同的设置 {n} 项', { n })}</b>
+    <b>${presetName('custom')}${t('，')}${t('与官方不同的设置 {n} 项', { n })}</b>
     ${lines.length ? html`<ul>${lines.map((l, i) => html`<li key=${i}>${l.text}${l.items
       ? html`<ul>${l.items.map((x, j) => html`<li key=${j}>${x}</li>`)}</ul>` : null}</li>`)}</ul>` : null}
   </div>`;

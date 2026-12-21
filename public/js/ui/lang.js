@@ -168,7 +168,7 @@ export const htmlLang = (code) => (code === DEFAULT_LANG ? 'zh-CN' : code);
  * title follow the language.
  */
 /** The browser tab's title in the current language: the default season's until ui/season.js names the one on screen. */
-let docTitle = () => t('卫戍协议：盟约 · STRONGHOLD PROTOCOL');
+let docTitle = () => t('卫戍协议：盟约 / STRONGHOLD PROTOCOL');
 
 /**
  * Who names the tab (ui/season.js installSeasons: the season on screen); applied now and on every language switch.

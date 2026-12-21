@@ -144,7 +144,7 @@ export function EquipReplaceDialog({ request, getItem = () => null, busy = false
   const swapIcon = localAsset('ui/battle', 'equip_replace_replace_icon');
   // A focused button owns Enter through its native click, including Cancel and the item options.
   return html`<div class="eqr-host" style=${style} onKeyDown=${(/** @type {KeyboardEvent & { target: HTMLElement | null }} */ e) => { if (e.key === 'Enter' && e.target?.tagName !== 'BUTTON' && chosen && !busy) { e.preventDefault(); onConfirm(chosen.uid); } }}>
-    <${Modal} open=${true} tone="red" class="eqr" width="min(7.6rem, 96vw)" micro="EQUIPMENT · REPLACE" title=${t('替换装备')} onClose=${onCancel}
+    <${Modal} open=${true} tone="red" class="eqr" width="min(7.6rem, 96vw)" micro="EQUIPMENT / REPLACE" title=${t('替换装备')} onClose=${onCancel}
       actions=${html`
         <${Button} variant="secondary" icon="close" class="eqr__cancel" onClick=${onCancel}>${t('取消')}<//>
         <${Button} variant="danger" class="eqr__ok" disabled=${!chosen} loading=${busy} data-autofocus onClick=${() => chosen && onConfirm(chosen.uid)}>

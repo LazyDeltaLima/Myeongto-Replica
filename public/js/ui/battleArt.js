@@ -260,7 +260,7 @@ export function GameStartBanner({ onDone }) {
   const DOC = [[-351.1, 37.4, 11, 9, 0], [217, 67, 11, 9, 0], [399.65, -4.47, 11, 9, 0], [81.1, -39.4, 11, 9, 1],
     [247.5, -91.8, 98, 11, 2], [294, -39.6, 90, 9, 3], [-409.7, 73.4, 71, 12, 4]];
   return html`<div class=${['bart', 'bgs', art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
-      role="status" aria-live="polite" aria-label=${`${t('全局作战目标')} · ${t('通过14回合，消灭领袖')}`}>
+      role="status" aria-live="polite" aria-label=${`${t('全局作战目标')}${t('，')}${t('通过14回合，消灭领袖')}`}>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
       ${i('bgs__bg', box(0, 9.9, 1048, 296))}
       <i class="bgs__tile" style=${box(0, 9.9, 1048, 294)} aria-hidden="true"></i>
@@ -643,7 +643,7 @@ export function BossPrepare({ kind, portrait = null, team = [], onDone }) {
   const title = multi ? t('合力迎击领袖！') : hidden ? t('挑战失败不影响胜利结算') : t('迎击首领敌人');
   const plateMask = maskBox(-5.2, -20.1, 1000, 520, [0, 52, 0, 52]);
   return html`<div class=${['bart', 'bbp', `is-${kind}`, art.cls, leaving && 'is-leaving'].filter(Boolean).join(' ')} style=${art.style}
-      role="status" aria-live="polite" aria-label=${hidden ? `${t('隐藏回合已解锁')} · ${title}` : `${t('决战回合')} · ${title}`}>
+      role="status" aria-live="polite" aria-label=${hidden ? `${t('隐藏回合已解锁')}${t('，')}${title}` : `${t('决战回合')}${t('，')}${title}`}>
     <i class="bbp__blk" aria-hidden="true"></i>
     <div class="bart__c" style=${box(0, 0, 1280, 720)}>
       <div style=${plateMask.style} aria-hidden="true">

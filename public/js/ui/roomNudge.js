@@ -176,7 +176,7 @@ export function installRoomNudge({ net = defaultNet, doc = /** @type {NudgeDoc |
   net.on('room.nudged', (msg) => {
     const a = nudgeAlert(msg ?? {}, settingsStore.get());
     if (!a) return;
-    const text = `${a.title} · ${a.body}`;
+    const text = `${a.title}${t('。')}${a.body}`;
     if (!doc?.hidden) {
       if (a.shown) { audio.sfx(NUDGE_SOUND); toast(text, 'info'); }
       return;

@@ -180,7 +180,7 @@ function SeasonFilter({ value, current, offered, counts, onPick }) {
         <span class="pubrooms__sn num">${t('房间 {n}', { n: counts[id] ?? 0 })}</span>
         <span class="season-menu__check" aria-hidden="true">${id === value ? '✓' : ''}</span>
       </button>`)}
-      <div class="season-menu__foot">${t('「开始匹配」寻找这里选的赛季 · 所有赛季时博士之间按当前赛季（{season}）匹配 · 加入其他赛季的联合会切换到该赛季', { season: seasonName(current) })}</div>
+      <div class="season-menu__foot">${t('「开始匹配」寻找这里选的赛季。所有赛季时博士之间按当前赛季（{season}）匹配，加入其他赛季的联合会切换到该赛季', { season: seasonName(current) })}</div>
     </div>` : null}
   </span>`;
 }
@@ -261,7 +261,7 @@ function RoomRow({ row, fit, other, busy, onJoin, onSpectate, customOpen, onCust
     </span>
     <${RoomSeats} seats=${row.seats} size=${size} />
     <span class=${`pubroom__state${live ? ' is-live' : ''}`}><i aria-hidden="true"></i>${live
-      ? t('进行中 · 第{n}回合', { n: row.round ?? 0 }) : t('等待 {n} 分钟', { n: minutes })}</span>
+      ? t('进行中，第{n}回合', { n: row.round ?? 0 }) : t('等待 {n} 分钟', { n: minutes })}</span>
     </span>
     <span class="pubroom__act">
       ${live ? null : html`<${Button} variant="amber" size="sm" class="pubroom__join" loading=${busy === `j${row.code}`} disabled=${!free || !!busy}
@@ -334,7 +334,7 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
       onPointerLeave=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse' && custom?.hover) setCustom(null); }}>
     <header class="pubrooms__head">
       <span class="pubrooms__title"><${Icon} name="signal" /><b>${t('公开联合')}</b><i>PUBLIC ALLIANCES</i></span>
-      <span class="pubrooms__count">${t('{n} 个 · 匹配对象 {m}', { n: view.total, m: view.fits })}</span>
+      <span class="pubrooms__count">${t('{n} 个，匹配对象 {m}', { n: view.total, m: view.fits })}</span>
       <${NewRoom} onCreate=${onCreate} testid="pubrooms-new" />
       <span class="pubrooms__filter">
         <${SeasonFilter} value=${pick} current=${seasonOf(season)} offered=${offered} counts=${counts} onPick=${(/** @type {string} */ id) => { onPick(id); setCustom(null); }} />
@@ -351,7 +351,7 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
       ${view.current.map((x) => row(x, false))}
       ${view.others.map((g) => [
         html`<li key=${`d-${g.season}`} class="pubrooms__div"><b class=${g.season !== DEFAULT_SEASON ? 'is-new' : ''}>${seasonName(g.season)}</b>
-          <span>${t('其他赛季 · 加入后将切换到「{season}」赛季', { season: seasonName(g.season) })}</span></li>`,
+          <span>${t('其他赛季：加入后将切换到「{season}」赛季', { season: seasonName(g.season) })}</span></li>`,
         ...g.rows.map((x) => row(x, true)),
       ])}
       ${rows && empty ? html`<li class=${`pubrooms__empty${rows.length ? '' : ' is-none'}`} data-testid="pubrooms-empty">${rows.length ? t('没有符合筛选条件的公开联合')
@@ -360,6 +360,6 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
     </ol>
     ${customRow && anchor ? html`<${CustomPanel} key=${customRow.code} row=${customRow} anchor=${anchor} />` : null}
     </div>
-    <p class="pubrooms__foot"><${Icon} name="info" />${t('「开始匹配」会同时寻找匹配对象联合的空位与等待中的博士 · 列表中的联合可以直接加入')}</p>
+    <p class="pubrooms__foot"><${Icon} name="info" />${t('「开始匹配」会同时寻找匹配对象联合的空位与等待中的博士。列表中的联合可以直接加入')}</p>
   </div>`;
 }

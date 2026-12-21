@@ -23,7 +23,7 @@ const SECTIONS = [
  * @param {{ open: boolean, onClose: Function }} props
  */
 export function AboutModal({ open, onClose }) {
-  return html`<${Modal} open=${open} onClose=${onClose} title=${t('关于本服务器')} micro="ABOUT · LICENSE" width="7.4rem" class="about"
+  return html`<${Modal} open=${open} onClose=${onClose} title=${t('关于本服务器')} micro="ABOUT / LICENSE" width="7.4rem" class="about"
     actions=${html`<${Button} variant="primary" icon="check" data-autofocus onClick=${onClose}>${t('关闭')}<//>`}>
     ${SECTIONS.map(([head, text]) => html`<section key=${head} class="about__sec">
       <h3 class="about__head">${t(head)}</h3>
@@ -33,6 +33,6 @@ export function AboutModal({ open, onClose }) {
       <span>${t('源代码')}</span>
       <a href=${REPO_URL} target="_blank" rel="noopener noreferrer">${REPO_URL.replace(/^https:\/\//, '')}</a>
     </p>
-    <p class="about__copy">Copyright (C) 2026 Stronghold-Protocol contributors · GPL-3.0-or-later</p>
+    <p class="about__copy">Copyright (C) 2026 Stronghold-Protocol contributors / GPL-3.0-or-later</p>
   <//>`;
 }

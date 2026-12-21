@@ -637,7 +637,7 @@ describe('drafts', () => {
     const sp = normalizePersonalChoice(pub, priv, 'a');
     assert.equal(sp.id, priv.personalChoice.id);
     assert.equal(sp.family, 'bounty');
-    assert.equal(sp.name, '教鞭 · 战术特训');
+    assert.equal(sp.name, '教鞭：战术特训');
     assert.equal(sp.turnPid, 'a');
     assert.equal(sp.pickOf.size, 0);
     assert.deepEqual(sp.cards.map((c) => c.idx), [0, 1]);

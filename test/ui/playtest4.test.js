@@ -131,7 +131,7 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
   });
 
   test('教鞭 ChoiceView: personal heading, no global order or turn; timing follows PREP deadline', () => {
-    const s = sp({ name: '教鞭 · 战术特训', desc: '请选择一项战术特训', cards: sp().cards.slice(0, 2) });
+    const s = sp({ name: '教鞭：战术特训', desc: '请选择一项战术特训', cards: sp().cards.slice(0, 2) });
     for (const [solo, deadline] of [[false, 0], [true, 123456]]) {
       let confirmed = false;
       const v = ChoiceView({ pub: { players: [{ playerId: 'me', name: 'Me' }, { playerId: 'p2', name: 'P2' }], deadline }, sp: s,
@@ -158,7 +158,7 @@ describe('2: 机变 cards take two taps (select → confirm), like buying in the
     const src = read('public/js/ui/choiceOverlay.js');
     assert.match(src, /useTurnFlash\(!props\.personal && !solo && /);
     const v = ChoiceView({ pub: { players: [{ playerId: 'me', name: 'Me' }, { playerId: 'p2', name: 'P2' }], deadline: 0 },
-      sp: sp({ name: '教鞭 · 战术特训', desc: '请选择一项战术特训' }), ...me, solo: false, personal: true, turnFlash: false });
+      sp: sp({ name: '教鞭：战术特训', desc: '请选择一项战术特训' }), ...me, solo: false, personal: true, turnFlash: false });
     const hint = [...walk(v)].find((n) => hasClass(n, 'spov__turntxt'));
     assert.equal(textOf(hint), '从候选中选择一项战术特训');
     assert.ok(hasClass(hint, 'is-personal') && !hasClass(hint, 'is-mine'), 'css/phase-art.css hides .is-mine; game-panels.css blinks it');

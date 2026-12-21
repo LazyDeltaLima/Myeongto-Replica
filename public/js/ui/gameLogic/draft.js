@@ -105,7 +105,7 @@ export function normalizePersonalChoice(pub, priv, myId) {
     };
   }
   return {
-    ...normalizeSp({ family: 'bounty', name: t('教鞭 · 战术特训'), desc: t('请选择一项战术特训'),
+    ...normalizeSp({ family: 'bounty', name: t('教鞭：战术特训'), desc: t('请选择一项战术特训'),
       cards: choice.cards, turn: myId, order: [myId], picks: {} }),
     id: choice.id,
   };
