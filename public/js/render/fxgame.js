@@ -8228,7 +8228,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   /** @type {Map<string, { id: unknown, live: LiveEntry[] }>} */
   const acRains = new Map();   // `${spider id}:${field}` → { id, live: the floors }
-  /** @type {Map<string, { l: LiveEntry | null, off: boolean }>} */
+  /** @type {Map<string, { l: LiveEntry | null, off: boolean, at: { x: number, y: number, z: number } }>} */
   const bandTiles = new Map(); // 2026-11-12 (setBandTiles): `${bundle}/${name}@${x},${y}` → { l: its live entry once loaded, off }
   /** @param {string} key */
   function acRainOff(key) {
@@ -10123,17 +10123,21 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
      * [{ bundle, name, x, y, z }] on the floor (render/fxband.js bandTileFx: 溃心领域's map_v079_dikuai02 on its marked
      * tile), each held until a list without it or the next clear(); one per prefab and tile. Static floor meshes under
      * the units, pinned (never ended by the caps). false while the effect index has not loaded (call again), else true.
-     * @param {readonly { bundle: string, name: string, x: number, y: number, z?: number }[] | null | undefined} list
+     * 2026-12-22: the prep's own tile effects too (render/fxprep.js); an entry with an `id` is one effect that moves with
+     * its tile, not a new one per tile.
+     * @param {readonly { bundle: string, name: string, x: number, y: number, z?: number, id?: string }[] | null | undefined} list
      */
     setBandTiles(list) {
       const want = new Map();
       for (const t of Array.isArray(list) ? list : []) {
         const x = Number(t?.x), y = Number(t?.y);
         if (!t || typeof t.bundle !== 'string' || typeof t.name !== 'string' || !Number.isFinite(x) || !Number.isFinite(y)) continue;
-        want.set(`${t.bundle}/${t.name}@${x},${y}`, { bundle: t.bundle, name: t.name, x, y, z: Number(t.z) || 0 });
+        want.set(`${t.bundle}/${t.name}@${t.id ?? `${x},${y}`}`, { bundle: t.bundle, name: t.name, x, y, z: Number(t.z) || 0 });
       }
       for (const [k, rec] of bandTiles) {
-        if (want.has(k) && !(rec.l && !live.includes(rec.l))) continue;   // (kept unless a cap or a lost context dropped it)
+        const to = want.get(k);
+        if (to) Object.assign(rec.at, { x: to.x, y: to.y, z: to.z });   // (the live loop follows `at`)
+        if (to && !(rec.l && !live.includes(rec.l))) continue;   // (kept unless a cap or a lost context dropped it)
         rec.off = true;
         if (rec.l) { rec.l.keep = false; rec.l.inst.stop(true); }
         bandTiles.delete(k);
@@ -10142,13 +10146,22 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (!index && want.size) return false;
       for (const [k, t] of want) {
         if (bandTiles.has(k) || !index?.bundles?.[t.bundle]?.includes(t.name)) continue;
-        /** @type {{ l: LiveEntry | null, off: boolean }} */
-        const rec = { l: null, off: false };
+        /** @type {{ l: LiveEntry | null, off: boolean, at: { x: number, y: number, z: number } }} */
+        const rec = { l: null, off: false, at: { x: t.x, y: t.y, z: t.z } };
         bandTiles.set(k, rec);
-        spawn(t.bundle, t.name, { x: t.x, y: t.y, z: t.z }, { owner: null, buff: true, keep: true, pinned: true, until: Infinity, tag: 'bandTile' }, { over: false })
+        spawn(t.bundle, t.name, rec.at, { owner: null, buff: true, keep: true, pinned: true, until: Infinity, tag: 'bandTile' }, { over: false })
           .then((l) => { if (!l) { if (bandTiles.get(k) === rec) bandTiles.delete(k); return; } if (rec.off) { l.keep = false; l.inst.stop(true); } else rec.l = l; });
       }
       return true;
+    },
+    /**
+     * 2026-12-22: `bundle`/`name` once on the board point `at`, on the floor layer, for its own length (render/fxprep.js: a
+     * newly gained piece's slot). Nothing while the effects cannot play.
+     * @param {string} bundle @param {string} name @param {{ x: number, y: number, z: number }} at
+     */
+    playOnTile(bundle, name, at) {
+      if (failed || !index) return;
+      spawn(bundle, name, { x: at.x, y: at.y, z: at.z }, { owner: null, buff: false, tag: 'prepTile' }, { over: false });
     },
     /**
      * 2026-11-16: the 流沙 tiles a battle already laid when the view entered it (m.field `sand`: [[x, y]] — Battle.fieldMeta),

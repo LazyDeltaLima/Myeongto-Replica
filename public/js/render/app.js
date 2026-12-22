@@ -176,6 +176,7 @@ import { t } from '../../../shared/i18n.js';
 import { syncGoldenFx } from './fxgolden.js'; // local patch: the prep elite glow
 import { pageSkinGate } from './skin-gate.js';
 import { bandMarksOf, bandMarkFxByUid, bandTileFx, syncBandMarks } from './fxband.js'; // 2026-11-12: 规程's 指令 marks in the prep
+import { PREP_FX, PREP_FX_BUNDLE, placeHintTile, deckFrameOn, deckFrameCol, tempWarnTiles } from './fxprep.js'; // 2026-12-22: the prep's tile effects
 import { drainTraitFx, traitFxPending } from './fxtrait.js'; // 2026-11-12: 规程's 特质 effect over a prep piece (m.trait)
 import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the boss route preview (LOCAL-PATCH.md 「보스 경로 미리보기」); the battle start's official one (render.md 「적 경로 미리보기」)
 
@@ -520,6 +521,12 @@ export async function createFieldView(host, options = {}) {
   // ({ bundle, name, x, y, z } in world space); `bandSync` one more sync pass after the marks went
   /** @type {ReturnType<typeof bandMarkFxByUid>} */
   let bandMarkUids = new Map(), /** @type {{ bundle: string, name: string, x: number, y: number, z: number }[]} */ bandTiles = [], bandSync = false, bandTilesWait = false;
+  // 2026-12-22 (render/fxprep.js): the drag the place hint and the bench frame show for — `tile` the hinted one, `dropped` the
+  // time it was dropped on the board (they stay through the direction step, `wasHeld`: holdPiece took it); the warned tiles
+  /** @type {{ uid: unknown, tile: ReturnType<typeof placeHintTile>, deck: boolean, dropped: number | null, wasHeld: boolean } | null} */
+  let prepDrag = null;
+  /** @type {ReturnType<typeof tempWarnTiles>} */
+  let warnTiles = [];
   const hlReq = new Map();    // highlight group → { tiles (board space), style } requested through highlightTiles
   const overlayTone = new Map(); // 3D overlay group → 'heal' (blue stripes) | 'skill' (red); absent = orange
   const overlay3d = new Map(); // local patch: highlight group → display tiles drawn by the 3D board overlay (drawHighlight)
@@ -1309,6 +1316,8 @@ export async function createFieldView(host, options = {}) {
       if (v && v._sig !== sig) { dropView(key); v = null; }
       const w = slotWorld(e);
       if (!w) continue;
+      // a piece new to the player on a bench or overflow slot (ON_SELF_GAIN_NEW_CHESS, a merge's elite too): the slot's flash
+      if ((before.length || prepSynced) && e.area !== 'board' && !before.some((g) => g.uid === e.uid)) fxGame.playOnTile(PREP_FX_BUNDLE, PREP_FX.gain, w);
       if (!v) {
         // board pieces are built facing their stored dir (no Front → Back swap after every round's rebuild)
         const full = { ...info, id: key, uid: e.uid, x: w.x, y: w.y, facing: info.dir === 'LEFT' ? -1 : 1, maxHp: 1 };
@@ -1386,6 +1395,7 @@ export async function createFieldView(host, options = {}) {
     const marks = bandMarksOf(src);
     bandMarkUids = bandMarkFxByUid(marks);
     bandTiles = bandTileFx(marks).map((t) => ({ bundle: t.bundle, name: t.name, ...boardWorld(t.row, t.col) }));
+    warnTiles = tempWarnTiles(list, src.bag);
     bandSync = true;
     syncChests(Array.isArray(src.bandSkill?.chests) ? src.bandSkill.chests : []);
     prepPieces = list.filter((e) => e.key && views.has(e.key));
@@ -1788,6 +1798,23 @@ export async function createFieldView(host, options = {}) {
     syncLeaderHits();
   }
 
+  /** Every tile effect of the prep now, in world space: 规程's marks, the overflow warnings, the drag's hint and bench frame. */
+  function prepTileFx() {
+    /** @type {{ bundle: string, name: string, x: number, y: number, z: number, id?: string }[]} */
+    const out = [...bandTiles];
+    for (const t of warnTiles) out.push({ bundle: PREP_FX_BUNDLE, name: PREP_FX.warning, ...boardWorld(t.row, t.col, true) });
+    const t = prepDrag?.tile;
+    if (t) out.push({ bundle: PREP_FX_BUNDLE, name: PREP_FX.place, id: 'drag', ...boardWorld(t.row, t.col, t.bench) });
+    if (prepDrag?.deck) out.push({ bundle: PREP_FX_BUNDLE, name: PREP_FX.deck, ...boardWorld(GEO.HAND_ROW, 0, true), x: deckFrameCol(prepXf.toDisp) });
+    return out;
+  }
+  /** The drag's tile effects go with the direction step (or 400 ms after a drop that opened none). @param {number} now */
+  function stepPrepDrag(now) {
+    if (!prepDrag || prepDrag.dropped == null) return;
+    if (held.has(prepDrag.uid)) { prepDrag.wasHeld = true; return; }
+    if (prepDrag.wasHeld || now - prepDrag.dropped > 400) { prepDrag = null; bandSync = true; }
+  }
+
   /** @param {DragPiece} piece */
   function legalTiles(piece) {
     const fn = canPlaceFn ? adaptCanPlace(canPlaceFn) : null;
@@ -1808,6 +1835,8 @@ export async function createFieldView(host, options = {}) {
     const key = 'p:' + p.uid;
     const v = views.get(key);
     if (!v) return;
+    prepDrag = { uid: p.uid, tile: null, deck: deckFrameOn(prepPieces, p.uid), dropped: null, wasHeld: false };
+    bandSync = true;
     dragState = { uid: p.uid, key, view: v, from: p.from, home: v._home || { x: v.x, y: v.y, z: v.z } };
     if (v instanceof ItemView) {
       // an item stays in its slot, ringed, while an outline-less copy follows the pointer (official prep screen;
@@ -1855,6 +1884,8 @@ export async function createFieldView(host, options = {}) {
         v.z = z;
       }
     }
+    const hint = placeHintTile(p, dragState.from);
+    if (prepDrag && (hint?.row !== prepDrag.tile?.row || hint?.col !== prepDrag.tile?.col)) { prepDrag.tile = hint; bandSync = true; }
     // the drop target (p.target, highlighted) is the tile under the pointer
     if (p.target && p.target.area !== 'temp') {
       const r = p.target.area === 'board' ? p.target.row : GEO.HAND_ROW;
@@ -1870,6 +1901,9 @@ export async function createFieldView(host, options = {}) {
     /** the drop target (`onTile`: a board tile or a hand slot) */
     const t = /** @type {DragSlot} */ (p.target);
     const onTile = !!(t && (t.area === 'board' || t.area === 'hand'));
+    if (prepDrag && t?.area === 'board' && !(v instanceof ItemView)) prepDrag.dropped = performance.now(); // its direction step may follow
+    else prepDrag = null;
+    bandSync = true;
     if (v instanceof ItemView) {
       // the copy goes; dropped on a tile, the item flies there from where the copy stood, else it never left its slot
       const g = v.endHold();
@@ -1904,6 +1938,8 @@ export async function createFieldView(host, options = {}) {
     }
     const uid = dragState?.uid;
     dragState = null;
+    prepDrag = null;
+    bandSync = true;
     if (uid != null) releaseHome(uid);
     clearHl('dragFrom'); clearHl('dragTarget'); clearHl('legal');
   }
@@ -2781,9 +2817,10 @@ export async function createFieldView(host, options = {}) {
       // 2026-11-12: 规程's 指令 marks (fxband.js) in the prep — the operators' every frame while there are some (their views
       // are rebuilt, the layer loads late), the tiles' when they changed or until the effect index is up; a battle or
       // enterPrepMode's clear() takes both with the views and the layer's effects
+      stepPrepDrag(now);
       if (mode === 'prep' && (bandMarkUids.size || bandSync || bandTilesWait)) {
         if (bandMarkUids.size || bandSync) syncBandMarks(views, fxGame, true, bandMarkUids);
-        if (bandSync || bandTilesWait) bandTilesWait = !fxGame.setBandTiles(bandTiles);
+        if (bandSync || bandTilesWait) bandTilesWait = !fxGame.setBandTiles(prepTileFx());
         bandSync = false;
       }
       lap('status');

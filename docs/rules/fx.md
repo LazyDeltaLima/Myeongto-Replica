@@ -5398,6 +5398,24 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 레이즈 S3 전류: 투사체 `projectile_char_leizi2_s3`의 `_mainEffect`는 `leizi2_skill_03_hit_trail_up` 하나(방향 프리팹 없음; `_rotateToTarget` 1로 몸이 진행 방향으로 돎), `EffectBehaviour`가 없어 칠 때·되돌 때 이펙트가 없고, `_clearMainEffectWhenReached` 1로 수명(3.1초) 끝에 끝난다. 되돌기는 그녀의 이륙(수명 중에 바뀜)에 달려 생길 때 길을 미리 셀 수 없으므로, 키트가 전류가 생길 때와 되돌 때마다 `pulse` { `n` 전류 번호, `dx`·`dy` 속도(칸/초), `life` 남은 초 }를 그 자리에서 내고, 화면은 전류 번호마다 이펙트 하나를 땅 위에서 그 속도로 옮기며 되돌 때 같은 이펙트를 새 자리·방향으로 다시 돌린다(`kitofficial.js` `drift` 놀이 → `fxgame.js driftPlay`·`drifter`; 그녀가 떠나면 끝). 전에는 그리지 않았다. [화면 미확인]
 - 재발 방지: `test/render/leizi2-current-fx.test.js`, `test/content/op_lessng.test.js` 「S1's ready hint」, `test/render/kit-event-fx.test.js` 「kitOfficialPlan (2026-11-03)」의 레이즈 더 썬더브링어·좌락 줄(키트가 `tgts`·`cells`를 싣는지도), `test/render/fx-bindings.test.js` UNPLAYED·`fx-unplayed-local-list.js`(양쪽 검사), `test/render/stack-buff-fx.test.js` 「司霆惊蛰 解放者」·「司霆惊蛰 S1's charge marks」, `test/content/op_leizi2.test.js` 「S1 effects」·「S2 edge line」.
 
+## 준비 단계의 판 이펙트 (2026-12-22, 공식 클라에서 확인)
+
+공식 준비 단계는 `AutoChessEffectManager`가 판 칸에 이펙트를 깐다. 프리팹 이름은 공개 표 `battle_misc_table` `miscConfig.AUTOCHESS.effectConfig`다(모두 `map` 번들). 우리는 `public/js/render/fxprep.js`(칸 고르기)와 `render/app.js`(끌기·상태)가 같은 넷을 그린다.
+
+| 표의 필드 | 프리팹 | 언제, 어디에 |
+|---|---|---|
+| `buildableTileHintEffect` | `map_act1autochess_place_01` | 끄는 기물이 가리키는 칸이 놓을 수 있는 칸일 때 그 칸. 하나가 칸을 따라 옮겨 다니고, 놓을 수 없는 칸·판 밖이면 숨는다. 제 정비 구역 칸 위에서도 켜진다 |
+| `deckRegionEffect` | `map_act1autochess_target_01` | 끌기 시작 때 정비 구역에 빈 칸이 있거나 끄는 것이 거기 쌓인 소환물이면 정비 구역 10칸 테두리. 끄는 기물의 제 칸은 찬 칸으로 센다. 가운데 칸(열 최소·최대의 평균, 내림)에 붙고 프리팹이 반 칸 오른쪽이다 |
+| `tempChessRegionClearWarningEffect` | `map_act1autochess_warning_01` | 준비 단계에 임시 정비 구역의 기물이 선 칸마다 빨간 네모 |
+| `maskEffectWhenGainChess` | `map_act1autochess_gainchess_01` | 새로 얻은 기물(`ON_SELF_GAIN_NEW_CHESS`, 합성 정예 포함)이 정비 구역·임시 정비 구역 칸에 놓일 때 그 칸에 한 번 |
+
+- **끝나는 때**: 앞의 둘은 끌기 상태를 나갈 때(`ON_EXIT_AUTOCHESS_DRAG_STATE`) 끝난다. 끌기 상태는 방향 고르기까지 포함하므로 판에 놓은 뒤에도 방향을 고르는 동안 남는다. 우리는 `holdPiece`가 풀릴 때, 방향 고르기가 안 열리면 놓고 0.4초 뒤 끈다.
+- **놓을 수 있는 칸**: 공식은 배치 칸 강조와 같은 판정(`AutoChessDragState._CheckBuildable`)을 쓴다. 우리도 같은 `canPlace` 하나를 쓴다.
+- **규정**: 임시 정비 구역 자리가 장비 구역이라 빨간 네모를 안 그린다 [추정·CN: 읽은 EN 클라에는 장비 구역이 없음].
+- 바닥 층에 그리고 한도에 걸려 사라지지 않는다(`fxgame.js setBandTiles`, `id`가 있으면 하나가 옮겨 다님; 한 번짜리는 `playOnTile`). 칸이나 상태가 바뀔 때만 다시 맞춘다. 품질 낮음은 안 그린다.
+- 승급(`chessUpgradeHintEffect`)·장비 세트(`equipComboHintEffect`)는 아직 안 그린다. `garrisonHintEffect`는 위 「규정 특질 발동 이펙트」.
+- 확인: `test/render/prep-tile-fx.test.js`. [화면 미확인]
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 이펙트 코드(`public/js/render/fxgame.js`·`fxplayer.js`·`fx/`)를 고치기 전에 읽는 목록. 한 번 값을 치른 원인만 적고, 시험이 지키는 것은 그 시험을 적는다(시험이 실패하면 메시지가 원인을 말한다). 새 줄은 시험·린트로 못 잡는 것만 더한다(`CONTRIBUTING.md` 2절 「Regression guards」).
