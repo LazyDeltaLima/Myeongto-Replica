@@ -73,7 +73,7 @@ export const SEASON_FEATURES = Object.freeze({
    * game; tools/diy-bonds.mjs, read by tools/build-data.mjs; docs/rules/diy.md 「선발의 핵심 맹약」). The 盟约 rule: every tag
    * of every power — 焰影苇草 was 维多利亚 there. */
   pickBondPerPower: false,
-  /** The 规则 switch offers 升天 in 休闲's place: classic rules (shared/ruleset.js `ascension`) on 终极模拟 with a step
+  /** The 规则 switch offers 飞升 in 休闲's place: classic rules (shared/ruleset.js `ascension`) on 终极模拟 with a step
    * 1–10 (shared/constants.js MAX_ASCENSION), no AI teammates, and its matchmaking queue waits for a public room (feat,
    * maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」). Not released yet (HIDDEN_FEATURES). */
   ascension: false,

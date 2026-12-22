@@ -31,9 +31,9 @@
 // from m.public.ruleset) and the stats page counts each ruleset apart. A record from before rulesets (envelope v1, or a
 // row without the field) counts as 休闲 — those matches had the reroll and the battlefield preview.
 //
-// 升天 (feat, maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」): a record of that preset keeps its
+// 飞升 (feat, maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」): a record of that preset keeps its
 // step (`ascension`, m.result / m.public). The unlocks live here and nowhere else: the best step cleared is the highest
-// step of a settled 升天 record the team won (solo and co-op alike, a guest's clear under the host's unlock too), and the
+// step of a settled 飞升 record the team won (solo and co-op alike, a guest's clear under the host's unlock too), and the
 // steps up to the one after it are unlocked (ascensionProgress). The record of that best step survives every cap and
 // budget (capRecords, fitToBudget), so old matches going never take an unlock back; 清空 does.
 //
@@ -317,7 +317,7 @@ export function normalizeRecord(raw) {
   // is not the default one: every record before seasons — and every record of the default season — has none
   const season = str(r.season, 32);
   if (season && season !== DEFAULT_SEASON) rec.season = season;
-  // 升天's step (header), only on a record of that preset
+  // 飞升's step (header), only on a record of that preset
   if (rec.ruleset === ASCENSION_PRESET && isAscensionStep(r.ascension)) rec.ascension = /** @type {number} */ (r.ascension);
   if (r.compact === true) rec.compact = true;
   // an id-less (hand-made) record gets a content id, so both copies of it land on the same key
@@ -429,7 +429,7 @@ export function recordsOfRuleset(records, ruleset) {
 /**
  * The 规则 模式 成就统计 and the hub card show (maintainer decision 2026-11-08): the one picked last in the window, or the
  * one of the match played last, whichever came later; 经典 with neither, and for one the season's switch lacks (`presets`,
- * shared/ruleset.js seasonPresets: a 休闲 match of 盟约 where 升天 took its place).
+ * shared/ruleset.js seasonPresets: a 休闲 match of 盟约 where 飞升 took its place).
  * @param {StatsRecord[]} records @param {{ ruleset?: unknown, at?: unknown } | null} saved the window's last pick (pref `achv.ruleset`)
  * @param {readonly string[]} [presets] the presets of the season's 规则 switch
  * @returns {string}
@@ -453,17 +453,17 @@ export function recordsOfSeason(records, season) {
   return season ? list.filter((r) => recordSeason(r) === season) : list;
 }
 
-// ---- 升天 progress ---------------------------------------------------------------------------------------------
+// ---- 飞升 progress ---------------------------------------------------------------------------------------------
 
 /**
- * Whether a record is a 升天 clear: settled, of that preset with a step, and the team won (maintainer decisions 2026-12-21:
+ * Whether a record is a 飞升 clear: settled, of that preset with a step, and the team won (maintainer decisions 2026-12-21:
  * a clear unlocks the next step for the whole room — an eliminated teammate and a guest above their own unlock included).
  * @param {StatsRecord | null | undefined} r
  */
 const ascensionCleared = (r) => !!r && r.end === 'settled' && recordRuleset(r) === ASCENSION_PRESET && isAscensionStep(r.ascension) && r.victory === true;
 
 /**
- * The record of the best 升天 step cleared (the newest of that step), or null: what keeps the unlocks (header).
+ * The record of the best 飞升 step cleared (the newest of that step), or null: what keeps the unlocks (header).
  * @param {StatsRecord[]} records
  * @returns {StatsRecord | null}
  */
@@ -478,7 +478,7 @@ export function ascensionPeak(records) {
 }
 
 /**
- * 升天 progress from the records (header): `best` the highest step cleared (0 = none), `unlocked` the highest step that
+ * 飞升 progress from the records (header): `best` the highest step cleared (0 = none), `unlocked` the highest step that
  * may be picked — steps unlock in order, the one after the best (FIRST_ASCENSION with none, MAX_ASCENSION at most).
  * Pass the records of the season on screen (recordsOfSeason).
  * @param {StatsRecord[]} records
@@ -490,7 +490,7 @@ export function ascensionProgress(records) {
 }
 
 /**
- * The newest MAX_RECORDS of a newest-first list, with the best 升天 clear (ascensionPeak) in place of the last one when it
+ * The newest MAX_RECORDS of a newest-first list, with the best 飞升 clear (ascensionPeak) in place of the last one when it
  * would fall off: an unlock never goes with old matches.
  * @param {StatsRecord[]} records newest first
  * @returns {StatsRecord[]}
@@ -546,7 +546,7 @@ export function fitToBudget(records, maxChars = MAX_CHARS) {
   let used = 40; // the envelope itself
   const list = capRecords(records);
   const peakId = highestBondRecord(list)?.record.id;
-  // the record of the best 升天 step (header) is always kept: its room is set aside before the others are counted
+  // the record of the best 飞升 step (header) is always kept: its room is set aside before the others are counted
   const asc = ascensionPeak(list);
   const ascForm = (/** @type {StatsRecord} */ r, /** @type {number} */ i) => (i < FULL_KEEP || r.id === peakId ? r : compactRecord(r));
   if (asc) used += JSON.stringify(ascForm(asc, list.indexOf(asc))).length + 1;

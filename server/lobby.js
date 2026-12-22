@@ -34,17 +34,17 @@
 //     difficulty is the grade's, and its matches play `mode_single_<grade>` (modeIdFor). A grade in any other room is
 //     BAD_MSG. Its co-op rooms have 4 or 8 seats as in every season (maintainer request 2026-11-16) and its custom ruleset
 //     is open.
-//   * 升天 (feat, maintainer decisions 2026-12-21; shared/ruleset.js `ascension`, shared/seasons.js `ascension` — hidden:
+//   * 飞升 (feat, maintainer decisions 2026-12-21; shared/ruleset.js `ascension`, shared/seasons.js `ascension` — hidden:
 //     only a server whose SP_FEATURES names it, Lobby.features, offers it; the first pong says `features`): in a season
 //     with it the 规则 presets are classic / ascension / custom (seasonPresets), and a preset the room's season lacks — a
 //     remembered or handed-over casual there, an ascension elsewhere — reads as classic (seasonPreset, seasonRuleset). A
-//     升天 room, solo or co-op (4 or 8 seats), carries a step 1–10 (`ascension`: room.state, the hand-over, the public
+//     飞升 room, solo or co-op (4 or 8 seats), carries a step 1–10 (`ascension`: room.state, the hand-over, the public
 //     room list, m.public) chosen by room.create / room.setDifficulty { ascension } (absent: the first, or the room's
 //     own on setDifficulty; in any other room BAD_MSG) and plays 终极模拟 whatever difficulty is asked. It has no AI
-//     teammates: room.addBot is refused (ROOM_FULL), turning a room 升天 frees its AI seats and a handed-over one is
+//     teammates: room.addBot is refused (ROOM_FULL), turning a room 飞升 frees its AI seats and a handed-over one is
 //     dropped. The server does not check which steps a player has unlocked (the page keeps that). The host's page sends
 //     its unlocked steps with room.create / room.setDifficulty { ascensionOpen } (room.state `ascensionOpen`, the
-//     hand-over), so a guest's 选择模拟协议 shows how far the host may go; it goes with the 升天 preset and the host.
+//     hand-over), so a guest's 选择模拟协议 shows how far the host may go; it goes with the 飞升 preset and the host.
 //     ▸ room.start requires every other human to be connected and ready; the host's start counts as the host's
 //     ready (the host may still toggle room.ready for display).
 //   * room.kick {seat, playerId} (community report #17, owner approved): before the match only, the host removes another
@@ -470,9 +470,9 @@ export class Room {
     this.season = DEFAULT_SEASON;
     /** @type {number | null} 规程等级 (header): a solo room of a season with `soloGrades` plays this grade's mode, else null */
     this.grade = null;
-    /** @type {number | null} 升天 (header): the step of a room of the ascension preset, else null */
+    /** @type {number | null} 飞升 (header): the step of a room of the ascension preset, else null */
     this.ascension = null;
-    /** @type {number | null} 升天 (header): the host's unlocked steps (1..n) as the host's page sent them, else null */
+    /** @type {number | null} 飞升 (header): the host's unlocked steps (1..n) as the host's page sent them, else null */
     this.ascensionOpen = null;
     /** 공개방 (header): on the room list and a matchmaking candidate; `publicSince` = made public / back from a match */
     this.public = false;
@@ -600,7 +600,7 @@ export class Room {
       ...(this.season !== DEFAULT_SEASON ? { season: this.season } : {}),
       // 规程等级 (header), only in a graded room
       ...(this.grade !== null ? { grade: this.grade } : {}),
-      // 升天 (header), only in a 升天 room
+      // 飞升 (header), only in a 飞升 room
       ...(this.ascension !== null ? { ascension: this.ascension } : {}),
       ...(this.ascension !== null && this.ascensionOpen !== null ? { ascensionOpen: this.ascensionOpen } : {}),
       // 공개방 (header): the list, its auto start and the running count (server time)
@@ -654,7 +654,7 @@ export class Lobby {
     this.opts = { ...LOBBY_DEFAULTS, ...options };
     /** the seasons a room may name (shared/seasons.js): the public ones and SP_SEASONS, or options.seasons */
     this.seasons = new Set(Array.isArray(this.opts.seasons) ? this.opts.seasons : offeredSeasons(process.env.SP_SEASONS));
-    /** the hidden season switches this server runs (header 「升天」): SP_FEATURES, or options.features */
+    /** the hidden season switches this server runs (header 「飞升」): SP_FEATURES, or options.features */
     this.features = new Set(offeredFeatures(Array.isArray(this.opts.features) ? this.opts.features.join(',') : process.env.SP_FEATURES));
     /** @type {Map<string, Room>} */
     this.rooms = new Map();
@@ -861,7 +861,7 @@ export class Lobby {
     if (listed && mode !== 'coop') return fail(ERR.BAD_MSG, 'only a co-op room is public'); // 공개방 (header)
     if (!this.seasons.has(season)) return fail(ERR.BAD_MSG, 'season not offered');
     const rules = this.seasonRuleset(resolveRuleset({ preset: ruleset, custom }), season);
-    // 升天 (header): a step, 终极模拟, no 规程等级
+    // 飞升 (header): a step, 终极模拟, no 规程等级
     const asc = rules.preset === ASCENSION_PRESET;
     if ((ascension !== undefined || ascensionOpen !== undefined) && !asc) return fail(ERR.BAD_MSG, 'only an ascension room has a step');
     const graded = mode === 'solo' && seasonFeature(season, 'soloGrades') && !asc;
@@ -1229,13 +1229,13 @@ export class Lobby {
     if (room.match) return fail(ERR.ROOM_STARTED);
     if (grade !== undefined && room.grade === null) return fail(ERR.BAD_MSG, 'only a graded solo room has a grade');
     if ((ascension !== undefined || ascensionOpen !== undefined) && room.ascension === null) return fail(ERR.BAD_MSG, 'only an ascension room has a step');
-    // the host's unlocked steps (header 「升天」): what the guests' 选择模拟协议 shows, no setting — nobody's ready changes
+    // the host's unlocked steps (header 「飞升」): what the guests' 选择模拟协议 shows, no setting — nobody's ready changes
     const openMoved = ascensionOpen !== undefined && ascensionOpen !== room.ascensionOpen;
     if (openMoved) room.ascensionOpen = ascensionOpen;
     // a graded room (header): the grade, or the first one of the difficulty; its difficulty follows
     const nextGrade = room.grade !== null ? (grade ?? firstGrade(difficulty)) : null;
     if (nextGrade !== null) difficulty = gradeDifficulty(nextGrade);
-    // a 升天 room (header): the step asked, or its own; always 终极模拟
+    // a 飞升 room (header): the step asked, or its own; always 终极模拟
     const nextAsc = room.ascension !== null ? (ascension ?? room.ascension) : null;
     if (nextAsc !== null) difficulty = ASCENSION_DIFFICULTY;
     this.dropReplay(room, session.playerId);
@@ -1340,7 +1340,7 @@ export class Lobby {
     if (room.match) return fail(ERR.ROOM_STARTED);
     this.dropReplay(room, session.playerId);
     if (room.mode === 'solo') return fail(ERR.ROOM_FULL, 'solo rooms cannot have AI teammates');
-    if (room.ascension !== null) return fail(ERR.ROOM_FULL, 'an ascension room has no AI teammates'); // 升天 (header)
+    if (room.ascension !== null) return fail(ERR.ROOM_FULL, 'an ascension room has no AI teammates'); // 飞升 (header)
     if (room.size > MAX_SEATS && !localPatch.largeBots()) return fail(ERR.ROOM_FULL, 'the 8-player mode has no AI teammates');
     const capped = localPatch.botCap(room, this, session); if (capped) return capped; // local patch: SP_MAX_BOTS(_TOTAL/_PER_ADDR)
     const idx = room.freeSeat();
@@ -1497,7 +1497,7 @@ export class Lobby {
       host: { name: host?.name ?? '', no: host ? doctorNo(host.playerId) : '' },
       ruleset: { preset: rs.preset },
       ...(rs.custom ? { custom: rs.custom } : {}),
-      // 升天 (header): the room's step
+      // 飞升 (header): the room's step
       ...(room.ascension !== null ? { ascension: room.ascension } : {}),
       size: room.size,
       seats: room.seats.map((s) => (!s ? { kind: 'empty' } : s.isBot ? { kind: 'bot' }
@@ -1797,7 +1797,7 @@ export class Lobby {
   /**
    * The first pong of every socket (net.js connectInfo, before any hello): `seasons` = the 卫戍协议 seasons rooms may name
    * (shared/seasons.js), only when there are several — the title and the lobby then show the season picker; `features`
-   * = the hidden season switches this server runs (header 「升天」), only when there are any.
+   * = the hidden season switches this server runs (header 「飞升」), only when there are any.
    */
   connectInfo() {
     const info = { ...(this.seasons.size > 1 ? { seasons: [...this.seasons] } : {}), ...(this.features.size ? { features: [...this.features] } : {}) };
@@ -1851,7 +1851,7 @@ export class Lobby {
         modeId: modeIdFor(room.mode, room.difficulty, room.grade),
         // 규칙 모드 (shared/ruleset.js): fixed for the match
         ruleset: room.ruleset,
-        // 升天 (header): the step of a 升天 room (m.public `ascension`)
+        // 飞升 (header): the step of a 飞升 room (m.public `ascension`)
         ...(room.ascension !== null ? { ascension: room.ascension } : {}),
         // 「AI 队友最后选择」 (GitHub #338): fixed for the match
         aiPicksLast: room.mode !== 'solo' && room.aiPicksLast === true,
@@ -2139,7 +2139,7 @@ export class Lobby {
    * A room's custom ruleset with only what its season's data can use (shared/seasonBorrow.js fitCustomToSeason:
    * settings made in another season name that season's bonds, leaders, stages and types); other presets as they are.
    * The match ignores what this drops, so it plays the same — the room's state, its summary and its diff count show
-   * what the match plays. A preset the season lacks on this server reads as classic (header 「升天」, shared/ruleset.js
+   * what the match plays. A preset the season lacks on this server reads as classic (header 「飞升」, shared/ruleset.js
    * seasonPreset). @param {ReturnType<typeof resolveRuleset>} rs @param {string} season
    */
   seasonRuleset(rs, season) {
@@ -2152,8 +2152,8 @@ export class Lobby {
   }
 
   /**
-   * A room whose ruleset just changed (room.setRuleset) takes the 升天 fields that go with it (header 「升天」): turned
-   * 升天 — the first step, 终极模拟, no 规程等级, its AI seats freed; turned back — no step (a solo room of a graded
+   * A room whose ruleset just changed (room.setRuleset) takes the 飞升 fields that go with it (header 「飞升」): turned
+   * 飞升 — the first step, 终极模拟, no 规程等级, its AI seats freed; turned back — no step (a solo room of a graded
    * season takes the first grade of its difficulty). @param {Room} room
    */
   fitAscension(room) {
@@ -2293,7 +2293,7 @@ export class Lobby {
     const pick = humans.find((s) => s.connected) || humans[0] || null;
     const prev = room.hostId;
     room.hostId = pick ? pick.playerId : null;
-    // 升天 (header): the unlocked steps were the old host's; the new host's page sends its own
+    // 飞升 (header): the unlocked steps were the old host's; the new host's page sends its own
     if (prev !== room.hostId) room.ascensionOpen = null;
     if (pick && prev !== pick.playerId) {
       if (!room.match) pick.ready = false;
@@ -2436,10 +2436,10 @@ export class Lobby {
     if (SPECTATOR_SEATS.includes(snap.spectatorSeats)) room.spectatorSeats = snap.spectatorSeats;
     // a season this server does not offer: the room goes on in the default one
     room.season = this.seasons.has(seasonOf(snap.season)) ? seasonOf(snap.season) : DEFAULT_SEASON;
-    // a preset the season lacks here (a casual room where 升天 took its place, a 升天 one this server does not run): classic
+    // a preset the season lacks here (a casual room where 飞升 took its place, a 飞升 one this server does not run): classic
     room.ruleset = this.seasonRuleset(room.ruleset, room.season);
     if (room.ruleset.preset === ASCENSION_PRESET) {
-      // 升天 (header): its step, 终极模拟, no AI seat
+      // 飞升 (header): its step, 终极模拟, no AI seat
       room.ascension = isAscensionStep(snap.ascension) ? snap.ascension : FIRST_ASCENSION;
       room.ascensionOpen = isAscensionStep(snap.ascensionOpen) ? snap.ascensionOpen : null;
       room.difficulty = ASCENSION_DIFFICULTY;

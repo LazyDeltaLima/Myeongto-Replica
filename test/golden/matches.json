@@ -2602,7 +2602,7 @@
       }
     },
     "asc-solo-ABYSS-13-A10-boosted": {
-      "about": "solo ABYSS, 1 bot seat(s), seed 13, LP 400 and 300 layers per bond from the first prep, 升天 A10",
+      "about": "solo ABYSS, 1 bot seat(s), seed 13, LP 400 and 300 layers per bond from the first prep, 飞升 A10",
       "fast": false,
       "mode": "solo",
       "difficulty": "ABYSS",
@@ -2687,7 +2687,7 @@
       "ascension": 10
     },
     "asc-coop2-ABYSS-15-A5-boosted": {
-      "about": "coop ABYSS, 2 bot seat(s), seed 15, LP 400 and 300 layers per bond from the first prep, 升天 A5",
+      "about": "coop ABYSS, 2 bot seat(s), seed 15, LP 400 and 300 layers per bond from the first prep, 飞升 A5",
       "fast": false,
       "mode": "coop",
       "difficulty": "ABYSS",

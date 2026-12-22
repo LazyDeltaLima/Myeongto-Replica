@@ -94,7 +94,7 @@ export function queueCountOf(counts, preset, difficulty = null) {
 }
 
 /**
- * The 经典 / 休闲 (升天) / 自定义 switch (styled like the room's difficulty picker); `presets` the season's by default
+ * The 经典 / 休闲 (飞升) / 自定义 switch (styled like the room's difficulty picker); `presets` the season's by default
  * (shared/ruleset.js seasonPresets of the season on screen and the server's released switches). `counts` = { [preset]: n } shows the waiting
  * Doctors beside each preset (the lobby's 同盟匹配). `onGear` adds the ⚙ after 自定义 (it works for a Doctor who may not
  * pick: the settings open read-only); `customLock` locks 自定义 with that line on top of the tooltip (同盟匹配).
@@ -126,7 +126,7 @@ export function RulesetSwitch({ value, editable = true, busy = false, onPick, co
   <//>`;
 }
 
-// ---- 升天 steps on screen (maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」) ----------------------
+// ---- 飞升 steps on screen (maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」) ----------------------
 
 /** A buff field of an ENEMY effect as the step lines name it: a multiplier (a percent) or an added value. */
 const ASC_STAT = Object.freeze({
@@ -177,7 +177,7 @@ export function ascensionRuleLine({ rule: r }, coop, replaced = false, config = 
 }
 
 /**
- * What 升天 step `step` adds (the step list's row, ascensionRuleLine with the rule it replaces), '' for no step.
+ * What 飞升 step `step` adds (the step list's row, ascensionRuleLine with the rule it replaces), '' for no step.
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json
  */
 export function ascensionStepLine(step, coop, config = getConfig()) {
@@ -194,8 +194,8 @@ export function ascensionStepLine(step, coop, config = getConfig()) {
 }
 
 /**
- * The rules in force at 升天 step `step` (shared/ruleset.js ascensionStack): the step each comes from and its line (the
- * briefing's 升天 box, ui/matchInfo.js, draws the step apart).
+ * The rules in force at 飞升 step `step` (shared/ruleset.js ascensionStack): the step each comes from and its line (the
+ * briefing's 飞升 box, ui/matchInfo.js, draws the step apart).
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {{ step: number, text: string }[]}
  */
 export function ascensionStackRows(step, coop, config = getConfig()) {
@@ -203,7 +203,7 @@ export function ascensionStackRows(step, coop, config = getConfig()) {
 }
 
 /**
- * The rules in force at 升天 step `step` (ascensionStackRows), a line each 「A{n} …」.
+ * The rules in force at 飞升 step `step` (ascensionStackRows), a line each 「A{n} …」.
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {string[]}
  */
 export function ascensionStackLines(step, coop, config = getConfig()) {

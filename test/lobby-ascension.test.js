@@ -1,7 +1,7 @@
-// test/lobby-ascension.test.js — 升天 (feat, maintainer decisions 2026-12-21; server/lobby.js and server/matchmaking.js
-// 「升天」, shared/ruleset.js `ascension`, shared/seasons.js `ascension` / HIDDEN_FEATURES): the hidden switch, the
-// season's presets (升天 in 休闲's place, casual read as classic), the room's step on 终极模拟 through room.state, the
-// public room list, the hand-over and m.public, no AI seats, and the queue that waits for the oldest public 升天 room.
+// test/lobby-ascension.test.js — 飞升 (feat, maintainer decisions 2026-12-21; server/lobby.js and server/matchmaking.js
+// 「飞升」, shared/ruleset.js `ascension`, shared/seasons.js `ascension` / HIDDEN_FEATURES): the hidden switch, the
+// season's presets (飞升 in 休闲's place, casual read as classic), the room's step on 终极模拟 through room.state, the
+// public room list, the hand-over and m.public, no AI seats, and the queue that waits for the oldest public 飞升 room.
 import { describe, test, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -21,7 +21,7 @@ const ACT2 = 'act2autochess';
 const ACT3 = 'act3autochess';
 const OPEN = ['ascension'];
 
-test('the switch: hidden until SP_FEATURES names it; only 盟约 has it; its presets put 升天 in 休闲\'s place', () => {
+test('the switch: hidden until SP_FEATURES names it; only 盟约 has it; its presets put 飞升 in 休闲\'s place', () => {
   assert.deepEqual([...HIDDEN_FEATURES], ['ascension']);
   assert.deepEqual(offeredFeatures(''), []);
   assert.deepEqual(offeredFeatures(undefined), []);
@@ -37,7 +37,7 @@ test('the switch: hidden until SP_FEATURES names it; only 盟约 has it; its pre
   assert.deepEqual([...seasonPresets(ACT3, OPEN)], ['classic', 'casual', 'custom']);
   assert.deepEqual([...seasonQueuePresets(ACT2, OPEN)], ['classic', 'ascension']);
   assert.deepEqual([...seasonQueuePresets(ACT3, OPEN)], [...QUEUE_PRESETS]);
-  assert.equal(seasonPreset('casual', ACT2, OPEN), 'classic', 'a remembered casual where 升天 took its place');
+  assert.equal(seasonPreset('casual', ACT2, OPEN), 'classic', 'a remembered casual where 飞升 took its place');
   assert.equal(seasonPreset('ascension', ACT2, null), 'classic', 'hidden: classic');
   assert.equal(seasonPreset('ascension', ACT3, OPEN), 'classic', 'another season: classic');
   assert.equal(seasonPreset('ascension', ACT2, OPEN), 'ascension');
@@ -46,7 +46,7 @@ test('the switch: hidden until SP_FEATURES names it; only 盟约 has it; its pre
 
   const rs = resolveRuleset('ascension');
   assert.equal(rs.preset, 'ascension');
-  for (const [k, o] of Object.entries(RULE_OPTIONS)) assert.equal(rs.options[k], o.official, `${k}: 升天 plays the classic rules`);
+  for (const [k, o] of Object.entries(RULE_OPTIONS)) assert.equal(rs.options[k], o.official, `${k}: 飞升 plays the classic rules`);
   assert.equal(rulesetKey({ preset: 'ascension' }), 'ascension');
   assert.ok(PRESET_LABELS.ascension);
   assert.ok(isRulePreset('ascension') && isQueuePreset('ascension') && isQueuePreset('casual') && !isQueuePreset('custom'));
@@ -64,7 +64,7 @@ test('protocol: room.create / room.setDifficulty take a step 1–10', () => {
   }
 });
 
-test('m.public carries the step of a 升天 match only (the real Match)', () => {
+test('m.public carries the step of a 飞升 match only (the real Match)', () => {
   const asc = makeMatch({ mode: 'solo', difficulty: 'ABYSS', seed: 3, fake: true, ruleset: 'ascension', ascension: 4 }).start();
   assert.equal(asc.m.publicView().ascension, 4);
   assert.equal(asc.m.publicView().ruleset.preset, 'ascension');
@@ -107,7 +107,7 @@ class RecordingMatch extends StubMatch {
   constructor(opts) { super(opts); started.push(opts); }
 }
 
-describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
+describe('飞升 rooms and queue (SP_FEATURES ascension)', () => {
   let srv;
   let pool;
   const cap = quietLog();
@@ -129,7 +129,7 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     assert.deepEqual(pong.seasons, [ACT2, ACT3]);
   });
 
-  test('a 升天 room: step 1 by default or the one asked, 终极模拟 whatever is asked, solo and co-op; casual reads as classic', async () => {
+  test('a 飞升 room: step 1 by default or the one asked, 终极模拟 whatever is asked, solo and co-op; casual reads as classic', async () => {
     const a = await pool.player('A');
     const st = await createRoom(a, { ruleset: 'ascension' });
     assert.equal(st.ruleset.preset, 'ascension');
@@ -141,15 +141,15 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     assert.equal(solo.difficulty, 'ABYSS');
     const e = await pool.player('E');
     const big = await createRoom(e, { ruleset: 'ascension', size: 8, ascension: 10 });
-    assert.equal(big.size, 8, 'an 8-seat 升天 room');
+    assert.equal(big.size, 8, 'an 8-seat 飞升 room');
     const c = await pool.player('C');
     const cas = await createRoom(c, { ruleset: 'casual' });
-    assert.equal(cas.ruleset.preset, 'classic', 'no 休闲 where 升天 took its place');
+    assert.equal(cas.ruleset.preset, 'classic', 'no 休闲 where 飞升 took its place');
     assert.equal('ascension' in cas, false);
     await err(c, { t: 'room.create', mode: 'coop', difficulty: 'NORMAL', ascension: 3 }, ERR.BAD_MSG);
     const r3 = await pool.player('R3');
     const act3 = await createRoom(r3, { ruleset: 'ascension', season: ACT3 }, 'solo');
-    assert.equal(act3.ruleset.preset, 'classic', '规程 has no 升天');
+    assert.equal(act3.ruleset.preset, 'classic', '规程 has no 飞升');
     assert.equal(typeof act3.grade, 'number', 'its graded solo room keeps its grade');
     const cs3 = await pool.player('C3');
     assert.equal((await createRoom(cs3, { ruleset: 'casual', season: ACT3 })).ruleset.preset, 'casual');
@@ -201,7 +201,7 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     await err(g, { t: 'room.create', mode: 'coop', difficulty: 'HARD', ascensionOpen: 2 }, ERR.BAD_MSG);
   });
 
-  test('no AI teammates: room.addBot refused; turning a room 升天 frees its AI seats; turning back drops the step', async () => {
+  test('no AI teammates: room.addBot refused; turning a room 飞升 frees its AI seats; turning back drops the step', async () => {
     const h = await pool.player('H');
     const st = await createRoom(h, { ruleset: 'ascension' });
     await err(h, { t: 'room.addBot' }, ERR.ROOM_FULL);
@@ -234,7 +234,7 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     assert.equal(adopted.ruleset.preset, 'ascension');
     assert.equal(adopted.ascension, 5);
     assert.equal(adopted.difficulty, 'ABYSS');
-    assert.equal(adopted.seats.filter((s) => s?.isBot).length, 0, 'no AI seat in a 升天 room');
+    assert.equal(adopted.seats.filter((s) => s?.isBot).length, 0, 'no AI seat in a 飞升 room');
     const casual = srv.lobby.adoptRoom({ ...snap, code: 'ZZZY', ruleset: { preset: 'casual' }, ascension: undefined,
       seats: [{ ...snap.seats[0], token: 'b'.repeat(32), playerId: 'old-c' }], hostId: 'old-c' });
     assert.equal(casual.ruleset.preset, 'classic');
@@ -246,7 +246,7 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     assert.equal(list.rooms.find((r) => r.code === st.code).ascension, 5);
   });
 
-  test('the queue: 升天 waits on 终极模拟, forms no group, has no vote, and is offered the oldest public 升天 room first', async () => {
+  test('the queue: 飞升 waits on 终极模拟, forms no group, has no vote, and is offered the oldest public 飞升 room first', async () => {
     const qs = [];
     for (let i = 0; i < 4; i++) {
       const q = await pool.player(`Q${i}`);
@@ -276,7 +276,7 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     assert.equal((await cas.waitFor('room.queueState', (m) => m.queued)).ruleset, 'classic');
     await ok(cas, { t: 'room.unqueue' });
 
-    // two public 升天 rooms: the older one has fewer Doctors, and still comes first
+    // two public 飞升 rooms: the older one has fewer Doctors, and still comes first
     const oldHost = await pool.player('Old');
     const old = await createRoom(oldHost, { ruleset: 'ascension', ascension: 8, public: true });
     await new Promise((r) => setTimeout(r, 20));
@@ -288,13 +288,13 @@ describe('升天 rooms and queue (SP_FEATURES ascension)', () => {
     const q = await pool.player('Q');
     await ok(q, { t: 'room.queue', difficulty: 'ABYSS', ruleset: 'ascension' });
     const found = await q.waitFor('room.matchFound', (m) => !!m.room);
-    assert.equal(found.room.code, old.code, 'the earliest public 升天 room');
+    assert.equal(found.room.code, old.code, 'the earliest public 飞升 room');
     assert.equal(found.room.ascension, 8);
     assert.equal(found.ruleset, 'ascension');
   });
 });
 
-describe('升天 hidden (no SP_FEATURES)', () => {
+describe('飞升 hidden (no SP_FEATURES)', () => {
   let srv;
   let pool;
   const cap = quietLog();
@@ -308,7 +308,7 @@ describe('升天 hidden (no SP_FEATURES)', () => {
     assert.deepEqual(cap.errors, [], 'no server errors logged');
   });
 
-  test('盟约 keeps classic / casual / custom; an asked 升天 is classic; the queue counts are as before', async () => {
+  test('盟约 keeps classic / casual / custom; an asked 飞升 is classic; the queue counts are as before', async () => {
     const c = await pool.connect();
     const pong = await c.request({ t: 'ping', c: 1 });
     assert.equal('features' in pong, false);

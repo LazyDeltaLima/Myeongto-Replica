@@ -1,4 +1,4 @@
-// test/match/ascension-ladder.test.js — the 升天 ladder (feat, maintainer decisions 2026-12-18 / 2026-12-21;
+// test/match/ascension-ladder.test.js — the 飞升 ladder (feat, maintainer decisions 2026-12-18 / 2026-12-21;
 // shared/ruleset.js ASCENSION_LADDER / ascensionRules / ascensionScales, server/match/gamedata.js ascensionScales,
 // tools/build-data.mjs ascensionConfig; docs/rules/sim.md 「승천 사다리」): the steps' rules, the 规程 effect records the
 // data carries, the multipliers every enemy and the leaders take, the leader pools — and the real match path
@@ -99,7 +99,7 @@ test('every step: the enemies take the step\'s effects and attack speed on the r
   }
 });
 
-test('data without the ladder\'s effects stops a 升天 match (no silent official numbers)', () => {
+test('data without the ladder\'s effects stops a 飞升 match (no silent official numbers)', () => {
   const data = { ...DATA, config: { ...DATA.config, ascension: { effects: {} } } };
   const gd = new GameData(data, SOLO, null, { ascension: 3 });
   assert.throws(() => gd.enemyScale(1), /ascension\.effects has no ENEMY effect aceffect_enemy_19/);
@@ -123,7 +123,7 @@ test('the boss wave of A3: the leader without 攻坚装备XL, its escorts with i
   }
 });
 
-test('real match path: a 升天 match\'s normal field spawns its enemies with the step\'s multipliers; a classic one as before', () => {
+test('real match path: a 飞升 match\'s normal field spawns its enemies with the step\'s multipliers; a classic one as before', () => {
   const run = (ruleset, ascension) => {
     const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', seed: 5, ruleset, ascension }).start();
     h.toPrep(2);
@@ -138,7 +138,7 @@ test('real match path: a 升天 match\'s normal field spawns its enemies with th
   };
   const off = run(undefined, 5);
   const asc = run('ascension', 5);
-  assert.equal(off.step, null, 'a step outside 升天 is ignored');
+  assert.equal(off.step, null, 'a step outside 飞升 is ignored');
   assert.equal(asc.step, 5);
   close(asc.pool / off.pool, 1.2, 'A5 solo leader pool');
   let compared = 0;

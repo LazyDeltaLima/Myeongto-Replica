@@ -770,14 +770,14 @@ describe('local stats: 규칙 모드 (records keep their ruleset; the ones befor
   });
 });
 
-// ---- 升天 (docs/rules/ui.md 「규칙 모드 — 승천」) -----------------------------------------------------------------------
+// ---- 飞升 (docs/rules/ui.md 「규칙 모드 — 승천」) -----------------------------------------------------------------------
 
-describe('升天 progress', () => {
+describe('飞升 progress', () => {
   const asc = (step, { victory = true, now = step, seed = step, solo = false, ruleset = 'ascension' } = {}) => buildRecord(
     baseResult({ seed, victory, ascension: step, modeId: solo ? 'mode_single_abyss' : 'mode_multi_abyss', difficulty: 'ABYSS' }),
     { myId: 'p1', now, ruleset, season: 'act2autochess' });
 
-  test('a record keeps the step of a 升天 match only; quit and re-view keep it too', () => {
+  test('a record keeps the step of a 飞升 match only; quit and re-view keep it too', () => {
     assert.equal(asc(3).ascension, 3);
     assert.equal(asc(3, { ruleset: 'classic' }).ascension, undefined, 'no step outside the preset');
     assert.equal(normalizeRecord({ ...asc(3), ascension: 11 }).ascension, undefined, 'out of 1–10');
@@ -821,14 +821,14 @@ describe('升天 progress', () => {
     assert.equal(normalizeRecord(compactRecord(rec)).season, 'act3autochess');
   });
 
-  test('aggregateStats counts the 升天 steps apart', () => {
+  test('aggregateStats counts the 飞升 steps apart', () => {
     const agg = aggregateStats([asc(2), asc(2, { victory: false, seed: 20 }), asc(3)]);
     assert.deepEqual(Object.keys(agg.byAscension).sort(), ['2', '3']);
     assert.equal(agg.byAscension[2].games, 2);
     assert.equal(agg.byAscension[3].wins, 1);
   });
 
-  test('the settlement\'s 升天 box: the step cleared, the next unlock and the new best against the records before this match', async () => {
+  test('the settlement\'s 飞升 box: the step cleared, the next unlock and the new best against the records before this match', async () => {
     const { ascensionOutcome } = await import('../../public/js/screens/result.js');
     const res = (step, over = {}) => baseResult({ seed: 100 + step, victory: true, ascension: step, modeId: 'mode_multi_abyss', difficulty: 'ABYSS', ...over });
     const S = 'act2autochess';

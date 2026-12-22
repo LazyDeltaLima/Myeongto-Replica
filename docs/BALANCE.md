@@ -309,8 +309,8 @@ The previous pass layered per-round enemy HP × s / ATK × √s (all 8 modes, e.
 `bossHpMul()` = 1, `bossPoolHp()` = the official pool). Difficulty questions are now answered by measuring (§3), not by
 tuning. `tools/balance.mjs --tuning` remains accepted and has no effect on the numbers.
 
-**升天** (a remake difficulty above 终极, maintainer decisions 2026-12-18 / 2026-12-21, hidden until released; not a
-tuning of the official modes, which keep the official numbers): a 升天 match adds its step's rules on top of the official
+**飞升** (a remake difficulty above 终极, maintainer decisions 2026-12-18 / 2026-12-21, hidden until released; not a
+tuning of the official modes, which keep the official numbers): a 飞升 match adds its step's rules on top of the official
 table — `shared/ruleset.js ASCENSION_LADDER`, played by `GameData.ascensionScales` (`enemyScale` / `leaderScale` /
 `bossHpMul`; `docs/rules/sim.md` 「승천 사다리」). The steps were measured on whole runs (the maintainer's play model,
 top-player variant for solo, the co-op model for 4 players) against 终极 [ASSUMED·관리자 플레이 모델]:

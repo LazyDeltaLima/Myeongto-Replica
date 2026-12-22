@@ -244,10 +244,10 @@
 .crs__more .icon { width: 1.1em; height: 1.1em; }
 .crs__more:hover { color: var(--text-hi); }
 .crs__none { margin: 0; font-size: max(.14rem, 11px); color: var(--text-lo); }
-/* the 升天 box (the settlement's 升天 line, screens/result.js; the briefing's rules): the same box in the 升天 colour */
+/* the 飞升 box (the settlement's 飞升 line, screens/result.js; the briefing's rules): the same box in the 飞升 colour */
 .crs--asc { --custom: var(--ascension); background: rgba(255, 31, 110, .06); border-color: var(--ascension-a); }
 .crs--asc .crs__i b { color: var(--mint-400); }
-/* the briefing's 升天 box (ui/matchInfo.js AscensionRulesInfo): the step a rule comes from, apart and in the 升天 colour */
+/* the briefing's 飞升 box (ui/matchInfo.js AscensionRulesInfo): the step a rule comes from, apart and in the 飞升 colour */
 .crs__n { margin-right: .4em; color: var(--ascension); font-weight: 700; }
 .crs--sm { padding: .06rem .1rem .08rem; }
 .crs--sm .crs__h { font-size: max(.16rem, 12px); margin-bottom: .06rem; }

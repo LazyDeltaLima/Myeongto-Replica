@@ -127,7 +127,7 @@ test('co-op trophies / victory follow each player\'s OWN rounds passed: a teamma
   m.dispose();
 });
 
-test('升天: a co-op match multiplies the trophy table by 1 + 0.05 × step and the result names its step; solo gives none (docs/rules/ui.md 「규칙 모드 — 승천」)', async () => {
+test('飞升: a co-op match multiplies the trophy table by 1 + 0.05 × step and the result names its step; solo gives none (docs/rules/ui.md 「규칙 모드 — 승천」)', async () => {
   const { buildResult } = await import('../../server/match/results.js');
   const { ascensionTrophyMul } = await import('../../shared/ruleset.js');
   assert.equal(ascensionTrophyMul(4), 1.2);
@@ -149,9 +149,9 @@ test('升天: a co-op match multiplies the trophy table by 1 + 0.05 × step and 
   assert.equal(tr.players[0].trophies, Math.round(table * 1.2), 'A4: × 1.20');
   const solo = play('solo', 10);
   assert.equal(solo.ascension, 10);
-  assert.equal(solo.players[0].trophies, 0, 'solo 升天 gives no trophies');
+  assert.equal(solo.players[0].trophies, 0, 'solo 飞升 gives no trophies');
   const plain = makeMatch({ mode: 'coop', difficulty: 'ABYSS', humans: 2, seed: 5, fake: true }).start();
   plain.m.round = 15;
-  assert.equal('ascension' in buildResult(plain.m, out), false, 'no step outside 升天');
+  assert.equal('ascension' in buildResult(plain.m, out), false, 'no step outside 飞升');
   plain.m.dispose();
 });

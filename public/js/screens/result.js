@@ -129,7 +129,7 @@ function PlayerCard({ p, myId, titles, best, solo = false, color = null }) {
 }
 
 /**
- * What a won 升天 match (m.result `ascension`) did to this browser's 升天 progress (ui/stats.js ascensionProgress; feat,
+ * What a won 飞升 match (m.result `ascension`) did to this browser's 飞升 progress (ui/stats.js ascensionProgress; feat,
  * maintainer decisions 2026-12-21): the step cleared, the next step unlocked and the new best, set against the records
  * before this match — main.js stores m.result's record first, so this match's own (recordId) is left out. `coop`: the
  * room's trophies are the 终极模拟 table's × ascensionTrophyMul. Null for a defeat or a match without a step.
@@ -154,7 +154,7 @@ export function ascensionOutcome(res, myId, records, season) {
 }
 
 /**
- * The settlement's 升天 box (the briefing's rule box, .crs, in the 升天 colour): over the 同盟成员 cards of the live
+ * The settlement's 飞升 box (the briefing's rule box, .crs, in the 飞升 colour): over the 同盟成员 cards of the live
  * screen only — a stored match re-viewed has no 「before」 to compare with.
  * @param {{ res: unknown, myId: string | null }} props
  */
@@ -162,7 +162,7 @@ function AscensionResult({ res, myId }) {
   const o = useMemo(() => ascensionOutcome(res, myId, peekStatsRecords(), data.season()), [res, myId]);
   if (!o) return null;
   return html`<div class="crs crs--asc" data-testid="asc-result">
-    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('升天')}</span><span>${t('A{n} 通关', { n: o.step })}</span><${MicroLabel}>ASCENSION</${MicroLabel}></h3>
+    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('飞升')}</span><span>${t('A{n} 通关', { n: o.step })}</span><${MicroLabel}>ASCENSION</${MicroLabel}></h3>
     <ul class="crs__list">
       ${o.unlock ? html`<li class="crs__i"><b>${t('A{n} 已解锁', { n: o.unlock })}</b>${o.coop ? ` ${t('（同盟全员）')}` : null}</li>` : null}
       ${o.best ? html`<li class="crs__i">${o.best.from ? tParts('最高记录 {from} → {to}', { from: `A${o.best.from}`, to: html`<b>A${o.best.to}</b>` })
@@ -187,7 +187,7 @@ export function ResultScreen({ chat = null }) {
  * The settlement view of one m.result payload — the live screen above, and the stats page's re-view of a stored match
  * (screens/stats.js, which hands it the payload recordToResult rebuilt; `quiet`: no settlement jingle).
  * `extra`: more buttons beside the back button (the live screen's 피드백 보내기); `top`: what goes over the 同盟成员 cards
- * (the live screen's 升天 box); `chat`: the room chat's button, in the back button's group.
+ * (the live screen's 飞升 box); `chat`: the room chat's button, in the back button's group.
  * @param {{ res: Bag | null, pub?: Pub | null, myId?: string|null, backLabel: string, onBack: () => void, quiet?: boolean, chat?: unknown, extra?: unknown, top?: unknown }} props
  */
 export function ResultView({ res, pub = null, myId = null, backLabel, onBack, quiet = false, chat = null, extra = null, top = null }) {

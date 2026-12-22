@@ -84,8 +84,8 @@ test('the switch tooltip: one line per preset without a colon inside, then the �
   assert.ok(lines[3].startsWith('※ 领袖限伤放宽，') && lines[3].includes(BOSS_HIT_LIMIT.toLocaleString('en-US')), lines[3]);
   assert.equal(rulesetTips(QUEUE_PRESETS).split('\n').length, QUEUE_PRESETS.length + 1, 'the stats / queue lists name their presets only');
   const asc = rulesetTips(['classic', 'ascension', 'custom']).split('\n');
-  assert.equal(asc.length, 3, '升天 in 休闲\'s place: no 限伤 footnote (no preset of the list changes it)');
-  assert.match(asc[1], /^【升天】终极模拟上逐级增强敌方（A1–A10）/);
+  assert.equal(asc.length, 3, '飞升 in 休闲\'s place: no 限伤 footnote (no preset of the list changes it)');
+  assert.match(asc[1], /^【飞升】终极模拟上逐级增强敌方（A1–A10）/);
 });
 
 test("规程's briefing shows the battlefield in every mode (its official stage-info view has the map preview); 盟约 keeps it 休闲", async () => {

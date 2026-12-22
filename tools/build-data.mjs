@@ -6824,7 +6824,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
 }
 
 /**
- * The 升天 ladder's enemy effects (feat; shared/ruleset.js ASCENSION_LADDER) for a season with the switch `ascension`
+ * The 飞升 ladder's enemy effects (feat; shared/ruleset.js ASCENSION_LADDER) for a season with the switch `ascension`
  * (shared/seasons.js): config.json `ascension.effects`, the records of the ENEMY effects the ladder names as
  * ASCENSION_EFFECT_SEASON's generated effects.json has them (data/seasons/<that season>/effects.json — build that season
  * first), their id, type and buffs as they are: the match folds them as round effects (server/match/gamedata.js ascensionScales). An id

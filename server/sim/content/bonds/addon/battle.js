@@ -34,7 +34,7 @@
 //                      (base + per·L arts, sourceless but credited to the member hit, ≤ 1 per cd_duration per member;
 //                      无来源 damage uses the chance and hits nobody, a 流失 never does — PRTS 备注 / 作战机制)
 //                      + 脆弱 ×damage_scale for weak[limit] s, applied before the thorn (client buff graph stead[ex])
-//   助力 deputShip     all operators DEF +(base + per·L), redeploy time ×(1 + respawn_time); in a 升天 match only (feat,
+//   助力 deputShip     all operators DEF +(base + per·L), redeploy time ×(1 + respawn_time); in a 飞升 match only (feat,
 //                      battle flag `ascension`, shared/ruleset.js ASCENSION_DEPUT — [ASSUMED·자료 없음: the official bond has
 //                      no such stage]): at L ≥ minLayers a member's heal (not a 生命回复 tick) gives every operator of its
 //                      player in the member's attack range ASPD +(aspdBase + aspdPerLayer·L) for `duration` s, refreshed
@@ -667,7 +667,7 @@ export function install(battle) {
     });
   }
 
-  // 助力's 升天 stage (header): judged on each heal of a member, with the live layers (an IN_BATTLE gain past the
+  // 助力's 飞升 stage (header): judged on each heal of a member, with the live layers (an IN_BATTLE gain past the
   // threshold counts from the next heal); the operators in its current attack range (a skill's range included) take it
   if (isAscensionStep(battle.flags.ascension) && has(ID.deput)) {
     battle.on('heal', (/** @type {HealEv} */ c) => {

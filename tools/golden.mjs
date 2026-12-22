@@ -35,7 +35,7 @@
 //            one whose human seat slots 自选 picks (four of our picks; its 调度中心 at level 5 from the first prep):
 //            its shop sells them and its AI fields them (0.2.0 自选编队, the digest's `diy`); two under 自定义 rules (shared/ruleset.js): a
 //            co-op one of the match-flow settings and a boosted solo one of the battle settings (the digest's `custom`);
-//            two boosted 升天 ones (solo A10, co-op A5; the digest's `ascension`)
+//            two boosted 飞升 ones (solo A10, co-op A5; the digest's `ascension`)
 //   standins 10 battles: every NORMAL chess record (normal + elite, 110) fielded as its 补位 stand-in (PlayerBattleInput
 //            standIn: true — DATA.md §18: the stand-in's body, its backup skill / module, its kit by charId; all 17
 //            stand-ins and every skill a chess names for them), 12 per battle by strength band, laid out by the stand-in's
@@ -820,13 +820,13 @@ export function matchScenarios() {
   // 999 from the first prep)
   out.push({ id: 'custom-coop2-HARD-11-flow', mode: 'coop', difficulty: 'HARD', bots: 2, seed: 11, custom: MATCH_CUSTOM_FLOW });
   out.push({ id: 'custom-solo-ABYSS-12-battle-boosted', mode: 'solo', difficulty: 'ABYSS', bots: 1, seed: 12, boost: { lp: 400, layers: 1200 }, custom: MATCH_CUSTOM_BATTLE });
-  // 升天 (shared/ruleset.js ASCENSION_LADDER; the lobby gives such a room no AI seat, the corpus plays it with AI ones): a
+  // 飞升 (shared/ruleset.js ASCENSION_LADDER; the lobby gives such a room no AI seat, the corpus plays it with AI ones): a
   // boosted solo A10 and a boosted co-op A5 — the step's enemy effects every round, the leaders' share, the leader pool
   out.push({ id: 'asc-solo-ABYSS-13-A10-boosted', mode: 'solo', difficulty: 'ABYSS', bots: 1, seed: 13, boost: { lp: 400, layers: 300 }, ascension: 10 });
   out.push({ id: 'asc-coop2-ABYSS-15-A5-boosted', mode: 'coop', difficulty: 'ABYSS', bots: 2, seed: 15, boost: { lp: 400, layers: 300 }, ascension: 5 });
   const humanAbout = (h) => (h.notOwned ? ` + 1 human seat (AI 托管) without ${h.notOwned.length} operators (补位 stand-ins)`
     : ` + 1 human seat (AI 托管) with ${Object.keys(h.diy || {}).length} 自选 picks${h.shopLevel ? ` and its 调度中心 at level ${h.shopLevel} from the first prep` : ''}`);
-  return out.map((m) => ({ ...m, family: 'matches', kind: 'match', about: `${m.mode} ${m.difficulty}, ${m.bots} bot seat(s)${m.human ? humanAbout(m.human) : ''}, seed ${m.seed}${m.clientCombat === false ? ', server-run combat' : ''}${m.boost ? `, LP ${m.boost.lp} and ${m.boost.layers} layers per bond from the first prep` : ''}${m.custom ? `, 自定义 rules ${JSON.stringify(m.custom)}` : ''}${m.ascension ? `, 升天 A${m.ascension}` : ''}` }));
+  return out.map((m) => ({ ...m, family: 'matches', kind: 'match', about: `${m.mode} ${m.difficulty}, ${m.bots} bot seat(s)${m.human ? humanAbout(m.human) : ''}, seed ${m.seed}${m.clientCombat === false ? ', server-run combat' : ''}${m.boost ? `, LP ${m.boost.lp} and ${m.boost.layers} layers per bond from the first prep` : ''}${m.custom ? `, 自定义 rules ${JSON.stringify(m.custom)}` : ''}${m.ascension ? `, 飞升 A${m.ascension}` : ''}` }));
 }
 
 /**

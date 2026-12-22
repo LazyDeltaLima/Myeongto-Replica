@@ -1,4 +1,4 @@
-// test/match/ascension-deput.test.js — 升天's second stage of 助力 (feat, maintainer decisions 2026-12-12 / 2026-12-19,
+// test/match/ascension-deput.test.js — 飞升's second stage of 助力 (feat, maintainer decisions 2026-12-12 / 2026-12-19,
 // provisional; shared/ruleset.js ASCENSION_DEPUT / simRuleFlags `ascension`, server/sim/content/bonds/addon/battle.js;
 // docs/rules/sim.md 「승천 조력 2단계」) on the real match path (harness → _normalOpts → buildBattleSpec →
 // createBattleFromSpec): at 30 layers a member's heal gives every operator in its attack range ASPD +(10 + 0.3 × layers)
@@ -43,13 +43,13 @@ function run(b, until = () => false) {
   return { ops, heals };
 }
 
-test('the rule: 30 layers, ASPD +(10 + 0.3 × layers) for 5 s; the battle flag only in a 升天 match', () => {
+test('the rule: 30 layers, ASPD +(10 + 0.3 × layers) for 5 s; the battle flag only in a 飞升 match', () => {
   assert.deepEqual({ ...ASCENSION_DEPUT }, { bond: 'deputShip', minLayers: 30, aspdBase: 10, aspdPerLayer: 0.3, duration: 5 });
   assert.equal(ascensionDeputAspd(29), 0);
   assert.ok(Math.abs(ascensionDeputAspd(30) - 19) < 1e-9);
   assert.ok(Math.abs(ascensionDeputAspd(100) - 40) < 1e-9);
   assert.deepEqual(simRuleFlags('ascension', 3), { ascension: 3 });
-  assert.deepEqual(simRuleFlags('classic', 3), {}, 'a step outside 升天 is no flag');
+  assert.deepEqual(simRuleFlags('classic', 3), {}, 'a step outside 飞升 is no flag');
   assert.deepEqual(simRuleFlags('ascension', null), {});
 });
 

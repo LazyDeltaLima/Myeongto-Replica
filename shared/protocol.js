@@ -566,8 +566,8 @@ export const C2S = {
   // = 4, 8 = the 8-player mode — server/lobby.js); `season`: the 卫戍协议 season (shared/seasons.js; absent = the default;
   // the server refuses one it does not offer); `grade`: a solo room's 规程等级 in a season with them (shared/constants.js
   // MAX_GRADE; absent = the first grade of `difficulty`; refused in any other room); `public`: a co-op room on the
-  // public room list (server/lobby.js 「공개방」; absent = private, true in a solo room is refused); `ascension`: a 升天
-  // room's step (shared/constants.js MAX_ASCENSION; absent = the first; refused in any other room — server/lobby.js 「升天」),
+  // public room list (server/lobby.js 「공개방」; absent = private, true in a solo room is refused); `ascension`: a 飞升
+  // room's step (shared/constants.js MAX_ASCENSION; absent = the first; refused in any other room — server/lobby.js 「飞升」),
   // `ascensionOpen` the host's unlocked steps (1..n) its page counted (the guests see them; never checked)
   'room.create': { mode: (v) => v === 'solo' || v === 'coop', difficulty: (v) => DIFFICULTIES.includes(v), ruleset: isRulePreset,
     custom: isCustomWire, size: isRoomSize, season: isSeasonId, grade: isGrade, public: isBool, ascension: isAscensionStep,
@@ -576,7 +576,7 @@ export const C2S = {
   'room.leave': {},
   'room.ready': { ready: isBool },
   // `grade` as in room.create (a graded room: absent = the first grade of `difficulty`); `ascension` as in room.create (a
-  // 升天 room: absent = its step stays; the difficulty stays 终极模拟), `ascensionOpen` as in room.create (absent = it stays)
+  // 飞升 room: absent = its step stays; the difficulty stays 终极模拟), `ascensionOpen` as in room.create (absent = it stays)
   'room.setDifficulty': { difficulty: (v) => DIFFICULTIES.includes(v), grade: isGrade, ascension: isAscensionStep, ascensionOpen: isAscensionStep,
     $optional: ['grade', 'ascension', 'ascensionOpen'] },
   // 규칙 모드 (host, before the match; server/lobby.js setRuleset): room.state.ruleset; `custom` as in room.create
@@ -641,7 +641,7 @@ export const C2S = {
   // The custom 규칙 모드 never queues (maintainer decision 2026-10-18): room.queue takes the queue presets only (a quick
   // player may be offered a custom public room). `season`: the 卫戍协议 season's queue (absent =
   // the default; maintainer decision 2026-11-01: every season has queues of its own). A season's queue presets are
-  // shared/ruleset.js seasonQueuePresets: a 升天 queue waits for a public room (matchmaking.js 「升天」)
+  // shared/ruleset.js seasonQueuePresets: a 飞升 queue waits for a public room (matchmaking.js 「飞升」)
   // quick: 快速匹配, any ruleset and size of the difficulty (server/matchmaking.js header; ruleset / size are then ignored)
   // anySeason: the public rooms of every season are candidates, the queue stays `season`'s (matchmaking.js 「공개방」)
   'room.queue': { difficulty: (v) => DIFFICULTIES.includes(v), ruleset: isQueuePreset, size: isRoomSize, quick: isBool, season: isSeasonId, anySeason: isBool,
