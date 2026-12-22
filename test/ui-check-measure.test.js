@@ -49,10 +49,12 @@ test('ui-check measure: clipped text — its own box, a clipping ancestor, a scr
       textEl({ label: 'e', textRect: R(10, 30, 20, 14), clips: [clip('auto', 'hidden')] }),         // cut along y: the list does not scroll y
       textEl({ label: 'f', except: 0, clips: [clip('hidden', 'hidden')] }),
       textEl({ label: 'g', textRect: R(10, 10, 31, 14), clips: [clip('hidden', 'hidden')] }),        // 1px over: within tol
+      textEl({ label: 'h', textRect: R(10, 90, 20, 14), clips: [clip('hidden', 'auto'), clip('hidden', 'hidden')] }), // below the fold of a list that ends with the screen
+      textEl({ label: 'i', textRect: R(10, 90, 20, 14), clips: [clip('hidden', 'auto', R(0, 0, 40, 60)), clip('hidden', 'hidden')] }), // the list's own end is cut
     ],
   }));
   const by = Object.fromEntries(res.rows.filter((r) => r.check === 'text' && r.status !== 'ok').map((r) => [r.what.split(':')[0], r.status]));
-  assert.deepEqual(by, { a: 'fail', c: 'fail', d: 'scroll', e: 'fail', f: 'except' });
+  assert.deepEqual(by, { a: 'fail', c: 'fail', d: 'scroll', e: 'fail', f: 'except', h: 'scroll', i: 'fail' });
   assert.match(res.rows.find((r) => r.what.startsWith('a:')).what, /22px x by its own box/);
   assert.equal(res.excepted[0].detail, 'known, ui-O line');
   assert.deepEqual(statuses(judge(ms, raw()), 'text'), ['fail'], 'roots with no text measured nothing — a failure, not a pass');

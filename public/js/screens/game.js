@@ -2123,7 +2123,7 @@ function MatchScreen() {
         setPersonalBusy((b) => b?.choiceId === choiceId ? null : b);
       }} />` : null}
 
-    <div class=${sp || personalChoice ? 'gm__corner is-over-choice' : 'gm__corner'}>${/* local patch (maintainer report): out of .gm__hud, above the 机变 / 悬赏 screen (css/phase-art.css) */ ''}${hudParts < 3 ? null : html`
+    <div class=${cx('gm__corner', (sp || personalChoice) && 'is-over-choice', (pub?.players?.length ?? 0) > 4 && 'is-8' /* the 8-player list ends beside it (css/devices.css) */)}>${/* local patch (maintainer report): out of .gm__hud, above the 机变 / 悬赏 screen (css/phase-art.css) */ ''}${hudParts < 3 ? null : html`
       ${spectator ? null : html`<${EmoteWheel} open=${emoteOpen} onToggle=${setEmoteOpen} onSend=${(/** @type {string} */ id, /** @type {string} */ set) => actions.emote(id, set)} disabled=${!online} />`}
       ${solo ? null : html`<${GameChat} open=${chatOpen} onToggle=${(/** @type {boolean} */ v) => { setChatOpen(v); if (v) setEmoteOpen(false); }} disabled=${!online} />`}
       ${/* phones (css/devices.css): ⚙ / 📖 / ⛶ fold behind one ⋯ button so the corner stops covering the bottom row of

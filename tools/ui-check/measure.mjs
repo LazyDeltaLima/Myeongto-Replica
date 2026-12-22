@@ -13,7 +13,8 @@
 //            · clipped text: every visible element with its own text is cut neither by its own box (scrollWidth /
 //              scrollHeight over clientWidth / clientHeight) nor by an ancestor that clips (overflow other than
 //              visible). Cut along an axis an ancestor scrolls (overflow auto / scroll) is reported apart as `scroll`
-//              (a list the player can scroll), not failed.
+//              (a list the player can scroll), not failed; the ancestors around that list then judge the text as
+//              scrolled into it.
 //            · images: every <img> loaded, and every url() of a background / mask / border image of an element or its
 //              ::before / ::after loads as an image (a 404, an empty url or one that is not a picture fails)
 //   text     { except: [{ sel, why }] } — text inside a match of sel (closest) is not failed by the sweep; `why` is required
@@ -434,6 +435,14 @@ export function cutBy(t, clip) {
 
 const SCROLLS = new Set(['auto', 'scroll']);
 
+/** The rect `t` once the clip box `clip` is scrolled just far enough to show it, along the axes it scrolls. */
+function scrolledInto(t, clip) {
+  const along = (p, n, c0, cn) => (n >= cn ? [c0, cn] : [Math.min(Math.max(p, c0), c0 + cn - n), n]);
+  const [x, w] = SCROLLS.has(clip.ox) ? along(t.x, t.w, clip.rect.x + clip.clientLeft, clip.clientWidth || clip.rect.w) : [t.x, t.w];
+  const [y, h] = SCROLLS.has(clip.oy) ? along(t.y, t.h, clip.rect.y + clip.clientTop, clip.clientHeight || clip.rect.h) : [t.y, t.h];
+  return { x, y, w, h };
+}
+
 /**
  * Judge the raw `collect` result against the checks. Returns { rows, failed, scroll, excepted } — a row is
  * { check, name, status: ok | fail | scroll | except, what, detail }. `view.touch`: the view emulates touch (the tap
@@ -456,10 +465,13 @@ export function judge(ms, raw, problems = { requests: [], errors: [] }, view = {
       const ellipsis = t.textOverflow === 'ellipsis' && t.ox !== 'visible';
       if (self && cw > 0 && sw - cw > tol && (self.x > tol || ellipsis)) cuts.push({ by: 'its own box', axis: 'x', px: sw - cw, scroll: SCROLLS.has(t.ox) });
       if (self && chh > 0 && sh - chh > tol && self.y > tol) cuts.push({ by: 'its own box', axis: 'y', px: sh - chh, scroll: SCROLLS.has(t.oy) });
+      // inside a list that scrolls, the ancestors around the list are asked about the text scrolled into the list
+      let at = t.textRect;
       for (const c of t.clips) {
-        const d = cutBy(t.textRect, c);
+        const d = cutBy(at, c);
         if (d.x > tol && c.ox !== 'visible') cuts.push({ by: c.label, axis: 'x', px: d.x, scroll: SCROLLS.has(c.ox) });
         if (d.y > tol && c.oy !== 'visible') cuts.push({ by: c.label, axis: 'y', px: d.y, scroll: SCROLLS.has(c.oy) });
+        at = scrolledInto(at, c);
       }
       if (!cuts.length) continue;
       const what = `${t.label}: ${cuts.map((c) => `${round1(c.px)}px ${c.axis} by ${c.by}`).join('; ')}`;

@@ -274,7 +274,8 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
           const c = document.elementFromPoint(x, y)?.closest(SEL);
           if (!c || c === v || c.contains(v) || v.contains(c)) continue;
           const cb = c.getBoundingClientRect();
-          if (x >= cb.left && x <= cb.right && y >= cb.top && y <= cb.bottom) continue; // drawn on top: a popup, a card
+          // drawn on top: a popup, a card (within 1 px: the hit test snaps a box to whole pixels)
+          if (x >= cb.left - 1 && x <= cb.right + 1 && y >= cb.top - 1 && y <= cb.bottom + 1) continue;
           const under = document.elementsFromPoint(x, y).find((e) => e !== c && !c.contains(e));
           if (!under || !(under === v || v.contains(under))) continue;
           const k = `${label(v)} ← ${label(c)}`;
@@ -287,19 +288,30 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
 
   for (const dev of ['iphone14', 'pixel7', 'phone-min', 'ipad']) {
     test(`${dev}: touch areas never take a neighbour's press (title, settings, room, strategy draft, prep, combat, result)`, async () => {
+      // every screen is swept before the test fails: the first one used to hide the others
+      const thefts = [];
+      const sweep = async (page, where) => { for (const x of await touchAreaThefts(page)) thefts.push(`${where}: ${x}`); };
       // the match screens (the mock's prep carries a full bond strip under 本局信息 / 敌方信息, a full shop) and a dialog
-      for (const q of ['phase=PREP', 'phase=COMBAT', 'phase=BAND_DRAFT', 'phase=RESULT']) {
+      for (const q of ['phase=PREP', 'phase=COMBAT', 'phase=BAND_DRAFT', 'phase=RESULT&variant=hidden']) {
         const { page, problems } = await open(dev, q);
-        if (q === 'phase=RESULT') { // with 피드백 보내기 on, as on a live server: the chat stands beside it
+        if (q.startsWith('phase=RESULT')) { // with 피드백 보내기 on, as on a live server: the chat stands beside it
           await page.evaluate(async () => { (await import('/js/ui/feedback.js')).feedbackStore.set({ enabled: true, issues: null }); });
           await page.waitForSelector('.result__feedback', { timeout: 5000 });
           await sleep(200);
         }
-        assert.deepEqual(await touchAreaThefts(page), [], `${dev} ${q}`);
+        await sweep(page, `${dev} ${q}`);
         if (q === 'phase=PREP') {
           await page.evaluate(() => document.querySelector('.gm__more')?.click());
           await sleep(300);
-          assert.deepEqual(await touchAreaThefts(page), [], `${dev} ${q} with ⋯ open`);
+          await sweep(page, `${dev} ${q} with ⋯ open`);
+        }
+        if (q.startsWith('phase=RESULT')) { // the 伤害 / 联防 tabs: the round switch, the player chips, the column heads
+          for (const [i, own] of [[1, '.rch-seg-ctl'], [2, '.rch-legend']]) {
+            await page.evaluate((n) => document.querySelectorAll('.result__tabs .tabs__tab')[n]?.click(), i);
+            await page.waitForSelector(own, { timeout: 5000 });
+            await sleep(500);
+            await sweep(page, `${dev} ${q} tab ${i + 1}`);
+          }
         }
         assert.deepEqual(problems, [], `${dev} ${q}`);
         await page.close();
@@ -309,7 +321,7 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
       const { page, problems } = await open(dev, '/?lang=zh', { ctx }); // the taps below find buttons by their Chinese text
       await page.waitForSelector('.title-screen', { timeout: 10000 });
       await sleep(800);
-      assert.deepEqual(await touchAreaThefts(page), [], `${dev} title`);
+      await sweep(page, `${dev} title`);
       const tapText = async (sel, text) => {
         const r = await page.evaluate((s, tx) => {
           const el = [...document.querySelectorAll(s)].find((x) => x.getBoundingClientRect().width > 1 && (!tx || x.textContent.includes(tx)));
@@ -327,32 +339,33 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
       await tapText('.title-login button', '开始');
       await page.waitForSelector('.lobby-screen', { timeout: 15000 });
       await sleep(400);
-      assert.deepEqual(await touchAreaThefts(page), [], `${dev} hub`);
+      await sweep(page, `${dev} hub`);
       if (await page.evaluate(() => [...document.querySelectorAll('.hub-plate--join')].some((x) => x.getBoundingClientRect().width > 1))) {
         await tapText('.hub-plate--join'); // narrow phones: the 加入同盟 / 观战 screen opens from a plate
         await page.waitForSelector('.ally', { timeout: 5000 });
         await sleep(500);
-        assert.deepEqual(await touchAreaThefts(page), [], `${dev} 加入同盟 / 观战`);
+        await sweep(page, `${dev} 加入同盟 / 观战`);
         await page.keyboard.press('Escape');
         await sleep(400);
       }
       await tapText('.lobby-settings');
       await page.waitForSelector('.modal', { timeout: 5000 });
       await sleep(400);
-      assert.deepEqual(await touchAreaThefts(page), [], `${dev} settings`);
+      await sweep(page, `${dev} settings`);
       await page.evaluate(() => { const b = document.querySelector('.modal__body'); if (b) b.scrollTop = b.scrollHeight; });
       await sleep(200);
-      assert.deepEqual(await touchAreaThefts(page), [], `${dev} settings (scrolled to the end)`);
+      await sweep(page, `${dev} settings (scrolled to the end)`);
       await page.keyboard.press('Escape');
       await sleep(300);
       await tapText('.mode-card', '同盟模拟');
       await tapText('.ally-create__go', '创建同盟');
       await page.waitForSelector('.room-bar__right', { timeout: 15000 });
       await sleep(500);
-      assert.deepEqual(await touchAreaThefts(page), [], `${dev} room`);
+      await sweep(page, `${dev} room`);
       assert.deepEqual(problems, []);
       await page.close();
       await ctx.close();
+      assert.deepEqual(thefts, [], `${dev}: a touch area takes a neighbour's press (docs/rules/ui.md 「휴대폰 화면 조정」)`);
     });
   }
 

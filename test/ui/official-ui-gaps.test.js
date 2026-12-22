@@ -27,7 +27,7 @@ describe('bond stack number', () => {
 describe('phones fold the corner tools', () => {
   test('⋯ toggles a tools group holding ⚙ / 📖 / ⛶; a tool\'s tap folds it again', () => {
     const src = read('public/js/screens/game.js');
-    const corner = src.slice(src.indexOf('<div class=${sp || personalChoice ? \'gm__corner'), src.indexOf('${loadArt ?'));
+    const corner = src.slice(src.indexOf('<div class=${cx(\'gm__corner'), src.indexOf('${loadArt ?'));
     assert.match(corner, /class=\$\{toolsOpen \? 'gm__gear gm__more is-open' : 'gm__gear gm__more'\} aria-expanded=\$\{String\(toolsOpen\)\}/);
     const tools = corner.slice(corner.indexOf('gm__tools'));
     for (const re of [/setToolsOpen\(false\); setSettingsOpen\(true\)/, /setToolsOpen\(false\); openGuide\(0\)/, /FullscreenButton/]) assert.match(tools, re);

@@ -87,6 +87,7 @@
 .rcard__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; }
 .rstat { display: flex; align-items: baseline; justify-content: space-between; gap: .06rem; padding: .05rem .1rem; background: #0e1210; box-shadow: 0 0 0 1px var(--line); font-size: max(.13rem, var(--rm)); color: var(--text-lo); white-space: nowrap; min-width: 0; }
 .rstat b { font-size: max(.18rem, var(--rv)); color: #fff; flex: none; }
+.rstat .lp__val { padding-bottom: .15em; margin-bottom: -.15em; } /* the glyph box of its line height 1 */
 /* long labels (English) on a 740 wide screen: the label gives way, never the number */
 .rstat > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rstat.is-best b { color: var(--gold); }

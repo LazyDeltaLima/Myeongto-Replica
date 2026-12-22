@@ -122,6 +122,10 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* the corner sits on the bottom edge: its buttons grow downwards only — opened, ⚙ 📖 ⛶ reach the shop's 调度中心 card
    and first card (or, on a narrow phone where they wrap above 交流, the left player list) */
 .gm__corner { --tap-top: 0%; --tap-ty: 0%; }
+/* the 聊天 button stands .1rem from 交流 and ⋯: it grows into both gaps, short of their boxes */
+.gm__corner .gchat__btn { --tap-w: calc(100% + 8px); }
+/* floating over the briefing / draft screens, the draft's 干员调配 starts 2 px right of it: leftwards, over the screen's edge */
+.gchat-float .gchat__btn { --tap-left: 100%; --tap-tx: calc(-100% + 2px); }
 .ewheel__panel { --tap-w: var(--tap-min); }
 /* the leader ranking's 隐藏 / 显示 (ui/avatarBadges.js BossDamagePanel) sits under 放弃战斗 on a phone: it grows downwards
    only, over its own rows (no control), never up into that button */
@@ -132,16 +136,22 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse .result__players { margin-top: -.2rem; padding-top: .2rem; }
 .sp-coarse .result__tabs { --tap-top: 100%; --tap-ty: calc(-100% + 9px); }
 .sp-coarse .result__tabs .tabs__tab { min-width: var(--tap-min); justify-content: center; }
-/* the round switch and 도와준 / 도움 받은 쪽: joined cells, downwards only (the pool text and bars below press nothing) */
+/* the round switch and 도와준 / 도움 받은 쪽: joined cells, downwards only (the pool text and bars below press nothing); the
+   first cell (「합계」 is 31 px wide) also leftwards, over the caption */
 .rch-seg-ctl { --tap-w: 100%; --tap-top: 0%; --tap-ty: 0%; }
-/* player chips wrap to several lines (8 players): they grow only inside the row gap (100% is inside the border) */
-.sp-coarse .rch-legend { row-gap: 8px; --tap-w: 100%; --tap-h: calc(100% + 10px); }
+.rch-seg-ctl button:first-child { --tap-w: var(--tap-min); --tap-left: 100%; --tap-tx: -100%; }
+/* player chips: upwards over the bars, down only into the gap over the column heads. They wrap to several lines (8 players),
+   28 px apart: the areas lie under every chip's box (z-index -1 inside the legend's own stacking context), so a chip never
+   takes the press of the one above or beside it */
+.sp-coarse .rch-legend { row-gap: 8px; isolation: isolate; --tap-top: 100%; --tap-ty: calc(-100% + 5px); }
+.sp-coarse .rch-legend .rch-chip::before { z-index: -1; }
 /* sortable column heads: downwards only, over the first rows (no control); the chips are above */
 .rch-colh { --tap-top: 0%; --tap-ty: 0%; }
-/* the foot group: 返回同盟 upwards, 피드백 보내기 and the chat downwards (.14rem apart) */
+/* the foot group: 返回同盟 upwards, 피드백 보내기 and the chat downwards (.14rem apart), the chat also leftwards, over the
+   column's padding */
 .result__foot > .btn { --tap-top: 100%; --tap-ty: -100%; }
 .result__foot > .result__feedback { --tap-top: 0%; --tap-ty: 0%; }
-.result__chat .gchat__btn { --tap-w: 100%; --tap-top: 0%; --tap-ty: 0%; }
+.result__chat .gchat__btn { --tap-left: 100%; --tap-tx: -100%; --tap-top: 0%; --tap-ty: 0%; }
 /* the top bar's 本局信息 / 敌方信息 sit on the screen's top edge with the bond chips 4 px under them: upwards, and
    down only into that gap */
 .gtop__iconbtn, .enemybtn { --tap-top: 100%; --tap-ty: calc(-100% + 5px); }
@@ -380,6 +390,10 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   /* wrapped above 交流 / ⋯, the opened tools do not grow over that row; ⋯ (over 交流, under the player list) grows
      to the right, over the board */
   .gm__tools { --tap-h: 100%; }
+  /* 聊天 is the row's first button, over 交流: up into the gap under the player list and to the left */
+  .gm:not(.is-collapsed) .gm__corner .gchat__btn { --tap-w: var(--tap-min); --tap-tx: calc(-50% - 3px); --tap-top: 100%; --tap-ty: calc(-100% + 3px); }
+  /* (an 8-player list reaches down to it: not upwards, or the last player's button has nothing left to press) */
+  .gm:not(.is-collapsed) .gm__corner.is-8 .gchat__btn { --tap-h: 100%; }
   .gm__more { --tap-h: 100%; --tap-w: var(--tap-min); --tap-left: 0%; --tap-tx: 0%; }
   .dpanel:not(.dpanel--right) { bottom: calc(.44rem + max(1.51rem, 96px) * 55 / 151 + max(.56rem, 34px)); }
 }
