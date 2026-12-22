@@ -58,6 +58,17 @@ export function hitTiles(x, y, a, rows = 19, cols = 21) {
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out.push([r, c]);
   return out;
 }
+/**
+ * Tiles a giant boss' range stripes cover: the client's EntityLocateRange takes a tile when its centre lies in the boss'
+ * box collider (`hitArea`). On a tile centre the same tiles as hitTiles; off it, the tiles only grazed are left out.
+ * @param {number} x @param {number} y @param {HitArea | null | undefined} a @param {number} [rows] @param {number} [cols]
+ * @returns {number[][]}
+ */
+export function locateTiles(x, y, a, rows = 19, cols = 21) {
+  const R = hitRectAt(x, y, a);
+  if (!R) return [];
+  return hitTiles(x, y, a, rows, cols).filter(([r, c]) => r >= R.y0 - EPS && r <= R.y1 + EPS && c >= R.x0 - EPS && c <= R.x1 + EPS);
+}
 /** @param {PickUnit['area']} A @param {{ x: number, y: number } | null} g */
 const inArea = (A, g) => !!A && !!g && g.x >= A.x0 && g.x <= A.x1 && g.y >= A.y0 && g.y <= A.y1;
 /** Screen point inside a huge body's upright box: `hw` tiles (its px per tile) either side of its x, feet up to head. */

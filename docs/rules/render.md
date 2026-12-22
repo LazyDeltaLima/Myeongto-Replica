@@ -2134,6 +2134,21 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - **구현**: `extract.py SPINE_FACES`가 프리팹의 `Back`·`Down` 렌더러를 `spine/token/<id>/back|down/`에 뽑고, 매니페스트 `spineLocal.back`·`.down`에 그 메타데이터가 온다(소환물 목록을 손으로 적지 않는다). 스킨 소환물은 `skin_extract.py` → `fetch-skin-models.mjs`가 같은 면을 싣는다. 아래 클립은 `anim_keys.py`가 읽어(`downMode`, `skills`) `anims.downMode`·역할의 `down`이 된다. 화면은 `units.js _wantsBack`·`_wantsDown`·`_syncDownMode`, 세 면 규칙은 `face-turn.js`의 `third`. 면 파일이 없는 추출물(옛 추출)에서는 앞 모델 그대로다. 총구 같은 모델 점은 이미 뒤쪽 값(`points.json` `B`)이 있어 뒤 모델이 서면 그것을 쓴다; 아랫면은 앞의 점을 쓴다.
 - 재발 방지: 원인 제거 — 면은 프리팹의 렌더러에서, 아래 모드·클립은 버프 템플릿과 능력 키에서 읽는다. 화면이 고르는 길은 `test/render/token-faces.test.js`(면이 있는 모든 소환물 × 네 방향).
 
+## 거대 보스가 차지하는 칸 (2026-12-22, 관리자 제보 「보스 라운드 준비 단계의 빨간 칸」, 공식 클라에서 확인)
+
+- 공식: 빨간 빗금 칸은 보스의 공격 범위가 아니라 **거대 보스가 차지하는 칸**(그 칸에 닿는 공격이 보스를 맞힌다)이다. 적이 나올 때(`BattleController.OnBossEnter`)
+  그 적이 거대 보스(`EnemyGiantBoss`, `isGiantBoss`)이고 `_disableRenderLocateRange`가 꺼져 있으면 `GridRangeDrawer.RecordGiantBossLocateRange`가 그 적의
+  `_locateRange`를 기억하고, 그 적이 끝나면(`OnEnemyFinished`) 지운다. 유닛의 범위를 켤 때마다(`TurnOn`, 스킬 범위 `TurnOnSkill`도) 그 칸을 `_locateRangeColor`
+  (1, 0, 0)로 함께 그리고, 범위가 둘 이상 겹친 칸은 `_overlapRangeColor`(1, 0.282, 0) 한 색으로 그린다. 빗금 그림·투명도·흐름은 공격 범위와 같은 머티리얼 하나
+  (`range_material`)라 꼴이 같고 색만 다르다. 준비 단계의 적 미리보기(`AutoChessEnemyPreviewManager`)도 진짜 적을 세우므로 준비 단계와 전투에 똑같이 나온다.
+- 칸: `EntityLocateRange.CheckTargetIn` — 칸 가운데가 보스 상자(`hitArea`, 4.95×2.95) 안인 칸(`pick.js locateTiles`). 칸 가운데에 선 보스는 5×3.
+- 어느 보스: enemies.json `giantBoss`가 있는 적 — 가상적: 갑주·관·기계·고치, 살비엔토 주교 퀸투스, 알리스테어, '사미의 의지'. 움직이는지와는 상관없고, 보통 크기 우두머리
+  (가상적: 총 등)에는 없다. 프리팹에서 읽은 열 개 모두 `_disableRenderLocateRange`가 꺼져 있다.
+- 예전: 준비 단계에서만, 모든 우두머리에(보통 크기는 자기 칸 하나), 옅은 빨강 칠과 테두리로 그렸다(색은 [ASSUMED]).
+- 지금(`app.js giantBossTiles`·`syncLeaderHits`, `tileOverlay.js stripeLayers`): 유닛의 범위가 보이는 동안 준비 단계와 전투에서 빨간 빗금, 겹친 칸은 주홍 빗금. 2D 보드는 같은
+  색의 칠 + 빗금. 3D 보드의 빗금은 어느 색이 보이든 흐른다(전에는 공격 범위 색이 보일 때만 보드를 매 프레임 다시 그려 치유·스킬 범위만 보이면 멈췄다). [화면 미확인]
+- 확인: `test/render/feedback3-leader-prep.test.js` 「a giant boss' tiles…」, `test/render/board3d.test.js`.
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 유닛·HUD·보드를 그리는 코드(`public/js/render/`)를 고치기 전에 읽는 목록. 쓰는 법은 `fx.md` 「함정」과 같다.

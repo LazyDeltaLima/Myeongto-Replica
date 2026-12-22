@@ -88,9 +88,10 @@
 // The round's leader (community report #12, owner's decision 2026-10-04; research 09 §2.2: in the official Final Assault
 // prep image the boss stands on the boss field with its HP bar): a nextEnemies entry with its spawn tile `start`
 // (render/prepfield.js leaderStand) stands there — idle, with its (full) HP bar, facing the player's half, a tap shows its
-// details like a pen enemy — instead of in the pen, shown by the boss-field prep camera only (`leaderShown`); while an
-// operator's range preview shows (a RANGE_GROUPS highlight: the direction wheel's 'facing', a selected piece's range) its
-// hit tiles (the sim's hit rectangle, render/pick.js hitTiles) are lit in red beside it (LEADER_HIT_STYLE). Display only.
+// details like a pen enemy — instead of in the pen, shown by the boss-field prep camera only (`leaderShown`).
+// While a unit's range shows (a RANGE_GROUPS highlight: the direction wheel's 'facing', a selected unit's range), in the
+// boss-field prep and in battle, a giant boss' own tiles (render/pick.js locateTiles) are striped red beside it, and
+// orange-red where the two overlap (LEADER_HIT_STYLE; the client's GridRangeDrawer). Display only.
 // Final Assault / Hidden Core prep (research 09 §1.2, render/prepfield.js): `view.setCamera('bossPrep', { side })`
 // (or 'prep' with a boss-row rect) shows the prep pieces on the player's half of the boss field — board rows 9–12 →
 // boss rows 2–5, bench 7 → 0, temp 8 → 1, side 'R' mirrored col c → 20 − c with RIGHT ↔ LEFT. Every public
@@ -155,7 +156,7 @@ import { loadOfficialScene } from './board3d/official.js'; // local patch
 import { unionAreas } from './board3d/layout.js';
 import { layoutPen, penSignature } from './pen.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
-import { pickOnTile, pickBattle, hitTiles } from './pick.js';
+import { pickOnTile, pickBattle, hitTiles, locateTiles } from './pick.js';
 import { promotionsOf, newElitesOf, remadeOf, placementSoundsOf, dummyTypeOf } from './promote.js';
 import { createFxLayer, stageTileFx, stageCannons, CANNON_KEY } from './fxgame.js'; // local patch: official battle effects
 import { syncStatusFx, statusSource } from './fxstatus.js'; // local patch: official status effects
@@ -163,11 +164,12 @@ import { ensurePixi } from './app/pixi.js';
 import { uploadCheck } from './app/gl-check.js';
 import { pieceDirOf, pickUnitOf } from './app/pick.js';
 import { faceEvent } from './face-turn.js'; // a unit turns as its attack starts (render.md 「공격 방향」)
-import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS } from './app/tune.js';
+import { CAMERA_MS, BOARD3D_STABLE_MS, BOARD3D_RETRY_MS, PEN_CAMERA_MS, RANGE_GROUPS, LEADER_HIT_STYLE, LEADER_OVERLAP_STYLE, DRAG_HOLD_TILES, CHAIN_KINDS, DROP_PENDING_MS } from './app/tune.js';
 import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind, penShown, leaderShown, soloSideStage, sidePenOf } from './app/view.js';
 import { renderInfo, FORCED_EXIT, showsDeathFx, deviceAsEnemy } from './app/info.js';
 import { resolveAssets, makeData, unitRecordOf, withTimeout, capWait, QUALITY_RES, BOARD_RES, releaseGl } from './app/host.js';
-import { prewarmEpRings } from './hud-bars.js'; // 2026-11-15: the element ring's sprites asked for ahead
+import { stripeLayers } from './board3d/tileOverlay.js';
+import { prewarmEpRings, giantBossOf } from './hud-bars.js'; // 2026-11-15: the element ring's sprites asked for ahead
 import { autoQuality, autoQualityStepper, onAutoQuality } from './auto-quality.js'; // settings 「自动」 (render.md 「자동 화면 품질」)
 import { frameScale, loadLevelStepper } from './load-level.js'; // 2026-10-30: the adaptive load level's judgement (render.md 「적응 부하 단계」)
 import { t } from '../../../shared/i18n.js';
@@ -720,6 +722,7 @@ export async function createFieldView(host, options = {}) {
       timing?.late('3d');
       wakeParked();
       for (const [g, r] of hlReq) drawHighlight(r.tiles, r.style, g);
+      syncLeaderHits();
     });
   }
   function disable3d() {
@@ -731,6 +734,7 @@ export async function createFieldView(host, options = {}) {
     if (!destroyed) {
       tiles.setExternal(false); backdrop.visible = true; tiles.project(cam, true);
       for (const [g, r] of hlReq) drawHighlight(r.tiles, r.style, g);
+      syncLeaderHits();
     }
   }
   /**
@@ -1594,12 +1598,37 @@ export async function createFieldView(host, options = {}) {
     if (leader) hidePenView(leader.view, leaderHidden);
     syncLeaderHits();
   }
-  /** The leader's hit tiles in red while an operator's range preview shows in the boss-field prep (LEADER_HIT_STYLE). */
+  /**
+   * The giant boss on the field: the leader standing in the boss-field prep, in battle the last one to come that is
+   * alive (the client records one, from its entry to its end) → its tiles, or [].
+   * @returns {number[][]}
+   */
+  function giantBossTiles() {
+    /** @param {string} key @param {number} x @param {number} y */
+    const of = (key, x, y) => { const rec = data.enemy(key); return giantBossOf(rec) ? locateTiles(x, y, rec?.hitArea) : []; };
+    if (mode === 'prep') return leader && !leaderHidden && prepXf.kind === 'bossPrep' ? of(leader.stand.entry.enemyKey, leader.stand.col, leader.stand.row) : [];
+    /** @type {number[][]} */
+    let out = [];
+    if (mode === 'battle') for (const v of views.values()) if (v.isEnemy && v.alive) { const t = of(v.info.defId, v.x, v.y); if (t.length) out = t; }
+    return out;
+  }
+  /** A giant boss' tiles striped while a unit's range shows (LEADER_HIT_STYLE; docs/rules/render.md 「거대 보스가 차지하는 칸」). */
   function syncLeaderHits() {
     if (!tiles) return;
-    const on = !!leader && !leaderHidden && mode === 'prep' && prepXf.kind === 'bossPrep' && [...hlReq.keys()].some((g) => RANGE_GROUPS.has(g));
-    if (on) tiles.setHighlights(/** @type {NonNullable<typeof leader>} */ (leader).stand.tiles, LEADER_HIT_STYLE, LEADER_HIT_STYLE.group);
-    else tiles.clearHighlights(LEADER_HIT_STYLE.group);
+    const { group } = LEADER_HIT_STYLE, over = LEADER_OVERLAP_STYLE.group;
+    const list = [...hlReq.keys()].some((g) => RANGE_GROUPS.has(g)) ? giantBossTiles() : [];
+    if (board3d?.overlay) {
+      tiles.clearHighlights(group); tiles.clearHighlights(over);
+      const had = overlay3d.delete(group);
+      if (list.length) overlay3d.set(group, list);
+      if (had || list.length) syncOverlay3d();
+      return;
+    }
+    if (!list.length) { tiles.clearHighlights(group); tiles.clearHighlights(over); return; }
+    const inRange = new Set([...hlReq.keys()].filter((g) => RANGE_GROUPS.has(g)).flatMap((g) => tiles.highlights.get(g)?.tiles || []).map(String));
+    const hit = (/** @type {number[]} */ t) => inRange.has(String(t));
+    tiles.setHighlights(list.filter((t) => !hit(t)), LEADER_HIT_STYLE, group, { stripes: true });
+    tiles.setHighlights(list.filter(hit), LEADER_OVERLAP_STYLE, over, { stripes: true });
   }
   /** The leader under a canvas point (its drawn body or hit area, like a battle enemy), or null. @param {number} x @param {number} y */
   function leaderAt(x, y) {
@@ -1740,10 +1769,10 @@ export async function createFieldView(host, options = {}) {
     const isBench = (/** @type {number[]} */ [r]) => prepXf === IDENTITY && (r === GEO.HAND_ROW || r === GEO.TEMP_ROW);
     o.setTint(legal.filter((/** @type {number[]} */ t) => !isBench(t)), heightAt);
     o.setBenchTint?.(legal.filter(isBench), heightAt);
-    /** @type {number[][]} */
-    const s = [], /** @type {number[][]} */ h = [], /** @type {number[][]} */ k = [];
-    for (const [g, t] of overlay3d) if (g !== 'legal') { const tone = overlayTone.get(g); (tone === 'heal' ? h : tone === 'skill' ? k : s).push(...t); }
-    o.setStripes(s, heightAt, h, k);
+    const ranges = [];
+    for (const [g, t] of overlay3d) if (g !== 'legal' && g !== LEADER_HIT_STYLE.group) ranges.push({ tiles: t, tone: overlayTone.get(g) });
+    const { attack, heal, skill, overlap } = stripeLayers(ranges, overlay3d.get(LEADER_HIT_STYLE.group));
+    o.setStripes(attack, heightAt, heal, skill, overlap);
   }
   /** @param {string} [group] */
   function clearHl(group) {

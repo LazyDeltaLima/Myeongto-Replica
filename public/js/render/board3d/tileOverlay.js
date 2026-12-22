@@ -24,7 +24,7 @@
 //   const ov = new TileOverlay(THREE, scene)
 //   ov.setTint(tiles | null, heightAt)        [[r, c]] board tiles; heightAt(r, c) = top height (tiles.heightAt)
 //   ov.setBenchTint(tiles | null, heightAt)
-//   ov.setStripes(tiles | null, heightAt, heal?, skill?)  heal / skill: the heal-range (blue) / skill-range (red) tiles
+//   ov.setStripes(tiles | null, heightAt, heal?, skill?, overlap?)  heal / skill: the heal-range (blue) / skill-range (red) tiles
 //   ov.setStripeImage(img)                    HTMLImageElement of sprite_attack_range (optional)
 //   ov.update(timeSec) · ov.dispose()
 // Geometry is rebuilt only when a set changes (a few hundred vertices); nothing is allocated per frame.
@@ -34,8 +34,26 @@ export const TINT = Object.freeze([0.29, 0.55, 0.29]);
 /** 2× modulate source colour of the bench tint (× 0.58, 1.1, 1.3 — teal; fitted to the KR capture). */
 export const BENCH_TINT = Object.freeze([0.29, 0.55, 0.65]);
 /** Attack-range stripes: colour (sRGB 0..1; GridRangeDrawer `_attackRangeColor`, `heal` its `_healRangeColor`), alpha
- * (range_material _Color.a), scroll speed (uv / s, _AnimationSpeed); `skill` its `_skillRangeColor`. */
-export const STRIPES = Object.freeze({ color: [1, 128 / 255, 0], heal: [0, 200 / 255, 1], skill: [1, 0, 0], alpha: 0.749, speed: 0.5 });
+ * (range_material _Color.a), scroll speed (uv / s, _AnimationSpeed); `skill` its `_skillRangeColor`
+ * (= `_locateRangeColor`, a giant boss' tiles), `overlap` its `_overlapRangeColor`. */
+export const STRIPES = Object.freeze({ color: [1, 128 / 255, 0], heal: [0, 200 / 255, 1], skill: [1, 0, 0], overlap: [1, 0.282, 0], alpha: 0.749, speed: 0.5 });
+/**
+ * The tiles of each stripe colour: every shown range in its tone, a giant boss' tiles (`boss`) in the skill range's red
+ * (`_locateRangeColor` is the same colour), and the boss tiles a range covers in the overlap colour only.
+ * @param {ReadonlyArray<{ tiles: number[][], tone?: string | null }>} ranges @param {number[][] | null | undefined} boss
+ * @returns {{ attack: number[][], heal: number[][], skill: number[][], overlap: number[][] }}
+ */
+export function stripeLayers(ranges, boss) {
+  /** @type {{ attack: number[][], heal: number[][], skill: number[][], overlap: number[][] }} */
+  const out = { attack: [], heal: [], skill: [], overlap: [] };
+  const own = new Set((boss || []).map(String)), hit = new Set();
+  for (const { tiles, tone } of ranges) {
+    const to = tone === 'heal' ? out.heal : tone === 'skill' ? out.skill : out.attack;
+    for (const t of tiles) if (own.has(String(t))) hit.add(String(t)); else to.push(t);
+  }
+  for (const t of boss || []) (hit.has(String(t)) ? out.overlap : out.skill).push(t);
+  return out;
+}
 /** Lift of the overlays above coplanar board surfaces (depth units, polygon offset). */
 /**
  * @import { Three, ThreeObj } from './materials.js'
@@ -169,7 +187,8 @@ export class TileOverlay {
     };
     this.healStripes = layer(STRIPES.heal);
     this.skillStripes = layer(STRIPES.skill);
-    this.keys = { tint: '', bench: '', stripes: '', healStripes: '', skillStripes: '' };
+    this.overlapStripes = layer(STRIPES.overlap);
+    this.keys = { tint: '', bench: '', stripes: '', healStripes: '', skillStripes: '', overlapStripes: '' };
     this.rev = 0; // bumped by every change of what is drawn (the board redraws: scene.js BOARD_REDRAW_MAX_S)
   }
 
@@ -197,7 +216,7 @@ export class TileOverlay {
   }
 
   /**
-   * @param {'tint' | 'bench' | 'stripes' | 'healStripes' | 'skillStripes'} which @param {unknown} tiles
+   * @param {'tint' | 'bench' | 'stripes' | 'healStripes' | 'skillStripes' | 'overlapStripes'} which @param {unknown} tiles
    * @param {HeightAt | null | undefined} heightAt
    */
   _set(which, tiles, heightAt) {
@@ -216,7 +235,7 @@ export class TileOverlay {
       g.setIndex(new T.BufferAttribute(data.index, 1));
     }
     mesh.geometry = g;
-    mesh.visible = !!data && (!/^(stripes|healStripes|skillStripes)$/.test(which) || !!this.stripes.material.uniforms.uMap.value);
+    mesh.visible = !!data && (!/^(stripes|healStripes|skillStripes|overlapStripes)$/.test(which) || !!this.stripes.material.uniforms.uMap.value);
   }
 
   /** Deployable tiles of the dragged piece (null / [] clears). @param {unknown} tiles @param {HeightAt | null | undefined} heightAt */
@@ -226,13 +245,15 @@ export class TileOverlay {
   setBenchTint(tiles, heightAt) { this._set('bench', tiles, heightAt); }
 
   /**
-   * Range preview tiles (null / [] clears); `heal` / `skill`: the heal-range / skill-range tiles, drawn blue / red.
-   * @param {unknown} tiles @param {HeightAt | null | undefined} heightAt @param {unknown} [heal] @param {unknown} [skill]
+   * Range preview tiles (null / [] clears); `heal` / `skill`: the heal-range / skill-range tiles, drawn blue / red;
+   * `overlap`: a giant boss' tiles under a range.
+   * @param {unknown} tiles @param {HeightAt | null | undefined} heightAt @param {unknown} [heal] @param {unknown} [skill] @param {unknown} [overlap]
    */
-  setStripes(tiles, heightAt, heal = null, skill = null) {
+  setStripes(tiles, heightAt, heal = null, skill = null, overlap = null) {
     this._set('stripes', tiles, heightAt);
     this._set('healStripes', heal, heightAt);
     this._set('skillStripes', skill, heightAt);
+    this._set('overlapStripes', overlap, heightAt);
   }
 
   /**
@@ -249,15 +270,18 @@ export class TileOverlay {
     if (old && old !== tex) old.dispose();
   }
 
+  /** Some range stripes show (they scroll: the board draws every frame, scene.js). @returns {boolean} */
+  get striped() { return this.stripes.visible || this.healStripes.visible || this.skillStripes.visible || this.overlapStripes.visible; }
+
   /** @param {number} t */
   update(t) {
     this.time = t;
     // one uniform object shared by both layers
-    if (this.stripes.visible || this.healStripes.visible || this.skillStripes.visible) this.stripes.material.uniforms.uShift.value = -((t * STRIPES.speed) % 1);
+    if (this.striped) this.stripes.material.uniforms.uShift.value = -((t * STRIPES.speed) % 1);
   }
 
   dispose() {
-    for (const m of [this.tint, this.bench, this.stripes, this.healStripes, this.skillStripes]) {
+    for (const m of [this.tint, this.bench, this.stripes, this.healStripes, this.skillStripes, this.overlapStripes]) {
       this.parent?.remove?.(m);
       m.geometry.dispose();
       m.material.dispose();

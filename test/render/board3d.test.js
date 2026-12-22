@@ -329,6 +329,10 @@ describe('BoardScene (three.js scene graph, stub renderer)', () => {
     assert.ok(board.overlay.stripes.visible);
     assert.equal(step(), true);
     assert.equal(step(), true, 'stripes scroll');
+    board.overlay.setStripes([], () => 0, null, null, [[10, 4]]);
+    assert.ok(!board.overlay.stripes.visible && board.overlay.overlapStripes.visible);
+    step();
+    assert.equal(step(), true, 'every stripe colour scrolls, not only the attack range');
     board.overlay.setStripes(null);
     board.overlay.setTint(null);
     assert.equal(step(), true, 'overlays cleared');

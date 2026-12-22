@@ -1,7 +1,7 @@
 // test/render/feedback3-leader-prep.test.js — community report #12 (owner's decision 2026-10-04): in the Final Assault /
 // Hidden Core prep the round's leader stands on the boss field (it used to wait in the off-screen pen: research 08's +13
 // preview row put it in the pen's upper zone), and while an operator's orange range preview shows, the leader's hit
-// tiles — the sim's hit rectangle — are lit in red [ASSUMED colour]. The match layer's preview carries the leader's spawn
+// tiles — the sim's hit rectangle — are striped red (docs/rules/render.md 「거대 보스가 차지하는 칸」). The match layer's preview carries the leader's spawn
 // tile (server/match/waves.js previewOf `start`); render/prepfield.js leaderStand + render/pick.js hitTiles (= the sim's
 // body.js bodyKeys) give the stand; render/app.js draws it (wiring: test/render/fieldview.browser.test.js). Display only.
 
@@ -17,7 +17,9 @@ import { bodyKeys, normHitArea } from '../../server/sim/body.js';
 import { COLS } from '../../server/sim/constants.js';
 import { DATA } from '../match/harness.js';
 import { leaderStand } from '../../public/js/render/prepfield.js';
-import { hitTiles } from '../../public/js/render/pick.js';
+import { hitTiles, locateTiles } from '../../public/js/render/pick.js';
+import { stripeLayers, STRIPES } from '../../public/js/render/board3d/tileOverlay.js';
+import { giantBossOf } from '../../public/js/render/hud-bars.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
@@ -76,6 +78,20 @@ test('render/app.js: the leader leaves the pen for the boss field, red hit tiles
   const app = read('public/js/render/app.js');
   assert.match(app, /const pen = layoutPen\(stand \? (?:\/\*\* @type \{\w+\[\]\} \*\/ \()?list\)?\.filter\(\(e\) => e !== stand\.entry\) : list, \{ stage: stageRec \}\);/);
   assert.match(app, /\[\.\.\.hlReq\.keys\(\)\]\.some\(\(g\) => RANGE_GROUPS\.has\(g\)\)/);
+});
+
+test('a giant boss\' tiles: those whose centre its box holds; red alone, the overlap colour under a range', () => {
+  const giants = Object.values(DATA.enemies).filter((e) => giantBossOf(e));
+  assert.ok(giants.length >= 6 && giants.every((e) => e.hitArea), 'every giant boss has its box');
+  assert.equal(giantBossOf(DATA.enemies.enemy_9017_achunt), null, 'a moving leader of normal size has no tiles');
+  const area = DATA.enemies.enemy_9013_acstmk.hitArea;
+  assert.deepEqual(locateTiles(10, 3, area), hitTiles(10, 3, area));
+  assert.deepEqual([...new Set(locateTiles(10.3, 3, area).map(([, c]) => c))], [8, 9, 10, 11, 12], 'a grazed column is left out');
+  assert.ok(hitTiles(10.3, 3, area).some(([, c]) => c === 13));
+  assert.deepEqual(locateTiles(10, 3, null), []);
+  const L = stripeLayers([{ tiles: [[3, 7], [3, 8]] }, { tiles: [[3, 9], [2, 9]], tone: 'heal' }], [[3, 8], [3, 9], [3, 10]]);
+  assert.deepEqual(L, { attack: [[3, 7]], heal: [[2, 9]], skill: [[3, 10]], overlap: [[3, 8], [3, 9]] });
+  assert.deepEqual([STRIPES.skill, STRIPES.overlap], [[1, 0, 0], [1, 0.282, 0]]);
 });
 
 test('the leader\'s view (render/app.js setLeader: a boss, not a prep view) shows its full HP bar, like the official prep image', async () => {

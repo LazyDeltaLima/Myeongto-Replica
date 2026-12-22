@@ -21,11 +21,12 @@ const BOARD3D_STABLE_MS = 10000;
 const RANGE_GROUPS = new Set(['facing', 'range', 'rangeStand', 'select', 'sel', 'selRange']);
 
 /**
- * The round leader's hit tiles, lit beside an operator's range preview in the Final Assault / Hidden Core prep (see the
- * header; community report #12 "boss受击范围可以像官方原版那样用红色"). [ASSUMED] the red and its strength: the players' request,
- * no source shows the official colour; the range preview stays orange.
+ * A giant boss' own tiles, striped with every range shown (docs/rules/render.md 「거대 보스가 차지하는 칸」): the client's
+ * GridRangeDrawer `_locateRangeColor` (1, 0, 0), and `_overlapRangeColor` (1, 0.282, 0) where a unit's range covers them.
+ * The 3D board draws them in its stripe layers (board3d/tileOverlay.js); fill / line are the 2D board's.
  */
-export const LEADER_HIT_STYLE = Object.freeze({ group: 'leaderHit', color: 0xff3b30, fill: 0.3, line: 0.95 });
+export const LEADER_HIT_STYLE = Object.freeze({ group: 'leaderHit', color: 0xff0000, fill: 0.3, line: 0.95 });
+export const LEADER_OVERLAP_STYLE = Object.freeze({ group: 'leaderHitOver', color: 0xff4800, fill: 0.3, line: 0.95 });
 
 export { ABILITY_SHOT_ATKS };
 
