@@ -244,56 +244,7 @@ test('the tab lists the strategies applying the roster shown (icon, dashed sugge
   assert.match(bar, /"target":"base"/);
 });
 
-test('the strategy draft\'s preset row: a filled slot\'s × empties it in the roster the row shows (maintainer request 2026-10-13)', async () => {
-  // the roster shown (base) takes it through the live picks
-  setDiyPicks({ [T6A]: WIS, [T6B]: CHEN });
-  P.diyPresetStore.set({ presets: { yan: { [T6A]: WANG, [T6B]: CHEN }, sargon: { [T6A]: WIS } } });
-  P.clearRosterSlot(P.BASE_LINK, T6B);
-  assert.deepEqual(loadoutStore.get().diy, { [T6A]: WIS });
-  assert.deepEqual(P.diyPresetStore.get().base, { [T6A]: WIS }, 'the shown roster follows');
-  // another faction's preset is only stored: the live picks and the roster shown stay
-  P.clearRosterSlot('yan', T6A);
-  assert.deepEqual(P.diyPresetStore.get().presets.yan, { [T6B]: CHEN });
-  assert.deepEqual(stored().presets.yan, { [T6B]: CHEN }, 'persisted');
-  assert.deepEqual(loadoutStore.get().diy, { [T6A]: WIS });
-  assert.equal(P.diyPresetStore.get().active, null);
-  // its last pick: the faction has no preset any more (as the tab's 清空)
-  P.clearRosterSlot('sargon', T6A);
-  assert.equal(P.diyPresetStore.get().presets.sargon, undefined);
-  // 保持当前编队: the picks in use, whichever roster is shown
-  P.selectPreset('yan');
-  P.clearRosterSlot(P.KEEP_LINK, T6B);
-  assert.deepEqual(loadoutStore.get().diy, {});
-  assert.equal(P.diyPresetStore.get().presets.yan, undefined);
-  // an empty slot or an unknown roster: nothing
-  P.clearRosterSlot('nowhere', T6A);
-  P.clearRosterSlot(P.BASE_LINK, T6B);
-  assert.deepEqual(P.diyPresetStore.get().base, { [T6A]: WIS });
-
-  // the row: × on a filled slot it can edit, none on an empty one, a locked row or without the handler
-  const { DraftPresetRow } = await import('../../public/js/screens/bandDraft.js');
-  const band = data.list('bands').find((b) => b.bandId === 'band_paganini');
-  const walk = function* (v) {
-    if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
-    if (!v || typeof v !== 'object') return;
-    yield v;
-    yield* walk(v.props?.children);
-  };
-  const cleared = [];
-  const row = (extra) => [...walk(DraftPresetRow({ band, choice: 'yan', link: null, presets: { yan: { [T6A]: WANG } }, base: {}, live: {}, off: null,
-    locked: false, remember: true, onChoice() {}, onRemember() {}, onEdit() {}, onClear: (id) => cleared.push(id), ...extra }))];
-  const rm = (nodes) => nodes.filter((v) => v.props?.['data-testid'] === 'draft-preset-remove');
-  const nodes = row({});
-  assert.equal(rm(nodes).length, 1, 'only the filled slot');
-  assert.equal(nodes.filter((v) => v.props?.['data-testid'] === 'draft-preset-swap').length, 1, 'its swap stays');
-  rm(nodes)[0].props.onClick();
-  assert.deepEqual(cleared, [T6A]);
-  assert.equal(rm(row({ locked: true })).length, 0, 'a locked row');
-  assert.equal(rm(row({ onClear: null })).length, 0, 'no handler');
-});
-
-test('the strategy draft: a faction is its own roster even while empty — shown, edited and applied (maintainer decision 2026-10-29)', async () => {
-  const { presetPreviewPicks } = await import('../../public/js/screens/bandDraft.js');
+test('the strategy draft: a faction is its own roster even while empty (maintainer decision 2026-10-29)', async () => {
   const { net } = await import('../../public/js/net.js');
   const { applyPresetChoice } = await import('../../public/js/ui/factionPick.js');
   setDiyPicks({ [T6A]: CHEN }); // shown: 不使用预设
@@ -301,14 +252,6 @@ test('the strategy draft: a faction is its own roster even while empty — shown
   P.selectPreset('victoria'); // the tab left on 维多利亚 before the match (empty)
   setDiyPicks({ [T6B]: WIS });
   const st = () => P.diyPresetStore.get();
-  // the roster each choice applies (and so shows and edits): a faction's own, never the one the tab was left on
-  assert.equal(P.choiceRoster('sargon', st()), 'sargon', 'no 萨尔贡 preset: still 萨尔贡');
-  assert.equal(P.choiceRoster('yan', st()), 'yan');
-  assert.equal(P.choiceRoster(P.BASE_LINK, st()), null);
-  assert.equal(P.choiceRoster(P.KEEP_LINK, st()), 'victoria', '保持当前编队: the roster in use');
-  assert.equal(P.choiceRoster('nowhere', st()), undefined);
-  // the preview follows the dropdown
-  assert.deepEqual(presetPreviewPicks('sargon', st(), loadoutStore.get().diy), {}, 'four empty slots');
   // applied: 萨尔贡's empty roster — no 自选, the 维多利亚 picks stay in their preset, no 萨尔贡 preset is created
   const request = net.request;
   net.request = async () => ({});

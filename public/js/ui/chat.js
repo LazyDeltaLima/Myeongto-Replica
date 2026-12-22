@@ -14,7 +14,7 @@
 //   FactionPicker  the chat faction (server/local-patch.js, room.factions → store.chatFactions): a colored tag on the
 //                  player's lines and avatar until the match ends; picking one announces it as a `kind: 'faction'` line
 //                  and applies the faction's 自选 preset if the player made one (ui/factionPick.js chooseFaction — the
-//                  strategy draft's row picks the same way; PresetNotice = the 「…预设已套用 · 撤销」 line above the
+//                  strategy draft's linked preset picks the same way; PresetNotice = the 「…预设已套用 · 撤销」 line above the
 //                  input, dropped once the player types); during a match a faction whose bond is off is dimmed
 //   RoomChat       the room screen's panel: log + input, folds to a button (unread count while folded)
 //   GameChat       the match: a 聊天 button beside 交流 (unread badge) + panel above it; while it is closed, new lines

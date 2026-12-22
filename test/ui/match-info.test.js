@@ -259,8 +259,7 @@ test('the briefing, the strategy draft and the in-game 本局信息 tab all read
   assert.match(brief, /const info = matchInfoModel\(pub, \{ bonds: gd\.list\('bonds'\), chess: gd\.chess, mode, priv, diyData: \{ chess: data\.get\('chess'\), backups: data\.get\('backups'\) \} \}\);/);
   assert.doesNotMatch(brief, /brief-legend|brief-banned|function BondRow|bannedPerBond|disabledBondSets/, 'no own copy of the blocks');
   const draft = read('public/js/screens/bandDraft.js');
-  // (+ ChessIcon: the 自选预设 row draws its picks as the stage info draws operators)
-  assert.match(draft, /import \{ MatchInfoDialog, matchInfoModel, ChessIcon \} from '\.\.\/ui\/matchInfo\.js';/);
+  assert.match(draft, /import \{ MatchInfoDialog, matchInfoModel \} from '\.\.\/ui\/matchInfo\.js';/);
   assert.match(draft, /const info = infoOpen \? matchInfoModel\(pub, \{ bonds: gd\.list\('bonds'\), chess: gd\.chess, mode, priv, diyData: \{ chess: data\.get\('chess'\), backups: data\.get\('backups'\) \} \}\) : null;/);
   // 敌方情报 | 盟约信息 in one row, each dialog titled as its button (docs/rules/ui.md 「전략 선택 중 적 정보·전장 다시 보기」)
   assert.match(draft, /export function DraftInfoButtons\(\{ onIntel, onInfo \}\) \{[\s\S]*?<div class="draft-order__infos">\s*<\$\{Button\}[^>]*data-testid="match-intel-open"[^>]*onClick=\$\{onIntel\}>\$\{t\('敌方情报'\)\}<\/\/>\s*<\$\{Button\}[^>]*data-testid="match-info-open"[^>]*onClick=\$\{onInfo\}>\$\{t\('盟约信息'\)\}<\/\/>\s*<\/div>/);

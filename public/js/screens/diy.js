@@ -40,7 +40,6 @@ import { CultivationSelects, CultivationSection } from './cultivation.js';
 import { SkinSection } from '../ui/skinPicker.js';
 import { SkillIcon, ModuleGlyph, SkillSection, ModuleSection, ProfFilter, rowControlHit } from './loadoutSections.js';
 import { useStore } from '../store.js';
-import { loadoutStore, closeLoadout } from '../ui/loadoutSync.js';
 import { FactionIcon } from '../ui/faction.js';
 import { diyPresetStore, selectPreset, deletePreset, toggleBandLink, bandLinkTarget, BASE_LINK, presetSeasonOf } from '../ui/diyPresets.js';
 import { chatFactionsOf, chatFaction } from '../../../shared/local.js';
@@ -482,22 +481,10 @@ export function DiyPickerView({ m, tier, picks, kitted, onDone, onClose, prof = 
 export function DiyPanel(props) {
   const [picking, setPicking] = useState(/** @type {number | null} */ (null));
   const [fold, setFold] = useState(false); // phones: the lead, the preset bar and the linked strategies over the lineup
-  // a slot handed over by openLoadout (the strategy draft's preset slot): its tier's picker opens once, and closing it —
-  // 确认 or 取消 — returns to the draft (closes the overlay — maintainer requests 2026-10-13)
-  const handed = useStore((s) => s.diyPick, Object.is, loadoutStore);
-  const [back, setBack] = useState(/** @type {number | null} */ (null));
-  useEffect(() => {
-    if (!handed) return;
-    const tier = diySlotList(diyData()).find((s) => s.slotId === handed)?.tier ?? null;
-    if (tier != null) { setPicking(tier); setBack(tier); setFold(false); }
-    loadoutStore.set({ diyPick: null });
-  }, [handed]);
   /** @param {number | null} v */
   const onPicking = (v) => {
     setPicking(v);
-    if (v) { setFold(false); return; }
-    if (back) closeLoadout();
-    setBack(null);
+    if (v) setFold(false);
   };
   // the fold closes on a tap outside it and on Escape (the 关联策略 grid's Escape first)
   useEffect(() => {

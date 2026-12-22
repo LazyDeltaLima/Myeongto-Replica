@@ -46,7 +46,7 @@ test('#11 diyBannedPieces: the banned slots with their operator\'s name, slot or
   assert.deepEqual(G.diyBannedPieces(null, getChess, D), []);
 });
 
-test('diyPickOff: a pick not sent yet (the draft\'s preset preview) is off when every bond of its operator is off', () => {
+test('diyPickOff: a pick not sent yet is off when every bond of its operator is off', () => {
   const wisdelBonds = DATA.backups.diy.operators[WISDEL].bonds;
   const pick = { charId: WISDEL, skillIndex: 0 };
   assert.ok(wisdelBonds.length > 0);

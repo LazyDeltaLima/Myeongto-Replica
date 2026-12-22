@@ -5,7 +5,7 @@
 // brackets on the highlighted one); a band a teammate already picked carries the picker's avatar and is marked 队友已选 —
 // it cannot be chosen again (research 09 §5, guidebook 策略与轮选; the server refuses it too — except under the custom
 // 「允许重复选择策略」, where a taken band keeps only the avatar); right = the detail pane,
-// always shown on the highlighted band (art, 初始生命值, name, 【effect】 description, the 自选预设 row) with 跳过 (co-op,
+// always shown on the highlighted band (art, 初始生命值, name, 【effect】 description) with 跳过 (co-op,
 // once) beside 确认选择. The step header stays this fork's (maintainer decision 2026-11-07: the briefing shares it).
 // One countdown (user playtest #4 item 4): every turn has the same clock (Match BAND_TURN_SECONDS, m.public.draft
 // turnSeconds) and the step header counts it down — m.public.deadline IS the turn's end (the order rows carry no
@@ -16,32 +16,18 @@
 // A strategy built around a bond the mode switches off (bands.json bondIds ∩ the mode's inactive bonds — 标准: 潘格尼尼
 // 拉特兰, 克莱门莎 阿戈尔, 玛恩纳 卡西米尔; the bot never picks one) reads 本局禁用 on its card and in the detail pane
 // (BandOffTag / BandOffNote, DESIGN §21.26, §21.7's look); it stays selectable — information only.
-// 전략별 선발 프리셋 (local feature, maintainer decisions 2026-10-12; ui/diyPresets.js links): the detail pane's 自选预设 row
-// picks the roster the strategy applies — this match's choice, else the strategy's saved link, else the chat faction it is
-// built around (推荐, bandRecommendation) when that faction holds a preset, else 不使用预设 (maintainer decision 2026-10-29;
-// 保持当前编队 before) — with a preview of its picks and 记住此策略的预设 (on by default: the choice becomes the link; the
-// 不使用预设 default is saved only when picked in the dropdown, so a recommendation filled in later still applies). It applies when my pick lands — 确认选择 applies it first and flushes room.diy
-// and room.loadout (a solo draft ends with the pick), a turn that runs out or an AI 托管 pick right after — through the chat's faction pick
-// (ui/factionPick.js applyPresetChoice: the chat faction follows; a faction this match disables is still applied, 本局禁用).
-// Once my pick has landed, the row of my strategy applies a new choice at once (the faction row under the order list did
-// that until 2026-10-13 and is gone, maintainer request; no 「…预设已套用 · 撤销」 notice in the draft either, maintainer
-// request 2026-10-13). The choice is the shared Dropdown (PresetPicker) so each faction carries its icon. The preview
-// shows each slot's tier and operator icon (name in the tooltip). A linked strategy's card carries the faction's badge. After the last pick
-// a timed draft kept 编队确认 (m.public.draft.confirm, the server's DRAFT_CONFIRM_SECONDS): the row could still change the
-// picks, 准备完毕 (g.draftReady) ended it once every human was done — switched off on the server since 2026-10-13
-// (maintainer decision, phases.js startDraftTurn); the code here stays for a return and draws nothing without it. The slots stand by tier (maintainer decision 2026-10-13):
-// one plate per tier — the stage info's group bar (img_content_bkg) — with the tier's badge once (its tooltip: the slot
-// kind and the 调度中心 level it sells from) and a line of the tier's colour under it; an empty slot is a faint card with +.
-// 编辑自选编队 under them opens the 干员调配 overlay's 自选编队 tab on
-// the roster the dropdown shows, a slot opens that slot's picker there — an empty one to fill, a filled one (a swap icon on
-// hover) as its 更换 does, and closing it (确认, 取消 or 清空) comes back here (maintainer requests 2026-10-13); a filled
-// slot's × empties it in the roster the dropdown shows, without leaving the draft (maintainer request 2026-10-13); a faction
-// without a preset is its own empty roster: four empty slots, edits saved into it, and no 自选 when applied (diyPresets.js
-// choiceRoster, maintainer decision 2026-10-29: the dropdown is the roster shown and edited — selectPreset: the live
-// picks follow it, as the tab's own preset bar does); the order
-// list carries the overlay's entry (LoadoutButton, from 'draft' — it closes when the draft ends; maintainer request 2026-10-13).
-// 规程 (hasDiyChooseStep): no row in the detail pane — the strategy's roster still applies when my pick lands, and the
-// 确定自选编队 screen after the draft carries the dropdown (screens/diyChoose.js DiyPresetBox; maintainer decision 2026-11-13).
+// 전략별 선발 프리셋 (local feature, maintainer decisions 2026-10-12; ui/diyPresets.js links): the roster a strategy applies is
+// its saved link, else the chat faction it is built around (推荐, bandRecommendation) when that faction holds a preset,
+// else 不使用预设 (maintainer decision 2026-10-29). It applies when my pick lands — 确认选择 applies it first and flushes
+// room.diy and room.loadout (a solo draft ends with the pick), a turn that runs out or an AI 托管 pick right after — through
+// the chat's faction pick (ui/factionPick.js applyPresetChoice: the chat faction follows; a faction this match disables is
+// still applied, 本局禁用); a roster filled in from the recommendation becomes the link. A linked strategy's card carries the
+// faction's badge. The draft has no roster control: 确定自选编队 after it carries the dropdown (PresetPicker here,
+// screens/diyChoose.js DiyPresetBox; maintainer decisions 2026-11-13, and 2026-12-22 removing the detail pane's row). The
+// order list carries the 干员调配 overlay's entry (LoadoutButton, from 'draft' — it closes when the draft ends; maintainer
+// request 2026-10-13). After the last pick a timed draft kept 编队确认 (m.public.draft.confirm, the server's
+// DRAFT_CONFIRM_SECONDS), 准备完毕 (g.draftReady) ending it once every human was done — switched off on the server since
+// 2026-10-13 (maintainer decision, phases.js startDraftTurn); the code here stays for a return and draws nothing without it.
 // 盟约信息 (GitHub issue #8 item 1, "选策略时没法返回查看禁用的干员和盟约"): under the order list (named 本局信息 by maintainer
 // decision 2026-11-07, 盟约信息 since the row beside 敌方情报 — maintainer decision 2026-11-18) it opens the briefing's bond
 // rows, legend and 本局禁用干员 again, read-only (ui/matchInfo.js MatchInfoDialog — the very blocks of the briefing, titled
@@ -50,25 +36,24 @@
 // never touches the highlighted band or the buttons.
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, Button, Icon, Dropdown, MicroLabel, TierChip, useTicker, secondsLeft } from '../ui/components.js';
+import { html, Button, Icon, Dropdown, useTicker, secondsLeft } from '../ui/components.js';
 import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, namesHead } from '../ui/gameComponents.js';
-import { chessAvatarUrl, chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
+import { chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { CARD_KEY, cardStore, seatOperator, seatArtSrc, seatCardSkin } from '../ui/seatArt.js';
 import { useCardOperators } from '../ui/seatCards.js';
-import { skinArt, skinPic, skinPicture } from '../ui/skins.js';
+import { skinArt, skinPicture } from '../ui/skins.js';
 import { settingsStore } from '../ui/settings.js';
 import { StepHeader, ExitModal } from '../ui/matchChrome.js';
 import { MatchIntelDialog } from '../ui/matchIntel.js';
-import { MatchInfoDialog, matchInfoModel, ChessIcon } from '../ui/matchInfo.js';
+import { MatchInfoDialog, matchInfoModel } from '../ui/matchInfo.js';
 import { actions, act } from '../ui/gameActions.js';
-import { normalizeDraft, sortedPlayers, diyPickOff, diyOffRule, startStepCount, hasDiyChooseStep } from '../ui/gameLogic.js';
-import { store, useStore } from '../store.js';
+import { normalizeDraft, sortedPlayers, startStepCount } from '../ui/gameLogic.js';
+import { useStore } from '../store.js';
 import { lpSharedBandOff } from '../../../shared/ruleset.js';
 import { FactionIcon } from '../ui/faction.js';
-import { diyPresetStore, bandPresetChoice, bandRecommendation, linkBand, selectPreset, clearRosterSlot, choiceRoster, KEEP_LINK, BASE_LINK, presetSeasonOf } from '../ui/diyPresets.js';
-import { loadoutStore, flushDiySync, flushLoadoutSync, openLoadout } from '../ui/loadoutSync.js';
+import { diyPresetStore, bandPresetChoice, linkBand, KEEP_LINK, BASE_LINK, presetSeasonOf } from '../ui/diyPresets.js';
+import { flushDiySync, flushLoadoutSync } from '../ui/loadoutSync.js';
 import { LoadoutButton } from './loadout.js';
-import { diySlotList } from '../ui/diyModel.js';
 import { chatFactionsOf, chatFaction } from '../../../shared/local.js';
 import { PHASE } from '../../../shared/constants.js';
 import { data, localAsset } from '../data.js';
@@ -339,21 +324,7 @@ export function draftClock(pub) {
 }
 
 /**
- * The 自选 picks a strategy's roster choice would apply (the 自选预设 row's preview): a faction's preset (none when it
- * has none: that empty roster applies — maintainer decision 2026-10-29), 不使用预设's roster, or the live picks for
- * 保持当前编队.
- * @param {string} choice a chat faction id, BASE_LINK or KEEP_LINK
- * @param {{ presets?: Record<string, Bag>, base?: Bag }} st diyPresetStore state
- * @param {Bag} live the live picks (loadoutStore diy)
- */
-export function presetPreviewPicks(choice, st, live) {
-  if (choice === BASE_LINK) return st?.base || {};
-  if (chatFaction(choice)) return st?.presets?.[choice] || {};
-  return live || {};
-}
-
-/**
- * The tags of the 自选预设 row: 已关联 (the choice is the strategy's saved link), 推荐 (no link: the faction the
+ * The tags of the 自选预设 dropdown (3/3's box): 已关联 (the choice is the strategy's saved link), 推荐 (no link: the faction the
  * strategy is built around), 本局禁用 (the faction's bond is off this match — applied anyway, maintainer 2026-10-12).
  * A turned-off recommendation (link KEEP_LINK, ui/diyPresets.js) reads as no link: 不使用预设 untagged (maintainer
  * decision 2026-10-13).
@@ -388,136 +359,45 @@ export function draftInfoStatus({ myPick = null, pickName = null, myTurn, turnNa
   return { text: turnName ? t('{turnName} 决策中', { turnName }) : t('等待轮到你'), secs: s, tone: s != null ? tone : 'dim' };
 }
 
-/** A 自选 pick's operator (backups.json units; the slot's preview): its name and avatar (the 自选编队 tab's own icon). @param {Bag | null | undefined} pick */
-const pickUnit = (pick) => (pick?.charId ? data.get('backups')?.units?.[pick.charId] || { charId: pick.charId } : null);
-/** @param {unknown} m @param {Bag | null} u */
-const pickAvatar = (m, u) => (u ? chessAvatarUrl(m, { charId: u.charId, assets: { avatar: u.assets?.avatar } }) : null);
-/** A DIY slot's tier from its id (chess_char_<tier>_diy…) when the slot list is not loaded. @param {string} id */
-const slotTier = (id) => Number(/^chess_char_(\d)_/.exec(id)?.[1]) || null;
-
-/** @typedef {{ v: string, label: string, f?: Bag, empty?: boolean, off?: boolean }} PresetOption a choice of the 自选预设 row */
+/** @typedef {{ v: string, label: string, f?: Bag, empty?: boolean, off?: boolean }} PresetOption a choice of the 自选预设 dropdown */
 /**
- * The roster choices of the 自选预设 row: 保持当前编队 (`keep`; not on 规程's 确定自选编队, whose cards are the roster in
- * use), 不使用预设, then the season's chat factions (their icon, 未设置 when the faction has no preset, 本局禁用 when this
- * match disables its bond).
- * @param {Record<string, Bag>} presets @param {string[]|null} off @param {{ keep?: boolean }} [o]
+ * The roster choices of the 自选预设 dropdown (确定自选编队, whose cards are the roster in use): 不使用预设, then the season's
+ * chat factions (their icon, 未设置 when the faction has no preset, 本局禁用 when this match disables its bond).
+ * @param {Record<string, Bag>} presets @param {string[]|null} off
  * @returns {PresetOption[]}
  */
-export function presetOptions(presets, off, { keep = true } = {}) {
+export function presetOptions(presets, off) {
   const offIds = Array.isArray(off) ? off : [];
   return [
-    ...(keep ? [{ v: KEEP_LINK, label: t('保持当前编队') }] : []),
     { v: BASE_LINK, label: t('不使用预设') },
     ...chatFactionsOf(presetSeasonOf()).map((f) => ({ v: f.id, label: t(f.name), f, empty: !presets?.[f.id], off: offIds.includes(f.bond) })),
   ];
 }
 
 /**
- * The 自选预设 dropdown: the shared Dropdown (ui/components.js; docs/rules/ui.md 「공용 드롭다운」, maintainer decision
- * 2026-12-20) whose items carry the faction's icon (maintainer request 2026-10-13: a native <select> draws no image).
- * No words beside the names (maintainer decision 2026-10-13): a faction without a preset has its icon left uncoloured
- * (grey), a faction this match disables carries the briefing's own img_bond_banned mark top-right of its icon (as the
- * briefing draws it; without that local art the dimmed icon); both say so in the tooltip of the icon and of the button.
- * A banned faction can still be chosen (it is applied, 本局禁用), so no item is `off`. The key 自选预设 shows in the
- * button only where the row has no head of its own (a phone's short pane, css/screens/draft.css).
- * @param {{ choice: string, presets: Record<string, Bag>, off: string[]|null, locked: boolean, onChoice: (v: string) => void,
- *   keep?: boolean }} props keep: offer 保持当前编队 (presetOptions)
+ * The 自选预设 dropdown (screens/diyChoose.js DiyPresetBox): the shared Dropdown (ui/components.js; docs/rules/ui.md
+ * 「공용 드롭다운」, maintainer decision 2026-12-20) whose items carry the faction's icon (maintainer request 2026-10-13: a
+ * native <select> draws no image). No words beside the names (maintainer decision 2026-10-13): a faction without a preset
+ * has its icon left uncoloured (grey), a faction this match disables carries the briefing's own img_bond_banned mark
+ * top-right of its icon (as the briefing draws it; without that local art the dimmed icon); both say so in the tooltip of
+ * the icon and of the button. A banned faction can still be chosen (it is applied, 本局禁用), so no item is `off`.
+ * @param {{ choice: string, presets: Record<string, Bag>, off: string[]|null, locked: boolean, onChoice: (v: string) => void }} props
  */
-export function PresetPicker({ choice, presets, off, locked, onChoice, keep = true }) {
-  const opts = presetOptions(presets, off, { keep });
+export function PresetPicker({ choice, presets, off, locked, onChoice }) {
+  const opts = presetOptions(presets, off);
   const cur = opts.find((o) => o.v === choice) || opts[0];
   const ban = localAsset('ui/outer', 'img_bond_banned');
   /** @param {PresetOption} o */
   const tip = (o) => [o.label, o.empty && t('尚未设置预设'), o.off && t('本局禁用')].filter(Boolean).join(t('，'));
-  // 保持当前编队 ✓ / 不使用预设 − (glyphs: they have no faction icon)
+  // 不使用预设 − (a glyph: it has no faction icon)
   /** @param {PresetOption} o */
   const icon = (o) => () => html`<span class=${cx('dd__i', 'draft-preset__icw', o.empty && 'is-empty', o.off && !ban && 'is-off')} title=${tip(o)} style=${o.f ? `--fac:${o.f.color}` : null}>
     ${o.f ? html`<${FactionIcon} f=${o.f} class="chat__facico draft-preset__ico" />`
-    : html`<${Icon} name=${o.v === KEEP_LINK ? 'check' : 'minus'} class="draft-preset__ico is-glyph" />`}
+    : html`<${Icon} name="minus" class="draft-preset__ico is-glyph" />`}
     ${o.off && ban ? html`<img class="draft-preset__ban" src=${ban} alt="" draggable=${false} />` : null}</span>`;
   const items = opts.map((o) => ({ value: o.v, label: o.label, icon: icon(o) }));
   return html`<${Dropdown} class="draft-preset__dd" items=${items} value=${cur.v} set=${false} disabled=${locked} onChange=${onChoice}
-    label=${t('自选预设')} ariaLabel=${t('自选预设')} title=${tip(cur)} id="draft-preset-sel" data-testid="draft-preset-select" />`;
-}
-
-/**
- * The detail pane's 自选预设 row (전략별 선발 프리셋): the roster choice (PresetPicker), its tags, the four slots it would
- * field by tier — a plate per tier with its badge once, then the operators' icons as the official stage info draws them
- * (ChessIcon without its own tier badge; the name in the tooltip; maintainer request 2026-10-13: an operator whose every
- * bond this match disables is drawn banned; a slot opens its picker through `onEdit(slotId)` — empty: +, filled: a swap
- * icon on hover, and its × (`onClear(slotId)`) empties it in the roster shown; a faction without a
- * preset: four empty slots) —, 记住 and 编辑自选编队 (`onEdit()`). The dropdown names the roster the row shows and
- * edits (diyPresets.js choiceRoster), so no line repeats it (maintainer request 2026-10-29).
- * @param {{ band: Bag | null, choice: string, link: string|null, presets: Record<string, Bag>, base: Bag,
- *   live: Bag, off: string[]|null, locked: boolean, remember: boolean, m?: unknown,
- *   onChoice: (v: string) => void, onRemember: (v: boolean) => void, onEdit?: ((slotId?: string) => void)|null,
- *   onClear?: ((slotId: string) => void)|null }} props
- */
-export function DraftPresetRow({ band, choice, link, presets, base, live, off, locked, remember, m = null, onChoice, onRemember, onEdit = null, onClear = null }) {
-  const sk = skinArt(); // the 自选 picks' avatars in this browser's chosen skins (ui/skins.js skinPic)
-  const tags = presetChoiceTags(choice, { link, rec: bandRecommendation(band), off });
-  const picks = presetPreviewPicks(choice, { presets, base }, live);
-  const slots = diySlotList({ chess: data.get('chess'), backups: data.get('backups') });
-  const list = slots.length ? slots.map((x) => ({ id: x.slotId, tier: x.tier, shop: x.shopLevel }))
-    : Object.keys(picks || {}).map((id) => ({ id, tier: slotTier(id), shop: slotTier(id) }));
-  // the slots by tier, in slot order (5阶 ×2, 6阶 ×2)
-  /** @type {{ tier: number | null, shop: number | null, slots: typeof list }[]} */
-  const groups = [];
-  for (const x of list) {
-    const g = groups.find((y) => y.tier === x.tier);
-    if (g) g.slots.push(x);
-    else groups.push({ tier: x.tier, shop: x.shop, slots: [x] });
-  }
-  const TAG = { linked: ['link', t('已关联')], rec: ['rec', t('推荐')], off: ['off', t('本局禁用')] };
-  // a pick whose every bond is off this match would never reach the shop: drawn as the briefing's banned operators
-  const offSet = new Set(Array.isArray(off) ? off : []);
-  const diyData = { chess: data.get('chess'), backups: data.get('backups') };
-  /** @param {string} id */
-  const getChess = (id) => data.lookup('chess', id);
-  const rule = diyOffRule(store.get().room?.season, store.get().match?.public?.ruleset, (b) => data.lookup('bonds', b));
-  return html`<div class="draft-preset" data-testid="draft-preset">
-    <div class="draft-preset__head" title=${t('确认选择时套用，超时自动选择时也会套用；选择阵营预设时聊天阵营一并切换')}><${MicroLabel} tone="mint">DIY PRESET</${MicroLabel}><label for="draft-preset-sel">${t('自选预设')}</label>
-      ${tags.map((k) => html`<span key=${k} class=${`draft-preset__tag is-${TAG[k][0]}`}>${TAG[k][1]}</span>`)}</div>
-    <${PresetPicker} choice=${choice} presets=${presets} off=${off} locked=${locked} onChoice=${onChoice} />
-    <div class="draft-preset__slots">${groups.map((g) => html`<div key=${g.tier ?? '?'} class="draft-preset__grp" data-tier=${g.tier ?? ''}
-        style=${g.tier ? `--gc: var(--tier-${g.tier})` : null}>
-      ${g.tier ? html`<span class="draft-preset__tier" title=${[t('{tier}阶 自选', { tier: g.tier }), g.shop && t('调度中心等级 {level} 起出现在商店', { level: g.shop })].filter(Boolean).join(t('，'))}>
-        <${TierChip} tier=${g.tier} size="sm" /></span>` : null}
-      ${g.slots.map(({ id, tier }) => {
-        const u = pickUnit(picks[id]);
-        const name = u ? u.name || u.charId : '';
-        const gone = !!u && diyPickOff(id, picks[id], offSet, getChess, diyData, rule);
-        // an empty slot opens its picker in the 自选编队 tab, a filled one too (as its 更换); not on a locked row
-        if (!u && onEdit && !locked) {
-          const add = t('{slot}：选择干员', { slot: t('{tier}阶 自选', { tier: tier || '?' }) });
-          return html`<button key=${id} type="button" class="draft-preset__slot is-empty is-edit" data-slot=${id} title=${add} aria-label=${add}
-            data-testid="draft-preset-add" onClick=${() => onEdit(id)}><${ChessIcon} title=${add} class="draft-preset__ava" /></button>`;
-        }
-        const tip = [t('{tier}阶', { tier: tier || '?' }), name, gone && t('本局禁用')].filter(Boolean).join(t('，'));
-        if (onEdit && !locked) {
-          const swap = `${tip}${t('，')}${t('更换')}`;
-          const rm = `${tip}${t('，')}${t('清空')}`;
-          return html`<span key=${id} class=${cx('draft-preset__slot', 'is-edit', gone && 'is-off')} data-slot=${id}>
-            <button type="button" class="draft-preset__hit" title=${swap} aria-label=${swap} data-testid="draft-preset-swap" onClick=${() => onEdit(id)}>
-              <${ChessIcon} src=${skinPic(u, 'avatar', sk, { own: true }) || pickAvatar(m, u)} name=${name} banned=${gone} title=${swap} class="draft-preset__ava" />
-              <i class="draft-preset__swap" aria-hidden="true"><${Icon} name="refresh" /></i>
-            </button>
-            ${onClear ? html`<button type="button" class="draft-preset__rm" title=${rm} aria-label=${rm} data-testid="draft-preset-remove"
-              onClick=${() => onClear(id)}><${Icon} name="close" /></button>` : null}
-          </span>`;
-        }
-        return html`<span key=${id} class=${cx('draft-preset__slot', !u && 'is-empty', gone && 'is-off')} data-slot=${id}>
-          <${ChessIcon} src=${skinPic(u, 'avatar', sk, { own: true }) || pickAvatar(m, u)} name=${name} banned=${gone} title=${tip} class="draft-preset__ava" />
-        </span>`;
-      })}
-    </div>`)}</div>
-    <div class="draft-preset__foot">
-      <label class="draft-preset__keep tapx" title=${t('确认选择时套用，超时自动选择时也会套用；选择阵营预设时聊天阵营一并切换')}><input type="checkbox"
-        checked=${remember && choice !== KEEP_LINK} disabled=${locked || choice === KEEP_LINK} onChange=${(/** @type {{ currentTarget: HTMLInputElement }} */ e) => onRemember(e.currentTarget.checked)} />${t('记住此策略的预设')}</label>
-      ${onEdit ? html`<${Button} variant="ghost" size="sm" icon="edit" class="draft-preset__edit" data-testid="draft-preset-edit" disabled=${locked}
-        title=${t('在自选编队中编辑此预设')} onClick=${() => onEdit()}>${t('编辑自选编队')}<//>` : null}
-    </div>
-  </div>`;
+    ariaLabel=${t('自选预设')} title=${tip(cur)} data-testid="draft-preset-select" />`;
 }
 
 /**
@@ -629,13 +509,8 @@ export function BandDraftScreen() {
   const [infoOpen, setInfoOpen] = useState(false);
   const [intelOpen, setIntelOpen] = useState(false);
   const season = useStore((s) => s.room?.season ?? null);
-  // 전략별 선발 프리셋: this match's roster choice per strategy (bandId → choice) and 记住此策略的预设 (bandId → bool, on)
-  const [presetSel, setPresetSel] = useState(/** @type {Record<string, string>} */ ({}));
-  const [remember, setRemember] = useState(/** @type {Record<string, boolean>} */ ({}));
   const links = useStore((s) => s.links, Object.is, diyPresetStore);
   const presets = useStore((s) => s.presets, Object.is, diyPresetStore);
-  const baseRoster = useStore((s) => s.base, Object.is, diyPresetStore);
-  const livePicks = useStore((s) => s.diy, Object.is, loadoutStore);
   const roomKey = useStore((s) => `${s.room?.code || ''}#${s.room?.matchNo ?? 0}`);
 
   const mode = gd.config?.modes?.[pub?.modeId];
@@ -696,45 +571,15 @@ export function BandDraftScreen() {
   const selTaken = !!band && taken.has(band.bandId);
   // 전략별 선발 프리셋: the roster a strategy applies when my pick of it lands (see the header)
   const inDraft = draft.order.includes(myId);
-  // 规程: the 自选预设 is picked on 确定自选编队 (screens/diyChoose.js), the draft's detail pane has no row (maintainer decision 2026-11-13)
-  const diyStep = hasDiyChooseStep(gd.config);
-  /** @param {string} bid */
-  const choiceFor = (bid) => presetSel[bid] ?? bandPresetChoice(bid, gd.band(bid), links, presets);
   /** @param {string} bid */
   const applyBandPreset = async (bid) => {
     presetAppliedFor = `${roomKey}|${bid}`;
-    const choice = choiceFor(bid);
-    // the 不使用预设 default is no choice of the player's: kept unlinked (a link only when picked in the dropdown)
-    const chosen = choice !== BASE_LINK || presetSel[bid] === BASE_LINK;
-    if (choice !== KEEP_LINK && chosen && (remember[bid] ?? true)) linkBand(bid, choice);
-    if (choice === KEEP_LINK) return;
+    const choice = bandPresetChoice(bid, gd.band(bid), links, presets);
+    // the 不使用预设 default is no choice of the player's: kept unlinked
+    if (choice !== BASE_LINK) linkBand(bid, choice);
     await applyPresetChoice(choice);
     // a solo draft ends with the pick: the picks must reach the match first (room.diy is debounced)
     await flushDiySync();
-  };
-  // my strategy's row after the pick (its 编队确认 included): a new choice applies at once
-  /** @param {string} bid @param {string} v */
-  const changeChoice = (bid, v) => {
-    setPresetSel({ ...presetSel, [bid]: v });
-    if (myPick !== bid || pub?.phase !== PHASE.BAND_DRAFT || v === KEEP_LINK) return;
-    if (remember[bid] ?? true) linkBand(bid, v);
-    void applyPresetChoice(v).then(() => flushDiySync());
-  };
-  // 编辑自选编队: the 自选编队 tab on the roster the row shows (keep, or a faction without a preset: the one in use —
-  // choiceRoster); an empty slot's picker with it
-  /** @param {string} bid @param {string | null} [slotId] */
-  const editPreset = (bid, slotId = null) => {
-    const roster = choiceRoster(choiceFor(bid));
-    if (roster !== undefined) selectPreset(roster);
-    openLoadout('draft', null, 'diy', slotId);
-  };
-  // a filled slot's ×: empties it in the roster the row shows (the picks in use only when that is the one shown)
-  /** @param {string} bid @param {string} slotId */
-  const clearPresetSlot = (bid, slotId) => clearRosterSlot(choiceFor(bid), slotId);
-  /** @param {string} bid @param {boolean} v */
-  const changeRemember = (bid, v) => {
-    setRemember({ ...remember, [bid]: v });
-    if (v && myPick === bid && choiceFor(bid) !== KEEP_LINK) linkBand(bid, choiceFor(bid));
   };
   const confirm = async () => {
     if (!band || busy || !myTurn || selTaken) return;
@@ -839,12 +684,6 @@ export function BandDraftScreen() {
           <${BandOffNote} names=${bandOffBonds(band, offBonds).map((id) => gd.bond(id)?.name || id)} />
           <span class="draft-tag draft-tag--intro" aria-hidden="true">INTRO</span>
           <div class="draft-detail__eff"><${BandText} band=${band} class="draft-detail__desc" /></div>
-          ${inDraft && !diyStep ? html`<${DraftPresetRow} band=${band} choice=${choiceFor(band.bandId)} link=${links?.[band.bandId] ?? null}
-            presets=${presets} base=${baseRoster} live=${livePicks} off=${pub?.disabledBonds ?? null} m=${gd.m}
-            locked=${(!!myPick && myPick !== band.bandId) || busy === 'pick'}
-            remember=${remember[band.bandId] ?? true} onChoice=${(/** @type {string} */ v) => changeChoice(band.bandId, v)}
-            onRemember=${(/** @type {boolean} */ v) => changeRemember(band.bandId, v)} onEdit=${(/** @type {string} */ slotId) => editPreset(band.bandId, slotId)}
-            onClear=${(/** @type {string} */ slotId) => clearPresetSlot(band.bandId, slotId)} />` : null}
         </div>` : html`<p class="t-dim draft-detail__body">${t('选择一个策略查看详情')}</p>`}
         <div class="draft-detail__actions">
           ${confirmOn && inDraft ? html`<div class="draft-confirm" role="status" data-testid="draft-confirm">

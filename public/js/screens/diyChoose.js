@@ -16,7 +16,7 @@
 // rows keep only the chosen cards (⌀NONE for a tier without one); 取消准备 unlocks it. Under it: the bond tip, the
 // ready seats as the stage-info player figures (img_player_bg → img_player_confirmed) and the button.
 // 自选预设 (DiyPresetBox, our feature — maintainer decision 2026-11-13: the strategy draft's row moved here, where the cards
-// are): a band over the tier rows with the roster dropdown of the draft (bandDraft.js PresetPicker, without 保持当前编队),
+// are): a band over the tier rows with the roster dropdown (bandDraft.js PresetPicker),
 // its tags and 记住此策略的预设. It shows the roster in use (diyPresetStore `active`: the live picks, which the sync sends
 // and so the cards' lineup) — what my strategy applied when my pick landed, or a chat faction picked since; not the
 // strategy's link (bandPresetChoice), which a reload in the strategy draft could leave unapplied while the cards showed

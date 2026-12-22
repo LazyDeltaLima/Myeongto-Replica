@@ -149,7 +149,7 @@ export function diyBannedPieces(priv, getChess, data) {
 /**
  * Whether this match would leave 自选 pick `pick` of slot `slotId` out of the shop (the server's initDiyStock: every bond
  * of the composed record is off, or a custom ruleset bans the operator) — for picks the server has not judged yet, e.g.
- * a preset the strategy draft previews.
+ * the stored picks before the sync sends them.
  * @param {string} slotId @param {Bag | null | undefined} pick `{ charId, … }` @param {Set<string>} off the bonds off this match (public
  *   disabledBonds: drawn + the mode's) @param {(id: string) => Bag | null | undefined} getChess @param {DiyData | null | undefined} data
  * @param {ReturnType<typeof diyOffRule> | {}} [rule] the match's ban rule (diyOffRule)

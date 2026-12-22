@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { normalizeDraft } from '../../public/js/ui/gameLogic.js';
 import { makeMatch, DATA } from '../match/harness.js';
-import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetPreviewPicks, presetChoiceTags, presetOptions, draftArt, cutSkipArrow, bandEffectHead } from '../../public/js/screens/bandDraft.js';
+import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetChoiceTags, presetOptions, draftArt, cutSkipArrow, bandEffectHead } from '../../public/js/screens/bandDraft.js';
 import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
 import { withoutNameHead } from '../../public/js/ui/gameComponents.js';
 
@@ -297,12 +297,7 @@ describe('UI: one countdown and the highlighted band (user playtest #4 item 4)',
       { deadline: 6000, total: 10 }, '编队确认 counts its own 10 s');
   });
 
-  test('전략별 선발 프리셋: the 自选预设 row previews the roster a choice applies and tags it', () => {
-    const st = { presets: { laterano: { a: 1 } }, base: { b: 2 } };
-    assert.deepEqual(presetPreviewPicks('laterano', st, { c: 3 }), { a: 1 });
-    assert.deepEqual(presetPreviewPicks('yan', st, { c: 3 }), {}, 'a faction without a preset: its empty roster (maintainer decision 2026-10-29)');
-    assert.deepEqual(presetPreviewPicks('base', st, { c: 3 }), { b: 2 });
-    assert.deepEqual(presetPreviewPicks('keep', st, { c: 3 }), { c: 3 });
+  test('전략별 선발 프리셋: the 自选预设 dropdown\'s tags and choices', () => {
     assert.deepEqual(presetChoiceTags('laterano', { link: 'laterano', rec: 'laterano' }), ['linked']);
     assert.deepEqual(presetChoiceTags('laterano', { link: null, rec: 'laterano' }), ['rec']);
     assert.deepEqual(presetChoiceTags('yan', { link: 'laterano', rec: 'laterano' }), [], 'this match\'s other choice: no tag');
@@ -310,14 +305,14 @@ describe('UI: one countdown and the highlighted band (user playtest #4 item 4)',
     assert.deepEqual(presetChoiceTags('keep', { off: ['siracusaShip'] }), []);
     assert.deepEqual(presetChoiceTags('keep', { link: 'keep', rec: 'laterano' }), [], 'a turned-off recommendation reads as no link');
     assert.deepEqual(presetChoiceTags('laterano', { link: 'keep', rec: 'laterano' }), [], 'picked again this match: no 推荐 tag');
-    // the dropdown: 保持当前编队, 不使用预设, then the eight factions with their icon record, 未设置 / 本局禁用
+    // the dropdown: 不使用预设, then the eight factions with their icon record, 未设置 / 本局禁用
     const opts = presetOptions({ yan: { a: 1 } }, ['siracusaShip']);
-    assert.deepEqual(opts.map((o) => o.v), ['keep', 'base', 'yan', 'sargon', 'victoria', 'kjerag', 'laterano', 'aegir', 'siracusa', 'kazimierz']);
+    assert.deepEqual(opts.map((o) => o.v), ['base', 'yan', 'sargon', 'victoria', 'kjerag', 'laterano', 'aegir', 'siracusa', 'kazimierz']);
     assert.equal(opts.find((o) => o.v === 'yan').f.id, 'yan');
     assert.equal(opts.find((o) => o.v === 'yan').empty, false);
     assert.equal(opts.find((o) => o.v === 'sargon').empty, true);
     assert.equal(opts.find((o) => o.v === 'siracusa').off, true);
-    assert.equal(opts[0].f, undefined, 'no icon for 保持当前编队');
+    assert.equal(opts[0].f, undefined, 'no icon for 不使用预设');
   });
 
   test('the server publishes one clock: deadline = turnDeadline, turnSeconds = the turn length; AI seats pick at once', () => {

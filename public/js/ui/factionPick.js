@@ -1,14 +1,13 @@
 // Faction pick (local feature: chat factions + 맹약별 선발 프리셋, maintainer decisions 2026-10-09; docs/rules/diy.md): the one
 // way a player picks a faction — the chat's FactionPicker (ui/chat.js) and a strategy's linked preset in the strategy draft
-// (applyPresetChoice, screens/bandDraft.js; the draft's own faction row went on 2026-10-13, maintainer request).
+// (applyPresetChoice, screens/bandDraft.js).
 //
 //   chooseFaction(id)   co-op: room.chatFaction (the chat tag; server/local-patch.js), then the faction's 自选 preset
 //                       (ui/diyPresets.js). Solo rooms have no chat faction: the pick only applies the preset. The
 //                       preset applies before the match and while its briefing / strategy draft runs (the server's match.setDiy takes it for THIS match then);
 //                       from the prep on a pick only changes the tag — the picks and presets stay (maintainer 2026-10-09).
 //   PresetNotice        「炎国预设已套用到自选编队 · 撤销 ×」 for PRESET_NOTICE_MS after a pick applied a preset — above the
-//                       chat input, and `inline` in the draft's 自选预设 row; × or typing in the chat (ui/chat.js) drops
-//                       it sooner, since it covers the chat log; a faction whose bond this match disables is still
+//                       chat input; × or typing in the chat (ui/chat.js) drops it sooner, since it covers the chat log; a faction whose bond this match disables is still
 //                       applied and says 本局禁用 (maintainer 2026-10-12).
 //   applyPresetChoice(choice)  a strategy's linked roster (전략별 선발 프리셋, screens/bandDraft.js): a faction = the faction
 //                       pick above (chat tag + preset), BASE_LINK = 不使用预设, KEEP_LINK = nothing.
@@ -81,8 +80,8 @@ export async function applyPresetChoice(choice) {
   return false;
 }
 
-/** The last preset a faction pick applied (ui/diyPresets.js notice), with its 撤销. @param {{ inline?: boolean }} props */
-export function PresetNotice({ inline = false }) {
+/** The last preset a faction pick applied (ui/diyPresets.js notice), with its 撤销. */
+export function PresetNotice() {
   const n = useStore((s) => s.notice, Object.is, diyPresetStore);
   const off = useStore((s) => (s.room?.inMatch ? s.match?.public?.disabledBonds ?? null : null));
   useEffect(() => {
@@ -93,7 +92,7 @@ export function PresetNotice({ inline = false }) {
   const f = n ? chatFaction(n.factionId) : null;
   if (!f && !n?.base) return null;
   const isOff = !!f && Array.isArray(off) && off.includes(f.bond);
-  return html`<p class=${cx('chat__preset', inline && 'chat__preset--inline', isOff && 'is-off')} role="status" data-testid="preset-notice">
+  return html`<p class=${cx('chat__preset', isOff && 'is-off')} role="status" data-testid="preset-notice">
     ${f ? html`<${FactionIcon} f=${f} />` : null}<span>${f ? t('已将{faction}预设套用到自选编队', { faction: t(f.name) }) : t('自选编队已切换为「不使用预设」')}${isOff ? html`<small class="chat__preset-off">${t('本局禁用')}</small>` : null}${n.inMatch ? html`<small>${t('本局生效')}</small>` : null}</span>
     <button type="button" class="chat__preset-undo" data-testid="preset-undo" onClick=${undoFactionPreset}>${t('撤销')}</button>
     <button type="button" class="chat__preset-close" data-testid="preset-close" aria-label=${t('关闭提示')} title=${t('关闭提示')} onClick=${clearPresetNotice}>×</button>

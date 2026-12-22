@@ -175,10 +175,6 @@
 }
 .chat__preset > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* the strategy draft's faction row (ui/factionPick.js DraftFactionPicker): in the flow, under the chips */
-.chat__preset--inline { position: static; flex-wrap: wrap; font-size: max(.13rem, 11px); }
-.chat__preset--inline > span { flex: 1 1 1.6rem; }
-.chat__preset--inline .chat__preset-undo { margin-left: auto; }
-@media (max-width: 900px), (max-height: 500px) { .chat__preset--inline .chat__facico { display: none; } }
 .chat__preset small { color: var(--text-lo); font-size: max(.12rem, 10px); }
 /* a faction whose bond this match disables is still applied (maintainer 2026-10-12): 本局禁用, dashed like the draft's tag */
 .chat__preset.is-off { border-style: dashed; }

@@ -169,7 +169,7 @@ test('loadout settings per season: the default keeps the old keys, another seaso
   assert.equal(seasonPref('loadout', DEFAULT_SEASON), 'loadout');
   assert.equal(seasonPref('loadout', undefined), 'loadout');
   assert.equal(seasonPref('loadout', NEXT), 'loadout@act3autochess');
-  const target = createStore({ entries: { a: 1 }, ops: {}, notOwned: [], diy: {}, sel: 'x', diyPick: null });
+  const target = createStore({ entries: { a: 1 }, ops: {}, notOwned: [], diy: {}, sel: 'x' });
   // the next season's stored loadout replaces the held one; back to the default reads the default's again
   globalThis.localStorage.setItem('sp.pref.loadout@act3autochess', JSON.stringify({ v: 1, entries: {} }));
   setLoadoutSeason(NEXT, target);

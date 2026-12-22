@@ -1,7 +1,7 @@
 // 맹약별 선발 프리셋 (local feature, maintainer decisions 2026-10-09; docs/rules/diy.md 「맹약별 선발 프리셋」): per-browser
 // 自选编队 rosters — one for 不使用预设 (`base`) and one per chat faction of the season (shared/local.js chatFactionsOf — its
 // nation bonds), each its own; a faction's is empty until the player fills it (an empty one is no preset). Picking a faction
-// (ui/factionPick.js chooseFaction: the chat, the strategy draft's row) applies that faction's preset to the 自选 picks,
+// (ui/factionPick.js chooseFaction: the chat, a strategy's linked preset) applies that faction's preset to the 自选 picks,
 // with a 撤销; a faction without a preset changes nothing.
 //
 //   diyPresetStore   { presets: { [factionId]: picks }, base: picks, active: factionId | null, notice }
@@ -15,8 +15,8 @@
 //   installDiyPresets()   main.js, once: follow the picks into the shown roster.
 //   links            { [bandId]: factionId | 'base' | 'keep' } — 전략별 선발 프리셋 (maintainer decision 2026-10-12): the
 //                    roster a strategy applies when the player's pick of it lands in the strategy draft
-//                    (screens/bandDraft.js); linkBand() sets / clears one; choiceRoster() = the roster a draft choice
-//                    applies, shows and edits (a faction: its own, even empty); clearRosterSlot() empties a slot of it. A strategy without a link falls back to the nation bond it is built
+//                    (screens/bandDraft.js; a linked faction's roster is its own, even empty); linkBand() sets / clears
+//                    one. A strategy without a link falls back to the nation bond it is built
 //                    around (bandRecommendation: bands.json bondIds ∩ the chat factions — 9 of 40) when that faction has
 //                    a preset, else to 不使用预设 (maintainer decision 2026-10-29: until then it kept the picks in use, so
 //                    a faction chosen in the tab before the match silently became every unlinked strategy's roster);
@@ -34,7 +34,7 @@
 
 import { createStore, loadPref, savePref } from '../store.js';
 import { loadoutStore, setDiyPicks, seasonPref } from './loadoutSync.js';
-import { cleanPicks, setPick, DIY_PREF, parseStoredDiy } from './diyModel.js';
+import { cleanPicks, DIY_PREF, parseStoredDiy } from './diyModel.js';
 import { chatFactionsOf, seasonChatFaction } from '../../../shared/local.js';
 import { DEFAULT_SEASON, seasonOf } from '../../../shared/seasons.js';
 
@@ -42,7 +42,7 @@ export const DIY_PRESETS_PREF = 'diyPresets';
 export const DIY_PRESETS_VERSION = 3;
 /** A strategy link to the 不使用预设 roster. */
 export const BASE_LINK = 'base';
-/** The draft's choice that applies no roster (the picks stay as they are). */
+/** The stored link of a turned-off recommendation (and applyPresetChoice's "change nothing"). */
 export const KEEP_LINK = 'keep';
 /** How long the chat's 「…预设已套用 · 撤销」 line stays (ms); its × or typing in the chat drops it sooner (ui/factionPick.js). */
 export const PRESET_NOTICE_MS = 6000;
@@ -126,7 +126,6 @@ export function bandRecommendation(band, season = presetSeason) {
 /**
  * What the draft applies for a strategy: its link, else its recommendation when that faction holds a preset, else
  * BASE_LINK (不使用预设 — maintainer decision 2026-10-29; a turned-off recommendation, KEEP_LINK, reads as no link).
- * 保持当前编队 stays a choice of this match's dropdown only.
  * @param {string} bandId @param {any} band the bands.json record @param {Record<string, string>} [links]
  * @param {Record<string, any>} [presets] the faction presets (diyPresetStore presets)
  */
@@ -266,41 +265,6 @@ export function linkBand(bandId, target) {
     delete links[bandId];
   }
   save({ links });
-}
-
-/**
- * The roster a strategy draft choice applies, and so the one its preset row shows and edits: BASE_LINK = base (null), a
- * chat faction = that faction's, empty or not (applyFactionPreset orEmpty), KEEP_LINK = the roster in use (`active`).
- * The row, its edits and what the match takes are the same roster (maintainer decision 2026-10-29: a faction linked or
- * chosen there is its own roster even while empty — two player reports 2026-10-28 began with an empty faction that
- * silently kept the picks in use). Undefined for anything else.
- * @param {string} choice @param {{ active?: string|null }} [s] diyPresetStore state
- * @returns {string|null|undefined}
- */
-export function choiceRoster(choice, s = diyPresetStore.get()) {
-  if (choice === BASE_LINK) return null;
-  if (choice === KEEP_LINK) return s.active ?? null;
-  return inSeason(choice) ? choice : undefined;
-}
-
-/**
- * Empty one slot of a roster — the strategy draft's preset row (its 清空 on a filled slot): the roster the row's choice
- * shows (choiceRoster: a chat faction, BASE_LINK, or KEEP_LINK = the picks in use). The
- * roster in use takes it through the live picks (synced like an edit); another one is only stored, the live picks stay
- * (an emptied faction's preset goes, as in the tab).
- * @param {string} id @param {string} slotId
- */
-export function clearRosterSlot(id, slotId) {
-  const s = diyPresetStore.get();
-  const target = choiceRoster(id, s);
-  if (target === undefined) return;
-  if (target === s.active) {
-    const live = loadoutStore.get().diy || {};
-    if (live[slotId]) setDiyPicks(setPick(live, slotId, null));
-    return;
-  }
-  const roster = rosterOf(s, target);
-  if (roster[slotId]) save(withRoster(s, target, setPick(roster, slotId, null)));
 }
 
 /**

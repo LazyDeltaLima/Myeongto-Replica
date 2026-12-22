@@ -129,9 +129,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .gtop__iconbtn, .enemybtn { --tap-top: 100%; --tap-ty: calc(-100% + 5px); }
 /* the 设置 tabs: 8 px over the 语言 select on a phone, with only the dialog's title above them — the same */
 .set-tabs { --tap-top: 100%; --tap-ty: calc(-100% + 5px); }
-/* stacked pairs: the lower one grows down — an empty seat card's 添加 AI 队友 under its 邀请, the 自选 preset slots over
-   编辑; the strategy draft's 查看禁用 / 技能与模组 (full-width, between the order list's avatars and the tip) stay as drawn */
-.rseat__add, .draft-preset__edit, .draft-detail__btns { --tap-top: 0%; --tap-ty: 0%; }
+/* stacked pairs: the lower one grows down — an empty seat card's 添加 AI 队友 under its 邀请; the strategy draft's 查看禁用 / 技能与模组 (full-width, between the order list's avatars and the tip) stay as drawn */
+.rseat__add, .draft-detail__btns { --tap-top: 0%; --tap-ty: 0%; }
 /* the room's cards stand side by side ~12 px apart on a small phone: the ⋯ (22 px wide there, hanging over its card's right
    edge) grows downwards and to the left only, not into the next card's 添加 AI 队友; the 观战席 count sits right over the big
    开始 button (3 px apart at 740 × 360) and under the cards' 添加 AI 队友: it grows upwards, ending 3 px under the button, over the
@@ -144,10 +143,9 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
    downwards, over the tip and the panel's end */
 .draft-order__info { --tap-h: 100%; }
 .draft-order__loadout { --tap-top: 0%; --tap-ty: 0%; }
-/* 「记住此策略的预设」: the 13 px check box is no target, its label (class tapx) is — a press on the text toggles it. 3/3: centred
-   in the band (the band's own height, short of the cards under it); 2/3: downwards only, 24 px, under the slots */
+/* 「记住此策略的预设」 (3/3): the 13 px check box is no target, its label (class tapx) is — a press on the text toggles it;
+   centred in the band (the band's own height, short of the cards under it) */
 .dcpreset__keep { --tap-w: 100%; --tap-h: max(.5rem, 30px); }
-.draft-preset__keep { --tap-w: 100%; --tap-h: 24px; --tap-top: 0%; --tap-ty: 0%; }
 /* the hub's and the 加入同盟 · 观战 screen's own parts (screens/lobby.js; lobby.css). The hub's right plates stand ~5 px apart:
    a centred area grows 2 px each way and meets no neighbour; 成就统计 sits under the top bar's edge (an area above it is
    cut off): downwards only. The 作战提示 box (HubNotes) has its tabs and ‹ › pager in one

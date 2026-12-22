@@ -63,7 +63,7 @@ function readStoredDiy() {
  * @typedef {{ tier: number | null, prof: string | null, bond: string | null, query: string, changedOnly: boolean }} RosterFilters
  * @typedef {{ entries: Record<string, { skill?: number, module?: string }>, ops: Record<string, { potential?: number, cultivate?: number }>,
  *   notOwned: string[], diy: Record<string, { charId: string, skillIndex?: number, uniEquipId?: string | null }>,
- *   diyKitted: string[] | null, open: boolean, from: string | null, tab: string, sel: string | null, diyPick: string | null,
+ *   diyKitted: string[] | null, open: boolean, from: string | null, tab: string, sel: string | null,
  *   filters: RosterFilters, sync: string, ownSync: string, diySync: string }} LoadoutState
  */
 
@@ -78,7 +78,6 @@ export const loadoutStore = createStore(/** @type {LoadoutState} */ ({
   from: null,          // 'lobby' | 'room' | 'briefing' | 'draft'
   tab: 'loadout',      // 'loadout' (干员调配) | 'ownership' (干员持有) | 'diy' (自选编队)
   sel: null,           // selected base chess id
-  diyPick: null,       // a 自选 slot whose picker the 自选编队 tab opens once (the strategy draft's empty preset slot)
   filters: { tier: null, prof: null, bond: null, query: '', changedOnly: false },
   sync: 'idle',
   ownSync: 'idle',
@@ -94,7 +93,7 @@ export function setLoadoutSeason(season, target = loadoutStore) {
   const next = seasonOf(season);
   if (next === prefSeason) return;
   prefSeason = next;
-  target.set({ entries: readStored(), ops: readStoredOps(), notOwned: readStoredOwnership(), diy: readStoredDiy(), sel: null, diyPick: null });
+  target.set({ entries: readStored(), ops: readStoredOps(), notOwned: readStoredOwnership(), diy: readStoredDiy(), sel: null });
 }
 
 /** Replace the stored entries (persisted at once with the settings; the sync picks the change up). @param {Record<string, any> | null | undefined} entries */
@@ -186,9 +185,8 @@ export function applyDiyImport(picks, data, kitted) {
 /**
  * Open the 干员调配 overlay. @param {'lobby'|'room'|'briefing'|'draft'} from @param {string|null} [sel]
  * @param {'loadout'|'ownership'|'diy'|null} [tab] the tab to show (default: the last one)
- * @param {string|null} [diySlot] with tab 'diy': a slot whose picker opens at once (screens/diy.js DiyPanel)
  */
-export function openLoadout(from = 'lobby', sel = null, tab = null, diySlot = null) {
+export function openLoadout(from = 'lobby', sel = null, tab = null) {
   data.load('chess');
   data.load('bonds');
   data.load('assets');
@@ -196,8 +194,7 @@ export function openLoadout(from = 'lobby', sel = null, tab = null, diySlot = nu
   data.load('backups');
   data.load('effects'); // 0.2.2: the 练度 multipliers of the 局内数值 (effects.json CHAR_MAP)
   data.load('garrisons'); // the 特质 at the top of the detail (PR #301)
-  loadoutStore.set({ open: true, from, ...(sel ? { sel } : {}), ...(tab === 'loadout' || tab === 'ownership' || tab === 'diy' ? { tab } : {}),
-    diyPick: tab === 'diy' && diySlot ? diySlot : null });
+  loadoutStore.set({ open: true, from, ...(sel ? { sel } : {}), ...(tab === 'loadout' || tab === 'ownership' || tab === 'diy' ? { tab } : {}) });
 }
 export const closeLoadout = () => loadoutStore.set({ open: false });
 
