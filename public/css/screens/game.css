@@ -156,7 +156,7 @@
 .misstag.has-art { border: 0; border-radius: 0; background: transparent no-repeat left center / 100% 100%; width: .84rem; padding-right: .12rem; }
 .misstag__icon { display: inline-flex; align-items: center; gap: .01rem; margin-right: auto; color: var(--orange-hi); font-size: .16rem; }
 .misstag__icon .icon { width: .16rem; height: .16rem; }
-.misstag__n { font-size: .2rem; }
+.misstag__n { font-size: .2rem; line-height: 1.2; }
 .misstag.is-clear .misstag__n { color: var(--mint-400); }
 /* a team row's tag on its portrait's top edge (the LP on the bottom edge; maintainer decision 2026-10-16) */
 .team__btn .misstag { position: absolute; left: 50%; top: 0; z-index: 3; transform: translate(-50%, -50%); height: .21rem; min-width: .68rem; padding-right: .08rem; }

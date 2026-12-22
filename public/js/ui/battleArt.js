@@ -18,6 +18,7 @@ import { modeGrade } from '../../../shared/seasons.js';
 import { uiUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { useFitLine } from './fitLine.js';
 /** @import { Bag } from './gameLogic/shared.js' */
 
 /** CSS variable → ui/battle sprite, per dialog. */
@@ -795,6 +796,11 @@ export function SettleEnding({ status, portrait = null, onDone }) {
  */
 export function SelfDead({ onWatch, onExit }) {
   const art = battleArt('dead');
+  const cont = t('继续观战'), exit = t('退出模拟');
+  // the labels shrink to their button (ui/fitLine.js; maintainer decision 2026-12-22)
+  const contRef = useRef(/** @type {HTMLSpanElement | null} */ (null)), exitRef = useRef(/** @type {HTMLSpanElement | null} */ (null));
+  useFitLine(contRef, `${art.cls}|${cont}`, { wrap: false, min: 6 });
+  useFitLine(exitRef, `${art.cls}|${exit}`, { wrap: false, min: 6 });
   if (!art.cls) return null;
   const deadMask = maskBox(0, 0, 1000, 520, [0, 140, 0, 133]);
   return html`<div class=${['bart', 'bsd', art.cls].join(' ')} style=${art.style} role="dialog" aria-modal="true" aria-label=${t('防线已被突破')}>
@@ -817,10 +823,10 @@ export function SelfDead({ onWatch, onExit }) {
         ${i('bsd__itext', box(-103.9, -40.3, 74, 21))}
       </div>
       <button type="button" class="bsd__btn is-cont" style=${box(-170, -188, 250, 86)} onClick=${() => onWatch?.()}>
-        <i class="bsd__btnbg" style=${box(0, -5, 216, 62)}></i><span class="bsd__btntext" style=${box(16, 0, 160, 45)}>${t('继续观战')}</span>
+        <i class="bsd__btnbg" style=${box(0, -5, 216, 62)}></i><span class="bsd__btntext" ref=${contRef} style=${box(30, 0, 132, 45)}>${cont}</span>
       </button>
       <button type="button" class="bsd__btn is-end" style=${box(170, -188, 250, 86)} onClick=${() => onExit?.()}>
-        <i class="bsd__btnbg" style=${box(0, -5, 218, 62)}></i><span class="bsd__btntext" style=${box(16, 0, 160, 45)}>${t('退出模拟')}</span>
+        <i class="bsd__btnbg" style=${box(0, -5, 218, 62)}></i><span class="bsd__btntext" ref=${exitRef} style=${box(30, 0, 132, 45)}>${exit}</span>
       </button>
       <i class="bse__screen" style=${box(0, 0, 1000, 520 - 273)} aria-hidden="true"></i>
     </div>

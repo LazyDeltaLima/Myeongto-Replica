@@ -19,7 +19,8 @@
 .result__hero > * { flex: none; }
 .result__hero > .result__logo { flex: 0 1 1.1rem; min-height: 0; }
 .result__logoimg { height: 100%; width: auto; opacity: .92; }
-.result__headline { font-size: .96rem; font-weight: 900; letter-spacing: .12em; line-height: 1.05; color: var(--mint-400); text-shadow: 0 0 .4rem rgba(23, 249, 183, .45); animation: head-in 600ms var(--ease-out); }
+/* tight line boxes: the glyphs reach below them, so the padding takes the ink and the negative margin keeps the layout */
+.result__headline { font-size: .96rem; font-weight: 900; letter-spacing: .12em; line-height: 1.05; padding-bottom: .2em; margin-bottom: -.2em; color: var(--mint-400); text-shadow: 0 0 .4rem rgba(23, 249, 183, .45); animation: head-in 600ms var(--ease-out); }
 .result.is-lose .result__headline { color: var(--red-premium); text-shadow: 0 0 .4rem rgba(255, 60, 60, .4); }
 @keyframes head-in { from { opacity: 0; letter-spacing: .5em; } }
 .result__sub { font-size: max(.2rem, var(--rm)); color: var(--text-lo); letter-spacing: .1em; }
@@ -27,7 +28,7 @@
 .result__rlabel { font-size: max(.22rem, var(--rm)); color: var(--text-md); letter-spacing: .14em; }
 /* the cleared round: text_round Novecentowide-Bold 94 (Lexend Exa 700 in its place, maintainer decision 2026-11-13; docs/rules/ui.md
    「HUD 숫자 글꼴」); 「/14」 and the rows' rounds are Medium (--font-num) */
-.result__rnum { font-size: 1.5rem; line-height: .9; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 700; letter-spacing: -.06em; color: #fff; }
+.result__rnum { font-size: 1.5rem; line-height: .9; padding-bottom: .2em; margin-bottom: -.2em; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 700; letter-spacing: -.06em; color: #fff; }
 .result__rof { font-size: .4rem; color: var(--text-dim); }
 .result__medals { display: flex; gap: .24rem; margin-top: .12rem; }
 .medal { position: relative; width: 1.1rem; display: flex; flex-direction: column; align-items: center; gap: .08rem; }
@@ -64,11 +65,11 @@
 .rcard__band { display: inline-flex; align-items: center; gap: .06rem; font-size: max(.15rem, var(--rm)); white-space: nowrap; color: var(--text-lo); }
 .rcard .micro { font-size: max(.11rem, 9px); }
 .rcard__round { display: flex; flex-direction: column; align-items: center; }
-.rcard__round b { font-size: max(.34rem, calc(var(--rn) + 3px)); line-height: 1; color: #fff; }
+.rcard__round b { font-size: max(.34rem, calc(var(--rn) + 3px)); line-height: 1; padding-bottom: .15em; margin-bottom: -.15em; color: #fff; }
 .rcard__gain { display: flex; gap: .08rem; margin-top: .03rem; font-size: max(.14rem, var(--rs)); color: var(--gold); }
 .rcard__gain span { display: inline-flex; align-items: center; gap: .02rem; }
 .rcard__gain .icon { width: max(.14rem, 9px); height: max(.14rem, 9px); }
-.rcard__gain b { font-size: max(.14rem, var(--rs)); color: var(--gold); }
+.rcard__gain b { font-size: max(.14rem, var(--rs)); color: var(--gold); padding-bottom: .15em; margin-bottom: -.15em; }
 .rcard__title { display: flex; align-items: center; gap: .08rem; padding: .06rem .14rem .06rem .06rem; border: 1px solid rgba(255, 198, 0, .4); background: rgba(255, 198, 0, .06); min-width: 0; }
 .rcard__title--none { border-style: dashed; border-color: var(--line); background: none; height: .64rem; }
 .rcard__title > span { display: flex; flex-direction: column; }
