@@ -25,7 +25,7 @@ import { isBotName, playerName } from '../../../shared/botNames.js';
 import { loadPref, savePref } from '../store.js';
 import { data } from '../data.js';
 import { fmtNum } from './gameLogic/format.js';
-import { html } from './components.js';
+import { html, Dropdown } from './components.js';
 
 /** The switch's own label, in both languages (whoever opens it may not read the current one). */
 const SWITCH_LABEL = 'Language / 语言'; // i18n-ignore
@@ -344,20 +344,22 @@ export function machineTranslationNote() {
 export function LangToggle({ class: cls }) {
   const lang = useLang();
   const menu = langMenuModel(useLangs(), lang);
-  const pick = async (/** @type {string} */ code, /** @type {HTMLSelectElement | null} */ select = null) => {
+  // the list shows the pick while its pack downloads; a failed or finished current request goes back to the language in
+  // effect, a superseded one leaves the newer pick shown
+  const [picked, setPicked] = useState(/** @type {string | null} */ (null));
+  useEffect(() => setPicked(null), [lang]);
+  const pick = async (/** @type {string} */ code) => {
     if (!code) return;
+    setPicked(code);
     const switched = switchLang(code);
     const request = langRequest;
     await switched;
-    // A failed current request keeps the displayed language; stale requests must not reset a newer pending pick.
-    if (select && request === langRequest) select.value = getLang();
+    if (request === langRequest) setPicked(null);
   };
   if (menu.kind === 'select') {
-    return html`<label class=${`set-seg lang-toggle lang-select${cls ? ` ${cls}` : ''}`} data-testid="lang-toggle">
-      <select aria-label=${SWITCH_LABEL} value=${lang} onChange=${(/** @type {Event & { currentTarget: HTMLSelectElement }} */ e) => pick(e.currentTarget.value, e.currentTarget)}>
-        ${menu.items.map((it) => html`<option key=${it.code} value=${it.code} lang=${it.htmlLang} title=${it.title || undefined} selected=${it.on}>${it.label}</option>`)}
-      </select>
-    </label>`;
+    return html`<${Dropdown} class=${`lang-toggle lang-select${cls ? ` ${cls}` : ''}`} listClass="lang-list" ariaLabel=${SWITCH_LABEL} value=${picked ?? lang} set=${false}
+      onChange=${pick} data-testid="lang-toggle"
+      items=${menu.items.map((it) => ({ value: it.code, label: it.label, lang: it.htmlLang, title: it.title || undefined }))} />`;
   }
   return html`<div class=${`set-seg lang-toggle${cls ? ` ${cls}` : ''}`} role="radiogroup" aria-label=${SWITCH_LABEL} data-testid="lang-toggle">
     ${menu.items.map((it) => html`<button key=${it.code} type="button" role="radio" lang=${it.htmlLang} aria-checked=${it.on ? 'true' : 'false'}

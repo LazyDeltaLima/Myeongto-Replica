@@ -69,7 +69,8 @@
 .cxp__bchip .nm.long { font-size: calc(var(--cpx) * 9); letter-spacing: -.07em; }
 .cxp__search { flex: 1; min-width: 0; height: calc(var(--cpx) * 30); padding: 0 calc(var(--cpx) * 10); border: 1px solid var(--line-2); background: rgba(0,0,0,.45);
   color: var(--text-hi); font: inherit; font-size: calc(var(--cpx) * 13); }
-.cxp__select { height: calc(var(--cpx) * 28); background: rgba(0,0,0,.45); color: var(--text-hi); border: 1px solid var(--line-2); font: inherit; font-size: calc(var(--cpx) * 12.5); }
+/* 成品阵容's 盟约 Dropdown (components.css) at the sheet's own row height and text size */
+.cxp__bondsel .dd__btn { min-width: calc(var(--cpx) * 110); height: calc(var(--cpx) * 28); font-size: calc(var(--cpx) * 12.5); }
 .cxp__grid { display: grid; gap: calc(var(--cpx) * 6) calc(var(--cpx) * 5); align-content: start; }
 .cxp__grid.g6 { grid-template-columns: repeat(6, 1fr); }
 .cxp__grid.g7 { grid-template-columns: repeat(7, 1fr); }

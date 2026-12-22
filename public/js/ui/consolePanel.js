@@ -15,12 +15,13 @@
 // on m.private changes, the icon grid only for the open tab (docs/rules/render.md 「함정」).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, roman, Roman, tierChipUrl, TierChip } from './components.js';
+import { html, roman, Roman, tierChipUrl, TierChip, Dropdown } from './components.js';
 import { BondDisc } from './components.js';
 import { act } from './gameActions.js';
 import { toast, toastError } from './toasts.js';
 import { FeedbackModal, feedbackStore } from './feedback.js';
 import { bondBoardOf } from './hudArt.js';
+import { bondDropdownItems } from './gameComponents.js';
 import { swapAvatarArt } from './equipReplace.js';
 import { bondIconUrl, enemyIconUrl, itemIconUrl, uiUrl } from './assetUrls.js';
 import { skinArt, skinAvatarUrl } from './skins.js';
@@ -120,12 +121,13 @@ export function ConsolePanel({ con, pub, priv, phase }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
   // a press outside the open panel folds it (maintainer decision 2026-11-15); the press still reaches what it hit, so a
-  // drag from the hand or a shop tap works in the same move. Not while its feedback / end dialog is open.
+  // drag from the hand or a shop tap works in the same move. Not while its feedback / end dialog is open. A Dropdown's
+  // list is on <body>: the panel's own (`cxp-dd`) counts as inside.
   useEffect(() => {
     if (!open || fb || ending) return undefined;
     const onDown = (/** @type {PointerEvent} */ e) => {
       const el = e.target;
-      if (!(el instanceof Element) || el.closest('.cxp, .cxp-launch, .cxp-note')) return;
+      if (!(el instanceof Element) || el.closest('.cxp, .cxp-launch, .cxp-note, .cxp-dd')) return;
       toggle(false);
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -486,9 +488,8 @@ function RoundTab({ con, pub, prep, onEnd }) {
     <div class="cxp__sec">${t('成品阵容')}</div>
     <p class="cxp__note">${t('清空场上、备战区和临时区，按盟约布置全精锐阵容（层数按第14回合水平）')}</p>
     <div class="cxp__row"><span class="cxp__k">${t('盟约')}</span>
-      <select class="cxp__select" value=${bondId} onChange=${(/** @type {Event & { currentTarget: HTMLSelectElement }} */ e) => setBondId(e.currentTarget.value)}>
-        <option value="">${t('随机')}</option>${coreBonds.map((b) => html`<option key=${b.bondId} value=${b.bondId}>${tName(b.name)}</option>`)}
-      </select>
+      <${Dropdown} class="cxp__bondsel" listClass="cxp-dd" ariaLabel=${t('盟约')} value=${bondId} onChange=${setBondId} data-testid="cxp-preset-bond"
+        items=${bondDropdownItems(m, coreBonds, { all: t('随机') })} />
       <span class="cxp__k">${t('层数')}</span><${Seg} value=${level} options=${LAYER_LEVELS.map(([v, l]) => [v, t(l)])} onChange=${setLevel} /></div>
     <button type="button" class="cxp__btn ghost full" disabled=${busy || !prep} onClick=${preset}>${t('换成成品阵容')}</button>
     <div class="cxp__sec">${t('首领')} <em>${t('更改后从下一个首领回合起生效')}</em></div>

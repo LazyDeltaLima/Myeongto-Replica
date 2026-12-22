@@ -757,8 +757,8 @@ export function TooltipLayer() {
 
 /**
  * One choice of a Dropdown: `icon` draws the picture before the label (a function: each place that shows it gets its own
- * vnode), `n` a count after it, `off` an item that cannot be chosen.
- * @typedef {{ value: string, label: string, icon?: () => unknown, n?: number | null, off?: boolean }} DropdownItem
+ * vnode), `n` a count after it, `off` an item that cannot be chosen, `lang` / `title` the label's language and tooltip.
+ * @typedef {{ value: string, label: string, icon?: () => unknown, n?: number | null, off?: boolean, lang?: string, title?: string }} DropdownItem
  * A Dropdown entry: an item or a group heading (`{ group }`).
  * @typedef {DropdownItem | { group: string }} DropdownEntry
  */
@@ -778,12 +778,13 @@ let dropdownSeq = 0;
  * outside, a scroll outside the list and a resize close it. Touch screens: items --tap-min tall, the button keeps its
  * size with an invisible --tap-min hit area (css/devices.css). `size` 'sm' = the compact cell of a list row (no
  * border; `off` marks a value that is not the default). `set` (default: a non-empty value) draws the chosen-filter
- * border. Other `data-*` props go on the button, with `data-value`.
+ * border. `listClass` marks the open list (it is on <body>, so a screen's own rules cannot reach it otherwise). Other
+ * `data-*` props go on the button, with `data-value`.
  * @param {{ items: DropdownEntry[], value: string, onChange?: (value: string) => void, label?: unknown, ariaLabel?: string,
- *   size?: 'md'|'sm', set?: boolean, off?: boolean, disabled?: boolean, title?: string, class?: string,
+ *   size?: 'md'|'sm', set?: boolean, off?: boolean, disabled?: boolean, title?: string, class?: string, listClass?: string,
  *   [data: `data-${string}`]: unknown }} props
  */
-export function Dropdown({ items, value, onChange, label, ariaLabel, size = 'md', set, off = false, disabled = false, title, class: cls, ...rest }) {
+export function Dropdown({ items, value, onChange, label, ariaLabel, size = 'md', set, off = false, disabled = false, title, class: cls, listClass, ...rest }) {
   const btnRef = useRef(/** @type {HTMLButtonElement | null} */ (null));
   const listRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const idRef = useRef('');
@@ -871,14 +872,14 @@ export function Dropdown({ items, value, onChange, label, ariaLabel, size = 'md'
   const pic = (/** @type {DropdownItem} */ o) => (o.icon ? o.icon() : hasIcons ? html`<span class="dd__i"></span>` : null);
   let n = -1;
   const list = open && typeof document !== 'undefined' ? createPortal(html`<div ref=${listRef} id=${id} role="listbox" aria-label=${ariaLabel}
-      class=${cx('dd-list', `dd-list--${size}`, pos?.up && 'is-up')} onMouseDown=${(/** @type {MouseEvent} */ e) => e.preventDefault()}
+      class=${cx('dd-list', `dd-list--${size}`, pos?.up && 'is-up', listClass)} onMouseDown=${(/** @type {MouseEvent} */ e) => e.preventDefault()}
       style=${pos ? `left:${pos.left}px;top:${pos.top}px;width:${pos.width}px;max-height:${pos.maxHeight}px` : 'left:-9999px;top:-9999px;visibility:hidden'}>
     ${items.map((x, k) => {
       if (!isDropdownItem(x)) return html`<div key=${`g${k}`} class="dd-list__grp" role="presentation">${x.group}</div>`;
       const i = ++n;
       const sel = x.value === cur?.value;
       return html`<div key=${x.value} id=${`${id}-${i}`} role="option" aria-selected=${sel ? 'true' : 'false'} aria-disabled=${x.off ? 'true' : undefined}
-          data-value=${x.value} class=${cx('dd-opt', sel && 'is-sel', x.off && 'is-off', i === active && 'is-active')}
+          data-value=${x.value} lang=${x.lang} title=${x.title} class=${cx('dd-opt', sel && 'is-sel', x.off && 'is-off', i === active && 'is-active')}
           onClick=${() => choose(x)} onMouseEnter=${() => { if (!x.off) setActive(i); }}>
         ${pic(x)}<span class="dd-opt__l">${x.label}</span>
         ${x.n != null ? html`<span class="dd-opt__n num">${x.n}</span>` : null}
@@ -893,8 +894,8 @@ export function Dropdown({ items, value, onChange, label, ariaLabel, size = 'md'
         onClick=${() => (open ? close() : show())} onKeyDown=${onKey}>
       ${label != null ? html`<span class="dd__k">${label}</span>` : null}
       <span class="dd__stack">
-        <span class="dd__v">${cur?.icon ? cur.icon() : null}<span class="dd__l">${cur?.label}</span></span>
-        ${opts.map((o) => html`<span key=${o.value} class="dd__g" aria-hidden="true">${hasIcons ? html`<span class="dd__i"></span>` : null}<span>${o.label}</span>${o.n != null ? html`<span class="dd-opt__n num">${o.n}</span>` : null}<span class="dd-opt__ck"></span></span>`)}
+        <span class="dd__v" lang=${cur?.lang}>${cur?.icon ? cur.icon() : null}<span class="dd__l">${cur?.label}</span></span>
+        ${opts.map((o) => html`<span key=${o.value} class="dd__g" lang=${o.lang} aria-hidden="true">${hasIcons ? html`<span class="dd__i"></span>` : null}<span>${o.label}</span>${o.n != null ? html`<span class="dd-opt__n num">${o.n}</span>` : null}<span class="dd-opt__ck"></span></span>`)}
       </span>
     </button>
     ${list}

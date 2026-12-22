@@ -879,11 +879,11 @@ function LoadoutScreen({ st }) {
     wasDrawer.current = open;
     if (d && open) d.querySelector(`[data-chess="${selId}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [drawer, selId, view]);
-  // a popover closes on a press outside it
+  // a popover closes on a press outside it (the 盟约 Dropdown's list is on <body>: it counts as inside)
   useEffect(() => {
     if (!menu) return undefined;
     /** @param {Event} e */
-    const onDown = (e) => { if (!/** @type {Element | null} */ (e.target)?.closest?.('.lo-pop, .lo-popbtn')) setMenu(null); };
+    const onDown = (e) => { if (!/** @type {Element | null} */ (e.target)?.closest?.('.lo-pop, .lo-popbtn, .dd-list')) setMenu(null); };
     document.addEventListener('pointerdown', onDown, true);
     return () => document.removeEventListener('pointerdown', onDown, true);
   }, [menu]);

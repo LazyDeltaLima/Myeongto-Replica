@@ -43,13 +43,22 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
   after(async () => { removePacks(); await browser?.close(); await srv?.close(); });
 
   const text = (page, sel) => page.$eval(sel, (el) => el.textContent.replace(/\s+/g, ' ').trim());
-  /** The menu's languages, [code, label] — its buttons, or the options of its list. */
-  const menu = (page) => page.$$eval('[data-testid="lang-toggle"] button, [data-testid="lang-toggle"] option',
-    (els) => els.map((e) => [e.dataset.lang ?? e.value, e.textContent.trim()]));
-  /** Pick a language: its button, or its option in the list. */
+  /** The menu's languages, [code, label] — its buttons, or the items of its Dropdown list (opened and closed again). */
+  const menu = async (page) => {
+    const list = await page.$('button[data-testid="lang-toggle"]');
+    if (list) { await list.click(); await page.waitForSelector('.lang-list [role="option"]'); }
+    const got = await page.$$eval(list ? '.lang-list [role="option"]' : '[data-testid="lang-toggle"] button',
+      (els) => els.map((e) => [e.dataset.lang ?? e.dataset.value, e.textContent.trim()]));
+    if (list) await list.click();
+    return got;
+  };
+  /** Pick a language: its button, or its item in the Dropdown list. */
   const pick = async (page, code) => {
-    if (await page.$('[data-testid="lang-toggle"] select')) await page.select('[data-testid="lang-toggle"] select', code);
-    else await page.click(`[data-testid="lang-toggle"] button[data-lang="${code}"]`);
+    const list = await page.$('button[data-testid="lang-toggle"]');
+    if (!list) { await page.click(`[data-testid="lang-toggle"] button[data-lang="${code}"]`); return; }
+    await list.click();
+    await page.waitForSelector('.lang-list [role="option"]');
+    await page.click(`.lang-list [role="option"][data-value="${code}"]`);
   };
   const SHIPPED = [['zh', '中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-TW', '繁體中文']];
   const pack = (code) => JSON.parse(fs.readFileSync(path.join(ROOT, `public/i18n/${code}.json`), 'utf8'));
@@ -129,7 +138,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
       fs.writeFileSync(path.join(PACK_DIR, 'ui.json'), JSON.stringify({ 开始: 'Qab-Start' }));
       await sleep(1100); // the server's registry looks at the folders again after a second
       await page.goto(`${base}/?lang=zh`, { waitUntil: 'networkidle0' });
-      await page.waitForFunction(() => [...document.querySelectorAll('.title-screen [data-testid="lang-toggle"] :is(button, option)')].some((e) => (e.dataset.lang ?? e.value) === 'qaa'), { timeout: 8000 });
+      await page.waitForFunction(() => [...document.querySelectorAll('.title-screen .lang-toggle .dd__g')].some((e) => e.textContent.trim() === 'Testisch'), { timeout: 8000 });
       assert.deepEqual(await menu(page), [...SHIPPED.slice(0, 4), ['qaa', 'Testisch'], ['qab', 'Qabisch'], SHIPPED[4]]);
 
       await pick(page, 'qaa');
@@ -216,7 +225,7 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
     script: document.documentElement.dataset.script,
     title: document.title,
     start: document.querySelector('.title-login .btn--primary').textContent.trim(),
-    selected: document.querySelector('[data-testid="lang-toggle"] select').value,
+    selected: document.querySelector('button[data-testid="lang-toggle"]').dataset.value,
     saved: JSON.parse(localStorage.getItem('sp.pref.lang')),
   }));
   const expectedLanguage = {
@@ -251,8 +260,8 @@ describe('language switch on the title screen', { skip: !ENABLED && 'set SP_E2E=
     await holdPacks(page, ['en']);
     await pick(page, 'en');
     await waitForPack(page, 'en');
-    assert.equal(await page.$eval('[data-testid="lang-toggle"] select', (el) => el.value), 'en', 'the native menu can still change back to Chinese');
-    assert.equal(await page.$eval('[data-testid="lang-toggle"] select', (el) => el.disabled), false);
+    assert.equal(await page.$eval('button[data-testid="lang-toggle"]', (el) => el.dataset.value), 'en', 'the menu can still change back to Chinese');
+    assert.equal(await page.$eval('button[data-testid="lang-toggle"]', (el) => el.disabled), false);
     await pick(page, 'zh');
     await releasePack(page, 'en');
     assert.deepEqual(await languageState(page), expectedLanguage.zh);

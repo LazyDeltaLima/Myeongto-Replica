@@ -201,7 +201,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
    its controls keep the desktop sheet's heights and take the 44 px as hit area. The text fields are inputs, so the input
    itself is --tap-min tall with transparent top and bottom borders (the visible box is the inset line) and a negative
    margin that gives the row its old height back. */
-.sp-coarse .cxp :is(.cxp__search, .cxp__select, .cxp__step input) {
+.sp-coarse .cxp :is(.cxp__search, .cxp__step input) {
   --cx-h: 30px; box-sizing: border-box; height: var(--tap-min); margin-block: calc((var(--cx-h) - var(--tap-min)) / 2);
   border-style: solid; border-color: transparent; border-width: calc((var(--tap-min) - var(--cx-h)) / 2) 0;
   background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2);
@@ -214,7 +214,6 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* a full-width button stands under a row of fields whose own areas reach down into the gap: it grows downwards only (over the
    section text under it) */
 .cxp__btn.full { --tap-top: 0%; --tap-ty: 0%; }
-.sp-coarse .cxp .cxp__select { --cx-h: 28px; }
 .sp-coarse .cxp .cxp__step input { --cx-h: 28px; box-shadow: inset 1px 0 var(--line), inset -1px 0 var(--line); }
 .sp-coarse .cxp .cxp__brow .cxp__step input { --cx-h: 26px; }
 /* the confirm dialog's buttons (battleArt.js ReadyTipDialog, consolePanel.js ConsoleEndDialog) stand side by side, and each one's
