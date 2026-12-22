@@ -54,3 +54,13 @@ test('room.css: the card in prefab units, the fainter mint, the sprites only und
   assert.match(phone, /\.rs-seats\.seats--8 \{ grid-template-columns: repeat\(8, auto\); grid-template-rows: auto;/);
   assert.match(css, /\.rseat__clip, \.rseat__bg, \.rseat__matte, \.rseat__roots, \.rseat__cline, \.rseat__state, \.rseat__lost \{ pointer-events: none; \}/);
 });
+
+test('room.css: the mode bar wraps the difficulty name instead of cutting it, the card texts fit their line boxes (maintainer decision 2026-12-22)', () => {
+  const css = read('public/css/screens/room.css');
+  assert.match(css, /\.rs-foot \.rs-mode__name \{[^}]*overflow: visible;[^}]*white-space: normal;/);
+  for (const sel of ['rseat__who', 'rseat__said', 'rseat__invite b', 'rseat__tip']) {
+    const rule = new RegExp(`\\.${sel} \\{[^}]*\\}`).exec(css)?.[0] ?? '';
+    assert.match(rule, /line-height: 1\.45;/, sel);
+  }
+  assert.match(read('public/css/components.css'), /\.avatar__glyph \{[^}]*line-height: 1\.45;/);
+});

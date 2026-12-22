@@ -505,7 +505,7 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
   if (!seat) {
     const canAdd = coop && facts.isHost && facts.canAddBot !== false;
     // the host sees why the add button is gone (SP_MAX_BOTS, local patch)
-    const capped = coop && facts.isHost && !canAdd && !facts.large;
+    const capped = coop && facts.isHost && !canAdd && !facts.large && room.ascension == null; // a 升天 room offers none
     const invitable = coop && !facts.spectating;
     return html`<article class=${`seat seat--empty rseat rseat--empty${firstEmpty ? ' is-first' : ''}`} style=${`--i:${index}`}>
       <span class="rseat__clip" aria-hidden="true"></span>

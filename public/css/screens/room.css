@@ -204,6 +204,7 @@
 .rseat__state { left: 0; top: calc(343.5 * var(--u)); width: calc(234 * var(--u)); height: calc(45 * var(--u)); display: flex; align-items: center; justify-content: center;
   gap: calc(8 * var(--u)); font-size: max(10px, calc(24 * var(--u))); font-weight: 900; line-height: 1; white-space: nowrap; color: #051612;
   text-shadow: 0 0 calc(6 * var(--u)) rgba(120, 255, 215, .85), 0 0 calc(2 * var(--u)) rgba(120, 255, 215, .9); }
+.rseat__said { line-height: 1.45; } /* the face's glyphs are taller than the state's line box */
 .rseat__box { flex: none; display: grid; place-items: center; width: max(10px, calc(30 * var(--u))); height: max(10px, calc(30 * var(--u))); }
 .seat__state--ready .rseat__box { border: max(1px, calc(3 * var(--u))) solid currentColor; }
 .seat__state--ready .rseat__box::before { content: ''; width: 40%; height: 65%; border: solid currentColor; border-width: 0 max(1px, calc(3 * var(--u))) max(1px, calc(3 * var(--u))) 0; transform: translateY(-12%) rotate(45deg); }
@@ -241,7 +242,7 @@
   z-index: -1; pointer-events: none; box-shadow: inset 0 0 0 max(1px, calc(2 * var(--u))) rgba(36, 212, 171, .45); background: linear-gradient(35deg, rgba(36, 212, 171, .35), transparent 30%); }
 .rseat__plate .avatar { --av: calc(52 * var(--u)); grid-row: 1 / 3; }
 .rseat__plate .avatar__badge--self { display: none; } /* the self tag says it */
-.rseat__who { display: flex; align-items: center; gap: calc(6 * var(--u)); min-width: 0; font-size: max(10px, calc(22 * var(--u))); line-height: 1.1; color: #fff; }
+.rseat__who { display: flex; align-items: center; gap: calc(6 * var(--u)); min-width: 0; font-size: max(10px, calc(22 * var(--u))); line-height: 1.45; color: #fff; }
 .rseat__who .seat__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .seat__you { flex: none; padding: 0 .06rem; font-size: max(8px, calc(13 * var(--u))); font-weight: 700; color: var(--text-on-mint); background: var(--mint-500); }
 .rseat__doc { font-size: max(7px, calc(13 * var(--u))); letter-spacing: .06em; white-space: nowrap; overflow: hidden; color: rgba(255, 255, 255, .45); }
@@ -287,8 +288,8 @@
   padding: 0; font: inherit; color: #eef0ef; background: none; border: 0; }
 .rseat__plus { position: relative; flex: none; width: calc(106 * var(--u)); height: calc(107 * var(--u)); margin-left: calc(4 * var(--u));
   background: linear-gradient(#e8e8e8, #e8e8e8) center / calc(8 * var(--u)) 74% no-repeat, linear-gradient(#e8e8e8, #e8e8e8) center / 74% calc(8 * var(--u)) no-repeat; }
-.rseat__invite b { margin-top: calc(10 * var(--u)); font-size: max(11px, calc(22 * var(--u))); font-weight: 700; line-height: 1.2; }
-.rseat__tip { margin-top: calc(6 * var(--u)); max-width: calc(220 * var(--u)); font-size: max(8px, calc(16 * var(--u))); line-height: 1.2; color: #8a8a88; text-wrap: balance; }
+.rseat__invite b { margin-top: calc(10 * var(--u)); font-size: max(11px, calc(22 * var(--u))); font-weight: 700; line-height: 1.45; }
+.rseat__tip { margin-top: calc(6 * var(--u)); max-width: calc(220 * var(--u)); font-size: max(8px, calc(16 * var(--u))); line-height: 1.45; color: #8a8a88; text-wrap: balance; }
 .rseat__invite:hover .rseat__plus, .rseat__invite:focus-visible .rseat__plus { filter: drop-shadow(0 0 calc(6 * var(--u)) #5df0c6); }
 .rseat__wait { left: 0; top: calc(150 * var(--u)); width: calc(234 * var(--u)); display: flex; flex-direction: column; align-items: center; gap: calc(12 * var(--u)); color: #b7bdbb; }
 .rseat__guest { width: calc(101 * var(--u)); height: calc(104 * var(--u));
@@ -423,9 +424,14 @@
 .rs-mode:disabled { cursor: default; }
 .rs-mode:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
 .rs-mode__seg { position: relative; isolation: isolate; flex: 0 0 auto; display: inline-flex; align-items: center; gap: calc(var(--o) * 6); padding: 0 calc(var(--o) * 18); font-size: calc(var(--o) * 19); }
-/* a bar wider than its place (a narrow phone) cuts the difficulty's name rather than reaching over the buttons */
+/* a bar wider than its place cuts the difficulty's name with an ellipsis in the list rows' capsules; the room's bar
+   (.rs-foot below) wraps it instead */
 .rs-mode__diff { flex-shrink: 1; min-width: 0; }
 .rs-mode__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* the room's bar never cuts a name (maintainer decision 2026-12-22): the difficulty's takes a second line, between its
+   words, inside the capsule's height */
+.rs-foot .rs-mode__diff { min-width: auto; }
+.rs-foot .rs-mode__name { min-width: min-content; overflow: visible; white-space: normal; line-height: 1.45; text-align: center; }
 .rs-mode__seg + .rs-mode__seg::before { content: ''; position: absolute; left: -1px; top: 50%; width: max(1px, calc(var(--o) * 2)); height: calc(var(--o) * 23); transform: translateY(-50%); background: rgba(255, 255, 255, .2); }
 .rs-mode__season { font-weight: 700; color: var(--mint-400); }
 .rs-mode__season.is-new { color: var(--gold); }
@@ -676,6 +682,13 @@
   .ailast__opt { font-size: min(calc(.24 * var(--t)), calc(13px + var(--t-step))); }
 }
 /* narrow phones (640 × 360): a narrower chat, a smaller big button */
+/* a phone too narrow for the whole bar beside 公开 and the big button (740 × 360 with the English names): the parts close
+   up and the mode code goes, so every part stays inside the capsule */
+@media (max-height: 520px) and (max-width: 780px) {
+  .rs-foot .rs-mode { --o: .012rem; }
+  .rs-foot .rs-mode__seg { padding: 0 calc(var(--o) * 8); }
+  .rs-foot .rs-mode__code { display: none; }
+}
 @media (max-height: 520px) and (max-width: 720px) {
   .rs { --chat-w: 160px; }
   .rs-go.proto-start { width: 140px; }

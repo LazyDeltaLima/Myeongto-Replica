@@ -46,6 +46,8 @@ test('a 升天 room has no 添加 AI 队友 (server/lobby.js room.addBot refuses
   const room = { code: 'AAAA', mode: 'coop', size: 4, hostId: 'h', seats: [{ seat: 0, playerId: 'h', name: 'H', isBot: false, ready: false, connected: true }, null, null, null] };
   assert.equal(roomFacts(room, 'h').canAddBot, true);
   assert.equal(roomFacts({ ...room, ruleset: { preset: 'ascension' }, ascension: 3 }, 'h').canAddBot, false);
+  // the empty seat says no 「AI 队友已达上限」 there either (maxBots is null: the line would read 「（）」)
+  assert.match(read('public/js/screens/room.js'), /const capped = [^;]*room\.ascension == null;/);
 });
 
 test('the 升天 queue: 以公开联合等待 at once, no 8-player vote; a quick queue is none', async () => {

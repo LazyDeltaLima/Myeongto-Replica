@@ -667,7 +667,7 @@ img.dd__i { opacity: .85; }
 .avatar__glyph {
   font-size: calc(var(--av) * .44);
   font-weight: 900;
-  line-height: 1;
+  line-height: 1.45;
   color: hsl(var(--seat-hue) 70% 82%);
   text-shadow: 0 0 calc(var(--av) * .12) hsl(var(--seat-hue) 80% 50% / .45);
 }
