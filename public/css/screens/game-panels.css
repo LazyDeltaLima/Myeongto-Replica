@@ -622,7 +622,6 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   position: absolute; left: 25%; top: 25%; transform: translate(-92%, -118%); pointer-events: auto;
   display: inline-flex; align-items: center; gap: .05rem; padding: .03rem .1rem .03rem .05rem; white-space: nowrap;
   background: var(--red); border: 0; color: #fff; font-size: .15rem; font-weight: 700; letter-spacing: .06em; cursor: pointer;
-  clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - .08rem) 100%, 0 100%); box-shadow: 0 .03rem .1rem rgba(0, 0, 0, .5);
 }
 .fwheel__cancel:hover { background: #ff4a2b; }
 .fwheel__x { width: .18rem; height: .18rem; filter: brightness(0) invert(1); }

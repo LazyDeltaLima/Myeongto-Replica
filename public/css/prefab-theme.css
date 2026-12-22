@@ -65,7 +65,6 @@
   position: absolute; left: auto; right: calc(var(--ui-u, .015rem) * 10); top: auto; bottom: calc(var(--ui-u, .015rem) * 2); transform: none;
   line-height: 1.2; color: #e8e8e8; background: rgba(0, 0, 0, .55);
 }
-@media (pointer: coarse), (hover: none) { .readybtn--pf .readybtn__key { display: none; } }
 
 /* ---- banners (ui/prefab/banners.js): in the middle of the field, where the hand-made plates sit (.parb) ---- */
 .mpop--pf { position: fixed; inset: 0; z-index: var(--z-banner); display: grid; place-items: center; pointer-events: none; overflow: hidden; }

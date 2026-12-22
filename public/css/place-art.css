@@ -12,7 +12,7 @@
 .pwheel__label--tip { font-weight: 500; font-size: 19px; letter-spacing: .01em; }
 /* the cancel tag's tap target (the original wheel's .fwheel__cancel button, made invisible over the official tag) */
 .fwheel__cancel.pwheel__tap {
-  position: absolute; transform: none; padding: 0; background: transparent; box-shadow: none; clip-path: none;
+  position: absolute; transform: none; padding: 0; background: transparent;
   border: 0; min-height: 0; pointer-events: auto; cursor: pointer;
 }
 .fwheel__cancel.pwheel__tap:hover { background: rgba(255, 255, 255, .08); }

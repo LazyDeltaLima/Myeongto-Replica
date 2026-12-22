@@ -274,6 +274,10 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   background-clip: padding-box; box-shadow: inset 0 0 0 1px var(--line-2);
 }
 
+/* Key caps say nothing on a touch screen: 准备就绪, 查看敌人, 升级, 冻结 / 刷新 and the selection menu's 撤退 / 出售, in every theme
+   (test/ui/touch-keycaps.test.js). The 快捷键 list of 设置 stays: it is where a tablet with a keyboard rebinds them. */
+@media (pointer: coarse), (hover: none) { .readybtn__key, .enemybtn__key, .lvcard__key, .toolbtn kbd, .ufa__key { display: none; } }
+
 /* Phones in landscape (short touch screens: 1rem ≈ 40 px here): the most used controls grow a little so they are
    comfortable to hit and to read, without changing the official layout. */
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
