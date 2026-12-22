@@ -478,7 +478,7 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
   // hand-made countdown
   const untimed = phase === PHASE.PREP && (playerCount ?? 1) <= 1;
   const cornerReady = !!corner && showReady && (hasDeadline(pub?.deadline) || untimed);
-  return html`<header class=${cx('gtop', pen && 'is-pen', drawer && 'has-drawer', pf.band && 'gtop--pf')}>
+  return html`<header class=${cx('gtop', pen && 'is-pen', pf.band && 'gtop--pf')}>
     <div class=${cx('gtop__left', (pub?.players?.length ?? 0) > 4 && 'is-8' /* the 8-player list (ui/teamPanel.js) starts higher */)}>
       <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')}
         class=${cx('gtop__exit', exitArt.cls)} style=${exitArt.style}>

@@ -350,33 +350,25 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .ttoast__text { margin: 0; font-size: .15rem; line-height: 1.45; color: #d4d4d4; }
 .ttoast__facts { margin-top: .03rem; color: #a8a8a8; font-size: .14rem; }
 
-/* ---- enemy / info drawer = the client's in-match player window (autochess_hud_player_info_dialog/view_root: 417 × 443 at
-   129.5 / 62.5 from the top left, bg_player_info; docs/rules/ui.md 「본판 정보의 맹약·결장 오퍼레이터를 공식 정보 화면 모양으로」).
-   One prefab unit = --iu: --ui-u, on a phone at least .83 px (6 bond items a row); the texts have px floors. The tabs and
-   the × (ours) stand on the mode row (21–56), the line at 68, the scroller from 71.5. The left edge is the client's or
-   clear of the player list's ready marks, whichever is further right; the insets of a notch are the HUD layer's own. ---- */
-.edrawer, .edrawer ~ .dpanel {
-  --iu: var(--ui-u, .015rem); --et: calc(var(--iu) * 16); --es: calc(var(--iu) * 13);
-  --ed-x: max(var(--ui-u, .015rem) * 129.5, 1.9rem); --ed-y: calc(var(--ui-u, .015rem) * 62.5);
-}
+/* ---- enemy / info drawer: the frame bg_player_info and the own strategy of the client's in-match player window
+   (autochess_hud_player_info_dialog/view_root, 417 units wide; docs/rules/ui.md 「본판 정보의 맹약·결장 오퍼레이터를 공식 정보
+   화면 모양으로」), but centred at the top and 7.4rem wide, not at the client's top left (maintainer decision 2026-12-22).
+   One prefab unit = --iu: --ui-u, on a phone at least .83 px; the texts have px floors. The tabs and the × (ours) stand on
+   the mode row (21–56), the line at 68, the scroller from 71.5. ---- */
 .edrawer {
-  position: absolute; left: var(--ed-x); top: var(--ed-y); z-index: 9; box-sizing: border-box; width: calc(var(--iu) * 417); max-height: calc(var(--iu) * 443);
+  --iu: var(--ui-u, .015rem); --et: calc(var(--iu) * 16); --es: calc(var(--iu) * 13);
+  position: absolute; left: 50%; top: 1.08rem; transform: translateX(-50%); z-index: 9; box-sizing: border-box; width: 7.4rem; max-height: calc(100% - 4.4rem);
   display: flex; flex-direction: column; background: rgba(11, 15, 13, .6) var(--ed-bg, linear-gradient(180deg, rgba(14, 20, 18, .94), rgba(9, 13, 12, .9))) top / 100% 100% no-repeat;
   box-shadow: 0 calc(var(--iu) * 8) calc(var(--iu) * 30) rgba(0, 0, 0, .5);
   animation: drawer-in var(--t-slow) var(--ease-out);
 }
-/* the ping under the mode's name reaches 60 px under the window's corner, which cut its number: away while the window is open */
-.gtop.has-drawer .bping { visibility: hidden; }
-/* the card one of its rows opened (a card's place is the left edge, over the whole window) stands beside the window, so the
-   other rows stay readable and pressable; its texts end 7.6rem in, the rest is the art's fade */
-.gm .edrawer ~ .dpanel { left: min(var(--ed-x) + var(--iu) * 417, 100% - 7.6rem); right: auto; }
-@keyframes drawer-in { from { opacity: 0; transform: translateY(-.14rem); } }
+@keyframes drawer-in { from { opacity: 0; transform: translate(-50%, -.2rem); } }
 /* the head row; the spectator window (ui/spectators.js, css/screens/game.css) has the same row and × in its own sizes */
 .edrawer__top { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
 .edrawer__close { width: .34rem; height: .34rem; display: grid; place-items: center; background: none; border: 1px solid var(--line-2); color: var(--text-lo); }
 .edrawer__close .icon { width: .18rem; height: .18rem; }
 .edrawer .edrawer__top { position: relative; flex: none; box-sizing: border-box; height: calc(var(--iu) * 71.5); padding: calc(var(--iu) * 21.2) calc(var(--iu) * 13.5) calc(var(--iu) * 15.3); border: 0; }
-.edrawer .edrawer__top::after { content: ''; position: absolute; left: calc(var(--iu) * 13.5); top: calc(var(--iu) * 68.2); width: calc(var(--iu) * 390); height: max(1px, var(--iu)); background: rgba(255, 255, 255, .16); }
+.edrawer .edrawer__top::after { content: ''; position: absolute; left: calc(var(--iu) * 13.5); top: calc(var(--iu) * 68.2); right: calc(var(--iu) * 13.5); height: max(1px, var(--iu)); background: rgba(255, 255, 255, .16); }
 .edrawer .tabs { height: 100%; gap: calc(var(--iu) * 20); border-bottom: 0; }
 .edrawer .tabs__tab { height: 100%; padding: 0; font-size: max(var(--et), 12px); line-height: 1.45; letter-spacing: 0; white-space: nowrap; }
 .edrawer .edrawer__close { flex: none; width: calc(var(--iu) * 28); height: calc(var(--iu) * 28); border: 0; color: rgba(255, 255, 255, .6); }
@@ -436,8 +428,8 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .edrawer .brief-banned__diy { font-size: max(.13rem, 11px); }
 .edrawer .t-dim { font-size: max(.15rem, 10px); }
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
-  .edrawer, .edrawer ~ .dpanel { --iu: max(var(--ui-u, .015rem), .83px); --et: 12px; --ed-x: 2.25rem; }
-  .edrawer { max-height: calc(100% - var(--ed-y) - 2.85rem); }
+  /* 7.4rem is 296 px on an 844 × 390 phone: too narrow for the texts' floors */
+  .edrawer { --iu: max(var(--ui-u, .015rem), .83px); --et: 12px; width: max(7.4rem, 480px); }
   .edrawer .edrawer__top { height: calc(var(--iu) * 48); padding-top: calc(var(--iu) * 6); padding-bottom: calc(var(--iu) * 6); }
   .edrawer .edrawer__top::after { top: calc(var(--iu) * 45); }
   .edrawer .tabs__tab { min-width: var(--tap-min); justify-content: center; }
