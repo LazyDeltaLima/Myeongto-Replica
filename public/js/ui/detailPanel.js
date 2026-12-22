@@ -123,11 +123,14 @@ export const FIELD_WIDE_CELLS = 400;
 export const RANGE_FIT = Object.freeze({ cols: 6, rows: 7 });
 
 /**
- * Inline style of the mini-map (rangeGridBox `box`): its columns, and smaller cells when the grid exceeds RANGE_FIT.
- * @param {{ cols: number, rows: number }} box
+ * Inline style of the mini-map (rangeGridBox `box`): its columns, and smaller cells when the grid exceeds RANGE_FIT. In the
+ * official-form card's tile (`tile`) the tile's height is fixed, so the style only hands the grid's size to
+ * css/hud-art.css `.dart__range .rgrid`, which scales cells and gaps together into the tile's grid slot.
+ * @param {{ cols: number, rows: number }} box @param {boolean} [tile]
  */
-export function rangeGridStyle(box) {
+export function rangeGridStyle(box, tile = false) {
   const cols = `grid-template-columns:repeat(${box.cols}, var(--rg))`;
+  if (tile) return `${cols};--rg-cols:${box.cols};--rg-rows:${box.rows}`;
   if (box.cols <= RANGE_FIT.cols && box.rows <= RANGE_FIT.rows) return cols;
   const fit = (/** @type {number} */ n, /** @type {number} */ k) => `calc((${k} * .14rem + ${(k - 1) * 2}px) / ${n})`;
   return `${cols};gap:0;--rg:max(1px, min(.14rem, ${fit(box.cols, RANGE_FIT.cols)}, ${fit(box.rows, RANGE_FIT.rows)}))`;
@@ -147,8 +150,8 @@ export function cardRangeGrid(live, rec, chess) {
   return attackRangeGrid(rec) || chess?.rangeGrid || null;
 }
 
-/** Mini range map. @param {{ grid: number[][] | null | undefined, class?: string }} props */
-export function RangeGrid({ grid, class: cls }) {
+/** Mini range map. @param {{ grid: number[][] | null | undefined, class?: string, tile?: boolean }} props `tile`: rangeGridStyle */
+export function RangeGrid({ grid, class: cls, tile }) {
   if (Array.isArray(grid) && grid.length >= FIELD_WIDE_CELLS) return html`<span class=${cx('rgrid-all', cls)} aria-label=${t('攻击范围')}>${t('全场')}</span>`;
   const box = rangeGridBox(/** @type {Array<[number, number]>} */ (grid));
   if (!box.cells.size) return html`<span class="t-dim">—</span>`;
@@ -159,7 +162,7 @@ export function RangeGrid({ grid, class: cls }) {
       cells.push(html`<i key=${`${r},${c}`} class=${cx(box.cells.has(tileKey(r, c)) && 'on', self && 'self')}></i>`);
     }
   }
-  return html`<div class=${cx('rgrid', cls)} style=${rangeGridStyle(box)} aria-label=${t('攻击范围')}>${cells}</div>`;
+  return html`<div class=${cx('rgrid', cls)} style=${rangeGridStyle(box, tile)} aria-label=${t('攻击范围')}>${cells}</div>`;
 }
 
 /** @param {{ k: unknown, v: unknown, sub?: unknown, tone?: string | null, title?: string }} props */

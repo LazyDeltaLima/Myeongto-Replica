@@ -147,6 +147,23 @@ test('rangeGridStyle: the attack ranges of the records keep the .14rem cells; on
   assert.match(rangeGridStyle({ cols: 3, rows: 9 }), /calc\(\(7 \* \.14rem \+ 12px\) \/ 9\)/, 'a tall grid fits the 7 rows');
 });
 
+test('the official-form card\'s tile scales a grid into its slot, cells and gaps by one factor (CSS), not at RANGE_FIT', () => {
+  const box = { cols: 5, rows: 5 };
+  assert.equal(rangeGridStyle(box, true), 'grid-template-columns:repeat(5, var(--rg));--rg-cols:5;--rg-rows:5');
+  assert.equal(rangeGridStyle({ cols: 3, rows: 9 }, true), 'grid-template-columns:repeat(3, var(--rg));--rg-cols:3;--rg-rows:9', 'no inline cell size or gap: the CSS rule decides');
+  const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
+  const art = read('public/js/ui/detailArt.js');
+  const tiles = art.match(/class="dart__tile dart__range"><\$\{RangeGrid\}[^>]*>/g) || [];
+  assert.ok(tiles.length === 4 && tiles.every((s) => / tile \/>$/.test(s)), 'every card tile passes `tile`');
+  const css = read('public/css/hud-art.css');
+  const rule = css.match(/\n\.dart__range \.rgrid \{\n {2}--rg: min\(\.14rem, calc\(([\d.]+)rem \/ \(var\(--rg-cols\)[^\n]*?calc\(([\d.]+)rem \/ \(var\(--rg-rows\)[^\n]*\n {2}gap: calc\(var\(--rg\) \/ 7\);/);
+  assert.ok(rule, 'one factor for cells and gaps');
+  const tile = css.match(/\n\.dart__tile, \.dart__tiles \.dbond \{\n {2}width: [\d.]+rem; height: ([\d.]+)rem; padding: ([\d.]+)rem [\d.]+rem ([\d.]+)rem;[\s\S]*?font-size: ([\d.]+)rem/);
+  const [, h, top, bottom, font] = tile.map(Number);
+  assert.ok(Number(rule[2]) + top + bottom + font * 1.5 <= h + 1e-9, 'the slot leaves the label its line inside the tile');
+  assert.equal(css.match(/\n\.dart__range \{ width: ([\d.]+)rem; \}/)[1], rule[1], 'the slot is the tile\'s width');
+});
+
 test('prep: the record\'s attack range (card without a live entry, board overlay, deploy wheel) = the unit\'s range at deployment — every loadout', async () => {
   // review of round 2: the prep card drew the live entry (信仰搅拌机 SPT-Y "攻击距离+1", 引星棘刺 S3 "被动效果：攻击范围扩大")
   // while the board overlay and the deploy wheel of the same unit drew the record's grid without them

@@ -2009,7 +2009,13 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
   - 공식 근거: 프리팹 `panel_atk_range_grid` = `GridLayoutGroup`(칸 18.7, 간격 1.5) + `UICharacterAttackRangeWidget`의 스프라이트 셋(외부 번들
     `arts/ui/[uc]battlecommon.ab`): `_tileStand` = `attack_range_stand`(16×16 흰색 불투명), `_tileAttack` = `attack_range_attack`(16×16, 가장자리 2px
     `#fe7800`, 안 `rgba(253,122,63,.4)`), `_tileEmpty` = `sprite_mask`. `RenderAttackRange`는 범위 칸을 흰색(1,1,1,1)으로 칠하고 빈 칸은
-    `Colors.TRANSPARENT`. 관리자 캡처 두 장(刺玫: 주황 테 칸 + 흰 자기 칸, 不屈弹射器: 흰 칸 하나)과 픽셀이 맞음. 칸 사이 간격은 우리 2px 그대로.
+    `Colors.TRANSPARENT`. 관리자 캡처 두 장(刺玫: 주황 테 칸 + 흰 자기 칸, 不屈弹射器: 흰 칸 하나)과 픽셀이 맞음. 칸 사이 간격은 칸의 1/7(1920에서 2px).
+- **큰 범위는 타일 안에서 한 배율로 줄임**(2026-12-22 관리자 결정): 타일은 안 키우고, 그리드 자리(타일 폭 1.1rem × 글 위에 남는 높이 .55rem)를 넘는 범위는
+  칸·간격을 같은 배율로 줄인다(`css/hud-art.css .dart__range .rgrid`, 크기 = `detailPanel.js rangeGridStyle`의 `--rg-cols`·`--rg-rows`). 원래 크기로는 7열 × 3행까지
+  (르무엔 5×5는 .71배). 간격도 화면에 따라 같이 줄어 844×390에서는 0.8px(전에는 고정 2px). 공식 모양이 아닌 상자 카드·干员调配 화면은 예전대로(`RANGE_FIT`, 상자가 늘 수 있음).
+  - 공식 근거: `panel_atk_range_grid`에 `UISizeConstrainLayoutE`(`_maxSize` 142×63) — 배율 = min(1, 142 / w, 63 / h)를 그리드 전체에 적용, 판은 그대로
+    (원래 크기로 7열 × 3행까지).
+  - 재발 방지: `test/ui/feedback1e-range.test.js` 「the official-form card's tile scales a grid into its slot」
 - 결정 3(**소환물 카드도 공식 모양**): 공식 모양 HUD일 때 소환물 카드(벤치·보드의 소환물 말, 전투 중 소환물, 밴드 맵 캐릭터 预备干员-医疗 등 —
   `detail.type === 'token'`)는 `ui/detailArt.js TokenDetailArt` + `dpanel--chess`(`detailPanel.js` `artToken`): 상자 없이 왼쪽 전체 높이, 누름 통과도
   같음. 직업 칸(TOKEN 직업 그림, 결정 4) · 이름 · 등급 | 정예 아이콘 LV n(소환물은 주인 변형의 phase·level) · 공격·방어·법저·저지·비용(+ 작게 공격 간격·재배치,

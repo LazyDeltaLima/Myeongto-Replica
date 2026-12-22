@@ -229,7 +229,7 @@ export function ChessDetailArt(props) {
           <${Line} k=${t('再部署')} v=${s.respawnTime != null ? `${s.respawnTime}s` : '—'} cls="is-extra" />
         </div>
         <div class="dart__tiles">
-          <div class="dart__tile dart__range"><${RangeGrid} grid=${cardRangeGrid(live, fr, c)} /><span>${t('攻击范围')}</span></div>
+          <div class="dart__tile dart__range"><${RangeGrid} grid=${cardRangeGrid(live, fr, c)} tile /><span>${t('攻击范围')}</span></div>
           ${chips}
         </div>
       </div>
@@ -304,7 +304,7 @@ export function DeviceDetailArt({ device, snapHp = null, live = null }) {
       </div>
       ${stats.length || range || next != null ? html`<div class="dart__mid">
         ${stats.length || next != null ? html`<div class="dart__stats">${stats.map((x) => html`<${Line} key=${x.k} k=${x.k} v=${x.v} />`)}${next != null ? html`<${Line} key="next" k=${t('下次炮击')} v=${`${next}s`} />` : null}</div>` : null}
-        ${range ? html`<div class="dart__tiles"><div class="dart__tile dart__range"><${RangeGrid} grid=${range} /><span>${t('攻击范围')}</span></div></div>` : null}
+        ${range ? html`<div class="dart__tiles"><div class="dart__tile dart__range"><${RangeGrid} grid=${range} tile /><span>${t('攻击范围')}</span></div></div>` : null}
       </div>` : null}
       ${hp ? html`<div class="dart__hp"><i style=${`width:${pct}%`}></i><span><em>${t('生命')}</em><b class="num">${fmtNum(hp.hp)}/${fmtNum(hp.max)}</b></span></div>` : null}
     </div>`,
@@ -481,7 +481,7 @@ export function ItemDetailArt({ item, piece = null, editable = false, onDestroy 
           <${Line} k=${t('阻挡')} v=${st.blockCnt} cls="is-white" />
           <${Line} k=${t('费用')} v=${st.cost} cls="is-white" />
         </div>
-        <div class="dart__tiles"><div class="dart__tile dart__range"><${RangeGrid} grid=${range} /><span>${t('攻击范围')}</span></div></div>
+        <div class="dart__tiles"><div class="dart__tile dart__range"><${RangeGrid} grid=${range} tile /><span>${t('攻击范围')}</span></div></div>
       </div>
       <div class="dart__hp"><i style="width:100%"></i><span><em>${t('生命')}</em><b class="num">${fmtNum(st.maxHp)}/${fmtNum(st.maxHp)}</b></span></div>
     </div>`,
@@ -607,7 +607,7 @@ export function TokenDetailArt({ token, piece = null, ownerId = null, snapHp = n
           <${Line} k=${t('攻击间隔')} ...${st.interval} cls="is-extra" />
           <${Line} k=${t('再部署')} v=${s.respawnTime != null ? `${s.respawnTime}s` : '—'} cls="is-extra" />
         </div>
-        ${range ? html`<div class="dart__tiles"><div class="dart__tile dart__range"><${RangeGrid} grid=${range} /><span>${t('攻击范围')}</span></div></div>` : null}
+        ${range ? html`<div class="dart__tiles"><div class="dart__tile dart__range"><${RangeGrid} grid=${range} tile /><span>${t('攻击范围')}</span></div></div>` : null}
       </div>
       ${hp ? html`<div class="dart__hp"><i style=${`width:${pct}%`}></i><span><em>${t('生命')}</em><b class="num">${fmtNum(hp.hp)}/${fmtNum(hp.max)}</b></span></div>` : null}
     </div>`,

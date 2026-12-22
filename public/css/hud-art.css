@@ -787,6 +787,15 @@
 }
 .dart__range { width: 1.1rem; }
 .dart__range .rgrid, .dart__range > :first-child { margin: auto 0; }
+/* a grid larger than the tile's slot is scaled into it, cells and gaps by one factor, and the tile keeps its size: the
+   client's panel_atk_range_grid sits in a UISizeConstrainLayoutE box (_maxSize 142×63, scale = min(1, W / w, H / h)). Our
+   slot is the tile's width (7 columns at .14rem cells, as the client's box) by the height its label leaves (.93rem less the
+   padding and the label). --rg-cols / --rg-rows: ui/detailPanel.js rangeGridStyle; the gap is a seventh of the cell (2px
+   at .14rem on a 1920 screen) */
+.dart__range .rgrid {
+  --rg: min(.14rem, calc(1.1rem / (var(--rg-cols) + (var(--rg-cols) - 1) / 7)), calc(.55rem / (var(--rg-rows) + (var(--rg-rows) - 1) / 7)));
+  gap: calc(var(--rg) / 7);
+}
 /* the 攻击范围 cells in the client's colours (maintainer decision 2026-10-14), on every official-form card: the prefab's
    panel_atk_range_grid is a UICharacterAttackRangeWidget whose sprites (arts/ui/[uc]battlecommon.ab) are attack_range_stand
    — the unit's own cell, solid white — and attack_range_attack — 16 px with a 2 px #fe7800 edge round rgba(253,122,63,.4);
