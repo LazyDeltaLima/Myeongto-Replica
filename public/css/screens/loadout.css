@@ -402,7 +402,8 @@
 .own__list { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: flex; flex-direction: column; gap: .18rem; padding: 0 .06rem .2rem 0;
   scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
 .own-tier__head { display: flex; align-items: center; gap: .08rem; margin: 0 0 .08rem; font-size: max(.17rem, 12px); font-weight: 700; color: var(--text-md); letter-spacing: .06em; }
-.own-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(4.4rem, 270px), 1fr)); gap: .08rem; }
+/* wide enough that names are read at their full size: three cards a row at 1920, two on a landscape phone */
+.own-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(6rem, 340px), 1fr)); gap: .08rem; }
 .own-card {
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; align-items: center; gap: .08rem; min-width: 0;
   padding: .07rem .1rem .07rem .07rem; font: inherit; color: var(--text-hi); text-align: left; cursor: pointer; touch-action: manipulation;
@@ -415,8 +416,10 @@
 .own-card__op, .own-card__sub { display: flex; align-items: center; gap: .07rem; min-width: 0; }
 .own-card { --lo-art: max(.46rem, 28px); }
 .own-card__txt { display: flex; flex-direction: column; min-width: 0; }
-.own-card__name { font-size: max(.16rem, 11px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.own-card__txt small { font-size: max(.12rem, 9px); color: var(--text-lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* never cut: a name or subtitle that still does not fit takes a second line (the tight line height keeps the card's height) */
+.own-card { min-height: max(.62rem, 37.6px); }
+.own-card__name { font-size: max(.16rem, 11px); font-weight: 700; line-height: 1.25; }
+.own-card__txt small { font-size: max(.12rem, 9px); color: var(--text-lo); line-height: 1.25; }
 .own-card__arrow .icon { width: max(.18rem, 12px); height: max(.18rem, 12px); color: var(--text-dim); }
 .own-card__sub { opacity: .55; }
 .own-card__state { display: inline-flex; flex-direction: column; align-items: center; gap: .03rem; min-width: max(.5rem, 30px); font-size: max(.12rem, 9px); font-weight: 700; color: var(--mint-400); white-space: nowrap; }
@@ -779,7 +782,7 @@
   background: rgba(255, 255, 255, .06); border: 1px solid var(--line-2); cursor: pointer; }
 .lo-info:hover { border-color: var(--mint-500); color: var(--mint-400); }
 .lo-info .icon { width: 56%; height: 56%; }
-.lo-top__note { margin: 0; max-width: 8.4rem; font-size: max(.15rem, 10px); color: var(--text-lo); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lo-top__note { margin: 0; font-size: max(.15rem, 10px); line-height: 1.35; color: var(--text-lo); text-align: center; text-wrap: balance; }
 .lo-tbtn { position: relative; display: inline-flex; align-items: center; gap: .06rem; height: max(.4rem, 28px); padding: 0 max(.14rem, 8px);
   font: inherit; font-size: max(.15rem, 11px); font-weight: 700; color: var(--text-md); background: rgba(255, 255, 255, .04);
   border: 1px solid var(--line-2); cursor: pointer; white-space: nowrap; }
@@ -843,7 +846,8 @@
   box-shadow: 0 .05rem .16rem rgba(0, 0, 0, .45); transition: border-color var(--t-fast), box-shadow var(--t-fast); cursor: pointer; }
 .lo-op:hover .lo-op__card { border-color: rgba(255, 255, 255, .22); }
 .lo-op.is-sel .lo-op__card { border-color: var(--mint-400); box-shadow: 0 0 0 1px var(--mint-400), 0 0 .18rem rgba(89, 244, 202, .3); }
-.lo-op__rail { grid-row: 1 / 3; grid-column: 1; display: flex; flex-direction: column; align-items: center; gap: max(.08rem, 4px); padding-top: 2px; }
+/* the rail ends above the name row, which spans the whole card */
+.lo-op__rail { grid-row: 1; grid-column: 1; display: flex; flex-direction: column; align-items: center; gap: max(.08rem, 4px); padding-top: 2px; }
 .lo-op__tier.tier { --tier-h: var(--rail); width: var(--tier-h); height: var(--tier-h); }
 .lo-op__tier img { min-width: 0; min-height: 0; }
 .lo-op__lv { display: flex; flex-direction: column; align-items: center; gap: max(.05rem, 3px); width: 86%; padding: max(.06rem, 3px) 0;
@@ -855,7 +859,8 @@
   font-size: max(.12rem, 9px); text-align: center; color: var(--text-md); }
 .lo-op__lvrow.is-elite .lo-op__phase { opacity: 1; color: var(--gold-2); }
 .lo-op__lvrow.is-elite img.lo-op__phase { filter: brightness(0) saturate(100%) invert(85%) sepia(70%) saturate(655%) hue-rotate(350deg); }
-.lo-op__mark { width: max(.12rem, 8px); height: max(.12rem, 8px); margin-top: auto; background: var(--mint-400); transform: rotate(45deg); box-shadow: 0 0 6px rgba(89, 244, 202, .6); }
+/* at the empty left end of the bond row, under the rail, where no name reaches */
+.lo-op__mark { position: absolute; left: calc(max(.06rem, 3px) + (var(--rail) - max(.12rem, 8px)) / 2); bottom: max(.14rem, 8px); width: max(.12rem, 8px); height: max(.12rem, 8px); background: var(--mint-400); transform: rotate(45deg); box-shadow: 0 0 6px rgba(89, 244, 202, .6); }
 .lo-op__pick { grid-row: 1; grid-column: 2; position: relative; display: block; min-height: 0; padding: 0; overflow: hidden; cursor: pointer;
   background: linear-gradient(180deg, #d7dbd9, #aeb4b1 70%, #8d9390); border: 1px solid rgba(240, 244, 242, .55); }
 .lo-op__art { position: absolute; inset: 0 0 max(.42rem, 22px) 0; display: block; overflow: hidden; }
@@ -870,11 +875,11 @@
 .lo-op__slot .lo-sicon, .lo-op__slot .lo-mglyph { width: 100%; height: 100%; border: 0; }
 .lo-op__slot .lo-sicon__outline, .lo-op__slot .lo-sicon__ring { display: none; }
 .lo-op__slot .lo-mglyph__t { font-size: max(.16rem, 10px); }
-.lo-op__meta { grid-row: 2; grid-column: 2; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; padding-top: max(.04rem, 2px); }
+.lo-op__meta { grid-row: 2; grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; min-width: 0; padding-top: max(.04rem, 2px); }
 .lo-op__pot { display: flex; gap: 2px; }
 .lo-op__pot i { width: max(.06rem, 4px); height: max(.06rem, 4px); background: rgba(255, 255, 255, .18); transform: rotate(45deg); }
 .lo-op__pot i.is-on { background: #c9cfcc; }
-.lo-op__name { max-width: 100%; font-size: max(.17rem, 11px); font-weight: 800; color: var(--text-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lo-op__name { max-width: 100%; font-size: max(.17rem, 11px); font-weight: 800; line-height: 1.25; color: var(--text-hi); text-align: right; text-wrap: balance; }
 .lo-op__bonds { grid-row: 3; grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 3px; min-height: max(.26rem, 16px); padding-top: 2px; }
 .lo-op__bond { display: grid; place-items: center; width: max(.26rem, 16px); height: max(.26rem, 16px); border-radius: 50%; background: rgba(0, 0, 0, .55); border: 1px solid rgba(255, 255, 255, .22); }
 .lo-op__bond img { width: 70%; height: 70%; object-fit: contain; }
@@ -894,14 +899,17 @@
 .lo-op--diy { flex-direction: column; align-items: center; justify-content: center; gap: max(.08rem, 4px); width: var(--opw); padding: .1rem; font: inherit; color: var(--text-hi);
   cursor: pointer; background: linear-gradient(180deg, rgba(150, 160, 156, .2), rgba(80, 88, 85, .14)); border: 1px solid rgba(255, 255, 255, .16); }
 .lo-op--diy:hover { border-color: var(--tc); background: linear-gradient(180deg, rgba(170, 180, 176, .26), rgba(90, 98, 95, .18)); }
-.lo-diy__frame { position: relative; display: grid; place-items: center; width: 74%; aspect-ratio: 1 / 1.25; color: rgba(255, 255, 255, .78);
+.lo-diy__frame { position: relative; display: grid; place-items: center; flex: 0 1 auto; min-height: 0; width: 74%; aspect-ratio: 1 / 1.25; color: rgba(255, 255, 255, .78);
   border-left: 2px solid rgba(255, 255, 255, .5); border-right: 2px solid rgba(255, 255, 255, .5); }
 .lo-diy__glyph { width: 52%; height: 52%; }
-/* a face fills the faces column: 70% of the frame (74% of the card's content box, less its 2 px side borders); written out
-   from --opw instead of a container query, which the browsers we support do not all have */
-.lo-diy__faces { --lo-art: calc(.7 * (.74 * (var(--opw) - .2rem - 2px) - 4px)); display: flex; flex-direction: column; gap: 4px; width: var(--lo-art); }
-.lo-diy__label { font-size: max(.16rem, 11px); font-weight: 800; letter-spacing: .1em; }
-.lo-diy__n { font-size: max(.3rem, 16px); color: var(--text-lo); }
+/* with faces the frame has no side lines and the faces use the card's whole content box, up to six (a tier's 自选 slots):
+   2 × 3 on a desktop, 3 × 2 on a landscape phone; the face width is written out from --opw instead of a container query,
+   which the browsers we support do not all have (.1px less, or rounding wraps a row early) */
+.lo-diy__frame.has-faces { flex: none; width: 100%; aspect-ratio: auto; border: 0; }
+.lo-diy__faces { --fg: max(.04rem, 3px); --lo-art: calc((var(--opw) - .2rem - 2px - var(--fg)) / 2 - .1px); display: flex; flex-flow: row wrap; justify-content: center; gap: var(--fg); width: 100%; }
+@media (max-height: 520px) { .lo-diy__faces { --lo-art: calc((var(--opw) - .2rem - 2px - 2 * var(--fg)) / 3 - .1px); } }
+.lo-diy__label { font-size: max(.16rem, 11px); font-weight: 800; letter-spacing: .1em; white-space: nowrap; }
+.lo-diy__n { font-size: max(.3rem, 16px); line-height: 1.15; color: var(--text-lo); }
 .lo-diy__n b { color: var(--text-hi); font-size: max(.4rem, 20px); }
 
 /* ---- the detail drawer ---- */
@@ -947,7 +955,6 @@
 
 @media (max-width: 1100px) {
   .lo-top--deck .lo-count, .lo-top--deck .lo-sync { display: none; }
-  .lo-top__note { max-width: 4.6rem; }
 }
 @media (max-width: 900px) {
   .lo-top--deck .lo-tbtn__l { display: none; }

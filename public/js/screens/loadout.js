@@ -413,7 +413,7 @@ function DiyDeckCard({ m, tier, slots, picks, onOpen }) {
   const recs = /** @type {DataJson[]} */ (mine.map((s) => (picks?.[s.slotId] ? slotRecord(s.slotId, picks[s.slotId], D) : null)).filter(Boolean));
   return html`<button type="button" class=${cx('lo-op', 'lo-op--diy', `lo-op--t${tier}`)} data-diy-tier=${tier} onClick=${onOpen}
       title=${t('{tier}阶 自选名额：持有的 6★ 干员或原型干员', { tier })}>
-    <span class="lo-diy__frame">
+    <span class=${cx('lo-diy__frame', recs.length && 'has-faces')}>
       ${recs.length ? html`<span class="lo-diy__faces">${recs.map((r, i) => html`<${ChessIcon} key=${i} src=${skinAvatarUrl(m, r, { own: true }, skinCtx)} name=${r.name || '?'} tier=${0} class="lo-chess" />`)}</span>`
         : html`<${Icon} name="user" class="lo-diy__glyph" />`}
     </span>
