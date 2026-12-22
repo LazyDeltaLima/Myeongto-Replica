@@ -626,57 +626,74 @@
 /* the 设置 trigger of the lobby and the room (ui/settings.js SettingsButton, GitHub #238): the 玩法说明 button's twin; its gear sits
    inside the label, so the label lays glyph and text out like the button itself */
 .settings-btn .btn__label { display: inline-flex; align-items: center; gap: .1rem; }
+/* The settings dialog (ui/settings.js SettingsModal): at least 600 px wide, so the eight tabs stay in one line and a name keeps
+   its control beside it with phone text sizes (docs/rules/ui.md 「설정 창을 탭으로」). Every size below is max(rem, px): the px
+   floor only shows below about 1600 × 900. */
+.modal__box.set-modal { --set-w: max(7.4rem, min(600px, 94vw)); --set-label: max(3.3rem, 210px); width: var(--set-w); }
+.modal__box.set-modal .modal__title { font-size: max(.26rem, 17px); }
+.modal__box.set-modal .micro { font-size: max(.11rem, 9px); }
+.modal__box.set-modal .btn { height: max(.5rem, 28px); font-size: max(.18rem, 12px); }
+.modal__box.set-modal .btn--sm { height: max(.36rem, 28px); font-size: max(.15rem, 12px); }
+.set-list .dd__btn { height: max(.4rem, 30px); font-size: max(.16rem, 12px); }
+@media (max-height: 600px) {
+  .set-tabs .tabs__tab { padding-inline: 6px; }
+  .modal__box.set-modal .btn { padding-inline: 12px; }
+}
 .set-list { display: flex; flex-direction: column; gap: .16rem; padding-top: .06rem; }
 /* the tabs of the modal (ui/settings.js SETTINGS_TABS: 通用 / 声音 / 聊天提示 / 画面 / 快捷键 / 问题反馈), one panel shown under
    them; the dialog takes the height of the panel shown (maintainer request 2026-10-24); a long language wraps the row of
    tabs (no sideways scroll: it would clip the focus ring the dialog puts on the first tab) */
 .set-tabs { flex: none; flex-wrap: wrap; }
-.set-tabs .tabs__tab { white-space: nowrap; }
+.set-tabs .tabs__tab { white-space: nowrap; font-size: max(.15rem, 12px); }
 .set-sec { display: flex; flex-direction: column; gap: .16rem; }
 .set-sec > .set-keys, .set-sec > .set-diag { padding-top: 0; border-top: 0; }
-.set-row { display: grid; grid-template-columns: 3.3rem 1fr auto; align-items: center; gap: .18rem; min-height: .44rem; }
-.set-row__label { display: flex; align-items: center; gap: .1rem; font-size: .18rem; color: var(--text-hi); white-space: nowrap; }
-.set-row__label .icon { width: .2rem; height: .2rem; color: var(--mint-500); }
+.set-row { display: grid; grid-template-columns: var(--set-label, 3.3rem) 1fr auto; align-items: center; gap: .18rem; min-height: .44rem; }
+/* a long name keeps its row: the decorative English wraps under it where it has no room beside it */
+.set-row__label { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .1rem; font-size: max(.18rem, 13px); color: var(--text-hi); white-space: nowrap; }
+.set-row__label .icon { width: max(.2rem, 13px); height: max(.2rem, 13px); color: var(--mint-500); }
 .set-row__label .micro { margin-left: .04rem; }
-.set-row__val { width: .5rem; text-align: right; font-size: .2rem; color: var(--mint-400); }
+@media (max-height: 800px) { .set-row__label .micro { margin-left: 0; } }
+.set-row__val { width: max(.5rem, 26px); text-align: right; font-size: max(.2rem, 13px); color: var(--mint-400); }
 .set-range {
   -webkit-appearance: none; appearance: none; width: 100%; height: .08rem; background: linear-gradient(90deg, var(--mint-500) var(--pct), #0a0d0c var(--pct));
   border: 1px solid var(--line-2); outline: none; cursor: pointer;
 }
 .set-range::-webkit-slider-thumb { -webkit-appearance: none; width: .2rem; height: .26rem; background: var(--mint-400); clip-path: polygon(50% 0, 100% 30%, 100% 100%, 0 100%, 0 30%); cursor: grab; }
 .set-range::-moz-range-thumb { width: .2rem; height: .26rem; background: var(--mint-400); border: 0; }
-.set-toggle { grid-column: 2 / 4; justify-self: start; display: flex; align-items: center; gap: .1rem; height: .38rem; padding: 0 .14rem 0 .06rem; background: #0a0d0c; border: 1px solid var(--line-2); color: var(--text-lo); font-size: .15rem; }
+.set-toggle { grid-column: 2 / 4; justify-self: start; display: flex; align-items: center; gap: .1rem; height: .38rem; padding: 0 .14rem 0 .06rem; background: #0a0d0c; border: 1px solid var(--line-2); color: var(--text-lo); font-size: max(.15rem, 12px); }
 .set-toggle i { width: .46rem; height: .24rem; background: var(--bg-3); position: relative; transition: background var(--t-fast); }
 .set-toggle i::after { content: ''; position: absolute; left: .03rem; top: .03rem; width: .18rem; height: .18rem; background: var(--text-lo); transition: transform var(--t-fast), background var(--t-fast); }
 .set-toggle.is-on { color: var(--mint-400); border-color: var(--mint-700); }
 .set-toggle.is-on i { background: var(--mint-800); }
 .set-toggle.is-on i::after { transform: translateX(.22rem); background: var(--mint-400); }
 .set-seg { grid-column: 2 / 4; justify-self: start; display: flex; border: 1px solid var(--line-2); }
-.set-seg button { min-width: .8rem; height: .38rem; background: #0a0d0c; border: 0; border-right: 1px solid var(--line-2); color: var(--text-lo); font-size: .16rem; }
+.set-seg button { min-width: .8rem; height: .38rem; background: #0a0d0c; border: 0; border-right: 1px solid var(--line-2); color: var(--text-lo); font-size: max(.16rem, 12px); }
 .set-seg button:last-child { border-right: 0; }
 .set-seg button.is-on { background: var(--mint-500); color: var(--text-on-mint); font-weight: 700; }
-.set-hint { margin-top: .06rem; font-size: .14rem; color: var(--text-dim); line-height: 1.8; }
+.set-hint { margin-top: .06rem; font-size: max(.14rem, 11px); color: var(--text-dim); line-height: 1.8; }
 /* 浏览器通知 (ui/settings.js CallAlertSection): the permission's state, then 允许通知 while the browser has not asked */
+@media (max-height: 600px) { .set-hint { line-height: 1.6; } }
 .set-perm { grid-column: 2 / 4; justify-self: start; display: inline-flex; align-items: center; gap: .14rem; white-space: nowrap; }
-.set-perm__st { font-size: .15rem; color: var(--text-lo); }
+.set-perm__st { font-size: max(.15rem, 12px); color: var(--text-lo); }
 .set-perm__st.is-granted { color: var(--mint-400); }
 .set-hint kbd, .lvcard__key, .toolbtn kbd { font-family: var(--font-num); letter-spacing: -.06em; font-size: .11rem; border: 1px solid var(--line-2); padding: 0 .04rem; color: var(--text-lo); background: rgba(0, 0, 0, .3); }
+.set-hint kbd { font-size: max(.11rem, 10px); }
 /* 快捷键 (ui/settings.js HotkeySection): each shortcut with its key — click the key, press the new one; two columns,
    one under 768 px (phones in landscape) */
 .set-keys { display: flex; flex-direction: column; gap: .08rem; padding-top: .1rem; border-top: 1px solid var(--line); }
 .set-keys__head { display: flex; align-items: center; justify-content: space-between; gap: .12rem; min-height: .44rem; }
 .set-keys__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .06rem .14rem; margin: 0; padding: 0; list-style: none; }
 .set-keys__row { display: flex; align-items: center; justify-content: space-between; gap: .1rem; min-height: .42rem; padding: .03rem .03rem .03rem .12rem; background: rgba(0, 0, 0, .22); border: 1px solid var(--line); }
-.set-keys__name { min-width: 0; font-size: .15rem; line-height: 1.35; color: var(--text-md); overflow-wrap: anywhere; }
-.set-key { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .06rem; min-width: .9rem; height: .36rem; padding: 0 .1rem; background: #0a0d0c; border: 1px solid var(--line-2); color: var(--mint-400); font-family: var(--font-num); letter-spacing: -.06em; font-size: .15rem; cursor: pointer; }
+.set-keys__name { min-width: 0; font-size: max(.15rem, 12px); line-height: 1.35; color: var(--text-md); overflow-wrap: anywhere; }
+.set-key { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: .06rem; min-width: .9rem; height: .36rem; padding: 0 .1rem; background: #0a0d0c; border: 1px solid var(--line-2); color: var(--mint-400); font-family: var(--font-num); letter-spacing: -.06em; font-size: max(.15rem, 12px); cursor: pointer; }
 .set-key kbd { font: inherit; }
 .set-key:hover, .set-key:focus-visible { border-color: var(--mint-700); }
-.set-key.is-waiting { border-color: var(--amber); color: var(--amber); font-family: inherit; font-size: .13rem; animation: set-key-wait 1s ease-in-out infinite alternate; }
+.set-key.is-waiting { border-color: var(--amber); color: var(--amber); font-family: inherit; font-size: max(.13rem, 11px); animation: set-key-wait 1s ease-in-out infinite alternate; }
 .set-key.is-fixed { cursor: default; color: var(--text-lo); border-style: dashed; }
-.set-key.is-fixed small { font-family: inherit; font-size: .12rem; color: var(--text-dim); }
-.set-keys__note { min-height: 1.5em; font-size: .14rem; line-height: 1.5; color: var(--mint-400); }
+.set-key.is-fixed small { font-family: inherit; font-size: max(.12rem, 10px); color: var(--text-dim); }
+.set-keys__note { min-height: 1.5em; font-size: max(.14rem, 11px); line-height: 1.5; color: var(--mint-400); }
 .set-keys__note.is-warn { color: var(--amber); }
-.set-keys__more > summary { padding: .06rem 0; font-size: .15rem; color: var(--mint-400); cursor: pointer; }
+.set-keys__more > summary { padding: .06rem 0; font-size: max(.15rem, 12px); color: var(--mint-400); cursor: pointer; }
 .set-keys__more[open] > summary { margin-bottom: .08rem; }
 @keyframes set-key-wait { to { box-shadow: 0 0 .12rem rgba(246, 163, 41, .45); } }
 /* 问题反馈 (ui/settings.js DiagSection): laid out like 快捷键 — a head with its button, a hint, the result line; the
@@ -684,10 +701,10 @@
    clipboard refused it, styled like 干员调配's 导出 box (screens/loadout.css .lo-io__text) */
 .set-diag { display: flex; flex-direction: column; gap: .08rem; padding-top: .1rem; border-top: 1px solid var(--line); }
 .set-diag__meta { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .04rem .2rem; }
-.set-diag__stat { display: inline-flex; align-items: baseline; gap: .1rem; font-size: .14rem; color: var(--text-lo); }
-.set-diag__count { font-family: var(--font-num); letter-spacing: -.06em; font-size: .2rem; line-height: 1; color: var(--mint-400); }
+.set-diag__stat { display: inline-flex; align-items: baseline; gap: .1rem; font-size: max(.14rem, 11px); color: var(--text-lo); }
+.set-diag__count { font-family: var(--font-num); letter-spacing: -.06em; font-size: max(.2rem, 13px); line-height: 1; color: var(--mint-400); }
 .set-diag__count.is-warn { color: var(--amber); }
-.set-diag__url { min-width: 0; font-size: .13rem; color: var(--text-dim); overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
+.set-diag__url { min-width: 0; font-size: max(.13rem, 10px); color: var(--text-dim); overflow-wrap: anywhere; -webkit-user-select: all; user-select: all; }
 .set-diag__battle-hint { margin-top: -.06rem; }
 .set-diag__text {
   box-sizing: border-box; width: 100%; height: max(2rem, 140px); min-height: 120px; resize: vertical;

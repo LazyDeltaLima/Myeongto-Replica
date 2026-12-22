@@ -66,11 +66,11 @@ button.tmn { margin: 0; padding: 0; border: 0; background: none; color: inherit;
 
 /* ---- the tab: the two cards side by side at the official card size, then the note and 主题预览 ---- */
 .tm-head { align-items: center; }
-.tm-cur { font-size: .15rem; color: var(--text-hi, #f2f2f2); font-weight: 700; }
+.tm-cur { font-size: max(.15rem, 12px); color: var(--text-hi, #f2f2f2); font-weight: 700; }
 .tm-cards { display: flex; gap: .2rem; justify-content: center; padding: .1rem 0 .14rem; }
 /* the unit: the HUD's, at most what lets two cards (284 + a 26-unit margin each) and the gap share the settings body
-   (the modal's 7.4rem less its .3rem paddings, ui/settings.js) */
-.tm-cell { --tu: min(var(--ui-u, .015rem), calc((7.4rem - .6rem - .2rem) / 2 / 310)); position: relative; flex: none; width: calc(var(--tu) * 284); height: calc(var(--tu) * 115); }
+   (--set-w, the settings dialog's width in screens/game.css, less its .3rem paddings) */
+.tm-cell { --tu: min(var(--ui-u, .015rem), calc((var(--set-w, 7.4rem) - .6rem - .2rem) / 2 / 310)); position: relative; flex: none; width: calc(var(--tu) * 284); height: calc(var(--tu) * 115); }
 .tm-foot { display: flex; align-items: center; justify-content: space-between; gap: .16rem; }
 .tm-foot .set-hint { margin: 0; flex: 1 1 auto; }
 .tm-open { flex: none; }
