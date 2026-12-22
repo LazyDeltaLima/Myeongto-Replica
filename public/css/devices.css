@@ -71,7 +71,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-confirm, .lo-seg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
   .erow, .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
-  .lo-bbar__tier, .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more, .res-set__btn, .set-keys__more > summary, button.set-key) {
+  .lo-bbar__tier, .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more, .res-set__btn, .set-keys__more > summary, button.set-key,
+  .achv__close, .achv__more, .st-tab) {
   position: relative;
 }
 .sp-coarse :is(.readybtn, .toolbtn, .lo-bbar__tier)::after,
@@ -84,7 +85,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-confirm, .lo-seg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
   .erow, .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
-  .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more, .res-set__btn, .set-keys__more > summary, button.set-key):where(:not(.readybtn, .toolbtn))::before {
+  .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more, .res-set__btn, .set-keys__more > summary, button.set-key,
+  .achv__close, .achv__more, .st-tab):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
   width: max(100%, var(--tap-w, var(--tap-min))); height: max(100%, var(--tap-h, var(--tap-min)));
@@ -150,6 +152,17 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 .sp-coarse .modal__box.set-modal .modal__head { padding-bottom: 0; }
 /* a key cap grows towards its name (leftwards) only, and up and down only into the gap between the rows */
 .set-keys__list { --tap-left: 100%; --tap-tx: -100%; --tap-h: calc(100% + 6px); }
+/* 成就统计: 关闭 keeps its 44 px area over the banner's edge (the banner and the dialog's body clip it; .achv__scroll scrolls
+   by itself) */
+.sp-coarse .achv > .modal__body, .sp-coarse .achv__banner { overflow: visible; }
+.sp-coarse .achv__banner { z-index: 1; }
+/* its 规则 switch sits at the scroll box's top edge: downwards more, over the hexagon (nothing to press there) */
+.achv__rules { --tap-top: 0%; --tap-ty: -6px; }
+/* 统计数据 tabs: joined cells, so not sideways (the cell itself is --tap-min wide) and upwards only, over the small English
+   line; the strip scrolls sideways and clips, hence the room over it */
+.st-tabs { --tap-w: 100%; --tap-top: 100%; --tap-ty: -100%; }
+.sp-coarse .st-tabs { padding-top: 14px; margin-top: -14px; }
+.sp-coarse .st-tab { flex: none; min-width: var(--tap-min); justify-content: center; }
 /* stacked pairs: the lower one grows down — an empty seat card's 添加 AI 队友 under its 邀请; the strategy draft's 查看禁用 / 技能与模组 (full-width, between the order list's avatars and the tip) stay as drawn */
 .rseat__add, .draft-detail__btns { --tap-top: 0%; --tap-ty: 0%; }
 /* the room's cards stand side by side ~12 px apart on a small phone: the ⋯ (22 px wide there, hanging over its card's right

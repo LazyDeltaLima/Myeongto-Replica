@@ -228,9 +228,9 @@
 .achv__scroll > :nth-child(4) { --k: 2; }
 .achv__scroll > :nth-child(n+5) { --k: 3; }
 .achv__foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: .2rem; padding: .08rem .2rem .08rem .3rem;
-  font-size: calc(.15 * var(--t)); color: var(--text-lo); background: rgba(0, 0, 0, .35); border-top: 1px solid rgba(255, 255, 255, .06); }
+  font-size: max(calc(.15 * var(--t)), 11px); color: var(--text-lo); background: rgba(0, 0, 0, .35); border-top: 1px solid rgba(255, 255, 255, .06); }
 .achv__foot span { display: inline-flex; align-items: center; gap: .06rem; }
-.achv__more { display: inline-flex; align-items: center; gap: .04rem; padding: .05rem .14rem; font: inherit; font-weight: 700; color: #5df0c6; background: rgba(93, 240, 198, .08);
+.achv__more { display: inline-flex; align-items: center; gap: .04rem; padding: max(.05rem, 2px) max(.14rem, 9px); font: inherit; font-weight: 700; color: #5df0c6; background: rgba(93, 240, 198, .08);
   border: 1px solid rgba(93, 240, 198, .35); cursor: pointer; }
 .achv__more:hover, .achv__more:focus-visible { background: rgba(93, 240, 198, .18); }
 @media (max-height: 520px) {
@@ -246,7 +246,23 @@
 .achv__rules { position: absolute; z-index: 2; top: .14rem; left: .4rem; }
 .achv__rules .rpick__opt { height: .3rem; font-size: .15rem; }
 .achv__rules .rpick__opt.is-active { flex-grow: 1.6; }
-/* a short screen has the doctor's name at the very top: the switch goes over the titles' hexagon, at the right */
+/* a short screen has the doctor's name at the very top: the switch goes over the titles' hexagon, at the right. There the
+   switch reads as the 规则 picker does on phones (24 px cells, 11 px words) and the hexagon moves down under it */
 @media (max-height: 520px) {
-  .achv__rules { top: 6px; left: auto; right: .4rem; }
+  .achv__rules { top: 5px; left: auto; right: .4rem; }
+  .achv__rules .rtrack { padding: 2px; }
+  .achv__rules .rpick__opt { height: 24px; padding: 0 6px; font-size: 11px; }
+  .achv__rules .rpick__n { min-width: 15px; border-radius: 8px; font-size: 10px; }
+  .st-titlehex { margin-top: calc(.08rem + 14px); }
+}
+/* a phone on its side: each mode's name on one line, as on the desktop (「단독 시뮬레이션」 broke before its last letter and
+   "Simulation" inside the word). The narrow left column cannot hold it without taking the hexagon's width, so the name is a
+   head line (icon beside it) over its three numbers */
+@media (max-height: 520px) and (min-width: 681px) {
+  .achv .st-modegrid, .achv .st-modegrid tbody { display: block; }
+  .achv .st-modegrid__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; }
+  .achv .st-modegrid__mode { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; width: auto; padding: 4px; }
+  .achv .st-modegrid__mode .icon { width: 14px; height: 14px; margin: 0; }
+  .achv .st-modegrid__cell { padding: 6px 2px; }
+  .achv .st-titlehex__label { width: 30%; } /* 25 % of a phone's hexagon broke 「Stronghold」 inside the word */
 }
