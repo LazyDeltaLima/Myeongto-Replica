@@ -11,6 +11,8 @@
 // board like the client's. The art is the web manifest's ui/battle sprites (sprite_direction_arrow / _ring); without
 // them (or without SimpleMesh: tests) the caller keeps the chevron.
 
+import { loadedTexture } from './url-texture.js';
+
 /** Prefab values in tiles (see header). */
 export const FACING = Object.freeze({
   ring: 1.28 * 0.55, arrow: 1.28 * 0.55, arrowOut: 0.333, ringAlpha: 0.502, tint: 0xff9900,
@@ -44,16 +46,11 @@ export function facingTextures(P, assets) {
   if (!P.SimpleMesh || typeof assets?.ui !== 'function') return null;
   const get = (/** @type {string} */ name) => {
     const url = /** @type {(key: string) => string | null | undefined} */ (/** @type {FacingAssets} */ (assets).ui)(`battle/${name}`);
-    if (!url) return null;
-    let t = _tex.get(url);
-    if (t === undefined) { try { t = P.Texture.from(url); } catch { t = null; } _tex.set(url, t); }
-    return t && t.baseTexture && t.baseTexture.valid ? t : null;
+    return loadedTexture(P, url);
   };
   const ring = get('sprite_direction_ring'), arrow = get('sprite_direction_arrow');
   return ring && arrow ? { ring, arrow } : null;
 }
-/** @type {Map<string, PIXI.Texture | null>} */
-const _tex = new Map();
 
 /** The ring + arrow of one unit, as ground quads in a container (`root`) the caller places in a layer. */
 export class FacingMarker {

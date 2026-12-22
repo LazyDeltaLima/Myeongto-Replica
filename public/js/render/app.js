@@ -142,6 +142,7 @@ import { HOME_MARK } from './home-mark.js';
 import { createInfectionMarks, createInfectionTouches } from './infectionMark.js'; // local patch: the red 「!!!」 over units on 活性源石
 import { FxSystem, ensureDamageFonts } from './fx.js';
 import { createDragController, pieceTile, dragStandTile } from './drag.js';
+import { urlTexture } from './url-texture.js';
 import { backdropTextures, shadowTexture, refreshTierChips, refreshDownLabels, silhouetteTexture } from './textures.js';
 import { TILE_H, TIER_COLORS, COLORS, tileTop } from './style.js';
 import { loadBoardArt } from './boardArt.js';
@@ -810,7 +811,8 @@ export async function createFieldView(host, options = {}) {
     if (!shadowUrl) return;
     shadowAsked = true;
     try {
-      const t = P.Texture.from(shadowUrl);
+      const t = urlTexture(P, shadowUrl);
+      if (!t) return;
       const use = () => {
         if (destroyed) return;
         ctx.shadowTex = t;
@@ -2515,9 +2517,7 @@ export async function createFieldView(host, options = {}) {
         if (cur && now - cur.t < 0.8) { cur.n += n; break; }
         layerPops.set(k, { t: now, n });
         const url = assets.bondIcon ? assets.bondIcon(bondId) : null;
-        let tex = null;
-        if (url) { try { tex = P.Texture.from(url); } catch { tex = null; } }
-        fx.pop(tex, `+${n}`, 0xffffff, layerPops.size);
+        fx.pop(url ? urlTexture(P, url) : null, `+${n}`, 0xffffff, layerPops.size);
         break;
       }
       case 'bounty': {

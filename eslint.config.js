@@ -84,6 +84,19 @@ export default [
     rules,
   },
   {
+    // PIXI drops the promise of a load it starts from an address: an image that does not arrive was an unhandled
+    // rejection, a 「发生意外错误」 per image for the player. A canvas loads nothing.
+    files: ['public/js/**/*.js'],
+    ignores: ['public/js/render/url-texture.js'],
+    rules: {
+      'no-restricted-syntax': ['error', ...['arguments.0.name=/url|src|path/i', 'arguments.0.property.name=/url|src|path|icon|glow/i',
+        "arguments.0.type='Literal'", "arguments.0.type='TemplateLiteral'", "arguments.0.type='CallExpression'"].map((arg) => ({
+        selector: `CallExpression[callee.property.name='from'][callee.object.property.name='Texture'][${arg}]`,
+        message: 'an image address: urlTexture / loadedTexture of render/url-texture.js, which take a failed load (docs/rules/render.md 「주소로 만드는 텍스처」)',
+      }))],
+    },
+  },
+  {
     // The sim runs in every player's browser and on the server, and must give the same bits everywhere. ECMA-262
     // leaves these Math functions (and **) implementation-approximated: engines differ in the last bits.
     files: ['server/sim/**/*.js'],

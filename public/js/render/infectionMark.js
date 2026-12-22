@@ -14,6 +14,8 @@
 //   const marks = createInfectionMarks(P, layer, { icon: url, glow: url })
 //   marks.update([{ x, y, s }…], t)   x / y = the unit's top in px, s = px per tile there      marks.destroy()
 
+import { urlTexture } from './url-texture.js';
+
 export const MARK = Object.freeze({ icon: 0.254, glow: 0.536, lift: 0.077, period: 2 / 3 });
 
 /** Tint red, alpha, scale of the icon at time t (s): the clip's 3 keys, eased (Hermite with flat ends ≈ cosine). @param {number} t */
@@ -59,8 +61,8 @@ const hexRed = (/** @type {number} */ v) => (Math.round(Math.max(0, Math.min(1, 
  * @returns {{ update(list: ReadonlyArray<{ x: number, y: number, s: number }> | null | undefined, t: number): void, destroy(): void }}
  */
 export function createInfectionMarks(P, layer, urls) {
-  let texIcon = null, texGlow = null;
-  try { if (urls?.icon && urls?.glow) { texIcon = P.Texture.from(urls.icon); texGlow = P.Texture.from(urls.glow); } } catch { texIcon = texGlow = null; }
+  const both = urls?.icon && urls?.glow ? urls : null;
+  const texIcon = both?.icon ? urlTexture(P, both.icon) : null, texGlow = both?.glow ? urlTexture(P, both.glow) : null;
   /** @type {Array<{ c: PIXI.Container, glow: PIXI.Sprite, icon: PIXI.Sprite }>} */
   const pool = [];
   const root = new P.Container();

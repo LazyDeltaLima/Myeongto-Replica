@@ -337,11 +337,12 @@ describe('element ring (char_ep_slider / enemy_ep_slider)', () => {
     assert.equal(HB.epRingState(P(), assets, 'enemy'), 'ready');
   });
   // 2026-11-15 (user report: the drawn row flashed before the official ring at an element's first hit)
-  test('the art still loading: \'loading\' (neither drawn), loaded: \'ready\', failed or past EP_WAIT_MS: \'none\'; prewarm asks ahead', () => {
+  test('the art still loading: \'loading\' (neither drawn), loaded: \'ready\', failed or past EP_WAIT_MS: \'none\'; prewarm asks ahead', async () => {
     const made = new Map();
     const loadingP = () => ({ ...fake.P, SimpleMesh, Texture: { ...fake.P.Texture, from: (url) => {
-      const err = [];
-      const bt = { valid: false, once: (ev, fn) => { if (ev === 'error') err.push(fn); }, fail: () => err.forEach((f) => f()) };
+      let fail;
+      const loading = new Promise((_, reject) => { fail = reject; });
+      const bt = { valid: false, resource: { load: () => loading }, fail };
       const t = { url, width: 14, height: 14, baseTexture: bt };
       made.set(url, t);
       return t;
@@ -356,6 +357,7 @@ describe('element ring (char_ep_slider / enemy_ep_slider)', () => {
     const p2 = loadingP(), a2 = at('fail');
     assert.equal(HB.epRingState(p2, a2, 'ally'), 'loading');
     made.get('/local/fail/ui/battlecommon/sprite_ep_color.png').baseTexture.fail();
+    await new Promise((r) => setImmediate(r));
     assert.equal(HB.epRingState(p2, a2, 'ally'), 'none', 'a failed sprite: the row');
     const p3 = loadingP(), a3 = at('slow');
     const now0 = performance.now;

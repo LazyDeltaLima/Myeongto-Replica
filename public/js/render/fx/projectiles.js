@@ -22,6 +22,7 @@ import { projSpeed, enemyProjSpeed, opProjSpeed, opShot } from './speeds.js';
 import { shotOf } from './shotslow.js';
 import { UF } from '../../../../shared/constants.js';
 import { shotEnds } from '../../../../shared/shotFlight.js';
+import { loadedTexture } from '../url-texture.js';
 import { boomerangThrown, boomerangCaught } from '../heldWheel.js'; // local patch: the 回环射手's held boomerang
 
 const MAX_PROJ = 260;
@@ -440,11 +441,9 @@ export class FxProjectiles {
     if (!this._arrowT) {
       let url = null;
       try { url = this.ctx.assets?.localUrl?.('battle/common', 'projectile_arrow_new') ?? null; } catch { url = null; }
-      if (!url) return null;
-      try { this._arrowT = this.P.Texture.from(url); } catch { return null; }
+      this._arrowT = loadedTexture(this.P, url);
     }
-    const t = this._arrowT;
-    return t && t.baseTexture && t.baseTexture.valid ? t : null;
+    return this._arrowT;
   }
 
   /** Textures / tints of a projectile's sprites for its look (shown from its first update). @param {Proj} pr @this {FxSystem} */

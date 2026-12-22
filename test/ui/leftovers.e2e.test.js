@@ -57,7 +57,7 @@ describe('client leftovers — mock harness', { skip: !ENABLED && 'set SP_E2E=1 
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('requestfailed', (r) => { if (!/fonts\.(googleapis|gstatic)/.test(r.url()) && r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
-    await page.goto(`${base}/dev/game-mock.html?shot=1&${query}`, { waitUntil: 'networkidle0' });
+    await page.goto(`${base}/dev/game-mock.html?shot=1&${query}`, { waitUntil: 'networkidle0', timeout: 60000 }); // ~1000 modules: past 30 s while another job has the CPU
     await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)'), { timeout: 15000 });
     await sleep(900);
     return { page, problems };
@@ -428,7 +428,8 @@ describe('client leftovers — real server', { skip: !ENABLED && 'set SP_E2E=1 (
       await sleep(800);
       assert.equal(await resetToast(), false, 'the room was already closed by room.closed: no second notice');
       await c.shot('restart-graceful');
-      // only the downtime's socket errors are expected
+      // only the downtime's socket errors are expected: a load the app started and did not take is an unhandled rejection
+      // (the field's images: docs/rules/render.md 「주소로 만드는 텍스처」)
       const other = c.problems.filter((p) => !/WebSocket|ERR_CONNECTION_REFUSED|\/ws\b|net::ERR_|Failed to fetch dynamically imported module/.test(p));
       assert.deepEqual(other, []);
     } finally {

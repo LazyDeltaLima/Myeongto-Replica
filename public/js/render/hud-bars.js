@@ -69,6 +69,7 @@
 //   阿利斯泰尔 25), b.snap `bsp` (server/sim/local-hud.js); only the bosses with SP show the bar (maintainer decision 2026-10-07).
 
 import { loadPoints } from './fxpoints.js'; // the model's head point (the stored-charge mark)
+import { loadedTexture as texOf, textureFailed } from './url-texture.js';
 
 /**
  * The view's asset store, by the members read here (render/assets.js): a local client sprite's url, a web manifest one.
@@ -505,18 +506,6 @@ function slice(P, parent, [l, t, r, b]) {
   return o;
 }
 
-/** @type {Map<string, PIXI.Texture | null>} */
-const _tex = new Map();
-/** A loaded texture of `url` (made once per url), or null. @param {typeof PIXI} P @param {string | null | undefined} url @returns {PIXI.Texture | null} */
-function texOf(P, url) {
-  if (!url) return null;
-  let tex = _tex.get(url);
-  if (tex === undefined) {
-    try { tex = P.Texture.from(url); } catch { tex = null; }
-    _tex.set(url, tex);
-  }
-  return tex && tex.baseTexture && tex.baseTexture.valid ? tex : null;
-}
 /** @type {(assets: HudAssets, group: string, name: string | null) => string | null | undefined} */
 const localUrl = (assets, group, name) => (typeof assets?.localUrl === 'function' ? assets.localUrl(group, name) : null);
 
@@ -895,8 +884,6 @@ function epTextures(P, assets, side) {
  * installed ring sprite may load before the row stands in for it (a slow network still shows the gauge), in ms.
  */
 export const EP_WAIT_MS = 3000;
-/** @type {Set<string>} */
-const _texErr = new Set();          // urls whose image failed to load
 /** @type {Map<string, number>} */
 const _texAsked = new Map();        // url → when it was first asked for (performance.now)
 const nowMs = () => (globalThis.performance?.now?.() ?? Date.now());
@@ -906,17 +893,10 @@ const nowMs = () => (globalThis.performance?.now?.() ?? Date.now());
  * @param {typeof PIXI} P @param {string | null | undefined} url
  */
 function texState(P, url) {
-  if (!url || _texErr.has(url)) return 'none';
-  if (!_texAsked.has(url)) {
-    _texAsked.set(url, nowMs());
-    const tex = texOf(P, url);
-    if (tex) return 'ready';
-    const bt = _tex.get(url)?.baseTexture;
-    if (!bt) { _texErr.add(url); return 'none'; }
-    bt.once?.('error', () => _texErr.add(url));
-    return 'loading';
-  }
+  if (!url) return 'none';
+  if (!_texAsked.has(url)) _texAsked.set(url, nowMs());
   if (texOf(P, url)) return 'ready';
+  if (textureFailed(url)) return 'none';
   return nowMs() - /** @type {number} */ (_texAsked.get(url)) > EP_WAIT_MS ? 'none' : 'loading';
 }
 

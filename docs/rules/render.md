@@ -2149,6 +2149,17 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
   색의 칠 + 빗금. 3D 보드의 빗금은 어느 색이 보이든 흐른다(전에는 공격 범위 색이 보일 때만 보드를 매 프레임 다시 그려 치유·스킬 범위만 보이면 멈췄다). [화면 미확인]
 - 확인: `test/render/feedback3-leader-prep.test.js` 「a giant boss' tiles…」, `test/render/board3d.test.js`.
 
+## 주소로 만드는 텍스처 (2026-12-23)
+
+- `PIXI.Texture.from(주소)`는 그림 불러오기를 스스로 시작하고 그 약속(promise)을 버린다. 판이 떠 있는데 서버가 꺼지거나 연결이 끊겨 그림이 안 오면 그림마다
+  처리 안 된 거부가 되어 플레이어에게 「예기치 않은 오류」 알림이 뜨고(브리핑 중 서버를 끄면 16번), 빈 텍스처가 PIXI 캐시에 남아 새로고침 전까지
+  그 그림(원소 고리, 배치 방향 표시, 그림자 등)이 안 나왔다.
+- 화면(`public/js/`)에서 주소로 만드는 텍스처는 `render/url-texture.js`만 거친다: `urlTexture`(실패를 받고 캐시에서 지움, 다음에 달라고 하면 다시 받음),
+  `loadedTexture`(다 받은 것만 줌, 실패하면 5초 뒤부터 간격을 두 배씩 늘려 다시 받음). 캔버스로 만드는 것은 그대로 `Texture.from`.
+- 그림이 없는 동안은 전처럼 부르는 쪽이 대신 그린다(원소 고리 → 게이지 줄, 방향 표시 → 꺾쇠).
+- 같은 때 실패한 전투 시뮬 모듈은 앱이 이미 처리한다(`battle/runner.js`: 다음 전투 시작에 다시 불러옴 — 서버를 다시 켠 뒤 같은 페이지에서 불러와지는 것을 Windows Chrome에서 확인).
+- 재발 방지: 원인 제거 — `render/url-texture.js`, 다른 곳의 주소 꼴은 `eslint.config.js`가 막음(`test/render/url-texture.test.js`, 실제 판은 `test/ui/leftovers.e2e.test.js` 3).
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 유닛·HUD·보드를 그리는 코드(`public/js/render/`)를 고치기 전에 읽는 목록. 쓰는 법은 `fx.md` 「함정」과 같다.
@@ -2156,7 +2167,7 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - **매 프레임 그리기**(관리자 결정 2026-10-31): `render/units.js`의 갱신, HUD, 이펙트 플레이어는 첫 판부터 가장 나쁜 경우(8인 전장, 여러 유닛이 같은 것을 띄움, 폰)를 기준으로 쓴다.
   - 입력이 안 바뀐 프레임에는 아무것도 다시 만들거나 할당하거나 래스터화하지 않는다: 마지막 값을 들고 있다가 건너뛴다(`RadialFill`, `downLabel`).
   - 여러 유닛이 한꺼번에 띄울 수 있는 것은 유닛마다 스텐실 마스크·필터·`Graphics` 다시 그리기·`Text`를 쓰지 않는다: 같이 쓰는 텍스처의 스프라이트, 아틀라스(`hudRings`), 작은 메시(정점 100개 미만, 스프라이트와 같이 배치됨)로 그린다.
-  - 새로 쓰기 전에 있는 부품부터 찾는다: `hud-bars.js`의 `RadialFill`·`texOf`, `textures.js`의 `hudRings`·`ringArc`·`downLabel`.
+  - 새로 쓰기 전에 있는 부품부터 찾는다: `hud-bars.js`의 `RadialFill`, `url-texture.js`의 `loadedTexture`, `textures.js`의 `hudRings`·`ringArc`·`downLabel`.
   - 매 프레임 그리는 길을 바꾸면 화면에 여러 개를 띄워 앞뒤를 잰다(GPU에서 프레임당 그리기 호출 수와 ms). 그림을 그대로 두려는 수정은 앞 판과 픽셀 단위로 견준다. 수치는 커밋 메시지에 적는다(재배치 카운트다운을 스텐실 마스크로 그렸을 때 오퍼레이터 12명에 그리기 호출 36번, 배치되는 메시로는 1번).
 - 시뮬이 공격 시점을 재는 클립과 화면이 트는 클립은 두 곳에서 읽는다. 둘이 다른 클립이면 휘두름·타격·시전 이펙트가 서로 다른 시계로 돈다 → `sim.md` 「일반 공격 타이밍」. 재발 방지: `test/sim/attack-clip-view.test.js`(전 오퍼레이터 × 모드), 적은 `test/render/enemy-attack-clip-keys.test.js`(「적 공격 클립은 키 표로」 — 적 역할을 손으로 고치지 말고 `data/assets.json`을 다시 만든다).
 - 오퍼레이터의 Spine 클립 누락 → 「Spine 클립 커버리지」. 재발 방지: `test/render/clip-coverage.test.js`.
