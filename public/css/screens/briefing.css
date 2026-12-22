@@ -253,13 +253,23 @@
   letter-spacing: .08em; background: var(--mint-500); color: var(--text-on-mint); vertical-align: .01rem; }
 
 .brief__foot { position: relative; z-index: 2; flex: none; display: flex; align-items: center; justify-content: flex-end; gap: .4rem; padding: .18rem .5rem .3rem; }
+/* the footer's buttons are one row of one height (Button xl, the official 「准备就绪」 is large) with the same letter
+   spacing: xl's .24em is cut for the four Chinese characters and overflows a crowded row */
+.brief__foot > .btn { padding: 0 .34rem; font-size: max(.28rem, 12px); letter-spacing: .1em; }
+.brief__foot > .brief-loadout [class^='lo-entry__'] { letter-spacing: 0; }
+.brief__foot > .brief-loadout .lo-entry__own b { line-height: 1.5; }
+@media (max-height: 520px) {
+  .brief__foot { gap: .24rem; }
+  .brief__foot > .btn { padding: 0 .28rem; letter-spacing: .04em; }
+}
 .brief-ready { display: flex; align-items: center; gap: .16rem; }
-.brief-ready__txt { font-size: .2rem; color: var(--text-lo); }
+.brief-ready__txt { font-size: max(.2rem, 11px); color: var(--text-lo); white-space: nowrap; }
 /* the ready count: text_confirmed_count Novecentowide-Bold 37, 「/4」 text_total_count Medium 27 (Lexend Exa 700 / --font-num;
    maintainer decision 2026-11-13, docs/rules/ui.md 「HUD 숫자 글꼴」) */
-.brief-ready__txt b { font-size: .4rem; color: var(--mint-400); margin: 0 .02rem; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 700; letter-spacing: -.06em; }
-.brief-ready__txt span { font-size: .24rem; color: var(--text-dim); }
-.brief-ready__pips { display: flex; gap: .06rem; }
+.brief-ready__txt b { font-size: max(.4rem, 16px); color: var(--mint-400); margin: 0 .02rem; font-family: 'Lexend Exa', 'Novecento Wide', var(--font-num); font-weight: 700; letter-spacing: -.06em; }
+.brief-ready__txt span { font-size: max(.24rem, 11px); color: var(--text-dim); }
+/* eight seats (8-player co-op) wrap into two rows of four: one row pushed 「干员调配」 under the chat button */
+.brief-ready__pips { display: flex; flex-wrap: wrap; gap: .06rem; max-width: 1.4rem; }
 .brief-ready__pips i { width: .3rem; height: .3rem; display: grid; place-items: center; color: var(--text-dim); }
 .brief-ready__pips i .icon { width: 100%; height: 100%; }
 .brief-ready__pips i.on { color: var(--mint-400); filter: drop-shadow(0 0 .06rem rgba(23, 249, 183, .6)); }
@@ -277,8 +287,8 @@
   border: 1px solid rgba(255, 198, 0, .45); color: var(--text-hi); }
 .brief-rr > .icon { flex: none; width: .3rem; height: .3rem; color: var(--gold); }
 .brief-rr__text { display: grid; gap: .02rem; min-width: 0; }
-.brief-rr__text b { font-size: .2rem; color: var(--gold); }
-.brief-rr__text span { font-size: .15rem; color: var(--text-md); }
+.brief-rr__text b { font-size: max(.2rem, 11px); color: var(--gold); }
+.brief-rr__text span { font-size: max(.15rem, 10px); color: var(--text-md); }
 
 /* ---- 规程 solo: the two core bond groups (ui/matchInfo.js BondGroups — auto_chess_single_mode_bond_group 880 × 310) and the
    official two-column briefing (screens/briefing.js GroupsMain — prefab_auto_chess_stage_info_view). Sizes in prefab units

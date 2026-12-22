@@ -120,7 +120,7 @@ export function BriefingScreen() {
           <span>${t('重新抽取 {rr}/{n}：全员同意时重新抽取', { rr: rerollN, n: voters.length })}</span>
         </div>
       </div>` : null}
-      <${LoadoutButton} from="briefing" size="lg" class="brief-loadout" />
+      <${LoadoutButton} from="briefing" size="xl" class="brief-loadout" />
       <div class="brief-ready">
         <span class="brief-ready__txt">${t('已就绪')} <b class="num">${readyN}</b><span class="num">/${players.length}</span></span>
         ${!alone && rerollN ? html`<span class="brief-ready__txt brief-ready__txt--rr" data-testid="reroll-count">${t('重新抽取')} <b class="num">${rerollN}</b><span class="num">/${voters.length}</span></span>` : null}

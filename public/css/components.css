@@ -155,6 +155,8 @@
   background-image: none;
   box-shadow: none;
 }
+/* a disabled (or in-flight) ghost stays text only: no plate or frame appears, only the text dims */
+.btn--ghost:disabled { --btn-bg: transparent; --btn-bd: transparent; }
 .btn--primary:disabled {
   --btn-bg: #0f1d19;
   --btn-fg: var(--mint-700);
@@ -1155,7 +1157,7 @@ img.dd__i { opacity: .85; }
   background: var(--ping-art, rgba(255, 255, 255, .07)) center / 100% 100% no-repeat; border: 0; border-radius: 999px; box-shadow: none;
 }
 .exit-tile .exit-tile__ping .ping__icon { display: none; }
-.exit-tile .exit-tile__ping .ping__value, .exit-tile .exit-tile__ping .ping__unit { font-size: max(calc(16 * var(--eu)), 11px); line-height: 1; }
+.exit-tile .exit-tile__ping .ping__value, .exit-tile .exit-tile__ping .ping__unit { font-size: max(calc(16 * var(--eu)), 11px); line-height: 1.45; }
 .exit-tile .exit-tile__ping .ping__unit { color: #fff; }
 /* a short (phone) screen: the tile and its ping fit the 45 px step header and the waiting room's bar; the hit area stays
    a finger's size (32 px) around the smaller tile */
