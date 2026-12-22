@@ -304,14 +304,17 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .gm__corner .seat-reserve { height: max(.56rem, 34px); }
   /* ⚙ / 📖 / ⛶ keep their desktop proportion (half the button) instead of an 11 px glyph in the grown button */
   .gm__corner .gm__gear .icon { width: max(.28rem, 17px); height: max(.28rem, 17px); }
-  /* The exit button (css/screens/game.css): at the official place and size it comes within 8 px of the player list, so
-     it shrinks in the official proportion (plate height --xh, --xt from the top); the badge and the ping stand as high as
-     the plate. Its press area grows only upwards and leftwards, into the screen's corner. */
-  .gtop__left { --xh: 36px; --xt: 4px; --u: calc(var(--xh) / 69.8); margin-top: calc(var(--xt) - .2rem); }
+  /* The exit button (css/screens/game.css): at the official place (panel_back 19, 13.6) and size it comes within 8 px of
+     the player list, so it shrinks in the official proportion (plate height --xh, --xt from the top, .gtop's own padding
+     taken back); the badge and the ping stand as high as the plate. Its press area grows only upwards and leftwards, into
+     the screen's corner. */
+  .gtop__left { --xh: 36px; --xt: 4px; --u: calc(var(--xh) / 69.8); align-items: flex-start; gap: 0; margin: calc(var(--xt) - .2rem) 0 0 calc(var(--u) * 19 - .26rem); }
+  .gtop .gtop__left .gtop__exit.btn { margin-right: calc(var(--u) * 10.6); }
   .gtop__left.is-8 { --xh: 31px; --xt: 3px; } /* an 8-player list starts higher */
-  .gtop__meta.has-mode { --ui-u: calc(var(--xh) / 60); gap: calc(var(--xh) / 5); margin-top: 0; }
+  .gtop__meta.has-mode { --ui-u: calc(var(--xh) / 60); align-self: auto; justify-content: flex-start; gap: calc(var(--xh) / 5); margin-left: calc(var(--u) * 6.7); }
+  .gtop__meta .bmode { margin-left: calc(var(--pu) * 6.5); }
   .gtop__meta .bping { font-size: max(calc(var(--pu) * 16), 9px); }
-  .gtop .gtop__left .gtop__exit.btn::before { top: -14px; }
+  .gtop .gtop__left .gtop__exit.btn::before { left: calc(var(--u) * -19); top: -14px; }
   .gtop__iconbtn.has-sprite, .enemybtn.has-sprite { height: max(.46rem, 26px); width: calc(max(.46rem, 26px) * 35 / 29); }
   .gtop__iconbtn.has-sprite.is-wide, .enemybtn.has-sprite.is-wide { width: calc(max(.46rem, 26px) * 61 / 29); }
   .gtop__iconbtn:not(.has-sprite), .enemybtn:not(.has-sprite) { height: max(.46rem, 26px); min-width: max(.46rem, 26px); }

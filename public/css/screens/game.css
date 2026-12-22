@@ -34,16 +34,15 @@
   padding: .2rem .3rem 0 .26rem; gap: .2rem; pointer-events: none;
 }
 .gtop > * { pointer-events: auto; }
-/* the exit button and the mode badge over the ping at the official places (auto_chess_battle_ui_page/panel_info:
-   panel_back at 19, 13.6 · 84 × 79, panel_mode 116.2, 20, panel_ping 109.7, 56), in the HUD units --ui-u;
-   .gtop's own padding (.2rem / .26rem) is taken back. Phones: css/devices.css. */
-.gtop__left { --u: var(--ui-u, .015rem); display: flex; align-items: flex-start; margin: calc(var(--u) * 13.6 - .2rem) 0 0 calc(var(--u) * 19 - .26rem); }
+/* the exit button (official btn_exit picture) with the mode badge over the ping beside it, the plate --exit-h high: smaller
+   than the official 84 × 79 units (maintainer decision 2026-12-23); --u is one unit of the picture. Phones: css/devices.css. */
+.gtop__left { --exit-h: .64rem; --u: calc(var(--exit-h) / 69.8); display: flex; align-items: center; gap: .16rem; }
 .gtop__meta { display: flex; flex-direction: column; align-items: flex-start; gap: .06rem; }
 /* the button's box is the visible plate (btn_exit 84 × 79 less the shadow at its right and bottom: 73.4 × 69.8), so the
    shadow is not pressable over the player list under it; .gtop__exitart draws the whole picture. Without the picture the
    red Button stands at the same place and size. Two classes and .btn: over .btn--lg.btn--square's own size. */
 .gtop .gtop__exit.btn { position: relative; flex: none; width: calc(var(--u) * 73.4); height: calc(var(--u) * 69.8); min-width: 0; min-height: 0;
-  margin-right: calc(var(--u) * 10.6); padding: 0; box-shadow: 0 .06rem .2rem rgba(0, 0, 0, .5); }
+  margin-right: calc(var(--exit-h) - var(--u) * 73.4) /* the badge stays where a square --exit-h button puts it */; padding: 0; box-shadow: 0 .06rem .2rem rgba(0, 0, 0, .5); }
 .gtop .gtop__exit.btn.has-battle-art { border: 0; clip-path: none; overflow: visible; background: none; box-shadow: none; }
 .gtop__exit.has-battle-art > .btn__icon { visibility: hidden; }
 .gtop__exit > .btn__label { position: static; }
@@ -53,10 +52,10 @@
 .gtop .gtop__exit.btn.has-battle-art:hover:not(:disabled), .gtop .gtop__exit.btn.has-battle-art:focus-visible { filter: brightness(1.12); }
 .gtop .gtop__exit.btn.has-battle-art:active { filter: brightness(.94); transform: none; }
 .gtop .gtop__exit.btn:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
-/* the press area (official hotspot 114.69 × 99.02 from the screen's corner), downwards no further than the plate:
+/* the press area (from the screen's corner, as the official hotspot), downwards no further than the plate:
    on phones the player list starts right under it. Three classes and .btn: over css/devices.css's 44 px area of every
    .btn, which would be centred on the plate and reach down over the list */
-.gtop .gtop__left .gtop__exit.btn::before { content: ''; position: absolute; left: calc(var(--u) * -19); top: calc(var(--u) * -13.6 - 4px);
+.gtop .gtop__left .gtop__exit.btn::before { content: ''; position: absolute; left: -.26rem; top: calc(-.2rem - 4px);
   right: calc(var(--u) * -16.4); bottom: 0; width: auto; height: auto; transform: none; }
 .gtop__center {
   --bk-c: var(--mint-700);

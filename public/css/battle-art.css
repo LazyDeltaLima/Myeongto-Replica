@@ -473,11 +473,12 @@
 .gtop__meta .bping { line-height: 1.45; }
 
 /* ---- the mode badge (mode_info_panel, ui/battleArt.js ModePanel) over the ping, both seasons ------------------------------------- */
-/* The badge and the ping at their prefab places beside the exit button (panel_mode 116.2, 20, panel_ping 109.7, 56:
-   css/screens/game.css .gtop__left), 24 + 12 + 24 units; on phones their 60 units are the button's height (css/devices.css). */
-.gtop__meta.has-mode { --ui-u: var(--u); justify-content: flex-start; gap: calc(var(--u) * 12); margin: calc(var(--u) * 6.4) 0 0 calc(var(--u) * 6.7); }
+/* The badge and the ping under it stand as high as the exit button (official CN screen 2026-11-18: the emblem's top on
+   the button's top, the ping's bottom on its bottom): the prefab's 24 + 12 + 24 = 60 units over the button's height
+   (--exit-h, css/screens/game.css .gtop__left; phones: css/devices.css). */
+.gtop__meta.has-mode { --ui-u: calc(var(--exit-h) / 60); align-self: stretch; justify-content: space-between; gap: 0; }
 .bmode { --pu: var(--ui-u, .015rem); position: relative; flex: none; width: calc(var(--pu) * 76); height: calc(var(--pu) * 24);
-  margin-left: calc(var(--pu) * 6.5); }
+  margin-left: calc(var(--pu) * 9); /* img_title_mode's emblem reaches 8.8 left of the box: clear of the exit button */ }
 .bmode__bg { position: absolute; left: 50%; top: 50%; width: calc(var(--pu) * 140); height: calc(var(--pu) * 54.4); transform: translate(-50%, -50%);
   background: var(--mt) center / 100% 100% no-repeat; pointer-events: none; }
 /* 盟约: its modeIcon in the emblem's place, a glow of the mode's colour for the picture's */
