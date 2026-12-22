@@ -560,7 +560,6 @@ img.dd__i { opacity: .85; }
   background-color: rgba(255, 255, 255, .03); font-size: max(.14rem, 10px); color: var(--text-lo); }
 .dd--sm .dd__btn:hover, .dd--sm.is-open .dd__btn, .dd--sm .dd__btn:focus-visible { border-color: var(--line-3); }
 .dd--sm.is-off .dd__btn { border-color: var(--mint-700); background-color: rgba(78, 216, 175, .08); color: var(--mint-400); font-weight: 700; }
-.sp-coarse .dd--sm .dd__btn { height: max(.32rem, 28px); }
 .dd-list--sm { font-size: max(.14rem, 10px); }
 /* the compact list fits the cell's width like a native select: the button is sized by the labels alone (no ✓ room, as
    the row's column is fixed) and the list's own padding, gap and ✓ add up to the button's (its left pad + caret pad) */

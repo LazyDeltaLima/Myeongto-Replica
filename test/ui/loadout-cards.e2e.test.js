@@ -129,7 +129,7 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick .lo-q--skill[data-skill="0"]`, { visible: true });
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick .lo-q--skill[data-skill="0"]`);
       await page.waitForFunction((id) => JSON.parse(localStorage.getItem('sp.pref.loadout') || '{}').entries?.[id]?.skill === 0, {}, INSIDE);
-      await clickSel(page, '.lo-qseg [data-quick="cult"]');
+      await clickSel(page, '.lo-top .lo-seg [data-quick="cult"]');
       await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick--cult select`, { visible: true });
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-quick.png') });
       assert.ok(await page.$(`.lo-op[data-chess="${INSIDE}"].is-changed .lo-op__mark`), 'the changed card is marked');

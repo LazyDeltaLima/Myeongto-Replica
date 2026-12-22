@@ -192,10 +192,10 @@ test('css: the selected skill\'s frame is square around its icon (GitHub #398 / 
   assert.match(readFileSync(path.join(ROOT, 'public/css/theme.css'), 'utf8'), /\bimg \{ max-width: 100%; \}/, 'the global clamp the frame opts out of');
 });
 
-test('css: the head and the rows share one grid (columns aligned), quick targets grow on a coarse pointer, the detail slides over below 1000 px', () => {
+test('css: the head and the rows share one grid (columns aligned), quick targets spread apart on a coarse pointer, the detail slides over below 1000 px', () => {
   const css = readFileSync(path.join(ROOT, 'public/css/screens/loadout.css'), 'utf8');
   assert.match(css, /\.lo-list__head, \.lo \.lo-card \{ display: grid; grid-template-columns: var\(--cols\);/);
-  assert.match(css, /\.sp-coarse \.lo-list \{ --q: max\(\.44rem, 40px\); \}/);
+  assert.match(css, /\.sp-coarse \.lo-list \{ --qg: 12px; \}/);
   const block = css.slice(css.indexOf('@media (max-width: 1000px) {\n  .lo-body'));
   assert.match(block, /\.lo-body \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   assert.match(block, /\.lo-detail-wrap \{ display: none; \}/);

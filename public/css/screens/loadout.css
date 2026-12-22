@@ -40,6 +40,8 @@
 /* The tabs stay centred while both sides fit in equal halves beside them; a wider side keeps its own width and shifts
    the tabs instead (0.2.0: three tabs and the co-op countdown ran the right column into the tabs on phones and in
    English), and only when nothing else is left does the tab strip scroll (.lo-tabs). */
+/* the top bar's buttons, chips and countdown are one height, as the hub's top bar (lobby.css --hub-bar-h) */
+.lo { --lo-bar-h: max(.36rem, 28px); }
 .lo-top {
   flex: none; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: .2rem;
   height: max(1rem, 48px); padding: 0 .36rem;
@@ -58,10 +60,12 @@
 .lo-count { font-size: max(.16rem, 11px); color: var(--text-lo); white-space: nowrap; }
 .lo-count b { color: var(--mint-400); font-size: max(.22rem, 13px); margin: 0 .02rem 0 .06rem; }
 /* co-op briefing: time left before the match locks the loadout (the overlay covers the briefing's own countdown) */
-.lo-deadline { --cd-h: max(.44rem, 20px); flex: none; }
+.lo-deadline { --cd-h: max(.36rem, 20px); flex: none; }
 /* its caption breaks at its spaces (Loadout / Deadline) rather than widening the column; 调配截止 stays one line */
-.lo-deadline .countdown__label { font-size: max(.11rem, 8px); width: min-content; word-break: keep-all; text-align: right; }
+/* (overflow-wrap: normal — the Korean pack's `anywhere` made min-content one letter wide, a column of letters that grew the bar) */
+.lo-deadline .countdown__label { font-size: max(.11rem, 8px); width: min-content; word-break: keep-all; overflow-wrap: normal; text-align: right; }
 .lo-sync { font-size: max(.14rem, 10px); padding: .03rem .1rem; border: 1px solid var(--line-2); color: var(--text-lo); white-space: nowrap; letter-spacing: .04em; }
+.lo-top .lo-sync { height: var(--lo-bar-h); padding-block: 0; line-height: calc(var(--lo-bar-h) - 2px); }
 .lo-sync.is-ok { color: var(--mint-400); border-color: var(--mint-800); }
 .lo-sync.is-busy { color: var(--text-md); }
 .lo-sync.is-warn { color: var(--amber); border-color: rgba(246, 163, 41, .45); }
@@ -98,7 +102,7 @@
 .lo-chips { display: flex; align-items: center; gap: .05rem; flex-wrap: wrap; }
 .lo-chip {
   display: inline-flex; align-items: center; justify-content: center; gap: .05rem;
-  min-width: max(.46rem, 26px); height: max(.4rem, 24px); padding: 0 .12rem;
+  min-width: max(.46rem, 26px); height: max(.4rem, 28px); padding: 0 .12rem;
   font: inherit; font-size: max(.15rem, 11px); font-weight: 700; color: var(--text-lo);
   background: rgba(255, 255, 255, .03); border: 1px solid var(--line); cursor: pointer;
   clip-path: polygon(.07rem 0, 100% 0, calc(100% - .07rem) 100%, 0 100%);
@@ -123,7 +127,7 @@
 
 
 .lo-toggle {
-  display: inline-flex; align-items: center; gap: .07rem; height: max(.4rem, 24px); padding: 0 .12rem;
+  display: inline-flex; align-items: center; gap: .07rem; height: max(.4rem, 28px); padding: 0 .12rem;
   font: inherit; font-size: max(.15rem, 11px); color: var(--text-lo); background: transparent; border: 1px solid transparent; cursor: pointer;
   touch-action: manipulation;
 }
@@ -132,19 +136,21 @@
 .lo-toggle.is-on { color: var(--mint-400); }
 .lo-toggle.is-on .lo-toggle__box { background: var(--mint-500); border-color: var(--mint-400); }
 .lo-toggle.is-on .lo-toggle__box .icon { opacity: 1; }
+.lo-filters .dd__btn { height: max(.4rem, 28px); }
 
 /* ---- roster: one list, one row per operator (0.2.2) ------------------------------------------------------------------------ */
 /* The quick choices of PR #301 (by @farridge) as ONE list instead of three columns of cards (the owner's decision of
    2026-10-08: 「三个竖排有点乱影响观感」): every row has the same four columns — the operator (portrait, name, bonds), the
    skills, the elite's modules, 潜能 / 练度 — aligned under a sticky head row, so the eye runs down a column. Sizes: --q a
-   quick button (a skill / module), --art the portrait; a coarse pointer gets 40 px targets. */
+   quick button (a skill / module), --art the portrait. A coarse pointer keeps the size and spreads the buttons apart, so
+   each takes a 44 px touch area (css/devices.css 「touch targets」). */
 .lo-list {
   --q: max(.4rem, 32px); --qg: max(.05rem, 4px); --art: max(.52rem, 40px);
   --cols: minmax(max(2.2rem, 110px), max(3.2rem, 260px)) calc(3 * var(--q) + 2 * var(--qg)) calc(4 * var(--q) + 3 * var(--qg)) max(2.2rem, 160px);
   flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
   padding: 0 .06rem .2rem 0; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent;
 }
-.sp-coarse .lo-list { --q: max(.44rem, 40px); }
+.sp-coarse .lo-list { --qg: 12px; }
 .lo-list__head, .lo .lo-card { display: grid; grid-template-columns: var(--cols); justify-content: start; align-items: center; column-gap: max(.12rem, 8px); }
 /* (the head has the rows' box — the same borders, transparent, and padding — so its columns are the rows' to the pixel) */
 .lo-list__head {
@@ -713,13 +719,11 @@
 }
 /* the shared Button / TextField scale with the root (40 px/rem on phones ⇒ 6–7 px text, 14–20 px tall): the overlay's
    own controls (返回, 全部恢复默认, 恢复默认, the search field) keep a readable size and a tappable height (review fix) */
-.lo .lo-back { height: max(.5rem, 32px); padding: 0 max(.2rem, 10px) 0 max(.12rem, 6px); font-size: max(.18rem, 12px); }
-.lo .lo-top__right .btn, .lo .lo-dhead__reset { height: max(.36rem, 28px); padding: 0 max(.16rem, 8px); font-size: max(.15rem, 11px); }
+.lo .lo-back { height: var(--lo-bar-h); padding: 0 max(.2rem, 10px) 0 max(.12rem, 6px); font-size: max(.18rem, 12px); }
+.lo .lo-top__right .btn, .lo .lo-dhead__reset { height: var(--lo-bar-h); padding: 0 max(.16rem, 8px); font-size: max(.15rem, 11px); }
 .lo .lo-search .field__box { height: max(.56rem, 28px); padding: 0 max(.16rem, 6px); }
 .lo .lo-search .field__input { font-size: max(.2rem, 12px); }
 .lo .lo-search .field__icon { width: max(.22rem, 14px); height: max(.22rem, 14px); }
-.sp-coarse .lo-chip, .sp-coarse .lo-toggle, .sp-coarse .lo-filters .dd__btn { min-height: 30px; }
-.sp-coarse .lo-seg button { min-height: 28px; }
 @media (prefers-reduced-motion: reduce) { .lo, .lo .lo-card { animation: none; transition: none; } }
 
 /* 导出 / 导入 (干员调配 presets): the dialog is the shared Modal, rendered NEXT TO `.lo` (a sibling) rather than inside
@@ -771,7 +775,7 @@
 /* above the deck: while a 转场 runs (a transform), the top-right block is its own stacking context, and its 筛选 / ⋯
    popovers fell behind the tier groups drawn after it (a quick 筛选 right after coming back from 干员持有) */
 .lo-top--deck { z-index: 6; }
-.lo-info { display: grid; place-items: center; width: max(.5rem, 32px); height: max(.5rem, 32px); padding: 0; color: var(--text-hi);
+.lo-info { display: grid; place-items: center; width: var(--lo-bar-h); height: var(--lo-bar-h); padding: 0; color: var(--text-hi);
   background: rgba(255, 255, 255, .06); border: 1px solid var(--line-2); cursor: pointer; }
 .lo-info:hover { border-color: var(--mint-500); color: var(--mint-400); }
 .lo-info .icon { width: 56%; height: 56%; }
@@ -780,6 +784,9 @@
   font: inherit; font-size: max(.15rem, 11px); font-weight: 700; color: var(--text-md); background: rgba(255, 255, 255, .04);
   border: 1px solid var(--line-2); cursor: pointer; white-space: nowrap; }
 .lo-tbtn:hover, .lo-tbtn.is-on { color: var(--text-hi); border-color: var(--mint-700); }
+.lo-tbtn:disabled { opacity: .45; cursor: default; }
+.lo-top .lo-popwrap > .lo-tbtn, .lo-top__right > .lo-tbtn { height: var(--lo-bar-h); }
+.lo-tbtn[data-testid="loadout-more"] { width: var(--lo-bar-h); padding: 0; justify-content: center; }
 .lo-tbtn .icon { width: max(.18rem, 12px); height: max(.18rem, 12px); }
 /* the list view's way in: the end of its filter row (the top bar has no room left on a narrow phone in English) */
 .lo-viewbtn { margin-left: auto; }
@@ -799,27 +806,10 @@
 .lo-pop--menu button:disabled { opacity: .4; cursor: default; }
 .lo-pop--menu button.is-danger:hover:not(:disabled) { color: var(--red-premium); background: rgba(255, 84, 84, .1); }
 .lo-pop--menu .icon { width: max(.18rem, 12px); height: max(.18rem, 12px); }
-/* 干员持有 and 快速配置: two big blocks at the right */
-.lo-assist, .lo-quickbtn { display: inline-flex; align-items: stretch; height: max(.7rem, 40px); padding: 0; font: inherit; border: 0; cursor: pointer; text-align: left; }
-.lo-assist__txt, .lo-quickbtn__txt { display: flex; flex-direction: column; justify-content: center; padding: 0 max(.14rem, 8px); line-height: 1.1; }
-.lo-assist__icon, .lo-quickbtn__icon { display: grid; place-items: center; width: max(.62rem, 34px); }
-.lo-assist__icon .icon, .lo-quickbtn__icon .icon { width: 58%; height: 58%; }
-.lo-assist { color: #052119; background: var(--mint-500); }
-.lo-assist:hover { background: var(--mint-400); }
-.lo-assist__k { font-size: max(.15rem, 11px); font-weight: 700; }
-.lo-assist__v { font-size: max(.22rem, 13px); font-weight: 800; }
-.lo-assist__icon { margin: .06rem .06rem .06rem 0; color: var(--mint-400); background: #0b1d18; }
-.lo-quickbtn { color: #111614; background: #eef1ef; }
-.lo-quickbtn:hover:not(:disabled) { background: #fff; }
-.lo-quickbtn:disabled { opacity: .45; cursor: default; }
-.lo-quickbtn__txt > span { font-size: max(.2rem, 13px); font-weight: 900; letter-spacing: .04em; }
-.lo-quickbtn__txt small { font-family: var(--font-display); font-size: max(.09rem, 7px); letter-spacing: .14em; color: #8b938f; }
-.lo-quickbtn__icon { margin: .06rem .06rem .06rem 0; color: #eef1ef; background: #1a1f1d; }
 .lo-qbar__k { font-size: max(.15rem, 11px); color: var(--text-lo); white-space: nowrap; }
-.lo-qseg { display: inline-flex; padding: 3px; background: rgba(0, 0, 0, .45); border: 1px solid var(--line-2); border-radius: 999px; }
-.lo-qseg button { height: max(.4rem, 28px); padding: 0 max(.2rem, 12px); font: inherit; font-size: max(.16rem, 12px); font-weight: 800; color: var(--text-md);
-  background: none; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; }
-.lo-qseg button.is-on { color: #111614; background: #eef1ef; }
+/* 快速配置's segment in the bar: the screen's .lo-seg at the bar's height */
+.lo-top .lo-seg { margin: 0; }
+.lo-top .lo-seg button { height: calc(var(--lo-bar-h) - 2px); font-size: max(.15rem, 11px); font-weight: 700; }
 
 /* ---- the deck ---- */
 .lo-deckwrap { flex: 1 1 auto; min-height: 0; display: flex; }
@@ -941,9 +931,9 @@
   font-size: max(.12rem, 9px); color: var(--text-md); background: rgba(255, 255, 255, .1); border-radius: 999px; }
 .lo-bbar__diy .icon { width: max(.13rem, 9px); height: max(.13rem, 9px); }
 .lo-confirm { flex: none; display: inline-flex; align-items: center; gap: .1rem; height: max(.6rem, 38px); padding: 0 max(.24rem, 14px); font: inherit;
-  font-size: max(.2rem, 13px); font-weight: 900; color: #111614; background: #eef1ef; border: 0; cursor: pointer; }
-.lo-confirm .icon { width: max(.26rem, 16px); height: max(.26rem, 16px); padding: 2px; color: #eef1ef; background: #1a1f1d; }
-.lo-confirm:hover { background: #fff; }
+  font-size: max(.2rem, 13px); font-weight: 900; color: var(--text-on-mint); background: var(--mint-500); border: 0; cursor: pointer; }
+.lo-confirm .icon { width: max(.26rem, 16px); height: max(.26rem, 16px); }
+.lo-confirm:hover { background: var(--mint-400); }
 /* the match's loadout is locked: said in the bar, which every width and 快速配置 keep on screen */
 .lo-bbar__lock { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: .06rem; padding: 0 max(.12rem, 6px); height: max(.4rem, 26px);
   font-size: max(.14rem, 10px); font-weight: 700; color: var(--amber); background: rgba(246, 163, 41, .12); border: 1px solid rgba(246, 163, 41, .4); white-space: nowrap; }
@@ -960,7 +950,8 @@
   .lo-top__note { max-width: 4.6rem; }
 }
 @media (max-width: 900px) {
-  .lo-top--deck .lo-tbtn__l, .lo-quickbtn__txt small, .lo-assist__k { display: none; }
+  .lo-top--deck .lo-tbtn__l { display: none; }
+  .lo-top .lo-popbtn { min-width: var(--lo-bar-h); padding: 0 max(.06rem, 5px); justify-content: center; }
   .lo-top--deck .lo-top__center { display: none; }
   .lo-top--deck { grid-template-columns: max-content minmax(0, 1fr); }
   .lo-bbar__tier > span:not(.lo-bbar__roman):not(.lo-bbar__diy) { display: none; }

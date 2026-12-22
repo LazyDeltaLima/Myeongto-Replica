@@ -967,7 +967,7 @@ function LoadoutScreen({ st }) {
       </div>` : deck ? html`<div class="lo-top__right">
         ${inMatch && hasDeadline(infoDeadline) ? html`<${Countdown} deadline=${infoDeadline} size="sm" gauge=${false} label=${t('确认本局信息')} class="lo-deadline" />` : null}
         ${quick ? html`<span class="lo-qbar__k">${t('快速编辑')}</span>
-          <div class="lo-qseg" role="tablist" aria-label=${t('快速编辑')}>
+          <div class="lo-seg" role="tablist" aria-label=${t('快速编辑')}>
             ${/** @type {['skill' | 'module' | 'cult', string][]} */ ([['skill', t('技能')], ['module', t('模组')], ['cult', `${t('潜能')} / ${t('练度')}`]]).map(([k, l]) => html`<button key=${k} type="button" role="tab"
               data-quick=${k} aria-selected=${quick === k ? 'true' : 'false'} class=${cx(quick === k && 'is-on')} onClick=${() => setQuick(k)}>${l}</button>`)}
           </div>`
@@ -999,17 +999,12 @@ function LoadoutScreen({ st }) {
               <button type="button" role="menuitem" class="is-danger" disabled=${!nChanged} onClick=${() => { setMenu(null); resetAll(); }}><${Icon} name="refresh" />${t('全部恢复默认')}</button>
             </div>` : null}
           </div>
-          <button type="button" class="lo-assist" data-testid="loadout-ownership" onClick=${() => { setMenu(null); setTab('ownership'); }}
+          <button type="button" class="lo-tbtn" data-testid="loadout-ownership" onClick=${() => { setMenu(null); setTab('ownership'); }}
               title=${t('标记未持有的干员：由官方指定的替补干员上场')}>
-            <span class="lo-assist__txt"><span class="lo-assist__k">${t('干员持有')}</span>
-              <b class="lo-assist__v num">${nNotOwned ? t('未持有 {n}', { n: nNotOwned }) : t('全部持有')}</b></span>
-            <span class="lo-assist__icon"><${Icon} name="users" /></span>
-          </button>
-          <button type="button" class="lo-quickbtn" data-testid="loadout-quick" disabled=${!ready || !!lost.length}
+            <${Icon} name="users" /><span>${t('干员持有')}</span>${nNotOwned ? html`<b class="lo-tab__n num" aria-label=${t('{nNotOwned} 名未持有', { nNotOwned })}>${nNotOwned}</b>` : null}</button>
+          <button type="button" class="lo-tbtn" data-testid="loadout-quick" disabled=${!ready || !!lost.length}
               onClick=${() => { setMenu(null); setQuick('skill'); }} title=${t('在每张卡旁直接切换技能、模组、潜能与练度')}>
-            <span class="lo-quickbtn__txt"><span>${t('快速配置')}</span><small>QUICK ASSEMBLE</small></span>
-            <span class="lo-quickbtn__icon"><${Icon} name="edit" /></span>
-          </button>`}
+            <${Icon} name="edit" /><span>${t('快速配置')}</span></button>`}
       </div>` : html`<div class="lo-top__right">
         ${inMatch && hasDeadline(infoDeadline) ? html`<${Countdown} deadline=${infoDeadline} size="sm" gauge=${false} label=${t('确认本局信息')} class="lo-deadline" />` : null}
         ${syncText ? html`<span class=${cx('lo-sync', syncCls)} role="status">${t(syncText)}</span>` : null}
