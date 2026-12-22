@@ -2144,7 +2144,7 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - 칸: `EntityLocateRange.CheckTargetIn` — 칸 가운데가 보스 상자(`hitArea`, 4.95×2.95) 안인 칸(`pick.js locateTiles`). 칸 가운데에 선 보스는 5×3.
 - 어느 보스: enemies.json `giantBoss`가 있는 적 — 가상적: 갑주·관·기계·고치, 살비엔토 주교 퀸투스, 알리스테어, '사미의 의지'. 움직이는지와는 상관없고, 보통 크기 우두머리
   (가상적: 총 등)에는 없다. 프리팹에서 읽은 열 개 모두 `_disableRenderLocateRange`가 꺼져 있다.
-- 예전: 준비 단계에서만, 모든 우두머리에(보통 크기는 자기 칸 하나), 옅은 빨강 칠과 테두리로 그렸다(색은 [ASSUMED]).
+- 예전: 준비 단계에서만, 모든 우두머리에(보통 크기는 자기 칸 하나), 옅은 빨강 칠과 테두리로 그렸다(색은 짐작한 값).
 - 지금(`app.js giantBossTiles`·`syncLeaderHits`, `tileOverlay.js stripeLayers`): 유닛의 범위가 보이는 동안 준비 단계와 전투에서 빨간 빗금, 겹친 칸은 주홍 빗금. 2D 보드는 같은
   색의 칠 + 빗금. 3D 보드의 빗금은 어느 색이 보이든 흐른다(전에는 공격 범위 색이 보일 때만 보드를 매 프레임 다시 그려 치유·스킬 범위만 보이면 멈췄다). [화면 미확인]
 - 확인: `test/render/feedback3-leader-prep.test.js` 「a giant boss' tiles…」, `test/render/board3d.test.js`.
