@@ -61,7 +61,7 @@
 // Texts go through t() (docs/I18N.md).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { useFitLine } from '../ui/fitLine.js';
+import { useFitLine, fitLinesRef } from '../ui/fitLine.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, LARGE_MIN_PLAYERS, MAX_SEATS, MIN_SPECTATORS, ROOM_AWAY_MS, SPECTATOR_SEATS, seatsOf, modeIdFor, gradeDifficulty, isGrade, isAscensionStep } from '../../../shared/constants.js';
 import { SeatMark } from '../ui/faction.js'; // local patch
 import {
@@ -89,7 +89,7 @@ import { presetName } from '../ui/ruleset.js';
 import { CustomRulesDialog, openCustomRules } from '../ui/customRules.js';
 import { customDraft, customRulesStore } from '../ui/customRulesStore.js';
 import { customSummary, customOpNames } from '../ui/customSummary.js';
-import { data, useData, getBond, getBoss, getConfig, getMode } from '../data.js';
+import { data, useData, localAsset, getBond, getBoss, getConfig, getMode } from '../data.js';
 import { chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { Sprite } from '../ui/gameComponents.js';
 /** @import { CardEntry } from '../../../shared/cardOperators.js' */
@@ -456,6 +456,31 @@ export function seatArt(m = data.get('assets')) {
 }
 
 /**
+ * The event's room number box and start button (auto_chess_room_state `btn_room_id` and `btn_ready_launch_toggle`) as CSS
+ * variables of `.rs`: the client draws them (`has-room-art`) only when the local client art has every one of them;
+ * otherwise both keep the CSS look.
+ */
+const ROOM_ART = Object.freeze({
+  '--rm-id': 'bg_room_id', '--rm-dup': 'btn_bg_duplicate', '--rm-normal': 'btn_match_normal', '--rm-grey': 'btn_match_grey',
+  '--rm-cancel': 'btn_match_cancel', '--rm-host': 'btn_match_host_normal', '--rm-host-off': 'btn_match_host_grey',
+  '--rm-guest': 'btn_match_guest_certain',
+});
+
+/**
+ * The CSS variables of that art, or '' when a sprite is missing.
+ * @param {(group: string, name: string) => string | null} [pick] data.js localAsset
+ */
+export function roomArt(pick = localAsset) {
+  const vars = [];
+  for (const [name, key] of Object.entries(ROOM_ART)) {
+    const u = pick('ui/outer', key);
+    if (!u) return '';
+    vars.push(`${name}:url("${u}")`);
+  }
+  return vars.join(';');
+}
+
+/**
  * The seat row's content box as `--seats-w` / `--seats-h` (room.css sizes the cards by it: the event's card is a fixed
  * 234 × 486, so it must fit the row's height as well as its width; this project uses no container queries).
  */
@@ -758,12 +783,15 @@ function PublicToggle({ option, busy, onPick }) {
     tip=${option.editable ? tip : `${tip}\n${t('由创建者设置')}`} class=${`rtrack rs-pub${option.editable ? '' : ' is-ro'}`} data-testid="room-public" />`;
 }
 
+// with the event's art the label is the event's text_launch box: it wraps and steps down whole sizes from 29 to fit
+const fitGoLabel = fitLinesRef('.has-room-art .rs-go .proto-start__label', { sizes: 29 });
+
 /**
  * The big button of the bottom right (开始模拟 / 准备就绪 / 已就绪 / 入座 / 预约座位 / 取消匹配 / 观战中), styled like
  * 选择模拟协议's. A disabled reason goes in the project's Tooltip around it (a native title never shows on touch).
- * @param {{ label: unknown, onClick?: (() => void) | null, disabled: boolean, loading?: boolean, ready?: boolean | null, icon?: string | null, testid?: string | null }} props
+ * @param {{ label: unknown, onClick?: (() => void) | null, disabled: boolean, loading?: boolean, ready?: boolean | null, icon?: string | null, testid?: string | null, art?: boolean }} props
  */
-function GoButton({ label, onClick = null, disabled, loading = false, ready = null, icon = null, testid = null }) {
+function GoButton({ label, onClick = null, disabled, loading = false, ready = null, icon = null, testid = null, art = false }) {
   // the label shrinks to one line in front of the hatched deco (ui/fitLine.js; the label's CSS size is the start)
   const labelRef = useRef(/** @type {HTMLElement | null} */ (null));
   useFitLine(labelRef, `${typeof label === 'string' ? label : ''}|${loading}|${ready}|${icon}`, { min: 14 });
@@ -774,7 +802,7 @@ function GoButton({ label, onClick = null, disabled, loading = false, ready = nu
       : icon
         ? html`<span class="rs-go__icon" aria-hidden="true"><${Icon} name=${icon} /></span>`
         : html`<span class="proto-start__mark" aria-hidden="true"><span class="proto-start__rook"><i>[</i><${Icon} name="rook" /><i>]</i></span><small>STRONGHOLD<br />PROTOCOL</small></span>`}
-    <span ref=${labelRef} class="proto-start__label">${loading ? html`<${Spinner} size="sm" />` : null}${label}</span>
+    <span key=${art ? `${label}|${loading}` : 'label'} ref=${art ? fitGoLabel : labelRef} class="proto-start__label">${loading ? html`<${Spinner} size="sm" />` : null}${label}</span>
     <span class="proto-start__deco" aria-hidden="true"></span>
   </button>`;
 }
@@ -1038,23 +1066,26 @@ export function RoomScreen() {
   const aiLast = aiLastOption(room, me.playerId);
   const m = data.get('assets');
   const seatVars = seatArt(m);
+  const roomVars = roomArt();
+  const art = !!roomVars;
   const firstEmpty = facts.seats.findIndex((s) => !s); // the first empty seat says what + 邀请 does (variant_first_empty)
   const protoMode = coop ? 'coop' : 'solo';
 
   // the main button (bottom right)
   const goButton = facts.isHost
     ? html`<${Tooltip} text=${facts.canStart ? null : facts.seatsOpen && facts.othersReady ? t('八人同盟需至少 5 名博士才能开始') : t('仍有博士未准备就绪')}>
-        <${GoButton} label=${t('开始模拟')} loading=${busy === 'start'} disabled=${!facts.canStart || !online || busy === 'start'} onClick=${start} testid="room-start" />
+        <${GoButton} label=${t('开始模拟')} loading=${busy === 'start'} disabled=${!facts.canStart || !online || busy === 'start'} onClick=${start} testid="room-start" art=${art} />
       <//>`
     : facts.spectating
       ? (facts.emptySeats > 0
-        ? html`<${GoButton} label=${t('入座')} icon="user" testid="seat-sit" loading=${busy === 'sit'} disabled=${!online} onClick=${sit} />`
+        ? html`<${GoButton} label=${t('入座')} icon="user" testid="seat-sit" loading=${busy === 'sit'} disabled=${!online} onClick=${sit} art=${art} />`
         : html`<${Tooltip} text=${t('有空位时自动入座，并通过通知告诉你')}>
             <${GoButton} label=${myReserved ? t('取消预约') : t('预约座位')} ready=${!!myReserved} testid="seat-reserve"
-              loading=${busy === 'reserve'} disabled=${!online} onClick=${reserve} />
+              loading=${busy === 'reserve'} disabled=${!online} onClick=${reserve} art=${art} />
           <//>`)
-    : html`<${GoButton} label=${myReady ? t('已就绪') : t('准备就绪')} ready=${myReady} loading=${busy === 'ready'}
-        disabled=${!online || !facts.mine || busy === 'ready'} onClick=${toggleReady} />`;
+    // on the event's grey cancel plate the button says what pressing it does (group_cancel_ready)
+    : html`<${GoButton} label=${myReady ? (art ? t('取消准备') : t('已就绪')) : t('准备就绪')} ready=${myReady} loading=${busy === 'ready'}
+        disabled=${!online || !facts.mine || busy === 'ready'} onClick=${toggleReady} art=${art} />`;
 
   // 干员调配: under the chat on the bottom row (by the start button, as the briefing has it beside 准备完毕; maintainer
   // decision 2026-11-08), in the top bar on a short screen
@@ -1062,8 +1093,8 @@ export function RoomScreen() {
   // 콘솔 모드 (local patch): right of 干员调配 in a solo room (maintainer decision 2026-11-15)
   const consoleBtn = coop ? null : html`<${ConsoleToggle} on=${room.console === true} busy=${busy === 'console'} disabled=${!online || !!room.inMatch} onToggle=${setConsole} />`;
 
-  return html`<div class=${`screen room-screen rs${coop ? '' : ' rs--solo'}${coop ? ' has-chat' : ''}${facts.large ? ' rs--8' : ''}`}
-      style=${`--d-color:${/** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[room.difficulty] || 'var(--amber)'}; --n:${facts.large ? MAX_SEATS : facts.seats.length}`}>
+  return html`<div class=${`screen room-screen rs${coop ? '' : ' rs--solo'}${coop ? ' has-chat' : ''}${facts.large ? ' rs--8' : ''}${art ? ' has-room-art' : ''}`}
+      style=${`--d-color:${/** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[room.difficulty] || 'var(--amber)'}; --n:${facts.large ? MAX_SEATS : facts.seats.length}${art ? `;${roomVars}` : ''}`}>
     <div class="rs__bg" aria-hidden="true"></div>
     <header class="topbar rs-top">
       <div class="topbar__left rs-top__left">

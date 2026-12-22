@@ -488,6 +488,117 @@
 .rs-go__icon .icon { width: 100%; height: 100%; }
 .rs-go.is-ready { background: linear-gradient(180deg, #7ff3d4, #4fe0bf); }
 
+/* ---- the event's room number box and start button (auto_chess_room_state view/panel_detail `btn_room_id`,
+   `btn_ready_launch_toggle`), with the local client art (`.has-room-art`, screens/room.js roomArt); without it the CSS
+   looks above stay. `--k` is one prefab unit. --------------------------------------------------------------------- */
+.rs.has-room-art .rs-top__right { align-self: flex-start; margin-right: calc(18 * var(--ui-u, .015rem) - .3rem); margin-top: calc(21 * var(--ui-u, .015rem) - var(--rm-top, 16px)); }
+.rs.has-room-art .rs-key {
+  --k: var(--ui-u, .015rem);
+  position: relative;
+  box-sizing: border-box;
+  height: calc(var(--k) * 42);
+  gap: calc(var(--k) * 9);
+  padding: 0 calc(var(--k) * 197) 0 calc(var(--k) * 16);
+  background: var(--rm-id) center / 100% 100% no-repeat;
+  border: 0;
+  border-radius: 0;
+}
+.rs.has-room-art .rs-key__k { display: block; padding: 0; border: 0; font-size: calc(var(--k) * 18); line-height: 1.45; font-weight: 500; color: #b5b5b5; }
+.rs.has-room-art .rs-key__code { position: relative; margin-left: calc(var(--k) * 11); font-size: calc(var(--k) * 25); line-height: 1.45; font-weight: 600; letter-spacing: .02em; color: rgba(255, 255, 255, .5); }
+.rs.has-room-art .rs-key__code::before { content: ''; position: absolute; left: calc(var(--k) * -11); top: 50%; width: calc(var(--k) * 2); height: calc(var(--k) * 20); transform: translateY(-50%); background: rgba(255, 255, 255, .2); }
+/* the 135×53 sprite carries its own shadow: the visible plate is 117×34 (from 9, 0). 复制链接 (not in the event) is the
+   same plate squeezed to 46×34, right of it */
+.rs.has-room-art :is(.rs-key__copy, .rs-key__link) {
+  position: absolute;
+  top: calc(50% - var(--k) * 17.5);
+  height: calc(var(--k) * 53);
+  padding: 0 0 calc(var(--k) * 19);
+  color: #0d0d0d;
+  border: 0;
+  border-radius: 0;
+}
+.rs.has-room-art .rs-key__copy {
+  right: calc(var(--k) * 52.5);
+  width: calc(var(--k) * 135);
+  background: var(--rm-dup) center / 100% 100% no-repeat;
+  font-size: calc(var(--k) * 22);
+  font-weight: 500;
+  line-height: 1.45;
+}
+.rs.has-room-art .rs-key__link {
+  right: calc(var(--k) * -2.5);
+  width: calc(var(--k) * 64);
+  background: none;
+  border-style: solid;
+  border-width: 0;
+  border-image: var(--rm-dup) 0 30 0 30 fill / 0 calc(var(--k) * 30) stretch;
+}
+.rs.has-room-art .rs-key__link .icon { width: calc(var(--k) * 22); height: calc(var(--k) * 22); }
+.rs.has-room-art :is(.rs-key__copy, .rs-key__link):active { filter: brightness(.88); }
+/* the solo room's box: the same plate and height */
+.rs.has-room-art .rs-key.rs-key--solo { padding: 0 calc(var(--k) * 16); font-size: calc(var(--k) * 18); line-height: 1.45; }
+
+/* the start button, 318×70: the event's plate and icon per state, its label box 133.56×58.9 (centre +18.4) */
+.rs.has-room-art .rs-go.proto-start {
+  --k: var(--ui-u, .015rem);
+  display: block;
+  width: calc(var(--k) * 318);
+  height: calc(var(--k) * 70);
+  min-height: 0;
+  margin-right: -.3rem;
+  padding: 0;
+  overflow: visible;
+  color: #0d0d0d;
+  background: var(--rm-normal) center / 100% 100% no-repeat;
+  border: 0;
+  box-shadow: none;
+}
+.rs.has-room-art .rs-go.proto-start.is-ready { background-image: var(--rm-cancel); color: #1e1e1e; }
+.rs.has-room-art .rs-go.proto-start:disabled { background-image: var(--rm-grey); color: #b4b4b4; filter: none; }
+.rs.has-room-art .rs-go.proto-start:active:not(:disabled) { filter: brightness(.9); }
+.rs.has-room-art .rs-go > .proto-start__deco { display: none; }
+.rs.has-room-art .rs-go :is(.proto-start__mark, .rs-go__box, .rs-go__icon) { position: absolute; display: block; border: 0; border-radius: 0; transform: translate(-50%, -50%); }
+.rs.has-room-art .rs-go :is(.proto-start__mark, .rs-go__box) > * { display: none; }
+.rs.has-room-art .rs-go .proto-start__mark { left: calc(50% - var(--k) * 74); top: calc(50% + var(--k) * 2); width: calc(var(--k) * 46); height: calc(var(--k) * 41); background: var(--rm-host) center / 100% 100% no-repeat; }
+.rs.has-room-art .rs-go:disabled .proto-start__mark { background-image: var(--rm-host-off); }
+.rs.has-room-art .rs-go .rs-go__box { left: calc(50% - var(--k) * 70.5); top: calc(50% + var(--k)); width: calc(var(--k) * 31); height: calc(var(--k) * 41); background: var(--rm-guest) center / 100% 100% no-repeat; }
+/* the guest's dark icon on the grey plate reads #b4b4b4 like its label */
+.rs.has-room-art .rs-go:disabled .rs-go__box { filter: invert(1) brightness(.81); }
+.rs.has-room-art .rs-go.is-ready .rs-go__box { display: none; } /* the cancel plate draws its own ✕ */
+.rs.has-room-art .rs-go .rs-go__icon { left: calc(50% - var(--k) * 70.5); top: 50%; width: calc(var(--k) * 34); height: calc(var(--k) * 34); }
+.rs.has-room-art .rs-go .proto-start__label {
+  position: absolute;
+  left: calc(50% + var(--k) * (18.4 - 66.78));
+  top: calc(50% - var(--k) * 29.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--k) * 133.56);
+  height: calc(var(--k) * 58.9);
+  max-height: calc(var(--k) * 58.9);
+  padding: 0;
+  font-size: calc(var(--k) * 29);
+  line-height: 1.45;
+  letter-spacing: 0;
+  text-align: center;
+  white-space: normal;
+}
+
+/* touch: the sizes stay; 复制 presses over the whole box (the event's hotspot), 44 px tall */
+.sp-coarse .rs.has-room-art .rs-key__copy::before { content: ''; position: absolute; left: calc(var(--k) * -160); right: calc(var(--k) * 9); top: calc(var(--k) * 17.5 - 22px); height: 44px; }
+.sp-coarse .rs.has-room-art .rs-key__link::before { content: ''; position: absolute; left: calc(var(--k) * 4); width: 44px; top: calc(var(--k) * 17.5 - 22px); height: 44px; }
+.sp-coarse .rs.has-room-art .rs-go::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+/* the CSS look on touch: 复制 grows leftwards over the key, the link rightwards, so neither takes the other's press */
+.sp-coarse .rs:not(.has-room-art) :is(.rs-key__copy, .rs-key__link) { position: relative; }
+.sp-coarse .rs:not(.has-room-art) :is(.rs-key__copy, .rs-key__link)::before { content: ''; position: absolute; top: 50%; width: max(100%, 44px); height: 44px; transform: translateY(-50%); }
+.sp-coarse .rs:not(.has-room-art) .rs-key__copy::before { right: 0; }
+.sp-coarse .rs:not(.has-room-art) .rs-key__link::before { left: 0; }
+@media (max-height: 520px) {
+  .rs.has-room-art .rs-top__right { --rm-top: 6px; }
+  /* 干员调配 and 控制台模式 beside the box take its height (their text stays 11 px) */
+  .rs.has-room-art .rs-top__right :is(.rs-loadout, .cxp-toggle) { height: calc(var(--ui-u, .015rem) * 42); min-height: 0; }
+}
+
 /* ---- spectator seats (观战席, community report #26) in the status line --------------------------------------------- */
 .specbar { position: relative; z-index: 2; display: inline-flex; align-items: center; gap: .1rem; min-width: 0; max-width: 100%; font-size: calc(.15 * var(--t)); color: var(--text-lo); }
 /* 名单 (maintainer decision 2026-11-08): the names fold into a button whose list opens upwards, so the status line stays
