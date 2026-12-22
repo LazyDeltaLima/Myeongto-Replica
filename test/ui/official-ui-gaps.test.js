@@ -239,7 +239,8 @@ describe('规程 mode badge over the ping (mode_info_panel)', () => {
     assert.match(read('public/js/ui/battleArt.js'), /data-testid="ping-panel">\$\{num\}ms<\/span>/);
     const pc = JSON.parse(read('data/config.json')).constants.pingConds;
     assert.ok(pc.every((p) => /^<@ping\.\w+>\{0\}<\/>ms$/.test(p.textRaw)), 'the tables\' pingConds still read 「{0}ms」 alone — if they gain words again, PingPanel must draw them');
-    assert.match(read('public/css/battle-art.css'), /\.gtop__meta\.has-mode \{ --exit-h: \.64rem; --ui-u: calc\(var\(--exit-h\) \/ 60\); align-self: stretch; justify-content: space-between;/,
-      'the badge and the ping stand as high as the exit button');
+    assert.match(read('public/css/battle-art.css'), /\.gtop__meta\.has-mode \{ --ui-u: var\(--u\); justify-content: flex-start; gap: calc\(var\(--u\) \* 12\); margin: calc\(var\(--u\) \* 6\.4\) 0 0 calc\(var\(--u\) \* 6\.7\); \}/,
+      'the badge and the ping at the prefab places (panel_mode 116.2, 20, panel_ping 109.7, 56)');
+    assert.match(read('public/css/screens/game.css'), /\.gtop \.gtop__exit\.btn \{[^}]*width: calc\(var\(--u\) \* 73\.4\); height: calc\(var\(--u\) \* 69\.8\)/, 'the exit button is the official plate');
   });
 });

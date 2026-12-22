@@ -22,6 +22,7 @@ import { t, N_ } from '../../../shared/i18n.js';
 
 /** CSS variable → ui/battle sprite, per dialog. */
 const ART = Object.freeze({
+  exit: { '--ba-exit': 'btn_exit' },
   start: {
     '--ba-bg': 'goal_bg', '--ba-round': 'goal_round', '--ba-rtile': 'goal_round_tile', '--ba-cross': 'goal_cross',
     '--ba-t0': 'goal_text_00', '--ba-t1': 'goal_text_01', '--ba-t2': 'goal_text_02', '--ba-t3': 'goal_text_03', '--ba-t4': 'goal_text_04',
@@ -1018,7 +1019,11 @@ export function ModePanel({ modeId, art, difficulty = null, ascension = null }) 
     };
     fit();
     addEventListener('resize', fit);
-    return () => removeEventListener('resize', fit);
+    // the badge itself changes size without a window resize: a phone's HUD shrinks when the list grows to 8 players
+    const badge = el.parentElement;
+    const ro = typeof ResizeObserver === 'function' && badge ? new ResizeObserver(fit) : null;
+    if (badge) ro?.observe(badge);
+    return () => { removeEventListener('resize', fit); ro?.disconnect(); };
   }, [name]);
   return html`<span class=${art.icon ? 'bmode is-icon' : 'bmode'} style=${`--mt:url("${art.url}")${color ? `;--mc:${color}` : ''}`} data-testid="mode-panel">
     ${art.icon ? html`<img class="bmode__icon" src=${art.url} alt="" draggable=${false} />` : html`<i class="bmode__bg" aria-hidden="true"></i>`}<b class="bmode__name" ref=${ref}>${name}</b>

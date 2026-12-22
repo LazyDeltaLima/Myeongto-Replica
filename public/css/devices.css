@@ -63,7 +63,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
    So each group says where its areas may grow (inherited custom properties): --tap-w / --tap-h 100% = not sideways /
    not vertically; --tap-top 0% + --tap-ty 0% = downwards only, 100% + -100% = upwards only (--tap-left / --tap-tx the
    same sideways). The groups are listed after this rule; test/ui/devices.e2e.test.js 「touch areas never take a neighbour's press」 sweeps every screen. */
-:where(.sp-coarse) :where(.tapx, .gtop__exit, .gtop__iconbtn, .enemybtn, .readybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
+:where(.sp-coarse) :where(.tapx, .gtop__iconbtn, .enemybtn, .readybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
   .toolbtn, .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
   .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
@@ -75,7 +75,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   position: relative;
 }
 .sp-coarse :is(.readybtn, .toolbtn, .lo-bbar__tier)::after,
-.sp-coarse :is(.tapx, .gtop__exit, .gtop__iconbtn, .enemybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
+.sp-coarse :is(.tapx, .gtop__iconbtn, .enemybtn, .gm__gear, .fsbtn, .ewheel__btn, .ewheel__nav,
   .funds__collapse, .team__btn, .bslot .bond, .bpop__member, .vswitch__arrow, .edrawer__close, .dpanel__close, .bpop__close,
   .modal__close, .tabs__tab, .btn, .dchoose__btn, .pill-btn, .title-guide, .stephead__guide, .set-toggle, .set-seg button,
   .dpick__opt, .guide__close, .bdmg__toggle, .dd__btn, .crx-seg button, .crx-step button, .crx-tri button, .crx-sw, .crx-pickbtn,
@@ -91,9 +91,6 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   transform: translate(var(--tap-tx, -50%), var(--tap-ty, -50%));
   background: transparent; border: 0; box-shadow: none; clip-path: none; pointer-events: auto;
 }
-/* the exit button: upwards only (it stands in the screen's corner). Its area reached over the player list under it, so a
-   press on the own row left the match on a small phone */
-.gtop__exit { --tap-top: 100%; --tap-ty: -100%; }
 /* the room chat's 收起 (–) sits in the panel head right over the log's first line, which is pressable (it opens that player's
    block button): upwards only, over the head's top and the screen above the panel. 屏蔽 (block button under a line) keeps the
    centred area: it stands in its line's own padding and the lines next to it. 解除屏蔽 (24 px, inside the 「已屏蔽」 line
@@ -287,8 +284,14 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .gm__corner .seat-reserve { height: max(.56rem, 34px); }
   /* ⚙ / 📖 / ⛶ keep their desktop proportion (half the button) instead of an 11 px glyph in the grown button */
   .gm__corner .gm__gear .icon { width: max(.28rem, 17px); height: max(.28rem, 17px); }
-  .gtop__exit { min-width: max(.56rem, 34px); min-height: max(.56rem, 34px); }
-  .gtop__meta.has-mode { --exit-h: max(.64rem, .56rem, 34px); }
+  /* The exit button (css/screens/game.css): at the official place and size it comes within 8 px of the player list, so
+     it shrinks in the official proportion (plate height --xh, --xt from the top); the badge and the ping stand as high as
+     the plate. Its press area grows only upwards and leftwards, into the screen's corner. */
+  .gtop__left { --xh: 36px; --xt: 4px; --u: calc(var(--xh) / 69.8); margin-top: calc(var(--xt) - .2rem); }
+  .gtop__left.is-8 { --xh: 31px; --xt: 3px; } /* an 8-player list starts higher */
+  .gtop__meta.has-mode { --ui-u: calc(var(--xh) / 60); gap: calc(var(--xh) / 5); margin-top: 0; }
+  .gtop__meta .bping { font-size: max(calc(var(--pu) * 16), 9px); }
+  .gtop .gtop__left .gtop__exit.btn::before { top: -14px; }
   .gtop__iconbtn.has-sprite, .enemybtn.has-sprite { height: max(.46rem, 26px); width: calc(max(.46rem, 26px) * 35 / 29); }
   .gtop__iconbtn.has-sprite.is-wide, .enemybtn.has-sprite.is-wide { width: calc(max(.46rem, 26px) * 61 / 29); }
   .gtop__iconbtn:not(.has-sprite), .enemybtn:not(.has-sprite) { height: max(.46rem, 26px); min-width: max(.46rem, 26px); }
@@ -310,6 +313,11 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .title-screen .emblem--logo .emblem__bracket { width: .09rem !important; height: .96rem !important; }
   /* a later season's logo as the title (screens/title.js): its top left the screen at 44vh */
   .title-screen .title-logo { height: 30vh; margin-bottom: 0; }
+}
+/* The smallest phones (740 × 360): the list is higher and the relic chips lie further left */
+@media (max-width: 760px) and (pointer: coarse), (max-width: 760px) and (any-pointer: coarse), (max-height: 375px) and (pointer: coarse), (max-height: 375px) and (any-pointer: coarse) {
+  .gtop__left { --xh: 31px; --xt: 3px; }
+  .gtop__meta .bmode__name { left: calc(var(--u) * 16); }
 }
 
 /* ---- 4. misc ------------------------------------------------------------------------------------------------------ */

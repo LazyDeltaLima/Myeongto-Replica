@@ -154,7 +154,6 @@ describe('client leftovers — mock harness', { skip: !ENABLED && 'set SP_E2E=1 
     ({ page, problems } = await open('phase=FINAL_ASSAULT&variant=overtime'));
     await page.waitForSelector('.otwarn[data-state="pending"]', { timeout: 3000 });
     const pend = await page.$eval('.otwarn', (el) => el.textContent);
-    assert.match(pend, /DOT/);
     assert.match(pend, /\d+\s*秒后全队生命值开始流失/);
     const secs = Number(pend.match(/(\d+)\s*秒后/)[1]);
     assert.ok(secs > 0 && secs <= 18, `drain in ${secs} s`); // the ~18 s run from the mock's start, the page load included

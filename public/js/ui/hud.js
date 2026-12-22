@@ -8,7 +8,7 @@
 //                             outside prep) it is the grey [🔍] (btn_check_enemy_unfold) — pressing it in the pen returns too.
 // Official sprites (local ui/battle extraction) when installed, CSS look-alikes otherwise.
 // Boss rounds (最终攻势 / 隐秘核心): the countdown is the level's 120 s maxPlayTime (m.public.deadline, gauge total from
-// gameLogic phaseTotalSeconds) and the red DOT overtime warning under it keys off m.public.overtimeAt (ui/matchStatus.js
+// gameLogic phaseTotalSeconds) and the overtime warning under it keys off m.public.overtimeAt (ui/matchStatus.js
 // overtimeState): "NN 秒后全队生命值开始流失" once the level time ran out, then a live "生命值 −1/秒" indicator while the
 // merged team LP drains (the LP tower turns red). Solo battles: a pause / resume button beside the countdown (g.pause);
 // while m.public.paused every clock here is frozen at the pause moment (`frozenAt`).
@@ -371,7 +371,7 @@ function CheckBtn({ sprite, cls, label, chev, on, disabled, onClick, testid, hot
 }
 
 /**
- * The red overtime (DOT) warning of a boss round (pure view of ui/matchStatus.js overtimeState).
+ * The overtime (damage over time) warning of a boss round (pure view of ui/matchStatus.js overtimeState).
  * @param {{ ot: ReturnType<typeof overtimeState> }} props
  */
 export function OvertimeWarning({ ot }) {
@@ -379,7 +379,6 @@ export function OvertimeWarning({ ot }) {
   if (ot.state === 'pending') {
     return html`<div class="otwarn otwarn--pending" role="alert" data-state="pending">
       <${LocalSprite} name="icon_warn" class="otwarn__icon" fallback=${html`<${Icon} name="warn" class="otwarn__icon" />`} />
-      <span class="otwarn__tag">DOT</span>
       <span class="otwarn__txt">${tParts('{n} 秒后全队生命值开始流失', { n: html`<b class="num">${ot.secs}</b>`, count: ot.secs })}</span>
     </div>`;
   }
@@ -387,7 +386,6 @@ export function OvertimeWarning({ ot }) {
     <span class="otwarn__blood">
       <${LocalSprite} name="blood_icon" class="otwarn__icon" fallback=${html`<${Icon} name="rook" class="otwarn__icon" />`} />
     </span>
-    <span class="otwarn__tag">DOT</span>
     <span class="otwarn__txt">${tParts('超时：生命值 {n}/秒', { n: html`<b class="num">−${ot.perSec}</b>` })}</span>
     ${/** @type {number} */ (ot.lost) > 0 ? html`<span class="otwarn__lost">${t('已流失')} <b class="num">${ot.lost}</b></span>` : null}
     <span key=${ot.secs} class="otwarn__tick num" aria-hidden="true">−${ot.perSec}</span>
@@ -465,8 +463,9 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
   const btn = checkButtons({ pen, penAvail, infoOpen: !!drawer });
   const onLeft = () => (pen ? onPen(false) : onDrawer('info'));
   const onRight = () => (pen ? onPen(false) : penAvail ? onPen(true) : null);
-  // the mode badge over the ping, the two as high as the exit button (official CN screen 2026-11-18; 盟约 too, maintainer
+  // the exit button as the official panel_back (btn_exit); the mode badge over the ping beside it (盟约 too, maintainer
   // decision 2026-11-18, with its own mode icons); the tag only without a picture
+  const exitArt = battleArt('exit');
   const modeArt = modePanelArt(pub?.modeId);
   // the spectator button (PR #19) only while someone watches; `has-spectators` narrows the bar for it on small phones
   const watchers = useStore((s) => spectatorCount(s.room));
@@ -480,8 +479,11 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
   const untimed = phase === PHASE.PREP && (playerCount ?? 1) <= 1;
   const cornerReady = !!corner && showReady && (hasDeadline(pub?.deadline) || untimed);
   return html`<header class=${cx('gtop', pen && 'is-pen', pf.band && 'gtop--pf')}>
-    <div class="gtop__left">
-      <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')} class="gtop__exit tapx" />
+    <div class=${cx('gtop__left', (pub?.players?.length ?? 0) > 4 && 'is-8' /* the 8-player list (ui/teamPanel.js) starts higher */)}>
+      <${Button} variant="danger" size="lg" square=${true} icon="exit" onClick=${onExit} aria-label=${t('离开')} title=${t('离开 / 暂离')}
+        class=${cx('gtop__exit', exitArt.cls)} style=${exitArt.style}>
+        ${exitArt.cls ? html`<i class="gtop__exitart" aria-hidden="true"></i>` : null}
+      <//>
       <div class=${cx('gtop__meta', modeArt && 'has-mode')}>
         ${modeArt ? html`<${ModePanel} modeId=${pub?.modeId} art=${modeArt} difficulty=${pub?.difficulty} ascension=${pub?.ascension} />` : null}
         <${LivePing} />

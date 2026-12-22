@@ -34,9 +34,30 @@
   padding: .2rem .3rem 0 .26rem; gap: .2rem; pointer-events: none;
 }
 .gtop > * { pointer-events: auto; }
-.gtop__left { display: flex; align-items: center; gap: .16rem; }
+/* the exit button and the mode badge over the ping at the official places (auto_chess_battle_ui_page/panel_info:
+   panel_back at 19, 13.6 · 84 × 79, panel_mode 116.2, 20, panel_ping 109.7, 56), in the HUD units --ui-u;
+   .gtop's own padding (.2rem / .26rem) is taken back. Phones: css/devices.css. */
+.gtop__left { --u: var(--ui-u, .015rem); display: flex; align-items: flex-start; margin: calc(var(--u) * 13.6 - .2rem) 0 0 calc(var(--u) * 19 - .26rem); }
 .gtop__meta { display: flex; flex-direction: column; align-items: flex-start; gap: .06rem; }
-.gtop__exit { box-shadow: 0 .06rem .2rem rgba(0, 0, 0, .5); }
+/* the button's box is the visible plate (btn_exit 84 × 79 less the shadow at its right and bottom: 73.4 × 69.8), so the
+   shadow is not pressable over the player list under it; .gtop__exitart draws the whole picture. Without the picture the
+   red Button stands at the same place and size. Two classes and .btn: over .btn--lg.btn--square's own size. */
+.gtop .gtop__exit.btn { position: relative; flex: none; width: calc(var(--u) * 73.4); height: calc(var(--u) * 69.8); min-width: 0; min-height: 0;
+  margin-right: calc(var(--u) * 10.6); padding: 0; box-shadow: 0 .06rem .2rem rgba(0, 0, 0, .5); }
+.gtop .gtop__exit.btn.has-battle-art { border: 0; clip-path: none; overflow: visible; background: none; box-shadow: none; }
+.gtop__exit.has-battle-art > .btn__icon { visibility: hidden; }
+.gtop__exit > .btn__label { position: static; }
+.gtop__exitart { position: absolute; left: 0; top: 0; width: calc(var(--u) * 84); height: calc(var(--u) * 79); pointer-events: none;
+  background: var(--ba-exit) center / 100% 100% no-repeat; }
+.gtop .gtop__exit.btn.has-battle-art::after { content: none; }
+.gtop .gtop__exit.btn.has-battle-art:hover:not(:disabled), .gtop .gtop__exit.btn.has-battle-art:focus-visible { filter: brightness(1.12); }
+.gtop .gtop__exit.btn.has-battle-art:active { filter: brightness(.94); transform: none; }
+.gtop .gtop__exit.btn:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
+/* the press area (official hotspot 114.69 × 99.02 from the screen's corner), downwards no further than the plate:
+   on phones the player list starts right under it. Three classes and .btn: over css/devices.css's 44 px area of every
+   .btn, which would be centred on the plate and reach down over the list */
+.gtop .gtop__left .gtop__exit.btn::before { content: ''; position: absolute; left: calc(var(--u) * -19); top: calc(var(--u) * -13.6 - 4px);
+  right: calc(var(--u) * -16.4); bottom: 0; width: auto; height: auto; transform: none; }
 .gtop__center {
   --bk-c: var(--mint-700);
   display: flex; align-items: center; gap: .18rem;
@@ -74,31 +95,34 @@
 .pausebtn.is-on { background: var(--mint-500); border-color: var(--mint-400); color: var(--text-on-mint); box-shadow: 0 0 .22rem rgba(23, 249, 183, .45); }
 .pausebtn.is-busy { opacity: .6; }
 
-/* boss-round overtime warning (ui/hud.js OvertimeWarning; red DOT look: official icon_warn / blood_icon + bg_lose_hp) */
+/* boss-round overtime warning (ui/hud.js OvertimeWarning; our own part, the official game has none): the dark plate of
+   the HUD beside it, red only on the icon, the falling number and the draining state's border; official icon_warn /
+   blood_icon. Phones: text no smaller than 11 / 13 / 10 px. */
 .otwarn {
-  position: relative; display: flex; align-items: center; gap: .08rem; height: .38rem; padding: 0 .14rem 0 .1rem;
-  background: linear-gradient(90deg, rgba(120, 10, 14, .92), rgba(40, 6, 8, .88)); border: 1px solid rgba(255, 84, 84, .7);
-  color: #ffdede; font-size: .16rem; white-space: nowrap; box-shadow: 0 0 .18rem rgba(255, 36, 36, .35);
+  position: relative; display: flex; align-items: center; gap: max(.08rem, 5px); min-height: max(.38rem, 15px);
+  padding: 0 max(.14rem, 7px) 0 max(.1rem, 6px); background: rgba(10, 14, 12, .88); border: 1px solid var(--line-2);
+  color: var(--text-hi); font-size: max(.16rem, 11px); line-height: 1.3; white-space: nowrap;
   animation: ot-in var(--t-slow) var(--ease-out);
 }
-.otwarn__icon { width: .24rem; height: .24rem; object-fit: contain; flex: none; color: var(--red-premium); }
-.otwarn__tag { font-family: var(--font-num); font-size: .13rem; font-weight: 700; letter-spacing: .1em; padding: 0 .05rem; background: #e2262a; color: #fff; line-height: 1.35; }
-.otwarn__txt b { color: #fff; font-size: .2rem; }
-.otwarn__lost { font-size: .13rem; color: rgba(255, 222, 222, .75); }
-.otwarn__lost b { color: #fff; }
-.otwarn--pending { border-style: dashed; }
+.otwarn__icon { width: max(.24rem, 13px); height: max(.24rem, 13px); object-fit: contain; flex: none; color: var(--red-premium); }
+.otwarn__txt b { color: var(--red-premium); font-size: max(.2rem, 13px); line-height: 1; }
+.otwarn__lost, .otwarn__lost b { font-size: max(.14rem, 10px); }
+.otwarn__lost { color: var(--text-md); }
+.otwarn__lost b { color: var(--text-hi); }
+/* a long sentence (the English countdown) takes two lines */
+.otwarn--pending { white-space: normal; text-wrap: balance; }
 .otwarn--pending .otwarn__icon { animation: blink 1s steps(2, end) infinite; }
-.otwarn--drain { animation: ot-in var(--t-slow) var(--ease-out), ot-pulse 1s ease-in-out infinite; }
-.otwarn__blood { display: grid; place-items: center; width: .5rem; height: .28rem; flex: none; background: radial-gradient(closest-side, rgba(255, 40, 40, .9), rgba(255, 40, 40, 0)); }
-.otwarn--drain .otwarn__icon { color: #fff; }
+.otwarn--drain { border-color: var(--red-premium); }
+.otwarn__blood { display: grid; place-items: center; flex: none; }
 .otwarn__tick {
-  position: absolute; left: .18rem; top: -.04rem; font-size: .2rem; font-weight: 700; color: var(--red-premium);
-  text-shadow: 0 0 .06rem rgba(0, 0, 0, .9); pointer-events: none; animation: ot-tick 1s var(--ease-out) forwards;
+  position: absolute; left: max(.16rem, 9px); top: -.04rem; font-size: max(.2rem, 13px); font-weight: 700; color: var(--red-premium);
+  text-shadow: 0 1px 2px #000; pointer-events: none; animation: ot-tick 1s var(--ease-out) forwards;
 }
+/* 740 wide: no room for the lost count before the bond strip; the top bar's LP tower shows the same −N */
+@media (max-width: 760px) { .otwarn__lost { display: none; } .otwarn--pending { font-size: 10px; } }
 @keyframes ot-in { from { opacity: 0; transform: translateY(-.06rem); } }
-@keyframes ot-pulse { 0%, 100% { box-shadow: 0 0 .12rem rgba(255, 36, 36, .3); } 50% { box-shadow: 0 0 .32rem rgba(255, 36, 36, .75); border-color: #ff6a6a; } }
 @keyframes ot-tick { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-.3rem); } }
-@media (prefers-reduced-motion: reduce) { .otwarn, .otwarn--drain, .otwarn__tick, .otwarn--pending .otwarn__icon { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .otwarn, .otwarn__tick, .otwarn--pending .otwarn__icon { animation: none; } }
 
 .roundbox { display: flex; align-items: center; gap: .08rem; }
 .roundbox__label { font-size: .16rem; color: var(--text-lo); letter-spacing: .08em; }
