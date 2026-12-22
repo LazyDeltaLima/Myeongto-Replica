@@ -227,7 +227,8 @@ export function GameScreen() {
   // briefing and the band draft run
   const bootVs = useStore((s) => s.vsLoading !== false, Object.is, settingsStore);
   useEffect(() => { if (gd.ready) bootScreen(bootVs).preload(); }, [gd.ready, bootVs]);
-  // room chat (local patch) on the briefing / draft / result screens; the match screen has its own in the corner
+  // room chat (local patch) on the briefing / draft / result screens (the result screen draws it in its button group);
+  // the match screen has its own in the corner
   const coopRoom = useStore((s) => s.room?.mode === 'coop');
   const [chatOpen, setChatOpen] = useState(false);
   // the match's end (settle_ending_dialog, ui/battleArt.js SettleEnding): when m.result lands on a match on screen, its
@@ -257,7 +258,7 @@ export function GameScreen() {
   // keeps its field until the result lands — the result screen without one read 模拟失败 for a moment (even after a
   // win), and the field mounted again for the ending showed the battle loading screen
   else if (!hasResult && mode === 'result' && endRef.current.onField) body = html`<${MatchScreen} />`;
-  else if (hasResult || mode === 'result') body = html`<${ResultScreen} />`;
+  else if (hasResult || mode === 'result') body = html`<${ResultScreen} chat=${coopRoom ? html`<${GameChat} open=${chatOpen} onToggle=${setChatOpen} />` : null} />`;
   else if (mode === 'briefing') body = html`<${BriefingScreen} />`;
   else if (mode === 'draft') body = html`<${BandDraftScreen} />`;
   else if (mode === 'diyChoose') body = html`<${DiyChooseScreen} />`;
@@ -265,7 +266,7 @@ export function GameScreen() {
   endRef.current.onField = body.type === MatchScreen;
   return html`${body}
     ${ending ? html`<${SettleEnding} status=${ending.status} portrait=${ending.portrait} onDone=${() => { endRef.current.ending = null; setEndTick((x) => x + 1); }} />` : null}
-    ${coopRoom && !ending && (hasResult || mode === 'result' || mode === 'briefing' || mode === 'draft' || mode === 'diyChoose') ? html`<div class="gchat-float"><${GameChat} open=${chatOpen} onToggle=${setChatOpen} /></div>` : null}
+    ${coopRoom && !ending && body.type !== ResultScreen && (hasResult || mode === 'result' || mode === 'briefing' || mode === 'draft' || mode === 'diyChoose') ? html`<div class="gchat-float"><${GameChat} open=${chatOpen} onToggle=${setChatOpen} /></div>` : null}
     ${(away || autoplay) && !hasResult && mode !== 'result' && !ended ? html`<${AwayOverlay} />` : null}
     ${ended && !hasResult && mode !== 'result' ? html`<${MatchEnded} />` : null}
     ${/* the match screen draws its own: the briefing and the draft would otherwise sit dead with no word */ ''}

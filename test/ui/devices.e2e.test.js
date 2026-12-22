@@ -290,6 +290,11 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
       // the match screens (the mock's prep carries a full bond strip under 本局信息 / 敌方信息, a full shop) and a dialog
       for (const q of ['phase=PREP', 'phase=COMBAT', 'phase=BAND_DRAFT', 'phase=RESULT']) {
         const { page, problems } = await open(dev, q);
+        if (q === 'phase=RESULT') { // with 피드백 보내기 on, as on a live server: the chat stands beside it
+          await page.evaluate(async () => { (await import('/js/ui/feedback.js')).feedbackStore.set({ enabled: true, issues: null }); });
+          await page.waitForSelector('.result__feedback', { timeout: 5000 });
+          await sleep(200);
+        }
         assert.deepEqual(await touchAreaThefts(page), [], `${dev} ${q}`);
         if (q === 'phase=PREP') {
           await page.evaluate(() => document.querySelector('.gm__more')?.click());

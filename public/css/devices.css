@@ -71,7 +71,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-confirm, .lo-seg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
   .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
-  .lo-bbar__tier) {
+  .lo-bbar__tier, .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more) {
   position: relative;
 }
 .sp-coarse :is(.readybtn, .toolbtn, .lo-bbar__tier)::after,
@@ -83,7 +83,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope,
   .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-confirm, .lo-seg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
-  .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch):where(:not(.readybtn, .toolbtn))::before {
+  .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
+  .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
   width: max(100%, var(--tap-w, var(--tap-min))); height: max(100%, var(--tap-h, var(--tap-min)));
@@ -124,6 +125,22 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* the leader ranking's 隐藏 / 显示 (ui/avatarBadges.js BossDamagePanel) sits under 放弃战斗 on a phone: it grows downwards
    only, over its own rows (no control), never up into that button */
 .bdmg { --tap-top: 0%; --tap-ty: 0%; }
+/* the settlement screen (css/screens/result.css). Tabs: joined cells, so not sideways (the cell itself is --tap-min
+   wide) and upwards to the list's top edge — the scroller clips there, so it takes the free space above with the same
+   negative margin — then downwards for the rest */
+.sp-coarse .result__players { margin-top: -.2rem; padding-top: .2rem; }
+.sp-coarse .result__tabs { --tap-top: 100%; --tap-ty: calc(-100% + 9px); }
+.sp-coarse .result__tabs .tabs__tab { min-width: var(--tap-min); justify-content: center; }
+/* the round switch and 도와준 / 도움 받은 쪽: joined cells, downwards only (the pool text and bars below press nothing) */
+.rch-seg-ctl { --tap-w: 100%; --tap-top: 0%; --tap-ty: 0%; }
+/* player chips wrap to several lines (8 players): they grow only inside the row gap (100% is inside the border) */
+.sp-coarse .rch-legend { row-gap: 8px; --tap-w: 100%; --tap-h: calc(100% + 10px); }
+/* sortable column heads: downwards only, over the first rows (no control); the chips are above */
+.rch-colh { --tap-top: 0%; --tap-ty: 0%; }
+/* the foot group: 返回同盟 upwards, 피드백 보내기 and the chat downwards (.14rem apart) */
+.result__foot > .btn { --tap-top: 100%; --tap-ty: -100%; }
+.result__foot > .result__feedback { --tap-top: 0%; --tap-ty: 0%; }
+.result__chat .gchat__btn { --tap-w: 100%; --tap-top: 0%; --tap-ty: 0%; }
 /* the top bar's 本局信息 / 敌方信息 sit on the screen's top edge with the bond chips 4 px under them: upwards, and
    down only into that gap */
 .gtop__iconbtn, .enemybtn { --tap-top: 100%; --tap-ty: calc(-100% + 5px); }

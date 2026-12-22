@@ -1,6 +1,8 @@
 // Result screen (research 06 §10.6): victory / defeat hero with rounds passed, boss medallions, and a
 // card per player — band, final lineup avatars with elite marks, stats, title (评语) with its icon —
-// plus 返回同盟 and, local patch, 피드백 보내기 (ui/feedback.js: only on the live screen, while the server keeps feedback).
+// plus 返回同盟 and, local patch, 피드백 보내기 (ui/feedback.js: only on the live screen, while the server keeps feedback). In a
+// co-op room the room chat's button stands in the same group (screens/game.js hands it over; floating bottom-left it took
+// those buttons' presses).
 //
 // Expected m.result (free-form in DESIGN §8.2; fields read tolerantly, see gameLogic.normalizeResult):
 //   { victory, roundsPassed, lastRound?, hiddenCleared?, bossId?, hiddenBossId?, difficulty?, modeId?, durationMs?,
@@ -170,25 +172,25 @@ function AscensionResult({ res, myId }) {
   </div>`;
 }
 
-/** RESULT screen of the match on screen: reads the store; 返回同盟 / 返回大厅 drops the match. */
-export function ResultScreen() {
+/** RESULT screen of the match on screen: reads the store; 返回同盟 / 返回大厅 drops the match. @param {{ chat?: unknown }} props `chat`: the co-op room's chat button */
+export function ResultScreen({ chat = null }) {
   const res = useStore((s) => s.match.result);
   const pub = useStore((s) => s.match.public);
   const myId = useStore((s) => s.me.playerId);
   const hasRoom = useStore((s) => !!s.room);
   const back = () => store.set({ match: emptyMatch() });
   return html`<${ResultView} res=${res} pub=${pub} myId=${myId} backLabel=${hasRoom ? t('返回同盟') : t('返回大厅')} onBack=${back}
-    extra=${html`<${FeedbackButton} />`} top=${html`<${AscensionResult} res=${res} myId=${myId} />`} />`;
+    chat=${chat} extra=${html`<${FeedbackButton} />`} top=${html`<${AscensionResult} res=${res} myId=${myId} />`} />`;
 }
 
 /**
  * The settlement view of one m.result payload — the live screen above, and the stats page's re-view of a stored match
  * (screens/stats.js, which hands it the payload recordToResult rebuilt; `quiet`: no settlement jingle).
  * `extra`: more buttons beside the back button (the live screen's 피드백 보내기); `top`: what goes over the 同盟成员 cards
- * (the live screen's 升天 box).
- * @param {{ res: Bag | null, pub?: Pub | null, myId?: string|null, backLabel: string, onBack: () => void, quiet?: boolean, extra?: unknown, top?: unknown }} props
+ * (the live screen's 升天 box); `chat`: the room chat's button, in the back button's group.
+ * @param {{ res: Bag | null, pub?: Pub | null, myId?: string|null, backLabel: string, onBack: () => void, quiet?: boolean, chat?: unknown, extra?: unknown, top?: unknown }} props
  */
-export function ResultView({ res, pub = null, myId = null, backLabel, onBack, quiet = false, extra = null, top = null }) {
+export function ResultView({ res, pub = null, myId = null, backLabel, onBack, quiet = false, chat = null, extra = null, top = null }) {
   const gd = useGameData();
   const r = normalizeResult(res, pub ?? /** @type {Pub} */ ({}));
   // html.sp-result: toasts move over the hero column (result.css) — at the top centre they covered the tab row
@@ -217,7 +219,7 @@ export function ResultView({ res, pub = null, myId = null, backLabel, onBack, qu
   const settleLogo = seasonSettleLogo(res?.season || data.season());
   const defaultLogo = html`<${Sprite} k="entry/season_logo_settle" class="result__logoimg" fallback=${html`<${MicroLabel} tone="mint">STRONGHOLD PROTOCOL</${MicroLabel}>`} />`;
 
-  return html`<div class=${cx('screen', 'result', r.victory ? 'is-win' : 'is-lose')}>
+  return html`<div class=${cx('screen', 'result', r.victory ? 'is-win' : 'is-lose', chat && 'has-chat')}>
     <div class="result__bg" aria-hidden="true" style=${bg ? `--result-bg:url("${bg}")` : undefined}></div>
     <div class="result__grid" aria-hidden="true"></div>
     <main class="result__main">
@@ -242,6 +244,7 @@ export function ResultView({ res, pub = null, myId = null, backLabel, onBack, qu
         ${mins ? html`<p class="result__time t-lo">${tParts('本局耗时 {n} 分钟', { n: html`<b class="num">${mins}</b>`, mins })}</p>` : null}
         <footer class="result__foot">
           <${Button} variant="primary" size="xl" icon="chevronLeft" onClick=${onBack}>${backLabel}<//>
+          ${chat ? html`<div class="result__chat">${chat}</div>` : null}
           ${extra}
         </footer>
       </section>

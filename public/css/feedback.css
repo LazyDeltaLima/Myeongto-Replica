@@ -5,7 +5,9 @@
 .result__foot { display: grid; width: max-content; gap: .14rem; }
 @media (max-height: 500px) {
   .result__main { padding-top: .2rem; padding-bottom: .2rem; }
-  .result__hero { gap: .08rem; padding-top: .1rem; }
+  .result__hero { gap: .08rem; padding-top: 0; }
+  .result__headline { font-size: .72rem; } /* one line */
+  .result__sub { letter-spacing: .02em; }
   .result__foot { gap: .08rem; padding-top: .1rem; }
 }
 
