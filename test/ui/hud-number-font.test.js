@@ -166,8 +166,7 @@ test('the numeral face: --font-num is Lexend Exa pinned at 500, the official Bol
 });
 
 test('roman numerals that always show as text go through Roman (Krona One), fallbacks of official sprites stay plain', () => {
-  // maintainer decision 2026-11-19: the shop level's face for the loadout tier bar and tier filter, the S.W.E.E.P.
-  // tier tags, the custom rules' tier row and the console's tier marks; the text fallbacks of official sprites (tier
+  // maintainer decision 2026-11-19: the shop level's face for the loadout tier bar and tier filter, the custom rules' tier row and the console's tier marks; the text fallbacks of official sprites (tier
   // chips, the loadout tier mark, the DIY tags, the bond phase) stay as they are (on hold)
   const read = (f) => readFileSync(path.join(ROOT, f), 'utf8');
   const theme = read('public/css/theme.css').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -175,7 +174,6 @@ test('roman numerals that always show as text go through Roman (Krona One), fall
   assert.match(read('public/js/ui/components.js'), /export function Roman\(\{ n \}\) \{\n {2}return html`<span class="roman">\$\{roman\(n\)\}<\/span>`;/);
   const uses = {
     'public/js/screens/loadout.js': ['<span class="lo-bbar__roman num"><${Roman} n=${tier} /></span>', '<span class="num"><${Roman} n=${tier} /></span></button>'],
-    'public/js/screens/sweep.js': ['<span class="sw-op__tier"><${Roman} n=${c.tier} /></span>'],
     'public/js/ui/customRules.js': ["${row(t('阶级'), tiers.map((k) => html`<${Roman} n=${k} />`))}"],
     'public/js/ui/consolePanel.js': [': html`<${Roman} n=${n} />`}</b>', '[n, html`<${Roman} n=${n} />`]'],
   };
