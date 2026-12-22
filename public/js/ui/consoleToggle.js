@@ -1,4 +1,4 @@
-// 콘솔 모드: the solo room's 「콘솔 모드」 switch (screens/room.js), right of 干员调配 in the same button shape, amber while
+// 콘솔 모드: the solo room's 「콘솔 모드」 switch (screens/room.js), right of 干员调配 in the same button shape, mint while
 // on (maintainer decision 2026-11-15). room.setConsole { on } (server/local-patch.js): the room's own player, before the
 // match; room.state `console` is the truth the button shows. Kept out of consolePanel.js so the room screen does not load
 // the whole panel. Styles: css/console-panel.css .cxp-toggle.

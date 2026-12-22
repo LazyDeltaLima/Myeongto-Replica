@@ -432,12 +432,17 @@
 .bcd .bcd__btn.is-ok .bcd__btnbg { left: calc(var(--pu) * -8.68); right: calc(var(--pu) * -8.68); bottom: calc(var(--pu) * 10.06);
   border-width: 0 calc(var(--pu) * 322) 0 calc(var(--pu) * 22); border-image: var(--cd-green) 0 322 0 22 fill / 0 calc(var(--pu) * 322) 0 calc(var(--pu) * 22); }
 .bcd .bcd__group { position: absolute; left: 50%; top: 50%; height: calc(var(--pu) * 60); transform: translate(-50%, calc(-50% - var(--pu) * 14.5));
-  display: flex; align-items: center; gap: calc(var(--pu) * 15); font-family: var(--font-cjk); font-size: calc(var(--pu) * 26); line-height: 1; white-space: nowrap; }
+  display: flex; align-items: center; gap: calc(var(--pu) * 15); font-family: var(--font-cjk); font-size: calc(var(--pu) * 26); line-height: 1.45; white-space: nowrap; }
 .bcd .bcd__group span { position: static; line-height: 1.5; }
 .bcd .bcd__btn.is-ok .bcd__group { transform: translate(calc(-50% - var(--pu) * 18), calc(-50% - var(--pu) * 14.5)); color: #051511; }
 .bcd .bcd__icon { position: relative; flex: none; width: calc(var(--pu) * 43); height: calc(var(--pu) * 43); background: var(--cd-cancel) center / 100% 100% no-repeat; }
 .bcd .bcd__btn.is-ok .bcd__icon { width: calc(var(--pu) * 45); height: calc(var(--pu) * 45); background-image: var(--cd-check); filter: brightness(0); }
 .bcd .bcd__btn:focus-visible { outline: 2px solid rgba(255, 255, 255, .6); outline-offset: calc(var(--pu) * -14); }
+/* 「콘솔 끝내기」 (ui/consolePanel.js ConsoleEndDialog, three answers): the green one keeps the official width (half), its
+   words centred in front of the sprite's machinery (the right 205 units); the middle one has our exit icon */
+.bcd.cxp-end .bcd__btn.is-ok { flex: 2 1 0; }
+.bcd.cxp-end .bcd__btn.is-ok .bcd__group { left: calc((100% - var(--pu) * 205) / 2); transform: translate(-50%, calc(-50% - var(--pu) * 14.5)); }
+.bcd.cxp-end .bcd__group .icon { position: static; width: calc(var(--pu) * 43); height: calc(var(--pu) * 43); }
 
 @media (prefers-reduced-motion: reduce) { .bart, .bart *, .bload, .bload *, .btip, .ctrans, .ctrans * { animation: none !important; } }
 

@@ -7,7 +7,7 @@
 // tier, core / add-on bond and name filters; a tap adds to the hand, a 自选 pick opens its small window: tier, normal /
 // elite, skill, module), 장비 (con.addItem), 적 (con.addEnemy: normal, elite and the season's 悬赏 bosses; the next battle's queue), 라운드 (con.jumpRound to any
 // round, the 완성 보드 block con.presetBoard, the leaders con.setBoss, the funds pin, 规程's unlimited active 指令 con.bandUnlimited, 콘솔 끝내기 → con.end), 맹약
-// (con.setLayers per bond, core and add-on apart, 「↺ 초기화」 con.resetLayers: every bond to 0). The head holds 「✎ 제보」 (the settlement
+// (con.setLayers per bond, core and add-on apart, 「초기화」 con.resetLayers: every bond to 0). The head holds 「제보」 (the settlement
 // screen's feedback window, during the match; the server attaches the console log) in a console match. ` (Backquote)
 // folds / unfolds it, a press outside folds it (remembered per browser); folded, a 「CONSOLE」 tab stays at the top left. When the match goes back
 // to a prep instead of ending (m.private.console.note), a notice shows once. On a phone (short and touch) it is a sheet
@@ -15,7 +15,7 @@
 // on m.private changes, the icon grid only for the open tab (docs/rules/render.md 「함정」).
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
-import { html, roman, Roman, tierChipUrl, TierChip, Dropdown } from './components.js';
+import { html, roman, Roman, tierChipUrl, TierChip, Dropdown, Icon } from './components.js';
 import { BondDisc } from './components.js';
 import { act } from './gameActions.js';
 import { toast, toastError } from './toasts.js';
@@ -62,6 +62,8 @@ const TAB_PREF = 'consoleTab';
 const NOTE_MS = 7000;
 const NONE = 'none';
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
+// a cell's name may also wrap after a dot or hyphen: 「Miss.Christine」 has no space to break at
+const breakable = (/** @type {string} */ name) => String(name).split(/([.·-])(?=\S)/).flatMap((s, i) => (i % 2 ? [s, html`<wbr />`] : [s]));
 
 const TABS = [['ops', N_('干员')], ['items', N_('装备')], ['enemies', N_('敌人')], ['round', N_('回合')], ['bonds', N_('盟约')]];
 // the fold glyph (a panel with its edge arrow): the head's fold button and the phone rail's (maintainer decision
@@ -140,7 +142,7 @@ export function ConsolePanel({ con, pub, priv, phase }) {
   const head = html`<div class="cxp__head">
     <span class="cxp__tag">CONSOLE</span><b class="cxp__title">${t('控制台')}</b>
     <span class="cxp__sub" title=${live ? t('自由更改干员、装备、敌人、回合、首领与盟约层数；不结算，也不计入统计、成就和战绩') : null}>${live ? t('不计入统计、成就和战绩') : t('本地调试')}</span>
-    ${live && feedbackOn ? html`<button type="button" class="cxp__fb" onClick=${() => setFb(true)}>✎ ${t('报错')}</button>` : null}
+    ${live && feedbackOn ? html`<button type="button" class="cxp__fb" onClick=${() => setFb(true)}><${Icon} name="edit" />${t('报错')}</button>` : null}
     <button type="button" class="cxp__x" aria-label=${t('收起')} title=${foldTip} onClick=${() => toggle(false)}>${FOLD_ICON}</button>
   </div>`;
   const tabs = html`<div class="cxp__tabs" role="tablist">
@@ -207,9 +209,9 @@ function ConsoleEndDialog({ live, onClose }) {
   const end = async (/** @type {object} */ fields) => { onClose(); await act('con.end', fields, { sfx: false }); };
   const text = live ? t('结束控制台吗？结算画面只用于查看，不会计入记录。') : t('结束本局吗？（本地调试：结算照常记录）');
   if (!art) return null;
-  /** @param {string} cls @param {string} label @param {() => void} onClick @param {boolean} [icon] */
+  /** `icon`: true = the official picture (取消 / 确认), a name = our Icon. @param {string} cls @param {string} label @param {() => void} onClick @param {boolean | string} [icon] */
   const btn = (cls, label, onClick, icon = true) => html`<button type="button" class=${cx('bcd__btn', cls)} onClick=${onClick}>
-    <i class="bcd__btnbg" aria-hidden="true"></i><span class="bcd__group">${icon ? html`<i class="bcd__icon" aria-hidden="true"></i>` : null}<span>${label}</span></span></button>`;
+    <i class="bcd__btnbg" aria-hidden="true"></i><span class="bcd__group">${typeof icon === 'string' ? html`<${Icon} name=${icon} />` : icon ? html`<i class="bcd__icon" aria-hidden="true"></i>` : null}<span>${label}</span></span></button>`;
   return html`<div class=${cx('bart', 'bcd', 'cxp-end', art.cls)} style=${art.style} role="dialog" aria-modal="true" aria-label=${text}>
     <i class="bcd__blur" aria-hidden="true"></i>
     <div class="bcd__band" style=${'top:calc(50% - var(--pu) * (39.05 + 257.09 / 2));height:calc(var(--pu) * 257.09)'}>
@@ -217,7 +219,7 @@ function ConsoleEndDialog({ live, onClose }) {
     </div>
     <div class="bcd__btns" style=${'top:calc(50% - var(--pu) * (-140 + 103 / 2));height:calc(var(--pu) * 103)'}>
       ${btn('is-cancel', t('取消'), onClose)}
-      ${live ? btn('is-cancel', t('回到同盟'), () => end({ to: 'lobby' }), false) : btn('is-cancel', t('以失败结算'), () => end({ to: 'result', victory: false }), false)}
+      ${live ? btn('is-cancel', t('回到同盟'), () => end({ to: 'lobby' }), 'exit') : btn('is-cancel', t('以失败结算'), () => end({ to: 'result', victory: false }), false)}
       ${live ? btn('is-ok', t('前往结算画面'), () => end({ to: 'result' })) : btn('is-ok', t('以胜利结算'), () => end({ to: 'result', victory: true }))}
     </div>
   </div>`;
@@ -235,9 +237,9 @@ function TierSeg({ value, onChange }) {
   </span>`;
 }
 
-/** @template V @param {{ value: V, options: [V, unknown][], onChange: (v: V) => void, amber?: boolean }} props */
-function Seg({ value, options, onChange, amber = false }) {
-  return html`<span class=${cx('cxp__seg', amber && 'amber')}>${options.map(([v, label]) => html`<b key=${v} class=${cx(value === v && 'on')} onClick=${() => onChange(v)}>${label}</b>`)}</span>`;
+/** @template V @param {{ value: V, options: [V, unknown][], onChange: (v: V) => void }} props */
+function Seg({ value, options, onChange }) {
+  return html`<span class="cxp__seg">${options.map(([v, label]) => html`<b key=${v} class=${cx(value === v && 'on')} onClick=${() => onChange(v)}>${label}</b>`)}</span>`;
 }
 
 /**
@@ -288,7 +290,7 @@ function OpsTab({ con, priv, prep }) {
   const popEntry = pop ? entries.find((e) => e.key === pop.key) : null;
   return html`
     <div class="cxp__row"><span class="cxp__k">${t('阶级')}</span><${TierSeg} value=${tier} onChange=${setTier} /><span class="cxp__sp"></span>
-      <${Seg} amber value=${elite} options=${[[false, t('普通')], [true, t('精锐')]]} onChange=${setElite} /></div>
+      <${Seg} value=${elite} options=${[[false, t('普通')], [true, t('精锐')]]} onChange=${setElite} /></div>
     <div class="cxp__row"><span class="cxp__k">${t('类型')}</span>
       <${Seg} value=${bond === DIY ? DIY : bond ? 'x' : ''} options=${[['', t('全部')], [DIY, t('自选')]]} onChange=${setBond} /></div>
     <div class="cxp__row top"><span class="cxp__bk">${t('核心')}</span><span class="cxp__bonds">${bonds.filter((b) => b.isCore).map(chip)}</span></div>
@@ -299,7 +301,7 @@ function OpsTab({ con, priv, prep }) {
       ${shown.map((e) => html`<button key=${e.key} type="button" class=${cx('cxp__cell', e.hidden && 'hid')} disabled=${!prep} onClick=${(/** @type {{ currentTarget: HTMLElement }} */ ev) => add(e, ev)} title=${e.name}>
         <${Pic} src=${avatar(e)} tier=${e.kind === 'diy' ? 0 : e.tiers[0]}>
           ${e.kind === 'diy' ? html`<span class="cxp__flag cxp__flag--diy">${t('自选')}</span>` : e.hidden ? html`<span class="cxp__flag">${t('隐藏')}</span>` : null}
-        <//><span class="nm">${e.name}</span></button>`)}
+        <//><span class="nm">${breakable(e.name)}</span></button>`)}
     </div>
     ${popEntry ? html`<${DiyPop} key=${popEntry.key} entry=${popEntry} at=${/** @type {NonNullable<typeof pop>} */ (pop).at} priv=${priv} tierF=${tier} prep=${prep} onClose=${() => setPop(null)} />` : null}`;
 }
@@ -372,10 +374,10 @@ function DiyPop({ entry, at, priv, tierF, prep, onClose }) {
   };
   return html`<div class="cxp__pop" ref=${ref} role="dialog" aria-label=${entry.name}>
     <div class="ttl"><img src=${skinAvatarUrl(m, { charId: cand.charId }, { own: true }) || ''} alt="" /><span><b>${entry.name}</b><small>${t('自选干员')}</small></span>
-      <span class="cxp__sp"></span><button type="button" class="cxp__x" aria-label=${t('关闭')} onClick=${onClose}>×</button></div>
+      <span class="cxp__sp"></span><button type="button" class="cxp__x" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button></div>
     <div class="cxp__row"><span class="cxp__k">${t('阶级')}</span>
       <${Seg} value=${tier} options=${Object.keys(cand.tiers).map(Number).map((n) => [n, html`<${Roman} n=${n} />`])} onChange=${setTier} /><span class="cxp__sp"></span>
-      <${Seg} amber value=${elite} options=${[[false, t('普通')], [true, t('精锐')]]} onChange=${setElite} /></div>
+      <${Seg} value=${elite} options=${[[false, t('普通')], [true, t('精锐')]]} onChange=${setElite} /></div>
     <div class="cxp__sk">${rec.skills.map((s) => html`<span key=${s.index} class=${cx(skill === s.index && 'on')} onClick=${() => setSkill(s.index)}>
       <b>S${s.index + 1}</b>${skillName(s)}</span>`)}</div>
     ${elite ? html`<div class="cxp__row"><span class="cxp__k">${t('模组')}</span>
@@ -398,7 +400,7 @@ function ItemsTab({ prep }) {
   const add = async (/** @type {ItemEntry} */ e) => { if (busy) return; setBusy(true); await send('con.addItem', { itemId: e.key, golden }); setBusy(false); };
   return html`
     <div class="cxp__row"><span class="cxp__k">${t('阶级')}</span><${TierSeg} value=${tier} onChange=${setTier} /><span class="cxp__sp"></span>
-      <${Seg} amber value=${golden} options=${[[false, t('普通')], [true, t('强化')]]} onChange=${setGolden} /></div>
+      <${Seg} value=${golden} options=${[[false, t('普通')], [true, t('强化')]]} onChange=${setGolden} /></div>
     <div class="cxp__row"><input type="search" class="cxp__search" value=${query} placeholder=${t('搜索装备名称 / 效果')} aria-label=${t('搜索装备名称 / 效果')}
       onInput=${(/** @type {InputEv} */ e) => setQuery(String(e.currentTarget.value).slice(0, 24))} /><span class="cxp__count">${t('{n} 件', { n: shown.length })}</span></div>
     <div class="cxp__grid g6">
@@ -406,7 +408,7 @@ function ItemsTab({ prep }) {
         return html`<button key=${e.key} type="button" class="cxp__cell" disabled=${!prep} onClick=${() => add(e)} title=${e.name}>
           <span class="cxp__pic item" style=${rar ? `--rar:url("${rar}")` : undefined}>${itemIconUrl(m, rec) ? html`<img src=${itemIconUrl(m, rec)} alt="" loading="lazy" />` : null}
             ${e.magic ? html`<span class="cxp__flag cxp__flag--magic">${t('特殊')}</span>` : golden ? html`<span class="cxp__flag cxp__flag--elite">${t('强化')}</span>` : null}</span>
-          <span class="nm">${e.name}</span></button>`; })}
+          <span class="nm">${breakable(e.name)}</span></button>`; })}
     </div>`;
 }
 
@@ -443,14 +445,14 @@ function EnemiesTab({ con, prep }) {
         <${Pic} kind="enemy" src=${enemyIconUrl(m, e.key)}>${e.rank === 'ELITE' ? html`<span class="cxp__flag cxp__flag--elite">${t('精英')}</span>`
           : e.rank === 'BOSS' ? html`<span class="cxp__flag cxp__flag--boss">${t('首领')}</span>` : null}
           ${e.twin ? html`<span class="cxp__flag cxp__flag--hp num">HP ${e.hp}</span>` : null}<//>
-        <span class="nm">${e.name}</span></button>`)}
+        <span class="nm">${breakable(e.name)}</span></button>`)}
     </div>
     ${queued.length ? html`<div class="cxp__queue">
       <div class="h"><span>${t('下一场作战（第{round}回合）一起出现', { round: (con.boss?.at || 0) + 1 })}</span>
         <button type="button" class="cxp__btn ghost sm" disabled=${busy || !prep} onClick=${() => clear()}>${t('清空')}</button></div>
       <div class="cxp__qlist">${queued.map((x) => html`<span key=${x.enemyKey} class="cxp__q">
         ${enemyIconUrl(m, x.enemyKey) ? html`<img src=${enemyIconUrl(m, x.enemyKey)} alt="" />` : null}${name(x.enemyKey)} <b class="num">×${x.count}</b>
-        <i role="button" tabIndex="0" aria-label=${t('移除')} onClick=${() => prep && !busy && clear(x.enemyKey)}>×</i></span>`)}</div>
+        <i role="button" tabIndex="0" aria-label=${t('移除')} onClick=${() => prep && !busy && clear(x.enemyKey)}><${Icon} name="close" /></i></span>`)}</div>
     </div>` : null}`;
 }
 
@@ -478,7 +480,7 @@ function RoundTab({ con, pub, prep, onEnd }) {
   const label = (/** @type {number} */ r) => (r === at ? t('当前') : r === boss.round ? t('最终攻势') : r === boss.hiddenRound ? t('隐秘核心') : (con.rounds?.sp || []).includes(r) ? t('机变') : '');
   /** @param {string} id @param {boolean} on @param {object} f */
   const bossCell = (id, on, f) => { const rec = data.lookup('bosses', id); return html`<button key=${id} type="button" class=${cx('cxp__boss', on && 'on')} disabled=${busy} onClick=${() => setBoss(f)} title=${rec?.name || id}>
-    <${Pic} kind="boss" src=${enemyIconUrl(m, rec?.enemyKey) || enemyIconUrl(m, rec?.handbookId)} /><span class="nm">${rec?.name || id}</span></button>`; };
+    <${Pic} kind="boss" src=${enemyIconUrl(m, rec?.enemyKey) || enemyIconUrl(m, rec?.handbookId)} /><span class="nm">${breakable(rec?.name || id)}</span></button>`; };
   return html`
     <div class="cxp__sec">${t('回合跳转')} <em>${t('当前第{round}回合', { round: at })}</em></div>
     <div class="cxp__track">${rounds.map((r) => html`<button key=${r} type="button" onClick=${() => setTarget(r)}
@@ -498,8 +500,8 @@ function RoundTab({ con, pub, prep, onEnd }) {
     ${boss.hiddenBosses?.length ? html`<div class="cxp__sub2">${t('隐秘核心（第{round}回合）', { round: boss.hiddenRound })}</div>
       <div class="cxp__bosses">${boss.hiddenBosses.map((id) => bossCell(id, id === boss.hiddenBossId, { hidden: id }))}</div>` : null}
     <div class="cxp__sec">${t('其他')}</div>
-    <button type="button" class=${cx('cxp__chk', con.fundsPin && 'on')} disabled=${busy} onClick=${funds}><i>${con.fundsPin ? '✓' : ''}</i><span>${t('资金固定为 {pinValue}', { pinValue: con.pinValue })}</span></button>
-    ${con.bandUnlimited != null ? html`<button type="button" class=${cx('cxp__chk', con.bandUnlimited && 'on')} disabled=${busy} onClick=${unlimited}><i>${con.bandUnlimited ? '✓' : ''}</i>
+    <button type="button" class=${cx('cxp__chk', con.fundsPin && 'on')} disabled=${busy} onClick=${funds}><i>${con.fundsPin ? html`<${Icon} name="check" />` : null}</i><span>${t('资金固定为 {pinValue}', { pinValue: con.pinValue })}</span></button>
+    ${con.bandUnlimited != null ? html`<button type="button" class=${cx('cxp__chk', con.bandUnlimited && 'on')} disabled=${busy} onClick=${unlimited}><i>${con.bandUnlimited ? html`<${Icon} name="check" />` : null}</i>
       <span>${t('主动策略不限使用次数')} <em>${t('费用照常')}</em></span></button>` : null}
     <div class="cxp__row"><button type="button" class="cxp__btn warn" onClick=${onEnd}>${live ? t('结束控制台') : t('结束本局…')}</button>
       <span class="cxp__hint">${live ? t('回到同盟 / 前往结算画面') : t('以胜利 / 失败结算')}</span></div>`;
@@ -557,7 +559,7 @@ function BondsTab({ con, priv, prep }) {
   const core = shown.filter((b) => b.isCore), add = shown.filter((b) => !b.isCore);
   return html`
     <div class="cxp__row"><${Seg} value=${scope} options=${[['all', t('全部')], ['field', `${t('部署中')} ${inList(owned.field).length}`], ['held', `${t('持有中')} ${inList(owned.held).length}`]]} onChange=${setScope} />
-      <span class="cxp__sp"></span><button type="button" class="cxp__btn ghost sm" disabled=${busy || !prep || !Object.values(layers).some((v) => v > 0)} onClick=${reset}>↺ ${t('重置')}</button></div>
+      <span class="cxp__sp"></span><button type="button" class="cxp__btn ghost sm" disabled=${busy || !prep || !Object.values(layers).some((v) => v > 0)} onClick=${reset}><${Icon} name="refresh" />${t('重置')}</button></div>
     <div class="cxp__bl">
       ${core.length ? html`<div class="cxp__bsec">${t('核心盟约')} <b>${core.length}</b><small>CORE</small></div>${core.map(row)}` : null}
       ${add.length ? html`<div class="cxp__bsec">${t('附加盟约')} <b>${add.length}</b><small>ADD-ON</small></div>${add.map(row)}` : null}
