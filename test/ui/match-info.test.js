@@ -309,7 +309,7 @@ test('the in-game 本局信息 tab on a real match: the 盟约信息 dialog\'s M
   h.m.dispose();
   // CSS: the shared blocks at the drawer's size, the dialog's phone floor
   const css = read('public/css/screens/game-panels.css');
-  assert.match(css, /^\.edrawer \.brief-bonds, \.edrawer \.brief-banned \{ flex: none; --ou: max\(var\(--iu\) \* \.405, \.46px\); \}/m, `the drawer's unit — ${DRAWER_RULE}`);
+  assert.match(css, /^\.edrawer \.brief-bonds, \.edrawer \.brief-banned \{ flex: none; --ou: max\(\.0064rem, \.46px\); \}/m, `the drawer's unit — ${DRAWER_RULE}`);
 });
 
 test('the in-game 本局信息 tab\'s strategy block: the client\'s TEAM ID tag on one\'s own, whose it is while scouting a teammate', async () => {

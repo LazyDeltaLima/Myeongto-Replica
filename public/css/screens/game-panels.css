@@ -416,10 +416,10 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .iband__name small { margin-left: .5em; font-size: max(var(--es), 10px); font-weight: 400; color: rgba(255, 255, 255, .6); }
 .iband__desc { margin-top: calc(var(--iu) * 4); font-size: max(var(--et), 11px); line-height: 1.45; color: rgba(255, 255, 255, .6); }
 /* the bonds and banned operators: the strategy draft's 盟约信息 blocks (ui/matchInfo.js MatchInfo, css/screens/briefing.css,
-   one prefab unit = --ou) at the drawer's size (maintainer decisions 2026-11-18, 2026-12-22) — 8 bond items a row on a
-   desktop beside the scrollbar, and on a phone the dialog's floor (.minfo-dlg, css/screens/draft.css), so a long name
-   never reaches its neighbour's */
-.edrawer .brief-bonds, .edrawer .brief-banned { flex: none; --ou: max(var(--iu) * .405, .46px); }
+   one prefab unit = --ou) at the drawer's size (maintainer decisions 2026-11-18, 2026-12-22) — .64 px a unit at
+   1920 × 1080, and on a phone the dialog's floor (.minfo-dlg, css/screens/draft.css), so a long name never reaches its
+   neighbour's */
+.edrawer .brief-bonds, .edrawer .brief-banned { flex: none; --ou: max(.0064rem, .46px); }
 .edrawer .ibd__name { font-size: max(calc(var(--iu) * 8.5), 10px); }
 .edrawer .brief-h { font-size: max(calc(var(--iu) * 17), 12px); }
 .edrawer .brief-legend { margin-top: 0; font-size: max(.13rem, 10px); }
