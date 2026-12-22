@@ -33,7 +33,7 @@ const { draftInfoStatus } = await import('../../public/js/screens/bandDraft.js')
 const { data, getMode } = await import('../../public/js/data.js');
 const { DATA, makeMatch } = await import('../match/harness.js');
 
-await data.loadAll('chess', 'bonds', 'assets', 'config');
+await data.loadAll('chess', 'bonds', 'assets', 'config', 'bands');
 const DATA_BOND = (id) => data.lookup('bonds', id);
 const SRC = (modeId) => ({ bonds: data.list('bonds'), chess: (id) => data.lookup('chess', id), mode: getMode(modeId) });
 
@@ -309,7 +309,22 @@ test('the in-game 本局信息 tab on a real match: the 盟约信息 dialog\'s M
   h.m.dispose();
   // CSS: the shared blocks at the drawer's size, the dialog's phone floor
   const css = read('public/css/screens/game-panels.css');
-  assert.match(css, /^\.edrawer \.brief-bonds, \.edrawer \.brief-banned \{ --ou: max\([^)]*, \.46px\); \}/m, `the drawer's unit — ${DRAWER_RULE}`);
+  assert.match(css, /^\.edrawer \.brief-bonds, \.edrawer \.brief-banned \{ flex: none; --ou: max\(var\(--iu\) \* \.405, \.46px\); \}/m, `the drawer's unit — ${DRAWER_RULE}`);
+});
+
+test('the in-game 本局信息 tab\'s strategy block: the client\'s TEAM ID tag on one\'s own, whose it is while scouting a teammate', async () => {
+  const { InfoTab } = await import('../../public/js/ui/enemyDrawer.js');
+  const h = makeMatch({ mode: 'solo', difficulty: 'HARD', humans: 1, seed: 3 }).start();
+  const pub = h.m.publicView();
+  const block = (props) => [...walk(InfoTab({ pub, onChess() {}, ...props }))].find((v) => v.props?.class === 'iband');
+  const own = block({ priv: { bandId: 'band_bldsk' } });
+  const theirs = block({ priv: { bandId: 'band_bldsk' }, bandId: 'band_bldsk', bandOwner: '博士二' });
+  h.m.dispose();
+  const tags = (v) => [...walk(v)].filter((x) => x.props?.art).map((x) => x.props.art);
+  assert.deepEqual(tags(own), ['team_info', 'info'], DRAWER_RULE);
+  assert.deepEqual(tags(theirs), ['info'], DRAWER_RULE);
+  assert.match(textOf(theirs), /博士二 的策略/);
+  assert.doesNotMatch(textOf(own), /的策略/, 'the own one is named by the tag (and the aria-label)');
 });
 
 // 规程 solo (m.public bondGroups, server phases.js pickBondGroup): the briefing shows the core bonds as the client's two groups

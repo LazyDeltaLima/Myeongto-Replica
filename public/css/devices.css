@@ -70,7 +70,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .crx-fxcard, .rwtag__later, .lo-mod, .dart__tab, .hub-plate, .hub-ach, .tips__tab, .tips__nav, .tips__more, .proto-back, .ally-guide,
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope, .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-confirm, .lo-seg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
-  .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
+  .erow, .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
   .lo-bbar__tier, .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more) {
   position: relative;
 }
@@ -83,7 +83,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .ally-key__spec, .ally-card__bar, .sw-back, .sw-info, .sw-tab, .sw-look, button.sw-eth--sm, .sw-scope,
   .sw-ranks button, .lo-tab, .lo-info, .lo-tbtn, .lo-confirm, .lo-seg button, .lo-toggle, .lo-card__pick, .lo-q, .own-card, .diy-opt__det,
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
-  .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
+  .erow, .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
   .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
@@ -99,6 +99,8 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* rows of buttons that touch: no sideways growth (难度 / 规则, 关闭 · 韩语 · 日语, tabs, the corner's ⋯ ⚙ 📖 ⛶, the room's
    统计 · 设置 · 玩法说明); the 交流 panel inside the corner keeps its own pager areas (below) */
 .set-seg, .dpick, .tabs, .gm__corner, .rs-tools { --tap-w: 100%; }
+/* the 敌方情报 rows (43.5 px beside the 42-unit thumb): only up and down, into the 5 px row gap */
+.elist { --tap-w: 100%; }
 /* the 稍后 button in the reward offer's head (ui/shopBar.js RewardCards) and the module cards of the operator detail
    (.lo-mods wraps with a 0.08rem gap: the cards are already wider than 44 px, so only the height grows, into the gap) */
 /* 稍后 is the last child of the head's column (.rwtag, which clips its children on the themes with sprite art) and sits

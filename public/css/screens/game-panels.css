@@ -350,61 +350,99 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .ttoast__text { margin: 0; font-size: .15rem; line-height: 1.45; color: #d4d4d4; }
 .ttoast__facts { margin-top: .03rem; color: #a8a8a8; font-size: .14rem; }
 
-/* ---- enemy / info drawer ---- */
+/* ---- enemy / info drawer = the client's in-match player window (autochess_hud_player_info_dialog/view_root: 417 × 443 at
+   129.5 / 62.5 from the top left, bg_player_info; docs/rules/ui.md 「본판 정보의 맹약·결장 오퍼레이터를 공식 정보 화면 모양으로」).
+   One prefab unit = --iu: --ui-u, on a phone at least .83 px (6 bond items a row); the texts have px floors. The tabs and
+   the × (ours) stand on the mode row (21–56), the line at 68, the scroller from 71.5. The left edge is the client's or
+   clear of the player list's ready marks, whichever is further right; the insets of a notch are the HUD layer's own. ---- */
+.edrawer, .edrawer ~ .dpanel {
+  --iu: var(--ui-u, .015rem); --et: calc(var(--iu) * 16); --es: calc(var(--iu) * 13);
+  --ed-x: max(var(--ui-u, .015rem) * 129.5, 1.9rem); --ed-y: calc(var(--ui-u, .015rem) * 62.5);
+}
 .edrawer {
-  --bk-c: var(--amber);
-  position: absolute; left: 50%; top: 1.08rem; transform: translateX(-50%); width: 7.4rem; max-height: calc(100% - 4.4rem); z-index: 9;
-  display: flex; flex-direction: column; background: rgba(11, 15, 13, .97); border: 1px solid var(--line-2); box-shadow: 0 .14rem .4rem rgba(0, 0, 0, .65);
+  position: absolute; left: var(--ed-x); top: var(--ed-y); z-index: 9; box-sizing: border-box; width: calc(var(--iu) * 417); max-height: calc(var(--iu) * 443);
+  display: flex; flex-direction: column; background: rgba(11, 15, 13, .6) var(--ed-bg, linear-gradient(180deg, rgba(14, 20, 18, .94), rgba(9, 13, 12, .9))) top / 100% 100% no-repeat;
+  box-shadow: 0 calc(var(--iu) * 8) calc(var(--iu) * 30) rgba(0, 0, 0, .5);
   animation: drawer-in var(--t-slow) var(--ease-out);
 }
-@keyframes drawer-in { from { opacity: 0; transform: translate(-50%, -.2rem); } }
-.edrawer__top { display: flex; align-items: flex-end; justify-content: space-between; padding: .08rem .12rem 0 .16rem; border-bottom: 1px solid var(--line); }
-.edrawer__top .tabs { border-bottom: 0; }
-.edrawer__close { width: .34rem; height: .34rem; margin-bottom: .06rem; display: grid; place-items: center; background: none; border: 1px solid var(--line-2); color: var(--text-lo); }
+/* the ping under the mode's name reaches 60 px under the window's corner, which cut its number: away while the window is open */
+.gtop.has-drawer .bping { visibility: hidden; }
+/* the card one of its rows opened (a card's place is the left edge, over the whole window) stands beside the window, so the
+   other rows stay readable and pressable; its texts end 7.6rem in, the rest is the art's fade */
+.gm .edrawer ~ .dpanel { left: min(var(--ed-x) + var(--iu) * 417, 100% - 7.6rem); right: auto; }
+@keyframes drawer-in { from { opacity: 0; transform: translateY(-.14rem); } }
+/* the head row; the spectator window (ui/spectators.js, css/screens/game.css) has the same row and × in its own sizes */
+.edrawer__top { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+.edrawer__close { width: .34rem; height: .34rem; display: grid; place-items: center; background: none; border: 1px solid var(--line-2); color: var(--text-lo); }
 .edrawer__close .icon { width: .18rem; height: .18rem; }
-.edrawer__body { overflow: auto; padding: .14rem .18rem .18rem; display: flex; flex-direction: column; gap: .12rem; }
-.edrawer__sum { display: flex; align-items: center; justify-content: space-between; gap: .12rem; flex-wrap: wrap; font-size: .15rem; color: var(--text-md); }
-.edrawer__sum b { font-size: .19rem; }
-.edrawer__empty { display: flex; align-items: center; gap: .08rem; justify-content: center; padding: .3rem; color: var(--text-dim); font-size: .16rem; }
+.edrawer .edrawer__top { position: relative; flex: none; box-sizing: border-box; height: calc(var(--iu) * 71.5); padding: calc(var(--iu) * 21.2) calc(var(--iu) * 13.5) calc(var(--iu) * 15.3); border: 0; }
+.edrawer .edrawer__top::after { content: ''; position: absolute; left: calc(var(--iu) * 13.5); top: calc(var(--iu) * 68.2); width: calc(var(--iu) * 390); height: max(1px, var(--iu)); background: rgba(255, 255, 255, .16); }
+.edrawer .tabs { height: 100%; gap: calc(var(--iu) * 20); border-bottom: 0; }
+.edrawer .tabs__tab { height: 100%; padding: 0; font-size: max(var(--et), 12px); line-height: 1.45; letter-spacing: 0; white-space: nowrap; }
+.edrawer .edrawer__close { flex: none; width: calc(var(--iu) * 28); height: calc(var(--iu) * 28); border: 0; color: rgba(255, 255, 255, .6); }
+.edrawer .edrawer__close:hover { color: #fff; }
+.edrawer .edrawer__close .icon { width: calc(var(--iu) * 18); height: calc(var(--iu) * 18); }
+.edrawer__body { overflow: auto; padding: 0 calc(var(--iu) * 13.5) calc(var(--iu) * 20); display: flex; flex-direction: column; gap: calc(var(--iu) * 10);
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(141, 141, 141, .4) transparent; }
+/* 敌方情报: red is the leader's, gold the bounty's (a reward), every other tag one grey (maintainer decision 2026-12-22) */
+.edrawer__sum { display: flex; align-items: center; justify-content: space-between; gap: calc(var(--iu) * 8); flex-wrap: wrap; padding-top: calc(var(--iu) * 10); font-size: max(calc(var(--iu) * 15), 11px); color: rgba(255, 255, 255, .6); }
+.edrawer__sum b { font-size: max(calc(var(--iu) * 17), 13px); color: #fff; }
+.edrawer__empty { display: flex; align-items: center; gap: .08rem; justify-content: center; padding: .3rem; color: var(--text-dim); font-size: max(.16rem, 11px); }
 .edrawer__empty .icon { width: .24rem; height: .24rem; }
 .fchips { display: flex; gap: .06rem; flex-wrap: wrap; }
-.fchip { display: inline-flex; align-items: center; gap: .04rem; padding: 0 .1rem 0 .02rem; font-size: .13rem; color: var(--amber); border: 1px solid rgba(246, 163, 41, .45); background: rgba(246, 163, 41, .06); }
+.fchip { display: inline-flex; align-items: center; gap: .04rem; padding: 0 .1rem 0 .02rem; font-size: max(var(--es), 10px); color: var(--text-md); background: rgba(255, 255, 255, .06); }
 .fchip__icon { width: .26rem; height: .26rem; object-fit: contain; }
-.elist { display: grid; grid-template-columns: 1fr 1fr; gap: .08rem; }
-.erow { display: flex; align-items: center; gap: .1rem; padding: .06rem .12rem .06rem .06rem; background: rgba(255, 255, 255, .025); border: 1px solid var(--line); text-align: left; color: inherit; transition: border-color var(--t-fast), background var(--t-fast); }
-.erow:hover { border-color: var(--line-3); background: rgba(255, 255, 255, .05); }
-.erow--boss { border-color: rgba(255, 110, 40, .6); background: rgba(232, 90, 26, .1); }
-.erow--bounty { border-color: rgba(255, 198, 0, .45); }
+.elist { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--iu) * 6); }
+.erow { display: flex; align-items: center; gap: calc(var(--iu) * 7); min-width: 0; padding: calc(var(--iu) * 4) calc(var(--iu) * 8) calc(var(--iu) * 4) calc(var(--iu) * 4); background: rgba(255, 255, 255, .04); border: 1px solid transparent; text-align: left; color: inherit; transition: border-color var(--t-fast), background var(--t-fast); }
+.erow:hover { border-color: var(--line-3); background: rgba(255, 255, 255, .09); }
+.erow--boss { border-color: var(--red); }
+.erow .uthumb, .eboss .uthumb { --ut: calc(var(--iu) * 42); }
 .erow__text { display: flex; flex-direction: column; gap: .03rem; min-width: 0; flex: 1; }
-.erow__name { font-size: .16rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.erow__tags { display: flex; gap: .04rem; flex-wrap: wrap; }
-.erow__count { font-size: .26rem; color: #fff; }
-.etag { font-size: .11rem; line-height: 1.5; padding: 0 .05rem; font-weight: 700; }
-.etag--boss { background: var(--orange); color: #fff; }
-.etag--bounty { background: var(--gold); color: #1d1400; }
-.etag--escort { background: var(--bg-4); color: var(--text-md); }
-.etag--elite { background: var(--gold-2); color: #1d1400; }
-.etag--fly { background: #2c4a63; color: #cfe8ff; }
-.etag--faction { border: 1px solid rgba(246, 163, 41, .5); color: var(--amber); font-weight: 500; }
-.eboss { display: flex; gap: .12rem; align-items: center; padding: .1rem .12rem; border: 1px solid rgba(255, 110, 40, .45); background: linear-gradient(90deg, rgba(232, 90, 26, .14), transparent); }
+.erow__name { font-size: max(calc(var(--iu) * 13), 12px); font-weight: 500; line-height: 1.35; }
+.erow__tags { display: flex; gap: max(calc(var(--iu) * 3), 3px); flex-wrap: wrap; }
+.erow__count { font-size: max(calc(var(--iu) * 17), 14px); color: #fff; white-space: nowrap; }
+.etag { font-size: max(calc(var(--iu) * 10.5), 10px); line-height: 1.4; padding: 0 .4em; font-weight: 500; color: var(--text-md); background: rgba(255, 255, 255, .1); white-space: nowrap; }
+.etag--boss { background: var(--red); color: #fff; }
+.etag--bounty { color: var(--gold); }
+.eboss { flex: none; display: flex; gap: .12rem; align-items: center; padding: calc(var(--iu) * 6) calc(var(--iu) * 10); border: 1px solid var(--red); background: rgba(255, 255, 255, .04); }
 .eboss > div { display: flex; flex-direction: column; gap: .02rem; }
-.eboss b { font-size: .19rem; }
-.eboss .t-lo { font-size: .13rem; }
-.iband { display: flex; gap: .12rem; align-items: flex-start; padding: .1rem; background: rgba(78, 216, 175, .05); border: 1px solid var(--mint-800); }
-.iband > div { display: flex; flex-direction: column; gap: .03rem; min-width: 0; }
-.iband b { font-size: .19rem; }
-.iband b small { font-size: .14rem; font-weight: 400; margin-left: .06rem; }
-.iband__desc { font-size: .14rem; line-height: 1.6; color: var(--text-md); }
+.eboss b { font-size: max(calc(var(--iu) * 18), 13px); }
+.eboss .micro, .eboss .t-lo { font-size: max(var(--es), 10px); color: rgba(255, 255, 255, .6); }
+/* the own strategy = mode_info_group: the 88 × 87 plate with the 81 picture, 10.3 on the texts from 4 down — tag 52 × 12,
+   4, name 20 white, 11, tag, 4, description 16 white 60 %. While scouting a teammate the first tag is whose strategy it is */
+.iband { flex: none; display: flex; align-items: flex-start; gap: calc(var(--iu) * 10.3); padding: calc(var(--iu) * 14) 0 0 calc(var(--iu) * 2.5); }
+.iband__board { flex: none; display: grid; place-items: center; width: calc(var(--iu) * 88); height: calc(var(--iu) * 87); background: center / 100% 100% no-repeat; }
+.iband__board.no-art { box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .06); }
+.iband .bandicon { --bi: calc(var(--iu) * 81); background: none; }
+.iband .bandicon img { object-fit: contain; }
+.iband__text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding-top: calc(var(--iu) * 4); }
+.iband__tag { flex: none; display: block; width: calc(var(--iu) * 52); height: calc(var(--iu) * 12); }
+.iband__tag img { display: block; width: 100%; height: 100%; }
+.iband__tag.no-art { width: auto; min-width: calc(var(--iu) * 52); height: auto; padding: 0 .4em; box-sizing: border-box; font: 700 max(calc(var(--iu) * 9), 8px) / 1.3 var(--font-display); text-align: center; color: #02140f; background: var(--mint-700); }
+.iband__owner { max-width: 100%; font-size: max(var(--es), 10px); line-height: 1.3; color: rgba(255, 255, 255, .6); overflow-wrap: anywhere; }
+.iband__name { margin: calc(var(--iu) * 4) 0 calc(var(--iu) * 11); color: #fff; font-size: max(calc(var(--iu) * 20), 14px); font-weight: 500; line-height: 1.45; }
+.iband__name small { margin-left: .5em; font-size: max(var(--es), 10px); font-weight: 400; color: rgba(255, 255, 255, .6); }
+.iband__desc { margin-top: calc(var(--iu) * 4); font-size: max(var(--et), 11px); line-height: 1.45; color: rgba(255, 255, 255, .6); }
 /* the bonds and banned operators: the strategy draft's 盟约信息 blocks (ui/matchInfo.js MatchInfo, css/screens/briefing.css,
-   one prefab unit = --ou) at the drawer's size (maintainer decision 2026-11-18) — ~9 bond items a row on a desktop, and on a
-   phone the dialog's floor (.minfo-dlg, css/screens/draft.css), so a long name never reaches its neighbour's */
-.edrawer .brief-bonds, .edrawer .brief-banned { --ou: max(.0064rem, .46px); }
-.edrawer .brief-h { font-size: max(.19rem, 12px); }
+   one prefab unit = --ou) at the drawer's size (maintainer decisions 2026-11-18, 2026-12-22) — 8 bond items a row on a
+   desktop beside the scrollbar, and on a phone the dialog's floor (.minfo-dlg, css/screens/draft.css), so a long name
+   never reaches its neighbour's */
+.edrawer .brief-bonds, .edrawer .brief-banned { flex: none; --ou: max(var(--iu) * .405, .46px); }
+.edrawer .ibd__name { font-size: max(calc(var(--iu) * 8.5), 10px); }
+.edrawer .brief-h { font-size: max(calc(var(--iu) * 17), 12px); }
 .edrawer .brief-legend { margin-top: 0; font-size: max(.13rem, 10px); }
 .edrawer .brief-legend__off { width: max(.14rem, 9px); height: max(.14rem, 9px); }
 .edrawer .brief-banned__n { font-size: max(.2rem, 13px); }
 .edrawer .brief-banned__diy { font-size: max(.13rem, 11px); }
 .edrawer .t-dim { font-size: max(.15rem, 10px); }
+@media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
+  .edrawer, .edrawer ~ .dpanel { --iu: max(var(--ui-u, .015rem), .83px); --et: 12px; --ed-x: 2.25rem; }
+  .edrawer { max-height: calc(100% - var(--ed-y) - 2.85rem); }
+  .edrawer .edrawer__top { height: calc(var(--iu) * 48); padding-top: calc(var(--iu) * 6); padding-bottom: calc(var(--iu) * 6); }
+  .edrawer .edrawer__top::after { top: calc(var(--iu) * 45); }
+  .edrawer .tabs__tab { min-width: var(--tap-min); justify-content: center; }
+  .edrawer .brief-h > .micro { display: none; }
+}
 .ibanned__one { padding: 0; background: none; border: 0; line-height: 0; color: inherit; cursor: pointer; }
 
 /* ---- 机变 overlay ---- */

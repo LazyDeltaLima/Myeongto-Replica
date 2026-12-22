@@ -8,6 +8,9 @@
 //   敌方情报 — the secondary enemy list: m.private.nextEnemies (icons, names, counts, tags, 特训 faction tags) + this
 //              match's factions and the enemy leader on boss rounds. The primary enemy preview is the pen on the board
 //              (the right 🔍▶▶ pans the camera there; tapping an enemy in the pen opens its detail card) — research 09 §6.2.
+// The window is the client's (docs/rules/ui.md 「본판 정보의 맹약·결장 오퍼레이터를 공식 정보 화면 모양으로」, 판 안 서랍): the
+// frame bg_player_info at the top left and the own strategy as mode_info_group (band_info_board, the TEAM ID / INFO
+// tags); the tabs and the × are ours. The sprites are optional: without them the same boxes are drawn in CSS.
 // It closes with its ×, the left 🔍, Esc or a press outside it (screens/game.js, gameLogic/shortcuts.js drawerClosesOnPress).
 
 import { html, Icon, Tabs, MicroLabel } from './components.js';
@@ -15,7 +18,7 @@ import { Img, UnitThumb, BandIcon, RichText, GIcon, withoutNameHead } from './ga
 import { groupEnemies, factionTypes } from './gameLogic.js';
 import { matchInfoModel, MatchInfo } from './matchInfo.js';
 import { factionIconUrl } from './assetUrls.js';
-import { data } from '../data.js';
+import { data, localAsset } from '../data.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
@@ -45,7 +48,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
   const boss = pub?.bossId ? data.lookup('bosses', pub.bossId) : null;
   return html`<div class="edrawer__body">
     <div class="edrawer__sum">
-      <span>${tParts('第 {r} 回合，即将迎击 {n} 名敌人', { r: html`<b class="num">${pub?.round ?? '-'}</b>`, n: html`<b class="num t-orange">${total}</b>`, count: total })}</span>
+      <span>${tParts('第 {r} 回合，即将迎击 {n} 名敌人', { r: html`<b class="num">${pub?.round ?? '-'}</b>`, n: html`<b class="num">${total}</b>`, count: total })}</span>
       ${types.length ? html`<${FactionChips} types=${types} />` : null}
     </div>
     ${rows.length ? html`<div class="elist">
@@ -66,10 +69,19 @@ function EnemiesTab({ pub, priv, onEnemy }) {
     </div>` : html`<p class="edrawer__empty"><${GIcon} name="target" />${t('暂无敌方情报')}</p>`}
     ${boss ? html`<div class="eboss">
       <${UnitThumb} kind="enemy" id=${boss.enemyKey} size="md" />
-      <div><${MicroLabel} tone="gold">${t('ENEMY LEADER // 敌方领袖')}</${MicroLabel}><b>${boss.name}</b>
+      <div><${MicroLabel}>${t('ENEMY LEADER // 敌方领袖')}</${MicroLabel}><b>${boss.name}</b>
         <span class="t-lo">${t('第 {r} 回合，最终攻势', { r: (/** @type {Pub} */ (pub)).bossRound ?? data.get('config')?.modes?.[(/** @type {Pub} */ (pub)).modeId]?.bossRound ?? (/** @type {Pub} */ (pub)).lastRound ?? 14 })}</span></div>
     </div>` : null}
   </div>`;
+}
+
+/**
+ * A small tag sprite of the client's window (TEAM ID, INFO), or its text on the same 52 × 12 plate when the art is missing.
+ * @param {{ art: string, text: string }} props
+ */
+function BandTag({ art, text }) {
+  const src = localAsset('ui/battle', art);
+  return html`<span class=${cx('iband__tag', !src && 'no-art')} aria-hidden="true">${src ? html`<img src=${src} alt="" draggable=${false} />` : text}</span>`;
 }
 
 /**
@@ -86,12 +98,18 @@ export function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null })
   });
   // while scouting a teammate's prep board the drawer shows THEIR 策略 in place of one's own (user playtest #2 item 2)
   const band = (bandId || priv?.bandId) ? data.lookup('bands', bandId || priv.bandId) : null;
+  const label = bandOwner ? t('{bandOwner} 的策略', { bandOwner }) : t('我的策略');
+  const board = localAsset('ui/battle', 'band_info_board');
   return html`<div class="edrawer__body">
-    ${band ? html`<div class="iband">
-      <${BandIcon} bandId=${band.bandId} size="md" />
-      <div><${MicroLabel} tone="mint">STRATEGY // ${bandOwner ? t('{bandOwner} 的策略', { bandOwner }) : t('我的策略')}</${MicroLabel}><b>${band.name} <small class="t-lo">${band.effectName}</small></b>
-        <${RichText} text=${withoutNameHead(band.descRaw || band.desc, band.effectName)} class="iband__desc" /></div>
-    </div>` : null}
+    ${band ? html`<section class="iband" aria-label=${label}>
+      <span class=${cx('iband__board', !board && 'no-art')} style=${board ? `background-image:url("${board}")` : undefined}><${BandIcon} bandId=${band.bandId} size="md" /></span>
+      <div class="iband__text">
+        ${bandOwner ? html`<span class="iband__owner">${label}</span>` : html`<${BandTag} art="team_info" text="TEAM ID" />`}
+        <b class="iband__name">${band.name} <small>${band.effectName}</small></b>
+        <${BandTag} art="info" text="INFO" />
+        <${RichText} text=${withoutNameHead(band.descRaw || band.desc, band.effectName)} class="iband__desc" />
+      </div>
+    </section>` : null}
     <${MatchInfo} model=${model} onChess=${onChess} />
   </div>`;
 }
@@ -104,7 +122,8 @@ export function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null })
  *   replaces one's own in the 本局信息 tab (game.js scoutBandId; user playtest #2 item 2)
  */
 export function EnemyDrawer({ tab, onTab, pub, priv, onClose, onEnemy, onChess, bandId = null, bandOwner = null }) {
-  return html`<div class="edrawer brackets" role="dialog" aria-label=${tab === 'info' ? t('本局信息') : t('敌方情报')}>
+  const bg = localAsset('ui/battle', 'bg_player_info');
+  return html`<div class="edrawer" style=${bg ? `--ed-bg:url("${bg}")` : undefined} role="dialog" aria-label=${tab === 'info' ? t('本局信息') : t('敌方情报')}>
     <div class="edrawer__top">
       <${Tabs} size="sm" value=${tab} onChange=${onTab} items=${[{ id: 'info', label: t('本局信息') }, { id: 'enemies', label: t('敌方情报') }]} />
       <button type="button" class="edrawer__close tapx" aria-label=${t('关闭')} onClick=${onClose}><${Icon} name="close" /></button>
