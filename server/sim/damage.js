@@ -345,6 +345,35 @@ function liftoffEvades(target, source, dmg) {
   return !!target.s.flags.liftoff && !dmg.ignoreSelect && evadesGround(source, target);
 }
 
+/** Before the enemies' own hit riders (content/enemies.js, priority 200): a missed attack does nothing. */
+export const MISS_PRIORITY = 300;
+
+/**
+ * 命中率 (PRTS 命中率: 物理 / 法术 attacks only), for one source of a cut, from its `hit` handler: one roll per enemy attack
+ * (its `attackId`), made at the first damage instance the source sees; every later instance of that attack shares it. A
+ * miss cancels the damage and shows the dodge — the handler stops the hook itself. Sources do not share a roll.
+ * @param {Battle} battle
+ * @param {WeakMap<Unit, { id: unknown, miss: boolean }>} rolls the source's own: enemy → its last attack's roll
+ * @param {{ source: Unit | null, target: Unit, dmg: DamageIn }} ctx the `hit` event
+ * @param {(enemy: Unit, type: 'phys' | 'arts') => number | null} chanceOf the miss chance of this attack; null = no draw
+ * @returns {'first' | 'again' | null} a miss, on the attack's first instance or a later one; null = not a miss
+ */
+export function rollAttackMiss(battle, rolls, { source: e, target, dmg: d }, chanceOf) {
+  if (!e || e.side !== 'enemy' || !d?.isAttack || d.cancel || (d.type !== 'phys' && d.type !== 'arts')) return null;
+  const prev = d.attackId ? rolls.get(e) : undefined;
+  let miss;
+  if (prev && prev.id === d.attackId) miss = prev.miss;
+  else {
+    const p = chanceOf(e, d.type);
+    miss = p !== null && battle.rng() < p;
+    if (d.attackId) rolls.set(e, { id: d.attackId, miss });
+  }
+  if (!miss) return null;
+  d.cancel = true;
+  if (target) battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
+  return prev && prev.id === d.attackId ? 'again' : 'first';
+}
+
 /**
  * Pure mitigation formula (exported for tests). `target` = the target's stats; `ign.elementalRes` = its 元素抗性
  * (epDamageResistance) for 'elemental' damage. 穿透 order: the flat ignore first (0 floor), then the percentage —

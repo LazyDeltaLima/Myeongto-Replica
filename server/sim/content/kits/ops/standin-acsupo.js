@@ -15,7 +15,7 @@
 //   failed roll misses as a whole: every target and hit of that attack, its splash, and the effects it would carry
 //   ("攻击未命中…在输出伤害事件前就算作处理失败", no 晕眩 / 停顿 …). Here: one roll per enemy attack (its `attackId`) while the
 //   attacker stands in a Raidian's current attack range (S3's included), made by a battle-wide `hit` handler at
-//   LURE_PRIORITY — before the enemy content's own hit riders (content/enemies.js, priority 200) and everything else —
+//   MISS_PRIORITY — before the enemy content's own hit riders (content/enemies.js, priority 200) and everything else —
 //   which cancels every damage instance of a missed attack and stops the hook there. A target's own 闪避 is a separate roll
 //   in the damage pipeline. [ASSUMED] the roll is made at the attack's first damage instance (a ranged enemy's at its
 //   projectile's arrival; it stands still through its attack clip) rather than at its wind-up; two Raidians' cuts never
@@ -35,6 +35,7 @@
 //   +0.2 whatever the number of enemies); HP / ATK in the stats; T1 changes at level 2 / 3 (composed talents).
 
 import { canTargetEnemy } from '../../../targeting.js';
+import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
 import { bodyInRange } from '../../../body.js';
 import { num, talentBb, moduleBb, skillRec, statBuff, spTimeBonus, enemyInRange, up, batMod } from '../shared/tier1.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -50,8 +51,6 @@ const S3 = 'skchr_acsupo_3';
 const AURA_IV = 0.25;
 const AURA_DUR = 0.4;
 const T1_KEY = 'acsupo:t1';
-/** 诱引's battle-wide `hit` handler runs before every other one (the enemy content's riders sit at 200). */
-const LURE_PRIORITY = 300;
 const ANY = Object.freeze({ canHitFly: true });
 
 /** @param {KitChess} chess @param {string} id */
@@ -86,21 +85,8 @@ function lureCut(st, e, type) {
 
 /** @param {Battle} battle @param {LureState} st @param {HitEv & { stopPropagation?: boolean }} ctx (battle/hooks.js stops at it) */
 function lureHit(battle, st, ctx) {
-  const e = ctx.source, d = ctx.dmg;
-  if (!e || e.side !== 'enemy' || !d || !d.isAttack || d.cancel || (d.type !== 'phys' && d.type !== 'arts')) return;
-  // one roll per attack: every damage instance of it (each target, a multi-hit) shares the first instance's result
-  const prev = d.attackId ? st.last.get(e) : null;
-  let miss;
-  if (prev && prev.id === d.attackId) miss = prev.miss;
-  else {
-    const cut = lureCut(st, e, d.type);
-    miss = cut > 0 && battle.rng() < cut;
-    if (d.attackId) st.last.set(e, { id: d.attackId, miss });
-  }
-  if (!miss) return;
-  d.cancel = true;
-  ctx.stopPropagation = true;
-  if (ctx.target) battle.fx('dodge', { x: ctx.target.x, y: ctx.target.y, id: ctx.target.id });
+  const missed = rollAttackMiss(battle, st.last, ctx, (e, type) => lureCut(st, e, type) || null);
+  if (missed) ctx.stopPropagation = true;
 }
 
 /** @param {Battle} battle @param {Unit} unit @param {number} phys @param {number} arts */
@@ -111,7 +97,7 @@ function installLure(battle, unit, phys, arts) {
     st = { srcs: [], last: new WeakMap() };
     LURE.set(battle, st);
     // no owner: it serves every Raidian of the battle, whichever is on the field
-    battle.on('hit', (ctx) => lureHit(battle, /** @type {LureState} */ (st), ctx), { priority: LURE_PRIORITY });
+    battle.on('hit', (ctx) => lureHit(battle, /** @type {LureState} */ (st), ctx), { priority: MISS_PRIORITY });
   }
   st.srcs.push({ unit, phys, arts });
 }

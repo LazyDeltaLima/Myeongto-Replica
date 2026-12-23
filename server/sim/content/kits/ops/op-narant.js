@@ -51,7 +51,7 @@ import { boundedCount, bbCap, textCount } from '../shared/bounds.js';
 import { bouncing } from '../shared/bouncing.js';
 import { num, talentBb, moduleBb, traitBb, skillRec, statBuff, toggleBuff, onHitBy, enemiesInGrid, cheb, up, giveSp } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { isHpLoss } from '../../../damage.js';
+import { MISS_PRIORITY, isHpLoss, rollAttackMiss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitChess, KitAttack, BoomerangCtx, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -68,8 +68,6 @@ const DASH_SPEED = 1;
 const S2_PROJECTILE = 'projectile_chr_narant_s2';
 /** "周围8格": her tile and the eight around it. */
 const AROUND = Object.freeze([[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]]);
-/** 婀娜虚影's battle-wide `hit` handler runs before the enemy content's own riders (200), as Raidian's 诱引. */
-const MISS_PRIORITY = 300;
 const LOOT_KEY = 'talent:narant:loot';
 const STOLEN_KEY = 'narant:stolen';
 
@@ -116,21 +114,8 @@ function missCut(st, e, type) {
 }
 /** @param {Battle} battle @param {MissState} st @param {HitEv & { stopPropagation?: boolean }} ctx (battle/hooks.js stops at it) */
 function missHit(battle, st, ctx) {
-  const e = ctx.source, d = ctx.dmg;
-  if (!e || e.side !== 'enemy' || !d || !d.isAttack || d.cancel || (d.type !== 'phys' && d.type !== 'arts')) return;
-  // one roll per attack: every damage instance of it shares the first instance's result
-  const prev = d.attackId ? st.last.get(e) : null;
-  let miss;
-  if (prev && prev.id === d.attackId) miss = prev.miss;
-  else {
-    const cut = missCut(st, e, d.type);
-    miss = cut > 0 && battle.rng() < cut;
-    if (d.attackId) st.last.set(e, { id: d.attackId, miss });
-  }
-  if (!miss) return;
-  d.cancel = true;
-  ctx.stopPropagation = true;
-  if (ctx.target) battle.fx('dodge', { x: ctx.target.x, y: ctx.target.y, id: ctx.target.id });
+  const missed = rollAttackMiss(battle, st.last, ctx, (e, type) => missCut(st, e, type) || null);
+  if (missed) ctx.stopPropagation = true;
 }
 /** @param {Battle} battle @param {Unit} unit @param {number} phys @param {number} arts */
 function installMiss(battle, unit, phys, arts) {

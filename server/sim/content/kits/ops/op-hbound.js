@@ -25,6 +25,7 @@
 // - ALC-X: +sp_recovery_per_sec while any alchemy unit is out (PRTS "任何来源的任何炼金单元弹道"), in flight too.
 
 import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind, alchemyOut, farthestForward, throwShot, landedArea } from '../shared/tier1.js';
+import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
 /** @import { KitFns, KitChess, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -61,25 +62,12 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** One 'hit' handler per battle: an attack of an enemy holding the buff misses by one roll. No owner: the unit acts after she leaves. @param {Battle} battle */
 function installHitRate(battle) {
   if (STATE.has(battle)) return;
-  const last = new WeakMap();
-  STATE.set(battle, last);
+  const rolls = new WeakMap();
+  STATE.set(battle, rolls);
   battle.on('hit', (/** @type {HitEv & { stopPropagation?: boolean }} */ c) => {
-    const e = c.source, d = c.dmg;
-    if (!e || e.side !== 'enemy' || !d?.isAttack || d.cancel || (d.type !== 'phys' && d.type !== 'arts')) return;
-    const held = /** @type {BuffRec | null} */ (e.findBuff(HITRATE));
-    if (!held) return;
-    const prev = d.attackId ? last.get(e) : null;
-    let miss;
-    if (prev && prev.id === d.attackId) miss = prev.miss;
-    else {
-      miss = battle.rng() < held.data.cut;
-      if (d.attackId) last.set(e, { id: d.attackId, miss });
-    }
-    if (!miss) return;
-    d.cancel = true;
-    c.stopPropagation = true;
-    if (c.target) battle.fx('dodge', { x: c.target.x, y: c.target.y, id: c.target.id });
-  }, { priority: 300 });
+    const held = /** @type {BuffRec | null} */ (c.source?.findBuff(HITRATE));
+    if (held && rollAttackMiss(battle, rolls, c, () => held.data.cut)) c.stopPropagation = true;
+  }, { priority: MISS_PRIORITY });
 }
 
 /** The spot: the first ground enemy of her range, else the farthest tile straight ahead. @param {Battle} battle @param {Unit} unit */

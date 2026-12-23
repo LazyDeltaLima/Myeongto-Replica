@@ -22,7 +22,6 @@ export const PICK_EVENTS = Object.freeze({
   'aglna2|dash': "official: fxgame.js 'dash' flies aglna2_skill_02_fly_trail_* over S2's chant and aglna2_skill_02_fly_range_01 / _end_*",
   'aglna2|summon': "official: flushDeploys draws her marker's own deploy; `src` keeps the stand-in off",
   'amgoat|explosion': "official: projectile_amgoat_s2's _effectsWhenReached amgoat_skill_02_range and _effectsWhenHit amgoat_skill_02_hit, on the shot",
-  'ascln|dodge': "stand-in: the same miss mark as every other missed attack; no prefab of hers is named for it",
   'bgsnow|crit': "official: nothing: bfsnow_s_1[random_atk] creates no effect on a hit it boosts, so no crit flash either (KIT_NO_STAND_IN); the buff's bgsnow_skill_01_buff_01 is held",
   'chen3|chen3Qi': "official: nothing of its own: S3's chen3_skill_03_trail_01 and hits are the skill's; the stand-in wave is off",
   'chen3|swordStorm': "official: fxgame.js plays chen3_skill_02_hit_01 where the sword lands",
@@ -78,9 +77,7 @@ export const PICK_EVENTS = Object.freeze({
   'greyy2|zone': "official: fxgame.js zoneFx flies her S2's projectile_chr_greyy2_s2 (modes.json skills[1].shot) and plays greyy2_skill_02_range (skills[1].zone) as it lands",
   'mcnist|shield': "official: S2's 屏障 is mcnist_s_2_shield, its mcnist_skill_02_buff_01 held by the status path (fxstatus.js KEY_FX); T2 生命方程's mcnist_t_2 has no effect of its own, so no barrier look either (KIT_NO_STAND_IN)",
   'slent2|shield': "stand-in: the generic barrier look; BLS-Y's 屏障 is stage 3, not in 规程",
-  'hbound|dodge': "stand-in: the same miss mark as every other missed attack (T1 hit rate; standin-acsupo.js sends it too); no prefab of hers is named for it",
   // 娜仁图亚·澄闪·死芒·伊芙利特 (2026-11-29; wired 2026-12-09)
-  'narant|dodge': 'stand-in: the same miss mark as every other missed attack (婀娜虚影); no prefab of hers is named for it',
   'gdglow|drones': "official: fxgame.js droneFx draws her skill modes' funnels going out (gdglow_token_skill_01 … _03, modes.json funnels; fx golden diy-077)",
   'gdglow|droneLock': "official: nothing of its own (fxgame.js lockByFx: operators with lock drones): the lock is the drone's hide and first hit, which her 'drone' draws (lockByFx)",
   'gdglow|drone': "official: fxgame.js lockDroneFx draws each locked hit with her funnels' hit prefabs (gdglow_token_hit_L / R_0N; lockByFx)",

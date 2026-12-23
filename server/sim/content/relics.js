@@ -15,7 +15,7 @@
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile, onFrontLine } from '../body.js';
 import { COLS, FATAL_PRIO } from '../constants.js';
-import { isBuffDamage, isHpLoss } from '../damage.js';
+import { MISS_PRIORITY, isBuffDamage, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { PROF_BITS } from '../targeting.js';
 import { activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
@@ -254,9 +254,6 @@ const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} *
 const opKills = (result) => (/** @type {Partial<PlayerResult> | null | undefined} */ (result)?.unitStats ?? []).reduce((n, u) => n + (u.kind === 'op' ? count(u.kills) : 0), 0);
 /** 仇名录, whose knock-outs are counted through the match (PREP_RELICS, battleHeld). */
 const GRUDGES = 'rogue_6_relic_artifact_7';
-
-/** Before the enemies' own hit riders (content/enemies.js, priority 200): a missed attack does nothing, as the kits' 命中率 cuts. */
-const MISS_PRIORITY = 300;
 
 const maxHp = allUnits((v) => ({ own: { hp: v.hp } }));
 const def = allUnits((v) => ({ own: { def: v.def } }));
@@ -498,8 +495,8 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_6_relic_legacy_123: dealtByDistance((d, v) => 1 - d / v.dist),
   rogue_1_relic_n14: dealtByDistance((d, v) => (d - v.from) / (v.to - v.from)),
   // 老者面: 持续伤害, no attack of the operator's, from a buff each enemy holds while it is blocked — a second after the block,
-  // then every second, one that cannot be selected too (PeriodicDamageViaAtkToBlockees[Magic]). The miss is a 命中率 cut (PRTS 命中率: physical and Arts attacks, one roll per
-  // attack, every hit of it misses), as op-narant.js's
+  // then every second, one that cannot be selected too (PeriodicDamageViaAtkToBlockees[Magic]). The miss is a 命中率 cut
+  // (damage.js rollAttackMiss)
   rogue_5_relic_blockg_2(battle, h) {
     const v = h.relic.values;
     /** @type {Map<Unit, { by: Unit, at: number }>} */
@@ -516,20 +513,10 @@ export const BATTLE_RELICS = Object.freeze({
         }
       }
     });
-    /** @type {WeakMap<Unit, { id: number, miss: boolean }>} */
     const rolls = new WeakMap();
+    const chanceOf = (/** @type {Unit} */ e) => (isOp(e.blockedBy) && e.blockedBy?.ownerId === h.playerId ? v.miss : null);
     battle.on('hit', (/** @type {HitEv & { stopPropagation?: boolean }} */ ev) => {
-      const { source: e, target, dmg } = ev;
-      if (e?.side !== 'enemy' || !dmg.isAttack || dmg.cancel || (dmg.type !== 'phys' && dmg.type !== 'arts')) return;
-      let roll = dmg.attackId ? rolls.get(e) : undefined;
-      if (roll?.id !== dmg.attackId || !roll) {
-        roll = { id: dmg.attackId, miss: isOp(e.blockedBy) && e.blockedBy?.ownerId === h.playerId && battle.rng() < v.miss };
-        rolls.set(e, roll);
-      }
-      if (!roll.miss) return;
-      dmg.cancel = true;
-      ev.stopPropagation = true;
-      battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
+      if (rollAttackMiss(battle, rolls, ev, chanceOf)) ev.stopPropagation = true;
     }, { priority: MISS_PRIORITY });
   },
   // 残弩-神准: the ATK of an attack's or a skill's damage (ON_CALCULATE_DAMAGE, AtkScaleUp), before what reads the scaled ATK. The

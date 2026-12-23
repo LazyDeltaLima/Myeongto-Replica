@@ -27,6 +27,7 @@
 
 import { COLS } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
+import { rollAttackMiss } from '../../../damage.js';
 import { talentBb, moduleBb, traitBb, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitChess, KitDef } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -176,24 +177,17 @@ function ascalon(bb, chess, def) {
         const missPhys = Math.abs(num(bb['attack@damage_hitrate_physical'], -0.3));
         const missArts = Math.abs(num(bb['attack@damage_hitrate_magical'], -missPhys));
         const heal = () => { if (live(unit)) battle.heal(unit, unit, unit.s.maxHp * num(bb['attack@hp_ratio'], 0.05), { self: true }); };
-        const last = new WeakMap(); // enemy → { id: its attackId, miss } — one roll per attack (PRTS 命中率 「开始攻击时」)
+        const rolls = new WeakMap(); // one roll per attack (PRTS 命中率 「开始攻击时」)
+        const chanceOf = (/** @type {Unit} */ e, /** @type {'phys' | 'arts'} */ type) => {
+          // (2026-10-07 port) rangeKeys is an array: the old `(unit.rangeKeys || new Set()).has?.(…)` was always
+          // undefined, so the miss never happened — the same bug the 2026-10-06 audit fixed in S2
+          const inR = unit.rangeKeySet || new Set(unit.rangeKeys || []);
+          return inR.has(Math.round(e.y) * COLS + Math.round(e.x)) ? (type === 'arts' ? missArts : missPhys) : null;
+        };
         battle.on('hit', (c) => {
-          if (!unit.skill?.active || unit.skill.id !== 'skchr_ascln_3') return;
-          const src = c.source, d = c.dmg;
-          if (!src || src.side !== 'enemy' || src.isFlying || !d?.isAttack || d.cancel || (d.type !== 'phys' && d.type !== 'arts')) return;
-          let miss, first = true;
-          const prev = d.attackId ? last.get(src) : null;
-          if (prev && prev.id === d.attackId) { miss = prev.miss; first = false; } else {
-            // (2026-10-07 port) rangeKeys is an array: the old `(unit.rangeKeys || new Set()).has?.(…)` was always
-            // undefined, so the miss never happened — the same bug the 2026-10-06 audit fixed in S2
-            const inR = unit.rangeKeySet || new Set(unit.rangeKeys || []);
-            miss = inR.has(Math.round(src.y) * COLS + Math.round(src.x)) && battle.rng() < (d.type === 'arts' ? missArts : missPhys);
-            if (d.attackId) last.set(src, { id: d.attackId, miss });
-          }
-          if (!miss) return;
-          d.cancel = true;
-          battle.fx('dodge', { x: c.target.x, y: c.target.y, id: c.target.id });
-          if (first && c.target === unit) heal(); // 敌人未命中自身: once per missed attack
+          if (!unit.skill?.active || unit.skill.id !== 'skchr_ascln_3' || c.source?.isFlying) return;
+          // 敌人未命中自身: once per missed attack
+          if (rollAttackMiss(battle, rolls, c, chanceOf) === 'first' && c.target === unit) heal();
         }, { owner: unit, priority: 5 });
         battle.on('dodge', (c) => { if (c.target === unit && unit.skill?.active && unit.skill.id === 'skchr_ascln_3') heal(); }, { owner: unit });
       }
