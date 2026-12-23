@@ -389,7 +389,7 @@ export const EVENTS = {
   // character's born state (BornState → Character.OnLocate), which a 【移动】's new character (Character.MoveLikeRespawnSelf
   // → the deck's spawn path) goes through as a deployment does. The aura's validator has its advanced options off, so its
   // profession mask (639) is never read: a summon's deployment counts and a 孤立 operator's too (shared.js auraTakes); a
-  // walking ally carries the buff but never fires it (only a Character locates). The holder herself: the aura (a root dynamic ability,
+  // walking ally carries the buff but never fires it, nor does 炎佑 (only a Character locates: targeting.js isCharacter). The holder herself: the aura (a root dynamic ability,
   // `at_root`) is attached in her Born (Tile.LocateCharacter → Character.LocateOnTile → Unit.OnBorn), long before the end of
   // her born state; its `_selfOption` is the default (only EXCLUDE leaves the owner out) and her range holds her own
   // tile, so she carries the buff too, and her ON_OWNER_LOCATE triggers on BUFF_SOURCE — herself.

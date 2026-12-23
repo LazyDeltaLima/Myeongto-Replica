@@ -478,6 +478,10 @@ test('浊心斯卡蒂 garrison_64: a summon deployed in her range counts, a walk
   token(h, h.unit('o'), 12, 6);
   walkerAt(h, 10, 5);
   assert.equal(gains(h).egirShip - was, 2, 'a summon out of range, a walking ally in it');
+  // 炎佑 (an Enemy on the player's side, not a Character: targeting.js isCharacter) arriving in her range does not locate either
+  const y = h.b.spawnToken('p1', 'enemy_9012_acloon', 10, 6, { force: true });
+  assert.ok(y && y.deployed && y.tileR === 10 && y.tileC === 6, '炎佑 on the tile where the summon counted (the case ran)');
+  assert.equal(gains(h).egirShip - was, 2, '炎佑 in range: docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」');
   done(h);
 });
 

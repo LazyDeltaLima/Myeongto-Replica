@@ -11,6 +11,8 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { done } from '../helpers/seasonPieces.js';
 import { spawnWalker } from '../../server/sim/content/bonds/walker.js';
+import { spawnYanyou } from '../../server/sim/content/tokens.js';
+import { COLS } from '../../server/sim/constants.js';
 import { professionTakes, isCharacter, PROF_OPERATORS, PROF_OPERATORS_TOKENS } from '../../server/sim/targeting.js';
 
 const WHY = 'the official profession step refuses a non-character ally under a mask — docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」';
@@ -69,6 +71,28 @@ test('砾 talent: a walking ally takes no DEF (gravel_t_1 OriginCostTargetValida
   const { h, walkers } = field('chess_char_2_06_b', 'act3autochess');
   h.run(2);
   for (const w of walkers) assert.equal(w.findBuff('talent:gravel'), null, `no DEF on a walker: ${WHY}`);
+  done(h);
+});
+
+// 炎佑 (enemy_9012_acloon) is an ally built from an enemy record too — a flying one, no `walks`: the root of its prefab is an
+// Enemy, so the same checks refuse it, though our token record gives it the profession TOKEN. It is 孤立, so only a
+// selection that ignores that (`_ignoreAllyTargetFree`) could reach it at all.
+test('炎佑 is no character: a profession mask never takes it, and 引星棘刺 S1 (767, 孤立 allies too) never throws at it', () => {
+  const yan = { defId: 'enemy_9012_acloon', def: { profession: 'TOKEN' } };
+  assert.equal(isCharacter(asUnit(yan)), false, WHY);
+  assert.deepEqual([0, PROF_OPERATORS, PROF_OPERATORS_TOKENS].map((m) => professionTakes(m, asUnit(yan))), [true, false, false], WHY);
+  const { h, u } = field('chess_char_5_15_b', undefined, [], { skillIndex: 0 });
+  const [y] = spawnYanyou(h.b, h.b.players[0].playerId, { atk: 0, hp: 50000 });
+  assert.ok(y && y.deployed && !y.walks, '炎佑 (the case ran)');
+  const inRange = () => h.b.ownRangeKeys(u).has(y.tileR * COLS + y.tileC) && !(y.tileR === u.tileR && y.tileC === u.tileC);
+  assert.ok(h.runUntil(inRange, 30), '炎佑 hovers on a tile of her range (the case ran)');
+  y.hp = y.s.maxHp * 0.1;
+  const before = (u.mem.zones ?? []).length;
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => (u.mem.zones ?? []).length > before, 8), 'cast');
+  const z = /** @type {Array<{ type: string, r: number, c: number }>} */ (u.mem.zones ?? []).filter((q) => q.type === 'guard').at(-1);
+  assert.ok(z && inRange(), 'a guard zone while 炎佑 is in her range');
+  assert.ok(!(z.r === y.tileR && z.c === y.tileC), `the zone is not on 炎佑: ${WHY}`);
   done(h);
 });
 

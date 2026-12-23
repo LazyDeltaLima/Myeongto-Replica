@@ -326,7 +326,7 @@ export default {
             // PRTS 备注 「※优先选择生命比例最低>最晚部署的我方单位（不含装置职业单位）」: the lowest HP ratio, a tie to the
             // latest deployment; until 0.2.2 a tie went to more blocking, then the nearer. The skill's selector (공식 클라에서
             // 확인: AdvancedSelector `_professionMask` 767, `_ignoreAllyTargetFree`) takes operators and summons — no device, no
-            // walking ally (targeting.js professionTakes) — and a 孤立 ally too (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」),
+            // ally built from an enemy record, walking or 炎佑 (targeting.js professionTakes) — and a 孤立 ally too (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」),
             // never one of entity category TRAP_OR_ITEM (its `_targetCategory` 1: Battle.allySelectable),
             // in its AutoLoadBoxRange: `_extendable` off and no skill range id — her own range without any 攻击距离 extend
             // (battle.ownRangeKeys)

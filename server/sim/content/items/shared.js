@@ -63,8 +63,7 @@ export const chance = (/** @type {Battle} */ battle, /** @type {number} */ p) =>
  * reads `_sharedFlag` only with `_filterSharedMask`, which every one of them has off (공식 클라에서 확인).
  */
 export const isAddition = (/** @type {DmgLike | null | undefined} */ dmg) => !!(dmg && dmg.tags && (dmg.tags.indexOf('addition') >= 0 || isProc(dmg)));
-/** An ally built from an enemy record — PRTS's 敌人类我方单位 (炎佑 enemy_9012_acloon). */
-export const ENEMY_RECORD = /^enemy_/;
+export { ENEMY_RECORD } from '../../targeting.js';
 
 /**
  * 'death' priority of the items' 复活 (M3茧甲): it acts on the knock-out, so after every `fatal` saver (不死 included) —

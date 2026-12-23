@@ -173,13 +173,18 @@ export const PROF_OPERATORS = 639;
 /** professionMask 767: the operator professions and the summons. */
 export const PROF_OPERATORS_TOKENS = 767;
 
+/** The id of an ally built from an enemy record — PRTS's 敌人类我方单位 (炎佑 enemy_9012_acloon, the walking allies). */
+export const ENEMY_RECORD = /^enemy_/;
+
 /**
- * Is ally `a` a character of the official client (an operator, a summon, a device)? Not a walking ally built from an enemy
- * record (`walks`: 莱塔尼亚's “一个小节” / “一个乐部”, 谢拉格's “不眠雪山” — content/bonds/walker.js), which the client brings in
- * as an enemy entity on the player's side. A validator that reads its target as a character (AdvancedCharacterValidator,
- * OriginCostTargetValidator) refuses it whatever its mask (공식 클라에서 확인). @param {Unit} a
+ * Is ally `a` a character of the official client (an operator, a summon, a device)? Not an ally built from an enemy
+ * record — the walking ones (`walks`: 莱塔尼亚's “一个小节” / “一个乐部”, 谢拉格's “不眠雪山” — content/bonds/walker.js) and the
+ * flying 炎佑 (enemy_9012_acloon, content/tokens.js) —, which the client brings in as an enemy entity on the player's side
+ * (the root of their prefabs is an Enemy; our token record of 炎佑 says profession TOKEN, which the client never reads).
+ * A validator that reads its target as a character (AdvancedCharacterValidator, OriginCostTargetValidator) refuses it
+ * whatever its mask (공식 클라에서 확인). @param {Unit} a
  */
-export const isCharacter = (a) => !a.walks;
+export const isCharacter = (a) => !a.walks && !ENEMY_RECORD.test(a.defId ?? '');
 
 /**
  * Does an ally selection of the official client with profession mask `mask` take ally `a` — the profession step of
