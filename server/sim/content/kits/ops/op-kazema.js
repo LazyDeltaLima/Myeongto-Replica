@@ -20,7 +20,8 @@ export default {
   // kazema_standin[damage]: an IMMEDIATELY buff whose ON_BUFF_FINISH AOEDamage, range x-4, selects WALK_ONLY targets —
   // never air units; until 2026-11-03 air units too).
   // Trait substitution: she fights with the <替身>'s stats (the engine already swaps in its HP; the kit swaps ATK/DEF
-  // with flat deltas so %-buffs still apply). Elite module (PUM-X, trait atk): while substituted, ATK +atk.
+  // with flat deltas so %-buffs still apply; a 临界 relic that rewrote her base attribute scales the delta too — the <替身> is
+  // a mode of the same character, docs/rules/sim.md 「임계의 유물」). Elite module (PUM-X, trait atk): while substituted, ATK +atk.
   // S1 纸艺·迅击 (alt, attack SP): the next attack hits at atk_scale × ATK and she loses hp_ratio of her MAX HP (PRTS:
   // ten casts knock her out — the loss can be fatal and so sets off the <替身> substitution).
   char_4016_kazema: (bb, chess) => {
@@ -82,8 +83,8 @@ export default {
             unit.mem.kzSub = true;
             const ts = battle.tokenDef(tokId, unit)?.stats ?? null; // the owner's module variant (DESIGN §16)
             const mods = {};
-            if (num(ts?.atk) > 0) mods.atkFlat = num(ts.atk) - unit.base.atk;
-            if (ts && Number.isFinite(ts.def)) mods.defFlat = ts.def - unit.base.def;
+            if (num(ts?.atk) > 0) mods.atkFlat = (num(ts.atk) - unit.base.atk) * (unit.s.baseAtk / unit.base.atk);
+            if (ts && Number.isFinite(ts.def)) mods.defFlat = (ts.def - unit.base.def) * (unit.s.baseDef / unit.base.def);
             if (bonus > 0) mods.atkPct = bonus;
             battle.addBuff(unit, { key: 'kazema:doll', mods, tags: ['trait'] });
             origami(battle, unit, unit.s.atk, 'kazema:t1');

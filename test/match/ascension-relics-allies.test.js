@@ -267,3 +267,24 @@ test('an operator\'s own numbers scale its base attribute alone: what the battle
   near(u.s.maxHp - was.maxHp, 1000 * (was.maxHp / u.s.baseMaxHp), 'max HP');
   m.dispose();
 });
+
+// docs/rules/sim.md 「임계의 유물」 「수치를 거는 칸」: 风丸's <替身> is a mode of the same character, so its numbers follow the
+// rewritten base attribute whole (the kit's `kazema:doll` is a fixed amount on top of it)
+test('风丸 as her <替身>: a relic on the operator\'s own numbers scales the <替身>\'s ATK and DEF, not the 本体\'s share alone', () => {
+  const { m, ps } = atPrep();
+  const { chessId } = Object.values(DATA.chess).find((c) => c.charId === 'char_4016_kazema' && !c.isGolden);
+  give(m, ps, chessId, 'board', legalTileFor(m, ps, chessId));
+  hold(ps, R1('a13'), NIGHT);
+  const b = battleOf(normalSpec(m, ps)), u = opsOf(b, ps).find((x) => x.defId === chessId);
+  const tok = b.tokenDef('token_10022_kazema_shadow', u).stats;
+  for (let i = 0; i < 300 && !u.deployed; i++) b.step();
+  assert.ok(u.deployed && tok.atk > u.base.atk, 'on the field; the <替身> has its own ATK');
+  const of = { atk: u.s.atk / u.s.baseAtk, def: u.s.def / u.s.baseDef };   // what the battle's percentages make of the base
+  b.dealDamage(null, u, { amount: 1e7, type: 'true' });
+  b.step();
+  assert.ok(u.alive && u.hasBuff('kazema:doll'), 'substituted');
+  const why = 'the <替身> takes the relic whole (cause: op-kazema.js kazema:doll not scaled by s.baseAtk / s.baseDef — docs/rules/sim.md 「임계의 유물」)';
+  near(u.s.atk, tok.atk * (1 + V(NIGHT).atk) * of.atk, `ATK: ${why}`);
+  near(u.s.def, tok.def * (1 + V(R1('a13')).def) * of.def, `DEF: ${why}`);
+  m.dispose();
+});
