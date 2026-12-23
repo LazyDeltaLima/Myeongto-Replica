@@ -38,6 +38,8 @@
 // Bounties (bountySpawns / withBounties): each bounty unit joins the round template's first `lrsldr` (walker) / `yokai`
 // (flyer) action (else action 0), inserted among that action's own units at floor((i+1)·len/(n+1)), and the whole list
 // is spread over the action window (client `_InsertSpActionToNormal` + `_CalculateActionPredelay`, decoded).
+// 飞升 cards (cardWave; feat): a player's 编成 / 来袭 card changes that player's copy of a normal round's wave before the bounties
+//   join it — never a leader round's, never the 联防 one.
 // 联防 (buildUniteWave): walkers → the escaped template's `lrsldr` action, flyers → `yokai`, tokens → `gopro_2` /
 // `lazerd` (else action 0); owner k starts 0.5·k s after the action, units step min(max(W/M, 0.05·W), 5 s) with M the
 // largest owner group (client `_CalculateActionPredelayConsiderUid`, decoded).
@@ -47,6 +49,7 @@ import { gateOf } from '../../shared/constants.js';
 import { widenRoute, wideHalves } from '../sim/wideStage.js';
 import { keepUnbanned, customStagePool, customEnemyTypes, CUSTOM_FIRST_HALF_STAGES, CUSTOM_FIRST_HALF_WEIGHT_OF } from '../../shared/ruleset.js';
 import { seasonFeature } from '../../shared/seasons.js';
+/** @import { EnemyCard } from '../../shared/ascensionCards.js' */
 /** @import { GameData } from './gamedata.js' */
 /** @import { Rng } from './pool.js' */
 /**
@@ -546,6 +549,69 @@ function hostAction(gd, wave, { fly, token = false }) {
 }
 
 /**
+ * A normal round's wave as a player's 飞升 card changes it (feat, shared/ascensionCards.js; docs/rules/sim.md 「승천 세
+ * 회차의 카드」): the wave itself when the card leaves it as it is (赋予, or nothing to change), else a copy — the wave is
+ * shared by the players and is never edited. Only the placeholder actions change (R1's literal enemies and the tokens stay), and an
+ * action keeps its window: its units are spread over it as templateSpawns does.
+ *   count  +`add` units an action, up to the most the count formula gives (generation.maxReplacedEnemyCount)
+ *   elite  the `share` of the normal actions, spread evenly in the wave's order (½ = every second one), spawns the round's
+ *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special
+ *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly, spawn it (none in a wave without one);
+ *          `add`: `raiders`, inserted by bountyPlan like a bounty's units
+ * [ASSUMED·자료 없음: the cards are not the official game's — what was measured is what plays]
+ * @template {ReturnType<typeof buildNormalWave>} W
+ * @param {GameData} gd @param {W} wave @param {EnemyCard['rule'] | null | undefined} rule
+ * @returns {W & { raiders?: Array<{ enemyKey: string, count: number }> }}
+ */
+export function cardWave(gd, wave, rule) {
+  if (!rule || rule.kind === 'grant') return wave;
+  if (rule.kind === 'raid' && !gd.enemy(rule.enemy)) return wave;
+  if (rule.kind === 'raid' && rule.mode === 'add') return { ...wave, raiders: [{ enemyKey: rule.enemy, count: rule.count }] };
+  const ph = placeholderMap(gd);
+  /** @typedef {{ index: number, tplKey: string, tplCount: number, window: number, key: string, count: number }} CardAction */
+  const acts = new Map(/** @type {CardAction[]} */ (wave.actions).map((a) => [a.index, a]));
+  const slots = wave.spawns.flatMap((spec, at) => {
+    const act = acts.get(spec.actionIndex ?? -1);
+    const p = act && !spec.tag ? ph[act.tplKey] : null;
+    return act && p ? [{ at, spec, act, cls: p.cls }] : [];
+  });
+  const spawns = wave.spawns.slice();
+  const actions = /** @type {CardAction[]} */ (wave.actions).slice();
+  /** @param {typeof slots[number]} slot @param {string} key @param {number} count */
+  const put = ({ at, spec, act }, key, count) => {
+    const interval = count > 1 ? Math.max(act.window / count, MIN_ACTION_INTERVAL_RATIO * act.window) : 0;
+    spawns[at] = { ...spec, enemyKey: key, count, interval, preview: previewInfo(gd, key, wave.routes[spec.routeIndex]) };
+    actions[actions.indexOf(act)] = { ...act, key, count };
+  };
+  if (rule.kind === 'count') {
+    const max = intOr(gen(gd).maxReplacedEnemyCount, 5);
+    for (const s of slots) if (s.spec.count < max) put(s, s.spec.enemyKey, Math.min(max, s.spec.count + rule.add));
+  } else if (rule.kind === 'raid') {
+    const own = slots.filter((s) => s.cls === 'normal' && isFlyKey(gd, s.spec.enemyKey) === isFlyKey(gd, rule.enemy));
+    const n = Math.min(rule.count, own.length);
+    for (let i = 0; i < n; i++) {
+      const s = own[Math.floor(((i + 0.5) * own.length) / n)];
+      const count = replacedCount(gd, s.act.tplKey, s.act.tplCount, rule.enemy);
+      if (count > 0) put(s, rule.enemy, count);
+    }
+  } else {
+    const pick = /** @type {RoundPick | null} */ (wave.pick);
+    let normals = 0;
+    for (const s of slots) {
+      let to = null;
+      if (s.cls === 'normal') {
+        if (Math.floor((normals + 1) * rule.share) > Math.floor(normals * rule.share)) to = pick?.elite;
+        normals++;
+      } else if (s.cls === 'elite' && rule.chain) to = pick?.key;
+      if (!to || to === s.spec.enemyKey || !gd.enemy(to) || isFlyKey(gd, to) !== isFlyKey(gd, s.spec.enemyKey)) continue;
+      const count = replacedCount(gd, s.act.tplKey, s.act.tplCount, to);
+      if (count > 0) put(s, to, rule.keep ? Math.max(count, s.spec.count) : count);
+    }
+  }
+  return { ...wave, spawns, actions };
+}
+
+/**
  * Bounty spawns for one player's battle (悬赏 / 战术特训 / 教鞭 / “神秘顾客”): kill bounties pay the killer (Battle
  * bounty), perfect bounties are paid by the match at settlement. No bounty-specific stat change (the solo 70 % is the
  * global base already in enemyScale). Client timing (`GenerateSelfBattleEnemyData` → `_GetSpEnemyActionData` →
@@ -557,7 +623,8 @@ function hostAction(gd, wave, { fly, token = false }) {
  * consecutive units share a spec); the host action's own units are NOT re-timed — `withBounties` gives the exact
  * combined list. Bounties of several battles (`rounds` > 1: "接下来两场作战", and the multi-round cards, which last
  * choices.js MULTI_ROUND_BOUNTY_BATTLES) spawn in every battle of the player while they last — the Final Assault and the
- * Hidden Core included (`side`: the player's half of the boss field, see routeByMotion).
+ * Hidden Core included (`side`: the player's half of the boss field, see routeByMotion). A 飞升 card's own units
+ * (`wave.raiders`, cardWave) are inserted the same way after them, as plain units of the wave: no bounty, tag or mark.
  * @param {import('./gamedata.js').GameData} gd @param {number} round @param {Record<string, any>} wave the round's wave
  * @param {Array<{ id: string, card: Record<string, any> }>} bounties
  * @param {string} playerId @param {{ solo?: boolean, side?: 'L'|'R'|null }} [opts]
@@ -587,8 +654,9 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
   const routes = (wave && wave.routes) || [];
   const acts = Array.isArray(wave && wave.actions) ? wave.actions : [];
   const leader = isLeaderTemplate(wave && wave.templateId ? gd.wave(wave.templateId) : null);
-  const groups = new Map(); // host action index → { host, items: [{ b, c, fly, count }] }
-  for (const b of bounties || []) {
+  const groups = new Map(); // host action index → { host, items: [{ b, c, fly, count }] } (b null: a card's raider)
+  const raiders = (Array.isArray(wave?.raiders) ? wave.raiders : []).map((/** @type {{ enemyKey: string, count: number }} */ card) => ({ id: null, card }));
+  for (const b of [...(bounties || []), ...raiders]) {
     /** @type {Record<string, any>} */
     const c = b && b.card ? b.card : {};
     if (!gd.enemy(c.enemyKey)) continue;
@@ -638,9 +706,8 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
         routeIndex,
         count: run.len,
         interval: run.len > 1 ? step : 0,
-        mods: { ...roundMods(scale), slot: classOf(gd, c.enemyKey), bountyId: b.id },
-        tag: 'bounty',
-        ownerPlayerId: playerId,
+        mods: { ...roundMods(scale), slot: classOf(gd, c.enemyKey), ...(b.id != null ? { bountyId: b.id } : {}) },
+        ...(b.id != null ? { tag: 'bounty', ownerPlayerId: playerId } : {}),
         preview: previewInfo(gd, c.enemyKey, routes[routeIndex], false, leader),
       };
       if (host) spec.actionIndex = host.index;

@@ -114,7 +114,7 @@
  "server/match/finalAssault.js": 2,
  "server/match/invariants.js": 2,
  "server/match/match/clientCombat.js": 3,
- "server/match/match/combat.js": 6,
+ "server/match/match/combat.js": 5,
  "server/match/match/common.js": 2,
  "server/match/match/diyChoose.js": 3,
  "server/match/match/infra.js": 5,

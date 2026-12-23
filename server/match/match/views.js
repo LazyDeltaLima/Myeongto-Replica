@@ -440,9 +440,10 @@ export class MatchViews {
       if (paths.length) /** @type {NonNullable<typeof lead>} */ (lead).paths = paths;
       return list;
     }
-    if (!this.wave) return [];
-    const bounty = bountySpawns(this.gd, this.round, this.wave, ps.bounties, ps.playerId, { solo: this.isSolo });
-    return previewOf([...this.wave.spawns, ...bounty]);
+    const wave = this.waveFor(ps);
+    if (!wave) return [];
+    const bounty = bountySpawns(this.gd, this.round, wave, ps.bounties, ps.playerId, { solo: this.isSolo });
+    return previewOf([...wave.spawns, ...bounty]);
   }
 
   /**

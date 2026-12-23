@@ -9,7 +9,7 @@
 /** @import { MatchField } from './common.js' */
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
-import { withBounties, markBounties } from '../waves.js';
+import { cardWave, withBounties, markBounties } from '../waves.js';
 import { planUnite } from '../unite.js';
 import { FieldRunner, DeadBattle } from '../fields.js';
 import { DELAYS } from './common.js';
@@ -55,16 +55,24 @@ export class MatchCombat {
     return out;
   }
 
+  /**
+   * The player's wave of the running normal round: the shared one, changed by the player's own 飞升 card
+   * (match/ascension.js activeEnemyCard, waves.js cardWave); null in a leader round.
+   * @param {PlayerState} ps @this {Match}
+   */
+  waveFor(ps) { return this.wave && cardWave(this.gd, this.wave, this.activeEnemyCard(ps, this.round)?.rule); }
+
   /** @param {PlayerState} ps @this {Match} */
   _normalBattle(ps) { return this.newBattle(this._normalOpts(ps)); }
 
   /**
    * Battle options of a player's normal field (after the onBattleStart handlers).
-   * @param {PlayerState} ps @param {{ preview?: boolean, board?: Map<string, any> }} [opts]
+   * @param {PlayerState} ps @param {{ preview?: boolean, board?: PlayerState['board'] }} [opts]
    * @this {Match}
    */
   _normalOpts(ps, { preview = false, board = ps.board } = {}) {
-    const wave = /** @type {Record<string, any>} */ (preview ? structuredClone(this.wave) : this.wave);
+    const own = this.waveFor(ps);
+    const wave = /** @type {Record<string, any>} */ (preview ? structuredClone(own) : own);
     if (preview) ps = previewPlayer(ps, board);
     const input = ps.battleInput({ side: 'L', colOffset: 0 });
     // the client's list: bounty units inserted among their host action's own units, which are re-timed around them

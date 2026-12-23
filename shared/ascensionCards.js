@@ -31,7 +31,8 @@ export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.rou
 
 /**
  * What a card does to the wave.
- *   count  every action of the wave gets `add` units more
+ * (waves.js cardWave plays count / elite / raid)
+ *   count  every placeholder action of the wave gets `add` units more, five at most
  *   elite  that `share` of the normal (N / NF) actions spawns the round's elite instead — with the normal enemy's own
  *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
  *          spawn the round's special enemy too
