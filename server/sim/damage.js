@@ -430,9 +430,10 @@ export function leaderHitLimit(battle, target, amount) {
 
 /**
  * Absorb damage with shields on `target`. Returns the remaining amount. `type` = the damage type: a shield buff with a
- * `shieldType` absorbs only that type (夜莺 S2 "屏障能吸收…法术伤害") — or, a list of types, only those (机械师's 屏障:
- * BlockDamage PHYSICAL_AND_MAGICAL, buff_template_data mcnist_t_2 / mcnist_s_2_shield: ['phys', 'arts']); one without
- * absorbs every type (PRTS 术语释义 屏障 "若无特殊说明，屏障可吸收全种类伤害"). In the buff list's order: the higher event
+ * `shieldType` absorbs only that type (夜莺 S2 "屏障能吸收…法术伤害") — or, a list of types, only those (“自在”'s barrier
+ * layers enemy_xi_s2[shield_*]: BlockDamage with `_filterDamageType` and `_damageMask` PHYSICAL_AND_MAGICAL, ['phys', 'arts']);
+ * one without absorbs every type (PRTS 术语释义 屏障 "若无特殊说明，屏障可吸收全种类伤害"; a BlockDamage whose
+ * `_filterDamageType` is off does not read its mask — 机械师's mcnist_t_2 / mcnist_s_2_shield). In the buff list's order: the higher event
  * priority first (`prio`: 休谟斯's 再回收 humus_t_1 +2000 before the others, 斥罪's judge_t_1 −1000 after them), equal ones
  * the older first ("优先消耗先生成的屏障") — the client runs a unit's ON_TAKE_DAMAGE graphs down its buff list
  * (`SortedDoubleBufferedBuffList.Add`; battle/status.js addBuff).

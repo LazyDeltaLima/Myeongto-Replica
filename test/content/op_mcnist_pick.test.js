@@ -125,7 +125,7 @@ test('T1 结构性原理: it lasts 30 s from each deployment (SO-A stage 3 too �
   }
 });
 
-test('T2 生命方程: she and her 结构性原理 get a 屏障 of 40 % max HP at each deployment; it takes physical and arts damage, not true; 超额防护: the hit that breaks it is cancelled whole, the next one hurts', () => {
+test('T2 生命方程: she and her 结构性原理 get a 屏障 of 40 % max HP at each deployment; it takes every damage type, true and 元素伤害 too; 超额防护: the hit that breaks it is cancelled whole, the next one hurts', () => {
   for (const f of [[5, false, null], [6, true, SOA]]) {
     const [tier, elite, mod] = f;
     const { h, u, t } = field({ tier, elite, mod, skill: 0 });
@@ -134,15 +134,20 @@ test('T2 生命方程: she and her 结构性原理 get a 屏障 of 40 % max HP a
     for (const x of [u, t]) {
       const b = barrier(x, 'mcnist:t2:barrier');
       approx(b.shield, x.s.maxHp * hr, `${label(f)}: ${x.kind} 屏障`);
-      assert.deepEqual(b.shieldType, ['phys', 'arts'], label(f));
+      assert.equal(b.shieldType, null, `${label(f)}: every damage type (BlockDamage without _filterDamageType, docs/rules/diy.md)`);
     }
-    // true damage passes it; a physical hit bigger than it is cancelled whole; the next physical hit hurts
+    // true and 元素伤害 are absorbed too; a hit bigger than it is cancelled whole; the next hit hurts
     const hp0 = u.hp, sh0 = barrier(u, 'mcnist:t2:barrier').shield;
     h.b.dealDamage(null, u, { amount: 100, type: 'true' });
-    approx(u.hp, hp0 - 100, `${label(f)}: true damage reaches HP`);
-    approx(barrier(u, 'mcnist:t2:barrier').shield, sh0, `${label(f)}: the 屏障 untouched`);
+    h.b.dealDamage(null, u, { amount: 100, type: 'elemental' });
+    approx(u.hp, hp0, `${label(f)}: true and 元素伤害 do not reach HP`);
+    approx(barrier(u, 'mcnist:t2:barrier').shield, sh0 - 200, `${label(f)}: both absorbed`);
     h.b.dealDamage(null, u, { amount: 300, type: 'arts' });
-    approx(barrier(u, 'mcnist:t2:barrier').shield, sh0 - 300, `${label(f)}: arts absorbed`);
+    approx(barrier(u, 'mcnist:t2:barrier').shield, sh0 - 500, `${label(f)}: arts absorbed`);
+    // 超额防护 on a true hit too: the 结构性原理's 屏障 broken by one, its HP untouched
+    const thp = t.hp;
+    assert.equal(h.b.dealDamage(null, t, { amount: t.s.maxHp * 3, type: 'true' }), 0, `${label(f)}: the breaking true hit is blocked whole`);
+    assert.deepEqual([t.hp, barrier(t, 'mcnist:t2:barrier')], [thp, null], `${label(f)}: 结构性原理 HP untouched, 屏障 gone`);
     const hp1 = u.hp;
     const got = h.b.dealDamage(null, u, { amount: sh0 * 3, type: 'phys', canDodge: false });
     assert.equal(got, 0, `${label(f)}: the breaking hit is blocked whole`);

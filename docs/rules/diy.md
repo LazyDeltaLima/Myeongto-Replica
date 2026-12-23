@@ -2073,7 +2073,8 @@
   - 사일런스 BLS-Y 보호막은 치료 금지 오퍼레이터도 받고 孤立 오퍼레이터는 못 받는다(2026-12-06) → `rules/sim.md` 「치료 금지와 孤立」 고무 불릿.
   - 재발 방지: `test/content/op_hodrer.test.js` 「S2 / S3 stun lands on a dodged hit…」(무적이어도 쓰러짐), `test/content/op_slent2_pick.test.js` 「BLS-Y stage 3…」(소환물 줄)·「BLS-Y stage 3 barrier: a 禁疗 operator…」, `op_slent2.test.js` 「S2 俯瞰视界 + 夜灯…」.
 - 키트 주석에 남은 추정:
-  - 메커니스트 [추정·CN: CN에만 있는 오퍼레이터라 클라 로직을 못 읽음] — 구조성 원리 금지 치료 깃발, 자동 재배치, S2 회피된 타격의 전율, 그녀가 쓰러진 사이의 돌진, 착지할 칸이 없을 때(5곳).
+  - 메커니스트 [추정·CN: CN에만 있는 오퍼레이터라 클라 로직을 못 읽음] — 구조성 원리 금지 치료 깃발, 자동 재배치, 그녀가 쓰러진 사이의 돌진, 착지할 칸이 없을 때(4곳; S2 폭발의 전율은 회피된 타격에도 붙는 것이 확인돼 빠짐 — 그 `AOEDamage`가 버프를 피해보다 먼저 붙임).
+- 메커니스트의 보호막 둘(재능 2 생명 방정식·S2)은 모든 종류의 대미지를 막는다(2026-12-24): 버프 템플릿 `mcnist_t_2`·`mcnist_s_2_shield`의 `BlockDamage`는 `_filterDamageType`이 꺼져 있어 `_damageMask` PHYSICAL_AND_MAGICAL을 읽지 않는다(`rules/sim.md` 「최종 공세·히든 코어 보스 패턴」의 频次护盾 `actrpc_t_1`과 같은 꼴). 트루 대미지·원소 대미지도 보호막이 받고, 보호막을 깨는 타격을 통째로 막는 超额防护도 종류를 가리지 않는다. 옛 동작: 물리·마법만 막고 트루·원소는 HP로 통과. 재발 방지: `test/content/op_mcnist.test.js`·`op_mcnist_pick.test.js` 「T2 生命方程…」.
 - 시험 `test/content/op_slent2.test.js`(11)·`op_hodrer.test.js`(8)·`op_mcnist.test.js`(9): 두 폼·모듈 선택, 세 스킬, 두 재능, 특성, 소환물, 실제 대전 경로(`seasonPieces.js realMatch`). 선발 시험을 규정 기록으로 옮기는 틀은 `seasonPieces.js pieceForms`. 소환물 모델 야등(`token_10029_slent2_protrb`, EN)·구조성 원리(`token_10069_mcnist_mcgraf`, CN)를 `extract.py TOKEN_SPINES`에 더했다.
 
 ## 새 시즌 메테오라이트·올가·아미야 (2026-11-08, 관리자 결정 2026-11-05)

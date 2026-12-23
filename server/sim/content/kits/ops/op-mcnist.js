@@ -22,8 +22,8 @@
 // Talents/2 mcnist_t_2, the 精通 abilities tagged rogue_6; token prefab token_10069_mcnist_mcgraf: mcgraf_s_3_passive
 // (abnormal flag 7 = 禁疗), charge_token[finish], Talents/2 mcnist_t_2, Talents/-1 the weaken aura; skill prefabs
 // skchr_mcnist_2 (ammo counted by CharSkillManualTriggerCountEvent, not by attacks) / skchr_mcnist_3; projectiles
-// projectile_chr_mcnist_s1 / _s3 / _s3_token_*; buff_template_data mcnist_t_2, mcnist_s_2_mode, mcnist_s_2_shield (BlockDamage
-// PHYSICAL_AND_MAGICAL), mcnist_s_3_projectile*, mcgraf_s_3_trigger / _aura / _mark, mcgraf_t_suicide).
+// projectile_chr_mcnist_s1 / _s3 / _s3_token_*; buff_template_data mcnist_t_2, mcnist_s_2_mode, mcnist_s_2_shield (their
+// BlockDamage has `_filterDamageType` off, so its `_damageMask` PHYSICAL_AND_MAGICAL is not read), mcnist_s_3_projectile*, mcgraf_s_3_trigger / _aura / _mark, mcgraf_t_suicide).
 // - Trait (哨戒铁卫): the profession default — ranged physical, blocks 3, hits air units; ground enemies target her.
 // - Module SO-A 机械师特勤证章: only its attributes (ATK / DEF, in the stats) act here. Its trait ("在【沉沦者的黑流树海】中，攻击
 //   被自身或召唤物阻挡的敌人时攻击力提升至150%") and its stage-2 / 3 talent ("在【沉沦者的黑流树海】中，结构性原理的持续时间无限，
@@ -36,8 +36,8 @@
 //   paying its cost (10 DP), only while she stands; her (re)deployment readies a waiting one at once (charge_token[born]);
 //   it falls when she leaves (die_to_kill_token) [ASSUMED·CN: the 卫戍 auto redeploy of a placed summon, as 鸿雪's 打字机].
 // - T2 生命方程: she and her 结构性原理, at each deployment, get a 屏障 of hp_ratio × their own max HP (infinite until spent).
-//   Every 屏障 that comes from her (this one, S2's, the token's — "视为来源于自身的持有者") absorbs physical and arts damage
-//   only (BlockDamage PHYSICAL_AND_MAGICAL: buff `shieldType` ['phys', 'arts']) and has 超额防护: the hit that breaks it is
+//   Every 屏障 that comes from her (this one, S2's, the token's — "视为来源于自身的持有者") absorbs every damage type —
+//   true and 元素伤害 too (BlockDamage without `_filterDamageType`: a buff with no `shieldType`) — and has 超额防护: the hit that breaks it is
 //   cancelled whole when no 屏障 of hers is left on that unit afterwards (the `hpDamage` hook — what passed the shields).
 // - S1 聚类分析 (AUTO, attack SP, data DEFAULT — an AUTO "next attacks" skill waits for her attack): 3 bullets (`ammo`); attack
 //   interval +base_attack_time (1.3 s); each attack lands where its target is and strikes 5 times (attack@times), every
@@ -45,8 +45,8 @@
 //   the first strike on impact through the engine's splash, the next four from the impact point with the ATK of the first.
 // - S2 协防术式 (MANUAL, TAKE_DAMAGE): ATK +atk; she and her 结构性原理 (one deployed later during the skill too) get a 屏障 of
 //   hp_ratio × their max HP (a re-cast replaces it). When one breaks while the skill runs: every enemy within range_radius
-//   (1.5, 中点判定, air units too) of its holder takes atk_scale × her ATK arts and 战栗 not_combat s (none on a dodged hit
-//   [ASSUMED·CN]); meanwhile the holder takes no damage; then, with a bullet left (trigger_time bullets — attacks spend none), one
+//   (1.5, 中点判定, air units too) of its holder takes atk_scale × her ATK arts and 战栗 not_combat s (on a dodged hit too:
+//   the AOEDamage puts its buffs on before the damage); meanwhile the holder takes no damage; then, with a bullet left (trigger_time bullets — attacks spend none), one
 //   is spent and the holder gets a new 屏障; the last bullet ends the skill and leaves that 屏障 (infinite, with no break effect).
 // - S3 工程学十字星 (MANUAL, TAKE_DAMAGE, 40 s): ATK +atk, attack interval +base_attack_time (2.3 s); each attack throws a
 //   cross at the centre of its target's tile: X6_DELAY s later every selectable enemy on the x-6 around it (attack@
@@ -76,8 +76,6 @@ const S2 = 'skchr_mcnist_2';
 const S3 = 'skchr_mcnist_3';
 /** Her summon 结构性原理 (talent 结构性原理). */
 export const MCGRAF = 'token_10069_mcnist_mcgraf';
-/** Her 屏障 absorb physical and arts damage only (BlockDamage PHYSICAL_AND_MAGICAL). */
-const BARRIER_TYPES = Object.freeze(['phys', 'arts']);
 const T2_KEY = 'mcnist:t2:barrier';
 const S2_KEY = 'mcnist:s2:barrier';
 /** S3 cross (range_table x-6: the plus of reach 2 around the landing tile) and its landing delay (PRTS 备注). */
@@ -118,12 +116,12 @@ const barrierLeft = (holder, mcn) => {
   return s;
 };
 
-/** A 屏障 from `mcn` on `holder`: `ratio` × the holder's max HP, physical and arts only, until spent. @param {Battle} battle @param {Unit} mcn @param {Unit} holder @param {string} key @param {number} ratio */
+/** A 屏障 from `mcn` on `holder`: `ratio` × the holder's max HP, every damage type, until spent. @param {Battle} battle @param {Unit} mcn @param {Unit} holder @param {string} key @param {number} ratio */
 function grantBarrier(battle, mcn, holder, key, ratio) {
   if (!(ratio > 0) || !holder.alive) return null;
   battle.removeBuff(holder, key);
   const buff = battle.addBuff(holder, {
-    key, shield: holder.s.maxHp * ratio, shieldType: BARRIER_TYPES, visible: true, source: mcn, tags: ['barrier'],
+    key, shield: holder.s.maxHp * ratio, visible: true, source: mcn, tags: ['barrier'],
     data: { mcnist: mcn },
     // spent by a hit: mcnist_s_2_shield's ON_TAKE_DAMAGE goes on from its BlockDamage at once (damage.js absorbShields
     // `onBreak`; its finish waits for the holder's next buff check); S2's break effect waits for the hit to resolve (`damaged`)
@@ -352,7 +350,7 @@ export default {
         const before = new WeakMap();
         battle.on('hit', (c) => {
           const h = c.target;
-          if (!holds(h) || !c.dmg || c.dmg.cancel || (c.dmg.type !== 'phys' && c.dmg.type !== 'arts')) return;
+          if (!holds(h) || !c.dmg || c.dmg.cancel) return;
           before.set(c.dmg, barrierLeft(h, unit));
         }, { owner: unit, priority: -1000 });
         // S2's break effect is running: the holder takes nothing meanwhile ("冷却期间强制格挡受到的所有伤害")
