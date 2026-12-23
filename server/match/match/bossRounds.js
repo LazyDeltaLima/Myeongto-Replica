@@ -18,6 +18,7 @@ import { pairPlayers, bossPoolHp, leaderHpMul, SharedBossPool, CreditPool, hidde
 import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL } from '../fields.js';
 import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS } from './common.js';
 import { tallyBattle } from '../unitTally.js';
+import { bossRecord } from '../roundLog.js';
 import { simRuleFlags } from '../../../shared/ruleset.js';
 import { msg } from '../../../shared/i18n.js';
 import { seasonFeature } from '../../../shared/seasons.js';
@@ -54,6 +55,7 @@ export class MatchBoss {
     this.phase = hidden ? PHASE.HIDDEN_CORE : PHASE.FINAL_ASSAULT;
     this.lastResults = new Map();
     if (!hidden) this._mergeTeamLp();
+    this.bossLpBefore = Math.round(this.teamLp ?? 0);
     const bossId = hidden ? this.hiddenBossId : this.bossId;
     // BOSS_HIT tickers ("对敌方领袖造成的伤害超过20% / 50% / 80%"): the player's damage to THIS leader over its pool —
     // the pool's own per-player tally, one pool per boss round. stats.bossDamage (the result's 领袖伤害) adds up both
@@ -661,6 +663,7 @@ export class MatchBoss {
       this.bossPoolsDone[hidden ? 'hidden' : 'final'] = { maxHp: Math.round(this.bossPool.maxHp), dealt: Math.round(Math.max(0, this.bossPool.maxHp - this.bossPool.hp)) };
     }
     this._syncTeamLp();
+    this.logRound(() => bossRecord(this, { hidden, victory }));
     this.deadline = 0;
     this.overtimeAt = 0;
     this.markPublic();

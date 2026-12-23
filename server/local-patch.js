@@ -4,7 +4,9 @@
 //
 //   onMessage(lobby, session, msg)   first line of Lobby.onMessage: answers room.chat / room.chatFaction, null otherwise
 //   onJoin(lobby, room, session)     a member joined, resumed or took a spectator seat: the recent lines + the factions
-//   onMatchEnd(lobby, room)          the match ended: one [stats] log line (local-stats.js), factions are cleared (they last one match)
+//   onMatchEnd(lobby, room, summary) the match ended: one [stats] log line (local-stats.js), factions are cleared (they last one match)
+//   logsRounds(room), onMatchRound(lobby, room, rec)  Match opts.onRound: the [stats-round] lines of the matches the balance log
+//                                    covers (local-stats.js)
 //   chatFactionOf(room, playerId)    Match opts.factionOf: the player's faction for m.result (the result screen's player colors)
 //   botCap(room, lobby, session)     Lobby.addBot: the refusal when SP_MAX_BOTS / _TOTAL / _PER_ADDR is reached, else null
 //   maxBotsSetting()                 room.state `maxBots` (null when unset)
@@ -37,7 +39,7 @@
 // Co-op leader HP: since 0.2.0 upstream's own rule (gamedata.js bossPoolShareOf, PR #209 — the same bloodPoint × alive
 // players this file used to wrap in; removed here so it is not applied twice).
 
-import { logMatchStats } from './local-stats.js';
+import { logMatchStats, logRoundEnd, logRoundStats, logsRounds } from './local-stats.js';
 import { FeedbackInbox } from './local-feedback.js';
 import { Moderation } from './local-moderation.js';
 import { ERR, MAX_SEATS } from '../shared/constants.js';
@@ -332,8 +334,16 @@ export function chatFactionOf(room, playerId) {
   return (c && c.factions.get(playerId)) ?? null;
 }
 
-/** The match ended: the factions last one match. @param {Lobby} lobby @param {Room} room */
-export function onMatchEnd(lobby, room) {
+export { logsRounds };
+
+/** Match opts.onRound: one [stats-round] line. @param {Lobby} lobby @param {Room} room @param {Parameters<typeof logRoundStats>[2]} rec */
+export function onMatchRound(lobby, room, rec) {
+  logRoundStats(lobby, room, rec, (playerId) => moderationOf(lobby).statsId(lobby.registry.byId(playerId)?.browserId));
+}
+
+/** The match ended: the factions last one match. @param {Lobby} lobby @param {Room} room @param {Record<string, unknown> | null} [summary] */
+export function onMatchEnd(lobby, room, summary = null) {
+  logRoundEnd(lobby, room, summary);
   if (!room.lastSummary?.console) logMatchStats(lobby, room); // one [stats] log line per finished match (server/local-stats.js); a console match keeps no record
   feedbackOf(lobby).noteMatchEnd(room); // its players may send feedback from the settlement screen
   const c = rooms.get(room);

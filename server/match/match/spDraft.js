@@ -157,9 +157,10 @@ export class MatchSpDraft {
    * g.choice { idx, choiceId }: the owner's pick of its open personal choice — the card becomes a bounty on its next battles
    * (a 指令, an enemy card or a relic by the choice's `kind`). A 临界 enemy card opens the relic choice in its place.
    * @param {PlayerState} ps @param {number} idx @param {string | undefined} choiceId
+   * @param {{ auto?: boolean }} [opts] auto: made for the player (autoPickPersonalChoice)
    * @this {Match}
    */
-  pickPersonalChoice(ps, idx, choiceId) {
+  pickPersonalChoice(ps, idx, choiceId, { auto = false } = {}) {
     if (this.phase !== PHASE.PREP) return fail(ERR.WRONG_PHASE);
     if (!ps.alive) return fail(ERR.ELIMINATED);
     if (ps.ready) return fail(ERR.WRONG_PHASE, 'ready');
@@ -169,6 +170,7 @@ export class MatchSpDraft {
     // 临界 (match/ascension.js): the choice closes first — taking the card opens the next one
     if (pending.kind === 'enemyCard' || pending.kind === 'relic') {
       ps.personalChoice = null;
+      ps.pickLog.push({ round: this.round, kind: pending.kind, offer: pending.cards.map((/** @type {{ id: string }} */ c) => c.id), pick: idx, ...(auto ? { auto: 1 } : {}) });
       if (pending.kind === 'enemyCard') this.takeEnemyCard(ps, pending.cards[idx]);
       else this.takeRelic(ps, pending.cards[idx]);
       ps.dirty();
@@ -196,7 +198,7 @@ export class MatchSpDraft {
     const pending = ps.personalChoice;
     if (!pending) return undefined;
     if (pending.kind === 'enemyCard' || pending.kind === 'relic') {
-      const done = this.pickPersonalChoice(ps, this.ascensionDefaultPick(ps, pending), pending.id);
+      const done = this.pickPersonalChoice(ps, this.ascensionDefaultPick(ps, pending), pending.id, { auto: true });
       return pending.kind === 'enemyCard' && ps.personalChoice?.kind === 'relic' ? this.autoPickPersonalChoice(ps, mode) : done;
     }
     const indices = pending.cards.map((/** @type {unknown} */ c, /** @type {number} */ i) => i);

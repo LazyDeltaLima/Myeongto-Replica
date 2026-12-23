@@ -175,6 +175,13 @@ export class Moderation {
   /** @param {string} id @param {string} issued */
   mac(id, issued) { return crypto.createHmac('sha256', this.key).update(`${id}.${issued}`).digest('hex').slice(0, 16); }
 
+  /**
+   * The browser id as the balance log names it (server/local-stats.js): a keyed hash, so that a year of play statistics
+   * holds no id of the 15-day chat log. The same browser keeps its value while the key lasts; null without an id.
+   * @param {string | null | undefined} id
+   */
+  statsId(id) { return id ? crypto.createHmac('sha256', this.key).update(`stats:${id}`).digest('hex').slice(0, 12) : null; }
+
   /** A new signed browser id. @returns {string} */
   issue() {
     const id = crypto.randomBytes(8).toString('hex');

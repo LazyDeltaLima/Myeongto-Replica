@@ -1878,6 +1878,8 @@ export class Lobby {
         send: (/** @type {string} */ playerId, /** @type {MatchMsg} */ msg) => (ctx.live ? this.matchSend(room, ctx, playerId, msg) : false),
         broadcast: (/** @type {MatchMsg} */ msg) => { if (ctx.live) this.matchBroadcast(room, ctx, msg); },
         onEnd: (/** @type {Record<string, unknown> | null | undefined} */ summary) => this.onMatchEnd(room, ctx, summary),
+        // the balance log of the matches it covers (server/local-stats.js)
+        ...(localPatch.logsRounds(room) ? { onRound: (/** @type {import('./match/roundLog.js').StartRecord | import('./match/roundLog.js').RoundRecord} */ rec) => localPatch.onMatchRound(this, room, rec) } : {}),
         factionOf: (/** @type {string} */ playerId) => localPatch.chatFactionOf(room, playerId), // local patch: the result screen's player colors
       });
       ctx.match = match;
@@ -1925,7 +1927,7 @@ export class Lobby {
     room.replay = vote ? null : this.buildReplay(room, ctx);
     setImmediate(() => this.disposeMatchCtx(ctx));
     this.log.info(`[lobby] ${room.code} match #${room.matchCount} ended${summary?.reason === 'restart' ? ` (restart vote, round ${summary.round})` : ''}`);
-    localPatch.onMatchEnd(this, room); // local patch: chat factions last one match
+    localPatch.onMatchEnd(this, room, { round: ctx.match?.round, ...summary }); // local patch: chat factions last one match
     // back outside a match: the matchmaking counts they missed while playing (matchmaking.js header)
     if (!vote || returnToRoom) for (const s of room.activeHumans()) this.sendQueueCounts(this.registry.byId(s.playerId));
     this.generation?.onMatchEnd(room); // a draining server keeps this room for its settlement screen

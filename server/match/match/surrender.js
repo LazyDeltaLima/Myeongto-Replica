@@ -88,6 +88,7 @@ export class MatchSurrender {
     this._closeSurrenderVote(f);
     f.surrendering = true;
     f.surrendered = true;
+    for (const pid of f.players) { const p = this.players.get(pid); if (p) p.surrenderedRound = this.round; }
     this.markPublic();
     if (!f.cc) {
       // (a field the server runs: its battle is up)

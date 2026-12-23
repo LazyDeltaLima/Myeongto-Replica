@@ -31,6 +31,16 @@ export class MatchInfra {
   }
 
   /**
+   * Hand one record to opts.onRound (roundLog.js); a failure never reaches the match.
+   * @param {() => import('../roundLog.js').StartRecord | import('../roundLog.js').RoundRecord} build
+   * @this {Match}
+   */
+  logRound(build) {
+    if (!this.onRoundFn) return;
+    try { this.onRoundFn(build()); } catch (e) { this.reportError('round log', e); }
+  }
+
+  /**
    * Schedule a guarded callback (tracked for dispose).
    * @param {number} ms @param {() => void} fn
    * @returns {unknown} the scheduler's handle (null when disposed)

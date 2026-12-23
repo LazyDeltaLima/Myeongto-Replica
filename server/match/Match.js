@@ -66,6 +66,8 @@
 //                                              or departed players (they get a full resync on reconnect).
 //                                              `b.snap` frames may be dropped under backpressure.
 //   opts.broadcast(msg) → void                  to every connected, non-departed human of the room.
+//   opts.onRound(record) → void (optional)      the balance log's records (roundLog.js): one at the first round's start, one
+//                                              after every settled round; missing: nothing is built
 //   opts.onEnd(summary) → void                  call EXACTLY ONCE when the match is over, after m.result was
 //                                              sent. The platform then (synchronously) returns the room to
 //                                              LOBBY and (asynchronously, next macrotask) calls dispose().
@@ -276,7 +278,8 @@ function dataSourceFor(data) {
 /**
  * What `new Match` takes (the MATCH INTERFACE above): the callbacks and the seats are required, the rest has defaults.
  * @typedef {{ seats: ConstructorParameters<typeof PlayerState>[1][], send: (playerId: string, msg: import('../lobby.js').MatchMsg) => unknown,
- *   broadcast: (msg: import('../lobby.js').MatchMsg) => void, onEnd: { (summary: Record<string, unknown>): void, consoleWrapped?: boolean }, roomCode?: string, mode?: string, difficulty?: string,
+ *   broadcast: (msg: import('../lobby.js').MatchMsg) => void, onEnd: { (summary: Record<string, unknown>): void, consoleWrapped?: boolean },
+ *   onRound?: (record: import('./roundLog.js').StartRecord | import('./roundLog.js').RoundRecord) => void, roomCode?: string, mode?: string, difficulty?: string,
  *   modeId?: string, ruleset?: unknown, ascension?: number, size?: number, aiPicksLast?: boolean, spectators?: string[],
  *   factionOf?: (playerId: string) => string | null, seed?: number, matchNo?: number, data?: Record<string, unknown>,
  *   season?: string, seasonData?: (season: string) => unknown, log?: { info: Function, warn: Function, error: Function, debug?: Function },
@@ -307,6 +310,7 @@ export class Match {
     this.sendFn = opts.send;
     this.broadcastFn = opts.broadcast;
     this.onEndFn = opts.onEnd;
+    this.onRoundFn = typeof opts.onRound === 'function' ? opts.onRound : null;
     this.data = opts.data && typeof opts.data === 'object' ? opts.data : {};
     /** the 卫戍协议 season (opts.season, shared/seasons.js): `data` is its data; its rule switches (seasonFeature) */
     this.season = seasonOf(opts.season);
@@ -497,6 +501,8 @@ export class Match {
     /** 联防: { plan, bounds } — per leaker the most survivors settlement can bill (_uniteLeft's clamp) */
     this._uniteBounds = /** @type {{ plan: import('./match/settle.js').UnitePlan, bounds: Map<string, number> } | null} */ (null);
     this.teamLp = /** @type {number | null} */ (null);
+    /** the team LP the boss round started with (roundLog.js) */
+    this.bossLpBefore = 0;
     this.bossPool = /** @type {import('./finalAssault.js').SharedBossPool | null} */ (null);
     this.hiddenLayerSum = 0;
     this.hiddenReached = false;

@@ -14,6 +14,7 @@ import { pairPlayers } from '../finalAssault.js';
 import { botPickBand } from '../bot.js';
 import { OK, fail, DELAYS, BAND_TURN_SECONDS, INFO_CHECK_SECONDS, DRAFT_CONFIRM_SECONDS } from './common.js';
 import { SharedPool, bannedChessFor } from '../pool.js';
+import { startRecord } from '../roundLog.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 
 /**
@@ -515,6 +516,7 @@ export class MatchPhases {
     } else {
       this.wave = buildNormalWave(this.gd, this.rngWaves, this.factions, r);
     }
+    if (r === 1) this.logRound(() => startRecord(this));
     for (const ps of alive) ps.startRound(r);
     for (const ps of alive) this.dispatch(ps, 'onRoundStart', { round: r, shopFresh: ps._shopFresh || [] });
     // an eliminated player's pending 信标 gift still goes to its teammate (effects flagged afterElimination; GitHub #86)

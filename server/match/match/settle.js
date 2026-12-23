@@ -16,6 +16,7 @@ import { PHASE, layerGainRoom } from '../../../shared/constants.js';
 import { uniteSurvivors } from '../unite.js';
 import { buildResult } from '../results.js';
 import { tallyBattle } from '../unitTally.js';
+import { roundRecord, roundRows } from '../roundLog.js';
 import { foldRoundDamage } from '../../../shared/roundDamage.js';
 import { FLOW_TICKER_PRIORITY, DELAYS } from './common.js';
 import { msg } from '../../../shared/i18n.js';
@@ -107,6 +108,8 @@ export class MatchSettle {
       this._charDamageTickers(ps, r);
       this._battleResultLayers(ps, r, { result: r, lpLoss: loss, perfect: counted === 0 && r.perfect !== false, unite: uniteResult || null });
     }
+    // the balance log's rows, before an elimination clears a board (roundLog.js)
+    const rows = this.onRoundFn ? roundRows(this) : [];
     if (shared) {
       // nobody falls alone: the shares are written back (_syncTeamLp); the pool at 0 takes the whole alliance out
       this.teamLp = Math.max(0, /** @type {number} */ (this.teamLp) - teamLoss);
@@ -133,6 +136,7 @@ export class MatchSettle {
         this.tickerText(msg('{name}博士的目标生命值已耗尽', { name: nameParam(ps.name) }), FLOW_TICKER_PRIORITY, { type: 'PLAYER_OUT', playerId: ps.playerId });
       }
     }
+    this.logRound(() => roundRecord(this, rows, uniteRan ? { plan, survivors: /** @type {Map<string, number>} */ (survivors) } : null));
     this.fields = [];
     this.watchers.clear();
     this.markPublic();

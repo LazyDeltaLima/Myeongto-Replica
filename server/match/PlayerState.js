@@ -304,6 +304,10 @@ export class PlayerState {
     /** 联防 as a leaker: enemies its leaks sent in over the match (re-entered or not) and those that still got through */
     this.uniteTally = { sent: 0, through: 0 };
     this.eliminatedRound = /** @type {number | null} */ (null);
+    /** the last round whose battle this player gave up (match/surrender.js), 0 for none */
+    this.surrenderedRound = 0;
+    /** the picks of a 临界 match with what was offered, for the balance log (roundLog.js) @type {import('./roundLog.js').PickLog[]} */
+    this.pickLog = [];
     this.lpAtFinal = null;
     /** a custom 「共享」 match: the strategy's starting LP (the seat's part of the team LP when it leaves, platform.js) */
     this.lpStart = null;
