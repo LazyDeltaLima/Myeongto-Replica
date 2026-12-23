@@ -132,6 +132,23 @@ print(json.dumps({
     }
   });
 
+  test('relic pictures: the job reads its ids from shared/ascensionRelics.js; on this machine every relic has its picture, one size', async (t) => {
+    const { ASCENSION_RELICS } = await import('../shared/ascensionRelics.js');
+    const { localAssetUrl } = await import('../public/js/assets.js');
+    const ids = ASCENSION_RELICS.map((r) => r.id).sort();
+    const r = spawnSync(PY, [path.join(TOOL, 'extract.py'), '--print-jobs'], { encoding: 'utf8', env: ENV });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).relicIcons, { bundles: 'spritepack/ui_roguelike_topic_item_*.ab', sub: 'relic', ids });
+    if (!manifest?.groups?.relic) { t.skip('no extracted relic pictures'); return; }
+    const missing = ids.filter((id) => !localAssetUrl(manifest, 'relic', id));
+    assert.deepEqual(missing, [], 'run tools/local-extract/extract.py --game <client> --only relic (the CN client set up for the themes the EN one lacks; docs/ASSETS.md 「What is downloaded」)');
+    for (const id of ids) {
+      const e = manifest.groups.relic[id];
+      assert.ok(existsSync(path.join(ROOT, 'public', e.path)), e.path);
+      assert.deepEqual([e.w, e.h], [180, 180], id);
+    }
+  });
+
   // without its entry the unit card (ui/detailArt.js cardArt) falls back to the 180×360 half-body portrait, cut square
   // at the card's edge: 冻河 and 塔露拉 joined the 선발 picks without one (chararts_extract.py was not run for them). The seat
   // card operators no season fields (shared/cardOperators.js CARD_EXTRA_OPERATORS) too: the seat card draws the same 立绘

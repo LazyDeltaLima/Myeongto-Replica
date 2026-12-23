@@ -23,6 +23,8 @@ aklz4.py registers a decoder for it. This script pulls the art the web sources l
   - the equipment models (item_spine_ids: every trapId of the item tables, from the same token packs; a season's items
     the --game root lacks from the CN client) → spine/item/<trapId>/, drawn on the hand slots instead of the icon
     plate (data/assets.json itemSpines[trapId])
+  - the pictures of a 临界 match's relics (relic_icon_ids: every id of shared/ascensionRelics.js), 集成战略's collectible
+    icons (the CN client for the themes the --game root lacks) → relic/<id>.png
   - for the official 3D board (DESIGN §15): the map theme's Material parameters (map/<theme>/materials.json; shader
     names resolved through the shaders/*.ab bundles), the background / device meshes as Wavefront OBJ
     (mesh/<bundle>/<mesh>.obj; UnityPy's exporter, X mirrored into a right-handed frame) and their GameObject
@@ -55,6 +57,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -244,6 +247,23 @@ def cn_bundle_roots():
     from client_path import client_data_cn
     p = client_data_cn()
     return [Path(p)] if p and Path(p).is_dir() else []
+
+# The relics of a 临界 match are collectibles of 集成战略 under their ids there, and a collectible's picture is the Sprite its
+# `iconId` names (roguelike_topic_table details[theme].items), which for every relic of the table is its own id: one sprite
+# pack per theme, 180×180 rects. The EN client has no pack of a theme it does not run yet (rogue_6); the ids the --game root
+# lacks are looked up in the CN client, like the items above. Output: relic/<id>.png at the sprite's rect (a tight-packed
+# texture put back where it sits, so every picture has one size), manifest group `relic` keyed by relic id.
+RELIC_PACKS = 'spritepack/ui_roguelike_topic_item_*.ab'
+RELIC_SUB = 'relic'
+
+
+def relic_icon_ids():
+    """The ids of shared/ascensionRelics.js ASCENSION_RELICS, sorted (read by node: the table is a JS module)."""
+    mod = (ROOT / 'shared/ascensionRelics.js').as_uri()
+    code = f'import({json.dumps(mod)}).then((m) => console.log(JSON.stringify(m.ASCENSION_RELICS.map((r) => r.id))))'
+    r = subprocess.run(['node', '-e', code], capture_output=True, text=True, encoding='utf-8', check=True)
+    return sorted(json.loads(r.stdout))
+
 
 # Operator battle Spine pages (2026-11-01, maintainer report 「스즈란·수르트 얼굴 눈 주변에 외곽선이 보인다」; docs/rules/render.md
 # 「오퍼레이터 전투 텍스처는 로컬 클라이언트 것」): the web operator models (fexli/ArknightsResource, tools/fetch-assets.mjs) carry
@@ -961,6 +981,43 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None, sub_root=TOK
     return n
 
 
+def export_relic_icons(ab_root, out_root, manifest, log, ids, more_roots=()):
+    """The pictures of the relics `ids` (relic_icon_ids) from RELIC_PACKS → `relic/<id>.png`; `more_roots`: the clients
+    searched, in order, for the ids `ab_root` lacks."""
+    import aklz4  # noqa: F401  (registers the LZ4AK decoder)
+    import UnityPy
+    from season_ui import full_rect
+    wanted, n = set(ids), 0
+    out_dir = Path(out_root) / RELIC_SUB
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for root in [Path(ab_root), *[Path(r) for r in more_roots]]:
+        for _rel, f in bundle_glob(root, RELIC_PACKS):
+            if not wanted:
+                break
+            try:
+                env = UnityPy.load(str(f))
+            except Exception as e:  # corrupt or unsupported bundle: report and continue
+                log(f'FAIL load {f.name}: {e}')
+                continue
+            k = 0
+            for obj in env.objects:
+                if obj.type.name != 'Sprite' or obj.peek_name() not in wanted:
+                    continue
+                d = obj.read()
+                img = full_rect(d)
+                img.save(out_dir / f'{d.m_Name}.png', optimize=True)
+                manifest.setdefault(RELIC_SUB, {})[d.m_Name] = {'path': f'/assets/local/{RELIC_SUB}/{d.m_Name}.png',
+                                                                'w': img.width, 'h': img.height, 'kind': 'Sprite'}
+                wanted.discard(d.m_Name)
+                k += 1
+            if k:
+                log(f'{f.name}: {k} relic pictures -> {RELIC_SUB}')
+            n += k
+    for rid in sorted(wanted):
+        log(f'skip (not found) relic picture {rid}')
+    return n
+
+
 def atlas_regions(text):
     """A Spine atlas text without its page header fields (size / format / filter / repeat / pma, which tools/assets and
     normalize_atlas rewrite): the page names and every region with its fields, blank lines and trailing spaces dropped —
@@ -1108,6 +1165,7 @@ def main():
                           'enemySpines': {'bundles': ENEMY_ART, 'sub': ENEMY_SPINE_SUB, 'ids': ENEMY_SPINES},
                           'tokenSpines': {'bundles': TOKEN_PACKS, 'sub': TOKEN_SPINE_SUB, 'ids': TOKEN_SPINES},
                           'itemSpines': {'bundles': TOKEN_PACKS, 'sub': ITEM_SPINE_SUB, 'ids': item_spine_ids()},
+                          'relicIcons': {'bundles': RELIC_PACKS, 'sub': RELIC_SUB, 'ids': relic_icon_ids()},
                           'opPages': {'bundles': f'{OP_ART}/<charId>.ab', 'sub': OP_PAGE_SUB}},
                          ensure_ascii=False))
         return 0
@@ -1123,7 +1181,8 @@ def main():
     token_ids = spine_ids(args.only, TOKEN_SPINE_SUB, TOKEN_SPINES)
     item_ids = spine_ids(args.only, ITEM_SPINE_SUB, item_spine_ids())
     op_ids = spine_ids(args.only, OP_PAGE_SUB, op_page_ids())
-    if not jobs and not enemy_ids and not token_ids and not item_ids and not op_ids:
+    relic_ids = relic_icon_ids() if wants_sub(args.only, RELIC_SUB) else []
+    if not jobs and not enemy_ids and not token_ids and not item_ids and not op_ids and not relic_ids:
         print(f'--only {args.only}: no job matches', file=sys.stderr)
         return 2
     out_root = Path(args.out)
@@ -1136,9 +1195,11 @@ def main():
         total += export_enemy_spines(ab_root, out_root, manifest, print, enemy_ids)
     if token_ids:
         total += export_token_spines(ab_root, out_root, manifest, print, token_ids)
+    cn = [r for r in cn_bundle_roots() if client_root(r).resolve() != client_root(ab_root).resolve()]
     if item_ids:
-        cn = [r for r in cn_bundle_roots() if client_root(r).resolve() != client_root(ab_root).resolve()]
         total += export_token_spines(ab_root, out_root, manifest, print, item_ids, ITEM_SPINE_SUB, cn, 'item')
+    if relic_ids:
+        total += export_relic_icons(ab_root, out_root, manifest, print, relic_ids, cn)
     if op_ids:
         total += export_operator_pages(ab_root, out_root, manifest, print, op_ids)
     old = {}
