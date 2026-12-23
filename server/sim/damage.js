@@ -309,15 +309,18 @@ export function isHpLoss(dmg) {
  * @param {DamageIn | null | undefined} dmg
  */
 export function isNormalDamage(dmg) {
-  if (!dmg || dmg.isSplash || dmg.sourceless || dmg.type === 'element' || dmg.type === 'elemental') return false;
-  const tags = dmg.tags;
-  if (!Array.isArray(tags)) return true;
-  for (let i = 0; i < tags.length; i++) {
-    const t = tags[i];
-    if (t === 'dot' || t === 'periodic' || t === 'addition' || t === 'item' || t === 'hpLoss') return false;
-    if (typeof t === 'string' && t.startsWith('bond:')) return false;
-  }
-  return true;
+  return !!dmg && !dmg.isSplash && !dmg.sourceless && dmg.type !== 'element' && dmg.type !== 'elemental' && !isBuffDamage(dmg);
+}
+
+/**
+ * Is this DamageInfo what a buff's graph deals beside its source's attacks and skills — 持续伤害, 附加伤害, an item's or a
+ * bond's, a 流失? The client calculates such damage without its source's ON_CALCULATE_DAMAGE (`DamageViaAttr`,
+ * `FixedValueDamage`: `BattleUtil.CalculateDamageByAtkWithSourceNoOnCalDmg`), so no AtkScaleUp there reaches it; the
+ * damage of an attack or a skill, 溅射 included, has it.
+ * @param {DamageIn} dmg
+ */
+export function isBuffDamage({ tags }) {
+  return Array.isArray(tags) && tags.some((t) => t === 'dot' || t === 'periodic' || t === 'addition' || t === 'item' || t === 'hpLoss' || (typeof t === 'string' && t.startsWith('bond:')));
 }
 
 /**

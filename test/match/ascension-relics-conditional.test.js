@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
+import { COLS } from '../../server/sim/constants.js';
 import { frontOf } from '../../server/sim/dir.js';
 import { DATA, give, legalTileFor } from './harness.js';
 import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
@@ -173,9 +174,10 @@ test('墙眼 and 特种作战防暴盾: what an enemy out of the operator\'s ran
   const { m, ps } = atPrep();
   const { b, ops, e } = fight(m, ps, []);
   const u = ops.find((x) => x.rangeKeySet?.size && x.s.trueTakenMul === 1 && x.s.dmgTakenMul === 1);
+  const HIT = { amount: 1e5, type: 'phys' };
   const place = (foe, op, close) => { [foe.y, foe.x] = [op.tileR, close ? op.tileC : op.tileC + (op.tileC < 6 ? 9 : -9)]; };
   place(e, u, true);
-  const bare = taken(b, e, u, { amount: 100 });
+  const bare = taken(b, e, u, HIT);
   assert.ok(bare > 0);
   for (const [id, cases] of [
     [WALLEYE, [[false, true, 0], [false, false, V(WALLEYE).dmg]]],
@@ -186,9 +188,23 @@ test('墙眼 and 特种作战防暴盾: what an enemy out of the operator\'s ran
     for (const [blocker, close, less] of cases) {
       place(e2, u2, close);
       e2.blockedBy = blocker ? f.ops.find(melee) : null;
-      near(taken(f.b, e2, u2, { amount: 100 }) / bare, 1 - less, `${id} ${blocker} ${close}`);
+      near(taken(f.b, e2, u2, HIT) / bare, 1 - less, `${id} ${blocker} ${close}`);
     }
-    near(taken(f.b, null, u2, { amount: 100 }) / bare, 1, `${id}: damage without a source`);
+    near(taken(f.b, null, u2, HIT) / bare, 1, `${id}: damage without a source`);
+    // out of range, blocked: true damage, and an enemy knocked out before its shot lands
+    const wall = id === WALLEYE;
+    near(taken(f.b, e2, u2, { amount: 100 }) / taken(b, e, u, { amount: 100 }), wall ? 1 : 1 - V(id).dmg, `${id}: true damage`);
+    if (!wall) continue;
+    e2.alive = false;
+    near(taken(f.b, e2, u2, HIT) / bare, 1, 'its enemy is gone');
+    e2.alive = true;
+    // the tile the enemy's position is on decides, not what its body reaches into
+    const out = (r, c) => !u2.rangeKeySet.has(r * COLS + c);
+    const edge = [...u2.rangeKeySet].map((k) => [Math.floor(k / COLS), k % COLS]).find(([r, c]) => c > 0 && out(r, c - 1));
+    [e2.y, e2.x] = [edge[0], edge[1] - 0.55];
+    near(taken(f.b, e2, u2, HIT) / bare, 1 - V(id).dmg, 'its body alone in the range');
+    e2.x = edge[1] - 0.45;
+    near(taken(f.b, e2, u2, HIT) / bare, 1, 'its position in the range');
   }
   m.dispose();
 });
@@ -199,12 +215,27 @@ test('老者面: 150 % ATK Arts a second to the enemies an operator blocks, whos
   const v = V(ELDER), u = ops.find(melee);
   const got = [];
   b.on('hit', ({ source, target, dmg }) => { if (dmg.tags.includes('relic:blocked')) got.push([source, target, dmg.amount, dmg.type, dmg.isAttack, b.time]); });
+  /** @type {Map<string, number>} */
+  const since = new Map();
+  b.on('blocked', ({ blocker, enemy }) => { since.set(`${blocker.id}:${enemy.id}`, b.time); });
   // the wave itself: whoever blocks deals it, once a second
   while (got.length < 6 && b.time < 90) b.step();
   assert.ok(got.length >= 6, 'somebody blocked');
   for (const [source, , amount, type, isAttack] of got) { assert.ok(amount > 0 && source.kind === 'op'); assert.deepEqual([type, isAttack], ['arts', false]); }
   const pairs = new Map();
-  for (const [s, t, , , , time] of got) { const k = `${s.id}:${t.id}`; if (pairs.has(k)) assert.ok(time - pairs.get(k) > 1 - 1 / 30 - 1e-6, 'once a second'); pairs.set(k, time); }
+  for (const [s, t, , , , time] of got) { const k = `${s.id}:${t.id}`; const gap = time - (pairs.get(k) ?? since.get(k)); assert.ok(gap > 1 - 1 / 30 - 1e-6 && gap < 1 + 2 / 30, `a second after the block, then once a second: ${gap}`); pairs.set(k, time); }
+  // every enemy from its own block on, one that cannot be selected too; nothing once it is let go
+  const f = fight(m, ps, [ELDER]), by = f.ops.find(melee), at = [];
+  f.b.on('hit', ({ target, dmg }) => { if (target === f.e && dmg.tags.includes('relic:blocked')) { at.push(Math.round((f.b.time - t0) * 100) / 100); dmg.amount = 0; } });
+  const t0 = f.b.time, step = (s) => { for (let i = 0; i < Math.round(s * 30); i++) { f.b.time += 1 / 30; f.b.emit('tick', { dt: 1 / 30 }); } };
+  f.b.addBuff(f.e, { key: 'test:stealth', flags: { stealth: true } });
+  step(0.4);
+  f.e.blockedBy = by;
+  f.b.emit('blocked', { blocker: by, enemy: f.e });
+  step(2.3);
+  f.e.blockedBy = null;
+  step(2);
+  assert.deepEqual(at, [1.4, 2.4]);
   // the misses: one roll per attack, nothing for true damage or an enemy nobody blocks
   const foe = e.alive ? e : b.enemies.find((x) => x.alive);
   const misses = (blockedBy, type, sameAttack = 1) => {
@@ -225,23 +256,37 @@ test('老者面: 150 % ATK Arts a second to the enemies an operator blocks, whos
   m.dispose();
 });
 
-test('残弩-神准: a ranged operator\'s attack on an enemy straight ahead', () => {
+test('残弩-神准: a ranged operator\'s attacks and skills on an enemy straight ahead of any ranged operator', () => {
   const { m, ps } = atPrep();
   const [plain, held] = [[], [DEADEYE]].map((ids) => fight(m, ps, ids));
-  const amount = ({ b, ops, e }, i, [r, c], isAttack) => {
+  const amount = ({ b, ops, e }, i, [r, c], what) => {
     [e.y, e.x] = [r, c];
-    const dmg = { amount: 100, type: 'phys', isAttack, tags: [], mul: 1, cancel: false };
+    const dmg = { amount: 100, type: 'phys', isAttack: false, tags: [], mul: 1, cancel: false, ...what };
     b.emit('hit', { source: ops[i], target: e, dmg, credit: ops[i] });
     return dmg.amount;
   };
-  const ratio = (i, at, isAttack = true) => amount(held, i, at, isAttack) / amount(plain, i, at, isAttack);
+  const ratio = (i, at, what = { isAttack: true }) => amount(held, i, at, what) / amount(plain, i, at, what);
+  const lone = (i, on) => [plain, held].forEach(({ ops }) => ops.forEach((u, j) => { if (j !== i) u.deployed = on; }));
   held.ops.forEach((u, i) => {
     const [r, c] = frontOf(u.tileR, u.tileC, u.dir, 2), beside = u.dir === 'UP' || u.dir === 'DOWN' ? [r, c + 1] : [r + 1, c];
-    near(ratio(i, [r, c]), ranged(u) ? V(DEADEYE).atk : 1, `${u.defId}: ahead`);
+    const more = ranged(u) ? V(DEADEYE).atk : 1;
+    lone(i, false); // nobody else's line
+    near(ratio(i, [r, c]), more, `${u.defId}: ahead`);
     near(ratio(i, frontOf(u.tileR, u.tileC, u.dir, -1)), 1, `${u.defId}: behind`);
     near(ratio(i, beside), 1, `${u.defId}: beside the line`);
-    near(ratio(i, [r, c], false), 1, `${u.defId}: no attack`);
+    near(ratio(i, [r, c], { isSkill: true }), more, `${u.defId}: a skill's`);
+    near(ratio(i, [r, c], { isAttack: true, isSplash: true }), more, `${u.defId}: splash`);
+    for (const tag of ['dot', 'addition', 'item', 'bond:x']) near(ratio(i, [r, c], { isSkill: true, tags: [tag] }), 1, `${u.defId}: ${tag}`);
+    lone(i, true);
   });
+  // an enemy on another's line, on nobody's own
+  const ops = held.ops.map((u, i) => ({ u, i })).filter(({ u }) => ranged(u)), ahead = ({ u }) => frontOf(u.tileR, u.tileC, u.dir, 1);
+  const [a, z] = ops.flatMap((x) => ops.map((y) => [x, y])).find(([x, y]) => { lone(x.i, false); const off = ratio(x.i, ahead(y)) === 1; lone(x.i, true); return off; });
+  const at = ahead(z);
+  lone(a.i, false);
+  near(ratio(a.i, at), 1, 'on nobody\'s line');
+  for (const f of [plain, held]) f.ops[z.i].deployed = true;
+  near(ratio(a.i, at), V(DEADEYE).atk, 'on the other\'s line');
   assert.ok(held.ops.filter(ranged).length >= 4);
   m.dispose();
 });

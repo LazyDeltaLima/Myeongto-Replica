@@ -73,6 +73,11 @@ test('a normal battle: every relic of the group on every enemy, nothing else mov
   const [e] = enemiesOf(normalSpec(m, ps), 12);
   near(e.maxHp, plain[0].maxHp * (1 - V(SILENCE).hp) * (1 - V(DICE).hp), 'two HP relics');
   near(e.atk, plain[0].atk * (1 - V(TOKEN).atk), 'and an ATK one');
+  // the damage-taken relics of one type add up, the two types apart
+  hold(ps, AVENGER, 'rogue_1_relic_a26', 'rogue_1_relic_a23', 'rogue_1_relic_a24', 'rogue_1_relic_a27');
+  const [t] = enemiesOf(normalSpec(m, ps), 12);
+  near(t.physTakenMul, plain[0].physTakenMul * (1 + V(AVENGER).phys + V('rogue_1_relic_a23').phys + V('rogue_1_relic_a24').phys), 'three Physical damage relics');
+  near(t.artsTakenMul, plain[0].artsTakenMul * (1 + V('rogue_1_relic_a26').arts + V('rogue_1_relic_a27').arts), 'two Arts damage relics');
   m.dispose();
 });
 

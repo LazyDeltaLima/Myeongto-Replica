@@ -13,11 +13,11 @@
 // Every relic of the table has a handler or is on the to-do list of test/content/ascension_relics.test.js.
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
-import { onFrontLine } from '../body.js';
-import { FATAL_PRIO } from '../constants.js';
-import { isHpLoss } from '../damage.js';
-import { canTargetEnemy, PROF_BITS } from '../targeting.js';
-import { activeBondIds, bondLayers, bondMembers, directMods, inRange, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
+import { atRootTile, onFrontLine } from '../body.js';
+import { COLS, FATAL_PRIO } from '../constants.js';
+import { isBuffDamage, isHpLoss } from '../damage.js';
+import { PROF_BITS } from '../targeting.js';
+import { activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
 /** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -145,11 +145,14 @@ const skillAffects = ({ skill }) => !!skill?.active && (skill.kind !== 'passive'
 /** 0 at full HP … 1 at the share `v.hp` of it and below, linear. @param {Unit} u @param {Values} v */
 const hpLost = (u, v) => Math.max(0, Math.min(1, (1 - u.hpRatio) / (1 - v.hp)));
 
-/** `fn(ev, values)` for every hit of an enemy on a unit of the holder's (元素损伤 is none). @param {(ev: HitEv & { source: Unit }, v: Values) => void} fn */
+/** Is the tile of the enemy's position in the operator's range now (CheckUnitRootTileInTargetAttackRange: not its body)? @param {Unit} u @param {Unit} e */
+const rootInRange = (u, e) => [...(u.rangeKeySet ?? [])].some((k) => atRootTile(e, Math.floor(k / COLS), k % COLS));
+
+/** `fn(ev, values)` for every hit of an enemy on a unit of the holder's (元素损伤 is none), after what changes the hit's type. @param {(ev: HitEv & { source: Unit }, v: Values) => void} fn */
 const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   battle.on('hit', (ev) => {
     if (ev.source?.side === 'enemy' && ev.target.side === 'ally' && ev.target.ownerId === h.playerId) fn(/** @type {HitEv & { source: Unit }} */ (ev), h.relic.values);
-  });
+  }, { priority: -100 });
 };
 
 /** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number> | null} mods @param {{ shield?: number, shieldType?: string[] }} [extra] */
@@ -228,8 +231,17 @@ const enemyKey = (h) => `relic:${h.relic.id}:${h.playerId}`;
 /** A relic that gives every enemy the modifiers `mods(values, share)`. @param {(v: AscensionRelic['values'], share: number) => Record<string, number>} mods */
 const enemyMods = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) =>
   onEnemies(battle, h, (e, share) => { passiveBuff(battle, e, enemyKey(h), mods(h.relic.values, share)); });
-const enemyPhys = enemyMods((v, share) => ({ physTakenMul: partOf(1 + v.phys, share) }));
-const enemyArts = enemyMods((v, share) => ({ artsTakenMul: partOf(1 + v.arts, share) }));
+/**
+ * The relics of one damage type add up in one multiplier, 1 + their sum: one global buff for all of them, stacked from base
+ * one (GBuffStackBaseOne; official client). The first of them the holder has puts it on.
+ * @param {readonly string[]} ids @param {'phys' | 'arts'} stat @param {string} mod
+ */
+const enemyTaken = (ids, stat, mod) => Object.fromEntries(ids.map((id) => [id, (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const held = /** @type {Record<string, HeldRelic[]>} */ (battle.flags.relics)[h.playerId].map((x) => x.id).filter((x) => ids.includes(x));
+  if (held[0] !== id) return;
+  const sum = held.reduce((n, x) => n + /** @type {AscensionRelic} */ (ascensionRelic(x)).values[stat], 0);
+  enemyMods((v, share) => ({ [mod]: partOf(1 + sum, share) }))(battle, h);
+}]));
 const enemyAtk = enemyMods((v, share) => ({ atkMul: partOf(1 - v.atk, share) }));
 const enemyDef = enemyMods((v, share) => ({ defMul: partOf(1 - v.def, share) }));
 
@@ -275,8 +287,8 @@ export const BATTLE_RELICS = Object.freeze({
     });
   },
 
-  rogue_1_relic_a23: enemyPhys, rogue_1_relic_a24: enemyPhys, rogue_1_relic_a25: enemyPhys,
-  rogue_1_relic_a26: enemyArts, rogue_1_relic_a27: enemyArts, rogue_1_relic_a28: enemyArts,
+  ...enemyTaken(['rogue_1_relic_a23', 'rogue_1_relic_a24', 'rogue_1_relic_a25'], 'phys', 'physTakenMul'),
+  ...enemyTaken(['rogue_1_relic_a26', 'rogue_1_relic_a27', 'rogue_1_relic_a28'], 'arts', 'artsTakenMul'),
   // “文明的存续”
   rogue_1_relic_q32: enemyMods((v, share) => ({ trueTakenMul: partOf(1 + v.pure, share) })),
   rogue_1_relic_a02: enemyAtk, rogue_1_relic_a03: enemyAtk, rogue_1_relic_a04: enemyAtk,
@@ -410,21 +422,31 @@ export const BATTLE_RELICS = Object.freeze({
     }, { priority: 1 });
     following((u) => ramps.get(u)?.steps ?? 0, (v, s) => ({ aspd: v.aspd * s / v.t }))(battle, h);
   },
-  // 墙眼: an operator without a range has every enemy outside it; damage without a source comes from nowhere
-  rogue_5_relic_fight_17: hitByEnemy(({ source, target, dmg }, v) => { if (isOp(target) && !inRange(target, source)) dmg.mul *= 1 - v.dmg; }),
+  // 墙眼: physical and Arts damage of an enemy still alive (buff template damage_resistance_by_source_in_attack_range); an
+  // operator without a range has every enemy outside it; damage without a source comes from nowhere
+  rogue_5_relic_fight_17: hitByEnemy(({ source, target, dmg }, v) => {
+    if ((dmg.type === 'phys' || dmg.type === 'arts') && source.alive && isOp(target) && !rootInRange(target, source)) dmg.mul *= 1 - v.dmg;
+  }),
   // 特种作战防暴盾: whoever blocks it [ASSUMED·자료 없음: on a field of two, what it does to the holder's units]
   rogue_6_relic_fight_24: hitByEnemy(({ source, dmg }, v) => { if (source.blockedBy) dmg.mul *= 1 - v.dmg; }),
-  // 老者面: 持续伤害, no attack of the operator's. The miss is a 命中率 cut (PRTS 命中率: physical and Arts attacks, one roll per
+  // 老者面: 持续伤害, no attack of the operator's, from a buff each enemy holds while it is blocked — a second after the block,
+  // then every second, one that cannot be selected too (PeriodicDamageViaAtkToBlockees[Magic]). The miss is a 命中率 cut (PRTS 命中率: physical and Arts attacks, one roll per
   // attack, every hit of it misses), as op-narant.js's
   rogue_5_relic_blockg_2(battle, h) {
     const v = h.relic.values;
-    buffOps(battle, h, playerOps(battle, h.playerId), null, {
-      interval: 1,
-      onTick: (/** @type {{ unit: Unit }} */ { unit }) => {
-        for (const e of [...unit.blocking]) {
-          if (e.alive && canTargetEnemy(unit, e, { canHitFly: true })) battle.dealDamage(unit, e, { amount: unit.s.atk * v.atk, type: 'arts', tags: ['dot', 'relic:blocked'] });
+    /** @type {Map<Unit, { by: Unit, at: number }>} */
+    const held = new Map(); // the blocked enemies: by whom, and when the next damage comes
+    battle.on('blocked', (/** @type {{ blocker: Unit, enemy: Unit }} */ { blocker, enemy }) => {
+      if (isOp(blocker) && blocker.ownerId === h.playerId) held.set(enemy, { by: blocker, at: battle.time + 1 });
+    });
+    battle.on('tick', () => {
+      for (const [e, x] of held) {
+        if (!e.alive || e.blockedBy !== x.by) held.delete(e);
+        else if (battle.time >= x.at - 1e-6) {
+          x.at += 1;
+          battle.dealDamage(x.by, e, { amount: x.by.s.atk * v.atk, type: 'arts', tags: ['dot', 'relic:blocked'] });
         }
-      },
+      }
     });
     /** @type {WeakMap<Unit, { id: number, miss: boolean }>} */
     const rolls = new WeakMap();
@@ -442,11 +464,15 @@ export const BATTLE_RELICS = Object.freeze({
       battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
     }, { priority: MISS_PRIORITY });
   },
-  // 残弩-神准: a normal attack's ATK; the line runs from the operator's own tile to the field's edge
+  // 残弩-神准: the ATK of an attack's or a skill's damage (ON_CALCULATE_DAMAGE, AtkScaleUp), before what reads the scaled ATK. The
+  // line runs from the operator's own tile to the field's edge and marks the enemies on it; any ranged operator's mark counts
+  // (CheckContainsBuff without `_checkBuffSource`) [ASSUMED·자료 없음: on a field of two, the holder's own operators' alone]
   rogue_6_relic_book_4(battle, { playerId, relic }) {
+    const ops = playerOps(battle, playerId).filter((u) => !isGroundOp(u));
     battle.on('hit', ({ source: u, target, dmg }) => {
-      if (dmg.isAttack && isOp(u) && u?.ownerId === playerId && !isGroundOp(u) && target.side === 'enemy' && onFrontLine(u, target)) dmg.amount *= relic.values.atk;
-    });
+      if (!u || !ops.includes(u) || !onField(u) || target.side !== 'enemy' || isBuffDamage(dmg)) return;
+      if (ops.some((o) => onField(o) && onFrontLine(o, target))) dmg.amount *= relic.values.atk;
+    }, { priority: 10 });
   },
 
   rogue_1_relic_q29: skillAtk, rogue_1_relic_q31: skillAtk,
