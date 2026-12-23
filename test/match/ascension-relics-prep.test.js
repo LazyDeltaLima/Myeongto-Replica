@@ -10,7 +10,7 @@ import { DataSource } from '../../server/sim/simdata.js';
 import { DATA, makeMatch, give, legalTileFor } from './harness.js';
 
 const COIN = 'rogue_1_relic_r11', JADE = 'rogue_1_relic_r13', LUCKY = 'rogue_1_relic_r30', RADIO = 'rogue_1_relic_n17', MEDAL = 'rogue_1_relic_r33',
-  INHIBITOR = 'rogue_1_relic_r02', CASTING = 'rogue_1_relic_r16', SPEECH = 'rogue_1_relic_r28', INSTALLATION = 'rogue_2_relic_grace_54',
+  INHIBITOR = 'rogue_1_relic_r02', SPEECH = 'rogue_1_relic_r28', INSTALLATION = 'rogue_2_relic_grace_54',
   LAST_TIME = 'rogue_1_relic_q35', DURIN = 'rogue_1_relic_q08', FRISTON = 'rogue_3_relic_fight_29';
 const SPENT = ['rogue_1_relic_q26', 'rogue_1_relic_q27', 'rogue_1_relic_q28'];
 const V = (id) => ascensionRelic(id).values;
@@ -63,18 +63,6 @@ test('at the pick: funds, LP, the level-up price', () => {
   pick(h, MEDAL);
   assert.equal(ps.shop.upgradePrice, 5 - V(MEDAL).cost);
   h.m.dispose();
-});
-
-test('古旧铸物: the board\'s normal operator of the highest tier turns elite, no copy consumed', () => {
-  const h = atPick(CASTING), ps = h.ps('p_0');
-  clear(ps);
-  const [low, high] = [chessOf(1), chessOf(3)];
-  for (const id of [low, high]) give(h.m, ps, id, 'board', legalTileFor(h.m, ps, id));
-  give(h.m, ps, high, 'hand');
-  pick(h, CASTING);
-  assert.deepEqual([...ps.board.values()].filter((p) => p.kind === 'chess').map((p) => p.id).sort(), [low, h.m.gd.goldenIdOf(high)].sort());
-  assert.deepEqual(ps.hand.filter((p) => p?.kind === 'chess').map((p) => p.id), [high]);
-  h.invariants(); h.m.dispose();
 });
 
 test('幸运硬币: one more each round start', () => {

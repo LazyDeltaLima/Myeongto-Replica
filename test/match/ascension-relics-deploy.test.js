@@ -226,7 +226,7 @@ test('the leaders\' field of two: the holder\'s own operators', () => {
   bt.on('battleStart', () => { on = true; }, { priority: -1000 });
   while (!on) bt.step();
   const carries = (u) => u.buffs.some((x) => String(x.key).startsWith('relic:'));
-  assert.ok(opsOf(bt, a).length && opsOf(bt, a).every((u) => buffOf(u, GAG) && buffOf(u, SWORD) && forOf(u, SPECIAL) && buffOf(u, melee(u) ? WOOD : SHELTER)));
+  assert.ok(opsOf(bt, a).length && opsOf(bt, a).every((u) => buffOf(u, GAG) && buffOf(u, 'own') && forOf(u, SPECIAL) && buffOf(u, melee(u) ? WOOD : SHELTER)));
   assert.ok(opsOf(bt, b).length && !opsOf(bt, b).some(carries));
   noErrors(bt);
   m.dispose();

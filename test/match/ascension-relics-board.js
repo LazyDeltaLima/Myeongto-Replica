@@ -15,6 +15,8 @@ export const melee = (u) => u.def.position === 'MELEE', ranged = (u) => !melee(u
 
 /** What each of the holder's operators carries of the relic, null for none. */
 export const modsOf = (b, ps, id) => opsOf(b, ps).map((u) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null);
+/** What each carries in the buff the relics share for the operator's own numbers, null for none. */
+export const ownOf = (b, ps) => opsOf(b, ps).map((u) => u.buffs.find((x) => x.key === 'relic:own')?.mods ?? null);
 
 /** Round 4's prep with two snipers, two other ranged and three melee operators on the board. */
 export function atPrep(o = {}) {

@@ -17,8 +17,8 @@ import { ASCENSION_GRADES } from './ascensionCards.js';
 
 /**
  * `values`: the numbers of the effect, as magnitudes — the description says which way each goes. A ratio is a fraction
- * (0.15 = 15 %). `atkFinal`, and the `stat` of a text that says 最终, multiply the final value; every other ratio of
- * ATK / DEF / Max HP adds up in the ordinary percentage. `t` seconds, `radius` / `dist` / `from` / `to` tiles, `max` the cap of what
+ * (0.15 = 15 %). A ratio of the operators' ATK / DEF / Max HP whose text says 最终 (`atkFinal` where a record has both)
+ * multiplies the final value, the relics' of them added up; every other one adds up in the ordinary percentage. `t` seconds, `radius` / `dist` / `from` / `to` tiles, `max` the cap of what
  * adds up. `weakensEnemies`: ENEMY_RELIC_COOP_NOTE holds for it.
  * @typedef {{ id: string, grade: import('./ascensionCards.js').AscensionGrade, name: string, desc: string,
  *   values: Readonly<Record<string, number>>, weakensEnemies: boolean }} AscensionRelic
@@ -33,10 +33,10 @@ const TEXT = Object.freeze({
   ENEMY_PHYS: N_('敌人受到的物理伤害+{phys}%'),
   SPENT_ASPD: N_('本回合每消耗{funds}资金，本场战斗中所有干员攻击速度+{aspd}'),
   DEPLOY_ASPD: N_('所有干员部署后{t}秒内攻击速度+{aspd}'),
-  DEF: N_('所有干员防御力+{def}%'),
+  DEF: N_('所有干员最终防御力+{def}%'),
   ENEMY_DEF: N_('敌人防御力-{def}%'),
   FUNDS: N_('立即获得{funds}资金'),
-  MAX_HP: N_('所有干员最大生命值+{hp}%'),
+  MAX_HP: N_('所有干员最终最大生命值+{hp}%'),
   REGEN: N_('所有干员每秒回复{regen}%最大生命值'),
   SKILL_ATK: N_('所有干员释放技能后{t}秒内最终攻击力+{atkFinal}%'),
 });
@@ -127,13 +127,13 @@ const TABLE = {
   },
   3: {
     rogue_1_relic_m10: [N_('“刀舞”'), N_('每场战斗开始时，随机一名干员最终攻击力与最终最大生命值+{stat}%'), { stat: 0.8 }],
-    rogue_3_relic_fight_6: [N_('“永夜的窥视”'), N_('所有干员攻击力+{atk}%，攻击速度+{aspd}，但每秒流失{drain}点生命值'), { atk: 0.25, aspd: 25, drain: 25 }],
+    rogue_3_relic_fight_6: [N_('“永夜的窥视”'), N_('所有干员最终攻击力+{atk}%，攻击速度+{aspd}，但每秒流失{drain}点生命值'), { atk: 0.25, aspd: 25, drain: 25 }],
     rogue_2_relic_fight_42: [N_('“海洋的脉搏”'), N_('所有干员攻击速度+{aspd}，敌人攻击速度-{enemyAspd}'), { aspd: 20, enemyAspd: 10 }],
     rogue_2_relic_fight_126: [N_('“碎片大厦的回忆”'), N_('每次有敌人进入目标点时，对场上所有敌人造成{dmg}点真实伤害，层数最高的核心盟约每有1层，该伤害+{layer}%'), { dmg: 3000, layer: 0.015 }],
     rogue_5_relic_legacy_162: [N_('得胜琴'), N_('本局中每失去1点目标生命值，所有干员最终攻击力+{atkFinal}%（最多+{max}%）'), { atkFinal: 0.02, max: 0.3 }],
     rogue_1_relic_a28: [N_('“璀璨悲泣”'), TEXT.ENEMY_ARTS, { arts: 0.4 }],
     rogue_1_relic_a04: [N_('教母的信物'), TEXT.ENEMY_ATK, { atk: 0.17 }],
-    rogue_2_relic_fight_158: [N_('生还者合约'), N_('每场战斗开始时，随机一名干员攻击力与防御力+{stat}%，此后每经过一场战斗，该加成再+{step}%'), { stat: 0.2, step: 0.2 }],
+    rogue_2_relic_fight_158: [N_('生还者合约'), N_('每场战斗开始时，随机一名干员最终攻击力与防御力+{stat}%，此后每经过一场战斗，该加成再+{step}%'), { stat: 0.2, step: 0.2 }],
     rogue_1_relic_a22: [N_('未知仪器'), TEXT.MAX_HP, { hp: 0.4 }],
     rogue_3_relic_fight_8: [N_('凝冰砥石'), N_('每场战斗开始时，随机一名干员最终最大生命值、攻击力与防御力+{stat}%，阻挡数+{block}'), { stat: 0.6, block: 1 }],
     rogue_1_relic_n04: [N_('“迷醉荷谟伊”'), TEXT.REGEN, { regen: 0.02 }],
@@ -143,20 +143,19 @@ const TABLE = {
     rogue_5_relic_blockg_2: [N_('老者面'), N_('干员每秒对自身阻挡的敌人造成相当于攻击力{atk}%的法术伤害，这些敌人的攻击有{miss}%概率落空'), { atk: 1.5, miss: 0.15 }],
     rogue_6_relic_artifact_7: [N_('仇名录'), N_('所有干员最终攻击力+{atkFinal}%；本局中干员每击倒1名敌人，所有干员攻击力+{atk}%（最多+{max}%）'), { atkFinal: 0.02, atk: 0.002, max: 2 }],
     rogue_1_relic_a10: [N_('《大静谧》'), TEXT.ENEMY_HP, { hp: 0.2 }],
-    rogue_4_relic_fight_20: [N_('无惧之刃'), N_('战斗开始时，阶级最高的一名干员攻击力与防御力+{stat}%'), { stat: 0.5 }],
+    rogue_4_relic_fight_20: [N_('无惧之刃'), N_('战斗开始时，阶级最高的一名干员最终攻击力与防御力+{stat}%'), { stat: 0.5 }],
     rogue_1_relic_q31: [N_('叙拉古人的愤怒'), TEXT.SKILL_ATK, { t: 1, atkFinal: 1 }],
     rogue_1_relic_q28: [N_('金酒之杯'), TEXT.SPENT_ASPD, { funds: 3, aspd: 7 }],
-    rogue_1_relic_m05: [N_('“断剑”'), N_('所有干员再部署时间-{redeploy}%，但最大生命值-{hp}%'), { redeploy: 0.7, hp: 0.1 }],
+    rogue_1_relic_m05: [N_('“断剑”'), N_('所有干员再部署时间-{redeploy}%，但最终最大生命值-{hp}%'), { redeploy: 0.7, hp: 0.1 }],
     rogue_1_relic_q35: [N_('“时光之末”'), N_('仅一次，最终攻势前目标生命值归零时不会被淘汰，目标生命值变为{lp}'), { lp: 3 }],
     rogue_3_relic_fight_29: [N_('Friston.P'), N_('本局中每次达成完美作战，所有干员攻击速度+{aspd}（最多{max}次）'), { aspd: 15, max: 5 }],
-    rogue_1_relic_r16: [N_('古旧铸物'), N_('立即将作战区{count}名普通干员晋升为精锐，不消耗同名干员'), { count: 1 }],
     rogue_1_relic_r28: [N_('一份演讲稿'), N_('每回合最先购买的{count}名干员，购买价格-{cost}（最低为1）'), { count: 2, cost: 1 }],
     rogue_2_relic_grace_54: [N_('立体艺术装置'), N_('立即获得{lp}目标生命值，此后每场战斗结束后获得{each}目标生命值'), { lp: 3, each: 2 }],
     rogue_6_relic_legacy_123: [N_('Blaze的电锯'), N_('干员对敌人造成的伤害，距离越近越高（最多+{dmg}%）'), { dmg: 0.3, dist: 4 }],
-    rogue_1_relic_n11: [N_('老蒲扇'), N_('场上每有一种不同的职业，所有干员攻击力+{atk}%'), { atk: 0.07 }],
-    rogue_1_relic_n18: [N_('突击协议-利刃'), N_('层数最高的核心盟约每有1名干员在场，该盟约的所有干员攻击力+{atk}%'), { atk: 0.08 }],
+    rogue_1_relic_n11: [N_('老蒲扇'), N_('场上每有一种不同的职业，所有干员最终攻击力+{atk}%'), { atk: 0.07 }],
+    rogue_1_relic_n18: [N_('突击协议-利刃'), N_('层数最高的核心盟约每有1名干员在场，该盟约的所有干员最终攻击力+{atk}%'), { atk: 0.08 }],
     rogue_6_relic_fight_14: [N_('热辣可可'), N_('干员生命值越低，攻击力越高，生命值为{hp}%时达到最大（+{atk}%）'), { hp: 0.3, atk: 1.5 }],
-    rogue_1_relic_p10: [N_('折戟-破釜沉舟'), N_('近战干员防御力-{def}%，但攻击力+{atk}%，攻击速度+{aspd}'), { def: 0.4, atk: 0.4, aspd: 30 }],
+    rogue_1_relic_p10: [N_('折戟-破釜沉舟'), N_('近战干员最终防御力-{def}%，但最终攻击力+{atk}%，攻击速度+{aspd}'), { def: 0.4, atk: 0.4, aspd: 30 }],
     rogue_2_relic_fight_132: [N_('捕鳞蓑'), N_('远程干员获得迷彩：未阻挡敌人时，不会成为敌人普通攻击的目标'), {}],
     rogue_6_relic_artifact_6: [N_('垂降劫掠装置'), N_('所有干员再部署时间-{redeploy}%，再部署时对随机一名敌人及其周围造成相当于自身攻击力{atk}%的物理伤害'), { redeploy: 0.3, atk: 4, radius: 1.5 }],
     rogue_1_relic_n14: [N_('Scout的狙击镜'), N_('干员对敌人造成的伤害，距离越远越高（最多+{dmg}%）'), { dmg: 1, from: 1, to: 6 }],

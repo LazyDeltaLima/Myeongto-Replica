@@ -8,28 +8,30 @@ import { RANDOM_RELICS } from '../../server/sim/content/relics.js';
 import { bondMembers, tierOf } from '../../server/sim/content/support/index.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
 import { DATA, give, legalTileFor } from './harness.js';
-import { atPrep, battleOf, everyone, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
+import { atPrep, battleOf, everyone, hold, melee, modsOf, near, normalSpec, opsOf, ownOf, ranged } from './ascension-relics-board.js';
 
 const R1 = (x) => `rogue_1_relic_${x}`, R2 = (x) => `rogue_2_relic_fight_${x}`, R3 = (x) => `rogue_3_relic_${x}`;
 const DANCE = R1('m10'), WHETSTONE = R3('fight_8'), PACT = R2('158'), BLADE = 'rogue_4_relic_fight_20', NIGHT = R3('fight_6'),
   REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18');
 const V = (id) => ascensionRelic(id).values;
 const count = (ops, f) => ops.filter(f).length;
-/** relic → who has it and its modifiers, from its values and the board. */
+/** relic → who has it and its modifiers, from its values and the board; an operator's own numbers are `…Mul`. */
 const SETTLED = {
-  ...Object.fromEntries(['a20', 'a21', 'a22'].map((x) => [R1(x), [everyone, (v) => ({ hpPct: v.hp })]])),
-  ...Object.fromEntries(['a11', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defPct: v.def })]])),
+  ...Object.fromEntries(['a20', 'a21', 'a22'].map((x) => [R1(x), [everyone, (v) => ({ hpMul: 1 + v.hp })]])),
+  ...Object.fromEntries(['a11', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defMul: 1 + v.def })]])),
   ...Object.fromEntries(['q14', 'q16', 'q17'].map((x) => [R1(x), [everyone, (v) => ({ spRecoveryFlat: v.sp })]])),
   ...Object.fromEntries(['a31', 'n04'].map((x) => [R1(x), [everyone, (v) => ({ hpRegenRatio: v.regen })]])),
   [R1('sp05')]: [everyone, (v) => ({ healingTakenMul: 1 + v.heal, elemTakenMul: 1 - v.elem })],
   [R1('n05')]: [everyone, (v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })],
   [R2('152')]: [melee, (v) => ({ elemTakenMul: 1 - v.elem })],
-  [R1('p10')]: [melee, (v) => ({ atkPct: v.atk, defPct: -v.def, aspd: v.aspd })],
-  [NIGHT]: [everyone, (v) => ({ atkPct: v.atk, aspd: v.aspd })],
+  [R1('p10')]: [melee, (v) => ({ atkMul: 1 + v.atk, defMul: 1 - v.def, aspd: v.aspd })],
+  [NIGHT]: [everyone, (v) => ({ atkMul: 1 + v.atk, aspd: v.aspd })],
   [R3('book_5')]: [everyone, (v, ops) => ({ physTakenMul: 1 - v.phys * count(ops, melee) })],
   [R3('book_6')]: [everyone, (v, ops) => ({ aspd: v.aspd * count(ops, (u) => u.def.profession === 'SNIPER') })],
-  [R1('n11')]: [everyone, (v, ops) => ({ atkPct: v.atk * new Set(ops.map((u) => u.def.profession)).size })],
+  [R1('n11')]: [everyone, (v, ops) => ({ atkMul: 1 + v.atk * new Set(ops.map((u) => u.def.profession)).size })],
 };
+/** The one relic held: its own buff and its part of the shared one. */
+const allOf = (b, ps, id) => { const own = ownOf(b, ps); return modsOf(b, ps, id).map((x, i) => (x || own[i] ? { ...x, ...own[i] } : null)); };
 
 test('the numbers that need no draw: whom each relic reaches and with what', () => {
   const { m, ps } = atPrep();
@@ -38,13 +40,32 @@ test('the numbers that need no draw: whom each relic reaches and with what', () 
     const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps);
     assert.ok(count(ops, melee) >= 3 && count(ops, ranged) >= 4);
     const want = mods(V(id), ops);
-    modsOf(b, ps, id).forEach((got, i) => {
+    allOf(b, ps, id).forEach((got, i) => {
       if (!who(ops[i])) return assert.equal(got, null, `${id}: ${ops[i].defId}`);
       assert.deepEqual(Object.keys(got).sort(), Object.keys(want).sort(), id);
       for (const k of Object.keys(want)) near(got[k], want[k], `${id} ${k}`);
     });
     assert.deepEqual(b.errors ?? [], []);
   }
+  m.dispose();
+});
+
+test('an operator\'s own numbers: the relics add up with each other and multiply with the battle\'s percentages', () => {
+  const { m, ps } = atPrep();
+  const [HEMO, KIT, SWORD, FAN, LYRE] = [R1('a20'), R1('a21'), R1('m05'), R1('n11'), 'rogue_5_relic_legacy_162'];
+  const stats = (...ids) => {
+    hold(ps, ...ids);
+    for (const x of ps.relics) if (x.id === LYRE) x.lost = 3;
+    const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps);
+    for (const u of ops) b.addBuff(u, { key: 'test', mods: { hpPct: 1, atkPct: 1 } });
+    return ops.map((u) => [u.s.maxHp, u.s.atk, u.s.redeployMul]);
+  };
+  const plain = stats(), n = new Set(opsOf(battleOf(normalSpec(m, ps)), ps).map((u) => u.def.profession)).size;
+  stats(HEMO, KIT, SWORD, FAN, LYRE).forEach(([hp, atk, redeploy], i) => {
+    near(hp / plain[i][0], 1 + V(HEMO).hp + V(KIT).hp - V(SWORD).hp, 'max HP');
+    near(atk / plain[i][1], 1 + V(FAN).atk * n + V(LYRE).atkFinal * 3, 'ATK');
+    near(redeploy / plain[i][2], 1 - V(SWORD).redeploy, 'redeployment');
+  });
   m.dispose();
 });
 
@@ -70,12 +91,12 @@ test('突击协议-利刃: the operators of the active core bond with the most l
   const core = sizes(true), addon = sizes(false);
   assert.ok(core.length >= 2 && addon.length, 'two core bonds and another on the board');
   const state = (layers) => ({ count: 9, active: true, tier: 1, layers });
-  const run = (bondsOf) => { const s = structuredClone(spec); s.players[0].bonds = bondsOf; const b = battleOf(s); return { b, mods: modsOf(b, ps, CHARGE) }; };
+  const run = (bondsOf) => { const s = structuredClone(spec); s.players[0].bonds = bondsOf; const b = battleOf(s); return { b, mods: ownOf(b, ps) }; };
   for (const [[top], [low]] of [[core[0], core[1]], [core[1], core[0]]]) {
     const { b, mods } = run({ [low]: state(5), [top]: state(20), [addon[0][0]]: state(90) });
     const members = bondMembers(b, ps.playerId, top);
     assert.ok(members.length);
-    opsOf(b, ps).forEach((u, i) => (members.includes(u) ? near(mods[i].atkPct, V(CHARGE).atk * members.length, top) : assert.equal(mods[i], null)));
+    opsOf(b, ps).forEach((u, i) => (members.includes(u) ? near(mods[i].atkMul, 1 + V(CHARGE).atk * members.length, top) : assert.equal(mods[i], null)));
   }
   assert.ok(run({ [addon[0][0]]: state(90) }).mods.every((x) => x === null), 'no core bond is active');
   m.dispose();
@@ -86,7 +107,7 @@ test('one random operator, drawn in every battle; 生还者合约 grows by the r
   const WANT = {
     [DANCE]: (v) => ({ atkMul: 1 + v.stat, hpMul: 1 + v.stat }),
     [WHETSTONE]: (v) => ({ atkMul: 1 + v.stat, defMul: 1 + v.stat, hpMul: 1 + v.stat, blockCnt: v.block }),
-    [PACT]: (v, n) => ({ atkPct: v.stat + v.step * n, defPct: v.stat + v.step * n }),
+    [PACT]: (v, n) => ({ atkMul: 1 + v.stat + v.step * n, defMul: 1 + v.stat + v.step * n }),
   };
   assert.deepEqual(Object.keys(WANT).sort(), [...RANDOM_RELICS].sort());
   hold(ps);
@@ -96,7 +117,7 @@ test('one random operator, drawn in every battle; 生还者合约 grows by the r
     const picked = new Set();
     for (let seed = 1; seed <= 12; seed++) {
       const n = seed % 3, b = battleOf(normalSpec(m, ps, { seed, round: 4 + n }));
-      const mods = modsOf(b, ps, id), at = mods.findIndex(Boolean);
+      const mods = allOf(b, ps, id), at = mods.findIndex(Boolean);
       assert.equal(count(mods, Boolean), 1, id);
       for (const [k, x] of Object.entries(want(V(id), n))) near(mods[at][k], x, `${id} ${k}`);
       picked.add(at);
@@ -109,14 +130,22 @@ test('one random operator, drawn in every battle; 生还者合约 grows by the r
   m.dispose();
 });
 
-test('无惧之刃: the operator of the highest tier alone', () => {
+test('无惧之刃: the operator of the highest tier alone, among equals by the client\'s profession order, then the id', () => {
   const { m, ps } = atPrep();
-  const high = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && !c.isDiy).sort((a, b) => b.tier - a.tier)[0];
-  give(m, ps, high.chessId, 'board', legalTileFor(m, ps, high.chessId));
+  const order = ['WARRIOR', 'SNIPER', 'TANK', 'MEDIC', 'SUPPORT', 'CASTER', 'SPECIAL', 'PIONEER'], prof = (c) => order.indexOf(c.profession);
+  const chess = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && !c.isDiy), top = Math.max(...chess.map((c) => c.tier));
+  const high = chess.filter((c) => c.tier === top).sort((a, b) => prof(a) - prof(b) || (a.charId < b.charId ? -1 : 1));
+  // before the one it should be, the board has one of the next profession, of a higher base ATK, and the last of its own
+  const same = high.filter((c) => c.profession === high[0].profession);
+  const next = high.filter((c) => c.profession === high[same.length].profession).at(-1);
+  assert.ok(same.length > 1);
+  for (const c of [next, same.at(-1), same[0]]) give(m, ps, c.chessId, 'board', legalTileFor(m, ps, c.chessId));
   hold(ps, BLADE);
-  const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps), mods = modsOf(b, ps, BLADE), at = mods.findIndex(Boolean);
+  const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps), mods = ownOf(b, ps), at = mods.findIndex(Boolean);
   assert.equal(count(mods, Boolean), 1);
-  assert.deepEqual(mods[at], { atkPct: V(BLADE).stat, defPct: V(BLADE).stat });
+  assert.deepEqual(mods[at], { atkMul: 1 + V(BLADE).stat, defMul: 1 + V(BLADE).stat });
+  assert.equal(ops[at].def.charId, same[0].charId);
+  assert.ok(ops.some((u) => tierOf(u) === tierOf(ops[at]) && u.base.atk > ops[at].base.atk), 'the base ATK does not say');
   assert.equal(tierOf(ops[at]), Math.max(...ops.map(tierOf)));
   assert.ok(ops.some((u) => tierOf(u) < tierOf(ops[at])));
   m.dispose();
@@ -146,7 +175,7 @@ test('《第二经济改革法》: 18 SP more at every deployment', () => {
   m.dispose();
 });
 
-test('“永夜的窥视”: 25 HP a second, never the last one', () => {
+test('“永夜的窥视”: 25 HP a second, the last one too', () => {
   const { m, ps } = atPrep();
   hold(ps, NIGHT);
   // the first enemy comes late: nothing else takes HP meanwhile
@@ -155,10 +184,12 @@ test('“永夜的窥视”: 25 HP a second, never the last one', () => {
   const lost = new Map(ops.map((u) => [u, 0]));
   b.on('damaged', ({ target, amount, dmg }) => { if (dmg?.tags?.includes('relic:drain')) lost.set(target, lost.get(target) + amount); });
   for (const u of ops) u.hp = u.s.maxHp;
-  ops[0].hp = 30;
-  for (let i = 0; i < 30 * 5; i++) { ops[0].hp = Math.min(ops[0].hp, 30); b.step(); }
+  ops[0].hp = V(NIGHT).drain + 1;
+  const deaths = [];
+  b.on('death', ({ unit, killer }) => deaths.push([unit === ops[0], killer ?? null]));
+  for (let i = 0; i < 30 * 5; i++) { if (ops[0].alive) ops[0].hp = Math.min(ops[0].hp, V(NIGHT).drain + 1); b.step(); }
   for (const u of ops.slice(1)) near(lost.get(u), V(NIGHT).drain * 5, u.defId);
-  assert.ok(ops[0].alive && ops[0].hp >= 1, 'it stands');
+  assert.deepEqual(deaths, [[true, null]], 'knocked out by nobody');
   m.dispose();
 });
 
@@ -185,10 +216,10 @@ test('a leader field of two: each player\'s relic on its own operators', () => {
   assert.equal(m.phase, 'FINAL_ASSAULT');
   const bt = battleOf(m.fields[0].spec);
   assert.ok(opsOf(bt, a).length && opsOf(bt, b).length);
-  for (const [ps, id, other] of [[a, R1('a22'), R1('a13')], [b, R1('a13'), R1('a22')]]) {
-    assert.ok(modsOf(bt, ps, id).every(Boolean));
-    assert.ok(modsOf(bt, ps, other).every((x) => x === null));
-  }
-  assert.deepEqual([count(modsOf(bt, a, DANCE), Boolean), count(modsOf(bt, b, DANCE), Boolean)], [1, 0]);
+  const [own, others] = [ownOf(bt, a), ownOf(bt, b)], hp = V(R1('a22')).hp, dance = V(DANCE).stat;
+  assert.ok(others.every((x) => x.defMul === 1 + V(R1('a13')).def && Object.keys(x).length === 1));
+  assert.ok(own.every((x) => !('defMul' in x)));
+  assert.equal(count(own, (x) => 'atkMul' in x), 1);
+  for (const x of own) near(x.hpMul, 1 + hp + ('atkMul' in x ? dance : 0), 'max HP');
   m.dispose();
 });
