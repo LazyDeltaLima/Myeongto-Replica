@@ -95,7 +95,7 @@ export class MatchCombat {
       spawns: grantSpawns(card, this._sanitizeSpawns(Array.isArray(ev.spawns) ? ev.spawns : spawns, ps.playerId)),
       routes: wave.routes,
       sharedBoss: null,
-      flags: { layerGainsEnabled: true, ...this.gd.dp, ...simRuleFlags(this.ruleset, this.ascension) },
+      flags: { layerGainsEnabled: true, ...this.gd.dp, ...simRuleFlags(this.ruleset, this.ascension), ...this.relicFlags([ps]) },
       fieldId: `n:${ps.playerId}`,
       enemyOverrides: wave.overrides,
       waveId: wave.templateId,

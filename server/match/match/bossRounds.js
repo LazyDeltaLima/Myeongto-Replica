@@ -124,7 +124,7 @@ export class MatchBoss {
         // bossHitClamp, custom → its 限伤 / layer cap; none in classic). IN_BATTLE layer gains where the season stacks
         // them on a boss field (shared/seasons.js bossLayerGains: 规程), kept after it as a normal battle's
         // (_finishFinal → settle.js _battleResultLayers)
-        flags: { layerGainsEnabled: seasonFeature(this.season, 'bossLayerGains'), ...this.gd.dp, enemyScale: this.gd.leaderScale(this.round), ...simRuleFlags(this.ruleset, this.ascension) },
+        flags: { layerGainsEnabled: seasonFeature(this.season, 'bossLayerGains'), ...this.gd.dp, enemyScale: this.gd.leaderScale(this.round), ...simRuleFlags(this.ruleset, this.ascension), ...this.relicFlags(g) },
         fieldId,
         enemyOverrides: wave.overrides,
         waveId: wave.templateId,

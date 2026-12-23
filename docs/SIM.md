@@ -53,7 +53,7 @@ const b = new Battle({
   players: [PlayerBattleInput], // DESIGN §5.1
   spawns: [SpawnSpec], routes: [RouteSpec],
   sharedBoss,                   // { hp, maxHp, damage(playerId, amount) } or null
-  flags: { layerGainsEnabled, dpInit: 10, dpPerSec: 1, dpMax: 99 },
+  flags: { layerGainsEnabled, dpInit: 10, dpPerSec: 1, dpMax: 99 }, // + a ruleset's (shared/ruleset.js simRuleFlags); 飞升: relics
   fieldId,                      // echoed in snapshots
   enemyOverrides,               // waves.json `overrides` ({ [enemyKey]: { stats: {…partial} } })
   // optional: data (DataSource or raw maps), content ('full'|'generic'|'none'), kits ({baseId: kitFn}),

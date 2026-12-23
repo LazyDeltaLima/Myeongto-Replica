@@ -168,8 +168,9 @@ export class MatchIntents {
     const ev = { input, kind: 'normal', round: this.round, preview: true };
     this.dispatch(ps, 'onBattleStart', ev);
     const players = [ev.input && typeof ev.input === 'object' ? ev.input : input];
+    const relics = this.relicFlags([ps]);
     let key = null;
-    try { key = JSON.stringify([this.round, this.stageId, this.battleContent, players]); } catch { key = null; }
+    try { key = JSON.stringify([this.round, this.stageId, this.battleContent, players, relics]); } catch { key = null; }
     if (!this._unitStatsCache) this._unitStatsCache = new WeakMap(); // PlayerState → { key, units } (the last preview)
     const cached = this._unitStatsCache.get(ps);
     if (key && cached && cached.key === key) return cached.units;
@@ -181,7 +182,7 @@ export class MatchIntents {
     const b = this.newBattle({
       seed: deriveSeed(this.seed, `preview:${this.round}:${ps.seat}`), kind: 'normal', modeId: this.modeId, round: this.round,
       stageId: this.stageId, rect: { ...GEO.NORMAL_RECT }, timeLimit: 60, players, spawns: [], routes: this.wave ? this.wave.routes : [],
-      sharedBoss: null, flags: { layerGainsEnabled: !bossRound || seasonFeature(this.season, 'bossLayerGains'), ...this.gd.dp, ...simRuleFlags(this.ruleset, this.ascension) }, fieldId: `n:${ps.playerId}`, recordEvents: false,
+      sharedBoss: null, flags: { layerGainsEnabled: !bossRound || seasonFeature(this.season, 'bossLayerGains'), ...this.gd.dp, ...simRuleFlags(this.ruleset, this.ascension), ...relics }, fieldId: `n:${ps.playerId}`, recordEvents: false,
     });
     try {
       if (typeof b.start === 'function') b.start();

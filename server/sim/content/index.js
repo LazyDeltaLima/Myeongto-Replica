@@ -60,6 +60,7 @@ async function safeImport(path) {
 const KIT_REGISTRY = /** @type {Partial<typeof import('./kits/index.js')>} */ (await safeImport('./kits/index.js'));
 const DOMAIN_NAMES = ['tokens', 'devices', 'enemies', 'bosses', 'bonds', 'garrisons', 'items', 'bands', 'choices'];
 DOMAIN_NAMES.push('local-patch'); // local patch: enemy fixes (content/local-patch.js)
+DOMAIN_NAMES.push('relics'); // the relics of a 飞升 match: last, so a relic acts on units every other module has set up
 const DOMAINS = await Promise.all(DOMAIN_NAMES.map((n) => safeImport(`./${n}.js`)));
 const tokens = DOMAINS[0];
 
@@ -69,7 +70,7 @@ const tokens = DOMAINS[0];
  */
 export const KITS = KIT_REGISTRY.KITS ?? Object.freeze({});
 
-/** Domain modules in install order: tokens, devices, enemies, bosses, bonds, garrisons, items, bands, choices. */
+/** Domain modules in install order: tokens, devices, enemies, bosses, bonds, garrisons, items, bands, choices, local-patch, relics. */
 export const MODULES = Object.freeze(DOMAIN_NAMES.map((n, i) => /** @type {[string, ContentModule]} */ ([n, DOMAINS[i]])));
 
 /**

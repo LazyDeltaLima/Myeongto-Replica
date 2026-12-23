@@ -8,6 +8,7 @@
 //   bond:<bondId>          bond meta effects (助力 per-round layers, 远见 milestones, …)
 //   item:<itemKey>         equipment / Arts (itemKey = item id without the _a/_b suffix, e.g. 'item:chess_item_1_03_e')
 //   choice:<effectId>      机变 card application (overrides the family default in choices.js)
+//   relic:<relicId>        a relic of a 飞升 match (shared/ascensionRelics.js), for the players who hold it (PlayerState.relics)
 //   effect:<id>            persistent EffectRefs added with ctx.addEffect({ key: 'effect:<id>' … })
 //   global:<name>          runs for every player on every hook
 //
@@ -35,7 +36,7 @@
 // gone. Pieces gained or equipped during the walk wait for the next dispatch; an item moved during it runs at most once
 // (on the holder it stood on, if its turn came before the move).
 // Dispatch order per player: global → band → bonds → garrisons (board reading order,
-// then hand) → equipped items → effects (insertion order); onPrice runs the priced chess's own 特质 first (购买价格为N
+// then hand) → equipped items → relics (pick order) → effects (insertion order); onPrice runs the priced chess's own 特质 first (购买价格为N
 // sets the price the discounts and caps of bonds / strategies then act on — user playtest #5).
 // onRefresh also runs the garrisons first, before a gift (贾维) can consume existing copies in a merge — [ASSUMED]
 // order, no source states it (upstream #627, upstream PR #642).
@@ -55,6 +56,7 @@ import { onGiftTicker } from './botEmotes.js';
 import { previewContext } from './preview.js';
 import { createRng, deriveSeed } from '../sim/rng.js';
 import { traitEventFx } from '../../shared/traitFx.js';
+import { ascensionRelic } from '../../shared/ascensionRelics.js';
 /** @import { Match } from './Match.js' */
 /** @import { PlayerState } from './PlayerState.js' */
 /** @import { GameData } from './gamedata.js' */
@@ -109,7 +111,7 @@ export const GARRISON_HOOK = Object.freeze({
   SERVER_BATTLE_FIN: 'onBattleResult',
 });
 
-const KEY_RE = /^(garrison|band|bond|item|choice|effect|global):[A-Za-z0-9_\-.:#]+$/;
+const KEY_RE = /^(garrison|band|bond|item|choice|relic|effect|global):[A-Za-z0-9_\-.:#]+$/;
 export const MAX_DEPTH = 6;
 
 export class MetaRegistry {
@@ -157,6 +159,8 @@ export class MetaRegistry {
   item(key, h) { return this.register(`item:${itemKey(key)}`, h); }
   /** @param {string} effectId @param {MetaHandlers | MetaHook} h */
   choice(effectId, h) { return this.register(`choice:${effectId}`, h); }
+  /** @param {string} relicId @param {MetaHandlers | MetaHook} h */
+  relic(relicId, h) { return this.register(`relic:${relicId}`, h); }
   /** @param {string} id @param {MetaHandlers | MetaHook} h */
   effect(id, h) { return this.register(`effect:${id}`, h); }
   /** @param {string} name @param {MetaHandlers | MetaHook} h */
@@ -373,7 +377,13 @@ export class EffectDispatcher {
           if (h && stillEquipped(ps, holder, it)) this._call(ps, key, h, hook, { kind: 'item', key, piece: it, holder, item: this.m.gd.item(it.id) }, ev);
         }
       }
-      // 6. persistent effects
+      // 6. the relics of a 飞升 match (none in any other)
+      for (const held of ps.relics.slice()) {
+        const key = `relic:${held.id}`;
+        const h = reg.get(key);
+        if (h) this._call(ps, key, h, hook, { kind: 'relic', key, held, relic: ascensionRelic(held.id) }, ev);
+      }
+      // 7. persistent effects
       for (const ref of ps.effects.slice()) {
         if (!ref || typeof ref.key !== 'string' || ref.key === skipKey) continue;
         const h = reg.get(ref.key);
@@ -617,12 +627,13 @@ function grantSpeaker(gd, source) {
  * Where a handler's run comes from (ctx.source): its `kind` and registry `key`, and what that kind carries — a band's
  * `bandId` / `band`, a bond's `bondId` / `bond` (the player's bond state), a 特质's `piece`, `garrison`, `bb`, `bbStr`,
  * `where` (and `copiedFrom` / `triggeredBy` when ctx.triggerGarrisons ran it), an item's `piece`, `holder`, `item`, a
- * persistent effect's `ref`, a choice card's `card`.
+ * persistent effect's `ref`, a choice card's `card`, a 飞升 relic's `held` (the player's record of it) and `relic` (the table's).
  * @typedef {{ kind: string, key?: string, bandId?: string | null, band?: Record<string, any> | null, bondId?: string,
  *   bond?: Record<string, any> | null, piece?: Piece, holder?: Piece | null, item?: Record<string, any> | null,
  *   garrisonId?: string, garrison?: Record<string, any>, bb?: Record<string, any>, bbStr?: Record<string, any>,
  *   where?: string, trigger?: boolean, copiedFrom?: Piece | null, triggeredBy?: string | null,
- *   ref?: Record<string, any>, card?: Record<string, any> }} MetaSource
+ *   ref?: Record<string, any>, card?: Record<string, any>, held?: { id: string, round: number },
+ *   relic?: import('../../shared/ascensionRelics.js').AscensionRelic | null }} MetaSource
  */
 
 /**

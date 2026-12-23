@@ -113,6 +113,17 @@ export class MatchAscension {
   takeRelic(ps, relic) { ps.relics.push({ id: relic.id, round: this.round }); }
 
   /**
+   * The battle spec flag `relics` (server/sim/content/relics.js): what each of `players` holds, copied; {} when none of
+   * them holds a relic, so the spec of any other match is unchanged.
+   * @param {readonly PlayerState[]} players
+   * @returns {{ relics?: Record<string, PlayerState['relics']> }}
+   */
+  relicFlags(players) {
+    const holders = players.filter((ps) => ps.relics.length);
+    return holders.length ? { relics: Object.fromEntries(holders.map((ps) => [ps.playerId, ps.relics.map((r) => ({ ...r }))])) } : {};
+  }
+
+  /**
    * The pick of a player who made none — the deadline, a lost connection, the AI playing the seat: the weakest card
    * (maintainer decision 2026-12-21), a random one of the offered relics (maintainer decision 2026-12-23).
    * @param {PlayerState} ps @param {{ kind: 'enemyCard', cards: EnemyCard[] } | { kind: 'relic', cards: AscensionRelic[] }} pending
