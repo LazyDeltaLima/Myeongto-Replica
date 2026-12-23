@@ -34,7 +34,7 @@ import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRa
  * `statusApplied` (`entered`: a new entry, not a refresh), `tick`, `elementBurst`, `hit` (the damage record a modifier
  * edits), `damaged` (`dmg` null for true damage without a record), `layerGain` (`n` a modifier may raise; `tile` where
  * the source stands or fell).
- * @typedef {{ unit: Unit, initial?: boolean, move?: boolean }} DeployEv
+ * @typedef {{ unit: Unit, initial?: boolean, move?: boolean, back?: boolean }} DeployEv
  * @typedef {{ killer: Unit | null, victim: Unit }} KillEv
  * @typedef {{ unit: Unit, reason: string, killer: Unit | null, dying: boolean, revivedBy?: string }} DeathEv
  * @typedef {{ unit: Unit }} UnitEv

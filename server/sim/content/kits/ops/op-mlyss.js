@@ -7,6 +7,7 @@ import {
 } from '../shared/tier6.js';
 import { holdProtect, shotPath } from '../shared/tier1.js';
 import { allyMode } from '../../../ai.js';
+import { standsUp } from '../../tokens.js';
 import { hasPower } from '../shared/powers.js';
 import { FORCED_EXIT } from '../../../constants.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, Bb } from '../shared/tier1.js' */
@@ -327,7 +328,7 @@ function mlyss(bb, chess, def) {
             copyInto(battle, t, clone, 1, true);
             manifoldMode(t, running(unit));
             // its born trigger holds it (mlyss_wtrman_summon[override]) for one trigger interval, then the switch_range cast
-            battle.addBuff(t, { key: MANIFOLD_BORN, duration: SPLIT_BORN_WAIT + MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS });
+            battle.addBuff(t, { key: MANIFOLD_BORN, duration: SPLIT_BORN_WAIT + MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS, onExpire: standsUp });
             return;
           }
           manifoldMode(t, running(unit)); // (back from its fall: its copy's mode, by her skill now)
@@ -339,7 +340,7 @@ function mlyss(bb, chess, def) {
           t.mem.mlyssHome = [t.tileR, t.tileC];
           // born in mode Recharge: mlyss_wtrman_born_trigger casts mlyss_wtrman_switch at once (its effect c0 → c1), off the
           // fight until its `_preDelay` ends (MANIFOLD_BORN)
-          battle.addBuff(t, { key: MANIFOLD_BORN, duration: MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS });
+          battle.addBuff(t, { key: MANIFOLD_BORN, duration: MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS, onExpire: standsUp });
           // `k` (2026-11-20): its Talents/1 START (T.1), the switch out of Recharge
           battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode: 'Default', born: 1, k: 'mlyss:reborn' });
           const sp = num(tokTal(t, 'sp').sp);

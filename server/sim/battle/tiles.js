@@ -116,7 +116,8 @@ export class BattleTiles {
    * `Character.OnRallyPointLikeReborn` → `BattleController.OnRallyPointLikeReborn` (공식 클라에서 확인): every global buff (bonds,
    * items, 特质, bands) is taken off the unit (`TryRemoveBuff`) and put on again (`TryAddBuff`), so each starts over: its
    * ON_BUFF_START runs again, its own counters and once-only locks are new. What counts on the field or the player (bond
-   * layers, kazimierz_born) goes on. No ON_OWNER_BORN / ON_OWNER_LOCATE: a 'deploy' effect those give does not repeat.
+   * layers, kazimierz_born) goes on. A RallyPoint summon (狼群, 流形, 樱桃三号) takes them so as the switch its deployment
+   * starts with ends (content/tokens.js standsUp): until then its category TRAP_OR_ITEM keeps them off it. No ON_OWNER_BORN / ON_OWNER_LOCATE: a 'deploy' effect those give does not repeat.
    * Hook `rejoin` { unit }; docs/rules/sim.md 「블레이즈 디 이그나이팅 스파크 재능 2의 쓰러짐과 일어남」.
    * @param {Unit} unit
    * @this {Battle}

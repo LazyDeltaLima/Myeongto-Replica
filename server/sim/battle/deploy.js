@@ -166,7 +166,8 @@ export class BattleDeploy {
     const bornK = soundsOf(u.profile?.deployK, this, u, /** @type {NonNullable<Unit['profile']>} */ (u.profile));
     // (the 6th field: a `RallyPoint` summon back on its tile, `born` false — no Unit.OnBorn, so no ON_UNIT_BORN sound)
     this._ev(!born ? ['deploy', u.id, 0, null, bornK, 1] : bornK != null ? ['deploy', u.id, 0, null, bornK] : ['deploy', u.id]);
-    if (this._hooks.deploy) this.emit('deploy', { unit: u, initial });
+    // (`back`: `born` false — none of the client's ON_OWNER_BORN / ON_OWNER_POST_BORN, its global buffs alone start anew)
+    if (this._hooks.deploy) this.emit('deploy', born ? { unit: u, initial } : { unit: u, initial, back: true });
     // 联防: "部署完成后，将对应单位的…技力修改至与上一阶段结束时相同" — the carried SP is set again once the deployment is
     // done, so a deploy-time SP gift (独行, 黄沙罗盘 …) does not come on top of it; later redeploys keep those gifts
     if (cs && Number.isFinite(cs.sp) && u.alive && u.skill) u.skill.setSpTotal(cs.sp);

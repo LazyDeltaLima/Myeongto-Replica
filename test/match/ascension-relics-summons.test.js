@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASCENSION_RELICS, ascensionRelic } from '../../shared/ascensionRelics.js';
 import { BATTLE_RELICS } from '../../server/sim/content/relics.js';
+import { makeBattle } from '../helpers/battleHarness.js';
+import { field as seasonField } from '../helpers/seasonPieces.js';
 import { atPrep, battleOf, hold, near, normalSpec, opsOf } from './ascension-relics-board.js';
 
 const V = (id) => ascensionRelic(id).values;
@@ -19,8 +21,8 @@ const [HP, DEF, REGEN, FEAST, DODGE, RULER, CARPET, ARMOUR, SCALES, CAPE, PILL, 
 const MELEE = 'token_10012_rosmon_shield', RANGED = 'char_605_cmedic', BOTH = 'token_10030_mlyss_wtrman',
   TRAP = 'token_10031_swire2_gdtrap', LOONG = 'enemy_9012_acloon'; // 迷迭香的战术装备, 流形, 香槟炸弹, “炎佑”
 
-/** The holder's battle, its operators deployed and no enemy for a while, with a melee summon among the board's pieces. */
-function field(ids, o = {}) {
+/** The holder's battle, its operators deployed and no enemy for a while, with a summon (melee unless said) among the board's pieces. */
+function field(ids, o = {}, pieceId = MELEE) {
   const { m, ps } = atPrep();
   hold(ps, ...ids);
   ps.round.spent = 9;
@@ -29,9 +31,9 @@ function field(ids, o = {}) {
   const mine = spec.players.find((p) => p.playerId === ps.playerId), taken = new Set(mine.units.map((u) => `${u.row},${u.col}`));
   const free = [];
   for (let row = 9; row <= 12; row++) for (let col = 2; col <= 10; col++) if (!taken.has(`${row},${col}`)) free.push([row, col]);
-  mine.units.push({ kind: 'token', tokenId: MELEE, uid: 9001, ownerUid: null, row: free[0][0], col: free[0][1] });
+  mine.units.push({ kind: 'token', tokenId: pieceId, uid: 9001, ownerUid: null, row: free[0][0], col: free[0][1] });
   const b = battleOf(spec);
-  const piece = b.allyUnits.find((u) => u.defId === MELEE);
+  const piece = b.allyUnits.find((u) => u.defId === pieceId);
   while (!piece.deployed || !opsOf(b, ps).every((u) => u.deployed)) { assert.ok(b.time < 30); b.step(); }
   b.step();
   const make = (id) => {
@@ -175,4 +177,85 @@ test('every relic of the table: a summon carries something of it only if its tex
     done();
   }
   assert.ok(reached >= 20, `${reached}`);
+});
+
+const WOLF = 'token_10028_vigil_wolf';
+/** The switch a RallyPoint summon's deployment starts with, its category TRAP_OR_ITEM meanwhile. */
+const SWITCH = 1;
+const until = (b, t) => { while (b.time < t - 1e-6) b.step(); };
+
+test('a summon that stands up (狼群): the global buffs reach it then, what is written before the battle at once; its fall is no death, its return no deployment', () => {
+  const ids = [REGEN, DODGE, RULER, CARPET, SNIPERS, SODA, PILL, BROOCH, RIDGE, FOCUS, COMBO];
+  const { b, make, done } = field(ids);
+  const has = (u, id) => u.buffs.some((x) => x.key === `relic:${id}`), hits = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.shieldHits;
+  const late = [DODGE, RULER, CARPET, SNIPERS, SODA, PILL];
+  let strikes = 0;
+  b.on('hit', ({ credit, dmg }) => { if (dmg.tags?.includes('relic:deploy') && credit?.defId === WOLF) strikes++; });
+  const e = b.spawnEnemy('enemy_1000_gopro_2', { pos: [1, 1], mods: { hpMul: 1e6, speedMul: 0 } });
+  const w = make(WOLF), t0 = b.time;
+  until(b, t0 + SWITCH - 0.2);
+  assert.ok(w.s.flags.trapCategory, 'still switching');
+  assert.deepEqual(late.filter((id) => has(w, id)), []);
+  assert.ok(has(w, REGEN) && mod(w, BROOCH).resFlat === V(BROOCH).res && !hits(w, BROOCH));
+  assert.equal(mod(w, RIDGE), null);
+  until(b, t0 + SWITCH + 0.1);
+  assert.deepEqual(late.filter((id) => !has(w, id)), []);
+  assert.deepEqual([hits(w, PILL), hits(w, BROOCH)], [V(PILL).hits, V(BROOCH).hits]);
+  until(b, t0 + SWITCH + 2.5);
+  near(mod(w, RIDGE).aspd, 3 * V(RIDGE).aspd / V(RIDGE).t, '鸣脊兽: a look a second from its standing up');
+  assert.equal(strikes, 1, '“聚焦”: its deployment');
+
+  w.buffs.find((x) => x.key === `relic:${BROOCH}`).shieldHits = 0;
+  [e.x, e.y] = [w.x, w.y];
+  w.mem.shadows = 1;
+  b.kill(w, null);
+  assert.ok(!w.alive && !w.removed, 'its 战术点形态');
+  assert.equal(e.buffs.find((x) => x.status === 'stun'), undefined, '“荣耀套餐”: no death');
+  while (!w.alive) { assert.ok(b.time < t0 + 60); b.step(); }
+  assert.deepEqual(late.filter((id) => !has(w, id)), []);
+  assert.deepEqual([hits(w, PILL), hits(w, BROOCH)], [V(PILL).hits, 0], 'back: 药枚 anew, 皇族金胸针 once a battle');
+  until(b, b.time + 1);
+  assert.equal(strikes, 1, '“聚焦”: no deployment');
+  done();
+});
+
+test('活木甲: a 狼群 of the board that is still switching as the battle starts takes the 屏障 as it stands up', () => {
+  const { b, piece, done } = field([ARMOUR], {}, WOLF);
+  const shield = () => piece.buffs.find((x) => x.key === `relic:${ARMOUR}`)?.shield;
+  while (b.waveT0 == null || b._prebuilt) b.step();
+  if (piece.s.flags.trapCategory) assert.equal(shield(), undefined);
+  until(b, piece.deployedAt + SWITCH + 0.1);
+  near(shield(), piece.s.maxHp * V(ARMOUR).shield, 'the 屏障');
+  done();
+});
+
+test('the global buffs taken again (烛煌: Battle.rejoinGlobalBuffs): what starts with the buff starts over, what is once a battle does not', () => {
+  const FIST = 'rogue_5_relic_fight_2';
+  const { ps, b, done } = field([PILL, BROOCH, RIDGE, FIST]);
+  const u = opsOf(b, ps)[0], of = (id) => u.buffs.find((x) => x.key === `relic:${id}`);
+  b.emit('skillCast', { unit: u });
+  assert.ok(of(FIST));
+  of(PILL).shieldHits = of(BROOCH).shieldHits = 0;
+  assert.ok(mod(u, RIDGE));
+  b.rejoinGlobalBuffs(u);
+  b.emit('tick', { dt: 0 });
+  assert.deepEqual([of(PILL).shieldHits, of(BROOCH).shieldHits, of(FIST)], [V(PILL).hits, 0, undefined]);
+  near(mod(u, RIDGE)?.aspd ?? 0, V(RIDGE).aspd / V(RIDGE).t, '鸣脊兽: its first step again');
+  done();
+});
+
+test('every summon that starts in a switch takes the global buffs as it stands up', () => {
+  // the RallyPoint summons; 指挥中心 is of the category DEFAULT from its birth (closur_passive), so it has no switch
+  const CAR = 'token_10037_mitm_trshrb', piece = (tokenId) => ({ uid: 2, kind: 'token', tokenId, ownerUid: 1, row: 10, col: 6 });
+  const own = (chessId, token) => makeBattle({ units: [{ uid: 1, chessId, row: 10, col: 4 }, piece(token)], autoFinish: false });
+  const FIELDS = { [WOLF]: own('chess_char_3_19_a', WOLF), [BOTH]: own('chess_char_6_11_a', BOTH), [CAR]: seasonField('chess_char_2_17_a', { others: [piece(CAR)] }).h };
+  for (const [token, h] of Object.entries(FIELDS)) {
+    const u = h.unit(2), stood = [];
+    h.b.on('rejoin', ({ unit }) => { if (unit === u) stood.push(h.b.time); });
+    let t = null; // when the switch was last seen
+    while (h.b.time < 5) { h.step(); if (u.s.flags.trapCategory) t = h.b.time; }
+    assert.ok(u.defId === token && t != null, `${token}: never seen switching`);
+    assert.ok(stood.length === 1 && Math.abs(stood[0] - t) < 0.1, `${token}: standsUp is not the onExpire of its switch (docs/rules/sim.md 「임계의 유물」의 「누가 받나」): ${stood}, not ${t}`);
+    assert.deepEqual(h.b.errors ?? [], []);
+  }
 });

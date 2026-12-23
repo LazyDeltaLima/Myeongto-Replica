@@ -17,6 +17,7 @@
 
 import { num, traitBb, skillRec, up, instantKind } from '../shared/tier1.js';
 import { freeTile, groundTile, tacticalPoint } from '../shared/tier3.js';
+import { standsUp } from '../../tokens.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS, FORCED_EXIT } from '../../../constants.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
@@ -110,7 +111,7 @@ export default {
             if (ctx.unit !== car || car.mem.mitmTac) return;
             // (and of entity category TRAP_OR_ITEM meanwhile — RallyPoint `_category` 2 until trshrb_t_1[reborn]'s
             // SwitchRallyPointCategory, blackboard `category` 1: 공식 클라에서 확인)
-            battle.addBuff(car, { key: BORN, duration: REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true } });
+            battle.addBuff(car, { key: BORN, duration: REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true }, onExpire: standsUp });
             battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, k: 'mitm:reborn' }); // `k`: trshrb_switch START (2026-11-07)
           }, { owner: car });
           battle.on('death', (ctx) => {

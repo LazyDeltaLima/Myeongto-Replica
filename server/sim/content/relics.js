@@ -17,7 +17,7 @@ import { atRootTile, onFrontLine } from '../body.js';
 import { COLS, FATAL_PRIO } from '../constants.js';
 import { MISS_PRIORITY, hasHp, isBuffDamage, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
-import { PROF_BITS, absoluteRangeKeys, canTargetEnemy } from '../targeting.js';
+import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy } from '../targeting.js';
 import { N8, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
 /** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
@@ -88,9 +88,19 @@ function buffOps(battle, h, ops, mods, extra) {
  * record (“炎佑”, the walking ones: this mode's 盟约 bring them, 集成战略 has none)]
  * @param {Unit} u
  */
-const isUnit = (u) => u.kind === 'op' || (u.kind === 'token' && !u.defId.startsWith('enemy_'));
+const isUnit = (u) => u.kind === 'op' || (u.kind === 'token' && !ENEMY_RECORD.test(u.defId));
 /** One its global buffs and auras reach: their `targetCategory` 1 leaves out a summon of the category TRAP_OR_ITEM (data `trapCategory`). @param {Unit} u */
 const takesBuff = (u) => isUnit(u) && !u.def?.raw?.trapCategory;
+/**
+ * … not yet: a RallyPoint summon (狼群, 流形, 樱桃三号) is of that category too until the switch its deployment starts with
+ * ends; it takes the global buffs as it stands up (hook `rejoin`). Known once its kit's `deploy` handlers ran (AFTER_KIT).
+ * @param {Unit} u
+ */
+const switching = (u) => u.kind === 'token' && takesBuff(u) && !!u.s.flags.trapCategory;
+/** Did a RallyPoint summon fall into its 战术点形态 — off the field, its tile kept: no death for the client (SwitchRallyPointCategory)? Asked AFTER_KIT. @param {Unit} u */
+const waitsOnTile = (u) => u.kind === 'token' && !u.alive && !u.removed;
+/** The priority of a `deploy` / `death` handler that reads what the summon's kit did with it (0 and -10 there). */
+const AFTER_KIT = -20;
 /** … of one deploy class (`selector.buildable`): the character's `position`, not its tile — 'ALL' (a summon for both kinds of tile) is neither. */
 const isMeleeUnit = (/** @type {Unit} */ u) => takesBuff(u) && u.def?.position === 'MELEE';
 const isRangedUnit = (/** @type {Unit} */ u) => takesBuff(u) && u.def?.position === 'RANGED';
@@ -111,6 +121,19 @@ function eachUnit(battle, h, who, give) {
   battle.on('deploy', ({ unit }) => read(unit), { priority: 200 });
 }
 
+/**
+ * eachUnit for what a global buff gives: `give(unit)` anew too whenever the unit takes its global buffs again
+ * (Battle.rejoinGlobalBuffs); a summon has nothing of it while it is `switching`.
+ * @param {Battle} battle @param {Holding} h @param {(u: Unit) => boolean} who @param {(u: Unit) => void} give
+ */
+function eachTaker(battle, h, who, give) {
+  /** @type {WeakSet<Unit>} */
+  const mine = new WeakSet();
+  eachUnit(battle, h, who, (u) => { mine.add(u); give(u); });
+  battle.on('deploy', ({ unit }) => { if (mine.has(unit) && switching(unit)) battle.removeBuff(unit, `relic:${h.relic.id}`); }, { priority: AFTER_KIT });
+  battle.on('rejoin', ({ unit }) => { if (mine.has(unit)) give(unit); });
+}
+
 /** ASPD for every unit of the holder. @param {Battle} battle @param {Holding} h @param {number} aspd */
 function aspdForAll(battle, h, aspd) {
   if (aspd > 0) eachUnit(battle, h, isUnit, (u) => buffOps(battle, h, [u], { aspd }));
@@ -122,8 +145,10 @@ const allOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h
 /** Its melee operators do. @param {(v: Values) => RelicMods} mods */
 const meleeOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) =>
   buffOps(battle, h, playerOps(battle, h.playerId).filter(isGroundOp), mods(h.relic.values));
-/** Every unit of the holder that `who` takes gets `mods(values)`. @param {(v: Values) => RelicMods} mods @param {(u: Unit) => boolean} [who] */
-const allUnits = (mods, who = isUnit) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => eachUnit(battle, h, who, (u) => buffOps(battle, h, [u], mods(h.relic.values)));
+/** Every unit of the holder gets `mods(values)`, a number written before the battle. @param {(v: Values) => RelicMods} mods */
+const allUnits = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => eachUnit(battle, h, isUnit, (u) => buffOps(battle, h, [u], mods(h.relic.values)));
+/** Every unit that `who` takes does, by a global buff. @param {(v: Values) => RelicMods} mods @param {(u: Unit) => boolean} [who] */
+const allTakers = (mods, who = takesBuff) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => eachTaker(battle, h, who, (u) => buffOps(battle, h, [u], mods(h.relic.values)));
 /**
  * Every operator (`who`: unit) of the holder gets `mods(values, n)`, n = `howMany(ops)` of its board as the battle starts: an operator
  * knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13; 老蒲扇 and 突击协议-利刃: the official client
@@ -132,7 +157,7 @@ const allUnits = (mods, who = isUnit) => (/** @type {Battle} */ battle, /** @typ
  */
 const perOps = (howMany, mods, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const ops = playerOps(battle, h.playerId), v = h.relic.values, n = Math.min(v.max ?? Infinity, howMany(ops));
-  if (n > 0) eachUnit(battle, h, who, (u) => buffOps(battle, h, [u], mods(v, n)));
+  if (n > 0) (who === isOp ? eachUnit : eachTaker)(battle, h, who, (u) => buffOps(battle, h, [u], mods(v, n)));
 };
 /** One operator of the holder, drawn anew in every battle, gets `mods`. @param {(v: Values, battle: Battle, h: Holding) => RelicMods} mods */
 const randomOp = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
@@ -234,9 +259,11 @@ const forAWhile = (battle, h, u, mods, extra) => { battle.addBuff(u, { key: `rel
 const guard = (battle, h, u, what) => { battle.addBuff(u, { key: `relic:${h.relic.id}`, refresh: 'replace', ...what }); };
 /** The size of the relic's 屏障 on an operator: `values.shield` of its max HP now. @param {Holding} h @param {Unit} u */
 const barrierOf = (h, u) => u.s.maxHp * h.relic.values.shield;
-/** `fn(operator, battle, holding)` for every deployment of an operator of the holder's: the opening one, a redeployment, a 突袭 jump (maintainer decision 2026-12-22), a 【移动】; `who`: other units than operators. @param {(u: Unit, battle: Battle, h: Holding) => void} fn @param {(u: Unit) => boolean} [who] */
+/** `fn(operator, battle, holding)` for every deployment of an operator of the holder's: the opening one, a redeployment, a 突袭 jump (maintainer decision 2026-12-22), a 【移动】 — and whenever it takes its global buffs again (`rejoin`: each user starts with its global buff). `who`: other units than operators, a summon once it is not `switching`. @param {(u: Unit, battle: Battle, h: Holding) => void} fn @param {(u: Unit) => boolean} [who] */
 const onDeploy = (fn, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  battle.on('deploy', ({ unit }) => { if (who(unit) && unit.ownerId === h.playerId) fn(unit, battle, h); });
+  const run = (/** @type {Unit} */ u) => { if (who(u) && u.ownerId === h.playerId) fn(u, battle, h); };
+  battle.on('deploy', ({ unit }) => { if (!switching(unit)) run(unit); }, { priority: who === isOp ? 0 : AFTER_KIT });
+  battle.on('rejoin', ({ unit }) => run(unit));
 };
 /** 疗养体验卡 / 疗养特供卡 */
 const deployAspd = onDeploy((u, battle, h) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd }));
@@ -246,7 +273,13 @@ const BLOCK_CHECK = 0.2;
 const HP_CHECK = 0.1;
 /** 活木甲 / “庇护”: once the opening deployment is done. @param {(u: Unit) => boolean} who */
 const startBarrier = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  battle.on('battleStart', () => { for (const u of battle.allyUnits) if (u.ownerId === h.playerId && who(u) && onField(u)) guard(battle, h, u, { shield: barrierOf(h, u) }); });
+  const give = (/** @type {Unit} */ u) => guard(battle, h, u, { shield: barrierOf(h, u) });
+  /** The summons still `switching` then: as they stand up. @type {WeakSet<Unit>} */
+  const late = new WeakSet();
+  battle.on('battleStart', () => {
+    for (const u of battle.allyUnits) if (u.ownerId === h.playerId && who(u) && onField(u)) { if (switching(u)) late.add(u); else give(u); }
+  });
+  battle.on('rejoin', ({ unit }) => { if (late.delete(unit)) give(unit); });
 };
 /** `fn(operator)` whenever the cast of an operator of the holder's skill starts (ON_SKILL_START), before it does anything: its own hit has what `fn` gives. A skill cast by the deployment itself (AppearSkill) counts. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
 const onSkill = (battle, h, fn) => { battle.on('skillCast', ({ unit }) => { if (isOp(unit) && unit.ownerId === h.playerId) fn(unit); }); };
@@ -267,7 +300,7 @@ const skillAtk = (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u
 /** 设计师量尺 / “法术杀手”: a dodge of its own, and ATK after any dodge — one buff for both relics (`rogue_2_attr_up[evade]`, overridden by its key). @param {'dodgePhys' | 'dodgeArts'} dodge */
 const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const v = h.relic.values;
-  eachUnit(battle, h, takesBuff, (u) => buffOps(battle, h, [u], { [dodge]: v.dodge }));
+  eachTaker(battle, h, takesBuff, (u) => buffOps(battle, h, [u], { [dodge]: v.dodge }));
   battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (takesBuff(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk }), { key: 'relic:evade' }); });
 };
 /** What the holder's operators knocked out in a battle of theirs, by its result. @param {unknown} result */
@@ -295,7 +328,7 @@ const EXECUTION = 999999;
 
 const maxHp = allUnits((v) => ({ own: { hp: v.hp } }));
 const def = allUnits((v) => ({ own: { def: v.def } }));
-const spRecovery = allUnits((v) => ({ spRecoveryFlat: v.sp }), takesBuff); // read by the skills that recover SP over time alone
+const spRecovery = allTakers((v) => ({ spRecoveryFlat: v.sp })); // read by the skills that recover SP over time alone
 const regen = allUnits((v) => ({ hpRegenRatio: v.regen }));
 
 /**
@@ -334,14 +367,14 @@ const onGoal = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) 
   });
 };
 /**
- * “聚焦” / 垂降劫掠装置: every deployment after the opening one picks a random enemy; `delay` s later (the ability's
+ * “聚焦” / 垂降劫掠装置: every deployment after the opening one (ON_OWNER_POST_BORN: a summon `back` from its 战术点形态 has none) picks a random enemy; `delay` s later (the ability's
  * `_preDelay`) those `area(battle, unit, enemy, values)` around it take ATK × `values.atk`, 无来源 and 溅射.
  * @param {(u: Unit) => boolean} who @param {'phys' | 'arts'} type @param {number} delay
  * @param {(battle: Battle, u: Unit, e: Unit, v: Values) => Unit[]} area
  */
 const deployStrike = (who, type, delay, area) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  battle.on('deploy', (/** @type {{ unit: Unit, initial?: boolean }} */ { unit: u, initial }) => {
-    if (initial || !who(u) || u.ownerId !== h.playerId) return;
+  battle.on('deploy', (/** @type {{ unit: Unit, initial?: boolean, back?: boolean }} */ { unit: u, initial, back }) => {
+    if (initial || back || !who(u) || u.ownerId !== h.playerId) return;
     const foes = battle.enemies.filter((e) => e.alive && e.deployed && !e.hidden && canTargetEnemy(u, e, ANY));
     if (!foes.length) return;
     const e = battle.rng.pick(foes), seq = u.deploySeq, v = h.relic.values;
@@ -455,11 +488,11 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_q14: spRecovery, rogue_1_relic_q16: spRecovery, rogue_1_relic_q17: spRecovery,
   rogue_1_relic_a31: regen, rogue_1_relic_n04: regen,
   // 涌动之餐: the 生命回复速度 attributes too (global buffs hp_recovery_per_sec[mul], hp_recovery_per_sec_by_max_hp_ratio[mul])
-  rogue_1_relic_sp05: allUnits((v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem }), takesBuff),
+  rogue_1_relic_sp05: allTakers((v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })),
   // 女皇之愿
-  rogue_1_relic_n05: allUnits((v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge }), takesBuff),
+  rogue_1_relic_n05: allTakers((v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })),
   // 乌萨斯毡毯
-  rogue_2_relic_fight_152: allUnits((v) => ({ elemTakenMul: 1 - v.elem }), isMeleeUnit),
+  rogue_2_relic_fight_152: allTakers((v) => ({ elemTakenMul: 1 - v.elem }), isMeleeUnit),
   // 折戟-破釜沉舟
   rogue_1_relic_p10: meleeOps((v) => ({ own: { atk: v.atk, def: -v.def }, aspd: v.aspd })),
   // 捕鳞蓑: the camouflage itself goes while the unit blocks (buff template rogue_2_camouflage), first given at the first look
@@ -538,10 +571,11 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
       if (takesBuff(unit) && unit.ownerId === h.playerId && !(move && ramps.has(unit))) ramps.set(unit, { steps: 0, wait: 0 });
     }, { priority: 1 });
+    battle.on('rejoin', ({ unit }) => { if (ramps.has(unit)) ramps.set(unit, { steps: 0, wait: 0 }); });
     battle.on('skillEnd', ({ unit }) => { const ramp = ramps.get(unit); if (ramp) ramp.steps = 0; });
     battle.on('tick', ({ dt }) => {
       for (const [u, ramp] of ramps) {
-        if (!onField(u)) continue;
+        if (!onField(u) || switching(u)) continue;
         if (ramp.wait <= 1e-6) {
           ramp.wait += 1;
           if (!skillAffects(u)) ramp.steps = Math.min(h.relic.values.t, ramp.steps + 1);
@@ -608,10 +642,11 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_q29: skillAtk, rogue_1_relic_q31: skillAtk,
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),
   // 《拳经三问》: a buff of the operator's own, gone as it leaves the field (atk_up_on_skill_start[stacked], STACK)
-  rogue_5_relic_fight_2: (battle, h) => onSkill(battle, h, (u) => {
-    const v = h.relic.values;
-    battle.addBuff(u, { key: `relic:${h.relic.id}`, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: directMods({ atk: v.atk }) });
-  }),
+  rogue_5_relic_fight_2(battle, h) {
+    const v = h.relic.values, key = `relic:${h.relic.id}`;
+    onSkill(battle, h, (u) => { battle.addBuff(u, { key, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: directMods({ atk: v.atk }) }); });
+    battle.on('rejoin', ({ unit }) => { battle.removeBuff(unit, key); }); // (烛煌's fall ends it too: ClearAllBuffs)
+  },
   // “撕咬的渴望”
   rogue_6_relic_fight_4: (battle, h) => onKnockOut(battle, h, (u) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd })),
   // 刻勋之手: the bond as 突击协议-利刃 takes it
@@ -651,8 +686,17 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('enemyLeak', () => { for (const u of playerOps(battle, playerId)) if (onField(u)) u.skill?.gainSp(relic.values.sp, 'relic'); });
   },
 
-  // 皇族金胸针: the hit it stops is the battle's, a redeployment brings no other
-  rogue_1_relic_n09: (battle, h) => eachUnit(battle, h, isUnit, (u) => buffOps(battle, h, [u], { resFlat: h.relic.values.res }, takesBuff(u) ? { shieldHits: h.relic.values.hits } : undefined)),
+  // 皇族金胸针: the hit it stops is the battle's, a redeployment brings no other. The RES is written before the battle, the
+  // hit is a global buff's: a `switching` summon has it as it first stands up
+  rogue_1_relic_n09(battle, h) {
+    const { res: resFlat, hits: shieldHits } = h.relic.values;
+    /** The summons that never had it. @type {WeakSet<Unit>} */
+    const late = new WeakSet();
+    const put = (/** @type {Unit} */ u, /** @type {boolean} */ hit) => buffOps(battle, h, [u], { resFlat }, hit ? { shieldHits } : undefined);
+    eachUnit(battle, h, isUnit, (u) => { late.add(u); put(u, takesBuff(u)); });
+    battle.on('deploy', ({ unit }) => { if (late.has(unit) && switching(unit)) put(unit, false); }, { priority: AFTER_KIT });
+    battle.on('rejoin', ({ unit }) => { if (unit.kind === 'token' && late.delete(unit)) put(unit, true); });
+  },
   // 留春: its selection is the enemies' own side's (onGoal); one already 寒冷 or 冻结 gets none, so this cold never makes a
   // 冻结 (buff template enemy_finish_aoe_cold_enemy[buff])
   rogue_5_relic_fight_16(battle, h) {
@@ -702,13 +746,13 @@ export const BATTLE_RELICS = Object.freeze({
     allOps((v) => ({ redeployMul: 1 - v.redeploy }))(battle, h);
     deployStrike(isOp, 'phys', 0.2, (b, u, e) => b.enemiesInKeys(absoluteRangeKeys([[0, 0], ...N8], Math.round(e.y), Math.round(e.x), u.dir), u, ANY))(battle, h);
   },
-  // “荣耀套餐”: every exit that is a death, a summon's too; the explosion is the circle of its projectile against the
+  // “荣耀套餐”: every exit that is a death, a summon's too (its fall into its 战术点形态 is none); the explosion is the circle of its projectile against the
   // enemies' colliders (projectile_rogue_2_boom), on the unit's tile
   rogue_2_relic_fight_147(battle, h) {
     battle.on('death', ({ unit: u, reason, dying }) => {
-      if (!isUnit(u) || u.ownerId !== h.playerId || !isDeath({ reason, dying })) return;
+      if (!isUnit(u) || u.ownerId !== h.playerId || !isDeath({ reason, dying }) || waitsOnTile(u)) return;
       for (const e of battle.foesInColliderRadius(u.tileC, u.tileR, h.relic.values.radius)) if (e.side === 'enemy') battle.applyStatus(e, 'stun', { duration: h.relic.values.t, source: u });
-    });
+    }, { priority: AFTER_KIT });
   },
   // “奉献”: at every spell of its attacks and heals (ON_ABILITY_SPELL_ON), in the range it has now, a flying enemy too
   rogue_3_relic_fight_2(battle, h) {
