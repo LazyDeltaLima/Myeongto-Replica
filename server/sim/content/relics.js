@@ -1,5 +1,5 @@
-// server/sim/content/relics.js — what the relics of a 飞升 match do (feat, shared/ascensionRelics.js; docs/rules/sim.md
-// 「승천의 유물」). A relic's effect is looked up by its id in one of two tables, or in both:
+// server/sim/content/relics.js — what the relics of a 临界 match do (feat, shared/ascensionRelics.js; docs/rules/sim.md
+// 「임계의 유물」). A relic's effect is looked up by its id in one of two tables, or in both:
 //   BATTLE_RELICS  id → (battle, holding) => void, at the start of every battle of the match that concerns its holder
 //   PREP_RELICS    id → the prep-side handler object of server/match/effectsMeta.js (onRoundStart, onPrice, onSpend …),
 //                  registered as `relic:<id>` and run for the players who hold the relic; onRelicTake runs once, for the
@@ -7,13 +7,14 @@
 // An effect reads its numbers from the relic's record (`relic.values`) and holds none of its own.
 //
 // A battle gets the relics in `flags.relics`, playerId → what the player holds, in pick order (Match.relicFlags,
-// server/match/match/ascension.js); no flag: nobody holds one, or not a 飞升 match. It lists the players whose boards are on
+// server/match/match/ascension.js); no flag: nobody holds one, or not a 临界 match. It lists the players whose boards are on
 // the field, and in 联防 also the players whose leaks are fought: what a relic does to enemies follows the enemy's
 // `sourcePlayerId` there (maintainer decision 2026-12-23), so a holder may have no board on the field (`player` null).
 // Every relic of the table has a handler or is on the to-do list of test/content/ascension_relics.test.js.
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { onFrontLine } from '../body.js';
+import { FATAL_PRIO } from '../constants.js';
 import { isHpLoss } from '../damage.js';
 import { canTargetEnemy } from '../targeting.js';
 import { activeBondIds, bondLayers, bondMembers, directMods, inRange, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
@@ -116,8 +117,24 @@ const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */
   });
 };
 
-/** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number>} mods */
-const forAWhile = (battle, h, u, mods) => { battle.addBuff(u, { key: `relic:${h.relic.id}:for`, mods, duration: h.relic.values.t, refresh: 'replace' }); };
+/** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number> | null} mods @param {{ shield?: number, shieldType?: string[] }} [extra] */
+const forAWhile = (battle, h, u, mods, extra) => { battle.addBuff(u, { key: `relic:${h.relic.id}:for`, mods, duration: h.relic.values.t, refresh: 'replace', ...extra }); };
+/** The relic's 屏障 / 护盾 on one operator, anew each time: until it is spent or the operator leaves the field. @param {Battle} battle @param {Holding} h @param {Unit} u @param {{ shield?: number, shieldHits?: number }} what */
+const guard = (battle, h, u, what) => { battle.addBuff(u, { key: `relic:${h.relic.id}`, refresh: 'replace', ...what }); };
+/** The size of the relic's 屏障 on an operator: `values.shield` of its max HP now. @param {Holding} h @param {Unit} u */
+const barrierOf = (h, u) => u.s.maxHp * h.relic.values.shield;
+/** `fn(operator, battle, holding)` for every deployment of an operator of the holder's: the opening one, a redeployment, a 突袭 jump (maintainer decision 2026-12-22), a 【移动】. @param {(u: Unit, battle: Battle, h: Holding) => void} fn */
+const onDeploy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  battle.on('deploy', ({ unit }) => { if (isOp(unit) && unit.ownerId === h.playerId) fn(unit, battle, h); });
+};
+/** 疗养体验卡 / 疗养特供卡 */
+const deployAspd = onDeploy((u, battle, h) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd }));
+/** How often 染血辞典 looks at the HP (s): the `triggerInterval` of its global buff (rogue_6_shield_hp_ratio). */
+const HP_CHECK = 0.1;
+/** 活木甲 / “庇护”: once the opening deployment is done. @param {(u: Unit) => boolean} who */
+const startBarrier = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  battle.on('battleStart', () => { for (const u of playerOps(battle, h.playerId)) if (who(u) && onField(u)) guard(battle, h, u, { shield: barrierOf(h, u) }); });
+};
 /** `fn(operator)` whenever an operator of the holder's uses its skill, before the skill does anything: its own hit has what `fn` gives. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
 const onSkill = (battle, h, fn) => { battle.on('skillCast', ({ unit }) => { if (isOp(unit) && unit.ownerId === h.playerId) fn(unit); }); };
 /** `fn(operator)` for every enemy an operator of the holder's knocks out; what its summons knock out is theirs. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
@@ -412,6 +429,52 @@ export const BATTLE_RELICS = Object.freeze({
   // 妙用涂鸦: whoever's enemy it is [ASSUMED·자료 없음: on a field of two — the text says 每次有敌人]
   rogue_4_relic_fight_30(battle, { playerId, relic }) {
     battle.on('enemyLeak', () => { for (const u of playerOps(battle, playerId)) if (onField(u)) u.skill?.gainSp(relic.values.sp, 'relic'); });
+  },
+
+  // 皇族金胸针: the hit it stops is the battle's, a redeployment brings no other
+  rogue_1_relic_n09: (battle, h) => buffOps(battle, h, playerOps(battle, h.playerId), { resFlat: h.relic.values.res }, { shieldHits: h.relic.values.hits }),
+  // “断剑”: both change the operator's own numbers before the battle (集成战略 `char_attribute_mul`), as “刀舞”'s
+  rogue_1_relic_m05: allOps((v) => ({ hpMul: 1 - v.hp, redeployMul: 1 - v.redeploy })),
+  // 药枚 / 鳞皮壳盾
+  rogue_2_relic_fight_129: onDeploy((u, battle, h) => guard(battle, h, u, { shieldHits: h.relic.values.hits })),
+  rogue_3_relic_fight_13: onDeploy((u, battle, h) => { if (!isGroundOp(u)) guard(battle, h, u, { shieldHits: h.relic.values.hits }); }),
+  rogue_2_relic_fight_138: deployAspd, rogue_2_relic_fight_139: deployAspd,
+  // 铁卫-临时要塞
+  rogue_2_relic_fight_133: onDeploy((u, battle, h) => {
+    const v = h.relic.values;
+    if (isGroundOp(u)) forAWhile(battle, h, u, directMods({ atk: v.stat, def: v.stat }, { blockCnt: v.block }));
+  }),
+  rogue_3_relic_fight_12: startBarrier(isGroundOp), rogue_6_relic_fight_7: startBarrier((u) => !isGroundOp(u)),
+  // “见花”: its 屏障 takes physical and Arts damage alone (buff template shield_on_skill_start[buff], BlockDamage
+  // `_filterDamageType`); the other relics' take every type
+  rogue_5_relic_custog_8: (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, null, { shield: barrierOf(h, u), shieldType: ['phys', 'arts'] })),
+  // 染血辞典: a hit that would knock the operator out is held at 1 HP and sets it off too, unless something else saved it
+  // (buff template rogue_6_shield_hp_ratio: ConsumeTrySetHpZeroModifier `_dontConsumeWhenUndeadable`, then its trigger)
+  rogue_6_relic_fight_12(battle, h) {
+    const ops = playerOps(battle, h.playerId), left = new Set(ops);
+    const give = (/** @type {Unit} */ u) => { left.delete(u); guard(battle, h, u, { shield: barrierOf(h, u) }); };
+    battle.on('fatal', (ev) => {
+      if (ev.prevented || !left.has(ev.unit)) return;
+      ev.prevented = true;
+      give(ev.unit);
+    }, { priority: FATAL_PRIO.later });
+    battle.every(HP_CHECK, () => { for (const u of ops) if (left.has(u) && onField(u) && u.hpRatio <= h.relic.values.hp) give(u); });
+  },
+  // 种植者保单: the seconds run from the deployment and from every hit, one stopped or dodged too (its
+  // ON_TAKE_DAMAGE graph filters none); what is left of the last
+  // 屏障 gives way to a whole one (rogue_6_char_shield_no_damage[trigger])
+  rogue_6_relic_fight_8(battle, h) {
+    /** @type {Map<Unit, number>} */
+    const since = new Map(); // the operators waiting for one
+    onDeploy((u) => { since.set(u, battle.time); })(battle, h);
+    onHurt((u) => { since.set(u, battle.time); })(battle, h);
+    battle.on('voidHit', (/** @type {HitEv} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) since.set(target, battle.time); });
+    battle.on('tick', () => {
+      for (const [u, t] of since) {
+        if (!onField(u)) since.delete(u);
+        else if (battle.time - t >= h.relic.values.t - 1e-6) { since.delete(u); guard(battle, h, u, { shield: barrierOf(h, u) }); }
+      }
+    });
   },
 
   // Friston.P: the perfect battles since the pick (PREP_RELICS counts them)

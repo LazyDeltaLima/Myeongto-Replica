@@ -1,5 +1,5 @@
-// test/content/ascension_relics.test.js — the relics of a 飞升 match (feat; shared/ascensionRelics.js, server/sim/content/
-// relics.js; docs/rules/sim.md 「승천의 유물」): the table and its texts, a handler for every relic (or its place on the to-do
+// test/content/ascension_relics.test.js — the relics of a 临界 match (feat; shared/ascensionRelics.js, server/sim/content/
+// relics.js; docs/rules/sim.md 「임계의 유물」): the table and its texts, a handler for every relic (or its place on the to-do
 // list), and the way a relic reaches its handler — every battle spec the match builds, the prep-side dispatch.
 // The picks themselves are test/match/ascension-picks.test.js's.
 import { test } from 'node:test';
@@ -22,9 +22,6 @@ const of = (topic, ids) => ids.split(' ').map((id) => `rogue_${topic}_relic_${id
 const TODO = {
   // “damage dealt +%”: which multiplier it goes into is not decided
   conditional: [...of(1, 'n14'), ...of(5, 'blockg_1'), ...of(6, 'legacy_123 fight_9')],
-  // barriers, shields, deployment
-  deploy: [...of(1, 'n09 m05'), ...of(2, 'fight_129 fight_138 fight_139 fight_133'), ...of(3, 'fight_12 fight_13'),
-    ...of(5, 'custog_8'), ...of(6, 'fight_7 fight_12 fight_8')],
   // new damage and statuses on enemies
   strikes: [...of(1, 'q25 n16'), ...of(2, 'fight_125 fight_126 fight_147 fight_82'), ...of(3, 'fight_30 fight_2'),
     ...of(5, 'fight_16 blockg_3'), ...of(6, 'artifact_6 fight_1 fight_2')],
@@ -38,7 +35,7 @@ test('every relic of the table has a handler or is on the to-do list, never both
   assert.deepEqual([...done, ...todo].filter((id) => !table.includes(id)), [], 'no handler and no entry for a relic the table lacks');
   assert.deepEqual(todo.filter((id) => done.has(id)), [], 'these have a handler: take them off the to-do list');
   assert.deepEqual(table.filter((id) => !done.has(id) && !todo.includes(id)), [],
-    'these relics do nothing: add a handler to server/sim/content/relics.js (docs/rules/sim.md 「승천의 유물」)');
+    'these relics do nothing: add a handler to server/sim/content/relics.js (docs/rules/sim.md 「임계의 유물」)');
 });
 
 test('the table: 112 relics, three grades, names of their own, texts whose numbers are the record\'s', () => {
@@ -137,7 +134,7 @@ test('a relic\'s prep handler runs for its holder alone, with the record it hold
   assert.deepEqual(calls, [[a.playerId, key, HEMOSTAT.id, HEMOSTAT]]);
 });
 
-test('a match that is no 飞升 one: no flag in its battle spec', () => {
+test('a match that is no 临界 one: no flag in its battle spec', () => {
   const h = makeMatch({ seed: 7, mode: 'solo', difficulty: 'ABYSS' });
   h.start().toPrep(4);
   const opts = h.m._normalOpts(h.m.order[0]);

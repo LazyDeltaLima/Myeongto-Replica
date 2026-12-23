@@ -3481,7 +3481,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - 공식 限伤(보스전·숨겨진 핵심에서 리더에게 들어가는 `ceil(최종 피해) ≥ 300000`의 한 방은 통째로 무효, `server/sim/damage.js leaderHitLimit`, `docs/research/11-limits-official.md` §2)은 클래식 규칙 모드에서 그대로다.
   캐주얼 규칙 모드는 이 상한을 무효 대신 절삭으로 바꾼다(관리자 결정 2026-10-15, `ui.md` 「규칙 모드 — 클래식·캐주얼」; 공식에는 없는 규칙): 보스전 spec의 `flags.bossHitClamp`(`shared/ruleset.js simRuleFlags`)가 있으면 `leaderHitLimit`가 그런 한 방을 `min(피해, 300000)`으로 들여보낸다 — 리더 HP·공유 풀에 300,000이 들어가고 공로·BOSS_HIT 방송도 그 값으로 센다. 30만 아래의 한 방은 그대로, `ceil`이 선에 닿는 299999.2 같은 값도 올리지 않는다. 판정 위치는 클래식과 같다(모든 배율 뒤, 보호막·`hpDamage` 뒤 — 2026-12-13 공식 클라에서 확인: 게임 모드 `OnEntityApplyModifier`는 대상의 ON_TAKE_DAMAGE 뒤, 전에는 보호막 앞으로 봤다 — 「후회하는 영혼의 성배」; 부위가 넘기는 `loseHp`도 같음, 胄 드론 연결 몫은 예외). 무효가 아니므로 `hitCap` fx는 보내지 않는다.
   같은 날 처음 구현은 상한을 아예 껐다(큰 한 방이 그대로 들어감); 관리자 결정으로 같은 릴리스 안에서 절삭으로 바꿨다.
-  승천 규칙 모드도 같은 절삭이다(관리자 결정 2026-12-23, 이유는 `ui.md` 「규칙 모드 — 승천」): 승천 매치의 전투 spec에 같은 `flags.bossHitClamp`이 붙는다.
+  임계 규칙 모드도 같은 절삭이다(관리자 결정 2026-12-23, 이유는 `ui.md` 「규칙 모드 — 임계」): 임계 매치의 전투 spec에 같은 `flags.bossHitClamp`이 붙는다.
 - 플래그는 공식 값과 다를 때만 붙어 클래식 보스전의 spec은 바뀌지 않는다. 브라우저 전투(`clientCombat`)와 서버 검증이 같은 spec을 읽는다.
 - 커스텀 규칙 모드(2026-10-18, 관리자 결정)는 상한 값(`flags.bossHitLimit`, 100,000–5,000,000)과 「제한 없음」(`bossHitLimit: 0`)을 더하고, 999중첩 상한도 풀 수 있다(`flags.noLayerCap`) — `shared/constants.js bossHitLimitOf`·`layerCapOf`, 규칙은 `ui.md` 「규칙 모드 — 커스텀」 전투.
 - 확인: `test/match/ruleset-match.test.js`(실제 판, 999층 炎 보드 + 피해 ×2000: 최종 공세·숨겨진 핵심 모두 리더가 받은 가장 큰 한 방이 정확히 300000, 공유 풀 공로도 300000을 넘지 않고 `hitCap` 0), `test/sim/playtest6_limits.test.js` 「限伤 with the 休闲 ruleset's flags.bossHitClamp」(299999 그대로 · 299999.2 그대로 · 500만 → 300000 · `loseHp`도 절삭), 클래식은 그대로 `test/match/playtest6-limits.test.js`.
@@ -5892,19 +5892,19 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 레싱(`char_4011_lessng`, 오퍼레이터) S2 「虔修对决」(18/21초)가 그렇게 쓰여 있었다: 키트 버프 `skill:lessng:duel`이 창을 셌지만 화면은 몰라서 모델은 배치 내내 S2 모드(`Skill_2_Idle`·`Skill_2_Loop`)에 머물렀고, S2 모드의 공격음(`p_atk`·`p_imp_shpbygrd_h`)·시작음(`b_char_atkboost`)·이펙트(`lessng_skill_02_start`·`_hit`·`_buff`)가 안 났다. 시뮬도 창 뒤 공격을 S2 클립 시간(`Skill_2_Loop`, 타격 0.300초)으로 쳤다 — 이제 창 뒤는 기본 `Attack`(0.467초). 공식(공식 클라에서 확인): `skchr_lessng_2` `_defaultModeIndex` 1로 배치부터 S2 모드, `lessng_s2[switch_mode]`가 ON_BUFF_FINISH에 모드 0으로(`_restartFSM`), 스킨 믹스 `Skill_2_Loop`/`Skill_2_Idle` → `Attack`/`Idle` = `Skill_2_End`. 그리기 쪽은 `render.md` 「Spine 클립 커버리지」(`anim-keys.mjs modeEndsWithSkill`).
 - 재발 방지: `test/sim/deploy-passive-window.test.js`(기물의 스킬·보충 대역 스킬·선발 스킬 전부를 훑음), `test/render/lessng-s2-window.test.js`.
 
-## 승천 사다리 (2026-12-22, 관리자 결정 2026-12-18·2026-12-21, 공개 전)
+## 임계 사다리 (2026-12-22, 관리자 결정 2026-12-18·2026-12-21, 공개 전)
 
-- 공식에 없는 단계식 상위 난이도(`feat`, 방·프리셋은 `docs/rules/ui.md` 「규칙 모드 — 승천」). 단계 n은 초월 위에 1..n단계 규칙을 **1라운드부터 끝까지 모든 적에게** 얹는다. 단계 차이는 수치뿐이다. 수치는 [ASSUMED·자료 없음: 공식에 없는 난이도 — 관리자 플레이 모델로 잼, 잰 값은 `docs/BALANCE.md` 4절].
+- 공식에 없는 단계식 상위 난이도(`feat`, 방·프리셋은 `docs/rules/ui.md` 「규칙 모드 — 임계」). 단계 n은 초월 위에 1..n단계 규칙을 **1라운드부터 끝까지 모든 적에게** 얹는다. 단계 차이는 수치뿐이다. 수치는 [ASSUMED·자료 없음: 공식에 없는 난이도 — 관리자 플레이 모델로 잼, 잰 값은 `docs/BALANCE.md` 4절].
 - 표는 한 곳 `shared/ruleset.js ASCENSION_LADDER`다: A1 공략 전술 XL(`aceffect_enemy_19`, 공격력 +10%·최대 HP +8%, **리더 제외**) · A2 리더 HP · A3 공략 전술 XLVII(`aceffect_enemy_26`, 공격력 +5%) · A4 리더 HP · A5 적 전원 공격 속도 +10(리더 포함) · A6 리더 HP · A7 공략 전술 XXXV(`aceffect_enemy_15`, 최대 HP +4%·공격 속도 +5) · A8 리더 HP · A9 공략 전술 XXXIX(`aceffect_enemy_18`, 공격력 +10%)가 XLVII를 **대신함** · A10 리더 HP. 리더 HP(공유 풀 배율)는 솔로 ×1.1 / 1.2 / 1.3 / 1.4 / 1.5, 협동(4인·8인) ×1.2 / 1.4 / 1.6 / 1.8 / 2.0이고 앞 단계 값을 바꾼다.
-- 적 효과는 규정(`act3autochess`)의 ENEMY 효과다: `tools/build-data.mjs ascensionConfig`가 규정의 생성된 `effects.json`에서 그 효과의 id·종류·버프를 그대로 맹약 `config.json ascension.effects`에 싣는다(규정을 먼저 빌드, 없는 id면 빌드가 멈춤; 이름·설명은 싣지 않음 — 규정은 CN 전용이라 맹약 EN 겹침 번역에 없다, 이름은 규정의 `effects.json`·겹침 번역). 매치는 `server/match/gamedata.js ascensionScales`가 그 단계의 규칙을 `enemyEffectStep`으로 접어(라운드 효과와 같은 길) `enemyScale`(리더 아닌 모든 적: 호위·특훈 적 포함)·`leaderScale`(최종 공세·히든 코어 리더와 그 소환물: `leaders: false`인 효과 빼고)·`bossHpMul`(리더 풀)에 곱한다. 체력 효과는 빈도 물체(器物 타격 횟수 적)를 뺀다: 그 버프의 `enemy_exclude`가 그 시즌 보급라인 II의 목록을 다 가져 `supplyHp` 몫이 되고, `archetypes.js times`가 그 몫을 다시 뺀다. 레코드가 없는 데이터로 승천 매치를 돌리면 멈춘다(조용히 공식 수치로 돌지 않게).
-- 다른 프리셋의 매치는 단계가 와도 그대로다(`Match.ascension`은 승천 프리셋에서만). 세 회차(카드·유물)는 아래 「승천 세 회차의 카드」, 유물의 효과는 아직 없다(아래 「승천의 유물」) — 그래서 숨김 손잡이 뒤에 둔다.
-- 측정 도구(관리자 노트의 승천 측정 도구)는 이 표를 `GameData.ascensionScales`로 읽는다.
+- 적 효과는 규정(`act3autochess`)의 ENEMY 효과다: `tools/build-data.mjs ascensionConfig`가 규정의 생성된 `effects.json`에서 그 효과의 id·종류·버프를 그대로 맹약 `config.json ascension.effects`에 싣는다(규정을 먼저 빌드, 없는 id면 빌드가 멈춤; 이름·설명은 싣지 않음 — 규정은 CN 전용이라 맹약 EN 겹침 번역에 없다, 이름은 규정의 `effects.json`·겹침 번역). 매치는 `server/match/gamedata.js ascensionScales`가 그 단계의 규칙을 `enemyEffectStep`으로 접어(라운드 효과와 같은 길) `enemyScale`(리더 아닌 모든 적: 호위·특훈 적 포함)·`leaderScale`(최종 공세·히든 코어 리더와 그 소환물: `leaders: false`인 효과 빼고)·`bossHpMul`(리더 풀)에 곱한다. 체력 효과는 빈도 물체(器物 타격 횟수 적)를 뺀다: 그 버프의 `enemy_exclude`가 그 시즌 보급라인 II의 목록을 다 가져 `supplyHp` 몫이 되고, `archetypes.js times`가 그 몫을 다시 뺀다. 레코드가 없는 데이터로 임계 매치를 돌리면 멈춘다(조용히 공식 수치로 돌지 않게).
+- 다른 프리셋의 매치는 단계가 와도 그대로다(`Match.ascension`은 임계 프리셋에서만). 세 회차(카드·유물)는 아래 「임계 세 회차의 카드」, 유물의 효과는 아직 없다(아래 「임계의 유물」) — 그래서 숨김 손잡이 뒤에 둔다.
+- 측정 도구(관리자 노트의 임계 측정 도구)는 이 표를 `GameData.ascensionScales`로 읽는다.
 - 재발 방지: `test/match/ascension-ladder.test.js`(단계 규칙, 실린 레코드, 단계마다 모든 라운드의 적·리더 배율과 리더 풀, 보스 웨이브, 실제 경로), 골든 `asc-solo-ABYSS-13-A10-boosted`·`asc-coop2-ABYSS-15-A5-boosted`.
 
-## 승천 세 회차의 카드 (2026-12-23, 관리자 결정 2026-12-12 ~ 2026-12-23, 공개 전)
+## 임계 세 회차의 카드 (2026-12-23, 관리자 결정 2026-12-12 ~ 2026-12-23, 공개 전)
 
-- 공식에 없는 기능이다(`feat`). **승천 매치에서만**(단계와 상관없이) 4·7·10라운드 정비 첫머리에 개인 선택이 두 번 이어진다: 적 강화 카드 3장 중 하나 → 고른 카드 등급의 유물 3개 중 하나. 고르기 전에는 준비 완료가 거절된다. 상점·배치는 그동안에도 된다. 교편(教鞭)의 개인 선택과 같은 자리(`ps.personalChoice`, `kind` `enemyCard` → `relic`, `g.choice { idx, choiceId }`)이고, 열린 동안 교편은 쓸 수 없다. 코드는 `server/match/match/ascension.js`.
-- 유물의 표·전투까지 가는 길은 아래 「승천의 유물」. 그 등급에 줄 유물이 없으면 둘째 선택을 열지 않는다.
+- 공식에 없는 기능이다(`feat`). **임계 매치에서만**(단계와 상관없이) 4·7·10라운드 정비 첫머리에 개인 선택이 두 번 이어진다: 적 강화 카드 3장 중 하나 → 고른 카드 등급의 유물 3개 중 하나. 고르기 전에는 준비 완료가 거절된다. 상점·배치는 그동안에도 된다. 교편(教鞭)의 개인 선택과 같은 자리(`ps.personalChoice`, `kind` `enemyCard` → `relic`, `g.choice { idx, choiceId }`)이고, 열린 동안 교편은 쓸 수 없다. 코드는 `server/match/match/ascension.js`.
+- 유물의 표·전투까지 가는 길은 아래 「임계의 유물」. 그 등급에 줄 유물이 없으면 둘째 선택을 열지 않는다.
 - 카드표는 한 곳 `shared/ascensionCards.js ENEMY_CARDS`다(회차·등급·축·이름·수치, 서버·화면·측정 도구가 같이 읽음; 카드마다 잰 값은 `docs/BALANCE.md` 4절). 걸리는 라운드는 `ASCENSION_PICKS`(4–6 / 7–9 / 10–13). 그 라운드에 걸리는 카드는 `Match.activeEnemyCard(ps, round)`. 등급 1·2·3은 그 회차에서 잰 크기(약·중·강)이고 내부 값이다: 화면에는 색으로만 보인다. 수치는 [ASSUMED·자료 없음: 공식에 없는 카드 — 관리자 플레이 모델로 잼; 부여의 값은 그 효과를 가진 공식 적의 것].
 - **구성·내습 카드가 웨이브를 바꾸는 법**(`server/match/waves.js cardWave`): 라운드의 웨이브는 모두 같은 것(`Match.wave`)이고, 카드를 가진 플레이어의 사본만 바뀐다(`Match.waveFor(ps)` — 미리보기 `nextEnemiesFor`와 전투 `_normalOpts`가 같이 읽음, 공유 웨이브는 고치지 않음). 웨이브 틀의 자리 표시 행동(일반·정예·특수 칸)만 바뀌고, 행동의 시작 시각·경로·시간 폭은 그대로라 바뀐 마릿수를 그 폭에 다시 편다. 현상 수배의 적은 바뀐 웨이브에 끼운다. 리더 라운드(호위 포함)와 연합 방어에는 걸리지 않는다(새어 나간 적은 바뀐 그대로 넘어감).
   - `증원`: 행동마다 +1마리, 공식 상한 5마리까지(`maxReplacedEnemyCount`) — 이미 5마리인 행동은 늘지 않는다.
@@ -5926,11 +5926,11 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **협동의 제시**: 카드 세 장과 유물 셋을 플레이어마다 따로 뽑는다(maintainer decision 2026-12-23). 풀은 나누지 않아 두 사람에게 같은 카드나 유물이 나올 수 있다. 위의 뽑기 규칙은 한 사람의 세 장에 걸리고, 유물은 그 사람이 이미 가진 것만 빠진다. 뽑기마다 매치 시드와 자리에서 나온 제 난수 줄기(`Match._ascensionRng(ps, …)`)를 써서, 다른 뽑기를 움직이지 않고 남의 선택·속도에도 바뀌지 않는다. 같은 시드의 같은 자리는 AI가 넘겨받아도 같은 제시다.
 - **기본 선택**(시간 초과, 접속 끊김·AI 위임으로 AI가 두는 자리): 카드는 약, 유물은 셋 중 무작위 하나(매치 시드).
 - 보내는 것: `m.private.personalChoice`(카드마다 `id`·`grade`·`name`, 나머지는 `id`로 표에서), `m.private`와 `m.public.players[]`의 `enemyCards`·`relics`(고른 차례의 id), 고르는 중이면 `players[].choosing`(`enemyCard` / `relic`). 다른 매치에는 이 칸들이 없다. 탈락한 플레이어의 것은 기록으로 남는다. 다시 하기는 새 매치라 빈 채로 시작한다.
-- 재발 방지: `test/match/ascension-picks.test.js`(표의 칸 수, 3000시드 × 세 회차의 세 장·축·거르기, 4인 협동 300시드의 자리마다 다른 제시, 실제 매치의 두 선택·준비 거절·마감·AI 위임·다시 하기·다른 매치), `test/match/ascension-cards.test.js`(웨이브 600개에 규칙마다, 실제 매치의 미리보기 = 전투, 플레이어마다 따로, 걸리는 라운드, 내습의 세 적이 데이터에 있고 실제 전투에서 하는 일, 부여가 가는 칸과 실제 전투의 효과 아홉, 협동에서 새어 나간 적이 브라우저의 결과를 거쳐 연합 방어에서도 지닌 부여), `server/match/invariants.js`의 승천 칸, 골든 `asc-solo-ABYSS-26-A1-cards`·`asc-coop2-ABYSS-33-A5-cards`(자리마다 구성·내습·부여를 한 장씩 고르고, 협동에서는 부여된 적이 연합 방어로 넘어감; 앞의 `asc-*-boosted` 둘은 기본 선택인 약 카드).
+- 재발 방지: `test/match/ascension-picks.test.js`(표의 칸 수, 3000시드 × 세 회차의 세 장·축·거르기, 4인 협동 300시드의 자리마다 다른 제시, 실제 매치의 두 선택·준비 거절·마감·AI 위임·다시 하기·다른 매치), `test/match/ascension-cards.test.js`(웨이브 600개에 규칙마다, 실제 매치의 미리보기 = 전투, 플레이어마다 따로, 걸리는 라운드, 내습의 세 적이 데이터에 있고 실제 전투에서 하는 일, 부여가 가는 칸과 실제 전투의 효과 아홉, 협동에서 새어 나간 적이 브라우저의 결과를 거쳐 연합 방어에서도 지닌 부여), `server/match/invariants.js`의 임계 칸, 골든 `asc-solo-ABYSS-26-A1-cards`·`asc-coop2-ABYSS-33-A5-cards`(자리마다 구성·내습·부여를 한 장씩 고르고, 협동에서는 부여된 적이 연합 방어로 넘어감; 앞의 `asc-*-boosted` 둘은 기본 선택인 약 카드).
 
-## 승천의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
+## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
 
-- 공식 모드에 없는 기능이다(`feat`). 통합전략의 소장품 112장(하 43·중 35·상 34)을 승천의 세 회차에서 받는다. **효과가 있는 것은 정비·경제·LP 15장, 적 수치 19장, 아군 상시 수치 25장, 조건 따라 변하는 수치 12장, 발동하고 쌓이는 버프 12장이다**(아래). 나머지는 받아서 가지고만 있고, `test/content/ascension_relics.test.js`의 할 일 목록(닿는 코드별)에 있다.
+- 공식 모드에 없는 기능이다(`feat`). 통합전략의 소장품 112장(하 43·중 35·상 34)을 임계의 세 회차에서 받는다. **효과가 있는 것은 정비·경제·LP 15장, 적 수치 19장, 아군 상시 수치 25장, 조건 따라 변하는 수치 12장, 발동하고 쌓이는 버프 12장, 보호막·피해 무효·배치 12장이다**(아래). 나머지는 받아서 가지고만 있고, `test/content/ascension_relics.test.js`의 할 일 목록(닿는 코드별)에 있다.
 - **표는 한 곳** `shared/ascensionRelics.js ASCENSION_RELICS`다: 통합전략 ID(`rogue_1_relic_a20` 꼴), 등급(1·2·3, 내부 값: 화면에는 색으로만), 이름(중국어 원문), 설명, 수치(`values`). 효과는 수치를 여기서만 읽고, 설명의 숫자도 같은 `values`로 채운다(`t(relic.desc, relicDescParams(relic))`: 뒤에 %가 붙는 칸은 백분율로). 효과가 같은 두 소장품은 한 장이다: '부러진 검'('파도 분쇄자'), '초점'('쉐이의 분노'), '시간의 끝'(《세상의 아름다움과 추함》).
 - 어느 유물을 넣는지와 등급·수치는 [ASSUMED·자료 없음: 공식 모드에 없는 유물 — 관리자가 정함]. 일부 수치는 통합전략과 다르다. 잰 세기에 맞춰 수치를 바꾸지 않는다(maintainer decision 2026-12-13).
 - 수치를 거는 칸: 설명에 「최종」이 있으면 최종 승산(`atkFinal`, 「최종」 문구의 `stat`), 없는 공격력·방어력·최대 HP %는 직접 승산이다.
@@ -5978,11 +5978,20 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 회피: 설계사의 자(물리)·'술법 사냥꾼'(마법)은 회피 15%를 늘 주고, 어느 쪽이든 회피하면 6초 동안 공격력 +30%(직접 승산; 설계사의 자는 maintainer decision 2026-12-23). 둘을 같이 들면 공격력도 따로 붙는다 [ASSUMED·자료 없음: 통합전략은 버프 이름이 같아 하나만 남지만, 이 모드의 두 설명은 저마다 +30%].
   - 피격: 얼어붙은 몸(근거리, 5초 공속)은 HP에 닿은 피해에만, '만개'(SP 1)는 보호막이 다 막은 피해와 원소 손상에도 돈다. 생명 유실은 피해가 아니다(`isHpLoss`). 회피하거나 무효가 된 타격에는 돌지 않는다 [ASSUMED·자료 없음: 통합전략의 '만개'는 회피한 타격에도 돌 수 있으나 이 모드의 설명은 「대미지를 받을 때」].
   - 기발한 낙서: 필드의 적이 목표에 들어갈 때마다(전투 훅 `enemyLeak`, 해 없는 퇴장은 빼고) 배치된 자기 오퍼레이터에게 SP 20. 두 사람의 필드에서도 누구의 적이든 센다 [ASSUMED·자료 없음].
-- 재발 방지: `test/content/ascension_relics.test.js`(표의 유물마다 핸들러 아니면 할 일 목록, 세 언어의 이름·설명, 실제 협동 매치의 일반·미리보기·연합 방어·최종 공세 스펙, 정비 훅), 정비·경제·LP 15장은 `test/match/ascension-relics-prep.test.js`(실제 경로: 고르기·구매·합성·결산·브라우저 결과 검사), 적 수치 19장은 `test/match/ascension-relics-enemies.test.js`(실제 경로: 일반·연합 방어·짝 필드·리더 풀), 아군 상시 수치 25장은 `test/match/ascension-relics-allies.test.js`(실제 경로: 일반·짝 필드·능력치 미리보기), 조건 따라 변하는 수치 12장은 `test/match/ascension-relics-conditional.test.js`(실제 경로: 일반·짝 필드·능력치 미리보기), 발동하고 쌓이는 버프 12장은 `test/match/ascension-relics-triggered.test.js`(실제 경로: 일반·결산·연합 방어), 고르기는 `test/match/ascension-picks.test.js`.
+- **보호막·피해 무효·배치 12장** (2026-12-23). 가진 사람의 오퍼레이터만이고, 소환물은 받지 않는다 [ASSUMED·미조사: 황실의 금빛 브로치·약용 재갈·생존의 나무 갑옷·린수비늘 방패는 통합전략에서 소환물도 받음 — 어느 소환물까지인지 확인한 뒤 맞춤]. 「배치」는 전투를 여는 배치, 재배치, `기습` 점프(maintainer decision 2026-12-22), 【이동】을 모두 센다. 보호막과 피해 무효는 다 쓰거나 필드를 떠나면 없어지고(점프·【이동】도 새 배치라 앞의 것은 끝남), 같은 유물의 것은 쌓이지 않고 새것으로 바뀐다. 다른 유물의 것끼리는 따로 있다.
+  - 생존의 나무 갑옷(근거리)·'비호'(원거리): 전투를 여는 배치가 끝난 순간(`battleStart`)의 최대 HP로 보호막을 한 번 준다. 통합전략은 배치할 때마다지만 이 모드의 설명은 「전투 시작 시」다.
+  - 약용 재갈·린수비늘 방패(원거리): 배치할 때마다 피해 2회 무효. 종류를 가리지 않는다(원소 손상은 빼고).
+  - 요양 체험 카드·요양 스페셜 카드(공속)·프로텍터 - 임시요새(근거리, 공격력·방어력은 직접 승산, 저지 +1): 배치한 뒤의 시간 버프. 다시 배치되면 처음부터 센다. 전투를 여는 배치에도 걸리므로 정비 때의 능력치 미리보기에 나온다.
+  - 황실의 금빛 브로치: 마법 저항은 늘, 피해 무효는 오퍼레이터마다 전투에 1회다. 쓰지 않았으면 재배치 뒤에도 남고, 썼으면 다시 생기지 않는다.
+  - '부러진 검': 재배치 시간 ×0.3, 최대 HP ×0.9. 둘 다 최종 승산이다: 통합전략에서 이 칸(`char_attribute_mul`)은 전투 전에 기본 능력치를 고치는 배율이라('칼춤'의 칸, 공식 클라에서 확인) 맹약의 %·다른 재배치 시간 감소와 곱해진다.
+  - '꽃을 보며': 스킬 발동(전투 훅 `skillCast`)마다 10초 보호막. 이 보호막만 물리·마법 대미지만 막는다(원본 버프 템플릿 `shield_on_skill_start[buff]`의 `BlockDamage`가 `_filterDamageType` true; 나머지 유물의 것은 false라 모든 종류).
+  - 피 묻은 사전: 오퍼레이터마다 전투에 1회, HP가 10% 이하인지 0.1초마다 보고(원본 전역 버프의 `triggerInterval`) 준다. **쓰러질 피해를 받은 순간에도** HP 1로 버티고 보호막을 얻는다. 문구에는 없지만 문구가 같은 원본의 동작이다(버프 템플릿 `rogue_6_shield_hp_ratio`: `ConsumeTrySetHpZeroModifier` 뒤 발동). 다른 불사가 이미 버티게 했으면 쓰지 않는다(`_dontConsumeWhenUndeadable`). 불사끼리의 차례는 맨 뒤다(`FATAL_PRIO.later`).
+  - 재배자 보험: 배치나 마지막 피해로부터 5초가 지나면 보호막을 새로 채운다(원본 `rogue_6_char_shield_no_damage[trigger]`와 같음). 보호막이 다 막은 피해, 원소 손상, 회피하거나 무효가 된 타격(전투 훅 `voidHit`)도 5초를 다시 세게 한다(원본의 ON_TAKE_DAMAGE 그래프는 아무것도 거르지 않음). 생명 유실은 세지 않는다.
+- 재발 방지: `test/content/ascension_relics.test.js`(표의 유물마다 핸들러 아니면 할 일 목록, 세 언어의 이름·설명, 실제 협동 매치의 일반·미리보기·연합 방어·최종 공세 스펙, 정비 훅), 정비·경제·LP 15장은 `test/match/ascension-relics-prep.test.js`(실제 경로: 고르기·구매·합성·결산·브라우저 결과 검사), 적 수치 19장은 `test/match/ascension-relics-enemies.test.js`(실제 경로: 일반·연합 방어·짝 필드·리더 풀), 아군 상시 수치 25장은 `test/match/ascension-relics-allies.test.js`(실제 경로: 일반·짝 필드·능력치 미리보기), 조건 따라 변하는 수치 12장은 `test/match/ascension-relics-conditional.test.js`(실제 경로: 일반·짝 필드·능력치 미리보기), 발동하고 쌓이는 버프 12장은 `test/match/ascension-relics-triggered.test.js`(실제 경로: 일반·결산·연합 방어), 보호막·피해 무효·배치 12장은 `test/match/ascension-relics-deploy.test.js`(실제 경로: 일반·짝 필드), 고르기는 `test/match/ascension-picks.test.js`.
 
-## 승천 조력 2단계 (2026-12-22, 관리자 결정 2026-12-12·2026-12-19, 수치 잠정, 공개 전)
+## 임계 조력 2단계 (2026-12-22, 관리자 결정 2026-12-12·2026-12-19, 수치 잠정, 공개 전)
 
-- 공식 `조력`(`deputShip`, 부가 맹약)에는 없는 효과다(`feat`). **승천 매치에서만**(단계와 상관없이) 켠다: 매치가 모든 전투(일반·연합 방어·보스·능력치 미리보기)의 스펙에 `flags.ascension`(단계)을 싣고(`shared/ruleset.js simRuleFlags(ruleset, Match.ascension)` — 승천 프리셋이 아니면 싣지 않아 다른 매치의 스펙·golden은 그대로), 전투는 그 깃발이 있을 때만 훅을 건다.
+- 공식 `조력`(`deputShip`, 부가 맹약)에는 없는 효과다(`feat`). **임계 매치에서만**(단계와 상관없이) 켠다: 매치가 모든 전투(일반·연합 방어·보스·능력치 미리보기)의 스펙에 `flags.ascension`(단계)을 싣고(`shared/ruleset.js simRuleFlags(ruleset, Match.ascension)` — 임계 프리셋이 아니면 싣지 않아 다른 매치의 스펙·golden은 그대로), 전투는 그 깃발이 있을 때만 훅을 건다.
 - 효과: 그 플레이어의 `조력`이 발동 중이고 **중첩 수 30 이상**이면, `조력` 구성원 오퍼레이터가 치유할 때(생명 회복 속도 틱 `regen`은 치유가 아님) 그 구성원의 **지금 공격 범위**(스킬 범위 포함, `bodyInRange`) 안에 있는 그 플레이어의 필드 오퍼레이터 전원에게 공격 속도 **+(10 + 0.3 × 중첩 수)**, **5초**, 다시 걸리면 갱신(`refresh: 'extend'`, 새 값). 중첩 수는 치유할 때의 실시간 값이다(전투 중 획득 포함). 값은 한 곳 `shared/ruleset.js ASCENSION_DEPUT`(`ascensionDeputAspd`)이고 전투(`server/sim/content/bonds/addon/battle.js`)와 맹약 팝업이 읽는다. 수치·조건은 [ASSUMED·자료 없음: 공식에 없는 단계 — 관리자 플레이 모델로 잼, 문턱 20과 30은 측정으로 가를 수 없어 일단 30].
-- 맹약 팝업(`public/js/ui/bondStrip.js ascensionDeputLines`): 승천 매치의 `조력` 팝업은 「맹약 효과」 끝에 규칙 한 줄, 「현재 효과」 끝에 그 중첩 수의 공속(30 미만이면 문턱)을 더한다. 다른 매치·다른 맹약은 공식 문구 그대로. `[화면 미확인]`
+- 맹약 팝업(`public/js/ui/bondStrip.js ascensionDeputLines`): 임계 매치의 `조력` 팝업은 「맹약 효과」 끝에 규칙 한 줄, 「현재 효과」 끝에 그 중첩 수의 공속(30 미만이면 문턱)을 더한다. 다른 매치·다른 맹약은 공식 문구 그대로. `[화면 미확인]`
 - 재발 방지: `test/match/ascension-deput.test.js`(실제 경로: 30층에서 구성원 치유 → 범위 안 전원 +19·5초, 범위 밖 없음, 29층·클래식·`regen` 틱은 없음), `test/ui/ascension-deput-popup.test.js`.
