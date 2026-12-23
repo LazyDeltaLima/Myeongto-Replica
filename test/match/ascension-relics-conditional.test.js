@@ -5,11 +5,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { frontOf } from '../../server/sim/dir.js';
+import { DATA, give, legalTileFor } from './harness.js';
 import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
 
 const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', ALONE = 'rogue_4_relic_book_5',
   GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14',
-  SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
+  SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
   RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2', DEADEYE = 'rogue_6_relic_book_4';
 const V = (id) => ascensionRelic(id).values;
 const modOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
@@ -64,17 +65,35 @@ test('the tiles around: 虚实线团 (8), 不灭的火炬 and 锈刃-遗世独�
   m.dispose();
 });
 
-test('the HP: 古乔治营养原浆 falls with it, 紧急活性剂 and 热辣可可 are full at 30 %', () => {
+test('the HP: 古乔治营养原浆 falls with it to nothing at 30 %, 紧急活性剂 and 热辣可可 are full at 30 %', () => {
   const { m, ps } = atPrep();
   hold(ps, GEORGE, AGENT, COCOA);
   const b = battleOf(normalSpec(m, ps, quiet(m, ps))), [u] = deployed(b, ps);
   for (const [ratio, lost] of [[1, 0], [0.65, 0.5], [0.3, 1], [0.1, 1], [1, 0]]) {
     u.hp = u.s.maxHp * ratio;
     b.emit('tick', { dt: 0 });
-    near(modOf(u, GEORGE).atkPct, V(GEORGE).atk * ratio, `${ratio}`);
+    near(modOf(u, GEORGE)?.atkPct ?? 0, V(GEORGE).atk * (1 - lost), `${ratio}`);
     near(modOf(u, AGENT)?.aspd ?? 0, V(AGENT).aspd * lost, `${ratio}`);
     near(modOf(u, COCOA)?.atkPct ?? 0, V(COCOA).atk * lost, `${ratio}`);
   }
+  m.dispose();
+});
+
+test('铁卫-垒沙: the melee operators on the field at the moment of the hit, eight at most, physical damage alone', () => {
+  const { m, ps } = atPrep();
+  const [{ b, ops, e }, bare] = [[SAND], []].map((ids) => fight(m, ps, ids));
+  const v = V(SAND), i = ops.findIndex((u) => u.alive && ranged(u)), foe = bare.e;
+  const ratio = (type) => taken(b, e, ops[i], { amount: 1e5, type }) / taken(bare.b, foe, bare.ops[i], { amount: 1e5, type });
+  const near6 = (a, x, what) => assert.ok(Math.abs(a - x) < 1e-6, `${what}: ${a}, not ${x}`);
+  const there = ops.filter((u) => melee(u) && u.alive);
+  assert.ok(there.length >= 2);
+  near6(ratio('phys'), 1 - v.phys * there.length, 'all there');
+  near6(ratio('arts'), 1, 'Arts');
+  there[0].deployed = false;
+  near6(ratio('phys'), 1 - v.phys * (there.length - 1), 'one off the field');
+  there[0].deployed = true;
+  b.allyUnits.push(...Array.from({ length: 9 }, () => there[0]));
+  near6(ratio('phys'), 1 - v.phys * v.max, 'more than eight');
   m.dispose();
 });
 
@@ -96,11 +115,12 @@ test('荣耀绶带: while exactly one enemy is blocked', () => {
   m.dispose();
 });
 
-test('鸣脊兽: a step a second while the skill is off, kept through the skill, gone as it ends and at a new deployment', () => {
+test('鸣脊兽: a step a second from the deployment on while the skill is off, kept through the skill, gone as it ends and at a new deployment', () => {
   const { m, ps } = atPrep();
   hold(ps, RIDGE);
   const b = battleOf(normalSpec(m, ps, quiet(m, ps))), ops = deployed(b, ps);
   const u = ops.find((x) => x.skill && x.skill.kind !== 'passive' && !x.skill.noSkill);
+  assert.ok(u);
   const v = V(RIDGE), aspd = () => modOf(u, RIDGE)?.aspd ?? 0, wait = (s) => { for (let i = 0; i < Math.round(s * 30); i++) b.emit('tick', { dt: 1 / 30 }); };
   u.skill.active = false;
   b.emit('skillEnd', { unit: u, skill: u.skill, reason: 'end' });
@@ -119,6 +139,33 @@ test('鸣脊兽: a step a second while the skill is off, kept through the skill,
   near(aspd(), v.aspd, '【移动】');
   b.emit('deploy', { unit: u, initial: false });
   assert.equal(aspd(), 0, 'deployed anew');
+  wait(1 / 30);
+  near(aspd(), v.aspd / v.t, 'the first step comes at once');
+  wait(1);
+  near(aspd(), v.aspd * 2 / v.t, 'the second a second later');
+  m.dispose();
+});
+
+test('鸣脊兽: a passive skill is never cast and leaves it running; 琳琅诗怀雅\'s S1 / S2, cast as she appears, have an effect without end', () => {
+  const { m, ps } = atPrep();
+  ps.board.clear();
+  const SWIRE = 'char_1033_swire2', v = V(RIDGE), seen = new Set();
+  for (const c of Object.values(DATA.chess).filter((x) => !x.isGolden && [SWIRE, 'char_145_prove', 'char_4162_cathy', 'char_136_hsguma'].includes(x.charId))) {
+    give(m, ps, c.chessId, 'board', legalTileFor(m, ps, c.chessId));
+  }
+  hold(ps, RIDGE);
+  const b = battleOf(normalSpec(m, ps, quiet(m, ps)));
+  deployed(b, ps);
+  const t0 = b.time;
+  while (b.time < t0 + 5) b.step();
+  for (const u of opsOf(b, ps)) {
+    if (u.skill?.kind !== 'passive') continue;
+    const swire = u.def.charId === SWIRE;
+    seen.add(swire);
+    if (swire) assert.equal(modOf(u, RIDGE), null, u.skill.id);
+    else assert.ok(modOf(u, RIDGE)?.aspd >= v.aspd * 5 / v.t - 1e-9, u.skill.id);
+  }
+  assert.deepEqual([...seen].sort(), [false, true]);
   m.dispose();
 });
 

@@ -173,9 +173,9 @@ export default {
     };
     return {
       skills: {
-        skchr_swire2_2: { kind: 'passive' },
+        skchr_swire2_2: { kind: 'passive', affecting: true }, // S1 / S2: an AppearSkill whose ActiveBuffAbility gives a buff without end
         ...altSkills(chess, d, bb, {
-          [S1]: () => ({ kind: 'passive' }), // (coins → heals: healTurn)
+          [S1]: () => ({ kind: 'passive', affecting: true }), // (coins → heals: healTurn)
           // never closed in this mode: no coin burst, push or coin spending when it ends
           [S3]: () => ({ kind: 'toggle', attack: { hits: 2 } }),
         }),

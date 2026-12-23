@@ -94,8 +94,7 @@ const meleeOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */
 /**
  * Every operator of the holder gets `mods(values, n)`, n = `howMany(ops)` of its board as the battle starts: an operator
  * knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13; 老蒲扇 and 突击协议-利刃: the official client
- * counts the squad once, before the battle). [ASSUMED·자료 없음: 铁卫-垒沙 counts then too — its text (“场上每有…”) does not
- * say when]
+ * counts the squad once, before the battle).
  * @param {(ops: readonly Unit[]) => number} howMany @param {(v: Values, n: number) => RelicMods} mods
  */
 const perOps = (howMany, mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
@@ -141,6 +140,8 @@ const opsAround = (battle, u, diagonals = false) => battle.allyUnits.filter((a) 
   const r = Math.abs(a.tileR - u.tileR), c = Math.abs(a.tileC - u.tileC);
   return a !== u && isOp(a) && onField(a) && (diagonals ? Math.max(r, c) === 1 : r + c === 1);
 }).length;
+/** Whether the skill has its effect (the client's `BasicSkill.isAffecting`): a passive skill is never cast and has none, but for one the kit marks (`affecting`, skills.js). @param {Unit} u */
+const skillAffects = ({ skill }) => !!skill?.active && (skill.kind !== 'passive' || !!skill.spec.affecting);
 /** 0 at full HP … 1 at the share `v.hp` of it and below, linear. @param {Unit} u @param {Values} v */
 const hpLost = (u, v) => Math.max(0, Math.min(1, (1 - u.hpRatio) / (1 - v.hp)));
 
@@ -163,6 +164,8 @@ const onDeploy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h
 };
 /** 疗养体验卡 / 疗养特供卡 */
 const deployAspd = onDeploy((u, battle, h) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd }));
+/** How often 捕鳞蓑 looks at the blocking (s): the `triggerInterval` of its global buff (rogue_2_camouflage). */
+const BLOCK_CHECK = 0.2;
 /** How often 染血辞典 looks at the HP (s): the `triggerInterval` of its global buff (rogue_6_shield_hp_ratio). */
 const HP_CHECK = 0.1;
 /** 活木甲 / “庇护”: once the opening deployment is done. @param {(u: Unit) => boolean} who */
@@ -310,16 +313,27 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_a11: def, rogue_1_relic_a13: def,
   rogue_1_relic_q14: spRecovery, rogue_1_relic_q16: spRecovery, rogue_1_relic_q17: spRecovery,
   rogue_1_relic_a31: regen, rogue_1_relic_n04: regen,
-  // 涌动之餐
-  rogue_1_relic_sp05: allOps((v) => ({ healingTakenMul: 1 + v.heal, elemTakenMul: 1 - v.elem })),
+  // 涌动之餐: the 生命回复速度 attributes too (global buffs hp_recovery_per_sec[mul], hp_recovery_per_sec_by_max_hp_ratio[mul])
+  rogue_1_relic_sp05: allOps((v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })),
   // 女皇之愿
   rogue_1_relic_n05: allOps((v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })),
   // 乌萨斯毡毯
   rogue_2_relic_fight_152: meleeOps((v) => ({ elemTakenMul: 1 - v.elem })),
   // 折戟-破釜沉舟
   rogue_1_relic_p10: meleeOps((v) => ({ own: { atk: v.atk, def: -v.def }, aspd: v.aspd })),
-  // 捕鳞蓑
-  rogue_2_relic_fight_132: (battle, h) => buffOps(battle, h, playerOps(battle, h.playerId).filter((u) => !isGroundOp(u)), null, { flags: { camou: true } }),
+  // 捕鳞蓑: the camouflage itself goes while the operator blocks (buff template rogue_2_camouflage), first given at the first look
+  rogue_2_relic_fight_132: onDeploy((u, battle, h) => {
+    if (isGroundOp(u)) return;
+    const key = `relic:${h.relic.id}`, camou = `${key}:camou`;
+    battle.removeBuff(u, camou);
+    battle.addBuff(u, {
+      key, refresh: 'replace', interval: BLOCK_CHECK,
+      onTick: () => {
+        if (u.blocking.length) battle.removeBuff(u, camou);
+        else if (!u.findBuff(camou)) battle.addBuff(u, { key: camou, flags: { camou: true } });
+      },
+    });
+  }),
   // 《第二经济改革法》: every deployment starts with it; a 【移动】 goes on with the SP it has
   rogue_1_relic_q13(battle, { playerId, relic }) {
     battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
@@ -331,8 +345,17 @@ export const BATTLE_RELICS = Object.freeze({
     interval: 1,
     onTick: (/** @type {{ unit: Unit }} */ { unit }) => { battle.loseHp(unit, h.relic.values.drain, { silent: true, sourceless: true, tags: ['relic:drain'] }); },
   }),
-  // 铁卫-垒沙 / 残弩-连珠 / 老蒲扇
-  rogue_3_relic_book_5: perOps((ops) => ops.filter(isGroundOp).length, (v, n) => ({ physTakenMul: 1 - v.phys * n })),
+  // 铁卫-垒沙: counted at every hit, whoever's operators stand on the field (buff template rogue_3_relic_book_5, ON_TAKE_DAMAGE:
+  // AssignProfessionCntToBlackboard goes through all the characters there); after what changes the hit's type
+  rogue_3_relic_book_5(battle, { playerId, relic: { values: v } }) {
+    battle.on('hit', ({ target, dmg }) => {
+      if (dmg.type !== 'phys' || !isOp(target) || target.ownerId !== playerId) return;
+      let n = 0;
+      for (const u of battle.allyUnits) if (isGroundOp(u) && onField(u)) n++;
+      dmg.mul *= 1 - v.phys * Math.min(v.max, n);
+    }, { priority: -100 });
+  },
+  // 残弩-连珠 / 老蒲扇
   rogue_3_relic_book_6: perOps((ops) => ops.filter((u) => u.def?.profession === 'SNIPER').length, (v, n) => ({ aspd: v.aspd * n })),
   rogue_1_relic_n11: perOps((ops) => new Set(ops.map((u) => u.def?.profession)).size, (v, n) => ({ own: { atk: v.atk * n } })),
   // 突击协议-利刃
@@ -360,24 +383,32 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_5_relic_legacy_158: following((u, v, battle) => opsAround(battle, u, true) > 0, (v) => ({ defFlat: v.def, resFlat: v.res })),
   rogue_3_relic_fight_20: following((u, v, battle) => Math.min(v.max, v.aspd * opsAround(battle, u)), (v, aspd) => ({ aspd })),
   rogue_4_relic_book_5: following((u, v, battle) => !opsAround(battle, u), (v) => directMods({ atk: v.atk })),
-  // 古乔治营养原浆 [ASSUMED·자료 없음: linear from 0 HP] / 紧急活性剂 / 热辣可可
-  rogue_2_relic_fight_140: following((u) => u.hpRatio, (v, x) => directMods({ atk: v.atk * x })),
+  // 古乔治营养原浆 (0 at `hp` and below, linear to full HP) / 紧急活性剂 / 热辣可可
+  rogue_2_relic_fight_140: following((u, v) => 1 - hpLost(u, v), (v, x) => directMods({ atk: v.atk * x })),
   rogue_2_relic_fight_141: following(hpLost, (v, x) => ({ aspd: v.aspd * x })),
   rogue_6_relic_fight_14: following(hpLost, (v, x) => directMods({ atk: v.atk * x })),
   // 荣耀绶带
   rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk })),
-  // 鸣脊兽: as the 解放者 trait's ramp (professions.js installLibrator) — a step a second while the skill is off, kept while
-  // it runs, lost as it ends and at a new deployment. A passive skill is on all the time [ASSUMED·자료 없음]
+  // 鸣脊兽: a look a second from the deployment on (global buff rogue_5_attack_speed_up_not_in_skill, `triggerInterval` 1, the
+  // first at once), a step at each while the skill has no effect, all lost as a skill ends and at a new deployment
   rogue_5_relic_legacy_156(battle, h) {
-    /** @type {WeakMap<Unit, number>} */
-    const off = new WeakMap(); // seconds with the skill off
-    const reset = (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => { if (!move) off.set(unit, 0); };
-    battle.on('deploy', reset, { priority: 1 });
-    battle.on('skillEnd', reset);
-    battle.on('tick', ({ dt }) => {
-      for (const u of battle.allyUnits) if (onField(u) && !u.skill?.active) off.set(u, (off.get(u) ?? 0) + dt);
+    /** @type {Map<Unit, { steps: number, wait: number }>} */
+    const ramps = new Map(); // `wait`: the seconds to the next look
+    battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
+      if (isOp(unit) && unit.ownerId === h.playerId && !(move && ramps.has(unit))) ramps.set(unit, { steps: 0, wait: 0 });
     }, { priority: 1 });
-    following((u, v) => Math.min(v.t, Math.floor((off.get(u) ?? 0) + 1e-6)), (v, s) => ({ aspd: v.aspd * s / v.t }))(battle, h);
+    battle.on('skillEnd', ({ unit }) => { const ramp = ramps.get(unit); if (ramp) ramp.steps = 0; });
+    battle.on('tick', ({ dt }) => {
+      for (const [u, ramp] of ramps) {
+        if (!onField(u)) continue;
+        if (ramp.wait <= 1e-6) {
+          ramp.wait += 1;
+          if (!skillAffects(u)) ramp.steps = Math.min(h.relic.values.t, ramp.steps + 1);
+        }
+        ramp.wait -= dt;
+      }
+    }, { priority: 1 });
+    following((u) => ramps.get(u)?.steps ?? 0, (v, s) => ({ aspd: v.aspd * s / v.t }))(battle, h);
   },
   // 墙眼: an operator without a range has every enemy outside it; damage without a source comes from nowhere
   rogue_5_relic_fight_17: hitByEnemy(({ source, target, dmg }, v) => { if (isOp(target) && !inRange(target, source)) dmg.mul *= 1 - v.dmg; }),

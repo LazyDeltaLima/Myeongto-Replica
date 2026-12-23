@@ -47,7 +47,8 @@
 //   whiff) spends it (ai.js dropNextAttack).
 // Kinds: duration (mods for `duration` s), ammo (mods until `ammo` attacks were made; optional duration cap),
 //   instant (onStart + optional one-shot attack override for the next attack), charges (= instant with charges),
-//   passive (always on from deployment, no SP), toggle (stays on until death once activated).
+//   passive (always on from deployment, no SP; `affecting`: the client's skill is cast as the operator appears and its
+//   effect never ends, `BasicSkill.isAffecting` — a PassiveSkill has none), toggle (stays on until death once activated).
 // SkillSpec fields (all optional): kind, duration, ammo, spCost, initSp, charges, spType, trigger,
 //   castCheck(ctx) (→ bool: replaces the skill prefab's own target trigger, which the automatic operations search before a
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast

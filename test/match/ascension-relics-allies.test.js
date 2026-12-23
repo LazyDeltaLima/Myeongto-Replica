@@ -21,12 +21,11 @@ const SETTLED = {
   ...Object.fromEntries(['a11', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defMul: 1 + v.def })]])),
   ...Object.fromEntries(['q14', 'q16', 'q17'].map((x) => [R1(x), [everyone, (v) => ({ spRecoveryFlat: v.sp })]])),
   ...Object.fromEntries(['a31', 'n04'].map((x) => [R1(x), [everyone, (v) => ({ hpRegenRatio: v.regen })]])),
-  [R1('sp05')]: [everyone, (v) => ({ healingTakenMul: 1 + v.heal, elemTakenMul: 1 - v.elem })],
+  [R1('sp05')]: [everyone, (v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })],
   [R1('n05')]: [everyone, (v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })],
   [R2('152')]: [melee, (v) => ({ elemTakenMul: 1 - v.elem })],
   [R1('p10')]: [melee, (v) => ({ atkMul: 1 + v.atk, defMul: 1 - v.def, aspd: v.aspd })],
   [NIGHT]: [everyone, (v) => ({ atkMul: 1 + v.atk, aspd: v.aspd })],
-  [R3('book_5')]: [everyone, (v, ops) => ({ physTakenMul: 1 - v.phys * count(ops, melee) })],
   [R3('book_6')]: [everyone, (v, ops) => ({ aspd: v.aspd * count(ops, (u) => u.def.profession === 'SNIPER') })],
   [R1('n11')]: [everyone, (v, ops) => ({ atkMul: 1 + v.atk * new Set(ops.map((u) => u.def.profession)).size })],
 };
@@ -66,6 +65,21 @@ test('an operator\'s own numbers: the relics add up with each other and multiply
     near(atk / plain[i][1], 1 + V(FAN).atk * n + V(LYRE).atkFinal * 3, 'ATK');
     near(redeploy / plain[i][2], 1 - V(SWORD).redeploy, 'redeployment');
   });
+  m.dispose();
+});
+
+test('涌动之餐: 30 % more of what an operator recovers a second too, the flat and the max-HP part', () => {
+  const { m, ps } = atPrep();
+  const regen = (...ids) => {
+    hold(ps, ...ids);
+    const [u] = opsOf(battleOf(normalSpec(m, ps)), ps);
+    u.base.hpRecoveryPerSec = 40;
+    u.markDirty();
+    return [u.s.hpRegen, u.s.maxHp];
+  };
+  const [bare, maxHp] = regen(R1('a31'));
+  near(bare, 40 + maxHp * V(R1('a31')).regen, 'without it');
+  near(regen(R1('a31'), R1('sp05'))[0], bare * (1 + V(R1('sp05')).heal), 'with it');
   m.dispose();
 });
 
@@ -204,6 +218,17 @@ test('捕鳞蓑: an enemy\'s ranged attack takes no ranged operator that does no
   };
   assert.ok(taken(null).every(([, free]) => free));
   for (const [isMelee, free, blocking] of taken(REEF)) assert.deepEqual([free, blocking], [isMelee, true]);
+  // the camouflage itself goes while the operator blocks: looked at every 0.2 s from the deployment on
+  const spec = normalSpec(m, ps);
+  spec.spawns = [{ ...spec.spawns[0], time: 50 }];
+  const b = battleOf(spec);
+  while (!opsOf(b, ps).every((u) => u.deployed)) b.step();
+  const u = opsOf(b, ps).find((x) => !melee(x));
+  const after = (blocking, s) => { u.blocking = blocking; for (let i = 0; i < Math.round(s * 30); i++) b._tickUnitBuffs(u, 1 / 30); return !!u.s.flags.camou; };
+  assert.deepEqual([after([], 0.3), after([{}], 0.3), after([], 0.3)], [true, false, true]);
+  u.blocking = [];
+  b.kill(u, null);
+  assert.ok(!u.s.flags.camou, 'off the field');
   m.dispose();
 });
 
