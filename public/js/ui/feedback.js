@@ -146,7 +146,7 @@ export function FeedbackModal({ onClose, console: fromConsole = false }) {
   };
 
   if (done) {
-    return html`<${Modal} open=${true} onClose=${onClose} title=${t('反馈')} micro="FEEDBACK" width="6.4rem"
+    return html`<${Modal} open=${true} onClose=${onClose} title=${t('反馈')} micro="FEEDBACK" class="set-modal fb-modal" veilClass="fb-veil"
       actions=${html`<${Button} variant="primary" icon="check" onClick=${onClose} data-autofocus>${t('完成')}<//>`}>
       <div class="fb" data-testid="feedback-done">
         <p class="fb__thanks">${t('已收到反馈，谢谢！')}</p>
@@ -156,7 +156,7 @@ export function FeedbackModal({ onClose, console: fromConsole = false }) {
     <//>`;
   }
 
-  return html`<${Modal} open=${true} onClose=${onClose} title=${t('反馈')} micro="FEEDBACK" width="6.4rem"
+  return html`<${Modal} open=${true} onClose=${onClose} title=${t('反馈')} micro="FEEDBACK" class="set-modal fb-modal" veilClass="fb-veil"
     actions=${html`<${Button} variant="secondary" onClick=${onClose}>${t('取消')}<//>
       <${Button} variant="primary" iconRight="chevronRight" loading=${sending} disabled=${!length || tooLong} onClick=${send}
         data-testid="feedback-send">${t('发送')}<//>`}>

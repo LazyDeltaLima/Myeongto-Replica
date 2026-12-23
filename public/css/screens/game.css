@@ -627,7 +627,8 @@
 .settings-btn .btn__label { display: inline-flex; align-items: center; gap: .1rem; }
 /* The settings dialog (ui/settings.js SettingsModal): at least 600 px wide, so the eight tabs stay in one line and a name keeps
    its control beside it with phone text sizes (docs/rules/ui.md 「설정 창을 탭으로」). Every size below is max(rem, px): the px
-   floor only shows below about 1600 × 900. */
+   floor only shows below about 1600 × 900. The feedback window (ui/feedback.js, css/feedback.css) is a .set-modal too, for
+   the title, micro label and button sizes. */
 .modal__box.set-modal { --set-w: max(7.4rem, min(600px, 94vw)); --set-label: max(3.3rem, 210px); width: var(--set-w); }
 .modal__box.set-modal .modal__title { font-size: max(.26rem, 17px); }
 .modal__box.set-modal .micro { font-size: max(.11rem, 9px); }

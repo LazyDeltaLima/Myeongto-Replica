@@ -256,7 +256,7 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
    */
   async function touchAreaThefts(page) {
     return page.evaluate(() => {
-      const SEL = 'button, [role="button"], [role="tab"], [role="option"], a[href], input, select, summary, .scard, .lvcard, .dband, .bond, .pavatar';
+      const SEL = 'button, [role="button"], [role="tab"], [role="option"], a[href], input, select, summary, .scard, .lvcard, .dband, .bond, .pavatar, .fb__check, .fb__text';
       const shown = (e) => {
         for (let a = e; a && a !== document.body; a = a.parentElement) {
           const cs = getComputedStyle(a);
@@ -312,6 +312,14 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
             await sleep(500);
             await sweep(page, `${dev} ${q} tab ${i + 1}`);
           }
+          // the feedback window with both attachments (nothing is sent)
+          await page.evaluate(async () => {
+            (await import('/js/diag.js')).rememberBattle({ battleId: 'e2e-1', fieldId: 'x', kind: 'normal', spec: {} });
+            document.querySelector('.result__feedback').click();
+          });
+          await page.waitForSelector('.fb__check', { timeout: 5000 });
+          await sleep(400);
+          await sweep(page, `${dev} ${q} feedback window`);
         }
         assert.deepEqual(problems, [], `${dev} ${q}`);
         await page.close();

@@ -72,7 +72,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
   .erow, .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
   .lo-bbar__tier, .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more, .res-set__btn, .set-keys__more > summary, button.set-key,
-  .achv__close, .achv__more, .st-tab) {
+  .achv__close, .achv__more, .st-tab, .fb__check) {
   position: relative;
 }
 .sp-coarse :is(.readybtn, .toolbtn, .lo-bbar__tier)::after,
@@ -86,7 +86,7 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
   .brief2-map__zoom, .gchat__btn, .chat__x, .chat__block, .shopbar-tab__btn, .fwheel__cancel, .ufa__hit,
   .erow, .cxp__x, .cxp__fb, .cxp__btn, .cxp__mx, .cxp__rd, .cxp__bchip, .cxp__chk, .cxp__step i, .cxp-launch,
   .rch-chip, .rch-colh, .rch-seg-ctl button, .rch-more, .res-set__btn, .set-keys__more > summary, button.set-key,
-  .achv__close, .achv__more, .st-tab):where(:not(.readybtn, .toolbtn))::before {
+  .achv__close, .achv__more, .st-tab, .fb__check):where(:not(.readybtn, .toolbtn))::before {
   content: '';
   position: absolute; left: var(--tap-left, 50%); top: var(--tap-top, 50%); z-index: 0;
   width: max(100%, var(--tap-w, var(--tap-min))); height: max(100%, var(--tap-h, var(--tap-min)));
@@ -160,6 +160,18 @@ html:not(.sp-in-match) .toast-host { margin-top: var(--sa-t); }
 /* the dialog's body clips above the tabs: 7 px more room over them for the 44 px area, the head's bottom padding gone */
 .sp-coarse .modal__box.set-modal .modal__body { padding-top: calc(.14rem + 7px); }
 .sp-coarse .modal__box.set-modal .modal__head { padding-bottom: 0; }
+/* the feedback window (css/feedback.css): the kind switch grows upwards only (the text box is under it), 「复制内容」 of the
+   failure line stays within the 6 px gaps around it; on a short screen the attachments grow downwards, over the notice
+   (the text box is 6 px above), and the body needs less room on top than the settings' tabs */
+.fb__kinds { --tap-top: 100%; --tap-ty: -100%; }
+.fb .set-keys__note { --tap-h: calc(100% + 12px); }
+/* a tall touch screen (tablet) keeps the two attachments on two lines: the rows themselves are --tap-min tall, or the lower
+   one's area takes the upper one's presses */
+@media (min-height: 601px) { .sp-coarse .fb__check { min-height: var(--tap-min); } }
+@media (max-height: 600px) {
+  .fb > .fb__check { --tap-top: 0%; --tap-ty: -6px; }
+  .sp-coarse .modal__box.fb-modal .modal__body { padding-top: 6px; }
+}
 /* a key cap grows towards its name (leftwards) only, and up and down only into the gap between the rows */
 .set-keys__list { --tap-left: 100%; --tap-tx: -100%; --tap-h: calc(100% + 6px); }
 /* 成就统计: 关闭 keeps its 44 px area over the banner's edge (the banner and the dialog's body clip it; .achv__scroll scrolls
