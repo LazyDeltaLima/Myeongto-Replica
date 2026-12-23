@@ -1,0 +1,145 @@
+// server/match/match/ascension.js — Match methods: the three picks of a 飞升 match (feat, maintainer decisions
+// 2026-12-12 … 2026-12-23; docs/rules/sim.md 「승천 세 회차의 카드」). The preps of rounds 4, 7 and 10 (shared/ascensionCards.js
+// ASCENSION_PICKS) open with a personal choice of three enemy cards, one of every grade; the card taken opens the second
+// one, three relics of its grade (shared/ascensionRelics.js). Both use the personal choice slot of the Art 教鞭
+// (ps.personalChoice, `kind` 'enemyCard' / 'relic'; match/spDraft.js): g.choice picks, Ready is refused while one is open,
+// and the prep's deadline or the AI playing the seat resolves both (ascensionDefaultPick).
+//
+// Every draw has a stream of its own, derived from the match seed and what is drawn, so no other draw of the match moves
+// and nobody's pace or picks change what a seat is offered:
+//   the cards  one draw per match and pick: every player chooses from the same three
+//   the relics per seat, without those the seat already holds
+// What a player holds: ps.enemyCards and ps.relics ({ id, round }, in pick order), shown by m.private and by the player's
+// row of m.public (ascensionView). An eliminated player keeps them as a record.
+// Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
+
+/** @import { Match } from '../Match.js' */
+/** @import { PlayerState } from '../PlayerState.js' */
+/** @import { Rng } from '../pool.js' */
+/** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
+/** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
+import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../../shared/ascensionCards.js';
+import { ASCENSION_RELICS } from '../../../shared/ascensionRelics.js';
+import { createRng, deriveSeed } from '../../sim/rng.js';
+
+/** Relics of one offer. */
+const RELIC_OFFER_SIZE = 3;
+/** The grants that are a 特训敌人 type's own effect: not offered in a match that has the type (maintainer decision). */
+const GRANT_TYPE = Object.freeze(/** @type {Record<string, string>} */ ({ stealth: 'INVISIBLE', refraction: 'REFLECTION', bleed: 'DOT' }));
+/** 寒霜: its own attack speed aura adds up with a 迟滞 card's. */
+const FROST_ELITE = 'enemy_1042_frostd';
+/** The type whose enemies die by hits taken: slower operators cost the most there. */
+const HIT_COUNT_TYPE = 'TIMES';
+
+/**
+ * The cards a pick may offer in a match: the table's without the grants of the match's own 特训敌人 types, and without
+ * 迟滞 when any round the card would play in has 寒霜 as its elite or is of the 频次 type (maintainer decision 2026-12-23).
+ * @param {number} pick 1–3
+ * @param {{ types: readonly string[], typeSlots?: readonly string[], picks?: readonly ({ elite?: string | null } | null)[] }} waves
+ *   the match's three types and its schedule (waves.js setupMatchWaves: `typeSlots[r - 1]`, `picks[r]`)
+ * @returns {EnemyCard[]}
+ */
+export function enemyCardPool(pick, { types, typeSlots = [], picks = [] }) {
+  const span = ASCENSION_PICKS[pick - 1];
+  let slow = true;
+  for (let r = span.round; r <= span.to; r++) if (typeSlots[r - 1] === HIT_COUNT_TYPE || picks[r]?.elite === FROST_ELITE) slow = false;
+  return ENEMY_CARDS.filter((c) => c.pick === pick
+    && !(c.rule.kind === 'grant' && (types.includes(GRANT_TYPE[c.rule.grant]) || (c.rule.grant === 'delay' && !slow))));
+}
+
+/**
+ * Three cards of a pool, weakest first: one of every grade, no two of one axis (maintainer decision 2026-12-23). The axes
+ * are dealt first — every deal whose three cells hold a card is as likely — then a card of each cell; null when no deal
+ * fills. [ASSUMED·자료 없음: the weights — the maintainer set only what the three are]
+ * @param {Rng} rng @param {readonly EnemyCard[]} pool
+ * @returns {EnemyCard[] | null}
+ */
+export function drawEnemyCards(rng, pool) {
+  const cell = (/** @type {AscensionGrade} */ grade, /** @type {EnemyCardAxis} */ axis) => pool.filter((c) => c.grade === grade && c.axis === axis);
+  /** @type {EnemyCard[][][]} */
+  const deals = [];
+  for (const a of ENEMY_CARD_AXES) for (const b of ENEMY_CARD_AXES) for (const c of ENEMY_CARD_AXES) {
+    if (a === b || b === c || a === c) continue;
+    const cells = [a, b, c].map((axis, i) => cell(ASCENSION_GRADES[i], axis));
+    if (cells.every((list) => list.length)) deals.push(cells);
+  }
+  return deals.length ? rng.pick(deals).map((list) => rng.pick(list)) : null;
+}
+
+export class MatchAscension {
+  /** A stream of the picks' own: `what` names the draw. @param {string} what @returns {Rng} @this {Match} */
+  _ascensionRng(what) { return createRng(deriveSeed(this.seed, `ascension:${what}`)); }
+
+  /** The three cards of pick 1–3, weakest first. @param {number} pick @this {Match} */
+  enemyCardOffer(pick) {
+    const schedule = /** @type {import('../waves.js').WaveFactions} */ (this.factions).schedule;
+    return drawEnemyCards(this._ascensionRng(`cards:${pick}`), enemyCardPool(pick, { types: this.factions, ...schedule }));
+  }
+
+  /**
+   * The start of a prep (enterPrep): a player still in opens the round's pick, when the round has one it has not made.
+   * @param {PlayerState} ps @this {Match}
+   */
+  openAscensionPick(ps) {
+    const pick = this.ascension !== null ? ascensionPickOf(this.round) : 0;
+    if (!pick || !ps.alive || ps.personalChoice || ps.enemyCards.some((c) => c.round === this.round)) return;
+    const cards = this.enemyCardOffer(pick);
+    if (!cards) { this.reportError(`ascension pick ${pick}`, new Error('no three cards of different axes')); return; }
+    ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'enemyCard', sourceItemId: null, cards };
+    ps.dirty();
+  }
+
+  /** The card is the player's until the next pick; its grade's relics follow. @param {PlayerState} ps @param {EnemyCard} card @this {Match} */
+  takeEnemyCard(ps, card) {
+    ps.enemyCards.push({ id: card.id, round: this.round });
+    this.offerRelicChoice(ps, card.grade);
+  }
+
+  /** The relics the server has (a method, so a test can stand in for the table). @returns {readonly AscensionRelic[]} @this {Match} */
+  ascensionRelics() { return ASCENSION_RELICS; }
+
+  /**
+   * Open the pick of up to three relics of `grade` the player does not hold; none left: no second choice.
+   * @param {PlayerState} ps @param {AscensionGrade} grade @this {Match}
+   */
+  offerRelicChoice(ps, grade) {
+    const pool = this.ascensionRelics().filter((r) => r.grade === grade && !ps.relics.some((h) => h.id === r.id));
+    if (!pool.length) return;
+    const cards = this._ascensionRng(`relics:${this.round}:${ps.seat}`).shuffle(pool).slice(0, RELIC_OFFER_SIZE);
+    ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'relic', sourceItemId: null, cards };
+  }
+
+  /** @param {PlayerState} ps @param {AscensionRelic} relic @this {Match} */
+  takeRelic(ps, relic) { ps.relics.push({ id: relic.id, round: this.round }); }
+
+  /**
+   * The pick of a player who made none — the deadline, a lost connection, the AI playing the seat: the weakest card
+   * (maintainer decision 2026-12-21), a random one of the offered relics (maintainer decision 2026-12-23).
+   * @param {PlayerState} ps @param {{ kind: 'enemyCard', cards: EnemyCard[] } | { kind: 'relic', cards: AscensionRelic[] }} pending
+   * @returns {number} the card's place in the offer
+   * @this {Match}
+   */
+  ascensionDefaultPick(ps, pending) {
+    if (pending.kind === 'relic') return this._ascensionRng(`relicDefault:${this.round}:${ps.seat}`).int(pending.cards.length);
+    return pending.cards.reduce((low, c, i) => (c.grade < pending.cards[low].grade ? i : low), 0);
+  }
+
+  /** The card that plays in the player's normal battle of `round`, null for none. @param {PlayerState} ps @param {number} round */
+  activeEnemyCard(ps, round) {
+    const held = ps.enemyCards.find((c) => {
+      const span = ASCENSION_PICKS[ascensionPickOf(c.round) - 1];
+      return !!span && round >= span.round && round <= span.to;
+    });
+    return held ? enemyCard(held.id) : null;
+  }
+
+  /**
+   * What a player holds of the picks, as m.private and the player's row of m.public show it: {} outside a 飞升 match.
+   * @param {PlayerState} ps @returns {{ enemyCards?: string[], relics?: string[] }} ids, in pick order
+   * @this {Match}
+   */
+  ascensionView(ps) {
+    if (this.ascension === null) return {};
+    return { enemyCards: ps.enemyCards.map((c) => c.id), relics: ps.relics.map((r) => r.id) };
+  }
+}

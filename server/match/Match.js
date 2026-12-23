@@ -238,6 +238,7 @@ import { MatchSettle } from './match/settle.js';
 import { MatchRestart } from './match/restart.js';
 import { MatchSurrender } from './match/surrender.js';
 import { MatchBandSkill } from './match/bandSkill.js';
+import { MatchAscension } from './match/ascension.js';
 /** @import { MetaRegistry } from './effectsMeta.js' */
 import { ASCENSION_PRESET, resolveRuleset } from '../../shared/ruleset.js';
 import { borrowedData } from './borrow.js';
@@ -505,7 +506,7 @@ export class Match {
 }
 
 // the method modules, in this order (a name defined twice is an error, never a silent override)
-for (const part of [MatchPlatform, MatchInfra, MatchMessaging, MatchViews, MatchWatch, MatchIntents, MatchPause, MatchPhases, MatchDiyChoose, MatchSpDraft, MatchPrep, MatchCombat, MatchClientCombat, MatchReports, MatchUnite, MatchBoss, MatchSettle, MatchRestart, MatchSurrender, MatchBandSkill]) {
+for (const part of [MatchPlatform, MatchInfra, MatchMessaging, MatchViews, MatchWatch, MatchIntents, MatchPause, MatchPhases, MatchDiyChoose, MatchSpDraft, MatchPrep, MatchCombat, MatchClientCombat, MatchReports, MatchUnite, MatchBoss, MatchSettle, MatchRestart, MatchSurrender, MatchBandSkill, MatchAscension]) {
   for (const key of Reflect.ownKeys(part.prototype)) {
     if (key === 'constructor') continue;
     if (Object.prototype.hasOwnProperty.call(Match.prototype, key)) throw new Error(`Match.${String(key)} is defined twice`);

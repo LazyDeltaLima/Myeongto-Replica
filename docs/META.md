@@ -548,6 +548,11 @@ it fits in the existing parts:
   player's 指令 (`setBandCommand`, `ps.bandCommand`) instead of adding a bounty; the bots take the first card whose 指令
   their rules use (`botPickBandCommand`). `m.private.personalChoice.kind` tells the two apart. docs/rules/sim.md
   「규정 전략」 「지령 바꾸기」 has the rules.
+* **飞升's picks** (a feature the official mode lacks, hidden until released) use it too: the preps of rounds 4 / 7 / 10 open
+  `kind: 'enemyCard'` (three records of shared/ascensionCards.js), and the card taken opens `kind: 'relic'`
+  (`Match.openAscensionPick` / `takeEnemyCard` / `offerRelicChoice`, match/ascension.js). The same gates and Ready rule;
+  unresolved, the card is the weakest and the relic a random one, from streams of their own instead of the meta rng.
+  docs/rules/sim.md 「승천 세 회차의 카드」.
 
 “神秘顾客” (granted by nothing in act2, no PRTS list of its cards) remains random: three cards are drawn from the band-bounty
 family `enemyeffect_b_*` [ASSUMED], limited to enemies the mode can field, and one is added with `ctx.addBounty` (the

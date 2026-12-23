@@ -1,0 +1,133 @@
+// shared/ascensionCards.js — the enemy cards of a 飞升 match (feat, maintainer decisions 2026-12-12 … 2026-12-23; the
+// official game has no such cards): the preps of rounds 4, 7 and 10 open with one card of every grade, and the one a player
+// takes changes that player's own normal rounds until the next pick (rounds 4–6, 7–9, 10–13) — never the leader rounds'
+// escorts, never a 联防 wave.
+// One table: the server draws and plays the cards from it (server/match/match/ascension.js), the screens and the
+// measurement tools read the same records. docs/rules/sim.md 「승천 세 회차의 카드」.
+// Pure ESM: shared by the server and the browser.
+//
+// The grade (1 弱 · 2 中 · 3 强) is what the card was measured to cost in its own pick, so one effect may sit in another
+// grade in another pick. It is internal: the screens show a colour, never a word (maintainer decision 2026-12-21).
+// [ASSUMED·자료 없음: cards, grades and numbers are not the official game's — set on the maintainer's play model; the grants'
+// values are the ones of the official enemies named below]
+
+import { N_ } from './i18n.js';
+
+/** The grades, weakest first: 1 弱, 2 中, 3 强 (a relic's 下 / 中 / 上 are the same numbers). */
+export const ASCENSION_GRADES = Object.freeze(/** @type {const} */ ([1, 2, 3]));
+/** @typedef {typeof ASCENSION_GRADES[number]} AscensionGrade */
+
+/** The axes: 编成 (what the wave is made of), 来袭 (an enemy type joining it), 赋予 (an effect on its enemies). */
+export const ENEMY_CARD_AXES = Object.freeze(/** @type {const} */ (['formation', 'raid', 'grant']));
+/** @typedef {typeof ENEMY_CARD_AXES[number]} EnemyCardAxis */
+
+/** The three picks: the round whose prep opens it and the last normal round its card plays in. */
+export const ASCENSION_PICKS = Object.freeze([
+  Object.freeze({ round: 4, to: 6 }), Object.freeze({ round: 7, to: 9 }), Object.freeze({ round: 10, to: 13 }),
+]);
+
+/** The pick (1–3) the prep of `round` opens, 0 for none. @param {number} round */
+export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.round === round) + 1;
+
+/**
+ * What a card does to the wave.
+ *   count  every action of the wave gets `add` units more
+ *   elite  that `share` of the normal (N / NF) actions spawns the round's elite instead — with the normal enemy's own
+ *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
+ *          spawn the round's special enemy too
+ *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do; `swap`: `count` normal actions of the
+ *          enemy's motion spawn it instead (the count by the formula)
+ *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too) carry the effect `grant`
+ * @typedef {{ kind: 'count', add: number }} CountRule
+ * @typedef {{ kind: 'elite', share: number, keep: boolean, chain: boolean }} EliteRule
+ * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number }} RaidRule
+ * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite', value?: number,
+ *   radius?: number, duration?: number, hpBelow?: number }} GrantRule
+ * @typedef {{ id: string, pick: number, grade: AscensionGrade, axis: EnemyCardAxis, name: string,
+ *   rule: CountRule | EliteRule | RaidRule | GrantRule }} EnemyCard
+ */
+
+/**
+ * The effects a 赋予 card gives, each the one of an official enemy:
+ *   delay       寒霜's aura: the operators within `radius` attack at × (1 + value) — the value is the card's own
+ *   stealth     隐匿 with no time limit, ground elites only
+ *   regen       `value` HP per second (never on the hit-count enemies of the 频次 type)
+ *   defUp       御4's aura: DEF +value for the other enemies within `radius`
+ *   resUp       护障's aura: RES +value for them
+ *   dodge       physical and Arts dodge `value`
+ *   refraction  折射: RES +value until silenced
+ *   bleed       逐腐兽's hit: `value` Arts damage per second for `duration` s, ended by a heal
+ *   revenge     寻仇者's: ATK +value (1 = +100 %) below `hpBelow` of its HP
+ */
+const GRANTS = Object.freeze({
+  delay: Object.freeze({ name: N_('赋予：迟滞'), radius: 2.5 }),
+  stealth: Object.freeze({ name: N_('赋予：隐匿') }),
+  regen: Object.freeze({ name: N_('赋予：再生'), value: 80 }),
+  defUp: Object.freeze({ name: N_('赋予：坚固'), value: 300, radius: 2.5 }),
+  resUp: Object.freeze({ name: N_('赋予：抗魔'), value: 30, radius: 2.5 }),
+  dodge: Object.freeze({ name: N_('赋予：闪避'), value: 0.4 }),
+  refraction: Object.freeze({ name: N_('赋予：折射'), value: 70 }),
+  bleed: Object.freeze({ name: N_('赋予：流血'), value: 150, duration: 10 }),
+  revenge: Object.freeze({ name: N_('赋予：复仇'), value: 1, hpBelow: 0.5 }),
+});
+
+/** The enemies of the 来袭 cards; the name is the enemy's own. */
+const RAIDERS = Object.freeze({
+  breadwinner: Object.freeze({ enemy: 'enemy_10196_ubba', name: N_('来袭：搏命养家者') }),
+  sentinel: Object.freeze({ enemy: 'enemy_1073_dscout', name: N_('来袭：萨卡兹哨兵') }),
+  herald: Object.freeze({ enemy: 'enemy_1080_sotidp', name: N_('来袭：游击队传令兵') }),
+});
+
+/** @typedef {{ key: string, axis: EnemyCardAxis, name: string, rule: EnemyCard['rule'] }} CardDraft */
+
+/** @returns {CardDraft} every action +1 unit */
+const reinforce = () => ({ key: 'count', axis: 'formation', name: N_('编成：增援'), rule: { kind: 'count', add: 1 } });
+/** Half of the normal actions with their count kept, or all of them by the formula. @param {boolean} all @returns {CardDraft} */
+const elites = (all) => ({ key: all ? 'elite_all' : 'elite_half', axis: 'formation', name: N_('编成：精英'),
+  rule: { kind: 'elite', share: all ? 1 : 0.5, keep: !all, chain: false } });
+/** Every action one class up. @param {number} share @returns {CardDraft} */
+const upgrade = (share) => ({ key: share < 1 ? 'upgrade_half' : 'upgrade', axis: 'formation', name: N_('编成：升格'),
+  rule: { kind: 'elite', share, keep: false, chain: true } });
+/** @param {keyof typeof RAIDERS} who @param {'add' | 'swap'} mode @param {number} [count] @returns {CardDraft} */
+const raid = (who, mode, count = 1) => ({ key: `${who}_${mode}`, axis: 'raid', name: RAIDERS[who].name,
+  rule: { kind: 'raid', mode, enemy: RAIDERS[who].enemy, count } });
+/** @param {keyof typeof GRANTS} grant @param {{ value?: number, who?: GrantRule['who'] }} [over] @returns {CardDraft} */
+const give = (grant, over = {}) => {
+  const { name, ...values } = GRANTS[grant];
+  return { key: over.who === 'normalElite' ? `${grant}_all` : grant, axis: 'grant', name,
+    rule: { kind: 'grant', grant, who: grant === 'stealth' ? 'eliteGround' : 'elite', ...values, ...over } };
+};
+/** @param {number} value */
+const delay = (value) => give('delay', { value });
+/** The dodge of the normal enemies too (every other grant is the elites' only). */
+const dodgeAll = () => give('dodge', { who: 'normalElite' });
+
+/** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
+const TABLE = [
+  { // rounds 4–6
+    3: [reinforce(), elites(false), upgrade(1), raid('breadwinner', 'add'), raid('sentinel', 'swap'), raid('breadwinner', 'swap'), delay(-0.5), dodgeAll()],
+    2: [upgrade(0.5), raid('herald', 'add', 2), delay(-0.4)],
+    1: [elites(true), raid('herald', 'add'), raid('sentinel', 'add'),
+      delay(-0.2), give('resUp'), give('defUp'), give('stealth'), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
+  },
+  { // rounds 7–9
+    3: [elites(false), raid('breadwinner', 'add'), delay(-0.5)],
+    2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.3), dodgeAll()],
+    1: [elites(true), raid('breadwinner', 'swap'), raid('sentinel', 'add'), raid('herald', 'swap'),
+      give('stealth'), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
+  },
+  { // rounds 10–13
+    3: [reinforce(), upgrade(1), delay(-0.5)],
+    2: [raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('stealth'), give('regen')],
+    1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
+      delay(-0.2), give('dodge'), give('bleed'), give('defUp'), give('refraction')],
+  },
+];
+
+/** Every card, by pick and grade. Its id names its pick, grade and effect. @type {readonly EnemyCard[]} */
+export const ENEMY_CARDS = Object.freeze(TABLE.flatMap((grades, i) => ASCENSION_GRADES.flatMap((grade) => grades[grade]
+  .map(({ key, axis, name, rule }) => Object.freeze({ id: `asc${i + 1}_${grade}_${key}`, pick: i + 1, grade, axis, name, rule: Object.freeze(rule) })))));
+
+const BY_ID = new Map(ENEMY_CARDS.map((c) => [c.id, c]));
+/** The card of an id, null for none. @param {unknown} id @returns {EnemyCard | null} */
+export const enemyCard = (id) => BY_ID.get(/** @type {string} */ (id)) ?? null;

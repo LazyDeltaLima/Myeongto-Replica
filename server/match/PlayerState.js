@@ -146,10 +146,12 @@ import { PlayerDiy, DiyStock } from './player/diy.js';
  */
 /**
  * The open personal choice (`PlayerState.personalChoice`): cards.bounty entries (read field by field), or 规程's 指令 cards
- * (`kind` 'bandSkill').
+ * (`kind` 'bandSkill'), or a 飞升 pick's (`kind` 'enemyCard' / 'relic', server/match/match/ascension.js).
  * @typedef {{ id: string, round: number, sourceItemId: string | null, choiceEvent?: string | null, sourceBandId?: string | null }} PersonalChoiceBase
  * @typedef {PersonalChoiceBase & { kind?: 'bounty', cards: Record<string, unknown>[] }
- *   | PersonalChoiceBase & { kind: 'bandSkill', cards: { bandId: string, effectId: string }[] }} PersonalChoice
+ *   | PersonalChoiceBase & { kind: 'bandSkill', cards: { bandId: string, effectId: string }[] }
+ *   | PersonalChoiceBase & { kind: 'enemyCard', cards: import('../../shared/ascensionCards.js').EnemyCard[] }
+ *   | PersonalChoiceBase & { kind: 'relic', cards: import('../../shared/ascensionRelics.js').AscensionRelic[] }} PersonalChoice
  */
 
 export class PlayerState {
@@ -267,9 +269,18 @@ export class PlayerState {
      * of with `g.choice { idx, choiceId }` — m.private only; Ready is refused while it is open, the prep's deadline (or the
      * bot) resolves it
      * — or 规程's 更换指令 (`kind` 'bandSkill', Match.offerBandSkillChoice: cards { bandId, effectId } of the 指令 pool)
+     * — or a 飞升 pick, opened by the prep itself (`kind` 'enemyCard', then 'relic': Match.openAscensionPick)
      * @type {null | PersonalChoice}
      */
     this.personalChoice = null;
+    /**
+     * 飞升 (server/match/match/ascension.js): the enemy cards and relics taken, in pick order, each with its pick's round;
+     * always empty in any other match
+     * @type {{ id: string, round: number }[]}
+     */
+    this.enemyCards = [];
+    /** @type {{ id: string, round: number }[]} */
+    this.relics = [];
     /**
      * free-form match-long counters for content (ctx.counter / setCounter), 凯瑟琳's band:cathy:cellTaken among them
      * @type {Record<string, number>}

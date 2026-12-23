@@ -1,6 +1,7 @@
 // server/match/match/spDraft.js — Match methods: the 机变 draft (SP_DRAFT: turn order, timers, AI picks, the card applied
 // by choices.js applyCard), the personal bounty choice of the Art 教鞭 (offerBountyChoice / pickPersonalChoice /
-// autoPickPersonalChoice: held by the player inside PREP — no phase, no timer of its own) and the rolls the meta effects
+// autoPickPersonalChoice: held by the player inside PREP — no phase, no timer of its own; 规程's 更换指令 and the 飞升 picks
+// use the same slot: match/bandSkill.js, match/ascension.js) and the rolls the meta effects
 // ask for — bounties (addBounty), item ids (rollItemId) and choices.json pools (rollPool).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
 
@@ -153,7 +154,8 @@ export class MatchSpDraft {
   }
 
   /**
-   * g.choice { idx, choiceId }: the owner's pick of its open personal choice — the card becomes a bounty on its next battles.
+   * g.choice { idx, choiceId }: the owner's pick of its open personal choice — the card becomes a bounty on its next battles
+   * (a 指令, an enemy card or a relic by the choice's `kind`). A 飞升 enemy card opens the relic choice in its place.
    * @param {PlayerState} ps @param {number} idx @param {string | undefined} choiceId
    * @this {Match}
    */
@@ -164,6 +166,15 @@ export class MatchSpDraft {
     const pending = ps.personalChoice;
     if (!pending || pending.id !== choiceId || pending.round !== this.round) return fail(ERR.BAD_TARGET);
     if (!Number.isInteger(idx) || idx < 0 || idx >= pending.cards.length) return fail(ERR.BAD_TARGET);
+    // 飞升 (match/ascension.js): the choice closes first — taking the card opens the next one
+    if (pending.kind === 'enemyCard' || pending.kind === 'relic') {
+      ps.personalChoice = null;
+      if (pending.kind === 'enemyCard') this.takeEnemyCard(ps, pending.cards[idx]);
+      else this.takeRelic(ps, pending.cards[idx]);
+      ps.dirty();
+      this.markPublic(); // the player's row shows what it holds and that it is choosing
+      return OK;
+    }
     // 规程's 更换指令 (match/bandSkill.js offerBandSkillChoice): the card is a 指令, not a bounty
     if (pending.kind === 'bandSkill' ? !this.setBandCommand(ps, pending.cards[idx].bandId) : !this.addBounty(ps, pending.cards[idx])) return fail(ERR.BAD_TARGET);
     ps.personalChoice = null;
@@ -175,13 +186,19 @@ export class MatchSpDraft {
    * The pick made for a player who did not make it. 'bot': an AI seat or a human under AI 托管 — the bounty scorer of the
    * 机变 draft (bot.js botPickCard: the expected pay minus the expected LP lost against the own board, the bots' seeded rng
    * only breaks ties); 'random': the prep's deadline and a seat the engine finishes by other means — one of the cards at
-   * random from the meta rng, like a 机变 turn that runs out. Nothing pending: nothing happens, no rng draw.
+   * random from the meta rng, like a 机变 turn that runs out. A 飞升 pick has one default in both modes (ascensionDefaultPick),
+   * and the relic choice its card opens is resolved with it. Nothing pending: nothing happens, no rng draw.
    * @param {PlayerState} ps @param {'bot' | 'random'} mode
+   * @returns {ReturnType<MatchSpDraft['pickPersonalChoice']> | undefined}
    * @this {Match}
    */
   autoPickPersonalChoice(ps, mode) {
     const pending = ps.personalChoice;
     if (!pending) return undefined;
+    if (pending.kind === 'enemyCard' || pending.kind === 'relic') {
+      const done = this.pickPersonalChoice(ps, this.ascensionDefaultPick(ps, pending), pending.id);
+      return pending.kind === 'enemyCard' && ps.personalChoice?.kind === 'relic' ? this.autoPickPersonalChoice(ps, mode) : done;
+    }
     const indices = pending.cards.map((/** @type {unknown} */ c, /** @type {number} */ i) => i);
     let idx;
     if (mode !== 'bot') idx = this.rngMeta.pick(indices);

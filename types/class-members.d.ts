@@ -28,6 +28,7 @@ import type { MatchSettle } from '../server/match/match/settle.js';
 import type { MatchRestart } from '../server/match/match/restart.js';
 import type { MatchSurrender } from '../server/match/match/surrender.js';
 import type { MatchBandSkill } from '../server/match/match/bandSkill.js';
+import type { MatchAscension } from '../server/match/match/ascension.js';
 
 import type { PlayerBasics } from '../server/match/player/basics.js';
 import type { PlayerPieces } from '../server/match/player/pieces.js';
@@ -43,7 +44,7 @@ import type { PlayerDiy } from '../server/match/player/diy.js';
 declare module '../server/match/Match.js' {
   interface Match extends MatchPlatform, MatchInfra, MatchMessaging, MatchViews, MatchWatch, MatchIntents, MatchPause,
     MatchPhases, MatchDiyChoose, MatchSpDraft, MatchPrep, MatchCombat, MatchClientCombat, MatchReports, MatchUnite,
-    MatchBoss, MatchSettle, MatchRestart, MatchSurrender, MatchBandSkill {
+    MatchBoss, MatchSettle, MatchRestart, MatchSurrender, MatchBandSkill, MatchAscension {
     // made on first use by a part, absent until then
     /** playerId → the m.public player row's entries at the last broadcast (match/messaging.js) */
     _pubRowsSent?: Map<string, any>;

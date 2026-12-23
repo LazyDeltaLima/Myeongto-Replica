@@ -2319,5 +2319,20 @@
   "飞升规则 A{n}": "Ascension rules A{n}",
   "<飞升>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+({base}+{per}×层数)</>，持续{dur}秒（再次触发时刷新）": "<Ascension> At {min}+ stacks, when a [{name}] operator heals, every operator in its attack range gains <@ba.vup>+({base}+{per}×Stacks)</> ASPD for {dur}s (refreshed by the next heal)",
   "<飞升>【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+{v}</>，持续{dur}秒": "<Ascension> When a [{name}] operator heals, every operator in its attack range gains <@ba.vup>+{v}</> ASPD for {dur}s",
-  "<飞升>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度提升": "<Ascension> At {min}+ stacks: when a [{name}] operator heals, every operator in its attack range gains ASPD"
+  "<飞升>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度提升": "<Ascension> At {min}+ stacks: when a [{name}] operator heals, every operator in its attack range gains ASPD",
+  "编成：增援": "Formation: Reinforcement",
+  "编成：精英": "Formation: Elites",
+  "编成：升格": "Formation: Upgrade",
+  "赋予：迟滞": "Grant: Delay",
+  "赋予：隐匿": "Grant: Invisibility",
+  "赋予：再生": "Grant: Regeneration",
+  "赋予：坚固": "Grant: Fortitude",
+  "赋予：抗魔": "Grant: Arts Resistance",
+  "赋予：闪避": "Grant: Dodge",
+  "赋予：折射": "Grant: Refraction",
+  "赋予：流血": "Grant: Bleed",
+  "赋予：复仇": "Grant: Revenge",
+  "来袭：搏命养家者": "Raid: Desperate Breadwinner",
+  "来袭：萨卡兹哨兵": "Raid: Sarkaz Sentinel",
+  "来袭：游击队传令兵": "Raid: Guerrilla Herald"
 }

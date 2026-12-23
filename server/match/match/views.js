@@ -245,6 +245,9 @@ export class MatchViews {
         fieldId: this.fieldOf(ps),
         status: this.statusOf(ps),
         autoplay: ps.autoplay,
+        // 飞升 (match/ascension.js): the enemy cards and relics the player holds, and the pick it has open (`choosing`)
+        ...this.ascensionView(ps),
+        ...(ps.personalChoice?.kind === 'enemyCard' || ps.personalChoice?.kind === 'relic' ? { choosing: ps.personalChoice.kind } : {}),
         // the LP this round's own battle will cost at settlement so far (COMBAT / 联防 only, omitted when 0)
         ...this._pendingLpView(ps),
         // 规程's avatar badges: 完美连胜, and in a boss round the share of the leader (_badgeView)
