@@ -31,12 +31,12 @@ test('the step lines: what a step adds (A9 as old → new), the rules in force a
   assert.equal(ascensionStepLine(4, true, CONFIG), '领袖生命值 ×1.4');
   assert.equal(ascensionStepLine(5, true, CONFIG), '所有敌人攻击速度 +10');
   assert.equal(ascensionStepLine(7, true, CONFIG), '敌方生命值 +4%、攻击速度 +5');
-  assert.equal(ascensionStepLine(9, true, CONFIG), '敌方攻击力 +5% → +10%（替换 A3）');
-  assert.deepEqual(ascensionStackLines(4, true, CONFIG), ['A1 敌方攻击力 +10%、生命值 +8%（领袖除外）', 'A3 敌方攻击力 +5%', 'A4 领袖生命值 ×1.4']);
-  assert.equal(ascensionStackLines(9, true, CONFIG).at(-1), 'A9 敌方攻击力 +10%', 'the rules in force name the value now');
+  assert.equal(ascensionStepLine(9, true, CONFIG), '敌方攻击力 +5% → +10%（替换3阶）');
+  assert.deepEqual(ascensionStackLines(4, true, CONFIG), ['1阶：敌方攻击力 +10%、生命值 +8%（领袖除外）', '3阶：敌方攻击力 +5%', '4阶：领袖生命值 ×1.4']);
+  assert.equal(ascensionStackLines(9, true, CONFIG).at(-1), '9阶：敌方攻击力 +10%', 'the rules in force name the value now');
   const en = JSON.parse(read('public/i18n/en.json')), ko = JSON.parse(read('public/i18n/ko.json'));
-  for (const k of ['敌方{list}', '（领袖除外）', '（替换 A{n}）', '领袖生命值 ×{mul}', '所有敌人攻击速度 +{n}', 'A{n} {rule}', '临界模拟', '我的最高记录 {v}',
-    '由创建者选择（创建者已解锁至 A{n}）', '临界匹配不会自动组队。以公开联合等待，匹配临界的博士会加入']) {
+  for (const k of ['敌方{list}', '（领袖除外）', '（替换{n}阶）', '领袖生命值 ×{mul}', '所有敌人攻击速度 +{n}', '{n}阶：{rule}', '临界模拟', '我的最高记录 {v}',
+    '由创建者选择（创建者已解锁至{n}阶）', '临界匹配不会自动组队。以公开联合等待，匹配临界的博士会加入']) {
     assert.ok(en[k] && ko[k], `${k}: en and ko`);
   }
 });

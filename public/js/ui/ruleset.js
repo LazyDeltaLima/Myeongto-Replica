@@ -35,7 +35,7 @@ export function rulesetTip(preset, season = null) {
     (options[k] ? on : off).push(t(o.label));
   }
   // 临界: what the preset is, then the options it changes
-  const head = preset === ASCENSION_PRESET ? t('终极模拟上逐级增强敌方（A1–A{n}），通关后解锁下一级', { n: MAX_ASCENSION }) : '';
+  const head = preset === ASCENSION_PRESET ? t('终极模拟上逐级增强敌方（1–{n}阶），通关后解锁下一级', { n: MAX_ASCENSION }) : '';
   if (!head && !on.length && !off.length) return t('与官方规则相同');
   return [head, on.length ? t('使用{list}', { list: on.join(t('、')) }) : '', off.length ? t('没有{list}', { list: off.join(t('、')) }) : '']
     .filter(Boolean).join(t('；'));
@@ -189,7 +189,7 @@ export function ascensionStepLine(step, coop, config = getConfig()) {
   const r = row.rule;
   if ('replaces' in r) {
     const was = ascensionStack(step - 1)?.find((x) => 'effect' in x.rule && x.rule.effect === r.replaces);
-    if (was) return `${line}${t('（替换 A{n}）', { n: was.step })}`;
+    if (was) return `${line}${t('（替换{n}阶）', { n: was.step })}`;
   }
   return line;
 }
@@ -204,9 +204,9 @@ export function ascensionStackRows(step, coop, config = getConfig()) {
 }
 
 /**
- * The rules in force at 临界 step `step` (ascensionStackRows), a line each 「A{n} …」.
+ * The rules in force at 临界 step `step` (ascensionStackRows), a line each 「{n}阶：…」.
  * @param {number} step @param {boolean} coop @param {unknown} [config] config.json @returns {string[]}
  */
 export function ascensionStackLines(step, coop, config = getConfig()) {
-  return ascensionStackRows(step, coop, config).map((row) => t('A{n} {rule}', { n: row.step, rule: row.text }));
+  return ascensionStackRows(step, coop, config).map((row) => t('{n}阶：{rule}', { n: row.step, rule: row.text }));
 }

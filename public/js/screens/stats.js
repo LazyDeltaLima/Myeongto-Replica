@@ -157,7 +157,7 @@ function Overview({ agg, gd, best = null }) {
   const titles = (Array.isArray(gd.config?.titles) ? gd.config.titles : []).map((/** @type {DataJson} */ x) => ({ ...x, count: agg.titles[x.id]?.count || 0 }));
   return html`<${Section} title=${t('总览')} micro="OVERVIEW">
     <div class="st-cards">
-      ${asc ? html`<${StatCard} micro="BEST STAGE" stat="best-stage" value=${best ? `A${best}` : '—'} label=${t('最高通关阶段')} tone="gold" />` : null}
+      ${asc ? html`<${StatCard} micro="BEST STAGE" stat="best-stage" value=${best ? t('{n}阶', { n: best }) : '—'} label=${t('最高通关阶段')} tone="gold" />` : null}
       <${StatCard} micro="GAMES" value=${fmtNum(agg.count)} label=${t('总局数')} />
       <${StatCard} micro="WINS" value=${fmtNum(agg.wins)} label=${t('胜场')} />
       <${StatCard} micro="WIN RATE" value=${pct(agg.wins, agg.count)} label=${t('胜率')} tone="gold" />

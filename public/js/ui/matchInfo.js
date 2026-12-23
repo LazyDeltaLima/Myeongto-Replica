@@ -138,8 +138,8 @@ function ascensionInfo(pub) {
  */
 export function AscensionRulesInfo({ info }) {
   return html`<div class="crs crs--asc brief-custom" data-testid="asc-rules-info">
-    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('临界')}</span><span>${t('临界规则 A{n}', { n: info.step })}</span><${MicroLabel}>CRITICAL RULES</${MicroLabel}></h3>
-    <ul class="crs__list">${info.rows.map((r) => html`<li key=${r.step} class="crs__i" data-step=${r.step}><span class="crs__n num">A${r.step}</span>${r.text}</li>`)}</ul>
+    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('临界')}</span><span>${t('临界{n}阶规则', { n: info.step })}</span><${MicroLabel}>CRITICAL RULES</${MicroLabel}></h3>
+    <ul class="crs__list">${info.rows.map((r) => html`<li key=${r.step} class="crs__i" data-step=${r.step}><span class="crs__n num">${t('{n}阶', { n: r.step })}</span>${r.text}</li>`)}</ul>
   </div>`;
 }
 

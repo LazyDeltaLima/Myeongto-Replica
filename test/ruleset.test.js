@@ -92,7 +92,7 @@ test('the switch tooltip: one line per preset without a colon inside, then the �
   assert.equal(rulesetTips(QUEUE_PRESETS).split('\n').length, QUEUE_PRESETS.length + 1, 'the stats / queue lists name their presets only');
   const asc = rulesetTips(['classic', 'ascension', 'custom']).split('\n');
   assert.equal(asc.length, 4, '临界 relaxes 限伤: the footnote stays');
-  assert.equal(asc[1], '【临界】终极模拟上逐级增强敌方（A1–A10），通关后解锁下一级；使用领袖限伤放宽');
+  assert.equal(asc[1], '【临界】终极模拟上逐级增强敌方（1–10阶），通关后解锁下一级；使用领袖限伤放宽');
   assert.ok(asc[3].startsWith('※ 领袖限伤放宽，'), asc[3]);
   for (const l of asc) assert.ok(!/[:：]/.test(l), `no colon in ${l}`);
 });

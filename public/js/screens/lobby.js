@@ -522,7 +522,7 @@ function GradeList({ grade, onGrade, disabled }) {
 
 /**
  * The 临界 steps on 选择模拟协议 (maintainer decision 2026-12-21, mockup A: GradeRow's row, a step each): the 终极模拟
- * glyph, 「临界 A{n}」 with what the step adds (ascensionStepLine), and the status — 已通关 up to the best step cleared,
+ * glyph, 「临界 {n}阶」 with what the step adds (ascensionStepLine), and the status — 已通关 up to the best step cleared,
  * 新阶段 for an open one, else 未解锁 (dimmed, the lock in the tick's place, not chosen). `open`: the last step that may
  * be picked (the player's unlocked, a guest's view the host's); `best`: the player's best cleared (ui/stats.js
  * ascensionProgress). The picked one scrolled into view when the list opens.
@@ -538,7 +538,7 @@ function AscList({ step, onStep, open, best, coop, disabled }) {
       const st = n <= best ? html`<span class="asc-st is-clear"><${Icon} name="check" />${t('已通关')}</span>`
         : locked ? html`<span class="asc-st">${t('未解锁')}</span>` : html`<span class="asc-st is-next">${t('新阶段')}</span>`;
       return html`<button key=${n} type="button" class=${`grow asc-row${on ? ' is-on' : ''}${locked ? ' is-locked' : ''}`} style="--d-color:var(--ascension)"
-          disabled=${disabled || locked} aria-pressed=${on ? 'true' : 'false'} data-step=${n} title=${locked ? t('通关 A{n} 后解锁', { n: n - 1 }) : null}
+          disabled=${disabled || locked} aria-pressed=${on ? 'true' : 'false'} data-step=${n} title=${locked ? t('通关{n}阶后解锁', { n: n - 1 }) : null}
           onClick=${() => onStep(n)}>
         <${DifficultyIcon} difficulty="ABYSS" class="grow__glyph" />
         <span class="grow__name"><b>${ascensionName(n)}</b><small>${ascensionStepLine(n, coop)}</small></span>
@@ -988,7 +988,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
   const ascMatch = !!asc && roomMode === 'match';
   if (asc) { difficulty = 'ABYSS'; grade = null; }
   const coopRoom = roomMode !== 'solo';
-  const bestLine = asc ? t('我的最高记录 {v}', { v: asc.best ? `A${asc.best}` : '—' }) : '';
+  const bestLine = asc ? t('我的最高记录 {v}', { v: asc.best ? t('{n}阶', { n: asc.best }) : '—' }) : '';
   // a 规程 solo room (`grade` set): the 规程等级 rows instead of the difficulty cards, the brief and picture the grade's
   const graded = isGrade(grade);
   const ginfo = graded ? gradeInfo(/** @type {number} */ (grade)) : null;
@@ -1002,11 +1002,11 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
   useFitLine(labelRef, `${label}|${sub ? 1 : 0}|${busy === 'create' ? 1 : 0}|${readOnly ? 1 : 0}|${wait ? 1 : 0}`, { min: 14 });
   const nextStep = ascRoom && /** @type {AscPick} */ (asc).step < MAX_ASCENSION ? /** @type {AscPick} */ (asc).step + 1 : null;
   const defaultHint = ascMatch ? t('从等待最久的临界公开联合开始加入')
-    : nextStep ? (coopRoom ? t('通关后同盟全员解锁 A{n}', { n: nextStep }) : t('通关后解锁 A{n}', { n: nextStep }))
+    : nextStep ? (coopRoom ? t('通关后同盟全员解锁{n}阶', { n: nextStep }) : t('通关后解锁{n}阶', { n: nextStep }))
     : roomMode === 'solo' ? t('创建后即可开始模拟') : roomMode === 'match' ? t('寻找同一难度、规则和人数的公开联合与博士') : t('非公开同盟：创建后用邀请码邀请好友或添加 AI 队友');
   const ascSay = ascRoom ? /** @type {AscPick} */ (asc) : null;
-  const ascDesc = ascSay ? (ascSay.guest ? (ascSay.open ? t('由创建者选择（创建者已解锁至 A{n}）', { n: ascSay.open }) : t('由创建者选择'))
-    : t('在终极模拟的规则上加入 A{n} 及以下阶段的规则', { n: ascSay.step })) : null;
+  const ascDesc = ascSay ? (ascSay.guest ? (ascSay.open ? t('由创建者选择（创建者已解锁至{n}阶）', { n: ascSay.open }) : t('由创建者选择'))
+    : t('在终极模拟的规则上加入{n}阶及以下阶段的规则', { n: ascSay.step })) : null;
   return html`<${Modal} open=${true} onClose=${onClose} class="proto" veilClass="proto-veil">
     <div class="proto__body" style=${`--d-color:${ginfo ? ginfo.color : /** @type {Record<string, string>} */ (DIFFICULTY_COLORS)[difficulty]}`} data-difficulty=${difficulty} data-mode=${roomMode}>
       <div class="proto__bg" aria-hidden="true"></div>
@@ -1041,7 +1041,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
             : ascMatch ? html`<div class="proto-list" role="group" aria-label=${t('模拟难度')}>
               <${DifficultyCard} roomMode="coop" difficulty="ABYSS" selected=${true} onSelect=${() => {}} disabled=${readOnly || locked}
                 waiting=${waiting ? waiting('ABYSS') : null} rooms=${rooms ? rooms('ABYSS') : null}
-                asc=${{ name: t('临界模拟'), desc: t('固定为终极模拟'), effects: [t('阶段由创建者决定（A1–A{n}）', { n: MAX_ASCENSION }), bestLine] }} />
+                asc=${{ name: t('临界模拟'), desc: t('固定为终极模拟'), effects: [t('阶段由创建者决定（1–{n}阶）', { n: MAX_ASCENSION }), bestLine] }} />
             </div>`
             : html`<div class="proto-list" role="group" aria-label=${t('模拟难度')}>
             ${DIFFICULTIES.map((d) => html`<${DifficultyCard} key=${d} roomMode=${roomMode === 'solo' ? 'solo' : 'coop'} difficulty=${d} selected=${difficulty === d}

@@ -50,14 +50,14 @@ export function modeArt(difficulty, m = data.get('assets')) {
  * The capsule's 规则 | 难度 | 人数 parts. `name`: the difficulty's (or 规程等级's) name, the difficulty's own by default;
  * `code`: its AC-MP code, none when absent; `size`: none when null; `ids`: the waiting room's test ids; `quick`: a
  * 快速匹配 queue's target — 快速匹配 in the 规则 part (it takes any ruleset). `ascension`: a 临界 room's step — the 难度
- * part names it 「A{n}」 without a code, its name and light in the 临界 colour (maintainer decision 2026-12-21; the
+ * part names it 「{n}阶」 without a code, its name and light in the 临界 colour (maintainer decision 2026-12-21; the
  * 终极模拟 icon stays: a picture).
  * @param {{ art: ReturnType<typeof modeArt>, ruleset: RulesetLike, difficulty: string, name?: string | null,
  *   code?: string | null, size?: number | null, ids?: boolean, quick?: boolean, ascension?: number | null }} props
  */
 export function ModeSegs({ art, ruleset, difficulty, name = null, code = null, size = null, ids = false, quick = false, ascension = null }) {
   const asc = isAscensionStep(ascension);
-  if (asc) { name = `A${ascension}`; code = null; }
+  if (asc) { name = t('{n}阶', { n: ascension }); code = null; }
   const label = name ?? ((/** @type {Record<string, string>} */ (DIFFICULTY_NAMES))[difficulty] ? t((/** @type {Record<string, string>} */ (DIFFICULTY_NAMES))[difficulty]) : '');
   return [
     quick ? html`<span key="r" class="rs-mode__seg rs-mode__rules rtag--quick">${t('快速匹配')}</span>`

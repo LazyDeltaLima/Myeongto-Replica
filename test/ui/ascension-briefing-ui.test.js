@@ -55,25 +55,25 @@ test('the briefing\'s 临界 box: the rules in force at the step, the co-op or s
 
   const box = AscensionRulesInfo({ info: coop });
   assert.ok(classes(box).includes('crs') && classes(box).includes('crs--asc'), 'the custom rules box\'s part in the 临界 colour');
-  assert.equal(textOf(find(box, 'crs__h')).replace('CRITICAL RULES', ''), '临界临界规则 A4');
+  assert.equal(textOf(find(box, 'crs__h')).replace('CRITICAL RULES', ''), '临界临界4阶规则');
   const items = [...walk(box)].filter((n) => classes(n).includes('crs__i'));
-  assert.deepEqual(items.map(textOf), ['A1敌方攻击力 +10%、生命值 +8%（领袖除外）', 'A3敌方攻击力 +5%', 'A4领袖生命值 ×1.4']);
+  assert.deepEqual(items.map(textOf), ['1阶敌方攻击力 +10%、生命值 +8%（领袖除外）', '3阶敌方攻击力 +5%', '4阶领袖生命值 ×1.4']);
   const drawn = [...walk(MatchInfo({ model: model(PUB) }))].filter((n) => n.type === AscensionRulesInfo);
   assert.equal(drawn.length, 1, 'MatchInfo draws the box where a 自定义 match has its custom rules');
   const en = JSON.parse(read('public/i18n/en.json')), ko = JSON.parse(read('public/i18n/ko.json'));
-  for (const k of ['临界规则 A{n}', '临界 A{n}', '临界']) assert.ok(en[k] && ko[k], `${k}: en and ko`);
+  for (const k of ['临界{n}阶规则', '临界 {n}阶', '临界']) assert.ok(en[k] && ko[k], `${k}: en and ko`);
 });
 
 test('the difficulty tags name a 临界 match 「临界 An」 in the 临界 colour', () => {
   const tag = DifficultyTag({ difficulty: 'ABYSS', modeId: 'mode_multi_abyss', ascension: 4 });
-  assert.equal(textOf(find(tag, 'dtag__name')), '临界 A4');
+  assert.equal(textOf(find(tag, 'dtag__name')), '临界 4阶');
   assert.match(tag.props.style, /--d-color:var\(--ascension\)/);
   assert.equal(textOf(find(DifficultyTag({ difficulty: 'ABYSS', ascension: 0 }), 'dtag__name')), '终极模拟', 'no step: the difficulty');
 
   const chain = StepChain({ step: 1, of: 3, title: '确认本局信息', pub: PUB, season: DEFAULT_SEASON });
   const plate = find(chain, 'sh-mode');
-  assert.equal(textOf(plate), '临界 A4', `the briefing head's plate (${RULE})`);
-  if (classes(plate).includes('is-tag')) assert.equal(textOf(find(plate, 'dtag__name')), '临界 A4');
+  assert.equal(textOf(plate), '临界 4阶', `the briefing head's plate (${RULE})`);
+  if (classes(plate).includes('is-tag')) assert.equal(textOf(find(plate, 'dtag__name')), '临界 4阶');
   else assert.match(plate.props.style, /--mc:var\(--ascension\)/);
   assert.equal(find(chain, 'stephead__tags'), undefined, 'the plate names 临界: no 规则 tag beside it');
   assert.ok(find(StepChain({ step: 1, of: 3, title: 'x', pub: { ...PUB, ascension: undefined, ruleset: { preset: 'custom' } }, season: DEFAULT_SEASON }), 'stephead__tags'),

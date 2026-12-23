@@ -162,11 +162,11 @@ function AscensionResult({ res, myId }) {
   const o = useMemo(() => ascensionOutcome(res, myId, peekStatsRecords(), data.season()), [res, myId]);
   if (!o) return null;
   return html`<div class="crs crs--asc" data-testid="asc-result">
-    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('临界')}</span><span>${t('A{n} 通关', { n: o.step })}</span><${MicroLabel}>CRITICAL</${MicroLabel}></h3>
+    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('临界')}</span><span>${t('{n}阶通关', { n: o.step })}</span><${MicroLabel}>CRITICAL</${MicroLabel}></h3>
     <ul class="crs__list">
-      ${o.unlock ? html`<li class="crs__i"><b>${t('A{n} 已解锁', { n: o.unlock })}</b>${o.coop ? ` ${t('（同盟全员）')}` : null}</li>` : null}
-      ${o.best ? html`<li class="crs__i">${o.best.from ? tParts('最高记录 {from} → {to}', { from: `A${o.best.from}`, to: html`<b>A${o.best.to}</b>` })
-        : tParts('最高记录 {to}', { to: html`<b>A${o.best.to}</b>` })}</li>` : null}
+      ${o.unlock ? html`<li class="crs__i"><b>${t('{n}阶已解锁', { n: o.unlock })}</b>${o.coop ? ` ${t('（同盟全员）')}` : null}</li>` : null}
+      ${o.best ? html`<li class="crs__i">${o.best.from ? tParts('最高记录 {from} → {to}', { from: t('{n}阶', { n: o.best.from }), to: html`<b>${t('{n}阶', { n: o.best.to })}</b>` })
+        : tParts('最高记录 {to}', { to: html`<b>${t('{n}阶', { n: o.best.to })}</b>` })}</li>` : null}
       ${o.coop ? html`<li class="crs__i">${t('奖杯：终极模拟奖励 ×{mul}', { mul: o.mul.toFixed(2) })}</li>` : null}
     </ul>
   </div>`;

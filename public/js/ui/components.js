@@ -1111,8 +1111,8 @@ export function DifficultyIcon({ difficulty, class: cls }) {
 /** A 规程等级's name (docs/rules/ui.md 「규정 모드」): 极速模拟 or 规程等级 N. @param {number} grade */
 export const gradeName = (grade) => (grade === FAST_GRADE ? t('极速模拟') : t('规程等级 {n}', { n: grade }));
 
-/** The name of a 临界 step (「临界 A3」; feat, docs/rules/ui.md 「규칙 모드 — 임계」). @param {unknown} n */
-export const ascensionName = (n) => t('临界 A{n}', { n: String(n) });
+/** The name of a 临界 step (「临界 3阶」; feat, docs/rules/ui.md 「규칙 모드 — 임계」). @param {unknown} n */
+export const ascensionName = (n) => t('临界 {n}阶', { n: String(n) });
 
 /**
  * Difficulty tag: coloured glyph + name (标准/险境/绝境/终极模拟). With the match's `modeId` (and `season`, else the
