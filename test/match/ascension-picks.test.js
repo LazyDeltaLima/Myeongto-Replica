@@ -15,7 +15,8 @@ import { DATA, makeMatch } from './harness.js';
 
 const ASC = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1 };
 const COOP = { ...ASC, mode: 'coop', humans: 2 };
-const RELICS = ASCENSION_GRADES.flatMap((grade) => [1, 2, 3, 4].map((n) => ({ id: `r${grade}_${n}`, grade, name: `r${grade}_${n}` })));
+const relicTable = (perGrade) => ASCENSION_GRADES.flatMap((grade) => Array.from({ length: perGrade }, (_, i) => ({ id: `r${grade}_${i + 1}`, grade, name: `r${grade}_${i + 1}` })));
+const RELICS = relicTable(4);
 /** A match at the prep of `round` with `relics` standing in for the relic table. */
 function at(round, opts = {}, relics = RELICS) {
   const h = makeMatch({ seed: 7, ...ASC, ...opts });
@@ -130,10 +131,64 @@ test('no relic of the grade: the card is the whole pick', () => {
   h.m.dispose();
 });
 
-test('co-op: everybody chooses from the same three cards, relics are per seat; the deadline takes the weakest card and a random relic', () => {
+test('co-op: every seat draws its own cards and relics over 300 matches, by the rules of one player\'s three; the same seed offers the same', () => {
+  const COUNT = 300, SEATS = 4, TABLE = relicTable(8);
+  const ids = (list) => list.map((c) => c.id).join();
+  const open = (seed) => {
+    const h = makeMatch({ ...COOP, humans: SEATS, seed });
+    h.m.ascensionRelics = () => TABLE;
+    return h;
+  };
+  /** Every seat's offers of the three picks, played in the given order of the seats: seat → [cards, relics, cards, …]. */
+  const play = (h, order, idx) => {
+    const { m } = h, out = m.order.map(() => []);
+    for (const { round } of ASCENSION_PICKS) {
+      m.round = round;
+      for (const seat of order) {
+        const ps = m.order[seat], offer = () => ps.personalChoice.cards;
+        m.openAscensionPick(ps);
+        const cards = offer();
+        assert.deepEqual(cards.map((c) => c.grade), [1, 2, 3]);
+        assert.equal(new Set(cards.map((c) => c.axis)).size, 3, `three axes: ${ids(cards)}`);
+        const pool = enemyCardPool(ascensionPickOf(round), { types: m.factions, ...m.factions.schedule });
+        assert.ok(cards.every((c) => pool.includes(c)), `the match's filters: ${ids(cards)}`);
+        out[seat].push(ids(cards));
+        ps.personalChoice = null;
+        m.takeEnemyCard(ps, cards[idx(seat)]);
+        const relics = offer();
+        assert.equal(relics.length, 3);
+        assert.ok(relics.every((r) => r.grade === cards[idx(seat)].grade && !ps.relics.some((held) => held.id === r.id)), 'the grade\'s, none held');
+        out[seat].push(ids(relics));
+        ps.personalChoice = null;
+        m.takeRelic(ps, relics[0]);
+      }
+    }
+    m.dispose();
+    return out;
+  };
+  let sameCards = 0, sameRelics = 0, sharedCard = 0, pairs = 0;
+  for (let seed = 1; seed <= COUNT; seed++) {
+    const first = play(open(seed), [0, 1, 2, 3], () => 1);
+    assert.deepEqual(play(open(seed), [3, 1, 0, 2], () => 1), first, `seed ${seed}: the order of the players moves nothing`);
+    // another player's picks do not move seat 0's offers
+    assert.deepEqual(play(open(seed), [1, 2, 3, 0], (seat) => (seat ? 2 : 1))[0], first[0], `seed ${seed}: nor do the others' picks`);
+    for (let pick = 0; pick < 3; pick++) for (let a = 0; a < SEATS; a++) for (let b = a + 1; b < SEATS; b++) {
+      const [ca, cb] = [first[a][pick * 2], first[b][pick * 2]];
+      pairs++;
+      if (ca === cb) sameCards++;
+      if (ca.split(',').some((id) => cb.split(',').includes(id))) sharedCard++;
+      if (first[a][pick * 2 + 1] === first[b][pick * 2 + 1]) sameRelics++;
+    }
+  }
+  assert.ok(sameCards < pairs * 0.1 && sameRelics < pairs * 0.15, `two seats seldom see the same three: ${sameCards} / ${sameRelics} of ${pairs}`);
+  assert.ok(sharedCard > pairs * 0.1, `the pool is not shared out, one card may come to both: ${sharedCard} of ${pairs}`);
+});
+
+test('co-op: the prep opens each player\'s own offer; the deadline takes the weakest card and a random relic', () => {
   const h = at(4, COOP);
   const [a, b] = [h.ps('p_0'), h.ps('p_1')];
-  assert.deepEqual(a.personalChoice.cards.map((c) => c.id), b.personalChoice.cards.map((c) => c.id));
+  for (const ps of [a, b]) assert.deepEqual(ps.personalChoice.cards, h.m.enemyCardOffer(ps, 1));
+  assert.notDeepEqual(a.personalChoice.cards.map((c) => c.id), b.personalChoice.cards.map((c) => c.id));
   assert.equal(choose(h, 'p_0', 2).ok, true); // p_0 leaves its relics open, p_1 everything
   const offered = a.personalChoice.cards.map((r) => r.id);
   h.m.prepDeadline();
@@ -179,7 +234,9 @@ test('托管 switched on with the choice open: the AI resolves both steps and re
   const h = at(4, COOP);
   assert.equal(h.m.handle('p_1', { t: 'g.autoplay', on: true }).ok, true);
   const b = h.ps('p_1');
+  const weakest = b.personalChoice.cards[0].id;
   assert.ok(h.run(() => b.ready), 'ready');
+  assert.equal(b.enemyCards[0].id, weakest, 'of the seat\'s own offer');
   assert.deepEqual([enemyCard(b.enemyCards[0].id).grade, b.relics.length, b.personalChoice], [1, 1, null]);
   assert.equal(h.ps('p_0').personalChoice.kind, 'enemyCard', 'the other seat still chooses');
   h.invariants();
@@ -196,7 +253,7 @@ test('重新开始 with a choice open ends the match; the next one starts with n
   for (let seed = 8; seed < 16; seed++) {
     const m = makeMatch({ ...ASC, seed }).m;
     assert.deepEqual([m.order[0].enemyCards, m.order[0].relics, m.order[0].personalChoice], [[], [], null]);
-    offers.add(m.enemyCardOffer(1).map((c) => c.id).join());
+    offers.add(m.enemyCardOffer(m.order[0], 1).map((c) => c.id).join());
     m.dispose();
   }
   assert.ok(offers.size > 4, 'the seed decides the offer');

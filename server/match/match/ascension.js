@@ -5,10 +5,10 @@
 // (ps.personalChoice, `kind` 'enemyCard' / 'relic'; match/spDraft.js): g.choice picks, Ready is refused while one is open,
 // and the prep's deadline or the AI playing the seat resolves both (ascensionDefaultPick).
 //
-// Every draw has a stream of its own, derived from the match seed and what is drawn, so no other draw of the match moves
-// and nobody's pace or picks change what a seat is offered:
-//   the cards  one draw per match and pick: every player chooses from the same three
-//   the relics per seat, without those the seat already holds
+// Every draw is a seat's own, cards and relics alike (maintainer decision 2026-12-23): its stream is derived from the match
+// seed, what is drawn and the seat, so no other draw of the match moves and nobody's pace or picks change what another seat
+// is offered. The seats do not share the pool out: two players may be offered the same card or relic. A seat is not
+// offered a relic it already holds.
 // What a player holds: ps.enemyCards and ps.relics ({ id, round }, in pick order), shown by m.private and by the player's
 // row of m.public (ascensionView). An eliminated player keeps them as a record.
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
@@ -67,13 +67,13 @@ export function drawEnemyCards(rng, pool) {
 }
 
 export class MatchAscension {
-  /** A stream of the picks' own: `what` names the draw. @param {string} what @returns {Rng} @this {Match} */
-  _ascensionRng(what) { return createRng(deriveSeed(this.seed, `ascension:${what}`)); }
+  /** The player's own stream of one draw: `what` names the draw. @param {PlayerState} ps @param {string} what @returns {Rng} @this {Match} */
+  _ascensionRng(ps, what) { return createRng(deriveSeed(this.seed, `ascension:${what}:${ps.seat}`)); }
 
-  /** The three cards of pick 1–3, weakest first. @param {number} pick @this {Match} */
-  enemyCardOffer(pick) {
+  /** The three cards the player is offered at pick 1–3, weakest first. @param {PlayerState} ps @param {number} pick @this {Match} */
+  enemyCardOffer(ps, pick) {
     const schedule = /** @type {import('../waves.js').WaveFactions} */ (this.factions).schedule;
-    return drawEnemyCards(this._ascensionRng(`cards:${pick}`), enemyCardPool(pick, { types: this.factions, ...schedule }));
+    return drawEnemyCards(this._ascensionRng(ps, `cards:${pick}`), enemyCardPool(pick, { types: this.factions, ...schedule }));
   }
 
   /**
@@ -83,7 +83,7 @@ export class MatchAscension {
   openAscensionPick(ps) {
     const pick = this.ascension !== null ? ascensionPickOf(this.round) : 0;
     if (!pick || !ps.alive || ps.personalChoice || ps.enemyCards.some((c) => c.round === this.round)) return;
-    const cards = this.enemyCardOffer(pick);
+    const cards = this.enemyCardOffer(ps, pick);
     if (!cards) { this.reportError(`ascension pick ${pick}`, new Error('no three cards of different axes')); return; }
     ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'enemyCard', sourceItemId: null, cards };
     ps.dirty();
@@ -105,7 +105,7 @@ export class MatchAscension {
   offerRelicChoice(ps, grade) {
     const pool = this.ascensionRelics().filter((r) => r.grade === grade && !ps.relics.some((h) => h.id === r.id));
     if (!pool.length) return;
-    const cards = this._ascensionRng(`relics:${this.round}:${ps.seat}`).shuffle(pool).slice(0, RELIC_OFFER_SIZE);
+    const cards = this._ascensionRng(ps, `relics:${this.round}`).shuffle(pool).slice(0, RELIC_OFFER_SIZE);
     ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'relic', sourceItemId: null, cards };
   }
 
@@ -120,7 +120,7 @@ export class MatchAscension {
    * @this {Match}
    */
   ascensionDefaultPick(ps, pending) {
-    if (pending.kind === 'relic') return this._ascensionRng(`relicDefault:${this.round}:${ps.seat}`).int(pending.cards.length);
+    if (pending.kind === 'relic') return this._ascensionRng(ps, `relicDefault:${this.round}`).int(pending.cards.length);
     return pending.cards.reduce((low, c, i) => (c.grade < pending.cards[low].grade ? i : low), 0);
   }
 
