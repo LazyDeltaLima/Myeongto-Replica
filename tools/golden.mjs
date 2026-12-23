@@ -27,7 +27,7 @@
 //            ended at 200 game s) and 联防 fields (1 and 2 helpers on a battle stage, both halves, and 4 / 3 on the 8-player
 //            mode's wide fields; carried HP / SP, a knocked-out operator, two leakers' enemies with a summoned-only kind
 //            and a bounty)
-//   matches  26 matches run to the end in virtual time with the match's default bot rehearsal: 17 bot-only (solo 标准 /
+//   matches  28 matches run to the end in virtual time with the match's default bot rehearsal: 17 bot-only (solo 标准 /
 //            险境 / 绝境 / 终极 ×2 seeds, co-op 2 / 3 / 4 / 8 — the 8-player mode —, one server-run combat match, two with
 //            LP and layers raised at the
 //            first prep so they reach the Hidden Core), one co-op match whose human seat (AI 托管, offline: its
@@ -35,7 +35,8 @@
 //            one whose human seat slots 自选 picks (four of our picks; its 调度中心 at level 5 from the first prep):
 //            its shop sells them and its AI fields them (0.2.0 自选编队, the digest's `diy`); two under 自定义 rules (shared/ruleset.js): a
 //            co-op one of the match-flow settings and a boosted solo one of the battle settings (the digest's `custom`);
-//            two boosted 飞升 ones (solo A10, co-op A5; the digest's `ascension`)
+//            four boosted 飞升 ones (the digest's `ascension` and `picks`): a solo A10 and a co-op A5 with the AI's default cards,
+//            a solo A1 and a co-op A5 whose seats take a card of every axis
 //   standins 10 battles: every NORMAL chess record (normal + elite, 110) fielded as its 补位 stand-in (PlayerBattleInput
 //            standIn: true — DATA.md §18: the stand-in's body, its backup skill / module, its kit by charId; all 17
 //            stand-ins and every skill a chess names for them), 12 per battle by strength band, laid out by the stand-in's
@@ -97,7 +98,7 @@ import { GEO, LARGE_SEATS, modeIdFor } from '../shared/constants.js';
 import { wideOffsets, wideRect } from '../server/sim/wideStage.js';
 import { DEFAULT_SEASON, seasonFeature } from '../shared/seasons.js';
 import { ASCENSION_PRESET } from '../shared/ruleset.js';
-import { ENEMY_CARDS } from '../shared/ascensionCards.js';
+import { ENEMY_CARDS, ascensionPickOf } from '../shared/ascensionCards.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** The default player's 潜能 / 练度 of every owned operator (shared/potential.js; the owner's decision of 2026-10-08). */
@@ -828,9 +829,15 @@ export function matchScenarios() {
   // boosted solo A10 and a boosted co-op A5 — the step's enemy effects every round, the leaders' share, the leader pool
   out.push({ id: 'asc-solo-ABYSS-13-A10-boosted', mode: 'solo', difficulty: 'ABYSS', bots: 1, seed: 13, boost: { lp: 400, layers: 300 }, ascension: 10 });
   out.push({ id: 'asc-coop2-ABYSS-15-A5-boosted', mode: 'coop', difficulty: 'ABYSS', bots: 2, seed: 15, boost: { lp: 400, layers: 300 }, ascension: 5 });
+  // the three picks (shared/ascensionCards.js), each seat taking a card of every axis: the 赋予 / 来袭 / 编成 cards change its own
+  // waves only, and in the co-op one (fewer layers: the boards leak) granted enemies reach 联防. The two above take the AI's default
+  out.push({ id: 'asc-solo-ABYSS-26-A1-cards', mode: 'solo', difficulty: 'ABYSS', bots: 1, seed: 26, boost: { lp: 400, layers: 300 }, ascension: 1,
+    cards: [['grant', 'raid', 'formation']] });
+  out.push({ id: 'asc-coop2-ABYSS-33-A5-cards', mode: 'coop', difficulty: 'ABYSS', bots: 2, seed: 33, boost: { lp: 400, layers: 100 }, ascension: 5,
+    cards: [['grant', 'raid', 'formation'], ['raid', 'formation', 'grant']] });
   const humanAbout = (h) => (h.notOwned ? ` + 1 human seat (AI 托管) without ${h.notOwned.length} operators (补位 stand-ins)`
     : ` + 1 human seat (AI 托管) with ${Object.keys(h.diy || {}).length} 自选 picks${h.shopLevel ? ` and its 调度中心 at level ${h.shopLevel} from the first prep` : ''}`);
-  return out.map((m) => ({ ...m, family: 'matches', kind: 'match', about: `${m.mode} ${m.difficulty}, ${m.bots} bot seat(s)${m.human ? humanAbout(m.human) : ''}, seed ${m.seed}${m.clientCombat === false ? ', server-run combat' : ''}${m.boost ? `, LP ${m.boost.lp} and ${m.boost.layers} layers per bond from the first prep` : ''}${m.custom ? `, 自定义 rules ${JSON.stringify(m.custom)}` : ''}${m.ascension ? `, 飞升 A${m.ascension}` : ''}` }));
+  return out.map((m) => ({ ...m, family: 'matches', kind: 'match', about: `${m.mode} ${m.difficulty}, ${m.bots} bot seat(s)${m.human ? humanAbout(m.human) : ''}, seed ${m.seed}${m.clientCombat === false ? ', server-run combat' : ''}${m.boost ? `, LP ${m.boost.lp} and ${m.boost.layers} layers per bond from the first prep` : ''}${m.custom ? `, 自定义 rules ${JSON.stringify(m.custom)}` : ''}${m.ascension ? `, 飞升 A${m.ascension}` : ''}${m.cards ? `, the seats' cards ${m.cards.map((c) => c.join(' / ')).join(' and ')}` : ''}` }));
 }
 
 /**
@@ -915,6 +922,19 @@ export function runMatch(cfg) {
     ...(cfg.ascension ? { ruleset: { preset: ASCENSION_PRESET }, ascension: cfg.ascension } : null),
   });
   if (cfg.human) m.players.get('h_0').autoplay = true;
+  // 飞升: the enemy card a seat takes at each of its picks (cfg.cards: per seat, the axis of the 1st / 2nd / 3rd pick; every offer
+  // holds one card of each axis), through the match's own g.choice handler; without cfg.cards the AI takes its default, the weakest
+  const takeCards = () => {
+    const pick = ascensionPickOf(m.round);
+    if (!cfg.cards || !pick) return;
+    m.order.forEach((ps, i) => {
+      if (!ps.alive) return;
+      const open = ps.personalChoice;
+      const axis = cfg.cards[i][pick - 1];
+      const idx = open?.kind === 'enemyCard' ? open.cards.findIndex((c) => c.axis === axis) : -1;
+      if (idx < 0 || !m.pickPersonalChoice(ps, idx, open.id).ok) throw new Error(`golden match ${cfg.id}: round ${m.round}, seat ${i} could not take its ${axis} card`);
+    });
+  };
   // 确定自选编队 (盟约 too since maintainer decision 2026-11-19; match/diyChoose.js): the seat on AI 托管 is ready at once and
   // fields what it chose, so it has chosen its whole 自选编队 (MATCH_DIY: two per tier, the step's limit) beforehand
   if (cfg.human?.diy && m.gd.diyChoose) m.players.get('h_0').diyChosen = Object.keys(m.players.get('h_0').diyLineup || {});
@@ -960,6 +980,7 @@ export function runMatch(cfg) {
         h.shop.upgradePrice = m.gd.upgradeBase(h.shop.level) ?? 0;
         h.rollShop({ keepFrozen: false });
       }
+      if (m.phase === 'PREP') takeCards();
       // funds when the prep opens (income in, nothing bought yet: the bots play their prep in later callbacks)
       if (m.phase === 'PREP') for (const ps of m.order) prepFunds[ps.playerId] = ps.funds;
       if (m.phase === 'SETTLE') {
@@ -1014,7 +1035,8 @@ export function runMatch(cfg) {
     players,
   };
   if (cfg.custom) digest.custom = { rules: m.ruleset.custom, lastRound: m.gd.lastRound, hiddenBossId: m.hiddenBossId ?? null };
-  if (cfg.ascension) digest.ascension = m.ascension;
+  // the step, and what every seat holds of the three picks (card and relic ids, in pick order)
+  if (cfg.ascension) { digest.ascension = m.ascension; digest.picks = Object.fromEntries(m.order.map((ps) => [ps.playerId, m.ascensionView(ps)])); }
   if (cfg.human?.notOwned) digest.standIns = { notOwned: [...m.players.get('h_0').standIns], rounds: standIns };
   if (cfg.human?.diy) {
     const h = m.players.get('h_0');

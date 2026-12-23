@@ -330,7 +330,34 @@ top-player variant for solo, the co-op model for 4 players) against 终极 [ASSU
 
 Every step's effects reach every enemy from round 1 (escorts and 特训 enemies included); their HP buffs skip the 器物
 hit-count keys as 补给线's do. The co-op column was measured before the three card / relic picks moved to rounds 4 / 7 / 10
-and before A1's effect; the solo column with both. The picks themselves are not in the match yet.
+and before A1's effect; the solo column with both. A step's row counts the three picks too (its yardstick cards, not the table
+below).
+
+**飞升's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「승천 세 회차의 카드」): the change of the
+clear rate when a player holds that one card and nothing else of 飞升 — solo 终极 without a step, the maintainer's play model
+(average player), average / bad luck in %p, a single value = average luck only; the base clears 69.3 % / 51.0 %, ±1.96 SE 2–4
+[ASSUMED·관리자 플레이 모델]. The grade is this size in its own pick. A card is named by its id without `asc<pick>_<grade>_`; what it
+does stands in the table of that file alone.
+
+| pick (rounds) | grade | 编成 | 来袭 | 赋予 |
+|---|---|---|---|---|
+| 1 (4–6) | 3 | `count` −8.3 / −5.7 · `elite_half` −6.7 / −7.0 · `upgrade` −6.7 / −6.0 | `breadwinner_add` −8.0 / −8.7 · `sentinel_swap` −6.3 / −4.7 · `breadwinner_swap` −6.0 / −5.0 | `delay` −10.5 / −9.2 · `dodge_all` −8.0 / −6.3 |
+| | 2 | `upgrade_half` −5.0 / −4.7 | `herald_add` −5.3 / −5.3 | `delay` −4.8 / −5.7 |
+| | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.0 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
+| 2 (7–9) | 3 | `elite_half` −7.0 / −5.0 | `breadwinner_add` −6.0 / −4.3 | `delay` −7.9 / −8.4 |
+| | 2 | `upgrade` −4.7 | `sentinel_swap` −5.0 / −4.7 | `delay` −4.2 / −4.2 · `dodge_all` −5.7 / −5.7 |
+| | 1 | `elite_all` −0.7 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.7 · `dodge` −2.7 · `resUp` −2.7 · `regen` −2.0 · `revenge` −2.0 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
+| 3 (10–13) | 3 | `count` −13.0 / −13.0 · `upgrade` −6.0 / −6.0 | — | `delay` −5.3 / −3.7 |
+| | 2 | — | `sentinel_swap` −3.3 / −4.0 | `delay` −4.8 / −2.6 · `dodge_all` −5.0 / −4.3 · `stealth` −2.7 · `regen` −2.7 |
+| | 1 | `elite_half` −2.0 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 |
+
+`delay` is counted over the matches that may offer it (no 寒霜 elite and no 频次 round in the card's rounds). The cards were
+measured before they were in the match, by a tool that changed the waves itself; on the same runs (2026-12-23, 100 a card)
+the match's own cards end every run the same for seven of ten cards (`count` of picks 1 and 3, `elite_half`,
+`upgrade_half`, `breadwinner_add`, `delay`, `dodge_all`). `herald_add` and `sentinel_swap` differ by nothing measurable
+(−0.7 ± 1.6 over 300 runs: the sentinel's alarm comes 0.1–0.3 s after the hit). `regen` is weaker than its row: the tool
+also refilled an enemy that had fallen into its hit-count form (深池逐火战士, 深池逐火护卫), which nothing could kill then; the match
+leaves it out, and pick 3's `regen` is 0.0 on average luck there (tool −2.7, difference 2.7 ± 1.8 over 300 runs).
 
 ---
 
