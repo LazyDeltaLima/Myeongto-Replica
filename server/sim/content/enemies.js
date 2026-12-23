@@ -113,6 +113,7 @@
 //                   (factions.json): its kits, its kit-only constants and its part of KITS
 //   bounty.js       the main-story enemies only 规程's 悬赏 cards bring (not the bounty leaders below)
 //   leaders.js      bounty (悬赏) leaders: kitLeaderMisc (single form) and the multi-form kits
+//   grants.js       the effects a 飞升 match's 赋予 cards give an enemy, whatever its key (`mods.grant`)
 // Every name this file exported before the split is still exported from here.
 
 import { TICK, BUFF_PRIO } from '../constants.js';
@@ -128,6 +129,7 @@ import { FLY_KITS } from './enemies/fly.js';
 import { SPECIAL_KITS } from './enemies/special.js';
 import { BOUNTY_KITS } from './enemies/bounty.js';
 import { LEADER_KITS } from './enemies/leaders.js';
+import { grantAbilities } from './enemies/grants.js';
 import { hypot } from '../detmath.js';
 import { enemyHasAttack, enemyCastStand, interruptEnemyCast, palsyInterrupt, enemyTurnToward, enemyFaceFront } from '../ai.js';
 
@@ -278,10 +280,12 @@ export function registerMeta() {}
 /** @param {Battle} b @param {Unit} e */
 function onSpawn(b, e) {
   const kit = KITS[e.defId];
-  if (typeof kit !== 'function') return;
-  const ab = abOf(b, e);
-  const list = safe(b, e, () => kit(ab, e, b)) || [];
-  attach(b, e, list);
+  if (typeof kit === 'function') {
+    const ab = abOf(b, e);
+    attach(b, e, safe(b, e, () => kit(ab, e, b)) || []);
+  }
+  // a 飞升 match's 赋予 card, on top of the enemy's own abilities (enemies/grants.js)
+  if (e.mods?.grant) attach(b, e, safe(b, e, () => grantAbilities(e.mods?.grant)) || []);
 }
 
 /** @param {Battle} b @param {HitEv} c */

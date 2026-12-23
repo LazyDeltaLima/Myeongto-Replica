@@ -9,7 +9,7 @@
 /** @import { MatchField } from './common.js' */
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
-import { cardWave, withBounties, markBounties } from '../waves.js';
+import { cardWave, grantSpawns, withBounties, markBounties } from '../waves.js';
 import { planUnite } from '../unite.js';
 import { FieldRunner, DeadBattle } from '../fields.js';
 import { DELAYS } from './common.js';
@@ -72,6 +72,7 @@ export class MatchCombat {
    */
   _normalOpts(ps, { preview = false, board = ps.board } = {}) {
     const own = this.waveFor(ps);
+    const card = this.activeEnemyCard(ps, this.round);
     const wave = /** @type {Record<string, any>} */ (preview ? structuredClone(own) : own);
     if (preview) ps = previewPlayer(ps, board);
     const input = ps.battleInput({ side: 'L', colOffset: 0 });
@@ -91,7 +92,7 @@ export class MatchCombat {
       rect: { ...GEO.NORMAL_RECT },
       timeLimit: wave.timeLimit,
       players: [ev.input && typeof ev.input === 'object' ? ev.input : input],
-      spawns: this._sanitizeSpawns(Array.isArray(ev.spawns) ? ev.spawns : spawns, ps.playerId),
+      spawns: grantSpawns(card, this._sanitizeSpawns(Array.isArray(ev.spawns) ? ev.spawns : spawns, ps.playerId)),
       routes: wave.routes,
       sharedBoss: null,
       flags: { layerGainsEnabled: true, ...this.gd.dp, ...simRuleFlags(this.ruleset, this.ascension) },

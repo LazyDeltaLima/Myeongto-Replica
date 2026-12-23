@@ -39,7 +39,8 @@
 // (flyer) action (else action 0), inserted among that action's own units at floor((i+1)·len/(n+1)), and the whole list
 // is spread over the action window (client `_InsertSpActionToNormal` + `_CalculateActionPredelay`, decoded).
 // 飞升 cards (cardWave; feat): a player's 编成 / 来袭 card changes that player's copy of a normal round's wave before the bounties
-//   join it — never a leader round's, never the 联防 one.
+//   join it — never a leader round's, never the 联防 one. A 赋予 card marks the finished list instead (grantSpawns), and its
+//   effect stays on a leaked enemy.
 // 联防 (buildUniteWave): walkers → the escaped template's `lrsldr` action, flyers → `yokai`, tokens → `gopro_2` /
 // `lazerd` (else action 0); owner k starts 0.5·k s after the action, units step min(max(W/M, 0.05·W), 5 s) with M the
 // largest owner group (client `_CalculateActionPredelayConsiderUid`, decoded).
@@ -550,7 +551,7 @@ function hostAction(gd, wave, { fly, token = false }) {
 
 /**
  * A normal round's wave as a player's 飞升 card changes it (feat, shared/ascensionCards.js; docs/rules/sim.md 「승천 세
- * 회차의 카드」): the wave itself when the card leaves it as it is (赋予, or nothing to change), else a copy — the wave is
+ * 회차의 카드」): the wave itself when the card leaves it as it is (赋予 — grantSpawns —, or nothing to change), else a copy — the wave is
  * shared by the players and is never edited. Only the placeholder actions change (R1's literal enemies and the tokens stay), and an
  * action keeps its window: its units are spread over it as templateSpawns does.
  *   count  +`add` units an action, up to the most the count formula gives (generation.maxReplacedEnemyCount)
@@ -727,6 +728,22 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
 export function markBounties(season, specs) {
   if (!seasonFeature(season, 'bountyMark')) return specs;
   return specs.map((s) => (s?.mods?.bountyId != null ? { ...s, mods: { ...s.mods, bountyMark: true } } : s));
+}
+
+/** Whom a 赋予 card reaches: the spawn's slot class (`mods.slot`; a 悬赏 unit's is its own class). */
+const GRANT_SLOTS = Object.freeze({ elite: ['E', 'EF'], eliteGround: ['E'], normalElite: ['N', 'NF', 'E', 'EF'] });
+
+/**
+ * Spawn specs with a 赋予 card's effect on the enemies it is for: `mods.grant` = the card's id, which the sim plays
+ * (sim/content/enemies/grants.js) and a leak takes along into 联防. Unchanged for any other card. Run it on the finished list:
+ * the bounties are in it, a “神秘顾客” swap (no slot) stays out.
+ * @template {{ mods?: Record<string, unknown> }} S
+ * @param {EnemyCard | null} card @param {S[]} specs @returns {S[]}
+ */
+export function grantSpawns(card, specs) {
+  if (card?.rule.kind !== 'grant') return specs;
+  const slots = GRANT_SLOTS[card.rule.who];
+  return specs.map((s) => (slots.includes(/** @type {string} */ (s.mods?.slot)) ? { ...s, mods: { ...s.mods, grant: card.id } } : s));
 }
 
 /**

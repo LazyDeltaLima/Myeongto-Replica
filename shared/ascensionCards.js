@@ -31,7 +31,8 @@ export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.rou
 
 /**
  * What a card does to the wave.
- * (waves.js cardWave plays count / elite / raid)
+ * (server/match/waves.js cardWave plays count / elite / raid; its grantSpawns marks the enemies of a grant and
+ * server/sim/content/enemies/grants.js gives them the effect)
  *   count  every placeholder action of the wave gets `add` units more, five at most
  *   elite  that `share` of the normal (N / NF) actions spawns the round's elite instead — with the normal enemy's own
  *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
@@ -52,7 +53,7 @@ export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.rou
  * The effects a 赋予 card gives, each the one of an official enemy:
  *   delay       寒霜's aura: the operators within `radius` attack at × (1 + value) — the value is the card's own
  *   stealth     隐匿 with no time limit, ground elites only
- *   regen       `value` HP per second (never on the hit-count enemies of the 频次 type)
+ *   regen       `value` HP per second (never while the enemy dies by hits taken: the 频次 type, a husk)
  *   defUp       御4's aura: DEF +value for the other enemies within `radius`
  *   resUp       护障's aura: RES +value for them
  *   dodge       physical and Arts dodge `value`

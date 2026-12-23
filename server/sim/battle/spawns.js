@@ -14,8 +14,9 @@
  * A kill bounty (a 悬赏 card's enemy, a 鸭爵 swap): its coins and the card's owner (economy.js _bountyPayee).
  * @typedef {{ coins: number, ownerPlayerId?: string | null }} Bounty
  * An enemy's stat multipliers (spawnEnemy `mods`); `aspdAdd` = attack speed added to the data's (a round's
- * `enemy_attribute_add` attack_speed, config enemyScale `aspdAdd`).
- * @typedef {{ hpMul?: number, atkMul?: number, defMul?: number, resMul?: number, speedMul?: number, aspdAdd?: number }} EnemyMods
+ * `enemy_attribute_add` attack_speed, config enemyScale `aspdAdd`); `grant` = the 赋予 card it carries (content/enemies/grants.js).
+ * @typedef {{ hpMul?: number, atkMul?: number, defMul?: number, resMul?: number, speedMul?: number, aspdAdd?: number,
+ *   grant?: string }} EnemyMods
  * A queued spawn (`_pending`, in time order).
  * @typedef {{ time: number, enemyKey: string, routeIndex: number, route: object | null, mods: EnemyMods | null,
  *   sourcePlayerId: string | null, bounty: Bounty | null, tag: string | null, ownerPlayerId: string | null,

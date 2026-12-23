@@ -806,12 +806,12 @@ function statue(ab) {
 }
 
 /**
- * Bleeding on hit (逐腐兽): arts damage per second, removed by healing. A tick selects nobody (`ignoreSelect`): it keeps
- * hurting an ally that took off (起飞) after the bleed landed; so do the other enemy debuff DoTs (沙狱, burnDot, 淤困).
- * @param {AbState} ab @returns {EnemyAbility}
+ * Bleeding on hit (逐腐兽): `dmg` arts damage per second for `dur` s, removed by healing. A tick selects nobody
+ * (`ignoreSelect`): it keeps hurting an ally that took off (起飞) after the bleed landed; so do the other enemy debuff DoTs
+ * (沙狱, burnDot, 淤困).
+ * @param {number} dmg @param {number} dur @returns {EnemyAbility}
  */
-function bleed(ab) {
-  const dmg = T(ab, 'Bleeding.attack@bleeding_damage') ?? 0, dur = T(ab, 'Bleeding.attack@duration') ?? 0;
+function bleedOnHit(dmg, dur) {
   return {
     dealt(c, b, e) {
       if (!(dmg > 0 && dur > 0)) return;
@@ -822,6 +822,9 @@ function bleed(ab) {
     },
   };
 }
+
+/** 逐腐兽's own bleed. @param {AbState} ab @returns {EnemyAbility} */
+const bleed = (ab) => bleedOnHit(T(ab, 'Bleeding.attack@bleeding_damage') ?? 0, T(ab, 'Bleeding.attack@duration') ?? 0);
 
 /**
  * 【污染秽蚀】 zone (PRTS 萨卡兹枯朽战士 / 萨卡兹枯朽战车: "范围内位于低地/高地的我方干员和召唤物每秒受到50/25点真实普通伤害
@@ -1095,6 +1098,6 @@ export {
   stealth, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
   noAirTargets, resist, immuneTo, spSkill, spPool, spSkillHit, stunSkill, blockerOnly, reachTargets, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
-  unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
+  unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, bleedOnHit, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
   kitPrisoner, kitDeathSpawn, deadSpawnSpot, kitStun3, kitSelfFear, kitEmber, kitPolluted,
 };

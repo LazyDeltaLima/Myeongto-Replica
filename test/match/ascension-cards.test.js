@@ -1,16 +1,19 @@
-// test/match/ascension-cards.test.js — what the 编成 and 来袭 cards of a 飞升 match do to a player's own waves (feat;
-// server/match/waves.js cardWave, match/combat.js waveFor; docs/rules/sim.md 「승천 세 회차의 카드」): every rule over many
-// drawn waves, a card's units beside a bounty's, and the real match — the preview and the battle of the holder only, in the
-// card's own rounds only, never on a leader round.
+// test/match/ascension-cards.test.js — what the enemy cards of a 飞升 match do to a player's own waves (feat;
+// server/match/waves.js cardWave / grantSpawns, match/combat.js waveFor, sim/content/enemies/grants.js; docs/rules/sim.md
+// 「승천 세 회차의 카드」): every rule over many drawn waves, a card's units beside a bounty's, and the real match — the
+// preview and the battle of the holder only, in the card's own rounds only, never on a leader round; a 赋予 card's effect
+// on the enemies it is for, and still on them in 联防.
 // A card is put into ps.enemyCards here: the tests rely on what a player holds, not on what it was offered.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENEMY_CARDS, enemyCard } from '../../shared/ascensionCards.js';
-import { buildNormalWave, cardWave, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
+import { buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { createRng, deriveSeed } from '../../server/sim/rng.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
-import { DATA, makeMatch } from './harness.js';
+import { enemyStealthed } from '../../server/sim/targeting.js';
+import { DataSource } from '../../server/sim/simdata.js';
+import { DATA, makeMatch, give, chessOfTier, legalTileFor } from './harness.js';
 
 const ASC = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1 };
 const gd = new GameData(DATA, 'mode_single_abyss');
@@ -115,12 +118,18 @@ test('来袭: the season\'s data has every card\'s enemy as an enemy a wave spaw
 });
 
 /** The real battle of a player holding the card `id` in round `round`, stepped `each(battle)` until it returns true. */
-function raidBattle(id, round, each) {
+function cardBattle(id, round, each, { unit = false } = {}) {
   const h = makeMatch({ seed: 7, ...ASC });
-  h.start().toPrep(round);
+  // (an empty board loses round 4: a later round is set by hand)
+  h.start().toPrep(Math.min(round, 4));
+  if (h.m.round !== round) { h.m.round = round; h.m.wave = buildNormalWave(h.m.gd, createRng(1), h.m.factions, round); }
   const ps = h.m.alivePlayers()[0];
   ps.personalChoice = null; ps.bounties = [];
   ps.enemyCards = [{ id, round }];
+  if (unit) {
+    const chess = chessOfTier(1, (c) => c.position === 'MELEE').find((x) => h.m.pool.has(x));
+    assert.ok(give(h.m, ps, chess, 'board', legalTileFor(h.m, ps, chess)));
+  }
   const battle = createBattleFromSpec(buildBattleSpec({ ...h.m._normalOpts(ps), data: h.m.ds }), undefined, { recordEvents: false, quiet: true });
   let done = false;
   for (let i = 0; i < 30 * 200 && !battle.finished && !done; i++) { battle.step(); done = !!each(battle); }
@@ -129,7 +138,7 @@ function raidBattle(id, round, each) {
 const alive = (b, key) => b.enemies.filter((e) => e.alive && (!key || e.defId === key));
 
 test('来袭：搏命养家者: the enemies around one take ×0.75 physical and Arts damage in the holder\'s real battle', () => {
-  raidBattle('asc1_3_breadwinner_add', 4, (b) => {
+  cardBattle('asc1_3_breadwinner_add', 4, (b) => {
     const [u] = alive(b, UBBA), buff = u?.findBuff(`ab:ubba:${u.id}`);
     if (!buff) return false;
     assert.ok(buff.mods.physTakenMul === 0.75 && buff.mods.artsTakenMul === 0.75);
@@ -140,7 +149,7 @@ test('来袭：搏命养家者: the enemies around one take ×0.75 physical and 
 test('来袭：萨卡兹哨兵: a first hit it always outlives, then one alarm: ATK and DEF +30 % for every enemy there, for good, a later one without', () => {
   let hurtAt = 0, rung = 0, later = 0, e0 = null;
   const rang = [];
-  raidBattle('asc1_3_sentinel_swap', 4, (b) => {
+  cardBattle('asc1_3_sentinel_swap', 4, (b) => {
     const [u] = alive(b, SENTINEL);
     if (!hurtAt) {
       if (!u || alive(b).length < 2) return false;
@@ -175,7 +184,7 @@ test('来袭：萨卡兹哨兵: a first hit it always outlives, then one alarm: 
 
 test('来袭：游击队传令兵: every enemy, itself and each newcomer, has ATK +10 % and DEF +100 per 传令兵, until that one leaves', () => {
   let newcomer = false, gone = 0, first = null;
-  raidBattle('asc1_2_herald_add', 4, (b) => {
+  cardBattle('asc1_2_herald_add', 4, (b) => {
     const hs = alive(b, HERALD);
     if (gone) { for (const e of alive(b)) assert.ok(!e.findBuff(`ab:sotidp:${gone}`), 'its buff went with it'); return true; }
     if (!hs.length) return false;
@@ -199,6 +208,155 @@ test('a 赋予 card and an enemy the data lacks leave the wave as it is', () => 
   for (const c of ENEMY_CARDS.filter((x) => x.rule.kind === 'grant')) assert.ok(cardWave(gd, wave, c.rule) === wave);
   assert.ok(cardWave(gd, wave, { kind: 'raid', mode: 'swap', enemy: 'enemy_none', count: 1 }) === wave);
   assert.ok(cardWave(gd, wave, null) === wave);
+});
+
+const GRANTS = ENEMY_CARDS.filter((c) => c.rule.kind === 'grant');
+const grantCard = (grant) => GRANTS.find((c) => c.rule.grant === grant && c.rule.who !== 'normalElite');
+
+test('赋予: the effect goes to the elites\' actions, 隐匿 to the ground ones, the one dodge card to the normal ones too; a bounty counts by its own class', () => {
+  const SLOTS = { elite: 'E EF', eliteGround: 'E', normalElite: 'N NF E EF' };
+  const seen = {};
+  const bounty = { id: 'b1', card: { enemyKey: 'enemy_1042_frostd', count: 1, coin: 3 } };
+  for (const card of GRANTS) for (const { r, wave, at } of waves(10)) {
+    const plain = withBounties(gd, r, wave, [bounty], 'p_0'), before = structuredClone(plain);
+    const out = grantSpawns(card, plain);
+    assert.deepEqual(plain, before, `${at}: the list given is not edited`);
+    out.forEach((s, i) => {
+      const slot = plain[i].mods.slot, mine = SLOTS[card.rule.who].split(' ').includes(slot);
+      assert.deepEqual(s, mine ? { ...plain[i], mods: { ...plain[i].mods, grant: card.id } } : plain[i], `${card.id} ${at} ${slot}`);
+      if (mine) seen[`${card.rule.who} ${slot}`] = true;
+      if (s.tag === 'bounty') assert.equal(slot, 'EF');
+    });
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['elite E', 'elite EF', 'eliteGround E', 'normalElite E', 'normalElite EF', 'normalElite N', 'normalElite NF']);
+  const { wave } = waves(1).next().value;
+  assert.ok(grantSpawns(null, wave.spawns) === wave.spawns && grantSpawns(enemyCard('asc1_3_count'), wave.spawns) === wave.spawns);
+});
+
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+const steps = (b, n) => { for (let i = 0; i < n; i++) b.step(); };
+/** The first granted enemy of the holder's real battle, alone with one operator: `check(battle, enemy, operator)`. */
+function granted(id, check) {
+  let ran = false;
+  cardBattle(id, ENEMY_CARDS.find((c) => c.id === id).pick * 3 + 1, (b) => {
+    const e = b.enemies.find((x) => x.alive && !x.hidden && x.mods?.grant === id), u = b.allyUnits.find((x) => x.alive);
+    if (!e || !u) return false;
+    for (const x of alive(b)) if (x !== e) b.dealDamage(null, x, { amount: 1e7, type: 'true' });
+    b.addBuff(u, { key: 'test:quiet', persist: true, flags: { disarm: true, undying: true } });
+    e.base.moveSpeed = 0; e.markDirty();
+    ran = true;
+    check(b, e, u);
+    return true;
+  }, { unit: true });
+  assert.ok(ran);
+}
+const atUnit = (e, u, d = 0.3) => { e.x = u.x + d; e.y = u.y; };
+
+test('赋予 in the holder\'s real battle: 迟滞, 坚固, 抗魔 are auras of the card\'s radius and value', () => {
+  granted('asc1_2_delay', (b, e, u) => {
+    const base = u.s.aspd;
+    atUnit(e, u);
+    steps(b, 20);
+    assert.ok(near(u.findBuff('card:delay').mods.aspdPct, -0.4) && near(u.s.aspd, base * 0.6), `${base} -> ${u.s.aspd}`);
+    // a weaker card's aura beside it (联防, another player's leak) changes nothing, a stronger one takes over
+    const other = b.spawnEnemy(e.defId, { pos: [u.y, u.x], mods: { ...e.mods, grant: 'asc1_1_delay' } });
+    for (let i = 0; i < 40; i++) { atUnit(e, u); atUnit(other, u); b.step(); assert.ok(near(u.s.aspd, base * 0.6)); }
+    const strong = b.spawnEnemy(e.defId, { pos: [u.y, u.x], mods: { ...e.mods, grant: 'asc1_3_delay' } });
+    for (let i = 0; i < 20; i++) { atUnit(strong, u); b.step(); }
+    assert.ok(near(u.s.aspd, base * 0.5));
+    for (const x of [e, other, strong]) b.dealDamage(null, x, { amount: 1e7, type: 'true' });
+    steps(b, 30);
+    assert.equal(u.s.aspd, base, 'gone with its givers');
+  });
+  for (const [grant, stat, value] of [['defUp', 'def', 300], ['resUp', 'res', 30]]) granted(grantCard(grant).id, (b, e) => {
+    const far = b.spawnEnemy('enemy_1007_slime', { pos: [e.y, e.x], mods: null });
+    const was = far.base[stat];
+    for (let i = 0; i < 20; i++) { far.x = e.x + 1; far.y = e.y; b.step(); }
+    assert.equal(far.s[stat], was + value, grant);
+    assert.equal(e.findBuff(`card:${grant}`), null, 'the other enemies, not its own');
+    for (let i = 0; i < 30; i++) { far.x = e.x - 3; b.step(); }
+    assert.equal(far.s[stat], was, `${grant} out of its radius`);
+  });
+});
+
+test('赋予 in the holder\'s real battle: 隐匿, 闪避, 折射, 流血, 复仇', () => {
+  granted('asc1_1_stealth', (b, e) => {
+    assert.ok(e.motion !== 'FLY' && e.s.flags.stealth && enemyStealthed(e));
+    steps(b, 30 * 20);
+    assert.ok(!e.alive || e.blockedBy || enemyStealthed(e), 'no time limit');
+  });
+  for (const id of ['asc1_1_dodge', 'asc1_3_dodge_all']) granted(id, (b, e) => assert.ok(near(e.s.dodgePhys, 0.4) && near(e.s.dodgeArts, 0.4)));
+  granted('asc1_1_refraction', (b, e) => {
+    steps(b, 2);
+    assert.equal(e.s.res, Math.min(100, e.base.res + 70));
+    b.applyStatus(e, 'silence', { duration: 1 });
+    steps(b, 2);
+    assert.equal(e.s.res, e.base.res, 'not while silenced');
+  });
+  granted('asc1_1_bleed', (b, e, u) => {
+    b.dealDamage(e, u, { amount: 1, type: 'phys', isAttack: true, canDodge: false });
+    const buff = u.findBuff('ab:bleed');
+    assert.ok(buff && near(buff.duration, 10) && buff.interval === 1);
+    let arts = 0;
+    b.on('damaged', (c) => { if (c.target === u && c.dmg.tags?.includes('bleed')) arts = c.dmg.amount; });
+    steps(b, 32);
+    assert.equal(arts, 150);
+    b.heal(u, u, 1);
+    assert.ok(!u.findBuff('ab:bleed'), 'a heal ends it');
+  });
+  granted('asc1_1_revenge', (b, e) => {
+    e.hp = e.s.maxHp * 0.51;
+    b.step();
+    assert.ok(near(e.s.atk, e.base.atk));
+    e.hp = e.s.maxHp * 0.5;
+    b.step();
+    assert.ok(near(e.s.atk, e.base.atk * 2));
+  });
+});
+
+test('赋予：再生: 80 HP a second, never on an enemy that dies by hits taken — the 频次 type, or a warrior\'s ember while it is one', () => {
+  granted('asc2_1_regen', (b, e, u) => {
+    steps(b, 2);
+    assert.equal(e.s.hpRegen, (e.base.hpRecoveryPerSec || 0) + 80);
+    e.hp = 100;
+    steps(b, 30);
+    assert.ok(e.hp >= 175 && e.hp <= 100 + e.s.hpRegen + 5, `${e.hp}`);
+    const mods = e.mods;
+    const vase = b.spawnEnemy('enemy_1202_msfzhi', { pos: [u.y, u.x], mods });
+    const ember = b.spawnEnemy('enemy_1288_duskls_2', { pos: [u.y, u.x], mods });
+    steps(b, 2);
+    assert.equal(vase.s.hpRegen, 0);
+    assert.equal(ember.s.hpRegen, 80);
+    b.dealDamage(null, ember, { amount: 1e7, type: 'true' });
+    steps(b, 40);
+    assert.ok(ember.alive && ember.s.flags.hitCount && ember.s.hpRegen === 0, 'the ember has none');
+  });
+});
+
+test('co-op: the enemies a holder leaks enter 联防 with the card\'s effect, through the browser\'s result and the server\'s check of it', () => {
+  const h = makeMatch({ seed: 7, ...ASC, mode: 'coop', humans: 2, clientCombat: true });
+  h.start().toPrep(4);
+  const [a, b] = h.m.alivePlayers();
+  for (const p of [a, b]) { p.personalChoice = null; p.bounties = []; }
+  const card = 'asc1_3_dodge_all';
+  a.enemyCards = [{ id: card, round: 4 }];
+  b.enemyCards = [{ id: 'asc1_1_bleed', round: 4 }];
+  // the second player's field is empty: nothing to leak, so it is the helper
+  const waveFor = h.m.waveFor;
+  h.m.waveFor = function (ps) { const w = waveFor.call(this, ps); return ps === b && w ? { ...w, spawns: [], actions: [] } : w; };
+  h.drive(() => h.m.phase === 'UNITE');
+  assert.equal(h.m.phase, 'UNITE');
+  const { leaked, leakers } = h.m.unitePlan;
+  assert.deepEqual(leakers.map((p) => p.playerId), [a.playerId]);
+  const carry = leaked.filter((l) => l.mods.grant === card);
+  assert.ok(carry.length > 3 && leaked.every((l) => carry.includes(l) === ['N', 'NF', 'E', 'EF'].includes(l.mods.slot)), JSON.stringify(leaked.map((l) => l.mods)));
+  const { spec } = h.m.fields[0];
+  assert.equal(spec.kind, 'unite');
+  const battle = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), new DataSource(DATA, null), { recordEvents: false, quiet: true });
+  let met = 0;
+  battle.on('enemySpawn', ({ enemy: e }) => { if (e.mods.grant === card && near(e.s.dodgePhys, 0.4) && near(e.s.dodgeArts, 0.4)) met++; }, { priority: -1000 });
+  for (let i = 0; i < 30 * 120 && !battle.finished; i++) battle.step();
+  assert.equal(met, carry.length);
 });
 
 test('co-op: each player\'s card changes that player\'s preview and battle alone, and the real battle spawns what the preview shows', () => {
