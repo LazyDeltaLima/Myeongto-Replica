@@ -789,7 +789,7 @@ test('medic support checks every incoming ground contact, permits different supp
     };
     const ground = new Map([['9,6', { flow: 1 }], ['10,5', { flow: 1 }], [key, { flow: 2 }]]);
     const gd = { token: (id) => records[id] };
-    const m = { round: 1, stageId: 'fixture', wave: { templateId: 'test' }, gd, rngBots: () => 0,
+    const m = { round: 1, stageId: 'fixture', wave: { templateId: 'test' }, activeEnemyCard: () => null, gd, rngBots: () => 0,
       _botPath: { key: '1|fixture|test|', routes, ground,
         index: new Map([[key, [[0, 1], [1, 1]]], ['9,6', [[0, 0]]], ['10,5', [[1, 0]]]]) } };
     // Pin the dealers to separated tiles; neither can cover both incoming contacts.

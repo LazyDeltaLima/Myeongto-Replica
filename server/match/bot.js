@@ -84,7 +84,7 @@ import { itemKey } from './gamedata.js';
 import { canonicalBuffKey } from '../sim/content/items/aliases.js';
 import { seasonFeature } from '../../shared/seasons.js';
 import { computeBonds } from './bondsMeta.js';
-import { isFlyKey } from './waves.js';
+import { isFlyKey, withBounties } from './waves.js';
 import { mitigate } from '../sim/damage.js';
 import { HOVER_KEYS } from '../sim/content/enemies.js';
 import { bandStages } from '../sim/content/bands/meta.js';
@@ -99,7 +99,7 @@ import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shar
 /**
  * A data record the bot reads field by field: a chess, token, item, enemy or effect record (GameData's lookups), a
  * 机变 card.
- * @typedef {Record<string, any>} Rec
+ * @typedef {Record<string, any>} Rec any: a data file's record, untyped where GameData hands it out (gamedata.js)
  */
 /**
  * The bonds the bot builds around this round (bondPlan, kept in `ps._botFocus`).
@@ -115,7 +115,7 @@ import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shar
  * ground flow per tile, the air units, the 气流 tiles, the enemies' DEF / RES by HP share, the effDps cache.
  * @typedef {{ key: string, routes: BotRoute[], index: Map<string, Array<[number, number]>>,
  *   ground: Map<string, { flow: number, prog: number }>, flyTotal: number,
- *   airflow: Map<string, { dir: string, bb: Record<string, any> }>, armor: Array<{ def: number, res: number, w: number }>,
+ *   airflow: Map<string, { dir: string, bb: Record<string, unknown> }>, armor: Array<{ def: number, res: number, w: number }>,
  *   dps: Map<string, number> }} FieldModel
  */
 /** @typedef {ReturnType<typeof ownedBonds>} OwnedBonds */
@@ -761,15 +761,18 @@ function bossWaveOf(m, ps) {
  * round's multipliers). Boss rounds (pass `ps`): the player's boss-field template mapped onto the own board (rows −7,
  * the right player's half mirrored; only the routes that end on the player's half), the leader weighted heavily with
  * a dwell on its first tiles so damage dealers reach it; missing data falls back to every ground path from the own
- * gates.
+ * gates. A normal round with `ps`: that player's own wave, the one its preview and battle use (Match.waveFor: the shared
+ * wave as its 临界 card changes it, an added 来袭 enemy included).
  * @param {Match} m @param {PlayerState | null} [ps]
  * @returns {FieldModel}
  */
 export function fieldModel(m, ps = null) {
   const boss = m.wave ? null : bossWaveOf(m, ps);
-  const wave = m.wave || (boss && boss.wave);
-  const cacheKey = `${m.round}|${m.stageId}|${wave ? wave.templateId : 'boss'}|${boss ? boss.side : ''}`;
+  const shared = m.wave || (boss && boss.wave);
+  const card = m.wave && ps ? m.activeEnemyCard(ps, m.round) : null;
+  const cacheKey = `${m.round}|${m.stageId}|${shared ? shared.templateId : 'boss'}|${boss ? boss.side : ''}${card ? `|${card.id}` : ''}`;
   if (m._botPath && m._botPath.key === cacheKey) return m._botPath;
+  const wave = card && ps ? m.waveFor(ps) : shared;
   const gd = ps?.gd || m.gd;
   const st = m.stage;
   const gpaths = (st && (st.groundPathsWithDevices || st.groundPaths)) || {};
@@ -791,7 +794,8 @@ export function fieldModel(m, ps = null) {
     routesOut.push({ n, fly, tiles: own, tileTime, hp: Math.max(100, hp), dwell });
   };
   const routes = wave && Array.isArray(wave.routes) ? wave.routes : [];
-  const spawns = wave && Array.isArray(wave.spawns) ? wave.spawns : [];
+  // a card's added enemies are not in `wave.spawns` (cardWave `raiders`): withBounties puts them on their routes
+  const spawns = card && ps && wave ? withBounties(gd, m.round, wave, [], ps.playerId) : wave && Array.isArray(wave.spawns) ? wave.spawns : [];
   // boss pair templates route to both goals: keep the routes ending on this player's half (mirrored for 'R')
   const ownRoute = (/** @type {Rec} */ rt) => {
     if (!boss || !Array.isArray(rt.end)) return true;
@@ -967,7 +971,7 @@ export function rangeRec(ps, rec) {
   if (!rec || !rec.chessId || typeof ps.loadoutFor !== 'function') return rec;
   // the loadout names its picks skillIndex / moduleId: `skill` / `module` read undefined, so the key is the chess alone —
   // nothing goes stale, a loadout changes only before the first prep (setLoadout: INFO_CHECK / BAND_DRAFT)
-  const lo = /** @type {Record<string, any>} */ (ps.loadoutFor(rec));
+  const lo = /** @type {Record<string, unknown> | null} */ (ps.loadoutFor(rec));
   const key = `${rec.chessId}|${lo ? `${lo.skill ?? ''}:${lo.module ?? ''}` : ''}`;
   const cache = ps._botRangeRecs || (ps._botRangeRecs = new Map());
   if (cache.has(key)) return cache.get(key);

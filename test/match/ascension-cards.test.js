@@ -2,11 +2,12 @@
 // server/match/waves.js cardWave / grantSpawns, match/combat.js waveFor, sim/content/enemies/grants.js; docs/rules/sim.md
 // 「임계 세 회차의 카드」): every rule over many drawn waves, a card's units beside a bounty's, and the real match — the
 // preview and the battle of the holder only, in the card's own rounds only, never on a leader round; a 赋予 card's effect
-// on the enemies it is for, and still on them in 联防.
+// on the enemies it is for, and still on them in 联防; the field model an AI-played seat plans on.
 // A card is put into ps.enemyCards here: the tests rely on what a player holds, not on what it was offered.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ENEMY_CARDS, enemyCard } from '../../shared/ascensionCards.js';
+import { fieldModel } from '../../server/match/bot.js';
 import { buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { createRng, deriveSeed } from '../../server/sim/rng.js';
@@ -385,6 +386,32 @@ test('co-op: each player\'s card changes that player\'s preview and battle alone
   }
   assert.equal(seen.size, 3, 'three different waves');
   assert.deepEqual(h.m.wave, wave, 'the shared wave is not edited');
+});
+
+test('the AI playing a seat plans on that seat\'s own wave: its field model has the enemies of the card, an added one too', () => {
+  const h = makeMatch({ seed: 7, ...ASC, mode: 'coop', humans: 2 });
+  h.start().toPrep(4);
+  const m = h.m;
+  const [a, b] = m.alivePlayers();
+  for (const p of [a, b]) { p.personalChoice = null; p.bounties = []; }
+  const raid = ENEMY_CARDS.find((c) => c.rule.kind === 'raid' && c.rule.mode === 'add');
+  const count = (model) => model.routes.reduce((n, r) => n + r.n, 0);
+  const plain = fieldModel(m, b);
+  assert.equal(count(plain), total(m.wave.spawns));
+  for (const id of ['asc1_3_count', 'asc1_1_elite_all', raid.id]) {
+    a.enemyCards = [{ id, round: 4 }];
+    const model = fieldModel(m, a), coming = m._normalOpts(a).spawns;
+    assert.equal(count(model), total(coming), `${id}: as many enemies as the battle spawns`);
+    // the DEF / RES pairs, by their share of the wave's HP
+    const hp = new Map();
+    for (const s of coming) { const st = gd.enemy(s.enemyKey).stats, k = `${st.def || 0}|${st.res || 0}`; hp.set(k, (hp.get(k) || 0) + st.maxHp * s.count); }
+    const sum = [...hp.values()].reduce((x, y) => x + y, 0);
+    assert.equal(model.armor.length, hp.size, id);
+    for (const { def, res, w } of model.armor) assert.ok(near(w, hp.get(`${def}|${res}`) / sum), `${id}: DEF ${def} RES ${res}`);
+    assert.notDeepEqual([model.routes, model.armor], [plain.routes, plain.armor], `${id}: not the shared wave`);
+    const other = fieldModel(m, b);
+    assert.deepEqual([other.routes, other.armor], [plain.routes, plain.armor], `${id}: the teammate's stays the shared wave`);
+  }
 });
 
 test('solo: a card plays in the rounds of its pick, and never in a leader round', () => {
