@@ -20,8 +20,6 @@ const of = (topic, ids) => ids.split(' ').map((id) => `rogue_${topic}_relic_${id
  * relic's handler; the feature stays hidden (shared/seasons.js HIDDEN_FEATURES) while one is left.
  */
 const TODO = {
-  // the numbers of the enemies (relic.weakensEnemies)
-  enemies: [...of(1, 'a23 a26 a06 a02 a09 a03 a08 a24 m06 a07 a27 a25 a28 a04 a10'), ...of(2, 'fight_155 fight_42'), ...of(3, 'fight_26')],
   // what is settled as the battle starts
   constant: [...of(1, 'a20 a11 sp05 n05 q13 q14 a21 q16 a31 a13 a22 n04 q17 p10 n11 n18 m10'), ...of(2, 'fight_152 fight_132 fight_158'),
     ...of(3, 'book_5 book_6 fight_6 fight_8'), ...of(4, 'fight_20')],
@@ -48,13 +46,12 @@ test('every relic of the table has a handler or is on the to-do list, never both
   assert.deepEqual(todo.filter((id) => done.has(id)), [], 'these have a handler: take them off the to-do list');
   assert.deepEqual(table.filter((id) => !done.has(id) && !todo.includes(id)), [],
     'these relics do nothing: add a handler to server/sim/content/relics.js (docs/rules/sim.md 「승천의 유물」)');
-  assert.deepEqual(TODO.enemies.filter((id) => !ascensionRelic(id).weakensEnemies), []);
 });
 
-test('the table: 111 relics, three grades, names of their own, texts whose numbers are the record\'s', () => {
-  assert.deepEqual([1, 2, 3].map((g) => ASCENSION_RELICS.filter((r) => r.grade === g).length), [43, 35, 33]);
-  for (const key of ['id', 'name']) assert.equal(new Set(ASCENSION_RELICS.map((r) => r[key])).size, 111, key);
-  assert.equal(ASCENSION_RELICS.filter((r) => r.weakensEnemies).length, 18);
+test('the table: 112 relics, three grades, names of their own, texts whose numbers are the record\'s', () => {
+  assert.deepEqual([1, 2, 3].map((g) => ASCENSION_RELICS.filter((r) => r.grade === g).length), [43, 35, 34]);
+  for (const key of ['id', 'name']) assert.equal(new Set(ASCENSION_RELICS.map((r) => r[key])).size, 112, key);
+  assert.equal(ASCENSION_RELICS.filter((r) => r.weakensEnemies).length, 19);
   const packs = { zh: null, en: pack('en'), ko: pack('ko') };
   for (const [lang, dict] of Object.entries(packs)) {
     if (dict) assert.ok(dict[ENEMY_RELIC_COOP_NOTE], lang);

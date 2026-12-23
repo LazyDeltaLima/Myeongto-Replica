@@ -14,7 +14,8 @@
 //     count, eliminated and departed seats do not; solo × 1) — the owner's decision of 2026-10-06, adopting PR #209 by
 //     @qingjingshenghuo, which replaces the fixed pool of 「保持固定血量」 (config bossHpScale perPlayer false / solo 0.25
 //     restores it); × the tuning bossHpMul when data/tuning.json still has one (docs/BALANCE.md); bosses are never scaled
-//     by enemyScale and their parts / escorts keep their own HP.
+//     by enemyScale and their parts / escorts keep their own HP; in a 飞升 match × what the players' relics leave of it
+//     (leaderHpMul).
 //   * Overtime: the level's 120 s maxPlayTime counts REAL seconds and the battle goes on past it; from the moment it
 //     runs out (240 game s on the 2× field clock) the team loses bossOvertimeDrainPerSec (1) LP per real second
 //     (gamedata.js bossOvertimeStartReal / bossOvertimeDue — maintainer decision 2026-10-09 from official footage, no grace; the
@@ -38,6 +39,9 @@ import { BOSS_ROW_OFFSET, STAGE_COLS, BOSS_POOL_MIN_HP } from '../sim/constants.
 import { MAX_SEATS } from '../../shared/constants.js';
 import { mirrorDir, normDir } from '../sim/dir.js';
 import { bossBloodPoint, bossPoolShareOf } from './gamedata.js';
+import { ascensionRelic } from '../../shared/ascensionRelics.js';
+import { ENEMY_HP_RELICS } from '../sim/content/relics.js';
+/** @import { AscensionRelic } from '../../shared/ascensionRelics.js' */
 /** @import { GameData } from './gamedata.js' */
 
 /**
@@ -97,15 +101,27 @@ export function pairPlayers(alive, rng) {
  * @param {Pick<GameData, 'boss' | 'modeId' | 'difficulty'> & Partial<Pick<GameData, 'bossHpMul' | 'bossPoolShare' | 'mode' | 'config' | 'isSolo'>>} gd
  * @param {string | null} bossId
  * @param {number} [aliveCount]
+ * @param {number} [relicMul] what the players' 飞升 relics leave of it (leaderHpMul)
  */
-export function bossPoolHp(gd, bossId, aliveCount) {
+export function bossPoolHp(gd, bossId, aliveCount, relicMul = 1) {
   const boss = gd.boss(bossId);
   let base = bossBloodPoint(boss, gd.modeId, gd.difficulty);
   if (base == null) base = 500000;
   const tune = typeof gd.bossHpMul === 'function' ? gd.bossHpMul(bossId) : 1;
   const share = typeof gd.bossPoolShare === 'function' ? gd.bossPoolShare(aliveCount)
     : bossPoolShareOf(gd.mode && gd.mode.bossHpScale, gd.config && gd.config.bossHpScale, !!gd.isSolo, aliveCount);
-  return Math.max(1, Math.round(base * share * tune));
+  return Math.max(1, Math.round(base * share * tune * relicMul));
+}
+
+/**
+ * What the players' 飞升 relics leave of the leader pool: the geometric mean over the players still in, whose pool it is
+ * (maintainer decision 2026-12-23).
+ * @param {readonly { relics: readonly { id: string }[] }[]} alive
+ */
+export function leaderHpMul(alive) {
+  let mul = 1;
+  for (const { id } of alive.flatMap((ps) => ps.relics)) if (ENEMY_HP_RELICS.includes(id)) mul *= 1 - /** @type {AscensionRelic} */ (ascensionRelic(id)).values.hp;
+  return mul ** (1 / Math.max(1, alive.length));
 }
 
 /**

@@ -14,7 +14,7 @@
 import { PHASE, GEO } from '../../../shared/constants.js';
 import { deriveSeed } from '../../sim/rng.js';
 import { buildBossWave, bountySpawns, markBounties } from '../waves.js';
-import { pairPlayers, bossPoolHp, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS, bossHitSteps } from '../finalAssault.js';
+import { pairPlayers, bossPoolHp, leaderHpMul, SharedBossPool, CreditPool, hiddenEligible, BOSS_HIT_STEPS, bossHitSteps } from '../finalAssault.js';
 import { FieldRunner, HeadlessPacer, syntheticResult, BOSS_SILENCE_MS, CATCHUP_TICKS_PER_INTERVAL } from '../fields.js';
 import { FLOW_TICKER_PRIORITY, BOSS_CLOCK_MS, DELAYS } from './common.js';
 import { tallyBattle } from '../unitTally.js';
@@ -63,7 +63,7 @@ export class MatchBoss {
     const steps = bossHitSteps(alive.length);
     const scaled = steps[0] !== BOSS_HIT_STEPS[0];
     const hitSteps = new Map();
-    const pool = new SharedBossPool(bossPoolHp(this.gd, bossId, alive.length), {
+    const pool = new SharedBossPool(bossPoolHp(this.gd, bossId, alive.length, leaderHpMul(alive)), {
       onHit: (pid, dmg) => {
         const ps = this.players.get(/** @type {string} */ (pid)); // a hit nobody dealt (null) finds no seat
         if (!ps) return;

@@ -2500,6 +2500,8 @@
   "“迷醉荷谟伊”": "'Intoxicated Hymnoi'",
   "迷梦香精": "Dreaming Essence",
   "“复仇者”": "'Avenger'",
+  "“文明的存续”": "'Civilight Eterna'",
+  "敌人受到的真实伤害+{pure}%": "Enemies take +{pure}% True damage",
   "老者面": "Elder Mask",
   "干员每秒对自身阻挡的敌人造成相当于攻击力{atk}%的法术伤害，这些敌人的攻击有{miss}%概率落空": "Operators deal Arts damage equal to {atk}% of their ATK per second to the enemies they block, whose attacks miss {miss}% of the time",
   "仇名录": "Ledger of Grudges",
