@@ -14,7 +14,7 @@
 //   rid), rejects with a NetError on `error` or after REQUEST_TIMEOUT_MS. Requests made while
 //   reconnecting are queued and flushed after `welcome` (still bound by their timeout).
 // - Every server push is emitted by its `t` (see shared/protocol.js S2C) and as '*'.
-//   Extra events: 'status', 'ping', 'clock', 'helloError', 'unhandledError', 'replaced'.
+//   Extra events: 'status', 'ping', 'clock', 'helloError', 'unhandledError', 'replaced', 'banned'.
 // - Server close code 4001 ("session replaced": the same token connected from another tab) stops
 //   auto-reconnect (status 'closed', lastError REPLACED) so two tabs never fight over one session.
 // - A hello refused with SESSION_IN_USE (another socket holds the seat) is resent on the same socket after each
@@ -55,11 +55,14 @@ export const CLIENT_ERR_TEXT = Object.freeze({
   DISCONNECTED: N_('连接已断开，请重试'),
   CLOSED: N_('连接已关闭'),
   REPLACED: N_('该身份已在其他页面登录'),
+  BANNED: N_('访问受限'),
   VERSION: N_('客户端版本与服务器不一致，请刷新页面'),
 });
 
 /** Server close code: the session was taken over by another socket (server/net.js CLOSE.REPLACED). */
 export const CLOSE_REPLACED = 4001;
+/** Server close code: a browser or IP ban (server/net.js CLOSE.BANNED); the reason is its end in ms, '' = permanent. */
+export const CLOSE_BANNED = 4003;
 /** Server close code: the socket never sent `hello` (server/net.js CLOSE.HELLO_TIMEOUT, ~30–60 s). */
 export const CLOSE_HELLO_TIMEOUT = 4002;
 /** A pre-hello socket must have lived this long before a 4002 close is swapped quietly (no loop). */
@@ -373,7 +376,7 @@ export class Net {
     }
   }
 
-  /** @param {{ code?: number } | null | undefined} ev */
+  /** @param {{ code?: number, reason?: string } | null | undefined} ev */
   _onClose(ev) {
     this._teardownSocket();
     this._failPending('DISCONNECTED', false);
@@ -385,6 +388,15 @@ export class Net {
       this.lastError = new NetError('REPLACED');
       this._setStatus('closed');
       this._emit('replaced', this.lastError);
+      return;
+    }
+    if (ev && ev.code === CLOSE_BANNED) {
+      // Trying again by itself would only be refused again: the player reconnects from the notice (ui/blockedNotice.js).
+      this._manualClose = true;
+      this._failPending('BANNED', true);
+      this.lastError = new NetError('BANNED');
+      this._setStatus('closed');
+      this._emit('banned', { until: Number(ev.reason) || null });
       return;
     }
     if (ev && ev.code === CLOSE_HELLO_TIMEOUT && !this.name && this.status === 'connected'

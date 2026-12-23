@@ -1,5 +1,5 @@
-// Local patch, server side: the chat moderation of a deployed server (maintainer decisions 2026-11-18). Rules and reasons:
-// docs/rules/ui.md 「채팅 차단」.
+// Local patch, server side: the moderation of a deployed server — chat bans (maintainer decisions 2026-11-18), browser and
+// IP bans (2026-12-23). Rules and reasons: docs/rules/ui.md 「채팅 차단」, 「브라우저 밴과 IP 밴」.
 //
 // Browser id. A browser keeps one id across visits: the server issues `<id>.<issued>.<mac>` (16 hex digits, the issue time
 // in base 36, a keyed MAC over both) in `welcome.bid`, the page keeps it in localStorage and sends it back in every
@@ -14,14 +14,24 @@
 //                                                                           spectating, reserved (took a reserved seat),
 //                                                                           matched (seated by matchmaking)
 //   [chat] <room> <playerId> b=<id> <name>[ (spectator)][ (muted:ban|net)]: <text>   every chat line (names and text JSON-quoted)
-//   [mod] …                                                                 bans loaded, a muted browser seen on a network
+//   [mod] …                                                                 bans loaded, a muted browser seen on a network,
+//                                                                           a refused hello, a banned session disconnected
 //
-// Chat ban: the operator lists browser ids in <dir>/chat-bans.json (the operator's script writes it; this server reloads it
-// when it changes, every POLL_MS):
-//   { "bans": [ { "id": "<16 hex>", "at": <ms>, "reason"?: "…", "until"?: <ms>, "nets"?: { "<network key>": <ms last seen> } } ],
-//     "allow": [ "<16 hex>", … ], "shared"?: [ "<IPv4 CIDR>", … ] }
-// A banned browser's chat lines are shadowed (server/local-patch.js chat): its sender sees them as sent, nobody else gets
-// them. The ban covers chat only (maintainer decision 2026-11-18): the player still joins rooms and plays.
+// The ban list: <ban folder>/bans.json (SP_BAN_DIR; unset: SP_MODERATION_DIR). The operator's tools write it, this server
+// only reads it, again whenever it changed (every POLL_MS):
+//   { "bans": [ { "kind"?: "chat" (default) | "browser", "id": "<16 hex>", "at": <ms>, "until"?: <ms>, "nets"?: { "<network key>": <ms last seen> } }
+//             | { "kind": "ip", "net": "<network key>", "at": <ms>, "until"?: <ms> } ],
+//     "allow": [ "<16 hex>", … ], "shared"?: [ "<IPv4 CIDR>", … ] }        (no "until" = permanent; other fields are the tools')
+// Where this server itself sees a banned browser goes into <dir>/ban-nets.json ({ "<id>": { "<network key>": <ms> } }), so
+// that the list has one writer side. Both deploy slots share both folders.
+//
+// Browser ban and IP ban (maintainer decisions 2026-12-23): `blocked` refuses the hello — no rooms, no solo runs — and
+// net.js checkBlocks disconnects the sessions already open once the list changed. A browser ban names a browser id, an IP
+// ban a network key (everyone on it; an id in `allow` passes). The player is told until when, never which of the two it was
+// nor why (net.js CLOSE.BANNED). A browser ban has the network follow-up below, as a chat ban.
+//
+// Chat ban: a banned browser's chat lines are shadowed (server/local-patch.js chat): its sender sees them as sent, nobody else gets
+// them. This kind covers chat only: the player still joins rooms and plays.
 // Network follow-up: a banned browser seen on a network key (net.js clientAddress: the IPv4 address or the IPv6 /64) records
 // the key with the time. A browser id issued after the ban that chats from such a key within NET_TTL_MS of the last
 // sighting is shadowed too ('net', logged as [mod] so the operator may ban it for good or allow it): a fresh id on the
@@ -64,7 +74,8 @@ export function parseCidr(s) {
 const inRange = (/** @type {number} */ ip, /** @type {{ base: number, mask: number }} */ r) => Number.isFinite(ip) && ((ip & r.mask) >>> 0) === r.base;
 
 export const NET_TTL_MS = 24 * 3600_000;
-export const POLL_MS = 10_000;
+/** With net.js blockCheckMs a change reaches the open sessions within 10 s (what the operator's page promises). */
+export const POLL_MS = 5_000;
 /** An IPv4 key with more than this many browser ids in NET_TTL_MS is a shared address (maintainer decision 2026-11-18). */
 export const SHARED_IDS = 3;
 /**
@@ -91,23 +102,35 @@ const MOBILE_RANGES = MOBILE_V4.map((c) => { const r = parseCidr(c); if (!r) thr
 const SWEEP_MS = 10 * 60_000;
 /** A known network sighting is written back at most this often (a new key is written at once). */
 const NET_WRITE_GAP_MS = 10 * 60_000;
-const BAN_FILE = 'chat-bans.json';
+const BAN_FILE = 'bans.json';
+const NETS_FILE = 'ban-nets.json';
+/** The same refusal (reason, browser, network) is logged at most this often. */
+const REFUSED_LOG_GAP_MS = 10 * 60_000;
 const ID_RE = /^[0-9a-f]{16}$/;
 const BID_RE = /^([0-9a-f]{16})\.([0-9a-z]{1,11})\.([0-9a-f]{16})$/;
 
 /** @typedef {import('./net.js').Session} Session */
-/** @typedef {{ id: string, at: number, reason?: string, until?: number, nets: Record<string, number> }} ChatBan */
+/** @typedef {{ kind: 'chat' | 'browser', id: string, at: number, until?: number, nets: Record<string, number> }} BrowserBan */
+/** @typedef {{ kind: 'ip', net: string, at: number, until?: number }} IpBan */
 
 export class Moderation {
   /**
-   * @param {{ dir?: string|null, log?: any, now?: () => number, key?: Buffer, pollMs?: number }} [opts]
+   * @param {{ dir?: string|null, banDir?: string|null, log?: any, now?: () => number, key?: Buffer, pollMs?: number }} [opts] banDir: the
+   *   ban list's folder (default dir)
    */
-  constructor({ dir = null, log = console, now = Date.now, key = undefined, pollMs = POLL_MS } = {}) {
+  constructor({ dir = null, banDir = null, log = console, now = Date.now, key = undefined, pollMs = POLL_MS } = {}) {
     this.dir = dir;
+    this.banDir = banDir || dir;
     this.log = log;
     this.now = now;
-    /** @type {ChatBan[]} */
+    /** @type {BrowserBan[]} */
     this.bans = [];
+    /** @type {IpBan[]} */
+    this.ipBans = [];
+    /** changes with every loaded list (net.js checkBlocks) */
+    this.version = 0;
+    /** @type {Map<string, number>} refusal → when it was last logged */
+    this.refusedLogged = new Map();
     /** @type {Set<string>} */
     this.allow = new Set();
     /** @type {{ base: number, mask: number }[]} the ban file's `shared` ranges */
@@ -117,7 +140,9 @@ export class Moderation {
     /** @type {Set<string>} keys already logged as shared by count */
     this.sharedLogged = new Set();
     this.lastSweep = this.now();
-    this.mtime = -1;
+    /** the loaded ban list's and sightings' modification times (-1: not read yet) */
+    this.listAt = -1;
+    this.netsAt = -1;
     this.pollTimer = null;
     this.key = key || null;
     if (dir) {
@@ -128,8 +153,8 @@ export class Moderation {
         this.pollTimer = setInterval(() => this.reload(), pollMs);
         this.pollTimer.unref?.();
       } catch (/** @type {any} */ e) {
-        this.log.error(`[mod] ${dir} unusable, chat bans off: ${e?.message || e}`);
-        this.dir = null;
+        this.log.error(`[mod] ${dir} unusable, bans off: ${e?.message || e}`);
+        this.dir = this.banDir = null;
       }
     }
     if (!this.key) this.key = crypto.randomBytes(32);
@@ -140,8 +165,7 @@ export class Moderation {
    * @param {NodeJS.ProcessEnv} [env] @param {{ info: Function, warn: Function, error: Function }} [log]
    */
   static fromEnv(env = process.env, log = console) {
-    const dir = typeof env.SP_MODERATION_DIR === 'string' && env.SP_MODERATION_DIR.trim() ? env.SP_MODERATION_DIR.trim() : null;
-    return new Moderation({ dir, log });
+    return new Moderation({ dir: env.SP_MODERATION_DIR?.trim() || null, banDir: env.SP_BAN_DIR?.trim() || null, log });
   }
 
   stop() { if (this.pollTimer) clearInterval(this.pollTimer); this.pollTimer = null; }
@@ -225,6 +249,7 @@ export class Moderation {
       if (!ids.size) this.netIds.delete(key);
       if (this.sharedLogged.has(key) && this.idCount(key, now) <= SHARED_IDS) this.sharedLogged.delete(key);
     }
+    for (const [at, t] of this.refusedLogged) if (now - t >= REFUSED_LOG_GAP_MS) this.refusedLogged.delete(at);
   }
 
   /**
@@ -241,11 +266,73 @@ export class Moderation {
 
   // ---- bans -----------------------------------------------------------------------------------------
 
-  /** The active ban of a browser id, or null. @param {string | null | undefined} id */
-  banOf(id) {
+  /** @param {{ until?: number }} ban */
+  active(ban) { return ban.until === undefined || ban.until > this.now(); }
+
+  /** The active ban of a browser id (of one kind, or any), or null. @param {string | null | undefined} id @param {BrowserBan['kind']} [kind] */
+  banOf(id, kind) {
     if (!id) return null;
+    return this.bans.find((b) => b.id === id && (!kind || b.kind === kind) && this.active(b)) || null;
+  }
+
+  /**
+   * The ban whose network follow-up catches this browser id (header 「Network follow-up」), or null.
+   * @param {BrowserBan['kind']} kind @param {string} id @param {number} issuedAt @param {string} key
+   * @param {(ban: BrowserBan, why: string) => void} onShared a shared address kept the follow-up away
+   */
+  followUp(kind, id, issuedAt, key, onShared) {
     const now = this.now();
-    return this.bans.find((b) => b.id === id && !(Number.isFinite(b.until) && /** @type {number} */ (b.until) <= now)) || null;
+    for (const b of this.bans) {
+      if (b.kind !== kind || !this.active(b)) continue;
+      const last = b.nets[key];
+      if (!(Number.isFinite(last) && now - last < NET_TTL_MS && issuedAt > b.at)) continue;
+      const shared = this.sharedOf(key);
+      if (!shared) return b;
+      onShared(b, shared);
+    }
+    return null;
+  }
+
+  /**
+   * The browser or IP ban that keeps this browser on this network out, or null.
+   * @param {string | null} id null: the page sent no id of ours @param {number} issuedAt @param {string | null | undefined} key
+   * @returns {{ ban: BrowserBan | IpBan, why: 'browser' | 'ip' | 'net' } | null}
+   */
+  blockOf(id, issuedAt, key) {
+    const own = this.banOf(id, 'browser');
+    if (own) { if (key) this.touch(own, key, this.now()); return { ban: own, why: 'browser' }; }
+    if (!key || (id && this.allow.has(id))) return null;
+    const ip = this.ipBans.find((b) => b.net === key && this.active(b));
+    if (ip) return { ban: ip, why: 'ip' };
+    const next = this.followUp('browser', id || '-', issuedAt, key, () => {});
+    if (!next) return null;
+    this.touch(next, key, this.now());
+    return { ban: next, why: 'net' };
+  }
+
+  /**
+   * Whether a hello is refused (net.js, before a session exists: a refused page gets no id, and its tries never make the
+   * address count as shared). What the player may know: until when (null = permanent).
+   * @param {{ bid?: unknown, key?: string | null, name: string }} hello @returns {{ until: number | null } | null}
+   */
+  blocked({ bid, key = null, name }) {
+    const v = this.verify(bid);
+    const hit = this.blockOf(v?.id ?? null, v?.issuedAt ?? this.now(), key);
+    if (!hit) return null;
+    const now = this.now(), at = `${hit.why} b=${v?.id || '-'} net=${key || 'local'}`;
+    if (!(now - (this.refusedLogged.get(at) ?? -Infinity) < REFUSED_LOG_GAP_MS)) {
+      this.refusedLogged.set(at, now);
+      this.log.info(`[mod] refused ${at} ${JSON.stringify(name)}`);
+    }
+    return { until: hit.ban.until ?? null };
+  }
+
+  /** Whether an open session is to be disconnected (net.js checkBlocks). @param {Session} session @returns {{ until: number | null } | null} */
+  blockedSession(session) {
+    const hit = this.blockOf(session.browserId || null, session.bidIssuedAt ?? 0, session.limitKey);
+    if (!hit) return null;
+    this.log.info(`[mod] disconnected ${hit.why} b=${session.browserId || '-'} net=${session.limitKey || 'local'} ${JSON.stringify(session.name)}`);
+    return { until: hit.ban.until ?? null };
   }
 
   /**
@@ -255,31 +342,21 @@ export class Moderation {
    */
   chatMute(session) {
     if (!session?.browserId) return null;
-    if (this.banOf(session.browserId)) { this.seen(session, session.limitKey); return 'ban'; }
+    if (this.banOf(session.browserId, 'chat')) { this.seen(session, session.limitKey); return 'ban'; }
     const key = session.limitKey;
     if (!key || this.allow.has(session.browserId)) return null;
-    const now = this.now();
-    for (const b of this.bans) {
-      if (Number.isFinite(b.until) && /** @type {number} */ (b.until) <= now) continue;
-      const last = b.nets[key];
-      if (Number.isFinite(last) && now - last < NET_TTL_MS && /** @type {number} */ (session.bidIssuedAt) > b.at) {
-        const shared = this.sharedOf(key);
-        if (shared) {
-          if (session.netSharedLogged !== b.id) {
-            session.netSharedLogged = b.id;
-            this.log.info(`[mod] shared net=${key} (${shared}): no follow-up for ${session.playerId} b=${session.browserId} (banned b=${b.id})`);
-          }
-          continue;
-        }
-        if (session.netMuteLogged !== b.id) {
-          session.netMuteLogged = b.id;
-          this.log.info(`[mod] net mute ${session.playerId} b=${session.browserId} net=${key} (banned b=${b.id})`);
-        }
-        this.touch(b, key, now);
-        return 'net';
-      }
+    const b = this.followUp('chat', session.browserId, session.bidIssuedAt ?? 0, key, (ban, shared) => {
+      if (session.netSharedLogged === ban.id) return;
+      session.netSharedLogged = ban.id;
+      this.log.info(`[mod] shared net=${key} (${shared}): no follow-up for ${session.playerId} b=${session.browserId} (banned b=${ban.id})`);
+    });
+    if (!b) return null;
+    if (session.netMuteLogged !== b.id) {
+      session.netMuteLogged = b.id;
+      this.log.info(`[mod] net mute ${session.playerId} b=${session.browserId} net=${key} (banned b=${b.id})`);
     }
-    return null;
+    this.touch(b, key, this.now());
+    return 'net';
   }
 
   /**
@@ -291,59 +368,83 @@ export class Moderation {
     if (b) this.touch(b, /** @type {string} */ (key), this.now());
   }
 
-  /** @param {ChatBan} ban @param {string} key @param {number} now */
+  /** @param {BrowserBan} ban @param {string} key @param {number} now */
   touch(ban, key, now) {
     const last = ban.nets[key];
-    ban.nets[key] = now;
+    for (const b of this.bans) if (b.id === ban.id) b.nets[key] = now; // a chat ban and a browser ban of one browser share it
     if (!Number.isFinite(last)) this.log.info(`[mod] banned b=${ban.id} seen on net=${key}`);
     if (!Number.isFinite(last) || now - last >= NET_WRITE_GAP_MS) this.writeNets(ban.id, key, now);
   }
 
-  /** Reload the ban file when it changed (missing = no bans). */
+  /** Reload the ban list or the sightings when either changed (a missing list = no bans). */
   reload() {
-    if (!this.dir) return;
-    const file = path.join(this.dir, BAN_FILE);
-    let st;
-    try { st = fs.statSync(file); } catch (/** @type {any} */ e) {
-      if (e?.code !== 'ENOENT') this.log.warn(`[mod] ${file}: ${e?.message || e}`);
-      if (this.mtime !== 0) { this.bans = []; this.allow = new Set(); this.shared = []; this.mtime = 0; }
-      return;
-    }
-    if (st.mtimeMs === this.mtime) return;
+    if (!this.dir || !this.banDir) return;
+    const file = path.join(this.banDir, BAN_FILE);
+    const listAt = this.mtimeOf(file), netsAt = this.mtimeOf(path.join(this.dir, NETS_FILE));
+    if (netsAt !== this.netsAt) { this.netsAt = netsAt; this.mergeNets(); }
+    if (listAt === this.listAt) return;
+    this.listAt = listAt;
     let doc;
     try { doc = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (/** @type {any} */ e) {
-      this.log.warn(`[mod] ${file} unreadable, keeping the previous bans: ${e?.message || e}`);
-      this.mtime = st.mtimeMs;
-      return;
+      if (e?.code !== 'ENOENT') { this.log.warn(`[mod] ${file} unreadable, keeping the previous bans: ${e?.message || e}`); return; }
+      doc = null;
     }
-    const prev = this.bans.length;
+    const prev = this.bans.length + this.ipBans.length;
     this.bans = parseBans(doc);
+    this.mergeNets();
+    this.ipBans = parseIpBans(doc);
     this.allow = new Set((Array.isArray(doc?.allow) ? doc.allow : []).filter((/** @type {unknown} */ x) => typeof x === 'string' && ID_RE.test(x)));
     const shared = Array.isArray(doc?.shared) ? doc.shared : [];
     this.shared = shared.map(parseCidr).filter(Boolean);
     if (this.shared.length < shared.length) this.log.warn(`[mod] ${file}: ${shared.length - this.shared.length} \`shared\` value(s) not an IPv4 CIDR, ignored`);
-    this.mtime = st.mtimeMs;
-    if (prev !== this.bans.length || this.bans.length || this.shared.length) this.log.info(`[mod] ${this.bans.length} chat ban(s), ${this.allow.size} allowed, ${this.shared.length} shared range(s) listed`);
+    this.version++;
+    const n = (/** @type {string} */ kind) => this.bans.filter((b) => b.kind === kind).length;
+    const total = this.bans.length + this.ipBans.length;
+    if (prev !== total || total || this.shared.length) this.log.info(`[mod] ${n('chat')} chat ban(s), ${this.allow.size} allowed, ${this.shared.length} shared range(s) listed, ${n('browser')} browser ban(s), ${this.ipBans.length} IP ban(s)`);
+  }
+
+  /** The sightings of both slots into the loaded bans. */
+  mergeNets() {
+    const seen = this.readNets();
+    for (const b of this.bans) for (const [k, t] of Object.entries(seen[b.id] || {})) if (!(b.nets[k] >= t)) b.nets[k] = t;
+  }
+
+  /** @param {string} file @returns {number} 0 when it is missing or cannot be read */
+  mtimeOf(file) {
+    try { return fs.statSync(file).mtimeMs; } catch (/** @type {any} */ e) {
+      if (e?.code !== 'ENOENT') this.log.warn(`[mod] ${file}: ${e?.message || e}`);
+      return 0;
+    }
+  }
+
+  /** The sightings both slots wrote (NETS_FILE). @returns {Record<string, Record<string, number>>} */
+  readNets() {
+    try {
+      const doc = JSON.parse(fs.readFileSync(path.join(/** @type {string} */ (this.dir), NETS_FILE), 'utf8'));
+      /** @type {Record<string, Record<string, number>>} */
+      const out = {};
+      for (const [id, nets] of Object.entries(doc && typeof doc === 'object' ? doc : {})) if (ID_RE.test(id)) out[id] = parseNets(nets);
+      return out;
+    } catch { return {}; }
   }
 
   /**
-   * Write one network sighting back into the ban file (read, merge, write whole, rename).
+   * Write one network sighting (read, merge, write whole, rename); sightings past the TTL and of lifted bans go.
    * @param {string} id @param {string} key @param {number} at
    */
   writeNets(id, key, at) {
     if (!this.dir) return;
-    const file = path.join(this.dir, BAN_FILE);
+    const file = path.join(this.dir, NETS_FILE);
     try {
-      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-      const ban = Array.isArray(doc?.bans) ? doc.bans.find((/** @type {{ id?: unknown } | null} */ b) => b && b.id === id) : null;
-      if (!ban) return;
-      ban.nets = { ...(ban.nets && typeof ban.nets === 'object' ? ban.nets : null), [key]: at };
-      // drop sightings past the TTL so the file stays small
-      for (const [k, t] of Object.entries(ban.nets)) if (!Number.isFinite(t) || at - t >= NET_TTL_MS) delete ban.nets[k];
+      const doc = this.readNets();
+      doc[id] = { ...doc[id], [key]: at };
+      for (const [b, nets] of Object.entries(doc)) {
+        for (const [k, t] of Object.entries(nets)) if (at - t >= NET_TTL_MS) delete nets[k];
+        if (!Object.keys(nets).length || !this.bans.some((x) => x.id === b)) delete doc[b];
+      }
       const tmp = `${file}.${process.pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(doc, null, 2) + '\n', { mode: 0o640 });
+      fs.writeFileSync(tmp, JSON.stringify(doc) + '\n', { mode: 0o640 });
       fs.renameSync(tmp, file);
-      this.mtime = fs.statSync(file).mtimeMs;
     } catch (/** @type {any} */ e) {
       this.log.warn(`[mod] could not record net=${key} for b=${id}: ${e?.message || e}`);
     }
@@ -370,16 +471,32 @@ export class Moderation {
   }
 }
 
-/** @param {any} doc the ban file */
+/** @param {unknown} nets @returns {Record<string, number>} */
+function parseNets(nets) {
+  return Object.fromEntries(Object.entries(nets && typeof nets === 'object' ? nets : {}).filter(([, t]) => Number.isFinite(t)));
+}
+
+const finite = (/** @type {unknown} */ x) => (typeof x === 'number' && Number.isFinite(x) ? x : undefined);
+/** A ban's times. @param {{ at?: unknown, until?: unknown }} b */
+const timesOf = (b) => ({ at: finite(b.at) ?? 0, until: finite(b.until) });
+
+/** The chat and browser bans; an entry of a kind this server does not know is left out. @param {any} doc the ban list @returns {BrowserBan[]} */
 export function parseBans(doc) {
+  /** @type {BrowserBan[]} */
   const out = [];
   for (const b of Array.isArray(doc?.bans) ? doc.bans : []) {
-    if (!b || typeof b.id !== 'string' || !ID_RE.test(b.id)) continue;
-    /** @type {Record<string, number>} */
-    const nets = {};
-    if (b.nets && typeof b.nets === 'object') for (const [k, t] of Object.entries(b.nets)) if (Number.isFinite(t)) nets[k] = t;
-    out.push({ id: b.id, at: Number.isFinite(b.at) ? b.at : 0, reason: typeof b.reason === 'string' ? b.reason : undefined, until: Number.isFinite(b.until) ? b.until : undefined, nets });
+    const kind = b?.kind ?? 'chat';
+    if ((kind !== 'chat' && kind !== 'browser') || typeof b?.id !== 'string' || !ID_RE.test(b.id)) continue;
+    out.push({ kind, id: b.id, ...timesOf(b), nets: parseNets(b.nets) });
   }
+  return out;
+}
+
+/** @param {{ bans?: unknown } | null | undefined} doc the ban list @returns {IpBan[]} */
+export function parseIpBans(doc) {
+  /** @type {IpBan[]} */
+  const out = [];
+  for (const b of Array.isArray(doc?.bans) ? doc.bans : []) if (b?.kind === 'ip' && typeof b.net === 'string' && b.net) out.push({ kind: 'ip', net: b.net, ...timesOf(b) });
   return out;
 }
 

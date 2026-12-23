@@ -46,7 +46,11 @@
 //   connectInfo() → object | null (optional) extra fields of a socket's first `pong` (never one of its own keys) —
 //                                          before any hello, so the title screen has them: the lobby's `seasons`
 //   identify(session, { bid, key, repeat }) → string | null (optional) every hello: the browser id to send back in
-//                                          `welcome.bid` (the lobby's chat moderation, server/local-moderation.js)
+//                                          `welcome.bid` (the lobby's moderation, server/local-moderation.js)
+//   blocked({ bid, key, name }) → { until } | null, blockedSession(session) → the same, blockVersion() → number
+//                                          (optional) browser and IP bans: a hello refused before a session exists, an open
+//                                          session to disconnect once the version changed. Both close the socket with 4003,
+//                                          the reason being the end in ms ('' = permanent) and nothing else about the ban
 //   onMessage(session, msg) → { ok: true } | { error: ERR code, detail?: string } | undefined
 //   routeGame(session, msg) → same (optional): client-side combat reports `b.progress` / `b.result` (DESIGN §14) go
 //                                          straight to the running match through it; without it they reach onMessage
@@ -68,6 +72,7 @@ export const NET_DEFAULTS = Object.freeze({
   rateBurst: 40,                // token bucket capacity
   abuseDropsPerSec: 400,        // rate-limited messages within one second before the socket is closed (1008)
   heartbeatMs: 30_000,          // ping interval; a socket that missed one full interval is terminated
+  blockCheckMs: 2000,           // how often a changed ban list is applied to the open sessions (checkBlocks)
   helloTimeoutMs: 30_000,       // sockets that never say hello are closed (4002)
   reconnectWindowMs: 10 * 60_000, // disconnected sessions stay resumable this long
   snapDropBytes: 1 << 20,       // skip b.snap while bufferedAmount exceeds this
@@ -97,7 +102,7 @@ export const PROBE_MIN_MS = 1500;
 export const HEAVY_TYPES = new Set(['g.watch', 'room.loadout', 'room.ownership', 'room.diy', 'room.card', 'room.skins', 'room.spectate', 'lobby.watchRooms', 'room.presence']);
 
 /** Close codes (see header). */
-export const CLOSE = Object.freeze({ REPLACED: 4001, HELLO_TIMEOUT: 4002, POLICY: 1008, SHUTDOWN: 1001 });
+export const CLOSE = Object.freeze({ REPLACED: 4001, HELLO_TIMEOUT: 4002, BANNED: 4003, POLICY: 1008, SHUTDOWN: 1001 });
 
 const WS_OPEN = 1;
 const MAX_RID = 2 ** 31;
@@ -585,7 +590,7 @@ export class Network {
    * @param {{
    *   registry: SessionRegistry,
    *   handler: { onHello?: Function, onMessage: Function, onDisconnect?: Function, onExpire?: Function, welcomeInfo?: Function, connectInfo?: Function, adoptSession?: Function,
-   *     routeGame?: Function, identify?: Function },
+   *     routeGame?: Function, identify?: Function, blocked?: Function, blockedSession?: Function, blockVersion?: Function },
    *   log?: { info: Function, warn: Function, error: Function, debug?: Function },
    *   now?: () => number,
    *   options?: Partial<typeof NET_DEFAULTS>,
@@ -609,6 +614,10 @@ export class Network {
     const sweepMs = Math.max(20, Math.min(15_000, Math.floor(this.opts.reconnectWindowMs / 4)));
     this.sweepTimer = setInterval(() => this.sweep(), sweepMs);
     this.sweepTimer.unref?.();
+    /** the ban list the open sessions were last checked against */
+    this.blockVersion = this.handler.blockVersion?.() ?? 0;
+    this.blockTimer = setInterval(() => this.checkBlocks(), this.opts.blockCheckMs);
+    this.blockTimer.unref?.();
   }
 
   /** Number of open sockets. */
@@ -730,6 +739,10 @@ export class Network {
     }
     const name = sanitizeName(msg.name);
     if (!name) { this.reply(conn, errorMsg(ERR.BAD_MSG, rid, 'bad field name')); return; }
+    try {
+      const block = this.handler.blocked?.({ bid: msg.bid, key: conn.key, name });
+      if (block) { this.closeBlocked(conn, block); return; }
+    } catch (e) { this.log.error('[net] blocked crashed', e); }
 
     let session = conn.session;
     let resumed = false;
@@ -853,6 +866,23 @@ export class Network {
     }
   }
 
+  /** @param {Connection} conn @param {{ until: number | null }} block */
+  closeBlocked(conn, block) { conn.close(CLOSE.BANNED, block.until == null ? '' : String(block.until)); }
+
+  /** The ban list changed: disconnect the open sessions it now covers (their seats wait as after any lost connection). */
+  checkBlocks() {
+    try {
+      const version = this.handler.blockVersion?.() ?? 0;
+      if (version === this.blockVersion) return;
+      this.blockVersion = version;
+      for (const conn of this.conns.values()) {
+        if (!conn.session || conn.closing) continue;
+        const block = this.handler.blockedSession?.(conn.session);
+        if (block) this.closeBlocked(conn, block);
+      }
+    } catch (e) { this.log.error('[net] checkBlocks crashed', e); }
+  }
+
   /** Purge expired sessions and tell the handler. */
   sweep() {
     let expired;
@@ -871,6 +901,7 @@ export class Network {
     this.closed = true;
     clearInterval(this.heartbeatTimer);
     clearInterval(this.sweepTimer);
+    clearInterval(this.blockTimer);
     for (const conn of this.conns.values()) {
       conn.close(code, reason);
       const t = setTimeout(() => { try { conn.ws.terminate(); } catch { /* ignore */ } }, 1000);

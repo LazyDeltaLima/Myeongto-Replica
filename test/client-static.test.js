@@ -358,7 +358,7 @@ function makeFakeWS() {
     // test helpers
     open() { this.readyState = 1; this.onopen?.(); }
     recv(obj) { this.onmessage?.({ data: typeof obj === 'string' ? obj : JSON.stringify(obj) }); }
-    drop(code = 1006) { this.readyState = 3; this.onclose?.({ code }); }
+    drop(code = 1006, reason = '') { this.readyState = 3; this.onclose?.({ code, reason }); }
     last(t) { return [...this.sent].reverse().find((m) => m.t === t); }
   }
   return { FakeWS, sockets };
@@ -588,6 +588,21 @@ describe('net.js', () => {
     await assert.rejects(net.request('room.leave', {}), (e) => e.code === 'CLOSED');
     net.connect();
     assert.equal(sockets.length, 2, 'manual connect resumes');
+  });
+
+  test('server close 4003 (a ban) stops auto-reconnect and hands on its end; the notice reconnects', async () => {
+    for (const [reason, until] of [['1800000000000', 1_800_000_000_000], ['', null]]) {
+      const { net, ws, sockets, timers } = await onlineNet();
+      const events = [];
+      net.on('banned', (e) => events.push(e));
+      ws().drop(4003, reason);
+      assert.equal(net.status, 'closed');
+      assert.deepEqual(events, [{ until }]);
+      timers.advance(60000);
+      assert.equal(sockets.length, 1, 'no reconnect');
+      net.connect();
+      assert.equal(sockets.length, 2);
+    }
   });
 
   test('server drops an idle pre-hello socket (4002): swapped quietly, no status flicker', async () => {

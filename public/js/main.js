@@ -71,6 +71,7 @@ import { installChat } from './ui/chat.js';
 import { installRestartNotice } from './ui/restartNotice.js'; // the deploy's restart countdown
 import { installGeneration, genUrl, pageGen, takeMoved } from './ui/generation.js'; // the deploy's server generation (no cut matches)
 import { UpdateNotice } from './ui/updateNotice.js';
+import { BlockedNotice } from './ui/blockedNotice.js';
 import { installMatchQueue } from './ui/matchQueue.js'; // 랜덤 매칭 (server/matchmaking.js)
 import { installRoomNudge } from './ui/roomNudge.js'; // 대기실 호출: presence reports, the host's call (server/lobby.js 「Room nudge」)
 import { installFeedback } from './ui/feedback.js'; // local patch: whether the server keeps feedback (welcome)
@@ -316,6 +317,7 @@ function wireNet() {
     identity.replaced();
     toast(t('该身份已在其他页面登录，本页已断开'), 'warn', { ttl: 6000 });
   });
+  net.on('banned', ({ until }) => store.patch('ui', { blocked: { until } })); // ui/blockedNotice.js
   net.on('unhandledError', (err) => toastError(err));
   net.on('room.state', onRoomState);
   // the page reads the data, the loadout and the statistics of the 卫戍协议 season on screen (ui/season.js activeSeason:
@@ -452,6 +454,7 @@ function App() {
     ${error ? html`<${ScreenCrashed} error=${error} reset=${resetError} />` : html`<${Screen} key=${route} />`}
     <${ConnectionBanner} />
     <${UpdateNotice} />
+    <${BlockedNotice} />
     <${ToastHost} />
     <${UiHosts} />
     <${InviteSpectateHost} />

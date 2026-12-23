@@ -1813,6 +1813,13 @@ export class Lobby {
   /** @param {Session} session @param {Parameters<typeof localPatch.identify>[2]} info */
   identify(session, info) { return localPatch.identify(this, session, info); }
 
+  /** net.js: browser and IP bans (server/local-moderation.js blocked / blockedSession / version). */
+  /** @param {{ bid?: unknown, key?: string | null, name: string }} hello */
+  blocked(hello) { return localPatch.moderationOf(this).blocked(hello); }
+  /** @param {Session} session */
+  blockedSession(session) { return localPatch.moderationOf(this).blockedSession(session); }
+  blockVersion() { return localPatch.moderationOf(this).version; }
+
   // ---------------------------------------------------------------------------------------------------
   // Match wiring
   // ---------------------------------------------------------------------------------------------------

@@ -25,7 +25,7 @@ function logSink() {
 }
 
 const tmpDir = () => mkdtempSync(path.join(os.tmpdir(), 'sp-mod-'));
-const writeBans = (dir, doc) => writeFileSync(path.join(dir, 'chat-bans.json'), JSON.stringify(doc));
+const writeBans = (dir, doc) => writeFileSync(path.join(dir, 'bans.json'), JSON.stringify(doc));
 
 describe('browser ids (server/local-moderation.js)', () => {
   test('issued ids verify; a changed, foreign or malformed value does not', () => {
@@ -82,8 +82,9 @@ describe('chat bans (server/local-moderation.js)', () => {
       writeBans(dir, { bans: [{ id: troll.browserId, at: t.now, reason: 'spam' }] });
       mod.reload();
       assert.equal(mod.chatMute(troll), 'ban');
-      // the sighting of the banned browser on its network is written back to the file
-      assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'chat-bans.json'), 'utf8')).bans[0].nets, { '10.9.8.7': t.now });
+      // the sighting of the banned browser on its network is recorded beside the list, which this server never writes
+      assert.deepEqual(JSON.parse(readFileSync(path.join(dir, 'ban-nets.json'), 'utf8')), { [troll.browserId]: { '10.9.8.7': t.now } });
+      assert.equal(JSON.parse(readFileSync(path.join(dir, 'bans.json'), 'utf8')).bans[0].nets, undefined);
       assert.equal(mod.chatMute(old), null, 'an id older than the ban is never followed up');
       // the troll clears the site data: a fresh id on the same network
       t.now += 60_000;
@@ -102,11 +103,11 @@ describe('chat bans (server/local-moderation.js)', () => {
       assert.equal(mod.chatMute(later), null);
       // allow exempts an id from the follow-up, never from its own ban; an expired ban mutes nobody
       writeBans(dir, { bans: [{ id: troll.browserId, at: t.now - 5000, nets: { '10.9.8.7': t.now } }], allow: [fresh.browserId, troll.browserId] });
-      mod.mtime = -1; mod.reload();
+      mod.listAt = -1; mod.reload();
       assert.equal(mod.chatMute(fresh), null);
       assert.equal(mod.chatMute(troll), 'ban');
       writeBans(dir, { bans: [{ id: troll.browserId, at: 1, until: t.now - 1 }] });
-      mod.mtime = -1; mod.reload();
+      mod.listAt = -1; mod.reload();
       assert.equal(mod.chatMute(troll), null);
     } finally { mod.stop(); }
   });
@@ -195,15 +196,77 @@ describe('chat bans (server/local-moderation.js)', () => {
       writeBans(dir, { bans: [{ id: s.browserId, at: 0 }, { id: 'nope' }] });
       mod.reload();
       assert.equal(mod.bans.length, 1);
-      writeFileSync(path.join(dir, 'chat-bans.json'), '{ broken');
-      mod.mtime = -1; mod.reload();
+      writeFileSync(path.join(dir, 'bans.json'), '{ broken');
+      mod.listAt = -1; mod.reload();
       assert.equal(mod.chatMute(s), 'ban');
       assert.ok(log.lines.some((l) => l.includes('unreadable')));
     } finally { mod.stop(); }
   });
 });
 
-describe('shadowed chat on the real server (server/local-patch.js)', () => {
+describe('browser and IP bans (server/local-moderation.js blocked)', () => {
+  const dirs = [];
+  after(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true }); });
+  const setup = () => {
+    const dir = tmpDir(), banDir = tmpDir(); dirs.push(dir, banDir);
+    const t = { now: 1_800_000_000_000 };
+    const log = logSink();
+    const mod = new Moderation({ dir, banDir, log, now: () => t.now });
+    mod.stop();
+    const load = (doc) => { writeBans(banDir, doc); mod.listAt = -1; mod.reload(); };
+    const browser = (key) => { const s = { playerId: 'p', name: 'N' }; const bid = mod.identify(s, { key }); return { bid, id: s.browserId, hello: (k = key) => mod.blocked({ bid, key: k, name: 'N' }) }; };
+    return { mod, t, log, load, browser };
+  };
+
+  test('a browser ban keeps the browser out on every network, a chat ban does not; its end and permanence are told', () => {
+    const { mod, t, load, browser } = setup();
+    const a = browser('10.0.0.1'), b = browser('10.0.0.2');
+    load({ bans: [{ kind: 'browser', id: a.id, at: t.now, until: t.now + 1000 }, { kind: 'chat', id: b.id, at: t.now }] });
+    assert.deepEqual(a.hello(), { until: t.now + 1000 });
+    assert.deepEqual(a.hello('10.0.0.9'), { until: t.now + 1000 });
+    assert.equal(b.hello(), null);
+    assert.equal(mod.chatMute({ browserId: b.id, limitKey: null }), 'ban');
+    t.now += 1000;
+    assert.equal(a.hello(), null, 'over');
+    load({ bans: [{ kind: 'browser', id: a.id, at: t.now }] });
+    assert.deepEqual(a.hello(), { until: null });
+    load({ bans: [{ kind: 'later-kind', id: a.id, at: t.now }] });
+    assert.equal(a.hello(), null, 'an unknown kind is no ban');
+  });
+
+  test('the follow-up of a browser ban: new ids on its network, not older ones; refused tries never make the address shared', () => {
+    const { mod, t, load, browser } = setup();
+    const old = browser('10.0.0.1');
+    t.now += 1000;
+    const troll = browser('10.0.0.1');
+    t.now += 1000;
+    load({ bans: [{ kind: 'browser', id: troll.id, at: t.now }] });
+    assert.ok(troll.hello());
+    t.now += 1000;
+    const cleared = () => mod.blocked({ bid: undefined, key: '10.0.0.1', name: 'N' });
+    for (let i = 0; i <= SHARED_IDS + 1; i++) assert.deepEqual(cleared(), { until: null });
+    assert.equal(old.hello(), null, 'issued before the ban');
+    assert.equal(mod.blocked({ bid: undefined, key: '10.0.0.2', name: 'N' }), null, 'another network');
+    t.now += NET_TTL_MS;
+    assert.equal(cleared(), null, 'a day after the last sighting');
+  });
+
+  test('an IP ban keeps everyone on the key out but the allowed ids; an allowed id does not escape its own ban', () => {
+    const { mod, t, log, load, browser } = setup();
+    const a = browser('2001:db8:1:2::/64'), b = browser('2001:db8:1:2::/64');
+    load({ bans: [{ kind: 'ip', net: '2001:db8:1:2::/64', at: t.now }], allow: [b.id] });
+    assert.deepEqual(a.hello(), { until: null });
+    assert.deepEqual(a.hello(), { until: null });
+    assert.deepEqual(log.lines.filter((l) => l.startsWith('[mod] refused')), [`[mod] refused ip b=${a.id} net=2001:db8:1:2::/64 "N"`], 'logged once in a while');
+    assert.equal(a.hello('10.0.0.1'), null);
+    assert.equal(b.hello(), null);
+    assert.equal(mod.blocked({ key: null, name: 'N' }), null, 'a local player has no key');
+    load({ bans: [{ kind: 'browser', id: b.id, at: t.now }], allow: [b.id] });
+    assert.ok(b.hello());
+  });
+});
+
+describe('shadowed chat and bans on the real server (server/local-patch.js)', () => {
   let srv, mod, dir;
   const log = logSink();
   const open = new Set();
@@ -211,7 +274,7 @@ describe('shadowed chat on the real server (server/local-patch.js)', () => {
     const c = await TestClient.connect(`ws://127.0.0.1:${srv.port}/ws`, ip ? { wsOptions: { headers: { 'x-real-ip': ip } } } : {});
     open.add(c);
     const w = await c.hello(name, null, extra);
-    c.id = w.playerId; c.bid = w.bid;
+    c.id = w.playerId; c.bid = w.bid; c.token = w.token;
     return c;
   };
   const expectOk = async (c, msg) => { const r = await c.request(msg); assert.equal(r.t, 'ok', `${msg.t}: ${JSON.stringify(r)}`); return r; };
@@ -219,9 +282,41 @@ describe('shadowed chat on the real server (server/local-patch.js)', () => {
     dir = tmpDir();
     srv = await startServer({ port: 0, host: '127.0.0.1', MatchClass: StubMatch, log });
     mod = srv.lobby.moderation = new Moderation({ dir, log, pollMs: 60_000 });
+    clearInterval(srv.network.blockTimer); // checked by hand below
   });
   afterEach(async () => { await Promise.all([...open].map((c) => c.terminate().catch(() => {}))); open.clear(); });
   after(async () => { mod?.stop(); await srv?.close(); rmSync(dir, { recursive: true, force: true }); });
+
+  test('a ban disconnects the open session, refuses its return by token and tells only the end; others stay', async () => {
+    const troll = await player('Troll', undefined, '203.0.113.5');
+    const guest = await player('Guest', { }, '203.0.113.5');
+    const token = troll.token;
+    assert.ok(token);
+    const until = Date.now() + 3_600_000;
+    writeBans(dir, { bans: [{ kind: 'browser', id: troll.bid.slice(0, 16), at: Date.now(), until, reason: 'secret', by: 'ops' }] });
+    mod.listAt = -1; mod.reload();
+    srv.network.checkBlocks();
+    const info = await troll.closed;
+    assert.deepEqual([info.code, String(info.reason)], [4003, String(until)]);
+    assert.ok(log.lines.some((l) => l.startsWith(`[mod] disconnected browser b=${troll.bid.slice(0, 16)} net=203.0.113.5`)));
+    assert.equal((await guest.request({ t: 'room.create', mode: 'solo', difficulty: 'NORMAL' })).t, 'ok', 'the other browser on the address plays on');
+    const refused = async (hello, ip) => {
+      const c = await TestClient.connect(`ws://127.0.0.1:${srv.port}/ws`, { wsOptions: { headers: { 'x-real-ip': ip } } });
+      open.add(c);
+      c.send({ t: 'hello', name: 'Troll', ...hello });
+      const r = await c.closed;
+      return [r.code, String(r.reason)];
+    };
+    assert.deepEqual(await refused({ token, bid: troll.bid }, '203.0.113.6'), [4003, String(until)]);
+    writeBans(dir, { bans: [{ kind: 'ip', net: '203.0.113.5', at: Date.now() }] });
+    mod.listAt = -1; mod.reload();
+    srv.network.checkBlocks();
+    const both = await guest.closed;
+    assert.deepEqual([both.code, String(both.reason)], [4003, ''], 'permanent, and nothing names the kind');
+    assert.deepEqual(await refused({}, '203.0.113.5'), [4003, '']);
+    writeBans(dir, { bans: [] });
+    mod.listAt = -1; mod.reload();
+  });
 
   test('welcome.bid comes back the same on the next visit', async () => {
     const a = await player('Visit');
@@ -300,6 +395,13 @@ describe('chat blocking and notice (public/js/ui/chat.js)', () => {
     assert.deepEqual(kinds(logEntries([], [], 0)), ['N']);
     assert.deepEqual(unblockedLines(lines, ['a']).map((x) => x.seq), [2, 4, 5]);
     assert.equal(unblockedLines(lines, []), lines);
+  });
+
+  test('the ban notice gives its end in the player\'s language, with the year only when it is another one', async () => {
+    const { blockedUntil } = await import(pathToFileURL(path.join(ROOT, 'public/js/ui/blockedNotice.js')).href);
+    const at = new Date(2026, 11, 30, 20, 31).getTime(), now = new Date(2026, 11, 23).getTime();
+    assert.equal(blockedUntil(at, now, 'ko'), '12월 30일 20:31');
+    assert.match(blockedUntil(new Date(2027, 0, 2, 9, 5).getTime(), now, 'ko'), /^2027년 1월 2일 09:05$/);
   });
 
   test('loadBlocked: per room code, garbage ignored', async () => {
