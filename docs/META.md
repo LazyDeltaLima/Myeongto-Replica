@@ -351,7 +351,7 @@ the engine built-ins, so content always wins). Sugar: `registry.band(id, h)`, `.
 | `bond:<bondId>` | every player (active or not — check `ctx.bondActive`) | `{ kind:'bond', bondId, bond: {count,active,tier,layers} }` |
 | `garrison:<effectKey>` | owners of chess whose garrison has that `effectKey`, on its eventType hook only (§2.3) | `{ kind:'garrison', piece, garrisonId, garrison, bb, bbStr, where }` |
 | `item:<itemKey>` | items **equipped** on owned chess (every hook); the item itself for onEquip / onArt / onDestroy | `{ kind:'item', piece, holder, item }` |
-| `relic:<relicId>` | a 飞升 relic the player holds (`ps.relics`, shared/ascensionRelics.js) | `{ kind:'relic', held, relic }` |
+| `relic:<relicId>` | a 临界 relic the player holds (`ps.relics`, shared/ascensionRelics.js) | `{ kind:'relic', held, relic }` |
 | `effect:<id>` | EffectRefs in `ps.effects` whose `key` is this key | `{ kind:'effect', ref }` |
 | `choice:<effectId>` | the picker (and teammates for team cards) when the card is applied | `{ kind:'choice', card }` |
 
@@ -388,11 +388,11 @@ Every handler method is `(ctx, ev)`; `ev` is shared by all handlers of one dispa
 | `onActiveBonds` | the set of active bonds changed: `PlayerState.recompute` (`player/round.js _reportActiveBonds`) compares the bonds it computed with the previous computed state — every path that changes what the bonds count ends there: placing / moving / swapping / withdrawing a piece in prep, buys, sells, merges, transformations, temp → hand moves, equipment (变形同构体), effects (`setBondCountBonus`, grants), evictions — any phase; never for an eliminated player | `{ activated: string[], deactivated: string[] }` (bond ids, data order; read only). A handler's own recompute (a grant's) reports only what changed after it. The layer milestones owed while a bond was off subscribe it and pay as soon as it lights up — 维多利亚's 维式重锤 (`bonds/templates.js payHammers`: placing the third member in prep grants it at once, the upstream maintainer's report of the official game, 2026-10-15), 远见 / 奇迹's funds and 远见's discount latch (`bonds/templates.js`) — each milestone once (their counters), however often the bond goes off and on; an AI rehearsal works on a detached copy (`preview.js`) and reports nothing |
 | `onRewardOffer` | a promotion reward is about to be drawn (`pushRewardOffer`, source 'merge') | `{ source, count }` — write `ev.count` (at most 6 are shown) |
 | `onLpOut` | SETTLE left the player without LP, before the elimination | `{ lp: 0 }` — write `ev.lp` to keep the player in with that LP |
-| `onRelicTake` | a 飞升 relic was just picked (the relic's own handler only) | `{}` |
+| `onRelicTake` | a 临界 relic was just picked (the relic's own handler only) | `{}` |
 | `onLpLost` | the player's own LP fell: SETTLE's charge, an effect (`ctx.addLp` below 0) — not the team's LP of the boss rounds (the player's relics only) | `{ lp }` |
 
 Dispatch order per player: `global` → `band` → `bond` (data order) → garrisons (board in reading order — top row first, `board.js boardOrder` —, then hand)
-→ equipped items → 飞升 relics (pick order) → EffectRefs (insertion order). `onPrice` runs the priced chess's own 特质 first (购买价格为N sets the
+→ equipped items → 临界 relics (pick order) → EffectRefs (insertion order). `onPrice` runs the priced chess's own 特质 first (购买价格为N sets the
 price that 远见's discount and the strategies' caps then act on); `onRefresh` also runs the garrisons first, so the
 刷新时 特质 of the chess already there settle before a 贾维 gift can consume them in a merge (upstream #627; the order is
 [ASSUMED], no source states it). Every call is isolated with try/catch (the error is
@@ -553,14 +553,14 @@ it fits in the existing parts:
   player's 指令 (`setBandCommand`, `ps.bandCommand`) instead of adding a bounty; the bots take the first card whose 指令
   their rules use (`botPickBandCommand`). `m.private.personalChoice.kind` tells the two apart. docs/rules/sim.md
   「규정 전략」 「지령 바꾸기」 has the rules.
-* **飞升's picks** (a feature the official mode lacks, hidden until released) use it too: the preps of rounds 4 / 7 / 10 open
+* **临界's picks** (a feature the official mode lacks, hidden until released) use it too: the preps of rounds 4 / 7 / 10 open
   `kind: 'enemyCard'` (three records of shared/ascensionCards.js), and the card taken opens `kind: 'relic'`
   (`Match.openAscensionPick` / `takeEnemyCard` / `offerRelicChoice`, match/ascension.js). Every player's three are a
   draw of their own, the cards and the relics. The same gates and Ready rule;
   unresolved, the card is the weakest and the relic a random one, from streams of their own instead of the meta rng.
   A relic's prep-side handler is registered as `relic:<relicId>` (server/sim/content/relics.js `PREP_RELICS`) and runs for
   its holder after the equipped items, `ctx.source = { kind: 'relic', key, held, relic }`.
-  docs/rules/sim.md 「승천 세 회차의 카드」.
+  docs/rules/sim.md 「임계 세 회차의 카드」.
 
 “神秘顾客” (granted by nothing in act2, no PRTS list of its cards) remains random: three cards are drawn from the band-bounty
 family `enemyeffect_b_*` [ASSUMED], limited to enemies the mode can field, and one is added with `ctx.addBounty` (the

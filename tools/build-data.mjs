@@ -3028,7 +3028,7 @@ function enemyOverrideRecord(over, label) {
 
 /**
  * Collect every enemy key that can appear in a match (templates, factions, bounties, bands,
- * bosses, 飞升 cards, summons), transitively through extraEnemyKeyList and enemy blackboards.
+ * bosses, 临界 cards, summons), transitively through extraEnemyKeyList and enemy blackboards.
  */
 function collectEnemyKeys(ctx) {
   const keys = new Set();
@@ -3054,7 +3054,7 @@ function collectEnemyKeys(ctx) {
       if (typeof e.valueStr === 'string') for (const m of e.valueStr.matchAll(/enemy_[A-Za-z0-9_]+/g)) if (ctx.enemyDb.has(m[0])) add(m[0]);
     }
   }
-  // the enemies a 飞升 match's 来袭 cards put in the waves (shared/ascensionCards.js `rule.enemy`)
+  // the enemies a 临界 match's 来袭 cards put in the waves (shared/ascensionCards.js `rule.enemy`)
   if (seasonFeature(SEASON, 'ascension')) for (const c of ENEMY_CARDS) if (c.rule.kind === 'raid') add(c.rule.enemy);
   // Keys a wave action, a special entry, a leader or a bounty spawns directly; everything reached only through level
   // enemyDbRefs, summons or blackboards is a token (`tokenOnly`: 联防 routes it on the escaped template's token
@@ -6827,7 +6827,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
 }
 
 /**
- * The 飞升 ladder's enemy effects (feat; shared/ruleset.js ASCENSION_LADDER) for a season with the switch `ascension`
+ * The 临界 ladder's enemy effects (feat; shared/ruleset.js ASCENSION_LADDER) for a season with the switch `ascension`
  * (shared/seasons.js): config.json `ascension.effects`, the records of the ENEMY effects the ladder names as
  * ASCENSION_EFFECT_SEASON's generated effects.json has them (data/seasons/<that season>/effects.json — build that season
  * first), their id, type and buffs as they are: the match folds them as round effects (server/match/gamedata.js ascensionScales). An id

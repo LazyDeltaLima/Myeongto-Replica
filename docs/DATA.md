@@ -83,7 +83,7 @@ Unknown options or a missing option value are errors (exit code 2); `--refresh` 
 
 ## 1. `config.json` — modes, economy and all global tunables
 
-Top level: `{ season, seasonName, modes, economy, lpCapPerRound, bossOvertimeAfter, bossOvertimeDrainPerSec, bossHpScale, hiddenCore, dp, unite, finalAssault, eightPlayer, timers, bans, bandDraft, titles, titleRule, tips, broadcasts, trophies, roundScores, rewards, constants, uiThemes, ascension }` (`uiThemes` only in a season with official UI themes: 规程; `ascension` only in a season with 飞升: 盟约).
+Top level: `{ season, seasonName, modes, economy, lpCapPerRound, bossOvertimeAfter, bossOvertimeDrainPerSec, bossHpScale, hiddenCore, dp, unite, finalAssault, eightPlayer, timers, bans, bandDraft, titles, titleRule, tips, broadcasts, trophies, roundScores, rewards, constants, uiThemes, ascension }` (`uiThemes` only in a season with official UI themes: 规程; `ascension` only in a season with 临界: 盟约).
 
 ### 1.1 `modes[modeId]` (9 modes; `modeId = mode_${single|multi}_${difficulty}` + `mode_training_1`)
 
@@ -174,7 +174,7 @@ Top level: `{ season, seasonName, modes, economy, lpCapPerRound, bossOvertimeAft
 | `rewards` | `{"itemId":"act2autochess_token_chess","baseByRoundsPassed":[{"round":1,"count":10,"dailyPoint":10},…],"formula":"…","difficultyFactor":{…},"modeFactor":{…},"milestones":[{"level":1,"tokens":100},…],"daily":{"name":"每日防卫目标","need":200,"bonus":300,"resetHour":4,"rule":"…"}}` | 卫戍认证; `milestones` the levels (milestoneList, cumulative), `daily` the 每日防卫目标 (constData dailyMission*; the bonus and the hour read from its rule text) |
 | `constants` | `{"maxLevelCnt":15,"bossTrailerStartRound":3,"singleReconnectTime":86400,…,"pingConds":[…]}` | misc official constData; `singleReconnectTime` (s) = how long a dropped **solo** run stays resumable (server/lobby.js; co-op keeps the 10-minute window) |
 | `uiThemes` | `{"ac_n_iron":{"id":"ac_n_iron","name":"乌萨斯齐心团","desc":"…","sortId":2,"thumbnail":"thumbnail_ac_n_iron","preview":"skin_pre_iron","voice":"SINGLE"},…}` | the settings' theme picker: the default skin (`skinConsts.defaultAutoChessSkinId`, our own look) and the themes `shared/protocol.js` `UI_THEME_SEASONS` lists for the season, from autoChessData `skinDataDict` (`name`, `skinDesc`, `sortId`, `thumbnailPicId`, `previewPicId`, `voicePackType`), by id in sortId order; absent when the season lists none (盟约), and the build stops when the table lacks a listed one |
-| `ascension` | `{"season":"act3autochess","effects":{"aceffect_enemy_19":{"effectId":"aceffect_enemy_19","effectType":"ENEMY","buffs":[…]},…}}` | 飞升 (a remake feature, maintainer decisions 2026-12-18 / 2026-12-21, [ASSUMED]; a season with `shared/seasons.js` `ascension`): the ENEMY effects `shared/ruleset.js` `ASCENSION_LADDER` names — id, type and buffs as `season`'s generated `effects.json` has them (their names stay that season's texts) (build that season first; an id it lacks stops the build) — `GameData.ascensionScales` folds them as round effects (`docs/rules/sim.md` 「승천 사다리」) |
+| `ascension` | `{"season":"act3autochess","effects":{"aceffect_enemy_19":{"effectId":"aceffect_enemy_19","effectType":"ENEMY","buffs":[…]},…}}` | 临界 (a remake feature, maintainer decisions 2026-12-18 / 2026-12-21, [ASSUMED]; a season with `shared/seasons.js` `ascension`): the ENEMY effects `shared/ruleset.js` `ASCENSION_LADDER` names — id, type and buffs as `season`'s generated `effects.json` has them (their names stay that season's texts) (build that season first; an id it lacks stops the build) — `GameData.ascensionScales` folds them as round effects (`docs/rules/sim.md` 「임계 사다리」) |
 
 ---
 
@@ -420,7 +420,7 @@ Types: `BAND_INITIAL` 41, `BOND` 23, `EQUIP` 115, `ENEMY_GAIN` 129 (悬赏), `BU
 ## 9. `enemies.json` — `{ [enemyKey]: Enemy }` (252 keys that can appear)
 
 Collected from all wave templates (spawns, branches, enemyDbRefs), special-enemy entries and pools, bounty
-effects, band effects, bosses, placeholders, mode bans, the 来袭 cards of a season with 飞升 (`shared/ascensionCards.js`), plus summons (`extraEnemyKeyList`) and enemy keys in enemy
+effects, band effects, bosses, placeholders, mode bans, the 来袭 cards of a season with 临界 (`shared/ascensionCards.js`), plus summons (`extraEnemyKeyList`) and enemy keys in enemy
 blackboards (transitively). Level = `randomEnemyAttributeDict[key].level` (0 for all); the season override level
 `level_autochess_enemy_data` is applied (灼藤/元核孽生者 ATK 400, …).
 

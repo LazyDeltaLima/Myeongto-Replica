@@ -1,5 +1,5 @@
-// test/match/ascension-relics-prep.test.js — the 飞升 relics about funds, LP, the shop, merges and the ASPD that follows
-// what the round spent (feat; server/sim/content/relics.js, docs/rules/sim.md 「승천의 유물」) on the real match path: the
+// test/match/ascension-relics-prep.test.js — the 临界 relics about funds, LP, the shop, merges and the ASPD that follows
+// what the round spent (feat; server/sim/content/relics.js, docs/rules/sim.md 「임계의 유물」) on the real match path: the
 // relic is picked with g.choice, bought with g.buy, fought in the match's own battles (browser-run: the server checks the
 // result) and settled. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';

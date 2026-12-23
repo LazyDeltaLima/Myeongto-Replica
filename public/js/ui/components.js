@@ -1111,13 +1111,13 @@ export function DifficultyIcon({ difficulty, class: cls }) {
 /** A 规程等级's name (docs/rules/ui.md 「규정 모드」): 极速模拟 or 规程等级 N. @param {number} grade */
 export const gradeName = (grade) => (grade === FAST_GRADE ? t('极速模拟') : t('规程等级 {n}', { n: grade }));
 
-/** The name of a 飞升 step (「飞升 A3」; feat, docs/rules/ui.md 「규칙 모드 — 승천」). @param {unknown} n */
-export const ascensionName = (n) => t('飞升 A{n}', { n: String(n) });
+/** The name of a 临界 step (「临界 A3」; feat, docs/rules/ui.md 「규칙 모드 — 임계」). @param {unknown} n */
+export const ascensionName = (n) => t('临界 A{n}', { n: String(n) });
 
 /**
  * Difficulty tag: coloured glyph + name (标准/险境/绝境/终极模拟). With the match's `modeId` (and `season`, else the
- * loaded data's): a 规程等级 mode names its grade (shared/seasons.js modeGrade). With a 飞升 step (`ascension`, the
- * match's m.public / m.result `ascension`): 「飞升 An」 in the 飞升 colour over the 终极模拟 glyph.
+ * loaded data's): a 规程等级 mode names its grade (shared/seasons.js modeGrade). With a 临界 step (`ascension`, the
+ * match's m.public / m.result `ascension`): 「临界 An」 in the 临界 colour over the 终极模拟 glyph.
  * @param {{ difficulty: string, size?: 'sm'|'md'|'lg', class?: string, code?: string, modeId?: string, season?: string,
  *   ascension?: unknown }} props
  */

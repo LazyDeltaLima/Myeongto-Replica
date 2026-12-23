@@ -996,8 +996,8 @@ export function modePanelArt(modeId) {
  * that fills the panel was not read, the names match. The text never runs under the top bar's centre (a narrow phone):
  * its box ends 4 px before it and the font shrinks to fit, measured on render and resize.
  * 盟约 draws its modeIcon (at most 35 × 35) where 规程's emblem is — 24 high, centred 3.6 right of the box's left edge —
- * with a glow of the mode's colour in place of the picture's own. A 飞升 match (`ascension`, m.public's step) is named
- * 「飞升 An」 in the 飞升 colour (feat, docs/rules/ui.md 「규칙 모드 — 승천」).
+ * with a glow of the mode's colour in place of the picture's own. A 临界 match (`ascension`, m.public's step) is named
+ * 「临界 An」 in the 临界 colour (feat, docs/rules/ui.md 「규칙 모드 — 임계」).
  * @param {{ modeId: string, art: { url: string, icon: boolean }, difficulty?: string|null, ascension?: unknown }} props
  */
 export function ModePanel({ modeId, art, difficulty = null, ascension = null }) {

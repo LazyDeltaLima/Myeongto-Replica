@@ -53,7 +53,7 @@ const b = new Battle({
   players: [PlayerBattleInput], // DESIGN §5.1
   spawns: [SpawnSpec], routes: [RouteSpec],
   sharedBoss,                   // { hp, maxHp, damage(playerId, amount) } or null
-  flags: { layerGainsEnabled, dpInit: 10, dpPerSec: 1, dpMax: 99 }, // + a ruleset's (shared/ruleset.js simRuleFlags); 飞升: relics
+  flags: { layerGainsEnabled, dpInit: 10, dpPerSec: 1, dpMax: 99 }, // + a ruleset's (shared/ruleset.js simRuleFlags); 临界: relics
   fieldId,                      // echoed in snapshots
   enemyOverrides,               // waves.json `overrides` ({ [enemyKey]: { stats: {…partial} } })
   // optional: data (DataSource or raw maps), content ('full'|'generic'|'none'), kits ({baseId: kitFn}),
@@ -874,7 +874,7 @@ passed the shields; a handler may only lower `amount` — the 伤判效果 that 
 with `ceil(final) ≥ BOSS_HIT_LIMIT` (300000, shared/constants.js) is cancelled whole: returns 0 (阿利斯泰尔's
 `boss:vest` barrier absorbs first; a `hit`-step block such as 假想敌：再生's aura acts earlier — the client's game mode `OnEntityApplyModifier` runs after the target's ON_TAKE_DAMAGE graphs), no HP /
 pool loss, no credit or stats, no `dmg` event, no `damaged` / `fatal` / kill; an fx `hitCap` `{ id, n }` marks it and
-draws nothing; with the battle's `flags.bossHitClamp` — the casual and 飞升 rulesets, shared/ruleset.js, not in the official game — such a hit lands as
+draws nothing; with the battle's `flags.bossHitClamp` — the casual and 临界 rulesets, shared/ruleset.js, not in the official game — such a hit lands as
 the limit instead and no `hitCap` is sent; a 自定义 ruleset may set the limit (`flags.bossHitLimit`, 0 = none; `bossHitLimitOf`); research 11) → HP loss
 (boss units: routed to `sharedBoss.damage(playerId, amount)`; a pool left under 1 HP is emptied) → if HP ≤ 0: **`fatal`** (`ctx.prevented = true` keeps the
 unit at ≥ 1 HP) → **`damaged`** → SP-on-hurt / TAKE_DAMAGE → `kill` + `death`.

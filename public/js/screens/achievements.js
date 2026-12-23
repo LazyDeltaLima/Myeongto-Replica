@@ -304,7 +304,7 @@ export function AchievementDialog({ onClose }) {
   const gd = useMemo(() => makeLookups(ready), [ready, data.locale(), season]);
   // the season on screen (data.js setSeason): each season has its own records, levels and achievements
   const seasonRecords = useMemo(() => recordsOfSeason(peekStatsRecords(), season), [season]);
-  // the season's 规则 switch (shared/ruleset.js seasonPresets: 盟约 has 飞升 in 休闲's place where the server runs it)
+  // the season's 规则 switch (shared/ruleset.js seasonPresets: 盟约 has 临界 in 休闲's place where the server runs it)
   const presets = seasonPresets(season, useStore((s) => s.ui.features));
   const [picked, setRuleset] = useState(() => achievementRuleset(seasonRecords, loadPref(ACHV_RULESET_PREF, null), presets));
   const ruleset = presets.includes(picked) ? picked : DEFAULT_PRESET;

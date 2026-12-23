@@ -1,5 +1,5 @@
-// server/sim/content/enemies/grants.js — the effect a 赋予 card of a 飞升 match gives an enemy (feat, shared/ascensionCards.js;
-// docs/rules/sim.md 「승천 세 회차의 카드」). The match writes the card's id into the spawn's `mods.grant` (server/match/waves.js
+// server/sim/content/enemies/grants.js — the effect a 赋予 card of a 临界 match gives an enemy (feat, shared/ascensionCards.js;
+// docs/rules/sim.md 「임계 세 회차의 카드」). The match writes the card's id into the spawn's `mods.grant` (server/match/waves.js
 // grantSpawns), so the effect goes where the mods go: a leak keeps it in 联防, a split or summoned child has its parent's.
 // The id, not the values: a leak's mods cross the wire as plain scalars (shared/protocol.js), and the numbers stay in the
 // card table alone. Each effect is the engine's own module of the official enemy that has it, beside the enemy's own kit.

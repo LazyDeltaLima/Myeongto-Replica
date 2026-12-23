@@ -1,6 +1,6 @@
-// test/match/ascension-relics-triggered.test.js — the 12 飞升 relics set off by an event of the battle — a skill, a
+// test/match/ascension-relics-triggered.test.js — the 12 临界 relics set off by an event of the battle — a skill, a
 // knock-out, a dodge, damage taken, an enemy at the goal — or by what the match counts, the knock-outs and the LP lost
-// (feat; server/sim/content/relics.js, docs/rules/sim.md 「승천의 유물」), in the battles a match builds and settles. The
+// (feat; server/sim/content/relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds and settles. The
 // numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

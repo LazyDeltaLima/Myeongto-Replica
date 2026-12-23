@@ -271,8 +271,8 @@ export function stepHeadArt(step, difficulty, season, theme = null) {
  * The left chain of the start-step header after the exit tile (official auto_chess_stage_info_state panel_top, the
  * 选择策略 / 3/3 bars' group_game_info; maintainer decision 2026-11-18, the mockup as chosen): the mode plate (its picture
  * with the mode's name in the mode's colour, as the official KR and CN screens draw it) | the 规则 mode when not 经典 |
- * the divider | (规程) the theme's character and the speech bubble 「n/N title」 / (盟约) 「n/N title」. A 飞升 match
- * (m.public `ascension`) names the plate 「飞升 An」 in the 飞升 colour and needs no 规则 tag beside it (feat). The 本局信息
+ * the divider | (规程) the theme's character and the speech bubble 「n/N title」 / (盟约) 「n/N title」. A 临界 match
+ * (m.public `ascension`) names the plate 「临界 An」 in the 临界 colour and needs no 规则 tag beside it (feat). The 本局信息
  * button the official bars put between the plate and the divider is left out (maintainer decision 2026-11-18). Without
  * the plate's picture, the difficulty tag. Positions and sizes in prefab units (css/screens/briefing.css .stephead__chain).
  * @param {{ step: number, of: number, title: string, pub: Pub | null | undefined, season?: unknown,

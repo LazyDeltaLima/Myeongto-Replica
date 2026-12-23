@@ -1,6 +1,6 @@
-// 飞升 on the lobby and waiting room screens (feat, maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 —
-// 승천」): the step list's lines and the rules in force read the one ladder (shared/ruleset.js ascensionStack) and the
-// effects' records (config.json `ascension.effects`), a 飞升 room has no AI teammates, the 飞升 queue offers 以公开联合等待
+// 临界 on the lobby and waiting room screens (feat, maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 —
+// 임계」): the step list's lines and the rules in force read the one ladder (shared/ruleset.js ascensionStack) and the
+// effects' records (config.json `ascension.effects`), a 临界 room has no AI teammates, the 临界 queue offers 以公开联合等待
 // at once and no 8-player vote, the screens send the step and the host's unlocks.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,13 +35,13 @@ test('the step lines: what a step adds (A9 as old → new), the rules in force a
   assert.deepEqual(ascensionStackLines(4, true, CONFIG), ['A1 敌方攻击力 +10%、生命值 +8%（领袖除外）', 'A3 敌方攻击力 +5%', 'A4 领袖生命值 ×1.4']);
   assert.equal(ascensionStackLines(9, true, CONFIG).at(-1), 'A9 敌方攻击力 +10%', 'the rules in force name the value now');
   const en = JSON.parse(read('public/i18n/en.json')), ko = JSON.parse(read('public/i18n/ko.json'));
-  for (const k of ['敌方{list}', '（领袖除外）', '（替换 A{n}）', '领袖生命值 ×{mul}', '所有敌人攻击速度 +{n}', 'A{n} {rule}', '飞升模拟', '我的最高记录 {v}',
-    '由创建者选择（创建者已解锁至 A{n}）', '飞升匹配不会自动组队。以公开联合等待，匹配飞升的博士会加入']) {
+  for (const k of ['敌方{list}', '（领袖除外）', '（替换 A{n}）', '领袖生命值 ×{mul}', '所有敌人攻击速度 +{n}', 'A{n} {rule}', '临界模拟', '我的最高记录 {v}',
+    '由创建者选择（创建者已解锁至 A{n}）', '临界匹配不会自动组队。以公开联合等待，匹配临界的博士会加入']) {
     assert.ok(en[k] && ko[k], `${k}: en and ko`);
   }
 });
 
-test('a 飞升 room has no 添加 AI 队友 (server/lobby.js room.addBot refuses)', async () => {
+test('a 临界 room has no 添加 AI 队友 (server/lobby.js room.addBot refuses)', async () => {
   const { roomFacts } = await load('public/js/screens/room.js');
   const room = { code: 'AAAA', mode: 'coop', size: 4, hostId: 'h', seats: [{ seat: 0, playerId: 'h', name: 'H', isBot: false, ready: false, connected: true }, null, null, null] };
   assert.equal(roomFacts(room, 'h').canAddBot, true);
@@ -50,7 +50,7 @@ test('a 飞升 room has no 添加 AI 队友 (server/lobby.js room.addBot refuses
   assert.match(read('public/js/screens/room.js'), /const capped = [^;]*room\.ascension == null;/);
 });
 
-test('the 飞升 queue: 以公开联合等待 at once, no 8-player vote; a quick queue is none', async () => {
+test('the 临界 queue: 以公开联合等待 at once, no 8-player vote; a quick queue is none', async () => {
   const { ascensionQueue, canProposeStart } = await load('public/js/ui/matchQueue.js');
   assert.equal(ascensionQueue({ ruleset: 'ascension' }), true);
   assert.equal(ascensionQueue({ ruleset: 'ascension', quick: true }), false);
@@ -65,8 +65,8 @@ test('the screens send the step and the host\'s unlocks; the 规则 switch takes
   const lobby = read('public/js/screens/lobby.js');
   assert.match(lobby, /const ascFields = ascRoom \? \{ difficulty: 'ABYSS', ascension: step, ascensionOpen: asc\.unlocked \} : \{\};/);
   assert.match(lobby, /\.\.\.gradeFields, \.\.\.ascFields, ruleset: roomRuleset/);
-  assert.match(lobby, /const roomRuleset = seasonPreset\(ruleset, season, features\);/, 'a remembered 休闲 is 经典 where 飞升 took its place');
-  assert.match(lobby, /joinQueue\(queueDifficulty, shownQueue,/, 'the 飞升 queue is 终极模拟');
+  assert.match(lobby, /const roomRuleset = seasonPreset\(ruleset, season, features\);/, 'a remembered 休闲 is 经典 where 临界 took its place');
+  assert.match(lobby, /joinQueue\(queueDifficulty, shownQueue,/, 'the 临界 queue is 终极模拟');
   assert.match(lobby, /presets=\$\{presets\}/);
   const room = read('public/js/screens/room.js');
   assert.match(room, /net\.request\('room\.setDifficulty', \{ difficulty: 'ABYSS', ascension: step, ascensionOpen: own\.unlocked \}\)/, '确认 always sends the step');

@@ -469,7 +469,7 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
         // it ran (splitters, summoners: `uniteRuntime`) — so only the cap bounds it; everybody else never exceeds own leaks
         const max = uniteRan && plan.leakers.includes(ps) ? cap : Math.min(cap, counted);
         if (ps.alive) {
-          // a 飞升 relic may give LP in the same settle: its holder's loss is the charge the match reports
+          // a 临界 relic may give LP in the same settle: its holder's loss is the charge the match reports
           const loss = ps.relics.length ? m.roundLossesView?.[ps.playerId] ?? 0 : lp0 - ps.lp;
           if (loss < 0) fail(`${ps.playerId}: LP rose in settle ${lp0} → ${ps.lp}`);
           if (loss > max) fail(`${ps.playerId}: lost ${loss} LP with ${counted} counted leaks (cap ${cap})`);

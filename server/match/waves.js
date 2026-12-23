@@ -38,7 +38,7 @@
 // Bounties (bountySpawns / withBounties): each bounty unit joins the round template's first `lrsldr` (walker) / `yokai`
 // (flyer) action (else action 0), inserted among that action's own units at floor((i+1)·len/(n+1)), and the whole list
 // is spread over the action window (client `_InsertSpActionToNormal` + `_CalculateActionPredelay`, decoded).
-// 飞升 cards (cardWave; feat): a player's 编成 / 来袭 card changes that player's copy of a normal round's wave before the bounties
+// 临界 cards (cardWave; feat): a player's 编成 / 来袭 card changes that player's copy of a normal round's wave before the bounties
 //   join it — never a leader round's, never the 联防 one. A 赋予 card marks the finished list instead (grantSpawns), and its
 //   effect stays on a leaked enemy.
 // 联防 (buildUniteWave): walkers → the escaped template's `lrsldr` action, flyers → `yokai`, tokens → `gopro_2` /
@@ -550,7 +550,7 @@ function hostAction(gd, wave, { fly, token = false }) {
 }
 
 /**
- * A normal round's wave as a player's 飞升 card changes it (feat, shared/ascensionCards.js; docs/rules/sim.md 「승천 세
+ * A normal round's wave as a player's 临界 card changes it (feat, shared/ascensionCards.js; docs/rules/sim.md 「임계 세
  * 회차의 카드」): the wave itself when the card leaves it as it is (赋予 — grantSpawns —, or nothing to change), else a copy — the wave is
  * shared by the players and is never edited. Only the placeholder actions change (R1's literal enemies and the tokens stay), and an
  * action keeps its window: its units are spread over it as templateSpawns does.
@@ -624,7 +624,7 @@ export function cardWave(gd, wave, rule) {
  * consecutive units share a spec); the host action's own units are NOT re-timed — `withBounties` gives the exact
  * combined list. Bounties of several battles (`rounds` > 1: "接下来两场作战", and the multi-round cards, which last
  * choices.js MULTI_ROUND_BOUNTY_BATTLES) spawn in every battle of the player while they last — the Final Assault and the
- * Hidden Core included (`side`: the player's half of the boss field, see routeByMotion). A 飞升 card's own units
+ * Hidden Core included (`side`: the player's half of the boss field, see routeByMotion). A 临界 card's own units
  * (`wave.raiders`, cardWave) are inserted the same way after them, as plain units of the wave: no bounty, tag or mark.
  * @param {import('./gamedata.js').GameData} gd @param {number} round @param {Record<string, any>} wave the round's wave
  * @param {Array<{ id: string, card: Record<string, any> }>} bounties

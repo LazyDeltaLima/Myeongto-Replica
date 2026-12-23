@@ -56,7 +56,7 @@ export class MatchCombat {
   }
 
   /**
-   * The player's wave of the running normal round: the shared one, changed by the player's own 飞升 card
+   * The player's wave of the running normal round: the shared one, changed by the player's own 临界 card
    * (match/ascension.js activeEnemyCard, waves.js cardWave); null in a leader round.
    * @param {PlayerState} ps @this {Match}
    */

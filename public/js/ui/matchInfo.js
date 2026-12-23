@@ -30,9 +30,9 @@
 // the two groups of the client's auto_chess_single_mode_bond_group (BondGroups: the picked one on its panel with
 // ALLIANCE ACTIVATED, the other greyed), the 附加盟约 title carries the 「部分盟约所含干员阵容不完整」 tip in place of the legend
 // line; the briefing picks there (screens/briefing.js), the dialog and the in-game tab show them read-only.
-// A 飞升 match (m.public `ascension`; feat, docs/rules/ui.md 「규칙 모드 — 승천」) shows, where a 自定义 match has its custom
-// rules box, the 飞升 box: the ladder rules in force at its step (ui/ruleset.js ascensionStackRows — a rule a later step
-// replaced is left out, maintainer decision 2026-12-21), in the custom box's part (.crs) in the 飞升 colour (.crs--asc).
+// A 临界 match (m.public `ascension`; feat, docs/rules/ui.md 「규칙 모드 — 임계」) shows, where a 自定义 match has its custom
+// rules box, the 临界 box: the ladder rules in force at its step (ui/ruleset.js ascensionStackRows — a rule a later step
+// replaced is left out, maintainer decision 2026-12-21), in the custom box's part (.crs) in the 临界 colour (.crs--asc).
 // Styles: css/screens/briefing.css (.brief-*, .bgrp), css/screens/draft.css (.minfo-dlg).
 
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
@@ -81,7 +81,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  *   banned: the banned chess ids the data knows that sit under a group, by tier (ties keep the server's order);
  *   perBond: bondId → banned members (over every known banned id); bannedGroups: per bond of D (identifier, then bondId)
  *   its banned members by tier, also when it has none; custom: a 自定义 match's differences from the official rules
- *   (ui/customSummary.js), null for the other presets; ascension: a 飞升 match's step and the ladder rules in force
+ *   (ui/customSummary.js), null for the other presets; ascension: a 临界 match's step and the ladder rules in force
  *   (ui/ruleset.js ascensionStackRows, a co-op room's leader HP rows), else null; groups: 规程 solo's two core bond groups (m.public bondGroups,
  *   the bonds the data knows, in the server's order) and the picked one, else null; addonIncomplete: an add-on bond is
  *   in D (the 附加盟约 tip); bannedAll: m.public bannedChess as it is (the bond detail's banned members);
@@ -124,7 +124,7 @@ export function matchInfoModel(pub, { bonds = [], chess = () => null, mode = nul
   };
 }
 
-/** The 飞升 box of a match (MatchInfoModel `ascension`), null without a step. @param {Pub | null | undefined} pub */
+/** The 临界 box of a match (MatchInfoModel `ascension`), null without a step. @param {Pub | null | undefined} pub */
 function ascensionInfo(pub) {
   const step = pub?.ascension;
   if (!isAscensionStep(step)) return null;
@@ -133,12 +133,12 @@ function ascensionInfo(pub) {
 }
 
 /**
- * The 飞升 box (MatchInfoModel `ascension`): 「飞升规则 An」 and a chip per rule in force, its step apart.
+ * The 临界 box (MatchInfoModel `ascension`): 「临界规则 An」 and a chip per rule in force, its step apart.
  * @param {{ info: { step: number, rows: Array<{ step: number, text: string }> } }} props
  */
 export function AscensionRulesInfo({ info }) {
   return html`<div class="crs crs--asc brief-custom" data-testid="asc-rules-info">
-    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('飞升')}</span><span>${t('飞升规则 A{n}', { n: info.step })}</span><${MicroLabel}>ASCENSION RULES</${MicroLabel}></h3>
+    <h3 class="crs__h"><span class="rtag rtag--ascension">${t('临界')}</span><span>${t('临界规则 A{n}', { n: info.step })}</span><${MicroLabel}>CRITICAL RULES</${MicroLabel}></h3>
     <ul class="crs__list">${info.rows.map((r) => html`<li key=${r.step} class="crs__i" data-step=${r.step}><span class="crs__n num">A${r.step}</span>${r.text}</li>`)}</ul>
   </div>`;
 }

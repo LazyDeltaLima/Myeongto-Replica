@@ -245,9 +245,9 @@ export function swappedBond(b, effectId, eff) {
 }
 
 /**
- * 飞升's second stage of 助力 in the bond popup (shared/ruleset.js ASCENSION_DEPUT; feat, docs/rules/sim.md 「승천 조력
+ * 临界's second stage of 助力 in the bond popup (shared/ruleset.js ASCENSION_DEPUT; feat, docs/rules/sim.md 「임계 조력
  * 2단계」): `rule` under 盟约效果, `now` under 当前效果 (its ASPD at `layers`, or what it waits for below the threshold);
- * null for another bond or outside a 飞升 match (`step`: m.public `ascension`).
+ * null for another bond or outside a 临界 match (`step`: m.public `ascension`).
  * @param {string} bondId @param {unknown} step @param {number} layers @param {string} name the bond's shown name
  * @returns {{ rule: string, now: string } | null}
  */
@@ -256,9 +256,9 @@ export function ascensionDeputLines(bondId, step, layers, name) {
   const { minLayers: min, aspdBase: base, aspdPerLayer: per, duration: dur } = ASCENSION_DEPUT;
   const v = ascensionDeputAspd(layers);
   return {
-    rule: t('<飞升>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+({base}+{per}×层数)</>，持续{dur}秒（再次触发时刷新）', { min, name, base, per, dur }),
-    now: v > 0 ? t('<飞升>【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+{v}</>，持续{dur}秒', { name, v: Math.round(v * 10) / 10, dur })
-      : t('<飞升>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度提升', { min, name }),
+    rule: t('<临界>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+({base}+{per}×层数)</>，持续{dur}秒（再次触发时刷新）', { min, name, base, per, dur }),
+    now: v > 0 ? t('<临界>【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+{v}</>，持续{dur}秒', { name, v: Math.round(v * 10) / 10, dur })
+      : t('<临界>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度提升', { min, name }),
   };
 }
 

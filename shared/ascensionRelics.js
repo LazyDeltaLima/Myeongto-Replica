@@ -1,9 +1,9 @@
-// shared/ascensionRelics.js — the relics of a 飞升 match (feat, maintainer decisions 2026-12-12 … 2026-12-23; the official
+// shared/ascensionRelics.js — the relics of a 临界 match (feat, maintainer decisions 2026-12-12 … 2026-12-23; the official
 // game has none in this mode): taking an enemy card (shared/ascensionCards.js) opens a pick of three relics of the card's
 // grade, kept for the rest of the match (server/match/match/ascension.js offerRelicChoice).
 // One table: grade, name, what it does and its numbers. The effects read their numbers here and hold none of their own
 // (server/sim/content/relics.js, by id), and the description's numbers are filled in from the same record
-// (relicDescParams), so a text cannot disagree with what plays. docs/rules/sim.md 「승천의 유물」.
+// (relicDescParams), so a text cannot disagree with what plays. docs/rules/sim.md 「임계의 유물」.
 // Pure ESM: shared by the server and the browser.
 //
 // A relic is a collectible of 集成战略: `id` is its id there, the name is the official one. Where two collectibles share

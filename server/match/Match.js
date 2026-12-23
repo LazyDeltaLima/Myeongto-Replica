@@ -15,7 +15,7 @@
 //   opts.ruleset     { preset, custom? } | string (optional) 규칙 모드 (shared/ruleset.js resolveRuleset; missing =
 //                                              classic): which remake conveniences the match turns on (this.ruleset.options);
 //                                              a custom one carries its settings (this.ruleset.custom)
-//   opts.ascension 1..10 (optional)            the step of a 飞升 match (ruleset preset `ascension`, server/lobby.js 「飞升」;
+//   opts.ascension 1..10 (optional)            the step of a 临界 match (ruleset preset `ascension`, server/lobby.js 「临界」;
 //                                              ignored under any other preset): this.ascension, m.public `ascension`; its
 //                                              GameData plays the step's ladder rules (gamedata.js ascensionScales)
 //   opts.size        4 | 8 (optional)            a co-op room's size (shared/constants.js ROOM_SIZES; missing = 4): 8 = the
@@ -312,7 +312,7 @@ export class Match {
     this.season = seasonOf(opts.season);
     /** 규칙 모드 (opts.ruleset, shared/ruleset.js): { preset, options, custom? }, fixed for the match */
     this.ruleset = resolveRuleset(opts.ruleset);
-    /** @type {number | null} 飞升 (opts.ascension, shared/constants.js MAX_ASCENSION): the step of a match of that preset, else null */
+    /** @type {number | null} 临界 (opts.ascension, shared/constants.js MAX_ASCENSION): the step of a match of that preset, else null */
     this.ascension = this.ruleset.preset === ASCENSION_PRESET && isAscensionStep(opts.ascension) ? /** @type {number} */ (opts.ascension) : null;
     // a custom ruleset may borrow other seasons' battlefields and 特训敌人 types (shared/seasonBorrow.js): the match's data
     // is its season's with them (borrow.js; opts.seasonData = another season's data) — the browser merges its own the

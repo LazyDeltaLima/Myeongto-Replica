@@ -17,7 +17,7 @@
 // leaderScale, bossHpMul) and the shop pool sizes (poolCopies, itemPoolCopies) come out of the accessors below; without settings every accessor is the official
 // one (and returns the same object shapes, so a classic battle spec is unchanged).
 //
-// A 飞升 match (the constructor's `ascension`, a step of shared/ruleset.js ASCENSION_LADDER) plays the step's rules on top
+// A 临界 match (the constructor's `ascension`, a step of shared/ruleset.js ASCENSION_LADDER) plays the step's rules on top
 // of the official ones: its enemy effects and added attack speed on every enemy of every round (enemyScale; the leaders
 // without the effects the ladder keeps off them: leaderScale) and its leader HP multiplier (bossHpMul) — ascensionScales.
 //
@@ -178,7 +178,7 @@ export class GameData {
    *   (sanitizeCustom), null = the official rules
    * @param {{ seats?: number, players?: number, ascension?: number | null }} [opts] `seats`: the co-op room size (LARGE_SEATS = the 8-player mode,
    *   header); `players`: the seats the match started with (an 8-player room's numbers follow it; missing = full);
-   *   `ascension`: the 飞升 step of the match (header; missing = none)
+   *   `ascension`: the 临界 step of the match (header; missing = none)
    */
   constructor(data, modeId, custom = null, { seats, players, ascension } = {}) {
     this.raw = data && typeof data === 'object' ? data : {};
@@ -228,7 +228,7 @@ export class GameData {
     this._lentRounds = null;
     /** the custom settings (header), null = official */
     this.custom = custom && typeof custom === 'object' ? custom : null;
-    /** @type {number | null} the 飞升 step (header), null outside 飞升 */
+    /** @type {number | null} the 临界 step (header), null outside 临界 */
     this.ascension = isAscensionStep(ascension) ? /** @type {number} */ (ascension) : null;
     /** ascensionScales memo: { step, scales } */
     /** @type {{ step: number, scales: ReturnType<typeof ascensionScales> } | null} */
@@ -290,8 +290,8 @@ export class GameData {
   }
 
   /**
-   * The 飞升 step's scales (shared/ruleset.js ascensionScales over config.json `ascension`, the 补给线 shares classed by
-   * this season's effects): { enemy, leader, leaderHp }, null outside 飞升.
+   * The 临界 step's scales (shared/ruleset.js ascensionScales over config.json `ascension`, the 补给线 shares classed by
+   * this season's effects): { enemy, leader, leaderHp }, null outside 临界.
    */
   ascensionScales() {
     const step = this.ascension;
@@ -303,7 +303,7 @@ export class GameData {
   }
 
   /**
-   * A round's multipliers (baseEnemyScale's shape) with a 飞升 fold on top: HP / ATK / speed and the 补给线 share times
+   * A round's multipliers (baseEnemyScale's shape) with a 临界 fold on top: HP / ATK / speed and the 补给线 share times
    * the fold's, its attack speed added.
    * @param {ReturnType<GameData['baseEnemyScale']>} o @param {import('../../shared/ruleset.js').EnemyFold | null | undefined} f
    */
@@ -776,7 +776,7 @@ export class GameData {
   /**
    * Enemy multipliers of round r for every enemy but the leaders (their parts, escorts and the 特训 enemies included):
    * baseEnemyScale — a custom match changes them only through its round effects (maintainer decision 2026-12-04: no
-   * percents for them), under 飞升 with its step's fold on top (ascensionScales `enemy`). The leaders take leaderScale.
+   * percents for them), under 临界 with its step's fold on top (ascensionScales `enemy`). The leaders take leaderScale.
    * @param {number} r
    */
   enemyScale(r) {
@@ -786,7 +786,7 @@ export class GameData {
   /**
    * Multipliers of the leaders of round r (the 最终攻势 / 隐秘核心 leaders: their ATK / speed / DEF / RES — HP is the shared
    * pool, bossHpMul — and their mid-fight summons, content/bosses.js summonMods, which take the HP too): the round's
-   * (baseEnemyScale; under 飞升 with its step's leader fold on top, ascensionScales `leader`), under a custom 规则 match
+   * (baseEnemyScale; under 临界 with its step's leader fold on top, ascensionScales `leader`), under a custom 规则 match
    * times its 敌方领袖 percents (their speed keeps the round's); `defMul` /
    * `resMul` only when not 100 % (a spawn reads a missing one as 1; RES stays ≤ 100 in the unit's stats, units.js).
    * @param {number} r

@@ -89,7 +89,7 @@ test('casual: a 999-layer 炎 board\'s leader hits of ≥ 300000 land as 300000 
   m.dispose();
 });
 
-test('飞升: every battle of the match gets the relaxed 限伤 with its step (maintainer decision 2026-12-23)', () => {
+test('临界: every battle of the match gets the relaxed 限伤 with its step (maintainer decision 2026-12-23)', () => {
   const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', seed: 3, fake: true, captureFrames: false, ruleset: 'ascension', ascension: 4 });
   const m = h.m;
   const seen = [];

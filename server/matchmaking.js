@@ -97,13 +97,13 @@
 //     entry keeps its place and takes the new `anySeason`. A room of another season seats the player in that season
 //     (the client switches its season as an invitation does). The entry's room.queueState says `anySeason: true`, so
 //     the client's waiting and confirmation name the target.
-//   * 飞升 (feat, maintainer decisions 2026-12-21; server/lobby.js 「飞升」): a season with it queues classic / ascension
+//   * 临界 (feat, maintainer decisions 2026-12-21; server/lobby.js 「临界」): a season with it queues classic / ascension
 //     (shared/ruleset.js seasonQueuePresets — its casual queue is gone; a casual asked there queues classic,
 //     seasonPreset). room.queue { ruleset: 'ascension' } waits for 终极模拟 whatever difficulty it names. An ascension
 //     queue never forms a group, of humans or with quick players, and has no 「바로 시작」 vote (BAD_TARGET): nobody would
-//     have picked the step of a new room. Its players wait for a public 飞升 room of their size, offered the earliest
+//     have picked the step of a new room. Its players wait for a public 临界 room of their size, offered the earliest
 //     `publicSince` first (not the most humans); the step is the room host's. A quick player of 终极模拟 may still be
-//     offered a 飞升 room (any room fits a quick player).
+//     offered a 临界 room (any room fits a quick player).
 
 import { ASCENSION_DIFFICULTY, ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, DIFFICULTIES, seatsOf } from '../shared/constants.js';
 import { ASCENSION_PRESET, resolveRuleset, rulesetKey, seasonPreset, seasonQueuePresets } from '../shared/ruleset.js';
@@ -223,7 +223,7 @@ export class Matchmaker {
   queue(session, { difficulty, ruleset: preset, size, quick = false, season = DEFAULT_SEASON, anySeason = false }) {
     const lobby = this.lobby;
     if (!lobby.seasons.has(season)) return fail(ERR.BAD_MSG, 'season not offered');
-    // the season's queue preset (header 「飞升」): a casual where 飞升 took its place queues classic
+    // the season's queue preset (header 「临界」): a casual where 临界 took its place queues classic
     const ruleset = quick ? null : seasonPreset(rulesetKey(preset), season, lobby.features);
     if (ruleset === ASCENSION_PRESET) difficulty = ASCENSION_DIFFICULTY;
     const cap = quick ? 0 : seatsOf(size);
@@ -284,7 +284,7 @@ export class Matchmaker {
     if (!entry) return fail(ERR.WRONG_PHASE, 'not queued');
     if (entry.group || entry.offer) return fail(ERR.ALREADY, entry.group?.vote ? 'a vote is running' : 'a match was found: answer it first');
     if (entry.cap <= MAX_SEATS) return fail(ERR.BAD_TARGET, 'only an 8-player queue votes');
-    if (entry.ruleset === ASCENSION_PRESET) return fail(ERR.BAD_TARGET, 'an ascension queue waits for a public room'); // header 「飞升」
+    if (entry.ruleset === ASCENSION_PRESET) return fail(ERR.BAD_TARGET, 'an ascension queue waits for a public room'); // header 「临界」
     const late = this.lobby.restartNotice?.startRefusal();
     if (late) return late;
     if (this.lobby.now() < (this.voteCooldown.get(entry.qk) ?? -Infinity)) return fail(ERR.RATE, 'a vote just failed');
@@ -422,7 +422,7 @@ export class Matchmaker {
       const qks = [...(this.pools.get(pool) ?? [])];
       for (const qk of qks) this.dropSeated(this.queueOf(qk));
       const quick = this.queueOf(quickKey).filter((e) => this.available(e));
-      // an ascension queue forms no group (header 「飞升」): its players wait for a public room
+      // an ascension queue forms no group (header 「临界」): its players wait for a public room
       const regular = qks.filter((qk) => qk !== quickKey)
         .map((qk) => this.queueOf(qk).filter((e) => this.available(e)))
         .filter((live) => live.length && live[0].ruleset !== ASCENSION_PRESET)
@@ -450,7 +450,7 @@ export class Matchmaker {
   /**
    * Offer the pool's waiting players, the longest-waiting first, the public room that fits each best: the most humans,
    * then the earliest `publicSince` (header 「공개방」); an ascension player the earliest `publicSince` alone (header
-   * 「飞升」). @param {string} pool
+   * 「临界」). @param {string} pool
    */
   offerRooms(pool) {
     const lobby = this.lobby;

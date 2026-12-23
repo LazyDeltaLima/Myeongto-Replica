@@ -1,5 +1,5 @@
-// test/match/ascension-relics-enemies.test.js — the 飞升 relics that change the enemies' numbers (feat; server/sim/content/
-// relics.js onEnemies, docs/rules/sim.md 「승천의 유물」) in the battles a match builds: the player's own field, 联防 (the
+// test/match/ascension-relics-enemies.test.js — the 临界 relics that change the enemies' numbers (feat; server/sim/content/
+// relics.js onEnemies, docs/rules/sim.md 「임계의 유물」) in the battles a match builds: the player's own field, 联防 (the
 // leaker's relics alone), a pair's leader field (the mean of the two) and the leader pool (the mean of everyone alive).
 // The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';

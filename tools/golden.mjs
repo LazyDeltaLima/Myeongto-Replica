@@ -35,7 +35,7 @@
 //            one whose human seat slots 自选 picks (four of our picks; its 调度中心 at level 5 from the first prep):
 //            its shop sells them and its AI fields them (0.2.0 自选编队, the digest's `diy`); two under 自定义 rules (shared/ruleset.js): a
 //            co-op one of the match-flow settings and a boosted solo one of the battle settings (the digest's `custom`);
-//            four boosted 飞升 ones (the digest's `ascension` and `picks`): a solo A10 and a co-op A5 with the AI's default cards,
+//            four boosted 临界 ones (the digest's `ascension` and `picks`): a solo A10 and a co-op A5 with the AI's default cards,
 //            a solo A1 and a co-op A5 whose seats take a card of every axis
 //   standins 10 battles: every NORMAL chess record (normal + elite, 110) fielded as its 补位 stand-in (PlayerBattleInput
 //            standIn: true — DATA.md §18: the stand-in's body, its backup skill / module, its kit by charId; all 17
@@ -301,7 +301,7 @@ function makeWorld(season, d, source, gdOf) {
   const BOSSES = Object.keys(d.bosses).sort((a, b) => Number(a.replace(/\D/g, '')) - Number(b.replace(/\D/g, '')));
   const LEADER_KEYS = new Set();
   for (const bo of Object.values(d.bosses)) { LEADER_KEYS.add(bo.enemyKey); for (const p of bo.parts || []) LEADER_KEYS.add(typeof p === 'string' ? p : p.enemyKey ?? p.key); }
-  // (the enemies only a 飞升 match's 来袭 cards field come last: the others keep the battles they were in before)
+  // (the enemies only a 临界 match's 来袭 cards field come last: the others keep the battles they were in before)
   const RAIDERS = new Set(seasonFeature(season, 'ascension') ? ENEMY_CARDS.flatMap((c) => (c.rule.kind === 'raid' ? [c.rule.enemy] : [])) : []);
   const EXTRA_ENEMIES = Object.keys(d.enemies).filter((k) => !LEADER_KEYS.has(k) && k !== ACLOON)
     .sort((a, b) => Number(RAIDERS.has(a)) - Number(RAIDERS.has(b)) || byId(a, b));
@@ -825,7 +825,7 @@ export function matchScenarios() {
   // 999 from the first prep)
   out.push({ id: 'custom-coop2-HARD-11-flow', mode: 'coop', difficulty: 'HARD', bots: 2, seed: 11, custom: MATCH_CUSTOM_FLOW });
   out.push({ id: 'custom-solo-ABYSS-12-battle-boosted', mode: 'solo', difficulty: 'ABYSS', bots: 1, seed: 12, boost: { lp: 400, layers: 1200 }, custom: MATCH_CUSTOM_BATTLE });
-  // 飞升 (shared/ruleset.js ASCENSION_LADDER; the lobby gives such a room no AI seat, the corpus plays it with AI ones): a
+  // 临界 (shared/ruleset.js ASCENSION_LADDER; the lobby gives such a room no AI seat, the corpus plays it with AI ones): a
   // boosted solo A10 and a boosted co-op A5 — the step's enemy effects every round, the leaders' share, the leader pool
   out.push({ id: 'asc-solo-ABYSS-13-A10-boosted', mode: 'solo', difficulty: 'ABYSS', bots: 1, seed: 13, boost: { lp: 400, layers: 300 }, ascension: 10 });
   out.push({ id: 'asc-coop2-ABYSS-15-A5-boosted', mode: 'coop', difficulty: 'ABYSS', bots: 2, seed: 15, boost: { lp: 400, layers: 300 }, ascension: 5 });
@@ -837,7 +837,7 @@ export function matchScenarios() {
     cards: [['grant', 'raid', 'formation'], ['raid', 'formation', 'grant']] });
   const humanAbout = (h) => (h.notOwned ? ` + 1 human seat (AI 托管) without ${h.notOwned.length} operators (补位 stand-ins)`
     : ` + 1 human seat (AI 托管) with ${Object.keys(h.diy || {}).length} 自选 picks${h.shopLevel ? ` and its 调度中心 at level ${h.shopLevel} from the first prep` : ''}`);
-  return out.map((m) => ({ ...m, family: 'matches', kind: 'match', about: `${m.mode} ${m.difficulty}, ${m.bots} bot seat(s)${m.human ? humanAbout(m.human) : ''}, seed ${m.seed}${m.clientCombat === false ? ', server-run combat' : ''}${m.boost ? `, LP ${m.boost.lp} and ${m.boost.layers} layers per bond from the first prep` : ''}${m.custom ? `, 自定义 rules ${JSON.stringify(m.custom)}` : ''}${m.ascension ? `, 飞升 A${m.ascension}` : ''}${m.cards ? `, the seats' cards ${m.cards.map((c) => c.join(' / ')).join(' and ')}` : ''}` }));
+  return out.map((m) => ({ ...m, family: 'matches', kind: 'match', about: `${m.mode} ${m.difficulty}, ${m.bots} bot seat(s)${m.human ? humanAbout(m.human) : ''}, seed ${m.seed}${m.clientCombat === false ? ', server-run combat' : ''}${m.boost ? `, LP ${m.boost.lp} and ${m.boost.layers} layers per bond from the first prep` : ''}${m.custom ? `, 自定义 rules ${JSON.stringify(m.custom)}` : ''}${m.ascension ? `, 临界 A${m.ascension}` : ''}${m.cards ? `, the seats' cards ${m.cards.map((c) => c.join(' / ')).join(' and ')}` : ''}` }));
 }
 
 /**
@@ -922,7 +922,7 @@ export function runMatch(cfg) {
     ...(cfg.ascension ? { ruleset: { preset: ASCENSION_PRESET }, ascension: cfg.ascension } : null),
   });
   if (cfg.human) m.players.get('h_0').autoplay = true;
-  // 飞升: the enemy card a seat takes at each of its picks (cfg.cards: per seat, the axis of the 1st / 2nd / 3rd pick; every offer
+  // 临界: the enemy card a seat takes at each of its picks (cfg.cards: per seat, the axis of the 1st / 2nd / 3rd pick; every offer
   // holds one card of each axis), through the match's own g.choice handler; without cfg.cards the AI takes its default, the weakest
   const takeCards = () => {
     const pick = ascensionPickOf(m.round);

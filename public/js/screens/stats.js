@@ -139,11 +139,11 @@ function Section({ title, micro, children, class: cls }) {
   </section>`;
 }
 
-/** The name of a 飞升 step (ui/components.js, the one the difficulty tags use). */
+/** The name of a 临界 step (ui/components.js, the one the difficulty tags use). */
 export { ascensionName };
 
 /**
- * 总览: cards, the per-difficulty table (per step in the 飞升 view: `best` is then the best step cleared, 0 for none —
+ * 总览: cards, the per-difficulty table (per step in the 临界 view: `best` is then the best step cleared, 0 for none —
  * ui/stats.js ascensionProgress), the six titles, and the line about what counts. One 隐秘核心 card for all modes, its
  * clears with the reaches beside them (maintainer decision 2026-12-21).
  * @param {{ agg: StatsAggregate, gd: GameLookups, best?: number | null }} props
@@ -318,7 +318,7 @@ function StatsScreen({ tab, ruleset }) {
 
   // 규칙 모드 (header): every tab reads the chosen ruleset's records — of the 卫戍协议 season on screen (ui/season.js;
   // maintainer decision 2026-11-01: the statistics are per season)
-  // the season's switch (shared/ruleset.js seasonPresets): a remembered preset it lacks shows 经典 — 盟约's 休闲 where 飞升
+  // the season's switch (shared/ruleset.js seasonPresets): a remembered preset it lacks shows 经典 — 盟约's 休闲 where 临界
   // took its place (maintainer decision 2026-12-21: those records stay, out of sight)
   const season = useStore(activeSeason);
   const features = useStore((s) => s.ui.features);

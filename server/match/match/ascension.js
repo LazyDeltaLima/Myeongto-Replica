@@ -1,5 +1,5 @@
-// server/match/match/ascension.js — Match methods: the three picks of a 飞升 match (feat, maintainer decisions
-// 2026-12-12 … 2026-12-23; docs/rules/sim.md 「승천 세 회차의 카드」). The preps of rounds 4, 7 and 10 (shared/ascensionCards.js
+// server/match/match/ascension.js — Match methods: the three picks of a 临界 match (feat, maintainer decisions
+// 2026-12-12 … 2026-12-23; docs/rules/sim.md 「임계 세 회차의 카드」). The preps of rounds 4, 7 and 10 (shared/ascensionCards.js
 // ASCENSION_PICKS) open with a personal choice of three enemy cards, one of every grade; the card taken opens the second
 // one, three relics of its grade (shared/ascensionRelics.js). Both use the personal choice slot of the Art 教鞭
 // (ps.personalChoice, `kind` 'enemyCard' / 'relic'; match/spDraft.js): g.choice picks, Ready is refused while one is open,
@@ -158,7 +158,7 @@ export class MatchAscension {
   }
 
   /**
-   * What a player holds of the picks, as m.private and the player's row of m.public show it: {} outside a 飞升 match.
+   * What a player holds of the picks, as m.private and the player's row of m.public show it: {} outside a 临界 match.
    * @param {PlayerState} ps @returns {{ enemyCards?: string[], relics?: string[] }} ids, in pick order
    * @this {Match}
    */

@@ -1,6 +1,6 @@
-// test/match/ascension-relics-conditional.test.js — the 12 飞升 relics whose numbers follow what happens in the battle: the
+// test/match/ascension-relics-conditional.test.js — the 12 临界 relics whose numbers follow what happens in the battle: the
 // tiles around, the HP, blocking, the skill being off, where a hit comes from (feat; server/sim/content/relics.js,
-// docs/rules/sim.md 「승천의 유물」), in the battles a match builds. The numbers are read from shared/ascensionRelics.js.
+// docs/rules/sim.md 「임계의 유물」), in the battles a match builds. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';

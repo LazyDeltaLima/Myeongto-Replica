@@ -88,7 +88,7 @@ export function assignTitles(gd, players, victory) {
 }
 
 /**
- * The trophies of a row: the config table's value for the difficulty, none in a solo match; a 飞升 match (gd.ascension,
+ * The trophies of a row: the config table's value for the difficulty, none in a solo match; a 临界 match (gd.ascension,
  * plays 终极模拟) multiplies it by its step's factor (shared/ruleset.js ascensionTrophyMul, rounded).
  * @param {GameData} gd
  * @param {number} roundsPassed
@@ -188,7 +188,7 @@ export function buildResult(m, outcome) {
     teamLp: m.teamLp != null ? Math.max(0, Math.round(m.teamLp)) : null,
     modeId: m.modeId,
     difficulty: m.difficulty,
-    // the 飞升 step of the match (Match.ascension): the browser's record keeps it — its unlocks and best step are counted
+    // the 临界 step of the match (Match.ascension): the browser's record keeps it — its unlocks and best step are counted
     // from the records (public/js/ui/stats.js ascensionProgress)
     ...(m.ascension != null ? { ascension: m.ascension } : {}),
     stageId: m.stageId,

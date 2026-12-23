@@ -49,8 +49,8 @@ export function modeArt(difficulty, m = data.get('assets')) {
 /**
  * The capsule's 规则 | 难度 | 人数 parts. `name`: the difficulty's (or 规程等级's) name, the difficulty's own by default;
  * `code`: its AC-MP code, none when absent; `size`: none when null; `ids`: the waiting room's test ids; `quick`: a
- * 快速匹配 queue's target — 快速匹配 in the 规则 part (it takes any ruleset). `ascension`: a 飞升 room's step — the 难度
- * part names it 「A{n}」 without a code, its name and light in the 飞升 colour (maintainer decision 2026-12-21; the
+ * 快速匹配 queue's target — 快速匹配 in the 规则 part (it takes any ruleset). `ascension`: a 临界 room's step — the 难度
+ * part names it 「A{n}」 without a code, its name and light in the 临界 colour (maintainer decision 2026-12-21; the
  * 终极模拟 icon stays: a picture).
  * @param {{ art: ReturnType<typeof modeArt>, ruleset: RulesetLike, difficulty: string, name?: string | null,
  *   code?: string | null, size?: number | null, ids?: boolean, quick?: boolean, ascension?: number | null }} props
@@ -75,7 +75,7 @@ export function ModeSegs({ art, ruleset, difficulty, name = null, code = null, s
  * The capsule, read-only and drawn only (a public room's row, matchmaking's offer and target): `season` adds the season
  * part in front (a room of another season than the picked one, the offered room's; ui/season.js SeasonSeg) — 'all' is
  * 所有赛季, the matchmaking's target when the list's drop-down looks in every season (ui/matchQueue.js QueueWait);
- * `quick`: 快速匹配 in the 规则 part, `ascension`: a 飞升 room's step (ModeSegs).
+ * `quick`: 快速匹配 in the 规则 part, `ascension`: a 临界 room's step (ModeSegs).
  * @param {{ season?: string | null, ruleset: RulesetLike, difficulty: string, size?: number | null, quick?: boolean,
  *   class?: string, testid?: string | null, ascension?: number | null }} props
  */

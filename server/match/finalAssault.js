@@ -14,7 +14,7 @@
 //     count, eliminated and departed seats do not; solo × 1) — the owner's decision of 2026-10-06, adopting PR #209 by
 //     @qingjingshenghuo, which replaces the fixed pool of 「保持固定血量」 (config bossHpScale perPlayer false / solo 0.25
 //     restores it); × the tuning bossHpMul when data/tuning.json still has one (docs/BALANCE.md); bosses are never scaled
-//     by enemyScale and their parts / escorts keep their own HP; in a 飞升 match × what the players' relics leave of it
+//     by enemyScale and their parts / escorts keep their own HP; in a 临界 match × what the players' relics leave of it
 //     (leaderHpMul).
 //   * Overtime: the level's 120 s maxPlayTime counts REAL seconds and the battle goes on past it; from the moment it
 //     runs out (240 game s on the 2× field clock) the team loses bossOvertimeDrainPerSec (1) LP per real second
@@ -101,7 +101,7 @@ export function pairPlayers(alive, rng) {
  * @param {Pick<GameData, 'boss' | 'modeId' | 'difficulty'> & Partial<Pick<GameData, 'bossHpMul' | 'bossPoolShare' | 'mode' | 'config' | 'isSolo'>>} gd
  * @param {string | null} bossId
  * @param {number} [aliveCount]
- * @param {number} [relicMul] what the players' 飞升 relics leave of it (leaderHpMul)
+ * @param {number} [relicMul] what the players' 临界 relics leave of it (leaderHpMul)
  */
 export function bossPoolHp(gd, bossId, aliveCount, relicMul = 1) {
   const boss = gd.boss(bossId);
@@ -114,7 +114,7 @@ export function bossPoolHp(gd, bossId, aliveCount, relicMul = 1) {
 }
 
 /**
- * What the players' 飞升 relics leave of the leader pool: the geometric mean over the players still in, whose pool it is
+ * What the players' 临界 relics leave of the leader pool: the geometric mean over the players still in, whose pool it is
  * (maintainer decision 2026-12-23).
  * @param {readonly { relics: readonly { id: string }[] }[]} alive
  */

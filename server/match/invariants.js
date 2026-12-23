@@ -22,7 +22,7 @@
 //   elim.    an eliminated player owns nothing (board, hand, temp, shop, offers, bounties, funds)
 //   choice   a player's open 教鞭 choice (`personalChoice`) is one of an alive, not-Ready player in the PREP of its own round,
 //            with one to three different cards
-//   ascend.  飞升 (match/ascension.js): an alive player holds one enemy card per pick whose prep it finished, of that pick,
+//   ascend.  临界 (match/ascension.js): an alive player holds one enemy card per pick whose prep it finished, of that pick,
 //            and never a relic twice; its open pick shows three cards of every grade once and of different axes. No other
 //            match has any of it
 //   match    phase known; teamLp / boss pool within range; combat fields match the alive players
@@ -106,10 +106,10 @@ export function collectViolations(m, { limit = 25 } = {}) {
       if (!ps.alive || ps.ready || m.phase !== PHASE.PREP || pc.round !== m.round) fail(`${id}: a personal choice outside its own prep (${m.phase} R${m.round}, offered in R${pc.round})`);
       if (!Array.isArray(pc.cards) || !pc.cards.length || pc.cards.length > 3 || new Set(pc.cards.map((c) => c && ('effectId' in c ? c.effectId : c.id))).size !== pc.cards.length) fail(`${id}: personal choice of ${pc.cards && pc.cards.length} cards`);
     }
-    // 飞升's three picks
+    // 临界's three picks
     const cardsHeld = ps.enemyCards || [], relicsHeld = ps.relics || [];
     if (m.ascension == null) {
-      if (cardsHeld.length || relicsHeld.length || pc?.kind === 'enemyCard' || pc?.kind === 'relic') fail(`${id}: a 飞升 pick outside 飞升`);
+      if (cardsHeld.length || relicsHeld.length || pc?.kind === 'enemyCard' || pc?.kind === 'relic') fail(`${id}: a 临界 pick outside 临界`);
     } else {
       for (const c of cardsHeld) if (!ascensionPickOf(c.round) || enemyCard(c.id)?.pick !== ascensionPickOf(c.round)) fail(`${id}: enemy card ${c.id} taken in R${c.round}`);
       if (new Set(relicsHeld.map((r) => r.id)).size !== relicsHeld.length) fail(`${id}: holds a relic twice`);

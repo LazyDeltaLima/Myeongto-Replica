@@ -207,7 +207,7 @@ export const proposeStart = () => net.request('room.queueVote', {});
 export const canProposeStart = (queue) => !!queue && !queue.found && !ascensionQueue(queue) && seatsOf(queue.size) > MAX_SEATS && (queue.count ?? 0) >= LARGE_MIN_PLAYERS;
 
 /**
- * A 飞升 queue (server/matchmaking.js 「飞升」: it forms no group and waits for a 飞升 public room, maintainer decision
+ * A 临界 queue (server/matchmaking.js 「临界」: it forms no group and waits for a 临界 public room, maintainer decision
  * 2026-12-21): its waiting offers 以公开联合等待 from the start, and no 8-player vote.
  * @param {{ ruleset?: unknown, quick?: unknown } | null | undefined} queue store ui.queue
  */
@@ -343,7 +343,7 @@ export function MatchQueueDialog({ onPublic = null, inline = false }) {
     <//>`;
   }
 
-  // 以公开联合等待 (header) after a minute of waiting, a 飞升 queue's from the start
+  // 以公开联合等待 (header) after a minute of waiting, a 临界 queue's from the start
   const asc = ascensionQueue(queue);
   const late = !!onPublic && (asc || Date.now() - queue.since >= PUBLIC_OFFER_MS);
   return html`<${Modal} open=${true} micro="MATCHMAKING" title=${t('正在匹配同盟…')} closeOnBackdrop=${false} onClose=${cancel} class="queue-dialog"
@@ -357,11 +357,11 @@ export function MatchQueueDialog({ onPublic = null, inline = false }) {
         <span class="queue-dialog__mode">${t('同盟模拟')} / ${name}</span>
         ${quickWait ? html`<span>${t('同难度等待中的博士：{count}', { count: queue.count })}</span>
           <span class="t-lo">${t('规则、人数不限，进入空位')}</span>`
-        : asc ? html`<span>${t('正在寻找飞升公开联合')}</span>`
+        : asc ? html`<span>${t('正在寻找临界公开联合')}</span>`
         : html`<span>${t('排队中的博士：{count}/{n}', { count: Math.min(cap, queue.count), n: cap })}</span>
           <span class="t-lo">${t('凑齐 {n} 名博士后开始', { n: cap })}</span>`}
         ${cap > MAX_SEATS && !asc ? html`<span class="t-lo">${t('满 {n} 名可投票提前开始', { n: LARGE_MIN_PLAYERS })}</span>` : null}
-        ${late ? html`<span class="queue-dialog__offer" data-testid="queue-public-line">${asc ? t('飞升匹配不会自动组队。以公开联合等待，匹配飞升的博士会加入')
+        ${late ? html`<span class="queue-dialog__offer" data-testid="queue-public-line">${asc ? t('临界匹配不会自动组队。以公开联合等待，匹配临界的博士会加入')
           : t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入，空位也可由 AI 队友补上')}</span>` : null}
       </div>
     </div>
@@ -396,12 +396,12 @@ export function QueueWait({ onPublic = null }) {
     : late ? html`<${Button} variant="primary" icon="signal" loading=${busy === 'public'} data-testid="queue-public"
       onClick=${() => go('public', () => onPublic(queue))}>${t('以公开联合等待')}<//>` : null;
   const count = queue.quick ? t('同难度 {count} 名，规则、人数不限', { count: queue.count })
-    : asc ? t('正在寻找飞升公开联合')
+    : asc ? t('正在寻找临界公开联合')
     : cap > MAX_SEATS ? t('{count}/{n}，满 {m} 名可投票提前开始', { count: Math.min(cap, queue.count), n: cap, m: LARGE_MIN_PLAYERS })
       : t('{count}/{n}，凑齐 {n} 名后开始', { count: Math.min(cap, queue.count), n: cap });
   return [
     html`<p key="h" class="proto-hint">${late
-      ? html`<span class="proto-wait__offer" data-testid="queue-public-line">${asc ? t('飞升匹配不会自动组队。以公开联合等待，匹配飞升的博士会加入')
+      ? html`<span class="proto-wait__offer" data-testid="queue-public-line">${asc ? t('临界匹配不会自动组队。以公开联合等待，匹配临界的博士会加入')
         : t('超过 1 分钟仍未凑齐。以公开联合等待，同条件匹配的博士会加入')}</span>`
       : html`<span data-testid="queue-wait-hint">${t('匹配中也可使用列表。从列表加入将退出匹配')}</span>`}</p>`,
     html`<div key="t" class="proto-target" data-testid="queue-target"><span class="proto-target__k">${t('匹配对象')}</span>

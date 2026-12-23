@@ -1,9 +1,9 @@
-// shared/ascensionCards.js — the enemy cards of a 飞升 match (feat, maintainer decisions 2026-12-12 … 2026-12-23; the
+// shared/ascensionCards.js — the enemy cards of a 临界 match (feat, maintainer decisions 2026-12-12 … 2026-12-23; the
 // official game has no such cards): the preps of rounds 4, 7 and 10 open with one card of every grade, and the one a player
 // takes changes that player's own normal rounds until the next pick (rounds 4–6, 7–9, 10–13) — never the leader rounds'
 // escorts, never a 联防 wave.
 // One table: the server draws and plays the cards from it (server/match/match/ascension.js), the screens and the
-// measurement tools read the same records. docs/rules/sim.md 「승천 세 회차의 카드」.
+// measurement tools read the same records. docs/rules/sim.md 「임계 세 회차의 카드」.
 // Pure ESM: shared by the server and the browser.
 //
 // The grade (1 弱 · 2 中 · 3 强) is what the card was measured to cost in its own pick, so one effect may sit in another

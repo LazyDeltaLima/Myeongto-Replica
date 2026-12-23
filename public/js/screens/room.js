@@ -192,7 +192,7 @@ export function roomFacts(room, myId) {
   const seatsOpen = large && (largeBots ? occupied.length < LARGE_MIN_PLAYERS : humans.length < LARGE_MIN_PLAYERS || botCount > 0);
   return {
     seats, occupied, humans, mine, isHost, readyHumans, isReady, maxBots, botCount, large, seatsOpen,
-    // a 飞升 room has no AI teammates (server/lobby.js 「飞升」: room.addBot refuses)
+    // a 临界 room has no AI teammates (server/lobby.js 「临界」: room.addBot refuses)
     canAddBot: room?.mode !== 'solo' && (!large || largeBots) && isHost && (maxBots == null || botCount < maxBots) && room?.ascension == null,
     emptySeats: seats.filter((s) => !s).length,
     canStart: isHost && othersReady && !!mine && !seatsOpen,
@@ -530,7 +530,7 @@ function SeatCard({ seat, index, room, facts, myId, busy, onAddBot, onRemoveBot,
   if (!seat) {
     const canAdd = coop && facts.isHost && facts.canAddBot !== false;
     // the host sees why the add button is gone (SP_MAX_BOTS, local patch)
-    const capped = coop && facts.isHost && !canAdd && !facts.large && room.ascension == null; // a 飞升 room offers none
+    const capped = coop && facts.isHost && !canAdd && !facts.large && room.ascension == null; // a 临界 room offers none
     const invitable = coop && !facts.spectating;
     return html`<article class=${`seat seat--empty rseat rseat--empty${firstEmpty ? ' is-first' : ''}`} style=${`--i:${index}`}>
       <span class="rseat__clip" aria-hidden="true"></span>
@@ -856,7 +856,7 @@ export function RoomScreen() {
   const callAlert = useStore((s) => s.callAlert !== false, Object.is, settingsStore);
   useEffect(() => { notifyStore.set({ perm: notifyPermission() }); }, []); // changed in the browser's settings meanwhile
 
-  // 飞升 (docs/rules/ui.md 「규칙 모드 — 승천」): the host's page tells the guests its unlocked steps (room.setDifficulty
+  // 临界 (docs/rules/ui.md 「규칙 모드 — 임계」): the host's page tells the guests its unlocked steps (room.setDifficulty
   // { ascensionOpen }; the server keeps no unlocks). A room it made or changed carries them; a room it took over (the
   // host left, the room was handed over) has none until this page sends them once.
   const ascTaken = !!room && room.hostId === me.playerId && isAscensionStep(room.ascension) && room.ascensionOpen == null;
@@ -1016,7 +1016,7 @@ export function RoomScreen() {
       && !(await run('rules', () => net.request('room.setRuleset', ruleset === 'custom' ? { preset: ruleset, custom: customDraft() } : { preset: ruleset })))) return;
     if (sizeOpt && size !== sizeOpt.size && !(await setSize(size))) return;
     if (ruleset === ASCENSION_PRESET) {
-      // always sent: turning the room 飞升 starts it at A1 with no unlocks (server/lobby.js fitAscension)
+      // always sent: turning the room 临界 starts it at A1 with no unlocks (server/lobby.js fitAscension)
       const own = ascensionOf(room.season);
       const step = Math.min(proto.ascension ?? own.unlocked, Math.max(own.unlocked, room.ascension ?? 1));
       if (!(await run('diff', () => net.request('room.setDifficulty', { difficulty: 'ABYSS', ascension: step, ascensionOpen: own.unlocked })))) return;
@@ -1033,7 +1033,7 @@ export function RoomScreen() {
     if (alive.current) closeProto();
   };
   const protoHint = facts.humans.length > 1 ? t('更改后，其他博士需要重新准备就绪') : '';
-  // the page's own 飞升 unlocks and best (ui/stats.js ascensionProgress), read while 选择模拟协议 is open
+  // the page's own 临界 unlocks and best (ui/stats.js ascensionProgress), read while 选择模拟协议 is open
   const hostAsc = proto ? ascensionOf(room.season) : { best: 0, unlocked: 1 };
   // the 规则 row's 自定义 summary: the room's settings while it stays 自定义, else the lobby's (what 确认 would send)
   const keepsCustom = proto?.ruleset === 'custom' && isCustom;

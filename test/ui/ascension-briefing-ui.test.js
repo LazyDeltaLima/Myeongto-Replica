@@ -1,7 +1,7 @@
-// 飞升 in the match screens (feat, maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 승천」): the briefing's
-// 飞升 box lists the ladder rules in force at the match's step (ui/matchInfo.js, read from ui/ruleset.js
+// 临界 in the match screens (feat, maintainer decisions 2026-12-21; docs/rules/ui.md 「규칙 모드 — 임계」): the briefing's
+// 临界 box lists the ladder rules in force at the match's step (ui/matchInfo.js, read from ui/ruleset.js
 // ascensionStackRows — the one ladder), and the difficulty tags of the briefing head (ui/matchChrome.js StepChain), the
-// HUD (ui/battleArt.js ModePanel, components.js DifficultyTag) and the settlement hero name the match 「飞升 An」.
+// HUD (ui/battleArt.js ModePanel, components.js DifficultyTag) and the settlement hero name the match 「临界 An」.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
-const RULE = 'docs/rules/ui.md 「규칙 모드 — 승천」';
+const RULE = 'docs/rules/ui.md 「규칙 모드 — 임계」';
 // the page's /data/<file> and /data/s/<season>/<file> from the repository's data/
 globalThis.fetch = async (url) => {
   const m = /\/data\/(?:s\/([a-z0-9]+)\/)?([\w.-]+)$/.exec(String(url));
@@ -42,10 +42,10 @@ const textOf = (v) => (v == null || typeof v === 'boolean' ? '' : typeof v !== '
 
 const PUB = { modeId: 'mode_multi_abyss', difficulty: 'ABYSS', ruleset: { preset: 'ascension' }, ascension: 4 };
 
-test('the briefing\'s 飞升 box: the rules in force at the step, the co-op or solo leader HP, none without a step', () => {
+test('the briefing\'s 临界 box: the rules in force at the step, the co-op or solo leader HP, none without a step', () => {
   const model = (pub) => matchInfoModel(pub, { bonds: data.list('bonds'), chess: (id) => data.lookup('chess', id) });
   const coop = model(PUB).ascension;
-  assert.ok(coop, `a 飞升 match has the box (${RULE})`);
+  assert.ok(coop, `a 临界 match has the box (${RULE})`);
   assert.equal(coop.step, 4);
   assert.deepEqual(coop.rows.map((r) => r.step), [1, 3, 4], `A2's leader HP gives way to A4's (maintainer decision 2026-12-21, ${RULE})`);
   assert.equal(coop.rows.at(-1).text, '领袖生命值 ×1.4');
@@ -54,28 +54,28 @@ test('the briefing\'s 飞升 box: the rules in force at the step, the co-op or s
   assert.equal(model({ ...PUB, ascension: 11 }).ascension, null, 'no step past the ladder');
 
   const box = AscensionRulesInfo({ info: coop });
-  assert.ok(classes(box).includes('crs') && classes(box).includes('crs--asc'), 'the custom rules box\'s part in the 飞升 colour');
-  assert.equal(textOf(find(box, 'crs__h')).replace('ASCENSION RULES', ''), '飞升飞升规则 A4');
+  assert.ok(classes(box).includes('crs') && classes(box).includes('crs--asc'), 'the custom rules box\'s part in the 临界 colour');
+  assert.equal(textOf(find(box, 'crs__h')).replace('CRITICAL RULES', ''), '临界临界规则 A4');
   const items = [...walk(box)].filter((n) => classes(n).includes('crs__i'));
   assert.deepEqual(items.map(textOf), ['A1敌方攻击力 +10%、生命值 +8%（领袖除外）', 'A3敌方攻击力 +5%', 'A4领袖生命值 ×1.4']);
   const drawn = [...walk(MatchInfo({ model: model(PUB) }))].filter((n) => n.type === AscensionRulesInfo);
   assert.equal(drawn.length, 1, 'MatchInfo draws the box where a 自定义 match has its custom rules');
   const en = JSON.parse(read('public/i18n/en.json')), ko = JSON.parse(read('public/i18n/ko.json'));
-  for (const k of ['飞升规则 A{n}', '飞升 A{n}', '飞升']) assert.ok(en[k] && ko[k], `${k}: en and ko`);
+  for (const k of ['临界规则 A{n}', '临界 A{n}', '临界']) assert.ok(en[k] && ko[k], `${k}: en and ko`);
 });
 
-test('the difficulty tags name a 飞升 match 「飞升 An」 in the 飞升 colour', () => {
+test('the difficulty tags name a 临界 match 「临界 An」 in the 临界 colour', () => {
   const tag = DifficultyTag({ difficulty: 'ABYSS', modeId: 'mode_multi_abyss', ascension: 4 });
-  assert.equal(textOf(find(tag, 'dtag__name')), '飞升 A4');
+  assert.equal(textOf(find(tag, 'dtag__name')), '临界 A4');
   assert.match(tag.props.style, /--d-color:var\(--ascension\)/);
   assert.equal(textOf(find(DifficultyTag({ difficulty: 'ABYSS', ascension: 0 }), 'dtag__name')), '终极模拟', 'no step: the difficulty');
 
   const chain = StepChain({ step: 1, of: 3, title: '确认本局信息', pub: PUB, season: DEFAULT_SEASON });
   const plate = find(chain, 'sh-mode');
-  assert.equal(textOf(plate), '飞升 A4', `the briefing head's plate (${RULE})`);
-  if (classes(plate).includes('is-tag')) assert.equal(textOf(find(plate, 'dtag__name')), '飞升 A4');
+  assert.equal(textOf(plate), '临界 A4', `the briefing head's plate (${RULE})`);
+  if (classes(plate).includes('is-tag')) assert.equal(textOf(find(plate, 'dtag__name')), '临界 A4');
   else assert.match(plate.props.style, /--mc:var\(--ascension\)/);
-  assert.equal(find(chain, 'stephead__tags'), undefined, 'the plate names 飞升: no 规则 tag beside it');
+  assert.equal(find(chain, 'stephead__tags'), undefined, 'the plate names 临界: no 规则 tag beside it');
   assert.ok(find(StepChain({ step: 1, of: 3, title: 'x', pub: { ...PUB, ascension: undefined, ruleset: { preset: 'custom' } }, season: DEFAULT_SEASON }), 'stephead__tags'),
     'a 自定义 match keeps its tag');
 

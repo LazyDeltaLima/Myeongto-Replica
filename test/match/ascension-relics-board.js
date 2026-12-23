@@ -1,4 +1,4 @@
-// test/match/ascension-relics-board.js — what the tests of the 飞升 relics on the holder's operators share: a prep with a
+// test/match/ascension-relics-board.js — what the tests of the 临界 relics on the holder's operators share: a prep with a
 // board, the battle a match builds from it, and the relic's buff on each operator.
 import assert from 'node:assert/strict';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';

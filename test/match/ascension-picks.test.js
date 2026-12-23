@@ -1,5 +1,5 @@
-// test/match/ascension-picks.test.js — the three picks of a 飞升 match (feat, maintainer decisions 2026-12-12 … 2026-12-23;
-// shared/ascensionCards.js, server/match/match/ascension.js; docs/rules/sim.md 「승천 세 회차의 카드」): the card table, the
+// test/match/ascension-picks.test.js — the three picks of a 临界 match (feat, maintainer decisions 2026-12-12 … 2026-12-23;
+// shared/ascensionCards.js, server/match/match/ascension.js; docs/rules/sim.md 「임계 세 회차의 카드」): the card table, the
 // draw (one card of every grade, three axes, the two filters) over many seeds, and the choice itself in a real Match —
 // opened by the prep of rounds 4 / 7 / 10, the relic choice after the card, Ready refused, the defaults of the deadline and
 // of the AI playing the seat, the views, and nothing of it in any other match.

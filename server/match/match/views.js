@@ -199,7 +199,7 @@ export class MatchViews {
       difficulty: this.difficulty,
       // 규칙 모드 (shared/ruleset.js): the client hides what the ruleset turns off (the briefing's battlefield card, 重新抽取)
       ruleset: this.ruleset,
-      // 飞升 (server/lobby.js 「飞升」): the step, only in a 飞升 match
+      // 临界 (server/lobby.js 「临界」): the step, only in a 临界 match
       ...(this.ascension !== null ? { ascension: this.ascension } : {}),
       stageId: this.stageId,
       factions: this.factions.slice(),
@@ -245,7 +245,7 @@ export class MatchViews {
         fieldId: this.fieldOf(ps),
         status: this.statusOf(ps),
         autoplay: ps.autoplay,
-        // 飞升 (match/ascension.js): the enemy cards and relics the player holds, and the pick it has open (`choosing`)
+        // 临界 (match/ascension.js): the enemy cards and relics the player holds, and the pick it has open (`choosing`)
         ...this.ascensionView(ps),
         ...(ps.personalChoice?.kind === 'enemyCard' || ps.personalChoice?.kind === 'relic' ? { choosing: ps.personalChoice.kind } : {}),
         // the LP this round's own battle will cost at settlement so far (COMBAT / 联防 only, omitted when 0)

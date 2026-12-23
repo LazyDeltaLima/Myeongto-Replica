@@ -1,5 +1,5 @@
-// test/match/ascension-relics-allies.test.js — the 25 飞升 relics whose effect on the holder's operators is settled as a
-// battle starts (feat; server/sim/content/relics.js, docs/rules/sim.md 「승천의 유물」), in the battles a match builds: the
+// test/match/ascension-relics-allies.test.js — the 25 临界 relics whose effect on the holder's operators is settled as a
+// battle starts (feat; server/sim/content/relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds: the
 // player's own field, a pair's leader field, the stats preview. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

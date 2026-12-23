@@ -927,7 +927,7 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
           const bound = (B.keyCounts.get(key) || 0) + (B.derived.has(key) ? B.maxTotal : 0);
           if (n > bound) return bad('leak multiset');
           // a leak costs LP unless the enemy never counts (data notCountInTotal, countInTotal false, boss / part
-          // entries); content-spawned keys (summons, splits) may carry their own flag, and a 飞升 relic frees the first
+          // entries); content-spawned keys (summons, splits) may carry their own flag, and a 临界 relic frees the first
           if (!counted && !B.uncountedKeys.has(key) && !B.derived.has(key) && --free < 0) return bad('uncounted leak');
         }
         // mods / tag / source come from the spawn schedule (a leak re-enters 联防 with them). An enemy content spawned

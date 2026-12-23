@@ -463,7 +463,7 @@ function DifficultyRounds({ info }) {
  * out with a glow in the difficulty's colour and the 已选定 stamp. `disabled`: shown, not chosen (a room's other doctors).
  * `waiting`: the Doctors waiting in its queue (同盟匹配), else null; `rooms`: its waiting public rooms (同盟匹配), else null —
  * a short screen shows the two as one badge (the chosen card's name was cut beside two).
- * `asc`: 同盟匹配's 飞升 card (the 终极模拟 card, its name, text and effects the 飞升 queue's).
+ * `asc`: 同盟匹配's 临界 card (the 终极模拟 card, its name, text and effects the 临界 queue's).
  * @param {{ roomMode: 'solo' | 'coop', difficulty: string, selected: boolean, onSelect: (d: string) => void, disabled?: boolean, waiting?: number | null, rooms?: number | null,
  *   asc?: { name: string, desc: string, effects: string[] } | null }} props
  */
@@ -521,8 +521,8 @@ function GradeList({ grade, onGrade, disabled }) {
 }
 
 /**
- * The 飞升 steps on 选择模拟协议 (maintainer decision 2026-12-21, mockup A: GradeRow's row, a step each): the 终极模拟
- * glyph, 「飞升 A{n}」 with what the step adds (ascensionStepLine), and the status — 已通关 up to the best step cleared,
+ * The 临界 steps on 选择模拟协议 (maintainer decision 2026-12-21, mockup A: GradeRow's row, a step each): the 终极模拟
+ * glyph, 「临界 A{n}」 with what the step adds (ascensionStepLine), and the status — 已通关 up to the best step cleared,
  * 新阶段 for an open one, else 未解锁 (dimmed, the lock in the tick's place, not chosen). `open`: the last step that may
  * be picked (the player's unlocked, a guest's view the host's); `best`: the player's best cleared (ui/stats.js
  * ascensionProgress). The picked one scrolled into view when the list opens.
@@ -531,7 +531,7 @@ function GradeList({ grade, onGrade, disabled }) {
 function AscList({ step, onStep, open, best, coop, disabled }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   useLayoutEffect(() => { ref.current?.querySelector('.grow.is-on')?.scrollIntoView?.({ block: 'center' }); }, []);
-  return html`<div ref=${ref} class="proto-list proto-list--grades proto-list--asc" role="group" aria-label=${t('飞升阶段')} data-testid="asc-stages">
+  return html`<div ref=${ref} class="proto-list proto-list--grades proto-list--asc" role="group" aria-label=${t('临界阶段')} data-testid="asc-stages">
     ${Array.from({ length: MAX_ASCENSION }, (_, i) => i + 1).map((n) => {
       const locked = n > open;
       const on = n === step;
@@ -551,13 +551,13 @@ function AscList({ step, onStep, open, best, coop, disabled }) {
 }
 
 /**
- * The 飞升 step a page may pick and its best cleared, from the browser's records of the season (ui/stats.js
+ * The 临界 step a page may pick and its best cleared, from the browser's records of the season (ui/stats.js
  * ascensionProgress: the unlocks live there). @param {string} season @returns {{ best: number, unlocked: number }}
  */
 export const ascensionOf = (season) => ascensionProgress(recordsOfSeason(peekStatsRecords(), season));
 
 /**
- * 选择模拟协议's 飞升 (ProtocolSelect `asc`): the picked step, what may be picked (`open`), the player's best and
+ * 选择模拟协议's 临界 (ProtocolSelect `asc`): the picked step, what may be picked (`open`), the player's best and
  * `guest` (a guest's read-only view: the host's unlocked steps, `open` null when the host's page has not sent them).
  * @typedef {{ step: number, onStep?: ((n: number) => void) | null, open: number | null, best: number, guest?: boolean }} AscPick
  */
@@ -974,16 +974,16 @@ export function QuickRange({ quick, onQuick }) {
  * `readOnly` — the cards shown, not chosen, and no button. `head`: { icon, name, en } in place of the mode's under the title
  * (创建公开联合's PUBLIC ROOM). `sub`: the start button's second line (同盟匹配's target, a node). `wait`: nodes in place
  * of the hint, `range` and the start button (同盟匹配 while queued alone: ui/matchQueue.js QueueWait), with the rule rows
- * (the caller's `rules`) and the cards `locked`: disabled and dimmed. `asc` (AscPick): a 飞升 room — the step list
+ * (the caller's `rules`) and the cards `locked`: disabled and dimmed. `asc` (AscPick): a 临界 room — the step list
  * (AscList) instead of the cards, the brief the step's (its name, the rules in force) at 终极模拟; with `roomMode`
- * 'match' the 飞升 queue — the 终极模拟 card alone, named 飞升 (matchmaking does not pick a step: the host does).
+ * 'match' the 临界 queue — the 终极模拟 card alone, named 临界 (matchmaking does not pick a step: the host does).
  * @param {ProtocolSelectProps} props
  */
 export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, onStart, busy, online, rules = null, waiting = null,
   action = null, hint = null, readOnly = false, range = null, brief = null, grade = null, onGrade = null, stage = null, rooms = null, head = null,
   sub = null, wait = null, locked = false, asc = null }) {
   const card = head || MODE_CARDS.find((c) => c.id === roomMode) || MODE_CARDS[0];
-  // 飞升 (AscPick): always 终极模拟; a room's step list, or 同盟匹配's one card
+  // 临界 (AscPick): always 终极模拟; a room's step list, or 同盟匹配's one card
   const ascRoom = !!asc && roomMode !== 'match' && isAscensionStep(asc.step);
   const ascMatch = !!asc && roomMode === 'match';
   if (asc) { difficulty = 'ABYSS'; grade = null; }
@@ -1001,7 +1001,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
   const labelRef = useRef(/** @type {HTMLElement | null} */ (null));
   useFitLine(labelRef, `${label}|${sub ? 1 : 0}|${busy === 'create' ? 1 : 0}|${readOnly ? 1 : 0}|${wait ? 1 : 0}`, { min: 14 });
   const nextStep = ascRoom && /** @type {AscPick} */ (asc).step < MAX_ASCENSION ? /** @type {AscPick} */ (asc).step + 1 : null;
-  const defaultHint = ascMatch ? t('从等待最久的飞升公开联合开始加入')
+  const defaultHint = ascMatch ? t('从等待最久的临界公开联合开始加入')
     : nextStep ? (coopRoom ? t('通关后同盟全员解锁 A{n}', { n: nextStep }) : t('通关后解锁 A{n}', { n: nextStep }))
     : roomMode === 'solo' ? t('创建后即可开始模拟') : roomMode === 'match' ? t('寻找同一难度、规则和人数的公开联合与博士') : t('非公开同盟：创建后用邀请码邀请好友或添加 AI 队友');
   const ascSay = ascRoom ? /** @type {AscPick} */ (asc) : null;
@@ -1041,7 +1041,7 @@ export function ProtocolSelect({ roomMode, difficulty, onDifficulty, onClose, on
             : ascMatch ? html`<div class="proto-list" role="group" aria-label=${t('模拟难度')}>
               <${DifficultyCard} roomMode="coop" difficulty="ABYSS" selected=${true} onSelect=${() => {}} disabled=${readOnly || locked}
                 waiting=${waiting ? waiting('ABYSS') : null} rooms=${rooms ? rooms('ABYSS') : null}
-                asc=${{ name: t('飞升模拟'), desc: t('固定为终极模拟'), effects: [t('阶段由创建者决定（A1–A{n}）', { n: MAX_ASCENSION }), bestLine] }} />
+                asc=${{ name: t('临界模拟'), desc: t('固定为终极模拟'), effects: [t('阶段由创建者决定（A1–A{n}）', { n: MAX_ASCENSION }), bestLine] }} />
             </div>`
             : html`<div class="proto-list" role="group" aria-label=${t('模拟难度')}>
             ${DIFFICULTIES.map((d) => html`<${DifficultyCard} key=${d} roomMode=${roomMode === 'solo' ? 'solo' : 'coop'} difficulty=${d} selected=${difficulty === d}
@@ -1205,12 +1205,12 @@ export function LobbyScreen() {
   // 规程 (header of GRADES): a solo room picks a 规程等级
   const graded = gradedRoom(roomMode, season);
   const big = roomMode !== 'solo' && size === LARGE_SEATS;
-  // the season's presets (shared/ruleset.js seasonPreset): a remembered 休闲 is 经典 where 飞升 took its place
+  // the season's presets (shared/ruleset.js seasonPreset): a remembered 休闲 is 经典 where 临界 took its place
   const features = useStore((s) => s.ui.features);
   const roomRuleset = seasonPreset(ruleset, season, features);
   const shownQueue = seasonPreset(queueRuleset, queueSeason, features);
-  // 飞升 (docs/rules/ui.md 「규칙 모드 — 승천」): a room's step, picked up to the page's unlocked one (ui/stats.js
-  // ascensionProgress), remembered in `lobby.ascension`; matchmaking's 飞升 queue is 终极模拟 and picks none
+  // 临界 (docs/rules/ui.md 「규칙 모드 — 임계」): a room's step, picked up to the page's unlocked one (ui/stats.js
+  // ascensionProgress), remembered in `lobby.ascension`; matchmaking's 临界 queue is 终极模拟 and picks none
   const asc = useMemo(() => ascensionOf(season), [season, open]);
   const [ascPref, setAscPref] = useState(() => /** @type {unknown} */ (loadPref('lobby.ascension', null)));
   const step = Math.min(isAscensionStep(ascPref) ? /** @type {number} */ (ascPref) : asc.unlocked, asc.unlocked);
@@ -1219,7 +1219,7 @@ export function LobbyScreen() {
   /** @param {number} n */
   const pickStep = (n) => { setAscPref(n); savePref('lobby.ascension', n); };
   const ascFields = ascRoom ? { difficulty: 'ABYSS', ascension: step, ascensionOpen: asc.unlocked } : {};
-  // the difficulty 同盟匹配 looks for: 飞升 is 终极模拟
+  // the difficulty 同盟匹配 looks for: 临界 is 终极模拟
   const queueDifficulty = matchAsc ? 'ABYSS' : difficulty;
 
   /** @param {number} g */
@@ -1262,7 +1262,7 @@ export function LobbyScreen() {
   const queuePublic = (raw) => {
     const q = /** @type {{ difficulty?: string, quick?: boolean, ruleset?: string, size?: unknown, season?: string }} */ (raw);
     const rs = q.quick ? shownQueue : q.ruleset ?? shownQueue;
-    // a 飞升 queue's room (maintainer decision 2026-12-21): the page's highest unlocked step, changed in the room
+    // a 临界 queue's room (maintainer decision 2026-12-21): the page's highest unlocked step, changed in the room
     const own = rs === ASCENSION_PRESET ? ascensionOf(q.season ?? season).unlocked : null;
     return openPublicRoom({ mode: 'coop', difficulty: own ? 'ABYSS' : q.difficulty, ruleset: rs, ...(own ? { ascension: own, ascensionOpen: own } : {}),
       ...sizeFields('coop', q.quick ? size : seatsOf(q.size)), ...seasonFields(q.season ?? season) }, { queued: true });

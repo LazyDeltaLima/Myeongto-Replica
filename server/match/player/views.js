@@ -157,7 +157,7 @@ export class PlayerViews {
         id: this.personalChoice.id,
         round: this.personalChoice.round,
         sourceItemId: this.personalChoice.sourceItemId,
-        // 'bounty' (教鞭), 'bandSkill' (规程's 更换指令: cards of 指令, server/match/match/bandSkill.js bandCommandCard) or a 飞升
+        // 'bounty' (教鞭), 'bandSkill' (规程's 更换指令: cards of 指令, server/match/match/bandSkill.js bandCommandCard) or a 临界
         // pick, 'enemyCard' / 'relic' (server/match/match/ascension.js: `name` is a UI string, the rest is the record's of
         // shared/ascensionCards.js / ascensionRelics.js by `id`)
         kind: this.personalChoice.kind ?? 'bounty',
@@ -168,7 +168,7 @@ export class PlayerViews {
           ? this.personalChoice.cards.map(({ id, grade, name }) => ({ kind: this.personalChoice?.kind, id, grade, name }))
           : this.personalChoice.cards.map((c) => bountyCard(this.gd, c)),
       } : null,
-      // 飞升: the enemy cards and relics taken (ids in pick order), absent in any other match
+      // 临界: the enemy cards and relics taken (ids in pick order), absent in any other match
       ...this.m.ascensionView(this),
       shop: {
         level: this.shop.level,

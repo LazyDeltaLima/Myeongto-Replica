@@ -8,7 +8,7 @@
 //   bond:<bondId>          bond meta effects (助力 per-round layers, 远见 milestones, …)
 //   item:<itemKey>         equipment / Arts (itemKey = item id without the _a/_b suffix, e.g. 'item:chess_item_1_03_e')
 //   choice:<effectId>      机变 card application (overrides the family default in choices.js)
-//   relic:<relicId>        a relic of a 飞升 match (shared/ascensionRelics.js), for the players who hold it (PlayerState.relics)
+//   relic:<relicId>        a relic of a 临界 match (shared/ascensionRelics.js), for the players who hold it (PlayerState.relics)
 //   effect:<id>            persistent EffectRefs added with ctx.addEffect({ key: 'effect:<id>' … })
 //   global:<name>          runs for every player on every hook
 //
@@ -378,7 +378,7 @@ export class EffectDispatcher {
           if (h && stillEquipped(ps, holder, it)) this._call(ps, key, h, hook, { kind: 'item', key, piece: it, holder, item: this.m.gd.item(it.id) }, ev);
         }
       }
-      // 6. the relics of a 飞升 match (none in any other)
+      // 6. the relics of a 临界 match (none in any other)
       for (const held of ps.relics.slice()) {
         const key = `relic:${held.id}`;
         const h = reg.get(key);
@@ -628,7 +628,7 @@ function grantSpeaker(gd, source) {
  * Where a handler's run comes from (ctx.source): its `kind` and registry `key`, and what that kind carries — a band's
  * `bandId` / `band`, a bond's `bondId` / `bond` (the player's bond state), a 特质's `piece`, `garrison`, `bb`, `bbStr`,
  * `where` (and `copiedFrom` / `triggeredBy` when ctx.triggerGarrisons ran it), an item's `piece`, `holder`, `item`, a
- * persistent effect's `ref`, a choice card's `card`, a 飞升 relic's `held` (the player's record of it) and `relic` (the table's).
+ * persistent effect's `ref`, a choice card's `card`, a 临界 relic's `held` (the player's record of it) and `relic` (the table's).
  * @typedef {{ kind: string, key?: string, bandId?: string | null, band?: Record<string, any> | null, bondId?: string,
  *   bond?: Record<string, any> | null, piece?: Piece, holder?: Piece | null, item?: Record<string, any> | null,
  *   garrisonId?: string, garrison?: Record<string, any>, bb?: Record<string, any>, bbStr?: Record<string, any>,

@@ -23,7 +23,7 @@ export class MatchPrep {
       // that granted them and would take an equipped copy off for the fight about to start.
       ps.checkItemMerges();
       ps.recompute();
-      this.openAscensionPick(ps); // 飞升: the round's enemy card pick comes first (match/ascension.js)
+      this.openAscensionPick(ps); // 临界: the round's enemy card pick comes first (match/ascension.js)
       this.dispatch(ps, 'onPrepStart', { round: this.round });
       ps.recompute();
     }

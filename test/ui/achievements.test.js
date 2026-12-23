@@ -157,11 +157,11 @@ test('the 规则 模式 apart: the window and the card show the last pick or the
   assert.equal(achievementRuleset([], { ruleset: 'casual', at: 5 }), 'casual');
   assert.equal(achievementRuleset([], { ruleset: 'nope', at: 5 }), 'classic', 'neither: 经典');
   assert.equal(achievementRuleset([], null), 'classic');
-  // a season whose switch has 飞升 in 休闲's place (seasonPresets): a 休闲 pick or match shows 经典, a 飞升 one stays
+  // a season whose switch has 临界 in 休闲's place (seasonPresets): a 休闲 pick or match shows 经典, a 临界 one stays
   const asc = ['classic', 'ascension', 'custom'];
   assert.equal(achievementRuleset([a, old], { ruleset: 'casual', at: b.t + 1 }, asc), 'classic', '休闲 is not on that switch');
   assert.equal(achievementRuleset([a, rec(4, { ruleset: 'ascension', ascension: 2 })], null, asc), 'ascension');
-  assert.equal(achievementRuleset([], { ruleset: 'ascension', at: 5 }), 'classic', 'a 飞升 pick where the switch has none');
+  assert.equal(achievementRuleset([], { ruleset: 'ascension', at: 5 }), 'classic', 'a 临界 pick where the switch has none');
   const lobby = read('public/js/screens/lobby.js');
   assert.match(lobby, /achievementRuleset\(all, loadPref\(ACHV_RULESET_PREF, null\), seasonPresets\(season, features\)\)/, 'the hub card counts the same mode');
   assert.match(read('public/js/screens/achievements.js'), /achievementRuleset\(seasonRecords, loadPref\(ACHV_RULESET_PREF, null\), presets\)/, 'the window: the season\'s switch');

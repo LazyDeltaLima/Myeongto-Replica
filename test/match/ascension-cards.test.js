@@ -1,6 +1,6 @@
-// test/match/ascension-cards.test.js — what the enemy cards of a 飞升 match do to a player's own waves (feat;
+// test/match/ascension-cards.test.js — what the enemy cards of a 临界 match do to a player's own waves (feat;
 // server/match/waves.js cardWave / grantSpawns, match/combat.js waveFor, sim/content/enemies/grants.js; docs/rules/sim.md
-// 「승천 세 회차의 카드」): every rule over many drawn waves, a card's units beside a bounty's, and the real match — the
+// 「임계 세 회차의 카드」): every rule over many drawn waves, a card's units beside a bounty's, and the real match — the
 // preview and the battle of the holder only, in the card's own rounds only, never on a leader round; a 赋予 card's effect
 // on the enemies it is for, and still on them in 联防.
 // A card is put into ps.enemyCards here: the tests rely on what a player holds, not on what it was offered.

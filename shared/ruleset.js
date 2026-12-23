@@ -6,13 +6,13 @@
 //                   a relaxed 限伤 on leaders (a hit over the limit lands as the limit instead of being cancelled)
 //   custom  (自定义) the room's host picks every setting (CUSTOM_OFFICIAL lists them); never in the public matchmaking
 //                   (QUEUE_PRESETS): only for 独立模拟 and the rooms made with a code
-//   ascension (飞升) a season with the switch `ascension` (shared/seasons.js, hidden until released) has it in 休闲's
+//   ascension (临界) a season with the switch `ascension` (shared/seasons.js, hidden until released) has it in 休闲's
 //                   place: classic options on 终极模拟 with a step, and the relaxed 限伤 (feat, maintainer decisions
 //                   2026-12-21, 2026-12-23 — the step, the AI seats and the queue are the lobby's, server/lobby.js
-//                   「飞升」; seasonPresets)
+//                   「临界」; seasonPresets)
 //
 // RULE_OPTIONS is the one table of the boolean options. Every option has its official value and its casual value; the
-// classic preset is derived from the official values, so a new option keeps classic official by construction. 飞升 has
+// classic preset is derived from the official values, so a new option keeps classic official by construction. 临界 has
 // the official value too unless the option gives its own (`ascension`). A custom
 // ruleset reads its options from its settings (optionsOfCustom: each option has one settings field).
 //
@@ -44,25 +44,25 @@ export const RULE_OPTIONS = Object.freeze({
   // the walking leader's route in the boss rounds' prep (server/match/bossPath.js); not in the official game
   bossRoutePreview: Object.freeze({ official: false, casual: true, scope: 'match', label: N_('移动型领袖路线预览') }),
   // 限伤: a hit of ≥ BOSS_HIT_LIMIT on a leader in a boss battle is cancelled (server/sim/damage.js leaderHitLimit); this
-  // option lands it as BOSS_HIT_LIMIT instead, which the official game never does. 飞升 has it (maintainer decision
+  // option lands it as BOSS_HIT_LIMIT instead, which the official game never does. 临界 has it (maintainer decision
   // 2026-12-23): its relics multiply single hits by amounts a player cannot foresee, and a reward that cancels the hit
   // it made bigger is no reward
   bossHitClamp: Object.freeze({ official: false, casual: true, ascension: true, scope: 'sim', label: N_('领袖限伤放宽'), flag: 'bossHitClamp',
     note: N_('对敌方领袖单次造成 {n} 以上的伤害在官方规则下整个无效，放宽后按 {n} 计算'), noteN: BOSS_HIT_LIMIT }),
 });
 
-/** The presets of the 规则 switch, in menu order (a season without 飞升: seasonPresets). */
+/** The presets of the 规则 switch, in menu order (a season without 临界: seasonPresets). */
 export const RULE_PRESETS = Object.freeze(['classic', 'casual', 'custom']);
 
 /** The presets of the public matchmaking (server/matchmaking.js): custom never queues (maintainer decision 2026-10-18). */
 export const QUEUE_PRESETS = Object.freeze(['classic', 'casual']);
 
-/** The 飞升 preset (header). */
+/** The 临界 preset (header). */
 export const ASCENSION_PRESET = 'ascension';
 
 /**
- * The 规则 switch and the queues of a season with 飞升 (maintainer decisions 2026-12-21: 飞升 takes 休闲's place, the
- * other seasons keep theirs; 飞升 queues too).
+ * The 规则 switch and the queues of a season with 临界 (maintainer decisions 2026-12-21: 临界 takes 休闲's place, the
+ * other seasons keep theirs; 临界 queues too).
  */
 export const ASCENSION_RULE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET, 'custom']);
 export const ASCENSION_QUEUE_PRESETS = Object.freeze(['classic', ASCENSION_PRESET]);
@@ -74,8 +74,8 @@ const ALL_QUEUE_PRESETS = Object.freeze(['classic', 'casual', ASCENSION_PRESET])
 /** A room's preset before anyone picks one, and the ruleset of a match given none (tests, tools, the golden corpus). */
 export const DEFAULT_PRESET = 'classic';
 
-/** The presets' names (player-facing, through t()); 飞升 is a working name. */
-export const PRESET_LABELS = Object.freeze({ classic: N_('经典'), casual: N_('休闲'), [ASCENSION_PRESET]: N_('飞升'), custom: N_('自定义') });
+/** The presets' names (player-facing, through t()); 临界 is a working name. */
+export const PRESET_LABELS = Object.freeze({ classic: N_('经典'), casual: N_('休闲'), [ASCENSION_PRESET]: N_('临界'), custom: N_('自定义') });
 
 /** A preset of some season (the wire's check: the lobby maps it to the room's season, seasonPreset). @param {unknown} v */
 export const isRulePreset = (v) => typeof v === 'string' && ALL_PRESETS.includes(v);
@@ -84,7 +84,7 @@ export const isRulePreset = (v) => typeof v === 'string' && ALL_PRESETS.includes
 export const isQueuePreset = (v) => typeof v === 'string' && ALL_QUEUE_PRESETS.includes(v);
 
 /**
- * Whether a season runs 飞升 on a server (or its page) whose released hidden switches are `open`
+ * Whether a season runs 临界 on a server (or its page) whose released hidden switches are `open`
  * (shared/seasons.js seasonOpen, offeredFeatures).
  * @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open
  */
@@ -98,7 +98,7 @@ export const seasonQueuePresets = (season, open) => (hasAscension(season, open) 
 
 /**
  * The preset a room or a queue of `season` plays for the one asked: that one when the season has it, else classic — a
- * remembered or handed-over 休闲 in a season with 飞升, a 飞升 where it is not open (maintainer decisions 2026-12-21).
+ * remembered or handed-over 休闲 in a season with 临界, a 临界 where it is not open (maintainer decisions 2026-12-21).
  * @param {unknown} preset @param {unknown} season @param {ReadonlySet<string> | readonly string[] | null | undefined} open
  * @returns {string}
  */
@@ -769,13 +769,13 @@ export function enemySupplyBuff(effects) {
   };
 }
 
-// ---- 飞升 ladder -------------------------------------------------------------------------------------------------
+// ---- 临界 ladder -------------------------------------------------------------------------------------------------
 
-/** The season whose ENEMY effects the 飞升 ladder plays (规程; tools/build-data.mjs carries their records). */
+/** The season whose ENEMY effects the 临界 ladder plays (规程; tools/build-data.mjs carries their records). */
 export const ASCENSION_EFFECT_SEASON = 'act3autochess';
 
 /**
- * The 飞升 ladder (feat, maintainer decisions 2026-12-18 / 2026-12-21; [ASSUMED·자료 없음: the official game has no such
+ * The 临界 ladder (feat, maintainer decisions 2026-12-18 / 2026-12-21; [ASSUMED·자료 없음: the official game has no such
  * difficulty — the numbers were set on the maintainer's play model]): step n plays the rules of steps 1..n on top of
  * 终极模拟, on every enemy from round 1 to the end — the steps differ only in numbers. A rule is one of
  *   { effect, leaders?, replaces? }  an ENEMY effect of ASCENSION_EFFECT_SEASON (its record: config.json
@@ -804,7 +804,7 @@ export const ASCENSION_LADDER = Object.freeze([
 export const ASCENSION_EFFECT_IDS = Object.freeze([...new Set(ASCENSION_LADDER.flatMap((r) => ('effect' in r ? [r.effect] : [])))]);
 
 /**
- * The rules of 飞升 step `step` (steps 1..step of ASCENSION_LADDER): its effects in order (an effect `replaces` names
+ * The rules of 临界 step `step` (steps 1..step of ASCENSION_LADDER): its effects in order (an effect `replaces` names
  * left out), the attack speed added and the leader HP multipliers; null for no step (anything but 1..ladder length).
  * @param {unknown} step
  * @returns {{ effects: { id: string, leaders: boolean }[], aspdAdd: number, leaderHp: { solo: number, coop: number } } | null}
@@ -827,7 +827,7 @@ export function ascensionRules(step) {
 /** A rule of ASCENSION_LADDER. @typedef {typeof ASCENSION_LADDER[number]} AscensionRule */
 
 /**
- * The ladder rules in force at 飞升 step `step`, in ladder order with their steps (1-based): steps 1..step less those a
+ * The ladder rules in force at 临界 step `step`, in ladder order with their steps (1-based): steps 1..step less those a
  * later one of them takes the place of — an effect its `replaces` names, a leader HP row the next leader HP row. What
  * ascensionRules folds and what the screens list (the briefing shows only the rules in force, maintainer decision
  * 2026-12-21); null for no step.
@@ -842,7 +842,7 @@ export function ascensionStack(step) {
 }
 
 /**
- * What 飞升 step `step` does to a match (server/match/gamedata.js): `enemy` / `leader` the folds (enemyEffectStep from
+ * What 临界 step `step` does to a match (server/match/gamedata.js): `enemy` / `leader` the folds (enemyEffectStep from
  * ENEMY_FOLD_START) every non-leader enemy and the leaders (with their summons) take on top of the round's, `leaderHp`
  * the pool multiplier of a solo or co-op match; null for no step. `asc` is config.json `ascension` (its `effects`
  * records); `supplyOf` the match season's enemySupplyBuff (a borrowed effect folds as the own ones). An effect the
@@ -855,7 +855,7 @@ export function ascensionScales(step, asc, supplyOf, solo) {
   if (!rules) return null;
   const buffs = enemyEffectBuffs(isObj(asc) ? asc.effects : null);
   for (const e of rules.effects) {
-    if (!buffs(e.id).length) throw new Error(`飞升 A${step}: config.json ascension.effects has no ENEMY effect ${e.id} (tools/build-data.mjs)`);
+    if (!buffs(e.id).length) throw new Error(`临界 A${step}: config.json ascension.effects has no ENEMY effect ${e.id} (tools/build-data.mjs)`);
   }
   /** @param {boolean} leader @returns {EnemyFold} */
   const fold = (leader) => {
@@ -867,28 +867,28 @@ export function ascensionScales(step, asc, supplyOf, solo) {
 }
 
 /**
- * 飞升's second stage of 助力 (deputShip; feat, maintainer decisions 2026-12-12 / 2026-12-19, the numbers provisional
+ * 临界's second stage of 助力 (deputShip; feat, maintainer decisions 2026-12-12 / 2026-12-19, the numbers provisional
  * [ASSUMED·자료 없음: the official 助力 has no such stage — the condition and the numbers were set on the maintainer's play
- * model]): in a 飞升 match (any step), while a player's 助力 is active with at least `minLayers` layers, a heal one of
+ * model]): in a 临界 match (any step), while a player's 助力 is active with at least `minLayers` layers, a heal one of
  * its members makes (not a 生命回复 tick) gives every operator of that player in the member's attack range ASPD
  * +(aspdBase + aspdPerLayer × layers) for `duration` s, refreshed by the next. One source: the battle
  * (server/sim/content/bonds/addon/battle.js, on the battle flag `ascension` simRuleFlags sets) and the bond popup.
  */
 export const ASCENSION_DEPUT = Object.freeze({ bond: 'deputShip', minLayers: 30, aspdBase: 10, aspdPerLayer: 0.3, duration: 5 });
 
-/** 飞升 助力's ASPD at `layers` (ASCENSION_DEPUT), 0 below its threshold. @param {number} layers */
+/** 临界 助力's ASPD at `layers` (ASCENSION_DEPUT), 0 below its threshold. @param {number} layers */
 export function ascensionDeputAspd(layers) {
   const L = Number(layers) || 0;
   return L >= ASCENSION_DEPUT.minLayers ? ASCENSION_DEPUT.aspdBase + ASCENSION_DEPUT.aspdPerLayer * L : 0;
 }
 
-/** What each 飞升 step adds to a co-op match's trophies (ascensionTrophyMul). */
+/** What each 临界 step adds to a co-op match's trophies (ascensionTrophyMul). */
 export const ASCENSION_TROPHY_PER_STEP = 0.05;
 
 /**
- * The trophy multiplier of a co-op 飞升 match at `step` (maintainer decisions 2026-12-21: co-op 飞升 gives trophies, the
+ * The trophy multiplier of a co-op 临界 match at `step` (maintainer decisions 2026-12-21: co-op 临界 gives trophies, the
  * 终极模拟 table's × (1 + 0.05 × step), provisional; a solo match gives none, as every solo match): 1 for no step. One
- * source: the settlement (server/match/results.js) and the settlement screen's 飞升 box read it.
+ * source: the settlement (server/match/results.js) and the settlement screen's 临界 box read it.
  * [ASSUMED·자료 없음: the official game has no such difficulty]
  * @param {unknown} step
  */
@@ -1151,7 +1151,7 @@ export function customPrepSeconds(flow, p) {
 
 /** @typedef {{ preset: string, options: Readonly<Record<string, boolean>>, custom?: Readonly<typeof CUSTOM_OFFICIAL> }} Ruleset */
 
-// 飞升 plays an option at its official value (maintainer decision 2026-12-21: classic rules) unless the option has an
+// 临界 plays an option at its official value (maintainer decision 2026-12-21: classic rules) unless the option has an
 // `ascension` value
 const PRESET_RULESETS = Object.freeze(Object.fromEntries(ALL_QUEUE_PRESETS.map((preset) => {
   const options = Object.freeze(Object.fromEntries(Object.entries(RULE_OPTIONS).map(([k, o]) =>
@@ -1223,7 +1223,7 @@ export const rulesetKey = (/** @type {unknown} */ rs) => resolveRuleset(rs).pres
  *   bossHitClamp  true: a leader's hit over the 限伤 lands as the limit (休闲, custom 按上限计算)
  *   bossHitLimit  the custom 限伤 value, 0 = none (custom 不限制) — shared/constants.js bossHitLimitOf
  *   noLayerCap    true: no per-bond layer cap (custom 解除盟约层数上限) — shared/constants.js layerCapOf
- *   ascension     the 飞升 step of a match of that preset (`ascension`: Match.ascension, null elsewhere) — what the
+ *   ascension     the 临界 step of a match of that preset (`ascension`: Match.ascension, null elsewhere) — what the
  *                 battle plays only there (ASCENSION_DEPUT)
  * (the enemy stat settings reach the battles as spawn mods and `flags.enemyScale`: server/match/gamedata.js enemyScale
  * / leaderScale).

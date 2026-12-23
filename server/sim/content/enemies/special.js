@@ -578,7 +578,7 @@ function kitUbba(ab) {
 const DSCOUT_WATCH_EVERY = 0.2;
 
 /**
- * 萨卡兹哨兵 (enemy_1073_dscout, a 飞升 来袭 card's enemy; official prefab battle/enm_pfb_5): it never attacks (both modes'
+ * 萨卡兹哨兵 (enemy_1073_dscout, a 临界 来袭 card's enemy; official prefab battle/enm_pfb_5): it never attacks (both modes'
  * Combat is an EmptyAnimatedAbility). Its mode Undeadable holds dscout_t — UNDEADABLE (its HP stays at 1) and, each
  * DSCOUT_WATCH_EVERY, a look at its HP: below `warn.hp_ratio` the buff goes and it switches to the mode Normal (`_restartFSM`).
  * There Awake is attached (no other mode has it, so its `initCooldown` runs from the switch) and is cast once (`_maxTriggerTime`
@@ -607,7 +607,7 @@ function kitSentinel(ab) {
 }
 
 /**
- * 游击队传令兵 (enemy_1080_sotidp, a 飞升 来袭 card's enemy; official prefab battle/enm_pfb_5): Talents/Strength, a
+ * 游击队传令兵 (enemy_1080_sotidp, a 临界 来袭 card's enemy; official prefab battle/enm_pfb_5): Talents/Strength, a
  * GlobalAuraAbility on its own side, every motion — every enemy on the field as it comes, itself too (`_selfOption` DEFAULT),
  * and each one born after it (공식 클라에서 확인: DoAttach deals every unit, then listens to ON_UNIT_BORN) has ATK × (1 +
  * `strength.atk`) (MULTIPLIER) and DEF + `strength.def` (ADDITION), one buff per 传令兵 (`disableOverride`), until it leaves
@@ -737,9 +737,9 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   // device — no 规程 stage has either
   enemy_1424_lrboom: (ab) => [deathBoom({ scale: T(ab, 'Boom.atk_scale') ?? 0, r: LRBOOM_RADIUS, proj: 'Boom', ability: 'Boom' })],
   enemy_10196_ubba_2: kitUbba,                                       // 搏命享受者 (规程) · damage taken ×0.75 for the enemies around it (itself too)
-  enemy_10196_ubba: kitUbba,                                         // 搏命养家者 (规程 悬赏 / leader waves; 飞升 来袭 cards) · same
-  enemy_1073_dscout: kitSentinel,                                    // 萨卡兹哨兵 (飞升 来袭 cards) · first hurt: ATK / DEF up for every enemy on the field
-  enemy_1080_sotidp: kitHerald,                                      // 游击队传令兵 (飞升 来袭 cards) · ATK / DEF up for every enemy while it is on the field
+  enemy_10196_ubba: kitUbba,                                         // 搏命养家者 (规程 悬赏 / leader waves; 临界 来袭 cards) · same
+  enemy_1073_dscout: kitSentinel,                                    // 萨卡兹哨兵 (临界 来袭 cards) · first hurt: ATK / DEF up for every enemy on the field
+  enemy_1080_sotidp: kitHerald,                                      // 游击队传令兵 (临界 来袭 cards) · ATK / DEF up for every enemy while it is on the field
   enemy_1413_mmstck: (ab) => kitRush(ab, { prefix: 'Rush.enemy_mmstck_t[trigger]', scaleKey: 'FirstAttack.atk_scale', type: 'arts' }), // 赏金猎人“骑士” (规程 悬赏) · as 穿刺手, arts bonus
   enemy_9040_accrit: kitCritic,                                      // 假想敌：丛生 (规程) · first damage on each unit ×2 + 5 s HEAL_FREE
   enemy_1425_lrcmra: kitChimera,                                     // 孽罪奇美拉 · activated on infection: arts attacks + pollution aura

@@ -309,10 +309,10 @@ The previous pass layered per-round enemy HP × s / ATK × √s (all 8 modes, e.
 `bossHpMul()` = 1, `bossPoolHp()` = the official pool). Difficulty questions are now answered by measuring (§3), not by
 tuning. `tools/balance.mjs --tuning` remains accepted and has no effect on the numbers.
 
-**飞升** (a remake difficulty above 终极, maintainer decisions 2026-12-18 / 2026-12-21, hidden until released; not a
-tuning of the official modes, which keep the official numbers): a 飞升 match adds its step's rules on top of the official
+**临界** (a remake difficulty above 终极, maintainer decisions 2026-12-18 / 2026-12-21, hidden until released; not a
+tuning of the official modes, which keep the official numbers): a 临界 match adds its step's rules on top of the official
 table — `shared/ruleset.js ASCENSION_LADDER`, played by `GameData.ascensionScales` (`enemyScale` / `leaderScale` /
-`bossHpMul`; `docs/rules/sim.md` 「승천 사다리」). The steps were measured on whole runs (the maintainer's play model,
+`bossHpMul`; `docs/rules/sim.md` 「임계 사다리」). The steps were measured on whole runs (the maintainer's play model,
 top-player variant for solo, the co-op model for 4 players) against 终极 [ASSUMED·관리자 플레이 모델]:
 
 | step | adds | leader HP solo / co-op | solo avg / bad luck (%p) | co-op 4 avg (%p) |
@@ -333,8 +333,8 @@ hit-count keys as 补给线's do. The co-op column was measured before the three
 and before A1's effect; the solo column with both. A step's row counts the three picks too (its yardstick cards, not the table
 below).
 
-**飞升's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「승천 세 회차의 카드」): the change of the
-clear rate when a player holds that one card and nothing else of 飞升 — solo 终极 without a step, the maintainer's play model
+**临界's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「임계 세 회차의 카드」): the change of the
+clear rate when a player holds that one card and nothing else of 临界 — solo 终极 without a step, the maintainer's play model
 (average player), average / bad luck in %p, a single value = average luck only; the base clears 69.3 % / 51.0 %, ±1.96 SE 2–4
 [ASSUMED·관리자 플레이 모델]. The grade is this size in its own pick. A card is named by its id without `asc<pick>_<grade>_`; what it
 does stands in the table of that file alone.
