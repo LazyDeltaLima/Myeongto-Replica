@@ -155,7 +155,7 @@ const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */
   }, { priority: -100 });
 };
 
-/** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number> | null} mods @param {{ shield?: number, shieldType?: string[] }} [extra] */
+/** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number> | null} mods @param {{ key?: string, shield?: number, shieldType?: string[] }} [extra] */
 const forAWhile = (battle, h, u, mods, extra) => { battle.addBuff(u, { key: `relic:${h.relic.id}:for`, mods, duration: h.relic.values.t, refresh: 'replace', ...extra }); };
 /** The relic's 屏障 / 护盾 on one operator, anew each time: until it is spent or the operator leaves the field. @param {Battle} battle @param {Holding} h @param {Unit} u @param {{ shield?: number, shieldHits?: number }} what */
 const guard = (battle, h, u, what) => { battle.addBuff(u, { key: `relic:${h.relic.id}`, refresh: 'replace', ...what }); };
@@ -175,23 +175,27 @@ const HP_CHECK = 0.1;
 const startBarrier = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   battle.on('battleStart', () => { for (const u of playerOps(battle, h.playerId)) if (who(u) && onField(u)) guard(battle, h, u, { shield: barrierOf(h, u) }); });
 };
-/** `fn(operator)` whenever an operator of the holder's uses its skill, before the skill does anything: its own hit has what `fn` gives. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
+/** `fn(operator)` whenever the cast of an operator of the holder's skill starts (ON_SKILL_START), before it does anything: its own hit has what `fn` gives. A skill cast by the deployment itself (AppearSkill) counts. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
 const onSkill = (battle, h, fn) => { battle.on('skillCast', ({ unit }) => { if (isOp(unit) && unit.ownerId === h.playerId) fn(unit); }); };
 /** `fn(operator)` for every enemy an operator of the holder's knocks out; what its summons knock out is theirs. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
 const onKnockOut = (battle, h, fn) => {
   battle.on('death', ({ unit, reason, killer }) => { if (unit.side === 'enemy' && reason === 'killed' && killer && isOp(killer) && killer.ownerId === h.playerId) fn(killer); });
 };
-/** `fn(operator, ev, values)` for every hit and element damage an operator of the holder's takes, one a shield stopped too (amount 0); a loss of HP is none. @param {(u: Unit, ev: DamagedEv, v: Values) => void} fn */
+/** `fn(operator, ev, values)` for every hit and element damage an operator of the holder's takes, one a shield stopped too (amount 0); a loss of HP is none. A dodged or cancelled hit: onVoid. @param {(u: Unit, ev: DamagedEv, v: Values) => void} fn */
 const onHurt = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   battle.on('damaged', (ev) => { if (isOp(ev.target) && ev.target.ownerId === h.playerId && !isHpLoss(ev.dmg)) fn(ev.target, ev, h.relic.values); });
 };
+/** `fn(operator)` for every hit an operator of the holder's dodges or takes none of: ON_TAKE_DAMAGE runs for a cancelled one too (damage.js voided). @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
+const onVoid = (battle, h, fn) => {
+  battle.on('voidHit', (/** @type {HitEv} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) fn(target); });
+};
 /** 绿叶菜罐头 / 叙拉古人的愤怒: final ATK, for the second the skill goes off. @param {Battle} battle @param {Holding} h */
 const skillAtk = (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, { atkMul: 1 + h.relic.values.atkFinal }));
-/** 设计师量尺 / “法术杀手”: a dodge of its own, and ATK after any dodge. @param {'dodgePhys' | 'dodgeArts'} dodge */
+/** 设计师量尺 / “法术杀手”: a dodge of its own, and ATK after any dodge — one buff for both relics (`rogue_2_attr_up[evade]`, overridden by its key). @param {'dodgePhys' | 'dodgeArts'} dodge */
 const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const v = h.relic.values;
   buffOps(battle, h, playerOps(battle, h.playerId), { [dodge]: v.dodge });
-  battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk })); });
+  battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk }), { key: 'relic:evade' }); });
 };
 /** What the holder's operators knocked out in a battle of theirs, by its result. @param {unknown} result */
 const opKills = (result) => (/** @type {Partial<PlayerResult> | null | undefined} */ (result)?.unitStats ?? []).reduce((n, u) => n + (u.kind === 'op' ? count(u.kills) : 0), 0);
@@ -477,18 +481,11 @@ export const BATTLE_RELICS = Object.freeze({
 
   rogue_1_relic_q29: skillAtk, rogue_1_relic_q31: skillAtk,
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),
-  // 《拳经三问》: kept when knocked out
-  rogue_5_relic_fight_2(battle, h) {
+  // 《拳经三问》: a buff of the operator's own, gone as it leaves the field (atk_up_on_skill_start[stacked], STACK)
+  rogue_5_relic_fight_2: (battle, h) => onSkill(battle, h, (u) => {
     const v = h.relic.values;
-    /** @type {Map<Unit, number>} */
-    const uses = new Map();
-    onSkill(battle, h, (u) => {
-      const n = (uses.get(u) ?? 0) + 1;
-      if (n > v.max) return;
-      uses.set(u, n);
-      buffOps(battle, h, [u], directMods({ atk: v.atk * n }));
-    });
-  },
+    battle.addBuff(u, { key: `relic:${h.relic.id}`, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: directMods({ atk: v.atk }) });
+  }),
   // “撕咬的渴望”
   rogue_6_relic_fight_4: (battle, h) => onKnockOut(battle, h, (u) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd })),
   // 刻勋之手: the bond as 突击协议-利刃 takes it
@@ -518,7 +515,11 @@ export const BATTLE_RELICS = Object.freeze({
   },
   // 冰结的躯壳: damage that reached the HP / “绽放”
   rogue_3_relic_fight_4: (battle, h) => onHurt((u, { type, amount }, v) => { if (type !== 'element' && amount > 0 && isGroundOp(u)) forAWhile(battle, h, u, { aspd: v.aspd }); })(battle, h),
-  rogue_1_relic_q22: onHurt((u, ev, v) => { u.skill?.gainSp(v.sp, 'relic'); }),
+  rogue_1_relic_q22(battle, h) {
+    const give = (/** @type {Unit} */ u) => { u.skill?.gainSp(h.relic.values.sp, 'relic'); };
+    onHurt(give)(battle, h);
+    onVoid(battle, h, give);
+  },
   // 妙用涂鸦: whoever's enemy it is [ASSUMED·자료 없음: on a field of two — the text says 每次有敌人]
   rogue_4_relic_fight_30(battle, { playerId, relic }) {
     battle.on('enemyLeak', () => { for (const u of playerOps(battle, playerId)) if (onField(u)) u.skill?.gainSp(relic.values.sp, 'relic'); });
@@ -561,7 +562,7 @@ export const BATTLE_RELICS = Object.freeze({
     const since = new Map(); // the operators waiting for one
     onDeploy((u) => { since.set(u, battle.time); })(battle, h);
     onHurt((u) => { since.set(u, battle.time); })(battle, h);
-    battle.on('voidHit', (/** @type {HitEv} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) since.set(target, battle.time); });
+    onVoid(battle, h, (u) => { since.set(u, battle.time); });
     battle.on('tick', () => {
       for (const [u, t] of since) {
         if (!onField(u)) since.delete(u);

@@ -327,6 +327,8 @@ export class SkillRuntime {
     /** @type {number} */
     this._durationFrom = 0;
     this._castLost = false;
+    /** @type {string | null} the reason of a cast whose attack (`spec.attack`) has not started (attackCastStarts) */
+    this._attackCast = null;
     this._offPending = false;
     /** the end clip's scale a kit's onEnd set (endClipScale), read as the 'skill' off event goes out */
     this._endClipScale = 1;
@@ -352,6 +354,8 @@ export class SkillRuntime {
   _startPassive() {
     this.active = true;
     this._applyMods();
+    // (an AppearSkill: `OnBorn` casts its ability, after the unit has its global buffs — `Character.OnBorn`)
+    if (this.spec.affecting) this._castStarts('passive');
     this._call('onStart', { reason: 'passive' });
     // A deploy-time passive (琳琅诗怀雅 S1 仗义疏财 / S2 “见面礼”: kind 'passive' with no duration) never goes through
     // `activate()`, so the client saw no 'skill' event at all and its model never played the skill clip the manifest
@@ -1049,7 +1053,9 @@ export class SkillRuntime {
     // a CastSkill casts its skill ability now: the unit turns by its flags (ai.js castFace; a 'replace' cast turns as
     // its attack starts — ai.js startReplacement / swingFace)
     if (this.cast && this.cast.mode !== 'replace' && this.cast.time != null) castFace(b, u, this.cast, this);
-    if (b._hooks.skillCast) b.emit('skillCast', { unit: u, skill: this, reason }); // before what the skill does
+    // (a cast that goes out as the unit's next attack: as that attack starts — ai.js updateAlly)
+    if (this.pending) this._attackCast = reason;
+    else this._castStarts(reason);
     this._call('onStart', { reason });
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
     b._buffCheck(u);   // OnSkillStart (battle/status.js _buffCheck)
@@ -1279,11 +1285,32 @@ export class SkillRuntime {
     this.battle._ev(ev);
   }
 
+  /**
+   * The skill ability's cast starts: the hook 'skillCast', the client's ON_SKILL_START (`BasicSkill.AssignData` puts
+   * `OnSkillStart` on the ability's `onCastStart`). A cast that takes the unit's next attack casts its ability as that attack
+   * starts, neither when its SP is spent (`NextAttackOrCombatSkill.DoCast` only registers it) nor at the strike.
+   * @param {string} reason
+   */
+  _castStarts(reason) {
+    const b = this.battle;
+    if (b._hooks.skillCast) b.emit('skillCast', { unit: this.unit, skill: this, reason });
+  }
+
+  /** The attack that is this cast's (`spec.attack`) starts (ai.js updateAlly). */
+  attackCastStarts() {
+    const reason = this._attackCast;
+    if (reason == null) return;
+    this._attackCast = null;
+    this._castStarts(reason);
+  }
+
   /** A 'replace' cast's attack starts (ai.js startReplacement): the skill clip plays for its action. @param {number} action */
   beginReplacement(action) {
     const b = this.battle;
     const u = this.unit;
-    this._evOn(this._replace?.reason ?? 'DEFAULT');
+    const reason = this._replace?.reason ?? 'DEFAULT';
+    this._castStarts(reason);
+    this._evOn(reason);
     u.skillAnimUntil = b.time + (action > SKILL_ANIM_WINDOW ? action : SKILL_ANIM_WINDOW);
   }
 
@@ -1300,7 +1327,6 @@ export class SkillRuntime {
     this.pending = false;
     const b = this.battle;
     const u = this.unit;
-    if (b._hooks.skillCast) b.emit('skillCast', { unit: u, skill: this, reason: r.reason });
     this._call('onStart', { reason: r.reason });
     if (this.spec.onStrike) this._call('onStrike', { reason: r.reason });
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason: r.reason });

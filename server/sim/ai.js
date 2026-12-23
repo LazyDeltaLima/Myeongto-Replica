@@ -385,6 +385,7 @@ function tickAlly(b, u, dt) {
     if (swFrom) swingEv.push(swFrom);
   }
   b._ev(swingEv);
+  if (castSwing) sk.attackCastStarts();
   // a 'replace' cast the kit plays as an attack override: its prefab's ON_CAST_START owner effects come as this swing starts
   if (castSwing && sk.cast?.mode === 'replace') sk._call('onCastStart', { targets });
   noteAttackEnd(b, u);   // (the last cast's end, this tick)

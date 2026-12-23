@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bondMembers } from '../../server/sim/content/support/index.js';
 import { DATA } from './harness.js';
+import { makeBattle } from '../helpers/battleHarness.js';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf } from './ascension-relics-board.js';
 
@@ -16,6 +17,9 @@ const CAN = 'rogue_1_relic_q29', FURY = 'rogue_1_relic_q31', FIST = 'rogue_5_rel
 const V = (id) => ascensionRelic(id).values;
 const modOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
 const forOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}:for`)?.mods ?? null;
+const stepsOf = (u) => u.buffs.find((x) => x.key === `relic:${FIST}`)?.stacks ?? 0;
+/** The ATK after a dodge, one buff whichever relic gives it. */
+const dodgedOf = (u) => u.buffs.filter((x) => x.mods?.atkPct === V(RULER).atk).map((x) => x.mods);
 const castable = (u) => u.skill && !u.skill.noSkill && u.skill.kind !== 'passive';
 const opKills = (m, ps) => m.lastResults.get(ps.playerId).unitStats.reduce((n, u) => n + (u.kind === 'op' ? u.kills : 0), 0);
 
@@ -54,42 +58,78 @@ test('绿叶菜罐头 and 叙拉古人的愤怒: on before the skill does anythi
   m.dispose();
 });
 
-test('a whole battle: every skillStart comes after its skillCast, with the buff on', () => {
+test('a whole battle: every cast has the buff as it starts', () => {
   const { m, ps } = atPrep();
   hold(ps, FURY);
-  const b = battleOf(normalSpec(m, ps)), open = new Map();
+  const b = battleOf(normalSpec(m, ps));
   let casts = 0;
-  b.on('skillCast', ({ unit }) => { casts++; assert.ok(forOf(unit, FURY)); open.set(unit, (open.get(unit) ?? 0) + 1); }, { priority: -1 });
-  b.on('skillStart', ({ unit }) => { assert.ok(open.get(unit) > 0, unit.defId); open.set(unit, open.get(unit) - 1); }, { priority: 1000 });
+  b.on('skillCast', ({ unit }) => { casts++; assert.ok(forOf(unit, FURY)); }, { priority: -1 });
   while (!b.finished && b.time < 90) b.step();
   assert.ok(casts >= 4, `${casts}`);
   assert.deepEqual(b.errors ?? [], []);
   m.dispose();
 });
 
-test('a skill that takes the place of the next attack: on before that strike does anything', () => {
-  const { m, ps } = atPrep();
-  const { ops } = fight(m, ps, [FURY]);
-  const u = ops.find((x) => castable(x) && !x.skill.isTimed && !x.skill.active && !forOf(x, FURY)), sk = u.skill, seen = [], call = sk._call;
-  sk._call = function (name, ...rest) { if (name === 'onStart') seen.push(forOf(u, FURY)); return call.call(this, name, ...rest); };
-  // the cast waits (SkillRuntime._startSkill), the attack's strike fires it (ai.js)
-  Object.assign(sk, { active: true, pending: true, _replace: { reason: 'DEFAULT' } });
-  assert.ok(sk.fireReplacement());
-  assert.deepEqual(seen, [{ atkMul: 1 + V(FURY).atkFinal }]);
-  m.dispose();
+/** One operator beside an enemy that never dies, its owner with the relics `ids`. */
+function duel(who, ids) {
+  const h = makeBattle({
+    defs: { enemies: { dummy: { hp: 1e9, atk: 0, moveSpeed: 0 } } }, units: [{ uid: 1, ...who, row: 10, col: 5 }],
+    flags: { dpPerSec: 0, relics: { p1: ids.map((id) => ({ id, round: 1 })) } }, timeLimit: 300, autoFinish: false,
+  });
+  h.step();
+  h.spawn('dummy', { pos: [10, 6] });
+  return { h, b: h.b, u: h.unit(1) };
+}
+
+test('a skill that takes the next attack sets them off as that attack starts, not as the SP is spent nor at the strike', () => {
+  // 夕 S1 and 妮芙 S2: the skill's effect is the attack itself (`spec.attack`); W S2: the attack's strike runs the skill (startReplacement)
+  const W = { diy: { slot: 'chess_char_5_diy1_a', charId: 'char_113_cqbw', skillIndex: 1, uniEquipId: null } };
+  let replaced = 0;
+  for (const who of [{ chessId: 'chess_char_5_12_b' }, { chessId: 'chess_char_6_10_b' }, W]) {
+    const chessId = who.chessId ?? who.diy.charId, { h, b, u } = duel(who, [FURY]), sk = u.skill, log = [];
+    b.on('skillCast', ({ unit }) => { if (unit === u) log.push(b.time); });
+    for (let i = 0; i < 3000 && log.length < 3; i++) {
+      if (!sk.active && b.time > 3) { sk.setSpTotal(sk.spCost); sk.activate('test'); assert.ok(sk.pending, chessId); }
+      const waiting = sk.pending && !u.swing, n = log.length;
+      h.step();
+      if (waiting && sk.pending && !u.swing) assert.equal(log.length, n, `${chessId}: the SP is spent, no attack yet`);
+      if (waiting && u.swing) {
+        assert.equal(log.length, n + 1, `${chessId}: the attack starts`);
+        assert.ok(forOf(u, FURY), `${chessId}: on through the wind-up`);
+        if (u.swing.replace) replaced++;
+      } else if (!waiting) assert.equal(log.length, n, `${chessId}: once a cast`);
+    }
+    assert.equal(log.length, 3, chessId);
+  }
+  assert.ok(replaced >= 3, `${replaced} by startReplacement`);
 });
 
-test('《拳经三问》: a step a use of its own skill, up to its most, kept when knocked out', () => {
+test('琳琅诗怀雅 S2, cast by her deployment, sets them off; a passive skill does not', () => {
+  const { b, u } = duel({ chessId: 'chess_char_3_04_b' }, [FURY, FIST]);
+  assert.equal(u.skill.kind, 'passive');
+  assert.deepEqual(forOf(u, FURY), { atkMul: 1 + V(FURY).atkFinal });
+  assert.equal(stepsOf(u), 1);
+  b.kill(u, null);
+  assert.equal(stepsOf(u), 0);
+  const { u: passive } = duel({ chessId: 'chess_char_1_07_b' }, [FURY, FIST]);
+  assert.equal(passive.skill.kind, 'passive');
+  assert.deepEqual([forOf(passive, FURY), stepsOf(passive)], [null, 0]);
+});
+
+test('《拳经三问》: a step a use of its own skill, up to its most, from none again once knocked out', () => {
   const { m, ps } = atPrep();
   const { b, ops: [u, other] } = fight(m, ps, [FIST]);
-  const v = V(FIST), use = () => b.emit('skillCast', { unit: u, skill: u.skill, reason: 'x' }), had = modOf(u, FIST)?.atkPct ?? 0, others = modOf(other, FIST);
+  const v = V(FIST), use = () => b.emit('skillCast', { unit: u, skill: u.skill, reason: 'x' }), had = stepsOf(u), others = stepsOf(other);
+  const atk = u.s.atk;
   use();
-  near(modOf(u, FIST).atkPct, had + v.atk, 'one use');
-  b.kill(u, null);
-  near(modOf(u, FIST).atkPct, had + v.atk, 'knocked out');
+  assert.equal(stepsOf(u), had + 1);
+  assert.deepEqual(modOf(u, FIST), { atkPct: v.atk });
+  assert.ok(u.s.atk > atk);
   for (let i = 0; i < v.max + 5; i++) use();
-  near(modOf(u, FIST).atkPct, v.atk * v.max, 'its most');
-  assert.deepEqual(modOf(other, FIST), others);
+  assert.equal(stepsOf(u), v.max, 'its most');
+  assert.equal(stepsOf(other), others);
+  b.kill(u, null);
+  assert.equal(stepsOf(u), 0, 'knocked out');
   m.dispose();
 });
 
@@ -133,16 +173,23 @@ test('设计师量尺 and “法术杀手”: a dodge of their own, ATK after a 
     assert.ok(ops.every((u) => modOf(u, id)[key] === V(id).dodge));
     const u = ops[0];
     let hits = 0;
-    while (!forOf(u, id)) { assert.ok(++hits < 500); u.hp = u.s.maxHp; b.dealDamage(e, u, { amount: 1, type }); }
-    assert.deepEqual(forOf(u, id), { atkPct: V(id).atk });
+    while (!dodgedOf(u).length) { assert.ok(++hits < 500); u.hp = u.s.maxHp; b.dealDamage(e, u, { amount: 1, type }); }
+    assert.deepEqual(dodgedOf(u), [{ atkPct: V(id).atk }]);
     for (const h of [...b._hooks.dodge]) b.off(h);
     later(b, V(id).t + 0.1);
-    assert.equal(forOf(u, id), null);
+    assert.deepEqual(dodgedOf(u), []);
   }
+  // both held: a dodge of each kind, one ATK buff
+  const { b, ops: [u], e } = fight(m, ps, [RULER, HUNTER]);
+  const dodged = new Set();
+  b.on('dodge', ({ target, dmg }) => { if (target === u) dodged.add(dmg.type); });
+  for (let i = 0; i < 500 && dodged.size < 2; i++) for (const type of ['phys', 'arts']) { u.hp = u.s.maxHp; b.dealDamage(e, u, { amount: 1, type }); }
+  assert.equal(dodged.size, 2);
+  assert.deepEqual(dodgedOf(u), [{ atkPct: V(RULER).atk }]);
   m.dispose();
 });
 
-test('冰结的躯壳 and “绽放”: damage taken, no loss of HP; element damage for the SP alone', () => {
+test('冰结的躯壳 and “绽放”: damage taken, no loss of HP; element damage and a cancelled hit for the SP alone', () => {
   const { m, ps } = atPrep();
   const { b, ops, e } = fight(m, ps, [FROZEN, BLOOM]);
   const u = ops.find((x) => melee(x) && castable(x) && x.skill.spType !== 'hurt'), far = ops.find((x) => !melee(x));
@@ -155,6 +202,11 @@ test('冰结的躯壳 and “绽放”: damage taken, no loss of HP; element dam
   assert.deepEqual([forOf(u, FROZEN), given], [null, []], 'a loss of HP');
   b.dealDamage(e, u, { amount: 5, type: 'element', element: 'burn' });
   assert.deepEqual([forOf(u, FROZEN), given], [null, [V(BLOOM).sp]], 'element damage');
+  const stop = b.on('hit', ({ dmg }) => { dmg.cancel = true; }, { priority: 1000 });
+  b.dealDamage(e, u, hit);
+  b.off(stop);
+  assert.deepEqual([forOf(u, FROZEN), given.length], [null, 2], 'a cancelled hit');
+  given.pop();
   b.dealDamage(e, u, hit);
   assert.deepEqual([forOf(u, FROZEN), given], [{ aspd: V(FROZEN).aspd }, [V(BLOOM).sp, V(BLOOM).sp]], 'a hit');
   b.dealDamage(e, far, hit);
