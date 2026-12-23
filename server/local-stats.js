@@ -2,20 +2,21 @@
 // read from the container log (docker logs or a log collector) without a database or a volume. Called from
 // server/local-patch.js onMatchEnd (one line). The line is compact JSON after the `[stats] ` prefix:
 //
-//   { v, app, room, match, season, mode, size, preset, ascension?, difficulty, modeId, stageId, bossId, hiddenBossId, victory, rounds, hiddenReached,
+//   { v, app, room, match, season, mode, size, preset, grade?, ascension?, difficulty, modeId, stageId, bossId, hiddenBossId, victory, rounds, hiddenReached,
 //     hiddenCleared, reason, teamLp, bossPools, durationS, errors,
 //     players: [{ seat, name, bot, left, alive, victory, rounds, elimRound, lp, band, title, trophies,
 //                 lineup: [[id, tier, golden, [itemIds]]], bonds: [[bondId, layers, active]], stats: {…} }] }
 //
 // `title` is the settlement title's id (data/config.json titles; v2 — v1 logged the whole Chinese title object). v3 adds
-// app, season, size, preset, ascension (the 临界 step, only in such a match) and bossPools ({ final, hidden }: maxHp, dealt).
+// app, season, size, preset, grade (the 规程等级 of a 规程 solo match), ascension (the 临界 step, only in such a match) and bossPools ({ final, hidden }: maxHp, dealt).
 // Nicknames are already in the [lobby] lines; playerIds (random per session) and the seed are left out. Nothing is
 // kept in memory or on disk here.
 //
 // The balance log (feat, maintainer decision 2026-12-23): `[stats-round] {JSON}` lines, written as the match goes, so a match
-// that a restart vote or a deploy cuts keeps its rounds. Only the matches the 临界 ladder is measured against: 终极模拟 of a
-// season that has 临界 (its ordinary matches are the base line), never a custom rule set or a console match (logsRounds).
-//   the first round's start   { v, room, match, app, season, mode, size, difficulty, preset, ascension?, open?, …startRecord }
+// that a restart vote or a deploy cuts keeps its rounds. Only 终极模拟 matches, of every season — 盟约 with its 临界 ladder, whose
+// base line its ordinary matches are, and 规程 with its solo grades 15–20 —, never a custom rule set or a console match
+// (logsRounds).
+//   the first round's start   { v, room, match, app, season, mode, size, difficulty, preset, grade?, ascension?, open?, …startRecord }
 //   every settled round       { v, room, match, …roundRecord }              (server/match/roundLog.js describes both)
 //   the end                   { v, room, match, end: { reason, round, victory, hiddenReached, hiddenCleared, target?, durationS? } }
 // `open` = the host's highest unlocked step. A human seat of the first line carries `id`, a keyed hash of its browser id
@@ -23,7 +24,6 @@
 // round belongs to the last start line of its room and match number, and a start without an end was cut by a restart.
 
 import { APP_VERSION } from '../shared/constants.js';
-import { seasonFeature } from '../shared/seasons.js';
 /** @typedef {import('./lobby.js').Lobby} Lobby */
 /** @typedef {import('./lobby.js').Room} Room */
 /** @typedef {import('./match/roundLog.js').StartRecord} StartRecord */
@@ -34,7 +34,8 @@ export const ROUND_STATS_VERSION = 1;
 
 /** What was set up in the room. @param {Room} room @param {number | null} ascension */
 const setupOf = (room, ascension) => ({
-  season: room.season, mode: room.mode, size: room.size, preset: room.ruleset?.preset ?? null, ...(ascension !== null ? { ascension } : {}),
+  season: room.season, mode: room.mode, size: room.size, preset: room.ruleset?.preset ?? null,
+  ...(room.grade != null ? { grade: room.grade } : {}), ...(ascension !== null ? { ascension } : {}),
 });
 
 /**
@@ -99,7 +100,7 @@ export function logMatchStats(lobby, room) {
 
 /** Whether the balance log covers the match a room starts. @param {Room} room */
 export function logsRounds(room) {
-  return room.difficulty === 'ABYSS' && room.console !== true && room.ruleset.preset !== 'custom' && seasonFeature(room.season, 'ascension');
+  return room.difficulty === 'ABYSS' && room.console !== true && room.ruleset.preset !== 'custom';
 }
 
 /** The rooms whose match wrote its start line, so only those write an end line. @type {WeakMap<Room, number>} */

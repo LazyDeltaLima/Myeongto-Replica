@@ -1,5 +1,5 @@
 // Local patch: one `[stats]` log line per finished match (server/local-stats.js, hooked in server/local-patch.js onMatchEnd)
-// and the balance log's `[stats-round]` lines of 盟约 终极模拟 (the records themselves: test/match/round-log.test.js).
+// and the balance log's `[stats-round]` lines of 终极模拟 matches (the records themselves: test/match/round-log.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -73,11 +73,12 @@ test('matchStats: compact lineup / bonds tuples, null without a summary', () => 
   assert.equal(rec.players[0].title, 'comment_3');
 });
 
-test('the balance log covers 终极模拟 of the season that has 临界, not a custom or a console match', () => {
+test('the balance log covers 终极模拟 of both seasons, not a custom or a console match', () => {
   const room = (o) => ({ difficulty: 'ABYSS', season: 'act2autochess', ruleset: { preset: 'classic' }, ...o });
   assert.equal(logsRounds(room({})), true);
   assert.equal(logsRounds(room({ ruleset: { preset: 'ascension' } })), true);
-  for (const o of [{ difficulty: 'HARD' }, { season: 'act3autochess' }, { ruleset: { preset: 'custom' } }, { console: true }]) assert.equal(logsRounds(room(o)), false, JSON.stringify(o));
+  assert.equal(logsRounds(room({ season: 'act3autochess' })), true);
+  for (const o of [{ difficulty: 'HARD' }, { season: 'act3autochess', difficulty: 'HARD' }, { ruleset: { preset: 'custom' } }, { console: true }]) assert.equal(logsRounds(room(o)), false, JSON.stringify(o));
 });
 
 test('[stats-round]: a start line, the rounds and an end line — after a restart vote too; the seat is a hash of its browser', async () => {
@@ -110,6 +111,24 @@ test('[stats-round]: a start line, the rounds and an end line — after a restar
     assert.ok(browser && !JSON.stringify(recs()).includes(browser), 'never the browser id itself');
     assert.equal(seat.id, srv.lobby.moderation.statsId(browser));
     assert.deepEqual([end.match, end.end.reason, end.end.target, end.end.round], [1, 'restart', 'restart', 1]);
+    assert.ok(!('grade' in start));
+
+    // 规程 solo: its grade is in the start line; 等级 14 (绝境) is not covered
+    for (const grade of [14, 17]) {
+      const b = await TestClient.connect(`ws://127.0.0.1:${srv.port}/ws`);
+      await b.hello('규정');
+      assert.equal((await b.request({ t: 'room.create', mode: 'solo', difficulty: 'ABYSS', season: 'act3autochess', grade })).t, 'ok');
+      assert.equal((await b.request({ t: 'room.start' })).t, 'ok');
+      const r3 = [...srv.lobby.rooms.values()].at(-1);
+      r3.match.startRound(1);
+      r3.match.finish({ victory: false, reason: 'defeat' });
+      await delay(20);
+      await b.terminate();
+    }
+    const act3 = recs().slice(2);
+    assert.deepEqual(act3.map((x) => [x.season, x.grade, x.end?.reason]), [['act3autochess', 17, undefined], [undefined, undefined, 'defeat']]);
+    const stats = lines.filter((l) => l.startsWith('[stats] ')).map((l) => JSON.parse(l.slice(8)));
+    assert.deepEqual(stats.slice(-2).map((x) => [x.season, x.grade]), [['act3autochess', 14], ['act3autochess', 17]]);
   } finally {
     await a?.terminate();
     await srv.close();

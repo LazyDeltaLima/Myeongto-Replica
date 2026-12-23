@@ -3,6 +3,8 @@
 // the board of a player the round eliminates, a 联防 round, and a match that plays the same with and without it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { getData } from '../../server/data.js';
+import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { makeMatch, chessOfTier, give, legalTileFor } from './harness.js';
 
 const ASC = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension: 3, seed: 7 };
@@ -105,4 +107,17 @@ test('surrendering a battle marks the round', () => {
   h.drive(() => m.round === 2 || h.ended);
   assert.equal(recs.find((r) => r.r === 1).players[0].gaveUp, 1);
   m.dispose();
+});
+
+test('a 规程 run is recorded the same way, without picks', { skip: !hasGeneratedData() }, () => {
+  const data = getData({ log: { info() {}, warn() {}, error() {} }, season: 'act3autochess' });
+  const { h, m, recs } = logged({ mode: 'solo', modeId: 'mode_single_17', difficulty: 'ABYSS', seed: 9, data, season: 'act3autochess' });
+  h.toPrep(1, { band: Object.keys(data.bands)[0] });
+  m.order[0].lp = 500;
+  h.drive(() => h.ended != null);
+  clean(m);
+  assert.deepEqual(recs.map((r) => r.r), Array.from({ length: m.gd.bossRound + 1 }, (_, i) => i));
+  assert.deepEqual(recs[0].bans, m.disabledBonds);
+  assert.deepEqual(recs.at(-1).pool, m.bossPoolsDone.final);
+  assert.ok(recs.slice(1).every((r) => !r.players[0].picks));
 });
