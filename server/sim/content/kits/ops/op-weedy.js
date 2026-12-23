@@ -67,6 +67,7 @@ import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hypot } from '../../../detmath.js';
 import { linkShot } from '../../../linkcast.js';
+import { normSkillCast } from '../../../simdata.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -188,19 +189,27 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, splash, shot, g
   };
   // projectile_weedy_s3 by its record (`shot`: her S3's shot.skills[2], the cannon's skillShots.sktok_weedy_token) from the
   // shooter's muzzle to the target's hit point at its `_speed` (shared/tier1.js shotPath; docs/rules/sim.md 「투사체의 출발·도착
-  // 점」), landing where the target is (or was, if it fell: `_alwaysHitTraceTargetInTheEnd`), also after its shooter left — all
-  // but 温蒂's own, which her cast waits for (linkcast.js: cut before, it hits its target alone at once). A flying shot's
+  // 점」), landing where the target is (or was, if it fell: `_alwaysHitTraceTargetInTheEnd`); the shooter's cast waits for
+  // it (linkcast.js: cut before — she or the cannon left —, it hits its target alone at once). A flying shot's
   // damage is 远程途径 (damage.js isProjectile), as the official projectile's.
   const { speed, ends } = shotPath(shooter, shot, target);
   const p = battle.addProjectile({ from: shooter, target, speed, ends, visual: 'none', source: shooter, hitDead: true,
     onHit: (/** @type {ShotHit} */ c) => land(c.x, c.y),
     onCut: (/** @type {ShotHit} */ c) => { if (c.target) land(c.target.x, c.target.y, c.target); } });
-  if (shooter.kind !== 'token') linkShot(shooter, p);
+  linkShot(shooter, p);
   return true;
 }
 
 /** 温蒂's deployed cannons. @param {Battle} battle @param {Unit} unit */
 const cannonsOf = (battle, unit) => battle.allyUnits.filter((a) => a.kind === 'token' && a.defId === CANNON && a.ownerUnit === unit && a.alive && a.deployed);
+
+/**
+ * How the cannon's skill is cast, as 温蒂's S3 is (its prefab sktok_weedy_token: `_switchToState` 1, `_timeMode` 1, `_maxAnimScale` 1,
+ * `_waitForProjectileInvalid` 1; the shot's `_alwaysHitTraceTargetInTheEnd`): its Skill clip plays at its own speed whatever its
+ * ASPD, it does not attack meanwhile, and the cast lasts until the clip is over and the shot has landed (linkcast.js). A summon's skill
+ * has no `cast` in the data: the clip is its `skillShots` record's. @param {{ clip?: string, cd?: number, at?: number }} shot
+ */
+const cannonCast = (shot) => normSkillCast({ mode: 'state', aimSelf: 1, time: 1, clip: shot.clip, dur: shot.cd, hit: shot.at, link: { bare: 1, trace: 1 }, max: 1 });
 
 /** The cannon's kit: its attack push, its skill, 蓄水炮强化 on 温蒂, its life and its redeploys. `owner` = 温蒂. @param {Unit} t @param {Unit} owner @returns {KitSpec} */
 function cannonKit(t, owner) {
@@ -214,20 +223,20 @@ function cannonKit(t, owner) {
   const sbb = sk?.bb ?? {};
   const shot = def.skillShots?.[sk?.id ?? ''] ?? null;   // projectile_weedy_s3 from its muzzle (tools/build-data.mjs tokenSkillShots)
   const AHEAD = [[0, 1], [0, 2], [0, 3]];
+  let castAtk = 0;   // 温蒂's ATK as its skill was cast
   return {
     skill: sk ? {
       kind: 'instant',
       // its own cast or one 温蒂's S3 calls (Character.RemoteTrigSkill): the nearest enemy of its 4-1 taken as it starts
       // (`_selectTargetTiming` 0), 温蒂's ATK then (SetAtkScaleAsHostBased.OnCastStart), the shot at its Skill clip's OnAttack
       // frame (`_waitForAttackEvent`; none when it left or the enemy is gone by then)
-      onStart({ battle, unit }) {
-        const target = nitroTarget(battle, { shooter: unit, grid: sk.rangeGrid ?? GRID_4_1, pick: 'nearest' });
-        if (!target) return;
-        const atk = owner.s.atk;
-        battle.after(Number(shot?.at) || 0, () => {
-          if (!up(unit) || !target.alive) return;
-          liquidNitrogen(battle, { target, shooter: unit, src: unit, atk, sbb, splash: shotCollider(owner.def, NITRO_SHOT, sbb).radius, shot, force: num(sbb.force) + forceUp });
-        }, { owner: unit });
+      onStart({ battle, unit, skill }) {
+        skill.castPick = nitroTarget(battle, { shooter: unit, grid: sk.rangeGrid ?? GRID_4_1, pick: 'nearest' });
+        castAtk = owner.s.atk;
+      },
+      onStrike({ battle, unit, skill }) {
+        const target = skill.castPick;
+        if (target?.alive) liquidNitrogen(battle, { target, shooter: unit, src: unit, atk: castAtk, sbb, splash: shotCollider(owner.def, NITRO_SHOT, sbb).radius, shot, force: num(sbb.force) + forceUp });
       },
     } : null,
     trait: {
@@ -242,6 +251,7 @@ function cannonKit(t, owner) {
       },
     },
     install(battle, unit) {
+      if (unit.skill && shot) unit.skill.cast = cannonCast(shot);
       battle.addBuff(unit, { key: 'trait:weedyCannon', flags: { noHeal: true }, persist: true, allowDead: true });   // 持有禁疗
       // 部署后20秒自动撤退 (no life bar: its prefab has no SpShowBuff buff — content/tokens.js startCountdown)
       battle.on('deploy', (ctx) => {
@@ -332,14 +342,13 @@ export default {
             // TriggerTokenSkillWithinManhattanDistance) has each cannon of hers within `dist` tiles (Manhattan) cast its own
             // skill (Character.RemoteTrigSkill → BasicSkill.IsTriggerable — not the automatic operations' once-per-deployment).
             // IsTriggerable asks CastSkill.IsAvailable, which waits for the cannon ability's Ability.get_isReady: its cooldown,
-            // the Skill clip's length (`_timeMode` 1 — skillShots `cd`, tools/build-data.mjs tokenSkillShots), runs from its
-            // last cast, so a cannon that fired its own skill less than that before her S3 starts does not fire again
-            // [ASSUMED: the clip's own length — whether an attack speed change shortens that cooldown with the clip is not
-            // checked against the client yet]
+            // the Skill clip's own length from its last cast (`_timeMode` 1: AbstractAnimatedAbility.DoAttach writes it once, and
+            // OnAttackTimeChanged leaves it alone — no ASPD in it), and that cast over, its shot landed (cannonCast): a cannon that
+            // fired its own skill just before her S3 starts does not fire again
             const reach = num(b3.dist, 1);
             for (const c of cannonsOf(battle, unit)) {
               if (Math.abs(c.tileR - unit.tileR) + Math.abs(c.tileC - unit.tileC) > reach || !c.canAct || !c.skill || c.skill.pending) continue;
-              if (battle.time - c.skill.lastStart < num(c.def?.skillShots?.[c.skill.id]?.cd) - 1e-9) continue;
+              if (battle.time < c.skill.nextCastAt - 1e-9) continue;
               c.skill.activate('weedy', { free: true });
             }
           },

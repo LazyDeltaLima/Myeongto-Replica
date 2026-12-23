@@ -346,6 +346,46 @@ test('S3 calls the cannon only when its skill is ready again: within its Skill c
   }
 });
 
+test('the cannon\'s own cast (_switchToState 1, _timeMode 1, _waitForProjectileInvalid 1): its Skill clip and its cooldown keep their length whatever its ASPD, it does not attack meanwhile, the cast waits for a shot still flying, and the shot of a cannon that leaves hits its target alone at once', () => {
+  const RULE = 'docs/rules/diy.md 「소환물의 SP 0 수동 스킬은 배치마다 한 번」';
+  /** The cannon as it casts, `aspd` more attack speed on it. */
+  const cast = (at, aspd = 0) => {
+    const { h, c } = field({ tier: 6, elite: true, skill: 2, cannon: [11, 5] });
+    c.skill.charges = 0;
+    if (aspd) h.b.addBuff(c, { key: 'test:aspd', mods: { aspd } });
+    h.run(1);   // (past its born state)
+    const foes = at.map((pos) => h.spawn('enemy_heavy', { pos }));
+    h.step();
+    c.swing = null;
+    c.atkCd = 0;   // (its next attack is due as it casts)
+    assert.ok(c.skill.activate('test', { free: true }));
+    return { h, c, foes, t0: h.b.time };
+  };
+  const iv = [];
+  for (const aspd of [0, 100]) {
+    const { h, c, t0 } = cast([[11, 6]], aspd);
+    iv.push(c.s.interval);
+    assert.ok(h.runUntil(() => from(h, c, 'weedy:nitro').length > 0, 2));
+    assert.ok(h.b.time - t0 > 0.333 - 1e-6, `ASPD +${aspd}: the shot at the clip's own OnAttack frame`);
+    h.runUntil(() => !(c.skillStateUntil > h.b.time), 3);
+    approx(h.b.time - t0, 0.867, `ASPD +${aspd}: the Skill state is the clip's own length — ${RULE}`, 0.08);
+    approx(c.skill.nextCastAt - t0, 0.867, `ASPD +${aspd}: so is the cooldown`, 0.05);
+    assert.equal(from(h, c).filter((x) => !x.dmg.isSkill).length, 0, 'no attack meanwhile');
+    done(h);
+  }
+  approx(iv[0], iv[1] * 2, 'the ASPD is on its attacks');
+  // a cannon that leaves while its shot flies: the enemy it was aimed at is hit there and then, the one beside it is not
+  const { h, c, foes: [aim], t0 } = cast([[11, 8.4], [11.5, 8.5]]);
+  assert.ok(h.runUntil(() => c.linkCast?.shots.length > 0, 1), 'its shot is out, and its cast waits for it');
+  assert.ok(h.b.time - t0 < 0.5 && !from(h, c, 'weedy:nitro').length, 'still flying');
+  assert.equal(c.skill.nextCastAt, Infinity, 'not ready while it flies');
+  h.b.retreat(c, { reason: 'expired', permanent: true, dying: true });
+  h.step();
+  const hit = from(h, c, 'weedy:nitro').map((x) => x.target);
+  assert.ok(hit.length === 1 && hit[0] === aim, `cut: its target alone (${hit.length}) — docs/rules/sim.md 「투사체를 기다리는 시전」`);
+  done(h);
+});
+
 test('PUS-X trait: redeployed on a 高台 she gets half her cost back (not at the battle start, not on the ground); PUS-Y trait: blocking two enemies her pushes are one level stronger', () => {
   for (const [tile, ranged] of [[[10, 2], true], [[10, 5], false]]) {
     for (const mod of [X, Y, null]) {

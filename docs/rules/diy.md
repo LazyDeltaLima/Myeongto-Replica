@@ -1296,10 +1296,15 @@
   시전하고(`Character.RemoteTrigSkill`, 배치마다 한 번과 무관) Skill 클립 타격 때 쏜다(2026-12-15, sim.md 「투사체의 출발·도착 점」). 다만 저수포 능력이 다시 준비됐을 때만이다(2026-12-17, 공식 클라에서
   확인): `RemoteTrigSkill`의 `BasicSkill.IsTriggerable`은 (`IsAvailable` ∧ 수동) ∨ 멈출 수 있음(`IsDiscardable` — `CastSkill`은 기반의 거짓 —
   ∨ 영창 중 멈춤)이고, `CastSkill.IsAvailable`은 능력 `Ability.get_isReady`(붙어 있음 ∧ 준비 상태 ∧ 쿨다운 타이머 끝 ∧ 효과 중 아님)를 본다. 저수포 능력은
-  `_timeMode` 1이라 쿨다운이 Skill 클립 길이(0.867초)여서 [추정·미조사: 저수포의 공격 속도가 오르면 이 쿨다운도 클립 재생 속도와 함께 줄어드는지
-  안 읽음 — 데이터는 클립의 원래 길이], 저수포가 제 스킬을 쏜 지 그만큼이 안 됐으면 그녀 S3는 저수포를 부르지 않는다. 데이터:
-  추출 `op_projectiles.py`의 `tm` → `build-data.mjs tokenSkillShots`의 `cd`(클립 길이) → 키트 `op-weedy.js` S3가 `lastStart`와 비교.
-  재발 방지: `test/content/op_weedy.test.js`(「S3 calls the cannon only when its skill is ready again」). 두 시즌 모두(같은 키트).
+  `_timeMode` 1이라 쿨다운이 Skill 클립의 원래 길이(0.867초)다. 저수포의 공격 속도가 올라도 쿨다운도 클립 재생 속도도 그대로다(2026-12-23, 공식 클라에서 확인:
+  `AbstractAnimatedAbility.DoAttach`가 붙을 때 클립 길이를 한 번 적고, `OnAttackTimeChanged`는 `_timeMode` 0일 때만 쿨다운과 재생 속도를 바꾼다. 쿨다운을 다시 적는
+  `ApplyAttackTime`은 `UpdateAttackTimeByHost`·`ModifyAbilityAttackTime`만 부르는데 저수포에는 둘 다 없다).
+  저수포가 제 스킬을 쏜 지 그만큼이 안 됐거나 그 시전이 안 끝났으면 그녀 S3는 저수포를 부르지 않는다. 두 시즌 모두(같은 키트).
+- **저수포 스킬의 시전**(2026-12-23, 공식 클라에서 확인: 프리팹 `sktok_weedy_token`의 `_switchToState` 1·`_waitForProjectileInvalid` 1, `RangedAttack.OnWaitForPostDelay`): 위디 S3와 같은 꼴이다.
+  쏘는 동안(클립 0.867초와 탄의 비행 중 늦은 쪽) 하던 공격을 끊고 새로 공격하지 않으며, 탄이 나는 중에 저수포가 떠나면 노린 적만 그 순간 맞는다(sim.md 「투사체를 기다리는 시전」 「채널 없는 기다림」).
+  전: 스킬을 쏘면서 일반 공격도 했고, 떠난 뒤에도 탄이 끝까지 날아가 터졌다. 데이터: 추출 `op_projectiles.py`의 `tm` → `build-data.mjs tokenSkillShots`의 `cd`(클립 길이)·`at` →
+  키트 `op-weedy.js` `cannonCast`가 시전 기록으로 만듦 → 엔진의 `nextCastAt`을 S3가 봄.
+  재발 방지: `test/content/op_weedy.test.js`(「S3 calls the cannon only when its skill is ready again」·「the cannon's own cast …」).
 - **거둔 것**: 2026-11-22부터 12-02까지는 공식 클라대로 자동 조작이 이 둘을 2초 막힘마다 다시 시전했다(관리자 결정 2026-11-22, 플레이어들은 공식 버그로
   봄 — 저수포가 일반 공격 대신 액체 질소 대포를 계속 쏨). 공식 클라에서 확인한 그때의 길: `AutoChessBattleTrigger._TryTriggerAvailableSkills`는 소환물을
   포함한 모든 캐릭터를 돌고, `_DoDefaultCheck` → `CastSkill.IsAvailable` → `BasicSkill.get_spEnough`(SP ≥ spCost라 0이면 늘 참) → `CastSkill.UseSkill`
