@@ -301,6 +301,17 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
         }
         await sweep(page, `${dev} ${q}`);
         if (q === 'phase=PREP') {
+          // the 交流 panel with its set tabs, then the open match chat
+          await page.evaluate(() => document.querySelector('.ewheel__btn')?.click());
+          await page.waitForSelector('.ewheel__tab');
+          await sleep(450);
+          await sweep(page, `${dev} ${q} with 交流 open`);
+          await page.evaluate(() => document.querySelector('.ewheel__btn')?.click());
+          await page.evaluate(() => document.querySelector('.gchat__btn')?.click());
+          await page.waitForSelector('.chat--game');
+          await sleep(300);
+          await sweep(page, `${dev} ${q} with the chat open`);
+          await page.evaluate(() => document.querySelector('.gchat__btn')?.click());
           await page.evaluate(() => document.querySelector('.gm__more')?.click());
           await sleep(300);
           await sweep(page, `${dev} ${q} with ⋯ open`);
@@ -370,6 +381,10 @@ describe('multi-device (Chrome device emulation)', { skip: !ENABLED && 'set SP_E
       await page.waitForSelector('.room-bar__right', { timeout: 15000 });
       await sleep(500);
       await sweep(page, `${dev} room`);
+      await page.waitForSelector('.chat--room .chat__x');
+      await page.evaluate(() => document.querySelector('.chat--room .chat__x').click());
+      await page.waitForSelector('.chat-fold');
+      await sweep(page, `${dev} room with the chat folded`);
       assert.deepEqual(problems, []);
       await page.close();
       await ctx.close();

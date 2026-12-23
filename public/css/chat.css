@@ -107,22 +107,24 @@
   100% { opacity: 0; }
 }
 
-/* touch: the 聊天 button grows like ⚙ / 📖 (devices.css); the input keeps a 16 px font and a 34 px tap height, so the
-   panels get px floors too — otherwise a phone's small rem leaves a big input under a two-line log */
+/* touch: the 聊天 button grows like ⚙ / 📖 (devices.css); the input keeps a 16 px font and the form row is 44 px (28 px
+   visible controls, their press areas in devices.css 「touch targets」), so the panels get px floors too — otherwise a
+   phone's small rem leaves a big input under a two-line log */
 @media (pointer: coarse), (any-pointer: coarse) {
   .gchat__btn { width: max(.56rem, 34px); height: max(.56rem, 34px); }
   .gchat__btn .icon { width: max(.28rem, 17px); height: max(.28rem, 17px); }
   .chat { font-size: max(.17rem, 13px); }
   .chat__head { height: max(.42rem, 28px); font-size: max(.16rem, 12px); }
   .chat__x { width: max(.34rem, 28px); height: max(.34rem, 28px); }
-  .chat__form { padding: 5px; gap: 5px; }
-  .chat__input { height: 34px; padding: 0 8px; }
-  .chat__send { width: 38px; height: 34px; }
+  .chat__form { height: 45px; padding: 0 8px; gap: 8px; align-items: center; }
+  .chat__send { width: 28px; height: 28px; }
   .chat__send .icon { width: 17px; height: 17px; }
   .chat--game, .gchat__feed { width: max(3.8rem, 300px); }
   .chat--game { height: max(2.7rem, 200px); }
   .gchat__pop { font-size: max(.17rem, 13px); }
   .chat--room { width: max(3.7rem, 230px); }
+  .chat-fold { height: max(.48rem, 24px); padding: 0 max(.18rem, 9px); gap: max(.08rem, 5px); font-size: max(.17rem, 11px); }
+  .chat-fold .icon { width: max(.26rem, 14px); height: max(.26rem, 14px); }
   .room-screen.has-chat :is(.seats, .specbar) { padding-left: calc(max(3.7rem, 230px) + .5rem); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -205,8 +207,9 @@
 .fglyph__ch { font-size: calc(var(--fg) * .2); font-weight: 900; line-height: 1; color: var(--text-hi, #f2f2f2); opacity: .9; }
 
 @media (pointer: coarse), (any-pointer: coarse) {
-  /* as tall as the 34 px touch input (the faction rules above come after the touch block) */
-  .chat__facbtn, .chat__facbtn.is-set { height: 34px; min-width: 34px; }
+  /* as tall as the touch input's visible box (the faction rules above come after the touch block) */
+  .chat__facbtn, .chat__facbtn.is-set { height: 28px; min-width: 28px; }
+  .chat__facbtn:not(.is-set) { padding: 0 3px; }
 }
 
 /* faction badge on a strategy icon (PlayerAvatar): bottom-right corner, over the icon */
