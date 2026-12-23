@@ -8,11 +8,13 @@ import { BATTLE_RELICS } from '../../server/sim/content/relics.js';
 import { atPrep, battleOf, hold, near, normalSpec, opsOf } from './ascension-relics-board.js';
 
 const V = (id) => ascensionRelic(id).values;
-const [HP, DEF, REGEN, FEAST, DODGE, RULER, CARPET, ARMOUR, SCALES, CAPE, PILL, BROOCH, SAND, SASH, RIDGE, SEA, SNIPERS, FRISTON, SODA, THREAD, TORCH, ALONE] = [
+const [HP, DEF, REGEN, FEAST, DODGE, RULER, CARPET, ARMOUR, SCALES, CAPE, PILL, BROOCH, SAND, SASH, RIDGE, SEA, SNIPERS, FRISTON, SODA, THREAD, TORCH, ALONE,
+  JUJUBE, VEST, CHAINSAW, SCOPE] = [
   'rogue_1_relic_a20', 'rogue_1_relic_a11', 'rogue_1_relic_a31', 'rogue_1_relic_sp05', 'rogue_1_relic_n05', 'rogue_5_relic_legacy_144',
   'rogue_2_relic_fight_152', 'rogue_3_relic_fight_12', 'rogue_3_relic_fight_13', 'rogue_2_relic_fight_132', 'rogue_2_relic_fight_129',
   'rogue_1_relic_n09', 'rogue_3_relic_book_5', 'rogue_1_relic_q33', 'rogue_5_relic_legacy_156', 'rogue_2_relic_fight_42',
-  'rogue_3_relic_book_6', 'rogue_3_relic_fight_29', 'rogue_1_relic_q14', 'rogue_5_relic_legacy_158', 'rogue_3_relic_fight_20', 'rogue_4_relic_book_5'];
+  'rogue_3_relic_book_6', 'rogue_3_relic_fight_29', 'rogue_1_relic_q14', 'rogue_5_relic_legacy_158', 'rogue_3_relic_fight_20', 'rogue_4_relic_book_5',
+  'rogue_5_relic_blockg_1', 'rogue_6_relic_fight_9', 'rogue_6_relic_legacy_123', 'rogue_1_relic_n14'];
 const MELEE = 'token_10012_rosmon_shield', RANGED = 'char_605_cmedic', BOTH = 'token_10030_mlyss_wtrman',
   TRAP = 'token_10031_swire2_gdtrap', LOONG = 'enemy_9012_acloon'; // 迷迭香的战术装备, 流形, 香槟炸弹, “炎佑”
 
@@ -97,6 +99,26 @@ test('what follows the battle: the hit, the blocking, the skill', () => {
   done();
 });
 
+test('the damage a summon deals: by the distance, of any category (the client asks for the side alone); a 屏障 or a blocked enemy adds nothing', () => {
+  const { b, make, done } = field([CHAINSAW, SCOPE, VEST, JUJUBE]);
+  while (!b.enemies.some((e) => e.alive && e.deployed)) { assert.ok(b.time < 60); b.step(); }
+  const e = b.enemies.find((x) => x.alive && x.deployed);
+  let mul = 0;
+  b.on('hit', (ev) => { mul = ev.dmg.mul; ev.dmg.cancel = true; }, { priority: -1000 });
+  for (const u of [MELEE, RANGED, TRAP].map(make)) {
+    assert.ok(u.alive && u.deployed, u.defId);
+    b.addBuff(u, { key: 'test:shield', shield: 50 });
+    e.blockedBy = u;
+    for (const [d, more] of [[0, 1 + V(CHAINSAW).dmg], [V(SCOPE).to, 1 + V(SCOPE).dmg]]) {
+      [e.x, e.y] = [u.x + d, u.y];
+      b.dealDamage(u, e, { amount: 1, type: 'phys', canDodge: false });
+      near(mul, more, `${u.defId} at ${d}`);
+    }
+  }
+  e.blockedBy = null;
+  done();
+});
+
 test('the tiles around: a summon ends 锈刃-遗世独立 and sets off 虚实线团, 不灭的火炬 counts operators; none of them is a summon\'s', () => {
   const { ps, b, piece, make, done } = field([THREAD, TORCH, ALONE]);
   const ops = opsOf(b, ps), [u] = ops;
@@ -126,8 +148,8 @@ test('every relic of the table: a summon carries something of it only if its tex
     b.emit('tick', { dt: 0 });
     piece.blocking = [];
     const got = [piece, make(RANGED)].some((u) => u.buffs.some((x) => x.key.startsWith('relic:')));
-    // 铁卫-垒沙 has no buff, the 自然回复 texts name no unit
-    if (got) { reached++; assert.match(texts.get(id), /我方(近战|远程)?单位|所有自然回复技能/, id); } else if (id !== SAND) assert.doesNotMatch(texts.get(id), /(所有|，|^)我方(近战|远程)?单位/, id);
+    // 铁卫-垒沙 and the two of the distance have no buff, the 自然回复 texts name no unit
+    if (got) { reached++; assert.match(texts.get(id), /我方(近战|远程)?单位|所有自然回复技能/, id); } else if (![SAND, CHAINSAW, SCOPE].includes(id)) assert.doesNotMatch(texts.get(id), /(所有|，|^)我方(近战|远程)?单位/, id);
     done();
   }
   assert.ok(reached >= 20, `${reached}`);

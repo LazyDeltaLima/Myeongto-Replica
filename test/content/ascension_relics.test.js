@@ -20,8 +20,6 @@ const of = (topic, ids) => ids.split(' ').map((id) => `rogue_${topic}_relic_${id
  * relic's handler; the feature stays hidden (shared/seasons.js HIDDEN_FEATURES) while one is left.
  */
 const TODO = {
-  // “damage dealt +%”: which multiplier it goes into is not decided
-  conditional: [...of(1, 'n14'), ...of(5, 'blockg_1'), ...of(6, 'legacy_123 fight_9')],
   // new damage and statuses on enemies
   strikes: [...of(1, 'q25 n16'), ...of(2, 'fight_125 fight_126 fight_147 fight_82'), ...of(3, 'fight_30 fight_2'),
     ...of(5, 'fight_16 blockg_3'), ...of(6, 'artifact_6 fight_1 fight_2')],

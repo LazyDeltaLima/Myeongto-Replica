@@ -16,6 +16,7 @@ import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile, onFrontLine } from '../body.js';
 import { COLS, FATAL_PRIO } from '../constants.js';
 import { isBuffDamage, isHpLoss } from '../damage.js';
+import { hypot } from '../detmath.js';
 import { PROF_BITS } from '../targeting.js';
 import { activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
 /** @import { HitEv, DamagedEv } from './support/index.js' */
@@ -188,6 +189,24 @@ const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */
     if (ev.source?.side === 'enemy' && ev.target.side === 'ally' && ev.target.ownerId === h.playerId) fn(/** @type {HitEv & { source: Unit }} */ (ev), h.relic.values);
   }, { priority: -100 });
 };
+
+/**
+ * “Damage dealt +x %”: every hit of a unit of the holder's that `who` takes, of any type (元素损伤 is none), × what
+ * `scale(unit, target, values, type)` gives (the client's DamageScale nodes on the calculated damage), after what changes the hit's type.
+ * @param {(u: Unit) => boolean} who @param {(u: Unit, target: Unit, v: Values, type: string) => number} scale
+ */
+const dealtBy = (who, scale) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  battle.on('hit', ({ source: u, target, dmg }) => {
+    if (u?.side === 'ally' && u.ownerId === h.playerId && who(u)) dmg.mul *= scale(u, target, h.relic.values, dmg.type);
+  }, { priority: -100 });
+};
+/**
+ * … to an enemy, by the distance of the two positions as it lands: `share(tiles, values)`, 0 … 1, of `values.dmg` (DamageScaleBaseOnDistance).
+ * The buff is on the enemies and asks for the side of the source alone, so a summon of any category deals more.
+ * @param {(d: number, v: Values) => number} share
+ */
+const dealtByDistance = (share) => dealtBy(isUnit, (u, e, v) => (e.side === 'enemy' ? 1 + v.dmg * Math.max(0, Math.min(1, share(hypot(e.x - u.x, e.y - u.y), v))) : 1));
+const isPhysOrArts = (/** @type {string} */ type) => type === 'phys' || type === 'arts';
 
 /** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number> | null} mods @param {{ key?: string, shield?: number, shieldType?: string[] }} [extra] */
 const forAWhile = (battle, h, u, mods, extra) => { battle.addBuff(u, { key: `relic:${h.relic.id}:for`, mods, duration: h.relic.values.t, refresh: 'replace', ...extra }); };
@@ -463,10 +482,21 @@ export const BATTLE_RELICS = Object.freeze({
   // 墙眼: physical and Arts damage of an enemy still alive (buff template damage_resistance_by_source_in_attack_range); an
   // operator without a range has every enemy outside it; damage without a source comes from nowhere
   rogue_5_relic_fight_17: hitByEnemy(({ source, target, dmg }, v) => {
-    if ((dmg.type === 'phys' || dmg.type === 'arts') && source.alive && isOp(target) && !rootInRange(target, source)) dmg.mul *= 1 - v.dmg;
+    if (isPhysOrArts(dmg.type) && source.alive && isOp(target) && !rootInRange(target, source)) dmg.mul *= 1 - v.dmg;
   }),
   // 特种作战防暴盾: whoever blocks it [ASSUMED·자료 없음: on a field of two, what it does to the holder's units]
   rogue_6_relic_fight_24: hitByEnemy(({ source, dmg }, v) => { if (source.blockedBy) dmg.mul *= 1 - v.dmg; }),
+  // 枣面: physical and Arts damage both ways (damage_resistance_magic_physical[when_block], damage_scale_magic_physical[when_block])
+  rogue_5_relic_blockg_1(battle, h) {
+    hitByEnemy(({ source, target, dmg }, v) => { if (isPhysOrArts(dmg.type) && isOp(target) && source.blockedBy === target) dmg.mul *= 1 - v.taken; })(battle, h);
+    dealtBy(isOp, (u, e, v, type) => (isPhysOrArts(type) && e.blockedBy === u ? 1 + v.dealt : 1))(battle, h);
+  },
+  // 战术背心: a 屏障 with something left; a 护盾 that stops whole hits has no such value (buff template
+  // rogue_6_char_shield_damage_scale, FilterByShieldValue > 0) [ASSUMED·CN: the node is not in the EN client, read by its fields]
+  rogue_6_relic_fight_9: dealtBy(isOp, (u, target, v) => (u.s.shield > 0 ? 1 + v.dmg : 1)),
+  // Blaze的电锯 / Scout的狙击镜: linear, the most on the spot and none from `dist` tiles on / none up to `from` and the most from `to` on
+  rogue_6_relic_legacy_123: dealtByDistance((d, v) => 1 - d / v.dist),
+  rogue_1_relic_n14: dealtByDistance((d, v) => (d - v.from) / (v.to - v.from)),
   // 老者面: 持续伤害, no attack of the operator's, from a buff each enemy holds while it is blocked — a second after the block,
   // then every second, one that cannot be selected too (PeriodicDamageViaAtkToBlockees[Magic]). The miss is a 命中率 cut (PRTS 命中率: physical and Arts attacks, one roll per
   // attack, every hit of it misses), as op-narant.js's

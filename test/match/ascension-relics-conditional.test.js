@@ -1,5 +1,5 @@
-// test/match/ascension-relics-conditional.test.js — the 12 临界 relics whose numbers follow what happens in the battle: the
-// tiles around, the HP, blocking, the skill being off, where a hit comes from (feat; server/sim/content/relics.js,
+// test/match/ascension-relics-conditional.test.js — the 16 临界 relics whose numbers follow what happens in the battle: the
+// tiles around, the HP, blocking, the skill being off, a 屏障, where a hit comes from and how far it goes (feat; server/sim/content/relics.js,
 // docs/rules/sim.md 「임계의 유물」), in the battles a match builds. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,8 @@ import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged 
 const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', ALONE = 'rogue_4_relic_book_5',
   GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14',
   SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
-  RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2', DEADEYE = 'rogue_6_relic_book_4';
+  RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2', DEADEYE = 'rogue_6_relic_book_4',
+  JUJUBE = 'rogue_5_relic_blockg_1', VEST = 'rogue_6_relic_fight_9', CHAINSAW = 'rogue_6_relic_legacy_123', SCOPE = 'rogue_1_relic_n14';
 const V = (id) => ascensionRelic(id).values;
 const modOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
 
@@ -291,16 +292,73 @@ test('残弩-神准: a ranged operator\'s attacks and skills on an enemy straigh
   m.dispose();
 });
 
+/** What the relic `id` makes of a hit, by its type: the calculated value in the holder's battle ÷ the one without it. `put(field)`: the state of both fields. */
+function scales(m, ps, id, put, back = false) {
+  const [f, bare] = [[id], []].map((ids) => fight(m, ps, ids));
+  const i = f.ops.findIndex((u) => u.alive && melee(u));
+  return { f, i, ratio: (state) => ['phys', 'arts', 'true', 'elemental'].map((type) => {
+    const [a, z] = [f, bare].map((x) => {
+      put(x, i, state);
+      return back ? taken(x.b, x.e, x.ops[i], { amount: 1e5, type }) : taken(x.b, x.ops[i], x.e, { amount: 1e5, type });
+    });
+    assert.ok(z > 0);
+    return Math.round(a / z * 1e6) / 1e6;
+  }) };
+}
+
+test('枣面: physical and Arts damage between an operator and the enemies it blocks itself', () => {
+  const { m, ps } = atPrep();
+  const v = V(JUJUBE), put = ({ ops, e }, i, by) => { e.blockedBy = by == null ? null : ops[(i + by) % ops.length]; };
+  for (const [back, mul] of [[false, 1 + v.dealt], [true, 1 - v.taken]]) {
+    const { ratio } = scales(m, ps, JUJUBE, put, back);
+    assert.deepEqual(ratio(0), [mul, mul, 1, 1], 'its own');
+    assert.deepEqual(ratio(1), [1, 1, 1, 1], 'another operator\'s');
+    assert.deepEqual(ratio(null), [1, 1, 1, 1], 'nobody\'s');
+  }
+  m.dispose();
+});
+
+test('战术背心: every type of damage of an operator while its 屏障 has something left, not for a 护盾 of whole hits', () => {
+  const { m, ps } = atPrep();
+  const { ratio } = scales(m, ps, VEST, ({ b, ops }, i, buff) => { b.removeBuff(ops[i], 'test:shield'); if (buff) b.addBuff(ops[i], { key: 'test:shield', ...buff }); });
+  const more = Array(4).fill(1 + V(VEST).dmg), none = [1, 1, 1, 1];
+  assert.deepEqual(ratio({ shield: 50 }), more);
+  assert.deepEqual(ratio({ shieldHits: 2 }), none);
+  assert.deepEqual(ratio(null), none);
+  m.dispose();
+});
+
+test('Blaze的电锯 and Scout的狙击镜: every type of damage, linear in the distance of the two positions', () => {
+  const { m, ps } = atPrep();
+  for (const [id, cases] of [[CHAINSAW, [[0, 1], [1, 0.75], [2.5, 0.375], [4, 0], [7, 0]]], [SCOPE, [[0, 0], [1, 0], [3.5, 0.5], [6, 1], [9, 1]]]]) {
+    const { f, i, ratio } = scales(m, ps, id, ({ ops, e }, k, d) => { [e.x, e.y] = [ops[k].x + d * 0.6, ops[k].y + d * 0.8]; });
+    for (const [d, share] of cases) for (const x of ratio(d)) near(x, 1 + V(id).dmg * share, `${id} at ${d}`);
+    const { b, ops, e } = f, hit = (source) => taken(b, source, e, { amount: 100 });
+    near(hit(null), 100 * e.s.trueTakenMul * e.s.dmgTakenMul, 'damage without a source');
+    const allies = b.on('hit', ({ target, dmg }) => { if (target === ops[1]) near(dmg.mul, 1, 'damage to its own side'); }, { priority: -1000 });
+    taken(b, ops[i], ops[1], { amount: 1 });
+    b.off(allies);
+  }
+  m.dispose();
+});
+
 test('a leader field of two: each player\'s relic on its own operators', () => {
   const { h, m } = atPrep({ mode: 'coop', humans: 2 });
   h.drive(() => m.phase === 'PREP' && m.round === m.gd.bossRound);
   const [a, b] = m.alivePlayers();
-  hold(a, GEORGE); hold(b, ALONE);
+  hold(a, GEORGE, CHAINSAW); hold(b, ALONE);
   h.drive(() => m.phase === 'FINAL_ASSAULT');
   const bt = battleOf(m.fields[0].spec);
   while (![a, b].every((p) => opsOf(bt, p).every((u) => u.deployed))) bt.step();
   bt.step();
   assert.ok(modsOf(bt, a, GEORGE).every(Boolean) && modsOf(bt, b, GEORGE).every((x) => x === null));
   assert.ok(modsOf(bt, a, ALONE).every((x) => x === null));
+  const there = () => bt.enemies.find((x) => x.alive && x.deployed), muls = [];
+  while (!there()) { assert.ok(bt.time < 60); bt.step(); }
+  const foe = there();
+  const seen = bt.on('hit', ({ dmg }) => { muls.push(dmg.mul); dmg.cancel = true; }, { priority: -1000 });
+  for (const p of [a, b]) { const [u] = opsOf(bt, p), at = [u.x, u.y]; [u.x, u.y] = [foe.x, foe.y]; bt.dealDamage(u, foe, { amount: 1, type: 'true' }); [u.x, u.y] = at; }
+  bt.off(seen);
+  near(muls[0] / muls[1], 1 + V(CHAINSAW).dmg, 'the holder\'s own damage alone');
   m.dispose();
 });
