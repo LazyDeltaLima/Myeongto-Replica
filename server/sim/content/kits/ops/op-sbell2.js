@@ -92,6 +92,8 @@ function sbell2(bb, chess, def) {
     }
     snow.set(k, cur + 1);
     touch(unit, k);
+    // a tile gaining its first layer: the talent's tick gives the enemies standing on it the entering damage (below)
+    if (!cur) (unit.mem.snowFresh ||= new Set()).add(k);
     if (S2 && cur + 1 >= maxL) freezeTile(battle, unit, k);
     return true;
   };
@@ -135,6 +137,7 @@ function sbell2(bb, chess, def) {
         snow.clear();
         unit.mem.snowDirty?.clear();
         unit.mem.snowBand?.clear();
+        unit.mem.snowFresh?.clear();
         acc = 0;
         if (num(t0.first_snow) > 0) lay();
       }, { owner: unit });
@@ -150,26 +153,38 @@ function sbell2(bb, chess, def) {
         // reads the motion mode) and [enemy_enter] skips a snowSpared one (CheckAbnormalFlags, then IfNot ends the chain):
         // such an enemy takes no damage, no slow (sbell2_t1[move_slow]; its 0.5 s trigger takes the slow away again
         // once the enemy flies or holds a flag) and no S2 dot; leaving, [enemy_leave] clears the tile and gives S2's
-        // 寒冷 only to an enemy that held the slow — so neither a flier nor a spared enemy clears the snow
+        // 寒冷 only to an enemy that held the slow — so neither a flier nor a spared enemy clears the snow.
+        // Snow laid under an enemy: a tile that had no snow gets the listeners anew, and attaching one refreshes it —
+        // AttachListenerToTileAbility.AttachToTile → BuffToEnemyTileListener.OnRefresh gives every enemy on the tile
+        // [enemy_enter] (UNIQUE, so once), the same buff as walking in: damage, slow, S2 dot. A further layer on a tile
+        // that has snow refreshes nothing. `fresh` = the tiles that got their first layer since the last tick.
+        // (sbell2_t1[enemy_character], the BuffToCharacterTileListener's buff, goes to the Character deployed on the
+        // tile when it is on the enemy side — Tile.GetCharacter; this mode has no such unit, so it is not implemented.)
+        const fresh = unit.mem.snowFresh;
         for (const e of battle.enemies) {
           if (!e.alive || e.hidden) continue;
           const k = keyOf(e);
           const prev = last.get(e);
-          if (prev !== k) {
+          const entered = prev !== k;
+          let hadSnow = false;
+          if (entered) {
             last.set(e, k);
-            const hadSnow = prev !== undefined && !e.isFlying && !snowSpared(e) && snow.has(prev);
+            hadSnow = prev !== undefined && !e.isFlying && !snowSpared(e) && snow.has(prev);
             if (hadSnow) { snow.delete(prev); touch(unit, prev); } // first enemy leaving clears it
+          }
+          if (entered || fresh?.has(k)) {
             if (!e.isFlying && snow.has(k) && scale > 0 && !snowSpared(e)) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'snow'], moment: 'sbell2_t1[enemy_enter]', k: [] });
               // sbell2_t1[enemy_enter]: PlayAudio sbell2_snow_tile_enter_damage_audio on it after the damage (audio.js kitKeys)
               battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, k: 'sbell2:enter' });
             }
-            // [enemy_leave] gives c2e_cold on leaving a snow tile, whether the next tile has snow or not
-            if (S2 && hadSnow && e.alive && S2.cold > 0) battle.applyStatus(e, 'cold', { duration: S2.cold, source: unit });
           }
+          // [enemy_leave] gives c2e_cold on leaving a snow tile, whether the next tile has snow or not
+          if (S2 && hadSnow && e.alive && S2.cold > 0) battle.applyStatus(e, 'cold', { duration: S2.cold, source: unit });
           const L = snow.get(k);
           if (L && e.alive && slow && !e.isFlying && !snowSpared(e)) battle.addBuff(e, { key: 'sbell2:snow', duration: 0.2, refresh: 'replace', mods: { moveMul: Math.max(0, 1 + slow * L) }, source: unit });
         }
+        fresh?.clear();
         flush(battle, unit);
         if (!S2 || !(S2.dot > 0)) { dotAcc = 0; return; }
         dotAcc += dt;

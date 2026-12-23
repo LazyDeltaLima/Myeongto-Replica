@@ -521,6 +521,9 @@ function tickMire(battle, st, u) {
  * The tiles whose prefab `_targetOptions` take entity category 1 DEFAULT only (EN `[uc]tiles.ab`: 活性源石, 沼泽, 烟雾, 深水 —
  * 공식 클라에서 확인): a unit of category TRAP_OR_ITEM (flag `trapCategory`, targeting.js outOfCategory) gets nothing from them.
  * 规程's 加速 and 草地 are left as they are [ASSUMED, CN-only: their category is not read].
+ * 深水 reaches an untargetable enemy too (공식 클라에서 확인): tile_deepsea's `_targetOptions` and the validator of
+ * 涨潮控制's 深水 aura (sktok_tidectrl_3, sea_drown[enemy]) both set `ignoreTargetFree` — TARGET_FREE is not filtered — so
+ * a piece of 王权号令's equipment lying in deep water (untargetable, not invincible) loses HP to 【水蚀】.
  */
 /** @type {ReadonlySet<number>} */
 const CATEGORY_ONE_TILES = new Set([TERRAIN.mire, TERRAIN.smog, TERRAIN.deepsea, TERRAIN.infection]);

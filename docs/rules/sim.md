@@ -3454,6 +3454,20 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   `enemies_bosses.test.js` 「… dropped equipment is inert …」·「real match path: 圣聆初雪's snow spares a piece …」, `kits_alt_t5.test.js`
   「real match path: 烛煌 S2 burning tiles spare a piece of 王权号令 …」.
   `kits_t6.test.js` 「real match path: 圣聆初雪's snow spares a 隐匿 enemy in effect …」.
+  눈이 깔릴 때 이미 그 칸에 선 적(2026-12-24, 공식 클라에서 확인): 눈이 없던 칸에 첫 층이 생기면 칸 리스너가 새로 붙고, 붙을 때 한 번 칸을 훑는다
+  (`AttachListenerToTileAbility.AttachToTile`과 `Sbell2AttachListenerToTileAbility._S1ApplyCachedSnowTileDict`: 새 칸이면 `Tile.AddListener` 뒤 리스너
+  `OnRefresh`; `BuffToEnemyTileListener.OnRefresh`는 칸의 적 모두에게 `_buffsWhenEnemyEnter`) — 선 적이 걸어 들어온 것과 같은 `sbell2_t1[enemy_enter]`
+  (UNIQUE: 재능 법술 피해 한 번·감속·S2 지속 피해, 위의 플래그·비행 거름 그대로)를 받는다. 이미 눈이 있는 칸에 층이 더 쌓일 때는 훑지 않는다(층수만
+  올림, `_buffsWhenCasted` 없음). 눈이 지워지면(`[enemy_leave]`가 리스너를 뗌, `_clearBuffWhenTileListenerRemoved`) 남아 선 적의 버프도 끝나고 다음
+  눈에 다시 맞는다. 우리: `op-sbell2.js addSnow`가 첫 층이 생긴 칸을 `unit.mem.snowFresh`에 적고 재능 틱이 그 칸에 선 적을 들어선 적과 같이 친다(옛
+  동작: 칸에 들어설 때만). `sbell2_t1[enemy_character]`(`BuffToCharacterTileListener`)는 넣지 않음: `OnRefresh`·`OnLocatedCharacterUpdate`·`OnCasted`가
+  모두 그 칸에 배치된 캐릭터(`Tile.GetCharacter`)에게만 붙이고 검증기가 적 편이라, 적 편 캐릭터가 없는 이 모드에서는 붙을 대상이 없다(`_useBlackList`는
+  토큰을 거르는 검사). 테스트 `kits_t6.test.js` 「real match path: 圣聆初雪's snow hits an enemy standing on a tile when the tile gets its first layer …」.
+  深水区 【水蚀】는 놓인 장비에 닿는다(2026-12-24, 공식 클라에서 확인): 칸 `tile_deepsea`(`DynamicBuffTileWithExtraOptions`가 `under_sea[tile]`을 붙임)의
+  `_targetOptions`와 涨潮控制 스킬 深水(`sktok_tidectrl_3`)의 `GlobalAuraAbility` 검증기(`FilterBuffTargetValidator`: 적 편·지상·분류 DEFAULT,
+  `under_sea[tile]`을 가진 대상에게 `sea_drown[enemy]`)가 둘 다 고급 옵션에서 `ignoreTargetFree`를 켠다 — `TargetOptions._VerifyAdvanced`는 이 값이 꺼져
+  있을 때만 다른 편 TARGET_FREE를 거르므로 대상 불가 적도 받는다. 적의 분류는 늘 DEFAULT(`Unit.get_category`)이고 장비는 무적이 아니라 深水区 칸에
+  놓인 장비는 초당 40 피해로 사라진다. 우리 `devices.js terrainFor`·`deepWaterDamage`가 `untargetable`을 거르지 않는 것이 공식과 같다(고친 것 없음).
   재발 방지: test/content/enemies_bosses.test.js, test/content/kits_alt_t5.test.js, test/content/kits_t6.test.js
 - **黄金回响**: 【莫非王土】가 冲击式施术单元을 활성화하면 `enemy_vtlionk_s2`가 그 장비 칸에 `trap_185_vtlntw`(SpawnTokenOnTargetTile, 레벨 1 PHASE_0)를 놓고
   장비를 지운다. 적 진영 장치(토큰 프리팹 `_sideType` ENEMY, `pkgrps/btl_pfb_tokens_1`): HP 8000·ATK 425·DEF 150·RES 70(character_table), 일반 공격

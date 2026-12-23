@@ -278,6 +278,53 @@ test('real match path: 圣聆初雪\'s snow spares a 隐匿 enemy in effect — 
   assert.ok(sb.mem.snow.has(k), 'its leaving does not clear the snow');
 });
 
+// Snow laid under an enemy that already stands there: a tile without snow gets its listeners anew and attaching one
+// refreshes it (AttachListenerToTileAbility.AttachToTile → BuffToEnemyTileListener.OnRefresh), so every enemy on the tile
+// gets sbell2_t1[enemy_enter] as if it had walked in; a further layer on a snowed tile refreshes nothing
+// (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」 놓인 장비의 이상 플래그)
+test('real match path: 圣聆初雪\'s snow hits an enemy standing on a tile when the tile gets its first layer, not on later layers', async () => {
+  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
+  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { terrainAt } = await import('../../server/sim/content/devices.js');
+  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 11 }).start();
+  h.toPrep(4);
+  const m = h.m, ps = h.ps('p_0');
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  give(m, ps, 'chess_char_6_02_a', 'board', legalTileFor(m, ps, 'chess_char_6_02_a'));
+  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'sn2', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  b.start();
+  m.dispose?.();
+  const sb = b.allyUnits.find((u) => u.def?.charId === 'char_1046_sbell2');
+  assert.ok(sb, '圣聆初雪 on the field');
+  const snow = sb.mem.snow;
+  const free = () => (sb.rangeKeys || []).map((k) => [Math.floor(k / COLS), k % COLS])
+    .find(([r, c]) => snow.has(r * COLS + c) && !b.unitAt(r, c) && !b.enemies.some((e) => e.alive && Math.round(e.y) === r && Math.round(e.x) === c) && !terrainAt(b, r, c));
+  while (b.time < 12 && !free()) { b.step(); b.drainEvents(); }
+  const t = free();
+  assert.ok(t, 'a snowed tile without terrain in her range');
+  const k = t[0] * COLS + t[1];
+  const e = b.spawnEnemy('enemy_1007_slime', { pos: t, route: { motion: 'WALK', start: t, end: t, steps: [{ t: 'wait', s: 999 }] }, mods: { speedMul: 0, hpMul: 1000 } });
+  let hits = 0;
+  b.on('damaged', (/** @type {{ target: unknown, dmg?: { tags?: string[], moment?: string } }} */ c) => {
+    if (c.target === e && c.dmg?.moment === 'sbell2_t1[enemy_enter]') hits++;
+  }, { priority: -1000 });
+  b.step(); b.drainEvents();
+  assert.equal(hits, 1, 'appearing on snow is entering it');
+  // the snow under it goes (as when another enemy walks off the tile); the next snowfall gives the tile its first layer
+  snow.delete(k);
+  const until = (/** @type {() => boolean} */ f, /** @type {number} */ s) => { const end = b.time + s; while (b.time < end && !b.finished && !f()) { b.step(); b.drainEvents(); } };
+  until(() => snow.has(k), 12);
+  assert.equal(snow.get(k), 1, 'the tile has its first layer again');
+  b.step(); b.drainEvents();
+  assert.equal(hits, 2, 'sbell2 kit: snow laid under a standing enemy gives it [enemy_enter] (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」 놓인 장비의 이상 플래그)');
+  until(() => (snow.get(k) || 0) >= 2, 12);
+  assert.equal(snow.get(k), 2, 'a second layer on the same tile');
+  b.step(); b.drainEvents();
+  assert.equal(hits, 2, 'a further layer does not hit again');
+});
+
 test("圣聆初雪: every change of the snow map is sent in 'snow' `cells` (the render's tile effects), a cleared tile at 0", () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_02_a', row: 10, col: 5 }],

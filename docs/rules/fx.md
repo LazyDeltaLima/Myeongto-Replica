@@ -2715,8 +2715,9 @@
     dmgMul 안), 菲莱 S2 폭발 `_hit_02`(`'skill:philae_rage'` 동안 — `_hit_01`이 스킬 이름 규칙이라 폭발 순간부터 필요), 시뮬 이벤트로 모르는 조건(忍冬
     迷彩 — 저지 중 꺼짐 !CheckBlocked, 耀骑士临光 S3 CheckContainsCardBuff, 伊内丝 T2 모드별 범위 [추정: S2 모드의 재능이 다시 만듦]), 렌더가 고르는 방향
     (圣约送葬人 S3 `_back`, 凯尔希·思衡托 S3 `_left_01` — 앞 사본이 스킬 버프 이름 규칙으로 틂).
-  - [추정 차이] 圣聆初雪 T1 `[enemy_character]`(눈이 깔릴 때 이미 그 타일에 선 적의 피해·`_hit_01`)는 시뮬에 없다 — 시뮬은 타일에 들어설 때만 친다.
-    `UNPLAYED`는 이름으로 세서 `[enemy_enter]`와 같이 빠짐.
+  - 圣聆初雪 T1 `[enemy_character]`는 넣지 않음(2026-12-24, 공식 클라에서 확인): `BuffToCharacterTileListener`는 그 칸에 배치된 캐릭터
+    (`Tile.GetCharacter`)가 적 편일 때만 붙이는데 이 모드에는 적 편 캐릭터가 없다. 눈이 깔릴 때 이미 그 칸에 선 적은 `[enemy_enter]`를 받고
+    시뮬도 그때 친다(`docs/rules/sim.md` 「阿利斯泰尔 王权号令 장비 줍기」 놓인 장비의 이상 플래그). `UNPLAYED`는 이름으로 세서 `[enemy_enter]`와 같이 빠짐.
   - 확인: `test/sim/hit-fx-field.test.js`(锏 S2·忍冬 T1·雪猎 T1), `kit-event-fx`(새 시험: 나는 대상·적마다 한 칸·刺玫·阿斯卡纶), `fx-bindings` `UNPLAYED`
     18줄 지움(미연결 69 → 48: 템플릿 42 → 24·클라 전용 27 → 24)·남은 줄 판정 주석, `KNOWN` 锏 수명 한 줄. 이펙트 이벤트 골든 46 시나리오 +, 지운 줄은 予愿安洁莉娜 浮空 공용 둘(전용으로 바뀜)뿐, 시뮬
     골든 그대로(`GOLDEN_FULL` 9). [화면 미확인: 위 전부]
