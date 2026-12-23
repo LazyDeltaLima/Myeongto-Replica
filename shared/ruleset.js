@@ -7,11 +7,13 @@
 //   custom  (自定义) the room's host picks every setting (CUSTOM_OFFICIAL lists them); never in the public matchmaking
 //                   (QUEUE_PRESETS): only for 独立模拟 and the rooms made with a code
 //   ascension (飞升) a season with the switch `ascension` (shared/seasons.js, hidden until released) has it in 休闲's
-//                   place: classic options on 终极模拟 with a step (feat, maintainer decisions 2026-12-21 — the step, the
-//                   AI seats and the queue are the lobby's, server/lobby.js 「飞升」; seasonPresets)
+//                   place: classic options on 终极模拟 with a step, and the relaxed 限伤 (feat, maintainer decisions
+//                   2026-12-21, 2026-12-23 — the step, the AI seats and the queue are the lobby's, server/lobby.js
+//                   「飞升」; seasonPresets)
 //
 // RULE_OPTIONS is the one table of the boolean options. Every option has its official value and its casual value; the
-// classic preset is derived from the official values, so a new option keeps classic official by construction. A custom
+// classic preset is derived from the official values, so a new option keeps classic official by construction. 飞升 has
+// the official value too unless the option gives its own (`ascension`). A custom
 // ruleset reads its options from its settings (optionsOfCustom: each option has one settings field).
 //
 // The ruleset travels as { preset, options } (room.state.ruleset, m.public.ruleset) — a custom one also as `custom`, its
@@ -30,7 +32,7 @@ import { seasonFeature, seasonOpen } from './seasons.js';
 
 /**
  * `note` = one line for players who do not know the rule (the switch's tooltip; `{n}` = the option's `noteN`).
- * @typedef {{ official: boolean, casual: boolean, scope: 'ui'|'match'|'sim', label: string, flag?: string, note?: string, noteN?: number }} RuleOption
+ * @typedef {{ official: boolean, casual: boolean, ascension?: boolean, scope: 'ui'|'match'|'sim', label: string, flag?: string, note?: string, noteN?: number }} RuleOption
  * @type {Readonly<Record<string, Readonly<RuleOption>>>}
  */
 export const RULE_OPTIONS = Object.freeze({
@@ -42,8 +44,10 @@ export const RULE_OPTIONS = Object.freeze({
   // the walking leader's route in the boss rounds' prep (server/match/bossPath.js); not in the official game
   bossRoutePreview: Object.freeze({ official: false, casual: true, scope: 'match', label: N_('移动型领袖路线预览') }),
   // 限伤: a hit of ≥ BOSS_HIT_LIMIT on a leader in a boss battle is cancelled (server/sim/damage.js leaderHitLimit); this
-  // option lands it as BOSS_HIT_LIMIT instead, which the official game never does
-  bossHitClamp: Object.freeze({ official: false, casual: true, scope: 'sim', label: N_('领袖限伤放宽'), flag: 'bossHitClamp',
+  // option lands it as BOSS_HIT_LIMIT instead, which the official game never does. 飞升 has it (maintainer decision
+  // 2026-12-23): its relics multiply single hits by amounts a player cannot foresee, and a reward that cancels the hit
+  // it made bigger is no reward
+  bossHitClamp: Object.freeze({ official: false, casual: true, ascension: true, scope: 'sim', label: N_('领袖限伤放宽'), flag: 'bossHitClamp',
     note: N_('对敌方领袖单次造成 {n} 以上的伤害在官方规则下整个无效，放宽后按 {n} 计算'), noteN: BOSS_HIT_LIMIT }),
 });
 
@@ -1147,10 +1151,11 @@ export function customPrepSeconds(flow, p) {
 
 /** @typedef {{ preset: string, options: Readonly<Record<string, boolean>>, custom?: Readonly<typeof CUSTOM_OFFICIAL> }} Ruleset */
 
-// 飞升 plays every option at its official value (maintainer decision 2026-12-21: classic rules)
+// 飞升 plays an option at its official value (maintainer decision 2026-12-21: classic rules) unless the option has an
+// `ascension` value
 const PRESET_RULESETS = Object.freeze(Object.fromEntries(ALL_QUEUE_PRESETS.map((preset) => {
-  const pick = preset === 'casual' ? 'casual' : 'official';
-  const options = Object.freeze(Object.fromEntries(Object.entries(RULE_OPTIONS).map(([k, o]) => [k, o[pick]])));
+  const options = Object.freeze(Object.fromEntries(Object.entries(RULE_OPTIONS).map(([k, o]) =>
+    [k, preset === 'casual' ? o.casual : preset === ASCENSION_PRESET ? o.ascension ?? o.official : o.official])));
   return [preset, Object.freeze({ preset, options })];
 })));
 

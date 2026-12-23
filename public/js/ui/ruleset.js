@@ -24,7 +24,6 @@ import { t, N_ } from '../../../shared/i18n.js';
  */
 export function rulesetTip(preset, season = null) {
   if (preset === 'custom') return t('由创建者逐项设置，不能用于同盟匹配');
-  if (preset === ASCENSION_PRESET) return t('终极模拟上逐级增强敌方（A1–A{n}），通关后解锁下一级', { n: MAX_ASCENSION });
   const always = seasonOfficialOptions(season);
   const options = { ...resolveRuleset(preset).options, ...always };
   /** @type {string[]} */
@@ -35,8 +34,10 @@ export function rulesetTip(preset, season = null) {
     if (options[k] === (always[k] ?? o.official)) continue;
     (options[k] ? on : off).push(t(o.label));
   }
-  if (!on.length && !off.length) return t('与官方规则相同');
-  return [on.length ? t('使用{list}', { list: on.join(t('、')) }) : '', off.length ? t('没有{list}', { list: off.join(t('、')) }) : '']
+  // 飞升: what the preset is, then the options it changes
+  const head = preset === ASCENSION_PRESET ? t('终极模拟上逐级增强敌方（A1–A{n}），通关后解锁下一级', { n: MAX_ASCENSION }) : '';
+  if (!head && !on.length && !off.length) return t('与官方规则相同');
+  return [head, on.length ? t('使用{list}', { list: on.join(t('、')) }) : '', off.length ? t('没有{list}', { list: off.join(t('、')) }) : '']
     .filter(Boolean).join(t('；'));
 }
 

@@ -89,6 +89,20 @@ test('casual: a 999-layer 炎 board\'s leader hits of ≥ 300000 land as 300000 
   m.dispose();
 });
 
+test('飞升: every battle of the match gets the relaxed 限伤 with its step (maintainer decision 2026-12-23)', () => {
+  const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', seed: 3, fake: true, captureFrames: false, ruleset: 'ascension', ascension: 4 });
+  const m = h.m;
+  const seen = [];
+  m.BattleClass = class extends Battle { constructor(opts) { super(opts); seen.push(this); } };
+  h.start();
+  h.drive(() => seen.length > 0 || h.ended != null);
+  assert.ok(seen.length > 0, 'a battle ran');
+  assert.equal(seen[0].flags.bossHitClamp, true);
+  assert.equal(seen[0].flags.ascension, 4);
+  assert.equal(m.publicView().ruleset.options.bossHitClamp, true);
+  m.dispose();
+});
+
 test('custom (maintainer decision 2026-10-18): the match carries the settings and reads them (the battle ones: test/match/custom-battle.test.js)', async () => {
   const { INFO_REROLL_MIN_MS } = await import('../../server/match/match/phases.js');
   const { ERR } = await import('../../shared/constants.js');

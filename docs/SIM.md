@@ -874,7 +874,7 @@ passed the shields; a handler may only lower `amount` — the 伤判效果 that 
 with `ceil(final) ≥ BOSS_HIT_LIMIT` (300000, shared/constants.js) is cancelled whole: returns 0 (阿利斯泰尔's
 `boss:vest` barrier absorbs first; a `hit`-step block such as 假想敌：再生's aura acts earlier — the client's game mode `OnEntityApplyModifier` runs after the target's ON_TAKE_DAMAGE graphs), no HP /
 pool loss, no credit or stats, no `dmg` event, no `damaged` / `fatal` / kill; an fx `hitCap` `{ id, n }` marks it and
-draws nothing; with the battle's `flags.bossHitClamp` — the casual ruleset, shared/ruleset.js, not in the official game — such a hit lands as
+draws nothing; with the battle's `flags.bossHitClamp` — the casual and 飞升 rulesets, shared/ruleset.js, not in the official game — such a hit lands as
 the limit instead and no `hitCap` is sent; a 自定义 ruleset may set the limit (`flags.bossHitLimit`, 0 = none; `bossHitLimitOf`); research 11) → HP loss
 (boss units: routed to `sharedBoss.damage(playerId, amount)`; a pool left under 1 HP is emptied) → if HP ≤ 0: **`fatal`** (`ctx.prevented = true` keeps the
 unit at ≥ 1 HP) → **`damaged`** → SP-on-hurt / TAKE_DAMAGE → `kill` + `death`.
@@ -956,6 +956,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `statusApplied` | `{ source, target, status, duration, value, entered }` | after immunity check; `duration` = final (after 抵抗 / weight); `entered` = newly started (not a refresh) |
 | `blocked` | `{ blocker, enemy }` | enemy became blocked |
 | `enemySpawn` / `enemyLeak` | `{ enemy }` | |
+| `enemyExit` | `{ enemy }` | a harmful enemy reached its goal, before the leak is recorded: a handler may change `counted` / `lpr` |
 | `elementBurst` | `{ source, target, element }` | before the burst's lock/effects; same-element fills of `target` are already refused |
 | `elementBurstEnd` | `{ target, element }` | the unit's 爆发冷却 ended (a burst lock expired or was removed while it was on; `element` = the last to burst), its gauges just reset (ON_EP_BREAK_FINISH); `burstElementOf(unit)` (damage.js) names the element of a burst running or resolving, null otherwise |
 | `palsyTrigger` | `{ enemy, buff, keep }` | a 麻痹 stack interrupts the enemy's normal attack ("触发麻痹"), before the stack is used: set `keep` to leave it (真言 噤声限域); a handler may kill the enemy (its turn ends) |

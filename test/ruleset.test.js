@@ -47,6 +47,13 @@ test('the casual preset turns on the maintainer-chosen conveniences and relaxes 
   assert.deepEqual([c.battlefieldInfo, c.infoReroll, c.bossRoutePreview, c.bossHitClamp], [false, false, false, false]);
 });
 
+test('飞升 plays the classic options with the relaxed 限伤 (maintainer decisions 2026-12-21, 2026-12-23)', () => {
+  assert.deepEqual({ ...resolveRuleset('ascension').options },
+    { battlefieldInfo: false, infoReroll: false, bossRoutePreview: false, bossHitClamp: true });
+  assert.deepEqual(simRuleFlags('ascension', 3), { ascension: 3, bossHitClamp: true });
+  assert.deepEqual(simRuleFlags('classic', 3), {}, 'a step under another preset is nothing');
+});
+
 test('presets: menu order, labels, default classic; anything unknown resolves to the default; results are shared frozen objects', () => {
   assert.deepEqual([...RULE_PRESETS], ['classic', 'casual', 'custom']);
   assert.deepEqual([...QUEUE_PRESETS], ['classic', 'casual'], 'custom never queues (maintainer decision 2026-10-18)');
@@ -84,8 +91,10 @@ test('the switch tooltip: one line per preset without a colon inside, then the �
   assert.ok(lines[3].startsWith('※ 领袖限伤放宽，') && lines[3].includes(BOSS_HIT_LIMIT.toLocaleString('en-US')), lines[3]);
   assert.equal(rulesetTips(QUEUE_PRESETS).split('\n').length, QUEUE_PRESETS.length + 1, 'the stats / queue lists name their presets only');
   const asc = rulesetTips(['classic', 'ascension', 'custom']).split('\n');
-  assert.equal(asc.length, 3, '飞升 in 休闲\'s place: no 限伤 footnote (no preset of the list changes it)');
-  assert.match(asc[1], /^【飞升】终极模拟上逐级增强敌方（A1–A10）/);
+  assert.equal(asc.length, 4, '飞升 relaxes 限伤: the footnote stays');
+  assert.equal(asc[1], '【飞升】终极模拟上逐级增强敌方（A1–A10），通关后解锁下一级；使用领袖限伤放宽');
+  assert.ok(asc[3].startsWith('※ 领袖限伤放宽，'), asc[3]);
+  for (const l of asc) assert.ok(!/[:：]/.test(l), `no colon in ${l}`);
 });
 
 test("规程's briefing shows the battlefield in every mode (its official stage-info view has the map preview); 盟约 keeps it 休闲", async () => {

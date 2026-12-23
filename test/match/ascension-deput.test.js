@@ -48,9 +48,9 @@ test('the rule: 30 layers, ASPD +(10 + 0.3 × layers) for 5 s; the battle flag o
   assert.equal(ascensionDeputAspd(29), 0);
   assert.ok(Math.abs(ascensionDeputAspd(30) - 19) < 1e-9);
   assert.ok(Math.abs(ascensionDeputAspd(100) - 40) < 1e-9);
-  assert.deepEqual(simRuleFlags('ascension', 3), { ascension: 3 });
+  assert.deepEqual(simRuleFlags('ascension', 3), { ascension: 3, bossHitClamp: true });
   assert.deepEqual(simRuleFlags('classic', 3), {}, 'a step outside 飞升 is no flag');
-  assert.deepEqual(simRuleFlags('ascension', null), {});
+  assert.deepEqual(simRuleFlags('ascension', null), { bossHitClamp: true }, 'no step: only the preset\'s relaxed 限伤');
 });
 
 test('real match path: at 30 layers a 助力 member\'s heal gives every operator in its attack range the ASPD for 5 s', () => {

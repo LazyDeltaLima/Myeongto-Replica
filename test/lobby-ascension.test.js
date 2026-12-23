@@ -46,7 +46,8 @@ test('the switch: hidden until SP_FEATURES names it; only 盟约 has it; its pre
 
   const rs = resolveRuleset('ascension');
   assert.equal(rs.preset, 'ascension');
-  for (const [k, o] of Object.entries(RULE_OPTIONS)) assert.equal(rs.options[k], o.official, `${k}: 飞升 plays the classic rules`);
+  for (const [k, o] of Object.entries(RULE_OPTIONS)) assert.equal(rs.options[k], o.ascension ?? o.official, `${k}: 飞升 plays the classic rules but for the options with a value of its own`);
+  assert.deepEqual(Object.keys(RULE_OPTIONS).filter((k) => RULE_OPTIONS[k].ascension != null), ['bossHitClamp'], 'only the relaxed 限伤 (maintainer decision 2026-12-23)');
   assert.equal(rulesetKey({ preset: 'ascension' }), 'ascension');
   assert.ok(PRESET_LABELS.ascension);
   assert.ok(isRulePreset('ascension') && isQueuePreset('ascension') && isQueuePreset('casual') && !isQueuePreset('custom'));
