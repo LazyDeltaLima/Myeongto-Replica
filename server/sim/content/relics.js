@@ -10,7 +10,7 @@
 // server/match/match/ascension.js); no flag: nobody holds one, or not a 临界 match. It lists the players whose boards are on
 // the field, and in 联防 also the players whose leaks are fought: what a relic does to enemies follows the enemy's
 // `sourcePlayerId` there (maintainer decision 2026-12-23), so a holder may have no board on the field (`player` null).
-// Every relic of the table has a handler or is on the to-do list of test/content/ascension_relics.test.js.
+// Every relic of the table has a handler (test/content/ascension_relics.test.js).
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile, onFrontLine } from '../body.js';

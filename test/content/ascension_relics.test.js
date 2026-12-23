@@ -1,6 +1,5 @@
 // test/content/ascension_relics.test.js — the relics of a 临界 match (feat; shared/ascensionRelics.js, server/sim/content/
-// relics.js; docs/rules/sim.md 「임계의 유물」): the table and its texts, a handler for every relic (or its place on the to-do
-// list), and the way a relic reaches its handler — every battle spec the match builds, the prep-side dispatch.
+// relics.js; docs/rules/sim.md 「임계의 유물」): the table and its texts, a handler for every relic, and the way a relic reaches its handler — every battle spec the match builds, the prep-side dispatch.
 // The picks themselves are test/match/ascension-picks.test.js's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,20 +13,11 @@ import { DATA, makeMatch } from '../match/harness.js';
 
 const pack = (lang) => JSON.parse(readFileSync(new URL(`../../public/i18n/${lang}.json`, import.meta.url), 'utf8'));
 
-/**
- * The relics that do nothing yet, by the code their effect touches. An entry leaves the list in the change that adds the
- * relic's handler; the feature stays hidden (shared/seasons.js HIDDEN_FEATURES) while one is left.
- */
-const TODO = {};
-
-test('every relic of the table has a handler or is on the to-do list, never both', () => {
+test('every relic of the table has a handler', () => {
   const done = new Set([...Object.keys(BATTLE_RELICS), ...Object.keys(PREP_RELICS)]);
-  const todo = Object.values(TODO).flat();
   const table = ASCENSION_RELICS.map((r) => r.id);
-  assert.equal(new Set(todo).size, todo.length, 'a relic is on the list once');
-  assert.deepEqual([...done, ...todo].filter((id) => !table.includes(id)), [], 'no handler and no entry for a relic the table lacks');
-  assert.deepEqual(todo.filter((id) => done.has(id)), [], 'these have a handler: take them off the to-do list');
-  assert.deepEqual(table.filter((id) => !done.has(id) && !todo.includes(id)), [],
+  assert.deepEqual([...done].filter((id) => !table.includes(id)), [], 'no handler for a relic the table lacks');
+  assert.deepEqual(table.filter((id) => !done.has(id)), [],
     'these relics do nothing: add a handler to server/sim/content/relics.js (docs/rules/sim.md 「임계의 유물」)');
 });
 
