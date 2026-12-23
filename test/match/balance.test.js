@@ -1,5 +1,6 @@
 // Balance: NO custom balance any more (research 08 §6: the official numbers only; data/tuning.json keeps result titles)
 // and the competent-board model of tools/balance.mjs, which now only MEASURES difficulty (docs/BALANCE.md).
+import { bossPoolHp } from '../../server/match/finalAssault.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GameData } from '../../server/match/gamedata.js';
@@ -33,15 +34,15 @@ test('no custom balance: legacy tuning multipliers are ignored; enemy scale = th
   for (const [modeId, key] of [['mode_multi_funny', 'FUNNY'], ['mode_multi_normal', 'NORMAL'], ['mode_multi_hard', 'HARD'], ['mode_multi_abyss', 'ABYSS']]) {
     const gd = new GameData(RAW, modeId);
     for (const b of ['boss_1', 'boss_5', 'boss_8']) {
-      assert.equal(gd.bossPoolHp(b), DATA.bosses[b].bloodPoint[key] * 4, `${modeId} ${b}: no count, a full team`);
-      assert.equal(gd.bossPoolHp(b, 4), DATA.bosses[b].bloodPoint[key] * 4, `${modeId} ${b} four alive`);
-      assert.equal(gd.bossPoolHp(b, 2), DATA.bosses[b].bloodPoint[key] * 2, `${modeId} ${b} two alive: twice the data value`);
+      assert.equal(bossPoolHp(gd, b), DATA.bosses[b].bloodPoint[key] * 4, `${modeId} ${b}: no count, a full team`);
+      assert.equal(bossPoolHp(gd, b, 4), DATA.bosses[b].bloodPoint[key] * 4, `${modeId} ${b} four alive`);
+      assert.equal(bossPoolHp(gd, b, 2), DATA.bosses[b].bloodPoint[key] * 2, `${modeId} ${b} two alive: twice the data value`);
     }
   }
   assert.equal(DATA.config.bossHpScale.perPlayer, true);
   assert.equal(DATA.config.bossHpScale.aliveScaling, false, 'the fixed pool\'s optional scaling stays off');
   const solo = new GameData(RAW, 'mode_single_hard');
-  assert.equal(solo.bossPoolHp('boss_2'), DATA.bosses.boss_2.bloodPoint.HARD);
+  assert.equal(bossPoolHp(solo, 'boss_2'), DATA.bosses.boss_2.bloodPoint.HARD);
   assert.equal(DATA.config.bossHpScale.solo, 1);
   // the waves carry exactly the table
   const setup = setupMatchWaves(hard, createRng(3));

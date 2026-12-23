@@ -93,7 +93,6 @@ test('every step: the enemies take the step\'s effects and attack speed on the r
       close(gd.bossHpMul('boss_1'), mul, `A${step} ${modeId} leader HP`);
       for (const alive of [1, 2, 4]) {
         assert.equal(bossPoolHp(gd, 'boss_1', alive), Math.max(1, Math.round(bossPoolHp(off[modeId], 'boss_1', alive) / off[modeId].bossHpMul('boss_1') * mul)));
-        assert.equal(gd.bossPoolHp('boss_1', alive), bossPoolHp(gd, 'boss_1', alive));
       }
     }
   }

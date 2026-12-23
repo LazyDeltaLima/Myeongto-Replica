@@ -70,7 +70,7 @@ and runs the real
 `Battle` with full content (kits, talents, bonds with layers, IN_BATTLE 特质, equipment, bands, summons). Co-op rounds
 field **4 boards** against the same wave and then run **联防** exactly like the match (`unite.js`: ≤ 2 perfect helpers,
 only the survivors cost their source LP). Boss rounds build the Final Assault fields exactly like `Match.startFinalAssault`
-(pairs / `_s` for a lone player, shared pool `GameData.bossPoolHp` = `bloodPoint` × the players alive (solo × 1, §25.13.4), merged team LP of 15 per player, leaks' `lpr`,
+(pairs / `_s` for a lone player, shared pool `finalAssault.js bossPoolHp` = `bloodPoint` × the players alive (solo × 1, §25.13.4), merged team LP of 15 per player, leaks' `lpr`,
 −1 LP/s after the 120 s countdown) and record the pool damage by 150 s, the kill time and the win rate.
 
 Metrics: **capped leaks** = min(leaks, 10) per board and round (what that board alone would lose; the targets below
@@ -306,7 +306,7 @@ The previous pass layered per-round enemy HP × s / ATK × √s (all 8 modes, e.
 标准 leader pool × 0.6 on top of the research numbers, to compensate for the old generator's 2–4× enemy counts. Research
 08 decoded the official generator, so the compensation is gone together with its cause: `data/tuning.json` keeps only
 `titles.comment_3` (坚若磐石 = least LP lost), `gamedata.js` has no multiplier layer (`enemyScale(r)` = the config table,
-`bossHpMul()` = 1, `bossPoolHp()` = the official pool). Difficulty questions are now answered by measuring (§3), not by
+`bossHpMul()` = 1, `finalAssault.js bossPoolHp` = the official pool). Difficulty questions are now answered by measuring (§3), not by
 tuning. `tools/balance.mjs --tuning` remains accepted and has no effect on the numbers.
 
 **临界** (a remake difficulty above 终极, maintainer decisions 2026-12-18 / 2026-12-21, hidden until released; not a

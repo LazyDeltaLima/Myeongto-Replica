@@ -279,8 +279,7 @@ export class GameData {
 
   /**
    * Leader HP pool multiplier: 1 (the official pool, no tuning layer), or a custom 规则 match's leader HP percent ÷ 100
-   * (its 敌方领袖 生命值 — on the shared pool, the only HP a leader has). Read by both pool sizes (finalAssault.bossPoolHp,
-   * bossPoolHp below).
+   * (its 敌方领袖 生命值 — on the shared pool, the only HP a leader has). Read by the pool size (finalAssault.js bossPoolHp).
    * @param {string | null} bossId
    */
   bossHpMul(bossId) { // eslint-disable-line no-unused-vars
@@ -319,25 +318,7 @@ export class GameData {
   }
 
   /**
-   * Shared leader HP pool (DESIGN §20.10, §25.13.4): ONE pool for every boss field of the match (official tip "最终攻势中，
-   * 所有人将一起对敌方领袖造成伤害"; the mirrored copies of a pair field share it — notice 5114 "两侧的敌方领袖共享生命值
-   * （敌方领袖的总生命值不变）", which is about those copies). Size = bloodPoint[difficulty] × bossPoolShare: the table value
-   * per player alive when the fight starts (the owner's decision of 2026-10-06, PR #209; it replaces the fixed pool of
-   * 「保持固定血量」, which config bossHpScale restores — bossPoolShareOf); `aliveCount` omitted ⇒ a full team. Leaders are
-   * never scaled by enemyScale ("领袖单位于服务器的生命值加成不受上述加成影响").
-   * @param {string} bossId
-   * @param {number} [aliveCount] alive players at the Final Assault / Hidden Core start (co-op)
-   * @returns {number}
-   */
-  bossPoolHp(bossId, aliveCount) {
-    const boss = this.boss(bossId);
-    let base = bossBloodPoint(boss, this.modeId, this.difficulty);
-    if (base == null) base = 500000;
-    return Math.max(1, Math.round(base * this.bossPoolShare(aliveCount) * this.bossHpMul(bossId)));
-  }
-
-  /**
-   * Multiplier of bloodPoint for the leader pool (see bossPoolHp; the rule and the config keys: bossPoolShareOf).
+   * Multiplier of bloodPoint for the leader pool (see finalAssault.js bossPoolHp; the rule and the config keys: bossPoolShareOf).
    * @param {number} [aliveCount]
    */
   bossPoolShare(aliveCount) {

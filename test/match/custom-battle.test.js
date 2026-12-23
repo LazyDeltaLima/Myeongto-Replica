@@ -30,7 +30,6 @@ test('every official value: the enemy and leader multipliers, the leader pools a
     }
     for (const id of Object.keys(DATA.bosses)) {
       assert.equal(bossPoolHp(b, id, 2), bossPoolHp(a, id, 2), `${modeId} ${id}`);
-      assert.equal(b.bossPoolHp(id, 2), a.bossPoolHp(id, 2));
     }
     assert.equal(b.layerCap, BOND_LAYER_CAP);
     assert.equal(b.bossHpMul('boss_1'), 1);
@@ -68,7 +67,6 @@ test('round effects and leader percents: a round set by hand adds its effect fro
   // the shared pool: × the leader HP percent (both pool sizes)
   for (const id of ['boss_1', 'boss_8']) {
     assert.equal(bossPoolHp(gd, id, 4), Math.round(bossPoolHp(off, id, 4) * 3));
-    assert.equal(gd.bossPoolHp(id, 4), bossPoolHp(gd, id, 4));
   }
   // the base order: another difficulty's official rows as they are, none at all, an effect the season lacks ignored
   const abyss = new GameData(DATA, 'mode_multi_abyss');

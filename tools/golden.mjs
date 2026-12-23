@@ -83,6 +83,7 @@ import { DataSource } from '../server/sim/simdata.js';
 import { buildBattleSpec, createBattleFromSpec } from '../server/sim/spec.js';
 import { createRng, deriveSeed } from '../server/sim/rng.js';
 import { GameData } from '../server/match/gamedata.js';
+import { bossPoolHp } from '../server/match/finalAssault.js';
 import { setupMatchWaves, buildNormalWave, buildBossWave, buildUniteWave, isFlyKey, routeByMotion, roundMods } from '../server/match/waves.js';
 import { buildDeployMap, positionClass, canPlace, ownerRangeKeys, ownerBesideKeys, tileKey } from '../server/match/board.js';
 import { LOCAL_DIY_PICKS } from '../shared/local-diy.js';
@@ -677,7 +678,7 @@ export function fieldScenarios() {
         input.lpForBoss = 60;
         return input;
       });
-      const pool = gd.bossPoolHp(bossId, pids.length);
+      const pool = bossPoolHp(gd, bossId, pids.length);
       scenarios.push({
         id: `${hidden ? 'hidden' : 'boss'}-${bossId}-${solo ? 'solo' : 'pair'}`, family: 'fields', kind: hidden ? 'hidden' : 'boss', modeId, round, stageId, seed,
         rect: { ...GEO.BOSS_RECT }, timeLimit: Infinity, routes: wave.routes, waveId: wave.templateId, enemyOverrides: wave.overrides,

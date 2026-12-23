@@ -38,7 +38,7 @@
 import { BOSS_ROW_OFFSET, STAGE_COLS, BOSS_POOL_MIN_HP } from '../sim/constants.js';
 import { MAX_SEATS } from '../../shared/constants.js';
 import { mirrorDir, normDir } from '../sim/dir.js';
-import { bossBloodPoint, bossPoolShareOf } from './gamedata.js';
+import { bossBloodPoint } from './gamedata.js';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { ENEMY_HP_RELICS } from '../sim/content/relics.js';
 /** @import { AscensionRelic } from '../../shared/ascensionRelics.js' */
@@ -97,20 +97,20 @@ export function pairPlayers(alive, rng) {
 }
 
 /**
- * Shared boss HP for a boss id with `aliveCount` alive players (GameData.bossPoolShare / bossPoolShareOf; omitted ⇒ a full team).
- * @param {Pick<GameData, 'boss' | 'modeId' | 'difficulty'> & Partial<Pick<GameData, 'bossHpMul' | 'bossPoolShare' | 'mode' | 'config' | 'isSolo'>>} gd
+ * Size of the shared leader HP pool (DESIGN §20.10, §25.13.4): ONE pool for every boss field of the match (official tip
+ * "最终攻势中，所有人将一起对敌方领袖造成伤害"; the mirrored copies of a pair field share it — notice 5114 "两侧的敌方领袖共享生命值
+ * （敌方领袖的总生命值不变）", which is about those copies). Size = bloodPoint[difficulty] × GameData.bossPoolShare: the table
+ * value per player alive when the fight starts (maintainer decision 2026-10-06, PR #209; it replaces the fixed pool of
+ * 「保持固定血量」, which config bossHpScale restores — gamedata.js bossPoolShareOf); `aliveCount` omitted ⇒ a full team.
+ * Leaders are never scaled by enemyScale ("领袖单位于服务器的生命值加成不受上述加成影响").
+ * @param {Pick<GameData, 'boss' | 'modeId' | 'difficulty' | 'bossHpMul' | 'bossPoolShare'>} gd
  * @param {string | null} bossId
- * @param {number} [aliveCount]
+ * @param {number} [aliveCount] alive players at the Final Assault / Hidden Core start (co-op)
  * @param {number} [relicMul] what the players' 临界 relics leave of it (leaderHpMul)
  */
 export function bossPoolHp(gd, bossId, aliveCount, relicMul = 1) {
-  const boss = gd.boss(bossId);
-  let base = bossBloodPoint(boss, gd.modeId, gd.difficulty);
-  if (base == null) base = 500000;
-  const tune = typeof gd.bossHpMul === 'function' ? gd.bossHpMul(bossId) : 1;
-  const share = typeof gd.bossPoolShare === 'function' ? gd.bossPoolShare(aliveCount)
-    : bossPoolShareOf(gd.mode && gd.mode.bossHpScale, gd.config && gd.config.bossHpScale, !!gd.isSolo, aliveCount);
-  return Math.max(1, Math.round(base * share * tune * relicMul));
+  const base = bossBloodPoint(gd.boss(bossId), gd.modeId, gd.difficulty) ?? 500000;
+  return Math.max(1, Math.round(base * gd.bossPoolShare(aliveCount) * gd.bossHpMul(bossId) * relicMul));
 }
 
 /**
