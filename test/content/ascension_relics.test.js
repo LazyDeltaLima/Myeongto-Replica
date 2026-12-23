@@ -13,17 +13,12 @@ import { DataSource } from '../../server/sim/simdata.js';
 import { DATA, makeMatch } from '../match/harness.js';
 
 const pack = (lang) => JSON.parse(readFileSync(new URL(`../../public/i18n/${lang}.json`, import.meta.url), 'utf8'));
-const of = (topic, ids) => ids.split(' ').map((id) => `rogue_${topic}_relic_${id}`);
 
 /**
  * The relics that do nothing yet, by the code their effect touches. An entry leaves the list in the change that adds the
  * relic's handler; the feature stays hidden (shared/seasons.js HIDDEN_FEATURES) while one is left.
  */
-const TODO = {
-  // new damage and statuses on enemies
-  strikes: [...of(1, 'q25 n16'), ...of(2, 'fight_125 fight_126 fight_147 fight_82'), ...of(3, 'fight_30 fight_2'),
-    ...of(5, 'fight_16 blockg_3'), ...of(6, 'artifact_6 fight_1 fight_2')],
-};
+const TODO = {};
 
 test('every relic of the table has a handler or is on the to-do list, never both', () => {
   const done = new Set([...Object.keys(BATTLE_RELICS), ...Object.keys(PREP_RELICS)]);

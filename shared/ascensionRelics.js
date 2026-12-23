@@ -66,7 +66,7 @@ const TABLE = {
     rogue_1_relic_n09: [N_('皇族金胸针'), N_('所有我方单位法术抗性+{res}，每场战斗抵挡{hits}次伤害'), { res: 15, hits: 1 }],
     rogue_1_relic_q13: [N_('《第二经济改革法》'), N_('所有干员初始技力+{sp}'), { sp: 18 }],
     rogue_6_relic_fight_9: [N_('战术背心'), N_('拥有屏障的干员造成的伤害+{dmg}%'), { dmg: 0.4 }],
-    rogue_3_relic_fight_30: [N_('藤蔓炮手'), N_('空中敌人被击倒时，对其周围的敌人造成相当于击倒者攻击力{atk}%的物理伤害'), { atk: 3, radius: 1.5 }],
+    rogue_3_relic_fight_30: [N_('藤蔓炮手'), N_('空中敌人被击倒时，对其周围的敌人造成相当于击倒者攻击力{atk}%的物理伤害'), { atk: 3, radius: 1.7 }],
     rogue_1_relic_r11: [N_('古旧钱币'), TEXT.FUNDS, { funds: 4 }],
     rogue_1_relic_r30: [N_('幸运硬币'), N_('每回合开始时额外获得{funds}资金'), { funds: 1 }],
     rogue_1_relic_n17: [N_('罗德岛战术电台'), N_('晋升奖励的可选干员变为{choices}名'), { choices: 4 }],
@@ -84,8 +84,8 @@ const TABLE = {
     rogue_3_relic_book_5: [N_('铁卫-垒沙'), N_('场上每有1名近战干员，所有我方单位受到的物理伤害-{phys}%（最多计{max}名）'), { phys: 0.03, max: 8 }],
     rogue_4_relic_fight_30: [N_('妙用涂鸦'), N_('每次有敌人进入目标点时，所有干员回复{sp}点技力'), { sp: 20 }],
     rogue_3_relic_fight_13: [N_('鳞皮壳盾'), N_('我方远程单位每次部署时获得护盾，可抵挡{hits}次伤害'), { hits: 2 }],
-    rogue_1_relic_n16: [N_('“聚焦”'), N_('干员再部署时，对随机一名敌人及其周围造成相当于自身攻击力{atk}%的法术伤害'), { atk: 3, radius: 1.5 }],
-    rogue_2_relic_fight_147: [N_('“荣耀套餐”'), N_('我方单位被击倒时，周围4格的敌人晕眩{t}秒'), { t: 6 }],
+    rogue_1_relic_n16: [N_('“聚焦”'), N_('战斗开始后每次部署我方单位时，对随机一名敌人及其周围造成相当于该单位攻击力{atk}%的法术伤害'), { atk: 3, radius: 1.5 }],
+    rogue_2_relic_fight_147: [N_('“荣耀套餐”'), N_('我方单位被击倒时，周围4格的敌人晕眩{t}秒'), { t: 6, radius: 1.25 }],
     rogue_5_relic_legacy_156: [N_('鸣脊兽'), N_('技能未开启时，我方单位的攻击速度在{t}秒内逐渐提高，最多+{aspd}，技能结束时重新计算'), { t: 40, aspd: 40 }],
   },
   2: {
@@ -157,7 +157,7 @@ const TABLE = {
     rogue_6_relic_fight_14: [N_('热辣可可'), N_('干员生命值越低，攻击力越高，生命值为{hp}%时达到最大（+{atk}%）'), { hp: 0.3, atk: 1.5 }],
     rogue_1_relic_p10: [N_('折戟-破釜沉舟'), N_('近战干员最终防御力-{def}%，但最终攻击力+{atk}%，攻击速度+{aspd}'), { def: 0.4, atk: 0.4, aspd: 30 }],
     rogue_2_relic_fight_132: [N_('捕鳞蓑'), N_('我方远程单位获得迷彩：未阻挡敌人时，不会成为敌人普通攻击的目标'), {}],
-    rogue_6_relic_artifact_6: [N_('垂降劫掠装置'), N_('所有干员再部署时间-{redeploy}%，再部署时对随机一名敌人及其周围造成相当于自身攻击力{atk}%的物理伤害'), { redeploy: 0.3, atk: 4, radius: 1.5 }],
+    rogue_6_relic_artifact_6: [N_('垂降劫掠装置'), N_('所有干员再部署时间-{redeploy}%，再部署时对随机一名敌人及其周围造成相当于自身攻击力{atk}%的物理伤害'), { redeploy: 0.3, atk: 4 }],
     rogue_1_relic_n14: [N_('Scout的狙击镜'), N_('我方单位对敌人造成的伤害，距离越远越高（最多+{dmg}%）'), { dmg: 1, from: 1, to: 6 }],
   },
 };

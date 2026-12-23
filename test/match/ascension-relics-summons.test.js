@@ -9,12 +9,13 @@ import { atPrep, battleOf, hold, near, normalSpec, opsOf } from './ascension-rel
 
 const V = (id) => ascensionRelic(id).values;
 const [HP, DEF, REGEN, FEAST, DODGE, RULER, CARPET, ARMOUR, SCALES, CAPE, PILL, BROOCH, SAND, SASH, RIDGE, SEA, SNIPERS, FRISTON, SODA, THREAD, TORCH, ALONE,
-  JUJUBE, VEST, CHAINSAW, SCOPE] = [
+  JUJUBE, VEST, CHAINSAW, SCOPE, FOCUS, COMBO] = [
   'rogue_1_relic_a20', 'rogue_1_relic_a11', 'rogue_1_relic_a31', 'rogue_1_relic_sp05', 'rogue_1_relic_n05', 'rogue_5_relic_legacy_144',
   'rogue_2_relic_fight_152', 'rogue_3_relic_fight_12', 'rogue_3_relic_fight_13', 'rogue_2_relic_fight_132', 'rogue_2_relic_fight_129',
   'rogue_1_relic_n09', 'rogue_3_relic_book_5', 'rogue_1_relic_q33', 'rogue_5_relic_legacy_156', 'rogue_2_relic_fight_42',
   'rogue_3_relic_book_6', 'rogue_3_relic_fight_29', 'rogue_1_relic_q14', 'rogue_5_relic_legacy_158', 'rogue_3_relic_fight_20', 'rogue_4_relic_book_5',
-  'rogue_5_relic_blockg_1', 'rogue_6_relic_fight_9', 'rogue_6_relic_legacy_123', 'rogue_1_relic_n14'];
+  'rogue_5_relic_blockg_1', 'rogue_6_relic_fight_9', 'rogue_6_relic_legacy_123', 'rogue_1_relic_n14',
+  'rogue_1_relic_n16', 'rogue_2_relic_fight_147'];
 const MELEE = 'token_10012_rosmon_shield', RANGED = 'char_605_cmedic', BOTH = 'token_10030_mlyss_wtrman',
   TRAP = 'token_10031_swire2_gdtrap', LOONG = 'enemy_9012_acloon'; // 迷迭香的战术装备, 流形, 香槟炸弹, “炎佑”
 
@@ -138,6 +139,27 @@ test('the tiles around: a summon ends 锈刃-遗世独立 and sets off 虚实线
   done();
 });
 
+test('“聚焦” and “荣耀套餐”: a summon deployed in the battle strikes with its own ATK, one that falls stuns, TRAP_OR_ITEM too', () => {
+  const { b, make, done } = field([FOCUS, COMBO]);
+  const seen = [];
+  b.on('hit', ({ credit, target, dmg }) => { if (dmg.tags?.includes('relic:deploy')) seen.push([credit, target, dmg.amount]); });
+  const key = 'enemy_1000_gopro_2', put = (u) => b.spawnEnemy(key, { pos: [u.tileR, u.tileC], mods: { hpMul: 1000, speedMul: 0 } });
+  const far = b.spawnEnemy(key, { pos: [1, 1], mods: { hpMul: 1000, speedMul: 0 } });
+  b.step();
+  const u = make(RANGED), t0 = b.time;
+  while (b.time < t0 + 1) b.step();
+  const [, target, amount] = seen.find((x) => x[0] === u);
+  assert.equal(target, far);
+  near(amount, u.s.atk * V(FOCUS).atk, 'ATK');
+  for (const id of [RANGED, TRAP]) {
+    const x = make(id), e = put(x);
+    b.step();
+    b.kill(x, null);
+    near(e.buffs.find((s) => s.status === 'stun')?.timeLeft, V(COMBO).t, id);
+  }
+  done();
+});
+
 test('every relic of the table: a summon carries something of it only if its text says 我方…单位', () => {
   const texts = new Map(ASCENSION_RELICS.map((r) => [r.id, r.desc]));
   let reached = 0;
@@ -148,8 +170,8 @@ test('every relic of the table: a summon carries something of it only if its tex
     b.emit('tick', { dt: 0 });
     piece.blocking = [];
     const got = [piece, make(RANGED)].some((u) => u.buffs.some((x) => x.key.startsWith('relic:')));
-    // 铁卫-垒沙 and the two of the distance have no buff, the 自然回复 texts name no unit
-    if (got) { reached++; assert.match(texts.get(id), /我方(近战|远程)?单位|所有自然回复技能/, id); } else if (![SAND, CHAINSAW, SCOPE].includes(id)) assert.doesNotMatch(texts.get(id), /(所有|，|^)我方(近战|远程)?单位/, id);
+    // 铁卫-垒沙, the two of the distance, “聚焦” and “荣耀套餐” have no buff, the 自然回复 texts name no unit
+    if (got) { reached++; assert.match(texts.get(id), /我方(近战|远程)?单位|所有自然回复技能/, id); } else if (![SAND, CHAINSAW, SCOPE, FOCUS, COMBO].includes(id)) assert.doesNotMatch(texts.get(id), /(所有|，|^)我方(近战|远程)?单位/, id);
     done();
   }
   assert.ok(reached >= 20, `${reached}`);

@@ -2417,7 +2417,7 @@
   "鳞皮壳盾": "Finshell Shield",
   "我方远程单位每次部署时获得护盾，可抵挡{hits}次伤害": "Allied ranged units gain a Shield against {hits} {hits|hit|hits} on every deployment",
   "“聚焦”": "'Focus'",
-  "干员再部署时，对随机一名敌人及其周围造成相当于自身攻击力{atk}%的法术伤害": "An operator deployed again deals Arts damage equal to {atk}% of its ATK to a random enemy and those around it",
+  "战斗开始后每次部署我方单位时，对随机一名敌人及其周围造成相当于该单位攻击力{atk}%的法术伤害": "Each time an allied unit is deployed after the battle starts, it deals Arts damage equal to {atk}% of its ATK to a random enemy and those around it",
   "“荣耀套餐”": "'Glory Pack'",
   "我方单位被击倒时，周围4格的敌人晕眩{t}秒": "When an allied unit is defeated, enemies in the 4 adjacent tiles are Stunned for {t}s",
   "鸣脊兽": "Singing Spinebeast",
