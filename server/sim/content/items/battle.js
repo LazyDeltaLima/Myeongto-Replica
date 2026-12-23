@@ -145,7 +145,7 @@ function ultimateHammer(battle, u, p, S) {
   const atk = num(p.atk_per_hammer) * (1 + teamHammers(battle, u).size);
   if (atk) S.stat('ultimate', directMods({ atk }));
   // the template's CreateEffect map_act1autochess_reinforce_02 on the carrier (display only)
-  S.on('deploy', (c) => { if (c.unit === u) tplFx(battle, u, 'map_act1autochess_reinforce_02', u); });
+  for (const ev of /** @type {const} */ (['deploy', 'rejoin'])) S.on(ev, (c) => { if (c.unit === u) tplFx(battle, u, 'map_act1autochess_reinforce_02', u); });
   if (onField(u)) tplFx(battle, u, 'map_act1autochess_reinforce_02', u);
 }
 const HAMMER = { [STEAM_BUFF]: late(ultimateHammer) };
@@ -417,6 +417,8 @@ function hammerHooks(battle, u, hs) {
     for (const h of hs.all) dropLateHook(battle, h);   // gained anew with the other items
     hammerRefresh(battle, u, hs);
   });
+  // the global buffs taken anew (Battle.rejoinGlobalBuffs): her own locks are new ones — a lent hammer is no global buff
+  S.on('rejoin', (c) => { if (c.unit === u) for (const h of hs.all) if (!h.lateHook) h.spentAt = null; });
   // 灼燃: arts damage also deals burn (元素损伤) = damage_scale × damage, per buff — not on a killing blow (the hook runs
   // before the kill, at 0 HP: no burst on the corpse)
   S.on('damaged', (c) => {
@@ -500,7 +502,7 @@ const BY_ITEM = {
     if (!unitBonds(u, battle).includes('victoriaShip')) return;
     const p = bp(rec, STEAM_BUFF);
     if (p) giveHammers(battle, u, p, S);
-    S.on('deploy', (c) => { if (c.unit === u) tplFx(battle, u, 'map_act1autochess_reinforce_02', u); });
+    for (const ev of /** @type {const} */ (['deploy', 'rejoin'])) S.on(ev, (c) => { if (c.unit === u) tplFx(battle, u, 'map_act1autochess_reinforce_02', u); });
     if (onField(u)) tplFx(battle, u, 'map_act1autochess_reinforce_02', u);
   },
   // 骑士戒律 (卡西米尔): skill start ⇒ 20 s aura: enemies in range ASPD ×attack_speed, move ×move_speed;

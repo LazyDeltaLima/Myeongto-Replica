@@ -353,6 +353,10 @@ test('onstart (砾 143 / 瑕光 106 / 史尔特尔 107 / 锏 155): every deploy,
     for (let i = 1; i < n; i++) { h.b.retreat(u, { reason: 'test' }); h.b.redeploy(u, { free: true }); h.step(1); }
     return gains(h);
   };
+  // the global buff's ON_BUFF_START again without a deployment (Battle.rejoinGlobalBuffs: 烛煌's fall and rise)
+  const again = battle({ units: [{ id: 'op', g: ['garrison_143_a'], row: 10, col: 4 }], bonds: { kazimierzShip: B(0) } });
+  again.b.rejoinGlobalBuffs(again.unit('op'));
+  assert.deepEqual(gains(again), { kazimierzShip: 2 }, 'the global buffs taken anew: one more');
   assert.deepEqual(deploys('garrison_143_a', 3, { kazimierzShip: B(0) }), { kazimierzShip: 3 });
   assert.deepEqual(deploys('garrison_143_b', 3, { kazimierzShip: B(0) }), { kazimierzShip: 6 });
   assert.deepEqual(deploys('garrison_107_a', 9, { raidShip: B(0) }), { raidShip: 50 }, '史尔特尔 8 × 7 capped at 50');

@@ -3750,9 +3750,27 @@ AUTO 스킬은 스킬 시작(`[trig]`) 경로뿐이었다. 瑕光 S1(`skchr_blem
 - **원인**: 쓰러짐 버프 `blaze2:downed`가 `disarm`만 걸었다. `disarm`은 평타 루프(`ai.js updateAlly`)만 막고, 스킬은 그 밖에서 켜진다 — MANUAL S3는
   자동 조작(`Skill.autoTrigger`, rangeId 4-11 칸에 적만 있으면 됨), S2도 같은 길. 쓰러진 채 S3가 켜지면 초당 3% 체력 손실이 3% 재생과 상쇄돼 일어나지 못했다.
 - **변경**: 쓰러짐 버프에 `silence`를 더함(`server/sim/content/kits/ops/op-blaze2.js`) — 傀儡师 <替身>(`professions.js`, 「不进行普通攻击」)과 같은 꼴.
-  쓰러지는 순간 켜져 있던 스킬은 예전처럼 끝냄. SP는 계속 참(PRTS 재능 문구에 SP 언급 없음) **[ASSUMED]**. 화면은 그대로(버프 플래그는 상태 아이콘에 안 실림 — `snapshot.js flagsOf`, `protocol.js`의 `silenced`는 적 카드만).
+  쓰러지는 순간 켜져 있던 스킬은 예전처럼 끝냄. SP는 그대로 남고 계속 참(공식 클라에서 확인, 아래 「블레이즈 디 이그나이팅 스파크 재능 2의 쓰러짐과 일어남」). 화면은 그대로(버프 플래그는 상태 아이콘에 안 실림 — `snapshot.js flagsOf`, `protocol.js`의 `silenced`는 적 카드만).
 - 테스트 `test/sim/blaze2-downed-skill.test.js`(S1–S3: 쓰러진 동안 SP를 채워도 시전·공격 없음, 일어난 뒤 다시 시전; 고치기 전 S2·S3 실패).
   golden: roster-013(烛煌이 일어나 싸움). hidden-boss_9-solo는 「假想敌：铳 【最终之罚】 돌진 속도·추적」 수정 뒤의 판에서는 바뀌지 않음.
+
+## 블레이즈 디 이그나이팅 스파크 재능 2의 쓰러짐과 일어남 (2026-12-23, 공식 클라에서 확인)
+
+`char_1040_blaze2` 재능 绝处重燃. 근거: charpack 프리팹의 `CommonAbilities`(`blaze2[to_reborn_state]`·`blaze2[to_default_state]`)와 버프 템플릿, `Nodes.ClearAllBuffs`·`BuffContainer.ClearWithWhiteList`·
+`Character.OnRallyPointLikeReborn`·`BattleController.OnRallyPointLikeReborn`.
+- **쓰러짐**: 치명타가 `blaze2_t_2[reborn_state]`(보호막·재생, 기절·빙결·수면 면역)와 0.3초 무적·불사를 주고 `blaze2[to_reborn_state]`를 시전한다. 첫 자식 `SwitchBegin`이 붙이는 것은 셋 —
+  `blaze2_switchbegin`(공격·스킬 불가, 치료 불가), `blaze2_reborn[block_zero]`, `blaze2_switchbegin[inv]`(`inv_duration` 0.3초, 무적·불사). `blaze2[reborn_start]`(SP를 비우는 템플릿)는 프리팹 어디에도 없다 → **SP는 그대로**.
+  - `blaze2_switchbegin`은 시작할 때 버프를 모두 지운다(남기는 것: 자기 재능 버프와 `isDurableBuff`). 우리: 시간이 정해진 버프와 상태 이상을 준 쪽과 상관없이 끝낸다. 시간 없는 버프는 남긴다 —
+    자기 재능·특성·모듈은 모드가 바뀔 때, 오라는 부활 사건에서 다시 붙는다(다시 붙기까지의 빈틈은 만들지 않는다).
+  - 지우기는 치명타 처리가 끝난 뒤(다음 틱)다. 같은 치명타에 쓰인 견고한 빅토리아 해머의 8초 불사도 그때 지워진다.
+- 인형사 둘의 교대(`kazema_switchbegin`·`_switchend`, `ghost2_…`)도 같은 노드를 쓰지만 우리 `professions.js`는 아직 상태 이상만 지운다.
+- **전역 버프 다시 붙이기** (`Battle.rejoinGlobalBuffs`, 훅 `rejoin`): `OnRallyPointLikeReborn`은 전역 버프(맹약·장비·특질·전략)를 모두 뗐다가 다시 붙인다 → ON_BUFF_START가 다시 돌고 버프 자신의 셈·잠금이 처음부터다.
+  ON_OWNER_BORN·ON_OWNER_LOCATE는 없다(신속 작전 식량의 SP는 다시 안 줌). 때는 셋: 쓰러질 때, `[inv]`가 끝날 때, 일어난 뒤(`blaze2_reborn_animation_finish[reverse]`).
+  그래서 배치 때 맹약 층을 주는 특질(`act2autochess_gar_event_onstart`)·카시미어 배치 수·시라쿠사 공격 속도 시간·장비의 중첩과 한 번뿐인 잠금이 세 번 다 다시 돈다.
+- **일어남**: HP가 가득 차면 바로 기절(1.7칸)을 걸고 `Revive_End` 클립(0.8초) 동안 무적·불사·공격/스킬 불가(`blaze2_back_to_default`), 클립이 끝나야 모드가 돌아오고 보호막도 그때 사라진다. 전에는 가득 찬 순간 바로 싸웠다.
+- **재능 1의 회복**은 쓰러져 있어도 들어간다(`blaze2_t_1`의 `HealViaMaxHpRatio` `_ignoreHealFree`). 다른 치료·흡혈은 안 된다. 전에는 막았다.
+- golden: 그녀가 쓰러지는 여섯 시나리오가 움직임 — roster-013, act3-roster의 021·057·059, bond-yanShip-high, hidden-boss_9-solo(이펙트 golden은 roster-013).
+- 테스트·재발 방지: `test/sim/blaze2-downed-skill.test.js`(지우기·면역·다시 붙이는 때·클립 길이, 실제 매치 경로), `test/content/feedback5-blaze-hammer.test.js`, `test/content/garrisons_battle.test.js` 「onstart」, `test/content/kits_t5.test.js`.
 
 ## 伺夜 S2 领袖的馈赠 회복은 물 때 (2026-10-21, 클라 버프 템플릿)
 
@@ -3965,10 +3983,8 @@ upstream `6ab24682` → master `c9d804f4`·dev `06a92237` 대조에서 받은 �
 - 남은 차이(공식 동작은 앎): ① (풀림 2026-12-12 — 위 「버프 목록의 차례」; 재발 방지: `test/sim/remove-buff.test.js` 「event priority …」.)
   ② 엔진에 사건이 없는 버프 그릇 사건(배치·자리 이동 `OnOwnerBorn`·`OnOwnerLocate` — 새로 서는 유닛이나 버프를 다 지우는 이동이라 기다리는 끝이 없음, 부활
   `OnOwnerReborn`·소환물 모드 전환 `allyMode` 등 키트가 하는 사건)은 검사하지 않는다 — 끝은 늦어도 그 유닛의 다음 버프 틱. ③ `removeBuff`를 쓰는 키트 가운데
-  공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 적 템플릿 대조(2026-12-12)에서 찾은 것은 위 키트로 모두 옮겼다. 슈(`char_2025_shu`) S3의 `[enemy][leave]` → `[enter]` 끝(수 −1)은 칸 사건 셈으로 옮김(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」 「땅 위 적」 셈). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다 —
-  `blaze2_t_2[reborn_state][trigger]`(HP 가득)가 능력 `blaze2[to_default_state]`를 바로 시전하고 그 블랙보드를 `CauseStun`에 넘김; 끝 사건은
-  `blaze2_switchbegin[inv]`의 `OnRallyPointLikeReborn`(전역·덱 버프를 다시 붙임)뿐이고, 우리는 쓰러질 때 버프를 지우지 않아 다시 붙일 것이 없다(쓰러질 때의
-  `ClearAllBuffs`는 bundles 줄).
+  공식 끝이 `FinishBuffsById`·`FinishBuff`인데 끝 사건(소리·이펙트·다른 버프)을 그 자리에서 내는 것 — 적 템플릿 대조(2026-12-12)에서 찾은 것은 위 키트로 모두 옮겼다. 슈(`char_2025_shu`) S3의 `[enemy][leave]` → `[enter]` 끝(수 −1)은 칸 사건 셈으로 옮김(diy.md 「선발 추가 슈·리·유넥티스·에벤홀츠」 「땅 위 적」 셈). 블레이즈 디 이그나이팅 스파크 재능 되살아남의 기절은 끝 사건이 아니다
+  (아래 「블레이즈 디 이그나이팅 스파크 재능 2의 쓰러짐과 일어남」).
 - golden(2026-12-12): roster-043(인형사 전환 끝의 HP 채움이 같은 틱의 다른 버프 피해 뒤로), hidden-boss_8-pair·coop2-ABYSS-10-boosted(보스 `downed` 끝 앞에
   같은 틱의 지속 피해 한 번) — 모두 시간이 다 된 버프의 끝이 버프 틱 끝으로 간 것. 같은 날 사건 검사 뒤: roster-043·hidden-boss_8-pair가 다시 움직임 —
   유닛의 버프 틱 안에서 다른 버프의 지속 피해가 그 유닛을 칠 때, 시간이 다 된 버프(인형사 전환, 보스 `stun`·`boss:downed`)가 피해 계산
@@ -4861,7 +4877,8 @@ upstream 개발 브랜치(0.3.4 개발분)의 버그 수정 중 판정에서 받
   - **불사인지 안 보는 것**: 견고한 빅토리아 해머(`chess_item_3_09_e`), 블레이즈 디 이그나이팅 스파크의 재능 2, 벨로네 S3, Mon3tr S3, 기사 계율의 「스킬이 끝나면 쓰러짐」 표시.
   - 그래서 견고한 해머의 잠금은 그 배치의 첫 치명타에 늘 소모된다. 재능(위 목록과 인형 교대)은 같은 치명타에 함께 쓰이고, 모듈 특성·스킬의 구원은 해머의 8초 동안 남아 있다가 그 뒤에 쓰인다. 전투 중에 빌린 해머는 모듈 특성(우선순위 0)보다 뒤라 둘 다 쓰인다.
   - 불사(공식 `UNDEADABLE`)는 버프의 깃발 `undying` 하나다: 해머의 8초, 스펙터 S2·스펙터 디 언체인드 S2·Sharp S3, 기사 계율의 스킬 중, 인형 교대 2초, 수르트의 재능 뒤, 티티가 재운 아군, Mon3tr 귀환 뒤 1초. 치명타를 막는 훅을 따로 두지 않는다.
-  - 블레이즈 디 이그나이팅 스파크는 쓰러질 때 0.3초 동안 무적·불사다(`blaze2_t_2[undead]`, 재능 프리팹의 `inv_duration`).
+  - 블레이즈 디 이그나이팅 스파크는 쓰러질 때 0.3초 동안 무적·불사다(`blaze2_t_2[undead]`, 재능 프리팹의 `inv_duration`). 그 치명타에 함께 쓰인 견고한 해머는 8초 불사가 바로 지워지고
+    잠금이 새로 생겨, 쓰러져 있는 동안의 다음 치명타에 다시 8초를 버틴다(「블레이즈 디 이그나이팅 스파크 재능 2의 쓰러짐과 일어남」).
   - 이전: 해머가 맨 뒤(−100)에서 다른 것이 막은 타격에는 남았다 — 블레이즈 디 이그나이팅 스파크가 먼저라는 관리자 결정 2026-10-07과 근거 없이 정해 두었던 수르트의 차례는 관리자 결정 2026-11-26(확인된 공식 로직이 이김)으로 걷음.
 - 근거(공식 클라에서 확인): `Entity.SetHpInternal`은 새 값이 0 이하면 `BuffContainer.OnBeforeTrySetHpZero`로 켜진 버프를 모두 돌린 뒤에 불사를 본다 · `ConsumeTrySetHpZeroModifier`는 이미 취소됐거나 (그 필드가 켜졌고) 불사면 거짓이라 그 목록이 거기서 멈춘다 ·
   사건 우선순위는 버프가 덮어쓰지 않으면(`overrideOnEventPriority`) 템플릿 값 · 재능은 `Character.OnInit`, 전역 버프(장비)는 `Unit.OnBorn`의 `RegisterUnit`, 모듈 특성은 그 뒤 `Character.OnBorn`에서 붙고 인형사의 `kazema_tr`·`ghost2_tr`는 프리팹의 `Talents/-1`에 있다 ·

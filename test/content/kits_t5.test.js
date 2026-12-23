@@ -1,5 +1,6 @@
 // Tier-5 operator kits (server/sim/content/kits/ops/op-*.js of the tier-5 chess): every chess runs a real battle through the harness and its
 // signature effect is asserted with numbers taken from its own blackboards (normal Lv4 / elite Lv7).
+import { REVIVE_END } from '../../server/sim/content/kits/ops/op-blaze2.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
@@ -185,9 +186,10 @@ test('烛煌 S3: its target and the enemies within the 1.7 splash, BAT −1.3 s,
   const e2 = h.b.enemies[1];
   h.b.dealDamage(null, e2, { type: 'element', element: 'burn', amount: 1000 });
   assert.equal(tagged(h, 'blazeMelt', e2).length, 1, '熔点引爆 still hits while she is downed');
-  assert.ok(u.hp - downHp < u.s.maxHp * t0.hp_ratio * 0.5, '… but its heal does not reach her (无法被治疗)');
+  assert.ok(u.hp - downHp > u.s.maxHp * t0.hp_ratio * 0.9, '… and its heal passes her 禁疗 (blaze2_t_1 HealViaMaxHpRatio `_ignoreHealFree`)');
+  assert.equal(h.b.heal(u, u, 500, { self: true }), 0, 'no other heal does');
   u.hp = u.s.maxHp;
-  h.run(0.3);
+  h.run(REVIVE_END + 0.2);
   assert.ok(!u.hasBuff('blaze2:downed'), 'revived');
   assert.equal(u.form, null);
   assert.ok(h.eventsOf('fx').some((x) => x[1] === 'revive' && x[4]?.id === u.id && x[4].form === null));
@@ -1319,7 +1321,9 @@ test('烛煌 T2 绝处重燃: the revive stuns enemies within 1.7 tiles (PRTS)',
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.ok(u.hasBuff('blaze2:downed'));
   u.hp = u.s.maxHp;
-  h.run(0.3);
+  h.run(0.1);
+  assert.ok(near.s.flags.stun && u.hasBuff('blaze2:downed'), 'the stun comes as the rise starts, not at its end');
+  h.run(REVIVE_END + 0.1);
   assert.ok(!u.hasBuff('blaze2:downed'));
   assert.ok(near.s.flags.stun, '1.6 tiles away: stunned');
   assert.ok(!far.s.flags.stun, '1.8 tiles away: not stunned');

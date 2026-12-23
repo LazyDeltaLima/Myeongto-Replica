@@ -158,7 +158,7 @@ export function installReaders(battle, by) {
   const live = list.filter((it) => it.key !== ATTR && it.key !== ONSTART);
   const atDeploy = byUnit(list.filter((it) => it.key === ATTR));
   if (atDeploy.size) {
-    battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {
       const arr = atDeploy.get(unit);
       if (arr) for (const it of arr) applyReader(battle, it);
     });
@@ -174,7 +174,7 @@ export function installReaders(battle, by) {
   const onstart = by.get('act2autochess_gar_eff_attrByBond_add_onstart');
   if (onstart) {
     const m = byUnit(onstart);
-    battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {
       const arr = m.get(unit);
       if (!arr) return;
 

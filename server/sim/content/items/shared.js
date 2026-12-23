@@ -30,7 +30,7 @@ import { mitigate, hasHp } from '../../damage.js';
  * @typedef {{ tags?: readonly string[] | null, type?: string, amount?: number, defIgnorePct?: number, defIgnoreFlat?: number,
  *   resIgnorePct?: number, resIgnoreFlat?: number, [key: string]: unknown }} DmgLike
  * The hooks an item behaviour registers through its Scope (`S.on(name, fn)`), with their payloads.
- * @typedef {{ deploy: DeployEv, death: DeathEv, kill: KillEv, skillStart: SkillEv, skillEnd: SkillEv, ammoUsed: SkillEv & { left: number },
+ * @typedef {{ deploy: DeployEv, rejoin: DeployEv, death: DeathEv, kill: KillEv, skillStart: SkillEv, skillEnd: SkillEv, ammoUsed: SkillEv & { left: number },
  *   statusApplied: StatusEv, beforeStatus: BeforeStatusEv, hit: HitEv, damaged: DamagedEv, attack: AttackEv,
  *   fatal: FatalEv, heal: HealEv, voidHeal: HealEv, voidHit: VoidHitEv }} ItemHooks
  * `voidHeal`: a heal its target's 禁疗 refused (damage.js heal, `amount` 0).

@@ -70,6 +70,7 @@ export const BUFFS = {
   act1autochess_equip_acarm057_global_buff: late(function chess_item_4_08_e(battle, u, p, S, rec) {
     const cap = Math.floor(num(p.max_trigger_cnt, 3));
     let seq = -1, n = 0, rolled = -1;
+    S.on('rejoin', (c) => { if (c.unit === u) n = 0; });
     S.on('ammoUsed', (c) => {
       if (c.unit !== u || !(c.left <= 1) || !c.skill || rolled === c.skill.activations) return;
       if (u.deploySeq !== seq) { seq = u.deploySeq; n = 0; }

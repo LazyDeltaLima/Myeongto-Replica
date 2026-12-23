@@ -116,6 +116,7 @@ export const BUFFS = {
       } else battle.removeBuff(u, key);
     };
     S.on('deploy', (c) => { if (c.unit === u) check(!!c.initial); });
+    S.on('rejoin', (c) => { if (c.unit === u) check(false); });
     if (onField(u)) check(false);
   }),
   // 休眠子裔: each damage instance the carrier deals ⇒ heal self hp_ratio × max HP. Client buff graph

@@ -39,7 +39,8 @@ function installKazimierz(battle, pid, bb, members) {
     for (const u of members) S.passiveBuff(battle, u, 'bond:kazimierz', S.directMods({ atk: bonus }));
   };
   st.applies.push(apply);
-  battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+  // (`rejoin`: ON_BUFF_START again without a deployment, Battle.rejoinGlobalBuffs)
+  for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {
     if (!S.isOp(unit) || unit.ownerId !== pid) return;
     st.deploys++;
     for (const f of st.applies) f();
@@ -128,7 +129,8 @@ function installKazimierzAct3(battle, pid, bb, members) {
     if (bonus > 0) for (const u of members) S.passiveBuff(battle, u, 'bond:kazimierz', S.directMods({ atk: bonus }));
   };
   st.applies.push(apply);
-  battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+  // (`rejoin`: ON_BUFF_START again without a deployment, Battle.rejoinGlobalBuffs)
+  for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {
     if (!S.isOp(unit) || unit.ownerId !== pid) return;
     st.deploys++;
     for (const f of st.applies) f();
@@ -140,7 +142,7 @@ function installKazimierzAct3(battle, pid, bb, members) {
   /** @type {Map<Unit, number>} */
   const until = new Map();
   // [ex_damage] (EXTEND): from the member's arrival (kazimierz_power ON_BUFF_START) and every skill cast
-  battle.on('deploy', (/** @type {DeployEv} */ { unit }) => { if (memberSet.has(unit)) until.set(unit, battle.time + dur); });
+  for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => { if (memberSet.has(unit)) until.set(unit, battle.time + dur); });
   battle.on('skillStart', (/** @type {SkillEv} */ { unit }) => { if (memberSet.has(unit)) until.set(unit, battle.time + dur); });
   const onDmg = (/** @type {DamagedEv} */ c) => {
     const u = /** @type {Unit} */ (c.source), t = c.target, dmg = c.dmg;

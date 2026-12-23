@@ -160,6 +160,7 @@ export const BUFFS = {
     // "first skill end" per deployment: client buff template act1autochess_acarm103_buff resets has_used_skill on
     // ON_BUFF_START (every deployment) and ON_SKILL_FINISH gives `sp` only while it is 0 (until 2026-10-11: once per battle)
     let doneSeq = -1;
+    S.on('rejoin', (c) => { if (c.unit === u) doneSeq = -1; });
     S.on('skillEnd', (c) => {
       if (c.unit !== u || doneSeq === u.deploySeq || c.reason === 'death' || !memberOf(battle, u, 'sargonShip')) return;
       doneSeq = u.deploySeq;

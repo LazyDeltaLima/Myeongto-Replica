@@ -1800,15 +1800,15 @@
       "bossHpLeft": null,
       "rngDraws": 1,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":21,"total":21,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":260651,"bossDmg":0,"heal":5305,"deaths":1,"layerGains":{}}},
+      "players": {"p1":{"killed":21,"total":21,"perfect":true,"leaks":0,"leaksUncounted":0,"coins":0,"dmg":260651,"bossDmg":0,"heal":5111,"deaths":1,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_4_17_b",1,"uniequip_002_hsguma",3864.3,1,8,0,5196,0,0,1,0],
-        ["p1",2,"op","chess_char_6_03_b",2,"uniequip_002_yu",4070,1,6,0,0,0,470,0,1],
+        ["p1",2,"op","chess_char_6_03_b",2,"uniequip_002_yu",4070,1,6,0,0,0,276,0,1],
         ["p1",3,"op","chess_char_3_03_b",1,"uniequip_002_swire",2087.8,1,9,0,0,0,0,0,0],
         ["p1",4,"op","chess_char_3_04_b",1,"uniequip_002_swire2",2555.3,1,11,1,710,674,0,1,0],
         ["p1",5,"op","chess_char_1_03_b",1,"uniequip_002_leizi",1530.1,1,4,0,60227,0,0,4,1],
         ["p1",6,"op","chess_char_2_04_b",1,"uniequip_002_grabds",1397,1,5,0,0,0,0,0,0],
-        ["p1",7,"op","chess_char_5_03_b",2,"uniequip_002_blaze2",0,0,12,2,28865,2871,1058,5,1],
+        ["p1",7,"op","chess_char_5_03_b",2,"uniequip_002_blaze2",0,0,12,2,28865,2677,1058,5,1],
         ["p1",8,"op","chess_char_5_12_b",0,"uniequip_002_dusk",1965.7,1,7,3,5824,0,0,3,9],
         ["p1",9,"op","chess_char_5_23_b",1,"uniequip_002_reckpr",1771,1,10,0,0,3379,3777,5,1],
         ["-","~1","device","trap_1105_accrate",null,null,100,1,1,0,0,0,0,0,null],
@@ -1826,11 +1826,11 @@
         ["p1","~7","token","token_10031_swire2_gdtrap",null,null,1000,0,120,1,6508,0,0,0,null],
         ["p1","~8","token","token_10031_swire2_gdtrap",null,null,1000,1,127,0,16428,0,0,0,null]
       ],
-      "enemies": {"enemy_1019_jshoot_2":[7,7,0,3578,47029],"enemy_1381_winman":[9,9,0,0,129890],"enemy_1389_winbab_2":[5,5,0,8813,87091]},
-      "hooks": [1,44,2558,115,115,174,194,954,23,29,21,20,3,7423,25,12,21,0,1,24,0,4,0],
+      "enemies": {"enemy_1019_jshoot_2":[7,7,0,3384,47029],"enemy_1381_winman":[9,9,0,0,129890],"enemy_1389_winbab_2":[5,5,0,8813,87091]},
+      "hooks": [1,44,2558,115,115,174,194,948,23,29,21,20,3,7423,25,12,21,0,1,24,0,4,0],
       "events": {"atk":115,"deploy":20,"die":29,"dmg":166,"engage":7,"face":37,"fx":71,"heal":15,"skill":45,"spawn":44,"status":40,"swing":163,"voidHit":16},
       "fx": {"burst":4,"champagneBomb":7,"coin":12,"downed":1,"firewall":1,"splash":3,"stacks":12,"summon":9,"swire2Throw":8,"tokenMode":7,"yanyouFlame":5,"yanyouSummon":2},
-      "snaps": "1d192017 5140c78c cedd5d68 1cdee1d6 dbbfb884 131a3a50 304d09f9 1a3ddcbd 5c17e668"
+      "snaps": "1d192017 5140c78c cedd5d68 5d7c0170 7138500f 5b0940d3 596b59de 78652ece 01a0d0af"
     }
   }
 }

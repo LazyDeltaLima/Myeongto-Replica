@@ -174,7 +174,7 @@ const BY_KEY = {
     // act1autochess_band17_buff: ON_BUFF_START gives the unit [core] and [self], which 0.1 s later puts [check] on every
     // unit of the same player side — whichever of the two stands further left loses its [core]): it keeps [core] only
     // if no unit of the player stands further right, and takes it from every unit left of it
-    battle.on('deploy', (/** @type {DeployEv} */ c) => {
+    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ c) => {
       const u = c.unit;
       if (!begun || !u || u.ownerId !== ps.playerId || u.side === 'enemy' || u.kind === 'device') return;
       chosen.add(u);
@@ -476,7 +476,7 @@ const MARK_BY_KEY = {
     };
     let begun = false;
     battle.on('battleStart', () => { begun = true; battle.after(0.1, judge, { owner: u }); });
-    battle.on('deploy', (/** @type {DeployEv} */ c) => {
+    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ c) => {
       if (!begun || c.unit !== u) return;
       core = false;
       const seq = u.deploySeq;

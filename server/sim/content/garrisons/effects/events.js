@@ -208,7 +208,7 @@ export const EVENTS = {
     // the kill count (current_cnt) starts again at 0 on every deployment: the client's buff graph zeroes it on
     // ON_BUFF_START — a 【移动】 (`deploy` with move) too: officially a new character (Character.MoveLikeRespawnSelf)
     // that takes the global buff again
-    battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {
       const arr = m.get(unit);
       if (arr) for (const it of arr) it.cnt = 0;
     });
@@ -299,7 +299,8 @@ export const EVENTS = {
 
   act2autochess_gar_event_onstart(battle, list) {
     const m = byUnit(list);
-    battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+    // (`rejoin`: the global buff's ON_BUFF_START again without a deployment, Battle.rejoinGlobalBuffs)
+    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {
       const arr = m.get(unit);
       if (arr) for (const it of arr) fire(battle, it);
     });

@@ -112,6 +112,20 @@ export class BattleTiles {
   }
 
   /**
+   * `unit` takes the battle's global buffs anew where it stands, without a deployment — the official client's
+   * `Character.OnRallyPointLikeReborn` → `BattleController.OnRallyPointLikeReborn` (공식 클라에서 확인): every global buff (bonds,
+   * items, 特质, bands) is taken off the unit (`TryRemoveBuff`) and put on again (`TryAddBuff`), so each starts over: its
+   * ON_BUFF_START runs again, its own counters and once-only locks are new. What counts on the field or the player (bond
+   * layers, kazimierz_born) goes on. No ON_OWNER_BORN / ON_OWNER_LOCATE: a 'deploy' effect those give does not repeat.
+   * Hook `rejoin` { unit }; docs/rules/sim.md 「블레이즈 디 이그나이팅 스파크 재능 2의 쓰러짐과 일어남」.
+   * @param {Unit} unit
+   * @this {Battle}
+   */
+  rejoinGlobalBuffs(unit) {
+    if (unit.alive && unit.deployed && this._hooks.rejoin) this.emit('rejoin', { unit });
+  }
+
+  /**
    * A tile no automatic placement may take (the 突袭 landing tile, tactical points, summon / device tiles): a living
    * unit stands on it, a unit on the field holds it (holdTile), or it is the rest tile (restTile) of an ally piece that has not deployed yet or waits to
    * redeploy — the tile a knocked-out operator lies on ("倒地干员所在地块…所有我方单位在此处的部署行为将被阻止", PRTS

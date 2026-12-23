@@ -26,7 +26,7 @@ function installSiracusa(battle, pid, bb, members) {
   const memberSet = new Set(members);
   const six = reached(battle, pid, 'siracusaShip', bb.power_bond_char_cnt);
   const end = num(bb.end_duration, 0);
-  battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+  for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {   // (rejoin: Battle.rejoinGlobalBuffs)
     if (!memberSet.has(unit)) return;
     const L = S.bondLayers(battle, pid, 'siracusaShip');
     const dur = num(bb.base_duration, 0) + num(bb.duration_per_stack, 0) * L;
@@ -74,7 +74,7 @@ export const SIRACUSA_STATUSES = Object.freeze(['stun', 'fear', 'attract', 'cold
 /** @type {BondInstaller} */
 function installSiracusaAct3(battle, pid, bb, members) {
   const memberSet = new Set(members);
-  battle.on('deploy', (/** @type {DeployEv} */ { unit }) => {
+  for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => {   // (rejoin: Battle.rejoinGlobalBuffs)
     if (!memberSet.has(unit)) return;
     const L = S.bondLayers(battle, pid, 'siracusaShip');
     const dur = num(bb.base_duration) + num(bb.duration_per_stack) * L;

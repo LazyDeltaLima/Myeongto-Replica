@@ -610,7 +610,7 @@ export function install(battle) {
   // 灵巧 aura: judged on every deployment of one of the player's operators (the initial ones included), a 【移动】
   // (`deploy` with move: true) too — the official one is a new character, whose global buffs start again
   if (has(ID.skillful)) {
-    battle.on('deploy', (/** @type {DeployEv} */ c) => {
+    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ c) => {
       const u = c.unit, st = u && byPid[u.ownerId];
       if (!st || !st.tiers[ID.skillful] || u.kind !== 'op') return;
       judgeAura(battle, st, u);

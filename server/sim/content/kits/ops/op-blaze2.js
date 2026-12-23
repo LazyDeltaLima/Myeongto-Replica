@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-blaze2.js — 烛煌 (char_1040_blaze2) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { COLS, FATAL_PRIO } from '../../../constants.js';
+import { COLS, FATAL_PRIO, TICK } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
 import {
   AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
@@ -14,8 +14,17 @@ import { shotCollider } from '../shared/tier1.js';
 
 /** 烛煌 绝处重燃 "使附近的敌人晕眩" radius (tiles). PRTS 备注: 1.7. */
 const NEARBY_RADIUS = 1.7;
-/** 烛煌 绝处重燃: 不死 and 无敌 as she goes down (s) — the talent prefab's own blackboard `inv_duration` (buff blaze2_t_2[undead]). */
-const DOWN_UNDEAD = 0.3;
+/** 烛煌 绝处重燃: 不死 and 无敌 as she goes down (s) — the talent prefab's own blackboard `inv_duration` (buffs blaze2_t_2[undead],
+ *  then blaze2_switchbegin[inv]). */
+const DOWN_INV = 0.3;
+/** 烛煌 绝处重燃: the rise (s) — RebornAnimation casts her Revive_End clip (`_timeMode` 1: its own length, data/assets.json). */
+export const REVIVE_END = 0.8;
+/** While she is down and rising: the immunities of blaze2_t_2[reborn_state], blaze2_switchbegin and blaze2_back_to_default. */
+const DOWN_IMMUNE = new Set(['stun', 'freeze', 'sleep']);
+/** The flags of blaze2_switchbegin[inv] and blaze2_back_to_default. */
+const INV_FLAGS = { undying: true, invulnerable: true, disarm: true, silence: true, noHeal: true, healFree: true, isolated: true };
+/** Buffs of the global buffs (bonds, items, 特质, bands, relics): the fall takes them off and puts them on again (rejoinGlobalBuffs). */
+const GLOBAL_BUFF = /^(bond|item|gar|band|relic|ascln):/;
 /** 烛煌 S3's bolt (its collider's radius is the splash around the target: PRTS 技能3 备注 "攻击溅射半径1.7"). */
 const S3_SHOT = 'projectile_chr_blaze2_s3';
 
@@ -140,13 +149,14 @@ export default {
           battle.on('elementBurst', (c) => {
             if (c.element !== 'burn' || !on(unit) || c.target.side !== 'enemy') return;
             elementHit(battle, unit, c.target, unit.s.atk * num(t0.ep_damage_scale), 'blazeMelt', 'burn');
-            // 绝处重燃: "倒地期间…无法被治疗" — the meltdown heal does not reach her while downed
-            if (!unit.mem.downed) battle.heal(unit, unit, unit.s.maxHp * num(t0.hp_ratio), { self: true });
+            // (blaze2_t_1's HealViaMaxHpRatio has `_ignoreHealFree`: it reaches her through the 禁疗 of 倒地 too)
+            battle.heal(unit, unit, unit.s.maxHp * num(t0.hp_ratio), { self: true, ignoreHealFree: true });
             battle.fx('meltdown', { x: c.target.x, y: c.target.y, id: c.target.id });
           }, { owner: unit });
         } },
         { install(battle, unit) { // 绝处重燃
-          battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.downed = false; }, { owner: unit });
+          battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.downed = unit.mem.rising = false; }, { owner: unit });
+          battle.on('beforeStatus', (c) => { if (c.target === unit && unit.mem.downed && DOWN_IMMUNE.has(c.status)) c.cancel = true; }, { owner: unit });
           // downed is a model form (render/units.js FORMS: Revive_Begin, Revive_Idle, Revive_End); a knock-out ends it
           battle.on('death', (c) => { if (c.unit === unit && unit.form === 'downed') unit.form = null; }, { owner: unit });
           battle.on('fatal', (c) => {
@@ -156,23 +166,45 @@ export default {
             if (unit.skill?.active) unit.skill.end('downed');
             battle.releaseBlocked(unit);
             const dep = unit.deploySeq;
+            const here = () => unit.alive && unit.deployed && unit.deploySeq === dep && unit.mem.downed;
             // "倒地期间不能攻击": disarm holds the attack loop only — her skills cast outside it (MANUAL S3 by the automatic
-            // operations, Skill.autoTrigger; tick rules), so silence holds them too (as the 傀儡师 替身, professions.js).
-            // Maintainer report 2026-10-19: S3 cast while she was downed.
+            // operations, Skill.autoTrigger; tick rules), so silence holds them too (blaze2_switchbegin: FORCE_DISARMED,
+            // HEAL_FREE, SILENCED — no SP_RECOVER_STOPPED and no ClearCharacterSp: her 技力 stays and recovers).
             battle.addBuff(unit, {
-              key: 'blaze2:downed', visible: true, shield: num(t1.dynamic), interval: 0.2,
-              flags: { disarm: true, silence: true, noHeal: true },
+              key: 'blaze2:downed', visible: true, shield: num(t1.dynamic), interval: TICK,
+              flags: { disarm: true, silence: true, noHeal: true, healFree: true },
               mods: mods({ hpRegenRatio: num(t1.hp_recovery_per_sec_by_max_hp_ratio), blockCnt: -99 }),
-              onTick: ({ unit: u, buff }) => {
-                if (u.deploySeq !== dep || u.hp < u.s.maxHp - 1e-6) return;
-                battle.removeBuff(u, buff);
-                u.mem.downed = false;
+              onTick: ({ unit: u }) => {
+                if (!here() || u.mem.rising || u.hp < u.s.maxHp - 1e-6) return;
+                // full HP (blaze2_t_2[reborn_state][trigger]) casts blaze2[to_default_state]: the stun at once, then her
+                // Revive_End clip under blaze2_back_to_default; blaze2_reborn_animation_finish[reverse] ends the state
+                // after it (the barrier too) and she takes the global buffs anew
+                u.mem.rising = true;
                 u.form = null;
+                battle.addBuff(u, { key: 'blaze2:rising', flags: INV_FLAGS });
                 for (const e of battle.foesInRadius(u.x, u.y, NEARBY_RADIUS)) if (e.alive) battle.applyStatus(e, 'stun', { duration: num(t1.stun), source: u });
                 battle.fx('revive', { x: u.x, y: u.y, id: u.id, r: NEARBY_RADIUS, form: null });
+                battle.after(REVIVE_END, () => {
+                  if (!here()) return;
+                  battle.removeBuff(u, 'blaze2:rising');
+                  battle.removeBuff(u, 'blaze2:downed');
+                  u.mem.downed = u.mem.rising = false;
+                  battle.rejoinGlobalBuffs(u);
+                }, { owner: u });
               },
             });
-            battle.addBuff(unit, { key: 'blaze2:undead', duration: DOWN_UNDEAD, flags: { undying: true, invulnerable: true } });
+            battle.addBuff(unit, { key: 'blaze2:undead', duration: DOWN_INV, flags: { undying: true, invulnerable: true } });
+            // blaze2_switchbegin, cast by the lethal hit, comes on once that hit is over (its other savers have answered it):
+            // ClearAllBuffs — here every timed buff and every status, whoever gave it; her own lasting buffs and the auras
+            // come back in the client (the mode switch, the auras' 'reborn' event) and stay here —, then the global buffs
+            // anew, and once more as its [inv] runs out
+            battle.after(0, () => {
+              if (!here()) return;
+              battle._finishAllBuffs(unit, (b) => !!b.persist || b.key === 'blaze2:downed' || GLOBAL_BUFF.test(b.key) || !(b.status || Number.isFinite(b.timeLeft)));
+              battle.removeBuff(unit, 'item:hammer:undying');   // (the 不死 a 坚固维式重锤 opened on the same hit: a plain buff)
+              battle.rejoinGlobalBuffs(unit);
+              battle.addBuff(unit, { key: 'blaze2:undead', duration: DOWN_INV, flags: INV_FLAGS, onExpire: () => { if (here()) battle.rejoinGlobalBuffs(unit); } });
+            }, { owner: unit });
             unit.form = 'downed';
             battle.fx('downed', { x: unit.x, y: unit.y, id: unit.id, form: 'downed' });
           }, { owner: unit, priority: FATAL_PRIO.talent });

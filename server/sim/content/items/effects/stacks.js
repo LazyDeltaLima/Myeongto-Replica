@@ -43,6 +43,7 @@ export const BUFFS = {
       });
     };
     S.on('deploy', (c) => { if (c.unit === u) start(); });
+    S.on('rejoin', (c) => { if (c.unit === u) { seq = null; start(); } });
     S.on('damaged', (c) => { if (live && c.target === u && c.amount > 0 && c.type !== 'element' && !isHpLoss(c.dmg)) stop(); });
     if (onField(u)) start();
   }),
@@ -108,6 +109,7 @@ export const BUFFS = {
       if (n >= cap) S.buff(u, { key: 'item:kineticMax', visible: true, refresh: 'replace' });
     };
     S.on('deploy', (c) => { if (c.unit === u) fresh(); });
+    S.on('rejoin', (c) => { if (c.unit === u) { seq = null; fresh(); } });
     S.on('attack', (c) => { if (c.attacker === u) started(); });
     S.on('skillStart', (c) => { if (c.unit === u) started(); });
   }),
@@ -130,6 +132,7 @@ export const BUFFS = {
       battle.removeBuff(u, 'item:yanDagger');
     };
     S.on('deploy', (c) => { if (c.unit === u) fresh(); });
+    S.on('rejoin', (c) => { if (c.unit === u) { seq = null; fresh(); } });
     S.on('skillStart', (c) => {
       if (c.unit !== u) return;
       fresh();
@@ -176,6 +179,7 @@ export const BUFFS = {
       battle.fx('stacks', { x: u.x, y: u.y, id: u.id, buff: 'item:accel', n: k });
     };
     S.on('deploy', (c) => { if (c.unit === u) fresh(); });
+    S.on('rejoin', (c) => { if (c.unit === u) { seq = null; fresh(); } });
     // ON_OUTPUT_MODIFIER comes before the target's cancel and the graph has no `_filterModifierCancelled`: a hit on a 无敌 /
     // 沉睡 target counts too (`calc`)
     S.on('hit', (c) => { if (c.source === u && !isAddition(c.dmg)) stack(); }, 0, true);
