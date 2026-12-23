@@ -20,9 +20,6 @@ const of = (topic, ids) => ids.split(' ').map((id) => `rogue_${topic}_relic_${id
  * relic's handler; the feature stays hidden (shared/seasons.js HIDDEN_FEATURES) while one is left.
  */
 const TODO = {
-  // what is settled as the battle starts
-  constant: [...of(1, 'a20 a11 sp05 n05 q13 q14 a21 q16 a31 a13 a22 n04 q17 p10 n11 n18 m10'), ...of(2, 'fight_152 fight_132 fight_158'),
-    ...of(3, 'book_5 book_6 fight_6 fight_8'), ...of(4, 'fight_20')],
   // follows neighbours, HP, blocking, distance, the skill being off
   conditional: [...of(1, 'q33 n14'), ...of(2, 'fight_140 fight_141'), ...of(3, 'fight_20'), ...of(4, 'book_5'),
     ...of(5, 'legacy_158 fight_17 blockg_1 blockg_2 legacy_156'), ...of(6, 'fight_14 fight_24 legacy_123 book_4 fight_9')],

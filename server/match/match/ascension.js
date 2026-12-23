@@ -21,7 +21,7 @@
 import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS } from '../../../shared/ascensionRelics.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
-import { battleHeld } from '../../sim/content/relics.js';
+import { RANDOM_RELICS, battleHeld } from '../../sim/content/relics.js';
 
 /** Relics of one offer. */
 const RELIC_OFFER_SIZE = 3;
@@ -119,13 +119,15 @@ export class MatchAscension {
 
   /**
    * The battle spec flag `relics` (server/sim/content/relics.js): what each of `players` holds, copied; {} when none of
-   * them holds a relic, so the spec of any other match is unchanged.
-   * @param {readonly PlayerState[]} players
+   * them holds a relic, so the spec of any other match is unchanged. `stats`: for the stats preview, without the relics
+   * whose operator the battle draws (RANDOM_RELICS).
+   * @param {readonly PlayerState[]} players @param {{ stats?: boolean }} [opts]
    * @returns {{ relics?: Record<string, PlayerState['relics']> }}
    */
-  relicFlags(players) {
-    const holders = players.filter((ps) => ps.relics.length);
-    return holders.length ? { relics: Object.fromEntries(holders.map((ps) => [ps.playerId, ps.relics.map((r) => battleHeld(ps, r))])) } : {};
+  relicFlags(players, { stats = false } = {}) {
+    const held = players.map((ps) => /** @type {const} */ ([ps.playerId, ps.relics.filter((r) => !stats || !RANDOM_RELICS.includes(r.id)).map((r) => battleHeld(ps, r))]))
+      .filter(([, relics]) => relics.length);
+    return held.length ? { relics: Object.fromEntries(held) } : {};
   }
 
   /**

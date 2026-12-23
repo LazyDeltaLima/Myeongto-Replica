@@ -2528,7 +2528,7 @@
   "老蒲扇": "Old Fan",
   "场上每有一种不同的职业，所有干员攻击力+{atk}%": "All operators: ATK +{atk}% for every different class on the field",
   "突击协议-利刃": "Assault Co-op - Sharp Blade",
-  "场上每有1名核心盟约干员，所有核心盟约干员攻击力+{atk}%": "All Core Alliance operators: ATK +{atk}% for every Core Alliance operator on the field",
+  "层数最高的核心盟约每有1名干员在场，该盟约的所有干员攻击力+{atk}%": "All operators of your highest Core Alliance: ATK +{atk}% for each of them on the field",
   "热辣可可": "Spicy Hot Cocoa",
   "干员生命值越低，攻击力越高，生命值为{hp}%时达到最大（+{atk}%）": "The lower an operator's HP, the higher its ATK: up to +{atk}% at {hp}% HP",
   "折戟-破釜沉舟": "Bend Spears - Deathmatch",

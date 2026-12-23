@@ -13,7 +13,7 @@
 // Every relic of the table has a handler or is on the to-do list of test/content/ascension_relics.test.js.
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
-import { onField, passiveBuff, playerOps } from './support/index.js';
+import { activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { MetaRegistry, MetaHandlers, MetaCtx } from '../../match/effectsMeta.js' */
@@ -33,11 +33,50 @@ const valuesOf = (ctx) => /** @type {AscensionRelic} */ (ctx.source.relic).value
 const heldOf = (ctx) => /** @type {HeldRelic} */ (ctx.source.held);
 const count = (/** @type {unknown} */ n) => Math.max(0, Math.trunc(Number(n) || 0));
 
-/** ASPD for every operator of the holder, the whole battle. @param {Battle} battle @param {Holding} h @param {number} aspd */
-function aspdForAll(battle, h, aspd) {
-  if (!h.player || !(aspd > 0)) return;
-  for (const u of playerOps(battle, h.playerId)) passiveBuff(battle, u, `relic:${h.relic.id}`, { aspd });
+/**
+ * The relic's buff on operators of the holder, the whole battle (knocked out and redeployed too).
+ * @param {Battle} battle @param {Holding} h @param {readonly Unit[]} ops @param {Record<string, number> | null} mods @param {Parameters<typeof passiveBuff>[4]} [extra]
+ */
+function buffOps(battle, h, ops, mods, extra) {
+  for (const u of ops) passiveBuff(battle, u, `relic:${h.relic.id}`, mods, extra);
 }
+
+/** ASPD for every operator of the holder. @param {Battle} battle @param {Holding} h @param {number} aspd */
+function aspdForAll(battle, h, aspd) {
+  if (aspd > 0) buffOps(battle, h, playerOps(battle, h.playerId), { aspd });
+}
+
+/** @typedef {AscensionRelic['values']} Values */
+/** Every operator of the holder gets `mods(values)`. @param {(v: Values) => Record<string, number>} mods */
+const allOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => buffOps(battle, h, playerOps(battle, h.playerId), mods(h.relic.values));
+/** Its melee operators do. @param {(v: Values) => Record<string, number>} mods */
+const meleeOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) =>
+  buffOps(battle, h, playerOps(battle, h.playerId).filter(isGroundOp), mods(h.relic.values));
+/**
+ * Every operator of the holder gets `mods(values, n)`, n = `howMany(ops)` of its board as the battle starts: an operator
+ * knocked out later still counts (maintainer decision 2026-12-13).
+ * @param {(ops: readonly Unit[]) => number} howMany @param {(v: Values, n: number) => Record<string, number>} mods
+ */
+const perOps = (howMany, mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const ops = playerOps(battle, h.playerId), v = h.relic.values, n = Math.min(v.max ?? Infinity, howMany(ops));
+  if (n > 0) buffOps(battle, h, ops, mods(v, n));
+};
+/** One operator of the holder, drawn anew in every battle, gets `mods`. @param {(v: Values, battle: Battle, h: Holding) => Record<string, number>} mods */
+const randomOp = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const ops = playerOps(battle, h.playerId);
+  if (ops.length) buffOps(battle, h, [battle.rng.pick(ops)], mods(h.relic.values, battle, h));
+};
+/** “刀舞” / 凝冰砥石 / 生还者合约: which operator is not known before the battle — the stats preview leaves them out (Match.relicFlags). */
+export const RANDOM_RELICS = ['rogue_1_relic_m10', 'rogue_3_relic_fight_8', 'rogue_2_relic_fight_158'];
+
+/** The holder's active core bond with the most layers (ties: data order), null for none. @param {Battle} battle @param {string} pid */
+const topCoreBond = (battle, pid) => activeBondIds(battle, pid).filter((id) => isCoreBond(id, battle))
+  .reduce((/** @type {string | null} */ best, id) => (best === null || bondLayers(battle, pid, id) > bondLayers(battle, pid, best) ? id : best), null);
+
+const maxHp = allOps((v) => directMods({ hp: v.hp }));
+const def = allOps((v) => directMods({ def: v.def }));
+const spRecovery = allOps((v) => ({ spRecoveryFlat: v.sp })); // read by the skills that recover SP over time alone
+const regen = allOps((v) => ({ hpRegenRatio: v.regen }));
 
 /**
  * Runs `apply(enemy, share)` on every enemy the holder's relics weaken, as it spawns — before its own content reads its
@@ -143,6 +182,54 @@ export const BATTLE_RELICS = Object.freeze({
       ranged = n;
       for (const [e, share] of enemies) { if (e.alive) put(e, share); else enemies.delete(e); }
     });
+  },
+
+  rogue_1_relic_a20: maxHp, rogue_1_relic_a21: maxHp, rogue_1_relic_a22: maxHp,
+  rogue_1_relic_a11: def, rogue_1_relic_a13: def,
+  rogue_1_relic_q14: spRecovery, rogue_1_relic_q16: spRecovery, rogue_1_relic_q17: spRecovery,
+  rogue_1_relic_a31: regen, rogue_1_relic_n04: regen,
+  // 涌动之餐
+  rogue_1_relic_sp05: allOps((v) => ({ healingTakenMul: 1 + v.heal, elemTakenMul: 1 - v.elem })),
+  // 女皇之愿
+  rogue_1_relic_n05: allOps((v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })),
+  // 乌萨斯毡毯
+  rogue_2_relic_fight_152: meleeOps((v) => ({ elemTakenMul: 1 - v.elem })),
+  // 折戟-破釜沉舟
+  rogue_1_relic_p10: meleeOps((v) => directMods({ atk: v.atk, def: -v.def }, { aspd: v.aspd })),
+  // 捕鳞蓑
+  rogue_2_relic_fight_132: (battle, h) => buffOps(battle, h, playerOps(battle, h.playerId).filter((u) => !isGroundOp(u)), null, { flags: { camou: true } }),
+  // 《第二经济改革法》: every deployment starts with it; a 【移动】 goes on with the SP it has
+  rogue_1_relic_q13(battle, { playerId, relic }) {
+    battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
+      if (unit.kind === 'op' && unit.ownerId === playerId && !move) unit.skill?.gainSp(relic.values.sp, 'init');
+    });
+  },
+  // “永夜的窥视” [ASSUMED·자료 없음: the loss leaves the last HP, as 汲取者之心's does]
+  rogue_3_relic_fight_6: (battle, h) => buffOps(battle, h, playerOps(battle, h.playerId), directMods({ atk: h.relic.values.atk }, { aspd: h.relic.values.aspd }), {
+    interval: 1,
+    onTick: (/** @type {{ unit: Unit }} */ { unit }) => { battle.loseHp(unit, Math.min(unit.hp - 1, h.relic.values.drain), { silent: true, sourceless: true, tags: ['relic:drain'] }); },
+  }),
+  // 铁卫-垒沙 / 残弩-连珠 / 老蒲扇
+  rogue_3_relic_book_5: perOps((ops) => ops.filter(isGroundOp).length, (v, n) => ({ physTakenMul: 1 - v.phys * n })),
+  rogue_3_relic_book_6: perOps((ops) => ops.filter((u) => u.def?.profession === 'SNIPER').length, (v, n) => ({ aspd: v.aspd * n })),
+  rogue_1_relic_n11: perOps((ops) => new Set(ops.map((u) => u.def?.profession)).size, (v, n) => directMods({ atk: v.atk * n })),
+  // 突击协议-利刃
+  rogue_1_relic_n18(battle, h) {
+    const bond = topCoreBond(battle, h.playerId);
+    const ops = bond ? bondMembers(battle, h.playerId, bond) : [];
+    buffOps(battle, h, ops, directMods({ atk: h.relic.values.atk * ops.length }));
+  },
+  rogue_1_relic_m10: randomOp((v) => ({ atkMul: 1 + v.stat, hpMul: 1 + v.stat })),
+  rogue_3_relic_fight_8: randomOp((v) => ({ atkMul: 1 + v.stat, defMul: 1 + v.stat, hpMul: 1 + v.stat, blockCnt: v.block })),
+  // the rounds since the pick: each had its battle
+  rogue_2_relic_fight_158: randomOp((v, battle, h) => {
+    const stat = v.stat + v.step * Math.max(0, battle.round - h.held.round);
+    return directMods({ atk: stat, def: stat });
+  }),
+  // 无惧之刃 [ASSUMED·자료 없음: among equal tiers the highest base ATK, then board order]
+  rogue_4_relic_fight_20(battle, h) {
+    const [top] = [...playerOps(battle, h.playerId)].sort((a, b) => tierOf(b) - tierOf(a) || b.base.atk - a.base.atk);
+    if (top) buffOps(battle, h, [top], directMods({ atk: h.relic.values.stat, def: h.relic.values.stat }));
   },
 
   // Friston.P: the perfect battles since the pick (PREP_RELICS counts them)

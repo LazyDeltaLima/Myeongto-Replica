@@ -168,7 +168,7 @@ export class MatchIntents {
     const ev = { input, kind: 'normal', round: this.round, preview: true };
     this.dispatch(ps, 'onBattleStart', ev);
     const players = [ev.input && typeof ev.input === 'object' ? ev.input : input];
-    const relics = this.relicFlags([ps]);
+    const relics = this.relicFlags([ps], { stats: true });
     let key = null;
     try { key = JSON.stringify([this.round, this.stageId, this.battleContent, players, relics]); } catch { key = null; }
     if (!this._unitStatsCache) this._unitStatsCache = new WeakMap(); // PlayerState → { key, units } (the last preview)
