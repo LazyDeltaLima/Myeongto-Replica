@@ -98,7 +98,7 @@ test('莫菲丝 in every 自选 form: her kit (all three skills authored), stats
     { ok: true, picks: { [SLOT[6]]: { charId: MOR, skillIndex: 2, uniEquipId: X } } });
 });
 
-test('卡尔顿一箩筐: a knock-out on her range makes a 卡尔顿 on its tile 0.1 s later; off her range nothing; up to 4, then a stack at once (block +1, healed; not stacked first, lowest HP); a stacked one strikes twice and survives one knock-out (stack lost, healed); they leave with her', () => {
+test('卡尔顿一箩筐: a knock-out on her range makes a 卡尔顿 on its tile 0.1 s later; off her range nothing; up to 4, then a stack at once (block +1, healed; the one on the tile); a stacked one strikes twice and survives one knock-out (stack lost, healed); they leave with her', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const t0 = formOf(tier, elite).talents[0].bb;
     assert.deepEqual([t0.max_token_cnt, t0.block_cnt, t0.spawn_prob, t0.spawn_prob_morphs], [4, 1, 0.68, 1], `T${tier}`);
@@ -119,10 +119,10 @@ test('卡尔顿一箩筐: a knock-out on her range makes a 卡尔顿 on its tile
     for (const p of [[9, 4], [11, 4], [10, 4]]) { killAt(h, p); h.run(0.2); }
     assert.equal(ghosts(u).length, 4, `T${tier}: four`);
     const [, b, c] = ghosts(u);
-    b.hp = b.s.maxHp * 0.5;
-    c.hp = c.s.maxHp * 0.3;
-    killAt(h, [9, 5]);
-    assert.deepEqual(stackedOf(u), [c], `T${tier}: at the cap the lowest-HP one stacks at once`);
+    b.hp = b.s.maxHp * 0.3;
+    c.hp = c.s.maxHp * 0.5;
+    killAt(h, [c.tileR, c.tileC]);
+    assert.deepEqual(stackedOf(u), [c], `T${tier}: at the cap the one on the fallen enemy's tile stacks at once, not the lowest-HP one`);
     assert.deepEqual([c.hp, c.s.blockCnt, ghosts(u).length], [c.s.maxHp, 2, 4], `T${tier}: healed, block 2`);
     // morphs_t_1[upgrade]: its PlayAudio morphs_upgrade, the kit's `k` (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」)
     assert.deepEqual(fxOf(h, 'grow').filter((o) => o.id === c.id).map((o) => o.k), ['morphs:upgrade'], `T${tier}: the stack sounds`);
@@ -173,7 +173,7 @@ test('re-summon: a 卡尔顿 knocked out comes back on its tile with 68 %; her S
   done(h);
 });
 
-test('S1 群星高高挂: 2 charges; her ATK × 500 % arts on every enemy of her range (sleepers too) and on every 卡尔顿 of hers; those it knocks out always come back; each 卡尔顿 knocked out adds +15 % to the next cast (≤ 5)', () => {
+test('S1 群星高高挂: 2 charges; her ATK × 500 % arts on every enemy of her range (sleepers too) and on every 卡尔顿; those it knocks out always come back; each 卡尔顿 knocked out adds +15 % to the next cast (≤ 5)', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S1);
     assert.deepEqual([sk.bb.max_stack_cnt, sk.bb.extra_atk_scale, sk.maxChargeTime], [5, 0.15, 2], `T${tier}`);
@@ -207,7 +207,7 @@ test('S1 群星高高挂: 2 charges; her ATK × 500 % arts on every enemy of her
   }
 });
 
-test('碰碰撞圆舞曲: a 卡尔顿 knocked out rushes at an enemy within 1.5 — her ATK × 14 % / 19 % arts every 0.1 s for 0.5 s; her 卡尔顿\'s damage and those ticks give 穿透 stacks: her damage ignores 1 / 1.2 RES each (≤ 18)', () => {
+test('碰碰撞圆舞曲: a 卡尔顿 knocked out rushes at an enemy on the x-1 around it — her ATK × 14 % / 19 % arts every 0.1 s for 0.5 s; her 卡尔顿\'s damage and those ticks give 穿透 stacks: her damage ignores 1 / 1.2 RES each (≤ 18)', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, X]]) {
     const t1 = { ...formOf(tier, elite).talents[1].bb, ...(mod ? modOf(tier, mod).talentChanges[0].bb : {}) };
     const { h, u } = field({ tier, elite, mod, skill: 1 });
@@ -239,7 +239,7 @@ test('碰碰撞圆舞曲: a 卡尔顿 knocked out rushes at an enemy within 1.5 
   }
 });
 
-test('S2 闹钟静悄悄: ATK / ASPD up, 4 targets, cap +3; her damage may put its target to sleep (20 %, 3.5 s); a sleeper becomes her 噩梦 (a 卡尔顿 queued on its tile), hit first; waking at 40 % max HP blasts around it for her ATK × 300 %', () => {
+test('S2 闹钟静悄悄: ATK / ASPD up, 4 targets, cap +3; her damage may put its target to sleep (20 %, 3.5 s); a sleeper falls into a 噩梦 (a 卡尔顿 queued on its tile), hit first; waking at 40 % max HP blasts around it for her ATK × 300 %', () => {
   const sk = skillOf(6, true, S2);
   assert.deepEqual([sk.bb.atk, sk.bb.attack_speed, sk.bb['attack@max_target'], sk.bb['attack@sleep_prob'], sk.bb['attack@sleep'], sk.bb['attack@wake_atk_scale'], sk.bb['talent@skill_token_cnt_add']],
     [1.77, 66, 4, 0.2, 3.5, 3, 3]);
@@ -254,21 +254,95 @@ test('S2 闹钟静悄悄: ATK / ASPD up, 4 targets, cap +3; her damage may put i
   assert.equal(u.skill.spec.attack.maxTargets, 4);
   dice(h, 0);   // every damage puts to sleep
   h.run(1);
-  assert.ok(e.s.flags.sleep && u.mem.morphs.nightmares.has(e), 'asleep ⇒ her 噩梦');
+  assert.ok(e.s.flags.nightmare && !e.s.flags.sleep, 'asleep ⇒ a 噩梦 in place of the sleep');
   assert.ok(fxOf(h, 'sleep').some((o) => o.id === e.id && o.src === u.id), "her 'sleep' names her (render/fx/kitofficial.js KIT_NO_STAND_IN)");
   assert.equal(fxOf(h, 'kitHit').filter((o) => o.k === 'morphs:nightmare' && o.id === e.id).length, 1, 'the 噩梦 sounds morphs_nightmare_start once');
   h.run(0.3);
   assert.ok(ghosts(u).some((g) => g.tileR === 10 && g.tileC === 6) || ghosts(u).some((g) => g.tileR === 10 && g.tileC === 5), 'a 卡尔顿 on a 噩梦\'s tile');
   // waking: damage ≥ 40 % of its max HP since
   const wakeAt = byTag(h, u, 'morphs:wake').length;
-  h.b.dealDamage(u, e, { amount: e.s.maxHp * 0.5, type: 'true', ignoreSleep: true });
-  assert.ok(e.alive && !u.mem.morphs.nightmares.has(e), 'woke');
+  h.b.dealDamage(u, e, { amount: e.s.maxHp * 0.5, type: 'true' });
+  assert.ok(e.alive && !e.s.flags.nightmare && !e.s.flags.stun, 'woke');
   assert.equal(byTag(h, u, 'morphs:wake').length, wakeAt,
     'no blast yet: it is the listener\'s finish, after the 0.01 s wake_burst ends (docs/rules/sim.md 「버프 끝 표시와 다음 버프 검사」)');
   h.step();
   const blast = byTag(h, u, 'morphs:wake').slice(wakeAt);
   assert.ok(blast.length >= 1, 'the blast at the enemy\'s next buff tick');
   assert.deepEqual(fxOf(h, 'aoe').filter((o) => o.skill === 'morphs:wake').map((o) => [o.tgt, o.k]), [[e.id, 'morphs:wake']], 'the wake names its enemy and sounds');
+  done(h);
+});
+
+test('噩梦: 无法行动 alone — anyone hits it, it can be blocked, no sleep lands; 6 s whatever the sleep, no blast when it runs out; anyone\'s 40 % of the max HP wakes it with the blast', () => {
+  const { h, u } = field({ skill: 1 });
+  const e = h.spawn('enemy_mid', { pos: [10, 5] });
+  h.step();
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => u.skill.active, 3), 'cast');
+  dice(h, 0.99);   // no roll of hers comes up
+  u.base.atk = 0; u.markDirty();   // (her own shots must not wake it)
+  h.b.applyStatus(e, 'sleep', { duration: 1, source: null });
+  h.run(0.2);
+  assert.deepEqual([!!e.s.flags.sleep, !!e.s.flags.nightmare, e.canAct, !!e.s.flags.noBlock], [false, true, false, false], 'the sleep became a 噩梦');
+  assert.equal(h.b.applyStatus(e, 'sleep', { duration: 5, source: null }), false, 'immune to sleep meanwhile');
+  const hp = e.hp;
+  h.b.dealDamage(null, e, { amount: 100, type: 'true' });
+  approx(hp - e.hp, 100, 'no 无敌: anyone\'s damage lands');
+  h.run(5.6);
+  assert.ok(e.s.flags.nightmare, 'still on 5.8 s after a 1 s sleep');
+  h.run(0.4);
+  assert.ok(!e.s.flags.nightmare && e.canAct, 'over after 6 s');
+  assert.equal(fxOf(h, 'aoe').filter((o) => o.skill === 'morphs:wake').length, 0, 'run out: no blast');
+  h.b.applyStatus(e, 'sleep', { duration: 1, source: null });
+  h.run(0.2);
+  h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.39, type: 'true' });
+  assert.ok(e.s.flags.nightmare, '39 %: asleep on');
+  h.b.dealDamage(null, e, { amount: e.s.maxHp * 0.02, type: 'true' });
+  assert.ok(!e.s.flags.nightmare, 'woken by damage that is not hers');
+  h.step();
+  assert.deepEqual(fxOf(h, 'aoe').filter((o) => o.skill === 'morphs:wake').map((o) => o.tgt), [e.id], 'the wake');
+  done(h);
+});
+
+test('where a 卡尔顿 goes: the fallen enemy\'s tile taken ⇒ a tile with a ground enemy, else the nearest to one; the rush reaches two tiles straight (x-1), not a (2, 1) offset', () => {
+  const { h, u } = field({ skill: 0 });
+  const e = h.spawn('enemy_dummy', { pos: [9, 5] });
+  h.step();
+  killAt(h, [10, 5]); h.run(0.2);
+  killAt(h, [10, 5]); h.run(0.2);
+  assert.deepEqual(ghosts(u).map((g) => [g.tileR, g.tileC]), [[10, 5], [9, 5]], 'its tile, then the one with an enemy');
+  killAt(h, [10, 5]); h.run(0.2);
+  const third = ghosts(u)[2];
+  assert.equal(Math.hypot(third.tileR - e.y, third.tileC - e.x), 1, 'then the nearest to the enemy');
+  h.b.retreat(e, { reason: 'retreat' });
+  dice(h, 0.99);
+  const [a] = ghosts(u);
+  const straight = h.spawn('enemy_dummy', { pos: [10, 7] }), knight = h.spawn('enemy_dummy', { pos: [11, 7] });
+  h.step();
+  h.b.kill(a, null);
+  h.run(2);
+  assert.ok(byTag(h, u, 'morphs:t2').some((x) => x.target === straight), 'two tiles away');
+  assert.ok(!byTag(h, u, 'morphs:t2').some((x) => x.target === knight), 'the (1, 2) offset is off the diamond');
+  done(h);
+});
+
+test('必定重生: the S3 transfer knocking a 卡尔顿 out always brings it back; taking its stack does not', () => {
+  const { h, u } = field({ skill: 2 });
+  killAt(h, [10, 5]);
+  h.run(0.2);
+  const [a] = ghosts(u);
+  dice(h, 0.9);   // above 0.68 and S3's 0.25
+  h.b.dealDamage(u, a, { amount: 1e7, type: 'true', sourceless: true, tags: ['morphs:transfer'] });
+  h.run(0.3);
+  assert.equal(ghosts(u).length, 1, 'knocked out by her (the killer): back');
+  const [b] = ghosts(u);
+  assert.ok(b !== a);
+  for (const p of [[9, 4], [11, 4], [10, 4]]) { killAt(h, p); h.run(0.2); }
+  killAt(h, [b.tileR, b.tileC]);
+  assert.deepEqual(stackedOf(u), [b]);
+  h.b.dealDamage(u, b, { amount: 1e7, type: 'true', sourceless: true, tags: ['morphs:transfer'] });
+  h.run(0.3);
+  assert.deepEqual([b.alive, stackedOf(u).length], [true, 0], 'the stack lost to a sourceless hit: the 68 % roll, failed');
+  h.b.dealDamage(u, b, { amount: 1, type: 'true' });
   done(h);
 });
 

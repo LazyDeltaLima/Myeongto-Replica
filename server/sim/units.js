@@ -294,7 +294,7 @@ export class Unit {
       shield,
       flags: flags || EMPTY,
     };
-    s.flags.stun = !!(flags.stun || flags.freeze || flags.sleep || flags.levitate);
+    s.flags.stun = !!(flags.stun || flags.freeze || flags.sleep || flags.nightmare || flags.levitate);
     // a new attack interval re-times the running attack cooldown keeping its progress (the client's
     // `AbstractAnimatedAbility.OnAttackTimeChanged` → `PeriodicTimer.ResetButKeepProgress`: remaining × new ÷ old;
     // docs/rules/sim.md 「일반 공격 타이밍」) — not the seconds left

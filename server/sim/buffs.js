@@ -62,6 +62,8 @@ export const FLAG_KEYS = Object.freeze([
   'selfBound', 'healFree', 'stealthOff',
   // 缚地 (status `groundbind`): an enemy air unit counts as a ground unit meanwhile (Unit.isFlying)
   'groundbind',
+  // 噩梦 (status `nightmare`): 无法行动 only (units.js derives `stun`); no 无敌 / 不可阻挡, unlike 沉睡
+  'nightmare',
   // the client's SKILL_NOT_ACTIVATABLE (规程's 淤困之茧 on the operator it binds): no skill starts meanwhile (skills.js) — a
   // running one goes on, SP still charges, talents are untouched (unlike 沉默)
   'skillLock',
@@ -92,6 +94,9 @@ export const STATUS = Object.freeze({
   // SLEEPING = 无法行动+无敌+不可阻挡: an enemy asleep is not blocked either — its blocker lets go and the slot frees, it
   // stays put until it wakes (the `sleep` flag: Battle._searchBlockees / applyStatus, ai.js updateEnemy; DESIGN §24.9)
   sleep: { flags: { sleep: true, noBlock: true }, immune: 'sleep' },
+  // 噩梦 (the client's buff table row `nightmare`: abnormal combo NIGHTMARE, combo immunity SLEEPING; PRTS 异常效果: NIGHTMARE =
+  // 无法行动 alone): the unit can be hit and blocked by anyone, and no 沉睡 lands meanwhile (Battle.applyStatus)
+  nightmare: { flags: { nightmare: true } },
   // value = fraction of speed removed (0.8 ⇒ moveMul 0.2). Default 0.5.
   slow: { mods: (v) => ({ moveMul: 1 - clamp01(v ?? 0.5) }), valued: 0.5 },
   // 停顿 (sluggish): −80 % move speed.
@@ -158,7 +163,7 @@ export const STATUS = Object.freeze({
 
 /**
  * Whether a unit holds a stun of its own (the client's abnormal flag STUNNED): `s.flags.stun` also stands for a freeze, a
- * sleep and a levitation (units.js), and a freeze's or a levitation's buff carries it.
+ * sleep, a nightmare and a levitation (units.js), and a freeze's or a levitation's buff carries it.
  * @param {Unit} u
  */
 export const ownStun = (u) => /** @type {Buff[]} */ (u.buffs).some((b) => b.flags && b.flags.stun && !b.flags.freeze && !b.flags.levitate);

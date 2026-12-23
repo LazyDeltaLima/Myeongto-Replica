@@ -100,7 +100,7 @@ export function flagsOf(u) {
   let bits = 0;
   if (u.side === 'enemy' ? !!u.blockedBy : u.blocking.length > 0) bits |= UF.BLOCKED;
   // (a stun beside a freeze shows too: the client's unit is in its StunState then, docs/rules/render.md 「아군 기절 모션」)
-  if (f.stun && !f.sleep && (!f.freeze || ownStun(u))) bits |= UF.STUNNED;
+  if (f.stun && !f.sleep && (!(f.freeze || f.nightmare) || ownStun(u))) bits |= UF.STUNNED;
   if (f.freeze) bits |= UF.FROZEN;
   // 隐匿 or 迷彩 (buffs.js camou), shown the see-through way. An ally keeps it while blocking (targeting.js
   // canTargetAlly); an enemy's 隐匿 is off while it is blocked or revealed and until it hides again after a block (PRTS
@@ -112,7 +112,7 @@ export function flagsOf(u) {
   if (u.s.shield > 0 || /** @type {{ shieldHits: number }[]} */ (u.buffs).some((b) => b.shieldHits > 0)) bits |= UF.SHIELD;
   if (f.invulnerable) bits |= UF.INVULN;
   if (f.cold) bits |= UF.COLD;
-  if (f.sleep) bits |= UF.SLEEP;
+  if (f.sleep || f.nightmare) bits |= UF.SLEEP;   // (噩梦: the sleep's look stands in for its own effect, common_nightmare_debuff)
   if (u.motion === 'FLY') bits |= UF.FLYING;
   if (f.liftoff) bits |= UF_LIFTOFF;   // 起飞: drawn at the flyers' height (shared/local.js)
   return bits;
