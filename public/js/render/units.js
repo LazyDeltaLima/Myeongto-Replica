@@ -851,6 +851,11 @@ export const FORMS = Object.freeze({
   enemy_9017_achunt: Object.freeze({
     charge: Object.freeze({ change: null, roles: Object.freeze({ move: loop('Skill_1') }) }),
   }),
+  // 萨卡兹哨兵 once hurt (server kitSentinel → form 'Normal'): the client prefab's mode Normal, `_replaceAnimPairs`
+  // Move → Skill_Move, Idle → Skill_Idle
+  enemy_1073_dscout: Object.freeze({
+    Normal: Object.freeze({ change: null, roles: Object.freeze({ idle: 'Skill_Idle', move: loop('Skill_Move') }) }),
+  }),
   // 2026-12-07: 假想敌：械 with its 冲击之械 (bosses.js kitMachine → form 'WithArmor', null as it launches them or loses
   // them): the prefab mode WithArmor — its hooker Idle / Die / Skill_1 → B_*, its attack abilities' B_Attack (it never walks)
   enemy_9029_acfnc: MACHINE_ARMOR, enemy_9029_acfnc_2: MACHINE_ARMOR,

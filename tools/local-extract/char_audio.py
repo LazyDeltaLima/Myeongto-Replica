@@ -58,6 +58,8 @@ from client_path import bundle, bundle_copies, bundle_glob, clients, kit_only  #
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-audio.json'
+# the GameObject an enemy prefab keeps its skills under (the older prefabs' has no s)
+ENEMY_SKILL_ROOTS = ('Skills', 'Skill')
 PROJ_KEYS = ('_projectileKey', '_duoProjectileKey', '_subProjectileKey', '_childProjectileKey')
 
 
@@ -308,7 +310,7 @@ def unit_audio(tree, prefab_root='', klass=None):
             if gp.count('/') >= 1:
                 proj_keys(d, out['talentProj'])
             parts = gp.split('/')
-            if len(parts) >= 3 and parts[1] == 'Skills':   # an enemy's skill ability (its signal suffix = the GameObject name)
+            if len(parts) >= 3 and parts[1] in ENEMY_SKILL_ROOTS:   # an enemy's skill ability (its signal suffix = the GameObject name)
                 proj_keys(d, out.setdefault('skills', {}).setdefault(parts[2], []))
                 if len(parts) == 3:
                     skill_sig(out, parts[2], d)
@@ -319,12 +321,14 @@ def unit_audio(tree, prefab_root='', klass=None):
         rel = gp[len(mode_paths[i]) + 1:].split('/')
         if len(rel) == 2 and rel[0] == 'Body':
             body[i].setdefault(rel[1], {}).update(ability_info(tree, by_pid, gp, d, klass, mb))
-        # a mode's own enemy skill (炎佑 Modes/2/Body/Skills/Skill_2): signalled by its name like a root one
-        if len(rel) >= 3 and rel[0] == 'Body' and rel[1] == 'Skills':
-            proj_keys(d, out.setdefault('skills', {}).setdefault(rel[2], []))
-            if len(rel) == 3:
-                skill_sig(out, rel[2], d)
-                skill_kids(out, rel[2], d, (d.get('m_Script') or {}).get('m_PathID'))
+        # a mode's own enemy skill (炎佑 Modes/2/Body/Skills/Skill_2, 萨卡兹哨兵 Mode/Normal/Skill/Awake): signalled by its name
+        # like a root one
+        own = rel[1:] if rel[0] == 'Body' else rel
+        if len(own) >= 2 and own[0] in ENEMY_SKILL_ROOTS:
+            proj_keys(d, out.setdefault('skills', {}).setdefault(own[1], []))
+            if len(own) == 2:
+                skill_sig(out, own[1], d)
+                skill_kids(out, own[1], d, (d.get('m_Script') or {}).get('m_PathID'))
         proj_keys(d, out['proj'][i])
     # the attack abilities: Body/Attack → `attack`, Body/Combat → `combat` (their signal suffix); a mode with neither signals
     # its one Body ability as `attack` (荒芜拉普兰德's M0FunnelsNormalAttack → attack.0)

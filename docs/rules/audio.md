@@ -1223,7 +1223,8 @@
     아니면 이름만이다. 묶음 능력의 자식은 `<신호>.<i + 1>`(병렬 묶음도 `AbilityFirstSucceedGroup`처럼). `char_audio.py`가 적 스킬마다 그 깃발을
     `local-char-audio.json` `skillSig`(1 = 적 id, 0 = 이름만)로 기록하고 `enemySkillCues`가 그것으로 뱅크를 찾는다. (2026-11-28 둘째) 모든 적을 다시 뽑았다
     (EN 전체 + EN에 없는 규정 적 11종은 CN `--client`; 다른 필드는 그대로임을 JSON 비교): 스킬 있는 적 99종 모두 `skillSig`가 있고, `skillSig`가 없는 스킬은
-    매니페스트 생성이 멈춘다(오류에 다시 뽑는 명령). 이름만 쓰는 이름은 그 이름의 모든 적 스킬이 함께 쓰므로, 그 이름의 `.<k>` 뱅크는 스킬 뿌리가 능력 묶음
+    매니페스트 생성이 멈춘다(오류에 다시 뽑는 명령). 스킬이 놓이는 자리는 프리팹의 `Skills/` 또는 옛 프리팹의 `Skill/`이다(`ENEMY_SKILL_ROOTS`, 2026-12-23: 살카즈 보초 `Awake`
+    HIT `e_imp_ground`; 같은 자리를 쓰는 다른 적은 아직 다시 뽑지 않아 표에 스킬이 없다). 이름만 쓰는 이름은 그 이름의 모든 적 스킬이 함께 쓰므로, 그 이름의 `.<k>` 뱅크는 스킬 뿌리가 능력 묶음
     (`_abilities`·`_abilityConfigs`)일 때 그 자식 수까지만 제 것이다 — `char_audio.py`가 `skillKids`(자식 수)로 기록. 이름만인 스킬 15개 중 새로 소리가 붙은 것:
     폭탄새 `Boomb` START `e_atk_uav_nbomb`, 래트킹 `DriftSand`·`SandStorm` START·ON(`_cast` + 반복 없는 본음, 상한 없음), 머드락 `RefreshShield` START
     `e_skill_refreshshield`(0.5초 늦게)·`Occupy` START·HIT, 살카즈 후예 기술자 `charge_gunctrl` ON `e_atk_chargevibe`, 살카즈 부패의 전차 `PollutedRangedAtk`

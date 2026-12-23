@@ -97,6 +97,7 @@ import { GEO, LARGE_SEATS, modeIdFor } from '../shared/constants.js';
 import { wideOffsets, wideRect } from '../server/sim/wideStage.js';
 import { DEFAULT_SEASON, seasonFeature } from '../shared/seasons.js';
 import { ASCENSION_PRESET } from '../shared/ruleset.js';
+import { ENEMY_CARDS } from '../shared/ascensionCards.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** The default player's 潜能 / 练度 of every owned operator (shared/potential.js; the owner's decision of 2026-10-08). */
@@ -299,7 +300,10 @@ function makeWorld(season, d, source, gdOf) {
   const BOSSES = Object.keys(d.bosses).sort((a, b) => Number(a.replace(/\D/g, '')) - Number(b.replace(/\D/g, '')));
   const LEADER_KEYS = new Set();
   for (const bo of Object.values(d.bosses)) { LEADER_KEYS.add(bo.enemyKey); for (const p of bo.parts || []) LEADER_KEYS.add(typeof p === 'string' ? p : p.enemyKey ?? p.key); }
-  const EXTRA_ENEMIES = Object.keys(d.enemies).filter((k) => !LEADER_KEYS.has(k) && k !== ACLOON).sort(byId);
+  // (the enemies only a 飞升 match's 来袭 cards field come last: the others keep the battles they were in before)
+  const RAIDERS = new Set(seasonFeature(season, 'ascension') ? ENEMY_CARDS.flatMap((c) => (c.rule.kind === 'raid' ? [c.rule.enemy] : [])) : []);
+  const EXTRA_ENEMIES = Object.keys(d.enemies).filter((k) => !LEADER_KEYS.has(k) && k !== ACLOON)
+    .sort((a, b) => Number(RAIDERS.has(a)) - Number(RAIDERS.has(b)) || byId(a, b));
   const BATTLE_CARDS = Object.values(d.effects)
     .filter((e) => e.effectType === 'BUFF_GAIN' && (e.buffs || []).some((b) => BATTLE_CARD_KEYS.has(b.key)) && !(e.buffs || []).some((b) => b.key === 'auto_chess_change_map'))
     .map((e) => e.effectId).sort(byId);

@@ -14,8 +14,9 @@ import { DATA, makeMatch } from './harness.js';
 
 const ASC = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1 };
 const gd = new GameData(DATA, 'mode_single_abyss');
-/** An enemy of each motion standing in for a raider (the cards' own three are not in this season's data yet). */
-const GROUND = 'enemy_1045_hammer', FLIER = 'enemy_1042_frostd';
+/** The enemies of the 来袭 cards, all walkers; FLIER: the rule for one that flies. */
+const RAIDERS = [...new Set(ENEMY_CARDS.flatMap((c) => (c.rule.kind === 'raid' ? [c.rule.enemy] : [])))], FLIER = 'enemy_1042_frostd';
+const [UBBA, SENTINEL, HERALD] = ['enemy_10196_ubba', 'enemy_1073_dscout', 'enemy_1080_sotidp'];
 const total = (spawns) => spawns.reduce((n, s) => n + s.count, 0);
 /** Every normal wave of `seeds` drawn matches in rounds 4–13. */
 function* waves(seeds) {
@@ -75,21 +76,21 @@ test('编成：精英 and 编成：升格: which actions change, into what, and 
 
 test('来袭, swapped in: one normal action of the enemy\'s motion, the count by the formula; a wave without one stays', () => {
   let none = 0, some = 0;
-  sweep({ kind: 'raid', mode: 'swap', enemy: GROUND, count: 1 }, (wave, out, at) => {
+  for (const enemy of RAIDERS) sweep({ kind: 'raid', mode: 'swap', enemy, count: 1 }, (wave, out, at) => {
     const own = wave.spawns.filter((s) => cls(wave, s) === 'normal' && !isFlyKey(gd, s.enemyKey));
     const changed = out.spawns.filter((s, i) => s !== wave.spawns[i]);
     assert.equal(changed.length, own.length ? 1 : 0, at);
     if (!own.length) { none++; return; }
     some++;
     const a = act(wave, changed[0]);
-    assert.ok(changed[0].enemyKey === GROUND && changed[0].count === replacedCount(gd, a.tplKey, a.tplCount, GROUND), at);
+    assert.ok(changed[0].enemyKey === enemy && changed[0].count === replacedCount(gd, a.tplKey, a.tplCount, enemy), at);
   });
   assert.ok(none > 0 && some > 0, `waves without a ground action ${none}, with one ${some}`);
 });
 
 test('来袭, added: the units stand among their host action\'s like a bounty\'s, but are no bounty; a real bounty fits beside them', () => {
-  const bounty = { id: 'b1', card: { enemyKey: GROUND, count: 1, coin: 3 } };
-  for (const enemy of [GROUND, FLIER]) for (const { r, wave, at } of waves(10)) {
+  const bounty = { id: 'b1', card: { enemyKey: 'enemy_1045_hammer', count: 1, coin: 3 } };
+  for (const enemy of [...RAIDERS, FLIER]) for (const { r, wave, at } of waves(10)) {
     const out = cardWave(gd, wave, { kind: 'raid', mode: 'add', enemy, count: 2 });
     assert.ok(out.spawns === wave.spawns, 'the wave\'s own actions stay');
     const list = withBounties(gd, r, out, [], 'p_0');
@@ -101,6 +102,96 @@ test('来袭, added: the units stand among their host action\'s like a bounty\'s
     assert.equal(total(both), total(wave.spawns) + 3, at);
     assert.equal(both.filter((s) => s.tag === 'bounty').length, 1, at);
   }
+});
+
+test('来袭: the season\'s data has every card\'s enemy as an enemy a wave spawns, on the ground', () => {
+  assert.deepEqual([...RAIDERS].sort(), [UBBA, SENTINEL, HERALD].sort());
+  for (const k of RAIDERS) {
+    const e = DATA.enemies[k];
+    assert.ok(e, `${k}: not in data/enemies.json (tools/build-data.mjs collectEnemyKeys)`);
+    assert.equal(e.tokenOnly, false, `${k}: a token (联防 would route it as one)`);
+    assert.equal(isFlyKey(gd, k), false);
+  }
+});
+
+/** The real battle of a player holding the card `id` in round `round`, stepped `each(battle)` until it returns true. */
+function raidBattle(id, round, each) {
+  const h = makeMatch({ seed: 7, ...ASC });
+  h.start().toPrep(round);
+  const ps = h.m.alivePlayers()[0];
+  ps.personalChoice = null; ps.bounties = [];
+  ps.enemyCards = [{ id, round }];
+  const battle = createBattleFromSpec(buildBattleSpec({ ...h.m._normalOpts(ps), data: h.m.ds }), undefined, { recordEvents: false, quiet: true });
+  let done = false;
+  for (let i = 0; i < 30 * 200 && !battle.finished && !done; i++) { battle.step(); done = !!each(battle); }
+  assert.ok(done, `${id}: the battle ended before what the test waits for`);
+}
+const alive = (b, key) => b.enemies.filter((e) => e.alive && (!key || e.defId === key));
+
+test('来袭：搏命养家者: the enemies around one take ×0.75 physical and Arts damage in the holder\'s real battle', () => {
+  raidBattle('asc1_3_breadwinner_add', 4, (b) => {
+    const [u] = alive(b, UBBA), buff = u?.findBuff(`ab:ubba:${u.id}`);
+    if (!buff) return false;
+    assert.ok(buff.mods.physTakenMul === 0.75 && buff.mods.artsTakenMul === 0.75);
+    return true;
+  });
+});
+
+test('来袭：萨卡兹哨兵: a first hit it always outlives, then one alarm: ATK and DEF +30 % for every enemy there, for good, a later one without', () => {
+  let hurtAt = 0, rung = 0, later = 0, e0 = null;
+  const rang = [];
+  raidBattle('asc1_3_sentinel_swap', 4, (b) => {
+    const [u] = alive(b, SENTINEL);
+    if (!hurtAt) {
+      if (!u || alive(b).length < 2) return false;
+      e0 = u;
+      assert.equal(e0.mode ?? null, null);
+      b.dealDamage(null, e0, { amount: 1e6, type: 'true' });
+      assert.ok(e0.alive && e0.hp >= 1 && e0.hp < 2, `UNDEADABLE until the alarm: ${e0.hp}`);
+      hurtAt = b.time;
+      return false;
+    }
+    const key = `ab:dscout:${e0.id}`;
+    const ringing = b.enemies.filter((e) => e.findBuff(key));
+    if (!rung) {
+      if (!ringing.length) { assert.ok(b.time - hurtAt < 1, 'the alarm rings within the watch period, the initial cooldown and an attack slot'); return false; }
+      rung = b.time;
+      assert.equal(e0.mode, 'Normal');
+      assert.ok(!e0.s.flags.undying, 'it can be killed now');
+      assert.deepEqual(ringing.map((e) => e.id).sort(), alive(b).map((e) => e.id).sort(), 'every enemy on the field, itself too');
+      for (const e of ringing) assert.ok(e.findBuff(key).mods.atkPct === 0.3 && e.findBuff(key).mods.defPct === 0.3);
+      rang.push(...ringing.map((e) => e.id));
+      b.dealDamage(null, e0, { amount: 1e6, type: 'true' });
+      assert.ok(!e0.alive);
+      return false;
+    }
+    for (const e of alive(b)) {
+      if (rang.includes(e.id)) assert.ok(e.findBuff(key), 'the buff outlives its giver');
+      else { assert.ok(!e.findBuff(key), 'one that comes after the alarm has none'); later++; }
+    }
+    return later > 0 && b.time > rung + 2;
+  });
+});
+
+test('来袭：游击队传令兵: every enemy, itself and each newcomer, has ATK +10 % and DEF +100 per 传令兵, until that one leaves', () => {
+  let newcomer = false, gone = 0, first = null;
+  raidBattle('asc1_2_herald_add', 4, (b) => {
+    const hs = alive(b, HERALD);
+    if (gone) { for (const e of alive(b)) assert.ok(!e.findBuff(`ab:sotidp:${gone}`), 'its buff went with it'); return true; }
+    if (!hs.length) return false;
+    first ??= new Set(alive(b).map((e) => e.id));
+    for (const e of alive(b)) for (const h of hs) {
+      const buff = e.findBuff(`ab:sotidp:${h.id}`);
+      assert.ok(buff && buff.mods.atkPct === 0.1 && buff.mods.defFlat === 100, `${e.defId} at ${b.time}`);
+      if (e.defId !== HERALD && !first.has(e.id)) newcomer = true;
+    }
+    if (!newcomer) return false;
+    assert.equal(hs[0].s.def, hs[0].base.def + 100 * hs.length, 'its own DEF');
+    gone = hs[0].id;
+    b.dealDamage(null, hs[0], { amount: 1e7, type: 'true' });
+    assert.ok(!hs[0].alive);
+    return false;
+  });
 });
 
 test('a 赋予 card and an enemy the data lacks leave the wave as it is', () => {

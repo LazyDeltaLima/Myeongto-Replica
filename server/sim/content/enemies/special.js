@@ -574,6 +574,68 @@ function kitUbba(ab) {
   }];
 }
 
+/** 萨卡兹哨兵's Talent/Warn (dscout_t, template enemy_hp_listener): its `triggerInterval`, the first trigger at once. */
+const DSCOUT_WATCH_EVERY = 0.2;
+
+/**
+ * 萨卡兹哨兵 (enemy_1073_dscout, a 飞升 来袭 card's enemy; official prefab battle/enm_pfb_5): it never attacks (both modes'
+ * Combat is an EmptyAnimatedAbility). Its mode Undeadable holds dscout_t — UNDEADABLE (its HP stays at 1) and, each
+ * DSCOUT_WATCH_EVERY, a look at its HP: below `warn.hp_ratio` the buff goes and it switches to the mode Normal (`_restartFSM`).
+ * There Awake is attached (no other mode has it, so its `initCooldown` runs from the switch) and is cast once (`_maxTriggerTime`
+ * 1) at its attack slot, blocked or not: at the clip's start (`_waitForAttackEvent` 0) every enemy on the field, itself too
+ * (AdvancedSelector over a GlobalRange, its side, every motion, `_limitTargetNum` off), gets dscout_t[buff] for good — ATK and
+ * DEF × (1 + `atk` / `def`) (MULTIPLIER), `disableOverride`: one per 哨兵, they add up. An enemy that comes later gets none.
+ * (The buff also wakes a unit that waits asleep, enemy_slumber: this mode has none.)
+ * @type {AbKit}
+ */
+function kitSentinel(ab) {
+  const s = ab.sk.Awake, ratio = T(ab, 'warn.hp_ratio') ?? 0;
+  const mods = { atkPct: s?.bb.atk ?? 0, defPct: s?.bb.def ?? 0 };
+  const awake = skill(s, (b, e) => {
+    for (const o of b.aliveEnemies()) b.addBuff(o, { key: `ab:dscout:${e.id}`, persist: true, visible: true, mods, source: e, fxTag: 'buff:dscout_t[buff]' });
+  }, { cond: (_b, _e, a) => !a.casts, atStrike: true });
+  return [{
+    iv: DSCOUT_WATCH_EVERY,
+    spawn(b, e) { b.addBuff(e, { key: 'ab:dscoutUndead', persist: true, flags: { undying: true } }); },
+    tick(b, e) {
+      if (e.mode === 'Normal' || !(e.hp < e.s.maxHp * ratio)) return;
+      b.removeBuff(e, 'ab:dscoutUndead');
+      mode(b, e, 'Normal');
+      setForm(b, e, 'Normal');   // the view: its hooker's Move / Idle → Skill_Move / Skill_Idle (render/units.js FORMS)
+    },
+  }, awake && { ...awake, pause: (_b, e) => e.mode !== 'Normal' }];
+}
+
+/**
+ * 游击队传令兵 (enemy_1080_sotidp, a 飞升 来袭 card's enemy; official prefab battle/enm_pfb_5): Talents/Strength, a
+ * GlobalAuraAbility on its own side, every motion — every enemy on the field as it comes, itself too (`_selfOption` DEFAULT),
+ * and each one born after it (공식 클라에서 확인: DoAttach deals every unit, then listens to ON_UNIT_BORN) has ATK × (1 +
+ * `strength.atk`) (MULTIPLIER) and DEF + `strength.def` (ADDITION), one buff per 传令兵 (`disableOverride`), until it leaves
+ * the field (`_removeBuffWhenAbilityDetached`). Its talent is a SilenceableTalent, but it is immune to 沉默.
+ * @type {AbKit}
+ */
+function kitHerald(ab) {
+  const mods = { atkPct: T(ab, 'strength.atk') ?? 0, defFlat: T(ab, 'strength.def') ?? 0 };
+  return [{
+    spawn(b, e) {
+      const st = /** @type {{ heralds?: Map<Unit, (o: Unit) => void> }} */ (stOf(b));
+      if (!st.heralds) {
+        const heralds = st.heralds = new Map();
+        // (after content/enemies.js onSpawn, which attaches the newcomer's own kit)
+        b.on('enemySpawn', ({ enemy }) => { for (const give of heralds.values()) give(enemy); }, { priority: 90 });
+      }
+      const key = `ab:sotidp:${e.id}`;
+      const give = (/** @type {Unit} */ o) => { if (o.alive && !o.findBuff(key)) b.addBuff(o, { key, persist: true, visible: true, mods, source: e }); };
+      st.heralds.set(e, give);
+      for (const o of b.aliveEnemies()) give(o);
+    },
+    death(_c, b, e) {
+      /** @type {{ heralds?: Map<Unit, unknown> }} */ (stOf(b)).heralds?.delete(e);
+      for (const o of b.enemies) b.removeBuff(o, `ab:sotidp:${e.id}`);
+    },
+  }];
+}
+
 /**
  * 假想敌：丛生 (enemy_9040_accrit, 规程 精锐 type CRITIC, in the leader wave h08_05; official CN prefab battle/enm_pfb_37 and
  * the buff table's accrit[critical-hit]): every damage it deals (ON_OUTPUT_DAMAGE) to a unit without its own
@@ -675,7 +737,9 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   // device — no 规程 stage has either
   enemy_1424_lrboom: (ab) => [deathBoom({ scale: T(ab, 'Boom.atk_scale') ?? 0, r: LRBOOM_RADIUS, proj: 'Boom', ability: 'Boom' })],
   enemy_10196_ubba_2: kitUbba,                                       // 搏命享受者 (规程) · damage taken ×0.75 for the enemies around it (itself too)
-  enemy_10196_ubba: kitUbba,                                         // 搏命养家者 (规程 悬赏 / leader waves) · same
+  enemy_10196_ubba: kitUbba,                                         // 搏命养家者 (规程 悬赏 / leader waves; 飞升 来袭 cards) · same
+  enemy_1073_dscout: kitSentinel,                                    // 萨卡兹哨兵 (飞升 来袭 cards) · first hurt: ATK / DEF up for every enemy on the field
+  enemy_1080_sotidp: kitHerald,                                      // 游击队传令兵 (飞升 来袭 cards) · ATK / DEF up for every enemy while it is on the field
   enemy_1413_mmstck: (ab) => kitRush(ab, { prefix: 'Rush.enemy_mmstck_t[trigger]', scaleKey: 'FirstAttack.atk_scale', type: 'arts' }), // 赏金猎人“骑士” (规程 悬赏) · as 穿刺手, arts bonus
   enemy_9040_accrit: kitCritic,                                      // 假想敌：丛生 (规程) · first damage on each unit ×2 + 5 s HEAL_FREE
   enemy_1425_lrcmra: kitChimera,                                     // 孽罪奇美拉 · activated on infection: arts attacks + pollution aura

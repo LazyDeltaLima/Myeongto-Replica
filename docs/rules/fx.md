@@ -2429,7 +2429,7 @@
   모드(0)의 것은 아무도 안 틀어 薄绿 재능 범위 `mint_buff_01_range`가 추출되고도 안 나왔고, 阵法术师 특성 이펙트(卡涅利安 `billro_beidong_buff_03`·蜜蜡
   `beewax_buff_01_start`)는 `char_modes.py`가 읽지도 않았다. 관리자 결정 2026-10-21: 판정할 일이 아니라 클라대로 — 클라는 이 이펙트를 기본 모드에 묶는다.
 - 클라: `UnitMode._InitAbilities`가 `_generalAbilities`를 모드 능력 목록에 넣고 `OnActivate`가 모드 재능(유효한 것)과 그 능력을 붙이며 `OnInactivate`가
-  뗀다 — 모드가 바뀌면(`Unit.SwitchMode`) 옛 모드 것이 떨어지고 새 모드 것이 붙는다. 능력이 떨어지면 이펙트도 끝: 오라 자신의 `_effects`는
+  뗀다 — 모드가 바뀌면(`Unit.SwitchMode`) 옛 모드 것이 떨어지고 새 모드 것이 붙는다. 능력이 떨어지면 이펙트도 끝: 오라 자신의 `_effects`는(전장 오라 `GlobalAuraAbility`도 같음, 2026-12-23: 유격대 전령병 `sotidp_buff_01_range`)
   `AuraAbility.DoDetach` → `_ClearEffects`가 `Effect.FinishMe(false)`(서서히), 버프 것은 버프가 지워질 때. 그래서 기본 모드 이펙트는 배치돼 있고
   모드를 바꾸는 스킬이 돌지 않을 때 켜져 있다. 모드를 안 바꾸는 스킬(attackMode −1)은 기본 모드 그대로라 계속, 기절은 능력을 떼지 않아 그대로.
   - 薄绿: `Modes/Default/Talent/1`(모드 재능) AuraAbility `_effects` `mint_buff_01_range`(`_createEffectOnDummy` 1) — 地质学者 범위. S1·S2 모드엔 없다.

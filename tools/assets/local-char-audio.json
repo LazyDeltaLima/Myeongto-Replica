@@ -300,6 +300,8 @@
  "enemy_1069_icebrk_2": {"modes":["Default"],"sig":[[0,0]],"ab":[{"combat":{}}],"proj":[[]],"hitRead":1,"skills":{}},
  "enemy_1071_dftman": {"modes":["Default"],"sig":[[0,0]],"ab":[{"combat":{}}],"proj":[[]],"hitRead":1,"skills":{}},
  "enemy_1072_dlancer": {"modes":["Default"],"sig":[[0,0]],"ab":[{"combat":{}}],"proj":[[]],"hitRead":1,"skills":{}},
+ "enemy_1073_dscout": {"modes":["Undeadable","Normal"],"sig":[[0,0],[0,0]],"ab":[{"combat":{}},{"combat":{}}],"proj":[[],[]],"hitRead":1,"skills":{"Awake":[]},"skillSig":{"Awake":1}},
+ "enemy_1080_sotidp": {"modes":["Default"],"sig":[[0,0]],"ab":[{"combat":{}}],"proj":[[]],"hitRead":1,"skills":{}},
  "enemy_1081_sotisd": {"modes":["Default"],"sig":[[0,0]],"ab":[{"combat":{}}],"proj":[[]],"hitRead":1,"skills":{}},
  "enemy_1092_mdgint": {"modes":["Default"],"sig":[[0,0]],"ab":[{"combat":{}}],"proj":[[]],"hitRead":1,"skills":{}},
  "enemy_1103_wdkght_2": {"modes":["Default","Rage"],"sig":[[0,0],[0,0]],"ab":[{"combat":{}},{"combat":{}}],"proj":[[],[]],"hitRead":1,"skills":{}},

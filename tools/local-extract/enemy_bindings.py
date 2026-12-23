@@ -35,9 +35,12 @@ the enemies bound before keep their bindings. A record from it says `client: 'ot
 from that client with --other-cab-index.
 --cache keeps the slow reads (enemy prefabs, projectiles, points, the effect name index: ~5 min) as pickles / JSON there;
 --extract without --all extracts the effects of the enemies that appear (data/waves.json, data/bosses.json, the random
-squads' template slots) — --all every enemy. Everything is (c) Hypergryph; private fan use only.
+squads' template slots) — --all every enemy. --id reads only those enemies: their rows of both tables, the projectiles the
+tables lack and (with --extract) their effects; every other row stays as the earlier run wrote it, even one no data of this
+checkout names. Everything is (c) Hypergryph; private fan use only.
 """
 import argparse
+import copy
 import json
 import pickle
 import re
@@ -46,7 +49,7 @@ from collections import defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import bundle, bundle_copies, bundle_files, client_data, kit_only, plain_bundle_name  # noqa: E402
+from client_path import bundle, bundle_copies, bundle_files, client_data, earlier, kept_all, kit_only, plain_bundle_name  # noqa: E402
 from char_modes import load_tree  # noqa: E402
 from char_points import MODEL_FRAME, frame_offset, frame_scale, point_turns  # noqa: E402
 from enemy_projectiles import reach_ground  # noqa: E402
@@ -710,8 +713,9 @@ def enemy_record(root, tree, fx_index, proj_keys, skills=None):
         if isinstance(u, dict) and (u.get('buffKey') or u.get('templateKey')):
             a.setdefault('uniqueBuffs', []).append(buff(u))
         # (2026-10-21) an AuraAbility's own `_effects`: created on its owner as it attaches, finished as it detaches (DoAttach
-        # → BattleController.CreateEffect; `_createEffectOnDummy` aside) — its range drawn round the enemy
-        if BUFF_CLASSES.get((d.get('m_Script') or {}).get('m_PathID')) == 'aura' and strs(d.get('_effects')):
+        # → BattleController.CreateEffect; `_createEffectOnDummy` aside) — its range drawn round the enemy; a GlobalAuraAbility's
+        # the same way (DoAttach / DoDetach → _ClearEffects)
+        if BUFF_CLASSES.get((d.get('m_Script') or {}).get('m_PathID')) in ('aura', 'globalAura') and strs(d.get('_effects')):
             a['auraFx'] = list(dict.fromkeys(a.get('auraFx', []) + strs(d.get('_effects'))))
         # (2026-10-23) a RebornTalent's `_effects`: the enemy's rebirth state creates them as it starts
         # (Enemy.States.RebornState.OnEnter) and finishes them as it ends when `_clearEffectsAfterReborn`, else they run their
@@ -1854,7 +1858,7 @@ def main():
     ap.add_argument('--cab-index', default=str(ROOT / '.cache/fx-cab-index.json'), help='fx_extract.py CAB index')
     ap.add_argument('--extract', action='store_true', help='extract the effect prefabs not extracted yet (fx_extract.py)')
     ap.add_argument('--all', action='store_true', help='with --extract: every enemy\'s effects, not only the ones that appear')
-    ap.add_argument('--id', action='append', default=[], help='only these enemies (extraction)')
+    ap.add_argument('--id', action='append', default=[], help='only this enemy (repeatable): every other row of both tables stays as the earlier run wrote it')
     ap.add_argument('--other-game', help='a second client (the CN one) for what --game lacks (see above)')
     ap.add_argument('--other-cab-index', default=str(ROOT / '.cache/fx-cab-index-cn.json'), help='--other-game\'s CAB index')
     a = ap.parse_args()
@@ -1908,6 +1912,11 @@ def main():
     res, projs = {}, {}
     units = [(eid, eid if eid in P['trees'] else (e.get('spine') or eid), P) for eid, e in sorted(E.items())]
     units += [(k, k, TOK) for k in sorted(DEV) if k not in E]
+    if a.id:
+        unknown = sorted(set(a.id) - {u[0] for u in units})
+        if unknown:
+            sys.exit(f'{", ".join(unknown)}: in no enemies.json / device data — build the data first')
+        units = [u for u in units if u[0] in a.id]
     for eid, root, src in units:
         tree = src['trees'].get(root)
         # the bundle by its name without the CN client's hash (docs/rules/fx.md 「CN 번들 이름 해시」): the review copy does not
@@ -1959,7 +1968,11 @@ def main():
             todo += [s for s in (pr or {}).get('sub', []) if s not in projs]
         r['projectileKeys'] = list(dict.fromkeys(pk))
         res[eid] = r
-    mark_never(res)
+    # --id: the earlier run's rows (`old`) stay as they are; the new ones are marked against all of them
+    prev = {k: v for k, v in earlier(OUT).items() if k != '$comment'} if a.id else {}
+    projs.update(prev.pop('$projectiles', {}))
+    old = kept_all(prev, res)
+    mark_never({**copy.deepcopy(old), **res})
     doc = {'$comment': 'Official enemy effect bindings (EN client battle/enm_pfb_*.ab, [uc]projectiles.ab, config/buff_template_holder.ab; '
                        'what it lacks from the CN client, `client: other`). '
                        'Per enemy id of data/enemies.json and the seasons\' enemies.json: prefab root + bundle, modes (UnitMode: _overrideStart/DeadEffect), '
@@ -1970,7 +1983,7 @@ def main():
                        'blockVolume (the Enemy root\'s _blockVolume: its weight against a blocker\'s block count). Written by '
                        'tools/local-extract/enemy_bindings.py; the render table goes to public/assets/local/fx/enemy-modes.json.',
            '$projectiles': dict(sorted(projs.items()))}
-    doc.update(res)
+    doc.update(dict(sorted({**old, **res}.items())) if a.id else res)
     lines = [f' {json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(",", ":"))}' for k, v in doc.items()]
     OUT.write_text('{\n' + ',\n'.join(lines) + '\n}\n', encoding='utf-8')
 
@@ -2009,13 +2022,18 @@ def main():
     for e in table.values():
         names.update(x.lower() for x in entry_names(e))
     fx_map = {n: have[n] for n in sorted(names) if n in have}
+    if a.id:
+        was = earlier(FX_OUT)
+        fx_map = dict(sorted({**fx_map, **was.pop('$fx', {})}.items()))
+        was.pop('$comment', None)
+        table = {**kept_all(was, table), **table}
     FX_DIR.mkdir(parents=True, exist_ok=True)
     out = {'$comment': 'Enemy effect bindings for render/fxgame.js (tools/local-extract/enemy_bindings.py; local, not committed).',
            '$fx': fx_map}
     out.update({k: table[k] for k in sorted(table)})
     FX_OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     missing = sorted(n for n in names if n not in have)
-    print(f'[enemy] {len(res)} enemies, {len(projs)} projectiles; effects {len(fx_map)} extracted / {len(names)} named'
+    print(f'[enemy] {len(res)} enemies' + (f' ({len(old)} other rows kept)' if a.id else '') + f', {len(projs)} projectiles; effects {len(fx_map)} extracted / {len(names)} named'
           f' ({len(missing)} not extracted) -> {OUT.relative_to(ROOT)}, {FX_OUT.relative_to(ROOT)}')
 
 

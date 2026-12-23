@@ -54,6 +54,7 @@ import { pickCoreBonds, powersOf } from './diy-bonds.mjs';
 import { UI_THEME_SEASONS } from '../shared/protocol.js';
 import { buildCards, cardExtra, CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
 import { ENEMY_FOLD_START, enemyEffectStep, enemySupplyBuff, ASCENSION_EFFECT_IDS, ASCENSION_EFFECT_SEASON, ascensionScales } from '../shared/ruleset.js';
+import { ENEMY_CARDS } from '../shared/ascensionCards.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
 import { normalizeFlat } from './gamedata-flat.mjs';
 import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPath, waveOrigin } from './level-fields.mjs';
@@ -3027,7 +3028,7 @@ function enemyOverrideRecord(over, label) {
 
 /**
  * Collect every enemy key that can appear in a match (templates, factions, bounties, bands,
- * bosses, summons), transitively through extraEnemyKeyList and enemy blackboards.
+ * bosses, 飞升 cards, summons), transitively through extraEnemyKeyList and enemy blackboards.
  */
 function collectEnemyKeys(ctx) {
   const keys = new Set();
@@ -3053,6 +3054,8 @@ function collectEnemyKeys(ctx) {
       if (typeof e.valueStr === 'string') for (const m of e.valueStr.matchAll(/enemy_[A-Za-z0-9_]+/g)) if (ctx.enemyDb.has(m[0])) add(m[0]);
     }
   }
+  // the enemies a 飞升 match's 来袭 cards put in the waves (shared/ascensionCards.js `rule.enemy`)
+  if (seasonFeature(SEASON, 'ascension')) for (const c of ENEMY_CARDS) if (c.rule.kind === 'raid') add(c.rule.enemy);
   // Keys a wave action, a special entry, a leader or a bounty spawns directly; everything reached only through level
   // enemyDbRefs, summons or blackboards is a token (`tokenOnly`: 联防 routes it on the escaped template's token
   // actions, research 08 §5).
