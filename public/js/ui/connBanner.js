@@ -22,9 +22,12 @@ import { useDocClass } from './device.js';
 import { t } from '../../../shared/i18n.js';
 import { restartBannerDue, restartClock } from './restartNotice.js';
 
+/** The server refuses this page: ui/blockedNotice.js says so, with no 重新连接. @param {{ status?: string, lastError?: { code?: string } | null }} conn */
+const banned = (conn) => conn.status === 'closed' && conn.lastError?.code === 'BANNED';
+
 /**
  * Whether the banner shows for this connection state (mirrors the early returns below).
- * @param {{ status?: string, everOnline?: boolean } | null | undefined} conn
+ * @param {{ status?: string, everOnline?: boolean, lastError?: { code?: string } | null } | null | undefined} conn
  * @param {boolean} entered
  * @param {unknown} restoring
  * @param {boolean} [buildStale]
@@ -33,6 +36,7 @@ import { restartBannerDue, restartClock } from './restartNotice.js';
  */
 export function bannerVisible(conn, entered, restoring, buildStale = false, restartDue = false, genMove = null) {
   if (!entered || !conn) return false;
+  if (banned(conn)) return false;
   if (conn.status === 'online') return !!restoring || !!buildStale || !!restartDue || genMove === 'tab';
   if (!conn.everOnline && (conn.status === 'connecting' || conn.status === 'handshaking' || conn.status === 'idle')) return false;
   return true;
@@ -52,7 +56,7 @@ export function ConnectionBanner() {
   const restartDue = restartBannerDue(restartAt);
   const moving = genMove === 'tab';
   useDocClass('sp-conn', bannerVisible(conn, entered, restoring, buildStale, restartDue, genMove));
-  if (!entered) return null;
+  if (!entered || banned(conn)) return null;
   if (conn.status === 'online' && !restoring && !buildStale && !restartDue && !moving) return null;
   if (moving && conn.status === 'online' && !restoring) {
     return html`<div class="conn-banner" role="status">

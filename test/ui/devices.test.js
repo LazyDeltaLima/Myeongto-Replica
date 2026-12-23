@@ -291,6 +291,8 @@ describe('connection banner class (replaces CSS :has())', () => {
     assert.equal(bannerVisible({ status: 'reconnecting', everOnline: true }, true, false, true), true);
     assert.equal(bannerVisible({ status: 'connecting', everOnline: false }, true, false), false, 'first connect is silent');
     assert.equal(bannerVisible({ status: 'closed' }, false, false), false, 'not before the title');
+    assert.equal(bannerVisible({ status: 'closed', everOnline: true, lastError: { code: 'REPLACED' } }, true, false), true);
+    assert.equal(bannerVisible({ status: 'closed', everOnline: true, lastError: { code: 'BANNED' } }, true, false), false, 'the ban notice says it, without 重新连接');
   });
 });
 

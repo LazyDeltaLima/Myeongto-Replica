@@ -590,7 +590,7 @@ describe('net.js', () => {
     assert.equal(sockets.length, 2, 'manual connect resumes');
   });
 
-  test('server close 4003 (a ban) stops auto-reconnect and hands on its end; the notice reconnects', async () => {
+  test('server close 4003 (a ban) stops auto-reconnect and hands on its end', async () => {
     for (const [reason, until] of [['1800000000000', 1_800_000_000_000], ['', null]]) {
       const { net, ws, sockets, timers } = await onlineNet();
       const events = [];
@@ -600,8 +600,7 @@ describe('net.js', () => {
       assert.deepEqual(events, [{ until }]);
       timers.advance(60000);
       assert.equal(sockets.length, 1, 'no reconnect');
-      net.connect();
-      assert.equal(sockets.length, 2);
+      assert.equal(net.lastError.code, 'BANNED');
     }
   });
 

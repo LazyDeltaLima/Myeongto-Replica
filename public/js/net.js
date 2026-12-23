@@ -391,7 +391,7 @@ export class Net {
       return;
     }
     if (ev && ev.code === CLOSE_BANNED) {
-      // Trying again by itself would only be refused again: the player reconnects from the notice (ui/blockedNotice.js).
+      // Trying again would only be refused again: the page stays disconnected (ui/blockedNotice.js).
       this._manualClose = true;
       this._failPending('BANNED', true);
       this.lastError = new NetError('BANNED');
