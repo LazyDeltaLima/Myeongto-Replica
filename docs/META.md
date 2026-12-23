@@ -389,6 +389,7 @@ Every handler method is `(ctx, ev)`; `ev` is shared by all handlers of one dispa
 | `onRewardOffer` | a promotion reward is about to be drawn (`pushRewardOffer`, source 'merge') | `{ source, count }` — write `ev.count` (at most 6 are shown) |
 | `onLpOut` | SETTLE left the player without LP, before the elimination | `{ lp: 0 }` — write `ev.lp` to keep the player in with that LP |
 | `onRelicTake` | a 飞升 relic was just picked (the relic's own handler only) | `{}` |
+| `onLpLost` | the player's own LP fell: SETTLE's charge, an effect (`ctx.addLp` below 0) — not the team's LP of the boss rounds (the player's relics only) | `{ lp }` |
 
 Dispatch order per player: `global` → `band` → `bond` (data order) → garrisons (board in reading order — top row first, `board.js boardOrder` —, then hand)
 → equipped items → 飞升 relics (pick order) → EffectRefs (insertion order). `onPrice` runs the priced chess's own 特质 first (购买价格为N sets the

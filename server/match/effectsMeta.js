@@ -14,7 +14,7 @@
 //
 // Hooks (handler methods; all optional, signature (ctx, ev)):
 //   onRoundStart onIncome onPrepStart onPrepEnd onGain onSold onSellPrice onRefresh onPrice onBuy onSpend onMerge onLevelUp
-//   onBattleStart onBattleResult onChoicePick onEquip onArt onDestroy onLayers onActiveBonds onRewardOffer onLpOut onRelicTake
+//   onBattleStart onBattleResult onChoicePick onEquip onArt onDestroy onLayers onActiveBonds onRewardOffer onLpOut onRelicTake onLpLost
 // (onActiveBonds: the set of active bonds changed — PlayerState.recompute, player/round.js _reportActiveBonds.)
 // (onSellPrice: a price query of an owned chess — PlayerState.sellGainOf, views + sell —, pure; no 特质 runs on it.)
 // Garrisons fire only on the hook of their eventType (SERVER_GAIN→onGain of the gained piece, SERVER_PREP_START→
@@ -95,7 +95,7 @@ export const HOOKS = Object.freeze([
   'onRoundStart', 'onIncome', 'onPrepStart', 'onPrepEnd', 'onGain', 'onSold', 'onSellPrice', 'onRefresh', 'onPrice', 'onBuy',
   'onSpend', 'onMerge', 'onLevelUp', 'onBattleStart', 'onBattleResult', 'onChoicePick', 'onEquip', 'onArt',
   'onDestroy', 'onLayers', 'onActiveBonds', 'onBandSkill', 'onBandSkillUsed',
-  'onRewardOffer', 'onLpOut', 'onRelicTake',
+  'onRewardOffer', 'onLpOut', 'onRelicTake', 'onLpLost',
 ]);
 /** Non-hook members a handler object may carry. */
 const HANDLER_EXTRAS = new Set(['run', 'garrisonHooks']);
@@ -913,6 +913,7 @@ export function makeCtx(m, ps, source, hook, ev = null, preview = null) {
       const before = ps.lp;
       ps.lp = Math.max(1, ps.lp + v);
       if (ps.lp !== before) { ps.dirty(); m.markPublic?.(); }
+      if (ps.lp < before) m.relicsLpLost?.(ps, before - ps.lp);
       return ps.lp - before;
     },
     addDeployCap: (/** @type {number} */ n) => { const v = finiteInt(n); ps.deployCapBonus += v; ps.dirty(); return ps.deployCap; },

@@ -79,6 +79,7 @@ export class MatchSettle {
       if (shared) teamLoss += loss;
       else ps.lp -= loss;
       ps.stats.lpLost += loss;
+      if (loss > 0) this.relicsLpLost(ps, loss);
       ps.stats.leaks += counted;
       ps.stats.kills += Number(r.killed) || 0;
       ps.stats.dmgDealt += Number(r.damageDealt) || 0;

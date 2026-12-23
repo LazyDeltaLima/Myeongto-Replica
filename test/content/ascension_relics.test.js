@@ -22,9 +22,6 @@ const of = (topic, ids) => ids.split(' ').map((id) => `rogue_${topic}_relic_${id
 const TODO = {
   // “damage dealt +%”: which multiplier it goes into is not decided
   conditional: [...of(1, 'n14'), ...of(5, 'blockg_1'), ...of(6, 'legacy_123 fight_9')],
-  // set off by a kill, a skill, a hit, a dodge, a leak
-  triggered: [...of(1, 'q29 q31 q22'), ...of(2, 'fight_131'), ...of(3, 'fight_4'), ...of(4, 'fight_30'),
-    ...of(5, 'legacy_162 fight_2 legacy_144 legacy_145'), ...of(6, 'artifact_7 fight_4')],
   // barriers, shields, deployment
   deploy: [...of(1, 'n09 m05'), ...of(2, 'fight_129 fight_138 fight_139 fight_133'), ...of(3, 'fight_12 fight_13'),
     ...of(5, 'custog_8'), ...of(6, 'fight_7 fight_12 fight_8')],
@@ -67,7 +64,7 @@ test('the table: 112 relics, three grades, names of their own, texts whose numbe
   }
   const text = (id) => format(ascensionRelic(id).desc, relicDescParams(ascensionRelic(id)));
   assert.equal(text('rogue_1_relic_q25'), '处于晕眩、冻结、束缚的敌人每秒受到1000点法术伤害，层数最高的核心盟约每有1层，该伤害+1.5%');
-  assert.equal(text('rogue_6_relic_artifact_7'), '本局中每击倒1名敌人，所有干员最终攻击力+0.1%（最多+40%）');
+  assert.equal(text('rogue_6_relic_artifact_7'), '所有干员最终攻击力+2%；本局中干员每击倒1名敌人，所有干员攻击力+0.2%（最多+200%）');
 });
 
 const ASC = { mode: 'coop', humans: 2, difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true };

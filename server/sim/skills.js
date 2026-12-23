@@ -1048,6 +1048,7 @@ export class SkillRuntime {
     // a CastSkill casts its skill ability now: the unit turns by its flags (ai.js castFace; a 'replace' cast turns as
     // its attack starts — ai.js startReplacement / swingFace)
     if (this.cast && this.cast.mode !== 'replace' && this.cast.time != null) castFace(b, u, this.cast, this);
+    if (b._hooks.skillCast) b.emit('skillCast', { unit: u, skill: this, reason }); // before what the skill does
     this._call('onStart', { reason });
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
     b._buffCheck(u);   // OnSkillStart (battle/status.js _buffCheck)
@@ -1298,6 +1299,7 @@ export class SkillRuntime {
     this.pending = false;
     const b = this.battle;
     const u = this.unit;
+    if (b._hooks.skillCast) b.emit('skillCast', { unit: u, skill: this, reason: r.reason });
     this._call('onStart', { reason: r.reason });
     if (this.spec.onStrike) this._call('onStrike', { reason: r.reason });
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason: r.reason });

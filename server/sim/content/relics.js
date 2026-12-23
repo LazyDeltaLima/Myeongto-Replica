@@ -14,11 +14,13 @@
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { onFrontLine } from '../body.js';
+import { isHpLoss } from '../damage.js';
 import { canTargetEnemy } from '../targeting.js';
 import { activeBondIds, bondLayers, bondMembers, directMods, inRange, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
-/** @import { HitEv } from './support/index.js' */
+/** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
+/** @import { PlayerResult } from '../battle/lifecycle.js' */
 /** @import { MetaRegistry, MetaHandlers, MetaCtx } from '../../match/effectsMeta.js' */
 /** @import { PlayerState } from '../../match/PlayerState.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
@@ -113,6 +115,31 @@ const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */
     if (ev.source?.side === 'enemy' && ev.target.side === 'ally' && ev.target.ownerId === h.playerId) fn(/** @type {HitEv & { source: Unit }} */ (ev), h.relic.values);
   });
 };
+
+/** The relic's buff on one operator for `values.t` seconds from now, anew each time. @param {Battle} battle @param {Holding} h @param {Unit} u @param {Record<string, number>} mods */
+const forAWhile = (battle, h, u, mods) => { battle.addBuff(u, { key: `relic:${h.relic.id}:for`, mods, duration: h.relic.values.t, refresh: 'replace' }); };
+/** `fn(operator)` whenever an operator of the holder's uses its skill, before the skill does anything: its own hit has what `fn` gives. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
+const onSkill = (battle, h, fn) => { battle.on('skillCast', ({ unit }) => { if (isOp(unit) && unit.ownerId === h.playerId) fn(unit); }); };
+/** `fn(operator)` for every enemy an operator of the holder's knocks out; what its summons knock out is theirs. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
+const onKnockOut = (battle, h, fn) => {
+  battle.on('death', ({ unit, reason, killer }) => { if (unit.side === 'enemy' && reason === 'killed' && killer && isOp(killer) && killer.ownerId === h.playerId) fn(killer); });
+};
+/** `fn(operator, ev, values)` for every hit and element damage an operator of the holder's takes, one a shield stopped too (amount 0); a loss of HP is none. @param {(u: Unit, ev: DamagedEv, v: Values) => void} fn */
+const onHurt = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  battle.on('damaged', (ev) => { if (isOp(ev.target) && ev.target.ownerId === h.playerId && !isHpLoss(ev.dmg)) fn(ev.target, ev, h.relic.values); });
+};
+/** 绿叶菜罐头 / 叙拉古人的愤怒: final ATK, for the second the skill goes off. @param {Battle} battle @param {Holding} h */
+const skillAtk = (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, { atkMul: 1 + h.relic.values.atkFinal }));
+/** 设计师量尺 / “法术杀手”: a dodge of its own, and ATK after any dodge. @param {'dodgePhys' | 'dodgeArts'} dodge */
+const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const v = h.relic.values;
+  buffOps(battle, h, playerOps(battle, h.playerId), { [dodge]: v.dodge });
+  battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk })); });
+};
+/** What the holder's operators knocked out in a battle of theirs, by its result. @param {unknown} result */
+const opKills = (result) => (/** @type {Partial<PlayerResult> | null | undefined} */ (result)?.unitStats ?? []).reduce((n, u) => n + (u.kind === 'op' ? count(u.kills) : 0), 0);
+/** 仇名录, whose knock-outs are counted through the match (PREP_RELICS, battleHeld). */
+const GRUDGES = 'rogue_6_relic_artifact_7';
 
 /** Before the enemies' own hit riders (content/enemies.js, priority 200): a missed attack does nothing, as the kits' 命中率 cuts. */
 const MISS_PRIORITY = 300;
@@ -338,6 +365,55 @@ export const BATTLE_RELICS = Object.freeze({
     });
   },
 
+  rogue_1_relic_q29: skillAtk, rogue_1_relic_q31: skillAtk,
+  rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),
+  // 《拳经三问》: kept when knocked out
+  rogue_5_relic_fight_2(battle, h) {
+    const v = h.relic.values;
+    /** @type {Map<Unit, number>} */
+    const uses = new Map();
+    onSkill(battle, h, (u) => {
+      const n = (uses.get(u) ?? 0) + 1;
+      if (n > v.max) return;
+      uses.set(u, n);
+      buffOps(battle, h, [u], directMods({ atk: v.atk * n }));
+    });
+  },
+  // “撕咬的渴望”
+  rogue_6_relic_fight_4: (battle, h) => onKnockOut(battle, h, (u) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd })),
+  // 刻勋之手: the bond as 突击协议-利刃 takes it
+  rogue_2_relic_fight_131(battle, h) {
+    const v = h.relic.values, bond = topCoreBond(battle, h.playerId);
+    const ops = bond ? bondMembers(battle, h.playerId, bond) : [];
+    let n = 0;
+    onKnockOut(battle, h, (u) => {
+      if (n >= v.max || !ops.includes(u)) return;
+      n++;
+      buffOps(battle, h, ops, directMods({ atk: v.stat * n, hp: v.stat * n }, { aspd: v.aspd * n }));
+    });
+  },
+  // 仇名录: the match's knock-outs so far, then this battle's. The fixed part multiplies the operator's own ATK in 集成战略
+  // too, as “刀舞”'s does (official client)
+  [GRUDGES](battle, h) {
+    const v = h.relic.values, ops = playerOps(battle, h.playerId);
+    let n = count(h.held.kills);
+    const put = () => buffOps(battle, h, ops, directMods({ atk: Math.min(v.max, v.atk * n) }, { atkMul: 1 + v.atkFinal }));
+    put();
+    onKnockOut(battle, h, () => { if (v.atk * n++ < v.max) put(); });
+  },
+  // 得胜琴: the LP lost since the pick (PREP_RELICS counts them)
+  rogue_5_relic_legacy_162(battle, h) {
+    const v = h.relic.values, lost = count(h.held.lost);
+    if (lost) buffOps(battle, h, playerOps(battle, h.playerId), { atkMul: 1 + Math.min(v.max, v.atkFinal * lost) });
+  },
+  // 冰结的躯壳: damage that reached the HP / “绽放”
+  rogue_3_relic_fight_4: (battle, h) => onHurt((u, { type, amount }, v) => { if (type !== 'element' && amount > 0 && isGroundOp(u)) forAWhile(battle, h, u, { aspd: v.aspd }); })(battle, h),
+  rogue_1_relic_q22: onHurt((u, ev, v) => { u.skill?.gainSp(v.sp, 'relic'); }),
+  // 妙用涂鸦: whoever's enemy it is [ASSUMED·자료 없음: on a field of two — the text says 每次有敌人]
+  rogue_4_relic_fight_30(battle, { playerId, relic }) {
+    battle.on('enemyLeak', () => { for (const u of playerOps(battle, playerId)) if (onField(u)) u.skill?.gainSp(relic.values.sp, 'relic'); });
+  },
+
   // Friston.P: the perfect battles since the pick (PREP_RELICS counts them)
   rogue_3_relic_fight_29: (battle, h) => aspdForAll(battle, h, h.relic.values.aspd * Math.min(h.relic.values.max, count(h.held.perfects))),
 });
@@ -393,13 +469,27 @@ export const PREP_RELICS = Object.freeze({
       if (ev.perfect) held.perfects = Math.min(valuesOf(ctx).max, count(held.perfects) + 1);
     },
   },
+  // 仇名录: the own battle's, 联防's and the leaders' fields'
+  [GRUDGES]: {
+    onBattleResult: (ctx, ev) => {
+      const held = heldOf(ctx), v = valuesOf(ctx);
+      held.kills = Math.min(Math.ceil(v.max / v.atk), count(held.kills) + opKills(ev.result) + opKills(ev.unite?.perPlayer?.[ctx.playerId]));
+    },
+  },
+  // 得胜琴 [ASSUMED·자료 없음: the team's LP of the leaders' rounds is not the player's to lose]
+  rogue_5_relic_legacy_162: { onLpLost: (ctx, ev) => { const held = heldOf(ctx); held.lost = count(held.lost) + ev.lp; } },
 });
 
 /**
- * What a battle gets of a held relic (Match.relicFlags): the record, and for the relics that read it what the round spent.
- * @param {PlayerState} ps @param {HeldRelic} held @returns {HeldRelic}
+ * What a battle gets of a held relic (Match.relicFlags): the record, and for the relics that read it what the round spent
+ * and the knock-outs of the round's battle that is over but not settled (`fought`, for 联防).
+ * @param {PlayerState} ps @param {HeldRelic} held @param {unknown} [fought] @returns {HeldRelic}
  */
-export const battleHeld = (ps, held) => ({ ...held, ...(SPENT_RELICS.includes(held.id) ? { spent: ps.round.spent } : null) });
+export const battleHeld = (ps, held, fought = null) => ({
+  ...held,
+  ...(SPENT_RELICS.includes(held.id) ? { spent: ps.round.spent } : null),
+  ...(fought && held.id === GRUDGES ? { kills: count(held.kills) + opKills(fought) } : null),
+});
 
 /**
  * The leaks of a normal battle that 《杜林地上环游记》 may leave uncounted: a client's result reports no more

@@ -13,7 +13,7 @@
  * A hook's callback: the payload `emit` passes (content's own hooks pass their own) and the battle.
  * @typedef {(ctx: any, battle: Battle) => unknown} HookFn  any: a stored handler takes the payload of whichever hook it was registered on (on() types it per name)
  * The payloads of the engine's hooks (content/support/index.js), by name.
- * @typedef {{ deploy: DeployEv, kill: KillEv, death: DeathEv, skillStart: SkillEv, skillEnd: SkillEv,
+ * @typedef {{ deploy: DeployEv, kill: KillEv, death: DeathEv, skillCast: SkillEv, skillStart: SkillEv, skillEnd: SkillEv,
  *   ammoUsed: SkillEv, statusApplied: StatusEv, beforeStatus: BeforeStatusEv, hit: HitEv, damaged: DamagedEv,
  *   attack: AttackEv, fatal: FatalEv, heal: HealEv, tick: TickEv, elementBurst: BurstEv, layerGain: LayerGainEv }} HookPayloads
  * A registered hook (on): `removed` once it is taken off, `once` drops it after its first run. `calc` marks a 'hit' handler

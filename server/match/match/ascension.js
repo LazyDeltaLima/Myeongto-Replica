@@ -19,7 +19,7 @@
 /** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
 import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../../shared/ascensionCards.js';
-import { ASCENSION_RELICS } from '../../../shared/ascensionRelics.js';
+import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
 import { RANDOM_RELICS, battleHeld } from '../../sim/content/relics.js';
 
@@ -117,15 +117,21 @@ export class MatchAscension {
     this.dispatcher.runKey(ps, `relic:${relic.id}`, 'onRelicTake', { kind: 'relic', held, relic }, {});
   }
 
+  /** The player's own LP fell by `lp`: its relics that count it (onLpLost). @param {PlayerState} ps @param {number} lp @this {Match} */
+  relicsLpLost(ps, lp) {
+    for (const held of ps.relics) this.dispatcher.runKey(ps, `relic:${held.id}`, 'onLpLost', { kind: 'relic', held, relic: ascensionRelic(held.id) }, { lp });
+  }
+
   /**
    * The battle spec flag `relics` (server/sim/content/relics.js): what each of `players` holds, copied; {} when none of
    * them holds a relic, so the spec of any other match is unchanged. `stats`: for the stats preview, without the relics
-   * whose operator the battle draws (RANDOM_RELICS).
-   * @param {readonly PlayerState[]} players @param {{ stats?: boolean }} [opts]
+   * whose operator the battle draws (RANDOM_RELICS). `fought`: for 联防, whose round has a battle not settled yet.
+   * @param {readonly PlayerState[]} players @param {{ stats?: boolean, fought?: boolean }} [opts]
    * @returns {{ relics?: Record<string, PlayerState['relics']> }}
+   * @this {Match}
    */
-  relicFlags(players, { stats = false } = {}) {
-    const held = players.map((ps) => /** @type {const} */ ([ps.playerId, ps.relics.filter((r) => !stats || !RANDOM_RELICS.includes(r.id)).map((r) => battleHeld(ps, r))]))
+  relicFlags(players, { stats = false, fought = false } = {}) {
+    const held = players.map((ps) => /** @type {const} */ ([ps.playerId, ps.relics.filter((r) => !stats || !RANDOM_RELICS.includes(r.id)).map((r) => battleHeld(ps, r, fought ? this.lastResults.get(ps.playerId) : null))]))
       .filter(([, relics]) => relics.length);
     return held.length ? { relics: Object.fromEntries(held) } : {};
   }

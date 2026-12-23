@@ -1027,7 +1027,7 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
          */
         const us = {
           uid: Number.isInteger(u.uid) ? u.uid : null, defId, name: (onBoard && own.names.get(u.uid)) || (typeof rec?.name === 'string' ? rec.name : defId), kind: u.kind === 'token' ? 'token' : 'op',
-          dmg: Math.max(0, Number(u.dmg) || 0), kills: Math.max(0, Math.trunc(Number(u.kills) || 0)), heal: Math.max(0, Number(u.heal) || 0),
+          dmg: Math.max(0, Number(u.dmg) || 0), kills: Math.min(B.maxTotal, Math.max(0, Math.trunc(Number(u.kills) || 0))), heal: Math.max(0, Number(u.heal) || 0),
           taken: Math.max(0, Number(u.taken) || 0), attacks: Math.max(0, Math.trunc(Number(u.attacks) || 0)),
         };
         // the settlement charts' fields (server/match/unitTally.js, which also caps a player's units at what the server
