@@ -80,9 +80,38 @@ function buffOps(battle, h, ops, mods, extra) {
   }
 }
 
-/** ASPD for every operator of the holder. @param {Battle} battle @param {Holding} h @param {number} aspd */
+/**
+ * A unit a relic of 我方单位 reaches with a number written before the battle or an ability of the unit's own: an operator or a
+ * summon — the client's selector without a profession is the mask 767, the operators and the summons (no device). [ASSUMED·자료 없음: not an ally of an enemy's
+ * record (“炎佑”, the walking ones: this mode's 盟约 bring them, 集成战略 has none)]
+ * @param {Unit} u
+ */
+const isUnit = (u) => u.kind === 'op' || (u.kind === 'token' && !u.defId.startsWith('enemy_'));
+/** One its global buffs and auras reach: their `targetCategory` 1 leaves out a summon of the category TRAP_OR_ITEM (data `trapCategory`). @param {Unit} u */
+const takesBuff = (u) => isUnit(u) && !u.def?.raw?.trapCategory;
+/** … of one deploy class (`selector.buildable`): the character's `position`, not its tile — 'ALL' (a summon for both kinds of tile) is neither. */
+const isMeleeUnit = (/** @type {Unit} */ u) => takesBuff(u) && u.def?.position === 'MELEE';
+const isRangedUnit = (/** @type {Unit} */ u) => takesBuff(u) && u.def?.position === 'RANGED';
+/**
+ * `give(unit)` once for every unit of the holder's that `who` takes: those the battle begins with, and a summon made later
+ * as it is first deployed, before what else its deployment sets off.
+ * @param {Battle} battle @param {Holding} h @param {(u: Unit) => boolean} who @param {(u: Unit) => void} give
+ */
+function eachUnit(battle, h, who, give) {
+  /** @type {WeakSet<Unit>} */
+  const seen = new WeakSet();
+  const read = (/** @type {Unit} */ u) => {
+    if (u.ownerId !== h.playerId || seen.has(u) || !who(u)) return;
+    seen.add(u);
+    give(u);
+  };
+  for (const u of battle.allyUnits) read(u);
+  battle.on('deploy', ({ unit }) => read(unit), { priority: 200 });
+}
+
+/** ASPD for every unit of the holder. @param {Battle} battle @param {Holding} h @param {number} aspd */
 function aspdForAll(battle, h, aspd) {
-  if (aspd > 0) buffOps(battle, h, playerOps(battle, h.playerId), { aspd });
+  if (aspd > 0) eachUnit(battle, h, isUnit, (u) => buffOps(battle, h, [u], { aspd }));
 }
 
 /** @typedef {AscensionRelic['values']} Values */
@@ -91,15 +120,17 @@ const allOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h
 /** Its melee operators do. @param {(v: Values) => RelicMods} mods */
 const meleeOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) =>
   buffOps(battle, h, playerOps(battle, h.playerId).filter(isGroundOp), mods(h.relic.values));
+/** Every unit of the holder that `who` takes gets `mods(values)`. @param {(v: Values) => RelicMods} mods @param {(u: Unit) => boolean} [who] */
+const allUnits = (mods, who = isUnit) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => eachUnit(battle, h, who, (u) => buffOps(battle, h, [u], mods(h.relic.values)));
 /**
- * Every operator of the holder gets `mods(values, n)`, n = `howMany(ops)` of its board as the battle starts: an operator
+ * Every operator (`who`: unit) of the holder gets `mods(values, n)`, n = `howMany(ops)` of its board as the battle starts: an operator
  * knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13; 老蒲扇 and 突击协议-利刃: the official client
  * counts the squad once, before the battle).
- * @param {(ops: readonly Unit[]) => number} howMany @param {(v: Values, n: number) => RelicMods} mods
+ * @param {(ops: readonly Unit[]) => number} howMany @param {(v: Values, n: number) => RelicMods} mods @param {(u: Unit) => boolean} [who]
  */
-const perOps = (howMany, mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+const perOps = (howMany, mods, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const ops = playerOps(battle, h.playerId), v = h.relic.values, n = Math.min(v.max ?? Infinity, howMany(ops));
-  if (n > 0) buffOps(battle, h, ops, mods(v, n));
+  if (n > 0) eachUnit(battle, h, who, (u) => buffOps(battle, h, [u], mods(v, n)));
 };
 /** One operator of the holder, drawn anew in every battle, gets `mods`. @param {(v: Values, battle: Battle, h: Holding) => RelicMods} mods */
 const randomOp = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
@@ -114,15 +145,16 @@ const topCoreBond = (battle, pid) => activeBondIds(battle, pid).filter((id) => i
   .reduce((/** @type {string | null} */ best, id) => (best === null || bondLayers(battle, pid, id) > bondLayers(battle, pid, best) ? id : best), null);
 
 /**
- * A relic whose modifiers follow the state of each operator of the holder: `mods(values, x)` while `state(operator, values,
- * battle)` = x is not 0 (a condition: true), read as it is deployed, as the battle starts and at the end of every tick. An
- * operator off the field has none.
- * @param {(u: Unit, v: Values, battle: Battle) => number | boolean} state @param {(v: Values, x: number) => Record<string, number>} mods
+ * A relic whose modifiers follow the state of each operator (`who`: unit) of the holder: `mods(values, x)` while `state(unit,
+ * values, battle)` = x is not 0 (a condition: true), read as it is deployed, as the battle starts and at the end of every
+ * tick. A unit off the field has none.
+ * @param {(u: Unit, v: Values, battle: Battle) => number | boolean} state @param {(v: Values, x: number) => Record<string, number>} mods @param {(u: Unit) => boolean} [who]
  */
-const following = (state, mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  const ops = playerOps(battle, h.playerId), v = h.relic.values;
+const following = (state, mods, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const v = h.relic.values;
   /** @type {Map<Unit, number>} */
-  const now = new Map(ops.map((u) => [u, 0]));
+  const now = new Map();
+  eachUnit(battle, h, who, (u) => { now.set(u, 0); });
   const read = (/** @type {Unit} */ u) => {
     const x = onField(u) ? Number(state(u, v, battle)) : 0;
     if (x === now.get(u)) return;
@@ -130,15 +162,17 @@ const following = (state, mods) => (/** @type {Battle} */ battle, /** @type {Hol
     if (x) buffOps(battle, h, [u], mods(v, x));
     else battle.removeBuff(u, `relic:${h.relic.id}`);
   };
-  const all = () => { for (const u of ops) read(u); };
+  const all = () => { for (const u of now.keys()) read(u); };
   battle.on('deploy', ({ unit }) => { if (now.has(unit)) read(unit); });
   battle.on('battleStart', all);
   battle.on('tick', all);
 };
-/** How many other operators stand on the 4 (`diagonals`: 8) tiles around `u` [ASSUMED·자료 없음: anyone's operators, no summons — the text says 干员]. @param {Battle} battle @param {Unit} u @param {boolean} [diagonals] */
-const opsAround = (battle, u, diagonals = false) => battle.allyUnits.filter((a) => {
+/** An operator or any summon, one of an enemy's record too: whom 锈刃-遗世独立 counts (AdjacentAllyToggleChecker: every unit of the side); 虚实线团's aura leaves out TRAP_OR_ITEM. [ASSUMED·자료 없음: not this mode's stage devices, which nobody owns] @param {Unit} u */
+const isAnyone = (u) => u.kind === 'op' || u.kind === 'token';
+/** How many others that `who` takes, whoever's, stand on the 4 (`diagonals`: 8) tiles around `u`. @param {Battle} battle @param {Unit} u @param {(a: Unit) => boolean} who @param {boolean} [diagonals] */
+const around = (battle, u, who, diagonals = false) => battle.allyUnits.filter((a) => {
   const r = Math.abs(a.tileR - u.tileR), c = Math.abs(a.tileC - u.tileC);
-  return a !== u && isOp(a) && onField(a) && (diagonals ? Math.max(r, c) === 1 : r + c === 1);
+  return a !== u && who(a) && onField(a) && (diagonals ? Math.max(r, c) === 1 : r + c === 1);
 }).length;
 /** Whether the skill has its effect (the client's `BasicSkill.isAffecting`): a passive skill is never cast and has none, but for one the kit marks (`affecting`, skills.js). @param {Unit} u */
 const skillAffects = ({ skill }) => !!skill?.active && (skill.kind !== 'passive' || !!skill.spec.affecting);
@@ -161,9 +195,9 @@ const forAWhile = (battle, h, u, mods, extra) => { battle.addBuff(u, { key: `rel
 const guard = (battle, h, u, what) => { battle.addBuff(u, { key: `relic:${h.relic.id}`, refresh: 'replace', ...what }); };
 /** The size of the relic's 屏障 on an operator: `values.shield` of its max HP now. @param {Holding} h @param {Unit} u */
 const barrierOf = (h, u) => u.s.maxHp * h.relic.values.shield;
-/** `fn(operator, battle, holding)` for every deployment of an operator of the holder's: the opening one, a redeployment, a 突袭 jump (maintainer decision 2026-12-22), a 【移动】. @param {(u: Unit, battle: Battle, h: Holding) => void} fn */
-const onDeploy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  battle.on('deploy', ({ unit }) => { if (isOp(unit) && unit.ownerId === h.playerId) fn(unit, battle, h); });
+/** `fn(operator, battle, holding)` for every deployment of an operator of the holder's: the opening one, a redeployment, a 突袭 jump (maintainer decision 2026-12-22), a 【移动】; `who`: other units than operators. @param {(u: Unit, battle: Battle, h: Holding) => void} fn @param {(u: Unit) => boolean} [who] */
+const onDeploy = (fn, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  battle.on('deploy', ({ unit }) => { if (who(unit) && unit.ownerId === h.playerId) fn(unit, battle, h); });
 };
 /** 疗养体验卡 / 疗养特供卡 */
 const deployAspd = onDeploy((u, battle, h) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd }));
@@ -173,7 +207,7 @@ const BLOCK_CHECK = 0.2;
 const HP_CHECK = 0.1;
 /** 活木甲 / “庇护”: once the opening deployment is done. @param {(u: Unit) => boolean} who */
 const startBarrier = (who) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  battle.on('battleStart', () => { for (const u of playerOps(battle, h.playerId)) if (who(u) && onField(u)) guard(battle, h, u, { shield: barrierOf(h, u) }); });
+  battle.on('battleStart', () => { for (const u of battle.allyUnits) if (u.ownerId === h.playerId && who(u) && onField(u)) guard(battle, h, u, { shield: barrierOf(h, u) }); });
 };
 /** `fn(operator)` whenever the cast of an operator of the holder's skill starts (ON_SKILL_START), before it does anything: its own hit has what `fn` gives. A skill cast by the deployment itself (AppearSkill) counts. @param {Battle} battle @param {Holding} h @param {(u: Unit) => void} fn */
 const onSkill = (battle, h, fn) => { battle.on('skillCast', ({ unit }) => { if (isOp(unit) && unit.ownerId === h.playerId) fn(unit); }); };
@@ -194,8 +228,8 @@ const skillAtk = (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u
 /** 设计师量尺 / “法术杀手”: a dodge of its own, and ATK after any dodge — one buff for both relics (`rogue_2_attr_up[evade]`, overridden by its key). @param {'dodgePhys' | 'dodgeArts'} dodge */
 const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const v = h.relic.values;
-  buffOps(battle, h, playerOps(battle, h.playerId), { [dodge]: v.dodge });
-  battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (isOp(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk }), { key: 'relic:evade' }); });
+  eachUnit(battle, h, takesBuff, (u) => buffOps(battle, h, [u], { [dodge]: v.dodge }));
+  battle.on('dodge', (/** @type {{ target: Unit }} */ { target }) => { if (takesBuff(target) && target.ownerId === h.playerId) forAWhile(battle, h, target, directMods({ atk: v.atk }), { key: 'relic:evade' }); });
 };
 /** What the holder's operators knocked out in a battle of theirs, by its result. @param {unknown} result */
 const opKills = (result) => (/** @type {Partial<PlayerResult> | null | undefined} */ (result)?.unitStats ?? []).reduce((n, u) => n + (u.kind === 'op' ? count(u.kills) : 0), 0);
@@ -205,10 +239,10 @@ const GRUDGES = 'rogue_6_relic_artifact_7';
 /** Before the enemies' own hit riders (content/enemies.js, priority 200): a missed attack does nothing, as the kits' 命中率 cuts. */
 const MISS_PRIORITY = 300;
 
-const maxHp = allOps((v) => ({ own: { hp: v.hp } }));
-const def = allOps((v) => ({ own: { def: v.def } }));
-const spRecovery = allOps((v) => ({ spRecoveryFlat: v.sp })); // read by the skills that recover SP over time alone
-const regen = allOps((v) => ({ hpRegenRatio: v.regen }));
+const maxHp = allUnits((v) => ({ own: { hp: v.hp } }));
+const def = allUnits((v) => ({ own: { def: v.def } }));
+const spRecovery = allUnits((v) => ({ spRecoveryFlat: v.sp }), takesBuff); // read by the skills that recover SP over time alone
+const regen = allUnits((v) => ({ hpRegenRatio: v.regen }));
 
 /**
  * Runs `apply(enemy, share)` on every enemy the holder's relics weaken, as it spawns — before its own content reads its
@@ -330,16 +364,15 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_1_relic_q14: spRecovery, rogue_1_relic_q16: spRecovery, rogue_1_relic_q17: spRecovery,
   rogue_1_relic_a31: regen, rogue_1_relic_n04: regen,
   // 涌动之餐: the 生命回复速度 attributes too (global buffs hp_recovery_per_sec[mul], hp_recovery_per_sec_by_max_hp_ratio[mul])
-  rogue_1_relic_sp05: allOps((v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })),
+  rogue_1_relic_sp05: allUnits((v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem }), takesBuff),
   // 女皇之愿
-  rogue_1_relic_n05: allOps((v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })),
+  rogue_1_relic_n05: allUnits((v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge }), takesBuff),
   // 乌萨斯毡毯
-  rogue_2_relic_fight_152: meleeOps((v) => ({ elemTakenMul: 1 - v.elem })),
+  rogue_2_relic_fight_152: allUnits((v) => ({ elemTakenMul: 1 - v.elem }), isMeleeUnit),
   // 折戟-破釜沉舟
   rogue_1_relic_p10: meleeOps((v) => ({ own: { atk: v.atk, def: -v.def }, aspd: v.aspd })),
-  // 捕鳞蓑: the camouflage itself goes while the operator blocks (buff template rogue_2_camouflage), first given at the first look
+  // 捕鳞蓑: the camouflage itself goes while the unit blocks (buff template rogue_2_camouflage), first given at the first look
   rogue_2_relic_fight_132: onDeploy((u, battle, h) => {
-    if (isGroundOp(u)) return;
     const key = `relic:${h.relic.id}`, camou = `${key}:camou`;
     battle.removeBuff(u, camou);
     battle.addBuff(u, {
@@ -349,7 +382,7 @@ export const BATTLE_RELICS = Object.freeze({
         else if (!u.findBuff(camou)) battle.addBuff(u, { key: camou, flags: { camou: true } });
       },
     });
-  }),
+  }, isRangedUnit),
   // 《第二经济改革法》: every deployment starts with it; a 【移动】 goes on with the SP it has
   rogue_1_relic_q13(battle, { playerId, relic }) {
     battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
@@ -365,14 +398,14 @@ export const BATTLE_RELICS = Object.freeze({
   // AssignProfessionCntToBlackboard goes through all the characters there); after what changes the hit's type
   rogue_3_relic_book_5(battle, { playerId, relic: { values: v } }) {
     battle.on('hit', ({ target, dmg }) => {
-      if (dmg.type !== 'phys' || !isOp(target) || target.ownerId !== playerId) return;
+      if (dmg.type !== 'phys' || !takesBuff(target) || target.ownerId !== playerId) return;
       let n = 0;
       for (const u of battle.allyUnits) if (isGroundOp(u) && onField(u)) n++;
       dmg.mul *= 1 - v.phys * Math.min(v.max, n);
     }, { priority: -100 });
   },
   // 残弩-连珠 / 老蒲扇
-  rogue_3_relic_book_6: perOps((ops) => ops.filter((u) => u.def?.profession === 'SNIPER').length, (v, n) => ({ aspd: v.aspd * n })),
+  rogue_3_relic_book_6: perOps((ops) => ops.filter((u) => u.def?.profession === 'SNIPER').length, (v, n) => ({ aspd: v.aspd * n }), takesBuff),
   rogue_1_relic_n11: perOps((ops) => new Set(ops.map((u) => u.def?.profession)).size, (v, n) => ({ own: { atk: v.atk * n } })),
   // 突击协议-利刃
   rogue_1_relic_n18(battle, h) {
@@ -396,22 +429,23 @@ export const BATTLE_RELICS = Object.freeze({
   },
 
   // 虚实线团 / 不灭的火炬 / 锈刃-遗世独立
-  rogue_5_relic_legacy_158: following((u, v, battle) => opsAround(battle, u, true) > 0, (v) => ({ defFlat: v.def, resFlat: v.res })),
-  rogue_3_relic_fight_20: following((u, v, battle) => Math.min(v.max, v.aspd * opsAround(battle, u)), (v, aspd) => ({ aspd })),
-  rogue_4_relic_book_5: following((u, v, battle) => !opsAround(battle, u), (v) => directMods({ atk: v.atk })),
+  rogue_5_relic_legacy_158: following((u, v, battle) => around(battle, u, (a) => isAnyone(a) && !a.s.flags.trapCategory, true) > 0, (v) => ({ defFlat: v.def, resFlat: v.res })),
+  rogue_3_relic_fight_20: following((u, v, battle) => Math.min(v.max, v.aspd * around(battle, u, isOp)), (v, aspd) => ({ aspd })),
+  rogue_4_relic_book_5: following((u, v, battle) => !around(battle, u, isAnyone), (v) => directMods({ atk: v.atk })),
   // 古乔治营养原浆 (0 at `hp` and below, linear to full HP) / 紧急活性剂 / 热辣可可
   rogue_2_relic_fight_140: following((u, v) => 1 - hpLost(u, v), (v, x) => directMods({ atk: v.atk * x })),
   rogue_2_relic_fight_141: following(hpLost, (v, x) => ({ aspd: v.aspd * x })),
   rogue_6_relic_fight_14: following(hpLost, (v, x) => directMods({ atk: v.atk * x })),
   // 荣耀绶带
-  rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk })),
+  rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk }), isUnit),
   // 鸣脊兽: a look a second from the deployment on (global buff rogue_5_attack_speed_up_not_in_skill, `triggerInterval` 1, the
-  // first at once), a step at each while the skill has no effect, all lost as a skill ends and at a new deployment
+  // first at once), a step at each while the skill has no effect, all lost as a skill ends and at a new deployment; a
+  // unit without a skill has none in effect
   rogue_5_relic_legacy_156(battle, h) {
     /** @type {Map<Unit, { steps: number, wait: number }>} */
     const ramps = new Map(); // `wait`: the seconds to the next look
     battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
-      if (isOp(unit) && unit.ownerId === h.playerId && !(move && ramps.has(unit))) ramps.set(unit, { steps: 0, wait: 0 });
+      if (takesBuff(unit) && unit.ownerId === h.playerId && !(move && ramps.has(unit))) ramps.set(unit, { steps: 0, wait: 0 });
     }, { priority: 1 });
     battle.on('skillEnd', ({ unit }) => { const ramp = ramps.get(unit); if (ramp) ramp.steps = 0; });
     battle.on('tick', ({ dt }) => {
@@ -424,7 +458,7 @@ export const BATTLE_RELICS = Object.freeze({
         ramp.wait -= dt;
       }
     }, { priority: 1 });
-    following((u) => ramps.get(u)?.steps ?? 0, (v, s) => ({ aspd: v.aspd * s / v.t }))(battle, h);
+    following((u) => ramps.get(u)?.steps ?? 0, (v, s) => ({ aspd: v.aspd * s / v.t }), takesBuff)(battle, h);
   },
   // 墙眼: physical and Arts damage of an enemy still alive (buff template damage_resistance_by_source_in_attack_range); an
   // operator without a range has every enemy outside it; damage without a source comes from nowhere
@@ -526,19 +560,19 @@ export const BATTLE_RELICS = Object.freeze({
   },
 
   // 皇族金胸针: the hit it stops is the battle's, a redeployment brings no other
-  rogue_1_relic_n09: (battle, h) => buffOps(battle, h, playerOps(battle, h.playerId), { resFlat: h.relic.values.res }, { shieldHits: h.relic.values.hits }),
+  rogue_1_relic_n09: (battle, h) => eachUnit(battle, h, isUnit, (u) => buffOps(battle, h, [u], { resFlat: h.relic.values.res }, takesBuff(u) ? { shieldHits: h.relic.values.hits } : undefined)),
   // “断剑”
   rogue_1_relic_m05: allOps((v) => ({ own: { hp: -v.hp, redeploy: -v.redeploy } })),
   // 药枚 / 鳞皮壳盾
-  rogue_2_relic_fight_129: onDeploy((u, battle, h) => guard(battle, h, u, { shieldHits: h.relic.values.hits })),
-  rogue_3_relic_fight_13: onDeploy((u, battle, h) => { if (!isGroundOp(u)) guard(battle, h, u, { shieldHits: h.relic.values.hits }); }),
+  rogue_2_relic_fight_129: onDeploy((u, battle, h) => guard(battle, h, u, { shieldHits: h.relic.values.hits }), takesBuff),
+  rogue_3_relic_fight_13: onDeploy((u, battle, h) => guard(battle, h, u, { shieldHits: h.relic.values.hits }), isRangedUnit),
   rogue_2_relic_fight_138: deployAspd, rogue_2_relic_fight_139: deployAspd,
   // 铁卫-临时要塞
   rogue_2_relic_fight_133: onDeploy((u, battle, h) => {
     const v = h.relic.values;
     if (isGroundOp(u)) forAWhile(battle, h, u, directMods({ atk: v.stat, def: v.stat }, { blockCnt: v.block }));
   }),
-  rogue_3_relic_fight_12: startBarrier(isGroundOp), rogue_6_relic_fight_7: startBarrier((u) => !isGroundOp(u)),
+  rogue_3_relic_fight_12: startBarrier(isMeleeUnit), rogue_6_relic_fight_7: startBarrier((u) => isOp(u) && !isGroundOp(u)),
   // “见花”: its 屏障 takes physical and Arts damage alone (buff template shield_on_skill_start[buff], BlockDamage
   // `_filterDamageType`); the other relics' take every type
   rogue_5_relic_custog_8: (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, null, { shield: barrierOf(h, u), shieldType: ['phys', 'arts'] })),
