@@ -35,7 +35,7 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(cells, [
     [[1, 2, 8], [1, 1, 1], [3, 3, 2]],
     [[1, 3, 8], [1, 1, 2], [1, 1, 1]],
-    [[2, 2, 5], [0, 1, 4], [2, 0, 1]],
+    [[2, 2, 6], [0, 1, 3], [2, 0, 1]],
   ]);
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));
   for (const c of ENEMY_CARDS) {

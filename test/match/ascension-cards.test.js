@@ -314,19 +314,19 @@ test('赋予 in the holder\'s real battle: 隐匿, 闪避, 折射, 流血, 复�
   });
 });
 
-test('赋予：再生: 80 HP a second, never on an enemy that dies by hits taken — the 频次 type, or a warrior\'s ember while it is one', () => {
+test('赋予：再生: 200 HP a second, never on an enemy that dies by hits taken — the 频次 type, or a warrior\'s ember while it is one', () => {
   granted('asc2_1_regen', (b, e, u) => {
     steps(b, 2);
-    assert.equal(e.s.hpRegen, (e.base.hpRecoveryPerSec || 0) + 80);
+    assert.equal(e.s.hpRegen, (e.base.hpRecoveryPerSec || 0) + 200);
     e.hp = 100;
     steps(b, 30);
-    assert.ok(e.hp >= 175 && e.hp <= 100 + e.s.hpRegen + 5, `${e.hp}`);
+    assert.ok(e.hp >= 100 + e.s.hpRegen - 10 && e.hp <= 100 + e.s.hpRegen + 5, `${e.hp}`);
     const mods = e.mods;
     const vase = b.spawnEnemy('enemy_1202_msfzhi', { pos: [u.y, u.x], mods });
     const ember = b.spawnEnemy('enemy_1288_duskls_2', { pos: [u.y, u.x], mods });
     steps(b, 2);
     assert.equal(vase.s.hpRegen, 0);
-    assert.equal(ember.s.hpRegen, 80);
+    assert.equal(ember.s.hpRegen, 200);
     b.dealDamage(null, ember, { amount: 1e7, type: 'true' });
     steps(b, 40);
     assert.ok(ember.alive && ember.s.flags.hitCount && ember.s.hpRegen === 0, 'the ember has none');

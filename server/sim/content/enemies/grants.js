@@ -28,7 +28,7 @@ const delay = (r, aspdPct) => ({
 });
 
 /**
- * HP regeneration, off while the enemy dies by hits taken: 80 HP a second would refill its few points between two hits and
+ * HP regeneration, off while the enemy dies by hits taken: the card would refill its few points between two hits and
  * nothing could kill it — the 频次 type always, an ember or a puppet (archetypes.js husk) while it is one.
  * @param {number} perSec @returns {EnemyAbility}
  */

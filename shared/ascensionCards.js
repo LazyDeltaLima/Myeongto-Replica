@@ -64,7 +64,7 @@ export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.rou
 const GRANTS = Object.freeze({
   delay: Object.freeze({ name: N_('赋予：迟滞'), radius: 2.5 }),
   stealth: Object.freeze({ name: N_('赋予：隐匿') }),
-  regen: Object.freeze({ name: N_('赋予：再生'), value: 80 }),
+  regen: Object.freeze({ name: N_('赋予：再生'), value: 200 }),
   defUp: Object.freeze({ name: N_('赋予：坚固'), value: 300, radius: 2.5 }),
   resUp: Object.freeze({ name: N_('赋予：抗魔'), value: 30, radius: 2.5 }),
   dodge: Object.freeze({ name: N_('赋予：闪避'), value: 0.4 }),
@@ -120,9 +120,9 @@ const TABLE = [
   },
   { // rounds 10–13
     3: [reinforce(), upgrade(1), delay(-0.5)],
-    2: [raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('stealth'), give('regen')],
+    2: [raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('stealth')],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
-      delay(-0.2), give('dodge'), give('bleed'), give('defUp'), give('refraction')],
+      delay(-0.2), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
   },
 ];
 

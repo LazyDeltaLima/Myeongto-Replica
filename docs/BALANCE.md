@@ -346,18 +346,20 @@ does stands in the table of that file alone.
 | | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.0 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
 | 2 (7–9) | 3 | `elite_half` −7.0 / −5.0 | `breadwinner_add` −6.0 / −4.3 | `delay` −7.9 / −8.4 |
 | | 2 | `upgrade` −4.7 | `sentinel_swap` −5.0 / −4.7 | `delay` −4.2 / −4.2 · `dodge_all` −5.7 / −5.7 |
-| | 1 | `elite_all` −0.7 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.7 · `dodge` −2.7 · `resUp` −2.7 · `regen` −2.0 · `revenge` −2.0 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
+| | 1 | `elite_all` −0.7 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.7 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
 | 3 (10–13) | 3 | `count` −13.0 / −13.0 · `upgrade` −6.0 / −6.0 | — | `delay` −5.3 / −3.7 |
-| | 2 | — | `sentinel_swap` −3.3 / −4.0 | `delay` −4.8 / −2.6 · `dodge_all` −5.0 / −4.3 · `stealth` −2.7 · `regen` −2.7 |
-| | 1 | `elite_half` −2.0 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 |
+| | 2 | — | `sentinel_swap` −3.3 / −4.0 | `delay` −4.8 / −2.6 · `dodge_all` −5.0 / −4.3 · `stealth` −2.7 |
+| | 1 | `elite_half` −2.0 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
 
 `delay` is counted over the matches that may offer it (no 寒霜 elite and no 频次 round in the card's rounds). The cards were
 measured before they were in the match, by a tool that changed the waves itself; on the same runs (2026-12-23, 100 a card)
 the match's own cards end every run the same for seven of ten cards (`count` of picks 1 and 3, `elite_half`,
 `upgrade_half`, `breadwinner_add`, `delay`, `dodge_all`). `herald_add` and `sentinel_swap` differ by nothing measurable
-(−0.7 ± 1.6 over 300 runs: the sentinel's alarm comes 0.1–0.3 s after the hit). `regen` is weaker than its row: the tool
-also refilled an enemy that had fallen into its hit-count form (深池逐火战士, 深池逐火护卫), which nothing could kill then; the match
-leaves it out, and pick 3's `regen` is 0.0 on average luck there (tool −2.7, difference 2.7 ± 1.8 over 300 runs).
+(−0.7 ± 1.6 over 300 runs: the sentinel's alarm comes 0.1–0.3 s after the hit). `regen` is the one whose row is
+measured with the match's own card: the tool also refilled an enemy that had fallen into its hit-count form (深池逐火战士,
+深池逐火护卫), which nothing could kill then, and the match leaves it out (pick 3 at 80 HP a second: tool −2.7, match 0.0,
+difference 2.7 ± 1.8 over 300 runs). At its 200 HP a second it costs −1.7 ± 1.7 in pick 2 and 0.0 in pick 3 (no run of 300
+ends otherwise), the same as at 80; it only adds LP loss (+0.4 / +0.2 a match), so it is grade 1 in both.
 
 ---
 
