@@ -1599,6 +1599,18 @@ test('module 仇白 欲雪时: the first hit on an enemy binds it 3 s; ASPD +12 
   h.run(0.5);
   approx(u.findBuff('qiubai:crowd').mods.aspd, tal(id, MOD(M)).attack_speed, 'ASPD +12');
   done(h);
+  // the aura's marks count the enemies as they enter and leave (qiubai_e_003_tr[mark] / [self]): on from the first tick,
+  // off on the tick the count drops — no polling delay, no tail (docs/rules/diy.md 「모듈 재능의 유닛 모드」)
+  const k = run({ defs: { enemies: { e: dummy('e'), w: dummy('w', { hp: 1 }) } }, units: [{ chessId: id, row: 10, col: 4, moduleId: M, carryState: IDLE }], enemies: [{ key: 'e', pos: [10, 5] }, { key: 'w', pos: [10, 6] }] });
+  const ku = k.unit(id);
+  k.step();
+  assert.ok(ku.findBuff('qiubai:crowd'), 'on at the first tick with two enemies in range');
+  const weak = k.b.enemies.find((e) => e.s.maxHp === 1);
+  k.b.dealDamage(ku, weak, { amount: 10, type: 'true' });
+  assert.ok(!weak.alive, 'the second enemy fell');
+  k.step();
+  assert.ok(!ku.findBuff('qiubai:crowd'), 'off on the tick after the count dropped to one');
+  done(k);
   const d = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4, carryState: IDLE }], enemies: [{ key: 'e', pos: [10, 5] }, { key: 'e', pos: [10, 6] }] });
   d.run(1);
   assert.ok(!d.unit(id).findBuff('qiubai:crowd'), 'default module: no crowd ASPD');

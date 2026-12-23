@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-qiubai.js — 仇白 (char_4082_qiubai) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { num, tbb, parseN, enemiesIn, skillGridOf, aura } from '../shared/tier6.js';
+import { num, tbb, parseN, enemiesIn, skillGridOf, live } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -105,9 +105,15 @@ function qiubai(bb, chess, def) {
       },
     },
     talents: crowdCnt > 0 && crowdAs ? [{ install(battle, unit) {
-      aura(battle, unit, 0.25, () => {
-        if (enemiesIn(battle, unit).length >= crowdCnt) battle.addBuff(unit, { key: 'qiubai:crowd', mods: { aspd: crowdAs }, duration: 0.4, refresh: 'replace' });
-      });
+      // the module's hidden talent sits in every mode of hers (the part's validModeIndices names all three): its aura marks
+      // each enemy of the attack range as it enters and unmarks it as it leaves, and the count is read again at once — the
+      // attack speed starts and ends with the count, no tail (qiubai_e_003_tr[mark] / [self]; docs/rules/diy.md
+      // 「모듈 재능의 유닛 모드」)
+      battle.on('tick', () => {
+        const want = live(unit) && enemiesIn(battle, unit).length >= crowdCnt, has = unit.findBuff('qiubai:crowd');
+        if (want && !has) battle.addBuff(unit, { key: 'qiubai:crowd', mods: { aspd: crowdAs } });
+        else if (!want && has) battle.removeBuff(unit, 'qiubai:crowd');
+      }, { owner: unit });
     } }] : [],
     trait: {
       afterHit(battle, unit, target) {

@@ -199,6 +199,8 @@ function yu(bb, chess, def) {
         const epScale = num(tb.ep_damage_scale, 1), cnt = num(mod.cnt, Infinity), ds = num(mod.damage_scale, 1);
         if (epScale > 1) onElementHit(battle, unit, (ctx) => (ctx.source === unit && live(unit) && unit.blocking.length ? epScale : 1));
         // "将第二天赋效果赋予全场所有干员": while S3 runs every operator of hers gets the ×1.14 too
+        // (the module's two hidden talent parts are one effect per unit mode — S3: the global aura, the others: herself —
+        // with the same numbers and one buff key, never both: docs/rules/diy.md 「모듈 재능의 유닛 모드」)
         if (ds > 1) battle.on('hit', (ctx) => {
           const s = ctx.source;
           if (!s || ctx.dmg.type !== 'arts' || !ctx.target || ctx.target.side !== 'enemy' || !ctx.target.findBuff('burnBurst')) return;
