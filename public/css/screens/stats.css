@@ -38,12 +38,8 @@
 .st-top {
   flex: none; display: grid; grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr); align-items: center; gap: .2rem;
   height: max(1rem, 48px); padding: 0 .36rem;
-  background: linear-gradient(180deg, rgba(8, 10, 9, .95), rgba(10, 13, 12, .6));
+  background: var(--bar-bg);
   border-bottom: 1px solid var(--line);
-}
-.st-top::after {
-  content: ''; position: absolute; left: .36rem; right: .36rem; bottom: -1px; height: 1px;
-  background: linear-gradient(90deg, var(--mint-700), transparent 26%, transparent 74%, var(--mint-700));
 }
 .st-top__left { justify-self: start; display: flex; align-items: center; gap: .14rem; }
 /* 规则 (규칙 모드): which ruleset's records every tab reads */
@@ -65,11 +61,11 @@
 .st-note {
   flex: none; display: flex; align-items: center; gap: .08rem; margin: 0; padding: .07rem .36rem;
   font-size: max(.15rem, 10px); color: var(--text-lo);
-  background: linear-gradient(90deg, rgba(78, 216, 175, .08), transparent 70%);
+  background: rgba(255, 255, 255, .03);
   border-bottom: 1px solid rgba(47, 58, 53, .6);
 }
-.st-note .icon { width: max(.16rem, 11px); height: max(.16rem, 11px); color: var(--mint-500); flex: none; }
-.st-note.is-warn { color: var(--amber); background: linear-gradient(90deg, rgba(246, 163, 41, .12), transparent 70%); }
+.st-note .icon { width: max(.16rem, 11px); height: max(.16rem, 11px); color: var(--text-lo); flex: none; }
+.st-note.is-warn { color: var(--amber); background: rgba(246, 163, 41, .1); }
 .st-note.is-warn .icon { color: var(--amber); }
 
 /* ---- body ------------------------------------------------------------------------------------------------------------ */
@@ -90,10 +86,8 @@
   display: flex; flex-direction: column; gap: .02rem; min-width: 0; padding: .08rem .12rem .07rem;
   background: rgba(255, 255, 255, .03); border: 1px solid var(--line);
 }
-.st-card--mint { border-color: var(--mint-800); background: var(--mint-a10); }
 .st-card--gold { border-color: rgba(246, 163, 41, .45); background: rgba(246, 163, 41, .07); }
 .st-card__num { font-size: max(.3rem, 17px); font-weight: 900; line-height: 1.15; color: var(--text-hi); overflow-wrap: anywhere; }
-.st-card--mint .st-card__num { color: var(--mint-400); }
 .st-card--gold .st-card__num { color: var(--amber); }
 /* the 隐秘核心 card: the clears, the reaches beside them small (maintainer decision 2026-12-21) */
 .st-card__of { font-size: .6em; font-weight: 700; color: var(--text-md); }
@@ -161,7 +155,7 @@
 
 /* what counts (the rule of ui/stats.js countsTowardStats) */
 .st-rule { display: flex; flex-wrap: wrap; align-items: center; gap: .06rem; margin: .24rem 0 0; font-size: max(.14rem, 10px); line-height: 1.6; color: var(--text-lo); }
-.st-rule .icon { width: max(.16rem, 11px); height: max(.16rem, 11px); flex: none; color: var(--mint-500); }
+.st-rule .icon { width: max(.16rem, 11px); height: max(.16rem, 11px); flex: none; color: var(--text-lo); }
 .st-rule b { color: var(--amber); font-weight: 700; }
 
 /* 战斗累计 */
@@ -195,7 +189,6 @@
 }
 @media (max-width: 760px) {
   .st-top { padding: 0 .16rem; gap: .1rem; }
-  .st-top::after { left: .16rem; right: .16rem; }
   .st-note { padding: .07rem .16rem; }
   .st-body { padding: .12rem .16rem .2rem; }
 }

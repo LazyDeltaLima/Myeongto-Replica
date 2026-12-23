@@ -159,7 +159,7 @@ function Overview({ agg, gd, best = null }) {
     <div class="st-cards">
       ${asc ? html`<${StatCard} micro="BEST STAGE" stat="best-stage" value=${best ? `A${best}` : '—'} label=${t('最高通关阶段')} tone="gold" />` : null}
       <${StatCard} micro="GAMES" value=${fmtNum(agg.count)} label=${t('总局数')} />
-      <${StatCard} micro="WINS" value=${fmtNum(agg.wins)} label=${t('胜场')} tone="mint" />
+      <${StatCard} micro="WINS" value=${fmtNum(agg.wins)} label=${t('胜场')} />
       <${StatCard} micro="WIN RATE" value=${pct(agg.wins, agg.count)} label=${t('胜率')} tone="gold" />
       <${StatCard} micro="HIDDEN CORE" stat="hidden" value=${html`${fmtNum(agg.hidden.cleared)}<small class="st-card__of"> / ${t('{n} 到达', { n: fmtNum(agg.hidden.reached) })}</small>`} label=${t('通关隐秘核心')} />
       <${StatCard} micro="BEST ROUND" value=${fmtNum(agg.rounds.max)} label=${t('最远回合')} />
