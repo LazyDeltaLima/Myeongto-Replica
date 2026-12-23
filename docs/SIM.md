@@ -636,7 +636,7 @@ elementalTakenMul (元素脆弱: 元素伤害), healingDealtMul, healingTakenMul
 hpRegen, shield, flags{…}`.
 
 Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK and DEF with the 最终加算 `ΣatkFinal` / `ΣdefFinal`
-after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF alike); `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
+after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF alike), `base` being the base attribute × `ΠatkBaseMul` / `ΠdefBaseMul` / `ΠhpBaseMul` (its rewrite before the battle: "Which bucket" below; `s.baseAtk` / `s.baseDef` / `s.baseMaxHp`); `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
 `hpRegen = (base + ΣhpRegen + ΣhpRegenRatio × maxHp) × (1 + ΣhpRegenPct)`;
 `aspd = clamp(base + Σaspd, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6); `interval = bat × (1 + ΣbatPct) × 100 / aspd`; `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`, floored at 0.1 for a unit that walks (base > 0) and is not held by a `noMove` state (PRTS 数值范围 MOVE_SPEED; docs/rules/sim.md 「이동 속도 하한 0.1」);
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
@@ -661,7 +661,10 @@ ATK / DEF / max HP bonus of the 卫戍 systems — 盟约, 策略 (bands), 装�
 per-source ×(1 + x), which compounded with layers: user report after playtest #6). `Πmul` is for 最终乘算 / "提升至X%"
 effects (炎佑 ×1.5 at 9 炎, 虚弱, 停顿 …), the char_attribute_mul 特质 ("攻击力和生命值+20%", a rune on the base
 attributes) and the unit's 练度 `cultMul` (自持有, the same char_attribute_mul key, 0.2.2: ATK / DEF / max HP of the owned
-operator's tier, §12). `atkFinal` is the **最终加算** (PRTS `A_f = F_t[(A + D_p)(1 + D_t) + F_p]`: added after the 直接乘算, inside
+operator's tier, §12). `atkBaseMul` / `defBaseMul` / `hpBaseMul` are the base attribute rewritten before the battle — the 临界
+relics on an operator's own numbers (集成战略 writes them into the character's data: docs/rules/sim.md 「임계의 유물」): they
+scale the base alone, never what the battle adds as a fixed amount (`*Flat`, `*Final`), and content that reads a unit's base
+ATK / DEF / max HP reads `s.baseAtk` / `s.baseDef` / `s.baseMaxHp` (阿戈尔's devour). `atkFinal` is the **最终加算** (PRTS `A_f = F_t[(A + D_p)(1 + D_t) + F_p]`: added after the 直接乘算, inside
 the 最终乘算): 阿戈尔's devoured base ATK ("基础攻击力（最终加算）", DESIGN §24.7) — a skill's ATK +% does not scale it.
 Damage multipliers (`dmgDealtMul`, "伤害提升至X%"; `*TakenMul`, 脆弱 / "受到的伤害+X%") multiply each other
 (PRTS 游戏数据基础 "同种倍率间叠乘"), same-named statuses keep the strongest — catalogue statuses (§3) and the content
@@ -702,7 +705,7 @@ mods, flags, onTick(ctx), interval, onExpire(ctx), onRemove(ctx), tags, shield, 
 defIgnoreFlat defIgnorePct resIgnoreFlat resIgnorePct dodgePhys dodgeArts spRecoveryFlat maxTargets taunt hpRegen
 hpRegenRatio hpRegenPct spCostFlat moveFlat massFlat blockRadiusScale` (重量 levels: 失重 = `massFlat: −1`; never edit `base.massLevel`;
 `blockRadiusScale` = 阻挡半径倍率 − 1, the air-block radius of §1.2);
-multiplicative: `atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
+multiplicative: `atkBaseMul defBaseMul hpBaseMul atkMul defMul hpMul resMul moveMul dmgDealtMul dmgTakenMul physTakenMul artsTakenMul trueTakenMul
 elemTakenMul elementalTakenMul healingDealtMul healingTakenMul spRecoveryMul redeployMul atkScaleMul physDealtMul artsDealtMul`.
 A `rangeExtend` on a `persist` never-expiring buff is **permanent**: it also widens the initial range (§7.1). It widens
 a running skill's range too, unless that skill's range ignores 攻击距离 (`targeting.noRangeExtend`; PRTS 数值范围 "根据配置

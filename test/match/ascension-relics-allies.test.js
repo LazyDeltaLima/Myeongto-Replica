@@ -17,17 +17,17 @@ const V = (id) => ascensionRelic(id).values;
 const count = (ops, f) => ops.filter(f).length;
 /** relic → who has it and its modifiers, from its values and the board; an operator's own numbers are `…Mul`. */
 const SETTLED = {
-  ...Object.fromEntries(['a20', 'a21', 'a22'].map((x) => [R1(x), [everyone, (v) => ({ hpMul: 1 + v.hp })]])),
-  ...Object.fromEntries(['a11', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defMul: 1 + v.def })]])),
+  ...Object.fromEntries(['a20', 'a21', 'a22'].map((x) => [R1(x), [everyone, (v) => ({ hpBaseMul: 1 + v.hp })]])),
+  ...Object.fromEntries(['a11', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defBaseMul: 1 + v.def })]])),
   ...Object.fromEntries(['q14', 'q16', 'q17'].map((x) => [R1(x), [everyone, (v) => ({ spRecoveryFlat: v.sp })]])),
   ...Object.fromEntries(['a31', 'n04'].map((x) => [R1(x), [everyone, (v) => ({ hpRegenRatio: v.regen })]])),
   [R1('sp05')]: [everyone, (v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })],
   [R1('n05')]: [everyone, (v) => ({ dodgePhys: v.dodge, dodgeArts: v.dodge })],
   [R2('152')]: [melee, (v) => ({ elemTakenMul: 1 - v.elem })],
-  [R1('p10')]: [melee, (v) => ({ atkMul: 1 + v.atk, defMul: 1 - v.def, aspd: v.aspd })],
-  [NIGHT]: [everyone, (v) => ({ atkMul: 1 + v.atk, aspd: v.aspd })],
+  [R1('p10')]: [melee, (v) => ({ atkBaseMul: 1 + v.atk, defBaseMul: 1 - v.def, aspd: v.aspd })],
+  [NIGHT]: [everyone, (v) => ({ atkBaseMul: 1 + v.atk, aspd: v.aspd })],
   [R3('book_6')]: [everyone, (v, ops) => ({ aspd: v.aspd * count(ops, (u) => u.def.profession === 'SNIPER') })],
-  [R1('n11')]: [everyone, (v, ops) => ({ atkMul: 1 + v.atk * new Set(ops.map((u) => u.def.profession)).size })],
+  [R1('n11')]: [everyone, (v, ops) => ({ atkBaseMul: 1 + v.atk * new Set(ops.map((u) => u.def.profession)).size })],
 };
 /** The one relic held: its own buff and its part of the shared one. */
 const allOf = (b, ps, id) => { const own = ownOf(b, ps); return modsOf(b, ps, id).map((x, i) => (x || own[i] ? { ...x, ...own[i] } : null)); };
@@ -110,7 +110,7 @@ test('突击协议-利刃: the operators of the active core bond with the most l
     const { b, mods } = run({ [low]: state(5), [top]: state(20), [addon[0][0]]: state(90) });
     const members = bondMembers(b, ps.playerId, top);
     assert.ok(members.length);
-    opsOf(b, ps).forEach((u, i) => (members.includes(u) ? near(mods[i].atkMul, 1 + V(CHARGE).atk * members.length, top) : assert.equal(mods[i], null)));
+    opsOf(b, ps).forEach((u, i) => (members.includes(u) ? near(mods[i].atkBaseMul, 1 + V(CHARGE).atk * members.length, top) : assert.equal(mods[i], null)));
   }
   assert.ok(run({ [addon[0][0]]: state(90) }).mods.every((x) => x === null), 'no core bond is active');
   m.dispose();
@@ -119,9 +119,9 @@ test('突击协议-利刃: the operators of the active core bond with the most l
 test('one random operator, drawn in every battle; 生还者合约 grows by the rounds since the pick; the stats preview shows none', () => {
   const { m, ps } = atPrep();
   const WANT = {
-    [DANCE]: (v) => ({ atkMul: 1 + v.stat, hpMul: 1 + v.stat }),
-    [WHETSTONE]: (v) => ({ atkMul: 1 + v.stat, defMul: 1 + v.stat, hpMul: 1 + v.stat, blockCnt: v.block }),
-    [PACT]: (v, n) => ({ atkMul: 1 + v.stat + v.step * n, defMul: 1 + v.stat + v.step * n }),
+    [DANCE]: (v) => ({ atkBaseMul: 1 + v.stat, hpBaseMul: 1 + v.stat }),
+    [WHETSTONE]: (v) => ({ atkBaseMul: 1 + v.stat, defBaseMul: 1 + v.stat, hpBaseMul: 1 + v.stat, blockCnt: v.block }),
+    [PACT]: (v, n) => ({ atkBaseMul: 1 + v.stat + v.step * n, defBaseMul: 1 + v.stat + v.step * n }),
   };
   assert.deepEqual(Object.keys(WANT).sort(), [...RANDOM_RELICS].sort());
   hold(ps);
@@ -157,7 +157,7 @@ test('无惧之刃: the operator of the highest tier alone, among equals by the 
   hold(ps, BLADE);
   const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps), mods = ownOf(b, ps), at = mods.findIndex(Boolean);
   assert.equal(count(mods, Boolean), 1);
-  assert.deepEqual(mods[at], { atkMul: 1 + V(BLADE).stat, defMul: 1 + V(BLADE).stat });
+  assert.deepEqual(mods[at], { atkBaseMul: 1 + V(BLADE).stat, defBaseMul: 1 + V(BLADE).stat });
   assert.equal(ops[at].def.charId, same[0].charId);
   assert.ok(ops.some((u) => tierOf(u) === tierOf(ops[at]) && u.base.atk > ops[at].base.atk), 'the base ATK does not say');
   assert.equal(tierOf(ops[at]), Math.max(...ops.map(tierOf)));
@@ -242,9 +242,28 @@ test('a leader field of two: each player\'s relic on its own operators', () => {
   const bt = battleOf(m.fields[0].spec);
   assert.ok(opsOf(bt, a).length && opsOf(bt, b).length);
   const [own, others] = [ownOf(bt, a), ownOf(bt, b)], hp = V(R1('a22')).hp, dance = V(DANCE).stat;
-  assert.ok(others.every((x) => x.defMul === 1 + V(R1('a13')).def && Object.keys(x).length === 1));
-  assert.ok(own.every((x) => !('defMul' in x)));
-  assert.equal(count(own, (x) => 'atkMul' in x), 1);
-  for (const x of own) near(x.hpMul, 1 + hp + ('atkMul' in x ? dance : 0), 'max HP');
+  assert.ok(others.every((x) => x.defBaseMul === 1 + V(R1('a13')).def && Object.keys(x).length === 1));
+  assert.ok(own.every((x) => !('defBaseMul' in x)));
+  assert.equal(count(own, (x) => 'atkBaseMul' in x), 1);
+  for (const x of own) near(x.hpBaseMul, 1 + hp + ('atkBaseMul' in x ? dance : 0), 'max HP');
+  m.dispose();
+});
+
+// docs/rules/sim.md 「임계의 유물」 「수치를 거는 칸」: 集成战略 rewrites the base attribute before the battle
+test('an operator\'s own numbers scale its base attribute alone: what the battle adds as a fixed amount is not scaled', () => {
+  const { m, ps } = atPrep();
+  hold(ps, R1('a22'), R1('a13'), NIGHT);
+  const b = battleOf(normalSpec(m, ps)), u = opsOf(b, ps)[0], hp = V(R1('a22')).hp, def = V(R1('a13')).def, atk = V(NIGHT).atk;
+  assert.deepEqual(ownOf(b, ps)[0], { atkBaseMul: 1 + atk, defBaseMul: 1 + def, hpBaseMul: 1 + hp });
+  near(u.s.baseAtk, u.base.atk * (1 + atk), 'the base ATK content reads');
+  near(u.s.baseDef, u.base.def * (1 + def), 'the base DEF');
+  near(u.s.baseMaxHp, u.base.maxHp * (1 + hp), 'the base max HP');
+  u.cultMul = null;   // (a factor of the whole number, the fixed amounts too)
+  u.markDirty();
+  const was = { atk: u.s.atk, def: u.s.def, maxHp: u.s.maxHp };
+  b.addBuff(u, { key: 'test:fixed', allowDead: true, mods: { atkFlat: 100, atkFinal: 50, defFlat: 100, defFinal: 50, hpFlat: 1000 } });
+  near(u.s.atk - was.atk, 100 * (was.atk / u.s.baseAtk) + 50, 'ATK: the fixed amounts take the battle\'s percentages, not the relic\'s (cause: relics.js OWN_MULS on atkMul — docs/rules/sim.md 「임계의 유물」)');
+  near(u.s.def - was.def, 100 * (was.def / u.s.baseDef) + 50, 'DEF');
+  near(u.s.maxHp - was.maxHp, 1000 * (was.maxHp / u.s.baseMaxHp), 'max HP');
   m.dispose();
 });

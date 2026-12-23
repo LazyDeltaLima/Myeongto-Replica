@@ -43,14 +43,14 @@ const count = (/** @type {unknown} */ n) => Math.max(0, Math.trunc(Number(n) || 
 
 /**
  * What a relic adds to the operator's own numbers, as ratios. 集成战略 writes these into the character before the battle:
- * its number × (1 + the sum of every relic's), so they add up with each other and multiply with the percentages of the
- * battle (the relic keys `char_attribute_mul`, `layer_…`, `…_random_target_…`, `…_specific_target_…`, `char_squad_…`;
+ * its number × (1 + the sum of every relic's), so they add up with each other, multiply with the percentages of the
+ * battle and leave alone what the battle adds as a fixed amount — the base attribute's own factor, units.js `*BaseMul` (the relic keys `char_attribute_mul`, `layer_…`, `…_random_target_…`, `…_specific_target_…`, `char_squad_…`;
  * official client).
  * @typedef {{ atk?: number, def?: number, hp?: number, redeploy?: number }} OwnRatios
  * @typedef {{ own?: OwnRatios, [mod: string]: number | OwnRatios | undefined }} RelicMods the buff's modifiers, and `own`
  */
 /** @type {ReadonlyArray<[keyof OwnRatios, string]>} */
-const OWN_MULS = [['atk', 'atkMul'], ['def', 'defMul'], ['hp', 'hpMul'], ['redeploy', 'redeployMul']];
+const OWN_MULS = [['atk', 'atkBaseMul'], ['def', 'defBaseMul'], ['hp', 'hpBaseMul'], ['redeploy', 'redeployMul']];
 /** The buff the sum is in: one per operator, whatever relics it is from. */
 const OWN_BUFF = 'relic:own';
 /** operator → relic id → its ratios. @type {WeakMap<Unit, Map<string, OwnRatios>>} */

@@ -232,7 +232,7 @@ test('仇名录: this battle\'s knock-outs on top of the match\'s, up to its mos
   const v = V(GRUDGES);
   const { b, ops, e } = fight(m, ps, [GRUDGES]);
   const at0 = modOf(ops[0], GRUDGES)?.atkPct ?? 0;
-  for (const u of ops) near(modOf(u, 'own').atkMul, 1 + v.atkFinal, 'the fixed part');
+  for (const u of ops) near(modOf(u, 'own').atkBaseMul, 1 + v.atkFinal, 'the fixed part');
   b.kill(e, ops[1]);
   for (const u of ops) near(modOf(u, GRUDGES).atkPct, at0 + v.atk, 'one more');
   const at = (kills) => { ps.relics[0].kills = kills; return opsOf(battleOf(normalSpec(m, ps)), ps).map((u) => modOf(u, GRUDGES)?.atkPct ?? 0); };
@@ -250,7 +250,7 @@ test('得胜琴: final ATK for each LP lost since the pick, up to its most — t
   const v = V(LYRE), mods = () => opsOf(battleOf(normalSpec(m, ps)), ps).map((u) => modOf(u, 'own'));
   hold(ps, LYRE);
   assert.ok(mods().every((x) => x === null));
-  for (const [lost, mul] of [[3, 1 + 3 * v.atkFinal], [100, 1 + v.max]]) { ps.relics[0].lost = lost; for (const x of mods()) near(x.atkMul, mul, `${lost} LP`); }
+  for (const [lost, mul] of [[3, 1 + 3 * v.atkFinal], [100, 1 + v.max]]) { ps.relics[0].lost = lost; for (const x of mods()) near(x.atkBaseMul, mul, `${lost} LP`); }
   delete ps.relics[0].lost;
   clearBoard(ps);
   const lp = ps.lp;

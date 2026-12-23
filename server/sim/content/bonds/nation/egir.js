@@ -124,7 +124,7 @@ function devour(battle, pid, bb, members) {
     markedBy.set(m, mine);
     if (!mine.length) continue;
     let atk = 0, block = 0;
-    for (const t of mine) { atk += num(t.base.atk, 0); block += num(t.base.blockCnt, 0); marks.push([m, t]); }
+    for (const t of mine) { atk += num(t.s.baseAtk, 0); block += num(t.base.blockCnt, 0); marks.push([m, t]); }
     /** @type {Record<string, number>} */
     const mods = {};
     if (atk > 0) mods.atkFinal = atk; // 最终加算 (units.js _recalc)

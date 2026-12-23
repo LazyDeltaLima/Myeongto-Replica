@@ -62,9 +62,9 @@ function cello(bb, chess, def) {
         const top = (f) => ops.reduce((best, a) => (!best || f(a) > f(best) + 1e-9 ? a : best), /** @type {Unit | null} */ (null));
         /** @param {Unit | null} a @param {string} key @param {Record<string, number>} mods */
         const give = (a, key, mods) => { if (a) battle.addBuff(a, { key, mods, duration: 0.75, refresh: 'replace', source: unit, visible: true }); };
-        give(top((a) => a.base.maxHp), 'cello:tango:hp', { hpPct: num(bb['cello_s_3[max_hp].max_hp']) });
-        give(top((a) => a.base.atk), 'cello:tango:atk', { atkPct: num(bb['cello_s_3[atk].atk']) });
-        give(top((a) => a.base.def), 'cello:tango:def', { defPct: num(bb['cello_s_3[def].def']) });
+        give(top((a) => a.s.baseMaxHp), 'cello:tango:hp', { hpPct: num(bb['cello_s_3[max_hp].max_hp']) });
+        give(top((a) => a.s.baseAtk), 'cello:tango:atk', { atkPct: num(bb['cello_s_3[atk].atk']) });
+        give(top((a) => a.s.baseDef), 'cello:tango:def', { defPct: num(bb['cello_s_3[def].def']) });
       },
       onEnd({ unit }) { unit.mem.celloBoost = 1; },
     },

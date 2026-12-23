@@ -40,8 +40,9 @@ export const ADD_KEYS = Object.freeze([
   // 阻挡半径倍率 (PRTS 数值范围 BLOCK_RADIUS_SCALE, default 1): the air-block radius 0.8944 × (1 + Σ) — Battle._searchBlockees
   'blockRadiusScale',
 ]);
-/** Multiplicative mod keys (product; ^ stacks). */
+/** Multiplicative mod keys (product; ^ stacks). `atkBaseMul` / `defBaseMul` / `hpBaseMul` scale the base attribute alone (units.js _recalc). */
 export const MUL_KEYS = Object.freeze([
+  'atkBaseMul', 'defBaseMul', 'hpBaseMul',
   'atkMul', 'defMul', 'hpMul', 'resMul', 'moveMul', 'dmgDealtMul', 'dmgTakenMul', 'physTakenMul', 'artsTakenMul',
   'trueTakenMul', 'elemTakenMul', 'elementalTakenMul', 'healingDealtMul', 'healingTakenMul', 'spRecoveryMul', 'redeployMul',
   'atkScaleMul', 'physDealtMul', 'artsDealtMul',
