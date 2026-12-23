@@ -1,0 +1,214 @@
+// test/match/ascension-relics-conditional.test.js — the 12 飞升 relics whose numbers follow what happens in the battle: the
+// tiles around, the HP, blocking, the skill being off, where a hit comes from (feat; server/sim/content/relics.js,
+// docs/rules/sim.md 「승천의 유물」), in the battles a match builds. The numbers are read from shared/ascensionRelics.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ascensionRelic } from '../../shared/ascensionRelics.js';
+import { frontOf } from '../../server/sim/dir.js';
+import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
+
+const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', ALONE = 'rogue_4_relic_book_5',
+  GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14',
+  SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
+  RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2', DEADEYE = 'rogue_6_relic_book_4';
+const V = (id) => ascensionRelic(id).values;
+const modOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
+
+/** The holder's battle with every operator deployed and one enemy on the field, the clock still. */
+function fight(m, ps, ids, o = {}) {
+  hold(ps, ...ids);
+  const b = battleOf(normalSpec(m, ps, o));
+  while (!opsOf(b, ps).every((u) => u.deployed) || !b.enemies.some((e) => e.alive && e.deployed)) { assert.ok(b.time < 60); b.step(); }
+  return { b, ops: opsOf(b, ps), e: b.enemies.find((x) => x.alive && x.deployed) };
+}
+/** No enemy for the first 50 seconds. */
+const quiet = (m, ps) => ({ spawns: [{ ...m._normalOpts(ps).spawns[0], time: 50 }] });
+const deployed = (b, ps) => { while (!opsOf(b, ps).every((u) => u.deployed)) b.step(); b.step(); return opsOf(b, ps); };
+/** What a hit's calculated value is, before the shields; the unit is left as it was. */
+function taken(b, source, target, dmg) {
+  let v = 0;
+  const hp = target.hp, h = b.on('takeDamage', (c) => { if (c.target === target) { v = c.amount; c.amount = 0; } }, { priority: -1000 });
+  b.dealDamage(source, target, { type: 'true', canDodge: false, ...dmg });
+  b.off(h);
+  target.hp = hp;
+  return v;
+}
+
+test('the tiles around: 虚实线团 (8), 不灭的火炬 and 锈刃-遗世独立 (4) follow who stands there', () => {
+  const { m, ps } = atPrep();
+  hold(ps, THREAD, TORCH, ALONE);
+  const b = battleOf(normalSpec(m, ps, quiet(m, ps))), ops = deployed(b, ps);
+  // the first three in a row, the fourth on their diagonal, the others where nobody is near
+  const at = [[1, 1], [1, 2], [1, 3], [2, 4], [4, 6], [4, 8], [1, 8]];
+  const check = (why) => {
+    b.step();
+    const field = ops.filter((u) => u.alive && u.deployed);
+    const sides = new Set();
+    let corners = 0;
+    for (const u of field) {
+      const d = field.filter((x) => x !== u).map((x) => [Math.abs(x.tileR - u.tileR), Math.abs(x.tileC - u.tileC)]);
+      const n4 = d.filter(([r, c]) => r + c === 1).length, n8 = d.filter(([r, c]) => Math.max(r, c) === 1).length;
+      sides.add(n4); if (n8 && !n4) corners++;
+      assert.deepEqual(modOf(u, THREAD), n8 ? { defFlat: V(THREAD).def, resFlat: V(THREAD).res } : null, why);
+      assert.deepEqual(modOf(u, TORCH), n4 ? { aspd: Math.min(V(TORCH).max, V(TORCH).aspd * n4) } : null, why);
+      assert.deepEqual(modOf(u, ALONE), n4 ? null : { atkPct: V(ALONE).atk }, why);
+    }
+    return [[...sides].sort(), corners];
+  };
+  ops.forEach((u, i) => { [u.tileR, u.tileC] = at[i]; });
+  assert.deepEqual(check('placed'), [[0, 1, 2], 1]);
+  b.kill(ops[1], null);
+  assert.deepEqual(check('the middle one is knocked out')[0], [0]);
+  for (const id of [THREAD, TORCH, ALONE]) assert.equal(modOf(ops[1], id), null, 'off the field');
+  assert.deepEqual(b.errors ?? [], []);
+  m.dispose();
+});
+
+test('the HP: 古乔治营养原浆 falls with it, 紧急活性剂 and 热辣可可 are full at 30 %', () => {
+  const { m, ps } = atPrep();
+  hold(ps, GEORGE, AGENT, COCOA);
+  const b = battleOf(normalSpec(m, ps, quiet(m, ps))), [u] = deployed(b, ps);
+  for (const [ratio, lost] of [[1, 0], [0.65, 0.5], [0.3, 1], [0.1, 1], [1, 0]]) {
+    u.hp = u.s.maxHp * ratio;
+    b.emit('tick', { dt: 0 });
+    near(modOf(u, GEORGE).atkPct, V(GEORGE).atk * ratio, `${ratio}`);
+    near(modOf(u, AGENT)?.aspd ?? 0, V(AGENT).aspd * lost, `${ratio}`);
+    near(modOf(u, COCOA)?.atkPct ?? 0, V(COCOA).atk * lost, `${ratio}`);
+  }
+  m.dispose();
+});
+
+test('the stats preview shows them as the battle starts', () => {
+  const { m, ps } = atPrep();
+  const atk = (...ids) => { hold(ps, ...ids); return m._unitStatsOf(ps).reduce((n, u) => n + u.atk, 0); };
+  assert.ok(atk(GEORGE) > atk(), 'full HP');
+  assert.equal(atk(COCOA), atk());
+  m.dispose();
+});
+
+test('荣耀绶带: while exactly one enemy is blocked', () => {
+  const { m, ps } = atPrep();
+  const { b, ops, e } = fight(m, ps, [SASH]);
+  const u = ops.find(melee), read = (blocking) => { u.blocking = blocking; b.emit('tick', { dt: 0 }); return modOf(u, SASH); };
+  assert.equal(read([]), null);
+  assert.deepEqual(read([e]), { atkPct: V(SASH).atk });
+  assert.equal(read([e, e]), null);
+  m.dispose();
+});
+
+test('鸣脊兽: a step a second while the skill is off, kept through the skill, gone as it ends and at a new deployment', () => {
+  const { m, ps } = atPrep();
+  hold(ps, RIDGE);
+  const b = battleOf(normalSpec(m, ps, quiet(m, ps))), ops = deployed(b, ps);
+  const u = ops.find((x) => x.skill && x.skill.kind !== 'passive' && !x.skill.noSkill);
+  const v = V(RIDGE), aspd = () => modOf(u, RIDGE)?.aspd ?? 0, wait = (s) => { for (let i = 0; i < Math.round(s * 30); i++) b.emit('tick', { dt: 1 / 30 }); };
+  u.skill.active = false;
+  b.emit('skillEnd', { unit: u, skill: u.skill, reason: 'end' });
+  wait(10);
+  near(aspd(), v.aspd * 10 / v.t, 'after 10 s');
+  u.skill.active = true;
+  wait(10);
+  near(aspd(), v.aspd * 10 / v.t, 'the skill runs');
+  u.skill.active = false;
+  b.emit('skillEnd', { unit: u, skill: u.skill, reason: 'end' });
+  b.emit('tick', { dt: 0 });
+  assert.equal(aspd(), 0, 'the skill ended');
+  wait(v.t + 5);
+  near(aspd(), v.aspd, 'no more than its most');
+  b.emit('deploy', { unit: u, initial: false, move: true });
+  near(aspd(), v.aspd, '【移动】');
+  b.emit('deploy', { unit: u, initial: false });
+  assert.equal(aspd(), 0, 'deployed anew');
+  m.dispose();
+});
+
+test('墙眼 and 特种作战防暴盾: what an enemy out of the operator\'s range, and a blocked enemy, deal', () => {
+  const { m, ps } = atPrep();
+  const { b, ops, e } = fight(m, ps, []);
+  const u = ops.find((x) => x.rangeKeySet?.size && x.s.trueTakenMul === 1 && x.s.dmgTakenMul === 1);
+  const place = (foe, op, close) => { [foe.y, foe.x] = [op.tileR, close ? op.tileC : op.tileC + (op.tileC < 6 ? 9 : -9)]; };
+  place(e, u, true);
+  const bare = taken(b, e, u, { amount: 100 });
+  assert.ok(bare > 0);
+  for (const [id, cases] of [
+    [WALLEYE, [[false, true, 0], [false, false, V(WALLEYE).dmg]]],
+    [RIOT, [[false, true, 0], [true, true, V(RIOT).dmg], [true, false, V(RIOT).dmg]]],
+  ]) {
+    const f = fight(m, ps, [id]);
+    const u2 = f.ops[ops.indexOf(u)], e2 = f.e;
+    for (const [blocker, close, less] of cases) {
+      place(e2, u2, close);
+      e2.blockedBy = blocker ? f.ops.find(melee) : null;
+      near(taken(f.b, e2, u2, { amount: 100 }) / bare, 1 - less, `${id} ${blocker} ${close}`);
+    }
+    near(taken(f.b, null, u2, { amount: 100 }) / bare, 1, `${id}: damage without a source`);
+  }
+  m.dispose();
+});
+
+test('老者面: 150 % ATK Arts a second to the enemies an operator blocks, whose attacks miss 15 % of the time', () => {
+  const { m, ps } = atPrep();
+  const { b, ops, e } = fight(m, ps, [ELDER]);
+  const v = V(ELDER), u = ops.find(melee);
+  const got = [];
+  b.on('hit', ({ source, target, dmg }) => { if (dmg.tags.includes('relic:blocked')) got.push([source, target, dmg.amount, dmg.type, dmg.isAttack, b.time]); });
+  // the wave itself: whoever blocks deals it, once a second
+  while (got.length < 6 && b.time < 90) b.step();
+  assert.ok(got.length >= 6, 'somebody blocked');
+  for (const [source, , amount, type, isAttack] of got) { assert.ok(amount > 0 && source.kind === 'op'); assert.deepEqual([type, isAttack], ['arts', false]); }
+  const pairs = new Map();
+  for (const [s, t, , , , time] of got) { const k = `${s.id}:${t.id}`; if (pairs.has(k)) assert.ok(time - pairs.get(k) > 1 - 1 / 30 - 1e-6, 'once a second'); pairs.set(k, time); }
+  // the misses: one roll per attack, nothing for true damage or an enemy nobody blocks
+  const foe = e.alive ? e : b.enemies.find((x) => x.alive);
+  const misses = (blockedBy, type, sameAttack = 1) => {
+    let n = 0, split = 0;
+    for (let i = 1; i <= 2000; i++) {
+      foe.blockedBy = blockedBy;
+      const res = Array.from({ length: sameAttack }, () => { const dmg = { source: foe, target: u, dmg: { amount: 1, type, isAttack: true, attackId: 1e6 + i, tags: [], mul: 1, cancel: false }, credit: foe }; b.emit('hit', dmg); return dmg.dmg.cancel; });
+      if (res[0]) n++;
+      if (new Set(res).size > 1) split++;
+    }
+    assert.equal(split, 0, 'an attack misses as a whole');
+    return n / 2000;
+  };
+  assert.ok(foe);
+  assert.ok(Math.abs(misses(u, 'phys', 3) - v.miss) < 0.04);
+  assert.ok(Math.abs(misses(u, 'arts') - v.miss) < 0.04);
+  assert.deepEqual([misses(u, 'true'), misses(null, 'phys')], [0, 0]);
+  m.dispose();
+});
+
+test('残弩-神准: a ranged operator\'s attack on an enemy straight ahead', () => {
+  const { m, ps } = atPrep();
+  const [plain, held] = [[], [DEADEYE]].map((ids) => fight(m, ps, ids));
+  const amount = ({ b, ops, e }, i, [r, c], isAttack) => {
+    [e.y, e.x] = [r, c];
+    const dmg = { amount: 100, type: 'phys', isAttack, tags: [], mul: 1, cancel: false };
+    b.emit('hit', { source: ops[i], target: e, dmg, credit: ops[i] });
+    return dmg.amount;
+  };
+  const ratio = (i, at, isAttack = true) => amount(held, i, at, isAttack) / amount(plain, i, at, isAttack);
+  held.ops.forEach((u, i) => {
+    const [r, c] = frontOf(u.tileR, u.tileC, u.dir, 2), beside = u.dir === 'UP' || u.dir === 'DOWN' ? [r, c + 1] : [r + 1, c];
+    near(ratio(i, [r, c]), ranged(u) ? V(DEADEYE).atk : 1, `${u.defId}: ahead`);
+    near(ratio(i, frontOf(u.tileR, u.tileC, u.dir, -1)), 1, `${u.defId}: behind`);
+    near(ratio(i, beside), 1, `${u.defId}: beside the line`);
+    near(ratio(i, [r, c], false), 1, `${u.defId}: no attack`);
+  });
+  assert.ok(held.ops.filter(ranged).length >= 4);
+  m.dispose();
+});
+
+test('a leader field of two: each player\'s relic on its own operators', () => {
+  const { h, m } = atPrep({ mode: 'coop', humans: 2 });
+  h.drive(() => m.phase === 'PREP' && m.round === m.gd.bossRound);
+  const [a, b] = m.alivePlayers();
+  hold(a, GEORGE); hold(b, ALONE);
+  h.drive(() => m.phase === 'FINAL_ASSAULT');
+  const bt = battleOf(m.fields[0].spec);
+  while (![a, b].every((p) => opsOf(bt, p).every((u) => u.deployed))) bt.step();
+  bt.step();
+  assert.ok(modsOf(bt, a, GEORGE).every(Boolean) && modsOf(bt, b, GEORGE).every((x) => x === null));
+  assert.ok(modsOf(bt, a, ALONE).every((x) => x === null));
+  m.dispose();
+});

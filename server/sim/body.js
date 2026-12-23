@@ -35,6 +35,7 @@
 
 import { ROWS, COLS, ENEMY_COLLIDER_RADIUS } from './constants.js';
 import { hypot, roundHalfEven } from './detmath.js';
+import { toLocal } from './dir.js';
 
 /**
  * What the body helpers read of a unit (a Unit, or a stand-in a kit builds): its position, a huge unit's hit area
@@ -170,6 +171,18 @@ export function bodyInRange(u, keys) {
 export function bodyInRangeTile(u, r, c) {
   if (!u || r < 0 || r >= ROWS || c < 0 || c >= COLS) return false;
   return colliderKeys(u).includes(r * COLS + c);
+}
+
+/**
+ * Is enemy `e`'s body on the straight line ahead of `u`: a tile of `u`'s own line, from its own tile to `ahead` steps in front?
+ * @param {{ tileR: number, tileC: number, dir?: unknown }} u @param {BodyLike} e @param {number} [ahead]
+ */
+export function onFrontLine(u, e, ahead = Infinity) {
+  for (const k of bodyKeys(e)) {
+    const [lr, lc] = toLocal(Math.floor(k / COLS) - u.tileR, (k % COLS) - u.tileC, u.dir);
+    if (lr === 0 && lc >= 0 && lc <= ahead) return true;
+  }
+  return false;
 }
 
 /** Is (r, c) the tile of the unit's position — the client's `Enemy.get_rootTile`, a huge enemy's too —, which a selector of

@@ -62,10 +62,8 @@
 
 import { num, up, traitBb, skillRec, batMod, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { bodyKeys, bodyInRange } from '../../../body.js';
-import { toLocal } from '../../../dir.js';
+import { bodyInRange, onFrontLine } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
-import { COLS } from '../../../constants.js';
 import { allyMode } from '../../../ai.js';
 /** @import { KitFns, KitChess, KitSpec, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -94,16 +92,8 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** First talent of a normalised token def holding `key` (token talents keep no index). @param {{ talents?: Array<{ bb?: Bb, description?: string } | null> } | null | undefined} def @param {string} key */
 const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
 
-/** bgsnow_focus[mark]'s tiles (her Focus aura's ConstBoxRange 5-1): her own tile and the 5 ahead. */
+/** bgsnow_focus[mark]'s tiles (her Focus aura's ConstBoxRange 5-1), ARC-Y's 正前方: her own tile and the 5 ahead. */
 const MARK_AHEAD = 5;
-/** ARC-Y 正前方: the enemy's body touches her mark's line (local row 0, local columns 0..MARK_AHEAD). @param {Unit} unit @param {Unit} e */
-function inFrontLine(unit, e) {
-  for (const k of bodyKeys(e)) {
-    const [lr, lc] = toLocal(Math.floor(k / COLS) - unit.tileR, (k % COLS) - unit.tileC, unit.dir);
-    if (lr === 0 && lc >= 0 && lc <= MARK_AHEAD) return true;
-  }
-  return false;
-}
 
 /** 点题 / its copy: the two 持续伤害 hits after the attack's first (普通伤害) hit, on the same target. @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} target @param {number} scale */
 function precisFollowUps(battle, unit, target, scale) {
@@ -276,7 +266,7 @@ export default {
           battle.on('hit', (ctx) => {
             const d = ctx.dmg, t = ctx.target;
             if (ctx.source !== unit || !t || t.side !== 'enemy' || d.type === 'element') return;
-            if (!(d.isAttack || d.tags?.includes(TAG_PRECIS)) || !inFrontLine(unit, t)) return;
+            if (!(d.isAttack || d.tags?.includes(TAG_PRECIS)) || !onFrontLine(unit, t, MARK_AHEAD)) return;
             d.amount *= frontScale;
             d.canDodge = false;
           }, { owner: unit });

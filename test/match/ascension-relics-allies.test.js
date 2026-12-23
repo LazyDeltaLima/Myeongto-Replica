@@ -7,40 +7,13 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { RANDOM_RELICS } from '../../server/sim/content/relics.js';
 import { bondMembers, tierOf } from '../../server/sim/content/support/index.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
-import { DataSource } from '../../server/sim/simdata.js';
-import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+import { DATA, give, legalTileFor } from './harness.js';
+import { atPrep, battleOf, everyone, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
 
 const R1 = (x) => `rogue_1_relic_${x}`, R2 = (x) => `rogue_2_relic_fight_${x}`, R3 = (x) => `rogue_3_relic_${x}`;
 const DANCE = R1('m10'), WHETSTONE = R3('fight_8'), PACT = R2('158'), BLADE = 'rogue_4_relic_fight_20', NIGHT = R3('fight_6'),
   REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18');
 const V = (id) => ascensionRelic(id).values;
-const ASC = { difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7 };
-const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${what}: ${a}, not ${b}`);
-const hold = (ps, ...ids) => { ps.relics = ids.map((id) => ({ id, round: 4 })); };
-const battleOf = (spec) => createBattleFromSpec(JSON.parse(JSON.stringify(spec)), new DataSource(DATA, null), { recordEvents: false, quiet: true });
-const normalSpec = (m, ps, o = {}) => buildBattleSpec({ battleId: 'x', ...m._normalOpts(ps), ...o, data: m.ds });
-const opsOf = (b, ps) => b.allyUnits.filter((u) => u.kind === 'op' && u.ownerId === ps.playerId);
-const melee = (u) => u.def.position === 'MELEE', ranged = (u) => !melee(u), everyone = () => true;
-
-/** What each of the holder's operators carries of the relic, null for none. */
-const modsOf = (b, ps, id) => opsOf(b, ps).map((u) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null);
-
-/** Round 4's prep with two snipers, two other ranged and three melee operators on the board. */
-function atPrep(o = {}) {
-  const h = makeMatch({ ...ASC, mode: 'solo', ...o }).start();
-  h.toPrep(4);
-  const all = Object.values(DATA.chess).filter((x) => x.visible && !x.isGolden && !x.isDiy);
-  for (const p of h.m.alivePlayers()) {
-    Object.assign(p, { personalChoice: null, bounties: [], enemyCards: [], lp: 400 });
-    if (p.isBot) continue;
-    const picks = [...all.filter((c) => c.profession === 'SNIPER').slice(0, 2),
-      ...all.filter((c) => c.position === 'RANGED' && c.profession !== 'SNIPER').slice(0, 2), ...all.filter((c) => c.position === 'MELEE').slice(0, 3)];
-    for (const c of picks) give(h.m, p, c.chessId, 'board', legalTileFor(h.m, p, c.chessId));
-  }
-  return { h, m: h.m, ps: h.m.alivePlayers()[0] };
-}
-
 const count = (ops, f) => ops.filter(f).length;
 /** relic → who has it and its modifiers, from its values and the board. */
 const SETTLED = {

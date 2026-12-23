@@ -13,7 +13,10 @@
 // Every relic of the table has a handler or is on the to-do list of test/content/ascension_relics.test.js.
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
-import { activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
+import { onFrontLine } from '../body.js';
+import { canTargetEnemy } from '../targeting.js';
+import { activeBondIds, bondLayers, bondMembers, directMods, inRange, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
+/** @import { HitEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { MetaRegistry, MetaHandlers, MetaCtx } from '../../match/effectsMeta.js' */
@@ -54,7 +57,8 @@ const meleeOps = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */
   buffOps(battle, h, playerOps(battle, h.playerId).filter(isGroundOp), mods(h.relic.values));
 /**
  * Every operator of the holder gets `mods(values, n)`, n = `howMany(ops)` of its board as the battle starts: an operator
- * knocked out later still counts (maintainer decision 2026-12-13).
+ * knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13). [ASSUMED·자료 없음: the other three count then
+ * too — their texts (“场上每有…”) do not say when]
  * @param {(ops: readonly Unit[]) => number} howMany @param {(v: Values, n: number) => Record<string, number>} mods
  */
 const perOps = (howMany, mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
@@ -72,6 +76,46 @@ export const RANDOM_RELICS = ['rogue_1_relic_m10', 'rogue_3_relic_fight_8', 'rog
 /** The holder's active core bond with the most layers (ties: data order), null for none. @param {Battle} battle @param {string} pid */
 const topCoreBond = (battle, pid) => activeBondIds(battle, pid).filter((id) => isCoreBond(id, battle))
   .reduce((/** @type {string | null} */ best, id) => (best === null || bondLayers(battle, pid, id) > bondLayers(battle, pid, best) ? id : best), null);
+
+/**
+ * A relic whose modifiers follow the state of each operator of the holder: `mods(values, x)` while `state(operator, values,
+ * battle)` = x is not 0 (a condition: true), read as it is deployed, as the battle starts and at the end of every tick. An
+ * operator off the field has none.
+ * @param {(u: Unit, v: Values, battle: Battle) => number | boolean} state @param {(v: Values, x: number) => Record<string, number>} mods
+ */
+const following = (state, mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const ops = playerOps(battle, h.playerId), v = h.relic.values;
+  /** @type {Map<Unit, number>} */
+  const now = new Map(ops.map((u) => [u, 0]));
+  const read = (/** @type {Unit} */ u) => {
+    const x = onField(u) ? Number(state(u, v, battle)) : 0;
+    if (x === now.get(u)) return;
+    now.set(u, x);
+    if (x) buffOps(battle, h, [u], mods(v, x));
+    else battle.removeBuff(u, `relic:${h.relic.id}`);
+  };
+  const all = () => { for (const u of ops) read(u); };
+  battle.on('deploy', ({ unit }) => { if (now.has(unit)) read(unit); });
+  battle.on('battleStart', all);
+  battle.on('tick', all);
+};
+/** How many other operators stand on the 4 (`diagonals`: 8) tiles around `u` [ASSUMED·자료 없음: anyone's operators, no summons — the text says 干员]. @param {Battle} battle @param {Unit} u @param {boolean} [diagonals] */
+const opsAround = (battle, u, diagonals = false) => battle.allyUnits.filter((a) => {
+  const r = Math.abs(a.tileR - u.tileR), c = Math.abs(a.tileC - u.tileC);
+  return a !== u && isOp(a) && onField(a) && (diagonals ? Math.max(r, c) === 1 : r + c === 1);
+}).length;
+/** 0 at full HP … 1 at the share `v.hp` of it and below, linear. @param {Unit} u @param {Values} v */
+const hpLost = (u, v) => Math.max(0, Math.min(1, (1 - u.hpRatio) / (1 - v.hp)));
+
+/** `fn(ev, values)` for every hit of an enemy on a unit of the holder's (元素损伤 is none). @param {(ev: HitEv & { source: Unit }, v: Values) => void} fn */
+const hitByEnemy = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  battle.on('hit', (ev) => {
+    if (ev.source?.side === 'enemy' && ev.target.side === 'ally' && ev.target.ownerId === h.playerId) fn(/** @type {HitEv & { source: Unit }} */ (ev), h.relic.values);
+  });
+};
+
+/** Before the enemies' own hit riders (content/enemies.js, priority 200): a missed attack does nothing, as the kits' 命中率 cuts. */
+const MISS_PRIORITY = 300;
 
 const maxHp = allOps((v) => directMods({ hp: v.hp }));
 const def = allOps((v) => directMods({ def: v.def }));
@@ -230,6 +274,68 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_4_relic_fight_20(battle, h) {
     const [top] = [...playerOps(battle, h.playerId)].sort((a, b) => tierOf(b) - tierOf(a) || b.base.atk - a.base.atk);
     if (top) buffOps(battle, h, [top], directMods({ atk: h.relic.values.stat, def: h.relic.values.stat }));
+  },
+
+  // 虚实线团 / 不灭的火炬 / 锈刃-遗世独立
+  rogue_5_relic_legacy_158: following((u, v, battle) => opsAround(battle, u, true) > 0, (v) => ({ defFlat: v.def, resFlat: v.res })),
+  rogue_3_relic_fight_20: following((u, v, battle) => Math.min(v.max, v.aspd * opsAround(battle, u)), (v, aspd) => ({ aspd })),
+  rogue_4_relic_book_5: following((u, v, battle) => !opsAround(battle, u), (v) => directMods({ atk: v.atk })),
+  // 古乔治营养原浆 [ASSUMED·자료 없음: linear from 0 HP] / 紧急活性剂 / 热辣可可
+  rogue_2_relic_fight_140: following((u) => u.hpRatio, (v, x) => directMods({ atk: v.atk * x })),
+  rogue_2_relic_fight_141: following(hpLost, (v, x) => ({ aspd: v.aspd * x })),
+  rogue_6_relic_fight_14: following(hpLost, (v, x) => directMods({ atk: v.atk * x })),
+  // 荣耀绶带
+  rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk })),
+  // 鸣脊兽: as the 解放者 trait's ramp (professions.js installLibrator) — a step a second while the skill is off, kept while
+  // it runs, lost as it ends and at a new deployment. A passive skill is on all the time [ASSUMED·자료 없음]
+  rogue_5_relic_legacy_156(battle, h) {
+    /** @type {WeakMap<Unit, number>} */
+    const off = new WeakMap(); // seconds with the skill off
+    const reset = (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => { if (!move) off.set(unit, 0); };
+    battle.on('deploy', reset, { priority: 1 });
+    battle.on('skillEnd', reset);
+    battle.on('tick', ({ dt }) => {
+      for (const u of battle.allyUnits) if (onField(u) && !u.skill?.active) off.set(u, (off.get(u) ?? 0) + dt);
+    }, { priority: 1 });
+    following((u, v) => Math.min(v.t, Math.floor((off.get(u) ?? 0) + 1e-6)), (v, s) => ({ aspd: v.aspd * s / v.t }))(battle, h);
+  },
+  // 墙眼: an operator without a range has every enemy outside it; damage without a source comes from nowhere
+  rogue_5_relic_fight_17: hitByEnemy(({ source, target, dmg }, v) => { if (isOp(target) && !inRange(target, source)) dmg.mul *= 1 - v.dmg; }),
+  // 特种作战防暴盾: whoever blocks it [ASSUMED·자료 없음: on a field of two, what it does to the holder's units]
+  rogue_6_relic_fight_24: hitByEnemy(({ source, dmg }, v) => { if (source.blockedBy) dmg.mul *= 1 - v.dmg; }),
+  // 老者面: 持续伤害, no attack of the operator's. The miss is a 命中率 cut (PRTS 命中率: physical and Arts attacks, one roll per
+  // attack, every hit of it misses), as op-narant.js's
+  rogue_5_relic_blockg_2(battle, h) {
+    const v = h.relic.values;
+    buffOps(battle, h, playerOps(battle, h.playerId), null, {
+      interval: 1,
+      onTick: (/** @type {{ unit: Unit }} */ { unit }) => {
+        for (const e of [...unit.blocking]) {
+          if (e.alive && canTargetEnemy(unit, e, { canHitFly: true })) battle.dealDamage(unit, e, { amount: unit.s.atk * v.atk, type: 'arts', tags: ['dot', 'relic:blocked'] });
+        }
+      },
+    });
+    /** @type {WeakMap<Unit, { id: number, miss: boolean }>} */
+    const rolls = new WeakMap();
+    battle.on('hit', (/** @type {HitEv & { stopPropagation?: boolean }} */ ev) => {
+      const { source: e, target, dmg } = ev;
+      if (e?.side !== 'enemy' || !dmg.isAttack || dmg.cancel || (dmg.type !== 'phys' && dmg.type !== 'arts')) return;
+      let roll = dmg.attackId ? rolls.get(e) : undefined;
+      if (roll?.id !== dmg.attackId || !roll) {
+        roll = { id: dmg.attackId, miss: isOp(e.blockedBy) && e.blockedBy?.ownerId === h.playerId && battle.rng() < v.miss };
+        rolls.set(e, roll);
+      }
+      if (!roll.miss) return;
+      dmg.cancel = true;
+      ev.stopPropagation = true;
+      battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
+    }, { priority: MISS_PRIORITY });
+  },
+  // 残弩-神准: a normal attack's ATK; the line runs from the operator's own tile to the field's edge
+  rogue_6_relic_book_4(battle, { playerId, relic }) {
+    battle.on('hit', ({ source: u, target, dmg }) => {
+      if (dmg.isAttack && isOp(u) && u?.ownerId === playerId && !isGroundOp(u) && target.side === 'enemy' && onFrontLine(u, target)) dmg.amount *= relic.values.atk;
+    });
   },
 
   // Friston.P: the perfect battles since the pick (PREP_RELICS counts them)
