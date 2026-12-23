@@ -4,7 +4,7 @@
 import { COLS, TICK } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { num, defOf, talentBb, altSkills, statSkill } from '../shared/tier3.js';
-import { onDamagedOrVoid } from '../shared/tier1.js';
+import { onHitBy } from '../shared/tier1.js';
 import { funnelFirstTarget, releasesOnOwn, restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 /** @import { KitFns, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -38,6 +38,10 @@ export const DRONE_TAG = 'kjera:drone';
  * profession's) — and gives it back as it stops (shared/funnel.js funnelHitScale / funnelStopRamp; one kit for every
  * chess of 耶拉 — maintainer decision 2026-12-02, one kit per operator).
  * Her statuses do not pause the released drones (their projectiles tick on their own).
+ * The cold roll of a hit is a buff put on before its damage (Projectile.ActionController.OnHitTarget: `_AttachBuffs`, then
+ * `_RunActions`) — kjera_s_2, the `_activeBuffs` of the S2 attack, and kjera_funnel_s_2, those of both funnel abilities: the hit
+ * that freezes its target already meets the frozen RES, a cancelled hit rolls too, and so does one that kills her
+ * (the 余音 echo's pulse as it is hit); the other drone is gone with her (MultiFunnelHitBehaviour._CheckProjectileInValid).
  * @param {Bb} bb
  * @returns {{ skill: KitSkill, install: (battle: Battle, unit: Unit) => void }}
  */
@@ -53,6 +57,8 @@ function kjeraRelease(bb) {
   };
   const n = 1 + Math.max(0, Math.floor(num(bb['attack@cnt'], 0)));
   const prob = num(bb['attack@prob'], 0), cold = num(bb['attack@cold'], 0);
+  /** @param {Battle} battle @param {Unit} unit @param {Unit} t */
+  const coldRoll = (battle, unit, t) => { if (cold > 0 && battle.rng.chance(prob)) battle.applyStatus(t, 'cold', { duration: cold, source: unit }); };
   return {
     skill: {
       kind: 'duration',
@@ -75,6 +81,7 @@ function kjeraRelease(bb) {
         const rel = unit.mem.kjeraRel;
         if (!rel || !unit.alive || !unit.skill?.active) return;
         for (const d of rel.drones) {
+          if (unit.mem.kjeraRel !== rel || !unit.alive) return; // the hit of the drone before it killed her
           const i = d.i;
           d.rest = restoreLeft(d.rest, dt);
           if (d.lock && droneWaits(battle, d)) continue;
@@ -85,19 +92,18 @@ function kjeraRelease(bb) {
             stop(unit, d, d.cd - TICK);
             if (t.alive) battle.fx('droneBack', { x: t.x, y: t.y, id: unit.id, tid: t.id });
           }
-          if (!d.lock || !droneTurn(d, dronePeriod(unit))) continue;
-          const scale = funnelHitScale(unit, i, d.lock);
+          const t = d.lock; // (her death in the hit clears the lock)
+          if (!t || !droneTurn(d, dronePeriod(unit))) continue;
+          const scale = funnelHitScale(unit, i, t);
           // `i` the drone (charpack S2 Funnel_<i>: only Funnel_0's projectile has sound banks — its HIT, `k`; 2026-10-29),
           // then its TriggerAudioSignalBehaviour after each hit (`_preDelay` 0.6 s) [추정·엔진: the ability's playback speed,
           // which divides it, taken as 1]
-          battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id, i, ...(i === 0 ? { k: ['kjera:s2', ['kjera:s2end', 0.6]] } : null) });
-          battle.dealDamage(unit, d.lock, {
+          battle.fx('drone', { x: t.x, y: t.y, id: unit.id, i, ...(i === 0 ? { k: ['kjera:s2', ['kjera:s2end', 0.6]] } : null) });
+          coldRoll(battle, unit, t);
+          battle.dealDamage(unit, t, {
             amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts',
             isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG],
           });
-          if (d.lock.alive && cold > 0 && battle.rng.chance(prob)) {
-            battle.applyStatus(d.lock, 'cold', { duration: cold, source: unit });
-          }
         }
         // their own release, after the hits (a drone placed now first hits in the next step, as one her attack places)
         if (unit.mem.kjeraRel !== rel || !unit.alive || !releasesOnOwn(unit)) return;
@@ -116,17 +122,14 @@ function kjeraRelease(bb) {
       },
     },
     install(/** @type {Battle} */ battle, /** @type {Unit} */ unit) {
-      // 自身攻击: one cold roll on the ordinary body hit. Drone hits roll in onTick, so they are not rolled again. The roll is
-      // the S2 attack's `_activeBuffs` kjera_s_2 (charpack MultiFunnelRemoteAttack), put on before its damage: a dodged or
-      // cancelled hit and one on a 无敌 / 沉睡 enemy roll too ('voidHit')
-      onDamagedOrVoid(battle, unit, (ctx) => {
-        if (!unit.mem.kjeraRel || ctx.source !== unit || !ctx.target?.alive || !ctx.dmg) return;
-        if (!ctx.dmg.isAttack || ctx.dmg.isSkill) return;
-        const tags = ctx.dmg.tags || [];
+      // 自身攻击: one cold roll on the ordinary body hit (the drones' roll in onTick), before its damage and on a cancelled one
+      // too: a dodged hit, one on a 无敌 / 沉睡 enemy
+      onHitBy(battle, unit, ({ target, dmg }) => {
+        if (!unit.mem.kjeraRel || !target.alive || !dmg.isAttack || dmg.isSkill) return;
+        const tags = dmg.tags || [];
         if (tags.includes('addition') || tags.includes('funnel') || tags.includes(DRONE_TAG)) return;
-        if (!(cold > 0) || !battle.rng.chance(prob)) return;
-        battle.applyStatus(ctx.target, 'cold', { duration: cold, source: unit });
-      });
+        coldRoll(battle, unit, target);
+      }, 50, true);
     },
   };
 }

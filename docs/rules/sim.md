@@ -3648,6 +3648,12 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
     다른 유닛이 먼저 치면 첫 유닛을 주 유닛으로 적기만 한다. 골든글로우와 같은 길(`kits/shared/funnel.js` `funnelHitScale`·`funnelStopRamp`). 전에는 두 유닛이 대상별 램프
     하나를 같이 썼고(같은 틱 같은 대상이면 한 칸), 스킬 끝에 시작 때의 맵을 되돌렸다. 시험 `test/sim/funnel-body.test.js` 「耶拉 S2: each drone ramps on its own record」,
     `test/sim/funnel-redeploy.test.js` 「the single trait ramp restarts on redeployment」.
+  - 쉐라 S2의 한기 굴림은 타격마다 **피해보다 먼저**다(2026-12-23) — 공식 클라에서 확인: 본체 공격의 `_activeBuffs`는 `kjera_s_2`, 두 부유 능력
+    `Funnel_0`·`Funnel_1`의 것은 `kjera_funnel_s_2`(같은 템플릿)이고, 투사체는 맞힌 대상에 버프를 붙인 뒤 피해를 돌린다(`Projectile.ActionController.OnHitTarget`).
+    그래서 한기를 동결로 바꾸는 그 타격이 이미 내려간 마법 저항(−15)으로 들어가고, 취소된 타격·대상을 쓰러뜨리는 타격도 굴린다. 전에는 피해 뒤에 굴렸고, 부유 유닛의
+    타격이 부른 피해('단현지음'/'열관지음' `enemy_9023_acdums`의 파동)에 그녀가 쓰러지면 비워진 대상을 읽다 오류가 나 그 굴림이 빠졌다. 그녀가 그렇게 쓰러지면 남은 유닛은 치지 않는다
+    (`MultiFunnelHitBehaviour._CheckProjectileInValid`: 출처가 죽으면 멈춤). 재발 방지: `test/sim/funnel-body.test.js` 「a drone's hit that kills its caster」(풀린 부유 유닛 키트 모두)·
+    「a hit rolls its cold before its damage」.
   - 洛洛 S2: 풀린 부유 유닛 하나가 스킬 피해(`rockr:drone`). 램프는 유닛 자신이 들고 있어 스킬 전 탄이 바꾸지 못함. 스킬이 끝나면 램프를 특성에 돌려줌.
   - 두 S2의 풀린 유닛이 나가고 치는 때 — 공식 클라에서 확인(2026-12-04, S2 모드 `MultiFunnelRemoteAttack`의 `_funnelActions` → 투사체
     `projectile_chr_rockr_funnel_s2`·`projectile_chr_kjera_funnel_s2_1`·`_2`의 `MultiFunnelHitBehaviour`; 클릭 S2와 같은 꼴, rules/diy.md 「클릭」): 그녀의 공격이
@@ -5865,7 +5871,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 키트 `'damaged'` 처리기 ②(이름 i~o, 2026-12-14, 버프 템플릿·프리팹으로 가림 — 공식 클라에서 확인). ① `'voidHit'`에도(`onDamagedOrVoid`): 이네스(`char_4087_ines`)
   S3 피해마다 코스트(`ines_s_3` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0` 검사도 뺌), 제시카 더 리버레이티드(`char_1034_jesca2`) 재능 2 방패의 SP
   (`jesca2_t_2[sp]` ON_TAKE_DAMAGE 거름 없음), 페넌스(`char_4065_judge`) 재능 2 반격(`judge_t_2` `InverseDamage` `_filterModifierCancelled` 거짓 — 보호막이 있을 때),
-  쉐라(`char_4013_kjera`) S2 본체 공격 한기(`kjera_s_2` `_activeBuffs`), 크루스 더 킨 글린트(`char_1021_kroos2`) 재능 화살의 기절(Default 모드 재능 능력 `_activeBuffs` `stun`),
+  쉐라(`char_4013_kjera`) S2 본체 공격 한기(`kjera_s_2` `_activeBuffs`; 2026-12-23부터 `hit`의 `calc`에서 피해보다 먼저 — 「驭械术师 평타」), 크루스 더 킨 글린트(`char_1021_kroos2`) 재능 화살의 기절(Default 모드 재능 능력 `_activeBuffs` `stun`),
   레싱(`char_4011_lessng`) S1 준비 표시 끝(`lessng_a[s1_eff]` ON_OUTPUT_DAMAGE), 유키 마코토(`char_4217_makoto`) S2 공포(`_activeBuffs` 첫째 `makoto_s2_fear_possibility`),
   무에나(`char_4064_mlynar`) 재능 2 반격(`mlynar_t_2[inverse]` `InverseDamage` 거름 없음), 토가와 사키코(`char_4182_oblvns`) 재능 2 피버(`oblvns_t_2[fever]` ON_OUTPUT_DAMAGE —
   `amount > 0` 검사도 뺌), 모피어스(`char_4152_morphs`) 재능 2 관통 쌓기·S2 수면 굴림(`morphs_t_2`·`morphs_s_2[damage_sleep]`·`[token_sleep]` ON_OUTPUT_DAMAGE — 噩梦가 깨는

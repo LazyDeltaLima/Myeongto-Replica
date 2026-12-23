@@ -2,10 +2,12 @@
 // Controlled Battle inputs; the production Match / browser reproduction is recorded separately.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { CLIENT_TICK } from '../../server/sim/projectiles.js';
 import { hitCount } from '../../server/sim/content/enemies/helpers.js';
 import { bodyInKeys } from '../../server/sim/body.js';
+import { FREEZE_RES_DOWN } from '../../server/sim/constants.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-kjera.js';
 import { FREE_TAG } from '../../server/sim/content/kits/ops/op-whitw2.js';
 
@@ -481,6 +483,64 @@ test('耶拉 S2: stunned, a free drone goes out on its own selector once her att
     assert.ok(gap > left - 1e-6 && gap < left + 3 / 30 + 1e-6, `${id}: after restoring ~${left.toFixed(3)} s: ${gap.toFixed(3)} s`);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > ts).length, 0, `${id}: she attacked nothing`);
     checkInvariants(h.b);
+    assert.deepEqual(h.b.errors, []);
+  }
+});
+
+// Every kit with drones of its own (shared/funnel.js droneOut): a drone's hit may kill its caster inside `dealDamage` (the 余音 echo's
+// pulse, enemy_9023_acdums, as it is hit), which ends the skill and clears the drones the tick is still walking.
+const RELEASED = {
+  'op-kjera.js': [{ unit: { chessId: 'chess_char_3_20_a', skillIndex: 1 } }, { unit: { chessId: 'chess_char_4_03_a', skillIndex: 1 } }],
+  'op-rockr.js': [{ unit: { chessId: 'chess_char_2_10_a', skillIndex: 1 } }],
+  'op-cammou.js': [{ unit: { chessId: 'chess_char_1_09_a', skillIndex: 1 }, season: 'act3autochess' }],
+  'op-gdglow.js': [0, 1, 2].map((skillIndex) => ({ unit: { diy: { slot: 'chess_char_6_diy1_a', charId: 'char_377_gdglow', skillIndex, uniEquipId: null } } })),
+  'op-whitw2.js': [0, 1, 2].map((skillIndex) => ({ unit: { chessId: 'chess_char_6_18_a', skillIndex } })),
+};
+const isDrone = (c) => c.dmg?.tags?.some((t) => t === 'drone' || t === 'droneAttack');
+
+test('a drone\'s hit that kills its caster ends the skill there: no handler error, no hit of another drone (every kit with drones of its own)', () => {
+  const dir = new URL('../../server/sim/content/kits/ops/', import.meta.url);
+  const kits = readdirSync(dir).filter((f) => /\bdroneOut\b/.test(readFileSync(new URL(f, dir), 'utf8')));
+  assert.deepEqual(kits.sort(), Object.keys(RELEASED).sort(), 'a kit with released drones is missing here: add its skill (docs/rules/sim.md 「驭械术师 평타」)');
+  for (const [file, cases] of Object.entries(RELEASED)) for (const { unit, season } of cases) {
+    const label = `${file} S${(unit.skillIndex ?? unit.diy.skillIndex) + 1}`;
+    const { h, u } = field(unit, { hp: 1e9 }, { season });
+    const drones = [];
+    h.b.on('damaged', (c) => {
+      if (c.source !== u || !isDrone(c)) return;
+      drones.push(c);
+      h.b.kill(u, null);
+    });
+    u.skill.gainSp(999); u.skill.activate('test');
+    assert.ok(h.runUntil(() => drones.length, 12), `${label}: a drone hits`);
+    assert.ok(!u.alive, `${label}: she fell in the hit`);
+    h.run(1);
+    assert.equal(drones.length, 1, `${label}: the other drones went with her`);
+    assert.deepEqual(h.b.errors, [], label);
+  }
+});
+
+test('耶拉 S2: a hit rolls its cold before its damage — the one that freezes its target already meets the frozen RES, and one that kills her leaves it', () => {
+  for (const id of ['chess_char_3_20_a', 'chess_char_4_03_a']) for (const drone of [true, false]) {
+    const { h, u, e } = field({ chessId: id, skillIndex: 1 }, { res: 50 });
+    const label = `${id} ${drone ? 'drone' : 'body'}`;
+    u.skill.gainSp(999); u.skill.activate('test');
+    h.runUntil(() => u.skill.active, 2);
+    const mineHit = (c) => c.source === u && (drone ? c.dmg?.tags?.includes(DRONE_TAG) : !!c.dmg?.isAttack);
+    // every roll wins, on that hit only: its target already carries a 寒冷, so its own makes the freeze
+    const chance = h.b.rng.chance;
+    let rolls = 0, hit = null;
+    h.b.on('hit', (c) => { if (!hit && mineHit(c)) hit = { frozen: !!e.findBuff('freeze'), res: e.s.res, before: c.dmg.amount }; }, { priority: -100 });
+    h.b.on('damaged', (c) => { if (hit && hit.after === undefined && mineHit(c)) { hit.after = c.amount; h.b.kill(u, null); } });
+    h.b.applyStatus(e, 'cold', { duration: 60 });
+    h.b.rng.chance = () => { rolls++; return !e.findBuff('freeze'); };
+    if (drone) h.b.on('hit', (c) => { if (c.source === u && c.dmg?.isAttack) { h.b.removeBuff(e, e.findBuff('freeze')); if (!e.findBuff('cold')) h.b.applyStatus(e, 'cold', { duration: 60 }); } }, { priority: 49 });
+    assert.ok(h.runUntil(() => hit?.after !== undefined, 6), `${label}: a hit`);
+    h.b.rng.chance = chance;
+    assert.ok(rolls > 0 && hit.frozen, `${label}: frozen as the damage comes`);
+    near(hit.res, 50 - FREEZE_RES_DOWN, `${label}: the frozen RES`);
+    near(hit.after, hit.before * (1 - (50 - FREEZE_RES_DOWN) / 100), `${label}: taken with it`);
+    assert.ok(!u.alive && e.findBuff('freeze'), `${label}: the hit that killed her froze it`);
     assert.deepEqual(h.b.errors, []);
   }
 });

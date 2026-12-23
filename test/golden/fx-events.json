@@ -11180,7 +11180,6 @@
   "roster-007": [
    "- spawn common_enemy_hit_01 → ally",
    "- spawn common_magic_hit_01_m → ally",
-   "- spawn enemy_dugago _2_attack_01_hit → ally",
    "- spawn enemy_hummbd_attack_hit → ally",
    "- spawn enemy_lifbos_attack_01_hit → ally",
    "- spawn enemy_mhslim_attack_hit → ally",
@@ -11323,6 +11322,7 @@
    "enemy_1172_dugago spawn:castLoop enemy_dugago _2_attack_01_start → self",
    "enemy_1203_sfhu spawn:castLoop enemy_sfhu_attack_start_01 → self",
    "enemy_1203_sfhu spawn:castLoop enemy_sfhu_attack_start_02 → self",
+   "enemy_1203_sfhu spawn:emit buff_frozen_to_walk → self",
    "enemy_1252_lysytb_2 spawn:castLoop enemy_lysytb_attack_start → self",
    "enemy_1305_mhslim spawn:castLoop enemy_mhslim_attack → self",
    "enemy_1407_hummbd spawn:cast enemy_hummbd_attack_start → self",
