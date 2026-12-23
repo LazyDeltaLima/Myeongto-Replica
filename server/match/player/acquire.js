@@ -278,7 +278,9 @@ export class PlayerAcquire {
       list = [];
       // (`list` is the array just made: the closure does not see it narrowed)
       const fresh = (/** @type {string} */ id) => !/** @type {string[]} */ (list).includes(id);
-      for (let i = 0; i < ro.count; i++) {
+      const ev = { source, count: ro.count };
+      if (source === 'merge') this.m.dispatch(this, 'onRewardOffer', ev, { quiet: true }); // (a relic of a 飞升 match: 4 choices)
+      for (let i = 0; i < ev.count; i++) {
         let id = null;
         for (let tt = t; tt >= 1 && !id; tt--) id = this.m.pool.roll(this.m.rngShop, { tier: tt, filter: fresh, extra: this.diyStockEntries() }); // local patch: the reward's own tier rule, no 调度中心 gate (maintainer decision 2026-10-07: a 4 → V reward offers a tier-V 自选 pick too)
         if (id) list.push(id);

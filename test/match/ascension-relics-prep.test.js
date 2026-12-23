@@ -1,0 +1,205 @@
+// test/match/ascension-relics-prep.test.js — the 飞升 relics about funds, LP, the shop, merges and the ASPD that follows
+// what the round spent (feat; server/sim/content/relics.js, docs/rules/sim.md 「승천의 유물」) on the real match path: the
+// relic is picked with g.choice, bought with g.buy, fought in the match's own battles (browser-run: the server checks the
+// result) and settled. The numbers are read from shared/ascensionRelics.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ascensionRelic } from '../../shared/ascensionRelics.js';
+import { buildBattleSpec, createBattleFromSpec, attachLpMeter } from '../../server/sim/spec.js';
+import { DataSource } from '../../server/sim/simdata.js';
+import { DATA, makeMatch, give, legalTileFor } from './harness.js';
+
+const COIN = 'rogue_1_relic_r11', JADE = 'rogue_1_relic_r13', LUCKY = 'rogue_1_relic_r30', RADIO = 'rogue_1_relic_n17', MEDAL = 'rogue_1_relic_r33',
+  INHIBITOR = 'rogue_1_relic_r02', CASTING = 'rogue_1_relic_r16', SPEECH = 'rogue_1_relic_r28', INSTALLATION = 'rogue_2_relic_grace_54',
+  LAST_TIME = 'rogue_1_relic_q35', DURIN = 'rogue_1_relic_q08', FRISTON = 'rogue_3_relic_fight_29';
+const SPENT = ['rogue_1_relic_q26', 'rogue_1_relic_q27', 'rogue_1_relic_q28'];
+const V = (id) => ascensionRelic(id).values;
+const SOLO = { mode: 'solo', difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7 };
+
+/** The prep of round 4 with its two choices open (`relic`: the only one on offer; null: taken away again). */
+function atPick(relic, o = {}) {
+  const h = makeMatch({ ...SOLO, ...o }).start();
+  h.toPrep(4);
+  Object.assign(h.ps('p_0'), { lp: 400, bounties: [] });
+  h.m.ascensionRelics = () => (relic ? [ascensionRelic(relic)] : []);
+  return h;
+}
+function pick(h, relic, pid = 'p_0') {
+  const ps = h.ps(pid);
+  assert.equal(h.m.handle(pid, { t: 'g.choice', idx: ascensionRelic(relic).grade - 1, choiceId: ps.personalChoice.id }).ok, true);
+  assert.equal(ps.personalChoice.kind, 'relic');
+  assert.equal(h.m.handle(pid, { t: 'g.choice', idx: 0, choiceId: ps.personalChoice.id }).ok, true);
+  assert.deepEqual([ps.personalChoice, ps.relics.map((r) => r.id)], [null, [relic]]);
+  return ps;
+}
+const taken = (relic, o) => { const h = atPick(relic, o); return { h, m: h.m, ps: pick(h, relic) }; };
+const clear = (ps) => {
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) ps.returnCopies(p);
+  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.recompute();
+};
+/** Every wave from now on: `n` enemies of its first spawn group. */
+function shortWave(m, n) {
+  const waveFor = m.waveFor;
+  m.waveFor = function (ps) { const w = waveFor.call(this, ps); return w ? { ...w, spawns: n ? [{ ...w.spawns[0], count: n }] : [], actions: [] } : w; };
+}
+const toRound = (h, r) => { h.drive(() => h.ended || (h.m.phase === 'PREP' && h.m.round === r)); return h; };
+const chessOf = (tier, n = 0) => Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && !c.isDiy && c.tier === tier)[n].chessId;
+
+test('at the pick: funds, LP, the level-up price', () => {
+  for (const id of [COIN, JADE]) {
+    const h = atPick(id), before = h.ps('p_0').funds;
+    assert.equal(pick(h, id).funds, before + V(id).funds);
+    h.invariants(); h.m.dispose();
+  }
+  for (const id of [INHIBITOR, INSTALLATION]) {
+    const h = atPick(id), ps = h.ps('p_0');
+    ps.lp = h.m.gd.startLp(ps.bandId);
+    pick(h, id);
+    assert.equal(ps.lp, h.m.gd.startLp(ps.bandId) + V(id).lp, 'past the starting LP');
+    h.m.dispose();
+  }
+  const h = atPick(MEDAL), ps = h.ps('p_0');
+  ps.shop.upgradePrice = 5;
+  pick(h, MEDAL);
+  assert.equal(ps.shop.upgradePrice, 5 - V(MEDAL).cost);
+  h.m.dispose();
+});
+
+test('古旧铸物: the board\'s normal operator of the highest tier turns elite, no copy consumed', () => {
+  const h = atPick(CASTING), ps = h.ps('p_0');
+  clear(ps);
+  const [low, high] = [chessOf(1), chessOf(3)];
+  for (const id of [low, high]) give(h.m, ps, id, 'board', legalTileFor(h.m, ps, id));
+  give(h.m, ps, high, 'hand');
+  pick(h, CASTING);
+  assert.deepEqual([...ps.board.values()].filter((p) => p.kind === 'chess').map((p) => p.id).sort(), [low, h.m.gd.goldenIdOf(high)].sort());
+  assert.deepEqual(ps.hand.filter((p) => p?.kind === 'chess').map((p) => p.id), [high]);
+  h.invariants(); h.m.dispose();
+});
+
+test('幸运硬币: one more each round start', () => {
+  const funds = [null, LUCKY].map((relic) => {
+    const h = atPick(relic);
+    if (relic) pick(h, relic);
+    toRound(h, 5);
+    const n = h.ps('p_0').stats.fundsGained; h.m.dispose(); return n;
+  });
+  assert.equal(funds[1] - funds[0], V(LUCKY).funds);
+});
+
+test('一份演讲稿: the round\'s first two operators cost 1 less, never below 1; items do not count', () => {
+  const { h, m, ps } = taken(SPEECH);
+  clear(ps); ps.funds = 100;
+  const buy = (i) => { const f = ps.funds; assert.equal(m.handle('p_0', { t: 'g.buy', slot: i }).ok, true); return f - ps.funds; };
+  const card = (id, basePrice) => ({ kind: 'chess', id, basePrice, frozen: false, sold: false });
+  const item = Object.values(DATA.items).find((x) => x.itemType === 'EQUIP' && !x.isGolden && m.itemPool.canGain(x.itemId ?? x.id));
+  const stock = () => { ps.shop.kinds = ['item', 'chess', 'chess', 'chess', 'chess']; ps.shop.slots = [{ kind: 'item', id: item.itemId ?? item.id, basePrice: 2, frozen: false, sold: false }, ...[1, 3, 3, 3].map((p, i) => card(chessOf(2, i), p))]; };
+  stock();
+  assert.deepEqual([0, 1, 2, 3, 4].map((i) => ps.priceOf(ps.shop.slots[i])), [2, 1, 2, 2, 2]);
+  assert.deepEqual([buy(0), buy(1), buy(2), buy(3)], [2, 1, 2, 3]);
+  toRound(h, 5);
+  stock();
+  assert.equal(ps.priceOf(ps.shop.slots[2]), 2, 'again in the next round');
+  m.dispose();
+});
+
+test('罗德岛战术电台: the promotion reward offers four operators', () => {
+  const counts = [null, RADIO].map((relic) => {
+    const h = atPick(relic), ps = h.ps('p_0');
+    if (relic) pick(h, relic);
+    clear(ps); ps.offers = [];
+    const id = chessOf(1);
+    for (let i = 0; i < h.m.gd.mergeCount(id); i++) ps.acquireChess(id);
+    assert.equal(ps.offers[0].source, 'merge');
+    const slots = ps.offers[0].slots; assert.equal(new Set(slots.map((s) => s.id)).size, slots.length);
+    h.m.dispose(); return slots.length;
+  });
+  assert.deepEqual(counts, [3, V(RADIO).choices]);
+});
+
+test('立体艺术装置: LP after every battle, but none that would keep a player in', () => {
+  const { h, m, ps } = taken(INSTALLATION);
+  clear(ps); shortWave(m, 3);
+  ps.lp = 20;
+  toRound(h, 5);
+  assert.equal(ps.lp, 20 - 3 + V(INSTALLATION).each);
+  ps.lp = 3;
+  h.drive(() => h.ended || m.round > 5);
+  assert.equal(ps.alive, false);
+  m.dispose();
+});
+
+test('“时光之末”: once, LP out leaves 3 LP; the second time the player is out', () => {
+  const { h, m, ps } = taken(LAST_TIME);
+  clear(ps); shortWave(m, 3);
+  ps.lp = 2;
+  toRound(h, 5);
+  assert.deepEqual([ps.alive, ps.lp], [true, V(LAST_TIME).lp]);
+  h.invariants();
+  h.drive(() => h.ended || m.round > 5);
+  assert.deepEqual([ps.alive, ps.lp, ps.eliminatedRound], [false, 0, 5]);
+  m.dispose();
+});
+
+test('ASPD for all: what the round spent, the perfect battles since the pick', () => {
+  const aspd = (m, ps) => {
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(buildBattleSpec({ battleId: 'x', ...m._normalOpts(ps), data: m.ds }))), new DataSource(DATA, null), { recordEvents: false, quiet: true });
+    assert.deepEqual(b.errors ?? [], []);
+    const ops = b.allyUnits.filter((u) => u.kind === 'op' && u.ownerId === ps.playerId);
+    assert.ok(ops.length);
+    return ops.map((u) => u.s.aspd);
+  };
+  const plus = (m, ps, relics) => { const held = ps.relics; ps.relics = []; const base = aspd(m, ps); ps.relics = relics ?? held; return aspd(m, ps).map((x, i) => Math.round((x - base[i]) * 1e6) / 1e6); };
+  for (const id of SPENT) {
+    const { m, ps } = taken(id);
+    clear(ps);
+    for (const c of [chessOf(1), chessOf(2)]) give(m, ps, c, 'board', legalTileFor(m, ps, c));
+    ps.funds = 50; ps.round.spent = 0;
+    assert.deepEqual(plus(m, ps), [0, 0]);
+    ps.spend(V(id).funds * 3 + V(id).funds - 1);
+    assert.deepEqual(plus(m, ps), [3 * V(id).aspd, 3 * V(id).aspd]);
+    m.dispose();
+  }
+  const { h, m, ps } = taken(FRISTON);
+  shortWave(m, 0);
+  toRound(h, 6);
+  assert.equal(ps.relics.find((r) => r.id === FRISTON).perfects, 2);
+  clear(ps); give(m, ps, chessOf(1), 'board', legalTileFor(m, ps, chessOf(1)));
+  assert.deepEqual(plus(m, ps), [2 * V(FRISTON).aspd]);
+  assert.deepEqual(plus(m, ps, [{ id: FRISTON, round: 4, perfects: 9 }]), [V(FRISTON).max * V(FRISTON).aspd]);
+  m.dispose();
+});
+
+test('《杜林地上环游记》: the first leak of a battle costs no LP — a browser\'s result may say so once, not twice', () => {
+  for (const [n, loss] of [[3, 2], [1, 0]]) {
+    const { h, m, ps } = taken(DURIN);
+    clear(ps); shortWave(m, n); ps.lp = 20;
+    h.drive(() => m.phase === 'SETTLE' && m.round === 4);
+    const r = m.lastResults.get('p_0');
+    assert.deepEqual([ps.lp, r.leaked.length, r.perfect], [20 - loss, n, loss === 0]);
+    assert.equal(ps.stats.perfectRounds > 0 && ps.winStreak > 0, loss === 0);
+    assert.ok(!h.logs.warn.some((w) => /uncounted leak/.test(w)), h.logs.warn.join('\n'));
+    m.dispose();
+  }
+  const cheat = { p_0: { tamper: (result) => { for (const l of result.perPlayer.p_0?.leaked ?? []) l.counted = false; if (result.perPlayer.p_0) result.perPlayer.p_0.perfect = true; return result; } } };
+  const { h, m, ps } = taken(DURIN, { perPlayer: cheat });
+  clear(ps); shortWave(m, 3); ps.lp = 20;
+  h.drive(() => m.phase === 'SETTLE' && m.round === 4);
+  assert.equal(ps.lp, 18, 'the server fought it again');
+  m.dispose();
+});
+
+test('《杜林地上环游记》 in a boss field and in 联防', () => {
+  const { m, ps } = taken(DURIN);
+  const enemyKey = m._normalOpts(ps).spawns.find((s) => s.enemyKey).enemyKey;
+  const lost = (kind) => {
+    const spec = buildBattleSpec({ battleId: 'x', ...m._normalOpts(ps), kind, data: m.ds });
+    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), new DataSource(DATA, null), { recordEvents: false, quiet: true });
+    const meter = attachLpMeter(b);
+    b.start();
+    for (let i = 0; i < 3; i++) b.leak(b.spawnEnemy(enemyKey, { routeIndex: spec.spawns[0].routeIndex, sourcePlayerId: ps.playerId }));
+    return meter.lp;
+  };
+  assert.deepEqual([lost('boss'), lost('hidden'), lost('unite')], [2, 2, 3]);
+  m.dispose();
+});

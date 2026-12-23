@@ -20,8 +20,6 @@ const of = (topic, ids) => ids.split(' ').map((id) => `rogue_${topic}_relic_${id
  * relic's handler; the feature stays hidden (shared/seasons.js HIDDEN_FEATURES) while one is left.
  */
 const TODO = {
-  // funds, LP, the shop, merges, ASPD from spent funds
-  prep: [...of(1, 'r11 r30 n17 r33 r02 r13 r16 r28 q35 q26 q27 q28 q08'), ...of(2, 'grace_54'), ...of(3, 'fight_29')],
   // the numbers of the enemies (relic.weakensEnemies)
   enemies: [...of(1, 'a23 a26 a06 a02 a09 a03 a08 a24 m06 a07 a27 a25 a28 a04 a10'), ...of(2, 'fight_155 fight_42'), ...of(3, 'fight_26')],
   // what is settled as the battle starts

@@ -21,6 +21,7 @@
 import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS } from '../../../shared/ascensionRelics.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
+import { battleHeld } from '../../sim/content/relics.js';
 
 /** Relics of one offer. */
 const RELIC_OFFER_SIZE = 3;
@@ -109,8 +110,12 @@ export class MatchAscension {
     ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'relic', sourceItemId: null, cards };
   }
 
-  /** @param {PlayerState} ps @param {AscensionRelic} relic @this {Match} */
-  takeRelic(ps, relic) { ps.relics.push({ id: relic.id, round: this.round }); }
+  /** The relic is the player's; what it does at once happens now (onRelicTake). @param {PlayerState} ps @param {AscensionRelic} relic @this {Match} */
+  takeRelic(ps, relic) {
+    const held = { id: relic.id, round: this.round };
+    ps.relics.push(held);
+    this.dispatcher.runKey(ps, `relic:${relic.id}`, 'onRelicTake', { kind: 'relic', held, relic }, {});
+  }
 
   /**
    * The battle spec flag `relics` (server/sim/content/relics.js): what each of `players` holds, copied; {} when none of
@@ -120,7 +125,7 @@ export class MatchAscension {
    */
   relicFlags(players) {
     const holders = players.filter((ps) => ps.relics.length);
-    return holders.length ? { relics: Object.fromEntries(holders.map((ps) => [ps.playerId, ps.relics.map((r) => ({ ...r }))])) } : {};
+    return holders.length ? { relics: Object.fromEntries(holders.map((ps) => [ps.playerId, ps.relics.map((r) => battleHeld(ps, r))])) } : {};
   }
 
   /**

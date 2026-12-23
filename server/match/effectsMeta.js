@@ -14,7 +14,7 @@
 //
 // Hooks (handler methods; all optional, signature (ctx, ev)):
 //   onRoundStart onIncome onPrepStart onPrepEnd onGain onSold onSellPrice onRefresh onPrice onBuy onSpend onMerge onLevelUp
-//   onBattleStart onBattleResult onChoicePick onEquip onArt onDestroy onLayers onActiveBonds
+//   onBattleStart onBattleResult onChoicePick onEquip onArt onDestroy onLayers onActiveBonds onRewardOffer onLpOut onRelicTake
 // (onActiveBonds: the set of active bonds changed — PlayerState.recompute, player/round.js _reportActiveBonds.)
 // (onSellPrice: a price query of an owned chess — PlayerState.sellGainOf, views + sell —, pure; no 特质 runs on it.)
 // Garrisons fire only on the hook of their eventType (SERVER_GAIN→onGain of the gained piece, SERVER_PREP_START→
@@ -95,6 +95,7 @@ export const HOOKS = Object.freeze([
   'onRoundStart', 'onIncome', 'onPrepStart', 'onPrepEnd', 'onGain', 'onSold', 'onSellPrice', 'onRefresh', 'onPrice', 'onBuy',
   'onSpend', 'onMerge', 'onLevelUp', 'onBattleStart', 'onBattleResult', 'onChoicePick', 'onEquip', 'onArt',
   'onDestroy', 'onLayers', 'onActiveBonds', 'onBandSkill', 'onBandSkillUsed',
+  'onRewardOffer', 'onLpOut', 'onRelicTake',
 ]);
 /** Non-hook members a handler object may carry. */
 const HANDLER_EXTRAS = new Set(['run', 'garrisonHooks']);
@@ -632,7 +633,7 @@ function grantSpeaker(gd, source) {
  *   bond?: Record<string, any> | null, piece?: Piece, holder?: Piece | null, item?: Record<string, any> | null,
  *   garrisonId?: string, garrison?: Record<string, any>, bb?: Record<string, any>, bbStr?: Record<string, any>,
  *   where?: string, trigger?: boolean, copiedFrom?: Piece | null, triggeredBy?: string | null,
- *   ref?: Record<string, any>, card?: Record<string, any>, held?: { id: string, round: number },
+ *   ref?: Record<string, any>, card?: Record<string, any>, held?: import('../sim/content/relics.js').HeldRelic,
  *   relic?: import('../../shared/ascensionRelics.js').AscensionRelic | null }} MetaSource
  */
 

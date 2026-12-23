@@ -217,6 +217,7 @@ export class PlayerEconomy {
     }
     this.stats.buys++;
     this.round.buys++;
+    if (slot.kind === 'chess') this.round.chessBuys++;
     this.m.dispatch(this, 'onBuy', { piece, slot, price, kind: slot.kind });
     this._afterSpend(price, 'buy');
     this.recompute();

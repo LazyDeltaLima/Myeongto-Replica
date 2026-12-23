@@ -121,7 +121,12 @@ export class MatchSettle {
     }
     for (const ps of shared ? [] : alive) {
       if (ps.lp <= 0) {
-        ps.lp = 0;
+        // a relic of a 飞升 match may give LP back instead (“时光之末”)
+        const out = { lp: 0 };
+        this.dispatch(ps, 'onLpOut', out);
+        ps.lp = out.lp;
+        ps.dirty();
+        if (ps.lp > 0) continue;
         ps.eliminate(this.round);
         this.toast(ps, 'error', '你的目标生命值耗尽，已被淘汰');
         this.tickerText(msg('{name}博士的目标生命值已耗尽', { name: nameParam(ps.name) }), FLOW_TICKER_PRIORITY, { type: 'PLAYER_OUT', playerId: ps.playerId });

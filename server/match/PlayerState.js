@@ -287,7 +287,7 @@ export class PlayerState {
      */
     this.counters = {};
     /** per-round counters (reset at round start) */
-    this.round = { refreshes: 0, buys: 0, sells: 0, spent: 0, gainedChess: 0, arts: 0 };
+    this.round = { refreshes: 0, buys: 0, chessBuys: 0, sells: 0, spent: 0, gainedChess: 0, arts: 0 };
     this.deployCapBonus = 0;
     this.deployCapMin = 0;
     /** @type {Record<string, boolean>} stage device alias → active (terrain 机变 cards, content: board.js buildDeployMap) */

@@ -34,6 +34,7 @@
 import { TICK, SNAPSHOT_EVERY } from '../sim/constants.js';
 import { layerGainRoom, layerCapOf } from '../../shared/constants.js';
 import { uniteLeft, prebuiltSeconds } from '../sim/spec.js';
+import { freeLeaks } from '../sim/content/relics.js';
 import { diyTokenOwner, diyRecordOf } from '../../shared/diy.js';
 /** @import { GameData } from './gamedata.js' */
 
@@ -885,6 +886,7 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
       spawnMods.get(s.enemyKey).push(s);
     }
     const leakCount = new Map();
+    let free = freeLeaks(spec);
     // 联防: (enemyKey, leaker) budget shared by the helpers' leaks and the never-spawned re-entries
     const sourceLeft = new Map(B.keySourceCounts);
     const derivedLeft = new Map(B.derivedSourceCounts);
@@ -925,8 +927,8 @@ export function validateClientResult(spec, raw, { gd = null } = {}) {
           const bound = (B.keyCounts.get(key) || 0) + (B.derived.has(key) ? B.maxTotal : 0);
           if (n > bound) return bad('leak multiset');
           // a leak costs LP unless the enemy never counts (data notCountInTotal, countInTotal false, boss / part
-          // entries); content-spawned keys (summons, splits) may carry their own flag
-          if (!counted && !B.uncountedKeys.has(key) && !B.derived.has(key)) return bad('uncounted leak');
+          // entries); content-spawned keys (summons, splits) may carry their own flag, and a 飞升 relic frees the first
+          if (!counted && !B.uncountedKeys.has(key) && !B.derived.has(key) && --free < 0) return bad('uncounted leak');
         }
         // mods / tag / source come from the spawn schedule (a leak re-enters 联防 with them). An enemy content spawned
         // (a split, a summon) carries its parent's mods — the round multipliers, a bounty id — so the leak's mods may

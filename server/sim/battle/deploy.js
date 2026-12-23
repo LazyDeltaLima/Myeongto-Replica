@@ -517,7 +517,10 @@ export class BattleDeploy {
    */
   leak(e, { unharmful = false } = {}) {
     if (!e || !e.alive || e.side !== 'enemy') return;
-    if (!unharmful) this._recordLeak(e, false);
+    if (!unharmful) {
+      if (this._hooks.enemyExit) this.emit('enemyExit', { enemy: e }); // before the record: what the leak costs may change
+      this._recordLeak(e, false);
+    }
     this._remove(e, 'leak');
     this._ev(unharmful ? ['leak', e.id, 1] : ['leak', e.id]);
     if (!unharmful && this._hooks.enemyLeak) this.emit('enemyLeak', { enemy: e });
