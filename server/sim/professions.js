@@ -57,6 +57,7 @@
 //   storeEnergy(battle, unit) → bool / releaseEnergy(battle, unit) → n (秘术师: the attack check found no valid target ⇒
 //                             store one energy, false when full; the energies leaving with an attack — installMystic)
 //   dollNoAttack bool (傀儡师: its <替身> makes no normal attack and casts no skill — 归溟幽灵鲨, kit trait)
+//   dollMods mods | null (傀儡师: the attribute items of its <替身> mode's own buff — 风丸, 归溟幽灵鲨, kit trait)
 //   dollHitsFly bool (傀儡师: its <替身> state targets flyers — 风丸, kit trait; read by targeting.js canTargetEnemy)
 //   dollRangeGrid grid | null (傀儡师: the <替身> mode's attack range, the trait's own when its blackboard flags
 //                   talent_override_rangeid_flag — 风丸; TUNE.dollkeeper, installDollkeeper)
@@ -266,8 +267,12 @@ const installCharger = (battle, unit) => {
  * 坚固维式重锤 the operator carries, which is spent by the same hit (constants.js FATAL_PRIO) —, after which the operator fights as its <替身> for the
  * trait's 20 s (bb duration) holding 阻回; then it switches back the same way. A switch animation clears the operator's
  * Buffs and its 技力 and resets its HP to the max of the form it switches to; during one the operator holds 不死, 无敌, 阻回,
- * 禁疗, 孤立, 强制缴械 and is immune to 眩晕 / 冻结 / 睡眠 (official client: `ghost2_switchbegin` / `kazema_switchbegin`
- * ClearAllBuffs + InterruptCharacterSkill + ClearCharacterSp; the 替身's `*_standin[switch]` buff SP_RECOVER_STOPPED).
+ * 禁疗, 孤立, 强制缴械 and is immune to 眩晕 / 冻结 / 睡眠 (official client: `ghost2_switchbegin` / `kazema_switchbegin` /
+ * `makoto_switchbegin` ClearAllBuffs + InterruptCharacterSkill + OnRallyPointLikeReborn + ClearCharacterSp; the 替身's
+ * `*_standin[switch]` buff SP_RECOVER_STOPPED). The buffs are cleared and the global buffs taken anew twice per switch —
+ * as it starts (`*_switchbegin`) and as it ends (`*_switchend`: ClearAllBuffs + OnRallyPointLikeReborn + SwitchMode) —,
+ * so four times from the lethal hit to the 本体 fighting again: Battle.clearAllBuffs, Battle.rejoinGlobalBuffs (hook
+ * `rejoin`; docs/rules/sim.md 「인형사의 교대」).
  * The 替身 blocks nothing from the start of the switch to it until the switch back starts; a lethal hit on it knocks the
  * operator out. Content may switch the operator at once (hook `dollSwitch` { unit, reason, done }: 归溟幽灵鲨 S2 "技能结束
  * 后立刻切换为<替身>"). A kit's `dollNoAttack` profile flag (归溟幽灵鲨, PRTS 特性备注 "<替身>不进行普通攻击") disarms the 替身
@@ -275,9 +280,11 @@ const installCharger = (battle, unit) => {
  * (above); 风丸's 替身 attacks (PRTS: "<替身>状态下可对空").
  * The form is the unit's model state (`unit.form` 'doll', snapshot.js unitInfo; fx 'substitute' / 'swap' / 'dollEnd' with
  * `form`, shared/protocol.js fxForm): the client draws the 替身 on the skeleton's *_B clips (render/units.js FORMS).
- * The 替身's max HP is the operator's own (PRTS: HP "重设…至最大值"; the trait blackboard's 替身 HP bonus `max_hp` is 0 for
- * both 傀儡师 — the elite PUM-Y module's +20 % aside — and 风丸's 纸偶 token has her max HP at every level), or its 替身
- * token's (风丸).
+ * The 替身 is a mode of the same character (`*_switchend` SwitchMode, mode 1): its attack, defence and max HP are the
+ * operator's own (공식 클라에서 확인 — nothing in the switch rewrites the attributes; 风丸's 纸偶 token is S2's summon only).
+ * What the mode adds is the buff of its own talent, `*_standin[switch]`: the trait blackboard's `atk` / `max_hp` as
+ * MULTIPLIER items (0 without a module; elite PUM-X ATK +15 %, 归溟幽灵鲨's PUM-Y max HP +20 %) for the 替身's time — a
+ * kit's `dollMods` profile entry, put on as the mode comes (buff 'trait:standin') and taken off as the switch back starts.
  * A switch animation lasts DOLL_SWITCH = 2 s, also on a direct switch (`dollSwitch`): the client's switch is a sequence
  * ability (charpack CommonAbilities `kazema[switch2stand]` / `[switch2normal]`, `ghost2[…]` the same) — SwitchBegin puts on
  * the protection buff (`*_switchbegin`, INFINITY), then a death clip and a birth clip each last their clip (`_timeMode` 1,
@@ -289,9 +296,7 @@ const installCharger = (battle, unit) => {
  * skill range, the rangeId of a talent valid in the current mode (`BasicTalent.CheckValidModeTalent`: its parent mode) whose
  * `GetOverrideAttackRangeID` reads that flag; the trait's parent mode is the 替身's, as the 本体 keeps its own range (1-1). It
  * comes with the mode, at the end of the switch animation, and goes at the end of the switch back or the knock-out
- * (profile `dollRangeGrid`, TUNE.dollkeeper). [ASSUMED]: "清除自身一切Buff" ends the running skill and removes the statuses
- * (buffs with a catalogue `status`) — every other buff stays, the remake's bond / item / talent effects (buffs too)
- * and other units' timed buffs and shields alike; 无敌 is damage immunity only (as for every ally 无敌 here — PRTS's
+ * (profile `dollRangeGrid`, TUNE.dollkeeper). 无敌 is damage immunity only (as for every ally 无敌 here — PRTS's
  * "无法被不同阵营选中" is not modelled for it).
  */
 export const DOLL_SWITCH = 2;
@@ -299,12 +304,10 @@ const DOLL_SWITCH_IMMUNE = new Set(['stun', 'freeze', 'sleep']);
 
 /** @param {Battle} battle @param {ProfiledUnit} unit */
 const installDollkeeper = (battle, unit) => {
-  // the 替身's max HP comes from the unit's own 替身 token (风丸 纸偶) for its selected skill / module (DESIGN §16); a
-  // dollkeeper without one (归溟幽灵鲨) must not borrow another operator's token stats: its own max HP (header)
-  const dollHpMul = () => {
-    const tokId = (unit.def.tokens || []).map((/** @type {string | { tokenId?: string } | null} */ t) => (typeof t === 'string' ? t : t?.tokenId)).find((/** @type {string | undefined} */ t) => t && /shadow|doll/.test(t));
-    const tok = tokId ? battle.data.getToken?.(tokId, unit.defId, unit.def?.loadout ?? null) : null;
-    return tok && tok.stats.maxHp > 0 ? Math.max(0.05, tok.stats.maxHp / Math.max(1, unit.base.maxHp)) : 1;
+  // the 替身 mode's own buff (header: `*_standin[switch]`'s attribute items — a kit's `dollMods`)
+  const standin = () => {
+    const m = /** @type {Record<string, number> | null | undefined} */ (unit.profile.dollMods);
+    if (m && Object.values(m).some((v) => v)) battle.addBuff(unit, { key: 'trait:standin', mods: { ...m }, tags: ['trait'] });
   };
   const at = (/** @type {Record<string, unknown>} */ extra) => ({ x: unit.x, y: unit.y, id: unit.id, ...extra });
   // the 替身 mode's range (header): put on as the mode comes, the 本体's grid put back as it goes — unless content changed
@@ -319,7 +322,8 @@ const installDollkeeper = (battle, unit) => {
     if (on) { ownGrid = unit.rangeGrid; unit.rangeGrid = dollGrid; } else if (unit.rangeGrid === dollGrid) unit.rangeGrid = ownGrid;
     if (unit.deployed) battle.refreshRange(unit);
   };
-  // a switch animation: "切换动画开始时会清除自身一切Buff" (header: the running skill and the statuses), then 2 s of 不死
+  // a switch animation: "切换动画开始时会清除自身一切Buff" (header: the running skill, every timed buff and status — and
+  // the global buffs anew, `*_switchbegin`'s node order: clear, interrupt, rejoin, then the 技力), then 2 s of 不死
   // (a 流失 ignores 无敌) 无敌 阻回 禁疗 孤立 强制缴械 and 眩晕 / 冻结 / 睡眠 immunity (beforeStatus below). "切换途中重设自身
   // 生命至最大值": the HP is set to the max at the start (enter / leave) and again when the switch ends, so she always
   // leaves it at full HP — a lethal 流失 inside the switch (无敌 does not stop it, 不死 holds it at 1 HP: a later 阿戈尔
@@ -327,18 +331,24 @@ const installDollkeeper = (battle, unit) => {
   const startSwitch = () => {
     const sk = unit.skill;
     if (sk && sk.active && sk.kind !== 'passive') sk.end('substitute');
+    battle.removeBuff(unit, 'trait:standin');
+    battle.clearAllBuffs(unit);
+    battle.rejoinGlobalBuffs(unit);
     // the 技力 is emptied (official client: `*_switchbegin` ClearCharacterSp, both ways)
     if (sk && !sk.noSkill && sk.kind !== 'passive') {
       sk.sp = 0;
       sk.charges = sk.spCost <= 0 ? sk.maxCharges : 0;
     }
-    for (const b of /** @type {Buff[]} */ (unit.buffs.slice())) if (b.status) battle.removeBuff(unit, b);
     unit.trait.dollSwitching = true;
     const done = () => { unit.trait.dollSwitching = false; };
     const ended = () => {
       done();
       if (!unit.alive || !unit.deployed) return;
-      dollRange(!!unit.trait.doll); // `*_switchend` switches the mode, and its range with it
+      // `*_switchend`: what the switch gathered ends, the global buffs anew, then the mode — its range and its own buff
+      battle.clearAllBuffs(unit, ['trait:substitute']);
+      battle.rejoinGlobalBuffs(unit);
+      dollRange(!!unit.trait.doll);
+      if (unit.trait.doll) standin();
       unit.markDirty();
       unit.hp = unit.s.maxHp;
     };
@@ -367,10 +377,9 @@ const installDollkeeper = (battle, unit) => {
     unit.trait.doll = true;
     startSwitch();
     const dur = DOLL_SWITCH + (unit.profile.dollDuration ?? 20);
-    const mul = dollHpMul();
     battle.addBuff(unit, {
       key: 'trait:substitute', duration: dur, visible: true, onExpire: leave, onRemove: leave,
-      mods: { blockCnt: -99, ...(mul !== 1 ? { hpMul: mul } : null) },
+      mods: { blockCnt: -99 },
       // 阻回 for the whole form; a 替身 that makes no normal attack casts no skill either (header)
       flags: { noSp: true, ...(unit.profile.dollNoAttack ? { disarm: true, silence: true } : null) },
     });

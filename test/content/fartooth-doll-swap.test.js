@@ -1,4 +1,7 @@
-// Player-confirmed: 远牙's granted trait gains on body / substitute switches.
+// A 傀儡师's switch animations take the global buffs anew as they start and as they end (official client: `*_switchbegin`
+// and `*_switchend` run OnRallyPointLikeReborn — professions.js installDollkeeper, docs/rules/sim.md 「인형사의 교대」), so a
+// 特质 that gains as its bearer is deployed (gar_event_onstart) gains at each of the two moments of a switch. Players saw
+// it first with 远牙's granted trait.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
@@ -16,7 +19,7 @@ const leave = (h, u) => {
 
 for (const sfx of ['a', 'b']) {
   for (const id of [`chess_char_2_11_${sfx}`, `chess_char_5_13_${sfx}`]) {
-    test(`远牙 + ${id}: both swaps gain 精准/卡西米尔, with the original battle cap`, () => {
+    test(`远牙 + ${id}: the start and the end of a switch each gain 精准/卡西米尔, with the original battle cap`, () => {
       const per = sfx === 'a' ? 4 : 8;
       const cap = per * 6;
       const h = makeBattle({
@@ -28,17 +31,20 @@ for (const sfx of ['a', 'b']) {
       const u = h.unit(id);
       assert.deepEqual(gains(h), { kazimierzShip: per, preciShip: per }, 'initial deployment');
       enter(h, u);
-      assert.deepEqual(gains(h), { kazimierzShip: per * 2, preciShip: per * 2 }, 'gain at the switch event, before another tick');
+      assert.deepEqual(gains(h), { kazimierzShip: per * 2, preciShip: per * 2 }, 'gain as the switch starts, before another tick');
+      h.runUntil(() => !u.trait.dollSwitching, 5);
+      assert.deepEqual(gains(h), { kazimierzShip: per * 3, preciShip: per * 3 }, 'and as it ends');
       h.runUntil(() => !u.trait.doll, 30);
-      assert.deepEqual(gains(h), { kazimierzShip: per * 3, preciShip: per * 3 }, 'natural return to body');
-      h.run(2); // finish the return animation before the next lethal hit
-      for (let i = 0; i < 4; i++) {
+      assert.deepEqual(gains(h), { kazimierzShip: per * 4, preciShip: per * 4 }, 'natural return to body: its start');
+      h.run(2.1); // finish the return animation before the next lethal hit
+      assert.deepEqual(gains(h), { kazimierzShip: per * 5, preciShip: per * 5 }, 'and its end');
+      for (let i = 0; i < 2; i++) {
         enter(h, u);
         leave(h, u); // two real swaps between ticks must both count
-        h.run(2);
+        h.run(2.1);
       }
       assert.deepEqual(gains(h), { kazimierzShip: cap, preciShip: cap }, 'swaps share the initial deployment cap');
-      assert.equal(h.hooksOf('dollSwap').filter((c) => c.unit === u).length, 10);
+      assert.equal(h.hooksOf('dollSwap').filter((c) => c.unit === u).length, 6);
       h.b.retreat(u, { reason: 'test' });
       h.b.redeploy(u, { free: true });
       assert.deepEqual(gains(h), { kazimierzShip: cap, preciShip: cap }, 'a later real deployment does not reset the cap');
@@ -63,9 +69,10 @@ test('two 远牙 give a dollkeeper two copies (+4 each) sharing the cap of 24; i
   Object.assign(h.b.getPlayer('p1').bonds.preciShip, bond());
   leave(h, u);
   assert.deepEqual(gains(h), { kazimierzShip: 24, preciShip: 8 }, '卡西米尔 at the shared cap; 精准 had used none of its own');
-  h.run(2); // finish the return animation before the next lethal hit
+  h.run(2.1); // finish the return animation before the next lethal hit
+  assert.deepEqual(gains(h), { kazimierzShip: 24, preciShip: 16 }, 'the end of the switch: the cap holds for both copies together');
   enter(h, u);
-  assert.deepEqual(gains(h), { kazimierzShip: 24, preciShip: 16 }, 'the cap holds for both copies together');
+  assert.deepEqual(gains(h), { kazimierzShip: 24, preciShip: 24 });
   checkInvariants(h.b);
 });
 
@@ -83,10 +90,13 @@ test('归鲨 S2 ending triggers the trait granted by 远牙', () => {
   assert.ok(h.runUntil(() => u.skill.active, 3));
   assert.ok(h.runUntil(() => u.trait.doll, 30), 'S2 switches form when it ends');
   assert.deepEqual(gains(h), { kazimierzShip: 8, preciShip: 8 });
+  h.run(2.1);
+  assert.deepEqual(gains(h), { kazimierzShip: 12, preciShip: 12 }, 'the end of the switch');
   checkInvariants(h.b);
 });
 
-test('other deployment layer traits and timed attribute windows keep their existing triggers', () => {
+// (until 2026-12-24 only 远牙's trait gained on a switch and the windows ran on)
+test('every 特质 that starts with its global buff starts over at a switch: the deployment layers gain, the timed window is new', () => {
   const h = makeBattle({
     defs: { chess: { doll: {
       ...chessRec({ id: 'doll', profession: 'SPECIAL', subProfessionId: 'dollkeeper', bonds: ['raidShip'], skill: null }),
@@ -98,14 +108,13 @@ test('other deployment layer traits and timed attribute windows keep their exist
   h.step();
   const u = h.unit('doll');
   const initial = { ...gains(h) };
+  const total = () => Object.values(gains(h)).reduce((a, b) => a + b, 0);
+  const n0 = total();
+  assert.ok(n0 > 0, `the deployment gained (${JSON.stringify(initial)})`);
   h.run(5);
   const remaining = u.findBuff('gar:garrison_115_a').timeLeft;
   enter(h, u);
-  assert.equal(u.findBuff('gar:garrison_115_a').timeLeft, remaining, 'switch does not refresh the window');
-  h.run(2);
-  const beforeReturn = u.findBuff('gar:garrison_115_a').timeLeft;
-  leave(h, u);
-  assert.equal(u.findBuff('gar:garrison_115_a').timeLeft, beforeReturn);
-  assert.deepEqual(gains(h), initial, 'no additional layers from other deployment traits');
+  assert.ok(u.findBuff('gar:garrison_115_a').timeLeft > remaining + 4, 'the switch starts the window over');
+  assert.ok(total() > n0, `the deployment traits gained again (${JSON.stringify(gains(h))})`);
   checkInvariants(h.b);
 });

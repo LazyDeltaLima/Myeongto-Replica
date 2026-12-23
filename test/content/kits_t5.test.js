@@ -1756,6 +1756,9 @@ test('elite modules: 归溟幽灵鲨 substitute ATK +15 %; 引星棘刺 2 charge
   h.b.dealDamage(null, g, { amount: 1e9, type: 'true' });
   assert.ok(g.trait.doll);
   h.run(0.3);
+  approx(g.s.atk, atk0);   // inside the switch: not yet (ghost2_standin[switch] is the <替身> mode's own buff)
+  h.run(1.8);
+  assert.ok(g.trait.doll && !g.trait.dollSwitching);
   approx(g.s.atk, atk0 * (1 + g.def.traitBb.atk));
   assert.equal(t.skill.maxCharges, 2);
   assert.equal(t.kit.skill.kind, 'charges');

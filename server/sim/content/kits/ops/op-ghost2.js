@@ -16,7 +16,8 @@ export default {
   // when it ends she switches to the 替身 at once (PRTS 修正 "技能结束后立刻切换为<替身>", the text's 视为被击倒: no lethal
   // HP loss, so no 不死 / 复活 effect takes it). T1 拥抱自我: the 替身 slows nearby enemies −40 % and deals 40 % ATK
   // arts/s to them (PRTS 备注 "伤害与减速不可对空": ground enemies only) — once it fights (not during its switch
-  // animation). T2 阿戈尔的深邃: Abyssal Hunters in the team max HP +20 %. Module (elite): substitute ATK +15 %.
+  // animation). T2 阿戈尔的深邃: Abyssal Hunters in the team max HP +20 %. Module (elite): substitute ATK +15 % (the engine's
+  // 'trait:standin' from `dollMods`, as the mode comes: professions.js installDollkeeper).
   // S1 生存的技巧 (duration): swaps HP ratios with the other operator of the skill area (周围) with the lowest HP ratio,
   // ATK +. S3 生存的重压 (duration): BAT +1 s, hits every blocked enemy, ATK +, max HP +; an attacked enemy whose HP ratio
   // is ≥ hers takes attack@atk_scale_ex × ATK phys more, otherwise she loses attack@hp_ratio of her max HP.
@@ -67,7 +68,8 @@ export default {
           },
         }),
       }),
-      trait: { dollNoAttack: true },
+      // ghost2_standin[switch]: the trait blackboard's `atk` (PUM-X) and `max_hp` (PUM-Y) for the <替身>'s time
+      trait: { dollNoAttack: true, dollMods: (num(tb.atk) || num(tb.max_hp)) ? { atkPct: num(tb.atk), hpPct: num(tb.max_hp) } : null },
       talents: [
         { install(battle, unit) { // 拥抱自我 (the 替身 fighting: not during a switch animation)
           const slow = num(t0.move_speed), scale = num(t0.atk_scale);
@@ -94,14 +96,6 @@ export default {
             if (c.attacker !== unit || !unit.skill?.active) return;
             unit.mem.ghostHeavy = new Map(c.targets.filter(Boolean).map((/** @type {Unit} */ t) => [t, t.hpRatio >= unit.hpRatio - 1e-9]));
           }, { owner: unit, priority: -100 });
-        }
-        const hpUp = num(tb.max_hp); // PUM-Y: 替身…生命值提升
-        if (hpUp) whileOn(battle, unit, 0.2, () => { if (unit.trait.doll) battle.addBuff(unit, { key: 'ghost2:moduleY', duration: 0.3, mods: { hpPct: hpUp } }); });
-        const atk = num(tb.atk);
-        if (atk) {
-          whileOn(battle, unit, 0.2, () => {
-            if (unit.trait.doll) battle.addBuff(unit, { key: 'ghost2:module', duration: 0.3, mods: { atkPct: atk } });
-          });
         }
       },
     };

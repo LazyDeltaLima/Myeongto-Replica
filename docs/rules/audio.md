@@ -1073,8 +1073,8 @@
     공격엔 없음, S2 조준 사격은 'atk'가 아님. 템플릿 `lemuen_attack_end_audio_s`(탄약 남음 조건)는 만드는 곳을 못 찾음 — 안 냄.
   - 카제마루 재능 「折纸生花」(T.1): 소환한 <替身>(`token_10022_kazema_shadow`)은 `Talents/1` `AppearTalent` → ActiveBuffAbility
     `kazema_standin[damage]` — 나타날 때 그 START(`p_skill_brightenswordborn_token`); 그녀의 替身 상태는 자기 `Talents/1`(같은 버프)의 START
-    `p_skill_brightenswordborn` → fx `aoe` `origami`(`id` = 터진 쪽) [추정·엔진: 전환 끝 `kazema_switchend`의 `OnRallyPointLikeReborn` 순간으로 봄, 그녀 쪽 Talents/1은 보통 Talent라 거기서 시전되는 길은 끝까지 안 읽음 — 替身 전환
-    순간으로 봄].
+    `p_skill_brightenswordborn` → fx `aoe` `origami`(`id` = 터진 쪽). 그녀 쪽은 <대역>으로 가는 전환의 나오는 클립(`Start_B`)의 공격 이벤트에 시전된다 — 전환 시작에서 1.267초
+    (2026-12-24 공식 클라에서 확인, docs/rules/sim.md 「인형사의 교대」; 전에는 전환이 시작되는 틱으로 봄).
   - 뮤엘시스 S3: `mlyss_s_3[buff]`가 유동체마다 `[token_range_trigger]`를 걸어, 원거리 복제(`mlyss_wtrman_range[mark]`)이고 분열 복제
     (`mlyss_wtrman_summon[override]`)가 아니면 audioSignal `mlyss_s_3[range_audio]` → 그녀 S3 'skill' 켜짐에, 살아 있는 원거리 복제(fx `copy` `Range`·
     `by` 그녀, fx `split`이 아닌 것)가 있으면 한 번(뱅크 1개·popOldest 없음; `mlyssS3Range`).

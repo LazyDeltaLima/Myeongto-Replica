@@ -100,8 +100,14 @@ test('real match path (Match board → buildBattleSpec → createBattleFromSpec)
   assert.ok(u.findBuff('item:hammer:undying'), 'the lock went off at the same hit');
   b.loseHp(u, 1e9, { source: null });
   assert.ok(u.alive, 'held');
-  while (b.time < 9.5) b.step();
+  // the switch's end took the global buffs anew (`kazema_switchend` OnRallyPointLikeReborn — docs/rules/sim.md 「인형사의 교대」):
+  // the hammer's 不死 of the first hit ended there and its lock is a new one, spent by the 替身's first lethal hit
+  while (b.time < 3.5) b.step();
+  assert.ok(u.trait.doll && !u.trait.dollSwitching && !u.findBuff('item:hammer:undying'), 'the switch over: the first 不死 ended with it');
   b.loseHp(u, 1e9, { source: null });
-  assert.equal(u.alive, false, 'the 替身 falls: no lock left in this deployment');
+  assert.ok(u.alive && u.findBuff('item:hammer:undying'), 'the new lock holds the 替身 once');
+  while (b.time < 12) b.step();
+  b.loseHp(u, 1e9, { source: null });
+  assert.equal(u.alive, false, 'the 替身 falls: no lock left until the global buffs are taken anew');
   assert.deepEqual(b.errors, []);
 });

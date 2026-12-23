@@ -1125,10 +1125,10 @@ test('归溟幽灵鲨 S1/S3: the S2 "HP never below 1" guard does not run under 
   const hy = run({ units: [{ chessId: 'chess_char_5_13_b', row: 10, col: 4, moduleId: 'uniequip_003_ghost2' }] });
   const x = hx.unit('chess_char_5_13_b'), y = hy.unit('chess_char_5_13_b');
   hx.step(); hy.step();
-  for (const [g, v] of [[hx, x], [hy, y]]) { g.b.dealDamage(null, v, { amount: 1e9, type: 'true' }); g.run(0.5); assert.ok(v.trait.doll); }
+  for (const [g, v] of [[hx, x], [hy, y]]) { g.b.dealDamage(null, v, { amount: 1e9, type: 'true' }); g.run(2.1); assert.ok(v.trait.doll && !v.trait.dollSwitching); }
   const t2 = tal(y, 1).max_hp;
   approx(y.s.maxHp / y.base.maxHp, (x.s.maxHp / x.base.maxHp) * (1 + t2 + y.def.traitBb.max_hp) / (1 + t2), 'PUM-Y +20 % substitute HP', 1e-3);
-  assert.ok(!y.findBuff('ghost2:module'), 'no PUM-X ATK');
+  assert.ok(!(y.findBuff('trait:standin').mods.atkPct > 0), 'no PUM-X ATK');
   approx(y.hpRatio, 1, 'full');
   done(hx); done(hy);
 });

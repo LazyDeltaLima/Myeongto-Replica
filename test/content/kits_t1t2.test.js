@@ -1043,7 +1043,7 @@ test('2_11 风丸 S2: the <替身> takes the free tile of the 8 around her that 
   done(h);
 });
 
-test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> whose entrance deals damage_scale × its ATK; substitution too', () => {
+test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> (the skill\'s ATK +atk on it too) whose entrance deals damage_scale × its ATK 0.2 s later; substitution too, at Start_B\'s attack event', () => {
   const id = 'chess_char_2_11_a', bb = bbOf(id), t = tal(id);
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }, { key: 'e', pos: [9, 9] }] });
   const u = h.unit(id);
@@ -1055,24 +1055,34 @@ test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> who
   assert.ok(doll && doll.alive && doll.defId === 'token_10022_kazema_shadow');
   assert.deepEqual([doll.tileR, doll.tileC], [9, 6], 'on the tile an enemy stands on (tier1 betterEnemyTiles)');
   const [near, far] = h.enemies();
-  const burst = h.hooksOf('damaged').filter((c) => c.source === doll && (c.dmg.tags || []).includes('talent'));
+  // kazema_s_2[token] (`_buffsToToken`): the summon has the skill's ATK +atk before its 折纸生花 lands (docs/rules/sim.md 「인형사의 교대」)
+  approx(doll.s.atk, doll.base.atk * (1 + bb.atk), 'the summoned <替身> takes the skill\'s ATK +atk');
+  const bursts = () => h.hooksOf('damaged').filter((c) => c.source === doll && (c.dmg.tags || []).includes('talent'));
+  assert.equal(bursts().length, 0, 'the damage ends the 0.2 s buff the token\'s AppearTalent casts: none as it appears');
+  h.run(0.25);
+  const burst = bursts();
   assert.equal(burst.length, 1);
   assert.equal(burst[0].target, near);
-  approx(burst[0].amount, doll.s.atk * t.damage_scale);
+  approx(burst[0].amount, doll.base.atk * (1 + bb.atk) * t.damage_scale);
   assert.equal(h.hooksOf('damaged').filter((c) => c.target === far).length, 0);
   h.runUntil(() => !u.skill.active, 30);
   h.step();
   assert.equal(doll.alive, false, 'the <替身> leaves with the skill');
   done(h);
-  // trait substitution also sets off 折纸生花 (token ATK)
+  // trait substitution also sets off 折纸生花: her own ATK (the <替身> is a mode of herself), at the attack event of the
+  // switch's birth clip — 1 s of Die_2, then Start_B's 0.267 s
   const h2 = run({ defs: { enemies: { e: dummy('e', { atk: 5000, bat: 1 }) } }, units: [{ chessId: id, row: 9, col: 5 }], enemies: [{ key: 'e', pos: [9, 5] }] });
   const u2 = h2.unit(id);
   h2.runUntil(() => u2.findBuff('trait:substitute'), 20);
-  h2.step();
-  const tokAtk = ds.getToken('token_10022_kazema_shadow', id).stats.atk;
+  const t0 = h2.b.time;
+  h2.run(1.2);
+  assert.equal(dealt(h2, u2, tagged('talent')).length, 0, 'none before the birth clip\'s attack event');
+  h2.runUntil(() => dealt(h2, u2, tagged('talent')).length > 0, 2);
+  assert.ok(Math.abs(h2.b.time - t0 - 1.267) < 0.11, `at 1.267 s of the switch (${h2.b.time - t0})`);
+  assert.ok(u2.trait.dollSwitching, 'still inside the switch');
   const b2 = dealt(h2, u2, tagged('talent'));
   assert.equal(b2.length, 1);
-  approx(b2[0].amount, tokAtk * t.damage_scale);
+  approx(b2[0].amount, u2.base.atk * t.damage_scale);
   done(h2);
 });
 
@@ -1108,6 +1118,7 @@ test('2_11 风丸: the trait\'s <替身> hits air units, her 本体 and S2\'s su
   assert.equal(canTargetEnemy(doll, fl2, doll.profile), false, 'summoned <替身>: no air target');
   assert.equal(canTargetEnemy(h2.unit(id), fl2, h2.unit(id).profile), false, '本体: no air target either');
   // 折纸生花 of the summoned <替身> burst on the ground enemy beside it and spared the flyer (kazema_standin[damage] WALK_ONLY)
+  h2.run(0.25);   // (the damage ends the token's 0.2 s buff)
   const burst = dealt(h2, doll, tagged('talent'));
   assert.ok(burst.some((c) => c.target && !c.target.isFlying), '折纸生花 hits the ground enemy');
   assert.ok(!burst.some((c) => c.target === fl2), '折纸生花 spares the flyer');
@@ -1564,7 +1575,10 @@ test('2_10 洛洛: 自负此轭 drones stay locked on their target while the ski
   done(h);
 });
 
-test('2_11 风丸: while substituted she fights with the <替身> ATK/DEF (+module ATK on elite)', () => {
+// The <替身> is mode 1 of the same character: nothing in the switch rewrites her attributes, and the mode's own buff
+// kazema_standin[switch] adds the trait's `atk` only (공식 클라에서 확인; docs/rules/sim.md 「인형사의 교대」). Until 2026-12-24
+// she took the 纸偶 token's ATK / DEF / max HP (cause: op-kazema.js `kazema:doll` flat deltas, professions.js dollHpMul).
+test('2_11 风丸: while substituted she fights with her own ATK / DEF / max HP (+module ATK on elite, once the mode has come)', () => {
   for (const id of ['chess_char_2_11_a', 'chess_char_2_11_b']) {
     const tb = tbOf(id), t = tal(id);
     const h = run({ defs: { enemies: { e: dummy('e', { atk: 9000, bat: 1 }) } }, units: [{ chessId: id, row: 9, col: 5 }], enemies: [{ key: 'e', pos: [9, 5] }] });
@@ -1572,9 +1586,14 @@ test('2_11 风丸: while substituted she fights with the <替身> ATK/DEF (+modu
     h.runUntil(() => u.findBuff('trait:substitute'), 20);
     h.step();
     const ts = ds.getToken('token_10022_kazema_shadow', id).stats;
-    approx(u.s.atk, ts.atk * (1 + (tb.atk || 0)), `${id} substitute ATK`);
-    approx(u.s.def, ts.def, `${id} substitute DEF`);
-    approx(dealt(h, u, tagged('talent'))[0].amount, u.s.atk * t.damage_scale, `${id} 折纸生花 on substitution`);
+    assert.notEqual(ts.atk, u.base.atk, 'the token\'s ATK is another number: the test can tell them apart');
+    approx(u.s.atk, u.base.atk, `${id}: her own ATK inside the switch (no module ATK yet)`);
+    h.runUntil(() => !u.trait.dollSwitching, 3);
+    assert.ok(u.trait.doll && u.alive);
+    approx(u.s.atk, u.base.atk * (1 + (tb.atk || 0)), `${id} substitute ATK`);
+    approx(u.s.def, u.base.def, `${id} substitute DEF`);
+    approx(u.s.maxHp, u.base.maxHp, `${id} substitute max HP`);
+    approx(dealt(h, u, tagged('talent'))[0].amount, u.base.atk * t.damage_scale, `${id} 折纸生花 on substitution: before the mode's buff`);
     done(h);
   }
 });

@@ -304,14 +304,9 @@ export const EVENTS = {
       const arr = m.get(unit);
       if (arr) for (const it of arr) fire(battle, it);
     });
-    // Player-confirmed (upstream GitHub #415 / #429): 远牙's granted trait also gains on each body / substitute switch.
-    // Restrict this extra trigger to that trait; use its existing amounts, active-bond checks and battle cap.
-    // (by the default season's 特质 id: another season's own id of the same 特质, S.garrisonKeyOf)
-    const farTooth = byUnit(list.filter((it) => ['garrison_108_a', 'garrison_108_b'].includes(S.garrisonKeyOf(it.gid, battle))));
-    if (farTooth.size) battle.on('dollSwap', (/** @type {UnitEv} */ { unit }) => {
-      const arr = farTooth.get(unit);
-      if (arr) for (const it of arr) fire(battle, it);
-    });
+    // (a 傀儡师's switch animations are two such moments each — `*_switchbegin` and `*_switchend`, professions.js
+    // installDollkeeper —, for every 特质 of this ability: players saw it first with 远牙's granted one, upstream GitHub
+    // #415 / #429, which alone gained on a switch here until 2026-12-24)
   },
 
   act2autochess_gar_event_allyenemy_sleepstun_inrange(battle, list) {

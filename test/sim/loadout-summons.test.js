@@ -1,7 +1,6 @@
 // test/sim/loadout-summons.test.js — summons follow their owner's operator loadout during the battle (DESIGN §16,
 // DATA.md §14): Battle (_createAllyFromInput passes the unit's loadout, _tokenDef / spawnToken / tokenDef use the
-// owner's, producesToken refuses summons the selected skill does not make), professions.js (dollkeeper substitute
-// token) and content/tokens.js (tokenSources / variantOf with the owner's loadout; the skill-summon fallback also runs
+// owner's, producesToken refuses summons the selected skill does not make) and content/tokens.js (tokenSources / variantOf with the owner's loadout; the skill-summon fallback also runs
 // when only the selected skill falls back to the generic spec).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +22,6 @@ const CATHY = 'chess_char_4_11_a', CATSLD = 'token_10041_cathy_catsld';   // 凯
 const HEMO = 'chess_char_2_02_a', DRONE = 'token_10000_silent_healrb';    // 赫默: S2 (default) drone, S1 none
 const ROSMON = 'chess_char_6_12_a', ROSMON_B = 'chess_char_6_12_b', GEAR = 'token_10012_rosmon_shield'; // 迷迭香: S3 gear
 const SWIRE = 'chess_char_3_04_b', TRAP = 'token_10031_swire2_gdtrap';    // 琳琅诗怀雅: S2 (default) bombs, S1/S3 none
-const KAZEMA = 'chess_char_2_11_b', SHADOW = 'token_10022_kazema_shadow'; // 风丸 (dollkeeper)
 
 const mk = (playerId, seat, colOffset, units) => ({ playerId, seat, side: 'L', colOffset, units, bonds: {}, playerEffects: [] });
 const uniteSpec = (p1, p2, seed = 11) => buildBattleSpec({
@@ -257,21 +255,3 @@ test('tokens.js tokenSources: the generic-kit skill-summon fallback reads the ow
   assert.equal(run({ skillIndex: 0 }, false), 0, 'S1: none');
 });
 
-test('dollkeeper: the substitute token is looked up with the unit\'s own loadout', { skip }, () => {
-  const players = [mk('p1', 0, 0, [{ uid: 1, chessId: KAZEMA, row: 10, col: 5, skillIndex: 0, moduleId: 'none' }])];
-  const h = makeBattle({ players, data: freshDs() });
-  h.step();
-  const u = h.b.allyUnits.find((x) => x.uid === 1);
-  const calls = [];
-  const view = h.b.data;
-  const orig = view.getToken.bind(view);
-  view.getToken = (...a) => { calls.push(a); return orig(...a); };
-  h.b.dealDamage(null, u, { amount: 1e7, type: 'true' });
-  assert.ok(u.alive && u.trait.doll, 'substitute');
-  const call = calls.find(([id]) => id === SHADOW);
-  assert.ok(call, 'the 纸偶 was looked up');
-  assert.equal(call[1], KAZEMA);
-  assert.equal(call[2], u.def.loadout, 'with the owner\'s loadout');
-  assert.equal(call[2].skillIndex, 0);
-  assert.equal(call[2].moduleId, 'none');
-});

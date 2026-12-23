@@ -23,8 +23,6 @@ export const REVIVE_END = 0.8;
 const DOWN_IMMUNE = new Set(['stun', 'freeze', 'sleep']);
 /** The flags of blaze2_switchbegin[inv] and blaze2_back_to_default. */
 const INV_FLAGS = { undying: true, invulnerable: true, disarm: true, silence: true, noHeal: true, healFree: true, isolated: true };
-/** Buffs of the global buffs (bonds, items, 特质, bands): the fall takes them off and puts them on again (rejoinGlobalBuffs). (A relic's lasting ones are `persist`; its timed ones end, and those that start with the global buff come back.) */
-const GLOBAL_BUFF = /^(bond|item|gar|band|ascln):/;
 /** 烛煌 S3's bolt (its collider's radius is the splash around the target: PRTS 技能3 备注 "攻击溅射半径1.7"). */
 const S3_SHOT = 'projectile_chr_blaze2_s3';
 
@@ -200,8 +198,7 @@ export default {
             // anew, and once more as its [inv] runs out
             battle.after(0, () => {
               if (!here()) return;
-              battle._finishAllBuffs(unit, (b) => !!b.persist || b.key === 'blaze2:downed' || GLOBAL_BUFF.test(b.key) || !(b.status || Number.isFinite(b.timeLeft)));
-              battle.removeBuff(unit, 'item:hammer:undying');   // (the 不死 a 坚固维式重锤 opened on the same hit: a plain buff)
+              battle.clearAllBuffs(unit, ['blaze2:downed']);   // (the 不死 a 坚固维式重锤 opened on the same hit goes too: a plain buff)
               battle.rejoinGlobalBuffs(unit);
               battle.addBuff(unit, { key: 'blaze2:undead', duration: DOWN_INV, flags: INV_FLAGS, onExpire: () => { if (here()) battle.rejoinGlobalBuffs(unit); } });
             }, { owner: unit });

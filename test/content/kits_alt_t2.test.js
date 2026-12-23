@@ -775,9 +775,8 @@ test('modules: removing the elite module changes the trait / talent behaviour th
       const h = run({ defs: { enemies: { e: dummy('e', { atk: 8000, bat: 1 }) } }, units: [{ chessId: id, row: 9, col: 5, carryState: IDLE, ...mod(m) }], enemies: [{ key: 'e', pos: [9, 5] }] });
       const u = h.unit(id);
       h.runUntil(() => u.findBuff('trait:substitute'), 20);
-      h.step();
-      const tokAtk = h.b.data.getToken('token_10022_kazema_shadow', id).stats.atk;
-      const r = u.s.atk / tokAtk;
+      h.runUntil(() => !u.trait.dollSwitching, 3);   // (the <替身> mode's buff comes with the mode, as the switch ends)
+      const r = u.s.atk / u.base.atk;
       done(h);
       return r;
     });

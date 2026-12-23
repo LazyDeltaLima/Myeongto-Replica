@@ -99,26 +99,6 @@ test('赫默: the medical drone lives its owner\'s withdraw duration (module var
   }
 });
 
-test('风丸: the 纸偶 substitute takes the ATK / DEF of its owner\'s module variant of the shadow token', { skip }, () => {
-  const KAZ = 'chess_char_2_11_b', SHADOW = 'token_10022_kazema_shadow';
-  const tokens = patchedToken(SHADOW, KAZ, (v) => { v.byModule.none.stats = { ...v.byModule.none.stats, atk: 1234, def: 567 }; });
-  assert.notEqual(want(tokens, SHADOW, KAZ, DEF).stats.atk, want(tokens, SHADOW, KAZ, NONE).stats.atk);
-  for (const lo of ORDERS(DEF, NONE)) {
-    const { h, ops } = duel({ chessId: KAZ, lo, tokens });
-    for (const u of ops) h.b.dealDamage(null, u, { type: 'true', amount: 1e7 });
-    h.step();
-    ops.forEach((u, i) => {
-      const ts = want(tokens, SHADOW, KAZ, lo[i]).stats;
-      assert.ok(u.alive && u.findBuff('trait:substitute'), `${u.player.playerId} substituted`);
-      const doll = u.findBuff('kazema:doll');
-      assert.ok(doll, `${u.player.playerId} 纸偶 stats`);
-      assert.equal(u.base.atk + doll.mods.atkFlat, ts.atk, `${u.player.playerId} ATK of its own variant`);
-      assert.equal(u.base.def + doll.mods.defFlat, ts.def, `${u.player.playerId} DEF of its own variant`);
-    });
-    done(h);
-  }
-});
-
 test('琳琅诗怀雅: a 香槟炸弹 arms after its owner\'s module variant of duration_switch', { skip }, () => {
   const SWIRE = 'chess_char_3_04_b', TRAP = 'token_10031_swire2_gdtrap', M3 = { moduleId: 'uniequip_003_swire2' };
   // module 003 (patched): armed at once ⇒ its bombs always hit twice; the default arms after 3 s ⇒ a fresh bomb hits once
