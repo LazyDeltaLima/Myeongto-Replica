@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/op-mudrok.js — 泥岩 (char_311_mudrok) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
+import { TICK } from '../../../constants.js';
 import {
   AURA, num, tbb, grid, batFlat, enemyHasTag, targetsInGrid, whileDeployed, pulse, toggleBuff, alt, lonely,
   withDefaults,
@@ -9,7 +10,7 @@ import {
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
 export default withDefaults({
-  // ===== 泥岩 (unyield) S2 岩崩锤 — next attack: heal 4 %, 190 % phys to all ground enemies around, 30 % stun; talents
+  // ===== 泥岩 (unyield) S2 岩崩锤 — cast as a ground enemy is around: heal 4 %, 190 % phys to all of them, 30 % stun; talents
   //       S1 防御力强化·γ型 (TAKE_DAMAGE); S3 秽壤的血脉 (10 s dormant — PRTS 备注 "实际将会进入闭锁状态": 闭锁 = 强制缴械 +
   //       无敌 + 不可阻挡 (PRTS 异常效果: SHELTERING; 不可阻挡 BLOCK_FREE "无法阻挡/被阻挡，自动解除阻挡") — she makes no attack,
   //       takes no damage and blocks nobody: the enemies she held walk on (flag noBlock — "keeps blocking" until 0.2.0
@@ -57,17 +58,25 @@ export default withDefaults({
             },
           }),
         }),
+        // [uc]skills.ab skchr_mudrok_2: an AUTO CastSkill cast by its own trigger — a ground enemy in the skill range, whatever
+        // her attack does —, its ability (AnimatedActionToOwnerAbility on Skill_1, FROM_ATTACK_SPEED, `_allowNoTarget`) at that
+        // clip's OnAttack frame casts RollAttack, then heals her. RollAttack (MeleeAttack, no clip) takes the ground enemies of the
+        // range as it starts and hits them at its spell one frame later; with none there only the heal comes
         skchr_mudrok_2: {
-          kind: 'instant',
-          targeting: { rangeGrid: g, allInRange: true, canHitFly: false },
-          attack: {
-            atkScale: num(bb.atk_scale, 1.9), groundOnly: true,
-            onHit({ battle, unit, target }) {
-              if (target && target.alive && battle.rng.chance(num(bb.buff_prob, 0.3))) battle.applyStatus(target, 'stun', { duration: num(bb.stun, 0.5), source: unit });
-            },
-          },
-          onStart({ battle, unit }) {
-            battle.heal(unit, unit, unit.s.maxHp * num(bb.hp_ratio, 0.04), { self: true });
+          kind: 'instant', trigCast: true,
+          onStrike({ battle, unit }) {
+            const seq = unit.deploySeq;
+            const foes = targetsInGrid(battle, unit, g).filter((e) => !e.isFlying);
+            battle.after(TICK, () => {
+              if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
+              for (const e of foes) {
+                if (!e.alive) continue;
+                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.9) * unit.s.atkScaleMul, type: 'phys', isAttack: true, isSkill: true, tags: ['skill'] });
+                if (e.alive && battle.rng.chance(num(bb.buff_prob, 0.3))) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
+              }
+            }, { owner: unit });
+            // (HealViaMaxHpRatio `_ignoreHealFree`)
+            battle.heal(unit, unit, unit.s.maxHp * num(bb.hp_ratio, 0.04), { self: true, ignoreHealFree: true });
             battle.fx('rockslide', { x: unit.x, y: unit.y, id: unit.id });
           },
         },

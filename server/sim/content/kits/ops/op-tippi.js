@@ -94,7 +94,9 @@ export default {
           const dodgeable = dmg.type === 'phys' || dmg.type === 'arts';
           const sk = unit.skill;
           let s2Dodged = false, dodged = false;
-          if (s2 && sk && sk.ready && !sk.active && unit.canAct && !unit.s.flags.silence && sk.activate('TAKE_DAMAGE')) s2Dodged = dodgeable;
+          // (tippi_s_2[trigger]: TriggerAutoSkill asks that the skill is available, only in her Default mode — not while she lands)
+          if (s2 && sk && sk.ready && !sk.active && unit.canAct && !unit.s.flags.silence && !unit.s.flags.skillLock
+            && !unit.hasBuff(LAND_KEY) && sk.activate('TAKE_DAMAGE')) s2Dodged = dodgeable;
           if (!ready()) last = battle.time;
           else if (!s2Dodged && dodgeable && battle.rng.chance(p)) {
             dodged = true;

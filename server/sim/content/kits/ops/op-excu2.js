@@ -18,6 +18,21 @@ function meleeAttacker(e, t) {
   return melee || !(r > 0) || (e.blockedBy === t && r < 1);
 }
 
+/**
+ * The two shots of the first talent's attack (charpack `Modes/<mode>/Body/Talents/1`, a MultiMeleeAttack of one more hit with
+ * `_waitAttackEventForAllAttacks`): its clip's two OnAttack frames — `gap` s apart on a clip of `dur` s, which plays faster in a
+ * shorter attack interval (`_maxAnimScale` 1). By the mode's skill; S1's mode plays the default clip (data/assets.json:
+ * test/content/kits_alt_t5.test.js holds these to it).
+ * @type {Readonly<Record<string, { clip: string, dur: number, gap: number }>>}
+ */
+export const EXTRA_SHOT = Object.freeze({
+  base: { clip: 'Attack_B', dur: 1.3, gap: 0.067 },
+  skchr_excu2_2: { clip: 'Skill_2_Attack_B', dur: 1.3, gap: 0.133 },
+  skchr_excu2_3: { clip: 'Skill_3_Attack_B', dur: 1.633, gap: 0.1 },
+});
+/** On him from the first shot to the second (BuffToOwnerDuringAbility ON_SPELL_ON → ON_SPELL_END, 0.5 s at most): his skills' triggers refuse him. */
+const IN_EXTRA = 'excu2_in_multi_attack';
+
 /** @type {KitFns} */
 export default {
   // ---------------------------------------------------------------------------------------------------------------
@@ -33,7 +48,9 @@ export default {
     const prob = num(bb.prob), refill = num(bb.recover_cnt, 1);
     return {
       skills: lazySkills({
+        // (an AUTO CastSkill whose trigger is himself, outside the two hits of an extra attack: cast as its SP is full, enemies or none)
         skchr_excu2_1: () => ({
+          trigCast: true,
           kind: 'ammo', ammo: num(bb['attack@trigger_time'], 8),
           mods: mods({ atkPct: num(bb.atk), defIgnoreFlat: num(bb.def_penetrate_fixed) }),
           targeting: skillRange(chess, def),
@@ -93,7 +110,10 @@ export default {
             const p = num(t0.prob) + (unit.skill?.active ? num(t0.prob_add) * spent : 0);
             if (!(p > 0) || !battle.rng.chance(Math.min(1, p))) return;
             const dep = unit.deploySeq;
-            battle.after(0, () => {
+            const shot = (unit.skill?.active && EXTRA_SHOT[unit.skill.id]) || EXTRA_SHOT.base;
+            battle.addBuff(unit, { key: IN_EXTRA, duration: 0.5 });
+            battle.after(shot.gap * Math.min(1, unit.s.interval / shot.dur), () => {
+              battle.removeBuff(unit, IN_EXTRA);
               if (!on(unit) || unit.deploySeq !== dep || !unit.canAct || unit.s.flags.disarm) return;
               unit.mem.extraAttack = true;
               let hit = false;

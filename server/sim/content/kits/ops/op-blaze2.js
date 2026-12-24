@@ -4,7 +4,7 @@
 import { COLS, FATAL_PRIO, TICK } from '../../../constants.js';
 import { bodyInKeys } from '../../../body.js';
 import {
-  AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, batPct, mods, isOp, selectedId, lazySkills, instantKind,
+  AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, batPct, mods, selectedId, lazySkills, instantKind,
   skillRange, burstSpUp, elementHit, whileOn, burstDamageUp,
 } from '../shared/tier5.js';
 import { shotCollider } from '../shared/tier1.js';
@@ -74,10 +74,10 @@ export default {
     return {
       skills: lazySkills({
         skchr_blaze2_1: () => ({
-          kind: instantKind(chess, def),
-          onStart({ battle, unit, skill }) {   // (`_selectTargetTiming` 0)
-            skill.castPick = battle.alliesInGrid(unit).filter((a) => isOp(a)).sort((a, b) => b.s.maxHp - a.s.maxHp || a.id - b.id)[0] ?? null;
-          },
+          // cast by its trigger, whose range holds herself: as its SP is full, enemies or none; the ability goes to the ally the
+          // trigger found (MAX_HP_DES; `_selectTargetSource` 1, `_selectTargetTiming` 0)
+          kind: instantKind(chess, def), trigCast: true,
+          onStart({ skill }) { skill.castPick = skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null; },
           onStrike({ battle, unit, skill }) {
             const t = skill.castPick;
             // (the ally it took is gone before the strike: the ability ends there — skills.js strikeNoTarget)

@@ -135,7 +135,7 @@ export default {
     return {
       skills: lazySkills({
         skchr_ulpia_1: () => ({
-          kind: instantKind(chess, def),
+          kind: instantKind(chess, def), trigCast: true,
           // the skill casts its ability at its trigger's target (skills.js trigTarget: an enemy he blocks, else the farthest ground
           // enemy of the skill range), and the ability picks who it catches as it starts (RangedAttack `_selectTargetTiming` 0, never
           // again): its BlockedOrAdvancedSelector takes the enemies he blocks first, wherever they stand, then fills from the

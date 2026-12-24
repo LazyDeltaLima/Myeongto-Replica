@@ -9,9 +9,7 @@
 //
 // A clip object replaces the skill's clips outright (one with `via: 'attack'` keeps the attack role's clip for its attacks;
 // an `end` may be an array of clips played in a row; a row that names no `end` keeps the keys' end with its `endProj`):
-// 泥岩 (char_311_mudrok): S2 岩崩锤 strikes with `Skill_1` ([uc]skills.ab skchr_mudrok_2 attack ability `_animKey
-// "Skill_1"`, 1.6 s) — `strike: true`: the clip is that empowered attack's, played by the attack, not at the cast
-// (render/spine.js). `Skill_2_*` is S3 秽壤的血脉's (SleepAura `_default {Skill_2_Begin, Skill_2_Sleep, Skill_2_Awake}`,
+// 泥岩 (char_311_mudrok): `Skill_2_*` is S3 秽壤的血脉's (SleepAura `_default {Skill_2_Begin, Skill_2_Sleep, Skill_2_Awake}`,
 // then charpack mode S3 `_replaceAnimPairs` Idle→Skill_2_Idle, Attack→Skill_2_Attack). The 10 s sleep (Skill_2_Begin →
 // Skill_2_Sleep, Skill_2_Awake as she wakes) is a model form of its own: render/units.js FORMS (kit fx 'stone' / 'rockfall').
 import { skillModeIndex } from '../../shared/skill-modes.js';
@@ -31,7 +29,6 @@ export const SKILL_CLIP_OVERRIDES = Object.freeze({
     1: clips({ begin: 'Skill_2_Begin', loop: 'Skill_2_Attack', idle: 'Skill_2_Idle' }),
   }),
   'op:char_311_mudrok:': Object.freeze({
-    1: clips({ loop: 'Skill_1', strike: true }),
     2: clips({ begin: 'Skill_2_Begin', loop: 'Skill_2_Attack', end: 'Skill_2_End', idle: 'Skill_2_Idle' }),
   }),
   // The skill prefabs and charpack modes of the EN client (docs/rules/render.md 「Spine 클립 커버리지」, maintainer's notes
@@ -74,7 +71,7 @@ export const SKILL_CLIP_OVERRIDES = Object.freeze({
   // plain Attack_Begin / Attack_Loop, and aims with `Aim`, a channel `_default {Skill_2_Begin, Skill_2_Idle, Skill_2_End}` —
   // the aim is the S2 skill clip's `aim` signal (SIGNAL_CLIPS)
   'op:char_4193_lemuen:': Object.freeze({ 1: 'attack' }),
-  // 水月 (char_437_mizuki): S2 switches to his mode 2 `S1`, whose attack `Skill_1` is played by each attack (`strike`, as 泥岩 S2)
+  // 水月 (char_437_mizuki): S2 switches to his mode 2 `S1`, whose attack `Skill_1` is played by each attack (`strike`: the clip is the attack's, not the cast's)
   'op:char_437_mizuki:': Object.freeze({
     1: clips({ loop: 'Skill_1', strike: true }),
   }),

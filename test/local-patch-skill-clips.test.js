@@ -33,11 +33,11 @@ function actor(charId, skillIndex, dir = 'front') {
 }
 const run = (a, s, dt = 1 / 60) => { for (let t = 0; t < s - 1e-9; t += dt) a.update(dt); };
 
-test('manifest: 泥岩 S2 = Skill_1 (strike), S3 = the Skill_2 family; 莫斯提马 S2 = Skill_Begin/Loop/End, S3 = Skill_2_*', () => {
+test('manifest: 泥岩 S2 = Skill_1, S3 = the Skill_2 family; 莫斯提马 S2 = Skill_Begin/Loop/End, S3 = Skill_2_*', () => {
   for (const dir of ['front', 'back']) {
     const mud = assets.chars.char_311_mudrok.spine[dir].anims.skills;
     assert.equal(mud[1].loop, 'Skill_1', dir);
-    assert.equal(mud[1].strike, true, dir);
+    assert.equal(mud[1].strike, undefined, dir);
     assert.equal(mud[2].loop, 'Skill_2_Attack', dir);
     const mos = assets.chars.char_213_mostma.spine[dir].anims.skills;
     assert.equal(mos[1].loop, 'Skill_Loop', dir);
@@ -46,31 +46,17 @@ test('manifest: 泥岩 S2 = Skill_1 (strike), S3 = the Skill_2 family; 莫斯提
   }
 });
 
-test('泥岩 S2: nothing at the cast; the empowered attack plays Skill_1 once and the skill off (same batch) does not cut it', () => {
+test('泥岩 S2: the cast plays Skill_1 once, whole (its CastSkill\'s own ability); the skill off at its strike does not cut it', () => {
   const a = actor('char_311_mudrok', 1);
   a.setSkill(true);
-  assert.deepEqual(a.log.filter((n) => /^Skill/.test(n)), [], 'no clip at the cast (it used to crouch with Skill_2_Begin)');
-  a.windUp(1.6, 0.3);
-  run(a, 0.3);
-  a.attack(1.6);
-  a.setSkill(false);
   assert.equal(a.current, 'Skill_1');
-  assert.equal(a.mode, 'attack');
+  run(a, 0.667);
+  a.setSkill(false);
   run(a, 0.5);
-  assert.equal(a.current, 'Skill_1', 'still striking');
+  assert.equal(a.current, 'Skill_1', 'plays on after the strike');
   run(a, 1.5);
   assert.equal(a.mode, 'base');
   assert.equal(a.log.filter((n) => n === 'Skill_1').length, 1, 'once');
-});
-
-// upstream 6326dd4d (#246) plays a late-seen attack whole from its wind-up only for the clip-per-attack actors (enemies);
-// our strike skill clips (`strike`, also played once per attack) keep the strike-frame start (render-1 port, 2026-10-09)
-test('泥岩 S2 seen late (no wind-up): Skill_1 starts on its strike frame even when the rhythm leaves room for the whole clip', () => {
-  const a = actor('char_311_mudrok', 1);
-  a.setSkill(true);
-  a.attack(8);
-  assert.equal(a.current, 'Skill_1');
-  assert.ok(a.spine.state.tracks[0].trackTime > 0, 'from the strike frame, not the wind-up');
 });
 
 test('莫斯提马 S3: every attack plays Skill_2_Loop (it stood in Skill_Loop before)', () => {

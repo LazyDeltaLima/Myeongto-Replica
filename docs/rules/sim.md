@@ -275,8 +275,8 @@
     안 되어 일찍 쓰러질 수 있다 [추정: 제보의 원인].
 - **스킬 클립·스킬 모드 번호 교정 (2026-10-07 관리자 제보; 비공개 조사 기록)**: S1이 클립 없는 공용 버프라
   클립 번호가 스킬 번호와 하나씩 밀린 모델. ① 머드락(泥岩) S2가 S3의 휴면 클립(`Skill_2_Begin` 웅크림)을 틀어 "모델이 왼쪽 아래로 내려갔다 돌아옴" →
-  공식 S2는 `Skill_1`(`[uc]skills.ab` skchr_mudrok_2 공격 `_animKey "Skill_1"`), `strike: true` = 강화 공격의 클립이라 시전 순간엔 아무것도 안 틀고
-  그 공격(windUp/attack)이 한 번 튼다(`render/spine.js` local patch 5곳; 같은 묶음의 'skill' 끔이 그 클립을 끊지 않음). `Skill_2_*`는 S3로(휴면 10초
+  공식 S2는 `Skill_1`(`[uc]skills.ab` skchr_mudrok_2 공격 `_animKey "Skill_1"`), 시전이 그 클립을 한 번 튼다(2026-12-25부터 — 스킬 상태의
+  시전이다, 아래 「스킬 프리팹의 대상 트리거」 자동 스킬; 그 전엔 다음 공격이 틀었다). `Skill_2_*`는 S3로(휴면 10초
   자체는 미구현 — `Skill_2_Idle`로 서 있음). ② 모스티마 S3가 S2의 채널 자세(`Skill_Loop`, 공격 이벤트 없음)에 서서 공격 모션이 없었다 → S2↔S3 교환
   (S3 = charpack 모드 1의 `Skill_2_Loop`/`Skill_2_Idle`). 둘 다 `tools/assets/anim-overrides.mjs`의 클립 객체 오버라이드. ③ 같은 원인으로 스킬 모드
   (효과음·이펙트)도 이름(`S2`)으로 찾아 모스티마 S3 전용 공격음 `p_atk_whitetimewand_s`·`mostma_skill_03_*` 이펙트가 S2에 붙어 있었다 →
@@ -481,7 +481,7 @@
 있으면 그 `Search(false)`가 거짓일 때 켜지 않는다. `SelectorTrigger`는 같은 게임오브젝트의 첫 선택자 컴포넌트(`Awake`의 `GetComponent<TargetSelector>`)로
 찾고 `_minTargetNum`보다 적으면 거짓, `NeverTrigger`는 늘 거짓이다. 범위 상자 `AutoLoadBoxRange`는 스킬 능력의 범위(`Ability.rangeId` =
 `BasicSkill.AssignData`의 스킬 `rangeId`, 없으면 유닛 기본 범위)를 충돌체로 보고, `_extendable`일 때만 공격 범위 확장을 더한다(`ConstBoxRange`는 제 `_rangeId`).
-풀 `CastSkill` 가운데 `_trigger`가 있는 것 36개(수동 24개; 자동 스킬은 자동 조작을 타지 않음): 적 선택자(`AdvancedSelector` 계열, 적·`_targetMotion` 지상 1/공중 2)가
+풀 `CastSkill` 가운데 `_trigger`가 있는 것 36개(수동 24개; 자동 스킬은 자동 조작을 타지 않음 — 아래 「자동 스킬은 제 트리거로 켜진다」): 적 선택자(`AdvancedSelector` 계열, 적·`_targetMotion` 지상 1/공중 2)가
 대부분이고, `BlockedOrAdvancedSelector`(데겐블레허 S2·S3, 아이린 S2, 리 S2)는 막은 적을 범위와 상관없이 먼저 넣으므로 등 뒤에서 막은 적도 대상이다.
 홈바운드 S1·S2, 쏜즈 더 로드스타 S2, 틴맨 S2는 첫 선택자가 `SelfSelector`라 늘 참, 이그제큐터 디 엑스 포에데레 S2·S3은 `SelfSelectorInCertainCondition`(자기에게
 `excu2_in_multi_attack` 버프가 없을 때). sim: `tools/local-extract/skill_cast.py` `trig` → `tools/build-data.mjs` `cast.trig` → `skills.js _trigFound`
@@ -546,7 +546,20 @@ S1(자동)의 몸 돌리기는 최대 HP 오퍼레이터 쪽이다. 엔진이 �
 0.1초)마다 한 번만 찾는다. `Search(false)`는 주기가 덜 됐으면 찾지 않고 거짓을 내고, 찾은 때부터 — 대상이 없었어도 — 주기를 다시 센다. `Reset`(스킬이 새로 놓일 때) 뒤 첫 찾기는 바로다.
 프리팹의 `_overrideSearchTargetTick`이 0 이상이면 그 값이 주기인데, 읽은 트리거 44개는 모두 −1(기본 3)이다(추출기가 다른 값을 `tick`으로 적고 엔진이 읽는다). `CastSkill.get_canCastCheck`는
 강제(`force`)로 찾지 않는다. 그래서 틱마다 묻는 자동 `CastSkill`(`CastSkill.OnTick`)의 시전은 대상이 들어온 뒤 최대 2틱 늦고, 0.2초(6틱) 패스로 묻는 자동 조작에서는 주기가 늘 지나 있어 달라지는 것이 없다.
-sim: `skills.js trigSearch` — `_trigCast`(네크라스의 비탄의 하인 특수 형태)와 왕의 바둑돌 키트가 부른다.
+sim: `skills.js trigSearch` — `_trigCast`(아래 자동 스킬)와 왕의 바둑돌 키트가 부른다.
+**자동 스킬은 제 트리거로 켜진다**(2026-12-25, 공식 클라에서 확인 — `CastSkill.OnTick`·`IsAvailable`·`get_canCastCheck`, 스킬 프리팹): 자동(AUTO) `CastSkill`은 공격을 기다리지 않는다. 틱마다 쓸 수 있는지(SP,
+스킬 능력의 쿨다운, 침묵·이상 상태)를 보고 `_trigger`가 대상을 쥐면 그 자리에서 켠다. 키트 스킬의 `trigCast`(`skills.js _trigCast`)가 그것이고, 네크라스의 소환물 말고 네 오퍼레이터가 쓴다. 그 전엔 「공격 직전」에
+켜서 공격할 적이 없으면 SP가 차도 기다렸다.
+- **머드락 S2 바위를 깨는 망치**(`skchr_mudrok_2`): 트리거는 스킬 범위 `x-4`(둘레 3×3)의 지상 적. 공격 범위 밖(옆·뒤·대각선)의 적만 있어도 켜지고, 공중 적만으로는 안 켜진다. 「다음 공격」이 아니라 스킬 상태의
+  시전이다: `AnimatedActionToOwnerAbility`가 `Skill_1`(1.6초, 공격 속도를 따름)의 `OnAttack`(0.667초)에 `RollAttack`(`MeleeAttack`)을 시전하고 자신을 회복한다(`HealViaMaxHpRatio`, `_ignoreHealFree`).
+  대상은 그때 범위의 지상 적 전부이고 피해·기절은 한 프레임 뒤다. 그때 적이 없어도(`_allowNoTarget`) 회복은 온다. 시전 동안 일반 공격은 없다.
+- **이그제큐터 디 엑스 포에데레 S1 유언 집행**(`skchr_excu2_1`): 트리거가 자신(`excu2_in_multi_attack`이 없을 때)이라 적이 없어도 SP가 차면 켜진다. 그 버프는 재능 추가 공격(`MultiMeleeAttack`, `Attack_B`)의 첫
+  타격부터 둘째 타격까지(`BuffToOwnerDuringAbility`, 최대 0.5초) 붙으므로, 스킬 셋 모두 두 타격 사이에는 켜지지 않는다. 둘째 타격은 클립의 둘째 `OnAttack`이다(`_waitAttackEventForAllAttacks`: 기본·S1 0.067초, S2
+  0.133초, S3 0.1초 뒤; 그 전엔 한 틱 뒤) → 키트 `EXTRA_SHOT`.
+- **블레이즈 디 이그나이팅 스파크 S1**(`skchr_blaze2_1`): 트리거가 공격 범위 안의 오퍼레이터(자신 포함)라 적이 없어도 SP가 차면 켜지고, 대상은 트리거가 쥔 아군(최대 HP 높은 순)이다.
+- **울피아누스 S1**(`skchr_ulpia_1`): 저지 중인 적 또는 스킬 범위 `3-2`의 지상 적. 공격 범위보다 먼 적에게도 켜진다.
+- 티피 S2(`skchr_tippi_2`)는 `NeverTrigger`라 트리거로는 켜지지 않는다: 버프 `tippi_s_2[trigger]`가 피해를 받기 직전(`ON_APPLYING_MODIFIER`)에, 기본 모드일 때만(`CheckUnitCurrentMode` 0 — 이륙·착륙 중이 아님) 켠다(키트의 `hit`).
+- 남은 자동 스킬(`demkni_2`·`cello_1`·`tocka_1`·`tocka_2`·`oxi_1`·`oxi_2`)은 아직 공격 직전에 켠다 [추정: 아직 클라와 대조하지 않음]. 재발 방지: `test/sim/auto-trig-cast.test.js`(전수 + 예외 목록).
 **조건이 붙은 트리거**(같은 날, `SelectorTriggerWithCertainCondition.Search`): 조건과 기반의 `Search`를 둘 다 하므로 조건이 거짓이어도 찾기와 주기는 돈다. 이 모드의 스킬에서는 왕의 바둑돌 셋뿐이고
 조건은 「주인이 `_buffKeys`를 모두 지님」 하나다 → `trig.hasBuff`. SP·이상 상태·버프 제외·「하나라도」 조건은 추출기가 `sel` '?'로 두어 자료 생성이 멈춘다. `AdvancedSelectorBaseOnOwnerTile`은 후보 가운데
 뿌리 칸이 주인 칸인 것만 남긴다(`OnPostFilter`; `_filterEnemyMassLevel`이 꺼져 있으면 `_massLevelCondType`은 뜻이 없다) → `trig.ownTile`.

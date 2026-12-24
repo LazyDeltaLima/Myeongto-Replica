@@ -54,8 +54,7 @@
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast
 //   whatever the rule says),
 //   trigCast (bool: an AUTO CastSkill cast by its prefab's own trigger and nothing else — the client's `CastSkill.OnTick`:
-//   every tick, the skill available and its trigger's search (every 3 ticks: trigSearch) finding a target → `UseSkill`; no cast before an attack. A summon's
-//   skill, which no automatic operation casts: _trigCast),
+//   every tick, the skill available and its trigger's search (every 3 ticks: trigSearch) finding a target → `UseSkill`; no cast before an attack: _trigCast),
 //   mods, flags, targeting {maxTargets, rangeGrid, priority, allInRange, rangeExtend, noRangeExtend (the range ignores
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
@@ -538,10 +537,11 @@ export class SkillRuntime {
     if (this.autoOp) return;
     // a cast "next attack" still waits for its attack: another charge now would be spent on the same attack
     if (this.pending) return;
-    if (this.spec.trigCast && this.cast?.trig) { this._trigCast(); return; }
     // an instant / charge skill with no attack of its own is cast at most once per attack interval of its unit
     // (activate sets nextCastAt; GitHub #298): the casts checked here wait for it — the unit's attacks are not touched
     if (!this.isTimed && !this.spec.attack && this.battle.time < this.nextCastAt - 1e-9) return;
+    // (`CastSkill.IsAvailable` asks the ability's cooldown too, before the trigger searches)
+    if (this.spec.trigCast && this.cast?.trig) { this._trigCast(); return; }
     // DEFAULT with an ally condition (塞雷娅 S1, an AUTO NextAttackOrCombatSkill — `DoTick`: the 技力 and its trigger's
     // search, every tick): cast the moment such an ally is there, the 技力 spent now; the heal is her next attack
     if (this.triggerAllies && !TICK_RULES.has(this.rule)) {
