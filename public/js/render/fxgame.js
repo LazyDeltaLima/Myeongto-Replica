@@ -96,6 +96,7 @@ import { kitOfficialPlan, kitOperator, KIT_NO_STAND_IN, MANIFOLD_SWITCH, MANIFOL
 import { rangeEdges } from './fx/edges.js'; // 2026-11-10: a range's edge lines (RangeLineEffectHandler)
 import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js'; // 盐坨子炮: the sim's lane and period
 import { UF } from '../../../shared/constants.js'; // local patch: the views' skill flag (skillByFlag)
+import { enemyCard } from '../../../shared/ascensionCards.js'; // the 赋予 cards' range effects (eauraFx)
 import { dieIsDeath } from '../../../shared/protocol.js';
 import { netFollow } from '../../../shared/shotFlight.js'; // 2026-12-14: a 捕网's follow target, picked as the sim picks it
 import { enemyRecordMode, isOwnSubMode, SKILL_SUB_MODES, skillModeIndex } from '../../../shared/skill-modes.js'; // 2026-10-23: an ally from an enemy record (炎佑)
@@ -8584,6 +8585,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (!r) continue;
       const life = /** @type {number} */ (part.hitBuffLife?.[n]);   // (none: undefined — neither 0 nor > 0)
       if (life === 0) { eplay(src, [n], { at: tgt }); continue; }
+      if (tgt._fxStatusOn?.has(`${r[0]}/${r[1]}`)) continue;   // a status holds that buff's effect as long as the sim holds the buff
       const until = life > 0 ? clockS + life : undefined;
       const key = `${tid}:${n}`;
       const rec = ebuffs.get(key);
@@ -8598,9 +8600,21 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
         if (!l) { if (ebuffs.get(key) === nr) ebuffs.delete(key); return; }
         nr.l = l;
         if (nr.until !== undefined) l.until = nr.until;
-        if (gone.has(tid)) l.inst.stop(true);
+        if (gone.has(tid) || ebuffs.get(key) !== nr) l.inst.stop(true);
       });
     }
+  }
+  /**
+   * The status of buff effect `n` on unit `tid` came on (statusOn): it is the one its attacker's hit has just started here —
+   * one effect per name on a unit (`refCounter`), the status's from now.
+   * @param {unknown} tid
+   * @param {string} n
+   */
+  function eholdToStatus(tid, n) {
+    const key = `${tid}:${n}`, rec = ebuffs.get(key);
+    if (!rec) return;
+    ebuffs.delete(key);
+    rec.l?.inst.stop(true);
   }
   // 2026-10-10: a buff's line effect (its template's `Nodes.CreateLineEffect` on ON_BUFF_START — client `Execute`:
   // the effect is made on the buff's owner and its LineEffectEmitterDynamic gets start owner = the buff's source,
@@ -9506,13 +9520,26 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (b.start) eplay(v, [b.start], { tag: 'born' });
       // 2026-11-11: its born_effect buff's CreateEffect (enemy-modes.json `born`: 腐化的原生质's plasm_birth_01_start …)
       if (Array.isArray(b.born) && b.born.length) eplay(v, b.born, { tag: 'born' });
-      if (Array.isArray(b.aura) && b.aura.length) {
-        // 2026-10-15: an aura that ends into an ability (`auraEnd`) is tagged by it — eskillFx stops it as that ability starts
-        const end = b.auraEnd || {};
-        eplay(v, b.aura.filter((n) => !end[n]), { buff: true, tag: 'aura' });
-        for (const n of b.aura) if (end[n]) eplay(v, [n], { buff: true, tag: `aura:${end[n]}` });
-      }
+      eauraFx(v, b);
     }
+  }
+  /**
+   * The life-long buff effects of enemy `v` (binding `b`), and the range effect of the 赋予 card it carries: the `aura` of
+   * the official enemy that card's effect is of (`rangeOf`, docs/rules/fx.md 「부여 카드의 이펙트」) — once when it has both.
+   * @param {View} v
+   * @param {ERow} b
+   */
+  function eauraFx(v, b) {
+    if (v._fxLifeAura) return;   // (its view can be stepped before its 'spawn' is)
+    v._fxLifeAura = true;
+    const own = Array.isArray(b.aura) ? b.aura : [];
+    // 2026-10-15: an aura that ends into an ability (`auraEnd`) is tagged by it — eskillFx stops it as that ability starts
+    const end = b.auraEnd || {};
+    if (own.length) eplay(v, own.filter((n) => !end[n]), { buff: true, tag: 'aura' });
+    for (const n of own) if (end[n]) eplay(v, [n], { buff: true, tag: `aura:${end[n]}` });
+    const rule = v.info.grant ? enemyCard(v.info.grant)?.rule : null;
+    const given = rule?.kind === 'grant' && rule.rangeOf ? emodes?.[rule.rangeOf]?.aura : null;
+    if (given) eplay(v, given.filter((n) => !own.includes(n)), { buff: true, tag: 'aura' });
   }
   /**
    * Each frame: an enemy whose mode changed (its clip set's attack) ends the old mode's loop casts (ON_DETACHED) and tells
@@ -9534,7 +9561,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if ((v?.info?.side !== 'enemy' && !v?.info?.walks) || v.alive === false || !ebindOf(v)) continue;
       const cams = !v.remove && eOn(v) ? /** @type {ERow} */ (ebindOf(v)).camera : null;
       if (cams) for (const n of cams) camWant.add(n);
-      if (v._fxEMode === undefined) { v._fxEMode = emodeOf(v); v._fxEClip = v.actor?.current; v._fxEForm = v.form ?? null; v._fxRebSeen = v.form === 'reborn'; continue; } // on the field before this layer
+      if (v._fxEMode === undefined) { v._fxEMode = emodeOf(v); v._fxEClip = v.actor?.current; v._fxEForm = v.form ?? null; v._fxRebSeen = v.form === 'reborn'; if (eOn(v)) eauraFx(v, /** @type {ERow} */ (ebindOf(v))); continue; } // on the field before this layer (a teammate's battle opened midway): what it wears for life, not its birth
       // 2026-10-23: a rebirth starting — the 重生 form coming on (a leader's reborn()) — plays its RebornTalent `_effects`;
       // 2026-10-31: and the ability that handles it starts (ON_CAST_START) / ends with the rebirth (ON_CAST_END)
       const form = v.form ?? null;
@@ -9963,8 +9990,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
      * @returns {EnemyBuffs | null}
      */
     enemyBuffFx(v, kind, tag = '') {
-      const b = ebindOf(v);
+      // (2026-12-24) '<enemy id>/<key>': that enemy's buff whoever wears it — a status an operator has of it, or an enemy of
+      // another kind (server/sim/content/enemies/archetypes.js BUFF_OF: the enemy's own ability, or a 赋予 card's copy)
+      const [def, key] = kind === 'key' && tag?.includes('/') ? tag.split('/') : [null, tag];
+      const b = def ? emodes?.[def] : ebindOf(v);
       if (!b) return null;
+      tag = key;
       if (kind === 'mode') {
         if (!Array.isArray(b.modes) || b.modes.length < 2 || v.form === 'reborn') return null;
         tag = String(v._fxEMode ?? emodeOf(v) ?? 0);
@@ -10046,6 +10077,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const on = view._fxStatusOn || (view._fxStatusOn = new Set());
       if (on.has(key)) return;
       on.add(key);
+      if (ebuffs.size) eholdToStatus(ownerOf(view), name);
       // 2026-12-10 (docs/rules/render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」): the status of a client buff whose
       // effect its enemy's cast has just played as the cast's own (eskillFx — the kit added it after the cast's 'enemySkill')
       // is that one buff: its effect is the status's from now, the cast's goes at once (one still loading is not drawn: addLive)

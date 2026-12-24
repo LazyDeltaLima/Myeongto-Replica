@@ -982,7 +982,9 @@ export function wantedStatusFx(v, out = WANT, ebuff = null, plays = null, readyO
       // reborn() in server/sim/content/enemies/archetypes.js): the enemy's own buff effects — none bound, nothing drawn
       const tag = typeof from?.fx === 'string' && from.fx.startsWith('buff:') ? from.fx.slice(5) : null;
       if (tag != null || /^ab:.*:inv$/.test(k)) {
-        const r = (own ? (tag != null ? own('key', tag) : own('inv')) : null) ?? (bySrc && tag != null ? bySrc(from, tag) : null);
+        // (2026-12-24) a tag that names its enemy ('<enemy id>/<key>') is read in that enemy's binding, whoever wears the buff
+        const r = tag?.includes('/') ? (typeof ebuff === 'function' ? ebuff(v, 'key', tag) : null)
+          : (own ? (tag != null ? own('key', tag) : own('inv')) : null) ?? (bySrc && tag != null ? bySrc(from, tag) : null);
         if (r) byOwn(r);
         continue;
       }

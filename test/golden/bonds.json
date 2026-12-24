@@ -207,7 +207,7 @@
       ],
       "enemies": {"enemy_1166_dusbr":[15,15,0,199,51840],"enemy_1169_duphlx":[5,5,0,848,23040],"enemy_1170_dushld":[2,2,0,904,16128]},
       "hooks": [1,32,2559,272,272,459,460,0,23,23,8,7,0,9210,29,16,22,0,1,25,5,0,0],
-      "events": {"atk":302,"castHit":3,"deploy":10,"die":23,"dmg":459,"engage":6,"face":15,"fx":11,"layer":5,"skill":15,"spawn":31,"status":88,"swing":287,"tplfx":1},
+      "events": {"atk":302,"castHit":3,"deploy":10,"die":23,"dmg":459,"engage":6,"face":15,"fx":11,"layer":5,"skill":15,"spawn":31,"status":98,"swing":287,"tplfx":1},
       "fx": {"devour":1,"dp":1,"garrison":2,"volley":2,"wolfCount":1,"wolfShadow":2,"wolfShadowLost":1,"wolfSwitch":1},
       "snaps": "dc5e79e2 e6861e3f d061af33 1a201dc4 ae05a52d 10f081c0 82f77361 98ecc1c7 60532dec"
     },
@@ -1504,7 +1504,7 @@
       ],
       "enemies": {"enemy_1166_dusbr_2":[14,9,4,4418,132660],"enemy_1169_duphlx_2":[7,3,4,4276,51295],"enemy_1172_dugago":[3,1,2,14692,91098]},
       "hooks": [1,35,5700,720,720,865,865,59,16,26,21,20,65,15661,234,10,24,10,1,18,0,0,0],
-      "events": {"atk":820,"deploy":11,"die":16,"dmg":865,"engage":7,"face":7,"fx":18,"heal":59,"leak":10,"skill":41,"spawn":32,"status":296,"swing":735,"tplfx":1},
+      "events": {"atk":820,"deploy":11,"die":16,"dmg":865,"engage":7,"face":7,"fx":18,"heal":59,"leak":10,"skill":41,"spawn":32,"status":314,"swing":735,"tplfx":1},
       "fx": {"counter":2,"featherArrow":2,"flame":2,"garrisonGrant":1,"healField":1,"revive":2,"stone":2,"taunt":6},
       "snaps": "49082085 47de3102 a74631ab f979243e 3024e177 dd14a87c 8f9af52e c33a7617 b8cfef99 8a39ce6a 44ea781b b2880647 f1dfd936 c89a3113 d30794ff 40f91cbd 1f115631 36c7026d 6e5ebfd5"
     },
@@ -1781,7 +1781,7 @@
       ],
       "enemies": {"enemy_1166_dusbr":[15,15,0,149,51840],"enemy_1169_duphlx":[5,5,0,58,23040],"enemy_1170_dushld":[2,2,0,1577,16128]},
       "hooks": [1,34,1960,190,190,293,293,320,22,22,8,7,0,7418,50,15,22,0,1,29,0,0,0],
-      "events": {"atk":229,"castHit":3,"deploy":9,"die":22,"dmg":293,"engage":5,"face":5,"fx":10,"skill":15,"spawn":34,"status":164,"swing":211},
+      "events": {"atk":229,"castHit":3,"deploy":9,"die":22,"dmg":293,"engage":5,"face":5,"fx":10,"skill":15,"spawn":34,"status":174,"swing":211},
       "fx": {"camouflage":2,"dp":3,"volley":2,"wolfCount":1,"wolfShadow":1,"wolfSwitch":1},
       "snaps": "53b735c1 a6d3be16 4bcf66d9 2ff0d907 95c35982 35e31154 7aeee6d6"
     },

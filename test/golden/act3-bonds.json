@@ -886,7 +886,7 @@
       ],
       "enemies": {"enemy_1166_dusbr":[15,15,0,6675,55987],"enemy_1169_duphlx":[5,5,0,3976,24883],"enemy_1170_dushld":[2,2,0,3864,17418]},
       "hooks": [1,55,2018,244,244,577,693,8,43,43,9,7,0,7035,58,35,22,0,1,43,2,0,0],
-      "events": {"atk":275,"castHit":4,"deploy":30,"die":43,"dmg":577,"engage":25,"face":18,"fx":50,"layer":2,"skill":16,"spawn":55,"status":176,"swing":272,"tplfx":3},
+      "events": {"atk":275,"castHit":4,"deploy":30,"die":43,"dmg":577,"engage":25,"face":18,"fx":50,"layer":2,"skill":16,"spawn":55,"status":186,"swing":272,"tplfx":3},
       "fx": {"aoe":9,"drone":35,"garrison":2,"kitHit":4},
       "snaps": "3a8dc4d9 36d2a2b2 2c12a05c 2070a552 c092ae59 8e9031da 9e839b94"
     },
@@ -2048,7 +2048,7 @@
       ],
       "enemies": {"enemy_1166_dusbr":[15,15,0,282,55987],"enemy_1169_duphlx":[5,5,0,447,24883],"enemy_1170_dushld":[2,2,0,2527,17418]},
       "hooks": [1,33,2195,235,235,429,456,385,22,22,10,9,0,9914,394,23,22,0,1,22,12,2,0],
-      "events": {"atk":264,"castHit":5,"deploy":8,"die":22,"dmg":456,"engage":6,"face":20,"fx":30,"heal":4,"layer":12,"skill":19,"spawn":33,"status":214,"swing":245,"tplfx":4},
+      "events": {"atk":264,"castHit":5,"deploy":8,"die":22,"dmg":456,"engage":6,"face":20,"fx":30,"heal":4,"layer":12,"skill":19,"spawn":33,"status":224,"swing":245,"tplfx":4},
       "fx": {"burst":2,"charges":17,"firewall":1,"frostNova":5,"garrison":2,"kitHit":1,"substitute":1,"swap":1},
       "snaps": "58eefcf1 a59567eb e251d9b5 9f7622f1 4f679ff9 ca5163f6 845f67c0 c5f26c3a"
     },
@@ -2217,7 +2217,7 @@
       ],
       "enemies": {"enemy_1165_duhond":[15,15,0,463,52255],"enemy_1168_dumage":[3,3,0,1482,16796],"enemy_1169_duphlx":[5,5,0,469,24883]},
       "hooks": [1,35,1701,278,278,406,477,331,25,26,6,4,0,6223,52,15,23,0,1,25,1,0,3],
-      "events": {"atk":316,"deploy":12,"die":26,"dmg":403,"engage":6,"face":55,"fx":61,"heal":2,"layer":1,"skill":10,"spawn":34,"status":175,"swing":231,"tplfx":1,"voidHit":3},
+      "events": {"atk":316,"deploy":12,"die":26,"dmg":403,"engage":6,"face":55,"fx":61,"heal":2,"layer":1,"skill":10,"spawn":34,"status":185,"swing":231,"tplfx":1,"voidHit":3},
       "fx": {"crit":8,"disappear":1,"dodge":3,"dp":12,"garrison":1,"haul":23,"kitHit":9,"mitmReborn":1,"mitmSkill":1,"shield":1,"summon":1},
       "snaps": "1777a608 0dfbee9d fa841404 5bc71f33 0ff4809c 2f934ea1"
     },

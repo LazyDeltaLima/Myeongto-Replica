@@ -46,7 +46,7 @@ export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.rou
  * @typedef {{ kind: 'elite', share: number, keep: boolean, chain: boolean }} EliteRule
  * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number }} RaidRule
  * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite', value?: number,
- *   radius?: number, duration?: number, hpBelow?: number }} GrantRule
+ *   radius?: number, duration?: number, hpBelow?: number, rangeOf?: string }} GrantRule
  * @typedef {{ id: string, pick: number, grade: AscensionGrade, axis: EnemyCardAxis, name: string,
  *   rule: CountRule | EliteRule | RaidRule | GrantRule }} EnemyCard
  */
@@ -62,13 +62,15 @@ export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.rou
  *   refraction  折射: RES +value until silenced
  *   bleed       逐腐兽's hit: `value` Arts damage per second for `duration` s, ended by a heal
  *   revenge     寻仇者's: ATK +value (1 = +100 %) below `hpBelow` of its HP
+ * `rangeOf`: the official enemy whose range effect the holder wears (render/fxgame.js eauraFx; maintainer decision
+ * 2026-12-24: the enemy's own effect, no icon). The effects of the buffs are the sim's (enemies/archetypes.js BUFF_OF).
  */
 const GRANTS = Object.freeze({
-  delay: Object.freeze({ name: N_('赋予：迟滞'), radius: 2.5 }),
+  delay: Object.freeze({ name: N_('赋予：迟滞'), radius: 2.5, rangeOf: 'enemy_1042_frostd' }),
   stealth: Object.freeze({ name: N_('赋予：隐匿') }),
   regen: Object.freeze({ name: N_('赋予：再生'), value: 200 }),
-  defUp: Object.freeze({ name: N_('赋予：坚固'), value: 300, radius: 2.5 }),
-  resUp: Object.freeze({ name: N_('赋予：抗魔'), value: 30, radius: 2.5 }),
+  defUp: Object.freeze({ name: N_('赋予：坚固'), value: 300, radius: 2.5, rangeOf: 'enemy_1017_defdrn' }),
+  resUp: Object.freeze({ name: N_('赋予：抗魔'), value: 30, radius: 2.5, rangeOf: 'enemy_1355_mrfly' }),
   dodge: Object.freeze({ name: N_('赋予：闪避'), value: 0.4 }),
   refraction: Object.freeze({ name: N_('赋予：折射'), value: 70 }),
   bleed: Object.freeze({ name: N_('赋予：流血'), value: 150, duration: 10 }),

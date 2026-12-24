@@ -21,7 +21,7 @@ function kitPhalanx(ab, e) {
     tick(b, e2) {
       let n = 0;
       for (const o of b.enemiesInRadius(e2.x, e2.y, r)) if (o !== e2 && o.defId === e2.defId) n++;
-      if (n > 0) auraBuff(b, e2, 'ab:phalanx', 0.5, { defFlat: def * n });
+      if (n > 0) auraBuff(b, e2, 'ab:phalanx', 0.5, { defFlat: def * n }, null, true, 'buff:duphlx_t_aura');
     },
   }];
 }

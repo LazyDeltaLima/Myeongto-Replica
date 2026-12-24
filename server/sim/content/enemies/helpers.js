@@ -914,9 +914,9 @@ export function absorbArts(c, left) {
   return take;
 }
 
-/** Timed buff on each unit (same key never stacks: aura semantics). @param {Battle} b @param {Unit} u @param {string} key @param {number} iv @param {Record<string, number>} mods @param {Record<string, boolean> | null} [flags] @param {boolean} [visible] */
-function auraBuff(b, u, key, iv, mods, flags = null, visible = false) {
-  b.addBuff(u, { key, duration: iv + 0.1, refresh: 'replace', mods, flags, visible });
+/** Timed buff on each unit (same key never stacks: aura semantics). @param {Battle} b @param {Unit} u @param {string} key @param {number} iv @param {Record<string, number>} mods @param {Record<string, boolean> | null} [flags] @param {boolean} [visible] @param {string | null} [fxTag] */
+function auraBuff(b, u, key, iv, mods, flags = null, visible = false, fxTag = null) {
+  b.addBuff(u, { key, duration: iv + 0.1, refresh: 'replace', mods, flags, visible, fxTag });
 }
 
 /** Mark an ally/enemy ability as watching every death on the field. @param {Battle} b @param {Unit} e */

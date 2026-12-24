@@ -61,6 +61,8 @@ export function unitInfo(u) {
     // a 悬赏 card's enemy in a season that marks it (match/waves.js markBounties): the view keeps the 悬赏 mark over its head
     // while it lives (render/fxgame.js bountyMark)
     bounty: u.side === 'enemy' && u.mods?.bountyMark && u.mods.bountyId != null ? true : undefined,
+    // the 赋予 card (临界, shared/ascensionCards.js) the enemy carries: the view plays its range effect (render/fxgame.js eauraFx)
+    grant: u.side === 'enemy' && typeof u.mods?.grant === 'string' ? u.mods.grant : undefined,
     // the unit's current model form (an enemy's content/enemies/helpers.js setForm, a 傀儡师's 替身 — render/units.js FORMS): a
     // view built mid-battle (fieldMeta — a watched teammate's field, 联防 observers, a reconnect) starts on that clip set
     form: typeof u.form === 'string' ? u.form : undefined,

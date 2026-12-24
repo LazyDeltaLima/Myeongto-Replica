@@ -57,6 +57,8 @@ export function renderInfo(u) {
     // mark over its head. 2026-11-29: it was dropped here, so no real match drew the mark (docs/rules/fx.md 「규정 수배 적
     // 머리 위 표식」)
     bounty: u.bounty === true ? true : undefined,
+    // the 赋予 card an enemy of a 临界 match carries (UnitInfo `grant`): its range effect (fxgame.js eauraFx)
+    grant: typeof u.grant === 'string' && u.grant ? u.grant : undefined,
     // the module an ally operator fights with (UnitInfo `equip`): its deploy effects and equipFx variants (fxgame.js
     // moduleFx, equipVariant). 2026-11-29: it was dropped here, so a real match drew no module effect
     equip: typeof u.equip === 'string' && u.equip ? u.equip : undefined,

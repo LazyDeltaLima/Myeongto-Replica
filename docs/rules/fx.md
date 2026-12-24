@@ -1593,6 +1593,30 @@
 - 확인: `test/render/enemy-buff-fx.test.js`(enemyBuffFx·wantedStatusFx·끝 이펙트·`once`·`ab:aweAura`), `test/sim/enemy-buff-tags.test.js`(상태 이벤트의 `fx`, 重弩突袭者 줄, '리드' 추적·자로 범위 상태),
   `enemy_bindings.py` 재생성 diff(위 `aura` 바뀐 적 목록을 하나씩 클래스로 확인).
 
+### 부여 카드의 이펙트 — 오라가 남에게 거는 버프의 이펙트 (2026-12-24, 관리자 결정 2026-12-24, 임계 공개 전)
+임계의 「부여」 카드(sim.md 「임계 세 회차의 카드」)를 받은 적은 아이콘이나 문양 없이 **그 효과를 가진 공식 적의 이펙트**를 튼다. 공식에 없는 카드라 「공식이 이렇게
+보인다」는 말은 그 공식 적에게만 해당한다. 값은 모두 추출된 `enemy-modes.json`의 그 적 행에서 읽는다(이펙트 이름을 코드에 적지 않음).
+| 부여 | 공식 적 | 카드를 지닌 적(평생) | 버프를 받은 유닛 |
+|---|---|---|---|
+| 지연 | 프로스트(`enemy_1042_frostd`) | `frostd_buff_01_range` | 느려진 오퍼레이터에 `firstar_skill_01_buff` |
+| 견고 | 디펜더-4(`enemy_1017_defdrn`) | `defdrn_buff_01_range` | 방어력을 받은 다른 적에 `defdrn_buff_01_self` |
+| 항마 | 배리어(`enemy_1355_mrfly`) | `enemy_mrfly_buff_01` | 없음(공식 버프 `add_magicdef`에 이펙트 없음) |
+| 복수 | 리벤져(`enemy_1025_reveng`) | — | HP 절반 아래에서 자신에 `reveng_buff_01_self`(무기 지점) |
+| 출혈 | 롯체이서(`enemy_1270_nhstlk`) | — | 출혈 중인 오퍼레이터에 `enemy_nhstlk_attack_buff_01`(치유로 끝나면 같이 끝남) |
+| 은신·굴절 | — | — | 전부터의 상태 이펙트 그대로 |
+| 회피·재생 | 그 효과를 가진 공식 적을 못 찾음 | 없음 | 없음 |
+- 범위(평생 버프): 전투의 적이 지닌 카드 id(`mods.grant`)를 UnitInfo `grant`로 싣고(`sim/snapshot.js` → `render/app/info.js`), `fxgame.js eauraFx`가 카드의 `rangeOf`
+  (`shared/ascensionCards.js GRANTS`)가 가리키는 적의 `aura`를 그 적에게 튼다. 제 이펙트와 같으면 한 번만. 크기는 프리팹 그대로(받은 적의
+  크기로 늘리지 않음), 자리는 받은 적의 `_spawnLocation` 지점이다 — 복수의 불꽃은 무기 지점이라 '머드락의 거대 석상'에서는 주먹 옆에 뜬다.
+- 받은 유닛: 상태의 `fxTag`에 적까지 적는 꼴 `'buff:<적 id>/<버프 키>'`를 더했다(`content/enemies/archetypes.js BUFF_OF`, `enemyBuffFx` 'key'). 누가 걸었든, 걸린 쪽이 누구든
+  그 적의 행에서 찾는다. 키만 적는 꼴(제 버프, 건 적의 버프)은 그대로.
+- **공식 적 쪽의 빠진 이펙트도 같이 고침**(공식 클라에서 확인 — 적 프리팹 AuraAbility의 `_buffs`): 오라가 **남에게** 거는 버프의 이펙트가 안 나오고 있었다 — 프로스트의 느려진
+  오퍼레이터, 디펜더-4의 방어력을 받은 적, 더블린 팔랑크스 보병·지휘관(`enemy_1169_duphlx`·`_2`)의 `duphlx_t_aura`(`enemy_duphx_2_buff`), 딩페이(`enemy_10054_cjhot`)의 `enemy_cjhot_t[aoe]`(`enemy_cjhot_debuff`).
+  롯체이서의 출혈은 맞을 때마다 프리팹 길이만큼만 나오던 것을 출혈이 있는 동안 하나로 튼다(`eholdToStatus`: 타격이 켠 것을 상태가 넘겨받음).
+- 전투 도중에 연 전장(팀원의 전장, 재접속)의 적도 평생 이펙트를 튼다. 전에는 `spawn` 사건을 본 화면에만 나왔다(시작·탄생 이펙트는 지금도 그때만).
+- 보기: 디버그 페이지 `/debug.html?enemy=<적>&grant=<카드 id>`(`SP_DEBUG_PAGE=1`).
+- 재발 방지: `test/render/grant-card-fx.test.js`(실제 판의 카드 전투, 공식 적 여섯, 추출된 표와 대조).
+
 ### 보스 토큰·장비 이펙트 — 子代·黄金回响·알리스테어 장비 (2026-10-15)
 근거: EN 클라(2026-10-14 판) 토큰 프리팹 `pkgrps/btl_pfb_tokens_0`(子代 `trap_039_dstnta`)·`_1`(黄金回响 `trap_185_vtlntw`), 스킬 프리팹
 `battle/prefabs/[uc]skills.ab` `sktok_dstnta`, 버프 템플릿(`trap_tentac_triggergrow`, `enemy_vtmstr_equip_A/B/C[char]`), 공식 클라 `Buff.OverrideGroup._DoAddInternal`. 규칙은 docs/rules/sim.md 「盐风主教昆图斯 【断裂生殖】 子代」·「阿利斯泰尔 王权号令 장비 줍기·【莫非王土】 黄金回响」.

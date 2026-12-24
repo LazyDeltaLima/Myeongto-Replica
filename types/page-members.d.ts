@@ -117,6 +117,7 @@ declare module '../public/js/render/units.js' {
     _fxEForm?: unknown;
     /** an enemy's rebirth seen (its reborn form) */
     _fxRebSeen?: boolean;
+    _fxLifeAura?: boolean;
     /** an enemy's held skill (eskillFx) */
     _fxESkill?: ESkillRec | null;
     /** an aura / bounty mark / Default-mode record it shows (auraFx, bountyFx, defaultModeFx) */

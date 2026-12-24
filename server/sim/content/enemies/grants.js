@@ -2,11 +2,13 @@
 // docs/rules/sim.md 「임계 세 회차의 카드」). The match writes the card's id into the spawn's `mods.grant` (server/match/waves.js
 // grantSpawns), so the effect goes where the mods go: a leak keeps it in 联防, a split or summoned child has its parent's.
 // The id, not the values: a leak's mods cross the wire as plain scalars (shared/protocol.js), and the numbers stay in the
-// card table alone. Each effect is the engine's own module of the official enemy that has it, beside the enemy's own kit.
+// card table alone. Each effect is the engine's own module of the official enemy that has it, beside the enemy's own kit, and
+// shows that enemy's effects (BUFF_OF on whoever the buff is on; the range on the holder: the card's `rangeOf`, by UnitInfo
+// `grant` — render/fxgame.js eauraFx; docs/rules/fx.md 「부여 카드의 이펙트」). 再生 and 闪避 have none: no official enemy here.
 // [ASSUMED·자료 없음: the cards are not the official game's — what was measured is what plays]
 
 import { enemyCard } from '../../../../shared/ascensionCards.js';
-import { stealth, enemyAura, lowHpBuff, refraction, bleedOnHit } from './archetypes.js';
+import { BUFF_OF, stealth, enemyAura, lowHpBuff, refraction, bleedOnHit } from './archetypes.js';
 import { auraBuff, isHitCount } from './helpers.js';
 /** @import { AbList, EnemyAbility } from '../enemies.js' */
 /** @import { Buff } from '../../battle/status.js' */
@@ -22,7 +24,7 @@ const delay = (r, aspdPct) => ({
   tick(b, e) {
     for (const u of b.alliesInRadius(e.x, e.y, r)) {
       const has = /** @type {Buff | null} */ (u.findBuff(DELAY_KEY));
-      if ((has?.mods?.aspdPct ?? 0) >= aspdPct) auraBuff(b, u, DELAY_KEY, 0.5, { aspdPct }, null, true);
+      if ((has?.mods?.aspdPct ?? 0) >= aspdPct) auraBuff(b, u, DELAY_KEY, 0.5, { aspdPct }, null, true, BUFF_OF.delay);
     }
   },
 });
@@ -54,12 +56,12 @@ export function grantAbilities(id) {
     case 'delay': return [delay(radius, value)];
     case 'stealth': return [stealth()];
     case 'regen': return [regen(value)];
-    case 'defUp': return [enemyAura(radius, 'card:defUp', { defFlat: value })];
+    case 'defUp': return [enemyAura(radius, 'card:defUp', { defFlat: value }, BUFF_OF.defUp)];
     case 'resUp': return [enemyAura(radius, 'card:resUp', { resFlat: value })];
     case 'dodge': return [dodge(value)];
     case 'refraction': return [refraction(value)];
     case 'bleed': return [bleedOnHit(value, duration)];
-    case 'revenge': return [lowHpBuff(hpBelow, { atkPct: value }, 'card:revenge')];
+    case 'revenge': return [lowHpBuff(hpBelow, { atkPct: value }, 'card:revenge', BUFF_OF.revenge)];
     default: throw new Error(`grant ${rule.grant}: no effect`);
   }
 }

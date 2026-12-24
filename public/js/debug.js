@@ -8,6 +8,7 @@
 // URL: ?op=<charId>&elite=1&skill=<1-based>&module=<uniEquipId|none>&dir=<UP|RIGHT|DOWN|LEFT>&enemy=<key>&terrain=<flat|high>
 // &attack=1 (the sandbags attack the operator) &fx=<bundle>/<prefab> (played on the operator once it stands)
 // &scene=<key> (js/debug/sandbag.js SCENES: an official recording's placement — blockers, sandbag spots, crates)
+// &grant=<card id> (the sandbags carry that 赋予 card's effect, shared/ascensionCards.js: asc1_1_defUp …)
 // &season=<id> (that season's pieces, shared/seasons.js: one not public yet too; the view and the battle read its files).
 
 import { data } from './data.js';
@@ -17,6 +18,7 @@ import { installResources } from './resources.js';
 import { voiceStore, setVoiceLang } from './voice.js';
 import { fxBundleOf, effectGroups, effectsFor, attackMode, boundEffects } from './render/fxmap.js';
 import { loadoutOptions } from '../../shared/protocol.js';
+import { enemyCard } from '../../shared/ascensionCards.js';
 import { diyRecord, diyTokenOwner } from '../../shared/diy.js';
 import { localDiyPool } from '../../shared/local-diy.js';
 import { createArena } from './debug/arena.js';
@@ -58,6 +60,7 @@ const VOICE_SLOTS = { start: '행동 출발', faceEnemy: '행동 개시', select
 try { await Promise.race([installResources(), new Promise((r) => setTimeout(r, 4000))]); } catch { /* the page works without it */ }
 const getJson = (/** @type {string} */ u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const season = params.get('season');
+const grant = enemyCard(params.get('grant'))?.rule.kind === 'grant' ? params.get('grant') : null;
 await data.setSeason(season);
 const [, fxIndex, koData, koDiy, fxModes] = await Promise.all([data.loadAll('chess', 'enemies', 'tokens', 'assets', 'local', 'stages', 'backups'), getJson('/assets/local/fx/index.json'),
   getJson('/i18n/ko/data.json'), getJson('/i18n/ko/diy.json'), getJson('/assets/local/fx/modes.json')]);
@@ -167,7 +170,7 @@ function battleConfig() {
   st.tokens = st.tokens.filter((t) => own.some((o) => o.tokenId === t.tokenId));
   return {
     chessId, skillIndex: Number.isInteger(skill) ? skill : null, moduleId: module, diy,
-    dir: st.dir, op: st.opTile, bags: st.bags, enemyKey: st.enemyKey, bag: { ...st.bag, hp: SANDBAG_HP }, terrain: st.terrain,
+    dir: st.dir, op: st.opTile, bags: st.bags, enemyKey: st.enemyKey, bag: { ...st.bag, hp: SANDBAG_HP }, terrain: st.terrain, grant,
     tokens: st.tokens, spAuto: () => st.spAuto, hurt: () => st.hurt, keepOp: () => st.bag.attack && st.keepOp, items: st.items,
     blockers: st.scene ? /** @type {SceneTable} */ (SCENES)[st.scene].blockers : [], crates: st.scene ? /** @type {SceneTable} */ (SCENES)[st.scene].crates : [],
   };
@@ -175,6 +178,7 @@ function battleConfig() {
 function syncUrl() {
   const q = new URLSearchParams();
   if (season) q.set('season', season);
+  if (grant) q.set('grant', grant);
   if (st.op) q.set('op', st.op.charId);
   if (st.elite) q.set('elite', '1');
   if (Number.isInteger(st.skill)) q.set('skill', String(/** @type {number} */ (st.skill) + 1));

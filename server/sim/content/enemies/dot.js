@@ -1,7 +1,7 @@
 // server/sim/content/enemies/dot.js — DOT 持续 kits (pulses, 污染秽蚀 / burning zones, bleeding) and their part of KITS
 // (split from content/enemies.js).
 
-import { SHELL_SPLASH_RADIUS, num, T, elem, hurt, areaAllies, shoot } from './helpers.js';
+import { SHELL_SPLASH_RADIUS, num, T, elem, hurt, areaAllies, shoot, auraBuff } from './helpers.js';
 import { splashAttack, noAirTargets, resist, immuneTo, bleed, pollution, dmgZone, kitPolluted } from './archetypes.js';
 import { hypot } from '../../detmath.js';
 import { normShot } from '../../simdata.js';
@@ -172,6 +172,7 @@ export const DOT_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (Objec
       const on = areaAllies(b, e2, e2.x, e2.y, r).filter((u) => !u.isFlying);
       b.fx('explode', { x: e2.x, y: e2.y, r, kind: 'boil', n: on.length });
       for (const u of on) {
+        auraBuff(b, u, 'ab:cjhot', e2.base.bat || 1, {}, null, true, 'buff:enemy_10054_cjhot/enemy_cjhot_t[aoe]');   // its aura's buff: the effect alone
         hurt(b, e2, u, e2.s.atk * (T(ab, 'aoe.atk_scale') ?? 1), 'arts');
         elem(b, e2, u, 'burn', e2.s.atk * (T(ab, 'aoe.ep_damage_ratio') ?? 0));
       }

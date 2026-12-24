@@ -81,7 +81,7 @@ export const ISLAND_REACH = 9;
 /**
  * The config of a sandbag battle.
  * @typedef {{ fieldId?: string, stage: Bag, chessId: string, skillIndex?: number|null, moduleId?: string|null, dir?: string,
- *   op?: { row: number, col: number }, bags?: { row: number, col: number }[], enemyKey?: string, bag?: object,
+ *   op?: { row: number, col: number }, bags?: { row: number, col: number }[], enemyKey?: string, bag?: object, grant?: string | null,
  *   diy?: object, items?: string[], tokens?: { tokenId: string, row: number, col: number }[],
  *   blockers?: { chessId: string, row: number, col: number, dir?: string }[],
  *   spAuto?: () => boolean, seed?: number, logger?: object }} SandbagCfg
@@ -202,6 +202,7 @@ export function createSandbagBattle(sim, baseDs, cfg) {
   // a sandbag on the operator's tile only off-centre (defaultBags' blocked placement); off the island never
   const spawns = (cfg.bags || DEFAULT_BAGS).filter((b) => inArena(Math.round(b.row), Math.round(b.col)) && !busy(b.row, b.col)).map((b) => ({
     time: 0, enemyKey: raw.key, pos: [b.row, b.col], route: bagRoute(Math.round(b.row), Math.round(b.col), motion), tag: SANDBAG_TAG, countInTotal: false,
+    ...(cfg.grant ? { mods: { grant: cfg.grant } } : null),   // a 赋予 card's effect on it (shared/ascensionCards.js)
   }));
   const spAuto = typeof cfg.spAuto === 'function' ? cfg.spAuto : () => true;
   return new sim.Battle({

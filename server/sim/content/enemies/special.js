@@ -12,7 +12,7 @@ import {
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
 import {
-  runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, lowHpBuff, deathBoom, setFloat, float,
+  BUFF_OF, runWhenHit, taunt, maxTargets, ep, spSkill, spSkillHit, blockerOnly, reachTargets, lowHpBuff, deathBoom, setFloat, float,
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3, talentShotSpot, boomLife,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
@@ -748,7 +748,7 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
     spawn(b, e, a) { a.r = T(ab, 'takeDmg.range_radius') ?? 1.7; a.share = T(ab, 'takeDmg.damage_scale') ?? 0; stOf(b).chalices = (stOf(b).chalices ?? 0) + 1; },
     death(c, b) { stOf(b).chalices = Math.max(0, (stOf(b).chalices ?? 1) - 1); },
   }],
-  enemy_1025_reveng: (ab) => [lowHpBuff(0.5, { atkPct: T(ab, 'atkup.atk') ?? 0 }, 'ab:lowhp', 'buff:reveng_t_atkup')],     // 寻仇者 · ATK up below half HP
+  enemy_1025_reveng: (ab) => [lowHpBuff(0.5, { atkPct: T(ab, 'atkup.atk') ?? 0 }, 'ab:lowhp', BUFF_OF.revenge)],     // 寻仇者 · ATK up below half HP
   enemy_1021_bslime: (ab) => [deathBoom({ scale: T(ab, 'boom.atk_scale') ?? 0, r: BSLIME_BOOM.r, proj: 'Boom', ability: 'boom' })],   // 高能源石虫 · death: phys blast 1 s after
   enemy_1067_snslime: kitIceSlime,                                   // 冰爆源石虫 · death: phys blast + cold
   enemy_1067_snslime_2: kitIceSlime,                                 // 冰爆源石虫·α (规程) · same (EN prefab: the same Boom talent)

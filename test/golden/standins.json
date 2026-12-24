@@ -124,7 +124,7 @@
         "enemy_9010_acpupp": [12,0,11,7227,66924]
       },
       "hooks": [1,104,5700,541,541,1937,1941,0,46,97,10,10,0,16864,0,40,80,51,1,46,1,0,14],
-      "events": {"atk":553,"deploy":24,"die":46,"dmg":1941,"engage":11,"face":11,"fx":89,"layer":1,"leak":51,"skill":20,"spawn":92,"status":54,"swing":555,"voidHit":14},
+      "events": {"atk":553,"deploy":24,"die":46,"dmg":1941,"engage":11,"face":11,"fx":89,"layer":1,"leak":51,"skill":20,"spawn":92,"status":60,"swing":555,"voidHit":14},
       "fx": {"aoe":5,"dodge":14,"dp":6,"enemySkill":1,"explode":26,"garrison":1,"garrisonGrant":1,"phase":3,"stacks":1,"summon":30,"zone":1},
       "snaps": "b5955afa 77d313d8 0a317bca 2466d1ec 9b311f7e 0cba1494 cdd76f5e ead67c1b 688b8853 074e190c 891eb6fe 695d0d3f 2e78836b b6acb262 35e0c31f 9197119e 46c512fa 6f4bc359 a813f008"
     },

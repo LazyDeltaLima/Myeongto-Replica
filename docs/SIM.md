@@ -688,7 +688,8 @@ mods, flags, onTick(ctx), interval, onExpire(ctx), onRemove(ctx), tags, shield, 
   PHYSICAL_AND_MAGICAL — true damage passes); none = every type (PRTS 术语释义 屏障 "若无特殊说明，屏障可吸收全种类伤害"). Shields are spent in the buff list's order: `prio` (the official buff's event priority, `constants.js BUFF_PRIO`) keeps the higher ones first, equal ones oldest first (斥罪's 律法卫士, −1000, after the others).
 - `visible: true` emits `['status', id, key, 1/0]` client events. `battle.removeBuff(unit, key|buff)`. `fxTag` rides the on-event
   as `{ fx }` (a hint for the client's buff effect); an enemy's own status that stands for one of its client buffs names them
-  `'buff:<client buff key>|…'` (docs/rules/fx.md 「적 상태의 버프 이펙트」).
+  `'buff:<client buff key>|…'` (docs/rules/fx.md 「적 상태의 버프 이펙트」); `'buff:<enemy id>/<key>'` names that enemy's
+  buff whoever wears it (`content/enemies/archetypes.js BUFF_OF`).
 - `removeBuff` fixes the matching instances in reverse order, then locates each in the current buff list before
   removing it. Synchronous `onRemove` may remove other buffs: an absent candidate is skipped, its callback is not
   repeated, and this call returns only its own actual removal count (null unit / no match = 0). Callbacks observe

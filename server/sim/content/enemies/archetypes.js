@@ -167,20 +167,32 @@ const resist = (immune = []) => ({
 /** @param {...string} keys @returns {EnemyAbility} */
 const immuneTo = (...keys) => ({ spawn(b, e, a, ab) { ab.immune = new Set([...(ab.immune || []), ...keys]); } });
 
-/** Aura on other enemies within r: timed buff refreshed every iv s. @param {number} r @param {string} key @param {Record<string, number>} mods @param {boolean} [sil] @param {number} [iv] @returns {EnemyAbility} */
-const enemyAura = (r, key, mods, sil = true, iv = 0.5) => ({
+/**
+ * The client buffs whose effect an official enemy's ability shows on the unit it is put on, as a status's `fxTag`
+ * ('buff:<the enemy>/<its client buff key>': render/fxgame.js enemyBuffFx reads that enemy's binding, whoever wears the
+ * buff). The enemies' own kits and the 赋予 cards that give the same ability (grants.js) name them from here.
+ */
+const BUFF_OF = Object.freeze({
+  delay: 'buff:enemy_1042_frostd/frostd_t_attack_speed_down',   // 寒霜: the operator slowed
+  defUp: 'buff:enemy_1017_defdrn/defdrn_t_defup',               // 御4: the enemy given DEF
+  bleed: 'buff:enemy_1270_nhstlk/enemy_nhstlk_talent',          // 逐腐兽: the operator bleeding
+  revenge: 'buff:enemy_1025_reveng/reveng_t_atkup',             // 寻仇者: itself at half HP
+});
+
+/** Aura on other enemies within r: timed buff refreshed every iv s; `fxTag` (BUFF_OF): the effect it shows on them. @param {number} r @param {string} key @param {Record<string, number>} mods @param {string | null} [fxTag] @param {boolean} [sil] @param {number} [iv] @returns {EnemyAbility} */
+const enemyAura = (r, key, mods, fxTag = null, sil = true, iv = 0.5) => ({
   sil, iv,
-  tick(b, e) { for (const o of b.enemiesInRadius(e.x, e.y, r)) if (o !== e) auraBuff(b, o, key, iv, mods); },
+  tick(b, e) { for (const o of b.enemiesInRadius(e.x, e.y, r)) if (o !== e) auraBuff(b, o, key, iv, mods, null, !!fxTag, fxTag); },
 });
 
 /**
  * Aura on allies within r — every ally there, 隐匿 ones included: its one user, 寒霜, is PRTS's own example of an enemy
  * debuff that "无视隐匿状态起作用" (PRTS 作战机制 §隐匿与Buff的关系: "敌方寒霜的攻速下降Debuff").
- * @param {number} r @param {string} key @param {Record<string, number>} mods @param {boolean} [sil] @param {number} [iv] @param {Record<string, boolean> | null} [flags] @returns {EnemyAbility}
+ * @param {number} r @param {string} key @param {Record<string, number>} mods @param {string | null} [fxTag] @param {boolean} [sil] @param {number} [iv] @returns {EnemyAbility}
  */
-const allyAura = (r, key, mods, sil = true, iv = 0.5, flags = null) => ({
+const allyAura = (r, key, mods, fxTag = null, sil = true, iv = 0.5) => ({
   sil, iv,
-  tick(b, e) { for (const u of b.alliesInRadius(e.x, e.y, r)) auraBuff(b, u, key, iv, mods, flags, true); },
+  tick(b, e) { for (const u of b.alliesInRadius(e.x, e.y, r)) auraBuff(b, u, key, iv, mods, null, true, fxTag); },
 });
 
 /**
@@ -816,7 +828,7 @@ function bleedOnHit(dmg, dur) {
     dealt(c, b, e) {
       if (!(dmg > 0 && dur > 0)) return;
       b.addBuff(c.target, {
-        key: 'ab:bleed', duration: dur, refresh: 'replace', interval: 1, visible: true,
+        key: 'ab:bleed', duration: dur, refresh: 'replace', interval: 1, visible: true, fxTag: BUFF_OF.bleed,
         onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e, unit, { amount: dmg, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'bleed'] }),
       });
     },
@@ -1095,7 +1107,7 @@ const kitPolluted = (ab) => [{
 
 // used by the other enemy modules (content/enemies.js and content/enemies/*.js)
 export {
-  stealth, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
+  BUFF_OF, stealth, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
   noAirTargets, resist, immuneTo, spSkill, spPool, spSkillHit, stunSkill, blockerOnly, reachTargets, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
   unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, bleedOnHit, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,
