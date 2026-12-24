@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-silent.js — 赫默 (char_108_silent) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { releaseSkillSummon } from '../../tokens.js';
+import { releaseSkillSummon, holdSpWhileStockFull } from '../../tokens.js';
 import { num, talentBb, traitBb, installAura } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
@@ -36,11 +36,7 @@ export default {
       },
       install(battle, unit) {
         if (unit.def?.skill?.id !== 'skchr_silent_2') return;
-        // 阻回 while the stock is full (refreshed every tick; gone a tick after a drone takes the field)
-        battle.on('tick', () => {
-          if (!unit.alive || !unit.deployed || !((unit.mem.summonStock?.[tokId] ?? 0) >= cnt)) return;
-          battle.addBuff(unit, { key: 'silent:stockFull', duration: 2 * battle.dt, refresh: 'extend', flags: { noSp: true } });
-        }, { owner: unit });
+        holdSpWhileStockFull(battle, unit, tokId, { cap: cnt });   // 阻回 while the stock is full
       },
       talents: [{ install(battle, unit) {
         const v = num(t.attack_speed);

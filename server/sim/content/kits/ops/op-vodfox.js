@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-vodfox.js — 巫恋 (char_254_vodfox) kit, tier 3 (hidden).
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
-import { releaseSkillSummon } from '../../tokens.js';
+import { releaseSkillSummon, holdSpWhileStockFull } from '../../tokens.js';
 import { num, defOf, talentBb, aura } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
@@ -21,6 +21,10 @@ export default {
           kind: 'instant',
           onStart({ battle, unit }) { releaseSkillSummon(battle, unit, tokenId); },
         },
+      },
+      // her SP stops while the doll is in stock, until it takes the field (skchr_vodfox_2 `_stopSpWhenTokenIsFull` 1, as 赫默's S2)
+      install(battle, unit) {
+        if (unit.def?.skill?.id === 'skchr_vodfox_2') holdSpWhileStockFull(battle, unit, tokenId);
       },
       talents: [{ install(battle, unit) {
         aura(battle, unit, {

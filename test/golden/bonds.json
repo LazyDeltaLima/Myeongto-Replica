@@ -1703,10 +1703,10 @@
         ["p1",9,"token","token_10000_silent_healrb",null,null,1000,0,139,0,0,0,2115,29,null]
       ],
       "enemies": {"enemy_1116_liprr":[11,11,0,1073,54450],"enemy_1116_liprr_2":[4,4,0,1431,27000],"enemy_1118_lidbox_2":[2,2,0,3361,17100]},
-      "hooks": [1,28,2101,179,179,222,222,42,19,22,12,12,0,7973,1,21,17,0,1,19,0,0,0],
+      "hooks": [1,28,2101,179,179,222,222,42,19,22,12,12,0,7972,1,21,17,0,1,19,0,0,0],
       "events": {"atk":209,"castHit":2,"deploy":11,"die":22,"dmg":222,"engage":6,"face":6,"fx":71,"heal":42,"skill":24,"spawn":26,"status":80,"swing":184},
       "fx": {"aoe":1,"haul":28,"hunterReload":13,"liberate":4,"phase":5,"pull":14,"strike":2,"summon":2,"volley":2},
-      "snaps": "5de1e771 5be8d479 1b9bb242 ab4e9f3f a191d328 67ec9870 cb5f8277"
+      "snaps": "5de1e771 5be8d479 1b9bb242 ab4e9f3f a191d328 17aad2d6 19a6f51e"
     },
     "bond-visiShip-high": {
       "about": "远见 high: tier 1 layers 999; chess_char_4_17_b chess_char_4_18_b chess_char_3_03_b chess_char_4_19_b chess_char_4_16_b chess_char_2_02_b chess_char_4_20_b chess_char_4_21_b token_10000_silent_healrb",

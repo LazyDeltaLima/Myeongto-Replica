@@ -448,7 +448,26 @@ export function releaseSkillSummon(battle, owner, tokenId, { cap = 1 } = {}) {
   if (!pieces.length) return;
   const stock = owner.mem.summonStock || (owner.mem.summonStock = {});
   stock[tokenId] = Math.min(Math.max(1, Math.floor(num(cap, 1))), (stock[tokenId] || 0) + 1);
+  owner.mem.stockHold?.();   // (holdSpWhileStockFull: from this cast on, not a tick later)
   for (const p of pieces) if (!p.redeployTry) dockWait(battle, p);
+}
+
+/**
+ * The owner's SP recovery stops while its skill's stock of `tokenId` is full, until one is spent (the client's
+ * `CastTokenSkill.UpdateSpRecovery`: with the prefab's `_stopSpWhenTokenIsFull` the skill holds its owner's SP recovery
+ * while the summon's card is full, whatever its ability does — skchr_silent_2, skchr_vodfox_2; PRTS 赫默 S2 备注
+ * 「医疗探机库存达到上限后赫默获得阻回，直到库存被消耗为止」). Refreshed every tick, gone a tick after a piece takes the field.
+ * docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」.
+ * @param {Battle} battle @param {Unit} unit @param {string} tokenId @param {{ cap?: number }} [opts]
+ */
+export function holdSpWhileStockFull(battle, unit, tokenId, { cap = 1 } = {}) {
+  const full = Math.max(1, Math.floor(num(cap, 1)));
+  const hold = () => {
+    if (!unit.alive || !unit.deployed || !((unit.mem.summonStock?.[tokenId] ?? 0) >= full)) return;
+    battle.addBuff(unit, { key: 'skill:stockFull', duration: 2 * battle.dt, refresh: 'extend', flags: { noSp: true } });
+  };
+  unit.mem.stockHold = hold;   // releaseSkillSummon asks as the stock grows
+  battle.on('tick', hold, { owner: unit });
 }
 
 /** @param {Battle} battle @param {number} r @param {number} c */

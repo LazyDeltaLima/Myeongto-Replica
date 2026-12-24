@@ -1106,6 +1106,31 @@ test('3_15 巫恋: the doll placed in the prep phase deploys at the start, then 
   done(h);
 });
 
+// docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물 재고: skchr_vodfox_2 `_stopSpWhenTokenIsFull` (as 赫默's S2)
+test('3_15 巫恋: her SP stops while the doll is in stock (the previous one still up), and runs again once it took the field', () => {
+  const h = makeBattle({
+    defs: { enemies: { enemy_a: dummy('enemy_a', { def: 200, atk: 100 }) } }, timeLimit: 120,
+    units: [{ chessId: 'chess_char_3_15_b', row: 10, col: 3, uid: 1 }, { kind: 'token', tokenId: 'token_10006_vodfox_doll', ownerUid: 1, row: 10, col: 5, uid: 2 }],
+    enemies: [{ key: 'enemy_a', pos: [12, 4] }],
+  });
+  const u = h.unit(1), piece = h.unit(2);
+  h.step();
+  assert.ok(piece.alive, 'the board doll deploys once at the start');
+  const n0 = u.skill.activations;
+  fill(u);
+  assert.ok(h.runUntil(() => u.skill.activations === n0 + 1, 5), 'cast with the first doll still up');
+  assert.equal(u.mem.summonStock.token_10006_vodfox_doll, 1, 'one doll in stock');
+  h.run(3);
+  assert.ok(piece.alive, 'the first doll is still up');
+  assert.equal(u.skill.sp, 0, 'no SP while the stock is full (the kit holds it: op-vodfox.js install — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」)');
+  assert.ok(h.runUntil(() => !piece.alive, 20), 'its lifetime');
+  assert.ok(h.runUntil(() => piece.alive, piece.base.respawnTime + 1), 'the stocked doll takes the field once it is ready again');
+  assert.equal(u.mem.summonStock.token_10006_vodfox_doll, 0, 'the stock is spent');
+  h.run(1);
+  assert.ok(u.skill.sp > 0.5, 'her SP runs again');
+  done(h);
+});
+
 test('3_19 伺夜: the pack never takes a later board unit’s tile; a 狼群 piece placed in prep IS the pack (single effects)', () => {
   const id = 'chess_char_3_19_a', bb = BB(id), t1 = TB(id, 1);
   const a = makeBattle({ units: [{ chessId: id, row: 12, col: 3 }, { chessId: 'chess_char_3_16_a', row: 12, col: 4 }], timeLimit: 20 });
