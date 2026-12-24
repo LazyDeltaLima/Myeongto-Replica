@@ -559,7 +559,7 @@ sim: `skills.js trigSearch` — `_trigCast`(아래 자동 스킬)와 왕의 바�
 - **블레이즈 디 이그나이팅 스파크 S1**(`skchr_blaze2_1`): 트리거가 공격 범위 안의 오퍼레이터(자신 포함)라 적이 없어도 SP가 차면 켜지고, 대상은 트리거가 쥔 아군(최대 HP 높은 순)이다.
 - **울피아누스 S1**(`skchr_ulpia_1`): 저지 중인 적 또는 스킬 범위 `3-2`의 지상 적. 공격 범위보다 먼 적에게도 켜진다.
 - 티피 S2(`skchr_tippi_2`)는 `NeverTrigger`라 트리거로는 켜지지 않는다: 버프 `tippi_s_2[trigger]`가 피해를 받기 직전(`ON_APPLYING_MODIFIER`)에, 기본 모드일 때만(`CheckUnitCurrentMode` 0 — 이륙·착륙 중이 아님) 켠다(키트의 `hit`).
-- 남은 자동 스킬(`demkni_2`·`cello_1`·`tocka_1`·`tocka_2`·`oxi_1`·`oxi_2`)은 아직 공격 직전에 켠다 [추정: 아직 클라와 대조하지 않음]. 재발 방지: `test/sim/auto-trig-cast.test.js`(전수 + 예외 목록).
+- 남은 자동 스킬(`demkni_2`·`cello_1`·`tocka_1`·`tocka_2`·`oxi_1`·`oxi_2`)은 아직 공격 직전에 켠다 [추정·미조사: 키트의 시전 자리를 아직 프리팹과 대조하지 않음]. 재발 방지: `test/sim/auto-trig-cast.test.js`(전수 + 예외 목록).
 **조건이 붙은 트리거**(같은 날, `SelectorTriggerWithCertainCondition.Search`): 조건과 기반의 `Search`를 둘 다 하므로 조건이 거짓이어도 찾기와 주기는 돈다. 이 모드의 스킬에서는 왕의 바둑돌 셋뿐이고
 조건은 「주인이 `_buffKeys`를 모두 지님」 하나다 → `trig.hasBuff`. SP·이상 상태·버프 제외·「하나라도」 조건은 추출기가 `sel` '?'로 두어 자료 생성이 멈춘다. `AdvancedSelectorBaseOnOwnerTile`은 후보 가운데
 뿌리 칸이 주인 칸인 것만 남긴다(`OnPostFilter`; `_filterEnemyMassLevel`이 꺼져 있으면 `_massLevelCondType`은 뜻이 없다) → `trig.ownTile`.
