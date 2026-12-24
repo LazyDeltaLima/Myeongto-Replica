@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""How each pool skill is cast, from the local client's skill prefabs (battle/prefabs/[uc]skills.ab).
+"""How each pool skill is cast, from the local client's skill prefabs (battle/prefabs/[uc]skills.ab) — the operators'
+skills and their summons' (data/tokens.json, backups.json `tokens`: sktok_…; tools/build-data.mjs folds a summon's row into
+its skill record only for the kits read against it, TOKEN_SKILL_CAST).
 
 A skill prefab's root MonoBehaviour is its skill class (docs/rules/sim.md 「즉발 스킬의 시전」):
   * `ReplacementSkill` (it has `_cancelIfSearchTargetFailed`) — the cast replaces the unit's next attack: that attack goes
@@ -63,6 +65,7 @@ from attack_timing import link_fields, put_traces  # noqa: E402
 from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys, skin_mixes  # noqa: E402
 from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
+from op_projectiles import summons, token_skills  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-skill-cast.json'
@@ -764,6 +767,16 @@ def resolve_clips(entry, keys):
             sub['chan'] = {k: keys.get(v, v) if isinstance(v, str) else v for k, v in sub['chan'].items()}
 
 
+def token_keys():
+    """{ summon id: { animKey: clip name } } of the summons' default models (`.cache/anim-keys.json` `tokens`, anim_keys.py;
+    {} without it), as client_path.py skin_keys's for the operators."""
+    path = ROOT / '.cache/anim-keys.json'
+    if not path.exists():
+        return {}
+    toks = json.loads(path.read_text(encoding='utf-8')).get('tokens') or {}
+    return {t: (v.get('skin') or {}).get('keys') or {} for t, v in toks.items()}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--client', action='append', help='an Arknights_Data folder (repeatable; default: EN, then CN — client_path.py)')
@@ -773,8 +786,17 @@ def main():
     want = set()
     for prefabs in char_skill_prefabs().values():
         want.update(p for p in prefabs if p)
+    # the summons' skills too (data/tokens.json, backups.json `tokens`: 铁钳号·原型机 sktok_ironmn_pile3, 魂灵之影
+    # sktok_wisdel_wward …) — a summon's skill is a skill prefab cast the same way; an --id run reads its operators' summons'
+    owned = summons()
     if args.id:
         want = skills_of(args.id, char_skill_prefabs())
+        owned = summons(args.id)
+    token_owner = {}
+    for tid in sorted(owned):
+        for sid in sorted(token_skills({tid: owned[tid]})):
+            token_owner.setdefault(sid, tid)
+    want |= set(token_owner)
     comps, templates, klass = {}, {}, {}
     for client in clients(args.client):
         for k, v in buff_templates(client).items():
@@ -797,8 +819,9 @@ def main():
     if not comps:
         sys.exit('no skill read')
     out = {}
-    table, mixes = skin_keys(), skin_mixes()
-    owner = {p: cid for cid, prefabs in char_skill_prefabs().items() for p in prefabs if p}
+    table, mixes = {**token_keys(), **skin_keys()}, skin_mixes()
+    # (a skill an operator and a summon share — 公用技能 skcom_… — keeps the operator's key table)
+    owner = {**token_owner, **{p: cid for cid, prefabs in char_skill_prefabs().items() for p in prefabs if p}}
     for sid in sorted(comps):
         e = skill_entry(sid, comps[sid], templates, klass.get(sid))
         if e:

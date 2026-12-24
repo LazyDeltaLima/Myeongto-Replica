@@ -17,8 +17,9 @@
 // 迷彩」; a 孤立 她 is not selected) — no distance polling.
 // 魂灵之影 (shadowKit): no attack; once its skill is ready and a targetable GROUND enemy stands in her range (PF
 // sktok_wisdel_wward SkillTrigger `_targetMotion 1`, `_fetchHost 1`; PRTS 「不可对空」) it casts on one — unmarked first
-// (`_withoutThisBuff` wisdel_t_1[bomb]), then the usual target order; 0-2 SP to the SHADOW itself as it casts (BT
-// token_wisdel_skill_end ModifySp _targetType BUFF_OWNER, forced) — not to her. Its skill's ability fires
+// (`_withoutThisBuff` wisdel_t_1[bomb]), then the usual target order; 0-2 SP to the SHADOW itself as its skill ends (BT
+// token_wisdel_skill_end ModifySp _targetType BUFF_OWNER, forced; the prefab's BuffAfterSkill) — not to her. Its skill's
+// ability (0.2 s, the SP held meanwhile; the enemy taken as it strikes, the cost back when there is none) fires
 // projectile_chr_wisdel_token (`_mountPointType` MUZZLE, `_animKey` Attack, `_waitForAttackEvent` 1) at its Attack clip's
 // OnAttack frame by its record (data `skillShots.sktok_wisdel_wward`: the muzzle → the enemy's hit point at `_speed` 15,
 // shared/tier1.js shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」), and where it reaches: arts (its ATK), 停顿, her 残影.
@@ -107,7 +108,7 @@ function shadowTarget(battle, owner, t) {
 
 /**
  * 魂灵之影: no attack; its skill (cast by its own tick once ready, with a ground enemy in 维什戴尔's range) shoots one enemy
- * (header): arts (its ATK), 停顿, her 残影 where its shot reaches; 0-2 SP to itself as it casts.
+ * (header): arts (its ATK), 停顿, her 残影 where its shot reaches; 0-2 SP to itself as its skill ends.
  * @param {Record<string, unknown>} bb @returns {KitSpec}
  */
 function wisdelWard(bb) {
@@ -118,33 +119,46 @@ function wisdelWard(bb) {
       trigger: 'NEVER', // cast by the install below (her range, ground only — the data rule cannot see it)
       onStart({ battle, unit }) {
         const owner = unit.ownerUnit;
-        const t = unit.mem.wisdelTarget;
-        unit.mem.wisdelTarget = null;
-        if (live(owner) && t && t.alive) {
-          // projectile_chr_wisdel_token by its record (tools/build-data.mjs tokenSkillShots), at its clip's OnAttack frame
-          // (none when the shade or the enemy is gone by then); a shot whose enemy falls on the way fizzles
+        const sk = /** @type {NonNullable<Unit['skill']>} */ (unit.skill);
+        // the skill ability (RangedAttack, `_timeMode` 2: 0.2 s, its Attack clip fitted to it) by the skill's cast record
+        // (data `cast`, tools/build-data.mjs tokenVariant): it strikes at the clip's OnAttack frame and is cast — the
+        // SP held — until its action ends (skills.js castTiming, _spHeld)
+        const { strike, action } = sk.castTiming();
+        let ended = false;
+        // token_wisdel_skill_end: an integer of [sp_min, sp_max) to the shadow (BUFF_OWNER), forced (reason 'init') — the
+        // prefab's BuffAfterSkill puts it as the skill ends: when its ability is no longer cast
+        const end = () => {
+          if (ended) return;
+          ended = true;
+          const sp = Math.floor(spMin + battle.rng() * Math.max(0, spMax - spMin));
+          if (sp > 0) sk.gainSp(sp, 'init');
+        };
+        battle.after(strike, () => {
+          if (!live(unit)) return;
+          // the target is taken as the ability strikes (`_selectTargetTiming` 1), by the selector that let it cast; none: the
+          // ability ends for want of a target before its first spell, and the cost comes back as a forced SP modifier
+          // (CastSkill `_recoverSpIfNoTarget`; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급)
+          const t = live(owner) ? shadowTarget(battle, owner, unit) : null;
+          if (!t) { sk.gainSp(sk.spCost, 'refund', false, { ignoreLock: true }); end(); return; }
+          // projectile_chr_wisdel_token by its record (tools/build-data.mjs tokenSkillShots); a shot whose enemy falls on the
+          // way fizzles
           const shot = unit.def?.skillShots?.[unit.def?.skill?.id ?? ''] ?? null;
-          battle.after(Number(shot?.at) || 0, () => {
-            if (!live(unit) || !t.alive) return;
-            const { speed, ends, flight } = shotPath(unit, shot, t);
-            // src: the effects are in her bundles (kitofficial.js), the line from the shade's muzzle (`mount`) over the sim's
-            // `flight` at the record's `speed`; its sounds: the skill's RangedAttack ON, then its shot's HIT as it reaches
-            battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id, mount: shot?.mp, flight, speed, k: ['wisdel:tokenon', ['wisdel:token', flight]] });
-            battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'none', source: unit,
-              onHit: (/** @type {ShotHit} */ c) => {
-                const e = c.target;
-                if (!e || !e.alive) return;
-                battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'arts', isSkill: true, tags: ['summon'] });
-                if (e.alive) {
-                  battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
-                  battle.addBuff(e, { key: markKey(owner), duration: Infinity, source: owner, visible: true });
-                }
-              } });
-          }, { owner: unit });
-        }
-        // token_wisdel_skill_end: an integer of [sp_min, sp_max) to the shadow (BUFF_OWNER), forced (reason 'init')
-        const sp = Math.floor(spMin + battle.rng() * Math.max(0, spMax - spMin));
-        if (sp > 0) unit.skill?.gainSp(sp, 'init');
+          const { speed, ends, flight } = shotPath(unit, shot, t);
+          // src: the effects are in her bundles (kitofficial.js), the line from the shade's muzzle (`mount`) over the sim's
+          // `flight` at the record's `speed`; its sounds: the skill's RangedAttack ON, then its shot's HIT as it reaches
+          battle.fx('burst', { x: t.x, y: t.y, id: unit.id, src: owner.id, target: t.id, mount: shot?.mp, flight, speed, k: ['wisdel:tokenon', ['wisdel:token', flight]] });
+          battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'none', source: unit,
+            onHit: (/** @type {ShotHit} */ c) => {
+              const e = c.target;
+              if (!e || !e.alive) return;
+              battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'arts', isSkill: true, tags: ['summon'] });
+              if (e.alive) {
+                battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
+                battle.addBuff(e, { key: markKey(owner), duration: Infinity, source: owner, visible: true });
+              }
+            } });
+        }, { owner: unit });
+        battle.after(action, () => { if (live(unit)) end(); }, { owner: unit });
       },
     },
     trait: { noAttack: true },
@@ -153,9 +167,8 @@ function wisdelWard(bb) {
       battle.on('tick', () => {
         const sk = t.skill, owner = t.ownerUnit;
         if (!live(t) || !sk || !sk.ready || sk.active || !t.canAct || t.s.flags.silence || !live(owner)) return;
-        const e = shadowTarget(battle, owner, t);
-        if (!e) return;
-        t.mem.wisdelTarget = e;
+        if (battle.time < sk.nextCastAt - 1e-9) return;   // (its skill ability's cooldown: skills.js _paceInstant)
+        if (!shadowTarget(battle, owner, t)) return;
         sk.activate('DEFAULT');
       }, { owner: t });
       battle.on('death', (c) => { // its 迷彩 on her lasts while it lives

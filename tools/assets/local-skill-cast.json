@@ -1,5 +1,11 @@
 {
  "skills": {
+  "skchr_acmedc_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
   "skchr_acrbot_1": {
    "ability": null,
    "born": 0,
@@ -5894,6 +5900,360 @@
    "cls": "cast",
    "reset": 0,
    "state": 0
+  },
+  "skcom_withdraw": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_beewax": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 0,
+    "max": -1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_bgsnow_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "sktok_bgsnow_2": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 1.6,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "pre": 0,
+    "time": 0,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
+   "need": [
+    {
+     "extend": 0,
+     "min": 1,
+     "motion": 3,
+     "post": 4,
+     "sel": "range",
+     "side": 2
+    }
+   ],
+   "reset": 0,
+   "state": 1
+  },
+  "sktok_bgsnow_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "sktok_cqbw_token": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 1.5,
+    "cdKey": "duration",
+    "face": 2,
+    "max": -1,
+    "pre": 1.5,
+    "time": 2,
+    "wait": 0
+   },
+   "born": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 1,
+    "post": 0,
+    "sel": "range",
+    "side": 2
+   }
+  },
+  "sktok_ebnhlz_token": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 0.93,
+    "cdKey": "duration",
+    "face": 2,
+    "max": -1,
+    "pre": 0.93,
+    "time": 2,
+    "wait": 0
+   },
+   "born": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 1,
+    "post": 0,
+    "sel": "range",
+    "side": 2
+   }
+  },
+  "sktok_ironmn_pile3": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 2,
+    "max": 1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
+   "reset": 0,
+   "state": 0,
+   "trig": {
+    "exclSelf": 1,
+    "extend": 0,
+    "filter": 1,
+    "min": 1,
+    "motion": 3,
+    "post": 4,
+    "sel": "range",
+    "side": 1
+   }
+  },
+  "sktok_mcgraf": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_mlyss_wtrman_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_mlyss_wtrman_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_mlyss_wtrman_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_mtship_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0,
+   "word": 0
+  },
+  "sktok_nearl2_3": {
+   "ability": {
+    "anim": "",
+    "cd": 0.1,
+    "cdKey": "duration",
+    "face": 1,
+    "max": -1,
+    "pre": 0,
+    "time": 2,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_necras_skeltn_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1,
+   "trig": {
+    "extend": 1,
+    "min": 0,
+    "motion": 1,
+    "post": 4,
+    "sel": "blocked",
+    "side": 2
+   }
+  },
+  "sktok_phatm2_encdool_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_rosmon": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 0,
+    "max": -1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_skadi2_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 1,
+   "state": 0
+  },
+  "sktok_skadi2_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 1,
+   "state": 0
+  },
+  "sktok_skadi2_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 1,
+   "state": 0
+  },
+  "sktok_swire2_gdtrap": {
+   "word": 0
+  },
+  "sktok_vodfox_token": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "sktok_wang_1": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": -1,
+    "pre": 0,
+    "time": 0,
+    "wait": 0
+   },
+   "cls": "cast",
+   "reset": 0,
+   "state": 0,
+   "trig": {
+    "sel": "?"
+   }
+  },
+  "sktok_wang_2": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": -1,
+    "pre": 0,
+    "time": 0,
+    "wait": 0
+   },
+   "cls": "cast",
+   "reset": 0,
+   "state": 0,
+   "trig": {
+    "sel": "?"
+   }
+  },
+  "sktok_wang_3": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": -1,
+    "pre": 0,
+    "time": 2,
+    "wait": 0
+   },
+   "cls": "cast",
+   "reset": 0,
+   "state": 0,
+   "trig": {
+    "sel": "?"
+   }
+  },
+  "sktok_weedy_token": {
+   "ability": {
+    "anim": "Skill",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "link": {
+     "bare": 1,
+     "trace": 1
+    },
+    "max": 1,
+    "pre": 0,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
+   "reset": 0,
+   "state": 1
+  },
+  "sktok_wisdel_wward": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 0.2,
+    "cdKey": "duration",
+    "face": 1,
+    "max": -1,
+    "pre": 0,
+    "time": 2,
+    "wait": 1
+   },
+   "cls": "cast",
+   "hit": {
+    "": "shot"
+   },
+   "reset": 0,
+   "state": 0,
+   "trig": {
+    "extend": 0,
+    "filter": 1,
+    "min": 1,
+    "motion": 1,
+    "post": 4,
+    "rangeId": "0-1",
+    "sel": "range",
+    "side": 2
+   }
   }
  }
 }

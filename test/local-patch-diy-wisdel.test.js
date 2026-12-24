@@ -181,6 +181,36 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
   });
 
+  test('a shadow\'s skill ability holds its SP while it is cast (0.2 s), the 0-2 SP come as the skill ends, and the cost comes back when no enemy is left at the strike (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)', () => {
+    const h = arena(0);
+    const u = h.unit(1);
+    h.run(1);
+    const [w] = shadesOf(h, u);
+    const sk = w.skill;
+    assert.deepEqual([sk.cast?.mode, sk.cast?.time, sk.cast?.cd], ['free', 2, 0.2], 'its skill carries the client\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST)');
+    const post = h.spawn('enemy_post', { pos: [10, 7] });
+    let gifts = 0;
+    for (let i = 1; i <= 6; i++) {
+      sk.gainSp(99, 'init');
+      assert.ok(h.runUntil(() => sk.activations === i, 1), `cast ${i}`);
+      h.run(0.1);
+      assert.equal(sk.sp, 0, `cast ${i}: no SP 0.1 s into the cast — the recovery is held and token_wisdel_skill_end waits for the skill's end`);
+      h.run(0.2);
+      assert.ok(sk.sp > 0, `cast ${i}: the recovery runs again after the cast`);
+      gifts += Math.floor(sk.sp);
+    }
+    assert.ok(gifts > 0, 'token_wisdel_skill_end gave SP after a cast');
+    // the enemy gone between the cast and the strike: nothing leaves, the cost is back (forced: the cast still holds the SP)
+    sk.gainSp(99, 'init');
+    assert.ok(h.runUntil(() => sk.activations === 7, 1), 'cast 7');
+    const shots = h.eventsOf('fx').filter((x) => x[1] === 'burst' && x[4].id === w.id).length;
+    post.alive = false;
+    h.run(0.1);
+    assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'burst' && x[4].id === w.id).length, shots, 'no shot without an enemy at the strike');
+    assert.ok(sk.sp >= sk.spCost - 1e-9 && sk.ready, `the cost is back at the strike (CastSkill \`_recoverSpIfNoTarget\`): ${sk.sp} of ${sk.spCost}`);
+    assert.equal(h.b.errors.length, 0, h.b.errors[0]?.error?.message);
+  });
+
   test('D8: S3 — the first shadow of the cast starts with `sp` (3) SP, the second with none', () => {
     const h = arena(2);
     const u = h.unit(1);

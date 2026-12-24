@@ -418,6 +418,27 @@ test('铁钳号·原型机\'s skill (5 SP, an enemy in its 3-13, flyers too): �
   }
 });
 
+test('铁钳号·原型机\'s skill ability holds its SP while it is cast: no 受击回复 through its Attack clip, the next cast no sooner than the clip (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)', () => {
+  const { h, devs } = field({ tier: 6, elite: true, skill: 2, row: 12, col: 3, pieces: [[10, 5]] });
+  const [c] = devs;
+  const cast = c.skill.cast;
+  assert.deepEqual([cast?.mode, cast?.time, cast?.clip], ['free', 1, 'Attack'], 'its skill carries the client\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST)');
+  assert.ok(cast.dur > 0.2, 'its clip\'s length');
+  h.spawn('enemy_dummy', { pos: [10, 7] });
+  c.skill.gainSp(99);
+  assert.ok(h.runUntil(() => c.skill.activations === 1, 1), 'cast');
+  const t0 = h.b.time;
+  assert.equal(c.skill.gainSp(1, 'hurt'), 0, 'a hit during the cast gives no SP');
+  c.skill.gainSp(99, 'init');   // (forced: a full bar during the cast)
+  h.run(cast.dur - 0.1);
+  assert.equal(c.skill.activations, 1, 'no second cast while its ability is cast');
+  assert.ok(h.runUntil(() => c.skill.activations === 2, 0.2), 'cast again once the clip has played');
+  assert.ok(h.b.time - t0 >= cast.dur - h.b.dt - 1e-9, `the second cast ${(h.b.time - t0).toFixed(3)} s after the first: the clip ${cast.dur}`);
+  h.run(cast.dur + 0.1);
+  assert.equal(c.skill.gainSp(1, 'hurt'), 1, 'a hit after the cast gives its SP');
+  done(h);
+});
+
 test('CRA-X: stage 3 节约经费 "当白铁周围8格存在自身装置时技力回复速度+0.2/秒" (one effect) — none at stage 1, none with the device outside his x-4', () => {
   for (const [tier, mod, want] of [[5, X, 0], [6, X, 0.2], [6, Y, 0], [6, null, 0]]) {
     const f = label([tier, true, mod]);

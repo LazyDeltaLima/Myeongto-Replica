@@ -5316,6 +5316,7 @@
    "char_1035_wisdel spawn:born equipment_system_bombarder_buff_x → self",
    "char_1035_wisdel spawn:born wisdel_birth_01_start → self",
    "char_1035_wisdel status wisdel_camouflage_buff_01",
+   "enemy_1267_nhpbr_2 spawn:cast enemy_nhpbr_attack_start → self",
    "enemy_1270_nhstlk_2 spawn:cast enemy_nhstlk_attack_start → self",
    "token_10035_wisdel_wward spawn:born token_wisdel_birth_01_start → self",
    "token_10035_wisdel_wward spawn:tokAura token_wisdel_buff_01 → self"
@@ -5329,6 +5330,7 @@
    "- spawn chen3_skill_02_hit_04",
    "- spawn chen3_skill_02_hit_05",
    "- spawn chen3_skill_02_hit_06",
+   "- spawn chen3_skill_03_hit_04 → enemy",
    "- spawn common_enemy_hit_01 → ally",
    "- spawn enemy_tgshd_attack_hit → ally",
    "- spawn token_wisdel_attack_01_hit → enemy",

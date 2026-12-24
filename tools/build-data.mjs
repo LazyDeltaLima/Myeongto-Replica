@@ -1730,6 +1730,11 @@ function tokenVariant(ctx, tokenId, char, { phase, level, skillIndex, skillLevel
   if (skill) {
     skill.trigger = resolveTrigger(ctx, char, tokenId, sIdx, skill);
     skill.index = sIdx;
+    // how the client casts it, as an operator's skill (skillCast) — only where the summon's kit leaves the cast's time to the
+    // record (TOKEN_SKILL_CAST)
+    const cast = TOKEN_SKILL_CAST.has(skill.prefabId ?? skill.skillId)
+      ? skillCast(ctx, tokenId, skill, { sp: tokenSpine(ctx, tokenId), timing: ctx.attackTiming?.tokens?.[tokenId] }) : null;
+    if (cast) skill.cast = cast;
   }
   return {
     phase: ph, level: lv,
@@ -4583,6 +4588,13 @@ function poseFroms(ctx, spine, poses) {
  */
 const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 'selfIf']);
 /**
+ * The summons' skills whose record carries `cast` (tokenVariant): the ones whose kit was read against the client's cast
+ * — the skill ability's time paces the next cast and holds the SP while it is cast (server/sim/skills.js _paceInstant,
+ * _spHeld; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬). tools/assets/local-skill-cast.json has a row
+ * for every summon's skill; a kit that still times its cast by hand joins here once it is read against its row.
+ */
+const TOKEN_SKILL_CAST = new Set(['sktok_ironmn_pile3', 'sktok_wisdel_wward']);
+/**
  * A CastSkill's target trigger (`trig` of tools/assets/local-skill-cast.json, skill_cast.py trigger_entry) → the skill
  * record's `cast.trig`, which the automatic operations search before they cast the skill (`CastSkill.get_canCastCheck`;
  * server/sim/skills.js _trigFound, docs/rules/sim.md 「스킬 프리팹의 대상 트리거」): `sel`, `min`, and as read `side` / `motion` /
@@ -4649,7 +4661,7 @@ function closingChannel(s, c, sp) {
   return { begin: len(last.chan.begin), hit, end: len(last.chan.end), life: last.life, post: last.post ?? 0 };
 }
 
-function skillCast(ctx, charId, s) {
+function skillCast(ctx, charId, s, of = null) {
   const c = ctx.skillCast?.skills?.[s.prefabId] ?? ctx.skillCast?.skills?.[s.skillId];
   if (!c || (c.cls !== 'replace' && c.cls !== 'cast')) return null;
   const out = { mode: c.cls === 'replace' ? 'replace' : c.state ? 'state' : 'free' };
@@ -4678,14 +4690,15 @@ function skillCast(ctx, charId, s) {
   // target is the one it is cast at (server/sim/skills.js aimTarget → ai.js castFace)
   const aimBy = c.cls === 'cast' && Array.isArray(c.aimBy) ? c.aimBy.map((t) => skillTrig(ctx, s, t)).filter(Boolean) : [];
   if (aimBy.length) out.aimBy = aimBy;
-  const sp = ctx.manifest?.chars?.[charId]?.spine?.front;
+  // (`of`: a summon's default model and attack timing in place of an operator's — tokenVariant)
+  const sp = of ? of.sp : ctx.manifest?.chars?.[charId]?.spine?.front;
   // the begin clip of a 'state' cast (`begin` s): the Skill state plays it and starts the skill once it has played
   // (`BasicSkill.PlayBeginAnimation` waits the clip's length — none when the skeleton lacks it; server/sim/skills.js
   // _beginCast). The `beginDown` clip of a unit deployed facing down is as long in every pool skeleton, so it is not kept.
   // (the key table's playback speed of that clip divides it: `PlayBeginAnimation` waits what `PlayAnimation` returns, the
   // clip ÷ (1 × its speed) — 안드레아나 S2 `Skill2_Begin`)
   const beginLen = out.mode === 'state' && typeof c.begin === 'string' && c.begin ? sp?.animations?.[c.begin] : null;
-  const timing = ctx.attackTiming?.ops?.[charId];
+  const timing = of ? of.timing : ctx.attackTiming?.ops?.[charId];
   if (typeof beginLen === 'number' && beginLen > 0) {
     const s = opClipSpeed(timing, c.begin);
     out.begin = s === 1 ? beginLen : r3(beginLen / s);
