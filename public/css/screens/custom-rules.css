@@ -245,7 +245,7 @@
 .crs__more:hover { color: var(--text-hi); }
 .crs__none { margin: 0; font-size: max(.14rem, 11px); color: var(--text-lo); }
 /* the 临界 box (the settlement's 临界 line, screens/result.js; the briefing's rules): the same box in the 临界 colour */
-.crs--asc { --custom: var(--ascension); background: color-mix(in srgb, var(--ascension) 6%, transparent); border-color: var(--ascension-a); }
+.crs--asc { --custom: var(--ascension); background: rgba(255, 31, 206, .06); background: color-mix(in srgb, var(--ascension) 6%, transparent); border-color: var(--ascension-a); }
 .crs--asc .crs__i b { color: var(--mint-400); }
 /* the briefing's 临界 box (ui/matchInfo.js AscensionRulesInfo): the step a rule comes from, apart and in the 临界 colour */
 .crs__n { margin-right: .4em; color: var(--ascension); font-weight: 700; }
