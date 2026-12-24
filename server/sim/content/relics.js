@@ -18,7 +18,7 @@ import { COLS, FATAL_PRIO } from '../constants.js';
 import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy } from '../targeting.js';
-import { N8, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
+import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
 /** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -150,13 +150,13 @@ const allUnits = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */
 /** Every unit that `who` takes does, by a global buff. @param {(v: Values) => RelicMods} mods @param {(u: Unit) => boolean} [who] */
 const allTakers = (mods, who = takesBuff) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => eachTaker(battle, h, who, (u) => buffOps(battle, h, [u], mods(h.relic.values)));
 /**
- * Every operator (`who`: unit) of the holder gets `mods(values, n)`, n = `howMany(ops)` of its board as the battle starts: an operator
- * knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13; 老蒲扇 and 突击协议-利刃: the official client
+ * Every operator (`who`: unit) of the holder gets `mods(values, n)`, n = `howMany(ops, battle, h)` of its board as the battle starts:
+ * an operator knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13; 老蒲扇 and 突击协议-利刃: the official client
  * counts the squad once, before the battle).
- * @param {(ops: readonly Unit[]) => number} howMany @param {(v: Values, n: number) => RelicMods} mods @param {(u: Unit) => boolean} [who]
+ * @param {(ops: readonly Unit[], battle: Battle, h: Holding) => number} howMany @param {(v: Values, n: number) => RelicMods} mods @param {(u: Unit) => boolean} [who]
  */
 const perOps = (howMany, mods, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
-  const ops = playerOps(battle, h.playerId), v = h.relic.values, n = Math.min(v.max ?? Infinity, howMany(ops));
+  const ops = playerOps(battle, h.playerId), v = h.relic.values, n = Math.min(v.max ?? Infinity, howMany(ops, battle, h));
   if (n > 0) (who === isOp ? eachUnit : eachTaker)(battle, h, who, (u) => buffOps(battle, h, [u], mods(v, n)));
 };
 /** One operator of the holder, drawn anew in every battle, gets `mods`. @param {(v: Values, battle: Battle, h: Holding) => RelicMods} mods */
@@ -555,9 +555,11 @@ export const BATTLE_RELICS = Object.freeze({
       dmg.mul *= 1 - v.phys * Math.min(v.max, n);
     }, { priority: -100 });
   },
-  // 残弩-连珠 / 老蒲扇
+  // 残弩-连珠
   rogue_3_relic_book_6: perOps((ops) => ops.filter((u) => u.def?.profession === 'SNIPER').length, (v, n) => ({ aspd: v.aspd * n }), takesBuff),
-  rogue_1_relic_n11: perOps((ops) => new Set(ops.map((u) => u.def?.profession)).size, (v, n) => ({ own: { atk: v.atk * n } })),
+  // 老蒲扇: the holder's active bonds, core and add-on alike, where the original counts the squad's different professions
+  // (maintainer decision 2026-12-24: the bonds are what this mode's board is built on; docs/rules/sim.md 「임계의 유물」)
+  rogue_1_relic_n11: perOps((_ops, battle, h) => activeBondIds(battle, h.playerId).length, (v, n) => ({ own: { atk: v.atk * n } })),
   // 突击协议-利刃
   rogue_1_relic_n18(battle, h) {
     const bond = topCoreBond(battle, h.playerId);

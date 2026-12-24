@@ -2528,7 +2528,7 @@
   "Blaze的电锯": "Blaze's Chainsaw",
   "我方单位对敌人造成的伤害，距离越近越高（最多+{dmg}%）": "The closer the enemy, the more damage allied units deal to it (up to +{dmg}%)",
   "老蒲扇": "Old Fan",
-  "场上每有一种不同的职业，所有干员最终攻击力+{atk}%": "All operators: final ATK +{atk}% for every different class on the field",
+  "每有1个已激活的盟约，所有干员最终攻击力+{atk}%": "All operators: final ATK +{atk}% for every active Alliance",
   "突击协议-利刃": "Assault Co-op - Sharp Blade",
   "层数最高的核心盟约每有1名干员在场，该盟约的所有干员最终攻击力+{atk}%": "All operators of your highest Core Alliance: final ATK +{atk}% for each of them on the field",
   "热辣可可": "Spicy Hot Cocoa",

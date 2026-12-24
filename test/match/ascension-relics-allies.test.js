@@ -5,14 +5,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { RANDOM_RELICS } from '../../server/sim/content/relics.js';
-import { bondMembers, tierOf } from '../../server/sim/content/support/index.js';
+import { activeBondIds, bondMembers, tierOf } from '../../server/sim/content/support/index.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
 import { DATA, give, legalTileFor } from './harness.js';
 import { atPrep, battleOf, everyone, hold, melee, modsOf, near, normalSpec, opsOf, ownOf, ranged } from './ascension-relics-board.js';
 
 const R1 = (x) => `rogue_1_relic_${x}`, R2 = (x) => `rogue_2_relic_fight_${x}`, R3 = (x) => `rogue_3_relic_${x}`;
 const DANCE = R1('m10'), WHETSTONE = R3('fight_8'), PACT = R2('158'), BLADE = 'rogue_4_relic_fight_20', NIGHT = R3('fight_6'),
-  REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18');
+  REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18'), FAN = R1('n11');
 const V = (id) => ascensionRelic(id).values;
 const count = (ops, f) => ops.filter(f).length;
 /** relic → who has it and its modifiers, from its values and the board; an operator's own numbers are `…Mul`. */
@@ -27,7 +27,6 @@ const SETTLED = {
   [R1('p10')]: [melee, (v) => ({ atkBaseMul: 1 + v.atk, defBaseMul: 1 - v.def, aspd: v.aspd })],
   [NIGHT]: [everyone, (v) => ({ atkBaseMul: 1 + v.atk, aspd: v.aspd })],
   [R3('book_6')]: [everyone, (v, ops) => ({ aspd: v.aspd * count(ops, (u) => u.def.profession === 'SNIPER') })],
-  [R1('n11')]: [everyone, (v, ops) => ({ atkBaseMul: 1 + v.atk * new Set(ops.map((u) => u.def.profession)).size })],
 };
 /** The one relic held: its own buff and its part of the shared one. */
 const allOf = (b, ps, id) => { const own = ownOf(b, ps); return modsOf(b, ps, id).map((x, i) => (x || own[i] ? { ...x, ...own[i] } : null)); };
@@ -51,7 +50,7 @@ test('the numbers that need no draw: whom each relic reaches and with what', () 
 
 test('an operator\'s own numbers: the relics add up with each other and multiply with the battle\'s percentages', () => {
   const { m, ps } = atPrep();
-  const [HEMO, KIT, SWORD, FAN, LYRE] = [R1('a20'), R1('a21'), R1('m05'), R1('n11'), 'rogue_5_relic_legacy_162'];
+  const [HEMO, KIT, SWORD, LYRE] = [R1('a20'), R1('a21'), R1('m05'), 'rogue_5_relic_legacy_162'];
   const stats = (...ids) => {
     hold(ps, ...ids);
     for (const x of ps.relics) if (x.id === LYRE) x.lost = 3;
@@ -59,7 +58,8 @@ test('an operator\'s own numbers: the relics add up with each other and multiply
     for (const u of ops) b.addBuff(u, { key: 'test', mods: { hpPct: 1, atkPct: 1 } });
     return ops.map((u) => [u.s.maxHp, u.s.atk, u.s.redeployMul]);
   };
-  const plain = stats(), n = new Set(opsOf(battleOf(normalSpec(m, ps)), ps).map((u) => u.def.profession)).size;
+  const plain = stats(), n = activeBondIds(battleOf(normalSpec(m, ps)), ps.playerId).length;
+  assert.ok(n > 0, 'a bond is active on this board');
   stats(HEMO, KIT, SWORD, FAN, LYRE).forEach(([hp, atk, redeploy], i) => {
     near(hp / plain[i][0], 1 + V(HEMO).hp + V(KIT).hp - V(SWORD).hp, 'max HP');
     near(atk / plain[i][1], 1 + V(FAN).atk * n + V(LYRE).atkFinal * 3, 'ATK');
@@ -93,6 +93,25 @@ test('the counted relics count at most eight', () => {
   const b = battleOf(spec);
   assert.ok(count(opsOf(b, ps), (u) => u.def.profession === 'SNIPER') > V(id).max);
   assert.equal(modsOf(b, ps, id)[0].aspd, V(id).aspd * V(id).max);
+  m.dispose();
+});
+
+test('老蒲扇: every active bond of the holder, core or add-on, whatever its layers and the squad\'s professions', () => {
+  const { m, ps } = atPrep();
+  hold(ps, FAN);
+  const spec = normalSpec(m, ps), ids = (core) => Object.values(DATA.bonds).filter((b) => !!b.isCore === core).map((b) => b.bondId ?? b.id);
+  const [c1, c2, c3] = ids(true), [a1, a2] = ids(false);
+  const state = (active, layers = 0) => ({ count: 3, active, tier: active ? 1 : 0, layers });
+  const run = (bondsOf) => { const s = structuredClone(spec); s.players[0].bonds = bondsOf; const b = battleOf(s); return { b, mods: ownOf(b, ps) }; };
+  for (const [bondsOf, n] of [[{ [c1]: state(true, 40), [c2]: state(true), [a1]: state(true), [c3]: state(false, 30), [a2]: state(false) }, 3],
+    [{ [c1]: state(true), [a1]: state(true, 9), [a2]: state(true) }, 3], [{ [a1]: state(true) }, 1]]) {
+    const { b, mods } = run(bondsOf);
+    assert.ok(new Set(opsOf(b, ps).map((u) => u.def.profession)).size >= 4, 'more professions than bonds: they are not what is counted');
+    assert.equal(mods.length, 7);
+    for (const x of mods) near(x.atkBaseMul, 1 + V(FAN).atk * n, `${n} active bonds`);
+    assert.deepEqual(b.errors ?? [], []);
+  }
+  assert.ok(run({ [c1]: state(false, 40) }).mods.every((x) => x === null), 'no bond is active');
   m.dispose();
 });
 
