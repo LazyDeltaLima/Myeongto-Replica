@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeMatch, DATA } from '../match/harness.js';
+import { makeMatch } from '../match/harness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.fetch = async (url) => {
@@ -48,6 +48,7 @@ test('every enemy card and relic has a whole text, from its own record', () => {
       assert.ok(words.includes(data.lookup('enemies', r.enemy).name) && enemy === data.lookup('enemies', r.enemy).desc, c.id);
       if (r.mode === 'add') assert.ok(words.includes(String(r.count)), c.id);
     } else assert.equal(enemy, null);
+    if (r.kind === 'count') assert.ok(words.includes(String(r.about)), `${c.id}: ${words}`);
     if (r.kind === 'grant' && r.value) assert.ok(words.includes(String(Math.abs(r.value) <= 1 ? Math.round(Math.abs(r.value) * 100) : r.value)), `${c.id}: ${words}`);
   }
   for (const relic of ASCENSION_RELICS) {
@@ -56,12 +57,6 @@ test('every enemy card and relic has a whole text, from its own record', () => {
     assert.equal(relicText(relic, { solo: false }).note, relic.weakensEnemies ? ENEMY_RELIC_COOP_NOTE : null);
   }
   assert.equal(enemyCardRounds(enemyCard('asc3_1_dodge')), '第10-13回合');
-});
-
-test('增援\'s printed cap is the one the wave plays (generation.maxReplacedEnemyCount)', () => {
-  const caps = ENEMY_CARDS.filter((c) => c.rule.kind === 'count').map((c) => c.rule.max);
-  assert.ok(caps.length > 0);
-  for (const max of caps) assert.equal(max, DATA.factions.generation.maxReplacedEnemyCount, 'server/match/waves.js cardWave caps by the official table: set `max` of shared/ascensionCards.js to it');
 });
 
 test('a real match: the enemy card, then the relic of its grade, each on its own screen', () => {

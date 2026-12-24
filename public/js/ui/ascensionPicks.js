@@ -47,7 +47,7 @@ const GRANT_TEXT = Object.freeze({
  */
 export function enemyCardText({ rule }) {
   switch (rule.kind) {
-    case 'count': return { text: t('每组敌人额外出现{add}名（每组至多{max}名）', { add: rule.add, max: rule.max }), enemy: null };
+    case 'count': return { text: t('每回合敌人增加约{about}名（增加的敌人在预览中标为「追加」）', { about: rule.about }), enemy: null };
     case 'elite': {
       const all = rule.share >= 1;
       if (rule.chain) {

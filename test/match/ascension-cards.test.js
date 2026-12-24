@@ -6,7 +6,7 @@
 // A card is put into ps.enemyCards here: the tests rely on what a player holds, not on what it was offered.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ENEMY_CARDS, enemyCard } from '../../shared/ascensionCards.js';
+import { ASCENSION_PICKS, ENEMY_CARDS, enemyCard } from '../../shared/ascensionCards.js';
 import { fieldModel } from '../../server/match/bot.js';
 import { buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -60,6 +60,19 @@ test('编成：增援: one unit more in every placeholder action, five at most',
     assert.equal(s.enemyKey, was.enemyKey);
     assert.equal(s.count, cls(wave, s) && was.count < 5 ? was.count + 1 : was.count, at);
   }));
+});
+
+test('编成：增援: the card says how many enemies a round of its pick gains', () => {
+  const cards = ENEMY_CARDS.filter((c) => c.rule.kind === 'count');
+  assert.ok(cards.length > 0);
+  for (const c of cards) {
+    const { round, to } = ASCENSION_PICKS[c.pick - 1];
+    let rounds = 0, gain = 0;
+    for (const { r, wave } of waves(60)) if (r >= round && r <= to) { rounds++; gain += total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); }
+    assert.ok(rounds > 100);
+    assert.equal(c.rule.about, Math.round(gain / rounds), `${c.id}: the card's text (ui/ascensionPicks.js enemyCardText) says about ${c.rule.about} more enemies a round, `
+      + `the waves of rounds ${round}–${to} give ${(gain / rounds).toFixed(1)}: set \`about\` of shared/ascensionCards.js reinforce to it (docs/rules/ui.md 「임계 고르기 화면」)`);
+  }
 });
 
 test('编成：精英 and 编成：升格: which actions change, into what, and how many units', () => {
