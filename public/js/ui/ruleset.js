@@ -10,6 +10,7 @@ import { GIcon } from './gameComponents.js';
 import { RULE_OPTIONS, PRESET_LABELS, DEFAULT_PRESET, ASCENSION_PRESET, resolveRuleset, isRulePreset, isQueuePreset, seasonOfficialOptions,
   seasonPresets, ascensionStack, enemyEffectBuffs } from '../../../shared/ruleset.js';
 import { MAX_ASCENSION } from '../../../shared/constants.js';
+import { ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
 import { loadPref, savePref, useStore } from '../store.js';
 import { activeSeason } from './season.js';
 import { getConfig } from '../data.js';
@@ -201,6 +202,21 @@ export function ascensionStepLine(step, coop, config = getConfig()) {
  */
 export function ascensionStackRows(step, coop, config = getConfig()) {
   return (ascensionStack(step) ?? []).map((row) => ({ step: row.step, text: ascensionRuleLine(row, coop, false, config) }));
+}
+
+/**
+ * The rules every 临界 step has (the briefing box's 「共通」 rows, ui/matchInfo.js; maintainer decision 2026-12-24): the
+ * pick rounds and, while the preset relaxes the leader hit limit, that limit. Kept apart from ascensionStackRows, which
+ * the lobby's step summary also reads.
+ * @returns {string[]}
+ */
+export function ascensionCommonLines() {
+  const lines = [t('第{rounds}回合的休整期各选择一张敌人强化卡和一件藏品', { rounds: ASCENSION_PICKS.map((p) => p.round) })];
+  const clamp = RULE_OPTIONS.bossHitClamp;
+  if (resolveRuleset(ASCENSION_PRESET).options.bossHitClamp) {
+    lines.push(t('{label}：单次造成 {n} 以上的伤害按 {n} 计算', { label: t(clamp.label), n: (clamp.noteN ?? 0).toLocaleString('en-US') }));
+  }
+  return lines;
 }
 
 /**

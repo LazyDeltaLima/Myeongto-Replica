@@ -176,6 +176,8 @@
 .brief-h--chess .brief-h__icon { width: calc(var(--ou) * 26); height: calc(var(--ou) * 37); margin: 0 calc(var(--ou) * 7); }
 .brief-bonds__row { display: flex; flex-wrap: wrap; gap: 0 calc(var(--ou) * 3); padding: calc(var(--ou) * 8) calc(var(--ou) * 12) 0; }
 .brief-bond { position: relative; display: block; }
+/* the 临界 second stage in the 助力 disc's tooltip (ui/matchInfo.js bondTipContent): readable on a phone */
+.brief-deput { font-size: max(1em, 11px); }
 /* bond_item 110 × 160: the 131 × 130 disc 15 above the middle, the 60-unit glyph box, the name 50 under the middle */
 .ibd { position: relative; display: block; width: calc(var(--ou) * 110); height: calc(var(--ou) * 160); }
 .ibd__disc { position: absolute; left: 50%; top: calc(var(--ou) * 65); width: calc(var(--ou) * 131); height: calc(var(--ou) * 130);

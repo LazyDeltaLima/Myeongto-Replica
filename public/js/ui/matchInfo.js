@@ -37,7 +37,7 @@
 
 import { useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, Tooltip, Modal, TierChip, natSizeVars } from './components.js';
-import { GIcon, Img } from './gameComponents.js';
+import { GIcon, Img, RichText } from './gameComponents.js';
 import { bannedPerBond, disabledBondSets, briefingBondTip, diyBannedPieces } from './gameLogic.js';
 import { bondIconUrl } from './assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
@@ -46,7 +46,8 @@ import { t, dn } from '../../../shared/i18n.js';
 import { customSummary, CustomRulesInfo, customOpNames } from './customSummary.js';
 import { officialBans } from '../../../shared/ruleset.js';
 import { isAscensionStep } from '../../../shared/constants.js';
-import { ascensionStackRows } from './ruleset.js';
+import { ascensionStackRows, ascensionCommonLines } from './ruleset.js';
+import { ascensionDeputLines } from './bondStrip.js';
 
 /** @typedef {import('../data.js').DataJson} DataJson */
 /** @import { Pub, Bag } from './gameLogic/shared.js' */
@@ -61,7 +62,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
  *   bannedGroups: Array<{ bond: DataJson, chess: string[] }>, customBanned: string[],
  *   diyBanned: Array<{ slotId: string, charId: string, name: string }>,
  *   custom: Array<{ key: string, tab: string, text: string }> | null,
- *   ascension: { step: number, rows: Array<{ step: number, text: string }> } | null,
+ *   ascension: { step: number, common: string[], rows: Array<{ step: number, text: string }> } | null,
  *   groups: { groups: string[][], picked: number } | null, addonIncomplete: boolean, bannedAll: string[] }} MatchInfoModel
  */
 
@@ -129,18 +130,29 @@ function ascensionInfo(pub) {
   const step = pub?.ascension;
   if (!isAscensionStep(step)) return null;
   const n = /** @type {number} */ (step);
-  return { step: n, rows: ascensionStackRows(n, !String(pub?.modeId || '').includes('single')) };
+  return { step: n, common: ascensionCommonLines(), rows: ascensionStackRows(n, !String(pub?.modeId || '').includes('single')) };
 }
 
 /**
- * The 临界 box (MatchInfoModel `ascension`): 「临界规则 An」 and a chip per rule in force, its step apart.
- * @param {{ info: { step: number, rows: Array<{ step: number, text: string }> } }} props
+ * The 临界 box (MatchInfoModel `ascension`): 「临界规则 An」, a 「共通」 chip per rule every step has, then a chip per rule in
+ * force, its step apart.
+ * @param {{ info: { step: number, common: string[], rows: Array<{ step: number, text: string }> } }} props
  */
 export function AscensionRulesInfo({ info }) {
   return html`<div class="crs crs--asc brief-custom" data-testid="asc-rules-info">
     <h3 class="crs__h"><span class="rtag rtag--ascension">${t('临界')}</span><span>${t('临界{n}阶规则', { n: info.step })}</span><${MicroLabel}>CRITICAL RULES</${MicroLabel}></h3>
-    <ul class="crs__list">${info.rows.map((r) => html`<li key=${r.step} class="crs__i" data-step=${r.step}><span class="crs__n num">${t('{n}阶', { n: r.step })}</span>${r.text}</li>`)}</ul>
+    <ul class="crs__list">${info.common.map((text) => html`<li key=${text} class="crs__i" data-step="common"><span class="crs__n crs__n--common">${t('共通')}</span>${text}</li>`)}${info.rows.map((r) => html`<li key=${r.step} class="crs__i" data-step=${r.step}><span class="crs__n num">${t('{n}阶', { n: r.step })}</span>${r.text}</li>`)}</ul>
   </div>`;
+}
+
+/**
+ * A bond disc's tooltip (briefingBondTip); in a 临界 match the 助力 disc adds its second stage, the popup's own rule text
+ * (bondStrip.js ascensionDeputLines; maintainer decision 2026-12-24 — not in the rules box).
+ * @param {MatchInfoModel} model @param {DataJson} bond @param {string} tip
+ */
+function bondTipContent(model, bond, tip) {
+  const deput = model.ascension ? ascensionDeputLines(bond.bondId, model.ascension.step, 0, bond.name) : null;
+  return deput ? html`<span class="brief-deput">${tip}${'\n'}<${RichText} text=${deput.rule} /></span>` : tip;
 }
 
 /**
@@ -233,7 +245,7 @@ export function MatchBondRow({ title, micro, bonds, model, kind = 'temp', extra 
       ${bonds.map((b) => {
         const state = model.stateOf(b.bondId);
         const off = !!state;
-        return html`<${Tooltip} key=${b.bondId} text=${briefingBondTip(b.name, state, model.perBond.get(b.bondId) || 0)}>
+        return html`<${Tooltip} key=${b.bondId} text=${bondTipContent(model, b, briefingBondTip(b.name, state, model.perBond.get(b.bondId) || 0))}>
           <div class=${cx('brief-bond', off && 'is-off', state === 'drawn' && 'is-incomplete')} data-bond=${b.bondId}>
             <${InfoBond} bond=${b} off=${off} />
           </div>
@@ -451,7 +463,7 @@ export function BannedGroups({ model, onChess = null }) {
   const custom = model.customBanned || [];
   return html`<div class="brief-bgroups">
     ${(model.bannedGroups || []).map(({ bond, chess }) => html`<div key=${bond.bondId} class="brief-bgroup" data-bond=${bond.bondId}>
-      <${Tooltip} text=${briefingBondTip(bond.name, model.stateOf(bond.bondId), model.perBond.get(bond.bondId) || 0)}>
+      <${Tooltip} text=${bondTipContent(model, bond, briefingBondTip(bond.name, model.stateOf(bond.bondId), model.perBond.get(bond.bondId) || 0))}>
         <div class="brief-bgroup__bond"><${InfoBond} bond=${bond} off=${true} small=${true} /></div>
       <//>
       ${splitBar}${ops(chess)}
