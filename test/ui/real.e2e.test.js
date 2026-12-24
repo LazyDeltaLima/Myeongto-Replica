@@ -22,6 +22,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser } from '../e2e/browser.mjs';
+import { hasFacing } from '../../public/js/ui/facing.js';
 import { aimedDrag, cameraSettled, wheelGeometry, passDiyChoose, pinSeason } from '../e2e/client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -176,7 +177,8 @@ class Client {
     return aimedDrag(this.page, from, to, { steps, settle: 120 });
   }
 
-  /** An empty legal tile for a hand piece (mirrors the deploy rules: melee on melee tiles, ranged anywhere). */
+  /** An empty legal tile for a hand piece (mirrors the deploy rules: melee on melee tiles, ranged anywhere) and the
+   *  piece's `noDir` (a summon placed without a direction: ui/facing.js hasFacing). */
   freeTileFor(uid) {
     return this.page.evaluate((uid) => {
       const { store, data } = globalThis.__SP__;
@@ -193,7 +195,7 @@ class Client {
       const free = tiles.filter(([r, c]) => !used.has(`${r},${c}`));
       if (!free.length) return null;
       free.sort((a, b) => (b[1] - a[1]) || (a[0] - b[0])); // towards the gates first
-      return { row: free[0][0], col: free[0][1] };
+      return { row: free[0][0], col: free[0][1], noDir: rec?.noDir };
     }, uid);
   }
 
@@ -316,16 +318,23 @@ class Client {
       const to = await this.tilePoint(tile.row, tile.col);
       if (!from || !to) break;
       await this.drag(from, to);
-      // the direction wheel (research 09 §1.2): swipe from its centre towards a side, release
-      await this.page.waitForSelector('.fwheel__dia', { timeout: 4000 });
-      await cameraSettled(this.page);
-      const w = await wheelGeometry(this.page);
-      const [vx, vy] = w.verts[i % 2 === 1 ? 'UP' : 'RIGHT'];
-      await aimedDrag(this.page, { x: w.x, y: w.y }, { x: w.x + (vx - w.x) * 0.7 + 1, y: w.y + (vy - w.y) * 0.7 + 1 }, { steps: 10, settle: 120 });
+      const faces = hasFacing(tile);
+      if (faces) {
+        // the direction wheel (research 09 §1.2): swipe from its centre towards a side, release
+        await this.page.waitForSelector('.fwheel__dia', { timeout: 4000 });
+        await cameraSettled(this.page);
+        const w = await wheelGeometry(this.page);
+        const [vx, vy] = w.verts[i % 2 === 1 ? 'UP' : 'RIGHT'];
+        await aimedDrag(this.page, { x: w.x, y: w.y }, { x: w.x + (vx - w.x) * 0.7 + 1, y: w.y + (vy - w.y) * 0.7 + 1 }, { steps: 10, settle: 120 });
+      }
       await this.waitFor((x) => x.board !== s.board || x.phase !== 'PREP', 'deploy', 6000).catch(() => null);
-      const onBoard = (await this.boardPieces()).find((b) => b.uid === p.uid);
-      assert.ok(onBoard, `${this.label}: dragged piece ${p.id} onto the board`);
-      assert.deepEqual([onBoard.row, onBoard.col], [tile.row, tile.col], `${this.label}: landed on the target tile`);
+      // by tile and id: a summon card with several copies keeps its uid in the hand, the placed copy has its own
+      const board = await this.boardPieces();
+      assert.ok(board.some((b) => b.id === p.id && b.row === tile.row && b.col === tile.col), `${this.label}: dragged piece ${p.id} onto the target tile ${tile.row},${tile.col} (board ${JSON.stringify(board)})`);
+      if (!faces) {
+        assert.equal(await this.exists('.fwheel__dia'), false, `${this.label}: no direction wheel for ${p.id}`);
+        this.note(`placed ${p.id} without a direction`);
+      }
       moved += 1;
     }
     if (moved) this.note(`deployed ${moved}`);
@@ -366,22 +375,27 @@ class Client {
 
   /** R shortcut → the shop is rerolled for the refresh price (or a free refresh from a 机变 card is used up). */
   async refresh() {
-    const s = await this.st();
-    if (s.funds < s.refreshPrice) return false;
-    const shop = () => this.page.evaluate(() => { const sh = globalThis.__SP__.store.get().match.private.shop; return { ids: JSON.stringify(sh.slots.map((x) => x && x.id)), free: sh.freeRefreshes }; });
-    const before = await shop();
+    // funds and slots in ONE read: they change in the same m.private push, and two reads around it mix old and new
+    const read = () => this.page.evaluate(() => {
+      const { public: pub, private: priv } = globalThis.__SP__.store.get().match;
+      const sh = priv.shop;
+      return { phase: pub.phase, funds: priv.funds, price: sh.refreshPrice, ids: JSON.stringify(sh.slots.map((x) => x && x.id)), free: sh.freeRefreshes };
+    });
+    const before = await read();
+    if (before.funds < before.price) return false;
     await this.page.mouse.click(this.w / 2, this.h * 0.3); // focus the page (not a HUD button)
     await this.page.keyboard.press('KeyD'); // 刷新
+    const changed = (x) => x.funds !== before.funds || x.free !== before.free || x.ids !== before.ids;
     const t0 = Date.now();
-    let after = null; let now = null;
+    let after = before;
     while (Date.now() - t0 < 6000) {
-      after = await this.st(); now = await shop();
-      if (after.phase !== 'PREP' || after.funds !== s.funds || now.free !== before.free || now.ids !== before.ids) break;
+      after = await read();
+      if (after.phase !== 'PREP' || changed(after)) break;
       await sleep(150);
     }
-    assert.ok(after.funds !== s.funds || now.free !== before.free || now.ids !== before.ids, `${this.label}: R refreshed the shop`);
-    if (s.refreshPrice > 0) assert.equal(after.funds, s.funds - s.refreshPrice, `${this.label}: refresh cost`);
-    this.note(`refresh (${s.refreshPrice ? `funds ${s.funds} → ${after.funds}` : `free ${before.free} → ${now.free}`}, slots ${before.ids === now.ids ? 'same ids' : 'rerolled'})`);
+    assert.ok(changed(after), `${this.label}: R refreshed the shop`);
+    if (before.price > 0) assert.equal(after.funds, before.funds - before.price, `${this.label}: refresh cost`);
+    this.note(`refresh (${before.price ? `funds ${before.funds} → ${after.funds}` : `free ${before.free} → ${after.free}`}, slots ${before.ids === after.ids ? 'same ids' : 'rerolled'})`);
     return true;
   }
 
