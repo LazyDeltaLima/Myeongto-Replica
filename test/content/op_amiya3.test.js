@@ -120,6 +120,39 @@ test('S2 慈悲愿景: one blast on every enemy of her range (arts, debuff), ATK
   }
 });
 
+test('S2 慈悲愿景: the blast takes its enemies as the cast starts — one that enters her range before the strike is not hit, one that left it is; none left alive, the skill goes on', () => {
+  const WHY = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」: skchr_amiya3_2\'s S2Attack has `_selectTargetTiming` 0 and `_allowNoTarget` (op-amiya3.js onStart → skill.castPick)';
+  const blasts = (h, u, e) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e && c.dmg?.type === 'arts').length;
+  {
+    const { h, u } = field(A, { skill: 1 });
+    const inside = h.spawn('enemy_dummy', { pos: [10, 5] }), leaver = h.spawn('enemy_dummy', { pos: [10, 6] }), late = h.spawn('enemy_dummy', { pos: [2, 2] });
+    h.run(0.2);
+    cast(u);
+    assert.deepEqual([u.skill.cast.sel, u.skill.cast.noT], [0, true], 'its cast record');
+    late.x = 7; late.y = 10; late.tileC = 7; late.tileR = 10;
+    leaver.x = 2; leaver.y = 2; leaver.tileC = 2; leaver.tileR = 2;
+    h.step();
+    assert.ok(h.b.enemiesInKeys(u.rangeKeys, u, { canHitFly: true }).includes(late) && !h.b.enemiesInKeys(u.rangeKeys, u, { canHitFly: true }).includes(leaver), 'set-up: one came in, one left');
+    h.strike(u);
+    h.step();
+    assert.deepEqual([blasts(h, u, inside), blasts(h, u, leaver), blasts(h, u, late)], [1, 1, 0], WHY);
+    done(h);
+  }
+  {
+    const { h, u } = field(A, { skill: 1 });
+    const e = h.spawn('enemy_dummy', { pos: [10, 5] });
+    h.run(0.2);
+    cast(u);
+    e.alive = false;
+    const until = u.skillStateUntil;
+    h.strike(u);
+    h.step();
+    assert.ok(u.skill.active && u.skillStateUntil === until, `the skill and its cast go on with nobody to strike — ${WHY}`);
+    assert.ok(!u.findBuff('amiya3_s_2[atk]'), 'no ATK from a blast that hit nobody');
+    done(h);
+  }
+});
+
 test('real match path: her piece fights in a 规程 match', async () => {
   for (const id of FORMS) assert.equal((await realMatch(id, 'char_002_amiya')).skill.id, ACT3.chess[id].skill.skillId);
 });

@@ -1184,7 +1184,8 @@ export class SkillRuntime {
    * The strike of this cast's skill ability found none of its targets alive — a kit's `onStrike` asks, before its first
    * spell: the targets it took as the cast started (`_selectTargetTiming` 0) are all gone, or its selection at the strike
    * (1 / 3, or 2 with the main target dead) found nobody. False: the ability allows a strike without a target
-   * (`cast.noT`, `_allowNoTarget` — only for targets taken as the cast started) and the kit goes on, at where they stood.
+   * (`cast.noT`, `_allowNoTarget` — whenever it takes them: `AbilityStandard.UpdateTargets` at the strike is true with
+   * nobody found then, and `DoOnHasNoTarget` runs the spell on no target) and the kit goes on, at where they stood.
    * True: the ability ends there (the client's `AbilityStandard.OnSpellStart` → `DoOnHasNoTarget` →
    * `Ability.FinishIfNot(TARGET_DEAD)`), and with it
    * - its cooldown comes back (`m_cooldownTimer.Reset(false)` before the first spell): castable again at once;
@@ -1192,7 +1193,8 @@ export class SkillRuntime {
    * - a 'state' cast's Skill state ends (the cast's finish callback of `SkillState._StartSkill` switches to IDLE): the unit
    *   attacks again. A prefab with `_useEscapeTime` keeps the state for the ability's escape time first — of the pool's
    *   'state' casts only 赤刃明霄陈 S2's ability has one, and her kit runs that cast itself (docs/rules/sim.md 「탈출 시간」:
-   *   no escape time in the cast record). A cast that waits for its projectiles (`cast.link`) is left to linkcast.js;
+   *   no escape time in the cast record). A cast that waits for its projectiles through a channel (`cast.link`) is left
+   *   to linkcast.js; one that waits without a channel (a `bare` link) has thrown none and ends here as any other;
    * - the cost comes back when the prefab says so (`cast.recSp`: `CastSkill.OnCastFinish` `_recoverSpIfNoTarget` → a forced
    *   SP modifier).
    * A cast that went out as the unit's next attack and picks its own targets ('replace', fireReplacement — the kit asks
@@ -1205,7 +1207,7 @@ export class SkillRuntime {
    */
   strikeNoTarget() {
     const c = this.cast;
-    if (!c || c.time == null || (c.noT && c.sel === 0)) return false;
+    if (!c || c.time == null || c.noT) return false;
     if (c.mode === 'replace') {
       if (!this._replStrike) return false;
       this._replStrike = 2;
@@ -1213,7 +1215,8 @@ export class SkillRuntime {
     }
     const b = this.battle;
     const u = this.unit;
-    if (!c.link) {
+    if (c.link?.bare && u.linkCast?.skill && !u.linkCast.shots.length) u.linkCast = null;
+    if (!c.link || (c.link.bare && !u.linkCast)) {
       if (c.mode === 'state' && /** @type {number} */ (u.skillStateUntil) > b.time) {
         u.skillStateUntil = b.time;
         if (/** @type {number} */ (u.skillAnimUntil) > b.time + SKILL_ANIM_WINDOW) u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;

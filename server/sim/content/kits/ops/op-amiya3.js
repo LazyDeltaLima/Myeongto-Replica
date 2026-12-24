@@ -58,11 +58,20 @@ export default {
           kind: 'duration',
           castHolds: true,
           attack: { dmgType: 'true', maxTargets: S2_TARGETS },
-          onStrike({ battle, unit }) {
-            const scale = num(b2.atk_scale, 1), per = num(b2.atk), cap = Math.max(0, Math.floor(num(b2.max_stack_cnt, 5)));
-            const dur = num(b2[`${DEBUFF}.duration`]), aspd = num(b2[`${DEBUFF}.attack_speed`]), move = num(b2[`${DEBUFF}.move_speed`]);
+          // the blast (skchr_amiya3_2's S2Attack, a MeleeAttack) takes its enemies as its cast starts (`_selectTargetTiming` 0) and
+          // strikes those still alive on the clip's OnAttack — one that came into her range meanwhile is not hit, one that left
+          // it is; none of them left, it strikes nobody and the skill goes on (`_allowNoTarget`). 공식 클라에서 확인.
+          // [ASSUMED·not yet checked against the client: S2Attack is the sequence's second ability, cast as its first (SwitchMode,
+          // a buff ability without a clip) ends — taken here in the frame of the skill's cast]
+          onStart({ battle, unit, skill }) {
             const foes = battle.enemiesInKeys(unit.rangeKeys, unit, AIR);
             for (const e of battle.blockedTargets(unit, AIR)) if (!foes.includes(e)) foes.push(e);
+            skill.castPick = foes;
+          },
+          onStrike({ battle, unit, skill }) {
+            const scale = num(b2.atk_scale, 1), per = num(b2.atk), cap = Math.max(0, Math.floor(num(b2.max_stack_cnt, 5)));
+            const dur = num(b2[`${DEBUFF}.duration`]), aspd = num(b2[`${DEBUFF}.attack_speed`]), move = num(b2[`${DEBUFF}.move_speed`]);
+            const foes = /** @type {Unit[]} */ (skill.castPick ?? []);
             let n = 0;
             for (const e of foes) {
               if (!e.alive) continue;

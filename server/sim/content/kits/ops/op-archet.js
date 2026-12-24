@@ -114,9 +114,10 @@ export default {
             const sc = num(s.bb.atk_scale, 1);
             return {
               kind: instantKindOf(s),
-              onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
+              onStrike({ battle, unit, skill }) {   // (`_selectTargetTiming` 1)
                 const first = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0];
-                if (!first) return;
+                // (nobody in her range at the strike: the ability ends there, no arrow — skills.js strikeNoTarget)
+                if (!first) { skill.strikeNoTarget(); return; }
                 const seen = new Set();
                 // 'volley' { targets, from?, speed? }: the arrow's flight for the client — from her, then on every bounce from the
                 // enemy it left (`from`, at `speed`; projectile_chr_archet_s2 `_mainEffectToReplace` archet_skill_02_trail_02 after

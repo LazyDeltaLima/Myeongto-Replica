@@ -227,7 +227,8 @@ export default {
           onStart({ battle, unit, skill }) { skill.castPick = rangeFoes(battle, unit)[0] ?? null; },   // (`_selectTargetTiming` 0)
           onStrike({ battle, unit, skill }) {
             const e = skill.castPick;
-            if (!e?.alive) return;
+            // (the enemy it took is gone before the strike: the ability ends there, no grenade — skills.js strikeNoTarget)
+            if (!e?.alive) { skill.strikeNoTarget(); return; }
             const atk = unit.s.atk, scale = num(b1.atk_scale, 1), stun = num(b1.stun);
             // projectile_chr_cqbw_s1 (shot.skills[0]): her muzzle → the enemy's hit point (shotPath), drawn over that `flight` at the record's `speed` on its lob (shotLob)
             const grenade = unit.def?.shot?.skills?.[0], { speed, ends, flight } = shotPath(unit, grenade, e);
@@ -267,6 +268,8 @@ export default {
             skill.castPick = pool.slice(0, n);
           },
           onStrike({ battle, unit, skill }) {
+            // (none of the enemies it took left at the strike: the ability ends there — skills.js strikeNoTarget)
+            if (!skill.castPick.some((/** @type {Unit} */ e) => e.alive)) { skill.strikeNoTarget(); return; }
             for (const e of skill.castPick) if (e.alive) plantBomb(battle, unit, e, unit.mem.cqbwCached, b3, blocked);
           },
         },

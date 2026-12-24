@@ -1,6 +1,7 @@
 // test/content/kits_refund_no_target.test.js — a skill whose prefab has CastSkill `_recoverSpIfNoTarget` gives its cost back
 // when its ability ends for want of a target before its first spell, as a forced SP modifier: the cast still running does
 // not hold it (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급). 承曦格雷伊 S2: test/content/op_greyy2.test.js.
+// A skill without that flag ends there all the same, its cost spent (「타격 때 대상 없음」); 褐果 S1: test/content/op_chnut.test.js.
 // Run: node --test test/content/kits_refund_no_target.test.js
 
 import { test } from 'node:test';
@@ -65,6 +66,50 @@ test('冻河 S1 and S2: nobody left to take the effect at the strike, the cost c
     assert.deepEqual(held(u), full, `${sid}: ${WHY}`);
     checkInvariants(h.b);
   }
+});
+
+test('a skill ability without `_recoverSpIfNoTarget` and without `_allowNoTarget`: no target at its strike, it ends there with its Skill state — nothing leaves, the cost stays spent', () => {
+  const MSG = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」 (the kit\'s onStrike asks SkillRuntime.strikeNoTarget)';
+  const W = { slot: 'chess_char_5_diy1_a', charId: 'char_113_cqbw' };
+  // 空弦 S2 takes its enemy at the strike (`_selectTargetTiming` 1); W S1 (a cast that would wait for its grenade: a `bare`
+  // link) and S3 took theirs as the cast started; 烛煌 S1 took an ally
+  for (const [unit, sid, sel] of [[{ chessId: 'chess_char_3_21_a', skillIndex: 1 }, 'skchr_archet_2', 1], [{ diy: { ...W, skillIndex: 0 } }, 'skchr_cqbw_1', 0],
+    [{ diy: { ...W, skillIndex: 2 } }, 'skchr_cqbw_3', 0], [{ chessId: 'chess_char_5_03_a', skillIndex: 0 }, 'skchr_blaze2_1', 0]]) {
+    const ally = sid === 'skchr_blaze2_1';
+    const h = battle([{ uid: 1, ...unit, row: 10, col: 5 }, ...(ally ? [{ uid: 2, chessId: 'chess_char_3_12_a', row: 10, col: 6, skillIndex: 0 }] : [])]);
+    const u = h.unit(1), e = ally ? h.unit(2) : h.spawn('dummy', { pos: [10, 7] });
+    h.step();
+    assert.deepEqual([u.skill.id, u.skill.cast.mode, u.skill.cast.sel, u.skill.cast.noT, u.skill.cast.recSp], [sid, 'state', sel, false, false], `${sid}: its cast record`);
+    fill(u);
+    assert.ok(u.skill.activate('test'), `${sid}: cast`);
+    if (ally) assert.ok(u.skill.castPick === e, `${sid}: the ally of her range with the most HP`);
+    const spent = held(u), buffs = e.buffs.length, until = u.skillStateUntil;
+    e.alive = false;
+    toStrike(h, u);
+    assert.ok(until > h.b.time + 0.1, `${sid}: its action (or the wait for its projectile) would have lasted longer`);
+    assert.ok(u.skillStateUntil <= h.b.time && u.skill.nextCastAt <= h.b.time && !u.linkCast, `${sid}: the Skill state and the ability's cooldown end at the strike — ${MSG}`);
+    assert.equal(u.skill._spHeld(), false, `${sid}: the SP recovers again`);
+    assert.ok(u.skill.charges === spent[0] && u.skill.sp < spent[1] + 0.5, `${sid}: no cost back (no \`_recoverSpIfNoTarget\`)`);
+    h.run(3);
+    assert.equal(h.hooksOf('damaged').filter((c) => c.source === u).length, 0, `${sid}: nothing hit`);
+    assert.equal(h.b.projectiles.list.filter((p) => p.source === u).length, 0, `${sid}: nothing thrown`);
+    if (ally) assert.equal(e.buffs.length, buffs, `${sid}: no buff on the fallen ally`);
+    checkInvariants(h.b);
+  }
+});
+
+test('a skill ability that allows a strike without a target (`_allowNoTarget`) goes on whenever it takes its targets: strikeNoTarget is false', () => {
+  // 瑕光 S2's Sleep takes its enemies at the strike (`_selectTargetTiming` 1) and allows none: the sequence goes on to its mode
+  // (the client's `AbilityStandard.UpdateTargets` is true with nobody found when the ability allows it)
+  const h = battle([{ uid: 1, chessId: 'chess_char_3_12_a', row: 10, col: 5, skillIndex: 1 }]);
+  const u = h.unit(1);
+  assert.deepEqual([u.skill.id, u.skill.cast.sel, u.skill.cast.noT], ['skchr_blemsh_2', 1, true]);
+  fill(u);
+  assert.ok(u.skill.activate('test'));
+  const until = u.skillStateUntil;
+  assert.equal(u.skill.strikeNoTarget(), false, 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」: `cast.noT` at any `cast.sel`');
+  assert.ok(u.skillStateUntil === until && u.skill.active, 'the cast goes on');
+  checkInvariants(h.b);
 });
 
 test('a cast that went out as the next attack: the charge comes back only when the prefab says so (`_recoverSpIfTargetDead`)', () => {

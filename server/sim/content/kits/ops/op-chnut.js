@@ -51,7 +51,10 @@ export default {
           },
           onStrike({ battle, unit, skill }) {
             const t = skill.castPick;
-            if (!up(unit) || !t?.alive || !t.deployed) return;
+            if (!up(unit)) return;
+            // (the ally it was cast at — `_selectTargetSource` INPUT_TARGET, taken as the cast starts — is gone before the
+            // strike: the ability ends there, no heal — skills.js strikeNoTarget)
+            if (!t?.alive || !t.deployed) { skill.strikeNoTarget(); return; }
             const atk = unit.s.atk;
             battle.reduceElement(t, atk * epRatio * traitScale * (lowland(battle, t) ? ground : 1));
             battle.heal(unit, t, atk, { isSkill: true, tags: ['skill'] });

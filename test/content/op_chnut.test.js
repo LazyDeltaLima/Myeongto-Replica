@@ -55,6 +55,24 @@ test('S1 积微成著: at its strike one heal of ATK on the ally her skill picks
   }
 });
 
+test('S1 积微成著: the ally it was cast at gone before the strike, the ability ends there — no heal, her Skill state over, the charge spent', () => {
+  const { h, u } = field(A, { skill: 0, dir: 'LEFT', others: [HIGH] });
+  const a = h.unit(2);
+  a.hp = 1;
+  u.lastAttackAt = h.b.time; u.atkCd = 99;
+  const n = h.hooksOf('heal').filter((c) => c.source === u).length;
+  cast(u);
+  assert.ok(u.skill.castPick === a, 'cast at the hurt ally');
+  assert.deepEqual([u.skill.cast.sel, u.skill.cast.noT, u.skill.cast.recSp], [0, false, false], 'its cast record: no strike without a target, no cost back');
+  const charges = u.skill.charges, until = u.skillStateUntil;
+  a.alive = false;
+  h.run(u.skill.cast.hit + 0.1);
+  assert.ok(until > h.b.time + 0.2, 'its action would have lasted longer');
+  assert.ok(u.skillStateUntil <= h.b.time && u.skill.nextCastAt <= h.b.time, 'the Skill state and the ability\'s cooldown end at the strike (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」: the kit\'s onStrike asks SkillRuntime.strikeNoTarget)');
+  assert.equal(h.hooksOf('heal').filter((c) => c.source === u).length, n, 'no heal');
+  assert.equal(u.skill.charges, charges, 'the charge is not back (no `_recoverSpIfNoTarget`)');
+});
+
 test('S2 厚土迸发: the skill\'s range 3-2, ASPD +attack_speed; a heal on the same ally as the one before it × heal_continuously_scale (HP and element)', () => {
   for (const id of FORMS) {
     const bb = skillBb(id, 1), ratio = ACT3.chess[id].trait.bb.ep_heal_ratio, again = bb['attack@heal_continuously_scale'];

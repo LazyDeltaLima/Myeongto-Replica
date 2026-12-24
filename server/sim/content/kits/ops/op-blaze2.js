@@ -80,7 +80,8 @@ export default {
           },
           onStrike({ battle, unit, skill }) {
             const t = skill.castPick;
-            if (!t?.alive) return;
+            // (the ally it took is gone before the strike: the ability ends there — skills.js strikeNoTarget)
+            if (!t?.alive) { skill.strikeNoTarget(); return; }
             const r = num(bb.range_radius, 1.5);
             battle.addBuff(t, {
               key: `blaze2:aid:${unit.id}`, duration: num(bb.max_duration, 20), interval: Math.max(0.1, num(bb.interval, 1)), visible: true, data: { src: unit },

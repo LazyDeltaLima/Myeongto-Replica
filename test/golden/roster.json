@@ -2110,7 +2110,7 @@
       "hooks": [1,98,5700,898,898,3334,3609,4399,76,84,91,90,18,29367,642,88,80,8,1,84,14,5,0],
       "events": {"atk":1379,"bounty":2,"castHit":26,"deploy":15,"die":76,"dmg":3489,"engage":10,"face":76,"fx":485,"heal":1243,"layer":14,"leak":8,"skill":181,"spawn":95,"status":491,"swing":933,"voidHit":23},
       "fx": {"anchor":18,"aoe":6,"bloodBattle":6,"burst":5,"camouflage":2,"charges":14,"explode":6,"extraAttack":9,"garrison":14,"garrisonGrant":1,"haul":30,"kitHit":50,"meltdown":2,"mote":51,"motes":95,"netStop":18,"shell":4,"spGift":56,"stacks":90,"talent":4,"zone":4},
-      "snaps": "85ee18e0 a7307ec6 b6f99962 92cba182 681d6573 858da65b e01f7e0e 9042bcba e6129cf6 56227840 790582f2 ba80f68c fb3440ed 18390a82 019eb58a 8b3a79e2 c3ba5771 f07960af e297399f"
+      "snaps": "85ee18e0 a7307ec6 b6f99962 92cba182 681d6573 858da65b e01f7e0e 9042bcba e6129cf6 56227840 790582f2 ba80f68c fb3440ed 18390a82 019eb58a 8b3a79e2 9c4a2739 35f51678 4c28d2a6"
     },
     "roster-033": {
       "about": "pass 1 band 6: chess_char_5_11_a chess_char_5_19_a chess_char_5_13_a chess_char_5_14_a chess_char_5_06_b chess_char_5_17_a chess_char_5_12_a chess_char_5_15_a chess_char_5_20_a chess_char_5_21_a chess_char_5_22_a chess_char_5_23_a",
