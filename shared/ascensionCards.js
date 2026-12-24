@@ -33,14 +33,16 @@ export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.rou
  * What a card does to the wave.
  * (server/match/waves.js cardWave plays count / elite / raid; its grantSpawns marks the enemies of a grant and
  * server/sim/content/enemies/grants.js gives them the effect)
- *   count  every placeholder action of the wave gets `add` units more, five at most
+ *   count  every placeholder action of the wave gets `add` units more, `max` at most — the count formula's own cap, which
+ *          cardWave reads from the official table (generation.maxReplacedEnemyCount); the number is here for the card's text
+ *          (test/ui/ascension-choice.test.js holds the two together)
  *   elite  that `share` of the normal (N / NF) actions spawns the round's elite instead — with the normal enemy's own
  *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
  *          spawn the round's special enemy too
  *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do; `swap`: `count` normal actions of the
  *          enemy's motion spawn it instead (the count by the formula)
  *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too) carry the effect `grant`
- * @typedef {{ kind: 'count', add: number }} CountRule
+ * @typedef {{ kind: 'count', add: number, max: number }} CountRule
  * @typedef {{ kind: 'elite', share: number, keep: boolean, chain: boolean }} EliteRule
  * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number }} RaidRule
  * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite', value?: number,
@@ -83,7 +85,7 @@ const RAIDERS = Object.freeze({
 /** @typedef {{ key: string, axis: EnemyCardAxis, name: string, rule: EnemyCard['rule'] }} CardDraft */
 
 /** @returns {CardDraft} every action +1 unit */
-const reinforce = () => ({ key: 'count', axis: 'formation', name: N_('编成：增援'), rule: { kind: 'count', add: 1 } });
+const reinforce = () => ({ key: 'count', axis: 'formation', name: N_('编成：增援'), rule: { kind: 'count', add: 1, max: 5 } });
 /** Half of the normal actions with their count kept, or all of them by the formula. @param {boolean} all @returns {CardDraft} */
 const elites = (all) => ({ key: all ? 'elite_all' : 'elite_half', axis: 'formation', name: N_('编成：精英'),
   rule: { kind: 'elite', share: all ? 1 : 0.5, keep: !all, chain: false } });

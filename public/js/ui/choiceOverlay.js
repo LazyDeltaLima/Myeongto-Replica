@@ -21,6 +21,9 @@
 // mockup the maintainer picked): a button just right of the cards folds the overlay away so the board shows; a 展开 button
 // at the screen's right edge (ChoicePill: the family's name, glowing while it is the viewer's turn) opens it again, and
 // a new draft opens unfolded [ASSUMED·화면: the official folded state was not on screen in the recordings].
+// The 临界 picks (maintainer decisions 2026-12-24, docs/rules/ui.md 「임계 고르기 화면」): the same screen for the enemy card and the relic
+// after it, with a row of the two steps over the cards, the grade as colour and bars (ui/ascensionPicks.js), and what the
+// deadline does at the top right.
 
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Countdown, MicroLabel, Button, useScrollEdges } from './components.js';
@@ -28,7 +31,10 @@ import { Img, RichText, PlayerAvatar, GIcon, itemSkillIconUrl } from './gameComp
 import { itemIconUrl, enemyIconUrl, uiUrl, bandIconUrl } from './assetUrls.js';
 import { bandSkillText } from './bandSkill.js';
 import { richTextPlain } from './richText.js';
-import { sortedPlayers } from './gameLogic.js';
+import { ascensionStep, sortedPlayers } from './gameLogic.js';
+import { GradeMark, PickArt, enemyCardRounds, enemyCardText, relicText } from './ascensionPicks.js';
+import { enemyCard } from '../../../shared/ascensionCards.js';
+import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { data } from '../data.js';
 import { phaseArt, useTurnFlash, YourTurn } from './phaseArt.js'; // local patch: the official look (css/phase-art.css)
 import { t, tName } from '../../../shared/i18n.js';
@@ -51,10 +57,12 @@ const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ')
  *   currentStage?: number | null }} SpCommand  a 更换指令 choice's 指令 (gameLogic normalizePersonalChoice)
  * @typedef {{ family: string | null, name: string | null, desc: string | null, untimed: boolean, cards: SpCard[],
  *   order: string[], turnPid: string | null, pickOf: Map<string, number>, command?: SpCommand,
- *   [key: string]: unknown }} SpView  normalizeSp(...) / normalizePersonalChoice(...)
+ *   taken?: string | null, [key: string]: unknown }} SpView  normalizeSp(...) / normalizePersonalChoice(...)
  * @typedef {{ kind: string, name: string, desc: string, tier: number | null, icon: string | null, skillIcon?: boolean,
- *   team: boolean, coin: number | null, bandName?: string, stage?: { n: number, of: number } | null, cost?: number | null }} SpCardView
- *   a card's display fields (`skillIcon`: an item card's icon is its skill icon, the plate drawn in)
+ *   team: boolean, coin: number | null, bandName?: string, stage?: { n: number, of: number } | null, cost?: number | null,
+ *   pickId?: string, grade?: number, rounds?: string | null, sub?: string | null }} SpCardView
+ *   a card's display fields (`skillIcon`: an item card's icon is its skill icon, the plate drawn in); a 临界 pick: `pickId` its record's id, `grade`, the card's `rounds`,
+ *   `sub` a second text under the effect (the enemy of a 来袭 card, a relic's co-op rule)
  */
 
 /** @param {unknown} t */
@@ -77,10 +85,12 @@ export function cardText(card, rich, rawRich = rich) {
 /**
  * Resolve an sp card to display fields.
  * @param {SpCard} card normalised card ({ idx, takenBy, effectId?, itemId?, id?, name?, desc?, descRaw?, tier?, team?, enemyKey? })
- * @param {string|null} family 'bounty'|'supply'|'shop'|'tactic'
+ * @param {string|null} family 'bounty'|'supply'|'shop'|'tactic'|'command'|'enemyCard'|'relic'
+ * @param {{ solo?: boolean }} [o]
  * @returns {SpCardView}
  */
-export function resolveSpCard(card, family) {
+export function resolveSpCard(card, family, { solo = false } = {}) {
+  if (family === 'enemyCard' || family === 'relic') return resolveAscensionCard(card, family, solo);
   if (card.kind === 'bandSkill' || family === 'command') return resolveCommandCard(card);
   const choices = data.get('choices');
   const byEffect = (/** @type {unknown} */ list, /** @type {string | null | undefined} */ id) => (Array.isArray(list) && id ? list.find((x) => x && x.effectId === id) : null);
@@ -142,6 +152,39 @@ export function resolveCommandCard(card) {
     stage: stageCount > 1 && Number.isInteger(card.stage) ? { n: /** @type {number} */ (card.stage) + 1, of: stageCount } : null,
     cost: Number.isFinite(card.cost) ? Math.max(0, /** @type {number} */ (card.cost)) : null,
   };
+}
+
+/**
+ * A 临界 pick's card: the record of its id (the server sends id, grade and name).
+ * @param {SpCard} card @param {'enemyCard' | 'relic'} kind @param {boolean} solo @returns {SpCardView}
+ */
+function resolveAscensionCard(card, kind, solo) {
+  const base = { kind, tier: null, icon: null, team: false, coin: null, pickId: card.id };
+  const enemy = kind === 'enemyCard' ? enemyCard(card.id) : null;
+  if (enemy) {
+    const { text, enemy: sub } = enemyCardText(enemy);
+    return { ...base, name: t(enemy.name), desc: text, sub, grade: enemy.grade, rounds: enemyCardRounds(enemy) };
+  }
+  const relic = kind === 'relic' ? ascensionRelic(card.id) : null;
+  if (!relic) return { ...base, name: tName(card.name) || String(card.id ?? ''), desc: '' };
+  const { text, note } = relicText(relic, { solo });
+  return { ...base, name: t(relic.name), desc: text, sub: note, grade: relic.grade };
+}
+
+/**
+ * The two steps of a 临界 pick over its cards: the enemy card, then the relic; at the second one the first shows the card
+ * taken (its name, grade and rounds).
+ * @param {{ step: number, taken?: string | null }} props
+ */
+function PickSteps({ step, taken }) {
+  const card = step > 1 ? enemyCard(taken) : null;
+  return html`<div class="spov__steps">
+    <span class=${cx('spov__step', step === 1 ? 'is-now' : 'is-done')} aria-current=${step === 1 ? 'step' : undefined}>
+      ${step === 1 ? html`<b class="num">1</b>` : html`<${Icon} name="check" />`}
+      <span>${card ? t(card.name) : t('敌人强化卡')}</span>${card ? html`<${GradeMark} grade=${card.grade} /><span>${enemyCardRounds(card)}</span>` : null}</span>
+    <${Icon} name="chevronRight" class="spov__steparrow" />
+    <span class=${cx('spov__step', step === 2 && 'is-now')} aria-current=${step === 2 ? 'step' : undefined}><b class="num">2</b><span>${t('藏品')}</span></span>
+  </div>`;
 }
 
 /**
@@ -250,7 +293,8 @@ export function ChoicePill({ sp, myId, solo, personal = false, onExpand }) {
   if (!sp) return null;
   const fam = data.get('choices')?.families?.[/** @type {string} */ (sp.family)] || null;
   const rawFam = data.getRaw('choices')?.families?.[/** @type {string} */ (sp.family)] || null;
-  const name = sentText(sp.name, rawFam?.name, fam?.name) || fam?.name || t('机变');
+  const step = ascensionStep(sp.family);
+  const name = step ? t(step.name) : sentText(sp.name, rawFam?.name, fam?.name) || fam?.name || t('机变');
   const myTurn = (personal || solo || sp.turnPid === myId) && sp.pickOf?.get?.(myId) == null;
   return html`<button type="button" class=${cx('spov-pill', myTurn && 'is-turn')} data-testid="sp-expand" onClick=${onExpand}
       aria-label=${t('展开{name}', { name })}>
@@ -302,13 +346,15 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
   const turnName = playerName(players.get(/** @type {string} */ (sp.turnPid))?.name) || t('队友');
   const special = /_s$/.test(String(sp.family || ''));
   const command = sp.family === 'command' ? sp.command || {} : null;
+  const step = ascensionStep(sp.family); // a 临界 pick
+  const screen = step ? t(step.name) : command ? t('更换指令') : t('教鞭选择'); // a personal choice's name
   const now = command ? currentCommand(command) : null;
   const source = command ? (command.sourceItemId ? data.lookup('items', command.sourceItemId)?.name : data.lookup('bands', command.ownBandId)?.name) || '' : '';
   const order = personal || solo ? [] : sp.order;
   const timed = personal ? pub?.deadline > 0 : !solo && !sp.untimed;
   const themeClock = !!(theme && packHud(theme).choose); // the theme's own countdown hangs from the screen's top right corner (css/prefab-theme.css)
   const armedCardRec = armed != null ? sp.cards.find((c) => c && c.idx === armed) : null;
-  const armedName = armedCardRec ? resolveSpCard(armedCardRec, sp.family).name : null;
+  const armedName = armedCardRec ? resolveSpCard(armedCardRec, sp.family, { solo }).name : null;
   // a press anywhere but a card or the confirm button drops the selection
   const onDown = (/** @type {Event} */ e) => {
     if (armed == null) return;
@@ -316,19 +362,19 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
     if (t && typeof t.closest === 'function' && t.closest('.spcard, .spov__confirm, .spov__collapse')) return;
     onDisarm();
   };
-  return html`<div class=${cx('spov', armed != null && 'has-armed', art.cls)} style=${art.style || undefined} role="dialog" aria-label=${command ? t('更换指令') : personal ? t('教鞭选择') : t('机变阶段')} onPointerDown=${onDown}>
+  return html`<div class=${cx('spov', step && 'spov--picks', armed != null && 'has-armed', art.cls)} style=${art.style || undefined} role="dialog" aria-label=${personal ? screen : t('机变阶段')} onPointerDown=${onDown}>
     <div class="spov__veil" aria-hidden="true"></div>
     ${timed && themeClock ? html`<div class="spov__clock--pf"><${RegDeadlineCountdown} pack=${theme} deadline=${pub?.deadline} total=${total} still=${themeStill} prefabKey="panel_countdown_effect_choose" /></div>` : null}
     <div class="spov__inner">
       <header class=${cx('spov__head', timed && themeClock && 'has-pfclock')}>
         <div class="spov__titles">
-          <${MicroLabel} tone="mint">${command ? t('更换指令') : personal ? t('教鞭选择') : t('CONTINGENCY // 机变阶段')}</${MicroLabel}>
+          <${MicroLabel} tone="mint">${personal ? screen : t('CONTINGENCY // 机变阶段')}</${MicroLabel}>
           <h2 class=${cx('spov__title', special && 'is-special')}><span class="spov__name">${sentText(sp.name, rawFam?.name, fam?.name) || fam?.name || t('机变')}</span><span class="spov__bar">|</span><span class="spov__desc"><${RichText} text=${sentText(sp.desc, rawFam?.desc, fam?.desc) || fam?.desc || t('选择一项')} /></span></h2>
-          <p class="spov__notice">${command ? [source, t('被动效果保留')].filter(Boolean).join(t('，')) : t('选择后不可更改')}</p>${/* local patch: the official notice (css/phase-art.css; hidden without the art) */ ''}
+          <p class="spov__notice">${step ? t(step.notice) : command ? [source, t('被动效果保留')].filter(Boolean).join(t('，')) : t('选择后不可更改')}</p>${/* local patch: the official notice (css/phase-art.css; hidden without the art) */ ''}
           <p class="spov__sub">${timed ? (personal ? t('休整期结束时未选择将自动选定') : t('倒计时结束后仍未选定将自动分配')) : t('选择一项（无时间限制）')}${mine == null && myTurn ? `${t('。')}${t('点击卡牌选中，再次点击确认')}` : ''}</p>
         </div>
         <div class="spov__turn">
-          ${personal ? html`<span class="spov__turntxt is-personal">${command ? t('从候选中选择一项指令') : t('从候选中选择一项战术特训')}</span>`
+          ${personal ? html`<span class="spov__turntxt is-personal">${step ? (timed ? t(step.timeout) : t('没有时间限制')) : command ? t('从候选中选择一项指令') : t('从候选中选择一项战术特训')}</span>`
             : mine != null ? html`<span class="spov__turntxt is-done"><${Icon} name="check" />${t('已完成选择')}</span>`
             : myTurn ? html`<span class="spov__turntxt is-mine">${t('当前轮到你决策')}</span>`
             : html`<span class="spov__turntxt">${t('{turnName} 正在决策…', { turnName })}<${Icon} name="hourglass" /></span>`}
@@ -351,6 +397,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
           </div>`;
         })}
       </div>` : null}
+      ${step ? html`<${PickSteps} step=${step.n} taken=${sp.taken} />` : null}
       ${command ? html`<div class="spov__now">${now ? html`<${Img} src=${bandIconUrl(data.get('assets'), now.bandId)} class="spov__nowicon" fallback=${html`<span class="spov__nowicon is-glyph">${[...(now.bandName || '?')][0]}</span>`} />
           <span>${t('当前指令')} <b>${now.name}</b>${t('，')}${now.bandName}</span><em>${t('→ 将被替换')}</em>`
         : html`<span>${t('当前没有指令')}</span>`}</div>` : null}
@@ -358,7 +405,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
         : turnFlash && art.cls ? html`<${YourTurn} />` : null}
       <div class=${cx('spov__grid', sp.cards.length <= 3 && 'spov__grid--3', sp.cards.length > 6 && 'spov__grid--12')}>
         ${sp.cards.map((card) => {
-          const r = resolveSpCard(card, sp.family);
+          const r = resolveSpCard(card, sp.family, { solo });
           const taker = card.takenBy ? players.get(card.takenBy) : null;
           const can = cardPickable(sp, card, { myId, solo, busyIdx });
           const busy = pickBusy(busyIdx, card, mine);
@@ -366,13 +413,14 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
           const takerName = taker ? (card.takenBy === myId ? t('你') : playerName(taker.name)) : null;
           return html`<button key=${card.idx} type="button" class=${cx('spcard', `spcard--${r.kind}`, (card.takenBy || card.soldOut) && 'is-taken', card.takenBy === myId && 'is-mine', can && 'is-pickable', isArmed && 'is-armed', busy && 'is-busy')}
               aria-busy=${busy ? 'true' : undefined} aria-pressed=${can ? String(isArmed) : undefined} disabled=${!can} onClick=${() => can && onTap(card.idx)}
-              aria-label=${isArmed ? t('{name}，已选中，再次点击确认', { name: r.name }) : takerName ? t('{name}，{takerName}已选择', { name: r.name, takerName }) : r.name} title=${`${r.name}\n${richTextPlain(r.desc)}`}>
+              aria-label=${isArmed ? t('{name}，已选中，再次点击确认', { name: r.name }) : takerName ? t('{name}，{takerName}已选择', { name: r.name, takerName }) : r.name} title=${[r.name, richTextPlain(r.desc), r.sub].filter(Boolean).join('\n')}>
             <span class="spcard__glow" aria-hidden="true"></span>
             <${CardScroll}>
             <span class="spcard__head">
-              <span class=${cx('spcard__icon', r.skillIcon && 'is-skill')}><${Img} src=${r.icon} fallback=${r.kind === 'command' ? html`<span class="spcard__glyph">${[...(r.bandName || r.name || '?')][0]}</span>` : html`<${GIcon} name=${r.kind === 'bounty' ? 'target' : 'bolt'} />`} /></span>
+              ${r.pickId ? html`<${PickArt} kind=${r.kind} id=${r.pickId} class="spcard__icon" />` : html`<span class=${cx('spcard__icon', r.skillIcon && 'is-skill')}><${Img} src=${r.icon} fallback=${r.kind === 'command' ? html`<span class="spcard__glyph">${[...(r.bandName || r.name || '?')][0]}</span>` : html`<${GIcon} name=${r.kind === 'bounty' ? 'target' : 'bolt'} />`} /></span>`}
               <span class="spcard__title">
                 <b class="spcard__name">${r.name}</b>
+                ${r.grade ? html`<span class="spcard__meta"><${GradeMark} grade=${r.grade} />${r.rounds ? html`<span>${r.rounds}</span>` : null}</span>` : null}
                 ${r.kind === 'command' && (r.bandName || r.stage) ? html`<span class="spcard__band">${r.bandName}${r.stage ? html`${r.bandName ? t('，') : ''}<b>${t('{n}/{total}阶段', { n: r.stage.n, total: r.stage.of })}</b>` : null}</span>` : null}
                 ${r.team || (r.kind === 'bounty' && r.coin) ? html`<span class="spcard__tags">
                   ${r.team ? html`<span class="spcard__tag spcard__tag--team">${t('全队获得')}</span>` : null}
@@ -381,6 +429,7 @@ export function ChoiceView({ pub, sp, myId, solo, personal = false, busyIdx = nu
               </span>
             </span>
             <${RichText} text=${r.desc} class="spcard__desc" />
+            ${r.sub ? html`<span class="spcard__sub">${r.sub}</span>` : null}
             </${CardScroll}>
             ${card.soldOut && !taker ? html`<span class="spcard__busy spcard__busy--soldout" role="status">${t('库存不足')}</span>` : null}
             ${r.kind === 'command' && r.cost != null ? html`<span class="spcard__cost num" aria-label=${t('指令消耗资金 {cost}', { cost: r.cost })}>${r.cost}</span>` : null}

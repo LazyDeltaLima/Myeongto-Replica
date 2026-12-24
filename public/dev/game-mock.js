@@ -21,6 +21,8 @@ import { GAME_FILES } from '/js/ui/gameComponents.js';
 import { initLang } from '/js/ui/lang.js';
 import { PHASE, GEO } from '/shared/constants.js';
 import { bondsOff } from '/shared/seasons.js';
+import { ASCENSION_PICKS, enemyCard } from '/shared/ascensionCards.js';
+import { ASCENSION_RELICS, ascensionRelic } from '/shared/ascensionRelics.js';
 import { battleRunner } from '/js/battle/runner.js';
 
 const params = new URLSearchParams(location.search);
@@ -32,6 +34,8 @@ const VARIANTS = new Set((params.get('variant') || '').split(',').filter(Boolean
 const SEASON = params.get('season') || null;
 const BAND_SKILL = params.get('bandSkill') || null;
 const COMMAND = Number.parseInt(params.get('command') ?? '', 10) || 0; // ?command=<n>: a 更换指令 choice of n 指令 open at the start
+const ASC = (params.get('asc') || '').split(',').filter(Boolean); // ?asc=<ids>: a 临界 pick of these cards / relics open (mockAscensionPick)
+const TOOK = params.get('took');
 const STAGE_ID = params.get('stage') || (SEASON === 'act3autochess' ? 'act3autochess_m01' : 'act2autochess_m01'); // local patch: ?stage= (e.g. a desert stage)
 // ?theme=ac_n_iron: the official UI theme (settings.uiTheme; it shows in a 规程 room: ?season=act3autochess), ?themeMotion=0
 // still (ui/prefab/, docs/rules/ui.md 「우르수스 단결단 테마 HUD」)
@@ -201,6 +205,25 @@ function mockCommandChoice(priv, n, round) {
   return { id: `mock.choice.${nextUid()}`, round, kind: 'bandSkill', choiceEvent: 'skill_change_1', sourceItemId: 'chess_item_5_06_e_a', sourceBandId: null, cards };
 }
 
+/**
+ * A 临界 pick as server/match/match/ascension.js opens it (?asc=<enemy card or relic ids>[&took=<the card taken before>]): the
+ * match is a 临界 one at the prep of the card's round, two teammates still choose; g.choice takes a card and goes on to
+ * three relics of its grade.
+ */
+function mockAscensionPick(priv, pub) {
+  const kind = enemyCard(ASC[0]) ? 'enemyCard' : 'relic';
+  const took = kind === 'relic' ? enemyCard(TOOK) : null;
+  pub.round = ASCENSION_PICKS[(took || enemyCard(ASC[0]) || { pick: 1 }).pick - 1].round;
+  pub.difficulty = 'ABYSS';
+  priv.enemyCards = took ? [took.id] : [];
+  priv.relics = [];
+  priv.personalChoice = ascensionChoice(kind, ASC.map((id) => enemyCard(id) || ascensionRelic(id)), pub.round);
+  priv.canReady = false;
+  pub.players.forEach((p, i) => { if (i === 1 || i === 2) { p.choosing = i === 1 ? 'relic' : 'enemyCard'; p.ready = false; p.status = 'acting'; } });
+}
+const ascensionChoice = (kind, records, round) => ({ id: `mock.choice.${nextUid()}`, round, kind, choiceEvent: null, sourceItemId: null,
+  cards: records.map(({ id, grade, name }) => ({ kind, id, grade, name })) });
+
 function buildState() {
   uidSeq = 100;
   seed = 20260927;
@@ -308,6 +331,7 @@ function buildState() {
   };
   if (VARIANTS.has('boss') || VARIANTS.has('bossR')) pub.round = pub.bossRound;
   if (COMMAND) { priv.personalChoice = mockCommandChoice(priv, COMMAND, pub.round); priv.canReady = false; }
+  if (ASC.length) mockAscensionPick(priv, pub);
   S = { stage, pub, priv, layers: {}, battle: null, pool, requests: [] };
 }
 
@@ -396,6 +420,7 @@ function setPhase(phase, variant) {
   if (solo) {
     pub.players = pub.players.slice(0, 1);
     pub.modeId = 'mode_single_hard';
+    if (ASC.length) pub.deadline = 0;
     store.set({ room: { ...store.get().room, mode: 'solo' } });
   } else {
     store.set({ room: { ...store.get().room, mode: 'coop' } });
@@ -963,6 +988,12 @@ async function mockRequest(t, f = {}) {
         const choice = p.personalChoice;
         if (!choice || choice.id !== f.choiceId || choice.round !== pub.round || !choice.cards[f.idx]) fail('BAD_TARGET');
         const card = choice.cards[f.idx];
+        if (choice.kind === 'enemyCard') {
+          p.enemyCards.push(card.id);
+          p.personalChoice = ascensionChoice('relic', shuffle(ASCENSION_RELICS.filter((r) => r.grade === card.grade)).slice(0, 3), pub.round);
+          refreshPrivate(); return {};
+        }
+        if (choice.kind === 'relic') { p.relics.push(card.id); p.personalChoice = null; refreshPrivate(); return {}; }
         if (choice.kind === 'bandSkill') {
           // 更换指令: the 指令 becomes the card's strategy's (server setBandCommand), its uses afresh
           S.commandBandId = card.bandId === p.bandId ? null : card.bandId;

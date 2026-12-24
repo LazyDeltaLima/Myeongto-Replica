@@ -56,16 +56,19 @@ const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ')
  * null otherwise. And its action_status: 'done' (complete_part ✓ — ready, done) or 'doing' (moving_part, three dots —
  * a battle still running: fighting, or helping in a 联防); null otherwise — the dead, the departed, and a player still
  * deciding or not yet ready shows nothing (maintainer report 2026-10-10: the dots are the battle phase's, for the
- * players whose battle has not ended). A player who left is eliminated too (the server sends alive false with status
+ * players whose battle has not ended). 'choosing' (a teammate with a 临界 pick open, the official hourglass; maintainer
+ * decision 2026-12-24 — the own pick is on the own screen). A player who left is eliminated too (the server sends alive false with status
  * 'left'): the quit mask, not the dead one.
- * @param {{ alive?: boolean, status?: string, connected?: boolean, isBot?: boolean } | null | undefined} p m.public players[] entry
- * @returns {{ mask: 'dead'|'quit'|'reconnect'|null, action: 'done'|'doing'|null }}
+ * @param {{ alive?: boolean, status?: string, connected?: boolean, isBot?: boolean, choosing?: string } | null | undefined} p m.public players[] entry
+ * @param {boolean} [self] the viewer's own row
+ * @returns {{ mask: 'dead'|'quit'|'reconnect'|null, action: 'done'|'doing'|'choosing'|null }}
  */
-export function cardState(p) {
+export function cardState(p, self = false) {
   if (p?.status === 'left') return { mask: 'quit', action: null };
   const status = p?.alive === false ? 'dead' : p?.status;
   if (status === 'dead') return { mask: 'dead', action: null };
   const mask = p?.connected === false && !p?.isBot ? 'reconnect' : null;
+  if (p?.choosing && !self) return { mask, action: 'choosing' };
   if (status === 'ready' || status === 'done') return { mask, action: 'done' };
   if (status === 'combat' || status === 'helping') return { mask, action: 'doing' };
   return { mask, action: null };
@@ -205,7 +208,8 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
     html`<aside key="team" ref=${asideRef} class=${cx('team', compact && 'team--compact', watchedAny && 'has-watched', players.length === 1 && 'is-solo' /* local patch: css/hud-art.css */, players.length > 4 && 'is-8' /* the 8-player mode: smaller rows */, open && 'has-pdetail')} aria-label=${t('同盟成员')}>
     ${players.map((p, i) => {
       const self = p.playerId === myId;
-      const status = p.alive === false ? 'dead' : p.status;
+      const card = cardState(p, self);
+      const status = p.alive === false ? 'dead' : card.action === 'choosing' ? 'deciding' : p.status;
       const meta = (/** @type {Record<string, (typeof STATUS_META)[keyof typeof STATUS_META]>} */ (STATUS_META))[status] || STATUS_META.acting;
       const watched = watching && (watching === p.fieldId || watching === `n:${p.playerId}`);
       const bubble = bubbles?.get(p.playerId);
@@ -217,7 +221,6 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
       const title = playerName(p.name) || t('博士');
       const lp = rowLp(p, pub, self ? selfLive : null, { uniteLocal, cap });
       const inTeam = team.has(p.playerId);
-      const card = cardState(p);
       const sb = sched?.shown.get(p.playerId);
       return html`<div key=${p.playerId} class=${cx('team__row', self && 'is-self', inTeam && 'is-team', watched && 'is-watched', p.alive === false && 'is-dead', goTag && 'has-go')}>
         <button type="button" class="team__btn" onClick=${() => setDetail((d) => !d)} title=${inTeam && !self ? `${title} (${t('与你在同一战场')})` : title} aria-expanded=${players.length > 1 ? String(open) : undefined}>

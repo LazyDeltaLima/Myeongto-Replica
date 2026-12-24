@@ -1,0 +1,124 @@
+// The 临界 picks on the choice screen (ui/ascensionPicks.js, ui/choiceOverlay.js, gameLogic/draft.js ASCENSION_STEPS;
+// docs/rules/ui.md 「임계 고르기 화면」, maintainer decisions 2026-12-24): every enemy card and relic has a text with its own numbers
+// and none left open, the server's own offers (a real Match) are drawn as the two steps — the grade as colour and bars,
+// never a word — and not as 教鞭 cards, 准备 says which pick is open, and a choosing teammate wears the hourglass.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeMatch, DATA } from '../match/harness.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+globalThis.fetch = async (url) => {
+  const name = String(url).split('?')[0].split('/').pop();
+  try {
+    const body = readFileSync(path.join(ROOT, 'data', name), 'utf8');
+    return { ok: true, status: 200, json: async () => JSON.parse(body) };
+  } catch {
+    return { ok: false, status: 404, json: async () => ({}) };
+  }
+};
+const { ChoiceView, ChoicePill, resolveSpCard } = await import('../../public/js/ui/choiceOverlay.js');
+const { GradeMark, PickArt, enemyCardText, enemyCardRounds, relicText } = await import('../../public/js/ui/ascensionPicks.js');
+const { normalizePersonalChoice, shopBlockReason } = await import('../../public/js/ui/gameLogic.js');
+const { cardState } = await import('../../public/js/ui/teamPanel.js');
+const { ENEMY_CARDS, enemyCard } = await import('../../shared/ascensionCards.js');
+const { ASCENSION_RELICS, ENEMY_RELIC_COOP_NOTE, ascensionRelic } = await import('../../shared/ascensionRelics.js');
+const { data } = await import('../../public/js/data.js');
+await data.loadAll('bands', 'items', 'effects', 'choices', 'assets', 'enemies');
+
+/** Every vnode of a preact tree, function components rendered when they use no hook (the marks and picture cells). */
+function* walk(v) {
+  if (Array.isArray(v)) { for (const x of v) yield* walk(x); return; }
+  if (!v || typeof v !== 'object') return;
+  yield v;
+  if (v.type === GradeMark || v.type === PickArt || v.type?.name === 'PickSteps') yield* walk(v.type(v.props));
+  yield* walk(v.props?.children);
+}
+const find = (tree, c) => [...walk(tree)].filter((n) => typeof n.props?.class === 'string' && n.props.class.split(/\s+/).includes(c));
+const text = (v) => [...walk(v)].flatMap((n) => [n.props?.children].flat(Infinity)).filter((x) => typeof x === 'string' || typeof x === 'number').join('');
+
+test('every enemy card and relic has a whole text, from its own record', () => {
+  for (const c of ENEMY_CARDS) {
+    const { text: words, enemy } = enemyCardText(c);
+    assert.ok(words && !/[{}]|undefined|NaN/.test(words), `${c.id}: ${words}`);
+    const r = c.rule;
+    if (r.kind === 'raid') {
+      assert.ok(words.includes(data.lookup('enemies', r.enemy).name) && enemy === data.lookup('enemies', r.enemy).desc, c.id);
+      if (r.mode === 'add') assert.ok(words.includes(String(r.count)), c.id);
+    } else assert.equal(enemy, null);
+    if (r.kind === 'grant' && r.value) assert.ok(words.includes(String(Math.abs(r.value) <= 1 ? Math.round(Math.abs(r.value) * 100) : r.value)), `${c.id}: ${words}`);
+  }
+  for (const relic of ASCENSION_RELICS) {
+    assert.ok(!/[{}]|undefined|NaN/.test(relicText(relic, { solo: true }).text), relic.id);
+    assert.equal(relicText(relic, { solo: true }).note, null);
+    assert.equal(relicText(relic, { solo: false }).note, relic.weakensEnemies ? ENEMY_RELIC_COOP_NOTE : null);
+  }
+  assert.equal(enemyCardRounds(enemyCard('asc3_1_dodge')), '第10-13回合');
+});
+
+test('增援\'s printed cap is the one the wave plays (generation.maxReplacedEnemyCount)', () => {
+  const caps = ENEMY_CARDS.filter((c) => c.rule.kind === 'count').map((c) => c.rule.max);
+  assert.ok(caps.length > 0);
+  for (const max of caps) assert.equal(max, DATA.factions.generation.maxReplacedEnemyCount, 'server/match/waves.js cardWave caps by the official table: set `max` of shared/ascensionCards.js to it');
+});
+
+test('a real match: the enemy card, then the relic of its grade, each on its own screen', () => {
+  const h = makeMatch({ mode: 'coop', humans: 2, seed: 7, difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, fake: true }).start();
+  h.toPrep(4);
+  const m = h.m;
+  const view = () => { m.flush(true); return { priv: h.lastTo('p_0', 'm.private'), pub: m.publicView() }; };
+  let { priv, pub } = view();
+  let sp = normalizePersonalChoice(pub, priv, 'p_0');
+  assert.equal(sp.family, 'enemyCard');
+  assert.equal(shopBlockReason('ready', { priv, editable: true }), '请先选择敌人强化卡');
+  let tree = ChoiceView({ pub: { ...pub, deadline: Date.now() + 9000 }, sp, myId: 'p_0', solo: false, personal: true });
+  assert.equal(text(find(tree, 'spov__name')[0]), '敌人强化');
+  assert.equal(text(find(tree, 'spov__turntxt')[0]), '时间结束时选定左侧的卡');
+  assert.equal(find(tree, 'spcard--bounty').length, 0, 'not 教鞭 cards');
+  assert.equal(find(tree, 'spcard--enemyCard').length, 3);
+  assert.deepEqual(find(tree, 'spcard__meta').map((x) => find(x, 'gmark')[0].props['data-grade']), [1, 2, 3], 'weakest first');
+  assert.deepEqual(find(tree, 'spcard__meta').map((x) => find(x, 'is-on').length), [1, 2, 3]);
+  assert.equal(find(tree, 'pickart').length, 3);
+  assert.equal(find(tree, 'spov__step').length, 2);
+  // the teammate sees the hourglass, the own row does not; a dead or departed seat shows neither
+  const row = pub.players.find((p) => p.playerId === 'p_0');
+  assert.equal(row.choosing, 'enemyCard');
+  assert.equal(cardState(row).action, 'choosing');
+  assert.equal(cardState(row, true).action, null);
+  assert.equal(cardState({ ...row, alive: false }).action, null);
+
+  assert.deepEqual(m.handle('p_0', { t: 'g.choice', idx: 1, choiceId: sp.id }), { ok: true });
+  const taken = sp.cards[1].id;
+  ({ priv, pub } = view());
+  sp = normalizePersonalChoice(pub, priv, 'p_0');
+  assert.equal(sp.family, 'relic');
+  assert.equal(sp.taken, taken, 'the step row names the card taken');
+  assert.equal(shopBlockReason('ready', { priv, editable: true }), '请先选择藏品');
+  tree = ChoiceView({ pub: { ...pub, deadline: 0 }, sp, myId: 'p_0', solo: false, personal: true });
+  assert.equal(text(find(tree, 'spov__turntxt')[0]), '没有时间限制');
+  assert.ok(text(find(tree, 'spov__step')[0]).includes(enemyCard(taken).name));
+  assert.ok(find(tree, 'spcard--relic').every((c) => find(c, 'gmark')[0].props['data-grade'] === enemyCard(taken).grade));
+  assert.equal(text(ChoicePill({ sp, myId: 'p_0', solo: false, personal: true, onExpand() {} })).startsWith('藏品'), true);
+
+  assert.deepEqual(m.handle('p_0', { t: 'g.choice', idx: 0, choiceId: sp.id }), { ok: true });
+  ({ priv, pub } = view());
+  assert.equal(normalizePersonalChoice(pub, priv, 'p_0'), null);
+  assert.equal(shopBlockReason('ready', { priv, editable: true }), null);
+  assert.equal(cardState(pub.players.find((p) => p.playerId === 'p_0')).action, null);
+  m.dispose();
+});
+
+test('a relic that weakens the enemies carries the co-op rule on its card, not in a solo match', () => {
+  const relic = ASCENSION_RELICS.find((r) => r.weakensEnemies);
+  assert.ok(ascensionRelic(relic.id) === relic);
+  const card = { idx: 0, takenBy: null, id: relic.id };
+  assert.equal(resolveSpCard(card, 'relic', { solo: false }).sub, ENEMY_RELIC_COOP_NOTE);
+  assert.equal(resolveSpCard(card, 'relic', { solo: true }).sub, null);
+});
+
+test('更换指令 open: 准备 names it, not the 教鞭', () => {
+  assert.equal(shopBlockReason('ready', { priv: { personalChoice: { kind: 'bandSkill' } } }), '请先完成更换指令');
+  assert.equal(shopBlockReason('ready', { priv: { personalChoice: { kind: 'bounty' } } }), '请先完成教鞭选择');
+});

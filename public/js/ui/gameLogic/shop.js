@@ -4,7 +4,8 @@
 import { GEO } from '../../../../shared/constants.js';
 /** @import { Bag } from './shared.js' */
 import { isObj } from './shared.js';
-import { t, tName } from '../../../../shared/i18n.js';
+import { ascensionStep } from './draft.js';
+import { N_, t, tName } from '../../../../shared/i18n.js';
 
 
 // ---- shop ---------------------------------------------------------------------------------------------
@@ -29,15 +30,15 @@ export function priceTone(slot) {
  * Owned copies of a base chess (normal pieces on board/hand/temp) — shop cards show merge progress. An elite card
  * never merges (server PlayerState.completesChessMerge refuses isGolden), so it reports 0 copies: no pips, no 可晋升
  * tag and no mergeTarget tile.
- * @param {any} priv
+ * @param {Bag | null | undefined} priv
  * @param {string} chessId
- * @param {(id:string)=>any} [getChess]
+ * @param {(id:string)=>Bag|null|undefined} [getChess]
  * @returns {{ copies: number, need: number }}
  */
 export function mergeProgress(priv, chessId, getChess = () => null) {
   const c = getChess(chessId);
   const base = c?.baseId || chessId;
-  const need = Number.isInteger(c?.upgradeNum) && c.upgradeNum > 0 ? c.upgradeNum : 3;
+  const need = c && Number.isInteger(c.upgradeNum) && c.upgradeNum > 0 ? c.upgradeNum : 3;
   if (c?.isGolden) return { copies: 0, need };
   let copies = 0;
   const pieces = [...(Array.isArray(priv?.board) ? priv.board : []), ...(Array.isArray(priv?.hand) ? priv.hand : []), ...(Array.isArray(priv?.temp) ? priv.temp : [])];
@@ -52,10 +53,10 @@ export function mergeProgress(priv, chessId, getChess = () => null) {
  * Battle.start) — `{ row, col, dir }` — or null (no
  * merge — an elite card never merges, see mergeProgress — or no copy is deployed: the elite goes to the hand). The
  * copies stand on legal tiles, and the elite is the same operator, so the tile needs no legality check here.
- * @param {any} priv
+ * @param {Bag | null | undefined} priv
  * @param {Bag | null | undefined} priv
  * @param {string} chessId
- * @param {(id:string)=>any} [getChess]
+ * @param {(id:string)=>Bag|null|undefined} [getChess]
  * @returns {{ row: number, col: number, dir: string } | null}
  */
 export function mergeTarget(priv, chessId, getChess = () => null) {
@@ -99,9 +100,9 @@ export function overflowOf(priv) {
  * Would gaining one more `slot` (shop / reward card: { kind: 'chess'|'item', id }) complete a merge right away? Mirror
  * of server PlayerState completesChessMerge / completesItemMerge. (A full hand refuses such a purchase all the same:
  * PRTS 卫戍协议/帮助 §手牌区, GitHub #82.)
- * @param {any} priv
+ * @param {Bag | null | undefined} priv
  * @param {{kind?:string, id:string}} slot
- * @param {{ getChess?:(id:string)=>any, getItem?:(id:string)=>any, itemMergeCount?: number }} [o]
+ * @param {{ getChess?:(id:string)=>Bag|null|undefined, getItem?:(id:string)=>Bag|null|undefined, itemMergeCount?: number }} [o]
  */
 export function completesMerge(priv, slot, { getChess = () => null, getItem = () => null, itemMergeCount = 2 } = {}) {
   if (!isObj(slot) || typeof slot.id !== 'string') return false;
@@ -135,7 +136,7 @@ export function completesMerge(priv, slot, { getChess = () => null, getItem = ()
  * items showed up as nameless operator cards under 晋升奖励). `items` = the offer holds items (cards drawn as item cards).
  * `queued` = offers waiting behind this one (shop.rewardOffer.queued, e.g. a 定向投放 behind a promotion reward put
  * off): `more` (header) and the pill's "+N" say so, null / no suffix when none.
- * @param {any} offer
+ * @param {unknown} offer
  * @returns {{ title: string, micro: string, sub: string, icon: string, items: boolean, pill: string, queued: number, more: string|null }}
  */
 export function offerHeader(offer) {
@@ -155,14 +156,17 @@ export function offerHeader(offer) {
 /**
  * Why a shop action is unavailable (null when available).
  * @param {'buy'|'reward'|'refresh'|'freeze'|'levelUp'|'ready'} kind
- * @param {{ priv?:any, editable?:boolean, slot?:any }} [ctx]
+ * @param {{ priv?:Bag|null, editable?:boolean, slot?:unknown }} [ctx]
  * @returns {string|null} Chinese reason
  */
 export function shopBlockReason(kind, { priv, editable, slot } = {}) {
   if (!priv) return t('尚未就绪');
   if (priv.alive === false) return t('你已被淘汰');
   if (kind === 'ready') {
-    if (priv.personalChoice) return t('请先完成教鞭选择');
+    if (priv.personalChoice) {
+      const kind = priv.personalChoice.kind;
+      return t(ascensionStep(kind)?.wait ?? (kind === 'bandSkill' ? N_('请先完成更换指令') : N_('请先完成教鞭选择')));
+    }
     // a temp overflow no longer blocks it (the 准备 asks first — screens/game.js toggleReady, readyOverflowPrompt)
     return priv.canReady === false ? t('当前阶段无法进行该操作') : null;
   }
@@ -194,7 +198,7 @@ export function shopBlockReason(kind, { priv, editable, slot } = {}) {
  * funds carry over and that get no such tip (坎诺特 利滚利). No prompt for an un-ready, with 0 funds, when already ready
  * or out, or under AI 托管 (the server plays the seat). The dialog's wording is the remake's own [ASSUMED]: neither the
  * tables nor PRTS hold the official one.
- * @param {any} priv m.private
+ * @param {Bag | null | undefined} priv m.private
  * @param {{ ready?: boolean, keptBands?: string[]|null, autoplay?: boolean }} [opts] `ready`: the state asked for
  * @returns {{ title: string, text: string, okText: string, cancelText: string, micro: string } | null}
  */
@@ -216,7 +220,7 @@ export function readyFundsPrompt(priv, { ready = true, keptBands = null, autopla
  * asked before the funds one, which follows on confirm). What is due at this prep is resolved at its end (the server's
  * endPrep → resolveTemp). The client's text is not in our tables: the wording is ours [ASSUMED]. Null when the temp row
  * is empty, for an un-ready, when already ready or out, or under AI 托管.
- * @param {any} priv m.private
+ * @param {Bag | null | undefined} priv m.private
  * @param {{ ready?: boolean, autoplay?: boolean }} [opts]
  * @returns {{ title: string, text: string, okText: string, cancelText: string, micro: string } | null}
  */
@@ -235,8 +239,8 @@ export function readyOverflowPrompt(priv, { ready = true, autoplay = false } = {
  * state (m.private.ready — a refused 准备 folds nothing) and only a change inside one prep counts: the first state seen (a
  * reconnect in the middle of a prep, the prep's start), the new round's reset to not ready and anything outside a prep are
  * not a press. The player can still fold / unfold by hand in between.
- * @param {{ round: any, ready: boolean }|null|undefined} prev the own prep state seen last (null: none — outside a prep)
- * @param {{ round: any, ready: boolean }|null|undefined} cur the own prep state now (null outside a prep)
+ * @param {{ round: unknown, ready: boolean }|null|undefined} prev the own prep state seen last (null: none — outside a prep)
+ * @param {{ round: unknown, ready: boolean }|null|undefined} cur the own prep state now (null outside a prep)
  * @returns {'fold'|'unfold'|null}
  */
 export function readyShopFold(prev, cur) {

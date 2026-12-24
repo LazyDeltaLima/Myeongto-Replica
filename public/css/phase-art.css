@@ -189,6 +189,20 @@
 .spov.has-phase-art .spov__now { margin-top: calc(var(--pu) * 8); gap: calc(var(--pu) * 10); padding: calc(var(--pu) * 4) calc(var(--pu) * 16) calc(var(--pu) * 4) calc(var(--pu) * 4); font-size: calc(var(--pu) * 15); }
 .spov.has-phase-art .spov__nowicon { width: calc(var(--pu) * 32); height: calc(var(--pu) * 32); }
 
+/* the 临界 picks (ui/ascensionPicks.js): the picture cell framed in the grade's colour, the rounds and bars under the name, the
+   second text; no text under a phone's floor, and there the cards stand right under the steps, clear of the corner buttons */
+.spov.has-phase-art .spov__steps { --st: var(--pu); }
+.spov.has-phase-art .spov__grid--3 .spcard__icon.pickart { border: calc(var(--pu) * 2) solid var(--grade); background: #1b1b1b; box-shadow: none; }
+.spov.has-phase-art .spcard__icon.pickart img { filter: none; }
+.spov--picks.has-phase-art .spov__desc { font-size: max(calc(var(--pu) * 18), 12px); white-space: nowrap; }
+.spov--picks.has-phase-art .spov__notice { font-size: max(calc(var(--pu) * 15), 10.5px); }
+.spov--picks.has-phase-art .spcard__name { font-size: max(calc(var(--pu) * 20), 13px); line-height: 1.45; }
+.spov--picks.has-phase-art .spcard__meta { gap: calc(var(--pu) * 10); font-size: max(calc(var(--pu) * 14), 11px); }
+.spov--picks.has-phase-art .spcard__desc { font-size: max(calc(var(--pu) * 16), 11.5px); }
+.spov--picks.has-phase-art .spcard__sub { font-size: max(calc(var(--pu) * 13), 10.5px); padding: 0 calc(var(--pu) * 4); }
+.spov--picks.has-phase-art .spcard--enemyCard .spcard__sub { font-size: max(calc(var(--pu) * 15), 11px); }
+@media (max-height: 520px) { .spov--picks.has-phase-art .spov__grid--3 { align-content: start; padding-top: 8px; } }
+
 /* "轮到你了" (panel_player_select): bg_circle, three rings, the four plus marks (#18e6b8), the glow glow_behind, the cube
    square_1 and its spark square_2, 轮到你了 (49, #00ffc4) over the bottom bar, the glow glow_front on top */
 .pcturn { position: absolute; inset: 0; z-index: 30; pointer-events: none; animation: pcturn 1.333s linear both; }

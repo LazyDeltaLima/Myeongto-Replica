@@ -1,9 +1,9 @@
 // ui/gameLogic/draft.js — 机变 and band-draft normalisation. Re-exported from ../gameLogic.js.
 
-/** @import { Bag, Pub } from './shared.js' */
+/** @import { Bag, Pub, PubPlayer } from './shared.js' */
 import { isObj } from './shared.js';
 import { PHASE } from '../../../../shared/constants.js';
-import { t } from '../../../../shared/i18n.js';
+import { N_, t } from '../../../../shared/i18n.js';
 
 
 // ---- 机变 / band draft normalisation ----------------------------------------------------------------------
@@ -11,8 +11,8 @@ import { t } from '../../../../shared/i18n.js';
 /**
  * Normalise m.public.draft ({order, turn, picks, skips?}) — tolerant of index/playerId turns and
  * object/array picks.
- * @param {any} draft
- * @param {any[]} [players]
+ * @param {Bag | null | undefined} draft
+ * @param {PubPlayer[]} [players]
  * @returns {{ order: string[], turnPid: string|null, picks: Map<string,string>, skipsLeft: Map<string, number>, done: boolean }}
  */
 export function normalizeDraft(draft, players = []) {
@@ -20,8 +20,9 @@ export function normalizeDraft(draft, players = []) {
   /** @type {string[]} */
   const order = Array.isArray(draft?.order) && draft.order.length ? draft.order.filter((/** @type {unknown} */ x) => typeof x === 'string') : ids;
   let turnPid = null;
-  if (typeof draft?.turn === 'string') turnPid = draft.turn;
-  else if (Number.isInteger(draft?.turn) && draft.turn >= 0 && draft.turn < order.length) turnPid = order[draft.turn];
+  const turn = draft?.turn;
+  if (typeof turn === 'string') turnPid = turn;
+  else if (Number.isInteger(turn) && turn >= 0 && turn < order.length) turnPid = order[turn];
   const picks = new Map();
   const src = draft?.picks;
   if (Array.isArray(src)) {
@@ -42,8 +43,8 @@ export function normalizeDraft(draft, players = []) {
 /**
  * Normalise m.public.sp ({family, cards, turn, picks, order?}).
  * Cards: string ids or objects; picks: {playerId: cardIdx} | [{playerId, idx}] | card.takenBy.
- * @param {any} sp
- * @param {any[]} [players]
+ * @param {unknown} sp
+ * @param {PubPlayer[]} [players]
  */
 export function normalizeSp(sp, players = []) {
   if (!isObj(sp)) return null;
@@ -81,6 +82,20 @@ export function normalizeSp(sp, players = []) {
 }
 
 /**
+ * The words of a 临界 pick's two steps, by the choice's `kind` (server/match/match/ascension.js): the screen's title and
+ * request, the line under them, what the deadline does without a pick (ascensionDefaultPick), the step's name — on the
+ * step row and the folded button — and why 准备 waits.
+ */
+export const ASCENSION_STEPS = Object.freeze({
+  enemyCard: Object.freeze({ n: 1, title: N_('敌人强化'), ask: N_('请选择一张敌人强化卡'), notice: N_('刻度越多的卡，之后可选的藏品越好'),
+    timeout: N_('时间结束时选定左侧的卡'), name: N_('敌人强化卡'), wait: N_('请先选择敌人强化卡') }),
+  relic: Object.freeze({ n: 2, title: N_('藏品'), ask: N_('请选择一件藏品'), notice: N_('效果持续到本局结束'),
+    timeout: N_('时间结束时随机选定'), name: N_('藏品'), wait: N_('请先选择藏品') }),
+});
+/** The step of a choice `kind`, null for any other choice. @param {unknown} kind */
+export const ascensionStep = (kind) => (kind === 'enemyCard' || kind === 'relic' ? ASCENSION_STEPS[kind] : null);
+
+/**
  * Adapt only the recipient's current PREP choice; never write it into the public draft.
  * @param {Pub | null | undefined} pub @param {Bag | null | undefined} priv @param {string} myId
  */
@@ -104,6 +119,15 @@ export function normalizePersonalChoice(pub, priv, myId) {
       },
     };
   }
+  const step = ascensionStep(choice.kind);
+  if (step) {
+    // a 临界 pick: the enemy card, then the relic of its grade — `taken` is the card the relic follows
+    return {
+      ...normalizeSp({ family: choice.kind, name: t(step.title), desc: t(step.ask), cards: choice.cards, turn: myId, order: [myId], picks: {} }),
+      id: choice.id,
+      taken: choice.kind === 'relic' && Array.isArray(priv.enemyCards) ? priv.enemyCards.at(-1) ?? null : null,
+    };
+  }
   return {
     ...normalizeSp({ family: 'bounty', name: t('教鞭：战术特训'), desc: t('请选择一项战术特训'),
       cards: choice.cards, turn: myId, order: [myId], picks: {} }),
@@ -113,7 +137,7 @@ export function normalizePersonalChoice(pub, priv, myId) {
 
 // ---- 规程's 确定自选编队 (screens/diyChoose.js; server/match/match/diyChoose.js) ----------------------------------------
 
-/** The tier of an official 自选 slot id (chess_char_<tier>_diy<n>_a), or null. @param {any} id */
+/** The tier of an official 自选 slot id (chess_char_<tier>_diy<n>_a), or null. @param {unknown} id */
 export function diySlotTier(id) {
   const n = Number(/^chess_char_(\d+)_diy/.exec(typeof id === 'string' ? id : '')?.[1]);
   return Number.isInteger(n) ? n : null;
@@ -121,7 +145,7 @@ export function diySlotTier(id) {
 
 /**
  * Whether the season's start has 确定自选编队 (config.timers.enterSteps CUSTOM_CHECK: 规程, and 盟约 since 2026-11-19): its 自选预设 is picked
- * there, not in the strategy draft (maintainer decision 2026-11-13). @param {any} config the season's config.json
+ * there, not in the strategy draft (maintainer decision 2026-11-13). @param {Bag | null | undefined} config the season's config.json
  */
 export function hasDiyChooseStep(config) {
   const steps = Array.isArray(config?.timers?.enterSteps) ? config.timers.enterSteps : [];
@@ -132,7 +156,7 @@ export function hasDiyChooseStep(config) {
  * How many start steps a match of the season has before 协议启动: config.timers.enterSteps without BATTLE_CHECK — 3 in
  * both seasons (确认本局信息, 选择策略, CUSTOM_CHECK 确定自选编队: 盟约's data gains the last, maintainer decision
  * 2026-11-19). 2 when the list is absent. The step headers' 「n/…」.
- * @param {any} config the season's config.json
+ * @param {Bag | null | undefined} config the season's config.json
  */
 export function startStepCount(config) {
   const steps = Array.isArray(config?.timers?.enterSteps) ? config.timers.enterSteps : null;
@@ -145,10 +169,10 @@ export function startStepCount(config) {
  * tier order (5, 6 — the official screen's Ⅴ row above Ⅵ), each with its 自选编队 slots in lineup order, whether each is
  * chosen or out this match (`isOff`: all its bonds are off — the server leaves such a piece out of the shop, so the card
  * is 本局禁用 and cannot be chosen), and the count against the limit.
- * @param {any} view m.private.diyChoose
+ * @param {Bag | null | undefined} view m.private.diyChoose
  * @param {string[]} [chosen] the chosen slots (default the view's)
- * @param {(slotId: string, pick: any) => boolean} [isOff]
- * @returns {Array<{ tier: number, limit: number, count: number, slots: Array<{ slotId: string, pick: any, chosen: boolean, off: boolean }> }>}
+ * @param {(slotId: string, pick: Bag) => boolean} [isOff]
+ * @returns {Array<{ tier: number, limit: number, count: number, slots: Array<{ slotId: string, pick: Bag, chosen: boolean, off: boolean }> }>}
  */
 export function diyChooseRows(view, chosen = view?.chosen, isOff = () => false) {
   const per = isObj(view?.perTier) ? view.perTier : {};
