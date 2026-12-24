@@ -154,7 +154,9 @@ function typewriterKit(t, owner, chess) {
     skill = {
       kind: 'instant',
       attack: { atkScale: scale, onHit({ battle, unit, target }) { precisFollowUps(battle, unit, target, scale); } },
-      // her 点题's "立即": sktok_bgsnow_2 is a `CastSkill` (`_switchToState` 1) with its own attack, so the cast cuts what is left of the swing
+      // her 点题's "立即": sktok_bgsnow_2 is a `CastSkill` (`_switchToState` 1) with its own attack (a RangedAttackWithExtraActions
+      // timed as an attack, `_timeMode` 0, on its Attack clip — the skill record's `cast`, tools/build-data.mjs TOKEN_SKILL_CAST), so
+      // the cast cuts what is left of the swing; with no enemy of its 3-1 to take as it starts it is not cast (`cast.need`, skills.js _needFound)
       // once per deployment, as the S1 / S3 copies (the 0-SP recast after every block is withdrawn with the 2026-12-02 fix)
       onStart({ unit }) { unit.atkCd = 0; unit.castLeft = 0; unit.swing = null; },
     };

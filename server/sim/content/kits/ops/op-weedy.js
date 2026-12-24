@@ -67,7 +67,6 @@ import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hypot } from '../../../detmath.js';
 import { linkShot } from '../../../linkcast.js';
-import { normSkillCast } from '../../../simdata.js';
 /** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -203,14 +202,6 @@ export function liquidNitrogen(battle, { shooter, src, atk, sbb, splash, shot, g
 /** 温蒂's deployed cannons. @param {Battle} battle @param {Unit} unit */
 const cannonsOf = (battle, unit) => battle.allyUnits.filter((a) => a.kind === 'token' && a.defId === CANNON && a.ownerUnit === unit && a.alive && a.deployed);
 
-/**
- * How the cannon's skill is cast, as 温蒂's S3 is (its prefab sktok_weedy_token: `_switchToState` 1, `_timeMode` 1, `_maxAnimScale` 1,
- * `_waitForProjectileInvalid` 1; the shot's `_alwaysHitTraceTargetInTheEnd`): its Skill clip plays at its own speed whatever its
- * ASPD, it does not attack meanwhile, and the cast lasts until the clip is over and the shot has landed (linkcast.js). A summon's skill
- * has no `cast` in the data: the clip is its `skillShots` record's. @param {{ clip?: string, cd?: number, at?: number }} shot
- */
-const cannonCast = (shot) => normSkillCast({ mode: 'state', aimSelf: 1, time: 1, clip: shot.clip, dur: shot.cd, hit: shot.at, link: { bare: 1, trace: 1 }, max: 1 });
-
 /** The cannon's kit: its attack push, its skill, 蓄水炮强化 on 温蒂, its life and its redeploys. `owner` = 温蒂. @param {Unit} t @param {Unit} owner @returns {KitSpec} */
 function cannonKit(t, owner) {
   const def = t.def;
@@ -225,6 +216,10 @@ function cannonKit(t, owner) {
   const AHEAD = [[0, 1], [0, 2], [0, 3]];
   let castAtk = 0;   // 温蒂's ATK as its skill was cast
   return {
+    // cast as 温蒂's S3 is, by its skill record's `cast` (its prefab sktok_weedy_token: `_switchToState` 1, `_timeMode` 1,
+    // `_maxAnimScale` 1, `_waitForProjectileInvalid` 1; the shot's `_alwaysHitTraceTargetInTheEnd` — tools/build-data.mjs
+    // TOKEN_SKILL_CAST): its Skill clip plays at its own speed whatever its ASPD, it does not attack meanwhile, and the cast
+    // lasts until the clip is over and the shot has landed (linkcast.js)
     skill: sk ? {
       kind: 'instant',
       // its own cast or one 温蒂's S3 calls (Character.RemoteTrigSkill): the nearest enemy of its 4-1 taken as it starts
@@ -251,7 +246,6 @@ function cannonKit(t, owner) {
       },
     },
     install(battle, unit) {
-      if (unit.skill && shot) unit.skill.cast = cannonCast(shot);
       battle.addBuff(unit, { key: 'trait:weedyCannon', flags: { noHeal: true }, persist: true, allowDead: true });   // 持有禁疗
       // 部署后20秒自动撤退 (no life bar: its prefab has no SpShowBuff buff — content/tokens.js startCountdown)
       battle.on('deploy', (ctx) => {

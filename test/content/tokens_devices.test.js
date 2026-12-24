@@ -177,8 +177,14 @@ test('“耀阳”: true burst = owner ATK × atk_scale + stun on the plus grid;
     const nearl = h.unit('chess_char_6_17_a');
     const sw = h.b.spawnToken(nearl, TOKEN_IDS.radiantSword, 10, 6);
     const e = h.enemy('enemy_dummy');
-    assert.ok(e.s.flags.stun);
-    approx(e.findBuff('stun').timeLeft, bb.stun, 1e-9);
+    // its skill sktok_nearl2_3 is cast as it appears and strikes when its ability's 0.1 s is over (the skill record's `cast`:
+    // tools/build-data.mjs TOKEN_SKILL_CAST — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
+    assert.deepEqual([sw.skill.cast?.mode, sw.skill.cast?.time, sw.skill.cast?.cd], ['free', 2, 0.1], 'the token skill\'s cast record');
+    const t0 = h.b.time;
+    assert.ok(!e.s.flags.stun && e.hp === 1e7, 'nothing as it appears: the ability has not struck yet');
+    assert.ok(h.runUntil(() => e.s.flags.stun, 1), 'the strike');
+    approx(h.b.time - t0, 0.1, 0.04, 'the strike comes 0.1 s after the sword appears (the ability\'s `_cooldown`, no clip)');
+    approx(e.findBuff('stun').timeLeft, bb.stun, 0.04);
     return { dmg: 1e7 - e.hp, atk: nearl.s.atk, h, sw };
   };
   const one = run(true);
@@ -205,6 +211,7 @@ test('appear bursts take ground enemies only (the official selectors: WALK)', RE
   const [walker, flyer] = [h.enemies().find((e) => !e.isFlying), h.enemies().find((e) => e.isFlying)];
   assert.ok(walker && flyer, 'a walker and a flyer on one tile');
   h.b.spawnToken(h.unit('test_owner'), TOKEN_IDS.radiantSword, 10, 6);
+  h.run(0.2);   // (the burst comes 0.1 s after it appears)
   assert.ok(walker.s.flags.stun, 'the walker is stunned');
   assert.ok(!flyer.s.flags.stun && flyer.hp === flyer.s.maxHp, 'the flyer is not touched');
   checkInvariants(h.b);
@@ -1106,7 +1113,8 @@ test('elite numbers: 沙之碑 230 %/1.5 s, 香槟炸弹 170 %, 纸偶 its ATK �
     approx(1e7 - e.hp, 728 * 2.75, 1e-9, '纸偶 elite (2.7 + the potential step of 风丸)');
   }
   {
-    const { o, e } = burstOf('chess_char_6_17_b', TOKEN_IDS.radiantSword, 10, 6, [10, 7]);
+    const { h, o, e } = burstOf('chess_char_6_17_b', TOKEN_IDS.radiantSword, 10, 6, [10, 7]);
+    h.run(0.2);   // (its burst comes 0.1 s after it appears)
     // last deployed operator = 耀骑士临光 herself (卡西米尔) ⇒ 2 hits
     approx(1e7 - e.hp, 2 * o.s.atk * 1.0, 1e-9, '耀阳 elite burst');
   }

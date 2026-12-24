@@ -365,6 +365,10 @@ test('the cannon\'s own cast (_switchToState 1, _timeMode 1, _waitForProjectileI
   for (const aspd of [0, 100]) {
     const { h, c, t0 } = cast([[11, 6]], aspd);
     iv.push(c.s.interval);
+    const k = c.def.skill.cast;
+    assert.deepEqual([k?.mode, k?.time, k?.clip, k?.dur, k?.hit, k?.max, k?.link?.bare, k?.link?.trace, k?.aimSelf, k?.noT], ['state', 1, 'Skill', 0.867, 0.333, 1, true, true, true, true],
+      'the cannon skill\'s cast is its skill record\'s (tools/build-data.mjs TOKEN_SKILL_CAST), not one the kit writes — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬');
+    assert.ok(c.skill.cast === k, 'and the kit leaves it as the data gives it');
     assert.ok(h.runUntil(() => from(h, c, 'weedy:nitro').length > 0, 2));
     assert.ok(h.b.time - t0 > 0.333 - 1e-6, `ASPD +${aspd}: the shot at the clip's own OnAttack frame`);
     h.runUntil(() => !(c.skillStateUntil > h.b.time), 3);

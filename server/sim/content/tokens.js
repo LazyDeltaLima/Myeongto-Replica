@@ -735,14 +735,21 @@ function seaborn(bb, raw, def) {
 }
 
 /**
- * “耀阳” (耀骑士临光 S3): appear burst (true, owner ATK × atk_scale, stun — air units too [ASSUMED: no 对空 note on PRTS
- * “耀阳”]), blocks 2, lasts while the owner's skill runs.
+ * “耀阳” (耀骑士临光 S3): its appear burst, blocks 2, lasts while the owner's skill runs. The burst is its skill
+ * sktok_nearl2_3, an AppearSkill cast as it appears (confirmed in the official client — the skill prefab): a MeleeAttack
+ * with no clip, `_timeMode` 2 with `_cooldown` 0.1 s and `_waitForAttackEvent` — the ground enemies of its range
+ * (`_targetMotion` WALK_ONLY) are taken as the cast starts and struck when the ability's time is over, 0.1 s later (the
+ * skill record's `cast`, skills.js castTiming: no clip, so no OnAttack frame before the end). Each of them still alive
+ * then gets the ability's `_activeBuffs` first — the stun, then nearl2_sword_t_1[combo] (the same true damage once more when
+ * the operator deployed before it is 【卡西米尔】) — and then the true damage: the owner's ATK at the strike × atk_scale
+ * (SetAtkScaleAsHostBasedFixed), dealt by the sword.
  * @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit}
  */
 function radiantSword(bb, raw, def) {
   const grid = def?.skill?.rangeGrid ?? GRID_PLUS;
   // 精锐 owner's module (isToken part): "攻击被阻挡的敌人时攻击力提升至115%" — any blocked enemy
   const blockedScale = num(def?.traitBb?.atk_scale, 1);
+  const scale = num(bb.atk_scale, 0), stun = num(bb.stun, 0);
   return {
     skill: null,
     trait: blockedScale !== 1 ? { dmgMul: (b, u, t) => (t && t.blockedBy ? blockedScale : 1) } : {},
@@ -751,7 +758,22 @@ function radiantSword(bb, raw, def) {
       onDeploy(battle, unit, () => {
         const last = stateOf(battle).lastOp.get(unit.ownerId);
         const kaz = !!last && hasPower(last, 'kazimierz'); // the group tag, not the bond (kits/shared/powers.js)
-        burst(battle, unit, { grid, amount: ownerAtk(unit) * num(bb.atk_scale, 0), type: 'true', stun: num(bb.stun, 0), hits: kaz ? 2 : 1, source: unit, fx: 'radiantSword' });
+        const picked = enemiesOnKeys(battle, absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0)).filter((e) => !e.isFlying);
+        const seq = unit.deploySeq;
+        const strike = () => {
+          if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;   // (it left before its strike: the ability went with it)
+          const amount = ownerAtk(unit) * scale;
+          let n = 0;
+          for (const e of picked) {
+            if (!e.alive) continue;
+            n++;
+            if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
+            for (let i = kaz ? 2 : 1; i > 0 && e.alive && amount > 0; i--) battle.dealDamage(unit, e, { amount, type: 'true', isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
+          }
+          battle.fx('radiantSword', { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n });
+        };
+        const wait = unit.skill?.cast ? unit.skill.castTiming().strike : 0;
+        if (wait > 0) battle.after(wait, strike, { owner: unit }); else strike();
       });
     },
   };

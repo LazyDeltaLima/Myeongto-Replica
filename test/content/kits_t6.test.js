@@ -1275,7 +1275,8 @@ test('耀骑士临光: S3 summons 耀阳 (90 % true + stun 3 s around it), true 
   assert.ok(h.runUntil(() => u.skill.active, 10));
   const sword = h.b.allyUnits.find((x) => x.defId === 'token_10019_nearl2_sword' && x.alive);
   assert.ok(sword, '耀阳 summoned');
-  // the appear burst is done by the token kit (content/tokens.js) when present, else by the 耀骑士临光 kit
+  // the appear burst is the token kit's (content/tokens.js): its skill ability strikes 0.1 s after it appears
+  h.runUntil(() => e.s.flags.stun, 0.5);
   const burst = h.dmg.filter((d) => (d.src === u.id || d.src === sword.id) && d.type === 'true' && d.skill && !d.attack);
   assert.ok(burst.length >= 1 && near(burst[0].amount, u.s.atk * bb.value, 1e-3), '90 % of her ATK, true');
   assert.ok(e.s.flags.stun, 'stunned 3 s');
@@ -1302,9 +1303,11 @@ test('耀骑士临光 S3: 耀阳 stands where a ground enemy is, else in front, 
     const u = h.unit(ID);
     u.skill.noSkill = false;
     for (const [r, c] of taken) assert.ok(h.b.spawnToken(u, SWORD, r, c), `(${r},${c}) taken`);
+    if (taken.length) h.run(0.2);   // (those swords' own bursts, 0.1 s after they appear)
     const had = new Set(h.b.allyUnits), n = h.dmg.length;
     assert.ok(u.skill.activate('test', { free: true }));
     h.runUntil(() => u.skill.active, 3);
+    h.run(0.2);   // (the sword's burst comes 0.1 s after it appears)
     const sword = h.b.allyUnits.find((x) => x.defId === SWORD && !had.has(x));
     return { at: sword && [sword.tileR, sword.tileC], h, u, burst: h.dmg.slice(n).filter((d) => d.type === 'true' && d.skill && !d.attack) };
   };
