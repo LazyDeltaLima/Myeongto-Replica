@@ -368,6 +368,33 @@ test('S2 折朽 ends when its links are gone: 12 s each from the shot, then Skil
   }
 });
 
+test('S2 折朽: its targets gone before the shot leaves (0.63 s) ⇒ the cast ends there — no link, no Skill_2_End, the SP spent; one of two left ⇒ it goes on', () => {
+  const RULE = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」';
+  const cast = (n) => {
+    const { h, u } = field({ tier: 6, elite: true, skill: 1 });
+    const links = logLinks(h), foes = [[10, 5], [9, 5]].slice(0, n).map((pos) => h.spawn('enemy_dummy', { pos })), cuts = [];
+    const ev = h.b._ev.bind(h.b);
+    h.b._ev = (x) => { if (x[0] === 'endScale' && x[1] === u.id) cuts.push(x[3]); return ev(x); };
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 3));
+    h.run(0.3);
+    return { h, u, foes, links, cuts };
+  };
+  const a = cast(1);
+  a.h.b.kill(a.foes[0], null);
+  a.h.run(0.4);
+  assert.ok(!a.u.skill.active, `the skill ends as its ability does, at the strike (${RULE})`);
+  assert.ok(!(a.u.skillStateUntil > a.h.b.time), `no end clip: the Skill state ends with the cast (${RULE})`);
+  assert.deepEqual([a.links, a.cuts], [[], []], 'no link, no end clip event');
+  assert.ok(a.u.skill.sp < a.u.skill.spCost, 'the SP is spent: the prefab has no `_recoverSpIfNoTarget`');
+  done(a.h);
+  const b = cast(2);
+  b.h.b.kill(b.foes[0], null);
+  b.h.run(0.5);
+  assert.ok(b.u.skill.active && b.links.length === 1 && b.links[0][0] === b.foes[1].id, 'one target left: its link alone');
+  done(b.h);
+});
+
 test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP / ATK, +100 % DEF, +10 RES, +0.7 s, block +1; 怨火缠身 15 SP / 8 s, 120 % ATK / s on its 1-1); the cast (DEFAULT on its 3-3 box, 3-3 meanwhile): 2 strikes at her attack interval on every enemy of the 3-3 (550 % / 650 %), each consuming a normal summon to upgrade it (twice for an upgraded one; +80 / 80 / 40 %, heal 20 %, 3rd: block +1, 攻击距离 +1)', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);

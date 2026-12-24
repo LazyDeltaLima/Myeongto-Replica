@@ -1190,9 +1190,9 @@ export class SkillRuntime {
    * - its cooldown comes back (`m_cooldownTimer.Reset(false)` before the first spell): castable again at once;
    * - the skill ends (`BasicSkill.OnCastFinish`: no longer affecting → `OnSkillEnd`), so the SP recovers again (_spHeld);
    * - a 'state' cast's Skill state ends (the cast's finish callback of `SkillState._StartSkill` switches to IDLE): the unit
-   *   attacks again. A prefab with `_useEscapeTime` keeps the state for the ability's escape time first — none of the
-   *   skills whose kit asks here has it (16 of the skill prefabs do; read it before such a kit asks). A cast that waits for
-   *   its projectiles (`cast.link`) is left to linkcast.js;
+   *   attacks again. A prefab with `_useEscapeTime` keeps the state for the ability's escape time first — of the pool's
+   *   'state' casts only 赤刃明霄陈 S2's ability has one, and her kit runs that cast itself (docs/rules/sim.md 「탈출 시간」:
+   *   no escape time in the cast record). A cast that waits for its projectiles (`cast.link`) is left to linkcast.js;
    * - the cost comes back when the prefab says so (`cast.recSp`: `CastSkill.OnCastFinish` `_recoverSpIfNoTarget` → a forced
    *   SP modifier).
    * A cast that went out as the unit's next attack and picks its own targets ('replace', fireReplacement — the kit asks

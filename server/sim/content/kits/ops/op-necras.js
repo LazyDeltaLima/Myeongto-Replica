@@ -456,8 +456,14 @@ export default {
               if (!live()) return;
               // the ability's BuffToOwner necras_s_2[audio] on ON_SPELL_ON: once a cast, as the shot leaves
               battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: 'necras:s2' });
+              const links = picked.filter((l) => !broken(l));
+              // none of the targets taken as the cast started is left at the strike: the ability ends there, before its spell
+              // (no `_allowNoTarget`; skills.js strikeNoTarget) — no shot, and no Skill_2_End: the end clip is the wait after a
+              // shot is gone, and the Skill state ends with the cast (the skill's `_useEscapeTime` finds no `_escapeTime` on
+              // this ability). The SP is spent (no `_recoverSpIfNoTarget`)
+              if (!links.length && skill.strikeNoTarget()) { skill.end('noTarget'); return; }
               skill.timeLeft = life + 1;   // the skill lasts until its links are gone (it ends below)
-              const links = unit.mem.necrasLinks = picked.filter((l) => !broken(l));
+              unit.mem.necrasLinks = links;
               for (const l of links) battle.after(Math.max(1, Math.ceil((shotPath(unit, linkShot, l.e).flight - REACH / linkShot.speed) / TICK)) * TICK, () => attach(l), { owner: unit });
             };
             const pre = num(cast2?.pre);
