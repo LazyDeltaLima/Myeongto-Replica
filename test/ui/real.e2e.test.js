@@ -5,7 +5,7 @@
 //   SP_REAL_E2E=1 SP_REAL_ROUNDS=6 node --test test/ui/real.e2e.test.js
 //
 // Co-op: host creates a 同盟模拟 room (险境), adds an AI teammate; the guest joins through the ?room= invite link;
-// both ready, the host starts. Briefing ready → band draft (guest skips once, then picks a strategy nobody took —
+// both ready, the host starts. Briefing ready → band draft (the first human up skips once; both pick a strategy nobody took —
 // 队友已选) → every prep round: take a merge reward if offered (two taps), buy from the shop (two taps: 确认购买), drag
 // hand pieces onto legal board tiles and choose a direction on the deploy wheel (g.move carries `dir`), sell a unit by
 // tapping it → underframe 出售 +N, level up (two taps), refresh, freeze/unfreeze, equip bought items by dragging them
@@ -69,7 +69,7 @@ class Client {
       const priv = s.match.private;
       const me = pub?.players?.find((p) => p.playerId === s.me.playerId) || null;
       return {
-        me: s.me.playerId, room: s.room ? { code: s.room.code, inMatch: !!s.room.inMatch, mode: s.room.mode } : null,
+        me: s.me.playerId, room: s.room ? { code: s.room.code, inMatch: !!s.room.inMatch, mode: s.room.mode, difficulty: s.room.difficulty } : null,
         phase: pub?.phase ?? null, round: pub?.round ?? 0, status: me?.status ?? null, alive: priv ? priv.alive !== false : true,
         ready: !!priv?.ready, funds: priv?.funds ?? null, level: priv?.shop?.level ?? null, frozen: !!priv?.shop?.frozen,
         upgradePrice: priv?.shop?.upgradePrice ?? null, refreshPrice: priv?.shop?.refreshPrice ?? null,
@@ -496,7 +496,7 @@ describe('real server + real browsers', { skip: !ENABLED && 'set SP_REAL_E2E=1 (
 
       // ---- band draft -------------------------------------------------------------------------------------------------
       for (const c of both) await c.waitFor((s) => s.phase === 'BAND_DRAFT' || s.phase === 'BATTLE_CHECK' || s.phase === 'PREP', 'band draft', 40000);
-      let guestSkipped = false;
+      let skipped = false;
       let shotDraft = false;
       const picked = new Set();
       const t0 = Date.now();
@@ -506,11 +506,14 @@ describe('real server + real browsers', { skip: !ENABLED && 'set SP_REAL_E2E=1 (
         for (const [c, s] of [[host, hs], [guest, gs]]) {
           if (s.phase !== 'BAND_DRAFT' || picked.has(c.label) || s.draft?.turn !== s.me) continue;
           if (!shotDraft) { await sleep(600); await c.shot('draft'); shotDraft = true; }
-          if (c === guest && !guestSkipped) {
+          // the draft order is shuffled: whoever of the two humans is up first still has the other to pass to (the last
+          // one in line has a disabled 跳过 — draftCanPass / server skipBand)
+          if (!skipped) {
             await c.click('.draft-detail__btns .btn', '跳过');
-            guestSkipped = true;
+            await c.waitFor((x) => x.draft?.turn !== x.me, 'turn passed on', 8000);
+            skipped = true;
             c.note('skipped once');
-            continue;
+            break; // the other client's state was read before the skip
           }
           await c.click('.dband:not(.is-taken)', null, { nth: c === host ? 3 : 7 });
           await c.click('.draft-detail__btns .btn--primary', '确认选择');
@@ -519,6 +522,7 @@ describe('real server + real browsers', { skip: !ENABLED && 'set SP_REAL_E2E=1 (
         }
         await sleep(300);
       }
+      assert.ok(skipped, 'a human skipped their turn once');
       assert.ok(picked.size === 2, `both humans picked a band (${[...picked]})`);
       for (const c of both) await passDiyChoose(c.page); // 3/3 确定自选编队
 

@@ -337,7 +337,7 @@ export class Client {
       const priv = s.match.private;
       const me = pub?.players?.find((p) => p.playerId === s.me.playerId) || null;
       return {
-        me: s.me.playerId, room: s.room ? { code: s.room.code, inMatch: !!s.room.inMatch, mode: s.room.mode } : null,
+        me: s.me.playerId, room: s.room ? { code: s.room.code, inMatch: !!s.room.inMatch, mode: s.room.mode, difficulty: s.room.difficulty } : null,
         phase: pub?.phase ?? null, round: pub?.round ?? 0, bossRound: pub?.bossRound ?? null, status: me?.status ?? null, alive: priv ? priv.alive !== false : true,
         camera: document.querySelector('.gm')?.dataset.camera ?? null,
         ready: !!priv?.ready, diyReady: !!priv?.diyChoose?.ready, canReady: priv?.canReady !== false, funds: priv?.funds ?? null, level: priv?.shop?.level ?? null,
