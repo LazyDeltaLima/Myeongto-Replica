@@ -53,6 +53,9 @@
 //   castCheck(ctx) (→ bool: replaces the skill prefab's own target trigger, which the automatic operations search before a
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast
 //   whatever the rule says),
+//   trigCast (bool: an AUTO CastSkill cast by its prefab's own trigger and nothing else — the client's `CastSkill.OnTick`:
+//   every tick, the skill available and its trigger holding a target → `UseSkill`; no cast before an attack. A summon's
+//   skill, which no automatic operation casts: _trigCast),
 //   mods, flags, targeting {maxTargets, rangeGrid, priority, allInRange, rangeExtend, noRangeExtend (the range ignores
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
@@ -522,6 +525,7 @@ export class SkillRuntime {
     if (this.autoOp) return;
     // a cast "next attack" still waits for its attack: another charge now would be spent on the same attack
     if (this.pending) return;
+    if (this.spec.trigCast && this.cast?.trig) { this._trigCast(); return; }
     // an instant / charge skill with no attack of its own is cast at most once per attack interval of its unit
     // (activate sets nextCastAt; GitHub #298): the casts checked here wait for it — the unit's attacks are not touched
     if (!this.isTimed && !this.spec.attack && this.battle.time < this.nextCastAt - 1e-9) return;
@@ -621,7 +625,7 @@ export class SkillRuntime {
    * the unit while it holds none of `notBuff` and its HP ratio is ≤ `hpAtMost`. 'range' / 'blocked' with enemy side: the
    * enemies whose collider overlaps the skill ability's range box — a ConstBoxRange's own grid, else the skill's rangeId, else
    * the unit's own range, grown by its 攻击距离 only when the box is `_extendable` —, by the selector's motion (1 ground,
-   * 2 air), plus the enemies it blocks for 'blocked' (BlockedOrAdvancedSelector), at least `min` of them; with ally side the
+   * 2 air), plus the enemies it blocks for 'blocked' (BlockedOrAdvancedSelector), at least `min` of them and never fewer than one; with ally side the
    * allies of _trigAllies. The selectors the engine does not model say true (test/sim/skill-trigger.test.js lists them): a
    * filter it does not read, a group selector, another self condition.
    */
@@ -636,11 +640,13 @@ export class SkillRuntime {
     }
     if (trigAllyCounted(t)) return this._trigAllies(t).length >= Math.max(1, t.min);
     if (!trigModelled(t)) return true;
+    // (`SelectorTrigger.Search` is true only with a target in hand: a `_minTargetNum` 0 trigger still needs one found)
+    const min = Math.max(1, t.min);
     const found = this.battle.enemiesInKeys(this._trigBoxKeys(t), u, trigProfile(t));
-    if (found.length >= t.min) return true;
+    if (found.length >= min) return true;
     if (t.sel !== 'blocked' || !u.blocking.length) return false;
     let n = found.length;
-    for (const e of this.battle.blockedTargets(u, trigProfile(t))) if (!found.includes(e) && ++n >= t.min) return true;
+    for (const e of this.battle.blockedTargets(u, trigProfile(t))) if (!found.includes(e) && ++n >= min) return true;
     return false;
   }
 
@@ -907,8 +913,20 @@ export class SkillRuntime {
     return !this.healSkill && this.triggerRanges.length > 0 && this._extraTriggerSatisfied();
   }
 
+  /**
+   * The tick of an AUTO CastSkill its kit leaves to the prefab's trigger (`trigCast`; the client's `CastSkill.OnTick`: alive,
+   * AUTO, `IsAvailable`, `canCastCheck` → `UseSkill`): cast the moment the skill is ready and its trigger holds a target —
+   * a swing in progress is cut by a 'state' cast as by any other (activate). `UseSkill` refuses it in the born state only
+   * when the prefab says so (_born). tick() has checked the rest (able, ready, not silenced, not running).
+   */
+  _trigCast() {
+    if (this._born() || !(this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound())) return;
+    this.activate('DEFAULT');
+  }
+
   /** Called by the attack loop right before a normal attack/heal. Returns true when the skill fired. */
   onAboutToAttack() {
+    if (this.spec.trigCast && this.cast?.trig) return false;   // (cast by its trigger alone: _trigCast)
     if (!this.ready || this.unit.s.flags.silence || this.unit.s.flags.skillLock) return false;
     if (this.active && this.isTimed) return false;
     if (this.rule === 'TAKE_DAMAGE' || this.rule === 'NEVER' || TICK_RULES.has(this.rule)) return false;

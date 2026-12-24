@@ -424,6 +424,29 @@ test('S3 冠死以冕: the next 悲叹的仆役 is the special form (+200 % HP /
   }
 });
 
+test('怨火缠身 is cast by its own trigger: a ground enemy in its 1-1 box (or one it blocks), the tick its SP is full — not before an attack (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)', () => {
+  const { h, u } = field({ tier: 6, elite: true, skill: 2 });
+  killAt(h, [10, 5]);
+  h.run(0.2);
+  const [d] = skels(u);
+  const cast = d.skill.def.cast;
+  assert.deepEqual([cast?.mode, cast?.trig?.sel, cast?.trig?.min, cast?.trig?.motion, cast?.trig?.extend], ['state', 'blocked', 0, 1, true], 'the token skill\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST): a Skill-state cast, its trigger the enemies it blocks or the ground enemies of an extendable box');
+  // an enemy beside it: in its attack range, not in the skill's 1-1 box, not blocked
+  const side = h.spawn('enemy_dummy', { pos: [9, 5] });
+  d.skill.gainSp(999);
+  assert.ok(d.skill.ready, 'SP full');
+  h.run(4);
+  assert.ok(h.hooksOf('damaged').some((x) => x.source === d && x.target === side), 'it attacks the enemy beside it');
+  assert.ok(!d.skill.active && d.skill.ready, 'and does not cast: the trigger holds no target (the cast came before the attack until 2026-12-24 — op-necras.js skeletonKit `trigCast`)');
+  // an enemy in the box right after a strike of its attack: the cast does not wait for the next attack
+  const last = () => h.hooksOf('damaged').filter((x) => x.source === d && x.target === side).length;
+  const n0 = last();
+  assert.ok(h.runUntil(() => last() > n0, 3), 'its next strike');
+  h.spawn('enemy_dummy', { pos: [10, 6] });
+  assert.ok(h.runUntil(() => d.skill.active, 0.15), 'cast at once, the swing cut (`CastSkill.OnTick`), not an attack interval later');
+  done(h);
+});
+
 test('怨火缠身 (the special form\'s skill): 15 SP over time, 8 s, its ATK × 120 % arts every second on every enemy of its 1-1; the normal forms never cast (阻回)', () => {
   const { h, u } = field({ tier: 6, elite: true, skill: 2 });
   killAt(h, [10, 5]);

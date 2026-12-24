@@ -136,6 +136,8 @@ const CHANNEL_FIRST = 2 * TICK + (17 + 2) / 30;
 /** …of which the channel's own wait from its cast to its first strike (Skill_Begin, then Skill_Loop's OnAttack). */
 const CHANNEL_HIT = (17 + 2) / 30;
 const CHANNEL_EVERY = 1;
+/** The targets of 怨火缠身's trigger and strikes: ground enemies (`_targetMotion` 1). */
+const GROUND = { canHitFly: false };
 const UPGRADE_KEY = 'necras:upgrade';
 const DRAGON_KEY = 'necras:dragon';
 const DRAGON_UP_KEY = 'necras:dragonUp';
@@ -313,11 +315,12 @@ export default {
       const grid = sk?.rangeGrid ?? [[0, 0], [0, 1]];
       const scale = num(sb['attack@atk_scale']);
       const dur = num(sb['attack@duration'], num(sk?.duration, 8));
+      // the Skill mode's AutoLoadBoxRange is `_extendable`: the unit's 攻击距离 and the S3 upgrades' widen it
+      /** @param {Unit} me */
+      const boxKeys = (me) => absoluteRangeKeys(grid, me.tileR, me.tileC, me.dir, (me.s.rangeExtend || 0) + (me.mem.necrasExt || 0));
       /** @param {Battle} b @param {Unit} me — one strike of the channel: a normal attack on every ground enemy of the 1-1 */
       const strike = (b, me) => {
-        // the Skill mode's AutoLoadBoxRange is `_extendable`: the unit's 攻击距离 and the S3 upgrades' widen it
-        const keys = absoluteRangeKeys(grid, me.tileR, me.tileC, me.dir, (me.s.rangeExtend || 0) + (me.mem.necrasExt || 0));
-        const targets = b.enemiesInKeys(keys, me, { canHitFly: false });
+        const targets = b.enemiesInKeys(boxKeys(me), me, GROUND);
         if (targets.length) b.forceAttack(me, targets, { face: 'D' });   // `_faceToDefault`
         b.fx('aoe', { x: me.x, y: me.y, radius: 1, id: me.id, src: owner.id, skill: 'necras:dragon' });   // `src`: her (no stand-in)
       };
@@ -333,8 +336,18 @@ export default {
         // on without it: the cooldown of a ChannelingMeleeAttack is its own duration (its `get_cooldown`: `m_duration`, the
         // attack@duration), counted from the cast's start, so it is not over before the skill ends. Official client: the
         // token prefab's Skill mode, sktok_necras_skeltn_3.
+        // Its cast: the skill is AUTO and a summon's, so nothing but the prefab's own trigger casts it (`CastSkill.OnTick`,
+        // skills.js _trigCast) — the tick its SP is full and a ground enemy stands in its 1-1 box (the trigger's
+        // AutoLoadBoxRange is `_extendable` as the Skill mode's: the same box as the strikes') or is blocked by it
+        // (BlockedOrAdvancedSelector), the swing in progress cut ('state' cast). No cast for an enemy on the other tiles
+        // of its attack range, and none waits for its next attack. Official client: sktok_necras_skeltn_3's SkillTrigger.
         kind: 'duration',
         duration: dur,
+        trigCast: true,
+        castCheck({ battle: b, unit: me }) {
+          if (b.enemiesInKeys(boxKeys(me), me, GROUND).length > 0) return true;
+          return me.blocking.length > 0 && b.blockedTargets(me, GROUND).length > 0;
+        },
         attack: { noAttack: true, atkScale: scale },
         onStart({ battle: b, unit: me }) {
           me.mem.necrasCh = { from: b.time, casting: false, castAt: -Infinity, next: Infinity };

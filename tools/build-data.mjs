@@ -4597,7 +4597,7 @@ const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 's
  * _spHeld; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬). tools/assets/local-skill-cast.json has a row
  * for every summon's skill; a kit that still times its cast by hand joins here once it is read against its row.
  */
-const TOKEN_SKILL_CAST = new Set(['sktok_ironmn_pile3', 'sktok_wisdel_wward', 'sktok_cqbw_token', 'sktok_ebnhlz_token']);
+const TOKEN_SKILL_CAST = new Set(['sktok_ironmn_pile3', 'sktok_wisdel_wward', 'sktok_cqbw_token', 'sktok_ebnhlz_token', 'sktok_necras_skeltn_3']);
 /**
  * A CastSkill's target trigger (`trig` of tools/assets/local-skill-cast.json, skill_cast.py trigger_entry) → the skill
  * record's `cast.trig`, which the automatic operations search before they cast the skill (`CastSkill.get_canCastCheck`;
