@@ -19,7 +19,8 @@ export default {
       skills: {
         skchr_vodfox_2: {
           kind: 'instant',
-          onStart({ battle, unit }) { releaseSkillSummon(battle, unit, tokenId); },
+          // (the RechargeToken action is the empty ability's spell: a frame after the cast — skills.js _instantStrike)
+          onStrike({ battle, unit }) { releaseSkillSummon(battle, unit, tokenId); },
         },
       },
       // her SP stops while the doll is in stock, until it takes the field (skchr_vodfox_2 `_stopSpWhenTokenIsFull` 1, as 赫默's S2)

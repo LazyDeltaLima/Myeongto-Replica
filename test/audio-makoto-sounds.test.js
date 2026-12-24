@@ -132,6 +132,7 @@ describe('结城理 sounds through a battle', () => {
     const { h, u, a } = field(0, [ALLY]);
     spawn(h, a, 'dummy', [10, 5]);
     cast(u);
+    play(h, a, 2 / 30);   // (the switch is the cast's spell, a frame after it: skills.js _instantStrike)
     play(h, a, DOLL_SWITCH + 4);
     assert.equal(keyed(a, 'makoto:s1gun').length, 1);
     assert.equal(keyed(a, 'makoto:s1gun')[0].delay, 1);

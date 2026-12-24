@@ -1119,6 +1119,8 @@ test('3_15 巫恋: her SP stops while the doll is in stock (the previous one sti
   const n0 = u.skill.activations;
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === n0 + 1, 5), 'cast with the first doll still up');
+  assert.ok(!u.mem.summonStock?.token_10006_vodfox_doll, 'the doll comes a frame after the cast (skills.js _instantStrike)');
+  h.step();
   assert.equal(u.mem.summonStock.token_10006_vodfox_doll, 1, 'one doll in stock');
   h.run(3);
   assert.ok(piece.alive, 'the first doll is still up');

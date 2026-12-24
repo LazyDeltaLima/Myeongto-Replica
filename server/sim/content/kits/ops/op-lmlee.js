@@ -139,8 +139,9 @@ export default {
         [S1]: { kind: 'toggle', trigger: { rule: 'SP_FULL' }, mods: { atkPct: num(b1.atk), dodgeArts: num(b1.prob) } },
         [S2]: {
           kind: 'instant',
-          // "主动开启：标记目标": the target of the attack he is about to make (the basic strategy casts on that attack)
-          onStart({ battle, unit }) {
+          // "主动开启：标记目标": the target of the attack he is about to make (the basic strategy casts on that attack) —
+          // a frame after the cast, the spell of the skill's buff ability (skills.js _instantStrike)
+          onStrike({ battle, unit }) {
             const t = acquireTargets(battle, unit, effectiveProfile(unit)).find((e) => e && e.side === 'enemy' && e.alive);
             if (!t) return;
             const prev = unit.mem.lmleeMark;

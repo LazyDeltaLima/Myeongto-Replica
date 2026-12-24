@@ -199,6 +199,8 @@ test('S2 驱凶辟邪: passive ASPD +15 / +20; cast on his attack, the target is
     const near = h.spawn('enemy_fly', { pos: [11, 6] }), far = h.spawn('enemy_dummy', { pos: [10, 8] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast`);
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    assert.ok(!t.findBuff(`lmlee:mark:${u.id}`), `T${tier}: the mark is the cast's spell, a frame later (skills.js _instantStrike)`);
+    h.step();
     const mark = t.findBuff(`lmlee:mark:${u.id}`);
     assert.ok(mark, `T${tier}: marked`);
     assert.equal(t.s.taunt, 1, `T${tier}: taunt +1`);
@@ -234,6 +236,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();   // (and the frame its spell waits)
     for (let i = 0; i < sk.bb.max_stack_cnt - 1; i++) h.b.dealDamage(u, t, { amount: 1, type: 'true' });
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'below the cap');
     h.b.dealDamage(u, t, { amount: 1, type: 'true' });
@@ -257,6 +260,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();
     const m = u.mem.lmleeMark;
     assert.ok(m && m.alive && m.target === t);
     const n0 = m.n;
@@ -282,6 +286,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();
     h.b.dealDamage(u, t, { amount: 1e7, type: 'true' });
     assert.ok(!t.alive);
     h.step();
@@ -294,10 +299,12 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();
     u.skill.gainSp(999);
     u.skill.opReadyAt = -Infinity;
     assert.ok(h.runUntil(() => u.skill.activations === 2, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();
     h.step();
     assert.equal(from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst')).length, 1, 'the first mark burst');
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'a new mark');
@@ -311,6 +318,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       u.skill.gainSp(999);
       assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
       h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+      h.step();
       h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 }, duration: 99 });   // a buff his finish clears before the burst's hit
       h.step();
       const bare = u.base.atk * (u.cultMul?.atk ?? 1);
@@ -340,6 +348,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();
     const m = u.mem.lmleeMark, n = m.n;
     h.b.retreat(u);
     assert.ok(m.ending && m.alive, 'marked finished, not ended yet');
@@ -377,6 +386,7 @@ test('S3 贵客盈门 (AUTO, SP_FULL): range x-4, ATK / DEF +31 % / +37 %, taunt
     u.skill.gainSp(999);
     h.step();
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
+    h.step();
     assert.ok(u.skill.active, `T${tier}: on at full SP`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: x-4`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);

@@ -26,7 +26,13 @@ function field({ tier = 6, elite = true, skill = 0, module = null, potential = 6
   h.step(); return { h, u: h.unit(1) };
 }
 function done(h) { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); }
-const cast = (h, u) => { u.skill.sp = u.skill.spCost; u.skill.charges = 1; assert.ok(u.skill.activate('test'), 'cast'); };
+// (the switch is the cast's spell: a frame after it — two steps for a cast made between steps; skills.js _instantStrike)
+const cast = (h, u) => {
+  u.skill.sp = u.skill.spCost; u.skill.charges = 1;
+  assert.ok(u.skill.activate('test'), 'cast');
+  assert.ok(!u.trait.doll, 'not in the cast\'s own frame');
+  h.step(); h.step();
+};
 const toDoll = (h, u) => { cast(h, u); h.run(DOLL_SWITCH + 0.05); assert.ok(u.trait.doll && !u.trait.dollSwitching, 'in the <替身>'); };
 const hits = (h, tag) => h.hooksOf('damaged').filter((c) => c.dmg?.tags?.includes(tag));
 const ofMe = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
@@ -67,6 +73,17 @@ test('a cast switches to the <替身> at once: 2 s switch (无敌, no attack), t
     h.run(5); assert.equal(u.skill.sp, 0, '阻回');
     done(h);
   }
+});
+
+test('a stun in the frame between the cast and its spell ends the Skill state and the cast with it: no switch, the 技力 is spent', () => {
+  const { h, u } = field({});
+  u.skill.sp = u.skill.spCost; u.skill.charges = 1;
+  assert.ok(u.skill.activate('test'), 'cast');
+  h.b.applyStatus(u, 'stun', { duration: 1 });
+  h.run(0.5);
+  assert.ok(!u.trait.doll, 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「주문은 시전 한 프레임 뒤부터」: the spell is lost with the Skill state');
+  assert.equal(u.skill.charges, 0);
+  done(h);
 });
 
 test('不羁之力: the switch from the <本体> gives 停顿 for `sluggish` s to every enemy, ground or air, of the x-1 box — the PUM-Y module stage 3 makes it 10 s and ATK +100 %', () => {

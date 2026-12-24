@@ -437,9 +437,10 @@ function wang(bb, chess, def) {
   };
   return {
     skills: {
-      // AUTO, no attack of their own: "立即获得两枚棋子" as soon as the SP is full (阻回 while the stock is full)
-      skchr_wang_1: { kind: 'instant', trigger: { rule: 'SP_FULL' }, onStart({ battle, unit }) { gain(battle, unit, Math.max(1, num(bb.cnt, 2))); } },
-      skchr_wang_2: { kind: 'instant', trigger: { rule: 'SP_FULL' }, onStart({ battle, unit }) { gain(battle, unit, Math.max(1, num(bb.cnt, 2))); } },
+      // AUTO, no attack of their own: "立即获得两枚棋子" as soon as the SP is full (阻回 while the stock is full); the stones
+      // come with the buff ability's spell (trigger_charge_token), a frame after the cast — skills.js _instantStrike
+      skchr_wang_1: { kind: 'instant', trigger: { rule: 'SP_FULL' }, onStrike({ battle, unit }) { gain(battle, unit, Math.max(1, num(bb.cnt, 2))); } },
+      skchr_wang_2: { kind: 'instant', trigger: { rule: 'SP_FULL' }, onStrike({ battle, unit }) { gain(battle, unit, Math.max(1, num(bb.cnt, 2))); } },
       skchr_wang_3: {
         kind: 'ammo', ammo: Math.max(1, num(bb.trigger_time, 20)),
         targeting: { rangeGrid: skillGridOf(def), showOwnRange: true },

@@ -45,7 +45,8 @@ test('#2 赫默: the placed 医疗探机 deploys once at the start (10 s); each 
   const drones = () => h.b.allyUnits.filter((u) => u.defId === TOKEN_IDS.healDrone && u.alive);
   h.unit('test_guard').hp = 1000;
   assert.ok(h.runUntil(() => hm.skill.activations >= 1, 40), 'S2 fires');
-  h.step();
+  assert.equal(drones().length, 0, 'not in the cast\'s own tick: the RechargeToken action is the ability\'s spell, a frame later (skills.js _instantStrike)');
+  h.runUntil(() => drones().length > 0, 0.3);   // (the spell's frame, then the next deployment pass: one every 0.2 s)
   assert.equal(drones().length, 1, 'the drone comes with the skill');
   assert.equal(drones()[0], piece, 'it is the placed piece');
   assert.deepEqual([piece.tileR, piece.tileC], [11, 4], 'on the tile the player chose');
@@ -55,7 +56,7 @@ test('#2 赫默: the placed 医疗探机 deploys once at the start (10 s); each 
   assert.equal(h.b.isReservedTile(11, 4), true, 'the tile is still its own');
   // the next S2: back on the same tile
   assert.ok(h.runUntil(() => hm.skill.activations >= 2, 40), 'S2 again');
-  h.step();
+  h.runUntil(() => piece.alive, 0.3);
   assert.equal(piece.alive, true);
   assert.deepEqual([piece.tileR, piece.tileC], [11, 4]);
   assert.equal(drones().length, 1, 'one drone at a time');
@@ -156,7 +157,8 @@ test('not placed: 赫默 / 巫恋 / 凯瑟琳 / 浊心斯卡蒂 summon nothing; 
 });
 
 test('巫恋 leaves ⇒ her doll leaves (PRTS 诅咒娃娃 备注); 赫默 leaves ⇒ her drone stays (PRTS 医疗探机 备注)', REAL, () => {
-  const cast = (h, id) => { const u = h.unit(id); u.skill.sp = u.skill.spCost; u.skill.activate('test', { free: true }); h.step(); return u; };
+  // (the summon comes with the cast's spell, a frame after it — two steps for a cast made between steps: skills.js _instantStrike)
+  const cast = (h, id) => { const u = h.unit(id); u.skill.sp = u.skill.spCost; u.skill.activate('test', { free: true }); h.step(); h.step(); return u; };
   // 巫恋 knocked out while her doll is up: the doll is withdrawn, and it does not come back while she is down
   const h = makeBattle({
     units: [{ chessId: SHAMARE, row: 10, col: 3, uid: 1 }, { kind: 'token', tokenId: TOKEN_IDS.curseDoll, ownerUid: 1, row: 10, col: 6, uid: 2 }],
@@ -197,7 +199,8 @@ test('巫恋 leaves ⇒ her doll leaves (PRTS 诅咒娃娃 备注); 赫默 leave
 });
 
 test('a stocked summon takes the field in the first deployment pass after its owner is back (PRTS "满足条件后立即原地再部署1个"; playtest #6 review)', REAL, () => {
-  const cast = (h, id) => { const u = h.unit(id); u.skill.sp = u.skill.spCost; u.skill.activate('test', { free: true }); h.step(); return u; };
+  // (the summon comes with the cast's spell, a frame after it — two steps for a cast made between steps: skills.js _instantStrike)
+  const cast = (h, id) => { const u = h.unit(id); u.skill.sp = u.skill.spCost; u.skill.activate('test', { free: true }); h.step(); h.step(); return u; };
   // 赫默: S2 while the drone stands ⇒ one in stock; knocked out, the drone runs out; she redeploys ⇒ the drone in the next pass
   const g = makeBattle({
     defs: { chess: { test_guard: guard() } },

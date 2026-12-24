@@ -16,7 +16,7 @@ export default {
     skills: {
       'skcom_charge_cost[3]': {
         kind: 'instant', trigger: 'SP_FULL',
-        onStart({ battle, unit }) {
+        onStrike({ battle, unit }) {   // the buff ability's spell (charge_cost), a frame after the cast — skills.js _instantStrike
           const n = num(skillBbOf(chess, 'skcom_charge_cost[3]').cost);
           battle.addDp(unit.ownerId, n);
           battle.fx('dp', { x: unit.x, y: unit.y, n, id: unit.id });

@@ -275,7 +275,16 @@ test('1_08 德克萨斯 S1 冲锋号令·γ型 (AUTO): +cost DP as soon as SP is
     const st = started(h, u)[0];
     assert.equal(st.reason, 'SP_FULL');
     approx(st.t, (s.spCost - s.initSp) / u.s.spRecovery, 'fires when SP is full', 0.02);
+    // (the DP is the buff ability's spell, a frame after the cast: docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「주문은 시전 한 프레임 뒤부터」)
+    approx(p.dp, dp0, `${id}: none in the cast's own tick`);
+    h.step();
     approx(p.dp, dp0 + s.bb.cost, `${id} +${s.bb.cost} DP`);
+    // (the buff ability is cast through the frame before its spell and the frame after it: no SP in those two ticks)
+    assert.equal(u.skill.sp, 0, `${id}: SP held in the spell's tick`);
+    h.step();
+    assert.equal(u.skill.sp, 0, `${id}: and in the next`);
+    h.step();
+    assert.ok(u.skill.sp > 0, `${id}: then it recovers`);
     assert.equal(dealt(h, u).length, 0);
     assert.equal(statuses(h, 'stun').length, 0, 'no 剑雨');
     done(h);

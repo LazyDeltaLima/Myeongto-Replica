@@ -30,7 +30,8 @@ export default {
         skchr_silent_2: {
           kind: 'instant', heal: true,
           trigger: { rule: 'SP_FULL' },
-          onStart({ battle, unit }) { releaseSkillSummon(battle, unit, tokId, { cap: cnt }); },
+          // (the RechargeToken action is the empty ability's spell: a frame after the cast — skills.js _instantStrike)
+          onStrike({ battle, unit }) { releaseSkillSummon(battle, unit, tokId, { cap: cnt }); },
         },
         'skcom_heal_up[3]': { kind: 'duration', heal: true, mods: { atkPct: num(bb.atk) } },
       },

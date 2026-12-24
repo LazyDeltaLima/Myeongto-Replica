@@ -91,7 +91,7 @@ import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
  * A content trigger range (addTriggerRange): its entries are ally units, tile-key lists or `{ keys, profile }`.
  * @typedef {(battle: Battle, unit: Unit) => Iterable<any> | null | undefined} TriggerRangeFn — any: entries of three shapes told apart field by field (_extraTriggerSatisfied)
  * A `castHolds` / instant cast's stages (_tickCast).
- * @typedef {{ strikeAt: number | null, endAt: number, instant?: boolean, cut?: boolean }} CastStage
+ * @typedef {{ strikeAt: number | null, endAt: number, instant?: boolean, loose?: boolean, cut?: boolean }} CastStage
  * A 'state' cast playing its begin clip (_beginCast).
  * @typedef {{ until: number, reason: string, free: boolean }} BeginCast
  * The ctx a SkillSpec callback gets (header): the battle, the unit, the skill, its blackboard and the call's own fields.
@@ -444,7 +444,9 @@ export class SkillRuntime {
    * docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」). A timed skill affects while it runs; any other while its ability
    * is cast (`Ability.isAffecting` = casting): a 'state' cast until its Skill state ends (its action, the projectiles it waits
    * for; a stun ends it), a 'free' cast for its action, a cast that took the unit's next attack through that attack's swing
-   * and recovery (`atkCastSkill`), not while it waits for the attack. Not a skill whose prefab lets the SP recover
+   * and recovery (`atkCastSkill`), not while it waits for the attack; a cast with no action of its own for the frame before
+   * its spell and the frame after it (the two waits of an `ActiveBuffAbility` / `EmptyAbility`: the unit's ticks of the two
+   * frames after the cast see it casting — _instantStrike, _tickCast). Not a skill whose prefab lets the SP recover
    * (`_allowSpRecoveryWhenAffecting`: `cast.spAffect`).
    */
   _spHeld() {
@@ -452,6 +454,7 @@ export class SkillRuntime {
     if (this.active && this.isTimed) return true;
     const u = this.unit;
     if (u.atkCastSkill) return true;
+    if (this._castStage?.loose) return true;   // (the ability waits before its spell: _instantStrike)
     const held = /** @type {number} */ (this._castHeld);   // (set by reset)
     if (held > 0) {
       const until = held === Infinity ? /** @type {number} */ (u.skillStateUntil) : held;
@@ -1150,17 +1153,23 @@ export class SkillRuntime {
 
   /**
    * The effect of an instant / charge skill's cast (`onStrike`): a 'state' cast with a clip waits for its OnAttack frame, in `_tickCast` — the
-   * client casts the skill ability at once and that ability waits for the frame (`_waitForAttackEvent`, or `_preDelay` without it). Otherwise at once.
+   * client casts the skill ability at once and that ability waits for the frame (`_waitForAttackEvent`, or `_preDelay` without it).
+   * Any other cast — no clip, no Skill state ('free'), no animated ability at all — waits too, one frame at the least (`loose`):
+   * every ability waits before its spell, an animated one for its OnAttack event or its `_preDelay` in whole fixed frames
+   * (`AsyncUtil.WaitWhileForFixedSeconds` / `WaitForFixedSeconds`: max(1, round(time ÷ frame))), a buff-only or empty one
+   * (`ActiveBuffAbility` without `_waitForCasting`, `EmptyAbility`) for one fixed update. The effect comes in the unit's own
+   * tick, as a clip's does [ASSUMED·engine internals: the client resumes the ability after every unit of that frame has ticked].
+   * docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「주문은 시전 한 프레임 뒤부터」.
    */
   _instantStrike() {
     const b = this.battle;
+    const t = this.castTiming();
     if (this.cast?.mode === 'state' && this.cast.dur > 0 && /** @type {number} */ (this.unit.skillStateUntil) > b.time) {
-      const t = this.castTiming();
       this._castStage = { strikeAt: b.time + t.strike, endAt: b.time + t.action, instant: true };
       this._tickCast();
     } else {
-      this._call('onStrike');
-      this._sendOff();
+      const at = b.time + Math.max(TICK, t.strike);
+      this._castStage = { strikeAt: at, endAt: at, instant: true, loose: true };
     }
   }
 
@@ -1344,6 +1353,18 @@ export class SkillRuntime {
     const c = /** @type {CastStage} */ (this._castStage);   // (tickActive calls it while one runs)
     const u = this.unit;
     const now = this.battle.time + 1e-9;
+    if (c.loose) {
+      if (now < /** @type {number} */ (c.strikeAt)) return;
+      this._castStage = null;
+      // (a Skill state the unit was thrown out of takes its ability along: `SkillState.OnExit`; a cast outside that state runs on)
+      if (this.cast?.mode === 'state' && !u.canAct) { this._call('onCastCut'); return; }
+      // (the ability casts on for the frame after its spell: the SP stays held this tick and the next — _spHeld)
+      if (this._castHeld !== Infinity) this._castHeld = Math.max(/** @type {number} */ (this._castHeld), this.battle.time + 2 * TICK);
+      this.active = true;   // (its effect is the skill's, as below)
+      this._call('onStrike');
+      this.active = false;
+      return;
+    }
     if (!c.cut && (!u.canAct || /** @type {number} */ (u.skillStateUntil) < c.endAt - 1e-9)) {
       c.cut = true;
       this._call('onCastCut');

@@ -33,7 +33,8 @@ export default {
       skills: {
         [S1]: {
           kind: 'instant', trigger: 'SP_FULL',
-          onStart({ battle, unit }) { gain(battle, unit, num(skillBbOf(chess, S1).cost)); },
+          // (the buff ability's spell, a frame after the cast — skills.js _instantStrike)
+          onStrike({ battle, unit }) { gain(battle, unit, num(skillBbOf(chess, S1).cost)); },
         },
         [S2]: {
           kind: 'toggle', mods: { atkPct: num(b2.atk), defPct: num(b2.def) },

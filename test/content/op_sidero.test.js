@@ -53,13 +53,16 @@ test('T1 佣兵之韧 (elite; the normal form has no talent): her times-th knock
   done(h);
 });
 
-test('S1 生命回复·γ型: heals heal_scale × her max HP at once', () => {
+test('S1 生命回复·γ型: heals heal_scale × her max HP a frame after the cast', () => {
   for (const id of FORMS) {
     const bb = skillBb(id, 0);
     const { h, u } = field(id, { skill: 0 });
     assert.equal(u.skill.id, 'skcom_heal_self[3]');
     u.hp = 1;
     cast(u);
+    h.step();
+    // (the Heal ability's wait before its spell: docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「주문은 시전 한 프레임 뒤부터」)
+    approx(u.hp, 1, `${id}: not in the cast's own tick`);
     h.step();
     approx(u.hp, 1 + u.s.maxHp * bb.heal_scale, id);
     done(h);

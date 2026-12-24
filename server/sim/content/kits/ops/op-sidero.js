@@ -9,7 +9,7 @@
 //   damage_scale − 1 (trait bb), on while she blocks them (sidero_e_002_trait, ON_OWNER_BLOCKEE_CHANGED, a derived buff).
 // - T1 佣兵之韧 (sidero_t_1[listener] → `times` stacks of sidero_t_1[stack]): each enemy she knocks out takes one stack off; the last
 //   one gives ASPD +attack_speed and 抵抗 (status_resistance[inf]: −one_minus_status_resistance), both to the end of the deployment.
-// - S1 生命回复·γ型 (skcom_heal_self, MANUAL instant, `_isHpRatio`): heals her heal_scale × max HP at once.
+// - S1 生命回复·γ型 (skcom_heal_self, MANUAL instant, `_isHpRatio`): heals her heal_scale × max HP a frame after the cast.
 // - S2 破浪回神 (MANUAL, 26 / 27 s): mode S2, the skill's range 0-1 (her own tile: the enemies she blocks), ATK +atk, HP regen
 //   hp_recovery_per_sec_by_max_hp_ratio × max HP per second (the 生命回复速度 attribute).
 
@@ -34,7 +34,8 @@ export default {
       skills: {
         [S1]: {
           kind: 'instant',
-          onStart({ battle, unit }) { battle.heal(unit, unit, unit.s.maxHp * num(b1.heal_scale), { self: true, isSkill: true, tags: ['skill'] }); },
+          // (the Heal ability has no clip and waits its `_preDelay` 0: one frame after the cast — skills.js _instantStrike)
+          onStrike({ battle, unit }) { battle.heal(unit, unit, unit.s.maxHp * num(b1.heal_scale), { self: true, isSkill: true, tags: ['skill'] }); },
         },
         [S2]: {
           kind: 'duration', mods: { atkPct: num(b2.atk), hpRegenRatio: num(b2.hp_recovery_per_sec_by_max_hp_ratio) },

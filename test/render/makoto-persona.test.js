@@ -144,6 +144,7 @@ test('sim → view: his real S3 kit — the cast\'s fx form doll, the lethal hit
   h.events.length = 0;
   u.skill.sp = u.skill.spCost; u.skill.charges = 1;
   assert.ok(u.skill.activate('test'));
+  h.step(); h.step();   // (the switch is the cast's spell, a frame after it: skills.js _instantStrike)
   apply();
   assert.equal(renderInfo(unitInfo(u)).form, 'doll');
   assert.equal(clip(v), 'SwitchOut');

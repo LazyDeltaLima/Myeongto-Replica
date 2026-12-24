@@ -128,14 +128,15 @@ export default {
         // "主动：立即切换为<替身>状态作战" (makoto_s<n>_trigger → makoto[switch2stand_s<n>]). The cast needs no target
         // (`_allowNoTarget`); the automatic operations cast it by the data's rule (DEFAULT on the skill's x-1 box; 规程's
         // row for S3, INVALID_IN_SKILL + ATTACK_RANGE_ENEMY + SKILL_RANGE_ENEMY, is not read: the basic strategy —
-        // tools/build-data.mjs resolveTrigger [ASSUMED·CN]).
-        [S1]: { kind: 'instant', onStart({ battle, unit }) { battle.emit('dollSwitch', { unit, reason: 'skill', done: false }); } },
-        [S2]: { kind: 'instant', onStart({ battle, unit }) { battle.emit('dollSwitch', { unit, reason: 'skill', done: false }); } },
+        // tools/build-data.mjs resolveTrigger [ASSUMED·CN]). The trigger buff is the buff ability's spell, a frame after the
+        // cast (skills.js _instantStrike; a stun in that frame ends the Skill state and the cast with it).
+        [S1]: { kind: 'instant', onStrike({ battle, unit }) { battle.emit('dollSwitch', { unit, reason: 'skill', done: false }); } },
+        [S2]: { kind: 'instant', onStrike({ battle, unit }) { battle.emit('dollSwitch', { unit, reason: 'skill', done: false }); } },
         // S3 in Stand_S3_1 (makoto_s3_1_allow_cast_skill): castable with no 技力 to switch to 俄耳甫斯, but manual only
         // (SetCastSkillManualTriggerOnly) — no automatic operation casts it, so in this mode only the lethal hit switches
         // [ASSUMED·CN: the node is CN-only; read by its name and that 卫戍协议 has no manual cast]. The <替身> holds 阻回 (the
         // shared trait's noSp), so the skill is never ready there anyway.
-        [S3]: { kind: 'instant', onStart({ battle, unit }) { battle.emit('dollSwitch', { unit, reason: 'skill', done: false }); } },
+        [S3]: { kind: 'instant', onStrike({ battle, unit }) { battle.emit('dollSwitch', { unit, reason: 'skill', done: false }); } },
       },
       talents: [
         // 不羁之力: the 停顿 of the switch from the <本体>; the <替身> stats are part of the persona (install below)
