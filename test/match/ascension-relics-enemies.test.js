@@ -14,7 +14,7 @@ import { DATA, makeMatch, give, legalTileFor } from './harness.js';
 
 const STAFF = 'rogue_2_relic_fight_155', PULSE = 'rogue_2_relic_fight_42', STATUE = 'rogue_1_relic_m06', SILENCE = 'rogue_1_relic_a10', DICE = 'rogue_1_relic_a08',
   TOKEN = 'rogue_1_relic_a04', AVENGER = 'rogue_1_relic_a25', TOTEM = 'rogue_3_relic_fight_26',
-  FIRE = 'rogue_6_relic_fight_21';
+  FIRE = 'rogue_6_relic_fight_21', RITE = 'rogue_6_relic_fight_22';
 const V = (id) => ascensionRelic(id).values;
 const ASC = { difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7 };
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${what}: ${a}, not ${b}`);
@@ -61,8 +61,11 @@ test('a normal battle: every relic of the group on every enemy, nothing else mov
   hold(ps);
   const plain = enemiesOf(normalSpec(m, ps), 12);
   const group = ASCENSION_RELICS.filter((r) => r.weakensEnemies).map((r) => r.id);
-  assert.equal(group.length, 20);
-  for (const id of group.filter((x) => x !== STAFF)) {
+  assert.equal(group.length, 21);
+  // 河谷祭祈 moves no number of an enemy that has not burst
+  hold(ps, RITE);
+  assert.deepEqual(enemiesOf(normalSpec(m, ps), 12)[0], plain[0]);
+  for (const id of group.filter((x) => x !== STAFF && x !== RITE)) {
     hold(ps, id);
     const got = enemiesOf(normalSpec(m, ps), 12), mul = mulOf(id);
     assert.ok(Object.keys(mul).length || aspdOf(id), id);
@@ -105,6 +108,86 @@ test('冰中火: more in the gauge and more damage to HP — an attack\'s, a bur
   const plain = run(), more = 1 + V(FIRE).elem;
   assert.ok(plain.every((x) => x > 0), `${plain}`);
   run(FIRE).forEach((x, i) => near(x, plain[i] * (i ? more : 1), ['True', 'Elemental', 'the gauge', 'with 元素脆弱', 'the burst'][i]));
+  m.dispose();
+});
+
+/** A battle with its first enemy of `pick` on the field, held where it stands with HP to spare and numbers of our own. */
+function withEnemy(spec, pick = () => true) {
+  const b = battleOf(spec);
+  let e;
+  while (!(e = b.enemies.find((x) => x.alive && x.deployed && DATA.enemies[x.defId] && pick(x)))) { assert.ok(!b.finished && b.time < 60, 'no enemy'); b.step(); }
+  Object.assign(e.base, { maxHp: 1e7, atk: 1000, def: 500, res: 50 });
+  e.markDirty();
+  e.hp = e.s.maxHp;
+  b.applyStatus(e, 'bind', { duration: 1000, force: true });
+  const burst = (element) => { const hp = e.hp; b.dealDamage(null, e, { type: 'element', element, amount: 1e5 }); return hp - e.hp; };
+  const pass = (seconds) => { const hp = e.hp; for (let i = Math.round(seconds * 30); i--;) b.step(); return hp - e.hp; };
+  return { b, e, burst, pass };
+}
+
+test('河谷祭祈: the four bursts on an enemy are the given numbers, for as long as the burst; the base ones without it', () => {
+  const { m } = atPrep({ mode: 'solo' });
+  const ps = m.alivePlayers()[0], v = V(RITE), why = 'cause: relics.js rogue_6_relic_fight_22 (docs/rules/sim.md 「임계의 유물」)';
+  assert.deepEqual(v, { dark: 2.5, atk: 0.3, fire: 3.8, res: 20, neural: 2, palsy: 1000, def: 120, hits: 10, phys: 1500 });
+  const run = (held, fn) => { hold(ps, ...held); const x = withEnemy(normalSpec(m, ps)); fn(x); assert.deepEqual(x.b.errors ?? [], []); };
+  // 灼燃: 7000 × 3.8, RES −20 −20 until the burst ends
+  run([], ({ e, burst, pass }) => { near(burst('burn'), 7000, 'base 灼燃'); near(e.s.res, 30, 'base RES'); pass(10.5); near(e.s.res, 50, 'RES back'); });
+  run([RITE], ({ e, burst, pass }) => {
+    near(burst('burn'), 26600, `灼燃 — ${why}`);
+    near(e.s.res, 10, 'RES −40');
+    near(pass(9), 0, 'nothing more');
+    near(e.s.res, 10, 'still');
+    pass(1.5);
+    near(e.s.res, 50, 'RES back with the burst');
+  });
+  // 神经: 6000 × 2; 1000 a second from the first second on while it holds 麻痹, to the burst's end
+  run([], ({ burst, pass }) => { near(burst('neural'), 6000, 'base 神经'); near(pass(12), 0, 'nothing more'); });
+  run([RITE], ({ b, e, burst, pass }) => {
+    near(burst('neural'), 12000, `神经 — ${why}`);
+    assert.equal(e.findBuff('palsy')?.stacks, 3);
+    near(pass(0.9), 0, 'the first look is a second in');
+    near(pass(0.2), 1000, 'at 1 s');
+    near(pass(2), 2000, 'each second');
+    b.removeBuff(e, 'palsy');
+    near(pass(2), 0, 'none without 麻痹');
+    b.applyStatus(e, 'palsy', { value: 1 });
+    near(pass(1), 1000, 'again with it');
+    pass(4.5);
+    near(pass(5), 0, 'none after the burst');
+  });
+  // 凋亡: 800 × 2.5 a second; final ATK × 0.7 in place of the burst's own 虚弱, which is back when a burst has none
+  run([], ({ e, burst, pass }) => { burst('apoptosis'); near(e.s.atk, 500, 'base 虚弱'); near(pass(1.05), 800, 'base 凋亡'); pass(15); near(e.s.atk, 1000, 'ATK back'); });
+  run([RITE], ({ e, burst, pass }) => {
+    near(burst('apoptosis'), 0, 'no hit at the start');
+    near(e.s.atk, 700, `凋亡 ATK — ${why}`);
+    near(pass(1.05), 2000, `凋亡 a second — ${why}`);
+    near(e.s.atk, 700, 'not the burst\'s own 虚弱 beside it');
+    near(pass(1), 2000, 'each second');
+    pass(8);
+    near(e.s.atk, 700, 'to the end');
+    pass(5.5);
+    near(e.s.atk, 1000, 'ATK back with the burst');
+    near(pass(3), 0, 'nothing after it');
+  });
+  // 侵蚀: 5000 as it is, DEF −120 −120 for good, ten Physical hits of 1500 on the next ten ticks
+  run([], ({ e, burst, pass }) => { near(burst('erosion'), 5000, 'base 侵蚀'); near(e.s.def, 380, 'base DEF'); near(pass(1), 0, 'nothing more'); });
+  run([RITE], ({ b, e, burst, pass }) => {
+    near(burst('erosion'), 5000, '侵蚀 is not scaled');
+    near(e.s.def, 260, `侵蚀 DEF — ${why}`);
+    const each = [];
+    for (let i = 0; i < 12; i++) { const hp = e.hp; b.step(); each.push(Math.round(hp - e.hp)); }
+    assert.deepEqual(each, [...Array(10).fill(1500 - 260), 0, 0], `侵蚀 hits — ${why}`);
+    pass(9);
+    near(e.s.def, 260, 'DEF stays after the burst');
+    near(burst('erosion'), 5000, 'a second burst');
+    near(e.s.def, 20, 'DEF −240 again');
+    near(pass(1), 10 * (1500 - 20), 'ten more hits');
+  });
+  // with 冰中火: its 元素伤害 +75 % on top, the 麻痹 seconds too
+  run([RITE, FIRE], ({ burst, pass }) => {
+    near(burst('neural'), 12000 * (1 + V(FIRE).elem), 'both');
+    near(pass(1.05), 1000 * (1 + V(FIRE).elem), 'the seconds');
+  });
   m.dispose();
 });
 
@@ -187,7 +270,7 @@ test('a leader field: half of a relic one of the pair holds, all of one both hol
     assert.equal(all.length, 4);
     for (const p of all) hold(p);
     const pair = m.bossWaves[0].players.map((id) => m.players.get(id));
-    for (const p of pair.slice(0, holders)) hold(p, SILENCE, TOKEN, STATUE, AVENGER, TOTEM, FIRE);
+    for (const p of pair.slice(0, holders)) hold(p, SILENCE, TOKEN, STATUE, AVENGER, TOTEM, FIRE, RITE);
     h.drive(() => m.phase === 'FINAL_ASSAULT');
     assert.equal(m.phase, 'FINAL_ASSAULT');
     const left = (1 - V(SILENCE).hp) ** (holders / 4);
@@ -207,6 +290,14 @@ test('a leader field: half of a relic one of the pair holds, all of one both hol
       near(e.physTakenMul, p.physTakenMul * (1 + V(AVENGER).phys) ** share, 'Physical damage taken');
       for (const k of ['elemTakenMul', 'elementalTakenMul']) near(e[k], p[k] * (1 + V(FIRE).elem) ** share, k);
     }
+    // 河谷祭祈 on an enemy of the pair's field: the scale's part, the addend's share
+    const x = withEnemy(spec, (u) => !u.isBoss);
+    near(x.burst('burn'), 7000 * ((1 + V(FIRE).elem) * V(RITE).fire) ** share, '灼燃');
+    near(x.e.s.res, 50 - 20 - V(RITE).res * share, 'RES');
+    x.pass(11);
+    near(x.burst('erosion'), 5000 * (1 + V(FIRE).elem) ** share, '侵蚀');
+    near(x.e.s.def, 500 - 120 - V(RITE).def * share, 'DEF');
+    near(x.pass(1), 10 * (V(RITE).phys - x.e.s.def) * share * (1 + V(AVENGER).phys) ** share, 'the hits (Physical: “复仇者” counts)');
     m.dispose();
   }
 });

@@ -2563,6 +2563,8 @@
   "我方单位对敌人造成的伤害，距离越远越高（最多+{dmg}%）": "The farther the enemy, the more damage allied units deal to it (up to +{dmg}%)",
   "羽蛇翁": "Old Kukulkan",
   "地面干员最终最大生命值+{hp}%，且单次受到的伤害不会超过最大生命值的{cap}%": "Melee operators: final Max HP +{hp}%, and a single hit never deals them more than {cap}% of their Max HP",
+  "河谷祭祈": "Convallis's Prayer",
+  "敌人的元素损伤爆发增强。凋亡：每秒元素伤害×{dark}，爆发期间最终攻击力-{atk}%（取代爆发自身的虚弱）；灼燃：元素伤害×{fire}，爆发期间法术抗性额外-{res}；神经：元素伤害×{neural}，爆发期间持有麻痹时每秒受到{palsy}点元素伤害；侵蚀：防御力额外-{def}，并受到{hits}次{phys}点物理伤害": "Elemental Bursts on enemies are stronger. Necrosis: Elemental Damage per second ×{dark}, final ATK -{atk}% during the burst (in place of the burst's own Weaken). Burn: Elemental Damage ×{fire}, a further RES -{res} during the burst. Nervous Impairment: Elemental Damage ×{neural}, {palsy} Elemental Damage per second while the enemy has Paralysis during the burst. Corrosion: a further DEF -{def}, and {hits} hits of {phys} Physical damage",
   "合作模式：对敌人的削弱在联防中只作用于自己漏过的敌人；在最终攻势与隐藏核心中，领袖的生命值按存活全队的平均计算，其余按同一战场两名玩家的平均计算": "Co-op: what weakens enemies follows only the enemies you let through in Unite. In the Final Assault and the Hidden Core, leader HP takes the average of all surviving players, the rest the average of the two players on the field",
   "访问受限": "Access restricted",
   "联系管理员": "Contact us",

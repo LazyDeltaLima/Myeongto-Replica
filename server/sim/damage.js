@@ -986,11 +986,15 @@ function resolveBurst(battle, source, target, el) {
     }
   } else if (el === 'apoptosis') {
     if (enemy) {
-      // 50 % 虚弱, 800 元素伤害 per second; each second the 虚弱 drops to 50 % × 剩余时间 ÷ 总持续时间 (PRTS 元素)
+      // 50 % 虚弱, 800 元素伤害 per second; each second the 虚弱 drops to 50 % × 剩余时间 ÷ 总持续时间 (PRTS 元素).
+      // The 虚弱 is the client's buff `attr_down[atk]`, whose override group keeps one buff on, the highest priority's
+      // (its own: |atk| × 1000, 500 at most): a buff of that key with a higher one — `data.atkDownTop`, 河谷祭祈's at
+      // 1001 (content/relics.js) — turns it off while it is there (looked at when the burst starts and each second)
+      const weak = (/** @type {number} */ left) => (/** @type {Buff[]} */ (target.buffs).some((b) => b.data.atkDownTop) ? 1 : 1 - c.weaken * Math.max(0, left) / c.duration);
       lock(c.duration, {
-        mods: { atkMul: 1 - c.weaken }, interval: 1,
+        mods: { atkMul: weak(c.duration) }, interval: 1,
         onTick: (/** @type {{ buff: Buff }} */ { buff }) => {
-          buff.mods = { atkMul: 1 - c.weaken * Math.max(0, buff.timeLeft) / c.duration };
+          buff.mods = { atkMul: weak(buff.timeLeft) };
           target.markDirty();
           hit(c.elemDps, 'elemental');
         },

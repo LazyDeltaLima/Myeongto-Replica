@@ -177,6 +177,9 @@ const TABLE = {
     rogue_6_relic_artifact_6: [N_('垂降劫掠装置'), N_('所有干员再部署时间-{redeploy}%，再部署时对随机一名敌人及其周围造成相当于自身攻击力{atk}%的物理伤害'), { redeploy: 0.3, atk: 4 }],
     rogue_1_relic_n14: [N_('Scout的狙击镜'), N_('我方单位对敌人造成的伤害，距离越远越高（最多+{dmg}%）'), { dmg: 1, from: 1, to: 6 }],
     rogue_6_relic_cargo_17: [N_('羽蛇翁'), N_('地面干员最终最大生命值+{hp}%，且单次受到的伤害不会超过最大生命值的{cap}%'), { hp: 0.2, cap: 0.6 }],
+    // the scales and the addends of 集成战略's record; on this mode's bursts: 2000 a second, 26600, 12000, RES −40, DEF −240
+    rogue_6_relic_fight_22: [N_('河谷祭祈'), N_('敌人的元素损伤爆发增强。凋亡：每秒元素伤害×{dark}，爆发期间最终攻击力-{atk}%（取代爆发自身的虚弱）；灼燃：元素伤害×{fire}，爆发期间法术抗性额外-{res}；神经：元素伤害×{neural}，爆发期间持有麻痹时每秒受到{palsy}点元素伤害；侵蚀：防御力额外-{def}，并受到{hits}次{phys}点物理伤害'),
+      { dark: 2.5, atk: 0.3, fire: 3.8, res: 20, neural: 2, palsy: 1000, def: 120, hits: 10, phys: 1500 }],
   },
 };
 
@@ -189,6 +192,7 @@ const WEAKENS_ENEMIES = new Set([
   'rogue_1_relic_a09', 'rogue_1_relic_a08', 'rogue_1_relic_a10', // Max HP
   'rogue_1_relic_a06', 'rogue_1_relic_a07', 'rogue_2_relic_fight_155', // DEF, RES
   'rogue_1_relic_m06', 'rogue_2_relic_fight_42', 'rogue_3_relic_fight_26', // ASPD, movement speed
+  'rogue_6_relic_fight_22', // the Elemental Bursts on them
 ]);
 
 /** What the screens add to such a relic's description in a co-op match (maintainer decision 2026-12-23). */
