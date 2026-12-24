@@ -398,9 +398,8 @@ function tickAlly(b, u, dt) {
   // (a bolt or a shell that plain attacks wait for: no channel, the action and the flight, whichever ends later)
   if (link?.link?.bare) { if (!signal) openBareCast(b, u, link.link, action); }
   else if (link?.link) openLinkCast(b, u, link.link, /** @type {number} */ (link.dur), false);
-  // (`noT`: the attack ability's `_allowNoTarget`. The skill ability of a 'replace' cast taken as an attack override has it
-  // off: in the skill prefabs every ReplacementSkill ability that takes its targets as it starts does)
-  u.swing = { left: strike, targets, sel: t.sel, noT: !repl && !!t.noT, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
+  // (`noT`: the attack ability's `_allowNoTarget` — of a 'replace' cast taken as an attack override, its skill ability's)
+  u.swing = { left: strike, targets, sel: t.sel, noT: repl ? !!sk?.cast?.noT : !!t.noT, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
   if (!(strike > 1e-9)) allyStrike(b, u, prof);
 }
 
@@ -754,8 +753,9 @@ function cutAllySwing(u) {
  * reason) calls the skill's `NextAttackOrCombatSkill.OnAfterAttack` → `CancelAfterAttack` (ReplacementSkill:
  * `UnregisterReplacement`; NextAtkAdditionSkill: `Detach`), so the skill is no longer on — nothing waits for the next
  * attack. `refund` (no target at the strike = `FinishIfNot(TARGET_DEAD)` before the first spell): the charge comes back
- * (`ReplacementSkill.OnCastFinish`, `_recoverSpIfTargetDead`: 48 of the pool's 49 ReplacementSkill prefabs
- * [ASSUMED: all here]); a cut, or a whiff of an ability that allows no target, refunds nothing. A swing taken before the cast (a TAKE_DAMAGE cast during a
+ * (`ReplacementSkill.OnCastFinish`) when the skill's prefab says so (`_recoverSpIfTargetDead`, the record's `cast.recSp`:
+ * every ReplacementSkill prefab read but 维娜·维多利亚 S1 `skchr_siege2_1`; a kit's attack override of another
+ * skill class keeps the refund it had); a cut, or a whiff of an ability that allows no target, refunds nothing. A swing taken before the cast (a TAKE_DAMAGE cast during a
  * normal swing) is not the skill's: the cast stays for the next attack.
  * @param {Unit} u @param {Swing} sw @param {boolean} refund
  */
@@ -763,7 +763,7 @@ function dropNextAttack(u, sw, refund) {
   const sk = u.skill;
   if (!sk || !sk.active || sk.isTimed || !sk.pending || !(sw.replace || sw.isSkill)) return;
   sk.end('cancel');
-  if (refund) sk.addCharge(1);
+  if (refund && (sk.cast?.mode !== 'replace' || sk.cast.recSp)) sk.addCharge(1);
 }
 
 /**

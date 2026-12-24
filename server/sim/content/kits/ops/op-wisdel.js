@@ -139,7 +139,7 @@ function wisdelWard(bb) {
           // ability ends for want of a target before its first spell, and the cost comes back as a forced SP modifier
           // (CastSkill `_recoverSpIfNoTarget`; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급)
           const t = live(owner) ? shadowTarget(battle, owner, unit) : null;
-          if (!t) { sk.gainSp(sk.spCost, 'refund', false, { ignoreLock: true }); end(); return; }
+          if (!t) { sk.strikeNoTarget(); end(); return; }
           // projectile_chr_wisdel_token by its record (tools/build-data.mjs tokenSkillShots); a shot whose enemy falls on the
           // way fizzles
           const shot = unit.def?.skillShots?.[unit.def?.skill?.id ?? ''] ?? null;

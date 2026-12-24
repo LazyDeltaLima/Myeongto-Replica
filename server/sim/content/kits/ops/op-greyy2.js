@@ -61,7 +61,7 @@ export default {
             const t = sortEnemyTargets(battle, unit, battle.enemiesInKeys(unit.rangeKeys, unit, GROUND), null)[0];
             // `_recoverSpIfNoTarget`: the client's CastSkill gives the cost back as a forced SP modifier (`CastSkill._RecoverSp`), so
             // the cast still running does not hold it (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」)
-            if (!t) { skill.gainSp(skill.spCost, 'refund', false, { ignoreLock: true }); return; }
+            if (!t) { skill.strikeNoTarget(); return; }
             // the view flies skills[1].shot to where the target stands now and plays its reach effect as it lands (fxgame.js zoneFx, as 홈바운드's);
             // the sim's own flight, drawn by nobody, traces the target as the client's does — projectile_chr_greyy2_s2 from her
             // muzzle to the target's hit point (shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」)

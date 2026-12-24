@@ -322,7 +322,7 @@ export default {
             const atk = unit.s.atk * num(b1.atk_scale, 1);
             // none of them left at the strike: the cost comes back as a forced SP modifier (CastSkill `_recoverSpIfNoTarget`,
             // S2 as well; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급)
-            if (!(skill.castPick ?? []).some((/** @type {Unit} */ a) => a.alive)) { skill.gainSp(skill.spCost, 'refund', false, { ignoreLock: true }); return; }
+            if (!(skill.castPick ?? []).some((/** @type {Unit} */ a) => a.alive)) { skill.strikeNoTarget(); return; }
             for (const a of skill.castPick ?? []) {
               if (!a.alive) continue;
               battle.addBuff(a, { key: keyOf(S1_FX, unit), data: { atk }, tags: ['tocka'] });
@@ -335,7 +335,7 @@ export default {
           kind: 'instant', trigger: 'NEVER',
           onStrike({ battle, unit, skill }) {   // (`_selectTargetTiming` 1)
             const t = s2Target(battle, unit);
-            if (!t) { skill.gainSp(skill.spCost, 'refund', false, { ignoreLock: true }); return; }
+            if (!t) { skill.strikeNoTarget(); return; }
             if (t === unit) { s2Apply(battle, unit, t, b2, t1, hasT2); return; }
             // projectile_chr_tocka_s2 (shot.skills[1]: the EmitProjectile node of the skill ability, at Skill_2's OnAttack) from
             // her muzzle to the ally's hit point (shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」)

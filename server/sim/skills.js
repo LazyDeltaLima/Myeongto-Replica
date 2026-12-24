@@ -1148,6 +1148,42 @@ export class SkillRuntime {
     this.battle._ev(['skill', this.unit.id, 0]);
   }
 
+  /**
+   * The strike of this cast's skill ability found none of its targets alive — a kit's `onStrike` asks, before its first
+   * spell: the targets it took as the cast started (`_selectTargetTiming` 0) are all gone, or its selection at the strike
+   * (1 / 3, or 2 with the main target dead) found nobody. False: the ability allows a strike without a target
+   * (`cast.noT`, `_allowNoTarget` — only for targets taken as the cast started) and the kit goes on, at where they stood.
+   * True: the ability ends there (the client's `AbilityStandard.OnSpellStart` → `DoOnHasNoTarget` →
+   * `Ability.FinishIfNot(TARGET_DEAD)`), and with it
+   * - its cooldown comes back (`m_cooldownTimer.Reset(false)` before the first spell): castable again at once;
+   * - the skill ends (`BasicSkill.OnCastFinish`: no longer affecting → `OnSkillEnd`), so the SP recovers again (_spHeld);
+   * - a 'state' cast's Skill state ends (the cast's finish callback of `SkillState._StartSkill` switches to IDLE): the unit
+   *   attacks again. A prefab with `_useEscapeTime` keeps the state for the ability's escape time first — none of the
+   *   skills whose kit asks here has it (16 of the skill prefabs do; read it before such a kit asks). A cast that waits for
+   *   its projectiles (`cast.link`) is left to linkcast.js;
+   * - the cost comes back when the prefab says so (`cast.recSp`: `CastSkill.OnCastFinish` `_recoverSpIfNoTarget` → a forced
+   *   SP modifier).
+   * No cast record with a skill ability, or a cast that went out as the unit's next attack ('replace': ai.js dropNextAttack
+   * ends that one): false, the kit's own rule stands. docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가
+   * 멈춘다」 「타격 때 대상 없음」.
+   */
+  strikeNoTarget() {
+    const c = this.cast;
+    if (!c || c.time == null || c.mode === 'replace' || (c.noT && c.sel === 0)) return false;
+    const b = this.battle;
+    const u = this.unit;
+    if (!c.link) {
+      if (c.mode === 'state' && /** @type {number} */ (u.skillStateUntil) > b.time) {
+        u.skillStateUntil = b.time;
+        if (/** @type {number} */ (u.skillAnimUntil) > b.time + SKILL_ANIM_WINDOW) u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
+      }
+      if (this.nextCastAt > b.time) this.nextCastAt = b.time;
+      this._castHeld = 0;
+    }
+    if (c.recSp) this.gainSp(this.spCost, 'refund', false, { ignoreLock: true });
+    return true;
+  }
+
   /** A 'replace' cast of this unit: an instant / charge skill with no attack override, cast by a unit that attacks. */
   _replacesAttack() {
     const p = this.unit.profile;

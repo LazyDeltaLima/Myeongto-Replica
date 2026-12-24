@@ -97,6 +97,14 @@ def ability(d):
             out[o] = num(v)
     if any(f in d for f in FACE_FLAGS):
         out['face'] = next((i + 1 for i, f in enumerate(FACE_FLAGS) if d.get(f)), 0)
+    # when it takes its targets (`_selectTargetTiming`: 0 as its cast starts — not written —, 1 / 3 at the strike, 2 again when
+    # the main one is dead) and `_allowNoTarget` (`noT` 1): a strike that finds none of them alive goes on without one —
+    # otherwise the ability ends TARGET_DEAD there (AbilityStandard.DoOnHasNoTarget; as attack_timing.py's `sel` / `noT`,
+    # docs/rules/sim.md 「일반 공격 타이밍」 「대상이 휘두름 중 죽으면」)
+    if isinstance(d.get('_selectTargetTiming'), int) and d['_selectTargetTiming']:
+        out['sel'] = d['_selectTargetTiming']
+    if d.get('_allowNoTarget'):
+        out['noT'] = 1
     return out
 
 
@@ -594,6 +602,10 @@ def skill_entry(sid, comps3, templates, klass=None):
     # docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」)
     if sk.get('_allowSpRecoveryWhenAffecting'):
         word['spAffect'] = 1
+    # `recSp` 1: the cost comes back when the skill ability ends for want of a target before its first spell (CastSkill
+    # `_recoverSpIfNoTarget`, ReplacementSkill `_recoverSpIfTargetDead` — their OnCastFinish; server/sim/skills.js strikeNoTarget)
+    if sk.get('_recoverSpIfNoTarget') or sk.get('_recoverSpIfTargetDead'):
+        word['recSp'] = 1
     if '_cancelIfSearchTargetFailed' in sk:
         e = {'cls': 'replace', **word}
         # `own`: the events on which the root's owner-side components (a `_runActionOnEvent` with buffs or actions —

@@ -193,6 +193,13 @@ export function normSkillCast(c) {
     spClear: c.spClear === 1,
     // the SP recovers while the skill ability is cast (the prefab's `_allowSpRecoveryWhenAffecting`; skills.js spHeld)
     spAffect: c.spAffect === 1,
+    // the skill gives its cost back when its ability ends for want of a target before its first spell (the prefab's
+    // `_recoverSpIfNoTarget` / `_recoverSpIfTargetDead`; skills.js strikeNoTarget, ai.js dropNextAttack)
+    recSp: c.recSp === 1,
+    // when the skill ability takes its targets (`_selectTargetTiming`: 0 as its cast starts, 1 / 3 at the strike, 2 again when
+    // the main one is dead) and whether its strike goes on with none of them alive (`_allowNoTarget`; skills.js strikeNoTarget)
+    sel: typeof c.sel === 'number' && Number.isInteger(c.sel) ? c.sel : 0,
+    noT: c.noT === 1,
     time,
     cd: /** @type {number} */ (cd) > 0 ? cd : 0,
     dur: /** @type {number} */ (dur) > 0 ? dur : null,

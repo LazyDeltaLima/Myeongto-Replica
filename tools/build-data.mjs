@@ -4585,7 +4585,9 @@ function poseFroms(ctx, spine, poses) {
  * = its `_timeMode` (0 the attack interval, 1 its clip, 2 / 3 `cd`), `cd` (time 2: `_cooldown`, 3: the blackboard
  * value of `_cooldownKey`), its clip (`clip`, `dur`, the first OnAttack frame `hit` — Front skeleton, data/assets.json,
  * a key the skeleton lacks also tried as `<key>_Loop`), abilityTiming's `max` / `pre` / `wait` and abilityFace's `face`
- * (where the unit turns as the ability is cast — server/sim/ai.js castFace). No ability (a buff cast): `mode` only. null
+ * (where the unit turns as the ability is cast — server/sim/ai.js castFace), `sel` (its `_selectTargetTiming` when not 0) and
+ * `noT` 1 (`_allowNoTarget`: a strike with none of its targets alive goes on — otherwise the ability ends there,
+ * server/sim/skills.js strikeNoTarget); `recSp` 1 = the skill gives its cost back then. No ability (a buff cast): `mode` only. null
  * when the skill was not read.
  */
 const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 'selfIf']);
@@ -4674,6 +4676,9 @@ function skillCast(ctx, charId, s, of = null) {
   // `spAffect` 1: the prefab's `_allowSpRecoveryWhenAffecting` — the SP recovers while the skill ability is cast
   // (server/sim/skills.js spHeld)
   if (c.spAffect === 1) out.spAffect = 1;
+  // `recSp` 1: the cost comes back when the skill ability ends for want of a target before its first spell (CastSkill
+  // `_recoverSpIfNoTarget`, ReplacementSkill `_recoverSpIfTargetDead`; server/sim/skills.js strikeNoTarget, ai.js dropNextAttack)
+  if (c.recSp === 1) out.recSp = 1;
   if (c.spClear === 1) out.spClear = 1;
   else if (c.spClear != null) {
     throw new Error(`skill ${s.skillId}: its start buffs clear the SP inside a condition (spClear ${JSON.stringify(c.spClear)}), which skill_cast.py clears_sp does not read — read the template (docs/rules/sim.md 「충전 스킬의 SP」)`);
@@ -4739,13 +4744,13 @@ function skillCast(ctx, charId, s, of = null) {
     const sb = opClipSpeed(timing, a.chan.begin), se = opClipSpeed(timing, a.chan.end);
     const dur = len(a.chan.begin) + len(a.chan.end), hit = frame(a.chan.begin);
     Object.assign(out, { clip: a.chan.begin, ...(sb === 1 && se === 1 ? { dur, hit } : { dur: r3(len(a.chan.begin) / sb + len(a.chan.end) / se), hit: r3(hit / sb) }), hold: 1, ...linkOf(a, r3(len(a.chan.end) / se)) });
-    return Object.assign(out, abilityTiming({ max: 1, pre: a.pre, wait: a.wait }), abilityFace(a));
+    return Object.assign(out, abilityTiming({ max: 1, pre: a.pre, wait: a.wait, sel: a.sel, noT: a.noT }), abilityFace(a));
   }
   if (a.three && len(a.three.oneshot) > 0 && frame(a.three.oneshot) != null) {
     Object.assign(out, { clip: a.three.oneshot, dur: len(a.three.begin) + len(a.three.oneshot), hit: len(a.three.begin) + frame(a.three.oneshot), hold: 1 });
   }
   if (a.link?.bare && out.dur > 0) Object.assign(out, linkOf(a));
-  return Object.assign(out, abilityTiming({ max: a.max, pre: a.pre, wait: a.wait }), abilityFace(a));
+  return Object.assign(out, abilityTiming({ max: a.max, pre: a.pre, wait: a.wait, sel: a.sel, noT: a.noT }), abilityFace(a));
 }
 
 /**

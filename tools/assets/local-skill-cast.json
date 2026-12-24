@@ -74,7 +74,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -97,11 +99,14 @@
     "cdKey": "duration",
     "face": 0,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_akkord_2": {
    "ability": null,
@@ -120,7 +125,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_alga_2": {
    "ability": null,
@@ -148,7 +154,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_amgoat_3": {
    "ability": null,
@@ -170,6 +177,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -203,6 +211,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 2,
     "wait": 1
@@ -255,7 +264,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_angel_2": {
    "ability": null,
@@ -289,7 +299,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_archet_2": {
    "ability": {
@@ -299,6 +310,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -330,11 +342,14 @@
     "cdKey": "duration",
     "face": 0,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_aroma_2": {
    "ability": null,
@@ -354,7 +369,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_ascln_2": {
    "ability": null,
@@ -419,7 +435,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_ayer_2": {
    "ability": null,
@@ -446,6 +463,7 @@
     },
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0.3667,
     "time": 3,
     "wait": 0
@@ -473,6 +491,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -615,7 +634,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_bldsk_2": {
    "ability": {
@@ -653,6 +673,7 @@
    },
    "cls": "replace",
    "group": "par",
+   "recSp": 1,
    "subs": [
     {
      "anim": 1,
@@ -667,7 +688,9 @@
     "cdKey": "duration",
     "face": 0,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -700,11 +723,14 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_blkkgt_2": {
    "ability": {
@@ -713,7 +739,9 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -736,7 +764,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -782,7 +812,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_bluep_2": {
    "ability": null,
@@ -798,10 +829,12 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_bpipe_3": {
    "ability": null,
@@ -835,7 +868,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_brigid_2": {
    "ability": null,
@@ -866,7 +900,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_caledo_2": {
    "ability": null,
@@ -897,7 +932,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_caper_2": {
    "ability": null,
@@ -930,6 +966,7 @@
    "hit": {
     "": "shot"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -986,7 +1023,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_cgbird_3": {
    "ability": null,
@@ -1009,6 +1047,7 @@
     "face": 1,
     "max": 1,
     "pre": 0,
+    "sel": 2,
     "time": 2,
     "wait": 1
    },
@@ -1121,7 +1160,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_clemnt_2": {
    "ability": null,
@@ -1146,7 +1186,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 2,
     "wait": 0
    },
@@ -1212,13 +1254,15 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
    "cls": "replace",
    "hit": {
     "": "none"
-   }
+   },
+   "recSp": 1
   },
   "skchr_cqbw_3": {
    "ability": {
@@ -1276,10 +1320,12 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_demetr_2": {
    "ability": null,
@@ -1295,7 +1341,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -1316,7 +1364,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_demkni_2": {
    "ability": {
@@ -1377,11 +1426,14 @@
     "cdKey": "duration",
     "face": 0,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_dusk_2": {
    "ability": null,
@@ -1410,13 +1462,15 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
    "cls": "replace",
    "hit": {
     "": "none"
-   }
+   },
+   "recSp": 1
   },
   "skchr_ebnhlz_3": {
    "ability": null,
@@ -1444,10 +1498,12 @@
     "face": 0,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_etlchi_2": {
    "ability": {
@@ -1548,7 +1604,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_f12yin_2": {
    "ability": null,
@@ -1570,11 +1627,13 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_fang2_2": {
    "ability": null,
@@ -1609,7 +1668,9 @@
     "clip": "Skill_1",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -1642,7 +1703,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_forcer_2": {
    "ability": {
@@ -1712,7 +1774,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_frostl_2": {
    "ability": null,
@@ -1746,6 +1809,7 @@
     "cdKey": "duration",
     "face": 4,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 0
@@ -1796,7 +1860,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_glady_2": {
    "ability": null,
@@ -1812,7 +1877,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 0
    },
@@ -1901,7 +1968,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_gnosis_2": {
    "ability": {
@@ -1951,7 +2019,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_grabds_2": {
    "ability": null,
@@ -1987,6 +2056,7 @@
     "face": 1,
     "max": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -1994,6 +2064,7 @@
    "hit": {
     "": "shot"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -2044,7 +2115,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_haini_2": {
    "ability": null,
@@ -2072,7 +2144,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_halo2_3": {
    "ability": null,
@@ -2095,7 +2168,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_halo_2": {
    "ability": null,
@@ -2138,7 +2212,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -2162,6 +2238,7 @@
     ".1": "shot",
     ".2": "none"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -2177,7 +2254,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -2201,6 +2280,7 @@
     ".1": "shot",
     ".2": "none"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -2230,7 +2310,9 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -2247,10 +2329,12 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_helage_2": {
    "ability": null,
@@ -2278,7 +2362,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_heyak_2": {
    "ability": null,
@@ -2300,10 +2385,12 @@
     "face": 0,
     "max": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_highmo_2": {
    "ability": null,
@@ -2319,10 +2406,12 @@
     "face": 1,
     "max": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_hodrer_2": {
    "ability": null,
@@ -2353,7 +2442,8 @@
    "hit": {
     ".2.1": "shot",
     ".2.2": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_horn_2": {
    "ability": null,
@@ -2385,7 +2475,9 @@
     },
     "face": 2,
     "max": 1,
+    "noT": 1,
     "pre": 0.4,
+    "sel": 1,
     "time": 1,
     "wait": 0
    },
@@ -2402,13 +2494,15 @@
     "face": 0,
     "max": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
    "cls": "replace",
    "own": [
     4
-   ]
+   ],
+   "recSp": 1
   },
   "skchr_humus_2": {
    "ability": null,
@@ -2430,11 +2524,14 @@
     "cdKey": "duration",
     "face": 0,
     "max": 1,
+    "noT": 1,
     "pre": 1.25,
+    "sel": 1,
     "time": 1,
     "wait": 0
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_ifrit_3": {
    "ability": {
@@ -2448,7 +2545,9 @@
     },
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -2483,7 +2582,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_ines_2": {
    "ability": null,
@@ -2544,7 +2644,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_irene_2": {
    "ability": {
@@ -2576,6 +2677,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -2636,7 +2738,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_jaksel_2": {
    "ability": null,
@@ -2681,7 +2784,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_ju_2": {
    "ability": null,
@@ -2703,6 +2807,7 @@
     "wait": 1
    },
    "cls": "replace",
+   "recSp": 1,
    "spClear": 1
   },
   "skchr_judge_2": {
@@ -2760,7 +2865,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_kazema_2": {
    "ability": {
@@ -2770,6 +2876,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 2,
     "wait": 0
    },
@@ -2882,7 +2989,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_lessng_2": {
    "ability": null,
@@ -2910,10 +3018,12 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_liesel_2": {
    "ability": {
@@ -2922,7 +3032,9 @@
     "cdKey": "duration",
     "face": 2,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -3070,7 +3182,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_lumen_2": {
    "ability": {
@@ -3138,7 +3251,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_mantra_1": {
    "ability": {
@@ -3154,7 +3268,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_mantra_2": {
    "ability": null,
@@ -3209,7 +3324,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_meteo_2": {
    "ability": {
@@ -3264,6 +3380,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 0,
     "wait": 1
@@ -3292,7 +3409,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_mizuki_2": {
    "ability": null,
@@ -3361,7 +3479,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_monstr_2": {
    "ability": null,
@@ -3376,6 +3495,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -3404,6 +3524,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -3439,7 +3560,9 @@
     },
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -3461,7 +3584,9 @@
     "cdKey": "duration",
     "face": 0,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -3484,6 +3609,7 @@
     "cdKey": "duration",
     "face": 0,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 2,
     "wait": 0
@@ -3561,6 +3687,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -3679,7 +3806,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1.2,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -3714,6 +3843,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -3737,7 +3867,9 @@
     "cdKey": "skill_duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 3,
     "wait": 1
    },
@@ -3765,10 +3897,12 @@
     "face": 0,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_pallas_2": {
    "ability": null,
@@ -3797,7 +3931,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_papyrs_2": {
    "ability": null,
@@ -3836,7 +3971,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_pasngr_2": {
    "ability": null,
@@ -3860,6 +3996,7 @@
    "hit": {
     "": "shot"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -3879,10 +4016,12 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_pepe_2": {
    "ability": null,
@@ -3909,7 +4048,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_phatm2_2": {
    "ability": null,
@@ -4025,6 +4165,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 0,
     "wait": 1
@@ -4033,6 +4174,7 @@
    "hit": {
     "": "shot"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -4064,7 +4206,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_qiubai_2": {
    "ability": {
@@ -4073,6 +4216,7 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -4127,7 +4271,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_reckpr_2": {
    "ability": null,
@@ -4144,6 +4289,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -4189,7 +4335,8 @@
    },
    "own": [
     2
-   ]
+   ],
+   "recSp": 1
   },
   "skchr_rmixer_2": {
    "ability": null,
@@ -4235,7 +4382,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_rosesa_2": {
    "ability": null,
@@ -4251,14 +4399,17 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
    "cls": "replace",
    "hit": {
     "": "shot1"
-   }
+   },
+   "recSp": 1
   },
   "skchr_rosmon_2": {
    "ability": null,
@@ -4274,6 +4425,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -4303,7 +4455,9 @@
     "cdKey": "duration",
     "face": 0,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -4339,7 +4493,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_shotst_2": {
    "ability": {
@@ -4348,7 +4503,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -4371,7 +4528,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_shu_2": {
    "ability": null,
@@ -4400,6 +4558,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 0,
     "wait": 1
@@ -4512,7 +4671,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_slchan_2": {
    "ability": {
@@ -4582,14 +4742,17 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_snhunt_2": {
    "ability": {
@@ -4599,6 +4762,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 2,
     "three": {
      "begin": "Skill_2_Begin",
      "oneshot": "Skill_2_Loop"
@@ -4644,7 +4808,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_sunbr_2": {
    "ability": null,
@@ -4674,7 +4839,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_surtr_2": {
    "ability": null,
@@ -4696,6 +4862,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -4713,7 +4880,9 @@
     "cdKey": "duration",
     "face": 2,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -4753,7 +4922,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_svrash_2": {
    "ability": null,
@@ -4813,7 +4983,8 @@
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_swllow_2": {
    "ability": null,
@@ -4847,6 +5018,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 2,
     "wait": 1
@@ -4878,6 +5050,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 2,
     "wait": 1
@@ -4909,7 +5082,9 @@
     "cdKey": "duration",
     "face": 0,
     "max": 2,
+    "noT": 1,
     "pre": 0.5,
+    "sel": 1,
     "time": 1,
     "wait": 0
    },
@@ -4928,14 +5103,17 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_thorn2_2": {
    "ability": {
@@ -4968,6 +5146,7 @@
     ".1": "shot",
     ".2": "none"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -4984,6 +5163,7 @@
     "face": 1,
     "max": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -4992,6 +5172,7 @@
     "": "shot"
    },
    "range": 0,
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -5027,14 +5208,17 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
    "cls": "replace",
    "hit": {
     "": "shot"
-   }
+   },
+   "recSp": 1
   },
   "skchr_tinman_2": {
    "ability": {
@@ -5043,7 +5227,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -5067,6 +5253,7 @@
     ".1": "shot",
     ".2": "none"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -5103,7 +5290,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 2,
     "wait": 0
    },
@@ -5132,6 +5321,7 @@
     "wait": 1
    },
    "cls": "cast",
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -5155,10 +5345,12 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
    "cls": "cast",
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -5188,7 +5380,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -5237,6 +5431,7 @@
    "hit": {
     "": "shot"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 1,
    "trig": {
@@ -5262,6 +5457,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -5308,7 +5504,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_varkis_2": {
    "ability": null,
@@ -5391,7 +5588,8 @@
    "cls": "replace",
    "own": [
     2
-   ]
+   ],
+   "recSp": 1
   },
   "skchr_vigil_2": {
    "ability": {
@@ -5407,7 +5605,8 @@
    "cls": "replace",
    "own": [
     2
-   ]
+   ],
+   "recSp": 1
   },
   "skchr_vigil_3": {
    "ability": null,
@@ -5454,7 +5653,8 @@
    "cls": "replace",
    "own": [
     2
-   ]
+   ],
+   "recSp": 1
   },
   "skchr_vulpis_2": {
    "ability": {
@@ -5463,6 +5663,7 @@
     "cdKey": "duration",
     "face": 2,
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -5487,11 +5688,14 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_vvana_2": {
    "ability": null,
@@ -5531,6 +5735,7 @@
     },
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0.25,
     "time": 2,
     "wait": 0
@@ -5569,7 +5774,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_weedy_2": {
    "ability": null,
@@ -5589,6 +5795,7 @@
      "trace": 1
     },
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -5651,6 +5858,7 @@
     "face": 1,
     "max": 1,
     "pre": 0,
+    "sel": 1,
     "time": 0,
     "wait": 1
    },
@@ -5661,6 +5869,7 @@
     ".2": "shot",
     ".3": "shot"
    },
+   "recSp": 1,
    "subs": [
     {
      "anim": 1,
@@ -5692,6 +5901,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 2,
     "wait": 1
    },
@@ -5727,7 +5937,9 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -5754,6 +5966,7 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -5787,6 +6000,7 @@
     "cdKey": "duration",
     "face": 3,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -5818,7 +6032,8 @@
     "time": 0,
     "wait": 1
    },
-   "cls": "replace"
+   "cls": "replace",
+   "recSp": 1
   },
   "skchr_zuole_2": {
    "ability": null,
@@ -5834,7 +6049,9 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0,
+    "sel": 1,
     "time": 1,
     "wait": 1
    },
@@ -5914,6 +6131,7 @@
     "cdKey": "duration",
     "face": 0,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -5971,7 +6189,9 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 1.5,
+    "sel": 1,
     "time": 2,
     "wait": 0
    },
@@ -5995,7 +6215,9 @@
     "cdKey": "duration",
     "face": 2,
     "max": -1,
+    "noT": 1,
     "pre": 0.93,
+    "sel": 1,
     "time": 2,
     "wait": 0
    },
@@ -6078,6 +6300,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 2,
     "wait": 1
@@ -6114,6 +6337,7 @@
     "cdKey": "duration",
     "face": 0,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -6175,6 +6399,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 0,
     "wait": 0
@@ -6193,6 +6418,7 @@
     "cdKey": "duration",
     "face": 1,
     "max": -1,
+    "noT": 1,
     "pre": 0,
     "time": 2,
     "wait": 0
@@ -6215,6 +6441,7 @@
      "trace": 1
     },
     "max": 1,
+    "noT": 1,
     "pre": 0,
     "time": 1,
     "wait": 1
@@ -6235,6 +6462,7 @@
     "face": 1,
     "max": -1,
     "pre": 0,
+    "sel": 1,
     "time": 2,
     "wait": 1
    },
@@ -6242,6 +6470,7 @@
    "hit": {
     "": "shot"
    },
+   "recSp": 1,
    "reset": 0,
    "state": 0,
    "trig": {

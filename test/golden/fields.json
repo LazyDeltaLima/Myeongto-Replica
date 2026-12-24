@@ -1678,7 +1678,7 @@
       "hooks": [1,24,5100,15,15,47,120,3536,10,14,8,7,7,10303,12,0,11,0,1,10,0,0,0],
       "events": {"atk":18,"bounty":1,"castHit":2,"deploy":13,"die":14,"dmg":47,"engage":2,"face":8,"fx":49,"skill":15,"spawn":20,"status":128,"swing":20},
       "fx": {"bombard":7,"bombardShell":7,"kitHit":6,"lock":7,"scorchBurst":7,"snow":5,"stacks":5,"talent":1,"tide":4},
-      "snaps": "7fa15d2a fb292726 a400b452 dc540858 c89d2ca9 77ba23d1 7fd51693 c0530cf1 31370bea 36adf262 7679d664 61a499db 413dea4b 4c21f29e 5435f475 38eed276 be88a30e"
+      "snaps": "7fa15d2a fb292726 bbb51a71 07148cfe dcf937a7 c2c583c7 3ea2823d 1e5fe5e3 0cb8aa70 ff8fdde4 29a78cbe 7c80a381 583a2f49 f714b784 e85a1703 f80f7410 d1992c8c"
     },
     "unite-2": {
       "about": "联防 2 helper(s), 11 leaked: chess_char_6_15_b chess_char_6_17_b chess_char_6_09_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b token_10030_mlyss_wtrman | chess_char_6_19_b chess_char_5_01_b chess_char_5_05_b chess_char_5_06_b chess_char_6_18_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b",

@@ -162,7 +162,7 @@ export default {
             // none of them alive: no anchor (DoCastOnTargets finds none, and the ability has no `_emitToInputPosWhenTargetIsInvalid`),
             // and the cost comes back as a forced SP modifier (CastSkill `_recoverSpIfNoTarget`: the ability ends for want of a
             // target before its first spell; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급)
-            if (!net || !net.foes.some((/** @type {Unit} */ e) => e.alive)) { skill.gainSp(skill.spCost, 'refund', false, { ignoreLock: true }); return; }
+            if (!net || !net.foes.some((/** @type {Unit} */ e) => e.alive)) { skill.strikeNoTarget(); return; }
             const { at } = net, force = num(bb.force, 1), seq = unit.deploySeq;
             // projectile_chr_ulpia_s1 (NetCatcherProjectile): its NetCatcherMovement flies to where the target stood as the cast began, not to its own enemy
             const { speed, ends, flight } = shotPath(unit, def?.shot?.skills?.[0], at);

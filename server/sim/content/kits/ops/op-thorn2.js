@@ -357,7 +357,7 @@ export default {
             const dur = num(bb.projectile_delay_time, 19) + extend(battle, unit);
             // (nobody to take a unit at the strike — `_selectTargetTiming` 1: the cost comes back, CastSkill `_recoverSpIfNoTarget`,
             // a forced SP modifier; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급)
-            if (!ops.length) { skill.gainSp(skill.spCost, 'refund', false, { ignoreLock: true }); return; }
+            if (!ops.length) { skill.strikeNoTarget(); return; }
             // one area over the operators' tiles (`polygonRangeTiles` = the cast targets' tiles), and with ALC-Y stages 2 / 3
             // the tile of her current special unit once it has reached it (`unit.mem.thorn2Extra`, set by 视界 below) as one
             // more point unless it already is one — max_target_token 3 + that one: at most 4 points. Module text
