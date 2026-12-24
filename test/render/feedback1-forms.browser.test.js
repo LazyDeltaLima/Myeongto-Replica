@@ -77,9 +77,12 @@ async function runInPage(page, port, s, enemyKey, secs, actSrc) {
         const ev = b.drainEvents();
         if (ev.length) v.pushEvents({ t: 'b.ev', fieldId: meta.fieldId, gt: b.time, ev });
         v.pushSnapshot(b.snapshot());
+        await new Promise((r) => setTimeout(r, 50));   // 0.1 game s of feed per push, at the view's 2× speed
         await raf();
-        if (i === 30 * 2) await new Promise((r) => setTimeout(r, 2500));   // the Spine models load
+        // the feed holds until the enemy's Spine model has loaded (bounded: a model that never loads fails the samples)
+        for (let k = 0; e?.alive && !state.loaded && k < 200 && !v.debug.views.get(e.id)?.spineReady; k++) await new Promise((r) => setTimeout(r, 50));
         const view = e && v.debug.views.get(e.id);
+        if (view?.spineReady) state.loaded = true;
         if (e && i % 6 === 5) out.push({ t: +t.toFixed(2), clip: view?.actor?.current ?? null, form: view?.form ?? null, spine: !!view?.spineReady, alive: e.alive, hp: e.hp, max: e.s.maxHp, stealth: !!e.s.flags.stealth, blocked: !!e.blockedBy });
       }
     }
@@ -122,8 +125,9 @@ async function lateViewInPage(page, port, s, atSecs, setupSrc) {
         if (ev.length) v.pushEvents({ t: 'b.ev', fieldId: meta.fieldId, gt: b.time, ev });
         v.pushSnapshot(b.snapshot());
         await raf();
+        // the feed holds until the models have loaded (bounded: one that never loads fails the assertions)
+        for (let k = 0; k < 200 && Object.values(named).some((u) => !v.debug.views.get(u.id)?.spineReady); k++) await new Promise((r) => setTimeout(r, 50));
       }
-      if (i === 15) await new Promise((r) => setTimeout(r, 2500));   // the Spine models load
     }
     return read();
   }, s, atSecs, setupSrc);
@@ -225,7 +229,7 @@ describe('player reports after 0.1.0: the models follow the knock-out forms (hea
       assert.ok(change.length > 0 && change.every((x) => x.clip === 'A_Die_B' && x.alive), `the change clip (${[...new Set(change.map((x) => x.clip))]})`);
       const form = out.filter((x) => x.t > state.hit + 2 + LAG && x.t < state.kill);
       assert.ok(form.length > 0 && form.every((x) => /^B_/.test(x.clip) && x.form === 'translator_fuchou'), `寻仇者 clips (${[...new Set(form.map((x) => x.clip))]})`);
-      const dead = out.filter((x) => x.t > state.kill + LAG);
+      const dead = out.filter((x) => x.t > state.kill + LAG && x.clip != null);   // (no view once the death has played)
       assert.ok(dead.length > 0 && dead.every((x) => !x.alive && x.clip === 'B_Die'), `dies on B_Die (${[...new Set(dead.map((x) => x.clip))]})`);
       assert.deepEqual(problems, []);
     } finally {
@@ -233,7 +237,7 @@ describe('player reports after 0.1.0: the models follow the knock-out forms (hea
     }
   });
 
-  test('#8 深池逐火战士 knocked out in front of 百炼嘉维尔: Die (重生), the 隐匿 ember on Idle_2, beaten, Die_2', async () => {
+  test('#8 深池逐火战士 knocked out in front of 百炼嘉维尔: Die (重生), Start, the 隐匿 ember on Idle_2, beaten, Die_2', async () => {
     const { p, problems } = await page();
     try {
       const log = await runInPage(p, srv.port, spec('enemy_1288_duskls', 'ember'), 'enemy_1288_duskls', 16, `
@@ -248,10 +252,13 @@ describe('player reports after 0.1.0: the models follow the knock-out forms (hea
       const reb = out.filter((x) => x.t > state.ko + LAG && x.t < state.ko + 0.9);
       assert.ok(reb.length > 0 && reb.every((x) => x.clip === 'Die' && x.alive), `重生: 'Die' (${[...new Set(reb.map((x) => x.clip))]})`);
       assert.ok(state.dead > state.ko + 1, `the blocker beats the ember (dead at ${state.dead})`);
-      const ember = out.filter((x) => x.t > state.ko + 1 + LAG && x.t < state.dead);
+      // the ember is born on Start (mode Prop's BornAnim, render/units.js EMBER) after the 1 s Die
+      const born = out.filter((x) => x.t > state.ko + 1 + LAG && x.t < state.ko + 1.9);
+      assert.ok(born.length > 0 && born.every((x) => x.clip === 'Start' && x.alive), `born on Start (${[...new Set(born.map((x) => x.clip))]})`);
+      const ember = out.filter((x) => x.t > state.ko + 2 + LAG && x.t < state.dead);
       assert.ok(ember.length > 0 && ember.every((x) => x.clip === 'Idle_2' && x.stealth && x.max === 5), `the 隐匿 ember on Idle_2 (${[...new Set(ember.map((x) => x.clip))]})`);
       assert.ok(ember.some((x) => x.hp < 5), 'its hit counter runs down');
-      const dead = out.filter((x) => x.t > state.dead + LAG);
+      const dead = out.filter((x) => x.t > state.dead + LAG && x.clip != null);
       assert.ok(dead.length > 0 && dead.every((x) => x.clip === 'Die_2'), `dies on Die_2 (${[...new Set(dead.map((x) => x.clip))]})`);
       assert.deepEqual(problems, []);
     } finally {

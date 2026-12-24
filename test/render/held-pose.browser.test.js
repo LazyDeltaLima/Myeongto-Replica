@@ -28,8 +28,14 @@ test('real Spine held death matches forced updates; revival and late font raster
       const a = new SpineActor(source.spine.spineData, source.entry);
       const b = new SpineActor(source.spine.spineData, source.entry);
       const renderer = app.renderer;
+      // One fixed-size target with the model at a fixed origin: reading back the object's own bounds (extract.pixels(obj))
+      // gave different bytes for the very same object on a GPU.
+      const PIXI = window.PIXI;
+      const target = PIXI.RenderTexture.create({ width: 700, height: 600, resolution: 1 });
+      const place = new PIXI.Matrix(1, 0, 0, 1, 350, 500);
       const hash = obj => {
-        const pixels = renderer.extract.pixels(obj);
+        renderer.render(obj, { renderTexture: target, clear: true, transform: place });
+        const pixels = renderer.extract.pixels(target);
         let value = 2166136261, ink = 0;
         for (let i = 0; i < pixels.length; i++) { value = Math.imul(value ^ pixels[i], 16777619); if (i % 4 === 3 && pixels[i]) ink++; }
         return { value: value >>> 0, bytes: pixels.length, ink };

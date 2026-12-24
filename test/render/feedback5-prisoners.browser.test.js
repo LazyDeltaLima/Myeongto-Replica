@@ -101,6 +101,7 @@ describe('the 孤岛风云 prisoners draw confined → warning → freed (headle
             const ev = b.drainEvents();
             if (ev.length) v.pushEvents({ t: 'b.ev', fieldId: meta.fieldId, gt: b.time, ev });
             v.pushSnapshot(b.snapshot());
+            await new Promise((r) => setTimeout(r, 50));   // 0.1 game s of feed per push, at the view's 2× speed
             await raf();
             for (const e of b.enemies) {
               if (!keys.includes(e.defId) || !e.alive) continue;

@@ -2,8 +2,9 @@
 // Chrome: a real battle (卡涅利安 S2 沙缚镣锁 with five enemies spread over her range, no two within a 1.1-tile splash)
 // is simulated in Node and its frames are fed to the real field view (public/dev/render-demo.html, real Spine models)
 // the way the client runner does. Each of her attacks strikes every enemy on her range at once (the 阵法术师 group
-// attack, sim/professions.js `rangeAoe`): the field draws a strike line from her to each of the five in the same frame
-// and every one of them shows its damage number.
+// attack, sim/professions.js `rangeAoe`): every one of the five shows its damage number in the same frame. No strike line
+// is drawn to them: the official attack has no projectile (data/chess.json `shot` move NONE; render/fx/projectiles.js).
+// The numbers are the 'classic' style's (every hit): the official style's skip her ordinary hits.
 //
 // Opt-in (starts Chrome): RENDER_E2E=1 node --test test/render/phalanx-aoe.browser.test.js
 // Chrome path: $CHROME_PATH or the macOS default. Screenshot → test/e2e/out/phalanx-aoe.png.
@@ -55,7 +56,7 @@ describe('阵法术师 group attack in headless Chrome (community report E3)', {
     await srv?.close();
   });
 
-  test('every attack draws a strike to each of the five enemies on her range, and each shows its damage', async () => {
+  test('every attack strikes the five enemies on her range at once, with their damage numbers and no strike line', async () => {
     const { meta, frames, opId, enemyIds } = recordBattle();
     const attacks = frames.filter((f) => f.ev.some((e) => e[0] === 'atk' && e[1] === opId));
     assert.ok(attacks.length >= 3, 'she attacked');
@@ -67,6 +68,8 @@ describe('阵法术师 group attack in headless Chrome (community report E3)', {
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()} ${r.url()}`); });
     try {
       await page.setViewport({ width: 1280, height: 720 });
+      // the default 'official' numbers show only a critical / forced hit (render/number-style.js): ask for every hit
+      await page.evaluateOnNewDocument(() => localStorage.setItem('sp.pref.dmgNumberStyle', JSON.stringify('classic')));
       await page.goto(`http://127.0.0.1:${srv.port}/dev/render-demo.html?scene=normal-m01&paused=1&panel=0`);
       await page.waitForFunction('window.__demo && (window.__demo.ready || window.__demo.error)', { timeout: 30000 });
       await page.evaluate((meta) => {
@@ -75,8 +78,7 @@ describe('阵法术师 group attack in headless Chrome (community report E3)', {
         v.setCamera('normal', { rect: meta.rect, side: 'L', instant: true });
         v.setLocalFeed({ on: true, speed: 2 });
       }, meta);
-      let maxBeams = 0, shot = false;
-      const numbered = new Set();
+      let maxBeams = 0, maxNumbered = 0, shot = false;
       const CHUNK = 30;
       for (let i = 0; i < frames.length; i += CHUNK) {
         const got = await page.evaluate(async (chunk, opId) => {
@@ -93,12 +95,12 @@ describe('阵法术师 group attack in headless Chrome (community report E3)', {
         }, frames.slice(i, i + CHUNK), opId);
         for (const g of got) {
           maxBeams = Math.max(maxBeams, g.beams);
-          for (const id of g.nums) numbered.add(id);
-          if (g.beams === 5 && !shot) { shot = true; await page.screenshot({ path: path.join(OUT, 'phalanx-aoe.png') }); }
+          maxNumbered = Math.max(maxNumbered, g.nums.filter((id) => enemyIds.includes(id)).length);
         }
+        if (maxNumbered === 5 && !shot) { shot = true; await page.screenshot({ path: path.join(OUT, 'phalanx-aoe.png') }); }
       }
-      assert.equal(maxBeams, 5, 'one frame shows her strike on all five enemies');
-      for (const id of enemyIds) assert.ok(numbered.has(id), `enemy ${id} shows a damage number`);
+      assert.equal(maxNumbered, 5, 'one frame shows a damage number on all five enemies');
+      assert.equal(maxBeams, 0, 'her attack has no projectile: no line from her to an enemy');
       assert.deepEqual(problems, []);
     } finally {
       await page.close();
