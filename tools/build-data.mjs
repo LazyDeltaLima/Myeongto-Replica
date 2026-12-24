@@ -4657,6 +4657,9 @@ function skillCast(ctx, charId, s) {
   if (c.cls === 'cast' && c.born === 0) out.bornWait = 1;
   // `spClear` 1: the skill's start buffs empty the SP as it is cast (ClearCharacterSp) — every charge goes, not one
   // (server/sim/skills.js _spend); a ClearCharacterSp inside a condition ('?') is read before it is guessed
+  // `spAffect` 1: the prefab's `_allowSpRecoveryWhenAffecting` — the SP recovers while the skill ability is cast
+  // (server/sim/skills.js spHeld)
+  if (c.spAffect === 1) out.spAffect = 1;
   if (c.spClear === 1) out.spClear = 1;
   else if (c.spClear != null) {
     throw new Error(`skill ${s.skillId}: its start buffs clear the SP inside a condition (spClear ${JSON.stringify(c.spClear)}), which skill_cast.py clears_sp does not read — read the template (docs/rules/sim.md 「충전 스킬의 SP」)`);

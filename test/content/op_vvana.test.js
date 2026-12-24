@@ -166,7 +166,7 @@ test('S1 蓄力 mode comes only as the SP fills: a bar filled during a plain cas
   const { h, u } = field({ tier: 6, elite: true, skill: 0 });
   const e = h.spawn('enemy_dummy', { pos: [10, 6] });
   assert.ok(h.runUntil(() => u.skill.activations === 1, 8), 'a plain cast on one charge');
-  u.skill.gainSp(999);
+  u.skill.gainSp(999, 'test');   // (a gift: her recovery is held through the cast's swing — skills.js _spHeld)
   h.step();
   assert.ok(u.skill.active || u.skill.pending, 'still the first cast');
   assert.deepEqual([u.skill.charges, !!u.mem.vvanaCharged, u.liveRangeGrid], [2, true, RANGE_3_2], 'both charges during it: the mode');

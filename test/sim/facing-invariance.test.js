@@ -83,15 +83,19 @@ function scenario(chessId, dir, secs) {
   };
 }
 
+// the run's length where 20 s cuts between the facings: 至简's drone shots land 2 ticks apart by her facing (0.600 / 0.667 s
+// after the swing starts, the drones' own places), and the last one of her third S2 cast fell on either side of 20 s
+const RUN_SECS = { chess_char_3_13_b: 20.5 };
 const same = (a, b) => Math.abs(a - b) <= Math.max(2, 0.02 * Math.max(Math.abs(a), Math.abs(b)));
 
 test('rotation invariance: every chess (normal + elite) facing UP / LEFT / DOWN plays like its RIGHT-facing original', () => {
   const bad = [];
   for (const rec of LIST) {
     if (BOARD_POSITION_RULES.has(rec.chessId)) continue;
-    const base = scenario(rec.chessId, 'RIGHT', 20);
+    const secs = RUN_SECS[rec.chessId] ?? 20;
+    const base = scenario(rec.chessId, 'RIGHT', secs);
     for (const d of ['UP', 'LEFT', 'DOWN']) {
-      const o = scenario(rec.chessId, d, 20);
+      const o = scenario(rec.chessId, d, secs);
       const diffs = [];
       base.enemies.forEach(([dmg, lr, lc], i) => {
         const [dmg2, lr2, lc2] = o.enemies[i];

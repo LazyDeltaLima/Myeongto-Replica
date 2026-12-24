@@ -1,7 +1,7 @@
 // server/sim/skills.js — skill runtime: SP, charges, trigger rules, kinds, SkillSpec interpretation (DESIGN §5.6).
 //
 // SP types: 'time' (+spRecovery/s), 'attack' (+1 per attack), 'hurt' (+1 per hit taken), 'none'.
-// No SP gain while a duration/ammo/toggle skill is active, or while the unit has the noSp flag (阻回: no SP gain of any
+// No SP gain while a duration/ammo/toggle skill is active or an instant one's skill ability is cast (_spHeld), or while the unit has the noSp flag (阻回: no SP gain of any
 // kind — time, attack, hurt or granted). A stunned / frozen / levitated unit (canAct false) neither attacks nor casts, but
 // its time SP keeps recovering (PRTS: only 阻回 pauses the SP cooldown; 晕眩 does not — community report #18).
 // Charges (maxCharges > 1): SP fills to spCost → +1 charge (SP restarts) until charges == max (SP stays full); a cast spends
@@ -329,6 +329,8 @@ export class SkillRuntime {
     this._castLost = false;
     /** @type {string | null} the reason of a cast whose attack (`spec.attack`) has not started (attackCastStarts) */
     this._attackCast = null;
+    /** @type {number} the instant cast's skill ability is cast until then (Infinity: while its Skill state lasts) — _spHeld */
+    this._castHeld = 0;
     this._offPending = false;
     /** the end clip's scale a kit's onEnd set (endClipScale), read as the 'skill' off event goes out */
     this._endClipScale = 1;
@@ -393,6 +395,9 @@ export class SkillRuntime {
   gainSp(amount, reason = 'time', silent = false, { ignoreLock = false } = {}) {
     if (this.noSkill || this.kind === 'passive' || !(amount > 0)) return 0;
     if (this.active && this.isTimed && reason !== 'init' && !ignoreLock) return 0;
+    // an instant cast's ability holds the recoveries (`SpController._RecoverMp` unforced: time, attack, hurt — _spHeld); a gift
+    // (`ModifySp`) passes or not by its node's `_forceFlag` [ASSUMED·not yet checked against the client per gift: it passes]
+    if ((reason === 'time' || reason === 'attack' || reason === 'hurt') && this._spHeld()) return 0;
     // 阻回 (the operators' 凋亡 burst, damage.js): "停止并阻止任意形式的技力回复" — no SP of any kind (time, attack, hurt, gifts)
     if (reason !== 'init' && !ignoreLock && this.unit.s.flags.noSp) return 0;
     let cost = this.spCost;
@@ -420,6 +425,29 @@ export class SkillRuntime {
     }
     if (this.charges >= this.maxCharges) this.sp = cost;
     return amt;
+  }
+
+  /**
+   * The skill holds its owner's SP recovery: its skill ability is affecting (the client's `BasicSkill.UpdateSpRecovery`, every
+   * tick: the skill is its owner's attribute modifier while `isAffecting`, and its `abnormalFlagMask` is SP_RECOVER_STOPPED —
+   * docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」). A timed skill affects while it runs; any other while its ability
+   * is cast (`Ability.isAffecting` = casting): a 'state' cast until its Skill state ends (its action, the projectiles it waits
+   * for; a stun ends it), a 'free' cast for its action, a cast that took the unit's next attack through that attack's swing
+   * and recovery (`atkCastSkill`), not while it waits for the attack. Not a skill whose prefab lets the SP recover
+   * (`_allowSpRecoveryWhenAffecting`: `cast.spAffect`).
+   */
+  _spHeld() {
+    if (this.cast?.spAffect) return false;
+    if (this.active && this.isTimed) return true;
+    const u = this.unit;
+    if (u.atkCastSkill) return true;
+    const held = /** @type {number} */ (this._castHeld);   // (set by reset)
+    if (held > 0) {
+      const until = held === Infinity ? /** @type {number} */ (u.skillStateUntil) : held;
+      if (u.canAct && until > this.battle.time + 1e-9) return true;
+      this._castHeld = 0;
+    }
+    return false;
   }
 
   /** Re-establish sp/charges invariants after an SP-cost change (e.g. content sets spCostMul mid-battle). */
@@ -469,10 +497,10 @@ export class SkillRuntime {
   tick(dt) {
     if (this.noSkill) return;
     const u = this.unit;
-    // natural SP recovery stops only under 阻回 (noSp; a running timed skill holds it too) — not while 晕眩 / 冻结 / 浮空
+    // natural SP recovery stops only under 阻回 (noSp; a skill whose ability is affecting holds it too: _spHeld) — not while 晕眩 / 冻结 / 浮空
     // keep the unit from acting: PRTS 技能 "在阻回状态或技力条已满时，保留剩余冷却时间，计时暂停"; PRTS 异常效果 STUNNED
     // "无法攻击、释放技能、阻挡敌人类单位" says nothing of SP (community report #18: 洛洛's S2 self-stun froze her SP)
-    if (this.spType === 'time' && !(this.active && this.isTimed) && !u.s.flags.noSp && u.alive && u.deployed && !u.hidden) {
+    if (this.spType === 'time' && !this._spHeld() && !u.s.flags.noSp && u.alive && u.deployed && !u.hidden) {
       const rate = u.s.spRecovery;
       if (rate > 0) this.gainSp(rate * dt, 'time');
     }
@@ -954,6 +982,7 @@ export class SkillRuntime {
     if (!u.alive || !u.deployed) return false;
     this.activations++;
     this.lastStart = this.battle.time;
+    this._castHeld = 0;
     if (this.manual) this.blockTicks = BLOCK_SKILL_TICK;
     const begin = this.beginTime;
     if (begin > 0) this._beginCast(reason, begin, free);
@@ -1194,7 +1223,11 @@ export class SkillRuntime {
       if (c.link?.bare) openBareCast(b, u, c.link, t.action, c.resetCd ? 0 : t.cooldown);
       else if (c.link) openLinkCast(b, u, c.link, /** @type {number} */ (c.dur), true);
       this.nextCastAt = c.link ? Infinity : b.time + (c.resetCd ? t.action : Math.max(t.action, t.cooldown));
-    } else this.nextCastAt = b.time + t.cooldown;
+      this._castHeld = Infinity;
+    } else {
+      this.nextCastAt = b.time + t.cooldown;
+      this._castHeld = b.time + t.action;
+    }
   }
 
   /** The Skill state of a `_switchToState` 1 cast for its action `t.action`: the swing in progress is cut, no attack until it ends (ai.js updateAlly). @param {{ action: number }} t */

@@ -158,7 +158,7 @@ export function updateAlly(b, u, dt) {
  * @param {Battle} b @param {Unit} u
  */
 export function noteAttackEnd(b, u) {
-  if (u.atkCast && !(u.castLeft > 0)) { u.atkCast = false; u.attackEndAt = b.time; }
+  if (u.atkCast && !(u.castLeft > 0)) { u.atkCast = false; u.atkCastSkill = false; u.attackEndAt = b.time; }
 }
 
 /** updateAlly's tick. @param {Battle} b @param {Unit} u @param {number} dt */
@@ -181,6 +181,7 @@ function tickAlly(b, u, dt) {
         const old = u.atkCombat && u.atkMode?.combat ? u.atkMode.combat : u.atkMode;
         if (!old?.det) {
           u.atkCast = false;
+          u.atkCastSkill = false;
           if (u.linkCast && !u.linkCast.skill) u.linkCast = null;
         }
         cutAllySwing(u);
@@ -390,6 +391,7 @@ function tickAlly(b, u, dt) {
   if (castSwing && sk.cast?.mode === 'replace') sk._call('onCastStart', { targets });
   noteAttackEnd(b, u);   // (the last cast's end, this tick)
   u.atkCast = true;
+  u.atkCastSkill = !!castSwing;   // (the skill ability's cast: skills.js _spHeld)
   u.castLeft = action;
   // (a harpoon's attack lasts until the harpoons are gone: the mode's own, or the skill ability's of a 'replace' cast)
   const link = castSwing && sk.cast?.mode === 'replace' ? (sk.cast.link ? sk.cast : null) : attackClipOf(u);
@@ -419,6 +421,7 @@ function startReplacement(b, u, sk) {
   u.atkSpellExit = b.time + t.action;
   noteAttackEnd(b, u);
   u.atkCast = true;   // (`Character.get_attack` is the replacement: the attack state's cast all the same)
+  u.atkCastSkill = true;
   u.castLeft = t.action;
   u.swing = { left: t.strike, targets: null, sel: 0, isSkill: true, replace: sk, prof: null };
   sk.beginReplacement(t.action);
@@ -487,6 +490,7 @@ function startTurn(b, u, turn) {
   if (!turn.time) u.atkCd = Math.max(u.atkCd, u.s.interval);
   noteAttackEnd(b, u);
   u.atkCast = true;
+  u.atkCastSkill = false;
   u.castLeft = action;
   u.swing = { left: strike, targets: null, sel: 0, turn };
   turn.start?.({ strike, action });

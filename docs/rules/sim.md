@@ -5450,6 +5450,22 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 화면: 'skill' 켜짐 사건은 전처럼 시전 때 나가므로 렌더는 그때 시작 클립을 튼다. 스킬 버프의 이펙트는 이제 클립 뒤에 나온다.
 - 확인: `test/skill-begin.test.js`(옛 코드에서 3건 모두 실패 확인; SP 두 줄은 2026-11-11 고친 뒤 옛 코드에서 2건 실패 확인).
 
+## 스킬 능력이 시전 중이면 SP가 멈춘다 (2026-12-24, 관리자 결정 2026-12-24 「공식과 동일하게」)
+
+- **규칙**(공식 클라에서 확인): 스킬은 그 스킬 능력이 「효과 중」인 동안 주인의 SP 회복을 멈춘다. `BasicSkill.OnTick`이 주인이 살아 있는 틱마다 `UpdateSpRecovery`를 부르고, 이것이 `get_isAffecting`(진행 훅이 없으면 주 능력의 `isAffecting`)을 스킬의 속성 수정자 등록 여부로 삼는다. 등록된 스킬의 `get_abnormalFlagMask`는 SP_RECOVER_STOPPED이고, `SpController._RecoverMp`는 강제(`force`)가 아닌 회복을 그 플래그에서 버린다 — 자연 회복(`OnTick`)·공격 회복(`OnOutputAttackOrHeal`)·피격 회복(`OnTakeDamage`)은 모두 강제가 아니고, SP 지급(`ModifySp` 노드)은 노드의 `_forceFlag`가 켜진 것만 지나간다. 시전에 성공한 순간(`OnCastSucceed`)에도 한 번 등록하고, 다음 틱부터는 위 검사가 정한다.
+- 「효과 중」이 무엇인가: 지속형 스킬의 능력(`ActiveBuffAbility`)은 시전 중이거나 쿨다운(= 버프 수명)이 남은 동안 — 전부터 하던 대로 스킬이 켜진 동안이다. 그 밖의 능력(근접·원거리·투사체 능력은 `get_isAffecting`을 덮어쓰지 않는다)은 기반 `Ability.isAffecting` = 시전 중(`m_isCasting`)이다. 그래서 즉시형·충전형 스킬도 스킬 능력을 시전하는 동안 SP가 멈춘다(전에는 지속형만 멈췄다):
+  - 스킬 상태로 가는 시전(`cast.mode` 'state'): 스킬 상태가 끝날 때까지 — 능력의 동작(클립을 능력 시간에 맞춘 길이), 기다리는 투사체가 있으면 그것이 사라질 때까지. 기절·빙결로 능력이 끊기면 거기서 끝난다.
+  - 상태를 바꾸지 않는 시전('free'): 능력의 동작 동안.
+  - 다음 공격으로 나가는 시전('replace', 키트가 `spec.attack`으로 적은 것 포함): SP를 쓰고 공격을 기다리는 동안은 **회복한다**(능력이 아직 시전 중이 아님 — `NextAttackOrCombatSkill.DoCast`는 등록만 한다). 그 공격의 휘두름이 시작해서 끝날 때까지(타격 뒤 후딜 포함) 멈추고, 끝나면 `OnAfterAttack`이 `UpdateSpRecovery`를 다시 부른다.
+  - 시작 클립(위 「스킬 시작 클립」) 동안은 아직 시전 전이라 멈추지 않는다.
+  - 충전이 여럿인 스킬은 다음 충전을 향한 회복이 시전 동안 멈춘다.
+- 예외: 프리팹의 `_allowSpRecoveryWhenAffecting`이 켜진 스킬(`get_recoverSpWhenAffecting`)은 멈추지 않는다. 풀에서는 `skchr_svash2_1` 하나(EN·CN 스킬 프리팹 507개를 읽음). 횟수를 다 쓴 스킬(`isUsedUp`)은 시전 성공 때 등록된 채로 남는다(`UpdateSpRecovery`가 건드리지 않음) — 따로 넣지 않았다: 다 쓴 스킬의 SP는 쓰일 데가 없다.
+- 구현: `tools/local-extract/skill_cast.py`가 `spAffect` 1을 쓰고 `tools/build-data.mjs skillCast`·`server/sim/simdata.js normSkillCast`가 `cast.spAffect`로 넘긴다. `server/sim/skills.js _spHeld`가 위 조건을 한 곳에서 답하고 `tick`(자연 회복)·`gainSp`(이유 `time`·`attack`·`hurt`)가 묻는다. 다음 공격으로 나가는 시전의 휘두름은 `server/sim/ai.js`가 `unit.atkCastSkill`로 알린다(휘두름 시작에 켜고 `noteAttackEnd`가 끈다). 틱 맞춤: 스킬 상태 시전은 시전한 틱 뒤 동작 틱 수 − 1 동안 회복이 없고, 휘두름은 그 틱 수만큼 없다.
+- [추정·미조사] 즉시형 시전 동안의 SP 지급(키트·맹약·장비가 `gainSp`에 다른 이유로 주는 것)은 지금 모두 지나간다 — 공식은 지급마다 템플릿의 `_forceFlag`로 갈리는데 지급하는 곳마다 읽지 않았다(지속형 스킬이 켜진 동안은 전처럼 `ignoreLock`만 지남).
+- [추정·미조사] 클라에서 읽은 시전 기록(`cast`)이 없는 스킬과 능력이 없는 시전(`cast.time` 없음: 버프만 거는 시전)은 멈추지 않는다 — 뒤쪽은 `ActiveBuffAbility`라 그 버프의 수명 동안 멈추는 것이 공식인데, 키트가 즉시형으로 적고 버프를 따로 거는 스킬이 있는지는 훑지 않았다.
+- golden: 전투·매치 시나리오가 넓게 움직였다(즉시형 스킬을 쓰는 오퍼레이터가 있는 판 모두).
+- 재발 방지: `test/sim/instant-cast.test.js` 「the SP recovery stops while the skill ability is cast」.
+
 ## 규정 전략 (2026-11-11)
 
 규정(`act3autochess`)의 전략 61개는 시즌 전용 `data/seasons/act3autochess/bands.json`으로 돈다. 처리기는 지난 시즌처럼 버프 키로 고른다(`content/bands/meta.js`·`bands/battle.js`). `node tools/season-coverage.mjs act3autochess`의 `bands` 줄이 키마다 처리 여부를 보여 준다(액티브 지령 말고는 모두 ok — 2026-11-12).

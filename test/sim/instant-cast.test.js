@@ -670,3 +670,54 @@ test('歌蕾蒂娅 S3: no attack through the closing FinalAttack: its 捕网, th
   assert.ok(swings[0] >= hold - 2 * h.b.dt, `first swing ${swings[0]}`);
   checkInvariants(h.b);
 });
+
+test('the SP recovery stops while the skill ability is cast (server/sim/skills.js _spHeld; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」)', () => {
+  // 'state', a 2 s clip: nothing for the 2 s of the Skill state — recovery, gifts —, then 1 SP / s again
+  const a = field({ mode: 'state', time: 1, clip: 'Skill', dur: 2, hit: 1, max: 1 });
+  a.u.skill.gainSp(5, 'test');
+  a.h.step();
+  assert.equal(a.u.mem.casts?.length, 1);
+  a.h.run(1.9);
+  assert.equal(a.u.skill.sp, 0, 'no SP while its ability is cast');
+  assert.equal(a.u.skill.gainSp(1, 'attack'), 0, 'nor an attack recovery');
+  a.h.run(1.1);
+  close(a.u.skill.sp, 1, 2 / 30 + 1e-9, 'the recovery starts again as the ability ends');
+  // a stun ends the cast, and the hold with it
+  const s = field({ mode: 'state', time: 1, clip: 'Skill', dur: 2, hit: 1, max: 1 });
+  s.u.skill.gainSp(5, 'test');
+  s.h.step();
+  s.h.run(0.5);
+  s.h.b.applyStatus(s.u, 'stun', { duration: 0.2 });
+  s.h.run(1);
+  close(s.u.skill.sp, 1, 3 / 30 + 1e-9, 'a stun cut the ability: the SP recovers from then');
+  // 'free': for its action all the same, attacks or not
+  const f = field({ mode: 'free', time: 1, clip: 'Skill', dur: 2, hit: 1, max: 1 });
+  f.u.skill.gainSp(5, 'test');
+  f.h.step();
+  f.h.run(1.9);
+  assert.equal(f.u.skill.sp, 0, "a 'free' cast holds it for its action");
+  f.h.run(1.1);
+  close(f.u.skill.sp, 1, 2 / 30 + 1e-9, 'and no longer');
+  // the prefab's `_allowSpRecoveryWhenAffecting` (data `cast.spAffect`): the SP recovers through the cast
+  const k = field({ mode: 'state', time: 1, clip: 'Skill', dur: 2, hit: 1, max: 1, spAffect: 1 });
+  k.u.skill.gainSp(5, 'test');
+  k.h.step();
+  k.h.run(1.5);
+  close(k.u.skill.sp, 1.5, 2 / 30 + 1e-9, 'spAffect: no hold');
+  // 'replace': not while the cast waits for the attack, through that attack's swing and recovery
+  const r = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.5, max: 1 });
+  assert.ok(r.h.runUntil(() => r.u.swing && !r.u.atkCastSkill, 3), 'a normal swing');
+  r.u.skill.gainSp(5, 'test');
+  r.h.step();
+  assert.ok(r.u.skill.replacing, 'the cast waits for the next attack');
+  const w0 = r.u.skill.sp;
+  r.h.step();
+  assert.ok(r.u.skill.sp > w0, 'the SP recovers while it waits');
+  assert.ok(r.h.runUntil(() => r.u.atkCastSkill, 3), 'its attack starts');
+  const sp0 = r.u.skill.sp, t0 = r.h.b.time;
+  assert.ok(r.h.runUntil(() => !r.u.atkCastSkill, 3), 'and ends');
+  close(r.u.skill.sp, sp0, 1 / 30 + 1e-9, 'no SP through the swing that is the skill ability (the tick it ends recovers again)');
+  close(r.h.b.time - t0, 1, 2 / 30 + 1e-9, 'the whole swing');
+  r.h.run(0.5);
+  assert.ok(r.u.skill.sp > sp0, 'the recovery starts again after it');
+});

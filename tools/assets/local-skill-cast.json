@@ -4697,6 +4697,7 @@
    "aim": 0,
    "cls": "cast",
    "reset": 0,
+   "spAffect": 1,
    "state": 1
   },
   "skchr_svash2_2": {

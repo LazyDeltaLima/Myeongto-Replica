@@ -191,6 +191,8 @@ export function normSkillCast(c) {
     bornWait: !!c.bornWait,
     // every cast empties the SP — all the charges, not one (the skill's start buffs' ClearCharacterSp; skills.js _spend)
     spClear: c.spClear === 1,
+    // the SP recovers while the skill ability is cast (the prefab's `_allowSpRecoveryWhenAffecting`; skills.js spHeld)
+    spAffect: c.spAffect === 1,
     time,
     cd: /** @type {number} */ (cd) > 0 ? cd : 0,
     dur: /** @type {number} */ (dur) > 0 ? dur : null,

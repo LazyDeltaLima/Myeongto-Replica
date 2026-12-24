@@ -223,7 +223,7 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     h.step();
     assert.equal(palsy(e), 0, `T${tier}: an operator off her range`);
     // the one on her range: the first grant (2 stacks, at the cap)
-    inside.skill.gainSp(999); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
     h.step();
     assert.deepEqual([palsy(e), palsy(near), u.mem.mantraS3.grants], [2, 2, 2], `T${tier}: 2 麻痹 each`);
     assert.equal(palsy(ghost), 0, `T${tier}: not the one she cannot select`);
@@ -238,7 +238,7 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     h.b.addProjectile = (p) => { if (p.speed === 30) legs.push({ target: p.target.id, tick: h.b.tickCount }); return add0(p); };
     const hitTicks = new Map();
     h.b.on('damaged', (c) => { if (c.source === u && (c.dmg.tags || []).includes('mantraOverflow') && !hitTicks.has(c.target.id)) hitTicks.set(c.target.id, h.b.tickCount); });
-    inside.skill.gainSp(999); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
     h.step();
     assert.deepEqual([palsy(e), palsy(near)], [2, 2], `T${tier}: capped at 2`);
     h.run(0.1);   // mantra_s_3[enemy_trigger] triggers every 0.1 s from the holder's entry
@@ -269,11 +269,11 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
       approx(ts[1] - ts[0], 1.7, `T${tier}: 1.7 s apart (docs/rules/diy.md 「선발 추가 만트라」)`, 1e-6);
     }
     // the third grant, then no more
-    inside.skill.gainSp(999); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
     h.step();
     assert.equal(u.mem.mantraS3.grants, 0, `T${tier}: 3 grants used`);
     const g = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'palsy').length;
-    inside.skill.gainSp(999); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
     h.step();
     assert.equal(h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'palsy').length, g, `T${tier}: no 4th grant`);
     done(h);

@@ -619,6 +619,7 @@ for (const [idA, idB] of [['chess_char_1_16_a', 'chess_char_1_16_b'], ['chess_ch
     const u2 = h2.unit(idB);
     h2.runUntil(() => u2.skill.activations === 1, 30);
     h2.strike(u2);
+    h2.runUntil(() => !u2.skill._spHeld(), 5);   // (no recovery while the skill ability is cast)
     const sp0 = u2.skill.sp, t0 = h2.b.time;
     h2.run(4);
     approx((u2.skill.sp - sp0) / (h2.b.time - t0), u2.s.spRecovery + mb.sp_recovery_per_sec, 'SP rate with a unit on the field', 1e-3);

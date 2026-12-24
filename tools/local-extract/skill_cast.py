@@ -24,7 +24,8 @@ events of its skill ability on which the root's owner-side components act (`_run
 ON_SPELL_ON …; 伺夜 S1 / S2's DP and pack effects on 2 — the kits' onCastStart); its ability's `full` (ReplacementSkill) = the
 clip its key plays in the mode the skill's full-SP toggle switches to, when that mode's hooker renames the key (full_mode;
 斥罪 S1 蓄力 Skill_1_Attack). `spClear` 1 = the skill's own start buffs
-empty the SP as it is cast (ClearCharacterSp: all the charges, not one — clears_sp; any skill class). `born` 0 = the cast is refused while the
+empty the SP as it is cast (ClearCharacterSp: all the charges, not one — clears_sp; any skill class). `spAffect` 1 = its
+`_allowSpRecoveryWhenAffecting`: the SP recovers while the skill ability is affecting (any skill class). `born` 0 = the cast is refused while the
 unit is in its born state after a deployment: `CastSkill.UseSkill` checks `_canSwitchDuringBorn` (`_switchToState` 1) or
 `_canCastDuringBorn` (0) against `Character.CheckIsBornState`; the other skill classes do not check it. `range` 0 = the
 skill shows no range of its own, so the selection menu has no skill range toggle (`CastSkill.get_rangeToShow`,
@@ -585,6 +586,11 @@ def skill_entry(sid, comps3, templates, klass=None):
     # BasicSkill `_playCharWordVoice` 0: the skill casts without the operator's 作战中 line (the client's
     # VoicePlayer._OnSkillCasted; 浊心斯卡蒂's skills — their start sound is a dubbed bank instead, soundFxVoiceLang)
     word = {} if sk.get('_playCharWordVoice', 1) else {'word': 0}
+    # BasicSkill `_allowSpRecoveryWhenAffecting` 1 (`get_recoverSpWhenAffecting`): the SP keeps recovering while the skill
+    # ability is affecting — any other skill stops its owner's SP recovery then (`UpdateSpRecovery`, `get_abnormalFlagMask`;
+    # docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」)
+    if sk.get('_allowSpRecoveryWhenAffecting'):
+        word['spAffect'] = 1
     if '_cancelIfSearchTargetFailed' in sk:
         e = {'cls': 'replace', **word}
         # `own`: the events on which the root's owner-side components (a `_runActionOnEvent` with buffs or actions —
