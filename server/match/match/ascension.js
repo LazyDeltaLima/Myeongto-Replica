@@ -21,7 +21,7 @@
 import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
-import { RANDOM_RELICS, battleHeld, relicNow } from '../../sim/content/relics.js';
+import { RANDOM_RELICS, RELIC_USELESS, battleHeld, relicNow } from '../../sim/content/relics.js';
 
 /** Relics of one offer. */
 const RELIC_OFFER_SIZE = 3;
@@ -100,11 +100,13 @@ export class MatchAscension {
   ascensionRelics() { return ASCENSION_RELICS; }
 
   /**
-   * Open the pick of up to three relics of `grade` the player does not hold; none left: no second choice.
+   * Open the pick of up to three relics of `grade` the player does not hold and has a use for (RELIC_USELESS); none
+   * left: no second choice.
    * @param {PlayerState} ps @param {AscensionGrade} grade @this {Match}
    */
   offerRelicChoice(ps, grade) {
-    const pool = this.ascensionRelics().filter((r) => r.grade === grade && !ps.relics.some((h) => h.id === r.id));
+    const facts = { shopLevel: ps.shop.level, maxShopLevel: this.gd.maxShopLevel };
+    const pool = this.ascensionRelics().filter((r) => r.grade === grade && !ps.relics.some((h) => h.id === r.id) && !RELIC_USELESS[r.id]?.(facts));
     if (!pool.length) return;
     const cards = this._ascensionRng(ps, `relics:${this.round}`).shuffle(pool).slice(0, RELIC_OFFER_SIZE);
     ps.personalChoice = { id: `${this.battlePrefix}.choice.${this.nextUid()}`, round: this.round, kind: 'relic', sourceItemId: null, cards };

@@ -43,12 +43,15 @@
 // Checks never throw into the match: an exception inside a check is itself recorded as a violation.
 
 import { PHASE } from '../../shared/constants.js';
+import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { collectViolations } from './invariants.js';
 import { mergeTile, pieceDir, canPlace, placeClass } from './board.js';
 import { bossPoolHp, leaderHpMul, hiddenEligible } from './finalAssault.js';
 import { helperOrder } from './unite.js';
 import { BAND_TURN_SECONDS } from './Match.js';
 import { INFO_CHECK_SECONDS } from './match/common.js';
+
+const LEVEL_RELIC = 'rogue_1_relic_r33';
 /** @import { PlayerState } from './PlayerState.js' */
 
 /**
@@ -243,7 +246,9 @@ export function attachAudit(m, { invariants = true, limit = 200 } = {}) {
       if (res && res.ok) check('levelUp', () => {
         if (ps.shop.level !== lv + 1) fail(`${ps.playerId}: level ${lv} → ${ps.shop.level}`);
         if (f0 - ps.funds !== price && !fx && !hasSpendEffects(m, ps)) fail(`${ps.playerId}: level-up paid ${f0 - ps.funds}, price ${price}`);
-        const next = gd.upgradeBase(ps.shop.level) ?? 0;
+        // 维多利亚“废铁”勋章 takes its number off every level's price (server/sim/content/relics.js PREP_RELICS)
+        const medal = ps.relics.some((h) => h.id === LEVEL_RELIC) ? ascensionRelic(LEVEL_RELIC)?.values.cost ?? 0 : 0;
+        const next = Math.max(0, (gd.upgradeBase(ps.shop.level) ?? 0) - medal);
         if (ps.shop.upgradePrice !== next) fail(`${ps.playerId}: upgrade price after level-up ${ps.shop.upgradePrice}, expected ${next}`);
         // the new level's extra slots open EMPTY on the left; the cards shown before keep their places (shifted right by
         // the new slots) until the next roll (LOCAL-PATCH.md 「상점 칸 배치」, maintainer 2026-10-09)

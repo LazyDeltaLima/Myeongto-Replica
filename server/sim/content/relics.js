@@ -164,6 +164,15 @@ const randomOp = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */
   const ops = playerOps(battle, h.playerId);
   if (ops.length) buffOps(battle, h, [battle.rng.pick(ops)], mods(h.relic.values, battle, h));
 };
+/**
+ * The relics a player is not offered because they would do nothing for that player (maintainer decision 2026-12-24):
+ * id → true when it is so. 维多利亚“废铁”勋章: no level left to buy.
+ * @type {Readonly<Record<string, (p: { shopLevel: number, maxShopLevel: number }) => boolean>>}
+ */
+export const RELIC_USELESS = Object.freeze({
+  rogue_1_relic_r33: ({ shopLevel, maxShopLevel }) => shopLevel >= maxShopLevel,
+});
+
 /** “刀舞” / 凝冰砥石 / 生还者合约: which operator is not known before the battle — the stats preview leaves them out (Match.relicFlags). */
 export const RANDOM_RELICS = ['rogue_1_relic_m10', 'rogue_3_relic_fight_8', 'rogue_2_relic_fight_158'];
 
@@ -850,8 +859,12 @@ export const PREP_RELICS = Object.freeze({
   rogue_1_relic_r30: { onRoundStart: (ctx) => { ctx.addFunds(valuesOf(ctx).funds, 'relic'); } },
   // 罗德岛战术电台
   rogue_1_relic_n17: { onRewardOffer: (ctx, ev) => { ev.count = Math.max(ev.count, valuesOf(ctx).choices); } },
-  // 维多利亚“废铁”勋章: the price of the next level as it stands (it falls by 1 a round as usual)
-  rogue_1_relic_r33: { onRelicTake: (ctx) => { ctx.discountLevelUp(valuesOf(ctx).cost); } },
+  // 维多利亚“废铁”勋章: every level bought from the pick on (maintainer decision 2026-12-24) — the price of the next level
+  // as it stands, then each later level's as it is set (it falls by 1 a round as usual, never below 0)
+  rogue_1_relic_r33: {
+    onRelicTake: (ctx) => { ctx.discountLevelUp(valuesOf(ctx).cost); },
+    onLevelUp: (ctx) => { ctx.discountLevelUp(valuesOf(ctx).cost); },
+  },
   // 特殊抑制器: past the starting LP too (maintainer decision 2026-12-20)
   rogue_1_relic_r02: { onRelicTake: (ctx) => { ctx.addLp(valuesOf(ctx).lp); } },
   // 立体艺术装置: a player the battle left without LP gets none (it would be a second “时光之末”)

@@ -65,6 +65,28 @@ test('at the pick: funds, LP, the level-up price', () => {
   h.m.dispose();
 });
 
+test('维多利亚“废铁”勋章: every level from the pick on, and no offer at the highest level', () => {
+  const h = atPick(MEDAL), ps = h.ps('p_0'), { gd } = h.m;
+  ps.shop.level = 2;
+  ps.shop.upgradePrice = gd.upgradeBase(2);
+  pick(h, MEDAL);
+  ps.funds = 999;
+  for (let lv = 2; lv < gd.maxShopLevel; lv++) {
+    assert.equal(ps.shop.upgradePrice, Math.max(0, gd.upgradeBase(lv) - V(MEDAL).cost), `the price of level ${lv + 1}`);
+    assert.ok(ps.levelUp().ok);
+  }
+  assert.equal(ps.shop.level, gd.maxShopLevel);
+  h.m.dispose();
+
+  for (const [level, offered] of [[gd.maxShopLevel - 1, true], [gd.maxShopLevel, false]]) {
+    const o = atPick(MEDAL), p = o.ps('p_0');
+    p.shop.level = level;
+    assert.equal(o.m.handle('p_0', { t: 'g.choice', idx: ascensionRelic(MEDAL).grade - 1, choiceId: p.personalChoice.id }).ok, true);
+    assert.equal(p.personalChoice?.kind === 'relic' && p.personalChoice.cards.some((c) => c.id === MEDAL), offered, `shop level ${level}`);
+    o.m.dispose();
+  }
+});
+
 test('幸运硬币: one more each round start', () => {
   const funds = [null, LUCKY].map((relic) => {
     const h = atPick(relic);

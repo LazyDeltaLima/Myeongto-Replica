@@ -2392,7 +2392,7 @@
   "罗德岛战术电台": "Rhodes Island Tactical Transceiver",
   "晋升奖励的可选干员变为{choices}名": "Promotion rewards offer {choices} operators to choose from",
   "维多利亚“废铁”勋章": "Victorian 'Scrap' Medal",
-  "调度中心的升级费用立即-{cost}": "Dispatch Center upgrade cost -{cost} at once",
+  "此后调度中心每次升级的费用-{cost}": "Every Dispatch Center upgrade from now on costs {cost} less",
   "特殊抑制器": "Special Suppressor",
   "立即获得{lp}目标生命值": "Gain {lp} LP at once",
   "“绽放”": "'Unleashings'",

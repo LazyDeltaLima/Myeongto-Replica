@@ -70,7 +70,7 @@ const TABLE = {
     rogue_1_relic_r11: [N_('古旧钱币'), TEXT.FUNDS, { funds: 4 }],
     rogue_1_relic_r30: [N_('幸运硬币'), N_('每回合开始时额外获得{funds}资金'), { funds: 1 }],
     rogue_1_relic_n17: [N_('罗德岛战术电台'), N_('晋升奖励的可选干员变为{choices}名'), { choices: 4 }],
-    rogue_1_relic_r33: [N_('维多利亚“废铁”勋章'), N_('调度中心的升级费用立即-{cost}'), { cost: 2 }],
+    rogue_1_relic_r33: [N_('维多利亚“废铁”勋章'), N_('此后调度中心每次升级的费用-{cost}'), { cost: 2 }],
     rogue_1_relic_r02: [N_('特殊抑制器'), N_('立即获得{lp}目标生命值'), { lp: 2 }],
     rogue_1_relic_q22: [N_('“绽放”'), N_('干员每次受到伤害（含闪避）或元素损伤时，回复{sp}点技力'), { sp: 1 }],
     rogue_6_relic_book_4: [N_('残弩-神准'), N_('远程干员攻击任一远程干员正前方直线上的敌人时，攻击力提升至{atk}%'), { atk: 1.4 }],
