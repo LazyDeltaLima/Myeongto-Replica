@@ -34,8 +34,7 @@
 // - S1 誓不低头 (MANUAL, data DEFAULT, 30 s): ATK +atk, ASPD +attack_speed.
 // - S2 绝不罢休 (AUTO): "被动效果：每次有高台触发第一天赋的效果时，获得1点技力" (sp_per_highland; PRTS 备注 "根据单次天赋触发的高台
 //   数量提供相应的sp") — +sp per 高台 that triggers, none while a skill runs (AK). "自动开启：攻击范围扩大，攻击力+60%，防御力+40%" —
-//   a self buff, so it fires at full SP (`trigger: 'SP_FULL'`, kits/README.md checklist 5; skchr_headb2_2 has no `_trigger`
-//   search and `_allowNoTarget` 1, checked in the official client): the 2-5 range,
+//   a self buff, so it fires at full SP (skchr_headb2_2 has no `_trigger`: skills.js autoCast): the 2-5 range,
 //   ATK / DEF for 16 s; "第二次及以后使用时能力加成变为最初的两倍，且持续时间无限" (headb2_s_2[second].atk / .def): from
 //   the second cast of a deployment (the ability ActiveOneOfBuffAbility counts its casts, `m_spellCnt`, and every deployment
 //   is a fresh unit — docs/rules/sim.md 「누가 막나」 주기) the doubled values until she leaves (a
@@ -218,7 +217,6 @@ export default {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },
         [S2]: {
           kind: 'toggle',
-          trigger: { rule: 'SP_FULL' },
           targeting: { rangeGrid: s2?.rangeGrid ?? null },
           onStart({ battle, unit, skill }) {
             const later = (unit.mem.headb2S2Casts ?? 0) >= 1;

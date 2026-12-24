@@ -74,7 +74,7 @@ test('鸿雪 in every 自选 form: her kit, the form\'s stats + module attribute
         [form.stats.maxHp + (m?.attr.maxHp ?? 0), form.stats.atk + (m?.attr.atk ?? 0), form.stats.def + (m?.attr.def ?? 0), form.stats.respawnTime + (m?.attr.respawnTime ?? 0)], `${label(f)}: stats`);
       assert.deepEqual([u.s.blockCnt, u.profile.attack, u.profile.canHitFly, u.profile.dmgType, u.base.bat], [1, 'ranged', true, 'phys', 1.6], `${label(f)}: 重射手`);
       assert.deepEqual(u.liveRangeGrid, form.rangeGrid, `${label(f)}: 3-6`);
-      assert.equal(u.skill.rule, form.skills[skill].trigger.rule, `${label(f)}: the data's trigger`);
+      assert.equal(u.skill.rule, skill === 0 ? 'SP_FULL' : form.skills[skill].trigger.rule, `${label(f)}: the data's trigger (S1 AUTO: at full SP)`);
       assert.ok(!u.s.flags.liftoff && !u.s.flags.camou && !u.s.flags.stealth, `${label(f)}: ground enemies target her`);
       done(h);
     }
@@ -89,12 +89,12 @@ test('鸿雪 in every 自选 form: her kit, the form\'s stats + module attribute
   assert.equal(validateDiyPicks({ [SLOT[5]]: { charId: SNOW, skillIndex: 1, uniEquipId: X } }, { data, kitted: KITTED_CHARS }).ok, true);
 });
 
-test('S1 抑扬格 (AUTO, attack SP 29 / 25, data DEFAULT): after that many attacks ATK +35 % / +50 % until she leaves the field, every attack meanwhile 30 % to deal ×145 % / ×160 %', () => {
+test('S1 抑扬格 (AUTO, attack SP 29 / 25, cast at full SP): after that many attacks ATK +35 % / +50 % until she leaves the field, every attack meanwhile 30 % to deal ×145 % / ×160 %', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S1);
     assert.deepEqual([sk.spCost, sk.bb.atk, sk.bb.prob, sk.bb.atk_scale], elite ? [25, 0.5, 0.3, 1.6] : [29, 0.35, 0.3, 1.45], `T${tier}`);
     const { h, u } = field({ tier, elite, skill: 0, seed: 12 });
-    assert.deepEqual([u.skill.kind, u.skill.rule, u.skill.spType], ['toggle', 'DEFAULT', 'attack'], `T${tier}`);
+    assert.deepEqual([u.skill.kind, u.skill.rule, u.skill.spType], ['toggle', 'SP_FULL', 'attack'], `T${tier}`);
     h.spawn('enemy_dummy', { pos: [11, 6] });
     assert.ok(h.runUntil(() => u.skill.active, 60), `T${tier}: cast`);
     const before = from(h, u);

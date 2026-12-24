@@ -49,7 +49,7 @@ function done(h) {
 /** No attacks of this unit (to isolate an effect). */
 const quiet = (h, u) => h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
 
-test('冻河 in every 自选 form: her kit (all three skills authored), the form\'s stats, 3-18, 游击手 (ranged physical, hits air, blocks 1), S1 / S2 AUTO time SP cast by the kit (full SP + a target), S3 data DEFAULT, 协防 bond, no 特质', () => {
+test('冻河 in every 自选 form: her kit (all three skills authored), the form\'s stats, 3-18, 游击手 (ranged physical, hits air, blocks 1), S1 / S2 AUTO time SP cast at full SP + a target, S3 data DEFAULT, 协防 bond, no 特质', () => {
   assert.equal(typeof KITS[ID], 'function');
   for (const f of FORMS_ALL) {
     const [tier, elite] = f;
@@ -60,7 +60,7 @@ test('冻河 in every 自选 form: her kit (all three skills authored), the form
       assert.deepEqual([u.base.maxHp, u.base.atk, u.base.def, u.base.res], [form.stats.maxHp, form.stats.atk, form.stats.def, form.stats.res], `${label(f)}: stats`);
       assert.deepEqual([u.s.blockCnt, u.profile.attack, u.profile.dmgType, u.profile.canHitFly, u.base.bat, u.profile.maxTargets], [1, 'ranged', 'phys', true, 2.1, 1], `${label(f)}: 游击手`);
       assert.deepEqual(u.liveRangeGrid, form.rangeGrid, `${label(f)}: 3-18`);
-      assert.deepEqual([u.skill.rule, u.skill.spType, u.skill.kind, u.skill.spCost], [...[['NEVER', 'time', 'instant'], ['NEVER', 'time', 'instant'], ['DEFAULT', 'time', 'duration']][skill], rec.spCost], `${label(f)}: trigger / SP / kind`);
+      assert.deepEqual([u.skill.rule, u.skill.spType, u.skill.kind, u.skill.spCost], [...[['SP_FULL', 'time', 'instant'], ['SP_FULL', 'time', 'instant'], ['DEFAULT', 'time', 'duration']][skill], rec.spCost], `${label(f)}: trigger / SP / kind`);
       assert.deepEqual([u.def.bonds, u.def.raw.garrisonIds], [['emptyShip'], []], `${label(f)}: bonds / 特质`);
       assert.ok(!u.s.flags.liftoff && !u.s.flags.camou && !u.s.flags.stealth, `${label(f)}: ground enemies target her`);
       done(h);

@@ -362,7 +362,7 @@ function tickAlly(b, u, dt) {
   }
   b._buffCheck(u);   // its buff container's OnAbilityStart (battle/status.js _buffCheck)
   // the 10th field 1: this attack is the one an instant / charges skill waits for (`pending` — its kit strikes the skill's
-  // cast as an attack: 鸿雪 S2, 塔露拉 S1, 塑心 S1, 妮芙 S2); the fields before it are filled (base, null, combat, first, signal).
+  // cast as an attack: 鸿雪 S2, 妮芙 S2); the fields before it are filled (base, null, combat, first, signal).
   // A display field: the view sounds that strike as the cast's, a CastSkill without a mode's other attacks as the Default's
   // (public/js/audio.js, docs/rules/audio.md 「스킬 시전 능력 소리」)
   const castSwing = prof.isSkill && sk && sk.active && !sk.isTimed && sk.pending;

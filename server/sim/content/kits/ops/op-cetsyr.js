@@ -79,7 +79,6 @@ export default withDefaults({
         ...alt(def, {
           skchr_cetsyr_1: () => ({
             kind: 'toggle',
-            trigger: 'SP_FULL', // 自动触发 (no 技能策略: the 吟游者 row is for MANUAL skills): on as soon as it is ready
             onStart({ battle, unit }) { setTrait(unit, bb['attack@atk_to_hp_recovery_ratio']); battle.fx('mote', { x: unit.x, y: unit.y, id: unit.id, src: unit.id }); },
             onEnd({ unit }) { resetTrait(unit); },
           }),

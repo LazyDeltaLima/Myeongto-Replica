@@ -971,9 +971,9 @@
    "state": 1,
    "trig": {
     "extend": 0,
-    "filter": 1,
     "min": 1,
     "motion": 3,
+    "notBurst": 1,
     "post": 4,
     "sel": "range",
     "side": 2

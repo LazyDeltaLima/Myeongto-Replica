@@ -371,6 +371,8 @@ test('怒潮凛冬 through the real match path (seats[].diy → Match board → 
   const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === ZIMA);
   assert.ok(u && !u.kit.generic && u.skill.id === S2, 'her kit, S2');
   u.skill.gainSp(u.skill.spCost);
+  assert.ok(u.skill.cast.bornWait && u.bornUntil > b.time, 'her prefab waits out the born state');
+  while (b.time < u.bornUntil) { assert.ok(!u.skill.active, 'not while born'); b.step(); }
   b.step(); b.step();
   for (let i = 0; i < 60 && u.skill._begin; i++) b.step();   // (the skill starts after its begin clip: skills.js _beginCast)
   assert.ok(u.skill.active, 'S2 (AUTO, a self buff): on at full SP');

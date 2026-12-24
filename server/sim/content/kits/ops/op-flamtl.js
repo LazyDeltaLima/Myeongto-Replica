@@ -23,10 +23,8 @@ export default withDefaults({
     return {
       skills: {
         ...alt(def, {
-          // (自动触发: an AUTO skill takes no 技能策略 — an AUTO DP skill fires as soon as it is ready, like 伺夜 S1)
           skchr_flamtl_1: () => ({
             kind: 'instant',
-            trigger: 'SP_FULL',
             onStart({ battle, unit }) {
               battle.addDp(unit.ownerId, num(bb.cost, 6));
               battle.addBuff(unit, { key: 'flamtl:evade', visible: true });

@@ -22,9 +22,7 @@
 //   stun): a trait payment while DP ≥ |extra_cost| and no guard held pays |extra_cost| instead (the `merchantPay` hook) and
 //   gives him the guard; the guard cancels the next 晕眩 / 冻结 on him (a cold-on-cold 冻结 too) and stuns its source for
 //   `stun` s — an enemy only (PRTS: never an ally). MER-X stage 3: 4 DP, 4 s.
-// - S1 小惩大诫 (AUTO, 持续时间无限): ATK +atk, 法术闪避 prob. An AUTO skill acting on himself fires as soon as its SP is
-//   full (`trigger: 'SP_FULL'`, the owner's AUTO rule, kits/README.md checklist 5); the data's DEFAULT would wait for an
-//   attack.
+// - S1 小惩大诫 (AUTO, 持续时间无限): ATK +atk, 法术闪避 prob. It fires as soon as its SP is full (skills.js autoCast).
 // - S2 驱凶辟邪 (MANUAL, data DEFAULT): passive ASPD +attack_speed. Cast as he is about to attack: the target of that
 //   attack is marked (taunt_level: our units select it first — "使其更易受我方攻击"); paper_duration s later the mark bursts
 //   for (default_atk_scale + n × factor_atk_scale) × his ATK arts damage on every enemy within MARK_RADIUS of it (air
@@ -136,7 +134,7 @@ export default {
     const maxN = Math.max(1, Math.floor(num(b2.max_stack_cnt, 20)));
     return {
       skills: {
-        [S1]: { kind: 'toggle', trigger: { rule: 'SP_FULL' }, mods: { atkPct: num(b1.atk), dodgeArts: num(b1.prob) } },
+        [S1]: { kind: 'toggle', mods: { atkPct: num(b1.atk), dodgeArts: num(b1.prob) } },
         [S2]: {
           kind: 'instant',
           // "主动开启：标记目标": the target of the attack he is about to make (the basic strategy casts on that attack) —
@@ -162,7 +160,6 @@ export default {
         },
         [S3]: {
           kind: 'toggle',
-          trigger: { rule: 'SP_FULL' },
           mods: { atkPct: num(b3.atk), defPct: num(b3.def), taunt: num(b3.taunt_level) },
           targeting: { rangeGrid: s3?.rangeGrid ?? X4 },
         },

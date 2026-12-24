@@ -162,18 +162,18 @@ test('T2 生命方程: she and her 结构性原理 get a 屏障 of 40 % max HP a
   }
 });
 
-test('S1 聚类分析 (AUTO, attack SP, data DEFAULT): 11 / 9 SP, 3 bullets, interval 1.2 + 1.3 s, each attack strikes 5 times every 0.2 s at 95 % / 110 % ATK physical every enemy within 1.1 of its landing point (air units too)', () => {
+test('S1 聚类分析 (AUTO, attack SP, cast at full SP): 11 / 9 SP, 3 bullets, interval 1.2 + 1.3 s, each attack strikes 5 times every 0.2 s at 95 % / 110 % ATK physical every enemy within 1.1 of its landing point (air units too)', () => {
   for (const f of [[5, false, null], [6, true, SOA]]) {
     const [tier, elite, mod] = f;
     const sk = skillOf(tier, elite, S1);
     assert.deepEqual([sk.skillType, sk.spType, sk.spCost, sk.bb['attack@trigger_time'], sk.bb['attack@times'], sk.bb['attack@interval'], sk.bb['attack@projectile_range'], sk.bb['attack@atk_scale']],
       ['AUTO', 'INCREASE_WHEN_ATTACK', elite ? 9 : 11, 3, 5, 0.2, 1.1, elite ? 1.1 : 0.95], label(f));
     const { h, u } = field({ tier, elite, mod, skill: 0, graf: null });
-    assert.deepEqual([u.skill.rule, u.skill.kind, u.skill.spType], ['DEFAULT', 'ammo', 'attack'], label(f));
+    assert.deepEqual([u.skill.rule, u.skill.kind, u.skill.spType], ['SP_FULL', 'ammo', 'attack'], label(f));
     const main = h.spawn('enemy_dummy', { pos: [10, 5] }), near = h.spawn('enemy_dummy', { pos: [11, 5] });
     const fly = h.spawn('enemy_fly', { pos: [9, 5] }), far = h.spawn('enemy_dummy', { pos: [12, 5] });
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.active, 3), `${label(f)}: cast on her next attack`);
+    assert.ok(h.runUntil(() => u.skill.active, 3), `${label(f)}: cast at full SP`);
     approx(u.s.interval, 2.5, `${label(f)}: 1.2 + 1.3 s`);
     const n0 = h.hooksOf('damaged').length;
     assert.ok(h.runUntil(() => h.hooksOf('damaged').slice(n0).some((c) => c.source === u && c.dmg?.isSkill), 3), label(f));

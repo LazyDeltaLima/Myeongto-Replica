@@ -37,7 +37,7 @@
 //   bgsnow_t[def_down], so only while she is on the field — confirmed in the official client) for `duration` s:
 //   the catalogue `defDown` (final ×, 同名 keeps the strongest). ARC-X stage 2+: 28 % / 33 % (full potential: 30 % /
 //   35 %) and "周围八格" (the talent text names the ring).
-// - S1 抑扬格 (AUTO, attack SP, data DEFAULT — an AUTO attack buff waits for her next attack): ATK +atk until she leaves the
+// - S1 抑扬格 (AUTO, attack SP: on as soon as it is full, skills.js autoCast): ATK +atk until she leaves the
 //   field ("持续时间无限": a toggle), and every attack meanwhile `prob` to deal ×atk_scale (one roll per attack).
 // - S2 点题 (MANUAL, 2 charges, data SKILL_RANGE on its 3-1): passive — the typewriter's redeploy time ×respawn_time;
 //   active — 3 attacks at once ("立即": the cast takes the next attack now) on one target of the 3-1, atk_scale × ATK each:

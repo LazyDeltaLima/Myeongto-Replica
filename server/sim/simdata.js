@@ -284,6 +284,7 @@ function normSkillTrig(t) {
     // ticks (null: the client's default, skills.js trigSearch)
     hasBuff: Array.isArray(t.hasBuff) ? t.hasBuff.filter((/** @type {unknown} */ k) => typeof k === 'string') : [],
     ownTile: t.ownTile === 1,
+    notBurst: t.notBurst === 1,
     tick: typeof t.tick === 'number' && Number.isInteger(t.tick) && t.tick >= 0 ? t.tick : null,
   };
 }

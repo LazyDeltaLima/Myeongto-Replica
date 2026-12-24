@@ -695,8 +695,8 @@
   발자국 여러 칸을 밟아도 타이머 하나(EXTEND 버프 하나), 발자국을 벗어나면 끊긴다. 그녀가 쓰러지거나 물러나면 흔적·발자국이 모두 사라진다.
   [추정·자료 없음: 이미 잡힌 칸을 다시 잡으면 4초가 새로 시작 — 관리자 기억 「아마 새로 시작」(2026-11-01), `TimedTileLeaseAbility`는 CN에만] [추정·CN: 피해의 공격력은 그 틱의 공격력
   — 공식은 `_cachedAtkKey atk`로 기록한 값인데 기록 시점을 모름]
-- **S1 「백야를 비추는 섬광」**(AUTO, SP 8): 다음 공격이 목표 칸의 모든 지상 적에게 `atk_scale` 마법 대미지 + `fear` 초 공포. 발동은 데이터의 `DEFAULT`(프리팹
-  발동기 = 1-1 안 저지 중이거나 범위 안 지상 적 1명 — 같은 조건).
+- **S1 「백야를 비추는 섬광」**(AUTO, SP 8): 목표 칸의 모든 지상 적에게 `atk_scale` 마법 대미지 + `fear` 초 공포. SP가 차면 공격을 기다리지 않고 프리팹
+  발동기(저지 중이거나 1-1 안 지상 적 1명)가 켠다(sim.md 「스킬 프리팹의 대상 트리거」 자동 스킬).
 - **S2 「가로막는 눈보라」**(AUTO, 충전 5, 발동기 `NeverTrigger`): 스스로 켜지지 않고 `oxi_s_2_guard_manager`(HIGH 우선순위)가 켠다 — 키트 `trigger: 'NEVER'` +
   피격 훅. 조건: 피해 마스크 `ANY_ATTACK`(물리·마법·순수·원소 대미지), 지속·BUFF 종류·환경 피해가 아니고, 출처가 있는 적, 회피된 공격도 포함(MISS·HIT_FAILED —
   엔진 `hit` 훅이 회피 판정 전에 돈다), 직전 시전의 보호 시간(`skill_duration` 1.3초) 밖, 충전·행동 가능·침묵 아님. 시전되면 그 피해가 물리·마법이면
@@ -1153,7 +1153,7 @@
 - 키트·테스트: upstream 순서형 피해 판정 커널 직전 판(`9a3a12ee9^`)의 `op-jesca2.js`·`op-bgsnow.js`·`op-amgoat.js`와 테스트 셋. 바꾼 것:
   - 자동 발동: 제시카 S2·S3는 중장 행 `TAKE_DAMAGE`(`sim.md` 「중장 스킬 공식 TAKE_DAMAGE」, 관리자 결정 2026-10-28) — 스킬 범위에만 있는 적으로는 안 켜지고 피격(또는
     자기 사거리의 공격 대상)으로 켜진다. 파죰카 S2·S3·에이야퍄들라 S3는 자기 행이 없어 `DEFAULT` + 스킬 범위 상자(3-1·x-3; `_DefaultTriggerSkill`). upstream
-    테스트의 `ACTIVE_RANGE`·`SKILL_RANGE` 단언을 고침. 제시카 S1(AUTO, 자신·방패 강화)은 키트의 `SP_FULL` 그대로(kits/README 체크리스트 5).
+    테스트의 `ACTIVE_RANGE`·`SKILL_RANGE` 단언을 고침. 제시카 S1(AUTO, 자신·방패 강화)은 SP가 차면 켜진다(sim.md 「스킬 프리팹의 대상 트리거」 자동 스킬).
   - 제시카 S3 포탄: 공식 템플릿 `jesca2_s_3[bomb]`의 `InterruptCharacterAttack`(`_resetCD` 뒤 `_resetAndClearCD`)는 그녀의 공격을 끊고 공격 쿨다운을 **비운다**
     (`Ability.ResetCooldown(false)` → `PeriodicTimer.Reset(waitFirstPeriod false)` = 남은 시간 0, 공식 클라에서 확인) — 포탄 뒤 바로 공격한다. upstream은 「쿨다운
     다시 시작」 추정이었다. 테스트가 포탄 순간의 쿨다운 0을 본다.
@@ -1366,7 +1366,7 @@
 - **오올헤약**
   - S2 굽이쳐 흐르는 별들: 모드 `MultiRangedAttack` `_additionalTimes` 8·`_triggerDelta` 0.05 — 9발이 타격부터 0.05초 간격으로 나가고, 각 발이 나갈 때 무작위로 대상을 고른다(`_selectNum` 1, `_selectTargetTiming` 1). 기절하면 남은 발은 없다.
   - S3 박식한 자의 광언: `DEFAULT` + 스킬 범위 상자 3-10(자기 행 없음). 공격은 공격 클립의 타격에 회오리 셋을 낸다(upstream은 타이머로 직접 냄). 회오리는 속도 1·수명 4초라 **4칸**을 난다: PRTS 「5格远处中心点」은 자기 칸을 세는 값이다. 배율 곡선 `_scaleCurve`가 수명의 0.4428에서 1이 되어 PRTS의 1.77초와 맞는다. 함께 닿은 적은 `_postFilter` 4 HATRED_DES 차례, 공중 포함.
-- **클로저**: S1의 `trigger: 'SP_FULL'`은 그대로 둔다(아군·자신에게만 듣는 AUTO 스킬은 SP가 차면 켠다, kits README 체크리스트 5). S2·S3은 표의 전술가 행(`ALWAYS`). S1 보호막 버프 키를 클라 키 `closur_s_1[block]`으로 지어 상태 경로가 `closur_skill_01_shied_01`을 튼다.
+- **클로저**: S1은 SP가 차면 켜진다(sim.md 「스킬 프리팹의 대상 트리거」 자동 스킬). S2·S3은 표의 전술가 행(`ALWAYS`). S1 보호막 버프 키를 클라 키 `closur_s_1[block]`으로 지어 상태 경로가 `closur_skill_01_shied_01`을 튼다.
 - **클로저 원군 — 걷는 소환물은 원군이 아님** (#23, 2026-11-21): 지휘 센터 오라 `closur_ourbase_aura`는 직업 마스크 767(오퍼레이터 직군 + 소환물)로 대상을 고르고, 공식 클라에서 확인한 대상 검사는 직업 마스크가 있으면 오퍼레이터가 아닌 아군을 받지 않는다(`TargetOptions`의 고급 검사). 라이타니엔 소환물 「한 마디」·「한 악부」(`enemy_9025_aclts`·`enemy_9026_acltm`)는 적 자료로 만든 걷는 아군(`bonds/walker.js`, `walks`)이라 원군 표식을 받지 않는다 → 그 소환물이 막은 적에게 특성 ×1.5가 붙지 않고, S2·S3 범위에 그 소환물의 범위·막은 적의 칸이 더해지지 않는다. 전에는 지휘 센터 범위의 우리 편 토큰을 다 원군으로 쳐서 S3 레이저가 소환물이 막은 적에게 몰렸다(제보: 소환물을 먼저 친다). 재발 방지: `test/content/op_closur.test.js` 「a walking ally made of an enemy record …」.
 - 소환물 이펙트 규칙(`fx.md` 「소환물이 서 있는 동안의 버프」): 소환물 재능의 기간제 버프 `token_*_born[withdraw]`가 서 있는 동안의 이펙트로 이어진다. 이 규칙으로 에벤홀츠 소환물 `token_ebnhlz_buff`와 비즈왁스 소환물 `token_beewax_skill_02_buff`도 켜졌다. 끝 이펙트는 이미 있던 `dead`(`_deadEffect`) 경로로 난다.
 - 키트 주석에 남은 추정:

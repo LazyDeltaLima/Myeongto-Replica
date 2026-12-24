@@ -1312,10 +1312,10 @@ test('2_16 拉普兰德: 狼魂 arts on one extra target without the ranged ×0.
   approx(first.amount, u.s.atk * tb.atk_scale, 'ranged ×0.8');
   assert.equal(statuses(h, 'silence', (c) => c.source === u)[0].duration, t.duration);
   h.runUntil(() => u.skill.active, 60);
-  h.run(2);
+  h.run(3);
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
   const s0 = h.hooksOf('skillStart').find((c) => c.unit === u).t;
-  const sk = dealt(h, u, (c) => c.t > s0 + 0.05);
+  const sk = dealt(h, u, (c) => c.t > s0 + 0.5);   // (cast at full SP: a shot thrown just before it still flies)
   assert.ok(sk.length >= 2 && sk.every((c) => c.type === 'arts'));
   for (const c of sk) approx(c.amount, u.s.atk, 'no ranged reduction');
   assert.ok(h.hooksOf('attack').filter((c) => c.attacker === u && c.t > s0).some((c) => c.targets.length === 2));

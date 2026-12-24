@@ -63,7 +63,7 @@ export default withDefaults({
         // clip's OnAttack frame casts RollAttack, then heals her. RollAttack (MeleeAttack, no clip) takes the ground enemies of the
         // range as it starts and hits them at its spell one frame later; with none there only the heal comes
         skchr_mudrok_2: {
-          kind: 'instant', trigCast: true,
+          kind: 'instant',
           onStrike({ battle, unit }) {
             const seq = unit.deploySeq;
             const foes = targetsInGrid(battle, unit, g).filter((e) => !e.isFlying);

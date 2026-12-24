@@ -39,7 +39,7 @@
 //   Every 屏障 that comes from her (this one, S2's, the token's — "视为来源于自身的持有者") absorbs every damage type —
 //   true and 元素伤害 too (BlockDamage without `_filterDamageType`: a buff with no `shieldType`) — and has 超额防护: the hit that breaks it is
 //   cancelled whole when no 屏障 of hers is left on that unit afterwards (the `hpDamage` hook — what passed the shields).
-// - S1 聚类分析 (AUTO, attack SP, data DEFAULT — an AUTO "next attacks" skill waits for her attack): 3 bullets (`ammo`); attack
+// - S1 聚类分析 (AUTO, attack SP: cast as soon as it is full, skills.js autoCast): 3 bullets (`ammo`); attack
 //   interval +base_attack_time (1.3 s); each attack lands where its target is and strikes 5 times (attack@times), every
 //   attack@interval s, every enemy within attack@projectile_range (1.1, air units too) for attack@atk_scale × ATK physical —
 //   the first strike on impact through the engine's splash, the next four from the impact point with the ATK of the first.

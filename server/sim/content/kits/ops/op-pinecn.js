@@ -55,9 +55,6 @@ export default {
     }
     if (skillGrid) {
       kit.skills.skchr_pinecn_2.targeting = { rangeGrid: skillGrid };
-      // "攻击范围缩短": offensive skills fire with an enemy inside the SKILL range (research 03 §1.4) — with the
-      // initial (wider) range she would open the skill on enemies the shortened range cannot reach
-      kit.skills.skchr_pinecn_2.trigger = { rule: 'CUSTOM_RANGE', grid: skillGrid };
     }
     return kit;
   },

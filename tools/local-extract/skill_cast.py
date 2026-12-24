@@ -267,7 +267,7 @@ TRIGGER_CONDITION = {'_checkContainBuffs', '_excludeBuffs', '_isAnd', '_buffKeys
 # are here too: only with both on do `_abnormalFlag` / `_abnormalCombo` count (`TargetOptions._VerifyAdvanced` →
 # `Entity.IsStillTargetFreeWithImmuneFlag`); every trigger read so far has them off, so those two fields change nothing.
 SELECTOR_FILTERS = {
-    '_buffs': [], '_filterTag': '', '_filterTagList': [], '_CheckNotInElementBreak': 0, '_secondaryFilter': 0,
+    '_buffs': [], '_filterTag': '', '_filterTagList': [], '_secondaryFilter': 0,
     '_checkUnitType': 0, '_filterTokenHost': 0, '_ignoreTargetFree': 0, '_onlyIgnoreSomeOfTargetFreeCase': 0,
     '_excludeSomeAbnormalFlags': 0, '_ignoreAllyTargetFree': 0, '_ignoreHealFree': 0, '_abilityInputTargetAsSortSource': 0,
     '_sortByTauntAtLast': 0, '_filterEnemyMassLevel': 0,
@@ -349,7 +349,8 @@ def trigger_entry(sk, comps3):
     `rangeId`, else the skill ability's range — the skill's rangeId, or the unit's own without one, `BasicSkill.AssignData`).
     `min` = `_minTargetNum`; `tick` = `_overrideSearchTargetTick` when it is set (>= 0: the frames between two searches in
     place of the client's SEARCH_TARGET_TICK 3 — server/sim/skills.js trigSearch); `hasBuff` (trigger_condition); `ownTile` 1 =
-    only an enemy whose root tile is the owner's (AdvancedSelectorBaseOnOwnerTile.OnPostFilter). '?' = a trigger or selector of a shape this tool does not know (tools/build-data.mjs stops on it)."""
+    only an enemy whose root tile is the owner's (AdvancedSelectorBaseOnOwnerTile.OnPostFilter); `notBurst` 1 = only one in no
+    element burst (AdvancedSelectorWithElementBreak `_CheckNotInElementBreak`). '?' = a trigger or selector of a shape this tool does not know (tools/build-data.mjs stops on it)."""
     ref = sk.get('_trigger')
     pid = ref.get('m_PathID') if isinstance(ref, dict) else None
     if not pid:
@@ -414,6 +415,8 @@ def selector_shape(d, out, comps3):
              'post': int(d.get('_postFilter') or 0)}
         if '_filterEnemyMassLevel' in d:
             e['ownTile'] = 1
+        if d.get('_CheckNotInElementBreak'):
+            e['notBurst'] = 1
         if any(k in d and d[k] not in (v, None) for k, v in SELECTOR_FILTERS.items()):
             e['filter'] = 1
         ally = ally_filters(d, comps3) if e['side'] == 1 else None

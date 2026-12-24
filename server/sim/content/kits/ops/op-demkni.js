@@ -4,7 +4,7 @@
 import { COLS } from '../../../constants.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import {
-  HALF_HP, NEVER, AURA_IV, AURA_DUR, num, on, talent, traitBb, skillGrid, mods, selectedId, lazySkills, instantKind,
+  HALF_HP, AURA_IV, AURA_DUR, num, talent, traitBb, skillGrid, mods, lazySkills, instantKind,
   whileOn, lowHpHealUp, permBuff,
 } from '../shared/tier5.js';
 /** @import { KitFns } from '../shared/tier1.js' */
@@ -12,21 +12,6 @@ import {
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { HealEv } from '../../support/index.js' */
-
-/**
- * Activate the unit's skill whenever it is ready and `cond()` holds (NEVER-trigger skills). Consecutive casts of a
- * multi-charge skill are spaced by at least one attack interval (like the attack-driven DEFAULT rule).
- * @param {Battle} battle @param {Unit} unit @param {() => boolean} cond
- */
-function autoCast(battle, unit, cond) {
-  battle.on('tick', () => {
-    const sk = unit.skill;
-    if (!sk || sk.noSkill || !on(unit) || !unit.canAct || !sk.ready || unit.s.flags.silence) return;
-    if (sk.active && sk.isTimed) return;
-    if (battle.time - sk.lastStart < unit.s.interval - 1e-9) return;
-    if (cond()) sk.activate('DEFAULT');
-  }, { owner: unit });
-}
 
 /** @type {KitFns} */
 export default {
@@ -41,7 +26,6 @@ export default {
   // Module GUA-Y (elite): damage taken −15 %.
   char_202_demkni: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess);
-    const sid = selectedId(chess, def);
     const grid = skillGrid(chess, def) ?? [[0, 0]];
     /** @param {Battle} battle @param {Unit} unit */
     const zone = (battle, unit) => {
@@ -100,11 +84,11 @@ export default {
           },
         }),
         skchr_demkni_2: () => ({
-          kind: 'instant', heal: true, trigger: NEVER,
+          kind: 'instant', heal: true,   // (cast by its trigger, the injured allies of its range: skills.js autoCast)
           // the injured allies as the cast starts (`_selectTargetTiming` 0, the selector's `_postFilter` 3), the heal at the
           // OnAttack frame of Heal (the skin's Attack_2) on those still alive — one healed meanwhile too: its heal restores
           // nothing and 精神回复 still gives its SP
-          onStart({ battle, unit }) { unit.mem.demkniPick = zone(battle, unit).filter(injured); },
+          onStart({ battle, unit }) { unit.mem.demkniPick = zone(battle, unit).filter((a) => injured(a) && !a.s.flags.noHeal); },
           onStrike({ battle, unit }) {
             const amt = unit.s.atk * num(bb.heal_scale, 1);
             for (const a of unit.mem.demkniPick ?? []) if (a.alive && a.deployed) battle.heal(unit, a, amt);
@@ -138,8 +122,6 @@ export default {
         } },
       ],
       install(battle, unit) {
-        // S2 only: the NEVER-trigger skill casts itself when an ally in its area is injured
-        if (!sid || sid === 'skchr_demkni_2') autoCast(battle, unit, () => zone(battle, unit).some(injured));
         lowHpHealUp(battle, unit, tb);   // GUA-X: set_heal_scale_by_hpratio filters LT (strictly below)
         if (num(tb.damage_resistance) > 0) permBuff(battle, unit, 'saria:moduleY', { dmgTakenMul: 1 - num(tb.damage_resistance) });
       },

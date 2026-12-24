@@ -286,6 +286,7 @@ export default {
       return {
         skill: {
           kind: 'instant',
+          castCheck: ({ battle, unit }) => battle.enemiesInKeys(absoluteRangeKeys(skillGrid, unit.tileR, unit.tileC, unit.dir, 0), unit, { canHitFly: true }).length > 0,
           startK: 'ironmn:pile3s',   // sktok_ironmn_pile3's ability START
           onStart({ battle, unit }) {
             // 技能开启时自身流失2.5%的生命 (PURE DamageViaMaxHpRatio, `_skipModifierEvent`: a 流失 its trait does not cancel)

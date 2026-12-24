@@ -30,8 +30,8 @@
 //   each application, at the cap too — `refreshRemainingTimeWhenStackMax`); she never picks a marked enemy (canAttack / beforeAttack, as 深靛 skips bound
 //   enemies — with only marked enemies in range she stores energy).
 // - MSC-Y “军械库” "拥有已储存的攻击能量时，攻击速度+30" (hidden module talent attack_speed): while she holds any energy.
-// - S1 “自呼号生发” (AUTO, 18 s): ASPD +attack_speed — an AUTO skill acting on herself fires at full SP (kits/README.md
-//   checklist 5: `trigger: 'SP_FULL'`; its skill prefab skchr_veen_1 has no `_trigger` search, checked in the official client).
+// - S1 “自呼号生发” (AUTO, 18 s): ASPD +attack_speed — it fires at full SP (skchr_veen_1 has no `_trigger`:
+//   skills.js autoCast).
 // - S2 “以鲜血洗去” (MANUAL, 28 s, data DEFAULT): attack interval base_attack_time (a flat −0.5 s on 3.0 s); every released
 //   main attack or stored energy adds a stack (a 转置能量 3), at most …max_stack_cnt: ATK +…atk and ASPD +…attack_speed each,
 //   until the skill ends; a shot leaving later in the same volley already has the stacks of those before it (备注).
@@ -229,7 +229,7 @@ export default {
         },
       },
       skills: {
-        [S1]: { kind: 'duration', trigger: { rule: 'SP_FULL' }, mods: { aspd: num(b1.attack_speed) } },
+        [S1]: { kind: 'duration', mods: { aspd: num(b1.attack_speed) } },
         [S2]: {
           kind: 'duration',
           mods: { batPct: batMod(b2.base_attack_time, chess) },

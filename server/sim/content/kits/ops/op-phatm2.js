@@ -325,7 +325,7 @@ export default {
           },
         },
         [S2]: {
-          kind: 'toggle', trigger: 'SP_FULL', mods: { aspd: num(b2.attack_speed) },
+          kind: 'toggle', mods: { aspd: num(b2.attack_speed) },
           onStart({ battle, unit }) { releaseSkillSummon(battle, unit, CALL); },
           onEnd({ battle, unit }) { withdrawCalls(battle, unit); },
         },

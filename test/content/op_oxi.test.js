@@ -32,8 +32,8 @@ test('塔露拉 is selectable with authored skills in both slots, every form and
       assert.equal(u.skill.id, `skchr_oxi_${skill + 1}`);
       // 绝不妥协 「攻击造成法术伤害」; 2 blocks, 1.2 s, no air
       assert.deepEqual([u.profile.dmgType, u.profile.canHitFly, u.s.blockCnt, u.base.bat], ['arts', false, 2, 1.2]);
-      // S2 is never auto-cast (NeverTrigger: the guard manager casts it); S1 keeps the data's rule; S3 ALWAYS (= SP_FULL)
-      assert.equal(u.skill.rule, ['DEFAULT', 'NEVER', 'SP_FULL'][skill]);
+      // S2 is never auto-cast (NeverTrigger: the guard manager casts it); S1 is cast at full SP by its prefab's trigger; S3 ALWAYS (= SP_FULL)
+      assert.equal(u.skill.rule, ['SP_FULL', 'NEVER', 'SP_FULL'][skill]);
       assert.equal(u.skill.maxCharges, skill === 1 ? 5 : 1);
       assert.equal(u.skill.kind, ['instant', 'charges', 'duration'][skill]);
       done(h);
@@ -154,13 +154,13 @@ test('我即火焰: no footprint for a burst while she is not on the field, nor 
   done(h);
 });
 
-test('S1 照霎白夜: the next attack strikes every ground enemy on the target tile for 400 % / 490 % ATK arts and fears them 2 / 2.5 s', () => {
+test('S1 照霎白夜: cast at full SP on an enemy of her 1-1, it strikes every ground enemy on the target tile for 400 % / 490 % ATK arts and fears them 2 / 2.5 s', () => {
   for (const elite of [false, true]) {
     const { h, u } = field({ elite, skill: 0 });
     const a = h.spawn('dummy', { pos: [10, 4] }), b = h.spawn('dummy', { pos: [10, 4] }), c = h.spawn('dummy', { pos: [10, 5] });
     const fly = h.spawn('fly', { pos: [10, 4] });
     u.skill.gainSp(999, 'init');
-    assert.ok(h.runUntil(() => hits(h, 'oxi:s1').length > 0 || u.skill.activations > 0 && !u.skill.pending, 5));
+    assert.ok(h.runUntil(() => hits(h, 'oxi:s1').length > 0, 5));
     h.run(0.1);
     const bb = formOf(6, elite).skills[0].bb;
     const s1 = h.hooksOf('damaged').filter((x) => x.source === u && x.dmg?.isSkill && x.type === 'arts');

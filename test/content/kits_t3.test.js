@@ -1051,20 +1051,17 @@ test('3_07 见行者: 惊爆射击 fires on an enemy inside the skill range only
   done(r);
 });
 
-test('3_10 松果: 电能过载 opens only once an enemy stands inside the shortened skill range', () => {
+test('3_10 松果: 电能过载 (AUTO, a prefab without a trigger) opens at full SP, with no enemy inside the shortened skill range', () => {
   const id = 'chess_char_3_10_a';
   const h = makeBattle({
-    defs: { enemies: { enemy_far: dummy('enemy_far'), enemy_near: dummy('enemy_near') } }, timeLimit: 60, autoFinish: false,
+    defs: { enemies: { enemy_far: dummy('enemy_far') } }, timeLimit: 60, autoFinish: false,
     units: [{ chessId: id, row: 10, col: 3 }], enemies: [{ key: 'enemy_far', pos: [10, 5] }],
   });
   const u = h.unit(id);
   h.step();
   fill(u);
-  h.run(3);
-  assert.ok(u.stats.attacks > 0, 'attacks the enemy two tiles ahead');
-  assert.equal(u.skill.activations, 0, 'not inside the 1-3 skill range');
-  h.spawn('enemy_near', { pos: [10, 4] });
-  assert.ok(h.runUntil(() => u.skill.active, 1));
+  assert.ok(h.runUntil(() => u.skill.active, 1), 'on at full SP');
+  assert.equal(u.skill.activations, 1);
   done(h);
 });
 

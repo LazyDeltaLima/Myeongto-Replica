@@ -234,20 +234,22 @@ export default {
     return {
       trait: { dmgType: 'arts' },   // 绝不妥协 「攻击造成法术伤害」 (her Default MeleeAttack `_damageType` 2)
       skills: {
-        // S1 照霎白夜: the next attack strikes every ground enemy on the target's tile (GridPositionRange) for atk_scale and
-        // fears them `fear` s (the MeleeAttack's `fear` active buff)
-        [S1]: { kind: 'instant', attack: { atkScale: num(skillBb(raw, S1).atk_scale, 1),
-          onHit({ battle, unit, target }) {
-            if (!target) return;
-            const [r, c] = tileOf(target), b1 = skillBb(raw, S1);
-            const on = battle.enemiesInKeys([r * COLS + c], unit, GROUND);
-            if (!on.includes(target)) on.unshift(target);
+        // S1 照霎白夜: an AUTO CastSkill cast by its trigger (a ground enemy she blocks or of 1-1, skills.js autoCast); its
+        // MeleeAttack on Skill_1 takes, at the clip's OnAttack frame (`_selectTargetTiming` 1), every ground enemy on the tile
+        // of the trigger's target (GridPositionRange, `_selectTargetSource` 2) for atk_scale and fears them `fear` s (its active buff)
+        [S1]: { kind: 'instant',
+          onStart({ skill }) { skill.castPick = skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null; },
+          onStrike({ battle, unit, skill }) {
+            // (a cast something else made with no target yet takes the trigger's now)
+            const t = /** @type {Unit | null} */ (skill.castPick ?? (skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null)), b1 = skillBb(raw, S1);
+            const [r, c] = t ? tileOf(t) : [0, 0];
+            const on = t ? battle.enemiesInKeys([r * COLS + c], unit, GROUND) : [];
+            if (!on.length) { skill.strikeNoTarget(); return; }
             for (const e of on) {
-              if (e !== target) battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'arts',
-                isAttack: true, isSkill: true, tags: ['skill', 'oxi:s1'] });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1.atk_scale, 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, isSkill: true, tags: ['skill', 'oxi:s1'] });
               if (e.alive) battle.applyStatus(e, 'fear', { duration: num(b1.fear), source: unit });
             }
-          } } },
+          } },
         // S2 阂断骤雪: NeverTrigger — the guard manager (installed below) casts it on an attack she takes
         [S2]: {
           kind: 'charges', trigger: 'NEVER',

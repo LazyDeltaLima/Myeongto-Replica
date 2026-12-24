@@ -29,7 +29,7 @@ export default {
     return {
       skills: {
         [S1]: {
-          kind: 'duration', duration: num(b1.duration, 8), mods: { defPct: num(b1.def) }, trigger: 'SP_FULL',
+          kind: 'duration', duration: num(b1.duration, 8), mods: { defPct: num(b1.def) },
           onStart({ battle, unit, skill }) {
             battle.addBuff(unit, { key: blockKey, duration: skill.duration + 0.05, tags: ['skill'], visible: true });
             battle.fx('shield', { x: unit.x, y: unit.y, id: unit.id });

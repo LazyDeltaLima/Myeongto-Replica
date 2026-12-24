@@ -6,7 +6,9 @@ import { hasHp } from '../../../damage.js';
 import {
   num, tbb, moduleBb, live, isElite, enemiesIn, selectedSkill, skillGridOf, bstate, onElementHit, elementDmg, aura,
 } from '../shared/tier6.js';
+import { shotPath } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
+/** @import { ShotHit } from '../../../ai.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -73,16 +75,26 @@ function cello(bb, chess, def) {
     skills: {
       ...skills,
       skchr_cello_1: {
+        // an AUTO CastSkill (skchr_cello_1): cast by its trigger — an enemy of her range in no element burst —, its RangedAttack
+        // on Skill_1 throws at that target at the clip's OnAttack frame (`_selectTargetTiming` 0); one gone by then gives the SP back
         kind: 'charges',
-        targeting: { priority: 'notBurst' },
-        attack: {
-          atkScale: num(bb.atk_scale, 1),
-          onHit({ battle, unit, target }) { if (target && target.alive) elementDmg(battle, unit, target, 'apoptosis', unit.s.atk * num(bb.ep_damage_ratio)); },
+        onStart({ skill }) { skill.castPick = skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null; },
+        onStrike({ battle, unit, skill }) {
+          const t = skill.castPick;
+          if (!t?.alive) { skill.strikeNoTarget(); return; }
+          // projectile_chr_cello_s1 (shot.skills[0]): her muzzle → the enemy's hit point; the view flies it by the 'volley'
+          const { speed, ends } = shotPath(unit, unit.def?.shot?.skills?.[0], t), atk = unit.s.atk, mul = unit.s.atkScaleMul;
+          battle.addProjectile({ from: unit, target: t, speed, ends, visual: 'orb', source: unit, onHit: (/** @type {ShotHit} */ { target }) => {
+            if (!target?.alive) return;
+            battle.dealDamage(unit, target, { amount: atk * num(bb.atk_scale, 1) * mul, type: 'arts', isAttack: true, isSkill: true, tags: ['skill'] });
+            if (target.alive) elementDmg(battle, unit, target, 'apoptosis', atk * num(bb.ep_damage_ratio));
+          } });
+          battle.fx('volley', { x: unit.x, y: unit.y, id: unit.id, targets: [t.id], skill: 'cello_1' });
         },
       },
     },
-    // S1 "技能未开启时无法普通攻击" and its 未处于损伤爆发期间 target pick belong to S1 only
-    trait: isS1 ? { noAttackUnlessSkill: true, priority: 'notBurst' } : null,
+    // S1 "技能未开启时无法普通攻击" belongs to S1 only (skchr_cello_1's `cello_s_1[disarm]`)
+    trait: isS1 ? { noAttack: true } : null,
     install(battle, unit) {
       if (sid !== 'skchr_cello_2') return;
       const ratio = num(bb.ep_damage_ratio);

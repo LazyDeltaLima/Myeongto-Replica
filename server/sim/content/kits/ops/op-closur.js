@@ -46,8 +46,7 @@
 //   auto-redeploy spends DP [ASSUMED·no source: no effect].
 // - S1 递归策略 (AUTO, 8 s): the 援军 of the moment get one 护盾 layer (shieldHits 1, 不叠加: back to one; until used) and she
 //   gains n = min(cost + uses × cost_per_add, cost_add_max) DP over the duration — uses = her earlier casts of this deployment —
-//   one at a time, every 8 / n s from half that interval. An AUTO skill acting on her side only: it fires as soon as its SP is
-//   full (`trigger: 'SP_FULL'`, the owner's AUTO rule, kits/README.md checklist 5).
+//   one at a time, every 8 / n s from half that interval. It fires as soon as its SP is full (skills.js autoCast).
 // - S2 模型扩展 (MANUAL, data SP_FULL — the 战术家 row's ALWAYS; 30 s): +cost DP at once, 15 more one per 2 s; ATK +atk, 2 targets,
 //   and the enemies her 援军 block are her targets too (Battle.setExtraRange: their tiles); every 援军 DEF +def (MULTIPLIER =
 //   Σpct) and block +block_cnt while it runs; an operator of her player deployed on a tile of the 指挥中心's range meanwhile
@@ -249,7 +248,6 @@ export default {
       skills: {
         [S1]: {
           kind: 'duration',
-          trigger: 'SP_FULL',
           onStart({ battle, unit }) {
             const uses = unit.mem.closurS1Uses ?? 0;
             unit.mem.closurS1Uses = uses + 1;

@@ -323,8 +323,6 @@ export function genericSkillSpec(sk, bb = sk?.bb ?? {}, def = null) {
   // ---- deployment cost: "立即获得N点部署费用" (冲锋号令 `cost`) — the player gains it at the start
   const dpGain = !passive && /获得\d+点部署费用/.test(desc) ? g('cost') : undefined;
   const gainsDp = dpGain !== undefined && dpGain > 0;
-  // an AUTO skill with nothing else to do fires as soon as its SP is full (德克萨斯's kit casts 冲锋号令·γ型 so)
-  if (gainsDp && sk.skillType === 'AUTO' && !spec.mods && !spec.targeting && !spec.attack) spec.trigger = 'SP_FULL';
 
   // ---- start / end effects
   /** @type {Array<(ctx: SkillCtx) => void>} */

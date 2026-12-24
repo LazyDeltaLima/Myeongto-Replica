@@ -76,7 +76,7 @@ export default {
         skchr_blaze2_1: () => ({
           // cast by its trigger, whose range holds herself: as its SP is full, enemies or none; the ability goes to the ally the
           // trigger found (MAX_HP_DES; `_selectTargetSource` 1, `_selectTargetTiming` 0)
-          kind: instantKind(chess, def), trigCast: true,
+          kind: instantKind(chess, def),
           onStart({ skill }) { skill.castPick = skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null; },
           onStrike({ battle, unit, skill }) {
             const t = skill.castPick;

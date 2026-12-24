@@ -31,7 +31,7 @@
 //   every arts damage it takes (备注 "在计算攻击倍率后、计算法术抗性前增加当次伤害", "可对当次伤害生效", "即使法术伤害的攻击力
 //   为0也可生效"): added to the hit's pre-mitigation amount, the hit that applies it included. One instance per enemy whoever
 //   applies it (同名效果: applyStrongest).
-// - S1 殁亡 (AUTO, 持续时间无限 ⇒ toggle; the data's DEFAULT trigger — it acts on enemies): range 3-3, ATK +atk, and an aura
+// - S1 殁亡 (AUTO, 持续时间无限 ⇒ toggle; on as soon as its SP is full, skills.js autoCast): range 3-3, ATK +atk, and an aura
 //   (备注 "光环效果，不依赖攻击行为"): every enemy of his range whose HP is below attack@kill_atk_scale × his ATK takes
 //   attack@kill_damage (9999999) 无来源 true damage (备注 "无来源真实斩杀伤害"; no dodge); once it has fallen (logos_s_1
 //   CheckUnitAlive → IfNot: one that survives sends nothing) T1 rolls and a shot leaves its HIT point (projectile_chr_logos_s1_2,

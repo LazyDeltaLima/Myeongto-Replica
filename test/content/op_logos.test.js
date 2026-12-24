@@ -88,17 +88,14 @@ test('a 自选 pick: 逻各斯 is offered at tiers 5 and 6 (he has a kit) and a 
     { ok: true, picks: { [SLOT[6]]: { charId: LOGOS, skillIndex: 2, uniEquipId: CCRY } } });
 });
 
-test('S1 殁亡 (AUTO, data DEFAULT): 74 / 68 SP from 0, cast as he is about to attack an enemy of his 3-1; then for good the 3-3 range and ATK +40 % / +70 %', () => {
+test('S1 殁亡 (AUTO): 74 / 68 SP from 0, cast at full SP with no enemy needed; then for good the 3-3 range and ATK +40 % / +70 %', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S1);
     const { h, u } = field({ tier, elite, skill: 0 });
-    assert.deepEqual([u.skill.rule, u.skill.kind, u.skill.spCost, sk.initSp, sk.bb.atk, sk.rangeId], ['DEFAULT', 'toggle', elite ? 68 : 74, 0, elite ? 0.7 : 0.4, '3-3'], `T${tier}`);
+    assert.deepEqual([u.skill.rule, u.skill.kind, u.skill.spCost, sk.initSp, sk.bb.atk, sk.rangeId], ['SP_FULL', 'toggle', elite ? 68 : 74, 0, elite ? 0.7 : 0.4, '3-3'], `T${tier}`);
     h.run(sk.spCost - 1);
     assert.equal(u.skill.activations, 0, `T${tier}: not before its SP is full`);
-    h.run(3);
-    assert.equal(u.skill.activations, 0, `T${tier}: full SP, no enemy: no cast`);
-    h.spawn('enemy_dummy', { pos: [10, 8] });
-    assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast with an enemy in his range`);
+    assert.ok(h.runUntil(() => u.skill.active, 3), `T${tier}: cast at full SP, no enemy on the field`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: 3-3 while on`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     h.run(200);

@@ -548,8 +548,11 @@ S1(자동)의 몸 돌리기는 최대 HP 오퍼레이터 쪽이다. 엔진이 �
 강제(`force`)로 찾지 않는다. 그래서 틱마다 묻는 자동 `CastSkill`(`CastSkill.OnTick`)의 시전은 대상이 들어온 뒤 최대 2틱 늦고, 0.2초(6틱) 패스로 묻는 자동 조작에서는 주기가 늘 지나 있어 달라지는 것이 없다.
 sim: `skills.js trigSearch` — `_trigCast`(아래 자동 스킬)와 왕의 바둑돌 키트가 부른다.
 **자동 스킬은 제 트리거로 켜진다**(2026-12-25, 공식 클라에서 확인 — `CastSkill.OnTick`·`IsAvailable`·`get_canCastCheck`, 스킬 프리팹): 자동(AUTO) `CastSkill`은 공격을 기다리지 않는다. 틱마다 쓸 수 있는지(SP,
-스킬 능력의 쿨다운, 침묵·이상 상태)를 보고 `_trigger`가 대상을 쥐면 그 자리에서 켠다. 키트 스킬의 `trigCast`(`skills.js _trigCast`)가 그것이고, 네크라스의 소환물 말고 네 오퍼레이터가 쓴다. 그 전엔 「공격 직전」에
-켜서 공격할 적이 없으면 SP가 차도 기다렸다.
+스킬 능력의 쿨다운, 침묵·이상 상태)를 보고 `_trigger`가 대상을 쥐면 그 자리에서 켠다. **트리거가 없으면 SP가 찬 틱에 바로** 켠다 — 적이 하나도 없어도(엑시아 S3의 15초도 그대로 흐른다). `CastSkill`의 하위
+클래스(`CastSkillWithLimitTimes`·`BurstCastSkill`은 기반 `OnTick`을 부른 뒤 탄 수만 봄, `CastSkillWithSuspendable`·`CastTokenSkill`은 안 덮음)와 `AttachOrDetachSkill.OnTick`(파인콘 S2)도 같다.
+엔진이 자료로 정한다: `skills.js autoCast` = 자동 스킬이고 `cast`가 있고 `mode`가 'replace'(`ReplacementSkill`)가 아님 → `_trigCast`. 키트는 트리거를 적지 않는다(자료의 발동 규칙도 안 씀); 트리거를 엔진이 모르는
+모양이면 `castCheck`(토스카 S1·S2, 글룸핀서호 - 프로토타입), 다른 것이 켜면 `trigger: 'NEVER'`. 그 전엔 「공격 직전」에 켜서 공격할 적이 없으면 SP가 차도 기다렸다 — 2026-12-25에 트리거 있는 넷, 이어서 나머지 전부
+(트리거 없는 스물: 안젤리나 S1, 엑시아 S3, 엑시아 더 뉴 커버넌트 S1, 파죰카 S1, 인사이더 S1, 르무엔 S1, 스즈란 S1·S2, 로고스 S1, 메커니스트 S1, 니어 더 래디언트 나이트 S1, 파인콘 S2 등).
 - **머드락 S2 바위를 깨는 망치**(`skchr_mudrok_2`): 트리거는 스킬 범위 `x-4`(둘레 3×3)의 지상 적. 공격 범위 밖(옆·뒤·대각선)의 적만 있어도 켜지고, 공중 적만으로는 안 켜진다. 「다음 공격」이 아니라 스킬 상태의
   시전이다: `AnimatedActionToOwnerAbility`가 `Skill_1`(1.6초, 공격 속도를 따름)의 `OnAttack`(0.667초)에 `RollAttack`(`MeleeAttack`)을 시전하고 자신을 회복한다(`HealViaMaxHpRatio`, `_ignoreHealFree`).
   대상은 그때 범위의 지상 적 전부이고 피해·기절은 한 프레임 뒤다. 그때 적이 없어도(`_allowNoTarget`) 회복은 온다. 시전 동안 일반 공격은 없다.
@@ -559,7 +562,12 @@ sim: `skills.js trigSearch` — `_trigCast`(아래 자동 스킬)와 왕의 바�
 - **블레이즈 디 이그나이팅 스파크 S1**(`skchr_blaze2_1`): 트리거가 공격 범위 안의 오퍼레이터(자신 포함)라 적이 없어도 SP가 차면 켜지고, 대상은 트리거가 쥔 아군(최대 HP 높은 순)이다.
 - **울피아누스 S1**(`skchr_ulpia_1`): 저지 중인 적 또는 스킬 범위 `3-2`의 지상 적. 공격 범위보다 먼 적에게도 켜진다.
 - 티피 S2(`skchr_tippi_2`)는 `NeverTrigger`라 트리거로는 켜지지 않는다: 버프 `tippi_s_2[trigger]`가 피해를 받기 직전(`ON_APPLYING_MODIFIER`)에, 기본 모드일 때만(`CheckUnitCurrentMode` 0 — 이륙·착륙 중이 아님) 켠다(키트의 `hit`).
-- 남은 자동 스킬(`demkni_2`·`cello_1`·`tocka_1`·`tocka_2`·`oxi_1`·`oxi_2`)은 아직 공격 직전에 켠다 [추정·미조사: 키트의 시전 자리를 아직 프리팹과 대조하지 않음]. 재발 방지: `test/sim/auto-trig-cast.test.js`(전수 + 예외 목록).
+- **비르투오사 S1 골든 엑스터시**(`skchr_cello_1`): 트리거는 공격 범위의, 원소 손상 폭발 중이 아닌 적(`AdvancedSelectorWithElementBreak` `_CheckNotInElementBreak` → `trig.notBurst`). 시전 시작에 고른 그 적에게
+  `Skill_1`(공격 간격)의 `OnAttack`에 쏘고, 그때 적이 쓰러졌으면 SP를 돌려받는다(`_recoverSpIfNoTarget`). 폭발 중인 적만 있으면 기다린다(그 전엔 그 적에게라도 쐈다). 충전 둘은 첫 시전이 끝나야 이어진다. 배치 직후 등장 상태에서는 켜지지 않는다.
+- **탈룰라 S1 찰나의 백야**(`skchr_oxi_1`): 트리거는 저지 중이거나 `1-1`의 지상 적. `Skill_1`(1.2초)의 `OnAttack`(0.333초)에 그 적이 있는 칸의 지상 적 전부가 공격을 맞는다. 그 적이 그 사이 쓰러졌으면 쓰러진 칸으로 고른다
+  [추정·엔진: 쓰러진 입력 대상의 위치를 클라가 어떻게 읽는지 안 봄].
+- 사리아 S2·토스카 S1·S2는 키트가 이미 제 조건으로 켜고 있었다 → 엔진으로 옮김(찾기 주기 3틱). 탈룰라 S2(`NeverTrigger`)는 `oxi_s_2_guard_manager`가 피격으로 켠다.
+- 재발 방지: `test/sim/auto-trig-cast.test.js`(전수 + 예외 목록).
 **조건이 붙은 트리거**(같은 날, `SelectorTriggerWithCertainCondition.Search`): 조건과 기반의 `Search`를 둘 다 하므로 조건이 거짓이어도 찾기와 주기는 돈다. 이 모드의 스킬에서는 왕의 바둑돌 셋뿐이고
 조건은 「주인이 `_buffKeys`를 모두 지님」 하나다 → `trig.hasBuff`. SP·이상 상태·버프 제외·「하나라도」 조건은 추출기가 `sel` '?'로 두어 자료 생성이 멈춘다. `AdvancedSelectorBaseOnOwnerTile`은 후보 가운데
 뿌리 칸이 주인 칸인 것만 남긴다(`OnPostFilter`; `_filterEnemyMassLevel`이 꺼져 있으면 `_massLevelCondType`은 뜻이 없다) → `trig.ownTile`.
@@ -5582,7 +5590,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 네크라스(`char_450_necras`)의 소환물 비탄의 하인(`token_10043_necras_skeltn`) 특수 형태의 몸에 두른 분노 `sktok_necras_skeltn_3`(2026-12-24 뒤쪽, 공식 클라에서 확인 — 스킬 프리팹과 `CastSkill.OnTick`·`UseSkill`·`DoCast`·`SelectorTrigger.Search`): 자동(AUTO) `CastSkill`(`_switchToState` 1, 등장 상태에서도 시전) + `ActiveBuffAbility`(`skeltn_s_3[mode]`)이고, 트리거는 `SelectorTrigger`(`_minTargetNum` 0) + `BlockedOrAdvancedSelector`(적·지상, 늘어나는 `AutoLoadBoxRange` = 스킬 범위 `1-1`).
     - **자동 스킬은 프리팹의 트리거만으로 켜진다**: 자동 조작은 수동 스킬만 다루므로(위 「스킬 프리팹의 대상 트리거」) 소환물의 자동 `CastSkill`은 `CastSkill.OnTick`이 매 틱 「쓸 수 있고(`IsAvailable`) 트리거가 대상을 쥐면(`canCastCheck`)」 켠다. 그래서 SP가 찬 틱에 `1-1` 상자(공격 범위 확장과 S3 강화의 범위 확장으로 늘어남 — 타격 상자와 같음)에 지상 적이 있거나 저지한 적이 있으면 그 자리에서 켜지고, 하던 휘두름은 끊긴다(스킬 상태). 공격 범위(十자)의 옆·뒤 칸에만 적이 있으면 켜지지 않고 일반 공격을 계속한다. 전에는 「공격 직전」(기본 규칙)에 켜서, 옆 칸의 적을 보고 켜 8초를 허공에 쓰거나 SP가 찬 뒤 다음 공격까지(공격 간격 1.8초) 기다렸다.
     - `_minTargetNum` 0이어도 대상이 하나는 있어야 한다: `SelectorTrigger.Search`는 찾은 수가 `_minTargetNum`보다 적지 않을 때 목록 첫째를 대상으로 삼고 **대상이 있을 때만** 참이다(빈 목록이면 거짓). 엔진 `skills.js _trigFound`도 0을 1로 읽는다(전에는 0이면 늘 참 — 이 기록 하나뿐이라 달라진 스킬은 없다).
-    - 구현: 키트 스킬의 `trigCast`(`skills.js _trigCast`: 틱마다 `castCheck` 또는 자료의 `cast.trig`, 공격 직전 시전 없음)와 키트의 `castCheck`(S3 강화의 범위 확장은 엔진의 트리거 상자가 몰라 키트가 타격 상자로 찾는다). 스킬은 지속형 그대로라 켠 뒤의 채널(첫 타격 0.7초, 1초마다)은 전과 같다. 트리거는 3틱마다 찾는다(위 「스킬 프리팹의 대상 트리거」 찾기 주기).
+    - 구현: 엔진의 `autoCast`(`skills.js _trigCast`: 틱마다 `castCheck` 또는 자료의 `cast.trig`, 공격 직전 시전 없음)와 키트의 `castCheck`(S3 강화의 범위 확장은 엔진의 트리거 상자가 몰라 키트가 타격 상자로 찾는다). 스킬은 지속형 그대로라 켠 뒤의 채널(첫 타격 0.7초, 1초마다)은 전과 같다. 트리거는 3틱마다 찾는다(위 「스킬 프리팹의 대상 트리거」 찾기 주기).
     - golden: diy-079(네크라스 열두 구성 — 특수 형태가 켜지는 때가 바뀜)와 그 판의 전투 이펙트 사건. 재발 방지: `test/content/op_necras.test.js` 「怨火缠身 is cast by its own trigger」.
   - 트리거 없는 다섯(2026-12-24 뒤쪽, 공식 클라에서 확인 — 스킬 프리팹 다섯):
     - 위디(`char_400_weedy`)의 공학용 저수포(`token_10009_weedy_cannon`) `sktok_weedy_token`: `CastSkill`(`_switchToState` 1) + `RangedAttack`(`_timeMode` 1 = `Skill` 클립 0.867초, OnAttack 0.333초, `_maxAnimScale` 1, 투사체를 기다림). 키트가 같은 값을 손으로 적어 스킬에 덮어쓰던 것(`cannonCast`)을 없애고 자료의 `cast`를 그대로 쓴다. 값이 같아 동작은 그대로다.

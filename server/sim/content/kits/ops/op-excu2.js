@@ -50,7 +50,6 @@ export default {
       skills: lazySkills({
         // (an AUTO CastSkill whose trigger is himself, outside the two hits of an extra attack: cast as its SP is full, enemies or none)
         skchr_excu2_1: () => ({
-          trigCast: true,
           kind: 'ammo', ammo: num(bb['attack@trigger_time'], 8),
           mods: mods({ atkPct: num(bb.atk), defIgnoreFlat: num(bb.def_penetrate_fixed) }),
           targeting: skillRange(chess, def),

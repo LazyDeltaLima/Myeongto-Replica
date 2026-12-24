@@ -41,7 +41,10 @@
 //   also CUSTOM_RANGE's) or move its centre (`triggerAt`). TAKE_DAMAGE: the hit itself (onDamaged), or one the cast
 //   could not use, seen by the next pass — and every pass SEARCH's condition too (the client sends type 12 down SEARCH's
 //   branch, `_TrySearchTarget`: the unit's attack trigger finds a target).
-//   AUTO skills fire by their own rule (tick, onAboutToAttack, onDamaged — not operations). A kit with its own automatic
+//   AUTO skills are not operations: an AUTO CastSkill / AttachOrDetachSkill (data `cast`, any mode but 'replace': autoCast)
+//   is cast on its own tick, as soon as it is available and its prefab's trigger finds a target — at once when the prefab has
+//   none —, whatever `trigger` says but NEVER (the kit casts it itself); an AUTO ReplacementSkill fires by its rule (tick,
+//   onAboutToAttack). A kit with its own automatic
 //   cast checks `opCooling`; a cast made by activate() directly is not held back (it still starts the block). While a cast
 //   "next attack" waits for its attack, no further charge is cast; a swing of it that ends without its attack (cut, a
 //   whiff) spends it (ai.js dropNextAttack).
@@ -53,8 +56,6 @@
 //   castCheck(ctx) (→ bool: replaces the skill prefab's own target trigger, which the automatic operations search before a
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast
 //   whatever the rule says),
-//   trigCast (bool: an AUTO CastSkill cast by its prefab's own trigger and nothing else — the client's `CastSkill.OnTick`:
-//   every tick, the skill available and its trigger's search (every 3 ticks: trigSearch) finding a target → `UseSkill`; no cast before an attack: _trigCast),
 //   mods, flags, targeting {maxTargets, rangeGrid, priority, allInRange, rangeExtend, noRangeExtend (the range ignores
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
@@ -176,6 +177,7 @@ export class SkillRuntime {
     // the cast replaces the unit's next attack; 'state' — the unit stays in its Skill state while the skill ability
     // plays; 'free' — no state change. null (not read): the one-attack-interval rule of #298
     this.cast = d.cast ?? null;
+    if (this.autoCast) this.rule = 'SP_FULL';   // (its prefab's trigger asked besides: _trigCast)
     /** @type {BeginCast | null} */
     this._begin = null;           // a 'state' cast playing its begin clip before the skill starts: { until, reason, free } (_beginCast)
     /** @type {{ reason: string } | null} */
@@ -541,7 +543,7 @@ export class SkillRuntime {
     // (activate sets nextCastAt; GitHub #298): the casts checked here wait for it — the unit's attacks are not touched
     if (!this.isTimed && !this.spec.attack && this.battle.time < this.nextCastAt - 1e-9) return;
     // (`CastSkill.IsAvailable` asks the ability's cooldown too, before the trigger searches)
-    if (this.spec.trigCast && this.cast?.trig) { this._trigCast(); return; }
+    if (this.autoCast) { this._trigCast(); return; }
     // DEFAULT with an ally condition (塞雷娅 S1, an AUTO NextAttackOrCombatSkill — `DoTick`: the 技力 and its trigger's
     // search, every tick): cast the moment such an ally is there, the 技力 spent now; the heal is her next attack
     if (this.triggerAllies && !TICK_RULES.has(this.rule)) {
@@ -559,6 +561,13 @@ export class SkillRuntime {
       } else if (this.triggerRanges.length && !this.healSkill && this._extraTriggerSatisfied()) this.activate('DEFAULT');
     }
   }
+
+  /**
+   * An AUTO skill cast on its own tick (_trigCast), never before an attack: the client's `CastSkill.OnTick` (its subclasses
+   * CastSkillWithLimitTimes, CastSkillWithSuspendable and CastTokenSkill change nothing there) and `AttachOrDetachSkill.OnTick`.
+   * Not a ReplacementSkill (`cast.mode` 'replace'), a skill whose cast is not read (`cast` null) or a rule NEVER one (the kit casts it).
+   */
+  get autoCast() { return !this.manual && !!this.cast && this.cast.mode !== 'replace' && this.rule !== 'NEVER'; }
 
   /** A skill the battle's automatic operations cast (a MANUAL skill on any rule but NEVER). */
   get autoOp() { return this.manual && !this.noSkill && this.kind !== 'passive' && this.rule !== 'NEVER'; }
@@ -647,20 +656,25 @@ export class SkillRuntime {
    * that casts its summon's skill itself — 望's 棋子): true when it finds a target (the kit's `castCheck`, else _trigFound).
    * The client's `SelectorTrigger.Search(false)` finds nothing while its `m_findTargetTicker` runs, and each search, found
    * or not, starts the period over (`CompoundPeriodicTicker`: TRIG_SEARCH_TICKS; docs/rules/sim.md 「스킬 프리팹의 대상
-   * 트리거」 찾기 주기).
+   * 트리거」 찾기 주기). A skill with no `_trigger` has no search to wait for: true.
    */
   trigSearch() {
+    if (!this.cast?.trig && !this.spec.castCheck) return true;
     const now = this.battle.tickCount;
     if (now < this._trigNextTick) return false;
     this._trigNextTick = now + (this.cast?.trig?.tick ?? TRIG_SEARCH_TICKS);
     return this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound();
   }
 
-  /** The enemies trigger `t`'s range box finds: by its motion, only those rooted on the unit's own tile for `ownTile`. @param {SkillTrig} t */
+  /**
+   * The enemies trigger `t`'s range box finds: by its motion, only those rooted on the unit's own tile for `ownTile`, none in
+   * an element burst for `notBurst` (AdvancedSelectorWithElementBreak `_CheckNotInElementBreak`). @param {SkillTrig} t
+   */
   _trigEnemies(t) {
     const u = this.unit;
     const found = this.battle.enemiesInKeys(this._trigBoxKeys(t), u, trigProfile(t));
-    return t.ownTile ? found.filter((/** @type {Unit} */ e) => atRootTile(e, u.tileR, u.tileC)) : found;
+    if (!t.ownTile && !t.notBurst) return found;
+    return found.filter((/** @type {Unit} */ e) => !(t.ownTile && !atRootTile(e, u.tileR, u.tileC)) && !(t.notBurst && e.s.flags.burstLock));
   }
 
   /** @param {SkillTrig | null | undefined} [t] the skill's own trigger by default; a `need` selector (_needFound) */
@@ -949,20 +963,20 @@ export class SkillRuntime {
   }
 
   /**
-   * The tick of an AUTO CastSkill its kit leaves to the prefab's trigger (`trigCast`; the client's `CastSkill.OnTick`: alive,
-   * AUTO, `IsAvailable`, `canCastCheck` → `UseSkill`): cast the moment the skill is ready and its trigger holds a target —
+   * The tick of an AUTO CastSkill (autoCast; the client's `CastSkill.OnTick`: alive, AUTO, `IsAvailable`, `canCastCheck` →
+   * `UseSkill`): cast the moment the skill is ready and its trigger holds a target — with no `_trigger`, the moment it is ready —,
    * a swing in progress is cut by a 'state' cast as by any other (activate). `UseSkill` refuses it in the born state only
    * when the prefab says so (_born) — after the search, which has then spent its turn (trigSearch). tick() has checked the
    * rest (able, ready, not silenced, not running).
    */
   _trigCast() {
     if (!this.trigSearch() || this._born()) return;
-    this.activate('DEFAULT');
+    this.activate(this.rule);
   }
 
   /** Called by the attack loop right before a normal attack/heal. Returns true when the skill fired. */
   onAboutToAttack() {
-    if (this.spec.trigCast && this.cast?.trig) return false;   // (cast by its trigger alone: _trigCast)
+    if (this.autoCast) return false;   // (cast on its own tick: _trigCast)
     if (!this.ready || this.unit.s.flags.silence || this.unit.s.flags.skillLock) return false;
     if (this.active && this.isTimed) return false;
     if (this.rule === 'TAKE_DAMAGE' || this.rule === 'NEVER' || TICK_RULES.has(this.rule)) return false;

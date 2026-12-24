@@ -201,7 +201,7 @@ ranks, DATA.md §2.3). A new kit makes the operator a legal pick only with `LOCA
 
 **The fidelity rule and the checklist** above apply item by item: every skill at rank 4 and 7, every talent, every
 module at stages 1 and 3 (trait override, talent changes, stats), the range while a skill runs, the auto-cast trigger
-(the data's; the owner's rules of checklist item 5 — an AUTO skill acting on nobody fires at full SP), anti-air and
+(the data's; the owner's rules of checklist item 5 — an AUTO CastSkill is the engine's), anti-air and
 targetability, damage typing, summons, statuses, presentation (item 12). Mark what no source settles `[ASSUMED]` in the comment and the pull
 request.
 
@@ -325,9 +325,9 @@ Each item is a mistake this project already made once. Tick every one for every 
   box (`customRangeGrid`; a heal skill counts enemies too), one without once the unit is attacking
   (`test/sim/skills.test.js`, `feedback1e-skillrange.test.js` 烛煌 S3 on its 4-11). The engine rules `ACTIVE_RANGE` /
   `SKILL_RANGE` stay for kits (`feedback5-active-range.test.js`); the data no longer resolves `ACTIVE_RANGE`, and
-  `SKILL_RANGE` only for an official `SKILL_RANGE` row. An AUTO skill that acts on
-  allies or itself fires at full SP (引星棘刺 S1, `kits_alt_t5.test.js` "… fires as soon as its SP is full, no enemy
-  needed (GitHub #124)"); every MANUAL 重装 skill, 自选 and stand-ins included, takes the official TANK row `TAKE_DAMAGE`
+  `SKILL_RANGE` only for an official `SKILL_RANGE` row. An AUTO CastSkill (data
+  `cast`, not 'replace') takes no `trigger`: the engine casts it on its tick, when its prefab's trigger finds a target or at
+  full SP with none (skills.js autoCast, `test/sim/auto-trig-cast.test.js`); every MANUAL 重装 skill, 自选 and stand-ins included, takes the official TANK row `TAKE_DAMAGE`
   (a hit, or a target of its attack; the deviations of DESIGN §21.29 / §22.10 are gone, maintainer decision 2026-10-28),
   `test/sim/feedback1-tank-triggers.test.js`.
 - [ ] **6. Targeting** — can it hit air units (`canHitFly`), ground-only attacks, block count, target priority; can

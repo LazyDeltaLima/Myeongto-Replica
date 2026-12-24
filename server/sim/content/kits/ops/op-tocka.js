@@ -298,13 +298,6 @@ function s3Fire(battle, src, x, b3, t1, t2) {
   talent1(battle, src, t1);
 }
 
-/** S1 / S2 cast themselves once their SP is full and their selector finds a target (CastSkill + SelectorTrigger). @param {Battle} battle @param {Unit} unit @param {string} id */
-function canCast(battle, unit, id) {
-  const sk = unit.skill;
-  return !!sk && sk.id === id && up(unit) && !unit.hidden && unit.canAct && sk.ready && !unit.s.flags.silence && !sk.pending
-    && !sk.active && battle.time >= sk.nextCastAt - 1e-9;
-}
-
 /** @type {KitFns} */
 export default {
   // 冻河 — S1 屏障 + stun effects, S2 skill-ready ASPD (+ MANUAL auto-cast), S3 four-target stun shots and the moving ATK
@@ -316,7 +309,8 @@ export default {
     return {
       skills: {
         [S1]: {
-          kind: 'instant', trigger: 'NEVER',
+          kind: 'instant',
+          castCheck: ({ battle, unit }) => s1Targets(battle, unit, b1).length > 0,   // (its trigger, the S1 effect as this kit keys it)
           onStart({ battle, unit, skill }) { skill.castPick = s1Targets(battle, unit, b1); },   // (`_selectTargetTiming` 0)
           onStrike({ battle, unit, skill }) {
             const atk = unit.s.atk * num(b1.atk_scale, 1);
@@ -332,7 +326,8 @@ export default {
           },
         },
         [S2]: {
-          kind: 'instant', trigger: 'NEVER',
+          kind: 'instant',
+          castCheck: ({ battle, unit }) => !!s2Target(battle, unit),   // (its trigger, a GroupSelector)
           onStrike({ battle, unit, skill }) {   // (`_selectTargetTiming` 1)
             const t = s2Target(battle, unit);
             if (!t) { skill.strikeNoTarget(); return; }
@@ -372,12 +367,6 @@ export default {
           battle.on('tick', () => syncT2(unit, hasT2), { owner: unit });
           // the swing is T2Attack's (its own projectile_chr_tocka_t2 and hit — render/fxmap.js modePart)
           battle.on('swing', (c) => { if (c.unit === unit && !c.isSkill && unit.profile === unit.mem.tockaT2) c.signal = T2_SIGNAL; }, { owner: unit });
-        }
-        if (sid === S1 || sid === S2) {
-          battle.on('tick', () => {
-            if (!canCast(battle, unit, sid)) return;
-            if (sid === S1 ? s1Targets(battle, unit, b1).length > 0 : !!s2Target(battle, unit)) /** @type {SkillRuntime} */ (unit.skill).activate('SP_FULL');
-          }, { owner: unit });
         }
         if (sid === S1) {
           // tocka_s1[trigger]: the first damage the ally takes that is neither 元素伤害 nor 持续伤害 (late: after any cancel)

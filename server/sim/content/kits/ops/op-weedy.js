@@ -310,7 +310,6 @@ export default {
         },
         [S2]: {
           kind: 'toggle',
-          trigger: { rule: 'SP_FULL' },
           mods: { atkPct: num(b2.atk), batPct: num(b2.base_attack_time) },
           targeting: { rangeExtend: num(b2.ability_range_forward_extend) },
           attack: {

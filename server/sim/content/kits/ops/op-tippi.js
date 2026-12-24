@@ -59,7 +59,7 @@ export default {
       trait: { blockFly: false, attack: 'ranged', projectile: 'arrow' },
       skills: {
         skchr_tippi_2: {
-          kind: 'duration', trigger: { rule: 'CUSTOM_RANGE', grid: [] }, // never by the engine: the hit handler below
+          kind: 'duration', trigger: 'NEVER', // the hit handler below casts it
           mods: { atkPct: num(bb.atk) }, flags: LIFTOFF_FLAGS,
           targeting: { rangeGrid: def?.skill?.rangeGrid ?? null },
           attack: { hits: 3 },

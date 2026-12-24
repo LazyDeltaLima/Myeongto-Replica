@@ -343,7 +343,6 @@ export default {
         // of its attack range, and none waits for its next attack. Official client: sktok_necras_skeltn_3's SkillTrigger.
         kind: 'duration',
         duration: dur,
-        trigCast: true,
         castCheck({ battle: b, unit: me }) {
           if (b.enemiesInKeys(boxKeys(me), me, GROUND).length > 0) return true;
           return me.blocking.length > 0 && b.blockedTargets(me, GROUND).length > 0;

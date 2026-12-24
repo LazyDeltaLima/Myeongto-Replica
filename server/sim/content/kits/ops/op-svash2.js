@@ -204,10 +204,8 @@ export default {
     };
     return {
       skills: lazySkills({
-        // (自动触发: an AUTO skill takes no 技能策略 — an AUTO DP skill fires as soon as it is ready, like 伺夜 S1)
         skchr_svash2_1: () => ({
           kind: instantKind(chess, def),
-          trigger: 'SP_FULL',
           onStrike({ battle, unit }) {   // (periodic_cost, svash2_s_1[deck] on ON_SPELL_END)
             battle.addDp(unit.ownerId, num(bb.cost));
             const { pick } = waitingArea(battle, unit);
