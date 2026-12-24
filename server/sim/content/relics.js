@@ -14,7 +14,7 @@
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile, onFrontLine } from '../body.js';
-import { COLS, FATAL_PRIO } from '../constants.js';
+import { BUFF_PRIO, COLS, FATAL_PRIO } from '../constants.js';
 import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy } from '../targeting.js';
@@ -848,6 +848,17 @@ export const BATTLE_RELICS = Object.freeze({
   // “见花”: its 屏障 takes physical and Arts damage alone (buff template shield_on_skill_start[buff], BlockDamage
   // `_filterDamageType`); the other relics' take every type
   rogue_5_relic_custog_8: (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, null, { shield: barrierOf(h, u), shieldType: ['phys', 'arts'] })),
+  // 羽蛇翁: the Max HP is the operator's own number; the cap is the last of its ON_TAKE_DAMAGE graphs (buff template
+  // rogue_6_relic_cargo_17, event priority LOWEST: a damage modifier not cancelled whose value is over final Max HP ×
+  // hp_ratio is scaled down to it) — on what DEF / RES, the multipliers and the barriers left of a hit of any damage type,
+  // 真实 and 元素伤害 too; 元素损伤 and a loss of HP are no such modifier (damage.js header: the 'hpDamage' hook)
+  rogue_6_relic_cargo_17(battle, h) {
+    const v = h.relic.values;
+    meleeOps(() => ({ own: { hp: v.hp } }))(battle, h);
+    battle.on('hpDamage', (c) => {
+      if (isGroundOp(c.target) && c.target.ownerId === h.playerId) c.amount = Math.min(c.amount, c.target.s.maxHp * v.cap);
+    }, { priority: BUFF_PRIO.LOWEST });
+  },
   // 染血辞典: a hit that would knock the operator out is held at 1 HP and sets it off too, unless something else saved it
   // (buff template rogue_6_shield_hp_ratio: ConsumeTrySetHpZeroModifier `_dontConsumeWhenUndeadable`, then its trigger)
   rogue_6_relic_fight_12(battle, h) {

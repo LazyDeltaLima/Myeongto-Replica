@@ -1,4 +1,4 @@
-// test/match/ascension-relics-allies.test.js — the 31 临界 relics whose effect on the holder's operators is settled as a
+// test/match/ascension-relics-allies.test.js — the 32 临界 relics whose effect on the holder's operators is settled as a
 // battle starts (feat; server/sim/content/relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds: the
 // player's own field, a pair's leader field, the stats preview. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -12,7 +12,7 @@ import { atPrep, battleOf, everyone, hold, melee, modsOf, near, normalSpec, opsO
 
 const R1 = (x) => `rogue_1_relic_${x}`, R2 = (x) => `rogue_2_relic_fight_${x}`, R3 = (x) => `rogue_3_relic_${x}`;
 const DANCE = R1('m10'), WHETSTONE = R3('fight_8'), PACT = R2('158'), BLADE = 'rogue_4_relic_fight_20', NIGHT = R3('fight_6'),
-  REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18'), FAN = R1('n11');
+  REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18'), FAN = R1('n11'), SERPENT = 'rogue_6_relic_cargo_17';
 const V = (id) => ascensionRelic(id).values;
 const count = (ops, f) => ops.filter(f).length;
 /** relic → who has it and its modifiers, from its values and the board; an operator's own numbers are `…Mul`. */
@@ -28,6 +28,7 @@ const SETTLED = {
   [R2('152')]: [melee, (v) => ({ elemTakenMul: 1 - v.elem })],
   [R1('p10')]: [melee, (v) => ({ atkBaseMul: 1 + v.atk, defBaseMul: 1 - v.def, aspd: v.aspd })],
   [NIGHT]: [everyone, (v) => ({ atkBaseMul: 1 + v.atk, aspd: v.aspd })],
+  [SERPENT]: [melee, (v) => ({ hpBaseMul: 1 + v.hp })],
   [R3('book_6')]: [everyone, (v, ops) => ({ aspd: v.aspd * count(ops, (u) => u.def.profession === 'SNIPER') })],
 };
 /** The one relic held: its own buff and its part of the shared one. */
@@ -307,5 +308,33 @@ test('风丸 as her <替身>: a relic on the operator\'s own numbers holds for t
   const why = 'the <替身> is a mode of herself and takes the relic whole (docs/rules/sim.md 「임계의 유물」, 「인형사의 교대」)';
   near(u.s.atk, u.base.atk * (1 + V(NIGHT).atk) * of.atk, `ATK: ${why}`);
   near(u.s.def, u.base.def * (1 + V(R1('a13')).def) * of.def, `DEF: ${why}`);
+  m.dispose();
+});
+
+// docs/rules/sim.md 「임계의 유물」 '늙은 쿠쿨칸': the cap is the last of the operator's ON_TAKE_DAMAGE graphs
+test('羽蛇翁: one hit takes a melee operator at most 60 % of its Max HP — after DEF and the barriers, any damage type; no loss of HP, no ranged operator', () => {
+  const { m, ps } = atPrep();
+  const plain = opsOf(battleOf(normalSpec(m, ps)), ps).map((u) => u.s.maxHp);
+  hold(ps, SERPENT);
+  const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps), { hp, cap } = V(SERPENT);
+  ops.forEach((u, i) => near(u.s.maxHp / plain[i], melee(u) ? 1 + hp : 1, `max HP of ${u.defId}`));
+  const u = ops.find(melee), far = ops.find(ranged);
+  for (let i = 0; i < 300 && !(u.deployed && far.deployed); i++) b.step();
+  assert.ok(u.deployed && far.deployed, 'on the field');
+  const why = 'cause: relics.js rogue_6_relic_cargo_17 (docs/rules/sim.md 「임계의 유물」)';
+  const lost = (unit, fn) => { unit.hp = unit.s.maxHp; fn(); return unit.s.maxHp - unit.hp; };
+  const max = u.s.maxHp;
+  for (const type of ['phys', 'arts', 'true', 'elemental']) {
+    near(lost(u, () => b.dealDamage(null, u, { amount: 1e7, type, canDodge: false })), max * cap, `a ${type} hit over the cap: ${why}`);
+  }
+  near(lost(u, () => b.dealDamage(null, u, { amount: max * 0.3, type: 'true' })), max * 0.3, 'a hit under the cap is whole');
+  b.addBuff(u, { key: 'test:barrier', shield: max * 0.3 });
+  near(lost(u, () => b.dealDamage(null, u, { amount: max, type: 'true' })), max * cap, `the cap is on what the barrier left (0.7 of the Max HP), not on the hit before it: ${why}`);
+  assert.ok(!u.buffs.some((x) => x.key === 'test:barrier' && x.shield > 0), 'the barrier took its part first');
+  near(lost(u, () => b.loseHp(u, max * 0.8)), max * 0.8, 'a loss of HP is no damage: not capped');
+  assert.ok(u.alive);
+  b.dealDamage(null, far, { amount: 1e7, type: 'true' });
+  assert.ok(!far.alive, 'a ranged operator has no cap');
+  assert.deepEqual(b.errors ?? [], []);
   m.dispose();
 });

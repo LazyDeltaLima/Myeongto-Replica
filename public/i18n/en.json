@@ -2561,6 +2561,8 @@
   "所有干员再部署时间-{redeploy}%，再部署时对随机一名敌人及其周围造成相当于自身攻击力{atk}%的物理伤害": "All operators: Redeployment Time -{redeploy}%; one deployed again deals Physical damage equal to {atk}% of its ATK to a random enemy and those around it",
   "Scout的狙击镜": "Scout's Scope",
   "我方单位对敌人造成的伤害，距离越远越高（最多+{dmg}%）": "The farther the enemy, the more damage allied units deal to it (up to +{dmg}%)",
+  "羽蛇翁": "Old Kukulkan",
+  "地面干员最终最大生命值+{hp}%，且单次受到的伤害不会超过最大生命值的{cap}%": "Melee operators: final Max HP +{hp}%, and a single hit never deals them more than {cap}% of their Max HP",
   "合作模式：对敌人的削弱在联防中只作用于自己漏过的敌人；在最终攻势与隐藏核心中，领袖的生命值按存活全队的平均计算，其余按同一战场两名玩家的平均计算": "Co-op: what weakens enemies follows only the enemies you let through in Unite. In the Final Assault and the Hidden Core, leader HP takes the average of all surviving players, the rest the average of the two players on the field",
   "访问受限": "Access restricted",
   "联系管理员": "Contact us",
