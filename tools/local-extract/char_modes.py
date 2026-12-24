@@ -93,6 +93,24 @@ def backup_operators():
     return out
 
 
+def standin_operators():
+    """{charId: [skill prefabId, …]} of the 补位 stand-ins (预备干员 and the 卫戍协议 pieces fielded for a chess nobody owns: the
+    units of every backups.json with a `standsIn`) in no list above. Their skills are read like any operator's (skill_cast.py,
+    skill_hud.py); the tools of the charpack tables take their operators from pool_char_ids, without them."""
+    pool, out = {**backup_operators()}, {}
+    pool.update({body_id(c): None for c in chess_records()})
+    for path in [ROOT / 'data/backups.json', *sorted((ROOT / 'data/seasons').glob('*/backups.json'))]:
+        if not path.exists():
+            continue
+        for cid, u in (json.loads(path.read_text(encoding='utf-8')).get('units') or {}).items():
+            if cid in pool or not (isinstance(u, dict) and u.get('standsIn')):
+                continue
+            sk = out.setdefault(cid, [])
+            for f in (u.get('forms') or {}).values():
+                sk.extend(p for x in f.get('skills') or [] if (p := x.get('prefabId') or x.get('skillId')) and p not in sk)
+    return out
+
+
 def chess_records():
     """The chess records of data/chess.json, then of every other 卫戍协议 season's data/seasons/<id>/chess.json
     (tools/build-data.mjs --season: a season's own file, written only when it differs) — a chess only a season being

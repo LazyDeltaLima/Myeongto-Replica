@@ -4579,7 +4579,7 @@ function poseFroms(ctx, spine, poses) {
  * ends) or 'free' (`_switchToState` 0); `resetCd` 1 = `_resetAbilityCooldownWhenCastEnd`; `bornWait` 1 = the cast is
  * refused while the unit is in its born state (`born` 0: the prefab's `_canSwitchDuringBorn` / `_canCastDuringBorn` off —
  * server/sim/skills.js _born); `spClear` 1 = every cast empties the SP (its start buffs' ClearCharacterSp — server/sim/skills.js _spend); `aimSelf` 1 = the skill ability is cast at the unit's own place (`aim` 0: no turn to a
- * target as it is cast — server/sim/ai.js castFace); `aimBy` (skillTrig's below); `begin` = the length of a 'state' cast's begin clip (`_playSkillBeginAnim`). With a skill ability: `time`
+ * target as it is cast — server/sim/ai.js castFace); `esc` = how long a 'state' cast's Skill state lasts on after its action (the ability's escape time — server/sim/skills.js _paceInstant); `aimBy` (skillTrig's below); `begin` = the length of a 'state' cast's begin clip (`_playSkillBeginAnim`). With a skill ability: `time`
  * = its `_timeMode` (0 the attack interval, 1 its clip, 2 / 3 `cd`), `cd` (time 2: `_cooldown`, 3: the blackboard
  * value of `_cooldownKey`), its clip (`clip`, `dur`, the first OnAttack frame `hit` — Front skeleton, data/assets.json,
  * a key the skeleton lacks also tried as `<key>_Loop`), abilityTiming's `max` / `pre` / `wait` and abilityFace's `face`
@@ -4714,6 +4714,8 @@ function skillCast(ctx, charId, s, of = null) {
   const a = c.ability;
   if (!a || typeof a !== 'object') return out;
   out.time = Number.isInteger(a.time) ? a.time : 0;
+  // (a buff-only cast's — 유키 마코토 S1 / S3, 2.11 s — is not modelled: `time` is what gives a cast its Skill state)
+  if (c.cls === 'cast' && c.state && c.esc > 0) out.esc = c.esc;
   if (out.time === 2 && a.cd > 0) out.cd = a.cd;
   // (the skill's own duration is on its blackboard too, over a key of that name: SkillData.InitIfNot — 死芒 S2, Miss.Christine S2, 截云 S2)
   const cd = out.time === 3 ? Number(a.cdKey === 'duration' && s.duration >= 0 ? s.duration : s.bb?.[a.cdKey]) : 0;

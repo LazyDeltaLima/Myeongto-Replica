@@ -1,14 +1,208 @@
 {
  "skills": {
+  "skchr_accast_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_accast_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_accast_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acfend_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acfend_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acfend_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acguad_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acguad_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acguad_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acmedc_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acmedc_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
   "skchr_acmedc_3": {
    "ability": null,
    "cls": "cast",
    "reset": 0,
    "state": 0
   },
+  "skchr_acnipe_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acnipe_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acnipe_3": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acpion_1": {
+   "ability": {
+    "anim": "Attack",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": 1,
+    "noT": 1,
+    "pre": 0,
+    "time": 0,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 1
+  },
+  "skchr_acpion_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acpion_3": {
+   "ability": {
+    "anim": "Skill",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 3,
+    "max": 1,
+    "pre": 0,
+    "sel": 2,
+    "time": 1,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "esc": 0.233,
+   "group": "first",
+   "reset": 0,
+   "state": 1,
+   "subs": [
+    {
+     "anim": 1,
+     "wait": 1
+    },
+    {
+     "anim": 1,
+     "wait": 0
+    }
+   ]
+  },
   "skchr_acrbot_1": {
    "ability": null,
    "born": 0,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acspec_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acspec_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acspec_3": {
+   "ability": {
+    "anim": "",
+    "cd": 0,
+    "cdKey": "duration",
+    "face": 1,
+    "max": -1,
+    "noT": 1,
+    "pre": 0,
+    "time": 0,
+    "wait": 1
+   },
+   "aim": 0,
+   "cls": "cast",
+   "group": "par",
+   "reset": 0,
+   "state": 0,
+   "subs": [
+    {
+     "anim": 0,
+     "wait": 1
+    },
+    {
+     "anim": 0,
+     "wait": 1
+    }
+   ]
+  },
+  "skchr_acsupo_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acsupo_2": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skchr_acsupo_3": {
+   "ability": null,
    "cls": "cast",
    "reset": 0,
    "state": 0
@@ -1071,6 +1265,7 @@
     "wait": 1
    },
    "cls": "cast",
+   "esc": 1,
    "reset": 1,
    "state": 1,
    "trig": {
@@ -3273,6 +3468,7 @@
   "skchr_makoto_1": {
    "ability": null,
    "cls": "cast",
+   "esc": 2.11,
    "reset": 0,
    "state": 1
   },
@@ -3285,6 +3481,7 @@
   "skchr_makoto_3": {
    "ability": null,
    "cls": "cast",
+   "esc": 2.11,
    "reset": 0,
    "state": 1
   },
@@ -4538,6 +4735,12 @@
    "cls": "cast",
    "reset": 0,
    "state": 1
+  },
+  "skchr_sharp2_1": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
   },
   "skchr_shotst_1": {
    "ability": {
@@ -6185,6 +6388,12 @@
    "state": 0
   },
   "skcom_attack_speed_up": {
+   "ability": null,
+   "cls": "cast",
+   "reset": 0,
+   "state": 0
+  },
+  "skcom_born_up": {
    "ability": null,
    "cls": "cast",
    "reset": 0,

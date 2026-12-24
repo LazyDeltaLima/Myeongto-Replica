@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """How each pool skill is cast, from the local client's skill prefabs (battle/prefabs/[uc]skills.ab) — the operators'
-skills and their summons' (data/tokens.json, backups.json `tokens`: sktok_…; tools/build-data.mjs tokenVariant).
+skills (the 补位 stand-ins' too) and their summons' (data/tokens.json, backups.json `tokens`: sktok_…; tools/build-data.mjs tokenVariant).
 
 A skill prefab's root MonoBehaviour is its skill class (docs/rules/sim.md 「즉발 스킬의 시전」):
   * `ReplacementSkill` (it has `_cancelIfSearchTargetFailed`) — the cast replaces the unit's next attack: that attack goes
@@ -36,7 +36,7 @@ at their skill modes 1 / 3, another range, and keep the toggle. `aim` 0 (CastSki
 unit's own place — no `_trigger` (`CastSkill.DoCast` → `CastDirectly`) or an extra its start buff triggers at the unit —, so its
 `_faceToTarget` turns nothing (skill_entry; docs/rules/render.md 「공격 방향」). `aimBy` (CastSkill with a `_trigger` whose root
 is an AbilitySelectableGroup) = its configs' triggers in order, as `trig`: the skill ability is cast at the first one's target
-that holds one (path_route). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
+that holds one (path_route). `esc` (CastSkill `_switchToState` 1) = the Skill state's time after the skill ability (escape_time). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
 trigger searched before a cast and its selector / range box (trigger_entry; docs/rules/sim.md 「스킬 프리팹의 대상 트리거」),
 with a ReplacementSkill's `cancel` and `attackOnly` (replace_trigger). `hit` = { signal suffix: 'shot' | 'shot1' | 'none' }: where the HIT of the abilities its signals
 name sounds when not at their judgement moment (skill_hits, char_audio.py hit_kind; docs/rules/audio.md 「공격 소리 신호」). Output
@@ -61,7 +61,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from attack_timing import link_fields, put_traces  # noqa: E402
-from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle  # noqa: E402
+from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle, standin_operators  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys, skin_mixes  # noqa: E402
 from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
 from op_projectiles import summons, token_skills  # noqa: E402
@@ -635,6 +635,20 @@ def clears_sp(sid, comps3, templates):
     return 1 if top and not nested else '?' if nested else None
 
 
+def escape_time(sid, sk, comps3):
+    """`esc` of a `_switchToState` 1 skill with `_useEscapeTime`: how long its Skill state lasts on after the skill ability has
+    ended (`SkillState._StartSkill` reads `BasicSkill.get_escapeTime`; no other cast has a use for it) — the root ability's
+    `_escapeTime`, or with a group root the longest of its children's when the group has `_useEscaptime` (`AbilityFirstSucceedGroup
+    .DoSetData`; 郁金香 stand-in S3 0.233: its Skill_End) and 0 for a sequence group (it does not override `get_escapeTime`).
+    docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「탈출 시간」."""
+    if not sk.get('_switchToState') or not sk.get('_useEscapeTime'):
+        return 0
+    grp, kids = group_children(sid, comps3)
+    if grp is not None:
+        return num(max((d.get('_escapeTime') or 0 for d in kids), default=0)) if grp.get('_useEscaptime') else 0
+    return num(next((d['_escapeTime'] for gp, d, _pid in comps3 if gp == sid and d.get('_escapeTime')), 0))
+
+
 def started_at_self(sid, comps3, templates, path):
     """True when the skill's own buffs cast the ability at GameObject `path` at the unit's own place as the skill starts
     (start_triggered; 可露希尔 S1 ApplyShield, 缇缇 S2 GlobalUnique)."""
@@ -711,6 +725,9 @@ def skill_entry(sid, comps3, templates, klass=None):
             e['begin'] = sk.get('_beginAnim') or ''
             if sk.get('_beginAnimDown'):
                 e['beginDown'] = sk['_beginAnimDown']
+        esc = escape_time(sid, sk, comps3)
+        if esc:
+            e['esc'] = esc
         flag = '_canSwitchDuringBorn' if state else '_canCastDuringBorn'
         if flag in sk and not sk.get(flag):
             e['born'] = 0
@@ -875,14 +892,15 @@ def main():
     ap.add_argument('--out', default=str(OUT))
     ap.add_argument('--id', action='append', default=[], help='only the skills of this operator (repeatable): every other row stays as the earlier run wrote it')
     args = ap.parse_args()
+    pool = {**standin_operators(), **char_skill_prefabs()}
     want = set()
-    for prefabs in char_skill_prefabs().values():
+    for prefabs in pool.values():
         want.update(p for p in prefabs if p)
     # the summons' skills too (data/tokens.json, backups.json `tokens`: 铁钳号·原型机 sktok_ironmn_pile3, 魂灵之影
     # sktok_wisdel_wward …) — a summon's skill is a skill prefab cast the same way; an --id run reads its operators' summons'
     owned = summons()
     if args.id:
-        want = skills_of(args.id, char_skill_prefabs())
+        want = skills_of(args.id, pool)
         owned = summons(args.id)
     token_owner = {}
     for tid in sorted(owned):
@@ -913,7 +931,7 @@ def main():
     out = {}
     table, mixes = {**token_keys(), **skin_keys()}, skin_mixes()
     # (a skill an operator and a summon share — 公用技能 skcom_… — keeps the operator's key table)
-    owner = {**token_owner, **{p: cid for cid, prefabs in char_skill_prefabs().items() for p in prefabs if p}}
+    owner = {**token_owner, **{p: cid for cid, prefabs in pool.items() for p in prefabs if p}}
     for sid in sorted(comps):
         e = skill_entry(sid, comps[sid], templates, klass.get(sid))
         if e:

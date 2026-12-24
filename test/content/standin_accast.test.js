@@ -70,13 +70,13 @@ test('Pith on every chess it replaces: the stand-in body, its kit, S3; SPC-X on 
   }
 });
 
-test('Pith triggers: the data rules — S1 AUTO DEFAULT (an attack buff waits for her attack), S2 / S3 MANUAL DEFAULT', () => {
+test('Pith triggers: the data rules — S1 AUTO on the engine cast at full SP (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」), S2 / S3 MANUAL DEFAULT', () => {
   for (const id of ['chess_char_5_03_a', 'chess_char_5_03_b']) {
     for (const [i, sid] of [[0, S1], [1, S2], [2, S3]]) {
       const h = arena(id, { standIn: { skillIndex: i }, sp: null });
       h.step();
       const u = h.unit(1);
-      assert.deepEqual([u.skill.id, u.skill.rule, u.def.skill.skillType], [sid, 'DEFAULT', sid === S1 ? 'AUTO' : 'MANUAL'], `${id} ${sid}`);
+      assert.deepEqual([u.skill.id, u.skill.rule, u.def.skill.skillType], [sid, sid === S1 ? 'SP_FULL' : 'DEFAULT', sid === S1 ? 'AUTO' : 'MANUAL'], `${id} ${sid}`);
       done(h);
     }
   }
@@ -112,19 +112,18 @@ test('"授我所授": ATK +10 % (T6 elite: +20 %) on herself and the 【术师�
   }
 });
 
-test('S1 "书我所书" (自动触发): no enemy, no cast; at her attack: ASPD +30 / +40 and the splash radius 1.5 for 25 s (1.1 before and after)', () => {
+test('S1 "书我所书" (自动触发): cast as its SP is full, nobody there: ASPD +30 / +40 and the splash radius 1.5 for 25 s (1.1 before and after)', () => {
   for (const id of ['chess_char_5_03_a', 'chess_char_5_03_b']) {
     const sk = skillOf(id, S1);
     // (10,6) is a target; (11,7) is 1.41 tiles from it and out of her range: splash only, within 1.5 but not 1.1
     const h = arena(id, { standIn: { skillIndex: 0 }, enemies: [{ key: 'd', pos: [10, 6], time: 3 }, { key: 'd', pos: [11, 7], time: 3 }] });
     const u = h.unit(1);
-    h.run(2.9);
-    assert.equal(u.skill.activations, 0, `${id}: nobody to attack — no cast`);
-    assert.ok(h.runUntil(() => u.skill.active, 3), `${id}: cast`);
+    assert.ok(h.runUntil(() => u.skill.active, 1), `${id}: cast before anyone is there`);
+    assert.equal(h.b.enemies.length, 0);
     const start = h.b.time;
     assert.equal(u.s.aspd, 100 + sk.bb.attack_speed, `${id}: ASPD`);
+    h.run(8);
     const side = h.b.enemies.find((e) => Math.round(e.y) === 11);
-    h.run(5);
     assert.ok(hits(h, u, start).some((c) => c.target === side && c.dmg.isSplash), `${id}: the 1.41-tile neighbour takes the splash`);
     assert.ok(h.runUntil(() => !u.skill.active, 30));
     close(h.b.time - start, sk.duration, `${id}: ${sk.duration} s`, 0.05);

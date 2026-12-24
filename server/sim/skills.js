@@ -1274,9 +1274,7 @@ export class SkillRuntime {
    * - its cooldown comes back (`m_cooldownTimer.Reset(false)` before the first spell): castable again at once;
    * - the skill ends (`BasicSkill.OnCastFinish`: no longer affecting → `OnSkillEnd`), so the SP recovers again (_spHeld);
    * - a 'state' cast's Skill state ends (the cast's finish callback of `SkillState._StartSkill` switches to IDLE): the unit
-   *   attacks again. A prefab with `_useEscapeTime` keeps the state for the ability's escape time first — of the pool's
-   *   'state' casts only 赤刃明霄陈 S2's ability has one, and her kit runs that cast itself (docs/rules/sim.md 「탈출 시간」:
-   *   no escape time in the cast record). A cast that waits for its projectiles through a channel (`cast.link`) is left
+   *   attacks again — after the ability's escape time when the prefab uses it (`cast.esc`, docs/rules/sim.md 「탈출 시간」). A cast that waits for its projectiles through a channel (`cast.link`) is left
    *   to linkcast.js; one that waits without a channel (a `bare` link) has thrown none and ends here as any other;
    * - the cost comes back when the prefab says so (`cast.recSp`: `CastSkill.OnCastFinish` `_recoverSpIfNoTarget` → a forced
    *   SP modifier).
@@ -1301,7 +1299,7 @@ export class SkillRuntime {
     if (c.link?.bare && u.linkCast?.skill && !u.linkCast.shots.length) u.linkCast = null;
     if (!c.link || (c.link.bare && !u.linkCast)) {
       if (c.mode === 'state' && /** @type {number} */ (u.skillStateUntil) > b.time) {
-        u.skillStateUntil = b.time;
+        u.skillStateUntil = b.time + c.esc;
         if (/** @type {number} */ (u.skillAnimUntil) > b.time + SKILL_ANIM_WINDOW) u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
       }
       if (this.nextCastAt > b.time) this.nextCastAt = b.time;
@@ -1373,7 +1371,7 @@ export class SkillRuntime {
    * cooldown from the cast and not casting): 'free' (`_switchToState` 0) waits its cooldown only and leaves the unit's
    * attacks alone; 'state' (`_switchToState` 1, `Character.States.SkillState`) also cuts the swing in progress (the
    * attack cooldown is kept and keeps running) and keeps the unit from attacking until the skill ability's action ends
-   * (`unit.skillStateUntil`; a stun / freeze ends it — `SkillState.OnTick`), the next cast waiting for that end and the
+   * and its escape time after it (`cast.esc`) are over (`unit.skillStateUntil`; a stun / freeze ends it — `SkillState.OnTick`), the next cast waiting for that end and the
    * cooldown — only for the end with `resetCd` (`CastSkill.OnCastFinish` resets the ability). A buff-only cast (no
    * animated ability; `ActiveBuffAbility.cooldown` = its buffs' lifetime, instant ones here) waits for nothing but SP.
    * Not read from the client (no `cast`): one attack interval of its unit before it is cast again from the tick
@@ -1391,6 +1389,7 @@ export class SkillRuntime {
     const t = this.castTiming();
     if (c.mode === 'state') {
       this._enterSkillState(t);
+      u.skillStateUntil = /** @type {number} */ (u.skillStateUntil) + c.esc;
       if (c.link?.bare) openBareCast(b, u, c.link, t.action, c.resetCd ? 0 : t.cooldown);
       else if (c.link) openLinkCast(b, u, c.link, /** @type {number} */ (c.dur), true);
       this.nextCastAt = c.link ? Infinity : b.time + (c.resetCd ? t.action : Math.max(t.action, t.cooldown));

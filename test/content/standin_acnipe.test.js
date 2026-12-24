@@ -69,13 +69,13 @@ test('Stormeye on every chess it replaces: the stand-in body, its kit (never gen
   }
 });
 
-test('Stormeye triggers: the data rules — S1 / S3 MANUAL DEFAULT (no range change), S2 AUTO DEFAULT (an attack buff waits for her next attack, endless)', () => {
+test('Stormeye triggers: the data rules — S1 / S3 MANUAL DEFAULT (no range change), S2 AUTO on the engine cast at full SP (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」)', () => {
   for (const id of ['chess_char_3_21_a', 'chess_char_3_21_b']) {
     for (const [i, sid] of [[0, S1], [1, S2], [2, S3]]) {
       const h = arena(id, { standIn: { skillIndex: i }, sp: null });
       h.step();
       const u = h.unit(1);
-      assert.deepEqual([u.skill.id, u.skill.rule, u.def.skill.trigger.rule, u.def.skill.skillType], [sid, 'DEFAULT', 'DEFAULT', sid === S2 ? 'AUTO' : 'MANUAL'], `${id} ${sid}`);
+      assert.deepEqual([u.skill.id, u.skill.rule, u.def.skill.trigger.rule, u.def.skill.skillType], [sid, sid === S2 ? 'SP_FULL' : 'DEFAULT', 'DEFAULT', sid === S2 ? 'AUTO' : 'MANUAL'], `${id} ${sid}`);
       done(h);
     }
   }
@@ -101,18 +101,17 @@ test('S1 破空: ATK +15 %, ASPD +30 / +50, 100 DEF ignored on her hits, for 20 
   }
 });
 
-test('S2 心手合一 (自动触发): no enemy, no cast; with one it casts at her attack — ATK +5 %, one extra target per attack, endless and no SP meanwhile; a knock-out ends it', () => {
+test('S2 心手合一 (自动触发): cast as its SP is full, nobody there — ATK +5 %, one extra target per attack, endless and no SP meanwhile; a knock-out ends it', () => {
   for (const id of ['chess_char_4_02_a', 'chess_char_4_02_b']) {
     const sk = skillOf(id, S2);
     const h = arena(id, { timeLimit: 400, enemies: [{ key: 'd', pos: [10, 6], time: 5 }, { key: 'd', pos: [9, 6], time: 5 }] });
     const u = h.unit(1);
-    h.run(4.9);
-    assert.equal(u.skill.activations, 0, `${id}: full SP, nobody to attack — no cast`);
-    assert.ok(h.runUntil(() => u.skill.active, 3), `${id}: cast`);
-    assert.equal(h.hooksOf('skillStart')[0].reason, 'DEFAULT');
+    assert.ok(h.runUntil(() => u.skill.active, 1), `${id}: cast before anyone is there`);
+    assert.equal(h.b.enemies.length, 0);
+    assert.equal(h.hooksOf('skillStart')[0].reason, 'SP_FULL');
     const base = u.base.atk;
     close(u.s.atk, base * (1 + sk.bb.atk), `${id}: ATK`);
-    h.run(10);
+    h.run(15);
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u);
     assert.ok(atks.length >= 9 && atks.every((c) => c.targets.length === sk.bb['attack@max_target']), `${id}: ${sk.bb['attack@max_target']} targets per attack`);
     h.run(120);

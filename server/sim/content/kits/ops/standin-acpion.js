@@ -9,18 +9,16 @@ import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, up } from '../s
 
 const S1 = 'skchr_acpion_1', S2 = 'skchr_acpion_2', S3 = 'skchr_acpion_3';
 /**
- * S3 只余芬芳's slashes: her Spine `Skill` clip (char_608_acpion.skel, 1.567 s) carries 8 OnAttack events — one per
- * slash, `times` 8 — at 0.400 s and then every 1/6 s (0.567 … 1.567 s); the `Skill_End` clip adds 0.233 s. The skill
- * holds its effects (below) from the cast to the end of `Skill_End` [ASSUMED: the clips play at 1×, the effects last the
- * two clips].
+ * S3 只余芬芳's slashes: `times` (8) of them, one per OnAttack event of her `Skill` clip — the first at the cast record's
+ * `hit` (0.4 s), then every 1/6 s to the clip's end (1.567 s; `MultiMeleeAttack` `_waitAttackEventForAllAttacks`).
  */
-const SLASH_FIRST = 0.4;
 const SLASH_GAP = 1 / 6;
-const SLASH_END_CLIP = 0.233;
-/** S3's buff while it plays: 无敌, 无法阻挡, no normal attack (the skill clip plays) — stun / freeze refused by a hook. */
+/** Her `Skill_2` clip: what the cast plays instead when it finds nobody to slash (the group's second ability, [Empty]). */
+const EMPTY_CLIP = 0.6;
+/** S3's buff while its ability is cast (`BuffDuringCastingFixed` acpion_s): 无敌, 无法阻挡 — stun / freeze refused by a hook. */
 const FRAGRANCE_KEY = 'acpion:fragrance';
 
-/** Enemies S3 slashes: every selectable enemy on the x-1 skill range, air units included (PRTS 备注 "※可对空"). */
+/** Enemies S3 slashes: a selectable enemy on the x-1 skill range, air units included (its selector's `_targetMotion` 3; PRTS 备注 "※可对空"). */
 const SLASH_PROFILE = Object.freeze({ canHitFly: true });
 
 /** @type {KitFns} */
@@ -30,16 +28,19 @@ export default {
   //   无垠之心: from each deployment until her 2nd skill activation of it, SP recovery +sp_recovery_per_sec (module SOL-X Lv3:
   //      +1/s) — `cnt` 2.
   //   浪潮之心: ATK +atk; each enemy she kills +cost DP.
-  //   S1 钻心 (instant): +cost DP, then ATK × atk_scale physical damage to up to max_target enemies of her attack range
-  //      (the enemies she blocks included, ground only like her attack) [ASSUMED: at the cast — her S1 clip `Skill_2`
-  //      carries no hit event].
+  //   S1 钻心 (instant; skchr_acpion_1: a CastSkill in the Skill state, `MeleeAttack` on her `Attack` clip): her targets are
+  //      taken as the cast starts — up to max_target ground enemies, the ones she blocks first (BlockedOrAdvancedSelector) —, and
+  //      at the clip's OnAttack come +cost DP (`BuffToOwner` ON_SPELL_ON) and ATK × atk_scale physical damage to those still
+  //      alive; with nobody left the DP comes all the same (`_allowNoTarget`). A cast cut before it gives neither.
   //   S2 迅瞬 (10 s): ASPD +attack_speed, ignores def_penetrate of the target's DEF, and "逐渐获得" trig_cnt × cost DP: one
   //      every `interval` s from the cast (6 × 1.6 s / 7 × 1.4 s, all inside the 10 s) [ASSUMED: none at the cast, and the
   //      DP not yet given is lost if the skill ends early].
-  //   S3 只余芬芳 (instant): +cost DP, then `times` slashes on the enemies around her (the x-1 skill range), each ATK ×
-  //      atk_scale physical ignoring def_penetrate (50 %) of DEF, timed by her Spine clip (SLASH_*). PRTS 郁金香 (the 集成战略
-  //      character char_513_apionr, whose S1 只余芬芳 has the same text, blackboard and x-1 range) 备注: "※可对空" and
-  //      "※技能生效期间，持有效果：无敌，无法阻挡，眩晕免疫，冻结免疫" [ASSUMED: the 卫戍 copy skchr_acpion_3 behaves the same].
+  //   S3 只余芬芳 (instant; skchr_acpion_3: a CastSkill in the Skill state): +cost DP as the cast starts, then `times` slashes, each
+  //      ATK × atk_scale physical ignoring def_penetrate (50 %) of DEF, on ONE enemy (the selector's `_limitTargetNum` with
+  //      `_maxNum` 1, and no max_target on the blackboard): the one taken as the cast starts from the x-1 skill range, another
+  //      one only when it is dead (`_selectTargetTiming` 2); nobody left ends the skill there (no `_allowNoTarget`). While the
+  //      ability is cast she has 无敌, 无法阻挡, 眩晕免疫, 冻结免疫 (acpion_s); the Skill state lasts 0.233 s longer (`cast.esc`), without
+  //      them. A cast that finds nobody plays `Skill_2` (0.6 s) with the same DP and buff and no slash (AbilityFirstSucceedGroup).
   //   Module SOL-X (elite, trait override): "阻挡敌人时攻击力和防御力各+8％" — while she blocks (none during S3: 无法阻挡).
   //   Triggers (data, nothing set here): S1 / S2 DEFAULT; S3 DEFAULT on its x-1 rangeId (a selectable enemy in
   //      it, air units too — the client's basic strategy, maintainer decision 2026-10-11).
@@ -58,13 +59,15 @@ export default {
       const b1 = r1.bb ?? {};
       skills[S1] = {
         kind: 'instant',
-        onStart({ battle, unit }) {
+        onStart({ battle, unit, skill }) {
+          const prof = unit.profile, n = Math.max(1, Math.floor(num(b1.max_target, 2)));
+          const blocked = sortEnemyTargets(battle, unit, battle.blockedTargets(unit, prof), prof?.priority ?? null);
+          const others = battle.enemiesInKeys(unit.rangeKeys || [], unit, prof).filter((e) => !blocked.includes(e));
+          skill.castPick = [...blocked, ...sortEnemyTargets(battle, unit, others, prof?.priority ?? null)].slice(0, n);
+        },
+        onStrike({ battle, unit, skill }) {
           dp(battle, unit, num(b1.cost));
-          const prof = unit.profile;
-          const foes = battle.enemiesInKeys(unit.rangeKeys || [], unit, prof);
-          for (const e of battle.blockedTargets(unit, prof)) if (!foes.includes(e)) foes.push(e);
-          sortEnemyTargets(battle, unit, foes, prof?.priority ?? null);
-          const v = foes.slice(0, Math.max(1, Math.floor(num(b1.max_target, 2))));
+          const v = /** @type {Unit[]} */ (skill.castPick ?? []).filter((e) => e.alive);
           if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
           for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
         },
@@ -90,29 +93,52 @@ export default {
       const b3 = r3.bb ?? {};
       const times = Math.max(1, Math.floor(num(b3.times, 8))), scale = num(b3.atk_scale, 1), pen = num(b3.def_penetrate, 0);
       const grid = r3.rangeGrid?.length ? r3.rangeGrid : null;
-      const lastAt = SLASH_FIRST + (times - 1) * SLASH_GAP;
-      /** @param {Battle} battle @param {Unit} unit */
-      const slash = (battle, unit) => {
+      /** The enemy of the x-1 skill range a slash goes to. @param {Battle} battle @param {Unit} unit @returns {Unit | null} */
+      const pick = (battle, unit) => {
         const keys = grid ? absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0) : unit.rangeKeys || [];
-        const v = battle.enemiesInKeys(keys, unit, SLASH_PROFILE);
-        if (v.length) battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length });
-        for (const e of v) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', defIgnorePct: pen, isSkill: true, tags: ['skill', 'slash'] });
+        return sortEnemyTargets(battle, unit, battle.enemiesInKeys(keys, unit, SLASH_PROFILE), null)[0] ?? null;
       };
       skills[S3] = {
         kind: 'instant',
-        onStart({ battle, unit }) {
+        onStart({ battle, unit, skill }) {
           dp(battle, unit, num(b3.cost));
-          const seq = unit.deploySeq;
+          const e = pick(battle, unit);
+          skill.castPick = e ? [e] : [];
           battle.addBuff(unit, {
-            key: FRAGRANCE_KEY, duration: lastAt + SLASH_END_CLIP,
-            flags: { invulnerable: true, noBlock: true, disarm: true }, visible: true, source: unit, tags: ['skill'],
+            key: FRAGRANCE_KEY, duration: e ? skill.castTiming().action : EMPTY_CLIP,
+            flags: { invulnerable: true, noBlock: true }, visible: true, source: unit, tags: ['skill'],
           });
           battle.releaseBlocked(unit);
-          for (let i = 0; i < times; i++) {
-            battle.after(SLASH_FIRST + i * SLASH_GAP, () => {
-              if (up(unit) && unit.deploySeq === seq) slash(battle, unit);
-            }, { owner: unit });
+        },
+        onCastCut({ battle, unit }) { battle.removeBuff(unit, FRAGRANCE_KEY); },
+        onStrike({ battle, unit, skill }) {
+          const esc = skill.cast?.esc ?? 0;
+          let main = /** @type {Unit | undefined} */ (skill.castPick?.[0]) ?? null;
+          if (!main) {   // (the [Empty] ability: its shorter clip ends the Skill state)
+            unit.skillStateUntil = skill.lastStart + EMPTY_CLIP + esc;
+            return;
           }
+          const seq = unit.deploySeq, until = /** @type {number} */ (unit.skillStateUntil);
+          let over = false;
+          /** @param {number} i */
+          const slash = (i) => {
+            if (over || !up(unit) || unit.deploySeq !== seq) return;
+            // (thrown out of the Skill state: the rest of the slashes and the buff go with the ability)
+            if (!unit.canAct || /** @type {number} */ (unit.skillStateUntil) < until - 1e-9) over = true;
+            else {
+              if (!main?.alive || main.hidden) main = pick(battle, unit);
+              if (!main) {
+                over = true;
+                if (!i) skill.strikeNoTarget();
+                else unit.skillStateUntil = battle.time + esc;
+              }
+            }
+            if (over || !main) { battle.removeBuff(unit, FRAGRANCE_KEY); return; }
+            battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: 1 });
+            battle.dealDamage(unit, main, { amount: unit.s.atk * scale, type: 'phys', defIgnorePct: pen, isSkill: true, tags: ['skill', 'slash'] });
+          };
+          slash(0);
+          for (let i = 1; i < times; i++) battle.after(i * SLASH_GAP, () => slash(i), { owner: unit });
         },
       };
     }

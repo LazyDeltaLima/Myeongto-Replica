@@ -1,7 +1,8 @@
 // test/content/standin_acpion.test.js — the 郁金香 (char_608_acpion) 补位 stand-in kit (kits/ops/standin-acpion.js) on every
 // chess she replaces: 3 瑕光 (S3), 4 焰尾 (S2), 5 凛御银灰 / 6 圣聆初雪 / 缪尔赛思 / 耀骑士临光 (S3, module SOL-X on the
 // elite); S1 through the harness `standIn: { skillIndex: 0 }`. Numbers: data/backups.json (skill_table, PRTS
-// 郁金香(卫戍协议)); S3's slash timing: her Spine Skill clip (8 OnAttack events, 0.400 s + k/6 s).
+// 郁金香(卫戍协议)) and the prefabs of her skills (docs/rules/sim.md 「예비 오퍼레이터의 스킬 시전」); S3's slash timing: her
+// Spine Skill clip (8 OnAttack events, 0.400 s + k/6 s).
 // Run: node --test test/content/standin_acpion.test.js
 
 import { test } from 'node:test';
@@ -122,7 +123,7 @@ test('无垠之心: SP recovery +0.6/s (+1/s with SOL-X Lv3) from each deploymen
   assert.deepEqual(BACKUPS.units[CHAR].forms['2/60/7/3'].modules[0].talentChanges.map((t) => t.bb.sp_recovery_per_sec), [1]);
 });
 
-test('S1 钻心: +6 DP and ATK × 170 % / 200 % physical to at most 2 enemies of her attack range (the blocked ones first, no air unit)', () => {
+test('S1 钻心: at the OnAttack frame of its cast, +6 DP and ATK × 170 % / 200 % physical to at most 2 enemies of her attack range (the blocked ones first, no air unit)', () => {
   for (const [id, scale] of [['chess_char_3_12_a', 1.7], ['chess_char_3_12_b', 2]]) {
     assert.equal(skillOf(id, S1).bb.atk_scale, scale);
     const h = battle({
@@ -132,7 +133,11 @@ test('S1 钻心: +6 DP and ATK × 170 % / 200 % physical to at most 2 enemies of
     const u = h.unit(1);
     const dp0 = dpOf(h);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5), `${id}: cast`);
-    const atk = u.s.atk;
+    const atk = u.s.atk, cast = h.b.time;
+    assert.deepEqual([h.dmg.filter((d) => d.src === u.id && d.skill).length, dpOf(h)], [0, dp0], `${id}: nothing as the cast starts`);
+    assert.ok(u.skillStateUntil > cast + 0.9, `${id}: the Skill state holds her attacks`);
+    h.runUntil(() => h.dmg.some((d) => d.src === u.id && d.skill), 1);
+    assert.ok(Math.abs(h.b.time - cast - 0.3) <= TICK + 1e-6, `${id}: the strike at ${h.b.time - cast}`);
     const hits = h.dmg.filter((d) => d.src === u.id && d.skill);
     assert.equal(hits.length, 2, `${id}: two targets`);
     assert.deepEqual(hits.map((d) => d.key).sort(), ['enemy_def', 'enemy_dummy'], `${id}: the two she blocks`);
@@ -172,14 +177,14 @@ test('S2 迅瞬 (焰尾\'s chess): 10 s of ASPD +95 / +110 and 25 % / 30 % DEF i
   }
 });
 
-test('S3 只余芬芳: +6 / +7 DP, 8 slashes at 0.4 s + k/6 s on every enemy of the x-1 around her (air units too), each ATK × 155 % / 170 % ignoring 50 % DEF', () => {
+test('S3 只余芬芳: +6 / +7 DP, 8 slashes at 0.4 s + k/6 s on one enemy of the x-1 around her (an air unit too), each ATK × 155 % / 170 % ignoring 50 % DEF', () => {
   for (const [id, scale, cost] of [['chess_char_3_12_a', 1.55, 6], ['chess_char_3_12_b', 1.7, 7], ['chess_char_6_02_b', 1.7, 7]]) {
     const b3 = skillOf(id, S3).bb;
     assert.deepEqual([b3.atk_scale, b3.cost, b3.times, b3.def_penetrate], [scale, cost, 8, 0.5]);
     const h = battle({
       units: [{ chessId: id, row: 10, col: 4, standIn: true, carryState: { sp: 999 } }],
-      // x-1 = the diamond of radius 2: (10,4) blocked, (9,5) and (12,4) in it; (10,7) and (12,6) outside
-      enemies: [{ key: 'enemy_def', pos: [10, 4] }, { key: 'enemy_fly', pos: [9, 5] }, { key: 'enemy_dummy', pos: [12, 4] }, { key: 'enemy_dummy', pos: [10, 7] }, { key: 'enemy_dummy', pos: [12, 6] }],
+      // x-1 = the diamond of radius 2: (10,4) blocked and (12,4) in it, (10,7) outside
+      enemies: [{ key: 'enemy_def', pos: [10, 4] }, { key: 'enemy_dummy', pos: [12, 4] }, { key: 'enemy_dummy', pos: [10, 7] }],
     });
     const u = h.unit(1);
     let cast = null;
@@ -192,21 +197,52 @@ test('S3 只余芬芳: +6 / +7 DP, 8 slashes at 0.4 s + k/6 s on every enemy of 
     const atk = u.base.atk * 1.1; // 浪潮之心; SOL-X is off: she blocks nothing while it plays
     const slashes = h.dmg.filter((d) => d.src === u.id && d.tags.includes('slash'));
     const byKey = (k) => slashes.filter((d) => d.key === k);
-    assert.equal(byKey('enemy_def').length, 8, `${id}: 8 slashes on the blocked enemy`);
-    assert.equal(byKey('enemy_fly').length, 8, `${id}: 8 on the air unit`);
-    assert.equal(byKey('enemy_dummy').length, 8, `${id}: 8 on (12,4) only — not on (10,7) / (12,6)`);
-    assert.equal(new Set(byKey('enemy_dummy').map((d) => d.tgt)).size, 1);
+    assert.deepEqual([slashes.length, new Set(slashes.map((d) => d.tgt)).size], [8, 1], `${id}: all 8 on one enemy (the selector takes 1)`);
+    assert.equal(byKey('enemy_def').length, 8, `${id}: the blocked one`);
     byKey('enemy_def').forEach((d, k) => {
       close(d.amount, atk * scale - 400 * 0.5, `${id}: slash ${k} vs DEF 400`);
       assert.ok(Math.abs(d.t - cast - (0.4 + k / 6)) <= TICK + 1e-6, `${id}: slash ${k} at ${d.t - cast}`);
       assert.equal(d.type, 'phys');
     });
-    for (const d of byKey('enemy_fly')) close(d.amount, atk * scale, `${id}: air unit`);
     checkInvariants(h.b);
   }
 });
 
-test('S3 只余芬芳 while it plays (PRTS 备注): 无敌, 无法阻挡, 眩晕 / 冻结免疫, no normal attack — for the 1.8 s of her Skill + Skill_End clips', () => {
+test('S3 只余芬芳: another enemy only once its target is dead; with nobody left the skill ends there', () => {
+  const h = battle({
+    units: [{ chessId: 'chess_char_3_12_a', row: 10, col: 4, standIn: true, carryState: { sp: 999 } }],
+    enemies: [{ key: 'enemy_weak', pos: [10, 4] }, { key: 'enemy_weak', pos: [11, 4] }],
+  });
+  const u = h.unit(1);
+  assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+  const cast = h.b.time;
+  h.run(0.8);
+  const at = h.dmg.filter((d) => d.tags.includes('slash')).map((d) => d.t - cast);
+  assert.equal(at.length, 2, 'one enemy a slash');
+  assert.ok(at[1] - at[0] > 0.1, 'the second slash takes the other one');
+  assert.equal(u.findBuff('acpion:fragrance'), null, 'the third finds nobody: the ability and its buff end');
+  assert.ok(u.skillStateUntil < cast + 1.1, 'and the Skill state after the escape time');
+  checkInvariants(h.b);
+});
+
+test('S3 只余芬芳 cast with nobody in reach (a free cast): the DP and the buff for her Skill_2 clip, no slash', () => {
+  const h = battle({ units: [{ chessId: 'chess_char_3_12_a', row: 10, col: 4, standIn: true }] });
+  const u = h.unit(1);
+  h.step();
+  const dp0 = dpOf(h);
+  assert.ok(u.skill.activate('test', { free: true }));
+  const cast = h.b.time;
+  assert.equal(dpOf(h), dp0 + 6);
+  close(u.findBuff('acpion:fragrance').duration, 0.6, 'the clip');
+  h.run(0.7);
+  close(u.skillStateUntil, cast + 0.833, 'the Skill state: the clip and the escape time');
+  assert.equal(u.findBuff('acpion:fragrance'), null);
+  h.run(2);
+  assert.equal(h.dmg.length, 0);
+  checkInvariants(h.b);
+});
+
+test('S3 只余芬芳 while it plays (PRTS 备注): 无敌, 无法阻挡, 眩晕 / 冻结免疫, no normal attack — for the 1.567 s of her Skill clip; the Skill state 0.233 s longer', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_11_b', row: 10, col: 4, standIn: true, carryState: { sp: 999 } }],
     enemies: [{ key: 'enemy_hitter', pos: [10, 4] }],
@@ -218,13 +254,14 @@ test('S3 只余芬芳 while it plays (PRTS 备注): 无敌, 无法阻挡, 眩晕
   h.step();
   const hp = u.hp;
   const buff = u.findBuff('acpion:fragrance');
-  assert.deepEqual(buff.flags, { invulnerable: true, noBlock: true, disarm: true });
-  close(buff.duration, 0.4 + 7 / 6 + 0.233, 'the window');
+  assert.deepEqual(buff.flags, { invulnerable: true, noBlock: true });
+  close(buff.duration, 1.567, 'the window');
+  close(u.skillStateUntil, cast + 1.567 + 0.233, 'the Skill state');
   assert.equal(u.blocking.length, 0, 'lets go of the enemy');
   assert.equal(h.b.applyStatus(u, 'stun', { duration: 3, source: h.b.enemies[0] }), false, 'stun refused');
   assert.equal(h.b.applyStatus(u, 'freeze', { duration: 3, source: h.b.enemies[0] }), false, 'freeze refused');
   const attacks0 = h.hooksOf('attack').length;
-  h.runUntil(() => h.b.time >= cast + 1.75, 3);
+  h.runUntil(() => h.b.time >= cast + 1.5, 3);
   assert.equal(u.hp, hp, 'no damage taken');
   assert.equal(u.blocking.length, 0, 'blocks nothing meanwhile');
   assert.equal(h.hooksOf('attack').length, attacks0, 'no normal attack meanwhile');
