@@ -104,6 +104,42 @@ test('炎国短刀 on 夕 S1 (the skill is her next attack): the stack comes as 
   assert.deepEqual(b.errors ?? [], []);
 });
 
+test("a skill cast as the operator appears (a passive with `affecting`): 'skillCast', the kit's onStart, 'skillSucceed' at the deployment", () => {
+  const cast = (affecting) => {
+    const log = [];
+    const h = makeBattle({
+      seed: 3, autoFinish: false, timeLimit: 60,
+      defs: { chess: { c_op: chessRec({ id: 'c_op', profession: 'SNIPER' }) }, enemies: DUMMY },
+      kits: { c_op: () => ({ skill: { kind: 'passive', ...(affecting ? { affecting: true } : {}), onStart: () => { log.push('onStart'); } } }) },
+      units: [{ chessId: 'c_op', row: 10, col: 4 }],
+      setup: (b) => { for (const ev of HOOKS) b.on(ev, (c) => { if (c.unit.defId === 'c_op') log.push(ev); }); },
+    });
+    h.step();
+    assert.ok(h.unit('c_op').skill.active);
+    return log;
+  };
+  // (the client's `AppearSkill.OnBorn` → `UseSkill` → `BasicSkill.Cast`: the ability's cast start, then `OnCastSucceed`)
+  assert.deepEqual(cast(true), ['skillCast', 'onStart', 'skillSucceed'], RULE);
+  // (a `PassiveSkill` is never cast)
+  assert.deepEqual(cast(false), ['onStart']);
+});
+
+test('琳琅诗怀雅 S2 (cast as she appears): one ON_SKILL_CAST_SUCCEED at her deployment, and her talent\'s one coin', () => {
+  const log = [];
+  const h = makeBattle({
+    defs: { enemies: { dummy: { hp: 1e9, atk: 0, moveSpeed: 0 } } }, units: [{ uid: 1, chessId: 'chess_char_3_04_b', row: 10, col: 5 }],
+    flags: { dpPerSec: 0 }, timeLimit: 300, autoFinish: false,
+    setup: (b) => { for (const ev of HOOKS) b.on(ev, (c) => { log.push([ev, c.unit.uid, c.reason, b.time]); }); },
+  });
+  h.step();
+  const u = h.unit(1);
+  assert.equal(u.skill.id, 'skchr_swire2_2');
+  assert.deepEqual(log, [['skillCast', 1, 'passive', 0], ['skillSucceed', 1, 'passive', 0]], RULE);
+  // (the talent's swire2_t_1 listens to ON_SKILL_CAST_SUCCEED: the kit gives that coin in its deploy hook, not twice)
+  assert.equal(u.mem.coins, 1);
+  assert.deepEqual(h.b.errors ?? [], []);
+});
+
 // The listeners of the sim's own 'skillStart' that stay: none stands for a skill buff event of the client (each with why).
 const STAYS = {
   'server/sim/professions.js': [3, 'trait state of the unit while its skill runs (the skill buff\'s own start, timed skills)'],

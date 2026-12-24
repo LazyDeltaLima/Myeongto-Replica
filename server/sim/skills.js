@@ -357,8 +357,11 @@ export class SkillRuntime {
     this.active = true;
     this._applyMods();
     // (an AppearSkill: `OnBorn` casts its ability, after the unit has its global buffs — `Character.OnBorn`)
+    // `OnBorn` → `UseSkill` → `BasicSkill.Cast` (its `_switchToState` off, as 琳琅诗怀雅 S1 / S2's): the ability's cast start
+    // (ON_SKILL_START) and then `OnCastSucceed` (ON_SKILL_CAST_SUCCEED), as any cast that casts its ability at once
     if (this.spec.affecting) this._castStarts('passive');
     this._call('onStart', { reason: 'passive' });
+    if (this.spec.affecting) this._castSucceeds('passive');
     // A deploy-time passive (琳琅诗怀雅 S1 仗义疏财 / S2 “见面礼”: kind 'passive' with no duration) never goes through
     // `activate()`, so the client saw no 'skill' event at all and its model never played the skill clip the manifest
     // carries for it (player report follow-up: the 57 instant clips with no Begin / own Idle — 2 of them passives;
