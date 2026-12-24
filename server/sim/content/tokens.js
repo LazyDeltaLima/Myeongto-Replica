@@ -1842,7 +1842,10 @@ const touchExitCounts = (ctx) => ctx.reason === 'killed' || !!ctx.dying;
  *   plain stat talent  "攻击力+4%" (预备干员-医疗 攻击提升) → persistent ATK/DEF/HP/ASPD buff
  *   攫升  "治疗目标时使其获得3点技力" (Touch) → every heal the character outputs gives its target `sp` SP — PRTS 备注 "本天赋只需
  *         Touch输出治疗便能触发（无需实际产生治疗量）": herself too, and a heal that restores nothing (a full-HP target: S3's
- *         extra heal); not a device or a unit without a skill, not her own HP-regeneration tick (no heal she outputs)
+ *         extra heal) and one its target's 禁疗 refuses ('voidHeal': the buff acmedc_t_1 acts on her ON_OUTPUT_MODIFIER,
+ *         which the client runs before the target takes or refuses the heal — her heal flies, so a target picked at the
+ *         cast can be 禁疗 when it lands); not a device or a unit without a skill, not her own HP-regeneration tick (no
+ *         heal she outputs)
  *   超脱  "攻击范围内的友方干员被击倒时获得5点技力" (Touch) → an allied operator knocked out (or forced out dying:
  *         touchExitCounts) on a tile of its range: +`sp` SP
  * @param {Def | null} def
@@ -1856,11 +1859,14 @@ export function mapCharTalents(def) {
     const sp = num(bb.sp, 0);
     if (sp > 0 && /治疗.*技力/.test(text)) {
       out.push({ install(battle, unit) {
-        battle.on('heal', (ctx) => {
+        /** @param {{ source: Unit | null, target: Unit | null, opts?: { regen?: boolean } }} ctx */
+        const give = (ctx) => {
           const tg = ctx.target;
           if (ctx.source !== unit || ctx.opts?.regen || !tg || tg.kind === 'device' || !tg.skill || tg.skill.noSkill) return;
           tg.skill.gainSp(sp, 'talent');
-        }, { owner: unit, priority: -200 });
+        };
+        battle.on('heal', give, { owner: unit, priority: -200 });
+        battle.on('voidHeal', give, { owner: unit, priority: -200 });
       } });
     } else if (sp > 0 && /被击倒/.test(text)) {
       out.push({ install(battle, unit) {

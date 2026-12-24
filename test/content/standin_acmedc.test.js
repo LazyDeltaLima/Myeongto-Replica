@@ -315,6 +315,25 @@ test('攫升 (PRTS 备注 "只需Touch输出治疗便能触发（无需实际产
   }
 });
 
+test('攫升 on a heal its target\'s 禁疗 refuses: her heal flies, and an ally that turns 禁疗 before it lands still gets the SP (docs/rules/sim.md 「치료에 붙는 SP는 회복량을 보지 않는다」)', () => {
+  for (const id of ['chess_char_5_11_a', 'chess_char_6_09_b']) {
+    const h = battle({ id }, [['test_sp_a', 10, 6, 0.6]]);
+    const u = h.unit(1), ally = h.unit(2);
+    const got = [], refused = [];
+    h.b.on('spGain', (c) => { if (c.unit === ally && c.reason === 'talent') got.push(c.amount); });
+    h.b.on('voidHeal', (c) => { if (c.source === u) refused.push(c.target); });
+    assert.ok(h.runUntil(() => h.b.projectiles.list.some((p) => p.source === u), 5), `${id}: her heal is in flight`);
+    h.b.addBuff(ally, { key: 'test:noheal', flags: { noHeal: true } });
+    const hp = ally.hp;
+    assert.ok(h.runUntil(() => refused.length > 0, 3), `${id}: the heal lands and is refused`);
+    assert.ok(refused[0] === ally);
+    assert.equal(ally.hp, hp, `${id}: 禁疗 refuses the heal`);
+    assert.equal(h.heals.length, 0);
+    assert.deepEqual(got, [3], `${id}: 攫升 gives its SP with the refused heal (ON_OUTPUT_MODIFIER runs before the target refuses it)`);
+    checkInvariants(h.b);
+  }
+});
+
 test('module PHY-X (elites): every heal of hers on an ally below 50 % HP ×1.15 — none at or above it, none on the normal chess', () => {
   for (const id of ['chess_char_5_11_a', 'chess_char_5_11_b', 'chess_char_6_09_b']) {
     const mod = moduleOf(id);
