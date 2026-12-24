@@ -47,7 +47,7 @@ const GRANT_TEXT = Object.freeze({
  */
 export function enemyCardText({ rule }) {
   switch (rule.kind) {
-    case 'count': return { text: t('每回合敌人增加约{about}名（增加的敌人在预览中标为「追加」）', { about: rule.about }), enemy: null };
+    case 'count': return { text: t('每回合敌人增加{from}~{to}名（增加的敌人在预览中标为「追加」）', { from: rule.from, to: rule.to }), enemy: null };
     case 'elite': {
       const all = rule.share >= 1;
       if (rule.chain) {
@@ -59,7 +59,7 @@ export function enemyCardText({ rule }) {
     case 'raid': {
       const rec = data.lookup('enemies', rule.enemy);
       const name = rec?.name || rule.enemy;
-      return { text: rule.mode === 'add' ? t('额外出现{count}名{name}', { count: rule.count, name }) : t('一组普通敌人替换为一组{name}', { name }), enemy: rec?.desc || null };
+      return { text: rule.mode === 'add' ? t('额外出现{count}名{name}', { count: rule.count, name }) : t('部分普通敌人替换为{name}（替换的敌人在预览中标为「换入」）', { name }), enemy: rec?.desc || null };
     }
     default: return { text: t('赋予{who}：{effect}', { who: t(WHO[rule.who]), effect: GRANT_TEXT[rule.grant](rule) }), enemy: null };
   }

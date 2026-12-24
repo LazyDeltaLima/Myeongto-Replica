@@ -37,10 +37,10 @@ export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick 
  * (server/match/waves.js cardWave plays count / elite / raid; its grantSpawns marks the enemies of a grant and
  * server/sim/content/enemies/grants.js gives them the effect)
  *   count  every placeholder action of the wave gets `add` units more, up to the count formula's own cap, which cardWave
- *          reads from the official table (generation.maxReplacedEnemyCount). `about`: how many units that is in a round
- *          of the card's pick, on average — for the card's text only, which says the outcome and not the rule (an
- *          action is nothing a player sees; maintainer decision 2026-12-24); test/match/ascension-cards.test.js holds
- *          it to what the waves give
+ *          reads from the official table (generation.maxReplacedEnemyCount). `from`–`to`: how many units that is in a
+ *          round of the card's pick — the narrowest range that holds three quarters of the rounds —, for the card's
+ *          text only, which says the outcome and not the rule (an action is nothing a player sees; maintainer decision
+ *          2026-12-24); test/match/ascension-cards.test.js holds it to what the waves give
  *          (test/ui/ascension-choice.test.js holds the two together)
  *   elite  that `share` of the normal (N / NF) actions spawns the round's elite instead — with the normal enemy's own
  *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
@@ -48,7 +48,7 @@ export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick 
  *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do; `swap`: `count` normal actions of the
  *          enemy's motion spawn it instead (the count by the formula)
  *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too) carry the effect `grant`
- * @typedef {{ kind: 'count', add: number, about: number }} CountRule
+ * @typedef {{ kind: 'count', add: number, from: number, to: number }} CountRule
  * @typedef {{ kind: 'elite', share: number, keep: boolean, chain: boolean }} EliteRule
  * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number }} RaidRule
  * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite', value?: number,
@@ -92,8 +92,8 @@ const RAIDERS = Object.freeze({
 
 /** @typedef {{ key: string, axis: EnemyCardAxis, name: string, rule: EnemyCard['rule'] }} CardDraft */
 
-/** Every action +1 unit. @param {number} about the units a round of the pick gains, on average @returns {CardDraft} */
-const reinforce = (about) => ({ key: 'count', axis: 'formation', name: N_('编成：增援'), rule: { kind: 'count', add: 1, about } });
+/** Every action +1 unit. @param {number} from @param {number} to the units most rounds of the pick gain @returns {CardDraft} */
+const reinforce = (from, to) => ({ key: 'count', axis: 'formation', name: N_('编成：增援'), rule: { kind: 'count', add: 1, from, to } });
 /** Half of the normal actions with their count kept, or all of them by the formula. @param {boolean} all @returns {CardDraft} */
 const elites = (all) => ({ key: all ? 'elite_all' : 'elite_half', axis: 'formation', name: N_('编成：精英'),
   rule: { kind: 'elite', share: all ? 1 : 0.5, keep: !all, chain: false } });
@@ -117,7 +117,7 @@ const dodgeAll = () => give('dodge', { who: 'normalElite' });
 /** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
 const TABLE = [
   { // rounds 4–6
-    3: [reinforce(4), elites(false), upgrade(1), raid('breadwinner', 'add'), raid('sentinel', 'swap'), raid('breadwinner', 'swap'), delay(-0.5), dodgeAll()],
+    3: [reinforce(4, 6), elites(false), upgrade(1), raid('breadwinner', 'add'), raid('sentinel', 'swap'), raid('breadwinner', 'swap'), delay(-0.5), dodgeAll()],
     2: [upgrade(0.5), raid('herald', 'add', 2), delay(-0.4)],
     1: [elites(true), raid('herald', 'add'), raid('sentinel', 'add'),
       delay(-0.2), give('resUp'), give('defUp'), give('stealth'), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
@@ -129,7 +129,7 @@ const TABLE = [
       give('stealth'), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
   },
   { // rounds 10–13
-    3: [reinforce(10), upgrade(1), delay(-0.5)],
+    3: [reinforce(8, 13), upgrade(1), delay(-0.5)],
     2: [raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('stealth')],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
       delay(-0.2), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],

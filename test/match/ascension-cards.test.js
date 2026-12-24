@@ -67,11 +67,23 @@ test('编成：增援: the card says how many enemies a round of its pick gains'
   assert.ok(cards.length > 0);
   for (const c of cards) {
     const { round, to } = ASCENSION_PICKS[c.pick - 1];
-    let rounds = 0, gain = 0;
-    for (const { r, wave } of waves(60)) if (r >= round && r <= to) { rounds++; gain += total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); }
+    /** @type {number[]} rounds by the units they gained */
+    const gains = [];
+    for (const { r, wave } of waves(60)) if (r >= round && r <= to) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); gains[n] = (gains[n] || 0) + 1; }
+    const rounds = gains.reduce((a, n) => a + n, 0);
     assert.ok(rounds > 100);
-    assert.equal(c.rule.about, Math.round(gain / rounds), `${c.id}: the card's text (ui/ascensionPicks.js enemyCardText) says about ${c.rule.about} more enemies a round, `
-      + `the waves of rounds ${round}–${to} give ${(gain / rounds).toFixed(1)}: set \`about\` of shared/ascensionCards.js reinforce to it (docs/rules/ui.md 「임계 고르기 화면」)`);
+    // the narrowest range of gains that holds three quarters of the rounds (of equally narrow ones, the fullest)
+    let best = { from: 0, to: gains.length - 1, held: rounds };
+    for (let lo = 0; lo < gains.length; lo++) {
+      for (let hi = lo, held = 0; hi < gains.length; hi++) {
+        held += gains[hi] || 0;
+        if (held * 4 < rounds * 3) continue;
+        if (hi - lo < best.to - best.from || (hi - lo === best.to - best.from && held > best.held)) best = { from: lo, to: hi, held };
+        break;
+      }
+    }
+    assert.ok(c.rule.from === best.from && c.rule.to === best.to, `${c.id}: the card's text (ui/ascensionPicks.js enemyCardText) says ${c.rule.from}~${c.rule.to} more enemies a round, `
+      + `three quarters of the waves of rounds ${round}–${to} gain ${best.from}~${best.to}: set \`from\` and \`to\` of shared/ascensionCards.js reinforce to it (docs/rules/ui.md 「임계 고르기 화면」)`);
   }
 });
 

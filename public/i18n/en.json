@@ -2584,11 +2584,11 @@
   "法术抗性+{value}（被沉默时解除）": "RES +{value} (lost when silenced)",
   "攻击命中的目标在{duration}秒内每秒受到{value}法术伤害（受到治疗时解除）": "targets hit take {value} Arts damage per second for {duration} seconds (ended by healing)",
   "生命值不高于{hp}%时攻击力+{value}%": "ATK +{value}% at {hp}% HP or less",
-  "每回合敌人增加约{about}名（增加的敌人在预览中标为「追加」）": "About {about} more enemies a round (the preview marks them \"Added\")",
+  "每回合敌人增加{from}~{to}名（增加的敌人在预览中标为「追加」）": "{from}–{to} more enemies a round (the preview marks them \"Added\")",
   "普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）": "Normal enemies are replaced by elite enemies, and elite enemies by Tactical Training enemies (numbers adjusted to the new enemies)",
   "半数普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）": "Half of the normal enemies are replaced by elite enemies, and elite enemies by Tactical Training enemies (numbers adjusted to the new enemies)",
   "所有普通敌人替换为精英敌人（数量按替换后的敌人调整）": "All normal enemies are replaced by elite enemies (numbers adjusted to the new enemies)",
   "半数普通敌人替换为精英敌人（数量不减少）": "Half of the normal enemies are replaced by elite enemies (numbers not reduced)",
   "额外出现{count}名{name}": "{count} more: {name}",
-  "一组普通敌人替换为一组{name}": "One group of normal enemies is replaced by a group of {name}"
+  "部分普通敌人替换为{name}（替换的敌人在预览中标为「换入」）": "{name} in place of some normal enemies (the preview marks them \"Swapped\")"
 }

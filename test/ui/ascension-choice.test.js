@@ -48,7 +48,7 @@ test('every enemy card and relic has a whole text, from its own record', () => {
       assert.ok(words.includes(data.lookup('enemies', r.enemy).name) && enemy === data.lookup('enemies', r.enemy).desc, c.id);
       if (r.mode === 'add') assert.ok(words.includes(String(r.count)), c.id);
     } else assert.equal(enemy, null);
-    if (r.kind === 'count') assert.ok(words.includes(String(r.about)), `${c.id}: ${words}`);
+    if (r.kind === 'count') assert.ok(words.includes(`${r.from}~${r.to}`), `${c.id}: ${words}`);
     if (r.kind === 'grant' && r.value) assert.ok(words.includes(String(Math.abs(r.value) <= 1 ? Math.round(Math.abs(r.value) * 100) : r.value)), `${c.id}: ${words}`);
   }
   for (const relic of ASCENSION_RELICS) {
