@@ -119,7 +119,7 @@ export default {
         if (massScale !== 1 || (hr > 0 && ds !== 1)) {
           battle.on('hit', (c) => {
             if (c.source !== unit || !c.target || c.target.side !== 'enemy') return;
-            if (massScale !== 1 && c.target.weight >= mass) c.dmg.amount *= massScale;
+            if (massScale !== 1 && !c.dmg.noCalc && c.target.weight >= mass) c.dmg.amount *= massScale;
             if (hr > 0 && ds !== 1 && c.target.hpRatio <= hr) c.dmg.mul *= ds;
           }, { owner: unit });
         }

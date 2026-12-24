@@ -111,7 +111,7 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     assert.equal(low.unit(1).buffs.find((x) => x.key === 'ascln:aspd').mods.aspd, t1.attack_speed, 'no high ground: base only');
   });
 
-  test('A6: S3 hit rate — one roll per enemy attack, every damage instance of it shares the result; one heal per missed attack', () => {
+  test('A6: S3 hit rate — one roll per enemy attack, every damage instance of it shares the result and a missed one stops the hook; one heal per missed attack', () => {
     const h = arena({ sk: 2 });
     const u = h.unit(1);
     const hitter = h.spawn('enemy_hitter', { pos: [10, 5] });
@@ -120,8 +120,10 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     u.skill.activate('manual', { free: true });
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     u.skill.extend?.(400);
+    // a missed instance reaches no later handler — the enemies' own hit riders (priority 200) included: the cut listens at
+    // MISS_PRIORITY and stops the hook (docs/rules/sim.md 「명중률 감소는 한 우선순위에서 굴리고 멈춘다」)
     const seen = [];
-    h.b.on('hit', (c) => { if (c.source === hitter) seen.push(!!c.dmg.cancel); }, { priority: -100 });
+    h.b.on('hit', (c) => { if (c.source === hitter) seen.push(!!c.dmg.cancel); }, { priority: 200 });
     let heals = 0;
     h.b.on('heal', (c) => { if (c.target === u) heals++; });
     let misses = 0, split = 0;
@@ -132,8 +134,9 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
       const h0 = heals;
       h.b.dealDamage(hitter, u, { amount: 10, type: 'phys', isAttack: true, attackId });
       h.b.dealDamage(hitter, u, { amount: 10, type: 'phys', isAttack: true, attackId });
-      if (seen[0] !== seen[1]) split++;
-      if (seen[0] && seen[1]) { misses++; missHeals.push(heals - h0); }
+      assert.ok(!seen.some(Boolean), 'no cancelled instance reaches the riders');
+      if (seen.length === 1) split++;
+      if (!seen.length) { misses++; missHeals.push(heals - h0); }
     }
     assert.equal(split, 0, 'both instances of an attack agree');
     const rate = misses / 300, want = Math.abs(recOf({ sk: 2 }).skill.bb['attack@damage_hitrate_physical']);

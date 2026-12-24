@@ -53,7 +53,7 @@ function installSiracusa(battle, pid, bb, members) {
     // 'addition': act2autochess_bond_eff_siracusa[ex][buff]'s damage is attackType ADDITION (有限加速器, items/battle.js)
     // its FixedValueDamage returns false when that true damage is cancelled (无敌 / 沉睡, a barrier that takes it whole,
     // 转译基底·α): the graph stops there — no fear, no effect
-    if (amount > 0 && !(battle.dealDamage(u, t, { amount, type: 'true', canDodge: false, tags: ['bond:siracusa', 'addition'] }) > 0)) return;
+    if (amount > 0 && !(battle.dealDamage(u, t, { amount, type: 'true', canDodge: false, noCalc: true, tags: ['bond:siracusa', 'addition'] }) > 0)) return;
     if (t.alive && num(bb.fear, 0) > 0) battle.applyStatus(t, 'fear', { duration: num(bb.fear, 0), source: u });
     // client buff template act2autochess_bond_eff_siracusa[ex][buff] ON_OUTPUT_DAMAGE: CreateEffect on the target after
     // the damage and the fear (display only)

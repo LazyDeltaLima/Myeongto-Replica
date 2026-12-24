@@ -15,7 +15,7 @@
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile, onFrontLine } from '../body.js';
 import { COLS, FATAL_PRIO } from '../constants.js';
-import { MISS_PRIORITY, hasHp, isBuffDamage, isHpLoss, rollAttackMiss } from '../damage.js';
+import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy } from '../targeting.js';
 import { N8, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
@@ -618,7 +618,7 @@ export const BATTLE_RELICS = Object.freeze({
         if (!e.alive || e.blockedBy !== x.by) held.delete(e);
         else if (battle.time >= x.at - 1e-6) {
           x.at += 1;
-          battle.dealDamage(x.by, e, { amount: x.by.s.atk * v.atk, type: 'arts', tags: ['dot', 'relic:blocked'] });
+          battle.dealDamage(x.by, e, { amount: x.by.s.atk * v.atk, type: 'arts', noCalc: true, tags: ['dot', 'relic:blocked'] });
         }
       }
     });
@@ -628,13 +628,13 @@ export const BATTLE_RELICS = Object.freeze({
       if (rollAttackMiss(battle, rolls, ev, chanceOf)) ev.stopPropagation = true;
     }, { priority: MISS_PRIORITY });
   },
-  // 残弩-神准: the ATK of an attack's or a skill's damage (ON_CALCULATE_DAMAGE, AtkScaleUp), before what reads the scaled ATK. The
+  // 残弩-神准: the ATK of the damage its source calculates (ON_CALCULATE_DAMAGE, AtkScaleUp — damage.js `noCalc`), before what reads the scaled ATK. The
   // line runs from the operator's own tile to the field's edge and marks the enemies on it; any ranged operator's mark counts
   // (CheckContainsBuff without `_checkBuffSource`) [ASSUMED·자료 없음: on a field of two, the holder's own operators' alone]
   rogue_6_relic_book_4(battle, { playerId, relic }) {
     const ops = playerOps(battle, playerId).filter((u) => !isGroundOp(u));
     battle.on('hit', ({ source: u, target, dmg }) => {
-      if (!u || !ops.includes(u) || !onField(u) || target.side !== 'enemy' || isBuffDamage(dmg)) return;
+      if (!u || !ops.includes(u) || !onField(u) || target.side !== 'enemy' || dmg.noCalc) return;
       if (ops.some((o) => onField(o) && onFrontLine(o, target))) dmg.amount *= relic.values.atk;
     }, { priority: 10 });
   },

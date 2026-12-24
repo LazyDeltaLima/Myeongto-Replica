@@ -382,7 +382,7 @@ export default {
         { install(battle, unit) {
           // 碰碰撞圆舞曲: her damage ignores the 穿透 stacks' RES
           battle.on('hit', (/** @type {HitEv} */ ctx) => {
-            if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy') return;
+            if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy' || ctx.dmg.noCalc) return;
             const n = stateOf(unit).pen.get(ctx.target) ?? 0;
             if (n > 0 && penPer > 0) ctx.dmg.resIgnoreFlat += n * penPer;
             // SOC-X: × atk_scale on an enemy one of her 卡尔顿 blocks

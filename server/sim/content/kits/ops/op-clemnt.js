@@ -241,7 +241,7 @@ export default {
       talents: [
         { install(battle, unit) { // 生死定夺: ATK scale BEFORE DEF, per physical damage instance.
           battle.on('hit', ({ source, target, dmg }) => {
-            if (source !== unit || dmg.type !== 'phys' || !target || target.side !== 'enemy') return;
+            if (source !== unit || dmg.type !== 'phys' || dmg.noCalc || !target || target.side !== 'enemy') return;
             const chance = target.s.def < target.base.def ? num(t0.prob_special) : num(t0.prob_normal);
             if (battle.rng() < chance) {
               dmg.amount *= num(t0.t1_atk_scale, 1);

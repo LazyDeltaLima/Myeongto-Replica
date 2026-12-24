@@ -49,11 +49,12 @@ export const BUFFS = {
   }),
   // 动能单手弩 (规程, act3autochess_equip_acarm150_global_buff; also 动能轰击弩): ON_CALCULATE_DAMAGE Dice prob ⇒ AtkScaleUp
   //   atk_scale — that damage's attack multiplier ×1.3 ("使该次攻击力提升至130%"): the amount before DEF / RES. It rolls on a
-  //   无敌 / 沉睡 target too (`calc`: the source calculates before the target cancels)
+  //   无敌 / 沉睡 target too (`calc`: the source calculates before the target cancels), and not on damage calculated without
+  //   the event (damage.js `noCalc`)
   act3autochess_equip_acarm150_global_buff: late(function act3_kineticCrossbow(battle, u, p, S) {
     const pr = num(p.prob), sc = num(p.atk_scale, 1);
     if (!(pr > 0) || sc === 1) return;
-    S.on('hit', (c) => { if (ownHit(c, u) && c.dmg.amount > 0 && chance(battle, pr)) c.dmg.amount *= sc; }, 0, true);
+    S.on('hit', (c) => { if (ownHit(c, u) && !c.dmg.noCalc && c.dmg.amount > 0 && chance(battle, pr)) c.dmg.amount *= sc; }, 0, true);
   }),
   // 天马之耀 (规程, act3autochess_equip_acarm156_global_buff): each damage the carrier outputs that is not 附加 also deals
   //   atk_scale × that damage's amount (AssignModifierOriginAtkToBB: the amount after the attack multiplier, before DEF /

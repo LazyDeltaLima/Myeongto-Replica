@@ -535,7 +535,7 @@ export default {
           // 回光黯淡: her damage on an enemy below hp_ratio × damage_scale (final); SOC-X: × atk_scale on one her summon blocks
           battle.on('hit', (/** @type {HitEv} */ ctx) => {
             if (ctx.source !== unit || !ctx.target || ctx.target.side !== 'enemy') return;
-            if (traitScale !== 1 && ctx.target.blockedBy && stateOf(unit).skels.includes(ctx.target.blockedBy)) ctx.dmg.amount *= traitScale;
+            if (traitScale !== 1 && !ctx.dmg.noCalc && ctx.target.blockedBy && stateOf(unit).skels.includes(ctx.target.blockedBy)) ctx.dmg.amount *= traitScale;
             if (lowHp > 0 && lowMul !== 1 && ctx.target.hpRatio < lowHp) ctx.dmg.mul = (ctx.dmg.mul ?? 1) * lowMul;
           }, { owner: unit });
         } },

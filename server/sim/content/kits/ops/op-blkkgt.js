@@ -152,7 +152,7 @@ function blkkgt(bb, chess, def) {
         const prob = num(t0.prob), sc = num(t0.atk_scale, 1), tr = num(t0.not_combat), pen = num(t1.def_penetrate), skillMul = num(tb.damage_scale, 1);
         battle.on('hit', (ctx) => {
           const t = ctx.target, d = ctx.dmg;
-          if (ctx.source !== unit || !t || t.side !== 'enemy' || d.type === 'element') return;
+          if (ctx.source !== unit || !t || t.side !== 'enemy' || d.type === 'element' || d.noCalc) return;
           if (pen > 0 && t.findBuff('tremble')) d.defIgnorePct += pen;
           const p = unit.skill?.active || unit.mem.dgbFinale ? num(bb.prob, prob) : prob;
           if (p > 0 && (p >= 1 || battle.rng() < p)) {

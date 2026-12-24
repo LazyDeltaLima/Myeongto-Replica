@@ -27,12 +27,13 @@
 
 import { COLS } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { rollAttackMiss } from '../../../damage.js';
+import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
 import { talentBb, moduleBb, traitBb, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitChess, KitDef } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
+/** @import { HitEv } from '../../support/index.js' */
 
 /** @param {unknown} v */
 const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
@@ -184,11 +185,15 @@ function ascalon(bb, chess, def) {
           const inR = unit.rangeKeySet || new Set(unit.rangeKeys || []);
           return inR.has(Math.round(e.y) * COLS + Math.round(e.x)) ? (type === 'arts' ? missArts : missPhys) : null;
         };
-        battle.on('hit', (c) => {
+        // at MISS_PRIORITY and stopped there, as every 命中率 cut: a missed attack carries nothing (standin-acsupo.js header)
+        battle.on('hit', (/** @type {HitEv & { stopPropagation?: boolean }} */ c) => {
           if (!unit.skill?.active || unit.skill.id !== 'skchr_ascln_3' || c.source?.isFlying) return;
+          const missed = rollAttackMiss(battle, rolls, c, chanceOf);
+          if (!missed) return;
+          c.stopPropagation = true;
           // 敌人未命中自身: once per missed attack
-          if (rollAttackMiss(battle, rolls, c, chanceOf) === 'first' && c.target === unit) heal();
-        }, { owner: unit, priority: 5 });
+          if (missed === 'first' && c.target === unit) heal();
+        }, { owner: unit, priority: MISS_PRIORITY });
         battle.on('dodge', (c) => { if (c.target === unit && unit.skill?.active && unit.skill.id === 'skchr_ascln_3') heal(); }, { owner: unit });
       }
     },

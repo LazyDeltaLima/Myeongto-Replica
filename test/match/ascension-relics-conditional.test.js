@@ -277,7 +277,11 @@ test('残弩-神准: a ranged operator\'s attacks and skills on an enemy straigh
     near(ratio(i, beside), 1, `${u.defId}: beside the line`);
     near(ratio(i, [r, c], { isSkill: true }), more, `${u.defId}: a skill's`);
     near(ratio(i, [r, c], { isAttack: true, isSplash: true }), more, `${u.defId}: splash`);
-    for (const tag of ['dot', 'addition', 'item', 'bond:x']) near(ratio(i, [r, c], { isSkill: true, tags: [tag] }), 1, `${u.defId}: ${tag}`);
+    // by the node that deals it, not by its attack type: damage calculated without the source's event (`noCalc`) alone is left
+    for (const tag of ['dot', 'addition', 'item', 'bond:x']) {
+      near(ratio(i, [r, c], { noCalc: true, tags: [tag] }), 1, `${u.defId}: ${tag}, no source calculation`);
+      near(ratio(i, [r, c], { tags: [tag] }), more, `${u.defId}: ${tag}`);
+    }
     lone(i, true);
   });
   // an enemy on another's line, on nobody's own

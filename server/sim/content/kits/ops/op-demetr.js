@@ -420,7 +420,7 @@ export default {
         // S3 清算: ×prob_atk_scale at prob per damage instance (AtkScaleUp: the attack's ATK, before DEF)
         if (prob > 0 && probScale !== 1) {
           onHitBy(battle, unit, (c) => {
-            if (s3On(unit) && battle.rng.chance(prob)) c.dmg.amount *= probScale;
+            if (s3On(unit) && !c.dmg.noCalc && battle.rng.chance(prob)) c.dmg.amount *= probScale;
           }, 0, true); // demetr_s3[bonus] ON_CALCULATE_DAMAGE (Dice → AtkScaleUp)
         }
         // S3: the target he attacked last (an elite / leader one re-targets him when it falls within `listen` s)

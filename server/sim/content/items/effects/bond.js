@@ -92,7 +92,7 @@ export const BUFFS = {
       if (!t) return;
       const sc = partner && carries(battle, u, partner) ? num(p.atk_scale_2) : num(p.atk_scale_1);
       battle.fx('strike', { x: t.x, y: t.y, id: t.id, src: 'item:chess_item_6_02_e', key: rec.id, from: u.id });
-      battle.dealDamage(u, t, { amount: u.s.atk * sc, type: 'phys', tags: procTags('gunknight') });
+      battle.dealDamage(u, t, { amount: u.s.atk * sc, type: 'phys', noCalc: true, tags: procTags('gunknight') });   // [core][projectile] FixedValueDamage
     });
   }),
   // 天师古鼎 (炎): ASPD +attack_speed × min(operators gained this round, max_cnt) for the battle

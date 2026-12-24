@@ -322,7 +322,7 @@ export default {
         if (blocked !== 1) {
           battle.on('hit', (ctx) => {
             const t = ctx.target;
-            if (ctx.source !== unit || !t || t.side !== 'enemy' || !t.blockedBy || ctx.dmg.type === 'element') return;
+            if (ctx.source !== unit || !t || t.side !== 'enemy' || !t.blockedBy || ctx.dmg.type === 'element' || ctx.dmg.noCalc) return;
             ctx.dmg.amount *= blocked;
           }, { owner: unit });
         }

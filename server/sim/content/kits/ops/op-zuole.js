@@ -233,7 +233,7 @@ export default {
           const roll = () => battle.rng.chance(unit.hpRatio < thr ? p2 : p1);
           if (scale !== 1) {
             // zuole_e_003_talent ON_CALCULATE_DAMAGE (Dice → ModifySp → AtkScaleUp): before the target can cancel the hit
-            onHitBy(battle, unit, ({ dmg }) => { if (dmg.type !== 'element' && roll()) { giveSp(unit, sp); dmg.amount *= scale; } }, 0, true);
+            onHitBy(battle, unit, ({ dmg }) => { if (dmg.type !== 'element' && !dmg.noCalc && roll()) { giveSp(unit, sp); dmg.amount *= scale; } }, 0, true);
           } else {
             // zuole_t_2 is ON_OUTPUT_DAMAGE (Dice → ModifySp): before the target can cancel the hit
             onDamagedOrVoid(battle, unit, (c) => {

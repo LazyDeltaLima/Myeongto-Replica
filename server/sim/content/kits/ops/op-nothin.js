@@ -90,7 +90,7 @@ export default {
         battle.on('hit', (c) => {
           if (c.source !== unit || !c.target || c.target.side !== 'enemy') return;
           if (ready) {
-            c.dmg.amount *= scale;
+            if (!c.dmg.noCalc) c.dmg.amount *= scale;
             if (stun > 0 && c.target.alive) battle.applyStatus(c.target, 'stun', { duration: stun, source: unit });
             off();
           }

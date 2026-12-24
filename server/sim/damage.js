@@ -243,6 +243,13 @@ export function makeDamageInfo(d = {}) {
     // whatever the source's 行动方式
     ignoreSelect: !!d.ignoreSelect,
     sourceless: !!d.sourceless,
+    // damage with a source that the client calculates without its source's ON_CALCULATE_DAMAGE: the nodes FixedValueDamage
+    // (unless `_triggerOnCalculateDamage`), DamageViaAttr and DamageViaMaxHpRatio, and an AOEDamage of a blackboard value
+    // (`BattleUtil.CalculateDamageByAtkWithSourceNoOnCalDmg`). The source's `hit` handlers that stand for that event (an
+    // AtkScaleUp, a Dice in front of one) skip it; ON_OUTPUT_DAMAGE ones do not. AdvancedApplyDamage and an AOEDamage of the
+    // source's ATK calculate with the event (`CalculateDamageBySource`), whatever their attack type (rules/sim.md
+    // 「주는 쪽의 계산 사건이 돌지 않는 피해」)
+    noCalc: !!d.noCalc,
     showSource: !!d.showSource, // 无来源 damage that still names its credited unit in the 'dmg' event (attackerId)
     attackId: d.attackId ?? 0,
     // the strike of its attack (0, 1 …: an attack of several hits — profile `hits` / `hitsFn`, ai.js resolveHit), else null:
@@ -314,9 +321,8 @@ export function isNormalDamage(dmg) {
 
 /**
  * Is this DamageInfo what a buff's graph deals beside its source's attacks and skills — 持续伤害, 附加伤害, an item's or a
- * bond's, a 流失? The client calculates such damage without its source's ON_CALCULATE_DAMAGE (`DamageViaAttr`,
- * `FixedValueDamage`: `BattleUtil.CalculateDamageByAtkWithSourceNoOnCalDmg`), so no AtkScaleUp there reaches it; the
- * damage of an attack or a skill, 溅射 included, has it.
+ * bond's, a 流失: not the attack type NORMAL (isNormalDamage)? It says nothing of the source's ON_CALCULATE_DAMAGE, which
+ * goes by the node that deals the damage (makeDamageInfo `noCalc`).
  * @param {DamageIn} dmg
  */
 export function isBuffDamage({ tags }) {

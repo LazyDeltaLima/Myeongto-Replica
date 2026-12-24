@@ -212,6 +212,16 @@ test('驱逐者警棍 ×1.3 against a status-resistable state; 瓶装烈性反�
   const u3 = h3.unit('t_op'), e3 = foes(h3)[0];
   forceRng(h3, 0);
   close(hit(h3, u3, e3, 1000), 1300 - 300, 'the amount before DEF ×1.3');
+  // damage the client calculates without its source's ON_CALCULATE_DAMAGE (FixedValueDamage, DamageViaAttr …: `noCalc`)
+  // neither rolls nor draws; 附加 / 持续 damage of a node that calculates with it (AdvancedApplyDamage) rolls
+  // (docs/rules/sim.md 「주는 쪽의 계산 사건이 돌지 않는 피해」)
+  let draws = 0;
+  h3.b.rng = Object.assign(() => { draws++; return 0; }, h3.b.rng);
+  const dealt = (o) => { const was = e3.hp; h3.b.dealDamage(u3, e3, { amount: 1000, type: 'true', canDodge: false, ...o }); return was - e3.hp; };
+  close(dealt({ noCalc: true, tags: ['item', 'addition'] }), 1000, 'noCalc: no ATK scale');
+  assert.equal(draws, 0, 'noCalc: no draw');
+  close(dealt({ tags: ['item', 'addition'] }), 1300, '附加 damage of a calculating node rolls');
+  close(dealt({ tags: ['dot'] }), 1300, '持续 damage of a calculating node rolls');
   forceRng(h3, 0.99);
   close(hit(h3, u3, e3, 1000), 1000 - 300, 'no roll');
   done(h3);

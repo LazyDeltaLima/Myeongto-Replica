@@ -74,7 +74,7 @@ export default {
           battle.on('hit', (c) => {
             const s = c.source;
             if (!up(unit) || !s || s.side !== 'ally' || s.kind !== 'op' || !hasPower(s, MINOS) || c.target?.side !== 'enemy') return;
-            if (c.target.hpRatio > s.hpRatio + 1e-9 || c.dmg.varkisSeq <= unit.deploySeq) return;
+            if (c.dmg.noCalc || c.target.hpRatio > s.hpRatio + 1e-9 || c.dmg.varkisSeq <= unit.deploySeq) return;
             c.dmg.amount *= sc / (c.dmg.varkisScale ?? 1);
             c.dmg.varkisScale = sc;
             c.dmg.varkisSeq = unit.deploySeq;

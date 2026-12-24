@@ -101,7 +101,7 @@ function bleed(battle, t, src, per, ticks) {
   let n = 0;
   const s = battle.every(1, () => {
     if (!t.alive || !src.alive || ++n > ticks) { s.cancel(); return; }
-    battle.dealDamage(src, t, { amount: per, type: 'true', canDodge: false, tags: ['bond:ursus:bleed', 'dot'] });
+    battle.dealDamage(src, t, { amount: per, type: 'true', canDodge: false, noCalc: true, tags: ['bond:ursus:bleed', 'dot'] });
     if (n >= ticks) s.cancel();
   });
 }
