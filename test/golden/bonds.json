@@ -651,10 +651,10 @@
         ["p1","~1","token","token_10015_dusk_drgn",null,null,0,0,13,0,1274,1997,0,4,null]
       ],
       "enemies": {"enemy_1267_nhpbr_2":[11,11,0,3052,69696],"enemy_1270_nhstlk_2":[4,4,0,0,73728],"enemy_1272_nhtank_2":[2,2,0,1976,34560]},
-      "hooks": [1,26,2189,69,69,137,137,18,18,18,25,25,0,7902,1893,4,17,0,1,18,0,0,0],
+      "hooks": [1,26,2189,69,69,137,137,19,18,18,25,25,0,7873,1893,4,17,0,1,18,0,0,0],
       "events": {"atk":69,"castHit":13,"deploy":9,"die":18,"dmg":137,"engage":6,"face":17,"fx":86,"heal":17,"skill":50,"spawn":26,"status":44,"swing":84,"tplfx":2},
       "fx": {"charges":10,"coldWind":2,"drone":10,"frostNova":2,"healAoe":4,"hunterReload":22,"kitHit":1,"stacks":7,"strike":7,"summon":1,"volley":7,"zone":13},
-      "snaps": "d10c42af b9242ef8 2b96f287 f18ef5fb 61a9401a a8ec252e 36bc1d29 28023b90"
+      "snaps": "d10c42af b9242ef8 2b96f287 4daf2d89 27c6d066 64f634dd d291eb56 65c7ff3f"
     },
     "bond-lateranoShip-low": {
       "about": "拉特兰 low: tier 1 layers 1; chess_char_3_06_a chess_char_3_05_a chess_char_1_01_a chess_char_2_01_a chess_char_3_01_a chess_char_3_08_a chess_char_3_09_a chess_char_3_10_a",

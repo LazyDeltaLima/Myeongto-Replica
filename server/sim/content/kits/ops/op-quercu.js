@@ -11,6 +11,7 @@
 import { num, talentBb, traitBb, skillRec, up, giveSp, holdProtect } from '../shared/tier1.js';
 import { COLS } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { HealEv } from '../../support/index.js' */
 
 const S1 = 'skchr_quercu_1';
 const S2 = 'skchr_quercu_2';
@@ -43,10 +44,14 @@ export default {
         } },
         { install(battle, unit) {
           const sp = num(b2.sp);
-          battle.on('heal', (c) => {
+          // (the heal modifier itself, whatever it restores: also one the target's 禁疗 refuses — 'voidHeal')
+          /** @param {HealEv} c */
+          const give = (c) => {
             if (c.source !== unit || c.opts?.regen || unit.skill?.id !== S2 || !unit.skill.active || !(sp > 0)) return;
             giveSp(c.target, sp, 'talent');
-          }, { owner: unit });
+          };
+          battle.on('heal', give, { owner: unit });
+          battle.on('voidHeal', give, { owner: unit });
         } },
       ],
     };

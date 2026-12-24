@@ -941,6 +941,59 @@ test('塞雷娅 S3 钙质化: allies in the area heal attack@heal_scale × ATK/s
   }
 });
 
+// docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급 「사리아 정신 회복」: the SP goes with the heal modifier, whatever it
+// restores, and her heals go to the allies taken as the cast starts
+test('塞雷娅 精神回复 gives its SP with every heal she sends, also one that restores nothing: S2 and S3 heal the allies taken at the cast', () => {
+  const sp = (id) => chessRec({ id, stats: { maxHp: 10000, atk: 0, def: 0, blockCnt: 0, respawnTime: 5 }, skill: { spCost: 100, initSp: 0 } });
+  const defs = { chess: { t_a: sp('t_a'), t_b: sp('t_b'), t_c: sp('t_c') } };
+  const others = [{ chessId: 't_a', row: 10, col: 5 }, { chessId: 't_b', row: 11, col: 4 }, { chessId: 't_c', row: 9, col: 4 }];
+  const gains = (h, x) => h.hooksOf('spGain').filter((c) => c.unit === x && c.reason === 'talent');
+  for (const id of pair('11')) {
+    // S2: `a` is healed by someone else before the strike, `b` turns 禁疗 before it, `c` is hurt only after the cast
+    const h = run({ defs, units: [{ chessId: id, row: 10, col: 4 }, ...others], hooks: [...HOOKS, 'spGain'] });
+    const u = h.unit(id), a = h.unit('t_a'), b = h.unit('t_b'), c = h.unit('t_c');
+    assert.equal(u.skill.id, 'skchr_demkni_2');
+    const t1 = tal(u, 1);
+    assert.ok(t1.sp > 0);
+    a.hp = b.hp = 5000;
+    assert.ok(h.runUntil(() => u.skill.activations > 0, 12));
+    a.hp = a.s.maxHp;
+    h.b.addBuff(b, { key: 'test:noheal', flags: { noHeal: true } });
+    c.hp = 5000;
+    h.run(u.skill.castTiming().strike + 0.1);
+    assert.equal(heals(h, u, (x) => x.target === a).length, 1, 'S2: the ally taken at the cast is healed though it is full by then');
+    assert.equal(gains(h, a).length, 1, 'S2: +SP with a heal that restores nothing');
+    assert.equal(gains(h, a)[0].amount, t1.sp);
+    assert.equal(b.hp, 5000, '禁疗 refuses the heal');
+    assert.equal(gains(h, b).length, 1, 'S2: +SP with a heal the target\'s 禁疗 refuses');
+    assert.equal(c.hp, 5000, 'S2: an ally hurt after the cast started is not one of its targets');
+    assert.equal(gains(h, c).length, 0);
+    done(h);
+    // S3: the pulse takes the injured allies, heals them 1 s later, then takes the injured allies again
+    const g = run({ defs, units: [entry(id, 'skchr_demkni_3', { row: 10, col: 4 }), ...others], hooks: [...HOOKS, 'spGain'] });
+    const v = sel(g, id, 'skchr_demkni_3'), a3 = g.unit('t_a'), c3 = g.unit('t_c');
+    a3.hp = 5000;
+    v.skill.gainSp(1000);
+    v.skill.activate('test');
+    assert.ok(v.skill.active);
+    const t0 = g.b.time;
+    g.run(0.5);
+    a3.hp = a3.s.maxHp;
+    c3.hp = 5000;
+    g.run(0.7);
+    assert.equal(heals(g, v, (x) => x.target === a3).length, 1, 'S3: the ally taken 1 s ago is healed though it is full by then');
+    assert.equal(gains(g, a3).length, 1, 'S3: +SP with a heal that restores nothing');
+    assert.equal(c3.hp, 5000, 'S3: an ally hurt during the cast waits for the next one');
+    g.run(1);
+    const hc = heals(g, v, (x) => x.target === c3);
+    assert.equal(hc.length, 1);
+    approx(hc[0].t - t0, 2, 'S3: the next cast starts as the first heal lands', 0.04);
+    assert.equal(gains(g, c3).length, 1);
+    assert.equal(heals(g, v, (x) => x.target === a3).length, 1, 'S3: a full ally is not taken again');
+    done(g);
+  }
+});
+
 test('塞雷娅 module GUA-Y (科技新星): damage taken −15 %; the S2 auto-cast only runs for S2', () => {
   const h = run({ units: [{ chessId: 'chess_char_5_11_b', row: 10, col: 4, moduleId: 'uniequip_003_demkni' }] });
   const u = h.unit('chess_char_5_11_b');

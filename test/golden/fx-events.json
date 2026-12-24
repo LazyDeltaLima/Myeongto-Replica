@@ -16123,6 +16123,7 @@
    "char_1039_thorn2 spawn:common thorn2_weapon_buff_02 → self",
    "char_1039_thorn2 spawn:common thorn2_weapon_buff_03 → self",
    "char_1039_thorn2 spawn:common thorn2_weapon_buff_04 → self",
+   "char_1045_svash2 attackHit svash2_attack_hit_01 → foe",
    "char_1045_svash2 attackStart svash2_skill_03_combat_start_01",
    "char_1045_svash2 attackStart svash2_skill_03_combat_start_01_2",
    "char_1045_svash2 attackStart svash2_skill_03_combat_start_02",
