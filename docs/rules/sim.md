@@ -1704,11 +1704,23 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `OnTick`을 부르고, `AbilityStandard.OnTick` → `Ability.OnTick` → `PeriodicTimer.Update`는 조건 없이 남은 시간을 줄인다
   (`Attributes.GetValue` 분기는 `m_epController` 트윈 속도 ← `EP_BREAK_RECOVER_SPEED`(0x23)만 정함 — 원소 막대 회복, 능력 틱을 막지 않음, 두 번째 확인). 오퍼레이터·적 모두 필드에 있으면(적은 숨지 않았으면) 기절 중에도 센다.
   이전: 오퍼레이터는 `canAct`일 때만, 적은 기절 중엔 멈춤.
-- **대상이 휘두름 중 죽으면 헛휘두름**: 대상은 휘두름 시작에 정해지고(`CastToTarget`의 `m_inputTarget`), 타격 때 `AbilityStandard.DoCastOnTargets`가
-  `ValidAndAlive`인 대상만 친다 → 아무도 없으면 피해 없음, 휘두름·후딜은 끝까지, 쿨다운 환불 없음(`_interuptIfTargetDead` 0 = 오퍼 480/481, 적 513/519).
-  `_selectTargetTiming` 1(BEFORE_SPELL_START: 오퍼 97·적 41 능력)·3은 타격 순간 다시 고르고, 아무도 없으면 `FinishIfNot(TARGET_DEAD)` → 타격 전이라
-  `Reset(false)` = 쿨다운 환불(바로 다시 휘두를 수 있음). 2(RESELECT_IF_TARGET_DEAD)는 첫 대상이 죽었을 때만 다시 고름. 사거리 밖으로 나가도 휘두름은
+- **대상이 휘두름 중 죽으면 그 능력은 타격에서 끝나고 쿨다운을 돌려받는다**(2026-12-24 고침, 공식 클라에서 확인 — 관리자 결정 2026-11-26으로 옛 「헛휘두름」
+  규칙을 걷음): 대상은 휘두름 시작에 정해지고(`CastToTarget`의 `m_inputTarget`), 타격 때 `AbilityStandard.OnSpellStart`가 `DoCastOnTargets`로
+  `ValidAndAlive`인 대상만 친다. 아무도 못 쳤으면 `DoOnHasNoTarget`: 대상 없음을 허용하지 않는 능력은 `FinishIfNot(TARGET_DEAD)` — 타격 수는 그 뒤에
+  세므로 첫 타격이면 아직 「타격 전」(`CheckAtPreCastPhase`)이라 `Reset(false)` = 쿨다운 환불, 시전 끝. 공격 상태는 다음 틱에 대상이 있으면 곧바로 새 휘두름을
+  연다(첫 공격 아님). 대상 없음을 허용하는 능력(`_allowNoTarget` 1, 자료 `attackAnim…noT` — 오퍼레이터 공격 능력 658개 중 78개, 적 478개 중 17개, 소환물
+  53개 중 2개; `_selectTargetSource`가 NONE인 공격 능력은 없음)만 헛휘두름이다: 대상 없이 동작을 돌리고(원거리는 대상이 있던 자리로 투사체) 휘두름·후딜은
+  끝까지, 쿨다운 환불 없음 — 우리는 피해 없이 휘두름만 끝낸다. `MeleeAttack`·`MultiRangedAttack`은 이 판정을 바꾸지 않고(`RangedAttack.DoCastOnTargets`는
+  기반 값 그대로, `MeleeAttackWithSplashDmg`는 `_interruptSpellIfInputTargetDead`일 때 주 대상만 봄), `DoOnHasNoTarget`을 덮어쓰는 것은
+  `WangVisualStoneMarkAbility` 하나다. 이전(2026-10-10~): `_selectTargetTiming` 0은 아무도 없어도 쿨다운 그대로·휘두름 끝까지 — `DoCastOnTargets`까지만 읽은 결론.
+  `_selectTargetTiming` 1(BEFORE_SPELL_START: 오퍼 97·적 41 능력)·3은 타격 순간 다시 고르고, 아무도 없으면 같은 `FinishIfNot(TARGET_DEAD)` → 쿨다운 환불.
+  2(RESELECT_IF_TARGET_DEAD)는 첫 대상이 죽었을 때만 다시 고름. 사거리 밖으로 나가도 휘두름은
   끊기지 않는다(`AttackState.OnTick`에 사거리 검사 없음). 이전: 적은 매 틱 사거리 안 대상이 있어야 했고 타격 때 다시 골랐다([ASSUMED] 삭제).
+  적도 같다(`server/sim/ai.js enemyStrike`): 환불된 적은 남은 휘두름을 서 있지 않는다. 구현 `allyStrike`·`enemyStrike`의 `sw.noT`; `noT`는 추출기
+  `tools/local-extract/attack_timing.py`가 프리팹에서 읽는다. 재발 방지: `test/sim/attack-timing.test.js` 「the target dies during the swing…」,
+  `test/sim/feedback5-enemy-swing.test.js` 「the target dies during the swing…」.
+  [ASSUMED·미조사: 스킬 능력의 타격(`server/sim/skills.js`의 시전 단계·`fireReplacement`, 적 스킬의 `sel` 0 시전)은 아직 옛 규칙 — 대상이 없어도 시전이 끝까지
+  가고 스킬 상태·다음 시전 간격이 그대로다]
 - **麻痹**: 타격 순간 `Enemy.CanDoAbilitySpellOn`이 PALSY로 거부 → `FinishIfNot(PALSY, false)`: 피해 없음, 쿨다운은 휘두름 시작부터 그대로(이전: 타격
   시각부터 간격 한 번 다시).
 - **휘두름 이벤트**: 휘두름을 시작하는 틱에 `['swing', unitId, windup, projKind]`(타격까지 게임 초, 그 타격 'atk'의 kind). 렌더는 이것으로 Spine 휘두름을
@@ -4284,16 +4296,17 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
   그대로 남았다(주황 SP줄). 기습의 「스킬 준비됨」 점프는 「스킬이 안 켜짐」을 요구하고, 스킬 시작 점프는 시작할 때 적을 막고 있으면 없으므로, 10초 무공격
   점프(`no_attack_duration`)로만 움직였고 그 시전 몫 충전 1회도 잃었다.
 - **공식**(EN 클라 스킬 프리팹·스킬 클래스, 공식 클라에서 확인): 瑕光 S1 `skchr_blemsh_1`은 `ReplacementSkill`(`_cancelIfSearchTargetFailed` 1,
-  `_recoverSpIfTargetDead` 1), 그 공격 능력 `_selectTargetTiming` 0·`_interuptIfTargetDead` 0 — 대상이 죽어도 휘두름은 끝까지(헛스윙, 위 「일반 공격 타이밍」).
+  `_recoverSpIfTargetDead` 1), 그 공격 능력 `_selectTargetTiming` 0·`_interuptIfTargetDead` 0·`_allowNoTarget` 0 — 대상이 죽으면 타격에서 `TARGET_DEAD`로 끝난다(위 「일반 공격 타이밍」; 2026-12-24까지는 「휘두름은 끝까지, 환급 없음」으로 읽었다).
   공격 능력의 종료 콜백(`Character.States.AttackState`)은 **종료 이유와 상관없이**(정상·끊김·대상 사망) `Character.OnAfterAttack` → 스킬
   `NextAttackOrCombatSkill.OnAfterAttack` → `CancelAfterAttack`을 부르고, 끝난 능력이 그 스킬의 능력이면 등록을 지운다(`ReplacementSkill`:
   `Character.UnregisterReplacement`, `NextAtkAdditionSkill`: `Ability.Detach`) — 이유 검사 없음. SP 반환은 `ReplacementSkill.OnCastFinish` 하나:
   `_recoverSpIfTargetDead`이고 종료 이유가 `TARGET_DEAD`이고 아직 타격 전(`CheckAtPreCastPhase`)이며 그 스킬이 지금 등록된 대체일 때 `spCost` SP.
   풀의 `ReplacementSkill` 49개 중 48개가 `_recoverSpIfTargetDead` 1(0은 维娜·维多利亚 S1 `skchr_siege2_1`).
 - **변경**(`server/sim/ai.js dropNextAttack`): 「다음 공격」 시전이 실린 휘두름(스킬 프로필로 시작한 휘두름, `replace` 휘두름)이 그 공격 없이 끝나면 —
-  끊김(`cutAllySwing`: 기절·빙결·수면·缴械 등), 헛스윙(타격 때 대상이 모두 사라짐), 타격 때 다시 골라 아무도 없음 — 스킬을 끝낸다(`end('cancel')`).
-  SP는 마지막 경우(`TARGET_DEAD`, 타격 전)만 충전 1회 돌려준다 **[ASSUMED: `_recoverSpIfTargetDead`를 데이터로 옮기지 않아 모두 1로 봄; 지금 데이터에서
-  `replace` 시전 스킬은 모두 `_selectTargetTiming` 0이라 이 경우는 안 생김]**. 시전 전에 시작한 일반 휘두름(그 도중 TAKE_DAMAGE 시전)은 그 스킬의 것이
+  끊김(`cutAllySwing`: 기절·빙결·수면·缴械 등), 타격 때 대상이 모두 사라짐, 타격 때 다시 골라 아무도 없음 — 스킬을 끝낸다(`end('cancel')`).
+  SP는 능력이 `TARGET_DEAD`로 끝난 경우(뒤의 둘, 타격 전)에 충전 1회 돌려준다(2026-12-24: 대상이 모두 사라진 타격도 `TARGET_DEAD`다 — 그 전에는 환급하지
+  않았다. 대상 없음을 허용하는 공격 능력의 헛휘두름과 끊김은 환급 없음) **[ASSUMED: `_recoverSpIfTargetDead`를 데이터로 옮기지 않아 모두 1로 봄 — 이 모드
+  자료의 `ReplacementSkill`은 모두 1이고, 시작에 대상을 정하는 그 스킬 능력 27개는 모두 `_allowNoTarget` 0]**. 시전 전에 시작한 일반 휘두름(그 도중 TAKE_DAMAGE 시전)은 그 스킬의 것이
   아니라 시전은 다음 공격을 기다린다(`CancelAfterAttack`의 능력 비교). 위 「즉발 스킬의 시전」의 「휘두름이 끊기면 다음 공격을 기다린다」(2026-10-11 구현 가정)를 고침.
   이제 헛스윙 직후 瑕光은 S1이 꺼지고, 다른 적이 생기면 다음 폴링에 「스킬 준비됨」 점프로 간다.
 - 테스트 `test/content/bonds_addon.test.js` 「突袭: 瑕光 S1 cast on an attack whose target dies in the wind-up is spent …」,
@@ -5500,7 +5513,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - **대상 없음 환급**(`_recoverSpIfNoTarget`, 2026-12-24 뒤쪽, 공식 클라에서 확인): 환급은 스킬 능력이 `TARGET_DEAD`로 끝나고 아직 첫 타격 전(`CheckAtPreCastPhase` = 타격 수 0)일 때다. SP는 시전이 시작된 뒤에만 쓰이므로(`CastSkill.DoCast`: 능력의 시전이 성공해야 `ReduceSp`) 「시전은 시작했는데 타격 때 칠 대상이 없음」이 그 경우다. 능력이 `TARGET_DEAD`로 끝나는 곳은 둘이다: 타격 순간 다시 고르는 능력(`_selectTargetTiming` 1·3, 2는 주 대상이 죽었을 때)이 아무도 못 찾음, 그리고 타격 때 시전 대상 가운데 살아 있는 것이 하나도 없음(`AbilityStandard.OnSpellStart`: `DoCastOnTargets`가 거짓이면 `DoOnHasNoTarget` — 대상 없음을 허용하는 능력(`_allowNoTarget`)은 그대로 타격하고, 아니면 `TARGET_DEAD`). 풀의 스킬별:
     - 환급함: 패신저(`char_472_pasngr`) S3(시전 시작에 고른 대상이 타격 전에 쓰러지면 폭풍 없이 환급 — 전에는 대상이 있던 자리에 폭풍을 깔고 SP를 썼다), 울피아누스(`char_4145_ulpia`) S1(잡을 적이 모두 쓰러지면 닻 없이 환급 — 전에는 SP만 썼다), 토스카(`char_4244_tocka`) S1·S2와 쏜즈 더 로드스타(`char_1039_thorn2`) S3(타격 때 받을 아군이 없을 때 — 자신도 대상이라 자신이 이미 그 효과를 가진 경우뿐). 구현: 각 키트 `onStrike`의 `gainSp(…, 'refund', false, { ignoreLock: true })`. 재발 방지: `test/content/kits_refund_no_target.test.js`.
     - 환급할 경우가 없음(필드는 켜져 있으나 능력이 대상 없음을 허용): 포덴코(`char_258_podego`) S2, 쏜즈 더 로드스타 S2, 틴맨(`char_4151_tinman`) S2, 홈바운드(`char_4232_hbound`) S1·S2 — 대상이 없으면 대상이 있던 자리나 칸으로 던진다(키트가 이미 그렇게 함).
-    - [ASSUMED·미조사: 다음 공격으로 나가는 시전의 헛휘두름은 엔진(`server/sim/ai.js allyStrike`·`dropNextAttack`)이 정하고, 그 자리는 「일반 공격 타이밍」의 「대상이 휘두름 중 죽으면 헛휘두름」과 같이 봐야 한다] 비르투오사(`char_245_cello`) S1은 아직 환급하지 않는다: 능력이 시전 시작에 대상을 정하고(`_selectTargetTiming` 0) 대상 없음을 허용하지 않아, 대상이 휘두름 중 쓰러지면 공식은 환급한다.
+    - 비르투오사(`char_245_cello`) S1(다음 공격으로 나가는 시전): 능력이 시전 시작에 대상을 정하고(`_selectTargetTiming` 0) 대상 없음을 허용하지 않아, 대상이 휘두름 중 쓰러지면 타격에서 `TARGET_DEAD`로 끝나고 충전 1회를 돌려받는다 — 엔진(`server/sim/ai.js allyStrike` → `dropNextAttack`)이 한다(「일반 공격 타이밍」 「대상이 휘두름 중 죽으면」, 2026-12-24).
     - 이 모드의 자료에 없는 오퍼레이터의 스킬(`skchr_aigis_2`·`skchr_cement_1`·`skchr_chyue_3`·`skchr_cutter_1`·`skchr_tachak_1`)은 보지 않았다.
 - **동작 능력이 없는 시전을 즉시형으로 적은 스킬**(2026-12-24 뒤쪽, 공식 클라에서 확인 — 풀의 오퍼레이터 × 스킬 336가지를 키트의 종류와 시전 기록으로 견줌): 즉시형·충전형으로 적혔고 시전 기록에 동작 능력이 없는(`cast.time` 없음) 것은 아홉이다.
   - 수명 0인 버프만 거는 능력(`ActiveBuffAbility`, 버프의 `lifeTimeType`이 즉시): 왕(`char_2027_wang`) S1·S2(`wang_s_1`·`wang_s_2` → `trigger_charge_token`), 공용 `skcom_charge_cost`(`charge_cost`), 유키 마코토(`char_4217_makoto`) S1~S3(`makoto_s<n>_trigger`). 능력의 수명(= 쿨다운)이 0이라 「효과 중」은 시전의 앞뒤 기다림 두 번(한 틱씩)뿐이다. 유키 마코토는 시전이 곧 <대역> 전환이라 그쪽의 정지가 덮는다. [추정·엔진: 그 두 틱 가운데 회복 틱이 몇 번 드는지는 틱 안의 차례에 달렸다] 우리는 멈추지 않는다(시전마다 SP 1/30 단위).

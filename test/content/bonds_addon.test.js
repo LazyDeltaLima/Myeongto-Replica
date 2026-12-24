@@ -708,7 +708,7 @@ test('突袭: a ready AUTO skill jumps again whenever its enemy leaves the membe
   checkInvariants(h.b);
 });
 
-test('突袭: 瑕光 S1 cast on an attack whose target dies in the wind-up is spent (no skill left on) — she jumps by the ready skill to the next enemy, not after the idle time', () => {
+test('突袭: 瑕光 S1 cast on an attack whose target dies in the wind-up is ended (no skill left on), its charge back — she jumps by the ready skill to the next enemy, not after the idle time', () => {
   const idle = bondBb('raidShip').no_attack_duration;
   const h = makeBattle({
     defs: { enemies: { ...DUMMY, enemy_raid_far: enemyRec({ key: 'enemy_raid_far', hp: 1e6, speed: 0 }) } },
@@ -722,8 +722,8 @@ test('突袭: 瑕光 S1 cast on an attack whose target dies in the wind-up is sp
   const charges = u.skill.charges;
   h.b.dealDamage(null, u.swing.targets[0], { amount: 1e9, type: 'true' }); // a teammate's kill before her strike
   assert.ok(h.runUntil(() => !u.swing, 2), 'the swing played out');
-  assert.ok(!u.skill.active && !u.skill.pending, 'the whiff spent the cast: S1 is off (no orange bar left behind)');
-  assert.equal(u.skill.charges, charges, 'no charge back for a whiff');
+  assert.ok(!u.skill.active && !u.skill.pending, 'the cast ended with its attack: S1 is off (no orange bar left behind)');
+  assert.equal(u.skill.charges, charges + 1, 'the charge is back: the skill ability ended TARGET_DEAD before its strike (`_recoverSpIfTargetDead`)');
   assert.equal(h.hooksOf('skillEnd').filter((c) => c.unit === u).at(-1)?.reason, 'cancel');
   const n = raidJumps(h).length;
   h.run(1);

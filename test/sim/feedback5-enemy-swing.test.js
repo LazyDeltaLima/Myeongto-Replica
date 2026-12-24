@@ -141,10 +141,10 @@ test('no attack clip known: no wind-up — it strikes as its swing starts; its c
   done(h);
 });
 
-test('the target dies during the swing: a whiff — no damage, the swing plays out, no cooldown back; `_selectTargetTiming` 1 takes the targets again at the strike, nobody = the cooldown refunded', () => {
+test('the target dies during the swing: no damage and the cooldown refunded (an `_allowNoTarget` ability whiffs, no cooldown back); `_selectTargetTiming` 1 takes the targets again at the strike, nobody = the cooldown refunded', () => {
   const wall2 = chessRec({ id: 't_wall2', stats: { maxHp: 1e9, atk: 0, def: 0 }, skill: null });
-  const mk = (sel) => {
-    const rec = { ...enemyRec({ key: 'enemy_sw', hp: 1e9, atk: 100, bat: BAT, speed: 0, range: 3 }), attackAnim: { clip: 'Attack', dur: 1, hit: HIT, ...(sel ? { sel } : null) } };
+  const mk = (sel, noT = 0) => {
+    const rec = { ...enemyRec({ key: 'enemy_sw', hp: 1e9, atk: 100, bat: BAT, speed: 0, range: 3 }), attackAnim: { clip: 'Attack', dur: 1, hit: HIT, ...(sel ? { sel } : null), ...(noT ? { noT } : null) } };
     const h = makeBattle({
       defs: { chess: { t_wall: chessRec({ id: 't_wall', stats: { maxHp: 1e9, atk: 0, def: 0 }, skill: null }), t_wall2: wall2 }, enemies: { enemy_sw: rec } },
       units: [{ chessId: 't_wall', row: 10, col: 7 }, { chessId: 't_wall2', row: 10, col: 6 }], enemies: [{ key: 'enemy_sw', pos: [10, 9] }],
@@ -153,9 +153,22 @@ test('the target dies during the swing: a whiff — no damage, the swing plays o
     h.step();
     return { h, e: h.enemy('enemy_sw') };
   };
-  // AT_BEGINING (0): its target (the latest deployed in range) withdrawn mid-swing — no strike, the next one an interval on
+  // AT_BEGINING (0): its target (the latest deployed in range) withdrawn mid-swing — the ability ends TARGET_DEAD at the
+  // strike, the cooldown back: it swings at the other wall at once
   {
     const { h, e } = mk(0);
+    const t0 = h.b.time - TICK, target = e.swing.targets[0];
+    h.b.retreat(target, { reason: 'retreat', permanent: true });
+    h.run(HIT);
+    assert.equal(strikes(h, e).length, 0, 'no attack made at that strike');
+    h.run(BAT - 0.2);
+    near(strikes(h, e)[0], t0 + HIT + HIT, 'a new swing right after the strike that found nobody', 3);
+    assert.notEqual(h.hooksOf('attack').find((c) => c.attacker === e).targets[0], target);
+    done(h);
+  }
+  // … an ability that allows no target (`_allowNoTarget`) whiffs: no strike, the next one an interval on
+  {
+    const { h, e } = mk(0, 1);
     assert.ok(e.swing, 'swinging from its first tick');
     const t0 = h.b.time - TICK, target = e.swing.targets[0];
     h.b.retreat(target, { reason: 'retreat', permanent: true });

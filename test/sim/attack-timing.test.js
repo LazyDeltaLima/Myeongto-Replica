@@ -27,9 +27,9 @@ const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, J
 
 const HIT = 0.4, BAT = 2;
 /** One test operator (clip 1 s, strike at HIT, interval BAT) facing a dummy on the next tile. */
-function field({ max = 1, enemies = 1, begin = null } = {}) {
+function field({ max = 1, enemies = 1, begin = null, noT = 0 } = {}) {
   const op = { ...chessRec({ id: 't_op', stats: { atk: 100, bat: BAT }, skill: null, rangeGrid: [[0, 0], [0, 1], [0, 2]] }),
-    attackAnim: { base: { clip: 'Attack', dur: 1, hit: HIT, max, ...(begin ? { begin, esc: 0.5 } : {}) }, skills: [] } };
+    attackAnim: { base: { clip: 'Attack', dur: 1, hit: HIT, max, ...(begin ? { begin, esc: 0.5 } : {}), ...(noT ? { noT } : {}) }, skills: [] } };
   const h = makeBattle({
     defs: { chess: { t_op: op }, enemies: { e: enemyRec({ key: 'e', hp: 1e9, speed: 0 }) } },
     units: [{ chessId: 't_op', row: 10, col: 4 }], enemies: Array.from({ length: enemies }, (_, i) => ({ key: 'e', pos: [10, 5 + i] })),
@@ -56,7 +56,7 @@ test('data: every operator carries its attack modes\' clips with the client\'s t
   assert.ok(n > 200, `${n} chess records with a Default attack clip`);
   // spot checks: 送葬人 (no bound, targets taken at the strike), 格雷伊 (bound 1), 地灵 (no OnAttack wait: _preDelay 0.5)
   assert.deepEqual(chess.chess_char_2_01_a.attackAnim.base, { clip: 'Attack', dur: 1.633, hit: 0.533, max: -1, sel: 1 });
-  assert.deepEqual(chess.chess_char_1_14_a.attackAnim.base, { clip: 'Attack', dur: 1, hit: 0.467, max: 1 });
+  assert.deepEqual(chess.chess_char_1_14_a.attackAnim.base, { clip: 'Attack', dur: 1, hit: 0.467, max: 1, noT: 1 });   // (`_allowNoTarget`)
   assert.deepEqual(chess.chess_char_1_11_a.attackAnim.base, { clip: 'Attack', dur: 1.9, hit: 0.6, max: 1, pre: 0.5, wait: 0 });
   // a skill mode's own clip (跃跃 S2 乐趣加倍: Skill_Loop) and a skill keeping the Default mode (null)
   assert.equal(chess.chess_char_1_09_a.attackAnim.skills.length, 2);
@@ -110,16 +110,32 @@ test('a stun cuts an operator\'s swing; the cooldown restarted at the swing star
   done(h);
 });
 
-test('the target dies during the swing: a whiff (no damage), the next swing an interval after it started', () => {
-  const { h, u } = field({ enemies: 2 });
-  h.step();
-  const t0 = h.b.time - TICK, target = u.swing.targets[0];
-  h.b.dealDamage(null, target, { amount: 1e10, type: 'true' });
-  h.run(HIT + 0.2);
-  assert.equal(strikes(h, u).length, 0, 'no attack made on the other enemy (targets are taken as the swing starts)');
-  h.run(BAT);
-  near(strikes(h, u)[0], t0 + BAT + HIT, 'no cooldown back');
-  done(h);
+// docs/rules/sim.md 「일반 공격 타이밍」 「대상이 휘두름 중 죽으면」: the ability ends TARGET_DEAD at its strike, its cooldown
+// refunded — the next swing starts in the next check; an ability with `_allowNoTarget` (`noT`) whiffs and keeps its cooldown
+test('the target dies during the swing: no attack at that strike and the cooldown back — the next swing starts at once; `_allowNoTarget` whiffs, the next swing an interval after it started', () => {
+  {
+    const { h, u } = field({ enemies: 2 });
+    h.step();
+    const t0 = h.b.time - TICK, target = u.swing.targets[0];
+    h.b.dealDamage(null, target, { amount: 1e10, type: 'true' });
+    h.run(HIT);
+    assert.equal(strikes(h, u).length, 0, 'no attack made on the other enemy at that strike (targets are taken as the swing starts)');
+    h.run(BAT - 0.2);
+    near(strikes(h, u)[0], t0 + HIT + HIT, 'the cooldown came back at the strike: a new swing on the other enemy right after', 2);
+    done(h);
+  }
+  {
+    const { h, u } = field({ enemies: 2, noT: 1 });
+    h.step();
+    assert.equal(u.swing.noT, true, 'the swing carries the ability\'s flag');
+    const t0 = h.b.time - TICK, target = u.swing.targets[0];
+    h.b.dealDamage(null, target, { amount: 1e10, type: 'true' });
+    h.run(HIT + 0.2);
+    assert.equal(strikes(h, u).length, 0, 'a whiff: no attack made');
+    h.run(BAT);
+    near(strikes(h, u)[0], t0 + BAT + HIT, 'no cooldown back');
+    done(h);
+  }
 });
 
 test('_maxAnimScale: a bound of 1 leaves a slow attacker\'s swing at the clip length, no bound stretches it over the interval', () => {

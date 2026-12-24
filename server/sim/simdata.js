@@ -404,7 +404,7 @@ export function immuneSet(v, extra = null) {
 
 /**
  * normAttackAnim's record.
- * @typedef {{ dur: number, born?: number, hit: number | null, max: number, pre: number, wait: boolean, sel: number,
+ * @typedef {{ dur: number, born?: number, hit: number | null, max: number, pre: number, wait: boolean, sel: number, noT?: boolean,
  *   face: number, begin: number, esc: number, mix?: number, mixEnd?: number, mixFrom?: Record<string, number>, end?: string, clip?: string, det: boolean, cont?: boolean, ranged?: AttackAnim | null, combat?: AttackAnim | null,
  *   sub?: AttackAnim | null, noClip?: boolean, loopAt?: number, mode0?: unknown, modes?: Record<string, AttackAnim | null> }} AttackAnim
  */
@@ -436,6 +436,8 @@ export function normAttackAnim(a) {
     pre: Number.isFinite(pre) && pre > 0 ? pre : 0,
     wait: a.wait !== 0 && a.wait !== false,
     sel: Number.isInteger(a.sel) ? a.sel : 0,
+    // `_allowNoTarget`: a strike with none of its targets left goes on instead of ending the ability (ai.js allyStrike)
+    ...(a.noT === 1 ? { noT: true } : null),
     // where the swing turns its unit (ai.js swingFace): 1 its main target (absent: the common case), 0 nowhere, 2 its
     // deploy direction, 3 its front, 4 its first cast target
     face: Number.isInteger(a.face) && a.face >= 0 && a.face <= 4 ? a.face : 1,

@@ -398,7 +398,9 @@ function tickAlly(b, u, dt) {
   // (a bolt or a shell that plain attacks wait for: no channel, the action and the flight, whichever ends later)
   if (link?.link?.bare) { if (!signal) openBareCast(b, u, link.link, action); }
   else if (link?.link) openLinkCast(b, u, link.link, /** @type {number} */ (link.dur), false);
-  u.swing = { left: strike, targets, sel: t.sel, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
+  // (`noT`: the attack ability's `_allowNoTarget`. The skill ability of a 'replace' cast taken as an attack override has it
+  // off: in the skill prefabs every ReplacementSkill ability that takes its targets as it starts does)
+  u.swing = { left: strike, targets, sel: t.sel, noT: !repl && !!t.noT, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
   if (!(strike > 1e-9)) allyStrike(b, u, prof);
 }
 
@@ -747,13 +749,13 @@ function cutAllySwing(u) {
 
 /**
  * Swing `sw` — the attack a cast "next attack" (an instant / charge skill with an attack override, or a 'replace' cast)
- * went out as — ended without that attack: cut, a whiff (its targets gone at the strike) or no target found at a
- * strike that selects again. The cast is spent: the attack's finish callback (`AttackState`'s, whatever the finish
+ * went out as — ended without that attack: cut, its targets gone at the strike, or no target found at a strike that
+ * selects again. The cast is spent: the attack's finish callback (`AttackState`'s, whatever the finish
  * reason) calls the skill's `NextAttackOrCombatSkill.OnAfterAttack` → `CancelAfterAttack` (ReplacementSkill:
  * `UnregisterReplacement`; NextAtkAdditionSkill: `Detach`), so the skill is no longer on — nothing waits for the next
  * attack. `refund` (no target at the strike = `FinishIfNot(TARGET_DEAD)` before the first spell): the charge comes back
  * (`ReplacementSkill.OnCastFinish`, `_recoverSpIfTargetDead`: 48 of the pool's 49 ReplacementSkill prefabs
- * [ASSUMED: all here]); a cut or a whiff refunds nothing. A swing taken before the cast (a TAKE_DAMAGE cast during a
+ * [ASSUMED: all here]); a cut, or a whiff of an ability that allows no target, refunds nothing. A swing taken before the cast (a TAKE_DAMAGE cast during a
  * normal swing) is not the skill's: the cast stays for the next attack.
  * @param {Unit} u @param {Swing} sw @param {boolean} refund
  */
@@ -778,16 +780,18 @@ const roundMs = (t) => Math.round(t * 1000) / 1000;
 const strikable = (t) => !!t && t.alive && !t.hidden && (t.side !== 'ally' || t.deployed);
 
 /**
- * The strike of a swing (its OnAttack frame): the targets taken at the swing start that are still alive are hit — none
- * left is a whiff: no damage, the swing plays out, no cooldown back (`_selectTargetTiming` 0, AT_BEGINING: 480 of the 481
- * operator attack abilities never cut a swing for a dead target). An ability that takes its targets at the strike
- * (`_selectTargetTiming` 1 BEFORE_SPELL_START / 3 BEFORE_FIRST_SPELL_START, or 2 RESELECT_IF_TARGET_DEAD with its main
- * target dead) selects again and, finding nobody, ends with its cooldown refunded (`FinishIfNot(TARGET_DEAD)` before the
- * first spell → `m_cooldownTimer.Reset(false)`): it may swing again at once. A skill without an attack mode of its own
+ * The strike of a swing (its OnAttack frame): the targets taken at the swing start that are still alive are hit
+ * (`_selectTargetTiming` 0, AT_BEGINING). None left: the ability ends there with its cooldown refunded — it may swing
+ * again at once — (`AbilityStandard.OnSpellStart`: `DoCastOnTargets` struck nobody → `DoOnHasNoTarget` →
+ * `FinishIfNot(TARGET_DEAD)` before the first spell → `m_cooldownTimer.Reset(false)`), unless it allows a strike without a
+ * target (`_allowNoTarget`, the record's `noT`): then a whiff — no damage, the swing plays out, no cooldown back. An ability
+ * that takes its targets at the strike (`_selectTargetTiming` 1 BEFORE_SPELL_START / 3 BEFORE_FIRST_SPELL_START, or 2
+ * RESELECT_IF_TARGET_DEAD with its main target dead) selects again and, finding nobody, ends the same way. A skill without an attack mode of its own
  * starting or ending during the swing changes nothing of it: the strike is on the ability's `m_castTargets`, those still
  * `ValidAndAlive` (`AbilityStandard.DoCastOnTargets`). Only a profile that now heals instead of hurting, or the other way
  * round (a kit's, no client ability), cannot use them and takes its own.
- * A cast "next attack" whose swing ends either way without its attack is spent (dropNextAttack).
+ * A cast "next attack" whose swing ends either way without its attack is spent (dropNextAttack), its charge back when the
+ * ability ended TARGET_DEAD.
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof
  */
 function allyStrike(b, u, prof) {
@@ -809,7 +813,11 @@ function allyStrike(b, u, prof) {
     if (!targets.length) { u.atkCd = 0; u.castLeft = 0; dropNextAttack(u, sw, true); return; }
   } else {
     targets = targets.filter(strikable);
-    if (!targets.length) { dropNextAttack(u, sw, false); return; }
+    if (!targets.length) {
+      if (!sw.noT) { u.atkCd = 0; u.castLeft = 0; }
+      dropNextAttack(u, sw, !sw.noT);
+      return;
+    }
   }
   performAttack(b, u, prof, targets, sw.signal ? { signal: sw.signal, k: sw.k } : null);
 }
@@ -944,7 +952,7 @@ function restartsFsm(u, from, to) {
   return !((left?.stay ?? 0) & 2);
 }
 
-/** @typedef {{ strike: number, action: number, sel: number, begun: boolean, scale: number, from?: string | null }} AttackTiming */
+/** @typedef {{ strike: number, action: number, sel: number, noT?: boolean, begun: boolean, scale: number, from?: string | null }} AttackTiming */
 
 /**
  * The timing of a unit's next normal attack (the client's `AbstractAnimatedAbility.UpdatePlaybackSpeed`, docs/rules/
@@ -983,7 +991,8 @@ function restartsFsm(u, from, to) {
  * @param {number} [since] seconds since the unit's attack mode began (updateAlly: `atkModeAt`), for a `noClip` record woken by its stance
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`; `from` (always written) = `from` when the swing
- *   opens on the skin's mix clip from it, else null (the 'swing' event's 14th field: the view plays that mix clip)
+ *   opens on the skin's mix clip from it, else null (the 'swing' event's 14th field: the view plays that mix clip);
+ *   `noT` (always written) = `_allowNoTarget`
  */
 export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null, since = 0) {
   let a = clip ?? attackClipOf(u);
@@ -991,6 +1000,7 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   out.begun = false;
   out.scale = 1;
   out.from = null;
+  out.noT = !!a?.noT;
   if (!a) { out.strike = 0; out.action = 0; out.sel = 0; return out; }
   if (a.noClip) {
     const iv = u.s.interval > 0 ? u.s.interval : 0;
@@ -2157,8 +2167,8 @@ function attackTargets(b, e, radius, reach, own) {
  * a swing: the targets are taken and ordered now (blocker → taunt → latest deployed, its target count), the cooldown
  * restarts from the full interval now, and the strike lands `attackWindup` later (attackTiming). Once started the swing
  * goes on whether or not a target stays in reach (the client's ATTACK / COMBAT state checks no range); at the strike the
- * targets still alive are hit — none is a whiff: no damage, no cooldown back (sel 1/3: the targets are taken again then,
- * nobody = the cooldown refunded, as allyStrike). A stun / freeze / sleep / 浮空 / leaving the field (updateEnemy), 缴械,
+ * targets still alive are hit — none: the ability ends with its cooldown refunded, or whiffs when it allows no target
+ * (`noT`), as allyStrike (sel 1/3: the targets are taken again then, nobody = the cooldown refunded). A stun / freeze / sleep / 浮空 / leaving the field (updateEnemy), 缴械,
  * 恐惧 or 战栗 while blocked cuts a swing short of its strike: no damage, and the cooldown runs on from the cut swing's
  * start (`InterruptIfNot`: PRTS 状态机 "每帧检查异常状态"; 异常效果 STUNNED, DISARMED "正在进行的普通攻击将被中断"; GitHub #187
  * / #170: a 0.1 s 卡西米尔 pulse, 忍冬 S3's 0.2 s stun). A strike already made stays made (a shot in flight lands). An
@@ -2241,7 +2251,7 @@ function enemyAttack(b, e, dt) {
   if (e.atkCombat || turn) ev.push(e.atkCombat ? 1 : 0);
   if (turn) ev.push(turn);
   b._ev(ev);
-  e.swing = { left: t.strike, targets, sel: t.sel, scale: t.scale };
+  e.swing = { left: t.strike, targets, sel: t.sel, noT: !!t.noT, scale: t.scale };
   if (t.strike > 1e-9) return !moves;
   enemyStrike(b, e, radius, reach, own);
   return false;
@@ -2446,7 +2456,11 @@ function enemyStrike(b, e, radius, reach, own) {
   if (sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(sw.targets[0]))) {
     targets = enemyTargets(e, attackTargets(b, e, radius, reach, own));
     if (!targets.length) { e.atkCd = 0; e.castLeft = 0; return; }   // nobody at the strike: the cooldown is refunded
-  } else targets = sw.targets.filter(strikable);
+  } else {
+    targets = sw.targets.filter(strikable);
+    // none left and the ability allows no strike without one: it ends TARGET_DEAD before its first spell — the cooldown back
+    if (!targets.length && !sw.noT) { e.atkCd = 0; e.castLeft = 0; return; }
+  }
   // it stands for the rest of its swing (attackStand; the wind-up was stood before the strike) — every enemy, blocked or
   // not, a whiff too: PRTS 状态机, an enemy's ATTACK / COMBAT state "攻击结束后回退到MOVE状态" and checks only 异常状态 every
   // frame (only a character's COMBAT "检测到不存在阻挡对象时强行切回IDLE状态"), so an enemy whose block ends after its strike —
@@ -2455,7 +2469,7 @@ function enemyStrike(b, e, radius, reach, own) {
   // blocked enemy never walks, so the stand matters only once it is free; a stun / freeze / sleep / 浮空, hiding or a
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
   e.atkStandUntil = b.time + standRest(e);
-  if (!targets.length) return;   // a whiff: every target died or left the field during the swing
+  if (!targets.length) return;   // a whiff (`_allowNoTarget`): every target died or left the field during the swing
   // an EmptyAnimatedAbility's swing (enemies.json `attackAnim…empty`, attack_timing.py EMPTY_ANIMATED): its clip plays and
   // nothing else — the ability has no action (docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」)
   if (emptySwing(e)) return;

@@ -117,6 +117,10 @@ def ability(d):
     # ON_MODIFIER_HEAL for such a heal (docs/rules/audio.md 「선발 소리 뱅크 커버리지」 지속 치료) — 白面鸮, 医疗探机
     if d.get('_isCont'):
         out['cont'] = 1
+    # `_allowNoTarget`: a strike that finds none of its cast targets alive goes on without one (`noT` 1 —
+    # AbilityStandard.DoOnHasNoTarget; otherwise the ability ends TARGET_DEAD there: docs/rules/sim.md 「일반 공격 타이밍」)
+    if d.get('_allowNoTarget'):
+        out['noT'] = 1
     return out
 
 
