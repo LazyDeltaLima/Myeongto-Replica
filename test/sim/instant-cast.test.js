@@ -725,3 +725,20 @@ test('the SP recovery stops while the skill ability is cast (server/sim/skills.j
   r.h.run(0.5);
   assert.ok(r.u.skill.sp > sp0, 'the recovery starts again after it');
 });
+
+test('a timed skill holds the SP through the closing clip of its sequence group too (server/sim/skills.js end; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 지속형으로 적은 스킬)', () => {
+  // `endHolds`: after the 1 s of the skill, the group's closing ability plays its 2 s clip in the Skill state — still the
+  // skill ability's cast, so no SP until it ends
+  const { h, u } = field({ mode: 'state', time: 1, clip: 'Skill', dur: 2, hit: 1, max: 1 }, { kit: { kind: 'duration', duration: 1, endHolds: true } });
+  u.skill.gainSp(5, 'test');
+  h.step();
+  assert.ok(u.skill.active, 'the skill runs');
+  assert.ok(h.runUntil(() => !u.skill.active, 2), 'it ends after its time');
+  const t0 = h.b.time;
+  close(u.skillStateUntil, t0 + 2, 1 / 30 + 1e-9, 'the closing clip holds the Skill state');
+  h.run(u.skillStateUntil - h.b.time - 0.1);
+  assert.equal(u.skill.sp, 0, 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」: the closing clip is the skill ability\'s cast — no SP until it ends');
+  assert.equal(u.skill.gainSp(1, 'attack'), 0, 'nor an attack recovery');
+  h.run(1.1);
+  close(u.skill.sp, 1, 3 / 30 + 1e-9, 'the recovery starts again as the closing clip ends');
+});

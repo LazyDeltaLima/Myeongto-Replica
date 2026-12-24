@@ -266,7 +266,8 @@ test('item 39: 锏\'s S3 never moves a leader (every leader of the season), nor 
     const orig = h.b.displace.bind(h.b);
     h.b.displace = (e, ...a) => { const m = orig(e, ...a); if (e === boss) moved += m; return m; };
     for (let t = 0; t < 40 * 30; t++) { h.b.step(); if (u.alive && u.skill && !u.skill.active) u.skill.gainSp(999, 'test'); }
-    assert.ok(u.skill.activations >= 3, `${bossId}: S3 cast`);
+    // (two: 假想敌：胄 fells her before a third cast — the SP is held through her closing clip, docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」)
+    assert.ok(u.skill.activations >= 2, `${bossId}: S3 cast`);
     assert.equal(boss.s.massLevel, 10);
     assert.equal(moved, 0, `${bossId}: never displaced`);
     assert.deepEqual([boss.x, boss.y], at);

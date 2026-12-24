@@ -1456,14 +1456,22 @@ export class SkillRuntime {
     const own = this._endClipScale;
     let endScale = own > 0 && own < 1 ? Math.round(own * 1e4) / 1e4 : 1;
     const fire = this._closeFire, close = this.cast?.close, clipRest = this._endClipRest;
+    // those closing clips are still the skill ability's cast (a child of its sequence group, or its own end clip), so the
+    // skill is affecting and the SP stays held until that Skill state ends (_spHeld; docs/rules/sim.md 「스킬 능력이 시전
+    // 중이면 SP가 멈춘다」 지속형으로 적은 스킬)
     if (fire && close && u.alive) {
       this._enterSkillState({ action: close.begin + close.end });
       endScale = Math.round(openClosingCast(b, u, close, fire) * 1e4) / 1e4;
+      this._castHeld = Infinity;
     } else if (clipRest > 0 && u.alive) {
       this._enterSkillState({ action: clipRest });
+      this._castHeld = Infinity;
     } else if (hold && reason === 'duration' && u.alive && this.cast?.mode === 'state' && this.cast.dur > 0) {
       const t = typeof hold === 'number' ? { action: hold } : this.castTiming();
-      if (t.action > 0) this._enterSkillState(t);
+      if (t.action > 0) {
+        this._enterSkillState(t);
+        this._castHeld = Infinity;
+      }
     }
     if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
     b._buffCheck(u);   // OnSkillFinish
