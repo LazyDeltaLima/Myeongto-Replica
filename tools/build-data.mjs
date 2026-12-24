@@ -4598,7 +4598,7 @@ const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 's
  * for every summon's skill; a kit that still times its cast by hand joins here once it is read against its row.
  */
 const TOKEN_SKILL_CAST = new Set(['sktok_ironmn_pile3', 'sktok_wisdel_wward', 'sktok_cqbw_token', 'sktok_ebnhlz_token', 'sktok_necras_skeltn_3',
-  'sktok_weedy_token', 'sktok_bgsnow_1', 'sktok_bgsnow_2', 'sktok_bgsnow_3', 'sktok_nearl2_3']);
+  'sktok_weedy_token', 'sktok_bgsnow_1', 'sktok_bgsnow_2', 'sktok_bgsnow_3', 'sktok_nearl2_3', 'sktok_rosmon', 'sktok_beewax']);
 /**
  * A CastSkill's target trigger (`trig` of tools/assets/local-skill-cast.json, skill_cast.py trigger_entry) → the skill
  * record's `cast.trig`, which the automatic operations search before they cast the skill (`CastSkill.get_canCastCheck`;

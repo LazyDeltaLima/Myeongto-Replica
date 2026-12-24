@@ -3,8 +3,9 @@
 
 import { betterEnemyTiles, summonTiles } from '../shared/tier1.js';
 import {
-  num, tbb, grid, targetsInGrid, toggleBuff, skillActive, withDefaults,
+  num, tbb, grid, toggleBuff, skillActive, withDefaults,
 } from '../shared/tier4.js';
+import { appearStrike } from '../../tokens.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 export default withDefaults({
@@ -32,11 +33,11 @@ export default withDefaults({
             unit.mem.obelisk = ob;
             // (`src`: her — the render's plan for the 沙之碑's own skill cast, render/fx/kitofficial.js `obelisk`)
             battle.fx('obelisk', { x: ob.x, y: ob.y, id: ob.id, src: unit.id });
-            const tokGrid = grid(tok?.skill?.rangeGrid) || [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]];
-            for (const e of targetsInGrid(battle, ob, tokGrid)) {
-              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 2), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-              if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 1), source: unit });
-            }
+            // the 沙之碑's own appear skill (sktok_beewax, its numbers the token skill's): the ground enemies around it as it
+            // appears, struck a frame later — the stun, then her ATK at the strike × atk_scale, dealt by the 沙之碑
+            // (content/tokens.js appearStrike; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
+            const tbbs = tok?.skill?.bb || {};
+            appearStrike(battle, ob, { grid: grid(tok?.skill?.rangeGrid), amount: () => unit.s.atk * num(tbbs.atk_scale, 0), type: 'arts', stun: num(tbbs.stun, 0), fx: null });
           },
           onEnd({ battle, unit }) { battle.removeBuff(unit, 'beewax:keep'); },
         },

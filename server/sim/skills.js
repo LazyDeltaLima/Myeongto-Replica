@@ -1217,8 +1217,8 @@ export class SkillRuntime {
   /**
    * The time of the skill ability for this unit now (the client's `AbstractAnimatedAbility.get_cooldown` / `DoAttach` /
    * `UpdatePlaybackSpeed`): its time `t` — `time` 0 FROM_ATTACK_SPEED the unit's attack interval, 1 FROM_ANIMATION its
-   * clip (`DoAttach` writes `Entity.GetAnimationTime(_animKey)` into `_cooldown`; [ASSUMED] the attack interval when the
-   * skeleton has no such clip), 2 / 3 `cd` — is its cooldown; its clip plays scaled to `t` within [MIN_ANIM_SCALE,
+   * clip (`DoAttach` writes `Entity.GetAnimationTime(_animKey)` into `_cooldown` — 0 for no key or a key the skeleton
+   * lacks: `SpineAnimator.GetAnimationTimeInternal`; 沙之碑's `sktok_beewax`), 2 / 3 `cd` — is its cooldown; its clip plays scaled to `t` within [MIN_ANIM_SCALE,
    * `max`] as an attack's (ai.js attackTiming): `action` = scale × clip (no clip known: `t`), `strike` = its OnAttack
    * frame × scale (`wait` off: `pre` × scale; no OnAttack frame: the action's end). No skill ability: all 0. `scale`: the
    * clip's (`m_animScale`, the clip plays at 1 / scale; 1 without a clip).
@@ -1231,7 +1231,7 @@ export class SkillRuntime {
     out.scale = 1;
     if (!c || c.time == null) { out.action = 0; out.strike = 0; out.cooldown = 0; return out; }
     const k = this.castClip, dur = k ? k.dur : c.dur, hit = k ? k.hit : c.hit;
-    const t = c.time === 1 ? (dur ?? iv) : c.time === 2 || c.time === 3 ? c.cd : iv;
+    const t = c.time === 1 ? (dur ?? 0) : c.time === 2 || c.time === 3 ? c.cd : iv;
     let action = t, strike;
     if (dur) {
       let scale = t / dur;

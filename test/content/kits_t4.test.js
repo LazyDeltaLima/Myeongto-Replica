@@ -200,10 +200,21 @@ test('蜜蜡 S2: obelisk on a melee tile in range, 200 % ATK arts + 1 s stun on 
   assert.ok(h.b.grid.canStand(ob.tileR, ob.tileC), 'melee tile');
   assert.deepEqual([ob.tileR, ob.tileC], [9, 7], 'the tile an enemy stands on (tier1 betterEnemyTiles)');
   assert.ok(u.rangeKeys.includes(ob.tileR * COLS + ob.tileC), 'inside her range');
-  const burst = dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst'));
-  assert.equal(burst.length, 1);
+  // the burst is the 沙之碑's own appear skill (sktok_beewax): nothing on the tick it appears, then — one frame later — the
+  // stun first and the damage after it, dealt by the 沙之碑 with her ATK (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」
+  // 소환물의 스킬 등장 스킬 둘; content/tokens.js appearStrike)
+  const bursts = () => noisy(h, 'damaged').filter((c) => c.dmg?.tags?.includes('burst'));
+  assert.equal(bursts().length, 0, 'no burst on the tick the 沙之碑 appears');
+  assert.ok(!e.s.flags.stun, 'nor its stun');
+  h.step();
+  const burst = bursts();
+  assert.equal(burst.length, 1, 'the burst, one frame later');
+  assert.ok(burst[0].source === ob, 'dealt by the 沙之碑');
+  assert.equal(dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst')).length, 0, 'not by her');
   approx(burst[0].amount, u.s.atk * bb.atk_scale, 1e-6);
-  assert.ok(noisy(h, 'statusApplied').some((c) => c.target === e && c.status === 'stun' && c.duration === bb.stun));
+  const stunAt = noisy(h, 'statusApplied').findIndex((c) => c.target === e && c.status === 'stun' && c.duration === bb.stun);
+  assert.ok(stunAt >= 0, 'the stun');
+  assert.ok(e.findBuff('stun') && burst[0].target === e, 'on the enemy it struck');
   assert.equal(u.findBuff('beewax:regen'), null, 'no regen during the skill');
   const tokDur = h.b.data.getToken('token_10011_beewax_oblisk', u.defId).talents[0].bb.duration;
   h.run(tokDur + 0.2);

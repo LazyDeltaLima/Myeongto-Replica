@@ -79,10 +79,19 @@ test('沙之碑: appears with owner ATK × atk_scale arts + stun on the 3×3 aro
   const [near, far] = h.enemies();
   const ob = h.b.spawnToken(h.unit('test_owner'), TOKEN_IDS.obelisk, 10, 6);
   const bb = tokDef(TOKEN_IDS.obelisk, 'test_owner').skill.bb;
-  approx(1e7 - near.hp, 1000 * bb.atk_scale, 1e-9, 'burst');
+  // its skill sktok_beewax is cast as it appears; the skill ability has no clip and the time of one (`_timeMode` 1): 0, so
+  // its strike comes after the one frame every ability waits at the least (the skill record's `cast`: tools/build-data.mjs
+  // TOKEN_SKILL_CAST — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
+  assert.deepEqual([ob.skill.cast?.mode, ob.skill.cast?.time, ob.skill.cast?.dur], ['free', 1, null], 'the token skill\'s cast record');
+  assert.equal(ob.skill.castTiming().strike, 0, 'no clip: the ability\'s time is 0, not an attack interval');
+  assert.ok(!near.s.flags.stun && near.hp === 1e7, 'nothing as it appears: the ability has not struck yet');
+  const t0 = h.b.time;
+  assert.ok(h.runUntil(() => near.s.flags.stun, 1), 'the strike');
+  approx(h.b.time - t0, 2 / 30, 1e-6, 'the step after the one it appeared in (spawned here between two steps)');
+  approx(1e7 - near.hp, 1000 * bb.atk_scale, 1e-9, 'burst, one frame after it appears');
   assert.equal(far.hp, 1e7, 'outside the 3×3');
   assert.ok(near.s.flags.stun);
-  approx(near.findBuff('stun').timeLeft, bb.stun, 1e-9);
+  approx(near.findBuff('stun').timeLeft, bb.stun, 0.04);
   assert.equal(ob.s.blockCnt, 3);
   h.runUntil(() => !ob.alive, 25);
   approx(ob.deathAt - ob.deployedAt, 20, 0.01);
@@ -100,8 +109,10 @@ test('迷迭香的战术装备: stuns around on appear; enemies it blocks lose t
   assert.equal(e.s.def, 140);
   // appear stun on a second one spawned next to the blocked enemy
   const g2 = h.b.spawnToken(h.unit('test_owner'), TOKEN_IDS.rosmonGear, 10, 7);
-  assert.ok(g2 && e.s.flags.stun, 'stunned on appear');
-  approx(e.findBuff('stun').timeLeft, tokDef(TOKEN_IDS.rosmonGear, 'test_owner').skill.bb.stun, 1e-9);
+  assert.ok(g2 && !e.s.flags.stun, 'not as it appears: its skill ability strikes a frame later (sktok_rosmon, as 沙之碑\'s)');
+  h.step(2);   // (spawned between two steps: the step it appears in, then the frame)
+  assert.ok(e.s.flags.stun, 'stunned one frame after it appears');
+  approx(e.findBuff('stun').timeLeft, tokDef(TOKEN_IDS.rosmonGear, 'test_owner').skill.bb.stun, 0.04);
   h.runUntil(() => !gear.alive, 30);
   approx(gear.deathAt - gear.deployedAt, 25, 0.01);
   checkInvariants(h.b);
@@ -1097,9 +1108,10 @@ test('elite numbers: 沙之碑 230 %/1.5 s, 香槟炸弹 170 %, 纸偶 its ATK �
     return { h, o, t, e: h.enemy('enemy_dummy') };
   };
   {
-    const { o, t, e } = burstOf('chess_char_4_05_b', TOKEN_IDS.obelisk, 10, 6, [10, 7]);
+    const { h, o, t, e } = burstOf('chess_char_4_05_b', TOKEN_IDS.obelisk, 10, 6, [10, 7]);
+    h.step(2);   // (its strike comes a frame after it appears)
     approx(1e7 - e.hp, o.s.atk * 2.3, 1e-9, '沙之碑 elite');
-    approx(e.findBuff('stun').timeLeft, 1.5, 1e-9);
+    approx(e.findBuff('stun').timeLeft, 1.5, 0.04);
     assert.equal(t.base.def, 546);
   }
   {

@@ -307,8 +307,8 @@ function enemiesOnKeys(battle, keys) {
 
 /**
  * Appear burst: damage (optional) + status (optional) on the enemies of `grid` around the token. Returns victims. Ground
- * enemies only: the official selectors of all four — 沙之碑 (蜜蜡 S2), 迷迭香的战术装备, “耀阳” (`sktok_*` `_targetMotion` WALK) and
- * 纸偶 (kazema_standin[damage] WALK_ONLY).
+ * enemies only: the official selectors of all four — 沙之碑 (蜜蜡 S2), 迷迭香的战术装备, “耀阳” (`sktok_*` `_targetMotion` WALK:
+ * appearStrike below and radiantSword, by their skill prefabs' cast) and 纸偶 (kazema_standin[damage] WALK_ONLY).
  * @param {Battle} battle @param {Unit} unit
  * @param {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, amount?: number, type?: string, stun?: number, hits?: number,
  *   source?: Unit | null, fx?: string }} opts
@@ -322,6 +322,36 @@ function burst(battle, unit, { grid, amount = 0, type = 'phys', stun = 0, hits =
   }
   battle.fx(fx, { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n: victims.length });
   return victims;
+}
+
+/**
+ * The appear skill of 沙之碑 and 迷迭香的战术装备 (`sktok_beewax` / `sktok_rosmon`, 공식 클라에서 확인: an AppearSkill — cast once
+ * as the token is born — whose skill ability is a MeleeAttack with `_waitForAttackEvent`, no clip and `_timeMode` 1, the
+ * length of a clip it does not have: 0). The ground enemies of `grid` are taken as the cast starts and struck when the
+ * ability's wait for its attack event is over — the skill record's `cast` (skills.js castTiming), and one frame at the
+ * least (the wait is max(1, round(time ÷ frame)) fixed frames). Each of them still alive then gets the ability's
+ * `_activeBuffs` first, the stun, and then its damage (`amount()`, asked at the strike), dealt by the token. A token that
+ * left before its strike took the ability with it. `fx` null: the caller's own event stands for the cast (蜜蜡's kit,
+ * which places the 沙之碑 with a kit of its own). docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬.
+ * @param {Battle} battle @param {Unit} unit
+ * @param {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, amount?: (() => number) | null, type?: string, stun?: number, fx?: string | null }} opts
+ */
+export function appearStrike(battle, unit, { grid, amount = null, type = 'phys', stun = 0, fx = 'summonBurst' }) {
+  // (selectable ground enemies: the range effects' rule, docs/rules/diy.md 체크리스트)
+  const picked = enemiesOnKeys(battle, absoluteRangeKeys(grid || GRID_3X3, unit.tileR, unit.tileC, unit.dir, 0)).filter((e) => canTargetEnemy(unit, e, null));
+  const seq = unit.deploySeq;
+  battle.after(Math.max(TICK, unit.skill ? unit.skill.castTiming().strike : 0), () => {
+    if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
+    const dmg = amount ? amount() : 0;
+    let n = 0;
+    for (const e of picked) {
+      if (!e.alive) continue;
+      n++;
+      if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
+      if (dmg > 0 && e.alive) battle.dealDamage(unit, e, { amount: dmg, type, isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
+    }
+    if (fx) battle.fx(fx, { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n });
+  }, { owner: unit });
 }
 
 /**
@@ -645,7 +675,8 @@ function obelisk(bb, raw, def) {
     trait: { noAttack: true }, // a blocking pillar (the 蜜蜡 kit's obelisk does not attack either) [ASSUMED]
     install(battle, unit) {
       onDeploy(battle, unit, () => {
-        burst(battle, unit, { grid, amount: ownerAtk(unit) * num(bb.atk_scale, 0), type: 'arts', stun: num(bb.stun, 0), source: unit });
+        // (the owner's ATK at the strike: the prefab's SetAtkScaleAsHostBasedFixed)
+        appearStrike(battle, unit, { grid, amount: () => ownerAtk(unit) * num(bb.atk_scale, 0), type: 'arts', stun: num(bb.stun, 0) });
         scheduleLifetime(battle, unit, life);
       });
     },
@@ -662,7 +693,7 @@ function rosmonGear(bb, raw, def) {
     trait: { noAttack: true },
     install(battle, unit) {
       onDeploy(battle, unit, () => {
-        burst(battle, unit, { grid: def?.skill?.rangeGrid ?? GRID_3X3, stun: num(bb.stun, 0), fx: 'summonStun' });
+        appearStrike(battle, unit, { grid: def?.skill?.rangeGrid ?? GRID_3X3, stun: num(bb.stun, 0), fx: 'summonStun' });
         scheduleLifetime(battle, unit, life);
       });
       if (defFlat !== 0) {
