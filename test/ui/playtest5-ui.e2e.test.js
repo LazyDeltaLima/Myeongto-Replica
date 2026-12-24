@@ -11,7 +11,8 @@
 //     798×366 with a 41 px left inset had the page covered the cutout) and at desktop 16:9 / 16:10 / 3:2 / 21:9, where
 //     the official shop camera is unchanged at 1920×1080. Each tile top's projected quad is
 //     sampled on a 24 × 24 grid with elementFromPoint (every HUD element hit-testable); a sample counts as covered
-//     when the element there paints (background, border, text, image) — v2.3 left 71 % of bench pads 4–9 free at
+//     when the element there paints (background, border, text, image; not the shop shadow's faint top edge, which must
+//     let the press through) — v2.3 left 71 % of bench pads 4–9 free at
 //     844×390, 49 % at 800×360 and 54 % at 756×366 (the user's screenshot: pads 3–9 about half covered).
 //  9  an armed shop card (first tap of the two-tap buy) at 756×366 rises ≤ 5 px above the bar and covers ≤ 4 px of
 //     the bench pads' near corners (accepted, ui/fieldHost.js hudBands)
@@ -87,12 +88,17 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
   /** Free fraction of each tile top of the listed board tiles (board coordinates; the boss prep maps them itself). */
   const freeFractions = (page, tiles) => page.evaluate((tiles) => {
     const view = globalThis.__SP_VIEW__.raw;
+    // the official shop row's padding above its cards shows only the faint edge of the bar's shadow: it covers nothing as
+    // long as the press goes through it to the pad (css/shop-art.css; read before every HUD element is made hit-testable)
+    const row = document.querySelector('.shopbar.has-shop-art .shopbar__row');
+    const shadowEnd = row && getComputedStyle(row).pointerEvents === 'none' ? row.querySelector('.lvcard').getBoundingClientRect().top : -Infinity;
     const st = document.createElement('style');
     st.textContent = '.gm__hud, .gm__hud * { pointer-events: auto !important; }';
     document.head.appendChild(st);
     const clear = (c) => !c || c === 'transparent' || /rgba\([^)]*,\s*0\)$/.test(c);
-    const paints = (el) => {
+    const paints = (el, y) => {
       if (!el || el.tagName === 'CANVAS' || el.closest('.gm__field')) return false;
+      if (el === row && y < shadowEnd) return false;
       // accepted: on a phone the official bond strip's tab lies over the far edge of back-row tile 5 (css/hud-art.css)
       if (el.closest('.has-hud-fold .bonds-toggle')) return false;
       const cs = getComputedStyle(el);
@@ -121,7 +127,7 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
         const x = x0 + (x1 - x0) * (i + 0.5) / N, y = y0 + (y1 - y0) * (j + 0.5) / N;
         if (!inside(t.poly, x, y)) continue;
         n++;
-        if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && !paints(document.elementFromPoint(x, y))) free++;
+        if (x >= 0 && y >= 0 && x < innerWidth && y < innerHeight && !paints(document.elementFromPoint(x, y), y)) free++;
       }
       return { r, c, free: n ? free / n : 0, s: t.s };
     });

@@ -16,6 +16,10 @@
   gap: calc(var(--u) * 6); padding: calc(var(--u) * 10) calc(var(--u) * 6) calc(var(--u) * 6);
   background: var(--sa-shadow-total) center bottom / 100% 100% no-repeat; border: 0; box-shadow: none;
 }
+/* The row's box is only the shadow: its top edge (α ≈ 1–7 / 255) lies on the bench pads' near edge on a 21:9 screen, and
+   the pads take the press there. The parts in the row take their own. */
+.shopbar.has-shop-art .shopbar__row { pointer-events: none; }
+.shopbar.has-shop-art .shopbar__row > * { pointer-events: auto; }
 .shopbar.has-shop-art .shopbar__row::before { display: none; }
 .shopbar.has-shop-art .shopbar__cards, .shopbar.has-shop-art .shopbar__item, .shopbar.has-shop-art .shopbar__rwcards { gap: calc(var(--u) * 6); }
 .shopbar.has-shop-art .shopbar__item { padding-left: 0; border-left: 0; }
