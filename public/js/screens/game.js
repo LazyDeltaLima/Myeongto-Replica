@@ -89,6 +89,7 @@ import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { TileToast } from '../ui/tileToast.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
 import { ChoiceOverlay } from '../ui/choiceOverlay.js';
+import { heldPicks } from '../ui/ascensionPicks.js';
 import { EnemyDrawer } from '../ui/enemyDrawer.js';
 import { Ticker } from '../ui/ticker.js';
 import { EmoteWheel } from '../ui/emotes.js';
@@ -462,6 +463,8 @@ function MatchScreen() {
     aliveRef.current = alive;
   }, [alive]);
   const watchingOther = !!watching && watching !== home && watching !== ownFieldId(myId);
+  // the teammate whose own field is watched (its 临界 card and relics head the 强化效果 list, as its effects fill it)
+  const watchedPid = watchingOther && typeof watching === 'string' && watching.startsWith('n:') ? watching.slice(2) : null;
   // watching a teammate's prep board: the 本局信息 drawer shows THEIR 策略 in place of one's own (user playtest #2 item 2)
   const scoutPid = watchingOther && field?.prep && typeof field.fieldId === 'string' && field.fieldId.startsWith('n:') ? field.fieldId.slice(2) : null;
   const scoutBandId = scoutPid ? ownerBandId(pub, scoutPid) : null;
@@ -2029,7 +2032,8 @@ function MatchScreen() {
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
         pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt} onTimerWarn=${timerCue}
         pause=${canPause || paused ? { show: canPause, paused, busy: pauseBusy, onToggle: () => togglePause(!paused) } : null}
-        live=${liveLpNow} spectator=${spectator} watchingOther=${watchingOther} effects=${watchingOther && field ? (field.effects ?? null) : priv?.effects} />
+        live=${liveLpNow} spectator=${spectator} watchingOther=${watchingOther} effects=${watchingOther && field ? (field.effects ?? null) : priv?.effects}
+        picks=${heldPicks(watchingOther ? players.find((p) => p.playerId === watchedPid) : priv, pub)} />
       ${/* the in-match 重新开始 vote, under the bond strip (ui/restartVote.js) */ ''}
       <${RestartVoteBanner} pub=${pub} myId=${myId} />
       <${SurrenderVoteBanner} pub=${pub} myId=${myId} />

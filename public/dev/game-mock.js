@@ -36,6 +36,7 @@ const BAND_SKILL = params.get('bandSkill') || null;
 const COMMAND = Number.parseInt(params.get('command') ?? '', 10) || 0; // ?command=<n>: a 更换指令 choice of n 指令 open at the start
 const ASC = (params.get('asc') || '').split(',').filter(Boolean); // ?asc=<ids>: a 临界 pick of these cards / relics open (mockAscensionPick)
 const TOOK = params.get('took');
+const HELD = params.get('held'); // ?held=1: a 临界 match at round 11, every player holding a card and three relics (mockAscensionHeld); 8 = an 8-player room
 const STAGE_ID = params.get('stage') || (SEASON === 'act3autochess' ? 'act3autochess_m01' : 'act2autochess_m01'); // local patch: ?stage= (e.g. a desert stage)
 // ?theme=ac_n_iron: the official UI theme (settings.uiTheme; it shows in a 规程 room: ?season=act3autochess), ?themeMotion=0
 // still (ui/prefab/, docs/rules/ui.md 「우르수스 단결단 테마 HUD」)
@@ -221,6 +222,25 @@ function mockAscensionPick(priv, pub) {
   priv.canReady = false;
   pub.players.forEach((p, i) => { if (i === 1 || i === 2) { p.choosing = i === 1 ? 'relic' : 'enemyCard'; p.ready = false; p.status = 'acting'; } });
 }
+/**
+ * A 临界 match in its last card's rounds (?held=1 | 8): what every player holds, as Match.ascensionView sends it — the own
+ * in m.private, everybody's in the rows of m.public; `relicNow` of the relics that add up.
+ */
+const MOCK_HELD = [
+  ['asc3_2_delay', ['rogue_3_relic_fight_29', 'rogue_1_relic_q27', 'rogue_6_relic_artifact_7'],
+    { rogue_3_relic_fight_29: { stat: 'aspd', value: 45, n: 3, max: 5 }, rogue_1_relic_q27: { stat: 'aspd', value: 15 }, rogue_6_relic_artifact_7: { stat: 'atk', value: 0.374 } }],
+  ['asc3_1_sentinel_add', ['rogue_1_relic_a20', 'rogue_5_relic_legacy_162', 'rogue_1_relic_a23'], { rogue_5_relic_legacy_162: { stat: 'atkFinal', value: 0.16 } }],
+  ['asc3_3_count', ['rogue_1_relic_a08', 'rogue_2_relic_fight_158', 'rogue_3_relic_fight_8'], { rogue_2_relic_fight_158: { stat: 'atkDef', value: 1 } }],
+  ['asc3_1_defUp', ['rogue_1_relic_r30', 'rogue_1_relic_q35'], { rogue_1_relic_q35: { used: true } }],
+];
+function mockAscensionHeld(priv, pub) {
+  pub.round = 11;
+  pub.difficulty = 'ABYSS';
+  if (HELD === '8') pub.players.push(...pub.players.slice(0, 4).map((p, i) => ({ ...p, playerId: `x${i}`, seat: 4 + i })));
+  pub.players.forEach((p, i) => { const [card, relics, relicNow] = MOCK_HELD[i % MOCK_HELD.length]; Object.assign(p, { enemyCards: [card], relics, relicNow }); });
+  const own = pub.players.find((p) => p.playerId === priv.playerId) || pub.players[0];
+  Object.assign(priv, { enemyCards: own.enemyCards, relics: own.relics, relicNow: own.relicNow });
+}
 const ascensionChoice = (kind, records, round) => ({ id: `mock.choice.${nextUid()}`, round, kind, choiceEvent: null, sourceItemId: null,
   cards: records.map(({ id, grade, name }) => ({ kind, id, grade, name })) });
 
@@ -332,6 +352,7 @@ function buildState() {
   if (VARIANTS.has('boss') || VARIANTS.has('bossR')) pub.round = pub.bossRound;
   if (COMMAND) { priv.personalChoice = mockCommandChoice(priv, COMMAND, pub.round); priv.canReady = false; }
   if (ASC.length) mockAscensionPick(priv, pub);
+  if (HELD) mockAscensionHeld(priv, pub);
   S = { stage, pub, priv, layers: {}, battle: null, pool, requests: [] };
 }
 

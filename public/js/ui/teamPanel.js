@@ -259,7 +259,7 @@ export function TeamPanel({ pub, myId, watching, bubbles, onWatch, compact = fal
         ${bubble ? html`<${EmoteBubble} key=${bubble.seq} id=${bubble.id} set=${bubble.set} class="team__bubble" />` : null}
       </div>`;
     })}
-    ${open && geo ? html`<${PlayerDetail} players=${players} myId=${myId} geo=${geo} bondBacks=${bondBacks} look=${look} onLook=${bandLookAct} />` : null}
+    ${open && geo ? html`<${PlayerDetail} players=${players} myId=${myId} geo=${geo} bondBacks=${bondBacks} look=${look} onLook=${bandLookAct} pub=${pub} />` : null}
     ${after}
   </aside>`];
 }

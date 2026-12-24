@@ -418,12 +418,30 @@ const enemyHp = (battle, h) => onEnemies(battle, h, (e, share) => {
   e.markDirty();
   e.hp = e.s.maxHp;
 });
+/**
+ * What the relics that add up through the match are worth, from the holder's record: the one place both the battle
+ * (BATTLE_RELICS) and what the screens show as a relic's value now (relicNow) take the number from.
+ * @type {Readonly<Record<string, (v: AscensionRelic['values'], held: HeldRelic, round?: number) => number>>}
+ */
+const STACKS = Object.freeze({
+  // 投币玩具 / 骑士戒律·新编 / 金酒之杯: ASPD by the round's payments
+  spent: (v, held) => v.aspd * Math.floor(count(held.spent) / v.funds),
+  // Friston.P: the perfect battles counted, then their ASPD
+  perfects: (v, held) => Math.min(v.max, count(held.perfects)),
+  perfectAspd: (v, held) => v.aspd * STACKS.perfects(v, held),
+  // 仇名录: ATK by the knock-outs (the battle goes on counting: `n`)
+  kills: (v, held, n = count(held.kills)) => Math.min(v.max, v.atk * n),
+  // 得胜琴: final ATK by the LP lost
+  lost: (v, held) => Math.min(v.max, v.atkFinal * count(held.lost)),
+  // 生还者合约: the rounds since the pick, each had its battle
+  survived: (v, held, round = held.round) => v.stat + v.step * Math.max(0, round - held.round),
+});
+
 /** “黑夜呢喃” / 镶金骨骰 / 《大静谧》: the leader pool's too (server/match/finalAssault.js leaderHpMul). */
 export const ENEMY_HP_RELICS = ['rogue_1_relic_a09', 'rogue_1_relic_a08', 'rogue_1_relic_a10'];
 
 /** 投币玩具 / 骑士戒律·新编 / 金酒之杯: the round's payments (PlayerState.round.spent, battleHeld), a sale not taken off. */
-const spentAspd = (/** @type {Battle} */ battle, /** @type {Holding} */ h) =>
-  aspdForAll(battle, h, h.relic.values.aspd * Math.floor(count(h.held.spent) / h.relic.values.funds));
+const spentAspd = (/** @type {Battle} */ battle, /** @type {Holding} */ h) => aspdForAll(battle, h, STACKS.spent(h.relic.values, h.held));
 /** The relics whose effect reads what the round spent. */
 const SPENT_RELICS = ['rogue_1_relic_q26', 'rogue_1_relic_q27', 'rogue_1_relic_q28'];
 
@@ -541,7 +559,7 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_3_relic_fight_8: randomOp((v) => ({ own: { atk: v.stat, def: v.stat, hp: v.stat }, blockCnt: v.block })),
   // the rounds since the pick: each had its battle
   rogue_2_relic_fight_158: randomOp((v, battle, h) => {
-    const stat = v.stat + v.step * Math.max(0, battle.round - h.held.round);
+    const stat = STACKS.survived(v, h.held, battle.round);
     return { own: { atk: stat, def: stat } };
   }),
   // 无惧之刃: among equal tiers the client's profession order, then the character id (CSpecificTargetAttributeCost)
@@ -664,7 +682,7 @@ export const BATTLE_RELICS = Object.freeze({
   [GRUDGES](battle, h) {
     const v = h.relic.values, ops = playerOps(battle, h.playerId);
     let n = count(h.held.kills);
-    const put = () => buffOps(battle, h, ops, directMods({ atk: Math.min(v.max, v.atk * n) }));
+    const put = () => buffOps(battle, h, ops, directMods({ atk: STACKS.kills(v, h.held, n) }));
     buffOps(battle, h, ops, { own: { atk: v.atkFinal } });
     if (n) put();
     onKnockOut(battle, h, () => { if (v.atk * n++ < v.max) put(); });
@@ -672,7 +690,7 @@ export const BATTLE_RELICS = Object.freeze({
   // 得胜琴: the LP lost since the pick (PREP_RELICS counts them)
   rogue_5_relic_legacy_162(battle, h) {
     const v = h.relic.values, lost = count(h.held.lost);
-    if (lost) buffOps(battle, h, playerOps(battle, h.playerId), { own: { atk: Math.min(v.max, v.atkFinal * lost) } });
+    if (lost) buffOps(battle, h, playerOps(battle, h.playerId), { own: { atk: STACKS.lost(v, h.held) } });
   },
   // 冰结的躯壳: damage that reached the HP / “绽放”
   rogue_3_relic_fight_4: (battle, h) => onHurt((u, { type, amount }, v) => { if (type !== 'element' && amount > 0 && isGroundOp(u)) forAWhile(battle, h, u, { aspd: v.aspd }); })(battle, h),
@@ -818,7 +836,7 @@ export const BATTLE_RELICS = Object.freeze({
   },
 
   // Friston.P: the perfect battles since the pick (PREP_RELICS counts them)
-  rogue_3_relic_fight_29: (battle, h) => aspdForAll(battle, h, h.relic.values.aspd * Math.min(h.relic.values.max, count(h.held.perfects))),
+  rogue_3_relic_fight_29: (battle, h) => aspdForAll(battle, h, STACKS.perfectAspd(h.relic.values, h.held)),
 });
 
 /** @type {MetaHandlers} 古旧钱币 / 无瑕宝玉 */
@@ -892,6 +910,29 @@ export const battleHeld = (ps, held, fought = null) => ({
   ...(LAYER_RELICS.includes(held.id) ? { layers: topLayers(ps) } : null),
   ...(fought && held.id === GRUDGES ? { kills: count(held.kills) + opKills(fought) } : null),
 });
+
+/**
+ * What a held relic that adds up is worth now, for the screens (Match.ascensionView): `stat` names what it adds
+ * (public/js/ui/ascensionPicks.js relicNowText words it), `value` how much — a ratio but for 'aspd' —, `n` / `max` the
+ * times counted of a relic that counts them; `used` for “时光之末” once it saved the player. null for a relic that
+ * does not add up, and for what only adds up within a battle (刻勋之手, 《拳经三问》).
+ * @typedef {{ stat: 'aspd' | 'atk' | 'atkFinal' | 'atkDef', value: number, n?: number, max?: number } | { used: true }} RelicNow
+ * @param {PlayerState} ps @param {HeldRelic} stored the player's record @param {number} round the round whose battle comes next
+ * @returns {RelicNow | null}
+ */
+export function relicNow(ps, stored, round) {
+  const v = ascensionRelic(stored.id)?.values, held = battleHeld(ps, stored);
+  if (!v) return null;
+  if (SPENT_RELICS.includes(held.id)) return { stat: 'aspd', value: STACKS.spent(v, held) };
+  switch (held.id) {
+    case 'rogue_3_relic_fight_29': return { stat: 'aspd', value: STACKS.perfectAspd(v, held), n: STACKS.perfects(v, held), max: v.max };
+    case GRUDGES: return { stat: 'atk', value: STACKS.kills(v, held) };
+    case 'rogue_5_relic_legacy_162': return { stat: 'atkFinal', value: STACKS.lost(v, held) };
+    case 'rogue_2_relic_fight_158': return { stat: 'atkDef', value: STACKS.survived(v, held, round) };
+    case 'rogue_1_relic_q35': return held.used ? { used: true } : null;
+    default: return null;
+  }
+}
 
 /**
  * The leaks of a normal battle that 《杜林地上环游记》 may leave uncounted: a client's result reports no more

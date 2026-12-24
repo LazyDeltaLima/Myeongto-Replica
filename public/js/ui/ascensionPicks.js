@@ -4,13 +4,15 @@
 // The grade is never a word: its colour (theme.css --grade-1 … 3, set as --grade by `data-grade`) and how many of the
 // three slanted bars are filled. Looks: css/screens/game-panels.css 「临界 picks」; both parts are sized by the font size /
 // box of the place that shows them.
+// In the match (docs/rules/ui.md 「임계 판 안 표시」): heldPicks reads what a player holds now, PickRow is its row of the
+// active-effects list — the list's own row (ui/effectsList.js), also what a cell of the 队员信息 dialog opens.
 
 import { html } from './components.js';
 import { Img, GIcon } from './gameComponents.js';
 import { enemyIconUrl, uiUrl } from './assetUrls.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
-import { ASCENSION_GRADES, ASCENSION_PICKS, enemyCard } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
 
 /** @import { EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
@@ -97,4 +99,67 @@ export function PickArt({ kind, id, class: cls = '' }) {
   const srcs = relic ? artUrls('relic', relic.id) : [card?.rule.kind === 'raid' ? enemyIconUrl(m, card.rule.enemy) : null];
   const art = srcs.reduceRight((fallback, src) => html`<${Img} src=${src} fallback=${fallback} />`, html`<${GIcon} name=${relic ? 'bolt' : 'target'} />`);
   return html`<span class=${`pickart ${cls}`} data-grade=${rec.grade}>${emblem ? html`<i class="pickart__emblem" style=${`--emblem:url("${emblem}")`}></i>` : art}</span>`;
+}
+
+/**
+ * What a relic that adds up is worth now, in words and as the short figure of a picture's corner (null: 「已使用」 has no
+ * figure); null for a relic without such a value. The number is the server's (m.private / m.public `relicNow`, server/sim/content/relics.js relicNow).
+ * @typedef {{ stat?: string, value?: number, n?: number, max?: number, used?: boolean }} RelicNow
+ * @param {RelicNow | null | undefined} now @returns {{ text: string, short: string | null } | null}
+ */
+export function relicNowText(now) {
+  if (!now) return null;
+  if (now.used) return { text: t('已使用'), short: null };
+  const value = Number(now.value);
+  const word = NOW_TEXT[/** @type {string} */ (now.stat)];
+  if (!word || !Number.isFinite(value)) return null;
+  const flat = now.stat === 'aspd';
+  const text = t(word, { value: flat ? value : pct(value) });
+  return { text: Number.isFinite(now.max) ? t('{text}（{n}/{max}次）', { text, n: now.n ?? 0, max: now.max }) : text,
+    short: flat ? `+${value}` : `+${Math.round(value * 100)}%` };
+}
+/** `stat` of a relic's value now → its words. @type {Readonly<Record<string, string>>} */
+const NOW_TEXT = Object.freeze({ aspd: N_('当前攻击速度+{value}'), atk: N_('当前攻击力+{value}%'), atkFinal: N_('当前最终攻击力+{value}%'), atkDef: N_('当前最终攻击力与防御力+{value}%') });
+
+/**
+ * What a player holds in a 临界 match now: the enemy card that plays in the round (the card of the last pick, through its
+ * rounds; none in a leaders' round — the Final Assault and the Hidden Core play no card) and the relics, each with its
+ * value now. null outside a 临界 match (the fields are absent) and for a player who holds nothing yet.
+ * @typedef {{ card: EnemyCard | null, relics: Array<{ relic: AscensionRelic, now: RelicNow | null }>, size: number }} HeldPicks
+ * @param {Record<string, unknown> | null | undefined} holder m.private or a row of m.public players (`enemyCards`, `relics`, `relicNow`)
+ * @param {{ round?: number, bossRound?: number, hiddenRound?: number } | null | undefined} pub
+ * @returns {HeldPicks | null}
+ */
+export function heldPicks(holder, pub) {
+  if (!holder || !Array.isArray(holder.enemyCards) || !Array.isArray(holder.relics)) return null;
+  const round = Number(pub?.round);
+  const leaders = round === pub?.bossRound || round === pub?.hiddenRound;
+  const card = leaders ? null : holder.enemyCards.map(enemyCard).find((c) => c && pickPlaysIn(c.pick, round)) ?? null;
+  const nows = /** @type {Record<string, RelicNow>} */ (holder.relicNow && typeof holder.relicNow === 'object' ? holder.relicNow : {});
+  const relics = holder.relics.map(ascensionRelic).filter((r) => !!r).map((relic) => ({ relic, now: nows[relic.id] ?? null }));
+  const size = (card ? 1 : 0) + relics.length;
+  return size ? { card, relics, size } : null;
+}
+
+/**
+ * A held card or relic as a row of the active-effects list (the official autochess_hud_buff_item, ui/effectsList.js): the
+ * picture cell in its grade's colour, the name, the grade's bars, what it is (a card: with its rounds), what it does, and
+ * under it a relic's value now. Nothing for an unknown id.
+ * @param {{ kind: string, id: string | null | undefined, now?: RelicNow | null }} props kind: 'enemyCard' | 'relic'
+ */
+export function PickRow({ kind, id, now = null }) {
+  const card = kind === 'enemyCard' ? enemyCard(id) : null;
+  const relic = kind === 'relic' ? ascensionRelic(id) : null;
+  const rec = card || relic;
+  if (!rec) return null;
+  const worth = relic ? relicNowText(now) : null;
+  return html`<li class="buffs__row buffs__row--pick" data-pick=${rec.id}>
+    <span class="buffs__icon buffs__icon--pick"><${PickArt} kind=${kind} id=${rec.id} class="buffs__pickart" /></span>
+    <div class="buffs__text">
+      <p class="buffs__head"><b class="buffs__name">${t(rec.name)}</b><${GradeMark} grade=${rec.grade} class="buffs__grade" />
+        <span class="buffs__kind">${card ? `${t('敌人强化卡')} / ${enemyCardRounds(card)}` : t('藏品')}</span></p>
+      <p class="buffs__desc">${card ? enemyCardText(card).text : relicText(/** @type {AscensionRelic} */ (relic), { solo: true }).text}</p>
+      ${worth ? html`<p class="buffs__now">${worth.text}</p>` : null}
+    </div>
+  </li>`;
 }

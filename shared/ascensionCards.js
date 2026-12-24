@@ -29,6 +29,9 @@ export const ASCENSION_PICKS = Object.freeze([
 /** The pick (1–3) the prep of `round` opens, 0 for none. @param {number} round */
 export const ascensionPickOf = (round) => ASCENSION_PICKS.findIndex((p) => p.round === round) + 1;
 
+/** Is `round` one of the rounds the card of `pick` (1–3) plays in? @param {number} pick @param {number} round */
+export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick - 1]; return !!span && round >= span.round && round <= span.to; };
+
 /**
  * What a card does to the wave.
  * (server/match/waves.js cardWave plays count / elite / raid; its grantSpawns marks the enemies of a grant and

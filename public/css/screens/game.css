@@ -408,7 +408,7 @@
 }
 .buffs__btn.has-sprite { border: 0; border-radius: 0; background: var(--buff-sprite) center / 100% 100% no-repeat; padding-right: calc(var(--bu) * 6); }
 .buffs__ic { width: calc(var(--bu) * 20); height: calc(var(--bu) * 20); color: #03fbb9; }
-.buffs__n { min-width: calc(var(--bu) * 24); text-align: center; font-size: calc(var(--bu) * 19); line-height: 1; color: var(--buff-n, #03fbb9); }
+.buffs__n { min-width: calc(var(--bu) * 24); text-align: center; font-size: calc(var(--bu) * 19); line-height: 1.45; color: var(--buff-n, #03fbb9); }
 .buffs.is-open .buffs__btn:not(.has-sprite) { background: #03fbb9; }
 .buffs.is-open .buffs__n, .buffs.is-open .buffs__ic { color: var(--buff-n, #02140f); }
 .buffs__btn:hover { filter: brightness(1.15); }
@@ -432,9 +432,18 @@
 .buffs__icon .icon { width: 50%; height: 50%; color: var(--mint-500); }
 .buffs__text { min-width: 0; }
 .buffs__head { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--bu) * 8); }
-.buffs__name { color: #fff; font-size: calc(var(--bu) * 20); line-height: 1.2; }
+.buffs__name { color: #fff; font-size: calc(var(--bu) * 20); line-height: 1.45; }
 .buffs__kind { color: var(--mint-500, #4ed8af); font-size: calc(var(--bu) * 13); }
 .buffs__desc { margin: calc(var(--bu) * 6) 0 0; color: rgba(255, 255, 255, .6); font-size: calc(var(--bu) * 16); line-height: 1.45; white-space: pre-line; }
+/* 临界 (ui/ascensionPicks.js PickRow, maintainer decision 2026-12-24): a held enemy card or relic is a row of the same
+   list — the icon plate gives way to the pick screen's picture cell in its grade's colour, the grade's bars follow the
+   name, and a relic that adds up says what it is worth now under its description */
+.buffs__icon--pick { border: 0; background: none; }
+.buffs__pickart { width: 100%; height: 100%; }
+.buffs__icon .pickart .icon { color: var(--grade); }
+.buffs__grade { align-self: center; font-size: max(calc(var(--bu) * 11), 9px); }
+.buffs__row--pick .buffs__desc { word-break: keep-all; }
+.buffs__now { margin: calc(var(--bu) * 4) 0 0; color: #fff; font-size: calc(var(--bu) * 16); font-weight: 700; line-height: 1.4; }
 /* a phone: the HUD's unit is small there — the window keeps a readable size and stays on the screen */
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {
   .buffs__dlg { --bu: max(var(--u, .015rem), .78px); max-height: calc(100vh - 3.4rem); max-height: calc(100dvh - 3.4rem); }

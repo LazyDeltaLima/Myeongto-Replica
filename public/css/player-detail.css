@@ -133,6 +133,24 @@
 .pdetail__eq i.is-r { margin-left: calc(13 * var(--e)); }
 .pdetail__eq i.is-gold { width: calc(31 * var(--e)); height: calc(14 * var(--e)); background: var(--pd-eqg, #ffc52e) center / 100% 100% no-repeat; }
 
+/* 临界 (playerDetail.js Picks, maintainer decision 2026-12-24): on the lists' plate, left of the strategy, the enemy card
+   that plays now and the relics — up to four 54-unit picture cells (ui/ascensionPicks.js PickArt) 5 apart, the part as
+   wide as four in every row so the rows line up. A relic that adds up shows its value now in the cell's corner (not in an
+   8-player room on a phone: the cell is some 20 px there, the pressed row says it). A press opens the cell's row of the
+   active-effects list (.buffs__row, css/screens/game.css) under the part, above it in the lower rows; the press area
+   reaches 44 px upwards and downwards only — the cells touch sideways. */
+.pdetail__part.is-picks { flex: 0 0 auto; box-sizing: border-box; width: calc(247px * var(--k)); padding: 0 calc(8px * var(--k)); gap: calc(5px * var(--k)); }
+.pdetail__pick { position: relative; flex: none; width: calc(54px * var(--k)); height: calc(54px * var(--k)); padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.pdetail__pick::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: max(100%, 44px); transform: translateY(-50%); }
+.pdetail__pickart { position: relative; width: 100%; height: 100%; }
+.pdetail__pick.is-on .pdetail__pickart { outline: 1.5px solid #fff; }
+.pdetail__picknow { position: absolute; right: 0; bottom: 0; padding: 0 2px; background: rgba(0, 0, 0, .86); color: #fff; font-size: max(calc(12px * var(--k)), 9.5px); font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.pdetail__pickpop { --bu: max(var(--ui-u, .015rem), .78px); position: absolute; z-index: 4; right: 0; top: calc(100% + 6px); width: calc(var(--bu) * 417);
+  background: rgba(14, 20, 18, .97); border: 1px solid rgba(255, 255, 255, .16); text-align: left; cursor: default; }
+.pdetail__pickpop.is-up { top: auto; bottom: calc(100% + 6px); }
+.pdetail__row.is-picked { z-index: 3; } /* the row whose cell is open (Picks marks it): its window lies over the rows after it */
+@media (max-height: 520px) { .pdetail.is-8 .pdetail__picknow { display: none; } }
+
 /* the strategy (part_team_info: team_avatar 80 in team_check_frame 76, the 🔍 team_check_icon 40 at its bottom-right) */
 .pdetail__band { position: relative; flex: none; width: calc(88px * var(--k)); height: var(--ah); }
 .pdetail__bandimg { position: absolute; left: 50%; top: 50%; width: calc(66px * var(--k)); height: calc(66px * var(--k)); transform: translate(-50%, -50%); overflow: hidden; background: #111; opacity: .92; }

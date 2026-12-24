@@ -420,7 +420,9 @@ export function PauseButton({ paused, busy = false, onToggle }) {
  *   pen?:boolean, penAvail?:boolean, onPen?:(on:boolean)=>void, config?: Bag|null, frozenAt?: number|null, onTimerWarn?: Function,
  *   pause?: { show: boolean, paused: boolean, busy?: boolean, onToggle: () => void } | null,
  *   live?: { pending: number, unite: boolean, left?: number|null } | null, myId?: string|null, spectator?: boolean,
- *   effects?: unknown[]|null, watchingOther?: boolean, theme?: import('./prefab/view.js').Pack|null, themeStill?: boolean }} props
+ *   effects?: unknown[]|null, watchingOther?: boolean, theme?: import('./prefab/view.js').Pack|null, themeStill?: boolean,
+ *   picks?: import('./ascensionPicks.js').HeldPicks|null }} props
+ *   picks: the 临界 card and relics of the player whose effects show (the 强化效果 list's first rows)
  *   theme: the match's official UI theme (ui/prefab/theme.js): its own band (group_hud) replaces the round box, the phase
  *     capsule and the LP tower, its countdown and ready button the hand-made ones (ui/prefab/hud.js); themeStill: 主题动画 off
  *   frozenAt: the server time every clock shows while the solo match is paused (null = live)
@@ -430,7 +432,7 @@ export function PauseButton({ paused, busy = false, onToggle }) {
  */
 export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyCount, playerCount, pen = false, penAvail = false, onPen = () => {},
   config = null, frozenAt = null, pause = null, live = null, spectator = false, onTimerWarn, effects = null, myId = null, watchingOther = false,
-  theme = null, themeStill = false }) {
+  theme = null, themeStill = false, picks = null }) {
   const phase = pub?.phase;
   const boss = isBossPhase(phase);
   const warnAt = countdownWarnAt(pub, config);
@@ -492,7 +494,7 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
     </div>
 
     <div class=${cx('gtop__center brackets', watchers > 0 && 'has-spectators')}>
-      <${BuffButton} effects=${effects} theme=${theme} />
+      <${BuffButton} effects=${effects} theme=${theme} picks=${picks} />
       <${Tooltip} text=${btn.left.tip} placement="bottom">
         <${CheckBtn} sprite=${btn.left.sprite} cls=${cx('gtop__iconbtn', btn.left.back && 'is-back')} label=${btn.left.label}
           chev=${btn.left.back ? '◀◀' : null} on=${!!drawer && !pen} onClick=${onLeft} testid="check-player" pack=${theme} />

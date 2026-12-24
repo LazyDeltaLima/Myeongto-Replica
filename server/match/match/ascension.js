@@ -18,10 +18,10 @@
 /** @import { Rng } from '../pool.js' */
 /** @import { EnemyCard, EnemyCardAxis, AscensionGrade } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
-import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, ENEMY_CARDS, ENEMY_CARD_AXES, ascensionPickOf, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ASCENSION_RELICS, ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { createRng, deriveSeed } from '../../sim/rng.js';
-import { RANDOM_RELICS, battleHeld } from '../../sim/content/relics.js';
+import { RANDOM_RELICS, battleHeld, relicNow } from '../../sim/content/relics.js';
 
 /** Relics of one offer. */
 const RELIC_OFFER_SIZE = 3;
@@ -150,20 +150,21 @@ export class MatchAscension {
 
   /** The card that plays in the player's normal battle of `round`, null for none. @param {PlayerState} ps @param {number} round */
   activeEnemyCard(ps, round) {
-    const held = ps.enemyCards.find((c) => {
-      const span = ASCENSION_PICKS[ascensionPickOf(c.round) - 1];
-      return !!span && round >= span.round && round <= span.to;
-    });
+    const held = ps.enemyCards.find((c) => pickPlaysIn(ascensionPickOf(c.round), round));
     return held ? enemyCard(held.id) : null;
   }
 
   /**
    * What a player holds of the picks, as m.private and the player's row of m.public show it: {} outside a 临界 match.
-   * @param {PlayerState} ps @returns {{ enemyCards?: string[], relics?: string[] }} ids, in pick order
+   * `relicNow`: what the relics that add up are worth now, by relic id (server/sim/content/relics.js relicNow); absent
+   * when the player holds none of them.
+   * @param {PlayerState} ps
+   * @returns {{ enemyCards?: string[], relics?: string[], relicNow?: Record<string, import('../../sim/content/relics.js').RelicNow> }} ids, in pick order
    * @this {Match}
    */
   ascensionView(ps) {
     if (this.ascension === null) return {};
-    return { enemyCards: ps.enemyCards.map((c) => c.id), relics: ps.relics.map((r) => r.id) };
+    const now = ps.relics.flatMap((r) => { const v = relicNow(ps, r, this.round); return v ? [[r.id, v]] : []; });
+    return { enemyCards: ps.enemyCards.map((c) => c.id), relics: ps.relics.map((r) => r.id), ...(now.length ? { relicNow: Object.fromEntries(now) } : {}) };
   }
 }

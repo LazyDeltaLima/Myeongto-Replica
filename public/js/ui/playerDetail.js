@@ -4,7 +4,9 @@
 // avatar tap), then the name card (name #number — the lobby's own DOCTOR #number, components.js doctorNo —, 完美连胜 n,
 // the shop level), the player's lit bonds (the HUD strip's .bslot drawn smaller, without the phase mark and n/m —
 // maintainer decision 2026-11-15), the operators on their board (tier, elite frame and the field's own equipment bar:
-// m.public players[].lineup, server/match/match/views.js _lineupView) and their strategy's portrait. Every season
+// m.public players[].lineup, server/match/match/views.js _lineupView), in a 临界 match the enemy card that plays now and
+// the relics they hold (Picks: up to four picture cells, a press opens the cell's row of the active-effects list —
+// maintainer decision 2026-12-24, docs/rules/ui.md 「임계 판 안 표시」) and their strategy's portrait. Every season
 // (maintainer decision 2026-11-15: a convenience where the official current season has none). Rows touch (no gap between them, maintainer decision 2026-11-15): each row is the list row's height
 // plus the list's gap; the name card and the two lists are as tall as the list's avatar and level with it (maintainer
 // report 2026-11-19).
@@ -14,7 +16,7 @@
 // portrait (its 🔍 likely opens the strategy's details), closing by a tap outside or on an avatar, an eliminated
 // player's row under the row_dead_cover, a solo match without the dialog (its list is hidden)]
 
-import { useEffect, useLayoutEffect, useRef } from '../../vendor/hooks.module.js';
+import { useEffect, useLayoutEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, BondDisc, doctorNo } from './components.js';
 import { Img, BandTip, bandEffectHead } from './gameComponents.js';
 import { sortBonds } from './gameLogic.js';
@@ -26,6 +28,7 @@ import { settingsStore } from './settings.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
+import { PickArt, PickRow, heldPicks, relicNowText } from './ascensionPicks.js';
 
 const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 /** The official name card's height (part_namecard 257.04 × 78.12): the row's unit is the list avatar's height / this. */
@@ -134,6 +137,46 @@ function Operators({ lineup, own, skins }) {
   </div>`;
 }
 
+/**
+ * A row's 临界 cells: the enemy card that plays now, then the relics (ascensionPicks.js heldPicks), each the picture cell
+ * of the pick screen with a relic's value now in its corner. A press opens the cell's row of the active-effects list
+ * under the cells (above them in the lower rows: `up`); a press elsewhere or Esc closes it and the dialog stays.
+ * @param {{ held: import('./ascensionPicks.js').HeldPicks | null, up: boolean }} props held: null = the player holds nothing yet
+ */
+function Picks({ held, up }) {
+  const [open, setOpen] = useState(/** @type {string | null} */ (null));
+  const root = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const cells = held ? [...(held.card ? [{ kind: 'enemyCard', rec: held.card, now: null }] : []), ...held.relics.map(({ relic, now }) => ({ kind: 'relic', rec: relic, now }))] : [];
+  const shown = cells.find((c) => c.rec.id === open) || null;
+  useEffect(() => {
+    if (!shown) return undefined;
+    const away = (/** @type {Event} */ e) => { if (root.current && !root.current.contains(/** @type {Node | null} */ (e.target))) setOpen(null); };
+    const esc = (/** @type {KeyboardEvent} */ e) => { if (e.key !== 'Escape') return; e.preventDefault(); e.stopImmediatePropagation(); setOpen(null); };
+    document.addEventListener('pointerdown', away, true);
+    window.addEventListener('keydown', esc, true);
+    return () => { document.removeEventListener('pointerdown', away, true); window.removeEventListener('keydown', esc, true); };
+  }, [!!shown]);
+  // the open window lies over the rows after this one: the row is marked (after every render — the row's own class may be rewritten)
+  useLayoutEffect(() => {
+    const row = root.current?.closest('.pdetail__row');
+    row?.classList.toggle('is-picked', !!shown);
+    return () => row?.classList.remove('is-picked');
+  });
+  return html`<div class=${cx('pdetail__part is-picks', shown && 'is-open')} ref=${root}>
+    ${cells.map(({ kind, rec, now }) => {
+      const short = relicNowText(now)?.short;
+      return html`<button key=${rec.id} type="button" class=${cx('pdetail__pick', shown?.rec.id === rec.id && 'is-on')} data-testid="pdetail-pick" data-pick=${rec.id}
+          aria-label=${t(rec.name)} aria-expanded=${String(shown?.rec.id === rec.id)} onClick=${() => setOpen((o) => (o === rec.id ? null : rec.id))}>
+        <${PickArt} kind=${kind} id=${rec.id} class="pdetail__pickart" />
+        ${short ? html`<b class="pdetail__picknow num">${short}</b>` : null}
+      </button>`;
+    })}
+    ${shown ? html`<ul class=${cx('pdetail__pickpop buffs__list', up && 'is-up')} role="dialog" aria-label=${t(shown.rec.name)}>
+      <${PickRow} kind=${shown.kind} id=${shown.rec.id} now=${shown.now} />
+    </ul>` : null}
+  </div>`;
+}
+
 /** The strategy window's place in --u units (like the HUD 查看 detail): its right edge this far left of the pressed 🔍,
  *  its top this far above the 🔍's middle, kept on screen (4 px from the edges). */
 const LOOK_GAP = 12, LOOK_LIFT = 80, LOOK_EDGE = 4;
@@ -236,7 +279,10 @@ function BandLook({ player, by, onLook }) {
  * @param {{ players: PdPlayer[], myId: string, geo: { left: number, top: number, width: number, height: number, k: number,
  *   rows: Array<{ top: number, height: number, hole: number, at: number, ah: number }> },
  *   bondBacks?: ((playerId: unknown) => import('./prefab/hud.js').BondBacks | null) | null,
- *   look?: BandLookState | null, onLook?: BandLookAct | null }} props
+ *   look?: BandLookState | null, onLook?: BandLookAct | null,
+ *   pub?: { round?: number, bossRound?: number, hiddenRound?: number } | null }} props
+ *   pub: m.public, for the round — a 临界 match's rows get the cells of what each player holds (Picks) left of the strategy,
+ *   once anyone holds something; in any other match the rows are as they were
  *   look / onLook: the strategy portrait's 🔍 — the official part_team_info team_check_icon, read as opening that player's
  *   strategy detail [ASSUMED·화면: what the official 🔍 opens is not seen; ours opens a small window of that player's
  *   strategy over the dialog (BandLook), docs/rules/ui.md 「팀원 정보 창」]: `look` the window open (ui/teamPanel.js keeps
@@ -244,7 +290,7 @@ function BandLook({ player, by, onLook }) {
  *   bondBacks: each row's bond discs in the theme its player wears (official: the row's own theme board — docs/rules/ui.md
  *   「우르수스 단결단 테마 HUD」 다른 플레이어; ui/prefab/hud.js useSeatBondBacks), null = the default look for every row
  */
-export function PlayerDetail({ players, myId, geo, bondBacks = null, look = null, onLook = null }) {
+export function PlayerDetail({ players, myId, geo, bondBacks = null, look = null, onLook = null, pub = null }) {
   const others = settingsStore.get().otherSkins !== false;
   const m = data.get('assets');
   const eqArt = (/** @type {string} */ name, /** @type {string} */ sprite) => { const u = localAsset('ui/battlecommon', sprite); return u ? `--pd-${name}:url("${u}");` : ''; };
@@ -253,7 +299,9 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, look = null
     + artVar('tframe', 'team_check_frame') + artVar('tcheck', 'team_check_icon')
     + eqArt('eqbg', 'equip_bg') + eqArt('eqn', 'equip_normal_icon') + eqArt('eqg', 'equip_gold_icon');
   const lookOf = look ? players.find((p) => p.playerId === look.pid && p.bandId) || null : null;
-  return html`<div class=${cx('pdetail', look?.by === 'press' && lookOf && 'is-looking')} role="dialog" aria-label=${t('同盟成员信息')}
+  const held = players.map((p) => heldPicks(p, pub));
+  const picks = held.some(Boolean);
+  return html`<div class=${cx('pdetail', look?.by === 'press' && lookOf && 'is-looking', picks && 'has-picks', players.length > 4 && 'is-8')} role="dialog" aria-label=${t('同盟成员信息')}
       style=${`left:${geo.left}px;top:${geo.top}px;width:${geo.width}px;height:${geo.height}px;--k:${geo.k};${vars}`}>
     ${players.map((p, i) => {
       const g = geo.rows[i];
@@ -277,6 +325,7 @@ export function PlayerDetail({ players, myId, geo, bondBacks = null, look = null
         </div>
         <div class="pdetail__part is-bonds"><${Bonds} bonds=${bonds} unit=${(g.ah * 0.82 / 84).toFixed(3)} backs=${bondBacks ? bondBacks(p.playerId) : null} /><i class="pdetail__more" aria-hidden="true"></i></div>
         <div class="pdetail__part is-ops"><${Operators} lineup=${lineup} own=${own} skins=${own ? null : playerSkins(players, p.playerId, others)} /><i class="pdetail__more" aria-hidden="true"></i></div>
+        ${picks ? html`<${Picks} held=${held[i]} up=${i > 0 && i >= players.length / 2} />` : null}
         ${band && onLook ? html`<button type="button" class=${cx('pdetail__band', 'is-look', on && 'is-on')} data-testid="pdetail-band"
             aria-expanded=${String(on)} aria-label=${`${t('查看策略')} (${band.name || ''})`}
             onPointerEnter=${(/** @type {PointerEvent} */ e) => { if (e.pointerType === 'mouse') onLook('enter', p.playerId); }}
