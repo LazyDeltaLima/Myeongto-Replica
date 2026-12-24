@@ -26,6 +26,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser } from '../e2e/browser.mjs';
+import { aimedDrag, anchorPoint, cameraSettled, cameraState, groundAnchor, wheelGeometry } from '../e2e/client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
@@ -159,13 +160,13 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
       await page.mouse.up();
     };
     const wheel = async (how) => {
-      const g = await page.evaluate(() => { const el = document.querySelector('.fwheel__dia'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height / 2 }; });
+      const g = await wheelGeometry(page);
       if (!g) return;
       if (how === 'esc') { await page.keyboard.press('Escape'); return; }
       if (how === 'x') { await page.click('.fwheel__cancel').catch(() => {}); return; }
       await page.mouse.move(g.x, g.y); await page.mouse.down();
-      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) await page.mouse.move(g.x + dx * g.h * 0.6, g.y + dy * g.h * 0.6, { steps: 3 });
-      if (how === 'up') await page.mouse.move(g.x, g.y - g.h * 0.6, { steps: 2 });
+      for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) await page.mouse.move(g.x + dx * g.half * 0.6, g.y + dy * g.half * 0.6, { steps: 3 });
+      if (how === 'up') await page.mouse.move(g.x, g.y - g.half * 0.6, { steps: 2 });
       await page.mouse.up();
     };
     for (let burst = 0; burst < 2; burst++) {
@@ -203,17 +204,23 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     if (!b) return R.debug.pick.pieceAt(x - cv.left, y - cv.top)?.uid ?? null;
     return R.debug.pick.battleUnitAt(x - cv.left, y - cv.top)?.id ?? null;
   }, pt.x, pt.y, battle);
+  /** Picking up or selecting a piece flies the camera to the official side camera (docs/rules/ui.md 「기물을 고르고 집을 때의
+   * 측면 카메라」), and letting it go flies it back: a point measured before the camera is home again is another tile. */
+  const cameraHome = async (page, cam) => {
+    await page.waitForFunction((c) => JSON.stringify(globalThis.__SP_VIEW__.raw.debug.cam.params()) === c, { timeout: 5000 }, cam);
+  };
   const listenClicks = (page) => page.evaluate(() => {
     window.__picked = [];
     window.__offPick?.();
     window.__offPick = globalThis.__SP_VIEW__.raw.on('pieceClick', (e) => window.__picked.push(e.unitId ?? e.uid ?? null));
   });
   const clickAt = async (page, pt) => {
+    const cam = await cameraState(page);
     await page.mouse.click(pt.x, pt.y);
     await sleep(90);
     const got = await page.evaluate(() => window.__picked.splice(0));
     await page.keyboard.press('Escape');
-    await sleep(40);
+    await cameraHome(page, cam);
     return got;
   };
   // spots of a tile's top face that show on screen: its centre, 0.3 tile out to the sides and 0.4 to the far edge, 0.15
@@ -257,7 +264,9 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
   test('#4.1 battle: allies by the tile under the pointer, enemies by their ground position or drawn body', async () => {
     const { page, problems } = await open('phase=PREP');
     await setPhase(page, 'COMBAT');
-    await sleep(6000); // several enemies spawned (one every 0.9 s)
+    // several walking enemies on the field (the mock spawns one every 0.9 s and its allies kill them as they come)
+    await page.waitForFunction(() => [...globalThis.__SP_VIEW__.raw.debug.views.values()]
+      .filter((v) => v.info?.side === 'enemy' && v.alive && !v.culled && !v.flying).length >= 3, { polling: 100, timeout: 30000 });
     // freeze the mock battle (one last snapshot): the enemies stand still for the presses
     await page.evaluate(async () => {
       const { net } = await import('/js/net.js');
@@ -349,9 +358,13 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     const hand = await page.evaluate(() => { const p = globalThis.__MOCK__.S().priv; const i = p.hand.findIndex((x) => x && x.kind === 'chess'); return { uid: p.hand[i].uid, idx: i }; });
     await page.evaluate(() => { window.__hover = []; globalThis.__SP_VIEW__.raw.on('tileHover', (t) => window.__hover.push(t && [t.row, t.col])); });
     const from = await tileSpot(page, 7, hand.idx);
-    const to = await tileSpot(page, 9, 4, 0.3, 0.4); // an occupied melee tile (a swap), off its centre
+    const rest = await cameraState(page);
+    let to = await tileSpot(page, 9, 4, 0.3, 0.4); // an occupied melee tile (a swap), off its centre
     await page.mouse.move(from.x, from.y); await page.mouse.down();
-    for (let i = 1; i <= 12; i++) { await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12); await sleep(16); }
+    for (let i = 1; i <= 3; i++) { await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12); await sleep(16); }
+    await cameraSettled(page, { from: rest }); // the pickup flew it: aim again
+    to = await tileSpot(page, 9, 4, 0.3, 0.4);
+    for (let i = 4; i <= 12; i++) { await page.mouse.move(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12); await sleep(16); }
     await sleep(150);
     const first = await ghostAt(page, hand.uid);
     assertStands(first, [9, 4], 'mouse');
@@ -369,7 +382,8 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     }
     // the whole way: on a legal tile the model stands on the pointer's tile, elsewhere it is under the pointer (sampled
     // at every step of a second drag leg; the legal tiles are the view's own 'legal' highlight)
-    const legal = new Set(await page.evaluate(() => globalThis.__SP_VIEW__.raw.debug.tiles.highlights.get('legal').tiles.map(([r, c]) => `${r},${c}`)));
+    // (the 3D board draws them as its own overlay, `overlay3d`; the 2D tile field otherwise)
+    const legal = new Set(await page.evaluate(() => { const d = globalThis.__SP_VIEW__.raw.debug; return (d.overlay3d.get('legal') ?? d.tiles.highlights.get('legal').tiles).map(([r, c]) => `${r},${c}`); }));
     const leg = await tileSpot(page, 10, 5);
     const seen = { stands: 0, held: 0 };
     for (let i = 1; i <= 6; i++) {
@@ -381,15 +395,15 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
       else { seen.held++; assertHeld(await ghostAt(page, hand.uid), pt, `mouse step ${i}`); }
     }
     assert.ok(seen.stands > 0, `the leg crosses legal tiles (${JSON.stringify(seen)})`);
-    // over the shop bar (DOM over the canvas: no target) the model is held under the pointer, so the player still sees
-    // what they carry
-    const bar = await page.evaluate(() => { const el = [...document.querySelectorAll('.scard')][2], r = el && el.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height * 0.3 }; });
-    assert.ok(bar, 'premise: a shop card');
-    assert.ok(await page.evaluate((x, y) => !!document.elementFromPoint(x, y)?.closest('.shopbar'), bar.x, bar.y), 'premise: the point is on the shop bar');
+    // over the shop (DOM over the canvas: no target) the model is held under the pointer, so the player still sees what
+    // they carry; a held piece folds the shop bar to its tab (docs/rules/ui.md 「기물을 고르고 집을 때의 측면 카메라」)
+    const bar = await page.evaluate(() => { const el = document.querySelector('.shopbar-tab'), r = el && el.getBoundingClientRect(); return r && { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    assert.ok(bar, 'premise: the folded shop bar\'s tab');
+    assert.ok(await page.evaluate((x, y) => !!document.elementFromPoint(x, y)?.closest('.shopbar-tab'), bar.x, bar.y), 'premise: the point is on the tab');
     await page.mouse.move(bar.x, bar.y, { steps: 6 });
     await sleep(60);
-    assert.equal(await page.evaluate(() => window.__hover.at(-1)), null, 'no tile under the shop bar');
-    assertHeld(await ghostAt(page, hand.uid), bar, 'mouse over the shop bar');
+    assert.equal(await page.evaluate(() => window.__hover.at(-1)), null, 'no tile under the folded shop');
+    assertHeld(await ghostAt(page, hand.uid), bar, 'mouse over the folded shop');
     await page.mouse.move(to.x, to.y, { steps: 6 });
     await sleep(60);
     assertStands(await ghostAt(page, hand.uid), [9, 4], 'mouse back on (9,4)');
@@ -397,7 +411,7 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     await sleep(60);
     await page.mouse.up();
     await page.waitForSelector('.fwheel__dia', { timeout: 3000 });
-    const w = await page.evaluate(() => { const r = document.querySelector('.fwheel__dia').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const w = await wheelGeometry(page);
     const c = await tileSpot(page, 9, 4);
     assert.ok(Math.hypot(w.x - c.x, w.y - c.y) < 2, `the wheel opens on the pointer's tile (${w.x},${w.y} vs ${c.x},${c.y})`);
     await page.keyboard.press('Escape');
@@ -419,13 +433,11 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     const target = st.board.find((b) => b.row === 10 && b.col === 4), front = st.board.find((b) => b.row === 9 && b.col === 4);
     const benchIdx = st.hand.findIndex((x) => x && x.kind === 'chess');
     assert.ok(items.length >= 3 && target && front && benchIdx >= 0, 'premise');
+    const rest = await cameraState(page);
     const dragTo = async (it, to) => {
-      const from = await tileSpot(page, 7, it.idx);
-      await page.mouse.move(from.x, from.y); await page.mouse.down();
-      for (let i = 1; i <= 10; i++) { await page.mouse.move(from.x + ((to.x - from.x) * i) / 10, from.y + ((to.y - from.y) * i) / 10); await sleep(16); }
-      await sleep(120);
-      await page.mouse.up();
+      await aimedDrag(page, await tileSpot(page, 7, it.idx), to);
       await sleep(700);
+      await cameraHome(page, rest);
     };
     // (10,4) behind (9,4): the tile of the one behind — near its front edge, where the front one's head is drawn
     await dragTo(items[0], await tileSpot(page, 10, 4, 0, -0.6));
@@ -457,9 +469,17 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     await page.evaluate(installHelpers);
     await page.evaluate(() => globalThis.__MOCK__.mutate((S) => { S.priv.hand[5] = null; }));
     await sleep(2000);
-    const touchDrag = async (from, to, { hold = null } = {}) => {
+    const rest = await cameraState(page);
+    /** `dom`: `to` is a point of the DOM (the shop bar), which the pickup's camera does not move. */
+    const touchDrag = async (from, to, { hold = null, dom = false } = {}) => {
+      await cameraHome(page, rest);
+      const anchor = dom ? null : await groundAnchor(page, to);
       await page.touchscreen.touchStart(from.x, from.y);
-      for (let i = 1; i <= 12; i++) { await page.touchscreen.touchMove(from.x + ((to.x - from.x) * i) / 12, from.y + ((to.y - from.y) * i) / 12); await sleep(16); }
+      const move = (i, dest) => page.touchscreen.touchMove(from.x + ((dest.x - from.x) * i) / 12, from.y + ((dest.y - from.y) * i) / 12);
+      for (let i = 1; i <= 3; i++) { await move(i, to); await sleep(16); }
+      await cameraSettled(page, { from: rest }); // the pickup flew it: aim again
+      const dest = (await anchorPoint(page, anchor)) || to;
+      for (let i = 4; i <= 12; i++) { await move(i, dest); await sleep(16); }
       await sleep(100);
       if (hold) await hold();
       await page.touchscreen.touchEnd();
@@ -476,18 +496,18 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
       const s = await page.evaluate((u) => ({ onBoard: globalThis.__MOCK__.S().priv.board.some((p) => p.uid === u.uid), uframe: !!document.querySelector(`.uframe[data-uid="${u.uid}"]`), sent: globalThis.__MOCK__.S().requests.slice(u.n).map((r) => r[0]).filter((q) => q !== 'g.unitStats') }), u);
       assert.deepEqual(s, { onBoard: true, uframe: true, sent: [] }, `a tap on (${row},4) selects its unit, nothing else`);
       await page.keyboard.press('Escape');
-      await sleep(200);
+      await cameraHome(page, rest);
     }
     // a bench operator onto the board: standing on the finger's tile, the wheel on that tile
     const hand = await page.evaluate(() => { const p = globalThis.__MOCK__.S().priv; const i = p.hand.findIndex((x) => x && x.kind === 'chess'); return { uid: p.hand[i].uid, idx: i }; });
     const to = await tileSpot(page, 9, 4, -0.3, 0.3);
     await touchDrag(await tileSpot(page, 7, hand.idx), to, { hold: async () => assertStands(await ghostAt(page, hand.uid), [9, 4], 'touch') });
     await page.waitForSelector('.fwheel__dia', { timeout: 3000 });
-    const w = await page.evaluate(() => { const r = document.querySelector('.fwheel__dia').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    const w = await wheelGeometry(page);
     const c = await tileSpot(page, 9, 4);
     assert.ok(Math.hypot(w.x - c.x, w.y - c.y) < 2, 'the wheel opens on the finger\'s tile');
     await page.evaluate(() => document.querySelector('.fwheel__cancel')?.click());
-    await sleep(500);
+    await cameraHome(page, rest);
     // a board unit back onto the free bench slot 5: the finger on the slot → lands; on the shop bar below it → back
     const unit = await page.evaluate(() => { const u = globalThis.__MOCK__.S().priv.board[0]; return { uid: u.uid, row: u.row, col: u.col }; });
     const slot = await tileSpot(page, 7, 5);
@@ -499,7 +519,7 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
       return null;
     }, slot);
     assert.ok(bar, 'premise: the shop bar covers the canvas right below the bench slot');
-    await touchDrag(await tileSpot(page, unit.row, unit.col), bar, { hold: async () => assertHeld(await ghostAt(page, unit.uid), bar, 'touch over the shop bar') });
+    await touchDrag(await tileSpot(page, unit.row, unit.col), bar, { dom: true, hold: async () => assertHeld(await ghostAt(page, unit.uid), bar, 'touch over the shop bar') });
     assert.ok(await page.evaluate((u) => globalThis.__MOCK__.S().priv.board.some((b) => b.uid === u), unit.uid), 'released over the shop bar: back on the board');
     await touchDrag(await tileSpot(page, unit.row, unit.col), slot, { hold: async () => assertStands(await ghostAt(page, unit.uid), [7, 5], 'touch on the free bench slot') });
     assert.equal(await page.evaluate(() => globalThis.__MOCK__.S().priv.hand[5]?.uid ?? null), unit.uid, 'released on the bench slot: it is there');

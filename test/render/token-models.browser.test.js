@@ -3,7 +3,11 @@
 // drawn on the prep board of the dev render demo (public/dev/render-demo.html) in headless Chrome: every summon placed on
 // a board tile draws its official model (the local entry, not the avatar diamond), on its own idle clip (the mapped ones
 // too: 电弧's 戴乌 C_Skill1_Idle, 酒神's 本能的召唤 Loop, 战术锚点 Default), really puts pixels over its tile, and faces
-// its deploy direction (Front facing right, mirrored for LEFT) — no console error, no failed request.
+// its deploy direction (Front facing right, mirrored for LEFT) — no console error, no failed request. A model drawn as an
+// impostor is mirrored by its sprite, not by the Spine object (render/units.js), so the facing is read from what draws.
+// 칼튼 (token_10073_morphs_ghost) is the one summon with no body on the prep board: its Idle clip (like Start and Attack)
+// keys every slot to alpha 0, and it is its persistent effect that shows it (docs/rules/fx.md, the official's
+// token_10073_morphs_ghost_01).
 // Screenshots → test/e2e/out/token-models-<batch>-<dir>.png.
 //
 // Opt-in (starts Chrome): RENDER_E2E=1 node --test test/render/token-models.browser.test.js
@@ -45,6 +49,7 @@ describe('the local-client summon models on the prep board (headless Chrome)', {
     const page = await browser.newPage();
     const problems = [];
     let least = { drawn: Infinity };
+    const bodyless = new Set(); // models whose resting clip shows no slot at all
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`HTTP ${r.status()} ${r.url()}`); });
@@ -81,8 +86,10 @@ describe('the local-client summon models on the prep board (headless Chrome)', {
             v.root.visible = true;
             let diff = 0;
             for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - c[i]) + Math.abs(a[i + 1] - c[i + 1]) + Math.abs(a[i + 2] - c[i + 2]) > 40) diff++;
-            out[id] = { ready: !!(v.actor && v.spineReady), local: !!v.actor?.entry?.local, skel: v.actor?.entry?.skel || null,
-              anim: sp?.state?.tracks?.[0]?.animation?.name || null, sx: sp ? Math.sign(sp.scale.x) : 0, drawn: diff / (w * h) };
+            const shown = sp?.skeleton.slots.filter((s) => s.attachment && s.color.a > 0.01).length;
+            const drawnBy = v.imp ? v.imp.sprite : sp;
+            out[id] = { shown, ready: !!(v.actor && v.spineReady), local: !!v.actor?.entry?.local, skel: v.actor?.entry?.skel || null,
+              anim: sp?.state?.tracks?.[0]?.animation?.name || null, sx: drawnBy ? Math.sign(drawnBy.scale.x) : 0, drawn: diff / (w * h) };
           }
           return out;
         }, group);
@@ -96,11 +103,13 @@ describe('the local-client summon models on the prep board (headless Chrome)', {
           const m = face ? MODELS[id][face.slice(0, -1)] : MODELS[id], down = dir === 'DOWN' && m.anims.downMode?.Default;
           assert.equal(g.anim, down ? m.anims.tmodes[down].roles.idle : m.anims.idle, `${id} (${dir}): its idle clip`);
           assert.equal(g.sx, dir === 'LEFT' ? -1 : 1, `${id} (${dir}): mirrored facing left only`);
+          if (g.shown === 0) { bodyless.add(id); continue; }
           assert.ok(g.drawn > 0.02, `${id} (${dir}): draws over its tile (${g.drawn.toFixed(4)})`);
           if (g.drawn < least.drawn) least = { id, dir, drawn: g.drawn };
         }
       }
     }
+    assert.deepEqual([...bodyless], ['token_10073_morphs_ghost'], 'only 칼튼 rests with no body');
     assert.deepEqual(problems, []);
     t.diagnostic(`least drawn: ${least.id} ${least.dir} ${least.drawn.toFixed(4)} of its body rect`);
     await page.close();
