@@ -105,12 +105,11 @@ test("'free' (CastSkill _switchToState 0): attacks go on; the next cast waits fo
 
 test("'replace' (ReplacementSkill): the SP is spent at the cast, the skill goes out as the next attack — with no enemy too —, the attack after it one interval later", () => {
   for (const enemy of [true, false]) {
-    const { h, u } = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.4, max: 1 }, { enemy });
+    const { h, u } = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.4, max: 1, trig: { sel: 'self' } }, { enemy });
     h.run(0.6);
     const a0 = attacksOf(h, u).length;
     u.skill.gainSp(5, 'test');
-    h.step();
-    assert.equal(u.skill.activations, 1, 'cast');
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 0.1), 'cast by its trigger\'s next search');
     assert.equal(u.skill.sp, 0, 'SP spent');
     assert.ok(u.skill.replacing, 'waits for the next attack');
     assert.equal(u.mem.casts, undefined, 'no effect yet');
@@ -709,11 +708,10 @@ test('the SP recovery stops while the skill ability is cast (server/sim/skills.j
   k.h.run(1.5);
   close(k.u.skill.sp, 1.5, 2 / 30 + 1e-9, 'spAffect: no hold');
   // 'replace': not while the cast waits for the attack, through that attack's swing and recovery
-  const r = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.5, max: 1 });
+  const r = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.5, max: 1, trig: { sel: 'self' } });
   assert.ok(r.h.runUntil(() => r.u.swing && !r.u.atkCastSkill, 3), 'a normal swing');
   r.u.skill.gainSp(5, 'test');
-  r.h.step();
-  assert.ok(r.u.skill.replacing, 'the cast waits for the next attack');
+  assert.ok(r.h.runUntil(() => r.u.skill.replacing, 0.1), 'the cast waits for the next attack');
   const w0 = r.u.skill.sp;
   r.h.step();
   assert.ok(r.u.skill.sp > w0, 'the SP recovers while it waits');

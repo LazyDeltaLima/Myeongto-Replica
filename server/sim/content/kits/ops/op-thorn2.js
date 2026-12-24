@@ -3,7 +3,7 @@
 
 import { ROWS, COLS, ALLY_COLLIDER_RADIUS } from '../../../constants.js';
 import { hitRect, colliderRadius } from '../../../body.js';
-import { sortEnemyTargets, professionTakes, PROF_OPERATORS_TOKENS, absoluteRangeKeys } from '../../../targeting.js';
+import { sortEnemyTargets, absoluteRangeKeys } from '../../../targeting.js';
 import {
   AURA_IV, AURA_DUR, RING1, num, on, talent, talentRec, traitBb, skillGrid, maxCharges, mods, isOp, selectedId, lazySkills,
   instantKind, whileOn, permBuff,
@@ -318,21 +318,18 @@ export default {
       skills: lazySkills({
         skchr_thorn2_1: () => ({
           kind: instantKind(chess, def),
-          // an AUTO skill (skill_table 自动触发) that throws at an ally: it fires as soon as its SP is full, with or
-          // without an enemy — the basic DEFAULT rule waited for an attack, so with no enemy around it sat at 7/7
-          // (GitHub #124 「引星棘刺一技能不会在满技力时自动释放」)
-          trigger: { rule: 'SP_FULL' },
-          onStart({ battle, unit }) {
+          // an AUTO skill (skill_table 自动触发) that throws at an ally: its prefab's trigger (data `cast.trig`) finds an ally of
+          // her range, herself included, so it is cast as its SP is full, with or without an enemy (GitHub #124
+          // 「引星棘刺一技能不会在满技力时自动释放」)
+          onStart({ battle, unit, skill }) {
             // PRTS 备注 「※优先选择生命比例最低>最晚部署的我方单位（不含装置职业单位）」: the lowest HP ratio, a tie to the
             // latest deployment; until 0.2.2 a tie went to more blocking, then the nearer. The skill's selector (공식 클라에서
             // 확인: AdvancedSelector `_professionMask` 767, `_ignoreAllyTargetFree`) takes operators and summons — no device, no
             // ally built from an enemy record, walking or 炎佑 (targeting.js professionTakes) — and a 孤立 ally too (docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」),
             // never one of entity category TRAP_OR_ITEM (its `_targetCategory` 1: Battle.allySelectable),
             // in its AutoLoadBoxRange: `_extendable` off and no skill range id — her own range without any 攻击距离 extend
-            // (battle.ownRangeKeys)
-            const keys = battle.ownRangeKeys(unit);
-            const t = battle.allyUnits.filter((a) => a.alive && a.deployed && !a.hidden && a.hp > 0 && keys.has(a.tileR * COLS + a.tileC) && professionTakes(PROF_OPERATORS_TOKENS, a)
-              && battle.allySelectable(a, unit, { ignoreAllyTargetFree: true })).sort((a, b) => a.hpRatio - b.hpRatio || b.deploySeq - a.deploySeq || a.id - b.id)[0];
+            // — set up as its trigger's (skills.js trigAllyTargets)
+            const t = skill.trigAllyTargets(skill.cast?.trig, 1)?.[0];
             if (!t) return;
             const key = `thorn2:guard:${unit.id}:${unit.mem.zoneSeq = (unit.mem.zoneSeq ?? 0) + 1}`;   // its regen buff ("效果均可叠加")
             const atk = unitAtk(unit);

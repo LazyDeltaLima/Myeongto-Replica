@@ -785,7 +785,7 @@ test('3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field): +DP 
     const b = SB(id, 'skchr_vigil_1');
     const h = makeBattle({ defs: { chess: noGarrison(id) }, timeLimit: 60, flags: { dpPerSec: 0 }, units: [U(id, 'skchr_vigil_1', 10, 3)] });
     const u = h.unit(id), p = h.b.getPlayer('p1');
-    assert.equal(u.skill.rule, 'NEVER', 'the kit casts it (the pack check)');
+    assert.ok(u.skill.autoReplace, 'the engine casts it by its prefab\'s trigger (the pack check)');
     h.step();
     const w = u.trait.reinforcement;
     assert.equal(w.mem.wolves, 2);
@@ -801,7 +801,7 @@ test('3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field): +DP 
     assert.equal(w.mem.wolves, 3);
     assert.equal(w.s.blockCnt, 3);
     fill(u);
-    h.step();
+    assert.ok(h.runUntil(() => u.skill.activations === 2, 3), 'cast again once the last cast\'s action is over');
     out(h, u);
     assert.equal(w.mem.wolves, 3, 'capped');
     approx(p.dp, dp0 + 2 * b.cost);

@@ -22,9 +22,8 @@
 //   SP auras ("同类效果取最高") share the buff key `aura:spRecovery` (mods.spRecoveryFlat): the highest value wins.
 // - Skills whose auto-cast needs a condition the engine rules can't express use the NEVER trigger (CUSTOM_RANGE with an
 //   empty grid) plus their own activation — 塞雷娅 S2 (`autoCast`: an injured ally in the heal area of the skill; her
-//   initial range is her own tile), 华法琳 (heal target below half HP, checked right before the heal). 塞雷娅 S1 (自动触发)
-//   uses the engine's DEFAULT rule with `allies` / `hpAtMost` (about to attack + an ally of the skill area at ≤ half HP:
-//   the heal replaces that attack). Every other
+//   initial range is her own tile). An AUTO skill needs none: its prefab's trigger casts it (skills.js autoCast,
+//   autoReplace — 塞雷娅 S1, 华法琳 S1: an ally at ≤ half HP). Every other
 //   kit keeps the data rule (tools/build-data.mjs resolveTrigger, the official 技能策略: DEFAULT for a MANUAL skill = an
 //   enemy in its rangeId box, or without one the unit attacking (client AutoChessBattleTrigger, maintainer decision
 //   2026-10-11; 玛恩纳 S2 / 安洁莉娜 S3 keep their SEARCH row); the class rows —

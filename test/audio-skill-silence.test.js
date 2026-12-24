@@ -55,8 +55,10 @@ function listen(c, manifest, groups, after = AFTER_CAST) {
       tick(t += h.b.dt);
       a.ctx.currentTime = t;
       const ev = h.events.splice(0);
-      if (castAt == null && u.skill?.activations) castAt = t;
-      inWindow = castAt != null && (!!u.skill?.active || t - castAt <= after);
+      // (a next-attack cast that still waits: what lands is the attack it was cast during, not the skill's)
+      const waits = !!u.skill?.pending && !u.skill.isTimed && !u.atkCastSkill;
+      if (castAt == null && u.skill?.activations && !waits) castAt = t;
+      inWindow = castAt != null && !waits && (!!u.skill?.active || t - castAt <= after);
       // the unit's hit on another: not a damage-over-time tick, a drone's addition or an HP loss (the 'dmg' 7th field)
       if (inWindow) hits += ev.filter((e) => e[0] === 'dmg' && e[5] === u.id && e[1] !== u.id && !e[6]).length;
       a.handleBattleEvents(ev);

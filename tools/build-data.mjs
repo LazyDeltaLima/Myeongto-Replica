@@ -4588,14 +4588,15 @@ function poseFroms(ctx, spine, poses) {
  * server/sim/skills.js strikeNoTarget); `recSp` 1 = the skill gives its cost back then. No ability (a buff cast): `mode` only. null
  * when the skill was not read.
  */
-const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 'selfIf']);
+const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 'selfIf', 'tile', 'token']);
 /**
- * A CastSkill's target trigger (`trig` of tools/assets/local-skill-cast.json, skill_cast.py trigger_entry) → the skill
- * record's `cast.trig`, which the automatic operations search before they cast the skill (`CastSkill.get_canCastCheck`;
+ * A CastSkill's or ReplacementSkill's target trigger (`trig` of tools/assets/local-skill-cast.json, skill_cast.py
+ * trigger_entry) → the skill record's `cast.trig`, which the automatic operations search before they cast the skill
+ * (`CastSkill.get_canCastCheck`) and which casts an AUTO one (_trigCast, _replaceCast;
  * server/sim/skills.js _trigFound, docs/rules/sim.md 「스킬 프리팹의 대상 트리거」): `sel`, `min`, and as read `side` / `motion` /
  * `extend` / `filter` / `post` (the selector's `_postFilter`, which orders its targets: the one the skill ability is cast at —
  * server/sim/targeting.js trigFirst) / `notBuff` / `hpAtMost` / `cond`, an ally selector's `exclSelf` / `prof` / `noHeal` /
- * `buffSrc` (skill_cast.py ally_filters; `noHeal` also for a Heal skill ability, skill_entry), `hasBuff` (the buffs the
+ * `buffSrc` / `free` (skill_cast.py ally_filters; `noHeal` also for a Heal skill ability, skill_entry), `hasBuff` (the buffs the
  * owner must hold), `ownTile` (only an enemy whose root tile is the owner's), `tick` (its search period, when the prefab
  * sets one); a ConstBoxRange's own
  * `rangeId` becomes its `grid`.
@@ -4609,7 +4610,7 @@ function skillTrig(ctx, s, t, countOnly = false) {
     throw new Error(`skill ${s.skillId}: its prefab's _trigger has a trigger or selector skill_cast.py does not know (sel ${JSON.stringify(t.sel)}) — read it (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」)`);
   }
   const out = { sel: t.sel };
-  for (const k of ['min', 'side', 'motion', 'extend', 'filter', 'post', 'hpAtMost', 'cond', 'exclSelf', 'prof', 'noHeal', 'buffSrc', 'ownTile', 'notBurst', 'tick']) if (Number.isFinite(t[k])) out[k] = t[k];
+  for (const k of ['min', 'side', 'motion', 'extend', 'filter', 'post', 'hpAtMost', 'cond', 'exclSelf', 'prof', 'noHeal', 'buffSrc', 'free', 'ownTile', 'notBurst', 'tick']) if (Number.isFinite(t[k])) out[k] = t[k];
   if (!countOnly && (t.sel === 'range' || t.sel === 'blocked') && t.side === 2 && !t.filter && !TRIG_SORTS.has(t.post ?? 0)) {
     throw new Error(`skill ${s.skillId}: its prefab's trigger selector sorts by _postFilter ${t.post}, which server/sim/targeting.js trigFirst does not model — read FilterUtil's filter for it (docs/rules/render.md 「공격 방향」)`);
   }
@@ -4680,8 +4681,12 @@ function skillCast(ctx, charId, s, of = null) {
   // `aim` 0: the skill ability is cast at the unit's own place (no `_trigger`: `CastSkill.DoCast` → `CastDirectly`), so its
   // `_faceToTarget` turns nothing (server/sim/ai.js castFace)
   if (c.cls === 'cast' && c.aim === 0) out.aimSelf = 1;
-  const trig = c.cls === 'cast' ? skillTrig(ctx, s, c.trig) : null;
+  const trig = skillTrig(ctx, s, c.trig);
   if (trig) out.trig = trig;
+  // a ReplacementSkill's: `cancel` 1 = its waiting cast is dropped when the trigger finds nobody as the attack is ready;
+  // `attackOnly` 1 = no tick of its own casts it, only an attack about to start (skill_cast.py replace_trigger; server/sim/skills.js)
+  if (trig && c.cancel === 1) out.cancel = 1;
+  if (trig && c.attackOnly === 1) out.attackOnly = 1;
   // `need`: a CastSkill with no `_trigger` whose skill ability takes its targets as the cast starts and has none to take — no
   // `_allowNoTarget` — is not cast (`AbilityStandard.CastDirectly` → `UpdateTargets`): one of these selectors must find a
   // target (server/sim/skills.js _needFound, docs/rules/sim.md 「스킬 범위 발동」 대상 없는 시전)

@@ -634,8 +634,19 @@
     "time": 0,
     "wait": 1
    },
+   "cancel": 1,
    "cls": "replace",
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "hpAtMost": 0.5,
+    "min": 1,
+    "motion": 3,
+    "noHeal": 1,
+    "post": 3,
+    "sel": "range",
+    "side": 1
+   }
   },
   "skchr_bldsk_2": {
    "ability": {
@@ -813,7 +824,15 @@
    "hit": {
     "": "shot"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 3,
+    "post": 4,
+    "sel": "range",
+    "side": 2
+   }
   },
   "skchr_bluep_2": {
    "ability": null,
@@ -1258,11 +1277,16 @@
     "time": 1,
     "wait": 1
    },
+   "cancel": 1,
    "cls": "replace",
    "hit": {
     "": "none"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "min": 1,
+    "sel": "tile"
+   }
   },
   "skchr_cqbw_3": {
    "ability": {
@@ -1364,8 +1388,19 @@
     "time": 0,
     "wait": 1
    },
+   "cancel": 1,
    "cls": "replace",
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "hpAtMost": 0.5,
+    "min": 1,
+    "motion": 3,
+    "noHeal": 1,
+    "post": 3,
+    "sel": "range",
+    "side": 1
+   }
   },
   "skchr_demkni_2": {
    "ability": {
@@ -1466,11 +1501,16 @@
     "time": 1,
     "wait": 1
    },
+   "cancel": 1,
    "cls": "replace",
    "hit": {
     "": "none"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "min": 1,
+    "sel": "tile"
+   }
   },
   "skchr_ebnhlz_3": {
    "ability": null,
@@ -2781,11 +2821,22 @@
     "time": 0,
     "wait": 1
    },
+   "attackOnly": 1,
    "cls": "replace",
    "hit": {
     "": "shot"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "filter": 1,
+    "hpAtMost": 0.5,
+    "min": 1,
+    "motion": 3,
+    "post": 27,
+    "sel": "range",
+    "side": 2
+   }
   },
   "skchr_ju_2": {
    "ability": null,
@@ -4272,7 +4323,16 @@
    "hit": {
     "": "shot"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 3,
+    "noHeal": 1,
+    "post": 3,
+    "sel": "range",
+    "side": 1
+   }
   },
   "skchr_reckpr_2": {
    "ability": null,
@@ -4528,8 +4588,19 @@
     "time": 0,
     "wait": 1
    },
+   "cancel": 1,
    "cls": "replace",
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "hpAtMost": 0.5,
+    "min": 1,
+    "motion": 3,
+    "noHeal": 1,
+    "post": 3,
+    "sel": "range",
+    "side": 1
+   }
   },
   "skchr_shu_2": {
    "ability": null,
@@ -4748,11 +4819,20 @@
     "time": 0,
     "wait": 1
    },
+   "attackOnly": 1,
    "cls": "replace",
    "hit": {
     "": "shot"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 3,
+    "post": 4,
+    "sel": "range",
+    "side": 2
+   }
   },
   "skchr_snhunt_2": {
    "ability": {
@@ -4809,7 +4889,16 @@
    "hit": {
     "": "shot"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 3,
+    "noHeal": 1,
+    "post": 3,
+    "sel": "range",
+    "side": 1
+   }
   },
   "skchr_sunbr_2": {
    "ability": null,
@@ -5113,7 +5202,17 @@
    "hit": {
     "": "shot"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "free": 1,
+    "min": 1,
+    "motion": 3,
+    "post": 39,
+    "prof": 767,
+    "sel": "range",
+    "side": 1
+   }
   },
   "skchr_thorn2_2": {
    "ability": {
@@ -5218,7 +5317,15 @@
    "hit": {
     "": "shot"
    },
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "extend": 0,
+    "min": 1,
+    "motion": 1,
+    "post": 4,
+    "sel": "range",
+    "side": 2
+   }
   },
   "skchr_tinman_2": {
    "ability": {
@@ -5553,6 +5660,7 @@
     {
      "extend": 0,
      "filter": 1,
+     "free": 1,
      "min": 1,
      "motion": 3,
      "post": 19,
@@ -5589,7 +5697,12 @@
    "own": [
     2
    ],
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "buff": "vigil_wolf_t_1_enhance[born_override]",
+    "min": 1,
+    "sel": "token"
+   }
   },
   "skchr_vigil_2": {
    "ability": {
@@ -5606,7 +5719,12 @@
    "own": [
     2
    ],
-   "recSp": 1
+   "recSp": 1,
+   "trig": {
+    "min": 1,
+    "noBuff": "vigil_wolf_s_2",
+    "sel": "token"
+   }
   },
   "skchr_vigil_3": {
    "ability": null,
@@ -6254,7 +6372,7 @@
    "trig": {
     "exclSelf": 1,
     "extend": 0,
-    "filter": 1,
+    "free": 1,
     "min": 1,
     "motion": 3,
     "post": 4,

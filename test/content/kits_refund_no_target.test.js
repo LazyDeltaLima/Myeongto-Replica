@@ -170,8 +170,7 @@ test('a cast that went out as the next attack and picks its own tiles (黑键 S2
       const { h, u } = mk();
       h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
       u.skill.gainSp(999, 'init');
-      h.step();
-      assert.ok(u.skill.replacing && !u.swing, `${sid}: cast, waiting for the attack`);
+      assert.ok(h.runUntil(() => u.skill.replacing, 0.1) && !u.swing, `${sid}: cast (its trigger searches every 3 ticks), waiting for the attack`);
       fill(h, u, token);
       h.step();
       assert.ok(u.skill.replacing, `${sid}: held from attacking, no search: the cast waits on — ${MSG}`);

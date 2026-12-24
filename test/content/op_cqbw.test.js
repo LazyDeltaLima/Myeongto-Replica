@@ -77,7 +77,7 @@ test('W in every 自选 form: her kit (all three skills authored), the form\'s s
       assert.deepEqual([u.s.blockCnt, u.profile.attack, u.profile.canHitFly, u.profile.dmgType, u.base.bat, u.profile.splashRadius, u.profile.sub],
         [1, 'ranged', true, 'phys', 2.8, 1, 'aoesniper'], `${label(f)}: 炮手`);
       assert.deepEqual(u.liveRangeGrid, form.rangeGrid, `${label(f)}: 3-10`);
-      assert.equal(u.skill.rule, skill === 1 ? 'NEVER' : form.skills[skill].trigger.rule, `${label(f)}: the data's trigger (S2: the kit's own cast)`);
+      assert.equal(u.skill.rule, skill === 1 ? 'DEFAULT' : form.skills[skill].trigger.rule, `${label(f)}: the data's trigger (S2: its prefab's)`);
       assert.ok(!u.s.flags.liftoff && !u.s.flags.camou && !u.s.flags.stealth, `${label(f)}: ground enemies target her`);
       done(h);
     }
@@ -162,7 +162,7 @@ test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 
     assert.deepEqual([sk.skillType, sk.spCost, sk.initSp, sk.bb.atk_scale, sk.bb.stun, sk.overrideTokenKey], elite ? ['AUTO', 10, 0, 2.5, 1.8, MINE] : ['AUTO', 11, 0, 2.2, 1.6, MINE], `T${tier}`);
     assert.deepEqual([mv.skill.bb.atk_scale, mv.skill.bb.stun, mv.talents[0].bb.duration], [sk.bb.atk_scale, sk.bb.stun, 120], `T${tier}: the token carries the form's S2 blackboard`);
     const { h, u } = field({ tier, elite, skill: 1 });
-    assert.deepEqual([u.skill.kind, u.skill.rule], ['instant', 'NEVER'], `T${tier}: the kit casts it`);
+    assert.deepEqual([u.skill.kind, u.skill.rule], ['instant', 'DEFAULT'], `T${tier}: the engine casts it by its prefab's trigger`);
     // (held from attacking until the cast is made: the cast replaces her next attack, not a swing already started)
     h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
@@ -540,8 +540,7 @@ test('S2 惊吓盒子 is cast by its tile trigger and ends by its tiles: no enem
     const { h, u } = field({ skill: 1 });
     h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     u.skill.gainSp(999);
-    h.step();
-    assert.ok(u.skill.replacing && !u.swing, 'cast, waiting for her attack');
+    assert.ok(h.runUntil(() => u.skill.replacing, 0.1) && !u.swing, 'cast (its trigger searches every 3 ticks), waiting for her attack');
     fillTiles(h, u);
     const n = minesOf(h, u).length;
     h.step();

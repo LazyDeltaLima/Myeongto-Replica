@@ -52,7 +52,8 @@ export default {
         skchr_sunbr_1: {
           kind: instantKind(def),
           heal: true,
-          ...(healGrid ? { trigger: { rule: 'SKILL_RANGE', grid: healGrid, allies: true }, targeting: { rangeGrid: healGrid } } : {}),
+          // (cast by its prefab's trigger, an injured ally of the skill range: data `cast.trig`, skills.js autoReplace)
+          ...(healGrid ? { targeting: { rangeGrid: healGrid } } : {}),
           // the heal-mode attack: the most injured ally of the skill range (acquireTargets, heal profile)
           attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: num(bb.heal_scale, 1), projectile: 'none' },
           onHit({ battle, target }) { if (target) battle.fx('heal', { x: target.x, y: target.y, id: target.id }); },

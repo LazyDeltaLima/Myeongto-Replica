@@ -92,7 +92,7 @@ test('黑键 in every 自选 form: his operator kit (all three skills authored),
         [form.stats.maxHp + (m?.attr.maxHp ?? 0), form.stats.atk + (m?.attr.atk ?? 0), form.stats.def + (m?.attr.def ?? 0), form.stats.res + (m?.attr.res ?? 0), 100 + (m?.attr.aspd ?? 0)], `${label(f)}: stats`);
       assert.deepEqual([u.s.blockCnt, u.profile.attack, u.profile.dmgType, u.profile.canHitFly, u.base.bat], [1, 'ranged', 'arts', true, 3], `${label(f)}: 秘术师`);
       assert.deepEqual(u.liveRangeGrid, form.rangeGrid, `${label(f)}: 3-14`);
-      assert.equal(u.skill.rule, skill === 1 ? 'NEVER' : 'DEFAULT', `${label(f)}: the data's trigger (S2: the kit's own cast)`);
+      assert.equal(u.skill.rule, 'DEFAULT', `${label(f)}: the data's trigger (S2: its prefab's)`);
       assert.deepEqual([u.def.bonds, u.def.raw.garrisonIds], [['emptyShip'], []], `${label(f)}: bonds / 特质`);
       assert.ok(!u.s.flags.liftoff && !u.s.flags.camou && !u.s.flags.stealth, `${label(f)}: ground enemies target him`);
       done(h);
@@ -312,7 +312,7 @@ test('S2 荒芜回响 (AUTO: full SP and one free placeable tile in his range, n
     // no enemy on the field: it casts as soon as its SP is full
     {
       const { h, u } = field({ tier, elite, mod, skill: 1 });
-      assert.equal(u.skill.rule, 'NEVER', 'the kit casts it');
+      assert.ok(u.skill.autoReplace, 'the engine casts it by its prefab\'s trigger');
       let before = stored(u);
       for (let i = 0; i < (sk.spCost + 1) * 30 && u.skill.activations === 0; i++) { before = stored(u); h.step(); }
       assert.equal(u.skill.activations, 1, 'cast at full SP with no enemy anywhere');

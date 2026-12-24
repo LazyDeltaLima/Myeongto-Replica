@@ -2,18 +2,17 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import { bodyInRange } from '../../../body.js';
-import { num, tbb, keySet, isSel, alt, installLowHpHealBonus, withDefaults } from '../shared/tier4.js';
+import { num, tbb, keySet, alt, installLowHpHealBonus, withDefaults } from '../shared/tier4.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
 export default withDefaults({
-  // ===== 华法琳 (physician) S1 紧急包扎 — charges: a heal on an ally below 50 % adds 15 % of its max HP; 血液样本回收
+  // ===== 华法琳 (physician) S1 紧急包扎 — charges: a heal on an ally at ≤ 50 % adds 15 % of its max HP; 血液样本回收
   //       S2 不稳定血浆 (she and one random other ally in range: ATK +45 %/+60 %, lose 3 % max HP per s, 15 s)
   char_171_bldsk: (bb, chess, def) => {
     const t0 = tbb(def, 0);
     const tb = def.traitBb || {};
-    const S1 = isSel(def, 'skchr_bldsk_1');
     const plasma = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ a) => battle.addBuff(a, {
       key: 'bldsk:plasma', duration: num(bb.duration, 15) + 1e-6, interval: Math.max(0.1, num(bb.interval, 1)), mods: { atkPct: num(bb.atk) }, visible: true, source: unit,
       onTick: ({ unit: t }) => battle.loseHp(t, t.s.maxHp * num(bb.hp_ratio, 0.03), { silent: true, tags: ['skill', 'plasma'] }), // (no source: not damage dealt; silent: the template's DamageViaMaxHpRatio creates no effect)
@@ -34,9 +33,14 @@ export default withDefaults({
         skchr_bldsk_1: {
           kind: (def.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant',
           heal: true,
-          // a ReplacementSkill (client): the heal it casts in is the replaced attack itself (install, beforeAttack)
-          inAttack: true,
-          trigger: { rule: 'CUSTOM_RANGE', grid: [] }, // never auto-cast by the engine: fired by the kit on a < 50 % heal target
+          // cast by its prefab's trigger, an ally of her range at ≤ half HP (data `cast.trig`, `cast.cancel`: skills.js
+          // autoReplace, hookSearch); her next attack is then its Heal, whose target's bldsk_s_1 heals hp_ratio of its max HP too
+          attack: { dmgType: 'heal', heal: { mode: 'single', hpAtMost: 0.5 }, healScale: 1 },
+          onHit({ battle, unit, target }) {
+            if (!target?.alive) return;
+            battle.heal(unit, target, target.s.maxHp * num(bb.hp_ratio, 0.15));
+            battle.fx('bandage', { x: target.x, y: target.y, id: target.id });
+          },
         },
       },
       talents: [{ install(battle, unit) { // 血液样本回收: an enemy falls in range ⇒ +2 SP to her and a random ally in range
@@ -52,22 +56,6 @@ export default withDefaults({
       } }],
       install(battle, unit) {
         installLowHpHealBonus(battle, unit, tb, { atOrBelow: true });   // PHY-X: heal_scale_up[hpratio][LE] (≤)
-        if (!S1) return;
-        battle.on('beforeAttack', (c) => {
-          if (c.attacker !== unit) return;
-          const t = c.targets[0];
-          const sk = unit.skill;
-          if (!t || t.side !== 'ally' || t.hpRatio >= 0.5 || !sk || !sk.ready || unit.s.flags.silence) return;
-          if (sk.activate('DEFAULT')) unit.mem.bandage = t;
-        }, { owner: unit, priority: 5 });
-        battle.on('attack', (c) => {
-          if (c.attacker !== unit || !unit.mem.bandage) return;
-          const t = unit.mem.bandage;
-          unit.mem.bandage = null;
-          unit.mem.skipSp = true; // the skill heal recovers no attack SP (AK)
-          if (t.alive) { battle.heal(unit, t, t.s.maxHp * num(bb.hp_ratio, 0.15)); battle.fx('bandage', { x: t.x, y: t.y, id: t.id }); }
-        }, { owner: unit });
-        battle.on('spGain', (c) => { if (c.unit === unit && c.reason === 'attack' && unit.mem.skipSp) { unit.mem.skipSp = false; c.amount = 0; } }, { owner: unit });
       },
     };
   },

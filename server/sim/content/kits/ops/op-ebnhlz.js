@@ -269,10 +269,10 @@ export default {
           attack: { atkScale: s1Scale },
         },
         [S2]: {
-          // while the cast waits for his attack, his attack search is the skill's own tile trigger (skills.js hookSearch)
-          hookSearch: ({ battle, unit }) => hasRemnantTile(battle, unit),
+          // its prefab's `_trigger` (a TileTrigger, data `cast.trig` 'tile'): cast at full SP with one free placeable tile in his
+          // range, no enemy needed (see the header), and searched again as his attack goes out (skills.js autoReplace, hookSearch)
+          castCheck: ({ battle, unit }) => hasRemnantTile(battle, unit),
           kind: 'instant',
-          trigger: 'NEVER',   // the kit's cast (install): full SP and one free placeable tile in his range
           onStart({ battle, unit, skill }) {
             const v = stateOf(unit);
             const tiles = remnantTiles(battle, unit, v.n + v.e + 1);
@@ -310,14 +310,6 @@ export default {
         },
       },
       install(battle, unit) {
-        // S2 荒芜回响: cast at full SP with one free placeable tile in his range, no enemy needed (see the header)
-        if (unit.skill?.id === S2) {
-          battle.on('tick', () => {
-            const sk = unit.skill;
-            if (!sk || !sk.ready || sk.active || !up(unit) || !unit.canAct || unit.s.flags.silence) return;
-            if (hasRemnantTile(battle, unit)) sk.activate('SP_FULL');
-          }, { owner: unit });
-        }
         // MSC-Y: ASPD while any energy is stored
         const aspd = num(hidden.attack_speed);
         if (aspd) toggleBuff(battle, unit, 'trait:ebnhlz:stored', () => { const v = stateOf(unit); return v.n + v.e > 0; }, { aspd });

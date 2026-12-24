@@ -111,7 +111,7 @@ test('SIM.md example 6: 古米 备用军粮 — an AUTO heal skill cast by an in
   });
   const g = h.unit('chess_char_1_10_a');
   h.run(7);
-  assert.equal(g.skill.rule, 'SKILL_RANGE');
+  assert.ok(g.skill.autoReplace, 'cast by its prefab\'s trigger');
   assert.equal(g.skill.activations, 0, 'ready, nobody injured');
   h.unit('t_ally').hp = 2000;
   h.run(2);

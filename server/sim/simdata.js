@@ -220,7 +220,11 @@ export function normSkillCast(c) {
     // the skill ability is cast at the unit's own place (a CastSkill with no `_trigger`): `face` 1 turns nothing (ai.js castFace)
     aimSelf: c.aimSelf === 1,
     // the skill prefab's target trigger, which the automatic operations search before they cast it (skills.js _trigFound)
+    // and which casts an AUTO one; a 'replace' cast's: `cancel` = its waiting cast is dropped when the trigger finds nobody
+    // (hookSearch), `attackOnly` = only an attack about to start casts it, not its own tick (_replaceTick)
     trig: normSkillTrig(/** @type {Parameters<typeof normSkillTrig>[0]} */ (c.trig)),
+    cancel: c.cancel === 1,
+    attackOnly: c.attackOnly === 1,
     // an AbilitySelectableGroup root's config triggers, in order: the first that holds a target is the one its skill
     // ability is cast at (skills.js aimTarget → ai.js castFace)
     aimBy: Array.isArray(c.aimBy) && c.aimBy.length ? c.aimBy.map(normSkillTrig).filter(Boolean) : null,
@@ -253,7 +257,7 @@ function normClose(c) {
 }
 
 /**
- * data skill `cast.trig` (tools/build-data.mjs skillTrig — a CastSkill's `_trigger`, docs/rules/sim.md 「스킬 프리팹의 대상
+ * data skill `cast.trig` (tools/build-data.mjs skillTrig — a skill's `_trigger`, docs/rules/sim.md 「스킬 프리팹의 대상
  * 트리거」) → { sel, min, side, motion, extend, filter, post, grid, notBuff, hpAtMost, cond }, or null without one. `post`: the
  * selector's `_postFilter` (targeting.js trigFirst).
  * @param {DataRec | null | undefined} t
@@ -279,6 +283,8 @@ function normSkillTrig(t) {
     prof: int(t.prof, 0),
     noHeal: t.noHeal === 1,
     buffSrc: t.buffSrc === 1,
+    // it takes a 孤立 ally too (`_ignoreAllyTargetFree`)
+    free: t.free === 1,
     // the buffs the unit itself must all hold (SelectorTriggerWithCertainCondition), an enemy selector that takes only the
     // enemies whose root tile is the unit's (AdvancedSelectorBaseOnOwnerTile), and the prefab's own search period in
     // ticks (null: the client's default, skills.js trigSearch)

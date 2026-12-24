@@ -19,7 +19,7 @@ for (const entry of GUARDIANS) {
     const { h, u, p } = guardian(entry);
     p.hp = p.s.maxHp * 0.5001;h.run(0.5);assert.equal(u.skill.activations, 0);
     p.hp = p.s.maxHp * 0.5;u.atkCd = 1;
-    h.step();assert.equal(u.skill.activations, 1, 'exact half HP: cast at once (NextAttackOrCombatSkill.DoTick)');
+    assert.ok(h.runUntil(() => u.skill.activations === 1, 0.1), 'exact half HP: cast by the next search of her trigger, every 3 ticks (NextAttackOrCombatSkill.DoTick)');
     assert.ok(u.skill.pending, 'its heal waits for her attack');
     h.run(0.5);assert.equal(p.hp, p.s.maxHp * 0.5, 'no heal before the attack interval');
     // (the heal lands at the attack's strike, after its wind-up — this fork's client attack timing)
@@ -30,7 +30,7 @@ for (const entry of GUARDIANS) {
     assert.ok(heals[1].t - heals[0].t >= u.base.bat - 0.04, 'the heals are paced by attacks');
     checkInvariants(h.b);assert.deepEqual(h.b.errors, []);
   });
-  test(`${name} S1 preserves exact normal/fast attack intervals; under 缴械 it casts and the heal waits`, () => {
+  test(`${name} S1 heals once per normal/fast attack interval, the next cast after the last one's action; under 缴械 it casts and the heal waits`, () => {
     for (const aspd of [0, 100]) {
       const { h, u, p } = guardian(entry);
       p.hp *= 0.1;
@@ -44,7 +44,11 @@ for (const entry of GUARDIANS) {
       h.run(4);
       const times = h.hooksOf('heal').filter(c => c.source === u).map(c => c.t);
       assert.ok(times.length >= 3);
-      for (let i = 1; i < times.length; i++) assert.ok(Math.abs(times[i] - times[i - 1] - u.s.interval) < 1e-9);
+      // (her skill ability is on for the whole interval; then its trigger searches, every 3 ticks, and the attack follows)
+      for (let i = 1; i < times.length; i++) {
+        const late = times[i] - times[i - 1] - u.s.interval;
+        assert.ok(late > -1e-9 && late < 4 / 30 + 1e-9, `aspd ${aspd}: heal ${i} is ${late} s after the interval`);
+      }
       checkInvariants(h.b);assert.deepEqual(h.b.errors, []);
     }
   });
@@ -54,6 +58,8 @@ for (const entry of GUARDIANS) {
     h.b.removeBuff(p, 'test:noheal');h.b.applyStatus(u, 'silence', { duration: 2 });h.run(1);assert.equal(u.skill.activations, 0);
     h.run(1.1);assert.ok(u.skill.activations > 0);
     // a cast waiting for her next attack, no swing under way
+    assert.ok(h.runUntil(() => !u.swing && !u.skill.pending && !(u.castLeft > 0), 4));
+    p.hp = p.s.maxHp * 0.2;u.atkCd = 1;u.skill.gainSp(999, 'test', false, { ignoreLock: true });
     assert.ok(h.runUntil(() => u.skill.pending && !u.swing && u.atkCd > 0.2, 4));
     const charges = u.skill.charges, sp = u.skill.sp, n = u.skill.activations;
     // her attack's search is the cast's trigger once the attack is ready, not before (skills.js hookSearch)

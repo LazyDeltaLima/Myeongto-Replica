@@ -36,9 +36,9 @@ at their skill modes 1 / 3, another range, and keep the toggle. `aim` 0 (CastSki
 unit's own place — no `_trigger` (`CastSkill.DoCast` → `CastDirectly`) or an extra its start buff triggers at the unit —, so its
 `_faceToTarget` turns nothing (skill_entry; docs/rules/render.md 「공격 방향」). `aimBy` (CastSkill with a `_trigger` whose root
 is an AbilitySelectableGroup) = its configs' triggers in order, as `trig`: the skill ability is cast at the first one's target
-that holds one (path_route). `trig` (CastSkill with a `_trigger`) = the target
-trigger the automatic operations search before a cast and its selector / range box (trigger_entry; docs/rules/sim.md 「스킬
-프리팹의 대상 트리거」). `hit` = { signal suffix: 'shot' | 'shot1' | 'none' }: where the HIT of the abilities its signals
+that holds one (path_route). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
+trigger searched before a cast and its selector / range box (trigger_entry; docs/rules/sim.md 「스킬 프리팹의 대상 트리거」),
+with a ReplacementSkill's `cancel` and `attackOnly` (replace_trigger). `hit` = { signal suffix: 'shot' | 'shot1' | 'none' }: where the HIT of the abilities its signals
 name sounds when not at their judgement moment (skill_hits, char_audio.py hit_kind; docs/rules/audio.md 「공격 소리 신호」). Output
 tools/assets/local-skill-cast.json:
 
@@ -274,6 +274,10 @@ SELECTOR_FILTERS = {
 }
 # `AbnormalFlag` HEAL_FREE (禁疗)
 HEAL_FREE = 7
+# HunterBulletTrigger's fields besides SelectorTrigger's (trigger_entry)
+HUNTER_TRIGGER = {'_triggerValidType', '_checkReloadFlag', '_reloadFlag'}
+# the ReplacementSkill classes (replace_trigger) → whether their own tick casts them
+REPLACEMENTS = {'ReplacementSkill': True, 'ReplacementSkillFixed': False, 'ReplacementSkillAsAttack': False}
 # the fields of the client's `Heal` ability (and its subclasses): the purpose mask of its target trigger holds HEAL (skill_entry)
 HEAL_ABILITY = {'_isCont', '_isHpRatio', '_hasNoActionNode', '_ignoreHealFree', '_applyEPHeal', '_applyHealScaleToEPHealScale'}
 
@@ -314,6 +318,29 @@ def ally_filters(d, comps3):
     return out
 
 
+def replace_trigger(sid, sk, root, comps3, klass):
+    """`trig` of a ReplacementSkill with a `_trigger`, {} without one (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」 자동 다음 공격
+    스킬). An AUTO one is cast on its own tick once the trigger's `Search(false)` finds a target (`NextAttackOrCombatSkill.
+    DoTick`) — not with `attackOnly` 1, a ReplacementSkillFixed (`DoTick` does nothing) — and as an attack starts once its
+    `Search(true)` does (`OnBeforeAttack`; with no `_trigger` at once, and only there). While the cast waits, the attack's
+    search is the trigger's (`TryHookSearchTarget`); `cancel` 1 (`_cancelIfSearchTargetFailed`): the cast is dropped when
+    that finds nobody (without a `_trigger` the flag does nothing)."""
+    tr = trigger_entry(sk, comps3)
+    if not tr:
+        return {}
+    ticks = REPLACEMENTS.get(klass(sk) if klass else None)
+    if ticks is None:
+        raise SystemExit(f'{sid}: a replacement skill with a trigger of a class replace_trigger does not know ({klass and klass(sk)})')
+    if tr.get('sel') in ('range', 'blocked') and any(HEAL_ABILITY <= set(d) for d in root):
+        tr['noHeal'] = 1   # (`NextAttackOrCombatSkill.AssignData` → the trigger's Reset with the Heal ability: skill_entry)
+    out = {'trig': tr}
+    if sk.get('_cancelIfSearchTargetFailed'):
+        out['cancel'] = 1
+    if not ticks:
+        out['attackOnly'] = 1
+    return out
+
+
 def own_fields(d):
     return {k for k in d if k.startswith('_') and k != '_metadata'}
 
@@ -333,8 +360,9 @@ def trigger_condition(trig):
 
 
 def trigger_entry(sk, comps3):
-    """`trig` of a CastSkill with a `_trigger` (the target trigger the automatic operations search before a cast:
-    `CastSkill.get_canCastCheck` is false when its `Search(false)` is — docs/rules/sim.md 「스킬 프리팹의 대상 트리거」), or None
+    """`trig` of a skill with a `_trigger` (a CastSkill's: the target trigger the automatic operations search before a cast,
+    `CastSkill.get_canCastCheck` is false when its `Search(false)` is; a ReplacementSkill's: what casts it and what its waiting
+    attack searches, replace_trigger — docs/rules/sim.md 「스킬 프리팹의 대상 트리거」), or None
     without one. `sel`: 'never' (NeverTrigger: no field of its own — never finds a target), else the selector the
     SelectorTrigger takes (`Awake`: GetComponent<TargetSelector> — the first selector component of its GameObject, `$comp`):
     'range' (AdvancedSelector and its subclasses: `_targetSide`) / 'blocked' (BlockedOrAdvancedSelector,
@@ -343,6 +371,9 @@ def trigger_entry(sk, comps3):
     first is `SelectorTrigger.target`, the one the skill ability is cast at), an ally selector's filters (ally_filters) and
     `filter` 1 when a field narrows the targets in a way this tool does not read (SELECTOR_FILTERS); a TileSelector is a
     'range' one too (`tile` 1: HATRED_DES, its tile options left out);
+    'tile' = a TileTrigger (`min` = `_minTileNum`: that many tiles of its TileSelector; its target is the owner, `get_target`);
+    'token' = a TokenOrHostSelector (the owner's summons, or its host) that must hold `buff` (`_checkBuff`; `noBuff`: must not,
+    `_isExcluded`) — both searched by the kit (server/sim/skills.js castCheck);
     'group' (GroupSelector), 'self' (SelfSelector: no field — the owner), 'selfIf'
     (SelfSelectorInCertainCondition: the owner while `notBuff` keys are all absent / its HP ratio is ≤ `hpAtMost`; `cond` 1 =
     another condition). The range box (`_extendable`: `extend` 1 = the unit's 攻击距离 grows it; a ConstBoxRange's own
@@ -362,6 +393,12 @@ def trigger_entry(sk, comps3):
     f = own_fields(trig)
     if not f:
         return {'sel': 'never'}
+    if f == {'_minTileNum'}:
+        return {'sel': 'tile', 'min': int(trig['_minTileNum'])}
+    if f == SELECTOR_TRIGGER | HUNTER_TRIGGER and sorted(trig['_triggerValidType']) == [0, 1] and not trig['_checkReloadFlag']:
+        # a HunterBulletTrigger that asks for a round (`_triggerValidType` FULL, HAS_BULLET_BUT_NOT_FULL) before it searches: the
+        # attack its skill replaces has one, or the hunter reloads instead (server/sim/ai.js noTargetTurn)
+        f = SELECTOR_TRIGGER
     cond = {} if f == SELECTOR_TRIGGER else trigger_condition(trig) if f == SELECTOR_TRIGGER | TRIGGER_CONDITION else None
     if cond is None:
         return {'sel': '?'}
@@ -398,6 +435,11 @@ def selector_shape(d, out, comps3):
         if d.get('_needProfessionMask') or d.get('_checkUnitType'):
             e['filter'] = 1
         return e
+    if '_maxTargetNum' in d and '_isExcluded' in d:
+        e = {**out, 'sel': 'token'}
+        if d.get('_checkBuff') and d.get('_buffKey'):
+            e['noBuff' if d['_isExcluded'] else 'buff'] = d['_buffKey']
+        return e
     if '_rangeSelectorsList' in d:
         return {**out, 'sel': 'group'}
     if '_checkHpRatioCondition' in d:
@@ -417,7 +459,19 @@ def selector_shape(d, out, comps3):
             e['ownTile'] = 1
         if d.get('_CheckNotInElementBreak'):
             e['notBurst'] = 1
-        if any(k in d and d[k] not in (v, None) for k, v in SELECTOR_FILTERS.items()):
+        skip = set()
+        if e['side'] == 1 and d.get('_ignoreAllyTargetFree'):
+            e['free'] = 1   # it takes a 孤立 (ALLY_TARGET_FREE) ally too
+            skip.add('_ignoreAllyTargetFree')
+        if any(k in d and k not in skip and d[k] not in (v, None) for k, v in SELECTOR_FILTERS.items()):
+            e['filter'] = 1
+        # AdvancedSelectorWithinHpRatio (`ValidateTarget`: the HP ratio ≤ `_maxHpRatio`); a minimum, a strict bound or one
+        # read from the blackboard is not read
+        if d.get('_filerMaxHp') and not d.get('_maxHpExcludeEqual') and not d.get('_loadMaxHpRatioFromBb'):
+            e['hpAtMost'] = num(d['_maxHpRatio'])
+        elif d.get('_filerMaxHp'):
+            e['filter'] = 1
+        if d.get('_filterMinHp'):
             e['filter'] = 1
         ally = ally_filters(d, comps3) if e['side'] == 1 else None
         if ally is None and e['side'] == 1:
@@ -641,6 +695,7 @@ def skill_entry(sid, comps3, templates, klass=None):
             d.get('_buffs') or str((d.get('_actions') or {}).get('SerializedState') or '[]') != '[]')})
         if own:
             e['own'] = own
+        e.update(replace_trigger(sid, sk, root, comps3, klass))
     elif '_switchToState' in sk:
         state = int(sk.get('_switchToState') or 0)
         e = {'cls': 'cast', 'state': state, 'reset': int(sk.get('_resetAbilityCooldownWhenCastEnd') or 0), **word}

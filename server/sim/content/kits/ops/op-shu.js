@@ -35,8 +35,8 @@
 //   deployed or not (Terra). The counts 3 / 4 exist in the text and the charpack only (minCount / minCntToTrig).
 // - S1 化被草木 (AUTO, time SP, 可充能 1 / 2 次; data DEFAULT): the client prefab is 塞雷娅 S1 急救's (a SkillTrigger on an
 //   ally of HP ≤ half — _maxHpRatio 0.5 — _cancelIfSearchTargetFailed), whose PRTS 备注 reads "此技能仅在周围有符合血量条件的友方
-//   单位时可触发，触发时会替换当次攻击": the engine's DEFAULT with `allies` / `hpAtMost` on the skill range x-4 — at her attack,
-//   with an ally of x-4 at ≤ half HP, that attack heals the lowest such ally for heal_scale × ATK instead (as 塞雷娅's kit).
+//   单位时可触发，触发时会替换当次攻击": the engine's cast by that trigger (data `cast.trig`, skills.js autoReplace) — with an
+//   ally of x-4 at ≤ half HP her next attack heals the lowest such ally for heal_scale × ATK instead (as 塞雷娅's kit).
 // - S2 嘉禾盈仓 (MANUAL; the official 重装 row TAKE_DAMAGE, maintainer decision 2026-10-28): `duration` s, her
 //   attacks become heals of up to attack@max_target injured allied units on the skill range x-1 (her range meanwhile:
 //   _rangeIdModeIndex 1) for ATK, ATK +atk, block +block_cnt, attack interval +base_attack_time s (a flat +1.3 on her 1.2
@@ -267,7 +267,6 @@ export default {
       skills: {
         [S1]: {
           kind: num(s1?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
-          trigger: { rule: 'DEFAULT', grid: g1, allies: true, hpAtMost: HALF_HP },
           targeting: { rangeGrid: g1 },
           attack: { dmgType: 'heal', heal: { mode: 'single', hpAtMost: HALF_HP }, healScale: num(b1.heal_scale, 1), projectile: 'none' },
         },

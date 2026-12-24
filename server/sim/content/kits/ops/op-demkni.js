@@ -44,11 +44,9 @@ export default {
           // 自动触发: its own rule, no 技能策略 — PRTS 备注 "此技能仅在周围有符合血量条件的友方单位时可触发，触发时会替换当次
           // 攻击" and the corrected text "血量小于等于一半": checked at her attack cadence — with or without an enemy (upstream
           // e86c7c83) — an ally of the skill area at ≤ half HP casts it and that attack becomes the heal (unlike 古米's 备用军粮,
-          // no heal mode is left waiting: the engine withdraws a cast whose ally was healed before the attack). The client
-          // spends the SP as soon as the condition holds (an AUTO NextAttackOrCombatSkill); we cast at the attack [ASSUMED: same
-          // heal, the SP moment differs by at most one attack interval]
+          // no heal mode is left waiting: a cast whose ally was healed before the attack is dropped). The skill prefab's
+          // `_trigger` (data `cast.trig`, `cast.cancel`): skills.js autoReplace, hookSearch
           kind: instantKind(chess, def),
-          trigger: { rule: 'DEFAULT', grid, allies: true, hpAtMost: HALF_HP },
           targeting: { rangeGrid: grid },
           attack: { dmgType: 'heal', heal: { mode: 'single', hpAtMost: HALF_HP }, healScale: num(bb.heal_scale, 1), projectile: 'none' },
           onHit({ battle, target }) { if (target) battle.fx('healAoe', { x: target.x, y: target.y, id: target.id, r: 0.5 }); },

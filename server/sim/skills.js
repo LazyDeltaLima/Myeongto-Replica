@@ -26,10 +26,7 @@
 //   which burnt the skill on enemies that had just spawned), GDGLOW_SKILL_2 ("全场存在可选目标时释放技能": any enemy on the
 //   field — the client's `_GdglowSearchEnemy` counts `UnitManager.enemyCnt`, targetable or not), NEVER/MANUAL (never
 //   auto-cast: the kit calls skill.activate() itself); any unknown rule falls back to DEFAULT. Units that never attack
-//   (noAttack profiles) evaluate DEFAULT every tick instead. DEFAULT with `trigger.allies` (+ `hpAtMost`): the basic
-//   rule replaced by such an ally on the trigger grid, checked every tick — the cast spends its 技力 at once and its heal
-//   replaces the unit's next attack (塞雷娅 S1 "触发时会替换当次攻击"); should that ally condition fail before the attack,
-//   the cast is dropped and its 技力 lost.
+//   (noAttack profiles) evaluate DEFAULT every tick instead.
 // MANUAL skills (def.skillType) are cast by the battle's automatic operations (the client's `AutoChessBattleTrigger`;
 //   maintainer decision 2026-10-11): every 0.2 s one pass (Battle._autoTriggerPass → autoTrigger below) checks the rules
 //   above and casts at once — the first cast ends the pass (one per pass in the whole battle) and blocks its unit for
@@ -43,8 +40,9 @@
 //   branch, `_TrySearchTarget`: the unit's attack trigger finds a target).
 //   AUTO skills are not operations: an AUTO CastSkill / AttachOrDetachSkill (data `cast`, any mode but 'replace': autoCast)
 //   is cast on its own tick, as soon as it is available and its prefab's trigger finds a target — at once when the prefab has
-//   none —, whatever `trigger` says but NEVER (the kit casts it itself); an AUTO ReplacementSkill fires by its rule (tick,
-//   onAboutToAttack). A kit with its own automatic
+//   none —, whatever `trigger` says but NEVER (the kit casts it itself); an AUTO ReplacementSkill (`cast.mode` 'replace',
+//   autoReplace) is cast by its prefab's trigger too — on its own tick, its 技力 spent at once, and as an attack starts —, or
+//   with none as an attack starts (_replaceTick, onAboutToAttack). A kit with its own automatic
 //   cast checks `opCooling`; a cast made by activate() directly is not held back (it still starts the block). While a cast
 //   "next attack" waits for its attack, no further charge is cast; a swing of it that ends without its attack (cut, a
 //   whiff) spends it (ai.js dropNextAttack).
@@ -53,16 +51,14 @@
 //   passive (always on from deployment, no SP; `affecting`: the client's skill is cast as the operator appears and its
 //   effect never ends, `BasicSkill.isAffecting` — a PassiveSkill has none), toggle (stays on until death once activated).
 // SkillSpec fields (all optional): kind, duration, ammo, spCost, initSp, charges, spType, trigger,
-//   hookSearch(ctx) (→ bool: a 'replace' cast's own target trigger, the attack search while it waits; false drops the cast),
 //   castCheck(ctx) (→ bool: replaces the skill prefab's own target trigger, which the automatic operations search before a
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast
-//   whatever the rule says),
+//   whatever the rule says; of a 'replace' skill the search of its waiting attack too — hookSearch. A summon's trigger
+//   (`trig.sel` 'token') answers with the unit it found, its target),
 //   mods, flags, targeting {maxTargets, rangeGrid, priority, allInRange, rangeExtend, noRangeExtend (the range ignores
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
 //   attack {dmgType, atkScale, splashRadius, splashScale, hits, projectile, maxTargets, dmgMul, onHit, heal…},
-//   heal (bool: heal-type skill for the trigger rule), inAttack (bool: the kit casts the skill inside the attack about to
-//   land and makes that attack the skill's — a ReplacementSkill whose replaced attack the kit models itself, 华法琳 S1:
-//   the engine does not hold the cast for the next attack), castHolds (bool: a timed skill's 'state' cast holds the unit's
+//   heal (bool: heal-type skill for the trigger rule), castHolds (bool: a timed skill's 'state' cast holds the unit's
 //   attacks through its skill clip's action), durationAfterCast (bool: its `duration` starts as that action ends), endHolds (bool: that clip comes
 //   last in its sequence group, so its action holds the attacks from the end of the skill's `duration`; a number: those seconds;
 //   a closing channel: skill.closeCast), onStart(ctx), onEnd(ctx), onHit(ctx), onAttack(ctx), onTick(ctx),
@@ -108,13 +104,15 @@ const changesRange = (tg) => !!(tg && (tg.rangeGrid || tg.rangeExtend || tg.noRa
 const TRIGGER_PROFILE = Object.freeze({ canHitFly: true });
 // a skill prefab trigger's selector motion (`_targetMotion`): ground only, air only (_trigFound)
 const TRIG_GROUND = Object.freeze({ groundOnly: true });
+// an ally selector that takes a 孤立 ally too (_trigAllies)
+const FREE_ALLY = Object.freeze({ ignoreAllyTargetFree: true });
 const TRIG_AIR = Object.freeze({ canHitFly: true, skipEnemy: (/** @type {Unit} */ e) => !e.isFlying });
 /** The selector profile of a skill prefab trigger `t`: by its motion (_trigFound). */
 /** @param {SkillTrig} t */
 const trigProfile = (t) => ((t.motion & 3) === 1 ? TRIG_GROUND : (t.motion & 3) === 2 ? TRIG_AIR : TRIGGER_PROFILE);
 /** An enemy range selector the engine searches (_trigFound, trigTarget): 'range' / 'blocked', enemy side, no subclass filter. */
 /** @param {SkillTrig} t */
-const trigModelled = (t) => (t.sel === 'range' || t.sel === 'blocked') && t.side === 2 && !t.filter;
+const trigModelled = (t) => (t.sel === 'range' || t.sel === 'blocked') && t.side === 2 && !t.filter && t.hpAtMost == null;
 /** An ally range selector the engine searches (_trigAllies): no filter it does not read, a `_postFilter` it sorts by. */
 /** @param {SkillTrig} t */
 const trigAllyModelled = (t) => t.sel === 'range' && t.side === 1 && !t.filter && ALLY_TRIG_SORTS.has(t.post);
@@ -158,10 +156,8 @@ export class SkillRuntime {
     if (this.rule === 'MANUAL') this.rule = 'NEVER';
     if (this.rule.startsWith('CUSTOM_RANGE')) this.rule = 'CUSTOM_RANGE';
     this.triggerGrid = trig.grid ?? trig.rangeGrid ?? d.trigger?.grid ?? null;
-    // kit options: an injured, healable ally of the trigger grid with an HP ratio of at most `hpAtMost` (SKILL_RANGE:
-    // instead of an enemy; DEFAULT: in addition to the basic rule)
+    // SKILL_RANGE of an official ally row (黍 S3's TRY_SEARCH_ALLY_SKILL): an injured, healable ally of the grid, not an enemy
     this.triggerAllies = !!trig.allies;
-    this.triggerHpAtMost = Number.isFinite(+trig.hpAtMost) && +trig.hpAtMost > 0 ? +trig.hpAtMost : 1;
     this.healSkill = s.heal ?? (unit.profile && unit.profile.dmgType === 'heal' && !!unit.profile.heal);
     // the official skill strategies automate the manual 开启: only MANUAL skills wait for the operation cooldown
     this.manual = String(d.skillType ?? 'MANUAL').toUpperCase() === 'MANUAL';
@@ -173,6 +169,7 @@ export class SkillRuntime {
     // plays; 'free' — no state change. null (not read): the one-attack-interval rule of #298
     this.cast = d.cast ?? null;
     if (this.autoCast) this.rule = 'SP_FULL';   // (its prefab's trigger asked besides: _trigCast)
+    else if (this.autoReplace) this.rule = 'DEFAULT';   // (its prefab's trigger, or the attack: _replaceTick, onAboutToAttack)
     /** @type {BeginCast | null} */
     this._begin = null;           // a 'state' cast playing its begin clip before the skill starts: { until, reason, free } (_beginCast)
     /** @type {{ reason: string } | null} */
@@ -200,7 +197,7 @@ export class SkillRuntime {
     this._trigSet = null;
     /** @type {Map<SkillTrig, TrigBox> | null} */
     this._trigBox = null;         // _trigBoxKeys' range boxes: Map trigger → { tile, dir, ext, grid, keys }
-    this._trigNextTick = 0;       // the battle tick its target trigger may search again (trigSearch)
+    this._trigNextTick = 0;       // the battle tick its target trigger may search again (_trigTurn)
     /** @type {TriggerRangeFn[]} */
     this.triggerRanges = [];      // content trigger ranges (addTriggerRange)
     /** @type {null | (() => number[] | null)} content: the [row, col] the trigger grid is centred on instead of the unit's tile (null: no tile) */
@@ -522,6 +519,7 @@ export class SkillRuntime {
       const rate = u.s.spRecovery;
       if (rate > 0) this.gainSp(rate * dt, 'time');
     }
+    const due = this._replaceTick();
     if (!u.canAct) return;
     if (!this.ready || u.s.flags.silence || u.s.flags.skillLock) return;
     if (this.active && this.isTimed) return;
@@ -534,12 +532,7 @@ export class SkillRuntime {
     if (!this.isTimed && !this.spec.attack && this.battle.time < this.nextCastAt - 1e-9) return;
     // (`CastSkill.IsAvailable` asks the ability's cooldown too, before the trigger searches)
     if (this.autoCast) { this._trigCast(); return; }
-    // DEFAULT with an ally condition (塞雷娅 S1, an AUTO NextAttackOrCombatSkill — `DoTick`: the 技力 and its trigger's
-    // search, every tick): cast the moment such an ally is there, the 技力 spent now; the heal is her next attack
-    if (this.triggerAllies && !TICK_RULES.has(this.rule)) {
-      if (this._allyTriggerSatisfied()) this.activate('DEFAULT');
-      return;
-    }
+    if (this.autoReplace) { if (due && this._trigHit()) this.activate('DEFAULT'); return; }
     if (TICK_RULES.has(this.rule)) {
       if (this._tickRuleSatisfied()) this.activate(this.rule);
     } else if (this.rule !== 'TAKE_DAMAGE' && this.rule !== 'NEVER') {
@@ -553,22 +546,40 @@ export class SkillRuntime {
   }
 
   /**
-   * The attack search of a unit whose cast waits for that attack with a target trigger of its own that drops it (the
-   * client's `ReplacementSkill.TryHookSearchTarget` with `_cancelIfSearchTargetFailed`: 塞雷娅 S1's ally condition, the free
-   * tile of 黑键 S2 / W S2 — their specs' `hookSearch`), asked by the attack loop once the attack is ready (`Character.
-   * _SearchAttackTarget` asks `get_isReady` first; ai.js tickAlly): a forced search, no period. Nobody found: the cast is
-   * dropped, its 技力 lost (`UnregisterReplacement`; only a target dying in the wind-up gives it back — ai.js dropNextAttack),
-   * and this tick has no attack. While the attack cools down the trigger is not asked: a condition that fails and holds
-   * again by then changes nothing. Returns whether it found one, null for any other unit (its attack's own search).
+   * The attack search of a unit whose 'replace' cast waits for that attack with a target trigger of its own (the client's
+   * `ReplacementSkill.TryHookSearchTarget`: 塞雷娅 S1's ally condition, the free tile of 黑键 S2 / W S2 …), asked by the
+   * attack loop once the attack is ready (`Character._SearchAttackTarget` asks `get_isReady` first; ai.js tickAlly). With
+   * `cast.cancel` (`_cancelIfSearchTargetFailed`) a forced search, no period; nobody found: the cast is dropped, its 技力
+   * lost (`UnregisterReplacement`; only a target dying in the wind-up gives it back — ai.js dropNextAttack). Without it the
+   * search shares the period of the skill's own tick (_replaceTick), and the cast waits on. Either way a tick that finds
+   * nobody has no attack. While the attack cools down the trigger is not asked: a condition that fails and holds again by
+   * then changes nothing. Returns whether it found one, null for any other unit (its attack's own search).
    * @returns {boolean | null}
    */
   hookSearch() {
-    if (!this.pending) return null;
-    const own = !!this.spec.hookSearch;
-    if (!own && !(this.triggerAllies && this.rule !== 'SKILL_RANGE')) return null;
-    const found = own ? this._call('hookSearch', {}) === true : this._allyTriggerSatisfied();
-    if (!found) this.end('withdrawn');
+    if (!this.pending || this.cast?.mode !== 'replace' || !this.cast.trig) return null;
+    const found = this.trigSearch(this.cast.cancel);
+    if (!found && this.cast.cancel) this.end('withdrawn');
     return found;
+  }
+
+  /**
+   * An AUTO ReplacementSkill the engine casts (a rule NEVER one: its kit does): by its prefab's target trigger on its own
+   * tick (_replaceTick) and as an attack starts (onAboutToAttack), with no `_trigger` only there; `trigger` says nothing.
+   */
+  get autoReplace() { return !this.manual && this.cast?.mode === 'replace' && this.kind !== 'passive' && !this.isTimed && this.rule !== 'NEVER'; }
+
+  /**
+   * The tick of an AUTO ReplacementSkill with a target trigger (the client's `NextAttackOrCombatSkill.DoTick`; `cast.attackOnly`:
+   * a ReplacementSkillFixed, whose own does nothing): whether that trigger searches this tick. It does before the 技力 is
+   * looked at — a skill not ready, a silenced or stunned unit and a cast that already waits spend the period too —, but not
+   * while the skill ability is being cast (`isReadyIgnoreAttachAndCooldown`).
+   */
+  _replaceTick() {
+    const c = this.cast;
+    if (!this.autoReplace || !c?.trig || c.attackOnly) return false;
+    if (this.unit.atkCastSkill && this.unit.castLeft > 0) return false;
+    return this._trigTurn();
   }
 
   /**
@@ -613,7 +624,7 @@ export class SkillRuntime {
     // the skill's own target trigger: the client's `_DoDefaultCheck` also asks CastSkill.get_canCastCheck, which fails when
     // the skill prefab's `_trigger` finds no target — whatever the rule (SP_FULL too), and a blocked enemy alone does not
     // cast a skill whose trigger looks only in its range box (its search period, trigSearch, is over by every pass: 0.2 s)
-    if (!(this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound())) return false;
+    if (!this._trigHit()) return false;
     let ok;
     // TAKE_DAMAGE: a hit the born buff could not cast on (onDamaged), or SEARCH's condition — the client pass sends type 12
     // down SEARCH's branch (`_TryTriggerSkill` jump table: types 2 and 12 → `_DoDefaultCheck` + `_TrySearchTarget`), and
@@ -675,18 +686,29 @@ export class SkillRuntime {
    */
   /**
    * One search of the skill's target trigger, asked every tick by whatever casts the skill on its tick (_trigCast; a kit
-   * that casts its summon's skill itself — 望's 棋子): true when it finds a target (the kit's `castCheck`, else _trigFound).
+   * that casts its summon's skill itself — 望's 棋子): true when it finds a target (_trigHit). `force`: whatever its period
+   * says (`Search(true)`).
    * The client's `SelectorTrigger.Search(false)` finds nothing while its `m_findTargetTicker` runs, and each search, found
    * or not, starts the period over (`CompoundPeriodicTicker`: ai.js SEARCH_TARGET_TICKS, unless the prefab
    * sets its own, `trig.tick`; docs/rules/sim.md 「스킬 프리팹의 대상
    * 트리거」 찾기 주기). A skill with no `_trigger` has no search to wait for: true.
    */
-  trigSearch() {
+  trigSearch(force = false) {
     if (!this.cast?.trig && !this.spec.castCheck) return true;
+    return this._trigTurn(force) && this._trigHit();
+  }
+
+  /** Whether the target trigger may search this tick; the search then starts its period over (trigSearch). @param {boolean} [force] */
+  _trigTurn(force = false) {
     const now = this.battle.tickCount;
-    if (now < this._trigNextTick) return false;
+    if (!force && now < this._trigNextTick) return false;
     this._trigNextTick = now + (this.cast?.trig?.tick ?? SEARCH_TARGET_TICKS);
-    return this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound();
+    return true;
+  }
+
+  /** The target trigger finds a target now: the kit's `castCheck` says so, else _trigFound. */
+  _trigHit() {
+    return this.spec.castCheck ? !!this._call('castCheck', {}) : this._trigFound();
   }
 
   /**
@@ -739,7 +761,7 @@ export class SkillRuntime {
   /**
    * The allies an ally selector of trigger `t` finds (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」, 공식 클라에서 확인): the
    * allies standing in its range box (_trigBoxKeys) — devices aside, by the selector's motion, not a 孤立 one
-   * (ALLY_TARGET_FREE, allySelectable) — the unit itself unless `exclSelf` (`AdvancedSelector.OnPostFilter`), under a `prof`
+   * (ALLY_TARGET_FREE, allySelectable) but for `free`, at most `hpAtMost` of its HP (AdvancedSelectorWithinHpRatio) — the unit itself unless `exclSelf` (`AdvancedSelector.OnPostFilter`), under a `prof`
    * mask a character of its professions and no walking ally (`TargetOptions._VerifyAdvanced`: targeting.js professionTakes), no 禁疗 one — the unit itself too — for `noHeal`
    * (FilterBuffTargetValidator's excluded HEAL_FREE, or a Heal skill ability's purpose mask: skill_cast.py skill_entry), none
    * holding a `notBuff` key (placed by the unit itself for `buffSrc`: AdvancedSelectorWithTagAndBuffKey `_CheckBuff`,
@@ -758,7 +780,8 @@ export class SkillRuntime {
     const out = [];
     for (const a of b.allyUnits) {
       if (!a.alive || !a.deployed || a.hidden || a.kind === 'device') continue;
-      if (a === u ? t.exclSelf : !b.allySelectable(a, u)) continue;
+      if (a === u ? t.exclSelf : !b.allySelectable(a, u, t.free ? FREE_ALLY : null)) continue;
+      if (t.hpAtMost != null && a.hpRatio > t.hpAtMost + 1e-9) continue;
       if (!set.has(a.tileR * COLS + a.tileC)) continue;
       if ((m === 1 && a.isFlying) || (m === 2 && !a.isFlying)) continue;
       if (!professionTakes(t.prof, a)) continue;
@@ -794,8 +817,9 @@ export class SkillRuntime {
    */
   trigTarget(t) {
     const u = this.unit;
-    if (t.sel === 'self' || t.sel === 'selfIf') return u;
+    if (t.sel === 'self' || t.sel === 'selfIf' || t.sel === 'tile') return u;   // (`TileTrigger.get_target`: the owner)
     if (t.sel === 'never') return null;
+    if (t.sel === 'token') { const x = this._call('castCheck', {}); return x && typeof x === 'object' ? x : undefined; }
     if (trigAllyModelled(t)) {
       const found = this._trigAllies(t);
       return found.length >= Math.max(1, t.min) ? trigAllyFirst(found, t.post) : null;
@@ -840,7 +864,7 @@ export class SkillRuntime {
    * a swing starts — or a combat state is entered — and cleared once a ready attack finds no target after the last swing
    * and its `_escapeTime`, or by the born, Skill or abnormal state), whatever is in range now: not in the born second, not
    * waiting in IDLE for the cooldown, still after the target is gone until the next ready attack, and with whatever its
-   * attack trigger finds (ai.js noTargetTurn). `trigger.allies` adds the ally condition. A registered ally target counts
+   * attack trigger finds (ai.js noTargetTurn). A registered ally target counts
    * like an enemy in the box, a heal skill's too (_allyTargetIn).
    */
   _autoDefault() {
@@ -851,7 +875,7 @@ export class SkillRuntime {
     // (`triggerProfile`, content: Mon3tr S3 counts ground enemies only — maintainer decision 2026-11-17)
     if (this.triggerGrid) ok = b.enemiesOnTiles(this._triggerKeys(), u, this.triggerProfile || TRIGGER_PROFILE).length > 0 || this._allyTargetIn(this._trigSet) || (this.triggerRanges.length > 0 && this._extraTriggerSatisfied());
     else ok = u.atkSpell > 0;
-    return ok && (!this.triggerAllies || this._allyTriggerSatisfied());
+    return ok;
   }
 
   /**
@@ -900,16 +924,6 @@ export class SkillRuntime {
     return this._trigKeys;
   }
 
-  /** `trigger.allies`: an injured, healable ally on the trigger grid (the unit's own range without one) ≤ hpAtMost. */
-  _allyTriggerSatisfied() {
-    const b = this.battle;
-    const u = this.unit;
-    let keys;
-    if (this.triggerGrid) { this._triggerKeys(); keys = this._trigSet; } else keys = u.baseRangeKeys || u.rangeKeys;
-    const lim = this.triggerHpAtMost + 1e-9;
-    return b.injuredAlliesInKeys(keys, u).some((a) => a.hpRatio <= lim);
-  }
-
   _tickRuleSatisfied() {
     const b = this.battle;
     const u = this.unit;
@@ -924,8 +938,8 @@ export class SkillRuntime {
       return b.enemiesOnTiles(this._triggerKeys(), u, this.triggerProfile || TRIGGER_PROFILE).length > 0 || this._allyTargetIn(this._trigSet);
     }
     if (this.rule === 'SKILL_RANGE') {
-      if (this.triggerAllies) return this._allyTriggerSatisfied();
       if (!this.triggerGrid) return this._defaultCondition();
+      if (this.triggerAllies) { this._triggerKeys(); return b.injuredAlliesInKeys(this._trigSet, u).length > 0; }
       return b.anyEnemyOnTiles(this._triggerKeys());
     }
     if (this.rule === 'ACTIVE_RANGE') return this._defaultCondition(this.triggerGrid ? this._triggerKeys() : null);
@@ -1006,8 +1020,9 @@ export class SkillRuntime {
     if (this.autoOp || this.pending) return false;   // (a MANUAL skill: the automatic operations — autoTrigger)
     // (a skill read from the client: its skill ability's cooldown and action hold the next cast — _paceInstant)
     if (this.cast && !this.isTimed && !this.spec.attack && this.battle.time < this.nextCastAt - 1e-9) return false;
-    // an ally-rule heal (trigger.allies) is cast by the tick (above), not by the attack
-    if (this.triggerAllies || !this._defaultCondition()) return false;
+    // an AUTO ReplacementSkill (the client's `NextAttackOrCombatSkill.OnBeforeAttack`): its trigger's forced search, if any;
+    // the attack has its target, nothing else is asked
+    if (!(this.autoReplace ? this.trigSearch(true) : this._defaultCondition())) return false;
     this._beforeAttack = true;   // the attack follows this cast in the same check (ai.js updateAlly): attacks pace it
     try { return this.activate('DEFAULT'); } finally { this._beforeAttack = false; }
   }
@@ -1299,7 +1314,7 @@ export class SkillRuntime {
   /** A 'replace' cast of this unit: an instant / charge skill with no attack override, cast by a unit that attacks. */
   _replacesAttack() {
     const p = this.unit.profile;
-    return this.cast?.mode === 'replace' && !this.spec.attack && !this.spec.inAttack && !this.isTimed && !!p && !p.noAttack && !p.noAttackUnlessSkill;
+    return this.cast?.mode === 'replace' && !this.spec.attack && !this.isTimed && !!p && !p.noAttack && !p.noAttackUnlessSkill;
   }
 
   /** A 'replace' cast waits for the unit's next attack (ai.js updateAlly). */

@@ -277,7 +277,7 @@ function tickAlly(b, u, dt) {
   // (not a CastSkill's cast its kit plays as this attack, `pending`: the skill ability takes its own targets — 打字机's S2 copy)
   const cast = sk && prof.isSkill && sk.pending && !sk.isTimed && sk.cast && sk.cast.mode !== 'replace';
   if (hooked === null && !cast && !u.atkCombat && !attackSearch(b, u)) { endSpell(b, u); faceIdle(b, u); return; }
-  // (a heal of the ally rule — 塞雷娅 S1 急救, trigger.allies — cast by its tick (skills.js) makes this attack its heal: the
+  // (a heal cast by an ally trigger on its tick — 塞雷娅 S1 急救, skills.js _replaceTick — makes this attack its heal: the
   // profile above is the skill's, with or without an enemy; upstream e86c7c83, GitHub #406)
   let targets = acquireTargets(b, u, prof);
   if (!targets.length) {
@@ -453,7 +453,7 @@ function startReplacement(b, u, sk) {
   u.castLeft = t.action;
   u.swing = { left: t.strike, targets: null, sel: 0, isSkill: true, replace: sk, prof: null };
   sk.beginReplacement(t.action);
-  castFace(b, u, sk.cast);
+  castFace(b, u, sk.cast, sk);
   // the owner-side effects its prefab gives as the skill ability's cast starts (BuffToOwner / ActionToOwner on
   // ON_CAST_START, the kit's onCastStart — 伺夜 S1 / S2's DP and pack effects): now, not at the strike (fireReplacement →
   // onStart / onStrike). A swing cut before its strike keeps them (docs/rules/sim.md 「즉발 스킬의 시전」)
@@ -555,7 +555,8 @@ const faceOf = (f, t) => (f === 1 || f === 4 ? t?.id ?? null : f === 2 ? 'D' : f
  * with one, `CastToTarget(_trigger.target)` — `skill` (its SkillRuntime) .aimTarget(): the trigger's (or an
  * AbilitySelectableGroup config's) selector target; the unit itself (a self selector) turns nothing (`Entity.FaceToTarget`'s
  * 0.2-tile threshold). A selector the engine does not model takes the target its attack would take now
- * [추정·미조사: docs/rules/sim.md 「스킬 프리팹의 대상 트리거」]; a 'replace' cast's attack goes out at its attack target. none → no turn.
+ * [추정·미조사: docs/rules/sim.md 「스킬 프리팹의 대상 트리거」]; a 'replace' cast's attack goes out at its trigger's target
+ * too (`AttackState._GetTarget`: the attack trigger is the replacement's), with no `_trigger` at its attack target. none → no turn.
  * A clip-less skill ability (a buff ability: no `cast.time`) is not called here.
  * @param {import('./skills.js').SkillRuntime | null} [skill]
  * @param {Battle} b @param {Unit} u @param {{ face?: number, aimSelf?: boolean } | null | undefined} cast
@@ -1634,7 +1635,7 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     const fn = prof.skillOnHit;
     b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target, dealt: dealtTotal, x, y }), 'skill.attack.onHit', u);
   }
-  if (u.skill && u.skill.active && u.skill.spec.onHit) {
+  if (u.skill && u.skill.active && u.skill.spec.onHit && !waitingCast(u, prof)) {
     const fn = u.skill.spec.onHit;
     b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target, dealt: dealtTotal, x, y }), 'skill.onHit', u);
   }
@@ -1701,6 +1702,12 @@ export function chainHealWalk(b, u, main, base, h, hopts, each = null) {
   }
 }
 
+/**
+ * A next-attack cast of the unit still waits and this hit is of an attack made without it (a normal swing or shot the
+ * cast was made during): the skill's onHit is not that attack's. @param {Unit} u @param {AttackProfile} prof
+ */
+const waitingCast = (u, prof) => !!u.skill?.pending && !u.skill.isTimed && !prof.isSkill;
+
 /** @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {boolean} [skillOn] */
 function doHeal(b, u, prof, t, skillOn = !!(u.skill && u.skill.active)) {
   const atk = u.s.atk;
@@ -1737,7 +1744,7 @@ function doHeal(b, u, prof, t, skillOn = !!(u.skill && u.skill.active)) {
   }
   if (prof.afterHeal) b._safe(() => prof.afterHeal(b, u, t, { amount }), 'profile.afterHeal', u);
   // the skill on at the attack (`skillOn`): a heal shot lands after a next-heal skill ended (流明 S1 沐雨's rain)
-  if (skillOn && u.skill && u.skill.spec.onHit) {
+  if (skillOn && u.skill && u.skill.spec.onHit && !waitingCast(u, prof)) {
     const fn = u.skill.spec.onHit;
     b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target: t, heal: amount, x: t.x, y: t.y }), 'skill.onHit', u);
   }

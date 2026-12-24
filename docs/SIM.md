@@ -1050,7 +1050,9 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   heal skill counts enemies there too), or without one the unit in its attack or combat state (`isInAttackState ||
   isInCombatState`: ai.js `atkSpell`, from a swing's start until a ready attack finds no target — not born, not in IDLE
   waiting for its cooldown); an AUTO CastSkill takes no rule (`skill.autoCast`: every tick, ready and its prefab's trigger
-  finding a target — none: at once —, docs/rules/sim.md 「스킬 프리팹의 대상 트리거」); for any other AUTO skill: ready
+  finding a target — none: at once —, docs/rules/sim.md 「스킬 프리팹의 대상 트리거」), nor does an AUTO ReplacementSkill
+  (`skill.autoReplace`: its prefab's trigger too, on its tick and as an attack starts; with none, as an attack starts —
+  its next attack is then the skill's: 塞雷娅 S1, 古米 S1); for any other AUTO skill: ready
   **and** about to attack/heal **and** an enemy (heal skills: an injured ally) inside the **initial** range
   (`unit.baseRangeKeys`: its own grid + its permanent rangeExtend — "攻击范围扩大" modules/talents as persist never-expiring
   `rangeExtend` buffs; no skill range, no temporary extend, no extra keys) or blocked by the melee unit — or, checked
@@ -1060,20 +1062,16 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   heal skills: 海嗣 "攻击范围视为自身攻击范围的延伸", 流形 — upstream's removed 自选 kits also used it: 谬因 S2's beam and
   the areas around a 召唤师's standing summons); `SKILL_RANGE` — "不通过普通攻击/治疗触发技能，仅在技能范围内存在敌人（无视其不可选中）时释放技能": any
   living enemy (stealthed, untargetable, flying included) on `trigger.customRangeGrid` (= the skill's rangeGrid), every
-  tick, no attack needed; `trigger.allies` (+ `hpAtMost`, default 1) — set by a kit, or by the data for an ally row (黍 S3's
+  tick, no attack needed; `trigger.allies` — by the data for an ally row (黍 S3's
   official `TRY_SEARCH_ALLY_SKILL`, "技能范围内存在可治疗的我方单位时释放技能": tools/build-data.mjs `TRIGGER_ALLY_RULES`,
-  simdata passes `allies` on) — asks for an injured, healable ally of the grid at or below that HP ratio instead (the AUTO
-  heal skill 古米 S1: PRTS 备注 "此技能在存在生命值不满的可治疗角色时可触发…直至古米完成一次普通攻击的治疗" — her heal mode
-  waits for its heal); `ACTIVE_RANGE` — a kit rule since maintainer decision 2026-10-11 (until then the data's, the
+  simdata passes `allies` on) — asks for an injured, healable ally of the grid instead; `ACTIVE_RANGE` — a kit rule since maintainer decision 2026-10-11 (until then the data's, the
   owner's rule of 2026-10-05, a deliberate deviation): a MANUAL skill on the basic strategy (深巡 S2's DEFAULT deviation included) or on the SEARCH
   row (薄绿 S1, 蜜蜡 S1, 卡涅利安 S3, 玛恩纳 S2, 安洁莉娜 S3) whose attack range while it runs strictly contains the
   unit's own range checks the DEFAULT condition — a targetable enemy (or one it blocks), a heal skill an injured ally —
   on `trigger.customRangeGrid` (= that running range, grown by the unit's permanent rangeExtend unless the skill's
   `targeting.noRangeExtend`), every tick, no attack needed (the 外勤医疗 map character Touch's 恳切福音 too, on its 5-2:
   set by its kit, content/tokens.js `touchKit` — the map character's record keeps DEFAULT, build-data widens operators'
-  skills only; GitHub #260); `DEFAULT` with `trigger.allies` (+ `hpAtMost`,
-  `grid`) = the basic rule **and** such an ally on the grid: the cast replaces the attack about to be made (塞雷娅 S1 "触发
-  时会替换当次攻击", ≤ half HP); a cast whose ally condition fails before that attack is withdrawn, its charge returned;
+  skills only; GitHub #260);
   `TAKE_DAMAGE` — ready and just hit, cast on the hit (the client's born buff `autochess_trigger_skill[on_take_damage]`), or
   SEARCH's condition at a 0.2 s pass (the client pass sends type 12 down SEARCH's branch, `_TrySearchTarget`: the unit's
   attack trigger finds a target — docs/rules/sim.md 「스킬 범위 발동」) (重装: "不受技能范围影响，受到伤害时释放技能"; in the data every MANUAL 重装 skill, the
@@ -1364,8 +1362,8 @@ healable ally of the skill range is injured — no enemy needed — then her nex
 chess_char_1_10_a: (bb, chess, def) => ({
   skills: { skchr_sunbr_1: {
     kind: 'instant', heal: true,
-    trigger: { rule: 'SKILL_RANGE', grid: def.skill.rangeGrid, allies: true },   // an AUTO skill: its own rule
-    targeting: { rangeGrid: def.skill.rangeGrid },                               // the heal-mode attack: its skill range
+    // (no `trigger`: an AUTO skill, cast by its prefab's own — data cast.trig, an injured ally of the skill range)
+    targeting: { rangeGrid: def.skill.rangeGrid },   // the heal-mode attack: its skill range
     attack: { dmgType: 'heal', heal: { mode: 'single' }, healScale: bb.heal_scale },
   } },
 }),

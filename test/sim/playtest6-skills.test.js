@@ -304,7 +304,7 @@ test('#16 古米 备用军粮: an injured ally next to her casts it with no enem
     const tb = raw(id).trait.bb;
     const k = tb.hp_ratio != null && 0.4 < tb.hp_ratio ? tb.heal_scale : 1;
     approx(heal.amount, u.s.atk * u.def.skill.bb.heal_scale * k, `${id} heal_scale × ATK`);
-    assert.equal(starts(h, u)[0].reason, 'SKILL_RANGE');
+    assert.equal(starts(h, u)[0].reason, 'DEFAULT');
     done(h);
   }
 });
@@ -364,8 +364,7 @@ test('#16 塞雷娅 S1 急救 (audit): cast the moment an ally of her area is at
   u.atkCd = 0.5;
   m.hp = 5000;
   const hits0 = hits();
-  h.step();
-  assert.equal(u.skill.activations, 1, 'cast the moment she qualifies');
+  assert.ok(h.runUntil(() => u.skill.activations === 1, 0.1), 'cast by the next search of her trigger (every 3 ticks)');
   assert.ok(u.skill.pending);
   assert.equal(starts(h, u)[0].reason, 'DEFAULT');
   // (cast as her swing starts; the heal lands at that swing's damage frame — ai.js attackTiming)
@@ -377,7 +376,7 @@ test('#16 塞雷娅 S1 急救 (audit): cast the moment an ally of her area is at
   assert.ok(!u.skill.pending);
   // dropped to 40 %, healed back to 80 % before her attack: the cast made at 40 % is dropped, its 技力 lost
   // (ReplacementSkill `_cancelIfSearchTargetFailed`); she keeps attacking the enemy
-  assert.ok(h.runUntil(() => !u.swing, 2));
+  assert.ok(h.runUntil(() => !u.swing && !u.atkCastSkill, 4));   // (no cast during the skill ability's own action)
   u.skill.gainSp(u.skill.spCost * u.skill.maxCharges + 1, 'test', false, { ignoreLock: true });   // (forced: the heal's swing may still hold the SP)
   u.atkCd = 1;
   m.hp = 4000;

@@ -326,8 +326,9 @@ Each item is a mistake this project already made once. Tick every one for every 
   (`test/sim/skills.test.js`, `feedback1e-skillrange.test.js` 烛煌 S3 on its 4-11). The engine rules `ACTIVE_RANGE` /
   `SKILL_RANGE` stay for kits (`feedback5-active-range.test.js`); the data no longer resolves `ACTIVE_RANGE`, and
   `SKILL_RANGE` only for an official `SKILL_RANGE` row. An AUTO CastSkill (data
-  `cast`, not 'replace') takes no `trigger`: the engine casts it on its tick, when its prefab's trigger finds a target or at
-  full SP with none (skills.js autoCast, `test/sim/auto-trig-cast.test.js`); every MANUAL 重装 skill, 自选 and stand-ins included, takes the official TANK row `TAKE_DAMAGE`
+  `cast`) takes no `trigger`: the engine casts it on its tick, when its prefab's trigger finds a target or at
+  full SP with none (skills.js autoCast), and an AUTO ReplacementSkill (`cast.mode` 'replace') by its trigger too, or with none
+  as an attack starts (autoReplace; `test/sim/auto-trig-cast.test.js`) — a trigger the engine cannot search is the kit's `castCheck`; every MANUAL 重装 skill, 自选 and stand-ins included, takes the official TANK row `TAKE_DAMAGE`
   (a hit, or a target of its attack; the deviations of DESIGN §21.29 / §22.10 are gone, maintainer decision 2026-10-28),
   `test/sim/feedback1-tank-triggers.test.js`.
 - [ ] **6. Targeting** — can it hit air units (`canHitFly`), ground-only attacks, block count, target priority; can

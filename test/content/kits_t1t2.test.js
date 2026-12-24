@@ -407,7 +407,7 @@ test('1_10 古米: 备用军粮 (自动触发: an injured ally of the skill rang
     const hh = heals(h, u, (c) => c.target === yak)[0];
     const k = tb.hp_ratio != null ? tb.heal_scale : 1;
     approx(hh.amount, u.s.atk * bb.heal_scale * k, `${id} heal`);
-    assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'SKILL_RANGE');
+    assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'DEFAULT');
     // talent: pan procs stun the enemy t.stun s
     h.runUntil(() => statuses(h, 'stun', (c) => c.source === u).length > 0, 200);
     const st = statuses(h, 'stun', (c) => c.source === u)[0];

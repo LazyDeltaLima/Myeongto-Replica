@@ -250,10 +250,11 @@ export default {
           },
         },
         [S2]: {
-          // while the cast waits for her attack, her attack search is the skill's own tile trigger (skills.js hookSearch)
-          hookSearch: ({ battle, unit }) => hasTile(battle, unit),
+          // "攻击范围内不存在可部署位时，技能不会发动": the skill prefab's `_trigger`, a TileTrigger of `_minTileNum` 1 (data
+          // `cast.trig` 'tile') — cast at full SP as soon as her range has one free deployable tile, with or without an enemy,
+          // and searched again as her attack goes out (skills.js autoReplace, hookSearch); without one the SP stays
+          castCheck: ({ battle, unit }) => hasTile(battle, unit),
           kind: 'instant',
-          trigger: 'NEVER',   // the kit's cast (install): full SP and one free deployable tile in her range
           onStart({ battle, unit, skill }) {
             const tile = mineTile(battle, unit);
             // (its ability selects its tile at the strike, `_selectTargetTiming` 1: none left, it ends there and the SP is back — skills.js strikeNoTarget)
@@ -346,16 +347,6 @@ export default {
         }
         // ART-Y: 攻击时无视敌人100点的防御力
         statBuff(battle, unit, 'trait:cqbw:pierce', { defIgnoreFlat: num(tb.def_penetrate_fixed) });
-        if (sid === S2) {
-          // "攻击范围内不存在可部署位时，技能不会发动": cast at full SP as soon as her range has one free deployable tile, with
-          // or without an enemy (the skill prefab's `_trigger`, a TileTrigger of `_minTileNum` 1, searched every tick by
-          // `NextAttackOrCombatSkill.DoTick` — the same prefab shape as 黑键 S2); without one the SP stays
-          battle.on('tick', () => {
-            const sk = unit.skill;
-            if (!sk || !sk.ready || sk.active || !up(unit) || !unit.canAct || unit.s.flags.silence) return;
-            if (hasTile(battle, unit)) sk.activate('SP_FULL');
-          }, { owner: unit });
-        }
       },
     };
   },

@@ -568,6 +568,21 @@ sim: `skills.js trigSearch` — `_trigCast`(아래 자동 스킬)와 왕의 바�
   [추정·엔진: 쓰러진 입력 대상의 위치를 클라가 어떻게 읽는지 안 봄].
 - 사리아 S2·토스카 S1·S2는 키트가 이미 제 조건으로 켜고 있었다 → 엔진으로 옮김(찾기 주기 3틱). 탈룰라 S2(`NeverTrigger`)는 `oxi_s_2_guard_manager`가 피격으로 켠다.
 - 재발 방지: `test/sim/auto-trig-cast.test.js`(전수 + 예외 목록).
+**자동 다음 공격 스킬도 제 트리거로 켜진다**(2026-12-25, 공식 클라에서 확인 — `NextAttackOrCombatSkill.DoTick`·`OnBeforeAttack`, `ReplacementSkill.TryHookSearchTarget`, `ReplacementSkillFixed.DoTick`, 스킬 프리팹):
+자동(AUTO) `ReplacementSkill`은 켜지는 때가 둘이고, 켜지면 SP를 쓰고 다음 공격이 스킬 능력으로 바뀐다. 풀의 대체 시전 83개가 모두 자동이다.
+- **틱**: 스킬 능력이 시전 중이 아니면 `_trigger`를 찾고(위 찾기 주기 3틱), 대상이 있으면 켠다 — 적이 없어도, 공격 쿨다운 중에도. SP는 찾은 **뒤**에 본다: SP가 모자란 틱의 찾기도 주기를 쓴다. `_trigger`가
+  없으면 틱에서는 켜지지 않는다. `ReplacementSkillFixed`(스노우헌터 S1)는 틱에서 아무 일도 하지 않는다.
+- **공격 시작**: 공격이 막 시작될 때 쓸 수 있으면 트리거를 강제로 찾아(주기를 안 기다림) 켜고, 그 공격이 스킬이 된다. `_trigger`가 없으면 묻지 않고 켠다 — 트리거 없는 70개는 이 길뿐이다.
+- **기다리는 동안의 공격 대상 찾기**는 그 트리거가 대신한다. `_cancelIfSearchTargetFailed`가 켜져 있으면 강제로 찾고 못 찾으면 대체를 풀며 SP는 돌아오지 않는다. 꺼져 있으면 틱과 주기를 나눠 쓰고, 못 찾은
+  틱에는 공격만 없다. `_trigger`가 없으면 이 필드가 켜져 있어도(블레미샤인·데겐블레허·비비아나 S1 등) 아무 뜻이 없다.
+- 트리거가 있는 열셋: 와파린 S1·사리아 S1·슈 S1(범위에서 HP ≤ 절반인 치료 가능한 아군, 못 찾으면 풀림), 굼 S1·레코드키퍼 S1(다친 아군), 블루포이즌 S1(범위의 적), 틴맨 S1(범위의 **지상** 적), 쏜즈 더 로드스타 S1
+  (범위의 오퍼레이터 — 자신도 들어 늘 있음), W S2·에벤홀츠 S2(빈 칸 하나, 못 찾으면 풀림), 비질 S1·S2(자기 늑대 무리의 버프 — S1은 전환을 마친 무리, S2는 `vigil_wolf_s_2`가 없는 무리), 스노우헌터 S1.
+- 비질 S1·S2는 푸는 필드가 꺼져 있어, 켠 뒤 무리가 사라지면 무리가 다시 잡힐 때까지 공격하지 않는다 [화면 미확인].
+- 엔진이 자료로 정한다: `skills.js autoReplace`·`_replaceTick`(틱)·`onAboutToAttack`(공격 시작)·`hookSearch`(기다림), 자료 `cast.trig`·`cast.cancel`·`cast.attackOnly`(`skill_cast.py replace_trigger` — 모르는 클래스에서 멈춤).
+  키트는 발동을 적지 않는다. 자료만으로 못 찾는 'tile'(`TileTrigger`)·'token'(`TokenOrHostSelector`)만 `castCheck`를 둔다. 전에는 키트 여덟이 저마다 `trigger`·`hookSearch`·틱 처리로 흉내 냈다.
+- 휘두르던 일반 공격 중에 켜지면 그 휘두름과 날아가던 탄은 일반 공격이다: 스킬의 `onHit`도 부르지 않는다(`ai.js waitingCast`).
+- 와파린 S1은 전에 나가려던 치료를 키트가 스킬 치료로 바꿨다(HP 절반 **미만**, 공격 시작에만). 지금은 위 길 그대로다: HP ≤ 절반인 아군이 생기면 켜고 다음 공격이 그 아군의 치료 + 최대 HP의 `hp_ratio`.
+- 재발 방지: 원인 제거 — 발동은 자료(`cast.trig`)만 읽음; 전수·때는 `test/sim/auto-replace-cast.test.js`.
 **조건이 붙은 트리거**(같은 날, `SelectorTriggerWithCertainCondition.Search`): 조건과 기반의 `Search`를 둘 다 하므로 조건이 거짓이어도 찾기와 주기는 돈다. 이 모드의 스킬에서는 왕의 바둑돌 셋뿐이고
 조건은 「주인이 `_buffKeys`를 모두 지님」 하나다 → `trig.hasBuff`. SP·이상 상태·버프 제외·「하나라도」 조건은 추출기가 `sel` '?'로 두어 자료 생성이 멈춘다. `AdvancedSelectorBaseOnOwnerTile`은 후보 가운데
 뿌리 칸이 주인 칸인 것만 남긴다(`OnPostFilter`; `_filterEnemyMassLevel`이 꺼져 있으면 `_massLevelCondType`은 뜻이 없다) → `trig.ownTile`.
@@ -3000,8 +3015,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     `Character._SearchAttackTarget` → `TryHookSearchTarget`, 공격 뒤 `ReplacementSkill.CancelAfterAttack` →
     `Character.ClearReplacement`(스킬 능력 쿨다운을 공격 능력으로). 구현: `skills.js activate`(`replacing`)·`fireReplacement`, `ai.js startReplacement`.
     - **공격 덮어쓰기의 휘두름 시각**(2026-12-12, 공식 클라에서 확인): 키트가 대체 시전을 공격 덮어쓰기(`spec.attack`)로 두어도 그 휘두름은 평타 클립이 아니라 스킬 능력의 시각이다 — `Character.get_attack`이 등록된 대체 능력을 돌려주고, 그 능력의 `AbstractAnimatedAbility.UpdatePlaybackSpeed`·`DoAttach`가 제 클립을 잰다(`SkillRuntime.castTiming`: `_timeMode` 1이면 클립 길이·공속 무관, `_waitForAttackEvent` 0이면 `_preDelay`). 평타 ThreePart의 첫 공격 begin도 없다. 쿨다운은 공격 간격 그대로(위). 구현: `ai.js replacementTiming`. 움직인 것: 이프리트 S2 炎爆 타격 0.333초 → 1.25초(`Attack` 1.3초를 1배), 불피스폴리아 S1 `Skill_1` 0.567(평타 `Attack` 0.5), 굼 S1·아이린 S1 등 스킬 클립이 평타와 다른 것 전부. 화면: 타격이 클립의 `OnAttack`이 아닌 휘두름(`_waitForAttackEvent` 0)은 'swing' 12번째 칸에 클립 배율을 실어 화면이 1/배율로 튼다(`render/spine.js swing` — 전에는 타격 프레임을 타격 시각에 맞춰 이프리트 S2가 4배 느렸다; 평타 기록의 `wait` 0도 같은 칸). 스킬에 제 공격 모드가 있는 셋(페넌스 S1·비비아나 S1·데겐블레허 S1, 데이터 `attackAnim.skills[i]`)도 휘두름은 스킬 능력의 것이고, 모드는 그 능력의 키를 제 훅 `_replaceAnimPairs`로 바꿀 때만 끼어든다(2026-12-12, 공식 클라에서 확인): 셋의 모드는 스킬 프리팹 `_extraAbilities`의 SP 가득 토글(`ToggleablePassiveBuffAbility` + `SpRatioToggleChecker` 1~1)이 SP가 가득 찰 때 켜는 버프(`judge_s_1[mode]`·`vvana_s_1[mode]`·`blkkgt_s_1[mode]`, 블랙보드 `mode` 1)로 들어가 스킬이 끝날 때까지 남으니, 가득 찬 막대로 시전한 휘두름만 그 모드에서 돈다. `UnitAnimator.GetAnimationTime`과 키로 트는 클립은 지금 모드의 훅을 먼저 거치고(네크라스 「Die」 키와 같은 길), `AbilityStandard.OnCastStart`가 시전 때 `DoUpdatePlaybackSpeed`로 그 길이를 잰다. 그래서 페넌스 S1은 축력 시전이 `Attack` → `Skill_1_Attack`(1.167초·0.3, S1_Charge 모드 훅), 축력 아닌 시전은 Default 모드의 `Attack`(1.6초·0.567 — 전에는 둘 다 모드 기록 0.3); 데겐블레허 S1은 모드 S1에 훅 짝이 없어 늘 `Skill_1`(1.333초·0.467, `_maxAnimScale` −1 — 전에는 모드의 `Attack` 1.3·0.4); 비비아나 S1은 능력이 `AbilitySelectableGroup`(축력 표식이 있으면 `S1_Attack` `Skill_1_Attack`, 없으면 `S1_Attack2` `Attack`)이고 둘 다 1.267초·0.367이라 그대로. 데이터: `skill_cast.py full_mode` → 능력의 `full`(그 모드 훅이 바꾼 클립) → `build-data.mjs skillCast` `cast.full` → `SkillRuntime.castClip`(`castCharges` ≥ `maxCharges`일 때). 화면도 그 능력의 클립을 튼다: 'swing' 13번째 칸에 시전 기록의 클립 이름(`cast.clip`, 가득 찬 막대면 `cast.full.clip`)을 실어 `render/spine.js swing`이 스킬 역할의 모드 클립 대신 튼다(페넌스 보통 시전 `Attack`·축력 `Skill_1_Attack`, 데겐블레허 S1 `Skill_1`; 비비아나 S1은 기록이 축력 자식의 클립만 가져 보통 시전은 키트가 칸을 비워 역할의 `Attack`). 재발 방지: `test/sim/replace-attack-timing.test.js`(풀·선발 전수), `test/render/attack-swing.test.js` 「a swing that strikes off its clip's OnAttack frame」·「every clip a 'replace' cast names」.
-    휘두름이 끊기면(기절·缴械) 시전은 그 휘두름과 함께 소모된다(2026-10-25 정정 — 아래 「「다음 공격」 스킬은 그 휘두름이 끝나면 꺼짐」). 华法琳 S1 두 키트는 키트가 「막 나갈 치료」를 스킬 치료로 바꾸는 방식이라(대체되는 공격을 키트가
-    직접 모델) SkillSpec `inAttack: true`로 엔진 대기를 끈다.
+    휘두름이 끊기면(기절·缴械) 시전은 그 휘두름과 함께 소모된다(2026-10-25 정정 — 아래 「「다음 공격」 스킬은 그 휘두름이 끝나면 꺼짐」). 와파린 S1도 2026-12-25부터 같은 길이다
+    (위 「스킬 프리팹의 대상 트리거」 자동 다음 공격 스킬; 그 전엔 키트가 「막 나갈 치료」를 스킬 치료로 바꿨다).
     - **대체 시전의 시작 효과**(2026-12-06, 공식 클라에서 확인 — 스킬 프리팹): 루트의 주인 쪽 컴포넌트(BuffToOwner·ActionToOwner)는 스킬 능력의 사건
       `_runActionOnEvent`에 건다. 2 = ON_CAST_START이면 그 대체 공격의 휘두름이 **시작할 때**(타격이 아니라), 4 = ON_SPELL_ON이면 타격 때다. 시작인 것은 키트
       `onCastStart`에 두고 `ai.js`가 휘두름 시작에 부른다(`startReplacement`, 공격 덮어쓰기면 그 휘두름의 시작). 휘두름이 타격 전에 끊겨도 이미 났다.
@@ -5041,13 +5056,13 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 
 오퍼레이터 스킬이 언제 켜지는지의 남은 추정 가운데 오퍼레이터별 작은 것들. 모두 공식 클라에서 확인(프리팹·버프 템플릿·자동 조작 코드).
 
-- **B1 사리아 S1 「응급처치」(`skchr_demkni_1`)**: 스킬 범위에 HP ≤ 절반인 치료 가능한 아군이 생기는 **그 틱에** 시전해 SP를 쓰고, 그녀의 **다음 공격**이
+- **B1 사리아 S1 「응급처치」(`skchr_demkni_1`)**: 스킬 범위에 HP ≤ 절반인 치료 가능한 아군이 생기면 다음 찾기(3틱마다)에 시전해 SP를 쓰고, 그녀의 **다음 공격**이
   그 아군 치료가 된다(전에는 공격하는 순간에 시전 — SP 시점이 공격 한 번 안쪽으로 달랐다). 기다리는 동안 그 조건이 깨지면(아군이 절반 위로 회복) 시전은
   사라지고 **SP는 돌려받지 않는다**(전에는 돌려받음). 휘두르던 일반 공격 중에 시전되면 그 휘두름은 일반 공격으로 끝나고 치료는 다음 공격. 2충전(정예)의
   두 번째 충전은 앞 치료가 나갈 때까지 쓰지 않는다(그대로). 근거: 프리팹 `skchr_demkni_1` — `ReplacementSkill` 꼴(`_cancelIfSearchTargetFailed` 1,
   `_recoverSpIfTargetDead` 1), 트리거 선택기 아군·`_maxHpRatio` 0.5(같음 포함). `NextAttackOrCombatSkill.DoTick`(AUTO: SP와 트리거 탐색만 보고
   `UseSkill`), `ReplacementSkill.TryHookSearchTarget`(탐색 실패면 대체 해제, SP 반환 없음), `OnCastFinish`(전딜 중 대상 사망만 SP 반환 — `ai.js
-  dropNextAttack`). 구현 `skills.js` 틱(아군 규칙 DEFAULT)·`hookSearch`(대체 해제는 공격이 준비된 때), `ai.js allyStrike`(시전 전에 시작한 휘두름). 테스트 `test/content/heal-triggers-023.test.js`,
+  dropNextAttack`). 구현 `skills.js _replaceTick`·`hookSearch`(대체 해제는 공격이 준비된 때), `ai.js allyStrike`(시전 전에 시작한 휘두름). 테스트 `test/content/heal-triggers-023.test.js`,
   `kits_alt_t5.test.js` 「号角 S1 / 塞雷娅 S1」, `test/sim/playtest6-skills.test.js` 「#16」.
 - **B2 '염의 가호'(炎 맹약 소환물) 「祛恶之焰」(공식 한국어 이름 없음)**: 쿨다운은 채널이 끝난 뒤부터 다시 돈다 — 지금 구현과 같고 추정 표시만 근거로 바꿈. 근거: 적 프리팹
   `enemy_9012_acloon` `Modes/2/Body/Skills/Skill_2` = `EnemySkill`(`_resetMainAbilityCdWhenCastEnd` 0) + `RangedAttack` 능력
@@ -5564,8 +5579,8 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     - 나머지 키트의 `onStrike`는 대상 없음을 저마다 처리한다 — [추정·미조사: 키트마다 시전 대상을 언제 고르는지 견줘야 한다].
     - 다음 공격으로 나가는 시전(`ReplacementSkill`)의 충전 환급도 자료를 읽는다: `server/sim/ai.js dropNextAttack`이 `cast.recSp`가 있을 때만 돌려주고, 그 휘두름의 헛휘두름 여부는 스킬 능력의 `cast.noT`다(전에는 「모두 환급·모두 허용 안 함」으로 가정). 비나 빅토리아 S1 영광을 되찾아(`skchr_siege2_1`)는 능력이 대상 없음을 허용하고 환급 필드도 꺼져 있어, 대상이 휘두름 중 쓰러지면 헛휘두름으로 끝나고 충전은 돌아오지 않는다(전에는 돌려받았다). 적 스킬의 시전은 아직 옛 규칙이다 — [추정·미조사: 휘두름 시작의 대상을 적 스킬마다 알아야 한다].
     - **대상을 스스로 고르는 다음 공격 시전**(공격 덮어쓰기 없이 `fireReplacement`로 나가는 것 — 풀에서는 에벤홀츠(`char_4046_ebnhlz`) S2 황량한 메아리와 W(`char_113_cqbw`) S2 깜짝 상자 둘, 2026-12-24 뒤쪽, 공식 클라에서 확인): 두 스킬 프리팹은 같은 모양이다 — `ReplacementSkill`(`_cancelIfSearchTargetFailed`·`_recoverSpIfTargetDead` 켜짐), 트리거는 `TileTrigger`(`_minTileNum` 1), 능력은 칸을 타격 때 고른다(`_selectTargetTiming` 1). 그래서 세 때가 있다.
-      - 시전: 자동 스킬의 `NextAttackOrCombatSkill.DoTick`이 틱마다 SP와 트리거만 본다 — SP가 차 있고 범위에 놓을 빈 칸이 하나라도 있으면 적이 없어도 시전한다. 에벤홀츠 S2는 전부터 그랬고, W S2는 발동 규칙 DEFAULT(공격 직전)로 두어 적이 범위에 있어야 시전했다 → 키트의 틱 시전으로 고침(`trigger: 'NEVER'`). 범위에 적이 없어도 지뢰를 깐다 [화면 미확인].
-      - 공격을 기다리는 동안: 대체가 등록된 유닛의 공격 대상 찾기(`Character._SearchAttackTarget` → `ReplacementSkill.TryHookSearchTarget`)는 스킬의 트리거를 대신 찾고, 못 찾으면 `_cancelIfSearchTargetFailed`가 대체를 푼다 — SP는 돌아오지 않는다(사리아 S1과 같은 길). 이 찾기는 대기 상태에서도 공격 상태에서도 **공격이 준비된 때에만** 돈다(2026-12-25, 공식 클라에서 확인: `_SearchAttackTarget`이 먼저 공격의 `isReady`를 보고, 등록된 대체의 쿨다운은 공격의 것에 맞춰져 있다). 찾기를 끌 수 있는 스킬은 강제(`force`)로 찾아 3틱 주기를 안 기다린다. 그래서 쿨다운이나 무장 해제로 기다리는 동안 칸이 찼다가 다시 비면 시전이 남고, 못 찾은 틱에는 공격도 없다. 구현: `server/sim/skills.js hookSearch`(두 키트 스펙의 `hookSearch`, 사리아 S1은 아군 조건) ← `ai.js tickAlly`. 전에는 기다리는 내내 틱마다 보고 버렸다. 재발 방지: `test/content/kits_refund_no_target.test.js`·`test/content/heal-triggers-023.test.js`.
+      - 시전: 자동 스킬의 `NextAttackOrCombatSkill.DoTick`이 틱마다 SP와 트리거만 본다 — SP가 차 있고 범위에 놓을 빈 칸이 하나라도 있으면 적이 없어도 시전한다. 에벤홀츠 S2는 전부터 그랬고, W S2는 발동 규칙 DEFAULT(공격 직전)로 두어 적이 범위에 있어야 시전했다. 지금은 둘 다 엔진이 켠다(위 「스킬 프리팹의 대상 트리거」 자동 다음 공격 스킬; 키트는 `castCheck`로 빈 칸만 알린다). 범위에 적이 없어도 지뢰를 깐다 [화면 미확인].
+      - 공격을 기다리는 동안: 대체가 등록된 유닛의 공격 대상 찾기(`Character._SearchAttackTarget` → `ReplacementSkill.TryHookSearchTarget`)는 스킬의 트리거를 대신 찾고, 못 찾으면 `_cancelIfSearchTargetFailed`가 대체를 푼다 — SP는 돌아오지 않는다(사리아 S1과 같은 길). 이 찾기는 대기 상태에서도 공격 상태에서도 **공격이 준비된 때에만** 돈다(2026-12-25, 공식 클라에서 확인: `_SearchAttackTarget`이 먼저 공격의 `isReady`를 보고, 등록된 대체의 쿨다운은 공격의 것에 맞춰져 있다). 찾기를 끌 수 있는 스킬은 강제(`force`)로 찾아 3틱 주기를 안 기다린다. 그래서 쿨다운이나 무장 해제로 기다리는 동안 칸이 찼다가 다시 비면 시전이 남고, 못 찾은 틱에는 공격도 없다. 구현: `server/sim/skills.js hookSearch`(자료 `cast.trig`·`cast.cancel`) ← `ai.js tickAlly`. 전에는 기다리는 내내 틱마다 보고 버렸다. 재발 방지: `test/content/kits_refund_no_target.test.js`·`test/content/heal-triggers-023.test.js`.
       - 타격: 휘두름 중에 칸이 모두 차면 능력이 타격 때 아무 칸도 못 골라 `TARGET_DEAD`로 끝난다 — 소환물 없이 충전이 돌아오고(`cast.recSp`), 공격 쿨다운도 돌아와 곧바로 다시 공격할 수 있다. 전에는 에벤홀츠 S2만 충전을 손으로 돌려주고 휘두름은 끝까지 갔으며, W S2는 SP만 썼다. 구현: 키트의 `onStart`가 `skill.strikeNoTarget()`을 부르면 `fireReplacement`가 시전을 끝내고(`'noTarget'`) `server/sim/ai.js allyStrike`가 쿨다운을 돌려준다(공격 덮어쓰기로 나가는 시전의 `dropNextAttack`과 같은 규칙). 스킬 시작 훅은 울리지 않는다.
       - 다음 공격으로 나가되 휘두름 시작에 대상을 정하는(`_selectTargetTiming` 0) 능력이 `fireReplacement`를 타게 되면 휘두름 시작(`onCastStart`)에 대상을 `skill.castPick`에 적어 두고 타격 때 살아 있는지 봐야 한다 — 풀에는 지금 없다(자료에 키트만 있는 비질(`char_427_vigil`) S1·S2는 휘두름 시작에 자기 효과를 낸다).
       - golden: diy와 act3-bonds의 W·에벤홀츠가 나오는 판이 움직였다(W S2의 시전 때가 달라진 판, 에벤홀츠 S2가 빈 칸 없이 끝난 판).

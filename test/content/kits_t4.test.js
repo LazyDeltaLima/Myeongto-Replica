@@ -1177,13 +1177,24 @@ test('华法琳 S1: only fires on an ally below 50 %: +15 % of its max HP; 血�
   h.b.dealDamage(null, ally, { amount: ally.s.maxHp * 0.3, type: 'true' });
   h.runUntil(() => noisy(h, 'heal').some((c) => c.source === u), 5);
   assert.equal(noisy(h, 'skillStart').filter((c) => c.unit === u).length, 0, 'not cast above 50 %');
+  assert.ok(h.runUntil(() => u.swing, 5));
   h.b.dealDamage(null, ally, { amount: ally.hp - ally.s.maxHp * 0.3, type: 'true' });
-  h.runUntil(() => noisy(h, 'skillStart').some((c) => c.unit === u), 5);
-  const extra = noisy(h, 'heal').filter((c) => c.source === u && c.target === ally).pop();
+  assert.ok(h.runUntil(() => noisy(h, 'skillStart').some((c) => c.unit === u), 5));
+  // cast by its trigger's search, during a normal heal: that one is not the skill's, her next attack is (ReplacementSkill)
+  const heals = () => noisy(h, 'heal').filter((c) => c.source === u && c.target === ally);
+  const n0 = heals().length;
+  assert.ok(u.swing && u.skill.pending, 'cast in the middle of a normal heal');
+  assert.ok(h.runUntil(() => heals().length > n0, 3));
+  assert.equal(heals().length, n0 + 1, 'the heal under way adds nothing (ai.js waitingCast)');
+  assert.ok(u.skill.pending && ally.hpRatio <= 0.5, 'the cast waits on');
+  assert.ok(h.runUntil(() => !u.skill.pending, 5));
+  assert.equal(heals().length, n0 + 3, 'the skill heals twice: her heal and the 15 %');
+  const extra = heals().pop();
   approx(extra.amount, ally.s.maxHp * bb.hp_ratio * ally.s.healingTakenMul, 1e-6);
   // talent: an enemy dies in range (once her own cast is over: an unforced gift is dropped while a skill ability is cast)
   const e = h.spawn('enemy_dummy', { pos: [10, 5] });
   h.runUntil(() => !u.skill._spHeld() && !ally.skill._spHeld(), 3);
+  u.skill.sp = ally.skill.sp = 0;   // (far from a full charge, which would take the gain)
   const s0 = u.skill.sp, a0 = ally.skill.sp;
   h.b.dealDamage(null, e, { amount: 1e9, type: 'true' });
   approx(u.skill.sp, Math.min(u.skill.spCost, s0 + t0['bldsk_t_1[self].sp']), 1e-9);

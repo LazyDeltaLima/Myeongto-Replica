@@ -40,8 +40,9 @@ function castAfterStrike(h, u) {
   assert.ok(h.runUntil(() => u.swing, 3));
   assert.ok(h.runUntil(() => !u.swing, 3));
   u.skill.gainSp(5, 'test');
-  const t = h.b.time;   // (the tick that spends it: the handlers see this time)
-  h.step();
+  let t = h.b.time;   // (the tick that spends it: the handlers see this time; a cast trigger searches every 3 ticks)
+  const sp0 = u.skill.sp;
+  for (let i = 0; i < 3 && u.skill.sp >= sp0; i++) { t = h.b.time; h.step(); }
   return t;
 }
 const at = (log, name) => log.find((x) => x[0] === name)?.[1];
@@ -55,7 +56,7 @@ test("a cast that casts its skill ability at once: 'skillCast', the kit's onStar
 });
 
 test("a 'replace' cast: 'skillSucceed' as the SP is spent, 'skillCast' as its attack starts, the effect and 'skillStart' at the strike", () => {
-  const { h, u, log } = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.5, max: 1 });
+  const { h, u, log } = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.5, max: 1, trig: { sel: 'self' } });
   const t = castAfterStrike(h, u);
   assert.equal(u.skill.sp, 0, 'the SP is spent');
   assert.deepEqual(names(log), ['skillSucceed'], RULE);
@@ -69,7 +70,7 @@ test("a 'replace' cast: 'skillSucceed' as the SP is spent, 'skillCast' as its at
 });
 
 test("a cast whose effect is the next attack (spec.attack): 'skillSucceed' as the SP is spent, 'skillCast' as that attack starts", () => {
-  const { h, u, log } = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.5, max: 1 }, { attack: { atkScale: 2 } });
+  const { h, u, log } = field({ mode: 'replace', time: 0, clip: 'Skill', dur: 1, hit: 0.5, max: 1, trig: { sel: 'self' } }, { attack: { atkScale: 2 } });
   const t = castAfterStrike(h, u);
   assert.ok(u.skill.pending, 'waits for the attack');
   assert.equal(at(log, 'skillSucceed'), t, RULE);
