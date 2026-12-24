@@ -215,6 +215,29 @@ test('with nothing to pick on the ground: the farthest tile straight ahead (a fl
   done(h);
 });
 
+test('the child of the ability group is picked as the cast starts: its enemy gone before the strike, the unit goes where it stood; an enemy that comes in after the cast changes nothing (`_emitToInputPosWhenTargetIsInvalid`, docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「다른 키트 여덟을 프리팹과 견줌」)', () => {
+  const at = (h, u) => { h.strike(u); const z = zonesOf(u)[0]; return [z.x, z.y]; };
+  {
+    const { h, u } = field(A, { skill: 0 });
+    quiet(u);
+    const e = h.spawn('enemy_dummy', { pos: [10, 5] });
+    h.step();
+    cast(u);
+    assert.ok(u.skill.castPick.enemy === e);
+    e.alive = false;
+    assert.deepEqual(at(h, u), [5, 10], 'where the enemy of the cast stood');
+    done(h);
+  }
+  {
+    const { h, u } = field(A, { skill: 0 });
+    quiet(u);
+    cast(u);
+    h.spawn('enemy_dummy', { pos: [10, 5] });
+    assert.deepEqual(at(h, u), [6, 10], 'HitTile: the farthest tile of the cast');
+    done(h);
+  }
+});
+
 test('ALC-X: SP + while a unit is out, in flight too, also a 쏜즈 더 로드스타 or 틴맨 one; the normal form has none', () => {
   const v = ACT3.chess[B].talents.find((t) => t.index === -1).bb.sp_recovery_per_sec;
   assert.equal(v, 0.1);

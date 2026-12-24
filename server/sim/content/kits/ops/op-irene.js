@@ -40,6 +40,8 @@
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy, shotCollider } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { attachShot } from '../../../projectiles.js';
+import { laterSpell } from '../../../ai.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -47,6 +49,8 @@ import { attachShot } from '../../../projectiles.js';
 const S1 = 'skchr_irene_1';
 const S2 = 'skchr_irene_2';
 const S3 = 'skchr_irene_3';
+/** S1's second strike after the first (the OnAttack events of Skill_1, `_waitAttackEventForAllAttacks`), s, × the clip's scale. */
+const S1_SECOND = 0.3;
 /** PRTS S3 备注: "技能动画为固定时长（3.5秒），不受攻击速度影响". */
 const S3_DURATION = 3.5;
 /** S3's bombardment: its projectile's collider radius is the splash (PRTS S3 备注: "快速轰击可对空，溅射半径1.1"). */
@@ -122,11 +126,13 @@ export default {
           attack: {
             atkScale: num(b1.atk_scale, 1),
             hits: 1, // the first strike; the follow-up below (Skill_1 clip: two OnAttack)
-            onEachHit({ battle, unit, target, kind, attackId }) {
+            onEachHit({ battle, unit, target, kind, attackId, skill }) {
               if (kind !== 'main' || !target || target.side !== 'enemy' || !target.alive) return;
               levitate(battle, unit, target, num(b1.levitate));
-              if (!target.alive || !unit.alive) return;
-              battle.dealDamage(unit, target, { amount: unit.s.atk * num(b1.atk_scale, 1) * unit.s.atkScaleMul, type: 'phys', isAttack: true, isSkill: true, attackId, tags: ['skill'] });
+              laterSpell(battle, unit, S1_SECOND * (skill.castTiming().scale ?? 1), (b) => {
+                if (!target.alive) return;
+                b.dealDamage(unit, target, { amount: unit.s.atk * num(b1.atk_scale, 1) * unit.s.atkScaleMul, type: 'phys', isAttack: true, isSkill: true, attackId, tags: ['skill'] });
+              });
             },
           },
         },
@@ -144,6 +150,8 @@ export default {
           },
           onStrike({ battle, unit, skill }) {
             const v = skill.castPick.filter((/** @type {Unit} */ e) => e.alive);
+            // (none of the enemies it took left at the strike: the ability ends there — skills.js strikeNoTarget)
+            if (!v.length) { skill.strikeNoTarget(); return; }
             battle.fx('slash', { x: unit.x, y: unit.y, id: unit.id, n: v.length, skill: 'irene:tide' });
             for (const e of v) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b2.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
@@ -222,14 +230,21 @@ export default {
           }
           // SWO-X stage 3: an air unit knocked out during her skill ⇒ +sp SP when the skill ends
           if (sp > 0) {
-            battle.on('death', (c) => {
-              if (c.reason === 'killed' && c.killer === unit && c.unit?.side === 'enemy' && c.unit.isFlying && unit.skill?.active) unit.mem.ireneAirKill = true;
-            }, { owner: unit });
-            battle.on('skillEnd', (c) => {
-              if (c.unit !== unit || !unit.mem.ireneAirKill) return;
+            // (S1 and S2 end with their ability's cast, which holds every SP gain till then — skills.js _spHeld; their `active` is over
+            // at the strike, before S1's second one)
+            const settle = () => {
+              const sk = unit.skill;
+              if (!unit.mem.ireneAirKill || !sk || sk.active) return;
+              if (sk._spHeld()) { battle.after(TICK, settle, { owner: unit }); return; }
               unit.mem.ireneAirKill = false;
               if (unit.alive) giveSp(unit, sp);
+            };
+            battle.on('death', (c) => {
+              if (c.reason !== 'killed' || c.killer !== unit || c.unit?.side !== 'enemy' || !c.unit.isFlying || !(unit.skill?.active || unit.skill?._spHeld())) return;
+              unit.mem.ireneAirKill = true;
+              settle();
             }, { owner: unit });
+            battle.on('skillEnd', (c) => { if (c.unit === unit) settle(); }, { owner: unit });
           }
         } },
         { install(battle, unit) { // 净化之剑: ASPD (SWO-Y stage 3: ATK too), doubled while a 【海怪】 enemy is on the field

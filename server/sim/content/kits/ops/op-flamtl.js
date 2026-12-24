@@ -6,7 +6,14 @@ import {
   AURA, num, tbb, grid, hasPower, targetsInGrid, whileDeployed, pulse, toggleBuff, skillActive, isSel, alt,
   withDefaults,
 } from '../shared/tier4.js';
+import { laterSpell } from '../../../ai.js';
 /** @import { KitFns } from '../shared/tier1.js' */
+
+/** S2's second spell after the first (skchr_flamtl_2 `_triggerDelta`; its clip plays at its own speed, `_timeMode` 1), s. */
+const S2_SECOND = 0.2;
+/** flamtl_s_2 looks for allies this often, the first time this long after the cast (`triggerInterval`, `waitFirstTriggerInterval`), s. */
+const EVADE_IV = 0.2;
+const SELF_AND_FRONT = Object.freeze([[0, 0], [0, 1]]);
 
 export default withDefaults({
   // ===== 焰尾 (pioneer) S3 焰心 — 8 DP over the skill, faster, +ATK, block +1, 60 % dodge; talents 前锋剑术 / 红松骑士团团长
@@ -33,20 +40,34 @@ export default withDefaults({
           }),
           skchr_flamtl_2: () => ({
             kind: 'instant',
-            onStart({ battle, unit }) { battle.addDp(unit.ownerId, num(bb.cost, 11)); },   // flamtl_s_2[cost] on ON_CAST_START
-            onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
-              const area = g || [[0, 0], [0, 1]];
-              const foes = targetsInGrid(battle, unit, area);
-              sortEnemyTargets(battle, unit, foes, null);
-              for (const e of foes.slice(0, Math.max(1, Math.floor(num(bb.max_target, 6))))) {
-                for (let i = 0; i < 2 && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.8), type: 'phys', isSkill: true, tags: ['skill', 'redPine'] });
-                if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
-              }
-              for (const a of battle.unitsInGrid(unit, area, { side: 'ally' })) {
-                if (a.kind === 'device' || !battle.allySelectable(a, unit)) continue;
-                battle.addBuff(a, { key: 'flamtl:redPine', duration: num(bb['flamtl_s_2.duration'], 10), mods: { dodgePhys: num(bb['flamtl_s_2.prob'], 0.4) }, visible: true, source: unit });
-              }
+            onStart({ battle, unit }) {   // flamtl_s_2[cost] and flamtl_s_2 on ON_CAST_START
+              battle.addDp(unit.ownerId, num(bb.cost, 11));
+              // flamtl_s_2, on her for its duration: every 0.2 s each ally of the range without one gets flamtl_s_2[evade] — also one
+              // that comes in later, kept outside it — and all of them end with hers (`_finishDerivedBuffIfParentFinish`)
+              const key = `flamtl:redPine:${unit.id}`;
+              battle.addBuff(unit, { key: 'flamtl:redPineRange', duration: num(bb['flamtl_s_2.duration'], 10), interval: EVADE_IV, refresh: 'replace', source: unit,
+                onTick({ buff }) {
+                  for (const a of battle.unitsInGrid(unit, g || SELF_AND_FRONT, { side: 'ally' })) {
+                    if (a.kind === 'device' || !battle.allySelectable(a, unit) || a.findBuff(key)) continue;
+                    battle.addBuff(a, { key, duration: buff.timeLeft, mods: { dodgePhys: num(bb['flamtl_s_2.prob'], 0.4) }, visible: true, source: unit });
+                  }
+                },
+                onRemove() { for (const a of battle.allyUnits) if (a.findBuff(key)) battle.removeBuff(a, key); },
+              });
+            },
+            onStrike({ battle, unit }) {
+              // two spells, each on the enemies there then (MultiMeleeAttack, `_selectTargetTiming` 1)
+              const spell = () => {
+                const foes = targetsInGrid(battle, unit, g || SELF_AND_FRONT);
+                sortEnemyTargets(battle, unit, foes, null);
+                for (const e of foes.slice(0, Math.max(1, Math.floor(num(bb.max_target, 6))))) {
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.8), type: 'phys', isSkill: true, tags: ['skill', 'redPine'] });
+                  if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
+                }
+              };
+              spell();
               battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id });
+              laterSpell(battle, unit, S2_SECOND, spell);
             },
           }),
         }),

@@ -2378,7 +2378,7 @@
       "hooks": [1,131,6702,345,345,1852,2043,544,30,128,6,6,0,3351,3,36,105,98,1,30,0,18,0],
       "events": {"atk":345,"deploy":24,"die":30,"dmg":2043,"engage":12,"face":1,"fx":155,"leak":98,"skill":12,"spawn":119,"status":177,"swing":384},
       "fx": {"burst":18,"enemySkill":2,"enemySkillReady":5,"kitHit":16,"phase":100,"thorns":14},
-      "snaps": "0d7149db 13cb701b d0f8f5ef 521d8788 104bc06c 99fcab75 b7d36dea 739debe6 18d50517 beda2168 032fa139 93a17dee 296b94d4 f0357c8c 983eaf9a c4c366e1 b597c161 ce61c636 8c322c10 6c9ec4c3 a3a41de1 c3be54c7 7eb088f3"
+      "snaps": "0d7149db 13cb701b d0f8f5ef fbb855fe 24f5aac2 e2035ec3 dd71f6b4 50a19e48 c3e6c4d9 caaa083a 782b11d7 92f9bc18 02c6f276 91d1990a 19d25744 669798b3 dcfb7ee3 3845c684 7732203a 2acbca69 446cb753 43234749 483a3fcd"
     },
     "diy-056": {
       "about": "5_diy1_b=irene/S1/002_irene 5_diy2_b=irene/S2/002_irene 5_diy1_b=irene/S3/002_irene 5_diy2_b=irene/S1/003_irene 5_diy1_b=irene/S2/003_irene 5_diy2_b=irene/S3/003_irene 5_diy1_b=irene/S1/004_irene 5_diy2_b=irene/S2/004_irene 5_diy1_b=irene/S3/004_irene 6_diy1_a=irene/S1 6_diy2_a=irene/S2 6_diy1_a=irene/S3",
@@ -2459,7 +2459,7 @@
       "hooks": [1,169,6500,427,427,878,878,0,39,168,20,20,0,258,40,76,147,129,1,39,0,0,0],
       "events": {"atk":427,"castHit":9,"deploy":22,"die":39,"dmg":878,"engage":12,"face":16,"fx":36,"leak":129,"skill":40,"spawn":159,"status":558,"swing":446},
       "fx": {"aoe":30,"slash":6},
-      "snaps": "259b5a79 0beb9c70 73877cb3 2ea2d0a0 eff07b90 4280762b 74fe6cf2 986c611a 4166c032 b61f2a9f 03babcd1 ac469566 596e73bd 0bf0582a 5a7738b6 42aefc8a d02926a6 88378019 e6afa64f 7a228701 160ae95b 357f92f2"
+      "snaps": "259b5a79 a966aadf 85db40a4 5fb87dbd 7885dccd fea6dff6 1ec20803 2dcf261b b1224da7 b5282db6 5eb06fa4 716227c3 67a27504 1025c63f b44fdbfa 25a16d86 f6a0fa5a 454ba3b5 bc0e1993 c191e24d 89319e4f 0cf3e3d6"
     },
     "diy-058": {
       "about": "5_diy1_a=weedy/S1 5_diy2_a=weedy/S2 5_diy1_a=weedy/S3 5_diy2_b=weedy/S1 5_diy1_b=weedy/S2 5_diy2_b=weedy/S3 5_diy1_b=weedy/S1/002_weedy 5_diy2_b=weedy/S2/002_weedy 5_diy1_b=weedy/S3/002_weedy 5_diy2_b=weedy/S1/003_weedy 5_diy1_b=weedy/S2/003_weedy 5_diy2_b=weedy/S3/003_weedy",

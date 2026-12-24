@@ -4,7 +4,8 @@
 // Forms (data/seasons/act3autochess/chess.json): normal = E2 Lv1, skills at rank 4, no module; elite = E2 Lv60, rank 7, ALC-X stage 1.
 // Sources: the record's tables; PRTS 旅骨 (备注 of T1, S1, S2, ALC-X); skill prefabs skchr_hbound_1 / _2 (group HitEnemy, then HitTile), projectiles projectile_chr_hbound_s1 /
 // _s2, buff_template_data hbound_s_1[dot], hbound_s_2[buff] / [weight_detector] / [heavy_damage], hbound_t_1 / [hitrate].
-// - The throw (`_switchToState` 1, clip Skill_N, `_selectTargetTiming` 1): at the clip's OnAttack frame, the first ground enemy of her range (HitEnemy); none → a tile of
+// - The throw (`_switchToState` 1, clip Skill_N): the group casts HitEnemy with a ground enemy in her own range as the cast starts, and it goes at the clip's OnAttack
+//   frame to the first one there then (`_selectTargetTiming` 1), none left → where the one of the cast stands (`_emitToInputPosWhenTargetIsInvalid`); without one, HitTile: a tile of
 //   `_filterType` DIST_DES_FRONT_FIRST (HitTile), the farthest tile straight ahead as 引星棘刺's same selector (PRTS 引星棘刺 备注). The unit flies from her muzzle to that spot
 //   (`_projectileDestination` INPUT_VEC3_WITH_TILE_HEIGHT: a point, it follows nobody) and acts from its landing (`_onlyCheckHitWhenReachTarget`) for projectile_delay_time s, its ATK cached at the throw (CacheAtkToBBBehaviour,
 //   `_increaseByTime` off, so S2's `value` does not grow anything), after she leaves too (PRTS, T1).
@@ -70,13 +71,8 @@ function installHitRate(battle) {
   }, { priority: MISS_PRIORITY });
 }
 
-/** The spot: the first ground enemy of her range, else the farthest tile straight ahead. @param {Battle} battle @param {Unit} unit */
-function landing(battle, unit) {
-  const t = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true })[0];
-  if (t) return { x: t.x, y: t.y, tile: false };
-  const at = farthestForward(battle, unit, unit.rangeKeys || []);
-  return at && { ...at, tile: true };
-}
+/** The first ground enemy of her own range (both selectors' AutoLoadBoxRange is not `_extendable`). @param {Battle} battle @param {Unit} unit */
+const firstGround = (battle, unit) => enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0];
 
 /** @param {Battle} battle @param {Unit} unit @param {HbZone} z @param {Unit} e */
 function enter(battle, unit, z, e) {
@@ -136,8 +132,14 @@ function throwSpec(chess, id, i) {
   const b = bbOf(chess, id), t0 = talentBb(chess, 0);
   return {
     kind: instantKind({ skill: { maxCharges: num(skillRec(chess, id)?.maxChargeTime, 1) } }),
-    onStrike({ battle, unit }) {
-      const at = landing(battle, unit);
+    // the child of its ability group, picked as the cast starts: HitEnemy with a ground enemy there, else HitTile and its tile
+    onStart({ battle, unit, skill }) {
+      const e = firstGround(battle, unit);
+      skill.castPick = e ? { enemy: e } : { tile: farthestForward(battle, unit, battle.ownRangeKeys(unit)) };
+    },
+    onStrike({ battle, unit, skill }) {
+      const { enemy, tile } = /** @type {{ enemy?: Unit, tile?: { x: number, y: number } | null }} */ (skill.castPick ?? {});
+      const at = enemy ? firstGround(battle, unit) ?? enemy : tile;
       if (!at) return;
       const dur = num(b.projectile_delay_time), r = num(b.projectile_range);
       const mv = Math.max(0, 1 + num(b.move_speed));
@@ -169,7 +171,7 @@ function throwSpec(chess, id, i) {
         });
       } });
       // the group's second child HitTile has an ON bank (`.2`), HitEnemy none
-      if (at.tile) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: `hbound:${z.sound}on` });
+      if (!enemy) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: `hbound:${z.sound}on` });
     },
   };
 }

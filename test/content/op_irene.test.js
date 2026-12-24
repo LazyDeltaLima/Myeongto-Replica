@@ -203,6 +203,38 @@ test('S1 起风 (AUTO, attack SP 6 / 5, data DEFAULT): the next attack hits its 
   done(h);
 });
 
+test('S1 起风: the second strike comes at the clip\'s second OnAttack, 0.3 s × its scale after the first; a stun between them takes it; an air unit it knocks out gives SWO-X stage 3\'s 6 SP', () => {
+  const first = (key) => {
+    const { h, u } = field({ tier: 6, elite: true, mod: SWOX, skill: 0 });
+    u.skill.gainSp(999);
+    const e = h.spawn(key, { pos: [10, 6] });
+    assert.ok(h.runUntil(() => hitsBy(h, u).length === 1, 3), 'the first strike alone');
+    return { h, u, e };
+  };
+  {
+    const { h, u } = first('enemy_dummy');
+    const t = h.b.time, gap = 0.3 * u.skill.castTiming().scale;
+    assert.ok(h.runUntil(() => hitsBy(h, u).length === 2, 1));
+    assert.ok(h.b.time - t > gap - 0.04 && h.b.time - t < gap + 0.07, `the second ${gap} s later (${h.b.time - t})`);
+    done(h);
+  }
+  {
+    const { h, u } = first('enemy_dummy');
+    h.b.applyStatus(u, 'stun', { duration: 0.5 });
+    h.run(0.45);
+    assert.equal(hitsBy(h, u).length, 1, 'cut by the stun (ai.js laterSpell)');
+    done(h);
+  }
+  {
+    const { h, u, e } = first('enemy_dummy');
+    e.hp = 1;
+    assert.ok(h.runUntil(() => !e.alive, 1), 'the second strike knocks the levitated enemy out');
+    assert.deepEqual([u.skill.sp, u.skill.charges], [0, 0], 'the cast holds the SP');
+    assert.ok(h.runUntil(() => u.skill.charges > 0 || u.skill.activations > 1, 2), 'the 6 SP (a cost of 5) as the ability ends');
+    done(h);
+  }
+});
+
 test('S2 裂潮 (MANUAL, 2 charges, DEFAULT on its 3-12 box): not opened with only a flyer in range; up to 5 / 6 ground enemies there take 310 % / 340 % ATK, those of 重量 ≤ 3 float 2 / 3 s; the second charge ≥ 3 s later', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, null], [6, true, SWOX]]) {
     const sk = skillOf(tier, elite, S2), mul = skillMulOf(elite, mod), lb = `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;

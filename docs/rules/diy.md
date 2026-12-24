@@ -1846,7 +1846,7 @@
 - S2 `skchr_highmo_2`: 공격력 +N%, 물리 회피 `prob`. 시작 클립 `Skill_2_Begin`이 프리팹에 있어도 공격을 멈추지 않는다: 공식 클라에서 확인, `CastSkill.UseSkill`은 `_switchToState` 0이면 스킬 상태 없이 바로 시작한다. 켜진 동안 범위 안의 지상 적이나 자신이 저지한 적이 쓰러지면 최대 HP의 `hp_ratio` 회복(`highmo_s_2` `ON_OWNER_KILLED`, PRTS 비고). 누가 쓰러뜨렸든 상관없고, 선택 불가 적도 든다(`ignoreTargetFree`).
 
 ### 홈바운드 `char_4232_hbound` (T3, 연금술사, CN 클라)
-- 던지기: `Skill_N` 클립의 OnAttack 프레임에 범위 안 첫 지상 적의 자리로. 지상 적이 없으면(공중 적만 있어 발동한 경우) 정면 가장 먼 칸: 쏜즈 더 로드스타와 같은 선택기(`DIST_DES_FRONT_FIRST`)이고 그쪽 PRTS 비고가 이 결과를 적는다. 연금 유닛은 총구에서 속도 10으로 그 지점까지 날아가 사람을 따라가지 않으며, 착지부터 `projectile_delay_time`초 작동한다. 공격력은 던질 때 값(`CacheAtkToBBBehaviour`; `_increaseByTime`이 꺼져 있어 S2의 `value`가 범위를 키우지 않는다). 그녀가 쓰러진 뒤에도 작동한다(PRTS 재능 비고).
+- 던지기: `Skill_N` 클립의 OnAttack 프레임에 범위 안 첫 지상 적의 자리로(시전 때 있던 적이 그새 없어졌으면 그 적이 있던 자리로). 시전 시작에 지상 적이 없으면(공중 적만 있어 발동한 경우) 정면 가장 먼 칸(sim.md 「다른 키트 여덟을 프리팹과 견줌」): 쏜즈 더 로드스타와 같은 선택기(`DIST_DES_FRONT_FIRST`)이고 그쪽 PRTS 비고가 이 결과를 적는다. 연금 유닛은 총구에서 속도 10으로 그 지점까지 날아가 사람을 따라가지 않으며, 착지부터 `projectile_delay_time`초 작동한다. 공격력은 던질 때 값(`CacheAtkToBBBehaviour`; `_increaseByTime`이 꺼져 있어 S2의 `value`가 범위를 키우지 않는다). 그녀가 쓰러진 뒤에도 작동한다(PRTS 재능 비고).
 - 대상: `projectile_range` 안 지상 적. 들어온 때 바로 걸리고 나간 때 바로 풀린다(`AuraHitBehaviour`는 충돌체 이벤트로 들이고, `_tickInterval` 10은 검사에 걸렸던 대상만 다시 본다 — 공식 클라에서 확인, 2026-12-11; 전: 10프레임마다). 유닛이 멈추면 끝난다. 비행·영역은 `shared/tier1.js throwShot`·`landedArea`(sim.md 「투사체가 닿고 멈추는 때」).
 - S1 `skchr_hbound_1`(`hbound_s_1[dot]`): 이동 속도 감소(유닛마다 곱함, PRTS 「중첩」), 1초마다 `atk_scale` 마법 대미지(첫 틱은 아래 「이 모드의 첫 틱」), 출처 없음. 충전 수는 표대로 일반 1, 정예 2.
 - S2 `skchr_hbound_2`(`hbound_s_2[buff]`): `atk_scale` 같은 주기. 0.1초마다 무게 `value` 이상을 확인해(PRTS 3프레임) 이상이면 `hbound_s_2[heavy_damage]`: 이동 속도 감소와 1초마다 `heavy_atk_scale` 마법 대미지. 무게가 내려가면 풀린다.

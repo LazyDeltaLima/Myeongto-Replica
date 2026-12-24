@@ -6,6 +6,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { summonTiles } from '../../server/sim/content/kits/shared/tier1.js';
 
@@ -17,6 +18,12 @@ const battle = (units) => {
   return h;
 };
 const fill = (u) => u.skill.gainSp(u.skill.spCost * u.skill.maxCharges, 'init');
+const CHESS = JSON.parse(fs.readFileSync(new URL('../../data/chess.json', import.meta.url), 'utf8'));
+/** The piece whose skill is `sid`, with it picked. */
+const unitWith = (sid) => {
+  for (const c of Object.values(CHESS)) for (const [skillIndex, k] of (c.skills ?? []).entries()) if ((k.skillId ?? k.id) === sid) return { chessId: c.chessId, skillIndex };
+  throw new Error(`no piece with ${sid}`);
+};
 const held = (u) => [u.skill.charges, u.skill.sp];
 /** the time of the cast's strike and a step more, short of what the natural recovery could give back */
 const toStrike = (h, u) => h.run(u.skill.cast.hit + 0.1);
@@ -94,6 +101,30 @@ test('a skill ability without `_recoverSpIfNoTarget` and without `_allowNoTarget
     assert.equal(h.hooksOf('damaged').filter((c) => c.source === u).length, 0, `${sid}: nothing hit`);
     assert.equal(h.b.projectiles.list.filter((p) => p.source === u).length, 0, `${sid}: nothing thrown`);
     if (ally) assert.equal(e.buffs.length, buffs, `${sid}: no buff on the fallen ally`);
+    checkInvariants(h.b);
+  }
+});
+
+test('塞雷娅 S2, 见行者 S2, 灵知 S2 and 艾丽妮 S2: all the targets taken as the cast started are gone at the strike, the ability ends there — nothing done, no cost back', () => {
+  const MSG = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」 (the kit\'s onStrike asks SkillRuntime.strikeNoTarget)';
+  const DIY = { slot: 'chess_char_5_diy1_a', charId: 'char_4009_irene', skillIndex: 1 };
+  for (const [unit, sid] of [[unitWith('skchr_demkni_2'), 'skchr_demkni_2'], [unitWith('skchr_forcer_2'), 'skchr_forcer_2'], [unitWith('skchr_gnosis_2'), 'skchr_gnosis_2'], [{ diy: DIY }, 'skchr_irene_2']]) {
+    const heals = sid === 'skchr_demkni_2';
+    const h = battle([{ uid: 1, ...unit, row: 10, col: 5 }, ...(heals ? [{ uid: 2, chessId: 'chess_char_3_12_a', row: 10, col: 6, skillIndex: 0 }] : [])]);
+    const u = h.unit(1), e = heals ? h.unit(2) : h.spawn('dummy', { pos: [10, 6] });
+    h.step();
+    assert.deepEqual([u.skill.id, u.skill.cast.mode, u.skill.cast.sel, u.skill.cast.noT, u.skill.cast.recSp], [sid, 'state', 0, false, false], `${sid}: its cast record`);
+    if (heals) e.hp = e.s.maxHp / 2;
+    fill(u);
+    assert.ok(u.skill.activate('test'), `${sid}: cast`);
+    const spent = held(u), until = u.skillStateUntil, seen = h.hooksOf('damaged').length;
+    e.alive = false;
+    h.run(u.skill.castTiming().strike + 0.1);
+    assert.ok(until > h.b.time + 0.1, `${sid}: its action would have lasted longer`);
+    assert.ok(u.skillStateUntil <= h.b.time && u.skill.nextCastAt <= h.b.time, `${sid}: the Skill state and the ability's cooldown end at the strike — ${MSG}`);
+    assert.equal(u.skill._spHeld(), false, `${sid}: the SP recovers again`);
+    assert.ok(u.skill.charges === spent[0] && u.skill.sp < spent[1] + 0.5, `${sid}: no cost back`);
+    assert.equal(h.hooksOf('damaged').length, seen, `${sid}: nothing hit`);
     checkInvariants(h.b);
   }
 });

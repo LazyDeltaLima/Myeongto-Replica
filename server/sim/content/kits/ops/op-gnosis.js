@@ -92,6 +92,8 @@ export default withDefaults({
           },
           onStrike({ battle, unit, skill }) {
             const { charged, foes } = skill.castPick;
+            // (none of the enemies it took left at the strike: the ability ends there, no burst — skills.js strikeNoTarget)
+            if (!foes.some((/** @type {Unit} */ e) => e.alive)) { skill.strikeNoTarget(); return; }
             for (const e of foes) {
               if (!e.alive) continue;
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });

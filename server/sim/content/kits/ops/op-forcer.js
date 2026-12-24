@@ -52,6 +52,8 @@ export default {
           },
           onStrike({ battle, unit, skill }) {
             const victims = (skill.castPick ?? []).filter((/** @type {Unit} */ e) => e.alive);
+            // (none of the enemies it took left: both children of the group end there, and the cast — skills.js strikeNoTarget)
+            if (!victims.length) { skill.strikeNoTarget(); return; }
             const stunned = new Set(victims);
             for (const e of victims) {
               // "往身前方向…推开": KnockBackWithCharacterDirection reads neither the angle nor the distance. The stun of

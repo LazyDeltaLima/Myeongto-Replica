@@ -1149,7 +1149,7 @@
         "enemy_9016_acstmr": [6,6,0,0,37]
       },
       "hooks": [1,73,6000,1213,1215,3342,3607,13024,45,52,107,102,7,40290,1142,11,33,0,1,36,0,6,15],
-      "events": {"atk":1469,"castHit":45,"deploy":40,"die":50,"dmg":3334,"endScale":4,"engage":17,"face":98,"fx":995,"heal":28,"hide":4,"leak":2,"skill":209,"spawn":55,"status":1002,"swing":1281,"tplfx":13,"voidHit":16},
+      "events": {"atk":1469,"castHit":45,"deploy":40,"die":50,"dmg":3334,"endScale":4,"engage":17,"face":98,"fx":994,"heal":28,"hide":4,"leak":2,"skill":209,"spawn":55,"status":1002,"swing":1281,"tplfx":13,"voidHit":16},
       "fx": {
         "aoe": 28,
         "appear": 2,
@@ -1167,7 +1167,7 @@
         "enemySkillEnd": 6,
         "explode": 40,
         "explosion": 11,
-        "frostNova": 12,
+        "frostNova": 11,
         "haul": 2,
         "iceSpike": 5,
         "kitHit": 13,
@@ -1198,7 +1198,7 @@
         "weightless": 4,
         "zone": 257
       },
-      "snaps": "f6f147c2 495993c1 3fe432c9 1874003e c36a2e71 73458c6e 8e18a1ea 13a3c01b 54bc6dca e1a57682 6900ff6e f7b8c8a0 bf05f756 e813157a 8d8355de 6a2d5744 ed6b94ec 16c591d8 4b596003 3d689fe9"
+      "snaps": "f6f147c2 495993c1 3fe432c9 1874003e c36a2e71 73458c6e 5a09d19c 80e0dc12 253a5487 070ef4e7 d5914cf7 c8938429 93add117 1b854b7b 8096d15f 6a0fc305 28d6bd75 c6c94cdd 36252e36 6c0a6fbc"
     },
     "hidden-boss_8-solo": {
       "about": "假想敌：胄 solo pool 7200000: chess_char_4_17_b chess_char_4_18_b chess_char_4_23_b chess_char_4_19_b chess_char_4_22_b chess_char_4_20_b chess_char_4_21_b chess_char_4_24_b chess_char_4_25_b chess_char_4_26_b",

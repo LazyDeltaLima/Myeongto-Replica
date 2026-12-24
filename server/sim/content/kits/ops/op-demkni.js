@@ -87,10 +87,13 @@ export default {
           // OnAttack frame of Heal (the skin's Attack_2) on those still alive — one healed meanwhile too: its heal restores
           // nothing and 精神回复 still gives its SP
           onStart({ battle, unit }) { unit.mem.demkniPick = zone(battle, unit).filter((a) => injured(a) && !a.s.flags.noHeal); },
-          onStrike({ battle, unit }) {
-            const amt = unit.s.atk * num(bb.heal_scale, 1);
-            for (const a of unit.mem.demkniPick ?? []) if (a.alive && a.deployed) battle.heal(unit, a, amt);
+          onStrike({ battle, unit, skill }) {
+            const picked = /** @type {Unit[]} */ (unit.mem.demkniPick ?? []).filter((a) => a.alive && a.deployed);
             unit.mem.demkniPick = null;
+            // (none of the allies it took left at the strike: the ability ends there, no heal — skills.js strikeNoTarget)
+            if (!picked.length) { skill.strikeNoTarget(); return; }
+            const amt = unit.s.atk * num(bb.heal_scale, 1);
+            for (const a of picked) battle.heal(unit, a, amt);
             battle.fx('healAoe', { x: unit.x, y: unit.y, id: unit.id, r: 2.5 });
           },
         }),

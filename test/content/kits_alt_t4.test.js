@@ -1068,8 +1068,13 @@ test('焰尾 S2 “红松林”: +11/12 DP; ≤ 6 enemies around: 2 × atk_scale
     for (let i = 0; i < 7; i++) h.spawn('enemy_dummy', { pos: [10, 6] });
     const dp0 = h.b.getPlayer('p1').dp;
     assert.ok(u.skill.activate('test', { free: true }));
+    const t0 = h.b.time, key = `flamtl:redPine:${u.id}`;
+    assert.equal(h.b.getPlayer('p1').dp, dp0 + bb.cost, 'the DP as the cast starts');
+    // flamtl_s_2, on her from the cast: its first look 0.2 s later, before the strike
+    assert.ok(h.runUntil(() => ally.findBuff(key), 0.3) && !dmgBy(h, u, tagged('redPine')).length, `${id}: the dodge before the strike`);
     h.strike(u);
-    assert.equal(h.b.getPlayer('p1').dp, dp0 + bb.cost);
+    assert.equal(dmgBy(h, u, tagged('redPine')).length, bb.max_target, `${id}: the first spell`);
+    h.run(0.25);   // (MultiMeleeAttack `_triggerDelta` 0.2: the second spell — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「다른 키트 여덟을 프리팹과 견줌」)
     const hits = dmgBy(h, u, tagged('redPine'));
     const victims = new Set(hits.map((c) => c.target));
     assert.equal(victims.size, bb.max_target, `${id}: ≤ ${bb.max_target} enemies`);
@@ -1077,11 +1082,14 @@ test('焰尾 S2 “红松林”: +11/12 DP; ≤ 6 enemies around: 2 × atk_scale
     for (const c of hits) approx(c.amount, u.s.atk * bb.atk_scale, 1e-6);
     for (const e of victims) assert.ok(e.s.flags.stun);
     for (const a of [u, ally]) {
-      const b = a.findBuff('flamtl:redPine');
+      const b = a.findBuff(key);
       assert.ok(b, `${a.name} dodge buff`);
       approx(b.mods.dodgePhys, bb['flamtl_s_2.prob'], 1e-9);
-      approx(b.timeLeft, bb['flamtl_s_2.duration'], 1e-6);
+      assert.ok(Math.abs(h.b.time + b.timeLeft - (t0 + bb['flamtl_s_2.duration'])) < 0.1, 'it ends with hers, its duration after the cast');
     }
+    // hers over: every derived one goes with it (`_finishDerivedBuffIfParentFinish`)
+    h.b.removeBuff(u, 'flamtl:redPineRange');
+    assert.ok(!u.findBuff(key) && !ally.findBuff(key), `${id}: the dodge ends with her buff`);
   }
 });
 
