@@ -201,7 +201,7 @@ test('真实隐形弩手：Battle → b.snap → SnapshotBuffer 在后摇结束�
   let prev, pair;
   for (let i = 0; i < 1200 && !pair; i++) {
     h.step();
-    if (i % 3 !== 2) continue;
+    if (i % 3 !== 1) continue;   // (its attack trigger searches every 3 ticks: a snapshot between, not on, the end of its stand)
     const next = h.b.snapshot();
     const e = h.enemy('enemy_1019_jshoot');
     const a = prev?.units.find((u) => u[0] === e.id), z = next.units.find((u) => u[0] === e.id);

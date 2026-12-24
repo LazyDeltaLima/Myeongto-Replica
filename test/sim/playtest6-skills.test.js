@@ -387,7 +387,9 @@ test('#16 塞雷娅 S1 急救 (audit): cast the moment an ally of her area is at
   m.hp = 8000;
   const hits1 = hits();
   h.step();
-  assert.ok(!u.skill.pending && u.skill.charges === 0, 'dropped, no charge back');
+  assert.ok(u.skill.pending, 'her attack still cools down: its search has not asked yet (skills.js hookSearch)');
+  assert.ok(h.runUntil(() => !u.skill.pending, 1));
+  assert.ok(!u.swing && u.skill.charges === 0, 'dropped as the attack is ready, no charge back');
   h.run(4);
   assert.equal(u.skill.activations, 2, 'no further cast');
   assert.ok(hits() >= hits1 + 3, `she kept hitting the enemy (${hits() - hits1} hits in 4 s)`);

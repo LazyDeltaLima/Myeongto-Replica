@@ -126,6 +126,23 @@ export function attackCountdown(cd, dt) {
   return left > 1e-9 ? left : 0;
 }
 
+/** The ticks between two searches of a target trigger (the client's `SelectorTrigger.SEARCH_TARGET_TICK`; no attack trigger sets its own). */
+export const SEARCH_TARGET_TICKS = 3;
+
+/**
+ * Whether `u`'s attack trigger may search for a target this tick — a search it then makes, found or not, starts the period
+ * over (the client's `SelectorTrigger.Search(false)`: nothing while its `m_findTargetTicker` runs; docs/rules/sim.md
+ * 「일반 공격 타이밍」 대상 찾기 주기). Every asker shares it: the attack loop of an operator / summon (`Character._SearchAttackTarget`)
+ * and of an enemy (`Enemy.AttackWrapper.SearchTarget`), which ask only once the attack is ready, and the automatic operations
+ * (skills.js _searchTarget). A deployment, a spawn and a mode switch attach the trigger anew, ready (`SelectorTrigger.Reset`).
+ * @param {Battle} b @param {Unit} u
+ */
+export function attackSearch(b, u) {
+  if (b.tickCount < u.atkSearchAt) return false;
+  u.atkSearchAt = b.tickCount + SEARCH_TARGET_TICKS;
+  return true;
+}
+
 /**
  * One tick of an operator's / summon's normal attack — the official attack ability (the client's `AbilityStandard` /
  * `EasyToStartAbility`, docs/rules/sim.md 「일반 공격 타이밍」): when its cooldown is over and its last swing has ended, a
@@ -187,6 +204,7 @@ function tickAlly(b, u, dt) {
         cutAllySwing(u);
         u.atkCd = 0;
         u.atkCdAlt = 0;
+        u.atkSearchAt = 0;
         u.atkCombat = false;
         if (restartsFsm(u, u.atkMode, mode)) u.atkSpell = 0;
       }
@@ -237,6 +255,11 @@ function tickAlly(b, u, dt) {
   if (u.atkCombat && u.atkSpell !== 2 && (u.atkCd > 0 || u.castLeft > 0)) u.atkSpell = 2;
   if (u.faceTgt) holdFaceTarget(b, u, prof);
   if (u.atkCd > 0 || u.castLeft > 0) return;
+  // a cast waiting for this attack with a target trigger of its own that drops it (skills.js hookSearch): that trigger is
+  // the attack search now, and only now — the attack ready, in the idle and the attack state alike; the COMBAT state searches
+  // nothing (`CombatState._GetTarget`)
+  const hooked = sk && !u.atkCombat ? sk.hookSearch() : null;
+  if (hooked === false) { endSpell(b, u); faceIdle(b, u); return; }
   // a 'replace' cast (skills.js): this attack goes out as the skill, with or without a target of the attack's own
   if (sk && sk.replacing) { startReplacement(b, u, sk); return; }
   // an attack group with abilities of its own before the attack (the client's `AbilitySelectableGroup`, its mode's attack
@@ -250,6 +273,10 @@ function tickAlly(b, u, dt) {
     if (idle) { startTurn(b, u, idle); return; }
     endSpell(b, u); faceIdle(b, u); if (prof.storeEnergy) storeEnergy(b, u, prof); return;
   }
+  // the attack trigger searches every SEARCH_TARGET_TICKS only (attackSearch): a tick between finds nobody
+  // (not a CastSkill's cast its kit plays as this attack, `pending`: the skill ability takes its own targets — 打字机's S2 copy)
+  const cast = sk && prof.isSkill && sk.pending && !sk.isTimed && sk.cast && sk.cast.mode !== 'replace';
+  if (hooked === null && !cast && !u.atkCombat && !attackSearch(b, u)) { endSpell(b, u); faceIdle(b, u); return; }
   // (a heal of the ally rule — 塞雷娅 S1 急救, trigger.allies — cast by its tick (skills.js) makes this attack its heal: the
   // profile above is the skill's, with or without an enemy; upstream e86c7c83, GitHub #406)
   let targets = acquireTargets(b, u, prof);
@@ -2232,6 +2259,9 @@ function enemyAttack(b, e, dt) {
   if (barred) return false;
   if (e.atkCd > 0 || e.castLeft > 0) return false;   // the cooldown runs, or the last swing still plays out
   if (b.time < /** @type {number} */ (e.palsyUntil) - 1e-9) return false;     // 麻痹震颤 (PALSY_STOP): no new attack
+  // its attack trigger searches every SEARCH_TARGET_TICKS only (attackSearch); a blocked one is in its COMBAT state, whose
+  // target is its blocker, not searched for (`Enemy.States.MoveState.OnTick`)
+  if ((!e.blockedBy || (radius > 0 && e.profile?.blockFree)) && !attackSearch(b, e)) return false;
   const targets = enemyTargets(e, attackTargets(b, e, radius, reach, own));
   if (!targets.length) return false;                  // ready, nobody in reach: no swing
   if (!enemyBeforeAttack(b, e)) return false;         // its mode switched just before: no attack from the old one
@@ -2306,6 +2336,7 @@ export function enemyMode(b, e, mode = null, restartFsm = true) {
   e.mode = m;
   e.atkCd = 0;
   e.atkCdAlt = 0;
+  e.atkSearchAt = 0;
   e.atkCombat = false;
   if (restartFsm && e.castLeft > 0 && !e.castSwing) interruptEnemyCast(b, e);
   if (e.swing) cutSwing(e);

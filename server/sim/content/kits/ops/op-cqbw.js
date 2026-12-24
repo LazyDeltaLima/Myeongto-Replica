@@ -115,6 +115,10 @@ const talentAt = (chess, i) => (chess?.talents ?? []).find((t) => t && t.index =
 const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
 /** A mine of `unit`. @param {Unit | null | undefined} t @param {Unit} unit */
 const isMineOf = (t, unit) => !!t && t.kind === 'token' && t.defId === MINE && t.ownerUnit === unit;
+
+/** Her range holds a free deployable tile for S2's mine (the skill prefab's tile trigger).
+ * @param {Battle} battle @param {Unit} unit */
+const hasTile = (battle, unit) => summonTiles(battle, unit, { ranged: true }).length > 0;
 /** 晕眩 (cqbw_t_2 checks STUNNED: the catalogue stun, not 冻结 / 浮空). @param {Unit} e */
 const stunned = (e) => e.hasBuff('stun');
 /** D12's early burst: the target fell, left, hides (消失) or is 无敌 + 无法选中 (重生). @param {Unit | null | undefined} e */
@@ -246,6 +250,8 @@ export default {
           },
         },
         [S2]: {
+          // while the cast waits for her attack, her attack search is the skill's own tile trigger (skills.js hookSearch)
+          hookSearch: ({ battle, unit }) => hasTile(battle, unit),
           kind: 'instant',
           trigger: 'NEVER',   // the kit's cast (install): full SP and one free deployable tile in her range
           onStart({ battle, unit, skill }) {
@@ -344,14 +350,10 @@ export default {
           // "攻击范围内不存在可部署位时，技能不会发动": cast at full SP as soon as her range has one free deployable tile, with
           // or without an enemy (the skill prefab's `_trigger`, a TileTrigger of `_minTileNum` 1, searched every tick by
           // `NextAttackOrCombatSkill.DoTick` — the same prefab shape as 黑键 S2); without one the SP stays
-          const hasTile = () => summonTiles(battle, unit, { ranged: true }).length > 0;
           battle.on('tick', () => {
             const sk = unit.skill;
-            // the cast waits for her attack: her attack search is the skill's own tile trigger meanwhile, and one that finds no
-            // tile drops the cast, its SP spent (`ReplacementSkill.TryHookSearchTarget`, `_cancelIfSearchTargetFailed`)
-            if (sk?.replacing && !unit.swing && up(unit) && !hasTile()) { sk.end('withdrawn'); return; }
             if (!sk || !sk.ready || sk.active || !up(unit) || !unit.canAct || unit.s.flags.silence) return;
-            if (hasTile()) sk.activate('SP_FULL');
+            if (hasTile(battle, unit)) sk.activate('SP_FULL');
           }, { owner: unit });
         }
       },

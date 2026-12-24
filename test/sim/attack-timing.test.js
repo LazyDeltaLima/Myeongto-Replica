@@ -639,3 +639,40 @@ test('an enemy with both abilities: its attack is not cut by a block; afterwards
   assert.ok(Math.abs(swings[0] - 0.2) < 1e-6, `on its own clip: ${swings[0]}`);
   done(h);
 });
+
+test('the attack trigger searches every 3 ticks (ai.js attackSearch; docs/rules/sim.md 「일반 공격 타이밍」 대상 찾기 주기): an idle unit starts on the first search after its target came, up to 2 ticks late; an attack that cooled down searches at once', () => {
+  const late = [];
+  for (let wait = 6; wait < 9; wait++) {
+    const { h, u } = field({ enemies: 0 });
+    h.step(wait);
+    assert.ok(!u.swing, 'nobody to attack');
+    h.spawn('e', { pos: [10, 5] });
+    let n = 0;
+    while (!u.swing && n < 10) { h.step(); n++; }
+    late.push(n);
+    // no more delay from then on: strikes one interval apart
+    h.run(BAT * 3 + 1);
+    const at = strikes(h, u);
+    assert.ok(at.length >= 3, 'she goes on attacking');
+    for (let i = 1; i < at.length; i++) near(at[i] - at[i - 1], BAT, 'the interval', 0);
+    done(h);
+  }
+  assert.deepEqual([...late].sort(), [1, 2, 3], `ticks to the swing after the spawn: ${late}`);
+  // an enemy's attack trigger too: an unblocked shooter with an operator come into its reach
+  const starts = [];
+  for (let wait = 6; wait < 9; wait++) {
+    const h = makeBattle({
+      defs: { chess: { t_op: chessRec({ id: 't_op', stats: { atk: 0, maxHp: 1e6, blockCnt: 0 }, skill: null }) }, enemies: { r: enemyRec({ key: 'r', hp: 1e9, speed: 0, atk: 10, range: 2 }) } },
+      units: [{ chessId: 't_op', row: 10, col: 4 }], enemies: [{ key: 'r', pos: [10, 9] }], content: 'none', autoFinish: false, timeLimit: 60,
+    });
+    h.step(wait);
+    const e = h.enemies()[0];
+    assert.ok(!(e.atkCd > 0), 'nobody in its reach');
+    e.x = 5; h.b._indexEnemy(e);
+    let n = 0;
+    while (!(e.atkCd > 0) && n < 10) { h.step(); n++; }
+    starts.push(n);
+    done(h);
+  }
+  assert.deepEqual([...starts].sort(), [1, 2, 3], `ticks to the enemy's attack: ${starts}`);
+});

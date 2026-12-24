@@ -203,7 +203,7 @@ export default {
           battle.on('tick', () => {
             const sk = unit.skill;
             const now = !!sk && up(unit) && sk.maxCharges > 1 && sk.charges >= sk.maxCharges;
-            if (now && !full) unit.atkCd = 0;
+            if (now && !full) { unit.atkCd = 0; unit.atkSearchAt = 0; }
             full = now;
           }, { owner: unit });
         }

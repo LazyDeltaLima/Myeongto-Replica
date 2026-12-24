@@ -63,6 +63,7 @@ test('out of rounds with a target: a round, then her attack spends it, then the 
   h.spawn('dummy', { pos: [10, 6] });
   u.trait.ammo = 0;
   u.atkCd = 0;
+  u.atkSearchAt = 0;   // (her attack trigger may search now)
   const t0 = h.b.time;
   let spent = 0, last = 0;
   while (h.b.time < t0 + PERIOD * 6) {
@@ -78,6 +79,7 @@ test('out of rounds with a target: a round, then her attack spends it, then the 
 test('a target found during a cast is attacked after the round', () => {
   const { h, u } = setup();
   u.trait.ammo = 3;
+  u.atkSearchAt = 0;   // (her attack trigger may search now)
   h.step();
   assert.ok(u.trait.reloading, 'casting');
   h.spawn('dummy', { pos: [10, 6] });
@@ -93,6 +95,7 @@ test('a target found during a cast is attacked after the round', () => {
 test('a stun cuts the cast: its round is lost, its cooldown runs on', () => {
   const { h, u } = setup();
   u.trait.ammo = 3;
+  u.atkSearchAt = 0;   // (her attack trigger may search now)
   h.step();
   assert.ok(u.trait.reloading, 'casting');
   h.b.applyStatus(u, 'stun', { duration: 0.3, source: null });

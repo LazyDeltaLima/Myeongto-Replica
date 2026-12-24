@@ -262,7 +262,7 @@ function chen3(bb, chess, def) {
     const S3_TARGETING = { rangeGrid: skillGridOf(def), maxTargets: Math.max(1, num(bb['attack@max_target'], 3)), showOwnRange: true };
     // the state machine restart of switch_mode_restart_fsm: no swing in progress, the newly attached attack ready
     /** @param {Unit} unit */
-    const restart = (unit) => { unit.swing = null; unit.castLeft = 0; unit.atkCd = 0; };
+    const restart = (unit) => { unit.swing = null; unit.castLeft = 0; unit.atkCd = 0; unit.atkSearchAt = 0; };
     // phases: 'begin' (Skill_3_Begin and the abilities after it: no attack) → 'mode' (the S3 mode, still no swing this
     // tick) → 'attack'; null = off: the static values (static tools, the next cast)
     /** @param {Battle | null} battle @param {Unit} unit @param {KitSkill} spec @param {string | null} phase */

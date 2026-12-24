@@ -62,7 +62,7 @@ test('Lolo ATK 283: each component passes through RES, hit-count HP and a one-hi
     near(u.s.atk, 283, 'unbuffed Lolo');
     if (mode === 'times') hitCount(h.b, e, true);
     if (mode === 'barrier') h.b.addBuff(e, { key: 'test:barrier', shieldHits: 1 });
-    h.run(0.8);
+    h.run(0.9);   // (her attack trigger searches every 3 ticks: ai.js attackSearch)
     const loss = (mode === 'times' ? 100 : 1e8) - e.hp;
     near(loss, { plain: 339.6, res: 169.8, times: 2, barrier: 283 }[mode]   /* 洛洛's drone stands nearer: its shot lands first and takes the barrier */, mode);
     assert.equal(h.hooksOf('attack').filter((c) => c.attacker === u).length, 1, 'one attack action');
@@ -120,7 +120,7 @@ test('unreleased attribute skills keep a body hit; released Kjera drones and Lol
 test('Whitw2 S1 passive and head-wolf stage 3: only the drone count grows', () => {
   for (const id of ['chess_char_6_18_a', 'chess_char_6_18_b']) {
     const { h, u } = field({ chessId: id, skillIndex: 0 });
-    h.run(0.8);
+    h.run(0.9);   // (her attack trigger searches every 3 ticks: ai.js attackSearch)
     assert.equal(volleys(h, u)[0].filter((c) => c.dmg.isAttack).length, 1);
     assert.equal(volleys(h, u)[0].filter((c) => c.dmg.tags.includes('funnel')).length, 2);
     // Controlled input keeps S1 off while its deployment-time talent progresses.
@@ -266,7 +266,7 @@ test('one attached volley: attack-SP, attack equipment and afterHit fire once wh
 test('damage equipment: Pegasus riders stay bounded and burn sees both arts components without recursive attack events', () => {
   for (const items of [['chess_item_6_01_e_a', 'chess_item_5_09_e_a'], ['chess_item_4_09_e_a']]) {
     const { h, u, e } = field({ chessId: 'chess_char_2_10_a', items });
-    h.run(0.8);
+    h.run(0.9);   // (her attack trigger searches every 3 ticks: ai.js attackSearch)
     const main = mine(h, u).filter((c) => c.dmg.attackId > 0);
     assert.equal(main.length, 2, 'body plus drone');
     assert.equal(main[0].type, 'arts'); assert.equal(main[1].type, 'arts');
@@ -288,7 +288,7 @@ test('lethal body or addition: one death and no remaining instances redirected t
   for (const hp of [200, 320]) {
     const { h, u, e } = field({ chessId: 'chess_char_2_10_a' }, { hp }, { hooks: ['damaged', 'attack', 'death', 'kill'] });
     const other = h.spawn('enemy_dummy', { pos: [11, 6] });
-    h.run(0.8);
+    h.run(0.9);   // (her attack trigger searches every 3 ticks: ai.js attackSearch)
     assert.equal(e.alive, false);
     const hits = mine(h, u);
     assert.equal(hits.length, 2);   // the drone's shot lands first, the body's kills

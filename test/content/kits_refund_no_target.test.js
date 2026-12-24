@@ -174,7 +174,10 @@ test('a cast that went out as the next attack and picks its own tiles (黑键 S2
       assert.ok(u.skill.replacing && !u.swing, `${sid}: cast, waiting for the attack`);
       fill(h, u, token);
       h.step();
-      assert.deepEqual([u.skill.active, u.skill.charges, u.skill.sp < 1], [false, 0, true], `${sid}: the cast is dropped with its SP (the prefab's \`_cancelIfSearchTargetFailed\`: the kit's tick — ${MSG})`);
+      assert.ok(u.skill.replacing, `${sid}: held from attacking, no search: the cast waits on — ${MSG}`);
+      h.b.removeBuff(u, 'test:disarm');
+      assert.ok(h.runUntil(() => !u.skill.replacing || u.swing, 5) && !u.swing, `${sid}: the attack ready`);
+      assert.deepEqual([u.skill.active, u.skill.charges, u.skill.sp < u.skill.spCost - 1], [false, 0, true], `${sid}: the cast is dropped with its SP (the prefab's \`_cancelIfSearchTargetFailed\`: SkillRuntime.hookSearch — ${MSG})`);
       checkInvariants(h.b);
     }
   }

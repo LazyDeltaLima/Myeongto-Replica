@@ -1080,7 +1080,8 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   stand-ins and 自选 重装 included — the deviations of DESIGN §21.29 / §22.10 are gone, maintainer decision 2026-10-28);
   `SP_FULL` (`ALWAYS`) — immediately;
   `CUSTOM_RANGE` — an enemy inside `trigger.customRangeGrid` (rotated by the unit direction like every grid); `SEARCH` — an
-  enemy inside the INITIAL range, checked every tick (no attack needed: "不受基础策略影响，在初始攻击范围内存在敌人时释放技能");
+  enemy inside the INITIAL range, checked by the 0.2 s passes with the unit's attack trigger, which searches at most every 3 ticks and shares that period with
+  its attack loop (ai.js attackSearch; no attack needed: "不受基础策略影响，在初始攻击范围内存在敌人时释放技能");
   `GDGLOW_SKILL_2` — "全场存在可选目标时释放技能": any enemy on the field (the client's `UnitManager.enemyCnt > 0`, targetable
   or not, and an ally target such as 白铁's 铁钳号·原型机, whose token side is ENEMY), every tick; `NEVER` (alias `MANUAL`) — never auto-casts: the kit calls `unit.skill.activate(reason)` itself;
   `MLYSS_WTRMAN` (缪尔赛思's own skills: the attack / combat state, no trigger grid) and any unknown rule behave like DEFAULT. Units that never attack (bard, phalanx, librator) check

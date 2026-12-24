@@ -53,6 +53,7 @@
 //   passive (always on from deployment, no SP; `affecting`: the client's skill is cast as the operator appears and its
 //   effect never ends, `BasicSkill.isAffecting` — a PassiveSkill has none), toggle (stays on until death once activated).
 // SkillSpec fields (all optional): kind, duration, ammo, spCost, initSp, charges, spType, trigger,
+//   hookSearch(ctx) (→ bool: a 'replace' cast's own target trigger, the attack search while it waits; false drops the cast),
 //   castCheck(ctx) (→ bool: replaces the skill prefab's own target trigger, which the automatic operations search before a
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast
 //   whatever the rule says),
@@ -75,7 +76,7 @@
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
-import { castFace, noteAttackEnd, ownTileFoes } from './ai.js';
+import { SEARCH_TARGET_TICKS, attackSearch, castFace, noteAttackEnd, ownTileFoes } from './ai.js';
 import { atRootTile } from './body.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
@@ -120,12 +121,6 @@ const trigAllyModelled = (t) => t.sel === 'range' && t.side === 1 && !t.filter &
 /** An ally range selector the engine can count (_trigFound): a modelled one, or HP_RATIO_NOT_FULL_ASC (3) — it drops a full ally. */
 /** @param {SkillTrig} t */
 const trigAllyCounted = (t) => trigAllyModelled(t) || (t.sel === 'range' && t.side === 1 && !t.filter && t.post === 3);
-/**
- * The ticks between two searches of a skill prefab's target trigger (SkillRuntime.trigSearch): the client's
- * `SelectorTrigger.SEARCH_TARGET_TICK`, unless the prefab sets its own (`trig.tick`).
- */
-const TRIG_SEARCH_TICKS = 3;
-
 /**
  * The 'skill' animation window the sim reports to the client: `unit.skillAnimUntil` (snapshot.js `animOf` → ANIM.SKILL,
  * and the `['skill', id, 1]` / `0` events). An instant cast and a deploy-time passive both use it.
@@ -528,11 +523,6 @@ export class SkillRuntime {
       if (rate > 0) this.gainSp(rate * dt, 'time');
     }
     if (!u.canAct) return;
-    // a DEFAULT cast bound to an ally condition (塞雷娅 S1) waits for the unit's next attack: should the condition have
-    // failed before that attack (the ally healed meanwhile), the cast is dropped and its 技力 is lost (official client:
-    // `ReplacementSkill.TryHookSearchTarget` with `_cancelIfSearchTargetFailed` unregisters it; only a target dying in
-    // the wind-up gives the 技力 back — ai.js dropNextAttack)
-    if (this.pending && this.triggerAllies && this.rule !== 'SKILL_RANGE' && !this._allyTriggerSatisfied()) this.end('withdrawn');
     if (!this.ready || u.s.flags.silence || u.s.flags.skillLock) return;
     if (this.active && this.isTimed) return;
     // a MANUAL skill is cast by the automatic operations only (Battle._autoTriggerPass → autoTrigger)
@@ -560,6 +550,25 @@ export class SkillRuntime {
         if (this._defaultCondition()) this.activate('DEFAULT');
       } else if (this.triggerRanges.length && !this.healSkill && this._extraTriggerSatisfied()) this.activate('DEFAULT');
     }
+  }
+
+  /**
+   * The attack search of a unit whose cast waits for that attack with a target trigger of its own that drops it (the
+   * client's `ReplacementSkill.TryHookSearchTarget` with `_cancelIfSearchTargetFailed`: 塞雷娅 S1's ally condition, the free
+   * tile of 黑键 S2 / W S2 — their specs' `hookSearch`), asked by the attack loop once the attack is ready (`Character.
+   * _SearchAttackTarget` asks `get_isReady` first; ai.js tickAlly): a forced search, no period. Nobody found: the cast is
+   * dropped, its 技力 lost (`UnregisterReplacement`; only a target dying in the wind-up gives it back — ai.js dropNextAttack),
+   * and this tick has no attack. While the attack cools down the trigger is not asked: a condition that fails and holds
+   * again by then changes nothing. Returns whether it found one, null for any other unit (its attack's own search).
+   * @returns {boolean | null}
+   */
+  hookSearch() {
+    if (!this.pending) return null;
+    const own = !!this.spec.hookSearch;
+    if (!own && !(this.triggerAllies && this.rule !== 'SKILL_RANGE')) return null;
+    const found = own ? this._call('hookSearch', {}) === true : this._allyTriggerSatisfied();
+    if (!found) this.end('withdrawn');
+    return found;
   }
 
   /**
@@ -601,19 +610,20 @@ export class SkillRuntime {
     // a rule of the skill's own (流形's MLYSS_WTRMAN token branch, content/tokens.js): it checks what it needs (canAutoCast)
     if (this.spec.autoTrigger) return this._call('autoTrigger', {}) === true;
     if (!this.canAutoCast) return false;
+    // the skill's own target trigger: the client's `_DoDefaultCheck` also asks CastSkill.get_canCastCheck, which fails when
+    // the skill prefab's `_trigger` finds no target — whatever the rule (SP_FULL too), and a blocked enemy alone does not
+    // cast a skill whose trigger looks only in its range box (its search period, trigSearch, is over by every pass: 0.2 s)
+    if (!(this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound())) return false;
     let ok;
     // TAKE_DAMAGE: a hit the born buff could not cast on (onDamaged), or SEARCH's condition — the client pass sends type 12
     // down SEARCH's branch (`_TryTriggerSkill` jump table: types 2 and 12 → `_DoDefaultCheck` + `_TrySearchTarget`), and
     // `_TrySearchTarget` asks the unit's attack trigger (`Character.attackTrigger.Search(false)`; a NeverTrigger attack:
     // its `rangeToShow` selector) — a target of its attack in range, or one it blocks; no skill-specific part
-    if (this.rule === 'TAKE_DAMAGE') ok = hurt || this._defaultCondition();
+    if (this.rule === 'TAKE_DAMAGE') ok = hurt || this._searchTarget();
+    else if (this.rule === 'SEARCH') ok = this._searchTarget();
     else if (TICK_RULES.has(this.rule)) ok = this._tickRuleSatisfied();
     else ok = this._autoDefault();
     if (!ok) return false;
-    // the skill's own target trigger: the client's `_DoDefaultCheck` also asks CastSkill.get_canCastCheck, which fails when
-    // the skill prefab's `_trigger` finds no target — whatever the rule (SP_FULL too), and a blocked enemy alone does not
-    // cast a skill whose trigger looks only in its range box (its search period, trigSearch, is over by every pass: 0.2 s)
-    if (!(this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound())) return false;
     // the skill ability finds no target to take as it is cast (_needFound): `CastSkill.DoCast` spends nothing. A 'state' cast
     // has already switched its unit to its Skill state (`CastSkill.UseSkill` → `SwitchToSkillState`, true — the pass counts it
     // as a cast and blocks the unit), whose start fails (`SkillState._StartSkill` → `BasicSkill.Cast` false → `_DoStartSkill`
@@ -627,6 +637,18 @@ export class SkillRuntime {
       return true;
     }
     return this.activate(TICK_RULES.has(this.rule) || this.rule === 'TAKE_DAMAGE' ? this.rule : 'DEFAULT');
+  }
+
+  /**
+   * SEARCH's condition in an automatic-operation pass (the client's `AutoChessBattleTrigger._TrySearchTarget`): the unit's
+   * attack trigger searches — the same trigger and period as its attack loop's (ai.js attackSearch), so a pass within the
+   * period of the last search finds nobody, and one that searches holds the attack loop's back. A unit that does not attack
+   * now has a NeverTrigger: its shown range is searched instead, with no period.
+   */
+  _searchTarget() {
+    const p = this.unit.profile;
+    const attacks = !!p && !p.noAttack && !(p.noAttackUnlessSkill && !this.active);
+    return (!attacks || attackSearch(this.battle, this.unit)) && this._defaultCondition();
   }
 
   /**
@@ -655,14 +677,15 @@ export class SkillRuntime {
    * One search of the skill's target trigger, asked every tick by whatever casts the skill on its tick (_trigCast; a kit
    * that casts its summon's skill itself — 望's 棋子): true when it finds a target (the kit's `castCheck`, else _trigFound).
    * The client's `SelectorTrigger.Search(false)` finds nothing while its `m_findTargetTicker` runs, and each search, found
-   * or not, starts the period over (`CompoundPeriodicTicker`: TRIG_SEARCH_TICKS; docs/rules/sim.md 「스킬 프리팹의 대상
+   * or not, starts the period over (`CompoundPeriodicTicker`: ai.js SEARCH_TARGET_TICKS, unless the prefab
+   * sets its own, `trig.tick`; docs/rules/sim.md 「스킬 프리팹의 대상
    * 트리거」 찾기 주기). A skill with no `_trigger` has no search to wait for: true.
    */
   trigSearch() {
     if (!this.cast?.trig && !this.spec.castCheck) return true;
     const now = this.battle.tickCount;
     if (now < this._trigNextTick) return false;
-    this._trigNextTick = now + (this.cast?.trig?.tick ?? TRIG_SEARCH_TICKS);
+    this._trigNextTick = now + (this.cast?.trig?.tick ?? SEARCH_TARGET_TICKS);
     return this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound();
   }
 

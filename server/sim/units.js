@@ -128,6 +128,7 @@ export class Unit {
     this.blocking = /** @type {Unit[]} */ ([]);         // ops: enemies currently blocked
     this.blockedBy = /** @type {Unit | null} */ (null);      // enemies: blocker unit
     this.blockMove = /** @type {{ x0: number, y0: number, x1: number, y1: number, t: number } | null} */ (null);      // enemies: the slide to the block position (Battle._moveToBlockPosition)
+    this.atkSearchAt = 0;       // the battle tick its attack trigger may search again (ai.js attackSearch)
     this.blockSearchTick = 0;   // allies: ticks to the next search for enemies to block (Battle._searchBlockees)
     // enemies: the walk's velocity and the wall's force, read every few ticks (ai.js walkRoute: the client's MoveController)
     this.moveVx = 0;

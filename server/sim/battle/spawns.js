@@ -194,6 +194,7 @@ export class BattleSpawns {
     e.deployedAt = this.time;
     e.atkCd = 0;
     e.atkCdAlt = 0;
+    e.atkSearchAt = 0;
     e.atkCombat = false;
     e.pauseUntil = -Infinity;      // content holds (暴鸰's drop)
     e.atkStandUntil = -Infinity;   // standing for its attack clip (ai.js attackStand)

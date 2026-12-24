@@ -583,7 +583,8 @@ describe('선발 涤火杰西卡 / 鸿雪: S3 shell, the turn to a 机动盾牌,
     const run = (skill) => hear({ secs: 8,
       units: [{ uid: 1, diy: { slot: SLOT5, charId: SNOW, skillIndex: skill, uniEquipId: null }, row: 10, col: 3 },
         { uid: 2, kind: 'token', tokenId: TW, ownerUid: 1, row: 9, col: 3 }],
-      prep: (h) => { h.spawn('e_d', { pos: [9, 5] }); } });
+      // (its attack trigger searches at once: its first Default bolt is off before the pass that casts its S2 copy)
+      prep: (h) => { h.spawn('e_d', { pos: [9, 5] }); for (const a of h.b.allyUnits) a.atkSearchAt = 0; } });
     const tw = (r) => r.h.b.allyUnits.find((a) => a.defId === TW);
     const s1 = run(0);
     assert.ok(s1.played.includes('p_imp_pencrossbow_d'), `its Default impact (${s1.played})`);

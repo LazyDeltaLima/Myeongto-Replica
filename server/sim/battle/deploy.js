@@ -115,6 +115,7 @@ export class BattleDeploy {
     u.deployedAt = this.time;
     u.atkCd = 0;
     u.atkCdAlt = 0;
+    u.atkSearchAt = 0;
     u.atkCombat = false;
     u.atkSub = false;
     u.atkMode = undefined;   // (its attack mode is taken as it is on its first tick)

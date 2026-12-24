@@ -395,7 +395,11 @@ test('斥罪 through the real match path (seats[].diy → Match board → battle
   assert.ok(u && !u.kit.generic && u.skill.id === S1, 'her kit, S1');
   approx(barrier(u), u.s.maxHp * t0Of(u).born_hp_ratio, 'T1: barrier at the deployment');
   u.skill.gainSp(u.skill.spCost);
-  for (let i = 0; i < 30 * 90 && !hits.length && !b.finished; i++) b.step();
+  // (tough enemies: round 1's 源石虫 fall to her thorns before her swing strikes)
+  for (let i = 0; i < 30 * 90 && !hits.length && !b.finished; i++) {
+    for (const e of b.enemies) if (e.base.maxHp < 1e5) { e.base.maxHp = 1e5; e.markDirty(); void e.s; e.hp = e.s.maxHp; }
+    b.step();
+  }
   for (let i = 0; i < 2; i++) b.step();
   assert.ok(u.skill.activations >= 1 && hits.length, 'S1 cast, its attack lands');
   // its arts hit follows the physical one, unless that one felled the target (round 1's 源石虫 — the unit tests take the rest)

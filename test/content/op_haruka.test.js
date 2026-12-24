@@ -53,6 +53,7 @@ const ally = (uid, row, col) => ({ uid, chessId: 'test_plain_a', row, col });
 function fresh(h, u) {
   for (const x of h.b.allyUnits) h.b.removeBuff(x, BUBBLE);
   u.atkCd = 0;
+  u.atkSearchAt = 0;   // (her attack trigger may search now)
   u.castLeft = 0;
   u.swing = null;
 }

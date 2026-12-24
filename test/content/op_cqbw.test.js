@@ -545,8 +545,10 @@ test('S2 惊吓盒子 is cast by its tile trigger and ends by its tiles: no enem
     fillTiles(h, u);
     const n = minesOf(h, u).length;
     h.step();
-    assert.deepEqual([u.skill.active, u.skill.replacing, u.skill.charges, u.skill.sp < 1], [false, false, 0, true], `the cast is dropped and its SP is not back (\`_cancelIfSearchTargetFailed\` — ${WHY})`);
+    assert.ok(u.skill.replacing, 'held from attacking she searches nothing: the cast waits on (skills.js hookSearch)');
     h.b.removeBuff(u, 'test:disarm');
+    h.step();
+    assert.deepEqual([u.skill.active, u.skill.replacing, u.skill.charges, u.skill.sp < 1], [false, false, 0, true], `the cast is dropped and its SP is not back (\`_cancelIfSearchTargetFailed\` — ${WHY})`);
     h.run(2);
     assert.equal(minesOf(h, u).length, n, 'no mine');
     done(h);

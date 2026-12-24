@@ -269,6 +269,8 @@ export default {
           attack: { atkScale: s1Scale },
         },
         [S2]: {
+          // while the cast waits for his attack, his attack search is the skill's own tile trigger (skills.js hookSearch)
+          hookSearch: ({ battle, unit }) => hasRemnantTile(battle, unit),
           kind: 'instant',
           trigger: 'NEVER',   // the kit's cast (install): full SP and one free placeable tile in his range
           onStart({ battle, unit, skill }) {
@@ -312,9 +314,6 @@ export default {
         if (unit.skill?.id === S2) {
           battle.on('tick', () => {
             const sk = unit.skill;
-            // the cast waits for his attack: his attack search is the skill's own tile trigger meanwhile, and one that finds no
-            // tile drops the cast, its SP spent (`ReplacementSkill.TryHookSearchTarget`, `_cancelIfSearchTargetFailed`)
-            if (sk?.replacing && !unit.swing && up(unit) && !hasRemnantTile(battle, unit)) { sk.end('withdrawn'); return; }
             if (!sk || !sk.ready || sk.active || !up(unit) || !unit.canAct || unit.s.flags.silence) return;
             if (hasRemnantTile(battle, unit)) sk.activate('SP_FULL');
           }, { owner: unit });

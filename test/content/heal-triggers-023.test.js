@@ -56,10 +56,13 @@ for (const entry of GUARDIANS) {
     // a cast waiting for her next attack, no swing under way
     assert.ok(h.runUntil(() => u.skill.pending && !u.swing && u.atkCd > 0.2, 4));
     const charges = u.skill.charges, sp = u.skill.sp, n = u.skill.activations;
+    // her attack's search is the cast's trigger once the attack is ready, not before (skills.js hookSearch)
     p.hp = p.s.maxHp;h.step();
+    assert.ok(u.skill.pending && u.atkCd > 0, 'the attack cooling down: not asked yet');
+    assert.ok(h.runUntil(() => !(u.atkCd > 0), 4));h.step();
     assert.equal(u.skill.pending, false, 'dropped (ReplacementSkill._cancelIfSearchTargetFailed)');
     assert.equal(u.skill.charges, charges, 'no charge back');
-    assert.ok(u.skill.sp <= sp + 0.1, 'no 技力 back');
+    assert.ok(u.skill.sp <= sp + 4, 'no 技力 back');
     assert.equal(u.skill.activations, n);
     checkInvariants(h.b);assert.deepEqual(h.b.errors, []);
   });
