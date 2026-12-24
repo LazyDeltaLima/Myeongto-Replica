@@ -548,7 +548,8 @@ export class Client {
     return aimedDrag(this.page, from, to, { steps, retarget, before: midShot ? () => this.shot(midShot) : null });
   }
 
-  /** An empty legal tile for a piece (mirrors the deploy rules: melee on melee tiles, ranged anywhere). */
+  /** An empty legal tile for a piece (mirrors the deploy rules: melee on melee tiles, ranged anywhere) and the piece's
+   *  `noDir` (a summon placed without a direction: ui/facing.js hasFacing). */
   freeTileFor(uid, { prefer = 'gate' } = {}) {
     return this.page.evaluate((uid, prefer) => {
       const { store, data } = globalThis.__SP__;
@@ -566,7 +567,7 @@ export class Client {
       if (!free.length) return null;
       if (prefer === 'gate') free.sort((a, b) => (b[1] - a[1]) || (a[0] - b[0]));
       else free.sort((a, b) => (a[1] - b[1]) || (b[0] - a[0]));
-      return { row: free[0][0], col: free[0][1] };
+      return { row: free[0][0], col: free[0][1], noDir: rec?.noDir };
     }, uid, prefer);
   }
 

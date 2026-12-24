@@ -7,13 +7,13 @@
 //   SP_E2E_ONLY=facing|coop|solo|result  SP_E2E_ROUNDS=5  CHROME_PATH=…
 //
 // Co-op (host 1920×1080, guest 1280×720): title → 玩法说明 → lobby → create a 同盟模拟 room (险境) → add an AI → the
-// guest joins through the ?room= invite link → ready → start → briefing (both ready) → band draft (the guest skips
-// once) → rounds 1..N: merge reward if offered, enemy drawer, emote (bubble seen by the teammate), level up (two taps),
-// buy an item, refresh (R), buy operators (two taps: 确认购买), drag hand → board (legal tiles lit) + choose a direction on
+// guest joins through the ?room= invite link → ready → start → briefing (both ready) → band draft (the first human up
+// skips once) → rounds 1..N: merge reward if offered, enemy drawer, emote (bubble seen by the teammate), level up (two taps),
+// buy an item, refresh (the shortcut key), buy operators (two taps: 确认购买), drag hand → board (legal tiles lit) + choose a direction on
 // the deploy wheel (g.move carries `dir`), board → board (+ wheel), board → hand, re-orient in place (drop on the own
 // tile + wheel), sell by tapping a unit → underframe 出售 +N, equip an item by dragging it onto an operator, detail
 // panel (right-click), bond popup, freeze and unfreeze, watch a teammate's field during prep (前往查看), settings,
-// in-game 玩法说明, ready (click / Space) → 机变 picks →
+// in-game 玩法说明, ready (click / the ready key) → 机变 picks →
 // combat rendered by the Pixi engine with units on screen. Combat is client-side (DESIGN §14): each browser simulates
 // its own battle (battle/runner.js) and reports it; no view switcher during normal combat; once a player's own battle is
 // over (⌛ 作战结束，等待队友完成作战 + teammates' progress) a teammate row → 前往查看 shows a local replica of a
@@ -36,6 +36,8 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { Client, ROOT, sleep, hasChrome, startRealServer, problemsOf, cameraSettled, cameraState } from './client.mjs';
+import { hasFacing } from '../../public/js/ui/facing.js';
+import { DEFAULT_HOTKEYS as KEYS, hotkeyLabel } from '../../public/js/ui/gameLogic/shortcuts.js';
 
 const ENABLED = (process.env.SP_E2E === '1' || !process.env.NODE_TEST_CONTEXT) && hasChrome() && existsSync(path.join(ROOT, 'public/assets'));
 const ONLY = process.env.SP_E2E_ONLY || '';
@@ -62,7 +64,9 @@ async function checkHud(c, where) {
       lp: priv?.lp, teamLp: pub?.teamLp, funds: priv?.funds, cap: priv?.deployCap, count: priv?.deployCount,
       boardChess: (priv?.board || []).filter((p) => p.kind === 'chess').length, hand: (priv?.hand || []).length, temp: (priv?.temp || []).length,
       domRound: txt('.roundbox__num'), domLp: txt('.gtop .lp b'), domFunds: txt('.funds__num'), domRemain: txt('.shopbar__remain b'),
-      teamRows: document.querySelectorAll('.team__row').length, cards: document.querySelectorAll('.shopbar__cards > .scard:not(.scard--item)').length,
+      teamRows: document.querySelectorAll('.team__row').length,
+      // a card that cannot be bought sits in its tooltip's .scard-wrap (ui/shopBar.js), so not only direct children
+      cards: document.querySelectorAll('.shopbar__cards .scard:not(.scard--item)').length,
       shopChess, shopShown: !!document.querySelector('.shopbar'),
     };
   });
@@ -204,7 +208,7 @@ async function refreshKey(c) {
   const before = await shop();
   if (before.funds < before.price) return false;
   await c.page.mouse.click(c.w / 2, c.h * 0.3); // focus the page (not a text field)
-  await c.page.keyboard.press('KeyR');
+  await c.page.keyboard.press(KEYS.refresh);
   // a free refresh (机变 补给 …) changes the free counter, a paid one the funds; the slots are rerolled either way
   const t0 = Date.now();
   let now = null;
@@ -213,9 +217,9 @@ async function refreshKey(c) {
     if (now.phase !== 'PREP' || now.funds !== before.funds || now.free !== before.free || now.ids !== before.ids) break;
     await sleep(150);
   }
-  assert.ok(now.funds !== before.funds || now.free !== before.free || now.ids !== before.ids, `${c.label}: R refreshed the shop`);
+  assert.ok(now.funds !== before.funds || now.free !== before.free || now.ids !== before.ids, `${c.label}: ${hotkeyLabel(KEYS.refresh)} refreshed the shop`);
   if (before.price > 0) assert.equal(now.funds, before.funds - before.price, `${c.label}: refresh cost`);
-  c.note(`refresh (R) ${before.price ? `funds ${before.funds} → ${now.funds}` : `free (${before.free} → ${now.free})`}, slots ${before.ids === now.ids ? 'same ids' : 'rerolled'}`);
+  c.note(`refresh (${hotkeyLabel(KEYS.refresh)}) ${before.price ? `funds ${before.funds} → ${now.funds}` : `free (${before.free} → ${now.free})`}, slots ${before.ids === now.ids ? 'same ids' : 'rerolled'}`);
   return true;
 }
 
@@ -226,9 +230,9 @@ async function freezeToggle(c) {
   assert.ok(await c.exists('.shopbar.is-frozen'), 'the frozen shop is tinted');
   await sleep(250);
   await c.shot('frozen');
-  await c.page.keyboard.press('KeyF');
-  await c.waitFor((x) => x.frozen === s.frozen || x.phase !== 'PREP', 'unfreeze (F)', 6000);
-  c.note('freeze (click) + unfreeze (F)');
+  await c.page.keyboard.press(KEYS.freeze);
+  await c.waitFor((x) => x.frozen === s.frozen || x.phase !== 'PREP', 'unfreeze key', 6000);
+  c.note(`freeze (click) + unfreeze (${hotkeyLabel(KEYS.freeze)})`);
   return true;
 }
 
@@ -301,7 +305,8 @@ async function chooseDirection(c, uid, tile, dir, { midShot = null } = {}) {
   return sent;
 }
 
-/** Hand → board drags + the direction wheel (the first one screenshots the lit legal tiles). */
+/** Hand → board drags + the direction wheel, none for a summon placed without a direction (the first drag screenshots
+ *  the lit legal tiles). */
 async function deployFromHand(c, maxMoves, did) {
   let moved = 0;
   await c.hookRequests();
@@ -319,14 +324,19 @@ async function deployFromHand(c, maxMoves, did) {
     await c.drag(from, to, { midShot: did.dragShot ? null : 'drag-legal' });
     did.dragShot = true;
     if ((await c.st()).phase !== 'PREP') break;
-    const dir = DIR_CYCLE[(did.dirN = (did.dirN || 0) + 1) % DIR_CYCLE.length];
-    await chooseDirection(c, p.uid, tile, dir);
+    const faces = hasFacing(tile);
+    const dir = faces ? DIR_CYCLE[(did.dirN = (did.dirN || 0) + 1) % DIR_CYCLE.length] : null;
+    if (faces) await chooseDirection(c, p.uid, tile, dir);
     await c.waitFor((x) => x.board !== s.board || x.phase !== 'PREP', 'deploy', 6000).catch(() => null);
-    const onBoard = (await c.boardPieces()).find((b) => b.uid === p.uid);
+    // by tile and id: a summon card with several copies keeps its uid in the hand, the placed copy has its own
+    const onBoard = (await c.boardPieces()).find((b) => b.id === p.id && b.row === tile.row && b.col === tile.col);
     if ((await c.st()).phase !== 'PREP') break;
-    assert.ok(onBoard, `${c.label}: dragged piece ${p.id} onto the board`);
-    assert.deepEqual([onBoard.row, onBoard.col], [tile.row, tile.col], `${c.label}: landed on the target tile`);
-    await checkStoredDir(c, p.uid, dir);
+    assert.ok(onBoard, `${c.label}: dragged piece ${p.id} onto the target tile ${tile.row},${tile.col}`);
+    if (faces) await checkStoredDir(c, onBoard.uid, dir);
+    else {
+      assert.equal(await c.exists('.fwheel__dia'), false, `${c.label}: no direction wheel for ${p.id}`);
+      c.note(`placed ${p.id} without a direction`);
+    }
     moved += 1;
   }
   if (moved) c.note(`deployed ${moved} (hand → board, direction wheel)`);
@@ -488,7 +498,8 @@ async function inspectUnit(c) {
   const pt = await c.piecePoint(unit.uid);
   await c.page.mouse.click(pt.x, pt.y, { button: 'right' });
   await c.page.waitForSelector('.dpanel', { timeout: 5000 });
-  const shown = await c.page.$eval('.dpanel .dhead__name', (e) => e.textContent);
+  // .dart__name: the official card with the extracted art (ui/detailArt.js)
+  const shown = await c.page.$eval('.dpanel :is(.dart__name, .dhead__name)', (e) => e.textContent);
   assert.equal(shown, name, `${c.label}: detail panel shows the right-clicked unit`);
   assert.equal(await c.exists('.uframe'), false, `${c.label}: right-click opens the detail only (no underframe)`);
   await sleep(350);
@@ -601,8 +612,8 @@ async function ready(c, { key = false } = {}) {
   if (!(await c.isEditable())) return;
   const s = await c.st();
   if (!s.canReady) { c.note(`temp not empty (${s.temp}) — ready blocked`); return; }
-  // Space asks about leftover funds like the button does (剩余资金, DESIGN §23.11); the button path confirms inside c.click
-  if (key) { await c.page.mouse.click(c.w / 2, c.h * 0.3); await c.page.keyboard.press('Space'); await c.confirmFundsLeft(); } else await c.click('.readybtn');
+  // the ready key asks about leftover funds like the button does (剩余资金, DESIGN §23.11); the button path confirms inside c.click
+  if (key) { await c.page.mouse.click(c.w / 2, c.h * 0.3); await c.page.keyboard.press(KEYS.ready); await c.confirmFundsLeft(); } else await c.click('.readybtn');
   await c.waitFor((x) => x.ready || x.phase !== 'PREP', 'ready', 8000);
 }
 
@@ -692,25 +703,15 @@ async function forcedDisconnect(c, srv) {
 }
 
 /**
- * research 09 §3.1: while the own normal battle runs a teammate cannot be observed; once it is over the waiting pill
+ * research 09 §3.1: a teammate's live battle is offered while the own normal battle runs too; once that is over the waiting pill
  * (with the teammates' progress) shows, a teammate row → 前往查看 runs a local replica of a still running teammate
  * battle, and 返回战场 goes back to the own field.
  */
 async function observeAfterFinish(c) {
   const s0 = await runnerState(c);
   if (!s0 || !s0.own) return false;
-  if (!s0.done) {
-    // not yet: tapping a teammate never offers 前往查看 while the own battle runs (checked once)
-    if (!observeAfterFinish.refusedChecked) {
-      observeAfterFinish.refusedChecked = true;
-      await c.click('.team__row:not(.is-self) .team__btn', null, { nth: 0, optional: true, timeout: 2000 });
-      await sleep(300);
-      assert.equal(await c.exists('.team__ob'), false, 'no 前往查看 while the own battle runs');
-      c.note('own battle running: a teammate row offers no 前往查看');
-    }
-    return false;
-  }
-  const other = await c.page.evaluate(() => {
+  // a teammate whose normal battle is live, and its team row (seat order, the own row left out)
+  const liveTeammate = () => c.page.evaluate(() => {
     const s = globalThis.__SP__.store.get();
     const pub = s.match.public;
     if (pub?.phase !== 'COMBAT') return null;
@@ -719,10 +720,26 @@ async function observeAfterFinish(c) {
     const rows = (pub.players || []).slice().sort((a, b) => a.seat - b.seat).filter((p) => p.playerId !== s.me.playerId);
     return { fieldId: f.fieldId, nth: rows.findIndex((p) => p.playerId === f.players[0]) };
   });
+  const tapRow = (/** @type {number} */ nth) => c.click('.team__row:not(.is-self) .team__btn', null, { nth, optional: true, timeout: 2000 });
+  if (!s0.done) {
+    // while the own battle runs a teammate's live field is already offered (maintainer decision 2026-10-25; checked once,
+    // without going there)
+    const t = observeAfterFinish.offerChecked ? null : await liveTeammate();
+    if (t && t.nth >= 0 && (await tapRow(t.nth))) {
+      const offered = await c.page.waitForSelector('.team__ob', { timeout: 3000 }).then(() => true, () => false);
+      if (offered) {
+        observeAfterFinish.offerChecked = true;
+        c.note('own battle running: a teammate row offers 前往查看');
+      } else assert.ok(!(await liveTeammate()), 'a teammate with a live battle offers 前往查看 while the own one runs');
+      await c.page.keyboard.press('Escape');
+    }
+    return false;
+  }
+  const other = await liveTeammate();
   if (!other || other.nth < 0) return false;
-  const pill = await c.page.waitForSelector('.chud__wait', { timeout: 5000 }).then(() => true, () => false);
+  const pill = await c.page.waitForSelector('.chud__wait, .btip[data-tip="WAIT_FINISH"]', { timeout: 5000 }).then(() => true, () => false);
   if (!pill && (await c.st()).phase !== 'COMBAT') return false; // the round moved on meanwhile
-  assert.ok(pill, 'waiting pill: 作战结束，等待队友完成作战');
+  assert.ok(pill, 'waiting notice (the pill, or the official bottom band with the extracted art): 作战结束，等待队友完成作战');
   assert.ok(await c.exists('.chud__progress'), "teammates' progress under the pill");
   await c.shot('combat-waiting');
   await c.click('.team__row:not(.is-self) .team__btn', null, { nth: other.nth });
@@ -731,7 +748,7 @@ async function observeAfterFinish(c) {
   if (!ok) return false; // the phase moved on
   const st = await waitUnits(c, 8000);
   assert.ok(st && st.units > 0, 'the observed battle renders units');
-  assert.ok(await c.exists('.chud__observe'), 'observing pill');
+  assert.ok(await c.exists('.chud__observe, .chud .obinfo'), 'observing pill (.obinfo: with the extracted art)');
   await sleep(800);
   await c.shot('combat-observe');
   if ((await c.st()).phase === 'COMBAT') {
@@ -1065,7 +1082,7 @@ describe('browser E2E against the real server', { skip: !ENABLED && 'needs Chrom
 
       // ---- band draft -----------------------------------------------------------------------------------------------
       for (const c of both) await c.waitFor((s) => s.phase !== 'INFO_CHECK', 'band draft', 40000);
-      let guestSkipped = false;
+      let skipped = false;
       const picked = new Set();
       const shotDraft = new Set();
       const t0 = Date.now();
@@ -1076,11 +1093,14 @@ describe('browser E2E against the real server', { skip: !ENABLED && 'needs Chrom
           if (s.phase !== 'BAND_DRAFT') continue;
           if (!shotDraft.has(c.label)) { shotDraft.add(c.label); await sleep(700); await c.shot(s.draft?.turn === s.me ? 'draft-myturn' : 'draft-waiting'); }
           if (picked.has(c.label) || s.draft?.turn !== s.me) continue;
-          if (c === guest && !guestSkipped) {
+          // the draft order is shuffled: whoever of the two humans is up first still has someone to pass to (the last one
+          // in line has a disabled 跳过 — draftCanPass / server skipBand)
+          if (!skipped) {
             await c.click('.draft-detail__btns .btn', '跳过');
-            guestSkipped = true;
+            await c.waitFor((x) => x.draft?.turn !== x.me, 'turn passed on', 8000);
+            skipped = true;
             c.note('band draft: skipped once');
-            continue;
+            break; // the other client's state was read before the skip
           }
           if ((s.draft?.picks || 0) > 0) {
             // research 09 §5: a strategy a teammate (human or AI) picked is marked 队友已选 and cannot be chosen
@@ -1117,7 +1137,7 @@ describe('browser E2E against the real server', { skip: !ENABLED && 'needs Chrom
         await sleep(250);
       }
       assert.equal(picked.size, 2, `both humans picked a band (${[...picked]})`);
-      assert.ok(guestSkipped, 'the guest used the skip');
+      assert.ok(skipped, 'a human skipped their turn once');
       for (const c of both) await c.passDiyChoose(); // 3/3 确定自选编队
 
       // ---- rounds -----------------------------------------------------------------------------------------------------
