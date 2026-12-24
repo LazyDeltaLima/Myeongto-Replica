@@ -262,7 +262,7 @@ test('“打字机”\'s skill is the copy of hers, free once per deployment: S1
       const { h, t } = field({ tier, elite, skill, tok: [11, 5], seed: 4 });
       h.spawn('enemy_dummy', { pos: [11, 7] });
       assert.deepEqual([t.skill.rule, t.skill.spCost, t.skill.charges], ['DEFAULT', 0, 1], `T${tier} S${skill + 1}: free, ready`);
-      // the copies' cast records (tools/build-data.mjs TOKEN_SKILL_CAST; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의
+      // the copies' cast records (tools/build-data.mjs tokenVariant; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의
       // 스킬): all three switch to the Skill state; the S1 / S3 copies are buff casts, the S2 copy an attack timed as one
       const k = t.skill.cast;
       assert.deepEqual([k?.mode, k?.time, k?.clip, k?.need?.[0]?.sel ?? null], skill === 1 ? ['state', 0, 'Attack', 'range'] : ['state', null, null, null], `T${tier} S${skill + 1}: its cast record`);

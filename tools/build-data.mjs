@@ -1730,10 +1730,8 @@ function tokenVariant(ctx, tokenId, char, { phase, level, skillIndex, skillLevel
   if (skill) {
     skill.trigger = resolveTrigger(ctx, char, tokenId, sIdx, skill);
     skill.index = sIdx;
-    // how the client casts it, as an operator's skill (skillCast) — only where the summon's kit leaves the cast's time to the
-    // record (TOKEN_SKILL_CAST)
-    const cast = TOKEN_SKILL_CAST.has(skill.prefabId ?? skill.skillId)
-      ? skillCast(ctx, tokenId, skill, { sp: tokenSpine(ctx, tokenId), timing: ctx.attackTiming?.tokens?.[tokenId] }) : null;
+    // how the client casts it, as an operator's skill (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
+    const cast = skillCast(ctx, tokenId, skill, { sp: tokenSpine(ctx, tokenId), timing: ctx.attackTiming?.tokens?.[tokenId] });
     if (cast) skill.cast = cast;
   }
   return {
@@ -4592,20 +4590,14 @@ function poseFroms(ctx, spine, poses) {
  */
 const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 'selfIf']);
 /**
- * The summons' skills whose record carries `cast` (tokenVariant): the ones whose kit was read against the client's cast
- * — the skill ability's time paces the next cast and holds the SP while it is cast (server/sim/skills.js _paceInstant,
- * _spHeld; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬). tools/assets/local-skill-cast.json has a row
- * for every summon's skill; a kit that still times its cast by hand joins here once it is read against its row.
- */
-const TOKEN_SKILL_CAST = new Set(['sktok_ironmn_pile3', 'sktok_wisdel_wward', 'sktok_cqbw_token', 'sktok_ebnhlz_token', 'sktok_necras_skeltn_3',
-  'sktok_weedy_token', 'sktok_bgsnow_1', 'sktok_bgsnow_2', 'sktok_bgsnow_3', 'sktok_nearl2_3', 'sktok_rosmon', 'sktok_beewax']);
-/**
  * A CastSkill's target trigger (`trig` of tools/assets/local-skill-cast.json, skill_cast.py trigger_entry) → the skill
  * record's `cast.trig`, which the automatic operations search before they cast the skill (`CastSkill.get_canCastCheck`;
  * server/sim/skills.js _trigFound, docs/rules/sim.md 「스킬 프리팹의 대상 트리거」): `sel`, `min`, and as read `side` / `motion` /
  * `extend` / `filter` / `post` (the selector's `_postFilter`, which orders its targets: the one the skill ability is cast at —
  * server/sim/targeting.js trigFirst) / `notBuff` / `hpAtMost` / `cond`, an ally selector's `exclSelf` / `prof` / `noHeal` /
- * `buffSrc` (skill_cast.py ally_filters; `noHeal` also for a Heal skill ability, skill_entry); a ConstBoxRange's own
+ * `buffSrc` (skill_cast.py ally_filters; `noHeal` also for a Heal skill ability, skill_entry), `hasBuff` (the buffs the
+ * owner must hold), `ownTile` (only an enemy whose root tile is the owner's), `tick` (its search period, when the prefab
+ * sets one); a ConstBoxRange's own
  * `rangeId` becomes its `grid`.
  * Stops on a trigger or selector the extractor did not know (`sel` '?'), and on an enemy range selector whose `_postFilter`
  * the engine does not sort by (TRIG_SORTS) — a new shape is read before it is guessed. `countOnly`: a selector the engine
@@ -4617,11 +4609,12 @@ function skillTrig(ctx, s, t, countOnly = false) {
     throw new Error(`skill ${s.skillId}: its prefab's _trigger has a trigger or selector skill_cast.py does not know (sel ${JSON.stringify(t.sel)}) — read it (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」)`);
   }
   const out = { sel: t.sel };
-  for (const k of ['min', 'side', 'motion', 'extend', 'filter', 'post', 'hpAtMost', 'cond', 'exclSelf', 'prof', 'noHeal', 'buffSrc']) if (Number.isFinite(t[k])) out[k] = t[k];
+  for (const k of ['min', 'side', 'motion', 'extend', 'filter', 'post', 'hpAtMost', 'cond', 'exclSelf', 'prof', 'noHeal', 'buffSrc', 'ownTile', 'tick']) if (Number.isFinite(t[k])) out[k] = t[k];
   if (!countOnly && (t.sel === 'range' || t.sel === 'blocked') && t.side === 2 && !t.filter && !TRIG_SORTS.has(t.post ?? 0)) {
     throw new Error(`skill ${s.skillId}: its prefab's trigger selector sorts by _postFilter ${t.post}, which server/sim/targeting.js trigFirst does not model — read FilterUtil's filter for it (docs/rules/render.md 「공격 방향」)`);
   }
   if (Array.isArray(t.notBuff) && t.notBuff.length) out.notBuff = t.notBuff.slice();
+  if (Array.isArray(t.hasBuff) && t.hasBuff.length) out.hasBuff = t.hasBuff.slice();
   if (typeof t.rangeId === 'string' && t.rangeId) {
     const grid = rangeGrid(ctx, t.rangeId);
     if (!grid) throw new Error(`skill ${s.skillId}: its _trigger's range ${t.rangeId} is not in range_table`);

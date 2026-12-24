@@ -422,7 +422,7 @@ test('铁钳号·原型机\'s skill ability holds its SP while it is cast: no �
   const { h, devs } = field({ tier: 6, elite: true, skill: 2, row: 12, col: 3, pieces: [[10, 5]] });
   const [c] = devs;
   const cast = c.skill.cast;
-  assert.deepEqual([cast?.mode, cast?.time, cast?.clip], ['free', 1, 'Attack'], 'its skill carries the client\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST)');
+  assert.deepEqual([cast?.mode, cast?.time, cast?.clip], ['free', 1, 'Attack'], 'its skill carries the client\'s cast record (tools/build-data.mjs tokenVariant)');
   assert.ok(cast.dur > 0.2, 'its clip\'s length');
   h.spawn('enemy_dummy', { pos: [10, 7] });
   c.skill.gainSp(99);

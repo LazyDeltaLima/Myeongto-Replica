@@ -457,7 +457,7 @@ test('怨火缠身 is cast by its own trigger: a ground enemy in its 1-1 box (or
   h.run(0.2);
   const [d] = skels(u);
   const cast = d.skill.def.cast;
-  assert.deepEqual([cast?.mode, cast?.trig?.sel, cast?.trig?.min, cast?.trig?.motion, cast?.trig?.extend], ['state', 'blocked', 0, 1, true], 'the token skill\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST): a Skill-state cast, its trigger the enemies it blocks or the ground enemies of an extendable box');
+  assert.deepEqual([cast?.mode, cast?.trig?.sel, cast?.trig?.min, cast?.trig?.motion, cast?.trig?.extend], ['state', 'blocked', 0, 1, true], 'the token skill\'s cast record (tools/build-data.mjs tokenVariant): a Skill-state cast, its trigger the enemies it blocks or the ground enemies of an extendable box');
   // an enemy beside it: in its attack range, not in the skill's 1-1 box, not blocked
   const side = h.spawn('enemy_dummy', { pos: [9, 5] });
   d.skill.gainSp(999);

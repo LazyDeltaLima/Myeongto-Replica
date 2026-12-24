@@ -279,6 +279,12 @@ function normSkillTrig(t) {
     prof: int(t.prof, 0),
     noHeal: t.noHeal === 1,
     buffSrc: t.buffSrc === 1,
+    // the buffs the unit itself must all hold (SelectorTriggerWithCertainCondition), an enemy selector that takes only the
+    // enemies whose root tile is the unit's (AdvancedSelectorBaseOnOwnerTile), and the prefab's own search period in
+    // ticks (null: the client's default, skills.js trigSearch)
+    hasBuff: Array.isArray(t.hasBuff) ? t.hasBuff.filter((/** @type {unknown} */ k) => typeof k === 'string') : [],
+    ownTile: t.ownTile === 1,
+    tick: typeof t.tick === 'number' && Number.isInteger(t.tick) && t.tick >= 0 ? t.tick : null,
   };
 }
 

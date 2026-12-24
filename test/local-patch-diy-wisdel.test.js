@@ -187,7 +187,7 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     h.run(1);
     const [w] = shadesOf(h, u);
     const sk = w.skill;
-    assert.deepEqual([sk.cast?.mode, sk.cast?.time, sk.cast?.cd], ['free', 2, 0.2], 'its skill carries the client\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST)');
+    assert.deepEqual([sk.cast?.mode, sk.cast?.time, sk.cast?.cd], ['free', 2, 0.2], 'its skill carries the client\'s cast record (tools/build-data.mjs tokenVariant)');
     const post = h.spawn('enemy_post', { pos: [10, 7] });
     let gifts = 0;
     for (let i = 1; i <= 6; i++) {

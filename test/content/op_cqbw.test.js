@@ -202,7 +202,7 @@ test('此面向敌 is armed by its cast record: not in its born state (the 0.5 s
   // docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬: sktok_cqbw_token is a CastSkill with its Skill state whose
   // prefab does not switch during the born state, and its skill ability strikes its `_preDelay` after the cast
   const cast = mineOf(5, false, null).skill.cast;
-  assert.deepEqual([cast?.mode, cast?.bornWait, cast?.time, cast?.cd, cast?.pre], ['state', 1, 2, 1.5, 1.5], 'the token skill\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST)');
+  assert.deepEqual([cast?.mode, cast?.bornWait, cast?.time, cast?.cd, cast?.pre], ['state', 1, 2, 1.5, 1.5], 'the token skill\'s cast record (tools/build-data.mjs tokenVariant)');
   assert.equal(BACKUPS.tokens[MINE].attackAnim.born, 0.5, 'its born state lasts its Start clip');
   const { h, u } = field({ skill: 1, flags: { bornTime: 1 } });
   h.spawn('enemy_dummy', { pos: [10, 7] });

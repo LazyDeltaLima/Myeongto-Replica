@@ -15,8 +15,9 @@
 // - 棋子 = 陷阱: not an attack target, takes no damage (persistent untargetable + invulnerable; no HP bar on the client,
 //   shared/trap-tokens.js). A stone is 激活 once orthogonally connected to another stone or 跟子 of hers, and stays
 //   active after that neighbour leaves (latched; namu: "연결된 바둑돌이 사라져도 유지"); a selectable enemy (flyers too; no unrevealed 隐匿 one —
-//   stoneSelectable) on the trigger area of an activated stone — checked every tick, one already standing there when it
-//   activates too (maintainer decision 2026-10-07, W2) — triggers it and USES IT UP (陷阱师 traps: "踩上去的
+//   stoneSelectable) on the trigger area of an activated stone — one already standing there when it activates too
+//   (maintainer decision 2026-10-07, W2), looked for by the stone's skill trigger every 3 frames (SkillRuntime.trigSearch;
+//   every tick until 2026-12-25) — triggers it and USES IT UP (陷阱师 traps: "踩上去的
 //   第一个敌人会触发其效果"; the token has an ON_UNIT_DEAD sound; maintainer report 2026-10-05). A used-up placed stone comes back
 //   on its own tile like the mode's redeploys (Battle.redeploy / tokens.js enableRespawn): after its respawnTime, for its
 //   DP cost (卫戍协议 in-battle DP: 10, +1/s), once no walking enemy stands there (during S3 on a tile of her range it may
@@ -124,6 +125,7 @@ const FOLLOWER_EXCEPT_TILES = new Set(['tile_end', 'tile_end_cooperate', 'tile_a
  */
 const FOLLOWER_REFUSED_TILES = DEPLOY_REFUSED_TILES;
 /** @typedef {{ r: number, c: number, cls: number, foe: boolean, dir?: number }} FollowerCand a 跟子 tile candidate (followerOrder) */
+/** @typedef {{ sk: string | null, n: number, foes: Unit[] }} StoneShot what a stone going off hits: her skill, the 料敌机先 count, the enemies (aim) */
 /** @typedef {{ v: number, until: number }} WangSlowStack one stack of 连星's slow (addWangSlow `data.list`) */
 const WANG_S3_EXTRA = 3; // "第一天赋额外至多部署3枚棋子"
 /**
@@ -141,6 +143,11 @@ const STONE_ARM_FRAMES = 30, STONE_BUILD_FRAMES = 4;
  * (`_limitedHitTimes` 1 counts the looks that found one). Until 2026-12-11 every frame.
  */
 const FOLLOWER_LOOK_FRAMES = lifeTurns(0.1);
+/**
+ * The buff of an armed placed stone (the client's name): its skill trigger searches without it but casts only with it
+ * (sktok_wang_1 / 2 / 3 SkillTrigger: SelectorTriggerWithCertainCondition `_buffKeys` — data `cast.trig.hasBuff`).
+ */
+const STONE_TRIGGERED = 'wang_stone_triggered';
 /**
  * A 跟子 is thrown, not set down (docs/rules/diy.md 「跟子 던지기 지연」, maintainer decision 2026-10-10 「클라 타이밍」): the
  * talent's BuildStone (`skchr_wang_3/SpawnTokenS3/BuildStone`, `…InSkill/BuildStone`, the talent's own) and S3's
@@ -286,7 +293,7 @@ function wang(bb, chess, def) {
     if (st(unit).stock <= 0) return false; // the stock is out: wait for S1 / S2 / S3 to charge it
     if (!battle.redeploy(t, { free: false })) return false;
     st(unit).stock--;
-    Object.assign(t.mem, { wangUsed: false, active: false, armAt: 0, line: 0, axes: new Set() });
+    Object.assign(t.mem, { wangUsed: false, active: false, armAt: 0, line: 0, axes: new Set(), shot: null });
     battle.fx('summon', { x: t.x, y: t.y, id: t.id });
     // every stone birth brings its 跟子 (client wang_stone1_t_1[trigger] ON_OWNER_BORN)
     // local patch (2026-10-06, user: "S3 ammo never drops"): while S3 runs, a used stone coming back IS her deployment
@@ -559,7 +566,7 @@ function wangStone(bb, raw, def) {
   const kit = {
     skill: {
       kind: 'passive',
-      onTick({ battle, unit }) {
+      onTick({ battle, unit, skill }) {
         const owner = unit.ownerUnit;
         if (!unit.alive || !owner) return;
         const stones = stonesOf(battle, owner);
@@ -579,23 +586,20 @@ function wangStone(bb, raw, def) {
           unit.mem.active = true;
           unit.mem.line = Math.max(unit.mem.line ?? 0, lineCount(stones, unit));
         }
-        if (!unit.mem.active || battle.time < unit.mem.armAt) return;
-        if (isFollower(unit) && (unit.mem.looks = (unit.mem.looks ?? 0) + 1) % FOLLOWER_LOOK_FRAMES !== 1) return;
+        const armed = !!unit.mem.active && battle.time >= unit.mem.armAt;
+        if (!isFollower(unit)) { placedTick(battle, unit, owner, skill, stones, armed, axes); return; }
+        if (!armed) return;
+        if ((unit.mem.looks = (unit.mem.looks ?? 0) + 1) % FOLLOWER_LOOK_FRAMES !== 1) return;
         const wide = wangSkill(owner) === 'skchr_wang_3'; // S3 equipped: x-1 trigger / damage area
-        // presence, checked every tick, a 跟子's every 4 (maintainer decision 2026-10-07, W2): an activated stone goes off whenever a selectable
-        // enemy IS on its trigger area — one already standing there when it activates too, not only one entering it
-        // (client sktok_wang_1/3 SkillTrigger `_minTargetNum 1`: a selector that finds ≥ 1 target [추정: polled])
+        // presence (maintainer decision 2026-10-07, W2): an armed 跟子 goes off whenever a selectable enemy IS on its trigger
+        // area as it looks — one already standing there when it activates too, not only one entering it
         for (const e of battle.enemies) {
           if (!stoneSelectable(e)) continue;
-          // a 跟子 checks the enemy's root tile (client _checkTargetRootTile), and so does a stone's trigger (sktok_wang_1 / _2
-          // SkillTrigger: AdvancedSelectorBaseOnOwnerTile) — but S3's, the enemy's collider on its area (body.js bodyInRange)
+          // the enemy's root tile (client _checkTargetRootTile) — but S3's, the enemy's collider on its area (body.js bodyInRange)
           const on = wide ? inArea(e, unit) : atRootTile(e, unit.tileR, unit.tileC);
           if (!on) continue;
-          trigger(battle, unit, owner, stones, e, wide, axes);
-          // a trap is used up by its trigger (陷阱师 traps: "踩上去的第一个敌人会触发其效果"; the stone has an
-          // ON_UNIT_DEAD sound) — its fx carries `consumed` so the client plays no knock-out sound
-          unit.mem.wangUsed = true;
-          battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
+          burst(battle, unit, owner, aim(battle, unit, owner, stones, e, axes));
+          useUp(battle, unit);
           return;
         }
       },
@@ -608,6 +612,46 @@ function wangStone(bb, raw, def) {
     },
   };
   return kit;
+
+  /**
+   * A trap is used up by its trigger (陷阱师 traps: "踩上去的第一个敌人会触发其效果"; the stone has an ON_UNIT_DEAD sound) — its
+   * fx carries `consumed` so the client plays no knock-out sound.
+   * @param {Battle} battle @param {Unit} unit
+   */
+  function useUp(battle, unit) {
+    unit.mem.wangUsed = true;
+    battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
+  }
+
+  /**
+   * A placed stone's tick: its skill sktok_wang_<n> is an AUTO CastSkill (SP cost 0) cast by its prefab's trigger alone —
+   * a search every 3 frames from its birth, armed or not (SkillRuntime.trigSearch), that casts it when it finds an enemy
+   * and the stone holds STONE_TRIGGERED: the first by the selector's order (trigTarget: `_postFilter` 4, the taunt, then
+   * the nearest to its goal), on the stone's own tile by its root tile, S3's on the x-1 area by its collider. The cast's
+   * spell comes a frame after it (an ability without a clip still waits one, docs/rules/sim.md 「주문은 시전 한 프레임 뒤부터」)
+   * and its end withdraws the stone (ON_SPELL_END → Withdraw) — S2's spell only casts the line's own ability
+   * (ExplodeRow / Col / Cross), which takes its targets then and strikes a frame later still. S1 / S3 take theirs at the
+   * cast. With all of them gone at the strike S1's ability ends there (no `_allowNoTarget`: `cast.noT`) and the stone
+   * stays, to be cast again; S2 and S3 go on and are used up. Official client (2026-12-25): the three prefabs.
+   * @param {Battle} battle @param {Unit} unit @param {Unit} owner @param {SkillRuntime} skill @param {Unit[]} stones
+   * @param {boolean} armed @param {Set<string>} axes
+   */
+  function placedTick(battle, unit, owner, skill, stones, armed, axes) {
+    /** @type {{ shot: StoneShot | null, target: Unit } | null | undefined} */
+    const cast = unit.mem.shot;
+    if (cast && !cast.shot) { cast.shot = aim(battle, unit, owner, stones, cast.target, axes); return; }
+    if (cast?.shot) {
+      unit.mem.shot = null;
+      if (!skill.cast?.noT && !cast.shot.foes.some((v) => v.alive)) return;
+      burst(battle, unit, owner, cast.shot);
+      useUp(battle, unit);
+      return;
+    }
+    if (armed && !unit.findBuff(STONE_TRIGGERED)) battle.addBuff(unit, { key: STONE_TRIGGERED, duration: Infinity });
+    const target = skill.trigSearch() && skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null;
+    if (!target) return;
+    unit.mem.shot = { target, shot: wangSkill(owner) === 'skchr_wang_2' ? null : aim(battle, unit, owner, stones, target, axes) };
+  }
 
   /**
    * The enemies a stone's blast selects on tiles (dr, dc) around it: Battle.enemiesInKeys with canTargetEnemy — the
@@ -635,22 +679,45 @@ function wangStone(bb, raw, def) {
     return bodyInRange(e, keys);
   }
 
-  /** @param {Battle} battle @param {Unit} unit @param {Unit} owner @param {Unit[]} stones @param {Unit} e @param {boolean} wide @param {Set<string>} axes */
-  function trigger(battle, unit, owner, stones, e, wide, axes) {
+  /**
+   * What a stone / 跟子 going off on `e` hits — `foes`: S1 `e`, S2 the enemies of its lines, S3 those of its area — with its
+   * 料敌机先 count `n`, taken now; its trigger / explosion fx goes out.
+   * @param {Battle} battle @param {Unit} unit @param {Unit} owner @param {Unit[]} stones @param {Unit} e @param {Set<string>} axes
+   * @returns {StoneShot}
+   */
+  function aim(battle, unit, owner, stones, e, axes) {
     const tal = talentBb(owner.def?.raw ?? owner.def, 1);
     const n = Math.min(num(tal['attack@max_trigger_cnt'], 3), unit.mem.line ?? lineCount(stones, unit));
-    const mul = 1 + num(tal['attack@per_atk_scale'], 0.1) * n;
-    const resFlat = num(tal['attack@per_magic_resist_penetrate_fixed'], 9) * n;
-    const atk = owner.s?.atk ?? unit.s.atk;
-    const src = isFollower(unit) ? owner : unit; // a 跟子's damage comes from 望 (PRTS 备注)
-    const sk = wangSkill(owner);
+    const sk = wangSkill(owner), wide = sk === 'skchr_wang_3';
     // trigger / explosion fx: `skill` 1 | 2 | 3 = the effect of the stone (3 = S3 equipped, x-1 diamond), `axes` the
     // activated link directions (S2 line blast), `follower` = a 跟子; the stone is used up right after (`consumed`)
     battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, r: wide ? 2.5 : 0.6, dur: 0.6, consumed: true, token: STONE_ID,
       skill: wide ? 3 : sk === 'skchr_wang_2' ? 2 : 1, axes: [...axes], line: n, target: e.id, follower: isFollower(unit),
       k: stoneSounds(wide ? 3 : sk === 'skchr_wang_2' ? 2 : 1, isFollower(unit)) });
-    if (wide) {
-      for (const v of blastFoes(battle, unit, DIAMOND2)) {
+    if (wide) return { sk, n, foes: blastFoes(battle, unit, DIAMOND2) };
+    if (sk !== 'skchr_wang_2') return { sk, n, foes: [e] };
+    // 连星: the enemies within 3 tiles on both sides along each activated link direction
+    const span = Math.max(1, Math.floor(num(bb.tile_count, 6) / 2));
+    /** @type {Set<Unit>} */
+    const hit = new Set();
+    for (const axis of axes) {
+      const line = [];
+      for (let d = -span; d <= span; d++) line.push(axis === 'h' ? [0, d] : [d, 0]);
+      for (const v of blastFoes(battle, unit, line)) hit.add(v);
+    }
+    return { sk, n, foes: [...hit] };
+  }
+
+  /** The strike of a stone / 跟子 on the enemies of its aim still alive. @param {Battle} battle @param {Unit} unit @param {Unit} owner @param {StoneShot} shot */
+  function burst(battle, unit, owner, { sk, n, foes }) {
+    const tal = talentBb(owner.def?.raw ?? owner.def, 1);
+    const mul = 1 + num(tal['attack@per_atk_scale'], 0.1) * n;
+    const resFlat = num(tal['attack@per_magic_resist_penetrate_fixed'], 9) * n;
+    const atk = owner.s?.atk ?? unit.s.atk;
+    const src = isFollower(unit) ? owner : unit; // a 跟子's damage comes from 望 (PRTS 备注)
+    if (sk === 'skchr_wang_3') {
+      for (const v of foes) {
+        if (!v.alive) continue;
         battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 3.2) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'], k: [] });
         // its effect moment, owned by 望 whoever deals it: the `_extraActions` buff wang_stone3_t[damage]'s own effect
         // (`overrideEffectKey` doroth_bomb_hit) on each enemy it hits — the buff's, so on a cancelled hit too (render/fx/kitofficial.js hit)
@@ -659,21 +726,15 @@ function wangStone(bb, raw, def) {
       return;
     }
     if (sk === 'skchr_wang_2') {
-      // 连星: the enemies within 3 tiles on both sides along each activated link direction
-      const span = Math.max(1, Math.floor(num(bb.tile_count, 6) / 2));
-      const hit = new Set();
-      for (const axis of axes) {
-        const line = [];
-        for (let d = -span; d <= span; d++) line.push(axis === 'h' ? [0, d] : [d, 0]);
-        for (const v of blastFoes(battle, unit, line)) hit.add(v);
-      }
-      for (const v of hit) {
+      for (const v of foes) {
+        if (!v.alive) continue;
         battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 4.8) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'], k: [] });
         if (v.alive) addWangSlow(battle, owner, v, -Math.abs(num(bb.move_speed, -0.4)), num(bb.duration, 6));
       }
       return;
     }
     // 取势 (default): 停顿 + atk_scale × 望's ATK arts per second for `sluggish` s (independent stacks per trigger)
+    const e = foes[0];
     const dur = num(bb.sluggish, 6.5), scale = num(bb.atk_scale, 1.2);
     battle.applyStatus(e, 'sluggish', { duration: dur, source: owner });
     // PRTS S1 备注: "由望依自身属性预计算伤害后、以无来源的形式施加给目标" — 无来源 (望 keeps the credit) for a stone's DoT; a

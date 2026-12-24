@@ -73,6 +73,21 @@ test('a ground-only trigger (`_targetMotion` 1) is not met by a flyer in the ran
   assert.ok(h.runUntil(() => u.skill.active, 3), 'with ground and air the flyer in range casts it');
 });
 
+test('a trigger searches every 3 ticks, a search that finds nothing spends its turn too (`SelectorTrigger.Search`, 찾기 주기)', () => {
+  const { h, u } = lane('chess_char_6_19_a', 'RIGHT');
+  const sk = u.skill;
+  let found = false, searches = 0;
+  sk._trigFound = () => { searches++; return found; };
+  const tick = () => { h.b.tickCount++; return sk.trigSearch(); };
+  h.b.tickCount += 3;
+  assert.deepEqual([sk.trigSearch(), tick(), tick(), tick(), searches], [false, false, false, false, 2], 'a miss: the next search 3 ticks later');
+  found = true;
+  assert.deepEqual([tick(), tick(), tick(), searches], [false, false, true, 3], 'the target is found at the next search only');
+  sk.cast = { ...sk.cast, trig: { ...sk.cast.trig, tick: 1 } };
+  tick(); tick();
+  assert.deepEqual([tick(), tick(), tick()], [true, true, true], 'the prefab\'s own `_overrideSearchTargetTick`');
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 // ally selectors and the tile selector (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」 — skills.js _trigAllies)
 

@@ -1,6 +1,6 @@
 // test/local-patch-diy-wang.test.js — 望 (char_2027_wang) kit changes of the maintainer's decisions of 2026-10-07
 // (server/sim/content/kits/ops/op-wang.js; maintainer's notes 2026-10-07 §1 W2 / W7 / W8 / W10 / W12):
-// - W2  an activated stone / 跟子 goes off whenever a selectable enemy IS on its trigger area (every tick) — one already
+// - W2  an activated stone / 跟子 goes off whenever a selectable enemy IS on its trigger area as it looks — one already
 //       standing there when it activates too;
 // - W7  连星's slow: independent stacks with their own timers in the 直接乘算 stage (their values add up), speed ≥ 0.1;
 // - W8  跟子 ties: up > right > down > left (PRTS); since 2026-10-11 in field coordinates on a mirrored field too (client
@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle, enemyRec } from './helpers/battleHarness.js';
 import * as WANG from '../server/sim/content/kits/ops/op-wang.js';
-import { COLS } from '../server/sim/constants.js';
+import { COLS, TICK } from '../server/sim/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BACKUPS = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8'));
@@ -48,11 +48,13 @@ const holdEnemy = (h, r, c, key = BIG) => {
 /**
  * The 跟子 of each of her deployments, in order: a deployment (a stone from the stock through spawnToken with a placed
  * stone's kit, or a used stone's Battle.redeploy) opens a group, each 跟子 spawned after it (spawnToken with a 跟子 kit)
- * joins the latest group next to it (they are built one per 4 frames, so another deployment may come in between).
+ * joins the latest group next to it whose turn it is (they are built one per 4 frames, so another deployment may come in between).
  * `on()` gates the counting. Returns the group list (each { r, c, t, fol: [{ r, c, t }…] }: its tile and time, its 跟子).
  * `paidOf(g)`: the 跟子 built after the deployment's own tick — the S3 extras, one ammo each (the talent's free one comes
  * with the stone, or not at all when it finds no tile).
  */
+/** The frames after a deployment its 跟子 land on: FOLLOWER_PRE_DELAY (the 8th frame), then one per STONE_BUILD_FRAMES. */
+const LANDS = [8, 12, 16, 20];
 /** `o` with a non-enumerable time `t` (deepEqual on the groups stays about tiles). */
 const stamp = (o, t) => Object.defineProperty(o, 't', { value: t, enumerable: false });
 const trackDeployments = (b, on = () => true) => {
@@ -64,8 +66,12 @@ const trackDeployments = (b, on = () => true) => {
       if (a[4]?.kit?.fromTokens) groups.push(stamp({ r: u.tileR, c: u.tileC, fol: [] }, b.time));
       else if (a[4]?.kit && a[4].kit.followerFrom !== 'instant' && groups.length) {
         // a deployment's 跟子 (BuildStone) — S3's start ones (InstantSpawn, one per 0.25 s) belong to no deployment
-        const g = groups.findLast((x) => Math.abs(x.r - u.tileR) + Math.abs(x.c - u.tileC) === 1) ?? groups[groups.length - 1];
-        g.fol.push(stamp({ r: u.tileR, c: u.tileC }, b.time));
+        // the deployment next to it that throws one now: its 跟子 land LANDS frames after it, one a turn (two neighbouring
+        // stones back within those frames: the latest alone would take the other's)
+        const lag = (x) => Math.round((b.time - x.t) / TICK);
+        const g = groups.findLast((x) => Math.abs(x.r - u.tileR) + Math.abs(x.c - u.tileC) === 1 && LANDS.includes(lag(x))
+          && !x.fol.some((f) => Math.round((f.t - x.t) / TICK) === lag(x)));
+        if (g) g.fol.push(stamp({ r: u.tileR, c: u.tileC }, b.time));
       }
     }
     return u;
@@ -78,6 +84,11 @@ const trackDeployments = (b, on = () => true) => {
  * 0.267 s) after its stone; the paid ones follow 4 frames apart (0.4 s on).
  */
 const paidOf = (g) => g.fol.filter((f) => f.t > g.t + 0.3).length;
+/** `fn` as the unit's skill is about to end: its ammo is still what that step's 跟子 left (then the rest returns as stones). */
+const onSkillEnd = (u, fn) => {
+  const end = u.skill.end.bind(u.skill);
+  u.skill.end = (...a) => { fn(); return end(...a); };
+};
 /**
  * Past the battle-start deployment's 跟子 (each placed stone brings one 0.25 s after its birth since 2026-10-11 — client
  * `spawnManually: true`) and without them: the tile-order checks below look at the 跟子 of a return alone.
@@ -86,10 +97,14 @@ const clearStartFollowers = (h) => {
   h.run(0.5);
   for (const f of h.allies().filter((u) => u.kind === 'token' && u.alive && u.mem.wangFollower)) h.b.retreat(f, { reason: 'expired', permanent: true });
 };
+/** A stunned walker that never dies, on (r, c) (the `enemy_post` def): it takes the blasts. */
+const standEnemy = (h, r, c) => { const e = h.spawn('enemy_post', { pos: [r, c], route: 0 }); h.b.applyStatus(e, 'stun', { duration: 999 }); return e; };
+/** A stone's strike dealt damage. */
+const struck = (h) => h.hooksOf('damaged').some((d) => d.dmg?.tags?.includes('trap'));
 const trapHitsFrom = (h, r, c) => h.hooksOf('damaged').filter((d) => d.dmg?.tags?.includes('trap') && d.source?.tileR === r && d.source?.tileC === c).length;
 
 describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
-  test('W2: an enemy already standing on a stone when it activates sets it off (presence, checked every tick)', () => {
+  test('W2: an enemy already standing on a stone when it activates sets it off (presence, not entering)', () => {
     // a lone prep stone at 9,6 with an enemy held on it before its battle-start 跟子 lands (0.25 s after the stone,
     // maintainer decision 2026-10-11): the 跟子 links it — it activates with the enemy already there
     const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 120, autoFinish: false,
@@ -308,6 +323,43 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
     assert.deepEqual(late.map((n) => n - Math.min(...late)), [3, 2, 1, 0, 3, 2, 1, 0], 'one look in 4 frames');
   });
 
+  test('a placed stone is cast by its skill prefab\'s trigger: one search in 3 frames, the strike a frame after the cast, S2\'s two (docs/rules/sim.md 「스킬 프리팹의 대상 트리거」 찾기 주기)', () => {
+    for (const [sk, wait] of [[0, 1], [1, 2], [2, 1]]) {
+      const late = [];
+      for (let after = 0; after < 6; after++) {
+        const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 60, autoFinish: false, defs: { enemies: { enemy_post: POST } }, units: [op(sk, 11, 3), stone(9, 6, 50)] });
+        const s = stoneOn(h, 9, 6);
+        assert.ok(h.runUntil(() => s.mem.active && h.b.time >= s.mem.armAt, 5), 'armed');
+        assert.ok(s.skill.cast?.trig?.hasBuff.includes('wang_stone_triggered'), 'the record of its cast (tools/local-extract/skill_cast.py trigger_condition)');
+        h.step(1 + after);
+        assert.ok(s.alive && s.findBuff('wang_stone_triggered'), 'armed, nobody there');
+        standEnemy(h, 9, 6);
+        const t = h.b.tickCount;
+        for (let i = 0; i < 10 && s.alive; i++) h.step();
+        assert.ok(!s.alive && s.mem.wangUsed && struck(h), 'it goes off and is used up');
+        late.push(h.b.tickCount - t);
+      }
+      assert.deepEqual([...late].sort(), [1, 1, 2, 2, 3, 3].map((n) => n + wait), `S${sk + 1}: one search in 3 frames, then the wait of its spell (${late})`);
+    }
+  });
+
+  test('a placed S1 stone takes the first of its trigger\'s order, and stays when that enemy is gone before the strike (no `_allowNoTarget`)', () => {
+    const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 60, autoFinish: false, defs: { enemies: { enemy_post: POST } }, units: [op(0, 11, 3), stone(9, 6, 50)] });
+    const s = stoneOn(h, 9, 6);
+    assert.ok(h.runUntil(() => s.mem.active && h.b.time >= s.mem.armAt, 5), 'armed');
+    h.step(1);
+    standEnemy(h, 9, 6);
+    const taunting = standEnemy(h, 9, 6);
+    h.b.addBuff(taunting, { key: 'test:taunt', duration: Infinity, mods: { taunt: 1 } });
+    assert.ok(h.runUntil(() => s.mem.shot, 1), 'cast');
+    assert.ok(s.mem.shot.target === taunting, 'HATRED_DES (`_postFilter` 4): the taunting one, not the first spawned');
+    taunting.alive = false;
+    h.step(1);
+    assert.ok(s.alive && !s.mem.wangUsed && !struck(h), 'the ability ends there: nothing struck, the stone stays');
+    taunting.removed = true;
+    assert.ok(h.runUntil(() => !s.alive, 1) && s.mem.wangUsed, 'and goes off on the other at a later search');
+  });
+
   test('a deployment on a 跟子\'s tile removes it — a stone\'s return, an operator\'s move (PRTS 铸子 备注; maintainer decision 2026-10-09)', () => {
     // 「跟子所在格进行部署（或进行类似部署的行为）时，该跟子会随之消失」: until 2026-10-09 the stone waited for the 跟子 to go off
     const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 60, autoFinish: false,
@@ -455,7 +507,7 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
     const h = makeBattle({ seed: 5, captureNoisy: true, timeLimit: 120, autoFinish: false,
       units: [op(2, 11, 3), ...[4, 5, 6, 7, 8, 9].map((c, i) => stone(9, c, 50 + i))],
       enemies: [{ key: ENEMY, time: 0, route: 0, count: 8, interval: 2 }] });
-    h.step(2);
+    clearStartFollowers(h);   // (their tiles are the returns')
     const w = h.unit(1);
     const groups = trackDeployments(h.b, () => w.skill.active);   // before the cast: its first deployment's 跟子 come over 4-frame steps
     // an empty hand at the cast: S3's charge (8) all goes to the hand, no InstantSpawn 跟子 fill the 跟子 cap — the returns'
@@ -465,16 +517,15 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
     w.mem.wang.stock = 0;
     w.skill.activate('manual', { free: true });
     let spent = 0, a0 = 0;
+    onSkillEnd(w, () => { spent += a0 - w.skill.ammoLeft; });
     for (let i = 0; i < 30 / 0.05 && w.skill.active; i++) {
       h.b.players[0].dp = 99;
       w.mem.wang.stock = w.mem.wang.deckCap;
       a0 = w.skill.ammoLeft;
       h.step(1);
-      // (the step S3 ends in is left out: the ammo left then returns as stones, it is not spent — unless the last ammo ended it)
-      if (!w.skill.active) break;
+      if (!w.skill.active) break;   // (that step's: onSkillEnd)
       spent += a0 - w.skill.ammoLeft;
     }
-    if (!w.skill.active && h.hooksOf('skillEnd').filter((c) => c.unit === w).at(-1)?.reason === 'ammo') spent += a0;
     // (the 跟子 of a deployment are built one per 4 frames: counted once the battle has moved on)
     const sizes = groups.map((g) => g.fol.length);
     for (const n of sizes) assert.ok(n <= 4, `≤ 4 跟子 a deployment (${n})`);
@@ -534,17 +585,15 @@ describe('望 S3 through the real match path (seats[].diy → Match board → bu
     assert.equal(wu.def.charId, CHAR);
     while (b.time < 8) b.step();
     const groups = trackDeployments(b, () => wu.skill.active);   // before the cast: 跟子 come one per 4 frames
-    let ended = null;
-    b.on('skillEnd', (c) => { if (c.unit === wu) ended = c.reason; });
     wu.skill.activate('manual', { free: true });
     let spent = 0, a0 = 0;
+    onSkillEnd(wu, () => { spent += a0 - wu.skill.ammoLeft; });
     while (!b.finished && b.time < 30 && wu.skill.active) {
       a0 = wu.skill.ammoLeft;
       b.step();
-      if (!wu.skill.active) break; // the ending step: the ammo left returns as stones (not spent) — unless the last ammo ended it
+      if (!wu.skill.active) break;   // (that step's: onSkillEnd)
       spent += a0 - wu.skill.ammoLeft;
     }
-    if (ended === 'ammo') spent += a0;
     const sizes = groups.map((g) => g.fol.length);
     for (const n of sizes) assert.ok(n <= 4);
     const want = groups.reduce((t, g) => t + paidOf(g), 0);

@@ -218,7 +218,7 @@ function cannonKit(t, owner) {
   return {
     // cast as 温蒂's S3 is, by its skill record's `cast` (its prefab sktok_weedy_token: `_switchToState` 1, `_timeMode` 1,
     // `_maxAnimScale` 1, `_waitForProjectileInvalid` 1; the shot's `_alwaysHitTraceTargetInTheEnd` — tools/build-data.mjs
-    // TOKEN_SKILL_CAST): its Skill clip plays at its own speed whatever its ASPD, it does not attack meanwhile, and the cast
+    // tokenVariant): its Skill clip plays at its own speed whatever its ASPD, it does not attack meanwhile, and the cast
     // lasts until the clip is over and the shot has landed (linkcast.js)
     skill: sk ? {
       kind: 'instant',

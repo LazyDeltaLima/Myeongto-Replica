@@ -81,7 +81,7 @@ test('沙之碑: appears with owner ATK × atk_scale arts + stun on the 3×3 aro
   const bb = tokDef(TOKEN_IDS.obelisk, 'test_owner').skill.bb;
   // its skill sktok_beewax is cast as it appears; the skill ability has no clip and the time of one (`_timeMode` 1): 0, so
   // its strike comes after the one frame every ability waits at the least (the skill record's `cast`: tools/build-data.mjs
-  // TOKEN_SKILL_CAST — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
+  // tokenVariant — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
   assert.deepEqual([ob.skill.cast?.mode, ob.skill.cast?.time, ob.skill.cast?.dur], ['free', 1, null], 'the token skill\'s cast record');
   assert.equal(ob.skill.castTiming().strike, 0, 'no clip: the ability\'s time is 0, not an attack interval');
   assert.ok(!near.s.flags.stun && near.hp === 1e7, 'nothing as it appears: the ability has not struck yet');
@@ -189,7 +189,7 @@ test('“耀阳”: true burst = owner ATK × atk_scale + stun on the plus grid;
     const sw = h.b.spawnToken(nearl, TOKEN_IDS.radiantSword, 10, 6);
     const e = h.enemy('enemy_dummy');
     // its skill sktok_nearl2_3 is cast as it appears and strikes when its ability's 0.1 s is over (the skill record's `cast`:
-    // tools/build-data.mjs TOKEN_SKILL_CAST — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
+    // tools/build-data.mjs tokenVariant — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
     assert.deepEqual([sw.skill.cast?.mode, sw.skill.cast?.time, sw.skill.cast?.cd], ['free', 2, 0.1], 'the token skill\'s cast record');
     const t0 = h.b.time;
     assert.ok(!e.s.flags.stun && e.hp === 1e7, 'nothing as it appears: the ability has not struck yet');

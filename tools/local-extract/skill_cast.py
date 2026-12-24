@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """How each pool skill is cast, from the local client's skill prefabs (battle/prefabs/[uc]skills.ab) — the operators'
-skills and their summons' (data/tokens.json, backups.json `tokens`: sktok_…; tools/build-data.mjs folds a summon's row into
-its skill record only for the kits read against it, TOKEN_SKILL_CAST).
+skills and their summons' (data/tokens.json, backups.json `tokens`: sktok_…; tools/build-data.mjs tokenVariant).
 
 A skill prefab's root MonoBehaviour is its skill class (docs/rules/sim.md 「즉발 스킬의 시전」):
   * `ReplacementSkill` (it has `_cancelIfSearchTargetFailed`) — the cast replaces the unit's next attack: that attack goes
@@ -261,6 +260,8 @@ def cast_extras(sid, sk, comps3, templates, at_self=None):
 
 # the fields of a SelectorTrigger (`TargetTrigger`); any other field is a subclass this tool does not know (HunterBulletTrigger …)
 SELECTOR_TRIGGER = {'_keepTarget', '_minTargetNum', '_overrideSearchTargetTick'}
+# … and those a SelectorTriggerWithCertainCondition adds (trigger_condition)
+TRIGGER_CONDITION = {'_checkContainBuffs', '_excludeBuffs', '_isAnd', '_buffKeys', '_checkHasSp', '_checkNotAbnormalFlags', '_abnormalFlags'}
 # AdvancedSelector (and subclass) fields that narrow the targets beyond side / motion / range (their default leaves them off)
 # and that trigger_entry does not read into `trig` — `filter` 1. `_ignoreTargetFree` / `_onlyIgnoreSomeOfTargetFreeCase`
 # are here too: only with both on do `_abnormalFlag` / `_abnormalCombo` count (`TargetOptions._VerifyAdvanced` →
@@ -269,7 +270,7 @@ SELECTOR_FILTERS = {
     '_buffs': [], '_filterTag': '', '_filterTagList': [], '_CheckNotInElementBreak': 0, '_secondaryFilter': 0,
     '_checkUnitType': 0, '_filterTokenHost': 0, '_ignoreTargetFree': 0, '_onlyIgnoreSomeOfTargetFreeCase': 0,
     '_excludeSomeAbnormalFlags': 0, '_ignoreAllyTargetFree': 0, '_ignoreHealFree': 0, '_abilityInputTargetAsSortSource': 0,
-    '_sortByTauntAtLast': 0,
+    '_sortByTauntAtLast': 0, '_filterEnemyMassLevel': 0,
 }
 # `AbnormalFlag` HEAL_FREE (禁疗)
 HEAL_FREE = 7
@@ -317,6 +318,20 @@ def own_fields(d):
     return {k for k in d if k.startswith('_') and k != '_metadata'}
 
 
+def trigger_condition(trig):
+    """The condition a SelectorTriggerWithCertainCondition puts on its owner besides the search (its `Search` = the base's
+    and the condition's): `hasBuff` = the buffs it must all hold (`_checkContainBuffs`, `_isAnd`; one key is the same either
+    way). None for one this tool does not read (any of several buffs, `_excludeBuffs`, an SP or an abnormal-flag check)."""
+    if trig.get('_checkHasSp') or trig.get('_checkNotAbnormalFlags'):
+        return None
+    if not trig.get('_checkContainBuffs'):
+        return None if trig.get('_excludeBuffs') else {}
+    keys = [k for k in trig.get('_buffKeys') or [] if isinstance(k, str) and k]
+    if not keys or (len(keys) > 1 and not trig.get('_isAnd')):
+        return None
+    return {'hasBuff': keys}
+
+
 def trigger_entry(sk, comps3):
     """`trig` of a CastSkill with a `_trigger` (the target trigger the automatic operations search before a cast:
     `CastSkill.get_canCastCheck` is false when its `Search(false)` is — docs/rules/sim.md 「스킬 프리팹의 대상 트리거」), or None
@@ -332,7 +347,9 @@ def trigger_entry(sk, comps3):
     (SelfSelectorInCertainCondition: the owner while `notBuff` keys are all absent / its HP ratio is ≤ `hpAtMost`; `cond` 1 =
     another condition). The range box (`_extendable`: `extend` 1 = the unit's 攻击距离 grows it; a ConstBoxRange's own
     `rangeId`, else the skill ability's range — the skill's rangeId, or the unit's own without one, `BasicSkill.AssignData`).
-    `min` = `_minTargetNum`. '?' = a trigger or selector of a shape this tool does not know (tools/build-data.mjs stops on it)."""
+    `min` = `_minTargetNum`; `tick` = `_overrideSearchTargetTick` when it is set (>= 0: the frames between two searches in
+    place of the client's SEARCH_TARGET_TICK 3 — server/sim/skills.js trigSearch); `hasBuff` (trigger_condition); `ownTile` 1 =
+    only an enemy whose root tile is the owner's (AdvancedSelectorBaseOnOwnerTile.OnPostFilter). '?' = a trigger or selector of a shape this tool does not know (tools/build-data.mjs stops on it)."""
     ref = sk.get('_trigger')
     pid = ref.get('m_PathID') if isinstance(ref, dict) else None
     if not pid:
@@ -344,9 +361,12 @@ def trigger_entry(sk, comps3):
     f = own_fields(trig)
     if not f:
         return {'sel': 'never'}
-    if f != SELECTOR_TRIGGER:
+    cond = {} if f == SELECTOR_TRIGGER else trigger_condition(trig) if f == SELECTOR_TRIGGER | TRIGGER_CONDITION else None
+    if cond is None:
         return {'sel': '?'}
-    out = {'min': int(trig.get('_minTargetNum') or 0)}
+    out = {'min': int(trig.get('_minTargetNum') or 0), **cond}
+    if int(trig.get('_overrideSearchTargetTick', -1)) >= 0:
+        out['tick'] = int(trig['_overrideSearchTargetTick'])
     sibs = sorted((d for g, d, p in comps3 if g == gp and p != pid), key=lambda d: d.get('$comp', 1 << 30))
     rng = next((d for d in sibs if '_extendable' in d), None)
     if rng is not None:
@@ -392,6 +412,8 @@ def selector_shape(d, out, comps3):
         e = {**out, 'sel': 'blocked' if '_limitedMaxTargetNumToBlockedCnt' in d else 'range',
              'side': int(d.get('_targetSide') or 0), 'motion': int(d.get('_targetMotion') or 0),
              'post': int(d.get('_postFilter') or 0)}
+        if '_filterEnemyMassLevel' in d:
+            e['ownTile'] = 1
         if any(k in d and d[k] not in (v, None) for k, v in SELECTOR_FILTERS.items()):
             e['filter'] = 1
         ally = ally_filters(d, comps3) if e['side'] == 1 else None

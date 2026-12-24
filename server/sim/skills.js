@@ -54,7 +54,7 @@
 //   cast — the client's CastSkill.get_canCastCheck, `_trigger.Search`, read from data `cast.trig` (_trigFound); false: no cast
 //   whatever the rule says),
 //   trigCast (bool: an AUTO CastSkill cast by its prefab's own trigger and nothing else — the client's `CastSkill.OnTick`:
-//   every tick, the skill available and its trigger holding a target → `UseSkill`; no cast before an attack. A summon's
+//   every tick, the skill available and its trigger's search (every 3 ticks: trigSearch) finding a target → `UseSkill`; no cast before an attack. A summon's
 //   skill, which no automatic operation casts: _trigCast),
 //   mods, flags, targeting {maxTargets, rangeGrid, priority, allInRange, rangeExtend, noRangeExtend (the range ignores
 //   the unit's 攻击距离), showOwnRange (rangeGrid only selects targets: the detail card keeps the unit's own range)},
@@ -76,6 +76,7 @@
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
 import { castFace, noteAttackEnd, ownTileFoes } from './ai.js';
+import { atRootTile } from './body.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
 /** @import { Battle } from './Battle.js' */
@@ -119,6 +120,11 @@ const trigAllyModelled = (t) => t.sel === 'range' && t.side === 1 && !t.filter &
 /** An ally range selector the engine can count (_trigFound): a modelled one, or HP_RATIO_NOT_FULL_ASC (3) — it drops a full ally. */
 /** @param {SkillTrig} t */
 const trigAllyCounted = (t) => trigAllyModelled(t) || (t.sel === 'range' && t.side === 1 && !t.filter && t.post === 3);
+/**
+ * The ticks between two searches of a skill prefab's target trigger (SkillRuntime.trigSearch): the client's
+ * `SelectorTrigger.SEARCH_TARGET_TICK`, unless the prefab sets its own (`trig.tick`).
+ */
+const TRIG_SEARCH_TICKS = 3;
 
 /**
  * The 'skill' animation window the sim reports to the client: `unit.skillAnimUntil` (snapshot.js `animOf` → ANIM.SKILL,
@@ -198,6 +204,7 @@ export class SkillRuntime {
     this._trigSet = null;
     /** @type {Map<SkillTrig, TrigBox> | null} */
     this._trigBox = null;         // _trigBoxKeys' range boxes: Map trigger → { tile, dir, ext, grid, keys }
+    this._trigNextTick = 0;       // the battle tick its target trigger may search again (trigSearch)
     /** @type {TriggerRangeFn[]} */
     this.triggerRanges = [];      // content trigger ranges (addTriggerRange)
     /** @type {null | (() => number[] | null)} content: the [row, col] the trigger grid is centred on instead of the unit's tile (null: no tile) */
@@ -320,6 +327,7 @@ export class SkillRuntime {
     this.sp = 0;
     this._trigKeys = null;
     this._trigSet = null;
+    this._trigNextTick = 0;   // (`SelectorTrigger.Reset`: the period starts over with a search at once)
     this.blockTicks = 0;
     this._hurt = false;
     this.nextCastAt = -Infinity;
@@ -595,7 +603,7 @@ export class SkillRuntime {
     if (!ok) return false;
     // the skill's own target trigger: the client's `_DoDefaultCheck` also asks CastSkill.get_canCastCheck, which fails when
     // the skill prefab's `_trigger` finds no target — whatever the rule (SP_FULL too), and a blocked enemy alone does not
-    // cast a skill whose trigger looks only in its range box
+    // cast a skill whose trigger looks only in its range box (its search period, trigSearch, is over by every pass: 0.2 s)
     if (!(this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound())) return false;
     // the skill ability finds no target to take as it is cast (_needFound): `CastSkill.DoCast` spends nothing. A 'state' cast
     // has already switched its unit to its Skill state (`CastSkill.UseSkill` → `SwitchToSkillState`, true — the pass counts it
@@ -634,11 +642,33 @@ export class SkillRuntime {
    * allies of _trigAllies. The selectors the engine does not model say true (test/sim/skill-trigger.test.js lists them): a
    * filter it does not read, a group selector, another self condition.
    */
+  /**
+   * One search of the skill's target trigger, asked every tick by whatever casts the skill on its tick (_trigCast; a kit
+   * that casts its summon's skill itself — 望's 棋子): true when it finds a target (the kit's `castCheck`, else _trigFound).
+   * The client's `SelectorTrigger.Search(false)` finds nothing while its `m_findTargetTicker` runs, and each search, found
+   * or not, starts the period over (`CompoundPeriodicTicker`: TRIG_SEARCH_TICKS; docs/rules/sim.md 「스킬 프리팹의 대상
+   * 트리거」 찾기 주기).
+   */
+  trigSearch() {
+    const now = this.battle.tickCount;
+    if (now < this._trigNextTick) return false;
+    this._trigNextTick = now + (this.cast?.trig?.tick ?? TRIG_SEARCH_TICKS);
+    return this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound();
+  }
+
+  /** The enemies trigger `t`'s range box finds: by its motion, only those rooted on the unit's own tile for `ownTile`. @param {SkillTrig} t */
+  _trigEnemies(t) {
+    const u = this.unit;
+    const found = this.battle.enemiesInKeys(this._trigBoxKeys(t), u, trigProfile(t));
+    return t.ownTile ? found.filter((/** @type {Unit} */ e) => atRootTile(e, u.tileR, u.tileC)) : found;
+  }
+
   /** @param {SkillTrig | null | undefined} [t] the skill's own trigger by default; a `need` selector (_needFound) */
   _trigFound(t = this.cast?.trig) {
     if (!t) return true;
     const u = this.unit;
     if (t.sel === 'never') return false;
+    if (!t.hasBuff.every((/** @type {string} */ k) => u.findBuff(k))) return false;
     if (t.sel === 'selfIf') {
       if (t.notBuff.some((/** @type {string} */ k) => u.findBuff(k))) return false;
       return !(t.hpAtMost != null && u.hpRatio > t.hpAtMost + 1e-9);
@@ -647,7 +677,7 @@ export class SkillRuntime {
     if (!trigModelled(t)) return true;
     // (`SelectorTrigger.Search` is true only with a target in hand: a `_minTargetNum` 0 trigger still needs one found)
     const min = Math.max(1, t.min);
-    const found = this.battle.enemiesInKeys(this._trigBoxKeys(t), u, trigProfile(t));
+    const found = this._trigEnemies(t);
     if (found.length >= min) return true;
     if (t.sel !== 'blocked' || !u.blocking.length) return false;
     let n = found.length;
@@ -736,7 +766,7 @@ export class SkillRuntime {
     if (!trigModelled(t)) return undefined;
     const b = this.battle;
     const prof = trigProfile(t);
-    const found = b.enemiesInKeys(this._trigBoxKeys(t), u, prof);
+    const found = this._trigEnemies(t);
     const blocked = t.sel === 'blocked' && u.blocking.length ? b.blockedTargets(u, prof) : null;
     let n = found.length;
     if (blocked) for (const e of blocked) if (!found.includes(e)) n++;
@@ -922,10 +952,11 @@ export class SkillRuntime {
    * The tick of an AUTO CastSkill its kit leaves to the prefab's trigger (`trigCast`; the client's `CastSkill.OnTick`: alive,
    * AUTO, `IsAvailable`, `canCastCheck` → `UseSkill`): cast the moment the skill is ready and its trigger holds a target —
    * a swing in progress is cut by a 'state' cast as by any other (activate). `UseSkill` refuses it in the born state only
-   * when the prefab says so (_born). tick() has checked the rest (able, ready, not silenced, not running).
+   * when the prefab says so (_born) — after the search, which has then spent its turn (trigSearch). tick() has checked the
+   * rest (able, ready, not silenced, not running).
    */
   _trigCast() {
-    if (this._born() || !(this.spec.castCheck ? this._call('castCheck', {}) === true : this._trigFound())) return;
+    if (!this.trigSearch() || this._born()) return;
     this.activate('DEFAULT');
   }
 
