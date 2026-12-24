@@ -8,7 +8,7 @@
 import { html } from './components.js';
 import { Img, GIcon } from './gameComponents.js';
 import { enemyIconUrl, uiUrl } from './assetUrls.js';
-import { data, localAsset } from '../data.js';
+import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
 import { ASCENSION_GRADES, ASCENSION_PICKS, enemyCard } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
@@ -82,7 +82,8 @@ export function GradeMark({ grade, class: cls = '' }) {
 
 /**
  * The picture cell of an enemy card or a relic, framed in its grade's colour: the enemy of a 来袭 card, the official
- * enemy-effect emblem of any other card, the relic's own picture (the local client's; the glyph without it). The caller's
+ * enemy-effect emblem of any other card, the relic's own picture (the local client's, else the copy downloaded from the
+ * public mirror — data.js artUrls —, the next one when a picture fails to load; the glyph without any). The caller's
  * class gives its size. Nothing for an unknown id.
  * @param {{ kind: string, id: string | null | undefined, class?: string }} props kind: 'enemyCard' | 'relic'
  */
@@ -93,7 +94,7 @@ export function PickArt({ kind, id, class: cls = '' }) {
   if (!rec) return null;
   const m = data.get('assets');
   const emblem = card && card.rule.kind !== 'raid' ? uiUrl(m, EMBLEM) : null;
-  const src = relic ? localAsset('relic', relic.id) : card?.rule.kind === 'raid' ? enemyIconUrl(m, card.rule.enemy) : null;
-  return html`<span class=${`pickart ${cls}`} data-grade=${rec.grade}>${emblem ? html`<i class="pickart__emblem" style=${`--emblem:url("${emblem}")`}></i>`
-    : html`<${Img} src=${src} fallback=${html`<${GIcon} name=${relic ? 'bolt' : 'target'} />`} />`}</span>`;
+  const srcs = relic ? artUrls('relic', relic.id) : [card?.rule.kind === 'raid' ? enemyIconUrl(m, card.rule.enemy) : null];
+  const art = srcs.reduceRight((fallback, src) => html`<${Img} src=${src} fallback=${fallback} />`, html`<${GIcon} name=${relic ? 'bolt' : 'target'} />`);
+  return html`<span class=${`pickart ${cls}`} data-grade=${rec.grade}>${emblem ? html`<i class="pickart__emblem" style=${`--emblem:url("${emblem}")`}></i>` : art}</span>`;
 }

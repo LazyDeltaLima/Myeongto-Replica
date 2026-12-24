@@ -122,3 +122,21 @@ test('更换指令 open: 准备 names it, not the 教鞭', () => {
   assert.equal(shopBlockReason('ready', { priv: { personalChoice: { kind: 'bandSkill' } } }), '请先完成更换指令');
   assert.equal(shopBlockReason('ready', { priv: { personalChoice: { kind: 'bounty' } } }), '请先完成教鞭选择');
 });
+
+// last: it loads a made-up local manifest into the page's store
+test('a relic\'s picture: the local client\'s first, then the mirror copy of data/assets.json, then the glyph', async () => {
+  const { id } = ASCENSION_RELICS[0];
+  const imgs = (v) => [...walk(v)].filter((n) => typeof n.type === 'function' && n.type.name === 'Img');
+  const web = `/assets/ui/relic/${id}.png`;
+  const local = `/assets/local/relic/${id}.png`;
+  assert.equal(data.get('local'), null, 'a server without the client extraction');
+  const [only] = imgs(PickArt({ kind: 'relic', id }));
+  assert.equal(only.props.src, web);
+  assert.equal(only.props.fallback.props.name, 'bolt', 'the glyph when that fails too');
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ groups: { relic: { [id]: { path: local, w: 180, h: 180 } } } }) });
+  try { await data.loadAll('local'); } finally { globalThis.fetch = real; }
+  const [first] = imgs(PickArt({ kind: 'relic', id }));
+  assert.equal(first.props.src, local);
+  assert.equal(first.props.fallback.props.src, web, 'a local file that fails to load falls through to the mirror copy');
+});

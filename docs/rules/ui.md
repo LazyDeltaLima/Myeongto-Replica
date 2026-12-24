@@ -3086,7 +3086,7 @@ CN 11-01부터 들어온 전투 HUD 요소 넷(EN 10-14 클라에는 없음). �
   임계 모드 색(`--ascension`)과 따로 둔다. `data-grade`가 붙은 요소 안에서 `--grade`로 읽는다.
 - **어디서나 같은 부품**(`ui/ascensionPicks.js`): `GradeMark`(글자 크기 1칸 높이), `PickArt`(그림 칸, 크기는 부르는 쪽 클래스), `enemyCardText`·`enemyCardRounds`·`relicText`. 카드 설명은 `rule`의
   수치로 만들고 문구에 숫자를 따로 적지 않는다.
-- **그림**: 내습은 그 적의 초상, 구성·부여는 공식 적 효과 문양(`ui/buffIcon/icon_enemy_debuff`)을 마스크로 써 등급 색으로 칠함, 유물은 클라 추출물 `local/relic/<id>.png`(없으면 번개 기호).
+- **그림**: 내습은 그 적의 초상, 구성·부여는 공식 적 효과 문양(`ui/buffIcon/icon_enemy_debuff`)을 마스크로 써 등급 색으로 칠함, 유물은 클라 추출물 `local/relic/<id>.png`, 없으면 공개 미러에서 받은 `ui/relic/<id>.png`(`data.js artUrls`; 투명한 가장자리를 잘라 낸 그림이라 칸에 조금 더 크게 참 — 그대로 둠, maintainer decision 2026-12-24), 둘 다 없으면 번개 기호. 재발 방지: `test/assets.test.js` 「the pictures of every 临界 relic」(유물이 표에 늘었는데 받는 목록·`data/assets.json`에 없으면 실패), `test/ui/ascension-choice.test.js` 「a relic's picture」.
 - **둘째 글**(`.spcard__sub`): 내습은 공식 적 설명(적 표의 `desc`, 작고 흐린 기울임꼴로 카드 효과와 구별), 협동에서 적을 약하게 하는 유물은 협동 안내. 넘치면 카드 안에서 스크롤한다.
 - **시간**: 오른쪽 위에 시간이 끝났을 때의 결과(카드는 왼쪽 = 가장 약한 카드, 유물은 무작위). 시간 제한이 없으면 「시간 제한 없음」.
 - **동료의 고르는 중**: 팀원 카드의 상태 자리(점 셋·✓와 같은 곳)에 공식 모래시계 `icon_waiting`(29 px 그림, 21 단위 칸), 고르기가 끝나면 사라진다(`teamPanel.js cardState` 'choosing', `m.public.players[].choosing`).

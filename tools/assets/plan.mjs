@@ -19,7 +19,8 @@
 // act2 modes ∪ bosses ∪ their summons ∪ enemy units spawned by operator kits),
 // the 23 bonds, 59 shop items, 40 bands,
 // default-skill icons, profession icons, autochess UI sprites (the 36 battle
-// emotes and the 19 玩法说明 pages included: UI_EXTRAS), BGM and SFX.
+// emotes, the 19 玩法说明 pages and the 临界 relics' pictures included: UI_EXTRAS),
+// BGM and SFX.
 
 import { RAW, joinUrl, safeName, urlBase, urlDir } from './sources.mjs';
 import { PRTS_AUDIO } from '../../public/js/resource-entries.js';
@@ -27,6 +28,7 @@ import { kindOf } from './formats.mjs';
 import { pickUnitSfx, UI_SFX, SEASON_UI_SFX, BATTLE_SFX, resolveSpec, indexVoice, VOICE_DIRS, VOICE_BATTLE_SLOTS, assetToPath } from './audio.mjs';
 import { literal } from './manifest.mjs';
 import { EMOTE_CATALOG } from '../../shared/constants.js';
+import { ASCENSION_RELICS } from '../../shared/ascensionRelics.js';
 import { voiceTwin, VOICE_TWINS } from './voice.mjs'; // local patch
 import { skillStartSounds, skillStartIsFallback, skillStartBank } from './skill-sfx.mjs'; // local patch
 import { loadCharModes, loadSkillCast, castCues, dropCastCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadSkillBegin, skillBeginLeads, bankOr } from './skill-mode-sfx.mjs'; // local patch
@@ -80,6 +82,9 @@ export const GUIDE_PAGES = Object.freeze([
  * the 19 玩法说明 pages (arts/guidebookpages/[pack]autochess.ab, 1024² like the local copies: displayed at 16:9). Their
  * manifest keys are the data/local-assets.json group and name — ui['emoticon/<dir>/<picId>'], ui['guide/<key>'] — so
  * the client looks both up by the same names (public/js/data.js artUrls: the local file first, then this copy).
+ * The pictures of a 临界 match's relics (shared/ascensionRelics.js; maintainer decision 2026-12-24) likewise, as
+ * ui['relic/<relicId>']: 集成战略's collectible icons, arts/ui/rogueliketopic/itempic/<relicId>.png. The mirror's are cut
+ * to their opaque box, so their sizes differ, where the local extraction writes 180×180.
  */
 /** The waiting room's seat card sprites (player_solt_item_room) beyond icon_card / host_top_tag / icon_self_room: ui['room/<name>']. */
 export const SEAT_SPRITES = Object.freeze(['bg_normal2', 'bg_frame', 'front_matte_normal', 'front_matte_select1', 'front_matte_select2',
@@ -133,6 +138,7 @@ export const UI_EXTRAS = (() => {
   L.push(['bandChoose', 'team_list_selected_arrow', `${bc}prefab_auto_chess_band_item/team_list_selected_arrow.png`]);
   for (const e of EMOTE_CATALOG) L.push([`emoticon/${e.dir}`, e.picId, `ui/emoticon/theme/[uc]${e.themeId}/icon/${e.picId}.png`]);
   for (const k of GUIDE_PAGES) L.push(['guide', k, `arts/guidebookpages/[pack]autochess/${k}.png`]);
+  for (const r of ASCENSION_RELICS) L.push(['relic', r.id, `arts/ui/rogueliketopic/itempic/${r.id}.png`]);
   return Object.freeze(L.map((x) => Object.freeze(x)));
 })();
 

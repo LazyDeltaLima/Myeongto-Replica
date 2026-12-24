@@ -24,6 +24,7 @@ import { collectEnemyIds, skillIndicesByChar, buildPlan, GUIDE_PAGES, UI_EXTRAS 
 import { resolveTemplate, collectLeaves } from '../tools/assets/manifest.mjs';
 import { spineEntry } from '../public/js/assets.js';
 import { EMOTE_CATALOG, emoteArtGroup } from '../shared/constants.js';
+import { ASCENSION_RELICS } from '../shared/ascensionRelics.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = join(ROOT, 'public');
@@ -681,6 +682,19 @@ describe('emotes and 玩法说明 pages from the public mirror (GitHub issue #42
     for (const k of GUIDE_PAGES) assert.equal(m.ui[`guide/${k}`], `/assets/ui/guide/${k}.png`, k);
     assert.equal(m.stats.ui, Object.keys(m.ui).length);
     assert.ok(!JSON.stringify(m).includes('/assets/local/'), 'never a local-client path');
+  });
+
+  // maintainer decision 2026-12-24: a server without the client extraction shows a 临界 relic's picture from the mirror
+  test('the pictures of every 临界 relic: planned from ArknightsAssets2 cn, keyed like the local art, and in the committed manifest', () => {
+    const ui = plan().ui;
+    const m = readJson('data/assets.json');
+    assert.ok(ASCENSION_RELICS.length > 100, 'the relic table is read');
+    for (const { id } of ASCENSION_RELICS) {
+      assert.deepEqual(ui[`relic/${id}`]?.alts, [{ rel: `ui/relic/${id}.png`, urls: [`${AA2}arts/ui/rogueliketopic/itempic/${id}.png`], kind: 'png' }], id);
+      assert.equal(m.ui[`relic/${id}`], `/assets/ui/relic/${id}.png`,
+        `${id}: data/assets.json lacks this relic's picture — after adding a relic to shared/ascensionRelics.js run tools/fetch-assets.mjs (docs/ASSETS.md "What is downloaded")`);
+    }
+    assert.equal(Object.keys(m.ui).filter((k) => k.startsWith('relic/')).length, ASCENSION_RELICS.length, 'no picture of a relic the table dropped');
   });
 });
 

@@ -61,7 +61,7 @@ export const DATA_FILES = Object.freeze({
   // 名片干员: the seat card operators of every season (shared/cardOperators.js, ui/seatArt.js cardOperators)
   cards: 'cards.json',
   // Optional art extracted from a local game client (DESIGN §13): { groups: { '<subdir>': { name: { path, w, h } } } }.
-  // The emotes and the 玩法说明 pages are in data/assets.json too (downloaded from the mirror): artUrls().
+  // The emotes, the 玩法说明 pages and the 临界 relics' pictures are in data/assets.json too (downloaded from the mirror): artUrls().
   local: 'local-assets.json',
 });
 
@@ -745,13 +745,14 @@ export function localAsset(group, name) {
 }
 
 /**
- * Candidate URLs, best first, of art that both the local client and the public mirror have — the 36 battle emotes and
- * the 19 玩法说明 pages (GitHub issue #42: a server without the client showed default emote icons): the local-client
+ * Candidate URLs, best first, of art that both the local client and the public mirror have — the 36 battle emotes, the
+ * 19 玩法说明 pages (GitHub issue #42: a server without the client showed default emote icons) and the pictures of a
+ * 临界 match's relics: the local-client
  * entry (`localAsset(group, name)`), then the copy tools/fetch-assets.mjs downloads, which data/assets.json lists under
  * the same group and name as `ui['<group>/<name>']` (tools/assets/plan.mjs UI_EXTRAS). Empty when neither manifest
  * lists it (callers draw their own fallback); a caller skips a URL that fails to load and tries the next. Load both
  * files first (`useData('local', 'assets')`).
- * @param {string} group e.g. 'emoticon/basic', 'guide'
+ * @param {string} group e.g. 'emoticon/basic', 'guide', 'relic'
  * @param {string} name entry name without extension
  * @returns {string[]}
  */
