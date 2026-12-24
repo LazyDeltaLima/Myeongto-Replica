@@ -10,7 +10,7 @@
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle } from '../helpers/battleHarness.js';
@@ -19,8 +19,10 @@ import { launchBrowser } from '../e2e/browser.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets'));
-const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome and downloaded assets)';
+// it reads the official battle HUD (render/hud-bars.js), drawn from the locally extracted art
+const hasArt = () => { const m = path.join(ROOT, 'data/local-assets.json'); return existsSync(m) && ['countdown_fill'].every((n) => readFileSync(m, 'utf8').includes(n)); };
+const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets')) && hasArt();
+const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome, downloaded assets and the extracted battle HUD art)';
 
 describe('a knocked-out operator is drawn on the tile it lies on (real sim frames, headless Chrome)', { skip }, () => {
   let srv, browser;
@@ -59,7 +61,7 @@ describe('a knocked-out operator is drawn on the tile it lies on (real sim frame
         }, b.snapshot(), ev);
       }
     };
-    const viewOf = (id) => page.evaluate((id) => { const x = window.__demo.view.debug.views.get(id); return x ? { x: x.x, y: x.y, alive: x.alive, down: x.down ? x.down.state : null, ring: !!x._downRing?.root?.visible } : null; }, id);
+    const viewOf = (id) => page.evaluate((id) => { const x = window.__demo.view.debug.views.get(id); return x ? { x: x.x, y: x.y, alive: x.alive, down: x.down ? x.down.state : null, ring: !!x._respawnHud?.root.visible } : null; }, id);
     const pickAt = (r, c) => page.evaluate((r, c) => {
       const v = window.__demo.view, t = v.tileScreen(r, c), rc = v.debug.app.view.getBoundingClientRect();
       return v.debug.pick.battleUnitAt(t.x - rc.left, t.y - rc.top)?.id ?? null;

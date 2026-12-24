@@ -2,7 +2,7 @@
 // out in its own combat enters the 联防 field down. The real sim runs in the page (the /sim/ modules and /data/*.json,
 // like the client runner's loadBrowserSim) on a 联防 BattleSpec whose operator carries `carryState: { down: true }`,
 // and feeds the render demo's field view frame by frame (local feed, the runner's b.snap / b.ev frames): from the first
-// frame the operator lies on its tile in its held Die pose (no fall) under the redeploy ring counting its full timer
+// frame the operator lies on its tile in its held Die pose (no fall) under the redeploy countdown ring of its full timer
 // while its teammate stands, then it comes back on its tile.
 //
 // Opt-in (starts Chrome): RENDER_E2E=1 node --test test/render/unitedown.browser.test.js
@@ -10,7 +10,7 @@
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildBattleSpec } from '../../server/sim/spec.js';
@@ -20,8 +20,10 @@ import { launchBrowser } from '../e2e/browser.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets'));
-const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome and downloaded assets)';
+// it reads the official battle HUD (render/hud-bars.js), drawn from the locally extracted art
+const hasArt = () => { const m = path.join(ROOT, 'data/local-assets.json'); return existsSync(m) && ['countdown_fill'].every((n) => readFileSync(m, 'utf8').includes(n)); };
+const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets')) && hasArt();
+const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome, downloaded assets and the extracted battle HUD art)';
 
 // the right-hand helper of a two-helper 联防 (colOffset +8): 德克萨斯 knocked out in its own combat,
 // with 艾雅法拉 standing at half HP; the only enemy spawns long after the check (it keeps the battle running)
@@ -67,7 +69,7 @@ async function installSim(spec) {
     state() {
       const out = {};
       for (const [id, x] of v.debug.views) {
-        out[id] = { alive: x.alive, down: x.down ? x.down.state : null, ring: !!x._downRing?.root?.visible, label: x._downRing?.label ?? null,
+        out[id] = { alive: x.alive, down: x.down ? x.down.state : null, ring: !!x._respawnHud?.root.visible, left: x._respawnHud?.fill.amount ?? null,
           dieClip: x.actor?.current ?? null, dieT: x.dieT ?? null, alpha: +(x.alpha ?? 0).toFixed(2), x: x.x, y: x.y, spine: !!x.spineReady };
       }
       return out;
@@ -89,7 +91,7 @@ describe('联防: an operator knocked out in its own combat enters down (headles
     await srv?.close();
   });
 
-  test('down on its tile from the first frame, ring counting its full timer, then redeployed', async () => {
+  test('down on its tile from the first frame, ring draining its full timer, then redeployed', async () => {
     const page = await browser.newPage();
     const problems = [];
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
@@ -116,7 +118,7 @@ describe('联防: an operator knocked out in its own combat enters down (headles
       assert.equal(st[texas].down, 0, 'down, its timer counting');
       assert.ok(st[texas].ring, 'redeploy ring');
       const gt = await page.evaluate(() => window.__sim.battle.time);
-      assert.ok(gt > 5.9 && ['64', '65', '66'].includes(st[texas].label), `its full 70 s timer (${st[texas].label} s left at ${gt.toFixed(2)} s)`);
+      assert.ok(gt > 5.9 && st[texas].left > 63 / 70 && st[texas].left <= 66 / 70, `its full 70 s timer (ring ${st[texas].left} left at ${gt.toFixed(2)} s)`);
       assert.equal(st[texas].dieClip, 'Die', 'held Die pose');
       assert.ok(st[texas].alpha > 0.8, `drawn (alpha ${st[texas].alpha})`);
       assert.deepEqual([Math.round(st[texas].x), Math.round(st[texas].y)], [12, 10], 'on its own tile (board col 4 + 8)');

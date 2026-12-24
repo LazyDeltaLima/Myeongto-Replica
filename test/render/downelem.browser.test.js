@@ -1,16 +1,15 @@
 // test/render/downelem.browser.test.js — user playtest #4 items 8 and 9 in headless Chrome through the render demo
 // (public/dev/render-demo.html, real Spine models): frames fed to the field view like the client runner does (local
-// feed) with b.snap `down` / `elem` — a knocked-out operator stays on its tile in its held Die pose under a redeploy
-// ring counting down, then "DP", then comes back with its deploy clip (a press on its tile selects it meanwhile);
-// operators and enemies show the official element gauge under their bars (icon + white bar, user playtest #6), refilling
-// over a 爆发冷却; a summon and an enemy that die still vanish.
+// feed) with b.snap `down` / `elem` — a knocked-out operator stays on its tile in its held Die pose under the redeploy
+// countdown ring, then the cost_lack mark, then comes back with its deploy clip (a press on its tile selects it meanwhile);
+// operators and enemies show the official element ring at their feet; a summon and an enemy that die still vanish.
 //
 // Opt-in (starts Chrome): RENDER_E2E=1 node --test test/render/downelem.browser.test.js
 // Chrome path: $CHROME_PATH or the macOS default. Screenshots → test/e2e/out/downelem-*.png.
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchBrowser } from '../e2e/browser.mjs';
@@ -18,8 +17,10 @@ import { launchBrowser } from '../e2e/browser.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets'));
-const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome and downloaded assets)';
+// it reads the official battle HUD (render/hud-bars.js), drawn from the locally extracted art
+const hasArt = () => { const m = path.join(ROOT, 'data/local-assets.json'); return existsSync(m) && ['countdown_fill', 'slider_ep_fill'].every((n) => readFileSync(m, 'utf8').includes(n)); };
+const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets')) && hasArt();
+const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome, downloaded assets and the extracted battle HUD art)';
 
 /** Page side: a small field fed frame by frame (local feed) — `step(gt, units, extra, ev)` pushes one frame. */
 function installFeed() {
@@ -43,8 +44,9 @@ function installFeed() {
     state() {
       const out = {};
       for (const [id, x] of v.debug.views) {
-        out[id] = { alive: x.alive, down: x.down ? x.down.state : null, ring: !!x._downRing?.root?.visible, label: x._downRing?.label ?? null,
-          el: x._elBar?.root?.visible ? x.el : null, spine: !!x.spineReady, dieClip: x.actor?.current ?? null, alpha: +(x.alpha ?? 0).toFixed(2) };
+        const h = x._respawnHud; // the official countdown: the time left as a ring, cost_lack alone while it waits for DP
+        out[id] = { alive: x.alive, down: x.down ? x.down.state : null, ring: !!h?.root.visible, counting: !!h?.bg.visible, lack: !!h?.lack.visible, left: h?.fill.amount ?? null,
+          el: x._elRing?.root.visible ? x.el : null, spine: !!x.spineReady, dieClip: x.actor?.current ?? null, alpha: +(x.alpha ?? 0).toFixed(2) };
       }
       return out;
     },
@@ -103,7 +105,8 @@ describe('knocked-out operators and element gauges in headless Chrome', { skip }
       assert.equal(st[1].alive, false);
       assert.equal(st[1].down, 0, 'knocked down');
       assert.ok(st[1].ring, 'redeploy ring');
-      assert.equal(st[1].label, '16', 'seconds left');
+      assert.ok(st[1].counting && !st[1].lack, 'the countdown ring');
+      assert.ok(st[1].left > 15 / 20 && st[1].left <= 16 / 20, `the time left on the ring (${st[1].left} of its 20 s)`);
       assert.equal(st[1].dieClip, 'Die', 'held Die pose');
       assert.ok(st[1].alpha > 0.8, `the model is drawn (${st[1].alpha})`);
       assert.equal(st[3], undefined, 'the summon vanished');
@@ -118,7 +121,7 @@ describe('knocked-out operators and element gauges in headless Chrome', { skip }
       await run(`const U = f.units; f.step(gt, [U[1], U[3]], { down: [[1, 24.05, 20, 1]] });`, 24.1, 25);
       st = await page.evaluate(() => window.__feed.state());
       await page.screenshot({ path: path.join(OUT, 'downelem-waitdp.png') });
-      assert.equal(st[1].label, 'DP');
+      assert.ok(st[1].lack && !st[1].counting, 'cost_lack while the DP is short');
       // phase 4: redeploy
       await page.evaluate(() => { const f = window.__feed, U = f.units; f.step(25.05, [f.tup(U[0], 1000, 6), U[1], U[3]], {}, [['deploy', 1]]); });
       await run(`const U = f.units; f.step(gt, [U[0], U[1], U[3]]);`, 25.1, 26);

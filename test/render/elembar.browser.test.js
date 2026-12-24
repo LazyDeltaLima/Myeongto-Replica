@@ -1,31 +1,34 @@
 // test/render/elembar.browser.test.js — user playtest #6 report 11 in headless Chrome ("干员血条右边的元素损伤条积累速度
 // 不对，损伤条远远没扣完但是实际已经爆条"): a real battle (古米 against 底海滑动者) is simulated in Node, its frames are fed
 // to the real field view (public/dev/render-demo.html, real Spine models) the way the client runner does (local feed,
-// one tick per animation frame), and the drawn element gauge is read back every frame:
-//   · the white bar is the sim's remaining 元素值 at the frame shown (within 1 %, never below it, never empty before the
-//     burst), and the burst shows as the bar refilling over the 爆发冷却 in the element's colour (never white);
-//   · a row of five operators with gauges (desktop and a 844×390 phone at DPR 3): each gauge row lies under its own
-//     unit's bars and inside their span (the v2.3 ring sat on the next operator's tier chip and bars).
+// one tick per animation frame), and the drawn official element ring (render/hud-bars.js ElementRing) is read back every
+// frame:
+//   · its white fill is the sim's remaining 元素值 at the frame shown (within 1 %, never below it, never empty before the
+//     burst), and the burst shows as the ring refilling over the 爆发冷却 on a disc in the element's colour;
+//   · a row of five operators with rings (desktop and a 844×390 phone at DPR 3): each ring is centred on its own unit's
+//     bars, at the feet, and covers no other ring.
 //
 // Opt-in (starts Chrome): RENDER_E2E=1 node --test test/render/elembar.browser.test.js
 // Chrome path: $CHROME_PATH or the macOS default. Screenshots → test/e2e/out/elembar-*.png.
 
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeBattle } from '../helpers/battleHarness.js';
 import { ELEMENT_ORDER } from '../../server/sim/constants.js';
-import { ELEMENT_RING } from '../../public/js/render/textures.js';
+import { EP } from '../../public/js/render/hud-bars.js';
 import { launchBrowser } from '../e2e/browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets'));
-const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome and downloaded assets)';
-const NEURAL_TINT = ELEMENT_RING.neural.tint;
+// it reads the official battle HUD (render/hud-bars.js), drawn from the locally extracted art
+const hasArt = () => { const m = path.join(ROOT, 'data/local-assets.json'); return existsSync(m) && ['slider_ep_fill', 'slider_ep_fill_enemy'].every((n) => readFileSync(m, 'utf8').includes(n)); };
+const enabled = process.env.RENDER_E2E === '1' && existsSync(CHROME) && existsSync(path.join(ROOT, 'public/assets')) && hasArt();
+const skip = enabled ? false : 'set RENDER_E2E=1 (needs Chrome, downloaded assets and the extracted battle HUD art)';
+const NEURAL_TINT = EP.ally.color.neural;
 
 /** Real frames: 古米 blocking 底海滑动者 (15 % ATK 神经 per hit) until past its first burst. */
 function recordBattle(seconds = 54) {
@@ -51,12 +54,12 @@ function recordBattle(seconds = 54) {
 function readGauge(id) {
   const v = window.__demo.view;
   const x = v.debug.views.get(id);
-  const r = x && x._elBar;
+  const r = x && x._elRing;
   if (!r || !r.root.visible) return { el: null, renderT: v.debug.interp.renderT };
-  return { el: x.el, share: r.fill.visible ? r.fill.width / (r.bg.width - 2) : 0, tint: r.fill.tint, renderT: v.debug.interp.renderT };
+  return { el: x.el, share: r.fill.amount, disc: r.disc.tint, renderT: v.debug.interp.renderT };
 }
 
-describe('element gauge row in headless Chrome (user playtest #6)', { skip }, () => {
+describe('element ring in headless Chrome (user playtest #6)', { skip }, () => {
   let srv, browser;
   before(async () => {
     const puppeteer = (await import('puppeteer-core')).default;
@@ -82,7 +85,7 @@ describe('element gauge row in headless Chrome (user playtest #6)', { skip }, ()
     return { page, problems };
   };
 
-  test('a real battle: the white bar drawn every frame is the sim\'s remaining 元素值; the burst refills it', async () => {
+  test('a real battle: the fill drawn every frame is the sim\'s remaining 元素值; the burst refills it', async () => {
     const { meta, frames, opId } = recordBattle();
     const { page, problems } = await open({ width: 1280, height: 720 });
     try {
@@ -120,11 +123,11 @@ describe('element gauge row in headless Chrome (user playtest #6)', { skip }, ()
         if (f.lock) {
           assert.equal(row.el, 'neural', 'the 爆发冷却 shows');
           if (!prevLock) { refills++; assert.ok(row.share < 0.03, `the refill starts empty (${row.share})`); }
-          assert.equal(row.tint, NEURAL_TINT, 'the refill is drawn in the 神经 colour, not white');
+          assert.equal(row.disc, NEURAL_TINT, 'the ring in the 神经 colour');
         } else if (f.el) {
           checked++;
           assert.equal(row.el, f.el);
-          assert.equal(row.tint, 0xffffff, 'the 元素值 left is white');
+          assert.equal(row.disc, NEURAL_TINT, 'the ring in the 神经 colour');
           assert.ok(row.share >= f.left - 1e-6 && row.share - f.left < 0.01 + 1e-6, `gt ${f.gt}: bar ${row.share} vs sim ${f.left}`);
           assert.ok(row.share > 0, 'never empty before the burst');
           lastBefore = row.share;
@@ -142,7 +145,7 @@ describe('element gauge row in headless Chrome (user playtest #6)', { skip }, ()
   });
 
   for (const [name, viewport] of [['desktop', { width: 1280, height: 720 }], ['phone', { width: 844, height: 390, deviceScaleFactor: 3 }]]) {
-    test(`a row of operators (${name}): every gauge row lies under its own unit's bars, inside their span`, async () => {
+    test(`a row of operators (${name}): every ring sits on its own unit, covering no other`, async () => {
       const { page, problems } = await open(viewport);
       try {
         await page.evaluate(() => {
@@ -169,26 +172,28 @@ describe('element gauge row in headless Chrome (user playtest #6)', { skip }, ()
         const geo = await page.evaluate(() => {
           const out = {};
           for (const [id, x] of window.__demo.view.debug.views) {
-            const r = x._elBar;
-            if (!r || !r.root.visible) continue;
-            const x0 = x.hpBg.position.x + 1, bw = x.hpBg.width - 2;
-            const barsBottom = x.spFill.visible ? x.spFill.position.y + x.spFill.height / 2 : x.hpBg.position.y + x.hpBg.height / 2;
-            out[id] = { x0, bw, barsBottom, discL: r.disc.position.x - r.disc.width * 0.336, discTop: r.disc.position.y - r.disc.height * 0.336,
-              barR: r.bg.position.x + r.bg.width, share: r.fill.visible ? r.fill.width / (r.bg.width - 2) : 0, el: x.el, tint: r.fill.tint };
+            const r = x._elRing, box = x.lpBars?.box;
+            if (!r || !r.root.visible || !box) continue;
+            out[id] = { el: x.el, side: r.side, x: r.root.position.x, y: r.root.position.y, d: r.back.width * r.root.scale.x,
+              boxX0: box.x0, boxW: box.w, boxTop: box.top, share: r.fill.amount, disc: r.disc.tint };
           }
           return out;
         });
         const want = { 1: 0.9, 2: 0.5, 3: 0.1, 4: 0.03, 6: 0.75, 7: 0.25 };
         for (const [id, left] of Object.entries(want)) {
           const g = geo[id];
-          assert.ok(g, `unit ${id} shows its gauge`);
-          assert.ok(Math.abs(g.share - left) < 1e-6, `unit ${id}: bar ${g.share} = remaining ${left}`);
-          assert.ok(g.discL >= g.x0 - 1 && g.barR <= g.x0 + g.bw + 1.5, `unit ${id}: inside its bars' span`);
-          assert.ok(g.discTop >= g.barsBottom, `unit ${id}: under its bars`);
-          assert.equal(g.tint, 0xffffff, `unit ${id}: 元素值 left is white`);
+          assert.ok(g, `unit ${id} shows its ring`);
+          assert.ok(Math.abs(g.share - left) < 1e-6, `unit ${id}: fill ${g.share} = remaining ${left}`);
+          assert.ok(Math.abs(g.x - (g.boxX0 + g.boxW / 2)) <= 1.5 && g.d <= g.boxW, `unit ${id}: centred over its own bars, inside their span`);
+          assert.ok(g.y < g.boxTop, `unit ${id}: its centre above the HP bar, at the feet`);
+          assert.equal(g.disc, EP[g.side].color[g.el], `unit ${id}: its element's colour`);
         }
         assert.ok(geo[5].share > 0.4 && geo[5].share < 0.6, `the 爆发冷却 half refilled (${geo[5].share})`);
-        assert.equal(geo[5].tint, NEURAL_TINT, 'the 爆发冷却 refill in the element\'s colour, unlike unit 1\'s white 神经 bar');
+        const rings = Object.values(geo);
+        for (let i = 0; i < rings.length; i++) for (let j = i + 1; j < rings.length; j++) {
+          const a = rings[i], b = rings[j];
+          assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= (a.d + b.d) / 2, 'no ring covers another unit\'s ring');
+        }
         await page.screenshot({ path: path.join(OUT, `elembar-row-${name}.png`) });
         assert.deepEqual(problems, []);
       } finally {
