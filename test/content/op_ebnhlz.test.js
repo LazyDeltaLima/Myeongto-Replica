@@ -40,10 +40,10 @@ const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => 
 const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 /** 黑键 as uid 1 at (row, col) facing `dir` (default RIGHT), plus `others`. */
-function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 4, dir = 'RIGHT', others = [], seed = 5 } = {}) {
+function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 4, dir = 'RIGHT', others = [], seed = 5, flags = {} } = {}) {
   const h = makeBattle({
     defs: { enemies: ENEMIES }, timeLimit: 900, autoFinish: false, seed,
-    flags: { dpPerSec: 0, dpMax: 999 }, hooks: ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'attack', 'death'], captureNoisy: true,
+    flags: { dpPerSec: 0, dpMax: 999, ...flags }, hooks: ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'attack', 'death'], captureNoisy: true,
     units: [{ uid: 1, diy: { slot: SLOT[tier], charId: EBN, skillIndex: skill, uniEquipId: mod }, elite, row, col, dir }, ...others],
   });
   h.step();
@@ -571,6 +571,27 @@ test('黑键 through the real match path (seats[].diy → Match board → battle
   for (let i = 0; i < 30 * 90 && !hits.length && !b.finished; i++) b.step();
   assert.ok(hits.length && hits.every((x) => x.type === 'arts'), 'his shots: arts');
   assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
+});
+
+test('旧日残影 is activated by its cast record: not in its born state (1 s), 闪回 the record\'s strike time after it', () => {
+  // docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬: sktok_ebnhlz_token is a CastSkill with its Skill state whose
+  // prefab does not switch during the born state, and its skill ability strikes its `_preDelay` after the cast
+  const cast = BACKUPS.tokens[REMNANT].variants[`${EBN}@${statusOf(5, false)}`].skill.cast;
+  assert.deepEqual([cast?.mode, cast?.bornWait, cast?.time, cast?.cd, cast?.pre], ['state', 1, 2, 0.93, 0.93], 'the token skill\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST)');
+  const { h, u } = field({ skill: 1, flags: { bornTime: 1 } });
+  u.skill.gainSp(999);
+  h.spawn('enemy_dummy', { pos: [10, 7] });
+  assert.ok(castLanded(h), 'a remnant');
+  const r = h.b.allyUnits.find((t) => t.kind === 'token' && t.defId === REMNANT && t.tileR === 10 && t.tileC === 7);
+  assert.ok(r && r.alive, 'a remnant on the enemy');
+  const t0 = h.b.time;
+  assert.ok(h.runUntil(() => !!r.mem.flashback, 2), 'activated');
+  approx(h.b.time - t0, 1, 'activated as its born state ends, not at once (the kit must ask skill.bornHeld)', 0.07);
+  const t1 = h.b.time;
+  assert.ok(h.runUntil(() => h.hooksOf('damaged').some((c) => c.source === r), 3), 'it goes off');
+  approx(h.b.time - t1, r.skill.castTiming().strike, 'the record\'s strike time after the activation', 0.04);
+  approx(h.b.time - t1, 0.93, 'about 0.93 s', 0.05);
+  done(h);
 });
 
 test('旧日残影 never stands in the hand or the 装备区 (tile_achand / tile_acbag): the boss field\'s rect holds them (rows 0–1), and no automatic placement takes them on any map of either season', async () => {

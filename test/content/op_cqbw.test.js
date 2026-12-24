@@ -46,10 +46,10 @@ const NO_TILE = { 9: '##ErfffffrSrrrrrrrS##', 10: '##hrrffffrfrrrrrrrf##', 11: '
 const TWO_TILES = { 9: '##ErfrfffrSrrrrrrrS##', 10: '##hrrffffrfrrrrrrrf##', 11: '##hrffffrrfrrrrrrrf##' };
 
 /** A battle with W as uid 1 at (row, col) facing RIGHT (her 3-10: the 3 rows around her, her column and the 4 ahead). */
-function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 4, others = [], seed = 5, rows = null } = {}) {
+function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 4, others = [], seed = 5, rows = null, flags = {} } = {}) {
   const h = makeBattle({
     defs: { enemies: ENEMIES }, timeLimit: 900, autoFinish: false, seed, flat: rows ? { rows } : {},
-    flags: { dpPerSec: 0, dpMax: 999 }, hooks: ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'death', 'deploy', 'spGain', 'dodge'], captureNoisy: true,
+    flags: { dpPerSec: 0, dpMax: 999, ...flags }, hooks: ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'death', 'deploy', 'spGain', 'dodge'], captureNoisy: true,
     units: [{ uid: 1, diy: { slot: SLOT[tier], charId: W, skillIndex: skill, uniEquipId: mod }, elite, row, col }, ...others],
   });
   h.step();
@@ -191,6 +191,26 @@ test('S2 惊吓盒子 (AUTO, data DEFAULT, 11 / 10 SP): the next attack plants a
     assert.equal(h.hooksOf('death').find((c) => c.unit === m)?.reason, 'expired', `T${tier}: used up, no knock-out`);
     done(h);
   }
+});
+
+test('此面向敌 is armed by its cast record: not in its born state (the 0.5 s of its Start clip), its blast the record\'s strike time after it', () => {
+  // docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬: sktok_cqbw_token is a CastSkill with its Skill state whose
+  // prefab does not switch during the born state, and its skill ability strikes its `_preDelay` after the cast
+  const cast = mineOf(5, false, null).skill.cast;
+  assert.deepEqual([cast?.mode, cast?.bornWait, cast?.time, cast?.cd, cast?.pre], ['state', 1, 2, 1.5, 1.5], 'the token skill\'s cast record (tools/build-data.mjs TOKEN_SKILL_CAST)');
+  assert.equal(BACKUPS.tokens[MINE].attackAnim.born, 0.5, 'its born state lasts its Start clip');
+  const { h, u } = field({ skill: 1, flags: { bornTime: 1 } });
+  h.spawn('enemy_dummy', { pos: [10, 7] });
+  u.skill.gainSp(999);
+  assert.ok(h.runUntil(() => minesOf(h, u).length > 0, 6), 'a mine under the enemy');
+  const [m] = minesOf(h, u);
+  const t0 = h.b.time;
+  assert.ok(h.runUntil(() => !!m.mem.armed, 2), 'armed');
+  assert.ok(Math.abs(h.b.time - t0 - 0.5) < 0.07, `armed as its born state ends, not at once — ${h.b.time - t0} s (the kit must ask skill.bornHeld)`);
+  const t1 = h.b.time;
+  assert.ok(h.runUntil(() => !m.alive, 3), 'goes off');
+  assert.ok(Math.abs(h.b.time - t1 - m.skill.castTiming().strike) < 0.04 && Math.abs(h.b.time - t1 - 1.5) < 0.07, `the record's strike time after it was armed — ${h.b.time - t1} s`);
+  done(h);
 });
 
 test('S2 惊吓盒子: no free deployable tile in her range ⇒ the skill does not fire (SP kept, she attacks); else the tile nearest to the enemy; flyers neither pick the tile nor arm it; 120 s life; her retreat withdraws every mine', () => {

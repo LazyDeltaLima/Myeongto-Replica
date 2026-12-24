@@ -557,6 +557,9 @@ export class SkillRuntime {
    */
   _born() { return !!this.cast?.bornWait && this.battle.time < (this.unit.bornUntil ?? -Infinity) - 1e-9; }
 
+  /** `_born` for a kit that casts its summon's skill from its own tick (W's 此面向敌, 黑键's 旧日残影). */
+  get bornHeld() { return this._born(); }
+
   /**
    * One automatic-operation check of this unit's MANUAL skill (Battle._autoTriggerPass; the client's
    * `AutoChessBattleTrigger._TryTriggerSkill` → `_DoDefaultCheck` → the rule): ready, able, not held by its skill ability
