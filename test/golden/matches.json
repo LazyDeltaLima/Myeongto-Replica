@@ -2357,7 +2357,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 4,
           "reward": 400,
-          "stats": {"activatedLayers":206,"bossDamage":508100,"dmgDealt":2839262,"gold":133,"itemsEquipped":15,"kills":340,"leaks":55,"lpLost":12,"merges":5,"perfectRounds":8,"refreshes":27},
+          "stats": {"activatedLayers":206,"bossDamage":508100,"dmgDealt":2839134,"gold":133,"itemsEquipped":15,"kills":340,"leaks":55,"lpLost":12,"merges":5,"perfectRounds":8,"refreshes":27},
           "lineup": ["3_20_a@12,5","3_14_a@12,6","4_14_b@12,7","3_11_b@11,8[5_02_e_b+5_03_e_a]","4_13_a@10,3[4_08_e_a]","6_20_a@10,6","6_19_a@10,7[4_11_e_a]","5_14_a@10,8[4_04_e_b]"],
           "bonds": ["deputShip 1/4","kazimierzShip 0/19","kjeragShip 2/42","miraShip 0/5","preciShip 1/81","skillfulShip 0/19","steadShip 0/12","suntShip 1/4","swiftShip 1/75"]
         },

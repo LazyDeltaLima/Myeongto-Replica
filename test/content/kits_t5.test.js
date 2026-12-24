@@ -225,8 +225,13 @@ test('华法琳 S1: the next heal on a target below half HP adds hp_ratio × max
   assert.equal(u.skill.sp, 1);
   // 血液样本回收
   const sp = u.skill.sp;
+  const gifts = [], fx = h.b.fx;
+  h.b.fx = function (kind, o) { if (kind === 'spGift') gifts.push(o.id); return fx.call(this, kind, o); };
   h.b.dealDamage(null, h.b.enemies[0], { amount: 1e9, type: 'true' });
   approx(u.skill.sp, Math.min(u.skill.spCost, sp + t0['bldsk_t_1[self].sp']), 1e-6, 'SP +2 on a kill in range');
+  // the random ally is any other ally in range (the client's BldskTalent_1 picks among all its selector finds): one that
+  // can take no SP is picked too and the gift is wasted on it — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」
+  assert.deepEqual(gifts, [a.id], 'the only other ally in range is picked though it has no skill');
   clean(h);
 });
 

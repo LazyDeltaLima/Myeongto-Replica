@@ -168,6 +168,15 @@ test('S2 绝不罢休\'s passive: +1 SP per 高台 that triggers 汹涌怒火 (n
     h.run(5);
     assert.ok(attacks() >= 2 && talentSp().length === attacks(), `T${tier}: ${talentSp().length} SP gifts for ${attacks()} attacks (one 高台 each)`);
     assert.ok(talentSp().every((c) => c.amount === 1));
+    // the gift comes as the 高台 takes effect (0.1 s behind her hit), not at the hit — docs/rules/sim.md 「스킬 능력이 시전 중이면
+    // SP가 멈춘다」 (the client's Headb2AttackHighlandAOE gives it after its `_intervalTime` wait)
+    {
+      const e = h.b.enemies[0], n0 = talentSp().length, d0 = h.hooksOf('damaged').filter((c) => c.target === e && c.source === u && !c.dmg?.isSplash).length;
+      assert.ok(h.runUntil(() => h.hooksOf('damaged').filter((c) => c.target === e && c.source === u && !c.dmg?.isSplash).length > d0, 5), `T${tier}: her next hit`);
+      assert.equal(talentSp().length, n0, `T${tier}: no SP at the hit itself`);
+      h.run(0.1 + 1e-6);
+      assert.equal(talentSp().length, n0 + 1, `T${tier}: the SP 0.1 s later`);
+    }
     assert.ok(h.runUntil(() => u.skill.active, 60), `T${tier}: S2 casts`);
     const n = talentSp().length;
     h.run(5);

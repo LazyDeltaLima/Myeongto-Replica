@@ -6,7 +6,6 @@ import { num, tbb, keySet, isSel, alt, installLowHpHealBonus, withDefaults } fro
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
-/** @import { SkillRuntime } from '../../../skills.js' */
 
 export default withDefaults({
   // ===== 华法琳 (physician) S1 紧急包扎 — charges: a heal on an ally below 50 % adds 15 % of its max HP; 血液样本回收
@@ -45,9 +44,10 @@ export default withDefaults({
           const e = c.unit;
           if (c.reason !== 'killed' || e.side !== 'enemy' || !unit.alive || !unit.deployed || !bodyInRange(e, keySet(unit))) return;
           unit.skill?.gainSp(num(t0['bldsk_t_1[self].sp'], 2), 'talent');
-          // SP cannot be gained while a timed skill runs (engine gainSp ignores it): such allies are not picked
-          const pick = battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit && a.skill && !a.skill.noSkill && a.skill.kind !== 'passive' && !(a.skill.active && a.skill.isTimed)));
-          if (pick) { /** @type {SkillRuntime} */ (pick.skill).gainSp(num(t0['bldsk_t_1[rand].sp'], 2), 'talent'); battle.fx('spGift', { x: pick.x, y: pick.y, id: pick.id }); }
+          // the client's BldskTalent_1 picks uniformly among every other ally its selector finds in range and gives it the
+          // buff (`modify_sp[start]`, an unforced ModifySp): one that can take no SP (no skill, a skill running) wastes it
+          const pick = battle.rng.pick(battle.alliesInGrid(unit).filter((a) => a !== unit));
+          if (pick) { pick.skill?.gainSp(num(t0['bldsk_t_1[rand].sp'], 2), 'talent'); battle.fx('spGift', { x: pick.x, y: pick.y, id: pick.id }); }
         }, { owner: unit });
       } }],
       install(battle, unit) {

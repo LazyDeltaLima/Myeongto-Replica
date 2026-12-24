@@ -12,7 +12,7 @@
 //   projectile_delay_time s and hits at once and every `interval` s (SelectorHitBehaviour: no `_waitFirstPeriod`, the timer runs once reached): every ground enemy within 1 tile (PRTS) takes atk_scale × her current ATK arts
 //   (PRTS "实时变化") and with `prob` sluggish s of 停顿 (the ability's greey2_t_1 on the skill's blackboard). She may leave: the orb stays until its time ends (PRTS).
 
-import { num, talentBb, traitBb, skillRec, up, giveSp, onDamagedOrVoid, shotPath, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, shotPath, shotCollider } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -59,7 +59,9 @@ export default {
           kind: num(skillRec(chess, S2)?.maxChargeTime, 1) > 1 ? 'charges' : 'instant',
           onStrike({ battle, unit, skill }) {
             const t = sortEnemyTargets(battle, unit, battle.enemiesInKeys(unit.rangeKeys, unit, GROUND), null)[0];
-            if (!t) { giveSp(unit, skill.spCost, 'refund'); return; }
+            // `_recoverSpIfNoTarget`: the client's CastSkill gives the cost back as a forced SP modifier (`CastSkill._RecoverSp`), so
+            // the cast still running does not hold it (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」)
+            if (!t) { skill.gainSp(skill.spCost, 'refund', false, { ignoreLock: true }); return; }
             // the view flies skills[1].shot to where the target stands now and plays its reach effect as it lands (fxgame.js zoneFx, as 홈바운드's);
             // the sim's own flight, drawn by nobody, traces the target as the client's does — projectile_chr_greyy2_s2 from her
             // muzzle to the target's hit point (shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」)

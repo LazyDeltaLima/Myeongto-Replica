@@ -163,7 +163,9 @@ export default {
     /**
      * A round of 汹涌怒火's 高台 splashes centred on (x, y): every 高台 within 1.0 triggers now and takes effect
      * HIGHLAND_DELAY s later; with `depth` > 0 (S3) each one that takes effect makes the 高台 next to it that this round has
-     * not touched yet trigger — S3_SPREAD_STEP s later —, up to `depth` steps. S2's passive: +sp per 高台 that triggers.
+     * not touched yet trigger — S3_SPREAD_STEP s later —, up to `depth` steps. S2's passive (`headb2_s_2[sp]` on her): as the
+     * first 高台 take effect, one unforced SP gift of `sp_per_highland` × their number (the client's
+     * `Headb2AttackHighlandAOE` gives it after its `_intervalTime` wait, behind the splashes; S3's spread gives none).
      * @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {number} [depth]
      */
     const highlandRound = (battle, unit, x, y, depth = 0) => {
@@ -171,11 +173,9 @@ export default {
       if (!tiles.length) return;
       const seq = unit.deploySeq, atk = unit.s.atk;
       const s3 = !!(unit.skill?.active && unit.skill.id === S3);
-      const sp = unit.skill?.id === S2 ? num(b2.sp_per_highland) : 0;
       const seen = new Set(tiles);
       /** @param {number} k @param {number} step */
       const trigger = (k, step) => {
-        if (sp > 0) giveSp(unit, sp);
         battle.after(step > 0 && s3 ? S3_SPREAD_STEP : HIGHLAND_DELAY, () => {
           if (!(unit.alive && unit.deployed && unit.deploySeq === seq)) return;   // 离场: the round stops
           highlandStrike(battle, unit, k, atk, s3);
@@ -184,6 +184,10 @@ export default {
         }, { owner: unit });
       };
       for (const k of tiles) trigger(k, 0);
+      battle.after(HIGHLAND_DELAY, () => {   // (registered behind the first tiles' splashes: it runs after them)
+        if (!(unit.alive && unit.deployed && unit.deploySeq === seq) || unit.skill?.id !== S2) return;
+        giveSp(unit, num(b2.sp_per_highland) * tiles.length);
+      }, { owner: unit });
     };
     /** S3 hammer `k` (1-based): centred 1.0 ahead, a main target on the tile ahead if any, the 1.5 splash, the 高台 round. @param {Battle} battle @param {Unit} unit @param {number} k */
     const hammer = (battle, unit, k) => {

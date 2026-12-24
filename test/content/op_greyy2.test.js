@@ -131,10 +131,14 @@ test('S2 keeps its SP when no ground target is left at the strike; the elite hol
   assert.equal(u.skill.kind, 'charges');
   const e = h.spawn('enemy_dummy', { pos: FRONT, res: 0 });
   fill(u);
-  const sp = u.skill.sp;
+  const sp = u.skill.sp, charges = u.skill.charges;
   assert.ok(u.skill.activate('test'), 'cast');
   e.alive = false;
-  h.run(2);
+  // the refund is the client's forced SP modifier (`CastSkill._RecoverSp`): it lands at the strike although the cast that
+  // gives it still holds her SP recovery — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 (an unforced gift is dropped)
+  h.run(1);
+  assert.deepEqual([u.skill.charges, u.skill.sp], [charges, sp], 'the cost is back while the cast still runs');
+  h.run(1);
   assert.equal(hits(h, u, e).some(orb), false, 'no orb');
   assert.ok(u.skill.sp >= sp - 1e-6 || u.skill.charges > 0, `SP back: ${u.skill.sp}`);
   done(h);
