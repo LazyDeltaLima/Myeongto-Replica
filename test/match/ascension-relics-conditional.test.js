@@ -74,13 +74,56 @@ test('the HP: 古乔治营养原浆 falls with it to nothing at 30 %, 紧急活�
   const b = battleOf(normalSpec(m, ps, quiet(m, ps))), [u] = deployed(b, ps), sp = u.s.spRecovery;
   for (const [ratio, lost] of [[1, 0], [0.65, 0.5], [0.3, 1], [0.1, 1], [1, 0]]) {
     u.hp = u.s.maxHp * ratio;
-    b.emit('tick', { dt: 0 });
+    b.emit('tick', { dt: 0.25 });
     near(modOf(u, GEORGE)?.atkPct ?? 0, V(GEORGE).atk * (1 - lost), `${ratio}`);
     near(modOf(u, AGENT)?.aspd ?? 0, V(AGENT).aspd * lost, `${ratio}`);
     near(modOf(u, COCOA)?.atkPct ?? 0, V(COCOA).atk * lost, `${ratio}`);
     near(modOf(u, PILLS)?.spRecoveryFlat ?? 0, V(PILLS).sp * lost, `${ratio}`);
     near(u.s.spRecovery, sp + V(PILLS).sp * lost, `SP a second at ${ratio}`);
   }
+  m.dispose();
+});
+
+// docs/rules/sim.md 「임계의 유물」 「지금 HP」: the official buffs read the HP every 0.25 s, the first time 0.25 s after the deployment
+test('the HP is read a quarter second after the deployment and every quarter second from then on, anew at a redeployment', () => {
+  const { m, ps } = atPrep();
+  const HP = [GEORGE, AGENT, COCOA, PILLS];
+  hold(ps, ...HP);
+  const b = battleOf(normalSpec(m, ps, quiet(m, ps))), at = new Map();
+  b.on('deploy', ({ unit }) => { at.set(unit, b.tickCount); });
+  const seen = new Map(), look = () => { for (const u of opsOf(b, ps)) if (!seen.has(u) && modOf(u, GEORGE)) seen.set(u, b.tickCount); };
+  // (a tick's hooks run before its count goes up: `tickCount` after step() is one more than the tick that ran)
+  while (seen.size < opsOf(b, ps).length) { assert.ok(b.time < 30); b.step(); look(); }
+  for (const u of opsOf(b, ps)) assert.equal(seen.get(u) - 1 - at.get(u), 7, `${u.defId}: the 8th tick of its deployment, 0.267 s`);
+  const [u] = opsOf(b, ps), full = V(GEORGE).atk, ticks = (n) => { for (let i = 0; i < n; i++) b.emit('tick', { dt: 1 / 30 }); };
+  // a new deployment: nothing until its first reading
+  b.kill(u, null);
+  b.emit('tick', { dt: 0 });
+  for (const id of HP) assert.equal(modOf(u, id), null, 'off the field');
+  assert.ok(b.redeploy(u));
+  ticks(7);
+  for (const id of HP) assert.equal(modOf(u, id), null, 'just deployed');
+  ticks(1);
+  near(modOf(u, GEORGE).atkPct, full, 'the first reading, at full HP');
+  // between two readings the modifier is that of the last one: the next is 7 ticks on (0.25 s less the half tick over)
+  u.hp = u.s.maxHp * 0.65;
+  ticks(6);
+  near(modOf(u, GEORGE).atkPct, full, 'not read yet');
+  assert.equal(modOf(u, AGENT), null);
+  ticks(1);
+  near(modOf(u, GEORGE).atkPct, full / 2, 'read');
+  near(modOf(u, AGENT).aspd, V(AGENT).aspd / 2, 'read');
+  // a 【移动】 keeps what it has
+  assert.ok(b.moveRedeploy(u, u.tileR, u.tileC));
+  near(modOf(u, GEORGE).atkPct, full / 2, 'moved');
+  // taking the global buffs anew starts the two global buffs over, not the two abilities
+  u.hp = u.s.maxHp * 0.3;
+  b.emit('tick', { dt: 0.25 });
+  b.rejoinGlobalBuffs(u);
+  assert.deepEqual([AGENT, COCOA, PILLS].map((id) => !!modOf(u, id)), [false, true, true]);
+  ticks(8);
+  near(modOf(u, AGENT).aspd, V(AGENT).aspd, 'read again');
+  assert.deepEqual(b.errors ?? [], []);
   m.dispose();
 });
 
@@ -102,10 +145,11 @@ test('铁卫-垒沙: the melee operators on the field at the moment of the hit, 
   m.dispose();
 });
 
-test('the stats preview shows them as the battle starts', () => {
+test('the stats preview shows them as the battle starts, and what follows the HP by its first reading', () => {
   const { m, ps } = atPrep();
   const atk = (...ids) => { hold(ps, ...ids); return m._unitStatsOf(ps).reduce((n, u) => n + u.atk, 0); };
-  assert.ok(atk(GEORGE) > atk(), 'full HP');
+  const first = (...ids) => { hold(ps, ...ids); return m._unitStatsOf(ps)[0].atk; }; // the operator on the field as the battle starts
+  assert.ok(Math.abs(first(GEORGE) / first() - 1 - V(GEORGE).atk) < 0.005, 'full HP, without waiting for the first reading (whole numbers)');
   assert.equal(atk(COCOA), atk());
   m.dispose();
 });
@@ -357,7 +401,7 @@ test('a leader field of two: each player\'s relic on its own operators', () => {
   h.drive(() => m.phase === 'FINAL_ASSAULT');
   const bt = battleOf(m.fields[0].spec);
   while (![a, b].every((p) => opsOf(bt, p).every((u) => u.deployed))) bt.step();
-  bt.step();
+  for (let i = 0; i < 8; i++) bt.step(); // 古乔治营养原浆's first reading
   assert.ok(modsOf(bt, a, GEORGE).every(Boolean) && modsOf(bt, b, GEORGE).every((x) => x === null));
   assert.ok(modsOf(bt, a, ALONE).every((x) => x === null));
   const there = () => bt.enemies.find((x) => x.alive && x.deployed), muls = [];

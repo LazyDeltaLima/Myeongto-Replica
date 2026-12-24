@@ -186,6 +186,8 @@ export class MatchIntents {
     });
     try {
       if (typeof b.start === 'function') b.start();
+      // what follows a state by a timer reads it now: the battle is never stepped (server/sim/content/relics.js following)
+      if (typeof b.emit === 'function') b.emit('statsPreview', {});
       for (const u of Array.isArray(b.allyUnits) ? b.allyUnits : []) {
         if (u && Number.isInteger(u.uid) && (u.kind === 'op' || u.kind === 'token')) units.push(unitStatsEntry(u, u.s));
       }

@@ -187,25 +187,52 @@ const topCoreBond = (battle, pid) => topCoreOf(battle.getPlayer(pid)?.bonds, bat
  * A relic whose modifiers follow the state of each operator (`who`: unit) of the holder: `mods(values, x)` while `state(unit,
  * values, battle)` = x is not 0 (a condition: true), read as it is deployed, as the battle starts and at the end of every
  * tick. A unit off the field has none.
+ * `every`: the state is read every so many seconds of the unit's own deployment instead, the first time one period after
+ * it and at most once a tick (the buff's `triggerInterval` with `waitFirstTriggerInterval`, official client: the timer
+ * starts at a full period, is run down once a tick and adds a period as it fires), so a unit just deployed has none; a
+ * 【移动】 keeps the timer [ASSUMED·미조사: whether the buff's first tick is that of the deployment, as here]. The stats
+ * preview, a battle that is started and never stepped, asks for one reading at once (hook `statsPreview`,
+ * Match._unitStatsOf): it shows what the first reading gives (maintainer decision 2026-12-25).
+ * `rejoin`: a global buff, which starts over where the unit takes the global buffs anew (Battle.rejoinGlobalBuffs).
  * @param {(u: Unit, v: Values, battle: Battle) => number | boolean} state @param {(v: Values, x: number) => Record<string, number>} mods @param {(u: Unit) => boolean} [who]
+ * @param {{ every?: number, rejoin?: boolean }} [timer]
  */
-const following = (state, mods, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+const following = (state, mods, who = isOp, { every = 0, rejoin = false } = {}) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const v = h.relic.values;
   /** @type {Map<Unit, number>} */
   const now = new Map();
   eachUnit(battle, h, who, (u) => { now.set(u, 0); });
-  const read = (/** @type {Unit} */ u) => {
-    const x = onField(u) ? Number(state(u, v, battle)) : 0;
+  const set = (/** @type {Unit} */ u, /** @type {number} */ x) => {
     if (x === now.get(u)) return;
     now.set(u, x);
     if (x) buffOps(battle, h, [u], mods(v, x));
     else battle.removeBuff(u, `relic:${h.relic.id}`);
   };
+  const read = (/** @type {Unit} */ u) => set(u, onField(u) ? Number(state(u, v, battle)) : 0);
   const all = () => { for (const u of now.keys()) read(u); };
-  battle.on('deploy', ({ unit }) => { if (now.has(unit)) read(unit); });
-  battle.on('battleStart', all);
-  battle.on('tick', all);
+  if (!(every > 0)) {
+    battle.on('deploy', ({ unit }) => { if (now.has(unit)) read(unit); });
+    battle.on('battleStart', all);
+    battle.on('tick', all);
+    return;
+  }
+  /** @type {Map<Unit, number>} */
+  const wait = new Map(); // the seconds to the unit's next reading
+  const anew = (/** @type {Unit} */ u) => { set(u, 0); wait.set(u, every); };
+  battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => { if (now.has(unit) && !move) anew(unit); });
+  if (rejoin) battle.on('rejoin', ({ unit }) => { if (now.has(unit)) anew(unit); });
+  battle.on('tick', ({ dt }) => {
+    for (const u of now.keys()) {
+      if (!onField(u)) { set(u, 0); continue; }
+      const left = (wait.get(u) ?? every) - dt;
+      wait.set(u, left > 1e-6 ? left : left + every);
+      if (left <= 1e-6) read(u);
+    }
+  });
+  battle.on('statsPreview', all);
 };
+/** The seconds between two readings of the HP by the relics that follow it (their buffs' `triggerInterval`). */
+const HP_READ = 0.25;
 /** An operator or any summon, one of an enemy's record too: whom 锈刃-遗世独立 counts (AdjacentAllyToggleChecker: every unit of the side); 虚实线团's aura leaves out TRAP_OR_ITEM. [ASSUMED·자료 없음: not this mode's stage devices, which nobody owns] @param {Unit} u */
 const isAnyone = (u) => u.kind === 'op' || u.kind === 'token';
 /** How many others that `who` takes, whoever's, stand on the 4 (`diagonals`: 8) tiles around `u`. @param {Battle} battle @param {Unit} u @param {(a: Unit) => boolean} who @param {boolean} [diagonals] */
@@ -621,12 +648,13 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_3_relic_fight_20: following((u, v, battle) => Math.min(v.max, v.aspd * around(battle, u, isOp)), (v, aspd) => ({ aspd })),
   rogue_3_relic_fight_19: following((u, v, battle) => around(battle, u, isOp), (v, n) => directMods({ atk: v.atk * n })),
   rogue_4_relic_book_5: following((u, v, battle) => !around(battle, u, isAnyone), (v) => directMods({ atk: v.atk })),
-  // 古乔治营养原浆 (0 at `hp` and below, linear to full HP) / 紧急活性剂 / 热辣可可
-  rogue_2_relic_fight_140: following((u, v) => 1 - hpLost(u, v), (v, x) => directMods({ atk: v.atk * x })),
-  rogue_2_relic_fight_141: following(hpLost, (v, x) => ({ aspd: v.aspd * x })),
-  rogue_6_relic_fight_14: following(hpLost, (v, x) => directMods({ atk: v.atk * x })),
+  // 古乔治营养原浆 (0 at `hp` and below, linear to full HP) / 紧急活性剂 / 热辣可可: the HP as it was at the last reading; the
+  // first two are global buffs, the other two abilities the relic gives the character
+  rogue_2_relic_fight_140: following((u, v) => 1 - hpLost(u, v), (v, x) => directMods({ atk: v.atk * x }), isOp, { every: HP_READ, rejoin: true }),
+  rogue_2_relic_fight_141: following(hpLost, (v, x) => ({ aspd: v.aspd * x }), isOp, { every: HP_READ, rejoin: true }),
+  rogue_6_relic_fight_14: following(hpLost, (v, x) => directMods({ atk: v.atk * x }), isOp, { every: HP_READ }),
   // 止痛片: the SP recovery attribute, which the skills that recover SP over time read (rogue_6_hp_ratio_to_attr_add[sp_recover]: SP_RECOVERY_PER_SEC)
-  rogue_6_relic_fight_15: following(hpLost, (v, x) => ({ spRecoveryFlat: v.sp * x })),
+  rogue_6_relic_fight_15: following(hpLost, (v, x) => ({ spRecoveryFlat: v.sp * x }), isOp, { every: HP_READ }),
   // 荣耀绶带
   rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk }), isUnit),
   // 鸣脊兽: a look a second from the deployment on (global buff rogue_5_attack_speed_up_not_in_skill, `triggerInterval` 1, the
