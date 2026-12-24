@@ -21,9 +21,9 @@ test('every relic of the table has a handler', () => {
     'these relics do nothing: add a handler to server/sim/content/relics.js (docs/rules/sim.md 「임계의 유물」)');
 });
 
-test('the table: 119 relics, three grades, names of their own, texts whose numbers are the record\'s', () => {
-  assert.deepEqual([1, 2, 3].map((g) => ASCENSION_RELICS.filter((r) => r.grade === g).length), [45, 39, 35]);
-  for (const key of ['id', 'name']) assert.equal(new Set(ASCENSION_RELICS.map((r) => r[key])).size, 119, key);
+test('the table: 124 relics, three grades, names of their own, texts whose numbers are the record\'s', () => {
+  assert.deepEqual([1, 2, 3].map((g) => ASCENSION_RELICS.filter((r) => r.grade === g).length), [47, 41, 36]);
+  for (const key of ['id', 'name']) assert.equal(new Set(ASCENSION_RELICS.map((r) => r[key])).size, 124, key);
   assert.equal(ASCENSION_RELICS.filter((r) => r.weakensEnemies).length, 20);
   const packs = { zh: null, en: pack('en'), ko: pack('ko') };
   for (const [lang, dict] of Object.entries(packs)) {

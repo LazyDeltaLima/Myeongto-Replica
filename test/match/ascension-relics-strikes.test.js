@@ -1,4 +1,4 @@
-// test/match/ascension-relics-strikes.test.js — the 13 临界 relics that put a status or damage of their own on the enemies: at
+// test/match/ascension-relics-strikes.test.js — the 14 临界 relics that put a status or damage of their own on the enemies: at
 // the goal, a knock-out, a block, a deployment, an attack (feat; server/sim/content/relics.js, docs/rules/sim.md
 // 「임계의 유물」), in the battles a match builds. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -10,7 +10,7 @@ import { DATA } from './harness.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
 
 const SPRING = 'rogue_5_relic_fight_16', CHARCOAL = 'rogue_5_relic_blockg_3', GRANFARO = 'rogue_2_relic_fight_125',
-  SHARD = 'rogue_2_relic_fight_126', DOLL = 'rogue_1_relic_q25', VINE = 'rogue_3_relic_fight_30', FOCUS = 'rogue_1_relic_n16',
+  SHARD = 'rogue_2_relic_fight_126', DOLL = 'rogue_1_relic_q25', PUPPET = 'rogue_1_relic_q24', VINE = 'rogue_3_relic_fight_30', FOCUS = 'rogue_1_relic_n16',
   COMBO = 'rogue_2_relic_fight_147', RAIDER = 'rogue_6_relic_artifact_6', DEVOTION = 'rogue_3_relic_fight_2',
   THROAT = 'rogue_2_relic_fight_82', SHAWL = 'rogue_6_relic_fight_2', CROWN = 'rogue_6_relic_fight_1';
 const V = (id) => ascensionRelic(id).values;
@@ -61,8 +61,8 @@ test('“小格兰法洛” and “碎片大厦的回忆”: every enemy of the 
   done();
 });
 
-test('“碎片大厦的回忆” and “童趣玩偶”: the layers of the top core bond, live; a helper-less holder\'s from the spec', () => {
-  const { m, ps, b, ops, foe, done } = begun([SHARD, DOLL]);
+test('“碎片大厦的回忆”, “童趣玩偶” and 悬丝傀儡: the layers of the top core bond, live; a helper-less holder\'s from the spec', () => {
+  const { m, ps, b, ops, foe, done } = begun([SHARD, DOLL, PUPPET]);
   idle(ops);
   const me = b.getPlayer(ps.playerId), id = [...Object.keys(DATA.bonds)].find((x) => isCoreBond(x, b));
   for (const k of Object.keys(me.bonds)) me.bonds[k].active = false;
@@ -76,15 +76,16 @@ test('“碎片大厦的回忆” and “童趣玩偶”: the layers of the top 
     b.applyStatus(e, s, { duration: 3.05 });
     assert.ok(has(e, s), s);
     later(b, 3.5);
-    assert.equal(doll.length, s === 'sleep' || s === 'levitate' ? 0 : 3, s);
-    for (const x of doll) { near(x.amount, V(DOLL).dmg * (1 + V(DOLL).layer * 200), 'a second'); assert.deepEqual([x.type, x.source], ['arts', null]); }
+    // each of the two relics deals its own, every second
+    assert.equal(doll.length, s === 'sleep' || s === 'levitate' ? 0 : 6, s);
+    doll.forEach((x, i) => { const v = V(x.amount > 2800 ? DOLL : PUPPET); near(x.amount, v.dmg * (1 + v.layer * 200), 'a second'); assert.deepEqual([x.type, x.source], ['arts', null]); assert.ok(i % 2 === 0 || x.amount !== doll[i - 1].amount, 'one of each'); });
   }
   b.leak(out);
   near(goal[0].amount, V(SHARD).dmg * (1 + V(SHARD).layer * 200), 'at the goal');
   // what a 联防 battle without the holder's board reads
   ps.bonds[id] = { ...ps.bonds[id], active: true, layers: 70 };
   for (const k of Object.keys(ps.bonds)) if (k !== id) ps.bonds[k] = { ...ps.bonds[k], active: false };
-  assert.deepEqual(m.relicFlags([ps]).relics[ps.playerId].map((r) => r.layers), [70, 70]);
+  assert.deepEqual(m.relicFlags([ps]).relics[ps.playerId].map((r) => r.layers), [70, 70, 70]);
   done();
 });
 
@@ -252,9 +253,9 @@ test('黑夜披肩 / 红日冠冕: ×3 for the first damage of each operator on 
   }
 });
 
-test('whole battles with all thirteen: no error, and each of the damaging ones does something', () => {
+test('whole battles with all fourteen: no error, and each of the damaging ones does something', () => {
   const { m, ps } = atPrep();
-  hold(ps, SPRING, CHARCOAL, GRANFARO, SHARD, DOLL, VINE, FOCUS, COMBO, RAIDER, DEVOTION, THROAT, SHAWL, CROWN);
+  hold(ps, SPRING, CHARCOAL, GRANFARO, SHARD, DOLL, PUPPET, VINE, FOCUS, COMBO, RAIDER, DEVOTION, THROAT, SHAWL, CROWN);
   const b = battleOf(normalSpec(m, ps)), tags = new Set();
   b.on('hit', ({ dmg }) => { for (const t of dmg.tags ?? []) if (String(t).startsWith('relic:')) tags.add(t); });
   while (!b.finished && b.time < 300) b.step();

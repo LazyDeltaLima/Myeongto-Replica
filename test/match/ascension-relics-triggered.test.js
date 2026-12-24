@@ -1,4 +1,4 @@
-// test/match/ascension-relics-triggered.test.js — the 12 临界 relics set off by an event of the battle — a skill, a
+// test/match/ascension-relics-triggered.test.js — the 15 临界 relics set off by an event of the battle — a skill, a
 // knock-out, a dodge, damage taken, an enemy at the goal — or by what the match counts, the knock-outs and the LP lost
 // (feat; server/sim/content/relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds and settles. The
 // numbers are read from shared/ascensionRelics.js.
@@ -11,6 +11,7 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf } from './ascension-relics-board.js';
 
 const CAN = 'rogue_1_relic_q29', FURY = 'rogue_1_relic_q31', FIST = 'rogue_5_relic_fight_2', BITE = 'rogue_6_relic_fight_4',
+  PINCER = 'rogue_6_relic_fight_6', PRAIRIE = 'rogue_6_relic_fight_27', REGOLA = 'rogue_6_relic_fight_28',
   MERIT = 'rogue_2_relic_fight_131', GRUDGES = 'rogue_6_relic_artifact_7', LYRE = 'rogue_5_relic_legacy_162',
   FROZEN = 'rogue_3_relic_fight_4', BLOOM = 'rogue_1_relic_q22', DOODLE = 'rogue_4_relic_fight_30',
   RULER = 'rogue_5_relic_legacy_144', HUNTER = 'rogue_5_relic_legacy_145';
@@ -140,6 +141,53 @@ test('“撕咬的渴望”: the operator that knocked an enemy out', () => {
   assert.equal(forOf(u, BITE), null, 'no enemy');
   b.kill(e, u);
   assert.deepEqual([forOf(u, BITE), forOf(other, BITE)], [{ aspd: V(BITE).aspd }, null]);
+  m.dispose();
+});
+
+test('渴血钳兽: the operator that knocked an enemy out recovers a tenth of its Max HP, through 禁疗, by its heals taken', () => {
+  const { m, ps } = atPrep();
+  const { b, ops: [u, other], e } = fight(m, ps, [PINCER]);
+  const v = V(PINCER), out = () => b.emit('death', { unit: e, reason: 'killed', killer: u });
+  for (const x of [u, other]) x.hp = x.s.maxHp * 0.2;
+  const had = other.hp;
+  b.kill(other, u);
+  near(u.hp, u.s.maxHp * 0.2, 'no enemy');
+  out();
+  near(u.hp, u.s.maxHp * (0.2 + v.heal), 'a knock-out');
+  assert.equal(other.hp <= had, true, 'nobody else');
+  b.addBuff(u, { key: 'x', flags: { healFree: true, noHeal: true }, mods: { healingTakenMul: 1.5 } });
+  out();
+  near(u.hp, u.s.maxHp * (0.2 + v.heal * 2.5), '禁疗, heals taken +50 %');
+  b.emit('death', { unit: e, reason: 'leak', killer: u });
+  near(u.hp, u.s.maxHp * (0.2 + v.heal * 2.5), 'no knock-out');
+  assert.deepEqual(b.errors ?? [], []);
+  m.dispose();
+});
+
+test('黄金平原 and 第一法则: SP as an operator\'s skill ends, each relic its own, whatever holds the recovery', () => {
+  const { m, ps } = atPrep();
+  const { b, ops } = fight(m, ps, [PRAIRIE, REGOLA]);
+  const sum = V(PRAIRIE).sp + V(REGOLA).sp, gains = new Map(), ends = new Map();
+  b.on('spGain', ({ unit, amount, reason }) => { if (reason === 'relic') gains.set(unit, (gains.get(unit) ?? 0) + amount); });
+  b.on('skillEnd', ({ unit, reason }) => { if (unit.kind === 'op' && unit.alive && reason !== 'death') ends.set(unit, (ends.get(unit) ?? 0) + 1); }, { priority: 1000 });
+  // an end of its own: a skill with room for the SP
+  const u = ops.find((x) => castable(x) && !x.skill.active && x.skill.spCost > sum && x.skill.maxCharges === 1), sk = u.skill;
+  sk.setSpTotal(0);
+  b.addBuff(u, { key: 'x', flags: { noSp: true } });
+  b.emit('skillEnd', { unit: u, skill: sk, reason: 'duration' });
+  near(sk.sp, sum, 'both, through 阻回');
+  b.emit('skillEnd', { unit: u, skill: sk, reason: 'death' });
+  near(sk.sp, sum, 'knocked out with it on');
+  assert.deepEqual([...gains.keys()], [u], 'its own');
+  // the skills of a whole battle
+  gains.clear(); ends.clear();
+  while (!b.finished && b.time < 90) b.step();
+  assert.ok(ends.size >= 3, `${ends.size} operators ended a skill`);
+  let full = 0;
+  for (const [x, n] of ends) { const got = gains.get(x) ?? 0; assert.ok(got <= sum * n + 1e-6, x.defId); if (Math.abs(got - sum * n) < 1e-6) full++; }
+  assert.ok(full >= 2, `${full} operators with every gift whole`);
+  assert.deepEqual([...gains.keys()].filter((x) => !ends.has(x)), [], 'nobody without an end');
+  assert.deepEqual(b.errors ?? [], []);
   m.dispose();
 });
 

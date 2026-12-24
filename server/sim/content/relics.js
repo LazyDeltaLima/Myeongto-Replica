@@ -306,6 +306,17 @@ const onVoid = (battle, h, fn) => {
 };
 /** 绿叶菜罐头 / 叙拉古人的愤怒: final ATK, for the second the skill goes off. @param {Battle} battle @param {Holding} h */
 const skillAtk = (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, { atkMul: 1 + h.relic.values.atkFinal }));
+/**
+ * 黄金平原 / 第一法则: as a skill of an operator's ends (ON_SKILL_FINISH: an instant one as its cast is over), a forced gift —
+ * whatever holds the SP recovery, a skill of any SP type (rogue_6_sp_skill_end: ModifySp with `_forceFlag`, `_spMask` ALL).
+ * Each relic has its buff, so both give. An operator knocked out with its skill on has left (as 迅捷).
+ * @param {Battle} battle @param {Holding} h
+ */
+const skillEndSp = (battle, h) => {
+  battle.on('skillEnd', (/** @type {{ unit: Unit, reason?: string }} */ { unit: u, reason }) => {
+    if (isOp(u) && u.ownerId === h.playerId && reason !== 'death' && u.alive) u.skill?.gainSp(h.relic.values.sp, 'relic', false, { ignoreLock: true });
+  });
+};
 /** 设计师量尺 / “法术杀手”: a dodge of its own, and ATK after any dodge — one buff for both relics (`rogue_2_attr_up[evade]`, overridden by its key). @param {'dodgePhys' | 'dodgeArts'} dodge */
 const dodgeAtk = (dodge) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const v = h.relic.values;
@@ -326,7 +337,7 @@ const isLeader = (e) => e.isBoss || e.def?.rank === 'BOSS';
 /** Every enemy is taken, the flying ones too. */
 const ANY = Object.freeze({ canHitFly: true });
 /** The relics whose fixed damage grows with the layers of the holder's top core bond. */
-const LAYER_RELICS = ['rogue_1_relic_q25', 'rogue_2_relic_fight_126'];
+const LAYER_RELICS = ['rogue_1_relic_q24', 'rogue_1_relic_q25', 'rogue_2_relic_fight_126'];
 /** `values.dmg` + `values.layer` of it per layer now; in 联防 a holder without a board has the layers of its last (battleHeld). @param {Battle} battle @param {Holding} h */
 const layeredDamage = (battle, { playerId, player, relic: { values: v }, held }) => {
   const bond = player ? topCoreBond(battle, playerId) : null;
@@ -334,6 +345,21 @@ const layeredDamage = (battle, { playerId, player, relic: { values: v }, held })
 };
 /** What 扼喉之手 deals (`damage` of the collectible's buff). */
 const EXECUTION = 999999;
+
+/**
+ * 悬丝傀儡 / “童趣玩偶”: a look a second from the enemy's spawn on; 晕眩 / 冻结 / 束缚 themselves (STUNNED, FROZEN, UNMOVABLE), not
+ * 沉睡 or 浮空, which hold flags.stun here too. Each relic has its buff (the global buff's `disableOverride`), so both deal theirs.
+ * @param {Battle} battle @param {Holding} h
+ */
+const statusDamage = (battle, h) => onEnemies(battle, h, (e) => {
+  passiveBuff(battle, e, enemyKey(h), null, {
+    interval: 1,
+    onTick: () => {
+      if (!hasStatus(e, 'stun', 'freeze', 'bind')) return;
+      battle.dealDamage(null, e, { amount: layeredDamage(battle, h), type: 'arts', sourceless: true, ignoreSelect: true, tags: ['dot', 'relic:doll'] });
+    },
+  });
+});
 
 const maxHp = allUnits((v) => ({ own: { hp: v.hp } }));
 const def = allUnits((v) => ({ own: { def: v.def } }));
@@ -598,6 +624,8 @@ export const BATTLE_RELICS = Object.freeze({
   rogue_2_relic_fight_140: following((u, v) => 1 - hpLost(u, v), (v, x) => directMods({ atk: v.atk * x })),
   rogue_2_relic_fight_141: following(hpLost, (v, x) => ({ aspd: v.aspd * x })),
   rogue_6_relic_fight_14: following(hpLost, (v, x) => directMods({ atk: v.atk * x })),
+  // 止痛片: the SP recovery attribute, which the skills that recover SP over time read (rogue_6_hp_ratio_to_attr_add[sp_recover]: SP_RECOVERY_PER_SEC)
+  rogue_6_relic_fight_15: following(hpLost, (v, x) => ({ spRecoveryFlat: v.sp * x })),
   // 荣耀绶带
   rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk }), isUnit),
   // 鸣脊兽: a look a second from the deployment on (global buff rogue_5_attack_speed_up_not_in_skill, `triggerInterval` 1, the
@@ -687,6 +715,10 @@ export const BATTLE_RELICS = Object.freeze({
   },
   // “撕咬的渴望”
   rogue_6_relic_fight_4: (battle, h) => onKnockOut(battle, h, (u) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd })),
+  // 渴血钳兽: a heal nobody gives, of the Max HP now, through 禁疗 and by what the operator's heals taken are worth
+  // (rogue_6_char_kill_target[hp]: HealViaMaxHpRatio with `_ignoreHealFree`, its modifier event not skipped)
+  rogue_6_relic_fight_6: (battle, h) => onKnockOut(battle, h, (u) => { battle.heal(null, u, u.s.maxHp * h.relic.values.heal, { self: true, ignoreHealFree: true }); }),
+  rogue_6_relic_fight_27: skillEndSp, rogue_6_relic_fight_28: skillEndSp,
   // 刻勋之手: the bond as 突击协议-利刃 takes it
   rogue_2_relic_fight_131(battle, h) {
     const v = h.relic.values, bond = topCoreBond(battle, h.playerId);
@@ -756,17 +788,7 @@ export const BATTLE_RELICS = Object.freeze({
   // “小格兰法洛” / “碎片大厦的回忆”: the damage has no source (no_source_pure_damage_when_start)
   rogue_2_relic_fight_125: onGoal((e, battle, h) => { battle.applyStatus(e, 'stun', { duration: h.relic.values.t }); }),
   rogue_2_relic_fight_126: onGoal((e, battle, h) => { battle.dealDamage(null, e, { amount: layeredDamage(battle, h), type: 'true', canDodge: false, sourceless: true, ignoreSelect: true, tags: ['relic:goal'] }); }),
-  // “童趣玩偶”: a look a second from the enemy's spawn on; 晕眩 / 冻结 / 束缚 themselves (STUNNED, FROZEN, UNMOVABLE), not 沉睡
-  // or 浮空, which hold flags.stun here too
-  rogue_1_relic_q25: (battle, h) => onEnemies(battle, h, (e) => {
-    passiveBuff(battle, e, enemyKey(h), null, {
-      interval: 1,
-      onTick: () => {
-        if (!hasStatus(e, 'stun', 'freeze', 'bind')) return;
-        battle.dealDamage(null, e, { amount: layeredDamage(battle, h), type: 'arts', sourceless: true, ignoreSelect: true, tags: ['dot', 'relic:doll'] });
-      },
-    });
-  }),
+  rogue_1_relic_q24: statusDamage, rogue_1_relic_q25: statusDamage,
   // 藤蔓炮手: of the unit that knocked it out, the holder's; the enemies nothing can select or hurt are left out
   rogue_3_relic_fight_30: (battle, h) => {
     const v = h.relic.values;

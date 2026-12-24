@@ -41,6 +41,8 @@ const TEXT = Object.freeze({
   MELEE_ATK: N_('所有我方近战单位最终攻击力+{atk}%'),
   RANGED_ATK: N_('所有我方远程单位最终攻击力+{atk}%'),
   SKILL_ATK: N_('所有干员释放技能后{t}秒内最终攻击力+{atkFinal}%'),
+  SKILL_END_SP: N_('干员的技能结束时，回复{sp}点技力'),
+  STATUS_DAMAGE: N_('处于晕眩、冻结、束缚的敌人每秒受到{dmg}点法术伤害，层数最高的核心盟约每有1层，该伤害+{layer}%'),
 });
 
 /** grade → id → [name, description, values]. @type {Record<number, Record<string, [string, string, Record<string, number>]>>} */
@@ -64,6 +66,8 @@ const TABLE = {
     rogue_5_relic_blockg_3: [N_('炭面'), N_('敌人首次被阻挡时恐惧{t}秒（领袖除外）'), { t: 2 }],
     rogue_2_relic_fight_152: [N_('乌萨斯毡毯'), N_('我方近战单位受到的元素损伤-{elem}%'), { elem: 0.4 }],
     rogue_5_relic_legacy_158: [N_('虚实线团'), N_('周围8格内有其他我方单位的干员，防御力+{def}，法术抗性+{res}'), { def: 75, res: 5 }],
+    rogue_1_relic_q24: [N_('悬丝傀儡'), TEXT.STATUS_DAMAGE, { dmg: 700, layer: 0.015 }],
+    rogue_6_relic_fight_6: [N_('渴血钳兽'), N_('干员击倒敌人时，回复相当于最大生命值{heal}%的生命值'), { heal: 0.1 }],
     rogue_1_relic_q26: [N_('投币玩具'), TEXT.SPENT_ASPD, { funds: 3, aspd: 3 }],
     rogue_2_relic_fight_138: [N_('疗养体验卡'), TEXT.DEPLOY_ASPD, { t: 10, aspd: 40 }],
     rogue_1_relic_sp05: [N_('涌动之餐'), N_('所有我方单位受到的治疗和生命回复效果+{heal}%，受到的元素损伤-{elem}%'), { heal: 0.3, elem: 0.3 }],
@@ -106,6 +110,8 @@ const TABLE = {
     rogue_1_relic_q08: [N_('《杜林地上环游记》'), N_('每场战斗中，最先进入目标点的{leaks}名敌人不扣除目标生命值'), { leaks: 1 }],
     rogue_6_relic_fight_8: [N_('种植者保单'), N_('干员{t}秒内未受到伤害时，获得相当于最大生命值{shield}%的屏障'), { t: 5, shield: 0.15 }],
     rogue_2_relic_fight_141: [N_('紧急活性剂'), N_('干员生命值越低，攻击速度越高，生命值为{hp}%时达到最大（+{aspd}）'), { hp: 0.3, aspd: 60 }],
+    rogue_6_relic_fight_15: [N_('止痛片'), N_('干员生命值越低，自然回复技能的技力回复速度越高，生命值为{hp}%时达到最大（+{sp}/秒）'), { hp: 0.3, sp: 2 }],
+    rogue_6_relic_fight_27: [N_('黄金平原'), TEXT.SKILL_END_SP, { sp: 2 }],
     rogue_6_relic_fight_24: [N_('特种作战防暴盾'), N_('被阻挡的敌人造成的伤害-{dmg}%'), { dmg: 0.3 }],
     rogue_1_relic_a31: [N_('演出用香水'), TEXT.REGEN, { regen: 0.01 }],
     rogue_1_relic_a27: [N_('皇帝的收藏'), TEXT.ENEMY_ARTS, { arts: 0.15 }],
@@ -119,7 +125,7 @@ const TABLE = {
     rogue_1_relic_m06: [N_('眼熟的雕像'), N_('敌人攻击速度-{aspd}'), { aspd: 15 }],
     rogue_3_relic_book_6: [N_('残弩-连珠'), N_('场上每有1名狙击干员，所有我方单位攻击速度+{aspd}（最多计{max}名）'), { aspd: 12, max: 8 }],
     rogue_1_relic_a13: [N_('古旧的蒸汽甲胄'), TEXT.DEF, { def: 0.35 }],
-    rogue_1_relic_q25: [N_('“童趣玩偶”'), N_('处于晕眩、冻结、束缚的敌人每秒受到{dmg}点法术伤害，层数最高的核心盟约每有1层，该伤害+{layer}%'), { dmg: 1000, layer: 0.015 }],
+    rogue_1_relic_q25: [N_('“童趣玩偶”'), TEXT.STATUS_DAMAGE, { dmg: 1000, layer: 0.015 }],
     rogue_1_relic_a07: [N_('迷迭香之拥'), TEXT.ENEMY_DEF, { def: 0.3 }],
     rogue_1_relic_r13: [N_('无瑕宝玉'), TEXT.FUNDS, { funds: 8 }],
     rogue_2_relic_fight_155: [N_('断杖-破解'), N_('场上每有1名远程干员，敌人法术抗性-{res}'), { res: 4 }],
@@ -155,6 +161,7 @@ const TABLE = {
     rogue_1_relic_a10: [N_('《大静谧》'), TEXT.ENEMY_HP, { hp: 0.2 }],
     rogue_4_relic_fight_20: [N_('无惧之刃'), N_('战斗开始时，阶级最高的一名干员最终攻击力与防御力+{stat}%'), { stat: 0.5 }],
     rogue_1_relic_q31: [N_('叙拉古人的愤怒'), TEXT.SKILL_ATK, { t: 1, atkFinal: 1 }],
+    rogue_6_relic_fight_28: [N_('第一法则'), TEXT.SKILL_END_SP, { sp: 4 }],
     rogue_1_relic_q28: [N_('金酒之杯'), TEXT.SPENT_ASPD, { funds: 3, aspd: 7 }],
     rogue_1_relic_m05: [N_('“断剑”'), N_('所有干员再部署时间-{redeploy}%，但最终最大生命值-{hp}%'), { redeploy: 0.7, hp: 0.1 }],
     rogue_1_relic_q35: [N_('“时光之末”'), N_('仅一次，最终攻势前目标生命值归零时不会被淘汰，目标生命值变为{lp}'), { lp: 3 }],

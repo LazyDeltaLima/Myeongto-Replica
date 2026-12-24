@@ -1,4 +1,4 @@
-// test/match/ascension-relics-conditional.test.js — the 17 临界 relics whose numbers follow what happens in the battle: the
+// test/match/ascension-relics-conditional.test.js — the 18 临界 relics whose numbers follow what happens in the battle: the
 // tiles around, the HP, blocking, the skill being off, a 屏障, where a hit comes from and how far it goes (feat; server/sim/content/relics.js,
 // docs/rules/sim.md 「임계의 유물」), in the battles a match builds. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -10,7 +10,7 @@ import { DATA, give, legalTileFor } from './harness.js';
 import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
 
 const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', HORN = 'rogue_3_relic_fight_19', ALONE = 'rogue_4_relic_book_5',
-  GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14',
+  GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14', PILLS = 'rogue_6_relic_fight_15',
   SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
   RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2', DEADEYE = 'rogue_6_relic_book_4',
   JUJUBE = 'rogue_5_relic_blockg_1', VEST = 'rogue_6_relic_fight_9', CHAINSAW = 'rogue_6_relic_legacy_123', SCOPE = 'rogue_1_relic_n14';
@@ -68,16 +68,18 @@ test('the tiles around: 虚实线团 (8), 不灭的火炬, 岩角号 and 锈刃-
   m.dispose();
 });
 
-test('the HP: 古乔治营养原浆 falls with it to nothing at 30 %, 紧急活性剂 and 热辣可可 are full at 30 %', () => {
+test('the HP: 古乔治营养原浆 falls with it to nothing at 30 %, 紧急活性剂, 热辣可可 and 止痛片 are full at 30 %', () => {
   const { m, ps } = atPrep();
-  hold(ps, GEORGE, AGENT, COCOA);
-  const b = battleOf(normalSpec(m, ps, quiet(m, ps))), [u] = deployed(b, ps);
+  hold(ps, GEORGE, AGENT, COCOA, PILLS);
+  const b = battleOf(normalSpec(m, ps, quiet(m, ps))), [u] = deployed(b, ps), sp = u.s.spRecovery;
   for (const [ratio, lost] of [[1, 0], [0.65, 0.5], [0.3, 1], [0.1, 1], [1, 0]]) {
     u.hp = u.s.maxHp * ratio;
     b.emit('tick', { dt: 0 });
     near(modOf(u, GEORGE)?.atkPct ?? 0, V(GEORGE).atk * (1 - lost), `${ratio}`);
     near(modOf(u, AGENT)?.aspd ?? 0, V(AGENT).aspd * lost, `${ratio}`);
     near(modOf(u, COCOA)?.atkPct ?? 0, V(COCOA).atk * lost, `${ratio}`);
+    near(modOf(u, PILLS)?.spRecoveryFlat ?? 0, V(PILLS).sp * lost, `${ratio}`);
+    near(u.s.spRecovery, sp + V(PILLS).sp * lost, `SP a second at ${ratio}`);
   }
   m.dispose();
 });
