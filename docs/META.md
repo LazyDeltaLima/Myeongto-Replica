@@ -919,7 +919,8 @@ hiddenBossId, seed, durationMs, players:[{ playerId, seat, name, isBot, left, al
 player was still in at the end), roundsPassed,
 eliminatedRound, lp, bandId, lineup:[{ id, golden, tier, row, col, items }], bonds, stats:{ dmgDealt, kills, leaks, gold,
 refreshes, merges, itemsEquipped, bossDamage, activatedLayers, lpLost, perfectRounds }, title:{ id, name, picId, text }|null,
-trophies, reward }] }`. Trophies and 卫戍认证 follow each row's OWN rounds passed (research 06 §6 / §10.4): the
+trophies, reward, enemyCards?, relics?: [{ id, round }] (临界 only: what the player took, in pick order, with the round
+of its pick — the result screen's 卡牌与藏品 tab) }] }`. Trophies and 卫戍认证 follow each row's OWN rounds passed (research 06 §6 / §10.4): the
 Hidden-Core trophy row only for the players still in when it was cleared — a teammate eliminated or departed earlier
 gets the table value of its own rounds. `onEnd(summary)` receives the same object (without `t`, plus `errors`).
 

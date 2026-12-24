@@ -171,12 +171,28 @@ export function heldPicks(holder, pub) {
 }
 
 /**
+ * What a player took in a 临界 match, as the settlement shows it (docs/rules/ui.md 「임계 결산의 카드와 유물」): one entry
+ * a pick (ASCENSION_PICKS), the enemy card and the relic taken at that pick's round — null for a pick the player never
+ * reached (eliminated before it) and for an id this build does not know. null outside a 临界 match (the fields are absent).
+ * @typedef {{ round: number, card: EnemyCard | null, relic: AscensionRelic | null }} TakenPick
+ * @param {Record<string, unknown> | null | undefined} row a row of m.result players (`enemyCards`, `relics`: [{ id, round }])
+ * @returns {TakenPick[] | null}
+ */
+export function takenPicks(row) {
+  if (!row || !Array.isArray(row.enemyCards) || !Array.isArray(row.relics)) return null;
+  const at = (/** @type {unknown[]} */ list, /** @type {number} */ round) => /** @type {{ id?: unknown } | undefined} */ (list.find((x) => !!x && typeof x === 'object' && /** @type {{ round?: unknown }} */ (x).round === round))?.id;
+  const { enemyCards, relics } = row;
+  return ASCENSION_PICKS.map(({ round }) => ({ round, card: enemyCard(at(enemyCards, round)), relic: ascensionRelic(at(relics, round)) }));
+}
+
+/**
  * A held card or relic as a row of the active-effects list (the official autochess_hud_buff_item, ui/effectsList.js): the
  * picture cell in its grade's colour, the name, the grade's bars, what it is (a card: with its rounds), what it does, and
- * under it a relic's value now. Nothing for an unknown id.
- * @param {{ kind: string, id: string | null | undefined, now?: RelicNow | null }} props kind: 'enemyCard' | 'relic'
+ * under it a relic's value now. `round`: the round a relic was taken in, said after what it is (the settlement, where
+ * the match is over). Nothing for an unknown id.
+ * @param {{ kind: string, id: string | null | undefined, now?: RelicNow | null, round?: number | null }} props kind: 'enemyCard' | 'relic'
  */
-export function PickRow({ kind, id, now = null }) {
+export function PickRow({ kind, id, now = null, round = null }) {
   const card = kind === 'enemyCard' ? enemyCard(id) : null;
   const relic = kind === 'relic' ? ascensionRelic(id) : null;
   const rec = card || relic;
@@ -186,7 +202,7 @@ export function PickRow({ kind, id, now = null }) {
     <span class="buffs__icon buffs__icon--pick"><${PickArt} kind=${kind} id=${rec.id} class="buffs__pickart" /></span>
     <div class="buffs__text">
       <p class="buffs__head"><b class="buffs__name">${t(rec.name)}</b><${GradeMark} grade=${rec.grade} class="buffs__grade" />
-        <span class="buffs__kind">${card ? `${t('敌人强化卡')} / ${enemyCardRounds(card)}` : t('藏品')}</span></p>
+        <span class="buffs__kind">${card ? `${t('敌人强化卡')} / ${enemyCardRounds(card)}` : round ? `${t('藏品')} / ${t('第{round}回合获得', { round })}` : t('藏品')}</span></p>
       <p class="buffs__desc">${card ? enemyCardText(card).text : relicText(/** @type {AscensionRelic} */ (relic), { solo: true }).text}</p>
       ${worth ? html`<p class="buffs__now">${worth.text}</p>` : null}
     </div>

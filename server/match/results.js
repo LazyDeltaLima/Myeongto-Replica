@@ -175,6 +175,9 @@ export function buildResult(m, outcome) {
       unite: m.isSolo || !ps.uniteTally ? null : { sent: ps.uniteTally.sent, through: ps.uniteTally.through },
       // the chat faction (local patch, Match opts.factionOf): the player's color on those tabs
       faction: factionOf(m, ps.playerId),
+      // 临界 (match/ascension.js): the enemy cards and relics the player took, in pick order, each with its pick's round —
+      // the result screen's 卡牌与藏品 tab; absent in any other match
+      ...(m.ascension != null ? { enemyCards: ps.enemyCards.map(({ id, round }) => ({ id, round })), relics: ps.relics.map(({ id, round }) => ({ id, round })) } : {}),
     };
   });
   return {

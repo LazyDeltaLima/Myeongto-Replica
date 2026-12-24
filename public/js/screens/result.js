@@ -16,16 +16,19 @@
 //                 bonds?: [{ bondId, layers, active }],
 //                 stats: { dmgDealt, kills, leaks, gold /* funds SPENT */, refreshes, merges, bossDamage?, itemsEquipped?,
 //                          activatedLayers?, lpLost?, perfectRounds? },
-//                 units?, unite?, faction? /* the 伤害 / 联防 tabs, screens/resultCharts.js */ }],
+//                 units?, unite?, faction? /* the 伤害 / 联防 tabs, screens/resultCharts.js */,
+//                 enemyCards?, relics? /* 临界: [{ id, round }], the 卡牌与藏品 tab, screens/resultPicks.js */ }],
 //     bossPools?, uniteRounds? }
 // Beside 同盟成员 (this fork, maintainer decision 2026-10-12): the 伤害 tab and, co-op only, the 联防 tab
-// (screens/resultCharts.js) when the payload carries the per-operator numbers.
+// (screens/resultCharts.js) when the payload carries the per-operator numbers; after them the 卡牌与藏品 tab of a 临界 match
+// (screens/resultPicks.js, maintainer decision 2026-12-24) — the live screen and the stats page's re-view alike.
 
 import { useEffect, useMemo, useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, MicroLabel, DifficultyTag, Tabs } from '../ui/components.js';
 import { useGameData, Img, FieldedThumb, BandIcon, PlayerAvatar, BondGlyph, LpTower, Sprite } from '../ui/gameComponents.js';
 import { normalizeResult, fmtNum, hasUnitCharts, playerColors } from '../ui/gameLogic.js';
 import { DamageTab, UniteTab } from './resultCharts.js';
+import { PicksTab, hasPicks } from './resultPicks.js';
 import { useDocClass } from '../ui/device.js';
 import { data } from '../data.js';
 import { enemyIconUrl, titleIconUrl, uiUrl } from '../ui/assetUrls.js';
@@ -211,7 +214,10 @@ export function ResultView({ res, pub = null, myId = null, backLabel, onBack, qu
   const solo = r.players.length < 2;
   const colors = useMemo(() => playerColors(r.players), [res]);
   const [tab, setTab] = useState('members');
-  const tabs = charts ? [{ id: 'members', label: t('同盟成员') }, { id: 'damage', label: t('伤害') }, ...(solo ? [] : [{ id: 'unite', label: t('联防') }])] : null;
+  // the 卡牌与藏品 tab (screens/resultPicks.js): a 临界 match in which somebody took a card or a relic
+  const picks = hasPicks(r);
+  const tabs = charts || picks ? [{ id: 'members', label: t('同盟成员') }, ...(charts ? [{ id: 'damage', label: t('伤害') }, ...(solo ? [] : [{ id: 'unite', label: t('联防') }])] : []),
+    ...(picks ? [{ id: 'picks', label: t('卡牌与藏品') }] : [])] : null;
   const shownTab = tabs && tabs.some((x) => x.id === tab) ? tab : 'members';
   const bg = uiUrl(gd.m, r.victory ? 'settle/settlemen_teamshow_success' : 'settle/settlemen_teamshow_fail');
   const mins = r.durationMs ? Math.round(r.durationMs / 60000) : null;
@@ -250,10 +256,11 @@ export function ResultView({ res, pub = null, myId = null, backLabel, onBack, qu
       </section>
       <section class=${cx('result__players', tabs && 'has-tabs')}>
         ${tabs ? html`<div class="result__tabs"><${Tabs} items=${tabs} value=${shownTab} onChange=${setTab} size="sm" />
-            <${MicroLabel}>${({ members: 'ALLIANCE REPORT', damage: 'DAMAGE', unite: 'UNITE' })[shownTab]}</${MicroLabel}></div>`
+            <${MicroLabel}>${({ members: 'ALLIANCE REPORT', damage: 'DAMAGE', unite: 'UNITE', picks: 'CARDS & RELICS' })[shownTab]}</${MicroLabel}></div>`
           : html`<h2 class="brief-h"><span>${t('同盟成员')}</span><${MicroLabel}>ALLIANCE REPORT</${MicroLabel}></h2>`}
         ${shownTab === 'damage' ? html`<${DamageTab} r=${r} myId=${myId} colors=${colors} Thumb=${LineupThumb} />`
           : shownTab === 'unite' ? html`<${UniteTab} r=${r} myId=${myId} colors=${colors} Thumb=${LineupThumb} />`
+          : shownTab === 'picks' ? html`<${PicksTab} r=${r} myId=${myId} />`
           : r.players.length ? [top, ...r.players.map((p) => html`<${PlayerCard} key=${p.playerId} p=${p} myId=${myId} titles=${titles} best=${best} solo=${solo} color=${charts && !solo ? colors.get(p.playerId)?.color : null} />`)]
           : html`<p class="t-dim">${t('暂无结算数据')}</p>`}
       </section>

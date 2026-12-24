@@ -49,6 +49,7 @@
 import { LARGE_SEATS, PHASE, MAX_ASCENSION, FIRST_ASCENSION, isAscensionStep } from '../../../shared/constants.js';
 import { isRulePreset, rulesetKey, ASCENSION_PRESET, RULE_PRESETS, DEFAULT_PRESET } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON } from '../../../shared/seasons.js';
+import { ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
 
 /** Current record-envelope version (bump + add a MIGRATIONS step when the record shape changes). */
 export const STATS_VERSION = 2;
@@ -86,7 +87,8 @@ const DAMAGED_KEY = `${FULL_KEY}.damaged`;
  *   victory: boolean, roundsPassed: number | null, eliminatedRound: number | null, lp?: number | null,
  *   bandId: string | null, title: { id: string | null } | null, trophies: number, reward: number,
  *   lineup?: LineupEntry[], bonds?: BondRow[], usedBondIds?: string[], stats: Record<string, number>, units?: UnitRow[],
- *   unite?: { sent: number, through: number } | null, faction?: string | null }} PlayerRow
+ *   unite?: { sent: number, through: number } | null, faction?: string | null, enemyCards?: TakenPick[], relics?: TakenPick[] }} PlayerRow
+ * @typedef {{ id: string, round: number }} TakenPick  an enemy card or a relic of a 临界 match and the round of its pick
  * @typedef {{ id: string, v: number, t: number, end: 'quit' | 'settled', victory: boolean, roundsPassed: number | null,
  *   lastRound?: number | null, hiddenReached: boolean, hiddenCleared: boolean, reason: string | null,
  *   modeId: string | null, difficulty: string | null, stageId?: string | null, bossId?: string | null,
@@ -141,6 +143,7 @@ const MAX_ITEMS = 4;
 const MAX_BONDS = 24;
 const MAX_STAT_KEYS = 24;
 const MAX_NAME = 24;
+const MAX_PICKS = ASCENSION_PICKS.length; // the enemy cards / the relics of a 临界 row: one a pick
 const MAX_UNITS = 16; // the result screen's per-operator rows a stored record keeps (m.result sends up to 24)
 /** A non-negative finite number, rounded (0 otherwise). @param {unknown} v */
 const pos = (v) => (Number.isFinite(v) && /** @type {number} */ (v) > 0 ? Math.round(/** @type {number} */ (v)) : 0);
@@ -239,6 +242,8 @@ function normalizePlayerRow(raw, quit = false) {
     }
     return e;
   }).filter((u) => u.id);
+  // 临界 (m.result players[] `enemyCards`, `relics`): what the player took, for the re-viewed settlement's 卡牌与藏品 tab
+  const taken = (/** @type {unknown[]} */ list) => list.filter(isObj).slice(0, MAX_PICKS).map((x) => ({ id: str(x.id) || '', round: int(x.round, 0) })).filter((x) => x.id);
   return {
     playerId: str(p.playerId) || '',
     seat: int(p.seat, 0),
@@ -261,6 +266,7 @@ function normalizePlayerRow(raw, quit = false) {
     units,
     unite: isObj(p.unite) ? { sent: pos(p.unite.sent), through: pos(p.unite.through) } : null,
     faction: str(p.faction, 16),
+    ...(Array.isArray(p.enemyCards) && Array.isArray(p.relics) ? { enemyCards: taken(p.enemyCards), relics: taken(p.relics) } : {}),
   };
 }
 

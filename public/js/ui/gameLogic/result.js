@@ -14,7 +14,7 @@ const poolOf = (p) => (isObj(p) && Number.isFinite(p.maxHp) && p.maxHp > 0 ? { m
 
 /**
  * Normalise an m.result payload (free-form; see screens/result.js header for the expected shape).
- * @param {any} res
+ * @param {unknown} res
  * @param {Pub} pub last m.public (fallbacks)
  */
 export function normalizeResult(res, pub) {
@@ -51,6 +51,9 @@ export function normalizeResult(res, pub) {
       })),
       unite: isObj(p.unite) ? { sent: num0(p.unite.sent), through: num0(p.unite.through) } : null,
       faction: typeof p.faction === 'string' ? p.faction : null,
+      // 临界: the enemy cards and relics the player took ({ id, round }; the 卡牌与藏品 tab, ui/ascensionPicks.js takenPicks) —
+      // absent in any other match and on older payloads and records
+      ...(Array.isArray(p.enemyCards) && Array.isArray(p.relics) ? { enemyCards: p.enemyCards.filter(isObj), relics: p.relics.filter(isObj) } : {}),
     };
   }).sort((a, b) => a.seat - b.seat);
   return {

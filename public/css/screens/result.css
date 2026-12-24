@@ -184,6 +184,31 @@
 .rch button:focus-visible, .result__tabs button:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 2px; }
 .result__tabs .tabs__tab { font-size: max(.15rem, calc(var(--rm) + 1px)); white-space: nowrap; }
 .result__tabs .micro { font-size: max(.11rem, 9px); white-space: nowrap; }
+/* ---- 卡牌与藏品 tab of a 临界 match (js/screens/resultPicks.js; maintainer decision 2026-12-24) ----------------------
+   A row a player on the 伤害 tab's row plate, a column a pick; a line is the pick screen's picture cell (.pickart, framed
+   in its grade's colour) and the name. A pressed line opens its row of the active-effects list (.buffs__row, --bu its
+   unit) under the player's row — over it in the lower rows —, no wider than the pick columns and placed along them by
+   the pick (--rpk-at 0 … 1). */
+.rpk { --rpk-name: max(1.3rem, 62px); --rpk-pad: max(.14rem, 7px); --rpk-gap: max(.08rem, 6px); --bu: max(.015rem, .78px);
+  display: flex; flex-direction: column; gap: max(.06rem, 4px); padding: .04rem 0 .1rem; animation: card-in var(--t-slow) var(--ease-out) backwards; }
+.rpk__row { --rpk-room: calc(100% - var(--rpk-pad) * 2 - var(--rpk-name) - var(--rpk-gap)); --rpk-pop: min(calc(var(--bu) * 417), var(--rpk-room));
+  position: relative; display: grid; grid-template-columns: var(--rpk-name) repeat(var(--rpk-n, 3), minmax(0, 1fr)); gap: var(--rpk-gap); align-items: center;
+  padding: max(.08rem, 5px) var(--rpk-pad); background: rgba(11, 15, 13, .85); }
+.rpk__row.is-mine { box-shadow: inset 3px 0 0 var(--mint-500); }
+.rpk__row.is-head { padding-block: max(.03rem, 2px); background: none; color: var(--text-lo); font-size: max(.14rem, 10.5px); line-height: 1.45; white-space: nowrap; }
+.rpk__who { min-width: 0; color: #fff; font-size: max(.19rem, 12px); line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpk__cell { min-width: 0; }
+.rpk__line { display: flex; align-items: center; gap: max(.08rem, 5px); width: 100%; min-width: 0; padding: max(.02rem, 1px) 0; border: 0; background: none;
+  color: var(--text-md); font: inherit; font-size: max(.15rem, 11px); line-height: 1.45; text-align: left; word-break: keep-all; cursor: pointer; }
+.rpk__line:hover .rpk__name, .rpk__line.is-on .rpk__name { color: var(--text-hi); }
+.rpk__line:focus-visible { outline: 2px solid var(--mint-400); outline-offset: 1px; }
+.rpk__art { width: max(.36rem, 22px); height: max(.36rem, 22px); }
+.rpk__line.is-on .rpk__art { outline: 1.5px solid #fff; }
+.rpk__name { min-width: 0; }
+.rpk__pop { position: absolute; z-index: 4; top: calc(100% + 2px); left: calc(var(--rpk-pad) + var(--rpk-name) + var(--rpk-gap) + (var(--rpk-room) - var(--rpk-pop)) * var(--rpk-at, 0));
+  width: var(--rpk-pop); box-sizing: border-box; background: rgba(14, 20, 18, .97); border: 1px solid rgba(255, 255, 255, .16); text-align: left; }
+.rpk__pop.is-up { top: auto; bottom: calc(100% + 2px); }
+@media (prefers-reduced-motion: reduce) { .rpk { animation: none; } }
 /* a short screen (phone landscape): the longest card label and the sortable column heads stay on one line at 740 */
 @media (max-height: 500px) {
   .rstat { padding-inline: .08rem; gap: .02rem; }

@@ -2563,6 +2563,8 @@
   "请先完成更换指令": "Complete the command change first",
   "没有时间限制": "No time limit",
   "第{from}-{to}回合": "Rounds {from}-{to}",
+  "卡牌与藏品": "Cards & Relics",
+  "第{round}回合获得": "taken in round {round}",
   "当前攻击速度+{value}": "Now ASPD +{value}",
   "当前攻击力+{value}%": "Now ATK +{value}%",
   "当前最终攻击力+{value}%": "Now final ATK +{value}%",

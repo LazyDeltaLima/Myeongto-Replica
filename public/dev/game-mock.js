@@ -250,6 +250,21 @@ function mockAscensionHeld(priv, pub) {
   else if (rule.kind === 'count') for (const e of priv.nextEnemies) { if (!e.elite) e.added = 1; }
   else Object.assign(priv.nextEnemies.find((e) => !e.elite), { swapped: true });
 }
+/**
+ * The settlement of that match (?held with phase=RESULT): what every player took at each pick, as m.result players[]
+ * carry it ({ id, round }) — the last player was eliminated before the third pick.
+ */
+const MOCK_TAKEN = [
+  [['asc1_2_upgrade_half', 'asc2_1_sentinel_add', 'asc3_2_delay'], ['rogue_1_relic_q27', 'rogue_1_relic_a20', 'rogue_3_relic_fight_29']],
+  [['asc1_3_count', 'asc2_2_upgrade', 'asc3_1_sentinel_add'], ['rogue_5_relic_legacy_162', 'rogue_1_relic_a08', 'rogue_1_relic_a23']],
+  [['asc1_1_herald_add', 'asc2_3_delay', 'asc3_3_count'], ['rogue_1_relic_r30', 'rogue_2_relic_fight_158', 'rogue_6_relic_fight_12']],
+  [['asc1_1_stealth', 'asc2_2_sentinel_swap'], ['rogue_1_relic_a26', 'rogue_1_relic_q16']],
+];
+const mockTaken = (i) => {
+  const [cards, relics] = MOCK_TAKEN[i % MOCK_TAKEN.length];
+  const at = (ids) => ids.map((id, k) => ({ id, round: ASCENSION_PICKS[k].round }));
+  return { enemyCards: at(cards), relics: at(relics) };
+};
 const ascensionChoice = (kind, records, round) => ({ id: `mock.choice.${nextUid()}`, round, kind, choiceEvent: null, sourceItemId: null,
   cards: records.map(({ id, grade, name }) => ({ kind, id, grade, name })) });
 
@@ -557,7 +572,7 @@ function buildResult(victory) {
   const split = (total, k) => Math.round(total * SHARES[Math.min(k, SHARES.length - 1)]);
   return {
     victory, roundsPassed: victory ? 14 : 11, hiddenReached: hidden, hiddenCleared: false, reason: victory ? 'victory' : 'defeat',
-    bossId: 'boss_5', hiddenBossId: 'boss_8', difficulty: 'HARD', modeId: 'mode_multi_hard', stageId: S.pub.stageId, durationMs: 52 * 60000,
+    bossId: 'boss_5', hiddenBossId: 'boss_8', ...(HELD ? { difficulty: 'ABYSS', modeId: 'mode_multi_abyss', ascension: 4 } : { difficulty: 'HARD', modeId: 'mode_multi_hard' }), stageId: S.pub.stageId, durationMs: 52 * 60000,
     bossPools: {
       final: { maxHp: 1762000, dealt: victory ? 1762000 : 1240000 },
       hidden: hidden ? { maxHp: 900000, dealt: 741000 } : null,
@@ -586,6 +601,7 @@ function buildResult(victory) {
         },
         trophies: i === 3 ? 1 : 5, reward: i === 3 ? 170 : 425,
         units, unite: solo ? null : { sent: sent[i], through: through[i] }, faction: p.isBot || solo ? null : factions[i],
+        ...(HELD ? mockTaken(i) : {}),
       };
     }),
   };
