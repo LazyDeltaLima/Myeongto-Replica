@@ -2801,7 +2801,11 @@
       },
       "ascension": 5,
       "picks": {
-        "ai_0": {"enemyCards":["asc1_1_resUp","asc2_1_resUp","asc3_1_herald_swap"],"relics":["rogue_1_relic_q26","rogue_3_relic_fight_4","rogue_5_relic_legacy_145"]},
+        "ai_0": {
+          "enemyCards": ["asc1_1_resUp","asc2_1_resUp","asc3_1_herald_swap"],
+          "relics": ["rogue_1_relic_q26","rogue_3_relic_fight_4","rogue_5_relic_legacy_145"],
+          "relicNow": {"rogue_1_relic_q26":{"stat":"aspd","value":9}}
+        },
         "ai_1": {"enemyCards":["asc1_1_elite_all","asc2_1_elite_all","asc3_1_elite_half"],"relics":["rogue_3_relic_fight_13","rogue_5_relic_custog_8","rogue_6_relic_fight_2"]}
       }
     },
@@ -3005,7 +3009,11 @@
       },
       "ascension": 5,
       "picks": {
-        "ai_0": {"enemyCards":["asc1_3_delay","asc2_3_breadwinner_add","asc3_3_count"],"relics":["rogue_5_relic_legacy_162","rogue_1_relic_a22","rogue_4_relic_fight_20"]},
+        "ai_0": {
+          "enemyCards": ["asc1_3_delay","asc2_3_breadwinner_add","asc3_3_count"],
+          "relics": ["rogue_5_relic_legacy_162","rogue_1_relic_a22","rogue_4_relic_fight_20"],
+          "relicNow": {"rogue_5_relic_legacy_162":{"stat":"atkFinal","value":0.3}}
+        },
         "ai_1": {"enemyCards":["asc1_2_herald_add","asc2_2_upgrade","asc3_2_stealth"],"relics":["rogue_1_relic_a08","rogue_6_relic_fight_12","rogue_5_relic_fight_17"]}
       }
     }
