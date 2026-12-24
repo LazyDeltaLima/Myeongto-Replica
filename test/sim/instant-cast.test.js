@@ -52,7 +52,7 @@ test("'state' (CastSkill _switchToState 1): the swing in progress is cut, no att
   const g = field({ mode: 'state', time: 1, clip: 'Skill', dur: 2, hit: 1, max: 1 });
   g.u.skill.gainSp(5, 'test');
   g.h.step();
-  g.u.skill.gainSp(5, 'test');
+  g.u.skill.gainSp(5, 'test', false, { ignoreLock: true });   // (inside the cast: only a forced gift lands)
   assert.ok(g.h.runUntil(() => g.u.mem.casts.length === 2, 3));
   close(g.u.mem.casts[1] - g.u.mem.casts[0], 2, 1 / 30 + 1e-9, 'the second cast when the ability is ready again');
   assert.ok(t0 > 0);
@@ -680,6 +680,10 @@ test('the SP recovery stops while the skill ability is cast (server/sim/skills.j
   a.h.run(1.9);
   assert.equal(a.u.skill.sp, 0, 'no SP while its ability is cast');
   assert.equal(a.u.skill.gainSp(1, 'attack'), 0, 'nor an attack recovery');
+  // a gift is a ModifySp node: dropped like the recoveries unless the node is forced (`_forceFlag` — ignoreLock)
+  assert.equal(a.u.skill.gainSp(1, 'talent'), 0, 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」: an unforced SP gift is dropped while the ability is cast');
+  assert.equal(a.u.skill.gainSp(1, 'talent', false, { ignoreLock: true }), 1, 'a forced gift lands');
+  a.u.skill.sp = 0;
   a.h.run(1.1);
   close(a.u.skill.sp, 1, 2 / 30 + 1e-9, 'the recovery starts again as the ability ends');
   // a stun ends the cast, and the hold with it

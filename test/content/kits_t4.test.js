@@ -1170,8 +1170,9 @@ test('华法琳 S1: only fires on an ally below 50 %: +15 % of its max HP; 血�
   h.runUntil(() => noisy(h, 'skillStart').some((c) => c.unit === u), 5);
   const extra = noisy(h, 'heal').filter((c) => c.source === u && c.target === ally).pop();
   approx(extra.amount, ally.s.maxHp * bb.hp_ratio * ally.s.healingTakenMul, 1e-6);
-  // talent: an enemy dies in range
+  // talent: an enemy dies in range (once her own cast is over: an unforced gift is dropped while a skill ability is cast)
   const e = h.spawn('enemy_dummy', { pos: [10, 5] });
+  h.runUntil(() => !u.skill._spHeld() && !ally.skill._spHeld(), 3);
   const s0 = u.skill.sp, a0 = ally.skill.sp;
   h.b.dealDamage(null, e, { amount: 1e9, type: 'true' });
   approx(u.skill.sp, Math.min(u.skill.spCost, s0 + t0['bldsk_t_1[self].sp']), 1e-9);

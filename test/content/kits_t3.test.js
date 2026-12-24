@@ -443,7 +443,7 @@ test('3_11 雪猎: 风雪连弩 instant double shot (non-moving ×), 裂云一�
   assert.ok(h.hooksOf('statusApplied').some((s) => s.status === 'cold' && s.source === u && Math.abs(s.duration - t0.cold) < 1e-9));
   // magazine empty: the special bullets still fire
   u.trait.ammo = 0;
-  fill(u);
+  u.skill.gainSp(u.skill.spCost * u.skill.maxCharges + 1, 'test', false, { ignoreLock: true });   // (inside the first cast: only a forced gift lands)
   assert.ok(h.runUntil(() => u.skill.activations === 2, 2), 'cast with an empty magazine');
   done(h);
 

@@ -238,7 +238,7 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     h.b.addProjectile = (p) => { if (p.speed === 30) legs.push({ target: p.target.id, tick: h.b.tickCount }); return add0(p); };
     const hitTicks = new Map();
     h.b.on('damaged', (c) => { if (c.source === u && (c.dmg.tags || []).includes('mantraOverflow') && !hitTicks.has(c.target.id)) hitTicks.set(c.target.id, h.b.tickCount); });
-    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test', false, { ignoreLock: true }); inside.skill.activate('test');
     h.step();
     assert.deepEqual([palsy(e), palsy(near)], [2, 2], `T${tier}: capped at 2`);
     h.run(0.1);   // mantra_s_3[enemy_trigger] triggers every 0.1 s from the holder's entry

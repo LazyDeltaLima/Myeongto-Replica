@@ -390,14 +390,17 @@ export class SkillRuntime {
   }
 
   /** Add SP (fires the `spGain` hook). Ignored while a duration/ammo/toggle skill runs (its bar shows the skill). */
-  // ignoreLock is reserved for explicitly documented exceptions (黄沙罗盘), not ordinary SP gifts.
+  // ignoreLock is a forced gift: the client's `ModifySp` node with `_forceFlag` (`Entity.DoApplyModifier` adds a forced SP
+  // modifier whatever holds the SP recovery; an unforced gain is dropped while SP_RECOVER_STOPPED — the skill's own hold,
+  // 阻回). A caller sets it when its buff template's node is forced, never as a convenience (docs/rules/sim.md
+  // 「스킬 능력이 시전 중이면 SP가 멈춘다」 lists them); reason 'init' is forced too.
   /** @param {number} amount @param {string} [reason] @param {boolean} [silent] @param {{ ignoreLock?: boolean }} [opts] */
   gainSp(amount, reason = 'time', silent = false, { ignoreLock = false } = {}) {
     if (this.noSkill || this.kind === 'passive' || !(amount > 0)) return 0;
     if (this.active && this.isTimed && reason !== 'init' && !ignoreLock) return 0;
-    // an instant cast's ability holds the recoveries (`SpController._RecoverMp` unforced: time, attack, hurt — _spHeld); a gift
-    // (`ModifySp`) passes or not by its node's `_forceFlag` [ASSUMED·not yet checked against the client per gift: it passes]
-    if ((reason === 'time' || reason === 'attack' || reason === 'hurt') && this._spHeld()) return 0;
+    // an instant cast's ability holds the recoveries (`SpController._RecoverMp` unforced: time, attack, hurt) and the unforced
+    // gifts alike (_spHeld)
+    if (reason !== 'init' && !ignoreLock && this._spHeld()) return 0;
     // 阻回 (the operators' 凋亡 burst, damage.js): "停止并阻止任意形式的技力回复" — no SP of any kind (time, attack, hurt, gifts)
     if (reason !== 'init' && !ignoreLock && this.unit.s.flags.noSp) return 0;
     let cost = this.spCost;

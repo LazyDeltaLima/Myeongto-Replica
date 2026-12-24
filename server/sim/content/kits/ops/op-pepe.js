@@ -31,7 +31,7 @@ function pepe(bb, chess, def) {
   const pastSp = (unit, skill) => {
     const gain = Math.min(num(t0.max_sp, Infinity), (unit.mem.pepeKills || 0) * num(t0.sp));
     unit.mem.pepeKills = 0;
-    if (gain > 0 && unit.alive) skill.gainSp(gain, 'talent');
+    if (gain > 0 && unit.alive) skill.gainSp(gain, 'talent', false, { ignoreLock: true });   // pepe_t_1[kill_sp]: a forced ModifySp
   };
   /** @type {Record<string, KitSkill>} */
   const skills = {

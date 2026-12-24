@@ -28,8 +28,9 @@ export default {
           attack: {
             atkScale: num(bb.atk_scale, 1),
             onHit({ unit, target }) {
-              // 将目标击倒则立即恢复所有技力 (the skill is still pending here: the refill is the next charge)
-              if (target && target.side === 'enemy' && !target.alive && unit.skill) unit.skill.gainSp(unit.skill.spCost, 'skill');
+              // 将目标击倒则立即恢复所有技力 (the skill is still pending here: the refill is the next charge) — surtr_s_1
+              // ON_TARGET_KILLED: a forced ModifySp, so it lands inside the cast's own swing
+              if (target && target.side === 'enemy' && !target.alive && unit.skill) unit.skill.gainSp(unit.skill.spCost, 'skill', false, { ignoreLock: true });
             },
           },
         }),

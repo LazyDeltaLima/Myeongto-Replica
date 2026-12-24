@@ -661,8 +661,9 @@ export function install(battle) {
       let gained = 0;
       // each line's ModifySp is followed by its own CreateEffect bond_charge_battle_01 on the operator (two on a member at
       // L ≥ power_bond_stack_cnt; the buff's source is no unit — display only)
-      if (member) { gained += u.skill.gainSp(num(bb.normal_sp), 'bond'); tplFx(battle, u, 'bond_charge_battle_01', null); }
-      if (power) { gained += u.skill.gainSp(num(bb.power_sp), 'bond'); tplFx(battle, u, 'bond_charge_battle_01', null); }
+      // (both ModifySp nodes are forced: the SP lands whatever holds the recovery)
+      if (member) { gained += u.skill.gainSp(num(bb.normal_sp), 'bond', false, { ignoreLock: true }); tplFx(battle, u, 'bond_charge_battle_01', null); }
+      if (power) { gained += u.skill.gainSp(num(bb.power_sp), 'bond', false, { ignoreLock: true }); tplFx(battle, u, 'bond_charge_battle_01', null); }
       if (gained > 0) fxOn(battle, 'sp', u, 'bond:swiftShip', 'proc', { n: gained });
     });
   }
@@ -688,16 +689,20 @@ export function install(battle) {
   // a board piece (AutoChessBattleUtil.GetInstIdByCardUid ≥ 0), and AutoChessDataIndexer.ConstructRunTimeIndexer fills
   // that map (runtimeCard2ChessDict) with operator cards only — token cards go to runtimeToken2CardDict (until
   // 2026-10-31 an elite's summons had the cost cut too)
+  // The SP is the global buff's ON_BUFF_LATE_ENABLE (a forced ModifySp): it comes again each time the member takes the
+  // global buffs anew (`rejoin`, Battle.rejoinGlobalBuffs), on its next buff tick — after what the same moment does to
+  // the 技力 (a 傀儡师 switch empties it once the buffs are back), and through 阻回.
   if (has(ID.solo)) {
-    battle.on('deploy', (/** @type {DeployEv} */ c) => {
-      const u = c.unit;
-      if (!u || u.kind !== 'op') return;
-      const st = byPid[u.ownerId];
-      if (!st) return;
-      if (st.tiers[ID.solo] && st.members[ID.solo].has(u) && u.skill) {
-        const n = num(st.bb[ID.solo].sp);
-        if (n > 0) u.skill.gainSp(n, 'init');
-      }
+    const give = (/** @type {Unit} */ u) => {
+      const st = u && u.kind === 'op' ? byPid[u.ownerId] : null;
+      if (!st || !st.tiers[ID.solo] || !st.members[ID.solo].has(u) || !u.skill) return;
+      const n = num(st.bb[ID.solo].sp);
+      if (n > 0) u.skill.gainSp(n, 'init');
+    };
+    battle.on('deploy', (/** @type {DeployEv} */ c) => give(c.unit));
+    battle.on('rejoin', (/** @type {DeployEv} */ c) => {
+      const u = c.unit, seq = u.deploySeq;
+      battle.after(0, () => { if (onField(u) && u.deploySeq === seq) give(u); }, { owner: u });
     });
   }
 

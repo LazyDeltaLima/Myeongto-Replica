@@ -35,7 +35,7 @@ for (const entry of GUARDIANS) {
       const { h, u, p } = guardian(entry);
       p.hp *= 0.1;
       if (aspd) h.b.addBuff(u, { key: 'test:aspd', mods: { aspd } });
-      h.b.on('heal', c => { if (c.source === u) u.skill.gainSp(999, 'test'); });   // (a gift: the recovery is held through the heal's swing)
+      h.b.on('heal', c => { if (c.source === u) u.skill.gainSp(999, 'test', false, { ignoreLock: true }); });   // (a forced gift: the recovery and the unforced gifts are held through the heal's swing)
       h.b.applyStatus(u, 'disarm', { duration: 1 });
       h.run(0.5);
       assert.equal(u.skill.activations, 1, 'cast under 缴械');

@@ -338,7 +338,9 @@ test('modules: CCR-X "无视目标10点法术抗性" at stages 1 and 3 (her norm
   assert.ok(h.runUntil(() => hitsBy(h, u).filter((c) => c.target === el && c.dmg.isSkill).length >= 2, 4));
   h.step();
   assert.equal(hitsBy(h, u).filter((c) => c.target === el2 && c.dmg.isSplash).length, 1, 'the explosion reaches the neighbour');
-  assert.equal(h.hooksOf('spGain').filter((c) => c.unit === u && c.reason === 'trait').length - k0, 3, 'one SP per damage on an elite');
+  // the node is an unforced ModifySp: those three damages come while her skill ability is cast, which holds her SP — none
+  // lands (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급); the damages of her normal attacks give it (above)
+  assert.equal(h.hooksOf('spGain').filter((c) => c.unit === u && c.reason === 'trait').length - k0, 0, 'no SP from the damages inside her own cast');
   done(h);
 });
 

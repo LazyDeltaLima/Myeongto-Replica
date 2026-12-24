@@ -85,7 +85,8 @@ export function done(h) {
 }
 
 /** The skill's SP full (a charge skill: one charge more). */
-export const fill = (u) => u.skill.gainSp(u.skill.spCost + 1, 'test');
+// (forced past an instant cast's hold — skills.js _spHeld drops an unforced gift there —, not past a running timed skill)
+export const fill = (u) => u.skill.gainSp(u.skill.spCost + 1, 'test', false, { ignoreLock: !(u.skill.active && u.skill.isTimed) });
 
 /** The skill as if its SP had filled, cast now. */
 export function cast(u, reason = 'test') {

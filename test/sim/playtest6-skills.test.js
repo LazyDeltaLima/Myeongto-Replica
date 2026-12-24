@@ -378,7 +378,7 @@ test('#16 塞雷娅 S1 急救 (audit): cast the moment an ally of her area is at
   // dropped to 40 %, healed back to 80 % before her attack: the cast made at 40 % is dropped, its 技力 lost
   // (ReplacementSkill `_cancelIfSearchTargetFailed`); she keeps attacking the enemy
   assert.ok(h.runUntil(() => !u.swing, 2));
-  fill(u);
+  u.skill.gainSp(u.skill.spCost * u.skill.maxCharges + 1, 'test', false, { ignoreLock: true });   // (forced: the heal's swing may still hold the SP)
   u.atkCd = 1;
   m.hp = 4000;
   h.run(0.5);

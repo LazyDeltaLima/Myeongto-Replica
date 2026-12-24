@@ -768,7 +768,7 @@ test('3_18 忍冬 S1 小施惩戒: next attack + extra arts, +DP as that attack 
     assert.ok(e1.findBuff('sluggish'));
     assert.ok(!e1.s.flags.stun, 'not 停顿 before: no stun');
     for (const [i, k] of keys.slice(1).entries()) g.spawn(k, { pos: [[9, 5], [11, 5], [10, 5], [10, 6], [11, 4], [9, 4]][i] });
-    v.skill.gainSp(v.skill.spCost + 0.01, 'test');
+    v.skill.gainSp(v.skill.spCost + 0.01, 'test', false, { ignoreLock: true });   // (inside her cast: only a forced gift lands)
     assert.ok(g.runUntil(() => v.skill.activations === 2, 4));
     assert.ok(g.b.time - first >= 2.2 - 1e-6, 'the next automatic cast waits the 10-pass block (≈ 2.2 s)');
     g.strike(v);

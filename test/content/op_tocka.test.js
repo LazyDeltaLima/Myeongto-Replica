@@ -122,6 +122,7 @@ test('S1: the first damage an ally with the effect takes (not 元素伤害, not 
     h.b.dealDamage(e, a, { amount: 10, type: 'elemental' });
     h.b.dealDamage(e, a, { amount: 10, type: 'arts', tags: ['dot'] });
     assert.ok(fxOf(a, 'tocka:s1', u), 'still on');
+    h.runUntil(() => !u.skill._spHeld(), 3);   // (T1's SP is an unforced gift: dropped while her own skill ability is cast)
     const sp0 = u.skill.sp, nHeal = h.hooksOf('heal').length, nDmg = h.hooksOf('damaged').length;
     h.b.dealDamage(e, a, { amount: 300, type: 'true', isAttack: true });
     const cap = atk * b1.shield_atk_scale;
@@ -158,6 +159,7 @@ test('S2 意欲呼啸之心 (AUTO, 8 / 6 SP): on the latest deployed ally operat
     assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
     assert.ok(h.runUntil(() => !!fxOf(hd, 'tocka:s2', u), 1), 'the latest deployed: 红豆 (after the shot)');
     assert.ok(u.buffs.some((x) => x.key === 'tocka:mark'), 'T2 mark');
+    h.runUntil(() => !u.skill._spHeld(), 3);   // (T1's SP is an unforced gift: dropped while her own skill ability is cast)
     const sp0 = u.skill.sp;
     hd.skill.setSpTotal(hd.skill.spCost);
     assert.ok(h.runUntil(() => !fxOf(hd, 'tocka:s2', u), 0.3), 'set off within 0.2 s');

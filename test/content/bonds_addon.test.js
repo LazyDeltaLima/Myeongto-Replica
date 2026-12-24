@@ -808,6 +808,13 @@ test('独行: the lone member ATK/HP ×1.6 and +15 SP on every deploy', () => {
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.ok(h.b.redeploy(u));
   close(u.skill.sp, bb.sp, 'SP again after the redeploy');
+  // the global buffs taken anew (Battle.rejoinGlobalBuffs): the buff's late-enable SP comes again on the next tick, after
+  // what the same moment does to the 技力 (a 傀儡师 switch empties it), and through 阻回 (forced)
+  h.b.addBuff(u, { key: 'test:noSp', flags: { noSp: true } });
+  h.b.rejoinGlobalBuffs(u);
+  u.skill.sp = 0;
+  h.step();
+  close(u.skill.sp, bb.sp, 'docs/rules/sim.md 「인형사의 교대」: 독행 gives its SP again when the global buffs are taken anew');
   checkInvariants(h.b);
 });
 

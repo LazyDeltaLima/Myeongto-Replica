@@ -38,7 +38,8 @@ export default {
           const a = c.unit;
           if (a === unit || !isOp(a) || !on(unit) || !inRange(unit, a)) return;
           if (num(t0.prob, 1) < 1 && !battle.rng.chance(num(t0.prob, 1))) return;
-          unit.skill?.gainSp(num(t0.sp), 'talent');
+          // (the template's ModifySp is forced unless her second skill is the equipped one — CheckSkillIndex 1)
+          unit.skill?.gainSp(num(t0.sp), 'talent', false, { ignoreLock: unit.skill.id !== 'skchr_reckpr_2' });
           if (num(t0.attack_speed)) battle.addBuff(unit, { key: 'reckpr:learn', duration: num(t0.duration, 8), mods: { aspd: num(t0.attack_speed) } });
         }, { owner: unit });
       } }],

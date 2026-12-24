@@ -60,7 +60,7 @@ export const BUFFS = {
         if (!(c.initial ? !a.removed : onField(a))) continue;
         if (unitBonds(a, battle).some((b) => mine.includes(b))) n++;
       }
-      u.skill.gainSp(each * (1 + n), 'item');
+      u.skill.gainSp(each * (1 + n), 'item', false, { ignoreLock: true });   // act1autochess_acarm051_buff ON_OWNER_LOCATE: a forced ModifySp
     });
   }),
   // 拉特兰桥夹 (client buff graph act1autochess_equip_acarm057): the first attack of a skill cast that leaves ≤ 1 bullet
