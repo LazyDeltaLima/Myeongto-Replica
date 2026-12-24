@@ -18,7 +18,7 @@ import { readFileSync, writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Client, sleep, startRealServer, hasChrome, OUT } from '../e2e/client.mjs';
+import { Client, sleep, startRealServer, hasChrome, pinSeason, OUT } from '../e2e/client.mjs';
 import { buildRecord, buildQuitRecord, createLiveMatch, observeMatch, STATS_VERSION } from '../../public/js/ui/stats.js';
 import { launchBrowser, browserFilePath } from '../e2e/browser.mjs';
 
@@ -52,6 +52,15 @@ function seed(n = 24) {
   return { v: STATS_VERSION, records: recs.sort((a, b) => b.t - a.t) };
 }
 
+// the lobby's entry is the hub's 成就统计 card with the Doctor's name (screens/lobby.js AchievementCard): it opens the
+// 成就统计 window, whose 查看完整统计 opens this page
+const openStats = async (c) => {
+  await c.click('.lobby-screen .hub-ach');
+  await c.click('.achv__more');
+  await c.page.waitForSelector('.st .st-tab', { visible: true, timeout: 15000 });
+  await c.page.waitForFunction(() => !document.querySelector('.st-loading'), { timeout: 15000 }); // the game data behind the tabs
+};
+
 describe('统计数据 page (real server, headless Chrome)', { skip: !ENABLED && 'set SP_E2E=1 (and have Chrome) to run' }, () => {
   let srv;
   let puppeteer;
@@ -75,6 +84,8 @@ describe('统计数据 page (real server, headless Chrome)', { skip: !ENABLED &&
     const [first] = await c.browser.pages();
     c.page = first || await c.browser.newPage();
     await c.page.setViewport({ width: w, height: h, hasTouch: w < 1000, isMobile: w < 1000 });
+    // the seeded records are 盟约's (they name no season): the lobby of a fresh browser would open in the newest one
+    await pinSeason(c.page, 'act2autochess');
     c.page.on('console', (m) => { if (m.type() === 'error') c.problems.push(`console: ${m.text()}`); });
     c.page.on('pageerror', (e) => c.problems.push(`pageerror: ${e.message}`));
     await c.page.evaluateOnNewDocument((stored, entered, lang) => {
@@ -89,12 +100,6 @@ describe('统计数据 page (real server, headless Chrome)', { skip: !ENABLED &&
   }
   const texts = (c, sel) => c.page.$$eval(sel, (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim()));
   const stored = (c) => c.page.evaluate(() => { const r = localStorage.getItem('sp.pref.stats'); return r ? JSON.parse(r) : null; });
-  // the lobby's entry is the hub's 成就统计 card with the Doctor's name (screens/lobby.js AchievementCard)
-  const openStats = async (c, from = '.lobby-screen .hub-ach') => {
-    await c.click(from);
-    await c.page.waitForSelector('.st .st-tab', { visible: true, timeout: 15000 });
-    await c.page.waitForFunction(() => !document.querySelector('.st-loading'), { timeout: 15000 }); // the game data behind the tabs
-  };
   const toast = (c) => c.page.waitForFunction(() => document.querySelector('.toast')?.textContent || false, { timeout: 8000 }).then((h) => h.jsonValue());
   const noProblems = (c) => assert.deepEqual(c.problems, [], 'no console errors / failed requests');
 
@@ -151,8 +156,7 @@ describe('统计数据 page (real server, headless Chrome)', { skip: !ENABLED &&
   test('phone in landscape (844×390): the page and the re-view fit; no console errors', async () => {
     const c = await open({ w: 844, h: 390, stored: JSON.stringify(seed()) });
     await c.page.waitForSelector('.lobby-screen');
-    // a short screen hides the hub's left column: 成就统计 is a plate of the right column (screens/lobby.js SidePlate)
-    await openStats(c, '.lobby-screen .hub-plate--ach');
+    await openStats(c);
     const fits = () => c.page.evaluate(() => {
       const st = document.querySelector('.st').getBoundingClientRect();
       const top = document.querySelector('.st-top').getBoundingClientRect();
@@ -310,7 +314,7 @@ describe('统计数据: the real flows (a fast real server, headless Chrome)', {
       assert.equal(env.records[0].players[0].roundsPassed, 1, 'one round cleared — the server\'s own count for a quit in round 2');
       assert.ok(env.records[0].players[0].bandId, 'its strategy');
       // the page: one game counted, one left out, both in the history
-      await c.click('.lobby-screen .hub-ach');
+      await openStats(c);
       await c.page.waitForSelector('.st .st-card', { visible: true });
       assert.equal((await c.page.$$eval('.st-card__num', (els) => els.map((e) => e.textContent)))[0], '1');
       assert.match(await c.page.$eval('.st-rule', (e) => e.textContent), /另有 1 局未计入统计/);
