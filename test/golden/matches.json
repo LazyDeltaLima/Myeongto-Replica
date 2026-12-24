@@ -1378,7 +1378,7 @@
           "title": {"id":"comment_3","name":"坚若磐石","picId":"comment_icon_3","text":"目标生命值损失最少"},
           "trophies": 5,
           "reward": 425,
-          "stats": {"activatedLayers":341,"bossDamage":712162,"dmgDealt":5705321,"gold":134,"itemsEquipped":16,"kills":456,"leaks":14,"lpLost":1,"merges":6,"perfectRounds":10,"refreshes":16},
+          "stats": {"activatedLayers":341,"bossDamage":712162,"dmgDealt":5705262,"gold":134,"itemsEquipped":16,"kills":456,"leaks":14,"lpLost":1,"merges":6,"perfectRounds":10,"refreshes":16},
           "lineup": ["4_20_a@11,7[4_08_e_a+5_01_e_a]","3_10_b@11,8[1_05_e_a]","6_19_a@10,4[4_05_e_a+1_02_e_a]","1_02_b@10,7","1_08_b@10,8","1_19_b@9,4[1_01_e_a+3_08_e_a]","6_03_a@9,8[4_10_e_a]","4_14_b@9,9[4_03_e_a+5_01_e_b]"],
           "bonds": ["deputShip 0/2","emptyShip 0/2","kazimierzShip 1/86","kjeragShip 0/16","preciShip 1/97","soloShip 1/6","steadShip 1/12","suntShip 2/2","swiftShip 1/138"]
         },
@@ -1434,7 +1434,7 @@
           "title": {"id":"comment_1","name":"卫戍之星","picId":"comment_icon_1","text":"对敌方领袖造成伤害最高（仅胜利时）"},
           "trophies": 5,
           "reward": 425,
-          "stats": {"activatedLayers":289,"bossDamage":3751069,"dmgDealt":8041346,"gold":145,"itemsEquipped":19,"kills":387,"leaks":4,"lpLost":2,"merges":7,"perfectRounds":10,"refreshes":14},
+          "stats": {"activatedLayers":289,"bossDamage":3751069,"dmgDealt":8041405,"gold":145,"itemsEquipped":19,"kills":387,"leaks":4,"lpLost":2,"merges":7,"perfectRounds":10,"refreshes":14},
           "lineup": ["5_12_a@12,8","1_03_b@11,8","6_15_a@10,7[4_07_e_b+3_02_e_a]","3_05_b@10,8[3_11_e_a+2_04_e_a]","4_17_b@9,4[4_04_e_a+4_08_e_b]","6_03_a@9,5[4_10_e_a+2_01_e_a]","2_04_b@9,8[4_03_e_a]","1_08_b@9,9[1_05_e_b]"],
           "bonds": ["arcaneShip 0/4","deputShip 0/2","egirShip 0/16","investShip 0/4","kazimierzShip 0/10","kjeragShip 0/10","raidShip 1/60","sargonShip 0/8","siracusaShip 0/13","skillfulShip 0/35","soloShip 1/13","steadShip 1/64","suntShip 2/0","swiftShip 0/34","victoriaShip 0/2","visiShip 0/16","yanShip 2/152"]
         },
@@ -1462,7 +1462,7 @@
           "title": {"id":"comment_6","name":"挥金如土","picId":"comment_icon_6","text":"消耗资金最多"},
           "trophies": 5,
           "reward": 425,
-          "stats": {"activatedLayers":212,"bossDamage":1183994,"dmgDealt":3903803,"gold":148,"itemsEquipped":17,"kills":350,"leaks":38,"lpLost":6,"merges":4,"perfectRounds":8,"refreshes":20},
+          "stats": {"activatedLayers":212,"bossDamage":1183994,"dmgDealt":3900618,"gold":148,"itemsEquipped":17,"kills":350,"leaks":38,"lpLost":6,"merges":4,"perfectRounds":8,"refreshes":20},
           "lineup": ["5_12_a@12,8[4_07_e_a+6_09_e_a]","6_16_a@11,7[4_08_e_b]","1_03_b@11,8","4_10_a@10,5[1_02_e_b+2_01_e_b]","4_16_a@10,7","3_05_b@10,8[4_04_e_b]","2_04_a@9,8","1_08_b@9,9[5_02_e_a+3_02_e_b]"],
           "bonds": ["arcaneShip 2/58","deputShip 0/6","kjeragShip 0/8","miraShip 0/3","preciShip 0/2","raidShip 1/41","siracusaShip 1/14","skillfulShip 1/16","soloShip 1/6","steadShip 0/27","suntShip 1/0","swiftShip 0/16","visiShip 1/20","yanShip 1/57"]
         }

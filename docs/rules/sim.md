@@ -5035,6 +5035,26 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `_GetAutoChessSkillTriggerType`이 act2autochess `skillTriggerDataList`에서 찾는데 Touch(의료·의사, `char_613_acmedc`)는 항목이 없어 DEFAULT. 전에는 키트가
   `ACTIVE_RANGE`(5-2 안의 부상 아군, upstream GitHub #260 / PR #278)로 덮어썼다. 구현 `content/tokens.js touchKit`. 테스트 `test/content/tokens_devices.test.js`
   「外勤医疗 Touch」.
+- **Touch 「간절함의 복음」의 추가 치료**(2026-12-24, 공식 클라에서 확인 — 대역 Touch와 「외근 의료」 전략의 지도 캐릭터 Touch(`char_613_acmedc`) 공통): 추가 치료는
+  주 치료에 딸린 값이 아니라 S3 모드에 붙은 별도 능력 `AdditionalHeal`(`AnimatedActionToTargetAbility`, `_timeMode` SPECIFIED·쿨다운 0)이다. S3의 치료
+  (`RangedHeal`)는 닿은 대상마다 버프 `acmedc_s_3[heal_trigger]`를 걸고, 그 버프가 시작하면서(`Nodes.TriggerAbilityUseSelectorMergeBB`) 이 능력을 부른다.
+  - **치료가 닿을 때마다** 부른다(행동마다 한 번이 아니라 대상 둘 각각). 능력은 S3 모드의 것이라 스킬이 끝난 뒤 닿은 치료는 부르지 못하고, 능력이 시전 중이면
+    (`Ability.isReady`) 그 요청은 버려진다 — 같은 틱에 닿은 둘째 치료에는 추가 치료가 없다.
+  - **요청 대상**: 치료가 닿은 유닛 자리의 십자 5칸(`x-5`)에서 HP 비율이 가장 낮은 유닛(HP가 찬 유닛도, `_postFilter` HP_RATIO_ASC). Touch 자신은 빠지고
+    (`_excludeOwner`), 孤立(아군 선택 불가)인 유닛도 고른다(`_ignoreAllyTargetFree`). 선택기의 `_excludeAbnormalFlag` 값은 `_excludeSomeAbnormalFlags`가 꺼져
+    있어 쓰이지 않는다. 노드는 선택기가 찾은 유닛마다 시전을 걸지만 첫 시전이 시작되면 능력이 시전 중이라 나머지는 버려진다.
+  - **실제로 치료받는 유닛**: 능력은 시전을 시작하며 대상을 다시 고른다 — `_selectTargetSource` FROM_OWNER라 **Touch 자리**의 십자에서 같은 선택기로
+    (`AbilityStandard.UpdateTargets`), 최대 `attack@max_target`명(2 — 일반 능력도 모드의 공격 블랙보드를 받는다). 요청 대상이 그 안에 없으면 마지막 것 대신
+    들어간다(`_alwaysIncludeTarget`). 그래서 Touch 옆(상하좌우)에 아군이 있으면 그중 HP 비율이 가장 낮은 하나도 추가 치료를 받고, 옆에 아무도 없으면 요청 대상만
+    받는다(PRTS 「额外治疗一次目标或目标相邻1个友方单位」는 뒤 경우).
+  - **양**: 받는 유닛마다 버프 `acmedc_s_3[heal]`의 `Nodes.AdvancedApplyHeal` — 그 순간 Touch의 공격력 × `addition_heal_scale`(0.3). `_healScaleKey`
+    `heal_scale`은 이 버프의 블랙보드에 없다(공격 블랙보드에는 `attack@` 키만 온다 — `GenerateBlackboardWithPrefix`)라 1이다. 추가 치료도 Touch의 치료이므로 받는
+    유닛이 HP 절반 아래면 ×`heal_scale`이 붙고(PRTS 备注) 「攫升」의 SP를 준다.
+  - [추정·엔진] 추가 치료는 요청 한 틱 뒤에 들어가고 그때까지 능력이 시전 중이다 — 시전은 공격 시간 0초를 기다리며 적어도 한 프레임이 걸리는데, 정확한 프레임 수는
+    전투 코루틴이 도는 차례에 달려 있다(엔진 내부). [추정·엔진] HP 비율이 같으면 치료가 닿은 유닛, 그다음 전투의 아군 순서 — 공식은 후보를 정렬하며 같은 값의 차례는
+    정렬 구현에 달려 있다(엔진 내부).
+  - 전에는 행동마다 한 번, 첫 대상이 닿을 때 그 대상과 이웃 가운데 한 명(Touch 포함, 孤立 제외)을 같은 틱에 치료했다. 구현 `server/sim/content/tokens.js
+    touchGospel`의 `onHit`. 재발 방지: `test/content/standin_acmedc.test.js` 「S3 extra heal is an ability of its own」.
 
 
 ## 오퍼레이터 시점·차례 묶음 B (2026-10-31)

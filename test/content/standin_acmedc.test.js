@@ -32,6 +32,7 @@ const DEFS = {
   // a harmless, unkillable, standing enemy: what the S2 / S3 rangeId box looks for
   enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e7, atk: 0, speed: 0 }) },
 };
+const FRAME = 1 / 30 + 1e-9;
 const close = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
 const formOf = (id) => unitForm(BACKUPS, CHAR, CHESS[id].status);
 const skillOf = (id, skillId) => formOf(id).skills.find((s) => s.skillId === skillId);
@@ -102,9 +103,11 @@ test('S3 恳切福音: cast with an enemy inside the 5-2 only (an injured ally t
     assert.equal(u.rangeKeys.length, 18, `${id}: the 5-2`);
     close(u.s.atk, u.base.atk * (1 + atk), `${id}: ATK`);
     // (the heal lands as projectile_chr_acmedc reaches the ally — TRACE 10, ai.js opShot)
-    assert.ok(h.runUntil(() => h.heals.length > 0, 2), `${id}: a heal`);
-    const first = h.heals.filter((x) => x.t === h.heals[0].t);
+    // (the extra heal is an ability of its own: a frame after the heal that asked for it)
+    assert.ok(h.runUntil(() => h.heals.length > 1, 2), `${id}: a heal`);
+    const first = h.heals.filter((x) => x.t <= h.heals[0].t + FRAME);
     assert.ok(first[0].t >= cast, `${id}: the first heal comes with the cast`);
+    close(first[1].t - first[0].t, 1 / 30, `${id}: the extra heal a frame later`, 1e-9);
     assert.deepEqual(first.map((x) => x.uid), [2, 2], `${id}: the main heal on the far ally, then the extra on it (the lowest HP ratio of it and its neighbours)`);
     close(first[0].amount, u.s.atk * phy * boost, `${id}: main heal ×${boost}${phy > 1 ? ' ×1.15 PHY-X' : ''}`);
     close(first[1].amount, u.s.atk * 0.3 * phy * boost, `${id}: extra heal = 30 % of the main heal's base, its still-low recipient's bonuses on it`);
@@ -144,7 +147,7 @@ test('S3 extra heal (PRTS 备注): 30 % of the main heal\'s base, its own recipi
       assert.ok(h.runUntil(() => h.heals.length >= 2, 5), `${id}: healed`);
       assert.ok(u.skill.active, `${id}: S3 running`);
       const t0 = h.heals[0].t;
-      const act = h.heals.filter((x) => x.t === t0);
+      const act = h.heals.filter((x) => x.t <= t0 + FRAME);
       assert.equal(act.length, 2, `${id}: one main heal and one extra heal`);
       checkInvariants(h.b);
       return { u, main: act[0], extra: act[1] };
@@ -165,6 +168,42 @@ test('S3 extra heal (PRTS 备注): 30 % of the main heal\'s base, its own recipi
     close(r.main.amount, r.u.s.atk * boost * phy, `${id}: ×${boost} below half`);
     assert.ok(r.extra.ratio >= 0.5, `${id}: its recipient is above half now`);
     close(r.extra.amount, r.u.s.atk * 0.3, `${id}: the extra's base excludes the main heal's bonuses`);
+  }
+});
+
+test('S3 extra heal is an ability of its own (docs/rules/sim.md 「Touch 「간절함의 복음」의 추가 치료」): every heal that lands asks for it, one cast at a time; it selects around Touch too, never Touch', () => {
+  for (const id of ['chess_char_5_11_a', 'chess_char_6_09_b']) {
+    const isExtra = (u) => (x) => x.amount < u.s.atk * 0.6;
+    // two targets at different distances: each heal that lands is followed a frame later by its own extra heal
+    let h = battle({ id, carry: { sp: 999 } }, [['test_tank_a', 10, 8, 0.3], ['test_tank2_a', 10, 6, 0.3]], { enemies: [[9, 8]] });
+    let u = h.unit(1);
+    assert.ok(h.runUntil(() => h.heals.length >= 4, 5), `${id}: two heals and two extra heals`);
+    for (const uid of [2, 3]) {
+      const mine = h.heals.slice(0, 4).filter((x) => x.uid === uid);
+      assert.deepEqual(mine.map(isExtra(u)), [false, true], `${id}: unit ${uid} — its heal, then the extra heal it asked for (not once per action)`);
+      close(mine[1].t - mine[0].t, 1 / 30, `${id}: a frame later`, 1e-9);
+    }
+    checkInvariants(h.b);
+    // two heals landing on one tick: the ability is already casting for the second (the skill's onHit, as ai.js doHeal calls it)
+    h = battle({ id, carry: { sp: 999 } }, [['test_tank_a', 10, 8, 1], ['test_tank2_a', 10, 6, 1]], { enemies: [[9, 8]] });
+    u = h.unit(1);
+    assert.ok(h.runUntil(() => u.skill.active, 5), `${id}: S3 running`);
+    for (const uid of [2, 3]) u.skill.spec.onHit({ battle: h.b, unit: u, skill: u.skill, bb: u.skill.bb, target: h.unit(uid), heal: u.s.atk, x: h.unit(uid).x, y: h.unit(uid).y });
+    h.run(0.2);
+    assert.deepEqual(h.heals.map((x) => x.uid), [2], `${id}: one extra heal, the first heal's`);
+    checkInvariants(h.b);
+    // allies beside Touch: the ability selects the max_target lowest ratios of the cross around HER (full ones too), and
+    // the asked-for unit takes the last one's place; Touch (the lowest ratio of her own cross) never gets one
+    h = battle({ id, carry: { sp: 999 } }, [['test_tank_a', 10, 8, 0.3], ['test_tank2_a', 10, 4, 1], ['test_sp2_a', 11, 3, 1]], { enemies: [[9, 8]] });
+    u = h.unit(1);
+    h.b.loseHp(u, u.hp * 0.4);
+    assert.ok(h.runUntil(() => h.heals.length >= 6, 5), `${id}: her own heal + the far ally's, two extra heals each`);
+    const extras = h.heals.slice(0, 6).filter(isExtra(u));
+    assert.deepEqual(h.heals.slice(0, 6).filter((x) => !isExtra(u)(x)).map((x) => x.uid).sort(), [1, 2], `${id}: the two heals of the action`);
+    assert.deepEqual(extras.map((x) => x.uid).sort(), [2, 3, 3, 4], `${id}: her own heal → the two beside her; the far ally's → the first beside her and the far ally itself`);
+    for (const x of extras.filter((e) => e.uid !== 2)) close(x.amount, u.s.atk * 0.3, `${id}: ATK × 30 % on a full unit`);
+    checkInvariants(h.b);
+    assert.equal(h.b.errors.length, 0);
   }
 });
 

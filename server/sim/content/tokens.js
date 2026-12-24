@@ -91,7 +91,7 @@
 // TOKEN_IDS; mapCharTalents and touchGospel (Touch's 攫升 / 超脱 and 恳切福音, shared with the Touch 补位 stand-in kit,
 // kits/ops/standin-acmedc.js).
 
-import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, FORCED_EXIT } from '../constants.js';
+import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, FORCED_EXIT, TICK } from '../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets, canTargetEnemy } from '../targeting.js';
 import { allyMode } from '../ai.js';
 import { atRootTile, bodyInRange } from '../body.js';
@@ -1906,11 +1906,23 @@ function reserveMedicKit(bb, raw, def) {
  * SkillSpec, install(battle, unit) }`: `install` adds the heal boost, which acts while the unit's skill runs — install it
  * on a unit whose skill is this one only. PRTS Touch(卫戍协议) 技能3 and its 备注:
  *   - "对生命值低于一半的友方单位治疗量提高为原来的130%": strictly below hp_ratio (PRTS 修正: 低于, not the old 不高于);
- *   - "并额外治疗一次目标或目标相邻1个友方单位，治疗量为主目标的30%": once per heal action, at the main (first = most
- *     injured) target's hit; 30 % of that heal's base (ATK × its scales, before the ×heal_scale the main target may get);
- *   - 备注 "额外治疗范围 x-5…优先选择生命比例更低的单位治疗（可治疗生命值已满单位）": the main target or one of its 4
- *     orthogonal neighbours, the lowest HP ratio first, a full-HP one included [ASSUMED: on equal ratios the main target,
- *     then the battle's ally order]; never a 禁疗 / 孤立 / 无法被友方治疗 unit (no heal can pick it);
+ *   - "并额外治疗一次目标或目标相邻1个友方单位，治疗量为主目标的30%" — the extra heal is an ability of its own on her S3
+ *     mode (`AdditionalHeal`, 공식 클라에서 확인: charpack char_613_acmedc, buff templates acmedc_s_3[heal_trigger] /
+ *     acmedc_s_3[heal], `Nodes.TriggerAbilityUseSelectorMergeBB`, `AbilityStandard.CastToTarget` / `UpdateTargets`,
+ *     `Nodes.AdvancedApplyHeal`; docs/rules/sim.md 「Touch 「간절함의 복음」의 추가 치료」):
+ *       1. every heal of S3 that lands (each of the 2 targets, not once per action) asks for it, while the skill runs
+ *          and the ability is not casting (it casts for a frame: a second heal landing on the same tick gets none);
+ *       2. the asked-for unit = the lowest HP ratio in the x-5 cross of the healed one (itself and its 4 orthogonal
+ *          neighbours; 备注 "优先选择生命比例更低的单位治疗（可治疗生命值已满单位）"), Touch herself never (`_excludeOwner`),
+ *          a 孤立 unit too (`_ignoreAllyTargetFree`), no 禁疗 one [ASSUMED: on equal ratios the healed unit, then the
+ *          battle's ally order — the client sorts the candidates, engine internals];
+ *       3. the ability then selects from HER tile with the same selector (`_selectTargetSource` FROM_OWNER) — the
+ *          attack@max_target lowest-ratio units of the cross around her — and the asked-for unit replaces the last of
+ *          them when it is not among them (`_alwaysIncludeTarget`): with allies next to her, one of them is healed
+ *          too;
+ *       4. a frame later each of them is healed ATK × addition_heal_scale, her ATK of that moment (the buff's
+ *          blackboard has no heal_scale: only the attack@ keys reach the attack blackboard) [ASSUMED: one frame — the
+ *          cast waits its 0 s attack time, at least a frame; the exact frame count is the coroutine scheduler's].
  *   - 备注 "额外治疗可触发技能后半段的治疗量提高效果": the extra heal is a heal of its own, so its recipient gets the ×heal_scale
  *     when it is below hp_ratio (and the stand-in's PHY-X ×1.15), and its target gets 攫升's SP.
  * @param {Rec} bb @param {Rec} skill
@@ -1926,20 +1938,24 @@ export function touchGospel(bb, skill) {
       kind: skill.duration > 0 ? 'duration' : 'instant', heal: true,
       mods: num(bb.atk, 0) ? { atkPct: num(bb.atk, 0) } : undefined,
       targeting,
-      onHit({ battle, unit, target, heal }) {
-        if (!(extra > 0) || !target || !(heal > 0)) return;
-        // onHit runs once per healed target: the extra heal comes with the first (main) one of the action
-        const n = unit.stats.attacks;
-        if (unit.mem.touchExtraAt === n) return;
-        unit.mem.touchExtraAt = n;
-        let best = target;
-        for (const a of battle.alliesInRadius(target.x, target.y, 1)) {
-          if (a === target || !battle.allySelectable(a, unit) || a.s.flags.noHeal || a.profile?.noHeal) continue;
-          if (Math.abs(a.tileR - target.tileR) + Math.abs(a.tileC - target.tileC) !== 1) continue;
-          if (a.hpRatio < best.hpRatio - 1e-9) best = a;
-        }
-        // `heal` = the main heal's base (ai.js doHeal: ATK × scales, before the heal pipeline and the ×heal_scale)
-        battle.heal(unit, best, heal * extra);
+      onHit({ battle, unit, target }) {
+        // onHit runs once per healed target. The ability lives on the S3 mode (gone with the skill) and casts once at a time.
+        if (!(extra > 0) || !target || !unit.skill?.active) return;
+        if (battle.time < Number(unit.mem.touchExtraUntil ?? -1) - 1e-9) return;
+        /** The selector around `c`: the x-5 cross, never Touch, the lowest HP ratio first (`c` first on equal ratios). @param {Unit} c */
+        const cross = (c) => battle.alliesInRadius(c.x, c.y, 1.5)
+          .filter((a) => a !== unit && Math.abs(a.tileR - c.tileR) + Math.abs(a.tileC - c.tileC) <= 1
+            && battle.allySelectable(a, unit, { ignoreAllyTargetFree: true }) && !a.s.flags.noHeal && !a.profile?.noHeal)
+          .sort((a, b) => (Math.abs(a.hpRatio - b.hpRatio) > 1e-9 ? a.hpRatio - b.hpRatio : (b === c ? 1 : 0) - (a === c ? 1 : 0)));
+        const asked = cross(target)[0];
+        if (!asked) return;
+        const cast = cross(unit).slice(0, targeting.maxTargets ?? 1);
+        if (!cast.includes(asked)) { cast.pop(); cast.push(asked); }
+        unit.mem.touchExtraUntil = battle.time + TICK;
+        battle.after(TICK, () => {
+          if (!unit.alive || !unit.deployed || !unit.skill?.active) return;
+          for (const a of cast) if (a.alive && a.deployed) battle.heal(unit, a, unit.s.atk * unit.s.atkScaleMul * extra);
+        }, { owner: unit });
       },
     },
     install(battle, unit) {

@@ -4216,7 +4216,7 @@
         "enemy_1435_dsflys": [1,0,1,0,0],
         "enemy_2052_smgia": [1,0,1,0,0]
       },
-      "hooks": [1,131,6519,86,86,65,65,10,9,131,4,4,0,2303,0,2,120,120,1,9,0,0,0],
+      "hooks": [1,131,6519,86,86,65,65,8,9,131,4,4,0,2303,0,2,120,120,1,9,0,0,0],
       "events": {"atk":90,"deploy":11,"die":11,"dmg":65,"engage":4,"face":2,"fx":25,"heal":7,"leak":120,"skill":8,"spawn":127,"status":8,"swing":92,"tplfx":5},
       "fx": {"copy":1,"dp":1,"enemySkill":7,"manifoldDown":1,"manifoldGone":1,"manifoldUp":3,"spGain":2,"summon":9},
       "snaps": "5f6f8aa2 c50338e2 9fd44a1d 2cc00a66 e48e4253 3ef819fe 6124e0d6 3975a672 6ef355e3 0006c805 6263f3aa 57aad5e5 40dbe752 3bdc6c88 4a2fc403 0eec98e3 c4bcc453 4be30249 681ca16e c6f77232 404a34dd 25c6efaf"
