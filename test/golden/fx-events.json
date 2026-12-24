@@ -17148,8 +17148,6 @@
   "unite-1": [
    "- spawn lemuen_skill_03_hit_01",
    "- spawn lemuen_skill_03_trail_02",
-   "- spawn pasngr_attack_line",
-   "- spawn pasngr_skill_03_range",
    "- spawn reed2_debuff_boom_01",
    "- spawn sbell2_buff_01_hit_01 → enemy",
    "- spawn:dead common_char_die_01",
@@ -17190,8 +17188,6 @@
    "char_4193_lemuen spawn lemuen_talent_buff_02 → self",
    "char_4193_lemuen spawn:born common_char_birth_01 → self",
    "char_4193_lemuen spawn:born equipment_system_longrange_buff_y → self",
-   "char_472_pasngr attackHit pasngr_attack_hit → foe",
-   "char_472_pasngr attackHit pasngr_skill_03_hit+pasngr_attack_hit → foe",
    "char_472_pasngr skillStart pasngr_skill_03_start",
    "char_472_pasngr spawn:born common_char_birth_01 → self",
    "char_472_pasngr spawn:born uniequip_002_pasngr_01 → self",

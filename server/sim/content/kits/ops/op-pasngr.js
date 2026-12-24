@@ -89,10 +89,13 @@ function pasngr(bb, chess, def) {
           const cands = enemiesIn(battle, unit, keys);
           unit.mem.pasngrTgt = cands.length ? cands.reduce((a, b) => (b.hp > a.hp ? b : a)) : null;
         },
-        onStrike({ battle, unit }) {
+        onStrike({ battle, unit, skill }) {
           const tgt = unit.mem.pasngrTgt;
           unit.mem.pasngrTgt = null;
-          if (!tgt) return;
+          // the target down by the strike: no storm — the ability ends for want of a target (`AbilityStandard.OnSpellStart`:
+          // none of its cast targets alive, and it allows none) and the skill gives its cost back as a forced SP modifier
+          // (CastSkill `_recoverSpIfNoTarget`; docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급)
+          if (!tgt?.alive) { skill.gainSp(skill.spCost, 'refund', false, { ignoreLock: true }); return; }
           const dur = num(bb.projectile_delay_time, num(bb.duration, 4)), iv = Math.max(0.1, num(bb.interval, 0.5)), scale = num(bb.atk_scale, 1);
           const seq = unit.deploySeq, at = { x: tgt.x, y: tgt.y };
           /** @type {number[]} */

@@ -1629,25 +1629,25 @@
       "total": 10,
       "unspawned": 0,
       "bossHpLeft": null,
-      "rngDraws": 21,
+      "rngDraws": 20,
       "errors": {"count":0,"kinds":[]},
       "players": {"p1":{"killed":10,"total":10,"perfect":true,"leaks":0,"leaksUncounted":1,"coins":3,"dmg":70502,"bossDmg":0,"heal":8220,"deaths":0,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_6_03_b",2,"uniequip_002_yu",4070,1,2,0,0,0,0,0,0],
         ["p1",2,"op","chess_char_6_06_b",2,"uniequip_002_pepe",1778.1,1,1,0,0,0,0,0,0],
         ["p1",3,"op","chess_char_6_07_b",2,"uniequip_002_siege2",3411.1,1,48,0,0,0,0,0,0],
-        ["p1",4,"op","chess_char_6_01_b",2,"uniequip_002_lemuen",2587.2,1,4,4,26651,0,1811,4,1],
+        ["p1",4,"op","chess_char_6_01_b",2,"uniequip_002_lemuen",2587.2,1,4,4,28098,0,1811,5,1],
         ["p1",5,"op","chess_char_6_02_b",2,"uniequip_002_sbell2",2126.3,1,7,1,8281,0,425,0,0],
         ["p1",6,"op","chess_char_6_04_b",2,"uniequip_002_skadi2",351.56,1,5,0,2388,6416,5270,0,4],
-        ["p1",7,"op","chess_char_6_05_b",2,"uniequip_002_pasngr",1586.2,1,8,2,7003,0,714,0,1],
-        ["p1",8,"op","chess_char_6_08_b",2,"uniequip_002_reed2",1834.8,1,6,3,26180,0,0,10,1],
+        ["p1",7,"op","chess_char_6_05_b",2,"uniequip_002_pasngr",1586.2,1,8,0,0,0,714,0,2],
+        ["p1",8,"op","chess_char_6_08_b",2,"uniequip_002_reed2",1834.8,1,6,5,31735,0,0,10,1],
         ["p1",9,"token","token_10017_skadi2_dedant",null,null,100,1,50,0,0,0,0,0,null]
       ],
       "enemies": {"enemy_10028_vtswd":[1,0,0,0,0],"enemy_1158_divman":[4,4,0,0,15206],"enemy_1160_hvyslr":[3,3,0,0,34560],"enemy_1161_tidmag":[3,3,0,0,20736]},
-      "hooks": [1,24,5100,14,14,44,118,3536,10,14,7,6,7,10877,13,0,11,0,1,10,0,0,0],
-      "events": {"atk":17,"bounty":1,"castHit":1,"deploy":13,"die":14,"dmg":45,"engage":2,"face":6,"fx":53,"skill":13,"spawn":20,"status":130,"swing":19},
-      "fx": {"bombard":7,"bombardShell":7,"kitHit":6,"lightning":3,"lock":7,"scorchBurst":7,"snow":5,"stacks":5,"storm":1,"talent":1,"tide":4},
-      "snaps": "7fa15d2a fb292726 b39bf587 412711b3 85c6b713 39079e83 b8abd9a9 a277825f 5efa4df4 94ef8488 27ea8f92 b88b7cfd 339b1575 475ac6d8 f26f374f 2758f71c 75804230"
+      "hooks": [1,24,5100,15,15,47,120,3536,10,14,8,7,7,10303,12,0,11,0,1,10,0,0,0],
+      "events": {"atk":18,"bounty":1,"castHit":2,"deploy":13,"die":14,"dmg":47,"engage":2,"face":8,"fx":49,"skill":15,"spawn":20,"status":128,"swing":20},
+      "fx": {"bombard":7,"bombardShell":7,"kitHit":6,"lock":7,"scorchBurst":7,"snow":5,"stacks":5,"talent":1,"tide":4},
+      "snaps": "7fa15d2a fb292726 a400b452 dc540858 c89d2ca9 77ba23d1 7fd51693 c0530cf1 31370bea 36adf262 7679d664 61a499db 413dea4b 4c21f29e 5435f475 38eed276 be88a30e"
     },
     "unite-2": {
       "about": "联防 2 helper(s), 11 leaked: chess_char_6_15_b chess_char_6_17_b chess_char_6_09_b chess_char_6_11_b chess_char_6_12_b chess_char_6_13_b chess_char_6_14_b chess_char_6_16_b token_10030_mlyss_wtrman | chess_char_6_19_b chess_char_5_01_b chess_char_5_05_b chess_char_5_06_b chess_char_6_18_b chess_char_6_20_b chess_char_5_02_b chess_char_5_03_b",
