@@ -38,7 +38,7 @@ const popup = (bondId, layers, ascension) => {
 
 test('ascensionDeputLines: the rule with its numbers; the ASPD at 30 layers and up, the threshold below', () => {
   const at40 = ascensionDeputLines('deputShip', 4, 40, '助力');
-  assert.match(at40.rule, /^<临界>层数达到30层后，【助力】干员治疗时.*\+\(10\+0\.3×层数\).*持续5秒/);
+  assert.match(at40.rule, /^<临界>层数达到30层后，【助力】干员攻击或治疗时.*\+\(10\+0\.3×层数\).*持续5秒/);
   assert.match(at40.now, /攻击速度<@ba\.vup>\+22<\/>，持续5秒$/);
   assert.match(ascensionDeputLines('deputShip', 4, 29, '助力').now, /^<临界>层数达到30层后/);
   assert.equal(ascensionDeputLines('deputShip', null, 40, '助力'), null, 'no 临界 step');

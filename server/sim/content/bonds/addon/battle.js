@@ -36,8 +36,8 @@
 //                      + 脆弱 ×damage_scale for weak[limit] s, applied before the thorn (client buff graph stead[ex])
 //   助力 deputShip     all operators DEF +(base + per·L), redeploy time ×(1 + respawn_time); in a 临界 match only (feat,
 //                      battle flag `ascension`, shared/ruleset.js ASCENSION_DEPUT — [ASSUMED·자료 없음: the official bond has
-//                      no such stage]): at L ≥ minLayers a member's heal (not a 生命回复 tick) gives every operator of its
-//                      player in the member's attack range ASPD +(aspdBase + aspdPerLayer·L) for `duration` s, refreshed
+//                      no such stage]): at L ≥ minLayers a member's attack or heal (not a 生命回复 tick) gives every operator
+//                      of its player in the member's attack range ASPD +(aspdBase + aspdPerLayer·L) for `duration` s, refreshed
 //   突袭 raidShip      a member jumps — retreat + free redeploy next to a ground enemy (a 隐匿, asleep or untargetable one
 //                      too), the highest 嘲讽 then the most advanced first — on: its passive skill (once per battle), its
 //                      ready MANUAL or AUTO skill with no enemy on its own / front tile, its AUTO skill's start (not blocking),
@@ -668,12 +668,12 @@ export function install(battle) {
     });
   }
 
-  // 助力's 临界 stage (header): judged on each heal of a member, with the live layers (an IN_BATTLE gain past the
-  // threshold counts from the next heal); the operators in its current attack range (a skill's range included) take it
+  // 助力's 临界 stage (header): judged on each attack and each heal of a member (maintainer decision 2026-12-24: an
+  // attack too, so that a member that is no healer brings it), with the live layers (an IN_BATTLE gain past the
+  // threshold counts from the next one); the operators in its current attack range (a skill's range included) take it
   if (isAscensionStep(battle.flags.ascension) && has(ID.deput)) {
-    battle.on('heal', (/** @type {HealEv} */ c) => {
-      const s = c.source;
-      if (!s || s.kind !== 'op' || (c.opts && c.opts.regen) || !onField(s)) return;
+    const deputAspd = (/** @type {Unit | null | undefined} */ s) => {
+      if (!s || s.kind !== 'op' || !onField(s)) return;
       const st = byPid[s.ownerId];
       if (!st || !st.tiers[ID.deput] || !st.members[ID.deput].has(s)) return;
       const aspd = ascensionDeputAspd(L(battle, st, ID.deput));
@@ -682,7 +682,10 @@ export function install(battle) {
       for (const u of st.ops) {
         if (onField(u) && bodyInRange(u, keys)) battle.addBuff(u, { key: KEY.deputAspd, source: s, duration: ASCENSION_DEPUT.duration, refresh: 'extend', mods: { aspd } });
       }
-    });
+    };
+    // the attack hook is a medic's healing action too; the heal hook adds the heals that are no attack (a skill's, a talent's)
+    battle.on('attack', (/** @type {{ attacker?: Unit | null }} */ c) => deputAspd(c.attacker));
+    battle.on('heal', (/** @type {HealEv} */ c) => { if (!(c.opts && c.opts.regen)) deputAspd(c.source); });
   }
 
   // 独行 (SP on every deploy). 绝技's SP cost skips summons: its AutoChessFilterChess passes a character whose card maps to

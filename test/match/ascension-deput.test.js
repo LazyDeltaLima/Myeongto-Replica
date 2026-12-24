@@ -1,8 +1,9 @@
 // test/match/ascension-deput.test.js — 临界's second stage of 助力 (feat, maintainer decisions 2026-12-12 / 2026-12-19,
 // provisional; shared/ruleset.js ASCENSION_DEPUT / simRuleFlags `ascension`, server/sim/content/bonds/addon/battle.js;
 // docs/rules/sim.md 「임계 조력 2단계」) on the real match path (harness → _normalOpts → buildBattleSpec →
-// createBattleFromSpec): at 30 layers a member's heal gives every operator in its attack range ASPD +(10 + 0.3 × layers)
-// for 5 s; below 30 layers, on a 生命回复 tick and in a match of any other preset nothing.
+// createBattleFromSpec): at 30 layers a member's attack or heal gives every operator in its attack range ASPD
+// +(10 + 0.3 × layers) for 5 s (a member that is no healer brings it by attacking); below 30 layers, on a 生命回复 tick and
+// in a match of any other preset nothing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASCENSION_DEPUT, ascensionDeputAspd, simRuleFlags } from '../../shared/ruleset.js';
@@ -13,16 +14,17 @@ import { DATA, makeMatch, give, legalTileFor } from './harness.js';
 
 const KEY = 'bond:deputShip:aspd';
 const VENDLA = 'chess_char_1_06_a', PERFUMER = 'chess_char_2_14_a'; // 刺玫 / 调香师: 助力 medics
+const KJERA = 'chess_char_3_20_a', CARNELIAN = 'chess_char_4_24_a'; // 耶拉 / 卡涅利安: 助力 casters (no healers)
 const TANK = Object.values(DATA.chess).find((c) => c.visible && !c.isGolden && c.tier === 1 && c.profession === 'TANK' && !(c.bonds || []).includes('deputShip'))?.chessId;
 
-/** The p_0 field of a solo ABYSS match at round 2 with two 助力 medics and a defender, 助力 at `layers`. */
-function field(ruleset, ascension, layers) {
+/** The p_0 field of a solo ABYSS match at round 2 with two 助力 members (medics unless given) and a defender, 助力 at `layers`. */
+function field(ruleset, ascension, layers, members = [VENDLA, PERFUMER]) {
   const h = makeMatch({ mode: 'solo', difficulty: 'ABYSS', seed: 7, ruleset, ascension }).start();
   h.toPrep(2);
   const m = h.m, ps = h.ps('p_0');
   for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
   ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  for (const id of [VENDLA, PERFUMER, TANK]) give(m, ps, id, 'board', legalTileFor(m, ps, id));
+  for (const id of [...members, TANK]) give(m, ps, id, 'board', legalTileFor(m, ps, id));
   ps.layers.deputShip = layers;
   ps.recompute();
   const spec = buildBattleSpec({ battleId: 'asc.deput', ...m._normalOpts(ps) });
@@ -86,7 +88,33 @@ test('real match path: at 30 layers a 助力 member\'s heal gives every operator
   assert.ok(ops.every((u) => !u.findBuff(KEY)), 'a regen tick gives none');
 });
 
-test('below 30 layers, and in a classic match at any layers: no ASPD from a heal', () => {
+test('real match path: a 助力 member that is no healer gives it by attacking (docs/rules/sim.md 「임계 조력 2단계」)', () => {
+  const { b } = field('ascension', 1, 30, [KJERA, CARNELIAN]);
+  for (let i = 0; i < 30 * 5 && b.allyUnits.filter((u) => u.kind === 'op' && u.deployed).length < 3; i++) b.step();
+  const ops = b.allyUnits.filter((u) => u.kind === 'op' && u.deployed && u.alive);
+  assert.equal(ops.length, 3, 'the three operators on the field');
+  const members = ops.filter((u) => u.defId === KJERA || u.defId === CARNELIAN);
+  assert.equal(members.length, 2, 'the two casters');
+  let heals = 0, checked = 0;
+  /** @type {any} */ let first = null;
+  b.on('heal', (c) => { if (members.includes(c.source) && !c.opts?.regen) heals++; });
+  b.on('attack', (c) => { if (!first && members.includes(c.attacker)) first = c.attacker; });
+  assert.ok(ops.every((u) => !u.findBuff(KEY)), 'none before a member acted');
+  for (let i = 0; i < 30 * 90 && !first; i++) b.step();
+  assert.ok(first, 'a caster attacked: without it this test checks nothing');
+  assert.equal(heals, 0, 'no member healed');
+  const keys = first.rangeKeySet ?? new Set(first.rangeKeys ?? []);
+  for (const u of ops.filter((x) => x.alive && x.deployed)) {
+    if (!bodyInRange(u, keys)) continue;
+    const buff = u.findBuff(KEY);
+    assert.ok(buff, `${u.defId} in ${first.defId}'s range has the ASPD after its attack — the 临界 助力 stage counts a member's attack (docs/rules/sim.md 「임계 조력 2단계」)`);
+    assert.ok(Math.abs(buff.mods.aspd - 19) < 1e-9, `+19 at 30 layers (${buff.mods.aspd})`);
+    checked++;
+  }
+  assert.ok(checked > 0, 'some operator in the caster\'s range (itself)');
+});
+
+test('below 30 layers, and in a classic match at any layers: no ASPD from an attack or a heal', () => {
   for (const [ruleset, ascension, layers] of [['ascension', 1, 29], [undefined, 1, 40]]) {
     const { spec, b } = field(ruleset, ascension, layers);
     assert.equal(spec.flags.ascension, ruleset ? 1 : undefined);

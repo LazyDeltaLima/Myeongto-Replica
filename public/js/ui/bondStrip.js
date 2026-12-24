@@ -256,9 +256,9 @@ export function ascensionDeputLines(bondId, step, layers, name) {
   const { minLayers: min, aspdBase: base, aspdPerLayer: per, duration: dur } = ASCENSION_DEPUT;
   const v = ascensionDeputAspd(layers);
   return {
-    rule: t('<临界>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+({base}+{per}×层数)</>，持续{dur}秒（再次触发时刷新）', { min, name, base, per, dur }),
-    now: v > 0 ? t('<临界>【{name}】干员治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+{v}</>，持续{dur}秒', { name, v: Math.round(v * 10) / 10, dur })
-      : t('<临界>层数达到{min}层后，【{name}】干员治疗时，其攻击范围内所有干员攻击速度提升', { min, name }),
+    rule: t('<临界>层数达到{min}层后，【{name}】干员攻击或治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+({base}+{per}×层数)</>，持续{dur}秒（再次触发时刷新）', { min, name, base, per, dur }),
+    now: v > 0 ? t('<临界>【{name}】干员攻击或治疗时，其攻击范围内所有干员攻击速度<@ba.vup>+{v}</>，持续{dur}秒', { name, v: Math.round(v * 10) / 10, dur })
+      : t('<临界>层数达到{min}层后，【{name}】干员攻击或治疗时，其攻击范围内所有干员攻击速度提升', { min, name }),
   };
 }
 
