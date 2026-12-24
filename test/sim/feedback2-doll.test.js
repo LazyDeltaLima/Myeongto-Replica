@@ -6,6 +6,9 @@
 // killed her) and the client never drew it (no model form). Cases A–D of the report's repro + 风丸 (her 替身 attacks).
 
 import { test } from 'node:test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { DOLL_SWITCH } from '../../server/sim/professions.js';
@@ -14,6 +17,7 @@ import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { fxForm } from '../../shared/protocol.js';
 
 const skip = !hasGeneratedData();
+const dataDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'data');
 const G = 'chess_char_5_13_a';
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${msg ?? ''} ${a} ≈ ${b}`);
 const dummy = () => enemyRec({ key: 'enemy_dummy', hp: 1e9, atk: 0, speed: 0 });
@@ -214,4 +218,22 @@ test('风丸: her 替身 still attacks (PRTS "<替身>状态下可对空"); the 
   h.run(DOLL_SWITCH + 5);
   assert.ok(log.attacksAsDoll > 0, 'the 替身 attacks');
   assert.ok(!g.s.flags.silence && !g.s.flags.disarm);
+});
+
+// Her X module's stage 2 / 3 talent (key `10`, the ability `switch_recover_sp`: `ghost2_e_t_10` gives `sp` 8 / 15, not
+// forced) is what `ghost2_switchend` triggers as she comes back to the 本体; the stage 1 module has no such talent, so the
+// engine has nothing for it. A season that fields her with a higher module stage needs it.
+test('归溟幽灵鲨 is fielded with module stage ≤ 1 in every season (no `switch_recover_sp` SP when she comes back)', () => {
+  const dirs = [dataDir, ...fs.readdirSync(path.join(dataDir, 'seasons')).map((s) => path.join(dataDir, 'seasons', s))];
+  let seen = 0;
+  for (const dir of dirs) {
+    const file = path.join(dir, 'chess.json');
+    if (!fs.existsSync(file)) continue;
+    for (const [id, rec] of Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) {
+      if (rec?.charId !== 'char_1023_ghost2') continue;
+      seen++;
+      assert.ok((rec.status?.equipLevel ?? 0) <= 1, `${path.relative(dataDir, file)} ${id}: module stage ${rec.status.equipLevel} — the X module's stage 2 / 3 talent gives SP (8 / 15, not forced) when she switches back to the 本体 and professions.js installDollkeeper does not (docs/rules/sim.md 「인형사의 교대」)`);
+    }
+  }
+  assert.ok(seen >= 2, 'no 归溟幽灵鲨 record was read');
 });
