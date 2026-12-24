@@ -30,7 +30,7 @@ import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRa
  */
 /**
  * The payloads of the battle hooks content listens to (`battle.on(name, fn)`), as the engine emits them: `deploy`
- * (`move` for a relocation), `skillStart` / `skillEnd` / `ammoUsed` (the unit and its skill), `kill`, `death` (`revivedBy`: a handler that already stood the unit up again, items/shared.js), `skillStart` / `dollSwap` / `ammoUsed` (the unit, with more each),
+ * (`move` for a relocation), `skillCast` / `skillSucceed` / `skillStart` / `skillEnd` / `ammoUsed` (the unit and its skill; the three starts: skills.js _castSucceeds), `kill`, `death` (`revivedBy`: a handler that already stood the unit up again, items/shared.js), `skillStart` / `dollSwap` / `ammoUsed` (the unit, with more each),
  * `statusApplied` (`entered`: a new entry, not a refresh), `tick`, `elementBurst`, `hit` (the damage record a modifier
  * edits), `damaged` (`dmg` null for true damage without a record), `layerGain` (`n` a modifier may raise; `tile` where
  * the source stands or fell).

@@ -1033,8 +1033,8 @@ function resolveBurst(battle, source, target, el) {
  * burst; every second (the first one a second in) 无来源 true damage of `value`; each attack or skill ability the unit
  * casts during the burst adds `dpsAdd` while `value` < `dpsMax` — once per ability (ON_ABILITY_SPELL_ON behind the
  * derived [mark] buff, which ON_ABILITY_START clears): one `attack` event per attack ability (a later spell of the
- * same ability, `spell` > 0, is not a new one) and one per skill cast that is no attack of its own (a 'replace' cast
- * strikes as its attack and counts there). The counters live only while the burst runs (owner-held hooks).
+ * same ability, `spell` > 0, is not a new one) and one per skill ability's cast ('skillCast'; a cast that goes out as the
+ * unit's attack is that one ability — its `attack` event is not counted again). The counters live only while the burst runs (owner-held hooks).
  * @param {Battle} battle @param {Unit} target @param {typeof ELEMENT.rampage.ally} c
  * @param {(duration: number, extra?: BurstLockExtra) => Buff | null} lock
  * @param {(amount: number, type: string) => unknown} hit @param {() => void} end the lock's end (gauges reset, hook)
@@ -1049,8 +1049,8 @@ function rampageAlly(battle, target, c, lock, hit, end) {
     if (!target.alive || !target.buffs.includes(buff)) { battle.offOwner(own); return; }
     if (st.value < c.dpsMax) st.value += c.dpsAdd;
   };
-  battle.on('attack', (/** @type {{ attacker: Unit, spell?: number }} */ x) => { if (x.attacker === target && !(Number(x.spell) > 0)) count(); }, { owner: own });
-  battle.on('skillStart', (/** @type {{ unit: Unit, skill: { cast?: { mode?: string } | null } }} */ x) => { if (x.unit === target && x.skill?.cast?.mode !== 'replace') count(); }, { owner: own });
+  battle.on('attack', (/** @type {{ attacker: Unit, spell?: number }} */ x) => { if (x.attacker === target && !(Number(x.spell) > 0) && !target.atkCastSkill) count(); }, { owner: own });
+  battle.on('skillCast', (/** @type {{ unit: Unit }} */ x) => { if (x.unit === target) count(); }, { owner: own });
 }
 
 /**

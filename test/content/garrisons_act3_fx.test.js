@@ -51,9 +51,9 @@ test('莎草 garrison_44 → 233: crossed swords over her at each skill start, o
   const h = fight({ s: [10, 4, { g: ['garrison_44_a', 'garrison_233_a'] }], f: [10, 5, {}] });
   const s = h.unit('s');
   assert.deepEqual(traitFx(h), []);
-  h.b.emit('skillStart', { unit: s, skill: s.skill, reason: 'test' });
+  h.b.emit('skillSucceed', { unit: s, skill: s.skill, reason: 'test' });
   assert.deepEqual(traitFx(h), [['tplfx', s.id, 'map_v079_buff03', null]]);
-  h.b.emit('skillStart', { unit: s, skill: s.skill, reason: 'test' });
+  h.b.emit('skillSucceed', { unit: s, skill: s.skill, reason: 'test' });
   assert.equal(traitFx(h).length, 2);
   done(h);
 });

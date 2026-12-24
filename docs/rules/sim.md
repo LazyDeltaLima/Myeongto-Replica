@@ -5466,6 +5466,17 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - golden: 전투·매치 시나리오가 넓게 움직였다(즉시형 스킬을 쓰는 오퍼레이터가 있는 판 모두).
 - 재발 방지: `test/sim/instant-cast.test.js` 「the SP recovery stops while the skill ability is cast」.
 
+## 스킬의 시작을 알리는 훅 셋 (2026-12-24)
+
+- **규칙**(공식 클라에서 확인): 스킬이 시작될 때 버프가 듣는 사건은 둘이다. **ON_SKILL_START**는 스킬 능력의 시전이 시작될 때(`BasicSkill.AssignData`가 능력의 `onCastStart`에 `OnSkillStart`를 걺 → `Character.OnSkillStart` → `BuffContainer.OnSkillStart`), **ON_SKILL_CAST_SUCCEED**는 시전이 성공해 SP를 쓴 바로 뒤(`BasicSkill.Cast` → `OnCastSucceed` → `Character.OnSkillCastSucceed` → `BuffContainer.OnSkillCastSucceed`)다. 능력을 바로 시전하는 스킬은 같은 틱에 START 다음 CAST_SUCCEED이고, 다음 공격으로 나가는 스킬(`NextAttackOrCombatSkill`·`ReplacementSkill`)은 SP를 쓸 때 CAST_SUCCEED, 그 공격의 휘두름이 시작될 때 START다.
+- **구현**: 훅 `skillCast` = ON_SKILL_START(`server/sim/skills.js _castStarts`), 훅 `skillSucceed` = ON_SKILL_CAST_SUCCEED(`_castSucceeds`), 훅 `skillStart`는 공식 사건이 아니라 엔진의 「스킬 효과가 시작됨」(키트 `onStart` 뒤 — 대체 시전은 타격 때)이다. 버프 사건을 옮긴 효과는 그 버프 템플릿의 `eventToActions` 키에 맞는 훅을 듣는다. 2026-12-24까지는 모두 `skillStart`를 들어, 다음 공격으로 나가는 스킬에서 START 효과가 SP를 쓴 순간(`spec.attack` 키트)이나 타격 뒤(대체 시전)에 돌았다 — 염국 단검(`act1vautochess_acarm024_buff`)의 공격력이 그 스킬의 타격에 안 걸렸다.
+- **옮긴 곳** — `skillCast`(ON_SKILL_START): 장비 `act3autochess_equip_acarm153`·`acarm152`(스킬 동안 두 배 `is_double` — 전에는 `skill.active`만 보아 SP를 쓰고 공격을 기다리는 동안에도 두 배였다)·`acarm154`·`acarm145`·`acarm137`, `act1autochess_acarm103_buff`의 짝 SP, `act1vautochess_acarm024_buff`; 맹약 `act3autochess_bond_eff_sargon_power`(사르곤 6의 流沙), `act1autochess_bond_eff_raid`(기습); 키트 `leizi2_t_1[atk_up]`·`leizi2_s_1[ready]`·`headb2_skill_judge`·`acpion_t_1`·`tocka_s2[trigger]`·`tocka_s3[trigger]`·`reckpr_t_1[listener]`·`snhunt_r[trigger_attack]`·`mantra_s_3[ally]`·`whitw2_e[attack_speed_up_after_skill]`. `skillSucceed`(ON_SKILL_CAST_SUCCEED): 장비 `act2autochess_equip_acarm119_global_buff`·`act3autochess_equip_acarm148_global_buff`, 적 장비 `enemy_vtmstr_equip_B_disarm[char]`, 주둔 `act1autochess_gar_event_useskill`, 맹약 `act1autochess_bond_eff_sargon`·`act2autochess_bond_eff_sargon[share]`·`act3autochess_bond_eff_kazimierz_power`·`act3autochess_bond_eff_victoria_power`, 키트 `swire2_t_1`.
+- **ON_ABILITY_START를 세는 둘**(`act3autochess_equip_acarm151_global_buff`, 광조의 아군 쪽 `server/sim/damage.js rampageAlly`)은 `skillCast` 한 번 + 그 시전의 휘두름이 아닌 `attack`으로 센다(능력 하나에 한 번).
+- `skillStart`에 남은 것은 공식 스킬 사건을 옮긴 것이 아닌 것뿐이다(탄약 스킬의 탄 수, 키트 자신의 상태·표시, 직군 특성의 스킬 중 상태) — 목록과 이유는 아래 시험의 `STAYS`.
+- [추정·미조사] 등장할 때 시전되는 패시브(`spec.affecting`: 스와이어 디 엘리건트 위트(`char_1033_swire2`) S1·S2)는 `skillCast`만 내고 `skillSucceed`는 내지 않는다 — `AppearSkill`이 `BasicSkill.Cast`를 거치는지는 읽지 않았다.
+- golden: 다음 공격으로 나가는 스킬을 쓰는 오퍼레이터가 위 효과를 가진 전투·매치 시나리오와 규정 시나리오가 움직였다.
+- 재발 방지: `test/sim/skill-event-hooks.test.js`(세 훅의 때, 염국 단검 + 시(`char_2015_dusk`) S1, `skillStart`를 듣는 곳의 전수 목록 `STAYS`).
+
 ## 규정 전략 (2026-11-11)
 
 규정(`act3autochess`)의 전략 61개는 시즌 전용 `data/seasons/act3autochess/bands.json`으로 돈다. 처리기는 지난 시즌처럼 버프 키로 고른다(`content/bands/meta.js`·`bands/battle.js`). `node tools/season-coverage.mjs act3autochess`의 `bands` 줄이 키마다 처리 여부를 보여 준다(액티브 지령 말고는 모두 ok — 2026-11-12).
@@ -5699,8 +5710,8 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `IfNot`·`AlwaysNext`만 예외, research 쪽 INDEX의 `ActionUtil.RunActions`), CN 버프 표 행 `value` 100·`attack_speed` 50·`value_add` 50·`value_max` 600·발동
   1초, `ep_breakbuff_table` ANGER 15/15(관리자 쪽 버프 표 조사 「CN 표」). 수치는 CN 버프 표라 12-02 표에서 다시 대조한다. 계산된 값: 공식 클라는 피해
   조정값을 방어 계산 뒤에 만들고(`Modifier.NewDamageModifierAfterCalculate`) ON_TAKE_DAMAGE가 그 값을 본다.
-- [추정·엔진: 능력 한 번 = 엔진의 `attack` 훅 한 번(같은 능력의 뒤 타격 `spell` > 0 빼고) + 공격으로 치지 않는 스킬 시전(`skillStart`, 'replace' 시전은
-  그 공격에서 셈) — 공식의 능력 계열을 엔진의 두 사건으로 옮김]. [추정·엔진: `takeDamage`의 자리 — 공식은 보호막(`BlockDamage`)도 같은 ON_TAKE_DAMAGE의
+- [추정·엔진: 능력 한 번 = 엔진의 `attack` 훅 한 번(같은 능력의 뒤 타격 `spell` > 0 빼고) + 스킬 능력의 시전(`skillCast`; 다음 공격으로 나가는 시전은
+  그 능력 하나라 그 `attack`은 다시 세지 않음 — 2026-12-24까지 `skillStart`로 세어 `spec.attack` 시전은 둘, 'replace' 시전은 0이었다) — 공식의 능력 계열을 엔진의 두 사건으로 옮김]. [추정·엔진: `takeDamage`의 자리 — 공식은 보호막(`BlockDamage`)도 같은 ON_TAKE_DAMAGE의
   버프 차례라 정해진 앞뒤가 없음, 엔진은 보호막 앞]. 마비로 끊기는 능력 거르기(`FilterByAbilityIgnorePalsyInterrupt`)는 오퍼레이터에게 마비가 없어 두지 않음.
   원소 손상 치료 대상(`targeting.js elemTaken`, `queries.js`의 원소 부상 아군, 해럴드·에이야퍄들라 더 크비트 아스카 키트의 원소 부하)도 광조 게이지를 센다.
 - 재발 방지: `test/sim/rampage-ally.test.js`(폭발 수치·첫 발동·능력마다 +50·같은 능력 한 번·최대 600·끝나면 훅이 떠남·질의·끝 훅, 실제 평타 길, `takeDamage`가

@@ -56,12 +56,36 @@ test('the briefing\'s 临界 box: the rules in force at the step, the co-op or s
   const box = AscensionRulesInfo({ info: coop });
   assert.ok(classes(box).includes('crs') && classes(box).includes('crs--asc'), 'the custom rules box\'s part in the 临界 colour');
   assert.equal(textOf(find(box, 'crs__h')).replace('CRITICAL RULES', ''), '临界临界4阶规则');
-  const items = [...walk(box)].filter((n) => classes(n).includes('crs__i'));
+  const all = [...walk(box)].filter((n) => classes(n).includes('crs__i'));
+  assert.deepEqual(all.slice(0, 2).map(textOf), ['共通第4、7、10回合的休整期各选择一张敌人强化卡和一件藏品', '共通领袖限伤放宽：单次造成 300,000 以上的伤害按 300,000 计算'],
+    `the two rules every step has, first (maintainer decision 2026-12-24, ${RULE})`);
+  const items = all.slice(2);
   assert.deepEqual(items.map(textOf), ['1阶敌方攻击力 +10%、生命值 +8%（领袖除外）', '3阶敌方攻击力 +5%', '4阶领袖生命值 ×1.4']);
   const drawn = [...walk(MatchInfo({ model: model(PUB) }))].filter((n) => n.type === AscensionRulesInfo);
   assert.equal(drawn.length, 1, 'MatchInfo draws the box where a 自定义 match has its custom rules');
   const en = JSON.parse(read('public/i18n/en.json')), ko = JSON.parse(read('public/i18n/ko.json'));
-  for (const k of ['临界{n}阶规则', '临界 {n}阶', '临界']) assert.ok(en[k] && ko[k], `${k}: en and ko`);
+  for (const k of ['共通', '第{rounds}回合的休整期各选择一张敌人强化卡和一件藏品', '{label}：单次造成 {n} 以上的伤害按 {n} 计算', '临界{n}阶规则', '临界 {n}阶', '临界']) assert.ok(en[k] && ko[k], `${k}: en and ko`);
+});
+
+test('the 助力 disc\'s tooltip adds the 临界 second stage in a 临界 match only, not another bond\'s', () => {
+  const tips = (pub) => {
+    const model = matchInfoModel(pub, { bonds: data.list('bonds'), chess: (id) => data.lookup('chess', id) });
+    const rows = [...walk(MatchInfo({ model }))].filter((n) => typeof n.type === 'function' && n.props?.bonds);
+    const out = {};
+    for (const row of rows) {
+      for (const tip of [...walk(row.type(row.props))].filter((n) => n.props?.text !== undefined && n.props?.children)) {
+        const id = [...walk(tip.props.children)].find((n) => n.props?.['data-bond'])?.props['data-bond'];
+        out[id] = tip.props.text;
+      }
+    }
+    return out;
+  };
+  const asc = tips(PUB);
+  assert.equal(typeof asc.deputShip, 'object', `maintainer decision 2026-12-24, ${RULE}`);
+  const rule = [...walk(asc.deputShip)].map((n) => n.props?.text).find((x) => typeof x === 'string');
+  assert.match(rule, /层数达到30层后.*\(10\+0\.3×层数\)/);
+  assert.ok(Object.entries(asc).every(([id, v]) => id === 'deputShip' || typeof v === 'string'), 'the other discs keep their tooltip');
+  assert.equal(typeof tips({ ...PUB, ascension: undefined }).deputShip, 'string');
 });
 
 test('the difficulty tags name a 临界 match 「临界 An」 in the 临界 colour', () => {

@@ -207,7 +207,7 @@ export default {
             unit.mem.coins = 0;
             if (unit.skill?.kind === 'passive') addCoins(battle, unit, num(t0.sp, 1));
           }, { owner: unit });
-          battle.on('skillStart', (ctx) => { if (ctx.unit === unit && unit.skill?.kind !== 'passive') addCoins(battle, unit, num(t0.sp, 1)); }, { owner: unit });
+          battle.on('skillSucceed', (ctx) => { if (ctx.unit === unit && unit.skill?.kind !== 'passive') addCoins(battle, unit, num(t0.sp, 1)); }, { owner: unit });
         } },
         { install(battle, unit) { // 破财消灾
           // the doubling cost restarts at 5 with every deployment: PRTS 备注 「再部署时重置本天赋费用消耗」 — the client buff

@@ -623,7 +623,7 @@ export function install(battle) {
     if (raid.length) {
       battle.every(RAID_POLL, () => { for (const st of raid) raidPoll(battle, st); });
       const member = (/** @type {Unit} */ u) => { const st = u && byPid[u.ownerId]; return st && st.tiers[ID.raid] && st.members[ID.raid].has(u) ? st : null; };
-      battle.on('skillStart', (/** @type {UnitEv} */ { unit: u }) => {
+      battle.on('skillCast', (/** @type {UnitEv} */ { unit: u }) => {   // ON_SKILL_START
         const st = member(u);
         if (!st) return;
         raidSkillBuff(battle, st, u);

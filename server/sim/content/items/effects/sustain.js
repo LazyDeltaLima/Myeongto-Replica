@@ -63,11 +63,14 @@ export const BUFFS = {
   act3autochess_equip_acarm152_global_buff: late(function act3_reaperBeak(battle, u, p, S) {
     const sc = num(p.heal_scale), dbl = num(p.can_double) > 0;
     if (!(sc > 0)) return;
+    let inSkill = false;   // is_double: ON_SKILL_START (the skill ability's cast) to ON_SKILL_FINISH
     S.on('damaged', (c) => {
       if (c.source !== u || c.type === 'element' || !(c.amount > 0) || c.target === u || !u.alive) return;
-      const k = dbl && u.skill && u.skill.active ? 2 : 1;
+      const k = dbl && inSkill && u.skill && u.skill.active ? 2 : 1;
       battle.heal(u, u, c.amount * sc * k, { self: true, ignoreHealFree: true });
     });
+    S.on('skillCast', (c) => { if (c.unit === u) inSkill = true; });
+    S.on('skillEnd', (c) => { if (c.unit === u) inSkill = false; });
   }),
   // 汲取者之心 (规程, act3autochess_equip_acarm153_global_buff; also 汲取者之镰): ATK +atk (MULTIPLIER, 直接乘算) and ASPD
   //   +attack_speed; [dot]: each second a 流失 of hp_ratio_base × max HP that never takes the last HP (DamageViaMaxHpRatio
@@ -75,12 +78,14 @@ export const BUFFS = {
   act3autochess_equip_acarm153_global_buff: late(function act3_reaperHeart(battle, u, p, S) {
     const atk = num(p.atk), as = num(p.attack_speed), loss = num(p.hp_ratio_base), dbl = num(p.can_double) > 0;
     const key = S.key('stats');
-    const k = () => (dbl && u.skill && u.skill.active ? 2 : 1);
+    // (is_double: from ON_SKILL_START — the skill ability's cast, not the SP of a cast that waits for the next attack — to ON_SKILL_FINISH)
+    let inSkill = false;
+    const k = () => (dbl && inSkill && u.skill && u.skill.active ? 2 : 1);
     const sync = () => S.buff(u, { key, mods: { aspd: as * k(), ...directMods({ atk: atk * k() }) }, refresh: 'replace', persist: true, allowDead: true });
     sync();
     if (dbl) {
-      S.on('skillStart', (c) => { if (c.unit === u) sync(); });
-      S.on('skillEnd', (c) => { if (c.unit === u) sync(); });
+      S.on('skillCast', (c) => { if (c.unit === u) { inSkill = true; sync(); } });
+      S.on('skillEnd', (c) => { if (c.unit === u) { inSkill = false; sync(); } });
     }
     if (loss > 0) {
       S.every(1, () => {
@@ -92,7 +97,7 @@ export const BUFFS = {
   // 汲取者之镰 (规程, act3autochess_equip_acarm154_global_buff): during each skill the carrier 无法被治疗 (HEAL_FREE, effect
   //   trap_acarm154_buff_01 — 'item:reaperScythe'); 汲取者之喙's heal goes through it
   act3autochess_equip_acarm154_global_buff: late(function act3_reaperScythe(battle, u, p, S) {
-    S.on('skillStart', (c) => { if (c.unit === u) S.buff(u, { key: 'item:reaperScythe', flags: { healFree: true }, visible: true, refresh: 'replace' }); });
+    S.on('skillCast', (c) => { if (c.unit === u) S.buff(u, { key: 'item:reaperScythe', flags: { healFree: true }, visible: true, refresh: 'replace' }); });
     S.on('skillEnd', (c) => { if (c.unit === u) battle.removeBuff(u, 'item:reaperScythe'); });
   }),
   // 歌利亚头盔: HP +init_max_hp; deploy with no operator on the tile in front ⇒ HP +ex_max_hp (until it leaves)

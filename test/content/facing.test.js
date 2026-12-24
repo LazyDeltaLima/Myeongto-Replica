@@ -139,7 +139,7 @@ test('魔王 (garrison_59): the operator "in front" is along its direction', () 
     });
     h.step(1);
     const u = h.unit('fr');
-    h.b.emit('skillStart', { unit: u, skill: u.skill, reason: 'test' });
+    h.b.emit('skillSucceed', { unit: u, skill: u.skill, reason: 'test' });
     return h.result().perPlayer.p1.layerGains.sargonShip;
   };
   const up = run('UP', [11, 4]);

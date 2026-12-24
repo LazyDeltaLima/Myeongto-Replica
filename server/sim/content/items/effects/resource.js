@@ -41,7 +41,7 @@ export const BUFFS = {
     }
     if (!as) return;
     const key = S.key('skillAspd');
-    S.on('skillStart', (c) => { if (c.unit === u) S.buff(u, { key, mods: { aspdPct: as }, refresh: 'replace' }); });
+    S.on('skillCast', (c) => { if (c.unit === u) S.buff(u, { key, mods: { aspdPct: as }, refresh: 'replace' }); });   // ON_SKILL_START
     S.on('skillEnd', (c) => { if (c.unit === u) battle.removeBuff(u, key); });
   }),
   // 迅捷作战粮: on deploy SP += sp_each_person × (1 + other operators sharing a bond). The client's

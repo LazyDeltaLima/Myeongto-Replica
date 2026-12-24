@@ -293,7 +293,7 @@ test('规程 卡西米尔 6: for 30 s after the deployment or a skill, a member\
   h.run(30.1);
   h.b.dealDamage(k0, e, { amount: 1, type: 'phys' });
   assert.equal(tagged(h, 'bond:kazimierz').length, 1, 'over after 30 s');
-  h.b.emit('skillStart', { unit: k0, skill: k0.skill, reason: 'test' });
+  h.b.emit('skillSucceed', { unit: k0, skill: k0.skill, reason: 'test' });
   h.b.dealDamage(k0, e, { amount: 1, type: 'phys' });
   assert.equal(tagged(h, 'bond:kazimierz').length, 2, 'a skill opens it again');
   // the field's deployments: 6 × 20 % ≤ 50 % at 0 layers
@@ -484,24 +484,24 @@ test('洛洛\'s 维多利亚 6 (_2): a member\'s skill lends its equipment to th
   const b = h.b;
   const [v0, v1, t0, t1] = [h.unit('v0_a'), h.unit('v1_a'), h.unit('t0_a'), h.unit('t1_a')];
   close(t0.s.atk, 1000, 1e-6, 'before the cast:');
-  b.emit('skillStart', { unit: v0 });
+  b.emit('skillSucceed', { unit: v0 });
   close(t0.s.atk, 1150, 1e-6, 'the hammer lent:');
   close(t1.s.atk, 1000, 1e-6, 'outside the 3×3:');
   assert.deepEqual(itemGrants(b, t0).map((g) => [g.id, g.lent]), [[HAMMER, true]]);
   assert.ok(!itemGrants(b, h.unit('v1_a')).some((g) => g.lent), 'v1 (two tiles away) gets nothing');
   // EXTEND: 20 s on, a second cast refills 35 s; an operator that came near meanwhile is not reached
   h.run(20);
-  b.emit('skillStart', { unit: v0 });
+  b.emit('skillSucceed', { unit: v0 });
   h.run(34);
   close(t0.s.atk, 1150, 1e-6, 'refilled at 20 s, still lent at 54 s:');
   h.run(1.2);
   close(t0.s.atk, 1000, 1e-6, 'over 35 s after the second cast:');
   // the lender's knock-out takes the loan back at once; a member without equipment lends nothing
-  b.emit('skillStart', { unit: v0 });
+  b.emit('skillSucceed', { unit: v0 });
   close(t0.s.atk, 1150);
   b.kill(v0);
   close(t0.s.atk, 1000, 1e-6, 'its knock-out ends the loan:');
-  b.emit('skillStart', { unit: h.unit('v2_a') });
+  b.emit('skillSucceed', { unit: h.unit('v2_a') });
   assert.ok(!b.allyUnits.some((u) => itemGrants(b, u).some((g) => g.lent)), 'no equipment, no loan');
   // the damage scale of both directions: equipped members only
   assert.ok(v1.buffs.some((x) => x.key === 'bond:victoria'));
@@ -515,11 +515,11 @@ test('维多利亚 6: without 洛洛 the season\'s equipment ATK and no loan; �
   const list = [...vic.map((id) => [id, ['victoriaShip']]), ['t0_a', ['sargonShip']]];
   const units = [...vic.map((id, i) => ({ chessId: id, row: 10, col: 3 + 2 * i, items: [HAMMER] })), { chessId: 't0_a', row: 11, col: 4 }];
   const own = fight(list, { victoriaShip: bondOn(6, 50) }, { units });
-  own.b.emit('skillStart', { unit: own.unit('v0_a') });
+  own.b.emit('skillSucceed', { unit: own.unit('v0_a') });
   close(own.unit('t0_a').s.atk, 1000, 1e-6, 'the season\'s direction lends nothing:');
   assert.ok(own.unit('v0_a').buffs.some((x) => x.key === 'bond:victoria:atk'), 'its equipment ATK');
   const five = fight(list, { victoriaShip: bondOn(5, 50) }, { bandId: 'band_victoria', units });
-  five.b.emit('skillStart', { unit: five.unit('v0_a') });
+  five.b.emit('skillSucceed', { unit: five.unit('v0_a') });
   close(five.unit('t0_a').s.atk, 1000, 1e-6, '5 members:');
 });
 
@@ -922,7 +922,7 @@ test('规程 萨尔贡 6: a member\'s skill start lays 流沙 on the nearest gro
   const run = (n) => {
     const h = fight(ids('s', n).map((id) => [id, ['sargonShip']]), { sargonShip: bondOn(n, L, [3, 6]) }, { enemies: [] });
     const s0 = h.unit('s0_a');
-    h.b.emit('skillStart', { unit: s0, skill: null, reason: 'test' });
+    h.b.emit('skillCast', { unit: s0, skill: null, reason: 'test' });
     const walk = [...s0.rangeKeys].filter((k) => h.b.grid.walkable(Math.floor(k / COLS), k % COLS));
     const k = walk.sort((a, b) => Math.hypot(Math.floor(a / COLS) - s0.tileR, (a % COLS) - s0.tileC) - Math.hypot(Math.floor(b / COLS) - s0.tileR, (b % COLS) - s0.tileC))[0];
     const e = h.spawn('e_dummy', { pos: [Math.floor(k / COLS), k % COLS] });

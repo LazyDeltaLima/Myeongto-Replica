@@ -60,7 +60,7 @@ test('莎草 garrison_44 → 233: each skill start gives the operator in front 2
     const h = fight({ ops: { s: [10, 4, { g: [`garrison_44_${q}`, `garrison_233_${q}`] }], f: [10, 5, {}], o: [11, 4, {}] } });
     const [s, f, o] = ['s', 'f', 'o'].map((id) => h.unit(id));
     const was = [sp(s), sp(f), sp(o)];
-    h.b.emit('skillStart', { unit: s, skill: s.skill, reason: 'test' });
+    h.b.emit('skillSucceed', { unit: s, skill: s.skill, reason: 'test' });
     assert.deepEqual([sp(s), sp(f), sp(o)].map((v, i) => v - was[i]), [0, n, 0], q);
     assert.equal(GB(`garrison_233_${q}`).sp, n);
     done(h);
@@ -357,7 +357,7 @@ test('garrison_49 / 237: sleep and stun on one target at once fire once (the cli
 });
 
 test('아미야 garrison_114 → 235: the operator in front gets +1 / +2 on each of its trait and equipment gains, past its cap; no one else', () => {
-  const skill = (h, u) => h.b.emit('skillStart', { unit: u, skill: u.skill, reason: 'test' });
+  const skill = (h, u) => h.b.emit('skillSucceed', { unit: u, skill: u.skill, reason: 'test' });
   for (const [q, extra] of [['a', 1], ['b', 2]]) {
     assert.equal(ACT3.garrisons[`garrison_235_${q}`].bb.extra_cnt, extra);
     // facing RIGHT: 아미야 (10, 4) has (10, 5) in front; (11, 4) is beside her
@@ -464,7 +464,7 @@ test('莎草 233 gives the summon in front its SP; 归溟幽灵鲨 146 (a bond f
   const [p, g] = ['p', 'g'].map((id) => h.unit(id));
   const front = token(h, p, 10, 5), near = token(h, g, 12, 5);
   const was = [sp(front), sp(near)];
-  h.b.emit('skillStart', { unit: p });
+  h.b.emit('skillSucceed', { unit: p });
   h.b.kill(g);
   assert.deepEqual([sp(front) - was[0], sp(near) - was[1]], [2, 0]);
   done(h);
@@ -541,7 +541,7 @@ test('莎草 (real match): each of her skill starts gives the summon on the tile
       const t = u && b.spawnToken(u, 'test_token', u.tileR, u.tileC + 1, { def: TOKEN_DEF });
       if (!t) return;
       const was = t.skill.sp;
-      b.emit('skillStart', { unit: u });
+      b.emit('skillSucceed', { unit: u });
       got ??= t.skill.sp - was;
     });
     return b;

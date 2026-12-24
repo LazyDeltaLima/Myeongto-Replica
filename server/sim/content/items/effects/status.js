@@ -59,7 +59,7 @@ export const BUFFS = {
     const pr = num(p.prob), dur = num(p.ab_buff_duration, 3);
     if (!(pr > 0 && dur > 0)) return;
     let on = false, passing = false;
-    S.on('skillStart', (c) => { if (c.unit === u) on = true; });
+    S.on('skillCast', (c) => { if (c.unit === u) on = true; });
     S.on('skillEnd', (c) => { if (c.unit === u) on = false; });
     S.on('deploy', (c) => { if (c.unit === u) on = false; });
     S.on('statusApplied', (c) => {
@@ -90,7 +90,7 @@ export const BUFFS = {
   act3autochess_equip_acarm148_global_buff: late(function act3_guardSystem(battle, u, p, S) {
     const r = num(p.range_radius, 1), d = num(p.attract_duration, 3);
     if (!(d > 0)) return;
-    S.on('skillStart', (c) => {
+    S.on('skillSucceed', (c) => {
       if (c.unit !== u || !onField(u)) return;
       for (const e of battle.foesInColliderRadius(u.x, u.y, r)) battle.applyStatus(e, 'attract', { duration: d, source: u, point: [u.tileR, u.tileC] });
       tplFx(battle, u, 'trap_acarm148_buff', u);

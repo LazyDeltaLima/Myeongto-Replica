@@ -1071,6 +1071,7 @@ export class SkillRuntime {
       if (!this.pending && this._replacesAttack()) {
         this.pending = true;
         this._replace = { reason };
+        this._castSucceeds(reason);
         return true;
       }
     }
@@ -1086,6 +1087,7 @@ export class SkillRuntime {
     if (this.pending) this._attackCast = reason;
     else this._castStarts(reason);
     this._call('onStart', { reason });
+    this._castSucceeds(reason);
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
     b._buffCheck(u);   // OnSkillStart (battle/status.js _buffCheck)
     // bullets added in skillStart (拉特兰's round(ammo × (0.05 + 0.015 × layers)), 逃犯引渡手续, talents): the bar's full mark
@@ -1327,6 +1329,20 @@ export class SkillRuntime {
   _castStarts(reason) {
     const b = this.battle;
     if (b._hooks.skillCast) b.emit('skillCast', { unit: this.unit, skill: this, reason });
+  }
+
+  /**
+   * The cast succeeded: the hook 'skillSucceed', the client's ON_SKILL_CAST_SUCCEED (`BasicSkill.Cast` → `OnCastSucceed` →
+   * `Character.OnSkillCastSucceed` → the buffs' event) — right after the SP is spent, also for a cast that waits for the
+   * unit's next attack (its ability, and so 'skillCast', starts later, with that attack). A cast that casts its ability
+   * at once raises ON_SKILL_START first: 'skillCast', the kit's `onStart`, then this.
+   * The older hook 'skillStart' is the sim's own "the skill's effect has started" (after `onStart`: at the strike of a
+   * 'replace' cast) — no client event; a listener that stands for a buff event takes one of the two above.
+   * @param {string} reason
+   */
+  _castSucceeds(reason) {
+    const b = this.battle;
+    if (b._hooks.skillSucceed) b.emit('skillSucceed', { unit: this.unit, skill: this, reason });
   }
 
   /** The attack that is this cast's (`spec.attack`) starts (ai.js updateAlly). */

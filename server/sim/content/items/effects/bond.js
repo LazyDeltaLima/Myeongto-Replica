@@ -167,7 +167,8 @@ export const BUFFS = {
       if (u.skill && u.alive) u.skill.gainSp(num(p.sp), 'item', false, { ignoreLock: true });
       tplFx(battle, u, 'bond_charge_battle_01', u); // act1autochess_acarm103_buff ON_SKILL_FINISH, after ModifySp
     });
-    S.on('skillStart', (c) => {
+    // (ON_SKILL_START: the skill ability's cast)
+    S.on('skillCast', (c) => {
       if (c.unit !== u || !partner || !memberOf(battle, u, 'sargonShip') || !carries(battle, u, partner)) return;
       const n = num(p.addition_sp);
       if (!(n > 0)) return;

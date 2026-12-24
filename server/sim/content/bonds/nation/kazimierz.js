@@ -143,7 +143,7 @@ function installKazimierzAct3(battle, pid, bb, members) {
   const until = new Map();
   // [ex_damage] (EXTEND): from the member's arrival (kazimierz_power ON_BUFF_START) and every skill cast
   for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ { unit }) => { if (memberSet.has(unit)) until.set(unit, battle.time + dur); });
-  battle.on('skillStart', (/** @type {SkillEv} */ { unit }) => { if (memberSet.has(unit)) until.set(unit, battle.time + dur); });
+  battle.on('skillSucceed', (/** @type {SkillEv} */ { unit }) => { if (memberSet.has(unit)) until.set(unit, battle.time + dur); });   // ON_SKILL_CAST_SUCCEED
   const onDmg = (/** @type {DamagedEv} */ c) => {
     const u = /** @type {Unit} */ (c.source), t = c.target, dmg = c.dmg;
     if (!isFoe(t) || !dmg || isElement(c) || isAddition(dmg) || isHpLoss(dmg) || battle.time > (until.get(u) ?? -Infinity) + 1e-9) return;

@@ -2169,7 +2169,7 @@ function equipHooks(b) {
   const st = stOf(b);
   if (st.wands) return st.wands;
   const wands = st.wands = new Map();
-  b.on('skillStart', (c) => { const w = wands.get(c.unit); if (w && c.unit.findBuff(HELD_BUFF[WAND_KEY])) w.armed = true; });
+  b.on('skillSucceed', (c) => { const w = wands.get(c.unit); if (w && c.unit.findBuff(HELD_BUFF[WAND_KEY])) w.armed = true; });
   b.on('damaged', (c) => {
     const u = c.source, t = c.target;
     const w = u && wands.get(u);

@@ -5484,7 +5484,7 @@ test('阿利斯泰尔 冲击式施术单元 held: after each skill the first hit
   const hit = () => h.b.dealDamage(u, o, { amount: 10, type: 'arts' });
   hit();
   assert.equal(zaps.length, 0, 'not armed before a skill');
-  h.b.emit('skillStart', { unit: u, skill: null, reason: 'test' });
+  h.b.emit('skillSucceed', { unit: u, skill: null, reason: 'test' });
   hit(); hit();                                         // the first hit opens the window; the second lies in it
   assert.equal(zaps.length, 2);
   assert.ok(zaps.every((z) => z.source === null && z.type === 'arts' && z.amount === tb('enemy_10030_vtwand', '2.value')), '800 无来源 arts');
@@ -5495,7 +5495,7 @@ test('阿利斯泰尔 冲击式施术单元 held: after each skill the first hit
   h.run(0.2);
   hit();
   assert.equal(zaps.length, 2, 'the 0.1 s window is over');
-  h.b.emit('skillStart', { unit: u, skill: null, reason: 'test' });
+  h.b.emit('skillSucceed', { unit: u, skill: null, reason: 'test' });
   h.run(0.5);
   hit();
   assert.equal(zaps.length, 3, 'each skill arms it again; the window opens at the first hit, not at the cast');

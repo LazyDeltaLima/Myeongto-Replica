@@ -196,7 +196,8 @@ function fireStatus(battle, it, target) {
 export const EVENTS = {
   act1autochess_gar_event_useskill(battle, list) {
     const m = byUnit(list);
-    battle.on('skillStart', (/** @type {UnitEv} */ { unit }) => {
+    // (ON_SKILL_CAST_SUCCEED)
+    battle.on('skillSucceed', (/** @type {UnitEv} */ { unit }) => {
       const arr = m.get(unit);
       if (arr) for (const it of arr) fire(battle, it);
     });

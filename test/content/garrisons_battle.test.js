@@ -42,7 +42,7 @@ function battle({ units, bonds = {}, enemies = [], edefs = {}, kind, seed = 3, p
   h.step(1);
   return h;
 }
-const skill = (h, u) => h.b.emit('skillStart', { unit: u, skill: u.skill, reason: 'test' });
+const skill = (h, u) => h.b.emit('skillSucceed', { unit: u, skill: u.skill, reason: 'test' });
 const alwaysHit = (h) => { h.b.rng = Object.assign(() => 0, h.b.rng); };
 
 /**

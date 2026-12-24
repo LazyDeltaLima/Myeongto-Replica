@@ -110,8 +110,10 @@ export const BUFFS = {
     };
     S.on('deploy', (c) => { if (c.unit === u) fresh(); });
     S.on('rejoin', (c) => { if (c.unit === u) { seq = null; fresh(); } });
-    S.on('attack', (c) => { if (c.attacker === u) started(); });
-    S.on('skillStart', (c) => { if (c.unit === u) started(); });
+    // ON_ABILITY_START: one per ability — an attack, or a skill ability's cast ('skillCast'; a cast that goes out as the
+    // attack is that one ability: its 'attack' is not counted again)
+    S.on('attack', (c) => { if (c.attacker === u && !u.atkCastSkill) started(); });
+    S.on('skillCast', (c) => { if (c.unit === u) started(); });
   }),
   // 炎国短刀: each skill start +atk (≤ atk_buff_cnt stacks) — one 直接乘算 bonus of atk × stacks. Client buff template
   // act1vautochess_acarm024_buff (this season's eff_acarm040 attaches it under the other mode's name): ON_SKILL_START Dice(prob),
@@ -133,7 +135,7 @@ export const BUFFS = {
     };
     S.on('deploy', (c) => { if (c.unit === u) fresh(); });
     S.on('rejoin', (c) => { if (c.unit === u) { seq = null; fresh(); } });
-    S.on('skillStart', (c) => {
+    S.on('skillCast', (c) => {
       if (c.unit !== u) return;
       fresh();
       if (!chance(battle, num(p.prob, 1)) || n >= cap) return;

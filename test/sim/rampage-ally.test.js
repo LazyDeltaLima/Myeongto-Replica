@@ -69,10 +69,15 @@ test('狂躁 on an operator: each attack / skill ability cast adds 50 to the per
   assert.equal(lock.data.value, R.dps + 2 * R.dpsAdd, 'a later spell of the same ability is no new one ([mark])');
   h.b.emit('attack', { attacker: other, targets: [], isSkill: false });
   assert.equal(lock.data.value, R.dps + 2 * R.dpsAdd, 'another unit\'s attack');
-  h.b.emit('skillStart', { unit: w, skill: { cast: { mode: 'replace' } }, reason: 'test' });
-  assert.equal(lock.data.value, R.dps + 2 * R.dpsAdd, 'a replace cast counts as its attack');
   h.b.emit('skillStart', { unit: w, skill: { cast: null }, reason: 'test' });
-  assert.equal(lock.data.value, R.dps + 3 * R.dpsAdd, 'a skill cast');
+  h.b.emit('skillSucceed', { unit: w, skill: { cast: null }, reason: 'test' });
+  assert.equal(lock.data.value, R.dps + 2 * R.dpsAdd, 'the SP spent is no ability start');
+  h.b.emit('skillCast', { unit: w, skill: { cast: null }, reason: 'test' });
+  assert.equal(lock.data.value, R.dps + 3 * R.dpsAdd, 'a skill ability\'s cast');
+  w.atkCastSkill = true;
+  attack({ isSkill: true });
+  w.atkCastSkill = false;
+  assert.equal(lock.data.value, R.dps + 3 * R.dpsAdd, 'the attack of a cast that goes out as the attack is that same ability');
   h.run(1.01);
   assert.equal(Math.round(ticksOn(h, w).at(-1).amount), R.dps + 3 * R.dpsAdd, 'the next second deals the raised value');
   for (let i = 0; i < 20; i++) attack();

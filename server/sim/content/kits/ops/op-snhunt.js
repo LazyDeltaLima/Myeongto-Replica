@@ -52,7 +52,7 @@ export default {
         }),
       },
       talents: [{ install(battle, unit) {
-        battle.on('skillStart', (ctx) => {
+        battle.on('skillCast', (ctx) => {   // snhunt_r[trigger_attack] ON_SKILL_START
           if (ctx.unit !== unit) return;
           // cast on the enemy about to be shot (S2's own shots leave a little later, at their frame)
           const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;

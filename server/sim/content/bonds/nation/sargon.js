@@ -56,7 +56,7 @@ function installSargon(battle, pid, bb, members, { atk }) {
     else battle.removeBuff(u, 'bond:sargon:atk');
   };
   const lend = narant && six ? shareEquipment(battle, share) : null;
-  battle.on('skillStart', (/** @type {SkillEv} */ { unit }) => {
+  battle.on('skillSucceed', (/** @type {SkillEv} */ { unit }) => {   // ON_SKILL_CAST_SUCCEED
     if (!memberSet.has(unit)) return;
     const L = S.bondLayers(battle, pid, 'sargonShip');
     const dur = num(main.base_time, 0) + num(main.time_per_stack, 0) * L;
@@ -223,7 +223,7 @@ function installSand(battle, pid, bb, members) {
   const on = new Map();
   const key = `bond:sargon:sand:${pid}`;
   const L = () => S.bondLayers(battle, pid, 'sargonShip');
-  battle.on('skillStart', (/** @type {SkillEv} */ { unit }) => {
+  battle.on('skillCast', (/** @type {SkillEv} */ { unit }) => {   // ON_SKILL_START
     if (!memberSet.has(unit) || !S.onField(unit)) return;
     casting.add(unit);
     const k = sandTile(battle, unit, tiles);

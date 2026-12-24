@@ -283,11 +283,11 @@ test('娜仁图亚\'s 萨尔贡 6 in battle: the default season\'s ATK stacks, n
   const swapped = run('band_sargon');
   assert.ok(templateNumbers('sargonShip', 'act1autochess_bond_eff_sargon', swapped.b, 'p1'));
   assert.equal(templateNumbers('sargonShip', 'act3autochess_bond_eff_sargon_power', swapped.b, 'p1'), null);
-  swapped.b.emit('skillStart', { unit: swapped.unit('sg0_a') });
+  for (const ev of ['skillCast', 'skillSucceed']) swapped.b.emit(ev, { unit: swapped.unit('sg0_a') });
   assert.ok(swapped.unit('sg1_a').buffs.some((b) => b.key === 'bond:sargon:atk'), 'the 6-tier ATK stack of the default season');
   const own = run(null);
   assert.ok(templateNumbers('sargonShip', 'act3autochess_bond_eff_sargon_power', own.b, 'p1'));
-  own.b.emit('skillStart', { unit: own.unit('sg0_a') });
+  for (const ev of ['skillCast', 'skillSucceed']) own.b.emit(ev, { unit: own.unit('sg0_a') });
   assert.ok(!own.unit('sg1_a').buffs.some((b) => b.key === 'bond:sargon:atk'));
 });
 

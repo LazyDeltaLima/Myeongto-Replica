@@ -519,7 +519,8 @@ const BY_ITEM = {
     const aspdMul = a ? num(a.attack_speed, 1) : 1, moveMul = a ? num(a.move_speed, 1) : 1;
     const auraKey = S.key('aura'), comboKey = S.key('combo');
     let until = -Infinity, combo = false, doomed = false;
-    S.on('skillStart', (c) => {
+    // (ON_SKILL_CAST_SUCCEED)
+    S.on('skillSucceed', (c) => {
       if (c.unit !== u || !memberOf(battle, u, 'kazimierzShip')) return;
       until = battle.time + win;
       if (partner && carries(battle, u, partner) && c.skill && c.skill.isTimed) {

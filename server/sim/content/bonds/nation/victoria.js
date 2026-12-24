@@ -73,7 +73,7 @@ function installVictoriaAct3(battle, pid, bb, members) {
     for (const t of targets) if (items.lendItemEffects(battle, u, t, { maxTier: Infinity, duration }) > 0) n++;
     return n;
   };
-  battle.on('skillStart', (/** @type {SkillEv} */ { unit }) => {
+  battle.on('skillSucceed', (/** @type {SkillEv} */ { unit }) => {   // ON_SKILL_CAST_SUCCEED
     if (!lenders.has(unit) || !S.onField(unit)) return;
     const L = S.bondLayers(battle, pid, 'victoriaShip');
     const duration = Math.min(num(bb.share_equip_duration_max, Infinity),

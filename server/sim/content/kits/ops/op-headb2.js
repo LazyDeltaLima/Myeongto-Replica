@@ -276,7 +276,7 @@ export default {
             }
           };
           battle.every(TIDE_IV, give, { owner: unit });
-          battle.on('skillStart', (c) => { if (c.unit === unit) give(); }, { owner: unit });
+          battle.on('skillCast', (c) => { if (c.unit === unit) give(); }, { owner: unit });   // headb2_skill_judge ON_SKILL_START
           battle.on('skillEnd', (c) => {
             if (c.unit !== unit) return;
             for (const o of battle.allyUnits) { const b = /** @type {BuffRec | null} */ (o.findBuff(TIDE_KEY)); if (b && b.source === unit) battle.removeBuff(o, b); }

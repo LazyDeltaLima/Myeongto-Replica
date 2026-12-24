@@ -127,7 +127,7 @@ export default {
             unit.mem.acpionCasts = 0;
             battle.addBuff(unit, { key: 'acpion:boundless', mods: { spRecoveryFlat: per }, tags: ['talent'] });
           }, { owner: unit });
-          battle.on('skillStart', ({ unit: u }) => {
+          battle.on('skillCast', ({ unit: u }) => {   // acpion_t_1 ON_SKILL_START
             if (u !== unit) return;
             unit.mem.acpionCasts = (unit.mem.acpionCasts ?? 0) + 1;
             if (unit.mem.acpionCasts >= cnt) battle.removeBuff(unit, 'acpion:boundless');

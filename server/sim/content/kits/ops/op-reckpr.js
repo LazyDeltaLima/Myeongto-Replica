@@ -34,7 +34,7 @@ export default {
         }),
       }),
       talents: [{ install(battle, unit) { // 学成于聚
-        battle.on('skillStart', (c) => {
+        battle.on('skillCast', (c) => {   // reckpr_t_1[listener] ON_SKILL_START
           const a = c.unit;
           if (a === unit || !isOp(a) || !on(unit) || !inRange(unit, a)) return;
           if (num(t0.prob, 1) < 1 && !battle.rng.chance(num(t0.prob, 1))) return;

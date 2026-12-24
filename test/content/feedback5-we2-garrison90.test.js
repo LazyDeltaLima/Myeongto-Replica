@@ -20,7 +20,7 @@ function field(gid, bonds) {
   h.step(1);
   return h;
 }
-const skill = (h) => h.b.emit('skillStart', { unit: h.unit('op'), skill: h.unit('op').skill, reason: 'test' });
+const skill = (h) => h.b.emit('skillSucceed', { unit: h.unit('op'), skill: h.unit('op').skill, reason: 'test' });
 const gains = (h) => ({ ...h.result().perPlayer.p1.layerGains });
 
 test('#30 塑心 garrison_90: at most 10 (elite 20) layers per battle in all, even when the highest bond changes', () => {

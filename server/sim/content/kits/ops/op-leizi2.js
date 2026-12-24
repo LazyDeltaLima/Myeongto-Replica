@@ -325,8 +325,11 @@ export default {
             if (c.unit !== unit) return;
             battle.removeBuff(unit, LIFTOFF_KEY);
             unit.mem.leiziLandUntil = battle.time + (LANDING[/** @type {keyof typeof LANDING} */ (unit.skill?.id)] ?? 0);
-            if (skillUp !== 1) battle.addBuff(unit, { key: SKILL_UP_KEY, mods: { atkScaleMul: skillUp }, tags: ['talent'] });
           }, { owner: unit, priority: 50 });
+          // (leizi2_t_1[atk_up]: ON_SKILL_START)
+          battle.on('skillCast', (c) => {
+            if (c.unit === unit && skillUp !== 1) battle.addBuff(unit, { key: SKILL_UP_KEY, mods: { atkScaleMul: skillUp }, tags: ['talent'] });
+          }, { owner: unit });
           battle.on('skillEnd', (c) => {
             if (c.unit !== unit) return;
             battle.removeBuff(unit, SKILL_UP_KEY);
@@ -392,7 +395,7 @@ export default {
           };
           battle.every(0.1, marks, { owner: unit });
           // (leizi2_s_1[ready] triggers the controller at the skill's start)
-          battle.on('skillStart', (c) => { if (c.unit === unit) marks(); }, { owner: unit });
+          battle.on('skillCast', (c) => { if (c.unit === unit) marks(); }, { owner: unit });
         }
         if (id === S2) {
           // S2's edge line follows every change of her attack range while it shows (the client's RangeLineEffectHandler

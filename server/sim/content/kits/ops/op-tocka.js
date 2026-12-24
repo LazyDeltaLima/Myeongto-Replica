@@ -392,13 +392,13 @@ export default {
           }, { owner: unit, priority: -100 });
         }
         if (sid === S2) {
-          battle.on('skillStart', (c) => {
+          battle.on('skillCast', (c) => {   // tocka_s2[trigger] ON_SKILL_START
             const fx = c.unit && own(c.unit, S2_FX, unit);
             if (fx) s2Fire(battle, unit, c.unit, fx, b2, t1);
           }, { owner: unit });
         }
         if (sid === S3) {
-          battle.on('skillStart', (c) => { if (c.unit && c.unit !== unit && own(c.unit, S3_FX, unit)) s3Fire(battle, unit, c.unit, b3, t1, hasT2); }, { owner: unit });
+          battle.on('skillCast', (c) => { if (c.unit && c.unit !== unit && own(c.unit, S3_FX, unit)) s3Fire(battle, unit, c.unit, b3, t1, hasT2); }, { owner: unit });
           // S3Passive ends with her: her S3 effect leaves every ally
           battle.on('death', (c) => {
             if (c.unit !== unit) return;

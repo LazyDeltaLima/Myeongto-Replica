@@ -387,7 +387,7 @@ export default {
           overflow(rec, n - room);
         }, { owner: unit });
         // 【麻痹付与】 when another operator on her range starts a skill
-        battle.on('skillStart', (ctx) => {
+        battle.on('skillCast', (ctx) => {   // mantra_s_3[ally] ON_SKILL_START
           const u = ctx.unit;
           if (u === unit || !u || u.kind !== 'op' || !s3On(unit) || !unit.rangeKeySet?.has(u.tileR * COLS + u.tileC)) return;
           grant(battle, unit);

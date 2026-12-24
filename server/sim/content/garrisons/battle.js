@@ -12,7 +12,7 @@
 //                       on the operator under the trait's garrison_key): 华法琳's garrison_95 stops at 7 / 14 layers per
 //                       battle however many grant it (PRTS 下半 3月27日更新#2: 「从 初始12/精锐24 降低至 初始7/精锐14」;
 //                       GitHub #175, PR #192 by @kukiC).
-//   layer events        act1autochess_gar_event_useskill (skillStart) · _selfkillenemy (kill, every check_cnt
+//   layer events        act1autochess_gar_event_useskill (skillSucceed) · _selfkillenemy (kill, every check_cnt
 //                       kills since its last deployment) ·
 //                       _selfdead (death 'killed'; texts with 替身 / 傀儡 also on every substitute ⇄ body swap: the
 //                       engine's dollSwap, never the 替身's knock-out — effects/events.js countsSwaps) · _consume_ammo (ammoUsed; range_id 0-1 self, 1-1 front tile,

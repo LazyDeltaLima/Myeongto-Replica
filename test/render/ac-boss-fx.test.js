@@ -207,7 +207,7 @@ function sandEvents() {
   const h = makeBattle({ data, seed: 3, bonds: { sargonShip: { count: 6, active: true, tier: 2, layers: 0 } }, enemies: [], autoFinish: false,
     units: ids.map((id, i) => ({ chessId: id, row: 10, col: 3 + i })) });
   h.step(2);
-  for (const id of ['s0_a', 's1_a']) h.b.emit('skillStart', { unit: h.unit(id), skill: null, reason: 'test' });
+  for (const id of ['s0_a', 's1_a']) h.b.emit('skillCast', { unit: h.unit(id), skill: null, reason: 'test' });
   h.step();
   return Object.assign(h.eventsOf('fx').filter((e) => e[1] === 'zone' && e[4]?.kind === 'sargonSand'), { battle: h.b });
 }

@@ -381,7 +381,7 @@ function whitw2(bb, chess, def) {
           u.skill.gainSp(cfg.sp, 'talent');
         });
         // elite: 首次触发技能后攻击速度+10
-        battle.on('skillStart', ({ unit: u }) => {
+        battle.on('skillCast', ({ unit: u }) => {   // whitw2_e[attack_speed_up_after_skill] ON_SKILL_START
           if (!cfg.as || !sira(u) || u.mem.siracusaHonor === u.deploySeq) return;
           u.mem.siracusaHonor = u.deploySeq;
           battle.addBuff(u, { key: 'whitw2:honor', mods: { aspd: cfg.as } });
