@@ -13,13 +13,14 @@ import { DataSource } from '../../server/sim/simdata.js';
 import { DATA, makeMatch, give, legalTileFor } from './harness.js';
 
 const STAFF = 'rogue_2_relic_fight_155', PULSE = 'rogue_2_relic_fight_42', STATUE = 'rogue_1_relic_m06', SILENCE = 'rogue_1_relic_a10', DICE = 'rogue_1_relic_a08',
-  TOKEN = 'rogue_1_relic_a04', AVENGER = 'rogue_1_relic_a25', TOTEM = 'rogue_3_relic_fight_26';
+  TOKEN = 'rogue_1_relic_a04', AVENGER = 'rogue_1_relic_a25', TOTEM = 'rogue_3_relic_fight_26',
+  FIRE = 'rogue_6_relic_fight_21';
 const V = (id) => ascensionRelic(id).values;
 const ASC = { difficulty: 'ABYSS', ruleset: 'ascension', ascension: 1, clientCombat: true, seed: 7 };
 const near = (a, b, what) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${what}: ${a}, not ${b}`);
 const hold = (ps, ...ids) => { ps.relics = ids.map((id) => ({ id, round: 4 })); };
 const battleOf = (spec) => createBattleFromSpec(JSON.parse(JSON.stringify(spec)), new DataSource(DATA, null), { recordEvents: false, quiet: true });
-const STATS = ['maxHp', 'atk', 'def', 'res', 'aspd', 'moveSpeed', 'physTakenMul', 'artsTakenMul', 'trueTakenMul'];
+const STATS = ['maxHp', 'atk', 'def', 'res', 'aspd', 'moveSpeed', 'physTakenMul', 'artsTakenMul', 'trueTakenMul', 'elemTakenMul', 'elementalTakenMul'];
 /** The enemies of a battle as they stand once spawned, in spawn order. */
 function enemiesOf(spec, seconds = 40) {
   const b = battleOf(spec), out = [];
@@ -33,6 +34,7 @@ function enemiesOf(spec, seconds = 40) {
 const EFFECT = {
   hp: (v) => ({ maxHp: 1 - v.hp }), atk: (v) => ({ atk: 1 - v.atk }), def: (v) => ({ def: 1 - v.def }), speed: (v) => ({ moveSpeed: 1 - v.speed }),
   phys: (v) => ({ physTakenMul: 1 + v.phys }), arts: (v) => ({ artsTakenMul: 1 + v.arts }), pure: (v) => ({ trueTakenMul: 1 + v.pure }),
+  elem: (v) => ({ elemTakenMul: 1 + v.elem, elementalTakenMul: 1 + v.elem }),
 };
 const mulOf = (id) => { const v = V(id), k = Object.keys(v).find((x) => x in EFFECT); return k ? EFFECT[k](v) : {}; };
 const aspdOf = (id) => V(id).enemyAspd ?? (id === STATUE ? V(id).aspd : 0);
@@ -59,7 +61,7 @@ test('a normal battle: every relic of the group on every enemy, nothing else mov
   hold(ps);
   const plain = enemiesOf(normalSpec(m, ps), 12);
   const group = ASCENSION_RELICS.filter((r) => r.weakensEnemies).map((r) => r.id);
-  assert.equal(group.length, 19);
+  assert.equal(group.length, 20);
   for (const id of group.filter((x) => x !== STAFF)) {
     hold(ps, id);
     const got = enemiesOf(normalSpec(m, ps), 12), mul = mulOf(id);
@@ -78,6 +80,31 @@ test('a normal battle: every relic of the group on every enemy, nothing else mov
   const [t] = enemiesOf(normalSpec(m, ps), 12);
   near(t.physTakenMul, plain[0].physTakenMul * (1 + V(AVENGER).phys + V('rogue_1_relic_a23').phys + V('rogue_1_relic_a24').phys), 'three Physical damage relics');
   near(t.artsTakenMul, plain[0].artsTakenMul * (1 + V('rogue_1_relic_a26').arts + V('rogue_1_relic_a27').arts), 'two Arts damage relics');
+  m.dispose();
+});
+
+test('冰中火: more in the gauge and more damage to HP — an attack\'s, a burst\'s — beside a 元素脆弱, no other damage', () => {
+  const { m } = atPrep({ mode: 'solo' });
+  const ps = m.alivePlayers()[0];
+  const run = (...ids) => {
+    hold(ps, ...ids);
+    const b = battleOf(normalSpec(m, ps));
+    while (!b.enemies.some((e) => e.alive && e.deployed)) b.step();
+    const e = b.enemies.find((x) => x.alive && x.deployed);
+    e.base.maxHp = e.hp = 1e6;
+    e.markDirty();
+    const lost = (dmg) => { const hp = e.hp; b.dealDamage(null, e, { amount: 100, canDodge: false, ...dmg }); return hp - e.hp; };
+    const out = [lost({ type: 'true' }), lost({ type: 'elemental' })];
+    b.dealDamage(null, e, { type: 'element', element: 'burn', amount: 100 });
+    out.push(e.elem.burn);
+    b.applyStatus(e, 'elemFragile', { duration: 5, value: 0.2 });
+    out.push(lost({ type: 'elemental' }), lost({ type: 'element', element: 'burn', amount: 5000 }));
+    assert.deepEqual(b.errors ?? [], []);
+    return out;
+  };
+  const plain = run(), more = 1 + V(FIRE).elem;
+  assert.ok(plain.every((x) => x > 0), `${plain}`);
+  run(FIRE).forEach((x, i) => near(x, plain[i] * (i ? more : 1), ['True', 'Elemental', 'the gauge', 'with 元素脆弱', 'the burst'][i]));
   m.dispose();
 });
 
@@ -160,7 +187,7 @@ test('a leader field: half of a relic one of the pair holds, all of one both hol
     assert.equal(all.length, 4);
     for (const p of all) hold(p);
     const pair = m.bossWaves[0].players.map((id) => m.players.get(id));
-    for (const p of pair.slice(0, holders)) hold(p, SILENCE, TOKEN, STATUE, AVENGER, TOTEM);
+    for (const p of pair.slice(0, holders)) hold(p, SILENCE, TOKEN, STATUE, AVENGER, TOTEM, FIRE);
     h.drive(() => m.phase === 'FINAL_ASSAULT');
     assert.equal(m.phase, 'FINAL_ASSAULT');
     const left = (1 - V(SILENCE).hp) ** (holders / 4);
@@ -178,6 +205,7 @@ test('a leader field: half of a relic one of the pair holds, all of one both hol
       near(e.aspd, p.aspd - V(STATUE).aspd * share, 'ASPD');
       near(e.moveSpeed, p.moveSpeed * (1 - V(TOTEM).speed) ** share, 'speed');
       near(e.physTakenMul, p.physTakenMul * (1 + V(AVENGER).phys) ** share, 'Physical damage taken');
+      for (const k of ['elemTakenMul', 'elementalTakenMul']) near(e[k], p[k] * (1 + V(FIRE).elem) ** share, k);
     }
     m.dispose();
   }

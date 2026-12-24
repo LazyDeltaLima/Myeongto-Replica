@@ -38,6 +38,8 @@ const TEXT = Object.freeze({
   FUNDS: N_('立即获得{funds}资金'),
   MAX_HP: N_('所有我方单位最终最大生命值+{hp}%'),
   REGEN: N_('所有我方单位每秒回复{regen}%最大生命值'),
+  MELEE_ATK: N_('所有我方近战单位最终攻击力+{atk}%'),
+  RANGED_ATK: N_('所有我方远程单位最终攻击力+{atk}%'),
   SKILL_ATK: N_('所有干员释放技能后{t}秒内最终攻击力+{atkFinal}%'),
 });
 
@@ -46,6 +48,8 @@ const TABLE = {
   1: {
     rogue_1_relic_a20: [N_('难闻的止血剂'), TEXT.MAX_HP, { hp: 0.15 }],
     rogue_1_relic_a11: [N_('异铁小圆盾'), TEXT.DEF, { def: 0.12 }],
+    rogue_1_relic_a14: [N_('皇帝的恩宠'), TEXT.MELEE_ATK, { atk: 0.15 }],
+    rogue_1_relic_a17: [N_('显圣吊坠'), TEXT.RANGED_ATK, { atk: 0.15 }],
     rogue_1_relic_a26: [N_('制式防暴用具'), TEXT.ENEMY_ARTS, { arts: 0.1 }],
     rogue_1_relic_a23: [N_('锈蚀刀片'), TEXT.ENEMY_PHYS, { phys: 0.1 }],
     rogue_1_relic_a02: [N_('开裂的束缚带'), TEXT.ENEMY_ATK, { atk: 0.07 }],
@@ -93,6 +97,7 @@ const TABLE = {
     rogue_1_relic_a03: [N_('奇渊面具'), TEXT.ENEMY_ATK, { atk: 0.1 }],
     rogue_1_relic_q16: [N_('羽兽肝酱'), TEXT.SP_RECOVERY, { sp: 0.35 }],
     rogue_3_relic_fight_20: [N_('不灭的火炬'), N_('周围4格内每有1名干员，攻击速度+{aspd}（最多+{max}）'), { aspd: 8, max: 32 }],
+    rogue_3_relic_fight_19: [N_('岩角号'), N_('周围4格内每有1名干员，攻击力+{atk}%'), { atk: 0.2 }],
     rogue_6_relic_fight_4: [N_('“撕咬的渴望”'), N_('干员击倒敌人后{t}秒内攻击速度+{aspd}'), { aspd: 100, t: 2 }],
     rogue_1_relic_a08: [N_('镶金骨骰'), TEXT.ENEMY_HP, { hp: 0.12 }],
     rogue_5_relic_fight_2: [N_('《拳经三问》'), N_('干员每次释放技能，自身攻击力+{atk}%（最多{max}次，退场后清零）'), { atk: 0.05, max: 40 }],
@@ -118,11 +123,14 @@ const TABLE = {
     rogue_1_relic_a07: [N_('迷迭香之拥'), TEXT.ENEMY_DEF, { def: 0.3 }],
     rogue_1_relic_r13: [N_('无瑕宝玉'), TEXT.FUNDS, { funds: 8 }],
     rogue_2_relic_fight_155: [N_('断杖-破解'), N_('场上每有1名远程干员，敌人法术抗性-{res}'), { res: 4 }],
+    rogue_1_relic_a15: [N_('贵族刺剑'), TEXT.MELEE_ATK, { atk: 0.25 }],
+    rogue_1_relic_a18: [N_('银餐叉'), TEXT.RANGED_ATK, { atk: 0.25 }],
     rogue_1_relic_a21: [N_('急救药箱'), TEXT.MAX_HP, { hp: 0.35 }],
     rogue_6_relic_fight_1: [N_('红日冠冕'), N_('远程干员对每个敌人首次造成的伤害提升至{dmg}%'), { dmg: 3 }],
     rogue_1_relic_q33: [N_('荣耀绶带'), N_('我方单位仅阻挡1名敌人时，攻击力+{atk}%'), { atk: 1 }],
     rogue_4_relic_book_5: [N_('锈刃-遗世独立'), N_('周围4格内没有其他我方单位的干员，攻击力+{atk}%'), { atk: 0.7 }],
     rogue_2_relic_fight_131: [N_('刻勋之手'), N_('层数最高的核心盟约的干员每击倒1名敌人，本场战斗中该盟约的所有干员攻击力与最大生命值+{stat}%，攻击速度+{aspd}（最多{max}次）'), { stat: 0.01, aspd: 1, max: 50 }],
+    rogue_6_relic_fight_21: [N_('冰中火'), N_('敌人受到的元素损伤与元素伤害+{elem}%'), { elem: 0.75 }],
     rogue_2_relic_fight_129: [N_('药枚'), N_('所有我方单位每次部署时获得护盾，可抵挡{hits}次伤害'), { hits: 2 }],
   },
   3: {
@@ -134,6 +142,8 @@ const TABLE = {
     rogue_1_relic_a28: [N_('“璀璨悲泣”'), TEXT.ENEMY_ARTS, { arts: 0.4 }],
     rogue_1_relic_a04: [N_('教母的信物'), TEXT.ENEMY_ATK, { atk: 0.17 }],
     rogue_2_relic_fight_158: [N_('生还者合约'), N_('每场战斗开始时，随机一名干员最终攻击力与防御力+{stat}%，此后每经过一场战斗，该加成再+{step}%'), { stat: 0.2, step: 0.2 }],
+    rogue_1_relic_a16: [N_('老近卫军之锋'), TEXT.MELEE_ATK, { atk: 0.35 }],
+    rogue_1_relic_a19: [N_('损坏的左轮弹巢'), TEXT.RANGED_ATK, { atk: 0.35 }],
     rogue_1_relic_a22: [N_('未知仪器'), TEXT.MAX_HP, { hp: 0.4 }],
     rogue_3_relic_fight_8: [N_('凝冰砥石'), N_('每场战斗开始时，随机一名干员最终最大生命值、攻击力与防御力+{stat}%，阻挡数+{block}'), { stat: 0.6, block: 1 }],
     rogue_1_relic_n04: [N_('“迷醉荷谟伊”'), TEXT.REGEN, { regen: 0.02 }],
@@ -166,7 +176,7 @@ const TABLE = {
 const WEAKENS_ENEMIES = new Set([
   'rogue_1_relic_a23', 'rogue_1_relic_a24', 'rogue_1_relic_a25', // Physical damage taken
   'rogue_1_relic_a26', 'rogue_1_relic_a27', 'rogue_1_relic_a28', // Arts damage taken
-  'rogue_1_relic_q32', // True damage taken
+  'rogue_1_relic_q32', 'rogue_6_relic_fight_21', // True damage taken; Elemental Injury and Elemental damage taken
   'rogue_1_relic_a02', 'rogue_1_relic_a03', 'rogue_1_relic_a04', // ATK
   'rogue_1_relic_a09', 'rogue_1_relic_a08', 'rogue_1_relic_a10', // Max HP
   'rogue_1_relic_a06', 'rogue_1_relic_a07', 'rogue_2_relic_fight_155', // DEF, RES

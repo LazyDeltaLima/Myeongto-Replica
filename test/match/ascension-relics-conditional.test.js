@@ -1,4 +1,4 @@
-// test/match/ascension-relics-conditional.test.js — the 16 临界 relics whose numbers follow what happens in the battle: the
+// test/match/ascension-relics-conditional.test.js — the 17 临界 relics whose numbers follow what happens in the battle: the
 // tiles around, the HP, blocking, the skill being off, a 屏障, where a hit comes from and how far it goes (feat; server/sim/content/relics.js,
 // docs/rules/sim.md 「임계의 유물」), in the battles a match builds. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -9,7 +9,7 @@ import { frontOf } from '../../server/sim/dir.js';
 import { DATA, give, legalTileFor } from './harness.js';
 import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
 
-const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', ALONE = 'rogue_4_relic_book_5',
+const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', HORN = 'rogue_3_relic_fight_19', ALONE = 'rogue_4_relic_book_5',
   GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14',
   SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
   RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2', DEADEYE = 'rogue_6_relic_book_4',
@@ -37,9 +37,9 @@ function taken(b, source, target, dmg) {
   return v;
 }
 
-test('the tiles around: 虚实线团 (8), 不灭的火炬 and 锈刃-遗世独立 (4) follow who stands there', () => {
+test('the tiles around: 虚实线团 (8), 不灭的火炬, 岩角号 and 锈刃-遗世独立 (4) follow who stands there', () => {
   const { m, ps } = atPrep();
-  hold(ps, THREAD, TORCH, ALONE);
+  hold(ps, THREAD, TORCH, HORN, ALONE);
   const b = battleOf(normalSpec(m, ps, quiet(m, ps))), ops = deployed(b, ps);
   // the first three in a row, the fourth on their diagonal, the others where nobody is near
   const at = [[1, 1], [1, 2], [1, 3], [2, 4], [4, 6], [4, 8], [1, 8]];
@@ -54,6 +54,7 @@ test('the tiles around: 虚实线团 (8), 不灭的火炬 and 锈刃-遗世独�
       sides.add(n4); if (n8 && !n4) corners++;
       assert.deepEqual(modOf(u, THREAD), n8 ? { defFlat: V(THREAD).def, resFlat: V(THREAD).res } : null, why);
       assert.deepEqual(modOf(u, TORCH), n4 ? { aspd: Math.min(V(TORCH).max, V(TORCH).aspd * n4) } : null, why);
+      assert.deepEqual(modOf(u, HORN), n4 ? { atkPct: V(HORN).atk * n4 } : null, why);
       assert.deepEqual(modOf(u, ALONE), n4 ? null : { atkPct: V(ALONE).atk }, why);
     }
     return [[...sides].sort(), corners];
@@ -62,7 +63,7 @@ test('the tiles around: 虚实线团 (8), 不灭的火炬 and 锈刃-遗世独�
   assert.deepEqual(check('placed'), [[0, 1, 2], 1]);
   b.kill(ops[1], null);
   assert.deepEqual(check('the middle one is knocked out')[0], [0]);
-  for (const id of [THREAD, TORCH, ALONE]) assert.equal(modOf(ops[1], id), null, 'off the field');
+  for (const id of [THREAD, TORCH, HORN, ALONE]) assert.equal(modOf(ops[1], id), null, 'off the field');
   assert.deepEqual(b.errors ?? [], []);
   m.dispose();
 });

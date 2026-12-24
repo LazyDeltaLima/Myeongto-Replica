@@ -339,6 +339,10 @@ const maxHp = allUnits((v) => ({ own: { hp: v.hp } }));
 const def = allUnits((v) => ({ own: { def: v.def } }));
 const spRecovery = allTakers((v) => ({ spRecoveryFlat: v.sp })); // read by the skills that recover SP over time alone
 const regen = allUnits((v) => ({ hpRegenRatio: v.regen }));
+/** 皇帝的恩宠 … 损坏的左轮弹巢: the units of one position (`char_attribute_mul` with `selector.buildable`), written before the battle — TRAP_OR_ITEM too. @param {string} position */
+const atkOf = (position) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) =>
+  eachUnit(battle, h, (u) => isUnit(u) && u.def?.position === position, (u) => buffOps(battle, h, [u], { own: { atk: h.relic.values.atk } }));
+const meleeAtk = atkOf('MELEE'), rangedAtk = atkOf('RANGED');
 
 /**
  * Runs `apply(enemy, share)` on every enemy the holder's relics weaken, as it spawns — before its own content reads its
@@ -480,6 +484,8 @@ export const BATTLE_RELICS = Object.freeze({
   ...enemyTaken(['rogue_1_relic_a26', 'rogue_1_relic_a27', 'rogue_1_relic_a28'], 'arts', 'artsTakenMul'),
   // “文明的存续”
   rogue_1_relic_q32: enemyMods((v, share) => ({ trueTakenMul: partOf(1 + v.pure, share) })),
+  // 冰中火: what fills the gauge and the damage to HP, a burst's too (global buffs enemy_damage_scale[ep], enemy_take_element_damage_up[fix])
+  rogue_6_relic_fight_21: enemyMods((v, share) => { const mul = partOf(1 + v.elem, share); return { elemTakenMul: mul, elementalTakenMul: mul }; }),
   rogue_1_relic_a02: enemyAtk, rogue_1_relic_a03: enemyAtk, rogue_1_relic_a04: enemyAtk,
   rogue_1_relic_a06: enemyDef, rogue_1_relic_a07: enemyDef,
   ...Object.fromEntries(ENEMY_HP_RELICS.map((id) => [id, enemyHp])),
@@ -512,6 +518,8 @@ export const BATTLE_RELICS = Object.freeze({
 
   rogue_1_relic_a20: maxHp, rogue_1_relic_a21: maxHp, rogue_1_relic_a22: maxHp,
   rogue_1_relic_a11: def, rogue_1_relic_a13: def,
+  rogue_1_relic_a14: meleeAtk, rogue_1_relic_a15: meleeAtk, rogue_1_relic_a16: meleeAtk,
+  rogue_1_relic_a17: rangedAtk, rogue_1_relic_a18: rangedAtk, rogue_1_relic_a19: rangedAtk,
   rogue_1_relic_q14: spRecovery, rogue_1_relic_q16: spRecovery, rogue_1_relic_q17: spRecovery,
   rogue_1_relic_a31: regen, rogue_1_relic_n04: regen,
   // 涌动之餐: the 生命回复速度 attributes too (global buffs hp_recovery_per_sec[mul], hp_recovery_per_sec_by_max_hp_ratio[mul])
@@ -581,9 +589,10 @@ export const BATTLE_RELICS = Object.freeze({
     if (top) buffOps(battle, h, [top], { own: { atk: stat, def: stat } });
   },
 
-  // 虚实线团 / 不灭的火炬 / 锈刃-遗世独立
+  // 虚实线团 / 不灭的火炬 / 岩角号 (rogue_3_createBuffInRange[atk]: ATK MULTIPLIER, one of each operator there) / 锈刃-遗世独立
   rogue_5_relic_legacy_158: following((u, v, battle) => around(battle, u, (a) => isAnyone(a) && !a.s.flags.trapCategory, true) > 0, (v) => ({ defFlat: v.def, resFlat: v.res })),
   rogue_3_relic_fight_20: following((u, v, battle) => Math.min(v.max, v.aspd * around(battle, u, isOp)), (v, aspd) => ({ aspd })),
+  rogue_3_relic_fight_19: following((u, v, battle) => around(battle, u, isOp), (v, n) => directMods({ atk: v.atk * n })),
   rogue_4_relic_book_5: following((u, v, battle) => !around(battle, u, isAnyone), (v) => directMods({ atk: v.atk })),
   // 古乔治营养原浆 (0 at `hp` and below, linear to full HP) / 紧急活性剂 / 热辣可可
   rogue_2_relic_fight_140: following((u, v) => 1 - hpLost(u, v), (v, x) => directMods({ atk: v.atk * x })),

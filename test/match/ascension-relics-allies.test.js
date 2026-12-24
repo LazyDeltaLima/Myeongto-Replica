@@ -1,4 +1,4 @@
-// test/match/ascension-relics-allies.test.js — the 25 临界 relics whose effect on the holder's operators is settled as a
+// test/match/ascension-relics-allies.test.js — the 31 临界 relics whose effect on the holder's operators is settled as a
 // battle starts (feat; server/sim/content/relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds: the
 // player's own field, a pair's leader field, the stats preview. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -19,6 +19,8 @@ const count = (ops, f) => ops.filter(f).length;
 const SETTLED = {
   ...Object.fromEntries(['a20', 'a21', 'a22'].map((x) => [R1(x), [everyone, (v) => ({ hpBaseMul: 1 + v.hp })]])),
   ...Object.fromEntries(['a11', 'a13'].map((x) => [R1(x), [everyone, (v) => ({ defBaseMul: 1 + v.def })]])),
+  ...Object.fromEntries(['a14', 'a15', 'a16'].map((x) => [R1(x), [melee, (v) => ({ atkBaseMul: 1 + v.atk })]])),
+  ...Object.fromEntries(['a17', 'a18', 'a19'].map((x) => [R1(x), [ranged, (v) => ({ atkBaseMul: 1 + v.atk })]])),
   ...Object.fromEntries(['q14', 'q16', 'q17'].map((x) => [R1(x), [everyone, (v) => ({ spRecoveryFlat: v.sp })]])),
   ...Object.fromEntries(['a31', 'n04'].map((x) => [R1(x), [everyone, (v) => ({ hpRegenRatio: v.regen })]])),
   [R1('sp05')]: [everyone, (v) => ({ healingTakenMul: 1 + v.heal, hpRegenPct: v.heal, elemTakenMul: 1 - v.elem })],

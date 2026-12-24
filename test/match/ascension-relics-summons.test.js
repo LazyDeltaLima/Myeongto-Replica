@@ -11,13 +11,13 @@ import { atPrep, battleOf, hold, near, normalSpec, opsOf } from './ascension-rel
 
 const V = (id) => ascensionRelic(id).values;
 const [HP, DEF, REGEN, FEAST, DODGE, RULER, CARPET, ARMOUR, SCALES, CAPE, PILL, BROOCH, SAND, SASH, RIDGE, SEA, SNIPERS, FRISTON, SODA, THREAD, TORCH, ALONE,
-  JUJUBE, VEST, CHAINSAW, SCOPE, FOCUS, COMBO] = [
+  JUJUBE, VEST, CHAINSAW, SCOPE, FOCUS, COMBO, HORN, LANCE, CYLINDER] = [
   'rogue_1_relic_a20', 'rogue_1_relic_a11', 'rogue_1_relic_a31', 'rogue_1_relic_sp05', 'rogue_1_relic_n05', 'rogue_5_relic_legacy_144',
   'rogue_2_relic_fight_152', 'rogue_3_relic_fight_12', 'rogue_3_relic_fight_13', 'rogue_2_relic_fight_132', 'rogue_2_relic_fight_129',
   'rogue_1_relic_n09', 'rogue_3_relic_book_5', 'rogue_1_relic_q33', 'rogue_5_relic_legacy_156', 'rogue_2_relic_fight_42',
   'rogue_3_relic_book_6', 'rogue_3_relic_fight_29', 'rogue_1_relic_q14', 'rogue_5_relic_legacy_158', 'rogue_3_relic_fight_20', 'rogue_4_relic_book_5',
   'rogue_5_relic_blockg_1', 'rogue_6_relic_fight_9', 'rogue_6_relic_legacy_123', 'rogue_1_relic_n14',
-  'rogue_1_relic_n16', 'rogue_2_relic_fight_147'];
+  'rogue_1_relic_n16', 'rogue_2_relic_fight_147', 'rogue_3_relic_fight_19', 'rogue_1_relic_a16', 'rogue_1_relic_a19'];
 const MELEE = 'token_10012_rosmon_shield', RANGED = 'char_605_cmedic', BOTH = 'token_10030_mlyss_wtrman',
   TRAP = 'token_10031_swire2_gdtrap', LOONG = 'enemy_9012_acloon'; // 迷迭香的战术装备, 流形, 香槟炸弹, “炎佑”
 
@@ -82,6 +82,15 @@ test('the relics of a position: a summon for both kinds of tile is neither, one 
   done();
 });
 
+test('the ATK of a position is written before the battle: a TRAP_OR_ITEM summon has it too, one for both kinds of tile has neither', () => {
+  const { b, piece, make, done } = field([LANCE, CYLINDER]);
+  const [melee, ranged] = [LANCE, CYLINDER].map((id) => ({ atkBaseMul: 1 + V(id).atk }));
+  assert.deepEqual([piece, ...[MELEE, TRAP, RANGED, BOTH].map(make)].map(own), [melee, melee, melee, ranged, null]);
+  assert.ok(b.allyUnits.every((u) => u.kind !== 'token' || !mod(u, LANCE)));
+  near(piece.s.baseAtk, piece.base.atk * (1 + V(LANCE).atk), 'the base ATK');
+  done();
+});
+
 test('what follows the battle: the hit, the blocking, the skill', () => {
   const { ps, b, piece, done } = field([SAND, SASH, RIDGE]);
   const n = Math.min(V(SAND).max, b.allyUnits.filter((u) => u.kind === 'op' && u.deployed && u.def.position === 'MELEE').length);
@@ -122,17 +131,17 @@ test('the damage a summon deals: by the distance, of any category (the client as
   done();
 });
 
-test('the tiles around: a summon ends 锈刃-遗世独立 and sets off 虚实线团, 不灭的火炬 counts operators; none of them is a summon\'s', () => {
-  const { ps, b, piece, make, done } = field([THREAD, TORCH, ALONE]);
+test('the tiles around: a summon ends 锈刃-遗世独立 and sets off 虚实线团, 不灭的火炬 and 岩角号 count operators; none of them is a summon\'s', () => {
+  const { ps, b, piece, make, done } = field([THREAD, TORCH, HORN, ALONE]);
   const ops = opsOf(b, ps), [u] = ops;
   ops.forEach((x, i) => { [x.tileR, x.tileC] = [1 + 2 * (i % 3), 1 + 2 * i]; });
   [piece.tileR, piece.tileC] = [14, 14];
   b.emit('tick', { dt: 0 });
-  assert.deepEqual([mod(u, THREAD), mod(u, TORCH), mod(u, ALONE)], [null, null, { atkPct: V(ALONE).atk }], 'alone');
+  assert.deepEqual([mod(u, THREAD), mod(u, TORCH), mod(u, HORN), mod(u, ALONE)], [null, null, null, { atkPct: V(ALONE).atk }], 'alone');
   [piece.tileR, piece.tileC] = [u.tileR, u.tileC - 1];
   b.emit('tick', { dt: 0 });
-  assert.deepEqual([mod(u, THREAD), mod(u, TORCH), mod(u, ALONE)], [{ defFlat: V(THREAD).def, resFlat: V(THREAD).res }, null, null], 'a summon beside');
-  for (const id of [THREAD, TORCH, ALONE]) assert.equal(mod(piece, id), null);
+  assert.deepEqual([mod(u, THREAD), mod(u, TORCH), mod(u, HORN), mod(u, ALONE)], [{ defFlat: V(THREAD).def, resFlat: V(THREAD).res }, null, null, null], 'a summon beside');
+  for (const id of [THREAD, TORCH, HORN, ALONE]) assert.equal(mod(piece, id), null);
   const trap = make(TRAP);
   [piece.tileR, piece.tileC] = [14, 14];
   [trap.tileR, trap.tileC] = [u.tileR, u.tileC - 1];
