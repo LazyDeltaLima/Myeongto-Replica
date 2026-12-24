@@ -1089,6 +1089,20 @@ const MANIFOLD_SWITCH_KEY = 'mlyss:switching';
 const MANIFOLD_SWITCH_IMMUNE = new Set(['stun', 'freeze']);
 /** A buff of the official STUNNED / FROZEN flag: the stun / freeze statuses, or a kit's own buff that sets those flags. @param {Rec} b */
 const manifoldSwitchAnti = (b) => (b.status ? MANIFOLD_SWITCH_IMMUNE.has(b.status) : !!(b.flags && (b.flags.stun || b.flags.freeze)));
+/**
+ * One 流形 skill at a time (token skill prefab + buff templates, official client): the skill buff `mlyss_wtrman_s_begin`, as it
+ * starts, gives `mlyss_wtrman_interrupt_skill` (SKILL_NOT_ACTIVATABLE; a derived buff, gone with the skill buff) to every unit
+ * its ability `wtrman_trigger` selects — the whole field, the ally side, holders of `mlyss_wtrman_t_1[listener]`: the buff of
+ * the copied modes (Melee / Range and their skill variants), which a split copy holds `mlyss_wtrman_summon[override]` in the
+ * place of and the uncopied Default mode does not hold (so not before the copy's switch has ended either). On one of them
+ * that is not the caster and whose own skill buff runs (a copied 流形 that cast again), the buff's start ends that skill
+ * (`InterruptCharacterSkill`) and fills its SP (`ModifySp`, ratio 1, forced). No owner is asked: another player's 流形 on a
+ * shared field counts. docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급.
+ */
+const MANIFOLD_LOCK_KEY = 'mlyss:skillLock';
+/** Holds `mlyss_wtrman_t_1[listener]`: a standing, copied 流形 past its switch that is no split copy. @param {Unit} t */
+const manifoldListens = (t) => t.kind === 'token' && t.defId === TOKEN_IDS.manifold && t.alive && !t.removed && !t.mem.isClone
+  && !!(t.mem.copy || t.mem.mlyss) && !t.findBuff(MANIFOLD_SWITCH_KEY);
 
 /** Apply a 流形 copy of `target` (scale × base stats, block, attack timing, range, damage type). @param {Battle} battle @param {Unit} unit @param {Unit} target @param {number} scale */
 function applyManifoldCopy(battle, unit, target, scale) {
@@ -1194,6 +1208,21 @@ function manifold(bb, raw, def) {
       // `duration`) unless the copy's switch ends it first (MANIFOLD_SWITCH); a copied 流形 that casts again (its SP
       // refilled) copies nothing and runs out its 20 s.
       kind: 'duration', trigger: 'MLYSS_WTRMAN', spType: 'time', spCost, initSp,
+      // MANIFOLD_LOCK_KEY: the other copied 流形 cannot cast while this skill runs; one whose skill runs is cut and refilled
+      onStart({ battle, unit }) {
+        const key = `${MANIFOLD_LOCK_KEY}:${unit.id}`;
+        for (const t of battle.allyUnits.filter((a) => a !== unit && manifoldListens(a))) {
+          battle.addBuff(t, { key, flags: { skillLock: true }, source: unit });
+          const s = t.skill;
+          if (!s || !s.active) continue;
+          s.stop();
+          s.gainSp(s.spCost * s.maxCharges, 'talent', false, { ignoreLock: true });
+        }
+      },
+      onEnd({ battle, unit }) {
+        const key = `${MANIFOLD_LOCK_KEY}:${unit.id}`;
+        for (const t of battle.allyUnits) if (t.findBuff(key)) battle.removeBuff(t, key);
+      },
       autoTrigger({ battle, unit, skill }) {
         if (unit.mem.noCopy || unit.mem.mlyssClone) return false;
         if (!skill.active) {
