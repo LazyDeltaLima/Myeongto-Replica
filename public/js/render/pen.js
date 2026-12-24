@@ -3,7 +3,7 @@
 // layout into idle enemy views.
 //
 //   const pen = layoutPen(nextEnemies, { stage })   // m.private.nextEnemies (per-action entries with counts)
-//   → { figures: [{ key, enemyKey, row, col, x, y, fly, elite, boss, t, zone }], total, shown, sig }
+//   → { figures: [{ key, enemyKey, row, col, x, y, fly, elite, boss, t, zone, mark, grant }], total, shown, sig }
 //
 // Official algorithm (client AutoChessEnemyPreviewManager, decoded in research 08 §4.2), with the documented choices:
 //   * entries sorted by spawn time (`t`, _CompareActionByTime; stable);
@@ -25,6 +25,11 @@
 // Deterministic for a given preview (the seed is a hash of the entries), so re-sending the same m.private never
 // reshuffles the pen.
 
+import { N_ } from '../../../shared/i18n.js';
+
+/** The word under a figure a 临界 card touched, by its mark (penMarks); source strings for t(). */
+export const PEN_WORD = Object.freeze(/** @type {const} */ ({ add: N_('追加'), swap: N_('换入'), grant: N_('赋予') }));
+
 export const PEN_RECT = Object.freeze({ r0: 14, r1: 18, c0: 7, c1: 13 });
 export const MAX_PREVIEW = 50;
 export const PER_TILE = 3;
@@ -45,7 +50,7 @@ const CLUSTER = Object.freeze([
  * @typedef {{ config?: { enemy_place_rect?: unknown } | null, rows?: unknown, tiles?: unknown }} PenStage
  * @typedef {{ tileKey?: string, bb?: { previewNotAlloed?: unknown } | null, passable?: string }} PenTileDef
  * @typedef {{ enemyKey: string, count: number, gate: string, t: number, fly: boolean, boss: boolean, elite: boolean,
- *   i: number }} PenEntry
+ *   i: number, added: number, swapped: boolean, grant: string | null }} PenEntry
  */
 
 /** @param {unknown} v @returns {v is Record<string, unknown>} */
@@ -135,6 +140,9 @@ export function penEntries(list) {
     out.push({
       enemyKey: e.enemyKey, count, gate: e.gate === 'upper' ? 'upper' : 'lower', t: Number.isFinite(Number(e.t)) ? Number(e.t) : 0,
       fly: !!e.fly, boss: !!e.boss || e.tag === 'boss', elite: !!e.elite || !!e.boss || e.tag === 'boss', i,
+      // what a 临界 card did to the action (server/match/waves.js previewOf): the figures' marks (penMarks)
+      added: Math.min(count, Math.max(0, Math.trunc(Number(e.added) || 0))), swapped: e.swapped === true,
+      grant: typeof e.grant === 'string' && e.grant ? e.grant : null,
     });
   });
   out.sort((a, b) => a.t - b.t || a.i - b.i);
@@ -143,7 +151,22 @@ export function penEntries(list) {
 
 /** Signature of a preview list (unchanged signature ⇒ the pen is left as it is). @param {unknown} list */
 export function penSignature(list) {
-  return penEntries(list).map((e) => `${e.enemyKey}:${e.count}:${e.gate[0]}:${e.t}:${e.fly ? 1 : 0}${e.elite ? 1 : 0}${e.boss ? 1 : 0}`).join('|');
+  return penEntries(list).map((e) => `${e.enemyKey}:${e.count}:${e.gate[0]}:${e.t}:${e.fly ? 1 : 0}${e.elite ? 1 : 0}${e.boss ? 1 : 0}${e.added ? `+${e.added}` : ''}${e.swapped ? '~' : ''}${e.grant ? `>${e.grant}` : ''}`).join('|');
+}
+
+/**
+ * The marks of an entry's `n` shown figures, in their order: 'grant' on all of them when a 赋予 card reaches the entry,
+ * 'swap' on all when a card put the enemy there, 'add' on the last ones for the units a card added — as many of the
+ * shown figures as the added units are of the entry's count, one at least, so 「编成：增援」 marks one figure a group
+ * and a thinned preview keeps the share (maintainer decision 2026-12-24) — else null.
+ * @param {{ count: number, added: number, swapped: boolean, grant: string | null }} entry @param {number} n
+ * @returns {Array<'add' | 'swap' | 'grant' | null>}
+ */
+export function penMarks(entry, n) {
+  // (the words: PEN_WORD below)
+  const all = entry.grant ? 'grant' : entry.swapped ? 'swap' : null;
+  const adds = all || !entry.added ? 0 : Math.min(n, Math.max(1, Math.round((entry.added * n) / entry.count)));
+  return Array.from({ length: n }, (_, j) => all || (j >= n - adds ? 'add' : null));
 }
 
 /**
@@ -200,6 +223,7 @@ export function layoutPen(list, opts = {}) {
   for (const { entry, n } of plan) {
     const zoneName = entry.gate === 'upper' ? 'upper' : 'lower';
     const zone = Z[zoneName];
+    const marks = penMarks(entry, n);
     for (let j = 0; j < n; j++) {
       const k = kOf[zoneName]++;
       const len = zone.tiles.length;
@@ -223,7 +247,7 @@ export function layoutPen(list, opts = {}) {
       }
       if (!tile) tile = allTiles.find(has) || allTiles[0] || [Z.rect.r0, Z.rect.c1];
       load.set(key(tile), (load.get(key(tile)) || 0) + 1);
-      placed.push({ entry, tile, zone: zoneName, slot: 0 });
+      placed.push({ entry, tile, zone: zoneName, slot: 0, mark: marks[j] });
     }
   }
   // cluster offsets once every tile's final occupancy is known
@@ -239,7 +263,7 @@ export function layoutPen(list, opts = {}) {
     return {
       key: `${idx}:${e.enemyKey}`, enemyKey: e.enemyKey, row: p.tile[0], col: p.tile[1],
       x: p.tile[1] + off[0] + jx, y: p.tile[0] + off[1] + jy,
-      fly: e.fly, elite: e.elite, boss: e.boss, t: e.t, zone: p.zone,
+      fly: e.fly, elite: e.elite, boss: e.boss, t: e.t, zone: p.zone, mark: p.mark, grant: e.grant,
     };
   });
   return { figures, total, shown, sig };

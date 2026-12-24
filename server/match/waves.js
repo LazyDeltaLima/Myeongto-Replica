@@ -578,10 +578,12 @@ export function cardWave(gd, wave, rule) {
   });
   const spawns = wave.spawns.slice();
   const actions = /** @type {CardAction[]} */ (wave.actions).slice();
+  // `preview.added` / `preview.swapped`: what the card did to the action, for the enemy preview only (previewOf)
   /** @param {typeof slots[number]} slot @param {string} key @param {number} count */
   const put = ({ at, spec, act }, key, count) => {
     const interval = count > 1 ? Math.max(act.window / count, MIN_ACTION_INTERVAL_RATIO * act.window) : 0;
-    spawns[at] = { ...spec, enemyKey: key, count, interval, preview: previewInfo(gd, key, wave.routes[spec.routeIndex]) };
+    const mark = key === spec.enemyKey ? { added: count - spec.count } : { swapped: true };
+    spawns[at] = { ...spec, enemyKey: key, count, interval, preview: { ...previewInfo(gd, key, wave.routes[spec.routeIndex]), ...mark } };
     actions[actions.indexOf(act)] = { ...act, key, count };
   };
   if (rule.kind === 'count') {
@@ -709,7 +711,8 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
         interval: run.len > 1 ? step : 0,
         mods: { ...roundMods(scale), slot: classOf(gd, c.enemyKey), ...(b.id != null ? { bountyId: b.id } : {}) },
         ...(b.id != null ? { tag: 'bounty', ownerPlayerId: playerId } : {}),
-        preview: previewInfo(gd, c.enemyKey, routes[routeIndex], false, leader),
+        // a card's raiders are all added by it (previewOf `added`)
+        preview: { ...previewInfo(gd, c.enemyKey, routes[routeIndex], false, leader), ...(b.id == null ? { added: run.len } : {}) },
       };
       if (host) spec.actionIndex = host.index;
       if (c.payout !== 'perfect' && Number(c.coin) > 0) spec.bounty = { coins: Math.trunc(c.coin), ownerPlayerId: playerId };
@@ -775,13 +778,17 @@ export function withBounties(gd, round, wave, bounties, playerId, { side = null 
  * The client places the models in the gate's pen zone (≤ 50 shown, elites and bosses always) — except a leader: its
  * entry carries its spawn tile `start` ([row, col] on the boss field) and the Final Assault / Hidden Core prep shows it
  * standing there (render/app.js, community report #12; display only).
+ * What a 临界 card did, for the preview's marks (feat; docs/rules/ui.md 「임계 적 미리보기」): `added` = how many of
+ * `count` the card added (cardWave's 增援 and raiders), `swapped` = the card put this enemy in the action's place,
+ * `grant` = the 赋予 card whose effect the enemies carry (grantSpawns' `mods.grant`). Absent without a card.
  * @param {Array<Record<string, any> | null> | null | undefined} spawns
  */
 export function previewOf(spawns) {
   /**
    * `paths`: a walking leader's routes, added by the boss-prep view (match/views.js)
    * @type {Array<{ enemyKey: string, count: number, gate: string, t: number, fly: boolean, elite: boolean, boss: boolean,
-   *   source: string, tag: string|null, start?: number[], paths?: number[][][], _seq?: number }>}
+   *   source: string, tag: string|null, start?: number[], paths?: number[][][],
+   *   added?: number, swapped?: boolean, grant?: string, _seq?: number }>}
    */
   const out = [];
   let seq = 0;
@@ -789,9 +796,11 @@ export function previewOf(spawns) {
     if (!s || typeof s.enemyKey !== 'string' || s.tag === 'part') continue;
     const tag = s.tag === 'boss' ? 'boss' : s.tag === 'bounty' ? 'bounty' : null;
     const pv = s.preview && typeof s.preview === 'object' ? s.preview : {};
+    const count = Math.max(1, Math.trunc(Number(s.count) || 1));
+    const added = Math.min(count, Math.max(0, Math.trunc(Number(pv.added) || 0)));
     out.push({
       enemyKey: s.enemyKey,
-      count: Math.max(1, Math.trunc(Number(s.count) || 1)),
+      count,
       gate: pv.gate === 'upper' ? 'upper' : 'lower',
       t: Math.max(0, Number(s.time) || 0),
       fly: !!pv.fly,
@@ -800,6 +809,9 @@ export function previewOf(spawns) {
       source: tag === 'bounty' ? 'bounty' : 'wave',
       tag,
       ...(tag === 'boss' && Array.isArray(pv.start) && pv.start.length >= 2 && pv.start.every(Number.isFinite) ? { start: [pv.start[0], pv.start[1]] } : {}),
+      ...(added ? { added } : {}),
+      ...(pv.swapped === true ? { swapped: true } : {}),
+      ...(typeof s.mods?.grant === 'string' ? { grant: s.mods.grant } : {}),
       _seq: seq++,
     });
   }

@@ -155,7 +155,7 @@ import { webgl2Missing } from '../gpu.js';
 import { BoardScene } from './board3d/scene.js';
 import { loadOfficialScene } from './board3d/official.js'; // local patch
 import { unionAreas } from './board3d/layout.js';
-import { layoutPen, penSignature } from './pen.js';
+import { layoutPen, penSignature, PEN_WORD } from './pen.js';
 import { IDENTITY, bossPrepField, tilesToDisp, leaderStand } from './prepfield.js';
 import { pickOnTile, pickBattle, hitTiles, locateTiles } from './pick.js';
 import { promotionsOf, newElitesOf, remadeOf, placementSoundsOf, dummyTypeOf } from './promote.js';
@@ -170,7 +170,8 @@ import { boardPreference, switchableBox, bandFor, fieldRows, boardArea, viewKind
 import { renderInfo, FORCED_EXIT, showsDeathFx, deviceAsEnemy } from './app/info.js';
 import { resolveAssets, makeData, unitRecordOf, withTimeout, capWait, QUALITY_RES, BOARD_RES, releaseGl } from './app/host.js';
 import { stripeLayers } from './board3d/tileOverlay.js';
-import { prewarmEpRings, giantBossOf } from './hud-bars.js'; // 2026-11-15: the element ring's sprites asked for ahead
+import { createPenLabels } from './penLabels.js';
+import { prewarmEpRings, giantBossOf, hudUnit } from './hud-bars.js'; // 2026-11-15: the element ring's sprites asked for ahead
 import { autoQuality, autoQualityStepper, onAutoQuality } from './auto-quality.js'; // settings 「自动」 (render.md 「자동 화면 품질」)
 import { frameScale, loadLevelStepper } from './load-level.js'; // 2026-10-30: the adaptive load level's judgement (render.md 「적응 부하 단계」)
 import { t } from '../../../shared/i18n.js';
@@ -539,6 +540,9 @@ export async function createFieldView(host, options = {}) {
   /** @type {string | null} */
   let penSig = null;
   let penHidden = true;       // the pen's figures are shown only by the pen camera (setPenHidden)
+  // the word under a figure a 临界 card touched (render/penLabels.js), in the mode's colour (css/theme.css --ascension)
+  /** @type {ReturnType<typeof createPenLabels> | null} */
+  let penLabels = null;
   /** @type {PenItem[] | null | undefined} */
   let penList = null;
   /** @type {PenItem[] | null} */
@@ -830,7 +834,7 @@ export async function createFieldView(host, options = {}) {
   ensureDamageFonts();
   timing?.part?.('fonts');
   // web fonts may land after the first chips / redeploy-ring labels / stack counts were drawn
-  if (document.fonts?.ready) document.fonts.ready.then(() => { if (!destroyed) { refreshTierChips(); refreshDownLabels(); refreshCountTexts(); } }).catch(() => {});
+  if (document.fonts?.ready) document.fonts.ready.then(() => { if (!destroyed) { refreshTierChips(); refreshDownLabels(); refreshCountTexts(); penLabels?.refresh(); } }).catch(() => {});
 
   // ---- camera ---------------------------------------------------------------------------------------------
 
@@ -1539,12 +1543,20 @@ export async function createFieldView(host, options = {}) {
         tier: f.boss || rank === 'BOSS' ? 3 : f.elite || rank === 'ELITE' ? 2 : 1, golden: false,
         spine: rec?.spine || f.enemyKey, avatar: rec?.iconId || rec?.avatar || f.enemyKey,
         x: f.x, y: f.y, facing: -1, maxHp: 1, boss: !!f.boss, motion: f.fly ? 'FLY' : undefined,
+        grant: f.grant || undefined,   // the 赋予 card on it: its detail card names the effect (ui/detailPanel.js)
       };
       const v = new UnitView(ctx, info, { prep: true, lod: 'idle' });
       v.setWorld(f.x, f.y, heightAt(f.row, f.col));
       v.fadeIn = 0;
       penViews.set(info.id, v);
       if (penHidden) hidePenView(v, true);
+      if (f.mark) {
+        if (!penLabels) {
+          const hex = /^#([0-9a-f]{6})$/i.exec(getComputedStyle(document.documentElement).getPropertyValue('--ascension').trim());
+          penLabels = createPenLabels(P, layers.bars, hex ? { color: parseInt(hex[1], 16) } : {});
+        }
+        penLabels.add(v, t(PEN_WORD[f.mark]));
+      }
     }
   }
 
@@ -1565,6 +1577,7 @@ export async function createFieldView(host, options = {}) {
   }
 
   function clearPen() {
+    penLabels?.clear();
     for (const v of penViews.values()) { try { v.destroy(); } catch { /* ignore */ } }
     penViews.clear();
     penSig = null;
@@ -2803,6 +2816,7 @@ export async function createFieldView(host, options = {}) {
         if (v.remove) { dropView(key); if (mode === 'battle') gone.add(key); }
       }
       if (!penHidden) for (const v of penViews.values()) v.update(dt, cam, clock);
+      penLabels?.update(hudUnit(ctx.viewport()), penHidden);
       if (leader && !leaderHidden) leader.view.update(dt, cam, clock);
       lap('units');
       updateInfectionMarks(); // local patch

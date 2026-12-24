@@ -49,6 +49,7 @@ import { useStore } from '../store.js';
 import { skinArt, wornSkin, cardWorn, cardSkinArt } from './skins.js';
 import { settingsStore } from './settings.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { grantText } from './ascensionPicks.js';
 /** @import { unitStatsEntry } from '../../../shared/protocol.js' */
 /** @import { Bag } from './gameLogic/shared.js' */
 
@@ -330,9 +331,11 @@ export function DeviceDetailArt({ device, snapHp = null, live = null }) {
  * (no official enemy card exists to measure).
  * @param {{ enemy: { key?: string, name?: string, rank?: string, acTypes?: string[], acType?: string, stats?: CardStats,
  *   abilities?: unknown[], descRaw?: string, desc?: string, [key: string]: unknown } | null, snapHp?: SnapHp | null,
- *   count?: number, live?: LiveEntry | null }} props detailPanel EnemyDetail's (an enemies.json record)
+ *   count?: number, live?: LiveEntry | null, grant?: string | null }} props detailPanel EnemyDetail's (an enemies.json
+ *   record); `grant`: the 临界 赋予 card on the enemy — a tag after its factions, the effect's line first in the pane
  */
-export function EnemyDetailArt({ enemy, snapHp = null, count = 0, live = null }) {
+export function EnemyDetailArt({ enemy, snapHp = null, count = 0, live = null, grant = null }) {
+  const given = grantText(grant);
   const [tab, setTab] = useState(/** @type {string | null} */ (null));
   const m = data.get('assets');
   const s = /** @type {CardStats} */ (enemy?.stats || {});
@@ -350,12 +353,13 @@ export function EnemyDetailArt({ enemy, snapHp = null, count = 0, live = null })
   const abil = Array.isArray(enemy?.abilities) && enemy.abilities.length ? abilityRows(enemy.abilities, !!live?.silenced) : [];
   const desc = enemy?.descRaw || enemy?.desc || '';
   const immLine = imm.length ? html`<p key="imm" class="dhint"><${Icon} name="shield" />${t('免疫：{list}', { list: imm })}</p>` : null;
+  const grantLine = given ? html`<p key="grant" class="dgrant"><b>${given.name}</b><span>${given.text}</span></p>` : null;
   const tabs = /** @type {ArtTab[]} */ ([
-    abil.length || (immLine && !desc) ? { id: 'abilities', label: N_('能力'), nodes: [
-      immLine,
+    abil.length || ((immLine || grantLine) && !desc) ? { id: 'abilities', label: N_('能力'), nodes: [
+      grantLine, immLine,
       abil.length ? html`<ul key="a" class="dabil">${abil.map((a, i) => html`<li key=${i} class=${a.off ? 'is-off' : null}><${RichText} text=${a.text} /></li>`)}</ul>` : null,
     ].filter(Boolean) } : null,
-    !abil.length && desc ? { id: 'desc', label: N_('说明'), nodes: [immLine, html`<${RichText} key="d" as="p" text=${desc} class="dtext" />`].filter(Boolean) } : null,
+    !abil.length && desc ? { id: 'desc', label: N_('说明'), nodes: [grantLine, immLine, html`<${RichText} key="d" as="p" text=${desc} class="dtext" />`].filter(Boolean) } : null,
   ].filter(Boolean));
   const cur = tabs.find((x) => x.id === tab) || tabs[0] || null;
   const paneRef = useRef(null);
@@ -371,7 +375,7 @@ export function EnemyDetailArt({ enemy, snapHp = null, count = 0, live = null })
           <span class="dtag-kind">${s.motion === 'FLY' ? t('空中') : t('地面')}</span>
           ${count ? html`<span class="dtag-kind num">×${count}</span>` : null}
         </div>
-        ${types.length ? html`<div class="dart__factions">${types.map((k) => html`<span key=${k} class="dfaction"><${Img} src=${factionIconUrl(m, factions[k]?.icon)} />${factions[k]?.name || k}</span>`)}</div>` : null}
+        ${types.length || given ? html`<div class="dart__factions">${types.map((k) => html`<span key=${k} class="dfaction"><${Img} src=${factionIconUrl(m, factions[k]?.icon)} />${factions[k]?.name || k}</span>`)}${given ? html`<span class="dfaction dfaction--grant">${given.name}</span>` : null}</div>` : null}
       </div>
       <div class="dart__mid">
         <div class=${cx('dart__stats', live && 'is-live')} data-live=${live ? live.src || 'battle' : undefined}

@@ -89,7 +89,7 @@ import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { TileToast } from '../ui/tileToast.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
 import { ChoiceOverlay } from '../ui/choiceOverlay.js';
-import { heldPicks } from '../ui/ascensionPicks.js';
+import { heldPicks, PenCardBand } from '../ui/ascensionPicks.js';
 import { EnemyDrawer } from '../ui/enemyDrawer.js';
 import { Ticker } from '../ui/ticker.js';
 import { EmoteWheel } from '../ui/emotes.js';
@@ -1417,7 +1417,7 @@ function MatchScreen() {
         // field; opened from the field, so the next press of the field closes it like a piece's card (GitHub #3: a boss card
         // left open covered the bench)
         const penKey = previewEnemyKey(e);
-        if (penKey) { setDetail({ kind: 'enemy', id: penKey, fromField: true }); return; }
+        if (penKey) { setDetail({ kind: 'enemy', id: penKey, fromField: true, grant: e.unit?.grant ?? null }); return; }
         if (e.unitId != null || e.unit) {
           setDetail({ kind: 'unit', unit: e.unit || null, unitId: e.unitId, uid: e.uid });
           if (isCombatPhase(live.current.pub?.phase)) voiceForUnit(e.unit, e.unitId); // local patch: 选中 line, a re-tap too
@@ -2008,6 +2008,8 @@ function MatchScreen() {
   const hudLook = hudArt(); // local patch
   // 规程's active 指令 (ui/bandSkill.js): the own strategy's, on the own field (not while watching a teammate's)
   const showBandSkill = !!priv?.bandSkill && !spectator && alive && !watchingOther;
+  // what the player on screen holds in a 临界 match (the watched teammate's while their board is shown)
+  const held = heldPicks(watchingOther ? players.find((p) => p.playerId === watchedPid) : priv, pub);
   return html`<div class=${cx('screen', 'gm', `gm--${mode}`, drag && 'is-dragging', barCollapsed && 'is-collapsed', (sp || hasPersonalChoice) && 'has-sp', pen && 'is-pen', readyWhy && 'has-readywhy', showBandSkill && 'has-bskill', hudLook.cls)}
       style=${hudLook.style} data-camera=${pen ? 'pen' : camKind}>
     <div class="gm__field" ref=${hostRef} onContextMenu=${(/** @type {MouseEvent} */ e) => e.preventDefault()}></div>
@@ -2033,7 +2035,9 @@ function MatchScreen() {
         pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt} onTimerWarn=${timerCue}
         pause=${canPause || paused ? { show: canPause, paused, busy: pauseBusy, onToggle: () => togglePause(!paused) } : null}
         live=${liveLpNow} spectator=${spectator} watchingOther=${watchingOther} effects=${watchingOther && field ? (field.effects ?? null) : priv?.effects}
-        picks=${heldPicks(watchingOther ? players.find((p) => p.playerId === watchedPid) : priv, pub)} />
+        picks=${held} />
+      ${/* the enemy preview names the card that changes it (docs/rules/ui.md 「임계 적 미리보기」) */ ''}
+      ${pen && held?.card ? html`<${PenCardBand} id=${held.card.id} />` : null}
       ${/* the in-match 重新开始 vote, under the bond strip (ui/restartVote.js) */ ''}
       <${RestartVoteBanner} pub=${pub} myId=${myId} />
       <${SurrenderVoteBanner} pub=${pub} myId=${myId} />
@@ -2094,7 +2098,7 @@ function MatchScreen() {
 
       ${drawer ? html`<${EnemyDrawer} tab=${drawer} onTab=${setDrawer} pub=${pub} priv=${priv} onClose=${() => setDrawer(null)}
         bandId=${scoutBandId} bandOwner=${scoutBandOwner}
-        onEnemy=${(/** @type {string} */ k, /** @type {number} */ n) => setDetail({ kind: 'enemy', id: k, count: n, from: 'drawer' })} onChess=${(/** @type {string} */ id) => setDetail({ kind: 'chess', id, foreign: true, from: 'drawer' })} />` : null}
+        onEnemy=${(/** @type {string} */ k, /** @type {number} */ n, /** @type {string | null | undefined} */ grant) => setDetail({ kind: 'enemy', id: k, count: n, grant: grant ?? null, from: 'drawer' })} onChess=${(/** @type {string} */ id) => setDetail({ kind: 'chess', id, foreign: true, from: 'drawer' })} />` : null}
 
       ${bondPop ? html`<${BondPopup} bondId=${bondPop.bondId} entry=${bondPop.entry} priv=${bondPop.priv} banned=${pub?.bannedChess || []} owner=${bondPop.name}
         skins=${bondPop.self ? null : playerSkins(pub?.players, bondPop.ownerId, settingsStore.get().otherSkins !== false)}

@@ -57,7 +57,6 @@
  "public/js/ui/feedback.js": 1,
  "public/js/ui/gameLogic/bonds.js": 27,
  "public/js/ui/gameLogic/camera.js": 1,
- "public/js/ui/gameLogic/enemies.js": 3,
  "public/js/ui/gameLogic/format.js": 2,
  "public/js/ui/gameLogic/loadout.js": 13,
  "public/js/ui/gameLogic/phases.js": 6,

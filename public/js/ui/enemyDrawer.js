@@ -17,6 +17,7 @@ import { html, Icon, Tabs, MicroLabel } from './components.js';
 import { Img, UnitThumb, BandIcon, RichText, GIcon, withoutNameHead } from './gameComponents.js';
 import { groupEnemies, factionTypes } from './gameLogic.js';
 import { matchInfoModel, MatchInfo } from './matchInfo.js';
+import { grantText } from './ascensionPicks.js';
 import { factionIconUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
@@ -27,7 +28,7 @@ const TAG = { boss: N_('领袖'), bounty: N_('悬赏'), escort: N_('护卫') };
 
 /** @import { Pub } from './gameLogic/shared.js' */
 /**
- * @typedef {{ nextEnemies?: Array<{ enemyKey: string, count?: number, tag?: string }>, bandId?: string,
+ * @typedef {{ nextEnemies?: Array<{ enemyKey: string, count?: number, tag?: string, grant?: string }>, bandId?: string,
  *   [key: string]: unknown }} DrawerPriv  m.private, read for the drawer
  */
 
@@ -39,9 +40,12 @@ function FactionChips({ types }) {
     <${Img} src=${factionIconUrl(m, f[t]?.icon)} class="fchip__icon" /><span>${f[t]?.name || t}</span></span>`)}</div>`;
 }
 
-/** @param {{ pub: Pub | null | undefined, priv: DrawerPriv | null | undefined, onEnemy: (key: string, count: number) => void }} props */
+/**
+ * A row's 「赋予：…」 tag names the 临界 card whose effect those enemies carry (docs/rules/ui.md 「임계 적 미리보기」).
+ * @param {{ pub: Pub | null | undefined, priv: DrawerPriv | null | undefined, onEnemy: (key: string, count: number, grant?: string | null) => void }} props
+ */
 function EnemiesTab({ pub, priv, onEnemy }) {
-  const rows = groupEnemies(/** @type {Array<{ enemyKey: string, count?: number, tag?: string }>} */ (priv?.nextEnemies), (k) => data.lookup('enemies', k));
+  const rows = groupEnemies(/** @type {Array<{ enemyKey: string, count?: number, tag?: string, grant?: string }>} */ (priv?.nextEnemies), (k) => data.lookup('enemies', k));
   const types = factionTypes(pub?.factions);
   const f = data.get('factions')?.types || {};
   const total = rows.reduce((s, r) => s + r.count, 0);
@@ -52,13 +56,14 @@ function EnemiesTab({ pub, priv, onEnemy }) {
       ${types.length ? html`<${FactionChips} types=${types} />` : null}
     </div>
     ${rows.length ? html`<div class="elist">
-      ${rows.map((r) => html`<button key=${`${r.enemyKey}|${r.tag}`} type="button" class=${cx('erow', r.tag && `erow--${r.tag}`, `erow--${r.rank.toLowerCase()}`)}
-          onClick=${() => onEnemy(r.enemyKey, r.count)}>
+      ${rows.map((r) => html`<button key=${`${r.enemyKey}|${r.tag}|${r.grant ?? ''}`} type="button" class=${cx('erow', r.tag && `erow--${r.tag}`, `erow--${r.rank.toLowerCase()}`)}
+          onClick=${() => onEnemy(r.enemyKey, r.count, r.grant)}>
         <${UnitThumb} kind="enemy" id=${r.enemyKey} size="md" />
         <span class="erow__text">
           <b class="erow__name">${r.name}</b>
           <span class="erow__tags">
             ${r.tag ? html`<span class=${`etag etag--${r.tag}`}>${t(TAG[r.tag] || r.tag)}</span>` : null}
+            ${grantText(r.grant) ? html`<span class="etag etag--grant">${grantText(r.grant)?.name}</span>` : null}
             ${r.rank === 'ELITE' ? html`<span class="etag etag--elite">${t('精英')}</span>` : null}
             ${r.fly ? html`<span class="etag etag--fly">${t('空中')}</span>` : null}
             ${r.acTypes.map((/** @type {string} */ ty) => html`<span key=${ty} class="etag etag--faction">${(f[ty]?.name || ty).replace(t('特训敌人·'), '')}</span>`)}
@@ -116,7 +121,7 @@ export function InfoTab({ pub, priv, onChess, bandId = null, bandOwner = null })
 
 /**
  * @param {{ tab:'enemies'|'info', onTab:(t:string)=>void, pub: Pub | null | undefined, priv: DrawerPriv | null | undefined,
- *   onClose: () => void, onEnemy:(key:string, count:number)=>void, onChess:(id:string)=>void,
+ *   onClose: () => void, onEnemy:(key:string, count:number, grant?: string | null)=>void, onChess:(id:string)=>void,
  *   bandId?: string|null, bandOwner?: string|null }} props
  *   bandId / bandOwner: while scouting a teammate's prep board, the watched player's 策略 (m.public players[].bandId)
  *   replaces one's own in the 本局信息 tab (game.js scoutBandId; user playtest #2 item 2)

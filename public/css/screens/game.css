@@ -443,6 +443,20 @@
 .buffs__icon .pickart .icon { color: var(--grade); }
 .buffs__grade { align-self: center; font-size: max(calc(var(--bu) * 11), 9px); }
 .buffs__row--pick .buffs__desc { word-break: keep-all; }
+/* 临界, the enemy preview (docs/rules/ui.md 「임계 적 미리보기」): the band of the card in play at the bottom centre — the
+   active-effects list's plate, never pressed — and, without WebGL, the word under a figure the card touched (the
+   renderer draws its own: render/penLabels.js) */
+.penband { position: absolute; left: 50%; bottom: max(.24rem, 8px); transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: max(.12rem, 8px);
+  box-sizing: border-box; max-width: min(56vw, 9rem); padding: max(.08rem, 5px) max(.16rem, 9px) max(.08rem, 5px) max(.08rem, 5px);
+  background: rgba(14, 20, 18, .92); border: 1px solid rgba(255, 255, 255, .18); pointer-events: none; }
+.penband__art { width: max(.58rem, 34px); height: max(.58rem, 34px); }
+.penband__text { min-width: 0; }
+.penband__head { margin: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: max(.17rem, 12px); line-height: 1.45; color: #fff; }
+.penband__name { font-weight: 700; }
+.penband__grade { font-size: max(.11rem, 9px); }
+.penband__kind { color: #cecece; font-size: max(.14rem, 11px); }
+.penband__desc { margin: 0; color: rgba(206, 206, 206, .85); font-size: max(.15rem, 11px); line-height: 1.45; word-break: keep-all; }
+.penmark { position: absolute; left: 50%; top: 100%; transform: translateX(-50%); z-index: 1; padding: 0 .5em; background: var(--ascension); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.5; white-space: nowrap; pointer-events: none; }
 .buffs__now { margin: calc(var(--bu) * 4) 0 0; color: #fff; font-size: calc(var(--bu) * 16); font-weight: 700; line-height: 1.4; }
 /* a phone: the HUD's unit is small there — the window keeps a readable size and stays on the screen */
 @media (max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse) {

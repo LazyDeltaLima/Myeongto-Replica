@@ -28,6 +28,7 @@ import { itemIconUrl, tokenAvatarUrl, enemyIconUrl } from './assetUrls.js';
 import { skinAvatarUrl } from './skins.js';
 import { tileKey, hasFlag, UF, penPlacement, PEN, fieldTile, ownStandIn, ownDiyRecord } from './gameLogic.js';
 import { t } from '../../../shared/i18n.js';
+import { PEN_WORD } from '../render/pen.js';
 
 const DRAG_PX = 6;
 const DMG_TTL = 900;
@@ -372,11 +373,12 @@ export function createFallbackView(host, opts = {}) {
       const y = (PEN.r1 - mdl.row + 0.5 + o[1]) * tile - size / 2;
       const src = unitArt(m(), { side: 'enemy', defId: mdl.enemyKey, avatar: mdl.enemyKey });
       const name = lookup('enemies', mdl.enemyKey)?.name || mdl.enemyKey;
-      const tap = (/** @type {MouseEvent} */ e) => { if (e.button == null || e.button === 0) emit('pieceClick', { enemyKey: mdl.enemyKey, preview: true, unit: { side: 'enemy', defId: mdl.enemyKey, name }, button: 0, clientX: e.clientX, clientY: e.clientY }); };
+      const tap = (/** @type {MouseEvent} */ e) => { if (e.button == null || e.button === 0) emit('pieceClick', { enemyKey: mdl.enemyKey, preview: true, unit: { side: 'enemy', defId: mdl.enemyKey, name, grant: mdl.grant || undefined }, button: 0, clientX: e.clientX, clientY: e.clientY }); };
       return html`<button key=${mdl.k} type="button" class=${cx('ff-unit', 'is-enemy', 'ff-pen__enemy', (mdl.elite || mdl.boss) && 'is-boss', mdl.fly && 'is-fly')}
           data-enemy=${mdl.enemyKey} title=${name} aria-label=${name}
           style=${`transform:translate(${x}px,${y}px);width:${size}px;height:${size}px;z-index:${10 + mdl.slot}`} onClick=${tap}>
         <div class="ff-unit__art">${src ? html`<img src=${src} alt="" draggable=${false} />` : html`<span>${[...name][0]}</span>`}</div>
+        ${mdl.mark ? html`<span class="penmark" data-mark=${mdl.mark}>${t(PEN_WORD[mdl.mark])}</span>` : null /* what a 临界 card did (render/pen.js penMarks) */}
       </button>`;
     });
     return html`<div class="ff-board ff-board--pen" style=${`left:${left}px;top:${top}px;width:${bw}px;height:${tile * rows}px;--tile:${tile}px`}>

@@ -396,6 +396,9 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
 .etag { font-size: max(calc(var(--iu) * 10.5), 10px); line-height: 1.4; padding: 0 .4em; font-weight: 500; color: var(--text-md); background: rgba(255, 255, 255, .1); white-space: nowrap; }
 .etag--boss { background: var(--red); color: #fff; }
 .etag--bounty { color: var(--gold); }
+.etag--grant, .dfaction.dfaction--grant { background: var(--ascension); color: #fff; border-color: transparent; padding: 0 .4em; } /* 临界: the 赋予 card on the enemy */
+.dgrant { margin: 0; display: flex; flex-direction: column; font-size: .15rem; line-height: 1.6; color: var(--text-md); }
+.dgrant b { color: var(--ascension); font-weight: 700; }
 .eboss { flex: none; display: flex; gap: .12rem; align-items: center; padding: calc(var(--iu) * 6) calc(var(--iu) * 10); border: 1px solid var(--red); background: rgba(255, 255, 255, .04); }
 .eboss > div { display: flex; flex-direction: column; gap: .02rem; }
 .eboss b { font-size: max(calc(var(--iu) * 18), 13px); }

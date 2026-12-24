@@ -65,6 +65,35 @@ export function enemyCardText({ rule }) {
   }
 }
 
+/**
+ * A 赋予 card on an enemy, for the enemy's detail card and the 敌方情报 list (docs/rules/ui.md 「임계 적 미리보기」): the
+ * card's name (「赋予：迟滞」) and what the effect does, without whom it goes to; null for any other id.
+ * @param {unknown} id a card id (m.private.nextEnemies `grant`, a battle unit's `grant`) @returns {{ name: string, text: string } | null}
+ */
+export function grantText(id) {
+  const card = enemyCard(id);
+  return card?.rule.kind === 'grant' ? { name: t(card.name), text: GRANT_TEXT[card.rule.grant](card.rule) } : null;
+}
+
+/**
+ * The card that plays in the round, as a band at the bottom of the enemy preview (the pen camera): its picture, name,
+ * grade, rounds and what it does — the words of the active-effects row (PickRow), on the list's plate. Hookless; nothing
+ * for an unknown id.
+ * @param {{ id: string | null | undefined }} props
+ */
+export function PenCardBand({ id }) {
+  const card = enemyCard(id);
+  if (!card) return null;
+  return html`<div class="penband" data-pick=${card.id} role="note">
+    <${PickArt} kind="enemyCard" id=${card.id} class="penband__art" />
+    <div class="penband__text">
+      <p class="penband__head"><b class="penband__name">${t(card.name)}</b><${GradeMark} grade=${card.grade} class="penband__grade" />
+        <span class="penband__kind">${enemyCardRounds(card)}</span></p>
+      <p class="penband__desc">${enemyCardText(card).text}</p>
+    </div>
+  </div>`;
+}
+
 /** The rounds a card plays in (「4-6回合」). @param {EnemyCard} card */
 export function enemyCardRounds(card) {
   const { round, to } = ASCENSION_PICKS[card.pick - 1];

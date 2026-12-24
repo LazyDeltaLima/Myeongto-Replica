@@ -73,8 +73,8 @@ describe('detail card vs a press on the field', () => {
     const src = readFileSync(new URL('../../public/js/screens/game.js', import.meta.url), 'utf8');
     const h = src.slice(src.indexOf("view.on('pieceClick'"), src.indexOf("view.on('tileClick'"));
     assert.ok(h.length > 0);
-    assert.match(h, /const penKey = previewEnemyKey\(e\);\s*if \(penKey\) \{ setDetail\(\{ kind: 'enemy', id: penKey, fromField: true \}\); return; \}/);
-    assert.match(src.replace(INLINE_TYPES, ''), /onEnemy=\$\{\(k, n\) => setDetail\(\{ kind: 'enemy', id: k, count: n, from: 'drawer' \}\)\}/, 'the drawer opens it without fromField');
+    assert.match(h, /const penKey = previewEnemyKey\(e\);\s*if \(penKey\) \{ setDetail\(\{ kind: 'enemy', id: penKey, fromField: true, grant: e\.unit\?\.grant \?\? null \}\); return; \}/);
+    assert.match(src.replace(INLINE_TYPES, ''), /onEnemy=\$\{\(k, n, grant\) => setDetail\(\{ kind: 'enemy', id: k, count: n, grant: grant \?\? null, from: 'drawer' \}\)\}/, 'the drawer opens it without fromField');
   });
 
   test('the field press handler closes the card whether or not a piece is selected', () => {

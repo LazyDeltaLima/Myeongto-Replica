@@ -48,6 +48,7 @@ import { t, tc, N_ } from '../../../shared/i18n.js';
 import { audio } from '../audio.js';
 import { ChessDetailArt, DeviceDetailArt, EnemyDetailArt, ItemDetailArt, TokenDetailArt, deviceCountdown } from './detailArt.js'; // local patch: the official card look (css/hud-art.css)
 import { hudArt } from './hudArt.js'; // local patch
+import { grantText } from './ascensionPicks.js';
 import { skinArt, skinPic, cardWorn } from './skins.js';
 import { settingsStore } from './settings.js';
 import { tokenVariantFor } from './gameLogic/loadout.js';
@@ -85,7 +86,7 @@ import { hasShowTag, fillShowTag, garrisonShowValue, itemShowValue } from '../..
  *   token?: TokenCard, device?: Parameters<typeof DeviceDetail>[0]['device'], piece?: DetailPiece | null,
  *   standIn?: DetailChess | null, diy?: Record<string, unknown> | null, hint?: string | null, unitItems?: string[] | null,
  *   cultOpts?: Record<string, unknown>, skin?: unknown, showTags?: Record<string, number>, unitId?: number,
- *   ownerId?: string | null, count?: number, [key: string]: unknown }} Detail  what a detail target shows (resolveDetail)
+ *   ownerId?: string | null, count?: number, grant?: string | null, [key: string]: unknown }} Detail  what a detail target shows (resolveDetail)
  */
 
 /** @param {...unknown} p */
@@ -643,8 +644,13 @@ export function ItemDetail({ item, piece, editable, onDestroy, offBonds = null }
 /** An enemy record's immunities (stats.immunities), in words. @param {{ immunities?: unknown, [key: string]: unknown } | null | undefined} s @returns {string[]} */
 export const enemyImmunities = (s) => Object.entries(/** @type {Record<string, unknown>} */ (s?.immunities || {})).filter(([, v]) => v).map(([k]) => /** @type {Record<string, string>} */ ({ stun: t('晕眩'), silence: t('沉默'), sleep: t('沉睡'), frozen: t('冻结'), levitate: t('浮空') })[k] || k);
 
-/** @param {{ enemy: EnemyRec, snapHp?: { hp: number, max: number } | null, count?: number, live?: LiveEntry | null }} props */
-function EnemyDetail({ enemy, snapHp, count, live = null }) {
+/**
+ * `grant`: the 临界 赋予 card whose effect the enemy carries — a tag beside its factions and the effect's line over its
+ * abilities (docs/rules/ui.md 「임계 적 미리보기」).
+ * @param {{ enemy: EnemyRec, snapHp?: { hp: number, max: number } | null, count?: number, live?: LiveEntry | null, grant?: string | null }} props
+ */
+function EnemyDetail({ enemy, snapHp, count, live = null, grant = null }) {
+  const given = grantText(grant);
   const m = data.get('assets');
   const s = /** @type {CardStats} */ (enemy.stats || {});
   const types = Array.isArray(enemy.acTypes) ? enemy.acTypes : enemy.acType ? [enemy.acType] : [];
@@ -670,7 +676,7 @@ function EnemyDetail({ enemy, snapHp, count, live = null }) {
           ${count ? html`<span class="dtag-kind num">×${count}</span>` : null}
         </div>
         <h3 class="dhead__name">${enemy.name}</h3>
-        <div class="dfactions">${types.map((/** @type {string} */ t) => html`<span key=${t} class="dfaction"><${Img} src=${factionIconUrl(m, factions[t]?.icon)} />${factions[t]?.name || t}</span>`)}</div>
+        <div class="dfactions">${types.map((/** @type {string} */ t) => html`<span key=${t} class="dfaction"><${Img} src=${factionIconUrl(m, factions[t]?.icon)} />${factions[t]?.name || t}</span>`)}${given ? html`<span class="dfaction dfaction--grant">${given.name}</span>` : null}</div>
         ${hp ? html`<div class="dhp dhp--enemy"><i style=${`width:${Math.max(0, Math.min(100, (hp.hp / Math.max(1, hp.max)) * 100))}%`}></i><span class="num">${fmtNum(hp.hp)} / ${fmtNum(hp.max)}</span></div>` : null}
       </div>
     </div>
@@ -686,6 +692,7 @@ function EnemyDetail({ enemy, snapHp, count, live = null }) {
       <${Stat} k=${t('目标价值')} v=${s.lpr ?? 1} />
     </div>
     ${imm.length ? html`<p class="dhint"><${Icon} name="shield" />${t('免疫：{list}', { list: imm })}</p>` : null}
+    ${given ? html`<p class="dgrant"><b>${given.name}</b><span>${given.text}</span></p>` : null}
     ${Array.isArray(enemy.abilities) && enemy.abilities.length ? html`<${Section} title=${t('能力')} micro="ABILITIES">
       <ul class="dabil">${abilityRows(enemy.abilities, !!live?.silenced).map((a, i) => html`<li key=${i} class=${a.off ? 'is-off' : null}><${RichText} text=${a.text} /></li>`)}</ul>
     <//>` : enemy.descRaw || enemy.desc ? html`<${Section} title=${t('说明')}><${RichText} as="p" text=${enemy.descRaw || enemy.desc} class="dtext" /><//>` : null}`;
@@ -937,13 +944,13 @@ function resolveDetailOf(target, pieces, { priv = null, backups = data.get('back
     return c ? { type: 'chess', chess: c, hint: target.hint || null, standIn: si, ...(items.length ? { unitItems: items } : {}), ...(cv ? { cultOpts: cv } : {}), ...sk } : null;
   }
   if (target.kind === 'item') { const it = data.lookup('items', target.id); return it ? { type: 'item', item: it } : null; }
-  if (target.kind === 'enemy') { const en = data.lookup('enemies', target.id); return en ? { type: 'enemy', enemy: en, count: target.count } : null; }
+  if (target.kind === 'enemy') { const en = data.lookup('enemies', target.id); return en ? { type: 'enemy', enemy: en, count: target.count, grant: typeof target.grant === 'string' ? target.grant : null } : null; }
   if (target.kind === 'token') { const t = data.lookup('tokens', target.id) || diyToken(target.id); return t ? { type: 'token', token: t } : null; }
   if (target.kind === 'unit') {
     const u = target.unit || {};
     const ownPiece = Number.isInteger(u.uid) ? pieceAt(pieces, u.uid) : null;
     const own = ownPiece ? { piece: ownPiece } : null;
-    if (u.side === 'enemy') { const en = data.lookup('enemies', u.defId); return en ? { type: 'enemy', enemy: en, unitId: u.id } : null; }
+    if (u.side === 'enemy') { const en = data.lookup('enemies', u.defId); return en ? { type: 'enemy', enemy: en, unitId: u.id, grant: typeof u.grant === 'string' ? u.grant : null } : null; }
     // a hand item on a scouted prep board (m.field units, kind 'item'): the item's own card
     if (u.kind === 'item') { const it = data.lookup('items', u.defId); return it ? { type: 'item', item: it } : null; }
     const c = data.lookup('chess', u.defId);
@@ -1038,7 +1045,7 @@ export function DetailPanel({ detail, editable, snapHp, onSell, onDestroy, bonds
         bonds=${bonds} offBonds=${offBonds} loadout=${loadout} onBond=${onBond} live=${liveNow} hint=${detail.hint || null} unitItems=${detail.unitItems || null}
         standIn=${detail.standIn || null} diy=${detail.diy || null} cultOpts=${detail.cultOpts || { ops }} showTags=${detail.showTags || null} skin=${detail.skin || null} />` : null}
       ${detail.type === 'item' ? html`<${artItem ? ItemDetailArt : ItemDetail} item=${detail.item} piece=${detail.piece} editable=${editable} onDestroy=${destroyIt} offBonds=${offBonds} />` : null}
-      ${detail.type === 'enemy' ? html`<${artEnemy ? EnemyDetailArt : EnemyDetail} enemy=${detail.enemy} snapHp=${snapHp} count=${detail.count} live=${liveNow} />` : null}
+      ${detail.type === 'enemy' ? html`<${artEnemy ? EnemyDetailArt : EnemyDetail} enemy=${detail.enemy} snapHp=${snapHp} count=${detail.count} live=${liveNow} grant=${detail.grant ?? null} />` : null}
       ${detail.type === 'token' ? html`<${artToken ? TokenDetailArt : TokenDetail} token=${detail.token} piece=${detail.piece} ownerId=${detail.ownerId ?? null} snapHp=${snapHp} live=${liveNow} />` : null}
       ${detail.type === 'device' ? html`<${artDevice ? DeviceDetailArt : DeviceDetail} device=${detail.device} snapHp=${snapHp} live=${liveNow} />` : null}
     </div>

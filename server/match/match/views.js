@@ -14,7 +14,7 @@ import { PHASE, GEO } from '../../../shared/constants.js';
 import { boardOrder, pieceDir } from '../board.js';
 import { bondList, offBondCounts } from '../bondsMeta.js';
 import { cardView } from '../choices.js';
-import { bountySpawns, previewOf } from '../waves.js';
+import { bountySpawns, grantSpawns, previewOf } from '../waves.js';
 import { timelineAt } from '../fields.js';
 import { bossFieldPlacement } from '../finalAssault.js';
 import { bossFieldPaths } from '../bossPath.js';
@@ -443,7 +443,8 @@ export class MatchViews {
     const wave = this.waveFor(ps);
     if (!wave) return [];
     const bounty = bountySpawns(this.gd, this.round, wave, ps.bounties, ps.playerId, { solo: this.isSolo });
-    return previewOf([...wave.spawns, ...bounty]);
+    // a 赋予 card marks the enemies it is for, as the battle does (match/combat.js _normalOpts)
+    return previewOf(grantSpawns(this.activeEnemyCard(ps, this.round), [...wave.spawns, ...bounty]));
   }
 
   /**

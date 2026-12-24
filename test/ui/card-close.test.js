@@ -76,7 +76,7 @@ describe('the 本局信息 / 敌方情报 drawer closes on a press outside it', 
 describe('the match screen wires it', () => {
   const game = read('public/js/screens/game.js');
   test('the drawer rows and the bond members mark where their card came from', () => {
-    assert.match(game.replace(INLINE_TYPES, ''), /onEnemy=\$\{\(k, n\) => setDetail\(\{ kind: 'enemy', id: k, count: n, from: 'drawer' \}\)\}/);
+    assert.match(game.replace(INLINE_TYPES, ''), /onEnemy=\$\{\(k, n, grant\) => setDetail\(\{ kind: 'enemy', id: k, count: n, grant: grant \?\? null, from: 'drawer' \}\)\}/);
     assert.match(game.replace(INLINE_TYPES, ''), /onChess=\$\{\(id\) => setDetail\(\{ kind: 'chess', id, foreign: true, from: 'drawer' \}\)\}/);
     assert.match(game, /diy: diy \|\| null, from: 'bond' \}\)\} \/>/);
   });

@@ -36,6 +36,7 @@ const BAND_SKILL = params.get('bandSkill') || null;
 const COMMAND = Number.parseInt(params.get('command') ?? '', 10) || 0; // ?command=<n>: a 更换指令 choice of n 指令 open at the start
 const ASC = (params.get('asc') || '').split(',').filter(Boolean); // ?asc=<ids>: a 临界 pick of these cards / relics open (mockAscensionPick)
 const TOOK = params.get('took');
+const CARD = params.get('card'); // with ?held: the own card (an id of shared/ascensionCards.js) in place of the first of MOCK_HELD
 const HELD = params.get('held'); // ?held=1: a 临界 match at round 11, every player holding a card and three relics (mockAscensionHeld); 8 = an 8-player room
 const STAGE_ID = params.get('stage') || (SEASON === 'act3autochess' ? 'act3autochess_m01' : 'act2autochess_m01'); // local patch: ?stage= (e.g. a desert stage)
 // ?theme=ac_n_iron: the official UI theme (settings.uiTheme; it shows in a 规程 room: ?season=act3autochess), ?themeMotion=0
@@ -239,7 +240,15 @@ function mockAscensionHeld(priv, pub) {
   if (HELD === '8') pub.players.push(...pub.players.slice(0, 4).map((p, i) => ({ ...p, playerId: `x${i}`, seat: 4 + i })));
   pub.players.forEach((p, i) => { const [card, relics, relicNow] = MOCK_HELD[i % MOCK_HELD.length]; Object.assign(p, { enemyCards: [card], relics, relicNow }); });
   const own = pub.players.find((p) => p.playerId === priv.playerId) || pub.players[0];
+  if (enemyCard(CARD)) own.enemyCards = [CARD];
   Object.assign(priv, { enemyCards: own.enemyCards, relics: own.relics, relicNow: own.relicNow });
+  // the preview as waves.js previewOf marks it for the own card: a 赋予 card on the elites, a 来袭 one adding its enemy,
+  // 「增援」 one unit a group, any other card putting the round's elite in a group's place
+  const rule = enemyCard(own.enemyCards[0]).rule;
+  if (rule.kind === 'grant') for (const e of priv.nextEnemies) { if (e.elite) e.grant = own.enemyCards[0]; }
+  else if (rule.kind === 'raid') priv.nextEnemies.push({ enemyKey: rule.enemy, count: rule.count, gate: 'lower', t: 9, fly: false, elite: false, boss: false, source: 'wave', tag: null, added: rule.count });
+  else if (rule.kind === 'count') for (const e of priv.nextEnemies) { if (!e.elite) e.added = 1; }
+  else Object.assign(priv.nextEnemies.find((e) => !e.elite), { swapped: true });
 }
 const ascensionChoice = (kind, records, round) => ({ id: `mock.choice.${nextUid()}`, round, kind, choiceEvent: null, sourceItemId: null,
   cards: records.map(({ id, grade, name }) => ({ kind, id, grade, name })) });
