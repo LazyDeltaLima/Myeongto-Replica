@@ -40,9 +40,12 @@
 //   `_postFilter` HATRED_DES, one target), the grenade (`projectile_chr_cqbw_s1`, speed 8) leaves on the clip's OnAttack frame:
 //   atk_scale × ATK physical to every enemy within its grenade's collider radius (PRTS 备注 "榴弹爆炸范围半径为1.2") of where it lands, air
 //   units too (`_targetMotion` 3), each stunned `stun` s after its hit.
-// - S2 惊吓盒子 (AUTO, data DEFAULT — "下次攻击变为…埋下地雷"): the attack it is cast for plants a 此面向敌 on a free deployable
+// - S2 惊吓盒子 (AUTO — "下次攻击变为…埋下地雷"): cast at full SP as soon as one deployable tile of her range is free, no
+//   enemy needed (the skill prefab's `_trigger`, `_minTileNum` 1: `trigger: 'NEVER'` + this kit's cast); the attack that
+//   follows plants a 此面向敌 on a free deployable
 //   tile of her range instead (melee or ranged: 此面向敌 "部署位置=全部位"). PRTS 备注: "攻击范围内不存在可部署位时，技能不会
-//   发动" (the cast is refused and keeps its SP — prefab `_cancelIfSearchTargetFailed`), "召唤物部署优先级：可选敌人中点所在
+//   发动" (no cast, the SP stays; after the cast, the tiles all taken before her attack starts drop it with its SP —
+//   prefab `_cancelIfSearchTargetFailed` —, taken during the swing give the SP back at the strike, `_recoverSpIfTargetDead`), "召唤物部署优先级：可选敌人中点所在
 //   地块（按地块上所有可选敌人中最高仇恨值降序）>距离其它可选敌人最近地块>其它地块（随机排序）" — targetable ground enemies
 //   (the selector's `_targetMotion` 1) — the skill prefab's TileSelector (BETTER_ENEMY_WITH_COLLIDER, `_alwaysRandomInTheEnd`;
 //   tier1 betterEnemyTiles): 仇恨值 = the hatred order (HATRED_DES, her default target order); "其它可选敌人" = those of her
@@ -243,9 +246,11 @@ export default {
         },
         [S2]: {
           kind: 'instant',
-          onStart({ battle, unit }) {
+          trigger: 'NEVER',   // the kit's cast (install): full SP and one free deployable tile in her range
+          onStart({ battle, unit, skill }) {
             const tile = mineTile(battle, unit);
-            if (!tile) return; // (the activate guard below refuses such a cast)
+            // (its ability selects its tile at the strike, `_selectTargetTiming` 1: none left, it ends there and the SP is back — skills.js strikeNoTarget)
+            if (!tile) { skill.strikeNoTarget(); return; }
             const def = battle.tokenDef(MINE, unit);
             const life = num(tokTalent(def, 'duration')?.bb?.duration, MINE_LIFE);
             const m = battle.spawnToken(unit, MINE, tile[0], tile[1], { kit: mineKit(unit, def), untargetable: true, duration: life });
@@ -333,17 +338,18 @@ export default {
         // ART-Y: 攻击时无视敌人100点的防御力
         statBuff(battle, unit, 'trait:cqbw:pierce', { defIgnoreFlat: num(tb.def_penetrate_fixed) });
         if (sid === S2) {
-          // "攻击范围内不存在可部署位时，技能不会发动": every activation is refused while her range has no free deployable
-          // tile — the SP stays (non-enumerable: never serialised; the pattern of 6_06 莎草)
-          const sk = unit.skill;
-          if (sk && !Object.prototype.hasOwnProperty.call(sk, 'activate')) {
-            const activate = sk.activate;
-            Object.defineProperty(sk, 'activate', {
-              configurable: true, writable: true, enumerable: false,
-              /** @param {string} reason @param {{ free?: boolean }} [opts] */
-              value(reason, opts) { return summonTiles(battle, unit, { ranged: true }).length ? activate.call(this, reason, opts) : false; },
-            });
-          }
+          // "攻击范围内不存在可部署位时，技能不会发动": cast at full SP as soon as her range has one free deployable tile, with
+          // or without an enemy (the skill prefab's `_trigger`, a TileTrigger of `_minTileNum` 1, searched every tick by
+          // `NextAttackOrCombatSkill.DoTick` — the same prefab shape as 黑键 S2); without one the SP stays
+          const hasTile = () => summonTiles(battle, unit, { ranged: true }).length > 0;
+          battle.on('tick', () => {
+            const sk = unit.skill;
+            // the cast waits for her attack: her attack search is the skill's own tile trigger meanwhile, and one that finds no
+            // tile drops the cast, its SP spent (`ReplacementSkill.TryHookSearchTarget`, `_cancelIfSearchTargetFailed`)
+            if (sk?.replacing && !unit.swing && up(unit) && !hasTile()) { sk.end('withdrawn'); return; }
+            if (!sk || !sk.ready || sk.active || !up(unit) || !unit.canAct || unit.s.flags.silence) return;
+            if (hasTile()) sk.activate('SP_FULL');
+          }, { owner: unit });
         }
       },
     };

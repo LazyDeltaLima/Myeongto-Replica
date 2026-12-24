@@ -798,7 +798,8 @@ function allyStrike(b, u, prof) {
   const sw = /** @type {Swing} */ (u.swing);   // (called on a swing at its strike)
   u.swing = null;
   hearStrike(b, u);
-  if (sw.replace) { sw.replace.fireReplacement(); return; }
+  // (a 'replace' cast picks its own targets: none at its strike, the ability ends there like an attack's below — the cooldown back)
+  if (sw.replace) { if (sw.replace.fireReplacement() === 'noTarget') { u.atkCd = 0; u.castLeft = 0; } return; }
   if (sw.turn) {
     // (no target at the strike: the child ends TARGET_DEAD, and so does its group, whose cooldown comes back — `_OnSubAbilityFinished`)
     if (sw.turn.strike() === false) { u.atkCd = 0; u.castLeft = 0; }

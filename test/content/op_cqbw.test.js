@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { summonTiles } from '../../server/sim/content/kits/shared/tier1.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
 const CHESS = load('chess');
@@ -76,7 +77,7 @@ test('W in every 自选 form: her kit (all three skills authored), the form\'s s
       assert.deepEqual([u.s.blockCnt, u.profile.attack, u.profile.canHitFly, u.profile.dmgType, u.base.bat, u.profile.splashRadius, u.profile.sub],
         [1, 'ranged', true, 'phys', 2.8, 1, 'aoesniper'], `${label(f)}: 炮手`);
       assert.deepEqual(u.liveRangeGrid, form.rangeGrid, `${label(f)}: 3-10`);
-      assert.equal(u.skill.rule, form.skills[skill].trigger.rule, `${label(f)}: the data's trigger`);
+      assert.equal(u.skill.rule, skill === 1 ? 'NEVER' : form.skills[skill].trigger.rule, `${label(f)}: the data's trigger (S2: the kit's own cast)`);
       assert.ok(!u.s.flags.liftoff && !u.s.flags.camou && !u.s.flags.stealth, `${label(f)}: ground enemies target her`);
       done(h);
     }
@@ -155,18 +156,22 @@ test('S1 红桃K: a grenade whose target fell in flight still goes off where it 
   done(h);
 });
 
-test('S2 惊吓盒子 (AUTO, data DEFAULT, 11 / 10 SP): the next attack plants a 此面向敌 under the targetable ground enemy instead of hitting; 1.5 s after an enemy comes within 1.35, W\'s ATK × 220 % / 250 % to every ground enemy within 1.35 + stun 1.6 / 1.8 s; then it is gone', () => {
+test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 11 / 10 SP): the next attack plants a 此面向敌 under the targetable ground enemy instead of hitting; 1.5 s after an enemy comes within 1.35, W\'s ATK × 220 % / 250 % to every ground enemy within 1.35 + stun 1.6 / 1.8 s; then it is gone', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S2), mv = mineOf(tier, elite, null);
     assert.deepEqual([sk.skillType, sk.spCost, sk.initSp, sk.bb.atk_scale, sk.bb.stun, sk.overrideTokenKey], elite ? ['AUTO', 10, 0, 2.5, 1.8, MINE] : ['AUTO', 11, 0, 2.2, 1.6, MINE], `T${tier}`);
     assert.deepEqual([mv.skill.bb.atk_scale, mv.skill.bb.stun, mv.talents[0].bb.duration], [sk.bb.atk_scale, sk.bb.stun, 120], `T${tier}: the token carries the form's S2 blackboard`);
     const { h, u } = field({ tier, elite, skill: 1 });
-    assert.deepEqual([u.skill.kind, u.skill.rule], ['instant', 'DEFAULT'], `T${tier}`);
+    assert.deepEqual([u.skill.kind, u.skill.rule], ['instant', 'NEVER'], `T${tier}: the kit casts it`);
+    // (held from attacking until the cast is made: the cast replaces her next attack, not a swing already started)
+    h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     const e = h.spawn('enemy_dummy', { pos: [10, 7] });
     const g = h.spawn('enemy_dummy', { pos: [11, 7] });          // 1.0 from the mine
     const fly = h.spawn('enemy_fly', { pos: [10, 8] });          // 1.0 from the mine, an air unit
     const far = h.spawn('enemy_dummy', { pos: [9, 8.3] });        // √(1 + 1.69) ≈ 1.64
     u.skill.gainSp(999);
+    h.step();
+    h.b.removeBuff(u, 'test:disarm');
     const n0 = from(h, u).length;
     assert.ok(h.runUntil(() => u.skill.activations === 1 && minesOf(h, u).length > 0, 4), `T${tier}: cast, the mine on her attack's frame`);
     assert.equal(from(h, u).length, n0, `T${tier}: that attack made no hit`);
@@ -433,8 +438,9 @@ test('ART-X stage 3 落井下石: +1 SP (forced, under 阻回 too) when her proj
     const forced = () => h.hooksOf('spGain').filter((c) => c.unit === u && c.reason === 'init').length;
     h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     const weak = h.spawn('enemy_weak', { pos: [10, 7] });
-    h.b.removeBuff(u, 'test:disarm');
     u.skill.gainSp(999);
+    if (skill === 1) h.step();   // (S2 is cast by its tile trigger, her attack or not: the cast waits for the attack)
+    h.b.removeBuff(u, 'test:disarm');
     assert.ok(h.runUntil(() => u.skill.activations === 1 && (skill === 1 ? minesOf(h, u).length > 0 : u.skillStateUntil <= h.b.time), 4), `S${skill + 1}: cast, its effect out`);
     h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
     assert.ok(h.runUntil(() => !weak.alive, 5), `S${skill + 1}: the ${skill === 1 ? 'mine' : 'bomb'} knocks it out`);
@@ -510,4 +516,53 @@ test('W through the real match path (seats[].diy → Match board → battleInput
   for (let i = 0; i < 30 * 90 && !hits.length && !b.finished; i++) b.step();
   assert.ok(hits.length, 'her attacks land');
   assert.equal(b.errors.length, 0, JSON.stringify(b.errors[0]));
+});
+
+test('S2 惊吓盒子 is cast by its tile trigger and ends by its tiles: no enemy needed; no tile left as her attack would start, the cast is dropped with its SP; none left at the strike, the ability ends there and the SP is back', () => {
+  // docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」 (다음 공격으로 나가는 시전이 대상을 스스로 고를 때)
+  const WHY = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」';
+  // no enemy anywhere: cast as its SP fills, the mine at the strike of her Skill_2 swing
+  {
+    const { h, u } = field({ skill: 1 });
+    const cost = u.skill.spCost;
+    assert.ok(h.runUntil(() => u.skill.activations === 1, cost + 1), 'cast at full SP with no enemy anywhere (the prefab\'s TileTrigger)');
+    approx(h.b.time, cost, 'at its cost in seconds', 0.02);
+    assert.ok(h.runUntil(() => minesOf(h, u).length === 1, 1), 'the mine');
+    done(h);
+  }
+  /** Every free deployable tile of her range taken (by tokens: Battle.isReservedTile). */
+  const fillTiles = (h, u) => {
+    for (const [r, c] of summonTiles(h.b, u, { ranged: true })) assert.ok(h.b.spawnToken(u, MINE, r, c, { untargetable: true }), `a token on ${r},${c}`);
+    assert.equal(summonTiles(h.b, u, { ranged: true }).length, 0, 'no free tile left');
+  };
+  // the tiles taken while the cast waits for her attack (she is held from attacking): dropped, the SP spent
+  {
+    const { h, u } = field({ skill: 1 });
+    h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
+    u.skill.gainSp(999);
+    h.step();
+    assert.ok(u.skill.replacing && !u.swing, 'cast, waiting for her attack');
+    fillTiles(h, u);
+    const n = minesOf(h, u).length;
+    h.step();
+    assert.deepEqual([u.skill.active, u.skill.replacing, u.skill.charges, u.skill.sp < 1], [false, false, 0, true], `the cast is dropped and its SP is not back (\`_cancelIfSearchTargetFailed\` — ${WHY})`);
+    h.b.removeBuff(u, 'test:disarm');
+    h.run(2);
+    assert.equal(minesOf(h, u).length, n, 'no mine');
+    done(h);
+  }
+  // the tiles taken during the swing: at the strike the ability finds none — the charge is back and so is her attack
+  {
+    const { h, u } = field({ skill: 1 });
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => !!u.swing?.replace, 1), 'her Skill_2 swing');
+    const until = h.b.time + u.castLeft;
+    fillTiles(h, u);
+    const n = minesOf(h, u).length;
+    assert.ok(h.runUntil(() => !u.swing, 1), 'its strike');
+    assert.ok(h.b.time < until - 1, 'the swing would have gone on');
+    assert.deepEqual([u.skill.active, u.skill.charges, minesOf(h, u).length], [false, 1, n], `no mine, and the SP is back at the strike (\`_recoverSpIfTargetDead\`, SkillRuntime.strikeNoTarget — ${WHY})`);
+    assert.ok(!(u.castLeft > 0) && !(u.atkCd > 0), `the ability's cooldown is back with it: she may attack at once (${WHY})`);
+    done(h);
+  }
 });

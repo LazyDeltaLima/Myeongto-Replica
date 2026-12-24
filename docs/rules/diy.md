@@ -1349,7 +1349,7 @@
 - **W**
   - S1 하트 K·S3 D12는 `CastSkill` `_switchToState` 1: 시전이 휘두름을 끊고 대상은 시전 시작에 고른 뒤(`_selectTargetTiming` 0) 클립의 OnAttack 프레임에 효과가 난다(`onStart` + `onStrike`). upstream은 `_shouldCastLikeAttack`을 「다음 공격이 스킬이 됨」으로 읽었으나, 이 값은 공격 트리거 재능용 표시일 뿐이다.
   - S1 유탄: `projectile_chr_cqbw_s1` 속도 8, `_alwaysHitTraceTargetInTheEnd`라 대상이 쓰러져도 그 자리에서 터진다. 대상 선택은 `_postFilter` 4 HATRED_DES, 공중 포함.
-  - S2 깜짝 상자: `ReplacementSkill`(`replace`). 지뢰는 다음 공격의 타격 순간에 놓인다.
+  - S2 깜짝 상자: `ReplacementSkill`(`replace`). 지뢰는 다음 공격의 타격 순간에 놓인다. 시전은 SP가 차고 범위에 빈 칸이 있는 틱(적이 없어도), 칸이 없어질 때의 끝은 `sim.md` 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」의 「대상을 스스로 고르는 다음 공격 시전」(2026-12-24).
   - S3 D12: 폭탄은 날지 않는다(`projectile_chr_cqbw_s3` `_immediatelyReach`·`_delayAfterReached`·`_delayTime` 3). 대상은 `_postFilter` 15 HP_DES, 공격력은 시전 시작에 저장(`_useCachedAtkOnly`). upstream의 포탄 비행 추정을 지웠다.
   - 적 방향: 프리팹 `_category` 2 TRAP_OR_ITEM이라 적 선택기(`_targetCategory` 1 DEFAULT)에 걸리지 않는다. upstream의 추정을 공식 값으로 바꿨다.
   - S2 지뢰 칸(2026-11-11, 공식 클라에서 확인): 스킬 프리팹의 `TileSelector`(`_filterType` 7 BETTER_ENEMY_WITH_COLLIDER, `_alwaysRandomInTheEnd`)

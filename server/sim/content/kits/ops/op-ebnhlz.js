@@ -49,7 +49,9 @@
 //   TileSelector, the order the 备注 describes): tiles holding a selectable ground enemy, by the best
 //   of them in the hatred order (HATRED_DES, the engine's default operator order); then, enemy by enemy of his range in
 //   that order, the free tile nearest each; then the rest at random (battle.rng); fewer free tiles than energies + 1 ⇒ fewer
-//   energies spent; no free tile ⇒ no cast (备注 "攻击范围内不存在可部署位时，技能不会被触发": the charge is given back).
+//   energies spent; no free tile ⇒ no cast (备注 "攻击范围内不存在可部署位时，技能不会被触发"). After the cast: the tiles all
+//   taken before his attack starts, the cast is dropped with its SP (the prefab's `_cancelIfSearchTargetFailed`); taken
+//   during the swing, the ability ends at its strike and the SP comes back (`_recoverSpIfTargetDead`).
 // - 旧日残影 (its kit below): no normal attack; 闪回 — once a selectable ground enemy (备注 "不对空") is within 1.35 of it (not in
 //   its born state, 1 s: the token skill is a CastSkill with its Skill state, `_canSwitchDuringBorn` off), after
 //   0.93 s (备注 "技能伤害与“拖拽”在激活0.93s后生效"; sktok_ebnhlz_token _preDelay) every selectable ground enemy within 1.35
@@ -272,7 +274,8 @@ export default {
           onStart({ battle, unit, skill }) {
             const v = stateOf(unit);
             const tiles = remnantTiles(battle, unit, v.n + v.e + 1);
-            if (!tiles.length) { skill.addCharge(1); return; }   // "攻击范围内不存在可部署位时，技能不会被触发"
+            // (its ability selects its tiles at the strike, `_selectTargetTiming` 1: none left, it ends there and the charge is back — skills.js strikeNoTarget)
+            if (!tiles.length) { skill.strikeNoTarget(); return; }
             const count = tiles.length;
             let spend = count - 1;
             const fromE = Math.min(v.e, spend);
@@ -309,6 +312,9 @@ export default {
         if (unit.skill?.id === S2) {
           battle.on('tick', () => {
             const sk = unit.skill;
+            // the cast waits for his attack: his attack search is the skill's own tile trigger meanwhile, and one that finds no
+            // tile drops the cast, its SP spent (`ReplacementSkill.TryHookSearchTarget`, `_cancelIfSearchTargetFailed`)
+            if (sk?.replacing && !unit.swing && up(unit) && !hasRemnantTile(battle, unit)) { sk.end('withdrawn'); return; }
             if (!sk || !sk.ready || sk.active || !up(unit) || !unit.canAct || unit.s.flags.silence) return;
             if (hasRemnantTile(battle, unit)) sk.activate('SP_FULL');
           }, { owner: unit });

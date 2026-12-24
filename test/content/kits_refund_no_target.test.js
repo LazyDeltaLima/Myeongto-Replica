@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { summonTiles } from '../../server/sim/content/kits/shared/tier1.js';
 
 const WHY = 'the cost is back at the strike (CastSkill `_recoverSpIfNoTarget`, a forced refund — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 SP 지급)';
 const dummy = enemyRec({ key: 'dummy', hp: 1e8, speed: 0, def: 0, atk: 0 });
@@ -86,5 +87,50 @@ test('a cast that went out as the next attack: the charge comes back only when t
     const got = u.skill.charges > charges || u.skill.sp >= sp + u.skill.spCost - 1e-6;
     assert.equal(got, back, `${sid}: ${back ? 'the charge is back' : 'no charge back'} (ai.js dropNextAttack reads cast.recSp — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」)`);
     checkInvariants(h.b);
+  }
+});
+
+test('a cast that went out as the next attack and picks its own tiles (黑键 S2, W S2): none free at the strike, the ability ends there — the charge and the attack\'s cooldown back; none free before the attack starts, the cast is dropped', () => {
+  const MSG = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」 (SkillRuntime.strikeNoTarget from the kit\'s onStart, fireReplacement, ai.js allyStrike)';
+  const fill = (h, u, token) => {
+    for (const [r, c] of summonTiles(h.b, u, { ranged: true })) assert.ok(h.b.spawnToken(u, token, r, c, { untargetable: true, kit: { skill: null, trait: { noAttack: true } } }), `a token on ${r},${c}`);
+    assert.equal(summonTiles(h.b, u, { ranged: true }).length, 0, 'no free tile left');
+  };
+  for (const [charId, sid, token] of [['char_4046_ebnhlz', 'skchr_ebnhlz_2', 'token_10024_ebnhlz_rcube'], ['char_113_cqbw', 'skchr_cqbw_2', 'token_10008_cqbw_box']]) {
+    const mk = () => {
+      const h = battle([{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex: 1 }, row: 10, col: 5 }]);
+      const u = h.unit(1);
+      assert.deepEqual([u.skill.id, u.skill.cast.mode, u.skill.cast.sel, !!u.skill.cast.noT, u.skill.cast.recSp], [sid, 'replace', 1, false, true], `${sid}: its cast record`);
+      return { h, u };
+    };
+    // at the strike
+    {
+      const { h, u } = mk();
+      u.skill.gainSp(999, 'init');
+      for (let i = 0; i < 150 && !u.swing?.replace; i++) h.step();
+      assert.ok(u.swing?.replace, `${sid}: the swing of its cast`);
+      const until = h.b.time + u.castLeft;
+      const tokens = h.b.allyUnits.length;
+      fill(h, u, token);
+      const filled = h.b.allyUnits.length;
+      for (let i = 0; i < 60 && u.swing; i++) h.step();
+      assert.ok(!u.swing && h.b.time < until - 0.3, `${sid}: the strike, the action not over`);
+      assert.ok(filled > tokens && h.b.allyUnits.length === filled, `${sid}: nothing placed`);
+      assert.deepEqual([u.skill.active, u.skill.pending, u.skill.charges], [false, false, 1], `${sid}: the cast ends at the strike and its charge is back — ${MSG}`);
+      assert.ok(!(u.castLeft > 0) && !(u.atkCd > 0), `${sid}: the attack's cooldown is back — ${MSG}`);
+      checkInvariants(h.b);
+    }
+    // before its attack starts
+    {
+      const { h, u } = mk();
+      h.b.addBuff(u, { key: 'test:disarm', flags: { disarm: true } });
+      u.skill.gainSp(999, 'init');
+      h.step();
+      assert.ok(u.skill.replacing && !u.swing, `${sid}: cast, waiting for the attack`);
+      fill(h, u, token);
+      h.step();
+      assert.deepEqual([u.skill.active, u.skill.charges, u.skill.sp < 1], [false, 0, true], `${sid}: the cast is dropped with its SP (the prefab's \`_cancelIfSearchTargetFailed\`: the kit's tick — ${MSG})`);
+      checkInvariants(h.b);
+    }
   }
 });

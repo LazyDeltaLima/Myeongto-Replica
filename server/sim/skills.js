@@ -343,6 +343,8 @@ export class SkillRuntime {
     this._closeFire = null;
     /** @type {any} a kit's own pick of targets as the cast starts (`_selectTargetTiming` 0), in the kit's own shape */ // any: each kit reads its own shape back (Unit, Unit[], tiles — op-blaze2 / op-chnut …)
     this.castPick = null;
+    /** The strike of a 'replace' cast's attack is running (fireReplacement): 1, and 2 once the kit found no target there (strikeNoTarget). */
+    this._replStrike = 0;
     if (this.unit) this.unit.skillStateUntil = 0;
     if (this.noSkill) return;
     if (this.kind === 'passive') {
@@ -1184,13 +1186,22 @@ export class SkillRuntime {
    *   its projectiles (`cast.link`) is left to linkcast.js;
    * - the cost comes back when the prefab says so (`cast.recSp`: `CastSkill.OnCastFinish` `_recoverSpIfNoTarget` → a forced
    *   SP modifier).
-   * No cast record with a skill ability, or a cast that went out as the unit's next attack ('replace': ai.js dropNextAttack
-   * ends that one): false, the kit's own rule stands. docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가
+   * A cast that went out as the unit's next attack and picks its own targets ('replace', fireReplacement — the kit asks
+   * from its onStart / onStrike there): true, and fireReplacement ends the cast as that attack's ability ends — nothing more
+   * of the kit's runs, the charge comes back when the prefab says so (`ReplacementSkill.OnCastFinish`
+   * `_recoverSpIfTargetDead`, `cast.recSp`) and the attack's cooldown with it (ai.js allyStrike). A 'replace' cast with an
+   * attack override is the engine's (ai.js dropNextAttack): false there.
+   * No cast record with a skill ability: false, the kit's own rule stands. docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가
    * 멈춘다」 「타격 때 대상 없음」.
    */
   strikeNoTarget() {
     const c = this.cast;
-    if (!c || c.time == null || c.mode === 'replace' || (c.noT && c.sel === 0)) return false;
+    if (!c || c.time == null || (c.noT && c.sel === 0)) return false;
+    if (c.mode === 'replace') {
+      if (!this._replStrike) return false;
+      this._replStrike = 2;
+      return true;
+    }
     const b = this.battle;
     const u = this.unit;
     if (!c.link) {
@@ -1430,7 +1441,11 @@ export class SkillRuntime {
    * The strike of a 'replace' cast's attack (its OnAttack frame): the skill's effect (onStart — the kit picks its own
    * targets, as the client's `ReplacementSkill.TryHookSearchTarget` does: no enemy needed), then the cast ends. The
    * unit's next attack comes one attack interval after this attack's start (`Character.ClearReplacement` hands the skill
-   * ability's cooldown, matched to the attack's at the cast, back to the attack). Returns true when it fired.
+   * ability's cooldown, matched to the attack's at the cast, back to the attack). Returns true when it fired; 'noTarget'
+   * when the kit found none of the ability's targets there (strikeNoTarget: the ability ends TARGET_DEAD before its first
+   * spell) — the cast is spent like a swing that ends without its attack, its charge back by the prefab's flag (the
+   * rule of ai.js dropNextAttack), and no skill start is heard.
+   * @returns {boolean | 'noTarget'}
    */
   fireReplacement() {
     const r = this._replace;
@@ -1439,8 +1454,18 @@ export class SkillRuntime {
     this.pending = false;
     const b = this.battle;
     const u = this.unit;
+    this._replStrike = 1;
     this._call('onStart', { reason: r.reason });
-    if (this.spec.onStrike) this._call('onStrike', { reason: r.reason });
+    if (this._replStrike === 1 && this.spec.onStrike) this._call('onStrike', { reason: r.reason });
+    const dead = this._replStrike === 2;
+    this._replStrike = 0;
+    if (dead) {
+      if (this.active && !this.isTimed) {
+        this.end('cancel');
+        if (this.cast?.recSp) this.addCharge(1);
+      }
+      return 'noTarget';
+    }
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason: r.reason });
     b._buffCheck(u);   // OnSkillStart
     if (this.active && !this.isTimed && !this.pending) this.end('instant');
