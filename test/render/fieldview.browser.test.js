@@ -248,12 +248,15 @@ describe('field view features in headless Chrome', { skip }, () => {
         v.setPrep(st, { editable: true });
         await new Promise((res) => setTimeout(res, 2000));
         const L = d.leader;
-        const hl = () => (d.tiles.highlights.get('leaderHit')?.tiles || []).map((t) => t.join(','));
+        // the 3D board draws the groups in its own overlay (`overlay3d`); the 2D tile field splits the hit tiles inside
+        // the previewed range into `leaderHitOver`
+        const of = (g) => d.overlay3d.get(g) ?? d.tiles.highlights.get(g)?.tiles ?? [];
+        const hl = () => [...of('leaderHit'), ...of('leaderHitOver')].map((t) => t.join(','));
         const out = { has: !!L, x: L?.view.x, y: L?.view.y, shown: !!L?.view.root.visible, facing: L?.view.visFacing, spine: !!L?.view.actor,
           pen: [...d.penViews.values()].map((p) => p.info.defId), before: hl() };
         v.highlightTiles([[10, 5], [10, 6], [10, 7]], { group: 'facing', color: 0xff9c33, fill: 0.36, line: 1 });
         out.during = hl();
-        out.range = (d.tiles.highlights.get('facing')?.tiles || []).length;
+        out.range = of('facing').length;
         return out;
       });
       await wait(300);
@@ -261,7 +264,7 @@ describe('field view features in headless Chrome', { skip }, () => {
       const r2 = await page.evaluate(() => {
         const v = window.__demo.view, d = v.debug;
         v.highlightTiles([], { group: 'facing' });
-        const after = (d.tiles.highlights.get('leaderHit')?.tiles || []).length;
+        const after = ['leaderHit', 'leaderHitOver'].flatMap((g) => d.overlay3d.get(g) ?? d.tiles.highlights.get(g)?.tiles ?? []).length;
         v.setCamera('prep', { instant: true });
         return { after, hiddenOnBoard: !d.leader.view.root.visible };
       });
@@ -282,6 +285,8 @@ describe('field view features in headless Chrome', { skip }, () => {
 
   test('damage numbers: a boss and a knot of minions under rapid mixed hits never show touching numbers', async () => {
     const { page, problems } = await open('scene=numbers', 1920, 1080);
+    // the lanes belong to the classic numbers (the default official style shows no plain attack damage)
+    await page.evaluate(async () => (await import('/js/render/number-style.js')).setNumberStyle('classic'));
     await wait(2500);
     const r = await page.evaluate(async () => {
       const v = window.__demo.view;
@@ -307,6 +312,7 @@ describe('field view features in headless Chrome', { skip }, () => {
       return { frames, bad, maxLive, stats: v.stats() };
     });
     await page.screenshot({ path: path.join(OUT, 'dmgnum-1080.png') });
+    await page.evaluate(() => localStorage.removeItem('sp.pref.dmgNumberStyle')); // the later cases share the profile
     await page.close();
     assert.deepEqual(problems, []);
     assert.ok(r.maxLive >= 8, `busy scene (${r.maxLive} numbers)`);

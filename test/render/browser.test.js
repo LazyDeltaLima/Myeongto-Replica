@@ -89,13 +89,21 @@ describe('render engine in headless Chrome', { skip }, () => {
       }
       return seen;
     }, Math.min(45000, kinds * 260 + 1500));
+    // the gallery's skills are all on operators with official effects, which get no procedural burst or aura
+    // (fxgame.js ownsSkill); the aura left is for a unit without them
+    const aura = await page.evaluate(async () => {
+      window.__demo.view.pushEvents({ t: 'b.ev', fieldId: 'fx', gt: 0, ev: [['skill', 20, 1]] });
+      await new Promise((r) => setTimeout(r, 600));
+      return window.__demo.stats().auras;
+    });
     const st = await page.evaluate(() => window.__demo.stats());
     await page.screenshot({ path: path.join(OUT, 'render-fx.png') });
     await page.close();
     assert.deepEqual(problems, []);
     assert.equal(st.mode, 'battle');
     assert.ok(st.units >= 10, `units ${st.units}`);
-    assert.ok(seen.projectiles > 0 && seen.particles > 20 && seen.auras > 0, `projectiles, particles and a skill aura drawn (${JSON.stringify(seen)})`);
+    assert.ok(seen.projectiles > 0 && seen.particles > 20, `projectiles and particles drawn (${JSON.stringify(seen)})`);
+    assert.ok(aura > 0, `a skill aura drawn under a unit without official effects (${aura})`);
     assert.ok(seen.locks >= 2, `蕾缪安's lock reticles shown (${JSON.stringify(seen)})`);
     if (existsSync(path.join(ROOT, 'public/assets/local/map/autochess/tiles.json'))) assert.equal(st.boardArt, true, 'real board art composed');
   });
