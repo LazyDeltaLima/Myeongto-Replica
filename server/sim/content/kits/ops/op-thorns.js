@@ -122,7 +122,7 @@ export default {
     /** LOR-X "攻击附带10%攻击力的法术伤害": the arts addition of one hit (PRTS: 预计算法术附加伤害). @param {Battle} battle @param {Unit} unit @param {Unit | null} target */
     const addition = (battle, unit, target) => {
       if (loreX > 0 && target && target.alive && target.side === 'enemy' && hasHp(target)) {
-        battle.dealDamage(unit, target, { amount: unit.s.atk * loreX, type: 'arts', tags: ['module', 'addition', 'thorns:lorx'] });
+        battle.dealDamage(unit, target, { amount: unit.s.atk * loreX, type: 'arts', noCalc: true, tags: ['module', 'addition', 'thorns:lorx'] });   // (thorns_e_002_tr: DamageViaAttr)
       }
     };
 
@@ -143,7 +143,8 @@ export default {
           let amount = buff.data.base * (maxCnt > 1 ? buff.data.cnt : 1);
           let type = 'arts';
           if (breakMul > 0 && tgt.findBuff('neuralBurst')) { amount *= breakMul; type = 'elemental'; }
-          bt.dealDamage(unit, tgt, { amount, type, element: type === 'elemental' ? 'neural' : undefined, canDodge: false, tags: ['talent', 'dot', 'thorns:poison'] });
+          // (thorns_t_1 / thorns_e_002_t / thorns_e_003_t: FixedValueDamage without its source's ON_CALCULATE_DAMAGE)
+          bt.dealDamage(unit, tgt, { amount, type, element: type === 'elemental' ? 'neural' : undefined, canDodge: false, noCalc: true, tags: ['talent', 'dot', 'thorns:poison'] });
         },
       });
       if (old && b === old && maxCnt > 1) old.data.cnt = Math.min(maxCnt, num(old.data.cnt, 1) + 1);

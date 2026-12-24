@@ -39,7 +39,7 @@ export default {
           // (visible: udflow_t_1's overrideEffectKey udflow_debuff_01 on the enemy — render/fxstatus.js KEY_FX)
           battle.addBuff(ctx.target, {
             key: `udflow:dot:${unit.id}`, duration: dur, interval: iv, refresh: 'extend', source: unit, visible: true,
-            onTick: ({ battle: b, unit: e }) => b.dealDamage(unit, e, { amount, type: 'arts', canDodge: false, tags: ['dot'] }),
+            onTick: ({ battle: b, unit: e }) => b.dealDamage(unit, e, { amount, type: 'arts', canDodge: false, noCalc: true, tags: ['dot'] }),   // (FixedValueDamage)
           });
         });
       } }],

@@ -32,7 +32,7 @@ export default {
           if (!byEnemyAttack(ctx) || !unit.alive) return;
           const src = /** @type {Unit} */ (ctx.source); // byEnemyAttack: an enemy's attack
           if (s2 && unit.skill?.active && src.alive) {
-            battle.dealDamage(unit, src, { amount: unit.s.def * num(bb.atk_scale), type: 'phys', isSkill: true, canDodge: false, tags: ['counter'] });
+            battle.dealDamage(unit, src, { amount: unit.s.def * num(bb.atk_scale), type: 'phys', isSkill: true, canDodge: false, noCalc: true, tags: ['counter'] });   // (DamageViaAttr of her DEF)
             battle.fx('counter', { x: src.x, y: src.y, id: unit.id });
           }
           if (num(t.atk) < 0 && src.alive) {

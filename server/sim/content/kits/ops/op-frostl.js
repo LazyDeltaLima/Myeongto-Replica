@@ -64,7 +64,7 @@ export default {
           // blocked one deals it too; on a 无敌 / 沉睡 target the addition is cancelled as well
           onDamagedOrVoid(battle, unit, (c) => {
             if (c.source !== unit || !c.dmg?.isAttack || !c.target?.alive || c.target.side !== 'enemy') return;
-            battle.dealDamage(unit, c.target, { amount: unit.s.atk * m, type: 'arts', tags: ['module', 'addition'] });
+            battle.dealDamage(unit, c.target, { amount: unit.s.atk * m, type: 'arts', noCalc: true, tags: ['module', 'addition'] });
           }, { invulnerable: false });
         }
       } }],

@@ -145,7 +145,7 @@ export default {
             onDamagedOrVoid(battle, unit, (c) => {
               const e = struck(c);
               if (e) battle.addBuff(e, { key: `etlchi:dot:${unit.id}`, duration: dotDur, interval: iv, refresh: 'extend',
-                onTick: ({ unit: x }) => battle.dealDamage(unit, x, { amount: dot, type: 'arts', tags: ['talent', 'dot'] }) });
+                onTick: ({ unit: x }) => battle.dealDamage(unit, x, { amount: dot, type: 'arts', noCalc: true, tags: ['talent', 'dot'] }) });   // (etlchi_t_1[magic_dot_core]: FixedValueDamage)
             });
           }
           battle.on('damaged', (c) => {

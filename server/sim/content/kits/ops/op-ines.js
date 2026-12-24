@@ -45,7 +45,7 @@ export default withDefaults({
                 const scale = num(bb.bleed_atk_scale, 0.4);
                 // （不叠加）: a new DoT replaces the running one
                 battle.addBuff(target, { key: `ines:bleed:${unit.id}`, duration: num(bb.bleed_duration, 3) + 1e-6, interval: 1, source: unit, visible: true, refresh: 'extend',
-                  onTick: ({ unit: t }) => battle.dealDamage(unit, t, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'dot'] }) });
+                  onTick: ({ unit: t }) => battle.dealDamage(unit, t, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, noCalc: true, tags: ['skill', 'dot'] }) });   // (ines_s_1[damage]: FixedValueDamage)
               },
             },
           }),

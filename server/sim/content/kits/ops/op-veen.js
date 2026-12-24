@@ -112,7 +112,7 @@ export default {
         key: warKey(unit), duration: war.dur, refresh: 'stack', stacks: Math.min(n, war.max), maxStacks: war.max, source: unit,
         // shown (`visible`): veen_t_2[damage]'s veen_talent_02_debuff_01 on the enemy (render/fxstatus.js KEY_FX)
         interval: 1, data: { value: war.value }, visible: true,
-        onTick: ({ battle: b, unit: t, buff }) => { b.dealDamage(unit, t, { amount: buff.data.value * buff.stacks, type: 'arts', canDodge: false, tags: ['talent', 'dot', 'veenWar'] }); },
+        onTick: ({ battle: b, unit: t, buff }) => { b.dealDamage(unit, t, { amount: buff.data.value * buff.stacks, type: 'arts', canDodge: false, noCalc: true, tags: ['talent', 'dot', 'veenWar'] }); },   // (FixedValueDamage)
       });
     }
     /** S2: `n` more stacks (a released shot). @param {Battle} battle @param {Unit} unit @param {number} n */

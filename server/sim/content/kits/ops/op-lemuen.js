@@ -130,7 +130,7 @@ function lemuen(bb, chess, def) {
     for (const e of battle.foesInColliderRadius(x, y, d2)) {
       if (e.s.flags.untargetable) continue;
       const d = bodyDist(e, x, y);
-      battle.dealDamage(unit, e, { amount: atk * (d <= d1 + 1e-9 ? s1 : s2), type: 'phys', isSkill: true, isSplash: true, tags: ['skill', 'bombard'], k: [] });
+      battle.dealDamage(unit, e, { amount: atk * (d <= d1 + 1e-9 ? s1 : s2), type: 'phys', isSkill: true, isSplash: true, noCalc: true, tags: ['skill', 'bombard'], k: [] });   // (lemuen_s3_attack: FixedValueDamage)
     }
   };
   /** @param {Battle} battle @param {Unit} unit @param {LemuenLock[]} locks */

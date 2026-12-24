@@ -105,7 +105,7 @@ export default {
             // 沉睡 too ('voidHit': the node's `_filterModifierCancelled` is off)
             if (a.side !== 'ally' || !isOp(a) || !isKazimierz(a) || !byEnemyAttack(c) || !src.alive) return;
             if (!on(unit) || leaderOf(battle, unit) !== unit) return;
-            battle.dealDamage(unit, src, { amount: unit.s.atk * scale, type: 'true', canDodge: false, tags: ['talent', 'reflect'] });
+            battle.dealDamage(unit, src, { amount: unit.s.atk * scale, type: 'true', canDodge: false, noCalc: true, tags: ['talent', 'reflect'] });   // (its `_skipSourceEvent`)
           });
         } },
       ],
@@ -145,7 +145,7 @@ export default {
           if (!src || src.side !== 'ally' || !isOp(src) || !isKazimierz(src) || !c.dmg?.isAttack || c.type === 'element') return;
           if (e.side !== 'enemy' || !e.alive || !unit.skill?.active || !on(unit) || !inRange(unit, e)) return;
           const tags = src === unit ? ['skill', 'mlynarMark', 'mlynarOwn'] : ['skill', 'mlynarMark'];
-          battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'true', canDodge: false, isSkill: true, tags });
+          battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'true', canDodge: false, isSkill: true, noCalc: true, tags });   // (DamageViaAttr)
         }, { invulnerable: false });
       },
     };
