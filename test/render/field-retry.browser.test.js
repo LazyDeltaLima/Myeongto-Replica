@@ -74,7 +74,8 @@ describe('field hook retry after a fallback', { skip: !enabled && 'set RENDER_E2
         assert.deepEqual(result, { same: true, canvases: true, field: 'prep' }, 'an engine view is never replaced');
       }
       await page.evaluate(() => window.__unmount());
-      assert.equal(await page.evaluate(() => window.__SP_VIEW__), null, 'unmount releases the view');
+      // unmount releases the view: Preact 11 runs a useEffect's unmount cleanup after the next frame, not inside render()
+      await page.waitForFunction(() => window.__SP_VIEW__ === null, { timeout: 5000 });
     } finally { await page.close(); }
   });
 });

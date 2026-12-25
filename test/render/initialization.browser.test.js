@@ -341,11 +341,10 @@ describe('field initialization in headless Chrome', { skip }, () => {
     assert.ok(late.apps.every((app) => app.destroyed && !app.ticking && !app.attached));
     const target = await clickFallback(page);
     assert.deepEqual(await page.evaluate(() => window.__initialization.clicks), [target]);
-    const destroyed = await page.evaluate(() => {
-      window.__initialization.renderHook(null);
-      return { ...window.__initialization.snapshot(), current: window.__SP_VIEW__ };
-    });
-    assert.equal(destroyed.current, null);
+    // Preact 11 runs a useEffect's unmount cleanup after the next frame, not inside render(): wait for the release
+    await page.evaluate(() => window.__initialization.renderHook(null));
+    await page.waitForFunction(() => window.__SP_VIEW__ === null, { timeout: 5000 });
+    const destroyed = await page.evaluate(() => window.__initialization.snapshot());
     assert.equal(destroyed.observers, 0);
     assert.equal(destroyed.canvases, 0);
     assert.equal(destroyed.fallbacks, 0);
