@@ -440,14 +440,14 @@ export function namedRec(unit, key) {
   return rec;
 }
 
-/** @typedef {{ key?: string, move?: string, speed?: number, life?: number, radius?: number, roff?: [number, number], load?: 'scale' | 'set', inTime?: number }} ShotRecord a projectile record of `unit.def.raw.shot` (shotRecord) */
+/** @typedef {{ key?: string, move?: string, speed?: number, life?: number, radius?: number, roff?: [number, number], load?: 'scale' | 'set', inTime?: number, born?: number }} ShotRecord a projectile record of `unit.def.raw.shot` (shotRecord) */
 /**
  * The record of projectile `key` among `unit`'s shot records as built (`unit.def.raw.shot`: `named`, `base`, `skills`, `throws`,
  * `emits` — tools/build-data.mjs opShot from op_projectiles.py; simdata.js normShot keeps neither `life` nor `radius`), flying or
  * not (namedRec takes only a flying one): `life` its `_lifeTime`, `radius` / `roff` its CircleCollider2D (op_projectiles.py
  * collider_radii: the circle its hit behaviour overlaps the units with), `inTime` the `_onlyReachedInTime` of a
- * TRACE_TARGET_WITH_SPEED flight (it reaches its target that long after it is made, whatever the distance). Throws on a key
- * the records lack.
+ * TRACE_TARGET_WITH_SPEED flight (it reaches its target that long after it is made, whatever the distance), `born` its
+ * `_randomDelayToBorn` (the most seconds it waits to be born, none without it). Throws on a key the records lack.
  * @param {Unit} unit @param {string} key
  * @returns {ShotRecord}
  */

@@ -223,6 +223,10 @@ def projectiles(C):
             if d.get('_getLifeTimeFromBB'):
                 # its life is a value of the casting ability's blackboard (死芒 S2's link: hit_duration), not `_lifeTime`
                 r['lifeBB'] = 1
+            if d.get('_randomDelayToBorn'):
+                # it is made, but born (seen, heard, flying) only after a random wait of 0 to this many s (Projectile._InitInline:
+                # 逻各斯 T1's projectile_chr_logos_t)
+                r['born'] = num(d['_randomDelayToBorn'])
             for k in ('_subProjectileKey', '_childProjectileKey'):
                 if isinstance(d.get(k), str) and d[k]:
                     r.setdefault('sub', []).append(d[k])

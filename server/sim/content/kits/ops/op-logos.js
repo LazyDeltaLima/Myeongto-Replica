@@ -21,7 +21,9 @@
 //   ALL, one target; `_excludeTarget` off); 停顿 (the engine `sluggish`) for `sluggish` s comes on before its damage. The shot leaves one of his
 //   SPECIAL_0–5 points drawn at random per shot (the node's `_mountPointGroup` RANDOM: MountPointGroup.GetNextMountPoint, a
 //   battle-random draw after the target's) for the target's hit point, at its record's speed (data `shot.emits.logos_t_1`;
-//   docs/rules/sim.md 「투사체의 출발·도착 점」). 备注 "该天赋的触发不依赖
+//   docs/rules/sim.md 「투사체의 출발·도착 점」). It is born 0 to `born` s after it is fired, drawn per shot after its point
+//   (the prefab's `_randomDelayToBorn` 0.3: Projectile._InitInline — its point and its ATK are the launch's, its start effect,
+//   sound and flight begin at the birth; the wait is the battle's coroutine, his fall does not stop it). 备注 "该天赋的触发不依赖
 //   普通攻击，不受缴械类效果制约". CCR-Δ stage 2+: prob 0.5 / 0.6 and, on a target in its 凋亡 burst, `element_atk_scale` × ATK
 //   元素伤害 after the arts hit (备注 "先造成法术伤害，后造成元素伤害"). CCR-Y stage 2+: `emit_count` 2 — one roll, then that many
 //   shots, each at its own random target (logos_t_1: a Dice, then the node's emission loop of blackboard `emit_count`, each
@@ -56,10 +58,11 @@
 //   below; docs/rules/fx.md). [ASSUMED·not yet checked: two 逻各斯 on one shot apply one scale; every enemy shot's movement is
 //   adjustable — docs/rules/sim.md 「moveScale」]
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom, shotLob } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom, shotLob, shotRecord } from '../shared/tier1.js';
 import { isElite, elementDmg } from '../shared/tier6.js';
 import { hasHp } from '../../../damage.js';
-import { COLS, ROWS } from '../../../constants.js';
+import { stopSteps } from '../../../projectiles.js';
+import { COLS, ROWS, TICK } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 import { shotEnds, hitMountOf } from '../../../../../shared/shotFlight.js';
 import { shotEnd } from '../../../ai.js';
@@ -84,20 +87,27 @@ const T1_EMIT = 'projectile_chr_logos_t', S1_EMIT = 'projectile_chr_logos_s1_2';
 const SLOWED = new WeakMap();
 
 /**
- * 语汇演化's shot from `unit` at `t`: one of the record's points (RANDOM: `battle.rng` after the target's draw, as
+ * Where 语汇演化's shot from `unit` at `t` leaves: one of the record's points (RANDOM: `battle.rng` after the target's draw, as
  * MountPointGroup.GetNextMountPoint after the selector's), posed in the attack mode he is in (`skillFrom[i]` under skill i's
- * mode), on the side he faces toward `faceTo` (the enemy his attack struck; the shot's own target without one) → its ends,
- * speed, lob (shotLob), flight and MountPointType for the view.
+ * mode), on the side he faces toward `faceTo` (the enemy his attack struck; the shot's own target without one) → its spot,
+ * its offset from there and its MountPointType for the view. Taken as it is fired (BasicMovement.OnInit: `m_originPos`).
  * @param {Battle} battle @param {Unit} unit @param {Unit} t @param {Unit | null} faceTo
  */
-function t1Path(battle, unit, t, faceTo) {
+function t1From(battle, unit, t, faceTo) {
   const rec = emitRec(unit, T1_EMIT), pts = rec.points;
   const p = pts.length > 1 && rec.loop === 'RANDOM' ? pts[battle.rng.int(pts.length)] : pts[0];
   const f = faceTo ?? t;
-  const { from } = shotEnds(emitFrom(unit, p), unit, { x: f.x, y: f.y });
-  const { to } = shotEnds(null, unit, shotEnd(t));
-  const ends = { from, to };
-  return { speed: rec.speed, lob: shotLob(unit, T1_EMIT), ends, mount: p.mp, flight: hypot(t.x + to[0] - unit.x - from[0], t.y + to[1] - unit.y - from[1]) / rec.speed };
+  return { x: unit.x, y: unit.y, from: shotEnds(emitFrom(unit, p), unit, { x: f.x, y: f.y }).from, mount: p.mp };
+}
+/**
+ * Steps from the one 语汇演化's shot is fired in to its birth: its wait (0 to the record's `born` s, `battle.rng` after its
+ * point) as the frames of a battle coroutine (stopSteps). A strike fires it in the coroutine pass, which first counts in the
+ * next step; 殁亡's kill (`struck` false) in his own turn, whose step's pass counts already.
+ * @param {Battle} battle @param {Unit} unit @param {boolean} struck
+ */
+function t1Wait(battle, unit, struck) {
+  const most = Number(shotRecord(unit, T1_EMIT).born) || 0;
+  return most > 0 ? stopSteps(battle.rng.range(0, most)) - (struck ? 0 : 1) : 0;
 }
 
 /** @param {KitChess} chess @param {string} id */
@@ -199,23 +209,33 @@ export default {
         const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
         if (!t) continue;
         const atk = unit.s.atk;   // the ATK at the launch (_cacheAtkToActions)
-        const { speed, lob, ends, flight, mount } = t1Path(battle, unit, t, faceTo);
-        // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon'); `mount` its point, `flight` the view's time, `speed` and the lob its record's
-        battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot', mount, flight, speed, ...lob });
-        battle.addProjectile({
-          from: unit, target: t, speed, ends, visual: 'bolt', source: unit,
-          onHit: (/** @type {ShotHit} */ { target }) => {
-            if (!target || !target.alive) return;
-            battle.fx('logosLexicon', { x: target.x, y: target.y, id: unit.id, target: target.id, k: 'logos:t1hit' }); // its HIT
-            // (the emission node's `_buffDataList`: the shot's buff, before its damage)
-            if (lex.sluggish > 0) battle.applyStatus(target, 'sluggish', { duration: lex.sluggish, source: unit });
-            battle.dealDamage(unit, target, { amount: atk * lex.scale, type: 'arts', tags: ['talent', 'logosLexicon'], k: [] });   // (its HIT: the fx above)
-            if (lex.elemScale > 0 && hasHp(target) && target.findBuff('apoptosisBurst')) {
-              battle.dealDamage(unit, target, { amount: atk * lex.elemScale, type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['talent', 'logosLexicon'], k: [] });
-            }
-          },
-        });
+        const at = t1From(battle, unit, t, faceTo), wait = t1Wait(battle, unit, !!faceTo);
+        if (wait > 0) battle.after(wait * TICK, () => bear(battle, unit, t, atk, at));
+        else bear(battle, unit, t, atk, at);
       }
+    }
+
+    /** One of 语汇演化's shots is born: seen and heard, on its way from `shooter` (his spot and point as it was fired, t1From) to `t`.
+     * @param {Battle} battle @param {Unit} unit @param {Unit} t @param {number} atk @param {ReturnType<typeof t1From>} shooter */
+    function bear(battle, unit, t, atk, shooter) {
+      const { speed } = emitRec(unit, T1_EMIT), lob = shotLob(unit, T1_EMIT), { x, y, from, mount } = shooter;
+      const ends = { from, to: shotEnds(null, shooter, shotEnd(t)).to };
+      const flight = hypot(t.x + ends.to[0] - x - from[0], t.y + ends.to[1] - y - from[1]) / speed;
+      // its projectile_chr_logos_t leaving (BORN; audio.js — its HIT: fx 'logosLexicon'); `mount` its point, `flight` the view's time, `speed` and the lob its record's
+      battle.fx('kitHit', { x, y, id: unit.id, src: unit.id, target: t.id, k: 'logos:t1shot', mount, flight, speed, ...lob });
+      battle.addProjectile({
+        from: shooter, target: t, speed, ends, visual: 'bolt', source: unit,
+        onHit: (/** @type {ShotHit} */ { target }) => {
+          if (!target || !target.alive) return;
+          battle.fx('logosLexicon', { x: target.x, y: target.y, id: unit.id, target: target.id, k: 'logos:t1hit' }); // its HIT
+          // (the emission node's `_buffDataList`: the shot's buff, before its damage)
+          if (lex.sluggish > 0) battle.applyStatus(target, 'sluggish', { duration: lex.sluggish, source: unit });
+          battle.dealDamage(unit, target, { amount: atk * lex.scale, type: 'arts', tags: ['talent', 'logosLexicon'], k: [] });   // (its HIT: the fx above)
+          if (lex.elemScale > 0 && hasHp(target) && target.findBuff('apoptosisBurst')) {
+            battle.dealDamage(unit, target, { amount: atk * lex.elemScale, type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['talent', 'logosLexicon'], k: [] });
+          }
+        },
+      });
     }
 
     /** 殁亡's execution of `e` (HP below the threshold); once it has fallen, 语汇演化's rolls, then the follow-up shot from it

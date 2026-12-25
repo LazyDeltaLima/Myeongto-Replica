@@ -920,6 +920,12 @@
     출발 점은 노드의 `_mountPointGroup`(RANDOM, SPECIAL_0~5 — 그의 둘레 여섯 점)에서 발마다 전투 난수로 하나(`MountPointGroup.GetNextMountPoint`, 대상
     뽑기 뒤), 그 점에서 대상의 명중점으로 기록의 속도로 난다(`sim.md` 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체). CCR-Δ 2단계부터의 템플릿
     `logos_e_002_t_1`(모듈 프리팹 `logos_equip_1_*_p2`)도 같은 투사체·같은 여섯 점.
+    탄은 쏜 뒤 0~0.3초 사이 고르게 늦게 태어난다(2026-12-26, 공식 클라에서 확인; 전: 곧바로): 투사체 프리팹의 `_randomDelayToBorn` 0.3 —
+    `Projectile._InitInline`이 발마다 전투 난수로 하나 뽑아(점 뽑기 뒤) 그 프레임 수(반올림, 적어도 하나)만큼 전투 코루틴으로 기다린 뒤
+    `OnProjectileBorn`(시작 이펙트·쏘는 소리·그 다음 프레임부터 비행). 공격력·출발 점은 쏠 때의 것이고, 기다리는 동안 그가 쓰러져도 태어나며,
+    대상이 쓰러졌으면 태어나기는 하되 아무도 맞히지 않는다. 공격이 쏜 것은 다음 걸음부터 세고 S1의 처치가 쏜 것(버프 트리거, 자기 틱)은 한 프레임 이르다.
+    값은 자료(`shot.emits` 기록의 `born`, `op_projectiles.py`)에서 읽는다. S1 후속탄 `projectile_chr_logos_s1_2`에는 그 칸이 없어 곧바로 태어난다.
+    재발 방지: `test/content/op_logos.test.js` 「each shot is born 0–0.3 s after it is fired」.
   - **로고스 S1 몰망의 후속 타격**: 버프 `logos_s_1[kill]` 순서 = 처형 → 적이 **쓰러졌을 때만**(`CheckUnitAlive` → `IfNot`) 재능 1 굴림(`TriggerBuffsByKeys`) →
     쓰러진 적의 명중점에서(노드 `_hookStartPoint` → 버프 주인, `_mountPoint` HIT; 2026-12-15부터 — 전: 적 발밑) 투사체 `projectile_chr_logos_s1_2`(PARACURVE, 초당 3칸 — 자료 `shot.emits`)가 사거리 안 무작위 적(`LogosS1KillAttack`, `RandomSelector`)의 명중점으로 남은 HP만큼
     법술 피해. upstream은 버틴 적(불사·횟수 제한)에게도 후속 타격을 즉시 쐈다.

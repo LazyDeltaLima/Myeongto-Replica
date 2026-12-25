@@ -359,18 +359,20 @@ test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit o
     h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: 500 } });
     const es = [h.spawn('enemy_dummy', { pos: [10, 7] }), h.spawn('enemy_fly', { pos: [11, 6] })];
     const emit = t.emit_count ?? 1;
-    // one roll, then `emit` shots in the same step (logos_t_1: a Dice before the node's emission loop), each from a random one of
-    // his SPECIAL_0–5 (MountPointType 5, 6, 8–11; the node's `_mountPointGroup` RANDOM) over the sim's flight
+    // one roll, then `emit` shots fired in the same step (logos_t_1: a Dice before the node's emission loop; each is born after its
+    // own wait — the test below), each from a random one of his SPECIAL_0–5 (MountPointType 5, 6, 8–11; the node's
+    // `_mountPointGroup` RANDOM) over the sim's flight
     const shots = [];
-    let split = 0;
+    let split = 0, points = 0;
+    const int = h.b.rng.int;
+    h.b.rng.int = function (n) { if (n === 6) points++; return int.call(this, n); };   // (his six points: one draw per shot fired)
     for (let i = 0, n = Math.round(50 / h.TICK); i < n; i++) {
-      const at = h.events.length;
+      const at = h.events.length, was = points;
       h.step();
-      const now = h.events.slice(at).filter((x) => x[0] === 'fx' && x[1] === 'kitHit' && x[4]?.k === 'logos:t1shot').map((x) => x[4]);
-      if (now.length % emit) split++;
-      shots.push(...now);
+      if ((points - was) % emit) split++;
+      shots.push(...h.events.slice(at).filter((x) => x[0] === 'fx' && x[1] === 'kitHit' && x[4]?.k === 'logos:t1shot').map((x) => x[4]));
     }
-    assert.equal(split, 0, `${label(f)}: ${emit} shot(s) per roll`);
+    assert.ok(points >= shots.length && points - shots.length <= 4 * emit && !split, `${label(f)}: ${emit} shot(s) per roll (${points} fired, ${shots.length} born)`);
     assert.ok(shots.every((x) => [5, 6, 8, 9, 10, 11].includes(x.mount) && x.flight > 0) && new Set(shots.map((x) => x.mount)).size === 6,
       `${label(f)}: each shot from a random one of SPECIAL_0–5, with its flight`);
     const attacks = h.hooksOf('attack').filter((c) => c.attacker === u).reduce((n, c) => n + c.targets.length, 0);
@@ -398,6 +400,66 @@ test('T1 语汇演化: 40 % per attacked target for an extra 65 % ATK arts hit o
   assert.match(modOf(6, CCRD).talentChanges.find((t) => t.talentIndex === 0).desc, /60%几率.*凋亡损伤爆发期间则同时造成相当于攻击力60%的元素伤害/);
   assert.match(modOf(6, CCRY).talentChanges.find((t) => t.talentIndex === 0).desc, /两个随机目标造成相当于攻击力70%/);
   assert.equal(modOf(5, CCRD).talentChanges.find((t) => t.talentIndex === 0), undefined, 'stage 1: the talent unchanged');
+});
+
+test('T1 语汇演化: each shot is born 0–0.3 s after it is fired (projectile_chr_logos_t `_randomDelayToBorn`), drawn after its point, with the ATK and the point of the launch; 殁亡\'s follow-up at once', () => {
+  assert.equal(BACKUPS.units[LOGOS].shot.emits.logos_t_1.born, 0.3);
+  assert.equal(BACKUPS.units[LOGOS].shot.emits['logos_s_1[kill]'].born, undefined, 'projectile_chr_logos_s1_2 has no wait');
+  const bornOf = (h, k) => h.events.filter((x) => x[0] === 'fx' && x[1] === 'kitHit' && x[4]?.k === k);
+  /** One attack whose roll hits, its wait drawn as `draw` s: { steps from the strike to the birth, its amount, h … }. */
+  const shoot = (draw, onFired = () => {}) => {
+    const { h, u } = field({ skill: 1 });
+    const e = h.spawn('enemy_dummy', { pos: [10, 7] });
+    const order = [], { int, range } = h.b.rng;
+    h.b.rng.chance = () => true;
+    h.b.rng.int = function (n) { if (n === 6) order.push('point'); return int.call(this, n); };
+    h.b.rng.range = function (a, b) { if (a === 0 && b === 0.3) { order.push('wait'); return draw; } return range.call(this, a, b); };
+    assert.ok(h.runUntil(() => order.length > 0, 10), 'an attack fires the shot');
+    assert.deepEqual(order, ['point', 'wait']);
+    const atk = u.s.atk;
+    let steps = 0;
+    onFired(h, u, e);
+    while (!bornOf(h, 'logos:t1shot').length && steps < 30) { h.step(); steps++; }
+    return { h, u, e, atk, steps };
+  };
+  // the frames of a battle coroutine: round(wait ÷ tick), at least one
+  for (const [draw, want] of [[0.001, 1], [0.1, 3], [0.2, 6], [0.2999, 9]]) assert.equal(shoot(draw).steps, want, `a wait of ${draw} s`);
+  // 殁亡's kill fires it in his own turn: that step's coroutine pass counts already, so a wait of one frame is none
+  for (const [draw, want] of [[0.001, 0], [0.1, 2]]) {
+    const { h, u } = field({ tier: 6, elite: true, skill: 0 });
+    cast(h, u);
+    h.b.applyStatus(u, 'disarm', { duration: 999, source: null });
+    const { range } = h.b.rng;
+    h.b.rng.chance = () => true;
+    h.b.rng.range = function (a, b) { return a === 0 && b === 0.3 ? draw : range.call(this, a, b); };
+    h.spawn('enemy_dummy', { pos: [9, 7] });
+    h.spawn('enemy_dummy', { pos: [10, 7] }).hp = 1;
+    const step = { logosExecute: 0, 'logos:s1shot': 0, 'logos:t1shot': 0 };   // the step each comes in
+    for (let i = 1; i <= 90 && !step['logos:t1shot']; i++) {
+      const at = h.events.length;
+      h.step();
+      for (const x of h.events.slice(at)) {
+        const k = x[0] !== 'fx' ? '' : x[1] === 'kitHit' ? x[4]?.k : x[1];
+        if (step[k] === 0) step[k] = i;
+      }
+    }
+    assert.ok(step.logosExecute > 0 && step['logos:s1shot'] === step.logosExecute, 'the kill, its follow-up at once');
+    assert.equal(step['logos:t1shot'] - step.logosExecute, want, `殁亡's kill, a wait of ${draw} s`);
+  }
+  // the ATK is the launch's; his fall does not stop it
+  const lost = shoot(0.2, (h, u) => { h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 5 } }); h.step(); h.b.kill(u); });
+  assert.ok(!lost.u.alive);
+  assert.equal(bornOf(lost.h, 'logos:t1shot').length, 1);
+  assert.ok(lost.h.runUntil(() => tagged(lost.h, lost.u, 'logosLexicon').length > 0, 3));
+  const t = talentOf(5, false, null, 0);
+  assert.ok(tagged(lost.h, lost.u, 'logosLexicon')[0].amount < lost.atk * (t.atk_scale + 0.01) + 170, 'the ATK of the launch');
+  // the enemy falls before the birth: the shot is still seen and heard leaving, and hits nobody
+  const gone = shoot(0.2, (h, u, e) => { e.hp = 1; h.b.dealDamage(u, e, { amount: 1e6, type: 'true', sourceless: true, canDodge: false }); });
+  assert.ok(!gone.e.alive);
+  gone.h.run(2);
+  assert.equal(bornOf(gone.h, 'logos:t1shot').length, 1);
+  assert.equal(tagged(gone.h, gone.u, 'logosLexicon').length, 0);
+  done(gone.h);
 });
 
 test('T1 语汇演化 also rolls when 殁亡 fells an enemy (备注 "可触发第一天赋") and works while he is disarmed', () => {
