@@ -47,6 +47,14 @@ const rowPoint = (page, sel) => page.evaluate((selector) => {
   }
   return null;
 }, sel);
+/**
+ * Wait until the detail has its 皮肤 section, where this checkout has the data for one (the resource list and the skin
+ * list). Both reach the page after it is up (the skin list on the section's first mount), and the section lands above
+ * 技能: a click whose point was taken before it arrived hits something else, and the choice stays as it was.
+ */
+const SKIN_SECTION = ['browser-resources.json', 'local/spine/skin/skins.json'].every((f) => existsSync(path.join(ROOT, 'public/assets', f)));
+const skinsSettled = async (c) => { if (SKIN_SECTION) await c.page.waitForSelector('.diy-pick__detail .lo-sec--skin', { timeout: 30000 }); };
+
 /** Select the operator of the picker row `sel` (its own area when it has one, else its identity button). */
 const pickRow = async (c, sel) => {
   // the operator may sit below the fold of the picker's own list
@@ -90,6 +98,7 @@ describe('自选编队 tier picker: several at once, edits stay with the operato
         await open();
         await pickRow(c, operator);
         assert.deepEqual(await chosen(), [[ASCLN, '1']], 'a tap puts it in the choice, numbered');
+        await skinsSettled(c);
         await c.click(`${picker} .diy-pick__detail [data-skill="0"]`);
         await c.click(`${picker} .diy-pick__detail [data-module="none"]`);
         await c.shot('empty-edited');
@@ -221,6 +230,7 @@ describe('自选编队 picker on a phone: the detail\'s own 取消 / 确认 (rea
       await c.click(`.diy-slot[data-slot="${SLOT}"] :is(.diy-slot__fill, .dccard)`);
       await c.page.waitForSelector(picker, { visible: true, timeout: 8000 });
       await openDetail();
+      await skinsSettled(c);
       const before = await state();
       assert.equal(await c.page.$(`${picker} [data-testid="diy-confirm"]`), null, 'the detail has its own footer');
       await c.click(`${det} .diy-pick__detail [data-skill="0"]`);
