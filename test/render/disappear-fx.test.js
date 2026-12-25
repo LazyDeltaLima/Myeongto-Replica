@@ -71,7 +71,7 @@ test('sim: 灼藤\'s ramp status names enemy_ftsjc[first_attack] and counts its 
 test('fxgame.js: the disappeared set follows the sim\'s \'hide\' and is cleared with the unit', () => {
   assert.match(SRC, /else if \(e\[0\] === 'hide'\) \{ if \(e\[2\]\) disappeared\.add\(e\[1\]\); else disappeared\.delete\(e\[1\]\); \}/);
   assert.match(SRC, /if \(e\[0\] === 'die'\) \{ gone\.add\(e\[1\]\); onField\.delete\(e\[1\]\); disappeared\.delete\(e\[1\]\); \}/);
-  assert.match(SRC, /gone\.clear\(\); disappeared\.clear\(\); bbSwitches\.length = 0;/);
+  assert.match(SRC, /const disappeared = perBattle\(new Set\(\)\);/, 'and with the battle (clear)');
 });
 
 test('fxgame.js PauseEffectIfDisappeared: paused while the unit it sits on is disappeared, its end waiting; put on the new view as it shows', () => {

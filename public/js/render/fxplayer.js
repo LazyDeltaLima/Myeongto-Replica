@@ -1305,6 +1305,8 @@ const seg = (name) => encodeURIComponent(name);
 const folder = (bundle) => String(bundle).split('/').map(seg).join('/');
 /** The skin effects' folder under the library's base (fx_extract.py SKIN_DIR): `skin/<bundle>/` prefabs, `skin/tex/`, `skin/mesh/`. */
 export const SKIN_FX_DIR = 'skin/';
+/** How long a file whose request failed stays out before it is asked for again. */
+const RETRY_MS = 5000;
 
 export class FxLibrary {
   constructor(base = '/assets/local/fx/') {
@@ -1324,6 +1326,38 @@ export class FxLibrary {
     this.skinMesh = null;
     /** @type {Record<string, number[]> | null} */
     this.skinWrap = null;
+    // 2026-12-26 (docs/rules/fx.md 「이펙트 층의 기록 수명」): the files whose request failed (no answer, a 5xx, a cut body) — a
+    // prefab's key, `mesh/…`, `tex/…` → when. Kept out for RETRY_MS, then asked for again; one failure used to switch its prefab
+    // off for the library's whole life. A file that is not there (404) stays null.
+    /** @type {Map<string, number>} */
+    this.lostAt = new Map();
+    this.warned = false;
+  }
+
+  /** @param {string} id @param {unknown} err */
+  fail(id, err) {
+    this.lostAt.set(id, performance.now());
+    if (this.warned) return;
+    this.warned = true;
+    console.warn('[fx] effect file failed, asked for again later', id, err);
+  }
+
+  /** Whether the last load of this prefab ended with its request failing (it may come later), not with the file missing. @param {string} bundle @param {string} prefab */
+  lost(bundle, prefab) { return this.lostAt.has(`${bundle}/${prefab}`); }
+
+  /** Whether `key` of the cache `map` is to be loaded now: not in it, or its request failed long enough ago. @param {Map<string, unknown>} map @param {string} key @param {string} [id] */
+  due(map, key, id = key) {
+    const t = this.lostAt.get(id);
+    if (map.has(key) && (t == null || performance.now() - t < RETRY_MS)) return false;
+    this.lostAt.delete(id);
+    return true;
+  }
+
+  /** A JSON file; null when it is not there, a throw when the request failed. @param {string} url @returns {Promise<Bag | null>} */
+  async json(url) {
+    const r = await fetch(url);
+    if (r.status >= 500) throw new Error(`${r.status} ${url}`);
+    return r.ok ? r.json() : null;
   }
 
   /**
@@ -1334,13 +1368,12 @@ export class FxLibrary {
    */
   skinFiles() {
     if (!this._skin) {
-      /** @type {(u: string, d: Bag) => Promise<Bag>} */
-      const json = (u, d) => fetch(u).then((r) => (r.ok ? r.json() : d)).catch(() => d);
-      this._skin = Promise.all([json(this.base + SKIN_FX_DIR + 'index.json', {}), json(this.base + SKIN_FX_DIR + 'tex/wrap.json', {})]).then(([ix, w]) => {
+      this._skin = Promise.all([this.json(this.base + SKIN_FX_DIR + 'index.json'), this.json(this.base + SKIN_FX_DIR + 'tex/wrap.json')]).then(([ix, w]) => {
         this.skinTex = new Set(Array.isArray(ix?.tex) ? ix.tex : []);
         this.skinMesh = new Set(Array.isArray(ix?.mesh) ? ix.mesh : []);
         this.skinWrap = /** @type {Record<string, number[]>} */ (w && typeof w === 'object' ? w : {});
       });
+      this._skin.catch(() => { this._skin = undefined; });   // (the prefab that asked fails with it, and asks again)
     }
     return this._skin;
   }
@@ -1354,15 +1387,18 @@ export class FxLibrary {
    * @returns {Promise<Record<string, number[]>>}
    */
   wraps() {
-    if (!this._wraps) this._wraps = fetch(this.base + 'tex/wrap.json').then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((w) => (w && typeof w === 'object' ? w : {}));
+    if (!this._wraps) {
+      this._wraps = this.json(this.base + 'tex/wrap.json').then((w) => (w && typeof w === 'object' ? w : {}));
+      this._wraps.catch(() => { this._wraps = undefined; });   // (as skinFiles)
+    }
     return /** @type {Promise<Record<string, number[]>>} */ (this._wraps);
   }
 
   /** @param {string} name */
   texture(name) {
-    if (!this.textures.has(name)) {
+    if (this.due(this.textures, name, `tex/${name}`)) {
       const own = !!this.skinTex?.has(name);   // 2026-11-17: a skin effect's own texture (skinFiles)
-      const tx = this.loader.load(this.base + (own ? SKIN_FX_DIR : '') + 'tex/' + seg(name));
+      const tx = this.loader.load(this.base + (own ? SKIN_FX_DIR : '') + 'tex/' + seg(name), undefined, undefined, (/** @type {unknown} */ err) => this.fail(`tex/${name}`, err));
       const w = own ? this.skinWrap?.[name] : this.wrapOf?.[name];
       tx.wrapS = wrapMode(w?.[0]);
       tx.wrapT = wrapMode(w?.[1]);
@@ -1382,8 +1418,9 @@ export class FxLibrary {
    * @returns {Promise<THREE.BufferGeometry | null>}
    */
   async mesh(key) {
-    if (!this.meshes.has(key)) {
-      this.meshes.set(key, fetch(this.base + (this.skinMesh?.has(key) ? SKIN_FX_DIR : '') + 'mesh/' + seg(key) + '.json').then((r) => (r.ok ? r.json() : null)).then(/** @param {MeshFile | null} d */ (d) => {
+    if (this.due(this.meshes, key, `mesh/${key}`)) {
+      this.meshes.set(key, this.json(this.base + (this.skinMesh?.has(key) ? SKIN_FX_DIR : '') + 'mesh/' + seg(key) + '.json').then((file) => {
+        const d = /** @type {MeshFile | null} */ (file);
         if (!d) return null;
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(d.pos, 3));
@@ -1405,7 +1442,7 @@ export class FxLibrary {
           g.userData.bind = d.bind;
         }
         return g;
-      }).catch(() => null));
+      }).catch((err) => { this.fail(`mesh/${key}`, err); return null; }));
     }
     return /** @type {Promise<THREE.BufferGeometry | null>} */ (this.meshes.get(key));
   }
@@ -1418,12 +1455,11 @@ export class FxLibrary {
    */
   async load(bundle, prefab) {
     const key = `${bundle}/${prefab}`;
-    if (!this.defs.has(key)) {
+    if (this.due(this.defs, key)) {
       this.defs.set(key, (async () => {
         if (String(bundle).startsWith(SKIN_FX_DIR)) await this.skinFiles();   // its textures / meshes may be the skin folder's
-        const r = await fetch(`${this.base}${folder(bundle)}/${seg(prefab)}.json`);
-        if (!r.ok) return null;
-        const def = await r.json();
+        const def = /** @type {FxDef | null} */ (await this.json(`${this.base}${folder(bundle)}/${seg(prefab)}.json`));
+        if (!def) return null;
         this.wrapOf = await this.wraps();   // the textures its materials make (FxInstance) take their wrap from it
         for (const n of def.nodes) {
           if (n.ps) prepareCurves(n.ps);
@@ -1439,10 +1475,12 @@ export class FxLibrary {
           if (n.skin?.mesh) keys.add(n.skin.mesh);
         }
         await Promise.all([...keys].map(async (k) => { def.geoms[k] = await this.mesh(k); }));
+        const cut = [...keys].find((k) => this.lostAt.has(`mesh/${k}`));
+        if (cut) this.fail(key, `mesh ${cut}`);   // played without that mesh now, loaded again later
         def.lib = this;
         def.bundle = bundle; // 2026-10-21: where its RandomEmitter copies load from (render/fxgame.js stepEmitters)
         return def;
-      })().catch(() => null));
+      })().catch((err) => { this.fail(key, err); return null; }));
     }
     return /** @type {Promise<FxDef | null>} */ (this.defs.get(key));
   }
@@ -1459,6 +1497,7 @@ export class FxLibrary {
     this.textures.clear();
     this.meshes.clear();
     this.defs.clear();
+    this.lostAt.clear();
   }
 }
 

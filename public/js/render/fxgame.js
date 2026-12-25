@@ -987,6 +987,17 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   if (typeof Image !== 'undefined') webpOk().then((/** @type {boolean} */ v) => { webp = v; });
   /** @type {THREE.PerspectiveCamera} */
   let camera = /** @type {never} */ (null), /** @type {FxLibrary} */ lib = /** @type {never} */ (null), /** @type {THREE.Vector2 | null} */ size = null;
+  // 2026-12-26 (docs/rules/fx.md 「이펙트 층의 기록 수명」): what the layer keeps is declared with how long it lives —
+  // `perBattle`: until clear() (a unit id is another unit's in the next battle), `perLibrary`: until teardown() (the
+  // prefabs loaded go with their library). `end` runs before the collection is emptied. A hand list in clear() had missed 20
+  /** @typedef {{ c: { clear(): void } | unknown[], end: (() => void) | null }[]} StateList */
+  const battleState = /** @type {StateList} */ ([]), libraryState = /** @type {StateList} */ ([]);
+  /** @template {{ clear(): void } | unknown[]} T @param {T} c @param {(() => void) | null} [end] @returns {T} */
+  const perBattle = (c, end = null) => { battleState.push({ c, end }); return c; };
+  /** @template {{ clear(): void } | unknown[]} T @param {T} c @returns {T} */
+  const perLibrary = (c) => { libraryState.push({ c, end: null }); return c; };
+  /** @param {StateList} list */
+  const emptyState = (list) => { for (const { c, end } of list) { end?.(); if (Array.isArray(c)) c.length = 0; else c.clear(); } };
   // two canvases: the effects on the caster (a skill's looping buff; local patch: its cast / skill start too) under the
   // units canvas, so the operator stays on top of them; the hits on targets, the trails and the moving 剑气 over it.
   // Without a see-through units canvas (2D board) the lower one moves above too.
@@ -998,19 +1009,19 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // the rest behind; 마터호른 S2's dome has a back and a front copy). The effects on units go there at quality 'high'; at
   // 'medium' (one upload per effect, not two) they keep the old rule: the caster's under the units, the rest over.
   /** @type {LiveEntry[]} */
-  const live = [];                   // { inst, view: followed view | null, owner: unit id, buff: boolean, layer }
-  const lastAtk = new Map();         // target id → { src view, t }
+  const live = perBattle([], () => { for (const l of live) dropLive(l); });                   // { inst, view: followed view | null, owner: unit id, buff: boolean, layer }
+  const lastAtk = perBattle(new Map());         // target id → { src view, t }
   // 2026-10-31: `${attacker}:${target}` → the same record: another unit's attack on the target replaces its lastAtk entry
   // before a hit that lands later (迷迭香 S2's shots, 1.2 s: data `shot.land`), so that hit finds its own attack here
-  const ownAtk = new Map();
-  const healAtk = new Map();         // ally id → { src view, t, mode, kind, shot }: the heal shot on its way to it (healHit)
-  const lastHit = new Map();         // `${src}:${tgt}` → t
-  const lastAttackFx = new Map();    // src id → t
-  const movers = new Map();          // caster id → { inst, at, t } — effects carried along a kit's moving fx
+  const ownAtk = perBattle(new Map());
+  const healAtk = perBattle(new Map());         // ally id → { src view, t, mode, kind, shot }: the heal shot on its way to it (healHit)
+  const lastHit = perBattle(new Map());         // `${src}:${tgt}` → t
+  const lastAttackFx = perBattle(new Map());    // src id → t
+  const movers = perBattle(new Map());          // caster id → { inst, at, t } — effects carried along a kit's moving fx
   /** @type {Map<unknown, NoteRec>} */
-  const notes = new Map();           // 丰川祥子's notes: sim note id → { pos, dx, dy, mode, state, … } (noteFx)
+  const notes = perBattle(new Map(), () => { for (const rec of notes.values()) rec.ended = true; });           // 丰川祥子's notes: sim note id → { pos, dx, dy, mode, state, … } (noteFx)
   let clockS = 0;
-  let stormGen = 0;                  // 2026-10-18: setStorm's battle (clear() ends it; a load finishing after drops its effect)
+  let stormGen = 0;                  // 2026-10-18: the battle (or prep) now: clear() ends it, and what was loading for it is not drawn in the next (setStorm, spawn, play …)
   /**
    * An effect of the board itself at `at` (no owner) on the upper layer, for battle `gen` (setStorm / strengthenMounds):
    * `extra` its live entry's options (`camera`: on the camera), `turn` the point's turn (Unity frame) on its root.
@@ -1196,10 +1207,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const PRELOAD_GAP_MS = 16;
   const SHARED_BUNDLES = ['common', 'bond'];
   /** @type {string[]} */
-  const preQueue = [];               // `bundle/prefab` keys not loaded yet, in queue order
-  const preKeys = new Set();         // every key queued (the queue never takes one twice)
-  const preSeen = new Set();         // the bundles / enemy ids already queued
-  const preTrails = new Set();       // 2026-10-31: the queued keys that are trails (at the queue's head)
+  const preQueue = perLibrary([]);               // `bundle/prefab` keys not loaded yet, in queue order
+  const preKeys = perLibrary(new Set());         // every key queued (the queue never takes one twice)
+  const preSeen = perLibrary(new Set());         // the bundles / enemy ids already queued
+  const preTrails = perLibrary(new Set());       // 2026-10-31: the queued keys that are trails (at the queue's head)
   let preTimer = 0, preOn = false, preTrailsOnly = false;
   /** @param {string} bundle @param {string} n */
   function preQueueKey(bundle, n, trail = false) {
@@ -1242,8 +1253,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     preTimer = setTimeout(async () => {
       if (!preOn || destroyed || !(await ensure())) { preTimer = 0; return; }
       const k = /** @type {string} */ (preQueue.shift()), i = k.indexOf('/');
-      const def = await lib.load(k.slice(0, i), k.slice(i + 1));   // a key loaded already: its cached promise
-      if (def) trailReady.add(k);   // 2026-10-31: a trail of it flies the official prefab from its first shot
+      await loadTrail(k.slice(0, i), k.slice(i + 1));   // a key loaded already: its cached promise. 2026-10-31: a trail of it flies the official prefab from its first shot
       preTimer = 0;
       pumpPreload();
     }, PRELOAD_GAP_MS);
@@ -1266,7 +1276,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     gen++;
     loading = null; variants = null; warmNext = 2;
     clearTimeout(warmTimer); warmTimer = 0;
-    clearTimeout(preTimer); preTimer = 0; preQueue.length = 0; preSeen.clear(); preKeys.clear(); preTrails.clear(); // the library goes: load again
+    clearTimeout(preTimer); preTimer = 0;
+    emptyState(libraryState);   // the library goes: load again
 
     // local patch (maintainer request 2026-10-10, docs/rules/render.md 「이펙트 렌더러 정리」): renderer.dispose() alone left
     // the contexts, 45–170 MB of textures each match, to a GC that never came while anything held the old view
@@ -1285,10 +1296,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
 
   // units that left the field: an effect bound to one (buff / one-shot on it) whose file finished loading after its
   // 'die' would never be stopped — a 棋子 placed and used up in the same tick kept its looping cross for good
-  const gone = new Set();
+  const gone = perBattle(new Set());
   // 2026-11-20 (official client `Enemy.isDisappeared`; docs/rules/fx.md 「사라진 적의 이펙트 멈춤」): the enemies the sim hides
   // (['hide', id, 1|0] — a DISAPPEAR leg, a 驮兽 passenger), whose views leave the board as a leaked one's would
-  const disappeared = new Set();
+  const disappeared = perBattle(new Set());
   // 2026-10-27 (official client `ParticleEffect.OnBeforePlay` → `ParticleEffectManager.CheckEffectByPos`, effect bundle W2d;
   // docs/rules/fx.md 「이펙트 개수 상한」): a looping effect the manager counts (fx_extract.py `posCap`: `_isLoop`, not
   // `_ignoredByParticleEffectManager`) is finished at once, unplayed, when its prefab already plays `effectPositionMaxCount`
@@ -1397,6 +1408,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // tests: what it plays (`pt`: where, when it is a spot and not a unit)
     if (names.length && trace) trace({ kind, names: names.map((n) => skinName(view, n)), by: ownerOf(view), at: at ? ownerOf(at) ?? null : null, ...(at && !at.info ? { pt: [at.x, at.y, at.z || 0] } : null) });
     if (dry) for (const n of names) dryFollow(b.bundle, skinName(view, n), ownerOf(view) ?? null, (at || view).info ? ownerOf(at || view) ?? null : null);
+    const scene = stormGen;   // (2026-12-26) clear() ended its battle while a file loaded: not drawn in the next
     if (!names.length || !(await ensure())) return;
     // local patch (maintainer report 2026-10-08: 赤刃明霄陈's S3 dragon twice, over her): a left / right pair (fx_extract.py
     // `right`: the client plays the left copy and swaps in its `_rightEffect` while the owner faces right — rightSwitch) is
@@ -1414,7 +1426,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const twins = new Set(defs.map((d) => d?.right).filter(Boolean));
     for (let i = 0; i < names.length; i++) {
       let n = shown[i], def = defs[i];
-      if (!mod) return;   // destroyed while the file loaded (the view left the battle)
+      if (!mod || scene !== stormGen) return;   // destroyed while the file loaded (the view left the battle)
       if (!def || twins.has(n)) continue;
       const sided = typeof def.right === 'string';
       // a one-shot on the caster (not a hit on a target) ends with its prefab's duration even if a system loops —
@@ -1429,14 +1441,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       let own = false;   // `_oneShot`: the copy lives on by itself, else it ends with this effect
       if (copy) {
         const c = await lib.load(b.bundle, copy);
-        if (!mod) return;
+        if (!mod || scene !== stormGen) return;
         if (c) { own = !!/** @type {NonNullable<FxDef['swFace']>} */ (def.swFace).oneShot; n = copy; def = c; }
       }
       // 2026-10-22: its random group's pick, its owner's module variant (randomPick / equipVariant)
       const pick = await randomPick(def, b.bundle, true);
       if (pick) { n = pick.n; def = pick.def; }
       const variant = await equipVariant(def, view, b.bundle);
-      if (!mod) return;
+      if (!mod || scene !== stormGen) return;
       if (variant?.pause) { def = variant.def; }
       const anchor = lifted(ground, def, buff); // local patch: its _spawnLocation
       const fourWay = !copy && turns(view).has(n === shown[i] ? names[i] : n); // `_useFourDirectionalFace` (local patch, maintainer report 2026-10-07: 野鬃 S2 stood upright)
@@ -2242,11 +2254,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** @param {string[]} names @param {View | Anchor | Pt} at @param {PlayAtOpts} [opts] */
   async function playAt(names, at, { deg = null, owner = null, under = false, bundle = STONE_FX, keep = false } = {}) {
     const prefabs = index?.bundles?.[bundle];
+    const scene = stormGen;
     if (!prefabs || !(await ensure())) return;
     for (const n of names) {
       if (!prefabs.includes(n)) continue;
       const def = await lib.load(bundle, n);
-      if (!mod) return;   // destroyed while the file loaded
+      if (!mod || scene !== stormGen) return;   // destroyed, or its battle ended, while the file loaded
       if (!def) continue;
       const inst = new mod.fxp.FxInstance(def, { quality: q() });
       if (deg != null) { const p = inst.nodes?.find((o) => o && o.name === 'rotation_z'); if (p) p.rotation.set(0, 0, (deg * Math.PI) / 180); }
@@ -2599,7 +2612,17 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       get alive() { return at.alive; }, get remove() { return at.remove; }, id: at.id, info: at.info,
     };
   }
-  const statusFailed = new Set();   // `${bundle}/${name}` that did not load: their units keep the icon (statusReady false)
+  // what did not load, `${bundle}/${name}` of a status prefab (its units keep the icon: statusReady false) or the bundle of a
+  // note trail (notesOn): `noPrefab` a file that is not there, `noPrefabNow` a request that failed — asked again in the next
+  // battle or prep, as a layer that failed is (prewarm)
+  const noPrefab = perLibrary(new Set()), noPrefabNow = perBattle(new Set());
+  /** @param {string} key */
+  const cannotPlay = (key) => noPrefab.has(key) || noPrefabNow.has(key);
+  /** The load of `bundle`/`name` came back empty: `key` cannot play. @param {string} key @param {string} bundle @param {string} name */
+  function loadFailed(key, bundle, name) {
+    const [b, n] = skinAt(bundle, name) || [bundle, name];
+    (lib.lost(b, n) ? noPrefabNow : noPrefab).add(key);
+  }
   /**
    * @param {View} view @param {string} bundle @param {string} name @param {string} key @param {number | 'own'} frac
    * @param {number | null} [hold] @param {boolean} [under] @param {boolean} [once] @param {boolean} [kept] @param {View} [src]
@@ -2607,8 +2630,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   async function playStatus(view, bundle, name, key, frac, hold = null, under = false, once = false, kept = false, src = view, bb = null) {
     if (!(await ensure())) return;
-    const def = /** @type {FxDef} */ (await lib.load(bundle, skinOf(src) ? await skinNameNow(src, name) : name));   // (none: the next two lines return)   // 2026-11-17: its source drawn in a skin, the skin's
-    if (mod && !def) { statusFailed.add(`${bundle}/${name}`); view._fxStatusOn?.delete(key); return; }
+    const file = skinOf(src) ? await skinNameNow(src, name) : name;   // 2026-11-17: its source drawn in a skin, the skin's
+    const def = /** @type {FxDef} */ (await lib.load(bundle, file));   // (none: the next two lines return)
+    if (mod && !def) { loadFailed(`${bundle}/${name}`, bundle, file); view._fxStatusOn?.delete(key); return; }
     if (!mod || !view._fxStatusOn?.has(key)) return;   // destroyed, or turned off while it loaded
     // 2026-11-20: a blackboard switch (fx_extract.py `swBB`) draws nothing itself — its effect for the value plays (stepSwitchBB)
     if (def.swBB && !bb) { if (!bbSwitches.some((x) => x.view === view && x.key === key)) bbSwitches.push({ view, bundle, key, frac, sw: def.swBB, cur: null, next: 0 }); return; }
@@ -2651,7 +2675,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // sim's count of the status standing for that buff (its `fx` hint 'buff:<key>', the count of a kit's fx 'stacks' —
   // UnitView.onStatusCount; server/sim/content/enemies/element.js kitFlameVine: its effect_level).
   /** @type {BbSwitch[]} */
-  const bbSwitches = [];   // { view, bundle, key, frac, sw: the `swBB` record, cur: the value shown, next: clockS of the next look }
+  const bbSwitches = perBattle([]);   // { view, bundle, key, frac, sw: the `swBB` record, cur: the value shown, next: clockS of the next look }
   /**
    * 2026-12-09: `bundle/prefab` of each effect enemy `v`'s statuses hold now by the client buffs their `fxTag` names
    * ('buff:<keys>' — render/fxstatus.js draws them through api.enemyBuffFx 'key'); empty without one.
@@ -2724,8 +2748,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // stone, the same run drawn once in a moment. The ends: every stone's ground point — `worldPosition` is the unit's
   // `transform.position`, its feet (maintainer decision 2026-10-26 「공식처럼」; a placed 棋子's end sat on its ball before).
   const LINK_LINE = 'token_wang_passive_01_line';
-  const linkAxes = new Map();   // stone id → the link directions drawn for it
-  const linkRuns = new Map();   // run key → clockS it was drawn
+  const linkAxes = perBattle(new Map());   // stone id → the link directions drawn for it
+  const linkRuns = perBattle(new Map());   // run key → clockS it was drawn
   /** @param {View} v */
   function linkEnd(v) {
     return { x: Number(v.x), y: Number(v.y), z: (Number(v.z) || 0) + (Number(v.hover) || 0) };
@@ -2843,7 +2867,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // (S2: its activated link lines, ≤ 3 tiles each way; S3: the x-1 diamond) — and always the enemy that set it off ('zone'
   // `target`), wherever its view is drawn this frame
   /** @type {StoneHit[]} */
-  const stoneHits = [];
+  const stoneHits = perBattle([]);
   /** @param {unknown} tid @param {Views} views */
   function stoneHit(tid, views) {
     while (stoneHits.length && clockS - stoneHits[0].t > PENDING_S) stoneHits.shift();
@@ -2863,7 +2887,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // local patch (maintainer report 2026-10-07, capture: the hand-placed stone keeps its gold glow): the prep's stones come in
   // with the battle start ('spawn', no 'summon' fx — kits/diy.js), yet the token's `_startEffect` plays on every birth —
   // a stone spawned without a 'summon' fx in the same batch is a placed one: its token_wang_birth_01_buff (update)
-  const stoneBirth = new Set();
+  const stoneBirth = perBattle(new Set());
   /** @param {Views | null} views */
   function flushStoneBirths(views) {
     if (!stoneBirth.size) return;
@@ -2948,7 +2972,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
 
   // ---- official projectile trails (local patch 2026-10-07, see the header) ----
   /** @type {ShotRec[]} */
-  const trails = [];               // { inst, tgt view, x0, y0, tx, ty, k, dur, arc }
+  const trails = perBattle([], () => { for (const r of trails) if (r.back && !r.lost) boomerangCaught(r.src); });               // { inst, tgt view, x0, y0, tx, ty, k, dur, arc }
   /** @type {FxInstance[]} */
   const heldFlights = [];          // this frame's held trails' effects (FlightBatch), reused
   /** @type {FlightBatch | null} */
@@ -2966,7 +2990,16 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     skips.trail++;
     return true;
   };
-  const trailReady = new Set();    // `bundle/prefab` loaded once: its shots draw the official trail from then on
+  const trailReady = perLibrary(new Set());    // `bundle/prefab` loaded once: its shots draw the official trail from then on
+  /**
+   * Load the trail prefab `bundle`/`name`: in `trailReady` once the library that is up has it (not one taken down meanwhile).
+   * @param {string} bundle @param {string} name
+   */
+  async function loadTrail(bundle, name) {
+    if (!(await ensure())) return;
+    const from = lib;
+    if (await from.load(bundle, name) && mod && lib === from) trailReady.add(`${bundle}/${name}`);
+  }
   const trailAtks = new WeakSet(); // 'atk' tuples drawn here (fx.js skips its shot: arrowKind)
   /**
    * 2026-10-16: whether an attack in a skill that switches no attack mode (modeNow −1) is the skill's own shot. A skill
@@ -3015,12 +3048,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (fake && !fake.names.length) { trailAtks.add(e); return true; }
     const drawn = sk ? skinName(src, fake ? fake.names[0] : name) : name;
     const key = `${b.bundle}/${drawn}`;
-    /** @param {string} n */
-    const loadTrail = (n) => { ensure().then((ok) => (ok ? lib.load(b.bundle, n) : null)).then((def) => { if (def) trailReady.add(`${b.bundle}/${n}`); }, () => {}); };
     if (!trailReady.has(key)) {
-      loadTrail(drawn);
+      loadTrail(b.bundle, drawn);
       // (2026-12-09) and the later strikes' own trails with it: loaded at their first strike, the next attack only drew them
-      for (const s of sg?.shots?.slice(1) || []) { const n0 = Array.isArray(s) ? s.find((x) => b.prefabs.includes(x)) : null; if (n0) loadTrail(sk ? skinName(src, n0) : n0); }
+      for (const s of sg?.shots?.slice(1) || []) { const n0 = Array.isArray(s) ? s.find((x) => b.prefabs.includes(x)) : null; if (n0) loadTrail(b.bundle, sk ? skinName(src, n0) : n0); }
       skips.first++;
       return false;
     }
@@ -3065,7 +3096,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const n0 = Array.isArray(s) ? s.find((x) => b.prefabs.includes(x)) : null;
       if (!n0) return;
       const n = sk ? skinName(src, n0) : n0;
-      if (!trailReady.has(`${b.bundle}/${n}`)) { loadTrail(n); skips.first++; return; }
+      if (!trailReady.has(`${b.bundle}/${n}`)) { loadTrail(b.bundle, n); skips.first++; return; }
       // 2026-12-09: a boomerang strike's own (娜仁图亚 S3's _s3_1 / _s3_2): out of her hand too (heldWheel), its own side swing
       const side = sg?.side?.[k + 1] ?? null;
       const go = () => {
@@ -3504,7 +3535,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // latest sample, ends with the skill ('skill' off → stopBuffs) or her 'die'. A drone's attack ('drone') plays
   // whitw2_skill_03_token_hit_01 [ASSUMED: by name — the funnel prefabs carry no hit list].
   const WOLF = { bundle: 'whitw2', fly: 'whitw2_skill_03_token_trail_01', hit: 'whitw2_skill_03_token_hit_01', z: 0.35 };
-  const wolves = new Map();   // her id → { list: [{ inst, at, to }], pending }
+  const wolves = perBattle(new Map());   // her id → { list: [{ inst, at, to }], pending }
   const wolvesOn = () => !!(index?.bundles?.[WOLF.bundle]?.includes(WOLF.fly) && q() !== 'low' && !failed);
   /** @param {Ev} e */
   function wolfFx(e) {
@@ -3584,10 +3615,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {View} src
    */
   const notesOn = (src) => !!(index && plays && q() !== 'low' && !failed && webp === true && bundleOf(src)
-    && !noteBroken.has(/** @type {FxBundle} */ (bundleOf(src)).bundle));
-  // bundles whose note trail failed to load: her attacks fall back to render/fx.js's arrow and hit effect (review
-  // 2026-10-06: the arrow was dropped before anything knew the trail could load — her attacks went invisible)
-  const noteBroken = new Set();
+    && !cannotPlay(/** @type {FxBundle} */ (bundleOf(src)).bundle));
+  // (a bundle whose note trail failed to load, loadFailed: her attacks fall back to render/fx.js's arrow and hit effect — review
+  // 2026-10-06: the arrow was dropped before anything knew the trail could load, her attacks went invisible)
   // 'atk' events whose arrow her note replaces (app.js asks arrowKind; the event tuple itself is left as it came)
   const noteAtks = new WeakSet();
   // sim fx events drawn here with an official effect (赤刃明霄陈 S3 剑气): render/fx.js skips its 2D stand-in
@@ -3599,10 +3629,10 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   async function startNote(rec, src) {
     const b = bundleOf(src);
     const fx = noteEffects(rec.mode, rec.fan, plays);
-    if (!b || !fx || !b.prefabs.includes(fx.trail)) { if (b) noteBroken.add(b.bundle); return; }
+    if (!b || !fx || !b.prefabs.includes(fx.trail)) { if (b) noPrefab.add(b.bundle); return; }
     if (!(await ensure())) return;
     const def = await lib.load(b.bundle, fx.trail);
-    if (!def) noteBroken.add(b.bundle);
+    if (mod && !def) loadFailed(b.bundle, b.bundle, fx.trail);
     if (!def || !mod || rec.ended) return;
     for (const c of rec.copies) {
       const inst = new mod.fxp.FxInstance(def, { quality: q() });
@@ -3736,11 +3766,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (skinOf(ov)) name = await skinNameNow(ov, name);
     if (trace) trace({ kind: 'spawn', names: [name], by: entry.owner ?? null, on: at && at.info ? ownerOf(at) ?? null : null, tag: entry.tag ?? null, facing: facing ?? 1, ...(entry.pinned ? { pinned: true } : null), ...(entry.mode != null ? { mode: entry.mode } : null), ...(plainPt(at) ? { pt: [at.x, at.y, at.z || 0] } : null), ...(drop?.arc ? { arc: drop.arc, noRaise: drop.noRaise } : null) }); // tests (`pinned`: never ended by the caps; `pt`: a plain point's place; `arc` / `noRaise`: a flying trail's lob)
     if (dry) dryFollow(bundle, name, entry.owner ?? null, at && at.info ? ownerOf(at) ?? null : null);
+    const scene = stormGen;
     if (!(await ensure())) return null;
     let def = await lib.load(bundle, name);
     const pick = await randomPick(def, bundle, entry.owner != null || !!at?.info);   // 2026-10-22: its random group's pick
     if (pick) def = pick.def;
-    if (!mod || !def) return null;
+    if (!mod || !def || scene !== stormGen) return null;   // (2026-12-26) its battle ended (clear) while it loaded: not drawn in the next
     // 2026-11-16: a prefab for one unit mode finishes at once in another (fx/pause.js unitModeFinishes) — the mode of its owner,
     // or `entry.mode` when the caller gives it (a dead effect has no owner left; unitModeOf)
     if (def.unitMode && unitModeFinishes(def, entry.mode ?? (at?.info ? unitModeOf(/** @type {View} */ (at)) : null))) return null;
@@ -3888,7 +3919,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // (GetActionTarget `_sourceType`; the default common_buff_parry_01 never has one) — 泥岩's mudrok_t_1[shield_a/b/c] BUFF_OWNER
   // and 斥罪's judge_t_1 SOURCE, both the holder: a skin of hers turns it (spawn `hook`); 凛御银灰's `shield` template has none
   const BLOCK_SRC = new Set(['mudrok:layers', 'talent:judge:barrier']);
-  const brokeOwn = new Set();   // ids whose barrier break played its official effect this moment
+  const brokeOwn = perBattle(new Set());   // ids whose barrier break played its official effect this moment
   /** @param {string} n */
   const anyBundle = (n) => Object.keys(index?.bundles || {}).find((b) => /** @type {FxIndex} */ (index).bundles[b].includes(n)) || null;
   /**
@@ -3914,7 +3945,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // its Animator int `level` every `_checkInterval` 0.3 s, and its states show nothing at 0, the small shield at 1, the large at
   // 2. The kit counts that stack (kits/ops/op-judge.js barrierFx, the event's `level`). It is the only prefab with this behaviour.
   const STACK_INT_CHECK_S = 0.3;
-  const stackInts = new Map();   // unit id → { l: its live entry once loaded, level, next }
+  const stackInts = perBattle(new Map());   // unit id → { l: its live entry once loaded, level, next }
   /**
    * @param {Views} views
    * @param {FxRec} o
@@ -4023,9 +4054,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   /** @param {View | null | undefined} v */
   const lemuenOn = (v) => !!(v && fxBundleOf(v.info?.spine || v.info?.defId) === 'lemuen' && bundleOf(v) && !failed);
   let SKY_Y = null, skyUp = null; // local patch: skyward beams (update; three.js loads lazily)
-  const lemMarks = new Map();   // 蕾缪安 id → [[live entries of one lock's beam / reticle / mark]], in lock order (its shells land in that order)
+  const lemMarks = perBattle(new Map());   // 蕾缪安 id → [[live entries of one lock's beam / reticle / mark]], in lock order (its shells land in that order)
   /** @type {Map<unknown, LemMark>} */
-  const lemMarkFx = new Map();  // target id → { n: locks holding it, l: its live crosshair_02, src, ended } — the one mark of a locked target
+  const lemMarkFx = perBattle(new Map());  // target id → { n: locks holding it, l: its live crosshair_02, src, ended } — the one mark of a locked target
   // its buff ended (the lock phase is over): its systems stop, gone its prefab's `_delayToFinish` later (stopBuffs' end)
   /** @param {LemMark} s */
   function endLemMark(s) {
@@ -4066,7 +4097,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return { get x() { return x0 + (x1 - x0) * k(); }, get y() { return y0 + (y1 - y0) * k(); }, z, alive: true };
   }
   /** (2026-12-14) officialKitFx `drift` plays: `${operator}|${key}` → its anchor, its spawn and the clock it ends. @type {Map<string, { a: ReturnType<typeof drifter>, l: Promise<LiveEntry | null>, end: number }>} */
-  const drifts = new Map();
+  const drifts = perBattle(new Map());
   /**
    * A `drift` play (render/fx/kitofficial.js): prefab `name` on the ground at (x, y), carried at the play's velocity and
    * turned along it (bodyTurn, the projectile's `_rotateToTarget`) — one effect per operator and `key`: a later play of the
@@ -4092,9 +4123,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     drifts.set(id, { a, l, end: now + life });
     return true;
   }
-  const cabinEnd = new Map();   // 克莱门莎 id → the clock her S2 carriage stops (its passengers' marks end then)
+  const cabinEnd = perBattle(new Map());   // 克莱门莎 id → the clock her S2 carriage stops (its passengers' marks end then)
   /** @type {Map<unknown, Promise<LiveEntry | null>>} */
-  const cabinMarks = new Map(); // 克莱门莎 id → her carriage mark (_mark_01 / _mark_02): its spawn promise
+  const cabinMarks = perBattle(new Map()); // 克莱门莎 id → her carriage mark (_mark_01 / _mark_02): its spawn promise
   /**
    * End 克莱门莎's carriage mark (a buff's effect: FinishMe, its own finish) and put `name` on her until `until`.
    * @param {View | undefined} v
@@ -4111,9 +4142,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     const n = name ? pickName(b, name) : null;
     if (n && until > clockS) cabinMarks.set(id, spawn(/** @type {FxBundle} */ (b).bundle, n, /** @type {View} */ (v), { owner: id, buff: true, until, tag: 'cabinMark' }));
   }
-  const aglFlights = new Map(); // 予愿安洁莉娜 id → her S3 flight's effects { off, lives } (ended by the 'aglnaFlight' off)
+  const aglFlights = perBattle(new Map()); // 予愿安洁莉娜 id → her S3 flight's effects { off, lives } (ended by the 'aglnaFlight' off)
   /** @type {Map<string, OxiFire>} */
-  const oxiFires = new Map();   // 塔露拉 S3: `<her id>|<wave>|<lane>` → the spawn promise of that 簇火's trail (until it explodes or runs out)
+  const oxiFires = perBattle(new Map());   // 塔露拉 S3: `<her id>|<wave>|<lane>` → the spawn promise of that 簇火's trail (until it explodes or runs out)
   /** Summons without a model drawn by one held effect (pickFx 'summon'): token id → [bundle, prefab]. */
   const SUMMON_LOOK = Object.freeze(/** @type {Record<string, readonly string[] | undefined>} */ ({
     token_10071_aglna2_agairp: Object.freeze(['aglna2_token', 'token_aglna2_agairp_01']),
@@ -4688,7 +4719,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return 0;
   }
   /** Her net's effects still drawn (planHarpoon), by her id. @type {Map<unknown, Promise<LiveEntry | null>[]>} */
-  const nets = new Map();
+  const nets = perBattle(new Map());
   /**
    * Her drawn net stops (the sim's 'netStop' { id }: the net on the follow target, however it ended): its line, its reach effects
    * and its moving effect are finished (SnsantSkill2ProjectileEffectBehaviour.OnProjectileStop: FinishMe on each).
@@ -4727,7 +4758,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * (`DealWithChargeCastEffectsOnEvent`, through the group's `CastToTarget`).
    */
   /** @type {Map<unknown, ChargeRec>} */
-  const charges = new Map();   // unit id → { n: the stores counted, held: [{ slot, p: spawn promise }] }
+  const charges = perBattle(new Map());   // unit id → { n: the stores counted, held: [{ slot, p: spawn promise }] }
   /**
    * 2026-11-16, official client (MultiExChargeUberEffectEmitter, 黑键): modes.json `charge.byMode` (char_modes.py
    * ex_charge_effects) — each mode's ExChargeAttack ability has a normal emitter (`hold` / `release`, by the trait's
@@ -4856,11 +4887,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   }
   // officialKitFx `slot` plays: `${operator}|${slot}` → { name, l: its live entry once loaded, done: loading finished }
   /** @type {Map<string, { name: string, l: LiveEntry | null, done: boolean }>} */
-  const slots = new Map();
+  const slots = perBattle(new Map());
   // (2026-10-21) officialKitFx 'unit' plays with an `end`: unit id → [{ bundle, name }] played where it stands at its 'die'
   // (a buff template's ON_OWNER_FINISH CreateEffect: 圣聆初雪's frozen protection point thawing, sbell2_tile_defrost)
   /** @type {Map<unknown, { bundle: string, name: string, by: unknown }[]>} */
-  const unitEnds = new Map();
+  const unitEnds = perBattle(new Map());
   /**
    * @param {View | null | undefined} v
    * @param {unknown} id
@@ -4925,7 +4956,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const EDGE_Z = 0.1;
   /** @type {Map<string, EdgeSet>} */
-  const edgeSets = new Map();   // slot → { name, ls: [{ l, pts, done }] }
+  const edgeSets = perBattle(new Map());   // slot → { name, ls: [{ l, pts, done }] }
   /**
    * @param {string} bundle
    * @param {string} slot
@@ -5291,7 +5322,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const isPack = (v) => !!(v?.info && (v.info.defId === PACK || v.info.spine === PACK));
   const packOn = () => !!(index?.bundles?.[PACK_FX]?.includes('vigil_token_sub_start_1') && q() !== 'low' && !failed);
   /** @type {Map<unknown, PackRec>} */
-  const packs = new Map();   // wolf id → { n, subs: [live|null, live|null], ghost, ready }
+  const packs = perBattle(new Map());   // wolf id → { n, subs: [live|null, live|null], ghost, ready }
   /**
    * @param {unknown} id
    * @returns {PackRec}
@@ -5952,7 +5983,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // effects waiting for the damage of this tick: a skill that hits without an attack event (德克萨斯 S2's sword rain on
   // activation, 戴菲恩 S3's slashes / finisher) — the next 'dmg' events of the same moment are its targets
   /** @type {Pend[]} */
-  const pending = [];   // { src view, names, buff, t }
+  const pending = perBattle([]);   // { src view, names, buff, t }
   const PENDING_S = 0.02;
   const PENDING_REACH = 4.5;   // tiles: farther targets are not this skill's (its ranges reach ≤ 4)
   /** @param {View} src @param {string[]} names @param {boolean} [buff] */
@@ -5972,7 +6003,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   const FIXED_FRAME_S = 1 / 30;   // the client's fixed step (AsyncUtil.InvokeNextFixedFrame)
   const SWING_SLACK = 0.35;   // an 'atk' this late after its swing's strike time still belongs to that swing
   /** @type {Delayed[]} */
-  const castsDelayed = [];    // { t, run } — first-attack delays (battle clock)
+  const castsDelayed = perBattle([]);    // { t, run } — first-attack delays (battle clock)
   /**
    * The cast's length and playback speed from the unit's attack clip: windup = anim scale × its OnAttack frame.
    * @param {View | null | undefined} v
@@ -5994,7 +6025,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * (`_allowNoTarget`), and holds it until `_stopOnEvent` ON_CAST_END or `_stopOnAttackFinished`: the skill's end here, where
    * stopBuffs ends it. The first strike is the 'skill' event's 5th field; no 'atk' waits on an enemy still being there.
    */
-  const channels = new Set();
+  const channels = perBattle(new Set());
   /** @param {View} v @param {number} strike */
   function channelFx(v, strike) {
     if (!extracted(v, skillBind(v)?.channel).length) return;
@@ -6577,7 +6608,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // when its time is up. The aura's scale follows the radius from the first event's [추정: the prefab is drawn for the
   // thrown radius]. 引星棘刺, 锡人, 号角 S1, 波登可 S2 have such projectiles.
   /** @type {Map<string, ZoneRec>} */
-  const zones = new Map();   // `${caster}:${key}` → { at, vx, vy, st, until, r0, list: [live entries], aura: Set }
+  const zones = perBattle(new Map());   // `${caster}:${key}` → { at, vx, vy, st, until, r0, list: [live entries], aura: Set }
   // 2026-11-16 (official client — EffectBehaviour.OnProjectileReached, Effect.Play(ILocatable), Effect._InitLocation): without
   // `_forceReachTargetGround` / `_followTargetGround` / `_useTraceTargetWhenReach` the reach effects are created on the
   // projectile itself, at its mapPositionV3 where it reached, and a `_spawnLocation` 0 NONE prefab without `_overwriteHeight`
@@ -6710,7 +6741,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // (pasngr_attack_line) through the struck units — one line per strike, at their feet (skills[i].chain.hit 0: chainLine
   // below); the projectile's `_effectsWhenHit` (skills[i].target) go on every one. The sim sends each hop as kit fx
   // 'lightning' { id, src, i, from } (i 0: the unit the storm struck). false → render/fx.js's procedural bolt.
-  const strikes = new Map();   // operator id → its storm strikes so far (one line each)
+  const strikes = perBattle(new Map());   // operator id → its storm strikes so far (one line each)
   /** @param {Ev} e @param {Views} views */
   function chainFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]);
@@ -6743,8 +6774,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // arrowKind), and then (0a7c6f4d) one line per bounce from hit point to hit point, following the units.
   const CHAIN_KINDS = new Set(['chain', 'chainHeal']);
   const CHAIN_LINE_S = 0.5;     // the line prefabs' `_delayToFinish` after the projectile stops (official client, rules/fx.md)
-  const aimed = new Map();      // `${shooter}:${target}` → { t, mode }: its last attack at that unit (the chain it starts)
-  const chainLines = new Map(); // `${shooter}:${first unit}` (or the storm strike's) → { t, pts, l }: the line of a chain now
+  const aimed = perBattle(new Map());      // `${shooter}:${target}` → { t, mode }: its last attack at that unit (the chain it starts)
+  const chainLines = perBattle(new Map()); // `${shooter}:${first unit}` (or the storm strike's) → { t, pts, l }: the line of a chain now
   const chainAtks = new WeakSet(); // bounce 'atk' tuples drawn here (arrowKind)
   /**
    * A struck unit's point on a chain's line: its hit point, or where its entity stands (`transform.position`).
@@ -7230,7 +7261,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!r) return false;
     const key = `${r[0]}/${r[1]}`;
     if (!trailReady.has(key)) {
-      ensure().then((ok) => (ok ? lib.load(r[0], r[1]) : null)).then((def) => { if (def) trailReady.add(key); }, () => {});
+      loadTrail(r[0], r[1]);
       skips.first++;
       return false;
     }
@@ -7306,11 +7337,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     }
     return eprojAll.get(key) || null;
   }
-  const eshotLand = new Map();   // `${shooter id}:${target id}` → battle clock its official shot lands (eskillHit)
-  const eshotLast = new Map();   // shooter id → { tgt, t } of its latest official shot at a unit (eshotBlast: a dead target)
-  const ezoneShots = new Map();  // enemy id → the projectile record of its shot that lands as an area (eshotFx `zone`, eprojAreaFx)
+  const eshotLand = perBattle(new Map());   // `${shooter id}:${target id}` → battle clock its official shot lands (eskillHit)
+  const eshotLast = perBattle(new Map());   // shooter id → { tgt, t } of its latest official shot at a unit (eshotBlast: a dead target)
+  const ezoneShots = perBattle(new Map());  // enemy id → the projectile record of its shot that lands as an area (eshotFx `zone`, eprojAreaFx)
   /** @type {Map<unknown, { x: number, y: number, r: number, until: number, part: EPart }[]>} */
-  const ezoneHits = new Map();   // enemy id → its areas standing in place whose hits show their projectile's hit effects (ezoneHit)
+  const ezoneHits = perBattle(new Map());   // enemy id → its areas standing in place whose hits show their projectile's hit effects (ezoneHit)
   /**
    * 2026-10-22 (maintainer request): an enemy's shell fired at a spot (content/enemies/fly.js kitShell — 帝国炮火先兆者 /
    * 中枢先兆者: fx 'bombardShell' { id, t } as it fires, 'bombard' at the spot `t` s later) with its projectile's official
@@ -7323,7 +7354,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const EMORTAR_FALL = 0.27;
   /** @type {EMortar[]} */
-  const emortars = [];   // { x, y, hits: [[bundle, prefab]], marks: [live entries], shell: live entry | null, done }
+  const emortars = perBattle([]);   // { x, y, hits: [[bundle, prefab]], marks: [live entries], shell: live entry | null, done }
   /** @param {Ev} e @param {Views} views */
   function emortarFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), src = views.get(o.id);
@@ -7433,15 +7464,15 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return true;
   }
   /** @type {DShell[]} */
-  const dshells = [];   // { x, y, id, pr, src, marks: [live entries], done }
+  const dshells = perBattle([]);   // { x, y, id, pr, src, marks: [live entries], done }
   /** @type {Map<unknown, { t: number, rec: Pick<DShell, 'src' | 'pr'> }>} */
-  const dblasts = new Map();   // thrower id → { t: the battle clock of its blast, rec }
+  const dblasts = perBattle(new Map());   // thrower id → { t: the battle clock of its blast, rec }
   /** @type {Map<unknown, View>} */
-  const edead = new Map();   // a fallen enemy's id → its view (eprojAreaFx: a death talent's burst after the view is gone)
+  const edead = perBattle(new Map());   // a fallen enemy's id → its view (eprojAreaFx: a death talent's burst after the view is gone)
   /** @param {unknown} id @param {View} v */
   const edeadKeep = (id, v) => { if (!eOn(v)) return; edead.delete(id); edead.set(id, v); if (edead.size > 64) edead.delete(edead.keys().next().value); };
   /** @type {Map<unknown, { src: View, pr: { hit: string[] } }>} */
-  const tileShots = new Map();   // enemy id → its running area projectile (TILE_AREA_SHOTS), kept past the enemy's death
+  const tileShots = perBattle(new Map());   // enemy id → its running area projectile (TILE_AREA_SHOTS), kept past the enemy's death
   /** @param {Ev} e @param {Views} views */
   function dshellFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), src = o.id != null ? views.get(o.id) : null;
@@ -7654,7 +7685,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * comes even when the target falls), and a stop ends every such effect on that target (two charges on one unit at
    * once: one stop). true = drawn.
    */
-  const stuckBy = new Map();   // caster id → its view as it put a charge on (it may fall before the charge stops)
+  const stuckBy = perBattle(new Map());   // caster id → its view as it put a charge on (it may fall before the charge stops)
   /** @param {Ev} e @param {Views} views */
   function estuckFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), v = views.get(o.caster) || (e[1] === 'explode' ? stuckBy.get(o.caster) : null);
@@ -7683,7 +7714,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * projectile_trap_cnnon_small_death (trail trap_cnnon_trail_1, reach trap_cnnon_explode_1, hit trap_cnnon_explode_hit).
    */
   /** @type {Map<string, Cannon>} */
-  const cannons = new Map();
+  const cannons = perBattle(new Map());
   /** (a shell of the rest phase lands on nobody: cannonBlast) @type {Views} */
   const NO_VIEWS = new Map();
   const cannonRow = () => emodes?.[CANNON_KEY] || null;
@@ -8121,7 +8152,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * The 'zone' fx is always owned here (onEvent, before its index / quality return): the stand-in comes from the records.
    */
   /** @type {SandFloor[]} */
-  const sandFloors = [];
+  const sandFloors = perBattle([]);
   let sandWait = false;   // a record has no floor / stand-in yet (or lost it to a clear / teardown)
   /** @type {boolean | null} */
   let sandMode = null;    // sandOfficial() at the last stepSand
@@ -8199,7 +8230,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * setTileBinds — the fx comes once per tile). No stand-in without the effect: none was drawn for it before.
    */
   /** @type {Map<string, BindTile>} */
-  const bindTiles = new Map();   // `${key}@${x},${y}` → its record
+  const bindTiles = perBattle(new Map());   // `${key}@${x},${y}` → its record
   /**
    * @param {unknown} by
    * @param {unknown} key
@@ -8248,9 +8279,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * the effect extracted.
    */
   /** @type {Map<string, { id: unknown, live: LiveEntry[] }>} */
-  const acRains = new Map();   // `${spider id}:${field}` → { id, live: the floors }
+  const acRains = perBattle(new Map());   // `${spider id}:${field}` → { id, live: the floors }
   /** @type {Map<string, { l: LiveEntry | null, off: boolean, at: { x: number, y: number, z: number } }>} */
-  const bandTiles = new Map(); // 2026-11-12 (setBandTiles): `${bundle}/${name}@${x},${y}` → { l: its live entry once loaded, off }
+  const bandTiles = perBattle(new Map(), () => { for (const rec of bandTiles.values()) rec.off = true; }); // 2026-11-12 (setBandTiles): `${bundle}/${name}@${x},${y}` → { l: its live entry once loaded, off }
   /** @param {string} key */
   function acRainOff(key) {
     for (const l of acRains.get(key)?.live || []) if (!l.stopped) zoneEnd(l, Math.min(l.until ?? clockS, clockS), true);
@@ -8321,9 +8352,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const SOUL_KINDS = new Set(['capture', 'orbit', 'orbitEnd', 'laser', 'laserEnd']);
   /** @type {Map<unknown, Map<unknown, SoulBall>>} */
-  const soulBalls = new Map();   // caster id → Map(ball n → { at, ang, speed, r, l, done })
+  const soulBalls = perBattle(new Map());   // caster id → Map(ball n → { at, ang, speed, r, l, done })
   /** @type {Map<unknown, SoulLine>} */
-  const soulLines = new Map();   // caster id → { l, from, to, done }
+  const soulLines = perBattle(new Map());   // caster id → { l, from, to, done }
   /** @param {Ev} e @param {Views} views */
   function soulFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), kind = e[1];
@@ -8429,7 +8460,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const BOX_SLACK = 0.25;
   /** @type {Map<string, BoxLine>} */
-  const boxLines = new Map();   // `${from}:${to}` → its record
+  const boxLines = perBattle(new Map());   // `${from}:${to}` → its record
   /** @param {Ev} e @param {Views} views */
   function eboxLineFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), v = views.get(o.from), t = views.get(o.to), w = Number(o.w);
@@ -8593,7 +8624,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // do not give (INFINITY / CUSTOM: a stun's, a status's — its end is the sim's) — the prefab's own run as before, but one at
   // a time per name on the unit (no second copy while one plays) [추정].
   /** @type {Map<string, { l: LiveEntry | null, until: number | undefined }>} */
-  const ebuffs = new Map();   // `${target id}:${prefab}` → { l: live entry | null while it loads, until }
+  const ebuffs = perBattle(new Map());   // `${target id}:${prefab}` → { l: live entry | null while it loads, until }
   /**
    * @param {View} src @param {View} tgt
    * @param {EPart} part
@@ -8645,7 +8676,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // gone; the effect then fades (`_delayToFinish` 0.5: stop()).
   // [추정: the buff goes on with the attack's hit — its 'dmg' — and a hit while it stands refreshes it (maxStackCnt 1)]
   /** @type {Map<unknown, ELine>} */
-  const elines = new Map();   // `${source id}:${target id}:${prefab}` → { src, tgt, until, l, sp, dyn }
+  const elines = perBattle(new Map());   // `${source id}:${target id}:${prefab}` → { src, tgt, until, l, sp, dyn }
   const lineA = { x: 0, y: 0, z: 0 }, lineB = { x: 0, y: 0, z: 0 }, lineT = { x: 0, y: 0, z: 0 };
   /**
    * A unit's point of Entity.MountPointType `type` (GROUND: its feet; a point its model lacks: half its height).
@@ -8775,7 +8806,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const EBREATH_HOLD = 1.2;
   /** @type {Map<unknown, BreathRec>} */
-  const ebreath = new Map();   // dragon id → { tgt, l: its target effect (live entry) | null, until, done }
+  const ebreath = perBattle(new Map());   // dragon id → { tgt, l: its target effect (live entry) | null, until, done }
   /** @param {Ev} e @param {Views} views */
   function ebreathFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), src = views.get(o.id), tgt = views.get(o.target);
@@ -8892,9 +8923,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * (LASSO_BEAMS) are not drawn while it shows. true = drawn.
    */
   /** @type {Map<unknown, { rec: ELine, tgt: View, name: string }>} */
-  const elassos = new Map();   // caster id → { rec: its elines record, tgt, name: its prefab }
+  const elassos = perBattle(new Map());   // caster id → { rec: its elines record, tgt, name: its prefab }
   /** @type {Map<unknown, object>} */
-  const elassoDue = new Map();   // caster id → the token of its line still to leave (elinkLead)
+  const elassoDue = perBattle(new Map());   // caster id → the token of its line still to leave (elinkLead)
   /**
    * 2026-11-26, official client (docs/rules/fx.md 「적 채널 스킬의 줄 투사체」): s after the cast's start that the link
    * projectile of enemy `v`'s channel ability `key` leaves — the `_preDelay` (data `skillCast.*` `pre`) of the channel's
@@ -8970,7 +9001,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    */
   const FAITH_SLACK = 0.25;
   /** @type {Map<unknown, { rec: ELine, body: LiveEntry | null }>} */
-  const faith = new Map();   // `${gun}:${spring}` → { rec, body: live entry | null }
+  const faith = perBattle(new Map());   // `${gun}:${spring}` → { rec, body: live entry | null }
   /** @param {Ev} e @param {Views} views */
   function efaithFx(e, views) {
     const o = /** @type {FxRec} */ (e[4]), v = views.get(o.from), sp = views.get(o.to);
@@ -9037,7 +9068,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // the enemies' abilities by name (the sim's fx 'enemySkill' { id, ability, n } at a content skill's cast, and `ability` +
   // `caster` on every fx of that cast — docs/SIM.md; the ability = data/enemies.json skills[].prefabKey = the prefab's
   // Skills/<name> without case)
-  const eskillSeen = new Map();   // `${id}:${key}` → battle clock: one play per ability and moment
+  const eskillSeen = perBattle(new Map());   // `${id}:${key}` → battle clock: one play per ability and moment
   /** @param {View} v @param {unknown} key @returns {EPart | null} */
   function eskillPart(v, key) {
     const b = ebindOf(v), s = b?.skills;
@@ -9327,11 +9358,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // plays `_deadEffect`, else common_char_die_01. Here on each 'deploy' (a 【移动】 too — the client redeploys) of an
   // operator / token whose prefab is extracted (its own bundle, else the shared `common` one), and on its 'die' when knocked
   // out ('killed'; a retreat / expiry plays none [추정]). 望's stones keep their own (stoneFx).
-  const deployed = new Map();   // unit id → battle clock of its 'deploy' (its view may be built right after the event)
+  const deployed = perBattle(new Map());   // unit id → battle clock of its 'deploy' (its view may be built right after the event)
   // (2026-11-03) the units deployed and not gone since ('die'): a 'deploy' of one of them is a 【移动】 (moved)
-  const onField = new Set(), moved = new Set();
-  const startedOnce = new Set();
-  const opDead = new Set();     // units whose dead effect played (ownsDeath)
+  const onField = perBattle(new Set()), moved = perBattle(new Set());
+  const startedOnce = perBattle(new Set());
+  const opDead = perBattle(new Set());     // units whose dead effect played (ownsDeath)
   /** @param {View | null | undefined} v */
   const isAlly = (v) => !!(v?.info && v.info.side !== 'enemy' && (v.info.kind === 'op' || v.info.kind === 'token') && !isStone(v));
   /**
@@ -9520,7 +9551,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     spawn(r[0], r[1], { x: v.x, y: v.y, z: v.z || 0 }, { owner: null, buff: false, tag: 'dead', mode: unitModeOf(v, true) }, { over: false, facing: efacing(v), hook: v });
   }
 
-  const eborn = new Map();   // enemy id → battle clock of its 'spawn' (its view is built right after the event)
+  const eborn = perBattle(new Map());   // enemy id → battle clock of its 'spawn' (its view is built right after the event)
   /**
    * The enemies spawned since the last frame: their start effect and auras. The start effect is the prefab root's
    * `_startEffect` only — the client's `Enemy.States.BornState._PlayAnimation` plays `Enemy.get_startEffect`
@@ -9632,9 +9663,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * `_maxLifeTime` −1: no end of its own) — played as setStorm's (`camera`). stepEnemies fills `camWant` each frame; an
    * effect starts or ends only when the set changes.
    */
-  const camWant = new Set();
+  const camWant = perBattle(new Set());
   /** @type {Map<string, { l: LiveEntry | null, off: boolean, on: boolean }>} */
-  const camFx = new Map();   // effect name → { l: live entry (null while it loads), off }
+  const camFx = perBattle(new Map(), () => { for (const c of camFx.values()) c.off = true; });   // effect name → { l: live entry (null while it loads), off }
   /**
    * 2026-11-11 (docs/rules/fx.md 「규정 전장의 화면·맵 이펙트」): the camera effect of the level the board shows — its level
    * prefabs' MapGraphic `_effectSettings.cameraEffect` (规程's ice stages m09 / m11: screen_ICEWILD_frost_01, every sub-level
@@ -9663,13 +9694,14 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (Array.isArray(g) && !cell?.drawn) continue;
       if (!index.bundles?.[t.bundle]?.includes(t.name)) continue;
       rec.loading = true;
+      const scene = stormGen;
       // a device's effect (the blowers' wind) starts on its tile's surface, the device's own map position, and is turned
       // (TileBatch merges only unturned copies, so it is not `tiled`)
       const at = { x: t.x, y: t.y, z: cell ? (cell.h || 0) + (t.device ? 0 : cell.devH || 0) : 0 };
       spawn(t.bundle, t.name, at, { owner: null, buff: true, keep: true, pinned: true, tiled: !t.turn, until: Infinity, tag: 'stageTile' }, { over: false })
         .then((l) => {
           rec.loading = false;
-          if (!l) { rec.none = true; return; }
+          if (!l) { rec.none = scene === stormGen; return; }   // (cleared while it loaded: laid again next frame)
           if (t.turn) l.inst.nodes[0]?.quaternion.set(t.turn[0], t.turn[1], t.turn[2], t.turn[3]);
           if (rec.off) { l.keep = false; l.inst.stop(true); } else rec.l = l;
         }, () => { rec.loading = false; });
@@ -9917,7 +9949,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
      * @param {string} bundle
      * @param {string} name
      */
-    statusReady(bundle, name) { return !!(index && !failed && q() !== 'low' && index.bundles?.[bundle]?.includes(name) && !statusFailed.has(`${bundle}/${name}`)); },
+    statusReady(bundle, name) { return !!(index && !failed && q() !== 'low' && index.bundles?.[bundle]?.includes(name) && !cannotPlay(`${bundle}/${name}`)); },
     /** The loaded plays.json (tools/build-fx-plays.mjs: the hand tables' client keys → prefabs), or null: fxstatus.js keyed specs. */
     plays() { return plays; },
     /** Whether status effects can play at all (index loaded, not 'low', no WebP failure): off, units draw their status icons (fxstatus.js). */
@@ -9934,7 +9966,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       if (failed || q() === 'low') return true;
       if (!index) return indexDone;
       if (bundle == null) return false;
-      return !index.bundles?.[bundle]?.includes(/** @type {string} */ (name)) || statusFailed.has(`${bundle}/${name}`);
+      return !index.bundles?.[bundle]?.includes(/** @type {string} */ (name)) || cannotPlay(`${bundle}/${name}`);
     },
     /**
      * 2026-11-15: whether the board draws its own stand-in for the device effect of tile (x, y) (setStageTiles `device`: a
@@ -10761,9 +10793,11 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           const names = effectsFor(/** @type {FxBundle} */ (bundleOf(src)).prefabs, 'skillTrail', 2);
           if (!names.length || movers.has(e[4].id)) return;
           movers.set(e[4].id, { pending: true });
+          const scene = stormGen;
           (async () => {
             if (!(await ensure())) { movers.delete(/** @type {FxRec} */ (e[4]).id); return; }
             const def = await lib.load(/** @type {FxBundle} */ (bundleOf(src)).bundle, names[0]);
+            if (scene !== stormGen) return;   // (its record went with its battle)
             if (!def || !mod) { movers.delete(/** @type {FxRec} */ (e[4]).id); return; }
             const inst = new mod.fxp.FxInstance(def, { quality: q() });   // turned by aimMover, not mirrored
             aimMover(inst, /** @type {string} */ (/** @type {FxRec} */ (e[4]).dir));
@@ -11005,25 +11039,9 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     clear() {
       stormGen++;
       frameGate = fxFrameGate();   // the time a held frame kept was the last battle's
-      for (const l of live) dropLive(l);
-      live.length = 0;
-      lastAtk.clear(); healAtk.clear(); aimed.clear(); chainLines.clear(); strikes.clear(); lastHit.clear(); lastAttackFx.clear(); movers.clear(); notes.clear(); gone.clear(); disappeared.clear(); bbSwitches.length = 0; wolves.clear(); packs.clear(); lemMarks.clear(); lemMarkFx.clear();
-      for (const r of trails) if (r.back && !r.lost) boomerangCaught(r.src); // local patch: back in hand for the next battle
-      trails.length = 0; pending.length = 0; // local patch
-      castsDelayed.length = 0; zones.clear(); eborn.clear(); eskillSeen.clear(); elines.clear(); ebreath.clear(); eshotLand.clear(); eshotLast.clear(); emortars.length = 0; dshells.length = 0; dblasts.clear(); edead.clear(); tileShots.clear(); ezoneHits.clear();
-      deployed.clear(); onField.clear(); moved.clear(); startedOnce.clear(); opDead.clear(); ebuffs.clear(); // 2026-10-11
-      linkAxes.clear(); linkRuns.clear(); // 2026-10-22
-      brokeOwn.clear(); // 2026-10-23
-      for (const c of camFx.values()) c.off = true;   // 2026-11-10: the enemies' camera effects (dropped with `live` above)
-      camFx.clear(); camWant.clear();
-      acRains.clear();   // 2026-11-11: 悲惨之雨's floors (dropped with `live` above)
-      soulBalls.clear(); soulLines.clear();   // 2026-11-12: 魂灵法骸's fireballs, 魂灵残迹's laser (dropped with `live`)
-      boxLines.clear();   // 2026-12-14: 冲击之械's laser boxes (dropped with `live`)
-      cannons.clear();   // 2026-11-12: the 盐坨子炮 (dropped with `live`; the next battle's setCannons lays them)
-      for (const rec of bandTiles.values()) rec.off = true;   // 2026-11-12: the prep's tile 指令 floors (dropped with `live`)
-      bandTiles.clear();
-      sandFloors.length = 0; sandWait = false; sandMode = null;   // 2026-11-16: 流沙's floors (dropped with `live`; a re-entry's setSargonSand lays them again)
-      bindTiles.clear();   // 2026-11-26: the tile-binding global buffs' tiles (dropped with `live`; a re-entry's setTileBinds lays them again)
+      emptyState(battleState);   // (`live` first: what the others name is dropped with it)
+      // a re-entry's setSargonSand / setTileBinds / setCannons lay the field's floors, tiles and cannons again
+      sandWait = false; sandMode = null;
       for (const rec of stageTiles.values()) { rec.l = null; rec.none = false; }   // 2026-11-12: the stage's tile effects (dropped with `live`; laid again next frame)
       if (mod) showLayers();
     },
