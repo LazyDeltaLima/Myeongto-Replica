@@ -125,44 +125,66 @@ function withEnemy(spec, pick = () => true) {
   return { b, e, burst, pass };
 }
 
+test('移云者图腾: two weight levels less for as long as a 失重 is on the enemy, whoever gave it', () => {
+  const { m } = atPrep({ mode: 'solo' });
+  const ps = m.alivePlayers()[0], why = 'cause: relics.js rogue_3_relic_fight_26 (docs/rules/sim.md 「임계의 유물」)';
+  assert.equal(V(TOTEM).mass, 2);
+  const weights = (...ids) => {
+    hold(ps, ...ids);
+    const { b, e } = withEnemy(normalSpec(m, ps));
+    e.base.massLevel = 5;
+    e.markDirty();
+    const at = () => { for (let i = 5; i--;) b.step(); return e.weight; }, out = [at()];
+    for (const key of ['one', 'two']) b.addBuff(e, { key, status: 'weightless', mods: { massFlat: -1 } });
+    out.push(at());
+    b.removeBuff(e, 'one'); out.push(at());
+    b.removeBuff(e, 'two'); out.push(at());
+    assert.deepEqual(b.errors ?? [], []);
+    return out;
+  };
+  assert.deepEqual(weights(), [5, 3, 4, 5]);
+  assert.deepEqual(weights(TOTEM), [5, 1, 2, 5], why);
+  m.dispose();
+});
+
 test('河谷祭祈: the four bursts on an enemy are the given numbers, for as long as the burst; the base ones without it', () => {
   const { m } = atPrep({ mode: 'solo' });
   const ps = m.alivePlayers()[0], v = V(RITE), why = 'cause: relics.js rogue_6_relic_fight_22 (docs/rules/sim.md 「임계의 유물」)';
-  assert.deepEqual(v, { dark: 2.5, atk: 0.3, fire: 3.8, res: 20, neural: 2, palsy: 1000, def: 120, hits: 10, phys: 1500 });
+  assert.deepEqual(v, { dark: 7.5, atk: 0.3, fire: 11.4, res: 20, neural: 6, palsy: 3000, def: 120, hits: 10, phys: 4500 });
   const run = (held, fn) => { hold(ps, ...held); const x = withEnemy(normalSpec(m, ps)); fn(x); assert.deepEqual(x.b.errors ?? [], []); };
-  // 灼燃: 7000 × 3.8, RES −20 −20 until the burst ends
+  // 灼燃: 7000 × 11.4, RES −20 −20 until the burst ends
   run([], ({ e, burst, pass }) => { near(burst('burn'), 7000, 'base 灼燃'); near(e.s.res, 30, 'base RES'); pass(10.5); near(e.s.res, 50, 'RES back'); });
   run([RITE], ({ e, burst, pass }) => {
-    near(burst('burn'), 26600, `灼燃 — ${why}`);
+    near(burst('burn'), 79800, `灼燃 — ${why}`);
     near(e.s.res, 10, 'RES −40');
     near(pass(9), 0, 'nothing more');
     near(e.s.res, 10, 'still');
     pass(1.5);
     near(e.s.res, 50, 'RES back with the burst');
   });
-  // 神经: 6000 × 2; 1000 a second from the first second on while it holds 麻痹, to the burst's end
+  // 神经: 6000 × 6; 3000 a second from the first second on while it holds 麻痹, to the burst's end
   run([], ({ burst, pass }) => { near(burst('neural'), 6000, 'base 神经'); near(pass(12), 0, 'nothing more'); });
   run([RITE], ({ b, e, burst, pass }) => {
-    near(burst('neural'), 12000, `神经 — ${why}`);
+    near(burst('neural'), 36000, `神经 — ${why}`);
     assert.equal(e.findBuff('palsy')?.stacks, 3);
     near(pass(0.9), 0, 'the first look is a second in');
-    near(pass(0.2), 1000, 'at 1 s');
-    near(pass(2), 2000, 'each second');
+    near(pass(0.2), 3000, 'at 1 s');
+    near(pass(2), 6000, 'each second');
     b.removeBuff(e, 'palsy');
     near(pass(2), 0, 'none without 麻痹');
     b.applyStatus(e, 'palsy', { value: 1 });
-    near(pass(1), 1000, 'again with it');
+    near(pass(1), 3000, 'again with it');
     pass(4.5);
     near(pass(5), 0, 'none after the burst');
   });
-  // 凋亡: 800 × 2.5 a second; final ATK × 0.7 in place of the burst's own 虚弱, which is back when a burst has none
+  // 凋亡: 800 × 7.5 a second; final ATK × 0.7 in place of the burst's own 虚弱, which is back when a burst has none
   run([], ({ e, burst, pass }) => { burst('apoptosis'); near(e.s.atk, 500, 'base 虚弱'); near(pass(1.05), 800, 'base 凋亡'); pass(15); near(e.s.atk, 1000, 'ATK back'); });
   run([RITE], ({ e, burst, pass }) => {
     near(burst('apoptosis'), 0, 'no hit at the start');
     near(e.s.atk, 700, `凋亡 ATK — ${why}`);
-    near(pass(1.05), 2000, `凋亡 a second — ${why}`);
+    near(pass(1.05), 6000, `凋亡 a second — ${why}`);
     near(e.s.atk, 700, 'not the burst\'s own 虚弱 beside it');
-    near(pass(1), 2000, 'each second');
+    near(pass(1), 6000, 'each second');
     pass(8);
     near(e.s.atk, 700, 'to the end');
     pass(5.5);
@@ -199,24 +221,24 @@ test('河谷祭祈: the four bursts on an enemy are the given numbers, for as lo
     pass(1);
     near(e.s.atk, 500, 'then the operator\'s');
   });
-  // 侵蚀: 5000 as it is, DEF −120 −120 for good, ten Physical hits of 1500 on the next ten ticks
+  // 侵蚀: 5000 as it is, DEF −120 −120 for good, ten Physical hits of 4500 on the next ten ticks
   run([], ({ e, burst, pass }) => { near(burst('erosion'), 5000, 'base 侵蚀'); near(e.s.def, 380, 'base DEF'); near(pass(1), 0, 'nothing more'); });
   run([RITE], ({ b, e, burst, pass }) => {
     near(burst('erosion'), 5000, '侵蚀 is not scaled');
     near(e.s.def, 260, `侵蚀 DEF — ${why}`);
     const each = [];
     for (let i = 0; i < 12; i++) { const hp = e.hp; b.step(); each.push(Math.round(hp - e.hp)); }
-    assert.deepEqual(each, [...Array(10).fill(1500 - 260), 0, 0], `侵蚀 hits — ${why}`);
+    assert.deepEqual(each, [...Array(10).fill(4500 - 260), 0, 0], `侵蚀 hits — ${why}`);
     pass(9);
     near(e.s.def, 260, 'DEF stays after the burst');
     near(burst('erosion'), 5000, 'a second burst');
     near(e.s.def, 20, 'DEF −240 again');
-    near(pass(1), 10 * (1500 - 20), 'ten more hits');
+    near(pass(1), 10 * (4500 - 20), 'ten more hits');
   });
   // with 冰中火: its 元素伤害 +75 % on top, the 麻痹 seconds too
   run([RITE, FIRE], ({ burst, pass }) => {
-    near(burst('neural'), 12000 * (1 + V(FIRE).elem), 'both');
-    near(pass(1.05), 1000 * (1 + V(FIRE).elem), 'the seconds');
+    near(burst('neural'), 36000 * (1 + V(FIRE).elem), 'both');
+    near(pass(1.05), 3000 * (1 + V(FIRE).elem), 'the seconds');
   });
   m.dispose();
 });

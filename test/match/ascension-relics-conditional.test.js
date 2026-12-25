@@ -13,7 +13,7 @@ import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged 
 const THREAD = 'rogue_5_relic_legacy_158', TORCH = 'rogue_3_relic_fight_20', HORN = 'rogue_3_relic_fight_19', ALONE = 'rogue_4_relic_book_5',
   GEORGE = 'rogue_2_relic_fight_140', AGENT = 'rogue_2_relic_fight_141', COCOA = 'rogue_6_relic_fight_14', PILLS = 'rogue_6_relic_fight_15',
   SAND = 'rogue_3_relic_book_5', SASH = 'rogue_1_relic_q33', RIDGE = 'rogue_5_relic_legacy_156', WALLEYE = 'rogue_5_relic_fight_17',
-  RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2', DEADEYE = 'rogue_6_relic_book_4',
+  RIOT = 'rogue_6_relic_fight_24', ELDER = 'rogue_5_relic_blockg_2',
   JUJUBE = 'rogue_5_relic_blockg_1', VEST = 'rogue_6_relic_fight_9', CHAINSAW = 'rogue_6_relic_legacy_123', SCOPE = 'rogue_1_relic_n14';
 const V = (id) => ascensionRelic(id).values;
 const modOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
@@ -330,45 +330,6 @@ test('老者面: 150 % ATK Arts a second to the enemies an operator blocks, whos
   assert.ok(Math.abs(misses(u, 'phys', 3) - v.miss) < 0.04);
   assert.ok(Math.abs(misses(u, 'arts') - v.miss) < 0.04);
   assert.deepEqual([misses(u, 'true'), misses(null, 'phys')], [0, 0]);
-  m.dispose();
-});
-
-test('残弩-神准: a ranged operator\'s attacks and skills on an enemy straight ahead of any ranged operator', () => {
-  const { m, ps } = atPrep();
-  const [plain, held] = [[], [DEADEYE]].map((ids) => fight(m, ps, ids));
-  const amount = ({ b, ops, e }, i, [r, c], what) => {
-    [e.y, e.x] = [r, c];
-    const dmg = { amount: 100, type: 'phys', isAttack: false, tags: [], mul: 1, cancel: false, ...what };
-    b.emit('hit', { source: ops[i], target: e, dmg, credit: ops[i] });
-    return dmg.amount;
-  };
-  const ratio = (i, at, what = { isAttack: true }) => amount(held, i, at, what) / amount(plain, i, at, what);
-  const lone = (i, on) => [plain, held].forEach(({ ops }) => ops.forEach((u, j) => { if (j !== i) u.deployed = on; }));
-  held.ops.forEach((u, i) => {
-    const [r, c] = frontOf(u.tileR, u.tileC, u.dir, 2), beside = u.dir === 'UP' || u.dir === 'DOWN' ? [r, c + 1] : [r + 1, c];
-    const more = ranged(u) ? V(DEADEYE).atk : 1;
-    lone(i, false); // nobody else's line
-    near(ratio(i, [r, c]), more, `${u.defId}: ahead`);
-    near(ratio(i, frontOf(u.tileR, u.tileC, u.dir, -1)), 1, `${u.defId}: behind`);
-    near(ratio(i, beside), 1, `${u.defId}: beside the line`);
-    near(ratio(i, [r, c], { isSkill: true }), more, `${u.defId}: a skill's`);
-    near(ratio(i, [r, c], { isAttack: true, isSplash: true }), more, `${u.defId}: splash`);
-    // by the node that deals it, not by its attack type: damage calculated without the source's event (`noCalc`) alone is left
-    for (const tag of ['dot', 'addition', 'item', 'bond:x']) {
-      near(ratio(i, [r, c], { noCalc: true, tags: [tag] }), 1, `${u.defId}: ${tag}, no source calculation`);
-      near(ratio(i, [r, c], { tags: [tag] }), more, `${u.defId}: ${tag}`);
-    }
-    lone(i, true);
-  });
-  // an enemy on another's line, on nobody's own
-  const ops = held.ops.map((u, i) => ({ u, i })).filter(({ u }) => ranged(u)), ahead = ({ u }) => frontOf(u.tileR, u.tileC, u.dir, 1);
-  const [a, z] = ops.flatMap((x) => ops.map((y) => [x, y])).find(([x, y]) => { lone(x.i, false); const off = ratio(x.i, ahead(y)) === 1; lone(x.i, true); return off; });
-  const at = ahead(z);
-  lone(a.i, false);
-  near(ratio(a.i, at), 1, 'on nobody\'s line');
-  for (const f of [plain, held]) f.ops[z.i].deployed = true;
-  near(ratio(a.i, at), V(DEADEYE).atk, 'on the other\'s line');
-  assert.ok(held.ops.filter(ranged).length >= 4);
   m.dispose();
 });
 

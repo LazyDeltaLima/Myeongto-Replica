@@ -1,7 +1,7 @@
 // test/content/kits_nocalc.test.js — the damage a kit deals for a buff whose node calculates without its source's
 // ON_CALCULATE_DAMAGE (FixedValueDamage without `_triggerOnCalculateDamage`, DamageViaAttr, an InverseDamage with
 // `_skipSourceEvent`) carries `noCalc` (docs/rules/sim.md 「주는 쪽의 계산 사건이 돌지 않는 피해」): the `hit` handlers that
-// stand for that event (a 弩's roll, 残弩-神准, char_4166_varkis's talent …) skip it. Each case fields the operator beside three dummies
+// stand for that event (a 弩's roll, char_4166_varkis's talent …) skip it. Each case fields the operator beside three dummies
 // that never die, casts the skill once, has a dummy strike it every second (the counters) and keeps the allies wounded (the
 // heals), and reads the `hit` hook: the damage with the case's tags must have been dealt, every time with `noCalc`.
 

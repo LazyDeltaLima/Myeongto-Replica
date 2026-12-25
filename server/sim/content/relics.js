@@ -13,7 +13,7 @@
 // Every relic of the table has a handler (test/content/ascension_relics.test.js).
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
-import { atRootTile, onFrontLine } from '../body.js';
+import { atRootTile } from '../body.js';
 import { ATK_DOWN } from '../buffs.js';
 import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
 import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
@@ -453,6 +453,8 @@ const deployStrike = (who, type, delay, area) => (/** @type {Battle} */ battle, 
 /** A multiplier's part on a field of two: the geometric mean with the other player's ×1. @param {number} mul @param {number} share 1 or 0.5 */
 const partOf = (mul, share) => (share === 1 ? mul : Math.sqrt(mul));
 
+/** Seconds between 移云者图腾's looks for a 失重. */
+const MASS_CHECK = 0.1;
 /** The relic's buff on an enemy: one per holder, both players of a pair field may hold it. @param {Holding} h */
 const enemyKey = (h) => `relic:${h.relic.id}:${h.playerId}`;
 /** A relic that gives every enemy the modifiers `mods(values, share)`. @param {(v: AscensionRelic['values'], share: number) => Record<string, number>} mods */
@@ -543,8 +545,22 @@ export const BATTLE_RELICS = Object.freeze({
   ...Object.fromEntries(ENEMY_HP_RELICS.map((id) => [id, enemyHp])),
   // 眼熟的雕像
   rogue_1_relic_m06: enemyMods((v, share) => ({ aspd: -v.aspd * share })),
-  // 移云者图腾
-  rogue_3_relic_fight_26: enemyMods((v, share) => ({ moveMul: partOf(1 - v.speed, share) })),
+  // 移云者图腾: the further weight loss is a buff of its own, derived from a 失重 — looked for every 0.1 s from 0.1 s on, gone with
+  // it (global buff enemy_lighter_while_massLoss, buff template rogue_3_enemy_lighter_while_mass_loss: AttachAsDerivedBuff)
+  rogue_3_relic_fight_26(battle, h) {
+    enemyMods((v, share) => ({ moveMul: partOf(1 - v.speed, share) }))(battle, h);
+    const key = `${enemyKey(h)}:mass`;
+    const light = (/** @type {Unit} */ e) => /** @type {{ status?: string | null }[]} */ (e.buffs).some((b) => b.status === 'weightless');
+    onEnemies(battle, h, (e, share) => {
+      battle.addBuff(e, {
+        key: `${key}:look`, persist: true, allowDead: true, interval: MASS_CHECK,
+        onTick: () => {
+          if (!light(e) || e.findBuff(key)) return;
+          battle.addBuff(e, { key, mods: { massFlat: -h.relic.values.mass * share }, interval: TICK, onTick: () => { if (!light(e)) battle.removeBuff(e, key); } });
+        },
+      });
+    });
+  },
   // “海洋的脉搏”
   rogue_2_relic_fight_42(battle, h) {
     aspdForAll(battle, h, h.relic.values.aspd);
@@ -729,17 +745,6 @@ export const BATTLE_RELICS = Object.freeze({
       if (rollAttackMiss(battle, rolls, ev, chanceOf)) ev.stopPropagation = true;
     }, { priority: MISS_PRIORITY });
   },
-  // 残弩-神准: the ATK of the damage its source calculates (ON_CALCULATE_DAMAGE, AtkScaleUp — damage.js `noCalc`), before what reads the scaled ATK. The
-  // line runs from the operator's own tile to the field's edge and marks the enemies on it; any ranged operator's mark counts
-  // (CheckContainsBuff without `_checkBuffSource`) [ASSUMED·자료 없음: on a field of two, the holder's own operators' alone]
-  rogue_6_relic_book_4(battle, { playerId, relic }) {
-    const ops = playerOps(battle, playerId).filter((u) => !isGroundOp(u));
-    battle.on('hit', ({ source: u, target, dmg }) => {
-      if (!u || !ops.includes(u) || !onField(u) || target.side !== 'enemy' || dmg.noCalc) return;
-      if (ops.some((o) => onField(o) && onFrontLine(o, target))) dmg.amount *= relic.values.atk;
-    }, { priority: 10 });
-  },
-
   rogue_1_relic_q29: skillAtk, rogue_1_relic_q31: skillAtk,
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),
   // 《拳经三问》: a buff of the operator's own, gone as it leaves the field (atk_up_on_skill_start[stacked], STACK)
