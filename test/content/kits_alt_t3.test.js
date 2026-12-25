@@ -714,11 +714,11 @@ test('3_17 流星 S1 碎甲击: next attack ×atk_scale and the target DEF − f
     const sk = atkHits(h, u, true);
     assert.equal(sk.length, 1);
     approx(sk[0].amount, u.s.atk * b.atk_scale - 200);
-    const shred = e.findBuff('skill:shotst_shred');
+    const shredOf = () => e.buffs.find((x) => x.key.startsWith('skill:shotst_shred')), shred = shredOf();
     assert.ok(shred);
     approx(e.s.def, 200 * (1 + b.def));
     h.run(b.duration + 0.5);
-    if (!e.findBuff('skill:shotst_shred')) approx(e.s.def, 200, 1e-6, 'expired');
+    if (!shredOf()) approx(e.s.def, 200, 1e-6, 'expired');
     done(h);
   }
 });

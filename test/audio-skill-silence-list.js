@@ -17,7 +17,6 @@ export const SILENT_SKILLS = {
   chess_char_5_18_b: `silent none: 百炼嘉维尔 S2 — ${NO_BANK}`,
   chess_char_6_04_b: 'silent none: 浊心斯卡蒂 S3 — no impact bank carries her code; the periodic damage sounds its p_skill_tidesurging',
   chess_char_6_05_b: 'other none: 异客 S3 — the sweep casts it before its dummies can be targeted, so the ability ends at its strike for want of a target (SkillRuntime.strikeNoTarget: no storm, the Skill state over) and the hits in the window are his normal attack\'s p_imp_thunder_n; the storm of a cast with a target sounds p_imp_thunder_d',
-  'char_113_cqbw S3': 'other none: W S3 — as 异客 S3 above: cast before its dummies can be targeted, the ability ends at its strike for want of a target (no bomb, the Skill state over) and the hits in the window are her normal attack\'s p_imp_grenade3_n; the bombs of a cast with a target sound e_skill_wc4explo',
   'char_188_helage S3': 'silent none: 赫拉格 S3 — its strike is ON attack.2 p_skill_huirenzhan, a skill-group file, and it plays',
   'char_4072_ironmn S2': `silent none: 白铁 S2 — ${NO_BANK}`,
   // 伊芙利特 (自选, 2026-11-29; 澄闪 S3 sounds its drones since the same day)

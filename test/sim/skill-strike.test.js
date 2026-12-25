@@ -364,7 +364,10 @@ test('莱恩哈特 S2: the burst on the clip\'s OnAttack, the skill bar spent at
 test('流星 S2 picks its targets on the frame (`_selectTargetTiming` 1): an enemy that arrives during the clip is hit', REAL, () => {
   const { h, u, t0, t } = castInstant('chess_char_3_17_a', 1, [[9, 6]]);
   const late = h.spawn('d', { pos: [9, 7] });
-  at(until(h, () => skillDmg(h, u).length > 0, t0), t.strike, 'the arrows');
+  const arrows = () => h.b.projectiles.list.filter((p) => p.source === u);
+  at(until(h, () => arrows().length > 0, t0), t.strike, 'the arrows');
+  assert.equal(skillDmg(h, u).length, 0, 'none has landed');
+  until(h, () => skillDmg(h, u).some((c) => c.target === late), t0, 2);
   assert.ok(skillDmg(h, u).some((c) => c.target === late));
   checkInvariants(h.b);
 });

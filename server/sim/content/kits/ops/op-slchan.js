@@ -28,9 +28,11 @@ export default {
           onStart({ battle, unit }) {
             unit.mem.slchanFoes = enemiesInGrid(battle, unit, def?.skill?.rangeGrid ?? null, { n: Math.max(1, Math.floor(num(bb.max_target, 1))), priority: 'farthest' });
           },
-          onStrike({ battle, unit }) {
+          onStrike({ battle, unit, skill }) {
             const foes = (unit.mem.slchanFoes ?? []).filter((/** @type {Unit} */ e) => e.alive);
             unit.mem.slchanFoes = null;
+            // (none of the enemies it took left at the strike: the ability ends there, no harpoon, no end clip — skills.js strikeNoTarget)
+            if (!foes.length) { skill.strikeNoTarget(); return; }
             const shot = def?.shot?.skills?.[1], seq = unit.deploySeq;
             for (const e of foes) {
               const stun = () => { if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit }); };

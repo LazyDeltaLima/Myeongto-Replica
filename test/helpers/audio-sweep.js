@@ -139,7 +139,10 @@ export function sweepBattle(c, manifest, random = () => 0) {
   a.setFieldUnits([...h.b.allyUnits, ...h.b.enemies].filter((x) => x.alive).map((x) => (x.side === 'enemy'
     ? { id: x.id, kind: 'enemy', side: 'enemy', spine: 'enemy_1007_slime' }
     : { id: x.id, kind: x.kind === 'token' ? 'token' : 'op', side: 'ally', spine: x.def?.charId ?? x.defId, ...(x === u ? { skillIndex } : null) })));
-  /** Cast it once, as soon as the kit allows (a charge skill or a born state can refuse the first tries). */
-  const castOnce = () => { if (u.skill && !u.skill.activations && !u.skill.active && u.alive) { u.skill.gainSp?.(999); try { u.skill.activate?.('test'); } catch { /* refused */ } } };
+  /**
+   * Cast it once, as soon as the kit allows (a charge skill or a born state can refuse the first tries) and the skill ability has
+   * the target it needs, as the automatic cast waits for it (data `cast.need`): without one its cast ends at the strike.
+   */
+  const castOnce = () => { if (u.skill && !u.skill.activations && !u.skill.active && u.alive && u.skill._needFound()) { u.skill.gainSp?.(999); try { u.skill.activate?.('test'); } catch { /* refused */ } } };
   return { h, u, a, castOnce, skillIndex };
 }

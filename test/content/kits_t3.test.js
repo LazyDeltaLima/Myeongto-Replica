@@ -433,7 +433,7 @@ test('3_11 雪猎: 风雪连弩 instant double shot (non-moving ×), 裂云一�
   h.step();
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
-  h.run(1);
+  h.run(1.3);   // (the second shot 0.18 s × the clip's scale after the first)
   const shots = tagged(h, 'snhunt', u);
   assert.equal(shots.length, 2);
   for (const s of shots) approx(s.amount, u.s.atk * bb.atk_scale_2, 1e-6, 'vs a non-moving target');
@@ -626,6 +626,7 @@ test('3_16 蛇屠箱: 壳状防御 stops attacks, block +1, DEF +, regen; 防御
   }
 });
 
+const shredOf = (e) => e.buffs.find((b) => b.key.startsWith('skill:shotst_shred'));
 test('3_17 流星: 碎甲击·扩散 hits ≤5 enemies for ATK% + DEF shred; 空射专精 × vs flying (× module fly bonus on 精锐)', () => {
   for (const id of ['chess_char_3_17_a', 'chess_char_3_17_b']) {
     const bb = BB(id), t0 = TB(id, 0), tb = TR(id);
@@ -643,14 +644,16 @@ test('3_17 流星: 碎甲击·扩散 hits ≤5 enemies for ATK% + DEF shred; 空
     fill(u);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
     h.strike(u);
+    assert.equal(tagged(h, 'burst', u).length, 0, 'its arrows (projectile_shotst_s2) in the air');
+    h.run(1);
     const burst = tagged(h, 'burst', u);
     assert.equal(burst.length, 5, 'at most 5 enemies');
     const g = burst.find((c) => c.target.defId === 'enemy_g');
     approx(g.amount, u.s.atk * bb.atk_scale - 100, 1e-6, 'ATK% phys');
-    approx(g.target.findBuff('skill:shotst_shred').mods.defPct, bb.def);
+    approx(shredOf(g.target).mods.defMul, 1 + bb.def);
     approx(g.target.s.def, 100 * (1 + bb.def));
     h.run(bb.duration + 0.2);
-    assert.ok(h.b.enemies.every((e) => !e.findBuff('skill:shotst_shred')), `shred lasts ${bb.duration} s`);
+    assert.ok(h.b.enemies.every((e) => !shredOf(e)), `shred lasts ${bb.duration} s`);
     done(h);
   }
 });
@@ -813,10 +816,11 @@ test('3_17 流星 / 3_19 伺夜 with their 特质 弱点伤害: kit damage is re
   fill(u);
   assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
   h.strike(u);
+  h.run(1);
   const b0 = tagged(h, 'burst', u)[0];
   assert.equal(b0.type, 'arts');
   approx(b0.amount, u.s.atk * sbb.atk_scale, 1e-6, 'weakness burst');
-  assert.ok(b0.target.findBuff('skill:shotst_shred'));
+  assert.ok(shredOf(b0.target));
   done(h);
   // 伺夜: vs DEF 300 / RES 40, phys after 狼群天性 (A − 125) beats arts (0.6 A) — only if the garrison sees the ignore
   const vid = 'chess_char_3_19_a', t1 = TB(vid, 1), tb = TR(vid);

@@ -176,6 +176,8 @@ test('6_02 圣聆初雪 S1 铃音吹雪: 2 charges (cast with enemies in range);
     assert.equal(u.skill.maxCharges, rec(id, sid).maxChargeTime);
     h.step(2);
     const s = started(h, u);
+    const edge = Math.max(...u.rangeKeys.filter((k) => ((k / COLS) | 0) === 10).map((k) => k % COLS));
+    u.mem.snow.set(10 * COLS + edge, 1);   // (cast before her first snow has fallen: nothing would spread)
     h.strike(u);
     assert.ok(s.length >= 1, 'cast at once (enemies in range)');
     const t0 = s[0].t;
@@ -189,13 +191,41 @@ test('6_02 圣聆初雪 S1 铃音吹雪: 2 charges (cast with enemies in range);
     while (e1.pulled) h.b._tickPulls(), h.b.tickCount++, h.b.time += 1 / 30;   // the slide alone
     assert.ok(Math.abs(e1.x - 5 - 0.374 * started(h, u).length) < 5e-3, `pushed forward along her direction by the official 0.374 tiles per cast (${e1.x})`);
     approx(e1.y, 10, 'no sideways push');
-    // (the pushed enemies clear the snow of the tiles they leave: "首个敌人离开该地块时积雪消失")
-    for (let d = 3; d <= bb.trig_cnt; d++) assert.ok((u.mem.snow.get(10 * COLS + 4 + d) ?? 0) >= 1, `snow ${d} tiles ahead`);
-    h.run(1.2);   // (2 s from the cast: the strike came 0.77 s after it)
+    // the snow goes one tile further every 0.25 s of the cast (sbell2_s1[snow_forward]), trig_cnt times, each tile taking the
+    // layers of the one behind it — so it reaches trig_cnt tiles beyond the snow of her range, on every row of it
+    h.run(t0 + 0.25 * bb.trig_cnt + 0.05 - h.b.time);
+    const ahead = (d) => (h.b.grid.inRect(10, edge + d) && h.b.grid.groundPassable(10, edge + d, true));
+    for (let d = 1; d <= bb.trig_cnt && ahead(d); d++) assert.ok((u.mem.snow.get(10 * COLS + edge + d) ?? 0) >= 1, `snow ${d} tiles beyond her range`);
+    assert.ok(!u.mem.snow.has(10 * COLS + edge + bb.trig_cnt + 1), 'and no further');
+    h.run(t0 + 2 - h.b.time);   // (2 s from the cast: the strike came 0.77 s after it)
     assert.equal(started(h, u).length, 1, 'the next automatic cast waits the 10-pass block (BLOCK_SKILL_TICK, ≈ 2.2 s)');
     h.run(1);
     assert.equal(started(h, u).length, 2, 'the second charge fires too');
     assert.ok(started(h, u)[1].t - t0 >= 2.2 - 1e-6);
+    done(h);
+  }
+});
+
+test('圣聆初雪 S1: the snow moves on with the layers of the tile behind it (the most of the two), a tile every 0.25 s; a stun of the cast stops it', () => {
+  const RULE = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 (프라마닉스 더 프레리타 S1의 눈)';
+  for (const cut of [false, true]) {
+    const id = 'chess_char_6_02_a', sid = 'skchr_sbell2_1';
+    const h = run({ defs: { enemies: { e: dummy('e', { mass: 9 }) } }, units: [U(id, sid, 10, 4)], enemies: [{ key: 'e', pos: [11, 5] }] });
+    const u = h.unit(id);
+    h.step(2);
+    const edge = Math.max(...u.rangeKeys.filter((k) => ((k / COLS) | 0) === 10).map((k) => k % COLS));
+    const at = (c) => u.mem.snow.get(10 * COLS + c) ?? 0;
+    u.mem.snow.clear();
+    u.mem.snow.set(10 * COLS + edge, 3);
+    u.mem.snow.set(10 * COLS + edge + 1, 1);
+    u.skill.gainSp(999, 'init');
+    assert.ok(u.skill.activate('test'));
+    assert.equal(at(edge + 1), 1, 'nothing as the cast starts');
+    h.run(0.3);
+    assert.deepEqual([at(edge), at(edge + 1), at(edge + 2)], [3, 3, 0], `one step: the 3 layers moved on over the 1 (a tile outside her range starts nothing) — ${RULE}`);
+    if (cut) h.b.applyStatus(u, 'stun', { duration: 0.1, resistApplied: true });
+    h.run(0.25);
+    assert.deepEqual([at(edge + 1), at(edge + 2)], [3, cut ? 0 : 3], `${cut ? 'cut: no second step' : 'the second step'} — ${RULE}`);
     done(h);
   }
 });
@@ -568,6 +598,23 @@ test('6_08 焰影苇草 S1 迅捷打击·γ型: ATK / ASPD +', () => {
     approx(skillBuff(u).mods.atkPct, bb.atk);
     approx(skillBuff(u).mods.aspd, bb.attack_speed);
     approx(u.skill.duration, rec(id, sid).duration);
+    done(h);
+  }
+});
+
+test('焰影苇草 S2 gives the fireballs to the ones on low ground first, of them the latest deployed (`_postFilter` LOWLAND_FIRST_CREATED_TIME_DES) — herself too, whatever the HP', () => {
+  for (const last of ['g', 'reed']) {
+    const id = 'chess_char_6_08_a', sid = 'skchr_reed2_2';
+    const h = run({ defs: { chess: { g1: plain('g1', { stats: { maxHp: 1e5 } }) }, enemies: { e: dummy('e') } }, units: [U(id, sid, 10, 3), { chessId: 'g1', row: last === 'g' ? 10 : 11, col: last === 'g' ? 5 : 3 }], enemies: [{ key: 'e', pos: [10, 6] }] });
+    const u = h.unit(id), g1 = h.unit('g1');
+    h.step();
+    assert.equal(g1.deploySeq > u.deploySeq, last === 'g', 'the order they were deployed in');
+    u.ground = true;   // (she stands on high ground as a rule: only the order is read here)
+    g1.hp = g1.s.maxHp * (last === 'g' ? 1 : 0.2);
+    u.skill.gainSp(999, 'init');
+    assert.ok(u.skill.activate('test'));
+    h.castStrike(u);
+    assert.deepEqual(u.mem.reedFire.map((f) => f.a.id), [last === 'g' ? g1.id : u.id], last);
     done(h);
   }
 });
@@ -1007,19 +1054,22 @@ test('6_15 仇白 S2 承影: begin arts burst, skill range + ATK +, ground enemi
     usesSkill(u, sid);
     assert.ok(h.runUntil(() => u.skill.active, 10));
     const t0 = started(h, u)[0].t;
-    approx(skillBuff(u).mods.atkPct, bb.atk);
+    const atk0 = u.s.atk;
     h.castStrike(u);
+    approx(u.s.atk, atk0, 'no ATK yet: qiubai_s_2[atk_buff] comes with the mode, after the clip');
     const begin = dealt(h, u, (c) => c.t > t0 && c.dmg.isSkill && c.type === 'arts');
     assert.equal(begin.length, 2, 'both ground enemies of the 5-tile line');
     for (const x of begin) approx(x.amount, u.s.atk * bb.sword_begin_atk_scale, 'begin');
     h.run(1);
     assert.ok(h.enemies().every((e) => e.findBuff('sluggish')), '停顿');
     const atkEnd = u.s.atk;
+    assert.ok(atkEnd > atk0 * 1.3, 'the ATK of the mode');
     assert.ok(h.runUntil(() => !u.skill.active, 10));
+    approx(u.s.atk, atk0, 'the ATK is over');
     const end = dealt(h, u, (c) => c.dmg.isSkill && c.type === 'phys' && !c.dmg.isAttack);
     assert.equal(end.length, 2);
     for (const x of end) approx(x.amount, atkEnd * bb.sword_end_atk_scale, 'end');
-    approx(end[0].t - t0, rec(id, sid).duration + u.skill.castTiming().action, 'at the end: its time runs from the end of the Skill_2 clip', 0.05);
+    approx(end[0].t - t0, bb.sword_end_duration + u.skill.castTiming().action, 'qiubai_s_2[end_sword_wind] finishes sword_end_duration s after the Skill_2 clip', 0.05);
     done(h);
   }
 });

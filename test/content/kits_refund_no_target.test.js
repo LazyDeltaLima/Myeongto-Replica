@@ -43,12 +43,10 @@ test('异客 S3 and 乌尔比安 S1: the target down before the strike, nothing 
     const until = u.skillStateUntil;
     toStrike(h, u);
     assert.deepEqual(held(u), full, `${sid}: ${WHY}`);
-    // the ability ended there (TARGET_DEAD before its first spell): its cooldown is back, and 异客's Skill state is over —
-    // 乌尔比安's cast waits for its projectiles (linkcast.js), left as it was (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」)
-    if (!u.skill.cast.link) {
-      assert.ok(until > h.b.time + 0.2, `${sid}: its action would have lasted longer`);
-      assert.ok(u.skillStateUntil <= h.b.time && u.skill.nextCastAt <= h.b.time, `${sid}: the Skill state and the ability's cooldown end at the strike (SkillRuntime.strikeNoTarget)`);
-    }
+    // the ability ended there (TARGET_DEAD before its first spell): its cooldown is back and the Skill state is over — 乌尔比安's
+    // too, whose cast would have waited for its anchors (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」)
+    assert.ok(until > h.b.time + 0.2, `${sid}: its action would have lasted longer`);
+    assert.ok(u.skillStateUntil <= h.b.time && u.skill.nextCastAt <= h.b.time && !u.linkCast, `${sid}: the Skill state and the ability's cooldown end at the strike (SkillRuntime.strikeNoTarget)`);
     h.run(3);
     assert.equal(h.hooksOf('damaged').filter((c) => c.source === u).length, 0, `${sid}: nothing hit`);
     checkInvariants(h.b);
@@ -105,11 +103,11 @@ test('a skill ability without `_recoverSpIfNoTarget` and without `_allowNoTarget
   }
 });
 
-test('塞雷娅 S2, 见行者 S2, 灵知 S2, 艾丽妮 S2, 莱恩哈特 S2 and 流明 S2: all the targets taken as the cast started are gone at the strike, the ability ends there — nothing done, no cost back', () => {
+test('塞雷娅 S2, 见行者 S2, 灵知 S2, 艾丽妮 S2, 莱恩哈特 S2, 流明 S2 and 崖心 S2: all the targets taken as the cast started are gone at the strike, the ability ends there — nothing done, no cost back', () => {
   const MSG = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」 (the kit\'s onStrike asks SkillRuntime.strikeNoTarget)';
   const DIY = { slot: 'chess_char_5_diy1_a', charId: 'char_4009_irene', skillIndex: 1 };
   for (const [unit, sid] of [[unitWith('skchr_demkni_2'), 'skchr_demkni_2'], [unitWith('skchr_forcer_2'), 'skchr_forcer_2'], [unitWith('skchr_gnosis_2'), 'skchr_gnosis_2'], [{ diy: DIY }, 'skchr_irene_2'],
-    [unitWith('skchr_lionhd_2'), 'skchr_lionhd_2'], [unitWith('skchr_lumen_2'), 'skchr_lumen_2']]) {
+    [unitWith('skchr_lionhd_2'), 'skchr_lionhd_2'], [unitWith('skchr_lumen_2'), 'skchr_lumen_2'], [unitWith('skchr_slchan_2'), 'skchr_slchan_2']]) {
     const heals = sid === 'skchr_demkni_2' || sid === 'skchr_lumen_2';
     const h = battle([{ uid: 1, ...unit, row: 10, col: 5 }, ...(heals ? [{ uid: 2, chessId: 'chess_char_3_12_a', row: 10, col: 6, skillIndex: 0 }] : [])]);
     const u = h.unit(1), e = heals ? h.unit(2) : h.spawn('dummy', { pos: [10, 6] });
@@ -128,6 +126,63 @@ test('塞雷娅 S2, 见行者 S2, 灵知 S2, 艾丽妮 S2, 莱恩哈特 S2 and �
     assert.equal(h.hooksOf('damaged').length, seen, `${sid}: nothing hit`);
     checkInvariants(h.b);
   }
+});
+
+test('雪猎 S2: the target taken as the cast starts, another before a shot only when it is gone (`_selectTargetTiming` 2); nobody left, the ability ends there; the second shot 0.18 s × the scale after the first', () => {
+  const MSG = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」';
+  const start = () => {
+    const h = battle([{ uid: 1, ...unitWith('skchr_snhunt_2'), row: 10, col: 4 }]);
+    const u = h.unit(1), a = h.spawn('dummy', { pos: [10, 6] });
+    h.step();
+    assert.deepEqual([u.skill.id, u.skill.cast.sel, u.skill.cast.noT, u.skill.cast.recSp], ['skchr_snhunt_2', 2, false, false]);
+    fill(u);
+    assert.ok(u.skill.activate('test'));
+    assert.ok(u.skill.castPick === a, 'its target as the cast starts');
+    /** @type {any[]} */
+    const thrown = [];
+    const go = (until) => { while (h.b.time < until) { h.step(); for (const p of h.b.projectiles.list) if (p.source === u && !thrown.some((x) => x.p === p)) thrown.push({ p, t: h.b.time }); } };
+    return { h, u, a, thrown, go, t0: h.b.time, T: u.skill.castTiming() };
+  };
+  {   // two shots at the one it took, also after it has left her range
+    const { h, a, thrown, go, t0, T } = start();
+    h.spawn('dummy', { pos: [10, 5] });
+    a.x = 12;
+    go(t0 + T.action);
+    assert.equal(thrown.filter((x) => x.p.target === a).length, 2, `both at the enemy it took — ${MSG}`);
+    assert.ok(Math.abs(thrown[1].t - thrown[0].t - 0.18 * T.scale) < 0.05, `the second ${thrown[1].t - thrown[0].t} s after the first`);
+    checkInvariants(h.b);
+  }
+  {   // gone between the shots: the second at another one
+    const { h, a, thrown, go, t0, T } = start();
+    const other = h.spawn('dummy', { pos: [10, 5] });
+    go(t0 + T.strike + 0.05);
+    assert.equal(thrown.length, 1);
+    a.alive = false;
+    go(t0 + T.action);
+    assert.ok(thrown.length === 2 && thrown[1].p.target === other, `the second at the other — ${MSG}`);
+    checkInvariants(h.b);
+  }
+  {   // nobody left at the strike
+    const { h, u, a, thrown, go, t0, T } = start();
+    const spent = held(u);
+    a.alive = false;
+    go(t0 + T.strike + 0.1);
+    assert.equal(thrown.length, 0, 'no shot');
+    assert.ok(u.skillStateUntil <= h.b.time && u.skill.nextCastAt <= h.b.time && t0 + T.action > h.b.time + 0.2, `the Skill state and the ability's cooldown end at the strike — ${MSG}`);
+    assert.equal(u.skill.charges, spent[0], 'no cost back');
+    checkInvariants(h.b);
+  }
+});
+
+test('流星 S2: its DEF cut is one per 流星 (`independentCharacterSource`), × (1 + def) each (`FINAL_SCALER`)', () => {
+  const h = battle([{ uid: 1, ...unitWith('skchr_shotst_2'), row: 10, col: 4 }, { uid: 2, ...unitWith('skchr_shotst_2'), row: 11, col: 4 }]);
+  const e = h.spawn('dummy', { pos: [10, 6] });
+  h.step();
+  for (const id of [1, 2]) { fill(h.unit(id)); assert.ok(h.unit(id).skill.activate('test')); }
+  const cuts = () => e.buffs.filter((b) => b.key.startsWith('skill:shotst_shred')).map((b) => b.mods.defMul);
+  assert.ok(h.runUntil(() => cuts().length === 2, 3), 'one from each');
+  for (const m of cuts()) assert.ok(Math.abs(m - (1 + h.unit(1).skill.def.bb.def)) < 1e-9);
+  checkInvariants(h.b);
 });
 
 test('a skill ability that allows a strike without a target (`_allowNoTarget`) goes on whenever it takes its targets: strikeNoTarget is false', () => {

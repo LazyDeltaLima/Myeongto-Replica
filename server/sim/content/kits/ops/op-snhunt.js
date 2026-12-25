@@ -5,9 +5,14 @@ import {
   num, defOf, talentBb, traitBb, altSkills, instantKindOf, fx, textNum, enemiesOn,
 } from '../shared/tier3.js';
 import { shotPath } from '../shared/tier1.js';
+import { laterSpell } from '../../../ai.js';
+import { staysStill } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
+
+/** S2's second shot comes this long after the first, s, × the clip's scale (skchr_snhunt_2 MultiRangedAttack `_triggerDelta`). */
+const SECOND_SHOT = 0.18;
 
 /** @type {KitFns} */
 export default {
@@ -21,7 +26,6 @@ export default {
     const s1 = num(bb.atk_scale_1, 1), s2 = num(bb.atk_scale_2, s1);
     const charges = Math.max(1, Math.floor(num(d.skill?.maxCharges, num(bb.ct, 1))));
     const shots = textNum(d.skill?.description, /(\d+|[一二两三四五])连击/, 2);
-    const still = (/** @type {Unit} */ e) => !!(e.blockedBy || e.s.flags.stun || e.s.flags.noMove || !e.moving);
     const extra = num(tb.extra_add, 0);
     return {
       skills: {
@@ -29,22 +33,36 @@ export default {
           kind: charges > 1 ? 'charges' : 'instant',
           // (the automatic cast in her attack state — after her target is gone, or while she reloads — with no enemy in her
           // range for the skill ability to take does not go: data `cast.need`, skills.js _needFound)
-          // at the first OnAttack frame of the clip its ThreePartOneshotAnimation plays (Skill_2_Begin + Skill_2_Loop), the target taken then
-          onStrike({ battle, unit }) {
-            const t = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;
-            if (!t) return;
-            // projectile_chr_snhunt_02 (shot.skills[1]): her muzzle → the target's hit point at its `_speed` (shotPath, docs/rules/sim.md
-            // 「투사체의 출발·도착 점」; until 2026-12-14 a hand 16 tiles / s from her spot)
-            const { speed, ends } = shotPath(unit, unit.def?.shot?.skills?.[1], t);
-            battle.addProjectile({
-              from: unit, target: t, speed, ends, visual: 'arrow', source: unit,
-              onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
-                if (!target || !target.alive) return;
-                const sc = still(target) ? s2 : s1;
-                for (let i = 0; i < shots && target.alive; i++) battle.dealDamage(unit, target, { amount: unit.s.atk * sc, type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] });
-              },
-            });
-            fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2' });
+          // the target as the cast starts, another one before a shot only when that one is gone by then (`_selectTargetTiming` 2)
+          onStart({ battle, unit, skill }) { skill.castPick = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null; },
+          // the first shot at the first OnAttack frame of the clip its ThreePartOneshotAnimation plays (Skill_2_Begin + Skill_2_Loop)
+          onStrike({ battle, unit, skill }) {
+            const gap = SECOND_SHOT * (skill.castTiming().scale ?? 1);
+            /** @param {number} i */
+            const shot = (i) => {
+              let t = /** @type {Unit | null} */ (skill.castPick);
+              if (!t?.alive || t.hidden) t = skill.castPick = enemiesOn(battle, unit, /** @type {number[]} */ (unit.rangeKeys), 1, unit.profile)[0] ?? null;
+              if (!t) {
+                // (nobody to take: the ability ends there — before its first shot with its cooldown back, skills.js strikeNoTarget)
+                if (!i) skill.strikeNoTarget();
+                else unit.skillStateUntil = Math.min(/** @type {number} */ (unit.skillStateUntil), battle.time);
+                return;
+              }
+              // projectile_chr_snhunt_02 (shot.skills[1]): her muzzle → the target's hit point at its `_speed` (shotPath, docs/rules/sim.md
+              // 「투사체의 출발·도착 점」; until 2026-12-14 a hand 16 tiles / s from her spot)
+              const { speed, ends } = shotPath(unit, unit.def?.shot?.skills?.[1], t);
+              battle.addProjectile({
+                from: unit, target: t, speed, ends, visual: 'arrow', source: unit,
+                onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
+                  if (!target || !target.alive) return;
+                  // snhunt_2[atk_up] on the enemy hit: CheckEnemyIsStayStill as that damage is calculated
+                  battle.dealDamage(unit, target, { amount: unit.s.atk * (staysStill(battle, target) ? s2 : s1), type: 'phys', isSkill: true, tags: ['skill', 'snhunt'] });
+                },
+              });
+              fx(battle, 'volley', unit, { target: t.id, skill: 'snhunt_2' });
+              if (i + 1 < shots) laterSpell(battle, unit, gap, () => shot(i + 1));
+            };
+            shot(0);
           },
         },
         ...altSkills(chess, d, bb, {

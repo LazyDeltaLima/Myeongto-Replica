@@ -129,8 +129,7 @@ export default {
       // TargetCenteredAreaMeleeAttack: around the attacker wherever it stands, else (gone, untargetable) around an enemy she
       // blocks or has in her 1-1 box (the CenterFallbackSelector); no centre = no damage (`_allowNoTarget`, the buffs still
       // come) [ASSUMED·CN: no range limit — the input target validator's CircleRange radius is unknown; the maintainer
-      // remembers "probably the whole map" (2026-11-01)] [ASSUMED·no source: the damage at the cast, not at the
-      // Skill_2_Cambat attack event]
+      // remembers "probably the whole map" (2026-11-01)]
       let centre = from && from.side === 'enemy' && canTargetEnemy(unit, from, ANY) ? from : null;
       if (!centre) centre = battle.enemiesInKeys(unit.baseRangeKeys || unit.rangeKeys, unit, GROUND)
         .sort((a, b) => Number(b.blockedBy === unit) - Number(a.blockedBy === unit) || a.spawnSeq - b.spawnSeq)[0] ?? null;

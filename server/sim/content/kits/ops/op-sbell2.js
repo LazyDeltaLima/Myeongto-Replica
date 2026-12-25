@@ -22,6 +22,9 @@ import { enemyStealthed } from '../../../targeting.js';
  */
 const snowSpared = (e) => !!(e.s.flags.untargetable || e.s.flags.invulnerable || enemyStealthed(e));
 
+/** S1's snow goes one tile further every this many s (sbell2_s1[snow_forward] `triggerInterval`). */
+const SNOW_STEP = 0.25;
+
 /** @type {KitFn} */
 function sbell2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), mod = moduleBb(chess);
@@ -58,6 +61,38 @@ function sbell2(bb, chess, def) {
     d.clear();
     battle.fx('snow', { x: unit.x, y: unit.y, id: unit.id, ...extra, cells, ...(made ? { k: 'sbell2:snow' } : null) });
   };
+  /** Whether snow can lie on a tile (`_CheckTileFitCoverSnow`). @param {Battle} battle @param {Unit} unit @param {number} r @param {number} c */
+  const takesSnow = (battle, unit, r, c) => battle.grid.inRect(r, c) && battle.grid.groundPassable(r, c, true)
+    // PRTS 备注 "存在自身的该召唤物的地块不会积雪"
+    && !battle.allyUnits.some((t) => isTok(t, iceId, unit) && t.alive && t.tileR === r && t.tileC === c);
+  /**
+   * S1's snow one tile further (Sbell2AttachListenerToTileAbility.MoveManagedS1TileListSnowForward): every snow tile of her range
+   * joins the cast's `tiles`, and each tile of these gives the one in front of it (her direction) its own layers, kept where that
+   * one has more; the tiles in front join too, so the next step starts from them. All read before any is laid.
+   * @param {Battle} battle @param {Unit} unit @param {Set<number>} tiles
+   */
+  const snowForward = (battle, unit, tiles) => {
+    const snow = unit.mem.snow, [fr, fc] = unit.fwd;
+    for (const k of unit.rangeKeys || []) if (snow.has(k)) tiles.add(k);
+    /** @type {Map<number, number>} */
+    const next = new Map(), front = [];
+    for (const k of tiles) {
+      const r = ((k / COLS) | 0) + fr, c = (k % COLS) + fc;
+      if (!takesSnow(battle, unit, r, c)) continue;
+      const to = r * COLS + c;
+      front.push(to);
+      if (snow.has(k)) next.set(to, Math.max(next.get(to) ?? 0, snow.get(k)));
+    }
+    for (const [k, L] of next) {
+      const cur = snow.get(k) ?? 0;
+      if (cur >= L) continue;
+      snow.set(k, L);
+      touch(unit, k);
+      if (!cur) (unit.mem.snowFresh ||= new Set()).add(k);
+    }
+    for (const k of front) tiles.add(k);
+    flush(battle, unit);
+  };
   /**
    * S2 霜涛覆岭 while it runs (`unit.mem.sbellS2`): a layer landing on a tile already at max snow spreads one layer to
    * a neighbouring ground tile (at most max_cast_tile_count spreads per activation); ground enemies on snow take
@@ -69,9 +104,7 @@ function sbell2(bb, chess, def) {
     const snow = unit.mem.snow;
     if (!snow) return false;
     const r = (k / COLS) | 0, c = k % COLS;
-    if (!battle.grid.inRect(r, c) || !battle.grid.groundPassable(r, c, true)) return false;
-    // PRTS 备注 "存在自身的该召唤物的地块不会积雪"
-    if (battle.allyUnits.some((t) => isTok(t, iceId, unit) && t.alive && t.tileR === r && t.tileC === c)) return false;
+    if (!takesSnow(battle, unit, r, c)) return false;
     const S2 = unit.mem.sbellS2;
     const cur = snow.get(k) ?? 0;
     // a protection point already at max snow (its freeze waited for her other token to go) freezes on its next layer
@@ -235,13 +268,23 @@ function sbell2(bb, chess, def) {
   const skills = {
     // S1 铃音吹雪 (SEARCH trigger, 2 charges): atk_scale × ATK arts + `cold` s of 寒冷 on every enemy in range, pushed
     // (force 1 = 中力) along her direction — PRTS 备注 "固定方向推动（不会因角度过大或距离过近而变化方向与力度），且仅对地面
-    // 单位产生推力" (Battle.push fixed, official 力度 − 重量 distance); then one snow layer spreads forward over the ground
-    // (≤ trig_cnt tiles)
+    // 单位产生推力" (Battle.push fixed, official 力度 − 重量 distance). The snow of her range spreads forward meanwhile, a tile
+    // every SNOW_STEP s from the cast's start (≤ trig_cnt tiles): sbell2_s1[snow_forward], a BuffDuringCastingFixed — it stops
+    // when the cast is cut
     skchr_sbell2_1: {
       kind: instantKind(def),
       // the data's trigger SEARCH (the 阵法术师 row: "在初始攻击范围内存在敌人时释放技能") = an enemy her attack
       // finds in her initial range (skills.js `_TrySearchTarget`)
-      onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
+      onStart({ battle, unit, skill }) {
+        const seq = unit.deploySeq, until = battle.time + skill.castTiming().action, tiles = new Set();
+        const n = Math.max(0, Math.floor(num(bb.trig_cnt, 5)));
+        let cut = false;
+        for (let i = 1; i <= n; i++) battle.after(i * SNOW_STEP, () => {
+          cut ||= !live(unit) || unit.deploySeq !== seq || !unit.canAct || /** @type {number} */ (unit.skillStateUntil) < until - 1e-9 ;
+          if (!cut) snowForward(battle, unit, tiles);
+        }, { owner: unit });
+      },
+      onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1; with nobody there too, `_allowNoTarget`)
         const [fr, fc] = unit.fwd;
         const force = num(bb.force);
         for (const e of enemiesIn(battle, unit)) {
@@ -250,15 +293,7 @@ function sbell2(bb, chess, def) {
           if (num(bb.cold) > 0) battle.applyStatus(e, 'cold', { duration: num(bb.cold), source: unit });
           if (!e.isFlying) battle.push(e, force, { from: unit, dir: { x: fc, y: fr }, fixed: true, keepFace: true });
         }
-        const n = Math.max(0, Math.floor(num(bb.trig_cnt, 5)));
-        let laid = 0;
-        for (let d = 1; d <= n; d++) {
-          const r = unit.tileR + fr * d, c = unit.tileC + fc * d;
-          if (!battle.grid.inRect(r, c)) break;
-          if (addSnow(battle, unit, r * COLS + c)) laid++;
-        }
-        flush(battle, unit);
-        battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id, tiles: laid });
+        battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id });
       },
     },
     // S2 霜涛覆岭 (toggle, 持续时间无限): group attacks at attack@atk_scale_s2 × ATK + the S2 snow rules (addSnow / talent)

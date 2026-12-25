@@ -38,7 +38,8 @@ function reed2(bb, chess, def) {
   const skills = {
     // S1 迅捷打击·γ型
     'skcom_quickattack[3]': { kind: 'duration', mods: { atkPct: num(bb.atk), aspd: num(bb.attack_speed) } },
-    // S2 枯荣共息: up to max_target operators of her range (ground ones first) carry three fireballs for
+    // S2 枯荣共息: up to max_target operators of her range (herself too: those on low ground first, the latest deployed of them —
+    // `_postFilter` LOWLAND_FIRST_CREATED_TIME_DES) carry three fireballs for
     // projectile_life_time s: every `cooldown` s one enemy in the carrier's range (else hers) takes atk_scale × her ATK
     // arts, and her trait heals only that carrier (trait scale × the damage)
     skchr_reed2_2: {
@@ -52,7 +53,7 @@ function reed2(bb, chess, def) {
       onStrike({ battle, unit, skill }) {
         const n = Math.max(1, Math.floor(num(bb.max_target, 1)));
         const cands = battle.alliesInGrid(unit).filter((a) => a.kind === 'op' && live(a));
-        cands.sort((a, b) => /** @type {any} */ (a === unit) - /** @type {any} */ (b === unit) || (b.ground ? 1 : 0) - (a.ground ? 1 : 0) || a.hpRatio - b.hpRatio || a.deploySeq - b.deploySeq);
+        cands.sort((a, b) => (b.ground ? 1 : 0) - (a.ground ? 1 : 0) || b.deploySeq - a.deploySeq);
         unit.mem.reedFire = cands.slice(0, n).map((a) => ({ a, acc: 0 }));
         unit.mem.reedFireUntil = battle.time + skill.timeLeft;
         for (const F of unit.mem.reedFire) {

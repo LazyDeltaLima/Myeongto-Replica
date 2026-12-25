@@ -11,6 +11,8 @@ import { num, tbb, parseN, enemiesIn, skillGridOf, live } from '../shared/tier6.
 
 /** skchr_qiubai_2/sword_split's own 停顿 on what it hits (its `_activeBuffs` blackboard). */
 const SPLIT_SLUGGISH = 1.2;
+/** S2's ATK (qiubai_s_2[atk_buff]). */
+const S2_ATK_KEY = 'qiubai:s2atk';
 
 /** @type {KitFn} */
 function qiubai(bb, chess, def) {
@@ -26,6 +28,13 @@ function qiubai(bb, chess, def) {
   const skillGridQ = skillGridOf(def);
   /** @param {Battle} battle @param {Unit} unit */
   const groundIn = (battle, unit) => enemiesIn(battle, unit).filter((e) => !e.isFlying);
+  /** qiubai_s_2[end_sword_wind] finishes (once a cast): the end burst with her ATK still up, then the ATK goes. @param {Battle} battle @param {Unit} unit */
+  const endWind = (battle, unit) => {
+    if (!unit.findBuff(S2_ATK_KEY)) return;
+    unit.mem.qbWindUntil = Infinity;
+    for (const e of groundIn(battle, unit)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_end_atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+    battle.removeBuff(unit, S2_ATK_KEY);
+  };
   /** @type {Record<string, KitSkill>} */
   const skills = {
     // S1 留羽 (attack SP): the next attack binds its target `duration` s; when that bind ends the target and the enemies
@@ -50,14 +59,15 @@ function qiubai(bb, chess, def) {
       },
     },
     // S2 承影 (attack SP, 5 s): sword_begin_atk_scale × ATK arts on the ground enemies of the front range at the start,
-    // skill range + ATK +atk, ground enemies in range 停顿, sword_end_atk_scale × ATK physical on them at the end
+    // skill range + ATK +atk, ground enemies in range 停顿, sword_end_atk_scale × ATK physical on them at the end. The ATK is
+    // qiubai_s_2[atk_buff], given with switch_mode by qiubai_s_2[end_sword_wind]: the first burst has none of it; that buff lasts
+    // `sword_end_duration` s (a little less than the skill), and as it finishes it strikes the end burst, then takes the ATK away
     skchr_qiubai_2: {
       kind: 'duration',
       // skchr_qiubai_2 is the sequence sword_split (Skill_2) → switch_mode: no attack before the clip ends, `duration` runs from its end
       castHolds: true,
       durationAfterCast: true,
       castCarriesOn: true,   // `_alsoInterruptCurrentSubAbility` 0: a stun does not stop the sword
-      mods: { atkPct: num(bb.atk) },
       ...(skillGridQ ? { targeting: { rangeGrid: skillGridQ } } : {}),
       // sword_split picks its targets as the cast starts (`_selectTargetTiming` 0) and strikes on the clip's OnAttack, with its own 停顿
       onStart({ battle, unit }) { unit.mem.qbSplit = groundIn(battle, unit); unit.mem.qbMode = false; },
@@ -72,17 +82,20 @@ function qiubai(bb, chess, def) {
         unit.mem.qbSplit = null;
       },
       // switch_mode comes as the clip ends: the S2 mode's 停顿 (Body/GeneralAbilities) and the closing qiubai_s_2[end_sword_wind] are that buff's
-      onCastEnd({ unit }) { unit.mem.qbMode = true; },
+      onCastEnd({ battle, unit }) {
+        unit.mem.qbMode = true;
+        unit.mem.qbWindUntil = battle.time + num(bb.sword_end_duration, 4.88);
+        battle.addBuff(unit, { key: S2_ATK_KEY, mods: { atkPct: num(bb.atk) }, tags: ['skill'] });
+      },
       onTick({ battle, unit }) {
         if (!unit.mem.qbMode) return;
+        if (battle.time >= unit.mem.qbWindUntil - 1e-9) endWind(battle, unit);
         for (const e of groundIn(battle, unit)) battle.applyStatus(e, 'sluggish', { duration: 0.25, source: unit });
       },
       onEnd({ battle, unit, reason }) {
-        const mode = unit.mem.qbMode;
         unit.mem.qbMode = false;
         unit.mem.qbSplit = null;
-        if (reason === 'death' || !unit.alive || !mode) return;
-        for (const e of groundIn(battle, unit)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_end_atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
+        if (reason === 'death' || !unit.alive) { unit.mem.qbWindUntil = Infinity; battle.removeBuff(unit, S2_ATK_KEY); } else endWind(battle, unit);
       },
     },
   };

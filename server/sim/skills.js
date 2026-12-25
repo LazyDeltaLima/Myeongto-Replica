@@ -1274,8 +1274,9 @@ export class SkillRuntime {
    * - its cooldown comes back (`m_cooldownTimer.Reset(false)` before the first spell): castable again at once;
    * - the skill ends (`BasicSkill.OnCastFinish`: no longer affecting → `OnSkillEnd`), so the SP recovers again (_spHeld);
    * - a 'state' cast's Skill state ends (the cast's finish callback of `SkillState._StartSkill` switches to IDLE): the unit
-   *   attacks again — after the ability's escape time when the prefab uses it (`cast.esc`, docs/rules/sim.md 「탈출 시간」). A cast that waits for its projectiles through a channel (`cast.link`) is left
-   *   to linkcast.js; one that waits without a channel (a `bare` link) has thrown none and ends here as any other;
+   *   attacks again — after the ability's escape time when the prefab uses it (`cast.esc`, docs/rules/sim.md 「탈출 시간」). A cast that waits for its projectiles (`cast.link`) has
+   *   thrown none and ends here as any other: the wait is the ability's post delay, which an ended cast never reaches, and
+   *   `ThreePartChannelingAnimation.OnCastFinish` only drops the channel, with no end clip;
    * - the cost comes back when the prefab says so (`cast.recSp`: `CastSkill.OnCastFinish` `_recoverSpIfNoTarget` → a forced
    *   SP modifier).
    * A cast that went out as the unit's next attack and picks its own targets ('replace', fireReplacement — the kit asks
@@ -1296,8 +1297,8 @@ export class SkillRuntime {
     }
     const b = this.battle;
     const u = this.unit;
-    if (c.link?.bare && u.linkCast?.skill && !u.linkCast.shots.length) u.linkCast = null;
-    if (!c.link || (c.link.bare && !u.linkCast)) {
+    if (c.link && u.linkCast?.skill && !u.linkCast.shots.length) u.linkCast = null;
+    if (!c.link || !u.linkCast) {
       if (c.mode === 'state' && /** @type {number} */ (u.skillStateUntil) > b.time) {
         u.skillStateUntil = b.time + c.esc;
         if (/** @type {number} */ (u.skillAnimUntil) > b.time + SKILL_ANIM_WINDOW) u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
