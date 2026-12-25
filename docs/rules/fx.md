@@ -2463,7 +2463,7 @@
   - 蜜蜡: 기본 모드 GameObject 자신의 PassiveBuffAbility(무장 해제 버프 `beewax_c_disarmed` → `beewax_buff_01_start`). S1·S2 모드엔 없다.
   - 山 `buff_weak`: 모든 모드 `Body/Attack/Talents/1`의 PassiveAttachmentAbility `_additiveActiveBuffs` — 필드 설명 "These buffs would be added to the
     target ability as active buffs", `DoAttach`가 공격 쪽 AbilityAttachment에 넘김 = 공격 대상(적)에게 가는 버프(재능 확률, `duration`), 그녀 것이 아니다.
-    적에게는 시뮬 'weaken' 상태가 그린다(fxstatus). 그녀에게 그려진 적은 없다 — `buff_weak`는 그녀 묶음이 아니라 공용 `buff` 묶음이라 `boundEffects`가
+    적에게는 시뮬 'weaken' 상태의 `fxTag` `f12yin_t_1[reduceAtk]`가 그린다(`fxstatus.js HINT_FX`, 2026-12-25 — 다른 약화는 이펙트 없음, ui.md 「약화·감속의 이펙트」). 그녀에게 그려진 적은 없다 — `buff_weak`는 그녀 묶음이 아니라 공용 `buff` 묶음이라 `boundEffects`가
     걸렀다. 深靛 `indigo_buff_01_start`(`_T1` 모드, 속박)도 같은 것이라 `attachFoe`에서도 빠짐(렌더가 `_T1` 모드를 고르지 않아 화면 변화 없음; 적에게는
     'bind' 상태).
   - 洛洛 `rockr_token_01`·至简 `malist_drone`·耶拉 `kjera_token_default`: 기본 모드 `Effect` 버프 = 드론 모습 — `droneIdle`이 그린다(아래 「驭械术师

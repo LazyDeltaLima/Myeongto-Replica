@@ -242,11 +242,20 @@ describe('client: status → the official buff effect', () => {
     for (const s of F.wantedStatusFx(fragile('weak[limit]'), undefined, null, PLAYS).values()) assert.equal(s[2], F.OWN, 'its own spawn point (4: head)');
   });
 
+  test('虚弱 and 噩梦 (2026-12-25): an ATK cut draws nothing but 山\'s (its buff names buff_weak); a 噩梦 its own effect, not the sleep\'s; 纠缠藤蔓\'s weakness weak[limit] and enemy_smgia_debuff', () => {
+    const weak = (src, fx) => enemy(['weaken'], [['weaken', { src, fx, n: 0 }]]);
+    assert.deepEqual(names(weak('tocka', null)), [], 'attr_down[atk]: no overrideEffectKey in the client buff table');
+    assert.deepEqual(names(weak('f12yin', 'f12yin_t_1[reduceAtk]')), ['buff_weak']);
+    assert.deepEqual(names(enemy(['nightmare'], [])), ['common_nightmare_debuff']);
+    assert.deepEqual(names(enemy(['ab:natureWeak'], [])).sort(), ['buff_weak[limit]', 'enemy_smgia_debuff']);
+  });
+
   test('萨尔贡 6\'s 流沙 (2026-11-14): its 迟钝 wears common_slow_01 over the head, its 束缚 common_unmovable_01 at the feet; other 减速 / 束缚 as before', () => {
     const sand = (k, fx) => enemy([k], [[k, { src: null, fx, n: 0 }]]);
     assert.deepEqual(names(sand('slow', SAND_SLOW_FX)), ['common_slow_01'], 'the slow_down template\'s [internal], not buff_slowdown');
     assert.deepEqual(names(sand('bind', SAND_BIND_FX)), ['common_unmovable_01'], 'before SOURCE_FX, whose sourceless 束缚 draws nothing');
-    assert.deepEqual(names(sand('slow', null)), ['buff_slowdown'], 'another 减速: the common one');
+    assert.deepEqual(names(sand('slow', null)), [], 'another 减速: none');
+    assert.deepEqual(names(enemy(['frostl_s_2[slow]'], [])), ['buff_slowdown'], 'a slow whose buff names one, by its client key');
     assert.deepEqual(names(sand('bind', null)), [], 'another sourceless 束缚: none');
     for (const s of F.wantedStatusFx(sand('slow', SAND_SLOW_FX), undefined, null, PLAYS).values()) assert.equal(s[2], F.OWN, 'its own spawn point (4: head)');
     for (const s of F.wantedStatusFx(sand('bind', SAND_BIND_FX), undefined, null, PLAYS).values()) assert.equal(s[2], F.OWN, 'its own spawn point (1: feet)');

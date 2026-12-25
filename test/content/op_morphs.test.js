@@ -14,6 +14,8 @@ import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { realPickMatch } from '../helpers/diyPickMatch.js';
 import { shotEnds } from '../../shared/shotFlight.js';
+import { UF } from '../../shared/constants.js';
+import { flagsOf } from '../../server/sim/snapshot.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
@@ -278,6 +280,8 @@ test('S2 闹钟静悄悄: ATK / ASPD up, 4 targets, cap +3; her damage may put i
   dice(h, 0);   // every damage puts to sleep
   h.run(1);
   assert.ok(e.s.flags.nightmare && !e.s.flags.sleep, 'asleep ⇒ a 噩梦 in place of the sleep');
+  assert.equal(flagsOf(e) & (UF.SLEEP | UF.STUNNED), 0, 'the view is told of no sleep and no stun …');
+  assert.ok(h.eventsOf('status').some((x) => x[1] === e.id && x[2] === 'nightmare' && x[3] === 1), '… only of the 噩梦 (render/fxstatus.js STATUS_FX)');
   assert.ok(fxOf(h, 'sleep').some((o) => o.id === e.id && o.src === u.id), "her 'sleep' names her (render/fx/kitofficial.js KIT_NO_STAND_IN)");
   assert.equal(fxOf(h, 'kitHit').filter((o) => o.k === 'morphs:nightmare' && o.id === e.id).length, 1, 'the 噩梦 sounds morphs_nightmare_start once');
   h.run(0.3);

@@ -791,17 +791,17 @@ function radiantSword(bb, raw, def) {
         const kaz = !!last && hasPower(last, 'kazimierz'); // the group tag, not the bond (kits/shared/powers.js)
         const picked = enemiesOnKeys(battle, absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0)).filter((e) => !e.isFlying);
         const seq = unit.deploySeq;
+        // what shows is its birth: the token's `_startEffect` (token_nearl2_birth_01_start) — sktok_nearl2_3 has no effect of its
+        // own, cast or hit (공식 클라에서 확인), so this stand-in comes as it appears. `src`: her, whose official effects keep it off
+        battle.fx('radiantSword', { x: unit.x, y: unit.y, id: unit.id, src: ownerOf(unit)?.id, token: unit.defId });
         const strike = () => {
           if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;   // (it left before its strike: the ability went with it)
           const amount = ownerAtk(unit) * scale;
-          let n = 0;
           for (const e of picked) {
             if (!e.alive) continue;
-            n++;
             if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
             for (let i = kaz ? 2 : 1; i > 0 && e.alive && amount > 0; i--) battle.dealDamage(unit, e, { amount, type: 'true', isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
           }
-          battle.fx('radiantSword', { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n });
         };
         const wait = unit.skill?.cast ? unit.skill.castTiming().strike : 0;
         if (wait > 0) battle.after(wait, strike, { owner: unit }); else strike();

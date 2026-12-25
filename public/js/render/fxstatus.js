@@ -10,8 +10,10 @@
 //   cold 寒冷 → buff_cold (head)              sleep 沉睡 → buff_sleep (body)
 //   silence 沉默 → buff_silence (head)        fear 恐惧 → common_buff_fear (head)
 //   tremble 战栗 → common_buff_thrill (head, the fist — maintainer capture 10)   disarm 缴械 → common_disarm_icon (head)
-//   slow 减速 → buff_slowdown (feet)          sluggish 迟缓 → buff_sluggish (feet)
-//   aspdDown → buff_attack_speed_reduction_01 (feet)   weaken 虚弱 → buff_weak (head)
+//   sluggish 迟缓 → buff_sluggish (feet)      aspdDown → buff_attack_speed_reduction_01 (feet)
+//   weaken 虚弱 / slow 减速 → none (2026-12-25, official client: no row of the client buff table and no template gives an ATK cut
+//     or a slow an effect; the few buffs that name buff_weak / buff_slowdown do it themselves — HINT_FX, SOURCE_FX slow, a buff
+//     named after its client key)               nightmare 噩梦 → common_nightmare_debuff (feet — the buff table row `nightmare`)
 //   defDown → buff_defdown (head)             resDown → buff_magic_resistance_down (head)
 //   levitate 浮空 → common_levitate_01 (ground)
 //   palsy 麻痹 → common_061_numb_01 / _02 / _03 by its stacks (head; STACK_FX — the client buff palsy[stack])
@@ -139,8 +141,8 @@ export const STATUS_FX = Object.freeze(/** @type {Record<string, FxSpec>} */ ({
   stun: ['buff', 'buff_stun', HEAD], freeze: ['buff', 'buff_frozen', 0], cold: ['buff', 'buff_cold', HEAD],
   sleep: ['buff', 'buff_sleep', 0.5], silence: ['buff', 'buff_silence', HEAD], fear: ['common', 'common_buff_fear', HEAD],
   tremble: ['common', 'common_buff_thrill', HEAD], disarm: ['common', 'common_disarm_icon', HEAD],
-  slow: ['buff', 'buff_slowdown', 0], sluggish: ['buff', 'buff_sluggish', 0], aspdDown: ['buff', 'buff_attack_speed_reduction_01', 0],
-  weaken: ['buff', 'buff_weak', HEAD], defDown: ['buff', 'buff_defdown', HEAD], resDown: ['buff', 'buff_magic_resistance_down', HEAD],
+  nightmare: ['common', 'common_nightmare_debuff', 0], sluggish: ['buff', 'buff_sluggish', 0], aspdDown: ['buff', 'buff_attack_speed_reduction_01', 0],
+  defDown: ['buff', 'buff_defdown', HEAD], resDown: ['buff', 'buff_magic_resistance_down', HEAD],
   levitate: ['common', 'common_levitate_01', 0],
   stealth: ['common', 'common_invisible', 0], stealthAlly: ['common', 'common_invisible', 0], camou: ['common', 'common_buff_micai_01', 0.5],
   // local patch (maintainer report 2026-10-07): 蕾缪安's talent 跨境追缉许可 'lemuen:wanted' — the client's char_lemuen_range_aim[effect]
@@ -222,11 +224,12 @@ export const SOURCE_FX = Object.freeze(/** @type {Record<string, Readonly<Record
   // KEY_FX 'vulpis:camouShown', only while she blocks no one. Another applier keeps STATUS_FX's (STATUS_FALLBACK)
   camou: Object.freeze({ token_10035_wisdel_wward: keyed('token_wisdel_host[Camouflage]', 'wisdel', OWN), vulpis: Object.freeze(cite('vulpis_s_3[cam]', {})) }),
   // (2026-12-02) 减速 from 지에윈 S2's disc: skchr_bdhkgt_2 `_activeBuffs` bdhkgt_s_2 (overrideEffectKey bdhkgt_skill_02_dubuff_01)
-  // on each enemy it hits, in place of the common one. Another applier keeps STATUS_FX's (STATUS_FALLBACK)
+  // on each enemy it hits. The other appliers' slows name no effect (阿斯卡纶 S2's ascln_s_2[enemy], 莫斯提马 T2's mostma_t_2,
+  // 望 S2's stones — official client, 2026-12-25)
   slow: Object.freeze({ bdhkgt: keyed('bdhkgt_s_2', 'bdhkgt', OWN) }),
 }));
 /** SOURCE_FX statuses whose other appliers draw STATUS_FX's common effect (the client's buff without an override). */
-const STATUS_FALLBACK = new Set(['levitate', 'camou', 'slow']);
+const STATUS_FALLBACK = new Set(['levitate', 'camou']);
 
 const BURN_BURST = keyed('ep_fire_magic_res_down', 'buff', 0.5);
 // 2026-10-31: the client buff weak[limit] (脆弱 ×damage_scale for weak[limit] s), whose BuffDB row (gamedata buff_table:
@@ -275,6 +278,9 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   'terrain:grassland': cite('dule_grassland[invisible]', ['common', 'common_079_stealth_01', OWN]),
   // 重装侦察兵 / 远眺's 暴露 on the operators (content/enemies/helpers.js expose): their weak[limit]
   'ab:exposed': WEAK_LIMIT,
+  // (2026-12-25, official client) 纠缠藤蔓's weakness to terrain damage (content/enemies/leaders.js): enemy_smgia_t_weak
+  // ON_TAKE_DAMAGE creates weak[limit] and, beside it, enemy_smgia_weak[effect] (overrideEffectKey enemy_smgia_debuff)
+  'ab:natureWeak': cite(['weak[limit]', 'enemy_smgia_weak[effect]'], [WEAK_LIMIT, ['pfx_enemy_11', 'enemy_smgia_debuff', OWN]]),
   'papyrs:shield': keyedAll('papyrs_t_1[shield_core]', 'papyrs', 0.5),
   // (2026-12-14, official client) 左乐's barriers (kits op-zuole.js): 行险's zuole_s_2[shield_core] holds zuole_s_2[shield_fx_1] /
   // [shield_fx_2] (zuole_shield_front_01, zuole_shield_02) from its start, 佑序有炎's zuole_s_3[shield] creates the same two as it
@@ -496,6 +502,9 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
 export const HINT_FX = Object.freeze(/** @type {Record<string, FxSpec>} */ ({
   // 坚守's thorn: the 脆弱 is weak[limit] (content/bonds/addon/battle.js) — any other 脆弱 draws none
   'weak[limit]': WEAK_LIMIT,
+  // (2026-12-25, official client) 山 T1's ATK cut (kits op-f12yin.js, status 'weaken'): the one ATK cut here whose buff names
+  // an effect (his attacks' `_additiveActiveBuffs`, overrideEffectKey buff_weak) — any other 虚弱 draws none
+  'f12yin_t_1[reduceAtk]': Object.freeze(cite('f12yin_t_1[reduceAtk]', /** @type {FxSpec} */ (['buff', 'buff_weak', HEAD]))),
   // (2026-11-14) 萨尔贡 6's 流沙 on an enemy (content/bonds/nation/sargon.js SAND_SLOW_FX / SAND_BIND_FX): its 迟钝 is the shared
   // slow_down template, whose `{0}[internal]` names common_slow_01 (CN common.ab, spawn 4 head — the maintainer's official
   // capture: the »⌛« over the enemy), not the 减速 buff_slowdown; its 束缚 [tile_buff][unmovable] common_unmovable_01 (spawn 1)
@@ -642,7 +651,7 @@ export function statusSource(views, e) {
   return { src: a ? fxCode(a) || null : null, id: e[4] ?? null, ...(def ? { def } : null), fx: info?.fx ?? null, n: Number(info?.n) || 0 };
 }
 
-/** The STATUS_FX key of a sim 'status' key ('tremble', 'skill:haini_slow', 'talent:weak_fragile' …), or null. @param {unknown} key @returns {string | null} */
+/** The STATUS_FX key of a sim 'status' key ('tremble', 'talent:weak_fragile' …), or null. @param {unknown} key @returns {string | null} */
 export function statusFxKey(key) {
   if (typeof key !== 'string' || !key) return null;
   if (STATUS_FX[key] && key !== 'stealthAlly') return key;
@@ -656,9 +665,7 @@ export function statusFxKey(key) {
   if (/fragil|vulner/i.test(tail) && !/invul/i.test(tail)) return 'fragile';   // 'invulnerable' is no 脆弱
   if (/aspd/i.test(tail)) return /gain|up/i.test(tail) ? null : 'aspdDown';
   if (/slugg/i.test(tail)) return 'sluggish';
-  if (/slow/i.test(tail)) return 'slow';
   if (/silen/i.test(tail)) return 'silence';
-  if (/weak/i.test(tail)) return 'weaken';
   if (/stun|daze/i.test(tail)) return 'stun';
   if (/sleep|slumber/i.test(tail)) return 'sleep';
   if (/levit/i.test(tail)) return 'levitate';

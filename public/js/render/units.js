@@ -3697,7 +3697,7 @@ export class UnitView {
     if (this._statusIcons === false) return out;
     if (f & UF.FROZEN) push('freeze');
     else if (f & UF.STUNNED) push('stun');
-    if (f & UF.SLEEP) push('sleep');
+    if (f & UF.SLEEP || this.statuses.has('nightmare')) push('sleep');   // (噩梦: no flag of its own, the closest drawn icon)
     if (f & UF.COLD && !(f & UF.FROZEN)) push('cold');
     // local patch (maintainer report 2026-10-07, official capture: 望's stones carry no badge; then "소환물 위에 붙어 있는 노란 방패
     // 모양 아이콘을 제거해줘"): no shield icon over a summon — a trap's standing invulnerability is no status, and the view

@@ -1054,10 +1054,17 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
 index.json에 두 번들 추가 — 기존 125개 그대로), 전부 루프(`_isLoop` 1), 붙는 곳은 `_spawnLocation`(1 발, 2 몸 HIT, 4 머리, 5 바닥 중앙 — 데이터).
 상태 → 프리팹은 이름으로 맞춤 [추정·미조사: 클라 매핑을 아직 안 읽음, 상수 `COMMON_EFFECT_PREFIX`는 `common_`]:
 晕眩 `buff_stun`(머리) · 冻结은 아래 「클라 버프 표의 이펙트」 · 寒冷 `buff_cold`(머리 눈꽃 — 冻结 중에도) · 沉睡 `buff_sleep`(몸) · 沉默 `buff_silence`(머리) ·
-恐惧 `common_buff_fear` · 战栗 `common_buff_thrill`(머리 주먹 — 캡처 10; 예전엔 공포 아이콘으로 잘못 연결) · 缴械 `common_disarm_icon` · 减速 `buff_slowdown`(발) ·
-迟缓 `buff_sluggish`(발) · 攻速下降 `buff_attack_speed_reduction_01`(발) · 虚弱 `buff_weak` · 防御下降 `buff_defdown` · 法抗下降 `buff_magic_resistance_down` ·
+恐惧 `common_buff_fear` · 战栗 `common_buff_thrill`(머리 주먹 — 캡처 10; 예전엔 공포 아이콘으로 잘못 연결) · 缴械 `common_disarm_icon` · 减速·虚弱 없음(2026-12-25 — 아래 「약화·감속의 이펙트」) · 噩梦 `common_nightmare_debuff`(발, 2026-12-25) ·
+迟缓 `buff_sluggish`(발) · 攻速下降 `buff_attack_speed_reduction_01`(발) · 防御下降 `buff_defdown` · 法抗下降 `buff_magic_resistance_down` ·
 脆弱(4종) 없음(관리자 결정 2026-10-31 — 아래 「클라 버프 표의 이펙트」; 클라 버프 `weak[limit]`인 脆弱은 자기 `buff_weak[limit]`(머리) — docs/rules/fx.md 「`weak[limit]`의 이펙트」) · 浮空 `common_levitate_01`(바닥) · 적 隐匿 `common_invisible`(발; 그 ColorModifier대로 모델 회색 .5·α .894 — 예전 45 % 반투명 대신) ·
 아군 隐匿 `common_stealth` [추정] · 迷彩 `common_buff_micai_01`(몸) [추정: 세 변형 중 _01].
+**약화·감속의 이펙트** (2026-12-25, 공식 클라에서 확인 — 클라 버프 표, 버프 템플릿 전부, 오퍼레이터·스킬·모듈·소환물 프리팹의 버프(EN·CN)): 공격력 감소(`attr_down[atk]`)와 이동 속도 감소에는
+  공용 이펙트가 없다. 버프마다 제 `overrideEffectKey`가 있을 때만 나온다. 전에는 상태 이름만 보고 약화에 `buff_weak`, 감속에 `buff_slowdown`을 늘 그렸다(토스카·메커니스트·아스카론 S2·모스티마 재능·왕 S2 …).
+  - `buff_weak`를 부르는 버프 가운데 시뮬이 상태로 거는 것은 마운틴의 재능 '거력중권' `f12yin_t_1[reduceAtk]`와 무스 S1 `frncat_s_1[debuff]`(버프 이름이 클라 키)뿐이다. 마운틴은 약화 상태의 `fxTag`로 가린다(`fxstatus.js HINT_FX`).
+  - `buff_slowdown`: 프로스트리프 S2 `frostl_s_2[slow]`(버프 이름이 클라 키). 지에윈 S2의 감속은 제 이펙트(`SOURCE_FX.slow`).
+  - 방어력 감소 `defDown`은 그대로다: 이 상태를 거는 둘(스컬슈레더 `skulsr_attack`, 파죰카의 '타자기' `bgsnow_token[def_down]_1`·`_2`)이 모두 `buff_defdown`을 부른다.
+  - 집착의 넝쿨(`enemy_2052_smgia`)의 자연 피해 취약(`ab:natureWeak`)은 `enemy_smgia_t_weak`가 만드는 두 버프의 것: `buff_weak[limit]`와 `enemy_smgia_debuff`(전에는 이름의 `weak`로 `buff_weak`).
+  - 재발 방지: `test/render/status-buff-fx.test.js` 「虚弱 and 噩梦」, `test/render/season-pieces-fx.test.js`(아스카론의 감속). [화면 미확인]
 - **클라 버프 표의 이펙트**(2026-10-31, 공식 클라에서 확인): 冻结·麻痹는 `loadFromDB` 버프라 그 모양은 클라 버프 표(BuffDB) 행의 `overrideEffectKey`다 —
   이름 맞춤을 이것으로 바꿨다. 冻结: 오퍼레이터(적의 寒冷 짝, `e2c_freeze`) `buff_frozen`(발), 적(오퍼레이터의 寒冷 짝, `c2e_freeze`) `buff_frozen_to_enemy` —
   빈 루트에 `OnPlayEmitter` 둘이 재생 순간의 이동 방식을 봐서 지상이면 `buff_frozen_to_walk`(발), 비행이면 `buff_frozen_to_fly`(몸). 예전 `buff_autochess_frozen`은

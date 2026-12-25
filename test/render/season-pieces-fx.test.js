@@ -164,5 +164,5 @@ test('지에윈 S2: the disc flies its trail over the sim\'s flight, its reach e
   const slowed = (src) => ({ info: { defId: 'enemy_x' }, isEnemy: true, alive: true, flags: 0, statuses: new Set(['slow']), statusFrom: new Map([['slow', { src, id: 1, fx: null, n: 0 }]]) });
   const worn = (v) => [...wantedStatusFx(v, undefined, null, keyPlays()).values()].map((s) => s[1]);
   assert.deepEqual(worn(slowed('bdhkgt')), ['bdhkgt_skill_02_dubuff_01'], 'bdhkgt_s_2\'s overrideEffectKey (fxstatus.js SOURCE_FX slow)');
-  assert.deepEqual(worn(slowed('indigo')), ['buff_slowdown'], 'another applier keeps the common one (STATUS_FALLBACK)');
+  assert.deepEqual(worn(slowed('ascln')), [], 'another applier\'s slow names no effect (ascln_s_2[enemy])');
 }));

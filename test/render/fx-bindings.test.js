@@ -98,6 +98,7 @@ const KNOWN = {
   'HINT_FX act3autochess_bond_eff_sargon_power[tile_buff][slow_down][internal]|*': ['untabled', '规程 萨尔贡 6\'s 流沙 迟钝: the shared template slow_down creates `{0}[internal]` (overrideEffectKey common_slow_01) — a 规程 bond template: the binding table holds the charpacks\' rows only (2026-11-14)'],
   'HINT_FX act3autochess_bond_eff_sargon_power[tile_buff][unmovable]|*': ['untabled', 'as the 流沙 迟钝 — [mag_damage]\'s CreateBuff (overrideEffectKey common_unmovable_01)'],
   'STACK_FX palsy|*': ['untabled', 'as KEY_FX ab:exposed — palsy[stack] (overrideEffectKey common_061_numb_01, its prefab switching to _02 / _03 by the stacks)'],
+  'KEY_FX ab:natureWeak|*': ['untabled', '纠缠藤蔓\'s enemy_smgia_t_weak (an enemy buff template): weak[limit] as KEY_FX ab:exposed, and its enemy_smgia_weak[effect] — the binding table holds the charpacks\' rows only'],
   'KEY_FX ab:dsfullSpeed|*': ['untabled', '蕴核饲育者\'s dsfull_tr_1[derived][n] (an enemy buff template, ON_OWNER_KILLED) gives the child it summons dsfull_tr_1[speed_up] (enemy_dsfull_buff_03): the binding table holds the charpacks\' rows only'],
   'KEY_FX terrain:smog|*': ['untabled', '排气格栅\'s tile buff tile_smog (battle/prefabs/[uc]tiles.ab BuffTile `_buffs`, overrideEffectKey common_invisible_02): the binding table holds no tile prefab\'s buffs'],
   'KEY_FX terrain:grassland|*': ['untabled', '规程 草地\'s dule_grassland[invisible] (buff template tile_duel_grassland, overrideEffectKey common_079_stealth_01): the template table holds the operators\' templates only'],

@@ -114,7 +114,7 @@ export function flagsOf(u) {
   if (u.s.shield > 0 || /** @type {{ shieldHits: number }[]} */ (u.buffs).some((b) => b.shieldHits > 0)) bits |= UF.SHIELD;
   if (f.invulnerable) bits |= UF.INVULN;
   if (f.cold) bits |= UF.COLD;
-  if (f.sleep || f.nightmare) bits |= UF.SLEEP;   // (噩梦: the sleep's look stands in for its own effect, common_nightmare_debuff)
+  if (f.sleep) bits |= UF.SLEEP;   // (a 噩梦 is no sleep: the view draws it by its 'nightmare' status, render/fxstatus.js STATUS_FX)
   if (u.motion === 'FLY') bits |= UF.FLYING;
   if (f.liftoff) bits |= UF_LIFTOFF;   // 起飞: drawn at the flyers' height (shared/local.js)
   return bits;

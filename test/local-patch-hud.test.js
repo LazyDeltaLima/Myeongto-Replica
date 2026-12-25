@@ -554,7 +554,8 @@ describe('⑤ official status effects (fxstatus.js → fxgame.js statusOn / stat
     assert.equal(F.statusFxKey('tremble'), 'tremble');
     assert.deepEqual(F.STATUS_FX.tremble.slice(0, 2), ['common', 'common_buff_thrill']);
     assert.equal(F.statusFxKey('artsFragile'), 'fragile');
-    assert.equal(F.statusFxKey('skill:haini_slow'), 'slow');
+    for (const k of ['slow', 'skill:haini_slow', 'weaken', 'talent:x_weak']) assert.equal(F.statusFxKey(k), null, `${k}: the client's slows and ATK cuts name no common effect`);
+    assert.deepEqual(F.STATUS_FX.nightmare, ['common', 'common_nightmare_debuff', 0], 'the buff table row `nightmare`, at the feet');
     // local patch (maintainer report 2026-10-07): talent marks — 蕾缪안 通缉 crosshair, 焰影苇草 灼痕 X
     assert.equal(F.statusFxKey('lemuen:wanted'), 'wanted');
     assert.deepEqual(F.STATUS_FX.wanted, ['lemuen', { tpl: 'char_lemuen_range_aim' }, 1.1, 2.0], 'by its client key (fxstatus.js keyed)');
