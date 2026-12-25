@@ -6173,8 +6173,8 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   노시스(`char_206_gnosis`) 재능 한기(`c2e_cold` `_additiveActiveBuffs`), 그레이 더 라이트닝베어러
   (`char_1027_greyy2`) 재능 정지(`greey2_t_1` `_activeBuffs`), 호시구마(`char_136_hsguma`) S2 반격(`inverse_damage` ON_TAKE_DAMAGE — 그 `InverseDamage` 노드의 `_filterModifierCancelled`가
   거짓이라(`Nodes.InverseDamage.Execute`는 그 값이 참일 때만 취소된 수정자를 거름) 재능 「전술 장갑」 막기·무적·수면으로 취소된 타격에도).
-  무적·수면 것은 빼고(그 피해도 취소, 뒤에 남는 것 없음): 안젤리나 더 멜로우 위시(`char_1015_aglna2`) 재능 1 추가 피해(`aglna2_t_1[self]` ON_OUTPUT_MODIFIER — 전의 `'dodge'` 대신),
-  프로스트리프(`char_193_frostl`) LOR-X 추가 피해(`frostl_e_002_tr` ON_CALCULATE_DAMAGE). ② `hit`의 `calc`로 옮김(ON_CALCULATE_DAMAGE): 아미야(의료, `char_1037_amiya3`) S1 치료(`amiya3_s_1`), 오올헤약
+  무적·수면 것은 빼고(그 피해도 취소, 뒤에 남는 것 없음): 안젤리나 더 멜로우 위시(`char_1015_aglna2`) 재능 1 추가 피해(`aglna2_t_1[self]` ON_OUTPUT_MODIFIER — 전의 `'dodge'` 대신).
+  로드 모듈 LOR-X 여섯은 `hit`(피해 앞)에서 — `diy.md` 「부가 대미지 되먹임」. ② `hit`의 `calc`로 옮김(ON_CALCULATE_DAMAGE): 아미야(의료, `char_1037_amiya3`) S1 치료(`amiya3_s_1`), 오올헤약
   (`char_4027_heyak`) CCR-Y SP(`heyak_e_003[sp]` = `v035_common_addsp`). 그대로 둔 것: `_filterModifierCancelled`가 있는 올가 S2(`alga_2[try_add]`), 피해 값을 보는 Miss.Christine S1·에벤홀츠
   MSC-Δ·엔텔레키아 촛불·가비알 디 인빈서블 S3, HP를 보는 엔텔레키아 재능 2, ON_APPLIED_MODIFIER인 첸 더 던스트릭 재능 2·하루카 재능 1, 처치를 보는 W(`char_113_cqbw`) SP, 거름 없는 ON_TAKE_DAMAGE이지만
   `IfModifierTarget`이 취소된 수정자를 거르는 W ART-Y 공격력 누적 해제(`cqbw_e_003_t` — src rules/diy.md 「선발 추가 W·오올헤약·클로저」),
@@ -6226,7 +6226,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   같은 물체의 `PullCastTargets` — 그 `OnCastOnTarget`은 피해를 보지 않고 끌기를 시작), 무사 특성 치료(`professions.js installMushaHeal` — `utage_trait`·`helage_trait`·`zuole_trait`
   ON_OUTPUT_DAMAGE: 회피된 타격에도 치료), 전략 「自愈」(`act1autochess_debuff_3` ON_TAKE_DAMAGE FixedValueHeal, 거름·값 검사 없음 — `choices.js`, `amount > 0`도 뺌),
   「염의 가호」(炎佑 `enemy_9012_acloon`, `acloon_element` ON_OUTPUT_DAMAGE — `tokens.js`, `amount > 0`도 뺌). 무적·수면 것은 빼고(그 추가 피해도 취소): 체르니 AST-X
-  주는 쪽(`common_damage_on_output_damage` ON_OUTPUT_DAMAGE), 실버애쉬(`char_172_svrash`) 모듈 법술 추가 피해(`svrash_e_002_tr` ON_CALCULATE_DAMAGE DamageViaAttr), 티티(`char_4056_titi`)
+  주는 쪽(`common_damage_on_output_damage` ON_OUTPUT_DAMAGE), 티티(`char_4056_titi`)
   재능 정지 대상 추가 피해(`titi_t_1[passive]` ON_OUTPUT_DAMAGE `_filterModifierCancelled` 거짓), 비질(`char_427_vigil`) S3 저지 대상 추가 피해(`vigil_s_3[buff]` S3 공격의 `_activeBuffs`
   AdvancedApplyDamage — 키트와 `tokens.js` 늑대의 관리 안 되는 꼴). 그대로 둔 것: ON_AFTER_OUTPUT_ELEMENT_DAMAGE `FilterModifierByRealDelta`인 트라고디아(`char_1042_phatm2`) S3,
   ON_AFTER_OUTPUT_DAMAGE인 산크타 믹사파라토 재능 1(`rmixer_t1`)·쏜즈 LOR-Δ(`thorns_e_003_tr`)·벤델라 특성(`vendla_tr`)·비비아나(`char_4098_vvana`) AFT-D 원소(`vvana_t_1[self]`),
