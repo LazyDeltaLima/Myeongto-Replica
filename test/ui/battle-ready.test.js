@@ -401,6 +401,49 @@ describe('the work ahead of BATTLE_CHECK (public/js/ui/beforeBattle.js)', () => 
   });
 });
 
+describe('the work ahead is made again when the skin lists come late (public/js/ui/battleReady.js)', () => {
+  let mod;
+  before(async () => { mod = await import('../../public/js/ui/battleReady.js'); });
+  const WHY = `${RULES} 「끊김 없이 열기」`;
+
+  test('one run per match and look: a late list or catalogue warms again, the same look never twice', () => {
+    const plan = mod.createVsWarmPlan();
+    let look = 'default';
+    const at = (key) => plan.claim(key, () => look);
+    const first = at('match1');
+    assert.ok(first !== null);
+    look = 'skin';
+    assert.equal(at('match1'), null, 'a run in flight that has not read its look reads it itself');
+    plan.built(first, 'default'); // it built before the lists came (the 1.5 s wait ran out)
+    const second = at('match1');
+    assert.ok(second !== null && !plan.current(first), `the next store change warms the skins (${WHY})`);
+    plan.built(second, 'skin');
+    for (let i = 0; i < 3; i++) assert.equal(at('match1'), null, 'the same key and look: no repeat');
+    assert.ok(at('match2') !== null, 'another match');
+    plan.reset();
+    assert.ok(at('match2') !== null, 'the screen took the renderer: warmed again');
+  });
+
+  test('a second run makes only the slots whose model changed', async () => {
+    const made = [];
+    const loads = [], destroyed = [];
+    const load = async (e) => { loads.push(e.skel); return {}; };
+    const make = (sd, e) => ({ skel: e.skel, destroy: () => destroyed.push(e.skel) });
+    const run = (skels, stale = () => false) => mod.vsWarmSpines(skels.map((skel) => (skel ? { skel } : null)), made, load, make, stale);
+    assert.equal((await run(['a', 'b', 'boss'])).length, 3);
+    loads.length = 0;
+    const fresh = await run(['a-skin', 'b', 'boss']);
+    assert.deepEqual([loads, fresh.map((s) => s.skel), destroyed], [['a-skin'], ['a-skin'], ['a']], 'the unchanged default models are kept');
+    assert.deepEqual(made.map((w) => w.skel), ['a-skin', 'b', 'boss']);
+    loads.length = 0;
+    assert.deepEqual([await run(['a-skin', 'b', 'boss']), loads], [[], []]);
+    assert.equal(await run(['c', 'b', 'boss'], () => true), null, 'a stale run writes nothing more');
+    assert.deepEqual(made.map((w) => w.skel), ['a-skin', 'b', 'boss'], 'the slot keeps its model');
+    await run(['c']);
+    assert.deepEqual(made.map((w) => w.skel), ['c'], 'slots past the count are dropped');
+  });
+});
+
 describe('m.public players[].card on the real match path (server/lobby.js matchCard)', () => {
   let srv;
   let url;

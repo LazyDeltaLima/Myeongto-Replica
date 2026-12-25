@@ -350,15 +350,71 @@ export function whenBattleReady(fn) {
 /**
  * The renderers made ahead — the Spine canvas's with the slots' models built for it (in slotEntries order, null where
  * none), and the backdrop canvas's — until a screen takes them (any: the PIXI.Applications and pixi-spine Spines of the
- * classic-script global).
- * @typedef {{ app: any, bg: any, spines: ({ skel: string, sp: any } | null)[] }} VsWarm  any: classic-script PIXI objects
+ * classic-script global). `drawn`: the light columns and the backdrop have been drawn once into them.
+ * @typedef {{ skel: string, sp: any } | null} VsWarmSpine  any: a pixi-spine Spine
+ * @typedef {{ app: any, bg: any, spines: VsWarmSpine[], drawn: boolean }} VsWarm  any: classic-script PIXI objects
  */
 /** @type {Promise<VsWarm> | null} */
 let warmApp = null;
 /** How long the warm-up waits for the skin lists (ms). */
 const SKIN_WAIT_MS = 1500;
-/** The match last warmed (its models and pictures), '' after the screen took the renderer. */
-let warmKey = '';
+
+/**
+ * When the work ahead is (re)made: one run per match (`key`: the people and the enemies) and per look of its slots — the
+ * skins and skin avatars the lists allow (`look()`, read again on every call) — so lists, a catalogue or skin files that
+ * come after the first run's wait make it again, and a call that would change nothing does not. A run in flight that has
+ * not read its look yet (`built` not called) is left to it.
+ */
+export function createVsWarmPlan() {
+  let key = '', run = 0;
+  /** @type {string | null} */
+  let made = null;
+  return {
+    /** The id of the run to start for this match, null when the one there serves. @param {string} k @param {() => string} look */
+    claim(k, look) {
+      if (k === key && (made === null || made === look())) return null;
+      key = k;
+      made = null;
+      return ++run;
+    },
+    /** Run `id` builds `look` now. @param {number} id @param {string} look */
+    built(id, look) { if (id === run) made = look; },
+    /** Run `id` is still the one. @param {number} id */
+    current: (id) => id === run,
+    /** The screen took the renderer: the next call warms again. */
+    reset() { key = ''; made = null; run++; },
+  };
+}
+const warmPlan = createVsWarmPlan();
+
+/**
+ * The slots' models of `entries` into `made` (the renderer's, VsWarm.spines): a slot that already has its skeleton's
+ * model keeps it, else one is loaded and made and replaces the slot's. It stops, writing nothing more, once `stale()`.
+ * @template {{ skel: string }} E
+ * @param {readonly (E | null | undefined)[]} entries @param {VsWarmSpine[]} made
+ * @param {(e: E) => Promise<unknown>} load @param {(sd: any, e: E, j: number) => any} make  any: classic-script PIXI
+ * @param {() => boolean} stale
+ * @returns {Promise<any[] | null>} the models made by this call, null when it stopped (any: pixi-spine Spines)
+ */
+export async function vsWarmSpines(entries, made, load, make, stale) {
+  const drop = (/** @type {number} */ j) => { made[j]?.sp.destroy({ children: true }); made[j] = null; };
+  const fresh = [];
+  for (const [j, e] of entries.entries()) {
+    if (!e) { drop(j); continue; }
+    if (made[j]?.skel === e.skel) continue;
+    try {
+      const sd = await load(e);
+      if (stale()) return null;
+      drop(j);
+      const sp = make(sd, e, j);
+      made[j] = { skel: e.skel, sp };
+      fresh.push(sp);
+    } catch { made[j] ??= null; /* the screen tries it again */ }
+  }
+  for (let j = entries.length; j < made.length; j++) drop(j);
+  made.length = entries.length;
+  return fresh;
+}
 /** The store watch (ui/beforeBattle.js), once per page. @type {(() => void) | null} */
 let warmWatch = null;
 
@@ -386,7 +442,7 @@ function slotSpine(P, sd, entry, i) {
 function takeWarmApp() {
   const p = (warmApp || Promise.resolve(null)).catch(() => null); // no WebGL ahead: the screen tries its own
   warmApp = null;
-  warmKey = '';
+  warmPlan.reset();
   return p;
 }
 
@@ -438,8 +494,9 @@ const skinCatalog = () => (skinArt().ready && !skinsStore.get().catalog ? loadSk
 
 /**
  * Make the screen's work ahead for this match (header): the films and their sprites, the avatars and type icons decoded,
- * the renderer, every slot's Spine parsed and drawn once into it (the pages go up to the GPU). Once per match: a call
- * with the same people and enemies does nothing.
+ * the renderer, every slot's Spine parsed and drawn once into it (the pages go up to the GPU). A call with the same
+ * people and enemies does nothing unless the skins the slots and cards would wear have changed since (the lists or the
+ * catalogue came late): then the changed models and avatars are made, the rest kept (createVsWarmPlan).
  * @param {readonly VsPlayer[]} players m.public players (sorted) @param {{ bossId?: unknown, factions?: unknown }} pub
  * @param {Parameters<typeof battleReadyModel>[2]} gd @param {unknown} season @param {unknown} myId
  * @returns {Promise<void>}
@@ -447,52 +504,52 @@ const skinCatalog = () => (skinArt().ready && !skinsStore.get().catalog ? loadSk
 export async function prewarmBattleReady(players, pub, gd, season, myId) {
   if (typeof document === 'undefined') return;
   const model = battleReadyModel(players, pub, gd, season);
+  const gate = vsSkinGate();
+  /** What the slots and cards wear with what the lists allow now. */
+  const look = () => {
+    gate.scene();
+    const skinned = vsSkinAvatars(model, myId, skinArt(), settingsStore.get().otherSkins !== false);
+    const entries = slotEntries(skinned, vsSkin(gate, myId));
+    return { skinned, entries, id: JSON.stringify([entries.map((e) => e?.skel ?? null), skinned.people.map((p) => p.avatar)]) };
+  };
   const key = JSON.stringify([model.people.map((p) => [p.playerId, p.body, p.skinId ?? null, p.avatar]), model.enemies.map((e) => [e.spine?.skel, e.icon]), myId]);
-  if (key === warmKey) return;
-  warmKey = key;
+  const run = warmPlan.claim(key, () => look().id);
+  if (run === null) return;
   const pics = [...model.people.map((p) => p.avatar), ...model.enemies.map((e) => e.icon)];
   for (const u of pics) if (u) void loadImg(u).catch(() => {});
-  if (!(await preloadBattleReady()) || warmKey !== key) return;
-  const gate = vsSkinGate();
+  if (!(await preloadBattleReady()) || !warmPlan.current(run)) return;
   // the skin lists and the catalogue, when they come (ready() waits for the resource download's record, which a page
   // without it never has)
   await Promise.race([Promise.all([gate.ready(), skinCatalog()]), new Promise((r) => setTimeout(r, SKIN_WAIT_MS))]);
-  if (warmKey !== key) return;
-  gate.scene();
-  const skinned = vsModel(players, pub, gd, season, myId);
+  if (!warmPlan.current(run)) return;
+  const { skinned, entries, id } = look();
+  warmPlan.built(run, id);
   for (const p of skinned.people) if (p.avatar && !pics.includes(p.avatar)) void loadImg(p.avatar).catch(() => {});
-  const entries = slotEntries(skinned, vsSkin(gate, myId));
   const P = await ensurePixi();
-  if (warmKey !== key) return;
-  const appP = warmApp || (warmApp = Promise.resolve().then(() => ({ app: newApp(P), bg: newApp(P), spines: [] })));
+  if (!warmPlan.current(run)) return;
+  const appP = warmApp || (warmApp = Promise.resolve().then(() => ({ app: newApp(P), bg: newApp(P), spines: [], drawn: false })));
   const got = await appP;
-  /** @type {VsWarm['spines']} */
-  const spines = [];
-  // the screen took the renderer meanwhile (it builds its own models), or another match is being warmed
-  const stale = () => warmApp !== appP || warmKey !== key;
-  for (const [j, e] of entries.entries()) {
-    spines.push(null);
-    if (!e) continue;
-    try {
-      const sd = await loadSpineData(e);
-      if (stale()) break;
-      spines[j] = { skel: e.skel, sp: slotSpine(P, sd, e, j < model.people.length ? j : j - model.people.length) };
-    } catch { /* the screen tries it again */ }
-  }
-  if (stale()) { for (const s of spines) s?.sp.destroy({ children: true }); return; }
-  for (const old of got.spines) old?.sp.destroy({ children: true });
-  got.spines = spines;
+  // the screen took the renderer meanwhile (it builds what is missing), or a newer run is warming
+  const stale = () => warmApp !== appP || !warmPlan.current(run);
+  if (stale()) return;
+  const fresh = await vsWarmSpines(entries, got.spines, loadSpineData,
+    (sd, e, j) => slotSpine(P, sd, e, j < model.people.length ? j : j - model.people.length), stale);
+  if (!fresh || stale() || (got.drawn && !fresh.length)) return;
   // one draw at the screen's size: every page goes up to this renderer's GPU and the canvas has its size already
   const { app } = got;
   app.renderer.resize(innerWidth, innerHeight);
-  for (const s of spines) if (s) app.stage.addChild(s.sp);
-  // and the slots' light columns once (uiMaterial.js): their shader is compiled and their textures go up here
+  for (const s of got.spines) if (s) app.stage.addChild(s.sp);
   const vsFilms = /** @type {VsFilms} */ (films);
-  for (const film of [vsFilms.player, vsFilms.enemy]) {
-    for (const l of rawLayersOf(P, film)) { l.layer.set(UNIT_Q, CLEAR, 0, null, 1, 1); app.stage.addChild(l.layer.mesh); }
+  // and the slots' light columns once (uiMaterial.js): their shader is compiled and their textures go up here
+  if (!got.drawn) {
+    for (const film of [vsFilms.player, vsFilms.enemy]) {
+      for (const l of rawLayersOf(P, film)) { l.layer.set(UNIT_Q, CLEAR, 0, null, 1, 1); app.stage.addChild(l.layer.mesh); }
+    }
   }
   app.render();
   app.stage.removeChildren();
+  if (got.drawn) return;
+  got.drawn = true;
   // the backdrop canvas the same way: its every material's stage compiled, its pictures on its GPU, its size set
   got.bg.renderer.resize(innerWidth, innerHeight);
   got.bg.stage.addChild(radialLayer(P, VS_BACKDROP).mesh);
