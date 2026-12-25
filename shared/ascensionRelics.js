@@ -159,7 +159,7 @@ const TABLE = {
     rogue_5_relic_blockg_2: [N_('老者面'), N_('干员每秒对自身阻挡的敌人造成相当于攻击力{atk}%的法术伤害，这些敌人的攻击有{miss}%概率落空'), { atk: 1.5, miss: 0.15 }],
     rogue_6_relic_artifact_7: [N_('仇名录'), N_('所有干员最终攻击力+{atkFinal}%；本局中干员每击倒1名敌人，所有干员攻击力+{atk}%（最多+{max}%）'), { atkFinal: 0.02, atk: 0.002, max: 2 }],
     rogue_1_relic_a10: [N_('《大静谧》'), TEXT.ENEMY_HP, { hp: 0.2 }],
-    rogue_4_relic_fight_20: [N_('无惧之刃'), N_('战斗开始时，阶级最高的一名干员最终攻击力与防御力+{stat}%'), { stat: 0.5 }],
+    rogue_4_relic_fight_20: [N_('无惧之刃'), N_('战斗开始时，阶级最高的一名干员（阶级相同时取战斗开始时攻击力最高者）最终攻击力与防御力+{stat}%'), { stat: 0.5 }],
     rogue_1_relic_q31: [N_('叙拉古人的愤怒'), TEXT.SKILL_ATK, { t: 1, atkFinal: 1 }],
     rogue_6_relic_fight_28: [N_('第一法则'), TEXT.SKILL_END_SP, { sp: 4 }],
     rogue_1_relic_q28: [N_('金酒之杯'), TEXT.SPENT_ASPD, { funds: 3, aspd: 7 }],

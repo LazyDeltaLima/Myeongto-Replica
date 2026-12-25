@@ -7,12 +7,12 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { RANDOM_RELICS } from '../../server/sim/content/relics.js';
 import { activeBondIds, bondMembers, tierOf } from '../../server/sim/content/support/index.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
-import { DATA, give, legalTileFor } from './harness.js';
+import { DATA, give, giveItem, legalTileFor } from './harness.js';
 import { atPrep, battleOf, everyone, hold, melee, modsOf, near, normalSpec, opsOf, ownOf, ranged } from './ascension-relics-board.js';
 
 const R1 = (x) => `rogue_1_relic_${x}`, R2 = (x) => `rogue_2_relic_fight_${x}`, R3 = (x) => `rogue_3_relic_${x}`;
 const DANCE = R1('m10'), WHETSTONE = R3('fight_8'), PACT = R2('158'), BLADE = 'rogue_4_relic_fight_20', NIGHT = R3('fight_6'),
-  REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18'), FAN = R1('n11'), SERPENT = 'rogue_6_relic_cargo_17';
+  REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18'), FAN = R1('n11'), SERPENT = 'rogue_6_relic_cargo_17', SOLVENT = 'chess_item_1_05_e_b';
 const V = (id) => ascensionRelic(id).values;
 const count = (ops, f) => ops.filter(f).length;
 /** relic → who has it and its modifiers, from its values and the board; an operator's own numbers are `…Mul`. */
@@ -166,25 +166,34 @@ test('one random operator, drawn in every battle; 生还者合约 grows by the r
   m.dispose();
 });
 
-test('无惧之刃: the operator of the highest tier alone, among equals by the client\'s profession order, then the id', () => {
-  const { m, ps } = atPrep();
-  const order = ['WARRIOR', 'SNIPER', 'TANK', 'MEDIC', 'SUPPORT', 'CASTER', 'SPECIAL', 'PIONEER'], prof = (c) => order.indexOf(c.profession);
+test('无惧之刃: the operator of the highest tier alone, among equals the one of the highest ATK as the battle starts', () => {
   const chess = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && !c.isDiy), top = Math.max(...chess.map((c) => c.tier));
-  const high = chess.filter((c) => c.tier === top).sort((a, b) => prof(a) - prof(b) || (a.charId < b.charId ? -1 : 1));
-  // before the one it should be, the board has one of the next profession, of a higher base ATK, and the last of its own
-  const same = high.filter((c) => c.profession === high[0].profession);
-  const next = high.filter((c) => c.profession === high[same.length].profession).at(-1);
-  assert.ok(same.length > 1);
-  for (const c of [next, same.at(-1), same[0]]) give(m, ps, c.chessId, 'board', legalTileFor(m, ps, c.chessId));
-  hold(ps, BLADE);
-  const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps), mods = ownOf(b, ps), at = mods.findIndex(Boolean);
-  assert.equal(count(mods, Boolean), 1);
-  assert.deepEqual(mods[at], { atkBaseMul: 1 + V(BLADE).stat, defBaseMul: 1 + V(BLADE).stat });
-  assert.equal(ops[at].def.charId, same[0].charId);
-  assert.ok(ops.some((u) => tierOf(u) === tierOf(ops[at]) && u.base.atk > ops[at].base.atk), 'the base ATK does not say');
-  assert.equal(tierOf(ops[at]), Math.max(...ops.map(tierOf)));
-  assert.ok(ops.some((u) => tierOf(u) < tierOf(ops[at])));
-  m.dispose();
+  const high = chess.filter((c) => c.tier === top);
+  /** The operator it takes with these on the board beside the lower tiers, the first carrying the item. */
+  const taken = (picks, item) => {
+    const { m, ps } = atPrep();
+    const [first] = picks.map((c) => give(m, ps, c.chessId, 'board', legalTileFor(m, ps, c.chessId)));
+    if (item) assert.ok(m.handle(ps.playerId, { t: 'g.equip', itemUid: giveItem(m, ps, item).uid, targetUid: first.uid }).ok);
+    hold(ps);
+    const atk = opsOf(battleOf(normalSpec(m, ps)), ps).map((u) => u.s.atk);
+    hold(ps, BLADE);
+    const b = battleOf(normalSpec(m, ps)), ops = opsOf(b, ps), mods = ownOf(b, ps), at = mods.findIndex(Boolean);
+    assert.equal(count(mods, Boolean), 1);
+    assert.deepEqual(mods[at], { atkBaseMul: 1 + V(BLADE).stat, defBaseMul: 1 + V(BLADE).stat });
+    const equals = [...ops.keys()].filter((i) => tierOf(ops[i]) === Math.max(...ops.map(tierOf)));
+    assert.ok(equals.length === picks.length && equals.includes(at) && ops.length > equals.length);
+    assert.equal(atk[at], Math.max(...equals.map((i) => atk[i])), 'the highest ATK of the tier');
+    m.dispose();
+    return ops[at].def.charId;
+  };
+  // against the client's profession order, whichever is first on the board
+  const order = ['WARRIOR', 'SNIPER', 'TANK', 'MEDIC', 'SUPPORT', 'CASTER', 'SPECIAL', 'PIONEER'].map((p) => high.find((c) => c.profession === p)).filter(Boolean);
+  const pair = order.flatMap((a, i) => order.slice(i + 1).map((b) => [a, b])).find(([a, b]) => taken([a, b]) === b.charId);
+  assert.ok(pair, 'one of a later profession and a higher ATK');
+  const [low, over] = pair;
+  assert.equal(taken([over, low]), over.charId);
+  // the ATK of the battle, not the operator's own: a piece of equipment on the lower one turns it round
+  assert.ok(high.some((c) => c !== low && c !== over && taken([c, low]) === low.charId && taken([c, low], SOLVENT) === c.charId), 'equipment counts');
 });
 
 test('《第二经济改革法》: 18 SP more at every deployment', () => {

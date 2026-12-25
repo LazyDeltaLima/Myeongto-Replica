@@ -2532,7 +2532,7 @@
   "所有干员最终攻击力+{atkFinal}%；本局中干员每击倒1名敌人，所有干员攻击力+{atk}%（最多+{max}%）": "All operators: final ATK +{atkFinal}%, and ATK +{atk}% for every enemy your operators defeat this match (up to +{max}%)",
   "《大静谧》": "'Profound Silence'",
   "无惧之刃": "Fearless Blade",
-  "战斗开始时，阶级最高的一名干员最终攻击力与防御力+{stat}%": "At the start of battle, one operator of the highest Tier gains final ATK and DEF +{stat}%",
+  "战斗开始时，阶级最高的一名干员（阶级相同时取战斗开始时攻击力最高者）最终攻击力与防御力+{stat}%": "At the start of battle, one operator of the highest Tier (among equals, the one with the highest ATK as the battle starts) gains final ATK and DEF +{stat}%",
   "叙拉古人的愤怒": "Wrath of Siracusans",
   "金酒之杯": "Golden Chalice",
   "“断剑”": "'Brokenblade'",

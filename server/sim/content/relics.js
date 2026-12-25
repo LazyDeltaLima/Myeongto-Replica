@@ -636,11 +636,13 @@ export const BATTLE_RELICS = Object.freeze({
     const stat = STACKS.survived(v, h.held, battle.round);
     return { own: { atk: stat, def: stat } };
   }),
-  // 无惧之刃: among equal tiers the client's profession order, then the character id (CSpecificTargetAttributeCost)
+  // 无惧之刃: among equal tiers the higher ATK as the battle starts — 盟约, 特质, equipment and the relics picked before it in
+  // it — then the client's order (CSpecificTargetAttributeCost): profession, then character id
   rogue_4_relic_fight_20(battle, h) {
     const { stat } = h.relic.values, prof = (/** @type {Unit} */ u) => PROF_BITS[u.def?.profession] ?? Infinity;
     const id = (/** @type {Unit} */ u) => String(u.def?.charId ?? '').replaceAll('_', ' '); // “_” sorts before a digit there
-    const [top] = [...playerOps(battle, h.playerId)].sort((a, b) => tierOf(b) - tierOf(a) || prof(a) - prof(b) || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));
+    const [top] = [...playerOps(battle, h.playerId)].sort((a, b) => tierOf(b) - tierOf(a) || b.s.atk - a.s.atk || prof(a) - prof(b)
+      || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));
     if (top) buffOps(battle, h, [top], { own: { atk: stat, def: stat } });
   },
 
