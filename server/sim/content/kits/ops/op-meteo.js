@@ -74,10 +74,11 @@ export default {
             battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, target: e.id, k: 'meteo:shell', flight, speed, ...shotLob(unit, shell?.key) });
             const land = (/** @type {Unit[]} */ foes) => {
               for (const v of foes) {
-                battle.dealDamage(unit, v, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SHELL_TAG] });
+                // meteo_s_2 is the shell's `_activeBuffs`: on each enemy hit before its damage (Projectile.ActionController.OnHitTarget)
                 if (v.alive && def && dur > 0) {
                   battle.addBuff(v, { key: `${DEBUFF}:${unit.id}`, source: unit, duration: dur, refresh: 'replace', mods: { defFlat: def }, visible: true, tags: ['skill'] });
                 }
+                battle.dealDamage(unit, v, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SHELL_TAG] });
               }
               if (lucky) release(battle, unit);
             };

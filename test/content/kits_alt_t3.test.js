@@ -713,7 +713,7 @@ test('3_17 流星 S1 碎甲击: next attack ×atk_scale and the target DEF − f
     const e = h.enemy('enemy_d');
     const sk = atkHits(h, u, true);
     assert.equal(sk.length, 1);
-    approx(sk[0].amount, u.s.atk * b.atk_scale - 200);
+    approx(sk[0].amount, u.s.atk * b.atk_scale - 200 * (1 + b.def));   // (its own cut is on first: active_buffs_first.test.js)
     const shredOf = () => e.buffs.find((x) => x.key.startsWith('skill:shotst_shred')), shred = shredOf();
     assert.ok(shred);
     approx(e.s.def, 200 * (1 + b.def));

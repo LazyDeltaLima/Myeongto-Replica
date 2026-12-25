@@ -16,6 +16,9 @@ import { onDamagedOrVoid } from '../shared/tier1.js';
 // ------------------------------------------------------------------------------------------------------------------
 // 焰影苇草 chess_char_6_08 (咒愈师) — S3 生命火种; 灼痕; 映耀
 
+/** S3's burst: reed2_t_1[skill_3_aoe] `firstTriggerInterval`, s from the fall of the 灼痕 enemy to the damage around it. */
+const AOE_DELAY = 0.1;
+
 /** @type {KitFn} */
 function reed2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), tb = def?.traitBb || {}, mod = moduleBb(chess);
@@ -127,15 +130,15 @@ function reed2(bb, chess, def) {
         battle.on('kill', ({ victim }) => {
           if (!unit.skill?.active || !live(unit) || victim.side !== 'enemy' || !victim.findBuff('reed2:scorch') || !(aoe > 0)) return;
           const x = victim.x, y = victim.y;
-          // deferred to the next scheduler pass: chained explosions must not nest kill → damage → kill hooks
-          battle.after(0, () => {
+          battle.fx('scorchBurst', { x, y, id: unit.id, r: aoeR, k: 'reed2:s3boom' });
+          // reed2_t_1[skill_3_diffuse] ON_OWNER_KILLED CreateBuffInRange: every enemy around the fallen one (中点判定) takes the 灼痕
+          // (skill_3_dot) at once and skill_3_aoe, whose first trigger deals the damage AOE_DELAY s later — on a 灼痕 enemy, so one it
+          // fells bursts in turn
+          const foes = battle.foesInRadius(x, y, aoeR, true).filter((e) => e.alive);
+          for (const e of foes) scorch(battle, unit, e);
+          battle.after(AOE_DELAY, () => {
             if (!live(unit)) return;
-            battle.fx('scorchBurst', { x, y, id: unit.id, r: aoeR, k: 'reed2:s3boom' });
-            for (const e of battle.foesInRadius(x, y, aoeR, true)) { // splash around the victim: 中点判定
-              if (!e.alive) continue;
-              battle.dealDamage(unit, e, { amount: unit.s.atk * aoe, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'scorch'], k: [] });
-              scorch(battle, unit, e);
-            }
+            for (const e of foes) if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * aoe, type: 'arts', isSkill: true, isSplash: true, tags: ['skill', 'scorch'], k: [] });
           }, { owner: unit });
         }, { owner: unit });
       } },

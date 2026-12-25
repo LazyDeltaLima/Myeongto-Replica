@@ -26,9 +26,10 @@ export default withDefaults({
             if (!foes.length) { skill.strikeNoTarget(); return; }
             for (const e of foes) {
               if (!e.alive) continue;
-              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.7), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
+              // lionhd_s_2 is the blast's `_activeBuffs`: on before its damage (AbilityStandard.OnCastOnTarget), so the blast meets the cut RES
               // 同名效果取最高: one RES cut per enemy (the strongest), never one per 莱恩哈特
-              if (e.alive && mr) battle.applyStrongest(e, 'lionhd:res', { duration: num(bb.duration, 6), value: mr, mods: resCut, source: unit });
+              if (mr) battle.applyStrongest(e, 'lionhd:res', { duration: num(bb.duration, 6), value: mr, mods: resCut, source: unit });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.7), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
             }
             battle.fx('explosion', { x: unit.x, y: unit.y, id: unit.id });
           },

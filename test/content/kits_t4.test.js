@@ -673,7 +673,7 @@ test('灵知 S2: 130 % ATK arts + 2.5 s cold to all in range; fully charged cast
   h.strike(u);
   const burst = dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst'));
   assert.equal(burst.length, 2, 'both enemies');
-  approx(burst[0].amount, u.s.atk * bb.atk_scale, 1e-6);
+  approx(burst[0].amount, u.s.atk * bb.atk_scale * t0.damage_scale_freeze, 1e-6, 'on the enemy its two colds froze (active_buffs_first.test.js)');
   assert.ok(a.s.flags.freeze && b.s.flags.freeze, 'charged cast: second cold ⇒ freeze');
   // its clip: the charged mode S2+ (the 'skill' event's variant, render anims skill `variants`)
   assert.deepEqual(h.eventsOf('skill').filter((e) => e[1] === u.id && e[2] === 1)[0][3], 'charged');
@@ -739,7 +739,7 @@ test('莱恩哈特 S2: 170 % ATK arts to all enemies in the wider skill range + 
   h.strike(u);
   const burst = dmgBy(h, u, (c) => c.dmg?.tags?.includes('burst'));
   assert.ok(burst.some((c) => c.target === outR), 'reaches the wider range');
-  approx(burst[0].amount, u.s.atk * bb.atk_scale * 0.5, 1e-6);
+  approx(burst[0].amount, u.s.atk * bb.atk_scale * (1 - 0.5 * (1 + bb.magic_resistance)), 1e-6, 'on the RES its own cut left (active_buffs_first.test.js)');
   approx(outR.s.res, 50 * (1 + bb.magic_resistance), 1e-9);
   h.run(bb.duration + 0.1);
   approx(outR.s.res, 50, 1e-9, 'debuff expired');

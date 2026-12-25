@@ -6285,6 +6285,21 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **코드**: 버프의 `group`(`buffs.js ATK_DOWN`)과 `groupPrio`. `aggregateMods`가 같은 묶음에서 `groupPrio`가 가장 높은 버프의 수치만 센다(표시·플래그는 그대로). 새 키트는 원본의 키가 `attr_down[atk]`면 `applyStatus(…, 'weaken')`로 걸고, 다른 키면 제 버프의 `atkMul`로 건다.
 - 재발 방지: `test/match/ascension-relics-enemies.test.js`(실제 경로: 약화와 쇠약 폭발, 유물), `test/content/kits_t5.test.js`(마운틴).
 
+## 타격의 버프는 그 피해보다 먼저 붙는다 (2026-12-25, 공식 클라에서 확인)
+
+- 능력의 `_activeBuffs`(덧붙은 `_additiveActiveBuffs` 포함)는 대상마다 피해보다 먼저 붙는다: `AbilityStandard.OnCastOnTarget`이 버프 → 피해 차례이고, 투사체는
+  `Projectile.ActionController.OnHitTarget`이 `_AttachBuffs` → `_RunActions` 차례다. 버프 템플릿이 쏘는 투사체의 `_buffData`(`Projectile.RegisterBuffs`가 같은 목록에 넣음)와
+  `Nodes.AOEDamage`의 `_buffs`(`_DoAoeBuffAndDamage`)도 같다. 그래서 그 타격이 제가 깎은 방어력·저항, 제가 건 취약, 제 한기가 만든 빙결(저항 −15)을 바로 만나고, 취소된 타격도 버프를 남긴다.
+- 피해 뒤에 붙이던 키트를 옮김: 레온하르트(`char_373_lionhd`) S2 저항 감소, 메테오(`char_126_shotst`) S1·S2와 메테오라이트(`char_219_meteo`) S2 방어력 감소, 실버애쉬 더
+  레인프로스트(`char_1045_svash2`) S3 새의 취약과 S2 베기(다시 배치된 오퍼레이터의 것도)의 한기, 노시스(`char_206_gnosis`) S2와 재능 단단한 얼음(坚冰)의 한기, 프라마닉스 더
+  프레리타(`char_1046_sbell2`) S1의 한기·밀기, 산탈라(`char_341_sntlla`) S2의 한기, 스노우헌터(`char_4211_snhunt`) 재능 짐승(裂云兽)의 한기.
+- 노시스 재능의 취약(`gnosis_t_1[weak]`)은 적의 상태가 바뀌는 그 자리에서 따라간다(ON_ABNORMAL_FLAG_DIRTY): 한기를 건 그 타격부터 취약이 든다. 0.1초마다만 보던 것에 `statusApplied`를 더했다.
+  그래서 S1의 두 탄은 첫 탄이 한기 배율, 둘째 탄이 빙결 배율이다.
+- 리드 더 플레임 섀도우(`char_1020_reed2`) S3의 화흔(灼痕) 폭발(`reed2_t_1[skill_3_diffuse]` ON_OWNER_KILLED): 화흔 든 적이 쓰러지면 둘레의 적에게 화흔이 바로 붙고 피해(`skill_3_aoe`,
+  `firstTriggerInterval` 0.1)는 0.1초 뒤에 온다. 폭발은 화흔의 법술 취약을 받고, 그 피해로 쓰러진 적은 다시 터진다. 화흔을 거는 재능 자체(`reed2_t_1`)는 ON_OUTPUT_DAMAGE라 그 피해 뒤가 맞다.
+- 바꾸지 않은 것: 이프리트(`char_134_ifrit`) S2의 방어력 감소는 공식이 피해 앞이지만 피해가 마법이라 결과가 같다. 기절·속박·정지처럼 방어·저항·취약이 아닌 상태를 피해 뒤에 거는 키트는 아직 안 봤다.
+- 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로 본다).
+
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
 
 - 공식 모드에 없는 기능이다(`feat`). 통합전략의 소장품 126장(하 47·중 41·상 38)을 임계의 세 회차에서 받는다. **효과가 있는 것은 정비·경제·LP 14장, 적 수치 21장, 아군 상시 수치 32장, 조건 따라 변하는 수치 18장, 발동하고 쌓이는 버프 15장, 보호막·피해 무효·배치 12장, 적에게 주는 효과·피해 14장이다**(아래). 효과가 없는 유물은 남지 않았다.

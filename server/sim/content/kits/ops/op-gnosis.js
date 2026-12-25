@@ -6,7 +6,7 @@ import {
   AURA, AURA_DUR, num, tbb, hasPower, enemiesOnRange, targetsInRange, whileDeployed, toggleBuff, skillActive, isSel,
   alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
-import { chargeStageKey, onDamagedOrVoid } from '../shared/tier1.js';
+import { chargeStageKey, onHitBy } from '../shared/tier1.js';
 import { effectiveProfile, performAttack } from '../../../ai.js';
 import { linkShot } from '../../../linkcast.js';
 import { stopSteps } from '../../../projectiles.js';
@@ -96,10 +96,10 @@ export default withDefaults({
             if (!foes.some((/** @type {Unit} */ e) => e.alive)) { skill.strikeNoTarget(); return; }
             for (const e of foes) {
               if (!e.alive) continue;
-              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-              if (!e.alive) continue;
+              // gnosis_s_2 is the ability's `_activeBuffs`: its cold(s) come before the damage, which meets the frozen RES and 坚冰's 脆弱
               battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
               if (charged && e.alive) battle.applyStatus(e, 'cold', { duration: num(bb.cold, 2.5), source: unit });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.3), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
             }
             battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id, charged });
           },
@@ -145,17 +145,20 @@ export default withDefaults({
       talents: [
         { install(battle, unit) { // 坚冰: attacks chill 1 s; cold enemies in range fragile 25 %, frozen 50 %
           // (c2e_cold is his attacks' `_additiveActiveBuffs`: on before the damage, so on a cancelled hit too)
-          onDamagedOrVoid(battle, unit, (c) => {
-            if (c.source === unit && c.dmg?.isAttack && !c.dmg.isSplash && c.target.side === 'enemy' && c.target.alive) battle.applyStatus(c.target, 'cold', { duration: num(t0.cold, 1), source: unit });
-          });
-          whileDeployed(battle, unit, 0.1, () => {
-            for (const e of enemiesOnRange(battle, unit)) {
-              const f = e.s.flags;
-              const m = f.freeze ? num(t0.damage_scale_freeze, 1.5) : f.cold ? num(t0.damage_scale_cold, 1.25) : 0;
-              // 同名效果取最高: one 坚冰 per enemy, the strongest — two 灵知 (a pair / 联防 partner's copy) never compound
-              if (m) battle.applyStrongest(e, 'gnosis:fragile', { duration: 0.15, value: m, mods: (v) => ({ dmgTakenMul: v }), source: unit });
-            }
-          });
+          onHitBy(battle, unit, (c) => {
+            if (c.dmg.isAttack && !c.dmg.isSplash && c.target.alive) battle.applyStatus(c.target, 'cold', { duration: num(t0.cold, 1), source: unit });
+          }, 50, true);
+          const weaken = (/** @type {Unit} */ e) => {
+            const f = e.s.flags;
+            const m = f.freeze ? num(t0.damage_scale_freeze, 1.5) : f.cold ? num(t0.damage_scale_cold, 1.25) : 0;
+            // 同名效果取最高: one 坚冰 per enemy, the strongest — two 灵知 (a pair / 联防 partner's copy) never compound
+            if (m) battle.applyStrongest(e, 'gnosis:fragile', { duration: 0.15, value: m, mods: (v) => ({ dmgTakenMul: v }), source: unit });
+          };
+          whileDeployed(battle, unit, 0.1, () => { for (const e of enemiesOnRange(battle, unit)) weaken(e); });
+          // gnosis_t_1[weak] follows the enemy's flags at once (ON_ABNORMAL_FLAG_DIRTY): the hit whose cold it is already deals more
+          battle.on('statusApplied', (c) => {
+            if ((c.status === 'cold' || c.status === 'freeze') && c.target.side === 'enemy' && unit.alive && unit.deployed && enemiesOnRange(battle, unit).includes(c.target)) weaken(c.target);
+          }, { owner: unit });
         } },
         { install(battle, unit) { // 殊途同归: 10 s after deployment every 谢拉格 operator gains 抵抗 (negative status durations ×0.5)
           // engine `resist` status (applied before a new status lands, so a longer one already running is never

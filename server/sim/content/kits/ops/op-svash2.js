@@ -3,6 +3,7 @@
 
 import { effectiveProfile, throwPassShot } from '../../../ai.js';
 import { absoluteRangeKeys, trigFirst } from '../../../targeting.js';
+import { onHitBy } from '../shared/tier1.js';
 import {
   AURA_IV, AURA_DUR, num, on, talent, talentRec, skillGrid, mods, hasPower, isOp, selectedId, lazySkills, instantKind,
   skillRange, whileOn, enemiesInGrid,
@@ -112,10 +113,12 @@ export default {
       // PRTS 备注: the slash ignores 隐匿 and hits flying enemies (and its reveal makes them targetable afterwards)
       const hit = enemiesInGrid(battle, caster, grid, n, { ignoreStealth: true });
       for (const e of hit) {
-        battle.dealDamage(caster, e, { amount: atk * num(bb.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'svash2'] });
         if (!e.alive) continue;
+        // svash2_s_2[signal] (the slash's `_activeBuffs`; a redeployed operator's AOEDamage `_buffs`) comes before the damage: a
+        // slash whose cold freezes its enemy meets the frozen RES
         battle.applyStatus(e, 'cold', { duration: num(bb.cold), source: caster });
         battle.applyStatus(e, 'reveal', { duration: num(bb.cold), source: caster });
+        battle.dealDamage(caster, e, { amount: atk * num(bb.atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill', 'svash2'] });
       }
       // `n`: the enemies it hit; `kn`: a redeployed operator's slash sounds each one's svash2_s_2[signal] (its AOEDamage `_buffs`,
       // audioSignal svash2_s_2[hit]) — his own hits are his ability's HIT.
@@ -228,12 +231,6 @@ export default {
             passShot: BIRD,
             // each attack sends his bird (svash2_s_3[trigger_self] → BirdAttack): projectile_chr_svash2_s3_bird_self's HIT
             hitK: 'svash2:s3hit',
-            onEachHit({ battle, unit, target }) {
-              if (!target || !target.alive || target.side !== 'enemy') return;
-              const v = num(bb.damage_scale, 1) - 1;
-              // the client buff weak[limit] (the S3 projectile's `_buffData`): its own effect, render/fxstatus.js HINT_FX
-              if (v > 0) battle.applyStatus(target, 'fragile', { duration: num(bb['weak[limit]'], 2), value: v, source: unit, fxTag: 'weak[limit]' });
-            },
           },
           onStart({ battle, unit }) {
             battle.addDp(unit.ownerId, num(bb['svash2_s_3[start_cost].cost']));
@@ -321,6 +318,13 @@ export default {
         const tok = battle.tokenDef(eyeId, unit); // the owner's skill variant (DESIGN §16)
         unit.mem.eyeCost = num(tok?.stats?.cost, 14);
         if (selectedId(chess, def) === 'skchr_svash2_3') {
+          // the client buff weak[limit] (the S3 projectile's `_buffData`, Projectile.RegisterBuffs): on before the bird's damage, so the
+          // first hit is already on a 脆弱 enemy; a cancelled hit leaves it too. Its own effect: render/fxstatus.js HINT_FX
+          const v = num(bb.damage_scale, 1) - 1;
+          if (v > 0) onHitBy(battle, unit, (c) => {
+            if (!c.dmg.isAttack || !c.dmg.isSkill || !c.target.alive) return;
+            battle.applyStatus(c.target, 'fragile', { duration: num(bb['weak[limit]'], 2), value: v, source: unit, fxTag: 'weak[limit]' });
+          }, 50, true);
           // S3: one bird an attack, towards the first enemy of the skill range by hatred alone — the client picks it anew as it
           // emits (Svash2EmitProjectileFixedDirection `_filterType` HATRED_DES: no blocked enemy first), flying ones too
           battle.on('beforeAttack', (c) => {

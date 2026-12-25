@@ -58,8 +58,9 @@ export default {
             battle.after(fall, () => {
               const hit = [];
               for (const e of battle.foesInRadius(c, r, radius)) {
-                battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'], k: [] });   // (no HIT bank)
+                // c2e_cold is the icicle's `_activeBuffs`: on before its damage (one that freezes: the damage meets the frozen RES)
                 if (e.alive && cold > 0) battle.applyStatus(e, 'cold', { duration: cold, source: unit });
+                battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, isSplash: true, tags: ['skill', 'iceSpike'], k: [] });   // (no HIT bank)
                 if (e.alive) hit.push(e);
               }
               // an icicle is an attack: "攻击时" effects (items, bonds) see it with the enemies it hit

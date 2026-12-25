@@ -649,7 +649,7 @@ test('3_17 流星: 碎甲击·扩散 hits ≤5 enemies for ATK% + DEF shred; 空
     const burst = tagged(h, 'burst', u);
     assert.equal(burst.length, 5, 'at most 5 enemies');
     const g = burst.find((c) => c.target.defId === 'enemy_g');
-    approx(g.amount, u.s.atk * bb.atk_scale - 100, 1e-6, 'ATK% phys');
+    approx(g.amount, u.s.atk * bb.atk_scale - 100 * (1 + bb.def), 1e-6, 'ATK% phys on the DEF its own cut left (active_buffs_first.test.js)');
     approx(shredOf(g.target).mods.defMul, 1 + bb.def);
     approx(g.target.s.def, 100 * (1 + bb.def));
     h.run(bb.duration + 0.2);

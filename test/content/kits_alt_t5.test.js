@@ -1261,7 +1261,7 @@ test('凛御银灰 S3 变革已至: skill range, line attacks bird_atk_scale × 
     const hit = dealt(h, u, (c) => c.dmg.isAttack);
     const aid = hit.find((c) => c.target === e2).dmg.attackId;
     assert.deepEqual(new Set(hit.filter((c) => c.dmg.attackId === aid).map((c) => c.target)), new Set([e1, e2]), 'the bird\'s way only (0.8 to each side)');
-    for (const c of hit.filter((c) => c.dmg.attackId === aid)) approx(c.amount, u.s.atk * bb.bird_atk_scale);
+    for (const c of hit.filter((c) => c.dmg.attackId === aid)) approx(c.amount, u.s.atk * bb.bird_atk_scale * bb.damage_scale);   // (its 脆弱 is on first: active_buffs_first.test.js)
     assert.ok(!hit.some((c) => c.target === e3 && c.dmg.attackId === aid));
     const f = e2.buffs.find((b) => (b.status ?? b.key) === 'fragile');
     assert.ok(f, '脆弱');
@@ -1333,7 +1333,7 @@ test('凛御银灰 S3 变革已至 协同攻击: an operator deployed during the
     const first = birds(t0);
     assert.ok(first.length >= 4, `${id}: birds (${first.length} hits)`);
     assert.deepEqual(new Set(first.map((x) => x.target)), new Set([e1, e2]), 'every enemy on its way');
-    for (const x of first) approx(x.amount, u.s.atk * bb.bird_atk_scale * (x.target.buffs.some((f) => (f.status ?? f.key) === 'fragile') && x !== first.find((y) => y.target === x.target) ? bb.damage_scale : 1));
+    for (const x of first) approx(x.amount, u.s.atk * bb.bird_atk_scale * bb.damage_scale);   // (the first hit too: its 脆弱 is on before the damage)
     const on1 = first.filter((x) => x.target === e1).map((x) => x.t);
     assert.ok(on1[0] - t0 > 1.0 && on1[0] - t0 < 1.3, `${id}: the first one 1 s after it stands (${on1[0] - t0})`);
     assert.ok(Math.abs(on1[1] - on1[0] - u.s.interval) < 0.08, `${id}: then his attack interval (${on1[1] - on1[0]} vs ${u.s.interval})`);

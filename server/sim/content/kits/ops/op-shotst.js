@@ -2,7 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { num, defOf, talentBb, altSkills, instantKindOf, fx, textNum, enemiesOn } from '../shared/tier3.js';
-import { shotPath } from '../shared/tier1.js';
+import { onHitBy, shotPath } from '../shared/tier1.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -10,7 +10,8 @@ import { shotPath } from '../shared/tier1.js';
 
 /**
  * shotst_s_1 / shotst_s_2 on an enemy hit: DEF × (1 + def) (`FINAL_SCALER`) for `duration` s — one per 流星
- * (`independentCharacterSource`: the client's override key is the buff key + "^" + the source's card uid).
+ * (`independentCharacterSource`: the client's override key is the buff key + "^" + the source's card uid). The shot's `_activeBuffs`:
+ * on before its damage (Projectile.ActionController.OnHitTarget: `_AttachBuffs`, then `_RunActions`), so the hit meets the cut DEF.
  * @param {Battle} battle @param {Unit} unit @param {Unit} e @param {Record<string, number | undefined>} b
  */
 const shred = (battle, unit, e, b) => battle.addBuff(e, { key: `skill:shotst_shred^${unit.uid ?? unit.id}`, duration: num(b.duration, 5), refresh: 'extend',
@@ -39,8 +40,8 @@ export default {
               const { speed, ends } = shotPath(unit, unit.def?.shot?.skills?.[1], e);
               battle.addProjectile({ from: unit, target: e, speed, ends, visual: 'none', source: unit, onHit: (/** @type {{ target: Unit | null }} */ { target }) => {
                 if (!target?.alive) return;
+                shred(battle, unit, target, bb);
                 battle.dealDamage(unit, target, { amount: unit.s.atk * num(bb.atk_scale, 1) * flyMul(unit, target), type: 'phys', isSkill: true, tags: ['skill', 'burst'] });
-                if (target.alive) shred(battle, unit, target, bb);
               } });
             }
           },
@@ -49,14 +50,14 @@ export default {
         ...altSkills(chess, d, bb, {
           skchr_shotst_1: (s) => ({
             kind: instantKindOf(s),
-            attack: {
-              atkScale: num(s.bb.atk_scale, 1),
-              onHit({ battle, unit, target }) {
-                if (target && target.alive && target.side === 'enemy') shred(battle, unit, target, s.bb);
-              },
-            },
+            attack: { atkScale: num(s.bb.atk_scale, 1) },   // (its DEF cut: install)
           }),
         }),
+      },
+      install(battle, unit) {
+        const s1 = unit.skill?.id === 'skchr_shotst_1' ? unit.skill.bb : null;
+        // S1's shot (its only skill damage): a cancelled hit cuts the DEF too
+        if (s1) onHitBy(battle, unit, (c) => { if (c.dmg.isAttack && c.dmg.isSkill && c.target.alive) shred(battle, unit, c.target, s1); }, 50, true);
       },
     };
   },

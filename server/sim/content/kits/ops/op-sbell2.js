@@ -288,10 +288,12 @@ function sbell2(bb, chess, def) {
         const [fr, fc] = unit.fwd;
         const force = num(bb.force);
         for (const e of enemiesIn(battle, unit)) {
-          battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
           if (!e.alive) continue;
+          // sbell2_s1[push] is the ability's `_activeBuffs`: its cold and its push come before the damage (a cold that freezes: the
+          // damage meets the frozen RES)
           if (num(bb.cold) > 0) battle.applyStatus(e, 'cold', { duration: num(bb.cold), source: unit });
           if (!e.isFlying) battle.push(e, force, { from: unit, dir: { x: fc, y: fr }, fixed: true, keepFace: true });
+          battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
         }
         battle.fx('frostNova', { x: unit.x, y: unit.y, id: unit.id });
       },
