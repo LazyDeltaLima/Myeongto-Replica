@@ -475,6 +475,23 @@ describe('공개방 (server/lobby.js, server/matchmaking.js)', () => {
     assert.equal((await host.waitFor('room.state', (s) => s.public === false, W)).autoStart, false);
   });
 
+  test('auto start: a refused room.setSize (five or more Doctors → 4 seats) leaves the count running', async () => {
+    const host = await pool.player('Host');
+    const { code } = await room(host, { size: 8 });
+    await ok(host, { t: 'room.setAutoStart', on: true });
+    for (let i = 1; i < 8; i++) {
+      const guest = await pool.player(`G${i}`);
+      await ok(guest, { t: 'room.join', code });
+      await ok(guest, { t: 'room.ready', ready: true });
+    }
+    const counting = await host.waitFor('room.state', (s) => s.autoStartAt != null, W);
+    await err(host, { t: 'room.setSize', size: 4 }, ERR.ROOM_FULL);
+    // the refusal sends no room.state: the count every page still shows has to be the server's
+    const r = srv.lobby.getRoom(code);
+    assert.ok(r.match || r.autoStartAt === counting.autoStartAt, 'the refused size stopped the count without a room.state');
+    assert.equal((await host.waitFor('room.state', (s) => s.inMatch, W)).size, 8);
+  });
+
   test('room.join from one network: at most joinRateMax in the window (RATE); local clients are exempt', async () => {
     const host = await pool.player('Host');
     const r = await room(host);

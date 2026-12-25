@@ -1312,11 +1312,11 @@ export class Lobby {
     if (room.mode === 'solo') return fail(ERR.BAD_TARGET, 'a solo room has one seat');
     this.dropReplay(room, session.playerId);
     if (room.size === size) return OK;
-    this.cancelAutoStart(room);
     const taken = /** @type {Seat[]} */ (room.seats.filter(Boolean));
     // the 8-player mode has no AI teammates (local debug mode aside: server/local-patch.js largeBots)
     const keep = size > MAX_SEATS && !localPatch.largeBots() ? taken.filter((s) => !s.isBot) : taken;
     if (keep.length > size) return fail(ERR.ROOM_FULL, `${keep.length} seats taken`);
+    this.cancelAutoStart(room); // after the refusal, which sends no room.state: the pages would keep showing a count that is gone
     // seat indexes stay unless a seat is beyond the new size: then everybody moves up, in seat order
     const fits = keep.every((s) => s.seat < size);
     room.size = size;
