@@ -1,7 +1,8 @@
 // server/sim/content/kits/ops/op-qiubai.js — 仇白 (char_4082_qiubai) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { num, tbb, parseN, enemiesIn, skillGridOf, live } from '../shared/tier6.js';
+import { num, tbb, parseN, enemiesIn, skillGridOf, live, selectedSkill } from '../shared/tier6.js';
+import { onHitBy, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -13,6 +14,10 @@ import { num, tbb, parseN, enemiesIn, skillGridOf, live } from '../shared/tier6.
 const SPLIT_SLUGGISH = 1.2;
 /** S2's ATK (qiubai_s_2[atk_buff]). */
 const S2_ATK_KEY = 'qiubai:s2atk';
+/** qiubai_skill_1[aoe], and the radius of its AOEDamage (qiubai_s_1[aoe] `_radius`, no `range_radius` on the blackboard). */
+const S1_AOE_KEY = 'qiubai:s1aoe', S1_AOE_RADIUS = 1.7;
+/** qiubai_t_1's buff on the target: 停顿 / 束缚 are looked at as it finishes. */
+const GAP_WAIT = 0.1;
 
 /** @type {KitFn} */
 function qiubai(bb, chess, def) {
@@ -23,7 +28,7 @@ function qiubai(bb, chess, def) {
   const modArts = num(tb.atk_scale_m);
   // module 欲雪时: 落英 "首次命中敌人时提升至100%且束缚时间提升至3秒" (duration_advanced); trait "攻击范围内存在2名及以上敌人时
   // 攻击速度+12" (talent-0 part cnt / attack_speed)
-  const firstBind = num(t1.duration_advanced), hitOnce = new WeakSet();
+  const firstBind = num(t1.duration_advanced);
   const crowdCnt = num(t0.cnt), crowdAs = num(t0.attack_speed);
   const skillGridQ = skillGridOf(def);
   /** @param {Battle} battle @param {Unit} unit */
@@ -35,29 +40,29 @@ function qiubai(bb, chess, def) {
     for (const e of groundIn(battle, unit)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_end_atk_scale, 1), type: 'phys', isSkill: true, tags: ['skill'] });
     battle.removeBuff(unit, S2_ATK_KEY);
   };
+  /**
+   * S1's attack puts qiubai_skill_1[aoe] and the bind on its target. The first bursts as it finishes (ON_BUFF_FINISH): after
+   * `duration` s, or at once when the target falls (its buffs end with it).
+   * @param {Battle} battle @param {Unit} unit @param {Unit} target
+   */
+  const s1Hit = (battle, unit, target) => {
+    const dur = num(bb.duration, 2), seq = unit.deploySeq;
+    const burst = () => {
+      if (!unit.alive || unit.deploySeq !== seq) return;
+      const x = target.x, y = target.y; // (a fallen target keeps its last position)
+      battle.fx('aoe', { x, y, id: unit.id });
+      for (const e of battle.foesInRadius(x, y, S1_AOE_RADIUS, true)) { // splash around the target: 中点判定
+        if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.aoe_scale, 1), type: 'arts', isSkill: true, isSplash: e !== target, tags: ['skill'] });
+      }
+    };
+    battle.addBuff(target, { key: S1_AOE_KEY, duration: dur, source: unit, onExpire: burst, onRemove: burst });
+    battle.applyStatus(target, 'bind', { duration: dur, source: unit });
+  };
   /** @type {Record<string, KitSkill>} */
   const skills = {
-    // S1 留羽 (attack SP): the next attack binds its target `duration` s; when that bind ends the target and the enemies
-    // near it take aoe_scale × ATK arts
-    skchr_qiubai_1: {
-      kind: 'instant',
-      attack: {
-        onHit({ battle, unit, target }) {
-          if (!target || !target.alive) return;
-          const dur = num(bb.duration, 2);
-          battle.applyStatus(target, 'bind', { duration: dur, source: unit, fxTag: 's1' });   // its effect: qiubai_s_1[unmovable_effect]
-          const seq = unit.deploySeq;
-          battle.after(dur, () => {
-            if (!unit.alive || unit.deploySeq !== seq) return;
-            const x = target.x, y = target.y; // (a fallen target keeps its last position)
-            battle.fx('aoe', { x, y, id: unit.id });
-            for (const e of battle.foesInRadius(x, y, 1.2, true)) { // splash around the target: 中点判定
-              if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.aoe_scale, 1), type: 'arts', isSkill: true, isSplash: e !== target, tags: ['skill'] });
-            }
-          }, { owner: unit });
-        },
-      },
-    },
+    // S1 留羽 (attack SP): the next attack binds its target `duration` s; when that ends the target and the enemies
+    // near it take aoe_scale × ATK arts. Both are the attack's `_activeBuffs`, on before its damage (s1Hit below)
+    skchr_qiubai_1: { kind: 'instant', attack: {} },
     // S2 承影 (attack SP, 5 s): sword_begin_atk_scale × ATK arts on the ground enemies of the front range at the start,
     // skill range + ATK +atk, ground enemies in range 停顿, sword_end_atk_scale × ATK physical on them at the end. The ATK is
     // qiubai_s_2[atk_buff], given with switch_mode by qiubai_s_2[end_sword_wind]: the first burst has none of it; that buff lasts
@@ -76,8 +81,8 @@ function qiubai(bb, chess, def) {
         battle.fx('sword', { x: unit.x, y: unit.y, id: unit.id });
         for (const e of unit.mem.qbSplit ?? []) {
           if (!e.alive) continue;
+          battle.applyStatus(e, 'sluggish', { duration: SPLIT_SLUGGISH, source: unit });   // (`_activeBuffs`: before the damage)
           battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.sword_begin_atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
-          if (e.alive) battle.applyStatus(e, 'sluggish', { duration: SPLIT_SLUGGISH, source: unit });
         }
         unit.mem.qbSplit = null;
       },
@@ -128,23 +133,34 @@ function qiubai(bb, chess, def) {
         else if (!want && has) battle.removeBuff(unit, 'qiubai:crowd');
       }, { owner: unit });
     } }] : [],
-    trait: {
-      afterHit(battle, unit, target) {
-        if (!target || !target.alive) return;
-        if (modArts > 0) battle.dealDamage(unit, target, { amount: unit.s.atk * modArts, type: 'arts', noCalc: true, tags: ['module'] });   // (qiubai_e_002_tr: DamageViaAttr)
-        if (!target.alive) return;
+    // 入隙 (qiubai_t_1), 落英 (qiubai_t_2) and both modules' graphs are her own buffs' ON_CALCULATE_DAMAGE with no filter: every
+    // damage of hers calculated with that event — her attacks, S1's burst, both strikes of S2 —, before it lands and whatever
+    // the target does with it (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」 치우바이)
+    install(battle, unit) {
+      if (selectedSkill(chess, def) === 'skchr_qiubai_1') {
+        onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && dmg.isSkill && target.alive) s1Hit(battle, unit, target); }, 50, true);
+      }
+      let hitOnce = new WeakSet();   // qiubai_e_003_t[mark]: a buff derived from her talent's, gone when she leaves
+      battle.on('deploy', ({ unit: u }) => { if (u === unit) hitOnce = new WeakSet(); }, { owner: unit });
+      onHitBy(battle, unit, ({ target, dmg }) => {
+        if (dmg.noCalc || !target.alive) return;
         if (firstBind > 0 && !hitOnce.has(target)) { // 落英 (module): first hit on an enemy
           hitOnce.add(target);
           battle.applyStatus(target, 'bind', { duration: firstBind, source: unit });
         } else if (num(t1.prob) > 0 && battle.rng() < num(t1.prob)) battle.applyStatus(target, 'bind', { duration: num(t1.duration), source: unit }); // 落英
         // 入隙 looks 0.1 s after the hit, so the 落英 bind of the same hit counts: the official qiubai_t_1 (module
         // qiubai_e_002_t) puts a 0.1 s buff on the target and checks 停顿 / 束缚 when it finishes (ON_BUFF_FINISH)
-        if (gapScale > 0) battle.after(0.1, () => {
+        if (gapScale > 0) battle.after(GAP_WAIT, () => {
           if (!target.alive || !unit.alive) return;
           const slug = !!target.findBuff('sluggish'), bind = !!(target.findBuff('bind') || target.s.flags.bind);
           if (slug || bind) battle.dealDamage(unit, target, { amount: unit.s.atk * gapScale * (slug && bind ? bothMul : 1), type: 'arts', noCalc: true, tags: ['talent'] });   // (DamageViaAttr)
         }, { owner: unit });
-      },
+      }, 0, true);
+      // (qiubai_e_002_tr: DamageViaAttr; the cancel of a 无敌 / 沉睡 target takes it as well)
+      if (modArts > 0) onDamagedOrVoid(battle, unit, (c) => {
+        if (c.source !== unit || !c.dmg || c.dmg.noCalc || !c.target.alive || c.target.side !== 'enemy') return;
+        battle.dealDamage(unit, c.target, { amount: unit.s.atk * modArts, type: 'arts', noCalc: true, tags: ['module'] });
+      }, { invulnerable: false });
     },
   };
 }

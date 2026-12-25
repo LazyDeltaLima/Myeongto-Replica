@@ -181,9 +181,8 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual(names(enemy(['bind'], [['bind', { src: 'ines' }]])), ['ines_imprison_01']);
     assert.deepEqual(names(enemy(['bind'], [['bind', { src: 'aglna2' }]])), []);
     assert.deepEqual(names(enemy(['bind'], [])), []);
-    // 仇白: S1's bind only (qiubai_s_1[unmovable_effect]); the talent / module 落英 binds carry none
-    assert.deepEqual(names(enemy(['bind'], [['bind', { src: 'qiubai', fx: 's1' }]])), ['qiubai_skill_01_buff']);
-    assert.deepEqual(names(enemy(['bind'], [['bind', { src: 'qiubai', fx: null }]])), []);
+    // 仇白: every bind of hers, S1's and 落英's, is the template qiubai_s_1[unmovable_effect]
+    assert.deepEqual(names(enemy(['bind'], [['bind', { src: 'qiubai', fx: null }]])), ['qiubai_skill_01_buff']);
   });
 
   test('抵抗 / 禁疗 / kit buffs: 灵知 → common_ resistance_01, 史尔特尔 by her own code, 寒檀 by her talent buff', () => {

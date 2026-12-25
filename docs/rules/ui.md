@@ -1123,7 +1123,7 @@ index.json에 두 번들 추가 — 기존 125개 그대로), 전부 루프(`_is
   - 건 쪽별(`fxstatus.js SOURCE_FX`, sim 'status' 켬 이벤트에 건 유닛 id·버프 힌트 `fxTag`·방패 층 `n` — `battle/status.js statusOnEvent`, 골든 다이제스트는 이벤트를 종류별로만 셈):
     束缚 — 인디고 재능 `indigo_buff_01_start`, 카넬리안 S2 강화 `billro_skill_02_buff_03`, 미즈키 S2 `mizuki_skill_02_buff_02`, 시빌라이트 에테르나 S2
     `cetsyr_skill_02_tie`, 이네스 재능 `ines_imprison_01`, 글래디아 S3 `glady_skill_03_buff_to_enemy`(`skchr_glady_3/ChantAttack1`), 뮤엘시스 S3 `token_10030_mlyss_wtrman_c3_debuff_01`,
-    치우바이 S1만 `qiubai_skill_01_buff`(재능·모듈 落英 속박은 없음 → 키트가 `fxTag: 's1'`); 안젤리나 더 멜로우 위시 缚地는 없음. 抵抗 — 노시스 재능 2(谢拉格 대상)
+    치우바이 `qiubai_skill_01_buff`(S1과 재능·모듈 낙화의 속박이 모두 템플릿 `qiubai_s_1[unmovable_effect]`, 2026-12-26 고침); 안젤리나 더 멜로우 위시 缚地는 없음. 抵抗 — 노시스 재능 2(谢拉格 대상)
     `common_ resistance_01`; 루멘·베토치키·적의 抵抗은 없음. 禁疗 — 수르트 재능 2 `surtr_buff_01_start`.
   - 키트 버프 키별(`KEY_FX`): 파피루스 재능 `papyrs_talent_01`, 실버애쉬 더 레인프로스트 S1 배치 屏障 `svash2_skill_01_shield_01`, 캐서린 장치 `token_cathy_catsld_shield_01`,
     레코드키퍼 S2 `reckpr_skill2_hit_buff`, 산탈라 재능(`sntlla:born`) `common_ resistance_01`, 카넬리안 S3 표식 `billro_skill_03_buff_03_01`([part]; 스택이 가득 찬

@@ -44,7 +44,7 @@
 //   back hits every enemy within attack@projectile_range (备注 "投射物碰撞半径1.0") once for attack@atk_scale_comeback × ATK.
 // - S3 吞日 (20 s): each attack throws cnt boomerangs at the target (each attack@atk_scale × ATK; they fly together — official
 //   client: MultiRangedAttack `_additionalTimes` 2, every spell re-selects with `_alwaysIncludeTarget` and one target, so the
-//   input target while it lives); when they are all caught she deals atk_scale_aoe × ATK physical to at
+//   input target while it lives); when her boomerangs are all caught while S3 runs she deals atk_scale_aoe × ATK physical to at
 //   most attack@aoe.max_target enemies within one tile (her order) and 停顿 `sluggish` s — a skill hit, not an attack.
 
 import { boundedCount, bbCap, textCount } from '../shared/bounds.js';
@@ -169,18 +169,18 @@ export default {
         } });
     };
 
-    /** S3: the recall blast on at most attack@aoe.max_target enemies around her. */
-    /** @param {Battle} battle @param {Unit} unit */
-    const blast = (battle, unit) => {
+    /** S3: the recall blast on at most attack@aoe.max_target enemies around her; `own`: S3's boomerangs came back, with their STOP. */
+    /** @param {Battle} battle @param {Unit} unit @param {boolean} own */
+    const blast = (battle, unit, own) => {
       if (!up(unit)) return;
       const n = count(b3['attack@aoe.max_target'], 3), scale = num(b3.atk_scale_aoe, 1), slug = num(b3.sluggish);
       const foes = enemiesInGrid(battle, unit, AROUND, { n, canHitFly: true });
       // `targets`: the enemies it strikes (narant_s_3[AOE]'s AOEDamage `_hitEffectKey` on each; render/fx/kitofficial.js 'aoe')
       // `k`: the caught boomerang itself (its projectile's STOP); the blast's damage has no bank (AOEDamage's narant_s3_AOE_hit)
-      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower', targets: foes.map((e) => e.id), k: 'narant:s3stop' });
+      battle.fx('aoe', { x: unit.x, y: unit.y, radius: 1, id: unit.id, skill: 'narant:sunswallower', targets: foes.map((e) => e.id), ...(own ? { k: 'narant:s3stop' } : null) });
       for (const e of foes) {
+        if (slug > 0) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });   // (narant_s_3[AOE]'s AOEDamage `_buffs`: before the damage)
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', 'narant:blast'], k: [] });
-        if (e.alive && slug > 0) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
       }
     };
 
@@ -259,13 +259,16 @@ export default {
         const s3 = unit.skill?.id === S3;
         if (!(every > 0 && sp > 0) && !s3) return;
         unit.mem.narantCaught = 0;
-        battle.on('boomerangCaught', (/** @type {{ unit: Unit, isSkill: boolean }} */ c) => {
+        battle.on('boomerangCaught', (/** @type {{ unit: Unit, isSkill: boolean, x: number, y: number }} */ c) => {
           if (c.unit !== unit) return;
-          const flightS3 = s3 && c.isSkill;
           if (every > 0 && sp > 0) {
             if (++unit.mem.narantCaught >= every) { unit.mem.narantCaught = 0; giveSp(unit, sp, 'module'); }
           }
-          if (flightS3) blast(battle, unit);
+          // narant_s_3[AOE] comes with every return (the trait's `_activeBuffsWhenProjectileComeback`) and strikes while narant_s_3 is
+          // on her: a boomerang thrown before S3 and caught in it blasts, one of S3's caught after its end does not
+          if (!s3) return;
+          if (unit.skill?.active) blast(battle, unit, c.isSkill);
+          else if (c.isSkill) battle.fx('kitHit', { x: c.x, y: c.y, id: unit.id, src: unit.id, k: 'narant:s3stop' });
         }, { owner: unit });
       },
     };

@@ -6355,6 +6355,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 같은 까닭으로 피해 앞으로 옮긴 것(2026-12-26): 머드락(`char_311_mudrok`) S2의 기절(`RollAttack`의 `_activeBuffs`, 적마다 피해 앞에서 확률을 굴림), 켈시 에스페란타(`char_1052_kalts2`) S2의 정지(`AttackEnemy`의 `_activeBuffs`; 다친 아군에게 쏜 탄은 버프가 없음), 레이즈 더 썬더브링어(`char_1043_leizi2`) 재능 추책의 전율(낙뢰 능력의 `_activeBuffs` `leizi2_t_1[buff_start]`), 아스트젠 더 라이트체이서(`char_1047_halo2`) S1의 튕김마다의 정지(특성의 `_additiveActiveBuffs`가 탄의 버프), 지마 더 레이징 타이드(`char_1051_headb2`) 재능 고지대의 정지·S3의 속박(`Headb2AttackHighlandAOEBase._DoAoeBuffAndDamage`: 대상마다 `_buffs` 뒤 피해), 로고스(`char_4133_logos`) 재능 1 탄의 정지(발사 노드의 `_buffDataList`).
   - 레이즈 더 썬더브링어 S3 전류의 전율만 능력의 버프가 아니라 자신에게 붙는 `leizi2_s_3`의 ON_OUTPUT_MODIFIER다: 취소되지 않은 전류 타격(`_filterModifierCancelled`)마다 피해량이 정해진 뒤, HP가 줄기 전에 굴린다. 회피한 타격은 굴리지 않고, 쓰러뜨리는 타격은 남긴다(전에는 살아남은 적만).
   - 머드락 S3의 기절은 피해가 없는 능력(`Stun`, `EmptyAnimatedAbility`)이라 차례가 없다.
+  - 같은 까닭으로 피해 앞으로 옮긴 것(2026-12-26, 둘째): 나란투야(`char_4138_narant`) S3 회수 폭발의 정지(`narant_s_3[AOE]`의 `AOEDamage` `_buffs`), 탈룰라(`char_4247_oxi`) S1의 공포, 패신저(`char_472_pasngr`) S3 낙뢰의 정지(튕긴 대상마다), 치우바이(`char_4082_qiubai`) S1의 속박·S2 첫 베기의 정지: 능력의 `_activeBuffs`.
+  - 니어 더 래디언트 나이트(`char_1014_nearl2`) 재능 '고난과 어둠을 두려워 말라': `_activeBuffs`가 `nearl2_t_1[combo]`(직전에 배치된 카시미어가 있으면 같은 참 피해 한 번 더) → 기절 차례이고 그 뒤가 능력의 피해다. 그래서 더해진 피해는 기절 앞, 본 피해는 기절 뒤다. 모듈의 `rebornAttack`은 3단계에서 기절이 먼저다. 이 능력은 `_timeMode` 2·`_cooldown` 0.1에 클립이 없어 소환물 '눈 부신 태양'(`token_10019_nearl2_sword`)처럼 대상을 나타날 때 고르고 0.1초 뒤에 친다(전에는 나타난 틱).
+  - 나란투야 S3의 회수 폭발은 부메랑이 다 돌아온 때 `narant_s_3`이 그녀에게 있어야 난다(`CheckContainsBuff`): S3 전에 던진 부메랑도 S3 동안 돌아오면 폭발하고, S3에 던진 것이라도 끝난 뒤 돌아오면 폭발하지 않는다(전에는 반대로 던진 때로 정함).
+  - 클리프하트(`char_173_slchan`) S2의 기절은 투사체의 `_extraBuffsInTheEnd`(멈출 때)라 피해 뒤가 맞다.
+  - **치우바이**: 재능 '빈틈 포착'(`qiubai_t_1`)·'낙화'(`qiubai_t_2`)와 두 모듈의 그래프는 자신에게 붙은 버프의 ON_CALCULATE_DAMAGE이고 거르는 노드가 없다. 그래서 공격만이 아니라 S1의 폭발, S2의 두 베기도 굴리고, 피하거나 무적인 대상에게도 붙는다(전에는 공격이 닿은 뒤만). `DamageViaAttr`인 제 추가 피해는 이 사건이 없다. 모듈의 첫 명중 표시(`qiubai_e_003_t[mark]`)는 재능 버프에 딸려 그녀가 떠나면 사라진다.
+    S1의 폭발은 대상에 붙은 `qiubai_s_1[aoe]`가 끝날 때(ON_BUFF_FINISH) 나므로 대상이 먼저 쓰러지면 그때 바로 터지고, 반경은 1.7이다(전에는 1.2, 늘 `duration` 뒤). 낙화의 속박도 S1과 같은 템플릿(`qiubai_s_1[unmovable_effect]`)이라 같은 이펙트가 붙는다.
 - 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)

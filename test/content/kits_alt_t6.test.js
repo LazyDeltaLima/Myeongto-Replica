@@ -1713,6 +1713,7 @@ test('module 耀骑士临光 “骑士家族”: the first knock-out of a deploy
   approx(u.s.maxHp, max0 * (1 - tbOf(id, MOD(M)).value), 'max HP −60 %');
   approx(u.hp, u.s.maxHp, 'full (reduced) HP');
   approx(u.s.aspd, as0 + tbOf(id, MOD(M)).attack_speed, 'ASPD +30');
+  h.run(0.2);   // (rebornAttack strikes 0.1 s after its cast)
   assert.ok(dealt(h, u, tagged('talent')).length > bursts0, '不畏苦暗 again');
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.ok(!u.alive, 'only once per deployment');

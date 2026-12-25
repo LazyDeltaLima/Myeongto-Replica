@@ -199,8 +199,8 @@ export const SOURCE_FX = Object.freeze(/** @type {Record<string, Readonly<Record
     ethan: keyed('ethan_t_1', 'ethan', OWN),   // 伊桑 T1: `_additiveActiveBuffs` of the attacks
     frostl: keyed('frostl_s_2[frozen]', 'frostl', OWN),   // 霜叶 S2: skchr_frostl_2 `_additiveActiveBuffs`
     kichi: keyedAll('skchr_kichi_02[unmovable]', 'kichi', OWN),   // 키치세이 S2: kichi_skchr_02[debuff] CreateBuff, its second state
-    // qiubai_s_1[unmovable_effect]; the talent / module 落英 binds carry none
-    qiubai: Object.freeze({ s1: keyedAll('qiubai_s_1[unmovable_effect]', 'qiubai', 0.5) }),
+    // every bind of hers: S1's, 落英's (qiubai_t_2) and the module's (qiubai_e_003_t) are the one template qiubai_s_1[unmovable_effect]
+    qiubai: keyedAll('qiubai_s_1[unmovable_effect]', 'qiubai', 0.5),
   }),
   // 抵抗: gnosis_t_2[effect] on the 谢拉格 operators (charpack Talents/2/karlan); 寒檀's is KEY_FX 'sntlla:born'
   resist: Object.freeze({ gnosis: keyed('gnosis_t_2[effect]', 'common', 0) }),

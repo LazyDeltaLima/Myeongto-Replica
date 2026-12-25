@@ -41,8 +41,8 @@ function pasngr(bb, chess, def) {
       // drawn only: `i` = the hop of this strike (0 = the unit the storm struck), `from` = the unit the hop leaves
       battle.fx('lightning', { x: prev.x, y: prev.y, id: prev.id, src: unit.id, i, ...(from ? { from: from.id } : {}) });
       from = prev;
+      if (slug > 0) battle.applyStatus(prev, 'sluggish', { duration: slug, source: unit });   // (skchr_pasngr_3 `_activeBuffs`: before the damage)
       battle.dealDamage(unit, prev, { amount: unit.s.atk * scale * powi(1 - num(ch.falloff, 0.15), i), type: 'arts', isSkill: true, isAttack: true, tags: ['skill', 'storm'] });
-      if (slug > 0 && prev.alive) battle.applyStatus(prev, 'sluggish', { duration: slug, source: unit });
       let best = null, bd = Infinity;
       for (const x of battle.foesInRadius(prev.x, prev.y, ch.radius || CHAIN_RADIUS)) {
         if (hit.has(x.id) || !canTargetEnemy(unit, x, ANY)) continue;

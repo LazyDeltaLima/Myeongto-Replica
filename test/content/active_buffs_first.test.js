@@ -347,3 +347,98 @@ test('魔王 S2: the bind is her buff\'s ON_OUTPUT_DAMAGE — any damage of hers
   assert.equal(hit(), false, 'not after it');
   checkInvariants(h.b);
 });
+
+test('a kit\'s own status hit, five more: 娜仁图亚 S3 (the recall blast\'s AOEDamage `_buffs`), 塔露拉 S1, 异客 S3, 仇白 S1 / S2', () => {
+  const tag = (t) => (d) => !!d.tags?.includes(t);
+  for (const [sid, status, take] of [
+    ['skchr_narant_3', 'sluggish', tag('narant:blast')],
+    ['skchr_oxi_1', 'fear', tag('oxi:s1')],
+    ['skchr_pasngr_3', 'sluggish', tag('storm')],
+    ['skchr_qiubai_1', 'bind', attackBySkill],
+    ['skchr_qiubai_2', 'sluggish', (d) => bySkill(d) && d.type === 'arts'],
+  ]) {
+    const full = skillStatus(sid, status, take);
+    assert.ok(full.met && full.alive, `${sid} ${status}: ${WHY}`);
+    const kill = skillStatus(sid, status, take, { kill: true });
+    assert.ok(kill.told && !kill.alive, `${sid} ${status}: the killed one got it — ${JSON.stringify(kill)}`);
+  }
+});
+
+test('娜仁图亚 S3: the recall blast needs narant_s_3 on her — a boomerang of S3 caught after its end strikes nothing', () => {
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_narant_3'), row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit(1), near = h.spawn('dummy', { pos: [10, 6] }), caught = [], blasts = [];
+  h.b.on('boomerangCaught', (c) => { if (c.unit === u && c.isSkill) caught.push([h.b.time, !!u.skill.active]); });
+  h.b.on('hit', (c) => { if (c.source === u && c.target === near && c.dmg.tags.includes('narant:blast')) blasts.push(h.b.time); });
+  h.step();
+  u.skill.gainSp(u.skill.spCost, 'init');
+  if (!u.skill.active) u.skill.activate('test');
+  assert.ok(until(h, () => blasts.length > 0, 300), 'it blasts while S3 runs');
+  assert.ok(until(h, () => u.trait.boomerangsOut > 0, 300), 'S3\'s next throw is out');
+  u.skill.timeLeft = 0.01;
+  assert.ok(until(h, () => caught.some(([, on]) => !on), 300), 'one of S3\'s was caught after its end');
+  for (const [t, on] of caught) assert.equal(blasts.some((x) => Math.abs(x - t) < 1e-9), on, `caught at ${t}, S3 ${on ? 'running' : 'over'}`);
+  checkInvariants(h.b);
+});
+
+test('耀骑士临光 不畏苦暗: struck 0.1 s after she appears, the stun before it; after a 卡西米尔 the added damage comes before the stun', () => {
+  for (const combo of [false, true]) {
+    const id = 'chess_char_6_17_a';
+    const other = Object.values(CHESS).find((c) => !c.isGolden && c.chessId !== id && c.bonds?.includes('kazimierzShip'));
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 },
+      units: [{ uid: 1, chessId: id, row: 10, col: 5 }, ...(combo ? [{ uid: 2, chessId: other.chessId, row: 12, col: 4 }] : [])] });
+    h.step();
+    const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] });
+    h.step();
+    h.b.dealDamage(null, u, { amount: 1e12, type: 'true' });
+    h.run(0.1);
+    if (combo) {
+      h.b.dealDamage(null, h.unit(2), { amount: 1e12, type: 'true' });
+      h.run(0.1);
+      h.b.redeploy(h.unit(2));
+    }
+    const hits = [];
+    h.b.on('hit', (c) => { if (c.source === u && c.target === e && c.dmg.tags.includes('talent')) hits.push([h.b.time, !!e.findBuff('stun')]); }, { priority: -1000 });
+    h.b.removeStatus(e, 'stun');
+    h.b.redeploy(u);
+    const t0 = h.b.time;
+    assert.ok(until(h, () => hits.length > 0, 30), 'it struck');
+    assert.deepEqual(hits.map((x) => x[1]), combo ? [false, true] : [true], WHY);
+    assert.ok(hits.every(([t]) => Math.abs(t - t0 - 0.1) < 0.04), `0.1 s after: ${hits[0][0] - t0}`);
+    checkInvariants(h.b);
+  }
+});
+
+test('仇白: 入隙 / 落英 follow every calculated damage of hers (ON_CALCULATE_DAMAGE, no filter); S1\'s burst comes at the bind\'s end or as its target falls, 1.7 wide', () => {
+  const field = (sid, at = [10, 6]) => {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith(sid), row: 10, col: 5 }] });
+    h.step();
+    const u = h.unit(1), e = h.spawn('dummy', { pos: at });
+    h.step();
+    const log = [];
+    h.b.on('damaged', (c) => { if (c.source === u) log.push({ t: h.b.time, target: c.target, tags: c.dmg.tags, isAttack: c.dmg.isAttack }); });
+    u.skill.gainSp(u.skill.spCost, 'init');
+    if (!u.skill.active) u.skill.activate('test');
+    return { h, u, e, log };
+  };
+  const skillHit = (x) => x.tags.includes('skill') && !x.isAttack, gap = (x) => x.tags.includes('talent');
+  {
+    const { h, e, log } = field('skchr_qiubai_2');
+    assert.ok(until(h, () => log.some(skillHit)), 'the sword struck');
+    const t = log.find(skillHit).t;
+    h.run(0.15);
+    assert.ok(log.some((x) => gap(x) && x.target === e && Math.abs(x.t - t - 0.1) < 0.04), '入隙 0.1 s after S2\'s first strike, on its 停顿');
+  }
+  for (const falls of [false, true]) {
+    const { h, u, e, log } = field('skchr_qiubai_1');
+    const near = h.spawn('dummy', { pos: [10, 7.6] }), far = h.spawn('dummy', { pos: [10, 7.8] });
+    assert.ok(until(h, () => !!e.findBuff('qiubai:s1aoe')), 'S1 hit');
+    const t = h.b.time;
+    if (falls) h.b.dealDamage(null, e, { amount: 1e12, type: 'true' });
+    assert.ok(until(h, () => log.some(skillHit), 120), 'it burst');
+    const b = log.filter(skillHit);
+    assert.ok(Math.abs(b[0].t - t - (falls ? 0 : u.skill.bb.duration)) < 0.04, `the burst ${b[0].t - t} s after the hit`);
+    assert.ok(b.some((x) => x.target === near) && !b.some((x) => x.target === far), 'within 1.7');
+    checkInvariants(h.b);
+  }
+});

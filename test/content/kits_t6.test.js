@@ -1290,6 +1290,7 @@ test('耀骑士临光: S3 summons 耀阳 (90 % true + stun 3 s around it), true 
   assert.equal(u.alive, false);
   h.run(0.1);
   h.b.redeploy(u);
+  h.run(0.2);   // (the talent's attack strikes 0.1 s after she appears)
   const tal = h.dmg.filter((d) => d.src === u.id && d.tags.includes('talent'));
   assert.ok(tal.length >= 1 && near(tal[0].amount, u.s.atk * u.def.talents[0].bb.atk_scale, 1e-3), '不畏苦暗');
   assert.equal(u.s.defIgnorePct, u.def.talents[1].bb.def_penetrate, '破晓');

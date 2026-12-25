@@ -39,6 +39,9 @@ function swordTile(battle, unit) {
   return tiles[0] ?? null;
 }
 
+/** Talent 1's MeleeAttack (and the module's rebornAttack): `_timeMode` 2 with `_cooldown` 0.1 s, no clip and `_waitForAttackEvent` —
+ * its targets are taken as it is cast and struck when its time is over, as “耀阳”'s own (content/tokens.js radiantSword). */
+const DAWN_WAIT = 0.1;
 /** nearl2_s_2[end]: S2's withdraw, ended by the skill's end or by her leaving. */
 const END_KEY = 'nearl2:end';
 
@@ -153,23 +156,33 @@ function nearl2(bb, chess, def) {
       { install(battle, unit) { // 不畏苦暗 — the 4 tiles around her, ground enemies only (its selector's `_targetMotion` WALK)
         const last = ensureDeployTracker(battle);
         const sc = num(t0.atk_scale), stun = num(t0.stun);
-        /** @param {number} times */
-        const dawn = (times) => {
+        // `_activeBuffs` nearl2_t_1[combo] (after a 【卡西米尔】: the same true damage once more), then the stun, then the
+        // attack's own damage; the module's burst at stage 3 has the stun before the combo
+        /** @param {boolean} combo @param {boolean} [stunFirst] */
+        const dawn = (combo, stunFirst = false) => {
           const foes = battle.unitsInGrid(unit, t0Grid, { side: 'enemy' }).filter((e) => !e.isFlying);
           if (foes.length) battle.fx('sunBurst', { x: unit.x, y: unit.y, id: unit.id });
-          for (const e of foes) {
-            for (let i = 0; i < times && e.alive; i++) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'true', tags: ['talent'] });
-            if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-          }
+          const seq = unit.deploySeq;
+          battle.after(DAWN_WAIT, () => {
+            if (!live(unit) || unit.deploySeq !== seq) return;
+            for (const e of foes) {
+              const hit = () => { if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * sc, type: 'true', tags: ['talent'] }); };
+              const daze = () => { if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit }); };
+              if (stunFirst) daze();
+              if (combo) hit();
+              if (!stunFirst) daze();
+              hit();
+            }
+          }, { owner: unit });
         };
-        const kazTimes = () => { const prev = last.get(unit.ownerId); return prev && prev !== unit && hasPower(prev, 'kazimierz') ? 2 : 1; };
+        const afterKaz = () => { const prev = last.get(unit.ownerId); return !!prev && prev !== unit && hasPower(prev, 'kazimierz'); };
         battle.on('deploy', ({ unit: u }) => {
           if (u !== unit || !(sc > 0)) return;
-          unit.mem.nearlDawnTimes = kazTimes();
-          dawn(unit.mem.nearlDawnTimes);
+          unit.mem.nearlDawnCombo = afterKaz();
+          dawn(unit.mem.nearlDawnCombo);
         }, { owner: unit });
         // module “骑士家族”: "…及首次被击倒时" — the burst again when the trait keeps her standing
-        battle.on('nearl2:knockdown', ({ unit: u }) => { if (u === unit && sc > 0) dawn(unit.mem.nearlDawnTimes ?? 1); }, { owner: unit });
+        battle.on('nearl2:knockdown', ({ unit: u }) => { if (u === unit && sc > 0) dawn(!!unit.mem.nearlDawnCombo, num(chess?.module?.level) >= 3); }, { owner: unit });
       } },
       { install(battle, unit) { // 破晓
         const p = num(t1.def_penetrate);

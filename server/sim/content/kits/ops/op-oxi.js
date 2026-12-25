@@ -245,8 +245,8 @@ export default {
             const on = t ? battle.enemiesInKeys([r * COLS + c], unit, GROUND) : [];
             if (!on.length) { skill.strikeNoTarget(); return; }
             for (const e of on) {
+              battle.applyStatus(e, 'fear', { duration: num(b1.fear), source: unit });   // (`_activeBuffs`: before the damage)
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(b1.atk_scale, 1) * unit.s.atkScaleMul, type: 'arts', isAttack: true, isSkill: true, tags: ['skill', 'oxi:s1'] });
-              if (e.alive) battle.applyStatus(e, 'fear', { duration: num(b1.fear), source: unit });
             }
           } },
         // S2 阂断骤雪: NeverTrigger — the guard manager (installed below) casts it on an attack she takes
