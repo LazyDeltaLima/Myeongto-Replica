@@ -1,21 +1,16 @@
 // test/sim/bossfield.browser.test.js — the Final Assault / Hidden Core fields in the BROWSER sim (DESIGN §14: the
 // clients simulate the boss fields; the server re-simulates them for SP_VERIFY and takeovers). A real bot co-op match
-// (终极, seed 22 since 0.1.1 — the bots and the rules of 0.1.1 play seed 12 to boards without a 麻痹 or a 剑 / 锤
-// transfer on every field, and seed 14 since the 22-match R11 drafts to boards without a 麻痹; seed 22's pair fields
-// carry 奥术 and 剑 / 锤 transfers) is played to the Hidden Core
-// with every active bond at the official 999 layers (DESIGN §20.12); its four captured boss specs (R14 假想敌：胄 boss_1, R15 隐秘核心 boss_8) run to
-// the end in Node and in headless Chrome through the client's own loader (public/js/battle/runner.js loadBrowserSim)
-// with the field's LocalBossPool, and must give the same result digest, the same pool and the same fx per kind.
+// (终极, seed 3) is played to the Hidden Core with every bond at the official 999 layers (DESIGN §20.12) from the boss
+// round on; its four captured boss specs (R14 假想敌：胄 boss_1, R15 隐秘核心 boss_8) run to the end in Node and in
+// headless Chrome through the client's own loader (public/js/battle/runner.js loadBrowserSim) with the field's
+// LocalBossPool, and must give the same result digest, the same pool and the same fx per kind.
 // The fields exercise the playtest-6b sim paths: 直接乘算 bonus sums (§20.10), one 奥术 instance per target
 // (applyStrongest), the drone 2 % links and the 剑 / 锤 / shell kit (§20.13), and 限伤 cancels (fx 'hitCap', §20.12).
 // 瘫痪 (fx 'palsy': a 麻痹 stack interrupts an enemy attack) is checked on the same four specs with a golden 催泪瓦斯 in
 // every operator's second slot (withTearGas), compared Chrome vs Node like the others: the bots' only 麻痹 had been one
 // 5 % 催泪瓦斯 on one operator — a single hit at 0.1.4, none since 0.2.0's enemy damage frame (WE1) re-timed every fight.
-// 限伤 (and 奥术, which the bots no longer draft either) likewise, on a third copy of the four whose first player fields a
-// fixed board of 999-layer heavy hitters
-// (withHeavyHitters): the bots' own hits of ≥ 300000 came from whatever 维多利亚 / 精准 / 奥术 mix they drafted — none
-// since 0.2.0's CB3 (the 受到攻击时 counters answer every damage instance) re-drafted seed 22, whose best hit is now
-// about half the limit; the cancel path itself is unchanged (the earlier captures still cancel the same hits).
+// 限伤 (and 奥术) likewise, on a third copy of the four whose first player fields a fixed board of 999-layer heavy hitters
+// (withHeavyHitters): the bots' own hits of ≥ 300000 come from whatever 维多利亚 / 精准 / 奥术 mix they drafted.
 //
 // Opt-in (starts Chrome): SIM_E2E=1 node --test test/sim/bossfield.browser.test.js   (or RENDER_E2E=1)
 // Run browser test files one at a time. Chrome path: $CHROME_PATH or the macOS default.
@@ -39,14 +34,18 @@ const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Conte
 const enabled = (process.env.RENDER_E2E === '1' || process.env.SIM_E2E === '1') && existsSync(CHROME);
 const skip = enabled ? false : 'set SIM_E2E=1 or RENDER_E2E=1 (needs Chrome)';
 // game seconds (Battle.runToEnd), a safety net only: every field must clear before it. The bots' boards follow the rules
-// of the whole match (seed 22): since 0.2.0's last fixes (GitHub #232 re-drafted the earlier rounds) the Hidden Core b1
-// board clears at about 511 s, its 催泪瓦斯 copy (the second item replaced) at about 619 s — twice that leaves room
+// of the whole match, so a rule change anywhere re-drafts them; seed 3's slowest field clears at about 223 s. When a field
+// stops clearing, first run the same captured spec on the older code: as long there too = the draft, not the battle
 const MAX_SECONDS = 1200;
 
-/** The boss / hidden specs of a 4-bot co-op match (终极, seed 22, boss_1 then boss_8), every active bond at 999. */
+/**
+ * The boss / hidden specs of a 4-bot co-op match (终极, seed 3, boss_1 then boss_8), every bond at 999 — the inactive ones
+ * too: the bots still change their boards after this point, and a bond that turns on then would fight with the handful of
+ * layers it had (seed 22's Hidden Core pair held 精准 at 12 and 奥术 at 0, and took about 1200 s).
+ */
 function captureBossSpecs() {
   const seats = [0, 1, 2, 3].map((i) => ({ seat: i, playerId: `ai_${i}`, name: `AI${i}`, isBot: true, connected: true }));
-  const h = makeMatch({ mode: 'coop', difficulty: 'ABYSS', seats, seed: 22, captureFrames: false, instant: false, clientCombat: true });
+  const h = makeMatch({ mode: 'coop', difficulty: 'ABYSS', seats, seed: 3, captureFrames: false, instant: false, clientCombat: true });
   const m = h.m;
   m.bossId = 'boss_1';
   m.hiddenBossId = 'boss_8';
@@ -62,7 +61,7 @@ function captureBossSpecs() {
       if (m.phase === PHASE.PREP && m.round === 1) for (const ps of m.players.values()) ps.lp = 400;
       if (m.phase === PHASE.PREP && m.round === m.gd.bossRound) {
         for (const ps of m.alivePlayers()) {
-          for (const id of m.gd.bondIds) if (ps.bonds[id] && ps.bonds[id].active) ps.layers[id] = BOND_LAYER_CAP;
+          for (const id of m.gd.bondIds) ps.layers[id] = BOND_LAYER_CAP;
           ps.recompute();
         }
       }
@@ -71,12 +70,18 @@ function captureBossSpecs() {
   }, { maxSteps: 8e6 });
   assert.equal(m.phase, PHASE.HIDDEN_CORE, 'the bots reached the Hidden Core');
   m.dispose();
+  for (const s of specs) {
+    for (const p of s.players) {
+      const short = Object.entries(p.bonds).filter(([, b]) => b.active && b.layers !== BOND_LAYER_CAP).map(([id, b]) => `${id} ${b.layers}`);
+      assert.deepEqual(short, [], `${s.kind} ${s.fieldId} ${p.playerId}: every active bond is at ${BOND_LAYER_CAP} layers`);
+    }
+  }
   return specs;
 }
 
 /**
  * A copy of `spec` where every operator carries a golden 催泪瓦斯 (攻击时有5%概率使目标获得一层麻痹) in its second slot —
- * two slots, as in the game: a 麻痹 source on every field whatever the bots drafted (seed 22's own was a single 5 % roll).
+ * two slots, as in the game: a 麻痹 source on every field whatever the bots drafted.
  */
 const TEAR_GAS = 'chess_item_5_01_e_b';
 function withTearGas(spec) {
@@ -198,9 +203,9 @@ describe('Final Assault / Hidden Core fields in the browser sim', { skip }, () =
     const sum = (rows, k) => rows.reduce((a, r) => a + (r.fx[k] || 0), 0);
     assert.ok(sum(heavy, 'hitCap') >= 1, `a 999-layer hit reached 300000 and was cancelled (限伤: ${heavy.map((r) => r.fx.hitCap || 0)} with the heavy hitters, ${sum(real, 'hitCap')} on the bots' own boards)`);
     assert.ok(sum(gassed, 'palsy') >= 1, `瘫痪 occurred with the 催泪瓦斯 (${gassed.map((r) => r.fx.palsy || 0)})`);
+    // (a board so strong that 假想敌：胄 falls within about 20 s sees none: seed 22's at 999 layers, hence seed 3)
     assert.ok(real.every((r) => r.hpLoss >= 1), `every field cost the leader 无来源 HP (drone links / 剑 · 锤 transfers: ${real.map((r) => r.hpLoss)})`);
-    // 奥术 on the bots' own boards or on the heavy-hitter copy (洛洛 + 深靛 = 奥术 2): seed 22's bots stopped drafting it
-    // when 0.2.0's last fixes re-drafted the earlier rounds
+    // 奥术 on the bots' own boards or on the heavy-hitter copy (洛洛 + 深靛 = 奥术 2): the bots do not draft it on every seed
     assert.ok([...real, ...heavy].some((r) => r.maxArcane === 1), `the leader carried 奥术 (bots' boards ${real.map((r) => r.maxArcane)}, heavy hitters ${heavy.map((r) => r.maxArcane)})`);
   });
 });
