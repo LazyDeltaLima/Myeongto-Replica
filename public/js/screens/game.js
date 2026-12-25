@@ -121,7 +121,7 @@ import { SIDE_BY } from '../render/projection.js';
 import {
   phaseMode, phaseBanner, isCombatPhase, showDeadPill, isBossPhase, bondLayersPaused, placementContext, placementRecords, canPlace, boardTargets, dropIntent,
   holdsBattleEnd, settleBattleEnd, roundResultBox,
-  snapHud, activeBubbles, shortcutFor, shortcutBlocked, closesOnFieldPress, closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, sortedPlayers,
+  snapHud, activeBubbles, shortcutFor, shortcutBlocked, closesOnFieldPress, closesOnOutsidePress, drawerClosesOnPress, openedFromWindow, windowCardGone, phaseTotalSeconds, homeFieldId, ownFieldId, normalizeSp, normalizePersonalChoice, pickWait, sortedPlayers,
   terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry,
   shopBlockReason, stageOverrides, effectiveStage, watchTarget, dropFailureReason,
   previewEnemyKey, prepCamera, prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, deployFoldsShop, deployFieldOf, fieldTile, panelSide, panelSlots, bondPopupPlace, unitLoadout, deployedRecord,
@@ -590,8 +590,10 @@ function MatchScreen() {
     if (penRef.current.on) { penRef.current.on = false; setPen(false); setCollapsed(penRef.current.collapsed); }
     view?.setCamera(kind, opts);
   }, [view]);
-  // 休整期 only; never while a piece is being placed (the wheel sits on a tile of the board camera)
-  const penAvail = phase === PHASE.PREP && !!view && viewKind !== 'loading';
+  // 休整期 only; never while a piece is being placed (the wheel sits on a tile of the board camera), nor while a 临界 pick
+  // is open, folded away or not (maintainer decision 2026-12-25; docs/rules/ui.md 「임계 고르기 화면」)
+  const penWait = pickWait(personalChoice);
+  const penAvail = phase === PHASE.PREP && !!view && viewKind !== 'loading' && !penWait;
   live.current.penAvail = penAvail;
   live.current.showShop = showShop;
   /** Pan to the enemy preview pen (on) or back to the camera in use before (off). */
@@ -2032,7 +2034,7 @@ function MatchScreen() {
       <${TopBar} pub=${pub} priv=${priv} total=${total} drawer=${drawer} myId=${myId} theme=${themePack} themeStill=${themeStill}
         onExit=${() => setExitOpen(true)} onDrawer=${(/** @type {string} */ t) => setDrawer((d) => (d ? null : t))} onReady=${toggleReady}
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}
-        pen=${pen} penAvail=${penAvail} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt} onTimerWarn=${timerCue}
+        pen=${pen} penAvail=${penAvail} penWait=${penWait} onPen=${togglePen} config=${gd.config} frozenAt=${frozenAt} onTimerWarn=${timerCue}
         pause=${canPause || paused ? { show: canPause, paused, busy: pauseBusy, onToggle: () => togglePause(!paused) } : null}
         live=${liveLpNow} spectator=${spectator} watchingOther=${watchingOther} effects=${watchingOther && field ? (field.effects ?? null) : priv?.effects}
         picks=${held} />

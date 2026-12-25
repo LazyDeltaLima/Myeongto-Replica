@@ -21,7 +21,8 @@ globalThis.fetch = async (url) => {
 };
 const { ChoiceView, ChoicePill, resolveSpCard } = await import('../../public/js/ui/choiceOverlay.js');
 const { GradeMark, PickArt, enemyCardText, enemyCardRounds, relicText } = await import('../../public/js/ui/ascensionPicks.js');
-const { normalizePersonalChoice, shopBlockReason } = await import('../../public/js/ui/gameLogic.js');
+const { normalizePersonalChoice, pickWait, shopBlockReason } = await import('../../public/js/ui/gameLogic.js');
+const { checkButtons } = await import('../../public/js/ui/hud.js');
 const { cardState } = await import('../../public/js/ui/teamPanel.js');
 const { ENEMY_CARDS, enemyCard } = await import('../../shared/ascensionCards.js');
 const { ASCENSION_RELICS, ENEMY_RELIC_COOP_NOTE, ascensionRelic } = await import('../../shared/ascensionRelics.js');
@@ -72,6 +73,9 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   let { priv, pub } = view();
   let sp = normalizePersonalChoice(pub, priv, 'p_0');
   assert.equal(sp.family, 'enemyCard');
+  // the enemy preview is off until both steps are done, and says which one is open (maintainer decision 2026-12-25)
+  const right = () => checkButtons({ pen: false, penAvail: !pickWait(sp), penWait: pickWait(sp), infoOpen: false }).right;
+  assert.deepEqual([right().grey, right().tip], [true, '请先选择敌人强化卡']);
   assert.equal(shopBlockReason('ready', { priv, editable: true }), '请先选择敌人强化卡');
   let tree = ChoiceView({ pub: { ...pub, deadline: Date.now() + 9000 }, sp, myId: 'p_0', solo: false, personal: true });
   assert.equal(text(find(tree, 'spov__name')[0]), '敌人强化');
@@ -94,6 +98,7 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
   ({ priv, pub } = view());
   sp = normalizePersonalChoice(pub, priv, 'p_0');
   assert.equal(sp.family, 'relic');
+  assert.deepEqual([right().grey, right().tip], [true, '请先选择藏品']);
   assert.equal(sp.taken, taken, 'the step row names the card taken');
   assert.equal(shopBlockReason('ready', { priv, editable: true }), '请先选择藏品');
   tree = ChoiceView({ pub: { ...pub, deadline: 0 }, sp, myId: 'p_0', solo: false, personal: true });
@@ -104,7 +109,12 @@ test('a real match: the enemy card, then the relic of its grade, each on its own
 
   assert.deepEqual(m.handle('p_0', { t: 'g.choice', idx: 0, choiceId: sp.id }), { ok: true });
   ({ priv, pub } = view());
-  assert.equal(normalizePersonalChoice(pub, priv, 'p_0'), null);
+  sp = normalizePersonalChoice(pub, priv, 'p_0');
+  assert.equal(sp, null);
+  assert.equal(right().grey, false);
+  assert.equal(pickWait({ family: 'bounty' }) ?? pickWait({ family: 'command' }), null, 'not for 教鞭 or 更换指令');
+  const game = readFileSync(path.join(ROOT, 'public/js/screens/game.js'), 'utf8');
+  assert.match(game, /const penWait = pickWait\(personalChoice\);\n\s+const penAvail = [^;]*&& !penWait;/, 'game.js: the 🔍 and its shortcut read it');
   assert.equal(shopBlockReason('ready', { priv, editable: true }), null);
   assert.equal(cardState(pub.players.find((p) => p.playerId === 'p_0')).action, null);
   m.dispose();

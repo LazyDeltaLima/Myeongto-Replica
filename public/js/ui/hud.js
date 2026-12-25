@@ -317,10 +317,11 @@ export function ReadyToggle({ priv, onToggle, busy, readyCount, total, pack = nu
 
 /**
  * Sprite + look of the two 🔍 HUD buttons for a state (pure; tested in test/ui/uiFixes.test.js).
- * @param {{ pen: boolean, penAvail: boolean, infoOpen: boolean }} st
+ * @param {{ pen: boolean, penAvail: boolean, penWait?: string | null, infoOpen: boolean }} st penWait: why it is off within
+ *   the 休整期 (gameLogic pickWait)
  * @returns {{ left: { sprite: string, back: boolean, label: string, tip: string }, right: { sprite: string, grey: boolean, label: string, tip: string } }}
  */
-export function checkButtons({ pen, penAvail, infoOpen }) {
+export function checkButtons({ pen, penAvail, penWait = null, infoOpen }) {
   const left = pen
     ? { sprite: 'btn_check_player_back', back: true, label: t('返回'), tip: t('返回战场') }
     : { sprite: infoOpen ? 'btn_check_player_unfold' : 'btn_check_player_normal', back: false, label: t('本局信息'), tip: t('本局信息（策略 / 禁用盟约 / 干员）') };
@@ -328,7 +329,7 @@ export function checkButtons({ pen, penAvail, infoOpen }) {
     ? { sprite: 'btn_check_enemy_unfold', grey: true, label: t('返回'), tip: t('返回') }
     : penAvail
       ? { sprite: 'btn_check_enemy', grey: false, label: t('敌方情报'), tip: t('查看即将迎击的敌方单位') }
-      : { sprite: 'btn_check_enemy_unfold', grey: true, label: t('敌方情报'), tip: t('休整期可以查看即将迎击的敌方单位') };
+      : { sprite: 'btn_check_enemy_unfold', grey: true, label: t('敌方情报'), tip: penWait || t('休整期可以查看即将迎击的敌方单位') };
   return { left, right };
 }
 
@@ -417,7 +418,7 @@ export function PauseButton({ paused, busy = false, onToggle }) {
  * Top bar.
  * @param {{ pub:Pub|null|undefined, priv:Bag|null|undefined, hud?:Bag|null, total:number|null, drawer:string|null, onExit:Function, onDrawer:(tab:string)=>void,
  *   onReady:(r:boolean)=>void, readyBusy?:boolean, readyCount?:number, playerCount?:number,
- *   pen?:boolean, penAvail?:boolean, onPen?:(on:boolean)=>void, config?: Bag|null, frozenAt?: number|null, onTimerWarn?: Function,
+ *   pen?:boolean, penAvail?:boolean, penWait?:string|null, onPen?:(on:boolean)=>void, config?: Bag|null, frozenAt?: number|null, onTimerWarn?: Function,
  *   pause?: { show: boolean, paused: boolean, busy?: boolean, onToggle: () => void } | null,
  *   live?: { pending: number, unite: boolean, left?: number|null } | null, myId?: string|null, spectator?: boolean,
  *   effects?: unknown[]|null, watchingOther?: boolean, theme?: import('./prefab/view.js').Pack|null, themeStill?: boolean,
@@ -430,7 +431,7 @@ export function PauseButton({ paused, busy = false, onToggle }) {
  *   live: the own battle's pending LP loss (liveLp): the tower shows lp with a −N tick, 联防中 during 联防;
  *     `left` (a leaker in 联防): its enemies still standing — the capsule's ×N tag
  */
-export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyCount, playerCount, pen = false, penAvail = false, onPen = () => {},
+export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onReady, readyBusy, readyCount, playerCount, pen = false, penAvail = false, penWait = null, onPen = () => {},
   config = null, frozenAt = null, pause = null, live = null, spectator = false, onTimerWarn, effects = null, myId = null, watchingOther = false,
   theme = null, themeStill = false, picks = null }) {
   const phase = pub?.phase;
@@ -462,7 +463,7 @@ export function TopBar({ pub, priv, hud, total, drawer, onExit, onDrawer, onRead
   const lowLp = (lp != null && lp - pending <= 5) || draining;
   const cap = matchLpCap(pub, config);
   const frozenSecs = Number.isFinite(frozenAt) ? remainAt(pub?.deadline, /** @type {number} */ (frozenAt)) : null;
-  const btn = checkButtons({ pen, penAvail, infoOpen: !!drawer });
+  const btn = checkButtons({ pen, penAvail, penWait, infoOpen: !!drawer });
   const onLeft = () => (pen ? onPen(false) : onDrawer('info'));
   const onRight = () => (pen ? onPen(false) : penAvail ? onPen(true) : null);
   // the exit button as the official panel_back (btn_exit); the mode badge over the ping beside it (盟约 too, maintainer

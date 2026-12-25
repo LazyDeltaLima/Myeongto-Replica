@@ -95,6 +95,9 @@ export const ASCENSION_STEPS = Object.freeze({
 /** The step of a choice `kind`, null for any other choice. @param {unknown} kind */
 export const ascensionStep = (kind) => (kind === 'enemyCard' || kind === 'relic' ? ASCENSION_STEPS[kind] : null);
 
+/** Why the enemy preview waits while a 临界 pick is open (as 准备 does), null otherwise. @param {{ family?: unknown } | null | undefined} choice normalizePersonalChoice's */
+export const pickWait = (choice) => { const step = ascensionStep(choice?.family); return step && t(step.wait); };
+
 /**
  * Adapt only the recipient's current PREP choice; never write it into the public draft.
  * @param {Pub | null | undefined} pub @param {Bag | null | undefined} priv @param {string} myId
