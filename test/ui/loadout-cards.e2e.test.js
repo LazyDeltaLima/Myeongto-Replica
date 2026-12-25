@@ -48,6 +48,8 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
     await page.evaluateOnNewDocument(() => {
       localStorage.setItem('sp.name', '卡片测试');
+      // the counts are the default season's (112 visible chess): the lobby would open the newest public one
+      localStorage.setItem('sp.pref.season', '"act2autochess"');
       localStorage.setItem('sp.pref.lang', '"zh"'); // the assertions read the Chinese names, whatever the browser's language
       // the 预先下载游戏资源 prompt (public/js/resources.js) would cover the bottom right: answered 以后再说
       localStorage.setItem('sp.pref.resources', JSON.stringify({ consent: 'later', at: Date.now() }));
@@ -130,7 +132,7 @@ describe('干员调配 卡片视图 (real server, headless Chrome)', { skip: !EN
       await page.click(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick .lo-q--skill[data-skill="0"]`);
       await page.waitForFunction((id) => JSON.parse(localStorage.getItem('sp.pref.loadout') || '{}').entries?.[id]?.skill === 0, {}, INSIDE);
       await clickSel(page, '.lo-top .lo-seg [data-quick="cult"]');
-      await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick--cult select`, { visible: true });
+      await page.waitForSelector(`.lo-op[data-chess="${INSIDE}"] .lo-op__quick--cult button[data-cult="potential"]`, { visible: true });
       await page.screenshot({ path: path.join(OUT, 'loadout-cards-quick.png') });
       assert.ok(await page.$(`.lo-op[data-chess="${INSIDE}"].is-changed .lo-op__mark`), 'the changed card is marked');
 

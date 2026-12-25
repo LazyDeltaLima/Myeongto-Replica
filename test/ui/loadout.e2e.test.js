@@ -54,6 +54,8 @@ describe('干员调配 overlay (real server, headless Chrome)', { skip: !ENABLED
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
     await page.evaluateOnNewDocument(() => {
       localStorage.setItem('sp.name', '调配测试');
+      // the assertions below are the default season's (data/chess.json): the lobby would open the newest public one
+      localStorage.setItem('sp.pref.season', '"act2autochess"');
       sessionStorage.setItem('sp.entered', '1');
     });
     await page.goto(`${base}/`, { waitUntil: 'domcontentloaded' });
@@ -157,6 +159,9 @@ describe('干员调配 overlay (real server, headless Chrome)', { skip: !ENABLED
       await page.keyboard.up('Shift');
       assert.equal(await focused(), 'loadout-io-pick', 'Shift+Tab wraps past the disabled import and hidden file input');
       const chooser = page.waitForFileChooser();
+      // the first wait turns the chooser interception on without waiting for it: a key sent right behind it can open the
+      // browser's own dialog instead. One round trip to the page, and the interception is on.
+      await page.evaluate(() => 0);
       await page.keyboard.press('Enter');
       await (await chooser).cancel();
       assert.ok(await page.$('.modal'), 'Enter acts on the file picker inside the dialog');
@@ -408,10 +413,17 @@ describe('干员调配 overlay (real server, headless Chrome)', { skip: !ENABLED
       }
     };
     check(await measure(['.lo-back', '.lo-top__right .btn', '.lo-search .field__input']));
-    // the list takes the whole width (no detail beside it below 1000 px); the quick choices are 40 px touch targets
+    // the list takes the whole width (no detail beside it below 1000 px); the quick choices are drawn 32 px tall with an
+    // unseen 44 px touch area around them (css/devices.css 「touch targets」, maintainer decision 2026-12-22)
     assert.equal(await page.$eval('.lo-detail-wrap', (el) => getComputedStyle(el).display), 'none');
-    const q = await page.$eval('.lo-card .lo-q--skill', (el) => { const b = el.getBoundingClientRect(); return [Math.round(b.width), Math.round(b.height)]; });
-    assert.ok(q[0] >= 40 && q[1] >= 40, `quick targets ${q}`);
+    const q = await page.$eval('.lo-card .lo-q--skill', (el) => {
+      el.scrollIntoView({ block: 'center' });
+      const b = el.getBoundingClientRect(), x = b.x + b.width / 2, y = b.y + b.height / 2;
+      // the points 21 px from the centre that a press would not give this button
+      const missed = [[-21, 0], [21, 0], [0, -21], [0, 21]].filter(([dx, dy]) => document.elementFromPoint(x + dx, y + dy)?.closest('.lo-q') !== el);
+      return { w: Math.round(b.width), h: Math.round(b.height), missed };
+    });
+    assert.ok(q.w >= 32 && q.h >= 32 && !q.missed.length, `quick targets ${JSON.stringify(q)}`);
     assert.equal(await page.evaluate(() => document.querySelector('.lo').scrollWidth > innerWidth + 1), false, 'no horizontal overflow');
     await page.tap('.lo-chip--t6');
     await page.waitForFunction(() => [...document.querySelectorAll('.lo-card')].every((c) => c.classList.contains('lo-card--t6')));
@@ -478,7 +490,8 @@ describe('干员调配 overlay (real server, headless Chrome)', { skip: !ENABLED
     await page.waitForSelector('.lo .lo-card', { visible: true, timeout: 15000 });
     await pickChess(page, '隐现');
     // between the skills and the modules, 精锐 shown first: the default module's numbers, the 3 × 4 range
-    assert.deepEqual(await page.$$eval('.lo-detail__body > .lo-sec > header h3', (els) => els.map((e) => e.firstChild.textContent)), ['潜能与练度', '技能', '局内数值', '模组']);
+    // (皮肤 sits above them only for an operator with skins in the downloaded data)
+    assert.deepEqual(await page.$$eval('.lo-detail__body > .lo-sec:not(.lo-sec--skin) > header h3', (els) => els.map((e) => e.firstChild.textContent)), ['潜能与练度', '技能', '局内数值', '模组']);
     const stats = await shownStats(page);
     assert.deepEqual(Object.keys(stats), ['生命上限', '攻击', '防御', '法术抗性', '攻击间隔', '阻挡数', '部署费用', '再部署']);
     assert.equal(stats['生命上限'], fmt((golden.statsBase.maxHp + mod.attr.maxHp) * T4.max_hp));
