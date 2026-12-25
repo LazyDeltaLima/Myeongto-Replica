@@ -1,15 +1,17 @@
 // server/sim/battle/hooks.js — Battle methods: the hook bus (on / off / offOwner / emit, the MAX_HOOK_DEPTH guard and
-// its chain diagnostics), the timers (after / every, run at the start of each tick) and the isolation of content
+// its chain diagnostics), the timers and the abilities' waits (after / every / awaitTurn, run in the coroutine turns: _runScheduled)
+// and the isolation of content
 // callbacks (_safe, _handlerError: a failing handler is skipped and counted; repeated engine errors end the battle as a
 // timeout).
 // Installed on Battle.prototype by server/sim/Battle.js (a method container: never instantiated; `this` is the battle).
 
 /** @import { Battle } from '../Battle.js' */
+/** @import { SkillRuntime } from '../skills.js' */
 /** @import { DeployEv, KillEv, DeathEv, SkillEv, StatusEv, BeforeStatusEv, HitEv, DamagedEv, AttackEv, FatalEv, HealEv, TickEv, BurstEv, LayerGainEv } from '../content/support/index.js' */
 /**
  * A timer of after / every (the battle's `_sched`); `cancel()` stops it (set on the record right after it is made).
  * @typedef {{ due: number, fn: (battle: Battle, s: Scheduled) => unknown, owner: unknown, interval: number, seq: number,
- *   cancelled: boolean, count?: number, holdsBattle: boolean, cancel: () => void }} Scheduled
+ *   cancelled: boolean, count?: number, holdsBattle: boolean, late: boolean, coroutine: boolean, cancel: () => void }} Scheduled — `late`: run after the units' ticks of its step (_runScheduled)
  * A hook's callback: the payload `emit` passes (content's own hooks pass their own) and the battle.
  * @typedef {(ctx: any, battle: Battle) => unknown} HookFn  any: a stored handler takes the payload of whichever hook it was registered on (on() types it per name)
  * The payloads of the engine's hooks (content/support/index.js), by name.
@@ -176,39 +178,71 @@ export class BattleHooks {
   // scheduling
 
   /**
-   * @param {number} seconds @param {Scheduled['fn']} fn @param {{ owner?: unknown, holdsBattle?: boolean }} [opts]
+   * Run `fn` in `seconds`: a battle coroutine's wait (_runScheduled). One set in the coroutine turn (`_inTurn`) counts its first
+   * frame in the next step's, so it runs in that turn of its step; any other counts the turn of the step it is set in, and runs
+   * before the units of its step. `late`: a wait for something the late tick of the step before its own brings (a clip's OnAttack
+   * event) runs in the turn of its step wherever it was set. `coroutine`: an ability's or a projectile's own wait, so what it makes
+   * before the units of a step acts in that step (bornStep); a kit's plain timer may stand for a thing of the units' line, and its
+   * shot waits for the next. `seq`: the place in the turn of a coroutine already begun (turnSeq).
+   * @param {number} seconds @param {Scheduled['fn']} fn @param {{ owner?: unknown, holdsBattle?: boolean, late?: boolean, coroutine?: boolean, seq?: number }} [opts]
    * @returns {Scheduled}
    * @this {Battle}
    */
   after(seconds, fn, opts = {}) {
-    const s = /** @type {Scheduled} */ ({ due: this.time + Math.max(0, Number(seconds) || 0), fn, owner: opts.owner ?? null, interval: 0, seq: ++schedSeq, cancelled: false, holdsBattle: !!opts.holdsBattle });
+    const wait = Math.max(0, Number(seconds) || 0);
+    const s = /** @type {Scheduled} */ ({ due: this.time + wait, fn, owner: opts.owner ?? null, interval: 0, seq: opts.seq ?? ++schedSeq, cancelled: false, holdsBattle: !!opts.holdsBattle, coroutine: !!opts.coroutine, late: opts.late ?? (this._inTurn && wait > TICK / 2) });
     s.cancel = () => { s.cancelled = true; };
     this._sched.push(s);
     return s;
   }
 
   /**
-   * @param {number} seconds @param {Scheduled['fn']} fn @param {{ owner?: unknown, immediate?: boolean }} [opts]
+   * @param {number} seconds @param {Scheduled['fn']} fn @param {{ owner?: unknown, immediate?: boolean, late?: boolean }} [opts] `late`: in the coroutine turn (after)
    * @returns {Scheduled}
    * @this {Battle}
    */
   every(seconds, fn, opts = {}) {
     const iv = Math.max(TICK, Number(seconds) || TICK);
-    const s = /** @type {Scheduled} */ ({ due: this.time + (opts.immediate ? 0 : iv), fn, owner: opts.owner ?? null, interval: iv, seq: ++schedSeq, cancelled: false, count: 0, holdsBattle: false });
+    const s = /** @type {Scheduled} */ ({ due: this.time + (opts.immediate ? 0 : iv), fn, owner: opts.owner ?? null, interval: iv, seq: ++schedSeq, cancelled: false, count: 0, holdsBattle: false, late: !!opts.late, coroutine: false });
     s.cancel = () => { s.cancelled = true; };
     this._sched.push(s);
     return s;
   }
 
-  /** @this {Battle} */
-  _runScheduled() {
-    if (!this._sched.length) return;
+  /** The place in the coroutine turn of an ability's wait that starts now (`after` opts.seq, awaitCast). @this {Battle} */
+  turnSeq() { return ++schedSeq; }
+
+  /** Skill `sk` waits for a stage of its cast (its begin clip, its strike, its end): _runScheduled asks it. @param {SkillRuntime} sk @this {Battle} */
+  awaitCast(sk) { if (!this._casts.includes(sk)) this._casts.push(sk); }
+
+  /**
+   * The client's coroutine turn (`CoroutineSimulator.SimulateTick`: after every object of the frame has ticked and the physics have
+   * run, before the animators' late tick), in the order the coroutines began: the timers and the abilities' waits that are over.
+   * What starts one meanwhile waits for the next turn at the least. It is run in two parts. `late`: after the units of the step
+   * (lifecycle.js step), for what was set in a coroutine turn or waits for a clip's event. The other: before the units of the
+   * next step, which is the same turn as the client sees it — what a unit's own tick set, whose first frame is the turn of that
+   * very step. docs/rules/sim.md 「전투 코루틴 차례」.
+   * @param {boolean} [late]
+   * @this {Battle}
+   */
+  _runScheduled(late = false) {
+    if (!this._sched.length && !this._casts.length) return;
     const now = this.time + 1e-9;
-    let due = this._sched.filter((s) => !s.cancelled && s.due <= now);
-    if (!due.length) { if (this._sched.some((s) => s.cancelled)) this._sched = this._sched.filter((s) => !s.cancelled); return; }
-    due.sort((a, b) => a.due - b.due || a.seq - b.seq);
-    for (const s of due) {
-      if (s.cancelled) continue;
+    /** @type {{ seq: number, s: Scheduled | null, sk: SkillRuntime | null }[]} */
+    const due = [];
+    let gone = false;
+    for (const s of this._sched) {
+      if (s.cancelled) gone = true;
+      else if (s.late === late && s.due <= now) due.push({ seq: s.seq, s, sk: null });
+    }
+    if (this._casts.length) {
+      this._casts = this._casts.filter((sk) => sk.waitSeq > 0);
+      for (const sk of this._casts) if (sk.waitDue(late)) due.push({ seq: sk.waitSeq, s: null, sk });
+    }
+    if (due.length > 1) due.sort((a, b) => a.seq - b.seq);
+    for (const { s, sk } of due) {
+      if (sk) { this._resumeCast(sk, late); continue; }
+      if (!s || s.cancelled) continue;
       if (s.interval > 0) {
         let n = 0;
         while (s.due <= now && !s.cancelled && n++ < 8) {
@@ -219,11 +253,28 @@ export class BattleHooks {
         if (s.due <= now) s.due = this.time + s.interval;
       } else {
         s.cancelled = true;
-        this._safe(() => s.fn(this, s), 'after', s.owner);
+        this._fromLine = !late && s.coroutine;
+        try { this._safe(() => s.fn(this, s), 'after', s.owner); } finally { this._fromLine = false; }
       }
     }
-    this._sched = this._sched.filter((s) => !s.cancelled);
+    // (an attack's OnAttack event also wakes the casts that waited for one: linkcast.js hearStrike)
+    if (late) for (const sk of this._casts.slice()) if (sk.waitDue(late)) this._resumeCast(sk, late);
+    if (gone || due.length) this._sched = this._sched.filter((s) => !s.cancelled);
   }
+
+  /** @param {SkillRuntime} sk @param {boolean} late @this {Battle} */
+  _resumeCast(sk, late) {
+    if (!sk.waitDue(late)) return;
+    this._fromLine = !late;
+    try { sk.resumeCast(); } catch (err) { this._internalError('resumeCast', err); } finally { this._fromLine = false; }
+  }
+
+  /**
+   * The step whose units' line what is made now came after (a projectile, a push): this one, or the one before for what a
+   * coroutine does before this step's units (_runScheduled).
+   * @this {Battle}
+   */
+  bornStep() { return this._stepping && !this._fromLine ? this.tickCount : this.tickCount - 1; }
 
   // =============================================================================================================
   // callback isolation and errors

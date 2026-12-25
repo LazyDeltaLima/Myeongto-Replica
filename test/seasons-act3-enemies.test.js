@@ -2097,7 +2097,7 @@ test('“喷射罐”: a 4 s arts channel of 3 hits (0.6, 1.6, 2.6 s), then 3 s 
     const atk = E3[key].stats.atk;
     assert.ok(hits.every((x) => Math.abs(x.n - atk) < 1e-6) && [...types].join() === 'arts', 'arts ATK × 1 (RES 0)');
     const at = hits.map((x) => x.at - hits[0].at);
-    for (const [i, want] of [[1, 1], [2, 2], [3, 7], [4, 8], [5, 9]]) assert.ok(Math.abs(at[i] - want) < 0.05, `hit ${i} at ${at[i].toFixed(3)} (${want})`);
+    for (const [i, want] of [[1, 1], [2, 2], [3, 7], [4, 8], [5, 9]]) assert.ok(Math.abs(at[i] - want) < (i < 3 ? 0.05 : 0.1), `hit ${i} at ${at[i].toFixed(3)} (${want})`);   // (the next channel: a search every 3 ticks)
     assert.ok(e.stats.attacks === 2, 'two attacks: one for each channel');
     const sig = h.eventsOf('fx').filter((x) => x[1] === 'enemySkill' && x[4]?.id === e.id).map((x) => [x[4].ability, x[4].n, x[4].dur, x[4].tgt]);
     const wid = h.b.allies()[0].id;
@@ -2294,7 +2294,8 @@ test('魂灵残迹: with a soul and a unit in its row / column (any distance), a
     const boost = (k) => 1 + Math.min(k * bb.atk_step, bb.atk_ladder * 1);
     assert.deepEqual(on.map((x) => (x.n / atk / bb.atk_scale).toFixed(4)), [0, 1, 2, 3, 4, 5, 6, 7].map((k) => boost(k).toFixed(4)));
     const steps = (s) => Math.round(s * 30);
-    assert.equal(steps(on[0].at - laser[0].at), 1, 'the first in its first turn, the step after it leaves');
+    // (a 0.2 s wait: it leaves before the units of the step that shows it — docs/rules/sim.md 「전투 코루틴 차례」)
+    assert.equal(steps(on[0].at - laser[0].at), 0, 'the first in its first turn');
     assert.deepEqual(on.slice(1).map((x, i) => steps(x.at - on[i].at)), Array(7).fill(31), 'again 31 turns after the last hit');
     assert.equal([...types].join(), 'arts');
   }

@@ -136,7 +136,7 @@ test('S2: attacks at attack@s2_atk_scale; each attack heals her attack@hp_ratio;
     begun(h, u);
     near(h.b.time - t0, S2_BEGIN, `${id}: the skill starts as the clip ends`, 0.05);
     assert.equal(seen.length, 0, `${id}: no attack during the clip`);
-    near(u.skill.timeLeft, rec(id, S2).duration, `${id}: its time after the clip`, 1e-3);
+    near(u.skill.timeLeft, rec(id, S2).duration, `${id}: its time after the clip`, 1 / 30 + 1e-3);   // (it starts before her tick of that step)
     assert.ok(h.runUntil(() => seen.length > 0, 4), `${id}: attacks`);
     assert.ok(h.b.time >= t0 + S2_BEGIN, `${id}: not during the clip`);
     near(seen[0] / u.s.atk, b2['attack@s2_atk_scale'], `${id}: its scale (the enemy's share is above hers: no T1)`, 1e-2);

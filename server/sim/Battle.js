@@ -207,6 +207,9 @@ export class Battle {
     this._pulled = /** @type {Unit[]} */ ([]);      // the enemies being pulled (battle/displacement.js _tickPulls)
     this._toRelease = /** @type {Unit[]} */ ([]);   // permanently removed units whose hooks / periodic timers are dropped at step end
     this._sched = /** @type {Scheduled[]} */ ([]);
+    this._casts = /** @type {import('./skills.js').SkillRuntime[]} */ ([]);   // the skills whose cast waits for a stage (battle/hooks.js awaitCast)
+    this._inTurn = false;     // in the coroutine turn after the units' ticks (battle/lifecycle.js step)
+    this._fromLine = false;   // in the part of the coroutine turn run before the units' ticks (battle/hooks.js bornStep)
     this._evq = /** @type {unknown[][]} */ ([]);
     this.projectiles = new ProjectileSystem(this);
     this._occ = new Array(ROWS * COLS).fill(null);

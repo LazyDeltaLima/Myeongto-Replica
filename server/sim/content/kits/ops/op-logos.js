@@ -199,8 +199,7 @@ export default {
         if (!t) continue;
         const atk = unit.s.atk;   // the ATK at the launch (_cacheAtkToActions)
         const at = t1From(battle, unit, t, faceTo);
-        // (his attack's strike fires it in the coroutine pass; 殁亡's kill, no `faceTo`, in his own turn)
-        bearShot(battle, shotRecord(unit, T1_EMIT), () => bear(battle, unit, t, atk, at), !!faceTo);
+        bearShot(battle, shotRecord(unit, T1_EMIT), () => bear(battle, unit, t, atk, at));
       }
     }
 

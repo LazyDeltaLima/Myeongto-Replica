@@ -117,7 +117,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK, BUFF_PRIO } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG } from './enemies/helpers.js';
+import { afterCast, stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -131,7 +131,7 @@ import { BOUNTY_KITS } from './enemies/bounty.js';
 import { LEADER_KITS } from './enemies/leaders.js';
 import { grantAbilities } from './enemies/grants.js';
 import { hypot } from '../detmath.js';
-import { SEARCH_TARGET_TICKS, enemyHasAttack, enemyCastStand, interruptEnemyCast, palsyInterrupt, enemyTurnToward, enemyFaceFront } from '../ai.js';
+import { SEARCH_TARGET_TICKS, enemyHasAttack, enemyCastStand, interruptEnemyCast, stillCasts, palsyInterrupt, enemyTurnToward, enemyFaceFront } from '../ai.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, shoot, attachShot, alliesInTiles,
@@ -452,11 +452,11 @@ function castSkill(b, e, a, k = null) {
   // (its target named only now: the turn as the cast starts — Battle._ev saw the payload before)
   if (p) enemyCastTurn(b, p);
   if (at > 1e-9) {
-    b.after(at - 1e-9, () => {
-      if (!e.alive || (k && (e.mem.ab.casting !== k || !(e.castLeft > 0) || e.castSwing))) return;
+    afterCast(b, e, s?.cast, at, () => {
+      if (!e.alive || (k && (e.mem.ab.casting !== k || !stillCasts(b, e) || e.castSwing))) return;
       const gone = !part && !(s && s.cast && s.cast.sel) && isUnit(aim) && !(aim.alive && aim.deployed);
       strikeOver(b, e, s, gone ? NO_TARGET : spell(part ?? /** @type {AbFn} */ (a.fire)));
-    }, { owner: e });
+    });
   } else if (part) spell(part);
 }
 

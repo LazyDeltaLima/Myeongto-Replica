@@ -75,6 +75,7 @@ import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_S
 import { SEARCH_TARGET_TICKS, attackSearch, castFace, noteAttackEnd, ownTileFoes } from './ai.js';
 import { atRootTile } from './body.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
+import { stopSteps } from './projectiles.js';
 import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
@@ -88,10 +89,10 @@ import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
  *   set: Set<number> | null }} TrigBox
  * A content trigger range (addTriggerRange): its entries are ally units, tile-key lists or `{ keys, profile }`.
  * @typedef {(battle: Battle, unit: Unit) => Iterable<any> | null | undefined} TriggerRangeFn — any: entries of three shapes told apart field by field (_extraTriggerSatisfied)
- * A `castHolds` / instant cast's stages (_tickCast).
- * @typedef {{ strikeAt: number | null, endAt: number, instant?: boolean, loose?: boolean, cut?: boolean }} CastStage
+ * A `castHolds` / instant cast's stages (_tickCast, _strikeCast); `late` / `seq`: its place in the coroutine turn (battle/hooks.js _runScheduled).
+ * @typedef {{ strikeAt: number | null, endAt: number, late: boolean, seq: number, instant?: boolean, loose?: boolean, cut?: boolean }} CastStage
  * A 'state' cast playing its begin clip (_beginCast).
- * @typedef {{ until: number, reason: string, free: boolean }} BeginCast
+ * @typedef {{ until: number, reason: string, free: boolean, late: boolean, seq: number }} BeginCast
  * The ctx a SkillSpec callback gets (header): the battle, the unit, the skill, its blackboard and the call's own fields.
  * @typedef {{ battle: Battle, unit: Unit, skill: SkillRuntime, bb: Record<string, any>, [key: string]: any }} SkillCtx — any: a kit's blackboard and its call fields are read field by field across the kits
  */
@@ -490,12 +491,8 @@ export class SkillRuntime {
     if (this.noSkill) return;
     if (this.kind !== 'passive' && this.sp > this.spCost) this._normalize();
     if (this._begin) { this._tickBegin(); return; }
-    if (this._castStage?.instant) this._tickCast();   // (the instant skill itself has ended)
+    if (this._castStage?.instant || (this._castStage && this.active)) this._tickCast();   // (an instant skill itself has ended)
     if (this.active && this.kind !== 'passive') {
-      if (this._castStage) {
-        this._tickCast();
-        if (!this.active) return;
-      }
       if (this.spec.onTick) this._call('onTick', { dt });
       // (`durationAfterCast`: the skill's buff comes after its cast in a sequence group, 森蚺 S3: its time starts as that clip's action ends. The
       // group's cooldown timer runs from the cast and a stun leaves it alone, so a stun does not bring the end forward: `Ability.FinishIfNot`)
@@ -1139,13 +1136,14 @@ export class SkillRuntime {
     const u = this.unit;
     // (a 'state' cast leaves the born state: see _startSkill)
     if (/** @type {number} */ (u.bornUntil) > b.time) u.bornUntil = b.time;
-    this._begin = { until: b.time + begin, reason, free };
+    this._begin = { until: b.time + begin, reason, free, late: b._inTurn, seq: b.turnSeq() };
+    b.awaitCast(this);
     this._enterSkillState({ action: begin });
     u.skillAnimUntil = Math.max(u.skillAnimUntil ?? -Infinity, b.time + SKILL_ANIM_WINDOW);
     this._evOn(reason, begin);
   }
 
-  /** The begin clip of a cast, in its unit's tick (after its attack update, as the client's coroutine resumes in `SimulateTick`). */
+  /** The begin clip of a cast, in its unit's tick: what cuts it. Its end comes in the coroutine turn (resumeCast). */
   _tickBegin() {
     const g = /** @type {BeginCast} */ (this._begin);   // (tickActive calls it while one plays)
     const u = this.unit;
@@ -1156,9 +1154,30 @@ export class SkillRuntime {
       this._begin = null;
       this._call('onBeginLost');
       b._ev(['skill', u.id, 0]);
-      return;
     }
-    if (b.time + 1e-9 < g.until) return;
+  }
+
+  /** The place in the coroutine turn of the cast's wait (0: it waits for nothing). */
+  get waitSeq() { return this._begin?.seq ?? this._castStage?.seq ?? 0; }
+
+  /** Whether a stage of the cast is due now, in this part of the coroutine turn (battle/hooks.js _runScheduled). @param {boolean} late */
+  waitDue(late) {
+    const now = this.battle.time + 1e-9;
+    if (this._begin) return this._begin.late === late && this._begin.until <= now;
+    const c = this._castStage;
+    return !!c && c.late === late && (c.strikeAt ?? c.endAt) <= now;
+  }
+
+  /**
+   * A wait of the cast is over: its begin clip's (the skill starts), or a stage's of its skill ability (_strikeCast). The ability does
+   * not ask about its owner's state then (`AbilityStandard._DoCast`): a stun that came after the unit's tick of this step cuts
+   * nothing before the next one (_tickBegin, _tickCast); leaving the field ends its coroutines (`Entity.OnFinish`).
+   */
+  resumeCast() {
+    const u = this.unit;
+    if (!u.alive || !u.deployed) { this._begin = null; this._castStage = null; return; }
+    const g = this._begin;
+    if (!g) { this._strikeCast(); return; }
     this._begin = null;
     this._spend(g.free);
     this._startSkill(g.reason, true);
@@ -1216,10 +1235,7 @@ export class SkillRuntime {
       this._enterSkillState(t);
       this._durationFrom = b.time + t.action;
       this._castLost = false;
-      if (this.spec.onStrike || this.spec.onCastEnd) {
-        this._castStage = { strikeAt: b.time + t.strike, endAt: b.time + t.action };
-        this._tickCast();
-      }
+      if (this.spec.onStrike || this.spec.onCastEnd) this._castStage = this._stage(t);
     } else if (this.isTimed && this.active) {
       this._call('onStrike');
       if (this.active) this._call('onCastEnd');
@@ -1241,20 +1257,31 @@ export class SkillRuntime {
    * Any other cast — no clip, no Skill state ('free'), no animated ability at all — waits too, one frame at the least (`loose`):
    * every ability waits before its spell, an animated one for its OnAttack event or its `_preDelay` in whole fixed frames
    * (`AsyncUtil.WaitWhileForFixedSeconds` / `WaitForFixedSeconds`: max(1, round(time ÷ frame))), a buff-only or empty one
-   * (`ActiveBuffAbility` without `_waitForCasting`, `EmptyAbility`) for one fixed update. The effect comes in the unit's own
-   * tick, as a clip's does [ASSUMED·engine internals: the client resumes the ability after every unit of that frame has ticked].
+   * (`ActiveBuffAbility` without `_waitForCasting`, `EmptyAbility`) for one fixed update. The effect comes in the coroutine turn
+   * (resumeCast), after every unit of its frame has ticked.
    * docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「주문은 시전 한 프레임 뒤부터」.
    */
   _instantStrike() {
     const b = this.battle;
     const t = this.castTiming();
-    if (this.cast?.mode === 'state' && this.cast.dur > 0 && /** @type {number} */ (this.unit.skillStateUntil) > b.time) {
-      this._castStage = { strikeAt: b.time + t.strike, endAt: b.time + t.action, instant: true };
-      this._tickCast();
-    } else {
-      const at = b.time + Math.max(TICK, t.strike);
-      this._castStage = { strikeAt: at, endAt: at, instant: true, loose: true };
+    const c = this._castStage = this._stage(t);
+    c.instant = true;
+    if (!(this.cast?.mode === 'state' && this.cast.dur > 0 && /** @type {number} */ (this.unit.skillStateUntil) > b.time)) {
+      c.loose = true;
+      c.endAt = /** @type {number} */ (c.strikeAt);
     }
+  }
+
+  /**
+   * The stages of a cast timed `t` that starts now: its strike in whole frames, one at the least — an event's in the step after the
+   * late tick that brings it, a wait's `stopSteps` coroutine turns on —, its action's end.
+   * @param {{ action: number, strike: number, event?: boolean }} t
+   * @returns {CastStage}
+   */
+  _stage(t) {
+    const b = this.battle, late = !!t.event || b._inTurn;
+    b.awaitCast(this);
+    return { strikeAt: b.time + (t.event ? Math.max(TICK, t.strike) : stopSteps(t.strike) * TICK), endAt: b.time + t.action, late, seq: b.turnSeq() };
   }
 
   /** The view's skill off of an instant cast whose effect has come or been lost. */
@@ -1334,14 +1361,16 @@ export class SkillRuntime {
    * `max`] as an attack's (ai.js attackTiming): `action` = scale × clip (no clip known: `t`), `strike` = its OnAttack
    * frame × scale (`wait` off: `pre` × scale; no OnAttack frame: the action's end, or the Born clip's event a clipless ability
    * cast at the deployment hears before that: `hear`). No skill ability: all 0. `scale`: the
-   * clip's (`m_animScale`, the clip plays at 1 / scale; 1 without a clip).
-   * @param {{ action: number, strike: number, cooldown: number, scale?: number }} [out]
-   * @returns {{ action: number, strike: number, cooldown: number, scale?: number }}
+   * clip's (`m_animScale`, the clip plays at 1 / scale; 1 without a clip). `event`: the strike waits for a clip's OnAttack event, not
+   * for a time.
+   * @param {{ action: number, strike: number, cooldown: number, scale?: number, event?: boolean }} [out]
+   * @returns {{ action: number, strike: number, cooldown: number, scale?: number, event?: boolean }}
    */
   castTiming(out = { action: 0, strike: 0, cooldown: 0, scale: 1 }) {
     const c = this.cast;
     const iv = this.unit.s?.interval > 0 ? this.unit.s.interval : 0;
     out.scale = 1;
+    out.event = false;
     if (!c || c.time == null) { out.action = 0; out.strike = 0; out.cooldown = 0; return out; }
     const k = this.castClip, dur = k ? k.dur : c.dur, hit = k ? k.hit : c.hit;
     const t = c.time === 1 ? (dur ?? 0) : c.time === 2 || c.time === 3 ? c.cd : iv;
@@ -1353,7 +1382,11 @@ export class SkillRuntime {
       action = c.hold ? t : scale * dur;
       strike = c.wait ? (hit != null ? hit * scale : action) : Math.min(action, c.pre * scale);
       out.scale = scale;
-    } else strike = Math.min(action, c.wait ? c.hear ?? action : c.pre);
+      out.event = !!c.wait && hit != null;
+    } else {
+      strike = Math.min(action, c.wait ? c.hear ?? action : c.pre);
+      out.event = !!c.wait && c.hear != null && c.hear < action;
+    }
     out.action = action;
     out.strike = strike;
     out.cooldown = t;
@@ -1435,7 +1468,8 @@ export class SkillRuntime {
   }
 
   /**
-   * The stages of a `castHolds` cast, in its unit's tick: the skill clip's OnAttack frame (`AbstractAnimatedAbility` waits for it,
+   * What cuts the stages of a `castHolds` / instant cast, in its unit's tick (the client's state machine). The stages come in the
+   * coroutine turn (_strikeCast): the skill clip's OnAttack frame (`AbstractAnimatedAbility` waits for it,
    * `_waitForAttackEvent`), then the clip's end (the next ability of a sequence group, `_extraActionEvent` ON_CAST_END). A stun, freeze
    * or sleep ends the Skill state (`SkillState.OnTick` → `OnExit` → `BasicSkill.InterruptIfNot` → `Ability.InterruptIfNot`): what has
    * not come yet is lost, as an interrupted swing's strike is — and the skill runs on: `BasicSkill.OnTick` ends it when the ability stops
@@ -1446,17 +1480,9 @@ export class SkillRuntime {
   _tickCast() {
     const c = /** @type {CastStage} */ (this._castStage);   // (tickActive calls it while one runs)
     const u = this.unit;
-    const now = this.battle.time + 1e-9;
     if (c.loose) {
-      if (now < /** @type {number} */ (c.strikeAt)) return;
-      this._castStage = null;
       // (a Skill state the unit was thrown out of takes its ability along: `SkillState.OnExit`; a cast outside that state runs on)
-      if (this.cast?.mode === 'state' && !u.canAct) { this._call('onCastCut'); return; }
-      // (the ability casts on for the frame after its spell: the SP stays held this tick and the next — _spHeld)
-      if (this._castHeld !== Infinity) this._castHeld = Math.max(/** @type {number} */ (this._castHeld), this.battle.time + 2 * TICK);
-      this.active = true;   // (its effect is the skill's, as below)
-      this._call('onStrike');
-      this.active = false;
+      if (this.cast?.mode === 'state' && !u.canAct) { this._castStage = null; this._call('onCastCut'); }
       return;
     }
     if (!c.cut && (!u.canAct || /** @type {number} */ (u.skillStateUntil) < c.endAt - 1e-9)) {
@@ -1474,6 +1500,24 @@ export class SkillRuntime {
       }
       if (c.strikeAt != null) c.strikeAt = c.endAt;
     }
+  }
+
+  /** The stages of the cast that are due (_tickCast), in the coroutine turn: its strike, its action's end. */
+  _strikeCast() {
+    const c = this._castStage;
+    if (!c) return;
+    const u = this.unit;
+    const now = this.battle.time + 1e-9;
+    if (c.loose) {
+      this._castStage = null;
+      // (the ability casts on for the frame after its spell, up to the next coroutine turn: the unit's tick before it holds the SP — _spHeld)
+      if (this._castHeld !== Infinity) this._castHeld = Math.max(/** @type {number} */ (this._castHeld), this.battle.time + (c.late ? 2 : 1) * TICK);
+      this.active = true;   // (its effect is the skill's, as below)
+      this._call('onStrike');
+      this.active = false;
+      return;
+    }
+    if (!c.instant && !this.active) { this._castStage = null; return; }
     if (c.strikeAt != null && now >= c.strikeAt) {
       c.strikeAt = null;
       if (c.instant) {

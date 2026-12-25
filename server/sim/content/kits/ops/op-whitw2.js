@@ -195,19 +195,24 @@ function whitw2(bb, chess, def) {
     };
     return {
       attack: { funnelMul: null, hits: 1 },   // her own shot: ATK × 1.0 arts on one enemy by her attack's own selector, no attached drone
-      onStart({ unit }) { unit.mem.freeDrones = []; },
+      onStart({ battle, unit }) {
+        unit.mem.freeDrones = [];
+        // her attack event: the same coroutine turn ends the wait of the drones cast with hers, their projectiles start with her shot
+        if (o.swing) unit.mem.droneEar = battle.on('attackEvent', (/** @type {{ unit: Unit }} */ c) => {
+          if (c.unit !== unit) return;
+          for (const d of unit.mem.freeDrones ?? []) if (d.cast) fire(battle, unit, d);
+        }, { owner: unit });
+      },
       onTick({ battle, unit, dt }) {
         /** @type {FreeDrone[] | null} */
         const D = unit.mem.freeDrones;
         if (!D) return;
         for (const n = o.count(unit); D.length < n;) D.push({ i: D.length, lock: null, at: 0, cd: 0, period: 0, rest: 0, cast: null, due: 0 });
-        // her attack event this step: the same frame's coroutine pass ends the drones' wait with hers, their projectiles start with her shot
-        const event = battle.time <= unit.attackEventAt + 1e-9;
         // the drones out: each its own projectile, ticking whatever she does (her stun / 缴械 / silence stop none)
         for (const d of D) {
           if (unit.mem.freeDrones !== D || !unit.alive) return;
           d.rest = restoreLeft(d.rest, dt);
-          if (d.cast && (event || battle.time + 1e-9 >= d.due)) fire(battle, unit, d);
+          if (d.cast && battle.time + 1e-9 >= d.due) fire(battle, unit, d);
           const t = d.lock;
           if (!t || droneWaits(battle, d)) continue;
           if (!fits(battle, unit, t)) {
@@ -227,7 +232,9 @@ function whitw2(bb, chess, def) {
           d.due = battle.time + unit.s.interval;
         }
       },
-      onEnd({ unit }) {
+      onEnd({ battle, unit }) {
+        if (unit.mem.droneEar) battle.off(unit.mem.droneEar);
+        unit.mem.droneEar = null;
         for (const d of unit.mem.freeDrones || []) if (d.lock) stop(unit, d, -1);
         unit.mem.freeDrones = null;
       },

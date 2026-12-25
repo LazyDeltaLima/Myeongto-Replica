@@ -231,23 +231,21 @@ function tickAlly(b, u, dt) {
   }
   syncAllyCombat(u);
   if (u.swing) {
-    u.swing.left = attackCountdown(u.swing.left, dt);
-    if (u.swing.left > 0) return;
-    const turn = u.swing.turn;
-    allyStrike(b, u, prof);
-    // a turn whose strike ends its cast (猎手's Reload, 丰川祥子's RangedAlways note: no OnAttack, the cast's end) leaves the
-    // attack group ready in this same tick, as a swing whose recovery ends now does: the next check runs on
-    if (!turn || u.swing || u.castLeft > 0 || !u.alive || !u.deployed || !u.canAct) return;
-    prof = effectiveProfile(u);
+    // (its strike was due and did not come: the mode it was cast in was gone — allyStrikeTurn)
+    if (u.swing.due) cutAllySwing(u);
+    else {
+      u.swing.left = attackCountdown(u.swing.left, dt);
+      awaitStrike(b, u, u.swing);
+    }
+    return;
   }
   // the born state of a deployment (constants.js BORN_TIME): the client's `BornState` goes to IDLE only when it ends, so
   // no attack starts before — the attack cooldown runs meanwhile
   if (b.time < (u.bornUntil ?? -Infinity) - 1e-9) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
   // the Skill state of a skill cast (skills.js _paceInstant, 'state'): no attack until its skill ability ends — the
   // attack cooldown keeps running meanwhile (and the unit has left its attack state)
-  // (a stage of the cast still to come: on the clip's last tick the skill ticks after this — it may move the unit, skills.js _tickCast)
-  // (a begin clip's last tick: the skill starts after this, in its tick — skills.js _tickBegin)
-  if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || (sk?._castStage && !sk._castStage.cut) || sk?._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
+  // (a stage of the cast still to come, or a begin clip's last tick: they come in the coroutine turn after this — skills.js resumeCast)
+  if (/** @type {number} */ (u.skillStateUntil) > b.time + 1e-9 || (sk?._castStage && !sk._castStage.cut && !(sk._castStage.loose && sk.cast?.mode !== 'state')) || sk?._begin) { u.atkSpell = 0; u.atkIdleAt ??= b.time; return; }
   // entering the COMBAT state (from ATTACK, IDLE, or back from a state that left it: a stun, a skill, the born state)
   // casts a first attack only when the combat ability is ready right then (`Character.States.CombatState.OnEnter`: its
   // `get_combat.isReady` → `_NextCombatOrExit(true)`, else nothing — the swing waits for `OnTick`'s
@@ -327,7 +325,7 @@ function tickAlly(b, u, dt) {
   // the registered replacement, the skill ability, so the swing is that ability's (replacementTiming) — not the attack's
   // clip, and no begin clip of the attack's ThreePart component; the cooldown stays the attack interval below
   const repl = replacementTiming(u, prof, sk);
-  if (repl) { t.strike = repl.strike; t.action = repl.action; t.begun = false; t.scale = /** @type {number} */ (repl.scale); t.from = null; }
+  if (repl) { t.strike = repl.strike; t.action = repl.action; t.begun = false; t.scale = /** @type {number} */ (repl.scale); t.from = null; t.event = repl.event; }
   u.atkSpell = state;
   u.atkIdleAt = null;
   u.atkMode = mode;
@@ -357,7 +355,7 @@ function tickAlly(b, u, dt) {
   // `k` as it starts (this event's 11th field), `strikeK` as it strikes (its 'atk' events' 9th)
   /** @type {import('./damage.js').SoundKeys | null} */
   let k = null, strikeK = null;
-  let signal = null, strike = t.strike, action = t.action;
+  let signal = null, strike = t.strike, action = t.action, swingEvent = !!t.event;
   // the clips the sim timed this swing on that the view cannot pick from its roles — the 13th / 14th fields, as clip names
   // (render/spine.js swing): `clip` the skill ability's of a 'replace' cast's swing (the cast record's clip, `cast.full`'s when
   // the cast spent a full bar: SkillRuntime.castClip — 斥罪 S1 plays Attack or Skill_1_Attack, 锏 S1 Skill_1, not the role's
@@ -381,7 +379,7 @@ function tickAlly(b, u, dt) {
     if (c.timing) {
       u.atkClip = null; u.atkEnd = null;
       swClip = null; swFrom = null;
-      strike = c.timing.strike; action = c.timing.action;
+      strike = c.timing.strike; action = c.timing.action; swingEvent = strike < action;
       swingEv[2] = roundMs(strike);
       offFrame = null;
       u.atkCd = c.timing.cooldown;
@@ -427,8 +425,7 @@ function tickAlly(b, u, dt) {
   if (link?.link?.bare) { if (!signal) openBareCast(b, u, link.link, action); }
   else if (link?.link) openLinkCast(b, u, link.link, /** @type {number} */ (link.dur), false);
   // (`noT`: the attack ability's `_allowNoTarget` — of a 'replace' cast taken as an attack override, its skill ability's)
-  u.swing = { left: strike, targets, sel: t.sel, noT: repl ? !!sk?.cast?.noT : !!t.noT, isSkill: !!prof.isSkill, signal, k: strikeK, prof };
-  if (!(strike > 1e-9)) allyStrike(b, u, prof);
+  startSwing(b, u, { left: strike, event: swingEvent, targets, sel: t.sel, noT: repl ? !!sk?.cast?.noT : !!t.noT, isSkill: !!prof.isSkill, signal, k: strikeK, prof }, prof);
 }
 
 /**
@@ -452,14 +449,14 @@ function startReplacement(b, u, sk) {
   u.atkCast = true;   // (`Character.get_attack` is the replacement: the attack state's cast all the same)
   u.atkCastSkill = true;
   u.castLeft = t.action;
-  u.swing = { left: t.strike, targets: null, sel: 0, isSkill: true, replace: sk, prof: null };
+  const event = !!t.event;
   sk.beginReplacement(t.action);
   castFace(b, u, sk.cast, sk);
   // the owner-side effects its prefab gives as the skill ability's cast starts (BuffToOwner / ActionToOwner on
   // ON_CAST_START, the kit's onCastStart — 伺夜 S1 / S2's DP and pack effects): now, not at the strike (fireReplacement →
   // onStart / onStrike). A swing cut before its strike keeps them (docs/rules/sim.md 「즉발 스킬의 시전」)
   sk._call('onCastStart');
-  if (!(t.strike > 1e-9)) allyStrike(b, u, effectiveProfile(u));
+  startSwing(b, u, { left: t.strike, event, targets: null, sel: 0, isSkill: true, replace: sk, prof: null }, effectiveProfile(u));
 }
 
 const REPL_T = { action: 0, strike: 0, cooldown: 0, scale: 1 };
@@ -508,7 +505,8 @@ function offFrameScale(rec, ranged, scale) {
  * @param {Battle} b @param {Unit} u @param {import('./units.js').AttackTurn} turn
  */
 function startTurn(b, u, turn) {
-  const { strike, action } = turn.time ?? attackTiming(u, TIMING, false, false, turn.clip ?? null);
+  const own = turn.time ? null : attackTiming(u, TIMING, false, false, turn.clip ?? null);
+  const { strike, action } = /** @type {{ strike: number, action: number }} */ (turn.time ?? own), event = !!own?.event;
   u.atkMode = attackModeOf(u);
   u.atkSpell = u.atkSpell || (u.atkCombat ? 2 : 1);
   u.atkChanged = !!turn.first;
@@ -521,9 +519,8 @@ function startTurn(b, u, turn) {
   u.atkCast = true;
   u.atkCastSkill = false;
   u.castLeft = action;
-  u.swing = { left: strike, targets: null, sel: 0, turn };
   turn.start?.({ strike, action });
-  if (!(strike > 1e-9)) allyStrike(b, u, effectiveProfile(u));
+  startSwing(b, u, { left: strike, event, targets: null, sel: 0, turn }, effectiveProfile(u));
 }
 
 /**
@@ -694,9 +691,68 @@ function cutSwing(u) {
 export function laterSpell(b, u, delay, fn) {
   const cuts = u.castCuts, seq = u.deploySeq, mode = attackModeOf(u);
   return b.after(stopSteps(delay) * TICK, () => {
-    if (!u.alive || !u.deployed || u.hidden || u.deploySeq !== seq || u.castCuts !== cuts || !u.canAct || u.s.flags.disarm || attackModeOf(u) !== mode) return;
+    // (a stun or a 缴械 cuts the attack in the unit's next tick, not before: tickAlly, `castCuts`)
+    if (!u.alive || !u.deployed || u.deploySeq !== seq || u.castCuts !== cuts || attackModeOf(u) !== mode) return;
     fn(b);
-  }, { owner: u });
+  }, { owner: u, coroutine: true });
+}
+
+/**
+ * Swing `sw` of operator / summon `u` starts. One whose strike has no wait (no timing record) strikes at once.
+ * @param {Battle} b @param {Unit} u @param {Omit<Swing, 'seq'>} sw @param {AttackProfile} prof
+ */
+function startSwing(b, u, sw, prof) {
+  if (!beginSwing(b, u, sw)) allyStrike(b, u, prof);
+}
+
+/** Put swing `sw` on unit `u` (startSwing, enemyAttack); false: its strike is now. @param {Battle} b @param {Unit} u @param {Omit<Swing, 'seq'>} sw */
+function beginSwing(b, u, sw) {
+  const s = u.swing = /** @type {Swing} */ (sw);
+  s.seq = b.turnSeq();
+  if (s.event) return true;
+  if (!(s.left > 1e-9)) return false;
+  s.left = stopSteps(s.left) * TICK;
+  awaitStrike(b, u, s);
+  return true;
+}
+
+/**
+ * The strike of swing `sw`, set in the coroutine turn it comes in once that is this step's (the client resumes an ability's wait there:
+ * battle/hooks.js _runScheduled, docs/rules/sim.md 「전투 코루틴 차례」). A clip's OnAttack event comes in the late tick of the step
+ * before — the clip starts in that of the step the swing starts in —, so the strike is `left` whole ticks on, after the units; a wait
+ * counts the turn of the step it starts in, so it is over in the turn one tick earlier, before the units of the next step.
+ * @param {Battle} b @param {Unit} u @param {Swing} sw
+ */
+function awaitStrike(b, u, sw) {
+  if (sw.left > (sw.event ? 0 : TICK + 1e-9)) return;
+  sw.due = true;
+  const strike = () => {
+    if (u.swing !== sw || !u.alive) return;
+    if (u._dirty) u._recalc();
+    if (u.side === 'enemy') enemyStrikeTurn(b, u);
+    else allyStrikeTurn(b, u);
+  };
+  b.after(sw.event ? 0 : TICK, strike, { owner: u, late: sw.event, coroutine: true, seq: sw.seq });
+}
+
+/**
+ * An operator's / summon's swing strikes in the coroutine turn. Its ability does not ask about its owner's state (`AbilityStandard._DoCast`:
+ * a stun of this step cuts nothing before the unit's next tick), but it is gone with the mode it was cast in (`Ability.DoDetach`),
+ * a skill that ended in the unit's tick included: tickAlly cuts that swing.
+ * @param {Battle} b @param {Unit} u
+ */
+function allyStrikeTurn(b, u) {
+  if (!u.deployed || attackModeOf(u) !== u.atkMode) return;
+  const prof = effectiveProfile(u);
+  if (!prof || prof.noAttack || (prof.noAttackUnlessSkill && !u.skill?.active)) return;
+  allyStrike(b, u, prof);
+  noteAttackEnd(b, u);
+}
+
+/** An enemy's swing strikes in the coroutine turn (allyStrikeTurn). @param {Battle} b @param {Unit} e */
+function enemyStrikeTurn(b, e) {
+  const { radius, reach, own } = enemyReach(e);
+  enemyStrike(b, e, radius, reach, own);
 }
 
 /**
@@ -706,6 +762,12 @@ export function laterSpell(b, u, delay, fn) {
 function cutNormalSwing(e) {
   if (e.swing || e.castSwing) cutSwing(e);
 }
+
+/**
+ * Whether enemy `e`'s swing or cast is still under way for its coroutine: also in the turn of the step whose tick counted its last one.
+ * @param {Battle} b @param {Unit} e
+ */
+export function stillCasts(b, e) { return e.castLeft > 0 || e.castOverAt === b.tickCount; }
 
 /**
  * An enemy's swing or skill cast is cut (cutSwing). A skill cast cut short is an interrupted cast: content hears it
@@ -755,6 +817,7 @@ export function palsyInterrupt(b, e) {
     else { e.markDirty(); b.fx('stacks', { x: e.x, y: e.y, id: e.id, buff: 'palsy', n: palsy.stacks }); }   // the screen's 麻痹 effect
   }
   interruptEnemyCast(b, e);   // (a skill's cast; nothing for a normal swing)
+  if (e.castSwing) cutSwing(e);
   e.castLeft = 0;
   // 麻痹震颤 (the client's `Enemy.OnTriggerPalsy` → `Enemy.States.PalsyState`; maintainer decision 2026-10-11): every
   // enemy so interrupted — blocked or not, melee or ranged, a 「不停止移动」 one too — stands PALSY_STOP s and starts no
@@ -983,7 +1046,7 @@ function restartsFsm(u, from, to) {
   return !((left?.stay ?? 0) & 2);
 }
 
-/** @typedef {{ strike: number, action: number, sel: number, noT?: boolean, begun: boolean, scale: number, from?: string | null }} AttackTiming */
+/** @typedef {{ strike: number, action: number, sel: number, noT?: boolean, begun: boolean, scale: number, from?: string | null, event?: boolean }} AttackTiming */
 
 /**
  * The timing of a unit's next normal attack (the client's `AbstractAnimatedAbility.UpdatePlaybackSpeed`, docs/rules/
@@ -1023,7 +1086,7 @@ function restartsFsm(u, from, to) {
  * @returns {AttackTiming} game seconds into `out`; `sel` = `_selectTargetTiming`; `scale` (always written) = the swing's
  *   `m_animScale`, which also scales a MultiRangedAttack's `_triggerDelta`; `from` (always written) = `from` when the swing
  *   opens on the skin's mix clip from it, else null (the 'swing' event's 14th field: the view plays that mix clip);
- *   `noT` (always written) = `_allowNoTarget`
+ *   `noT` (always written) = `_allowNoTarget`; `event` (always written) = the strike waits for a clip's OnAttack event, not for a time
  */
 export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: false, scale: 1 }, first = false, ranged = false, clip = null, rest = false, from = null, since = 0) {
   let a = clip ?? attackClipOf(u);
@@ -1031,12 +1094,14 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   out.begun = false;
   out.scale = 1;
   out.from = null;
+  out.event = false;
   out.noT = !!a?.noT;
   if (!a) { out.strike = 0; out.action = 0; out.sel = 0; return out; }
   if (a.noClip) {
     const iv = u.s.interval > 0 ? u.s.interval : 0;
     out.action = iv;
     out.strike = Math.min(iv, a.wait ? (a.dur > 0 && Number.isFinite(a.hit) ? stanceEvent(a, since) : iv) : a.pre);
+    out.event = !!a.wait && out.strike < iv;
     out.sel = a.sel;
     return out;
   }
@@ -1053,6 +1118,7 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   out.action = a.begin > 0 && iv > 0 ? iv : scale * dur;
   out.strike = a.wait !== false && a.wait !== 0 ? (Number.isFinite(a.hit) ? (lead + Math.min(a.hit, a.dur)) * scale : out.action)
     : Math.min(out.action, (lead + (a.pre > 0 ? a.pre : 0)) * scale);
+  out.event = a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit);
   out.sel = Number.isInteger(a.sel) ? a.sel : 0;
   out.begun = lead > 0;
   if (rest && !(a.begin > 0) && a.mix > 0 && a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit)) {
@@ -1940,7 +2006,7 @@ export function updateEnemy(b, e, dt) {
   if (!off) {
     if (e.atkCd > 0) e.atkCd = attackCountdown(e.atkCd, dt);
     if (e.atkCdAlt > 0) e.atkCdAlt = attackCountdown(e.atkCdAlt, dt);
-    if (e.castLeft > 0) e.castLeft = attackCountdown(e.castLeft, dt);
+    if (e.castLeft > 0 && (e.castLeft = attackCountdown(e.castLeft, dt)) === 0) e.castOverAt = b.tickCount;
   }
   // a stun / freeze / sleep / 浮空 / 失衡 — or leaving the field — takes the enemy out of its attack: a swing short of its
   // damage frame does not land, and its cooldown runs on from the cut swing's start (enemyAttack)
@@ -2269,11 +2335,12 @@ function enemyAttack(b, e, dt) {
   if (unarmed) return false;   // it never swings (a cast it started plays out: castLeft, atkStandUntil)
   if (dmgType === 'heal') { if (!barred && e.atkCd <= 0) enemyHeal(b, e, e.base.rangeRadius); return false; }
   const { radius, reach, own } = enemyReach(e);
-  if (e.swing) {
-    e.swing.left = attackCountdown(e.swing.left, dt);
-    if (e.swing.left > 0) return !moves;   // the wind-up (GitHub #58): the enemy stands through it
-    enemyStrike(b, e, radius, reach, own);
-    return false;
+  if (e.swing) {   // the wind-up (GitHub #58): the enemy stands through it
+    if (!e.swing.due) {
+      e.swing.left = attackCountdown(e.swing.left, dt);
+      awaitStrike(b, e, e.swing);
+    }
+    return !moves;
   }
   // barred, the cooldown runs, the last swing still plays out, or 麻痹震颤 (PALSY_STOP): no new attack
   if (!open) return false;
@@ -2297,8 +2364,7 @@ function enemyAttack(b, e, dt) {
   if (e.atkCombat || turn) ev.push(e.atkCombat ? 1 : 0);
   if (turn) ev.push(turn);
   b._ev(ev);
-  e.swing = { left: t.strike, targets, sel: t.sel, noT: !!t.noT, scale: t.scale };
-  if (t.strike > 1e-9) return !moves;
+  if (beginSwing(b, e, { left: t.strike, event: !!t.event, targets, sel: t.sel, noT: !!t.noT, scale: t.scale })) return !moves;
   enemyStrike(b, e, radius, reach, own);
   return false;
 }
@@ -2712,7 +2778,7 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
   const cuts = e.castCuts, mode = e.mode, end = b.time + e.castLeft;
   for (let i = 1; i < at.length; i++) {
     b.after(at[i] - 1e-9, () => {
-      if (!e.alive || e.castCuts !== cuts || e.mode !== mode || !e.castSwing || !(e.castLeft > 0) || b.time > end + 1e-6) return;
+      if (!e.alive || e.castCuts !== cuts || e.mode !== mode || !e.castSwing || !stillCasts(b, e) || b.time > end + 1e-6) return;
       let targets;
       if (sw.sel === 1 || (sw.sel === 2 && !strikable(first[0]))) {
         targets = pick();

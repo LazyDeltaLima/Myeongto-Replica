@@ -359,7 +359,7 @@ test('S3 策略：熔毁 (MANUAL, data DEFAULT: an enemy in its x-4 box, 25 s): 
     approx(u.s.interval, (2.85 - 1.5) * 100 / u.s.aspd, `${label(f)}: base 1.35 s (T2's ASPD from the heals before)`);
     assert.equal(u.s.blockCnt, 3, `${label(f)}: block 3`);
     approx(u.s.maxHp, u.base.maxHp + 5000, `${label(f)}: max HP +5000`);
-    approx(u.hpRatio, hpRatio, `${label(f)}: the ratio kept`, 1e-3);
+    approx(u.hpRatio, hpRatio, `${label(f)}: the ratio kept`, 2e-3);   // (the 流失 of the step it moves in)
     // the 流失
     const hpA = u.hp;
     h.run(1);

@@ -39,7 +39,9 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  *   onLost: ((over: boolean) => void) | null, moved: number, held: boolean, stilled: boolean, still: boolean, part: PullPart, next: PullPart | null, start: number, end: number, r0: number, done: boolean }} Pull
  * @typedef {{ vx: number, vy: number, on: boolean, floor: number, until: number, list: Pull[],
  *   kicks: Array<{ vx: number, vy: number, shot: boolean, at: number }>, walls: Array<() => void>, walled: boolean }} PulledBody an enemy's body while pushes and pulls move it
- * @typedef {{ left: number, targets: Unit[] | null, sel: number, noT?: boolean, scale?: number, isSkill?: boolean, signal?: string | null,
+ * `left`: s to its strike, which comes in the coroutine turn: of the tick that ends it when it is a clip's OnAttack event (`event`), else
+ * of the tick before; `due` once it is set there, `seq` its place in it (ai.js awaitStrike).
+ * @typedef {{ left: number, event: boolean, seq: number, due?: boolean, targets: Unit[] | null, sel: number, noT?: boolean, scale?: number, isSkill?: boolean, signal?: string | null,
  *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn }} Swing
  * An ability a unit casts as its attack's turn (a profile's `attackTurn`, ai.js startTurn): the timing record of its clip
  * (simdata.js normAttackAnim; none: the attack's own) or its own `time` in seconds (not the attack interval's: 猎手's
@@ -155,6 +157,7 @@ export class Unit {
     this.atkCdAlt = 0;          //   and this the other one's, which counts down too
     this.atkSub = false;        // ai.js attackRecordOf: its kit says the running skill has switched to the mode it goes on to
     this.swing = /** @type {Swing | null} */ (null);          // a normal attack swung, its strike not reached yet (ai.js startSwing)
+    this.castOverAt = -1;       // the tick whose countdown ended its cast (ai.js stillCasts)
     this.castCuts = 0;          // ai.js laterSpell: how many times its attack was cut
     this.castLeft = 0;          // the rest of the swing after its strike (ai.js: the next swing waits for it)
     this.linkCast = /** @type {import('./linkcast.js').LinkCast | null} */ (null);   // linkcast.js: the cast under way lasts until its projectiles are gone
@@ -207,7 +210,6 @@ export class Unit {
     this.stats = { dmg: 0, byType: [0, 0, 0, 0], kills: 0, heal: 0, taken: 0, attacks: 0, boss: 0, assist: /** @type {Record<string, number> | null} */ (null) };
     this.hidden = false;        // enemies inside a DISAPPEAR segment
     this.shown = false;         // … that a forced skill cast drew again where it vanished (battle/spawns.js _showHidden)
-    this.attackEventAt = -1;    // battle time of its last attack event (a swing's OnAttack frame: linkcast.js hearStrike)
     this.moving = false;        // enemies: walked this tick (drawn on the move clip; ai.js updateEnemy)
     this.form = /** @type {string | null} */ (null);           // the model's current form (content/enemies/helpers.js setForm, a 傀儡师's 替身 'doll' → snapshot.js unitInfo)
     this.anim = 0;

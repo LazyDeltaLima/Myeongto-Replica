@@ -91,7 +91,7 @@ the players' fields deploy side by side: the i-th operators of all players come 
 the summons the same way, and the summons rank after the operators of all players **[ASSUMED]** (PRTS describes one
 field — units deploy one after another with a fixed delay from the battle start — and "两处阵地将前后拼接为一处阵地"). Register hooks before the first step (e.g. `opts.setup(battle)` or right after `new Battle`).
 
-**Tick order:** scheduled callbacks → spawns → DP → units → every 0.2 s the automatic operations (one piece's
+**Tick order:** scheduled callbacks (the part of the client's coroutine turn that the units' ticks of the step before set) → spawns → DP → units → the coroutine turn (`docs/rules/sim.md` 「전투 코루틴 차례」: the abilities' strikes and the waits set in it), first every 0.2 s the automatic operations (one piece's
 deployment, then the skill casts) →
 boss pool sync → `tick` hook → release hooks/timers of units removed this tick (§1.4) → `time += TICK` → end checks.
 The units phase is the official client's object tick (`BattleController.OnTick`: the tweens, then

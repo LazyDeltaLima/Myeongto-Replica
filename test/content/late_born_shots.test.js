@@ -98,7 +98,8 @@ test('霍尔海雅 S3: the whirlwinds are released a frame after the attack\'s s
     const { strike, winds, hits } = run(draw, false);
     assert.ok(strike > 0, 'an attack');
     assert.deepEqual(winds.slice(0, 3).map((i) => i - strike), [1 + wait, 1 + wait, 1 + wait], `a wait of ${draw} s — ${WHY}`);
-    assert.equal(hits[0].step - winds[0], 1, `it strikes in the turn after its birth — ${WHY}`);
+    // (her S3 attack waits a time, `_preDelay`: its coroutine's births come before the units of the step that shows them — docs/rules/sim.md 「전투 코루틴 차례」)
+    assert.equal(hits[0].step - winds[0], 0, `it strikes in the turn after its birth — ${WHY}`);
   }
   const { strike, winds, hits, u, atk } = run(0.2, true);
   assert.ok(!u.alive || !u.deployed, 'she has left');

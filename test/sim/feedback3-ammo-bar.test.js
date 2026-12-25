@@ -45,9 +45,13 @@ test('the full mark follows bullets added mid-skill only above it; without extra
   const u = h.unit('chess_char_6_01_a');
   h.step(1);
   u.skill.activate('test', { free: true });
+  /** @type {number[]} */
+  let start = [];
+  h.b.on('skillStart', () => { start = [u.skill.ammoMax, u.skill.ammoLeft]; });
   h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
   const sk = u.skill;
-  assert.equal(sk.ammoMax, sk.ammoLeft);
+  assert.equal(start[0], start[1]);
+  sk.ammoLeft = sk.ammoMax;              // (its first lock came in her tick of the same step)
   const base = sk.ammoMax;
   assert.ok(Math.abs(bar(u, h.b.time) - 1) < 1e-9, 'full at the start');
   sk.ammoLeft -= 2;                                 // two locks

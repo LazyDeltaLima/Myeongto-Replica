@@ -184,8 +184,8 @@ export class ProjectileSystem {
       id: ++seq,
       isProjectile: true,
       seq: ++this.battle._deploySeq,   // its place in the tick line
-      // the step it was fired in: it first flies in the next one (one fired between steps, in the next step)
-      firedAt: this.battle._stepping ? this.battle.tickCount : this.battle.tickCount - 1,
+      // the step it was fired in: it first flies in the next one (one fired between steps, or before the units of a step, in that step)
+      firedAt: this.battle.bornStep(),
       done: false,                     // hit, ended or fizzled: dropped from `list` after the pass
       x: fx + ox,
       y: fy + oy,

@@ -226,7 +226,8 @@ test('S3: when the holder starts its skill — it and she get ATK +70 % / +90 % 
     h.runUntil(() => ins.skill.active, 2);   // (隐现's skill starts after its begin clip: skills.js _beginCast)
     const bi = ins.buffs.find((x) => x.key === `tocka:bonus:${u.id}`), bu = u.buffs.find((x) => x.key === `tocka:bonus:${u.id}`);
     assert.ok(bi && bu, 'the bonus on both');
-    assert.deepEqual([bi.mods.atkPct, bu.mods.atkPct, bi.timeLeft], [b3.bonus_init_atk, b3.bonus_init_atk, b3.bonus_duration]);
+    assert.deepEqual([bi.mods.atkPct, bu.mods.atkPct], [b3.bonus_init_atk, b3.bonus_init_atk]);
+    assert.ok(Math.abs(bi.timeLeft - b3.bonus_duration) <= 1 / 30 + 1e-9, 'its time');
     assert.ok(!fxOf(ins, 'tocka:s3', u) && fxOf(hd, 'tocka:s3', u), 'moved to 红豆');
     // the move's projectile_tocka_s3_effect flies at its record's speed (data shot.emits['tocka_s3[trigger]'], the view's 'tockaMove')
     const rec = BACKUPS.units[ID].shot?.emits?.['tocka_s3[trigger]'];

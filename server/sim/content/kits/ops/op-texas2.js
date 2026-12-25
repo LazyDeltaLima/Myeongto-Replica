@@ -127,7 +127,7 @@ export default withDefaults({
       // ModeWithSwordRain, cast as AppearSwordRain's casting ends: its rain buff a frame later
       timers.push(battle.after(FIRST_STEP + BURST_CAST + TICK, (/** @type {Battle} */ b) => {
         if (!live()) return;
-        const r = b.every(Math.max(0.1, num(bb['texas2_s_3[sword].interval'], 1)), rain, { owner: unit });
+        const r = b.every(Math.max(0.1, num(bb['texas2_s_3[sword].interval'], 1)), rain, { owner: unit, late: true });   // (the buff's trigger casts `EmitSword`, whose spell comes in that step's coroutine turn)
         r.due = b.time + S3_RAIN_FIRST;
         timers.push(r);
       }, { owner: unit }));

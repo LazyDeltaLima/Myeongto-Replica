@@ -63,7 +63,7 @@ export class BattleDisplacement {
     const speed = level <= -3 ? 0 : /** @type {Readonly<Record<number, number>>} */ (PUSH_SPEEDS)[Math.min(3, level)];
     if (!(speed > 0)) return false;
     const b = this._bodyOf(e);
-    b.kicks.push({ vx: ux * speed, vy: uy * speed, shot, at: this.tickCount });
+    b.kicks.push({ vx: ux * speed, vy: uy * speed, shot, at: this.bornStep() });
     if (onWall) b.walls.push(onWall);
     const lr = keepFace || Math.abs(ux) <= 1e-3 ? 0 : ux < 0 ? 1 : -1;
     this._enterSlide(e, b, (Math.ceil(speed / (SLIDE_FRICTION * TICK)) + 1) * TICK, lr);

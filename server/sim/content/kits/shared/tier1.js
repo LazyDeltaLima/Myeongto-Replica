@@ -477,16 +477,14 @@ export function shotRecord(unit, key) {
 
 /**
  * `born()` runs as a projectile of record `rec` fired now is born: after its `born` wait (0 to that many s, `battle.rng`) in the
- * whole frames of a battle coroutine (projectiles.js stopSteps), at once without one. The wait is the battle's: the shooter's
- * fall does not stop it, nor the target's (Projectile._InitInline → AsyncUtil.InvokeFixedDelayGlobal → _DelayToBorn). `spell`: fired
- * by an ability's spell, in the coroutine pass, which first counts in the next step; false: in a unit's own turn (a buff's
- * trigger), whose step's pass counts already. A projectile takes its first turn in the step after its birth. docs/rules/sim.md
- * 「투사체가 닿고 멈추는 때」.
- * @param {Battle} battle @param {ShotRecord} rec @param {() => void} born @param {boolean} [spell]
+ * whole frames of a battle coroutine (projectiles.js stopSteps; battle/hooks.js after counts the first), at once without one. The wait is the battle's: the shooter's
+ * fall does not stop it, nor the target's (Projectile._InitInline → AsyncUtil.InvokeFixedDelayGlobal → _DelayToBorn). A
+ * projectile takes its first turn after its birth. docs/rules/sim.md 「투사체가 닿고 멈추는 때」.
+ * @param {Battle} battle @param {ShotRecord} rec @param {() => void} born
  */
-export function bearShot(battle, rec, born, spell = true) {
-  const most = Number(rec.born) || 0, wait = most > 0 ? stopSteps(battle.rng.range(0, most)) - (spell ? 0 : 1) : 0;
-  if (wait > 0) battle.after(wait * TICK, born);
+export function bearShot(battle, rec, born) {
+  const most = Number(rec.born) || 0;
+  if (most > 0) battle.after(stopSteps(battle.rng.range(0, most)) * TICK, born, { coroutine: true });
   else born();
 }
 

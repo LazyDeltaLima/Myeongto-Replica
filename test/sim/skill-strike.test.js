@@ -96,7 +96,7 @@ test('仇白 S2: the targets as the cast starts, the burst + 1.2 s 停顿 on the
   assert.deepEqual(skillDmg(h, u).map((c) => c.target), [e], 'only what was there as the cast started');
   assert.ok(Math.abs(e.findBuff('sluggish').timeLeft - 1.2) <= 2 * TICK, 'sword_split\'s own 停顿');
   assert.ok(!late.findBuff('sluggish'), 'the mode\'s 停顿 has not begun');
-  at(until(h, () => late.findBuff('sluggish'), t0), 1.167, 'the mode\'s 停顿');
+  at(until(h, () => late.findBuff('sluggish'), t0), 1.167 + TICK, 'the mode\'s 停顿');   // (the mode comes in the coroutine turn, its 停顿 with her next tick)
   checkInvariants(h.b);
 });
 

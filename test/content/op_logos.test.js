@@ -424,8 +424,9 @@ test('T1 语汇演化: each shot is born 0–0.3 s after it is fired (projectile
   };
   // the frames of a battle coroutine: round(wait ÷ tick), at least one
   for (const [draw, want] of [[0.001, 1], [0.1, 3], [0.2, 6], [0.2999, 9]]) assert.equal(shoot(draw).steps, want, `a wait of ${draw} s`);
-  // 殁亡's kill fires it in his own turn: that step's coroutine pass counts already, so a wait of one frame is none
-  for (const [draw, want] of [[0.001, 0], [0.1, 2]]) {
+  // 殁亡's kill fires it in his own turn: that step's coroutine turn counts already, so a wait of one frame is over in it — the birth
+  // shows before the units of the next step, and it flies in that step (docs/rules/sim.md 「전투 코루틴 차례」)
+  for (const [draw, want] of [[0.001, 1], [0.1, 3]]) {
     const { h, u } = field({ tier: 6, elite: true, skill: 0 });
     cast(h, u);
     h.b.applyStatus(u, 'disarm', { duration: 999, source: null });

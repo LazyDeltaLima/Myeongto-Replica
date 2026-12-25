@@ -1296,6 +1296,17 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - 테스트 `test/sim/block-search.test.js`(3틱 주기, 가까운 적 먼저, 무거운 적 건너뜀, 같은 단위면 필드 차례, 즉시 탐색), `playtest5_blocking`의 「먼저 찾은 저지자」(재배치로 위상을
   어긋나게)·「같은 틱이면 먼저 배치된 쪽」, `op_phatm2`의 牢笼 저지 원·끌어당김·갱신, 다음 탐색을 기다리게 바꾼 시험들(`block-position`·`playtest5_blocking`·`feedback5-frozen-reblock`·`feedback4-sleep-unblock`).
 
+## 전투 코루틴 차례 (2026-12-26, 공식 클라에서 확인)
+출처: `BattleController.OnTick`, `CoroutineSimulator.SimulateTick`·`StartCoroutine`, `Unit.OnLateTick`, `UnitAnimator.OnTick`, `SpineAnimator.OnTick`·`_OnEvent`, `Entity.OnTick`, `AsyncUtil.WaitForFixedSeconds`, `AbilityStandard._DoCast`.
+- **한 프레임의 차례**: 유닛 줄(「유닛 틱 차례」) → 물리 → 전투 코루틴(`SimulateTick`) → 늦은 틱(`Unit.OnLateTick`: 여기서 클립이 나아가고 OnAttack 사건이 난다). 코루틴은 시작한 차례대로 돌고, 차례가 도는 동안 시작한 것은 다음 프레임부터다.
+- **능력의 기다림은 이 차례에 끝난다**: 공격과 스킬의 타격, 시작 클립의 끝, 여러 발의 둘째 발부터, 늦게 태어나는 투사체. 그래서 타격은 그 프레임에 모든 유닛이 움직이고 투사체가 맞은 뒤에 난다. 전에는 주인 유닛의 틱 안에서 나서, 배치 차례가 앞선 유닛의 타격이 뒤 차례 유닛의 이동보다 먼저였다.
+- **몇 번째 프레임인가**: OnAttack 사건을 기다리는 능력은 사건이 난 늦은 틱의 다음 프레임 차례에 친다(클립 k프레임째 사건 → 시작 + k). 시간을 기다리는 능력(`_preDelay`, 사건이 없는 클립의 능력 시간)은 짝수 반올림한 n프레임(적어도 하나)을 세는데, 유닛 틱에서 시작했으면 그 프레임의 차례가 첫째라 시작 + n − 1의 차례에, 코루틴 차례에서 시작했으면(자동 조작의 시전, 다른 타격이 부른 것) 시작 + n의 차례에 끝난다.
+- **그 프레임에 자기 틱 뒤로 걸린 기절·무장 해제는 타격을 막지 않는다**: 코루틴은 주인의 상태를 묻지 않고, 끊는 것은 주인의 다음 틱(상태 기계)이다. 쓰러지거나 모드가 바뀌면 코루틴이 지워져 치지 않는다. 적의 麻痹(마비)만 주문 때 묻는다.
+- **구현**: `server/sim/battle/hooks.js _runScheduled`가 한 차례를 두 자리에서 돈다. 코루틴 차례에서 시작했거나 사건을 기다린 것은 그 단계의 유닛 줄 뒤(`late`, `lifecycle.js step`), 유닛 틱에서 시작한 것은 다음 단계의 유닛 줄 앞 — 둘은 공식의 같은 차례다. 타격은 `ai.js awaitStrike`(`Swing.event`·`due`), 스킬은 `skills.js _stage`·`resumeCast`, 적 스킬은 `content/enemies/helpers.js afterCast`. 줄 앞의 코루틴이 만든 투사체와 밀기는 그 단계부터 움직인다(`bornStep`; `after`의 `coroutine`).
+  키트의 보통 `battle.after`는 유닛 줄의 일(투사체의 수명 등)을 대신하는 것이 있어 투사체의 첫 차례를 전처럼 다음 단계로 둔다. 같은 프레임의 두 자리 사이에서는 시작 차례가 아니라 자리 차례다 [추정·엔진: 다른 유닛의 코루틴끼리 한 프레임 안의 앞뒤만 다르다].
+- 키트가 자기 `onTick`에서 손으로 세는 타격(보스 몇, 골든글로우 드론)은 아직 주인의 틱 안에서 난다.
+- 재발 방지: `test/sim/coroutine-turn.test.js`.
+
 ## 유닛 틱 차례 (2026-11-03, 공식 클라에서 확인, 관리자 결정 2026-11-03 「공식대로 바꿈」)
 출처: 공식 클라(EN 판) `BattleController.OnTick`(맨 앞 `BattleTweenMgr.Tick`, 그 뒤 `ObjectManager.OnFixedUpdate`), `ObjectManager.OnFixedUpdate`·`Register`, `BObject.CompareTo`·
 `get_validAndBorned`·`OnAllocate`, `Entity.OnTick`, `Unit.OnTick`, `Character.OnTick`, `BasicSkill.Tick`·`OnTick`·`UpdateSpRecovery`·`get_isAffecting`·`OnSkillEnd`, `CastSkill.OnTick`·`OnCastFinish`,
@@ -1322,7 +1333,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - **칸 색인**: 공식 범위 질의(`LitePhysicsUtil.FindTargetsInBox`)는 색인 없이 그 진영 유닛(`UnitManager.GetUnitsBySingleSide`)마다 지금 자리를 본다(`_CheckContainsPosition`).
   우리 칸 색인은 그와 같게 — 줄을 돌기 전에 모든 적을 지금 자리에 두고, 적마다 자기 틱 뒤에, 다른 유닛이 옮기면 그 자리에서(`displacement.js displace`의 밀기·당기기, 위 `char_2026_yu`의
   순간 이동, 숨김·드러남 `_setHidden`) 다시 둔다 → 앞 차례 적은 이번 틱에 간 자리, 뒤 차례 적은 서 있던 자리로 보인다.
-- 그대로 둔 것: `battle.after` 타이머·출현·DP는 줄 앞, 자동 발동(`AutoChessBattleTrigger`, 코루틴)·재배치는 줄 뒤.
+- 출현·DP는 줄 앞, 자동 발동(`AutoChessBattleTrigger`, 코루틴)·재배치는 줄 뒤. 능력의 기다림과 `battle.after` 타이머는 아래 「전투 코루틴 차례」.
 - 바뀐 것: 전에는 단계로 — 버프(전원) → 적(전원) → 칸 색인 → 저지 탐색 → 아군(전원, 스킬 틱 → 공격) → 자동 발동 → 투사체(전부). 보이는 차이: 배치 차례(보드 위치, 「작전 시작 차례 배치」)가 틱 차례라서
   보드를 돌리면 같은 틱의 경쟁 차례가 바뀐다(에이야퍄들라 더 크비트 아스카 `char_1016_agoat2`의 치료가 도우미들 틱과 겨룸 — `facing-invariance` 예외); 아군의 첫 휘두름은 첫 저지
   탐색보다 먼저; 앞 차례 저지자가 막은 적은 그 틱 자기 차례에 바로 공격(상자를 막힌 그 틱에 부숨); 다른 유닛 차례에 생긴 버프는 그 틱에 한 번 줄어듦. golden 이동은 커밋 메시지.
@@ -2598,7 +2609,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
   멈춘다. 닿은 단계가 첫 프레임이라, 닿을 때 건 `stopSteps` 틱 타이머와 같다. `AttachToTarget`을 쏜 때부터는 한 틱 더(`attachStopTime`).
 - **늦게 태어나는 투사체** `_randomDelayToBorn`(기록의 `born`; `shared/tier1.js bearShot`, 2026-12-26 공식 클라에서 확인: `Projectile._InitInline`·`_DelayToBorn`): 쏠 때 0부터 그 값 사이의
   시간을 발마다 하나 뽑아(전투 난수) 전투 코루틴으로 기다린다. 기다림은 프레임 수로 짝수 반올림, 적어도 하나(`stopSteps`). 그 코루틴은 전투의 것이라 기다리는 동안 쏜 유닛이나 대상이 쓰러져도 태어난다.
-  첫 차례는 태어난 다음 단계다. 능력의 주문이 쏜 것은 코루틴 차례라 다음 단계부터 세고, 유닛 차례(버프 트리거의 `EmitProjectile`)가 쏜 것은 그 단계의 코루틴 차례가 첫 프레임이라 한 단계 이르다(`bearShot`의 `spell` 거짓).
+  첫 차례는 태어난 다음 단계다. 능력의 주문이 쏜 것은 코루틴 차례라 다음 단계부터 세고, 유닛 차례(버프 트리거의 `EmitProjectile`)가 쏜 것은 그 단계의 코루틴 차례가 첫 프레임이라 한 단계 이르다(「전투 코루틴 차례」 — `battle.after`가 센다).
   이 모드에서 쓰는 것은 넷이다(EN 투사체 전수; 나머지는 이 모드에 없는 적과 안 쓰이는 프리팹):
   - 로고스 재능 1(0.3초): 공격이 쏘면 코루틴 차례, S1의 처치가 쏘면 유닛 차례(`diy.md` 「선발 추가 페넌스·로고스·비비아나」).
   - 텍사스(`char_102_texas`) S2의 검(0.5초): 두 발사 모두 코루틴 차례(`MultiRangedAttack`). 수명 0.2초라 태어난 뒤 일곱째 차례에 친다. 둘째 발사는 첫 발사의 23프레임 뒤(전: 24).
@@ -5690,7 +5701,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     - 공용 `skcom_charge_cost`(텍사스 `char_102_texas`·폰사이러스 `char_488_buildr`의 S1)의 배치 코스트, 왕 S1·S2의 바둑돌 충전, 사일런스 S2·샤마르 S2의 소환물 재고, 공용 `skcom_heal_self`(시데로카 `char_333_sidero` S1 — `Heal` 능력, 클립 없음·`_preDelay` 0)의 자기 치료, 유키 마코토 S1~S3의 <대역> 전환, 리(`char_322_lmlee`) S2의 표식(시작 클립이 끝나 시전된 뒤 한 프레임).
     - 그 한 프레임 사이에 주인이 쓰러지거나 떠나면 효과는 없다(SP는 이미 썼다). 스킬 상태로 가는 시전(유키 마코토·리)은 그 사이의 기절·빙결·수면이 스킬 상태를 끝내며 능력도 끊어 효과가 없고, 상태를 바꾸지 않는 시전은 그대로 간다 [추정·미조사: 스킬 상태 밖의 능력을 끊는 다른 호출이 없는지는 가상 호출이라 다 훑지 못함].
     - SP: 버프만 거는 능력·빈 능력은 주문 앞 한 프레임과 뒤 한 프레임 동안 시전 중이라 시전 뒤 두 틱의 SP 회복이 없다. 샤마르·사일런스·왕은 그 뒤 재고가 차 있으면 위 `CastTokenSkill`의 정지로 이어진다.
-    - 효과가 나는 자리는 주인 유닛 자신의 틱이다(클립의 OnAttack 프레임과 같은 자리) [추정·엔진: 공식은 그 프레임의 모든 유닛 틱이 끝난 뒤 전투 코루틴 차례에 능력을 잇는다 — 우리 전투 걸음에는 그 차례가 없다].
+    - 효과가 나는 자리는 그 프레임의 모든 유닛 틱이 끝난 뒤의 코루틴 차례다(「전투 코루틴 차례」). 주인의 틱 안에서 켜진 시전(자동 스킬)은 켜진 그 프레임의 차례가 첫 프레임이라 SP가 멈추는 틱이 하나이고, 자동 조작이 켠 시전은 둘이다(전에는 모두 둘).
     - **리 S2의 표식은 시전 두 프레임 뒤**(2026-12-25, 공식 클라에서 확인 — 버프 템플릿 `lmlee_s_2`, `BuffToCastTargets.OnCastOnTarget`): 버프 능력의 주문이 앞 표식을 끝내고(`lmlee_s_2_finish_paper`, 대상이 없어도) 붙인 버프 `lmlee_s_2`가 ON_BUFF_START에 원거리 능력 `RunePaper`를 시전한다. 그 능력은 **그때 제 선택기로 대상을 고른다**(트리거와 같은 `BlockedOrAdvancedSelector` — 리가 저지한 지상 적 먼저, 없으면 범위의 지상 적을 저지된 적·위협도 차례로; `skill.aimTarget()`). 한 프레임 뒤(클립 없음·쿨다운 0) 그 적이 살아 있으면 표식이 붙고, 아니면 아무에게도 안 붙는다. 표식은 능력이 대상에게 시전할 때 붙지 투사체가 닿을 때가 아니다(빈 투사체 `projectile_chr_lmlee_s2_empty`는 하는 일이 없다). 전에는 시전 한 프레임 뒤에 다음 공격의 대상에게 붙였다. 재발 방지: `test/content/op_lmlee.test.js` 「`RunePaper` takes its own target」.
     - **미저리 대역 S3 공간의 귀의는 배치 0.667초 뒤에 친다**(2026-12-25, 공식 클라에서 확인 — 스킬 프리팹 `skchr_acspec_3`, 스켈레톤): `AppearSkill`의 병렬 묶음이 배치 순간 `MeleeAttack` 둘(`Pull`, `Damage`)을 시전하고 대상도 그때 고른다(`Pull`은 저지되지 않은 적만). 둘 다 클립 없이 주인의 다음 OnAttack 사건을 기다리는데, 미저리가 등장하며 트는 `Start` 클립에 OnAttack이 0.667초에 있다 — 공격 간격(약 0.93초, 능력의 시간)이 그보다 짧으면 그 끝에 친다. 등장 상태(1초)라 일반 공격의 OnAttack은 그 전에 올 수 없다. 기절·빙결로 `Start` 클립이 끊기면 사건이 오지 않아 능력 시간 끝에 친다 [추정·미조사: 기절이 등장 클립을 끊는 것까지는 안 읽음; 기절이 능력을 끊지 않는 것은 확인]. 타격 때 살아 있는 적은 자리를 옮겼어도 맞고 새로 온 적은 안 맞는다. 차례는 `Pull`(정지 → 0% 피해 → 끌기) 다음 `Damage`. 전에는 배치한 틱에 피해부터 주었다. 구현: 자료 `cast.hear`(`tools/build-data.mjs hearBorn`이 스켈레톤에서 읽음) → `skills.js castTiming` → `standin-acspec.js spaceBurst`. 재발 방지: `test/content/standin_acspec.test.js` 「Misery S3」 둘.
     - 지속형 스킬의 버프도 같은 `ActiveBuffAbility`의 주문이라 공식은 시전 한 프레임 뒤에 붙지만 우리는 시전한 틱에 붙인다 [추정·미조사: 모든 지속형 스킬이 한 프레임씩 밀림 — 큰 확인].

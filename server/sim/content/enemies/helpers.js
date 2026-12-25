@@ -8,8 +8,8 @@ import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '
 import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
-import { attachTurns } from '../../projectiles.js';
-import { interruptEnemyCast, enemyMode, multiHitTimes, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
+import { attachTurns, stopSteps } from '../../projectiles.js';
+import { interruptEnemyCast, stillCasts, enemyMode, multiHitTimes, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
 import { boardOffset } from '../../../../shared/shotFlight.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
@@ -728,6 +728,31 @@ export function castStrikeAt(e, cast, bb) {
 }
 
 /**
+ * Whether the spell of cast `cast` waits for a clip's OnAttack event (castStrikeAt), not for a time.
+ * @param {AbCastRec | null | undefined} cast @returns {boolean}
+ */
+function spellByEvent(cast) {
+  if (!cast || cast.kind === 'buff') return false;
+  const subs = cast.subs || [];
+  if (cast.kind === 'sel') return spellByEvent(subs[0]);
+  if (cast.kind === 'seq') return spellByEvent(subs[subs.length - 1]);
+  if (cast.kind === 'par') return subs.some(spellByEvent);
+  if (cast.wait === 0) return false;
+  if (cast.chan) return [cast.chanBegin, cast.chanLoop, cast.chanEnd].some((c) => c?.hit != null);
+  return cast.dur != null && cast.dur > 0 && cast.hit != null && Number.isFinite(cast.hit);
+}
+
+/**
+ * `fn` in the coroutine turn `t` s after now, for a wait of `cast`'s ability (battle/hooks.js after): the one that sees its clip's
+ * event, or whole frames when it waits for a time.
+ * @param {Battle} b @param {Unit} e @param {AbCastRec | null | undefined} cast @param {number} t @param {() => void} fn
+ */
+export function afterCast(b, e, cast, t, fn) {
+  if (spellByEvent(cast)) b.after(t - 1e-9, fn, { owner: e, coroutine: true, late: true });
+  else b.after(stopSteps(t) * TICK, fn, { owner: e, coroutine: true });
+}
+
+/**
  * When and how long the one clip of a skill's cast plays (docs/rules/render.md 「적 스킬의 한 클립」, 공식 클라에서 확인):
  * the first record with a clip of its own, depth first — the cast itself, else a child of its group; render/units.js
  * clipRec takes the same record for the clip's name —, which plays as that record's cast starts
@@ -841,7 +866,7 @@ export function atCastEvent(b, e, s, fn, at = null) {
   const c = s && s.cast;
   const t = at != null ? at : c ? castStrikeAt(e, c, s.bb) ?? castLength(e, c, s.bb) : 0;
   if (!(t > 0)) { fn(); return; }
-  b.after(t - 1e-9, () => { if (e.alive && e.castLeft > 0) strikeOver(b, e, s, fn()); }, { owner: e });
+  afterCast(b, e, c, t, () => { if (e.alive && stillCasts(b, e)) strikeOver(b, e, s, fn()); });
 }
 
 /**
@@ -871,7 +896,7 @@ export function atMultiHits(b, e, s, fn, { times = null, atFirst = false } = {})
   const k = e.mem.ab && e.mem.ab.casting;
   const on = () => e.alive && (!k || (e.mem.ab.casting === k && b.time <= k.until + 1e-6));
   if (strikeOver(b, e, s, fn(0))) return;
-  for (let i = 1; i < at.length; i++) b.after(at[i] - at[0] - 1e-9, () => { if (on()) strikeOver(b, e, s, fn(i)); }, { owner: e });
+  for (let i = 1; i < at.length; i++) afterCast(b, e, s.cast, at[i] - at[0], () => { if (on()) strikeOver(b, e, s, fn(i)); });
 }
 
 /**

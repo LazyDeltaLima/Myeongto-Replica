@@ -279,10 +279,9 @@ test('1_08 德克萨斯 S1 冲锋号令·γ型 (AUTO): +cost DP as soon as SP is
     approx(p.dp, dp0, `${id}: none in the cast's own tick`);
     h.step();
     approx(p.dp, dp0 + s.bb.cost, `${id} +${s.bb.cost} DP`);
-    // (the buff ability is cast through the frame before its spell and the frame after it: no SP in those two ticks)
+    // (cast in her own tick, the buff ability's spell comes in that step's coroutine turn and its end in the next: her one tick between
+    // them sees it casting — docs/rules/sim.md 「전투 코루틴 차례」)
     assert.equal(u.skill.sp, 0, `${id}: SP held in the spell's tick`);
-    h.step();
-    assert.equal(u.skill.sp, 0, `${id}: and in the next`);
     h.step();
     assert.ok(u.skill.sp > 0, `${id}: then it recovers`);
     assert.equal(dealt(h, u).length, 0);

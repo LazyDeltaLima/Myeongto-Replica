@@ -2295,6 +2295,7 @@ export class AudioManager {
           const su = this.units.get(e[1]);
           if (su) {
             su.skillOn = !!e[2];
+            su.skillAt = now;
             su.sw = null; su.vm = null; // 2026-10-10: a new mode run — its groups start over (a conditional group's first attack)
             su.sub = null; // 2026-10-29: a mode it switched to on the way ends with the skill run (SKILL_SUB_MODES)
             const ue = this.getManifest()?.audio?.sfx?.units?.[su.def];
@@ -2384,7 +2385,9 @@ export class AudioManager {
           const tgt = this.units.get(e[2]);
           // local patch: the running skill's mode sounds (audioOfficial.js); a later spell ('atk' 8th field) is its swing's, also once the skill is off
           // (a later spell of a cast is that cast's, also when a charge skill ended on its strike and took the swing: 至简 S2)
-          const mode = Number(e[7]) > 0 && (src.sw || src.lastAtkMode !== undefined) ? (src.sw ? src.sw.mode : src.lastAtkMode) : src.skillOn ? src.skillIndex : null;
+          const mode = Number(e[7]) > 0 && (src.sw || src.lastAtkMode !== undefined) ? (src.sw ? src.sw.mode : src.lastAtkMode)
+            // (a swing under way as the skill went on in this very step strikes after it, in the coroutine turn: still its own)
+            : src.sw && src.skillOn && src.skillAt === now && src.sw.at < now ? src.sw.mode : src.skillOn ? src.skillIndex : null;
           src.lastAtkMode = mode;
           // the attack its hits name (12th field), or one without a number
           const aim = (/** @type {any} */ x) => {   // (any: the swing's data, read field by field)
