@@ -98,8 +98,8 @@ export default {
    trigger of every skill.
 2. Add the kit file to `ops/`, named as above (an operator who already has a kit keeps that one file: one kit per operator).
 3. Append its file name to its group in `index.js` `KIT_FILES` (never reorder the existing entries: the 自选 picks' order is
-   the golden corpus's). Each file is loaded with a guarded dynamic import: a file that fails to load is logged and its
-   operator falls back to the generic kit, so check the server log when a kit seems to do nothing.
+   the golden corpus's). A file that fails to load, or has no registry as its default export, stops the server's start and
+   every test that loads the content.
 4. `node --test test/content/kits_layout.test.js` checks the name, the registry entry and the imports;
    `node tools/kit-coverage.mjs --missing` lists selectable skills that still fall back to the generic spec.
 

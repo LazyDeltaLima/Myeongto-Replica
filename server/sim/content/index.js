@@ -4,7 +4,7 @@
 //   then mode 'full' (default): hand-authored kits (kits/index.js: one file per kit in kits/ops/) with generic
 //   fallback + every domain module's install(battle); 'generic': generic kits only, no domain modules;
 //   'none': no kits (units never cast skills) and no modules. Every module install runs inside try/catch:
-//   a faulty content module is logged and skipped, never crashing the battle.
+//   an install that throws is recorded (battle.errors) and skipped, never crashing the battle (a module that does not LOAD stops the import).
 // setupUnitKit(battle, unit, mode) — resolves a unit's Kit: kits[tmplId ?? charId]?.(bb, chess, def) ?? generic.
 //   Battle opts.kits ({ [charId | chessId]: kitFn }) take precedence (tests / sandboxes).
 //   补位 stand-ins (isStandInDef: the def of simdata getStandIn — the chess's ids, another character's body): the kit is
@@ -28,6 +28,18 @@
 // registerAllMeta(registry) — calls each domain module's registerMeta(registry) (prep side, server boot).
 
 import { genericKit, genericTalents } from './generic.js';
+import { KITS } from './kits/index.js';
+import * as tokens from './tokens.js';
+import * as devices from './devices.js';
+import * as enemies from './enemies.js';
+import * as bosses from './bosses.js';
+import * as bonds from './bonds.js';
+import * as garrisons from './garrisons.js';
+import * as items from './items.js';
+import * as bands from './bands.js';
+import * as choices from './choices.js';
+import * as localPatch from './local-patch.js';
+import * as relics from './relics.js';
 import { withUnitLoadouts } from '../simdata.js';
 import { isPotential } from '../../../shared/potential.js';
 /** @import { Battle } from '../Battle.js' */
@@ -45,33 +57,21 @@ import { isPotential } from '../../../shared/potential.js';
  *   kits?: Record<string, unknown>, default?: Record<string, unknown> }} ContentModule
  */
 
-// Content files are loaded with guarded dynamic imports: a module that fails to load (syntax error, throwing
-// top-level code, missing file) is logged and replaced by an empty module instead of breaking the server.
-/** @param {string} path @returns {Promise<ContentModule>} */
-async function safeImport(path) {
-  try {
-    return await import(path);
-  } catch (/** @type {unknown} */ e) {
-    console.error(`[content] failed to load ${path}: ${e instanceof Error && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`);
-    return {};
-  }
-}
+// Every content module is a plain import: one that fails to load fails the server's start, the page's battle or the test,
+// and no battle is ever fought without it (a client missing one kit would compute another result than the server).
+/** @type {readonly [string, ContentModule][]} */
+const DOMAINS = [
+  ['tokens', tokens], ['devices', devices], ['enemies', enemies], ['bosses', bosses], ['bonds', bonds],
+  ['garrisons', garrisons], ['items', items], ['bands', bands], ['choices', choices],
+  ['local-patch', localPatch], // enemy fixes
+  ['relics', relics], // the relics of a 临界 match: last, so a relic acts on units every other module has set up
+];
 
-const KIT_REGISTRY = /** @type {Partial<typeof import('./kits/index.js')>} */ (await safeImport('./kits/index.js'));
-const DOMAIN_NAMES = ['tokens', 'devices', 'enemies', 'bosses', 'bonds', 'garrisons', 'items', 'bands', 'choices'];
-DOMAIN_NAMES.push('local-patch'); // local patch: enemy fixes (content/local-patch.js)
-DOMAIN_NAMES.push('relics'); // the relics of a 临界 match: last, so a relic acts on units every other module has set up
-const DOMAINS = await Promise.all(DOMAIN_NAMES.map((n) => safeImport(`./${n}.js`)));
-const tokens = DOMAINS[0];
-
-/**
- * Merged kit registry: operator charId → (bb, chess, def) => Kit, then the 补位 stand-in kits: stand-in charId → builder
- * (kits/index.js; each kit file is loaded guarded too)
- */
-export const KITS = KIT_REGISTRY.KITS ?? Object.freeze({});
+/** Merged kit registry: operator charId → (bb, chess, def) => Kit, then the 补位 stand-in kits (kits/index.js). */
+export { KITS };
 
 /** Domain modules in install order: tokens, devices, enemies, bosses, bonds, garrisons, items, bands, choices, local-patch, relics. */
-export const MODULES = Object.freeze(DOMAIN_NAMES.map((n, i) => /** @type {[string, ContentModule]} */ ([n, DOMAINS[i]])));
+export const MODULES = Object.freeze(DOMAINS);
 
 /**
  * Whether `def` is a 补位 stand-in: a chess fielded with another character's body (simdata getStandIn — `standInFor` =

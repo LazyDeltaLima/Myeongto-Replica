@@ -8,9 +8,9 @@
 // KIT_FILES lists every operator kit file `ops/op-<codename>.js` (codename = the charId without `char_<n>_`: `op-wang.js`
 // = 望, char_2027_wang), each registering exactly that charId and writing every skill under `skills`. A new file is
 // appended to its group. The order is the registry's key order, which the golden corpus's 自选 battles follow.
-// Each file is loaded with a guarded dynamic import, so this runs unchanged in the browser (/sim/, no Node-only
-// module, no directory listing): a file that fails to load (syntax error, throwing top-level code, missing file) is
-// logged and skipped — its operator falls back to the generic kit — instead of breaking the server or the page.
+// Each file is loaded with a dynamic import, so this runs unchanged in the browser (/sim/, no Node-only module, no
+// directory listing): a file that fails to load (syntax error, throwing top-level code, missing file) fails this module
+// — the server's start, the page's battle — and no operator silently fights with the generic kit.
 //
 // 补位 stand-in kits (DATA.md §18): STANDIN_KIT_FILES lists `ops/standin-<codename>.js`, one per stand-in character
 // (`standin-acguad.js` = Sharp, char_609_acguad); each registers exactly one key, that charId. A stand-in keeps the ids
@@ -76,26 +76,25 @@ export const GENERIC_KIT_CHARS = Object.freeze(['char_600_cpione', 'char_601_cgu
  * @typedef {(bb: Record<string, unknown>, chess: Record<string, unknown>, def: Record<string, unknown>) => unknown} KitBuilder
  */
 
-/** @param {string} file @returns {Promise<{ default?: unknown }>} */
+/**
+ * A kit file's registry (its default export). A file that does not load, or registers nothing, throws: the operator
+ * would silently fight with the generic kit.
+ * @param {string} file @returns {Promise<Readonly<Record<string, KitBuilder>>>}
+ */
 async function loadKitFile(file) {
-  try {
-    return await import(`./ops/${file}`);
-  } catch (/** @type {unknown} */ e) {
-    console.error(`[content] failed to load kits/ops/${file}: ${e instanceof Error && e.stack ? e.stack.split('\n').slice(0, 3).join(' | ') : e}`);
-    return {};
-  }
+  const { default: kits } = /** @type {{ default?: unknown }} */ (await import(`./ops/${file}`));
+  if (!kits || typeof kits !== 'object') throw new Error(`kits/ops/${file} has no kit registry as its default export`);
+  return /** @type {Readonly<Record<string, KitBuilder>>} */ (kits);
 }
 
-const MODULES = await Promise.all(KIT_FILES.map(loadKitFile));
-const STANDIN_MODULES = await Promise.all(STANDIN_KIT_FILES.map(loadKitFile));
-/** A kit module's registry (its default export). @param {{ default?: unknown } | null | undefined} m @returns {Readonly<Record<string, KitBuilder>>} */
-const registryOf = (m) => (m && m.default && typeof m.default === 'object' ? /** @type {Readonly<Record<string, KitBuilder>>} */ (m.default) : {});
+const REGISTRIES = await Promise.all(KIT_FILES.map(loadKitFile));
+const STANDIN_REGISTRIES = await Promise.all(STANDIN_KIT_FILES.map(loadKitFile));
 
 /** The 补位 stand-in kits: stand-in charId → kit builder, in STANDIN_KIT_FILES order. */
-export const STANDIN_KITS = Object.freeze(Object.assign({}, ...STANDIN_MODULES.map(registryOf)));
+export const STANDIN_KITS = Object.freeze(Object.assign({}, ...STANDIN_REGISTRIES));
 
 /** The merged kit registry: charId → (bb, chess, def) => Kit, the operators in KIT_FILES order, then the stand-ins. */
-export const KITS = Object.freeze(Object.assign({}, ...MODULES.map(registryOf), STANDIN_KITS));
+export const KITS = Object.freeze(Object.assign({}, ...REGISTRIES, STANDIN_KITS));
 
 /**
  * Every character a 自选 pick may field with a faithful kit: the 预备干员 (GENERIC_KIT_CHARS) and every character whose
