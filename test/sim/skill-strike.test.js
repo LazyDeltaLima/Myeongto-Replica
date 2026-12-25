@@ -57,12 +57,16 @@ test('瑕光 S2: the sleep on the clip\'s OnAttack (0.5 s), the regeneration as 
   checkInvariants(h.b);
 });
 
-test('余 S2: the burst and the teleport on the clip\'s OnAttack (0.5 s)', REAL, () => {
+test('余 S2: the burst on the clip\'s OnAttack (0.5 s), the teleport 0.13 s after it, off the centre of his tile (`yu_s_2[try_tp]`)', REAL, () => {
   const { h, u, t0, e } = cast('chess_char_6_03_a', 1, { pos: [9, 6] });
   assert.equal(skillDmg(h, u).length, 0, 'no burst as the cast starts');
   assert.equal(e.x, 6, 'not moved yet');
   at(until(h, () => skillDmg(h, u).length, t0), 0.5, 'the burst');
-  assert.equal(e.x, 5, 'on his tile');
+  assert.equal(e.x, 6, 'not with the burst');
+  at(until(h, () => e.x !== 6, t0), 0.63, 'the teleport');
+  assert.deepEqual([Math.round(e.y), Math.round(e.x)], [9, 5], 'on his tile');
+  const tp = h.eventsOf('fx').filter((f) => f[1] === 'teleport' && f[4].id === e.id);
+  assert.equal(tp.length, 1);
   checkInvariants(h.b);
 });
 

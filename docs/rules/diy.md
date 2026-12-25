@@ -1543,7 +1543,7 @@
   - 좌락 S1: 스킬 능력(`AbilitySelectableGroup`)이 세 공격(추가 2회 `MultiMeleeAttack` `_additionalTimes` 2·추가 1회 `_additionalTimes` 1·단타 `MeleeAttack`) 가운데 트리거(자기 칸 0-1의 자기 편, 최대 HP 비율 < `hp_ratio_tripple`·`hp_ratio_double`, 같으면 아님)가 그를 찾는 첫 것을 시전 때 고른다 — HP는 첫 타격의 특성 회복 전. 추가 타격은 시전 때 고른 같은 대상에 `_triggerDelta` 0.1초씩 뒤(클립 OnAttack을 기다리지 않음, 팔라스 S1과 같은 규칙 — `laterSpell`; 전에는 첫 타격과 한 순간).
 - 남은 추정(각 키트 주석의 추정 표시):
   - 레이즈: 그 판의 필드(`rect`) 밖 칸에는 낙뢰·S2 범위·S3 전류가 없다 [추정·엔진: 이 모드의 전투 지도를 그 판의 필드로 보는 엔진 관례].
-  - 좌락: S3은 공중 적도 벤다 [추정·자료 없음: 대공 문구 없음 — docs/SIM.md §8].
+  - 좌락: S3은 지상 적만, 저지한 적부터 벤다(2026-12-25, 공식 클라에서 확인 — sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「마지막 키트 셋」; 전에는 공중도).
 - 이펙트·시전·카드 그림·모델·소리 신호: CN 클라에서 뽑음(`char_points.py --id` → `build_direction.py --id` → build-data → `add_operator.py --id …` → `add_operator.py --finish`). [화면 미확인] 소리는 아직 잇지 않았다 — 공식 뱅크 일곱(레이즈 다섯·레싱·좌락 하나씩)이 `test/audio-bank-coverage-list.js`에, 실행이 닿지 않는 아홉이 `test/audio-pick-reach-list.js`에 `todo:`로 있다.
 - 시험: `test/content/op_leizi2.test.js`(12)·`op_lessng.test.js`(10)·`op_zuole.test.js`(10) — 모든 폼·모듈, 세 스킬, 재능. 선발 수 47 → 50명(폼 184 → 193), 선발 소환물 22 그대로. golden: `diy-084`~`diy-088` 새 시나리오, `diy-083`은 내용이 바뀜(그 판의 선발에 레이즈 더 썬더브링어가 들어옴 — 이펙트 golden 차이로 봄), 다른 가족 변화 없음.
 - 재발 방지: `test/content/op_leizi2.test.js`·`op_lessng.test.js`·`op_zuole.test.js`

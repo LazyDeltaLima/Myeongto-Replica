@@ -3,13 +3,17 @@
 
 import { canTargetEnemy } from '../../../targeting.js';
 import {
-  num, bv, tbb, moduleBb, live, opsOf, ANY, onDefaultSkill, selectedSkill, skillGridOf, AROUND8, onElementHit,
+  num, bv, tbb, moduleBb, live, opsOf, onDefaultSkill, selectedSkill, skillGridOf, AROUND8, onElementHit,
   elementDmg, aura,
 } from '../shared/tier6.js';
 import { holdProtect, byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
+
+/** S2's teleport (`yu_s_2[try_tp]` on each enemy the burst takes): its `triggerInterval` (s) after the burst, and its landing offsets (tiles). */
+const S2_TP_DELAY = 0.13, S2_TP_RANDOM = 0.15, S2_TP_INNER = 0.3;
+const GROUND = Object.freeze({ canHitFly: false });
 
 /**
  * "传送至自身位置": a ground enemy that can reach `unit`'s tile on the ground grid is moved onto it (unblocked, its
@@ -20,16 +24,18 @@ import { holdProtect, byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js'
  * patrol keeps looping: ai.js patrolNext). 静态刚体 forbids physical movement, not a teleport (the 备注 names
  * only 消失 / 自缚 / 免疫传送); every 静态刚体 of the mode flies or is 自缚 anyway. A giant boss (`def.giantBoss`) is never
  * moved, 自缚 or not: the move is the client's ForceSetToTilePosition, which refuses an `isGiantBoss` unit — 规程's
- * 假想敌：械 is held by 束缚 only (docs/rules/sim.md 「거대 보스」).
+ * 假想敌：械 is held by 束缚 only (docs/rules/sim.md 「거대 보스」). It lands off the tile's centre, on each axis by S2_TP_INNER plus up to
+ * S2_TP_RANDOM either way (`_randomOffsetInnerRange`, `_randomOffset`).
  * @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} e
  */
 function teleportEnemy(battle, unit, e) {
-  if (!e || !e.alive || e.isFlying || e.s.flags.selfBound || e.def?.giantBoss) return false;
+  if (!e || !e.alive || e.hidden || e.isFlying || e.s.flags.selfBound || e.def?.giantBoss) return false;
   const r = unit.tileR, c = unit.tileC;
   if (!battle.grid.groundPassable(r, c)) return false;
   const er = Math.round(e.y), ec = Math.round(e.x);
   if ((er !== r || ec !== c) && !battle.grid.findPath(er, ec, r, c)) return false;
-  e.x = c; e.y = r;
+  const off = () => { const v = battle.rng.range(-S2_TP_RANDOM, S2_TP_RANDOM); return v > 0 ? v + S2_TP_INNER : v - S2_TP_INNER; };
+  e.x = c + off(); e.y = r + off();
   battle._indexEnemy(e);
   battle._unblock(e);
   if (e.route) e.route.pts = null;
@@ -55,11 +61,10 @@ function yu(bb, chess, def) {
     // ep_damage_ratio × ATK 灼燃损伤 on its source (install below)
     skchr_yu_1: { kind: 'duration', mods: { hpPct: num(bb.max_hp), defPct: num(bb.def) } },
     // S2 厚礼上宾 (the official 重装 row TAKE_DAMAGE: a hit, or an enemy he attacks or blocks — maintainer decision 2026-10-28;
-    // the SKILL_RANGE x-1 deviation of DESIGN §22.10 is gone): atk_scale × ATK arts on every enemy of the skill range
-    // + the ground-reachable ones teleported onto his tile (leaders too, unless 自缚: teleportEnemy); block +block_cnt, HP /
-    // ATK +, normal attacks deal arts damage. The burst hits air units too [ASSUMED: no 对空 note on PRTS]; the teleport
-    // takes ground units only ("地面可达目标"). The 'pull' fx only when someone was teleported (each one also gets its own
-    // 'teleport' fx). PRTS's 0.13 s between the damage and the teleport is not modelled (same tick).
+    // the SKILL_RANGE x-1 deviation of DESIGN §22.10 is gone): atk_scale × ATK arts on every ground enemy of the skill
+    // range (its selector's `_targetMotion` WALK_ONLY), and S2_TP_DELAY later the reachable ones are teleported onto his tile (leaders
+    // too, unless 自缚: teleportEnemy); block +block_cnt, HP / ATK +, normal attacks deal arts damage. The 'pull' fx only when
+    // someone was teleported (each one also gets its own 'teleport' fx).
     skchr_yu_2: {
       kind: 'duration',
       // skchr_yu_2 is the sequence Tel (Skill_2) → Mode (yu_s_2): no attack before the clip ends, `duration` runs from its end
@@ -69,15 +74,20 @@ function yu(bb, chess, def) {
       durationFromCastWhenCut: true,   // ... and leaves the group's own time, the longest of its abilities (`_useLongestAbilityCooldown`)
       mods: { hpPct: num(bb.max_hp), atkPct: num(bb.atk), blockCnt: num(bb.block_cnt) },
       attack: { dmgType: 'arts' },
-      // Tel picks its targets and strikes on the clip's OnAttack (`_selectTargetTiming` 1)
+      // Tel picks its targets and strikes on the clip's OnAttack (`_selectTargetTiming` 1; with nobody there it plays on: `_allowNoTarget`)
       onStrike({ battle, unit, skill }) {
         skill.castHit();
         const grid = skillGridOf(def) || AROUND8;
-        const foes = battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => canTargetEnemy(unit, e, ANY));
+        const foes = battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => canTargetEnemy(unit, e, GROUND));
         for (const e of foes) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill'] });
-        let n = 0;
-        for (const e of foes) if (teleportEnemy(battle, unit, e)) n++;
-        if (n > 0) battle.fx('pull', { x: unit.x, y: unit.y, id: unit.id, n });
+        // (`yu_s_2[try_tp]` is the enemy's own buff: a stun on him does not stop it; it takes his tile then — none once he left)
+        const seq = unit.deploySeq;
+        if (foes.length) battle.after(S2_TP_DELAY, () => {
+          if (!live(unit) || unit.deploySeq !== seq) return;
+          let n = 0;
+          for (const e of foes) if (teleportEnemy(battle, unit, e)) n++;
+          if (n > 0) battle.fx('pull', { x: unit.x, y: unit.y, id: unit.id, n });
+        });
       },
     },
   };

@@ -668,7 +668,7 @@ ATK / DEF / max HP reads `s.baseAtk` / `s.baseDef` / `s.baseMaxHp` (阿戈尔's 
 the 最终乘算): 阿戈尔's devoured base ATK ("基础攻击力（最终加算）", DESIGN §24.7) — a skill's ATK +% does not scale it.
 Damage multipliers (`dmgDealtMul`, "伤害提升至X%"; `*TakenMul`, 脆弱 / "受到的伤害+X%") multiply each other
 (PRTS 游戏数据基础 "同种倍率间叠乘"), same-named statuses keep the strongest — catalogue statuses (§3) and the content
-effects routed through `battle.applyStrongest` (§3: 奥术, 灵知 坚冰, 莱恩哈特 / 缄默德克萨斯 RES cuts), also across the two
+effects routed through `battle.applyStrongest` (§3: 奥术, 灵知 坚冰, 莱恩哈特's RES cut), also across the two
 players of a pair field or two copies of one operator. A content buff keyed per unit (`key:${unit.id}`) still stacks
 per source — DoTs and slows do that on purpose; a damage-taken / DEF / RES modifier on enemies should not.
 
@@ -753,7 +753,7 @@ burst and the 临界 relic 河谷祭祈 (a buff's `group` / `groupPrio`, buffs.j
 catalogue status the same rule (one invisible buff `key` per target whatever applies it — no immunity, 抵抗, status hooks
 or icon): the engine default for two same-named buffs (PRTS 作战机制 "同名buff的默认叠加策略buff只能表现出一个"). 奥术 uses
 it, so the two players of a pair field compete for one instance instead of multiplying, and so do 灵知's 坚冰 and the
-莱恩哈特 / 缄默德克萨斯 RES cuts, once keyed per unit (DESIGN §20.10). 庇护 (gamedata_const ba.protect "受到的物理和法术伤害降低相应比例（同名效果取最高）") is one such effect whoever grants it: every kit holds it under the shared key (`kits/shared/tier1.js` `PROTECT` / `holdProtect`, mods phys / artsTakenMul ×(1 − v)) — 宴, 余, 缪尔赛思, 赫拉格, 左乐 and 赫德雷 since 0.2.0 (they used private multipliers that multiplied with each other) —, except 遥's bubbles (the client's damage_resistance[bonus], which multiplies with the common damage_resistance[inf]). "Strongest" = the largest |value|. PRTS 盟约记录's
+莱恩哈特 RES cut, once keyed per unit (DESIGN §20.10; 缄默德克萨斯's is one per 缄默德克萨斯, the client's `independentCharacterSource`: docs/rules/sim.md). 庇护 (gamedata_const ba.protect "受到的物理和法术伤害降低相应比例（同名效果取最高）") is one such effect whoever grants it: every kit holds it under the shared key (`kits/shared/tier1.js` `PROTECT` / `holdProtect`, mods phys / artsTakenMul ×(1 − v)) — 宴, 余, 缪尔赛思, 赫拉格, 左乐 and 赫德雷 since 0.2.0 (they used private multipliers that multiplied with each other) —, except 遥's bubbles (the client's damage_resistance[bonus], which multiplies with the common damage_resistance[inf]). "Strongest" = the largest |value|. PRTS 盟约记录's
 奥术 note "※同一单位仅可对同一目标同时施加1个该盟约法术伤害提升效果" limits each unit to one instance per target; read with
 the engine default — a newer same-named buff waits inert until the earlier ones end (PRTS 常见同名状态 "默认叠加方式") — and
 巴哈姆特 12316 ("共享型buff會跟對面搶"), one instance is effective at a time, which is what applyStrongest keeps; strongest
@@ -1423,7 +1423,7 @@ talent effects that pick their own victims follow the skill's text and PRTS 备�
 PRTS 选择器, is not in the data): "地面敌人" / "不可对空" ⇒ `!e.isFlying` (e.g. 隐德来希 S2 血镰, 归溟幽灵鲨 拥抱自我,
 乌尔比安 S1 捕网 [ASSUMED like 雪雉's]; 风丸 折纸生花 by its official AOEDamage `targetMotion` WALK_ONLY, 耀骑士临光 不畏苦暗 and the token appear bursts — “耀阳”, 沙之碑, 迷迭香的战术装备's
 stun, 纸偶 — by their official selectors, WALK); "可对空" or no note ⇒ air units
-too (no note = [ASSUMED]: 乌尔比安 S3, 缄默德克萨斯 S2, 余 S2, 见行者 S2). A melee skill whose attacks PRTS marks "可对空" sets `targeting.canHitFly` (玛恩纳
+too (no note = [ASSUMED]: 乌尔比安 S3, 见行者 S2; 缄默德克萨斯 S2, 余 S2 and 左乐 S3 take ground units only, their selectors WALK_ONLY). A melee skill whose attacks PRTS marks "可对空" sets `targeting.canHitFly` (玛恩纳
 S3 未照耀的荣光 — its CUSTOM_RANGE trigger also counts flyers; 凛御银灰 S3 变革已至, its bird too). A stun / freeze / sleep from any of them drops a hovering 掠海漂移体 for good. Ranged attacks fly as projectiles:
 an operator's at its attack mode's official projectile (data/chess.json `shot`, `ai.js opShot`, docs/rules/sim.md 「오퍼레이터 투사체」 — homing at its
 `speed`, a PARACURVE arc over the horizontal distance; an attack the client fires no projectile for hits at the strike, and so do the

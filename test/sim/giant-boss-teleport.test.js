@@ -68,7 +68,8 @@ test('余 S2 teleports a ground enemy of x-1 onto his tile, never a giant boss o
     h.b.dealDamage(r, yu, { amount: 1, type: 'phys' });   // TAKE_DAMAGE
     assert.ok(yu.skill.active && yu.skill.id === 'skchr_yu_2', `${s} ${k}: S2 cast`);
     h.castStrike(yu);
-    assert.deepEqual([r.y, r.x], [yu.tileR, yu.tileC], `${s} ${k}: the regular enemy is teleported onto 余`);
+    h.run(0.14);   // the teleport comes 0.13 s after the burst
+    assert.deepEqual([Math.round(r.y), Math.round(r.x)], [yu.tileR, yu.tileC], `${s} ${k}: the regular enemy is teleported onto 余`);
     assert.deepEqual([g.x, g.y], at, `${s} ${k}: ${CAUSE}`);
     assert.ok(!h.eventsOf('fx').some((f) => f[1] === 'teleport' && f[4].id === g.id), `${s} ${k}: no teleport fx for it`);
     done(h);
@@ -98,7 +99,8 @@ test('余 S2 on 规程\'s 假想敌：械 with its own kit (束缚 only, not 自
     h.b.dealDamage(r, yu, { amount: 1, type: 'phys' });
     assert.ok(yu.skill.active && yu.skill.id === 'skchr_yu_2', `${key}: S2 cast`);
     h.castStrike(yu);
-    assert.deepEqual([r.y, r.x], [yu.tileR, yu.tileC], `${key}: the regular enemy is teleported (the path is open)`);
+    h.run(0.14);   // the teleport comes 0.13 s after the burst
+    assert.deepEqual([Math.round(r.y), Math.round(r.x)], [yu.tileR, yu.tileC], `${key}: the regular enemy is teleported (the path is open)`);
     assert.deepEqual([boss.x, boss.y], at, `${key}: ${CAUSE}`);
     assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
   }

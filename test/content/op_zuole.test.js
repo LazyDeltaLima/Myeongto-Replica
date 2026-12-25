@@ -183,7 +183,7 @@ test('S2 行险 (MANUAL, 12 s, data DEFAULT): −50 % current HP (never below 1)
   done(h);
 });
 
-test('S3 佑序有炎 (MANUAL, data DEFAULT on its 3-2): 7 slashes at the Skill_3 clip\'s OnAttack frames (0.2 … 1.2 s) on ≤ 3 enemies of the 3-2 (air too) at 205 % / 220 %, the last ×2 and 晕眩 3.5 / 4 s; meanwhile no trait heal — every hit adds 70 × 2.5 / 3 to a barrier (≤ 2× max HP, 15 s from the last gain)', () => {
+test('S3 佑序有炎 (MANUAL, data DEFAULT on its 3-2): 7 slashes at the Skill_3 clip\'s OnAttack frames (0.2 … 1.2 s) on ≤ 3 ground enemies of the 3-2 at 205 % / 220 %, the last ×2 and 晕眩 3.5 / 4 s; meanwhile no trait heal — every hit adds 70 × 2.5 / 3 to a barrier (≤ 2× max HP, 15 s from the last gain)', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S3);
     const { h, u } = field({ tier, elite, skill: 2 });
@@ -199,7 +199,8 @@ test('S3 佑序有炎 (MANUAL, data DEFAULT on its 3-2): 7 slashes at the Skill_
     h.run(1);
     assert.equal(u.skill.activations, 0, `T${tier}: no enemy on the 3-2, no cast`);
     const near = h.spawn('enemy_dummy', { pos: [10, 6] });
-    const mid = h.spawn('enemy_fly', { pos: [10, 7] });
+    const fly = h.spawn('enemy_fly', { pos: [10, 7] });
+    const mid = h.spawn('enemy_dummy', { pos: [10, 7] });
     const tip = h.spawn('enemy_dummy', { pos: [10, 8] });
     const fourth = h.spawn('enemy_dummy', { pos: [10, 8] });
     const beyond = h.spawn('enemy_dummy', { pos: [10, 9] });
@@ -215,7 +216,7 @@ test('S3 佑序有炎 (MANUAL, data DEFAULT on its 3-2): 7 slashes at the Skill_
     hpAtEnd = u.hp;   // (his Skill_3 clip plays on to 2 s: no normal attack yet)
     const struck = new Set(slashes.map((c) => c.target));
     assert.equal(struck.size, 3, `T${tier}: the same three`);
-    assert.ok(struck.has(near) && struck.has(mid), `T${tier}: the flyer too`);
+    assert.ok(struck.has(near) && struck.has(mid) && !struck.has(fly), `T${tier}: no flyer (`+'`_targetMotion` WALK_ONLY)');
     assert.ok(!struck.has(beyond) && !struck.has(side), `T${tier}: nothing off the 3-2`);
     assert.ok(struck.has(tip) !== struck.has(fourth), `T${tier}: one of the two on the tip (at most 3)`);
     const amt = u.s.atk * sk.bb.atk_scale;
@@ -244,6 +245,25 @@ test('S3 佑序有炎 (MANUAL, data DEFAULT on its 3-2): 7 slashes at the Skill_
   const b = u.findBuff('skill:zuole:barrier3');
   approx(b.shield, u.s.maxHp * 2, 'capped at 2× max HP');
   approx(b.timeLeft, 15, 'restarted', 0.01);
+  done(h);
+});
+
+test('S3: an enemy he blocks that is off the 3-2 is struck before those on it (BlockedOrAdvancedSelector); with nobody left the slashes go on (`_allowNoTarget`)', () => {
+  const { h, u } = field({ skill: 2 });
+  noSp(h, u);
+  const back = h.spawn('enemy_dummy', { pos: [10.4, 5] });
+  assert.ok(h.runUntil(() => back.blockedBy === u, 1), 'blocked from the side');
+  h.b.on('tick', () => { if (back.alive) { back.y = 10.7; h.b._indexEnemy(back); } });   // held off the 3-2
+  const ahead = [6, 7, 8].map((c) => h.spawn('enemy_dummy', { pos: [10, c] }));
+  u.skill.charges = 1;
+  assert.ok(h.runUntil(() => hitsBy(h, u).some((c) => c.dmg.isSkill), 2), 'the first slash');
+  assert.equal(back.blockedBy, u);
+  const first = hitsBy(h, u).filter((c) => c.dmg.isSkill).map((c) => c.target);
+  assert.ok(first.length === 3 && first[0] === back, 'the blocked one first, then two of the 3-2');
+  for (const e of [back, ...ahead]) h.b.dealDamage(u, e, { amount: 1e12, type: 'true' });
+  h.run(1.2);
+  assert.equal(h.events.filter((e) => e[0] === 'fx' && e[1] === 'aoe' && e[4].skill === 'zuole:slash').length, 7, 'all seven slashes');
+  assert.ok(u.skillStateUntil > h.b.time, 'the cast is not cut (strikeNoTarget is not for it)');
   done(h);
 });
 

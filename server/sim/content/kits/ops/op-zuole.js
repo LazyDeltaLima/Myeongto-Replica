@@ -44,8 +44,9 @@
 // - S3 佑序有炎 (MANUAL, data DEFAULT on its 3-2 — the skill range box): 7 slashes, one at each OnAttack frame of his
 //   skeleton's 2 s Skill_3 clip (0.2, 0.5, 0.6, 0.7, 0.8, 0.9, 1.2 s × the clip's scale; the skill ability of his skill_cast
 //   row casts in his skill state, `_timeMode` 1 FROM_ANIMATION, `_waitForAttackEvent` on — the first is the engine's
-//   onStrike, the rest follow it; a stun or a retreat in between loses the rest), each on at most 3 enemies of the skill
-//   range (the 3 is the text's: no blackboard key; air units too [ASSUMED: no 对空 note — docs/SIM.md §8]) for atk_scale × ATK physical, the last
+//   onStrike, the rest follow it; a stun or a retreat in between loses the rest), each on at most 3 ground enemies picked
+//   at that slash (`_selectTargetTiming` 1; the 3 is its selector's `_maxNum`): the ones he blocks first, wherever they are, then those of the
+//   3-2 (BlockedOrAdvancedSelector, `_targetMotion` WALK_ONLY); with none a slash cuts the air (`_allowNoTarget`). atk_scale × ATK physical, the last
 //   ×last_atk_bonus and 晕眩 `stun` s (zuole_s_3: AtkScaleUp once spell_times reaches times). Meanwhile the trait heals
 //   nothing (zuole_trait "CheckContainsBuff zuole_s_3 → IfNot → heal") and every damage instance he outputs adds
 //   value × shield_scale to a barrier (zuole_s_3 ON_OUTPUT_DAMAGE; PRTS "屏障获取不经过治疗流程，不受治疗倍率等影响"), capped
@@ -67,8 +68,9 @@ import { laterSpell, resolveHit } from '../../../ai.js';
 const S1 = 'skchr_zuole_1';
 const S2 = 'skchr_zuole_2';
 const S3 = 'skchr_zuole_3';
-/** S3 "每次对最多3名敌人" — in the text only (no blackboard key). */
+/** S3 "每次对最多3名敌人": its selector's `_maxNum` (no blackboard key). */
 const S3_TARGETS = 3;
+const GROUND = Object.freeze({ canHitFly: false });
 /** The OnAttack frames of his Skill_3 clip (char_4121_zuole.skel, s): one slash each; the first is the cast's strike. */
 const S3_FRAMES = Object.freeze([0.2, 0.5, 0.6, 0.7, 0.8, 0.9, 1.2]);
 /** skchr_zuole_1's MultiMeleeAttack `_triggerDelta`: each extra strike of S1 this long after the one before (s). */
@@ -175,10 +177,11 @@ export default {
             const scale = skill.cast?.dur > 0 ? skill.castTiming().action / skill.cast.dur : 1;
             const slash = (/** @type {number} */ i) => {
               const last = i === times;
-              const foes = battle.enemiesInKeys(keys, unit, { canHitFly: true });
+              const blocked = battle.blockedTargets(unit, GROUND);
+              const foes = battle.enemiesInKeys(keys, unit, GROUND).filter((e) => !blocked.includes(e));
               sortEnemyTargets(battle, unit, foes, null);
               const amount = unit.s.atk * num(b3.atk_scale, 1) * (last ? num(b3.last_atk_bonus, 1) : 1);
-              const hit = foes.slice(0, S3_TARGETS);
+              const hit = [...blocked, ...foes].slice(0, S3_TARGETS);
               // each slash's hit group draws on the enemies it strikes (skchr_zuole_3 `_hitGroups`: _hit_01, the last _hit_02)
               // its ON (the skill ability's, sounded here for every slash — the cast's cue leaves it to the kit: plan.mjs kitBanks);
               // the last one's carries the spell count (MultiMeleeAttack `_addSpellCntToLastSignalId`: skchr_zuole_3.6)

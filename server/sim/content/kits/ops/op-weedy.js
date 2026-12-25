@@ -346,6 +346,7 @@ export default {
             }
           },
           onStrike({ battle, unit, skill }) {
+            // (the enemy it took is gone: no shot, and the clip plays on — `_allowNoTarget` without `_emitToInputPosWhenTargetIsInvalid`; the cannon's too)
             if (skill.castPick?.alive) liquidNitrogen(battle, { target: skill.castPick, shooter: unit, src: unit, atk: unit.s.atk, sbb: b3, splash: nitroSplash, shot: unit.def?.shot?.skills?.[2], force: num(b3.force) + bonus(unit, unit.blocking.length) });
           },
         },

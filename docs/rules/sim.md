@@ -1892,14 +1892,16 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   기절(`_activeBuffs` stun). 그다음 ModeWithSwordRain이 검우 버프 `texas2_s_3[sword]`(`triggerability_tick_trigger`, `firstTriggerInterval` 0.4,
   `triggerInterval` 1, 수명 `duration`)를 붙인다 — AppearSwordRain의 시전(1 s, 둘째 타 뒤 후딜 0.2 s 포함 — 「오퍼레이터 스킬 발동 시점 묶음 C」)이 끝난 뒤 →
   첫 검우는 배치 1.4 s, 그 뒤 1 s마다. 검우 대상은 그 순간 고르고(EmitSword
-  `_selectTargetTiming` 1, `max_target`), 검마다 `_randomDelayToBorn` 0–0.3 s(전투 난수 `battle.rng`; 클라 `Projectile._InitInline`은 0–최댓값 균등 지연 뒤 투사체를 탄생시킴, 난수는
-  `randomTrivial`) 뒤 피해·기절(`projectile_chr_texas2_s3_sword_rain`).
+  `_selectTargetTiming` 1, `max_target`), 검은 `_randomDelayToBorn` 0–0.3 s(전투 난수 `battle.rng`; 클라 `Projectile._InitInline`은 0–최댓값 균등 지연 뒤 투사체를 탄생시킴, 난수는
+  `randomTrivial`) 뒤에 생기고(이펙트 `'swordRain'`은 이때), 0.1초 뒤 수명이 끝나며 그 대상을 친다(2026-12-25, 공식 클라에서 확인: `projectile_chr_texas2_s3_sword_rain`의 `_lifeTime` 0.1·
+  `_alwaysHitTraceTargetInTheEnd` — `Projectile.OnTick` → `StopMe` → `OnProjectileStop`; 전: 생길 때 피해·기절). 이미 떨어지기 시작한 검은 재시전하거나 그녀가 떠나도 그대로 떨어진다(`_stopWhenSourceInvalid` 없음; 전: 지움).
   패시브 길이: 검우 버프부터 `duration` → 스킬 지속 = `duration` + 1 s(`texas2_s_3`·`[sword]` 버프(수명 `duration`)를 마지막 단계가 붙임) —
-  검우 횟수는 그대로 `duration`번. [추정]: 1Frame 단계(1프레임)는 넣지 않음, 검이 생긴 뒤 `_lifeTime` 0.1 끝(`_alwaysHitTraceTargetInTheEnd`)에 맞는지는
-  안 봄(생길 때 피해로 둠), AppearSwordRain `_preDelay`가 공속 배율을 받는지 안 봄(0.6 s 고정). 첫 처치 재시전(德克萨斯传统)은 남은 배치 타·검을 지우고
+  검우 횟수는 그대로 `duration`번. [추정]: 1Frame 단계(1프레임)는 넣지 않음, AppearSwordRain `_preDelay`가 공속 배율을 받는지 안 봄(0.6 s 고정). 첫 처치 재시전(德克萨斯传统)은 남은 배치 타와 검우를 지우고
   새로 시작한다(배치 폭발 시전 1 s 안의 처치는 재시전 없음 — 「오퍼레이터 스킬 발동 시점 묶음 C」). 그 전: 배치 2타 동시, 첫 검우 1 s(배치 기준), 검 동시; 2026-10-29까지는 첫 검우 1.2 s·지속 + 0.8 s(능력이 마지막 타에서 끝난다고 봄).
   S2 阵雨连绵(같은 꼴 1Frame → `Damage` → `Duration`): 폭발은 `Damage` `_preDelay` 0.167 s 뒤(전: 시전 순간), `Duration`(`texas2_s_2`)은 `Damage` 시전 1 s 뒤부터
   `duration` → 스킬 지속 `duration` + 1 s(전: `duration`); 공격력·공격 모드(`texas2_s_2[atk]`, 스킬 루트 `switch_mode_restart_fsm`)는 스킬 내내.
+  S2 폭발의 대상(2026-12-25, 공식 클라에서 확인): 지상 적만이고(`_targetMotion` 1 WALK_ONLY; 전: 공중도), 배치 때 고른 적이 0.167초 뒤 살아 있으면 범위를 나갔어도 맞는다(`_selectTargetTiming` 0; 전: 맞는 순간에 고름).
+  저항 감소 `texas_2[debuff]`는 피해보다 먼저 붙어 그 폭발에도 든다(`_activeBuffs`, FINAL_SCALER). 텍사스마다 하나씩이라 둘이면 곱해진다(`independentCharacterSource`; 전: 같은 이름이라 하나만). [화면 미확인]
   S1은 버프 능력 하나라 시전부터 `duration`(그대로). 테스트 `test/content/kits_t4.test.js`·`kits_alt_t4.test.js` 「缄默德克萨斯」.
 - **歌蕾蒂娅 S3 缺水的碎漩狂舞 중 일반 공격 없음** (2026-10-14, 관리자 결정 「S3 중에는 일반 공격을 하지 않는다」; charpack `skchr_glady_3` `_switchToState` 1 =
   Skill 상태): 스킬 내내 `noAttack`(`op-glady.js`), 모델은 `Skill_3_Chant`로 쉰다. 그 전엔 S3 중에도 평소 `Attack`으로 공격했다. 테스트
@@ -5603,7 +5605,11 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
       - **틴맨 S1·S2, 홈바운드(`char_4232_hbound`) S1·S2**: `_alwaysIncludeTarget`이 켜져 있어, 타격 때 다시 골라도 시전 대상이 살아 있으면 그 적이 고른 하나를 대신한다(`AbilityStandard.UpdateTargets` — 범위를 나갔어도). 쓰러졌을 때만 범위의 다른 적, 그것도 없으면 그 적이 있던 자리다. 틴맨 S1의 시전 대상은 휘두름이 시작될 때 스킬 트리거의 대상이다. 전에는 넷 다 타격 때 첫 적에게 던졌다. `shared/tier1.js thrownAt`.
       - **실버애쉬 더 레인프로스트 S2**: 재배치 비용 감소와 대기 오퍼레이터의 베기 부여는 시전 시작에 온다(`BuffDuringCastingFixed`의 `svash2_s_2`; 전: 타격 때). 비용을 깎고 대기 구역을 비용 순으로 다시 세운 뒤(`SortDeck` → `BattleController.SortDeckRuntime`) 눈의 왼쪽을 고르므로, 깎여서 왼쪽으로 온 오퍼레이터도 베기를 받는다(전: 깎기 전의 왼쪽만). S1의 배치 코스트는 버프 `periodic_cost`의 첫 트리거(0.03초)라 타격 다음 프레임에 온다.
       - 재발 방지: `test/content/kits_refund_no_target.test.js` 「刺玫 S2」·「锡人 S1 and S2」, `test/content/op_hbound.test.js` 「the child of the ability group」, `test/content/kits_t1t2.test.js` 「1_08 德克萨斯」, `test/content/kits_t5.test.js` 「the cost cut and the slash of the waiting ops」.
-    - 나머지 키트의 `onStrike`는 대상 없음을 저마다 처리한다 — [추정·미조사: 키트마다 시전 대상을 언제 고르는지 견줘야 한다].
+    - 마지막 키트 셋을 프리팹과 견줌(2026-12-25, 공식 클라에서 확인 — `op-weedy.js`·`op-yu.js`·`op-zuole.js`). 셋의 스킬 상태 시전(위디 `char_400_weedy` S3과 공성 저수포 `token_10009_weedy_cannon`의 스킬, 위 `char_2026_yu` S2, 좌락 `char_4121_zuole` S3)은 모두 대상 없음을 허용해 `strikeNoTarget()`을 부르지 않는다. 위디 S1·좌락 S1은 다음 공격으로 나가는 시전이라 엔진이 한다. 이로써 `onStrike`가 있는 키트를 모두 견줬다. 같은 프리팹에서 함께 맞춘 것(모두 [화면 미확인]):
+      - **위디 S3**: 그대로다. 시전 시작에 고른 적이 쏘기 전에 쓰러지면 포탄이 없고 클립은 끝까지 간다(`_allowNoTarget`은 켜져 있지만 `_emitToInputPosWhenTargetIsInvalid`가 꺼져 있어 빈자리로 쏘지 않는다 — `RangedAttack.DoCastOnTargets`).
+      - **위 S2**: 폭발은 지상 적만 맞는다(선택기 `_targetMotion` 1 WALK_ONLY). 끌어오기는 폭발 0.13초 뒤다 — 맞은 적에게 붙은 버프 `yu_s_2[try_tp]`가 그때 한 번 판정한다(살아 있고 지상이고 사라진 상태가 아니며 자박·거대 보스가 아니고 길이 닿을 것). 놓이는 자리는 위의 칸 가운데가 아니라 축마다 0.3~0.45칸 비낀 곳이다(`_randomOffsetInnerRange` 0.3 + `_randomOffset` 0.15, 전투 난수). 버프가 적에게 있어 그사이 위가 기절해도 끌려온다. 그사이 위가 떠났으면 끌어오지 않는다 [추정·엔진: 쓰러진 유닛의 칸이 언제 비는지 안 봄]. 전에는 공중 적도 맞았고, 폭발과 같은 틱에 칸 한가운데로 옮겼다.
+      - **좌락 S3**: 지상 적만 벤다(`_targetMotion` 1; 전: 공중도). 베기마다 자신이 저지한 적을 범위와 상관없이 먼저, 남는 자리를 3-2의 적으로 채운다(`BlockedOrAdvancedSelector`, `_maxNum` 3). 대상이 없는 베기도 소리·횟수는 그대로 간다.
+      - 재발 방지: `test/sim/skill-strike.test.js` 「余 S2」, `test/sim/feedback2-whitw2-yu.test.js` 「余 S2」, `test/content/op_zuole.test.js` 「S3」.
     - 다음 공격으로 나가는 시전(`ReplacementSkill`)의 충전 환급도 자료를 읽는다: `server/sim/ai.js dropNextAttack`이 `cast.recSp`가 있을 때만 돌려주고, 그 휘두름의 헛휘두름 여부는 스킬 능력의 `cast.noT`다(전에는 「모두 환급·모두 허용 안 함」으로 가정). 비나 빅토리아 S1 영광을 되찾아(`skchr_siege2_1`)는 능력이 대상 없음을 허용하고 환급 필드도 꺼져 있어, 대상이 휘두름 중 쓰러지면 헛휘두름으로 끝나고 충전은 돌아오지 않는다(전에는 돌려받았다). 적 스킬의 시전은 아직 옛 규칙이다 — [추정·미조사: 휘두름 시작의 대상을 적 스킬마다 알아야 한다].
     - **대상을 스스로 고르는 다음 공격 시전**(공격 덮어쓰기 없이 `fireReplacement`로 나가는 것 — 풀에서는 에벤홀츠(`char_4046_ebnhlz`) S2 황량한 메아리와 W(`char_113_cqbw`) S2 깜짝 상자 둘, 2026-12-24 뒤쪽, 공식 클라에서 확인): 두 스킬 프리팹은 같은 모양이다 — `ReplacementSkill`(`_cancelIfSearchTargetFailed`·`_recoverSpIfTargetDead` 켜짐), 트리거는 `TileTrigger`(`_minTileNum` 1), 능력은 칸을 타격 때 고른다(`_selectTargetTiming` 1). 그래서 세 때가 있다.
       - 시전: 자동 스킬의 `NextAttackOrCombatSkill.DoTick`이 틱마다 SP와 트리거만 본다 — SP가 차 있고 범위에 놓을 빈 칸이 하나라도 있으면 적이 없어도 시전한다. 에벤홀츠 S2는 전부터 그랬고, W S2는 발동 규칙 DEFAULT(공격 직전)로 두어 적이 범위에 있어야 시전했다. 지금은 둘 다 엔진이 켠다(위 「스킬 프리팹의 대상 트리거」 자동 다음 공격 스킬; 키트는 `castCheck`로 빈 칸만 알린다). 범위에 적이 없어도 지뢰를 깐다 [화면 미확인].

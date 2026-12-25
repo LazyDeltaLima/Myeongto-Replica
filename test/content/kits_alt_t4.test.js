@@ -724,18 +724,19 @@ test('缄默德克萨斯 S1 细雨无声: passive ATK up for its duration; hits 
   }
 });
 
-test('缄默德克萨斯 S2: two copies cut the RES of an enemy around both once (同名效果取最高, DESIGN §20.10)', () => {
+test('缄默德克萨斯 S2: each copy cuts the RES of an enemy around both by its own (`independentCharacterSource`, a final multiplier), before its damage; ground enemies only', () => {
   const id = 'chess_char_4_16_a', bb = D(id, 1).skill.bb;
-  const h = battle([U(id, 10, 4, 1), U(id, 11, 4, 1)], { enemies: { enemy_res: dummy({ key: 'enemy_res', res: 50 }) } });
+  const h = battle([U(id, 10, 4, 1), U(id, 11, 4, 1)], { enemies: { enemy_res: dummy({ key: 'enemy_res', res: 50 }), fly_res: dummy({ key: 'fly_res', res: 50, motion: 'FLY' }) } });
   h.step();
   const two = h.b.allyUnits.filter((u) => u.def.id === id);
   assert.equal(two.length, 2);
-  const e = h.spawn('enemy_res', { pos: [10, 5] });
+  const e = h.spawn('enemy_res', { pos: [10, 5] }), fly = h.spawn('fly_res', { pos: [10, 5] });
   for (const u of two) { h.b.retreat(u); assert.ok(h.b.redeploy(u)); }
   h.run(0.3); // the burst after `Damage`'s 0.167 s pre-delay
-  assert.equal(dmgBy(h, two[0], tagged('burst')).length + dmgBy(h, two[1], tagged('burst')).length, 2, 'both bursts hit it');
-  assert.equal(e.buffs.filter((b) => String(b.key).startsWith('texas2:resDown')).length, 1, 'one RES cut');
-  approx(e.s.res, 50 * (1 + bb.magic_resistance), 1e-6, 'once, not twice');
+  assert.deepEqual([...dmgBy(h, two[0], tagged('burst')), ...dmgBy(h, two[1], tagged('burst'))].map((c) => c.target), [e, e], 'both bursts hit it, none the flyer (`_targetMotion` WALK_ONLY)');
+  assert.equal(e.buffs.filter((b) => String(b.key).startsWith('texas2:resDown')).length, 2, 'a RES cut of each');
+  approx(e.s.res, 50 * (1 + bb.magic_resistance) ** 2, 1e-6, 'both cuts');
+  assert.equal(fly.s.res, 50);
 });
 
 test('缄默德克萨斯 S2 阵雨连绵: deploy burst atk_scale arts + RES down around her (0.167 s); ATK up; attacks become arts double hits for 1 s + duration', () => {
@@ -754,7 +755,7 @@ test('缄默德克萨斯 S2 阵雨连绵: deploy burst atk_scale arts + RES down
     const burst = dmgBy(h, u, tagged('burst'));
     assert.ok(Math.abs(burst[0].t - t0 - 0.16667) <= h.TICK + 1e-9, `burst at ${burst[0].t - t0}`);
     assert.deepEqual(burst.map((c) => c.target), [e], `${id}: only enemies around her`);
-    approx(burst[0].amount, u.s.atk * bb.atk_scale * 0.5, 1e-6, 'arts burst vs RES 50');
+    approx(burst[0].amount, u.s.atk * bb.atk_scale * (1 - 0.5 * (1 + bb.magic_resistance)), 1e-6, 'arts burst vs RES 50, cut before the damage (`_activeBuffs`)');
     approx(e.s.res, 50 * (1 + bb.magic_resistance), 1e-6, 'RES down');
     assert.equal(far.s.res, 50);
     approx(u.skill.spec.mods.atkPct, bb.atk + D(id, 1).talents[0].bb.atk, 1e-9);

@@ -14,8 +14,8 @@ import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { Scheduled } from '../../../battle/hooks.js' */
 
 // S3 剑雨滂沱 timings (EN client prefab skchr_texas2_3, see the kit note): AppearSwordRain `_preDelay` / `_triggerDelta`,
-// the rain buff's `firstTriggerInterval`, the rain sword's `_randomDelayToBorn` (s)
-const S3_APPEAR_PRE = 0.6, S3_APPEAR_DELTA = 0.2, S3_RAIN_FIRST = 0.4, S3_SWORD_DELAY = 0.3;
+// the rain buff's `firstTriggerInterval`; the rain sword's `_randomDelayToBorn` and `_lifeTime` (s)
+const S3_APPEAR_PRE = 0.6, S3_APPEAR_DELTA = 0.2, S3_RAIN_FIRST = 0.4, S3_SWORD = Object.freeze({ delay: 0.3, life: 0.1 });
 // S2 阵雨连绵's deploy burst: the `Damage` ability's `_preDelay` (s)
 const S2_BURST_PRE = 0.16667;
 // the deploy burst's casting (S2 `Damage` / S3 `AppearSwordRain`: `_timeMode` 2, `_cooldown` 1, no `_animKey` — the cast
@@ -28,17 +28,20 @@ export default withDefaults({
   //       S1 细雨无声 (passive, for the skill duration: ATK up; hits silence the target 5 s/8 s — 失去特殊能力 — with
   //       260/320 arts per s meanwhile); S2 阵雨连绵 (passive: deploy burst 150 %/180 % arts + RES −15 %/−20 % around her;
   //       for the skill duration ATK up and attacks become arts double hits). Talent 德克萨斯传统 applies to every passive.
-  //       The S3 rain hits air units (PRTS 备注 "效果可对空"); so does the S2 deploy burst [ASSUMED: no note].
+  //       The S3 burst and rain hit air units (their selectors' `_targetMotion` ALL; PRTS 备注 "效果可对空"), the S2 deploy burst
+  //       ground units only (WALK_ONLY).
   //       S2 / S3 timing (EN client prefabs skchr_texas2_2 / _3, AbilitySequenceGroups 1Frame → burst → last step, each
   //       sub-ability starting when the one before finished its cast — the client's AbilitySequenceGroup._OnSubAbilityFinished):
-  //       the burst ability casts BURST_CAST (1 s). S2 `Damage` hits after `_preDelay` 0.167 s; then `Duration` lasts
+  //       the burst ability casts BURST_CAST (1 s). S2 `Damage` takes its targets as it is cast (`_selectTargetTiming` 0) and hits
+  //       after `_preDelay` 0.167 s, the RES cut (`_activeBuffs`, one per 缄默德克萨斯: `independentCharacterSource`) before the damage; then `Duration` lasts
   //       `duration` — the skill `duration` + 1 s, while the skill-wide texas2_s_2[atk] (ATK, attack mode) holds from the
   //       start. S3 AppearSwordRain hits after `_preDelay` 0.6 s, twice 0.2 s apart (`_additionalTimes` 1, `_triggerDelta`
   //       0.2), re-selecting its targets each time (`_selectTargetTiming` 1) and stunning with each hit; at 1 s
   //       ModeWithSwordRain attaches the rain buff texas2_s_3[sword] (`firstTriggerInterval` 0.4, `triggerInterval` 1, life
   //       `duration`): the first rain at 1.4 s, then every second, and the passive lasts `duration` from there.
-  //       Each rain sword (projectile_chr_texas2_s3_sword_rain) lands after its own `_randomDelayToBorn` (0–0.3 s, the
-  //       battle rng) on the target chosen at the rain (EmitSword `_selectTargetTiming` 1). S1 is one buff ability:
+  //       Each rain sword (projectile_chr_texas2_s3_sword_rain) is born after its own `_randomDelayToBorn` (0–0.3 s, the
+  //       battle rng) over the target chosen at the rain (EmitSword `_selectTargetTiming` 1) and hits it as its `_lifeTime` 0.1 s
+  //       ends (`_alwaysHitTraceTargetInTheEnd`); a sword sent lands even when she recasts or leaves (no `_stopWhenSourceInvalid`). S1 is one buff ability:
   //       `duration` from the cast.
   char_1028_texas2: (bb, chess, def) => {
     const t0 = tbb(def, 0), t1 = tbb(def, 1);
@@ -57,7 +60,7 @@ export default withDefaults({
       const w = unit.mem.texasNoRecast = {};
       battle.after(BURST_CAST, () => { if (unit.mem.texasNoRecast === w) unit.mem.texasNoRecast = false; }, { owner: unit });
     };
-    // S2 / S3: every pending hit / sword of the current release (cancelled when it ends: recast, retreat, death)
+    // S2 / S3: every pending hit / rain of the current release (cancelled when it ends: recast, retreat, death)
     const stopRelease = (/** @type {Unit} */ unit) => {
       for (const t of unit.mem.texasRelease || []) t.cancel();
       unit.mem.texasRelease = null;
@@ -76,12 +79,13 @@ export default withDefaults({
       battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
       const { timers, live } = release(battle, unit);
       const mr = num(bb.magic_resistance, 0);
+      const foes = targetsInGrid(battle, unit, g).filter((e) => !e.isFlying);
       timers.push(battle.after(S2_BURST_PRE, (/** @type {Battle} */ b) => {
         if (!live()) return;
-        for (const e of targetsInGrid(b, unit, g)) {
+        for (const e of foes) {
+          if (!e.alive) continue;
+          if (mr) b.addBuff(e, { key: `texas2:resDown^${unit.uid ?? unit.id}`, duration: num(bb.debuff_duration, 8), refresh: 'extend', mods: resCut(mr), source: unit });
           b.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.5), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
-          // 同名效果取最高: one RES cut per enemy (the strongest), never one per 缄默德克萨斯
-          if (e.alive && mr) b.applyStrongest(e, 'texas2:resDown', { duration: num(bb.debuff_duration, 8), value: mr, mods: resCut, source: unit });
         }
       }, { owner: unit }));
     };
@@ -96,17 +100,20 @@ export default withDefaults({
         }
       };
       const sword = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
-        if (!live() || !e.alive) return;
-        b.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'swordRain'] });
-        if (e.alive) b.applyStatus(e, 'stun', { duration: num(bb.stun, 0.2), source: unit });
-        b.fx('swordRain', { x: e.x, y: e.y, id: e.id, src: unit.id }); // src — the client draws her rain prefab
+        if (!e.alive) return;
+        b.fx('swordRain', { x: e.x, y: e.y, id: e.id, src: unit.id }); // as it is born; src — the client draws her rain prefab
+        b.after(S3_SWORD.life, () => {
+          if (!e.alive) return;
+          b.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'swordRain'] });
+          if (e.alive) b.applyStatus(e, 'stun', { duration: num(bb.stun, 0.2), source: unit });
+        });
       };
       const rain = (/** @type {Battle} */ b, /** @type {Scheduled} */ sched) => {
         if (!live() || !unit.skill?.active) { sched.cancel(); return; }
         const list = targetsInGrid(b, unit, g);
         sortEnemyTargets(b, unit, list, null);
         for (const e of list.slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))))) {
-          timers.push(b.after(b.rng.range(0, S3_SWORD_DELAY), () => sword(b, e), { owner: unit }));
+          b.after(b.rng.range(0, S3_SWORD.delay), () => sword(b, e));
         }
       };
       timers.push(battle.after(S3_APPEAR_PRE, (/** @type {Battle} */ b) => { if (live()) appear(b); }, { owner: unit }));

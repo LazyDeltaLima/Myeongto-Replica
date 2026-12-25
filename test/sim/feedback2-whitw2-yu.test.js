@@ -277,6 +277,10 @@ function yuS2(chessId, foes, sp = 999, defs = undefined) {
   h.step(1);
   return h;
 }
+/** His S2's burst, then the teleport 0.13 s after it (`yu_s_2[try_tp]`). */
+const strikeAndPull = (h, yu) => { h.castStrike(yu); h.run(0.14); };
+/** On 余's tile, off its centre by 0.3–0.45 on each axis (`_randomOffsetInnerRange` 0.3 + `_randomOffset` 0.15; `walk`: what it walked since). */
+const onTile = (e, yu, walk = 1e-9) => [e.y - yu.tileR, e.x - yu.tileC].every((d) => Math.abs(d) >= 0.3 - walk && Math.abs(d) <= 0.45 + walk);
 const castOf = (h, u) => h.hooksOf('skillStart').find((c) => c.unit === u);
 
 /** A 1-damage hit from `e` on 余: what the official 重装 row TAKE_DAMAGE listens to (its cast comes on the hit). */
@@ -293,8 +297,8 @@ test('余 S2 (the official 重装 row TAKE_DAMAGE, maintainer decision 2026-10-2
     hitYu(h, e, yu);
     assert.ok(yu.skill.active, 'the hit casts it at once');
     assert.equal(castOf(h, yu).reason, 'TAKE_DAMAGE');
-    h.castStrike(yu);
-    assert.deepEqual([e.y, e.x], [yu.tileR, yu.tileC], 'pulled onto his tile');
+    strikeAndPull(h, yu);
+    assert.ok(onTile(e, yu), `pulled onto his tile: ${e.y}, ${e.x}`);
     h.step(3);   // his next search for enemies to block (every 3 ticks)
     assert.equal(e.blockedBy, yu, 'and blocked there');
     done(h);
@@ -328,8 +332,8 @@ test('余 S2: a leader inside x-1 is teleported onto his tile like any ground en
     yu.skill.gainSp(yu.skill.spCost, 'init', true);
     hitYu(h, lucien, yu);
     assert.ok(yu.skill.active && yu.skill.id === 'skchr_yu_2' && castOf(h, yu).reason === 'TAKE_DAMAGE', 'S2 cast (TAKE_DAMAGE: the hit)');
-    h.castStrike(yu);
-    for (const e of [lucien, gun]) assert.deepEqual([e.y, e.x], [yu.tileR, yu.tileC], `${e.name} teleported onto 余`);
+    strikeAndPull(h, yu);
+    for (const e of [lucien, gun]) assert.ok(onTile(e, yu, 0.1), `${e.name} teleported onto 余: ${e.y}, ${e.x}`);
     assert.deepEqual([sami.x, sami.y], samiAt, '自缚: not a reachable target (PRTS 余 S2 备注)');
     const fx = h.eventsOf('fx').slice(fx0);
     assert.deepEqual(fx.filter((e) => e[1] === 'teleport').map((e) => e[4].id).sort(), [lucien.id, gun.id].sort());
@@ -341,14 +345,14 @@ test('余 S2: a leader inside x-1 is teleported onto his tile like any ground en
   }
 });
 
-test('余 S2 with nobody to pull (a flyer on x-1 hits him): the burst hits it, no teleport and no pull fx', () => {
+test('余 S2 with nobody to pull (a flyer on x-1 hits him): the burst passes it, no teleport and no pull fx', () => {
   const h = yuS2('chess_char_6_03_a', [['fly', 10, 6, null, 'FLY']], 999, { enemies: { fly: enemyRec({ key: 'fly', hp: 1e6, speed: 0, motion: 'FLY' }) } });
   const yu = h.unit('chess_char_6_03_a');
   const fly = h.b.enemies[0];
   hitYu(h, fly, yu);
   assert.ok(fly.isFlying && yu.skill.active, 'cast by its hit');
-  h.castStrike(yu);
-  assert.ok(fly.hp < fly.s.maxHp, 'the burst hits air units [ASSUMED]');
+  strikeAndPull(h, yu);
+  assert.equal(fly.hp, fly.s.maxHp, 'the burst takes ground units only (`_targetMotion` WALK_ONLY)');
   const fx = h.eventsOf('fx').filter((e) => e[1] === 'teleport' || e[1] === 'pull');
   assert.deepEqual(fx, [], 'a flyer is no 地面可达目标: no teleport, no pull fx');
   assert.ok(!(Math.round(fly.y) === yu.tileR && Math.round(fly.x) === yu.tileC), 'it stays');
@@ -378,15 +382,15 @@ test('余 S2 on the real leader rounds: 假想敌：铳 teleported onto 余 walk
     yu.skill.gainSp(yu.skill.spCost, 'init', true);
     hitYu(h, e, yu);
     assert.ok(yu.skill.active, 'S2 (TAKE_DAMAGE: the hit)');
-    h.castStrike(yu);
-    assert.ok(Math.hypot(e.y - yu.tileR, e.x - yu.tileC) < 0.1, `teleported onto 余 (one tick of its walk from there): ${e.y}, ${e.x}`);
+    strikeAndPull(h, yu);
+    assert.ok(onTile(e, yu, 0.1), `teleported onto 余 (one tick of its walk from there): ${e.y}, ${e.x}`);
     assert.ok(h.eventsOf('fx').some((f) => f[1] === 'teleport' && f[4].id === e.id), 'its teleport');
     if (key === 'enemy_9017_achunt') {
       // it stands through its swings at 余 (ai.js attackStand) — at the official ASPD stacks (+80 per attack on the same
       // target, content/bosses.js kitGun) that is most of the time while 余 is in range — but nothing blocks it
       assert.ok(h.runUntil(() => { assert.equal(e.blockedBy, null, '不可阻挡'); return e.route.legIdx !== leg0; }, 60), '不可阻挡: walks on to its next patrol checkpoint');
     } else {
-      h.step(1);
+      h.step(3);   // his next search for enemies to block (every 3 ticks)
       assert.equal(e.blockedBy, yu, 'blocked by 余 (block +2)');
       assert.ok(h.runUntil(() => e.route.legIdx !== leg0 && !(Math.round(e.y) === yu.tileR && Math.round(e.x) === yu.tileC), 30), 'blinks past and resumes its loop');
     }
