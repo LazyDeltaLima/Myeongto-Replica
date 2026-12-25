@@ -22,7 +22,7 @@ const op = ({ tier = 6, elite = true, sk = 0, row = 10, col = 4, ...rest } = {})
 const recOf = ({ tier = 6, elite = true, sk = 0 } = {}) => diyRecord(`chess_char_${tier}_diy1_a`, pickOf(elite, sk), { elite, data: DATA });
 const POST = enemyRec({ key: 'enemy_post', hp: 1e9, speed: 0, mass: 0 });
 const arena = (sk) => {
-  const h = makeBattle({ seed: 5, timeLimit: 900, autoFinish: false, captureNoisy: true, defs: { enemies: { enemy_post: POST } },
+  const h = makeBattle({ seed: 5, timeLimit: 900, autoFinish: false, captureNoisy: true, defs: { enemies: { enemy_post: POST, enemy_fly: enemyRec({ key: 'enemy_fly', hp: 1e9, speed: 0, mass: 0, motion: 'FLY' }) } },
     flags: { dpPerSec: 0, dpMax: 999 }, units: [op({ sk })] });
   h.step();
   return h;
@@ -57,7 +57,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     assert.equal(u.form, 'vanish', 'gone while she slashes: a model form (render/units.js FORMS)');
     h.runUntil(() => !slashing(u), 10);
     const landed = h.b.time;
-    assert.ok(landed > 3.9, `10 slashes take 4 s (${landed.toFixed(2)})`);
+    assert.ok(landed > 4.2, `the begin clip and 10 slashes take 4.27 s (${landed.toFixed(2)})`);
     assert.equal(u.form ?? null, null, 'back (Start_2)');
     assert.deepEqual(h.eventsOf('fx').filter((x) => x[4]?.id === u.id && /^chen3(Vanish|Respawn)$/.test(x[1])).map((x) => x[4].form), ['vanish', null]);
     assert.ok(u.findBuff('chen3:s2:after'), 'the after-buff');
@@ -82,6 +82,62 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     assert.ok(!a.alive);
     h.runUntil(() => !slashing(u), 10);
     assert.equal(n, 11, `10 + 1 slashes (${n})`);
+  });
+
+  /** S2 cast on `spots` (the enemies' pos): each slash's { f, target } and the landing's frame, both in frames after the cast. */
+  const timed = (spots, during = () => {}, enemy = 'enemy_post') => {
+    const h = arena(1);
+    const u = h.unit(1);
+    const es = spots.map((pos) => h.spawn(enemy, { pos }));
+    const hits = [];
+    let landed = null;
+    const t0 = h.b.time, frame = () => Math.round((h.b.time - t0) * 30);
+    h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes('chen3S2')) { hits.push({ f: frame(), target: c.target }); during(h, hits, es); } });
+    h.b.on('deploy', (c) => { if (c.unit === u) landed = frame(); });
+    u.skill.activate('manual', { free: true });
+    return { h, u, es, hits, run: () => { h.runUntil(() => landed != null, 12); return landed; } };
+  };
+
+  test('S2 slashes from the end of Skill_2_Begin (17 frames), 12 frames apart, and she lands 3 frames after the last (docs/rules/sim.md 「첸 더 던스트릭 S2의 시각」)', () => {
+    const { u, hits, run } = timed([[10, 5]]);
+    assert.equal(hits.length, 0, 'none on the cast');
+    assert.ok(u.s.flags.invulnerable && u.s.flags.disarm, 'the S2 state from the cast');
+    const landed = run();
+    assert.deepEqual(hits.map((x) => x.f), Array.from({ length: 10 }, (_, i) => 17 + 12 * i));
+    assert.equal(landed, hits[9].f + 3);
+  });
+
+  test('S2: the last slash\'s own kill adds one more; a kill after it adds none, and she lands where she stands', () => {
+    const own = timed([[10, 5], [10, 6]], (h, hits, es) => { if (hits.length === 10) h.b.kill(es[0], null); });
+    own.run();
+    assert.deepEqual([own.hits.length, own.hits[10]?.target === own.es[1]], [11, true], 'passed on once more');
+    const late = timed([[10, 5], [10, 6]]);
+    late.h.runUntil(() => late.hits.length === 10, 12);
+    late.h.step();
+    late.h.b.kill(late.es[0], null);
+    late.run();
+    assert.equal(late.hits.length, 10, 'the ability is over');
+    assert.deepEqual([late.u.tileR, late.u.tileC], [10, 4]);
+  });
+
+  test('S2: a target lost before the first slash adds none (no dead_listener on it yet); nobody left at a slash, she lands 2 frames later', () => {
+    const lost = timed([[10, 5], [10, 6]]);
+    lost.h.b.kill(lost.es[0], null);
+    lost.run();
+    assert.deepEqual([lost.hits.length, lost.hits.every((x) => x.target === lost.es[1])], [10, true]);
+    const none = timed([[10, 5]]);
+    none.h.b.kill(none.es[0], null);
+    assert.equal(none.run(), 17 + 2);
+    assert.equal(none.hits.length, 0);
+  });
+
+  test("S2: she lands on a flier's tile too, the one it was over at her last slash (chen3_s2[record_position])", () => {
+    const fly = timed([[10, 6]], () => {}, 'enemy_fly');
+    fly.h.runUntil(() => fly.hits.length === 10, 12);
+    fly.es[0].x = 7;   // (it flies on before she lands)
+    fly.run();
+    assert.ok(fly.es[0].isFlying, 'a flier');
+    assert.deepEqual([fly.u.tileR, fly.u.tileC], [10, 6]);
   });
 
   /** She alone, 寒暑觉知 armed once (its first heal); returns { h, u, src, T, heals }. */

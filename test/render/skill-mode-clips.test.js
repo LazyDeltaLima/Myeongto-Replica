@@ -227,16 +227,16 @@ test('丰川祥子 S2: the piano from the deployment (Skill_2_Start, _Idle_A, _L
   assert.equal(v.actor.current, 'Skill_2_Idle_A');
 });
 
-test('赤刃明霄陈 S2: Skill_2_Begin → Skill_2_Disappear held while she slashes, back on Start_2, then her plain clips', async () => {
+test('赤刃明霄陈 S2: the last frame of Skill_2_Begin held while she slashes, back on Start_2, then her plain clips', async () => {
   const id = 'char_1050_chen3';
   const v = await view(id, { skillIndex: 1 });
   v.setSkill(true);
   v.setForm('vanish', { form: 'vanish' });
   assert.equal(v.actor.current, 'Skill_2_Begin');
   secs(v, 0.7);
-  assert.equal(v.actor.current, 'Skill_2_Disappear');
+  assert.equal(v.actor.current, 'Skill_2_Begin');
   secs(v, 2);
-  assert.equal(v.actor.current, 'Skill_2_Disappear', 'held (gone) while she slashes');
+  assert.equal(v.actor.current, 'Skill_2_Begin', 'held (its last frame draws nothing) while she slashes');
   assert.equal(v.actor.mode, 'held');
   v.setForm(null, { form: null });
   assert.equal(v.actor.current, 'Start_2');

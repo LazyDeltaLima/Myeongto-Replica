@@ -544,8 +544,9 @@ export function headTilesForUnit(o) {
  *   Skill_2_Overload_Idle / _Loop, closing on Skill_2_Overload_End instead of Skill_2_End: the skin's mix clips), 佩佩 S3 at
  *   its full range (fx 'rangeMax': Skill_3_Loop_B for Skill_3_Loop_A, buff pepe_s3_range_max).
  * - 赤刃明霄陈 S2 (her kit's 'chen3Vanish' fx → form 'vanish', 'chen3Respawn' → null): skchr_chen3_2 `_animKey
- *   "Skill_2_Begin"` then `_endAnimKey "Skill_2_Disappear"` — gone (`hold`: the last frame of the change clips stays, mode
- *   'held') while she slashes —, back on Start_2 (`leave`: mode S2Respawn Born→Start_2), then her plain clips.
+ *   "Skill_2_Begin"` — gone (`hold`: its last frame, which draws nothing, stays, mode 'held') while she slashes; its
+ *   `_endAnimKey "Skill_2_Disappear"`, as empty, would play for the two frames before she lands —, back on Start_2
+ *   (`leave`: mode S2Respawn Born→Start_2), then her plain clips.
  * - 雪猎's reload (the sim's 猎手 reload, professions.js installHunter: fx 'hunterReload' → form 'reload', null when full or —
  *   `cut` — when an attack ends it): charpack Attack/Reload `_beginAnim "Reload_Begin"`, `_oneshotAnim "Reload_Loop"` (held as
  *   the idle while she reloads), out on Reload_End (the skin's mix Reload_Loop→Idle); an attack meanwhile is ReloadAttack:
@@ -897,7 +898,7 @@ export const FORMS = Object.freeze({
     rangeMax: Object.freeze({ change: null, endsWithSkill: true, roles: Object.freeze({ skill: skillRoles(2, 'Skill_3_Loop_B', { begin: 'Skill_3_Begin', end: 'Skill_3_End', idle: 'Skill_3_Idle' }) }) }),
   }),
   char_1050_chen3: Object.freeze({
-    vanish: Object.freeze({ change: Object.freeze(['Skill_2_Begin', 'Skill_2_Disappear']), hold: true, leave: 'Start_2', endsWithSkill: true, endsOnDeath: true, roles: Object.freeze({ attack: null }) }),
+    vanish: Object.freeze({ change: 'Skill_2_Begin', hold: true, leave: 'Start_2', endsWithSkill: true, endsOnDeath: true, roles: Object.freeze({ attack: null }) }),
   }),
   char_4211_snhunt: Object.freeze({
     reload: Object.freeze({

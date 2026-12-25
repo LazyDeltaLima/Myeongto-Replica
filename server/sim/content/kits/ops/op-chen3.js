@@ -14,11 +14,11 @@
 // PHYSICAL_AND_MAGICAL, _applyWayFilter ALL), rolled after her other dodges (LOW_PRIORITY; PRTS 闪避优先级 −1000: when S2's
 // dodge wins, the held one is kept); damage taken restarts the clock, a dodge does not (chen3_t2 resets on
 // ON_APPLIED_MODIFIER IsDamage only). Module: ASPD +8 while blocking nobody.
-// S2 (PRTS 备注): a slash every 0.4 s; while slashing 无敌, no attack, 不可阻挡 (blocks nothing), 阻回 (no SP), stun / freeze
-// immune (PF skchr_chen3_2 chen3_s2[invincible] abnormalImmunes [0, 16] [ASSUMED: 0 = stun, 16 = freeze], BT
-// chen3_s2[ban_sp]) [not modelled: its 静默 (abnormalFlags 24) — her own skill is the one running]; a target that leaves
-// the field — knocked out by anyone, removed, hidden [ASSUMED: BT chen3_s2[dead_listener] ON_OWNER_FINISH = every exit] —
-// passes on to the nearest other enemy within 1.7 of it, else of her range, remaining slashes +1; at the end she
+// S2 (PRTS 备注): a slash every 0.4 s, the first as Skill_2_Begin ends (`slashes`); while slashing 无敌, no attack, 不可阻挡 (blocks nothing), 阻回 (no SP), stun / freeze
+// immune (PF skchr_chen3_2 chen3_s2[invincible] abnormalImmunes STUNNED 0, FROZEN 16, BT
+// chen3_s2[ban_sp]) [not modelled: its SKILL_NOT_ACTIVATABLE 24 — her own skill is the one running]; a target that leaves
+// the field — knocked out by anyone, removed (BT chen3_s2[dead_listener] ON_OWNER_FINISH: every exit), hidden [ASSUMED: no
+// source for one that hides between two slashes] — passes on to the nearest other enemy within 1.7 of it, else of her range, remaining slashes +1; at the end she
 // 【移动】s to a standing, deployable target's tile, else where she stands — born anew either way; then — for the skill's whole `duration` (6 s) from the landing, the
 // slashing time held (PF RespawnBuff chen3_s2[respawn_buff] durationKey duration; PRTS 「不包括斩击所耗时间」) — ATK
 // +respawn_buff.atk and respawn_buff.prob phys / arts dodge.
@@ -72,7 +72,7 @@ const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
  * `Selector` CircleCollider2D's `radius` (1.3: what it hits, shotCollider).
  */
 const QI = 'projectile_chr_chen3_s3';
-const QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 0.4, S2_PASS_RADIUS = 1.7;
+const QI_LOOK = 0.25, QI_EPS = 0.02, S2_INTERVAL = 12 * TICK, S2_PASS_RADIUS = 1.7;
 /**
  * S3: the begin clip (s after the cast). EN client skchr_chen3_3: `_playSkillBeginAnim` 1, `_beginAnim` Skill_3_Begin;
  * its abilities start only once the begin clip has played (the client's BasicSkill.PlayBeginAnimation:
@@ -150,9 +150,14 @@ function chen3(bb, chess, def) {
   };
 
   /**
-   * S2: 10 slashes (+1 per target that leaves the field), passing on; then the 【移动】 and the buff. While slashing
+   * S2: 10 slashes (+1 per struck target that leaves the field), passing on; then the 【移动】 and the buff. While slashing
    * (unit.mem.chen3Slashing): 无敌, no attack, 不可阻挡 (blocks nothing), 阻回 (no SP), stun / freeze immune (install), and
    * the skill's 6 s wait (onTick) — they start when she lands.
+   * The official client's timing (docs/rules/sim.md 「첸 더 던스트릭 S2의 시각」): MultiMeleeAttack waits for Skill_2_Begin's
+   * attack event, which the clip does not have, so its first slash comes as the clip ends (17 frames), the others
+   * `_triggerDelta` (12 frames) apart; it ends a frame after the last one, or at once when a slash finds nobody. The next
+   * frame its BuffAfterAffecting starts chen3_s2[try_resapwn], whose projectile (`_lifeTimeType` IMMEDIATELY) stops on
+   * its first tick, the frame after: RespawnCharacter. That cuts the Skill state's `_escapeTime` (1 s) short.
    * @param {Battle} battle @param {Unit} unit
    */
   const slashes = (battle, unit) => {
@@ -173,38 +178,55 @@ function chen3(bb, chess, def) {
     battle.addBuff(unit, { key: 'chen3:s2:inv', duration: Infinity, flags: { invulnerable: true, disarm: true, noBlock: true, noSp: true } });
     battle.releaseBlocked?.(unit);
     unit.mem.chen3Slashing = true;
-    // she vanishes while she slashes (skchr_chen3_2 `_animKey "Skill_2_Begin"`, `_endAnimKey "Skill_2_Disappear"`) and
+    // she vanishes while she slashes (skchr_chen3_2 `_animKey "Skill_2_Begin"`, its last frame empty) and
     // comes back in mode S2Respawn (Born→Start_2): a model form (render/units.js FORMS)
     unit.form = 'vanish';
     battle.fx('chen3Vanish', { x: unit.x, y: unit.y, id: unit.id, form: 'vanish' });
-    let target = first, left = 10;
+    let target = first, left = 10, struck = false;
+    /** The struck target's tile at her last slash (chen3_s2[record_position]). @type {{ r: number, c: number } | null} */
+    let at = null;
+    const on = () => unit.deploySeq === seq && unit.alive && unit.mem.chen3Slashing;
+    // BT chen3_s2[dead_listener] (ON_OWNER_FINISH), which a slash hangs on its target before the damage: a struck target that
+    // left the field (OWNER_FINISH: whatever the reason) adds a slash
+    const owed = () => { if (struck && gone(target)) { left++; struck = false; } };
     const step = () => {
-      if (unit.deploySeq !== seq || !unit.alive) return;
-      // BT chen3_s2[dead_listener] (ON_OWNER_FINISH): a target that left the field — knocked out by anyone, removed,
-      // hidden [ASSUMED: OWNER_FINISH = every exit] — adds a slash (+0.4 s) and hands over to the nearest enemy around it
+      if (!on()) return;
+      owed();
+      // `_selectTargetTiming` 2: the target gone, the nearest enemy around it, else of her range
       if (gone(target)) {
-        left++;
         const near = battle.foesInRadius(target.x, target.y, S2_PASS_RADIUS).filter((e) => !gone(e));
         target = (near.length ? near : inRange(battle, unit)).sort((a, b) => dist(a, unit) - dist(b, unit))[0] || target;
+        if (gone(target)) { leave(0); return; }
       }
-      if (!gone(target) && left > 0) {
-        left--;
-        battle.fx('swordStorm', { x: target.x, y: target.y, id: unit.id, r: 0.6, k: 'chen3:s2' });
-        battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'chen3S2'], k: [] });
-        battle.after(S2_INTERVAL, step, { owner: unit });
-        return;
-      }
+      left--;
+      struck = true;
+      at = { r: Math.round(target.y), c: Math.round(target.x) };
+      battle.fx('swordStorm', { x: target.x, y: target.y, id: unit.id, r: 0.6, k: 'chen3:s2' });
+      battle.dealDamage(unit, target, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'chen3S2'], k: [] });
+      owed();   // (`_refreshTimesOnCheckAnotherSpell`: the last slash's own kill still counts, one after it no more)
+      if (left > 0) battle.after(S2_INTERVAL, step, { owner: unit });
+      else leave(1);
+    };
+    /** The slashes are over, the ability ending in `wait` frames. @param {number} wait */
+    const leave = (wait) => {
+      battle.after((wait + 1) * TICK, () => {
+        const to = gone(target) ? null : at;   // chen3_s2[try_resapwn] ON_BUFF_START: `kill_enemy`
+        battle.after(TICK, () => { if (on()) land(to); }, { owner: unit });
+      }, { owner: unit });
+    };
+    /** @param {{ r: number, c: number } | null} to */
+    const land = (to) => {
       battle.removeBuff?.(unit, 'chen3:s2:inv');
       unit.mem.chen3Slashing = false;
       unit.form = null;
       battle.fx('chen3Respawn', { x: unit.x, y: unit.y, id: unit.id, form: null });
-      // the 【移动】 to a standing target's tile (deployable for her, free), else where she stands: chen3_s2[try_resapwn]'s
+      // the 【移动】 to the standing target's tile (a flier's too; deployable for her, free), else where she stands: chen3_s2[try_resapwn]'s
       // projectile ends in RespawnCharacter either way (`_canRespawnInPlace` / `_forceRespawnInPlace`; its target gone,
       // `_respawnInSameTile`) — the deployment path (Character.MoveLikeRespawnSelf), so she is born anew (chen3_s2_t[hp_ratio_sync]
       // restarting it in mode S2Respawn, Born = Start_2; her prefab plays Born at the speed of its own length: `born: true`)
       let moved = false;
-      if (!gone(target) && !target.isFlying) {
-        const r = Math.round(target.y), c = Math.round(target.x);
+      if (to) {
+        const { r, c } = to;
         if ((r !== unit.tileR || c !== unit.tileC) && battle.grid.canStand(r, c) && !battle.grid.isObstacle(r, c) && !battle.isReservedTile?.(r, c, null, unit)) {
           const fromX = unit.x, fromY = unit.y;
           moved = battle.moveRedeploy(unit, r, c, { born: true });
@@ -222,7 +244,7 @@ function chen3(bb, chess, def) {
           mods: { atkPct: num(bb['chen3_s2[respawn_buff].atk'], 2.6), dodgePhys: p, dodgeArts: p } });
       }
     };
-    step();
+    battle.after(Math.round((unit.skill?.castTiming().strike || 0) / TICK) * TICK, step, { owner: unit });
   };
 
   /**
@@ -296,8 +318,8 @@ function chen3(bb, chess, def) {
 
   return {
     install(battle, unit) {
-      // S2: 眩晕 / 冻结 immunity while she slashes (PF chen3_s2[invincible] abnormalImmunes [0, 16] [ASSUMED: 0 = stun,
-      // 16 = freeze — the enum names are native])
+      // S2: 眩晕 / 冻结 immunity while she slashes (PF chen3_s2[invincible] abnormalImmunes STUNNED 0,
+      // FROZEN 16)
       battle.on('beforeStatus', (c) => {
         if (c.target === unit && unit.mem.chen3Slashing && (c.status === 'stun' || c.status === 'freeze')) c.cancel = true;
       }, { owner: unit });
@@ -318,6 +340,7 @@ function chen3(bb, chess, def) {
       // 赤霄·绝影-驰
       skchr_chen3_2: {
         kind: 'duration',
+        castHolds: true,   // the Skill state from the cast (skchr_chen3_2 `_switchToState` 1): the swing in progress is cut
         onStart({ battle, unit }) { slashes(battle, unit); },
         // the 6 s wait while she slashes (onTick runs before the runtime counts `dt` down)
         onTick({ unit, skill, dt }) { if (unit.mem.chen3Slashing) skill.timeLeft = Math.max(0.01, num(skill.duration, 6)) + dt; },

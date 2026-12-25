@@ -884,7 +884,7 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     아레나로 둘 다 확인. 스킬이 일으킨 【移动】의 배치 클립(같은 날): `Battle.moveRedeploy({ clip })` → 'deploy' 이벤트 4번째 칸 → 역할 `deploys`
     (`anim-overrides.mjs SKILL_STATE_CLIPS`, `spine.js deploy(key)`) — 乌尔比安 S3 닻으로 `Skill_3_ReStart_A`, 【返回】 `Skill_3_Back`, 닻이 자기 칸이거나 옮길 칸이 없으면
     제자리 【이동】의 `here` → `Skill_3_ReStart_B`(2026-11-07부터 시전 끝의 'deploy' 이벤트로, 전에는 닻을 던질 때 'anchor' fx의 `redeploy`; 어느 노드가 트는지 [추정·미조사: 클라 노드 안 읽음]). 赤刃明霄陈 S2(`_animKey "Skill_2_Begin"`·`_endAnimKey "Skill_2_Disappear"`, 재등장 모드
-    S2Respawn Born→`Start_2`): 키트 새 fx 'chen3Vanish'·'chen3Respawn'의 `form` → `FORMS` `vanish`(변환 클립 두 개 뒤 마지막 프레임 유지 `hold`, 나갈 때 `Start_2`),
+    S2Respawn Born→`Start_2`): 키트 새 fx 'chen3Vanish'·'chen3Respawn'의 `form` → `FORMS` `vanish`(`Skill_2_Begin` 뒤 마지막 프레임 유지 `hold`, 나갈 때 `Start_2`; 2026-12-25부터 — 끝 클립 `Skill_2_Disappear`는 능력의 시전이 끝날 때 트는 것이라 베는 동안이 아니고, 두 클립 모두 그 동안 그려지는 것이 없다. 전에는 `Skill_2_Disappear`까지 이어 틀고 그 끝 자세로 서 있었다),
     S2 역할은 평소 `Attack`(그동안 재등장 뒤 6초 공격이 `Skill_2_Disappear`였음). 새 fx 두 종은 골든 fx 개수만 움직임. [화면 미확인]
   - **F** 모드의 `Die` 짝: 스킬이 바꾼 모드가 `Die`를 제 클립과 짝지음 → 그 스킬 중 쓰러지면 그 클립. 구현(2026-10-14): `anim-overrides.mjs SKILL_STATE_CLIPS` →
     스킬 역할의 `die`, `spine.js dieClip`이 스킬 모드 중(켜짐·吟唱·End 클립, 그리고 시뮬이 'die' 바로 앞에 스킬을 끄므로 같은 프레임에 꺼진 것)이면 그것.

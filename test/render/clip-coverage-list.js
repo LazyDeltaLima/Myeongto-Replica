@@ -132,6 +132,9 @@ export const UNPLAYED = {
     Skill_3_Restart_Begin: 'none: the Back model\'s own spelling: no key names it, and the client looks a clip up by its exact name (SkeletonData.FindAnimation; a key the model lacks is invalid and plays nothing)',
     Skill_3_Restart_End: 'none: the Back model\'s own spelling: no key names it, and the client looks a clip up by its exact name (SkeletonData.FindAnimation; a key the model lacks is invalid and plays nothing)',
   },
+  char_1050_chen3: {
+    Skill_2_Disappear: 'none: draws nothing in either skeleton (as the last frame of Skill_2_Begin, held) — skchr_chen3_2 `_endAnimKey`, two frames before she lands (docs/rules/sim.md 「첸 더 던스트릭 S2의 시각」)',
+  },
   char_1051_headb2: {
     Skill_2_Die: 'none: only an entry of the skin key table (SpineAnimator._animations): no ability, mode pair, skill prefab, buff template or mix names it; mode s2 pairs only Idle',
   },

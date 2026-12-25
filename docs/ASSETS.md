@@ -405,8 +405,8 @@ pose carried over (`render/spine.js syncFormPose`). The forms:
 - a skill's sub-modes, ending with the skill (`endsWithSkill`): 寒芒克洛丝 S2's 4 shots (form `quad` of 'quadShot':
   `Skill_Loop_2`), 维什戴尔 S2's overload (`overload`: `Skill_2_Overload_Begin`, `_Idle` / `_Loop`, `_End` closing the skill),
   佩佩 S3 at its full range (`rangeMax`: `Skill_3_Loop_B`).
-- 赤刃明霄陈 S2 (form `vanish` of her kit's 'chen3Vanish' / 'chen3Respawn' fx): `Skill_2_Begin` then `Skill_2_Disappear`, its
-  last frame held (`hold`) while she slashes, back on `Start_2` (`leave`).
+- 赤刃明霄陈 S2 (form `vanish` of her kit's 'chen3Vanish' / 'chen3Respawn' fx): `Skill_2_Begin`, its
+  last frame (empty) held (`hold`) while she slashes, back on `Start_2` (`leave`).
 - 丰川祥子 S2's organ timbre (form `organ` of her kit's 'spGain' fx: `Skill_2_Idle_B` / `_Loop_B`, over the piano clips her S2
   sets from the deployment, `equip`).
 - 泥岩's S3 sleep (form `dormant` of her kit's 'stone' / 'rockfall' fx): `Skill_2_Begin`, asleep on `Skill_2_Sleep`, up

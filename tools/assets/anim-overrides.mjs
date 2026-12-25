@@ -52,7 +52,7 @@ export const SKILL_CLIP_OVERRIDES = Object.freeze({
   // 艾丽妮 (char_4009_irene): S3 判决 is a sequence, StartAttack `_animKey "Skill_3_Start"` (the opening strike, the kit's cast
   // hold) then MultiAttack `_animKey "Skill_3_Attack"` (the bombardments); the keys read the second as its only clip
   'op:char_4009_irene:': Object.freeze({ 2: clips({ begin: 'Skill_3_Start', loop: 'Skill_3_Attack' }) }),
-  // 赤刃明霄陈 (char_1050_chen3): S2 attacks with her plain clips; its Skill_2_Begin → Skill_2_Disappear (she vanishes while
+  // 赤刃明霄陈 (char_1050_chen3): S2 attacks with her plain clips; its Skill_2_Begin (she vanishes while
   // she slashes) and Start_2 (back, mode S2Respawn) are a model form (render/units.js FORMS)
   'op:char_1050_chen3:': Object.freeze({ 1: 'attack' }),
   // 塔露拉 (char_4247_oxi): S2's cast is its retaliation, skchr_oxi_2 TargetCenteredAreaMeleeAttack `_animKey
