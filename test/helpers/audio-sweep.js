@@ -68,10 +68,11 @@ export const manifestUrls = (manifest) => new Set((JSON.stringify(manifest.audio
 /** The real ms per game second at the game's usual 2×. */
 const MS_PER_S = 500;
 const dummy = (key, motion, res = 0) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, def: 0, res, motion });
-/** No cast to make here: passive skills (狼眼, 荆棘, 琳琅诗怀雅's coin skill, 止颂 S2), and 森蚺 gains no SP while she blocks nobody. */
-export const PASSIVE = new Set(['chess_char_1_07_b', 'chess_char_3_04_b', 'chess_char_4_17_b', 'char_416_zumama S1', 'char_416_zumama S2', 'char_416_zumama S3', 'char_4011_lessng S2']);
+/** No cast to make here: passive skills (狼眼, 荆棘, 琳琅诗怀雅's coin skill, 止颂 S2, the stand-in Misery's S3), and 森蚺 gains no SP while she blocks nobody (without her module). */
+export const PASSIVE = new Set(['chess_char_1_07_b', 'chess_char_3_04_b', 'chess_char_4_17_b', 'char_416_zumama S1', 'char_416_zumama S2', 'char_416_zumama S3', 'char_4011_lessng S2', 'stand-in char_615_acspec S3']);
 /** Summons a skill needs on the field to be cast at all (the cast is refused otherwise). */
 const NEEDS = Object.freeze({ char_4179_monstr: { kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row: 10, col: 3 } });
+const needs = (charId) => (NEEDS[charId] ? [{ uid: 2, ...NEEDS[charId] }] : []);
 
 /**
  * Runs `fn(tick)` on a clock that follows the battle: the manager's windows are real time, and a battle run flat out would
@@ -85,15 +86,25 @@ export function onBattleClock(fn) {
   try { return fn((s) => { t = s; }); } finally { performance.now = real; }
 }
 
-/** A backup chess's operator and skill (`<charId> S<n>`): a later season adds the pairs no earlier season runs. */
-export const backupOf = (c) => `${c.backup.charId} S${(c.backup.skillIndex ?? 0) + 1}`;
+/**
+ * A chess's own operator and skill (`<charId> S<n>`), what it fields: a later season adds the pairs no earlier season runs. Not
+ * its `backup`, the 补位 stand-in: from tier 3 on that is a reserve operator (char_6xx), the same few for many chess.
+ */
+export const chessPair = (c) => `${c.charId} S${c.skill.index + 1}`;
+/** The operator and skill of a chess's 补位 stand-in. */
+export const standInPair = (c) => `${c.backup.charId} S${c.backup.skillIndex + 1}`;
+/** The keys of a season's elite chess that field an operator (a 自选 slot's record has none). */
+export const operatorChess = (chess) => Object.keys(chess).filter((k) => k.endsWith('_b') && chess[k]?.charId?.startsWith('char_'));
 
 /**
- * Every backup chess of every season and every 自选 pick of any season × skill, each on its season's data (`season`). The
- * default season's backup chess keep their chess key as the label; a later season adds one case for each operator × skill
- * no earlier season runs, labelled `<season>/<chess key>` (规程 reuses 盟约's chess keys for other operators, and fields three of
- * 盟约's backup operators with another skill). A 规程-only pick is one of 盟约's chess and has no 自选 form there
+ * Every elite chess of every season and every 自选 pick of any season × skill, each on its season's data (`season`). The
+ * default season's chess keep their chess key as the label; a later season adds one case for each operator × skill
+ * no earlier season's chess runs, labelled `<season>/<chess key>` (规程 reuses 盟约's chess keys for other operators, and fields
+ * some of 盟约's operators with another skill). A 规程-only pick is one of 盟约's chess and has no 自选 form there
  * (test/helpers/seasonPicks.js seasonPickList).
+ * A chess that is also a pick of another season runs in both forms: the chess carries its module (森蚺's gives her the SP her
+ * 自选 case never gains), the pick none. An exception list may key both by the pick's label (`listedFor`).
+ * Every 补位 stand-in × skill a chess names runs once, labelled `stand-in <charId> S<n>`.
  */
 export function sweepCases() {
   const out = [];
@@ -101,20 +112,29 @@ export function sweepCases() {
   for (const [season, { chess }] of Object.entries(allSeasonData())) {
     const first = season === DEFAULT_SEASON;
     const here = new Set();
-    for (const k of Object.keys(chess)) {
-      if (!k.endsWith('_b') || !chess[k]?.backup?.charId?.startsWith('char_')) continue;
-      const pair = backupOf(chess[k]);
+    for (const k of operatorChess(chess)) {
+      const pair = chessPair(chess[k]);
       if (seen.has(pair) || (!first && here.has(pair))) continue;
       here.add(pair);
-      out.push({ label: first ? k : `${season}/${k}`, charId: chess[k].backup.charId, pair, ...(first ? null : { season }), unit: { uid: 1, chessId: k, row: 10, col: 5 } });
+      out.push({ label: first ? k : `${season}/${k}`, charId: chess[k].charId, pair, ...(first ? null : { season }), extra: needs(chess[k].charId), unit: { uid: 1, chessId: k, row: 10, col: 5 } });
     }
     for (const pair of here) seen.add(pair);
   }
+  const stood = new Set();
+  for (const [season, { chess }] of Object.entries(allSeasonData())) for (const k of operatorChess(chess)) {
+    const pair = standInPair(chess[k]);
+    if (chess[k].chessType !== 'NORMAL' || stood.has(pair)) continue;   // (a PRESET chess has no stand-in)
+    stood.add(pair);
+    out.push({ label: `stand-in ${pair}`, charId: chess[k].backup.charId, pair, ...(season === DEFAULT_SEASON ? null : { season }), unit: { uid: 1, chessId: k, standIn: true, row: 10, col: 5 } });
+  }
   for (const { charId: c, season } of seasonPickList()) for (const skill of [0, 1, 2]) {
-    out.push({ label: `${c} S${skill + 1}`, season, skill, extra: NEEDS[c] ? [{ uid: 2, ...NEEDS[c] }] : [], unit: { uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId: c, skillIndex: skill, uniEquipId: null }, row: 10, col: 5 } });
+    out.push({ label: `${c} S${skill + 1}`, season, skill, extra: needs(c), unit: { uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId: c, skillIndex: skill, uniEquipId: null }, row: 10, col: 5 } });
   }
   return out;
 }
+
+/** Case `c`'s entry of an exception list: under its own label, or its operator × skill (a pick's label) for every form of it. */
+export const listedFor = (list, c) => list[c.label] ?? list[c.pair];
 
 /** The tiles of the sweep's ground dummies, beside the case's unit at 10,5. */
 export const DUMMY_TILES = Object.freeze([[10, 6], [10, 7], [9, 6]]);

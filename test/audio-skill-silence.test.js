@@ -11,7 +11,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readData, sweepCases, sweepBattle, onBattleClock } from './helpers/audio-sweep.js';
+import { readData, sweepCases, sweepBattle, onBattleClock, listedFor } from './helpers/audio-sweep.js';
 import { SILENT_SKILLS } from './audio-skill-silence-list.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -66,7 +66,8 @@ function listen(c, manifest, groups, after = AFTER_CAST) {
     const entry = manifest.audio.sfx.units[u.def?.charId ?? u.defId];
     const declared = [...(entry?.modes?.[skillIndex]?.cues ?? []), ...(entry?.kd?.[skillIndex] ?? [])]
       .filter((q) => IMPACT_GROUP.test(q.g ?? '')).flatMap(urlsOf);
-    const impacts = played.filter((url) => IMPACT_GROUP.test(groups.get(url) ?? '') || url.includes('/p_imp/'));
+    // (its own banks first: `groups` has one group a file, and 森蚺 S3's impact p_atk_robotsaw_n is another unit's attack sound)
+    const impacts = played.filter((url) => declared.includes(url) || IMPACT_GROUP.test(groups.get(url) ?? '') || url.includes('/p_imp/'));
     return { hits, impacts: impacts.map(leaf), declared: [...new Set(declared)].map(leaf), declaredPlayed: declared.some((url) => played.includes(url)) };
   });
 }
@@ -86,7 +87,7 @@ describe('a skill whose hits land sounds an impact, across every operator and sk
     seen.add(c.label);
     test(c.label, () => {
       const r = listen(c, manifest, groups);
-      const got = silence(r), listed = SILENT_SKILLS[c.label];
+      const got = silence(r), listed = listedFor(SILENT_SKILLS, c);
       if (!got) { assert.equal(listed, undefined, `${r.hits} hits sound ${[...new Set(r.impacts)].slice(0, 4)}: its entry in audio-skill-silence-list.js no longer applies`); return; }
       assert.ok(listed, `${r.hits} hits during the skill, ${got === 'silent' ? 'no impact sound at all' : `impacts ${[...new Set(r.impacts)].slice(0, 4)}`}, its banks name ${r.declared}: wire it, or say why in audio-skill-silence-list.js`);
       assert.ok(listed.startsWith(`${got} `), `the entry says "${listed.split(' ')[0]}", the run says "${got}"`);

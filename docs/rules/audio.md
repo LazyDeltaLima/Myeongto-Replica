@@ -728,7 +728,12 @@
   - 위셔델 S1: 사격 `wisdel:s1`(`projectile_chr_wisdel_s1` HIT, 대상마다), 여진은 라운드마다 kitHit(대상 수 `n`) — 키는 「스킬·재능 투사체 소리」 위셔델 여진 불릿.
   - 쏜즈 더 로드스타 S2: 연금 유닛 착지 `thorn2:s2`(`projectile_chr_thorn2_s2` REACH, 첫 fx `zone`의 `reach`), 틱은 적마다 `thorn2:s2hit`(`thorn2_s2_damage` ON_BUFF_TRIGGER PlayAudio, 'dmg' 9번째 칸). 그 투사체의 STOP은 2026-12-08부터 영역이 끝날 때 → 「스킬·재능 투사체 소리」 쏜즈 더 로드스타 S1·S2.
   - 울피아누스 S3: 닻 착지 kitHit `ulpia:s3reach`(`projectile_chr_ulpia_s3` REACH, 적이 없어도).
-- 목록 지금 10건(모두 `none`). 근거는 뱅크 이름 대조이고 프리팹까지 읽지는 않았다.
+- 목록 지금 19건(`none` 16, `todo` 3). `none`의 근거는 뱅크 이름 대조이고 프리팹까지 읽지는 않았다.
+- 무엇을 도는가 (2026-12-25): 모든 시즌의 정예 기물이 **실제로 세우는** 오퍼레이터 × 스킬(기물의 `charId`·`skill.index`), 모든 선발 × 스킬, 예비 오퍼레이터(빈자리를 채우는 `char_6xx`) × 기물이 정한 스킬(`stand-in <charId> S<n>`, 27건).
+  전에는 짝을 기물의 `backup`으로 셌는데, 3단계부터의 기물은 그것이 예비 오퍼레이터라 서로 다른 기물이 같은 짝이 됐다: 규정 기물 38개를 빠뜨렸고(그중 8개는 선발로도 안 돎) 예비 오퍼레이터는 돌았다고 세기만 하고 한 번도 세우지 않았다.
+  선발에도 있는 오퍼레이터의 기물은 겹쳐도 돈다: 기물은 모듈을 달아 소리 나는 길이 다르다(유넥티스 S3는 모듈이 있어야 저지하지 않아도 SP가 차서, 선발 쪽에서는 시전된 적이 없었다).
+  예외 목록은 두 꼴을 선발 이름 한 줄로 받는다(`listedFor`). 새로 돈 것 가운데 무음은 예비 오퍼레이터의 스킬 셋(예비 오퍼레이터 - 캐스터 `char_604_ccast` S2·S3, Pith `char_612_accast` S3): 투사체 HIT 뱅크 `p_imp_nmag_n`이 매니페스트에 없다(목록에 `todo`).
+  재발 방지: `test/audio-impact-sweep.test.js` 「the sweep fields every season's chess operators, stand-ins and their skills」(짝을 `backup`으로 되돌리면 실패).
 - 확인: 지마·페페 수정을 각각 되돌리면 `char_1051_headb2 S3`·`chess_char_6_06_b`가 실패하고, 목록에 낡은 항목을 넣어도 실패한다.
 - 스노우헌터 장전음 (2026-11-05, 공식 클라에서 확인, `test/audio-kit-moments.test.js`): 공격 묶음의 셋째 자식 `Reload`의 START `p_atk_sncrbwrld`(`ON_ABILITY_START.char_4211_snhunt.attack.0.3`). `Reload`는 시전마다 탄을 더하므로(`snhunt_tr_add`, 클립 `Reload_Loop`) 탄마다 한 번 난다.
   `HunterBulletTrigger`(FULL 0·탄 남음 1·ZERO 2)와 자식 순서상 `Attack`이 먼저라 `Reload`는 **탄이 없거나 대상이 없을 때만** 시전된다. sim도 같은 조건·주기로 장전하고(sim.md 「사냥꾼 장전」), 시전마다 fx `hunterReload`·`hunterRound`의 `cast`로 소리를 낸다. [화면 미확인]

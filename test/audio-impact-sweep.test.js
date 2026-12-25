@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { readData, sweepCases, sweepBattle, onBattleClock, PASSIVE, backupOf } from './helpers/audio-sweep.js';
+import { readData, sweepCases, sweepBattle, onBattleClock, PASSIVE, chessPair, standInPair, operatorChess, listedFor } from './helpers/audio-sweep.js';
 import { allSeasonData } from './helpers/seasonPicks.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,25 +63,24 @@ function hear(c, manifest) {
 
 describe('impact sounds across every operator and skill', () => {
   const manifest = NO_DATA ? null : readData('assets.json');
-  // docs/rules/diy.md 「선발 훑기 시험」: 规程 reuses 盟约's backup chess keys for other operators, so a 规程 backup run on 盟约's
+  // docs/rules/diy.md 「선발 훑기 시험」: 规程 reuses 盟约's backup chess keys for other operators, so a 规程 chess run on 盟约's
   // data fields 盟约's operator under the same key without an error
-  test('the sweep fields every season\'s backup operators and skills, each on its season\'s data', { skip: NO_DATA }, () => {
-    const want = new Set(Object.values(allSeasonData()).flatMap(({ chess }) => Object.entries(chess)
-      .filter(([k, v]) => k.endsWith('_b') && v?.backup?.charId?.startsWith('char_')).map(([, v]) => backupOf(v))));
-    const backups = sweepCases().filter((c) => c.unit.chessId);
-    assert.deepEqual([...want].filter((x) => !backups.some((c) => c.pair === x)), [], 'a backup operator × skill the sweep leaves out (test/helpers/audio-sweep.js sweepCases)');
-    const later = backups.filter((c) => c.season);
-    assert.ok(later.length >= 40, `${later.length} backup operators × skills only a later season fields`);
+  test('the sweep fields every season\'s chess operators, stand-ins and their skills, each on its season\'s data', { skip: NO_DATA }, () => {
+    const want = new Set(Object.values(allSeasonData()).flatMap(({ chess }) => operatorChess(chess).flatMap((k) => [chessPair(chess[k]), ...(chess[k].chessType === 'NORMAL' ? [standInPair(chess[k])] : [])])));
+    const fields = sweepCases().filter((c) => c.unit.chessId);
+    assert.deepEqual([...want].filter((x) => !fields.some((c) => c.pair === x)), [], 'a chess\'s operator × skill the sweep leaves out (test/helpers/audio-sweep.js sweepCases)');
+    const later = fields.filter((c) => c.season);
+    assert.ok(later.length >= 80, `${later.length} operators × skills only a later season's chess field`);
     const fielded = (c) => { try { const { u } = sweepBattle(c, manifest); return `${u.def.charId} S${u.def.skill.index + 1}`; } catch { return null; /* nothing fielded */ } };
-    const wrong = later.filter((c) => fielded(c) !== c.pair).map((c) => c.label);
-    assert.deepEqual(wrong, [], 'cases that did not field their season\'s operator and skill: run them with `season` (battleHarness makeBattle)');
+    const wrong = fields.filter((c) => fielded(c) !== c.pair).map((c) => c.label);
+    assert.deepEqual(wrong, [], 'cases that did not field the operator and skill they are counted as: count the chess\'s own, not its 补位 `backup` (chessPair), and run it with its `season` (battleHarness makeBattle)');
   });
   for (const c of NO_DATA ? [] : sweepCases()) {
     test(c.label, () => {
       const r = hear(c, manifest);
       if (!PASSIVE.has(c.label)) assert.ok(r.cast, 'its skill never ran: this case tests nothing of it');
       assert.deepEqual(r.noHit.slice(0, 2), [], 'an HP loss or damage to itself sounded');
-      const listed = REPEATED[c.label];
+      const listed = listedFor(REPEATED, c);
       if (listed) assert.ok(r.fallback > FALLBACK_MAX, `${r.fallback} skill-damage impacts: its entry in REPEATED no longer applies`);
       assert.ok(r.fallback <= (listed?.[0] ?? FALLBACK_MAX), `${r.fallback} skill-damage impacts in ${SECS} s: is a tick sounding as a hit? (AudioManager._skillImpact)`);
     });
