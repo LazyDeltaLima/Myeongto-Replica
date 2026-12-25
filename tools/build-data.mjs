@@ -3238,6 +3238,7 @@ const STATIC_BODIES = Object.freeze(new Set([
   'enemy_9009_acfort', 'enemy_9014_acstma', 'enemy_9015_acstmb', 'enemy_9016_acstmr', // 假想敌：黑云 / “斩胄之剑” / “破胄之锤” / 刺胄之弹
   'enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand',   // 未装配刀片 / 防护背心 / 冲击式施术单元
   'enemy_10040_cnvbln',                                              // 节日气球
+  'enemy_9027_acfnca', 'enemy_10146_nscola', 'enemy_10147_nsbomb', // 冲击之械 / 开天汽水瓶 / 遮天面包机 (规程 only)
   'enemy_10083_hlbird', 'enemy_10084_hlegle', 'enemy_10085_hllevi_2', // “萨科塔之翼” / “萨科塔之眼” / “萨科塔昂首”
 ]));
 
@@ -5046,7 +5047,6 @@ function buildEnemies(ctx) {
       ...(stealth ? { stealth } : {}),
     };
   }
-  for (const k of STATIC_BODIES) if (!out[k]) warn(`STATIC_BODIES: ${k} is not an enemy of the mode`);
   return out;
 }
 

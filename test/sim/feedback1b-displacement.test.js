@@ -20,6 +20,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { hasGeneratedData, getDefaultSource, spawnsFromTemplate } from '../../server/sim/simdata.js';
+import { getData } from '../../server/data.js';
 import { aggregateMods } from '../../server/sim/buffs.js';
 import { pulled, pulledToFront, pushed, runPull, PUSH_TILES_EFFECT } from '../helpers/pull.js';
 
@@ -84,6 +85,13 @@ test('B5: the data — every air unit of the mode but “炎佑” is a 静态�
   for (const k of [PARROT, SYUFO, BALLOON, SLIME]) assert.ok(!ds.rawEnemy(k).staticBody, k);
   assert.equal(ds.getEnemy(YOKAI).staticBody, true, 'normalised def');
   assert.equal(ds.getEnemy(SLIME).staticBody, false);
+});
+
+test('B5: 规程 — its air units are 静态刚体 too, but “炎佑” and 纤核漂游者 (a dynamic body its own 失衡免疫 holds)', { skip: REAL.skip }, () => {
+  const E = getData({ season: 'act3autochess', log: { warn() {}, error() {}, info() {} } }).enemies;
+  const fly = Object.values(E).filter((e) => e.stats.motion === 'FLY');
+  assert.deepEqual(fly.filter((e) => !e.staticBody).map((e) => e.key).sort(), ['enemy_1435_dsflys', LOON].sort());
+  for (const k of ['enemy_9027_acfnca', 'enemy_10146_nscola', 'enemy_10147_nsbomb']) assert.equal(E[k].staticBody, true, k);
 });
 
 test('B5 (the player\'s scenario): 薄绿 S2 hits the drones but never drags them; ground enemies of the same weight still come (normal + elite)', REAL, () => {
