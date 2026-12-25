@@ -718,11 +718,13 @@ test('桑葚 药枚实验 on the real match path (spec → createBattleFromSpec)
     let started = false;
     b.on('battleStart', () => { started = true; });
     while (!started && b.time < 10) b.step();
+    for (const t = b.time + 0.2; b.time < t;) b.step();   // the look at the columns, 0.1 s in
     const holder = b.allyUnits.find((u) => u.kind === 'op' && u.tileC === 5);
     const other = b.allyUnits.find((u) => u.kind === 'op' && u.tileC === 3);
     const orig = b.rng;
     b.rng = Object.assign(() => 0, orig);
-    if (move) assert.ok(b.moveRedeploy(other, 10, 6), 'moved to col 6');
+    if (move === 'summon') assert.ok(b.spawnToken('p_0', 'token_10000_silent_healrb', 10, 7, { anySource: true }));
+    else if (move) assert.ok(b.moveRedeploy(other, 10, 6), 'moved to col 6');
     let attacks = 0;
     b.on('attack', (c) => { if (c.attacker === holder) attacks++; });
     const shields = [];
@@ -733,10 +735,67 @@ test('桑葚 药枚实验 on the real match path (spec → createBattleFromSpec)
     m.dispose?.();
     return { attacks, holder: shields.filter((x) => x === holder.id).length };
   };
-  const still = run(false), moved = run(true);
+  const still = run(false), moved = run(true), summon = run('summon');
   assert.ok(still.attacks > 0 && still.holder > 0, 'unmoved: the col-5 holder gains shields');
   assert.ok(moved.attacks > 0, 'it still attacks');
   assert.equal(moved.holder, 0, 'after the col-6 move it holds no shield chance');
+  assert.ok(summon.holder > 0, 'a 医疗探机 (TRAP_OR_ITEM) made on col 7 takes nothing from it');
+});
+
+test('桑葚 药枚实验 and the summons: one of the category TRAP_OR_ITEM never has the shield chance nor takes it, but costs it those left of it; a 狼群 has it once it stands up; an ally of an enemy\'s record never (docs/rules/sim.md 「전략의 전역 버프는 누구에게 붙나」)', () => {
+  const DRONE = 'token_10000_silent_healrb', WOLF = 'token_10028_vigil_wolf', LOONG = 'enemy_9012_acloon';
+  const at = (col) => {
+    const h = fight({ band: 'band_mberry', ops: { t_op: op('t_op') }, units: [{ chessId: 't_op', row: 10, col }] });
+    forceRng(h, 0);
+    h.step(1);
+    h.run(0.2);
+    const u = h.unit('t_op');
+    /** Does an attack of `x` bring a shield now? */
+    const has = (x) => {
+      h.b.removeBuff(x, 'band:band_mberry:shield');
+      h.b.emit('attack', { attacker: x, targets: [] });
+      return !!x.findBuff('band:band_mberry:shield');
+    };
+    return { h, u, has, put: (id, c) => h.b.spawnToken(u, id, 11, c) };
+  };
+  {
+    const { h, u, has, put } = at(4);
+    assert.ok(has(u), 'alone');
+    const d = put(DRONE, 7);
+    assert.ok(d && d.s.flags.trapCategory);
+    h.run(0.3);
+    assert.deepEqual([has(d), has(u)], [false, true], 'a 医疗探机 further right: none for it, nothing taken');
+    assert.ok(h.b.moveRedeploy(u, 10, 5));
+    h.run(0.3);
+    assert.deepEqual([has(d), has(u)], [false, false], '[check] reaches the 医疗探机 too: the operator judged left of it loses the chance');
+    assert.ok(h.b.moveRedeploy(u, 10, 8));
+    h.run(0.3);
+    assert.ok(has(u), 'right of it again');
+  }
+  {
+    const { h, u, has, put } = at(4);
+    const w = put(WOLF, 7);
+    h.run(0.5);
+    assert.ok(w.s.flags.trapCategory, 'still switching');
+    assert.deepEqual([has(w), has(u)], [false, true], 'a switching 狼群 is of that category');
+    h.run(0.8);
+    assert.ok(!w.s.flags.trapCategory);
+    assert.deepEqual([has(w), has(u)], [true, false], 'it took the chance as it stood up');
+    w.mem.shadows = 1;
+    h.b.kill(w, null);
+    assert.ok(!w.alive && !w.removed && w.form, 'its 战术点形态');
+    assert.ok(h.b.moveRedeploy(u, 10, 5));
+    h.run(0.3);
+    assert.ok(!w.alive);
+    assert.equal(has(u), false, 'the fallen 狼群 is still a unit on its tile');
+  }
+  {
+    const { h, has, put } = at(4);
+    const y = put(LOONG, 7);
+    h.run(0.3);
+    assert.ok(y?.alive);
+    assert.equal(has(y), false, '“炎佑” is no character: professionMask 767 leaves it out');
+  }
 });
 
 test('休谟斯 回收利用: a ground operator\'s skill end gives a random operator on its 4 neighbouring tiles 3 SP', () => {
@@ -752,6 +811,25 @@ test('休谟斯 回收利用: a ground operator\'s skill end gives a random oper
   cover('band_humus');
 });
 
+test('休谟斯 回收利用: any unit of the category DEFAULT on the 4 tiles can be drawn, a summon or a walking ally too — the SP is lost on one without an SP skill', () => {
+  const run = (id, v) => {
+    const h = fight({ band: 'band_humus', ops: { t_op: op('t_op'), t_n: op('t_n') }, units: [{ chessId: 't_op', row: 10, col: 4 }, { chessId: 't_n', row: 11, col: 4 }] });
+    h.step(1);
+    const [u, n] = [h.unit('t_op'), h.unit('t_n')];
+    assert.ok(h.b.spawnToken(u, id, 10, 5));
+    h.run(1.5);
+    const n0 = n.skill.sp;
+    u.skill.activate('test', { free: true });
+    h.b.rng = Object.assign(() => v, h.b.rng, { pick: (arr) => arr[Math.floor(v * arr.length)] });
+    u.skill.end('test');
+    return n.skill.sp - n0;
+  };
+  const LOONG = 'enemy_9012_acloon', DRONE = 'token_10000_silent_healrb';
+  close(run(LOONG, 0), 3, 'the operator drawn');
+  close(run(LOONG, 0.99), 0, '“炎佑” drawn: no SP for the operator');
+  close(run(DRONE, 0.99), 3, 'a 医疗探机 (TRAP_OR_ITEM) is never drawn');
+});
+
 test('卡莱莎 食腐之蝶: an operator knocked down ⇒ the others on the field ATK +20 % per knock-down (additive, max +200 %), lost when they fall', () => {
   const ops = { t_a: op('t_a'), t_b: op('t_b'), t_c: op('t_c') };
   const h = fight({ band: 'band_qalaisa', ops, units: [{ chessId: 't_a', row: 10, col: 4 }, { chessId: 't_b', row: 11, col: 4 }, { chessId: 't_c', row: 12, col: 4 }], foes: [[10, 9]] });
@@ -764,6 +842,12 @@ test('卡莱莎 食腐之蝶: an operator knocked down ⇒ the others on the fie
   close(c.s.atk, 700, '+40 %');
   h.runUntil(() => a.alive, 30); // a redeploys: its bonus was lost when it fell
   close(a.s.atk, 500);
+  const [drone, loong] = [['token_10000_silent_healrb', 7], ['enemy_9012_acloon', 6]].map(([id, col]) => h.b.spawnToken(c, id, 12, col));
+  const [d0, l0] = [drone.s.atk, loong.s.atk];
+  kill(a);
+  close(loong.s.atk, l0, 'an ally of an enemy\'s record is no character: nothing');
+  assert.ok(drone.findBuff('band:band_qalaisa'), `a summon of any category has it (ATK ${d0} → ${drone.s.atk})`);
+  h.runUntil(() => a.alive, 30);
   for (let i = 0; i < 12; i++) { kill(a); h.runUntil(() => a.alive, 30); }
   close(c.s.atk, 500 * 3, 'max +200 %');
   cover('band_qalaisa');

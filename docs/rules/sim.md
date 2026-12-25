@@ -1458,13 +1458,22 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   (이전: 자리표시 적 그대로 소환); 새 키의 P/f = 0이면 0마리(이전: 1마리, 우리는 무효 처리). 테스트 `test/match/waves-official.test.js` 「the client generator's exceptions」.
   `docs/research/05-enemies-levels.md` §3.2·§6 `k` 열·§7, `05-enemies.json generation.recommendedAlgorithm`, `00-INDEX.md` #12에 「08이 대체」 표시.
 - **桑葚(`band17`) 「가장 오른쪽」 — 관리자 결정 2026-10-11(두 번째 답) 「클라대로」**: 반전 판(최후 공세 오른쪽)에서도 **원시 필드 열**이 가장 큰 유닛
-  (`bands/battle.js` `boardCol = u.tileC`). 근거: 클라 버프 템플릿 `act1autochess_band17_buff[self]`·`[check]`가 `AssignGridPositionToBlackboard`의 열을 그대로 비교
+  (`bands/battle.js drugTrial`의 `tileC`). 근거: 클라 버프 템플릿 `act1autochess_band17_buff[self]`·`[check]`가 `AssignGridPositionToBlackboard`의 열을 그대로 비교
   ([추정] GridPosition은 쪽마다 뒤집히지 않음). 같은 날 첫 답은 「반전을 따라감」이었다. **되돌리기**: 그 플레이어 판 기준(반전 판은 필드 왼쪽이 오른쪽)은
-  `boardCol = (u) => (ps.mirror ? -u.tileC : u.tileC)` — 2026-10-11 전까지의 동작. 테스트 `bands.test.js` 「桑葚 … mirrored half」.
+  `tileC` 대신 `ps.mirror ? -u.tileC : u.tileC` — 2026-10-11 전까지의 동작. 테스트 `bands.test.js` 「桑葚 … mirrored half」.
 - **桑葚 재배치 재판정**: 템플릿 ON_BUFF_START가 배치마다 `[core]`와 `[self]`를 주고, `[self]`는 0.1 s 뒤(`triggerInterval 0.1`, `AutoChessIsInBattle`) 같은 플레이어 쪽
   유닛 모두에 `[check]` → 둘 중 왼쪽 것의 `[core]`를 지움. 그래서 전투 시작 뒤의 배치(재배치·기습 착지·【移动】·소환물)도 0.1 s 뒤 다시 판정한다 — 그 플레이어의 유닛 중
   더 오른쪽이 없으면 유지하고 자기보다 왼쪽 유닛의 것을 지우며, 있으면 자기 것을 잃는다(이미 잃은 유닛은 되찾지 않음). 이전: 전투 시작 때 한 번. [추정] 소환물·【移动】도
-  새 배치로 봄; 전투 시작 판정은 battleStart 순간 그대로(공식은 0.1 s 뒤 — 그 사이 공격이 없어 차이 없음). 테스트 `test/content/bands.test.js` 「桑葚」(실제 경로 포함).
+  새 배치로 봄. 전투 시작 때도 0.1 s 뒤에 판정한다. 패시브 전략과 규정의 표식(`band_shield`)이 같은 함수(`bands/battle.js drugTrial`)를 쓴다. 테스트 `test/content/bands.test.js` 「桑葚」(실제 경로 포함).
+- **전략의 전역 버프는 누구에게 붙나** (2026-12-25, 공식 클라에서 확인 — 전역 버프 프리팹의 `targetCategory`·`professionMask`, 버프 템플릿): 전투에 거는 전략의 버프는 모두 분류 DEFAULT(1)이고, 직업 마스크는
+  멀베리(`band_mberry`) 「약용 재갈 실험」만 767(오퍼레이터 + 소환물), 나머지는 639(오퍼레이터만)다(예외: 님프의 칸 표식 `act3autochess_band19_buff`은 적에게 붙고 마스크 없음). 전에 소환물을 안 가리던 셋을 고쳤다.
+  - **약용 재갈 실험**: 분류 TRAP_OR_ITEM인 소환물(메딕프로브 … 는 늘, 늑대 무리·유동체·체리 3호는 배치 뒤 전환이 끝날 때까지)은 효과를 받지도, 남의 것을 가져가지도 않는다. 일어서는 소환물은 일어설 때(훅 `rejoin`) 받는다.
+    적 기록으로 된 아군('염의 가호', 걷는 아군)은 캐릭터가 아니라 받지 않는다. 그러나 **더 오른쪽에 서 있는 것만으로는 셈에 든다**: `[check]`는 같은 쪽 유닛 모두에 거르지 않고 붙고(`CreateBuffToCertainSideUnits`)
+    직업 TRAP(장치)만 지나치므로, 메딕프로브보다 왼쪽에서 판정받는 오퍼레이터는 효과를 잃는다. 쓰러져 전술 포인트로 칸에 남은 소환물도 센다.
+  - **나흐체러르의 나비**(칼라이샤 `band_qalaisa`): 쓰러진 오퍼레이터 쪽의 모든 캐릭터가 공격력을 받는다(`AutochessCreateBuffToSpecifiedChar`) — 소환물은 분류와 상관없이 받고, 적 기록으로 된 아군은 받지 않는다(전에는 받음).
+  - **재활용**(휴머스 `band_humus`): 주위 네 칸에서 분류 DEFAULT인 아군 유닛 하나를 고르게 뽑는다(`CreateBuffInRange`: 고급 옵션 꺼짐, 마스크 없음). 문구는 「오퍼레이터 1명」이지만 소환물·걷는 아군·SP를 받지 않는 오퍼레이터도
+    뽑히고, 그러면 SP는 사라진다(전에는 SP 스킬이 있는 오퍼레이터 가운데서만 뽑음).
+  - 재발 방지: `test/content/bands.test.js`(「桑葚 药枚实验 and the summons」·「休谟斯 回收利用: any unit」·「卡莱莎」).
 - **克莱门莎(`band13`) — 켜진 맹약만, 调和 멤버 포함**: 그래프 `act1autochess_band13_buff` ON_OWNER_KILLED → `AutoChessFilterCharacterBondIds(_considerManiShip)` →
   `AutoChessTriggerGarrisonAbility` → 공식 클라 `AutoChessGarrisonManager._TriggerGarrisonStatusRefresh` → `ScenePlayerData.AddBondCount`는
   켜지지 않은 맹약(`GarrisonBond.isActive` false)에 층을 주지 않는다 → `requireActive: true`, 调和 멤버(调和가 켜져 있을 때 — `support isMember`)도 쓰러지면 셈. 이전: 켜짐

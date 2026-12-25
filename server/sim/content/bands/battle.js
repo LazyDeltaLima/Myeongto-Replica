@@ -25,11 +25,10 @@
 //                                               until 0.2.2 — GitHub #328, PR #329)
 //   act1autochess_band17_buff 桑葚 药枚实验     at combat start the player's units on the front-most (最右边) column: each
 //                                               attack has `prob` to gain 1 shield layer (max 1); a later deployment
-//                                               judges again 0.1 s after it (keeps it if none of the player's units
-//                                               stands further right, and takes it from those left of it)
-//   act1autochess_band18_buff 休谟斯 回收利用   a ground (地面) operator's skill ends ⇒ a random operator on its 4
+//                                               judges again (drugTrial)
+//   act1autochess_band18_buff 休谟斯 回收利用   a ground (地面) operator's skill ends ⇒ a random unit on its 4
 //                                               neighbouring tiles gains `sp` SP
-//   act1autochess_band15_buff 卡莱莎 食腐之蝶   an operator knocked down ⇒ every other unit of the player on the field
+//   act1autochess_band15_buff 卡莱莎 食腐之蝶   an operator knocked down ⇒ every other character of the player on the field
 //                                               ATK +atk × n, n ≤ max_stack_cnt (+20 % … +200 %, additive stacks),
 //                                               until that unit is knocked down itself or the battle ends
 //   act1autochess_band19_buff 陈 以己之长       the player's operators' physical / arts damage becomes 弱点伤害
@@ -48,9 +47,10 @@
 
 import {
   num, buffsOf, bandRecord, isOp, onField, isElite, tierOf, isMember, activeBondIds, playerOps, passiveBuff, fxOn, tplFx,
-  matchBands, gainLayers, alliesAround, N4, baseChessId, isGroundOp, directMods, effectRecord, battleStore, tileKey,
+  matchBands, gainLayers, baseChessId, isGroundOp, directMods, effectRecord, battleStore, tileKey,
 } from '../support/index.js';
 import { COLS } from '../../constants.js';
+import { PROF_OPERATORS_TOKENS, isCharacter, professionTakes } from '../../targeting.js';
 import { weaknessRetype, addShieldLayer, PRIO_RESPAWN, reviveNow } from '../items/battle.js';
 import { addCapMod } from '../garrisons/effects/triggered.js';
 import { spawnMapChar } from '../tokens.js';
@@ -89,6 +89,71 @@ export const PRIO_BAND_REVIVE = PRIO_RESPAWN - 1;
 
 const keyOf = (/** @type {string} */ bandId, part = '') => `band:${bandId}${part ? `:${part}` : ''}`;
 const deployedOps = (/** @type {Battle} */ battle, /** @type {string} */ pid) => playerOps(battle, pid, { fieldOnly: true });
+
+/** The priority of a `deploy` handler that reads what the summon's kit did with it (its switch: 0 there). */
+const AFTER_KIT = -20;
+/** The seconds from the start of 药枚实验's buff to its look at the columns (its [self]'s `triggerInterval`). */
+const TRIAL_LOOK = 0.1;
+/** A RallyPoint summon (狼群, 流形, 樱桃三号) fallen into its 战术点形态: still a unit on its tile for the client. @param {Unit} u */
+const restsOnTile = (u) => u.kind === 'token' && !u.alive && !u.removed && !!u.form;
+
+/**
+ * 药枚实验 (client buff template act1autochess_band17_buff), for every unit of the player's that `takes` it — the passive
+ * strategy: operators and summons (its global buff's professionMask 767, so no ally of an enemy's record); 规程's mark:
+ * the marked operator. ON_BUFF_START gives the unit [core] and [self], which 0.1 s later puts [check] on every unit of
+ * the same player side, unfiltered (CreateBuffToCertainSideUnits): whichever of the two stands further left loses its
+ * [core]. So a unit keeps [core] only if none of the player's units stands further right as it is judged, and takes it
+ * from those left of it. (Ours has [core] from that look on: it acts as an attack ends, ON_AFTER_ATTACK, which none does
+ * so soon after the start, while the hook `attack` comes earlier in it.) The buff starts at the battle start, with each
+ * deployment after it (a redeploy, a jump, a summon) and whenever the unit takes its global buffs anew.
+ *
+ * The global buff's `targetCategory` 1 keeps it off a summon of the category TRAP_OR_ITEM (flag `trapCategory`: 医疗探机 …
+ * for life, a RallyPoint summon until the switch its deployment starts with ends, hook `rejoin`): such a one never has
+ * the shield chance nor takes it from others, but standing further right it still costs them theirs — [check] is put on
+ * it too, and passes over the profession TRAP (devices) alone.
+ *
+ * The columns are raw field columns (a board position, whatever the units' directions), on the mirrored Final Assault
+ * right side too — the client compares grid columns (AssignGridPositionToBlackboard; maintainer decision 2026-10-11,
+ * second answer: follow the client). docs/rules/sim.md 「桑葚 재배치 재판정」, 「전략의 전역 버프는 누구에게 붙나」.
+ * @param {Battle} battle @param {BandPlayer} ps @param {number} prob @param {(u: Unit) => boolean} takes
+ * @param {string} buffKey @param {string} src @param {string | null | undefined} bandId
+ */
+function drugTrial(battle, ps, prob, takes, buffKey, src, bandId) {
+  if (!(prob > 0)) return;
+  /** @type {Set<Unit>} */
+  const core = new Set();
+  const start = (/** @type {Unit} */ u) => {
+    core.delete(u);
+    const seq = u.deploySeq;
+    battle.after(TRIAL_LOOK, () => {
+      if (!u.alive || !u.deployed || u.deploySeq !== seq) return;
+      core.add(u);
+      for (const a of battle.allyUnits) {
+        if (a === u || a.ownerId !== ps.playerId || a.kind === 'device' || !((a.alive && a.deployed) || restsOnTile(a))) continue;
+        if (a.tileC > u.tileC) core.delete(u);
+        else if (a.tileC < u.tileC) core.delete(a);
+      }
+    }, { owner: u });
+  };
+  let begun = false;
+  battle.on('battleStart', () => {
+    begun = true;
+    for (const u of battle.allies(ps.playerId)) if (takes(u) && !u.s.flags.trapCategory) start(u);
+  });
+  const again = (/** @type {Unit} */ u) => begun && u.ownerId === ps.playerId && u.side === 'ally' && takes(u);
+  battle.on('deploy', (/** @type {DeployEv} */ { unit: u }) => {
+    if (!again(u)) return;
+    core.delete(u);
+    if (!u.s.flags.trapCategory) start(u);
+  }, { priority: AFTER_KIT });
+  battle.on('rejoin', (/** @type {DeployEv} */ { unit: u }) => { if (again(u)) start(u); });
+  battle.on('attack', (/** @type {AttackEv} */ c) => {
+    const u = c.attacker;
+    if (!core.has(u) || c.spell || !u.alive) return;   // ([core] ON_AFTER_ATTACK: once an attack)
+    if (!(prob >= 1 || battle.rng() < prob)) return;
+    if (addShieldLayer(battle, u, buffKey, 1)) fxOn(battle, 'shield', u, src, bandId);
+  });
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // band buff behaviours: (battle, ps, params, bandId)
@@ -152,68 +217,29 @@ const BY_KEY = {
 
   // 桑葚 药枚实验
   act1autochess_band17_buff(battle, ps, p, bandId) {
-    const pr = num(p.prob);
-    if (!(pr > 0)) return;
-    const key = keyOf(bandId, 'shield');
-    /** @type {Set<Unit>} */
-    const chosen = new Set();
-    // "最右边的所有我方单位": the highest raw field column (a board position, whatever the units' directions), on the
-    // mirrored Final Assault right side too — the client compares grid columns (AssignGridPositionToBlackboard;
-    // maintainer decision 2026-10-11, second answer: follow the client). Until then the mirrored side counted from the
-    // field's left (`ps.mirror ? -u.tileC : u.tileC`), docs/rules/sim.md 「桑葚」
-    const boardCol = (/** @type {Unit} */ u) => u.tileC;
-    let begun = false;
-    battle.on('battleStart', () => {
-      begun = true;
-      const units = battle.allies(ps.playerId);
-      let front = -Infinity;
-      for (const u of units) front = Math.max(front, boardCol(u));
-      for (const u of units) if (boardCol(u) === front) chosen.add(u);
-    });
-    // a deployment after the battle start (a redeploy, a jump, a summon) runs its own check (client buff template
-    // act1autochess_band17_buff: ON_BUFF_START gives the unit [core] and [self], which 0.1 s later puts [check] on every
-    // unit of the same player side — whichever of the two stands further left loses its [core]): it keeps [core] only
-    // if no unit of the player stands further right, and takes it from every unit left of it
-    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ c) => {
-      const u = c.unit;
-      if (!begun || !u || u.ownerId !== ps.playerId || u.side === 'enemy' || u.kind === 'device') return;
-      chosen.add(u);
-      const seq = u.deploySeq;
-      battle.after(0.1, () => {
-        if (!u.alive || !u.deployed || u.deploySeq !== seq) return;
-        const me = boardCol(u);
-        for (const a of battle.allies(ps.playerId)) {
-          if (a === u) continue;
-          const col = boardCol(a);
-          if (col > me) chosen.delete(u);
-          else if (col < me) chosen.delete(a);
-        }
-      }, { owner: u });
-    });
-    battle.on('attack', (/** @type {AttackEv} */ c) => {
-      const u = c.attacker;
-      if (!chosen.has(u) || c.spell || !u.alive) return;   // ([core] ON_AFTER_ATTACK: once an attack)
-      if (!(pr >= 1 || battle.rng() < pr)) return;
-      if (addShieldLayer(battle, u, key, 1)) fxOn(battle, 'shield', u, keyOf(bandId), bandId);
-    });
+    drugTrial(battle, ps, num(p.prob), (u) => professionTakes(PROF_OPERATORS_TOKENS, u), keyOf(bandId, 'shield'), keyOf(bandId), bandId);
   },
 
-  // 休谟斯 回收利用 ("地面干员技能结束时…": a melee-position operator on any tile — support isGroundOp)
+  // 休谟斯 回收利用 ("地面干员技能结束时…": a melee-position operator on any tile — support isGroundOp). The client draws one of
+  // the units on the 4 tiles (CreateBuffInRange: ally side, category DEFAULT, no advanced options — no look at the
+  // profession, the skill, 孤立 or the player): a summon, a walking ally or an operator whose skill takes no SP can be
+  // drawn, and the SP is lost on it.
   act1autochess_band18_buff(battle, ps, p, bandId) {
     const sp = num(p.sp);
     if (!(sp > 0)) return;
     battle.on('skillEnd', (/** @type {SkillEv} */ c) => {
       const u = c.unit;
       if (!isOp(u) || u.ownerId !== ps.playerId || c.reason === 'death' || !onField(u) || !isGroundOp(u)) return;
-      const cands = alliesAround(battle, u, N4).filter((a) => a.kind === 'op' && a.skill && !a.skill.noSkill && a.skill.kind !== 'passive');
+      const cands = battle.allies().filter((a) => Math.abs(a.tileR - u.tileR) + Math.abs(a.tileC - u.tileC) === 1 && !a.s.flags.trapCategory);
       const t = cands.length ? battle.rng.pick(cands) : null;
-      if (!t) return;
-      /** @type {NonNullable<Unit['skill']>} */ (t.skill).gainSp(sp, 'band'); // cands have a skill
+      if (!t?.skill || t.skill.noSkill || t.skill.kind === 'passive') return;
+      t.skill.gainSp(sp, 'band');
       fxOn(battle, 'spGain', t, keyOf(bandId), bandId, { n: sp, from: u.id });
     });
   },
 
-  // 卡莱莎 食腐之蝶
+  // 卡莱莎 食腐之蝶 (AutochessCreateBuffToSpecifiedChar: every character of the player's side — a summon of any category, not an
+  // ally of an enemy's record)
   act1autochess_band15_buff(battle, ps, p, bandId) {
     const step = num(p.atk);
     const cap = Math.max(1, Math.floor(num(p.max_stack_cnt, 10)));
@@ -223,7 +249,7 @@ const BY_KEY = {
       const d = c.unit;
       if (c.reason !== 'killed' || !isOp(d) || d.ownerId !== ps.playerId) return;
       for (const a of battle.allies(ps.playerId)) {
-        if (a === d) continue;
+        if (a === d || !isCharacter(a)) continue;
         const cur = /** @type {BuffRec | null} */ (a.findBuff(key));
         const n = Math.min(cap, (cur && cur.data ? cur.data.n : 0) + 1);
         battle.addBuff(a, { key, mods: directMods({ atk: step * n }), refresh: 'replace', data: { n }, visible: true });
@@ -389,11 +415,8 @@ export function install(battle) {
 //                             effects run, and it comes back after every other `death` handler: 部署时 effects run, SP
 //                             reset); then, like 埃芒加德's band28 template, its next max_respawn_cnt knock-outs revive at
 //                             once, free, where it lies (reviveNow) — counted per operator (band12_buff_respawn_cnt).
-//   act1autochess_band17_buff 药枚实验 the 桑葚 template on the marked operator alone: [self] puts [check] on the player's
-//                             units 0.1 s into the battle and the marked one keeps [core] only while none of them stands in
-//                             a column further right — so the shield chance (prob: 20 % / 35 % by the stage) works on the
-//                             front-most column only, as the passive 桑葚 band; a later (re)deployment of the operator
-//                             judges again.
+//   act1autochess_band17_buff 药枚实验 the 桑葚 template on the marked operator alone (drugTrial): the shield chance (prob: 20 % /
+//                             35 % by the stage) works on the front-most column only, as the passive 桑葚 band.
 //   act3autochess_band22_buff 消解空间 「首次受到伤害时使其击倒，并召唤整备区最右侧干员」: ON_TAKE_DAMAGE —
 //                             AutoChessCheckSwitchWithHand (RIGHT, ORIGINAL, no class or bond filter: nothing without a
 //                             hand operator, and the next damage checks again), reborn_mask −1 (no revive), the switch,
@@ -466,27 +489,7 @@ const MARK_BY_KEY = {
   },
 
   act1autochess_band17_buff(battle, ps, u, p, key) {
-    const pr = num(p.prob);
-    if (!(pr > 0)) return;
-    let core = false;
-    const judge = () => {
-      if (!u.alive || !u.deployed) return;
-      const me = u.tileC;
-      core = !battle.allies(ps.playerId).some((a) => a !== u && a.tileC > me);
-    };
-    let begun = false;
-    battle.on('battleStart', () => { begun = true; battle.after(0.1, judge, { owner: u }); });
-    for (const ev of ['deploy', 'rejoin']) battle.on(ev, (/** @type {DeployEv} */ c) => {
-      if (!begun || c.unit !== u) return;
-      core = false;
-      const seq = u.deploySeq;
-      battle.after(0.1, () => { if (u.deploySeq === seq) judge(); }, { owner: u });
-    });
-    battle.on('attack', (/** @type {AttackEv} */ c) => {
-      if (c.attacker !== u || c.spell || !core || !u.alive) return;
-      if (!(pr >= 1 || battle.rng() < pr)) return;
-      if (addShieldLayer(battle, u, `${key}:shield`, 1)) fxOn(battle, 'shield', u, key, ps.bandId);
-    });
+    drugTrial(battle, ps, num(p.prob), (x) => x === u, `${key}:shield`, key, ps.bandId);
   },
 
   act3autochess_band22_buff(battle, ps, u, _p, key) {
