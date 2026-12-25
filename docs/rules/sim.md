@@ -1896,7 +1896,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `randomTrivial`) 뒤에 생기고(이펙트 `'swordRain'`은 이때), 0.1초 뒤 수명이 끝나며 그 대상을 친다(2026-12-25, 공식 클라에서 확인: `projectile_chr_texas2_s3_sword_rain`의 `_lifeTime` 0.1·
   `_alwaysHitTraceTargetInTheEnd` — `Projectile.OnTick` → `StopMe` → `OnProjectileStop`; 전: 생길 때 피해·기절). 이미 떨어지기 시작한 검은 재시전하거나 그녀가 떠나도 그대로 떨어진다(`_stopWhenSourceInvalid` 없음; 전: 지움).
   패시브 길이: 검우 버프부터 `duration` → 스킬 지속 = `duration` + 1 s(`texas2_s_3`·`[sword]` 버프(수명 `duration`)를 마지막 단계가 붙임) —
-  검우 횟수는 그대로 `duration`번. [추정]: 1Frame 단계(1프레임)는 넣지 않음, AppearSwordRain `_preDelay`가 공속 배율을 받는지 안 봄(0.6 s 고정). 첫 처치 재시전(德克萨斯传统)은 남은 배치 타와 검우를 지우고
+  검우 횟수는 그대로 `duration`번. 1Frame 단계는 넣지 않음 [추정·미조사: 클립도 쿨다운도 없는 그 능력의 시전이 몇 프레임인지 안 봄 — 한두 프레임], AppearSwordRain `_preDelay` 0.6 s는 고정으로 둠 [추정·미조사: 공속 배율을 받는지 안 봄]. 첫 처치 재시전(德克萨斯传统)은 남은 배치 타와 검우를 지우고
   새로 시작한다(배치 폭발 시전 1 s 안의 처치는 재시전 없음 — 「오퍼레이터 스킬 발동 시점 묶음 C」). 그 전: 배치 2타 동시, 첫 검우 1 s(배치 기준), 검 동시; 2026-10-29까지는 첫 검우 1.2 s·지속 + 0.8 s(능력이 마지막 타에서 끝난다고 봄).
   S2 阵雨连绵(같은 꼴 1Frame → `Damage` → `Duration`): 폭발은 `Damage` `_preDelay` 0.167 s 뒤(전: 시전 순간), `Duration`(`texas2_s_2`)은 `Damage` 시전 1 s 뒤부터
   `duration` → 스킬 지속 `duration` + 1 s(전: `duration`); 공격력·공격 모드(`texas2_s_2[atk]`, 스킬 루트 `switch_mode_restart_fsm`)는 스킬 내내.
