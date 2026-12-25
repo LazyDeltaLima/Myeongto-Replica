@@ -54,7 +54,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from char_modes import load_tree, pool_char_ids, char_skill_prefabs, skills_tree  # noqa: E402
-from client_path import bundle, bundle_copies, bundle_glob, clients, kit_only  # noqa: E402
+from client_path import bundle, bundle_copies, bundle_glob, clients, failed_exit, kit_only  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-audio.json'
@@ -405,6 +405,7 @@ def main():
     a = ap.parse_args()
     cls = clients(a.client)
     ctx = {}
+    failed = []   # the units and packs that could not be read or found
 
     def of(client):
         """(projectiles, classes, skill prefab → its projectile keys) of a client, read once ([uc]skills.ab, ~1 min)."""
@@ -434,12 +435,14 @@ def main():
         client, f = next(((c, f) for c in cls for f in [bundle(c, f'charpack/{cid}.ab')] if f), (None, None))
         if not f:
             print(f'no charpack: {cid}', file=sys.stderr)
+            failed.append(cid)
             continue
         projectiles, classes, sk_proj = of(client)
         try:
             e = unit_audio(load_tree(str(f))[0], '', classes.of(f))
         except Exception as err:  # keep the old entry
             print(f'FAIL {cid}: {err}', file=sys.stderr)
+            failed.append(cid)
             continue
         if not e:
             continue
@@ -462,6 +465,7 @@ def main():
                         tree = load_tree(f)[0]
                     except Exception as err:
                         print(f'FAIL {f}: {err}', file=sys.stderr)
+                        failed.append(f)
                         continue
                     roots = {gp.split('/')[0] for gp, _, _ in tree} & want
                     for tid in sorted(roots):
@@ -508,6 +512,7 @@ def main():
                     tree = load_tree(f)[0]
                 except Exception as err:
                     print(f'FAIL {f}: {err}', file=sys.stderr)
+                    failed.append(f)
                     continue
                 per = {}
                 for x in tree:
@@ -525,6 +530,7 @@ def main():
                 e = unit_audio(roots[rid], rid, classes.of(files[rid]))
             except Exception as err:
                 print(f'FAIL {eid}: {err}', file=sys.stderr)
+                failed.append(eid)
                 continue
             if not e:
                 continue
@@ -540,6 +546,7 @@ def main():
         eids = left
     if eids:
         print(f'no prefab: {", ".join(eids)}', file=sys.stderr)
+        failed.extend(eids)
     for k, e in out.items():
         e.pop('_from', None)
         if not k.startswith('enemy_'):
@@ -555,7 +562,8 @@ def main():
     lines = [f' {json.dumps(k)}: {json.dumps(v, ensure_ascii=False, separators=(",", ":"))}' for k, v in doc.items()]
     OUT.write_text('{\n' + ',\n'.join(lines) + '\n}\n', encoding='utf-8')
     print(f'{len(out)} unit(s) → {OUT.relative_to(ROOT)}')
+    return failed_exit(failed)
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

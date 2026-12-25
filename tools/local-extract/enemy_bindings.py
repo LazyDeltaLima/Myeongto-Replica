@@ -328,8 +328,8 @@ def read_buff_templates(game):
                 v = it.get('value') or {}
                 try:
                     ev[str(it.get('key'))] = json.loads(v.get('SerializedState') or 'null')
-                except Exception:
-                    continue
+                except ValueError as e:   # without the event's nodes the rows of the enemies holding the buff would change
+                    raise SystemExit(f'enemy_bindings: buff template {t["templateKey"]}: event {it.get("key")} does not parse ({e})')
             out[t['templateKey']] = {'effectKey': t.get('effectKey') or '', 'eventToActions': ev}
     return out
 

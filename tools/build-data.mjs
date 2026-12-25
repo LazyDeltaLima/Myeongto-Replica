@@ -7,7 +7,7 @@
 //   stages, bosses, tokens, backups (every field is documented in docs/DATA.md).
 //
 // Usage:  node tools/build-data.mjs [--refresh | --offline] [--out <dir>] [--cache <dir>]
-//                                   [--report <file>] [--quiet] [--no-research] [--force]
+//                                   [--report <file>] [--quiet] [--force]
 //   --refresh      re-download every official file; fail on download errors even if cached
 //   --offline      never download; fail when a file is missing from the cache
 //   --out          output directory (default: <repo>/data)
@@ -15,7 +15,6 @@
 //   --cache        official-data cache directory (default: <repo>/.cache/gamedata, a season of
 //                  tools/gamedata-url.mjs SEASON_GAMEDATA: <repo>/.cache/gamedata-<season>)
 //   --report       build report file (default: <repo>/.cache/build-data-report.json)
-//   --no-research  ignore docs/research (research-only fields fall back to defaults; for testing)
 //   --force        write the output even when integrity checks fail (default: keep the old files)
 // Unknown options are errors (exit code 2).
 //
@@ -62,21 +61,20 @@ import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPa
 // ===== CLI & IO ==================================================================================
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const RESEARCH_DIR = join(ROOT, 'docs', 'research');
-const USAGE = 'usage: node tools/build-data.mjs [--refresh | --offline] [--season <id>] [--out <dir>] [--cache <dir>] [--report <file>] [--quiet] [--no-research] [--no-i18n] [--force]';
+const USAGE = 'usage: node tools/build-data.mjs [--refresh | --offline] [--season <id>] [--out <dir>] [--cache <dir>] [--report <file>] [--quiet] [--no-i18n] [--force]';
 
 /**
  * Parse the command line strictly (unknown options and missing values are errors, so a typo can
  * never silently write data somewhere unexpected).
  * @param {string[]} argv
- * @returns {{refresh:boolean, offline:boolean, quiet:boolean, noResearch:boolean, force:boolean, season:string, out:string, cache:string, report:string}}
+ * @returns {{refresh:boolean, offline:boolean, quiet:boolean, force:boolean, season:string, out:string, cache:string, report:string}}
  */
 function parseArgs(argv) {
   const opts = {
-    refresh: false, offline: false, quiet: false, noResearch: false, noI18n: false, force: false, season: DEFAULT_SEASON,
+    refresh: false, offline: false, quiet: false, noI18n: false, force: false, season: DEFAULT_SEASON,
     out: null, cache: null, report: join(ROOT, '.cache', 'build-data-report.json'),
   };
-  const flags = { '--refresh': 'refresh', '--offline': 'offline', '--quiet': 'quiet', '--no-research': 'noResearch', '--no-i18n': 'noI18n', '--force': 'force' };
+  const flags = { '--refresh': 'refresh', '--offline': 'offline', '--quiet': 'quiet', '--no-i18n': 'noI18n', '--force': 'force' };
   const dirs = { '--out': 'out', '--cache': 'cache', '--report': 'report' };
   for (let i = 0; i < argv.length; i++) {
     const [name, inline] = argv[i].includes('=') ? [argv[i].slice(0, argv[i].indexOf('=')), argv[i].slice(argv[i].indexOf('=') + 1)] : [argv[i], null];
@@ -117,12 +115,54 @@ const SEASON = OPTS.season;
 
 const log = (...a) => { if (!OPTS.quiet) console.log(...a); };
 const warnings = [];
+const notes = [];
 const warned = new Set();
-/** Record a non-fatal anomaly (printed at the end and written to the build report; duplicates once). */
+/**
+ * Record an anomaly (duplicates once): something of the tables this script does not know or cannot match. It stops the
+ * build — nothing is written, exit 1, every anomaly of the run listed at once — unless KNOWN_ANOMALIES says why it is
+ * right as it is. A state that is expected by kind is a note().
+ */
 function warn(msg) {
   if (warned.has(msg)) return;
   warned.add(msg);
   warnings.push(msg);
+}
+/** Record an expected state (build report `notes`, its count printed): nothing to act on. */
+function note(msg) {
+  if (warned.has(msg)) return;
+  warned.add(msg);
+  notes.push(msg);
+}
+
+/** The anomalies (warn) each season's tables are known to have: the message's start and why the output is right. */
+const KNOWN_ANOMALIES = {
+  act2autochess: [
+    ['enemy enemy_9016_acstmr: its prefab recycles it', 'the bullet rides its projectile and its prefab holds no skeleton: no 「Die」 clip to time (docs/rules/render.md 「규정 새 적 모델」)'],
+  ],
+  act3autochess: [
+    ['enemy enemy_9016_acstmr: its prefab recycles it', 'the bullet rides its projectile and its prefab holds no skeleton: no 「Die」 clip to time (docs/rules/render.md 「규정 새 적 모델」)'],
+    ['level act3autochess_m10: runes: the scene\'s', 'the scene\'s runes are the ones the battle runs (docs/rules/sim.md 「규정 전장을 19×21 틀로」)'],
+    ['chess chess_char_5_13_a: token token_10065_demetr_dmtpos', 'the object S3 puts on the field itself, no summon of the hand (docs/rules/diy.md)'],
+    ['chess chess_char_5_13_b: token token_10065_demetr_dmtpos', 'the object S3 puts on the field itself, no summon of the hand (docs/rules/diy.md)'],
+  ],
+};
+/**
+ * The error lines of the recorded anomalies: each one KNOWN_ANOMALIES does not list, and each entry of it no anomaly
+ * matches any more (a fixed cause takes its entry along).
+ */
+function anomalyErrors() {
+  const known = KNOWN_ANOMALIES[SEASON] ?? [];
+  return [
+    ...warnings.filter((w) => !known.some(([start]) => w.startsWith(start))).map((w) => `${w} — unexpected: fix what reads it, or list it in KNOWN_ANOMALIES with why it is right`),
+    ...known.filter(([start]) => !warnings.some((w) => w.startsWith(start))).map(([start]) => `KNOWN_ANOMALIES: "${start}" does not happen any more — take it out`),
+  ];
+}
+
+/** `obj[key]`, a value the official table always has: the build stops when it is gone (a renamed field), never a default. */
+function required(obj, key, where) {
+  const v = obj?.[key];
+  if (v === undefined || v === null || v === '') throw new Error(`${where}: no \`${key}\` — renamed or gone from the table? Read what replaced it (tools/build-data.mjs)`);
+  return v;
 }
 
 /**
@@ -161,8 +201,6 @@ async function ensureGamedata(rel) {
       if (attempt < 4) await new Promise((r) => setTimeout(r, 500 * attempt));
     }
   }
-  // A refresh cannot mix new downloads with an unverified cache from an earlier run.
-  if (!OPTS.refresh && existsSync(abs)) { warn(`download failed for ${rel}, using stale cache: ${lastErr.message}`); return abs; }
   throw new Error(`cannot obtain ${rel}: ${lastErr && lastErr.message}`);
 }
 
@@ -178,13 +216,8 @@ async function loadGamedata(rel) {
   return obj;
 }
 
-/** Load an optional research JSON (docs/research/<name>); returns null when absent/unreadable. */
-async function loadResearch(name) {
-  if (OPTS.noResearch) return null;
-  const abs = join(RESEARCH_DIR, name);
-  if (!existsSync(abs)) { warn(`research file ${name} not found; research-derived fields use defaults`); return null; }
-  try { return JSON.parse(await readFile(abs, 'utf8')); } catch (e) { warn(`research file ${name} unreadable: ${e.message}`); return null; }
-}
+/** A committed research JSON (docs/research/<name>). */
+const loadResearch = (name) => loadCommitted(`docs/research/${name}`, 'restore it from git');
 
 /** Map an official levelId ('Activities/ACT1AUTOCHESS/level_act1autochess_h07_01_S') to a template id. */
 function templateIdOf(levelId) {
@@ -302,7 +335,12 @@ function textPair(raw, bb, bbStr, label) {
 function naturalCmp(a, b) { return String(a).localeCompare(String(b), 'en', { numeric: true }); }
 
 const PHASE_INDEX = { PHASE_0: 0, PHASE_1: 1, PHASE_2: 2 };
-const phaseIdx = (p) => (typeof p === 'number' ? p : PHASE_INDEX[p] ?? 0);
+const phaseIdx = (p) => {
+  if (typeof p === 'number') return p;
+  if (p === undefined || p === null) return 0;   // no phase in the row: the first
+  if (!Object.hasOwn(PHASE_INDEX, p)) throw new Error(`unknown phase ${p} (PHASE_INDEX)`);
+  return PHASE_INDEX[p];
+};
 
 /** Does an unlock condition hold for a given phase/level at a potential rank (a candidate's `requiredPotentialRank`)? */
 function unlocked(cond, phase, level, potRank = 0, reqPot = 0) {
@@ -489,22 +527,22 @@ async function loadContext() {
     // the season's name in the activity table (another season's config seasonName, buildConfig)
     seasonTitle: activity?.basicInfo?.[SEASON]?.name ?? null,
     levels, templateIds: [...templateIds].sort(naturalCmp), stageIds, enemyDataLevelId, research,
-    manifest: await loadManifest(),
-    attackTiming: await loadLocalJson('tools/assets/local-attack-timing.json', 'attack timings (tools/local-extract/attack_timing.py): no `_maxAnimScale` …'),
-    charModes: await loadLocalJson('tools/assets/local-char-modes.json', 'operator modes (tools/local-extract/char_modes.py)'),
-    opProjectiles: await loadLocalJson('tools/assets/local-op-projectiles.json', 'operator projectiles (tools/local-extract/op_projectiles.py): no `shot` …'),
-    enemyProjectiles: await loadLocalJson('tools/assets/local-enemy-projectiles.json', 'enemy projectiles (tools/local-extract/enemy_projectiles.py): no `proj` …'),
-    skillCast: await loadLocalJson('tools/assets/local-skill-cast.json', 'skill classes (tools/local-extract/skill_cast.py): no skill `cast` …'),
-    skillHud: await loadLocalJson('tools/assets/local-skill-hud.json', 'skill HUD rows (tools/local-extract/skill_hud.py): no skill `bulletMode` / `overload` …'),
-    buildDirection: await loadLocalJson('tools/assets/local-build-direction.json', 'placement directions (tools/local-extract/build_direction.py): no summon / item `noDir` …'),
-    tokenAbnormal: await loadLocalJson('tools/assets/local-token-abnormal.json', 'summon abnormal flags (tools/local-extract/token_abnormal.py): no summon `abnormal` …'),
-    tokenExits: await loadLocalJson('tools/assets/local-token-exits.json', 'how the summons leave with their operator (tools/local-extract/token_exits.py): no summon `leavesWithOwner` …'),
-    charPoints: await loadLocalJson('tools/assets/local-char-points.json', 'operator model points (tools/local-extract/char_points.py): no `hitAt` …'),
-    enemyBindings: await loadLocalJson('tools/assets/local-enemy-bindings.json', 'enemy model points (tools/local-extract/enemy_bindings.py): no enemy `hitAt` …'),
-    enemyStealth: await loadLocalJson('tools/assets/local-enemy-stealth.json', 'enemy 隐匿 restore times (tools/local-extract/enemy_stealth.py): no enemy `stealth` …'),
+    manifest: await loadCommitted('data/assets.json', 'restore it from git, or run tools/fetch-assets.mjs (docs/ASSETS.md)', ['chars', 'enemies', 'tokens']),
+    attackTiming: await loadLocalJson('attack-timing', 'attack_timing', ['ops', 'enemies', 'tokens']),
+    charModes: await loadLocalJson('char-modes', 'char_modes'),
+    opProjectiles: await loadLocalJson('op-projectiles', 'op_projectiles', ['projectiles', 'ops', 'skills', 'tokens']),
+    enemyProjectiles: await loadLocalJson('enemy-projectiles', 'enemy_projectiles', ['projectiles', 'enemies']),
+    skillCast: await loadLocalJson('skill-cast', 'skill_cast', ['skills']),
+    skillHud: await loadLocalJson('skill-hud', 'skill_hud', ['skills', 'overload']),
+    buildDirection: await loadLocalJson('build-direction', 'build_direction', ['units']),
+    tokenAbnormal: await loadLocalJson('token-abnormal', 'token_abnormal', ['tokens']),
+    tokenExits: await loadLocalJson('token-exits', 'token_exits', ['tokens']),
+    charPoints: await loadLocalJson('char-points', 'char_points'),
+    enemyBindings: await loadLocalJson('enemy-bindings', 'enemy_bindings'),
+    enemyStealth: await loadLocalJson('enemy-stealth', 'enemy_stealth', ['enemies']),
     // the other seasons' shop states, for a summon this season's table does not list (summonDisplayType)
     otherShopStates: await loadOtherShopStates(),
-    mountPoses: await loadLocalJson(MOUNT_POSES_FILE, 'shot mount poses (tools/assets/mount-poses.mjs): no shot `from` …'),
+    mountPoses: await loadCommitted(MOUNT_POSES_FILE, 'restore it from git, then run tools/assets/mount-poses.mjs'),
   };
 }
 
@@ -557,22 +595,21 @@ function extendDefaultSeasonDiy(act, ac) {
   return added;
 }
 
-/** A committed tools/assets/local-*.json written by a tools/local-extract script, or null (with a warning) when absent. */
-async function loadLocalJson(rel, what) {
-  const abs = join(ROOT, rel);
-  if (!existsSync(abs)) { warn(`${rel} not found; ${what}`); return null; }
-  try { return JSON.parse(await readFile(abs, 'utf8')); } catch (e) { warn(`${rel} unreadable: ${e.message}`); return null; }
+/**
+ * A JSON file the repository commits. Absent, broken, or without one of the objects `keys` names (none named: without a
+ * row), it stops the build: data/ would lose the fields read from it.
+ */
+async function loadCommitted(rel, fix, keys = []) {
+  let table;
+  try { table = JSON.parse(await readFile(join(ROOT, rel), 'utf8')); } catch (e) { throw new Error(`${rel}: ${e.message} — ${fix}`, { cause: e }); }
+  const filled = (v) => !!v && typeof v === 'object' && Object.keys(v).some((k) => !k.startsWith('$'));
+  for (const k of keys) if (!filled(table?.[k])) throw new Error(`${rel}: no \`${k}\` rows — ${fix}`);
+  if (!filled(table)) throw new Error(`${rel}: empty — ${fix}`);
+  return table;
 }
 
-/**
- * The committed asset manifest data/assets.json (tools/fetch-assets.mjs; docs/ASSETS.md) — the enemies' attack clip
- * lengths (enemyAttackAnim); null when absent or unreadable (no `attackAnim` then, with a warning).
- */
-async function loadManifest() {
-  const abs = join(ROOT, 'data', 'assets.json');
-  if (!existsSync(abs)) { warn('data/assets.json not found; enemies get no attackAnim'); return null; }
-  try { return JSON.parse(await readFile(abs, 'utf8')); } catch (e) { warn(`data/assets.json unreadable: ${e.message}`); return null; }
-}
+/** tools/assets/local-<name>.json, written by tools/local-extract/<script>.py. */
+const loadLocalJson = (name, script, keys) => loadCommitted(`tools/assets/local-${name}.json`, `restore it from git, or extract it again (tools/local-extract/${script}.py)`, keys);
 
 // ===== shared game-object helpers ===============================================================
 
@@ -721,7 +758,7 @@ function resolveTrigger(ctx, char, charId, skillIdx, skill) {
 
 function resolveTriggerRule(ctx, char, charId, skillIdx, skill) {
   const all = Object.values(ctx.ac.skillTriggerDataList || {});
-  for (const r of all) if (!triggerRuleOf(r)) warn(`trigger row ${r.charId || r.subProfessionId || r.profession} ${r.skillIndex}: conditions ${(r.skillTriggerTypes || []).join(' + ')} not read (basic strategy) [ASSUMED·CN]`);
+  for (const r of all) if (!triggerRuleOf(r)) note(`trigger row ${r.charId || r.subProfessionId || r.profession} ${r.skillIndex}: conditions ${(r.skillTriggerTypes || []).join(' + ')} not read (basic strategy) [ASSUMED·CN]`);
   const rows = all.filter((r) => triggerRuleOf(r));
   const manual = skill.skillType === 'MANUAL';
   const pick =
@@ -900,7 +937,7 @@ function buildTalents(ctx, char, phase, level, moduleParts, label, modPhase = ph
  */
 function baseTalentList(ctx, char, phase, level, label, potRank = 0, charId = null) {
   const talents = [];
-  const rangeKeys = new Set(charId ? ctx.charModes?.[charId]?.rangeTalents || [] : []);
+  const rangeKeys = new Set(charId ? ctx.charModes[charId]?.rangeTalents || [] : []);
   (char.talents || []).forEach((t, index) => {
     const c = bestCandidate(t.candidates, phase, level, potRank);
     if (!c) return;
@@ -1388,7 +1425,7 @@ function buildUnitHead(ctx, charId) {
     moduleNames,
     attackAnim,
     // its 「Die」 clip per prefab mode when its prefab recycles it that long after its death (recycleDelays; none in the pool)
-    ...withRecycle(recycleDelays(ctx.attackTiming?.ops?.[charId], ctx.manifest?.chars?.[charId]?.spine?.front, `unit ${charId}`)),
+    ...withRecycle(recycleDelays(ctx.attackTiming.ops?.[charId], ctx.manifest.chars?.[charId]?.spine?.front, `unit ${charId}`)),
     shot: opMounts(ctx, charId, opShot(ctx, charId, char.skills || []), attackAnim),
     ...(hitAt ? { hitAt } : null),
     ...withLift(opLift(ctx, charId)),
@@ -1532,8 +1569,9 @@ function buildBackups(ctx, chess) {
   const roster = new Set(Object.values(act.charShopChessDatas).map((r) => r.charId).filter(Boolean));
   const ownedPool = DIY_OWNED_PICKS.filter((id) => {
     const ch = charTable[id];
+    if (roster.has(id)) { note(`DIY_OWNED_PICKS: ${id} is a roster operator of ${SEASON} (left out)`); return false; }
     const legal = !!ch && requirements.has(ch.rarity) && ch.profession !== 'TOKEN' && ch.profession !== 'TRAP'
-      && !ch.isNotObtainable && !roster.has(id);
+      && !ch.isNotObtainable;
     if (!legal) warn(`DIY_OWNED_PICKS: ${id} is not a legal 自选 pick (left out)`);
     return legal;
   });
@@ -1731,7 +1769,7 @@ function tokenVariant(ctx, tokenId, char, { phase, level, skillIndex, skillLevel
     skill.trigger = resolveTrigger(ctx, char, tokenId, sIdx, skill);
     skill.index = sIdx;
     // how the client casts it, as an operator's skill (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 소환물의 스킬)
-    const cast = skillCast(ctx, tokenId, skill, { sp: tokenSpine(ctx, tokenId), timing: ctx.attackTiming?.tokens?.[tokenId] });
+    const cast = skillCast(ctx, tokenId, skill, { sp: tokenSpine(ctx, tokenId), timing: ctx.attackTiming.tokens?.[tokenId] });
     if (cast) skill.cast = cast;
   }
   return {
@@ -1793,8 +1831,7 @@ const ABNORMAL_FLAGS = Object.freeze({
 });
 
 function tokenAbnormal(ctx, tokenId, char = null, variants = {}) {
-  const table = ctx.tokenAbnormal?.tokens;
-  if (!table) return [];
+  const table = ctx.tokenAbnormal.tokens;
   const row = table[tokenId];
   const fix = `tools/local-extract/token_abnormal.py --id ${tokenId} (docs/rules/sim.md 「치료 금지와 孤立」)`;
   if (!row) throw new Error(`tokenAbnormal: ${tokenId} has no row in tools/assets/local-token-abnormal.json — ${fix}`);
@@ -1830,11 +1867,10 @@ function tokenAbnormal(ctx, tokenId, char = null, variants = {}) {
  * client: `AutoChessDragState._TryMoveToNextState`; the prefab root's `Character._buildCondition`, read into
  * tools/assets/local-build-direction.json by tools/local-extract/build_direction.py; docs/rules/ui.md 「방향 없이 놓는 유닛」).
  * → `{ noDir: true }` for such a summon or item (its trap), nothing otherwise. A unit the table has no row for stops the
- * build; without the table (no local extraction) nothing is emitted (loadLocalJson warns).
+ * build.
  */
 function placeDirection(ctx, unitId, what) {
-  const table = ctx.buildDirection?.units;
-  if (!table) return null;
+  const table = ctx.buildDirection.units;
   const v = table[unitId];
   if (v !== 0 && v !== 1) throw new Error(`placeDirection: ${what} ${unitId} has no row in tools/assets/local-build-direction.json — run tools/local-extract/build_direction.py --id ${unitId}`);
   return v ? null : { noDir: true };
@@ -1846,7 +1882,6 @@ function placeDirection(ctx, unitId, what) {
  * one stops the build until the chess path reads it too. Returns the error lines.
  */
 function checkOperatorDirections(ctx, chess, backups) {
-  if (!ctx.buildDirection?.units) return [];
   const ids = new Set([...Object.values(chess).map((c) => c.charId), ...Object.keys(backups.units || {})].filter((id) => typeof id === 'string' && id.startsWith('char_')));
   const out = [];
   for (const id of [...ids].sort(naturalCmp)) {
@@ -1867,7 +1902,7 @@ function checkOperatorDirections(ctx, chess, backups) {
  * field is one per summon), as one on a single mode of several does (the bar would follow the mode).
  */
 function tokenLifeBar(ctx, tokenId, char = null, variants = {}) {
-  const row = ctx.tokenAbnormal?.tokens?.[tokenId];
+  const row = ctx.tokenAbnormal.tokens?.[tokenId];
   if (!row?.spShow?.length) return {};
   const talentIndex = (k) => (char?.talents || []).findIndex((t) => (t?.candidates || []).some((c) => String(c?.prefabKey) === k));
   const vs = Object.values(variants || {});
@@ -1895,13 +1930,11 @@ function tokenLifeBar(ctx, tokenId, char = null, variants = {}) {
  * `_category` it was born with (`Token.OnBorn`; no `SwitchTokenCategory` of this mode's templates touches one); a
  * `RallyPoint` (狼群, 流形, 樱桃三号, 指挥中心) switches it with its state (`SwitchRallyPointCategory`: its born switch and its
  * 战术点形态 are TRAP_OR_ITEM, its combat form DEFAULT) — that is its kit's state, nothing here; a `Character` / `Enemy`
- * root has no field and is DEFAULT (`Unit.get_category`). An unknown class or category value stops the build; without
- * the table (no local extraction) nothing is emitted.
+ * root has no field and is DEFAULT (`Unit.get_category`). An unknown class or category value stops the build.
  */
 const CATEGORY_CLASSES = Object.freeze({ Token: 'born', Trap: 'born', PropLikeStaticBlockToken: 'born', RallyPoint: 'state', Character: 'unit', Enemy: 'unit' });
 function tokenCategory(ctx, tokenId) {
-  const table = ctx.tokenAbnormal?.tokens;
-  if (!table) return {};
+  const table = ctx.tokenAbnormal.tokens;
   const root = table[tokenId]?.root;
   const fix = `tools/local-extract/token_abnormal.py --id ${tokenId} (docs/rules/sim.md 「치료 금지와 孤立」)`;
   if (!root) throw new Error(`tokenCategory: ${tokenId} has no root in tools/assets/local-token-abnormal.json — ${fix}`);
@@ -1917,11 +1950,10 @@ function tokenCategory(ctx, tokenId) {
  * How a summon leaves when its operator leaves the field, from the operator's own buffs (tools/assets/local-token-exits.json,
  * tools/local-extract/token_exits.py: `KillTokens` / `WithdrawTokens` on ON_OWNER_FINISH) → `{ leavesWithOwner: 'dead' |
  * 'silent' }`, or nothing for a summon that stays until its own end (医疗探机, 幻影, 投递坐标 …). A summon without a row stops the
- * build; without the table (no local extraction) nothing is emitted. docs/rules/sim.md 「주인과 함께 떠나는 소환물」.
+ * build. docs/rules/sim.md 「주인과 함께 떠나는 소환물」.
  */
 function tokenLeaves(ctx, tokenId) {
-  const table = ctx.tokenExits?.tokens;
-  if (!table) return {};
+  const table = ctx.tokenExits.tokens;
   const row = table[tokenId];
   if (!row) throw new Error(`tokenLeaves: ${tokenId} has no row in tools/assets/local-token-exits.json — run tools/local-extract/token_exits.py --id <its operator> (docs/rules/sim.md 「주인과 함께 떠나는 소환물」)`);
   if (row.exit === null) return {};
@@ -1986,11 +2018,11 @@ const MODE_BARS_NOT_DRAWN = Object.freeze({
 /**
  * The bars a summon's prefab never shows (tools/assets/local-attack-timing.json `tokens`, attack_timing.py hidden_bars: its
  * root Token's `_alwaysHideHp` / `_alwaysHideSp`) → `hideHp` / `hideSp` true (render/units.js draws no HP / SP bar). A mode
- * of its own setting stops the build unless MODE_BARS_NOT_DRAWN lists it; {} without the table or the summon's row.
+ * of its own setting stops the build unless MODE_BARS_NOT_DRAWN lists it; {} without the summon's row.
  * docs/rules/render.md 「규정 새 적 모델」 모델 없는 유닛.
  */
 function tokenBars(ctx, tokenId) {
-  const row = ctx.attackTiming?.tokens?.[tokenId];
+  const row = ctx.attackTiming.tokens?.[tokenId];
   if (!row) return {};
   for (const mode of Object.keys(row.modeHide || {})) {
     if (!MODE_BARS_NOT_DRAWN[tokenId]?.includes(mode)) {
@@ -2007,11 +2039,11 @@ function tokenBars(ctx, tokenId) {
  * `hit` `sc`, absent = 0.27: the HitPoint sits beside the skeleton renderers under the face switcher, or on the one-sided
  * animator itself — 2026-12-16, all 43 summon prefabs: the same as model_place.py's skeleton node `scale`): 医疗探机 ·
  * 诅咒娃娃 · `token_10008_cqbw_box` 0.4, 香槟炸弹 · the three eagles · `token_10029_slent2_protrb` 0.25. Stops on a frame that
- * is not uniform or differs between the faces; {} without the table (opHitAt stops on a summon it lacks).
+ * is not uniform or differs between the faces; {} without a hit point (opHitAt stops on a summon it lacks).
  * docs/rules/render.md 「유닛 모델 크기」.
  */
 function tokenModelSize(ctx, tokenId) {
-  const h = ctx.charPoints?.[tokenId]?.hit;
+  const h = ctx.charPoints[tokenId]?.hit;
   if (!h) return {};
   const scs = [h.F, h.B].filter(Boolean).map((p) => p.sc ?? [MODEL_SCALE_STANDARD, MODEL_SCALE_STANDARD]);
   const [sx, sy] = scs[0] ?? [MODEL_SCALE_STANDARD, MODEL_SCALE_STANDARD];
@@ -2100,7 +2132,7 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     // placed without the direction step (placeDirection: its prefab's build condition)
     ...placeDirection(ctx, tokenId, 'summon'),
     // its prefab draws no skeleton (attack_timing.py no_model): only its effect shows — no model, no avatar diamond (render/units.js)
-    ...(ctx.attackTiming?.tokens?.[tokenId]?.noModel ? { noModel: true } : null),
+    ...(ctx.attackTiming.tokens?.[tokenId]?.noModel ? { noModel: true } : null),
     // the bars its prefab never shows (tokenBars) and its model's drawn size (tokenModelSize; render/units.js)
     ...tokenBars(ctx, tokenId),
     ...tokenModelSize(ctx, tokenId),
@@ -2121,7 +2153,7 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
     // its prefab's attack clip and ability timing (tokenAttackAnim; server/sim/ai.js attackTiming)
     ...withAttackAnim(attackAnim),
     // how long after its death it leaves the battle's unit list, per prefab mode (recycleDelays; battle/deploy.js recycleDelay)
-    ...withRecycle(recycleDelays(ctx.attackTiming?.tokens?.[tokenId], tokenSpine(ctx, tokenId), `token ${tokenId}`)),
+    ...withRecycle(recycleDelays(ctx.attackTiming.tokens?.[tokenId], tokenSpine(ctx, tokenId), `token ${tokenId}`)),
     // where the enemies' shots at it end (its prefab's hit point, as an operator's)
     ...withHitAt(opHitAt(ctx, tokenId)),
     // the projectiles its skills' own abilities fire, by skill id (tokenSkillShots: 铁钳号·原型机's)
@@ -2143,11 +2175,10 @@ function summonRecord(ctx, tokenId, char, variants, produced, ownerTexts = []) {
  * summon's id, mount-poses.mjs tokenShotPoses); a HIT one leaves its hit point. `cd` = the ability's cooldown when the
  * extraction marks its `_timeMode` 1 (`tm`): its clip's length. The kit flies it by shared/tier1.js shotPath
  * (白铁's 铁钳号·原型机, docs/rules/sim.md 「투사체의 출발·도착 점」). Throws on a flying shot it cannot time or pose; nothing
- * without a shot or without the table.
+ * without a shot.
  */
 function tokenSkillShots(ctx, tokenId, variants) {
-  const src = ctx.opProjectiles?.skills;
-  if (!src) return null;
+  const src = ctx.opProjectiles.skills;
   const ids = new Set();
   for (const v of Object.values(variants)) {
     for (const s of [v.skill, ...Object.values(v.bySkill || {}).map((a) => a?.skill)]) if (typeof s?.skillId === 'string') ids.add(s.skillId);
@@ -2188,11 +2219,11 @@ function tokenSkillShots(ctx, tokenId, variants) {
 
 /**
  * `from` of a summon's flying shots `recs` ({ name: shot } with the `clip` / `at` each leaves at) that leave a model point
- * (mount-poses.mjs tokenShotPoses: op-mount-poses.json under the summon's id); none without the table. Throws on one the
+ * (mount-poses.mjs tokenShotPoses: op-mount-poses.json under the summon's id). Throws on one the
  * table does not pose.
  */
 function poseTokenShots(ctx, tokenId, recs) {
-  for (const p of ctx.mountPoses ? tokenShotPoses(recs, tokenId) : []) {
+  for (const p of tokenShotPoses(recs, tokenId)) {
     const row = p.key && p.point ? ctx.mountPoses[tokenId]?.[p.key]?.[p.point] : null;
     if (!row?.F) {
       throw new Error(`${tokenId}: no mount pose for ${p.where} at ${p.key ?? '(no clip)'} in ${MOUNT_POSES_FILE} `
@@ -2213,7 +2244,7 @@ function poseTokenShots(ctx, tokenId, recs) {
  * Default one's) whose shot differs;
  * `talents` { talent number: shot } of a talent's ability outside the modes that fires a flying one (流形's split
  * projectile_chr_mlyss_wtrman from its HIT point: `from` its hitAt). server/sim/ai.js opShot flies its normal attacks by it, the
- * view (render/fx/speeds.js opShot: `base`) draws them over the same time. null without the table or the summon's row. Throws on
+ * view (render/fx/speeds.js opShot: `base`) draws them over the same time. null without the summon's row. Throws on
  * a field of the row it does not read, and on a flying shot it cannot time.
  */
 function tokenShot(ctx, tokenId, anim) {
@@ -2846,7 +2877,8 @@ function buildItems(ctx, effects) {
       ...placeDirection(ctx, t.charId, `item ${chessId} trap`),
       flavor: ri?.flavor || null,
     };
-    if (!ri) warn(`item ${chessId}: no research 04 entry (category/kind unknown)`);
+    // research 04 is the default season's list: another season's new items have none
+    if (!ri) (SEASON === DEFAULT_SEASON ? warn : note)(`item ${chessId}: no research 04 entry (category/kind unknown)`);
   }
   return out;
 }
@@ -3084,13 +3116,19 @@ function collectEnemyKeys(ctx) {
   return out;
 }
 
+/** The weights of an enemy's attribute power (constData enemy*Factor). */
+function attrFactors(ctx) {
+  const f = (k) => required(ctx.ac.constData, k, 'autoChessData.constData');
+  return { hp: f('enemyMaxHpFactor'), atk: f('enemyAtkFactor'), def: f('enemyDefFactor'), res: f('enemyMagicResistanceFactor') };
+}
+
 /**
  * Official attribute power of an enemy (client `RandomEnemyGenerater._GetEnemyAttrPower`, research 08 §2.3), in
  * float32 like the client: atk·5 + maxHp·1 + def·3 + res·3 from the enemy_database record at `level` (the
  * season override level is NOT applied: 灼藤 / 元核孽生者 count with their database ATK).
  */
 function enemyAttrPower(ctx, key, level) {
-  const c = ctx.ac.constData;
+  const w = attrFactors(ctx);
   const levels = ctx.enemyDb.get(key) || [];
   const base = levels.find((l) => l.level === 0)?.enemyData?.attributes || levels[0]?.enemyData?.attributes || {};
   const over = level ? levels.find((l) => l.level === level)?.enemyData?.attributes || {} : {};
@@ -3100,8 +3138,8 @@ function enemyAttrPower(ctx, key, level) {
     return Number(base[n]?.m_value) || 0;
   };
   const f = Math.fround;
-  let p = f(f(f(g('atk') * (c.enemyAtkFactor ?? 5)) + f(g('maxHp') * (c.enemyMaxHpFactor ?? 1))) + f(g('def') * (c.enemyDefFactor ?? 3)));
-  p = f(p + f((c.enemyMagicResistanceFactor ?? 3) * g('magicResistance')));
+  let p = f(f(f(g('atk') * w.atk) + f(g('maxHp') * w.hp)) + f(g('def') * w.def));
+  p = f(p + f(w.res * g('magicResistance')));
   return p;
 }
 
@@ -3124,7 +3162,6 @@ function enemyAttrPower(ctx, key, level) {
  */
 function enemyGiantBoss(ctx, prefab, key) {
   const binds = ctx.enemyBindings;
-  if (!binds) return null;
   const rec = binds[key] ?? binds[prefab];
   if (!rec || rec.missing) return null;
   const g = rec.giantBoss, b = rec.hitBox, rad = rec.hitRadius;
@@ -3149,10 +3186,10 @@ function enemyGiantBoss(ctx, prefab, key) {
  * the checker's `_restoreDelay` (3 for most; 0 / 1 where the enemy page says 「解除阻挡N秒后恢复」), `node` the ability's
  * object name: the checker reads the ability blackboard's `delay` first (a talent bb `<node>.delay`, content/enemies/
  * archetypes.js stealth). Read by tools/local-extract/enemy_stealth.py into tools/assets/local-enemy-stealth.json; null for
- * an enemy without one or without the table. Stops on a row without a usable delay. docs/rules/sim.md 「은신이 돌아오는 시간」.
+ * an enemy without one. Stops on a row without a usable delay. docs/rules/sim.md 「은신이 돌아오는 시간」.
  */
 function enemyStealth(ctx, prefab, key) {
-  const rows = ctx.enemyStealth?.enemies;
+  const rows = ctx.enemyStealth.enemies;
   const rec = rows?.[prefab] ?? rows?.[key];
   if (!rec) return null;
   if (!(Number.isFinite(rec.delay) && rec.delay >= 0) || typeof rec.node !== 'string' || !rec.node) {
@@ -3172,7 +3209,6 @@ function enemyStealth(ctx, prefab, key) {
  */
 function enemyBlockVolume(ctx, prefab, key) {
   const binds = ctx.enemyBindings;
-  if (!binds) return null;
   const rec = binds[key] ?? binds[prefab];
   const v = rec && !rec.missing ? rec.blockVolume : undefined;
   if (!Number.isInteger(v) || v < 0) {
@@ -3240,12 +3276,11 @@ function skillDevice(ctx, d, label) {
  * the hand tables MODEL_SCALES / MODEL_STRETCH_Y / MIRRORED_PREFABS, which a prefab added after their sweep (2026-10-01)
  * never reached — 29 enemies were drawn at 0.27 (`enemy_1064_snsbr` 0.24, `enemy_1104_lfkght` 0.28 …). Stops on an enemy
  * the table lacks (`skeletons` absent: run the extractor) or whose prefab draws several skeletons at different sizes (no
- * one size to draw); {} without the table. docs/rules/render.md 「유닛 모델 크기」.
+ * one size to draw). docs/rules/render.md 「유닛 모델 크기」.
  */
 const MODEL_SCALE_STANDARD = 0.27;
 function enemyModelSize(ctx, prefab, key) {
   const binds = ctx.enemyBindings;
-  if (!binds) return {};
   const rec = binds[key] ?? binds[prefab];
   const where = 'tools/assets/local-enemy-bindings.json — run tools/local-extract/enemy_bindings.py (docs/rules/render.md 「유닛 모델 크기」)';
   if (!rec || rec.missing) throw new Error(`${key}: no prefab row in ${where}`);
@@ -3525,7 +3560,7 @@ function withSkillProjectiles(skills, P) {
  * aside (as the projectiles); a template's `overrides.skills` use the same keys. Server/sim/content/enemies.js.
  */
 function enemySkillCast(ctx, manifest, spineId, key) {
-  const e = ctx.attackTiming?.enemies?.[spineId] ?? ctx.attackTiming?.enemies?.[key];
+  const e = ctx.attackTiming.enemies?.[spineId] ?? ctx.attackTiming.enemies?.[key];
   if (!e || !e.skills) return null;
   const sp = enemySpine(manifest, spineId);
   const anims = sp?.animations || {};
@@ -3778,7 +3813,7 @@ function enemySpineLikeOf(row, key) {
  */
 function enemyTileLiftOf(ctx, prefab, key) {
   const binds = ctx.enemyBindings;
-  const rec = binds && (binds[key] ?? binds[prefab]);
+  const rec = binds[key] ?? binds[prefab];
   if (!rec || rec.missing) return null;
   let out = null;
   const where = `enemy ${key}: a height node in tools/assets/local-enemy-bindings.json (enemy_bindings.py height_nodes)`;
@@ -3833,7 +3868,7 @@ function enemyBarsOf(row, key) {
  * (no skeleton above it) or one that follows another bone (pose it first). docs/rules/ui.md 「전투 화면 UI」 뜨는 높이.
  */
 function enemyUiPoint(ctx, spine) {
-  const p = ctx.enemyBindings?.[spine]?.points?.ui?.F;
+  const p = ctx.enemyBindings[spine]?.points?.ui?.F;
   if (!p) return null;
   const where = `${spine}: its UI point (tools/assets/local-enemy-bindings.json points.ui, enemy_bindings.py)`;
   if (!p.skel) throw new Error(`${where} is not on its model — say where render/units.js draws its HUD (docs/rules/ui.md 「전투 화면 UI」 뜨는 높이)`);
@@ -3843,7 +3878,7 @@ function enemyUiPoint(ctx, spine) {
 
 /** An enemy's row of local-attack-timing.json `enemies` (by its prefab, else its key), or undefined. */
 function enemyTiming(ctx, spineId, key) {
-  return ctx.attackTiming?.enemies?.[spineId] ?? ctx.attackTiming?.enemies?.[key];
+  return ctx.attackTiming.enemies?.[spineId] ?? ctx.attackTiming.enemies?.[key];
 }
 
 /**
@@ -3930,8 +3965,8 @@ const UNREACHED_MIX_ROWS = { char_322_lmlee: { Skill_3_Loop: 'Skill_End' } };
  * (abilityFace) and, for a skill's mode, the switches that do not restart the state machine (`stay`). null when the client timing or the model is unknown (the sim then strikes as the swing starts).
  */
 function opAttackAnim(ctx, charId, skillCount) {
-  const t = ctx.attackTiming?.ops?.[charId];
-  const sp = ctx.manifest?.chars?.[charId]?.spine?.front;
+  const t = ctx.attackTiming.ops?.[charId];
+  const sp = ctx.manifest.chars?.[charId]?.spine?.front;
   if (!t || !sp?.animations) return null;
   checkOpKeySpeeds(ctx, charId, t);
   const clipOf = (ab, fallback) => {
@@ -4011,7 +4046,7 @@ function opAttackAnim(ctx, charId, skillCount) {
   };
   // (the Default mode's clip-less attack: its Idle stays on the track — not the clip the renderer borrows for the attack role)
   const base = t.attack?.[0] ? withRanged(t.attack[0], clipOf(t.attack[0], t.attack[0].anim === '' ? 'Idle' : sp.anims?.attack?.loop)) : null;
-  const { skillMode = null, noRestart = null } = ctx.charModes?.[charId] ?? {};
+  const { skillMode = null, noRestart = null } = ctx.charModes[charId] ?? {};
   const skills = [];
   for (let i = 0; i < skillCount; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
@@ -4065,7 +4100,7 @@ function checkOpKeySpeeds(ctx, charId, row) {
   for (const ab of row.attack || []) for (const a of [ab, ab?.ranged, ab?.combat]) if (typeof a?.anim === 'string') keys.add(a.anim);
   const clips = new Set();
   for (const se of ctx.charTable?.[charId]?.skills || []) {
-    const c = ctx.skillCast?.skills?.[se?.skillId];
+    const c = ctx.skillCast.skills?.[se?.skillId];
     if (typeof c?.begin === 'string') clips.add(c.begin);
     if (c?.ability?.chan) for (const k of ['begin', 'end']) if (typeof c.ability.chan[k] === 'string') clips.add(c.ability.chan[k]);
   }
@@ -4125,7 +4160,7 @@ function enemyRecycle(ctx, row, spineId, key) {
 }
 
 /** A summon's official default model in data/assets.json (`tokens[id].spineLocal`, else `.spine`), or undefined. */
-const tokenSpine = (ctx, tokenId) => ctx.manifest?.tokens?.[tokenId]?.spineLocal ?? ctx.manifest?.tokens?.[tokenId]?.spine;
+const tokenSpine = (ctx, tokenId) => ctx.manifest.tokens?.[tokenId]?.spineLocal ?? ctx.manifest.tokens?.[tokenId]?.spine;
 
 /**
  * A summon's attack → tokens.json / backups.json `tokens` `attackAnim` { clip, dur, hit, … } as an enemy's: its prefab's Default
@@ -4140,10 +4175,10 @@ const tokenSpine = (ctx, tokenId) => ctx.manifest?.tokens?.[tokenId]?.spineLocal
  * was not read.
  */
 function tokenAttackAnim(ctx, tokenId) {
-  const t = ctx.attackTiming?.tokens?.[tokenId];
+  const t = ctx.attackTiming.tokens?.[tokenId];
   const ab = t?.attack?.[t.modes.indexOf('Default')];
   if (!ab) return null;
-  const m = ctx.manifest?.tokens?.[tokenId];
+  const m = ctx.manifest.tokens?.[tokenId];
   if (m?.spineVariant && !m.spineLocal) {
     throw new Error(`tokenAttackAnim: ${tokenId} has only the web skin variant ${m.spineVariant} and no official default model `
       + '(data/assets.json tokens[id].spineLocal) — a skin must not time the summon (docs/rules/sim.md 「일반 공격 타이밍」): add it to '
@@ -4207,7 +4242,7 @@ function opShot(ctx, charId, charSkills) {
     ? { drone: list.map((a) => ({ key: a.key, ...(a.mount ? { mount: a.mount } : {}), ...proj(a.key) })) } : {});
   // the facing flag of mode m's attack ability (local-attack-timing.json, the same ability: abilityFace) — where the model turns
   // as it fires, so the side its muzzle is on (shared/shotFlight.js shotEnds)
-  const timing = ctx.attackTiming?.ops?.[charId];
+  const timing = ctx.attackTiming.ops?.[charId];
   const modeFace = (m) => {
     const i = Array.isArray(timing?.modes) ? timing.modes.indexOf(t.modes?.[m]) : -1;
     return i >= 0 ? abilityFace(timing.attack?.[i]) : {};
@@ -4236,7 +4271,7 @@ function opShot(ctx, charId, charSkills) {
     return fliesFromPoint(shot) ? { ...shot, ...throwClip(ctx, charId, sk) } : shot;
   };
   const base = rec(0);
-  const skillMode = ctx.charModes?.[charId]?.skillMode ?? null;
+  const skillMode = ctx.charModes[charId]?.skillMode ?? null;
   const skills = [];
   for (let i = 0; i < charSkills.length; i++) {
     const m = attackModeIndex(charId, t.modes, i, skillMode);
@@ -4277,11 +4312,11 @@ function opShot(ctx, charId, charSkills) {
  */
 function throwClip(ctx, charId, sk) {
   const prefab = ctx.skillTable?.[sk?.skillId]?.levels?.at?.(-1)?.prefabId ?? sk?.skillId;
-  const row = ctx.skillCast?.skills?.[prefab];
-  if (!row) return null;   // (no local table: no `from` either)
+  const row = ctx.skillCast.skills?.[prefab];
+  if (!row) return null;
   const ab = row.ability;
-  const sp = ctx.manifest?.chars?.[charId]?.spine?.front;
-  const shoots = ctx.opProjectiles?.skills?.[prefab]?.anim;
+  const sp = ctx.manifest.chars?.[charId]?.spine?.front;
+  const shoots = ctx.opProjectiles.skills?.[prefab]?.anim;
   const keys = shoots && shoots !== ab?.anim ? [shoots, `${shoots}_Loop`] : [ab?.clip, ab?.anim, ab?.anim && `${ab.anim}_Loop`, ab?.chan?.begin, ab?.three?.oneshot];
   const clip = keys.find((n) => n && sp?.animations?.[n] > 0);
   const at = ab?.wait === 0 ? ab.pre : sp?.hits?.[clip]?.[0];
@@ -4331,7 +4366,7 @@ function modelPoint(where, recs, F, B = null) {
  */
 function opMounts(ctx, spine, shot, attackAnim) {
   const poses = ctx.mountPoses;
-  if (!shot || !poses) return shot;
+  if (!shot) return shot;
   const recs = [shot.base, ...(shot.skills || []), ...(shot.throws || []), ...droneRecs(shot).map(([s]) => s)];
   const all = shotPoses(spine, shot, attackAnim);
   const need = all.filter((p) => !p.emit);
@@ -4365,7 +4400,7 @@ function opMounts(ctx, spine, shot, attackAnim) {
 
 /** A posed point (op-mount-poses.json row { F, B? }, skeleton units) → { F, B? } in tiles by the point record's frame scale. */
 function poseFrom(ctx, spine, point, row) {
-  const pt = ctx.charPoints?.[spine]?.[point];
+  const pt = ctx.charPoints[spine]?.[point];
   const F = mountTiles(row.F, (pt?.F ?? pt?.B)?.sc), B = row.B ? mountTiles(row.B, (pt?.B ?? pt?.F)?.sc) : null;
   const m = modelPoint(`${spine} ${point}`, pt, F, B);
   // (a posed Back point that lands where the Front one does is still written: the pose table's rows as they were)
@@ -4376,11 +4411,10 @@ function poseFrom(ctx, spine, point, row) {
  * An operator's hit point on its default model (tools/assets/local-char-points.json `hit`: the `_hitTransform` HitPoint,
  * a fixed spot of the model for every operator) → `hitAt` { F: [du, dv], B?: [du, dv] } in tiles as opMounts: where the
  * shots aimed at it end (`GetTargetLocatable` — the target's hit mount point). Throws on an operator the table lacks, or
- * whose hit point follows a bone (its saved spot would not be where it is); null without the table.
+ * whose hit point follows a bone (its saved spot would not be where it is).
  */
 function opHitAt(ctx, spine) {
   const pts = ctx.charPoints;
-  if (!pts) return null;
   const h = pts[spine]?.hit;
   const face = (p) => (p && !p.bone && Array.isArray(p.at) ? mountTiles(p.at, p.sc) : null);
   const F = face(h?.F ?? h?.B), B = h?.B ? face(h.B) : null;
@@ -4408,10 +4442,10 @@ const withLift = (lift) => (lift ? { lift } : null);
  * 'chant' — listed in `chant`: the view counts it from the chant's end, UnitView.glide) and at its end (`skillEnd`'s mode),
  * the view runs them on their own clock: `start` / `end` [[to, wait, dur] per skill], `born` [to, wait, dur] from the
  * deployment (a move outside the modes: 司霆惊蛰's leizi2_t_0). Otherwise only the heights, and the view follows the sim's
- * 起飞 flag. null without moves (凯尔希·思衡托: none, drawn on her tile) or without the table.
+ * 起飞 flag. null without moves (凯尔希·思衡托: none, drawn on her tile).
  */
 function opLift(ctx, charId) {
-  const row = ctx.charModes?.[charId];
+  const row = ctx.charModes[charId];
   const moves = row?.height;
   if (!Array.isArray(moves) || !moves.length) return null;
   const skills = ctx.charTable[charId]?.skills || [];
@@ -4471,12 +4505,11 @@ function opLift(ctx, charId) {
  * as its drawn size does, enemyModelSize). A point that follows a bone (无 fixed spot: 守墓石像, “斩胄之剑”, “破胄之锤”) is where
  * that bone stands in the first frame of the mode's attack clip (tools/assets/op-mount-poses.json, mount-poses.mjs) — the
  * client reads the bone live as the shot leaves; `modes` { <mode>: { F, B? } } for an attack mode whose clip puts it
- * elsewhere (守墓石像 `Fly`). Throws on an enemy the table lacks or whose bone it does not pose; null without the table.
+ * elsewhere (守墓石像 `Fly`). Throws on an enemy the table lacks or whose bone it does not pose.
  * docs/rules/sim.md 「투사체의 출발·도착 점」.
  */
 function enemyHitAt(ctx, spine, attackAnim) {
   const binds = ctx.enemyBindings;
-  if (!binds) return null;
   const h = binds[spine]?.points?.hit;
   if (!h?.F && !h?.B) {
     throw new Error(`${spine}: no hit point in tools/assets/local-enemy-bindings.json — tools/local-extract/enemy_bindings.py `
@@ -4488,7 +4521,7 @@ function enemyHitAt(ctx, spine, attackAnim) {
     return pair(face(h.F ?? h.B), h.B ? face(h.B) : null);
   }
   const posed = (clip) => {
-    const row = typeof clip === 'string' ? ctx.mountPoses?.[spine]?.[`${clip}@0`]?.hit : null;
+    const row = typeof clip === 'string' ? ctx.mountPoses[spine]?.[`${clip}@0`]?.hit : null;
     if (!row?.F) {
       throw new Error(`${spine}: its hit point follows a bone and ${MOUNT_POSES_FILE} has no pose for ${clip ?? '(no attack clip)'}@0 — `
         + 'run node tools/assets/mount-poses.mjs, then build-data again (docs/rules/sim.md 「투사체의 출발·도착 점」)');
@@ -4514,7 +4547,7 @@ function enemyHitAt(ctx, spine, attackAnim) {
  * (server/sim/ai.js enemyShotEnds), the view times it alike (render/fx/projectiles.js enemyFlightOf). A shot of a mount group
  * (its `group`: 假想敌：茧) gets `fromGroup` { loop, pts: [each point's `from`] } instead (poseFroms; the sim takes one per cast
  * target, ai.js mountGroupFrom). A prefab without the point leaves its record without `from` (unit to unit); a point the pose
- * table lacks stops the build; nothing without the tables. Mutates `attackAnim`.
+ * table lacks stops the build. Mutates `attackAnim`.
  */
 function enemyShotFroms(ctx, spine, attackAnim, shots) {
   if (shots) poseFroms(ctx, spine, enemyShotPoses(attackAnim, shots.proj, shots.projModes, spine));
@@ -4552,8 +4585,8 @@ function enemyTalentShotFroms(ctx, spine, shots, attackAnim) {
  * a fixed-direction skill shot's (`way`, `shot`) → `fromWays` { side, DOWN, UP: [each spell's `from`] }.
  */
 function poseFroms(ctx, spine, poses) {
-  const pts = ctx.enemyBindings?.[spine]?.points;
-  if (!ctx.mountPoses || !pts) return;
+  const pts = ctx.enemyBindings[spine]?.points;
+  if (!pts) return;
   for (const p of poses) {
     const pt = p.point ? pts[p.point] : null;
     if (p.point && !pt) continue;
@@ -4680,7 +4713,7 @@ function hearBorn(s, a, out, sp, timing) {
 }
 
 function skillCast(ctx, charId, s, of = null) {
-  const c = ctx.skillCast?.skills?.[s.prefabId] ?? ctx.skillCast?.skills?.[s.skillId];
+  const c = ctx.skillCast.skills?.[s.prefabId] ?? ctx.skillCast.skills?.[s.skillId];
   if (!c || (c.cls !== 'replace' && c.cls !== 'cast')) return null;
   const out = { mode: c.cls === 'replace' ? 'replace' : c.state ? 'state' : 'free' };
   if (c.cls === 'cast' && c.reset) out.resetCd = 1;
@@ -4716,14 +4749,14 @@ function skillCast(ctx, charId, s, of = null) {
   const aimBy = c.cls === 'cast' && Array.isArray(c.aimBy) ? c.aimBy.map((t) => skillTrig(ctx, s, t)).filter(Boolean) : [];
   if (aimBy.length) out.aimBy = aimBy;
   // (`of`: a summon's default model and attack timing in place of an operator's — tokenVariant)
-  const sp = of ? of.sp : ctx.manifest?.chars?.[charId]?.spine?.front;
+  const sp = of ? of.sp : ctx.manifest.chars?.[charId]?.spine?.front;
   // the begin clip of a 'state' cast (`begin` s): the Skill state plays it and starts the skill once it has played
   // (`BasicSkill.PlayBeginAnimation` waits the clip's length — none when the skeleton lacks it; server/sim/skills.js
   // _beginCast). The `beginDown` clip of a unit deployed facing down is as long in every pool skeleton, so it is not kept.
   // (the key table's playback speed of that clip divides it: `PlayBeginAnimation` waits what `PlayAnimation` returns, the
   // clip ÷ (1 × its speed) — 안드레아나 S2 `Skill2_Begin`)
   const beginLen = out.mode === 'state' && typeof c.begin === 'string' && c.begin ? sp?.animations?.[c.begin] : null;
-  const timing = of ? of.timing : ctx.attackTiming?.ops?.[charId];
+  const timing = of ? of.timing : ctx.attackTiming.ops?.[charId];
   if (typeof beginLen === 'number' && beginLen > 0) {
     const s = opClipSpeed(timing, c.begin);
     out.begin = s === 1 ? beginLen : r3(beginLen / s);
@@ -4782,7 +4815,7 @@ function skillCast(ctx, charId, s, of = null) {
  * (server/sim/local-hud.js then shows an ammo skill's bullets, as before the flag was read).
  */
 function skillBulletMode(ctx, s) {
-  const v = ctx.skillHud?.skills?.[s.prefabId] ?? ctx.skillHud?.skills?.[s.skillId];
+  const v = ctx.skillHud.skills?.[s.prefabId] ?? ctx.skillHud.skills?.[s.skillId];
   return v === 0 || v === 1 ? v : null;
 }
 
@@ -4792,7 +4825,7 @@ function skillBulletMode(ctx, s) {
  * overload bar (server/sim/local-hud.js `ovl`, public/js/render/hud-bars.js; docs/rules/ui.md 「과부하 스킬」).
  */
 function skillOverload(ctx, s) {
-  const o = ctx.skillHud?.overload;
+  const o = ctx.skillHud.overload;
   return !!(o && (o[s.prefabId] ?? o[s.skillId]));
 }
 
@@ -4802,7 +4835,7 @@ function skillOverload(ctx, s) {
  * (public/js/voicePolicy.js; docs/rules/audio.md 「더빙 효과음」). 浊心斯卡蒂's S1–S3: their start sound carries the line.
  */
 function skillSilent(ctx, s) {
-  const c = ctx.skillCast?.skills?.[s.prefabId] ?? ctx.skillCast?.skills?.[s.skillId];
+  const c = ctx.skillCast.skills?.[s.prefabId] ?? ctx.skillCast.skills?.[s.skillId];
   return c?.word === 0;
 }
 
@@ -4812,7 +4845,7 @@ function skillSilent(ctx, s) {
  * skill range toggle for it (public/js/screens/game/range.js skillButton; docs/rules/ui.md 「선택 메뉴」).
  */
 function skillRangeHidden(ctx, s) {
-  const c = ctx.skillCast?.skills?.[s.prefabId] ?? ctx.skillCast?.skills?.[s.skillId];
+  const c = ctx.skillCast.skills?.[s.prefabId] ?? ctx.skillCast.skills?.[s.skillId];
   return c?.range === 0;
 }
 
@@ -4824,7 +4857,7 @@ function skillRangeHidden(ctx, s) {
  * 云迹 S1 2-3 (her Default_S1 after landing too), 予愿安洁莉娜 S1 3-6 (S1_TakeOff), 引星棘刺 S3 3-9 (its text also says so).
  */
 function skillDeployRange(ctx, charId, s) {
-  const keys = ctx.charModes?.[charId]?.rangeSkills;
+  const keys = ctx.charModes[charId]?.rangeSkills;
   return !!(s.rangeId && Array.isArray(keys) && keys.includes(s.prefabId));
 }
 
@@ -4855,8 +4888,7 @@ function bandSwapEnemyKeys(act) {
 function buildEnemies(ctx) {
   const { ac, act, handbook } = ctx;
   const swapKeys = bandSwapEnemyKeys(act);
-  const c = ac.constData;
-  const hpF = c.enemyMaxHpFactor ?? 1, atkF = c.enemyAtkFactor ?? 5, defF = c.enemyDefFactor ?? 3, resF = c.enemyMagicResistanceFactor ?? 3;
+  const w = attrFactors(ctx);
   const globalOverrides = new Map();
   for (const r of ctx.levels[ctx.enemyDataLevelId]?.enemyDbRefs || []) if (r.overwrittenData) globalOverrides.set(r.id, r.overwrittenData);
   const slots = templateSlots(ctx);
@@ -4913,8 +4945,9 @@ function buildEnemies(ctx) {
       tauntLevel: mv(at.tauntLevel, 0),
     };
     if (swapKeys.has(key)) stats.lpr = BAND_SWAP_LPR;
-    const beFactor = rand?.enemyBattleEffectivenessFactor ?? 1;
-    const be = beFactor > 0 ? Math.round((stats.maxHp * hpF + stats.atk * atkF + stats.def * defF + stats.res * resF) / beFactor) : null;
+    // (no row: an enemy only another unit calls in, never drawn by its battle effectiveness)
+    const beFactor = rand ? required(rand, 'enemyBattleEffectivenessFactor', `randomEnemyAttributeDict.${key}`) : 1;
+    const be = beFactor > 0 ? Math.round((stats.maxHp * w.hp + stats.atk * w.atk + stats.def * w.def + stats.res * w.res) / beFactor) : null;
     const talents = flattenBB(data.talentBlackboard, `enemy ${key} talents`);
     const abilities = (hb?.abilityList || []).map((a) => ({ text: stripRich(a.text), textRaw: richRaw(a.text), format: a.textFormat || 'NORMAL' }));
     const name = mv(data.name) || hb?.name || key;
@@ -4987,7 +5020,7 @@ function buildEnemies(ctx) {
       inactiveIn: inactiveIn.get(key) || [],
       seasonOverride: override ? Object.keys(definedFields(override)) : null,
       // a bond summon built from this enemy record (bonds/walker.js): the abnormal flags its prefab holds (tokenAbnormal)
-      ...(ctx.tokenAbnormal?.tokens?.[key] ? { abnormal: tokenAbnormal(ctx, key) } : {}),
+      ...(ctx.tokenAbnormal.tokens?.[key] ? { abnormal: tokenAbnormal(ctx, key) } : {}),
       iconId: key, spine: mv(data.prefabKey) || key,
       ...(giant?.panel ? { giantBoss: giant.panel } : {}),
       ...(giant?.hitArea ? { hitArea: giant.hitArea } : {}),
@@ -5057,13 +5090,14 @@ function expandActions(groups, slots, bossKeys, label) {
   const spawns = [];
   let cursor = 0;
   for (const g of groups) {
-    const start = cursor + (g.preDelay || 0);
+    const start = cursor + required(g, 'preDelay', `${label} fragment`);
     let end = start;
     for (const a of g.actions || []) {
-      const time = cleanNum(start + (a.preDelay || 0));
-      const count = a.count ?? 1;
-      const interval = cleanNum(a.interval || 0);
-      const e = { time, key: a.key, count, interval, routeIndex: a.routeIndex ?? 0 };
+      const act = (k) => required(a, k, `${label} action ${a.key}`);
+      const time = cleanNum(start + act('preDelay'));
+      const count = act('count');
+      const interval = cleanNum(act('interval'));
+      const e = { time, key: a.key, count, interval, routeIndex: act('routeIndex') };
       if (a.actionType !== 'SPAWN') e.action = a.actionType;
       const slot = slots[a.key];
       if (slot) e.slot = slot;
@@ -5174,7 +5208,7 @@ function buildWaves(ctx, enemies) {
       if (Object.keys(rec).length) overrides[r.id] = rec;
     }
     const devices = (lv.predefines?.tokenInsts || []).map((t) => templateDevice(ctx, t, `template ${id}`));
-    const o = lv.options || {};
+    const opt = (k) => required(lv.options, k, `level ${id} options`);
     let kind = 'normal';
     if (escaped.has(id)) kind = 'escaped';
     else if (/_tr\d+$/.test(id)) kind = 'training';
@@ -5189,9 +5223,9 @@ function buildWaves(ctx, enemies) {
     }
     out[id] = {
       id, kind, solo: /_s$/.test(id), bossId: bossIds.length === 1 ? bossIds[0] : bossIds.length ? bossIds : null,
-      maxPlayTime: o.maxPlayTime ?? null,
-      dp: { init: o.initialCost ?? 10, perSec: o.costIncreaseTime ? cleanNum(1 / o.costIncreaseTime) : 1, max: o.maxCost ?? 99 },
-      characterLimit: o.characterLimit ?? 8, moveMultiplier: o.moveMultiplier ?? 0.5,
+      maxPlayTime: opt('maxPlayTime'),
+      dp: { init: opt('initialCost'), perSec: cleanNum(1 / opt('costIncreaseTime')), max: opt('maxCost') },
+      characterLimit: opt('characterLimit'), moveMultiplier: opt('moveMultiplier'),
       bgm: lv.bgmEvent || null,
       routes: (lv.routes || []).map(resolveRoute),
       extraRoutes: (lv.extraRoutes || []).map(resolveRoute),
@@ -5288,6 +5322,7 @@ const DEVICE_ROLES = {
   trap_098_mire: 'mireController', trap_042_tidectrl: 'tideController', trap_1104_aclasert: 'turret',
   trap_1112_acblzd: 'coldWind', trap_036_storm: 'sandstorm', trap_040_canoe: 'waterPlatform',
   trap_1107_acblock: 'sealedFloor', trap_218_fttree: 'bush', trap_039_dstnta: 'bossSpawn',
+  trap_196_cnnon: null,   // 盐坨子炮: no role on the board, server/sim/content/devices.js runs it by its key
 };
 /** Roles that block ground movement while active ([ASSUMED] for platform/mound). */
 const BLOCKING_ROLES = new Set(['crate', 'platform', 'mound']);
@@ -5326,8 +5361,8 @@ function rotateGrid(grid, dir) {
 function deviceRecord(ctx, t) {
   const key = t.inst?.characterKey;
   const ch = ctx.charTable[key];
-  const rec = { key, name: ch?.name || key, alias: t.alias || null, pos: pos(t.position), dir: t.direction, hidden: !!t.hidden, role: DEVICE_ROLES[key] || null };
-  if (!rec.role) warn(`device ${key} has no known role`);
+  const rec = { key, name: ch?.name || key, alias: t.alias || null, pos: pos(t.position), dir: t.direction, hidden: !!t.hidden, role: DEVICE_ROLES[key] ?? null };
+  if (!Object.hasOwn(DEVICE_ROLES, key)) warn(`device ${key} has no known role`);
   if (!ch) { warn(`device ${key} missing from character_table`); return rec; }
   const phase = phaseIdx(t.inst.phase);
   const level = t.inst.level || 1;
@@ -5355,19 +5390,18 @@ function deviceRecord(ctx, t) {
  * stages, 规程's included. A note can leave a bracketed English annotation in a name ('战场#01 (upper half #01)'); that
  * text would reach the briefing BATTLEFIELD row. Drop any bracketed segment containing Latin letters, normalize
  * whitespace and report the change. A stage research 05 does not name stops the build (a new season's stages showed
- * their ids on the briefing card until 2026-11-15): add its PRTS name there. --no-research falls back to the id.
+ * their ids on the briefing card until 2026-11-15): add its PRTS name there.
  * @param {string} stageId
  * @param {unknown} raw research name
  * @returns {string}
  */
 function stageDisplayName(stageId, raw) {
   if (typeof raw !== 'string' || !raw.trim()) {
-    if (OPTS.noResearch) return stageId;
     throw new Error(`stage ${stageId}: no name in docs/research/05-maps.json stages — add the battlefield's PRTS name (卫戍协议 战场一览: number + special terrain or device)`);
   }
   const name = raw.replace(/\s*[(（][^()（）]*[A-Za-z][^()（）]*[)）]/g, '').replace(/\s+/g, ' ').trim();
   if (!name) { warn(`stage ${stageId}: research name "${raw}" is only an annotation; using the stage id`); return stageId; }
-  if (name !== raw.trim()) warn(`stage ${stageId}: dropped research annotation from name "${raw}" -> "${name}"`);
+  if (name !== raw.trim()) note(`stage ${stageId}: dropped research annotation from name "${raw}" -> "${name}"`);
   return name;
 }
 
@@ -5452,9 +5486,13 @@ function buildStages(ctx, modesById) {
       // PRTS 沼泽控制: a unit in the mire triggers 【陷入沼泽】 "每秒…一次" (the device skill's charge time, spData
       // maxChargeTime 1) and an enemy "若其重量大于等于3，改为获得2层" — the skill's `value` (3) is that 重量, not an
       // interval; "上述减益于单位不再位于沼泽之中时解除" (clearedOnLeave)
-      const mireSk = d?.skill ? ctx.skillTable[d.skill.skillId]?.levels?.[Math.max(0, (d.skill.level || 1) - 1)] : null;
-      const charge = mireSk?.spData?.maxChargeTime;
-      special.mire = { source: d ? d.key : null, intervalSec: typeof charge === 'number' && charge > 0 ? charge : 1, aspdPerStack: d?.skill?.bb?.attack_speed ?? -0.05, moveMulPerStack: d?.skill?.bb?.move_speed ?? -0.05, maxStacks: d?.skill?.bb?.max_stack_cnt ?? 10, heavyWeight: d?.skill?.bb?.value ?? 3, clearedOnLeave: true };
+      if (!d?.skill) throw new Error(`stage ${stageId}: mire tiles without the device trap_098_mire`);
+      const spData = ctx.skillTable[d.skill.skillId].levels[d.skill.level - 1].spData;
+      const mire = (k) => required(d.skill.bb, k, `skill ${d.skill.skillId}`);
+      special.mire = {
+        source: d.key, intervalSec: required(spData, 'maxChargeTime', `skill ${d.skill.skillId} spData`),
+        aspdPerStack: mire('attack_speed'), moveMulPerStack: mire('move_speed'), maxStacks: mire('max_stack_cnt'), heavyWeight: mire('value'), clearedOnLeave: true,
+      };
     }
     if (rows.some((l) => l.includes('d'))) {
       const d = byKey('trap_042_tidectrl');
@@ -5512,7 +5550,7 @@ function buildStages(ctx, modesById) {
       if (p2) groundPathsWithDevices[k] = p2;
     }
     const modes = [...(sd?.mode || [])];
-    const o = lv.options || {};
+    const opt = (k) => required(lv.options, k, `level ${stageId} options`);
     out[stageId] = {
       id: stageId, name: helpers ? UNITE_STAGE_NAMES[helpers] : stageDisplayName(stageId, researchStages[stageId]?.name),
       weight: sd ? sd.weight : 0, active: sd ? sd.weight > 0 : false, ...(helpers ? { kind: 'unite', helpers } : {}),
@@ -5520,8 +5558,8 @@ function buildStages(ctx, modesById) {
       devices, mapChars, special, runes, globalBuffs,
       deployTiles: { normal: deployIn(9, 12, 2, 10), bossLeft: deployIn(1, 5, 2, 10), bossRight: deployIn(1, 5, 10, 18) },
       groundPaths, groundPathsWithDevices,
-      options: { characterLimit: o.characterLimit ?? 8, moveMultiplier: o.moveMultiplier ?? 0.5 },
-      config: flattenBB(o.configBlackBoard).bbStr,
+      options: { characterLimit: opt('characterLimit'), moveMultiplier: opt('moveMultiplier') },
+      config: flattenBB(lv.options.configBlackBoard).bbStr,
     };
     for (const m of modes) if (modesById && !modesById[m]) warn(`stage ${stageId}: unknown mode ${m}`);
   }
@@ -5567,8 +5605,7 @@ const HANDBOOK_STATS = Object.freeze({
 function buildHandbookLevels(ctx) {
   const list = ctx.handbook?.levelInfoList;
   if (!Array.isArray(list) || !list.length) {
-    warn('enemy_handbook_table has no levelInfoList: factions.json handbookLevels is empty');
-    return [];
+    throw new Error('enemy_handbook_table has no levelInfoList (factions.json handbookLevels)');
   }
   const out = list.map((l) => {
     const rec = { level: l.classLevel };
@@ -5588,7 +5625,8 @@ function buildFactions(ctx, enemies) {
   const c = ac.constData;
   const slots = templateSlots(ctx);
   const slotKey = Object.fromEntries(Object.entries(slots).map(([k, s]) => [s, k]));
-  const minK = c.minReplacedEnemyCount ?? 1, maxK = c.maxReplacedEnemyCount ?? 5;
+  const constant = (k) => required(c, k, 'autoChessData.constData');
+  const minK = constant('minReplacedEnemyCount'), maxK = constant('maxReplacedEnemyCount');
   const inactive = new Map();
   for (const m of Object.values(act.modeDataDict)) for (const k of m.inactiveEnemyKey || []) {
     if (!inactive.has(k)) inactive.set(k, []);
@@ -5623,8 +5661,9 @@ function buildFactions(ctx, enemies) {
       entries: Object.keys(entries).filter((k) => entries[k].type === type),
     };
   }
-  const fillType = Object.values(types).find((t) => t.typeIdentifier === c.enemyTypeIdentifierToFillRandom)?.type || 'SPECIAL';
-  const maxLevelCnt = c.maxLevelCnt ?? 15;
+  const fillType = Object.values(types).find((t) => t.typeIdentifier === constant('enemyTypeIdentifierToFillRandom'))?.type;
+  if (!fillType) throw new Error(`autoChessData.enemyTypeDatas: no type has the identifier ${c.enemyTypeIdentifierToFillRandom} (enemyTypeIdentifierToFillRandom)`);
+  const maxLevelCnt = constant('maxLevelCnt');
   // placeholder key → { cls: normal/elite/special, fly } (constData.templateEnemy*; T / TF are NOT placeholders: tokens)
   const placeholders = {};
   for (const [cls, flyCode, walkCode] of [['normal', 'NF', 'N'], ['elite', 'EF', 'E'], ['special', 'SF', 'S']]) {
@@ -5637,16 +5676,16 @@ function buildFactions(ctx, enemies) {
     handbookLevels: buildHandbookLevels(ctx),
     generation: {
       source: 'official client RandomEnemyGenerater (research 08 §2, decoded from the client; normative)',
-      specialEnemyNum: c.specialEnemyNum ?? 3,
+      specialEnemyNum: constant('specialEnemyNum'),
       maxLevelCnt,
       fillType,
       alwaysIncludedType: fillType,
-      typeSlots: Object.fromEntries(Object.values(types).filter((t) => t.involveRandom).map((t) => [t.type, t.count ?? 3])),
+      typeSlots: Object.fromEntries(Object.values(types).filter((t) => t.involveRandom).map((t) => [t.type, required(t, 'count', `specialEnemyRandomTypeDict.${t.type}`)])),
       trainingTypes: act.constData.trSpecialEnemyTypes || [],
       firstHalfMaxRound: Math.floor(maxLevelCnt / 2),
       minReplacedEnemyCount: minK, maxReplacedEnemyCount: maxK,
       minActionIntervalRatio: 0.05,
-      beFactors: { hp: c.enemyMaxHpFactor ?? 1, atk: c.enemyAtkFactor ?? 5, def: c.enemyDefFactor ?? 3, res: c.enemyMagicResistanceFactor ?? 3 },
+      beFactors: attrFactors(ctx),
       placeholders,
       powerFormula: 'P(k) = f32(f32(f32(atk*5) + f32(maxHp*1)) + f32(def*3)) + f32(3*res) — enemy_database level stats (enemies.json attrPower)',
       countFormula: "n' = clamp(roundHalfEven(f32(f32(f32(n*P(tpl))/f(tpl)) / f32(P(new)/f(new)))), minReplacedEnemyCount, maxReplacedEnemyCount); f = beFactor",
@@ -6012,7 +6051,8 @@ function choiceFamily(ev) {
   if (ev.choiceType === 'BOUNTY_HUNT' || ev.choiceType === 'PERSONAL_CHOOSE') return 'bounty';
   if (ev.choiceType === 'EQUIP_FREE') return /^artifact_paid/.test(ev.choiceEventId) ? 'shop' : 'supply';
   if (ev.choiceType === 'BUFF_SELECT') return 'tactic';
-  return 'other';
+  if (ev.choiceType === 'SKILL_CHANGE') return 'other';   // 规程's skill_change_1·2: the schedule draws no `other`
+  throw new Error(`choice event ${ev.choiceEventId}: unknown choiceType ${ev.choiceType} (choiceFamily)`);
 }
 
 /**
@@ -6117,11 +6157,11 @@ function buildChoices(ctx, effects, items, chess) {
   };
 
   const equipNormal = Object.values(items).filter((i) => i.itemType === 'EQUIP' && !i.isGolden);
-  const itemByName = (name) => equipNormal.find((i) => i.name === name)?.id || (warn(`pool item "${name}" not found`), null);
+  const itemByName = (name) => equipNormal.find((i) => i.name === name)?.id || null;
   /** Does an effect of this season's tables pay from pool `id` (a buff's bbStr.pool)? */
   const poolUsed = (id) => Object.values(effects).some((e) => (e.buffs || []).some((b) => b && b.bbStr && b.bbStr.pool === id));
   const chessByName = (name) => Object.values(chess).find((c) => !c.isGolden && c.visible && c.name === name)?.chessId
-    || Object.values(chess).find((c) => !c.isGolden && c.name === name)?.chessId || (warn(`pool chess "${name}" not found`), null);
+    || Object.values(chess).find((c) => !c.isGolden && c.name === name)?.chessId || null;
 
   // Per-mode schedule of families (research 01 A4).
   const schedule = {};
@@ -6276,42 +6316,23 @@ function buildChoices(ctx, effects, items, chess) {
 
 /**
  * The pools above name the default season's items and operators. Another season keeps a pool only when every entry
- * resolves there; the others are left out with a warning (that season's pools are its own work).
+ * resolves there and leaves the others out (validateAll stops when a text of the season pays from one it lacks); an
+ * unresolved pool of the default season stops the build.
  */
 function seasonPools(pools) {
-  if (SEASON === DEFAULT_SEASON) return pools;
   const out = {};
   for (const [id, p] of Object.entries(pools)) {
     const entries = [...(p.items || []), ...(p.plus || []), ...(p.weighted || []).map((x) => x[0])];
-    if (entries.some((x) => !x)) { warn(`pool ${id}: an entry is not in ${SEASON} (left out)`); continue; }
+    if (entries.some((x) => !x)) {
+      (SEASON === DEFAULT_SEASON ? warn : note)(`pool ${id}: an entry is not in ${SEASON} (left out)`);
+      continue;
+    }
     out[id] = p;
   }
   return out;
 }
 
 // ===== config ===================================================================================
-
-/** Fallback enemy multiplier table (research 01 Addendum A3) when 01-core-data.json is absent. */
-const DEFAULT_ENEMY_MULTIPLIERS = {
-  single: {
-    FUNNY: { atkBase: 0.7, hpBase: 0.75, k: [0, 0, 0, 0, 0, 0, 0, 0, 0], hidden: null },
-    NORMAL: { atkBase: 0.7, hpBase: 0.75, k: [0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 4, 5, 5], hidden: 5 },
-    HARD: { atkBase: 0.8, hpBase: 0.8, k: [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4], hidden: 4 },
-    ABYSS: { atkBase: 1, hpBase: 1, k: [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 5, 5, 6, 7], hidden: 7 },
-  },
-  multi: {
-    FUNNY: { atkBase: 0.8, hpBase: 0.8, k: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1], hidden: null },
-    NORMAL: { atkBase: 0.8, hpBase: 0.8, k: [0, 1, 1, 2, 2, 2, 2, 3, 4, 4, 5, 6, 7, 7], hidden: 7 },
-    HARD: { atkBase: 1, hpBase: 1, k: [1, 2, 2, 3, 3, 3, 3, 3, 4, 5, 6, 6, 7, 8], hidden: 8 },
-    ABYSS: {
-      atkBase: 1, hpBase: 1,
-      kAtk: [1, 2, 2, 3, 3, 4, 5, 5, 5, 5, 6, 6, 7, 8], hiddenAtk: 8,
-      kHp: [1, 2, 2, 3, 4, 4, 7, 8, 8, 8, 9, 10, 10, 10], hiddenHp: 10,
-      hpExtra: [1, 1, 1, 1, 1, 1.08, 1, 1, 1, 1, 1, 1, 1.08, 1.08], hiddenHpExtra: 1.08,
-    },
-  },
-  abyssMoveSpeedMulFromRound3: 1.15,
-};
 
 /**
  * The base funds paid at each round start: min(base + round, cap). No official table has them (the server pays them);
@@ -6388,13 +6409,14 @@ function seasonEnemyMultipliers(base, season) {
  * 模拟强度 text only), so the stack table leaves them out (docs/rules/sim.md 「규정 적·보스」 라운드 적 효과).
  */
 function enemySteps(effects) {
-  const bb = (id, k, d) => {
+  const bb = (id, k) => {
     const v = (effects[id]?.buffs || []).map((b) => b.bb?.[k]).find((x) => typeof x === 'number');
-    return typeof v === 'number' ? v : d;
+    if (v === undefined) throw new Error(`enemySteps: effect ${id} has no ${k} — the season names its round effects otherwise`);
+    return v;
   };
   return {
-    atk: bb('aceffect_enemy_3', 'atk', 1.1), hp: bb('aceffect_enemy_3', 'max_hp', 1.2), supply: bb('aceffect_enemy_2_2', 'max_hp', 1.2),
-    extra: bb('aceffect_enemy_2', 'max_hp', 1.08), speed: 1 + bb('aceffect_enemy_1', 'move_speed', 0.15),
+    atk: bb('aceffect_enemy_3', 'atk'), hp: bb('aceffect_enemy_3', 'max_hp'), supply: bb('aceffect_enemy_2_2', 'max_hp'),
+    extra: bb('aceffect_enemy_2', 'max_hp'), speed: 1 + bb('aceffect_enemy_1', 'move_speed'),
   };
 }
 
@@ -6507,7 +6529,7 @@ const sameRow = (/** @type {Record<string, number | undefined>} */ a, /** @type 
  * it is; otherwise the stack-table rows unfolded — per round null when the row repeats the one before, else the first
  * ENEMY effect of the season (table order: 攻坚装备 before its variants, 补给线II before 攻坚装备XX) whose buffs turn the
  * row before into this one, else the round's own share (enemyRoundFold) — 盟约 co-op 终极's rounds 6, 7, 13 and 14,
- * whose table counts ATK and HP steps apart (DEFAULT_ENEMY_MULTIPLIERS), and the 规程 single rows' pulled rounds. The
+ * whose table counts ATK and HP steps apart (research 01 `_criticAddendum.enemyStatMultipliers`), and the 规程 single rows' pulled rounds. The
  * generator stops when the entries do not fold back to the rows. `rows` = enemyScale in round order.
  * @param {Parameters<typeof enemyRoundFold>[0]} effects @param {Record<string, number | undefined>[]} rows
  * @param {(string | null)[] | undefined} order @param {string} modeId
@@ -6545,9 +6567,25 @@ function enemyRoundEffects(effects, rows, order, modeId) {
   return entries;
 }
 
-function enemyScaleFor(table, type, difficulty, round, isHidden, steps = enemySteps({})) {
+/**
+ * How long (s) a dropped solo run stays resumable: constData singleReconnectTime. 规程's table has the constant no more
+ * and names no other value: 盟约's 24 h stays [ASSUMED: a server-side rule].
+ */
+function soloReconnectTime(constData) {
+  if (SEASON !== 'act3autochess') return required(constData, 'singleReconnectTime', 'autoChessData.constData');
+  if (constData.singleReconnectTime !== undefined) throw new Error('constData.singleReconnectTime: the 规程 table has it now — read it (soloReconnectTime)');
+  return 86400;
+}
+
+/** Mode difficulties whose enemy multipliers no source gives: ×1, marked `assumed`. */
+const NO_ENEMY_MULTIPLIERS = new Set(['TRAINING', 'FAST']);
+
+function enemyScaleFor(table, type, difficulty, round, isHidden, steps) {
   const t = table?.[type === 'SINGLE' ? 'single' : 'multi']?.[difficulty];
-  if (!t) return { atk: 1, hp: 1, speed: 1, assumed: true };
+  if (!t) {
+    if (!NO_ENEMY_MULTIPLIERS.has(difficulty)) throw new Error(`enemy multipliers: no ${type} ${difficulty} row (docs/research/01-core-data.json _criticAddendum)`);
+    return { atk: 1, hp: 1, speed: 1, assumed: true };
+  }
   const i = round - 1;
   const pick = (arr, hidden) => (isHidden ? (hidden ?? arr?.[arr.length - 1] ?? 0) : (arr?.[Math.min(i, (arr?.length || 1) - 1)] ?? 0));
   const kAtk = t.kAtk ? pick(t.kAtk, t.hiddenAtk) : pick(t.k, t.hidden);
@@ -6628,9 +6666,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   // [ASSUMED·화면: 规程's automatic pick not seen yet]
   const defaultBand = SEASON === DEFAULT_SEASON ? 'band_bldsk'
     : Object.values(bands).sort((a, b) => (a.sortId ?? 99) - (b.sortId ?? 99) || naturalCmp(a.bandId, b.bandId))[0]?.bandId ?? null;
-  const addendum = ctx.research.core?._criticAddendum || {};
-  const multipliers = seasonEnemyMultipliers(addendum.enemyStatMultipliers || DEFAULT_ENEMY_MULTIPLIERS, SEASON);
-  if (!addendum.enemyStatMultipliers) warn('config: using built-in enemy multiplier table (research 01 _criticAddendum missing)');
+  const multipliers = seasonEnemyMultipliers(required(ctx.research.core._criticAddendum, 'enemyStatMultipliers', 'docs/research/01-core-data.json _criticAddendum'), SEASON);
   const DIFF_KEYS = { FUNNY: 'bloodPoint', NORMAL: 'bloodPointNormal', HARD: 'bloodPointHard', ABYSS: 'bloodPointAbyss' };
 
   const modes = {};
@@ -6669,7 +6705,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
         prepTime: multi || type === 'LOCAL' ? turn.normalPhaseTime ?? null : null,
         prepTimeData: turn.normalPhaseTime ?? null,
         isSpPrepare: entries.some((e) => e.isSpPrepare), isBoss, isHidden,
-        bossOvertimeAfter: isBoss ? turn.bossTurnHpReduceTime || 150 : null,
+        bossOvertimeAfter: isBoss ? required(turn, 'bossTurnHpReduceTime', `mode ${modeId} round ${r}`) : null,
       };
       enemyScale[r] = measured ? measured[roundNums.indexOf(r)] : enemyScaleFor(multipliers, type, m.modeDifficulty, r, isHidden, enemyStep);
       combatTimeLimit[r] = rounds[r].combatTimeLimit;
@@ -6732,7 +6768,10 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
   };
   const trophies = ctx.research.core?.trophiesPerClear;
   const steps = Array.isArray(ac.enterStepList) ? ac.enterStepList : Object.values(ac.enterStepList || {});
-  const step = (t) => steps.find((x) => x.stepType === t);
+  const step = (t, k) => required(steps.find((x) => x.stepType === t), k, `autoChessData.enterStepList ${t}`);
+  const constant = (k) => required(ac.constData, k, 'autoChessData.constData');
+  const soloSpTimes = new Set(Object.values(act.modeDataDict).filter((m) => m.modeType === 'SINGLE').map((m) => m.specialPhaseTime));
+  if (soloSpTimes.size !== 1) throw new Error(`modeDataDict: the solo modes' specialPhaseTime differ (${[...soloSpTimes].join(', ')}) — config.timers.soloSpTimeData is one value`);
   return {
     season: SEASON,
     // the current season keeps its name as written; another one takes the activity table's (shared/seasons.js)
@@ -6740,7 +6779,7 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
     modes,
     economy: {
       income: incomeCurve(ROUND_INCOME),
-      leftoverFundsLost: true, leftoverFundsKeptByBands: ac.constData?.noMoneyTipsBand || ['band_cannot'],
+      leftoverFundsLost: true, leftoverFundsKeptByBands: constant('noMoneyTipsBand'),
       chessPrice, chessSell, chessStatus,
       refreshPrice: act.constData.shopRefreshPrice,
       freeze: { scope: 'allUnsoldSlots', price: 0, consumedAtRoundStart: true, refreshWhileFrozenRerollsAll: true, rewardOfferFreezable: false },
@@ -6768,9 +6807,9 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       // season has none (盟约: every pick plays). The step itself is enterStepList's CUSTOM_CHECK (timers.enterSteps)
       ...(act.constData.diyCharLimitForLevels ? { diyCharLimitForLevels: act.constData.diyCharLimitForLevels } : {}),
       fallbackBondId: act.constData.fallbackBondId,
-      defaultBandId: defaultBand, defaultStartLp: bands[defaultBand]?.totalHp ?? 28,
+      defaultBandId: defaultBand, defaultStartLp: required(bands[defaultBand], 'totalHp', `bands.${defaultBand}`),
     },
-    lpCapPerRound: act.constData.costPlayerHpLimit ?? 10,
+    lpCapPerRound: required(act.constData, 'costPlayerHpLimit', 'constData'),
     bossOvertimeAfter: 150, bossOvertimeDrainPerSec: 1,
     // DESIGN §25.13.4: the owner's decision of 2026-10-06 adopts PR #209 by @qingjingshenghuo — bloodPoint is one player's
     // share; it replaces the fixed pool of 「保持固定血量」 (perPlayer false + solo 0.25 restore it)
@@ -6810,15 +6849,15 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       unite: { maxHelpers: 4, wideFrom: 3, wideTimePerHalf: 0.5 },
     },
     timers: {
-      infoCheck: step('INFO_CHECK')?.time ?? 25, infoCheckHint: step('INFO_CHECK')?.hintTime ?? 5,
+      infoCheck: step('INFO_CHECK', 'time'), infoCheckHint: step('INFO_CHECK', 'hintTime'),
       // bandTurn: one turn of the co-op strategy draft = its only countdown (server/match/Match.js BAND_TURN_SECONDS):
       // 50 s per turn — upstream owner's official-play report 2026-10-10 (upstream 708caf7d), the same as the official
       // whole step's 50 s (bandDraft, kept for reference)
-      bandDraft: step('BAND_CHECK')?.time ?? 50, bandDraftHint: step('BAND_CHECK')?.hintTime ?? 15, bandTurn: 50,
-      battleCheck: step('BATTLE_CHECK')?.time ?? 3,
-      spFirst: 30, spTurn: act.modeDataDict.mode_multi_normal?.specialPhaseTime ?? 16,
-      soloPrepTimeData: 300, soloSpTimeData: act.modeDataDict.mode_single_normal?.specialPhaseTime ?? 150,
-      chatCd: ac.constData?.chatCD ?? 1, chatBubble: ac.constData?.chatTime ?? 3, broadcastDelay: ac.constData?.broadcastBeginDelay ?? 1,
+      bandDraft: step('BAND_CHECK', 'time'), bandDraftHint: step('BAND_CHECK', 'hintTime'), bandTurn: 50,
+      battleCheck: step('BATTLE_CHECK', 'time'),
+      spFirst: 30, spTurn: required(act.modeDataDict.mode_multi_normal, 'specialPhaseTime', 'modeDataDict.mode_multi_normal'),
+      soloPrepTimeData: 300, soloSpTimeData: [...soloSpTimes][0],
+      chatCd: constant('chatCD'), chatBubble: constant('chatTime'), broadcastDelay: constant('broadcastBeginDelay'),
       enterSteps: (Array.isArray(ac.enterStepList) ? ac.enterStepList : Object.values(ac.enterStepList || {})).map((s) => ({ step: s.stepType, time: s.time, hint: s.hintTime, title: s.title })),
     },
     // the bonds drawn absent per match are no table field (a server rule): seasonBans
@@ -6855,9 +6894,9 @@ function buildConfig(ctx, waves, stages, bands, chess, items) {
       daily: dailyMission(act.constData),
     },
     constants: {
-      maxLevelCnt: ac.constData?.maxLevelCnt ?? 15, bossTrailerStartRound: ac.constData?.bossTrailerStartRound ?? 3,
-      singleReconnectTime: ac.constData?.singleReconnectTime ?? 86400, trainingModeId: act.constData.trainingModeId || null,
-      discountColor: ac.constData?.discountColor || '#59f4ca', premiumColor: ac.constData?.premiumColor || '#ff5454', normalColor: ac.constData?.normalColor || '#ffc600',
+      maxLevelCnt: constant('maxLevelCnt'), bossTrailerStartRound: constant('bossTrailerStartRound'),
+      singleReconnectTime: soloReconnectTime(ac.constData), trainingModeId: act.constData.trainingModeId || null,
+      discountColor: constant('discountColor'), premiumColor: constant('premiumColor'), normalColor: constant('normalColor'),
       pingConds: (ac.constData?.pingConds || []).map((p) => ({ minMs: p.cond, textRaw: p.txt })),
       // 规程's avatar badges (absent from a season whose table has none — the page and the server show none then):
       // the 完美连胜 count's two badge steps, the boss-damage share's three glow steps (the BOSS_HIT broadcasts' 20 / 50 /
@@ -7249,6 +7288,8 @@ function validateAll(f) {
   for (const [pid, p] of Object.entries(choices.pools)) {
     for (const id of [...(p.items || []), ...(p.weighted || []).map((x) => x[0])]) if (!id || !(items[id] || chess[id])) err(`pool ${pid}: unresolved entry ${id}`);
   }
+  const paid = new Set(JSON.stringify([effects, garrisons, items]).match(/"pool_\w+"/g)?.map((x) => x.slice(1, -1)));
+  for (const id of paid) if (!choices.pools[id]) err(`pool ${id}: paid from by an effect, trait or item, but not built (buildChoices pools)`);
   if (SEASON === DEFAULT_SEASON) for (const id of Object.keys(SHOP_EXCLUDED_ITEMS)) if (!items[id] || items[id].itemType !== 'EQUIP' || items[id].isGolden) err(`SHOP_EXCLUDED_ITEMS: ${id} is not a normal EQUIP item`);
   for (const [id, pos] of Object.entries(TOKEN_POSITION_CORRECTIONS)) {
     const t = tokens[id] ?? backups?.tokens?.[id];
@@ -7415,6 +7456,7 @@ async function main() {
   // the unit forms rebuild every PRESET chess at every rank (before the annotation: each pass as built)
   const errors = [...validateAll(files), ...checkOperatorDirections(ctx, chess, backups), ...passes.flatMap((p) => checkUnitFormParity(p.ctx, p.chess).map((e) => `${e} (potential rank ${p.ctx.potRank})`))];
   errors.push(...attachPotential(passes));
+  errors.push(...anomalyErrors());
   let total = 0;
   const sizes = {};
   const texts = {};
@@ -7453,7 +7495,7 @@ async function main() {
       backupTokens: Object.keys(backups.tokens).length,
       diyOwnedPicks: backups.diy.ownedPool.length,
     },
-    sizes, totalBytes: total, out: OPTS.out, written: write, warnings, errors,
+    sizes, totalBytes: total, out: OPTS.out, written: write, warnings, notes, errors,
   };
   await mkdir(dirname(OPTS.report), { recursive: true });
   await writeFile(OPTS.report, JSON.stringify(report, null, 2));
@@ -7461,10 +7503,11 @@ async function main() {
   if (write) log(`wrote ${Object.keys(files).length} files to ${OPTS.out} (${(total / 1024 / 1024).toFixed(2)} MB) in ${Date.now() - t0} ms`);
   else console.error(`integrity errors: ${OPTS.out} left unchanged (re-run with --force to write anyway)`);
   log(Object.entries(report.counts).map(([k, v]) => `${k}=${v}`).join(' '));
-  if (warnings.length) {
-    log(`${warnings.length} warning(s):`);
+  if (warnings.length && !errors.length) {
+    log(`${warnings.length} known anomalies (KNOWN_ANOMALIES):`);
     for (const w of warnings) log(`  - ${w}`);
   }
+  if (notes.length) log(`${notes.length} note(s) in ${OPTS.report}`);
   if (errors.length) {
     console.error(`${errors.length} error(s):`);
     for (const e of errors) console.error(`  x ${e}`);

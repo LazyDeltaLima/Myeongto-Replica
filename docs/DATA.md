@@ -13,7 +13,7 @@ downloads failed on this machine unless `--allow-shrink` (or `--prune`) is passe
 node tools/build-data.mjs              # build (downloads missing official files into .cache/gamedata/)
 node tools/build-data.mjs --offline    # never download; fail if a cached file is missing
 node tools/build-data.mjs --refresh    # re-download every official file; fail if any download fails
-node tools/build-data.mjs --no-research --out /tmp/x   # research-free build (fallback defaults), other dir
+node tools/build-data.mjs --out /tmp/x # build into another dir
 node tools/build-data.mjs --cache <dir> --report <file> # other cache dir / report file (tests, CI)
 node tools/build-data.mjs --force      # write data/ even when integrity checks fail (debugging only)
 node tools/build-data.mjs --season <id> # another season of shared/seasons.js → data/seasons/<id>/ (see Seasons below)
@@ -28,9 +28,13 @@ Unknown options or a missing option value are errors (exit code 2); `--refresh` 
   after four attempts aborts the build (exit code 1), even if an older cached file exists. Generated files and the
   previous report remain untouched, including with `--force`; successfully downloaded cache entries are not rolled
   back. Retry `--refresh` to complete the refresh; cached files are not verified to share an upstream revision.
-- **Report.** A run that reaches integrity validation writes `.cache/build-data-report.json` (counts, byte sizes, warnings (each once), errors, `written`).
+- **Report.** A run that reaches integrity validation writes `.cache/build-data-report.json` (counts, byte sizes, warnings (each once), notes, errors, `written`).
   Integrity errors (see §17) make the exit code 1 **and leave the previous output untouched** (unless `--force`);
-  warnings never do. Each output file is written atomically (temp file + rename).
+  so does an anomaly (`warn`: a code, key or row of the tables the script does not know) that `KNOWN_ANOMALIES` does not
+  list with its reason, and an entry of that list which no longer happens. A committed input that is absent or broken
+  (`loadCommitted`: tools/assets/local-*.json, data/assets.json, docs/research) and an official constant gone from its
+  table (`required`) stop the build at once. `notes` are expected states (a trigger row only the CN client reads, another
+  season's item without a research 04 entry) and stop nothing. Each output file is written atomically (temp file + rename).
 - **Determinism.** Same inputs ⇒ byte-identical outputs (stable key order, no timestamps, no randomness).
 - **Size.** ≈3.7 MB total (limit 6 MB; `chess.json` ≈1.69 MB with the loadout choices, `backups.json` ≈0.17 MB), compact JSON (no indentation).
 - **Seasons.** `data/*.json` is the default season (`shared/seasons.js` `DEFAULT_SEASON`, the activity `act2autochess`).
@@ -520,7 +524,7 @@ as official level data, and sim tests use them as a plain two-halves road.
 
 | Field | Example | Meaning |
 |---|---|---|
-| `id`, `name` | `"act2autochess_m01"`, `"战场#05(下半) 源石流发生装置"` | player-facing name from research 05 `stages[id].name`, PRTS's battlefield list (the official tables and the client's stage-info view carry none; 规程's are PRTS 卫戍协议·规程/战场一览: `战场#10 盐坨子炮`). A stage research 05 does not name stops the build (`--no-research` falls back to the id). The build drops bracketed segments containing Latin letters (research notes such as `战场#01 (upper half #01)` → `战场#01`), logs a warning, and fails validation if Latin text remains. The escaped levels' maps: `联防阵地（1名玩家）` / `联防阵地（2名玩家）`, the remake's own label [ASSUMED] (no table or PRTS page names them; no screen shows it) |
+| `id`, `name` | `"act2autochess_m01"`, `"战场#05(下半) 源石流发生装置"` | player-facing name from research 05 `stages[id].name`, PRTS's battlefield list (the official tables and the client's stage-info view carry none; 规程's are PRTS 卫戍协议·规程/战场一览: `战场#10 盐坨子炮`). A stage research 05 does not name stops the build. The build drops bracketed segments containing Latin letters (research notes such as `战场#01 (upper half #01)` → `战场#01`), records a note, and fails validation if Latin text remains. The escaped levels' maps: `联防阵地（1名玩家）` / `联防阵地（2名玩家）`, the remake's own label [ASSUMED] (no table or PRTS page names them; no screen shows it) |
 | `weight`, `active`, `modes` | `50`, `true`, `["mode_single_normal",…]` | match-start pick weight (act1 m05–m07 weight 0; a custom ruleset's `stages.firstHalf` adds m06 at m01's weight — shared/ruleset.js customStagePool); the escaped levels' maps: `0`, `false`, `[]` (never a match stage) |
 | `kind`, `helpers` | `"unite"`, `1` | only on the escaped levels' two maps: the helper count of their wave template (= `config.unite.templates`; the build fails when they disagree); no field is fought on them |
 | `size` | `[19,21]` | |

@@ -322,3 +322,11 @@ def skills_of(ids, prefabs):
             print(f'{cid}: in no chess / 선발 data — its skills are not read', file=sys.stderr)
         out.update(p for p in prefabs.get(cid) or [] if isinstance(p, str) and p)
     return out
+
+
+def failed_exit(failed):
+    """The exit code of an extractor that goes on past a unit it cannot read (its old row stays): 1, with the units named in
+    one last line, when `failed` holds any — the run's other rows are written either way."""
+    if failed:
+        print(f'FAILED ({len(failed)}, their old rows kept): {", ".join(failed)}', file=sys.stderr)
+    return 1 if failed else 0

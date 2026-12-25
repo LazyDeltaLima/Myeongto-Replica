@@ -58,7 +58,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract import material_info, derive_normal_rg, derive_rough_from_gloss, _normal_z_table, _num, WEBP_OPTIONS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-from client_path import bundle as client_bundle, bundle_glob, client_data, client_data_cn, is_current_bundle  # noqa: E402
+from client_path import bundle as client_bundle, bundle_glob, client_data, client_data_cn, failed_exit, is_current_bundle  # noqa: E402
 DEFAULT_CLIENT = client_data()  # SP_CLIENT / .env / .client (client_path.py); --client overrides
 # CAB → bundle index of the bundles a stage scene can depend on (scanned once, cached: --rebuild-index)
 INDEX_DIRS = [
@@ -1497,7 +1497,7 @@ def main():
             log(f'{stage}: reflection {doc["reflection"] and doc["reflection"]["source"]} {doc["reflection"] and doc["reflection"]["faces"][4]}')
             n += 1
         return 0 if n else 1
-    manifest, written, ok = {}, {}, 0
+    manifest, written, ok, failed = {}, {}, 0, []
     for stage in stages:
         try:
             ok += export_stage(roots, index, stage, out_root, manifest, written)
@@ -1505,12 +1505,14 @@ def main():
             import traceback
             traceback.print_exc()
             log(f'FAIL {stage}: {e}')
+            failed.append(stage)
 
     if not args.stage:
         try:
             export_devices(roots, index, out_root, manifest, written)
         except Exception as e:
             log(f'FAIL devices: {e}')
+            failed.append('devices')
 
     def update(groups):
         for k, v in manifest.items():
@@ -1519,7 +1521,7 @@ def main():
             apply_webp(out_root, groups, log)
     write_manifest(mpath, update, log)
     log(f'done: {ok}/{len(stages)} stages')
-    return 0 if ok else 1
+    return failed_exit(failed) if ok else 1
 
 
 if __name__ == '__main__':

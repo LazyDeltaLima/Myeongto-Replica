@@ -62,7 +62,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_path import bundle, bundle_glob, client_root  # noqa: E402  (which file a bundle name is)
+from client_path import bundle, bundle_glob, client_root, failed_exit  # noqa: E402  (which file a bundle name is)
 
 ROOT = Path(__file__).resolve().parents[2]
 HOME = Path.home()
@@ -640,6 +640,14 @@ def merge_manifest(old_groups, new_groups, ran_subs):
     return {g: dict(sorted(out[g].items())) for g in sorted(out)}
 
 
+FAILED = []   # the bundles of this run that did not load (main's exit code)
+
+
+def load_failed(log, name, err):
+    log(f'FAIL load {name}: {err}')
+    FAILED.append(name)
+
+
 def export_bundle(ab_root, job, out_root, manifest, log):
     import aklz4  # noqa: F401  (registers the LZ4AK decoder)
     import UnityPy
@@ -651,7 +659,7 @@ def export_bundle(ab_root, job, out_root, manifest, log):
     try:
         env = UnityPy.load(str(src))
     except Exception as e:  # corrupt or unsupported bundle: report and continue
-        log(f'FAIL load {rel}: {e}')
+        load_failed(log, rel, e)
         return 0
     objects = list(env.objects)  # the job's own objects, listed before any dependency joins the environment
     for dep in dep_bundles(ab_root, kinds):
@@ -907,7 +915,7 @@ def export_enemy_spines(ab_root, out_root, manifest, log, ids=None):
         try:
             env = UnityPy.load(str(f))
         except Exception as e:  # corrupt or unsupported bundle: report and continue
-            log(f'FAIL load {f.name}: {e}')
+            load_failed(log, f.name, e)
             continue
         objects = {o.path_id: o for o in env.objects}
         for name, ref in env.container.items():
@@ -943,7 +951,7 @@ def export_token_spines(ab_root, out_root, manifest, log, ids=None, sub_root=TOK
             try:
                 env = UnityPy.load(str(f))
             except Exception as e:  # corrupt or unsupported bundle: report and continue
-                log(f'FAIL load {f.name}: {e}')
+                load_failed(log, f.name, e)
                 continue
             objects = {o.path_id: o for o in env.objects}
             for name, ref in env.container.items():
@@ -997,7 +1005,7 @@ def export_relic_icons(ab_root, out_root, manifest, log, ids, more_roots=()):
             try:
                 env = UnityPy.load(str(f))
             except Exception as e:  # corrupt or unsupported bundle: report and continue
-                log(f'FAIL load {f.name}: {e}')
+                load_failed(log, f.name, e)
                 continue
             k = 0
             for obj in env.objects:
@@ -1103,7 +1111,7 @@ def export_operator_pages(ab_root, out_root, manifest, log, ids):
         try:
             env = UnityPy.load(str(f))
         except Exception as e:  # corrupt or unsupported bundle: report and continue
-            log(f'FAIL load {f.name}: {e}')
+            load_failed(log, f.name, e)
             continue
         objects = {o.path_id: o for o in env.objects}
         prefab = next((ref for name, ref in env.container.items()
@@ -1217,7 +1225,7 @@ def main():
     doc = {'version': 1, 'source': 'local-client', 'count': count, 'groups': groups}
     Path(args.manifest).write_text(json.dumps(doc, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
     print(f'done: {total} files extracted, manifest {args.manifest} ({count} entries)')
-    return 0 if total else 1
+    return failed_exit(FAILED) if total else 1
 
 
 if __name__ == '__main__':

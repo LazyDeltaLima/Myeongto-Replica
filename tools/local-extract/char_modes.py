@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'tools/assets/local-char-modes.json'
 # the effect bindings for the game's effect layer (render/fxgame.js), beside the extracted effects (git-ignored like them)
 FX_OUT = ROOT / 'public/assets/local/fx/modes.json'
-from client_path import bundle, bundle_copies, client_data, kit_only  # noqa: E402
+from client_path import bundle, bundle_copies, client_data, failed_exit, kit_only  # noqa: E402
 DEFAULT_CLIENT = client_data()  # SP_CLIENT / .env / .client (client_path.py); --client overrides
 
 
@@ -2180,7 +2180,7 @@ def main():
     ids = a.id or pool_char_ids()
     out = json.loads(OUT.read_text(encoding='utf-8')) if OUT.exists() else {}
     out.pop('$comment', None)
-    missing = []
+    missing, failed = [], []
     projectiles = Projectiles(a.client)
     prefabs = char_skill_prefabs()
     stree = skills_tree(a.client)
@@ -2200,6 +2200,7 @@ def main():
             m = modes_of(f, projectiles, templates=templates)
         except Exception as e:  # a pack that fails to load is reported, the old entry kept
             print(f'FAIL {cid}: {e}', file=sys.stderr)
+            failed.append(cid)
             continue
         if m:
             sm = skill_modes_of(m['modes'], prefabs.get(cid) or [], switch, attack_modes)
@@ -2279,7 +2280,8 @@ def main():
         FX_OUT.write_text(json.dumps(dict(sorted(fx.items())), ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
     print(f'{len(out)} operator(s) → {OUT.relative_to(ROOT)}' + (f' + {FX_OUT.relative_to(ROOT)}' if FX_OUT.parent.exists() else '')
           + f'; no charpack: {", ".join(missing) or "none"}')
+    return failed_exit(failed)
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())
