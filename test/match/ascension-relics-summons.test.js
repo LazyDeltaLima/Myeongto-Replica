@@ -247,7 +247,7 @@ test('the global buffs taken again (烛煌: Battle.rejoinGlobalBuffs): what star
   of(PILL).shieldHits = of(BROOCH).shieldHits = 0;
   assert.ok(mod(u, RIDGE));
   b.rejoinGlobalBuffs(u);
-  b.emit('tick', { dt: 0 });
+  b.step();
   assert.deepEqual([of(PILL).shieldHits, of(BROOCH).shieldHits, of(FIST)], [V(PILL).hits, 0, undefined]);
   near(mod(u, RIDGE)?.aspd ?? 0, V(RIDGE).aspd / V(RIDGE).t, '鸣脊兽: its first step again');
   done();

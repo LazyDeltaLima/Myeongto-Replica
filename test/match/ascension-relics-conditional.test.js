@@ -28,6 +28,8 @@ function fight(m, ps, ids, o = {}) {
 /** No enemy for the first 50 seconds. */
 const quiet = (m, ps) => ({ spawns: [{ ...m._normalOpts(ps).spawns[0], time: 50 }] });
 const deployed = (b, ps) => { while (!opsOf(b, ps).every((u) => u.deployed)) b.step(); b.step(); return opsOf(b, ps); };
+/** `n` ticks, the unit's HP held at `ratio` of its most. */
+const steps = (b, u, n, ratio) => { for (let i = 0; i < n; i++) { if (ratio != null) u.hp = u.s.maxHp * ratio; b.step(); } };
 /** What a hit's calculated value is, before the shields; the unit is left as it was. */
 function taken(b, source, target, dmg) {
   let v = 0;
@@ -74,8 +76,7 @@ test('the HP: 古乔治营养原浆 falls with it to nothing at 30 %, 紧急活�
   hold(ps, GEORGE, AGENT, COCOA, PILLS);
   const b = battleOf(normalSpec(m, ps, quiet(m, ps))), [u] = deployed(b, ps), sp = u.s.spRecovery;
   for (const [ratio, lost] of [[1, 0], [0.65, 0.5], [0.3, 1], [0.1, 1], [1, 0]]) {
-    u.hp = u.s.maxHp * ratio;
-    b.emit('tick', { dt: 0.25 });
+    steps(b, u, 8, ratio);
     near(modOf(u, GEORGE)?.atkPct ?? 0, V(GEORGE).atk * (1 - lost), `${ratio}`);
     near(modOf(u, AGENT)?.aspd ?? 0, V(AGENT).aspd * lost, `${ratio}`);
     near(modOf(u, COCOA)?.atkPct ?? 0, V(COCOA).atk * lost, `${ratio}`);
@@ -86,7 +87,8 @@ test('the HP: 古乔治营养原浆 falls with it to nothing at 30 %, 紧急活�
 });
 
 // docs/rules/sim.md 「임계의 유물」 「지금 HP」: the official buffs read the HP every 0.25 s, the first time 0.25 s after the deployment
-test('the HP is read a quarter second after the deployment and every quarter second from then on, anew at a redeployment', () => {
+// — counted in the operator's own ticks: one deployed after the tick's units (a redeployment, a 【移动】 by the test) has its first in the next tick
+test('the HP is read a quarter second after the deployment and every quarter second from then on, anew at a redeployment and a 【移动】', () => {
   const { m, ps } = atPrep();
   const HP = [GEORGE, AGENT, COCOA, PILLS];
   hold(ps, ...HP);
@@ -96,33 +98,39 @@ test('the HP is read a quarter second after the deployment and every quarter sec
   // (a tick's hooks run before its count goes up: `tickCount` after step() is one more than the tick that ran)
   while (seen.size < opsOf(b, ps).length) { assert.ok(b.time < 30); b.step(); look(); }
   for (const u of opsOf(b, ps)) assert.equal(seen.get(u) - 1 - at.get(u), 7, `${u.defId}: the 8th tick of its deployment, 0.267 s`);
-  const [u] = opsOf(b, ps), full = V(GEORGE).atk, ticks = (n) => { for (let i = 0; i < n; i++) b.emit('tick', { dt: 1 / 30 }); };
+  const [u] = opsOf(b, ps), full = V(GEORGE).atk;
   // a new deployment: nothing until its first reading
   b.kill(u, null);
   b.emit('tick', { dt: 0 });
   for (const id of HP) assert.equal(modOf(u, id), null, 'off the field');
-  assert.ok(b.redeploy(u));
-  ticks(7);
+  // … in the tick's last phase, as the deployment pass does: that tick is none of its own
+  const again = b.on('tick', () => { b.off(again); assert.ok(b.redeploy(u)); });
+  steps(b, u, 1);
+  assert.ok(u.alive && u.deployed);
+  steps(b, u, 7, 1);
   for (const id of HP) assert.equal(modOf(u, id), null, 'just deployed');
-  ticks(1);
+  steps(b, u, 1, 1);
   near(modOf(u, GEORGE).atkPct, full, 'the first reading, at full HP');
   // between two readings the modifier is that of the last one: the next is 7 ticks on (0.25 s less the half tick over)
-  u.hp = u.s.maxHp * 0.65;
-  ticks(6);
+  steps(b, u, 6, 0.65);
   near(modOf(u, GEORGE).atkPct, full, 'not read yet');
   assert.equal(modOf(u, AGENT), null);
-  ticks(1);
+  steps(b, u, 1, 0.65);
   near(modOf(u, GEORGE).atkPct, full / 2, 'read');
   near(modOf(u, AGENT).aspd, V(AGENT).aspd / 2, 'read');
-  // a 【移动】 keeps what it has
+  // a 【移动】 is a new character: its buffs start over
   assert.ok(b.moveRedeploy(u, u.tileR, u.tileC));
-  near(modOf(u, GEORGE).atkPct, full / 2, 'moved');
+  for (const id of HP) assert.equal(modOf(u, id), null, 'moved');
+  steps(b, u, 7, 0.3);
+  for (const id of HP) assert.equal(modOf(u, id), null, 'moved, not read yet');
+  steps(b, u, 1, 0.3);
+  assert.deepEqual([AGENT, COCOA, PILLS].map((id) => !!modOf(u, id)), [true, true, true]);
   // taking the global buffs anew starts the two global buffs over, not the two abilities
-  u.hp = u.s.maxHp * 0.3;
-  b.emit('tick', { dt: 0.25 });
   b.rejoinGlobalBuffs(u);
   assert.deepEqual([AGENT, COCOA, PILLS].map((id) => !!modOf(u, id)), [false, true, true]);
-  ticks(8);
+  steps(b, u, 7, 0.3);
+  assert.equal(modOf(u, AGENT), null);
+  steps(b, u, 1, 0.3);
   near(modOf(u, AGENT).aspd, V(AGENT).aspd, 'read again');
   assert.deepEqual(b.errors ?? [], []);
   m.dispose();
@@ -193,7 +201,7 @@ test('鸣脊兽: a step a second from the deployment on while the skill is off, 
   const b = battleOf(normalSpec(m, ps, quiet(m, ps))), ops = deployed(b, ps);
   const u = ops.find((x) => x.skill && x.skill.kind !== 'passive' && !x.skill.noSkill);
   assert.ok(u);
-  const v = V(RIDGE), aspd = () => modOf(u, RIDGE)?.aspd ?? 0, wait = (s) => { for (let i = 0; i < Math.round(s * 30); i++) b.emit('tick', { dt: 1 / 30 }); };
+  const v = V(RIDGE), aspd = () => modOf(u, RIDGE)?.aspd ?? 0, wait = (s) => steps(b, u, Math.round(s * 30));
   u.skill.active = false;
   b.emit('skillEnd', { unit: u, skill: u.skill, reason: 'end' });
   wait(10);
@@ -207,12 +215,10 @@ test('鸣脊兽: a step a second from the deployment on while the skill is off, 
   assert.equal(aspd(), 0, 'the skill ended');
   wait(v.t + 5);
   near(aspd(), v.aspd, 'no more than its most');
-  b.emit('deploy', { unit: u, initial: false, move: true });
-  near(aspd(), v.aspd, '【移动】');
-  b.emit('deploy', { unit: u, initial: false });
-  assert.equal(aspd(), 0, 'deployed anew');
+  assert.ok(b.moveRedeploy(u, u.tileR, u.tileC));
+  assert.equal(aspd(), 0, 'a 【移动】 is a new character');
   wait(1 / 30);
-  near(aspd(), v.aspd / v.t, 'the first step comes at once');
+  near(aspd(), v.aspd / v.t, 'the first step comes on its first tick');
   wait(1);
   near(aspd(), v.aspd * 2 / v.t, 'the second a second later');
   m.dispose();

@@ -180,6 +180,27 @@ test('染血辞典: under its share of HP, or by the hit that would knock the op
   m.dispose();
 });
 
+// docs/rules/sim.md 「임계의 유물」 「지금 HP」: the timers of the relics' buffs run in the operator's own ticks (BuffContainer.Tick)
+test('the seconds of 染血辞典, 种植者保单 and “永夜的窥视” run in the ticks of the operator itself, from its new deployment on', () => {
+  const { m, ps } = atPrep();
+  const NIGHT = 'rogue_3_relic_fight_6';
+  // (two moments of the knock-out: a clock of the battle's or of the last deployment fits one at most)
+  for (const [id, seconds, ratio, before] of [17, 18].flatMap((k) => [[LEXICON, 0.1, V(LEXICON).hp / 2, k], [POLICY, V(POLICY).t, 1, k], [NIGHT, 1, 1, k]])) {
+    const { b, ops: [u] } = begun(m, ps, [id]);
+    for (let i = 0; i < before; i++) { u.hp = u.s.maxHp; b.step(); }
+    b.kill(u, null);
+    // deployed in the tick's last phase, as the deployment pass does: that tick is none of its own
+    const h = b.on('tick', () => { b.off(h); assert.ok(b.redeploy(u)); });
+    b.step();
+    let lost = 0, n = 0;
+    b.on('damaged', ({ target, dmg }) => { if (target === u && dmg?.tags?.includes('relic:drain')) lost++; });
+    while (!(id === NIGHT ? lost : buffOf(u, id)?.shield > 0)) { assert.ok(n++ < 300, id); u.hp = u.s.maxHp * ratio; b.step(); }
+    assert.equal(n, Math.round(seconds * 30), `${id} (${before})`);
+    noErrors(b);
+  }
+  m.dispose();
+});
+
 test('种植者保单: after its seconds without damage since the deployment or the last hit, a whole one each time', () => {
   const { m, ps } = atPrep();
   const { b, ops } = begun(m, ps, [POLICY]);

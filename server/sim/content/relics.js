@@ -190,8 +190,10 @@ const topCoreBond = (battle, pid) => topCoreOf(battle.getPlayer(pid)?.bonds, bat
  * tick. A unit off the field has none.
  * `every`: the state is read every so many seconds of the unit's own deployment instead, the first time one period after
  * it and at most once a tick (the buff's `triggerInterval` with `waitFirstTriggerInterval`, official client: the timer
- * starts at a full period, is run down once a tick and adds a period as it fires), so a unit just deployed has none; a
- * 【移动】 keeps the timer [ASSUMED·미조사: whether the buff's first tick is that of the deployment, as here].
+ * starts at a full period, is run down once a tick and adds a period as it fires), so a unit just deployed has none — a
+ * 【移动】 is a new character with new buffs too. The timer is a buff on the unit: it runs in the unit's own ticks alone
+ * (official client: `BuffContainer.Tick` in `Entity.OnTick`), and one deployed during or after a tick's units has its
+ * first in the next tick.
  * The stats preview, a battle that is started and never stepped, asks for a reading at once (hook `statsPreview`,
  * Match._unitStatsOf): the units as they are deployed, at full HP (maintainer decision 2026-12-25).
  * `rejoin`: a global buff, which starts over where the unit takes the global buffs anew (Battle.rejoinGlobalBuffs).
@@ -218,19 +220,14 @@ const following = (state, mods, who = isOp, { every = 0, rejoin = false } = {}) 
     battle.on('tick', all);
     return;
   }
-  /** @type {Map<Unit, number>} */
-  const wait = new Map(); // the seconds to the unit's next reading
-  const anew = (/** @type {Unit} */ u) => { set(u, 0); wait.set(u, every); };
-  battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => { if (now.has(unit) && !move) anew(unit); });
-  if (rejoin) battle.on('rejoin', ({ unit }) => { if (now.has(unit)) anew(unit); });
-  battle.on('tick', ({ dt }) => {
-    for (const u of now.keys()) {
-      if (!onField(u)) { set(u, 0); continue; }
-      const left = (wait.get(u) ?? every) - dt;
-      wait.set(u, left > 1e-6 ? left : left + every);
-      if (left <= 1e-6) read(u);
-    }
-  });
+  const anew = (/** @type {{ unit: Unit }} */ { unit: u }) => {
+    if (!now.has(u)) return;
+    set(u, 0);
+    battle.addBuff(u, { key: `relic:${h.relic.id}:read`, refresh: 'replace', interval: every, onTick: () => read(u) });
+  };
+  battle.on('deploy', anew);
+  if (rejoin) battle.on('rejoin', anew);
+  battle.on('tick', () => { for (const u of now.keys()) if (!onField(u)) set(u, 0); });
 };
 /** The seconds between two readings of the HP by the relics that follow it (their buffs' `triggerInterval`). */
 const HP_READ = 0.25;
@@ -603,11 +600,16 @@ export const BATTLE_RELICS = Object.freeze({
       if (unit.kind === 'op' && unit.ownerId === playerId && !move) unit.skill?.gainSp(relic.values.sp, 'init');
     });
   },
-  // “永夜的窥视”: the loss can knock the operator out (buff template rogue_3_lossHP: FixedValueDamage without `_undeadable`)
-  rogue_3_relic_fight_6: (battle, h) => buffOps(battle, h, playerOps(battle, h.playerId), { own: { atk: h.relic.values.atk }, aspd: h.relic.values.aspd }, {
-    interval: 1,
-    onTick: (/** @type {{ unit: Unit }} */ { unit }) => { battle.loseHp(unit, h.relic.values.drain, { silent: true, sourceless: true, tags: ['relic:drain'] }); },
-  }),
+  // “永夜的窥视”: the loss can knock the operator out (buff template rogue_3_lossHP: FixedValueDamage without `_undeadable`);
+  // the first a second after each deployment (a global buff, `triggerInterval` 1 with `waitFirstTriggerInterval`)
+  rogue_3_relic_fight_6(battle, h) {
+    const give = (/** @type {readonly Unit[]} */ ops) => buffOps(battle, h, ops, { own: { atk: h.relic.values.atk }, aspd: h.relic.values.aspd }, {
+      interval: 1,
+      onTick: (/** @type {{ unit: Unit }} */ { unit }) => { battle.loseHp(unit, h.relic.values.drain, { silent: true, sourceless: true, tags: ['relic:drain'] }); },
+    });
+    give(playerOps(battle, h.playerId));
+    onDeploy((u) => give([u]))(battle, h);
+  },
   // 铁卫-垒沙: counted at every hit, whoever's operators stand on the field (buff template rogue_3_relic_book_5, ON_TAKE_DAMAGE:
   // AssignProfessionCntToBlackboard goes through all the characters there); after what changes the hit's type
   rogue_3_relic_book_5(battle, { playerId, relic: { values: v } }) {
@@ -661,27 +663,28 @@ export const BATTLE_RELICS = Object.freeze({
   // 荣耀绶带
   rogue_1_relic_q33: following((u) => u.blocking.length === 1, (v) => directMods({ atk: v.atk }), isUnit),
   // 鸣脊兽: a look a second from the deployment on (global buff rogue_5_attack_speed_up_not_in_skill, `triggerInterval` 1, the
-  // first at once), a step at each while the skill has no effect, all lost as a skill ends and at a new deployment; a
-  // unit without a skill has none in effect
+  // first on the buff's first tick), a step at each while the skill has no effect, all lost as a skill ends and at a new
+  // deployment, a 【移动】 too; a unit without a skill has none in effect
   rogue_5_relic_legacy_156(battle, h) {
-    /** @type {Map<Unit, { steps: number, wait: number }>} */
-    const ramps = new Map(); // `wait`: the seconds to the next look
-    battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
-      if (takesBuff(unit) && unit.ownerId === h.playerId && !(move && ramps.has(unit))) ramps.set(unit, { steps: 0, wait: 0 });
-    }, { priority: 1 });
-    battle.on('rejoin', ({ unit }) => { if (ramps.has(unit)) ramps.set(unit, { steps: 0, wait: 0 }); });
-    battle.on('skillEnd', ({ unit }) => { const ramp = ramps.get(unit); if (ramp) ramp.steps = 0; });
-    battle.on('tick', ({ dt }) => {
-      for (const [u, ramp] of ramps) {
-        if (!onField(u) || switching(u)) continue;
-        if (ramp.wait <= 1e-6) {
-          ramp.wait += 1;
-          if (!skillAffects(u)) ramp.steps = Math.min(h.relic.values.t, ramp.steps + 1);
-        }
-        ramp.wait -= dt;
-      }
-    }, { priority: 1 });
-    following((u) => ramps.get(u)?.steps ?? 0, (v, s) => ({ aspd: v.aspd * s / v.t }), takesBuff)(battle, h);
+    /** @type {Map<Unit, number>} */
+    const steps = new Map();
+    battle.on('deploy', ({ unit }) => { steps.delete(unit); }, { priority: 1 });
+    onDeploy((u) => {
+      let wait = 0; // the seconds to the next look
+      steps.set(u, 0);
+      battle.addBuff(u, {
+        key: `relic:${h.relic.id}:look`, refresh: 'replace',
+        onTick: (/** @type {{ dt: number }} */ { dt }) => {
+          if (wait <= 1e-6) {
+            wait += 1;
+            if (!skillAffects(u)) steps.set(u, Math.min(h.relic.values.t, (steps.get(u) ?? 0) + 1));
+          }
+          wait -= dt;
+        },
+      });
+    }, takesBuff)(battle, h);
+    battle.on('skillEnd', ({ unit }) => { if (steps.has(unit)) steps.set(unit, 0); });
+    following((u) => steps.get(u) ?? 0, (v, s) => ({ aspd: v.aspd * s / v.t }), takesBuff)(battle, h);
   },
   // 墙眼: physical and Arts damage of an enemy still alive (buff template damage_resistance_by_source_in_attack_range); an
   // operator without a range has every enemy outside it; damage without a source comes from nowhere
@@ -932,32 +935,31 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('elementBurstEnd', (/** @type {{ target: Unit }} */ { target: e }) => { if (its.has(e)) for (const k of ended) battle.removeBuff(e, k); });
   },
   // 染血辞典: a hit that would knock the operator out is held at 1 HP and sets it off too, unless something else saved it
-  // (buff template rogue_6_shield_hp_ratio: ConsumeTrySetHpZeroModifier `_dontConsumeWhenUndeadable`, then its trigger)
+  // (buff template rogue_6_shield_hp_ratio: ConsumeTrySetHpZeroModifier `_dontConsumeWhenUndeadable`, then its trigger);
+  // the looks at the HP count from the operator's deployment (a global buff with `waitFirstTriggerInterval`)
   rogue_6_relic_fight_12(battle, h) {
-    const ops = playerOps(battle, h.playerId), left = new Set(ops);
-    const give = (/** @type {Unit} */ u) => { left.delete(u); guard(battle, h, u, { shield: barrierOf(h, u) }); };
+    const left = new Set(playerOps(battle, h.playerId)), look = `relic:${h.relic.id}:look`;
+    const give = (/** @type {Unit} */ u) => { left.delete(u); battle.removeBuff(u, look); guard(battle, h, u, { shield: barrierOf(h, u) }); };
     battle.on('fatal', (ev) => {
       if (ev.prevented || !left.has(ev.unit)) return;
       ev.prevented = true;
       give(ev.unit);
     }, { priority: FATAL_PRIO.later });
-    battle.every(HP_CHECK, () => { for (const u of ops) if (left.has(u) && onField(u) && u.hpRatio <= h.relic.values.hp) give(u); });
+    onDeploy((u) => {
+      if (left.has(u)) battle.addBuff(u, { key: look, refresh: 'replace', interval: HP_CHECK, onTick: () => { if (u.hpRatio <= h.relic.values.hp) give(u); } });
+    })(battle, h);
   },
   // 种植者保单: the seconds run from the deployment and from every hit, one stopped or dodged too (its
   // ON_TAKE_DAMAGE graph filters none); what is left of the last
   // 屏障 gives way to a whole one (rogue_6_char_shield_no_damage[trigger])
   rogue_6_relic_fight_8(battle, h) {
-    /** @type {Map<Unit, number>} */
-    const since = new Map(); // the operators waiting for one
-    onDeploy((u) => { since.set(u, battle.time); })(battle, h);
-    onHurt((u) => { since.set(u, battle.time); })(battle, h);
-    onVoid(battle, h, (u) => { since.set(u, battle.time); });
-    battle.on('tick', () => {
-      for (const [u, t] of since) {
-        if (!onField(u)) since.delete(u);
-        else if (battle.time - t >= h.relic.values.t - 1e-6) { since.delete(u); guard(battle, h, u, { shield: barrierOf(h, u) }); }
-      }
-    });
+    const key = `relic:${h.relic.id}:wait`;
+    const wait = (/** @type {Unit} */ u) => {
+      battle.addBuff(u, { key, refresh: 'replace', interval: h.relic.values.t, onTick: () => { battle.removeBuff(u, key); guard(battle, h, u, { shield: barrierOf(h, u) }); } });
+    };
+    onDeploy(wait)(battle, h);
+    onHurt(wait)(battle, h);
+    onVoid(battle, h, wait);
   },
 
   // Friston.P: the perfect battles since the pick (PREP_RELICS counts them)
