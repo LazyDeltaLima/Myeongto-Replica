@@ -1074,7 +1074,11 @@ async function mockRequest(t, f = {}) {
       if ([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE, PHASE.SETTLE].includes(pub.phase)) {
         const cur = store.get().match.field;
         if (S.battle?.fieldRef) S.battle.fieldRef.id = f.fieldId;
-        if (cur) store.patch('match', { field: { ...cur, fieldId: f.fieldId } });
+        // server Battle.fieldMeta: the meta of a running battle names the units standing now — the stage devices among them,
+        // whose 'spawn' events a screen still mounting has missed (the battle's first tick can come before it listens)
+        const have = new Set((cur?.units || []).map((u) => u.id));
+        const standing = (S.battle?.devices || []).filter((d) => d.deadAt == null && !have.has(d.id)).map((d) => ({ ...d }));
+        if (cur) store.patch('match', { field: { ...cur, fieldId: f.fieldId, units: [...cur.units, ...standing] } });
       } else {
         const who = f.fieldId.replace(/^n:/, '');
         if (who !== ME) {

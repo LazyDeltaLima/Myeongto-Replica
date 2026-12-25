@@ -214,11 +214,13 @@ describe('stage device tip in the browser', { skip: !ENABLED && 'set SP_E2E=1 (a
     // A repeated same-field meta can omit once-spawned devices. The screen's remembered device must also remain a
     // device in the renderer, not an unknown enemy which intercepts the tile click before the card lookup.
     const deviceId = await page.evaluate(() => globalThis.__MOCK__.S().battle.devices[0].id);
-    await page.evaluate(async () => {
-      const { net } = await import('/js/net.js');
+    // (such a meta is put in the store by hand: the mock's own g.watch answers with the standing devices, like the server)
+    await page.evaluate(() => {
       const { store } = globalThis.__MOCK__;
-      await net.request('g.watch', { fieldId: store.get().match.field.fieldId });
+      const field = store.get().match.field;
+      store.patch('match', { field: { ...field, units: field.units.filter((u) => u.kind !== 'device') } });
     });
+    await sleep(500);                                          // the screen enters the field again
     await page.waitForFunction((id) => globalThis.__SP_VIEW__?.raw?.debug.views.get(id)?.info.kind === 'device', {}, deviceId);
     const p = await at();
     await page.mouse.click(p.x, p.y);
