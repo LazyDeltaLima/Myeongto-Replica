@@ -414,6 +414,16 @@
     재능 1)는 안 난다 — 취소된 피해는 `Entity.ApplyModifier`가 거짓이라 목록이 거기서 멈춘다. 그 사이에 다른 노드가 있으면 뒤의 `AlwaysNext`에도 닿지 않는다(2026-12-13: 쏜즈 더 로드스타 S2
     `thorn2_s2_damage`는 피해 → `CreateEffect` → `AlwaysNext` → PlayAudio라 취소되면 소리도 없음 — `voidK: []`). 이런 `k`를 싣는 키트는 피해에 `voidK`(취소됐을 때의 소리: `null` 제 소리 없음, `[]` 무음)를 같이 적는다.
     재발 방지: `test/audio-void-hit.test.js`, `test/sim/void-hit-event.test.js`. [들어 보지 않음]
+  - **나는 중인 공격** (2026-12-25, 공식: `Projectile.OnHitTarget`이 투사체마다 자기 `ON_PROJECTILE_HIT`을 냄): `audio.js`는 대상마다 겨눈 공격을 모두 순서대로 들고 있다가(`aimedAttacks`,
+    치료는 `aimedHeals`), 'dmg'·'heal'이 이름 댄 공격자가 그 대상에 쏜 가장 오래된 것 하나를 착탄으로 꺼낸다. 전에는 대상마다 마지막 공격 하나만 기억해서, 탄이 나는 사이 다른 공격이 같은 대상을
+    겨누면 먼저 떠난 탄이 자기 착탄음을 잃었다: 다른 유닛의 공격이면 무음(여섯 명이 적 셋을 치는 전투 40판에서 타격 1428번 중 92번), 같은 유닛의 다른 모드 공격이면 그 모드의 소리
+    (파죰카의 타자기 S2 복사가 `p_imp_pencrossbow_d` 대신 `_h`). 고친 뒤 0번.
+    - 키트가 소리를 끈 타격(`k` `[]`)도 공격의 타격이면('dmg' 8번째 칸 `strike`가 있음) 그 공격을 꺼낸다(첸 더 던스트릭 S2 뒤 첫 평타). 버프 피해(`strike` null)는 꺼내지 않는다.
+    - 같은 순간 같은 대상의 이어지는 타격(`strike`가 더 큼, 또는 키트의 덧붙는 피해)은 다음 탄을 꺼내지 않는다. 같은 순간의 스플래시는 착탄한 그 탄의 소리다(그사이 시작한 휘두름의 것이 아님).
+    - 'atk' 없이 스스로 다시 치는 공격의 뒤 타격(레싱 S2 `MultiMeleeAttack`)은 주문마다 HIT가 난다(`AbilityStandard.OnCastOnTarget`) — 전에는 0.1초가 넘어 무음이었다.
+    - 연쇄의 튕김은 쏜 유닛이 이름 댄 피해만 받는다(`chainStruck` `by`): 그 대상으로 날아가던 다른 유닛의 탄은 그대로 남는다.
+    - 남은 것: 'atk'·'dmg'에 공격 번호가 없어, 탄이 나는 사이 같은 유닛이 같은 대상에 주는 키트 피해(`strike` null)는 그 탄의 착탄으로 잡힌다(탄 자신의 소리도 뒤이어 남).
+    재발 방지: `test/audio-shots-in-flight.test.js`, `test/audio-diy-pick-sounds.test.js` 「the 打字机 sounds its own impact」. [화면 미확인]
   - **무출처 피해** (2026-12-11): 'dmg'의 공격자 칸이 null인 피해(원소 폭발·주기 피해·처형)는 능력의 HIT이 아니라서 착탄음이 없고, 다른 유닛의 공격이 곧 낼 착탄음도 가져가지 않는다(전에는 그
     대상을 겨눈 공격의 착탄음을 피해가 먼저 내고 진짜 타격은 무음이었다 — 모피어스 S2·S3이 자기 피해를 옮길 때 착탄음의 3분의 1쯤을 잃음). 예외는 제국 아틸러리 타게티어 포탄뿐(떨어지는 순간의 피해가 포탄의 HIT). 재발 방지: 같은 파일.
   - 지연 ÷ 배속: `audio.setGameSpeed(x)`가 있으면 그 값, 없으면 휘두름 → 첫 타격의 실제 간격으로 잰 값, 그것도 없으면 전투 기본 배속 2(`SnapshotBuffer` 기본값).
@@ -853,7 +863,7 @@
     공식 클라에서 확인: 둘 다 난다. `Projectile.OnHitTarget`은 투사체 종류(`Projectile.Type`)가 2(ONLY_GRAPHIC)가 아니면 맞은 대상 자리에서 `ON_PROJECTILE_HIT`을 내고(위
     「공식 소리 신호 잇기」 `_playAudioWhenSelect`), `BattleController.CreateProjectile`은 보통 투사체를 종류 0(NORMAL)으로 만든다 — 2는 투사체를 가로챈 유닛(`TryHookProjectile`)의
     그림 사본뿐이고 그 논리 사본(1)이 HIT을 낸다. 치료라고 다른 종류가 아니다. 따로 `Entity.OnAppliedModifier`가 치료 수정치마다(`IS_CONTINUOUS` 깃발이 없으면) 그 유닛 자리에서
-    `ON_MODIFIER_HEAL`을 낸다. 이제 `audio.js _healImpact`: 치료자의 'atk'이 아군을 겨누면(`lastHealer`) 그 아군의 'heal'(e[3] = 치료자)에서 휘두름의 `d` 큐를 내고, 그 모드에 착탄
+    `ON_MODIFIER_HEAL`을 낸다. 이제 `audio.js _healImpact`: 치료자의 'atk'이 아군을 겨누면(`aimedHeals`) 그 아군의 'heal'(e[3] = 치료자)에서 휘두름의 `d` 큐를 내고, 그 모드에 착탄
     큐가 없으면 스킬의 `kd`(Mon3tr S1 `projectile_chr_monstr_s1`) — 피해의 착탄과 같은 규칙. `RangedHeal` 능력 자신의 HIT(레코드키퍼)는 2026-12-02부터 착탄이 아니라 그 'atk'에서
     낸다(위 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」; 같은 날 위디 S3 HIT의 도달 시험 `gap:`도 지움). 연쇄 치료의 튕김('chainHeal')은 HIT만(`r` 빼고)·연쇄음은 그 순간 한 번(「연쇄 공격 소리」와 같음).
     치료 공격이 겨누지 않은 치료(재능·스킬 자체의 치료·재생)는 공용음만. 보통 의료의 치료 투사체 HIT 뱅크는 공용 파일과 같아(`projectile_chr_rmedic`·`_amedic` → `p_imp_heal_n`)
@@ -1277,7 +1287,7 @@
   `e_imp_grenade_n` — 투사체 HIT 신호는 맞은 유닛마다(뱅크당 동시 2개, popOldest), 아무도 안 맞으면 무음(REACH 뱅크 없음). 공격의
   `ON_ABILITY_HIT…attack` `e_atk_energyshotcast`는 2026-12-02부터 쏠 때 그 대상에게(공격 큐 `h`, 위 「공격 소리 신호」 「원거리 능력의 HIT도 쏠 때다」) —
   그 전에는 착탄 때 맞은 유닛마다 냈다. 처음엔 포탄마다 한 번이었는데 관리자 청취 「기억보다 약함」(2026-10-22) — 파일은 EN 클라 `enmy_snd_imp_2.ab`의 원본과 같은 길이(2.54초),
-  음량은 공식 믹서 그룹(`Battle_E_NImp` 0.205). 'mortar' 공격에는 대체 `enemyHit`를 안 내고 `lastAttacker`도 안 남김(남기면 배속이 빨라 3초가
+  음량은 공식 믹서 그룹(`Battle_E_NImp` 0.205). 'mortar' 공격에는 대체 `enemyHit`를 안 내고 `aimedAttacks`에도 안 남김(남기면 배속이 빨라 3초가
   실제 2.5초 안에 지날 때 무출처 착탄 피해가 그 공격의 'd' 큐를 또 냈다). `_2`의 뱅크도 같은 파일. 확인:
   `test/local-patch-audio.test.js` 「帝国炮火先兆者」.
 - 안 한 것: 적 버프·커스텀 트리거 소리(아래 「적 버프·커스텀 트리거 소리」), `ON_BOSS_ENTER`(우리 보스엔 뱅크 없음). 적 스파인 이벤트는 위 「공격 소리 신호」의 스파인 이벤트로 남.
@@ -1352,14 +1362,14 @@
 - 원인: 아스카론 재능 「死亡拘审」의 틱(`op-ascln.js` `battle.dealDamage(unit, t, { tags: ['dot', …] })`)은 'dmg'에 공격자(그녀 id)가 실리고 'atk'가 없어,
   위 「공격 소리 신호」의 「스킬 자체 피해」로 처리됐다 — S2 중이면 `_skillImpact`가 S2 모드 착탄음 p_imp_smksndrt_h(= 그녀의 S2 공격 착탄)를 틱마다 냈다.
   그 가정(「지속 피해 틱은 공식 착탄 신호가 아님」)은 0.12초 간격 제한으로만 구현돼 있었다. 또 그 틱이 그녀가 막 공격한 대상에 오면 그 공격의 착탄 자리를
-  가져갈 수 있었다(`lastAttacker`).
+  가져갈 수 있었다(지금의 `aimedAttacks`).
 - 공식(EN 클라 버프 템플릿 + 공식 클라): 틱은 버프 `ascln_t_1[debuff]`의 ON_BUFF_TRIGGER `Nodes.DamageViaAttr`(attackType BUFF) — 그 템플릿에 PlayAudio 노드도
   `audioSignal`도 없고, `DamageViaAttr.Execute`는 피해 계산·`ApplyModifier`뿐 소리를 내지 않는다. 능력의 HIT 신호도 아니다 → **틱은 무음**.
   같은 꼴(버프 트리거 피해 노드, 소리 없음): 인디고 S2 `indigo_s_2[damage]`(DamageViaAttr), 이네스 S1 출혈 `ines_s_1[damage]`, 텍사스 디 오메르토사 S1
   `texas2_s_1[dot]`(FixedValueDamage), 언더플로우 재능 `udflow_t_1`, 엔텔레키아 재능 `etlchi_t_1[magic_dot]`.
 - 고친 것: sim 'dmg' 이벤트에 7번째 필드 = 지속 피해 틱 1(태그 `'dot'` — 우리 sim에서 持续伤害 = attackType BUFF, `professions.js`), 아니면 0
   (`server/sim/damage.js dotFlag`, `docs/rules/sim.md`·`docs/SIM.md`; 이벤트 수·전투 결과 그대로라 golden 무변화). `public/js/audio.js`는 그 틱을 착탄으로 치지 않는다
-  (공격 착탄·스플래시·스킬 착탄 모두 아님, `lastAttacker`도 안 건드림).
+  (공격 착탄·스플래시·스킬 착탄 모두 아님, `aimedAttacks`도 안 건드림).
 - 같은 경로로 함께 무음이 된 것(예전에는 그 스킬 중 틱마다 스킬 착탄음): 위 다섯 + 포덴코 S2 포자 구역·틴맨 구역(`'dot', 'zone'`)·클레멘티아 S2 소용돌이.
   포덴코·클레멘티아(2026-10-23, 클라 프리팹·`audio_data` 확인): 포덴코 S2 피해는 버프 틱이 아니라 투사체 `projectile_chr_podego_s2`가 장판 안 적을
   1초마다 다시 치는 것(`_keepAlreadyHitTime` 1.0, `_hitAfterReached`; 스킬 능력 `skchr_podego_2`의 버프는 침묵·停顿뿐) — 그 능력의 소리 뱅크는

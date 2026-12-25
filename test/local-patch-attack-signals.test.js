@@ -180,7 +180,7 @@ describe('playing them (audio.js)', () => {
     a.played.length = 0;
     a.handleBattleEvents([['skill', 1, 1]]);
     a.played.length = 0;
-    a.lastAttacker.clear(); delete a.units.get(1).lastAtkAt; delete a.units.get(1).lastImpactAt;
+    a.aimedAttacks.clear(); delete a.units.get(1).lastAtkAt; delete a.units.get(1).lastImpactAt;
     a.handleBattleEvents([['dmg', 2, 300, 'phys', 0, 1]]);
     assert.deepEqual(a.played.map((p) => p.f), ['p_imp_blackcannonlight_d.mp3'], 'S1\'s projectile impact (kd)');
     a.handleBattleEvents([['dmg', 3, 30, 'burn', 0, 1]]);
@@ -295,7 +295,7 @@ describe('enemy modes (audio.enemyMode — the renderer reports the official pre
     const [mi, mset] = Object.entries(ue.em).find(([, m]) => m.cues.length);
     const a = manager();
     a.setFieldUnits([{ id: 9, kind: 'enemy', side: 'enemy', spine: eid }, { id: 1, kind: 'op', side: 'ally', spine: 'char_102_texas' }]);
-    const strike = () => { a.played.length = 0; a.lastAttacker.clear(); a.handleBattleEvents([['swing', 9, 0.3, 'none'], ['atk', 9, 1, 'none'], ['dmg', 1, 10, 'phys', 0, 9]]); return a.played.map((p) => p.f); };
+    const strike = () => { a.played.length = 0; a.aimedAttacks.clear(); a.handleBattleEvents([['swing', 9, 0.3, 'none'], ['atk', 9, 1, 'none'], ['dmg', 1, 10, 'phys', 0, 9]]); return a.played.map((p) => p.f); };
     const base = strike();
     assert.equal(a.enemyMode(9, eid, Number(mi), 0), true);
     const moded = strike();
@@ -370,7 +370,7 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
     for (const f of ['p_atk_elecwand_h.mp3', 'p_imp_elecwand_h.mp3']) assert.ok(a.played.some((p) => p.f === f), f);
     a.handleBattleEvents([['fx', 'overload', 0, 0, { id: 1, k: 'rockr:ovs' }]]);
     assert.ok(a.played.some((p) => p.f === 'p_skill_elecwandoverload.mp3'));
-    a.played.length = 0; a.lastAttacker.clear();
+    a.played.length = 0; a.aimedAttacks.clear();
     a.handleBattleEvents([['swing', 1, 0.3, 'bolt'], ['atk', 1, 2, 'bolt', null, null, null, null, 'rockr:atko'], ['dmg', 2, 50, 'arts', 0, 1, 0, 0, null, 'rockr:hito']]);
     for (const f of ['p_atk_elecwand_s.mp3', 'p_imp_elecwand_s.mp3']) assert.ok(a.played.some((p) => p.f === f), f);
     a.played.length = 0;

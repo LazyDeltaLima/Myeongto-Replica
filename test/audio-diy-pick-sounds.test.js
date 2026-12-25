@@ -583,14 +583,15 @@ describe('선발 涤火杰西卡 / 鸿雪: S3 shell, the turn to a 机动盾牌,
     const run = (skill) => hear({ secs: 8,
       units: [{ uid: 1, diy: { slot: SLOT5, charId: SNOW, skillIndex: skill, uniEquipId: null }, row: 10, col: 3 },
         { uid: 2, kind: 'token', tokenId: TW, ownerUid: 1, row: 9, col: 3 }],
-      // (its attack trigger searches at once: its first Default bolt is off before the pass that casts its S2 copy)
-      prep: (h) => { h.spawn('e_d', { pos: [9, 5] }); for (const a of h.b.allyUnits) a.atkSearchAt = 0; } });
+      prep: (h) => { h.spawn('e_d', { pos: [9, 5] }); } });
     const tw = (r) => r.h.b.allyUnits.find((a) => a.defId === TW);
     const s1 = run(0);
     assert.ok(s1.played.includes('p_imp_pencrossbow_d'), `its Default impact (${s1.played})`);
     const s2 = run(1);
     assert.ok(tw(s2).skill.activations >= 1, 'its S2 copy cast');
     assert.equal(count(s2.played, 'p_imp_pencrossbow_h'), 1, `the S2 copy's shot (${s2.played})`);
+    // its first Default bolt is still flying when the copy's shot is aimed at the same enemy: it keeps its own impact
+    assert.ok(s2.played.indexOf('p_imp_pencrossbow_d') >= 0 && s2.played.indexOf('p_imp_pencrossbow_d') < s2.played.indexOf('p_imp_pencrossbow_h'), `the Default bolt's own first (${s2.played})`);
     const s3 = run(2);
     assert.ok(tw(s3).skill.activations >= 1, 'its S3 copy cast');
     assert.ok(s3.played.includes('p_imp_pencrossbow_s'), `the S3 mode's impact (${s3.played})`);

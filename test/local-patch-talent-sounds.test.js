@@ -181,7 +181,7 @@ describe('the audio manager', { skip: NO_DATA }, () => {
     a.setFieldUnits([{ id: 1, kind: 'op', side: 'ally', spine: 'char_249_mlyss', defId: 'x', skillIndex: 1 },
       { id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_1006_shield' },
       { id: 4, kind: 'token', side: 'ally', spine: TOKEN, defId: TOKEN }, { id: 5, kind: 'token', side: 'ally', spine: TOKEN, defId: TOKEN }]);
-    const strike = (id) => { a.played.length = 0; a.lastAttacker.clear(); a.handleBattleEvents([['swing', id, 0.3, 'bolt'], ['atk', id, 2, 'bolt'], ['dmg', 2, 50, 'arts', 0, id]]); return names(a); };
+    const strike = (id) => { a.played.length = 0; a.aimedAttacks.clear(); a.handleBattleEvents([['swing', id, 0.3, 'bolt'], ['atk', id, 2, 'bolt'], ['dmg', 2, 50, 'arts', 0, id]]); return names(a); };
     assert.deepEqual(strike(4), ['p_atk_wtrlime_n.mp3', 'p_imp_wtrlime_n.mp3'], 'Default before a copy');
     a.played.length = 0;
     a.handleBattleEvents([['fx', 'copy', 0, 0, { id: 4, src: 9, mode: 'Range', by: 1, k: 'mlyss:range' }]]);
@@ -199,7 +199,7 @@ describe('the audio manager', { skip: NO_DATA }, () => {
     a.setFieldUnits([{ id: 2, kind: 'enemy', side: 'enemy', spine: 'enemy_1006_shield' }, { id: 4, kind: 'token', side: 'ally', spine: SK, defId: SK }]);
     const looped = [];
     a._buffer = (url) => { looped.push(url.split('/').pop()); return Promise.resolve(null); };
-    const strike = () => { a.played.length = 0; a.lastAttacker.clear(); a.handleBattleEvents([['atk', 4, 2, 'none'], ['dmg', 2, 50, 'arts', 0, 4]]); return names(a); };
+    const strike = () => { a.played.length = 0; a.aimedAttacks.clear(); a.handleBattleEvents([['atk', 4, 2, 'none'], ['dmg', 2, 50, 'arts', 0, 4]]); return names(a); };
     const fx = (k, o) => a.handleBattleEvents([['fx', k, 0, 0, { id: 4, ...o }]]);
     assert.deepEqual(strike(), ['p_atk_prlfrsdr.mp3', 'p_imp_prlfrsdr.mp3'], 'Default');
     fx('tokenMode', { src: 1, mode: 'Dragon', born: 1 });
