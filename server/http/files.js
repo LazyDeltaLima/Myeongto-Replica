@@ -181,7 +181,8 @@ const stripWeak = (tag) => tag.trim().replace(/^W\//, '');
 
 /**
  * Conditional GET check (If-None-Match wins over If-Modified-Since).
- * @param {import('node:http').IncomingMessage} req @param {string} etag @param {Date} mtime
+ * @param {import('node:http').IncomingMessage} req @param {string} etag
+ * @param {Date | null} mtime null: a generated body without a modification date, If-Modified-Since is ignored (RFC 9110 §13.1.3)
  */
 export function isNotModified(req, etag, mtime) {
   const inm = req.headers['if-none-match'];
@@ -190,7 +191,7 @@ export function isNotModified(req, etag, mtime) {
     return inm.split(',').some((t) => stripWeak(t) === etag);
   }
   const ims = req.headers['if-modified-since'];
-  if (typeof ims === 'string') {
+  if (mtime && typeof ims === 'string') {
     const t = Date.parse(ims);
     if (Number.isFinite(t)) return Math.floor(mtime.getTime() / 1000) * 1000 <= t;
   }

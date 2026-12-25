@@ -12,6 +12,7 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { startServer, parseRange, acceptsGzip, parseTrustProxy } from '../server/index.js';
+import { contentTag } from '../server/http/static.js';
 import { loadData, lookup, getChess, getBond, getBand, getMode, getConfig, INDEXED_FILES } from '../server/data.js';
 import * as dataModule from '../server/data.js';
 import { CODE_ALPHABET, BOT_NAMES } from '../server/lobby.js';
@@ -519,7 +520,7 @@ describe('static http server: versioned code URLs (/b/<tag>/)', () => {
     assert.match((await httpReq(srv.port, `/b/${tag}/r/vendor/v.js`)).headers['cache-control'], /immutable/);
     assert.equal((await httpReq(srv.port, '/vendor/v.js')).headers['cache-control'], 'public, max-age=86400');
     assert.ok(html.includes('href="/fonts/fonts.css"'), 'other URLs stay as they are');
-    assert.ok(index.headers.etag.includes(tag), 'the ETag changes with the build');
+    assert.equal(index.headers.etag, contentTag(index.body), 'the ETag is of the page as sent, build tag included');
     assert.equal((await httpReq(srv.port, '/', { headers: { 'if-none-match': index.headers.etag } })).status, 304);
 
     const mod = await httpReq(srv.port, `/b/${tag}/r/js/app.js`);
@@ -544,6 +545,26 @@ describe('static http server: versioned code URLs (/b/<tag>/)', () => {
     for (const p of [`/b/${tag}/r/%2e%2e/secret.txt`, `/b/${tag}/%2e%2e/secret.txt`, `/b/${tag}/r/../../secret.txt`]) {
       const r = await httpReq(srv.port, p);
       assert.ok([400, 403, 404].includes(r.status) && !r.body.toString().includes('TOP-SECRET'), `${p} → ${r.status}`);
+    }
+  });
+
+  test('index.html changed with its size and time kept: a server started on it sends the new page', async () => {
+    const file = path.join(tmp, 'public/index.html');
+    const { atime, mtime } = fs.statSync(file);
+    const text = fs.readFileSync(file, 'utf8');
+    const before = await httpReq((await start('1')).port, '/');
+    try {
+      fs.writeFileSync(file, text.replace('/fonts/fonts.css', '/fonts/other.css'));
+      fs.utimesSync(file, atime, mtime);
+      const srv = await start('1');
+      for (const headers of [{ 'if-none-match': before.headers.etag }, { 'if-modified-since': new Date().toUTCString() }]) {
+        const r = await httpReq(srv.port, '/', { headers });
+        assert.equal(r.status, 200, JSON.stringify(headers));
+        assert.ok(r.body.toString().includes('/fonts/other.css'));
+      }
+    } finally {
+      fs.writeFileSync(file, text);
+      fs.utimesSync(file, atime, mtime);
     }
   });
 

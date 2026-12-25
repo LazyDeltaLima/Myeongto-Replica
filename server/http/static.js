@@ -24,6 +24,7 @@
 
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { MEDIA_PREFIX } from '../../shared/media.js';
 import { ROOT, noopLog } from './config.js';
 import { sendError, sendJson } from './common.js';
@@ -47,6 +48,14 @@ import { getSimData } from './sim/simdata.js';
 export function getData() { return getSimData() || {}; }
 export function resetData() {}
 `;
+
+/**
+ * The ETag of a body this server generates (/data.js, the versioned index.html): a hash of the bytes, taken once when
+ * the body is made. Such a body has no modification date of its own — what writes it is server code — so it is sent
+ * without Last-Modified and only If-None-Match revalidates it.
+ * @param {Buffer} body
+ */
+export const contentTag = (body) => `"${createHash('sha1').update(body).digest('hex').slice(0, 16)}"`;
 
 // ---------------------------------------------------------------------------------------------------
 // Static file handler
@@ -73,10 +82,12 @@ export function createStaticHandler({ publicDir, dataDir, sharedDir, simDir = pa
     { prefix: '/', name: 'public', dir: path.resolve(publicDir) },
   ];
   const shimBody = Buffer.from(DATA_SHIM_JS);
-  const shimTag = `"shim-${shimBody.length.toString(16)}"`;
+  const shimTag = contentTag(shimBody);
   const gzipCache = new GzipCache();
   const indexPath = path.join(path.resolve(publicDir), 'index.html');
   const versioning = versionedUrls();
+  /** @type {IndexCache} */
+  const indexCache = { key: '', body: Buffer.alloc(0), etag: '' };
 
   return async function serveStatic(req, res, rawPath, query) {
     let decoded;
@@ -93,7 +104,7 @@ export function createStaticHandler({ publicDir, dataDir, sharedDir, simDir = pa
     if (decoded === '/data.js') {
       /** @type {Record<string, string | number>} */
       const headers = { 'Content-Type': MIME['.js'], 'Cache-Control': versioned ? IMMUTABLE_CACHE : 'no-cache', ETag: shimTag, 'Content-Length': shimBody.length };
-      if (isNotModified(req, shimTag, new Date(0))) { delete headers['Content-Length']; res.writeHead(304, headers); res.end(); return; }
+      if (isNotModified(req, shimTag, null)) { delete headers['Content-Length']; res.writeHead(304, headers); res.end(); return; }
       res.writeHead(200, headers);
       res.end(req.method === 'HEAD' ? undefined : shimBody);
       return;
@@ -178,7 +189,7 @@ export function createStaticHandler({ publicDir, dataDir, sharedDir, simDir = pa
       }
       return;
     }
-    if (absPath === indexPath && versioning && await serveVersionedIndex(req, res, absPath, stat)) return;
+    if (absPath === indexPath && versioning && await serveVersionedIndex(req, res, absPath, stat, indexCache)) return;
     await serveFile(req, res, absPath, stat, mount.name, segments, query, gzipCache, log, versioned);
   };
 }
@@ -190,20 +201,28 @@ export function createStaticHandler({ publicDir, dataDir, sharedDir, simDir = pa
  */
 export const versionIndexHtml = (html, tag) => html.replace(/(\s(?:src|href)=")\/(js|css|vendor)\//g, `$1/b/${tag}/r/$2/`);
 
+/** The versioned index.html last made, and what it was made from. @typedef {{ key: string, body: Buffer, etag: string }} IndexCache */
+
 /**
  * index.html with its /js/, /css/ and /vendor/ entries (the module script, modulepreloads, prefetches, stylesheets) under
  * /b/<tag>/r/, where the modules' relative imports of public/vendor resolve (the import map stays: no module uses it); false
- * when there is no tag (nothing readable), and the caller serves the file as it is.
+ * when there is no tag (nothing readable), and the caller serves the file as it is. Made again only when the file or the
+ * tag changes.
  * @param {import('node:http').IncomingMessage} req @param {import('node:http').ServerResponse} res
  * @param {string} absPath @param {import('node:fs').Stats} stat
+ * @param {IndexCache} cache
  */
-async function serveVersionedIndex(req, res, absPath, stat) {
+async function serveVersionedIndex(req, res, absPath, stat, cache) {
   const tag = buildTag();
   if (!tag) return false;
-  const etag = `"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}-${tag}"`;
-  const headers = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', ETag: etag, 'Last-Modified': stat.mtime.toUTCString() };
-  if (isNotModified(req, etag, stat.mtime)) { res.writeHead(304, headers); res.end(); return true; }
-  const body = Buffer.from(versionIndexHtml(await fsp.readFile(absPath, 'utf8'), tag));
+  const key = `${stat.size}\0${stat.mtimeMs}\0${tag}`;
+  if (cache.key !== key) {
+    const made = Buffer.from(versionIndexHtml(await fsp.readFile(absPath, 'utf8'), tag));
+    Object.assign(cache, { key, body: made, etag: contentTag(made) });
+  }
+  const { body, etag } = cache;
+  const headers = { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', ETag: etag };
+  if (isNotModified(req, etag, null)) { res.writeHead(304, headers); res.end(); return true; }
   res.writeHead(200, { ...headers, 'Content-Length': body.length });
   res.end(req.method === 'HEAD' ? undefined : body);
   return true;

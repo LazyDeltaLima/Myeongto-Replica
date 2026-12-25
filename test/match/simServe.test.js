@@ -4,6 +4,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer, DATA_SHIM_JS } from '../../server/index.js';
+import { contentTag } from '../../server/http/static.js';
 import * as simdata from '../../server/sim/simdata.js';
 
 let srv = null;
@@ -36,6 +37,11 @@ test('/sim/ serves the simulation modules read-only; nothing else of server/ is 
   assert.match(DATA_SHIM_JS, /from '\.\/sim\/simdata\.js'/, 'the stand-in reads the data injected into the sim');
   const again = await get('/data.js', { 'if-none-match': shim.headers.get('etag') });
   assert.equal(again.status, 304);
+  // the validator is of the bytes: a stand-in changed at the same length is a new one for the browser
+  const body = Buffer.from(DATA_SHIM_JS);
+  assert.equal(shim.headers.get('etag'), contentTag(body));
+  assert.notEqual(contentTag(Buffer.from(DATA_SHIM_JS.replace('{}', '[]'))), contentTag(body));
+  assert.equal((await get('/data.js', { 'if-modified-since': new Date().toUTCString() })).status, 200, 'no modification date to compare');
 });
 
 test('simdata: setSimData injects the default source (browser path) and getSimData serves it', async () => {
