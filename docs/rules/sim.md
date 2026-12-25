@@ -2114,7 +2114,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   그 자리에서 끝난다. 끝난 까닭과 상관없이 그 스킬의 쿨다운이 **그때부터** 처음부터 다시 돌고, 쓴 SP는 돌려받지 않으며, 일반 공격의 쿨다운은 시전 시작에 건 간격 그대로다(`resetMain`이면 다시) — 일반 공격과 달리 환불이 없다.
   끊긴 시전과 같은 끝이라 남은 시전만큼 서 있지 않는다. 키트의 타격이 `NO_TARGET`을 돌려주면 `enemies/helpers.js strikeOver`가 자료의 `noT`를 보고 끝낸다. '갑주를 베는 검'·'갑주를 부수는 해머'(`enemy_9014_acstma`·`enemy_9015_acstmb`)의 던지기는 대상을 시전 시작에 고르게 고쳤다.
   부패한 기사(`enemy_1513_dekght`)의 `ChargeAttack`은 저지 유닛이 먼저 쓰러지면 내려치지 않고, 폭탄새(`enemy_1040_bombd`)의 `boomb`은 폭탄이 떠나기 전에 대상이 사라지면 떨어뜨리지 않고 다음 시전까지 폭탄을 들고 있다(한 번뿐인 횟수는 끊긴 시전처럼 안 쓴다). 검은 뿔의 루울은 돌진 중 대상이 쓰러지는 틱에 이미 끊긴다(`_interuptIfTargetDead`).
-  전에는 시전이 끝까지 갔다. 가상적: 관·가상적: 현의 연주(시전 끝을 키트가 제 시계로 센다)와 래트킹 `Mark`(병렬 묶음)는 아직 끝까지 간다 [추정·미조사: 병렬 묶음은 자식이 모두 대상 없이 끝날 때 묶음이 언제 끝나는지 안 읽음, 두 연주는 끝낼 길이 키트에 없음].
+  전에는 시전이 끝까지 갔다.
+  - **병렬 묶음**(`AbilityParallelGroup._OnSubAbilityFinished`): 자식이 하나 끝날 때마다 남은 수를 줄이고 마지막 자식이 끝날 때 묶음이 그 까닭으로 끝난다(`_finishAllAbilitiesIfOneFinish`가 꺼진 묶음). 래트킹(`enemy_1509_mousek`) `Mark`는 두 자식의 타격 프레임이 같아 두 유닛이 모두 사라졌으면
+    타격에서 시전이 끝나고, 하나만 사라졌으면 끝까지 간다. 타격 때 제 유닛이 사라진 자식은 표식을 시작하지 않는다(`GloballUniqueBuffAbility.OnSpellStart`는 대상을 쳤을 때만 `m_startCheck`를 켬; 스킬은 `_maxTriggerTime` 1이라 다시 시전하지 않음). 전에는 두 표식이 언제나 붙었다.
+  - **제 공격 고리를 도는 보스**(`bosses.js ownAttackTurn` — 가상적: 관·가상적: 현·'사미의 의지'): 시전을 엔진의 것(`castLeft`)으로 센다. 관·현(`enemy_9021_acduml`·`enemy_9022_acdumm`)의 연주는 타격(관은 세 번 저마다) 때 시전 시작에 고른 여음이 모두 사라졌으면 끝난다. 전에는 키트가 제 시계로 세어 끝까지 갔다.
+    두 보스의 일반 공격도 쏘는 때(관은 세 발 저마다) 대상이 사라졌으면 끝나고 쿨다운을 돌려받는다: 공격이 `AbilitySelectableGroup`이라 자식의 TARGET_DEAD를 제 끝으로 받고 제 타격 수는 0이라 늘 「타격 전」이다(`Ability.FinishIfNot`·`CheckAtPreCastPhase`, `_clearInternalCooldownWhenFinish`는 자식의 쿨다운을 비움).
+    이 공격의 찾기는 매 틱이다(모드 트리거가 `AlwaysTrigger`, 묶음은 자식 트리거를 강제로 찾음 — `AbilityConfigs.TryCastToTarget`). '사미의 의지'의 공격 트리거는 제 주기(3틱)로 찾는다.
+  - **'즈자이'의 방벽**(`enemy_1517_xi` `ShieldBurst`·`ShieldBurstReborn`, 2026-12-25): 트리거가 폭발과 같은 선택자(제 둘레 `range_radius`, 지상만)를 찾으므로 폭발 범위에 지상 유닛이 있을 때만 시전한다. 능력은 대상 없음을 허용해 시전 중 모두 떠나도 끝까지 간다. 전에는 아무도 없어도 시전했다.
+  - **전선 개척자 `PowerHit`**(`enemy_1406_chghmr`, 규정): 트리거는 표식만 묻지만 저지되지 않았을 때는 시전하지 않는다 — 모드에 `_combat`만 있고 `_attack`이 없어 공격 차례가 오지 않는다(`AttackWrapper.get_isValid` → `Unit.get_hasAttack`). 저지됐을 때의 대상은 저지 유닛이다(`CombatWrapper.StartCombat`).
   재발 방지: `test/content/enemy-skill-trigger.test.js`.
 - **침묵** (2026-12-13, 관리자 결정 2026-12-13 — 공식 클라에서 확인: `EnemySkill.CheckAvailable`은 `_ignoreSilence`가 아니면 `isSilencedOrStunned`를 본다): 적 스킬
   (프리팹 `Skills/<이름>`의 `EnemySkill`)을 침묵이 막는지는 도감 줄의 SILENCE 표시가 아니라 그 프리팹의 `_ignoreSilence`가 정한다. 추출이 읽어(`attack_timing.py
@@ -2193,8 +2200,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     끝 1.367초 — 이벤트 없음), 흑운 전탄 발사 1초(순차 묶음: 버프 능력 1틱 + `Skill_2` 0.933초), 총 [최종 처벌] 1틱, 관 [열관의 연주] 1.533초(세 발은 거기서 0.25초 간격),
     현 [단현의 연주] 2.033초, 알리스테어 [왕권 호령] 0.9초·[척퇴] 4.3초, '사미의 의지' `Doom` 2초, 기계 `SommonSquad` 2초·`LaunchArmor` 2.5초(10초 시전에 늘린 `B_Skill_2`의
     0.833초)·`SkSummonArmor` 2.5초(`A_Skill_2` 끝), 고치 `Net` 1.033초·【비참한 비】 1.833초(자식 클립 끝), 지느러미 `Discharge` 2.433초. SP로 시전하는 것(관·현·알리스테어
-    [왕권 호령]·기계 `SommonSquad`·`SkSummonArmor`)은 SP를 시전 시작에 쓰고 효과만 그 프레임에 낸다(`bosses.js atSpell` — 엔진의 `atStrike`와 같은 판정; 관·현은 키트 제
-    공격 고리로 시전해(`ownAttackTurn`) `castLeft`가 없으므로 시전 기록의 `until`로 끝남을 본다).
+    [왕권 호령]·기계 `SommonSquad`·`SkSummonArmor`)은 SP를 시전 시작에 쓰고 효과만 그 프레임에 낸다(`bosses.js atSpell` — 엔진의 `atStrike`와 같은 판정).
     채널·투사체 기다림(2026-11-20 옮김): 시작에 할 일이 있는 키트는 `atStrike`를 함수로 주고(`fire`가 시작 — 시전 동안의 `BuffDuringCasting`·처음 고른 대상, 함수가 주문)
     엔진이 같은 판정으로 부른다. 투사체를 기다리는 `RangedAttack`도 주문(발사)은 같은 프레임이고 기다림은 그 뒤다(`RangedAttack`은 `<OnWaitForPostDelay>`만 덮어씀). 강화 석궁 기습자
     `CrossAttack` 1.467초(드러남은 시작; 이전 PRTS 「蓄力1.4s」, 그 사이 침묵에도 안 쐈음 [가정이었음] — 침묵은 시전을 끊지 않음), W `C4` 0.6초, 함락의 제사장 `ChainBuff` `Skill`의
@@ -4479,7 +4485,7 @@ hidden-boss_10-pair·unite-2·unite-3-wide, matches coop2-NORMAL-3·coop8-HARD-3
   시전하고, 시전할 때 SP가 0으로 돌아간다. 전에는 넷 다 스킬이 공격과 따로(즉시) 나갔다.
 - 근거: 공식 클라 `Enemy.AttackWrapper.SearchTarget`이 일반 공격 준비 때 SP 포함 `EnemySkill.CheckAvailable`을 통과한 스킬을 일반 공격 대신 시전(위 「적 스킬 = 일반 공격
   차례」, 공식 클라에서 확인). 네 스킬 모두 프리팹 가족 3(ATTACK·COMBAT). upstream의 `ATTACK_SKILL_CLIP` 상수는 받지 않았다 — 우리는 시전 길이를 이미 `skillCast` 데이터에서 읽는다.
-- 그대로 둔 것: [자연의 요동]은 클립이 없어 시전 길이 0(`skillCast.lasso`에 `dur` 없음). 즈자이(적)의 대상 조건(upstream `b0faa58b` `leaders.js`)은 받지 않았다(클라 확인 필요).
+- 그대로 둔 것: [자연의 요동]은 클립이 없어 시전 길이 0(`skillCast.lasso`에 `dur` 없음). 즈자이(적)의 대상 조건(upstream `b0faa58b` `leaders.js`)은 그때 받지 않았고, 2026-12-25 공식 클라에서 확인해 넣었다(「적 스킬 = 일반 공격 차례」 '즈자이'의 방벽).
 - 테스트: 「假想敌：管: 【裂管之奏】 takes the turn…」, 「“萨米的意志”: 自然涌动 takes the turn…」, 「阿利斯泰尔: 王权号令 with full SP waits…」(공격 차례 사이가 공격 간격보다
   짧지 않음), 옛 시험은 「준비 뒤 다음 공격 차례」로 고침(관 [열관의 연주], '사미의 의지' [자연의 요동]·Doom; `test/local-patch-hud.test.js`의 관 SP 시험은 50초 전
   시전 없음만 봄).

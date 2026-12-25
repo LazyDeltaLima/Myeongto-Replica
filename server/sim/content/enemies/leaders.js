@@ -262,16 +262,21 @@ function kitLeaderMisc(key, ab, e) {
       // DoCastOnTargets → OnCastOnTarget): the unit its selector took as the cast began (`_selectTargetTiming` 0), if it is
       // still alive on the field — fx 'enemySkillHit' { id, ability, sub: the child (its `.<k>`), tgt }, the sound of
       // battle.ON_ABILITY_HIT.Mark.1 (MaxHpAsc's; MaxHpDes's .2 has no bank). The mark moving later signals nothing.
+      // A child whose unit is gone by its spell ends there (no `_allowNoTarget`) and never marks anyone
+      // (`GloballUniqueBuffAbility.OnSpellStart` starts its check only when the spell found its target); the group ends as
+      // the last of its children does — both gone, the cast is over at the spell. Until 2026-12-25 both marks came anyway.
       const mA = uniqueBuff('ab:mousekMark[a]', 'buff:mousek_mark[a]', lowest), mB = uniqueBuff('ab:mousekMark[b]', 'buff:mousek_mark[b]', highest);
       const M = { marked: false };
       const mark = skill(mk, (b, e2) => {
         M.marked = true;
         const subs = (mk.cast && mk.cast.subs) || [];
         const picks = [lowest(b, e2), highest(b, e2)];
+        let ended = 0;   // the children that ended at their spell
         [mA, mB].forEach((m, i) => atCastEvent(b, e2, mk, () => {
-          m.start();
           const t = picks[i];
-          if (t && t.alive && t.deployed) b.fx('enemySkillHit', { x: t.x, y: t.y, id: e2.id, ability: mk.name, sub: i + 1, tgt: t.id });
+          if (!t || !t.alive || !t.deployed) return ++ended === picks.length ? NO_TARGET : undefined;
+          m.start();
+          b.fx('enemySkillHit', { x: t.x, y: t.y, id: e2.id, ability: mk.name, sub: i + 1, tgt: t.id });
         }, subs[i] ? castStrikeAt(e2, subs[i], mk.bb) : null));
         // the unit MaxHpAsc's Skill_1 turns to as the cast starts (`_faceToTarget`: the input target, its trigger's pick);
         // MaxHpDes faces front (`_faceToFront`, the data's `face` 3 — not read by the view)
@@ -912,8 +917,13 @@ function kitXi(ab) {
       if (s2) s2.left = s2.icd;
     },
   });
-  const s1 = skill(sb, burst(sb), { avail: () => !P.form2, atStrike: sb ? blast(sb) : null });
-  const s2 = skill(sb2, sb2 ? burst(sb2) : null, { avail: () => P.form2, atStrike: sb2 ? blast(sb2) : null });
+  // cast with a unit in the burst's circle: its trigger is a SelectorTrigger on the selector the burst takes (`_targetMotion` 1,
+  // ground only; the ability itself allows no target, so one that leaves meanwhile does not end it). Until 2026-12-25 cast
+  // whoever was near
+  /** @param {AbSkill} s @returns {AbFn} */
+  const inBurst = (s) => (b, e) => targetsNear(b, e, s.bb.range_radius ?? 0).some((u) => !u.isFlying);
+  const s1 = skill(sb, burst(sb), { avail: () => !P.form2, cond: sb ? inBurst(sb) : null, atStrike: sb ? blast(sb) : null });
+  const s2 = skill(sb2, sb2 ? burst(sb2) : null, { avail: () => P.form2, cond: sb2 ? inBurst(sb2) : null, atStrike: sb2 ? blast(sb2) : null });
   // a cut cast (a stun, freeze …: content/enemies.js onSkillCut) takes the barrier with it, without the burst — its layers
   // are the skill's BuffDuringCasting, cleared as the cast finishes for any reason (`OnCastFinish` → `_ClearBuffs`)
   const dropBarrier = (/** @type {Battle} */ b, /** @type {Unit} */ e) => { for (const l of XI_LAYERS) b.removeBuff(e, `ab:xiShield[${l}]`); };

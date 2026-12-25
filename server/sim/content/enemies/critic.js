@@ -156,7 +156,8 @@ function kitLinePusher(ab) {
         setMark(b, e, false);
         b.removeBuff(e, BUFF);
       });
-    // the selector asks for the mark alone; the block is what gives the ability its target, not a search that spends the period
+    // the selector asks for the mark alone, and the ability's target is the blocker (`CombatWrapper.StartCombat`); unblocked
+    // it is never cast: its mode has a `_combat` ability and no `_attack` (`AttackWrapper.get_isValid` asks `Unit.hasAttack`)
     }, { avail: (b, e) => !!e.blockedBy, cond: () => P.mark }),
     onCut(b, e) { b.removeBuff(e, BUFF); },
   } : null];

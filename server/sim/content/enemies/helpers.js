@@ -803,11 +803,13 @@ function chanStrikeAt(cast, len) {
 export const NO_TARGET = Object.freeze({ noTarget: true });
 
 /** Whether the ability that strikes in cast `c` goes on with no target (`noT`; a sequence's last child, a selectable group's
- * first; a buff ability and a parallel group always do here). @param {AbCastRec} c @returns {boolean} */
+ * first; a parallel group when a child does — it ends as its last child finishes, `AbilityParallelGroup._OnSubAbilityFinished`;
+ * a buff ability always does). @param {AbCastRec} c @returns {boolean} */
 const strikesAnyway = (c) => {
   const subs = c.subs || [];
   if (c.kind === 'seq') return !subs.length || strikesAnyway(subs[subs.length - 1]);
   if (c.kind === 'sel') return !subs.length || strikesAnyway(subs[0]);
+  if (c.kind === 'par') return !subs.length || subs.some(strikesAnyway);
   return !!c.kind || !!c.noT;
 };
 
@@ -864,9 +866,8 @@ export function multiHitsAt(e, s, times = null) {
 export function atMultiHits(b, e, s, fn, { times = null, atFirst = false } = {}) {
   const at = multiHitsAt(e, s, times);
   if (!atFirst) { at.forEach((t, i) => atCastEvent(b, e, s, () => fn(i), t)); return; }
-  // (still this cast: a cut clears `ab.casting` (content/enemies.js onSkillCut); a cast a kit's own attack loop plays
-  // (ownAttackTurn) has no `castLeft` — its time is `until`; a skill cast on its own cooldown, no attack-slot cast, is cut
-  // only by the enemy's death, as castSkill's `atStrike`)
+  // (still this cast: a cut clears `ab.casting` (content/enemies.js onSkillCut); a skill cast on its own cooldown, no
+  // attack-slot cast, is cut only by the enemy's death, as castSkill's `atStrike`)
   const k = e.mem.ab && e.mem.ab.casting;
   const on = () => e.alive && (!k || (e.mem.ab.casting === k && b.time <= k.until + 1e-6));
   if (strikeOver(b, e, s, fn(0))) return;

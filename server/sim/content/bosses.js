@@ -86,7 +86,7 @@
 import { MOVE_SCALE, ROWS, COLS, ALLY_COLLIDER_RADIUS, TICK } from '../constants.js';
 import { GEO } from '../../../shared/constants.js';
 import { aggroCmp, areaSelectable, staysStill } from '../targeting.js';
-import { attackWindup, enemyAttackFrom, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.js';
+import { attackSearch, attackWindup, enemyAttackFrom, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.js';
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
@@ -308,8 +308,7 @@ function atSpell(b, e, s, fn) {
   // (castStrikeAt's null — a parallel group, a sequence after a projectile — compares as no frame, like 0)
   const at = k && k.a && k.a.name === s.name ? /** @type {number} */ (castStrikeAt(e, s.cast, s.bb)) : 0;
   if (!(at > 1e-9)) { run(); return; }
-  // (still this cast: a cut clears `ab.casting` (content/enemies.js onSkillCut); a cast a kit's own attack loop plays
-  // (ownAttackTurn without `engineCast`) has no `castLeft` — its time is `until`)
+  // (still this cast: a cut clears `ab.casting` — content/enemies.js onSkillCut)
   b.after(at - 1e-9, () => { if (e.alive && e.mem.ab.casting === k && !e.castSwing && b.time <= k.until + 1e-6) run(); }, { owner: e });
 }
 const EQUIP_KEYS = Object.freeze(['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand']);
@@ -544,23 +543,20 @@ function aspdFloor(b, e, extra = 0) {
  * ai.js enemySkillSlot → enemies.js onSkillSlot; docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 — the client's
  * `Enemy.AttackWrapper.SearchTarget` looks at the skills before the normal attack). A skill cast in its place puts the
  * loop's next attack `atkCd` later (its accumulator `P[acc]` counts up to the attack interval) and not before the cast
- * has played out (`P.castEnd`). True = a skill took the turn. `engineCast`: the cast is the engine's (`castLeft`, as
- * ai.js enemySkillSlot sets it) — it stands, a stun / freeze / 浮空 cuts it (ai.js cutEnemySwing → enemySkillCut) and an
- * open cast ends with its projectile (content/enemies.js projCastOver); the loop then waits on `castLeft`, not `castEnd`.
- * @param {Battle} b @param {Unit} e @param {{ [key: string]: unknown, castEnd: number }} P the kit's state @param {string} acc @param {{ engineCast?: boolean }} [opts]
+ * has played out: the cast is the engine's (`castLeft`, as ai.js enemySkillSlot sets it) — it stands, a stun / freeze /
+ * 浮空 cuts it (ai.js cutEnemySwing → enemySkillCut), a strike that finds nobody ends it (enemies/helpers.js strikeOver) and
+ * an open cast ends with its projectile (content/enemies.js projCastOver). `found`: whether the loop's attack trigger found
+ * a target this tick. True = a skill took the turn.
+ * @param {Battle} b @param {Unit} e @param {{ [key: string]: unknown }} P the kit's state @param {string} acc @param {boolean} found
  */
-function ownAttackTurn(b, e, P, acc, { engineCast = false } = {}) {
+function ownAttackTurn(b, e, P, acc, found) {
   if (!b._hooks.enemySkillSlot) return false;
-  /** @type {{ enemy: Unit, cast: { dur: number, atkCd?: number } | null }} */
-  const c = { enemy: e, cast: null };
+  /** @type {{ enemy: Unit, found: boolean, cast: { dur: number, atkCd?: number } | null }} */
+  const c = { enemy: e, found, cast: null };
   b.emit('enemySkillSlot', c);
   if (!c.cast) return false;
   P[acc] = e.s.interval - (c.cast.atkCd ?? e.s.interval);
-  const dur = c.cast.dur > 0 ? c.cast.dur : 0;
-  if (engineCast) {
-    enemyCastStand(b, e, dur);
-    P.castEnd = -Infinity;
-  } else P.castEnd = b.time + dur;
+  enemyCastStand(b, e, c.cast.dur > 0 ? c.cast.dur : 0);
   return true;
 }
 
@@ -1466,7 +1462,13 @@ function pipeBurst(b, e, at, r, kind) {
  * attack without one). The attack is a swing as the engine's (ai.js enemyAttack; its record `wait` 1, `face` 1 — the
  * prefab's attack ability): it turns to its target as it starts (the 'swing' 6th field — ai.js turnByEvent, the view's
  * render/face-turn.js faceEvent: the side its muzzle shoots from) and plays its Attack clip, the first shot at the clip's
- * OnAttack frame (attackWindup), the rest after it; a stun cuts what is left (canCast). Until 2026-12-16 it sent no swing:
+ * OnAttack frame (attackWindup), the rest after it; a stun cuts what is left (canCast). A shot whose target is gone — any of
+ * them — ends the attack there and gives its cooldown back: the ability allows no strike without a target
+ * (`AbilityStandard.DoOnHasNoTarget`), and the mode's attack is an AbilitySelectableGroup, which takes its child's
+ * TARGET_DEAD finish as its own while no spell of the group's own is counted (`Ability.UpdateCooldownWhenFinish`,
+ * `CheckAtPreCastPhase`) and clears its children's cooldowns (`_clearInternalCooldownWhenFinish`); it looks for a target
+ * every tick (its mode's trigger is an AlwaysTrigger, the group's children search forced — `AbilityConfigs.TryCastToTarget`).
+ * Until 2026-12-25 the swing ran on without the shots and the cooldown stood. Until 2026-12-16 it sent no swing:
  * the first shot left as the attack started, from the side it last stood, with no Attack clip.
  * @param {AbState} ab @param {Unit} e @param {Battle} b @param {Tpl} tpl @param {{ form: string, prefix: string }} opts @returns {EnemyAbility}
  */
@@ -1475,8 +1477,8 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
   const key = ab.tS['1.enemy_key'] ?? ECHO_KEY;
   // first strike as soon as an echo of its form exists (engine attack rule); `swing`: the attack playing — its target, its
   // shots' times from its start (`at`), how far it is (`el`) and how many have left (`k`)
-  /** @type {{ acc: number, atk: number, castEnd: number, swing: { t: Unit, at: number[], el: number, k: number } | null }} */
-  const P = { acc: 0, atk: Infinity, castEnd: -Infinity, swing: null };
+  /** @type {{ acc: number, atk: number, swing: { t: Unit, at: number[], el: number, k: number } | null }} */
+  const P = { acc: 0, atk: Infinity, swing: null };
   ab.ownAttack = true;   // its skill takes the turn of this loop's attack (ownAttackTurn)
   const summon = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     const got = branchSpawn(b2, tpl, 'summon_enemy', 0, { mods: summonMods(b2, null, key), at: { x: e2.x, y: e2.y }, fallback: () => [b2.spawnEnemy(key, { pos: [e2.y, e2.x], route: toGoal(b2, e2.x, e2.y), mods: summonMods(b2, null, key) })].filter(Boolean) });
@@ -1497,6 +1499,7 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
     if (!canCast(e2, false, b2)) { P.swing = null; return; }
     sw.el += dt;
     for (; sw.k < sw.at.length && sw.el >= sw.at[sw.k] - 1e-9; sw.k++) {
+      if (!sw.t.alive || !sw.t.deployed) { P.swing = null; P.atk = Infinity; return; }   // nobody at the strike: it ends, its cooldown back
       if (sw.k === 0) { e2.lastAttackAt = b2.time; e2.stats.attacks++; }
       shot(b2, e2, sw.t);
     }
@@ -1510,8 +1513,9 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       if (P.swing) { P.atk += dt; swingOn(b2, e2, dt); return; }   // (its cooldown runs from the swing's start)
       if (!canCast(e2, false, b2)) return;
       P.atk += dt;
-      if (P.atk < e2.s.interval || b2.time < P.castEnd - 1e-9) return;
-      if (ownAttackTurn(b2, e2, P, 'atk')) return;               // 裂管之奏 / 断弦之奏 in place of this attack
+      if (P.atk < e2.s.interval || e2.castLeft > 0) return;
+      if (ownAttackTurn(b2, e2, P, 'atk', true)) return;         // (its attack trigger is an AlwaysTrigger)
+                   // 裂管之奏 / 断弦之奏 in place of this attack
       const echoes = echoesOf(b2, form);
       const t = echoes.length ? b2.rng.pick(echoes) : allTargets(b2, e2).sort(aggroCmp)[0];   // 优先攻击…形态余音, else an operator
       if (!t) return;
@@ -1577,7 +1581,8 @@ function kitPipe(ab, e, b, tpl) {
           };
           // 1 + `_additionalTimes` 2 strikes, `_triggerDelta` 0.25 × the cast's scale apart (skillCast `times` / `delta`); a
           // cut cast ends the rest (until 2026-12-13 they flew on)
-          atMultiHits(b2, e2, s, () => { for (const echo of echoes) strike(echo); }, { atFirst: true });
+          // (one that finds none of its echoes ends the cast there: no `_allowNoTarget`)
+          atMultiHits(b2, e2, s, () => { if (!echoes.some((o) => o.alive)) return NO_TARGET; for (const echo of echoes) strike(echo); }, { atFirst: true });
         });
       },
     },
@@ -1601,6 +1606,7 @@ function kitString(ab, e, b, tpl) {
         // 확인, prefab enemy_9022_acdumm `Skills/1`; until 2026-11-21 taken at the spell
         const echoes = echoesOf(b2, 'gold');
         atSpell(b2, e2, s, () => {
+          if (!echoes.some((o) => o.alive)) return NO_TARGET;   // no `_allowNoTarget`: the cast ends there
           const ep = s.bb.ep_damage_ratio ?? 0;
           // the skill's official projectile (skills `1`.proj — projectile_enemy_acdumm, TRACE 10 tiles/s; enemies/helpers.js
           // shoot) to every gold echo, a pipeBurst as it arrives (until 2026-10-10 at the cast; until 2026-10-15 the echo took
@@ -2256,8 +2262,8 @@ function kitDeer(ab, e) {
   const shot = e.def?.proj || null;                    // projectile_enemy_smdeer (data/enemies.json proj)
   const ATK2 = T(ab, 'atk_scale_2') ?? 1;
   const speed = shot && shot.speed > 0 ? shot.speed : 5;
-  /** @type {{ low: boolean, acc: number, swing: { left: number } | null, castEnd: number, lassos: Set<{ end: () => void }>, turn?: number }} the kit's state */
-  const P = { low: false, acc: Infinity, swing: null, castEnd: -Infinity, lassos: new Set() };   // like engine attacks, the first 冰凌 comes as soon as it has a target
+  /** @type {{ low: boolean, acc: number, swing: { left: number } | null, lassos: Set<{ end: () => void }>, turn?: number }} the kit's state */
+  const P = { low: false, acc: Infinity, swing: null, lassos: new Set() };   // like engine attacks, the first 冰凌 comes as soon as it has a target
   ab.ownAttack = true;   // 自然涌动 / Doom take the turn of its 冰凌 (ownAttackTurn)
   // the ice of one column: tile k (k tiles below the top row) gets its 冰凌 k·DEER_DIST / speed s after the strike, which
   // hits DEER_SUB_LIFE s after that
@@ -2314,9 +2320,10 @@ function kitDeer(ab, e) {
         }
         if (!canCast(e2, false, b)) return;
         P.acc += dt;
-        if (P.acc < e2.s.interval || b.time < P.castEnd - 1e-9 || e2.castLeft > 0) return;
-        if (ownAttackTurn(b, e2, P, 'acc', { engineCast: true })) return;   // 自然涌动 casts while its lassos hold
-        if (!allTargets(b, e2).length) return;
+        if (P.acc < e2.s.interval || e2.castLeft > 0) return;
+        const found = attackSearch(b, e2) && allTargets(b, e2).length > 0;   // (its attack trigger, a SelectorTrigger, has its period)
+        if (ownAttackTurn(b, e2, P, 'acc', found)) return;   // 自然涌动 casts while its lassos hold
+        if (!found) return;
         P.acc = 0;   // the cooldown restarts as the swing starts (AbilityStandard.CastToTarget)
         const w = attackWindup(e2);
         // (its Attack ability faces no way, `face` 0: the 8th field 'N' — the view turns it neither now nor at the strike)

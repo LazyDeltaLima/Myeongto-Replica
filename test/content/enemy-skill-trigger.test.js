@@ -115,3 +115,91 @@ test('腐败骑士 ChargeAttack: its blocker gone before the blow, no blow falls
     if (gone) assert.equal(e.castLeft, 0, 'the cast ended');
   }
 });
+
+/** 假想敌：管 / 弦 with one “余音” of its form, stepped until its skill is cast (`skill`) or its normal attack swings. */
+function pipe(key, form, skill) {
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    defs: { chess: { t_wall: WALL }, enemies: { [key]: E[key], enemy_9023_acdums: E.enemy_9023_acdums } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+    enemies: [], units: [{ chessId: 't_wall', row: 9, col: 1 }],
+  });
+  const e = h.spawn(key, { pos: [9, 9], routeIndex: 0, mods: { speedMul: 0 } });
+  const echo = h.spawn('enemy_9023_acdums', { pos: [9, 6], routeIndex: 0, mods: { speedMul: 0 } });
+  h.step();
+  for (const o of h.b.aliveEnemies()) if (o.defId === 'enemy_9023_acdums') bossesMod.setEchoForm(h.b, o, form);
+  let swings = 0;
+  const ev = h.b._ev.bind(h.b);
+  h.b._ev = (x, ...r) => { if (x[0] === 'swing' && x[1] === e.id) swings += 1; return ev(x, ...r); };
+  const a = e.mem.ab.list.find((x) => x.name === '1');
+  a.avail = () => skill;
+  if (skill) a.left = 0;
+  for (let i = 0; i < 900 && !(skill ? e.mem.ab.casting : swings); i++) h.step();
+  return { h, e, a, echo, swings: () => swings };
+}
+
+for (const [key, form] of [['enemy_9021_acduml', 'dark'], ['enemy_9022_acdumm', 'gold']]) {
+  test(`${key} 1: every echo gone at the strike ends the cast there and its cooldown restarts`, () => {
+    for (const gone of [false, true]) {
+      const { h, e, a, echo } = pipe(key, form, true);
+      assert.ok(e.mem.ab.casting && e.castLeft > 0, 'cast as the engine\'s');
+      const s = e.mem.ab.sk['1'], t0 = h.b.time;
+      const at = enemiesMod.castStrikeAt(e, s.cast, s.bb), len = enemiesMod.castLength(e, s.cast, s.bb);
+      assert.ok(len > at + 6 * TICK);
+      if (gone) for (const o of h.b.aliveEnemies()) if (o.defId === echo.defId) h.b.kill(o, null);
+      while (h.b.time < t0 + at + 2 * TICK) h.step();
+      assert.equal(e.castLeft > 0, !gone, gone ? 'over at the strike' : 'the cast plays on');
+      if (gone) assert.ok(a.left <= a.cd + 1e-9 && a.left > a.cd - 4 * TICK, `its cooldown restarted then (${a.left} of ${a.cd})`);
+    }
+  });
+}
+
+test('假想敌：管: a normal attack whose target is gone at a shot ends there and its cooldown comes back', () => {
+  for (const gone of [false, true]) {
+    const { h, e, echo, swings } = pipe('enemy_9021_acduml', 'dark', false);
+    assert.equal(swings(), 1);
+    const n0 = e.stats.attacks;   // (one swung as it came, before its echo had its form)
+    const at = enemiesMod.castStrikeAt(e, e.def.raw.attackAnim, null);
+    if (gone) for (const o of h.b.aliveEnemies()) if (o.defId === echo.defId) h.b.kill(o, null);
+    const until = h.b.time + at + 4 * TICK;
+    while (h.b.time < until) h.step();
+    assert.deepEqual([swings(), e.stats.attacks - n0], gone ? [2, 0] : [1, 1]);   // (gone: at the operator now)
+  }
+});
+
+test('鼠王 Mark: a unit gone at the spell is not marked; both gone, the cast ends there', () => {
+  for (const dead of [0, 1, 2]) {
+    const lo = { ...WALL, id: 't_lo', stats: { ...WALL.stats, maxHp: 1e6 } };
+    const h = makeBattle({
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+      defs: { chess: { t_wall: WALL, t_lo: lo }, enemies: { enemy_1509_mousek: E.enemy_1509_mousek } },
+      kits: { t_wall: () => ({ trait: { noAttack: true } }), t_lo: () => ({ trait: { noAttack: true } }) },
+      enemies: [], units: [{ chessId: 't_wall', row: 9, col: 1 }, { chessId: 't_lo', row: 9, col: 3, uid: 2 }],
+    });
+    const e = h.spawn('enemy_1509_mousek', { pos: [9, 9], routeIndex: 0, mods: { speedMul: 0 } });
+    h.step();
+    for (let i = 0; i < 300 && e.mem.ab.casting?.a.name !== 'Mark'; i++) h.step();
+    assert.equal(e.mem.ab.casting?.a.name, 'Mark');
+    const t0 = h.b.time, s = e.mem.ab.sk.Mark, at = enemiesMod.castStrikeAt(e, s.cast.subs[0], s.bb);
+    const [low, high] = [...h.b.allies()].sort((p, q) => p.s.maxHp - q.s.maxHp);
+    if (dead > 0) h.b.kill(low, null);
+    if (dead > 1) h.b.kill(high, null);
+    while (h.b.time < t0 + at + 2 * TICK) h.step();
+    assert.equal(e.castLeft > 0, dead < 2, `${dead} gone`);
+    assert.deepEqual([!!high.findBuff('ab:mousekMark[a]'), !!high.findBuff('ab:mousekMark[b]'), !!low.findBuff('ab:mousekMark[a]')],
+      [[false, true, true], [false, true, false], [false, false, false]][dead], `${dead} gone`);
+  }
+});
+
+test('“自在” ShieldBurst: cast only with a ground unit in its circle', () => {
+  const seen = (x) => {
+    const h = makeBattle({
+      content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+      defs: { chess: { t_wall: WALL }, enemies: { enemy_1517_xi: E.enemy_1517_xi } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+      enemies: [], units: [{ chessId: 't_wall', row: 9, col: 3 }],
+    });
+    const e = h.spawn('enemy_1517_xi', { pos: [9, x], routeIndex: 0, mods: { speedMul: 0 } });
+    for (let i = 0; i < 36 / TICK; i++) { h.step(); if (e.mem.ab.casting?.a.name === 'ShieldBurst') return true; }
+    return false;
+  };
+  assert.deepEqual([seen(5), seen(9)], [true, false]);
+});
