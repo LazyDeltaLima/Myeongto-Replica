@@ -149,13 +149,14 @@ function ascalon(bb, chess, def) {
     ],
     install(battle, unit) {
       const s = selectedSkill(chess, def);
-      // AMB-X: every enemy of her range (air too) moves ×(1 + move_speed) — one slow per 阿斯卡纶 (they stack, PRTS)
+      // AMB-X: every enemy of her range (air too) moves ×(1 + move_speed) — one slow per 阿斯卡纶 (they stack, PRTS);
+      // ascln_e_tr's overrideEffectKey is buff_slowdown (render/fxstatus.js KEY_FX)
       const mx = num(moduleBb(chess).move_speed);
       if (mx < 0) {
-        const key = `ascln:ambx#${unit.id}`;
+        const key = `ascln_e_tr:${unit.id}`;
         battle.every(0.25, () => {
           if (!live(unit)) return;
-          for (const e of inRange(battle, unit)) battle.addBuff(e, { key, duration: 0.4, mods: { moveMul: Math.max(0, 1 + mx) }, source: unit });
+          for (const e of inRange(battle, unit)) battle.addBuff(e, { key, duration: 0.4, mods: { moveMul: Math.max(0, 1 + mx) }, source: unit, visible: true });
         }, { owner: unit, immediate: true });
       }
       if (s === 'skchr_ascln_2') {

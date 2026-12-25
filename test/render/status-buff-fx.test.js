@@ -250,6 +250,15 @@ describe('client: status → the official buff effect', () => {
     assert.deepEqual(names(enemy(['ab:natureWeak'], [])).sort(), ['buff_weak[limit]', 'enemy_smgia_debuff']);
   });
 
+  test('the 伏击客 AMB-X slows and 初雪 S1\'s ASPD cut draw what their client buffs name, at its own spawn point', () => {
+    for (const k of ['ethan_e_trait[slowdown]', 'miuzki_e_trait[slowdown]', 'ascln_e_tr', 'dminon_e_tr']) {
+      const w = F.wantedStatusFx(enemy([`${k}:12`, `${k}:13`], []), undefined, null, PLAYS);
+      assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['buff', 'buff_slowdown', F.OWN]], `${k}: one look for two sources`);
+    }
+    const w = F.wantedStatusFx(enemy(['slbell_s_1[aura]'], []), undefined, null, PLAYS);
+    assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['buff', 'buff_weak', F.OWN]], 'and not the common ASPD cut');
+  });
+
   test('萨尔贡 6\'s 流沙 (2026-11-14): its 迟钝 wears common_slow_01 over the head, its 束缚 common_unmovable_01 at the feet; other 减速 / 束缚 as before', () => {
     const sand = (k, fx) => enemy([k], [[k, { src: null, fx, n: 0 }]]);
     assert.deepEqual(names(sand('slow', SAND_SLOW_FX)), ['common_slow_01'], 'the slow_down template\'s [internal], not buff_slowdown');

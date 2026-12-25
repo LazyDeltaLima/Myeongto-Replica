@@ -39,14 +39,15 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     const mx = recOf().talents.find((t) => t.index === -1).bb.move_speed;
     h.run(0.5);
     for (const e of [post, kite]) {
-      const b = e.buffs.find((x) => x.key === `ascln:ambx#${u.id}`);
+      const b = e.buffs.find((x) => x.key === `ascln_e_tr:${u.id}`);
       assert.ok(b && Math.abs(b.mods.moveMul - (1 + mx)) < 1e-9, `${e.defId}: ×${1 + mx}`);
+      assert.deepEqual(h.eventsOf('status').filter((x) => x[1] === e.id && x[2] === b.key).map((x) => x[3]), [1], 'shown, once (render/fxstatus.js KEY_FX)');
     }
-    assert.ok(!far.buffs.some((x) => x.key === `ascln:ambx#${u.id}`), 'outside her range: none');
+    assert.ok(!far.buffs.some((x) => x.key === `ascln_e_tr:${u.id}`), 'outside her range: none');
     const y = arena({ sk: 0, mod: Y });
     const p2 = y.spawn('enemy_post', { pos: [10, 5] });
     y.run(0.5);
-    assert.ok(!p2.buffs.some((x) => x.key.startsWith('ascln:ambx')), 'AMB-Y: no aura');
+    assert.ok(!p2.buffs.some((x) => x.key.startsWith('ascln_e_tr')), 'AMB-Y: no aura');
   });
 
   test('A2: AMB-Y stage 3 — an enemy carrying her 死亡拘审 knocked out (by anyone) heals her hp_ratio (10 %) of max HP', () => {

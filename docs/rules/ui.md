@@ -1060,11 +1060,14 @@ index.json에 두 번들 추가 — 기존 125개 그대로), 전부 루프(`_is
 아군 隐匿 `common_stealth` [추정] · 迷彩 `common_buff_micai_01`(몸) [추정: 세 변형 중 _01].
 **약화·감속의 이펙트** (2026-12-25, 공식 클라에서 확인 — 클라 버프 표, 버프 템플릿 전부, 오퍼레이터·스킬·모듈·소환물 프리팹의 버프(EN·CN)): 공격력 감소(`attr_down[atk]`)와 이동 속도 감소에는
   공용 이펙트가 없다. 버프마다 제 `overrideEffectKey`가 있을 때만 나온다. 전에는 상태 이름만 보고 약화에 `buff_weak`, 감속에 `buff_slowdown`을 늘 그렸다(토스카·메커니스트·아스카론 S2·모스티마 재능·왕 S2 …).
-  - `buff_weak`를 부르는 버프 가운데 시뮬이 상태로 거는 것은 마운틴의 재능 '거력중권' `f12yin_t_1[reduceAtk]`와 무스 S1 `frncat_s_1[debuff]`(버프 이름이 클라 키)뿐이다. 마운틴은 약화 상태의 `fxTag`로 가린다(`fxstatus.js HINT_FX`).
-  - `buff_slowdown`: 프로스트리프 S2 `frostl_s_2[slow]`(버프 이름이 클라 키). 지에윈 S2의 감속은 제 이펙트(`SOURCE_FX.slow`).
+  - `buff_weak`를 부르는 버프 가운데 시뮬이 상태로 거는 것은 마운틴의 재능 '거력중권' `f12yin_t_1[reduceAtk]`와 무스 S1 `frncat_s_1[debuff]`(버프 이름이 클라 키)뿐이다. 마운틴은 약화 상태의 `fxTag`로 가린다(`fxstatus.js HINT_FX`). 상태가 아닌 버프로는 프라마닉스 S1의
+    공격 속도 감소 `slbell_s_1[aura]`(버프 이름이 클라 키; 공용 공격 속도 감소 이펙트가 아님).
+  - `buff_slowdown`: 프로스트리프 S2 `frostl_s_2[slow]`(버프 이름이 클라 키), 매복자 모듈 AMB-X의 범위 감속 넷 — 에단 `ethan_e_trait[slowdown]`, 미즈키 `miuzki_e_trait[slowdown]`(공식 철자), 아스카론 `ascln_e_tr`,
+    테리토리야 `dminon_e_tr`(CN 클라의 프리팹). 키트의 버프 이름은 `<클라 키>:<주인 id>`이고 `fxstatus.js KEY_FX`가 그린다: 모듈 부품 프리팹(`<코드 이름>_equip_1_*_p1`)은 바인딩 표에 없어서다. 지에윈 S2의 감속은 제 이펙트(`SOURCE_FX.slow`).
   - 방어력 감소 `defDown`은 그대로다: 이 상태를 거는 둘(스컬슈레더 `skulsr_attack`, 파죰카의 '타자기' `bgsnow_token[def_down]_1`·`_2`)이 모두 `buff_defdown`을 부른다.
   - 집착의 넝쿨(`enemy_2052_smgia`)의 자연 피해 취약(`ab:natureWeak`)은 `enemy_smgia_t_weak`가 만드는 두 버프의 것: `buff_weak[limit]`와 `enemy_smgia_debuff`(전에는 이름의 `weak`로 `buff_weak`).
-  - 재발 방지: `test/render/status-buff-fx.test.js` 「虚弱 and 噩梦」, `test/render/season-pieces-fx.test.js`(아스카론의 감속). [화면 미확인]
+  - 재발 방지: `test/render/status-buff-fx.test.js` 「虚弱 and 噩梦」·「AMB-X slows and 初雪 S1」, `test/render/season-pieces-fx.test.js`(아스카론의 감속),
+    키트가 상태를 보내는 것은 `test/content/op_ethan.test.js`·`op_dminon.test.js`·`kits_t4.test.js`·`kits_alt_t3.test.js`·`test/local-patch-diy-ascln.test.js`. [화면 미확인]
 - **클라 버프 표의 이펙트**(2026-10-31, 공식 클라에서 확인): 冻结·麻痹는 `loadFromDB` 버프라 그 모양은 클라 버프 표(BuffDB) 행의 `overrideEffectKey`다 —
   이름 맞춤을 이것으로 바꿨다. 冻结: 오퍼레이터(적의 寒冷 짝, `e2c_freeze`) `buff_frozen`(발), 적(오퍼레이터의 寒冷 짝, `c2e_freeze`) `buff_frozen_to_enemy` —
   빈 루트에 `OnPlayEmitter` 둘이 재생 순간의 이동 방식을 봐서 지상이면 `buff_frozen_to_walk`(발), 비행이면 `buff_frozen_to_fly`(몸). 예전 `buff_autochess_frozen`은

@@ -31,7 +31,8 @@ export default {
           onTick({ unit }) { unit.mem.slbellAura?.(); },
           onEnd({ unit }) { unit.mem.slbellAura?.clear(); },
         },
-        // S1 传音回响: 2 targets, every enemy in range ASPD + attack_speed (negative) while it runs
+        // S1 传音回响: 2 targets, every enemy in range ASPD + attack_speed (negative) while it runs — slbell_s_1[aura],
+        // whose overrideEffectKey is buff_weak (drawn by its key: render/fxstatus.js namedSpec)
         ...altSkills(chess, d, bb, {
           skchr_slbell_1: (s) => {
             const slow = { aspd: num(s.bb.attack_speed) };
@@ -39,7 +40,7 @@ export default {
               kind: 'duration',
               targeting: { maxTargets: Math.max(1, Math.floor(num(s.bb['attack@max_target'], num(s.bb.max_target, 1)))) },
               onStart({ battle, unit }) {
-                if (!unit.mem.slbellSlow) unit.mem.slbellSlow = aura(battle, unit, { key: 'skill:slbell_aspd', side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, mods: slow });
+                if (!unit.mem.slbellSlow) unit.mem.slbellSlow = aura(battle, unit, { key: 'slbell_s_1[aura]', visible: true, side: 'enemy', interval: 0, tiles: () => unit.rangeKeySet, mods: slow });
                 unit.mem.slbellSlow();
               },
               onTick({ unit }) { unit.mem.slbellSlow?.(); },

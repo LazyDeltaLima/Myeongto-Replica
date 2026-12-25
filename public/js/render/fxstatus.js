@@ -236,6 +236,8 @@ const BURN_BURST = keyed('ep_fire_magic_res_down', 'buff', 0.5);
 // loadFromDB) names overrideEffectKey buff_weak[limit] — a loop over the head (spawn 4). Its users here: 坚守's thorn
 // (act1autochess_bond_eff_stead[ex] CreateBuffById), 重装侦察兵 / 远眺 (enemy_tgshd_t, enemy_hummbd_t[expose] CreateBuff)
 const WEAK_LIMIT = Object.freeze(cite('weak[limit]', /** @type {FxSpec} */ (['buff', 'buff_weak[limit]', OWN])));
+/** (2026-12-25, official client) A 伏击客 AMB-X slow: the module part's aura buff of client key `key` names buff_slowdown. @param {string} key */
+const AMBX_SLOW = (key) => Object.freeze(cite(key, /** @type {FxSpec} */ (['buff', 'buff_slowdown', OWN])));
 const EROSION_DOWN = keyed('ep_water_def_down', 'buff', HEAD);
 // (each of the two keys' rows holds both prefabs: the holder picks — not by key)
 const ANGEL2_SELF = Object.freeze(/** @type {FxSpec} */ (['angel2', 'angel2_skill_2_buff_01', 0]));
@@ -362,6 +364,12 @@ export const KEY_FX = Object.freeze(/** @type {Record<string, FxSpec | readonly 
   // (2026-11-04) the 重构体's ATK aura (its Talents/1 AuraAbility prosts[atk_up], overrideEffectKey token_monstr_prosts_buff_03,
   // `_selfOption` EXCLUDE) on each ally it covers — the sim's aura buff
   'talent:monstr:prostsAtk': keyed('prosts[atk_up]', 'monstr_token', OWN),
+  // (2026-12-25, official client) the 伏击客 AMB-X slows on the enemies in range (`<client key>:<id>` in the kits op-ethan.js,
+  // op-mizuki.js, op-ascln.js, op-dminon.js): each module part's AuraAbility buff has overrideEffectKey buff_slowdown
+  'ethan_e_trait[slowdown]': AMBX_SLOW('ethan_e_trait[slowdown]'),
+  'miuzki_e_trait[slowdown]': AMBX_SLOW('miuzki_e_trait[slowdown]'),
+  'ascln_e_tr': AMBX_SLOW('ascln_e_tr'),
+  'dminon_e_tr': AMBX_SLOW('dminon_e_tr'),
   // (2026-11-06) 慕斯 S1's frncat_s_1, overrideEffectKey common_next_atk_buff: on while its attack runs (the kit's NEXT_ATK_FX)
   'skill:frncat:nextAtk': keyed('frncat_s_1', 'frncat', OWN),
   // 休谟斯 S2 精力充沛 (2026-10-24, 묶음 S11): humus_s_2[peak_1] / [peak_2] each run peak_performance with their blackboard

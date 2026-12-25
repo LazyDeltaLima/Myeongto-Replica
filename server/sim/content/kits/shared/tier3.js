@@ -170,9 +170,10 @@ function enemiesOn(battle, unit, keys, n = 0, profile = null) {
  * Tile aura: every `interval` s (0 ⇒ call the returned update() yourself, e.g. from a skill onTick) buffs the
  * units of `side` standing on `tiles()` (filter/mods per unit, mods null ⇒ skipped) and drops the buff from units
  * that left. update.clear() removes everything this aura applied. Same-key auras of several sources do not stack.
+ * `visible`: the units wearing it send its key to the view (an aura whose client buff has an effect).
  * @param {Battle} battle @param {Unit} unit
  * @param {{ key: string, side: string, tiles: () => Iterable<number> | Set<number> | null | undefined, interval?: number,
- *   active?: () => unknown, filter?: (x: Unit) => unknown, mods: Bb | null | ((x: Unit) => Bb | null) }} o
+ *   active?: () => unknown, filter?: (x: Unit) => unknown, mods: Bb | null | ((x: Unit) => Bb | null), visible?: boolean }} o
  */
 function aura(battle, unit, o) {
   /** @type {Set<Unit>} */
@@ -193,7 +194,7 @@ function aura(battle, unit, o) {
         if (!onTiles(x, set) || (o.filter && !o.filter(x))) continue;
         const mods = typeof o.mods === 'function' ? o.mods(x) : o.mods;
         if (!mods) continue;
-        battle.addBuff(x, { key: o.key, duration: dur, refresh: 'extend', mods, source: unit, tags: ['aura'] });
+        battle.addBuff(x, { key: o.key, duration: dur, refresh: 'extend', mods, source: unit, visible: !!o.visible, tags: ['aura'] });
         next.add(x);
       }
     }

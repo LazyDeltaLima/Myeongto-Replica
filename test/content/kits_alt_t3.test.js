@@ -691,12 +691,15 @@ test('3_14 初雪 S1 传音回响: 2 targets, enemies in range ASPD + attack_spe
     assert.ok(h.runUntil(() => u.skill.active, 5));
     h.step();
     for (const e of h.enemies()) approx(e.s.aspd, e.base.aspd + b.attack_speed);
+    const shown = () => h.eventsOf('status').filter((x) => x[2] === 'slbell_s_1[aura]').map((x) => [x[1], x[3]]);
+    assert.deepEqual(shown(), h.enemies().map((e) => [e.id, 1]), 'its buff is shown (render/fxstatus.js namedSpec)');
     h.run(2);
     const sa = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill);
     assert.ok(sa.length >= 1 && sa.every((c) => c.targets.length === b['attack@max_target']));
     h.runUntil(() => !u.skill.active, 30);
     h.step();
     for (const e of h.enemies()) approx(e.s.aspd, e.base.aspd, 1e-6, 'restored');
+    assert.deepEqual(shown().slice(3).sort(), h.enemies().map((e) => [e.id, 0]).sort(), 'shown to its end, once');
     done(h);
   }
 });

@@ -366,7 +366,8 @@ test('水月: 创伤性癔症 50 % arts to the lowest-HP target; S2 +1 target & 
   const g = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: 'chess_char_4_09_b', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 5] }], timeLimit: 10, hooks: [] });
   g.run(0.5);
   const mv = D('chess_char_4_09_b').talents.find((t) => !t.name && t.bb.move_speed).bb.move_speed;
-  approx(g.enemies()[0].findBuff(`mizuki:slow:${g.unit('chess_char_4_09_b').id}`).mods.moveMul, 1 + mv, 1e-9);
+  approx(g.enemies()[0].findBuff(`miuzki_e_trait[slowdown]:${g.unit('chess_char_4_09_b').id}`).mods.moveMul, 1 + mv, 1e-9);
+  assert.equal(g.eventsOf('status').filter((x) => x[2].startsWith('miuzki_e_trait[slowdown]:') && x[1] === g.enemies()[0].id && x[3] === 1).length, 1, 'shown, once (render/fxstatus.js KEY_FX)');
 });
 
 test('阿罗玛: first attack ×1.1 + 2.5 s levitation; S2: +ATK and landing damage 65 % ATK', () => {

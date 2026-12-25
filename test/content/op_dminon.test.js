@@ -484,6 +484,7 @@ test('AMB-X “空瓶罐们”: every enemy of his range (air units too) moves �
     const x = elite && mod === AX;
     if (x) assert.deepEqual(modOf(tier, AX).talentChanges.find((t) => t.talentIndex === -1).bb, { move_speed: -0.2 });
     for (const t of [e, fly]) approx(t.findBuff(ambxKey(u))?.mods.moveMul ?? 1, x ? 0.8 : 1, `${label(f)}: ${t.defId}`);
+    assert.equal(h.eventsOf('status').filter((x) => x[1] === e.id && x[2] === ambxKey(u) && x[3] === 1).length, x ? 1 : 0, `${label(f)}: shown, once (render/fxstatus.js KEY_FX)`);
     assert.equal(off.findBuff(ambxKey(u)), null, 'not off his range');
     done(h);
   }

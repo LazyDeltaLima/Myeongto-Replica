@@ -17,6 +17,8 @@ const S1 = 'skchr_ethan_1';
 const S2 = 'skchr_ethan_2';
 const POISON = 'ethan_s_1';
 const BIND = 'ethan_t_1';
+/** AMB-X's slow (the module part's aura, overrideEffectKey buff_slowdown: render/fxstatus.js KEY_FX). */
+const SLOW = 'ethan_e_trait[slowdown]';
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
@@ -51,7 +53,7 @@ export default {
       } }],
       install(battle, unit) {
         const ms = num(mb.move_speed);
-        if (ms) whileDeployed(battle, unit, AURA, () => { for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `ethan_e_002:${unit.id}`, { moveMul: Math.max(0, 1 + ms) }); });
+        if (ms) whileDeployed(battle, unit, AURA, () => { for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `${SLOW}:${unit.id}`, { moveMul: Math.max(0, 1 + ms) }, { visible: true }); });
       },
     };
   },

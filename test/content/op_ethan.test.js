@@ -125,12 +125,13 @@ test('T1: each target hit rolls for 束缚 of frozen_duration; S2 multiplies the
 test('AMB-X: enemies in range slow by move_speed, only the elite, one slow per 에단', () => {
   const mv = ACT3.chess[B].talents.find((t) => t.index === -1).bb.move_speed;
   assert.equal(mv, -0.2);
-  const slows = (e) => e.buffs.filter((b) => b.key.startsWith('ethan_e_002:'));
+  const slows = (e) => e.buffs.filter((b) => b.key.startsWith('ethan_e_trait[slowdown]:'));
   const { h } = field(B, { skill: 0 });
   const e = h.spawn('enemy_dummy', { pos: FRONT }), far = h.spawn('enemy_dummy', { pos: [2, 9] });
   h.run(0.5);
   assert.equal(slows(e).length, 1, 'in range');
   near(slows(e)[0].mods.moveMul, 1 + mv, 'its value');
+  assert.deepEqual(h.eventsOf('status').filter((x) => x[2] === slows(e)[0].key).map((x) => [x[1], x[3]]), [[e.id, 1]], 'shown once while she keeps it on (render/fxstatus.js KEY_FX)');
   assert.equal(slows(far).length, 0, 'out of range');
   done(h);
   const two = field(B, { skill: 0, more: [{ uid: 2, id: B, skill: 0, row: 10, col: 6 }] });

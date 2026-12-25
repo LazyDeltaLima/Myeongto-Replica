@@ -111,8 +111,8 @@ const S2_ASPD = 'dminon:s2:aspd';
 export const haltKey = (u) => `dminon:halt#${u.id}`;
 /** S3's buff of `u` on an ally standing on the 国度. @param {Unit} u */
 export const guardKey = (u) => `dminon:s3#${u.id}`;
-/** AMB-X's slow of `u` on an enemy. @param {Unit} u */
-export const ambxKey = (u) => `dminon:ambx#${u.id}`;
+/** AMB-X's slow of `u` on an enemy: the client's dminon_e_tr (overrideEffectKey buff_slowdown: render/fxstatus.js KEY_FX). @param {Unit} u */
+export const ambxKey = (u) => `dminon_e_tr:${u.id}`;
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -381,7 +381,7 @@ export default {
           battle.every(AURA_IV, () => {
             if (!up(unit)) return;
             for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, ANY)) {
-              battle.addBuff(e, { key, duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + mx) }, source: unit, tags: ['module'] });
+              battle.addBuff(e, { key, duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + mx) }, source: unit, visible: true, tags: ['module'] });
             }
           }, { owner: unit, immediate: true });
         }

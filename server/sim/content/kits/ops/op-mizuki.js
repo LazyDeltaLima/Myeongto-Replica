@@ -63,8 +63,8 @@ export default withDefaults({
         } },
       ],
       install(battle, unit) {
-        const ms = num(mb.move_speed, 0);
-        if (ms) whileDeployed(battle, unit, AURA, () => { for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `mizuki:slow:${unit.id}`, { moveMul: Math.max(0, 1 + ms) }); });
+        const ms = num(mb.move_speed, 0);   // the slow's client key is spelt so; its overrideEffectKey is buff_slowdown (render/fxstatus.js KEY_FX)
+        if (ms) whileDeployed(battle, unit, AURA, () => { for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `miuzki_e_trait[slowdown]:${unit.id}`, { moveMul: Math.max(0, 1 + ms) }, { visible: true }); });
       },
     };
   },
