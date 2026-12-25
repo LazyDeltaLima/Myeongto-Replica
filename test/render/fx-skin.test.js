@@ -178,7 +178,7 @@ const NO_HOOK = {
   palsyFx: [1, 'the sim\'s palsy names no applier'], burstFx: [1, 'the sim\'s element burst names no applier'],
   judgeShield: [1, OWNER], pendingHit: [1, OWNER], cabinMark: [1, OWNER], pickFx: [8, OWNER], officialKitFx: [1, OWNER],
   chargeSync: [1, OWNER], chargeStore: [1, OWNER], edgeLines: [1, OWNER], droneIdle: [1, OWNER],
-  kitFx: [1, OWNER], skillEnd: [1, OWNER], foeFx: [1, OWNER], tokenAura: [1, OWNER], flushDeploys: [1, OWNER],
+  kitFx: [1, OWNER], skillEnd: [1, OWNER], tokenAura: [1, OWNER], flushDeploys: [1, OWNER],
   moduleFx: [1, OWNER], alwaysOn: [1, OWNER], defaultModeFx: [1, OWNER],
   eplay: [1, ENEMY], emortarFx: [2, ENEMY], emortarLand: [1, ENEMY], dshellFx: [1, ENEMY],
   dshellBlast: [1, ENEMY], eprojTelegraph: [1, ENEMY], eshotBlast: [1, ENEMY], cannonBlast: [1, ENEMY], eprojAreaFx: [2, ENEMY],

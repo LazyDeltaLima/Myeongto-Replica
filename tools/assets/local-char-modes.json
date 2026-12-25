@@ -4683,15 +4683,6 @@
    null
   ],
   "start": "phatm2_birth_01",
-  "attachFoe": [
-   [
-    "phatm2_range_01"
-   ],
-   [
-    "phatm2_range_01"
-   ],
-   []
-  ],
   "skillMode": [
    null,
    null,
@@ -5387,9 +5378,6 @@
     "halo2_skill_03_buff_02"
    ]
   ],
-  "attachFoeMax": {
-   "halo2_skill_03_buff_02": 1
-  },
   "skillMode": [
    1,
    null,

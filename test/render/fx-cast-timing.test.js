@@ -1,6 +1,6 @@
 // test/render/fx-cast-timing.test.js — official client 2026-10-10 (docs/rules/fx.md 「시전 이펙트 시점·붙는 대상」): the
 // client starts most of an attack's cast effects as its swing starts (ON_CAST_START), ends the loop ones with their cast,
-// puts 아스트젠 더 라이트체이서 S3's link effect on one enemy, ends 쏜즈 더 로드스타's token / range with their projectile,
+// puts 아스트젠 더 라이트체이서 S3's link effect on the enemies she locks, ends 쏜즈 더 로드스타's token / range with their projectile,
 // swaps a SwitchableBackEffect while its owner faces back, shoots from the attack's own mount point, and picks
 // DirectionType 4 (UD_OR_LR) slots by up / down first.
 
@@ -63,16 +63,15 @@ test('fxgame: swing → ON_CAST_START effects, atk → ON_SPELL_ON ones; loops e
   assert.match(SRC, /const scale = windup \/ hit;\n\s+return \{ len: dur \* scale, speed: 1 \/ scale \};/);
   // only the loop ones are cleared (OnCastFinish / ON_DETACHED: `!_oneshot`)
   assert.match(SRC, /if \(l\.tag === 'castLoop' && l\.owner === id && !l\.inst\.stopping\) l\.inst\.stop\(\);/);
-  assert.match(SRC, /endCast\(v\); v\._fxFoe = null;/);   // (its first attack is the sim's swing's since 2026-11-17: test/render/first-attack-fx.test.js)
+  assert.match(SRC, /endCast\(v\); dropHeld\(v\);/);   // (its first attack is the sim's swing's since 2026-11-17: test/render/first-attack-fx.test.js)
   // the first attack's delay ÷ the playback speed
   assert.match(SRC, /const delay = c\.first && (?:\/\*\* @type \{number\} \*\/ \()?opt\?\.d\)? > 0 \? (?:\/\*\* @type \{\{ d: number \}\} \*\/ \()?opt\)?\.d \/ c\.speed : 0;/);
 });
 
-test('아스트젠 더 라이트체이서 S3: the link effect is held by one enemy (its ability\'s _selector picks side 2, max 1), not by her', () => {
+test('아스트젠 더 라이트체이서 S3: the link effect is held by the enemies she locks (its ability\'s _selector picks side 2), not by her', () => {
   const h = MODES.char_1047_halo2;
   const n = h.modes.indexOf('S3');
   assert.deepEqual(h.attachFoe[n], ['halo2_skill_03_buff_02']);
-  assert.deepEqual(h.attachFoeMax, { halo2_skill_03_buff_02: 1 });
   const pre = [...h.attach[n], 'halo2_skill_03_buff_01', 'halo2_skill_03_buff_03'];
   assert.deepEqual(foeEffects(h, pre, n), ['halo2_skill_03_buff_02']);
   const act = activationEffects(h, pre, 2);
@@ -80,7 +79,18 @@ test('아스트젠 더 라이트체이서 S3: the link effect is held by one ene
   assert.ok(act.loops.includes('halo2_skill_03_range_01'), 'her range stays on her');
   // the six other GeneralAbilities operators keep theirs (no selector)
   for (const id of ['char_1038_whitw2', 'char_4004_pudd', 'char_4140_lasher'].filter((x) => MODES[x])) assert.ok(!MODES[id].attachFoe, id);
-  assert.match(SRC, /if \(src\._fxSkillOn\) foeFx\(src, tgt, mode\);/);
+});
+
+// `attachFoe` only keeps an effect off the operator (fxmap.js activationEffects / defaultModeEffects); what puts it on the
+// enemies is written per operator
+const FOE_HELD = {
+  char_1023_ghost2: 'not drawn yet: the 替身\'s aura ghost2_t_1[stand] (docs/rules/fx.md 「이펙트 마운트 지점 FollowMountPoint」)',
+  char_1047_halo2: 'the \'link\' plan of fx/kitofficial.js (`held`), test/render/default-mode-fx.test.js',
+};
+test('modes.json attachFoe: an operator whose mode buffs sit on enemies is listed with what draws them there', () => {
+  const has = Object.entries(MODES).filter(([, m]) => m.attachFoe?.some((/** @type {string[]} */ l) => l.length)).map(([id]) => id);
+  assert.deepEqual(has.sort(), Object.keys(FOE_HELD).sort(),
+    'a mode buff held by enemies that nothing draws: wire it to the sim\'s event (fx/kitofficial.js) and list it here (docs/rules/fx.md 「시전 이펙트 시점·붙는 대상」 ②)');
 });
 
 test('쏜즈 더 로드스타: the token / range are her projectile\'s, at its landing spot until it stops — not loops on her', () => {

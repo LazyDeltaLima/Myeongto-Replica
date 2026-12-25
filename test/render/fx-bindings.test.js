@@ -81,6 +81,7 @@ const KNOWN = {
   'KIT_OFFICIAL candle.etlchi|etlchi_skill_03_line_01': ['life', 'entlec_a[line_effect_core] CreateLineEffect at ON_BUFF_START creates it once; the prefab is `_holdByOwner` (extract face.hold), so it stays while both stand, as drawn'],
   'KIT_OFFICIAL lock.lemuen|lemuen_skill_02_trail_01': ['life', 'lemuen_s2_aim_attack[effect] CreateLineEffect at ON_BUFF_START creates it once; the prefab is `_holdByOwner` (extract face.hold), so it stays while the aim buff does — until the aim ends (\'lemuenAim\' on 0)'],
   'KIT_OFFICIAL hit.blkkgt|blkkgt_skill_02_hit_2': ['life', 'blkkgt_s_2[blocked] / [not_blocked] are INFINITY in name only: their template blkkgt_s_2[dot] finishes them after its trig_cnt slashes (CheckTriggerable), and the sim deals those at once — played once, for the prefab\'s own duration [추정]'],
+  'KIT_OFFICIAL link.halo2|halo2_skill_03_buff_02': ['target', 'the row has the ability\'s owner; LockTargetAbility puts its `_buff` halo2_s_3_link on each enemy it locks (2026-12-26)'],
   'KIT_OFFICIAL whitw2Drones.whitw2|whitw2_skill_03_mark_01': ['target', 'the row\'s OWNER is the wolf projectile whose MovementController holds it: `_traceTargetBuff` goes onto the enemy it chases (2026-10-24, 묶음 S8)'],
   'KIT_OFFICIAL whitw2Drones.whitw2|whitw2_skill_03_mark_02': ['target', 'the attached wolf projectile\'s buff whitw2_s3_p[aura_effect] (its OWNER) sits on the enemy it holds'],
   'KIT_OFFICIAL airstrike.angel2|angel2_skill_3_begin_start_001': ['life', 'S3FireToToken `_castEffects` hold for the cast; an empty prefab, played once'],

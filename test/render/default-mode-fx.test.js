@@ -52,9 +52,9 @@ test('extracted: an aura\'s `_buffs` go to the units of its range, no attach (�
 });
 
 test('extracted: a buff handed to the attack\'s targets is no attach (마운틴 buff_weak, 深靛 indigo_buff_01_start)', () => {
-  for (const id of ['char_264_f12yin', 'char_469_indigo']) {
+  for (const id of ['char_264_f12yin', 'char_469_indigo', 'char_1042_phatm2']) {
     for (const list of MODES[id].attach) assert.ok(!list.includes('buff_weak') && !list.includes('indigo_buff_01_start'), id);
-    assert.equal(MODES[id].attachFoe, undefined, id);
+    assert.equal(MODES[id].attachFoe, undefined, id);   // (堕梦: an aura on enemies, but its `_passiveBuffs` are his)
   }
 });
 
@@ -76,12 +76,13 @@ test('卡涅利安 charged S1 (S1_Enhance): the trait look comes back for the sk
   assert.deepEqual(names({ id: 1, charged: 0 }), []);
 });
 
-const BINDS = Object.fromEntries(['char_388_mint', 'char_426_billro', 'char_344_beewax', 'char_4040_rockr'].map((id) => [id, MODES[id]]));
+const BINDS = Object.fromEntries(['char_1042_phatm2', 'char_1047_halo2', 'char_388_mint', 'char_426_billro', 'char_344_beewax', 'char_4040_rockr'].map((id) => [id, MODES[id]]));
 // an operator whose S1 switches no mode (attackMode −1) and whose S2 does
 BINDS.char_9_fake = { modes: ['Default', 'S2'], cast: [[], []], hit: [[], []], trail: [[], []], attach: [['fake_aura'], []] };
 const files = {
   '/assets/local/fx/index.json': { bundles: {
     mint: ['mint_buff_01_range', 'mint_skill_01_range'], billro: ['billro_beidong_buff_03'], beewax: ['beewax_buff_01_start'], rockr: ['rockr_token_01'], fake: ['fake_aura'],
+    phatm2: ['phatm2_range_01'], halo2: ['halo2_skill_03_buff_02', 'halo2_skill_03_line_01', 'halo2_skill_03_range_01'],
   } },
   '/assets/local/fx/modes.json': BINDS,
   '/assets/local/fx/enemy-index.json': { bundles: {} },
@@ -98,7 +99,7 @@ async function withLayer(run) {
     await settle();
     const unit = (id, defId, skillIndex = 0) => ({ id, x: 0, y: 0, alive: true, info: { id, side: 'ally', defId, skillIndex, kind: 'op' } });
     const take = () => seen.splice(0).filter((p) => p.tag === 'mode0').map((p) => `${p.names.join('+')}@${p.by}`);
-    await run({ layer, unit, take });
+    await run({ layer, unit, take, seen });
   } finally { globalThis.fetch = fetch0; }
 }
 
@@ -124,6 +125,43 @@ test('卡涅利安 / 蜜蜡: the trait look while no skill runs', () => withLaye
   layer.onEvent(['skill', 2, 1], views);
   layer.onEvent(['skill', 2, 0], views);
   assert.deepEqual(take(), ['beewax_buff_01_start@2']);
+}));
+
+test('堕梦: his talent aura\'s range (`_passiveBuffs`) is on him in Default and through S2 (its mode has the aura too), never on the enemy he hits', () => withLayer(async ({ layer, unit, seen }) => {
+  const foe = { id: 9, x: 1, y: 0, alive: true, isEnemy: true, info: { id: 9, side: 'enemy', defId: 'enemy_x' } };
+  const views = new Map([[1, unit(1, 'char_1042_phatm2', 1)], [9, foe]]);
+  const range = () => seen.splice(0).filter((p) => p.names.includes('phatm2_range_01')).map((p) => p.on ?? p.by);
+  layer.onEvent(['deploy', 1], views);
+  layer.update(0.1);
+  assert.deepEqual(range(), [1]);
+  layer.onEvent(['skill', 1, 1], views);
+  layer.onEvent(['swing', 1, 0.3, 'arts', 0, 9], views);
+  layer.onEvent(['atk', 1, 9, 'arts'], views);
+  assert.ok(seen.length && !seen.some((p) => p.on === 9 && p.names.includes('phatm2_range_01')), 'not on the enemy');
+  assert.equal(range().length, 1, 'S2: once, on him');
+}));
+
+test('아스트젠 더 라이트체이서 S3: the lock\'s effect is on every enemy the \'link\' ids name while they name it', () => withLayer(async ({ layer, unit, seen }) => {
+  const foe = (id) => ({ id, x: id, y: 0, alive: true, isEnemy: true, info: { id, side: 'enemy', defId: 'enemy_x' } });
+  const views = new Map([[1, unit(1, 'char_1047_halo2', 2)], ...[7, 8, 9].map((id) => [id, foe(id)])]);
+  const link = (...ids) => {
+    const e = ['fx', 'link', 0, 0, { id: 1, ids }];
+    layer.onEvent(e, views);
+    assert.equal(layer.ownsFx(e), true, 'no stand-in');
+    return seen.splice(0).filter((p) => p.names.includes('halo2_skill_03_buff_02')).map((p) => p.on);
+  };
+  const skill = (on) => { layer.onEvent(['skill', 1, on], views); seen.length = 0; };
+  skill(1);
+  assert.deepEqual(link(7, 8), [7, 8], 'both locks, before any attack');
+  layer.onEvent(['atk', 1, 7, 'arts'], views);
+  assert.ok(!seen.some((p) => p.names.includes('halo2_skill_03_buff_02')), 'an attack adds none');
+  assert.deepEqual(link(8, 9), [9], '8 keeps its own, 7 is let go');
+  assert.deepEqual(link(9, 7), [7], 'locked again: a new one');
+  assert.deepEqual(link(), []);
+  assert.deepEqual(link(9), [9]);
+  skill(0);
+  skill(1);
+  assert.deepEqual(link(9), [9], 'the next skill starts with none held');
 }));
 
 test('a skill that switches no mode keeps the Default mode\'s look; 洛洛\'s drone look stays droneIdle\'s', () => withLayer(async ({ layer, unit, take }) => {

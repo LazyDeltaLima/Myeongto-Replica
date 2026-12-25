@@ -162,7 +162,7 @@ export function noteEffects(mode, fan = 0, plays = null) {
 // ---- attack-mode bindings (local patch 2026-10-07, docs/LOCAL-PATCH.md 「스킬 중 공격 이펙트」) ---------------------------
 // /assets/local/fx/modes.json[charId] = { modes: [Default, S2, …], skillMode?: [mode|null per skill], cast: [[names]…], hit: [[names]…], trail: [[names]…],
 //   attach: [[names]…], castOpt?: [{ name: { s, e, o, d?, once? } }…] (castTiming), shotFrom?: [MountPointType|null…] (the
-//   shot's start point when not MUZZLE), attachFoe?: [[names]…] + attachFoeMax?: { name: n } (foeEffects) }
+//   shot's start point when not MUZZLE), attachFoe?: [[names]…] (foeEffects) }
 // (tools/local-extract/char_modes.py: the character prefab's attack modes and the effects their attacks bind).
 
 /**

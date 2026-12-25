@@ -540,7 +540,7 @@
 - 안 한 것: `_followScaleSign`·`_followScale`(좌우·크기 따라감). `_keepOriginRotation`(본 회전)은 아래 「이펙트 방향」(57a8bc33)에서 적용. `_followScale`·멈춤 갈래는
   2026-10-27 아래 「붙는 지점 크기·멈춤·끝 시간」(지점 무효 멈춤도 이제 다른 멈춤처럼 숨김).
 - **(관리자 제보 2026-10-08, 2026-10-10 공식 클라로 정함 — 아래 「시전 이펙트 시점·붙는 대상」 ②)**: 6명은 본인이 맞고(능력에 `_selector` 없음 = 스펙터 디
-  언체인드와 같은 경로) **아스트젠 더 라이트체이서만 적 1명**(`LinkEnemy`의 `_selector` → 범위 선택기 `_targetSide 2`·`_maxNum 1`). 아래는 그때의 기록. GeneralAbilities 버프 바인딩
+  언체인드와 같은 경로) **아스트젠 더 라이트체이서만 잠긴 적마다**(`LinkEnemy`의 `_selector` → 범위 선택기 `_targetSide 2`). 아래는 그때의 기록. GeneralAbilities 버프 바인딩
   전원 적용(78e4c4fa)으로 늘어난 attach 중 일부는 적에게 붙는 버프의 이펙트일 수 있다. `attachFoe`(같은 GameObject의 `targetSide 2`)로 잡히는 것은 스펙터 디 언체인드·인디고뿐이고
   아스트젠 더 라이트체이서(`halo2_skill_03_buff_02`)는 안 잡힌다 — 대상을 다른 방식(선택기·투사체 등)으로 고르는 버프. 대상 7명: 크루스 더 킨 글린트 `kroos2_skill_02_buff_01`, 라플란드 더 데카덴차
   `whitw2_skill_02_buff_01`·`_range_01`·`skill_03_buff_start`·`_buff_01`, 아스트젠 더 라이트체이서 `halo2_skill_03_buff_02`, 락락 `rockr_token_01`, 미니멀리스트 `malist_drone`, 울피아누스
@@ -903,9 +903,14 @@
 - **② 적에게 붙는 모드 버프** — 버프 이펙트의 주인 = 버프를 가진 유닛, 받는 쪽은 능력의 `_selector`(`Ability._selector`)가 정한다. 아스트젠 더 라이트체이서 S3
   `LinkEnemy`: 선택기 → 범위 선택기 `HasBuff`·`NewBuff` 모두 `_targetSide 2`, `_limitTargetNum 1`·`_maxNum 1` → `halo2_skill_03_buff_02`는 **적 1명**에. 나머지 6명
   (크루스 더 킨 글린트·라플란드 더 데카덴차·락락·미니멀리스트·울피아누스·티피)은 선택기 없음 = 본인(그대로). → `char_modes.py`의 `attachFoe` 판정에 「`_selector`의
-  범위 선택기가 모두 `_targetSide 2`」를 더하고 `attachFoeMax`(선택기 상한)를 쓴다. `fxmap.js activationEffects`가 그 이펙트를 시전자 루프에서 빼고(이름 매핑 포함),
-  `fxgame.js foeFx`가 스킬 중 그녀의 공격이 맞힌 적에 붙여 그 적이 살아 있고 스킬이 켜진 동안 유지, 죽으면 다음에 맞힌 적으로 [추정: 공식은 `halo2_s_3_link` 버프가
-  있는 적을 먼저 고르고 그 버프가 언제 옮겨 가는지는 안 읽음]. 결과: `attachFoe` = 스펙터 디 언체인드 Stand·인디고 `_T1` 모드(전과 같음) + 아스트젠.
+  범위 선택기가 모두 `_targetSide 2`」를 더한다. `fxmap.js activationEffects`가 그 이펙트를 시전자 루프에서 뺀다(이름 매핑 포함). 결과: `attachFoe` =
+  스펙터 디 언체인드 Stand·인디고 `_T1` 모드(전과 같음) + 아스트젠.
+  (2026-12-26, 공식 클라에서 확인 — 위의 「적 1명」을 고침) 선택기의 `_maxNum` 1은 기본값일 뿐이다: `AdvancedSelector`·`GroupSelector`·`ParallelGroupSelector`·
+  `SequenceGroupSelector`의 `SetData`가 `_maxTargetKey`·`_maxNumBlackboardKey`가 가리키는 블랙보드 값으로 덮어쓰고, 아스트젠의 셋은 모두 `max_target`(스킬의 잠금 수
+  2)을 가리킨다. 그래서 `halo2_skill_03_buff_02`는 잠긴 적마다(버프 `halo2_s_3_link`의 `overrideEffectKey`) 잠긴 동안 붙고 놓으면 끝난다(sim.md 「아스트젠 더 라이트체이서
+  S3의 잠금과 연결 피해」). 시뮬의 'link' { `ids` }가 잠금 그대로라 `fx/kitofficial.js`의 계획이 `held` 놀이로 붙인다(`fxgame.js heldPlay`: 목록에 새로 든 적에게 붙이고, 빠진
+  적의 것은 버프 끝처럼 끝내고, 남은 적의 것은 그대로; 스킬 끝에 모두 끝남). 공격이 맞힌 적 하나에 붙이던 `foeFx`와 `attachFoeMax`는 지웠다.
+  재발 방지: `test/render/default-mode-fx.test.js`, `test/render/fx-cast-timing.test.js`(`attachFoe`가 있는 오퍼레이터를 모두 훑음). [화면 미확인]
   (2026-10-21: 인디고 것 `indigo_buff_01_start`는 공격 대상에게 주는 버프(`_additiveActiveBuffs`)라 `attach`·`attachFoe`에서 빠짐 — 아래 「기본 모드 attach」.)
 - **③ 투사체가 멈출 때 끝나는 효과** — 쏜즈 더 로드스타 `thorn2_skill_0N_token`/`_range`는 스킬이 아니라 투사체(`projectile_chr_thorn2_s1/2/3`)의 것:
   `EffectBehaviour.OnProjectileReached`가 `_effectsWhenReached`를 도착 자리에 만들고(`_setReachEffectOnProjectile` 1이면 투사체 몸에 붙어 같이 움직임 — S2),
@@ -1326,6 +1331,10 @@
   git 제외) + `--extract`면 나오는 적(웨이브·보스·랜덤 편성 자리·소환, 167종)의 이펙트 프리팹 365개를 `fx_extract.py`로(번들 `pfx_enemy_N`·`common`·`lazerd` …, 목록은
   `enemy-index.json` — 오퍼 `index.json`은 그대로; `fxgame.js mergeIndex`가 합침). 이름은 대소문자 무시(적 프리팹은 `…_B_hit_01`, 번들 컨테이너는 소문자 [추정: 클라도
   소문자로 찾음]) — `enemy-modes.json $fx`(소문자 → [번들, 프리팹]). 적 점의 `at`은 SkeletonDataAsset `scale` 0.01로 나눔(다른 번들 `refs/arts/enm_art_*` — 2026-10-31 EN 적 프리팹의 Spine 렌더러 2,026개가 가리키는 것 모두 0.01, 33개는 설치본에 번들 없음), 뼈 이름은 그대로. 총구 Transform이 없는 프리팹(2026-12-16, 공식 클라에서 확인: 애니메이터의 `get_muzzleTransform`이 비면 발 `get_footTransform`)은 `muzzle` { `foot` 1, `at` [0, 0], `fo` }로 발을 적는다 — 렌더 표에도 같은 기록(235종, 검토용 기록에서 행만 옮김)이라 그 적의 MUZZLE 이펙트·탄 꼬리(`specialPoint` → `fxpoints.js pointOn`: 뼈 없는 `at` [0, 0] = 그려진 스켈레톤의 원점, Graphic 자리 포함; `fo`는 시뮬 자료용)가 발에서 시작한다. 전엔 기록이 없어 MUZZLE 이펙트는 유닛의 땅 점, 탄 꼬리는 그린 키의 발사 높이(`SHOT_HEIGHT.launch`)였다(지금 바인딩된 이펙트 중 MUZZLE 자리를 쓰는 것은 없고, 바뀌는 꼬리는 이 적들의 `mount`가 없거나 FOOT(0)·MUZZLE(2)인 탄 — `enemy_1131_sbeast`의 죽을 때 분열 탄 등). 재발 방지: `test/local-patch-fxspawn.test.js` 「a prefab without a muzzle…」(렌더 표와 검토용 기록의 발 `muzzle`이 같은지).
+- 렌더 표를 바인딩 표에서 다시 쓰기(2026-12-26): `enemy_bindings.py --table`은 클라를 안 읽고 git의 바인딩 표만으로 `enemy-modes.json`을 다시 쓴다. 렌더 표는 git 밖이라 다른
+  작업 폴더에서 바인딩을 고쳐 커밋하면 여기 것만 낡는다(스카이브레이크 탄산음료·스카이베일 토스트기에 `ui` 점이 없었음). 재발 방지: `test/render/enemy-cast-target-fx.test.js`(모든 적의 점을 두 표에서 견줌).
+- 휘두름의 시전 시작 이펙트는 한 번(2026-12-26): `eswingFx`가 선택지(`pick`)가 없는 적에게도 `phaseIn`의 기본 목록을 한 번 더 틀어 모든 적의 ON_CAST_START 이펙트가 두 겹이었다.
+  재발 방지: 원인 제거 — `phaseIn`에 기본 목록이 없다(`test/render/ac-boss-fx.test.js` 「PowerAtk」가 횟수까지 봄).
 - 렌더(`fxgame.js` 「the enemies' official effects」): 모드 = 지금 클립 세트의 공격 클립이 그 모드 능력의 `_animKey`인 것(폼 전환이 바꿈), 없으면 0. sim 'swing' →
   공격의 ON_CAST_START 시전 이펙트(근접 타격 kind 'none' = `Combat` 능력, 사격 'enemy' = `Attack`), 'atk' → ON_SPELL_ON 것 + 투사체 `_mainEffect` 꼬리(마운트 점 →
   대상 hit 점, 비행 시간 = 거리 ÷ `data/enemies.json proj.speed`(폼별 `projModes`, sim이 그 속도로 날림; `proj` 없으면 sim 적 속도 10, `proj: null`·링크·즉발은 비행 없음), `_raiseHeight`면 호; 꼬리 없는 것·레이/링크형은 절차 구슬), 'dmg' →
@@ -2479,6 +2488,10 @@
   모드 `aglina_skill_02_gather`(렌더가 그 모드를 안 고름 — 변화 없음). `fxmap.js defaultModeEffects` = `attach[0]` − 드론(`funnels[0]` idle/back) −
   상시(`common`) − `attachFoe[0]` − 키트 몫; `fxgame.js defaultModeFx`: 'deploy'마다 다시 켜고(【移动】 포함), 'skill' 켜짐/꺼짐마다 지금 모드가 기본(0)
   이거나 모드 없는 스킬(−1)이면 켬, 아니면 서서히 끔, 'die'에 끝(stopOwned). `buff` 항목이 아니라(stopBuffs가 안 끔) `pinned`; `stats().mode0`.
+- 트라고디아(`char_1042_phatm2`) 재능 범위 `phatm2_range_01`(2026-12-26, 공식 클라에서 확인): 기본·S2 모드의 재능 2 능력은 적을 고르는 오라지만 이 이펙트는 그
+  `_passiveBuffs`(`phatm2_t_2[effect]`)의 것이라 능력의 주인인 그에게 붙는다(적에게 가는 것은 `_buffs`의 `phatm2_t_2`, 이펙트 없음). `char_modes.py`가 적을 고르는 능력의 버프를
+  모두 `attachFoe`로 넣어, 기본 모드에서는 안 나오고 S2에서는 그가 친 적에게 붙었다. 이제 `_passiveBuffs`는 `attachFoe`에서 빠지고, 배치 때부터 그에게 나오며 S2 동안도 이어진다
+  (S3은 제 범위 이펙트). 재발 방지: `test/render/default-mode-fx.test.js`. [화면 미확인]
 - 모드 전환 순서 (2026-10-23, 공식 클라에서 확인): `Unit.SwitchMode`가 옛 모드에 `Unit.InactiveMode`(능력마다 `Ability.Detach` → 모드
   `OnInactivate` → GameObject 끔)를 먼저, 그다음 새 모드에 `Unit.ActivateMode`(GameObject 켬 → 능력 `Attach` → 모드 `OnActivate`)를 부른다. 모드마다
   능력이 따로라(卡涅利安 기본·`S1_Enhance`의 `Trait_Eff`는 다른 인스턴스) 옛 버프가 먼저 지워져 그 이펙트가 끝나고(이름당 하나 — 마지막 버프가 지워지면

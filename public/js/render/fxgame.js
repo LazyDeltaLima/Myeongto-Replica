@@ -66,7 +66,7 @@ import { fxBundleOf, effectsFor } from './fxmap.js';
 import { noteEffects, NOTE_FLIGHT } from './fxmap.js';
 import { attackMode, boundEffects, fortressEffects, KIT_CAST, KIT_HIT, modelessTrail } from './fxmap.js'; // local patch: the mode bindings (modes.json)
 import { activationEffects, FACE_DOWN_MODES, readySpecs, skillEndCast, VARIANT_MODES, variantFx, variantModes } from './fxmap.js'; // local patch: a skill activation's effects (2026-11-03: a cast's mode by its variant)
-import { foeEffects, castTiming, castPhase, CAST_EVENT } from './fxmap.js'; // 2026-10-10: enemy-held mode buffs, cast timings
+import { castTiming, castPhase, CAST_EVENT } from './fxmap.js'; // 2026-10-10: cast timings
 import { clipGroup, hitLoopEnd, deployEffect, deadEffect } from './fxmap.js'; // 2026-10-11: clip variants, looping hits, deploy / dead effects
 import { castEnd, commonEffects, isStepCast, skillEdge, skillHeld } from './fxmap.js'; // 2026-10-16: the always-on effects of the common abilities (2026-10-24: a skill's own held buffs, its start / end effects)
 import { altGroup, combatEffects } from './fxmap.js'; // 2026-10-21: ability group children, the COMBAT state's effects
@@ -156,7 +156,6 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   turn?: string[], hitAim?: string[], dirs?: { t: number, s: string[] }[], castTgt?: string[], funnels?: Funnel[][],
  *   clipFx?: ({ loop?: number, groups?: { anim: string, cast?: string[], hit?: string[] }[] } | null)[],
  *   shotFrom?: (number | null)[], aura?: Record<string, string[] | undefined>, hitGroups?: (HitGroups | null)[], chainHit?: (number | null)[],
- *   attachFoeMax?: Record<string, number | undefined>,
  *   skills?: (FxSkill | null)[], [key: string]: unknown }} ModeRow an operator's modes.json entry
  * @typedef {{ t: number, hitAt: number, end: number | null, speed: number, mode: number, fired: Set<string>,
  *   struckAt: number | null, skip: boolean, first: boolean, cut?: boolean, over?: boolean, held?: boolean, group?: { hit?: string[], start?: string[],
@@ -191,7 +190,7 @@ import { animPause, backSide, viewHoldsBuff, clipOf, facesBack, idlePause, immun
  *   rebornAbility?: (EPart & { mode?: number | null, to?: number, buffs?: { fx: string, ev: number, once?: unknown }[] })[],
  *   [key: string]: unknown }} ERow an enemy's
  *   enemy-modes.json entry
- * @typedef {{ mode: number, names: string[], on: Set<unknown> }} FoeRec a skill's mode buffs held by enemies (foeFx)
+ * @typedef {{ l: LiveEntry | null, over: boolean }} HeldRec one unit's effect of a kit plan's `held` play (heldPlay): its live entry once loaded, `over` when it was let go
  * @typedef {{ key: string, n: number, k: number, ls: LiveEntry[][], locks: Map<number, { tid: unknown, [key: string]: unknown }>,
  *   seq: Map<number, number> }} DroneRec a unit's drones (droneIdle)
  * @typedef {{ key: unknown, lives: LiveEntry[], pending: number, t: number }} AuraRec an aura's effects (auraFx)
@@ -2126,11 +2125,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
    * @param {unknown} ownerId
    */
   function stopBuffs(ownerId, now = false) {
-    for (const l of live) {
-      if (!l.buff || l.status || l.owner !== ownerId) continue;
-      const fin = now ? Number(l.inst.def?.finish) : 0;
-      if (fin > 0) { l.inst.finish(); if (!(/** @type {number} */ (l.finishAt) <= clockS + fin)) l.finishAt = clockS + fin; } else l.inst.stop(now);
-    }
+    for (const l of live) if (l.buff && !l.status && l.owner === ownerId) endBuffFx(l, now);
+  }
+  /** One buff's effect ends (stopBuffs' `now`). @param {LiveEntry} l @param {boolean} now */
+  function endBuffFx(l, now) {
+    const fin = now ? Number(l.inst.def?.finish) : 0;
+    if (fin > 0) { l.inst.finish(); if (!(/** @type {number} */ (l.finishAt) <= clockS + fin)) l.finishAt = clockS + fin; } else l.inst.stop(now);
   }
   /**
    * The unit left the field (knocked out / withdrawn): its buffs and the one-shots on it end; hits it made on targets play
@@ -4405,6 +4405,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       const name = pickName(pb, p.n);
       if (!name) continue;
       if (p.cast) { casts.push(name); n++; continue; } // (2026-10-21) the operator's own cast effects, below
+      if (p.held) { heldPlay(/** @type {View} */ (op), pb.bundle, name, p.held, [o[p.on]].flat(), views); n++; continue; } // (2026-12-26)
       if (p.edge) { if (edgeLines(slot ?? `${opId}|edge`, pb.bundle, name, o[p.edge], opId, p.life === 'skill')) n++; continue; } // (2026-11-10)
       if (p.drift) { if (driftPlay(pb.bundle, name, p.drift, x, y, Number(p.life) || 0, opId, op)) n++; continue; } // (2026-12-14)
       if (p.path) { if (pathLine(pb.bundle, name, o[p.path], !!p.loop, Number(/** @type {View} */ (op).z) || 0, Number(p.after) || 0, Number(p.life) || 0, op)) n++; continue; } // (2026-11-19)
@@ -4870,6 +4871,37 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     unitEnds.delete(id);
     if (!v || failed || q() === 'low') return;
     for (const x of l) spawn(x.bundle, x.name, { x: v.x, y: v.y, z: v.z || 0 }, { owner: null, buff: false, tag: 'unitEnd' }, { over: false, facing: efacing(v), hook: lastViews?.get(x.by) ?? null });
+  }
+  /**
+   * (2026-12-26) A kit plan's `held` play: the buff `key` the operator `op` has on exactly the units `ids` now — a unit new in
+   * the list gets the buff's effect, one no longer in it loses it (Entity.RemoveBuffEffect: endBuffFx), the others keep theirs
+   * running; all end with the skill (stopBuffs, dropHeld).
+   * @param {View} op @param {string} bundle @param {string} name @param {string} key
+   * @param {unknown[]} ids @param {Views} views
+   */
+  function heldPlay(op, bundle, name, key, ids, views) {
+    const held = op._fxHeld ||= new Map(), was = held.get(key);
+    /** @type {Map<unknown, HeldRec>} */
+    const now = new Map();
+    for (const id of ids) {
+      const t = views.get(id);
+      if (!t) continue;
+      const kept = was?.get(id);
+      if (kept) { now.set(id, kept); continue; }
+      /** @type {HeldRec} */
+      const rec = { l: null, over: false };
+      now.set(id, rec);
+      spawn(bundle, name, t, { owner: ownerOf(op), buff: true, until: null, on: ownerOf(t) }, { hook: op }).then((l) => {
+        if (l && rec.over) l.inst.stop(); else rec.l = l;
+      });
+    }
+    for (const [id, rec] of was || []) if (!now.has(id)) { rec.over = true; if (rec.l) endBuffFx(rec.l, true); }
+    held.set(key, now);
+  }
+  /** A skill of `v` starts or ends: its `held` plays are over (the live ones end with stopBuffs), one still loading is not drawn. @param {View} v */
+  function dropHeld(v) {
+    for (const m of v._fxHeld?.values() || []) for (const rec of m.values()) rec.over = true;
+    v._fxHeld = null;
   }
   /**
    * End the effect held in `key` (and one still loading there).
@@ -6535,32 +6567,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (names.length) play(src, 'attackHit', 0, { at: tgt, names, aim: src });
   }
 
-  // ---- a mode buff on enemies (2026-10-10, official client: 아스트젠 더 라이트체이서 S3) -----------------------
-  // modes.json `attachFoe` of the running skill's mode — the buff's ability selects enemies (halo2 S3 LinkEnemy: its
-  // `_selector`'s range selectors `_targetSide 2`, `_maxNum 1`, the enemy already holding `halo2_s_3_link` first) — sits on
-  // that enemy: here the enemy her attacks hit, kept on it while it lives and the skill lasts, then the next one she hits;
-  // `attachFoeMax` caps how many hold it at once (none: every enemy hit).
-  /**
-   * @param {View} src @param {View | null | undefined} tgt
-   * @param {number} mode
-   */
-  function foeFx(src, tgt, mode) {
-    const f = src._fxFoe;
-    if (!f || !tgt || tgt.info?.side !== 'enemy' || f.mode !== mode) return;
-    const tid = ownerOf(tgt);
-    for (const id of [...f.on]) { const u = lastViews?.get(id); if (!u || u.alive === false || u.remove) f.on.delete(id); }
-    if (f.on.has(tid)) return;
-    const b = /** @type {FxBundle} */ (bundleOf(src));   // (its 'atk' tested it)
-    let put = false;
-    for (const n of f.names) {
-      const max = bindOf(src)?.attachFoeMax?.[n] || 0;
-      if (max > 0 && f.on.size >= max) continue;
-      spawn(b.bundle, n, tgt, { owner: ownerOf(src), buff: true, on: tid, until: null });
-      put = true;
-    }
-    if (put) f.on.add(tid);
-  }
-
   // ---- a skill projectile's lasting reach effects (2026-10-10, official client: 쏜즈 더 로드스타) -------------
   // modes.json skills[i].zone (char_modes.py): the client's `EffectBehaviour.OnProjectileReached` creates
   // the projectile's `_effectsWhenReached` where it lands — parented to its body with `_setReachEffectOnProjectile` (S2's
@@ -7102,11 +7108,13 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     return kids.find((k) => (Number(k.side) & bit) && (!Array.isArray(k.keys) || k.keys.includes(/** @type {string} */ (tgt.info?.defId)))) || null;
   }
   /**
+   * The effects of `names` that start in `phase`. No default list: `undefined` (no `pick` child) read as the part's whole `cast`
+   * played every enemy's swing effects twice (2026-12-26).
    * @param {EPart} part
    * @param {string} phase
-   * @param {string[] | null | undefined} [names] (the part's `cast`)
+   * @param {string[] | null | undefined} names (the part's `cast`, or its `pick` child's)
    */
-  const phaseIn = (part, phase, names = part?.cast) => (names || []).filter((n) => castPhase(part.opt?.[n] || null) === phase);
+  const phaseIn = (part, phase, names) => (names || []).filter((n) => castPhase(part.opt?.[n] || null) === phase);
   /**
    * An enemy attack's swing: its cast (beginCast, to the attack clip's end) and the ON_CAST_START cast effects on the caster
    * and cast-target effects on the swing's target `tgt`. A part whose selectable group's children differ (`pick`) adds the
@@ -7126,7 +7134,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     c.part = p.part;
     if (c.skip) return;
     const k = tgt ? epick(p.part, src, tgt) : null;
-    eplayCast(src, c, [...phaseIn(p.part, 'swing'), ...phaseIn(p.part, 'swing', k?.cast)]);
+    eplayCast(src, c, [...phaseIn(p.part, 'swing', p.part.cast), ...phaseIn(p.part, 'swing', k?.cast)]);
     const part = k?.castTgt?.length ? { ...p.part, castTgt: [...(p.part.castTgt || []), ...k.castTgt] } : p.part;
     if (tgt) ecastTgtFx(src, part, [tgt], c.end, 'castLoop'); else if (p.part.castTgt?.length) c.ctLate = p.part.castTgt;
   }
@@ -7143,12 +7151,12 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     if (!same) {   // no 'swing' for this attack: its swing effects now
       c = beginCast(src, 0, p.mode);
       c.part = p.part;
-      if (!c.skip) eplayCast(src, c, phaseIn(p.part, 'swing'));
+      if (!c.skip) eplayCast(src, c, phaseIn(p.part, 'swing', p.part.cast));
       if (!c.skip && tgt) ecastTgtFx(src, p.part, [tgt], c.end, 'castLoop');
     } else if (c.ctLate && tgt) { c.ctLate = null; if (!c.skip) ecastTgtFx(src, p.part, [tgt], c.end, 'castLoop'); }   // a swing that named no target
     if (c.struckAt != null && clockS - c.struckAt < 0.03) return p;
     c.struckAt = clockS;
-    if (!c.skip) eplayCast(src, c, phaseIn(p.part, 'strike'));
+    if (!c.skip) eplayCast(src, c, phaseIn(p.part, 'strike', p.part.cast));
     return p;
   }
   /**
@@ -10387,7 +10395,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (e[2] && v._fxSkillFlag && e[3] !== 'flag') { v._fxSkillFlag = false; return; } // already started from its flag (skillByFlag)
           // 2026-10-10: the mode switch detaches the old mode's abilities (ON_DETACHED ends their loop cast
           // effects) and attaches the new one's
-          endCast(v); v._fxFoe = null;
+          endCast(v); dropHeld(v);
           v._fxShot = e[2] ? { t: null } : null; // 2026-10-16: its shot, not taken yet (takeShot)
           if (e[2]) {
             v._fxSkillOn = true;
@@ -10398,9 +10406,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
             // (2026-11-06) or the way it faces as it starts (fxmap.js FACE_DOWN_MODES; the clips' spine.js _facesDown('face'))
             if (!v._fxSub && v.face?.dir4 === 'DOWN') v._fxSub = FACE_DOWN_MODES[vid]?.[skillIdx(v)] ?? null;
             v._fxCastVariant = typeof e[3] === 'string' && e[3] !== 'flag' ? e[3] : null;
-            const fm = attackMode(bindOf(v), true, skillIdx(v), subOf(v)) ?? -1; // 2026-10-10: its mode's enemy-held buff effects
-            const foe = foeEffects(bindOf(v), /** @type {FxBundle} */ (bundleOf(v)).prefabs, fm);
-            if (foe.length) v._fxFoe = { mode: fm, names: foe, on: new Set() };
             // local patch: the activation's effects (activation(): name mapping + the skill's own, minus the attacks' / targets')
             const { start, loops } = activation(v);
             if (start.length && !isStepCast(vid, skillIdx(v))) play(v, 'skillStart', skillIdx(v), { names: start });   // (a later step's: kitFx 'swordStorm')
@@ -10492,7 +10497,6 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (tgt) aimed.set(`${src.id ?? src.info?.id}:${tgt.id ?? tgt.info?.id}`, { t: clockS, mode }); // the chain it may start (chainHop)
           if (aimed.size > 256) for (const [k, x] of aimed) if (clockS - x.t > 2.5) aimed.delete(k);
           if (!noteAtks.has(e)) trailShot(e, src, tgt, mode, shot); // local patch: its projectile's official trail
-          if (src._fxSkillOn) foeFx(src, tgt, mode); // 2026-10-10: a mode buff held by the enemy
           // local patch: the mode's own cast effects (a skill's on each of its attacks) — since 2026-10-10 on the attack's own
           // clock: those of ON_CAST_START already started at its 'swing', the strike's (ON_SPELL_ON) now (strikeFx); the
           // throttle (ATTACK_GAP_S) skips them (beginCast)

@@ -17,7 +17,7 @@ import type { FxArrivals } from '../public/js/render/fx/arrivals.js';
 import type { FxSim } from '../public/js/render/fx/simfx.js';
 import type { FxZones } from '../public/js/render/fx/zones.js';
 import type { StatusFrom } from '../public/js/render/units.js';
-import type { AuraRec, BountyMark, DroneRec, ESkillRec, FoeRec, FxCast, Mode0Rec, View } from '../public/js/render/fxgame.js';
+import type { AuraRec, BountyMark, DroneRec, ESkillRec, FxCast, HeldRec, Mode0Rec, View } from '../public/js/render/fxgame.js';
 
 declare module '../public/js/render/fx/system.js' {
   interface FxSystem extends FxParticles, FxProjectiles, FxBeams, FxLocks, FxNumbers, FxRings, FxArrivals, FxSim,
@@ -79,8 +79,8 @@ declare module '../public/js/render/units.js' {
     _fxSkillOffT?: number;
     /** the mode a cast's variant or facing picked (fxmap.js VARIANT_MODES / FACE_DOWN_MODES) */
     _fxSub?: string | null;
-    /** the mode buff effects its skill holds on enemies (foeFx) */
-    _fxFoe?: FoeRec | null;
+    /** its kit plans' `held` plays while a skill runs (heldPlay): buff key → unit id → its effect */
+    _fxHeld?: Map<string, Map<unknown, HeldRec>> | null;
     /** a mode-less skill's own shot, not taken yet (takeShot) */
     _fxShot?: { t: number | null } | null;
     _fxSpell0?: { now: number | null, shot: boolean } | null;

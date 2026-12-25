@@ -70,6 +70,8 @@ import { whenPlays } from './conds.js';
  * 2026-12-14: a `drift` { key, dx, dy } play is its prefab on the ground at the event's point, carried at (dx, dy) tiles / s and
  * turned along it, finished (its main effect) after `life` s — one per operator and `key`: a later play of that key moves the
  * same effect on from its new point, velocity and life (fxgame.js driftPlay; a projectile whose way turns mid-flight).
+ * 2026-12-26: a `held` play (its value the buff's key) is on each unit its `on` field lists while the event's latest list names
+ * it, until the operator's skill ends: a buff of hers that moves between units (fxgame.js heldPlay).
  * 2026-12-09: a `hold` play (no `n`) keeps the operator's held effects of that `tag` (a 'deployed' play may carry one) past her
  * leaving until `life` s from now, if that is later (a projectile linked to something that outlives her).
  * 2026-10-23: `tpl` (a key the plan cites) in place of `n`: each prefab the key holds (tools/build-fx-plays.mjs `held`) plays
@@ -235,14 +237,16 @@ export const KIT_OFFICIAL = {
       { n: 'lemuen_skill_02_trail_01', line: ['src', 'id'], tag: 'lemuenAim' },
     ] } : null)),
   },
-  // 溯光星源 S3 并流连锁 (2026-10-24, 묶음 S4): her S3 mode's LinkEnemy (a LockTargetAbility) holds the locked enemies and one
+  // 溯光星源 S3 并流连锁 (2026-10-24, 묶음 S4): her S3 mode's LinkEnemy (a LockTargetAbility) holds the locked enemies — its buff
+  // halo2_s_3_link on each, whose `overrideEffectKey` halo2_skill_03_buff_02 shows while it is locked (2026-12-26) — and one
   // `_lineEffect` halo2_skill_03_line_01 through them — 「被锁定的敌人会互相链接」; the sim's 'link' { ids } as the locks change,
   // until the skill ends: the line runs through the locks in order and hides while fewer than two are held
   // (LockTargetAbility.OnTick). Her S2 'link' (the pulled pair) keeps its stand-in.
   link: {
-    halo2: cite('char_1047_halo2/Modes/S3/Body/GeneralAbilities/LinkEnemy', (o, c) => (c.skill === 2 ? { stop: ['halo2Link'], play: Array.isArray(o.ids) && o.ids.length > 1 ? [
-      { n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' },
-    ] : [] } : null)),
+    halo2: cite('char_1047_halo2/Modes/S3/Body/GeneralAbilities/LinkEnemy', (o, c) => (c.skill === 2 ? { stop: ['halo2Link'], play: [
+      { n: 'halo2_skill_03_buff_02', on: 'ids', held: 'halo2_s_3_link' },
+      ...(Array.isArray(o.ids) && o.ids.length > 1 ? [{ n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' }] : []),
+    ] } : null)),
   },
   // 莎草 S2 临考发挥 (2026-10-24, 묶음 S2): the ally she locks as it starts ('buff' kind 'lock': `src` her, `id` the ally) —
   // papyrs_s_2[switch_mode]'s CreateBuffUseAbilitySelector puts papyrs_s_2[target] (papyrs_skill2_mark_01, ended with the skill) on it

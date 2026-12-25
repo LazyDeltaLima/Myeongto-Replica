@@ -1379,18 +1379,16 @@ def modes_of(path, projectiles=None, tree=None, templates=None):
     def selects_foes(d):
         """2026-10-10, official client: 아스트젠 더 라이트체이서 S3: whether an ability's `_selector`
         (`Ability._selector`) picks enemies — every range selector of its `_rangeSelectorsList` (or the selector itself)
-        with a `_targetSide` says 2. halo2's S3 LinkEnemy: HasBuff / NewBuff, `_targetSide 2`, `_maxNum 1` — its buff's
-        effect `halo2_skill_03_buff_02` sits on that one enemy (a buff effect's owner is the unit holding the buff)."""
+        with a `_targetSide` says 2. halo2's S3 LinkEnemy: HasBuff / NewBuff, `_targetSide 2` — its buff's effect
+        `halo2_skill_03_buff_02` sits on each enemy it holds (a buff effect's owner is the unit holding the buff; how many:
+        the skill's `max_target`, which the selectors' `_maxTargetKey` / `_maxNumBlackboardKey` read over their `_maxNum`)."""
         sel = d.get('_selector')
         sd = mb.get(sel.get('m_PathID')) if isinstance(sel, dict) and sel.get('m_PathID') else None
         if not isinstance(sd, dict):
             return False
         subs = [mb.get(r.get('m_PathID')) for r in sd.get('_rangeSelectorsList') or [] if isinstance(r, dict)]
         sides = [x.get('_targetSide') for x in [sd, *subs] if isinstance(x, dict) and isinstance(x.get('_targetSide'), int)]
-        if not sides or any(v != 2 for v in sides):
-            return False
-        # how many enemies at once (`_limitTargetNum` → `_maxNum`), 0 = no limit
-        return int(sd.get('_maxNum') or 0) if sd.get('_limitTargetNum') == 1 else 0
+        return bool(sides) and all(v == 2 for v in sides)
     attach_foe = [[] for _ in range(n)]
 
     def mode_buffs(i, d):
@@ -1401,12 +1399,10 @@ def modes_of(path, projectiles=None, tree=None, templates=None):
         held = held_buff_effects(d)
         own = held_buff_effects({k: v for k, v in d.items() if k != '_buffs'}) if d.get('_removeBuffWhenTargetLeave') == 1 else held
         add(attach[i], own)
-        sel = selects_foes(d)
-        if d.get('m_GameObject', {}).get('m_PathID') in foe_go or sel is not False:
-            add(attach_foe[i], held)   # (an aura on enemies: its buffs are theirs — 归溟幽灵鲨's ghost2_beidong_buff_02)
-            if sel:
-                for x in own:
-                    foe_max.setdefault(x, sel)
+        if d.get('m_GameObject', {}).get('m_PathID') in foe_go or selects_foes(d):
+            # (an aura on enemies: its buffs are theirs — 归溟幽灵鲨's ghost2_beidong_buff_02 —, but any ability's `_passiveBuffs`
+            # are its owner's: 堕梦's range phatm2_range_01, drawn on the enemies he hit in S2 and never on him until 2026-12-26)
+            add(attach_foe[i], held_buff_effects({k: v for k, v in d.items() if k != '_passiveBuffs'}))
     # 2026-10-11, official client (docs/rules/fx.md 「입력 대상·루프 타격·클립별 이펙트·배치 이펙트」):
     #  input   — per mode, the `_inputTargetEffects` (their timing in castOpt with t: 1, p: 1 for `_useInputPos`: on the
     #            target's last place when it died);
@@ -1419,7 +1415,6 @@ def modes_of(path, projectiles=None, tree=None, templates=None):
     inputs = [[] for _ in range(n)]
     hit_loop, cast_tgt = {}, []
     clip_fx = [None] * n
-    foe_max = {}   # effect → the selector's target limit (attachFoeMax; without one: every enemy the ability hits)
     # 2026-10-10, official client — `CastEffectOptions.OnEvent` / `OnCastStart` / `OnCastFinish`: when
     # each cast effect starts and ends: { name: { s: _startEvent, e: _endEvent, o: _oneshot, d?: _delayIfFirstAttack, once?:
     # _onlyOnce } } per mode (every slot name of the entry, so a directional copy finds its timing). AbilityStandard.Event:
@@ -1732,8 +1727,6 @@ def modes_of(path, projectiles=None, tree=None, templates=None):
         res['dirs'] = dirs
     if any(attach_foe):
         res['attachFoe'] = attach_foe
-    if foe_max:
-        res['attachFoeMax'] = foe_max
     if doll_born:
         res['dollBorn'] = doll_born
     if doll_back:
@@ -2267,7 +2260,7 @@ def main():
     doc.update({k: out[k] for k in sorted(out)})
     OUT.write_text(json.dumps(doc, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
     if FX_OUT.parent.exists():
-        fx = {k: {f: v[f] for f in ('modes', 'skillMode', 'cast', 'castOpt', 'input', 'hit', 'hitGroups', 'tgtStart', 'hitLoop', 'castTgt', 'clipFx', 'altFx', 'talentAtk', 'sideFx', 'combatSplit', 'trail', 'chain', 'chainHit', 'shotFrom', 'attach', 'attachFoe', 'attachFoeMax', 'dollBorn', 'dollBack', 'hitAim', 'fortress', 'funnels', 'charge', 'skills', 'turn', 'dirs', 'start', 'startOnce', 'modeStart', 'dead', 'common', 'downMode') if f in v} for k, v in sorted(out.items())}
+        fx = {k: {f: v[f] for f in ('modes', 'skillMode', 'cast', 'castOpt', 'input', 'hit', 'hitGroups', 'tgtStart', 'hitLoop', 'castTgt', 'clipFx', 'altFx', 'talentAtk', 'sideFx', 'combatSplit', 'trail', 'chain', 'chainHit', 'shotFrom', 'attach', 'attachFoe', 'dollBorn', 'dollBack', 'hitAim', 'fortress', 'funnels', 'charge', 'skills', 'turn', 'dirs', 'start', 'startOnce', 'modeStart', 'dead', 'common', 'downMode') if f in v} for k, v in sorted(out.items())}
         # the summons' skill auras and start effects, keyed by token id (render/fxgame.js tokenAura, flushDeploys); a summon
         # whose pack this client lacks keeps the entry an earlier run wrote (凯尔希·思衡托's, from the CN client)
         old = json.loads(FX_OUT.read_text(encoding='utf-8')) if FX_OUT.exists() else {}

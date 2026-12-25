@@ -47,7 +47,7 @@ test('fxgame.js stopBuffs: a skill ending leaves the statuses its unit wears pla
   // (2026-10-23: an IMMEDIATELY buff's flash — `once` — has none; 2026-11-06: neither has a ready effect — `kept`)
   assert.match(s, /buff: true, status: key, again: once \|\| kept \? null : \(\) => playStatus\(/);
   const fn = s.slice(s.indexOf('function stopBuffs('), s.indexOf('function stopOwned('));
-  assert.match(fn, /if \(!l\.buff \|\| l\.status \|\| l\.owner !== ownerId\) continue;/);
+  assert.match(fn, /if \(l\.buff && !l\.status && l\.owner === ownerId\) endBuffFx\(l, now\);/);
 });
 
 test('fxgame.js stopBuffs (2026-10-23): a skill\'s loops end as the client finishes a buff\'s effect — FinishMe, recycled `finish` s later', () => {

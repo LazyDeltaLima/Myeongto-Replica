@@ -172,6 +172,16 @@ test('enemy-modes.json: every ON_CAST_START `_castTargetEffects` of the bindings
   assert.deepEqual(em.enemy_1509_mousek?.skills?.driftsand?.castTgt, ['mousek_skill_01_range_02', 'mousek_skill_01_range'], '鼠王 DriftSand');
 });
 
+// the render table is written from the bindings table, but only the bindings are in git: another checkout's run leaves this one's
+// file behind (2026-12-26: 开天汽水瓶 / 遮天面包机 had no `ui` point here)
+test('enemy-modes.json is the bindings table\'s: every enemy\'s model points are the ones in git', { skip: !existsSync(REAL) && 'no extracted effects' }, () => {
+  const em = JSON.parse(readFileSync(REAL, 'utf8')), bind = JSON.parse(readFileSync(BIND, 'utf8'));
+  const rows = Object.entries(bind).filter(([id, r]) => id[0] !== '$' && !r.missing);
+  assert.ok(rows.length > 300, `${rows.length} enemies`);
+  const stale = rows.filter(([id, r]) => { try { assert.deepEqual(em[id]?.points, r.points); return false; } catch { return true; } }).map(([id]) => id);
+  assert.deepEqual(stale, [], 'stale rows: .venv-extract/bin/python tools/local-extract/enemy_bindings.py --table (docs/rules/fx.md 「적 이펙트 바인딩」)');
+});
+
 // 2026-11-26 (docs/rules/fx.md 「능력 묶음의 자식·COMBAT 상태 공격」): a selectable group whose children differ gets `pick`
 // (enemy_bindings.py emit_pick) and its children's own effects leave the part's `cast` / `castTgt` — only a swing that names
 // its target (fxgame.js eswingFx / epick) reads `pick`, so an enemy whose attack strikes with no swing target (estrikeFx)

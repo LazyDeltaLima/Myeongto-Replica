@@ -37,7 +37,8 @@ from that client with --other-cab-index.
 --extract without --all extracts the effects of the enemies that appear (data/waves.json, data/bosses.json, the random
 squads' template slots) — --all every enemy. --id reads only those enemies: their rows of both tables, the projectiles the
 tables lack and (with --extract) their effects; every other row stays as the earlier run wrote it, even one no data of this
-checkout names. Everything is (c) Hypergryph; private fan use only.
+checkout names. --table reads no client: it writes the render table again from the bindings table in git (an uncommitted copy an
+earlier checkout wrote goes stale when the bindings change). Everything is (c) Hypergryph; private fan use only.
 """
 import argparse
 import copy
@@ -1856,6 +1857,36 @@ def out_bundle(rel):
     return Path(rel).stem.replace('[uc]', '')
 
 
+def extracted_fx():
+    """The extracted effects (operators' index.json + the enemies'): lower-case name → [bundle, name]."""
+    have = {}
+    for name in ('index.json', ENEMY_INDEX):
+        for b, lst in (earlier(FX_DIR / name).get('bundles') or {}).items():
+            for n in lst:
+                have.setdefault(n.lower(), [b, n])
+    return have
+
+
+def write_render_table(table, have, only=False):
+    """enemy-modes.json from the render entries `table`; `only`: the rows of an --id run, the earlier file's others kept. The
+    effect names of `table`."""
+    names = set()
+    for e in table.values():
+        names.update(x.lower() for x in entry_names(e))
+    fx_map = {n: have[n] for n in sorted(names) if n in have}
+    if only:
+        was = earlier(FX_OUT)
+        fx_map = dict(sorted({**fx_map, **was.pop('$fx', {})}.items()))
+        was.pop('$comment', None)
+        table = {**kept_all(was, table), **table}
+    FX_DIR.mkdir(parents=True, exist_ok=True)
+    out = {'$comment': 'Enemy effect bindings for render/fxgame.js (tools/local-extract/enemy_bindings.py; local, not committed).',
+           '$fx': fx_map}
+    out.update({k: table[k] for k in sorted(table)})
+    FX_OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+    return names, len(fx_map)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--game', default=client_data(), help='the client\'s Arknights_Data folder (default: client_path.py)')
@@ -1866,7 +1897,14 @@ def main():
     ap.add_argument('--id', action='append', default=[], help='only this enemy (repeatable): every other row of both tables stays as the earlier run wrote it')
     ap.add_argument('--other-game', help='a second client (the CN one) for what --game lacks (see above)')
     ap.add_argument('--other-cab-index', default=str(ROOT / '.cache/fx-cab-index-cn.json'), help='--other-game\'s CAB index')
+    ap.add_argument('--table', action='store_true', help='only write enemy-modes.json again from the bindings table in git (no client read)')
     a = ap.parse_args()
+    if a.table:
+        doc = {k: v for k, v in earlier(OUT).items() if k != '$comment'}
+        projs = doc.pop('$projectiles', {})
+        _, n = write_render_table({k: render_entry(r, projs) for k, r in doc.items() if not r.get('missing')}, extracted_fx())
+        print(f'[enemy] {len(doc)} enemies, {n} effects, from {OUT.relative_to(ROOT)} -> {FX_OUT.relative_to(ROOT)}')
+        return
     game = a.game
     cache = Path(a.cache) if a.cache else None
     if cache:
@@ -1995,14 +2033,7 @@ def main():
     OUT.write_text('{\n' + ',\n'.join(lines) + '\n}\n', encoding='utf-8')
 
     table = {eid: render_entry(r, projs) for eid, r in res.items() if not r.get('missing')}
-    # the extracted effects (operators' index.json + ours), by lower-case name
-    have = {}
-    for name in ('index.json', ENEMY_INDEX):
-        p = FX_DIR / name
-        if p.exists():
-            for b, lst in (json.loads(p.read_text()).get('bundles') or {}).items():
-                for n in lst:
-                    have.setdefault(n.lower(), [b, n])
+    have = extracted_fx()
     if a.extract:
         ids = set(a.id) if a.id else (set(table) if a.all else used_enemies() & set(table))
         want = defaultdict(set)
@@ -2020,27 +2051,10 @@ def main():
             exs[cl].run(out_bundle(rel), set(want[(cl, rel)]), pack=rel, index=ENEMY_INDEX)
         for x in exs.values():   # (2026-12-14) the textures' wraps, mip levels and filters (tex/wrap.json) — 36 Clamp ones went missing
             fx_extract.merge_wraps(x.wraps)
-        p = FX_DIR / ENEMY_INDEX
-        if p.exists():
-            for b, lst in (json.loads(p.read_text()).get('bundles') or {}).items():
-                for n in lst:
-                    have.setdefault(n.lower(), [b, n])
-    names = set()
-    for e in table.values():
-        names.update(x.lower() for x in entry_names(e))
-    fx_map = {n: have[n] for n in sorted(names) if n in have}
-    if a.id:
-        was = earlier(FX_OUT)
-        fx_map = dict(sorted({**fx_map, **was.pop('$fx', {})}.items()))
-        was.pop('$comment', None)
-        table = {**kept_all(was, table), **table}
-    FX_DIR.mkdir(parents=True, exist_ok=True)
-    out = {'$comment': 'Enemy effect bindings for render/fxgame.js (tools/local-extract/enemy_bindings.py; local, not committed).',
-           '$fx': fx_map}
-    out.update({k: table[k] for k in sorted(table)})
-    FX_OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
+        have = extracted_fx()
+    names, n_fx = write_render_table(table, have, only=bool(a.id))
     missing = sorted(n for n in names if n not in have)
-    print(f'[enemy] {len(res)} enemies' + (f' ({len(old)} other rows kept)' if a.id else '') + f', {len(projs)} projectiles; effects {len(fx_map)} extracted / {len(names)} named'
+    print(f'[enemy] {len(res)} enemies' + (f' ({len(old)} other rows kept)' if a.id else '') + f', {len(projs)} projectiles; effects {n_fx} extracted / {len(names)} named'
           f' ({len(missing)} not extracted) -> {OUT.relative_to(ROOT)}, {FX_OUT.relative_to(ROOT)}')
 
 

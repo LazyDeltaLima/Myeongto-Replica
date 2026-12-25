@@ -37,6 +37,8 @@ test('S3 locks its enemies before any attack, attacks only those and lets go of 
   const fx = () => h.eventsOf('fx').filter((e) => e[1] === 'link').map((e) => e[4]);
   assert.deepEqual(fx().at(-1).ids, locks().map((e) => e.id));
   assert.equal(fx().at(-1).k.length, n, 'the buff sounds on each');
+  const evs = h.events.filter((e) => (e[0] === 'skill' && e[1] === u.id) || (e[0] === 'fx' && e[1] === 'link'));
+  assert.equal(evs[0][0], 'skill', 'the skill\'s start first: the renderer drops the locks\' effects it held before one (fxgame.js dropHeld)');
   const held = locks().slice(), free = foes.find((e) => !held.includes(e));
   h.run(3);
   const struck = new Set(hits.filter((x) => x.source === u && x.dmg.isAttack).map((x) => x.target));

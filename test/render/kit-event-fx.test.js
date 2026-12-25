@@ -510,9 +510,10 @@ test('蕾缪安 S2 (2026-10-24, 묶음 S2): the aim\'s crosshair on its target a
 test('溯光星源 S3 and 伊内丝 S3 (2026-10-24, 묶음 S4): one line through the locks for the skill; the recalled sentry stops where it stood', () => {
   const l = kitOfficialPlan('link', { id: 3, ids: [7, 8] }, 'halo2', { skill: 2 });
   assert.deepEqual(l.stop, ['halo2Link']);
-  assert.deepEqual(l.play, [{ n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' }]);
+  const lock = { n: 'halo2_skill_03_buff_02', on: 'ids', held: 'halo2_s_3_link' };   // its buff's effect on each of them
+  assert.deepEqual(l.play, [lock, { n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' }]);
   // one lock left: the line hides until there are two (LockTargetAbility.OnTick)
-  assert.deepEqual(kitOfficialPlan('link', { id: 3, ids: [7] }, 'halo2', { skill: 2 }), { ...l, play: [] });
+  assert.deepEqual(kitOfficialPlan('link', { id: 3, ids: [7] }, 'halo2', { skill: 2 }), { ...l, play: [lock] });
   assert.equal(kitOperator({ id: 3, ids: [7, 8] }, 'link'), 3);
   assert.equal(kitOfficialPlan('link', { id: 3, ids: [7, 8] }, 'halo2', { skill: 1 }), null, 'her S2 pull keeps its stand-in');
   assert.deepEqual(kitOfficialPlan('beam', { id: 3, x: 1, y: 2, tx: 4, ty: 2, speed: 10 }, 'ines').play[0], { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' });

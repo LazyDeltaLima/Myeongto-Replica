@@ -84,7 +84,7 @@ test('鳍 PowerAtk (2026-12-26): a swing its \'enemySkill\' (`swing`) names draw
     assert.deepEqual(send(['atk', 1, 3, 'none', null, null, null, null, null, null, null, 9], ['dmg', 3, 100, 'arts', 0, 1, 0, null, null, null, 9]), ['pw_hit']);
     frames(4);
     take();
-    assert.deepEqual([...new Set(send(['swing', 1, 0.967, 'none', 0, 3]))], ['atk_start']);
+    assert.deepEqual(send(['swing', 1, 0.967, 'none', 0, 3]), ['atk_start'], 'once: a part with no `pick` child adds nothing (eswingFx)');
     frames(0.97);
     take();
     assert.deepEqual(send(['atk', 1, 3, 'none', null, null, null, null, null, null, null, 10], ['dmg', 3, 100, 'arts', 0, 1, 0, null, null, null, 10]), ['atk_hit']);
