@@ -6,7 +6,7 @@
 // 奇迹's funds share the rule; the AI places pieces through the same intents.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRegistry } from '../../server/match/effectsMeta.js';
+import { createRegistry, MAX_DEPTH } from '../../server/match/effectsMeta.js';
 import { registerMeta as coreMeta } from '../../server/sim/content/bonds/core.js';
 import { registerMeta as addonMeta } from '../../server/sim/content/bonds/addon/meta.js';
 import { botPrepBegin, botPrepEnd, rehearse } from '../../server/match/bot.js';
@@ -87,6 +87,29 @@ test('维多利亚: 25+ layers gathered while inactive — placing the third mem
   assert.equal(hammers.length, 1, 'exactly one hammer, at the placement');
   assert.equal(hammerCopies(ps), 1);
   assert.deepEqual(toasts(HAMMER_TOAST).map((t) => t.params), [{ n: 1 }], 'one toast');
+  checkInvariants(m);
+  m.dispose();
+});
+
+test('维多利亚: every milestone owed at once (999 layers: 39) is paid in one go, and each hammer has its own onGain — none nested into the depth cap', () => {
+  const { h, m, ps, hammers, toasts } = prep();
+  const [t1, t2, t3] = tiles(m, ps, VICTORIA);
+  give(m, ps, VICTORIA[0], 'board', t1);
+  give(m, ps, VICTORIA[1], 'board', t2);
+  const third = give(m, ps, VICTORIA[2], 'hand');
+  assert.equal(ps.addLayers('victoriaShip', 999), 999);
+  let deepest = 0;
+  const dispatch = m.dispatcher.dispatch;
+  m.dispatcher.dispatch = function counted(...a) { deepest = Math.max(deepest, this.depth + 1); return dispatch.apply(this, a); };
+  assert.ok(move(m, third.uid, { area: 'board', row: t3[0], col: t3[1] }).ok);
+  assert.equal(ps.counters['bond:victoria:hammers'], 39);
+  const paid = toasts(HAMMER_TOAST).map((t) => t.params.n);
+  assert.equal(paid.length, 1, 'one toast for the whole payment');
+  assert.ok(paid[0] > MAX_DEPTH, `the payment is longer than the depth cap (${paid[0]})`);
+  assert.equal(hammers.length, paid[0], 'every hammer reached the onGain handlers');
+  assert.deepEqual(h.logs.warn.filter((w) => w.includes('depth limit')), [],
+    'a dispatch was dropped at the depth cap: a payment nests one dispatch per milestone (bonds/templates.js payHammers; docs/rules/sim.md 「밀린 지급은 맹약이 켜지는 즉시」)');
+  assert.ok(deepest <= 3, `the payment does not deepen with the milestones owed (depth ${deepest})`);
   checkInvariants(m);
   m.dispose();
 });

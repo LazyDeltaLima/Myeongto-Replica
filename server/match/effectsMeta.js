@@ -326,8 +326,8 @@ export class EffectDispatcher {
       return ev;
     }
     this.depth++;
-    // An item granted while 休整期结束 is on the stack (this hook, or onGain re-entering it — 维多利亚 pays the next
-    // milestone from the grant's onGain) is stowed and not merged until the next prep start. [ASSUMED] every such
+    // An item granted while 休整期结束 is on the stack (this hook, or one nested in it — the onLayers of a prep-end gain,
+    // where 维多利亚 pays its milestones) is stowed and not merged until the next prep start. [ASSUMED] every such
     // item, not only the 战栗维式重锤 (owner's decision 2026-10-04: "an item that arrives at 休整期结束").
     const deferItems = hook === 'onPrepEnd';
     if (deferItems) ps._deferItemMerge = (ps._deferItemMerge || 0) + 1;

@@ -78,21 +78,19 @@ export function payHammers(ctx, bondId = 'victoriaShip') {
   const p = S.buffParams(S.bondRecord(bondId, ctx), REWARD_KEY);
   const step = Math.floor(num(p?.layer, 0));
   if (!p || !(step > 0)) return 0;
-  const due = Math.floor(ctx.layers(bondId) / step);
-  const count = Math.max(0, Math.floor(num(p.count, 1)));
+  const due = Math.floor(ctx.layers(bondId) / step), paid = ctx.counter(counter);
+  if (due <= paid) return 0;
+  // every owed milestone is marked paid before the first item: grantItem dispatches onMerge / onGain, which re-enter this
+  // function. Marked one by one, each item paid the next milestone from inside its own dispatch — one level deeper per
+  // milestone, so past five owed at once (999 layers lighting up: 39) the depth cap dropped the items' hooks
+  ctx.setCounter(counter, due);
+  const items = (due - paid) * Math.max(0, Math.floor(num(p.count, 1)));
   let granted = 0, last = null;
-  // re-read the counter every milestone: grantItem dispatches onGain, which re-enters this function (nested payments
-  // must not be paid twice by the outer loop)
-  for (let guard = 0; guard < 100; guard++) {
-    const paid = ctx.counter(counter);
-    if (paid >= due) break;
-    ctx.setCounter(counter, paid + 1);
-    for (let i = 0; i < count; i++) {
-      const id = ctx.rollItem({ pool: p.pool });
-      // onPrepEnd: grantItem stows this and does not merge until the next prep start, so a second copy does not
-      // take an equipped hammer off for the fight (effectsMeta _deferItemMerge). [ASSUMED] every item that hook grants.
-      if (id && ctx.grantItem(id, { source: `bond:${bondId}` })) { granted++; last = id; }
-    }
+  for (let i = 0; i < items; i++) {
+    const id = ctx.rollItem({ pool: p.pool });
+    // onPrepEnd: grantItem stows this and does not merge until the next prep start, so a second copy does not
+    // take an equipped hammer off for the fight (effectsMeta _deferItemMerge). [ASSUMED] every item that hook grants.
+    if (id && ctx.grantItem(id, { source: `bond:${bondId}` })) { granted++; last = id; }
   }
   if (granted && typeof ctx.toast === 'function') {
     if (bondId === 'victoriaShip') ctx.toast(msg('【维多利亚】获得{n}件维式重锤', { n: granted }), 'info');
