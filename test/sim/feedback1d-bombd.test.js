@@ -161,6 +161,20 @@ describe('D4 暴鸰: the bomb leaves the drone and lands', () => {
     assert.ok(e.findBuff('ab:bombRun'), 'then the speed-up');
   });
 
+  test('its target gone before the release: the cast ends with no drop, the bomb kept for the next one', () => {
+    const h = arena([{ chessId: 't_a', row: 10, col: 6, uid: 1 }, { chessId: 't_a', row: 11, col: 6, uid: 2 }]);
+    h.step();
+    const e = put(h, [10, 7]);
+    h.runUntil(() => (ability(e)?.casts ?? 0) > 0, 5);
+    h.b.kill(h.unit(1), null);
+    const drops = () => h.events.filter((ev) => ev[0] === 'atk' && ev[1] === e.id);
+    h.run(RELEASE + 0.2);
+    assert.equal(drops().length, 0, 'no drop at a target that is gone (docs/rules/sim.md 「타격 때 대상 없음」)');
+    assert.ok(!e.findBuff('ab:bombRun'), 'no speed-up');
+    h.runUntil(() => drops().length > 0, 4);
+    assert.deepEqual([ability(e).casts, drops().length], [2, 1], 'the next cast drops it');
+  });
+
   test('the drone killed before the release: no bomb, no mode change', () => {
     const h = arena([{ chessId: 't_a', row: 10, col: 6 }]);
     h.step();

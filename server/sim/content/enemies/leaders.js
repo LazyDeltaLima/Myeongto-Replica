@@ -388,14 +388,15 @@ function kitLeaderMisc(key, ab, e) {
         skill(s, (b, e2, a) => {
           const t = /** @type {Unit} */ (e2.blockedBy);   // (its cond: cast only while blocked)
           const dur = s.bb.duration ?? 0, r = t.tileR, cc = t.tileC;
-          a.at = { r, cc };
+          a.at = { t, r, cc };
           b.addBuff(e2, { key: 'ab:charging', duration: dur, visible: true, flags: { disarm: true } });
           b.fx('telegraph', { x: cc, y: r, r: 1, dur, kind: 'chargeAttack', tiles: 'plus', id: e2.id });
           return { faceTo: t };   // its ChargeAttack turns to its blocker (`_faceToTarget`; castSkill `face`)
         }, { cond: (b, e2) => !!(e2.blockedBy && e2.blockedBy.alive), atStrike: (b, e2, a) => {
-          const at = /** @type {{ r: number, cc: number } | null} */ (a.at);
+          const at = /** @type {{ t: Unit, r: number, cc: number } | null} */ (a.at);
           a.at = null;
           if (!at) return;
+          if (!at.t.alive || !at.t.deployed) return NO_TARGET;   // its one target, taken as the cast began, is gone: no blow
           b.fx('explode', { x: at.cc, y: at.r, r: 1, kind: 'chargeAttack', tiles: 'plus' });   // (its `caster` / `ability`: the cast's)
           for (const u of areaAlliesInTiles(b, e2, at.r, at.cc, 'plus', 1)) hurt(b, e2, u, e2.s.atk * (s.bb['dekght[aoe].atk_scale'] ?? s.bb.atk_scale ?? 1), 'phys');
         } })];

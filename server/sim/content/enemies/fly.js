@@ -181,7 +181,7 @@ function kitRoar(ab) {
  * — render FORMS: the *_2 clips, which the view starts once the Attack clip is over — the official end clip Idle_2;
  * `e.form` → UnitInfo.form; the client keeps the fx through catch-ups, shared/protocol.js fxForm); on arrival the target (the ranged target by engine priority) takes 100 % ATK and every other ally of
  * the 8 tiles around where it lands 100 % ATK splash (camouflage ignored); a target gone mid-flight: the bomb lands
- * where it was. The cast ends once the bomb has landed, at least BOMBD_POST_DELAY after the release: move speed
+ * where it was; gone before the release: no drop, as an interrupted cast (docs/rules/sim.md 「타격 때 대상 없음」). The cast ends once the bomb has landed, at least BOMBD_POST_DELAY after the release: move speed
  * ×boomb.move_speed, and it flies on. A stun / freeze / sleep before the release interrupts the cast (Boomb
  * `_immuneStunWhenAffecting` 0, like the other enemy channels here): nothing leaves the drone, it keeps its bomb and casts
  * again after the skill's cooldown (1 s, counted from the interrupt) once it is free and an operator is in range.
@@ -235,6 +235,8 @@ function kitBombd(ab) {
       pending = { a, rel: null };
       pending.rel = b.after(BOMBD_RELEASE, () => {
         if (pending && e.alive && e.s.flags.stun) { interrupt(b, e); return; }  // stunned after this tick's ability pass
+        // its target, taken as the cast began, is gone: the cast ends there (its `noT` is not set), the bomb still on the drone
+        if (pending && e.alive && !(t.alive && t.deployed)) { interrupt(b, e); return; }
         pending = null;
         if (!e.alive) return;
         const atk = e.s.atk;

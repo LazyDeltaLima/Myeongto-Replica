@@ -2113,7 +2113,8 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 - **타격 때 대상 없음** (2026-12-25, 공식 클라에서 확인 — `AbilityStandard.DoOnHasNoTarget`, `EnemySkill._OnCastFinish`): 적 스킬의 능력도 타격 때 살아 있는 대상이 없고 대상 없음을 허용하지 않으면(자료 `skillCast…noT` 없음)
   그 자리에서 끝난다. 끝난 까닭과 상관없이 그 스킬의 쿨다운이 **그때부터** 처음부터 다시 돌고, 쓴 SP는 돌려받지 않으며, 일반 공격의 쿨다운은 시전 시작에 건 간격 그대로다(`resetMain`이면 다시) — 일반 공격과 달리 환불이 없다.
   끊긴 시전과 같은 끝이라 남은 시전만큼 서 있지 않는다. 키트의 타격이 `NO_TARGET`을 돌려주면 `enemies/helpers.js strikeOver`가 자료의 `noT`를 보고 끝낸다. '갑주를 베는 검'·'갑주를 부수는 해머'(`enemy_9014_acstma`·`enemy_9015_acstmb`)의 던지기는 대상을 시전 시작에 고르게 고쳤다.
-  전에는 시전이 끝까지 갔다. 아직 `NO_TARGET`을 돌려주지 않는 키트는 [추정]: 부패한 기사 `ChargeAttack`(칸을 치는지 대상을 치는지 안 읽음), '제국의 갑옷' `Appear`, 폭탄새 `boomb`, 검은 뿔의 루울 돌진, 래트킹 `Mark`, '즈자이' `CrossAttackMark`, 가상적: 관·가상적: 현의 연주(시전 끝을 우리 키트가 따로 센다) — 그 능력이나 끊긴 시전의 뒤처리를 아직 클라와 대조하지 않았다.
+  부패한 기사(`enemy_1513_dekght`)의 `ChargeAttack`은 저지 유닛이 먼저 쓰러지면 내려치지 않고, 폭탄새(`enemy_1040_bombd`)의 `boomb`은 폭탄이 떠나기 전에 대상이 사라지면 떨어뜨리지 않고 다음 시전까지 폭탄을 들고 있다(한 번뿐인 횟수는 끊긴 시전처럼 안 쓴다). 검은 뿔의 루울은 돌진 중 대상이 쓰러지는 틱에 이미 끊긴다(`_interuptIfTargetDead`).
+  전에는 시전이 끝까지 갔다. 가상적: 관·가상적: 현의 연주(시전 끝을 키트가 제 시계로 센다)와 래트킹 `Mark`(병렬 묶음)는 아직 끝까지 간다 [추정·미조사: 병렬 묶음은 자식이 모두 대상 없이 끝날 때 묶음이 언제 끝나는지 안 읽음, 두 연주는 끝낼 길이 키트에 없음].
   재발 방지: `test/content/enemy-skill-trigger.test.js`.
 - **침묵** (2026-12-13, 관리자 결정 2026-12-13 — 공식 클라에서 확인: `EnemySkill.CheckAvailable`은 `_ignoreSilence`가 아니면 `isSilencedOrStunned`를 본다): 적 스킬
   (프리팹 `Skills/<이름>`의 `EnemySkill`)을 침묵이 막는지는 도감 줄의 SILENCE 표시가 아니라 그 프리팹의 `_ignoreSilence`가 정한다. 추출이 읽어(`attack_timing.py

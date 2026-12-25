@@ -84,3 +84,34 @@ test('a skill without a trigger waits for the attack trigger\'s find, unless its
   };
   assert.deepEqual([slot(false, false), slot(false, true), slot(true, false)], [false, true, true]);
 });
+
+/** Enemy `key` beside a blocker (9, 5) and a neighbour of it (9, 4), stepped until its skill `name` is cast. */
+function caster(key, name, x) {
+  const h = makeBattle({
+    content: 'generic', extraContent: [enemiesMod, bossesMod], seed: 7, autoFinish: false, timeLimit: 600,
+    defs: { chess: { t_wall: { ...WALL, stats: { ...WALL.stats, blockCnt: 3 } } }, enemies: { [key]: E[key] } }, kits: { t_wall: () => ({ trait: { noAttack: true } }) },
+    enemies: [], units: [{ chessId: 't_wall', row: 9, col: 5 }, { chessId: 't_wall', row: 9, col: 4, uid: 2 }],
+  });
+  const e = h.spawn(key, { pos: [9, x], routeIndex: 0, mods: { speedMul: 0 } });
+  h.step();
+  for (let i = 0; i < 900 && e.mem.ab.casting?.a.name !== name; i++) h.step();
+  return { h, e };
+}
+
+test('腐败骑士 ChargeAttack: its blocker gone before the blow, no blow falls on the cross', () => {
+  for (const gone of [false, true]) {
+    const { h, e } = caster('enemy_1513_dekght', 'ChargeAttack', 5.5);
+    assert.equal(e.mem.ab.casting?.a.name, 'ChargeAttack');
+    const near = h.b.allies().find((u) => u.tileC === 4), t = e.blockedBy;
+    assert.ok(t && t.tileC === 5, 'blocked');
+    if (gone) h.b.kill(t, null);
+    const hp = near.hp;
+    const s = e.mem.ab.sk.ChargeAttack, until = h.b.time + enemiesMod.castStrikeAt(e, s.cast, s.bb) + 3 * TICK;
+    let blows = 0;
+    const fx = h.b.fx.bind(h.b);
+    h.b.fx = (kind, p) => { if (kind === 'explode' && p.kind === 'chargeAttack') blows += 1; return fx(kind, p); };
+    while (h.b.time < until) h.step();
+    assert.deepEqual([blows, near.hp < hp], gone ? [0, false] : [1, true]);
+    if (gone) assert.equal(e.castLeft, 0, 'the cast ended');
+  }
+});
