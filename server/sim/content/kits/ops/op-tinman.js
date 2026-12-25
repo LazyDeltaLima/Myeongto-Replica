@@ -128,7 +128,7 @@ export function tinmanKit(bb, chess, def) {
           const tags = ctx.dmg.tags || [];
           if (!(tags.includes('dot') || tags.includes('apoptosis'))) return;
           const w = /** @type {BuffRec | null} */ (ctx.target.findBuff(WITHER));
-          if (w) ctx.dmg.amount *= w.data?.mul ?? 1;
+          if (w) ctx.dmg.mul *= w.data?.mul ?? 1;   // tinman_t_2 ON_TAKE_DAMAGE: DamageScale
         }));
       }
       spTimeBonus(battle, unit, spBonus, () => alchemyOut(battle));

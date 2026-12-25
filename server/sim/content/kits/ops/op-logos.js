@@ -360,7 +360,7 @@ export default {
             const d = ctx.dmg;
             if (!d || d.type !== 'arts' || !ctx.target || ctx.target.side !== 'enemy') return;
             const m = /** @type {BuffRec | null} */ (ctx.target.findBuff(T2_KEY));
-            if (m && m.data && m.data.value > 0) d.amount += m.data.value;
+            if (m && m.data && m.data.value > 0) { d.amount += m.data.value; d.baseAmount += m.data.value; }   // (the target's event: expected too)
           }, { priority: -50 }));
         } },
       ],

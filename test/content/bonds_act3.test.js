@@ -1247,9 +1247,12 @@ test('规程 谢拉格 6: 覆雪坐定 — a blockable ground enemy within 0.8 �
   const n = de.length;
   h.b.applyStatus(e, 'freeze', { duration: 20, source: null });
   assert.ok(e.s.flags.freeze);
+  const values = [];
+  h.b.on('takeDamage', (c) => { if (c.source === g && c.target === e) values.push(c.dmg.amount / g.s.atk); });
   h.runUntil(() => since(e).length > n, 5);
   const hit = since(e).at(-1), splash = since(s).at(-1);
   close(hit, splash * 3.5, 1e-6, '×3.5 on the frozen one');
+  close(values[0], 3.5, 1e-6, 'its attack value (AtkScaleUp: docs/rules/sim.md 「공격 배율과 피해 배율」)');
   assert.ok(!e.s.flags.freeze, 'its freeze ends');
   // the view's signals: the switch's start (its change clip) and PowerAttack's cast
   const fx = (kind) => h.events.filter((x) => x[0] === 'fx' && x[1] === kind && x[4]?.id === g.id).map((x) => x[4]);

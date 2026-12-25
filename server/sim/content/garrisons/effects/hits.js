@@ -47,8 +47,8 @@ export function installHitMods(battle, by) {
       for (let i = 0; i < arr.length; i++) {
         const { it, kind } = arr[i];
         if (kind === 'tag') {
-          // an ATK multiplier: fixed-value DoT ticks are not ATK-based
-          if (Array.isArray(dmg.tags) && dmg.tags.includes('dot')) continue;
+          // ON_CALCULATE_DAMAGE AtkScaleUp: the attack value, of damage calculated with that event (damage.js `noCalc`)
+          if (dmg.noCalc) continue;
           const tags = target.def && target.def.tags;
           if (Array.isArray(tags) && tags.includes(it.bbStr.check_tag)) dmg.amount *= S.num(it.bb.atk, 1);
         } else if (it.k > 0) {

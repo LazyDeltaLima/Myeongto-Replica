@@ -211,13 +211,13 @@ export function spawnGiant(battle, pid, r, c) {
   }, { owner: u });
   // acsgnt[mode-timer]: an attack in 覆雪坐定 restarts the count
   battle.on('attack', (/** @type {{ attacker: Unit }} */ c) => { if (c.attacker === u && u.mode === SNOWY_MODE) st.timerAt = battle.time + interval; }, { owner: u });
-  // FrozenBreak (覆雪坐定): ×atk_scale on a FROZEN enemy, then its freeze ends — an ON_CALCULATE_DAMAGE graph, so a hit the
-  // target cancels ends it too (dodged, or on a 无敌 / 沉睡 target: `calc`, then 'voidHit')
+  // FrozenBreak (覆雪坐定): AtkScaleUp ×atk_scale on a FROZEN enemy, then its freeze ends — an ON_CALCULATE_DAMAGE graph, so a hit
+  // the target cancels ends it too (dodged, or on a 无敌 / 沉睡 target: `calc`, then 'voidHit')
   /** @type {Unit[]} */
   const broke = [];
   battle.on('hit', (/** @type {HitEv} */ c) => {
-    if (c.source !== u || u.mode !== SNOWY_MODE || !c.dmg || c.target?.side !== 'enemy' || !c.target.s.flags.freeze) return;
-    c.dmg.mul *= frozenScale;
+    if (c.source !== u || u.mode !== SNOWY_MODE || !c.dmg || c.dmg.noCalc || c.target?.side !== 'enemy' || !c.target.s.flags.freeze) return;
+    c.dmg.amount *= frozenScale;
     broke.push(c.target);
   }, { owner: u, calc: true });
   const thaw = (/** @type {{ source: Unit | null }} */ c) => {

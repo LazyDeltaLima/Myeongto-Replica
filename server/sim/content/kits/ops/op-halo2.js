@@ -154,7 +154,7 @@ function halo2(bb, chess, def) {
         const pass = (/** @type {{ target: Unit, dmg: DamageIn | null }} */ { target, dmg }) => {
           const locks = locksOf(unit);
           if (locks.length < 2 || !unit.skill?.active || dmg?.type !== 'arts' || dmg.tags.includes(LINK_DAMAGE) || !locks.includes(target)) return;
-          const amount = dmg.amount * share;
+          const amount = dmg.amount * share;   // (with the calculation's attack multipliers: damage.js makeDamageInfo)
           for (const o of locks) {
             if (o === target || !canTargetEnemy(unit, o, ANY) || !bodyInRange(o, unit.rangeKeySet)) continue;
             battle.addBuff(o, { key: LINK_DAMAGE, duration: TICK, refresh: 'independent', maxStacks: Infinity, source: unit, onTick: () => {

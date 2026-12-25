@@ -40,7 +40,7 @@ export default {
           onHitBy(battle, unit, ({ target, dmg }) => {
             if (!dmg.isAttack) return;
             const d = hypot(target.x - unit.x, target.y - unit.y);
-            dmg.amount *= 1 + ds * (mx > mn ? Math.max(0, Math.min(1, (d - mn) / (mx - mn))) : 1);
+            dmg.mul *= 1 + ds * (mx > mn ? Math.max(0, Math.min(1, (d - mn) / (mx - mn))) : 1);
           });
         }
       } }],

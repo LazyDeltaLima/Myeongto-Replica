@@ -8,6 +8,8 @@
 //   → × source dmgDealtMul (× phys/artsDealtMul) × target dmgTakenMul (not for 元素伤害) × type-taken mul × dmg.mul
 //   → 'takeDamage' hook (the calculated value — after DEF / RES and the multipliers — that handlers may scale or read:
 //   the client's ON_TAKE_DAMAGE nodes on the damage modifier, DamageScale / ApplyElementDamageBasedOnDamageValue)
+//   A 'hit' handler scales `dmg.amount` (the attack value, before DEF / RES) for an attack multiplier and `dmg.mul` (after
+//   them) for a damage multiplier: makeDamageInfo.
 //   → shields (hit-negating barriers first, then HP shields; a typed one — buff `shieldType` — only its damage type)
 //   → 'hpDamage' hook (what passed the shields; handlers may only lower `amount`: the 伤判效果 that act after a
 //   barrier — 煌's 紧急除颤 HP floor, 左乐's 庇护 re-applied after his 行险 barrier; 愧悔魂灵圣杯's share, the last of a
@@ -93,7 +95,7 @@ import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
  * @typedef {Record<string, any>} DamageIn — any: a kit adds fields of its own, read field by field across the kits
  */
 /**
- * A DamageInfo after makeDamageInfo, with the fields the pipeline or a kit sets on it later (`lpNum`, `lpExpectDiv`,
+ * A DamageInfo after makeDamageInfo, with the fields the pipeline or a kit sets on it later (`lpNum`, `baseAmount`,
  * `silent`, `origin` …).
  * @typedef {ReturnType<typeof makeDamageInfo> & Record<string, any>} DamageInfo — any: a kit's own fields, as DamageIn
  */
@@ -228,6 +230,12 @@ export function makeDamageInfo(d = {}) {
   const type = d.type ?? 'phys';
   return {
     _norm: true,
+    // `amount` is the attack value (the client's AttackInfo.GetFinalAtk = ATK × atkScale + atkAddition, the damage's `originAtk`)
+    // and `mul` the multiplier of the damage it comes to. Which of the two a 'hit' handler scales goes by the event of its buff
+    // graph (rules/sim.md 「공격 배율과 피해 배율」): ON_CALCULATE_DAMAGE / ON_BEING_CALCULATE_DAMAGE nodes (AtkScaleUp: ×,
+    // AtkAdditionUpBeforeCalcDamage: +) change `amount`, before DEF / RES, and skip `noCalc` damage; every later node (DamageScale,
+    // ModifierScaleUp, DamageScaleBaseOnDistance, a BlockDamage's cut, in ON_OUTPUT_DAMAGE / ON_TAKE_DAMAGE / ON_APPLYING_MODIFIER)
+    // changes `mul`. What hands the attack value on (AssignModifierOriginAtkToBB) reads `amount`.
     amount: Number.isFinite(+d.amount) ? +d.amount : 0,
     type,
     element: d.element ?? null,
@@ -613,6 +621,8 @@ export function dealDamage(battle, source, target, dmgIn) {
   // a 无来源 hit still comes from its credited unit's selection — targeting.js outOfCategory)
   if (outOfCategory(source, target)) return 0;
   if (ts.flags.invulnerable || sleepBlocks(target, hs, dmg)) return unhurtable(battle, hs, target, dmg, source);
+  // the attack value before the calculation's own multipliers: what the hit is expected to come from (red numbers, below)
+  dmg.baseAmount = dmg.amount;
   // the damage calculation (OnCalculateDamage of the source, OnBeingCalculateDamage of the target) ends with their buff checks
   if (battle._hooks.hit || hs?._finishedBuffs || target._finishedBuffs) {
     if (battle._hooks.hit) battle.emit('hit', { source: hs, target, dmg, credit: source });
@@ -659,8 +669,9 @@ export function dealDamage(battle, source, target, dmgIn) {
   final *= mul;
   if (!(final > 0) || !Number.isFinite(final)) final = 0;
   // local patch: official damage numbers (local-hud.js) — a crit is ≥ 1.5 × the expected damage (no 穿透, no multipliers)
-  // (lpExpectDiv: a hit-time ATK rise a kit marks as not expected — 锏's 天生的武者 165 %, maintainer video 2026-10-07: every S3 slash red)
-  dmg.lpNum = damageNumberFlag(dmg, ss, mitigate(dmg.amount / (dmg.lpExpectDiv || 1), type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 }), final);
+  // (an attack multiplier of the calculation is not expected: BattleUtil.CalculateDamageBySource computes the expected value without
+  // the source's ON_CALCULATE_DAMAGE — 锏's 天生的武者 165 %, maintainer video 2026-10-07: every S3 slash red)
+  dmg.lpNum = damageNumberFlag(dmg, ss, mitigate(dmg.baseAmount, type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 }), final);
   // ON_TAKE_DAMAGE on the calculated value (header): a handler may change `amount` (a DamageScale: 镜匠 S2's 30 % less)
   // or derive from it before it does (ApplyElementDamageBasedOnDamageValue: her S2's 狂躁 from the value before that cut)
   if (final > 0 && battle._hooks.takeDamage) {

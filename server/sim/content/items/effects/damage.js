@@ -7,7 +7,7 @@ import { num, tplFx } from '../../support/index.js';
 import { periodicDamage, hasHp } from '../../../damage.js';
 import { RESIST_STATUSES } from '../../../buffs.js';
 import { hypot } from '../../../detmath.js';
-import { early, late, ENEMY_RECORD, mitigated, isAddition, procTags, chance } from '../shared.js';
+import { early, late, ENEMY_RECORD, mitigated, isAddition, procTags, chance, ORIGIN_ATK_PRIORITY } from '../shared.js';
 
 /** @import { Unit } from '../../../units.js' */
 /** @import { HitEv } from '../../support/index.js' */
@@ -69,7 +69,7 @@ export const BUFFS = {
     S.on('hit', (c) => {
       if (c.source !== u || isAddition(c.dmg) || !(c.dmg.amount > 0) || !c.target || c.target.side !== 'enemy' || !c.target.alive || c.dmg.type === 'element') return;
       battle.dealDamage(u, c.target, { amount: c.dmg.amount * sc, type: 'true', canDodge: false, sourceless: true, tags: [...procTags('pegasusGlory'), 'addition'] });
-    }, 0, true);
+    }, ORIGIN_ATK_PRIORITY, true);
   }),
   // 瓶装烈性反应 (规程, act3autochess_equip_acarm158_global_buff): the carrier's damage to a target in its 元素爆发
   //   recovery (IsTargetInEPBreakRecovery — the burst cooldown, flag burstLock) ×damage_scale

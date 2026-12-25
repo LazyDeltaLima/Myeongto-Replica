@@ -2415,7 +2415,7 @@ function kitDeer(ab, e) {
 function kitFirstDouble(ab) {
   const scale = T(ab, 'FirstAtkDouble.damage_scale') ?? 1;
   return [
-    { sil: true, hitOut(c) { if (!ab.firstSpent && c.dmg.amount > 0) c.dmg.amount *= scale; } },
+    { sil: true, hitOut(c) { if (!ab.firstSpent && c.dmg.amount > 0) c.dmg.mul *= scale; } },
     { dealt() { ab.firstSpent = true; } },
   ];
 }
@@ -3153,8 +3153,8 @@ function kitEel(ab, e) {
       hitOut(c) {
         if (!c.dmg.isAttack) return;
         const chained = (c.dmg.tags || []).includes('aceelChain');
-        if (P.power) c.dmg.amount *= powerScale;                                                // aceel[power-atk]
-        if (hidden && stackAtk > 0) c.dmg.amount *= 1 + stackAtk * stacksOf(chained ? P.chainMain : c.target);   // aceel[self-stack]
+        if (P.power) c.dmg.mul *= powerScale;                                                   // aceel[power-atk] ON_OUTPUT_DAMAGE: DamageScale
+        if (hidden && stackAtk > 0) c.dmg.amount *= 1 + stackAtk * stacksOf(chained ? P.chainMain : c.target);   // aceel[self-stack] ON_CALCULATE_DAMAGE: AtkScaleUp
       },
       dealt(c, b2, e2) {
         const t = c.target;

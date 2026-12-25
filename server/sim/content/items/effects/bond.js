@@ -4,7 +4,7 @@
 
 import { num, onField, unitBonds, alliesAround, passiveBuff, tplFx, contentInfo, directMods, battleStore, gainLayers, activeBondIds } from '../../support/index.js';
 import { isHpLoss, isNormalDamage } from '../../../damage.js';
-import { early, late, partnerOf, isProc, procTags, chance, isAddition, memberOf, carries } from '../shared.js';
+import { early, late, partnerOf, isProc, procTags, chance, isAddition, memberOf, carries, ORIGIN_ATK_PRIORITY } from '../shared.js';
 
 /** @import { HitEv, DamagedEv } from '../../support/index.js' */
 
@@ -79,7 +79,7 @@ export const BUFFS = {
       if (c.source !== u || isAddition(c.dmg) || !(c.dmg.amount > 0) || !c.target || c.target.side !== 'enemy' || !c.target.alive) return;
       if (!carries(battle, u, partner)) return;
       battle.dealDamage(u, c.target, { amount: c.dmg.amount * sc, type: 'true', canDodge: false, sourceless: true, tags: [...procTags('pegasus'), 'addition'] });
-    }, 0, true);
+    }, ORIGIN_ATK_PRIORITY, true);
   }),
   // 铳骑之威 (拉特兰): on attack 35 % ⇒ extra bullet at 1 enemy in range, atk_scale_1 (with 拉特兰桥夹 atk_scale_2) × ATK phys
   act1autochess_equip_acarm076_global_buff: late(function chess_item_6_02_e(battle, u, p, S, rec) {

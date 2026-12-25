@@ -187,6 +187,12 @@ export function onDamageEnemies(S, u, fn) {
 }
 
 /**
+ * `hit` priority of a graph that hands on the attack value of the damage (AssignModifierOriginAtkToBB, ON_OUTPUT_DAMAGE): the
+ * calculation is over by then, so after every handler that changes `dmg.amount` (the last, 逻各斯's addition, at −50).
+ */
+export const ORIGIN_ATK_PRIORITY = -60;
+
+/**
  * 弱点伤害 (双模机械臂, band 陈 以己之长): a physical or arts DamageInfo from `source` becomes whichever of the two types
  * `target` resists less (same mitigation formula as damage.js, incl. the source's ignore stats). Mutates `dmg.type`.
  * @param {DmgLike | null | undefined} dmg @param {Unit | null | undefined} source

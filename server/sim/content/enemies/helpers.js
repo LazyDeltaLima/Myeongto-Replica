@@ -966,7 +966,7 @@ export function absorbArts(c, left) {
   if (!(f > 0)) return 0;
   const take = Math.min(left, f);
   if (take >= f - 1e-9) c.dmg.cancel = true;
-  else c.dmg.amount *= (f - take) / f;
+  else c.dmg.mul *= (f - take) / f;   // (BlockDamage: the attack value stays)
   return take;
 }
 

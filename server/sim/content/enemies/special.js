@@ -663,7 +663,7 @@ function kitCritic(ab) {
       const t = c.target;
       if (!t || t.side !== 'ally' || marked.has(t)) return;
       marked.add(t);
-      c.dmg.amount *= scale;
+      c.dmg.mul *= scale;   // accrit[critical-hit] ON_OUTPUT_DAMAGE: DamageScale
       if (dur > 0) b.addBuff(t, { key: 'ab:accritHealFree', duration: dur, refresh: 'replace', visible: true, flags: { noHeal: true, healFree: true } });
     },
   }];

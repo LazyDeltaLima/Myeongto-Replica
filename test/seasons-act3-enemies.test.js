@@ -195,9 +195,11 @@ test('规程 enemies with a kit: a prefab skill is silenceable unless _ignoreSil
 test('量变之械: its first damage is doubled once (FirstAtkDouble.damage_scale); dealt while silenced, the bonus is gone', () => {
   const key = 'enemy_9028_acfncb', atk = E3[key].stats.atk, scale = E3[key].talents.bb['FirstAtkDouble.damage_scale'];
   assert.equal(scale, 2);
+  const DEF = 100;   // (a DamageScale: on what DEF leaves — docs/rules/sim.md 「공격 배율과 피해 배율」)
   const hits = (silenceFirst) => {
     const h = bossArena(ACT3, [key], { kind: 'normal', sharedBoss: null, units: [{ chessId: 't_wall', row: 9, col: 6 }] });
     h.step();
+    h.b.addBuff(h.unit('t_wall'), { key: 'test:def', persist: true, mods: { defFlat: DEF } });
     const e = put(h, key, [9, 7], { move: true, tag: null });   // walks row 9 into t_wall
     if (silenceFirst) h.b.applyStatus(e, 'silence', { duration: 1e3, source: null });
     const w = h.unit('t_wall'), out = [];
@@ -209,8 +211,9 @@ test('量变之械: its first damage is doubled once (FirstAtkDouble.damage_scal
     }
     return out;
   };
-  assert.deepEqual(hits(false), [atk * scale, atk, atk]);
-  assert.deepEqual(hits(true), [atk, atk, atk]);
+  const n = atk - DEF;
+  assert.deepEqual(hits(false), [n * scale, n, n]);
+  assert.deepEqual(hits(true), [n, n, n]);
 });
 
 test('乌萨斯突击者队长: block weight 2 (its prefab\'s _blockVolume; the table\'s blockCnt says 1) — a 1-block operator does not stop it, a 2-block one does', () => {
