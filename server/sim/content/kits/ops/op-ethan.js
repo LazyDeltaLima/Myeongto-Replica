@@ -10,7 +10,7 @@
 // - AMB-X (the module's hidden talent, prefab ethan_equip_1_*_p1): ground enemies in range (`_targetValidator` WALK_ONLY) move at ×(1 + move_speed). Its buff has no `independentCharacterSource`: two 伊桑 slow once;
 //   another 伏击客's X module has a buff of its own and multiplies (PRTS "多个伏击客X模组之间的减速效果可叠加").
 
-import { num, talentBb, moduleBb, skillRec, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, onHitBy } from '../shared/tier1.js';
 import { aura } from '../shared/tier3.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 
@@ -36,10 +36,10 @@ export default {
       },
       talents: [{ install(battle, unit) {
         // the bind (ethan_t_1, `_additiveActiveBuffs`) and S1's poison (ethan_s_1, `_activeBuffs`) go on before the damage:
-        // on a cancelled hit too
-        onDamagedOrVoid(battle, unit, (c) => {
+        // on a cancelled hit too, on an enemy the hit kills too
+        onHitBy(battle, unit, (c) => {
           const e = c.target;
-          if (c.source !== unit || !c.dmg?.isAttack || e?.side !== 'enemy' || !e.alive) return;
+          if (!c.dmg.isAttack || !e.alive) return;
           if (unit.skill?.id === S1 && dps > 0 && dur > 0) {
             battle.addBuff(e, {
               key: POISON, source: unit, duration: dur, interval: 1, refresh: 'extend', visible: true, tags: ['skill', 'dot'],
@@ -50,7 +50,7 @@ export default {
           }
           const p = prob * (unit.skill?.id === S2 && unit.skill.active ? scale : 1);
           if (bind > 0 && battle.rng.chance(p)) battle.applyStatus(e, 'bind', { duration: bind, source: unit, fxTag: BIND });
-        });
+        }, 50, true);
       } }],
       install(battle, unit) {
         const ms = num(mb.move_speed);

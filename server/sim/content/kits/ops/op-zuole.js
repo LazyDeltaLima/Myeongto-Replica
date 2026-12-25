@@ -125,14 +125,13 @@ export default {
           onStart({ unit }) { unit.mem.zuoleS1Hp = unit.hpRatio; },
           attack: {
             atkScale: num(b1.atk_scale, 1),
-            onHit({ battle, unit, target }) {
+            onHit({ battle, unit, target, attackId }) {
               const r = unit.mem.zuoleS1Hp ?? unit.hpRatio;
               unit.mem.zuoleS1Hp = null;
               const extra = (r < num(b1.hp_ratio_double, 0.8) ? 1 : 0) + (r < num(b1.hp_ratio_tripple, 0.5) ? 1 : 0);
               if (!extra || !target) return;
               // the same attack's later strikes: this profile without this callback, the same attackId
               const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
-              const attackId = battle._attackSeq;
               const strike = (/** @type {number} */ left) => laterSpell(battle, unit, S1_TRIGGER_DELTA, (b) => {
                 if (!target.alive) return;
                 resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
@@ -191,8 +190,9 @@ export default {
               try {
                 for (const e of hit) {
                   if (!e.alive) continue;
+                  // the stun is the last slash's `_activeBuffs` (`_onlyFeedActiveBuffToLastOne`): on before its damage
+                  if (last) battle.applyStatus(e, 'stun', { duration: num(b3.stun), source: unit });
                   battle.dealDamage(unit, e, { amount, type: 'phys', isSkill: true, tags: ['skill'] });
-                  if (last && e.alive) battle.applyStatus(e, 'stun', { duration: num(b3.stun), source: unit });
                 }
               } finally {
                 unit.mem.zuoleS3 = false;

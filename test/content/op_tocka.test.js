@@ -264,6 +264,8 @@ test('T2 雪的印痕: after she puts an effect on, her next normal attack hits 
     assert.ok(h.runUntil(() => u.buffs.some((x) => x.key === 'tocka:mark'), 30), 'S1 on herself: the mark');
     const n0 = h.hooksOf('damaged').length;
     assert.ok(h.runUntil(() => !u.buffs.some((x) => x.key === 'tocka:mark'), 5), 'spent by the next attack');
+    // the shot cached her ATK as it was fired (CacheAtkToBBBehaviour): a change while it flies does not count
+    h.b.addBuff(u, { key: 'test:atk', duration: 0.4, mods: { atkPct: 1 } });
     h.run(0.5);
     const first = h.hooksOf('damaged').slice(n0).filter((c) => c.source === u && c.dmg?.isAttack && !c.dmg?.tags?.includes('dot'));
     const main = first.find((c) => !c.dmg.isSplash).target;

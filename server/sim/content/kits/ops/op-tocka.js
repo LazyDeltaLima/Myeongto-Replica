@@ -157,28 +157,33 @@ function syncT2(unit, t2) {
   unit.profile = unit.mem.tockaT2 = t2Profile(cur, t2);
 }
 
-/** T2Attack: the attack's damage on every enemy within attack@projectile_range of the hit, 虚弱 and the 持续伤害 on each. @param {Profile} base @param {Bb} t2 */
+/** T2Attack: on every enemy within attack@projectile_range of the hit the 持续伤害 and 虚弱 (`_activeBuffs`: before the damage), then the attack's damage. `t2Atk`: the ATK its shot cached as it was fired (CacheAtkToBBBehaviour) — one profile per mark, one attack each. @param {Profile} base @param {Bb} t2 */
 function t2Profile(base, t2) {
   const radius = num(t2['attack@projectile_range'], 0);
   const dur = num(t2['attack@t2_buff_duration'], 0);
   const weak = Math.abs(num(t2['attack@t2_atk'], 0));
   const scale = num(t2['attack@t2_magic_atk_scale'], 0);
-  const prev = base.onEachHit;
-  return {
-    ...base, splashRadius: radius, splashScale: 1,
-    onEachHit(/** @type {Battle} */ b, /** @type {Unit} */ u, /** @type {Unit} */ victim, /** @type {Record<string, unknown>} */ hc) {
+  const prev = base.beforeEachHit;
+  /** @type {Profile} */
+  const prof = {
+    ...base, splashRadius: radius, splashScale: 1, t2Atk: null,
+    beforeEachHit(/** @type {Battle} */ b, /** @type {Unit} */ u, /** @type {Unit} */ victim, /** @type {Record<string, unknown>} */ hc) {
       if (prev) prev(b, u, victim, hc);
-      t2Debuff(b, u, victim, dur, weak, scale);
+      t2Debuff(b, u, victim, dur, weak, (prof.t2Atk ?? u.s.atk) * scale);
     },
   };
+  return prof;
 }
 
-/** @param {Battle} battle @param {Unit} src @param {Unit} e @param {number} dur @param {number} weak @param {number} scale */
-function t2Debuff(battle, src, e, dur, weak, scale) {
+/** @param {Battle} battle @param {Unit} src @param {Unit} e @param {number} dur @param {number} weak @param {number} amount */
+function t2Debuff(battle, src, e, dur, weak, amount) {
   if (!e || !e.alive || !(dur > 0)) return;
+  if (amount > 0) t2Dot(battle, src, e, dur, amount);
   if (weak > 0) battle.applyStatus(e, 'weaken', { duration: dur, value: weak, source: src });
-  const amount = src.s.atk * scale;   // tocka_mx_a[t2_dot] dot_value: the ATK the shot cached × the scale
-  if (!(amount > 0)) return;
+}
+
+/** tocka_mx_a[t2_dot], `amount` (dot_value: the ATK the shot cached × the scale) every second. @param {Battle} battle @param {Unit} src @param {Unit} e @param {number} dur @param {number} amount */
+function t2Dot(battle, src, e, dur, amount) {
   const key = keyOf(DOT, src);
   const old = /** @type {BuffRec[]} */ (e.buffs).find((b) => b.key === key);
   battle.addBuff(e, {
@@ -360,7 +365,8 @@ export default {
         if (hasT2) {
           // T2Attack spends the mark; the profile follows the mark (and a profile the engine resolves afresh)
           battle.on('attack', (c) => {
-            if (c.attacker !== unit || c.isSkill || unit.profile !== unit.mem.tockaT2) return;
+            if (c.attacker !== unit || c.isSkill || !unit.profile || unit.profile !== unit.mem.tockaT2) return;
+            unit.profile.t2Atk = unit.s.atk;   // (the shot is out, in flight)
             battle.removeBuff(unit, MARK);
             syncT2(unit, hasT2);
           }, { owner: unit });

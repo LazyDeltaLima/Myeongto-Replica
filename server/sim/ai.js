@@ -94,6 +94,7 @@ export function effectiveProfile(u) {
     for (const k in ov) {
       if (k === 'onHit') p.skillOnHit = ov.onHit;
       else if (k === 'onEachHit') p.skillOnEachHit = ov.onEachHit;
+      else if (k === 'beforeEachHit') p.skillBeforeEachHit = ov.beforeEachHit;
       else if (k === 'dmgMul' && typeof ov.dmgMul === 'number') p.skillDmgMul = ov.dmgMul;
       else p[k] = ov[k];
     }
@@ -1559,12 +1560,23 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target: victim, ...hc }), 'skill.attack.onEachHit', u);
     }
   } : null;
+  // the attack ability's `_activeBuffs` that are no plain status of the main target (`onHitStatus`): `beforeEachHit`, on every
+  // victim right before its damage (profile `(b, u, victim, hctx)`, SkillSpec `attack.beforeEachHit(ctx)`)
+  const before = prof.beforeEachHit || prof.skillBeforeEachHit ? (/** @type {Unit} */ victim, /** @type {string} */ kind) => {
+    const hc = { kind, isSplash: kind === 'splash', isChain: kind === 'chain', main: target, attackId, isSkill: info.isSkill, index: info.index };
+    if (prof.beforeEachHit) b._safe(() => prof.beforeEachHit(b, u, victim, hc), 'profile.beforeEachHit', u);
+    if (prof.skillBeforeEachHit && u.skill) {
+      const fn = prof.skillBeforeEachHit;
+      b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target: victim, ...hc }), 'skill.attack.beforeEachHit', u);
+    }
+  } : null;
   if (target && target.alive) {
     // the attack ability's `_activeBuffs` (`_additiveActiveBuffs`): on the target before its damage, which meets them, so a
     // cancelled or a killing hit leaves them too (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」)
     const st = prof.onHitStatus;
     if (st) b.applyStatus(target, st.key, { duration: typeof st.duration === 'function' ? st.duration(target) : st.duration, source: u, value: st.value });
     if (prof.chain?.sluggish) b.applyStatus(target, 'sluggish', { duration: prof.chain.sluggish, source: u });
+    if (before) before(target, 'main');
     let mulT = skillMul;
     if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, /** @type {ProfiledUnit} */ (u), target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= /** @type {number} */ (m); }
     // Unreleased drones' hits are their own shots (droneShots): here the body, one hit at the attack's first target whatever
@@ -1599,6 +1611,7 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       if (prof.splashGroundOnly && e.isFlying) continue;   // a shot that reaches air but splashes on the ground (“不眠雪山”)
       if (!prof.canHitFly && e.isFlying && !prof.splashHitsFly) continue;
       if (e.s.flags.untargetable) continue;
+      if (before) before(e, 'splash');
       const d = b.dealDamage(u, e, { amount: atk * scale * sc * skillMul, type: baseType, isAttack: true, isSplash: true, isSkill: info.isSkill, attackId });
       dealtTotal += d;
       if (each) each(e, d, 'splash');
@@ -1620,6 +1633,7 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       hit.add(best.id);
       b._ev(['atk', prev.id, best.id, 'chain', null, u.id, target.id]); // + the shooter and the chain's first unit (docs/SIM.md)
       if (prof.chain.sluggish) b.applyStatus(best, 'sluggish', { duration: prof.chain.sluggish, source: u }); // (as the main target's)
+      if (before) before(best, 'chain');
       const d = b.dealDamage(u, best, { amount: atk * scale * skillMul * powi(1 - (prof.chain.falloff ?? 0.15), k), type: baseType, isAttack: true, isSkill: info.isSkill, tags: ['chain'], attackId });
       dealtTotal += d;
       if (each) each(best, d, 'chain');

@@ -117,7 +117,7 @@ test('trait 伏击客: one attack strikes every ground enemy of his y-1 at once 
   }
 });
 
-test('T1 实质坍缩: ground enemies standing on his y-1 (the tile of their position) ASPD −15 / AMB-X stage 3 −20, and every second (from his deployment) 13 % / 20 % of his ATK as arts 普通伤害; not a flyer, not an enemy whose collider only reaches the field, not after it leaves', () => {
+test('T1 实质坍缩: ground enemies on his y-1 (the range rule: their collider) ASPD −15 / AMB-X stage 3 −20, and every second (from his deployment) 13 % / 20 % of his ATK as arts 普通伤害; not a flyer, the cut 1 s a pulse, no damage after it leaves', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     const tb = collapseOf(tier, elite, mod);
@@ -132,21 +132,28 @@ test('T1 实质坍缩: ground enemies standing on his y-1 (the tile of their pos
     for (const e of [on, off, edge]) h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });   // his attacks never land
     h.run(2.05);
     approx(on.s.aspd, 100 + tb.attack_speed, `${label(f)}: ASPD on the field`);
-    for (const e of [fly, off, edge]) assert.equal(e.s.aspd, 100, `${label(f)}: ${e.defId} at x ${e.x} untouched`);
+    approx(edge.s.aspd, 100 + tb.attack_speed, `${label(f)}: the collider rule`);
+    for (const e of [fly, off]) assert.equal(e.s.aspd, 100, `${label(f)}: ${e.defId} at x ${e.x} untouched`);
     assert.ok(atkHits(h, u).length === 0 && h.hooksOf('dodge').some((x) => x.source === u && x.target === edge), 'he attacks the edge enemy (range rule)');
     const ticks = tagged(h, u, COLLAPSE);
-    assert.deepEqual(ticks.map((c) => c.target), [on, on], `${label(f)}: one hit a second on the ground enemy on the field`);
+    assert.deepEqual([on, edge, fly, off].map((e) => ticks.filter((c) => c.target === e).length), [2, 2, 0, 0], `${label(f)}: one hit a second on each ground enemy on the field (its range rule)`);
     for (const [i, c] of ticks.entries()) {
-      approx(c.t, i + 1, 'from his deployment, once a second', 0.04);
+      approx(c.t, 1 + (i >> 1), 'from his deployment, once a second', 0.04);
       approx(c.amount, u.s.atk * tb.atk_scale, `${label(f)}: ${tb.atk_scale * 100} % ATK`);
       assert.deepEqual([c.type, c.dmg.isAttack, c.dmg.isSkill, c.dmg.canDodge, c.dmg.tags.includes('dot')], ['arts', false, false, true, false], 'arts 普通伤害 (no 持续伤害 tag)');
     }
-    // it leaves the field: the cut lapses within a tick, no more damage
+    // it leaves the field: it keeps the cut for the rest of the second (dminon_t_1[atk_speed]), no more damage
     on.x = 7.6;
-    h.step(2);
+    h.run(0.5);
+    approx(on.s.aspd, 100 + tb.attack_speed, `${label(f)}: the cut stays its 1 s`);
+    h.run(0.6);
     assert.equal(on.s.aspd, 100, `${label(f)}: the cut lapses`);
     h.run(2);
-    assert.equal(tagged(h, u, COLLAPSE).length, 2, 'no damage off the field');
+    assert.equal(tagged(h, u, COLLAPSE).filter((c) => c.target === on).length, 2, 'no damage off the field');
+    // on the field between two pulses: nothing until the next
+    on.x = 4;
+    h.runUntil(() => tagged(h, u, COLLAPSE).filter((c) => c.target === on).length === 3, 1.1);
+    for (let i = 0; i < 60; i++) { h.step(); approx(on.s.aspd, 100 + tb.attack_speed, `${label(f)}: no gap between two pulses`); }
     done(h);
   }
 });
@@ -169,6 +176,8 @@ test('T1 the shared 国度: two 国度 — an enemy on either field takes both t
   }
   h.b.retreat(u);
   h.step(2);
+  approx(onA.s.aspd, 85, 'his cut went with him; the other\'s last pulse, on the shared field, still holds');
+  h.run(1.1);
   assert.equal(onA.s.aspd, 100, 'his field went with him');
   approx(onB.s.aspd, 85, 'the other\'s cut: −15');
   done(h);
@@ -271,7 +280,7 @@ test('T2 此身为界: a retreat triggers it 4 steps later (its projectile\'s 0.
   done(h);
 });
 
-test('S1 停步 (MANUAL, data DEFAULT, 20 s): ASPD +58 / +70; each enemy on the 国度 (air units too) is 停顿 3 / 4 s once — his mark holds until the skill ends —, a newcomer at once; marks gone at the end, a new cast again', () => {
+test('S1 停步 (MANUAL, data DEFAULT, 20 s): ASPD +58 / +70; each ground enemy on the 国度 is 停顿 3 / 4 s once — his mark holds until the skill ends —, a newcomer within 0.15 s; marks gone at the end, a new cast again', () => {
   for (const [tier, elite] of [[5, false], [6, true]]) {
     const sk = skillOf(tier, elite, S1);
     assert.deepEqual([sk.duration, sk.spCost, sk.initSp, sk.bb], [20, elite ? 35 : 40, elite ? 18 : 14, elite ? { attack_speed: 70, sluggish: 4 } : { attack_speed: 58, sluggish: 3 }]);
@@ -284,25 +293,26 @@ test('S1 停步 (MANUAL, data DEFAULT, 20 s): ASPD +58 / +70; each enemy on the 
     approx(u.skill.timeLeft, 20, '20 s', 0.05);
     approx(u.s.aspd, 100 + sk.bb.attack_speed, 'ASPD');
     const slugs = (t) => h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'sluggish' && c.target === t);
-    h.step();
-    for (const t of [e, fly]) {
+    assert.equal(slugs(e).length, 0, 'the first search 0.15 s after the start');
+    h.run(0.2);
+    for (const t of [e]) {
       assert.equal(slugs(t).length, 1, `T${tier}: ${t.defId} 停顿`);
       approx(slugs(t)[0].duration, sk.bb.sluggish, `${sk.bb.sluggish} s`);
       assert.ok(t.findBuff(haltKey(u)), 'his mark');
     }
-    assert.equal(slugs(off).length, 0, 'not off the field');
+    assert.equal(slugs(off).length + slugs(fly).length, 0, 'not off the field, no flyer');
     // off the field and back: still marked, no second 停顿; a newcomer at once
     e.x = 8; h.step(3); e.x = 5; h.run(sk.bb.sluggish + 0.5);
     assert.equal(slugs(e).length, 1, 'once per cast');
-    off.x = 6; h.step(2);
-    assert.equal(slugs(off).length, 1, 'a newcomer at once');
+    off.x = 6; h.run(0.2);
+    assert.equal(slugs(off).length, 1, 'a newcomer with the next search');
     u.skill.extend(-999);
     h.step(2);
     assert.ok(!u.skill.active && ![e, fly, off].some((t) => t.findBuff(haltKey(u))), 'the marks end with the skill');
     assert.equal(u.s.aspd, 100);
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 2 && u.skill.active, 3), 'again');   // (the skill starts after its begin clip: skills.js _beginCast)
-    h.step();
+    h.run(0.2);
     assert.equal(slugs(e).length, 2, 'a new cast: 停顿 again');
     // he leaves: his marks go with him
     h.b.retreat(u);
@@ -333,7 +343,11 @@ test('S2 受戮 (MANUAL, DEFAULT on its y-3 box): an enemy only on y-3 casts it;
       assert.ok(h.b.dealDamage(h.unit(3), on, { amount: 100, type }) > 0, `${type}: another's hit on it lands`);
       assert.equal(h.b.dealDamage(h.unit(3), off, { amount: 100, type }), 0, `${type}: off the 国度 it dodges`);
     }
-    h.run(17.5);
+    const fly = h.spawn('enemy_fly', { pos: [10, 6] });
+    h.b.addBuff(fly, { key: 'test:dodge', mods: { dodgePhys: 1 } });
+    h.run(0.3);
+    assert.equal(h.b.dealDamage(h.unit(3), fly, { amount: 100, type: 'phys' }), 0, 'a flyer still dodges (WALK_ONLY)');
+    h.run(17.2);
     assert.ok(!u.skill.active, `T${tier}: the first cast ends after 20 s`);
     assert.equal(h.b.dealDamage(u, on, { amount: 100, type: 'phys' }), 0, 'it dodges again');
     u.skill.gainSp(999);
@@ -386,8 +400,8 @@ test('S3 无人的国度 (MANUAL, DEFAULT on its y-10 box): y-10, ATK +55 % / +7
     h.b.dealDamage(src, ally, { amount: 1, type: 'phys' });
     assert.deepEqual([...u.extraRangeKeys].sort((a, b) => a - b), [tileKey(9, 8), tileKey(10, 7), tileKey(10, 8), tileKey(10, 9), tileKey(11, 8)].sort((a, b) => a - b), 'x-5 around it');
     assert.ok(u.rangeKeySet.has(tileKey(10, 8)) && u.rangeKeySet.has(tileKey(12, 3)), 'his range grows');
-    assert.deepEqual(new Set(spreads().map((c) => c.target)), new Set([src, nearFly]), 'the enemies standing there, air units too');
-    assert.ok(!spreads().some((c) => c.target === edge), 'not the enemy whose collider only reaches a spread tile (the tile rule)');
+    assert.deepEqual(new Set(spreads().map((c) => c.target)), new Set([src, edge]), 'the ground enemies there, the one whose collider reaches a spread tile too');
+    assert.ok(!spreads().some((c) => c.target === nearFly), 'no flyer (WALK_ONLY)');
     for (const c of spreads()) {
       approx(c.amount, u.s.atk * sk.bb['attack@aoe_atk_scale'], `${sk.bb['attack@aoe_atk_scale'] * 100} % ATK`);
       assert.deepEqual([c.type, c.dmg.isSkill], ['phys', true]);
@@ -407,7 +421,7 @@ test('S3 无人的国度 (MANUAL, DEFAULT on its y-10 box): y-10, ATK +55 % / +7
     h.step(2);
     assert.deepEqual([u.skill.active, u.extraRangeKeys, u.liveRangeGrid], [false, null, formOf(tier, elite).rangeGrid], 'reset to y-1');
     assert.ok(!ally.findBuff(guardKey(u)), 'his buff gone');
-    h.step(2);
+    h.run(1.1);
     assert.equal(src.s.aspd, 100, 'off the 国度 again');
     done(h);
   }

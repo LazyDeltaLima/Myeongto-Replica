@@ -11,11 +11,10 @@
 // - The field “国度”: every 国度 spreads it over the tiles of his current attack range (实质坍缩 "自身攻击范围内弥漫“国度”":
 //   y-1, S2's y-3, S3's y-10 and its spread tiles, any 攻击距离 bonus) while he is on the field. PRTS: "所有“国度”在不同
 //   国度(干员)之间通用，但可以分别弥漫" — the 国度 is the union of the fields of every 国度 on the field (two players of a
-//   pair field) — and "自身弥漫的“国度”于离场后清除（无需解锁第二天赋）" — his part goes the moment he leaves. A unit is on
-//   it by the tile rule (格子判定: the tile of its position, a huge enemy's rectangle — Battle.enemiesOnTiles, body.js
-//   bodyInKeys) [ASSUMED·CN: a field laid on tiles, PRTS "对目标所在格及其周围四格弥漫“国度”"], so an enemy whose collider only
-//   reaches a range tile is struck by his attacks but is not on the 国度; the field's effects select like any selector (no
-//   隐匿 / untargetable enemy) [ASSUMED·CN].
+//   pair field) — and "自身弥漫的“国度”于离场后清除（无需解锁第二天赋）" — his part goes the moment he leaves. An enemy is on
+//   it by the range rule, as in his attack range (Battle.enemiesInKeys, body.js bodyInRange: its collider overlaps a tile): the
+//   ability Kingdom selects with the attack's own AutoLoadBoxRange + AdvancedSelector (ground only), the other 国度's ranges
+//   joined as colliders (SharedCharacterRangeBehaviour); S3's spread (AOEDamage's box) and 此身为界 (HitBehaviour) are ranges too.
 // - Trait (伏击客) "对攻击范围内所有敌人造成伤害；拥有50%的物理和法术闪避且不容易成为敌人的攻击目标": the stalker profile —
 //   every enemy of his range at once, melee, ground only, physical — and 50 % physical / arts dodge (trait bb prob). The
 //   taunt level −1 is in his stats (PRTS 伏击客 "嘲讽等级为-1"): the kit trait installs the dodge without the profile's
@@ -23,51 +22,55 @@
 //   enemy of his current range (the module prefab's `_targetValidator` WALK_ONLY) moves ×(1 + move_speed). Its buff has no
 //   `independentCharacterSource`: two 国度 slow once; another 伏击客's X module has a buff of its own and multiplies (PRTS
 //   "多个伏击客X模组之间的减速效果可叠加").
-// - T1 实质坍缩 (bb attack_speed / atk_scale; AMB-X stage 3: −20 / 20 %): ground enemies on the 国度 have ASPD +attack_speed,
-//   held every tick while they stand on it [ASSUMED·CN: a continuous field], one cut whoever spreads the field — PRTS "攻击速度
-//   降低效果不可叠加": the strongest of the 国度 on the field [ASSUMED·CN: strongest]. "每秒受到攻击力13%的法术伤害": PRTS
+// - T1 实质坍缩 (bb attack_speed / atk_scale; AMB-X stage 3: −20 / 20 %): dminon_t_1 triggers every second, the first time at his
+//   deployment (no `waitFirstTriggerInterval`), stunned or not, on every ground enemy on the 国度: dminon_t_1[target] deals the
+//   damage (dminon_t_1[dmg]), then puts on dminon_t_1[atk_speed], ASPD +attack_speed for 1 s — an enemy that steps off keeps it
+//   for the rest of that second, one that steps on gets it with the next pulse; both go as he leaves (derived buffs). One cut
+//   whoever gives it (one override group by |attack_speed|: PRTS "攻击速度降低效果不可叠加"). "每秒受到攻击力13%的法术伤害": PRTS
 //   "自身每隔1秒对所有处于“国度”内的单位造成法术普通伤害" and "此天赋也会对其他国度(干员)的“国度”内的敌人造成伤害" — each 国度
-//   on his own 1 s clock from his deployment (the first 1 s after it [ASSUMED·CN]) deals atk_scale × his ATK as arts damage
-//   (普通伤害: attack type NORMAL, dodgeable, not a skill) to every ground enemy on the 国度, while stunned too [ASSUMED·CN].
+//   on his own 1 s clock from his deployment deals atk_scale × his ATK as arts damage (普通伤害: attack type NORMAL, dodgeable,
+//   not a skill) to every ground enemy on the 国度.
 // - T2 此身为界 (bb atk_scale / stun): PRTS 修正 "自身离场时" and 备注 "因任何原因离场均可触发此天赋，但如果是因“被击倒”而离场，
 //   则会延迟0.7秒产生伤害" / "依靠弹道存储触发天赋时的攻击力（缓存攻击力）与场上的“国度”状态，因此处于三技能期间离场时此天赋
 //   可享受攻击力加成与“国度”扩大增益": every removal of his (the `death` hook: a knock-out — 0.7 s later —, a 撤退 or forced
 //   exit — 0.1 s later (LEAVE_DELAY) —, the 突袭 jump, which is a retreat and a redeploy [ASSUMED·CN: a 离场]; the end of
 //   a battle is none [ASSUMED·CN]) deals atk_scale × the ATK he had as he left, as arts damage, and stuns `stun` s every
 //   ground enemy standing, when it lands, on the 国度 as it was — his field then (S2 / S3 range, spread tiles) and the other
-//   国度's —; the damage first, the stun on those it leaves alive [ASSUMED·CN]. "随后所有“国度”消失": his own field is gone at
+//   国度's —; the stun first, then the damage (dminon_t_2[dead] ON_BUFF_START). "随后所有“国度”消失": his own field is gone at
 //   once (PRTS above) and the S1 marks with it; another 国度 keeps spreading his own over his range [ASSUMED·CN]. The cache:
 //   the knock-out (`kill` hook) or the running skill's end (its onEnd runs before the buffs are dropped) give the exact
 //   state, else the state at the end of the last tick.
 // - S1 停步 (MANUAL, data DEFAULT, 20 s; bb attack_speed / sluggish): ASPD +attack_speed; PRTS "“首次踏上”的实现方式为每隔？帧
 //   对“国度”上所有不持有自身的【停步标记】的目标施加停顿与【停步标记】Buff" / "自身施加的【停步标记】持续直至自身离场或自身技能
-//   结束。不同国度(干员)的【停步标记】互不干扰": every tick [ASSUMED·CN: the frame count is unknown] each enemy on the 国度 without
-//   his mark — air units too [ASSUMED·CN: the text says 每个敌人, unlike the talents] — gets 停顿 (the catalogue `sluggish`,
-//   `sluggish` s) and his mark, which goes when the skill ends or he leaves.
+//   结束。不同国度(干员)的【停步标记】互不干扰": every 0.15 s, the first 0.15 s after the start (dminon_s_1), each ground enemy on
+//   the 国度 (Kingdom's selector) without his mark gets 停顿 (the catalogue `sluggish`, `sluggish` s) and his mark, which goes when
+//   the skill ends or he leaves.
 // - S2 受戮 (MANUAL, DEFAULT on its y-3 box — no act2autochess trigger row: rules/sim.md 「스킬 범위 발동」, 20 s): range y-3, ATK +atk; PRTS "“无法闪避”的机制为令影响对象受到的所有
-//   物理/法术伤害无法因闪避取消": every physical / arts damage instance an enemy on the 国度 takes (air units too, whoever
-//   deals it) cannot be dodged while it runs (canDodge off). "第二次及以后使用时额外使攻击速度+30，且持续时间无限": from
+//   物理/法术伤害无法因闪避取消": every 0.15 s, from the start, each ground enemy of his own range (CreateBuffInRange
+//   `_useCurrentModeRange`: not another 国度's) gets dminon_s_2[unevadeable] for 0.2 s; no physical / arts damage instance its
+//   holder takes, whoever deals it, can be dodged (canDodge off). "第二次及以后使用时额外使攻击速度+30，且持续时间无限": from
 //   the second cast of a deployment [ASSUMED·CN: counted per deployment, as 提丰's S2 — PRTS 提丰 "每次部署提丰时，重新计算该技能
 //   的使用次数"] ASPD +attack_speed and no end (a toggle the kit ends after `duration` s on the first cast, as op-typhon.js).
 // - S3 无人的国度 (MANUAL, DEFAULT on its y-10 box, 36 s; bb atk / attack_speed / attack@aoe_atk_scale / attack@cd):
 //   range y-10, ATK +atk, ASPD +attack_speed. "同时攻击“国度”上的所有敌人": the enemies on another 国度's field join each of
-//   his attacks (his own field is his range already) — they start none [ASSUMED·CN: "同时"], ground only like his attacks
-//   [ASSUMED·CN: no 可对空 note]. PRTS "技能期间每隔0.15秒向“国度”上的我方单位施加以下Buff（光环效果）：当该单位受到来源于行动类型为
+//   his attacks (his own field is his range already) — they start none [ASSUMED·CN: "同时"], ground only (the S3 attack's
+//   selector, WALK_ONLY). PRTS "技能期间每隔0.15秒向“国度”上的我方单位施加以下Buff（光环效果）：当该单位受到来源于行动类型为
 //   地面、不处于消失状态的敌人类单位（不考虑阵营）的伤害时，尝试让施加此效果的国度(干员)向伤害来源扩散国度" and "自身的扩散国度的
 //   效果存在0.5秒触发冷却，每次扩散时会对目标所在格及其周围四格(x-5 range)弥漫“国度”，并同步“扩大”自身的攻击范围": every 0.15 s
-//   the allies on the 国度 get his buff (it lapses 2 ticks after the next pulse would refresh it [ASSUMED·CN]); every enemy damage
+//   the allies on the 国度 (walking ones and summons too: no mask) get his buff for 0.2 s; every enemy damage
 //   instance it observes (the ON_TAKE_DAMAGE convention: tier1 byEnemyAttack, a dodged one too — PRTS 伤判效果 "绝大部分效果
 //   （例如反伤、受伤计数等）仍可处理") from a ground (not an air unit: targeting.js evadesGround's 行动方式), visible enemy
 //   spreads his field — once per attack@cd s — to the source's tile and its four neighbours, which join his attack range
 //   (Battle.setExtraRange), and deals attack@aoe_atk_scale × his ATK physical to every enemy standing on those five tiles
-//   (the tile rule of the field it lays) [ASSUMED·CN: the aoe key ⇒ the spread area; air units too, no 对空 note].
+//   (dminon_s_3[spread]'s AOEDamage, range x-5, WALK_ONLY: ground enemies).
 //   "技能结束时重置自身的“国度”状态回等同于自身的攻击范围": the
 //   spread tiles go at its end (after 此身为界 cached them when he leaves).
 
 import { num, talentBb, moduleBb, traitBb, skillRec, up, byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
 import { aura } from '../shared/tier3.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
-import { bodyInKeys } from '../../../body.js';
+import { bodyInKeys, bodyInRange } from '../../../body.js';
+import { autoPriority } from '../../../buffs.js';
 import { TICK, COLS } from '../../../constants.js';
 import { roundHalfEven } from '../../../detmath.js';
 import { attachShot, lifeTurns } from '../../../projectiles.js';
@@ -88,10 +91,15 @@ export const KO_DELAY = 0.7, LEAVE_DELAY = 0.1;
 export const COLLAPSE_IV = 1;
 /** S3's buff on the allies on the 国度: "每隔0.15秒…施加…（光环效果）" (PRTS 备注). */
 export const S3_AURA_IV = 0.15;
-/** Its lifetime: past the next pulse (4–5 ticks later) by 2 ticks [ASSUMED·CN]. */
-const S3_AURA_DUR = S3_AURA_IV + 2 * TICK;
-/** The ASPD cut, held every tick: it outlives one tick and lapses in the next (as tier1 PROTECT_TICK_HOLD). */
-const HOLD = 1.5 * TICK;
+/** Its lifetime (dminon_s_3[spread]). */
+const S3_AURA_DUR = 0.2;
+/** S1's search for enemies without his mark (dminon_s_1 `triggerInterval`, `firstTriggerInterval`). */
+export const S1_IV = 0.15;
+/** S2's buff on the enemies of his range: its period and lifetime (dminon_s_2 / dminon_s_2[unevadeable]). */
+export const S2_IV = 0.15;
+const S2_DUR = 0.2;
+/** The lifetime of the ASPD cut (dminon_t_1[atk_speed]: 1 s); half a tick more, as our step ends buffs before its timers run and the next pulse of the same frame takes over without a gap. */
+const CUT_DUR = 1 + TICK / 2;
 /** 此身为界 reads its cache before the 复活 handlers (13 … 10) may redeploy him inside the same `death` hook. */
 const DEATH_PRIORITY = 20;
 /** S2's cancellation mask goes on before any content's own dodge roll in a `hit` hook. */
@@ -99,15 +107,18 @@ const NO_DODGE_PRIORITY = 400;
 /** S3's spread: "目标所在格及其周围四格(x-5 range)" (PRTS; offsets — the direction does not matter). */
 const X5 = Object.freeze([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]);
 const GROUND = Object.freeze({ canHitFly: false });
-const ANY = Object.freeze({ canHitFly: true });
 
-/** The ASPD cut on an enemy (one whoever spreads the field: battle.applyStrongest) and the tag of his talent damage. */
+/** The ASPD cut on an enemy (one override group whoever gives it: the strongest is on) and the tag of his talent damage. */
 export const COLLAPSE = 'dminon:collapse';
+/** The ASPD cut of `u` on an enemy. @param {Unit} u */
+const cutKey = (u) => `${COLLAPSE}#${u.id}`;
 export const BOUNDARY_TAG = 'dminon:boundary';
 export const SPREAD_TAG = 'dminon:spread';
 const S2_ASPD = 'dminon:s2:aspd';
 /** S1's 【停步标记】 of `u` on an enemy. @param {Unit} u */
 export const haltKey = (u) => `dminon:halt#${u.id}`;
+/** S2's dminon_s_2[unevadeable] of `u` on an enemy. @param {Unit} u */
+export const openKey = (u) => `dminon:s2#${u.id}`;
 /** S3's buff of `u` on an ally standing on the 国度. @param {Unit} u */
 export const guardKey = (u) => `dminon:s3#${u.id}`;
 /** AMB-X's slow: the client's dminon_e_tr (overrideEffectKey buff_slowdown: render/fxstatus.js KEY_FX) … */
@@ -121,24 +132,22 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const cellsOf = (keys) => keys.map((k) => [k % COLS, Math.floor(k / COLS)]);
 /** @param {Unit} u @param {string} id */
 const skillOn = (u, id) => !!(u.skill && u.skill.active && u.skill.id === id);
-/** @param {number} v */
-const aspdMods = (v) => ({ aspd: -v });
 
 // ---- the shared field ------------------------------------------------------------------------------------------------
-/** battle → the 国度 of the battle, in setup order: [{ unit, aspd }] (aspd = his 实质坍缩 cut, positive). @type {WeakMap<Battle, Array<{ unit: Unit, aspd: number }>>} */
+/** battle → the 国度 of the battle, in setup order. @type {WeakMap<Battle, Array<{ unit: Unit }>>} */
 const DOMS = new WeakMap();
 /** @param {Battle} battle */
 const domsOf = (battle) => DOMS.get(battle) ?? [];
 
-/** @param {Battle} battle @param {Unit} unit @param {number} aspd */
-function register(battle, unit, aspd) {
+/** @param {Battle} battle @param {Unit} unit */
+function register(battle, unit) {
   let list = DOMS.get(battle);
   if (!list) DOMS.set(battle, (list = []));
-  if (!list.some((d) => d.unit === unit)) list.push({ unit, aspd });
+  if (!list.some((d) => d.unit === unit)) list.push({ unit });
 }
 
 /**
- * The tiles of the 国度 now: the range tiles of every 国度 on the field — an array (Battle.enemiesOnTiles reads it by index);
+ * The tiles of the 国度 now: the range tiles of every 国度 on the field — an array (Battle.enemiesInKeys reads it by index);
  * one 国度's own `rangeKeys` when he is the only one.
  * @param {Battle} battle
  */
@@ -153,21 +162,21 @@ export function fieldKeys(battle) {
   return many ? [...many] : (one ?? []);
 }
 
-/** Does `x` (an enemy or an ally) stand on the 国度 now — the tile of its position (a huge enemy: its rectangle)? @param {Battle} battle @param {Unit} x */
+/** Does the ally `x` stand on the 国度 now — the tile of its position? @param {Battle} battle @param {Unit} x */
 export function onField(battle, x) {
   for (const { unit } of domsOf(battle)) if (up(unit) && unit.rangeKeySet && bodyInKeys(x, unit.rangeKeySet)) return true;
   return false;
 }
 
 /**
- * The enemies `unit` can select (`profile`) standing on `tiles` now — the tile rule (bodyInKeys) by their position this
+ * The enemies `unit` can select (`profile`) in the range `tiles` now — the range rule (bodyInRange) by their position this
  * instant —, for the effects that may run in the enemy phase (an enemy's hit, a removal), where the per-tick tile index
- * of Battle.enemiesOnTiles still holds the previous tick's positions.
+ * of Battle.enemiesInKeys still holds the previous tick's positions.
  * @param {Battle} battle @param {Unit} unit @param {Iterable<number>} tiles @param {Record<string, any> | null} profile
  */
 function foesNow(battle, unit, tiles, profile) {
   const set = new Set(tiles);
-  return battle.enemies.filter((e) => e.alive && e.deployed && !e.hidden && bodyInKeys(e, set) && canTargetEnemy(unit, e, profile));
+  return battle.enemies.filter((e) => e.alive && e.deployed && !e.hidden && bodyInRange(e, set) && canTargetEnemy(unit, e, profile));
 }
 
 // ---- 此身为界's cache ----------------------------------------------------------------------------------------------------
@@ -179,14 +188,14 @@ function cacheLeave(unit) {
   c.keys = unit.rangeKeys;
 }
 
-/** 此身为界 lands: `atk` × atk_scale arts and the stun on every ground enemy standing on `tiles`. @param {Battle} battle @param {Unit} unit @param {number} atk @param {readonly number[]} tiles @param {Bb} tb */
+/** 此身为界 lands: the stun, then `atk` × atk_scale arts (dminon_t_2[dead] ON_BUFF_START) on every ground enemy standing on `tiles`. @param {Battle} battle @param {Unit} unit @param {number} atk @param {readonly number[]} tiles @param {Bb} tb */
 function boundary(battle, unit, atk, tiles, tb) {
   const scale = num(tb.atk_scale), stun = num(tb.stun);
   // its projectile's `_tileEffectKeyOnStop` on every tile of its `_targetRange` — the 国度 it cached (render/fx/kitofficial.js 'aoe')
   battle.fx('aoe', { x: unit.x, y: unit.y, id: unit.id, skill: BOUNDARY_TAG, cells: cellsOf(tiles) });
   for (const e of foesNow(battle, unit, tiles, GROUND)) {
+    if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
     if (scale > 0) battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', tags: ['talent', BOUNDARY_TAG], k: [] });
-    if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
   }
 }
 
@@ -213,10 +222,11 @@ function showField(battle, unit) {
 }
 
 // ---- S1 / S3 ---------------------------------------------------------------------------------------------------------
-/** S1: every enemy on the 国度 without his mark — 停顿 `dur` s and the mark. @param {Battle} battle @param {Unit} unit @param {number} dur */
+/** S1: every ground enemy on the 国度 without his mark — 停顿 `dur` s and the mark. @param {Battle} battle @param {Unit} unit @param {number} dur */
 function halt(battle, unit, dur) {
+  if (!up(unit) || !skillOn(unit, S1)) return;
   const key = haltKey(unit);
-  for (const e of battle.enemiesOnTiles(fieldKeys(battle), unit, ANY)) {
+  for (const e of battle.enemiesInKeys(fieldKeys(battle), unit, GROUND)) {
     if (e.findBuff(key)) continue;
     battle.addBuff(e, { key, source: unit, tags: ['skill'] });
     if (dur > 0) battle.applyStatus(e, 'sluggish', { duration: dur, source: unit });
@@ -237,7 +247,7 @@ function spread(battle, unit, src, cd, scale) {
   // dminon_s_3[spread]'s CreateTileEffectInRange x-5 on the five tiles (render/fx/kitofficial.js 'aoe')
   battle.fx('aoe', { x: src.x, y: src.y, radius: 1, id: unit.id, skill: SPREAD_TAG, cells: cellsOf(tiles) });
   if (!(scale > 0)) return;
-  for (const e of foesNow(battle, unit, tiles, ANY)) {
+  for (const e of foesNow(battle, unit, tiles, GROUND)) {
     battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isSkill: true, tags: ['skill', SPREAD_TAG], k: [] });
   }
 }
@@ -266,6 +276,22 @@ export default {
       }
     };
 
+    // S2: dminon_s_2[unevadeable] on the ground enemies of his own range
+    /** @param {Battle} battle @param {Unit} unit */
+    const open = (battle, unit) => {
+      if (!up(unit) || !skillOn(unit, S2)) return;
+      for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, GROUND)) {
+        battle.addBuff(e, { key: openKey(unit), duration: S2_DUR, refresh: 'extend', source: unit, tags: ['skill'] });
+      }
+    };
+    /** The skill's pulse: `fn` every `iv` s until its end (`stopPulse`). @param {Battle} battle @param {Unit} unit @param {number} iv @param {() => void} fn @param {boolean} [immediate] */
+    const pulse = (battle, unit, iv, fn, immediate = false) => {
+      unit.mem.dminonPulse?.cancel();
+      unit.mem.dminonPulse = battle.every(iv, fn, { owner: unit, immediate });
+    };
+    /** @param {Unit} unit */
+    const stopPulse = (unit) => { unit.mem.dminonPulse?.cancel(); unit.mem.dminonPulse = null; };
+
     return {
       trait: {
         // 伏击客: the dodge; the taunt level −1 is in his stats (no second −1)
@@ -278,10 +304,10 @@ export default {
         [S1]: {
           kind: 'duration',
           mods: { aspd: num(b1.attack_speed) },
-          onStart({ battle, unit }) { halt(battle, unit, num(b1.sluggish)); },
-          onTick({ battle, unit }) { halt(battle, unit, num(b1.sluggish)); },
+          onStart({ battle, unit }) { pulse(battle, unit, S1_IV, () => halt(battle, unit, num(b1.sluggish))); },
           onEnd({ battle, unit, reason }) {
             if (reason === 'death') cacheLeave(unit);
+            stopPulse(unit);
             const key = haltKey(unit);
             for (const e of battle.enemies) if (e.findBuff(key)) battle.removeBuff(e, key);
           },
@@ -295,6 +321,7 @@ export default {
             const later = unit.mem.dminonS2Uses > 1;
             skill.timeLeft = later ? Infinity : Math.max(0.01, skill.duration);
             if (later && num(b2.attack_speed)) battle.addBuff(unit, { key: S2_ASPD, mods: { aspd: num(b2.attack_speed) }, tags: ['skill'] });
+            pulse(battle, unit, S2_IV, () => open(battle, unit), true);
           },
           onTick({ skill, dt }) {
             if (!Number.isFinite(skill.timeLeft)) return;
@@ -303,6 +330,7 @@ export default {
           },
           onEnd({ battle, unit, reason }) {
             if (reason === 'death') cacheLeave(unit);
+            stopPulse(unit);
             battle.removeBuff(unit, S2_ASPD);
           },
         },
@@ -313,13 +341,11 @@ export default {
           onStart({ battle, unit }) {
             unit.mem.dminonSpread = [];
             unit.mem.dminonSpreadAt = -Infinity;
-            unit.mem.dminonGuard?.cancel();
-            unit.mem.dminonGuard = battle.every(S3_AURA_IV, () => guard(battle, unit), { owner: unit, immediate: true });
+            pulse(battle, unit, S3_AURA_IV, () => guard(battle, unit));
           },
           onEnd({ battle, unit, reason }) {
             if (reason === 'death') cacheLeave(unit);   // 此身为界 keeps the expanded field
-            unit.mem.dminonGuard?.cancel();
-            unit.mem.dminonGuard = null;
+            stopPulse(unit);
             const key = guardKey(unit);
             for (const a of battle.allyUnits) if (a.findBuff(key)) battle.removeBuff(a, key);
             unit.mem.dminonSpread = null;
@@ -328,34 +354,36 @@ export default {
         },
       },
       talents: [
-        { install(battle, unit) { // 实质坍缩: the field's ASPD cut and its damage
-          const scale = num(t0.atk_scale);
-          register(battle, unit, Math.abs(num(t0.attack_speed)));
+        { install(battle, unit) { // 实质坍缩: the pulse on the 国度 — the damage, then the ASPD cut
+          const scale = num(t0.atk_scale), cut = Math.abs(num(t0.attack_speed));
+          register(battle, unit);
           battle.on('tick', () => {
             if (!up(unit)) return;
             cacheLeave(unit);
             showField(battle, unit);
-            // the cut: the first 国度 on the field holds it, with the strongest value of those on the field
-            let first = null, v = 0;
-            for (const d of domsOf(battle)) if (up(d.unit)) { first ??= d.unit; if (d.aspd > v) v = d.aspd; }
-            if (first !== unit || !(v > 0)) return;
-            for (const e of battle.enemiesOnTiles(fieldKeys(battle), unit, GROUND)) {
-              battle.applyStrongest(e, COLLAPSE, { duration: HOLD, value: v, mods: aspdMods, source: unit });
-            }
           }, { owner: unit });
-          // the damage: his own 1 s clock from each deployment, on every ground enemy of the 国度
+          // dminon_t_1: his own 1 s clock from each deployment, on every ground enemy of the 国度
           battle.on('deploy', (ctx) => {
             if (ctx.unit !== unit) return;
             unit.mem.dminonClock?.cancel();
-            unit.mem.dminonClock = !(scale > 0) ? null : battle.every(COLLAPSE_IV, () => {
+            unit.mem.dminonClock = battle.every(COLLAPSE_IV, () => {
               if (!up(unit)) return;
               const amount = unit.s.atk * scale;
-              for (const e of battle.enemiesOnTiles(fieldKeys(battle), unit, GROUND)) {
+              for (const e of battle.enemiesInKeys(fieldKeys(battle), unit, GROUND)) {
                 // dminon_t_1[dmg]: its AdvancedApplyDamage and CreateEffect dminon_talent_hit_01 on the enemy
-                battle.dealDamage(unit, e, { amount, type: 'arts', tags: ['talent', COLLAPSE], moment: 'dminon_t_1[dmg]', k: [] });
+                if (amount > 0) battle.dealDamage(unit, e, { amount, type: 'arts', tags: ['talent', COLLAPSE], moment: 'dminon_t_1[dmg]', k: [] });
+                if (cut > 0 && e.alive) {
+                  battle.addBuff(e, { key: cutKey(unit), duration: CUT_DUR, refresh: 'replace', mods: { aspd: -cut }, group: COLLAPSE, groupPrio: autoPriority(cut), source: unit, tags: ['talent'] });
+                }
               }
-            }, { owner: unit });
+            }, { owner: unit, immediate: true });
           }, { owner: unit });
+          battle.on('death', (ctx) => {   // (derived buffs: they end with his)
+            if (ctx.unit !== unit) return;
+            unit.mem.dminonClock?.cancel();
+            const key = cutKey(unit);
+            for (const e of battle.enemies) if (e.findBuff(key)) battle.removeBuff(e, key);
+          }, { owner: unit, priority: DEATH_PRIORITY });
         } },
         { install(battle, unit) { // 此身为界: on every removal, the cached ATK on the 国度 as it was
           battle.on('kill', (ctx) => { if (ctx.victim === unit && unit.alive) cacheLeave(unit); }, { owner: unit });
@@ -379,12 +407,11 @@ export default {
         const mx = num(hidden.move_speed);
         if (mx < 0) aura(battle, unit, { key: AMBX, visible: true, side: 'enemy', ground: true, tiles: () => unit.rangeKeySet, mods: { moveMul: Math.max(0, 1 + mx) } });
         if (picked === S2) {
-          // 受戮: no phys / arts damage instance an enemy on the 国度 takes is cancelled by a dodge while it runs
+          // 受戮: no phys / arts damage instance the holder of dminon_s_2[unevadeable] takes is cancelled by a dodge
           battle.on('hit', (ctx) => {
             const d = ctx.dmg, e = ctx.target;
-            if (!d || !e || e.side !== 'enemy' || (d.type !== 'phys' && d.type !== 'arts') || !up(unit) || !skillOn(unit, S2)) return;
-            if (!d.canDodge || !onField(battle, e)) return;
-            d.canDodge = false;
+            if (!d || !e || e.side !== 'enemy' || (d.type !== 'phys' && d.type !== 'arts') || !d.canDodge) return;
+            if (e.findBuff(openKey(unit))) d.canDodge = false;
           }, { owner: unit, priority: NO_DODGE_PRIORITY });
         }
         if (picked === S3) {
@@ -405,7 +432,7 @@ export default {
             const keys = fieldKeys(battle);
             if (keys === unit.rangeKeys) return;
             const have = new Set(ctx.targets);
-            const add = battle.enemiesOnTiles(keys, unit, ctx.profile ?? unit.profile).filter((e) => !have.has(e));
+            const add = battle.enemiesInKeys(keys, unit, ctx.profile ?? unit.profile).filter((e) => !have.has(e));
             if (add.length) ctx.targets = ctx.targets.concat(add);
           }, { owner: unit });
         }

@@ -41,13 +41,24 @@ export default withDefaults({
       },
       talents: [
         { install(battle, unit) { // 创伤性癔症: +50 % ATK arts to the lowest-HP enemy hit (S2 +1 target & bind, S3 +2 & stun, S1 ×2)
+          // BuffToCastTargets: the enemies are picked as the attack is cast (ON_SPELL_ON: the lowest HP before its damage —
+          // one the attack then kills is not replaced), and take their buffs after its damage, in this order: mizuki_t_1 (the
+          // arts damage), then the bind / stun — on those the damage left alive
+          /** @type {Unit[]} */
+          let picks = [];
+          battle.on('beforeAttack', (c) => {
+            if (c.attacker !== unit) return;
+            picks = c.targets.filter((/** @type {Unit} */ e) => e.alive && e.side === 'enemy').sort((/** @type {Unit} */ a, /** @type {Unit} */ b) => a.hp - b.hp || a.id - b.id);
+          }, { owner: unit, priority: -100 });
           battle.on('attack', (c) => {
             if (c.attacker !== unit || !unit.alive) return;
             const act = skillActive(unit) && (S2 || S3);
             const n = Math.max(1, Math.floor(num(t0['attack@max_target'], 1))) + (act ? Math.floor(num(bb['attack@max_target'], 1)) : 0);
             const mul = S1 && c.isSkill ? num(bb.talent_scale, 2) : 1;
-            const list = c.targets.filter((e) => e.alive && e.side === 'enemy').sort((a, b) => a.hp - b.hp || a.id - b.id).slice(0, n);
+            const list = picks.slice(0, n);
+            picks = [];
             for (const e of list) {
+              if (!e.alive) continue;
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(t0['attack@mizuki_t_1.atk_scale'], 0.5) * mul, type: 'arts', tags: ['talent'] });
               if (!act || !e.alive) continue;
               if (S2) battle.applyStatus(e, 'bind', { duration: num(bb['attack@unmovable'], 0.8), source: unit });

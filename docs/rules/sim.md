@@ -6365,6 +6365,10 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 불피스폴리아 S1의 추가 마법 피해도 공격의 `_activeBuffs`(`vulpis_s_1[damage]`, 붙을 때 피해)라 공격 자신의 피해보다 먼저이고, 피한 공격에도 온다(전에는 공격 뒤).
   - 위셔델 여진의 잔영 폭발(`wisdel_t_1[projectile_shock]`)은 여진이 맞은 대상마다 붙는 버프라(투사체가 멈출 때의 `_extraBuffsInTheEnd` + `_useExtraBuffsWhenStopHit`: `ActionController.OnHitTarget`이 피해 앞에 붙임) 그 여진의 피해보다 먼저 굴린다. S1의 기절은 여진이 아니라 셋째 탄(`S1_Stun`의 `projectile_chr_wisdel_s1_bomb`: 본체와 같은 속도·원, 피해 배율 없음)이 닿을 때 한 번 건다. 그래서 여진은 기절시키지 않고(전에는 여진마다 다시 걸어 0.65초 길어짐), 본체 피해 뒤다 [추정·엔진: 같은 프레임에 닿는 두 탄은 만든 차례(본체 먼저)로 침].
   - 울피아누스 S3의 닻은 지상 적만 본다: 칸 선택기(`TileSelector._CheckEntities`가 `_targetMotion` 1을 검사)도 투사체의 `HitBehaviour`도 지상만이라, 공중 적은 닻을 멈추지 않고 맞지도 않는다(전에는 둘 다 공중 포함).
+  - 같은 까닭으로 피해 앞으로 옮긴 것(2026-12-26, 넷째): 좌락(`char_4121_zuole`) S3 마지막 베기의 기절(`_onlyFeedActiveBuffToLastOne`), 에단(`char_355_ethan`) 재능의 속박(`_additiveActiveBuffs`, 적마다 확률)과 S1의 지속 피해, 프로스트리프(`char_193_frostl`) S1의 감속·S2의 감속과 속박(`_additiveActiveBuffs`), 토스카(`char_4244_tocka`) 재능 2의 공격이 거는 지속 피해와 공격력 감소(맞은 적마다). 테리토리야(`char_4246_dminon`) 재능 2는 투사체의 버프 `dminon_t_2[dead]`가 붙을 때 기절 → 피해 차례다.
+  - 토스카 재능 2의 지속 피해는 탄이 나갈 때의 공격력으로 정해진다(투사체의 `CacheAtkToBBBehaviour`). 전에는 닿을 때의 공격력이었다.
+  - 미즈키(`char_437_mizuki`) 재능 1만 능력의 버프가 아니라 `BuffToCastTargets`다: 대상은 공격이 나가는 순간(ON_SPELL_ON) 체력이 낮은 순서로 정하고, 대상마다 공격 자신의 피해 뒤에 마법 피해(`mizuki_t_1`) → S2 속박·S3 기절 차례로 붙는다. 그래서 속박·기절은 피해 뒤가 맞다. 전에는 공격 피해 뒤의 체력으로 골라, 공격에 쓰러진 적 대신 다음 적이 맞았다.
+  - 상태 하나가 아닌 버프(키가 따로인 감속, 확률, 스플래시 대상)는 프로필·스킬 공격의 `beforeEachHit`에서 붙인다(`ai.js resolveHit`: 맞는 대상마다 그 피해 바로 앞).
 - 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)

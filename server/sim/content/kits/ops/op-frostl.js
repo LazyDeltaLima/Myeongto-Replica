@@ -8,7 +8,7 @@
 // - S1 寒霜枪刃 (ReplacementSkill, RangedAttack): her next attack at atk_scale, physical, without the trait's ×0.8 (PRTS 备注), at any range; the target's move speed ×(1 + move_speed) for
 //   `duration` s (frostl_s_1, `_activeBuffs`).
 // - S2 凝冰枪刃 (`_switchToState` 1): ASPD +attack_speed; each hit (both her melee and ranged attacks, `_targetFamilyMask` 3): move speed ×(1 + move_speed) for `debuff` s (frostl_s_2[slow]) and
-//   with chance prob 束缚 for `debuff` s (frostl_s_2[frozen] abnormal UNMOVABLE). Her attacks keep the trait's ×0.8 (mode S2's `_defaultValue`).
+//   with chance prob 束缚 for `debuff` s (frostl_s_2[frozen] abnormal UNMOVABLE), both `_additiveActiveBuffs`: before the damage. Her attacks keep the trait's ×0.8 (mode S2's `_defaultValue`).
 
 import { num, talentBb, talentGrid, traitBb, skillRec, onDamagedOrVoid } from '../shared/tier1.js';
 import { batFlat } from '../shared/tier4.js';
@@ -40,13 +40,13 @@ export default {
           kind: 'instant',
           attack: {
             atkScale: num(b1.atk_scale, 1), dmgMul: noRangedCut,
-            onEachHit({ battle, unit, target }) { slow(battle, unit, target, S1_SLOW, num(b1.move_speed), num(b1.duration)); },
+            beforeEachHit({ battle, unit, target }) { slow(battle, unit, target, S1_SLOW, num(b1.move_speed), num(b1.duration)); },
           },
         },
         [S2]: {
           kind: 'duration', mods: { aspd: num(b2.attack_speed) },
           attack: {
-            onEachHit({ battle, unit, target }) {
+            beforeEachHit({ battle, unit, target }) {
               const dur = num(b2.debuff);
               slow(battle, unit, target, S2_SLOW, num(b2.move_speed), dur);
               if (target?.alive && battle.rng.chance(num(b2.prob))) battle.applyStatus(target, 'bind', { duration: dur, source: unit });

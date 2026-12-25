@@ -63,7 +63,7 @@ import { shotEnd } from '../../../ai.js';
  * a JSDoc `@type {KitFns}` on `export default` types every builder's `(bb, chess, def)` and what it returns.
  * @typedef {(ctx: SkillCtx) => unknown} SkillHook
  * @typedef {import('../../../damage.js').SoundKeys | null | ((ctx: SkillCtx) => import('../../../damage.js').SoundKeys | null)} SkillSounds
- * @typedef {{ [key: string]: unknown, onHit?: SkillHook, onEachHit?: SkillHook, dmgMul?: number | Profile['dmgMul'],
+ * @typedef {{ [key: string]: unknown, onHit?: SkillHook, onEachHit?: SkillHook, beforeEachHit?: SkillHook, dmgMul?: number | Profile['dmgMul'],
  *   afterHit?: Profile['afterHit'], canAttack?: Profile['canAttack'], afterAttack?: Profile['afterAttack'],
  *   funnelMul?: Profile['funnelMul'] | null, hitsFn?: Profile['hitsFn'], pickEnemies?: (cands: Unit[]) => Unit[],
  *   boomerangOnward?: (ctx: BoomerangCtx) => void,

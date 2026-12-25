@@ -1226,6 +1226,8 @@ Element conventions of the kits (user playtest #5 #3; official term dictionary: 
             onHit(ctx),                           // once per attack (main target; target may be null for a splash landing; ctx.attackId its number)
             onEachHit(ctx) },                     // per victim: main, every splash / chain victim — ctx += { dealt, kind:'main'|'splash'|'chain', isSplash, isChain, main, attackId, index }
                                                   // (overrides the profession profile while active; profiles may define onEachHit(b, u, victim, hctx) too)
+                                                  // beforeEachHit(ctx): the same victims right before their damage (no `dealt`) — the attack ability's
+                                                  // `_activeBuffs` that `onHitStatus` cannot say; a profile's beforeEachHit(b, u, victim, hctx) too
   onStart(ctx), onEnd(ctx) /* mods & range still applied */, onHit(ctx), onAttack(ctx) /* ctx.noAmmo */, onTick(ctx),
   castVariant(ctx) /* optional: a string names this cast's clip variant — the 'skill' event's 4th field (display only;
                       灵知's charged S2, 缄默德克萨斯's recast; docs/rules/render.md 「Spine 클립 커버리지」) */,
@@ -1432,7 +1434,7 @@ extract does not know at its kind's speed
 (`constants.js PROJECTILE_SPEEDS`: arrow 14, bolt 11, bomb/lob 8, orb 10, drone 16, enemy 10 tiles/s; boomerang 15 out,
 3.75 back = `BOOMERANG_RETURN_SPEED`, PRTS 跃跃; droneBomb 5 = 暴鸰's bomb, the official projectile_bombd); melee/`none` hits are
 instant, and so are `'beam'` hits (a 锁定攻击范围 AoE without a projectile — `rangeAoe` profiles: "在攻击前摇结束时选取范围内的全体目标，同时造成伤害", PRTS 作战机制). Kit-settable profile flags beyond the
-table: `hitSleep` (targets and damages sleeping enemies — "可以攻击沉睡的敌人"), `onEachHit(b, u, victim, hctx)`, `dmgMul`,
+table: `hitSleep` (targets and damages sleeping enemies — "可以攻击沉睡的敌人"), `onEachHit(b, u, victim, hctx)`, `beforeEachHit(b, u, victim, hctx)`, `dmgMul`,
 `afterHit`, `afterAttack`, `canAttack`, `attackTurn(b, u)` (the ability her attack group casts this turn instead of the attack, enemy
 or not — ai.js `startTurn`: 琳琅诗怀雅 S1's heal, S2's bomb), `hitsFn(b, u, info)`, `hitDmgMul` (the 伤害倍率 of each of the `hits` instances on the
 main target — DamageInfo `mul`, after DEF / RES; the later instances give no 受击回复: 砾's two 50 % hits, PRTS 砾 特性备注),

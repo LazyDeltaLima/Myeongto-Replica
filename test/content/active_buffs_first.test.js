@@ -561,3 +561,67 @@ test('维什戴尔: 残影\'s blast (AOEDamage `_buffs`), rolled before the afte
     checkInvariants(h.b);
   }
 });
+
+test('the attack\'s own buffs, four more: 伊桑 (束缚, S1\'s poison), 霜叶 S1 / S2 (slow, 束缚), 冻河\'s T2Attack (持续伤害, 虚弱) — on before the damage, on an enemy it kills too', () => {
+  const always = (h) => { h.b.rng.chance = () => true; };
+  const marked = (h, u) => { h.b.addBuff(u, { key: 'tocka:mark', tags: ['talent'] }); };
+  const attack = (d) => !!d.isAttack;
+  for (const [sid, status, take, prepare] of [
+    ['skchr_ethan_2', 'bind', attack, always],
+    ['skchr_ethan_1', 'ethan_s_1', attack],
+    ['skchr_frostl_1', 'frostl_s_1', attackBySkill],
+    ['skchr_frostl_2', 'frostl_s_2[slow]', attackBySkill],
+    ['skchr_frostl_2', 'bind', attackBySkill, always],
+    ['skchr_tocka_1', 'weaken', attack, marked],
+  ]) {
+    const hit = skillStatus(sid, status, take, { prepare });
+    assert.ok(hit.met, `${sid} ${status}: ${WHY}`);
+    const killed = skillStatus(sid, status, take, { prepare, kill: true });
+    assert.ok(killed.met && !killed.alive, `${sid} ${status}: on the enemy it kills too`);
+  }
+});
+
+test('左乐 S3: the stun of the last slash (`_onlyFeedActiveBuffToLastOne`) is on before its damage, none before', () => {
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_zuole_3'), row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] }), met = [];
+  h.b.on('hit', (c) => { if (c.source === u && c.target === e && bySkill(c.dmg) && !c.dmg.isAttack) met.push(!!e.findBuff('stun')); }, { priority: -1000 });
+  h.step();
+  u.skill.gainSp(u.skill.spCost, 'init');
+  if (!u.skill.active) u.skill.activate('test');
+  assert.ok(until(h, () => met.length >= 7), 'seven slashes');
+  assert.deepEqual(met.slice(0, 7), [false, false, false, false, false, false, true], WHY);
+  checkInvariants(h.b);
+});
+
+test('国度 此身为界 (dminon_t_2[dead]: the stun, then the damage)', () => {
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_dminon_1'), row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] }), met = [];
+  h.b.on('hit', (c) => { if (c.source === u && c.dmg.tags?.includes('dminon:boundary')) met.push(!!e.findBuff('stun')); }, { priority: -1000 });
+  h.step();
+  h.b.retreat(u);
+  assert.ok(until(h, () => met.length > 0), 'it landed');
+  assert.deepEqual(met, [true], WHY);
+  checkInvariants(h.b);
+});
+
+test('水月 创伤性癔症 (BuffToCastTargets): the lowest HP as the attack is cast — one its damage kills is not replaced —, the arts first, then the bind on those left alive', () => {
+  for (const kill of [false, true]) {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_mizuki_2'), row: 10, col: 5 }] });
+    h.step();
+    const u = h.unit(1), foes = [6, 6, 6].map((c) => h.spawn('dummy', { pos: [10, c] })), log = [];
+    foes[1].hp = kill ? 1 : 5e6;
+    foes[2].hp = 6e6;
+    h.b.on('hit', (c) => { if (c.source === u) log.push({ e: foes.indexOf(c.target), talent: !!c.dmg.tags?.includes('talent'), bind: !!c.target.findBuff('bind') }); }, { priority: -1000 });
+    h.step();
+    u.skill.gainSp(u.skill.spCost, 'init');
+    if (!u.skill.active) u.skill.activate('test');
+    assert.ok(u.skill.active || until(h, () => u.skill.active), 'S2 runs');
+    log.length = 0;
+    assert.ok(until(h, () => log.length > 0), 'an attack');
+    assert.deepEqual(log.filter((x) => x.talent).map((x) => [x.e, x.bind]), kill ? [[2, false]] : [[1, false], [2, false]], 'the picks of the cast, the damage before the bind');
+    assert.ok(foes[2].findBuff('bind') && !foes[0].findBuff('bind'), 'bound after it');
+    checkInvariants(h.b);
+  }
+});
