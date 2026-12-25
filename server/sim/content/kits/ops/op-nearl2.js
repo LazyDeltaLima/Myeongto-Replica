@@ -16,7 +16,11 @@ function ensureDeployTracker(battle) {
   const S = bstate(battle);
   if (S.lastOp) return S.lastOp;
   S.lastOp = new Map();
-  battle.on('deploy', ({ unit }) => { if (unit.kind === 'op') S.lastOp.set(unit.ownerId, unit); }, { priority: -100 });
+  battle.on('deploy', ({ unit }) => {
+    if (unit.kind !== 'op') return;
+    unit.mem.nearl2After = S.lastOp.get(unit.ownerId) ?? null;   // (the one before her, for S2's start: a frame after the deployment)
+    S.lastOp.set(unit.ownerId, unit);
+  }, { priority: -100 });
   return S.lastOp;
 }
 
@@ -53,7 +57,6 @@ function nearl2(bb, chess, def) {
   const tokId = (chess?.tokens || []).find((t) => /nearl2_sword/.test(String(t))) || 'token_10019_nearl2_sword';
   const isDef = onDefaultSkill(chess), sid = selectedSkill(chess, def);
   /** @type {{ map: Map<string | null, Unit> | null }} */
-  const lastOps = { map: null };
   /** @type {Record<string, KitSkill>} */
   const skills = {
     // S1 灿焰长刃 (toggle, 持续时间无限): skill range, ATK / ASPD +
@@ -71,7 +74,7 @@ function nearl2(bb, chess, def) {
       onStart({ battle, unit, skill }) {
         const dur = num(skill.duration, num(def?.skill?.duration, 22));
         if (!(dur > 0)) return;
-        const prev = lastOps.map?.get(unit.ownerId);
+        const prev = unit.mem.nearl2After;
         unit.mem.nearl2Combo = !!prev && prev !== unit && hasPower(prev, 'kazimierz');
         const hits = Math.floor(num(bb.times));
         if (hits > 0) battle.addBuff(unit, { key: 'nearl2:shield', shieldHits: hits, duration: dur, visible: true });
@@ -126,7 +129,7 @@ function nearl2(bb, chess, def) {
     },
     install(battle, unit) {
       if (sid === 'skchr_nearl2_2') {
-        lastOps.map = ensureDeployTracker(battle);
+        ensureDeployTracker(battle);
         // S2's card buff (UNTIL_NEXT_SPAWN) ends as she is deployed again
         battle.on('deploy', ({ unit: u }) => { if (u === unit) battle.removeBuff(unit, 'nearl2:respawn'); }, { owner: unit });
       }

@@ -6,6 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hasGeneratedData } from '../server/sim/simdata.js';
+import { castNow } from './helpers/battleHarness.js';
 
 const REAL = { skip: !hasGeneratedData() };
 
@@ -37,8 +38,8 @@ test('拉特兰 (real path): 隐现 14 bullets at 0 layers → +round(14 × 0.05
   const u = b.allyUnits.find((x) => x.defId === 'chess_char_1_01_a');
   assert.equal(u.skill.kind, 'ammo');
   assert.equal(u.skill.ammo, 14);
-  assert.ok(u.skill.activate('test', { free: true }));
-  while (u.skill._begin) b.step();   // (after its begin clip: skills.js _beginCast)
+  assert.ok(castNow(u.skill, 'test', { free: true }));
+  while (u.skill._begin || u.skill._spell) b.step();   // (after its begin clip: skills.js _beginCast)
   assert.equal(u.skill.ammoLeft, 15);
   dispose();
 });

@@ -3,7 +3,7 @@
 // asserts its signature effect with numbers taken from the chess blackboards (data/chess.json).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { ELEMENT_GAUGE_MAX, PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../server/sim/targeting.js';
@@ -208,7 +208,7 @@ test('1_05 红豆 (hidden): 槌音 ATK +atk; 蛮力穿刺 procs ATK +atk on sing
   const id = 'chess_char_1_05_a', bb = bbOf(id), t = tal(id);
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 4 }], enemies: [{ key: 'e', pos: [9, 5] }] });
   const u = h.unit(id);
-  h.runUntil(() => u.skill.activations >= 1 && !u.skill.active, 120);
+  h.runUntil(() => u.skill.activations >= 1 && !u.skill.running && !u.skill.active, 120);
   const ratios = new Set(dealt(h, u).map((c) => Math.round((c.amount / u.base.atk) * 1000) / 1000));
   const allowed = [1, 1 + t.atk, 1 + bb.atk, 1 + bb.atk + t.atk].map((x) => Math.round(x * 1000) / 1000);
   for (const r of ratios) assert.ok(allowed.includes(r), `ratio ${r}`);
@@ -429,6 +429,7 @@ test('1_11 地灵 (hidden): ATK +atk; elite 地质勘探 lengthens the trait 停
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: 'chess_char_1_11_a', row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 5] }] });
   const u = h.unit('chess_char_1_11_a');
   h.step();
+  spellNow(u.skill);
   approx(u.s.atk, u.base.atk * (1 + bbOf('chess_char_1_11_a').atk));
   done(h);
   const idb = 'chess_char_1_11_b';
@@ -445,6 +446,7 @@ test('1_12 艾丝黛尔: 舍身突击 ATK +atk and no healing from others; 自�
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }] });
   const u = h.unit(id);
   h.step();
+  spellNow(u.skill);
   assert.ok(u.skill.active);
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
   u.hp = u.s.maxHp * 0.5;
@@ -626,7 +628,7 @@ for (const [idA, idB] of [['chess_char_1_16_a', 'chess_char_1_16_b'], ['chess_ch
     const bbB = bbOf(idB), w = tal(idB, 1)['skill@damage_scale'], mb = hid(idB);
     const h2 = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: idB, row: 10, col: 4 }], enemies: [{ key: 'e', pos: [10, 5] }] });
     const u2 = h2.unit(idB);
-    h2.runUntil(() => u2.skill.activations === 1, 30);
+    h2.runUntil(() => u2.skill.activations === 1 && !u2.skill._spell, 30);
     h2.strike(u2);
     h2.runUntil(() => !u2.skill._spHeld(), 5);   // (no recovery while the skill ability is cast)
     const sp0 = u2.skill.sp, t0 = h2.b.time;
@@ -644,6 +646,7 @@ test('1_17 深靛: 光影迷宫 interval ×0.7, bound enemies take 12 % ATK ever
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 6] }, { key: 'e', pos: [10, 7] }] });
   const u = h.unit(id);
   h.step();
+  spellNow(u.skill);
   assert.ok(u.skill.active);
   approx(u.s.interval, u.base.bat * bb.base_attack_time, 'interval');
   const [a, b] = h.enemies();
@@ -684,10 +687,12 @@ test('1_18 宴: 落地斩·破门 −50 % HP, ATK +atk and arts damage for `dura
   const h2 = run({ defs: { enemies: { e: dummy('e', { atk: 900, bat: 1 }) } }, units: [{ chessId: idb, row: 9, col: 5 }], enemies: [{ key: 'e', pos: [9, 5] }] });
   const u2 = h2.unit(idb);
   h2.step();
+  spellNow(u2.skill);
   u2.hp = u2.s.maxHp * 0.2;
   const n0 = h2.hooksOf('damaged').length;
   h2.runUntil(() => h2.hooksOf('damaged').slice(n0).some((c) => c.target === u2), 3);
   const hit = h2.hooksOf('damaged').slice(n0).find((c) => c.target === u2);
+  spellNow(u2.skill);
   approx(hit.amount, (900 - u2.s.def) * (1 - tb.damage_resistance), '庇护');
   done(h2);
 });
@@ -809,7 +814,7 @@ test('2_03 崖心 (hidden): 束缚链 drags max_target enemies to the front tile
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 10, col: 4, carryState: READY }], enemies: [{ key: 'e', pos: [10, 7] }, { key: 'e', pos: [11, 7] }, { key: 'e', pos: [9, 7] }] });
   const u = h.unit(id);
   h.step();
-  assert.ok(h.runUntil(() => u.skill.activations > 0, 2), 'cast');
+  assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 2), 'cast');
   assert.ok(h.enemies().every((e) => e.x >= 6), 'the harpoon leaves at the OnAttack frame of her clip');
   assert.ok(h.runUntil(() => h.enemies().some((e) => e.x < 6), u.skill.castTiming().strike + 0.8), 'pulled once the harpoon is there');
   assert.equal(statuses(h, 'stun').length, 0, 'the stun comes as the harpoon stops (`_extraBuffsInTheEnd`)');
@@ -951,6 +956,7 @@ test('2_07 幽灵鲨: 肉斩骨断 HP ≥ 1 while active, stun `stun` s afterwar
   const u = h.unit(id);
   approx(u.s.maxHp, u.base.maxHp * (1 + t.max_hp), 'HP +10 %');
   h.step();
+  spellNow(u.skill);
   assert.ok(u.skill.active);
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
   h.runUntil(() => !u.skill.active, 20);
@@ -1047,7 +1053,7 @@ test('2_11 风丸 S2: the <替身> takes the free tile of the 8 around her that 
   const id = 'chess_char_2_11_a';
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5 }], enemies: [{ key: 'e', pos: [10, 5] }] });
   h.step();
-  assert.ok(h.unit(id).skill.activate('test', { free: true }));
+  assert.ok(castNow(h.unit(id).skill, 'test', { free: true }));
   const doll = h.b.allyUnits.find((x) => x.kind === 'token' && x.alive);
   assert.deepEqual([doll.tileR, doll.tileC], [10, 5]);
   done(h);
@@ -1058,6 +1064,7 @@ test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> (th
   const h = run({ defs: { enemies: { e: dummy('e') } }, units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }, { key: 'e', pos: [9, 9] }] });
   const u = h.unit(id);
   h.step();
+  spellNow(u.skill);
   assert.ok(u.skill.active);
   approx(u.hpRatio, 1 - bb.hp_ratio, 'HP loss');
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
@@ -1121,6 +1128,7 @@ test('2_11 风丸: the trait\'s <替身> hits air units, her 本体 and S2\'s su
     units: [{ chessId: id, row: 9, col: 5, carryState: READY }], enemies: [{ key: 'e', pos: [9, 6] }, { key: 'f', pos: [9, 6] }],
   });
   h2.step();
+  spellNow(h2.unit(id).skill);
   const doll = h2.b.allyUnits.find((x) => x.kind === 'token');
   assert.ok(doll && doll.alive, 'the <替身> was summoned');
   const fl2 = h2.enemies().find((e) => e.isFlying);
@@ -1143,6 +1151,7 @@ test('2_12 砾: 鼠群 barrier hp_ratio × max HP decaying over `duration` s; �
   h.step();
   const full = u.s.maxHp * bb.hp_ratio;
   assert.equal(u.skill.kind, 'duration');
+  spellNow(u.skill);
   assert.equal(u.skill.active, true);
   assert.equal(u.skill.ready, false);
   assert.deepEqual(h.snapshot().units.find((t) => t[0] === u.id).slice(5, 7), [Math.round(u.skill.timeLeft * 10) / 10, bb.duration]);
@@ -1161,6 +1170,7 @@ test('2_12 砾: 鼠群 barrier hp_ratio × max HP decaying over `duration` s; �
   const hd = run({ units: [{ chessId: id, row: 9, col: 5 }] });
   const ud = hd.unit(id);
   hd.step();
+  spellNow(ud.skill);
   const cap0 = ud.s.shield;
   hd.b.dealDamage(null, ud, { amount: cap0 * 0.6, type: 'true' });
   approx(ud.s.shield, cap0 * 0.4, 'absorbed', 1e-3);
@@ -1171,6 +1181,7 @@ test('2_12 砾: 鼠群 barrier hp_ratio × max HP decaying over `duration` s; �
   assert.equal(ud.findBuff('gravel:rats'), null);
   assert.equal(ud.skill.active, false);
   assert.ok(hd.b.redeploy(ud, { free: true }));
+  spellNow(ud.skill);
   approx(ud.skill.timeLeft, bb.duration);
   approx(ud.s.shield, cap0, 'fresh shield on redeployment');
   done(hd);
@@ -1416,7 +1427,7 @@ test('1_01 隐现 elite: the ally magazine bonus is one grant per deployment (ne
   const u = h.unit(id), l = h.unit('t_lat');
   const magazine = () => {
     if (l.skill.active) l.skill.end('test');
-    l.skill.activate('test', { free: true });
+    castNow(l.skill, 'test', { free: true });
     const n = l.skill.ammoLeft;
     l.skill.end('test');
     return n;
@@ -1618,6 +1629,7 @@ test('2_13 蒂比: any damage instance sets off 紧急赶场通知 (PRTS 修正 
   assert.equal(v.skill.active, false, 'a 流失 never triggers it');
   const hp = v.hp;
   g.b.dealDamage(null, v, { amount: 50, type: 'phys' });
+  spellNow(v.skill);
   assert.ok(v.skill.active, 'a non-attack (sourceless) damage instance triggers it');
   assert.equal(v.hp, hp, '…and the physical damage is dodged');
   done(g);

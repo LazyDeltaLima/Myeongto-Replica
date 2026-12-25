@@ -523,7 +523,7 @@ function raidJump(battle, st, u, fullSp) {
  * @param {Battle} battle @param {AddonState} st @param {Unit} u
  */
 function raidSkillBuff(battle, st, u) {
-  const on = onField(u) && !!(u.skill && !u.skill.noSkill && u.skill.active);
+  const on = onField(u) && !!(u.skill && !u.skill.noSkill && (u.skill.active || u.skill.inUse));
   const b = u.findBuff(KEY.raid);
   if (on && !b) battle.addBuff(u, { key: KEY.raid, mods: st.raidMods });
   else if (!on && b) battle.removeBuff(u, KEY.raid);

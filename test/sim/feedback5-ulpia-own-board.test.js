@@ -9,7 +9,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 
 const ULPIA = 'chess_char_5_05_a';
 const dummy = enemyRec({ key: 'enemy_anchor_dummy', hp: 1e9, speed: 0, mass: 0, atk: 0 });
@@ -26,7 +26,7 @@ function cast({ kind = 'unite', stageId = 'act1autochess_escaped_single', tile =
   if (enemy) { h.spawn('enemy_anchor_dummy', { pos: enemy }); h.step(); }   // (one tick: the enemy joins the tile index)
   u.skill.gainSp(999, 'test');
   // (its CUSTOM_RANGE trigger waits for an enemy on the line: with none the cast is made by hand, as a player's would be)
-  if (!u.skill.active) assert.ok(u.skill.activate('test'), 'S3 cast');
+  if (!u.skill.active) assert.ok(castNow(u.skill, 'test'), 'S3 cast');
   h.castDone(u);
   const at = [u.tileR, u.tileC];
   checkInvariants(h.b);

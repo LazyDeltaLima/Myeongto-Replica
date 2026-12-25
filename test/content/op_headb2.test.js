@@ -374,7 +374,7 @@ test('怒潮凛冬 through the real match path (seats[].diy → Match board → 
   assert.ok(u.skill.cast.bornWait && u.bornUntil > b.time, 'her prefab waits out the born state');
   while (b.time < u.bornUntil) { assert.ok(!u.skill.active, 'not while born'); b.step(); }
   b.step(); b.step();
-  for (let i = 0; i < 60 && u.skill._begin; i++) b.step();   // (the skill starts after its begin clip: skills.js _beginCast)
+  for (let i = 0; i < 60 && (u.skill._begin || u.skill._spell); i++) b.step();   // (the skill starts after its begin clip: skills.js _beginCast)
   assert.ok(u.skill.active, 'S2 (AUTO, a self buff): on at full SP');
   for (let i = 0; i < 30 * 90 && !hits.length && !b.finished; i++) b.step();
   assert.ok(hits.length && hits.every((x) => x === 'phys'), 'physical hits');

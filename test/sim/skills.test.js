@@ -288,7 +288,7 @@ test('charges accumulate up to maxCharges and are spent one per cast, 11 passes 
   assert.equal(u.skill.charges, 3);
   assert.equal(u.skill.sp, 2);
   h.spawn('enemy_dummy', { pos: [10, 6] });
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 0.25), 'the next 0.2 s pass casts');
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 0.25), 'the next 0.2 s pass casts');
   const t1 = h.b.time;
   assert.equal(u.skill.charges, 2);
   assert.ok(u.skill.sp <= 1 / 30 + 1e-9, 'SP bar restarts after using a full stack (one tick of regen since the pass)');
@@ -296,7 +296,7 @@ test('charges accumulate up to maxCharges and are spent one per cast, 11 passes 
   // 0.2 s, its next automatic cast on the 11th
   h.run(2.1);
   assert.equal(u.skill.activations, 1, 'not within 10 passes although she attacks every second');
-  assert.ok(h.runUntil(() => u.skill.activations >= 2, 1));
+  assert.ok(h.runUntil(() => u.skill.activations >= 2 && !u.skill._spell, 1));
   assert.ok(Math.abs(h.b.time - t1 - 2.2) < 1e-6, `11 passes later (${(h.b.time - t1).toFixed(3)} s)`);
 });
 
@@ -417,7 +417,7 @@ test('generic kit heuristics: self-stun after skill, on-hit statuses, displaceme
     units: [{ chessId: 'chess_char_2_07_a', row: 9, col: 5 }], enemies: [{ key: 'enemy_dummy', pos: [9, 6] }], content: 'generic',
   });
   const u = h.unit('chess_char_2_07_a');
-  h.runUntil(() => u.skill.activations > 0, 60);
+  h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 60);
   assert.ok(u.skill.active);
   h.runUntil(() => !u.skill.active, 20);
   h.step();

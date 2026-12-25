@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { unitForm } from '../../shared/standIn.js';
 import { PULL_STOP_RADIUS, TICK } from '../../server/sim/constants.js';
 
@@ -144,6 +144,7 @@ test('Misery S1 物理的服从 (no chess names it — a 自选 slot may): for 1
     const prob = () => { let p = null; u.profile.hitsFn({ rng: { chance: (x) => { p = x; return false; } } }, u); return p; };
     const on = () => { approx(u.s.dodgePhys, bb.prob, `${id}: dodge ${bb.prob}`); assert.equal(prob(), bb['attack@prob'], `${id}: chance ${bb['attack@prob']}`); };
     const off = () => { assert.equal(u.s.dodgePhys, 0, `${id}: no dodge`); assert.equal(prob(), talentBb(u, 0)['attack@prob'], `${id}: the talent's chance`); };
+    spellNow(u.skill);
     on();
     h.run(9.8);
     on();
@@ -152,6 +153,7 @@ test('Misery S1 物理的服从 (no chess names it — a 自选 slot may): for 1
     h.b.retreat(u);
     assert.ok(h.b.redeploy(u));
     h.step();
+    spellNow(u.skill);
     on();
     h.run(10.1);
     off();
@@ -171,6 +173,7 @@ test('Misery S2 战争的恭顺 (缄默德克萨斯): for 10 s from every deploy
     const off = () => { approx(u.s.atk, u.base.atk, `${id}: ATK back`); assert.equal(u.s.aspd, 100, `${id}: ASPD back`); assert.ok(!u.skill.active, `${id}: over`); };
     const starts = () => h.hooksOf('skillStart').filter((c) => c.unit === u).length;
     const ends = () => h.hooksOf('skillEnd').filter((c) => c.unit === u).length;
+    spellNow(u.skill);
     assert.deepEqual([starts(), ends()], [1, 0], `${id}: started by the deployment`);
     on();
     h.run(9.8);
@@ -180,6 +183,8 @@ test('Misery S2 战争的恭顺 (缄默德克萨斯): for 10 s from every deploy
     h.b.retreat(u);
     assert.ok(h.b.redeploy(u));
     h.step();
+    spellNow(u.skill);
+    spellNow(u.skill);
     on();
     h.run(10.1);
     off();

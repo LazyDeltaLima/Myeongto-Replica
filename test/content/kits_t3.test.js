@@ -247,7 +247,7 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   h.step();
   const a = h.enemy('enemy_a'), c = h.enemy('enemy_c');
   fill(u);
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 5));
   h.strike(u);
   h.run(1);
   assert.ok(a.x > 5.9, `pushed forward (${a.x})`);
@@ -263,7 +263,7 @@ test('3_07 见行者: 惊爆射击 pushes enemies forward + stun (wall / collisi
   const v = w.unit(id);
   w.step();
   fill(v);
-  assert.ok(w.runUntil(() => v.skill.activations === 1, 5));
+  assert.ok(w.runUntil(() => v.skill.activations === 1 && !v.skill._spell, 5));
   w.strike(v);
   w.run(0.9);
   assert.deepEqual(w.hooksOf('statusApplied').filter((s) => s.status === 'stun').map((s) => s.duration), [bb['forcer_s_2[hit_directly].stun'], bb.stun], 'the stun of the hit, then the longer one as it touches the high ground (10,2)');
@@ -433,7 +433,7 @@ test('3_11 雪猎: 风雪连弩 instant double shot (non-moving ×), 裂云一�
   const u = h.unit(id);
   h.step();
   fill(u);
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 5));
   h.run(1.3);   // (the second shot 0.18 s × the clip's scale after the first)
   const shots = tagged(h, 'snhunt', u);
   assert.equal(shots.length, 2);
@@ -445,7 +445,7 @@ test('3_11 雪猎: 风雪连弩 instant double shot (non-moving ×), 裂云一�
   // magazine empty: the special bullets still fire
   u.trait.ammo = 0;
   u.skill.gainSp(u.skill.spCost * u.skill.maxCharges + 1, 'test', false, { ignoreLock: true });   // (inside the first cast: only a forced gift lands)
-  assert.ok(h.runUntil(() => u.skill.activations === 2, 2), 'cast with an empty magazine');
+  assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._spell, 2), 'cast with an empty magazine');
   done(h);
 
   const gid = 'chess_char_3_11_b', tb = TR(gid);
@@ -643,7 +643,7 @@ test('3_17 流星: 碎甲击·扩散 hits ≤5 enemies for ATK% + DEF shred; 空
     const fly = h.hooksOf('damaged').find((c) => c.source === u && c.target.defId === 'enemy_fly' && c.dmg?.isAttack);
     approx(fly.amount, u.s.atk * t0.atk_scale * (tb.atk_scale ?? 1), 1e-6, 'flying target');
     fill(u);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 5));
     h.strike(u);
     assert.equal(tagged(h, 'burst', u).length, 0, 'its arrows (projectile_shotst_s2) in the air');
     h.run(1);
@@ -708,7 +708,7 @@ test('3_18 忍冬: 隐狐之艺 DP, decaying ASPD, all blocked + stun, camouflag
   fill(z);
   c.spawn('enemy_f', { pos: [10, 5] });
   // (its start: after the cast's begin clip — skills.js _beginCast)
-  assert.ok(c.runUntil(() => z.skill.activations === 2 && !z.skill._begin, 5));
+  assert.ok(c.runUntil(() => z.skill.activations === 2 && !z.skill._begin && !z.skill._spell, 5));
   assert.ok(!z.s.flags.camou, 'until the next cast');
   done(c);
 
@@ -815,7 +815,7 @@ test('3_17 流星 / 3_19 伺夜 with their 特质 弱点伤害: kit damage is re
   const u = h.unit(sid);
   h.step();
   fill(u);
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 5));
   h.strike(u);
   h.run(1);
   const b0 = tagged(h, 'burst', u)[0];
@@ -1036,7 +1036,7 @@ test('3_07 见行者: 惊爆射击 fires on an enemy inside the skill range only
   const e = h.enemy('enemy_a');
   assert.equal(h.b.enemiesInKeys(u.baseRangeKeys, u, u.profile).length, 0, 'outside her attack range');
   fill(u);
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 2), 'skill range (3 tiles ahead) triggers it');
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 2), 'skill range (3 tiles ahead) triggers it');
   h.strike(u);
   h.run(0.8);
   assert.ok(e.x > 6.9, `pushed (${e.x})`);
@@ -1099,7 +1099,7 @@ test('3_15 巫恋: the doll placed in the prep phase deploys at the start, then 
   assert.ok(h.runUntil(() => !piece.alive, 20));
   const gone = h.b.time;
   fill(u);
-  assert.ok(h.runUntil(() => u.skill.activations === n0 + 2, 5));
+  assert.ok(h.runUntil(() => u.skill.activations === n0 + 2 && !u.skill._spell, 5));
   // the doll's redeploy time (data respawnTime 5 s) runs from the moment it left
   assert.ok(h.runUntil(() => piece.alive, 6));
   assert.ok(h.b.time - gone >= piece.base.respawnTime - 1e-6, 'after its redeploy time');
@@ -1120,7 +1120,7 @@ test('3_15 巫恋: her SP stops while the doll is in stock (the previous one sti
   assert.ok(piece.alive, 'the board doll deploys once at the start');
   const n0 = u.skill.activations;
   fill(u);
-  assert.ok(h.runUntil(() => u.skill.activations === n0 + 1, 5), 'cast with the first doll still up');
+  assert.ok(h.runUntil(() => u.skill.activations === n0 + 1 && !u.skill._spell, 5), 'cast with the first doll still up');
   assert.ok(!u.mem.summonStock?.token_10006_vodfox_doll, 'the doll comes a frame after the cast (skills.js _instantStrike)');
   h.step();
   assert.equal(u.mem.summonStock.token_10006_vodfox_doll, 1, 'one doll in stock');

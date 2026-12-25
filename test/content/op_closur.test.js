@@ -201,7 +201,7 @@ test('S1 递归策略 (AUTO, at full SP): every 援军 — the 指挥中心 and 
     h.b.players[0].dp = 0;
     const casts = [];
     h.b.on('skillStart', (c) => { if (c.unit === u) casts.push(h.b.time); });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, sk.spCost + 1), `${label(f)}: cast at full SP, no enemy on the field`);
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, sk.spCost + 1), `${label(f)}: cast at full SP, no enemy on the field`);
     h.step();
     for (const a of [t, h.unit(3)]) assert.equal(a.findBuff(`${SHIELD_KEY}:${u.id}`)?.shieldHits, 1, `${label(f)}: ${a.defId} one 护盾 layer`);
     for (const a of [h.unit(4), h.unit(5), u]) assert.equal(a.findBuff(`${SHIELD_KEY}:${u.id}`), null, `${label(f)}: ${a.defId} no 护盾`);
@@ -213,7 +213,7 @@ test('S1 递归策略 (AUTO, at full SP): every 援军 — the 指挥中心 and 
     // the DP of the casts: n = 3, 4, … ≤ max; each over 8 s every 8 / n from half that
     const want = [];
     for (let k = 0; k < 6; k++) want.push(Math.min(sk.bb.cost_add_max, sk.bb.cost + k));
-    h.runUntil(() => u.skill.activations >= 6 && !u.skill.active, 6 * (sk.spCost + 9));
+    h.runUntil(() => u.skill.activations >= 6 && !u.skill.running && !u.skill.active, 6 * (sk.spCost + 9));
     for (let k = 0; k < 6; k++) {
       const s0 = casts[k], n = want[k];
       const gains = log.filter(([tt]) => tt > s0 - 1e-9 && tt < s0 + 8 + 0.05);
@@ -224,7 +224,7 @@ test('S1 递归策略 (AUTO, at full SP): every 援军 — the 指挥中心 and 
     h.b.retreat(u);
     h.b.redeploy(u, { free: true });
     const before = dpOf(h);
-    h.runUntil(() => u.skill.activations >= 7 && !u.skill.active, sk.spCost + 10);
+    h.runUntil(() => u.skill.activations >= 7 && !u.skill.running && !u.skill.active, sk.spCost + 10);
     assert.equal(dpOf(h) - before, sk.bb.cost, `${label(f)}: back to ${sk.bb.cost} after a redeploy`);
     done(h);
   }

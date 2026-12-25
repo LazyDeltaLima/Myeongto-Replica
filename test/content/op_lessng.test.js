@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { DUEL_KEY, OATH_KEY, PAIN_KEY, REBORN_KEY, S1_HINT_KEY } from '../../server/sim/content/kits/ops/op-lessng.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
@@ -215,6 +215,7 @@ test('S2 虔修对决 (PASSIVE, 部署后): for 18 / 21 s from every deployment 
     h.b.retreat(u);
     h.b.redeploy(u);
     h.step();
+    spellNow(u.skill);
     assert.ok(u.findBuff(DUEL_KEY) && u.skill.active, `T${tier}: the window again`);
     approx(u.skill.timeLeft, sk.duration, `T${tier}: again for ${sk.duration} s`, 0.05);
     assert.equal(w.alive, true);

@@ -48,7 +48,7 @@ test('拉特兰桥夹 (equipment): bond_laterano_reload_01 only when the refill 
     const h = fight({ kits, units: [{ chessId: 't_op', row: 10, col: 4, items: [A('4_08')] }], foes: [[10, 5]] });
     forceRng(h, v);
     const u = h.unit('t_op');
-    h.runUntil(() => u.skill.activations >= 1 && !u.skill.active, 60);
+    h.runUntil(() => u.skill.activations >= 1 && !u.skill.running && !u.skill.active, 60);
     assert.deepEqual(tpl(h), Array.from({ length: n }, () => ['tplfx', u.id, 'bond_laterano_reload_01', u.id]), `rng ${v}`);
   }
 });

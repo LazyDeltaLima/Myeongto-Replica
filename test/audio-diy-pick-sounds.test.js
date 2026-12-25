@@ -17,7 +17,7 @@ import { AudioManager, kitKeys } from '../public/js/audio.js';
 import { KIT_HIT_BANKS, kitHitSfx } from '../tools/assets/kit-sfx.mjs';
 import { skillModes, loadCharModes, loadCharAudio, tokenSkillModes, soundSet } from '../tools/assets/skill-mode-sfx.mjs';
 import { indexAudio } from '../tools/assets/audio.mjs';
-import { makeBattle, enemyRec } from './helpers/battleHarness.js';
+import { makeBattle, enemyRec, castNow } from './helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OFFICIAL = path.join(ROOT, '.cache', 'gamedata', 'excel', 'audio_data.json');
@@ -96,7 +96,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     const c = h.b.allyUnits.find((x) => x.defId === CRAB);
     h.spawn('e_d', { pos: [10, 7] });
     c.skill.gainSp(99);
-    assert.ok(h.runUntil(() => c.skill.activations === 1, 1), 'it casts');
+    assert.ok(h.runUntil(() => c.skill.activations === 1 && !c.skill._spell, 1), 'it casts');
     h.run(1);
     assert.ok(h.eventsOf('skill').some((x) => x[1] === c.id && x[2]), 'its skill event');
     assert.equal(h.eventsOf('fx').filter((x) => x[1] === 'aoe' && x[4]?.skill === 'ironmn:crab' && x[4].id === c.id && x[4].k === 'ironmn:pile3hit').length, 1, 'one landing, its REACH sound on it');
@@ -136,7 +136,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
       const { h, u } = run(1);
       u.hp = u.s.maxHp * 0.5;
       u.skill.gainSp(999);
-      assert.ok(u.skill.activate('test'));
+      assert.ok(castNow(u.skill, 'test'));
       h.run(3);
       const s2 = h.eventsOf('fx').filter((x) => x[1] === 'aoe' && x[4]?.skill === 'haruka:s2');
       assert.ok(s2.length >= 1 && s2.every((x) => x[4].n === 0 && x[4].k === 'haruka:s2'), `each heal, no enemy, its sound on it (${s2.length})`);
@@ -197,7 +197,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
       h.step();
       const u = h.unit(1);
       u.skill.gainSp(999);
-      assert.ok(u.skill.activate('test'));
+      assert.ok(castNow(u.skill, 'test'));
       h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
       const low = h.spawn('e_d', { pos: [10, 7] });
       low.hp = 1;
@@ -378,7 +378,7 @@ describe('선발 贝洛内 / 维伊 / 怒潮凛冬 / Mon3tr: buff, custom-trigge
     assert.ok(count(s2.played, 'p_atk_rdbrknclsfr_h') >= 2, `a sound each shot (${s2.played})`);
     let e1;
     // (until it has ended: not while its begin clip plays — skills.js _beginCast)
-    const s3 = hear({ units: unit(2), secs: 40, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.active && !h.unit(1).skill._begin,
+    const s3 = hear({ units: unit(2), secs: 40, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.running && !h.unit(1).skill.active && !h.unit(1).skill._begin,
       prep: (h, u) => {
         e1 = h.spawn('e_d', { pos: [11, 7] });
         u.skill.gainSp(999);
@@ -426,7 +426,7 @@ describe('선발 贝洛内 / 维伊 / 怒潮凛冬 / Mon3tr: buff, custom-trigge
     const units = [{ uid: 1, diy: { slot: SLOT5, charId: ZIMA, skillIndex: 2, uniEquipId: null }, row: 10, col: 5 }];
     // it needs an enemy to start (CUSTOM_RANGE): e_weak falls to the first hammer, and the other four strike nobody
     for (const foe of ['e_d', 'e_weak']) {
-      const r = hear({ units, secs: 12, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.active,
+      const r = hear({ units, secs: 12, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.running && !h.unit(1).skill.active,
         prep: (h, u) => { h.spawn(foe, { pos: [10, 6] }); u.skill.gainSp(999, 'init'); } });
       if (foe === 'e_weak') assert.equal(r.h.enemies().filter((e) => e.alive).length, 0, 'nobody left for the later hammers');
       assert.equal(r.fx('aoe').filter((o) => o.skill === 'headb2:hammer').length, 5, 'five hammers');
@@ -439,7 +439,7 @@ describe('선발 贝洛内 / 维伊 / 怒潮凛冬 / Mon3tr: buff, custom-trigge
     const units = [{ uid: 1, diy: { slot: SLOT5, charId: MONSTR, skillIndex: 2, uniEquipId: null }, row: 10, col: 4 },
       { uid: 2, kind: 'token', tokenId: PROSTS, ownerUid: 1, row: 10, col: 6 }];
     // (until the 【返回】: the RespawnEnd cast's end, 0.4 s after the skill's — its buff goes then)
-    const r = hear({ units, secs: 40, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.active && !h.unit(1).findBuff('skill:monstr:respawnEnd'),
+    const r = hear({ units, secs: 40, until: (h) => h.unit(1).skill.activations && !h.unit(1).skill.running && !h.unit(1).skill.active && !h.unit(1).findBuff('skill:monstr:respawnEnd'),
       prep: (h, u) => { h.spawn('e_d', { pos: [10, 5] }); u.skill.gainSp(999); } });
     assert.deepEqual(r.fx('teleport').filter((o) => o.id === r.u.id).map((o) => o.back ?? 0), [0, 1]);
     assert.equal(count(r.played, 'p_atk_kxdtctmpr_s'), 1, 'monstr_s_3[respawn]');
@@ -488,7 +488,7 @@ describe('선발 黍 / 老鲤 / 黑键: buff, custom-trigger and charge sounds (
       u.hp = u.s.maxHp * 0.5;
       h.b.after(0.2, () => h.b.heal(u, u, 10));
       h.b.after(0.3, () => h.b.heal(u, u, 10));   // the same five tiles: nothing new
-      h.b.after(0.5, () => { u.skill.gainSp(999); assert.ok(u.skill.activate('test')); e = h.spawn('e_d', { pos: [10, 6] }); });
+      h.b.after(0.5, () => { u.skill.gainSp(999); assert.ok(castNow(u.skill, 'test')); e = h.spawn('e_d', { pos: [10, 6] }); });
       h.b.after(1.5, () => { e.x = 13; h.b._indexEnemy(e); });
     } });
     assert.equal(r.fx('healField').length, 1, 'one sowing');
@@ -573,7 +573,7 @@ describe('선발 涤火杰西卡 / 鸿雪: S3 shell, the turn to a 机动盾牌,
     assert.equal(turns.length, 1, 'she turns to it');
     a.handleBattleEvents(ev);
     assert.equal(count(a.played.map((f) => f.replace(/\.\w+$/, '')), 'p_atk_jsshldturn'), 1);
-    const r = hear({ units, secs: 6, prep: (hh, u) => { hh.spawn('e_d', { pos: [10, 7] }); u.skill.gainSp(999); assert.ok(u.skill.activate('test')); } });
+    const r = hear({ units, secs: 6, prep: (hh, u) => { hh.spawn('e_d', { pos: [10, 7] }); u.skill.gainSp(999); assert.ok(castNow(u.skill, 'test')); } });
     const shells = r.fx('bombard').filter((o) => o.id === r.u.id);
     assert.ok(shells.length >= 1, `a shell (${r.u.skill.activations} casts)`);
     assert.equal(count(r.played, 'p_imp_navalgun_n'), shells.length);
@@ -611,7 +611,7 @@ describe('선발 棘刺: S2\'s Thorn cast sounds as the hit sets it off (2026-11
     const r = hear({ units, secs: 4, prep: (h, u) => {
       const e = h.spawn('e_d', { pos: [10, 6] });
       u.skill.gainSp(999);
-      assert.ok(u.skill.activate('test'));
+      assert.ok(castNow(u.skill, 'test'));
       for (const t of [0.2, 0.4, 1.5]) h.b.after(t, () => h.b.dealDamage(e, u, { amount: 1, type: 'phys', isAttack: true }));
     } });
     const casts = r.fx('kitHit').filter((o) => o.k === 'thorns:s2');

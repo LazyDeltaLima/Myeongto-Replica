@@ -4,7 +4,7 @@
 // and the elite's module choice ('none' instead of the default module) changes what the kit / profile does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
@@ -256,6 +256,7 @@ test('2_07 幽灵鲨 S1 攻击力强化·γ型: ATK +atk; no undying and no self
     const u = h.unit(id);
     usesAlt(u, id);
     h.step();
+    spellNow(u.skill);
     assert.ok(u.skill.active);
     approx(u.s.atk, u.base.atk * (1 + bb.atk));
     assert.ok(h.runUntil(() => h.hooksOf('death').some((c) => c.unit === u), 10), 'lethal hits kill her during the skill');
@@ -315,6 +316,7 @@ test('2_10 洛洛 S1 战术咏唱·γ型: ASPD +attack_speed; no overload, no st
     const u = h.unit(id);
     usesAlt(u, id);
     h.step();
+    spellNow(u.skill);
     assert.ok(u.skill.active);
     approx(u.s.aspd - u.base.aspd, bb.attack_speed);
     h.run(alt(id).duration / 2 + 1);

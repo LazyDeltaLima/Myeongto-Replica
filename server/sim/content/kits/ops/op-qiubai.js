@@ -2,7 +2,7 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { num, tbb, parseN, enemiesIn, skillGridOf, live, selectedSkill } from '../shared/tier6.js';
-import { onHitBy, onCalcAddition } from '../shared/tier1.js';
+import { onHitBy, onCalcAddition, enemiesInGrid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -72,10 +72,11 @@ function qiubai(bb, chess, def) {
       // skchr_qiubai_2 is the sequence sword_split (Skill_2) → switch_mode: no attack before the clip ends, `duration` runs from its end
       castHolds: true,
       durationAfterCast: true,
+      modsAfterCast: true,   // the range is the mode's (`_rangeIdModeIndex` 1), on with switch_mode
       castCarriesOn: true,   // `_alsoInterruptCurrentSubAbility` 0: a stun does not stop the sword
       ...(skillGridQ ? { targeting: { rangeGrid: skillGridQ } } : {}),
       // sword_split picks its targets as the cast starts (`_selectTargetTiming` 0) and strikes on the clip's OnAttack, with its own 停顿
-      onStart({ battle, unit }) { unit.mem.qbSplit = groundIn(battle, unit); unit.mem.qbMode = false; },
+      onStart({ battle, unit }) { unit.mem.qbSplit = skillGridQ ? enemiesInGrid(battle, unit, skillGridQ, { groundOnly: true }) : groundIn(battle, unit); unit.mem.qbMode = false; },
       onStrike({ battle, unit, skill }) {
         skill.castHit();
         battle.fx('sword', { x: unit.x, y: unit.y, id: unit.id });

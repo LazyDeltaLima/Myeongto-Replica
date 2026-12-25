@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, fill, realMatch } from '../helpers/seasonPieces.js';
+import { castNow } from '../helpers/battleHarness.js';
 
 const A = 'chess_char_2_14_a', B = 'chess_char_2_14_b';
 const FORMS = [A, B];
@@ -132,7 +133,7 @@ test('S2 keeps its SP when no ground target is left at the strike; the elite hol
   const e = h.spawn('enemy_dummy', { pos: FRONT, res: 0 });
   fill(u);
   const sp = u.skill.sp, charges = u.skill.charges;
-  assert.ok(u.skill.activate('test'), 'cast');
+  assert.ok(castNow(u.skill, 'test'), 'cast');
   e.alive = false;
   // the refund is the client's forced SP modifier (`CastSkill._RecoverSp`): it lands at the strike although the cast that
   // gives it still holds her SP recovery — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 (an unforced gift is dropped)

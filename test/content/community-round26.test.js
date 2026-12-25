@@ -1,7 +1,7 @@
 // Community reports of 2026-10-10: actual attacks / skills, including death and redeployment in the same tick.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { pulledToFront } from '../helpers/pull.js';
 
 const bond = (layers = 0) => ({ count: 3, active: true, tier: 1, layers });
@@ -36,7 +36,7 @@ for (const skadi of [false, true]) {
     const h = makeBattle({ autoFinish: false, defs: { chess: { bard, wall: wall('wall') } },
       units: [{ chessId: skadi ? 'chess_char_6_04_a' : 'bard', row: 10, col: 4, skillIndex: 1 }, { chessId: 'wall', row: 10, col: 5 }] });
     h.step(); const u = h.b.allyUnits[0], a = h.unit('wall'); a.hp = 100;
-    if (skadi) { u.skill.gainSp(999, 'init'); assert.ok(u.skill.activate('test')); }
+    if (skadi) { u.skill.gainSp(999, 'init'); assert.ok(castNow(u.skill, 'test')); }
     h.run(1); const regen = a.s.hpRegen; assert.ok(regen > 0);
     h.b.applyStatus(u, 'stun', { duration: 10 }); h.run(2);
     near(a.s.hpRegen, regen); const hp = a.hp; h.run(1); assert.ok(a.hp > hp);
@@ -51,7 +51,7 @@ test('黄沙罗盘 + 浓茶 bypass both the active skill lock and noSp, includin
       { chessId: 'b', row: 11, col: 4 }, { chessId: 'c', row: 12, col: 4 }] });
   h.step(); const a = h.unit('a'), b = h.unit('b'), c = h.unit('c');
   for (const u of [a, b, c]) { u.skill.gainSp(100, 'init'); h.b.addBuff(u, { key: 'test:lock', flags: { noSp: true } }); }
-  assert.ok(b.skill.activate('test')); assert.ok(c.skill.activate('test')); assert.ok(a.skill.activate('test'));
+  assert.ok(castNow(b.skill, 'test')); assert.ok(castNow(c.skill, 'test')); assert.ok(castNow(a.skill, 'test'));
   near(a.skill.sp, 3); near(b.skill.sp, 3); near(c.skill.sp, 0);
   near(b.skill.gainSp(5, 'item'), 0); near(b.skill.sp, 3);
   a.skill.end('test'); near(a.skill.sp, 33); finish(h);
@@ -68,7 +68,7 @@ for (const elite of [false, true]) {
     // casts 0.2 s apart: the trait counts a consumer once per 0.1 s, and passes a threshold on its next 0.3 s tick (client
     // ListenAmmoConsumeAbility)
     // (each cast plays its begin clip before the skill starts: skills.js _beginCast)
-    for (let i = 0; i < 2; i++) { u.skill.gainSp(999, 'init'); assert.ok(u.skill.activate('test')); assert.ok(h.runUntil(() => !u.skill.active && !u.skill._begin, 30)); h.run(0.2); }
+    for (let i = 0; i < 2; i++) { u.skill.gainSp(999, 'init'); assert.ok(castNow(u.skill, 'test')); assert.ok(h.runUntil(() => !u.skill.active && !u.skill._begin && !u.skill._spell, 30)); h.run(0.2); }
     h.run(0.5);
     const spent = h.hooksOf('ammoUsed').filter((c) => c.unit === u).length;
     assert.ok(spent >= 10); const gains = h.result().perPlayer.p1.layerGains;
@@ -85,7 +85,7 @@ for (const id of ['chess_char_4_23_a', 'chess_char_5_18_a']) {
     h.step(); const u = h.unit(id);
     const e = h.spawn('enemy_9017_achunt', { pos: [3, 5], tag: 'boss', mods: { speedMul: 0 } });
     e.profile.noAttack = true;
-    u.skill.gainSp(999, 'init'); assert.ok(u.skill.activate('test')); h.run(3);
+    u.skill.gainSp(999, 'init'); assert.ok(castNow(u.skill, 'test')); h.run(3);
     assert.ok(h.hooksOf('damaged').some((c) => c.source === u && c.target === e), 'S2 actually hits the leader');
     near(e.x, 5); near(e.y, 3);
     // An excessive force isolates the leader exclusion from its ordinary high weight.

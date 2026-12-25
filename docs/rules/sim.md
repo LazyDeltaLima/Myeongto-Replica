@@ -5711,7 +5711,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     - 효과가 나는 자리는 그 프레임의 모든 유닛 틱이 끝난 뒤의 코루틴 차례다(「전투 코루틴 차례」). 주인의 틱 안에서 켜진 시전(자동 스킬)은 켜진 그 프레임의 차례가 첫 프레임이라 SP가 멈추는 틱이 하나이고, 자동 조작이 켠 시전은 둘이다(전에는 모두 둘).
     - **리 S2의 표식은 시전 두 프레임 뒤**(2026-12-25, 공식 클라에서 확인 — 버프 템플릿 `lmlee_s_2`, `BuffToCastTargets.OnCastOnTarget`): 버프 능력의 주문이 앞 표식을 끝내고(`lmlee_s_2_finish_paper`, 대상이 없어도) 붙인 버프 `lmlee_s_2`가 ON_BUFF_START에 원거리 능력 `RunePaper`를 시전한다. 그 능력은 **그때 제 선택기로 대상을 고른다**(트리거와 같은 `BlockedOrAdvancedSelector` — 리가 저지한 지상 적 먼저, 없으면 범위의 지상 적을 저지된 적·위협도 차례로; `skill.aimTarget()`). 한 프레임 뒤(클립 없음·쿨다운 0) 그 적이 살아 있으면 표식이 붙고, 아니면 아무에게도 안 붙는다. 표식은 능력이 대상에게 시전할 때 붙지 투사체가 닿을 때가 아니다(빈 투사체 `projectile_chr_lmlee_s2_empty`는 하는 일이 없다). 전에는 시전 한 프레임 뒤에 다음 공격의 대상에게 붙였다. 재발 방지: `test/content/op_lmlee.test.js` 「`RunePaper` takes its own target」.
     - **미저리 대역 S3 공간의 귀의는 배치 0.667초 뒤에 친다**(2026-12-25, 공식 클라에서 확인 — 스킬 프리팹 `skchr_acspec_3`, 스켈레톤): `AppearSkill`의 병렬 묶음이 배치 순간 `MeleeAttack` 둘(`Pull`, `Damage`)을 시전하고 대상도 그때 고른다(`Pull`은 저지되지 않은 적만). 둘 다 클립 없이 주인의 다음 OnAttack 사건을 기다리는데, 미저리가 등장하며 트는 `Start` 클립에 OnAttack이 0.667초에 있다 — 공격 간격(약 0.93초, 능력의 시간)이 그보다 짧으면 그 끝에 친다. 등장 상태(1초)라 일반 공격의 OnAttack은 그 전에 올 수 없다. 기절·빙결로 `Start` 클립이 끊기면 사건이 오지 않아 능력 시간 끝에 친다 [추정·미조사: 기절이 등장 클립을 끊는 것까지는 안 읽음; 기절이 능력을 끊지 않는 것은 확인]. 타격 때 살아 있는 적은 자리를 옮겼어도 맞고 새로 온 적은 안 맞는다. 차례는 `Pull`(정지 → 0% 피해 → 끌기) 다음 `Damage`. 전에는 배치한 틱에 피해부터 주었다. 구현: 자료 `cast.hear`(`tools/build-data.mjs hearBorn`이 스켈레톤에서 읽음) → `skills.js castTiming` → `standin-acspec.js spaceBurst`. 재발 방지: `test/content/standin_acspec.test.js` 「Misery S3」 둘.
-    - 지속형 스킬의 버프도 같은 `ActiveBuffAbility`의 주문이라 공식은 시전 한 프레임 뒤에 붙지만 우리는 시전한 틱에 붙인다 [추정·미조사: 모든 지속형 스킬이 한 프레임씩 밀림 — 큰 확인].
+    - 지속형 스킬의 버프도 같다: 아래 「지속형 스킬의 버프는 주문에 붙는다」.
     - 구현: `server/sim/skills.js _instantStrike`(클립 있는 스킬 상태 시전이 아니면 `max(한 프레임, 시전 기록의 타격 시각)` 뒤 주인 틱의 `_tickCast`가 `onStrike`를 부름)·`_spHeld`. 키트는 주문의 효과를 `onStart`가 아니라 `onStrike`에 적는다(`kits/ops/op-texas.js`·`op-buildr.js`·`op-wang.js`·`op-silent.js`·`op-vodfox.js`·`op-sidero.js`·`op-makoto.js`·`op-lmlee.js`).
     - golden: 아래 커밋 메시지의 판들. 재발 방지: `test/content/kits_alt_t1.test.js` 「德克萨斯 S1 冲锋号令」(시전 틱에는 코스트 없음, 두 틱 SP 정지), `test/content/op_sidero.test.js` 「S1 生命回复」, `test/content/kits_t3.test.js` 「巫恋: her SP stops while the doll is in stock」, `test/content/op_lmlee.test.js` 「S2 驱凶辟邪」, `test/content/op_makoto.test.js`(시전 도우미·「a stun in the frame between the cast and its spell」).
   - **소환물 재고가 가득 차면 멈춘다**: 위 넷(사일런스 S2, 샤마르 S2, 왕 S1·S2)의 스킬 클래스 `CastTokenSkill`은 `UpdateSpRecovery`를 덮어, 프리팹의 `_stopSpWhenTokenIsFull`이 켜져 있고 그 소환물 카드가 가득 찬 동안에는 능력과 상관없이 스킬이 SP 회복을 멈춘다(하나가 쓰이면 풀린다). 사일런스·왕은 전부터 그랬고, 샤마르 S2는 빠져 있어 인형이 재고에 있는 동안에도 SP가 차서 다음 시전이 헛돌았다 → 고침. 구현: `server/sim/content/tokens.js holdSpWhileStockFull`(사일런스·샤마르가 같이 씀), 왕은 `op-wang.js`의 `wang:stockFull`. 재발 방지: `test/content/kits_t3.test.js` 「巫恋: her SP stops while the doll is in stock」, `test/content/feedback5-silent-drone.test.js`.
@@ -6420,9 +6420,28 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **연결 피해**: 잠긴 적이 받는 마법 피해면 누가 준 것이든(취소된 피해와 연결 피해 자신은 빼고) 그 공격값(저항 전, `originAtk`) × `atk_share`를, 그때 공격이 고를 수 있는 다른 잠긴 적에게 버프로 건다.
   버프는 첫 발동을 기다리지 않아(`waitFirstTriggerInterval` 꺼짐) 그 적의 다음 버프 틱에 피해가 난다(0.1초 뒤가 아님). 출처 없는 마법 피해라 그녀의 피해 증가·관통은 안 들고, 받는 적의 저항·취약은 든다. 타격음도 없다.
 - **겹칠 때**: 한 적에게 여럿이 걸리면 같은 덮어쓰기 묶음이라 먼저 걸린 하나만 켜지지만, 그것이 피해를 주고 끝나며(`FinishBuff` `_updateOverrideMap`) 다음 것을 켜고, 같은 틱의 차례가 뒤에 오므로 모두 그 틱에 피해를 준다.
-- 남은 차이: 공식의 공격값은 계산 때 붙은 공격 배율(`AttackInfo.atkScale`)까지 든 것인데, 우리 엔진은 공격 배율과 피해 배율을 한 칸(`dmg.mul`)에 곱해 둘을 가르지 못한다. 연결 피해에는 그 칸을 뺀 `dmg.amount`만 넘긴다.
+- 넘기는 공격값에는 계산 때 붙은 공격 배율이 들고 피해 배율은 안 든다(「공격 배율과 피해 배율」).
 - 연결선은 잠근 적이 둘 이상일 때만 보인다(`'link'` 사건의 `ids`, 잠금이 바뀔 때마다). 버프의 소리 `halo2:s3link`는 새로 잠근 적마다.
 - 재발 방지: `test/content/op_halo2_links.test.js`
+
+## 지속형 스킬의 버프는 주문에 붙는다 (2026-12-26, 공식 클라에서 확인)
+출처: `ActiveBuffAbility.OnWaitForPreDelay`·`DoOnSpellStart`(→ `Ability.UpdateCooldown`)·`OnWaitForPostDelay`, `ToggleSkill.DoCast`, `AttachOrDetachSkill.DoCast`, `SkillState.OnExit`, 스킬 프리팹의 뿌리 능력(풀 전수).
+- **규칙**: 지속형·탄약형·토글 스킬의 능력이 버프 능력이면 버프는 시전 한 프레임 뒤의 주문에서 붙고, 지속시간도 그때부터 센다. 자동 조작의 시전(프레임 F)은 F+1의 코루틴 차례에 붙고 F+1+지속시간의 틱에 끝난다. 자기 틱의 시전(자동 스킬·등장할 때 시전)은 다음 단계의 유닛 줄 앞에 붙는다. 그 사이 유닛은 옛 공격으로 휘두르고 친다. 전에는 시전한 틱에 붙었다.
+- **시전 때의 일**: SP 소모, ON_SKILL_START(`skillCast`)·ON_SKILL_CAST_SUCCEED(`skillSucceed`), 화면의 켜짐, 스킬 상태로 가며 휘두름 끊기, SP 정지. **주문 때의 일**: 수정치·범위·공격, 키트의 `onStart`, `skillStart`, 지속시간과 탄약.
+- **그 사이의 기절·빙결·수면**: 스킬 상태의 시전은 버프를 잃고 스킬이 끝난다(SP는 이미 썼다). 상태를 바꾸지 않는 시전은 그대로 켜진다.
+- **시전한 자리에서 바뀌는 것**: `ToggleSkill`(`cast.frames` 0)과 `AttachOrDetachSkill`, 뿌리가 공격 능력인 스킬, 시작 클립을 키트가 재는 스킬(`ownBegin`, 첸 더 던스트릭 S3)은 기다리지 않는다.
+- **기다림이 긴 하나**: `skchr_angel2_1`은 `_waitForCasting`이 켜지고 `_preDelay` 0.3초라 9프레임 뒤다.
+- **순차 묶음**: 첫 능력이 버프면 다음 능력(울피아누스 S3 `AOEAttack`, Mon3tr S3 `Respawn` 등)은 주문 한 프레임 뒤에 시전된다. 버프가 클립 뒤에 오면(키트의 `durationAfterCast`) 버프와 지속시간은 클립이 끝난 다음 프레임이고, 그 버프의 수정치·범위·공격도 그때다(`modsAfterCast`: `skchr_vendla_2`, `skchr_blemsh_2`, `skchr_yu_2`, 치우바이 S2의 범위). 치우바이 S2의 첫 검은 제 범위(4-1)로 대상을 고른다.
+- **구현**: 추출기 `tools/local-extract/skill_cast.py buff_wait` → 자료 `cast.buff`(프레임 수)·`cast.next` → `server/sim/skills.js _awaitSpell`·`_startTimed`. `skill.active`는 주문부터 참이다. 시전부터 물어야 하는 곳은 `skill.running`(다시 시전·SP)이나 `skill.inUse`(`skillCast`를 듣는 효과: 지마 더 레이징 타이드 재능 2, 장비 `act3autochess_equip_acarm153`, 기습 맹약)를 쓴다. 시험이 때가 아니라 효과를 보면 `battleHarness.js`의 `castNow`·`spellNow`를 쓴다.
+- 아미야(`skchr_amiya3_2`) `S2Attack`의 대상은 주문 프레임에 고른다 [추정·엔진: 공식은 한 프레임 뒤; `onStart`가 주문에 불려서].
+- 재발 방지: 원인 제거 — 프레임 수는 추출기가 프리팹에서 읽고, 모르는 꼴이면 멈춘다. 엔진은 `test/sim/timed-skill-spell.test.js`.
+
+## 공격 배율과 피해 배율 (2026-12-26, 공식 클라에서 확인)
+
+- **규칙**: 버프가 피해를 키우거나 줄이는 자리는 그 노드가 도는 사건으로 갈린다. 계산 사건(ON_CALCULATE_DAMAGE·ON_BEING_CALCULATE_DAMAGE)의 `AtkScaleUp`(곱함)·`AtkAdditionUpBeforeCalcDamage`(더함)는 **공격값**을 바꾼다: 방어력·마법 저항 앞이고, 피해의 `originAtk`에 든다. 그 뒤 사건(ON_OUTPUT_DAMAGE·ON_TAKE_DAMAGE·ON_APPLYING_MODIFIER 등)의 `DamageScale`·`ModifierScaleUp`·`DamageScaleBaseOnDistance`와 `BlockDamage`는 **셈이 끝난 피해**를 바꾼다: `originAtk`에는 안 든다. 근거: `BattleFormula.CalculateDamage`, `AttackInfo.GetFinalAtk`, `BattleUtil.CalculateDamageBySource`.
+- **구현**: `hit` 훅에서 앞의 것은 `dmg.amount`(`noCalc` 피해는 건너뜀), 뒤의 것은 `dmg.mul`(`server/sim/damage.js makeDamageInfo`). 공격값을 넘겨받는 효과(아스트젠 더 라이트체이서 S3의 연결 피해, 장비 페가수스의 랜스·페가수스의 영광)는 `dmg.amount`를 읽는다. 두 장비는 모든 공격 배율 뒤에 읽는다(`items/shared.js ORIGIN_ATK_PRIORITY`).
+- 붉은 숫자의 예상 피해는 계산 사건의 공격 배율을 뺀 `dmg.baseAmount`로 셈한다.
+- 재발 방지: `test/content/attack_multiplier.test.js`
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
 

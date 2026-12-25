@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 import { S1_DELTA } from '../../server/sim/content/kits/ops/op-fang2.js';
+import { spellNow } from '../helpers/battleHarness.js';
 
 const A = 'chess_char_3_20_a', B = 'chess_char_3_20_b';
 const FORMS = [A, B];
@@ -143,6 +144,7 @@ test('S2 starts again with a new deployment', () => {
   h.b.flags.dpInit = 99;
   h.b.getPlayer(u.ownerId).dp = 99;
   assert.ok(h.runUntil(() => u.alive, u.base.respawnTime + 5), 'back');
+  spellNow(u.skill);
   assert.ok(u.skill.active, 'on again');
   done(h);
 });

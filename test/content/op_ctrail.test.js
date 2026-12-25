@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 import { FLY_CLIP } from '../../server/sim/content/kits/ops/op-ctrail.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shared/loadoutRecord.js';
+import { spellNow } from '../helpers/battleHarness.js';
 
 const A = 'chess_char_2_11_a', B = 'chess_char_2_11_b';
 const FORMS = [A, B];
@@ -195,6 +196,7 @@ test('S1: after a deployment the take-off clip waits for the born state, and so 
   assert.ok(h.runUntil(() => u.alive, u.base.respawnTime + 5), 'back');
   assert.ok(h.b.time < u.bornUntil, 'in its born state');
   assert.equal(air(u), false, 'not airborne yet');
+  spellNow(u.skill);
   near(u.skillStateUntil, u.bornUntil + FLY_CLIP, 'the clip after it', 1e-3);
   h.run(u.bornUntil - h.b.time + 0.05);
   assert.equal(air(u), true, 'airborne as the clip starts');
@@ -248,6 +250,7 @@ test('S1 again with a new deployment', () => {
   h.step();
   h.b.getPlayer(u.ownerId).dp = 99;
   assert.ok(h.runUntil(() => u.alive, u.base.respawnTime + 5), 'back');
+  spellNow(u.skill);
   assert.ok(u.skill.active, 'on again');
   pastBorn(h, u);
   assert.equal(air(u), true, 'airborne again');

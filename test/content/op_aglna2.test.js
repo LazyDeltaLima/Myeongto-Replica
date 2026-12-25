@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
@@ -49,6 +49,7 @@ function field({ tier = 5, elite = false, skill = 0, row = 10, col = 4, others =
     units: [{ uid: 1, diy: { slot: SLOT[tier], charId: AGL, skillIndex: skill }, elite, row, col }, ...others],
   });
   h.step();
+  for (const x of h.b.allyUnits) if (x.skill) spellNow(x.skill);   // (the skill the deployment casts)
   return { h, u: h.unit(1) };
 }
 function done(h) {
@@ -104,7 +105,7 @@ test('trait 巡空者: on the ground she blocks ground enemies, not flyers; airb
     assert.notEqual(fl.blockedBy, u, `${label(f)}: no air block on the ground`);
     h.b.kill(fl, null);
     // S2: take off (the walker walks on)
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.runUntil(() => u.skill.active, 2);   // (a 吟唱 skill has no begin clip: it starts at the cast)
     assert.ok(u.s.flags.liftoff && u.s.flags.blockFly, `${label(f)}: airborne`);
     assert.equal(w.blockedBy, null, `${label(f)}: the ground enemy released`);
@@ -235,6 +236,7 @@ test('S1 极速送达 (被动 ON_DEPLOY): at each deployment she takes off for 5
     // a redeployment takes off again
     h.b.retreat(u);
     h.b.redeploy(u, { free: true });
+    spellNow(u.skill);
     assert.ok(u.skill.active && u.s.flags.liftoff, `${label(f)}: again at the next deployment`);
     done(h);
   }
@@ -247,9 +249,10 @@ test('S1 极速送达: a deployment\'s take-off clip (S1_TakeOff Skill_1_Begin =
     h.b.retreat(u);
     h.b.redeploy(u, { free: true });
     h.step();
+    spellNow(u.skill);
     const born = u.bornUntil;
     assert.ok(born > h.b.time, `${label(f)}: in her born state`);
-    approx(u.skillStateUntil, born + FLY_CLIP, `${label(f)}: the take-off clip after it`, 1e-6);
+    approx(u.skillStateUntil, born + FLY_CLIP, `${label(f)}: the take-off clip after it`, 0.02);
     h.spawn('enemy_dummy', { pos: [9, 6] });
     h.runUntil(() => h.b.time >= born + FLY_CLIP - 0.05, 4);
     assert.ok(u.s.flags.liftoff, `${label(f)}: airborne`);
@@ -558,7 +561,7 @@ test('S3 move: knocked out in flight, she lies on her own tile; the marker never
   const { h, u } = field({ tier: 5, skill: 2 });
   u.skill.gainSp(999);
   h.spawn('enemy_fly', { pos: [11, 7] });
-  assert.ok(h.runUntil(() => !!u.findBuff('aglna2:move'), 2), 'the flight starts');
+  assert.ok(h.runUntil(() => !!u.findBuff('aglna2:move'), 3), 'the flight starts');
   h.run(0.3);
   h.b.retreat(u, { reason: 'retreat' });
   h.run(1);
@@ -580,7 +583,7 @@ test('S3 move: knocked out in flight, she lies on her own tile; the marker never
         defs: { chess: { wall }, enemies: { dummy } },
         units: [{ uid: 1, diy: pick(skillIndex), row: 9, col: 5 }, { uid: 2, chessId: 'wall', row: 10, col: 5 }] });
       h.step(); const u = h.unit(1), bait = h.unit(2);
-      if (skillIndex > 0) assert.ok(u.skill.activate('test', { free: true }));
+      if (skillIndex > 0) assert.ok(castNow(u.skill, 'test', { free: true }));
       h.run(3); assert.ok(u.s.flags.liftoff, 'past S2 invulnerable chant, still airborne');
       const e = h.spawn('enemy_1161_tidmag', { pos: [10, 7], mods: { hpMul: 1e4, speedMul: 0, atkMul: 0.1 } });
       h.run(7);
@@ -608,7 +611,7 @@ test('S2 重力自定义: the sweep never lifts or hits an unrevealed 隐匿 ene
   const { h, u } = field({ tier: 6, elite: true, skill: 1 });
   const seen = h.spawn('enemy_dummy', { pos: [10, 6] });
   const hid = h.spawn('enemy_dummy', { pos: [10, 7] }); h.b.addBuff(hid, { key: 'test:hide', flags: { stealth: true } });
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   h.run(6);
   const st = h.hooksOf('statusApplied').filter((c) => c.source === u);
   assert.ok(st.some((c) => c.target === seen), 'the visible enemy is lifted');

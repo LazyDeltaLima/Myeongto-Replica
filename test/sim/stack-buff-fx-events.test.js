@@ -5,7 +5,7 @@
 // the events by type.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, castNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 
 const ds = getDefaultSource();
@@ -63,7 +63,7 @@ test('玛恩纳 解放者: the ramp counted in seconds with mid_stack_cnt / max_
   const s = stacksOf(h, u.id, 'trait:libratorRamp');
   assert.deepEqual(s.map((o) => [o.n, o.mid, o.max]), [1, 2, 3].map((n) => [n, tb.mid_stack_cnt, tb.max_stack_cnt]));
   assert.deepEqual(statusOf(h, u.id, 'trait:libratorRamp'), [1]);
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   h.runUntil(() => !u.skill.active, 60);
   assert.deepEqual(statusOf(h, u.id, 'trait:libratorRamp'), [1, 0], 'the skill end resets the ramp');
 });
@@ -85,7 +85,7 @@ test('琳琅诗怀雅 T1 大买家: a status counted per trait payment during th
   const u = h.unit(id);
   h.b.getPlayer(u.ownerId).dp = 99; // her trait pays 费用 every few seconds (else she leaves)
   h.spawn('enemy_dummy', { pos: [10, 5] });
-  assert.ok(u.skill.active || u.skill.activate('test', { free: true }));
+  assert.ok(u.skill.active || castNow(u.skill, 'test', { free: true }));
   h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
   assert.ok(h.runUntil(() => stacksOf(h, u.id, 'talent:swire2_buyer').length >= 2 || !u.skill.active, 30), 'payments during the skill');
   const s = stacksOf(h, u.id, 'talent:swire2_buyer');
@@ -115,7 +115,7 @@ test('佩佩 S2: the level effect from the second cast (cnt left ≤ 1 → 1, �
   assert.equal(u.skill.id, 'skchr_pepe_2');
   const levels = [];
   for (let i = 0; i < 3; i++) {
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     const on = h.eventsOf('status').filter((e) => e[1] === u.id && e[2] === 'pepe:rage' && e[3] === 1);
     levels.push(on.length > i - 1 && i > 0 ? on[i - 1][5]?.fx : null);
@@ -131,7 +131,7 @@ test('佩佩 S3: each attack sends her stacks before it to the main target (`tgt
   h.step();
   const u = h.unit(id), e = h.spawn('enemy_dummy', { pos: [10, 5] });
   const max = u.def.skill.bb['attack@max_stack_cnt'];
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   assert.ok(h.runUntil(() => stacksOf(h, u.id, 'pepe:tremor').length >= max + 1, 30));
   const s = stacksOf(h, u.id, 'pepe:tremor');
   assert.deepEqual(s.slice(0, max + 1).map((o) => o.n), [...Array(max).keys(), max]);

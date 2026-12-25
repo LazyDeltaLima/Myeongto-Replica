@@ -2,7 +2,7 @@
 // unite carry state, stage devices from data/stages.json, generic-kit heuristics on real chess, profession details.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource, hasGeneratedData, spawnsFromTemplate } from '../../server/sim/simdata.js';
 import { genericSkillSpec, genericKit } from '../../server/sim/content/generic.js';
 import { getData } from '../../server/data.js';
@@ -35,7 +35,7 @@ test('attack-SP ammo skill: no SP from any ammo shot, including the last one', (
     units: [{ chessId: 't_sn', row: 10, col: 4 }], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }], content: 'generic',
   });
   const u = h.unit('t_sn');
-  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill.active, 30));
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill.running && !u.skill.active, 30));
   assert.equal(u.stats.attacks, 5, '2 charging attacks + 3 ammo shots');
   assert.equal(u.skill.sp, 0, 'the last ammo shot recovered nothing');
   h.runUntil(() => u.stats.attacks === 6, 5);
@@ -207,6 +207,7 @@ test('generic text rules: 泡泡 stops attacking; 小满 sleeps ≤3 enemies onc
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: 'chess_char_1_18_a', row: 9, col: 5 }, { chessId: 'chess_char_2_12_a', row: 11, col: 5 }], content: 'full', autoFinish: false, timeLimit: 60 });
   h.step();
   const yan = h.unit('chess_char_1_18_a');
+  spellNow(yan.skill);
   approx(yan.hpRatio, 0.5, 1e-6);
   approx(yan.s.atk, yan.base.atk * 1.65, 1e-6);
   h.run(14.1);
@@ -216,6 +217,7 @@ test('generic text rules: 泡泡 stops attacking; 小满 sleeps ≤3 enemies onc
   const h2 = makeBattle({ units: [{ chessId: 'chess_char_2_12_a', row: 11, col: 5 }], autoFinish: false, timeLimit: 60 });
   h2.step();
   const g2 = h2.unit('chess_char_2_12_a');
+  spellNow(g2.skill);
   assert.ok(g2.s.shield > g2.s.maxHp * 1.3, `barrier ${g2.s.shield}`);
   h2.run(5);
   assert.ok(g2.s.shield < g2.s.maxHp * 0.8 && g2.s.shield > 0, 'decays');

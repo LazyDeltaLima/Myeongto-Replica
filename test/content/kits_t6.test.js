@@ -2,7 +2,7 @@
 // Every test runs a real battle through the harness and checks the signature effect of the kit.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { COLS } from '../../server/sim/constants.js';
 import { applyModuleRange } from '../../server/sim/content/kits/shared/tier4.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
@@ -543,7 +543,7 @@ test('异客: S3 storm strikes 8 times over 4 s at the highest-HP enemy; 机理�
   });
   const u = h.unit('chess_char_6_05_a');
   const bb = u.def.skill.bb;
-  assert.ok(h.runUntil(() => u.skill.activations > 0, 10));
+  assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 10));
   assert.ok(!h.eventsOf('fx').some((e) => e[1] === 'storm'), 'no storm as the cast starts');
   assert.ok(near(u.skill.castTiming().strike, 0.267, 1e-6), 'Skill3 OnAttack');
   h.run(u.skill.castTiming().strike + 0.1);   // the storm comes at the OnAttack frame of Skill_3 (the skin's Skill3)
@@ -1306,7 +1306,7 @@ test('耀骑士临光 S3: 耀阳 stands where a ground enemy is, else in front, 
     for (const [r, c] of taken) assert.ok(h.b.spawnToken(u, SWORD, r, c), `(${r},${c}) taken`);
     if (taken.length) h.run(0.2);   // (those swords' own bursts, 0.1 s after they appear)
     const had = new Set(h.b.allyUnits), n = h.dmg.length;
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.runUntil(() => u.skill.active, 3);
     h.run(0.2);   // (the sword's burst comes 0.1 s after it appears)
     const sword = h.b.allyUnits.find((x) => x.defId === SWORD && !had.has(x));
@@ -1587,7 +1587,7 @@ test('余 (elite): 阻挡 ⇒ element ×1.15 (module, elementHit); S3 gives the 
   assert.ok(e.findBuff('burnBurst'));
   const hitOf = () => { const n = h.dmg.length; h.b.dealDamage(c, e, { amount: 1000, type: 'arts' }); return h.dmg.slice(n).find((d) => d.src === c.id && d.type === 'arts')?.amount; };
   const plain = hitOf();
-  u.skill.activate('test', { free: true });
+  castNow(u.skill, 'test', { free: true });
   assert.ok(u.skill.active);
   assert.ok(near(hitOf(), plain, 1e-6), 'not yet: the mode that gives it comes as the 1.6 s clip ends');
   h.run(1.7);
@@ -1786,7 +1786,7 @@ test('异客: the S3 storm stops when she leaves the field', () => {
     enemies: [{ key: 'enemy_dummy', pos: [10, 5] }],
   });
   const u = h.unit('chess_char_6_05_a');
-  assert.ok(h.runUntil(() => u.skill.activations > 0, 10));
+  assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 10));
   h.run(0.6);
   h.b.dealDamage(null, u, { amount: 1e9, type: 'true' });
   assert.equal(u.alive, false);
@@ -1805,7 +1805,7 @@ test('异客: the S3 storm is range x-1 — the 13-tile diamond — around the t
     const tgt = h.spawn('enemy_dummy2', { pos: [10, 5], mods: { hpMul: 2 } });
     tgt.x = 5.4; tgt.y = 10.4;
     h.step();
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.run(u.skill.castTiming().strike + 0.1);   // (at the OnAttack frame of Skill_3)
     const storm = h.eventsOf('fx').find((e) => e[1] === 'storm');
     assert.deepEqual([storm[2], storm[3]], [5, 10], 'the storm sits on the centre of the target\'s tile');
@@ -1880,8 +1880,8 @@ test('skill stat mods match the official text at both levels (normal Lv4 / elite
       const h = makeBattle({ units: [{ chessId: cid, row: 10, col: 4 }], timeLimit: 30 });
       h.step();
       const u = h.unit(cid);
-      assert.ok(u.skill.activate('test', { free: true }), `${cid} activates`);
-      h.runUntil(() => !u.skill._begin, 2);   // (after its begin clip: skills.js _beginCast)
+      assert.ok(castNow(u.skill, 'test', { free: true }), `${cid} activates`);
+      h.runUntil(() => !u.skill._begin && !u.skill._spell, 2);   // (after its begin clip: skills.js _beginCast)
       const m = String(u.def.skill.description).match(re);
       assert.ok(m, `${cid} text has ${re}`);
       const want = key === 'aspd' ? +m[1] : +m[1] / 100;
@@ -1922,8 +1922,8 @@ test('default skills: attack-interval rule of the AK calculator — a shortening
       const u = h.unit(cid);
       const v = u.def.skill.bb.base_attack_time;
       assert.ok(Number.isFinite(v) && v !== 0, `${cid} has base_attack_time`);
-      assert.ok(u.skill.activate('test', { free: true }), `${cid} activates`);
-      h.runUntil(() => !u.skill._begin, 2);   // (after its begin clip: skills.js _beginCast)
+      assert.ok(castNow(u.skill, 'test', { free: true }), `${cid} activates`);
+      h.runUntil(() => !u.skill._begin && !u.skill._spell, 2);   // (after its begin clip: skills.js _beginCast)
       const bat = rule === 'flat' ? u.base.bat + v : u.base.bat * (1 + v);
       assert.ok(near(u.s.interval, bat * 100 / u.s.aspd, 1e-9), `${cid} (${rule} ${v}): interval ${u.s.interval} ≠ ${bat * 100 / u.s.aspd}`);
       checkInvariants(h.b);

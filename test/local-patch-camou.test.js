@@ -8,7 +8,7 @@ import { installFakePixi, fakeViewCtx } from './render/fakepixi.js';
 import { presetCamera } from '../public/js/render/projection.js';
 import { UF } from '../shared/constants.js';
 import { UF_CAMOU } from '../shared/local.js';
-import { makeBattle } from './helpers/battleHarness.js';
+import { makeBattle, castNow } from './helpers/battleHarness.js';
 import { flagsOf } from '../server/sim/snapshot.js';
 
 let fake, UnitView, T, style;
@@ -31,9 +31,9 @@ test('snapshot: 迷彩 sets UF_CAMOU next to UF.STEALTH; 隐匿 sets UF.STEALTH 
   ] });
   h.step(2);
   const kroos = h.unit('chess_char_4_06_b'), other = h.unit('chess_char_1_01_a');
-  if (!kroos.skill.active) kroos.skill.activate('manual', { free: true });
+  if (!kroos.skill.active) castNow(kroos.skill, 'manual', { free: true });
   h.step(1);
-  h.runUntil(() => !kroos.skill._begin, 2);   // (after its begin clip: skills.js _beginCast)
+  h.runUntil(() => !kroos.skill._begin && !kroos.skill._spell, 2);   // (after its begin clip: skills.js _beginCast)
   assert.ok(kroos.s.flags.camou, 'S1 无痕 gives 迷彩');
   const fk = flagsOf(kroos);
   assert.ok(fk & UF.STEALTH, 'see-through like 隐匿');

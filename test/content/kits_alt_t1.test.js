@@ -5,7 +5,7 @@
 // Non-default modules ('none' — every tier-1 elite has one module) are checked where the module changes behaviour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
 import { loadoutOptions } from '../../shared/protocol.js';
@@ -100,7 +100,7 @@ test('1_01 隐现 S1 “不惹麻烦”: attack@trigger_time rounds of attack@at
     const u = sel(h, id, s.skillId);
     assert.equal(u.skill.kind, 'ammo');
     // (ended: not while its begin clip plays — skills.js _beginCast)
-    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill.active && !u.skill._begin, 15));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill.running && !u.skill.active && !u.skill._begin && !u.skill._spell, 15));
     h.run(0.5); // the last round is still in flight
     assert.equal(h.hooksOf('ammoUsed').filter((c) => c.unit === u).length, bb['attack@trigger_time'], `${id} rounds`);
     const shots = dealt(h, u, (c) => c.dmg.isAttack && c.dmg.isSkill);
@@ -271,7 +271,7 @@ test('1_08 德克萨斯 S1 冲锋号令·γ型 (AUTO): +cost DP as soon as SP is
     const p = h.b.getPlayer('p1');
     const dp0 = p.dp;
     approx(dp0, h.b.flags.dpInit + t.cost, 'initial DP (+战术快递)');
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 60));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 60));
     const st = started(h, u)[0];
     assert.equal(st.reason, 'SP_FULL');
     approx(st.t, (s.spCost - s.initSp) / u.s.spRecovery, 'fires when SP is full', 0.02);
@@ -488,6 +488,7 @@ test('1_18 宴 S2: deployment loses current HP once; ATK and normal-attack arts 
     assert.equal(u.skill.kind, 'duration');
     assert.equal(u.skill.activations, 1);
     assert.equal(u.skill.charges, 0);
+    spellNow(u.skill);
     approx(u.hp, u.s.maxHp * 0.5 * (1 - bb.hp_ratio), 'one loss from carried current HP');
     approx(u.s.atk, u.base.atk * (1 + bb.atk));
     const e = h.spawn('e', { pos: [10, 8] });
@@ -507,6 +508,7 @@ test('1_18 宴 S2: deployment loses current HP once; ATK and normal-attack arts 
     approx(u.hp, hp, 'no second loss while staying deployed');
     h.b.retreat(u);
     assert.ok(h.b.redeploy(u, { free: true }));
+    spellNow(u.skill);
     assert.equal(u.skill.activations, 2);
     approx(u.hp, u.s.maxHp * (1 - bb.hp_ratio), 'new deployment loses current HP once');
     done(h);
@@ -520,6 +522,7 @@ test('1_19 野鬃 S1 骑枪刺击: ASPD +attack_speed for `duration` s after eve
     const u = sel(h, id, s.skillId);
     h.b.start();
     assert.equal(u.skill.kind, 'duration');
+    spellNow(u.skill);
     assert.equal(u.skill.active, true);
     assert.equal(u.skill.activations, 1);
     assert.equal(u.skill.charges, 0);
@@ -540,6 +543,7 @@ test('1_19 野鬃 S1 骑枪刺击: ASPD +attack_speed for `duration` s after eve
     h.step();
     assert.ok(h.b.redeploy(u, { free: true }));
     h.step();
+    spellNow(u.skill);
     approx(u.s.aspd, u.base.aspd + s.bb.attack_speed, 'again after the redeployment');
     assert.equal(u.skill.activations, 2);
     assert.equal(ended(h, u).length, 1, 'expired skill does not end again on death');

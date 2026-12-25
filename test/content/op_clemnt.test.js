@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { performAttack, effectiveProfile } from '../../server/sim/ai.js';
@@ -19,7 +19,7 @@ function field({ tier = 6, elite = true, skill = 0, potential = 6, dir = 'RIGHT'
 }
 function done(h) { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); }
 // (through its begin clip: the skill starts as it ends — skills.js _beginCast)
-function start(h, u) { u.skill.gainSp(999, 'init'); assert.equal(u.skill.activate('test'), true); h.runUntil(() => !u.skill._begin, 3); }
+function start(h, u) { u.skill.gainSp(999, 'init'); assert.equal(castNow(u.skill, 'test'), true); h.runUntil(() => !u.skill._begin && !u.skill._spell, 3); }
 const hits = (h, tag) => h.hooksOf('damaged').filter((c) => c.dmg?.tags?.includes(tag));
 
 for (const tier of [5, 6]) for (const elite of [false, true]) test(`风暴潮 air-only automation retains ground-only normal attacks (${tier}/${elite})`, () => {

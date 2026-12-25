@@ -6,7 +6,7 @@
 // DEC-X/DEC-Y, SPC-Y, 'none').
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { COLS } from '../../server/sim/constants.js';
 import { loadoutOptions } from '../../shared/protocol.js';
@@ -57,7 +57,7 @@ function cast(h, u, max = 15) {
   u.skill.gainSp(1000);
   // (a ReplacementSkill — 引星棘刺 S1 — goes out as the unit's next attack: until its strike; a begin clip: until the
   // skill starts as it ends — skills.js _beginCast)
-  assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill.replacing && !u.skill._begin, max), `${u.defId} ${u.skill.id} cast`);
+  assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill.replacing && !u.skill._begin && !u.skill._spell, max), `${u.defId} ${u.skill.id} cast`);
 }
 
 // =================================================================================================================
@@ -776,7 +776,7 @@ test('号角 S2 暴风号令: cast with an enemy in range (the 重装 row TAKE_D
     // the official 重装 row TAKE_DAMAGE (maintainer decision 2026-10-28): cast with an enemy in range, at the 0.2 s pass
     assert.equal(u.skill.rule, 'TAKE_DAMAGE');
     u.skill.gainSp(1000);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 3), 'cast with the enemy in range');
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 3), 'cast with the enemy in range');
     assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'TAKE_DAMAGE');
     assert.ok(!h.hooksOf('damaged').some((c) => c.target === u), 'no hit needed');
     assert.equal(u.skill.kind, 'ammo');
@@ -956,7 +956,7 @@ test('塞雷娅 精神回复 gives its SP with every heal she sends, also one th
     const t1 = tal(u, 1);
     assert.ok(t1.sp > 0);
     a.hp = b.hp = 5000;
-    assert.ok(h.runUntil(() => u.skill.activations > 0, 12));
+    assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 12));
     a.hp = a.s.maxHp;
     h.b.addBuff(b, { key: 'test:noheal', flags: { noHeal: true } });
     c.hp = 5000;
@@ -974,7 +974,7 @@ test('塞雷娅 精神回复 gives its SP with every heal she sends, also one th
     const v = sel(g, id, 'skchr_demkni_3'), a3 = g.unit('t_a'), c3 = g.unit('t_c');
     a3.hp = 5000;
     v.skill.gainSp(1000);
-    v.skill.activate('test');
+    castNow(v.skill, 'test');
     assert.ok(v.skill.active);
     const t0 = g.b.time;
     g.run(0.5);
@@ -1230,7 +1230,7 @@ test('凛御银灰 S1 周旋的谋略 (AUTO): fires as soon as SP is full — no
     const u = sel(h, id, 'skchr_svash2_1');
     assert.equal(u.skill.rule, 'SP_FULL');
     const due = h.b.time + (u.skill.spCost - u.skill.sp) / u.s.spRecovery;   // 精锐 talents start her with more SP
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 60), `${id}: cast with no enemy on the field`);
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 60), `${id}: cast with no enemy on the field`);
     const st = h.hooksOf('skillStart').find((c) => c.unit === u);
     assert.ok(Math.abs(st.t - due) <= 0.05, `${id}: at full SP (${st.t} vs ${due})`);
     done(h);
@@ -1287,7 +1287,7 @@ test('凛御银灰 S3 变革已至 hits flying enemies (PRTS 备注 "可对空")
     const [f1, f2] = h.b.enemies;
     assert.ok(f1.isFlying && f2.isFlying);
     u.skill.gainSp(1000);
-    assert.ok(h.runUntil(() => u.skill.activations > 0, 2), `${id}: flyers alone set S3 off`);
+    assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 2), `${id}: flyers alone set S3 off`);
     assert.ok(h.runUntil(() => dealt(h, u, (c) => c.dmg.isAttack).length > 0, 5), `${id}: S3 attacks a flyer`);
     const hit = dealt(h, u, (c) => c.dmg.isAttack);
     const aid = hit[0].dmg.attackId;
@@ -1316,7 +1316,7 @@ test('凛御银灰 S3 变革已至 协同攻击: an operator deployed during the
     const down = (x) => h.b.dealDamage(null, x, { amount: 1e9, type: 'true' });
     const birds = (t0) => dealt(h, u, (x) => x.dmg.isAttack && x.t > t0 + 1e-9);
     const up = (x) => { h.b.redeploy(x); assert.ok(x.alive && x.deployed, `${id}: ${x.defId} stands again`); };
-    const start = () => { assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active && !u.skill._begin, 5), `${id}: S3 on`); };
+    const start = () => { assert.ok(castNow(u.skill, 'test', { free: true }) && h.runUntil(() => u.skill.active && !u.skill._begin && !u.skill._spell, 5), `${id}: S3 on`); };
     h.step();
     for (const x of [a, b]) down(x);
     // the swap still to come (two wait for it here): only the first one deployed
@@ -1696,7 +1696,7 @@ test('玛恩纳 S1 未声张的怒火 (SEARCH): cast once an enemy is inside his
     h.run(2);
     assert.equal(u.skill.activations, 0, `${id}: an enemy elsewhere on the field does not trigger SEARCH`);
     const e = h.spawn('enemy_dummy', { pos: [10, 4] });
-    assert.ok(h.runUntil(() => u.skill.activations > 0, 1), `${id}: cast once an enemy is in range`);
+    assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 1), `${id}: cast once an enemy is in range`);
     assert.ok(h.runUntil(() => u.skill.active, 1), `${id}: started after its begin clip (skills.js _beginCast)`);
     assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'SEARCH');
     approx(u.s.def, def0 * (1 + bb.def));
@@ -1936,7 +1936,7 @@ test('default-skill machinery stays with the default skill: 圣约送葬人 S1 n
   for (const u of [ex, ti, ml]) u.skill.gainSp(1000);
   // (缇缇 S1 starts after its begin clip — skills.js _beginCast — and its sleep can catch 圣约送葬人's enemy before his
   // first attack: he casts as it wakes)
-  assert.ok(h.runUntil(() => ex.skill.activations > 0 && ti.skill.activations > 0 && ml.skill.activations > 0, 6));
+  assert.ok(h.runUntil(() => ex.skill.activations > 0 && ti.skill.activations > 0 && ml.skill.activations > 0 && !ml.skill._spell, 6));
   assert.equal(h.hooksOf('dodge')?.length ?? 0, 0);
   assert.equal(h.eventsOf('fx').filter((e) => e[1] === 'dodge' && e[4]?.id === ex.id).length, 0, 'no S2 dodge');
   const a = h.unit('t_a');

@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { opShot } from '../../server/sim/ai.js';
@@ -125,7 +125,7 @@ test('S2 点题 (MANUAL, 2 charges, DEFAULT on its 3-1 box): an enemy 3 tiles ah
     assert.equal(u.skill.activations, 0, `T${tier}: nobody in range`);
     const e = h.spawn('enemy_dummy', { pos: [10, 8] });
     h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `T${tier}: cast for the enemy on 3-1`);
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1), `T${tier}: cast for the enemy on 3-1`);
     const tc = h.b.time;
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: the card keeps 3-6`);
     h.run(1.5);
@@ -266,7 +266,7 @@ test('“打字机”\'s skill is the copy of hers, free once per deployment: S1
       // 스킬): all three switch to the Skill state; the S1 / S3 copies are buff casts, the S2 copy an attack timed as one
       const k = t.skill.cast;
       assert.deepEqual([k?.mode, k?.time, k?.clip, k?.need?.[0]?.sel ?? null], skill === 1 ? ['state', 0, 'Attack', 'range'] : ['state', null, null, null], `T${tier} S${skill + 1}: its cast record`);
-      assert.ok(h.runUntil(() => t.skill.activations === 1, 1), `T${tier} S${skill + 1}: cast at its first attack`);
+      assert.ok(h.runUntil(() => t.skill.activations === 1 && !t.skill._spell, 1), `T${tier} S${skill + 1}: cast at its first attack`);
       if (skill === 0) {
         approx(t.s.atk, t.base.atk * (1 + tb.atk), `T${tier}: S1 copy ATK`);
         h.run(20);
@@ -340,7 +340,7 @@ test('“打字机”\'s S3 copy ends with her S3 (its time, or her leaving the 
     const { h, u, t } = field({ tier: 6, elite: true, skill: 2, tok: [11, 5], seed: 4 });
     h.spawn('enemy_dummy', { pos: [11, 7] });
     assert.ok(h.runUntil(() => t.skill.active, 1), 'the copy runs');
-    assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
+    assert.ok(castNow(u.skill, 'test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
     h.run(1);
     assert.ok(t.skill.active, 'her S3 starting leaves the copy alone');
     if (leave) h.b.kill(u, null);
@@ -372,7 +372,7 @@ test('“打字机”\'s prefab modes (docs/rules/sim.md 「투사체의 출발�
     shots.length = 0;
     h.run(3);
     assert.ok(shots.length >= 1 && shots.every((x) => x.mode === D('S3') && x.key === m.S3.key), `its attacks meanwhile fly the S3 projectile (${JSON.stringify(shots)})`);
-    assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
+    assert.ok(castNow(u.skill, 'test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
     u.skill.timeLeft = 0.5;
     assert.ok(h.runUntil(() => !t.skill.active, 2), 'her S3 ends: the copy with it');
     assert.equal(t.mode, down ? 'Default[D]' : null, 'back to its Default mode');
@@ -408,7 +408,7 @@ test('“打字机”\'s prefab mode in the view: each of its \'atk\' events nam
     for (const e of h.eventsOf('atk')) seen.add(e);   // (an attack before its copy: its Default mode's)
     h.run(3);
     check(D('S3'), `${down ? 'down' : 'right'}, its S3 copy`);
-    assert.ok(u.skill.activate('test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
+    assert.ok(castNow(u.skill, 'test', { free: true }) && h.runUntil(() => u.skill.active, 3), 'her S3 runs');
     u.skill.timeLeft = 0.5;
     assert.ok(h.runUntil(() => !t.skill.active, 2), 'her S3 ends: the copy with it');
     for (const e of h.eventsOf('atk')) seen.add(e);   // (its attacks while the copy ran)

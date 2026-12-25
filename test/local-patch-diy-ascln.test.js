@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { makeBattle, enemyRec } from './helpers/battleHarness.js';
+import { makeBattle, enemyRec, castNow } from './helpers/battleHarness.js';
 import { diyRecord } from '../shared/diy.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -79,7 +79,7 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     const h = arena({ sk: 1 });
     const u = h.unit(1);
     const kite = h.spawn('enemy_kite', { pos: [10, 5] });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.run(0.5);
     assert.ok(kite.buffs.some((b) => (b.status ?? b.key) === 'slow'), 'the flyer is slowed');
   });
@@ -90,7 +90,7 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     const dead = h.spawn('enemy_post', { pos: [10, 5] });
     const kite = h.spawn('enemy_kite', { pos: [10, 6] });
     const ground = h.spawn('enemy_post', { pos: [10, 6] });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.step();
     const before = dreadOf(u, ground)?.stacks ?? 0;
     h.b.dealDamage(null, dead, { amount: 1e12, type: 'true' });
@@ -117,7 +117,7 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     const hitter = h.spawn('enemy_hitter', { pos: [10, 5] });
     h.b.addBuff(u, { key: 'test:tough', mods: { defFlat: 1e6 } });
     h.b.addBuff(hitter, { key: 'test:calm', flags: { disarm: true } });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     u.skill.extend?.(400);
     // a missed instance reaches no later handler — the enemies' own hit riders (priority 200) included: the cut listens at
@@ -149,9 +149,9 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
     const h = arena({ sk: 2 });
     const u = h.unit(1);
     assert.equal(u.s.taunt, -1);
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.step();
-    h.runUntil(() => !u.skill._begin, 2);   // (after its begin clip: skills.js _beginCast)
+    h.runUntil(() => !u.skill._begin && !u.skill._spell, 2);   // (after its begin clip: skills.js _beginCast)
     assert.equal(u.s.taunt, 1);
     assert.equal(u.s.dodgePhys, recOf({ sk: 2 }).trait.bb.prob, 'the trait dodge stays');
   });
@@ -185,7 +185,7 @@ describe('阿斯卡纶 through the real match path (seats[].diy → Match board 
     b.on('statusApplied', (c) => { if (c.source === u && (c.status ?? c.key) === 'slow') slowed++; });
     while (!b.finished && b.time < 40 && !slowed) {
       b.step();
-      if (!u.skill.active && u.skill.ready && b.enemiesInKeys(u.rangeKeys, u, { canHitFly: true }).length) u.skill.activate('manual', { free: true });
+      if (!u.skill.active && u.skill.ready && b.enemiesInKeys(u.rangeKeys, u, { canHitFly: true }).length) castNow(u.skill, 'manual', { free: true });
     }
     assert.ok(slowed > 0, 'S2 slows');
     assert.equal(b.errors.length, 0, b.errors[0]?.error?.message);

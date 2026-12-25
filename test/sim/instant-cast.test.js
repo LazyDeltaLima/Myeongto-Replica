@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
+import { TICK } from '../../server/sim/constants.js';
 
 const close = (a, b, eps, msg) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≈ ${b}`);
 const DUMMY = { e: enemyRec({ key: 'e', hp: 1e9, atk: 0, speed: 0, blockCnt: 0 }) };
@@ -109,7 +110,7 @@ test("'replace' (ReplacementSkill): the SP is spent at the cast, the skill goes 
     h.run(0.6);
     const a0 = attacksOf(h, u).length;
     u.skill.gainSp(5, 'test');
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 0.1), 'cast by its trigger\'s next search');
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 0.1), 'cast by its trigger\'s next search');
     assert.equal(u.skill.sp, 0, 'SP spent');
     assert.ok(u.skill.replacing, 'waits for the next attack');
     assert.equal(u.mem.casts, undefined, 'no effect yet');
@@ -319,7 +320,7 @@ test("a timed skill's 'state' cast holds its unit's attacks as well, through the
   h.spawn('e_d', { pos: [9, 6] });
   assert.ok(h.runUntil(() => u.swing, 8), 'she attacks before the skill');
   h.events.splice(0);
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   const t0 = h.b.time;
   assert.equal(u.swing, null, 'the swing in progress is cut');
   close(u.skillStateUntil, t0 + 1.5, 1e-9, 'the Skill state: Skill_2_Begin');
@@ -339,10 +340,10 @@ test("a timed skill's 'state' cast holds its unit's attacks as well, through the
 test('贝洛内 S3 and Mon3tr S3 hold their attacks through their skill clips too', () => {
   const dummy = enemyRec({ key: 'e_d', hp: 1e9, atk: 0, speed: 0, mass: 0, def: 0, res: 0 });
   const cases = [
-    { charId: 'char_4037_demetr', hold: 0.2, extra: [] },
-    { charId: 'char_4179_monstr', hold: 0.667, extra: [{ uid: 2, kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row: 9, col: 6 }] },
+    { charId: 'char_4037_demetr', hold: 0.2, gap: 0, extra: [] },
+    { charId: 'char_4179_monstr', hold: 0.667, gap: TICK, extra: [{ uid: 2, kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row: 9, col: 6 }] },
   ];
-  for (const { charId, hold, extra } of cases) {
+  for (const { charId, hold, gap, extra } of cases) {
     const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,
       units: [{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex: 2, uniEquipId: null }, row: 10, col: 5 }, ...extra] });
     h.step();
@@ -351,14 +352,16 @@ test('贝洛内 S3 and Mon3tr S3 hold their attacks through their skill clips to
     for (let i = 0; i < Math.round(3 / h.b.dt); i++) h.step();
     h.events.splice(0);
     u.skill.gainSp(999);
-    assert.ok(u.skill.activate('test'), charId);
+    assert.ok(castNow(u.skill, 'test'), charId);
     // its begin clip first (skills.js _beginCast): no swing meanwhile; the skill clip's hold counts from the start, as it ends
     const t0 = u.skill._begin?.until ?? h.b.time;
-    while (u.skill._begin) {
+    const t1 = u.skill._begin ? t0 + TICK : t0;   // (the spell of its buff ability)
+    while (u.skill._begin || u.skill._spell) {
       h.step();
       assert.ok(!h.events.splice(0).some((e) => e[0] === 'swing' && e[1] === u.id), `${charId}: no swing in the begin clip`);
     }
-    close(u.skillStateUntil, t0 + hold, 1e-9, `${charId}: the Skill state`);
+    while (u.skill._spell) h.step();   // (its buffs' spell, a frame later: her FlyToTarget is that buff's, Respawn the sequence's next ability)
+    close(u.skillStateUntil, t1 + hold + gap, 1e-9, `${charId}: the Skill state`);
     let first = null;
     for (let i = 0; i < Math.round(8 / h.b.dt) && first == null; i++) {
       h.step();
@@ -375,7 +378,7 @@ const TIMED_HOLDS = [
   { name: '刺玫 S2', chessId: 'chess_char_1_06_a', skillIndex: 1, hold: 0.5, after: true },
   { name: '菲莱 S1', chessId: 'chess_char_3_06_a', skillIndex: 0, hold: 1.667, after: false, pos: [9, 5] },
   { name: '瑕光 S2', chessId: 'chess_char_3_12_a', skillIndex: 1, hold: 1, after: true },
-  { name: '乌尔比安 S3', chessId: 'chess_char_5_05_a', skillIndex: 2, hold: 1, after: false },
+  { name: '乌尔比安 S3', chessId: 'chess_char_5_05_a', skillIndex: 2, hold: 1, gap: TICK, after: false },
   { name: '归溟幽灵鲨 S1', chessId: 'chess_char_5_13_a', skillIndex: 0, hold: 1, after: false },
   { name: '余 S2', chessId: 'chess_char_6_03_a', skillIndex: 1, hold: 1.6, after: true, pos: [9, 5] },
   { name: '余 S3', chessId: 'chess_char_6_03_a', skillIndex: 2, hold: 1.6, after: false, pos: [9, 5] },
@@ -383,7 +386,7 @@ const TIMED_HOLDS = [
   { name: '仇白 S2', chessId: 'chess_char_6_15_a', skillIndex: 1, hold: 1.167, after: true },
 ];
 
-for (const { name, chessId, skillIndex, hold, after, pos = [9, 6] } of TIMED_HOLDS) {
+for (const { name, chessId, skillIndex, hold, gap = 0, after, pos = [9, 6] } of TIMED_HOLDS) {
   test(`${name}: the swing is cut, no attack through its skill clip (${hold} s), its time runs from ${after ? 'the end of the clip' : 'the cast'}`, () => {
     const dummy = enemyRec({ key: 'e_d', hp: 1e9, atk: 0, speed: 0, mass: 0, def: 0, res: 0 });
     const h = makeBattle({ defs: { enemies: { e_d: dummy } }, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, captureNoisy: true,
@@ -395,10 +398,10 @@ for (const { name, chessId, skillIndex, hold, after, pos = [9, 6] } of TIMED_HOL
     h.events.splice(0);
     const d = u.skill.duration;
     assert.ok(d > 0, 'a timed skill');
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     const t0 = h.b.time;
     assert.equal(u.swing, null, 'the swing in progress is cut');
-    close(u.skillStateUntil, t0 + hold, 1e-3, 'the Skill state');
+    close(u.skillStateUntil, t0 + hold + gap, 1e-3, 'the Skill state');   // (AOEAttack is cast as the sequence's BuffAbility ends)
     const swings = [];
     let ended = null;
     for (let i = 0; i < Math.round((d + hold + 1) / h.b.dt) && ended == null; i++) {
@@ -444,7 +447,7 @@ for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
     let tries = 0;
     while (!(u.skill.id === 'skchr_glady_3' && u.skill.active) && tries++ < Math.round(60 / b.dt)) {
       b.step();
-      if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) u.skill.activate('test', { free: true });
+      if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) castNow(u.skill, 'test', { free: true });
     }
     assert.ok(u.skill.active, 'her S3 runs');
     close(u.s.interval, 1.8 * 100 / (100 + aspd), 1e-6, 'her attack time');
@@ -510,7 +513,7 @@ for (const [from, to] of [[0, 80], [80, 0]]) {
     let tries = 0;
     while (!(u.skill.id === 'skchr_glady_3' && u.skill.active) && tries++ < Math.round(60 / b.dt)) {
       b.step();
-      if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) u.skill.activate('test', { free: true });
+      if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) castNow(u.skill, 'test', { free: true });
     }
     assert.ok(u.skill.active, 'her S3 runs');
     let t1 = b.time;
@@ -566,7 +569,7 @@ test('歌蕾蒂娅 S3 through the real match path: a 捕网 cut in the step it i
   let tries = 0;
   while (!(u.skill.id === 'skchr_glady_3' && u.skill.active) && tries++ < Math.round(60 / b.dt)) {
     b.step();
-    if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) u.skill.activate('test', { free: true });
+    if (u.skill.id === 'skchr_glady_3' && !u.skill.active && b.enemiesInKeys(u.rangeKeys, u, u.profile).length) castNow(u.skill, 'test', { free: true });
   }
   assert.ok(u.skill.active, 'her S3 runs');
   // (the enemies in the net live through the tornado)
@@ -596,7 +599,7 @@ test('锏 S3: no attack through Skill_3_End after her slashes, 1.567 s from the 
   h.step();
   const u = h.unit(1);
   h.spawn('e_d', { pos: [9, 6] });
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   assert.ok(h.runUntil(() => u.skill.active, 2), 'the slashes start (after its begin clip: skills.js _beginCast)');
   assert.ok(h.runUntil(() => !u.skill.active, 8), 'the slashes end');
   const t1 = h.b.time;
@@ -630,7 +633,7 @@ test('刺玫 S2 through the real match path: no attack through her clip, its tim
   while (b.waveT0 == null) b.step();
   const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_494_vendla');
   assert.ok(u && u.skill.id === 'skchr_vendla_2', 'her S2');
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   const t0 = b.time;
   close(u.skillStateUntil, t0 + 0.5, 1e-3, 'the Skill state');
   let held = true, ended = null;
@@ -652,7 +655,7 @@ test('歌蕾蒂娅 S3: no attack through the closing FinalAttack: its 捕网, th
   const u = h.unit(1);
   h.spawn('e_d', { pos: [9, 6] });
   h.step();
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   assert.ok(h.runUntil(() => !u.skill.active, 12), 'the skill ends');
   const t1 = h.b.time;
   assert.ok(h.runUntil(() => Number.isFinite(u.skillStateUntil), 4), 'the 捕网 is gone');

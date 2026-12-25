@@ -2,7 +2,7 @@
 // Every token of data/tokens.json and every device/terrain kind runs in a real battle through the harness.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { hasGeneratedData, getDefaultSource } from '../../server/sim/simdata.js';
 import { genericKit } from '../../server/sim/content/generic.js';
 import { spawnYanyou, spawnMapChar, TOKEN_IDS, wolfShadows, wolfShadowInterval, wolfTacticalPoint, tileFree, findSummonTile, summonToken } from '../../server/sim/content/tokens.js';
@@ -404,7 +404,7 @@ test('流形 under her S3: each split copy stands at once and its event carries 
   const rec = m.def.skillShots?.sktok_mlyss_wtrman_3;
   assert.ok(rec?.from?.F && rec.speed === 4 && rec.mp === 1 && rec.move === 'PARACURVE', 'its skill shot record (HIT, PARACURVE 4)');
   assert.ok(h.runUntil(() => m.mem.mlyss?.ranged, BLOCK_S + 2), 'a ranged copy');
-  u.skill.activate('manual', { free: true });
+  castNow(u.skill, 'manual', { free: true });
   h.run(0.5);
   const splits = h.eventsOf('fx').filter((x) => x[1] === 'split' && x[4].s3 === 1).map((x) => x[4]);
   assert.ok(splits.length >= 2, `S3 split copies (${splits.length})`);
@@ -587,7 +587,7 @@ test('炎佑: spawnYanyou — flying ally, bond stats, 3 targets with burn + ele
   const frag = h.enemies().find((e) => e.findBuff('elemFragile'));
   assert.ok(frag, 'elemental fragility (元素脆弱 status)');
   approx(frag.s.elementalTakenMul, 1.2, 1e-9);
-  assert.ok(h.runUntil(() => y.skill.activations >= 1, 10), '祛恶之焰');
+  assert.ok(h.runUntil(() => y.skill.activations >= 1 && !y.skill._spell, 10), '祛恶之焰');
   approx(y.skill.lastStart, 15, 1.5, 'first flame after initCooldown');
   h.run(2);
   assert.ok(h.eventsOf('fx').some((e) => e[1] === 'yanyouFlame'));
@@ -612,7 +612,7 @@ test('band map characters: spawnMapChar puts 预备干员-医疗 at its stage sl
   const touch = spawnMapChar(h.b, 'p1', TOKEN_IDS.touch);
   assert.ok(touch);
   assert.ok(touch.aggroSeq > gu.aggroSeq, 'an ad-hoc Touch also keeps normal summon priority');
-  touch.skill.activate('test', { free: true });
+  castNow(touch.skill, 'test', { free: true });
   gu.hp = 3000;
   h.run(4);
   const bb = touch.skill.bb;
@@ -634,7 +634,7 @@ test('fallbacks for generic summoners: 赫默 placed drone on skill, 夕 小自�
   assert.equal(h.unit(3).alive, true, 'the free start deploy (PRTS; shared/constants.js SKILL_SUMMON_START_DEPLOY)');
   assert.ok(h.runUntil(() => !h.unit(3).alive, 12), 'its 10 s');
   h.unit('test_guard').hp = 500;
-  assert.ok(h.runUntil(() => hm.skill.activations >= 1, 40));
+  assert.ok(h.runUntil(() => hm.skill.activations >= 1 && !hm.skill._spell, 40));
   h.step(6);   // the next deployment pass (one piece every 0.2 s: battle/deploy.js _autoDeployPass)
   assert.ok(h.b.allyUnits.some((u) => u.defId === TOKEN_IDS.healDrone && u.alive && u.ownerUnit === hm && u.tileR === 11 && u.tileC === 3), 'drone deployed on its tile');
   // 夕 (generic): 小自在 near the first target
@@ -1185,6 +1185,7 @@ test('狼群 S3 bb: while 伺夜\'s timed skill runs, each bite on an enemy the 
     h.step(2);
     const vigil = h.unit(ownerId);
     const wolf = vigil.trait.reinforcement;
+    spellNow(vigil.skill);
     assert.ok(wolf && wolf.defId === TOKEN_IDS.wolfPack && vigil.skill.active);
     const e = h.enemy('enemy_walker');
     assert.ok(h.runUntil(() => e.blockedBy === wolf && extra.length >= 2, 30), 'bonus hits');
@@ -1200,6 +1201,7 @@ test('流形 fixes: elite first-deploy +5 SP only once (not after respawn); modu
   h.step();
   const m = h.b.allyUnits.find((u) => u.defId === TOKEN_IDS.manifold);
   assert.ok(m.mem.firstSpDone, 'first deploy bonus');
+  spellNow(m.skill);
   assert.ok(m.skill.active || m.skill.sp >= m.skill.spCost - 1e-9, `95 + 5 SP ⇒ ready (${m.skill.sp})`);
   h.b.dealDamage(null, m, { amount: 1e7, type: 'true' });
   assert.equal(m.alive, false);
@@ -1253,7 +1255,7 @@ test('预备干员-医疗: stat talent 攻击提升 (+4 % ATK) on top of the dat
   h.step();
   const med = spawnMapChar(h.b, 'p1', TOKEN_IDS.reserveMedic);
   approx(med.s.atk, tokDef(TOKEN_IDS.reserveMedic).stats.atk * 1.04, 1e-9);
-  med.skill.activate('test', { free: true });
+  castNow(med.skill, 'test', { free: true });
   approx(med.s.atk, tokDef(TOKEN_IDS.reserveMedic).stats.atk * (1.04 + 0.5), 1e-9, '治疗强化·β型 +50 %');
 });
 
@@ -1275,7 +1277,7 @@ test('Touch talents: 攫升 +3 SP to the healed unit, 超脱 +5 SP when an opera
   // skill: main heal (×1.5 below 50 %) + an extra heal of 30 % of its base (ATK) on the lowest-ratio unit of the target and
   // its neighbours — the target again, still below half after the main heal: ×1.5 on its own (PRTS 技能3 备注)
   h.b.mem = [];
-  touch.skill.activate('test', { free: true });
+  castNow(touch.skill, 'test', { free: true });
   a.hp = 2000;
   assert.ok(h.runUntil(() => h.b.mem.length >= 2, 5));
   const [main, extra] = h.b.mem;
@@ -1301,7 +1303,7 @@ test('外勤医疗 Touch: 恳切福音 is the data\'s DEFAULT on the 5-2 rangeId
   h.run(3);
   assert.equal(touch.skill.activations, 0, 'an injured ally in the 5-2 with no enemy: no cast');
   h.spawn('enemy_dummy', { pos: [10, 7] });
-  assert.ok(h.runUntil(() => touch.skill.activations === 1, 1), 'an enemy five tiles ahead (outside her 3-3) casts the skill');
+  assert.ok(h.runUntil(() => touch.skill.activations === 1 && !touch.skill._spell, 1), 'an enemy five tiles ahead (outside her 3-3) casts the skill');
   assert.ok(h.runUntil(() => ally.hp > 4000, 5), 'and she heals the ally from the larger range');
   checkInvariants(h.b);
 });
@@ -1400,6 +1402,7 @@ test('狼群 (generic 伺夜): 伺夜\'s own attacks on pack-blocked enemies ign
   h.step(2);
   const vigil = h.unit('chess_char_3_19_a');
   const wolf = vigil.trait.reinforcement;
+  spellNow(vigil.skill);
   assert.ok(vigil.skill.active);
   assert.ok(h.runUntil(() => own.some((x) => x.blocked) && bonus.some((x) => x.src === 'chess_char_3_19_a') && bonus.some((x) => x.src === TOKEN_IDS.wolfPack), 30), 'owner hits a pack-blocked enemy');
   const hit = own.find((x) => x.blocked);
@@ -1478,7 +1481,7 @@ test('炎佑 祛恶之焰: every enemy within range_radius of the channelled tar
     setup: (b) => b.on('damaged', (c) => { if (c.dmg?.tags?.includes('flame')) flame.set(c.target.id, (flame.get(c.target.id) ?? 0) + 1); }) });
   h.step();
   const [y] = spawnYanyou(h.b, 'p1', { atk: 1000, hp: 50000 });
-  assert.ok(h.runUntil(() => y.skill.activations >= 1, 20), '祛恶之焰');
+  assert.ok(h.runUntil(() => y.skill.activations >= 1 && !y.skill._spell, 20), '祛恶之焰');
   h.run(1.1);
   const t = y.mem.flame?.target;
   assert.ok(t, 'channelling');

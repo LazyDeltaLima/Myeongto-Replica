@@ -671,6 +671,27 @@ def clipless_frames(sid, sk, root, templates):
     return {'frames': 2}
 
 
+def buff_wait(sid, comps3, root):
+    """{'buff': n} of a CastSkill / AppearSkill whose skill ability is a buff ability — its root's ActiveBuffAbility /
+    ActiveOneOfBuffAbility or ActiveAbilityWrapper, or the first child of its root sequence group (any child of a parallel one,
+    which casts them all): the frames that ability waits before the spell that puts its buffs on (`ActiveBuffAbility.OnWaitForPreDelay`:
+    one fixed update, or with `_waitForCasting` its `_preDelay` in whole frames, one at the least; `skchr_angel2_1` 0.3 s). {} for any other
+    skill: a toggle and an AttachOrDetachSkill change the unit as they are cast, an attack or a clip that comes first is the kit's.
+    docs/rules/sim.md 「지속형 스킬의 버프는 주문에 붙는다」."""
+    grp, kids = group_children(sid, comps3)
+    ds = (kids if group_kind(grp) == 'par' else kids[:1]) if grp is not None else root
+    d = next((d for d in ds if '_waitForCasting' in d or '_wrappedAbilities' in d), None)
+    if d is None or any('_switchToMode' in x for x in root):
+        return {}
+    # (`next`: a sequence group casts its next child as this one ends, a fixed update after its spell)
+    after = {'next': 1} if grp is not None and group_kind(grp) == 'seq' and len(kids) > 1 else {}
+    if not d.get('_waitForCasting'):
+        return {'buff': 1, **after}
+    if d.get('_waitForAttackEvent'):
+        raise SystemExit(f'{sid}: a buff ability that waits for an attack event before its spell — read when that comes')
+    return {'buff': max(1, round(num(d.get('_preDelay') or 0) * 30)), **after}
+
+
 def started_at_self(sid, comps3, templates, path):
     """True when the skill's own buffs cast the ability at GameObject `path` at the unit's own place as the skill starts
     (start_triggered; 可露希尔 S1 ApplyShield, 缇缇 S2 GlobalUnique)."""
@@ -852,6 +873,8 @@ def skill_entry(sid, comps3, templates, klass=None):
     e.update(group_subs(sid, comps3))
     if ab is None and e['cls'] == 'cast' and e.get('state'):
         e.update(clipless_frames(sid, sk, root, templates))
+    if e['cls'] == 'cast':
+        e.update(buff_wait(sid, comps3, root))
     hits = skill_hits(sid, comps3, klass) if klass is not None else {}
     if hits:
         e['hit'] = hits

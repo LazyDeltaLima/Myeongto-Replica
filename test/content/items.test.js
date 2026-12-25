@@ -492,7 +492,7 @@ test('拉特兰桥夹: ≤ 1 bullet left rolls once per cast (client acarm057 gr
     const h = fight({ kits, units: [{ chessId: 't_op', row: 10, col: 4, items: [id] }], foes: [[10, 5]] });
     forceRng(h, rngV);
     const u = h.unit('t_op');
-    h.runUntil(() => u.skill.activations >= 1 && !u.skill.active, 60);
+    h.runUntil(() => u.skill.activations >= 1 && !u.skill.running && !u.skill.active, 60);
     assert.equal(h.hooksOf('ammoUsed').length, shots, `${id} rng ${rngV} (+${add} per proc)`);
     cover(id);
   }

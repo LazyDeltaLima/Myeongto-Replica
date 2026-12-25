@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, fill, realMatch } from '../helpers/seasonPieces.js';
+import { spellNow } from '../helpers/battleHarness.js';
 
 const A = 'chess_char_1_16_a', B = 'chess_char_1_16_b';
 const FORMS = [A, B];
@@ -105,6 +106,7 @@ test('S2 casts a ready MANUAL skill of a student at once: no other camp, none st
     h.b.applyStatus(mute, 'silence', { duration: 30, source: null });
     assert.equal(ready.skill.active, false);
     cast(u);
+    spellNow(ready.skill);
     assert.equal(ready.skill.active, true, `${id}: a ready student`);
     assert.equal(other.skill.active, false, `${id}: no student`);
     assert.equal(charging.skill.active, false, `${id}: still charging`);

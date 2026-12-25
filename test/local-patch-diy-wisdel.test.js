@@ -11,7 +11,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { makeBattle, enemyRec } from './helpers/battleHarness.js';
+import { makeBattle, enemyRec, castNow } from './helpers/battleHarness.js';
 import { diyRecord } from '../shared/diy.js';
 import { attackTiming, effectiveProfile } from '../server/sim/ai.js';
 
@@ -57,7 +57,7 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     const h = arena(2);
     const u = h.unit(1);
     const a = h.spawn('enemy_post', { pos: [10, 5] }), b = h.spawn('enemy_post', { pos: [10, 7] });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     assert.equal(effectiveProfile(u).splashRadius, 2.5);
     const splashed = new Set();
@@ -71,7 +71,7 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     const h = arena(2);
     const u = h.unit(1);
     const kite = h.spawn('enemy_kite', { pos: [10, 5] });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     const got = { main: 0, shock: 0 };
     h.b.on('damaged', (c) => {
@@ -192,7 +192,7 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     let gifts = 0;
     for (let i = 1; i <= 6; i++) {
       sk.gainSp(99, 'init');
-      assert.ok(h.runUntil(() => sk.activations === i, 1), `cast ${i}`);
+      assert.ok(h.runUntil(() => sk.activations === i && !sk._spell, 1), `cast ${i}`);
       h.run(0.1);
       assert.equal(sk.sp, 0, `cast ${i}: no SP 0.1 s into the cast — the recovery is held and token_wisdel_skill_end waits for the skill's end`);
       h.run(0.2);
@@ -202,7 +202,7 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     assert.ok(gifts > 0, 'token_wisdel_skill_end gave SP after a cast');
     // the enemy gone between the cast and the strike: nothing leaves, the cost is back (forced: the cast still holds the SP)
     sk.gainSp(99, 'init');
-    assert.ok(h.runUntil(() => sk.activations === 7, 1), 'cast 7');
+    assert.ok(h.runUntil(() => sk.activations === 7 && !sk._spell, 1), 'cast 7');
     const shots = h.eventsOf('fx').filter((x) => x[1] === 'burst' && x[4].id === w.id).length;
     post.alive = false;
     h.run(0.1);
@@ -216,7 +216,7 @@ describe('维什戴尔 kit — research 2026-10-07 §3 fixes', () => {
     const u = h.unit(1);
     h.run(0.5);
     const before = new Set(shadesOf(h, u));
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
     const fresh = shadesOf(h, u).filter((w) => !before.has(w));
     assert.equal(fresh.length, 2);
@@ -342,8 +342,8 @@ describe('维什戴尔 through the real match path (seats[].diy → Match board 
     while (b.time < 3) b.step();
     const before = new Set(b.allyUnits.filter((a) => a.alive && a.defId === SHADE));
     assert.equal(before.size, 1, 'the deploy shadow');
-    u.skill.activate('manual', { free: true });
-    while (u.skill._begin) b.step();   // (after its begin clip: skills.js _beginCast)
+    castNow(u.skill, 'manual', { free: true });
+    while (u.skill._begin || u.skill._spell) b.step();   // (after its begin clip: skills.js _beginCast)
     const prof = effectiveProfile(u);
     assert.equal(prof.splashRadius, 2.5);
     assert.ok(prof.canHitFly && !prof.groundOnly, 'S3 reaches air units');
@@ -384,7 +384,7 @@ describe('维什戴尔 through the real match path (seats[].diy → Match board 
       const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === CHAR);
       for (let i = 0; i < 200 && !b.finished; i++) b.step();
       assert.ok(!b.finished && u.alive, 'the boss field runs on');
-      u.skill.activate('manual', { free: true });
+      castNow(u.skill, 'manual', { free: true });
       for (let i = 0; i < 200 && !b.finished; i++) b.step();
       const tiles = shadesOf({ b }, u).map((t) => [t.tileR, t.tileC]);
       assert.deepEqual(tiles, free ? [[2, 8]] : [], `${free ? 'free' : 'full'}: shades ${JSON.stringify(tiles)}`);

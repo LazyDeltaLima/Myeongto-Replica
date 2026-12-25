@@ -147,7 +147,7 @@ test('S2 护身尖刺 (MANUAL, 技能范围 3-1, DEFAULT on its box): no attack,
     const n0 = from(h, u).length, cast = h.b.time;
     h.run(6);
     assert.equal(from(h, u, (c) => c.dmg.isAttack && c.t >= cast + 0.1).length, 0, `T${tier}: 停止攻击`);
-    const hurt = h.hooksOf('damaged').filter((c) => c.target === u && c.source === shooter);
+    const hurt = h.hooksOf('damaged').filter((c) => c.target === u && c.source === shooter && c.t > cast);
     const spikes = from(h, u, (c) => tagged(c, 'thorns:spike')).filter((c) => from(h, u).indexOf(c) >= n0);
     assert.ok(hurt.length >= 4, `T${tier}: ${hurt.length} hits from the shooter`);
     // each shooter hit (1 s apart, cooldown < 1 s) ⇒ one volley of 4 spikes on the four nearest 3-1 enemies, 0.5 s later

@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, standInRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, standInRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { DataSource, getDefaultSource, withUnitLoadouts } from '../../server/sim/simdata.js';
 import { buildBattleSpec, createBattleFromSpec, sanitizeUnitLoadout } from '../../server/sim/spec.js';
 import { KITS, kitOf, isStandInDef, skillSpecSource } from '../../server/sim/content/index.js';
@@ -231,10 +231,11 @@ test('the eight 预备干员: every chess record they replace fields the stand-i
     if (sk.skillType === 'PASSIVE') {
       h.step();
       // a deploy-timed passive runs the duration lifecycle from the deployment (#109): the skill's own mods
+      spellNow(u.skill);
       assert.deepEqual([u.skill.kind, !!u.skill.spec.activateOnDeploy, u.skill.active], ['duration', true, true], `${where}: deploy-timed skill`);
       assert.deepEqual(u.findBuff(`skill:${u.id}`)?.mods, statMods(sk.bb), `${where}: deploy buff`);
     } else {
-      assert.ok(h.runUntil(() => u.skill.activations > 0, 30), `${where}: the skill fires`);
+      assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 30), `${where}: the skill fires`);
       h.step();
       if (sk.prefabId === 'skcom_charge_cost') {
         assert.equal(u.skill.rule, 'SP_FULL', `${where}: AUTO, nothing to wait for`);
@@ -298,11 +299,11 @@ test('冲锋号令·γ型 (预备干员-先锋 for 圣约送葬人): +12 DP as s
     h.step();
     const dp0 = dp();
     // initial SP initSp, then +1/s: the first cast when the SP reaches the cost (41 − 12 s normal, 38 − 14 s elite)
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 60));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 60));
     close(Math.round(h.b.time), sk.spCost - sk.initSp, `${id}: first cast at full SP`);
     h.step();
     assert.equal(dp(), dp0 + 12, `${id}: +12 DP`);
-    assert.ok(h.runUntil(() => u.skill.activations === 2, 60));
+    assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._spell, 60));
     h.step();
     assert.equal(dp(), dp0 + 24, `${id}: +12 DP again`);
     assert.equal(h.hooksOf('skillStart').length, 2);

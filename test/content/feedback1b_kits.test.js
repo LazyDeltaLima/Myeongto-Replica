@@ -241,11 +241,12 @@ test('B4 玛恩纳: a kill by the damage his attack carries (卡西米尔 bond t
       h.spawn('enemy_weak', { pos: [10, 5] });
       u.skill.gainSp(1000);
       assert.ok(h.runUntil(() => u.skill.active, 2));
+      const kept = u.trait.ramp;   // (it counts up to the skill's spell)
       assert.ok(h.runUntil(() => !u.skill.active, 40));
       h.step();
       assert.equal(killedBy.length, 1, `${label}: S2 knocked the enemy out`);
       assert.ok(killedBy[0].includes(carried), `${label}: the carried damage landed the kill (${killedBy[0]})`);
-      approx(u.trait.ramp, ramp, 1e-9, `${label}: S2 kill of his attack keeps the ramp`);
+      assert.ok(u.trait.ramp >= kept - 1e-9, `${label}: S2 kill of his attack keeps the ramp ${u.trait.ramp}`);
     }
     // S3 未照耀的荣光: −10 % trait bonus per own kill
     {

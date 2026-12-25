@@ -4761,6 +4761,9 @@ function skillCast(ctx, charId, s, of = null) {
   const close = closingChannel(s, c, sp);
   if (close) out.close = close;
   if (c.cls === 'cast' && c.state && c.esc > 0) out.esc = c.esc;
+  // (the frames its buff ability waits before its spell: skill_cast.py buff_wait → server/sim/skills.js _awaitSpell)
+  if (Number.isInteger(c.buff)) out.buff = c.buff;
+  if (c.next) out.next = 1;
   const a = c.ability;
   if (!a || typeof a !== 'object') {
     // (the Skill state of a cast that plays no clip, in frames: skill_cast.py clipless_frames → server/sim/skills.js _enterBuffState)

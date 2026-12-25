@@ -262,7 +262,7 @@ test('T2 此身为界: a retreat triggers it 4 steps later (its projectile\'s 0.
   const low = h.spawn('enemy_dummy', { pos: [12, 3] });    // y-10 only ([2,0])
   h.b.addBuff(low, { key: 'test:dodge', mods: { dodgePhys: 1 } });
   u.skill.gainSp(999);
-  assert.ok(h.runUntil(() => u.skill.active, 1), 'S3 cast');
+  assert.ok(h.runUntil(() => u.skill.active, 1.1), 'S3 cast');
   h.run(0.2);
   const src = h.spawn('enemy_dummy', { pos: [10, 9] });
   h.b.addBuff(src, { key: 'test:dodge', mods: { dodgePhys: 1 } });
@@ -331,7 +331,7 @@ test('S2 受戮 (MANUAL, DEFAULT on its y-3 box): an enemy only on y-3 casts it;
     const off = h.spawn('enemy_dummy', { pos: [12, 8] });
     for (const e of [on, off]) h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1, dodgeArts: 1 } });
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: cast for [0,3]`);
+    assert.ok(h.runUntil(() => u.skill.active, 1.1), `T${tier}: cast for [0,3]`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, 'y-3 while it runs');
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), 'ATK');
     assert.equal(u.s.aspd, 100, 'no ASPD on the first cast');
@@ -351,7 +351,7 @@ test('S2 受戮 (MANUAL, DEFAULT on its y-3 box): an enemy only on y-3 casts it;
     assert.ok(!u.skill.active, `T${tier}: the first cast ends after 20 s`);
     assert.equal(h.b.dealDamage(u, on, { amount: 100, type: 'phys' }), 0, 'it dodges again');
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.active, 1), 'second cast');
+    assert.ok(h.runUntil(() => u.skill.active, 1.1), 'second cast');
     approx(u.s.aspd, 100 + sk.bb.attack_speed, 'ASPD +30');
     h.run(120);
     assert.ok(u.skill.active && u.skill.activations === 2, 'no end');
@@ -359,7 +359,7 @@ test('S2 受戮 (MANUAL, DEFAULT on its y-3 box): an enemy only on y-3 casts it;
     h.b.retreat(u);
     assert.ok(h.b.redeploy(u), 'redeployed');
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.active, 1), 'first cast of the new deployment');
+    assert.ok(h.runUntil(() => u.skill.active, 1.1), 'first cast of the new deployment');
     assert.equal(u.s.aspd, 100);
     approx(u.skill.timeLeft, 20, '20 s again', 0.05);
     done(h);
@@ -377,7 +377,7 @@ test('S3 无人的国度 (MANUAL, DEFAULT on its y-10 box): y-10, ATK +55 % / +7
     u.skill.gainSp(999);
     const low = h.spawn('enemy_dummy', { pos: [12, 3] });   // [2,0]: y-10, not y-1
     h.b.addBuff(low, { key: 'test:dodge', mods: { dodgePhys: 1 } });
-    assert.ok(h.runUntil(() => u.skill.active, 1), `T${tier}: cast for [2,0]`);
+    assert.ok(h.runUntil(() => u.skill.active, 1.1), `T${tier}: cast for [2,0]`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, 'y-10 while it runs');
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), 'ATK');
     approx(u.s.aspd, 100 + sk.bb.attack_speed, 'ASPD');
@@ -440,7 +440,7 @@ test('the 国度\'s look: a \'field\' event whenever his range tiles change — 
   const y1 = cellSet(u.rangeKeys);
   u.skill.gainSp(999);
   h.spawn('enemy_dummy', { pos: [12, 3] });   // on y-10, not y-1: S3 casts
-  assert.ok(h.runUntil(() => u.skill.active, 1), 'S3');
+  assert.ok(h.runUntil(() => u.skill.active, 1.1), 'S3');
   h.step();
   const s3 = fields().at(-1);
   assert.deepEqual([fields().length, asSet(s3.cells), s3.gone], [2, cellSet(u.rangeKeys), []], 'y-10');
@@ -476,7 +476,7 @@ test('S3 "同时攻击“国度”上的所有敌人": with a second 国度, the
   const mine = h.spawn('enemy_dummy', { pos: [10, 4] }), theirs = h.spawn('enemy_dummy', { pos: [9, 8] }), fly = h.spawn('enemy_fly', { pos: [11, 8] });
   for (const e of [mine, theirs]) h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
   u.skill.gainSp(999);
-  assert.ok(h.runUntil(() => u.skill.active, 1));
+  assert.ok(h.runUntil(() => u.skill.active, 1.1));
   const n0 = h.hooksOf('dodge').length;
   h.run(6);
   const struck = h.hooksOf('dodge').slice(n0).filter((c) => c.source === u && c.dmg.isAttack);
@@ -517,7 +517,7 @@ test('AMB-X “空瓶罐们”: every ground enemy of his range moves ×0.8 (sta
   const low = h.spawn('enemy_dummy', { pos: [12, 3] });
   h.b.addBuff(low, { key: 'test:dodge', mods: { dodgePhys: 1 } });
   u.skill.gainSp(999);
-  assert.ok(h.runUntil(() => u.skill.active, 1), 'S3 cast');
+  assert.ok(h.runUntil(() => u.skill.active, 1.1), 'S3 cast');
   h.run(0.2);
   const far = h.spawn('enemy_dummy', { pos: [10, 8] });
   h.step();

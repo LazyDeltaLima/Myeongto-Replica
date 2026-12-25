@@ -4,7 +4,7 @@
 // and the elite's non-default module choices (Y / RA modules, or 'none') change what the kit does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
@@ -219,7 +219,7 @@ test('圣聆初雪 S1: the snow moves on with the layers of the tile behind it (
     u.mem.snow.set(10 * COLS + edge, 3);
     u.mem.snow.set(10 * COLS + edge + 1, 1);
     u.skill.gainSp(999, 'init');
-    assert.ok(u.skill.activate('test'));
+    assert.ok(castNow(u.skill, 'test'));
     assert.equal(at(edge + 1), 1, 'nothing as the cast starts');
     h.run(0.3);
     assert.deepEqual([at(edge), at(edge + 1), at(edge + 2)], [3, 3, 0], `one step: the 3 layers moved on over the 1 (a tile outside her range starts nothing) — ${RULE}`);
@@ -342,6 +342,7 @@ test('6_03 余 S2 厚礼上宾: the official 重装 row TAKE_DAMAGE (an enemy on
     for (const x of burst) { assert.equal(x.type, 'arts'); approx(x.amount, u.s.atk * bb.atk_scale, 'atk_scale × ATK'); }
     h.run(0.14);   // `yu_s_2[try_tp]`, 0.13 s after the burst
     for (const e of h.enemies()) assert.deepEqual([Math.round(e.y), Math.round(e.x)], [10, 4], 'teleported');
+    h.castDone(u);   // (the block count is Mode's, after the clip)
     h.step(3);   // his next search for enemies to block (every 3 ticks)
     assert.equal(u.s.blockCnt, u.base.blockCnt + bb.block_cnt);
     assert.ok(h.enemies().every((e) => e.blockedBy === u), 'all blocked by him');
@@ -517,7 +518,7 @@ test('6_06 佩佩 S2 阻遏混乱锤: skill range, ATK/ASPD +, random targets; e
     h.step();
     const as0 = u.s.aspd;
     const aspdAt = () => { u.markDirty(); return u.s.aspd; };
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.runUntil(() => u.skill.active, 2);   // (each use starts after its begin clip: skills.js _beginCast)
     approx(aspdAt(), as0 + bb.attack_speed, '1st use');
     approx(skillBuff(u).mods.atkPct, bb.atk);
@@ -525,15 +526,15 @@ test('6_06 佩佩 S2 阻遏混乱锤: skill range, ATK/ASPD +, random targets; e
     h.run(2.5);
     assert.ok(dealt(h, u, (c) => c.dmg.isAttack).some((c) => c.target.x > 5.5), 'hits the enemy only the skill range reaches');
     u.skill.end('test');
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.runUntil(() => u.skill.active, 2);
     approx(aspdAt(), as0 + bb.attack_speed + bb.attack_speed_extra, '2nd use');
     u.skill.end('test');
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.runUntil(() => u.skill.active, 2);
     approx(aspdAt(), as0 + bb.attack_speed + bb.attack_speed_extra * bb.max_stack_cnt, '3rd use (max stacks)');
     u.skill.end('test');
-    u.skill.activate('test', { free: true });
+    castNow(u.skill, 'test', { free: true });
     h.runUntil(() => u.skill.active, 2);
     approx(aspdAt(), as0 + bb.attack_speed + bb.attack_speed_extra * bb.max_stack_cnt, 'capped');
     done(h);
@@ -613,7 +614,7 @@ test('焰影苇草 S2 gives the fireballs to the ones on low ground first, of th
     u.ground = true;   // (she stands on high ground as a rule: only the order is read here)
     g1.hp = g1.s.maxHp * (last === 'g' ? 1 : 0.2);
     u.skill.gainSp(999, 'init');
-    assert.ok(u.skill.activate('test'));
+    assert.ok(castNow(u.skill, 'test'));
     h.castStrike(u);
     assert.deepEqual(u.mem.reedFire.map((f) => f.a.id), [last === 'g' ? g1.id : u.id], last);
     done(h);
@@ -1157,6 +1158,7 @@ test('6_17 耀骑士临光 S2 逐夜烁光: on deploy ATK + and 3 护盾 layers 
     h.step();
     approx(u.skill.spec.mods.atkPct, bb.atk);
     assert.equal(u.skill.kind, 'duration');
+    spellNow(u.skill);
     assert.equal(u.skill.active, true);
     assert.equal(u.skill.ready, false);
     assert.equal(h.snapshot().units.find((t) => t[0] === u.id)[6], dur);
@@ -1187,6 +1189,7 @@ test('6_17 耀骑士临光 S2 逐夜烁光: on deploy ATK + and 3 护盾 layers 
     const dead = run({ units: [U(id, sid, 10, 4, { moduleId: 'none' })] });
     dead.step();
     const du = dead.unit(id);
+    spellNow(du.skill);
     dead.b.kill(du);
     const respawnAt = du.respawnAt;
     approx(respawnAt - dead.b.time, du.base.respawnTime * bb.respawn_time, 'a knock-out during S2: this redeploy ×1.25 as well', 1e-3);
@@ -1841,7 +1844,7 @@ test('缪尔赛思 S3, ranged 流形: a split copy on each free tile of its cros
   const before = toks().length;
   assert.ok(!u.skill.active, 'not yet');
   u.skill.gainSp(1000);
-  assert.ok(u.skill.activate('test', { free: true }), 'S3');
+  assert.ok(castNow(u.skill, 'test', { free: true }), 'S3');
   const t0 = u.skill._begin?.until ?? h.b.time;   // (it starts as its begin clip ends: skills.js _beginCast)
   h.runUntil(() => u.skill.active, 2);
   assert.equal(t.hp, t.s.maxHp, 'the 流形 stands on its own tile: back to full HP');
@@ -1849,7 +1852,7 @@ test('缪尔赛思 S3, ranged 流形: a split copy on each free tile of its cros
   assert.ok(clones.length >= 1 && clones.length <= 4, `split copies around it: ${clones.length}`);
   assert.ok(toks().length > before, 'more of them now');
   const dur = t.def.talents.find((x) => x?.bb?.steal_atk != null)?.bb.interval ?? 25;
-  for (const c of clones) approx(c.mem.mlyssCloneTimer.due - t0, dur, 'a copy lasts its talent time');
+  for (const c of clones) approx(c.mem.mlyssCloneTimer.due - t0, dur, 'a copy lasts its talent time', 2e-3);
   u.skill.noSkill = true;   // (a later S3 would start their time over …
   for (const x of toks()) if (x.mem.mlyss) x.mem.mlyss.attacks = NaN;   // … and so would a next split, every tile around it being taken)
   h.run(dur + 1);
@@ -1872,7 +1875,7 @@ test('缪尔赛思: her 流形 is in the prefab mode its copy and her skill say;
       assert.equal(swings().at(-1)[6], 1, 'the swing names the blocked ability (A_Combat)');
     }
     let n = swings().length, cd = t.atkCd;
-    assert.ok(u.skill.activate('manual', { free: true }));
+    assert.ok(castNow(u.skill, 'manual', { free: true }));
     for (let k = 0; k < 90 && !u.skill.active; k++) { n = swings().length; cd = t.atkCd; h.step(); }   // (its cast's begin clip first)
     assert.equal(t.mode, modes[1], `${sid} on`);
     assert.ok(cd > 4 / 30, `${sid}: the old mode's attack was not ready (${cd})`);

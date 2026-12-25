@@ -525,7 +525,7 @@ export class BattleQueries {
    * @this {Battle}
    */
   _refreshRange(u) {
-    const tg = u.skill && u.skill.active ? u.skill.spec.targeting : null;
+    const tg = u.skill?.modsOn ? u.skill.spec.targeting : null;
     const grid = (tg && tg.rangeGrid) || u.rangeGrid || [[0, 0]];
     const ext = tg && tg.noRangeExtend ? (tg.rangeExtend || 0) : this.attackDistance(u);
     u._rangeExtend = u.s.rangeExtend;
@@ -595,7 +595,7 @@ export class BattleQueries {
    * @this {Battle}
    */
   attackDistance(u) {
-    const tg = u.skill && u.skill.active ? u.skill.spec.targeting : null;
+    const tg = u.skill?.modsOn ? u.skill.spec.targeting : null;
     return u.s.rangeExtend + ((tg && tg.rangeExtend) || 0);
   }
 

@@ -68,7 +68,7 @@ describe('sim: b.snap `ovl` (local-hud.js overloadMark)', () => {
       const { h, u } = battle('chess_char_5_08_a', i);
       h.run(0.5);
       u.skill.sp = u.skill.spCost;
-      assert.ok(h.runUntil(() => u.skill.active || u.skill.sp < u.skill.spCost, 20), u.skill.id);
+      assert.ok(h.runUntil(() => u.skill.active || (u.skill.sp < u.skill.spCost && !u.skill._spell && !u.skill._begin), 20), u.skill.id);
       if (u.skill.active) assert.equal(listed(h.battle.snapshot(), u.id), want, u.skill.id);
       else assert.equal(want, false, u.skill.id);
     }

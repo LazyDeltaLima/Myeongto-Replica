@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { makeMatch, give } from './match/harness.js';
 import { buildBattleSpec, createBattleFromSpec } from '../server/sim/spec.js';
-import { makeBattle } from './helpers/battleHarness.js';
+import { makeBattle, castNow } from './helpers/battleHarness.js';
 import { resolveRoles } from '../tools/assets/anim-roles.mjs';
 import { applyAnimOverrides } from '../tools/assets/anim-overrides.mjs';
 import { keyRoles, overlayKeyRoles } from '../tools/assets/anim-keys.mjs';
@@ -124,7 +124,7 @@ describe('魔王 S3 编织重构现世: HP redistribution takes every ally in ra
     const ce = b.allyUnits.find((u) => u.def.name === '魔王');
     const ut = b.allyUnits.find((u) => u.def.name === '宴');
     assert.equal(ce.skill.id, 'skchr_cetsyr_3');
-    ce.skill.activate('manual', { free: true });
+    castNow(ce.skill, 'manual', { free: true });
     assert.ok(ce.skill.active);
     assert.ok(b.alliesInGrid(ce).includes(ut), '宴 stands in the S3 range');
     ut.hp = ut.s.maxHp * 0.2;

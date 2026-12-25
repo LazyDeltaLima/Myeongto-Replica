@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict';
 import { getData } from '../../server/data.js';
-import { makeBattle, enemyRec, checkInvariants } from './battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow, spellNow } from './battleHarness.js';
 import { legalTileFor, makeMatch } from '../match/harness.js';
 import { composeUnitRecord, unitForm } from '../../shared/standIn.js';
 
@@ -76,6 +76,7 @@ export function field(id, { skill = 1, row = 10, col = 4, dir, others = [], more
     units: [{ uid: 1, chessId: id, row, col, ...(dir ? { dir } : {}) }, ...more.map((m) => ({ uid: m.uid, chessId: m.id, row: m.row, col: m.col })), ...others],
   });
   h.step();
+  for (const x of h.b.allyUnits) if (x.skill) spellNow(x.skill);   // (the skills the deployment casts: AppearSkill)
   return { h, u: h.unit(1) };
 }
 
@@ -91,13 +92,14 @@ export const fill = (u) => u.skill.gainSp(u.skill.spCost + 1, 'test', false, { i
 /** The skill as if its SP had filled, cast now. */
 export function cast(u, reason = 'test') {
   fill(u);
-  assert.ok(u.skill.activate(reason), `cast ${u.skill.id}`);
+  assert.ok(castNow(u.skill, reason), `cast ${u.skill.id}`);
 }
 
 /** Through a cast's begin clip (data `cast.begin`, server/sim/skills.js _beginCast): the skill has started when it returns. */
 export function begun(h, u, max = 3) {
   h.runUntil(() => !u.skill._begin, max);
   assert.ok(!u.skill._begin, `${u.skill.id}: its begin clip is over`);
+  spellNow(u.skill);
 }
 
 /** Real match path: a 规程 match buys, places and fights the piece (`id`) of that season's data (ACT3_ON_BASE_FIELD): no handler error. */

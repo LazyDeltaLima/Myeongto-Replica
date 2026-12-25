@@ -367,7 +367,7 @@ test('S3 无畏者协议 (60 s, at most 2 casts per battle): ATK +20 % / +30 %; 
   h.spawn('enemy_dummy', { pos: [10, 7] });
   for (let i = 1; i <= 2; i++) {
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.activations === i, 5), `cast ${i}`);
+    assert.ok(h.runUntil(() => u.skill.activations === i && !u.skill._spell, 5), `cast ${i}`);
     h.runUntil(() => !u.skill.active, 61);
   }
   h.run(100);

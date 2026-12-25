@@ -202,7 +202,7 @@ test('乌尔比安 S3 while he blocks: the 【移动】 still happens, where he 
   h.step(turns);
   assert.equal(deploysOf(h, u).length, 2, 'it stops as it reaches: the 【移动】 in that turn');
   const landT = u.deployedAt;
-  close(landT - castT, u.skill.castTiming().strike + turns / 30, 2 / 30 + 1e-9, 'deployedAt = the OnAttack frame + its flight');
+  close(landT - castT, u.skill.castTiming().strike + (2 + turns) / 30, 2 / 30 + 1e-9, 'deployedAt = the OnAttack frame + its flight');
   h.castDone(u);
   assert.deepEqual([u.tileR, u.tileC], [9, 3], 'he stays on his tile');
   const mv = deploysOf(h, u);

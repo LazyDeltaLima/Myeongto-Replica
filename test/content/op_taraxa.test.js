@@ -10,6 +10,7 @@ import { evadesGround } from '../../server/sim/targeting.js';
 import { skillModeIndex } from '../../shared/skill-modes.js';
 import { shotPath, emitRec, emitFrom } from '../../server/sim/content/kits/shared/tier1.js';
 import { hitMountOf } from '../../shared/shotFlight.js';
+import { castNow } from '../helpers/battleHarness.js';
 
 const A = 'chess_char_3_06_a', B = 'chess_char_3_06_b';
 const FORMS = [A, B];
@@ -154,7 +155,7 @@ test('S2 扶风起: ATK +; air block mode first; a second heal only when that ta
     for (const c of g.slice(1)) near(c.amount ?? u.s.atk * bb['attack@heal_scale_2'], u.s.atk * bb['attack@heal_scale_2'], `${id}: splash heal`);
     // the other 타락사쿰 takes off and is hurt: she goes first though her ratio is the higher, the second heal goes to the lowest other
     fill(air);
-    air.skill.activate('test');
+    castNow(air.skill, 'test');
     h.step();
     air.hp = 8e8; y.hp = 1e8;
     h.step();
@@ -188,8 +189,8 @@ test('T1 定风絮: an ally in her range in air block mode holds 庇护 and bloc
     h.step();
     assert.ok(!inR.findBuff('taraxa_t[block]'), `${id}: grounded`);
     const blk = inR.s.blockCnt;
-    fill(inR); inR.skill.activate('test');
-    fill(outR); outR.skill.activate('test');
+    fill(inR); castNow(inR.skill, 'test');
+    fill(outR); castNow(outR.skill, 'test');
     h.step();
     h.step();
     assert.ok(inR.findBuff('taraxa_t[block]'), `${id}: airborne in range`);

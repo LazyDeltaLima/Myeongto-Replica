@@ -227,6 +227,7 @@ export class BattleDeploy {
     // while the removal bookkeeping runs, a skill onEnd handler must not redeploy the unit (it would come back
     // alive but without its tile in _occ, its buffs wiped and a respawn timer pending) — redeploy from `death` instead
     unit._removing = true;
+    unit.skill?.dropSpell('death');
     if (unit.skill && unit.skill.active) {
       this._safe(() => /** @type {SkillRuntime} */ (unit.skill).end('death'), 'skill.end', unit);
       unit.skill.active = false;

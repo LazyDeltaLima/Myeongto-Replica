@@ -1,7 +1,7 @@
 // Real reflected hits against a scaled hit-count enemy must finish without recursive hook overflow.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, checkInvariants, castNow } from '../helpers/battleHarness.js';
 const ECHO = 'enemy_9023_acdums';
 for (const chessId of ['chess_char_1_06_b', 'chess_char_2_08_a']) {
   test(`${chessId}: a 67-hit echo resolves all counter pulses including its lethal hit`, () => {
@@ -11,7 +11,7 @@ for (const chessId of ['chess_char_1_06_b', 'chess_char_2_08_a']) {
     h.b.addBuff(u, { key: 'test:survive', persist: true, mods: { hpFlat: 1e8 } });
     u.hp = u.s.maxHp;
     u.skill.sp = u.skill.spCost; u.skill.charges = 1;
-    assert.ok(u.skill.activate('manual'));
+    assert.ok(castNow(u.skill, 'manual'));
     h.castStrike(u);
     const echo = h.spawn(ECHO, { pos: [10, 5], mods: { hpMul: 6.7, speedMul: 0 } });
     assert.equal(echo.s.maxHp, 67);

@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeBattle, enemyRec } from './helpers/battleHarness.js';
+import { makeBattle, enemyRec, castNow } from './helpers/battleHarness.js';
 import * as WANG from '../server/sim/content/kits/ops/op-wang.js';
 import { COLS, TICK } from '../server/sim/constants.js';
 
@@ -419,7 +419,7 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
         units: [op(2, 11, 3), ...layout.map(([r, c], i) => stone(r, c, 50 + i))] });
       h.step(2);
       const w = h.unit(1);
-      if (cast) { w.skill.activate('manual', { free: true }); h.step(1); assert.ok(w.skill.active); }
+      if (cast) { castNow(w.skill, 'manual', { free: true }); h.step(1); assert.ok(w.skill.active); }
       else w.skill.blockTicks = Infinity; // (automatic operations blocked: never cast)
       assert.equal(!!w.rangeKeySet.has(12 * COLS + 4), true, '12,4 is in her range');
       assert.equal(!!w.rangeKeySet.has(home[0] * COLS + home[1]), home[1] <= 7);
@@ -444,7 +444,7 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
       units: [op(2, 11, 3), stone(10, 5, 50), stone(9, 3, 51)] });
     h.step(2);
     const w = h.unit(1);
-    w.skill.activate('manual', { free: true });
+    castNow(w.skill, 'manual', { free: true });
     h.run(2.5);   // S3's start 跟子 land one per 0.25 s (InstantSpawn), the battle-start ones 0.25 s after their stones — cleared
     assert.ok(w.skill.active);
     for (const f of h.allies().filter((u) => u.kind === 'token' && u.alive && u.mem.wangFollower)) h.b.retreat(f, { reason: 'expired', permanent: true });
@@ -480,7 +480,7 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
       let fresh = 0;
       h.b.spawnToken = (...a) => { const u = spawn(...a); if (u?.defId === STONE && a[4]?.kit?.fromTokens) fresh++; return u; };
       const stock0 = w.mem.wang.stock;
-      w.skill.activate('manual', { free: true });
+      castNow(w.skill, 'manual', { free: true });
       for (let i = 0; i < 12 * 30; i++) { h.b.players[0].dp = 99; h.step(1); }
       assert.equal(fresh, 0, `S${sk + 1}: no new placed stone`);
       const placed = h.b.allyUnits.filter((u) => u.kind === 'token' && u.defId === STONE && !u.mem?.wangFollower);
@@ -515,7 +515,7 @@ describe('望 kit — maintainer decisions 2026-10-07 (op-wang.js)', () => {
     // the hand is kept full below as the DP is: every return takes a stone (maintainer decision 2026-11-11), and an empty
     // hand would end S3 ('stones') before enough returns are seen
     w.mem.wang.stock = 0;
-    w.skill.activate('manual', { free: true });
+    castNow(w.skill, 'manual', { free: true });
     let spent = 0, a0 = 0;
     onSkillEnd(w, () => { spent += a0 - w.skill.ammoLeft; });
     for (let i = 0; i < 30 / 0.05 && w.skill.active; i++) {
@@ -585,7 +585,7 @@ describe('望 S3 through the real match path (seats[].diy → Match board → bu
     assert.equal(wu.def.charId, CHAR);
     while (b.time < 8) b.step();
     const groups = trackDeployments(b, () => wu.skill.active);   // before the cast: 跟子 come one per 4 frames
-    wu.skill.activate('manual', { free: true });
+    castNow(wu.skill, 'manual', { free: true });
     let spent = 0, a0 = 0;
     onSkillEnd(wu, () => { spent += a0 - wu.skill.ammoLeft; });
     while (!b.finished && b.time < 30 && wu.skill.active) {

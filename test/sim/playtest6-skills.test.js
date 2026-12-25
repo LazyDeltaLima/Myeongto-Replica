@@ -104,7 +104,7 @@ test('#15 an attack-range change ("攻击范围扩大") is the basic strategy on
   const far = absoluteRangeKeys(u.def.skill.rangeGrid, 10, 3, u.dir, 0).find((k) => !u.rangeKeySet.has(k) && Math.floor(k / COLS) >= 9 && Math.floor(k / COLS) <= 12);
   assert.ok(far != null);
   h.spawn('enemy_d', { pos: [Math.floor(far / COLS), far % COLS] });
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 3), 'an enemy only in the expanded range: cast, no attack needed');
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 3), 'an enemy only in the expanded range: cast, no attack needed');
   assert.equal(starts(h, u)[0].reason, 'DEFAULT');
   done(h);
 });
@@ -128,7 +128,7 @@ test('#15 重装 "不受技能范围影响，受到伤害时释放技能": 瑕�
   assert.equal(u.skill.activations, 0, 'an enemy only in the skill range, she is not hit');
   // an enemy she attacks (on her tile): the pass's SEARCH branch casts it, no hit needed
   h.spawn('enemy_d', { pos: [10, 4] });
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 3), 'a target of her attack casts it');
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 3), 'a target of her attack casts it');
   assert.equal(starts(h, u)[0].reason, 'TAKE_DAMAGE');
   assert.equal(h.hooksOf('damaged').filter((d) => d.target === u).length, 0, 'before any hit');
   done(h);
@@ -138,7 +138,7 @@ test('#15 重装 "不受技能范围影响，受到伤害时释放技能": 瑕�
   g.step();
   fill(v);
   g.spawn('enemy_arc', { pos: [10, 9] });
-  assert.ok(g.runUntil(() => v.skill.activations === 1, 5), 'the first hit casts it');
+  assert.ok(g.runUntil(() => v.skill.activations === 1 && !v.skill._spell, 5), 'the first hit casts it');
   assert.equal(starts(g, v)[0].reason, 'TAKE_DAMAGE');
   assert.ok(g.hooksOf('damaged').some((d) => d.target === v), 'after a hit');
   done(g);
@@ -152,11 +152,11 @@ test('#15 the automatic operations block the caster 10 passes (client BLOCK_SKIL
   assert.equal(u.skill.maxCharges, 2);
   h.step();
   fill(u);
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 1));
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1));
   const t1 = h.b.time;
   h.run(BLOCK_S - 0.2);
   assert.equal(u.skill.activations, 1, 'the stored charge waits');
-  assert.ok(h.runUntil(() => u.skill.activations === 2, 1));
+  assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._spell, 1));
   assert.ok(h.b.time - t1 >= BLOCK_S - 1e-6);
   done(h);
 });
@@ -171,10 +171,10 @@ test('#15 "作战开始时部署的单位将进入冷却" = the born state (clie
   h.step();
   assert.ok(wait.skill.ready && wait.skill.rule === 'SP_FULL');
   assert.equal(auto.skill.activations, 1, 'AUTO: at once');
-  assert.ok(h.runUntil(() => man.skill.activations === 1, 1));
+  assert.ok(h.runUntil(() => man.skill.activations === 1 && !man.skill._spell, 1));
   assert.ok(h.b.time < AUTO_TRIGGER_INTERVAL + 1e-6, `MANUAL without the flag: on the first pass (${h.b.time})`);
   assert.equal(wait.skill.activations, 0, 'the flagged one waits; the pass cast the next unit');
-  assert.ok(h.runUntil(() => wait.skill.activations === 1, 5));
+  assert.ok(h.runUntil(() => wait.skill.activations === 1 && !wait.skill._spell, 5));
   assert.ok(h.b.time >= BORN_TIME - 1e-6 && h.b.time < BORN_TIME + AUTO_TRIGGER_INTERVAL + 1e-6, `flagged MANUAL: on the first pass after ${BORN_TIME} s (${h.b.time})`);
   done(h);
 });
@@ -190,7 +190,7 @@ test('#15 a redeployed unit is born again: its flagged MANUAL skill waits BORN_T
   const t0 = h.b.time;
   assert.ok(a.skill._born());
   a.skill.charges = a.skill.maxCharges; a.skill.sp = a.skill.spCost;
-  assert.ok(h.runUntil(() => a.skill.activations === 2, 5));
+  assert.ok(h.runUntil(() => a.skill.activations === 2 && !a.skill._spell, 5));
   assert.ok(h.b.time - t0 >= BORN_TIME - 1e-6, `not before ${BORN_TIME} s after the redeployment (${h.b.time - t0})`);
   done(h);
 });
@@ -349,7 +349,7 @@ test('#16 塞雷娅 S1 急救 (audit): cast the moment an ally of her area is at
   fill(u);
   m.hp = 4000;
   // no enemy: still cast and her next attack heals the ally (upstream e86c7c83, GitHub #406)
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 2), 'no enemy: the ally at 40 % still gets the heal');
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 2), 'no enemy: the ally at 40 % still gets the heal');
   assert.ok(h.runUntil(() => m.hp > 4000, 2), 'and is healed');
   done(h);
   [h, u, m] = setup(true);
@@ -364,7 +364,7 @@ test('#16 塞雷娅 S1 急救 (audit): cast the moment an ally of her area is at
   u.atkCd = 0.5;
   m.hp = 5000;
   const hits0 = hits();
-  assert.ok(h.runUntil(() => u.skill.activations === 1, 0.1), 'cast by the next search of her trigger (every 3 ticks)');
+  assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 0.1), 'cast by the next search of her trigger (every 3 ticks)');
   assert.ok(u.skill.pending);
   assert.equal(starts(h, u)[0].reason, 'DEFAULT');
   // (cast as her swing starts; the heal lands at that swing's damage frame — ai.js attackTiming)
@@ -473,7 +473,7 @@ test('#3 忍冬 with 6 叙拉古: the bond 隐匿 ends at 32 + 0.4 × layers s; 
   // it lasts until her next cast
   fill(u);
   // (its start: after the cast's begin clip — skills.js _beginCast)
-  assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._begin, 5));
+  assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._begin && !u.skill._spell, 5));
   assert.ok(!u.s.flags.camou, 'the next cast ends it');
   done(h);
 });
@@ -503,7 +503,7 @@ test('#3 伪装服 (timed 隐匿) on 忍冬 is neither made permanent nor stripp
   fill(u);
   h.spawn('enemy_f', { pos: [10, 5] });
   // (its start: after the cast's begin clip — skills.js _beginCast)
-  assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._begin, 5));
+  assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._begin && !u.skill._spell, 5));
   assert.ok(!u.s.flags.camou && u.s.flags.stealth, 'the cast strips the 迷彩, not a 隐匿');
   done(h);
 });

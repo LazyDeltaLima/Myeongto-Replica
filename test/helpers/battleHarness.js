@@ -388,6 +388,20 @@ function quietLogger(verbose) {
   return { warn() {}, error() {}, info() {}, log() {} };
 }
 
+/**
+ * The spell of a timed skill just cast comes now, not a frame later (skills.js _awaitSpell, docs/rules/sim.md 「지속형 스킬의 버프는
+ * 주문에 붙는다」): for a test of what the skill does, not of when it starts. Any other skill is left alone.
+ * @param {any} skill
+ */
+export function spellNow(skill) { if (skill._spell) skill.resumeCast(); }
+
+/** Cast `skill` with its spell at once (spellNow); returns what `activate` does. @param {any} skill @param {string} [reason] @param {{ free?: boolean }} [opts] */
+export function castNow(skill, reason = 'manual', opts = {}) {
+  const ok = skill.activate(reason, opts);
+  spellNow(skill);
+  return ok;
+}
+
 /** Throws on any invariant violation (no NaN/Infinity, hp ∈ [0,maxHp], positions inside rect, DP bounds). */
 export function checkInvariants(b) {
   const R = b.rect;

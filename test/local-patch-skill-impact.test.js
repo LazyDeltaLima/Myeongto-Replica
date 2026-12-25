@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { AudioManager } from '../public/js/audio.js';
+import { castNow } from './helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = JSON.parse(readFileSync(path.join(ROOT, 'data', 'assets.json'), 'utf8'));
@@ -72,7 +73,7 @@ describe('swing + its ON bank (START + ON both sound)', () => {
     while (b.time < 1) feed();
     if (a._opening) a._opening.over = true; // past the opening burst (wall-clock window)
     played.length = 0;
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     a.handleBattleEvents(b.drainEvents());
     // S3's start: the generic boost, her own goldspearboost1 and the 耀阳 sword's birth
     assert.deepEqual(played.map((p) => p.f).filter((f) => /boost|goldspearset/.test(f)), ['p_skill_goldspearboost1.mp3', 'b_char_atkboost.mp3', 'p_skill_goldspearset.mp3']);

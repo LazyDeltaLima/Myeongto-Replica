@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -89,13 +89,13 @@ test('S1 一无所有之人 (AUTO, 18 / 15 SP): at full SP it puts its effect on
     b.hp = b.s.maxHp * 0.5;
     u.hp = u.s.maxHp * 0.8;
     const atk = u.s.atk;
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30), 'cast');
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30), 'cast');
     approx(h.b.time, sk.spCost - sk.initSp, `${elite}: at full SP`, 0.05);
     h.strike(u);
     assert.deepEqual([u, a, b, far].map((x) => !!fxOf(x, 'tocka:s1', u)), [true, false, true, false], `${elite}: 2 picks, lowest HP ratio first, none out of range`);
     approx(fxOf(b, 'tocka:s1', u).data.atk, atk, 'her ATK at the cast');
     assert.ok(u.buffs.some((x) => x.key === 'tocka:mark'), 'T2 mark');
-    assert.ok(h.runUntil(() => u.skill.activations === 2, sk.spCost + 2), 'the next cast takes the one left');
+    assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._spell, sk.spCost + 2), 'the next cast takes the one left');
     h.strike(u);
     assert.ok(fxOf(a, 'tocka:s1', u));
     h.run(sk.spCost + 5);
@@ -114,7 +114,7 @@ test('S1: the first damage an ally with the effect takes (not 元素伤害, not 
     for (const x of [u, a, b]) quiet(h, x);
     a.hp = a.s.maxHp * 0.4;
     b.hp = b.s.maxHp * 0.6;
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30));
     h.strike(u);
     assert.ok(fxOf(a, 'tocka:s1', u) && fxOf(b, 'tocka:s1', u), 'both allies');
     const atk = fxOf(a, 'tocka:s1', u).data.atk;
@@ -156,7 +156,7 @@ test('S2 意欲呼啸之心 (AUTO, 8 / 6 SP): on the latest deployed ally operat
     const { h, u } = field({ tier: 6, elite, skill: 1, others: [{ uid: 2, chessId: PROVENCE, row: 9, col: 6 }, { uid: 3, chessId: GUMMY, row: 11, col: 6 }, { uid: 4, chessId: HONGDOU, row: 10, col: 6 }] });
     const pr = h.unit(2), gu = h.unit(3), hd = h.unit(4);
     for (const x of [pr, gu, hd]) quiet(h, x);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30));
     assert.ok(h.runUntil(() => !!fxOf(hd, 'tocka:s2', u), 1), 'the latest deployed: 红豆 (after the shot)');
     assert.ok(u.buffs.some((x) => x.key === 'tocka:mark'), 'T2 mark');
     h.runUntil(() => !u.skill._spHeld(), 3);   // (T1's SP is an unforced gift: dropped while her own skill ability is cast)
@@ -222,12 +222,12 @@ test('S3: when the holder starts its skill — it and she get ATK +70 % / +90 % 
     assert.ok(h.runUntil(() => u.skill.active, 3));
     assert.ok(fxOf(ins, 'tocka:s3', u));
     ins.skill.setSpTotal(ins.skill.spCost);
-    ins.skill.activate('test');
+    castNow(ins.skill, 'test');
     h.runUntil(() => ins.skill.active, 2);   // (隐现's skill starts after its begin clip: skills.js _beginCast)
     const bi = ins.buffs.find((x) => x.key === `tocka:bonus:${u.id}`), bu = u.buffs.find((x) => x.key === `tocka:bonus:${u.id}`);
     assert.ok(bi && bu, 'the bonus on both');
     assert.deepEqual([bi.mods.atkPct, bu.mods.atkPct], [b3.bonus_init_atk, b3.bonus_init_atk]);
-    assert.ok(Math.abs(bi.timeLeft - b3.bonus_duration) <= 1 / 30 + 1e-9, 'its time');
+    assert.ok(Math.abs(bi.timeLeft - b3.bonus_duration) <= 2 / 30 + 1e-9, 'its time');
     assert.ok(!fxOf(ins, 'tocka:s3', u) && fxOf(hd, 'tocka:s3', u), 'moved to 红豆');
     // the move's projectile_tocka_s3_effect flies at its record's speed (data shot.emits['tocka_s3[trigger]'], the view's 'tockaMove')
     const rec = BACKUPS.units[ID].shot?.emits?.['tocka_s3[trigger]'];
@@ -242,7 +242,7 @@ test('S3: when the holder starts its skill — it and she get ATK +70 % / +90 % 
     h.run(2);
     assert.equal(h.hooksOf('spGain').filter((c) => c.unit === hd && c.reason === 'tocka').length, nSp, 'no SP outside S3');
     hd.skill.setSpTotal(hd.skill.spCost);
-    hd.skill.activate('test');
+    castNow(hd.skill, 'test');
     assert.ok(!fxOf(hd, 'tocka:s3', u) && fxOf(ins, 'tocka:s3', u), 'moved back to 隐现 with S3 off');
     // her next S3 sets off the one held (no skill of the holder needed)
     const nb = h.hooksOf('skillStart').length;

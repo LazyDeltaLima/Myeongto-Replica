@@ -17,7 +17,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { absoluteRangeKeys, extendedGrid } from '../../server/sim/targeting.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
@@ -68,7 +68,7 @@ test('烛煌 S3 attacks with the skill range: an enemy only in 4-11 is hit while
   h.run(5);
   assert.equal(h.hooksOf('skillStart').length, 0, 'no enemy on the 4-11 (her rangeId): no cast, although she attacks the one on 3-1');
   h.spawn('enemy_far', { pos: [10, 7] });
-  assert.ok(h.runUntil(() => u.skill.activations > 0, 0.25), 'an enemy on 4-11: the next 0.2 s pass casts');
+  assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 0.25), 'an enemy on 4-11: the next 0.2 s pass casts');
   assert.ok(h.runUntil(() => u.skill.active, u.skill.beginTime + 0.05), 'started after its begin clip (skills.js _beginCast)');
   assert.ok(sameSet(new Set(u.rangeKeys), keysOf(s3Grid(), u)), 'the range keys are 4-11');
   const mark = h.hooksOf('damaged').length;
@@ -328,9 +328,9 @@ test('audit: every selectable attack-range change attacks with the official grid
       const want = keysOf(grid, u, own ? (NO_EXTEND.has(s.skillId) ? 0 : permExt) : ext);
       if (permExt) extended++;
       if (s.skillType !== 'PASSIVE' && !/被动效果：攻击范围扩大/.test(s.desc)) {
-        assert.ok(u.skill.activate('test', { free: true }), `${tag}: cast`);
+        assert.ok(castNow(u.skill, 'test', { free: true }), `${tag}: cast`);
         h.step();
-        h.runUntil(() => !u.skill._begin, 3);   // (after its begin clip: skills.js _beginCast)
+        h.runUntil(() => !u.skill._begin && !u.skill._spell && !(u.skill.spec.modsAfterCast && u.skill._castStage), 3);   // (after its begin clip: skills.js _beginCast)
         assert.ok(u.skill.active, `${tag}: running`);
       }
       assert.ok(sameSet(new Set(u.rangeKeys), want), `${tag}: the attack tiles (${u.rangeKeys.length} vs ${want.size})`);
@@ -355,9 +355,9 @@ test('信仰搅拌机 SPT-Y "攻击距离+1（部分技能不受此影响）": S
     const tag = `S${skillIndex + 1} ${mid}`;
     assert.ok(sameSet(new Set(u.rangeKeys), keysOf(C[id].rangeGrid, u, plus)), `${tag}: before the cast 2-2${plus ? ' + 1' : ''}`);
     assert.ok(sameSet(new Set(u.baseRangeKeys), keysOf(C[id].rangeGrid, u, plus)), `${tag}: the initial range`);
-    assert.ok(u.skill.activate('test', { free: true }), `${tag}: cast`);
+    assert.ok(castNow(u.skill, 'test', { free: true }), `${tag}: cast`);
     h.step();
-    h.runUntil(() => !u.skill._begin, 3);   // (after its begin clip: skills.js _beginCast)
+    h.runUntil(() => !u.skill._begin && !u.skill._spell && !(u.skill.spec.modsAfterCast && u.skill._castStage), 3);   // (after its begin clip: skills.js _beginCast)
     const want = skillIndex === 2 ? keysOf(C[id].skills[2].rangeGrid, u, 0) : keysOf(C[id].rangeGrid, u, plus);
     assert.equal(u.rangeKeys.length, want.size, `${tag}: ${want.size} tiles while it runs`);
     assert.ok(sameSet(new Set(u.rangeKeys), want), `${tag}: the tiles`);
@@ -384,7 +384,7 @@ test('S3 counter of 信仰搅拌机 with SPT-Y reaches 3-13 only: an enemy on th
   });
   const u = h.unit(id);
   h.step();
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   h.step();
   const e = h.enemy('enemy_far');
   assert.ok(!u.rangeKeySet.has(tileKey(e)), 'the +1 tile is outside S3');
@@ -399,7 +399,7 @@ test('荒芜拉普兰德 S1 慵怠者悲鸣 (no rangeId, no 攻击范围 text): 
     const h = makeBattle({ units: [{ chessId: id, row: 10, col: 5, dir: 'RIGHT', skillIndex: 0 }], autoFinish: false, timeLimit: 30 });
     const u = h.unit(id);
     h.step();
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     h.step();
     assert.ok(u.skill.active);
     assert.equal(u.rangeKeys.length, C[id].rangeGrid.length, 'her own shot keeps her range');

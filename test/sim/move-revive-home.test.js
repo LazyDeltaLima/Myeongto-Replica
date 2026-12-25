@@ -7,7 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 
 const ULPIA = 'chess_char_5_05_a';
 const DUMMY = { enemy_anchor_dummy: enemyRec({ key: 'enemy_anchor_dummy', hp: 1e9, speed: 0, mass: 0, atk: 0 }) };
@@ -27,7 +27,7 @@ function movedByS3({ items } = {}) {
   h.spawn('enemy_anchor_dummy', { pos: [10, 7] });
   h.step();
   u.skill.gainSp(999, 'test');
-  if (!u.skill.active) assert.ok(u.skill.activate('test'), 'S3 cast');
+  if (!u.skill.active) assert.ok(castNow(u.skill, 'test'), 'S3 cast');
   h.castDone(u);
   assert.ok(u.alive && u.skill.active, 'S3 runs');
   const landed = [u.tileR, u.tileC];

@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { makeBattle, enemyRec } from './helpers/battleHarness.js';
+import { makeBattle, enemyRec, castNow } from './helpers/battleHarness.js';
 import { diyRecord } from '../shared/diy.js';
 import { COLS } from '../server/sim/constants.js';
 
@@ -35,7 +35,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     const h = arena(1);
     const u = h.unit(1);
     h.spawn('enemy_post', { pos: [10, 5] });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.run(0.5);
     assert.ok(slashing(u), 'slashing');
     assert.equal(h.b.applyStatus(u, 'stun', { duration: 2 }), false, 'stun refused');
@@ -53,7 +53,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     const u = h.unit(1);
     h.spawn('enemy_post', { pos: [10, 5] });
     const dur = recOf({ sk: 1 }).skill.duration;
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     assert.equal(u.form, 'vanish', 'gone while she slashes: a model form (render/units.js FORMS)');
     h.runUntil(() => !slashing(u), 10);
     const landed = h.b.time;
@@ -75,7 +75,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     h.spawn('enemy_post', { pos: [10, 6] });
     let n = 0, last = null;
     h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes('chen3S2')) { n++; last = c.target; } });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.runUntil(() => n >= 3, 5);
     assert.equal(last, a, 'the nearest first');
     h.b.dealDamage(null, a, { amount: 1e12, type: 'true' }); // someone else's kill
@@ -94,7 +94,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     const t0 = h.b.time, frame = () => Math.round((h.b.time - t0) * 30);
     h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes('chen3S2')) { hits.push({ f: frame(), target: c.target }); during(h, hits, es); } });
     h.b.on('deploy', (c) => { if (c.unit === u) landed = frame(); });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     return { h, u, es, hits, run: () => { h.runUntil(() => landed != null, 12); return landed; } };
   };
 
@@ -162,7 +162,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     const u = h.unit(1);
     h.spawn('enemy_post', { pos: [10, 5] });   // in front of her: her own range and the S3 range
     const t0 = h.b.time;
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     const swings = [], dmg = [];
     h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.attackId) dmg.push({ id: c.dmg.attackId, t: h.b.time, skill: !!c.dmg.isSkill, tags: c.dmg.tags ?? [] }); });
     let qi = null;
@@ -195,7 +195,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     for (let i = 0; i < 6 * 30; i++) {
       h.step();
       for (const e of h.eventsOf('swing')) if (e[1] === u.id && !swings.some((x) => x.e === e)) swings.push({ e, t: h.b.time });
-      if (t0 == null && swings.length) { u.skill.activate('manual', { free: true }); t0 = h.b.time; }   // right after a Default swing starts
+      if (t0 == null && swings.length) { castNow(u.skill, 'manual', { free: true }); t0 = h.b.time; }   // right after a Default swing starts
     }
     const after = swings.filter((w) => w.t > t0 + 1e-9);
     assert.ok(after.length, 'she attacked in S3');
@@ -208,7 +208,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     const h = arena(2);
     const u = h.unit(1);
     h.spawn('enemy_post', { pos: [10, 5] });
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     h.runUntil(() => u.skill.active && u.swing, 5);
     h.runUntil(() => !u.skill.active || (u.swing == null && u.atkCd > 0.3), 30);
     // end it in the middle of an S3 swing
@@ -227,7 +227,7 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
     h.spawn('enemy_post', { pos: [10, 6] });   // in the S3 range, outside her own (Default range)
     h.step();
     assert.ok(!u.rangeKeySet.has(10 * COLS + 6), 'her own range before the cast');
-    u.skill.activate('manual', { free: true });
+    castNow(u.skill, 'manual', { free: true });
     const qi = () => h.eventsOf('fx').some((e) => e[1] === 'chen3Qi' && e[4].id === u.id);
     let hits = 0;
     h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.attackId && !(c.dmg.tags ?? []).includes('chen3Qi')) hits++; });
@@ -398,7 +398,7 @@ test('S3 automatic cast (maintainer decision 2026-10-11, AutoChessBattleTrigger.
     assert.equal(u.skill.rule, 'DEFAULT');
     assert.equal(u.skill.triggerGrid?.length, 8, 'the 3-12 box');
     u.skill.gainSp(999);
-    const cast = h.runUntil(() => u.skill.activations > 0, 1);
+    const cast = h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 1);
     assert.equal(cast, casts, `${key} at ${pos}`);
     assert.equal(h.b.errors.length, 0);
   }

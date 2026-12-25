@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { makeBattle, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, checkInvariants, spellNow } from '../helpers/battleHarness.js';
 import { PROTECT, holdProtect } from '../../server/sim/content/kits/shared/tier1.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 
@@ -20,6 +20,7 @@ function utage() {
   const h = makeBattle({ units: [{ chessId: 'chess_char_1_18_b', row: 9, col: 5 }], autoFinish: false, timeLimit: 60, seed: 3 });
   h.step();
   const u = h.unit('chess_char_1_18_b');
+  spellNow(u.skill);
   u.hp = u.s.maxHp * 0.2;
   h.step();
   return { h, u, dr: ds.rawChess('chess_char_1_18_b').talents.filter((t) => t.index !== -1)[0].bb.damage_resistance };

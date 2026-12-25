@@ -61,8 +61,8 @@ export default {
           // the blast (skchr_amiya3_2's S2Attack, a MeleeAttack) takes its enemies as its cast starts (`_selectTargetTiming` 0) and
           // strikes those still alive on the clip's OnAttack — one that came into her range meanwhile is not hit, one that left
           // it is; none of them left, it strikes nobody and the skill goes on (`_allowNoTarget`). 공식 클라에서 확인.
-          // [ASSUMED·not yet checked against the client: S2Attack is the sequence's second ability, cast as its first (SwitchMode,
-          // a buff ability without a clip) ends — taken here in the frame of the skill's cast]
+          // S2Attack is the sequence's second ability, cast a frame after the spell of its first (SwitchMode); its enemies are
+          // taken in that spell's frame here [ASSUMED·engine: onStart comes with the spell, one frame before]
           onStart({ battle, unit, skill }) {
             const foes = battle.enemiesInKeys(unit.rangeKeys, unit, AIR);
             for (const e of battle.blockedTargets(unit, AIR)) if (!foes.includes(e)) foes.push(e);
@@ -75,7 +75,7 @@ export default {
             let n = 0;
             for (const e of foes) {
               if (!e.alive) continue;
-              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill'] });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill'], k: [] });   // (its sound is the skill's own cue, not the mode's attack impact)
               n++;
               if (e.alive && dur > 0) battle.addBuff(e, { key: DEBUFF, source: unit, duration: dur, refresh: 'replace', mods: { aspd, moveMul: Math.max(0, 1 + move) }, visible: true, tags: ['skill'] });
             }

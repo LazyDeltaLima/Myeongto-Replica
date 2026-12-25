@@ -47,7 +47,7 @@ test('a PASSIVE ON_DEPLOY skill with a duration runs as its window: the skill on
   const bad = [], seen = [];
   for (const [label, unit, s] of all) {
     const h = makeBattle({ timeLimit: 120, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, row: 9, col: 5, ...unit }] });
-    h.step();
+    h.step(2);   // (its buffs come with the spell, a frame after the deployment casts it)
     const u = h.unit(1);
     const sk = u.skill;
     if (sk?.id !== s.skillId) { bad.push(`${label}: fielded ${sk?.id}`); continue; }

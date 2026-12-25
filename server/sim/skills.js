@@ -90,9 +90,11 @@ import { BLOCK_SKILL_TICK, COLS, MIN_ANIM_SCALE, TICK } from './constants.js';
  * A content trigger range (addTriggerRange): its entries are ally units, tile-key lists or `{ keys, profile }`.
  * @typedef {(battle: Battle, unit: Unit) => Iterable<any> | null | undefined} TriggerRangeFn — any: entries of three shapes told apart field by field (_extraTriggerSatisfied)
  * A `castHolds` / instant cast's stages (_tickCast, _strikeCast); `late` / `seq`: its place in the coroutine turn (battle/hooks.js _runScheduled).
- * @typedef {{ strikeAt: number | null, endAt: number, late: boolean, seq: number, instant?: boolean, loose?: boolean, cut?: boolean }} CastStage
+ * @typedef {{ strikeAt: number | null, endAt: number, late: boolean, seq: number, instant?: boolean, loose?: boolean, cut?: boolean, buffAt?: number }} CastStage
  * A 'state' cast playing its begin clip (_beginCast).
  * @typedef {{ until: number, reason: string, free: boolean, late: boolean, seq: number }} BeginCast
+ * A timed skill cast whose buff ability waits for its spell (_awaitSpell).
+ * @typedef {{ until: number, reason: string, late: boolean, seq: number }} SpellWait
  * The ctx a SkillSpec callback gets (header): the battle, the unit, the skill, its blackboard and the call's own fields.
  * @typedef {{ battle: Battle, unit: Unit, skill: SkillRuntime, bb: Record<string, any>, [key: string]: any }} SkillCtx — any: a kit's blackboard and its call fields are read field by field across the kits
  */
@@ -173,6 +175,8 @@ export class SkillRuntime {
     else if (this.autoReplace) this.rule = 'DEFAULT';   // (its prefab's trigger, or the attack: _replaceTick, onAboutToAttack)
     /** @type {BeginCast | null} */
     this._begin = null;           // a 'state' cast playing its begin clip before the skill starts: { until, reason, free } (_beginCast)
+    /** @type {SpellWait | null} */
+    this._spell = null;           // a timed skill cast whose buffs come with its ability's spell: not `active` yet (_awaitSpell)
     /** @type {{ reason: string } | null} */
     this._replace = null;         // a 'replace' cast waiting for the unit's next attack: { reason }
     if (this.kind === 'passive') this.baseSpCost = 0;
@@ -271,6 +275,15 @@ export class SkillRuntime {
 
   get isTimed() { return this.kind === 'duration' || this.kind === 'ammo' || this.kind === 'toggle'; }
 
+  /** A timed skill that runs, or is cast and waits for its spell (_awaitSpell): not castable, its SP held. */
+  get running() { return this.isTimed && (this.active || !!this._spell); }
+
+  /** The skill is on, or cast and waiting for its spell: the client's `isAffecting` from ON_SKILL_START on, what a 'skillCast' listener asks. A passive is not. */
+  get inUse() { return this.kind !== 'passive' && (this.active || !!this._spell); }
+
+  /** The running skill's own mods, range and attack are on: not before the buff that ends a sequence group (`modsAfterCast`). */
+  get modsOn() { return this.active && !this._castLost; }
+
   /** @param {Record<string, unknown>} [extra] @returns {SkillCtx} */
   _ctx(extra) { return { battle: this.battle, unit: this.unit, skill: this, bb: this.bb, ...extra }; }
 
@@ -297,7 +310,7 @@ export class SkillRuntime {
    * @param {number} total
    */
   setSpTotal(total) {
-    if (this.noSkill || this.kind === 'passive' || (this.active && this.isTimed) || !Number.isFinite(total)) return;
+    if (this.noSkill || this.kind === 'passive' || this.running || !Number.isFinite(total)) return;
     this.sp = 0;
     this.charges = 0;
     this.gainSp(Math.max(0, total), 'init', true);
@@ -327,6 +340,7 @@ export class SkillRuntime {
     this.nextCastAt = -Infinity;
     this._replace = null;
     this._begin = null;
+    this._spell = null;
     /** @type {CastStage | null} */
     this._castStage = null;
     /** @type {number} */
@@ -408,7 +422,7 @@ export class SkillRuntime {
   /** @param {number} amount @param {string} [reason] @param {boolean} [silent] @param {{ ignoreLock?: boolean }} [opts] */
   gainSp(amount, reason = 'time', silent = false, { ignoreLock = false } = {}) {
     if (this.noSkill || this.kind === 'passive' || !(amount > 0)) return 0;
-    if (this.active && this.isTimed && reason !== 'init' && !ignoreLock) return 0;
+    if (this.running && reason !== 'init' && !ignoreLock) return 0;
     // an instant cast's ability holds the recoveries (`SpController._RecoverMp` unforced: time, attack, hurt) and the unforced
     // gifts alike (_spHeld)
     if (reason !== 'init' && !ignoreLock && this._spHeld()) return 0;
@@ -454,7 +468,7 @@ export class SkillRuntime {
    */
   _spHeld() {
     if (this.cast?.spAffect) return false;
-    if (this.active && this.isTimed) return true;
+    if (this.running) return true;
     const u = this.unit;
     if (u.atkCastSkill) return true;
     if (this._castStage?.loose) return true;   // (the ability waits before its spell: _instantStrike)
@@ -491,6 +505,7 @@ export class SkillRuntime {
     if (this.noSkill) return;
     if (this.kind !== 'passive' && this.sp > this.spCost) this._normalize();
     if (this._begin) { this._tickBegin(); return; }
+    if (this._spell) { this._tickSpell(); return; }
     if (this._castStage?.instant || (this._castStage && this.active)) this._tickCast();   // (an instant skill itself has ended)
     if (this.active && this.kind !== 'passive') {
       if (this.spec.onTick) this._call('onTick', { dt });
@@ -520,7 +535,7 @@ export class SkillRuntime {
     const due = this._replaceTick();
     if (!u.canAct) return;
     if (!this.ready || u.s.flags.silence || u.s.flags.skillLock) return;
-    if (this.active && this.isTimed) return;
+    if (this.running) return;
     // a MANUAL skill is cast by the automatic operations only (Battle._autoTriggerPass → autoTrigger)
     if (this.autoOp) return;
     // a cast "next attack" still waits for its attack: another charge now would be spent on the same attack
@@ -884,7 +899,7 @@ export class SkillRuntime {
   get canAutoCast() {
     const u = this.unit;
     if (!u.alive || !u.deployed || u.hidden || !u.canAct || this._born()) return false;
-    if (!this.ready || u.s.flags.silence || u.s.flags.skillLock || (this.active && this.isTimed) || this.pending) return false;
+    if (!this.ready || u.s.flags.silence || u.s.flags.skillLock || this.running || this.pending) return false;
     return this.isTimed || !!this.spec.attack || this.battle.time >= this.nextCastAt - 1e-9;
   }
 
@@ -1013,7 +1028,7 @@ export class SkillRuntime {
   onAboutToAttack() {
     if (this.autoCast) return false;   // (cast on its own tick: _trigCast)
     if (!this.ready || this.unit.s.flags.silence || this.unit.s.flags.skillLock) return false;
-    if (this.active && this.isTimed) return false;
+    if (this.running) return false;
     if (this.rule === 'TAKE_DAMAGE' || this.rule === 'NEVER' || TICK_RULES.has(this.rule)) return false;
     if (this.autoOp || this.pending) return false;   // (a MANUAL skill: the automatic operations — autoTrigger)
     // (a skill read from the client: its skill ability's cooldown and action hold the next cast — _paceInstant)
@@ -1028,13 +1043,13 @@ export class SkillRuntime {
   /** TAKE_DAMAGE trigger + INCREASE_WHEN_TAKEN_DAMAGE SP. */
   onDamaged() {
     if (this.noSkill) return;
-    if (this.spType === 'hurt' && !(this.active && this.isTimed)) this.gainSp(1, 'hurt');
+    if (this.spType === 'hurt' && !this.running) this.gainSp(1, 'hurt');
     if (this.rule !== 'TAKE_DAMAGE') return;
     // the hit casts at once, outside the 0.2 s passes: the client's `AutoChessBattleTrigger._OnUnitBorn` gives a
     // TAKE_DAMAGE (12) character the buff `autochess_trigger_skill[on_take_damage]`, whose ON_TAKE_DAMAGE node triggers the
     // skill (`_checkBeforeTrigger`); a hit the cast could not use is still seen by the next pass (_hurt)
     if (this.autoOp) this._hurt = true;
-    if (this.ready && !this.pending && !(this.active && this.isTimed) && this.unit.canAct && !this.unit.s.flags.silence && !this.unit.s.flags.skillLock && !this._born()) this.activate('TAKE_DAMAGE');
+    if (this.ready && !this.pending && !this.running && this.unit.canAct && !this.unit.s.flags.silence && !this.unit.s.flags.skillLock && !this._born()) this.activate('TAKE_DAMAGE');
   }
 
   /**
@@ -1090,7 +1105,7 @@ export class SkillRuntime {
     if (this.noSkill || this.kind === 'passive') return false;
     if (this._begin) return false;   // (a cast still plays its begin clip)
     if (!free && !this.ready) return false;
-    if (this.active && this.isTimed) return false;
+    if (this.running) return false;
     const u = this.unit;
     if (!u.alive || !u.deployed) return false;
     this.activations++;
@@ -1158,25 +1173,27 @@ export class SkillRuntime {
   }
 
   /** The place in the coroutine turn of the cast's wait (0: it waits for nothing). */
-  get waitSeq() { return this._begin?.seq ?? this._castStage?.seq ?? 0; }
+  get waitSeq() { return this._begin?.seq ?? this._spell?.seq ?? this._castStage?.seq ?? 0; }
 
   /** Whether a stage of the cast is due now, in this part of the coroutine turn (battle/hooks.js _runScheduled). @param {boolean} late */
   waitDue(late) {
     const now = this.battle.time + 1e-9;
-    if (this._begin) return this._begin.late === late && this._begin.until <= now;
+    const w = this._begin ?? this._spell;
+    if (w) return w.late === late && w.until <= now;
     const c = this._castStage;
-    return !!c && c.late === late && (c.strikeAt ?? c.endAt) <= now;
+    return !!c && c.late === late && (c.strikeAt ?? c.buffAt ?? c.endAt) <= now;
   }
 
   /**
-   * A wait of the cast is over: its begin clip's (the skill starts), or a stage's of its skill ability (_strikeCast). The ability does
+   * A wait of the cast is over: its begin clip's (the skill starts), its buff ability's (its buffs come on), or a stage's of its skill ability (_strikeCast). The ability does
    * not ask about its owner's state then (`AbilityStandard._DoCast`): a stun that came after the unit's tick of this step cuts
    * nothing before the next one (_tickBegin, _tickCast); leaving the field ends its coroutines (`Entity.OnFinish`).
    */
   resumeCast() {
     const u = this.unit;
-    if (!u.alive || !u.deployed) { this._begin = null; this._castStage = null; return; }
+    if (!u.alive || !u.deployed) { this._begin = null; this._spell = null; this._castStage = null; return; }
     const g = this._begin;
+    if (!g && this._spell) { const { reason } = this._spell; this._spell = null; this._startTimed(reason); return; }
     if (!g) { this._strikeCast(); return; }
     this._begin = null;
     this._spend(g.free);
@@ -1189,12 +1206,8 @@ export class SkillRuntime {
     const u = this.unit;
     const b = this.battle;
     if (this.isTimed) {
-      this.active = true;
-      this.timeLeft = this.kind === 'duration' ? Math.max(0.01, this.duration) : (this.kind === 'ammo' && this.duration > 0 ? this.duration : Infinity);
-      this.ammoLeft = this.kind === 'ammo' ? Math.max(1, this.ammo) : 0;
-      this.ammoMax = this.ammoLeft;
-      this.ammoRecovered = 0;
-      this._applyMods();
+      if (/** @type {number} */ (this.cast?.buff) > 0 && !this.spec.ownBegin) { this._awaitSpell(reason, begun); return true; }
+      this._timedOn();
     } else {
       // instant / charges
       this.active = true;
@@ -1222,26 +1235,12 @@ export class SkillRuntime {
     // (a cast that goes out as the unit's next attack: as that attack starts — ai.js updateAlly)
     if (this.pending) this._attackCast = reason;
     else this._castStarts(reason);
+    if (this.isTimed) { this._timedRuns(reason, true); return true; }
     this._call('onStart', { reason });
     this._castSucceeds(reason);
     if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
     b._buffCheck(u);   // OnSkillStart (battle/status.js _buffCheck)
-    // bullets added in skillStart (拉特兰's round(ammo × (0.05 + 0.015 × layers)), 逃犯引渡手续, talents): the bar's full mark
-    // (community report #35: the extra bullets sat above a full bar until fewer than the base count were left)
-    if (this.active && this.ammoLeft > this.ammoMax) this.ammoMax = this.ammoLeft;
-    // a timed skill whose kit says so enters the Skill state of its CastSkill the same way: no attack until its skill clip's
-    // action ends (森蚺 S3's Hensin; `_paceInstant` below, docs/rules/sim.md 「즉발 스킬의 시전」)
-    if (this.spec.castHolds && this.isTimed && this.active && this.cast?.mode === 'state' && this.cast.time != null && this.cast.dur > 0) {
-      const t = this.castTiming();
-      this._enterSkillState(t);
-      this._durationFrom = b.time + t.action;
-      this._castLost = false;
-      if (this.spec.onStrike || this.spec.onCastEnd) this._castStage = this._stage(t);
-    } else if (this.isTimed && this.active) {
-      this._call('onStrike');
-      if (this.active) this._call('onCastEnd');
-    }
-    if (!this.isTimed && !this.pending) {
+    if (!this.pending) {
       const n = this.activations;
       this.end('instant');
       // (a cast onEnd opened again owns its own gap)
@@ -1250,6 +1249,99 @@ export class SkillRuntime {
       else this._sendOff();
     }
     return true;
+  }
+
+  /**
+   * A timed skill cast whose skill ability is a buff ability (data `cast.buff`): the ability is cast now and puts the skill's
+   * buffs on with its spell, `cast.buff` frames later (`ActiveBuffAbility.OnWaitForPreDelay` → `DoOnSpellStart`, whose
+   * `Ability.UpdateCooldown` starts the lifetime there), in the coroutine turn (resumeCast). Until then the unit swings and
+   * strikes with its old profile, the skill is not `active`, and it is `running`: no other cast, no SP. The cast's own events — the
+   * hooks 'skillCast' and 'skillSucceed', the view's 'skill' on, the Skill state that cuts the swing — are now; the mods, `onStart`,
+   * 'skillStart' and the time are the spell's (_startTimed). docs/rules/sim.md 「지속형 스킬의 버프는 주문에 붙는다」.
+   * @param {string} reason @param {boolean} begun
+   */
+  _awaitSpell(reason, begun) {
+    const u = this.unit;
+    const b = this.battle;
+    const c = /** @type {NonNullable<SkillRuntime['cast']>} */ (this.cast);
+    const wait = c.buff * TICK;
+    if (c.mode === 'state' && /** @type {number} */ (u.bornUntil) > b.time) u.bornUntil = b.time;
+    if (!begun) this._evOn(reason, wait + (c.next ? TICK : 0));
+    u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
+    this._enterBuffState();
+    if (c.mode !== 'replace' && c.time != null) castFace(b, u, c, this);
+    if (this._holdsState()) this._enterSkillState({ action: wait + this.castTiming().action });
+    this._spell = { until: b.time + wait, reason, late: b._inTurn, seq: b.turnSeq() };
+    b.awaitCast(this);
+    this._castStarts(reason);
+    this._castSucceeds(reason);
+  }
+
+  /** The wait for the spell, in the unit's tick: a stun, freeze or sleep ends the Skill state and its ability with it — the skill is lost. */
+  _tickSpell() {
+    const u = this.unit;
+    if (u.canAct || this.cast?.mode !== 'state') return;   // (an ability cast outside the Skill state runs on)
+    u.skillStateUntil = this.battle.time;
+    this.dropSpell('interrupted');
+  }
+
+  /** The cast ends before its spell (_tickSpell, or its unit leaves the field): no buff came on, and the skill is over. @param {string} reason */
+  dropSpell(reason) {
+    if (!this._spell) return;
+    const u = this.unit;
+    const b = this.battle;
+    this._spell = null;
+    b._ev(['skill', u.id, 0]);
+    if (b._hooks.skillEnd) b.emit('skillEnd', { unit: u, skill: this, reason });
+  }
+
+  /** The spell of a timed skill's buff ability (_awaitSpell). @param {string} reason */
+  _startTimed(reason) {
+    this._timedOn();
+    this._timedRuns(reason, false);
+  }
+
+  /** A timed skill whose kit has a clip ability hold the unit in its CastSkill's Skill state (`castHolds`). */
+  _holdsState() {
+    const c = this.cast;
+    return !!this.spec.castHolds && this.isTimed && c?.mode === 'state' && c.time != null && /** @type {number} */ (c.dur) > 0;
+  }
+
+  /** A timed skill's buffs come on: it is `active`, its time and bullets start, its mods are applied (`modsAfterCast`: _strikeCast). */
+  _timedOn() {
+    this.active = true;
+    this.timeLeft = this.kind === 'duration' ? Math.max(0.01, this.duration) : (this.kind === 'ammo' && this.duration > 0 ? this.duration : Infinity);
+    this.ammoLeft = this.kind === 'ammo' ? Math.max(1, this.ammo) : 0;
+    this.ammoMax = this.ammoLeft;
+    this.ammoRecovered = 0;
+    this._castLost = !!this.spec.modsAfterCast && this._holdsState();
+    if (!this._castLost) this._applyMods();
+  }
+
+  /** The rest of a timed skill's start: the kit's `onStart`, the hook 'skillStart', its clip's stages. @param {string} reason @param {boolean} cast its ability is cast now */
+  _timedRuns(reason, cast) {
+    const u = this.unit;
+    const b = this.battle;
+    this._call('onStart', { reason });
+    if (cast) this._castSucceeds(reason);
+    if (b._hooks.skillStart) b.emit('skillStart', { unit: u, skill: this, reason });
+    b._buffCheck(u);   // OnSkillStart (battle/status.js _buffCheck)
+    // bullets added in skillStart (拉特兰's round(ammo × (0.05 + 0.015 × layers)), 逃犯引渡手续, talents): the bar's full mark
+    // (community report #35: the extra bullets sat above a full bar until fewer than the base count were left)
+    if (this.active && this.ammoLeft > this.ammoMax) this.ammoMax = this.ammoLeft;
+    if (!this.active) return;
+    // a timed skill whose kit says so enters the Skill state of its CastSkill the same way: no attack until its skill clip's
+    // action ends (森蚺 S3's Hensin; `_paceInstant` below, docs/rules/sim.md 「즉발 스킬의 시전」)
+    if (this._holdsState()) {
+      const t = this.castTiming();
+      const gap = this.cast?.next ? TICK : 0;   // (its clip's ability is the sequence group's next: cast as the buff ability ends)
+      this._enterSkillState({ action: t.action + gap });
+      this._durationFrom = b.time + t.action;
+      if (this.spec.onStrike || this.spec.onCastEnd || this.spec.durationAfterCast) this._castStage = this._stage(t, gap);
+    } else {
+      this._call('onStrike');
+      if (this.active) this._call('onCastEnd');
+    }
   }
 
   /**
@@ -1276,13 +1368,13 @@ export class SkillRuntime {
   /**
    * The stages of a cast timed `t` that starts now: its strike in whole frames, one at the least — an event's in the step after the
    * late tick that brings it, a wait's `stopSteps` coroutine turns on —, its action's end.
-   * @param {{ action: number, strike: number, event?: boolean }} t
+   * @param {{ action: number, strike: number, event?: boolean }} t @param {number} [gap] s before its ability is cast
    * @returns {CastStage}
    */
-  _stage(t) {
+  _stage(t, gap = 0) {
     const b = this.battle, late = !!t.event || b._inTurn;
     b.awaitCast(this);
-    return { strikeAt: b.time + (t.event ? Math.max(TICK, t.strike) : stopSteps(t.strike) * TICK), endAt: b.time + t.action, late, seq: b.turnSeq() };
+    return { strikeAt: b.time + gap + (t.event ? Math.max(TICK, t.strike) : stopSteps(t.strike) * TICK), endAt: b.time + gap + t.action, late, seq: b.turnSeq() };
   }
 
   /** The view's skill off of an instant cast whose effect has come or been lost. */
@@ -1513,10 +1605,7 @@ export class SkillRuntime {
       if (!this.spec.castCarriesOn) {
         this._castStage = null;
         this._sendOff();
-        if (this.spec.modsAfterCast) {
-          this._castLost = true;
-          this._removeMods();
-        }
+        if (c.buffAt != null) this._durationFrom = c.endAt;
         if (this.spec.durationFromCastWhenCut) this._durationFrom = 0;
         return;
       }
@@ -1555,8 +1644,16 @@ export class SkillRuntime {
       this._call('onStrike');
       if (!this.active || this._castStage !== c) return;
     }
-    if (now >= c.endAt) {
+    if (c.buffAt == null && now >= c.endAt && this.spec.durationAfterCast) {
+      // the sequence group casts its buff ability now: the buffs, and with them the time, come with its spell a frame later
+      c.buffAt = this.battle.time + TICK;
+      this._durationFrom = Infinity;
+      return;
+    }
+    if (now >= (c.buffAt ?? c.endAt)) {
       this._castStage = null;
+      if (c.buffAt != null) this._durationFrom = 0;
+      if (this._castLost) { this._castLost = false; this._applyMods(); }
       this._call('onCastEnd');
     }
   }
@@ -1680,7 +1777,7 @@ export class SkillRuntime {
       this.pending = false;
       this.end('instant');
     }
-    if (this.spType === 'attack' && !skillAttack && !(this.active && this.isTimed)) this.gainSp(1, 'attack');
+    if (this.spType === 'attack' && !skillAttack && !this.running) this.gainSp(1, 'attack');
   }
 
   /**
@@ -1776,13 +1873,13 @@ export class SkillRuntime {
 
   /** The attack override to use for the next attack, or null. */
   attackOverride() {
-    if (!this.active || this._castLost) return null;
+    if (!this.modsOn) return null;
     if (this.isTimed || this.kind === 'passive') return this.spec.attack || null;
     return this.pending ? (this.spec.attack || null) : null;
   }
 
   targetingOverride() {
-    if (!this.active || !this.spec.targeting) return null;
+    if (!this.modsOn || !this.spec.targeting) return null;
     if (!this.isTimed && this.kind !== 'passive' && !this.pending) return null;
     return this.spec.targeting;
   }

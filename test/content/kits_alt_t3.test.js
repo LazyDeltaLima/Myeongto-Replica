@@ -3,7 +3,7 @@
 // elite (Lv7) chess with its own blackboard; non-default modules that change behaviour are exercised too.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { skillSpecSource } from '../../server/sim/content/index.js';
 import { effectiveProfile, attackTiming } from '../../server/sim/ai.js';
@@ -102,7 +102,7 @@ test('3_01 能天使 S1 冲锋模式: next attack = times shots × atk_scale; S2
     const u = h.unit(id);
     assert.equal(u.skill.kind, 'instant');
     assert.equal(u.skill.spType, 'attack');
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30), 'cast after spCost attacks');
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30), 'cast after spCost attacks');
     h.run(1);
     const sk = atkHits(h, u, true);
     assert.equal(sk.length, b1.times, 'one 3-shot burst');
@@ -161,7 +161,7 @@ test('3_02 断崖 S1 多导向散射弹丸: next attack hits max_target enemies 
     const h = makeBattle({ defs: { enemies: { enemy_e1: dummy('enemy_e1'), enemy_e2: dummy('enemy_e2'), enemy_e3: dummy('enemy_e3'), enemy_e4: dummy('enemy_e4') } }, timeLimit: 60, hooks: ['damaged', 'attack'], captureNoisy: true,
       units: [U(id, 'skchr_ayer_1', 10, 4)], enemies: [{ key: 'enemy_e1', pos: [10, 5] }, { key: 'enemy_e2', pos: [9, 5] }, { key: 'enemy_e3', pos: [11, 5] }, { key: 'enemy_e4', pos: [10, 6] }] });
     const u = h.unit(id);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 40));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 40));
     // (cast as the swing starts; the attack strikes at the clip's damage frame — ai.js attackTiming)
     assert.ok(h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u && c.isSkill), 5));
     h.run(0.5);
@@ -368,6 +368,7 @@ test('3_05 斯卡蒂 S1 迅捷打击·γ型 ATK/ASPD; S2 跃浪击 ATK + for `du
     const v = g.unit(id);
     g.step();
     assert.equal(v.skill.kind, 'duration');
+    spellNow(v.skill);
     assert.equal(v.skill.active, true);
     assert.equal(v.skill.charges, 0);
     assert.equal(v.skill.ready, false);
@@ -392,6 +393,7 @@ test('3_05 斯卡蒂 S1 迅捷打击·γ型 ATK/ASPD; S2 跃浪击 ATK + for `du
     assert.equal(v.skill.activations, 1, 'DRE-Y in-place revival does not deploy or restart S2');
     if (v.alive) g.b.retreat(v);
     assert.ok(g.b.redeploy(v, { free: true }));
+    spellNow(v.skill);
     approx(v.skill.timeLeft, b2.duration);
     assert.equal(v.skill.activations, 2);
     approx(v.s.atk, v.base.atk * (1 + b2.atk + own), 1e-6, 'every deployment');
@@ -424,6 +426,7 @@ test('3_06 菲莱 S1 灵河护佑 (TAKE_DAMAGE): HP +, clears her element gauges
     fill(u);
     assert.equal(u.skill.active, false, 'waits for a hit');
     h.b.dealDamage(e, u, { type: 'phys', amount: 10 });
+    spellNow(u.skill);
     assert.equal(u.skill.active, true);
     approx(u.s.maxHp, u.base.maxHp * (1 + b.max_hp));
     assert.equal(u.elem.burn, 0, 'element cleared');
@@ -486,7 +489,7 @@ test('3_09 海霓 S1 迷惑性洋流图: next attack ×atk_scale on max_target e
     const h = makeBattle({ defs: { enemies: Object.fromEntries(keys.map((k) => [k, dummy(k)])) }, timeLimit: 60, hooks: ['damaged', 'attack'], captureNoisy: true,
       units: [U(id, 'skchr_haini_1', 10, 4)], enemies: keys.map((k, i) => ({ key: k, pos: [9 + (i % 3), 5 + Math.floor(i / 3)] })) });
     const u = h.unit(id);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 60));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 60));
     h.run(1);
     const atk = h.hooksOf('attack').find((c) => c.attacker === u && c.isSkill);
     assert.equal(atk.targets.length, b.max_target);
@@ -512,7 +515,7 @@ test('3_10 松果 S1 RMA长钉 (charges): an immediate extra shot ×atk_scale ig
     h.run(1);
     const n0 = h.hooksOf('attack').length;
     fill(u);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 5));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 5));
     // the skill shot goes out as the 0.2 s automatic operation casts it (kit forceAttack), her normal attacks go on.
     // [ASSUMED] the data's cast.mode 'state' (CastSkill _switchToState 1: the Skill_1 clip would hold her attacks) is not
     // applied: the kit's shot is an attack override (spec.attack), which SkillRuntime._paceInstant leaves to the kit
@@ -528,7 +531,7 @@ test('3_10 松果 S1 RMA长钉 (charges): an immediate extra shot ×atk_scale ig
     approx(plain.amount, u.s.atk * front - 300, 1e-6, 'the ignore is for the skill shot only');
     // every stored charge is used — at least the automatic operations' block apart (BLOCK_SKILL_TICK: 10 passes skipped,
     // the 11th 0.2 s pass ≈ 2.2 s later; AutoChessBattleTrigger._TryTriggerAvailableSkills)
-    assert.ok(h.runUntil(() => u.skill.activations >= d.skill.maxCharges, 15), 'every stored charge is used');
+    assert.ok(h.runUntil(() => u.skill.activations >= d.skill.maxCharges && !u.skill._spell, 15), 'every stored charge is used');
     const casts = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill).map((c) => c.t);
     for (let i = 1; i < casts.length; i++) assert.ok(casts[i] - casts[i - 1] >= 2.2 - 1e-6, `casts ${casts[i - 1]} → ${casts[i]}`);
     done(h);
@@ -542,7 +545,7 @@ test('3_11 雪猎 S1 强力击·β型: next shot ×atk_scale (× trait), 裂云�
     const h = makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d') }, chess: noGarrison(id) }, timeLimit: 60, hooks: ['damaged'], captureNoisy: true,
       units: [U(id, 'skchr_snhunt_1', 10, 4)], enemies: [{ key: 'enemy_d', pos: [10, 6] }] });
     const u = h.unit(id);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30));
     h.run(1);
     const sk = atkHits(h, u, true);
     assert.equal(sk.length, 1);
@@ -573,7 +576,7 @@ test('3_12 瑕光 S1 光芒涌动 (自动触发 ⇒ DEFAULT, charges): next atta
     ally.hp = ally.s.maxHp * 0.6;
     far.hp = far.s.maxHp * 0.3; // outside the 3×3
     fill(u);
-    assert.ok(h.runUntil(() => u.skill.activations >= 1, 5), 'cast with her next attack, no hit needed');
+    assert.ok(h.runUntil(() => u.skill.activations >= 1 && !u.skill._spell, 5), 'cast with her next attack, no hit needed');
     h.runUntil(() => !u.skill.active, 5);
     const sk = atkHits(h, u, true);
     assert.equal(sk.length, 1);
@@ -602,9 +605,10 @@ test('3_12 瑕光 S2 慑敌辉光: ATK +, ground enemies on her tile sleep for t
     assert.ok(h.runUntil(() => u.skill.active, 3));
     assert.equal(h.hooksOf('skillStart').find((c) => c.unit === u).reason, 'TAKE_DAMAGE');
     h.castStrike(u);
-    approx(u.s.atk, u.base.atk * (1 + b.atk));
     assert.ok(e.s.flags.sleep, 'her tile: asleep');
     approx(e.findBuff('sleep').timeLeft, dur - h.b.dt, 0.05, 'for the skill duration');
+    h.castDone(u);   // (the ATK is Switch's, after the clip)
+    approx(u.s.atk, u.base.atk * (1 + b.atk));
     assert.ok(!n.s.flags.sleep, 'next tile: awake');
     h.castDone(u);
     const v = u.s.atk * b['attack@atk_to_hp_recovery_ratio'];
@@ -709,7 +713,7 @@ test('3_17 流星 S1 碎甲击: next attack ×atk_scale and the target DEF − f
     const h = makeBattle({ defs: { enemies: { enemy_d: dummy('enemy_d', { def: 200 }) }, chess: noGarrison(id) }, timeLimit: 60, hooks: ['damaged'], captureNoisy: true,
       units: [U(id, 'skchr_shotst_1', 10, 4)], enemies: [{ key: 'enemy_d', pos: [10, 6] }] });
     const u = h.unit(id);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30));
     assert.ok(h.runUntil(() => atkHits(h, u, true).length > 0, 5));
     h.run(0.3);
     const e = h.enemy('enemy_d');
@@ -759,7 +763,7 @@ test('3_18 忍冬 S1 小施惩戒: next attack + extra arts, +DP as that attack 
     const gdp = gp.dp;
     v.skill.gainSp(v.skill.spCost - v.skill.sp + 0.01, 'test'); // one charge
     assert.equal(v.skill.rule, 'DEFAULT');
-    assert.ok(g.runUntil(() => v.skill.activations === 1, 1), 'rangeId 3-12: an enemy on the skill range (_DefaultTriggerSkill)');
+    assert.ok(g.runUntil(() => v.skill.activations === 1 && !v.skill._spell, 1), 'rangeId 3-12: an enemy on the skill range (_DefaultTriggerSkill)');
     const first = g.b.time;
     g.strike(v);
     approx(gp.dp, gdp + b2.cost);
@@ -771,7 +775,7 @@ test('3_18 忍冬 S1 小施惩戒: next attack + extra arts, +DP as that attack 
     assert.ok(!e1.s.flags.stun, 'not 停顿 before: no stun');
     for (const [i, k] of keys.slice(1).entries()) g.spawn(k, { pos: [[9, 5], [11, 5], [10, 5], [10, 6], [11, 4], [9, 4]][i] });
     v.skill.gainSp(v.skill.spCost + 0.01, 'test', false, { ignoreLock: true });   // (inside her cast: only a forced gift lands)
-    assert.ok(g.runUntil(() => v.skill.activations === 2, 4));
+    assert.ok(g.runUntil(() => v.skill.activations === 2 && !v.skill._spell, 4));
     assert.ok(g.b.time - first >= 2.2 - 1e-6, 'the next automatic cast waits the 10-pass block (≈ 2.2 s)');
     g.strike(v);
     const second = tagged(g, 'vulpisTorture', v).slice(1);
@@ -796,14 +800,14 @@ test('3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field): +DP 
     h.step();
     // not in the pack's first switch (the trigger wants vigil_wolf_t_1_enhance[born_override], made when the switch ends)
     assert.equal(u.skill.activations, 0, 'no cast while the fresh pack is in its switch — rules/sim.md 「비질(伺夜) 늑대 무리의 전환 1초」');
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 1.1), 'no enemy needed');
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1.1), 'no enemy needed');
     assert.equal(w.findBuff(WOLF_BORN), null, 'cast once the switch has ended');
     out(h, u);
     approx(p.dp, dp0 + b.cost);
     assert.equal(w.mem.wolves, 3);
     assert.equal(w.s.blockCnt, 3);
     fill(u);
-    assert.ok(h.runUntil(() => u.skill.activations === 2, 3), 'cast again once the last cast\'s action is over');
+    assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._spell, 3), 'cast again once the last cast\'s action is over');
     out(h, u);
     assert.equal(w.mem.wolves, 3, 'capped');
     approx(p.dp, dp0 + 2 * b.cost);
@@ -818,7 +822,7 @@ test('3_19 伺夜 S1 领袖的呼唤 (自动触发, the pack on the field): +DP 
   assert.equal(u.trait.reinforcement, piece);
   const n0 = piece.mem.shadows, blk = piece.s.blockCnt;
   fill(u);
-  assert.ok(g.runUntil(() => u.skill.activations === 1, 1.1));
+  assert.ok(g.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1.1));
   assert.equal(piece.findBuff(WOLF_BORN), null, 'the piece too: cast once its switch has ended');
   out(g, u);
   assert.equal(piece.mem.shadows, n0 + 1);
@@ -1080,7 +1084,7 @@ test('3_19 伺夜 S2 领袖的馈赠: +DP, its next attack ×atk_scale and the p
     w.hp = w.s.maxHp * 0.5;
     const dp0 = p.dp;
     fill(u);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 3));
     out(h, u);
     approx(p.dp, dp0 + b.cost);
     // (2026-10-21) the client's vigil_wolf_s_2 heals on its Attack's cast on target: nothing at the cast, the gifted bite heals
@@ -1109,7 +1113,7 @@ test('3_19 伺夜 S2 领袖的馈赠: +DP, its next attack ×atk_scale and the p
     const gw = v.trait.reinforcement;
     g.b.addBuff(gw, { key: 'test:hold', flags: { disarm: true } });   // (the gifted bite is the one that kills)
     fill(v);
-    assert.ok(v.skill.activate('test'));
+    assert.ok(castNow(v.skill, 'test'));
     out(g, v);   // (缴械 would hold the cast: it goes out as his attack)
     g.b.addBuff(v, { key: 'test:disarm', flags: { disarm: true } }); // (his own shots must not take the kill)
     const gdp = gp.dp;
@@ -1132,7 +1136,7 @@ test('3_19 伺夜 S2 领袖的馈赠 (自动触发): no enemy needed — cast at
     assert.ok(w && w.alive, `${tag}: the pack stands`);
     const dp0 = p.dp;
     fill(u);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `${tag}: cast with nobody on the field`);
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1), `${tag}: cast with nobody on the field`);
     out(h, u);
     approx(p.dp, dp0 + b.cost, 1e-6, '+cost DP with his next attack');
     assert.ok(w.mem.vigilGift, 'the pack holds the gift for its next attack');
@@ -1145,7 +1149,7 @@ test('3_19 伺夜 S2 领袖的馈赠 (自动触发): no enemy needed — cast at
     for (let i = 0; i < 10 && w.alive; i++) h.b.dealDamage(null, w, { amount: 1e9, type: 'true' }); // a wolf is lost per KO
     assert.ok(wolfTacticalPoint(w), `${tag}: 战术点形态`);
     const dp1 = p.dp;
-    assert.ok(h.runUntil(() => u.skill.activations === 2, 0.5), `${tag}: cast while the pack is in its 战术点形态`);
+    assert.ok(h.runUntil(() => u.skill.activations === 2 && !u.skill._spell, 0.5), `${tag}: cast while the pack is in its 战术点形态`);
     out(h, u);
     approx(p.dp, dp1 + b.cost, 1e-6, `${tag}: +cost DP with his next attack`);
     assert.ok(w.mem.vigilGift && !w.alive, `${tag}: the gift waits on the pack`);
@@ -1207,7 +1211,7 @@ test('3_21 空弦 S1 箭矢·散逸: next attack ×atk_scale + up to 3 other ene
       units: [U(id, 'skchr_archet_1', 10, 3)],
       enemies: [{ key: 'enemy_e1', pos: [10, 6] }, { key: 'enemy_e2', pos: [9, 6] }, { key: 'enemy_e3', pos: [11, 6] }, { key: 'enemy_e4', pos: [10, 7] }, { key: 'enemy_e5', pos: [9, 7] }] });
     const u = h.unit(id);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30));
     // the scattered arrows (projectile_chr_archet_s1_2, the record's `scatter`) leave the reached enemy as the main arrow hits
     // and fly to theirs at 6 tiles/s: none has hit at the reach (docs/rules/sim.md 「투사체의 출발·도착 점」 키트가 직접 쏘는 투사체)
     assert.ok(h.runUntil(() => atkHits(h, u, true).length === 1, 5));
@@ -1242,7 +1246,7 @@ test('3_21 空弦 S1 scatter: the max_target nearest around the reach by positio
     h.step();
     const m = h.enemy('enemy_m');
     keys.forEach((k, i) => { const e = h.enemy(k); e.x = m.x + spots[i][0]; e.y = m.y + spots[i][1]; });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 30));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 30));
     h.run(2);   // (the scattered arrows fly 6 tiles/s from the reach)
     const main = atkHits(h, u, true);
     assert.equal(main.length, 1);
@@ -1267,7 +1271,7 @@ test('3_21 空弦 S2 箭矢·追猎 (charges): times hits on the target, then bo
     assert.equal(u.skill.maxCharges, d.skill.maxCharges);
     h.run(0.5);
     u.skill.gainSp(u.skill.spCost - u.skill.sp + 0.01, 'test');
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 3));
     h.run(2);
     const hits = tagged(h, 'archetPursuit', u);
     const per = (k) => hits.filter((c) => c.target.defId === k).length;
@@ -1305,7 +1309,7 @@ test('3_21 空弦 S2 箭矢·追猎 (charges): times hits on the target, then bo
   const v = g.unit(id);
   g.run(0.5);
   v.skill.gainSp(v.skill.spCost - v.skill.sp + 0.01, 'test');
-  assert.ok(g.runUntil(() => v.skill.activations === 1, 3));
+  assert.ok(g.runUntil(() => v.skill.activations === 1 && !v.skill._spell, 3));
   g.run(2);
   assert.equal(tagged(g, 'archetPursuit', v).length, SB(id, 'skchr_archet_2').times);
   done(g);

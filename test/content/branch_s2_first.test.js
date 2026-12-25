@@ -23,10 +23,10 @@ test('折桠 S2: nothing until her first attack; its strike (Skill_2_Begin 0.6) 
   h.b.on('damaged', (c) => { if (c.source === u && c.target === e) hits.push(h.b.time); });
   h.b.dealDamage(e, u, { amount: 1, type: 'phys' });    // TAKE_DAMAGE, her SP full
   assert.ok(h.runUntil(() => u.skill.active, 3), 'cast');
-  const castAt = h.b.time;
+  const castAt = h.b.time;   // (the step whose start brought its spell: skills.js _awaitSpell)
   assert.ok(!e.findBuff('tremble'), 'no 战栗 as the skill starts');
   assert.ok(h.runUntil(() => e.findBuff('tremble'), 5), '战栗 at the first attack');
-  const first = swings.find((x) => x.at >= castAt - 1e-9);
+  const first = swings.find((x) => x.at >= castAt - 0.034);
   assert.ok(first?.c.timing, 'the first swing has its own clip');
   assert.ok(Math.abs(h.b.time - first.at - first.c.timing.strike) < 0.07, `at its strike (${(h.b.time - first.at).toFixed(3)} / ${first.c.timing.strike})`);
   assert.ok(first.c.timing.strike <= 0.6 + 1e-9 && first.c.timing.strike > 0, `0.6 × the swing's scale (${first.c.timing.strike})`);

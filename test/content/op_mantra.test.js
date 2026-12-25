@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 
@@ -54,7 +54,7 @@ function done(h) {
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 /** Cast now and step through its begin clip: the skill has started (skills.js _beginCast). */
-function cast(h, u) { u.skill.gainSp(999); assert.ok(u.skill.activate('test')); h.runUntil(() => !u.skill._begin, 2); }
+function cast(h, u) { u.skill.gainSp(999); assert.ok(castNow(u.skill, 'test')); h.runUntil(() => !u.skill._begin && !u.skill._spell, 2); }
 const palsy = (e) => e.findBuff('palsy')?.stacks ?? 0;
 
 test('真言 in every 自选 form: her operator kit (all three skills authored), stats + PRI-X attributes, 3-1 range, ranged arts that hits air units, targetable by ground enemies, 萨尔贡 bond, no 特质', () => {
@@ -219,11 +219,11 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     h.b.addBuff(ghost, { key: 'test:untargetable', flags: { untargetable: true } });
     h.step();
     // an operator outside her range starting a skill: nothing
-    outside.skill.gainSp(999); outside.skill.activate('test');
+    outside.skill.gainSp(999); castNow(outside.skill, 'test');
     h.step();
     assert.equal(palsy(e), 0, `T${tier}: an operator off her range`);
     // the one on her range: the first grant (2 stacks, at the cap)
-    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test'); castNow(inside.skill, 'test');
     h.step();
     assert.deepEqual([palsy(e), palsy(near), u.mem.mantraS3.grants], [2, 2, 2], `T${tier}: 2 麻痹 each`);
     assert.equal(palsy(ghost), 0, `T${tier}: not the one she cannot select`);
@@ -238,7 +238,7 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
     h.b.addProjectile = (p) => { if (p.speed === 30) legs.push({ target: p.target.id, tick: h.b.tickCount }); return add0(p); };
     const hitTicks = new Map();
     h.b.on('damaged', (c) => { if (c.source === u && (c.dmg.tags || []).includes('mantraOverflow') && !hitTicks.has(c.target.id)) hitTicks.set(c.target.id, h.b.tickCount); });
-    inside.skill.gainSp(999, 'test', false, { ignoreLock: true }); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test', false, { ignoreLock: true }); castNow(inside.skill, 'test');
     h.step();
     assert.deepEqual([palsy(e), palsy(near)], [2, 2], `T${tier}: capped at 2`);
     h.run(0.1);   // mantra_s_3[enemy_trigger] triggers every 0.1 s from the holder's entry
@@ -269,11 +269,11 @@ test('S3 无言为真 麻痹付与 and the cap 2: 0.1 s after the cast every ene
       approx(ts[1] - ts[0], 1.7, `T${tier}: 1.7 s apart (docs/rules/diy.md 「선발 추가 만트라」)`, 1e-6);
     }
     // the third grant, then no more
-    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test'); castNow(inside.skill, 'test');
     h.step();
     assert.equal(u.mem.mantraS3.grants, 0, `T${tier}: 3 grants used`);
     const g = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'palsy').length;
-    inside.skill.gainSp(999, 'test'); inside.skill.activate('test');
+    inside.skill.gainSp(999, 'test'); castNow(inside.skill, 'test');
     h.step();
     assert.equal(h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'palsy').length, g, `T${tier}: no 4th grant`);
     done(h);
@@ -322,7 +322,7 @@ test('S3 无言为真: an enemy holding 3 麻痹 entering her range keeps 2 and 
   assert.equal(palsy(imm), 0, 'no 麻痹 buff (immune)');
   assert.equal(imm.mem.mantraPalsy, 2, 'counted');
   const ally = h2.unit(2);
-  ally.skill.gainSp(999); ally.skill.activate('test');
+  ally.skill.gainSp(999); castNow(ally.skill, 'test');
   h2.run(0.1);
   h2.step();
   assert.equal(tagged(h2, u2, 'mantraOverflow').filter((c) => c.target === imm).length, 1, 'its 溢出麻痹 bounces');

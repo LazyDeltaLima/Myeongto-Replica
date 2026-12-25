@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
@@ -280,7 +280,7 @@ test('S3 日冕重烈: ATK +108 % / +120 %, no attack; a 簇火 per lane (5 lane
     const e = h.spawn('dummy', { pos: [10, 8] });
     const top = h.spawn('dummy', { pos: [11, 8] });
     u.mem.oxiArcane.recent = Infinity;
-    u.skill.gainSp(999, 'init'); assert.ok(u.skill.activate('test'));
+    u.skill.gainSp(999, 'init'); assert.ok(castNow(u.skill, 'test'));
     approx(u.s.atk, u.base.atk * (1 + bb.atk));
     assert.ok(u.s.flags.disarm);
     h.step();
@@ -329,7 +329,7 @@ test('S3 日冕重烈 is cast by the automatic operations as soon as it is ready
 
 test('S3 lanes: 5 centred on her, shifted inside the map at an edge, 13 in the 过载; facing UP the lanes are columns', () => {
   const { h, u } = field({ skill: 2, row: 10, col: 5, dir: 'UP' });
-  u.skill.gainSp(999, 'init'); assert.ok(u.skill.activate('test'));
+  u.skill.gainSp(999, 'init'); assert.ok(castNow(u.skill, 'test'));
   h.step();
   const R = h.b.grid.rect, lanes = u.mem.oxiS3.fires.map((p) => p.lane);
   assert.deepEqual(lanes, [3, 4, 5, 6, 7]);

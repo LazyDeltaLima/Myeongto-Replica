@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { CLIENT_TICK } from '../../server/sim/projectiles.js';
 import { hitCount } from '../../server/sim/content/enemies/helpers.js';
 import { bodyInKeys } from '../../server/sim/body.js';
@@ -161,7 +161,7 @@ test('Whitw2 S1 on: her own shot alone, two drones on their own timers until the
     e.pauseUntil = Infinity;   // (it stays where it is; `walks` is what the drones see)
     let walks = false;
     Object.defineProperty(e, 'moving', { get: () => walks, set() {}, configurable: true });
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     const hits = () => mine(h, u).filter((c) => c.dmg.tags.includes(FREE_TAG));
     assert.ok(h.runUntil(() => hits().length > 0, 3));
     const t1 = hits()[0].t, iv = u.s.interval;
@@ -217,7 +217,7 @@ test('Kjera S2: a lock that leaves her range still takes drone hits, and the bod
     });
     h.step();
     const u = h.unit(1), e = h.enemies()[0];
-    h.runUntil(() => !u.skill._begin, 2);   // (after its begin clip: skills.js _beginCast)
+    h.runUntil(() => !u.skill._begin && !u.skill._spell, 2);   // (after its begin clip: skills.js _beginCast)
     assert.ok(u.skill.active, `${id} opens on the carried SP`);
     assert.ok(h.runUntil(() => e.alive && !bodyInKeys(e, u.rangeKeySet), 8), `${id}: the lock leaves range`);
     h.run(1.5);
@@ -394,7 +394,7 @@ test('耶拉 S2: both drones go out with one of her attacks, on its target, and 
     h.step();
     const u = h.unit(1), [a, b] = h.enemies();
     h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
-    u.skill.gainSp(999); u.skill.activate('test');
+    u.skill.gainSp(999); castNow(u.skill, 'test');
     h.runUntil(() => u.skill.active, 2);
     assert.ok(u.mem.kjeraRel.drones.every((d) => d.lock === null), `${id}: nothing out at the skill start`);
     const attacks = [], drones = [];
@@ -432,7 +432,7 @@ test('耶拉 S2: each drone ramps on its own record; the first carries the trait
     const trait = u.trait.funnelScale;
     assert.equal(u.trait.funnelTarget, a.id);
     near(trait, Math.min(f.max, f.init + f.delta), `${id}: two normal drone hits on one target`);
-    u.skill.gainSp(999); u.skill.activate('test');
+    u.skill.gainSp(999); castNow(u.skill, 'test');
     h.runUntil(() => u.skill.active, 2);
     const drones = [];
     h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes(DRONE_TAG)) drones.push(c); });
@@ -467,7 +467,7 @@ test('耶拉 S2: stunned, a free drone goes out on its own selector once her att
     h.step();
     const u = h.unit(1), [a, b] = h.enemies();
     h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
-    u.skill.gainSp(999); u.skill.activate('test');
+    u.skill.gainSp(999); castNow(u.skill, 'test');
     h.runUntil(() => u.skill.active, 2);
     const drones = [];
     h.b.on('damaged', (c) => { if (c.source === u && c.dmg?.tags?.includes(DRONE_TAG)) drones.push({ t: h.b.time, target: c.target }); });
@@ -511,7 +511,7 @@ test('a drone\'s hit that kills its caster ends the skill there: no handler erro
       drones.push(c);
       h.b.kill(u, null);
     });
-    u.skill.gainSp(999); u.skill.activate('test');
+    u.skill.gainSp(999); castNow(u.skill, 'test');
     assert.ok(h.runUntil(() => drones.length, 12), `${label}: a drone hits`);
     assert.ok(!u.alive, `${label}: she fell in the hit`);
     h.run(1);
@@ -524,7 +524,7 @@ test('耶拉 S2: a hit rolls its cold before its damage — the one that freezes
   for (const id of ['chess_char_3_20_a', 'chess_char_4_03_a']) for (const drone of [true, false]) {
     const { h, u, e } = field({ chessId: id, skillIndex: 1 }, { res: 50 });
     const label = `${id} ${drone ? 'drone' : 'body'}`;
-    u.skill.gainSp(999); u.skill.activate('test');
+    u.skill.gainSp(999); castNow(u.skill, 'test');
     h.runUntil(() => u.skill.active, 2);
     const mineHit = (c) => c.source === u && (drone ? c.dmg?.tags?.includes(DRONE_TAG) : !!c.dmg?.isAttack);
     // every roll wins, on that hit only: its target already carries a 寒冷, so its own makes the freeze

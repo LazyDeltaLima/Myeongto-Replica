@@ -15,7 +15,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { makeBattle, flatStage, enemyRec } from './helpers/battleHarness.js';
+import { makeBattle, flatStage, enemyRec, castNow } from './helpers/battleHarness.js';
 import { COLS } from '../server/sim/constants.js';
 import { diyPool, diyRecord, validateDiyPicks, isPrototypePick } from '../shared/diy.js';
 import { LOCAL_DIY_PICKS, isLocalDiyPick } from '../shared/local-diy.js';
@@ -237,7 +237,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       const at = `${kind}/${side}/${free ? 'free' : 'full'}`;
       const expected = free ? [[2, side === 'L' ? 8 : 12]] : [];
       assert.deepEqual(shadesOf(h, u).map((t) => [t.tileR, t.tileC]), expected, `${at}: 死魂灵的余息`);
-      assert.ok(h.runUntil(() => u.skill.activations >= 1, 40), `${at}: S3 casts without an enemy`);
+      assert.ok(h.runUntil(() => u.skill.activations >= 1 && !u.skill._spell, 40), `${at}: S3 casts without an enemy`);
       h.run(1);
       assert.deepEqual(shadesOf(h, u).map((t) => [t.tileR, t.tileC]), expected, `${at}: S3 never spills onto the 临时整备区 row`);
       for (const t of shadesOf(h, u)) assert.ok(h.b.onFieldBoard(t.tileR, t.tileC), `${at}: on a board`);
@@ -371,7 +371,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
         units: [op('oblvns', { sk: 2, row: 10, col: 4 })] });
       h.step(1);
       const u = h.unit(1);
-      u.skill.activate('manual', { free: true });
+      castNow(u.skill, 'manual', { free: true });
       h.runUntil(() => u.skill.active, 2);   // (after its begin clip: skills.js _beginCast)
       assert.ok(u.skill.active);
       const hits = [];
@@ -560,7 +560,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
         units: [op('oblvns', { sk: 2, row: 10, col: 4 })] });
       h.step(1);
       const u = h.unit(1);
-      u.skill.activate('manual', { free: true });
+      castNow(u.skill, 'manual', { free: true });
       h.runUntil(() => u.skill.active, 2);
       assert.ok(u.skill.active);
       const strikes = [];
@@ -847,7 +847,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     h.run(0.5);
     for (const f of h.allies().filter((u) => u.kind === 'token' && u.alive && u.mem.wangFollower)) h.b.retreat(f, { reason: 'expired', permanent: true });
     const w = h.unit(1);
-    w.skill.activate('manual', { free: true });
+    castNow(w.skill, 'manual', { free: true });
     h.b.players[0].dp = 99;
     const built = countFollowers(h.b);
     const seen = [];
@@ -878,7 +878,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       units: [op('wang', { sk: 2, row: 11, col: 3, elite: false }), stone(10, 5, 50), stone(11, 4, 51)] });
     h.step(2);
     const w = h.unit(1);
-    w.skill.activate('manual', { free: true });
+    castNow(w.skill, 'manual', { free: true });
     h.run(2.5);   // the S3-start 跟子 (one a cast, 0.25 s apart) and the battle-start ones, cleared
     assert.ok(w.skill.active);
     const clear = () => { for (const f of h.allies().filter((u) => u.kind === 'token' && u.alive && u.mem.wangFollower)) h.b.retreat(f, { reason: 'expired', permanent: true }); };
@@ -919,7 +919,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       const orig = h.b.spawnToken.bind(h.b);
       h.b.spawnToken = (...a) => { const u = orig(...a); if (u && a[4]?.kit?.follower) spawned.push([u.tileR, u.tileC]); return u; };
       h.b.players[0].dp = 0;
-      w.skill.activate('manual', { free: true });
+      castNow(w.skill, 'manual', { free: true });
       h.run(2.5);   // one a cast, 0.25 s apart (InstantSpawn _preDelay / _cooldown)
       const keys = new Set(w.rangeKeys);
       assert.ok(keys.has(11 * W + 2) && keys.has(10 * W + 4), 'both enemy tiles in her range');
@@ -946,7 +946,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
       const orig = h.b.retreat.bind(h.b);
       h.b.retreat = (t, o) => { if (t.kind === 'token' && o?.permanent && t.mem?.replaced) lost++; return orig(t, o); };
       for (let i = 0; i < 40 / 0.05; i++) {
-        if (!cast && h.b.allyUnits.some((t) => t.mem?.wangUsed)) cast = w.skill.activate('manual', { free: true });
+        if (!cast && h.b.allyUnits.some((t) => t.mem?.wangUsed)) cast = castNow(w.skill, 'manual', { free: true });
         h.step(1);
       }
       assert.ok(cast, `seed ${seed}: S3 cast while a stone waited`);
@@ -966,7 +966,7 @@ describe('선발 kits (server/sim/content/kits/ops/op-wang / chen3 / wisdel / ob
     const placedAt = [];
     const orig = h.b.spawnToken.bind(h.b);
     h.b.spawnToken = (...a) => { const u = orig(...a); if (u) placedAt.push([u.tileR, u.tileC]); return u; };
-    w.skill.activate('manual', { free: true });
+    castNow(w.skill, 'manual', { free: true });
     assert.equal(placedAt.length, 0, 'none at the cast: the first lands after the 0.25 s preDelay');
     h.run(2.5);
     assert.ok(placedAt.length > 0);
@@ -1119,7 +1119,7 @@ describe('望 棋子 through the real match path (seats[].diy → Match board �
     b.start();
     const wu = b.allyUnits.find((u) => u.kind === 'op');
     while (b.time < 8) b.step();
-    wu.skill.activate('manual', { free: true });
+    castNow(wu.skill, 'manual', { free: true });
     const built = countFollowersIn(b, () => wu.skill.active);
     const a0 = wu.skill.ammoLeft;
     while (!b.finished && b.time < 22 && wu.skill.active) b.step();

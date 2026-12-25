@@ -66,7 +66,7 @@ export const BUFFS = {
     let inSkill = false;   // is_double: ON_SKILL_START (the skill ability's cast) to ON_SKILL_FINISH
     S.on('damaged', (c) => {
       if (c.source !== u || c.type === 'element' || !(c.amount > 0) || c.target === u || !u.alive) return;
-      const k = dbl && inSkill && u.skill && u.skill.active ? 2 : 1;
+      const k = dbl && inSkill && u.skill?.inUse ? 2 : 1;
       battle.heal(u, u, c.amount * sc * k, { self: true, ignoreHealFree: true });
     });
     S.on('skillCast', (c) => { if (c.unit === u) inSkill = true; });
@@ -80,7 +80,7 @@ export const BUFFS = {
     const key = S.key('stats');
     // (is_double: from ON_SKILL_START — the skill ability's cast, not the SP of a cast that waits for the next attack — to ON_SKILL_FINISH)
     let inSkill = false;
-    const k = () => (dbl && inSkill && u.skill && u.skill.active ? 2 : 1);
+    const k = () => (dbl && inSkill && u.skill?.inUse ? 2 : 1);
     const sync = () => S.buff(u, { key, mods: { aspd: as * k(), ...directMods({ atk: atk * k() }) }, refresh: 'replace', persist: true, allowDead: true });
     sync();
     if (dbl) {

@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks, diyRecord } from '../../shared/diy.js';
 import { meleeOnHighGround } from '../../shared/highGround.js';
@@ -103,7 +103,7 @@ test('S1 炮管敲击 (AUTO, data DEFAULT): her next attack — 120 % / 135 % AT
       const { h, u } = field({ tier, elite, skill: 0 });
       const e = h.spawn(key, { pos: [10, 6] });
       u.skill.gainSp(999);
-      assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast on her attack`);
+      assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 3), `T${tier}: cast on her attack`);
       // (the strike lands at the attack clip's OnAttack frame: wait for it)
       assert.ok(h.runUntil(() => from(h, u).some((c) => c.dmg.isSkill), 3), `T${tier}: the strike`);
       h.run(1); // the push plays out
@@ -128,7 +128,7 @@ test('S2 水炮模式 (AUTO, SP_FULL): ATK +140 % / +170 %, interval ×3.2, rang
     assert.deepEqual([u.skill.kind, u.skill.rule], ['toggle', 'SP_FULL']);
     u.skill.gainSp(999);
     h.step();
-    h.runUntil(() => !u.skill._begin, 2);   // (the skill starts after its begin clip: skills.js _beginCast)
+    h.runUntil(() => !u.skill._begin && !u.skill._spell, 2);   // (the skill starts after its begin clip: skills.js _beginCast)
     assert.ok(u.skill.active, `T${tier}: on at full SP, no enemy needed`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);
     // full potential: her ASPD is 108 (潜能「攻击速度+8」), so the interval ×100 / 108
@@ -166,7 +166,7 @@ test('S3 液氮大炮 (MANUAL, DEFAULT on its 4-1 box): 290 % / 320 % ATK arts o
     const t = h.spawn('enemy_dummy', { pos: [10, 7] });          // 2 tiles ahead: the skill range, not her 1-1
     const fly = h.spawn('enemy_fly', { pos: [11, 7] });
     const out = h.spawn('enemy_dummy', { pos: [12, 7] });
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 1), `T${tier}: cast`);
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1), `T${tier}: cast`);
     h.strike(u);
     // the shot flies (projectile_weedy_s3, speed 8): 2 tiles ≈ 0.25 s after the strike
     assert.equal(from(h, u, 'weedy:nitro').length, 0, `T${tier}: nothing at the strike`);
@@ -231,7 +231,7 @@ test('T1 工程蓄水炮: the placed cannon deploys with the board — untargeta
     const pushes = [];
     const push0 = h.b.push.bind(h.b);
     h.b.push = (e, force, o) => { pushes.push({ id: e.id, force, from: o?.from?.id }); return push0(e, force, o); };
-    assert.ok(h.runUntil(() => c.skill.activations === 1, 4), `${label(f)}: its skill on its first attack`);
+    assert.ok(h.runUntil(() => c.skill.activations === 1 && !c.skill._spell, 4), `${label(f)}: its skill on its first attack`);
     h.run(1);   // (its 液氮炮 flies: projectile_weedy_s3, speed 8 — after the target its first arrow pushed)
     const sbb = v.skill.bb;
     // its own damage at 温蒂's ATK (the official SetAtkScaleAsHostBased): the cannon is the source, she deals none of it
@@ -315,7 +315,7 @@ test('S3 with the cannon beside her: it fires its own 液氮炮 too (its nearest
     const a = h.spawn('enemy_dummy', { pos: [10, 9] });
     const b = h.spawn('enemy_dummy', { pos: [tile[0], 7] });
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 1));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1));
     h.strike(u);
     h.run(1);   // (both 液氮炮 fly: speed 8)
     const shot = from(h, u, 'weedy:nitro');
@@ -335,11 +335,11 @@ test('S3 calls the cannon only when its skill is ready again: within its Skill c
     approx(cd, 0.867, 'the cooldown is the Skill clip (data: tools/build-data.mjs tokenSkillShots `cd`)');
     h.spawn('enemy_dummy', { pos: [10, 9] });
     h.spawn('enemy_dummy', { pos: [11, 7] });
-    assert.ok(c.skill.activate('test', { free: true }), 'its own cast');
+    assert.ok(castNow(c.skill, 'test', { free: true }), 'its own cast');
     h.run(wait);
     const before = c.skill.activations;
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 1));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 1));
     assert.equal(c.skill.activations - before, fires ? 1 : 0,
       `S3 ${wait} s after the cannon's own cast — docs/rules/diy.md 「소환물의 SP 0 수동 스킬은 배치마다 한 번」 (its cooldown)`);
     done(h);
@@ -358,7 +358,7 @@ test('the cannon\'s own cast (_switchToState 1, _timeMode 1, _waitForProjectileI
     h.step();
     c.swing = null;
     c.atkCd = 0;   // (its next attack is due as it casts)
-    assert.ok(c.skill.activate('test', { free: true }));
+    assert.ok(castNow(c.skill, 'test', { free: true }));
     return { h, c, foes, t0: h.b.time };
   };
   const iv = [];
@@ -413,7 +413,7 @@ test('PUS-X trait: redeployed on a 高台 she gets half her cost back (not at th
     const xs = [w1.x, w2.x];
     h.b.removeBuff(u, 'test:noSp');
     u.skill.gainSp(999);
-    assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
+    assert.ok(h.runUntil(() => u.skill.activations === 1 && !u.skill._spell, 3));
     // (the strike lands at the attack clip's OnAttack frame; the pushes play out after it)
     assert.ok(h.runUntil(() => from(h, u).filter((c) => c.dmg.isSkill).length >= 2, 3), 'the strike on both');
     h.run(1);

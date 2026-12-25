@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { REACH } from '../../server/sim/projectiles.js';
@@ -56,7 +56,7 @@ function done(h) {
   assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 /** Start the skill now (SP filled, no enemy needed) — through its begin clip (skills.js _beginCast). */
-function cast(h, u) { u.skill.gainSp(999); assert.ok(u.skill.activate('test')); h.runUntil(() => !u.skill._begin, 2); }
+function cast(h, u) { u.skill.gainSp(999); assert.ok(castNow(u.skill, 'test')); h.runUntil(() => !u.skill._begin && !u.skill._spell, 2); }
 
 test('逻各斯 in every 自选 form: his operator kit (all three skills authored), stats + module attributes, 3-1 range, ranged arts that hits air units, targetable by ground enemies, 空 bond, no 特质', () => {
   assert.equal(typeof KITS[LOGOS], 'function');

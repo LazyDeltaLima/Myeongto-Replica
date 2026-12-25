@@ -266,7 +266,7 @@ export default {
         { install(battle, unit) { // 万众巨潮: every operator of the field ATK / DEF + while a skill of hers runs (students ×)
           const a = num(t1.atk), d = num(t1.def), x = num(t1.scale_bonus, 1);
           if (!a && !d) return;
-          const inSkill = () => !!(unit.skill && unit.skill.active && unit.skill.kind !== 'passive');
+          const inSkill = () => !!unit.skill?.inUse;
           const give = () => {
             if (!up(unit) || !inSkill()) return;
             for (const o of battle.alliesFor(unit)) {

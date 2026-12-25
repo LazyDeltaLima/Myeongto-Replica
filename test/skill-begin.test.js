@@ -51,7 +51,7 @@ test('begin clip: the swing in progress is cut, no attack and no skill until it 
   const t0 = h.b.time;
   h.runUntil(() => u.skill.active, 3);
   assert.equal(u.skill.sp, 0, 'spent as the skill starts');
-  assert.ok(Math.abs(h.b.time - t0 - begin) < TICK + 1e-9, `the skill starts as the clip ends: ${h.b.time - t0} vs ${begin}`);
+  assert.ok(Math.abs(h.b.time - t0 - begin) < 2 * TICK + 1e-9, `the skill starts as the clip ends: ${h.b.time - t0} vs ${begin}`);
   assert.equal(attacks(h, e).length, n0, 'no attack during it');
   assert.ok(u.s.def > def, 'its mods from then');
   const t1 = h.b.time;
@@ -70,7 +70,7 @@ test('begin clip: a stun meanwhile loses the cast — no skill, no end effect, t
   h.eventsOf('skill');
   h.b.applyStatus(u, 'stun', { duration: 0.2, source: e });
   h.run(1.5);
-  assert.ok(!u.skill.active && !u.skill._begin, 'no skill');
+  assert.ok(!u.skill.active && !u.skill._begin && !u.skill._spell, 'no skill');
   assert.equal(u.s.def, def, 'no mods');
   assert.ok(!u.findBuff('stun'), 'no self-stun of its end (S1 onEnd did not run)');
   assert.ok(u.skill.sp >= u.skill.spCost && u.skill.charges === u.skill.maxCharges, 'the SP is kept: the cast never reached DoCast');

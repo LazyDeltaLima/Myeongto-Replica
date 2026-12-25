@@ -869,7 +869,7 @@ Order: invulnerable / asleep / 对地规避? (a ground enemy's damage or element
 abilities skip her and a shot in flight when she took off lands on nothing [ASSUMED: PRTS 伤害流程 7 "取消掉隐匿/无敌状态
 下的攻击" read for 对地规避]; the ticks of a debuff already on her select nobody and land (content passes `ignoreSelect`;
 PRTS 异常效果: 无法选择 effects "仅在选择时生效"); checked before `hit` only — 蒂比 S2 takes off inside the
-`hit` of the attack that set it off, which resolves as usual) → **`hit`** (mutate `dmg`, set `dmg.cancel`) → dodge
+`hit` of the attack that set it off, which resolves as usual) → **`hit`** (an attack multiplier scales `dmg.amount`, a damage multiplier `dmg.mul`: `damage.js makeDamageInfo`; set `dmg.cancel`) → dodge
 (`rng()`) → mitigation (phys
 `max(A − max(0, D − defIgnoreFlat)×(1−defIgnorePct), 5 %A)`, arts `max(A×(1 − R′/100), 5 %A)` with `R′ = max(0, R − resIgnoreFlat)×(1−resIgnorePct)` (flat 穿透 first — client `BattleFormula.CalculateDamageInternal`), elemental
 `max(A×(1 − 元素抗性/100), 5 %A)`, true = A; source ignore mods are added) → × source `dmgDealtMul` (× phys/artsDealtMul)
@@ -959,7 +959,7 @@ registration order. `battle.off(handle)` / `battle.off(name, fn)` / `battle.offO
 | `death` | `{ unit, reason:'killed'|'leak'|'retreat'|'merchant'|'expired'|'forcedExit', killer, dying, revivedBy? }` | unit removed (`'forcedExit'`: an operator entering 联防 knocked out, §1.1; `dying`: a `retreat` the client ends as a death — docs/rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). Revives of a knock-out redeploy the operator inside it, free, where it lies — PRTS "“复活”的实现方式为：受益者因移动之外的原因退场时下次部署的再部署时间和费用归零", so the 被击倒时 and 部署时 effects both run (a deploy-timed skill — `activateOnDeploy` — starts anew: a 突袭 member with one jumps at once, DESIGN §25.17.5): M3茧甲 (`PRIO_RESPAWN` 13) → 埃芒加德 (`PRIO_BAND_REVIVE` 12) — `items/battle.js reviveNow`, which sets `revivedBy` ('item' / 'band'; 阿戈尔 5 does not count such a knock-out as the member's first) — → 阿戈尔 5 (11; a knock-out by the battle-start devour waits for the last devour pass, then the knocked-out members go by board position, DESIGN §25.22.5) → 不屈 (10); until 0.2.0 the two 复活 were `fatal` savers that kept the unit standing |
 | `skillCast` | `{ unit, skill, reason }` | the skill ability's cast starts (the client's ON_SKILL_START), before its damage (a buff it must have): for a skill that takes the unit's next attack, as that attack's swing starts, else before `onStart`. Not a passive skill, but for one cast by the deployment itself (`affecting`) |
 | `skillSucceed` | `{ unit, skill, reason }` | the cast succeeded (the client's ON_SKILL_CAST_SUCCEED): right after the SP is spent, also for a skill that waits for the unit's next attack; after `skillCast` and `onStart` for a cast that casts its ability at once (docs/rules/sim.md 「스킬의 시작을 알리는 훅 셋」) |
-| `skillStart` / `skillEnd` | `{ unit, skill, reason }` | `skillStart` is the sim's own "the skill's effect has started" (after `onStart`), no client event: mutate `skill.ammoLeft` / `skill.timeLeft` in skillStart (bullets added there raise `skill.ammoMax`, the ammo bar's full mark) |
+| `skillStart` / `skillEnd` | `{ unit, skill, reason }` | `skillStart` is the sim's own "the skill's effect has started" (after `onStart`) — for a timed skill whose ability is a buff ability (`cast.buff`) that is its spell, a frame after `skillCast` / `skillSucceed` (`skill.running` / `skill.inUse` hold from the cast, `skill.active` from the spell), no client event: mutate `skill.ammoLeft` / `skill.timeLeft` in skillStart (bullets added there raise `skill.ammoMax`, the ammo bar's full mark) |
 | `ammoUsed` | `{ unit, left, skill }` | per ammo consumed |
 | `spGain` | `{ unit, amount, reason:'time'|'attack'|'hurt'|'init'|…, skill }` | mutable `amount` (time gains fire every tick) |
 | `beforeStatus` | `{ source, target, status, duration, value, cancel }` | set `cancel` (e.g. 浓缩嗅盐) |
@@ -1115,7 +1115,7 @@ instance) and skip `'counter'` / `'reflect'` damage. When the guard trips, the l
   `instant` (onStart + optional one-shot attack override applied to the next attack), `charges` (instant with charges),
   `passive` (always on from deployment, no SP), `toggle` (stays on until death once activated).
 - Timed deployment skills use `duration`, `activateOnDeploy: true`, `spCost: 0`, `spType: 'none'`, `trigger: 'NEVER'`.
-  Landing state is set before `reset()` synchronously calls `activate('deploy')`; `skillStart` precedes the `deploy`
+  Landing state is set before `reset()` synchronously calls `activate('deploy')`; for a skill whose buffs wait for no spell `skillStart` precedes the `deploy`
   hooks. Each deployment grants and consumes one charge. Duration end clears effects and fires `skillEnd('duration')`;
   staying deployed or receiving SP never refills that charge. Early removal ends the active window with `death`;
   removing an expired skill emits no second end. `activations` accumulates across deployments.

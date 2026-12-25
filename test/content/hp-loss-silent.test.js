@@ -4,7 +4,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, castNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 
 const ds = getDefaultSource();
@@ -16,7 +16,7 @@ test('华法琳 S2: the plasma takes her HP and draws no hit', () => {
   const h = makeBattle({ units: [{ chessId: ID, row: 9, col: 5, skillIndex: index }], timeLimit: 60, autoFinish: false, captureNoisy: true, flags: { dpInit: 60, dpMax: 99 } });
   h.step();
   const u = h.unit(ID);
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   h.step();
   assert.ok(u.findBuff('bldsk:plasma'), 'the skill ran');
   const before = u.hp;
@@ -30,7 +30,7 @@ test('가비알 디 인빈서블 S3: the debt comes off after the skill and draw
   const h = makeBattle({ units: [{ chessId: ID, row: 9, col: 5 }], timeLimit: 60, autoFinish: false, captureNoisy: true, flags: { dpInit: 60, dpMax: 99 } });
   h.step();
   const u = h.unit(ID);
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   h.step();
   u.mem.gvialDebt = u.s.maxHp * 0.5;
   u.skill.timeLeft = 0.05;
@@ -49,7 +49,7 @@ test('水月 S3: an attack on fewer than 3 enemies takes her HP, draws no hit an
     enemies: [{ key: 'enemy_walker', pos: [10, 5] }], units: [{ chessId: ID, row: 10, col: 4, skillIndex: 2 }] });
   h.step();
   const u = h.unit(ID);
-  assert.ok(u.skill.activate('test', { free: true }));
+  assert.ok(castNow(u.skill, 'test', { free: true }));
   const before = u.hp;
   h.run(6);
   assert.ok(u.hp < before, `${u.hp} < ${before}`);

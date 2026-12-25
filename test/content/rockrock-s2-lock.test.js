@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CLIENT_TICK } from '../../server/sim/projectiles.js';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { bodyInKeys } from '../../server/sim/body.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-rockr.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
@@ -46,6 +46,7 @@ const done = h => { checkInvariants(h.b); assert.deepEqual(h.b.errors, []); };
 for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
   test(`${id} S2: damage continues after a living target leaves the body range`, () => {
     const { h, u, target } = setup(id);
+    spellNow(u.skill);
     assert.ok(u.skill.active);
     assert.ok(h.runUntil(() => !bodyInKeys(target, u.rangeKeySet), 10));
     assert.ok(hits(h, u, target, 0).length > 0, 'the in-range control receives damage before leaving');
@@ -125,6 +126,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
 
   test(`${id} S1: damage stops outside the body range`, () => {
     const { h, u, target } = setup(id, { skillIndex: 0 });
+    spellNow(u.skill);
     assert.ok(u.skill.active);
     assert.ok(h.runUntil(() => !bodyInKeys(target, u.rangeKeySet), 10));
     h.run(2);
@@ -154,6 +156,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
 
   test(`${id} S2: explicit stop restores the normal multiplier and clears released state`, () => {
     const { h, u, target } = setup(id, { staysOutside: true });
+    spellNow(u.skill);
     const saved = u.mem.rockDrone.mul, key = u.mem.rockDrone.key;
     assert.ok(h.runUntil(() => !bodyInKeys(target, u.rangeKeySet), 10));
     u.skill.stop();
@@ -204,7 +207,7 @@ for (const id of ['chess_char_2_10_a', 'chess_char_2_10_b']) {
     h.step();
     const u = h.unit(id), [a, b] = h.enemies();
     h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
-    u.skill.gainSp(999); u.skill.activate('test');
+    u.skill.gainSp(999); castNow(u.skill, 'test');
     h.runUntil(() => u.skill.active, 2);
     assert.equal(u.mem.rockLock, null, 'nothing out at the skill start');
     const attacks = [], droneAt = [];
@@ -266,7 +269,7 @@ for (const sameTarget of [false, true]) {
     assert.equal(h.hooksOf('attack').length, 1); assert.equal(h.hooksOf('damaged').length, 0);
     const target = sameTarget ? old : h.spawn('preferred', { pos: [10, 5] });
     h.step(); // update the spatial index for the second target
-    u.skill.gainSp(999); u.skill.activate('test');
+    u.skill.gainSp(999); castNow(u.skill, 'test');
     // The skill starts after its begin clip (skills.js _beginCast, 0.5 s): the old shot lands during the clip, before the
     // release, so the drone takes the trait's ramp as it stands at the start — a same-target shot is part of it — and
     // nothing after the release changes it.

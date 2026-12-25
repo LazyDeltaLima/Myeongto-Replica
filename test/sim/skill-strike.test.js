@@ -3,7 +3,7 @@
 // asserted from both sides: nothing before it, the effect from then on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 
 const REAL = { skip: !hasGeneratedData() };
@@ -19,8 +19,8 @@ function cast(chessId, skillIndex, { pos = [9, 6], units = [], foes = null } = {
   });
   h.run(1);
   const u = h.unit(chessId);
-  assert.ok(u.skill.activate('test', { free: true }), 'cast');
-  h.runUntil(() => !u.skill._begin, 3);
+  assert.ok(castNow(u.skill, 'test', { free: true }), 'cast');
+  h.runUntil(() => !u.skill._begin && !u.skill._spell, 3);
   return { h, u, t0: h.b.time, e: h.b.enemies[0], t: u.skill.castTiming() };
 }
 const skillDmg = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isSkill && !c.dmg?.isAttack);
@@ -96,14 +96,14 @@ test('仇白 S2: the targets as the cast starts, the burst + 1.2 s 停顿 on the
   assert.deepEqual(skillDmg(h, u).map((c) => c.target), [e], 'only what was there as the cast started');
   assert.ok(Math.abs(e.findBuff('sluggish').timeLeft - 1.2) <= 2 * TICK, 'sword_split\'s own 停顿');
   assert.ok(!late.findBuff('sluggish'), 'the mode\'s 停顿 has not begun');
-  at(until(h, () => late.findBuff('sluggish'), t0), 1.167 + TICK, 'the mode\'s 停顿');   // (the mode comes in the coroutine turn, its 停顿 with her next tick)
+  at(until(h, () => late.findBuff('sluggish'), t0), 1.167 + 3 * TICK, 'the mode\'s 停顿');   // (switch_mode is cast as the clip ends, its spell a frame later, the 停顿 with her next tick)
   checkInvariants(h.b);
 });
 
 test('乌尔比安 S3: the throw on the clip\'s OnAttack, the hit where the anchor lands (15 tiles/s), the 【移动】 as it stops', REAL, () => {
   const { h, u, t0, e } = cast('chess_char_5_05_a', 2, { pos: [9, 8] });
   assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'anchor').length, 0, 'not thrown yet');
-  at(until(h, () => h.eventsOf('fx').some((f) => f[1] === 'anchor'), t0), 0.433, 'the throw');
+  at(until(h, () => h.eventsOf('fx').some((f) => f[1] === 'anchor'), t0), 0.433 + 2 * TICK, 'the throw');   // (BuffAbility casts for two frames first)
   assert.equal(skillDmg(h, u).length, 0, 'it flies');
   at(until(h, () => skillDmg(h, u).length, t0), 0.433 + 3 / 15, 'the hit, 3 tiles out');
   assert.ok(e.s.flags.stun, 'and its stun');
@@ -231,7 +231,7 @@ for (const [name, chessId, skillId, reached] of [
     const u = b.allyUnits.find((x) => x.kind === 'op' && x.defId === chessId);
     assert.ok(u, 'in the battle');
     assert.equal(u.skill.id, skillId);
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     const t0 = b.time, action = u.skill.castTiming().action;
     assert.ok(!reached(u), 'nothing as the cast starts');
     while (b.time < t0 + action - 2 * TICK) {
@@ -290,7 +290,7 @@ test('森蚺 S3 stunned in the clip: Hensin is not interrupted, so SwitchMode st
     units: [{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId: 'char_416_zumama', skillIndex: 2 }, elite: true, row: 9, col: 5 }] });
   h.run(1);
   const u = h.unit(1);
-  assert.ok(u.skill.activate('test', { free: true }), 'cast');
+  assert.ok(castNow(u.skill, 'test', { free: true }), 'cast');
   const t0 = h.b.time;
   const dur = u.skill.duration;
   stun(h, u, 0.05);
@@ -312,6 +312,7 @@ test('仇白 S2 stunned before the OnAttack: the sword still strikes at the clip
   const { h, u, t0, t } = cast('chess_char_6_15_a', 1, { pos: [9, 6] });
   stun(h, u, 1.5);   // (past the clip: the OnAttack of an attack of hers before its end would bring it — link-cast.test.js)
   at(until(h, () => skillDmg(h, u).length > 0, t0), t.action, 'the strike');
+  h.step();   // (switch_mode's spell)
   assert.equal(u.mem.qbMode, true, 'switch_mode');
   checkInvariants(h.b);
 });
@@ -322,8 +323,8 @@ for (const [name, charId, extra] of [['贝洛内', 'char_4037_demetr', []], ['Mo
       units: [{ uid: 1, diy: { slot: 'chess_char_6_diy1_a', charId, skillIndex: 2 }, elite: true, row: 10, col: 5 }, ...extra.map((x) => ({ uid: 2, ...x }))] });
     h.run(1);
     const u = h.unit(1);
-    assert.ok(u.skill.activate('test', { free: true }), 'cast');
-    h.runUntil(() => !u.skill._begin, 3);   // (the skill's start, after its begin clip: skills.js _beginCast)
+    assert.ok(castNow(u.skill, 'test', { free: true }), 'cast');
+    h.runUntil(() => !u.skill._begin && !u.skill._spell, 3);   // (the skill's start, after its begin clip: skills.js _beginCast)
     return { h, u, t0: h.b.time, tile: [u.tileR, u.tileC], t: u.skill.castTiming() };
   };
   test(`${name} S3 moves as its clip with no OnAttack ends, not as the cast starts`, REAL, () => {
@@ -350,7 +351,7 @@ const castInstant = (chessId, skillIndex, enemies, units = []) => {
     units: [{ chessId, skillIndex, row: 9, col: 5 }, ...units], enemies: enemies.map((pos) => ({ key: 'd', pos })) });
   h.run(1);
   const u = h.unit(chessId);
-  assert.ok(u.skill.activate('test', { free: true }), 'cast');
+  assert.ok(castNow(u.skill, 'test', { free: true }), 'cast');
   return { h, u, t0: h.b.time, t: u.skill.castTiming() };
 };
 
@@ -383,7 +384,7 @@ test('焰尾 S2: its DP as the cast starts (flamtl_s_2[cost], ON_CAST_START), it
     h0.run(1);
     const u = h0.unit('chess_char_4_19_a');
     const dp0 = dp(h0);
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     const t0 = h0.b.time;
     assert.ok(dp(h0) > dp0, 'the DP at once');
     assert.equal(skillDmg(h0, u).length, 0);
@@ -395,7 +396,7 @@ test('焰尾 S2: its DP as the cast starts (flamtl_s_2[cost], ON_CAST_START), it
     h1.run(1);
     const u = h1.unit('chess_char_1_08_a');
     const dp0 = h1.b.getPlayer('p1').dp;
-    assert.ok(u.skill.activate('test', { free: true }));
+    assert.ok(castNow(u.skill, 'test', { free: true }));
     const t0 = h1.b.time;
     assert.equal(h1.b.getPlayer('p1').dp, dp0, 'charge_cost is its ON_SPELL_ON');
     at(until(h1, () => h1.b.getPlayer('p1').dp > dp0, t0), 0.5, 'the first volley');

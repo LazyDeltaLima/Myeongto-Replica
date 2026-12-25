@@ -168,7 +168,7 @@ export const hurtSpDamage = (ctx) => !!ctx.dmg && !ctx.dmg.noSp && ctx.type !== 
  */
 export const tellDir = (battle, u) => battle.fx('turnDir', { x: u.x, y: u.y, id: u.id, dir: u.dir });
 /** A timed skill is running (no SP may be gained). @param {Unit} u */
-export const skillBusy = (u) => !!(u.skill && u.skill.active && u.skill.isTimed);
+export const skillBusy = (u) => !!u.skill?.running;
 /** Give SP unless a timed skill is running (AK: no SP gain during a skill). @param {Unit | null | undefined} u @param {number} n @param {string} [reason] */
 export function giveSp(u, n, reason = 'talent') {
   if (!u || !u.skill || u.skill.noSkill || skillBusy(u) || !(n > 0)) return 0;
