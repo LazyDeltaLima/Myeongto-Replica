@@ -2347,7 +2347,11 @@ export class AudioManager {
           if (e[8] && e[10] != null) { su.sw = null; for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); continue; }
           // 2026-12-26, docs/rules/audio.md 「적 소리」 적 스킬 소리의 때: a swing that is an enemy skill's cast (its 'enemySkill' `swing`,
           // before or after it in this batch): that ability's START, none of the normal attack's
-          if (ev.some((/** @type {any} */ x) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.swing && x[4].id === e[1])) { su.sw = null; continue; }
+          if (ev.some((/** @type {unknown[]} */ x) => {
+            if (x[0] !== 'fx' || x[1] !== 'enemySkill') return false;
+            const cast = /** @type {{ id?: unknown, swing?: unknown } | null | undefined} */ (x[4]);
+            return !!cast?.swing && cast.id === e[1];
+          })) { su.sw = null; continue; }
           su.sw = this._swingOf(su, e[3], now, e[2], e.length > 8 ? e[8] : null, e[9] === 1);
           if (su.sw) this._swingCues(su, su.sw, 's');
           for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); // its own sounds beside the cues (维什戴尔 S3's mark)

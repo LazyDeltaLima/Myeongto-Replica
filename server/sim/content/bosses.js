@@ -3149,9 +3149,10 @@ function kitEel(ab, e) {
         const t = c.target;
         if (!t) return;
         if (ep > 0 && t.alive) elem(b2, e2, t, 'neural', e2.s.atk * ep);
-        if (!hidden || (/** @type {DamageRec} */ (c.dmg).tags || []).includes('aceelChain')) return;
+        const dmg = /** @type {NonNullable<typeof c.dmg>} */ (c.dmg);
+        if (!hidden || (dmg.tags || []).includes('aceelChain')) return;
         if (maxStack > 0) P.stacks.set(t, Math.min(maxStack, stacksOf(t) + 1));                // Charge → aceel[atk-stack]
-        if (jumpR > 0) chain(b2, e2, t, c.dmg.attackId);
+        if (jumpR > 0) chain(b2, e2, t, dmg.attackId);
       },
       attack(c, b2, e2) { // ON_AFTER_ATTACK
         if (P.cast) P.cast.struck = true;
