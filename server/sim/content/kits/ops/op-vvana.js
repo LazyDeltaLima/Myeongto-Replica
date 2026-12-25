@@ -309,7 +309,7 @@ export default {
           battle.on('hit', (c) => {
             const t = c.target;
             if (c.source !== unit || !t || t.side !== 'enemy' || tagged(c.dmg, AFTD_TAG) || !hasHp(t) || !t.findBuff('burnBurst')) return;
-            battle.dealDamage(unit, t, { amount: unit.s.atk * er, type: 'elemental', element: 'burn', canDodge: false, tags: [AFTD_TAG, 'dot'] });
+            battle.dealDamage(unit, t, { amount: unit.s.atk * er, type: 'elemental', element: 'burn', canDodge: false, tags: [AFTD_TAG, 'dot', 'addition'] });
           }, { owner: unit, priority: OUTPUT_PRIORITY, calc: true }); // vvana_e_002_trait ON_OUTPUT_DAMAGE
         }
         // AFT-Y: 自身阻挡的敌人受到10%的法术脆弱效果

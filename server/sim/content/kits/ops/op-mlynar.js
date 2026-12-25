@@ -144,7 +144,7 @@ export default {
           const src = c.source, e = c.target;
           if (!src || src.side !== 'ally' || !isOp(src) || !isKazimierz(src) || !c.dmg?.isAttack || c.type === 'element') return;
           if (e.side !== 'enemy' || !e.alive || !unit.skill?.active || !on(unit) || !inRange(unit, e)) return;
-          const tags = src === unit ? ['skill', 'mlynarMark', 'mlynarOwn'] : ['skill', 'mlynarMark'];
+          const tags = src === unit ? ['skill', 'mlynarMark', 'addition', 'mlynarOwn'] : ['skill', 'mlynarMark', 'addition'];
           battle.dealDamage(unit, e, { amount: unit.s.atk * extra, type: 'true', canDodge: false, isSkill: true, noCalc: true, tags });   // (DamageViaAttr)
         }, { invulnerable: false });
       },

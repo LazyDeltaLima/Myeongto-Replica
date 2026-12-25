@@ -1213,22 +1213,24 @@ test('卡西米尔 6: blocking members pulse 120 % ATK true damage + 0.1 s stun 
   // (묶음 S12) the pulse's [ex_damage_effect] common_071_bond_kazimierz_hit_01_new on each enemy it hits
   const hitFx = h.eventsOf('tplfx').filter((x) => x[2] === 'common_071_bond_kazimierz_hit_01_new' && x[3] === z0.id);
   assert.ok(hitFx.length >= pulses.length, `one per enemy hit (${hitFx.length})`);
-  const onHitExtra = tagged(h, 'bond:kazimierz').filter((c) => c.source === z0 && !c.dmg.isSplash && c.t >= t0);
+  const onHitExtra = tagged(h, 'bond:kazimierz').filter((c) => c.credit === z0 && !c.dmg.isSplash && c.t >= t0);
   assert.equal(onHitExtra.length, 0, 'no on-hit true damage while blocking');
   // z1 does not block: its attacks add 30 % ATK true damage
   const e = h.enemies()[0];
-  const n0 = tagged(h, 'bond:kazimierz').filter((c) => c.source === z1).length;
+  // (AdvancedApplyDamage `_noSource`: 无来源, credited to the member)
+  const riders = () => tagged(h, 'bond:kazimierz').filter((c) => c.source === null && c.credit === z1);
+  const n0 = riders().length;
   h.b.dealDamage(z1, e, { amount: 100, type: 'phys', isAttack: true });
-  const extra = tagged(h, 'bond:kazimierz').filter((c) => c.source === z1);
+  const extra = riders();
   assert.equal(extra.length, n0 + 1);
   close(extra[extra.length - 1].amount, 0.3 * z1.s.atk, 1e-6);
   // every 普通伤害 instance (kazimierz[ex] FilterDamageModifer NORMAL): a skill hit too; not 溅射 / 持续 / 附加
   h.b.dealDamage(z1, e, { amount: 100, type: 'arts' });
-  assert.equal(tagged(h, 'bond:kazimierz').filter((c) => c.source === z1).length, n0 + 2, 'a skill hit');
+  assert.equal(riders().length, n0 + 2, 'a skill hit');
   h.b.dealDamage(z1, e, { amount: 100, type: 'arts', isSplash: true });
   h.b.dealDamage(z1, e, { amount: 100, type: 'arts', tags: ['dot'] });
   h.b.dealDamage(z1, e, { amount: 100, type: 'arts', tags: ['addition'] });
-  assert.equal(tagged(h, 'bond:kazimierz').filter((c) => c.source === z1).length, n0 + 2, 'no rider on splash / DoT / addition');
+  assert.equal(riders().length, n0 + 2, 'no rider on splash / DoT / addition');
   checkInvariants(h.b);
 });
 

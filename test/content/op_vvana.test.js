@@ -428,6 +428,7 @@ test('AFT-D 目不能及之处 trait: her damage on an enemy in its 灼燃 爆�
     if (aftd) {
       assert.equal(u.def.raw.trait.bb.ep_damage_ratio, 0.15);
       for (const c of rider()) approx(c.amount, u.s.atk * 0.15, `${label(f)}: 15 % ATK 元素伤害`);
+      assert.ok(rider().every((c) => c.dmg.tags.includes('addition')), `${label(f)}: attack type ADDITION (vvana_e_002_trait)`);
     }
     done(h);
   }

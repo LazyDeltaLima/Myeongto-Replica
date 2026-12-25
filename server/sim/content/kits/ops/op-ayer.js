@@ -64,7 +64,7 @@ export default {
     // 精锐 module LOR-X: "攻击附带10%攻击力的法术伤害"
     if (moduleArts > 0) {
       kit.trait = { afterHit: (battle, unit, target) => {
-        if (target && target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * moduleArts, type: 'arts', noCalc: true, tags: ['module'] });   // (ayer_e_002_tr: DamageViaAttr)
+        if (target && target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * moduleArts, type: 'arts', noCalc: true, tags: ['module', 'addition'] });   // (ayer_e_002_tr: DamageViaAttr, attack type ADDITION)
       } };
     }
     return kit;

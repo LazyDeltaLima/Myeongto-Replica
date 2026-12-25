@@ -84,8 +84,9 @@ function installKazimierz(battle, pid, bb, members) {
     // all cancelled after it; items/shared.js onDamageEnemies), its own true damage then cancelled or not by itself
     if (!isEnemyTarget(t) || !isNormalDamage(dmg)) return;
     if (u.blocking && u.blocking.length) return;
-    // 'addition': the template's DamageViaAttr is attackType ADDITION (有限加速器 counts no 附加伤害, items/battle.js)
-    battle.dealDamage(u, t, { amount: pure * u.s.atk, type: 'true', canDodge: false, tags: ['bond:kazimierz', 'addition'] });
+    // its AdvancedApplyDamage: attack type ADDITION ('addition': 有限加速器 counts no 附加伤害, items/battle.js) and
+    // `_noSource` — 无来源, so nothing the member does with its own damage (ON_CALCULATE_DAMAGE / ON_OUTPUT_DAMAGE) follows it
+    battle.dealDamage(u, t, { amount: pure * u.s.atk, type: 'true', canDodge: false, sourceless: true, tags: ['bond:kazimierz', 'addition'] });
   };
   for (const u of members) onUnitDamaged(battle, u, onDmg);
   const memberSet = new Set(members);

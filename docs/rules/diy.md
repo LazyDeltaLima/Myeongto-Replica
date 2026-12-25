@@ -1380,7 +1380,7 @@
 - 관리자 결정 2026-11-08: 国度(`char_4246_dminon`, 6성 스페셜리스트 앰부셔)는 새 시즌 「규정」의 기물 명단에 없어 선발로만 넣는다(`LOCAL_DIY_PICKS` 끝). 키트·테스트는 upstream `dev`의 2026-11-03 판(키트 `4cd22a655` + S3 확산 피해 `2ed8de24a`; 화면 커밋 `b3f13f315`의 「국가」 바닥 그림은 받지 않음 — 이펙트는 CN에서 뽑음)에서 가져왔다. 맹약은 협방(우르수스는 핵심 맹약이 없음).
 - 이름·문구: KR 서버에 아직 없는 오퍼레이터라 KR 문체로 손 번역(`tools/i18n/diy-ko-manual.json`) [비공식]. 이름은 비공식 번역에서 널리 쓰는 「테리토리야」(관리자 결정 2026-11-08; KR 출시 때 KR 이름으로 바꿈), 필드 “国度”는 KR 표가 같은 낱말을 옮긴 대로 “국가”(적 스킬 문구 「[국가] 영역」; 관리자 결정 2026-11-08).
 - upstream 키트는 순서형 피해 판정 커널 뒤 판이라 우리 엔진에 맞춰 바꿨다(규칙은 같음):
-  - 피해 호출 `dealDamage({ source, target, … })` → `dealDamage(source, target, { … })`, 피해를 받은 때 판정 `byEnemyDamage` → `tier1.js byEnemyAttack`(반격·반사 피해는 빠짐 — 우리 규칙).
+  - 피해 호출 `dealDamage({ source, target, … })` → `dealDamage(source, target, { … })`. S3 확산이 어느 피해에 도는지는 `sim.md`의 `dminon_s_3[spread]`.
   - S2 처형(受戮)의 「회피 불가」: upstream의 취소 사유 표시(`ignoreCancelReasons`) → 그 피해의 `canDodge`를 끔.
   - S3 아무도 없는 국가(无人的国度)의 부상 관찰(버프 `observeInjury`, upstream 엔진 기능): 그 버프를 든 아군이 받는 적 피해를 `damaged`·`dodge` 훅으로 본다(회피된 피해도 — PRTS 「伤判效果」 문서: 대부분의 효과는 그대로 처리).
   - 자동 발동: act2autochess 표에 행이 없어 S2·S3 모두 `DEFAULT` + 스킬 범위 상자(y-3·y-10, `sim.md` 「스킬 범위 발동」). upstream은 `ACTIVE_RANGE`.
@@ -1640,7 +1640,14 @@
   거르고, 자기 대미지를 `AdvancedApplyDamage` 공격 유형 ADDITION으로 준다 — PRTS 備註 「부가 대미지 이외의 대미지를 줄 때 발동」과 같다.
 - 고친 것(`kits/ops/op-aglna2.js`): 재능 1은 태그 `'addition'`·`'item'`(부가)·`'dot'`(지속)인 대미지에 발동하지 않고, 자기 추가 대미지에 `'addition'`을 붙인다.
   다른 ON_OUTPUT 효과(맹약·장비)도 부가 대미지에는 발동하지 않으니 양쪽 어느 쪽에서도 되먹임이 끊긴다.
-- 새 키트에서: 「자기가 준 대미지마다」 붙는 추가 대미지는 부가 대미지를 거르고 자기 대미지에 `'addition'`을 붙인다(공식 템플릿이 ADDITION이면).
+- 새 키트에서: 「자기가 준 대미지마다」 붙는 추가 대미지는 템플릿의 공격 유형이 ADDITION이면 자기 대미지에 `'addition'`을 붙이고(그 대미지가 `noCalc`여도), 템플릿에 부가 대미지를 거르는 노드가 있을 때만 부가 대미지를 거른다.
+  맹약·장비 쪽은 늘 부가 대미지를 거르므로(`FilterDamageModifer` ADDITION), 표시 하나면 고리가 끊긴다.
+- 치우바이(`char_4082_qiubai`)도 같은 되먹임이었다(2026-12-26): 모듈 LOR-X의 추가 피해가 계산되는 모든 피해를 따르게 된 뒤(`sim.md` 「타격의 버프는 그 피해보다 먼저 붙는다」 치우바이) 아케인(규정)·카시미어 6·이베리아 뼈가시 칼과 서로를 불렀다(8초에 12만 건).
+  - 공식(버프 템플릿): `qiubai_e_002_tr`·`qiubai_t_1[damage]`·`qiubai_e_002_t[damage]`의 `DamageViaAttr`는 모두 공격 유형 ADDITION이고, 그녀의 ON_CALCULATE_DAMAGE에는 거르는 노드가 없다. 그래서 맹약·장비의 부가 대미지에도 재능과 모듈이 한 번 따라붙고, 거기서 끝난다.
+  - 재능 '빈틈 포착'의 0.1초 버프는 같은 적에게 겹쳐도 하나씩 다 끝나며 피해를 준다: 덮어쓰기 묶음에서 꺼진 버프도 남은 시간이 줄고 ON_BUFF_FINISH를 돌린다(`Buff.OnTick`·`Buff.OnFinish`, 공식 클라에서 확인).
+  - S1의 폭발은 `AOEDamage` 공격 유형 SPLASH라 묶인 대상이 받는 것도 스플래시다(전에는 주변 적만).
+- 같은 표시가 빠졌던 키트(2026-12-26, 키트 이름으로 시작하는 버프 템플릿의 ADDITION 피해 노드를 모두 대조): 에이어스카르페(`char_294_ayer`)·실버애쉬(`char_172_svrash`)의 모듈 추가 피해, 무에나(`char_4064_mlynar`) S3의 표식 참 피해, 비비아나(`char_4098_vvana`) 모듈 AFT-D의 원소 피해. 되먹임은 없었지만 맹약·장비가 이 피해에도 한 번 더 붙었다.
+- 카시미어 6(맹약, `act2autochess_bond_eff_kazimierz[ex]`)의 추가 트루 대미지는 출처 없는 피해다(`AdvancedApplyDamage`의 `_noSource`, 공식 클라에서 확인): 구성원 자신의 재능·모듈·장비가 따라붙지 않고, 처치와 통계만 구성원의 것이다(전에는 출처가 있었음). 규정의 카시미어·아케인·뼈가시 칼은 출처가 있다.
 - 재발 방지: `test/content/addition-rider-loops.test.js`(두 시즌의 부가 대미지 맹약·장비 × 모든 오퍼레이터·선발 스킬, 훅 깊이 오류와 대미지 건수),
   `test/content/op_aglna2.test.js`(재능 1의 부가 표시와 부가 대미지 무시).
 

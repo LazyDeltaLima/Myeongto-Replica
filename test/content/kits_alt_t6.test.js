@@ -1043,6 +1043,7 @@ test('6_15 仇白 S1 留羽: the next attack binds `duration` s; when it ends th
     approx(aoe[0].t - tb0, bb.duration, 'when the bind ends', 0.02);
     void a;
     for (const x of aoe) approx(x.amount, u.s.atk * bb.aoe_scale, 'aoe_scale × ATK');
+    assert.ok(aoe.every((x) => x.dmg.isSplash), 'qiubai_s_1[aoe]: attack type SPLASH, the bound target\'s too');
     done(h);
   }
 });

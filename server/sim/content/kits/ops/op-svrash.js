@@ -50,7 +50,7 @@ export default withDefaults({
         // cancel takes it as well
         onDamagedOrVoid(battle, unit, (c) => {
           if (c.source !== unit || !c.dmg?.isAttack || c.type !== 'phys' || !c.target.alive || c.target.side !== 'enemy') return;
-          battle.dealDamage(unit, c.target, { amount: unit.s.atk * m, type: 'arts', noCalc: true, tags: ['module'] });
+          battle.dealDamage(unit, c.target, { amount: unit.s.atk * m, type: 'arts', noCalc: true, tags: ['module', 'addition'] });
         }, { invulnerable: false });
       },
     };

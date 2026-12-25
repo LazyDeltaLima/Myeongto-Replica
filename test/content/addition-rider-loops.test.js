@@ -116,3 +116,30 @@ for (const season of Object.keys(RIDERS)) {
       + 'skip attack type ADDITION (tags \'addition\' / \'item\') and tag the rider\'s own damage \'addition\' — docs/rules/diy.md 「부가 대미지 되먹임」');
   });
 }
+
+// 仇白's module and 入隙 are ON_CALCULATE_DAMAGE without a filter: a rider that names her as its source is followed once and
+// no more; 卡西米尔 6 of the default season is 无来源 (`_noSource`), so nothing of hers follows it.
+test('仇白: her module follows a bond\'s 附加伤害 once, and not a 无来源 one', () => {
+  for (const [season, chessId, bond, tag, follows] of [
+    ['act3autochess', 'chess_char_4_23_b', 'arcaneShip', 'bond:arcane', 1],
+    ['act2autochess', 'chess_char_6_15_b', 'kazimierzShip', 'bond:kazimierz', 0],
+  ]) {
+    const { raw, data } = seasonData(season);
+    const setup = riderSetup(raw, { bond });
+    const h = makeBattle({ season, data, timeLimit: 900, autoFinish: false, seed: 5, flags: { dpPerSec: 0, dpMax: 999 }, hooks: [],
+      bonds: setup.bonds, units: [{ uid: 1, row: 10, col: 4, items: setup.items, chessId }] });
+    h.step();
+    const me = h.unit(1), n = { attack: 0, bond: 0, module: 0 };
+    h.b.on('damaged', (c) => {
+      if (c.source !== me && c.credit !== me) return;
+      const tags = c.dmg.tags ?? [];
+      if (c.dmg.isAttack) n.attack++;
+      else if (tags.includes(tag)) n.bond++;
+      else if (tags.includes('module')) n.module++;
+    }, { priority: -1e9 });
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    for (let i = 0; i < 30 * SECONDS && n.module <= MAX_INSTANCES; i++) h.step();
+    assert.ok(n.attack > 0 && n.bond === n.attack, `${season}: one ${tag} a hit (${JSON.stringify(n)})`);
+    assert.equal(n.module, n.attack + follows * n.bond, `${season}: ${JSON.stringify(n)} — docs/rules/diy.md 「부가 대미지 되먹임」`);
+  }
+});

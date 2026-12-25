@@ -23,10 +23,10 @@ const TICKS_PER_S = 30, RUN_S = 25, CAST_AT = 3, POKE = 50, WOUNDED = 0.5;
  */
 const CASES = [
   { name: 'ascln T1', unit: pick('char_4132_ascln', 0), deals: [['arts', ['ascln:dread'], 'ascln_t_1[debuff]']] },
-  { name: 'ayer module', season: 'act2autochess', unit: { chessId: 'chess_char_3_02_b' }, deals: [['arts', ['module'], 'ayer_e_002_tr']] },
+  { name: 'ayer module', season: 'act2autochess', unit: { chessId: 'chess_char_3_02_b' }, deals: [['arts', ['module', 'addition'], 'ayer_e_002_tr']] },
   { name: 'frostl module', season: 'act3autochess', unit: { chessId: 'chess_char_1_13_b' }, deals: [['arts', ['module', 'addition'], 'frostl_e_002_tr']] },
-  { name: 'qiubai module, T1', season: 'act2autochess', unit: { chessId: 'chess_char_6_15_b' }, deals: [['arts', ['module'], 'qiubai_e_002_tr'], ['arts', ['talent'], 'qiubai_t_1[damage]']] },
-  { name: 'svrash module', season: 'act2autochess', unit: { chessId: 'chess_char_4_22_b' }, deals: [['arts', ['module'], 'svrash_e_002_tr']] },
+  { name: 'qiubai module, T1', season: 'act2autochess', unit: { chessId: 'chess_char_6_15_b' }, deals: [['arts', ['module', 'addition'], 'qiubai_e_002_tr'], ['arts', ['talent', 'addition'], 'qiubai_t_1[damage]']] },
+  { name: 'svrash module', season: 'act2autochess', unit: { chessId: 'chess_char_4_22_b' }, deals: [['arts', ['module', 'addition'], 'svrash_e_002_tr']] },
   { name: 'thorns module, T1', unit: pick('char_293_thorns', 0, 'uniequip_002_thorns'), deals: [['arts', ['thorns:lorx'], 'thorns_e_002_tr'], ['arts', ['thorns:poison'], 'thorns_t_1']] },
   { name: 'whitew module', season: 'act2autochess', unit: { chessId: 'chess_char_2_16_b' }, deals: [['arts', ['module', 'addition'], 'whitew_e_002_tr']] },
   { name: 'bubble S2', season: 'act2autochess', unit: { chessId: 'chess_char_2_08_b' }, deals: [['phys', ['counter'], 'bubble_s_2']] },
@@ -35,7 +35,7 @@ const CASES = [
   { name: 'indigo S2', season: 'act2autochess', unit: { chessId: 'chess_char_1_17_b' }, deals: [['arts', ['dot'], 'indigo_s_2[damage]']] },
   { name: 'ines S1', season: 'act2autochess', unit: { chessId: 'chess_char_4_04_b' }, skill: '0', deals: [['arts', ['skill', 'dot'], 'ines_s_1[damage]']] },
   { name: 'lemuen S3', season: 'act2autochess', unit: { chessId: 'chess_char_6_01_b' }, deals: [['phys', ['bombard'], 'lemuen_s3_attack']] },
-  { name: 'mlynar T2, S3', season: 'act2autochess', unit: { chessId: 'chess_char_5_19_b' }, deals: [['true', ['reflect'], 'mlynar_t_2[inverse]'], ['true', ['mlynarMark'], 'mlynar_s_3[aura]']] },
+  { name: 'mlynar T2, S3', season: 'act2autochess', unit: { chessId: 'chess_char_5_19_b' }, deals: [['true', ['reflect'], 'mlynar_t_2[inverse]'], ['true', ['mlynarMark', 'addition'], 'mlynar_s_3[aura]']] },
   { name: 'phatm2 S2', unit: pick('char_1042_phatm2', 1), extra: [{ kind: 'token', tokenId: 'token_10054_phatm2_encdool', ownerUid: 1, row: 11, col: 6 }], deals: [['arts', ['phatm2:delirium'], 'phatm2_s_2[damage]']] },
   { name: 'texas2 S1', season: 'act2autochess', unit: { chessId: 'chess_char_4_16_b' }, skill: '0', deals: [['arts', ['skill', 'dot'], 'texas2_s_1[dot]']] },
   { name: 'tocka T2', unit: pick('char_4244_tocka', 0), deals: [['arts', ['dot', 'talent'], 'tocka_mx_a[t2_dot]']] },

@@ -51,8 +51,8 @@ function qiubai(bb, chess, def) {
       if (!unit.alive || unit.deploySeq !== seq) return;
       const x = target.x, y = target.y; // (a fallen target keeps its last position)
       battle.fx('aoe', { x, y, id: unit.id });
-      for (const e of battle.foesInRadius(x, y, S1_AOE_RADIUS, true)) { // splash around the target: 中点判定
-        if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.aoe_scale, 1), type: 'arts', isSkill: true, isSplash: e !== target, tags: ['skill'] });
+      for (const e of battle.foesInRadius(x, y, S1_AOE_RADIUS, true)) { // 中点判定; AOEDamage `_attackType` SPLASH, the target's own too
+        if (e.alive && !e.s.flags.untargetable) battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.aoe_scale, 1), type: 'arts', isSkill: true, isSplash: true, tags: ['skill'] });
       }
     };
     battle.addBuff(target, { key: S1_AOE_KEY, duration: dur, source: unit, onExpire: burst, onRemove: burst });
@@ -135,7 +135,9 @@ function qiubai(bb, chess, def) {
     } }] : [],
     // 入隙 (qiubai_t_1), 落英 (qiubai_t_2) and both modules' graphs are her own buffs' ON_CALCULATE_DAMAGE with no filter: every
     // damage of hers calculated with that event — her attacks, S1's burst, both strikes of S2 —, before it lands and whatever
-    // the target does with it (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」 치우바이)
+    // the target does with it (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」 치우바이). That is a bond's or an item's
+    // 附加伤害 too; her own is attack type ADDITION as well ('addition'), which those riders skip: neither answers the other
+    // without end (docs/rules/diy.md 「부가 대미지 되먹임」)
     install(battle, unit) {
       if (selectedSkill(chess, def) === 'skchr_qiubai_1') {
         onHitBy(battle, unit, ({ target, dmg }) => { if (dmg.isAttack && dmg.isSkill && target.alive) s1Hit(battle, unit, target); }, 50, true);
@@ -153,13 +155,13 @@ function qiubai(bb, chess, def) {
         if (gapScale > 0) battle.after(GAP_WAIT, () => {
           if (!target.alive || !unit.alive) return;
           const slug = !!target.findBuff('sluggish'), bind = !!(target.findBuff('bind') || target.s.flags.bind);
-          if (slug || bind) battle.dealDamage(unit, target, { amount: unit.s.atk * gapScale * (slug && bind ? bothMul : 1), type: 'arts', noCalc: true, tags: ['talent'] });   // (DamageViaAttr)
+          if (slug || bind) battle.dealDamage(unit, target, { amount: unit.s.atk * gapScale * (slug && bind ? bothMul : 1), type: 'arts', noCalc: true, tags: ['talent', 'addition'] });   // (DamageViaAttr)
         }, { owner: unit });
       }, 0, true);
       // (qiubai_e_002_tr: DamageViaAttr; the cancel of a 无敌 / 沉睡 target takes it as well)
       if (modArts > 0) onDamagedOrVoid(battle, unit, (c) => {
         if (c.source !== unit || !c.dmg || c.dmg.noCalc || !c.target.alive || c.target.side !== 'enemy') return;
-        battle.dealDamage(unit, c.target, { amount: unit.s.atk * modArts, type: 'arts', noCalc: true, tags: ['module'] });
+        battle.dealDamage(unit, c.target, { amount: unit.s.atk * modArts, type: 'arts', noCalc: true, tags: ['module', 'addition'] });
       }, { invulnerable: false });
     },
   };
