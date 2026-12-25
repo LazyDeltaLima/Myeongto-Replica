@@ -5,19 +5,17 @@
 // The boss-field speed bar (DESIGN §11) is 0.5 ms per tick on a development machine (≈ 0.07 ms alone, ≈ 0.2 ms inside
 // the parallel full suite on the one it was tuned on) and 1.0 ms when process.env.CI is set: GitHub's shared windows
 // runners measured 0.51–0.58 ms for the same work and failed the 0.5 ms bar on PR #10, PR #12, PR #14 and master's own
-// push. The time is the best of three runs of the same battle (after two warm-up battles), so one noisy neighbour on a
-// runner does not decide it; a real regression of the hot paths still shows locally against 0.5 ms. The time is the
-// process's CPU time, not the wall clock, and the bar widens with the machine's load: at load 60 on 16 threads (a golden
-// run beside a full `node --test`) the same battle took 0.7–2.5 ms on the wall clock and 0.37–0.78 ms of CPU, against 0.22
-// alone. A miss waits and measures again, up to half a minute: load passes, a slower hot path stays over the bar.
+// push. How the time is taken (CPU time, best of three runs, retries, a bar widening with the load) is
+// test/helpers/tickBench.js; at load 60 on 16 threads (a golden run beside a full `node --test`) this battle took
+// 0.7–2.5 ms on the wall clock and 0.37–0.78 ms of CPU, against 0.22 alone.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import os from 'node:os';
 import { Battle } from '../../server/sim/Battle.js';
 import { createRng } from '../../server/sim/rng.js';
 import { MAX_HOOK_DEPTH, MAX_CHAIN_EMITS, MAX_ALIVE_ENEMIES } from '../../server/sim/constants.js';
 import { getDefaultSource, spawnsFromTemplate } from '../../server/sim/simdata.js';
 import { makeBattle, chessRec, enemyRec, flatStage, checkInvariants, hashOf } from '../helpers/battleHarness.js';
+import { assertTickSpeed } from '../helpers/tickBench.js';
 import { COLS } from '../../server/sim/constants.js';
 
 const quiet = { error() {}, warn() {}, info() {} };
@@ -772,9 +770,6 @@ test('determinism: shared defs are frozen — a kit that mutates its blackboard 
 
 /** Speed bar of the heavy boss field, ms per tick (see the header): DESIGN §11's 0.5 ms locally, 1.0 ms on CI runners. */
 const BOSS_FIELD_MS_PER_TICK = process.env.CI ? 1.0 : 0.5;
-/** The bar right now: `BOSS_FIELD_MS_PER_TICK` on an idle machine, twice that with every thread busy (see the header). */
-const bossFieldBar = () => BOSS_FIELD_MS_PER_TICK * (1 + os.loadavg()[0] / os.cpus().length);
-
 test(`performance: heavy 2-player boss field (18 ops, ~130 enemies alive) averages < ${BOSS_FIELD_MS_PER_TICK} ms/tick (best of 3)`, async () => {
   const P = realPools();
   if (!ds.getStage('act2autochess_m01') || !ds.getWave('act1autochess_h07_01')) return;
@@ -782,34 +777,12 @@ test(`performance: heavy 2-player boss field (18 ops, ~130 enemies alive) averag
   const extra = (routes) => Array.from({ length: 120 }, (_, i) => ({ time: (i % 20) * 0.25, enemyKey: keys[i % keys.length], routeIndex: i % routes.length, mods: { hpMul: 20 } }));
   const mk = (seed) => realBattle(P, seed, { stageId: 'act2autochess_m01', waveId: 'act1autochess_h07_01', extra, units: 9 }).b;
   for (let w = 0; w < 2; w++) { const b = mk(100 + w); while (b.time < 15) b.step(); }
-  const measure = () => {
-    const runs = [];
-    for (let r = 0; r < 3; r++) {
-      const b = mk(7);
-      let n = 0, peak = 0;
-      const t0 = performance.now(), c0 = process.cpuUsage();
-      while (!b.finished && b.time < 60) {
-        b.step();
-        if (++n % 3 === 0) { b.snapshot(); b.drainEvents(); }
-        peak = Math.max(peak, b.enemies.length);
-      }
-      const c = process.cpuUsage(c0);
-      runs.push({ avg: (c.user + c.system) / 1000 / n, wall: (performance.now() - t0) / n, n, peak, allies: b.allyUnits.length });
+  await assertTickSpeed({
+    label: 'boss field', bar: BOSS_FIELD_MS_PER_TICK, until: 60, make: () => mk(7),
+    check: (b, { peak }) => {
       assert.ok(peak >= 100, `peak ${peak}`);
       assert.equal(b.allyUnits.filter((u) => u.kind === 'op').length, 18);
       assert.equal(b.errors.length, 0);
-    }
-    return runs;
-  };
-  const bestOf = (runs) => Math.min(...runs.map((x) => x.avg));
-  let runs = measure();
-  for (const end = Date.now() + 30000; bestOf(runs) >= bossFieldBar() && Date.now() < end;) {
-    await new Promise((r) => setTimeout(r, 3000));
-    runs = measure();
-  }
-  const best = bestOf(runs);
-  // eslint-disable-next-line no-console
-  console.log(`bench boss field: ${runs[0].n} ticks, peak ${runs[0].peak} alive, ${runs[0].allies} allies, CPU avg ${runs.map((x) => (x.avg * 1000).toFixed(1)).join(' / ')} µs/tick (best ${(best * 1000).toFixed(1)}; wall ${runs.map((x) => (x.wall * 1000).toFixed(1)).join(' / ')}; bar ${bossFieldBar().toFixed(2)} ms${process.env.CI ? ', CI' : ''})`);
-  assert.equal(new Set(runs.map((x) => `${x.n}/${x.peak}`)).size, 1, 'the three runs are the same battle');
-  assert.ok(best < bossFieldBar(), `best ${best} ms/tick of ${runs.map((x) => x.avg.toFixed(3)).join(', ')}`);
+    },
+  });
 });
