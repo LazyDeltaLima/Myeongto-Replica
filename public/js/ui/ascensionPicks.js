@@ -10,12 +10,13 @@
 import { html } from './components.js';
 import { Img, GIcon } from './gameComponents.js';
 import { enemyIconUrl, uiUrl } from './assetUrls.js';
+import { enemyTypeName } from './gameLogic.js';
 import { data, artUrls } from '../data.js';
 import { N_, t } from '../../../shared/i18n.js';
-import { ASCENSION_GRADES, ASCENSION_PICKS, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
+import { ASCENSION_GRADES, ASCENSION_PICKS, eliteRuleTypes, enemyCard, pickPlaysIn } from '../../../shared/ascensionCards.js';
 import { ENEMY_RELIC_COOP_NOTE, ascensionRelic, relicDescParams } from '../../../shared/ascensionRelics.js';
 
-/** @import { EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
+/** @import { EliteRule, EnemyCard, GrantRule } from '../../../shared/ascensionCards.js' */
 /** @import { AscensionRelic } from '../../../shared/ascensionRelics.js' */
 
 /** The official enemy-effect emblem (the effect icon of the official enemy cards), white: drawn as a mask in the grade's colour. */
@@ -41,6 +42,21 @@ const GRANT_TEXT = Object.freeze({
 });
 
 /**
+ * An 编成 card's text with what it does instead in the rounds of a 特训敌人 type that weakens it (shared/ascensionCards.js
+ * eliteRuleTypes), the types that do the same named together.
+ * @param {string} text @param {EliteRule} rule @returns {string}
+ */
+function withTypeRounds(text, rule) {
+  /** @type {Map<string, string[]>} */
+  const byChange = new Map();
+  for (const { type, rule: there } of eliteRuleTypes(rule)) {
+    const change = !there.share ? t('仅替换精英敌人') : there.share < rule.share ? t('仅替换半数') : t('数量按替换后的敌人调整');
+    byChange.set(change, [...(byChange.get(change) ?? []), enemyTypeName(data.get('factions')?.types?.[type]?.name ?? type)]);
+  }
+  return [...byChange].reduce((s, [change, types]) => t('{text}。特训敌人为{types}的回合{change}', { text: s, types: types.join(t('、')), change }), text);
+}
+
+/**
  * What an enemy card does, from its rule; `enemy` is the official description of the enemy a 来袭 card brings (the enemy
  * record's own text), null for any other card.
  * @param {EnemyCard} card @returns {{ text: string, enemy: string | null }}
@@ -51,10 +67,10 @@ export function enemyCardText({ rule }) {
     case 'elite': {
       const all = rule.share >= 1;
       if (rule.chain) {
-        return { text: all ? t('普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）')
-          : t('半数普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）'), enemy: null };
+        return { text: withTypeRounds(all ? t('普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）')
+          : t('半数普通敌人替换为精英敌人，精英敌人替换为特训敌人（数量按替换后的敌人调整）'), rule), enemy: null };
       }
-      return { text: all ? t('所有普通敌人替换为精英敌人（数量按替换后的敌人调整）') : t('半数普通敌人替换为精英敌人（数量不减少）'), enemy: null };
+      return { text: withTypeRounds(all ? t('所有普通敌人替换为精英敌人（数量按替换后的敌人调整）') : t('半数普通敌人替换为精英敌人（数量不减少）'), rule), enemy: null };
     }
     case 'raid': {
       const rec = data.lookup('enemies', rule.enemy);

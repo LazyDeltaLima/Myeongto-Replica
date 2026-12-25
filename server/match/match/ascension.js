@@ -29,12 +29,11 @@ const RELIC_OFFER_SIZE = 3;
 const GRANT_TYPE = Object.freeze(/** @type {Record<string, string>} */ ({ stealth: 'INVISIBLE', refraction: 'REFLECTION', bleed: 'DOT' }));
 /** 寒霜: its own attack speed aura adds up with a 迟滞 card's. */
 const FROST_ELITE = 'enemy_1042_frostd';
-/** The type whose enemies die by hits taken: slower operators cost the most there. */
-const HIT_COUNT_TYPE = 'TIMES';
 
 /**
- * The cards a pick may offer in a match: the table's without the grants of the match's own 特训敌人 types, and without
- * 迟滞 when any round the card would play in has 寒霜 as its elite or is of the 频次 type (maintainer decision 2026-12-23).
+ * The cards a pick may offer in a match: the table's without the grants of the match's own 特训敌人 types, without a card
+ * any round it would play in is of a type of its `notIn`, and without 迟滞 when any has 寒霜 as its elite (maintainer
+ * decisions 2026-12-23, 2026-12-25).
  * @param {number} pick 1–3
  * @param {{ types: readonly string[], typeSlots?: readonly string[], picks?: readonly ({ elite?: string | null } | null)[] }} waves
  *   the match's three types and its schedule (waves.js setupMatchWaves: `typeSlots[r - 1]`, `picks[r]`)
@@ -42,10 +41,10 @@ const HIT_COUNT_TYPE = 'TIMES';
  */
 export function enemyCardPool(pick, { types, typeSlots = [], picks = [] }) {
   const span = ASCENSION_PICKS[pick - 1];
-  let slow = true;
-  for (let r = span.round; r <= span.to; r++) if (typeSlots[r - 1] === HIT_COUNT_TYPE || picks[r]?.elite === FROST_ELITE) slow = false;
-  return ENEMY_CARDS.filter((c) => c.pick === pick
-    && !(c.rule.kind === 'grant' && (types.includes(GRANT_TYPE[c.rule.grant]) || (c.rule.grant === 'delay' && !slow))));
+  const played = typeSlots.slice(span.round - 1, span.to);
+  const frost = picks.slice(span.round, span.to + 1).some((p) => p?.elite === FROST_ELITE);
+  return ENEMY_CARDS.filter((c) => c.pick === pick && !c.notIn.some((type) => played.includes(type))
+    && !(c.rule.kind === 'grant' && (types.includes(GRANT_TYPE[c.rule.grant]) || (c.rule.grant === 'delay' && frost))));
 }
 
 /**

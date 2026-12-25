@@ -30,7 +30,7 @@ import { Img, RichText, GIcon, withoutNameHead } from '../ui/gameComponents.js';
 import { natSizeVars } from '../ui/components.js';
 import { bondIconUrl, bandIconUrl, enemyIconUrl, factionIconUrl, itemIconUrl } from '../ui/assetUrls.js';
 import { ChessIcon } from '../ui/matchInfo.js';
-import { fmtNum } from '../ui/gameLogic.js';
+import { enemyTypeName, fmtNum } from '../ui/gameLogic.js';
 import { abilityRows } from '../ui/abilityLines.js';
 import { data, useData, localAsset } from '../data.js';
 import { useStore, loadPref, savePref } from '../store.js';
@@ -389,7 +389,7 @@ function EnemiesTab({ m, sel, onSel, onCodex }) {
     <${Section} name=${t('战术特训敌人')} glyph=${html`<${GIcon} name="target" />`} count=${types.length}>
       ${types.map((f) => html`<${Tile} key=${f.type} kind="type" on=${sel.kind === 'type' && sel.id === f.type} onClick=${() => onSel({ kind: 'type', id: f.type })} title=${f.name}>
         <span class="sw-glyph"><${Img} src=${factionIconUrl(m, f.icon)} fallback=${html`<${GIcon} name="target" />`} /></span>
-        <span class="sw-tile__cap">${String(f.name || f.type).replace(t('特训敌人·'), '')}</span>
+        <span class="sw-tile__cap">${enemyTypeName(f.name || f.type)}</span>
       <//>`)}
     <//>
     <button type="button" class="sw-allcodex" onClick=${() => onCodex({ title: null, keys: null, key: null })}>

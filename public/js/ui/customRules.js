@@ -39,6 +39,7 @@ import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableEffect, lendabl
 import { seasonInfo } from '../../../shared/seasons.js';
 import { modeIdFor, DIFFICULTIES, LARGE_SEATS, LARGE_MIN_PLAYERS, isGrade, gradeDifficulty, largeShareOf } from '../../../shared/constants.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { enemyTypeName } from './gameLogic.js';
 
 /** @import { CustomSettings, BanCounts, CustomRound, SpWeights, PlanRound, EffectMode } from '../../../shared/ruleset.js' */
 /** @import { Bag } from './gameLogic/shared.js' */
@@ -932,12 +933,6 @@ const TYPE_PICK_LABELS = { random: N_('随机'), ban: N_('禁用'), force: N_('�
  */
 const typeOrder = (a, b) => (a.sortId ?? 9) - (b.sortId ?? 9) || String(a.type).localeCompare(String(b.type));
 /**
- * a type's name without the 「特训敌人·」 every one starts with (as the briefing shows them)
- * @param {Bag | null | undefined} ty
- */
-const typeName = (ty) => (ty?.name || '').replace(t('特训敌人·'), '');
-
-/**
  * 敌人类型 (maintainer decision 2026-11-15): how many 特训敌人 types a match draws (types.count, 0–5, official 3) and for
  * each type of the season's draw (factions.json types with involveRandom) 随机 / 禁用 / 固定 (types.pick) — the match
  * draws them with shared/ruleset.js customEnemyTypes.
@@ -979,7 +974,7 @@ function TypesPane({ work, set, readonly }) {
     const v = pick[ty.type] === 'force' || pick[ty.type] === 'allow' ? pick[ty.type] : 'out';
     return html`<div key=${ty.type} class=${cx('crx-bond', v === 'out' && 'is-out', v === 'force' && 'is-allow')} data-type=${ty.type} title=${ty.desc || ''}>
       <${Img} src=${lentTypeIconUrl(m, data.get('local'), sid, ty.icon)} class="crx-bond__i crx-type__i" />
-      <span class="crx-bond__n">${typeName(ty)}</span>
+      <span class="crx-bond__n">${enemyTypeName(ty?.name)}</span>
       <span class="crx-tri" role="radiogroup">${['out', 'allow', 'force'].map((k) => html`<button key=${k} type="button" role="radio"
           aria-checked=${v === k ? 'true' : 'false'} class=${v === k ? `on-${k === 'force' ? 'allow' : k === 'out' ? 'ban' : 'random'}` : ''} disabled=${readonly}
           onClick=${() => setPick(ty.type, k)}>${t(TYPE_PICK_LABELS[k])}</button>`)}</span>
@@ -998,7 +993,7 @@ function TypesPane({ work, set, readonly }) {
         const v = pick[ty.type] || 'random';
         return html`<div key=${ty.type} class=${cx('crx-bond', v === 'ban' && 'is-ban', v === 'force' && 'is-allow')} data-type=${ty.type} title=${ty.desc || ''}>
           <${Img} src=${factionIconUrl(m, ty.icon)} class="crx-bond__i crx-type__i" />
-          <span class="crx-bond__n">${typeName(ty)}</span>
+          <span class="crx-bond__n">${enemyTypeName(ty?.name)}</span>
           <span class="crx-tri" role="radiogroup">${['random', 'ban', 'force'].map((k) => html`<button key=${k} type="button" role="radio"
               aria-checked=${v === k ? 'true' : 'false'} class=${v === k ? `on-${k === 'force' ? 'allow' : k}` : ''} disabled=${readonly}
               onClick=${() => setPick(ty.type, k)}>${t(TYPE_PICK_LABELS[k])}</button>`)}</span>

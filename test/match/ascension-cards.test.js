@@ -7,6 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ASCENSION_PICKS, ENEMY_CARDS, enemyCard } from '../../shared/ascensionCards.js';
+import { enemyCardPool } from '../../server/match/match/ascension.js';
 import { fieldModel } from '../../server/match/bot.js';
 import { buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
@@ -26,7 +27,7 @@ const total = (spawns) => spawns.reduce((n, s) => n + s.count, 0);
 function* waves(seeds) {
   for (let seed = 1; seed <= seeds; seed++) {
     const { factions } = setupMatchWaves(gd, createRng(deriveSeed(seed, 'setup')));
-    for (let r = 4; r <= 13; r++) yield { r, wave: buildNormalWave(gd, createRng(seed), factions, r), at: `seed ${seed} R${r}` };
+    for (let r = 4; r <= 13; r++) yield { r, factions, wave: buildNormalWave(gd, createRng(seed), factions, r), at: `seed ${seed} R${r}` };
   }
 }
 const act = (wave, s) => wave.actions.find((a) => a.index === s.actionIndex);
@@ -69,7 +70,8 @@ test('编成：增援: the card says how many enemies a round of its pick gains'
     const { round, to } = ASCENSION_PICKS[c.pick - 1];
     /** @type {number[]} rounds by the units they gained */
     const gains = [];
-    for (const { r, wave } of waves(60)) if (r >= round && r <= to) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); gains[n] = (gains[n] || 0) + 1; }
+    // the waves of the matches that may offer it (4~6 of the first pick is a close call: 75 % of its rounds over 1000 matches)
+    for (const { r, wave, factions } of waves(300)) if (r >= round && r <= to && enemyCardPool(c.pick, { types: factions, ...factions.schedule }).includes(c)) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); gains[n] = (gains[n] || 0) + 1; }
     const rounds = gains.reduce((a, n) => a + n, 0);
     assert.ok(rounds > 100);
     // the narrowest range of gains that holds three quarters of the rounds (of equally narrow ones, the fullest)
@@ -88,19 +90,27 @@ test('编成：增援: the card says how many enemies a round of its pick gains'
 });
 
 test('编成：精英 and 编成：升格: which actions change, into what, and how many units', () => {
-  for (const [share, keep, chain] of [[0.5, true, false], [1, false, false], [1, false, true], [0.5, false, true]]) {
-    sweep({ kind: 'elite', share, keep, chain }, (wave, out, at) => {
+  /** @type {Record<string, number>} changed actions by the round's type */
+  const changed = {};
+  for (const [all, keepUnits, chain] of [[false, true, false], [true, false, false], [true, false, true], [false, false, true]]) {
+    sweep({ kind: 'elite', share: all ? 1 : 0.5, keep: keepUnits, chain }, (wave, out, at) => {
+      // a round of the 折射 / 元素 type plays less (maintainer decision 2026-12-25; docs/rules/sim.md 「임계 세 회차의 카드」)
+      const type = wave.pick?.type, refracted = type === 'REFLECTION';
+      const share = refracted ? (chain ? 0 : 0.5) : all ? 1 : 0.5;
+      const keep = keepUnits && !refracted && type !== 'ELEMENT';
       let normals = 0;
       out.spawns.forEach((s, i) => {
         const was = wave.spawns[i], a = act(wave, was), c = cls(wave, was);
-        const to = c === 'normal' ? (share === 1 || ++normals % 2 === 0 ? wave.pick.elite : null) : c === 'elite' && chain ? wave.pick.key : null;
+        const to = c === 'normal' ? (share === 1 || (share && ++normals % 2 === 0) ? wave.pick.elite : null) : c === 'elite' && chain ? wave.pick.key : null;
         if (!to || isFlyKey(gd, to) !== isFlyKey(gd, was.enemyKey)) { assert.ok(s === was, `${at}: an action the card leaves`); return; }
         assert.equal(s.enemyKey, to, at);
         const n = replacedCount(gd, a.tplKey, a.tplCount, to);
         assert.equal(s.count, to === was.enemyKey ? was.count : keep ? Math.max(n, was.count) : n, at);
+        if (s !== was) changed[type] = (changed[type] || 0) + 1;
       });
     });
   }
+  assert.ok(changed.REFLECTION > 100 && changed.ELEMENT > 100, `the rounds of both types ran: ${JSON.stringify(changed)}`);
 });
 
 test('来袭, swapped in: one normal action of the enemy\'s motion, the count by the formula; a wave without one stays', () => {

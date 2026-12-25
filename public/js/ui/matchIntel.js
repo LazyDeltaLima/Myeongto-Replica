@@ -3,7 +3,8 @@
 import { html, Button, Icon, MicroLabel, Modal } from './components.js';
 import { useGameData, Img, RichText } from './gameComponents.js';
 import { InfoTitle } from './matchInfo.js';
-import { factionTypes } from './gameLogic.js';
+import { enemyTypeName, factionTypes } from './gameLogic.js';
+/** @import { Pub } from './gameLogic/shared.js' */
 import { enemyIconUrl, factionIconUrl } from './assetUrls.js';
 import { localAsset } from '../data.js';
 import { t, tParts } from '../../../shared/i18n.js';
@@ -14,7 +15,7 @@ const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * The same boss, special enemies and battlefield in the briefing and draft.
- * @param {{ pub: any, season: unknown, dialog?: boolean }} props
+ * @param {{ pub: Pub, season: unknown, dialog?: boolean }} props
  */
 export function MatchIntel({ pub, season, dialog = false }) {
   const gd = useGameData();
@@ -70,7 +71,7 @@ export function MatchIntel({ pub, season, dialog = false }) {
             <span class="brief-etypes__k"><${MicroLabel}>SPECIAL ENEMIES</${MicroLabel}><span>${t('特训敌人')}</span></span>
             ${types.length ? html`<div class="brief-etypes__row">${types.map((ty) => html`<div key=${ty} class="brief-etype" data-type=${ty} style=${rowBg ? `--row:url("${rowBg}")` : null}>
               <span class=${cx('brief-etype__icon', !bossFrame && 'no-art')} style=${bossFrame ? `--frame:url("${bossFrame}")` : null}><${Img} src=${factionIconUrl(m, factions[ty]?.icon)} /></span>
-              <b class="brief-etype__name" title=${factions[ty]?.name || ty}>${(factions[ty]?.name || ty).replace(t('特训敌人·'), '')}</b>
+              <b class="brief-etype__name" title=${factions[ty]?.name || ty}>${enemyTypeName(factions[ty]?.name || ty)}</b>
               <span class="brief-etype__desc">${factions[ty]?.desc || ''}</span>
             </div>`)}</div>` : html`<p class="t-dim">${t('本局没有特训敌人')}</p>`}
           </div>
@@ -94,7 +95,7 @@ export function MatchIntel({ pub, season, dialog = false }) {
 
 /**
  * The existing match-info modal frame, with vertically stacked briefing intel; titled as the draft's 敌方情报 button.
- * @param {{ open: boolean, onClose: Function, pub: any, season: unknown, status?: any }} props
+ * @param {{ open: boolean, onClose: Function, pub: Pub | null | undefined, season: unknown, status?: unknown }} props
  */
 export function MatchIntelDialog({ open, onClose, pub, season, status = null }) {
   return html`<${Modal} open=${open && !!pub} onClose=${onClose} title=${t('敌方情报')} hideTitle=${true}

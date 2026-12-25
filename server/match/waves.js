@@ -50,22 +50,46 @@ import { gateOf } from '../../shared/constants.js';
 import { widenRoute, wideHalves } from '../sim/wideStage.js';
 import { keepUnbanned, customStagePool, customEnemyTypes, CUSTOM_FIRST_HALF_STAGES, CUSTOM_FIRST_HALF_WEIGHT_OF } from '../../shared/ruleset.js';
 import { seasonFeature } from '../../shared/seasons.js';
+import { ruleInType } from '../../shared/ascensionCards.js';
 /** @import { EnemyCard } from '../../shared/ascensionCards.js' */
 /** @import { GameData } from './gamedata.js' */
 /** @import { Rng } from './pool.js' */
 /**
  * One spawn action of a battle (a BattleSpec `spawns` entry, the header's SpawnSpec): the round's template action, a
  * bounty's or a 联防 leak's.
- * @typedef {{ time: number, enemyKey: string, routeIndex: number, count: number, interval: number, mods?: Record<string, any>,
+ * @typedef {{ time: number, enemyKey: string, routeIndex: number, count: number, interval: number, mods?: SpawnMods,
  *   actionIndex?: number, preview?: SpawnPreview, tag?: string, countInTotal?: false, bounty?: { coins: number, ownerPlayerId: string },
  *   ownerPlayerId?: string, sourcePlayerId?: string }} SpawnSpec
  */
-/** @typedef {{ gate: string, start: number[] | null, fly: boolean, elite: boolean, boss: boolean }} SpawnPreview */
+/** @typedef {{ gate: string, start: number[] | null, fly: boolean, elite: boolean, boss: boolean, added?: number, swapped?: boolean }} SpawnPreview */
 /** @typedef {NonNullable<ReturnType<typeof pickRoundEntry>>} RoundPick */
 /**
  * What the round builders take for the match's factions: setupMatchWaves().factions (an array carrying the schedule as
  * its hidden `schedule`), the setup object (`picks`), or a plain factions array.
- * @typedef {Record<string, any>} WaveFactions
+ * @typedef {string[] & { schedule?: Schedule } | { factions?: string[], picks?: Array<RoundPick | null>, schedule?: Schedule }} WaveFactions
+ * @typedef {{ typeSlots: string[], picks: Array<RoundPick | null> }} Schedule
+ */
+/** A spawn's `mods`: the round's multipliers (roundMods), its slot class and what its source marks on it. @typedef {{ hpMul?: number, atkMul?: number, speedMul?: number, slot?: string, [key: string]: unknown }} SpawnMods */
+/**
+ * The data records read here, the fields this file reads (data/waves.json, factions.json, stages.json).
+ * @typedef {{ motion?: string, start?: number[], end?: number[], [key: string]: unknown }} WaveRoute
+ * @typedef {{ action?: unknown, key?: string, enemyKey?: string, time?: number, count?: number, interval?: number, routeIndex?: number,
+ *   slot?: string, tag?: string | null, group?: unknown, [key: string]: unknown }} TemplateSpawn
+ * @typedef {{ kind?: string, spawns?: TemplateSpawn[], routes?: WaveRoute[], [key: string]: unknown }} WaveTemplate
+ * @typedef {{ type: string, key: string, weight?: number, firstHalf?: boolean, fly?: boolean, N?: unknown, E?: unknown, [key: string]: unknown }} TypeEntry
+ * @typedef {{ weight?: number, active?: boolean, borrowed?: boolean, [key: string]: unknown }} StageRecord
+ * @typedef {{ slot?: string, cls: string, fly: boolean }} Placeholder
+ * @typedef {{ minReplacedEnemyCount?: number, maxReplacedEnemyCount?: number, maxLevelCnt?: number, firstHalfMaxRound?: number,
+ *   specialEnemyNum?: number, fillType?: string, alwaysIncludedType?: string, placeholders?: Record<string, Placeholder>,
+ *   beFactors?: { atk?: number, hp?: number, def?: number, res?: number }, [key: string]: unknown }} Generation
+ */
+/**
+ * A round's wave as the bounties read it (buildNormalWave / buildBossWave / cardWave), and a bounty's card.
+ * @typedef {{ index: number, key: string | null, tplKey: string, slot: string | null, time: number, count: number, tplCount: number,
+ *   window: number, routeIndex: number, valid: boolean, server: boolean }} WaveAction
+ * @typedef {{ templateId?: string | null, spawns?: SpawnSpec[], routes?: WaveRoute[], actions?: WaveAction[],
+ *   raiders?: Array<{ enemyKey: string, count: number }>, [key: string]: unknown }} RoundWave
+ * @typedef {{ enemyKey?: string, count?: number, coin?: number, payout?: string, [key: string]: unknown }} BountyCard
  */
 /**
  * A round's enemy multipliers (GameData.enemyScale / leaderScale: `supplyHpMul` and `aspdAdd` only when the round has
@@ -103,10 +127,13 @@ export function roundHalfEven(x) {
   return Math.floor(x + 0.5);
 }
 
-/** @param {GameData} gd @returns {Record<string, any>} */
+/** @param {GameData} gd @returns {Generation} */
 const gen = (gd) => (gd.factions.generation && typeof gd.factions.generation === 'object' ? gd.factions.generation : {});
 /** @param {unknown} v @param {number} d @returns {number} */
 const intOr = (v, d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
+
+/** @param {unknown} v @param {number} d @returns {number} v when it is an integer, else d */
+const whole = (v, d) => (Number.isInteger(v) ? /** @type {number} */ (v) : d);
 
 /** Official movement class of an enemy key (randomEnemyAttributeDict.isFlyEnemy, else its motion). @param {GameData} gd @param {unknown} key @returns {boolean} */
 export function isFlyKey(gd, key) {
@@ -143,8 +170,8 @@ const beFactor = (gd, key) => {
  */
 export function replacedCount(gd, tplKey, n, newKey) {
   const g = gen(gd);
-  const min = Number.isInteger(g.minReplacedEnemyCount) ? g.minReplacedEnemyCount : 1;
-  const max = Number.isInteger(g.maxReplacedEnemyCount) ? g.maxReplacedEnemyCount : 5;
+  const min = whole(g.minReplacedEnemyCount, 1);
+  const max = whole(g.maxReplacedEnemyCount, 5);
   const f = Math.fround;
   const origin = f(f(n * attrPower(gd, tplKey)) / beFactor(gd, tplKey));
   const unit = f(attrPower(gd, newKey) / beFactor(gd, newKey));
@@ -170,7 +197,7 @@ function placeholderMap(gd) {
 /** @param {GameData} gd */
 const firstHalfMax = (gd) => intOr(gen(gd).firstHalfMaxRound, Math.floor(intOr(gen(gd).maxLevelCnt, 15) / 2));
 
-/** The special entry list (factions.json entries) sorted by key. @param {GameData} gd @returns {Array<Record<string, any>>} */
+/** The special entry list (factions.json entries) sorted by key. @param {GameData} gd @returns {TypeEntry[]} */
 function entryList(gd) {
   const e = gd.factions.entries && typeof gd.factions.entries === 'object' ? Object.values(gd.factions.entries) : [];
   return e.filter((x) => x && typeof x.key === 'string').sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
@@ -184,7 +211,7 @@ function entryList(gd) {
  */
 export function pickRoundEntry(gd, rng, type, round) {
   const half = round <= firstHalfMax(gd);
-  /** @param {Record<string, any>} e */
+  /** @param {TypeEntry} e */
   const ok = (e) => e.type === type && !!e.firstHalf === half && e.key !== ACLOON && !!gd.enemy(e.key) && !gd.inactiveEnemies.has(e.key);
   let cands = entryList(gd).filter(ok);
   // no candidate: no pick for the round — its placeholder actions are not spawned (templateSpawns); the client logs
@@ -239,19 +266,19 @@ export function setupMatchWaves(gd, rng) {
   const stageIds = customStagePool(gd.mode.stages, gd.custom, (id) => { const s = gd.stage(id); return !!s && !s.borrowed; });
   const added = new Set(CUSTOM_FIRST_HALF_STAGES);
   const ownWeight = () => Math.max(0, ...(Array.isArray(gd.mode.stages) ? gd.mode.stages : []).map((/** @type {string} */ id) => Number(gd.stage(id)?.weight) || 0));
-  /** @param {string} id @param {Record<string, any>} s the stage record */
+  /** @param {string} id @param {StageRecord} s the stage record */
   const weightOf = (id, s) => (s.borrowed ? (gd.custom?.stages?.extra?.includes(id) ? ownWeight() : 0)
     : s.active !== false && Number(s.weight) > 0 ? Number(s.weight)
     : added.has(id) && gd.custom?.stages?.firstHalf ? Number(gd.stage(CUSTOM_FIRST_HALF_WEIGHT_OF)?.weight) || 0 : 0);
-  const stagePairs = keepUnbanned(stageIds.map((id) => /** @type {[string, Record<string, any> | null]} */ ([id, gd.stage(id)])).filter(([id, s]) => s && weightOf(id, s) > 0).map(([id, s]) => /** @type {[string, number]} */ ([id, weightOf(id, /** @type {Record<string, any>} */ (s))])), ([id]) => id, gd.custom?.stages?.ban);
+  const stagePairs = keepUnbanned(stageIds.map((id) => /** @type {[string, StageRecord | null]} */ ([id, gd.stage(id)])).filter(([id, s]) => s && weightOf(id, s) > 0).map(([id, s]) => /** @type {[string, number]} */ ([id, weightOf(id, /** @type {StageRecord} */ (s))])), ([id]) => id, gd.custom?.stages?.ban);
   let stageId = stagePairs.length ? weightedPick(rng, stagePairs) : null;
   if (!stageId) {
-    const any = Object.keys(gd.raw.stages || {}).filter((id) => gd.stage(id) && /** @type {Record<string, any>} */ (gd.stage(id)).active);
+    const any = Object.keys(gd.raw.stages || {}).filter((id) => gd.stage(id) && /** @type {StageRecord} */ (gd.stage(id)).active);
     stageId = any.length ? any.sort()[0] : null;
   }
   // factions
   const types = gd.factions.types && typeof gd.factions.types === 'object' ? gd.factions.types : {};
-  const n = Number.isInteger(gen(gd).specialEnemyNum) ? gen(gd).specialEnemyNum : 3;
+  const n = whole(gen(gd).specialEnemyNum, 3);
   const random = Object.values(types).filter((t) => t && t.involveRandom && !t.borrowed).map((t) => t.type).sort();
   // a custom ruleset's 特训敌人 settings (types.count / types.pick: shared/ruleset.js customEnemyTypes) pick from the
   // same list — and the other seasons' types it borrows ('allow' / 'force': shared/seasonBorrow.js) — with the same
@@ -353,10 +380,10 @@ export function classOf(gd, enemyKey) {
 /** 'upper' | 'lower' preview zone of a route start: shared/constants.js gateOf (鸭爵's lane rule reads it too, upstream #839). */
 export { gateOf };
 
-const isLeaderTemplate = (/** @type {Record<string, any> | null} */ tpl) => !!tpl && (tpl.kind === 'boss' || tpl.kind === 'hidden');
+const isLeaderTemplate = (/** @type {WaveTemplate | null} */ tpl) => !!tpl && (tpl.kind === 'boss' || tpl.kind === 'hidden');
 
 /**
- * @param {GameData} gd @param {string} key @param {Record<string, any> | null | undefined} route
+ * @param {GameData} gd @param {string} key @param {WaveRoute | null | undefined} route
  * @param {boolean} [boss] @param {boolean} [leader] @returns {SpawnPreview}
  */
 function previewInfo(gd, key, route, boss = false, leader = undefined) {
@@ -367,9 +394,9 @@ function previewInfo(gd, key, route, boss = false, leader = undefined) {
 
 /**
  * The actions of a template with the round pick applied.
- * @returns {{ spawns: SpawnSpec[], actions: object[] }} actions[i] = { index, key, tplKey, slot, time, count, tplCount, window, routeIndex, valid,
+ * @returns {{ spawns: SpawnSpec[], actions: WaveAction[] }} actions[i] = { index, key, tplKey, slot, time, count, tplCount, window, routeIndex, valid,
  *   server } (`server` = client ShouldActionUpToServer: valid, not the leader, no random spawn group)
- * @param {GameData} gd @param {Record<string, any>} tpl the wave template @param {number} round @param {RoundPick | null} pick
+ * @param {GameData} gd @param {WaveTemplate} tpl the wave template @param {number} round @param {RoundPick | null} pick
  */
 function templateSpawns(gd, tpl, round, pick) {
   const scale = scaleFor(gd, round);
@@ -379,6 +406,7 @@ function templateSpawns(gd, tpl, round, pick) {
   const leader = isLeaderTemplate(tpl);
   /** @type {SpawnSpec[]} */
   const spawns = [];
+  /** @type {WaveAction[]} */
   const actions = [];
   const list = Array.isArray(tpl.spawns) ? tpl.spawns : [];
   for (let i = 0; i < list.length; i++) {
@@ -389,10 +417,10 @@ function templateSpawns(gd, tpl, round, pick) {
     const tag = s.tag ?? null;
     const isBoss = tag === 'boss';
     const isPart = tag === 'part';
-    const n = Math.max(1, Math.min(50, Number.isInteger(s.count) ? s.count : 1));
+    const n = Math.max(1, Math.min(50, whole(s.count, 1)));
     const interval = Math.max(0, Number(s.interval) || 0);
     const time = Math.max(0, Number(s.time) || 0);
-    const routeIndex = Number.isInteger(s.routeIndex) ? s.routeIndex : 0;
+    const routeIndex = whole(s.routeIndex, 0);
     const window = n * interval;
     let key = key0;
     let count = n;
@@ -453,8 +481,8 @@ function entriesView(gd, pick) {
  * @param {WaveFactions} factions setupMatchWaves().factions (carries the schedule), the setup object, or a plain
  *   factions array (the round's type is then drawn with `rng`)
  * @param {number} round
- * @returns {{ templateId: string|null, spawns: SpawnSpec[], routes: object[], extraRoutes: object[], timeLimit: number,
- *   overrides: object, pick: object|null, entries: { ground: object|null, fly: object|null }, actions: object[] }}
+ * @returns {{ templateId: string|null, spawns: SpawnSpec[], routes: WaveRoute[], extraRoutes: WaveRoute[], timeLimit: number,
+ *   overrides: object, pick: RoundPick|null, entries: { ground: object|null, fly: object|null }, actions: WaveAction[] }}
  */
 export function buildNormalWave(gd, rng, factions, round) {
   const rc = gd.roundCfg(round);
@@ -515,10 +543,10 @@ const BOSS_MID_COL = 10;
 /**
  * Route index of the first template route with the requested motion (fallback 0). `side` ('L' | 'R') prefers a route
  * that ends on that player's half of a boss field (pair templates route to both goals).
- * @param {Array<Record<string, any>>} routes @param {boolean} fly @param {'L' | 'R' | null} [side]
+ * @param {WaveRoute[]} routes @param {boolean} fly @param {'L' | 'R' | null} [side]
  */
 export function routeByMotion(routes, fly, side = null) {
-  /** @param {Record<string, any> | null} r */
+  /** @param {WaveRoute | null} r */
   const ok = (r) => r && (fly ? r.motion === 'FLY' : r.motion !== 'FLY' && r.motion !== 'E_NUM');
   if (side === 'L' || side === 'R') {
     const j = routes.findIndex((r) => ok(r) && Array.isArray(r.end) && (side === 'R' ? r.end[1] > BOSS_MID_COL : r.end[1] < BOSS_MID_COL));
@@ -532,7 +560,7 @@ export function routeByMotion(routes, fly, side = null) {
  * The template action an added enemy joins (client `_GetSpEnemyActionData`): the first SPAWN action of the round's
  * ORIGINAL template whose key is the normal placeholder of the enemy's movement class (`templateEnemyNormal` /
  * `…NormalFly`; tokens `templateEnemyToken` / `…TokenFly`), else the first SPAWN action.
- * @param {GameData} gd @param {Record<string, any> | null} wave @param {{ fly: boolean, token?: boolean }} opts
+ * @param {GameData} gd @param {RoundWave | null} wave @param {{ fly: boolean, token?: boolean }} opts
  */
 function hostAction(gd, wave, { fly, token = false }) {
   const tpl = wave && wave.templateId ? gd.wave(wave.templateId) : null;
@@ -556,28 +584,30 @@ function hostAction(gd, wave, { fly, token = false }) {
  * action keeps its window: its units are spread over it as templateSpawns does.
  *   count  +`add` units an action, up to the most the count formula gives (generation.maxReplacedEnemyCount)
  *   elite  the `share` of the normal actions, spread evenly in the wave's order (½ = every second one), spawns the round's
- *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special
+ *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special.
+ *          A 折射 or 元素 round plays the weaker rule of ruleInType
  *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly, spawn it (none in a wave without one);
  *          `add`: `raiders`, inserted by bountyPlan like a bounty's units
  * [ASSUMED·자료 없음: the cards are not the official game's — what was measured is what plays]
  * @template {ReturnType<typeof buildNormalWave>} W
- * @param {GameData} gd @param {W} wave @param {EnemyCard['rule'] | null | undefined} rule
+ * @param {GameData} gd @param {W} wave @param {EnemyCard['rule'] | null | undefined} cardRule
  * @returns {W & { raiders?: Array<{ enemyKey: string, count: number }> }}
  */
-export function cardWave(gd, wave, rule) {
+export function cardWave(gd, wave, cardRule) {
+  const { pick } = wave;
+  const rule = cardRule && ruleInType(cardRule, pick?.type);
   if (!rule || rule.kind === 'grant') return wave;
   if (rule.kind === 'raid' && !gd.enemy(rule.enemy)) return wave;
   if (rule.kind === 'raid' && rule.mode === 'add') return { ...wave, raiders: [{ enemyKey: rule.enemy, count: rule.count }] };
   const ph = placeholderMap(gd);
-  /** @typedef {{ index: number, tplKey: string, tplCount: number, window: number, key: string, count: number }} CardAction */
-  const acts = new Map(/** @type {CardAction[]} */ (wave.actions).map((a) => [a.index, a]));
+  const acts = new Map(wave.actions.map((a) => [a.index, a]));
   const slots = wave.spawns.flatMap((spec, at) => {
     const act = acts.get(spec.actionIndex ?? -1);
     const p = act && !spec.tag ? ph[act.tplKey] : null;
     return act && p ? [{ at, spec, act, cls: p.cls }] : [];
   });
   const spawns = wave.spawns.slice();
-  const actions = /** @type {CardAction[]} */ (wave.actions).slice();
+  const actions = wave.actions.slice();
   // `preview.added` / `preview.swapped`: what the card did to the action, for the enemy preview only (previewOf)
   /** @param {typeof slots[number]} slot @param {string} key @param {number} count */
   const put = ({ at, spec, act }, key, count) => {
@@ -598,7 +628,6 @@ export function cardWave(gd, wave, rule) {
       if (count > 0) put(s, rule.enemy, count);
     }
   } else {
-    const pick = /** @type {RoundPick | null} */ (wave.pick);
     let normals = 0;
     for (const s of slots) {
       let to = null;
@@ -628,8 +657,8 @@ export function cardWave(gd, wave, rule) {
  * choices.js MULTI_ROUND_BOUNTY_BATTLES) spawn in every battle of the player while they last — the Final Assault and the
  * Hidden Core included (`side`: the player's half of the boss field, see routeByMotion). A 临界 card's own units
  * (`wave.raiders`, cardWave) are inserted the same way after them, as plain units of the wave: no bounty, tag or mark.
- * @param {import('./gamedata.js').GameData} gd @param {number} round @param {Record<string, any>} wave the round's wave
- * @param {Array<{ id: string, card: Record<string, any> }>} bounties
+ * @param {import('./gamedata.js').GameData} gd @param {number} round @param {RoundWave} wave the round's wave
+ * @param {Array<{ id: string, card: BountyCard }>} bounties
  * @param {string} playerId @param {{ solo?: boolean, side?: 'L'|'R'|null }} [opts]
  */
 export function bountySpawns(gd, round, wave, bounties, playerId, { solo = false, side = null } = {}) { // eslint-disable-line no-unused-vars
@@ -649,25 +678,25 @@ function runsOf(list) {
 }
 
 /**
- * @param {GameData} gd @param {number} round @param {Record<string, any>} wave
- * @param {Array<{ id: string, card: Record<string, any> }>} bounties @param {string} playerId @param {'L' | 'R' | null} side
+ * @param {GameData} gd @param {number} round @param {RoundWave} wave
+ * @param {Array<{ id: string, card: BountyCard }>} bounties @param {string} playerId @param {'L' | 'R' | null} side
  */
 function bountyPlan(gd, round, wave, bounties, playerId, side) {
   const scale = scaleFor(gd, round);
   const routes = (wave && wave.routes) || [];
-  const acts = Array.isArray(wave && wave.actions) ? wave.actions : [];
+  const acts = wave?.actions ?? [];
   const leader = isLeaderTemplate(wave && wave.templateId ? gd.wave(wave.templateId) : null);
   const groups = new Map(); // host action index → { host, items: [{ b, c, fly, count }] } (b null: a card's raider)
   const raiders = (Array.isArray(wave?.raiders) ? wave.raiders : []).map((/** @type {{ enemyKey: string, count: number }} */ card) => ({ id: null, card }));
   for (const b of [...(bounties || []), ...raiders]) {
-    /** @type {Record<string, any>} */
+    /** @type {BountyCard} */
     const c = b && b.card ? b.card : {};
     if (!gd.enemy(c.enemyKey)) continue;
     const fly = isFlyKey(gd, c.enemyKey);
     const host = hostAction(gd, wave, { fly });
     const key = host ? host.index : -1;
     if (!groups.has(key)) groups.set(key, { host, items: [] });
-    groups.get(key).items.push({ b, c, fly, count: Math.max(1, Math.min(20, Number.isInteger(c.count) ? c.count : 1)) });
+    groups.get(key).items.push({ b, c, fly, count: Math.max(1, Math.min(20, whole(c.count, 1))) });
   }
   /** @type {SpawnSpec[]} */
   const specs = [];
@@ -676,8 +705,8 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
   for (const { host, items } of groups.values()) {
     const hs = host ? host.s : null;
     const time = hs ? Math.max(0, Number(hs.time) || 0) : 4;
-    const window = hs ? Math.max(1, Number.isInteger(hs.count) ? hs.count : 1) * Math.max(0, Number(hs.interval) || 0) : 0;
-    const act = host ? acts.find((/** @type {Record<string, any>} */ a) => a.index === host.index) : null;
+    const window = hs ? Math.max(1, whole(hs.count, 1)) * Math.max(0, Number(hs.interval) || 0) : 0;
+    const act = host ? acts.find((a) => a.index === host.index) : null;
     // the host's own units: only a server-sent action has any (a leader / random-group / invalid host spawns the
     // bounty list alone over its window — client _InsertSpActionToNormal finds no normal list for it)
     const own = act && act.valid && act.server !== false ? act.count : 0;
@@ -754,12 +783,13 @@ export function grantSpawns(card, specs) {
  * action that bounties join are re-timed around the inserted bounty units — one spec per run of consecutive own units)
  * followed by the bounty specs. Use it instead of `[...wave.spawns, ...bountySpawns(…)]`, which keeps the host
  * action's own spacing.
- * @param {GameData} gd @param {number} round @param {Record<string, any>} wave the round's wave
- * @param {Array<{ id: string, card: Record<string, any> }>} bounties @param {string} playerId @param {{ side?: 'L' | 'R' | null }} [opts]
+ * @param {GameData} gd @param {number} round @param {RoundWave} wave the round's wave
+ * @param {Array<{ id: string, card: BountyCard }>} bounties @param {string} playerId @param {{ side?: 'L' | 'R' | null }} [opts]
  * @returns {SpawnSpec[]}
  */
 export function withBounties(gd, round, wave, bounties, playerId, { side = null } = {}) {
   const { specs, retime } = bountyPlan(gd, round, wave, bounties, playerId, side);
+  /** @type {SpawnSpec[]} */
   const out = [];
   for (const s of wave.spawns || []) {
     const rt = s.tag !== 'bounty' && Number.isInteger(s.actionIndex) ? retime.get(s.actionIndex) : null;
@@ -781,7 +811,7 @@ export function withBounties(gd, round, wave, bounties, playerId, { side = null 
  * What a 临界 card did, for the preview's marks (feat; docs/rules/ui.md 「임계 적 미리보기」): `added` = how many of
  * `count` the card added (cardWave's 增援 and raiders), `swapped` = the card put this enemy in the action's place,
  * `grant` = the 赋予 card whose effect the enemies carry (grantSpawns' `mods.grant`). Absent without a card.
- * @param {Array<Record<string, any> | null> | null | undefined} spawns
+ * @param {Array<SpawnSpec | null> | null | undefined} spawns
  */
 export function previewOf(spawns) {
   /**
@@ -795,6 +825,7 @@ export function previewOf(spawns) {
   for (const s of spawns || []) {
     if (!s || typeof s.enemyKey !== 'string' || s.tag === 'part') continue;
     const tag = s.tag === 'boss' ? 'boss' : s.tag === 'bounty' ? 'bounty' : null;
+    /** @type {Partial<SpawnPreview>} */
     const pv = s.preview && typeof s.preview === 'object' ? s.preview : {};
     const count = Math.max(1, Math.trunc(Number(s.count) || 1));
     const added = Math.min(count, Math.max(0, Math.trunc(Number(pv.added) || 0)));
@@ -832,7 +863,8 @@ export function previewOf(spawns) {
  * preDelay + k·ACTION_INTERVAL_FOR_UID (0.5 s) + i·step.
  * A wide field of the 8-player mode (3–4 helpers, gd.unite.wideFrom; server/sim/wideStage.js) plays the 2-helper
  * template with every route widened (widenRoute: in at the far right, through every half) [ASSUMED].
- * @param {Array<{ enemyKey: string, mods: object|null, sourcePlayerId: string, bounty?: object|null, isToken?: boolean }>} leaked
+ * @typedef {{ enemyKey: string, mods: Record<string, unknown>|null, sourcePlayerId: string, bounty?: { coins: number, ownerPlayerId?: string }|null, isToken?: boolean, tag?: string|null }} Leak
+ * @param {Leak[]} leaked
  * @param {GameData} gd
  * @param {number} helperCount 1 | 2 (3 | 4 in an 8-player match)
  * @param {number} [timeLimit]
@@ -846,10 +878,10 @@ export function buildUniteWave(gd, leaked, helperCount, timeLimit) { // eslint-d
   const templateId = templates[String(n)] || templates[n] || null;
   const tpl = templateId ? gd.wave(templateId) : null;
   const routes0 = tpl && Array.isArray(tpl.routes) ? tpl.routes : [];
-  const routes = wide ? routes0.map((/** @type {Record<string, any>} */ r) => widenRoute(r, wide)) : routes0;
+  const routes = wide ? routes0.map((/** @type {WaveRoute} */ r) => widenRoute(r, wide)) : routes0;
   const ts = gd.factions.templateSlots || {};
   const list = tpl && Array.isArray(tpl.spawns) ? tpl.spawns : [];
-  const isSpawn = (/** @type {Record<string, any> | null | undefined} */ s) => s && !(s.action && String(s.action).toUpperCase() !== 'SPAWN');
+  const isSpawn = (/** @type {TemplateSpawn | null | undefined} */ s) => s && !(s.action && String(s.action).toUpperCase() !== 'SPAWN');
   /** client `_GetSpEnemyActionData`: the first action whose key is the class placeholder, else action 0 */
   /** @param {boolean} fly @param {boolean} token */
   const hostIndex = (fly, token) => {
@@ -862,7 +894,7 @@ export function buildUniteWave(gd, leaked, helperCount, timeLimit) { // eslint-d
   for (const l of leaked || []) {
     if (!l || !gd.enemy(l.enemyKey)) continue;
     const fly = isFlyKey(gd, l.enemyKey);
-    const token = l.isToken === true || /** @type {Record<string, any>} */ (gd.enemy(l.enemyKey)).tokenOnly === true;
+    const token = l.isToken === true || /** @type {{ tokenOnly?: unknown }} */ (gd.enemy(l.enemyKey)).tokenOnly === true;
     const idx = hostIndex(fly, token);
     if (!groups.has(idx)) { groups.set(idx, new Map()); flyOf.set(idx, fly); }
     const owners = groups.get(idx);
@@ -884,7 +916,7 @@ export function buildUniteWave(gd, leaked, helperCount, timeLimit) { // eslint-d
     let k = 0;
     for (const units of owners.values()) {
       const start = t0 + k * UNITE_OWNER_STEP;
-      units.forEach((/** @type {Record<string, any>} */ l, /** @type {number} */ i) => {
+      units.forEach((/** @type {Leak} */ l, /** @type {number} */ i) => {
         /** @type {SpawnSpec} */
         const spec = {
           time: start + i * step, enemyKey: l.enemyKey, routeIndex, count: 1, interval: 0,

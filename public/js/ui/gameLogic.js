@@ -37,7 +37,7 @@ export { priceTone, mergeProgress, mergeTarget, handFull, bagFull, zoneFull, ove
 export { deploySets, stageOverrides, deployMap, effectiveStage, indexPieces, placementContext, placementRecords, piecePosition, tileAllows, summonRange, summonExcluded, canPlace, equipReplaces, equipMerges, boardTargets, bandSkillTiles, dropIntent, dropFailureReason } from './gameLogic/placement.js';
 export { terrainInfo, deviceInfo, deviceTipAt, noteDeviceUnits, deviceUnitsForEntry } from './gameLogic/terrain.js';
 export { normalizeDraft, normalizeSp, normalizePersonalChoice, ascensionStep, diySlotTier, startStepCount, hasDiyChooseStep, diyChooseRows, toggleDiyChoice, settleDiyChoice } from './gameLogic/draft.js';
-export { groupEnemies, PEN, penZoneTiles, penPlacement, previewEnemyKey, factionTypes } from './gameLogic/enemies.js';
+export { groupEnemies, PEN, penZoneTiles, penPlacement, previewEnemyKey, factionTypes, enemyTypeName } from './gameLogic/enemies.js';
 export { snapHud, bossFrac, bossPctText, hasFlag, UF, attackInterval, fmtNum, rangeGridBox, NUMBER_UNIT_MODES, setNumberUnitMode, numberUnitMode } from './gameLogic/format.js';
 export { shortcutFor, closesOnFieldPress, openedFromWindow, WINDOW_CARD_KEEP, closesOnOutsidePress, drawerClosesOnPress, windowCardGone, shortcutBlocked, HOTKEY_ACTIONS, DEFAULT_HOTKEYS, isBindableCode, hotkeyLabel, sanitizeHotkeys, rebindHotkey, isDefaultHotkeys, hotkeyOf, actionForKey, captureHotkey, facingSwallows, facingEnter } from './gameLogic/shortcuts.js';
 export { DEFAULT_SETTINGS, CHAT_COOLDOWN, ROUND_DAMAGE_STYLES, FRAME_LIMITS, SIDE_CAMERA_MODES, SCREEN_WAKE_MODES, sanitizeSettings, showMatchToast } from './gameLogic/settings.js';

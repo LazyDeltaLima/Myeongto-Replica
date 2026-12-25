@@ -15,7 +15,7 @@
 
 import { html, Icon, Tabs, MicroLabel } from './components.js';
 import { Img, UnitThumb, BandIcon, RichText, GIcon, withoutNameHead } from './gameComponents.js';
-import { groupEnemies, factionTypes } from './gameLogic.js';
+import { groupEnemies, enemyTypeName, factionTypes } from './gameLogic.js';
 import { matchInfoModel, MatchInfo } from './matchInfo.js';
 import { grantText } from './ascensionPicks.js';
 import { factionIconUrl } from './assetUrls.js';
@@ -66,7 +66,7 @@ function EnemiesTab({ pub, priv, onEnemy }) {
             ${grantText(r.grant) ? html`<span class="etag etag--grant">${grantText(r.grant)?.name}</span>` : null}
             ${r.rank === 'ELITE' ? html`<span class="etag etag--elite">${t('精英')}</span>` : null}
             ${r.fly ? html`<span class="etag etag--fly">${t('空中')}</span>` : null}
-            ${r.acTypes.map((/** @type {string} */ ty) => html`<span key=${ty} class="etag etag--faction">${(f[ty]?.name || ty).replace(t('特训敌人·'), '')}</span>`)}
+            ${r.acTypes.map((/** @type {string} */ ty) => html`<span key=${ty} class="etag etag--faction">${enemyTypeName(f[ty]?.name || ty)}</span>`)}
           </span>
         </span>
         <b class="erow__count num">×${r.count}</b>

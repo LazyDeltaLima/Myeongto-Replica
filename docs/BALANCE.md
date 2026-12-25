@@ -351,7 +351,11 @@ does stands in the table of that file alone.
 | | 2 | — | `sentinel_swap` −3.3 / −4.0 | `delay` −4.8 / −2.6 · `dodge_all` −5.0 / −4.3 · `stealth` −2.7 |
 | | 1 | `elite_half` −2.0 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
 
-`delay` is counted over the matches that may offer it (no 寒霜 elite and no 频次 round in the card's rounds). The cards were
+`delay` is counted over the matches that may offer it (no 寒霜 elite and no 频次 round in the card's rounds). Every other value
+is from before 2026-12-25 and over every match: since then `count`, `dodge_all` and `stealth` are not offered either when
+the card's rounds have a 频次 one, and `elite_half` / `elite_all` / `upgrade` / `upgrade_half` play a weaker rule in a 折射
+round (`elite_half` in a 元素 one too; `shared/ascensionCards.js` `notIn`, `ruleInType`), so these cards now cost less than
+the table says; not measured again yet. The cards were
 measured before they were in the match, by a tool that changed the waves itself; on the same runs (2026-12-23, 100 a card)
 the match's own cards end every run the same for seven of ten cards (`count` of picks 1 and 3, `elite_half`,
 `upgrade_half`, `breadwinner_add`, `delay`, `dodge_all`). `herald_add` and `sentinel_swap` differ by nothing measurable

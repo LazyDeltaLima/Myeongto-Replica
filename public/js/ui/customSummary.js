@@ -15,6 +15,7 @@ import {
   customRoundPlan, customPlanMode, customMatchRows, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff, ENEMY_FOLD_START, customOperators,
 } from '../../../shared/ruleset.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { enemyTypeName } from './gameLogic.js';
 
 /** @type {Readonly<Record<string, string>>} */
 const STAT_LABELS = { hp: N_('生命值'), atk: N_('攻击力'), def: N_('防御力'), res: N_('法术抗性'), speed: N_('移动速度') };
@@ -167,7 +168,7 @@ export function customSummary(raw, { solo = false, bans = null, rounds = null, d
 
   if (c.types.count !== null && c.types.count !== OFFICIAL_TYPE_COUNT) add('types.count', t('特训敌人类型 {n} 种', { n: c.types.count }));
   /** @param {string[]} ids */
-  const typeNames = (ids) => ids.map((id) => String(name('type', id) ?? id).replace(t('特训敌人·'), '')).join(t('、'));
+  const typeNames = (ids) => ids.map((id) => enemyTypeName(name('type', id) ?? id)).join(t('、'));
   const typePicks = Object.entries(c.types.pick);
   const forced = typePicks.filter(([, v]) => v === 'force').map(([id]) => id);
   const typeBans = typePicks.filter(([, v]) => v === 'ban').map(([id]) => id);

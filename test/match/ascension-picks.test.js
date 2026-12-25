@@ -50,10 +50,13 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(rule('asc1_2_upgrade_half'), { kind: 'elite', share: 0.5, keep: false, chain: true });
 });
 
-test('the draw over 3000 matches: always one card of every grade on three axes, and the two filters', () => {
+test('the draw over 3000 matches: always one card of every grade on three axes, and the filters', () => {
   const gd = new GameData(DATA, 'mode_single_abyss');
   const seen = new Set(), dealt = new Set();
-  let noDelay = 0, typed = 0;
+  let noDelay = 0, typed = 0, hits = 0;
+  // over a 频次 round: 增援, the dodge of the normal enemies too, 隐匿 (maintainer decision 2026-12-25) and 迟滞
+  const notOverHits = ENEMY_CARDS.filter((c) => /_(count|dodge_all|stealth|delay)$/.test(c.id));
+  assert.equal(notOverHits.length, 16);
   for (let seed = 1; seed <= 3000; seed++) {
     const setup = setupMatchWaves(gd, createRng(deriveSeed(seed, 'setup')));
     const waves = { types: setup.factions, typeSlots: setup.typeSlots, picks: setup.picks };
@@ -71,12 +74,15 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
         if (setup.factions.includes(type)) { typed++; assert.ok(!grants.includes(grant), `${grant} with ${type} in the match`); }
       }
       const rounds = Array.from({ length: span.to - span.round + 1 }, (_, i) => span.round + i);
+      const byHits = rounds.some((r) => setup.typeSlots[r - 1] === 'TIMES');
+      if (byHits) { hits++; assert.ok(!pool.some((c) => notOverHits.includes(c)), `seed ${seed} pick ${pick}: a 频次 round`); }
+      else assert.ok(pool.some((c) => c.id.endsWith('_dodge_all')), `seed ${seed} pick ${pick}: no 频次 round`);
       const slow = !rounds.some((r) => setup.typeSlots[r - 1] === 'TIMES' || setup.picks[r]?.elite === 'enemy_1042_frostd');
       if (!slow) noDelay++;
       assert.equal(grants.includes('delay'), slow, `seed ${seed} pick ${pick}: 迟滞`);
     }
   }
-  assert.ok(noDelay > 1000 && typed > 1000, `the filters ran (${noDelay}, ${typed})`);
+  assert.ok(noDelay > 1000 && typed > 1000 && hits > 1000, `the filters ran (${noDelay}, ${typed}, ${hits})`);
   assert.deepEqual(ENEMY_CARDS.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card can come up');
   assert.equal(dealt.size, 6 + 6 + 3, 'every deal of the axes comes up (the third pick has three)');
 });

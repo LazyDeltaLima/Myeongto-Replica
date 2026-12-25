@@ -2,6 +2,7 @@
 
 import { layoutPen } from '../../render/pen.js';
 import { isObj } from './shared.js';
+import { t } from '../../../../shared/i18n.js';
 
 
 // ---- enemies ------------------------------------------------------------------------------------------------
@@ -108,3 +109,6 @@ export function factionTypes(factions) {
   }
   return out;
 }
+
+/** A 特训敌人 type's name without the 「特训敌人·」 every one starts with, as the briefing shows it. @param {unknown} name factions.json types[].name */
+export const enemyTypeName = (name) => String(name ?? '').replace(t('特训敌人·'), '');
