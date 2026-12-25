@@ -58,7 +58,7 @@
 //   地面、不处于消失状态的敌人类单位（不考虑阵营）的伤害时，尝试让施加此效果的国度(干员)向伤害来源扩散国度" and "自身的扩散国度的
 //   效果存在0.5秒触发冷却，每次扩散时会对目标所在格及其周围四格(x-5 range)弥漫“国度”，并同步“扩大”自身的攻击范围": every 0.15 s
 //   the allies on the 国度 (walking ones and summons too: no mask) get his buff for 0.2 s; every enemy damage
-//   instance it observes (the ON_TAKE_DAMAGE convention: tier1 byEnemyAttack, a dodged one too — PRTS 伤判效果 "绝大部分效果
+//   instance it observes (ON_TAKE_DAMAGE: any with an enemy source, a counter or reflection of its too; a dodged one too — PRTS 伤判效果 "绝大部分效果
 //   （例如反伤、受伤计数等）仍可处理") from a ground (not an air unit: targeting.js evadesGround's 行动方式), visible enemy
 //   spreads his field — once per attack@cd s — to the source's tile and its four neighbours, which join his attack range
 //   (Battle.setExtraRange), and deals attack@aoe_atk_scale × his ATK physical to every enemy standing on those five tiles
@@ -66,9 +66,10 @@
 //   "技能结束时重置自身的“国度”状态回等同于自身的攻击范围": the
 //   spread tiles go at its end (after 此身为界 cached them when he leaves).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
 import { aura } from '../shared/tier3.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
+import { isHpLoss } from '../../../damage.js';
 import { bodyInKeys, bodyInRange } from '../../../body.js';
 import { autoPriority } from '../../../buffs.js';
 import { TICK, COLS } from '../../../constants.js';
@@ -420,8 +421,8 @@ export default {
           // cancels (a dodge, 无敌 / 沉睡, 限伤) too ('voidHit')
           /** @param {DamagedEv} ctx */
           const observe = (ctx) => {
-            const t = ctx.target, src = /** @type {Unit} */ (ctx.source);
-            if (!t || !t.findBuff(guardKey(unit)) || !byEnemyAttack(ctx)) return;
+            const t = ctx.target, src = /** @type {Unit | null} */ (ctx.source);
+            if (!t || !t.findBuff(guardKey(unit)) || !src || src.side !== 'enemy' || !ctx.dmg || ctx.dmg.sourceless || ctx.type === 'element' || isHpLoss(ctx.dmg)) return;
             if (!src.alive || src.hidden || src.isFlying) return;
             spread(battle, unit, src, cd, aoe);
           };

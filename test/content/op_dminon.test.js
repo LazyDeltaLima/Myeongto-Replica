@@ -410,7 +410,7 @@ test('S3 无人的国度 (MANUAL, DEFAULT on its y-10 box): y-10, ATK +55 % / +7
     h.b.dealDamage(apart, u, { amount: 1, type: 'phys' });   // he stands on the 国度 too
     assert.equal(spreads().length, 2, 'cooling down');
     h.run(0.5);
-    h.b.dealDamage(apart, u, { amount: 1, type: 'phys' });
+    h.b.dealDamage(apart, u, { amount: 1, type: 'phys', tags: ['reflect'] });   // (dminon_s_3[spread] filters no kind of damage)
     assert.ok(u.rangeKeySet.has(tileKey(12, 8)) && spreads().some((c) => c.target === apart), 'after 0.5 s');
     // he attacks the enemy on the spread tiles
     const n0 = atkHits(h, u).length;

@@ -6167,7 +6167,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   아오스타(`char_346_aosta`) 재능 출혈(`aosta_t_1` `_additiveActiveBuffs`), 아스카론(`char_4132_ascln`) 재능 1 死亡拘审(`ascln_t_1` ON_OUTPUT_DAMAGE — 보호막이 다 받은 타격의 `amount > 0` 검사도 뺌),
   파죰카(`char_4055_bgsnow`) 「타자기」의 방어력 감소(`bgsnow_subbow_token[debuff]` ON_CALCULATE_DAMAGE), 카넬리안(`char_426_billro`) S2 정지·속박(`_activeBuffs`), 블루포이즌(`char_129_bluep`) 재능 중독(`bluep_t_1`
   `_additiveActiveBuffs`), 클릭(`char_328_cammou`) S2 기절(`cammou_s_2` `_activeBuffs`), 벨로네(`char_4037_demetr`) S3 대상 타이머(`demetr_s3[target_timer]` ON_OUTPUT_DAMAGE), 테리토리야(`char_4246_dminon`) S3 확산(`dminon_s_3[spread]`
-  ON_TAKE_DAMAGE 거름 없음 — 전의 `'dodge'`만이 아니라 무적·수면·처리기 취소·限伤도), 에단(`char_355_ethan`) 재능 속박·S1 중독(`_additiveActiveBuffs`·`_activeBuffs`), 엔텔레키아(`char_4010_etlchi`)
+  ON_TAKE_DAMAGE 거름 없음 — 전의 `'dodge'`만이 아니라 무적·수면·처리기 취소·限伤도; 2026-12-26부터 지상 적의 반격·반사 피해에도 확산), 에단(`char_355_ethan`) 재능 속박·S1 중독(`_additiveActiveBuffs`·`_activeBuffs`), 엔텔레키아(`char_4010_etlchi`)
   재능 1 법술 지속 피해(`etlchi_t_1[magic_dot]` ON_OUTPUT_MODIFIER — 최대 HP 훔치기 `[steal]`은 ON_BEFORE_TARGET_APPLY_MODIFIER라 그대로 `'damaged'`만),
   노시스(`char_206_gnosis`) 재능 한기(`c2e_cold` `_additiveActiveBuffs`), 그레이 더 라이트닝베어러
   (`char_1027_greyy2`) 재능 정지(`greey2_t_1` `_activeBuffs`), 호시구마(`char_136_hsguma`) S2 반격(`inverse_damage` ON_TAKE_DAMAGE — 그 `InverseDamage` 노드의 `_filterModifierCancelled`가
