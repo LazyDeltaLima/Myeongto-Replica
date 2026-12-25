@@ -29,7 +29,7 @@ const SETTLED = {
   [R1('p10')]: [melee, (v) => ({ atkBaseMul: 1 + v.atk, defBaseMul: 1 - v.def, aspd: v.aspd })],
   [NIGHT]: [everyone, (v) => ({ atkBaseMul: 1 + v.atk, aspd: v.aspd })],
   [SERPENT]: [melee, (v) => ({ hpBaseMul: 1 + v.hp })],
-  [R3('book_6')]: [everyone, (v, ops) => ({ aspd: v.aspd * count(ops, (u) => u.def.profession === 'SNIPER') })],
+  [R3('book_6')]: [everyone, (v, ops) => ({ aspd: v.aspd * count(ops, ranged) })],
 };
 /** The one relic held: its own buff and its part of the shared one. */
 const allOf = (b, ps, id) => { const own = ownOf(b, ps); return modsOf(b, ps, id).map((x, i) => (x || own[i] ? { ...x, ...own[i] } : null)); };
@@ -88,13 +88,13 @@ test('涌动之餐: 30 % more of what an operator recovers a second too, the fla
 
 test('the counted relics count at most eight', () => {
   const { m, ps } = atPrep();
-  const id = R3('book_6'), sniper = Object.values(DATA.chess).find((c) => c.visible && !c.isGolden && !c.isDiy && c.profession === 'SNIPER').chessId;
+  const id = R3('book_6'), caster = Object.values(DATA.chess).find((c) => c.visible && !c.isGolden && !c.isDiy && c.profession === 'CASTER' && c.position === 'RANGED').chessId;
   hold(ps, id);
-  const spec = normalSpec(m, ps), [unit] = spec.players[0].units.filter((u) => u.chessId === sniper);
+  const spec = normalSpec(m, ps), [unit] = spec.players[0].units.filter((u) => u.chessId === caster);
   assert.ok(unit);
   spec.players[0].units.push(...Array.from({ length: 9 }, (_, i) => ({ ...unit, uid: 9000 + i })));
   const b = battleOf(spec);
-  assert.ok(count(opsOf(b, ps), (u) => u.def.profession === 'SNIPER') > V(id).max);
+  assert.ok(count(opsOf(b, ps), ranged) > V(id).max);
   assert.equal(modsOf(b, ps, id)[0].aspd, V(id).aspd * V(id).max);
   m.dispose();
 });

@@ -636,8 +636,9 @@ export const BATTLE_RELICS = Object.freeze({
       dmg.mul *= 1 - v.phys * Math.min(v.max, n);
     }, { priority: -100 });
   },
-  // 残弩-连珠
-  rogue_3_relic_book_6: perOps((ops) => ops.filter((u) => u.def?.profession === 'SNIPER').length, (v, n) => ({ aspd: v.aspd * n }), takesBuff),
+  // 残弩-连珠: the ranged operators, where the original counts the Snipers (maintainer decision 2026-12-25: this mode recruits by
+  // bond, not by class; docs/rules/sim.md 「임계의 유물」)
+  rogue_3_relic_book_6: perOps((ops) => ops.filter((u) => u.def?.position === 'RANGED').length, (v, n) => ({ aspd: v.aspd * n }), takesBuff),
   // 老蒲扇: the holder's active bonds, core and add-on alike, where the original counts the squad's different professions
   // (maintainer decision 2026-12-24: the bonds are what this mode's board is built on; docs/rules/sim.md 「임계의 유물」)
   rogue_1_relic_n11: perOps((_ops, battle, h) => activeBondIds(battle, h.playerId).length, (v, n) => ({ own: { atk: v.atk * n } })),

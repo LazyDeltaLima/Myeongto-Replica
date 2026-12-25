@@ -2481,7 +2481,7 @@
   "眼熟的雕像": "Familiar Sculpture",
   "敌人攻击速度-{aspd}": "Enemies: ASPD -{aspd}",
   "残弩-连珠": "Fatal Bolts - Succession",
-  "场上每有1名狙击干员，所有我方单位攻击速度+{aspd}（最多计{max}名）": "All allied units: ASPD +{aspd} for every Sniper on the field (up to {max})",
+  "场上每有1名远程干员，所有我方单位攻击速度+{aspd}（最多计{max}名）": "All allied units: ASPD +{aspd} for every ranged operator on the field (up to {max})",
   "古旧的蒸汽甲胄": "Old Steam Armor",
   "“童趣玩偶”": "'Children's Puppet'",
   "处于晕眩、冻结、束缚的敌人每秒受到{dmg}点法术伤害，层数最高的核心盟约每有1层，该伤害+{layer}%": "Stunned, Frozen or Bound enemies take {dmg} Arts damage per second, +{layer}% for every stack of your highest Core Alliance",
