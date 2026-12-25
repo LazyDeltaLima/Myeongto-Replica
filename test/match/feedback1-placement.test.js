@@ -220,28 +220,25 @@ test('#9 full visible bench: a re-orientation is refused (HAND_FULL); moving the
   m.dispose();
 });
 
-test('#9 swaps: a summon dragged onto its tactician, or an operator onto the summon, must leave the summon inside the range', () => {
+test('#9 a summon never goes onto its tactician\'s tile; an operator dropped on the summon sends it back to the hand', () => {
   const { m, ps } = prep();
   const vigil = give(m, ps, VIGIL);
   assert.deepEqual(move(m, vigil.uid, board(10, 4), 'RIGHT'), { ok: true });
   assert.deepEqual(move(m, stackOf(ps, WOLF).uid, board(10, 5)), { ok: true });
   const wolf = ps.board.get('10,5');
-  // wolf onto 伺夜: she would stand on (10,5) facing RIGHT and the wolf behind her on (10,4) — outside → refused
   assert.equal(move(m, wolf.uid, board(10, 4)).error, ERR.BAD_TILE);
   assert.equal(ps.board.get('10,5'), wolf);
   assert.equal(ps.board.get('10,4'), vigil);
-  // the wolf on (11,4), right above her: after the swap it is right below her (offset −1, 0) — inside → allowed
+  assert.equal(clientCanPlace(clientCtx(m, ps), wolf.uid, board(10, 4)).ok, false);
   assert.deepEqual(move(m, wolf.uid, board(11, 4)), { ok: true });
-  assert.deepEqual(move(m, wolf.uid, board(10, 4)), { ok: true }, 'swap with the owner, still in range');
-  assert.equal(ps.board.get('10,4'), wolf);
-  assert.equal(ps.board.get('11,4'), vigil);
-  // another operator dragged onto the wolf would send the wolf to that operator's tile: outside → refused
   const other = give(m, ps, chessOfTier(1, MELEE).find((x) => m.pool.has(x)));
   assert.deepEqual(move(m, other.uid, board(12, 3)), { ok: true });
-  assert.equal(move(m, other.uid, board(10, 4)).error, ERR.BAD_TILE, '(12,3) is outside 伺夜\'s range (she stands on (11,4) now)');
-  assert.deepEqual(move(m, other.uid, board(12, 5)), { ok: true });
-  assert.deepEqual(move(m, other.uid, board(10, 4)), { ok: true }, '(12,5) is inside: the wolf moves there');
-  assert.equal(ps.board.get('12,5'), wolf);
+  const at = legalTiles(ps.deployMap(), 'melee').find(([r, c]) => !ps.board.has(tileKey(r, c)) && ps.summonRange(wolf).has(tileKey(r, c)));
+  assert.deepEqual(move(m, wolf.uid, board(...at)), { ok: true });
+  assert.deepEqual(move(m, other.uid, board(...at)), { ok: true });
+  assert.equal(ps.board.get(tileKey(...at)), other);
+  assert.equal(ps.board.has('12,3'), false, 'the wolf does not take the operator\'s old tile');
+  assert.ok(stackOf(ps, WOLF), 'the wolf is back in the hand');
   checkInvariants(m);
   m.dispose();
 });
@@ -413,7 +410,7 @@ test('高台 client: drag highlights = the server for every trait holder under a
   m.dispose();
 });
 
-test('高台 swaps: 歌蕾蒂娅 (normal, no module) trades with a ranged operator, not with a 重装', () => {
+test('高台 swaps: 歌蕾蒂娅 (normal, no module) trades with a ranged operator; a 重装 never goes onto the 高台', () => {
   const { m, ps } = prep(HIGH_STAGE);
   const glad = give(m, ps, GLAD_N);
   const tank = give(m, ps, chessOfTier(1, TANK).find((x) => m.pool.has(x)));
@@ -422,9 +419,6 @@ test('高台 swaps: 歌蕾蒂娅 (normal, no module) trades with a ranged operat
   assert.deepEqual(move(m, tank.uid, board(9, 3)), { ok: true });
   assert.deepEqual(move(m, ranged.uid, board(11, 4)), { ok: true });
   let ctx = clientCtx(m, ps);
-  // swapping 歌蕾蒂娅 (高台) with the 重装 (ground) would put the 重装 on the 高台
-  assert.equal(clientCanPlace(ctx, glad.uid, board(9, 3)).ok, false);
-  assert.equal(move(m, glad.uid, board(9, 3)).error, ERR.BAD_TILE);
   assert.equal(clientCanPlace(ctx, tank.uid, board(10, 4)).ok, false);
   assert.equal(move(m, tank.uid, board(10, 4)).error, ERR.BAD_TILE);
   assert.equal(clientCanPlace(ctx, glad.uid, board(11, 4)).ok, true);

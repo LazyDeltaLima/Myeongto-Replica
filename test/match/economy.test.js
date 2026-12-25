@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { getData } from '../../server/data.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, artTile } from './harness.js';
 
 const ACT3 = getData({ log: { info() {}, warn() {}, error() {} }, season: 'act3autochess' });
 
@@ -252,7 +252,7 @@ test('ready gating: an overflowing temp does not block Ready (the official clien
   assert.ok(a.tempEmpty);
   assert.equal(a.privateView().canReady, true);
   const art = giveItem(m, a, 'chess_item_6_03_m', 'temp');
-  assert.deepEqual(a.useArt(art.uid, 10, 5), { ok: true });
+  assert.deepEqual(a.useArt(art.uid, ...artTile(a)), { ok: true });
   assert.ok(a.tempEmpty);
   assert.equal(a.privateView().canReady, false);
   assert.deepEqual(a.setReady(true), { error: ERR.BAD_TARGET, detail: '请先完成教鞭选择' });
@@ -282,7 +282,7 @@ test('prep deadline (co-op): unready players are auto-readied and their temp is 
   const id = chessOfTier(1).find((x) => m.pool.has(x));
   const left = m.pool.left(id);
   const art = giveItem(m, a, 'chess_item_6_03_m');
-  assert.deepEqual(a.useArt(art.uid, 10, 5), { ok: true });
+  assert.deepEqual(a.useArt(art.uid, ...artTile(a)), { ok: true });
   fillHand(a);
   give(m, a, id, 'temp');
   assert.ok(!a.tempEmpty, 'a full hand: it waits in temp');
@@ -313,7 +313,7 @@ test('solo prep and 机变 are untimed', () => {
   assert.equal(h.m.deadline, 0);
   const ps = h.ps('p_0');
   const art = giveItem(h.m, ps, 'chess_item_6_03_m');
-  assert.deepEqual(ps.useArt(art.uid, 10, 5), { ok: true });
+  assert.deepEqual(ps.useArt(art.uid, ...artTile(ps)), { ok: true });
   const id = ps.personalChoice.id;
   h.sched.advance(10 * 60 * 1000);
   assert.equal(h.m.phase, PHASE.PREP);

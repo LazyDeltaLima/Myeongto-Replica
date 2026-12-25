@@ -9,7 +9,7 @@ import { collectViolations } from '../../server/match/invariants.js';
 import { attachAudit } from '../../server/match/audit.js';
 import { DeadBattle, FieldRunner, maxTicksPerInterval } from '../../server/match/fields.js';
 import { FakeBattle } from './fakeBattle.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, artTile } from './harness.js';
 
 const builtins = () => registerBuiltins(new MetaRegistry(), DATA);
 const bossFields = () => FakeBattle.instances.filter((b) => b.kind === 'boss' || b.kind === 'hidden');
@@ -403,7 +403,7 @@ test('collectViolations reports corrupted state (funds, pool accounting, duplica
 test('collectViolations: a 教鞭 choice belongs to its owner\'s open prep only', () => {
   const { m, ps } = prepSolo({ seed: 922 });
   const art = giveItem(m, ps, 'chess_item_6_03_m');
-  assert.deepEqual(ps.useArt(art.uid, 10, 5), { ok: true });
+  assert.deepEqual(ps.useArt(art.uid, ...artTile(ps)), { ok: true });
   assert.deepEqual(collectViolations(m), [], 'an open choice in its own prep is fine');
   const pc = ps.personalChoice;
   pc.round = m.round - 1;

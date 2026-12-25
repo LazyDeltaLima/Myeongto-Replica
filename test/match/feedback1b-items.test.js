@@ -8,7 +8,7 @@
 // to the hand skipped the auto-merge — unreachable from a normal state (a pair never exists), closed anyway.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DATA, makeMatch, give, giveItem, legalTileFor, checkInvariants } from './harness.js';
+import { DATA, makeMatch, give, giveItem, legalTileFor, checkInvariants, scrollTile } from './harness.js';
 import { tileKey } from '../../server/match/board.js';
 import { applyCard } from '../../server/match/choices.js';
 import { makeCtx } from '../../server/match/effectsMeta.js';
@@ -106,8 +106,8 @@ test('源石溶剂: every way to get a second white merges the pair into ONE gol
       const it = giveItem(m, ps, WHITE);
       m.handle('p_0', { t: 'g.equip', itemUid: it.uid, targetUid: a.uid });
       const art = giveItem(m, ps, 'chess_item_6_02_m');
-      const [r, c] = [...ps.board.entries()].find(([, p]) => p === a)[0].split(',').map(Number);
-      return m.handle('p_0', { t: 'g.art', itemUid: art.uid, row: r, col: c, dir: 'RIGHT' });
+      const [row, col, dir] = scrollTile(ps, a);
+      return m.handle('p_0', { t: 'g.art', itemUid: art.uid, row, col, dir });
     },
   };
   for (const [name, run] of Object.entries(cases)) {

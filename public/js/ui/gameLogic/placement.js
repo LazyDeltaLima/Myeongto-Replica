@@ -17,7 +17,6 @@ import { bandSkillTileOk } from '../../../../shared/bandSkillTile.js';
 
 /**
  * @typedef {ReturnType<typeof placementContext>} PlaceCtx
- * @typedef {{ row: number, col: number, piece: Bag }} OwnerAt a summon owner's tile and piece
  */
 
 /**
@@ -329,48 +328,46 @@ export function tileAllows(ctx, piece, row, col) {
  * Board tiles ('r,c') where a summon whose text reads "只能部署在召唤者攻击范围内" may stand (tokens.json `ownerRange`:
  * 伺夜's 狼群, 缪尔赛思's 流形 — the tactical point; player report #9 after 0.1.0): its owner's attack range (the
  * loadout's grid, shared/loadoutRecord.js attackRangeGrid, rotated by the owner's facing around its tile). Null when
- * the piece is not range-bound or its owner is not on the board. `owner` ({ row, col, piece }) replaces the owner's
- * current position (a summon swapped with its own owner). An `ownerBeside` summon (涤火杰西卡's 机动盾牌): the four tiles
+ * the piece is not range-bound or its owner is not on the board. An `ownerBeside` summon (涤火杰西卡's 机动盾牌): the four tiles
  * next to its owner instead. Mirror of server/match/PlayerState.js summonRange.
- * @param {PlaceCtx} ctx @param {Bag | null | undefined} piece @param {OwnerAt | null} [owner]
+ * @param {PlaceCtx} ctx @param {Bag | null | undefined} piece
  * @returns {Set<string> | null}
  */
-export function summonRange(ctx, piece, owner = null) {
+export function summonRange(ctx, piece) {
   if (!isObj(piece) || piece.kind !== 'token') return null;
   const tok = ctx?.getToken?.(piece.id);
   if (tok?.ownerBeside === true) {
-    const at = summonOwnerAt(ctx, piece, owner);
+    const at = summonOwnerAt(ctx, piece);
     return at ? new Set([tileKey(at.row + 1, at.col), tileKey(at.row - 1, at.col), tileKey(at.row, at.col + 1), tileKey(at.row, at.col - 1)]) : null;
   }
   if (tok?.ownerRange !== true) return null;
-  return ownerRangeOf(ctx, piece, owner);
+  return ownerRangeOf(ctx, piece);
 }
 
 /**
  * Board tiles ('r,c') an outside-bound summon may NOT stand on — its owner's attack range (tokens.json
  * `ownerRangeOutside`: 凯尔希·思衡托's 战术锚点 "仅可以部署在凯尔希·思衡托攻击范围外的远程位") — or null. Mirror of
  * server/match/player/placement.js summonExcluded.
- * @param {PlaceCtx} ctx @param {Bag | null | undefined} piece @param {OwnerAt | null} [owner]
+ * @param {PlaceCtx} ctx @param {Bag | null | undefined} piece
  * @returns {Set<string> | null}
  */
-export function summonExcluded(ctx, piece, owner = null) {
+export function summonExcluded(ctx, piece) {
   if (!isObj(piece) || piece.kind !== 'token' || ctx?.getToken?.(piece.id)?.ownerRangeOutside !== true) return null;
-  return ownerRangeOf(ctx, piece, owner);
+  return ownerRangeOf(ctx, piece);
 }
 
 /**
- * Where a summon piece's owner stands: `owner` if given, else its board entry; null when it is off the board.
- * @param {PlaceCtx} ctx @param {Bag} piece @param {OwnerAt | null} [owner]
+ * Where a summon piece's owner stands: its board entry; null when it is off the board.
+ * @param {PlaceCtx} ctx @param {Bag} piece
  */
-function summonOwnerAt(ctx, piece, owner = null) {
-  if (owner) return owner;
+function summonOwnerAt(ctx, piece) {
   for (const e of ctx.boardAt.values()) if (e.piece.uid === piece.ownerUid && e.piece.kind === 'chess') return e;
   return null;
 }
 
-/** The attack-range tiles of a summon piece's owner on the board (summonRange / summonExcluded), or null. @param {PlaceCtx} ctx @param {Bag} piece @param {OwnerAt | null} [owner] */
-function ownerRangeOf(ctx, piece, owner = null) {
-  const at = summonOwnerAt(ctx, piece, owner);
+/** The attack-range tiles of a summon piece's owner on the board (summonRange / summonExcluded), or null. @param {PlaceCtx} ctx @param {Bag} piece */
+function ownerRangeOf(ctx, piece) {
+  const at = summonOwnerAt(ctx, piece);
   const rec = at && ctx.getChess(at.piece.id);
   if (!rec) return null;
   let grid = null;
@@ -378,27 +375,18 @@ function ownerRangeOf(ctx, piece, owner = null) {
   return new Set(rangeTiles(grid || rec.rangeGrid, at.row, at.col, pieceDir(at.piece)).map(([r, c]) => tileKey(r, c)));
 }
 
-/** tileAllows plus the owner-range rules of a range-bound summon (summonRange, summonExcluded). @param {PlaceCtx} ctx @param {Bag} piece @param {number} row @param {number} col @param {OwnerAt | null} [owner] */
-function unitAllowed(ctx, piece, row, col, owner = null) {
-  if (!tileAllows(ctx, piece, row, col)) return false;
-  const k = tileKey(row, col);
-  const range = summonRange(ctx, piece, owner);
-  if (range && !range.has(k)) return false;
-  const out = summonExcluded(ctx, piece, owner);
-  return !out || !out.has(k);
-}
-
 /**
  * Placement legality of dropping piece `uid` on `target` (mirror of server/match/PlayerState.js move / equip /
  * useArt and server/match/board.js canPlace):
- *   board ← chess: legal tile for its position; empty tile or a chess occupant (swap; from the board the occupant
- *     must be legal on the source tile); from hand/temp the deploy cap applies unless a chess occupant swaps out.
- *   board ← token: legal tile; from the hand the tile must be empty and its summoner deployed; board ↔ board swaps.
- *   hand ← chess from the board: empty slot (withdraw), chess occupant (swap, legal on the source tile), otherwise
- *     it uses a free slot or one freed by its own summon stack (HAND_FULL when none). hand ← token from the board:
- *     always (back onto its stack).
+ *   board ← chess: legal tile for its position, empty or not (an occupant swaps or goes to the hand); from hand/temp the
+ *     deploy cap applies unless a chess occupant swaps out.
+ *   board ← token: legal tile, not its summoner's own; an occupant goes to the hand; from the hand its summoner must be
+ *     deployed.
+ *   hand ← chess / token from the board (withdraw): any slot while one is free (it takes the first free one when the slot
+ *     is taken, never a swap), else HAND_FULL.
  *   hand ← hand/temp piece: move / swap. hand ← EQUIP item onto a chess: equip; onto a non-chess: swap.
- *   board ← EQUIP item: equip the chess on that tile. board ← MAGIC (Arts): used on that tile.
+ *   board ← EQUIP item: equip the chess on that tile. board ← MAGIC (Arts): used on that tile — deployable and empty.
+ * The official client's rules: docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」.
  * @param {ReturnType<typeof placementContext>} ctx
  * @param {number} uid
  * @param {{area:'board',row:number,col:number}|{area:'hand',idx:number}|{area:'temp',idx:number}|{area:'outside'}} target
@@ -420,23 +408,14 @@ export function canPlace(ctx, uid, target) {
     const occ = ctx.handAt.get(idx);
     // 规程 (bag): an item onto an operator of the hand is equipped, anywhere else of the hand refused (it waits in the 装备区)
     if (piece.kind === 'item' && ctx.bag && occ?.piece.kind !== 'chess') return no('BAD_TARGET', t('装备只能放在装备区'));
+    if (src.area === 'board') {
+      const free = [...Array(GEO.HAND_SIZE).keys()].some((i) => !ctx.handAt.has(i));
+      return free ? { ok: true, action: 'move' } : no('HAND_FULL', t('整备区已满'));
+    }
     if (!occ) return { ok: true, action: 'move' };
     if (piece.kind === 'item') {
       if (occ.piece.kind === 'chess') return isMagic ? no('BAD_TARGET', t('该道具需要放置在战场上使用')) : equipCheck(ctx, piece, occ.piece);
       return { ok: true, action: 'swap' };
-    }
-    if (src.area === 'board') {
-      if (piece.kind === 'token') return { ok: true, action: 'move' }; // back onto its stack
-      if (occ.piece.kind === 'chess') {
-        if (!tileAllows(ctx, occ.piece, /** @type {number} */ (src.row), /** @type {number} */ (src.col))) return no('BAD_TILE', t('交换后的单位无法部署在原位置'));
-        return { ok: true, action: 'swap' };
-      }
-      // Withdrawal removes the operator's own summon stacks, freeing their hand slots too.
-      const free = [...Array(GEO.HAND_SIZE).keys()].some((i) => {
-        const p = ctx.handAt.get(i)?.piece;
-        return !p || (p.kind === 'token' && p.ownerUid === piece.uid);
-      });
-      return free ? { ok: true, action: 'move' } : no('HAND_FULL', t('整备区已满'));
     }
     return { ok: true, action: 'swap' };
   }
@@ -458,7 +437,10 @@ export function canPlace(ctx, uid, target) {
     if (!inField) return no('BAD_TILE', t('无法部署在该位置'));
     const occ = ctx.boardAt.get(tileKey(row, col));
     if (piece.kind === 'item') {
-      if (isMagic) return { ok: true, action: 'art' };
+      if (isMagic) {
+        if (!ctx.deploy.ranged.has(tileKey(row, col))) return no('BAD_TILE', t('无法部署在该位置'));
+        return occ ? no('BAD_TILE', t('该位置已有单位')) : { ok: true, action: 'art' };
+      }
       if (!occ) return no('BAD_TARGET', t('请将装备拖拽至干员身上'));
       return equipCheck(ctx, piece, occ.piece);
     }
@@ -469,25 +451,17 @@ export function canPlace(ctx, uid, target) {
       const pos = piecePosition(ctx, piece);
       return no('BAD_TILE', deployable && pos === 'MELEE' ? t('近战单位只能部署在地面') : deployable && pos === 'HIGH' ? t('只能部署在远程位') : t('无法部署在该位置'));
     }
-    // a range-bound summon (战术点): inside its owner's attack range — seen from the summon's old tile when it is
-    // dropped onto its own owner (the two swap); an outside-bound one (战术锚点) outside it
-    const ownerSwap = src.area === 'board' && occ && occ.piece.uid === piece.ownerUid ? { row: /** @type {number} */ (src.row), col: /** @type {number} */ (src.col), piece: occ.piece } : null;
-    const range = summonRange(ctx, piece, ownerSwap);
+    if (piece.kind === 'token' && occ && occ.piece.uid === piece.ownerUid) return no('BAD_TILE', t('该位置已有单位')); // never onto its owner's tile
+    // a range-bound summon (战术点): inside its owner's attack range; an outside-bound one (战术锚点) outside it
+    const range = summonRange(ctx, piece);
     if (range && !range.has(tileKey(row, col))) return no('BAD_TILE', ctx?.getToken?.(piece.id)?.ownerBeside === true ? t('只能放置于召唤者四周') : t('只能部署在召唤者攻击范围内'));
-    const out = summonExcluded(ctx, piece, ownerSwap);
+    const out = summonExcluded(ctx, piece);
     if (out && out.has(tileKey(row, col))) return no('BAD_TILE', t('只能部署在召唤者攻击范围外'));
-    if (src.area === 'board') {
-      // board → board: move or swap (the occupant must be legal on the source tile — the mover's own summon excepted:
-      // a moved operator's summons go back to the hand anyway)
-      const ownSummon = occ && occ.piece.kind === 'token' && occ.piece.ownerUid === piece.uid;
-      if (occ && !ownSummon && !unitAllowed(ctx, occ.piece, /** @type {number} */ (src.row), /** @type {number} */ (src.col))) return no('BAD_TILE', t('交换后的单位无法部署在原位置'));
-      return { ok: true, action: occ ? 'swap' : 'move' };
-    }
+    if (src.area === 'board') return { ok: true, action: occ ? 'swap' : 'move' };
     if (piece.kind === 'token') {
-      if (occ) return no('BAD_TILE', t('该位置已有单位'));
       const ownerDeployed = [...ctx.boardAt.values()].some((e) => e.piece.uid === piece.ownerUid);
       if (Number.isInteger(piece.ownerUid) && !ownerDeployed) return no('BAD_TARGET', t('召唤者尚未部署'));
-      return { ok: true, action: 'move' };
+      return { ok: true, action: occ ? 'swap' : 'move' };
     }
     if ((!occ || occ.piece.kind !== 'chess') && ctx.count >= ctx.cap) return no('BOARD_FULL', t('已达到部署上限'));
     return { ok: true, action: occ ? 'swap' : 'move' };

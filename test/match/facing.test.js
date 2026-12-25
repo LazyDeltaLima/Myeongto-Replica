@@ -108,12 +108,6 @@ test('g.move onto the own tile re-orients in place; board↔board swaps keep eac
   assert.equal(a.dir, 'RIGHT', 'the moved piece takes the new dir');
   assert.equal(ps.board.get(tileKey(9, 3)), b);
   assert.equal(b.dir, 'LEFT', 'the occupant keeps its own dir');
-  // withdraw-swap: a bench card takes the withdrawn piece's tile with that tile's facing
-  const c = give(m, ps, meleeIds(m, 3)[2], 'hand');
-  const idx = ps.hand.indexOf(c);
-  assert.deepEqual(ps.move(b.uid, { area: 'hand', idx }), OK);
-  assert.equal(ps.board.get(tileKey(9, 3)), c);
-  assert.equal(c.dir, 'LEFT');
   // placeable summons: a token piece gets its dir, and re-orients in place
   const summoner = summonerOf(m, true);
   assert.ok(summoner, 'a chess with a placeable summon placed with a direction exists');

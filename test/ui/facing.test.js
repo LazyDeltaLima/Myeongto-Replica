@@ -156,7 +156,7 @@ describe('underframe (research 09 §5): 撤退 / 出售 +N / 销毁', () => {
     assert.equal(underframeActions(ctx, 999999), null);
   });
 
-  test('retreatSlot: the first free bench slot; a full bench → null (summons always go back onto their stack)', () => {
+  test('retreatSlot: the first free bench slot; a full bench → null (for every piece)', () => {
     const b = { ...piece(MELEE), row: 9, col: 3 };
     const tok = { uid: ++uid, kind: 'token', id: Object.keys(tokens)[0], count: 1, ownerUid: b.uid, row: 10, col: 4 };
     const hand = [];
@@ -165,9 +165,9 @@ describe('underframe (research 09 §5): 撤退 / 出售 +N / 销毁', () => {
     const full = [];
     for (let i = 0; i < GEO.HAND_SIZE; i++) full.push({ idx: i, piece: piece(RANGED) });
     assert.equal(retreatSlot(ctxFor(privWith({ board: [b], hand: full })), b.uid), null);
-    assert.deepEqual(retreatSlot(ctxFor(privWith({ board: [b, tok], hand: full })), tok.uid), { area: 'hand', idx: 0 });
+    assert.equal(retreatSlot(ctxFor(privWith({ board: [b, tok], hand: full })), tok.uid), null);
     const own = full.slice(0, GEO.HAND_SIZE - 1).concat([{ idx: GEO.HAND_SIZE - 1, piece: { uid: ++uid, kind: 'token', id: tok.id, count: 2, ownerUid: b.uid } }]);
-    assert.deepEqual(retreatSlot(ctxFor(privWith({ board: [b], hand: own })), b.uid), { area: 'hand', idx: GEO.HAND_SIZE - 1 }, 'its own summon stack frees a slot');
+    assert.equal(retreatSlot(ctxFor(privWith({ board: [b], hand: own })), b.uid), null, 'its own summon stack frees none');
     assert.equal(retreatSlot(ctxFor(privWith({ hand: full })), full[0].piece.uid), null, 'not on the board');
   });
 });

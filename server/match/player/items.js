@@ -8,7 +8,7 @@
 /** @import { PlayerState } from '../PlayerState.js' */
 /** @import { Piece } from './pieces.js' */
 import { ERR } from '../../../shared/constants.js';
-import { tileKey, inField, parseDir } from '../board.js';
+import { tileKey, canPlace, parseDir } from '../board.js';
 import { offsetTile } from '../../sim/dir.js';
 import { itemKey } from '../gamedata.js';
 import { OK, fail } from './common.js';
@@ -117,7 +117,7 @@ export class PlayerItems {
   /**
    * g.art {itemUid, row, col, dir?}: the Art's range grid is rotated by `dir` (absent ⇒ RIGHT; an Art its record marks
    * `noDir` — placed without a direction, docs/rules/ui.md 「방향 없이 놓는 유닛」 — always faces RIGHT, as the official
-   * client sends it).
+   * client sends it). The tile is a deployable one with no piece on it (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」).
    * @param {number} itemUid @param {number} row @param {number} col @param {string} [dir]
    * @this {PlayerState}
    */
@@ -130,7 +130,8 @@ export class PlayerItems {
     const rec = this.gd.item(loc.piece.id);
     if (!rec || rec.itemType !== 'MAGIC') return fail(ERR.BAD_TARGET, 'not an art');
     if (rec.noDir) d = 'RIGHT';
-    if (!inField(row, col)) return fail(ERR.BAD_TILE);
+    if (!canPlace(this.deployMap(), 'all', row, col)) return fail(ERR.BAD_TILE);
+    if (this.board.has(tileKey(row, col))) return fail(ERR.BAD_TILE, 'occupied');
     if (this.round.arts >= this.gd.maxArtsPerRound) return fail(ERR.BAD_TARGET, 'art limit');
     const key = 'item:' + itemKey(loc.piece.id, this.gd.raw);
     if (!this.m.registry.has(key)) return fail(ERR.BAD_TARGET, 'effect not available');

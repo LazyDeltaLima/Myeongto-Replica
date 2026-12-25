@@ -17,7 +17,7 @@
 //     usable (move to a free hand slot, place, equip, destroy, sell) through the NEXT prep — nothing is destroyed before
 //     the player saw it in a prep ("处于临时整备区的调度资源，在进入下一回合后会自动销毁").
 //   * Board: own region rows 9–12 × cols 2–10, legality from the stage legend (board.js); deploy cap 8 (+effects);
-//     tokens (placeable summons) don't use deploy slots. Board↔hand swaps are always allowed. In a boss round the
+//     tokens (placeable summons) don't use deploy slots. A drop onto an occupied tile or slot: player/placement.js. In a boss round the
 //     legality reads the player's half of the boss field (Match.deployFieldOf → board.js field 'bossL' / 'bossR',
 //     user playtest #5 item 7); board coordinates are unchanged. A terrain change (terrain 机变 cards, content
 //     overrides) or a change of the deploy field withdraws the pieces left on tiles they may no longer occupy (hand,
@@ -52,14 +52,13 @@
 //     (tokens.json `placeable`: 赫默's 医疗探机 and 巫恋's 诅咒娃娃 with their S2, 凯瑟琳's 爬行号·防护单元, 海嗣 / 狼群 /
 //     流形) sends one stack (deployLimit copies — 凯瑟琳 2) to the hand, placed by hand like any piece (no deploy slot);
 //     withdrawing/selling/merging the owner removes its tokens (an elite that takes a merged copy's tile gets a fresh
-//     stack of its own, like any deployment), moving it on the board (also when a summon dragged onto
-//     it swaps it away) sends its placed summons back onto their stack ("移动干员时，其所属召唤物全部退场并重置至手牌区");
+//     stack of its own, like any deployment), moving it on the board sends its placed summons back onto their stack ("移动干员时，其所属召唤物全部退场并重置至手牌区");
 //     a summon stack removed from temp at a prep deadline comes back at the next round start (startRound tops every
 //     board owner's summons up to the deploy limit, "干员所属召唤物会于下一回合返还"). In battle a skill's summon takes its
 //     tile when the skill fires (sim/content/tokens.js dockSkillSummons). A summon whose text reads "只能部署在召唤者
 //     攻击范围内" (tokens.json `ownerRange`: the tacticians' 狼群 / 流形 — their tactical point; player report #9 after
 //     0.1.0) only goes on a tile of its owner's attack range (_legal / summonRange: the loadout's grid rotated by the
-//     owner's facing); a swap with its owner is checked from the owner's new tile, and one an in-place re-orientation
+//     owner's facing); one an in-place re-orientation
 //     (or a promotion) leaves outside goes back onto its stack (recompute → _liftOutOfRange) [ASSUMED: kept when still
 //     inside]. A re-orientation that would leave such a summon with no stack and no free hand / temp slot is refused
 //     (HAND_FULL); elsewhere (a promotion, an owner moved with no room) it leaves the board and its stack joins

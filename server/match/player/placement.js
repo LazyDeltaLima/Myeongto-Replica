@@ -1,6 +1,7 @@
 // server/match/player/placement.js — PlayerState methods: g.move — placement legality on the deploy field (board.js),
 // the summon ranges of 狼群 / 流形 (ownerRange) and the summons an owner's move or re-orientation leaves out of range,
 // operator / summon moves onto the board, back to the hand, between hand and temp, swaps and re-orientation in place.
+// What a drop onto an occupied tile or slot does is the official drag handler's (docs/rules/ui.md 「준비 단계의 놓기와 맞바꾸기」).
 // Installed on PlayerState.prototype by server/match/PlayerState.js (a method container: never instantiated; `this` is
 // the player state).
 
@@ -72,17 +73,16 @@ export class PlayerPlacement {
    * Where piece may stand on (r, c): the deploy map of its position class (board.js canPlace) and, for a summon whose
    * text reads "只能部署在召唤者攻击范围内" (tokens.json `ownerRange`: 伺夜's 狼群, 缪尔赛思's 流形, Mon3tr's 重构体), a tile of
    * its owner's attack range (summonRange); for one marked `ownerRangeOutside` (凯尔希·思衡托's 战术锚点), a tile outside it
-   * (summonExcluded). `owner` = the owner's position after the move being checked ({ key, piece, dir }: a summon swapped
-   * with its own owner).
-   * @param {Piece} piece @param {number} r @param {number} c @param {OwnerAt | null} [owner]
+   * (summonExcluded).
+   * @param {Piece} piece @param {number} r @param {number} c
    * @this {PlayerState}
    */
-  _legal(piece, r, c, owner = null) {
+  _legal(piece, r, c) {
     if (!canPlace(this.deployMap(), this._placementOf(piece), r, c)) return false;
     const k = tileKey(r, c);
-    const range = this.summonRange(piece, owner);
+    const range = this.summonRange(piece);
     if (range && !range.has(k)) return false;
-    const out = this.summonExcluded(piece, owner);
+    const out = this.summonExcluded(piece);
     return !out || !out.has(k);
   }
 
@@ -212,17 +212,17 @@ export class PlayerPlacement {
     const occ = this.board.get(key) || null;
     if (occ === piece) return this._reorient(piece, dir);
     if (loc.area === 'board') {
-      // board → board: move or swap (the occupant must be legal on the source tile and keeps its own facing); an
-      // operator that changes its tile takes its summons off the board (back onto their stacks, _liftTokensOf) — its
-      // own summon swapped onto its old tile included, so that one needs no tile check
+      // board → board: a move, or a swap with an operator that may stand on the source tile (it keeps its own facing);
+      // one that may not goes to the hand, a summon back onto its stack. An operator that changes its tile takes its
+      // summons off the board (back onto their stacks, _liftTokensOf)
+      this.board.delete(loc.key);
       if (occ) {
         const [sr, sc] = parseKey(loc.key);
-        const ownSummon = occ.kind === 'token' && occ.ownerUid === piece.uid;
-        if (!ownSummon && !this._legal(occ, sr, sc)) return fail(ERR.BAD_TILE);
-        this.board.set(loc.key, occ);
-        if (occ.kind === 'chess') this._liftTokensOf(occ.uid);
-      } else {
-        this.board.delete(loc.key);
+        this.board.delete(key);
+        if (occ.kind === 'chess' && this._legal(occ, sr, sc)) {
+          this.board.set(loc.key, occ);
+          this._liftTokensOf(occ.uid);
+        } else this._displace(occ);
       }
       piece.dir = dir;
       this.board.set(key, piece);
@@ -237,12 +237,7 @@ export class PlayerPlacement {
     this._detach(loc);
     if (occ) {
       this.board.delete(key);
-      if (occ.kind === 'chess') {
-        this.removeTokensOf(occ.uid);
-        this._putBack(loc, occ);
-      } else {
-        this._returnToken(occ, loc);
-      }
+      this._displace(occ, loc);
     }
     piece.dir = dir;
     this.board.set(key, piece);
@@ -270,6 +265,20 @@ export class PlayerPlacement {
   }
 
   /**
+   * A piece another one took the board tile of (already off the board) goes to the hand: an operator without its summons,
+   * a summon onto its stack — into the slot `loc` the other piece left when it is free, else the first free one, else
+   * the temp queue.
+   * @param {Piece} occ @param {PieceLoc | null} [loc]
+   * @this {PlayerState}
+   */
+  _displace(occ, loc = null) {
+    if (occ.kind === 'token') { this._returnToken(occ, loc); return; }
+    this.removeTokensOf(occ.uid);
+    if (loc) this._putBack(loc, occ);
+    else this.stow(occ, { allowTemp: true });
+  }
+
+  /**
    * Put a piece into the container slot described by `loc` (hand/temp idx), or anywhere free.
    * @param {PieceLoc} loc @param {Piece} piece
    * @this {PlayerState}
@@ -281,9 +290,8 @@ export class PlayerPlacement {
   }
 
   /**
-   * A board token goes back to the hand: merge into its owner's stack, else occupy a free slot. `allowTemp: false`
-   * (the player's own withdrawal): a summon stack is a card, so with a full hand and no stack to join it is refused
-   * like any other card (research 01 A1) instead of overflowing into temp.
+   * A board token goes back to the hand: merge into its owner's stack, else occupy a free slot (`preferLoc` first), else
+   * the temp queue.
    * @param {Piece} tok @param {PieceLoc | { area: 'hand', idx: number } | null} [preferLoc]
    * @param {{ allowTemp?: boolean }} [opts]
    * @this {PlayerState}
@@ -302,31 +310,26 @@ export class PlayerPlacement {
     if (!inField(r, c)) return fail(ERR.BAD_TILE);
     const key = tileKey(r, c);
     const occ = this.board.get(key) || null;
-    // a summon dragged onto its own owner swaps with it: a range-bound one must be inside the owner's range from the
-    // tile the owner takes (the summon's, with the owner's facing)
-    const ownerAfter = loc.area === 'board' && occ && occ !== piece && occ.uid === piece.ownerUid ? { key: loc.key, piece: occ, dir: pieceDir(occ) } : null;
-    if (!this._legal(piece, r, c, ownerAfter)) return fail(ERR.BAD_TILE);
+    if (!this._legal(piece, r, c)) return fail(ERR.BAD_TILE);
     if (occ === piece) return this._reorient(piece, dir);
+    if (occ && occ.uid === piece.ownerUid) return fail(ERR.BAD_TILE, 'its own owner'); // never onto its owner's tile
     if (loc.area === 'board') {
-      // board → board: move or swap; an operator swapped onto the summon's old tile changed its tile, so its other
-      // summons go back onto their stacks like any moved operator (_liftTokensOf; the summon just placed stays)
-      if (occ) {
-        const [sr, sc] = parseKey(loc.key);
-        if (!this._legal(occ, sr, sc)) return fail(ERR.BAD_TILE);
-        this.board.set(loc.key, occ);
-      } else {
-        this.board.delete(loc.key);
-      }
+      // board → board: a summon never swaps — the piece on the tile goes to the hand, an operator too
+      this.board.delete(loc.key);
+      if (occ) { this.board.delete(key); this._displace(occ); }
       piece.dir = dir;
       this.board.set(key, piece);
-      if (occ && occ.kind === 'chess') this._liftTokensOf(occ.uid, piece);
       this.recompute();
       return OK;
     }
-    if (occ) return fail(ERR.BAD_TILE, 'occupied');
     // owner must be on the board for its summons to be deployable
     const owner = [...this.board.values()].find((p) => p.uid === piece.ownerUid);
     if (!owner) return fail(ERR.BAD_TARGET, 'owner not deployed');
+    // the piece on the tile goes to the hand: another copy of this summon onto its stack first, any other piece once
+    // this one is placed (into the slot a used-up stack leaves)
+    const sibling = !!occ && occ.kind === 'token' && occ.ownerUid === piece.ownerUid && occ.id === piece.id;
+    if (occ) this.board.delete(key);
+    if (occ && sibling) this._returnToken(occ);
     if ((piece.count || 1) > 1) {
       /** @type {number} */ (piece.count) -= 1;
       const one = this.newPiece('token', piece.id, { count: 1, ownerUid: piece.ownerUid, dir });
@@ -337,57 +340,33 @@ export class PlayerPlacement {
       piece.dir = dir;
       this.board.set(key, piece);
     }
+    if (occ && !sibling) this._displace(occ, loc);
     this.recompute();
     return OK;
   }
 
-  /** @param {PieceLoc} loc @param {number} idx @this {PlayerState} */
+  /**
+   * g.move onto a hand slot. From the board (撤退): into that slot, or the first free one when it is taken — never a swap
+   * with the bench card there; a hand without a free slot refuses it (HAND_FULL), whatever would leave it (the
+   * operator's own summon stacks) and for a summon whose stack is there too.
+   * @param {PieceLoc} loc @param {number} idx @this {PlayerState}
+   */
   _moveToHand(loc, idx) {
     const piece = loc.piece;
     const occ = this.hand[idx];
     if (occ === piece) return OK;
-    if (piece.kind === 'token') {
-      if (loc.area !== 'board') {
-        // hand/temp token stack: plain slot move / swap inside the containers
-        return this._swapContainers(loc, idx);
-      }
-      this.board.delete(loc.key);
-      if (!this._returnToken(piece, occ == null ? { area: 'hand', idx } : null, { allowTemp: false })) {
-        this.board.set(loc.key, piece);
-        return fail(ERR.HAND_FULL);
-      }
-      this.recompute();
-      return OK;
+    if (loc.area !== 'board') return this._swapContainers(loc, idx);
+    const free = freeSlot(this.hand);
+    if (free < 0) return fail(ERR.HAND_FULL);
+    const slot = occ == null ? idx : free;
+    this.board.delete(loc.key);
+    if (piece.kind === 'token') this._returnToken(piece, { area: 'hand', idx: slot });
+    else {
+      this.removeTokensOf(piece.uid);
+      this.hand[slot] = piece;
     }
-    if (loc.area === 'board') {
-      // withdraw (撤退): to an empty slot, or swap with a chess occupant (which takes the board tile). The piece's own
-      // summon stacks leave the hand with it, so a slot holding one counts as free (a full hand nets zero cards)
-      const ownStack = (/** @type {Piece | null} */ p) => !!p && p.kind === 'token' && p.ownerUid === piece.uid;
-      if (occ == null || ownStack(occ)) {
-        this.board.delete(loc.key);
-        this.removeTokensOf(piece.uid);
-        this.hand[idx] = piece;
-      } else if (occ.kind === 'chess') {
-        const [sr, sc] = parseKey(loc.key);
-        if (!this._legal(occ, sr, sc)) return fail(ERR.BAD_TILE);
-        // the bench card takes the withdrawn piece's tile with that tile's facing
-        occ.dir = pieceDir(piece);
-        this.board.set(loc.key, occ);
-        this.hand[idx] = piece;
-        this.removeTokensOf(piece.uid);
-        this.grantTokensFor(occ);
-      } else {
-        let j = freeSlot(this.hand);
-        if (j < 0) j = this.hand.findIndex(ownStack);
-        if (j < 0) return fail(ERR.HAND_FULL);
-        this.board.delete(loc.key);
-        this.removeTokensOf(piece.uid);
-        this.hand[j] = piece;
-      }
-      this.recompute();
-      return OK;
-    }
-    return this._swapContainers(loc, idx);
+    this.recompute();
+    return OK;
   }
 
   /**

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { PHASE, ERR } from '../../shared/constants.js';
 import { Match } from '../../server/match/Match.js';
 import { StubMatch } from '../../server/match/StubMatch.js';
-import { DATA, makeMatch, checkInvariants, give, giveItem, chessOfTier } from './harness.js';
+import { DATA, makeMatch, checkInvariants, give, giveItem, chessOfTier, artTile } from './harness.js';
 import { bossPoolHp } from '../../server/match/finalAssault.js';
 import { attachAudit } from '../../server/match/audit.js';
 
@@ -145,7 +145,7 @@ test('教鞭: simultaneous private choices survive reconnect; foreign, duplicate
   const m = h.m, a = h.ps('p_0'), b = h.ps('p_1');
   for (const ps of [a, b]) {
     const art = giveItem(m, ps, 'chess_item_6_03_m');
-    assert.deepEqual(ps.useArt(art.uid, 10, 5), { ok: true });
+    assert.deepEqual(ps.useArt(art.uid, ...artTile(ps)), { ok: true });
   }
   const aChoice = a.privateView().personalChoice, bChoice = b.privateView().personalChoice;
   assert.notEqual(aChoice.id, bChoice.id);
@@ -164,7 +164,7 @@ test('教鞭: simultaneous private choices survive reconnect; foreign, duplicate
   assert.equal(h.lastTo('p_0', 'm.private').personalChoice, null);
   assert.equal(m.handle('p_0', { t: 'g.choice', idx: 1, choiceId: aChoice.id }).error, ERR.BAD_TARGET);
   const next = giveItem(m, a, 'chess_item_6_03_m');
-  assert.deepEqual(a.useArt(next.uid, 10, 5), { ok: true });
+  assert.deepEqual(a.useArt(next.uid, ...artTile(a)), { ok: true });
   const nextId = a.personalChoice.id;
   assert.notEqual(nextId, aChoice.id);
   assert.equal(m.handle('p_0', { t: 'g.choice', idx: 0, choiceId: aChoice.id }).error, ERR.BAD_TARGET);

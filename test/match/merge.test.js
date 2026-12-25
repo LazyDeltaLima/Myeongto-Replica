@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
-import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, checkInvariants, chessOfTier, legalTileFor, artTile, scrollTile } from './harness.js';
 import { canPlace, placeClass } from '../../server/match/board.js';
 
 function prep(seed = 21, o = {}) {
@@ -291,12 +291,13 @@ test('consume-on-equip built-ins: 盟约之币 funds, 随身身份牌 layers, �
   const board = [...ps.board.entries()].find(([, p]) => p.kind === 'chess');
   let target = board;
   if (!target) { const c = give(m, ps, chessOfTier(1, (x) => x.position === 'MELEE').find((x) => m.pool.has(x)), 'board', [9, 3]); target = ['9,3', c]; }
-  const [r, c] = target[0].split(',').map(Number);
-  const res = m.handle('p_0', { t: 'g.art', itemUid: art.uid, row: r, col: c });
+  const [r, c, dir] = scrollTile(ps, target[1]);
+  const res = m.handle('p_0', { t: 'g.art', itemUid: art.uid, row: r, col: c, dir });
   assert.deepEqual(res, { ok: true }, '画卷 copies the operator');
   assert.ok(!ps.find(art.uid));
   const art2 = giveItem(m, ps, 'chess_item_6_02_m');
-  assert.equal(m.handle('p_0', { t: 'g.art', itemUid: art2.uid, row: 12, col: 10 }).error, ERR.BAD_TARGET, 'no operator in range');
+  const [er, ec] = artTile(ps);
+  assert.equal(m.handle('p_0', { t: 'g.art', itemUid: art2.uid, row: er, col: ec }).error, ERR.BAD_TARGET, 'no operator in range');
   assert.equal(m.handle('p_0', { t: 'g.art', itemUid: art2.uid, row: 1, col: 1 }).error, ERR.BAD_TILE);
   assert.equal(m.handle('p_0', { t: 'g.art', itemUid: a.uid, row: r, col: c }).error, ERR.BAD_TARGET);
   checkInvariants(m);
@@ -390,28 +391,6 @@ test('a merge completed during SETTLE (突变细胞) keeps its reward offer for 
     // it expires at the end of that prep like any other offer
     h.drive(() => m.phase === PHASE.COMBAT && m.round === 2);
     assert.equal(ps.offers.length, 0);
-    m.dispose();
-  }
-});
-
-test('withdrawing a summoner with a full hand: its own summon stack frees the slot (onto the stack or anywhere)', () => {
-  for (const onto of ['stack', 'other']) {
-    const { m, ps } = prep(24);
-    // 伺夜: its talent summon 狼群 is a hand card (a skill's summon such as 赫默's drone never is)
-    const hemo = give(m, ps, 'chess_char_3_19_a');
-    const [r, c] = legalTileFor(m, ps, 'chess_char_3_19_a');
-    assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: hemo.uid, to: { area: 'board', row: r, col: c } }), { ok: true });
-    const stackIdx = ps.hand.findIndex((p) => p && p.kind === 'token' && p.ownerUid === hemo.uid);
-    assert.ok(stackIdx >= 0, 'its summon stack went to the hand');
-    const ids = ['chess_item_1_01_e_a', 'chess_item_1_02_e_a', 'chess_item_1_03_e_a', 'chess_item_1_04_e_a', 'chess_item_1_05_e_a', 'chess_item_2_01_e_a', 'chess_item_2_02_e_a', 'chess_item_2_03_e_a', 'chess_item_2_04_e_a'];
-    for (let i = 0; ps.hand.some((x) => x == null); i++) giveItem(m, ps, ids[i]);
-    const idx = onto === 'stack' ? stackIdx : ps.hand.findIndex((p) => p && p.kind === 'item');
-    assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: hemo.uid, to: { area: 'hand', idx } }), { ok: true }, onto);
-    assert.equal(ps.find(hemo.uid).area, 'hand');
-    assert.equal(ps.hand[stackIdx], hemo, 'it takes the slot its stack left');
-    assert.ok(![...ps.hand, ...ps.temp, ...ps.board.values()].some((p) => p && p.kind === 'token'), 'its summons are gone');
-    assert.equal(ps.hand.filter((p) => p && p.kind === 'item').length, 9, 'no item was displaced');
-    checkInvariants(m);
     m.dispose();
   }
 });

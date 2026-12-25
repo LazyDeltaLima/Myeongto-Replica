@@ -1,7 +1,7 @@
 // A Picture Scroll (画卷) gain can consume its own target in an immediate three-copy promotion (GitHub #389, PR #390).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, legalTileFor } from './harness.js';
+import { makeMatch, legalTileFor, scrollTile } from './harness.js';
 
 const OP = 'chess_char_1_06_a'; // 刺玫, the operator of the report
 const SCROLL = 'chess_item_6_02_m';
@@ -28,7 +28,8 @@ function prep(t, { copies = 2, golden = false, items = [HAMMER] } = {}) {
   const art = ps.hand.find((p) => p?.id === SCROLL);
   assert.ok(art, 'Dusk grants the scroll in round 1');
   h.invariants();
-  const cast = () => m.handle('p_0', { t: 'g.art', itemUid: art.uid, row, col, dir: 'RIGHT' });
+  const [ar, ac, dir] = scrollTile(ps, target);
+  const cast = () => m.handle('p_0', { t: 'g.art', itemUid: art.uid, row: ar, col: ac, dir });
   return { h, m, ps, target, art, row, col, cast };
 }
 

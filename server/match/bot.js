@@ -2260,7 +2260,25 @@ export function itemTarget(m, ps, item, ctx = context(m, ps)) {
 const isBountyArt = (gd, itemId) => { const rec = gd.item(itemId); return !!rec && Array.isArray(rec.buffs) && rec.buffs.some((b) => b && b.key === 'trap_create_self_choice'); };
 
 /**
- * Use an Art: 画卷 copies the operator on its tile (its range is the tile + the one in front) — the most valuable
+ * A tile + direction for 画卷: a free deployable tile next to the most valuable deployed operator that has one, facing it
+ * (its range is the tile it is used on — never an occupied one — and the one in front); null when none is free.
+ * @param {Match} m @param {PlayerState} ps @param {BotCtx} ctx
+ * @returns {[number, number, string] | null}
+ */
+function copySpot(m, ps, ctx) {
+  const map = ps.deployMap();
+  const ops = [...ps.board.entries()].filter(([, p]) => p.kind === 'chess').sort((a, b) => pieceValue(m, ps, b[1], ctx) - pieceValue(m, ps, a[1], ctx) || a[1].uid - b[1].uid);
+  for (const [k] of ops) {
+    const [r, c] = parseKey(k);
+    for (const [dr, dc, dir] of SUPPORT_SPOTS) {
+      if (!ps.board.has(tileKey(r + dr, c + dc)) && canPlace(map, 'all', r + dr, c + dc)) return [r + dr, c + dc, dir];
+    }
+  }
+  return null;
+}
+
+/**
+ * Use an Art on a free deployable tile: 画卷 copies the operator in front of it (copySpot) — the most valuable
  * deployed operator, with a free hand slot for the copy; 教鞭 offers a scored personal bounty choice, “神秘顾客” adds a
  * random bounty — only after a perfect battle with LP to spare, else the Art stays in the hand for a later round
  * (destroying 教鞭 gives nothing; a full hand at the prep end: freeHandSlot).
@@ -2271,23 +2289,18 @@ function useArt(m, ps, item, ctx) {
   const keys = (rec && Array.isArray(rec.buffs) ? rec.buffs : []).map((b) => b && b.key);
   if (keys.includes('trap_copy_front_char')) {
     if (freeSlot(ps.hand) < 0) return;
-    const best = [...ps.board.entries()].filter(([, p]) => p.kind === 'chess').sort((a, b) => pieceValue(m, ps, b[1], ctx) - pieceValue(m, ps, a[1], ctx) || a[1].uid - b[1].uid)[0];
-    if (!best) return;
-    const [r, c] = parseKey(best[0]);
-    tryDo(() => ps.useArt(item.uid, r, c));
+    const spot = copySpot(m, ps, ctx);
+    if (spot) tryDo(() => ps.useArt(item.uid, spot[0], spot[1], spot[2]));
     return;
   }
+  const tile = legalTiles(ps.deployMap(), 'all').find(([r, c]) => !ps.board.has(tileKey(r, c)));
+  if (!tile) return;
   if (keys.includes('trap_create_self_choice')) {
     if (!lastPerfect(m, ps) || ps.lp < 10) return; // kept
-    const [key] = [...ps.board.keys()];
-    if (key) {
-      const [r, c] = parseKey(key);
-      if (tryDo(() => ps.useArt(item.uid, r, c))) m.autoPickPersonalChoice(ps, 'bot');
-    }
+    if (tryDo(() => ps.useArt(item.uid, tile[0], tile[1]))) m.autoPickPersonalChoice(ps, 'bot');
     return;
   }
-  const [key] = [...ps.board.keys()];
-  if (key) { const [r, c] = parseKey(key); tryDo(() => ps.useArt(item.uid, r, c)); }
+  tryDo(() => ps.useArt(item.uid, tile[0], tile[1]));
 }
 
 /** Equip or use the items of the hand and temp (itemTarget, useArt). @param {Match} m @param {PlayerState} ps */

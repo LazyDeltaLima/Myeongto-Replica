@@ -102,7 +102,7 @@ export const PHASE = Object.freeze({
   LOBBY: 'LOBBY',
   INFO_CHECK: 'INFO_CHECK',
   BAND_DRAFT: 'BAND_DRAFT',
-  // 确定自选编队 (规程 only: GameData.diyChoose; server/match/match/diyChoose.js)
+  // 确定自选编队 (GameData.diyChoose; server/match/match/diyChoose.js)
   DIY_CHOOSE: 'DIY_CHOOSE',
   BATTLE_CHECK: 'BATTLE_CHECK',
   ROUND_START: 'ROUND_START',

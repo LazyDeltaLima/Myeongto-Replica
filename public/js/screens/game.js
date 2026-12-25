@@ -1090,7 +1090,7 @@ function MatchScreen() {
   // server gave, moved to the board or back to the bench — plays its deploy sound (render/app.js prepDeployed)
   // docs/rules/audio.md 「오퍼레이터 음성」: every operator whose dummy the client builds on a battle-field tile in the prep's
   // main stage says its 部署 line as it lands, whatever put it there (a placement, a move or a swap, a turn, an in-place
-  // promotion, a merge's elite, a hand piece that took a withdrawn one's tile, AI 托管's layout). Not the lineup set up before that stage: the state a prep opens
+  // promotion, a merge's elite, a hand piece that took a deployed one's tile, AI 托管's layout). Not the lineup set up before that stage: the state a prep opens
   // with reaches setPrep while the phase is not PREP yet, or in the same render — this effect runs after setPrep's —
   // and the lineup drawn again after a battle or a scouted board comes without `built` (render/app.js flushDeploys)
   const prepMainRef = useRef(false);

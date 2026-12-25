@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ERR } from '../../shared/constants.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
-import { makeMatch, giveItem, DATA } from '../match/harness.js';
+import { makeMatch, giveItem, DATA, artTile } from '../match/harness.js';
 import { normalizePersonalChoice, shopBlockReason, chessLoadout, unitCultivation } from '../../public/js/ui/gameLogic.js';
 
 const EFFECTS = JSON.parse(readFileSync(new URL('../../data/effects.json', import.meta.url), 'utf8'));
@@ -23,7 +23,7 @@ test('教鞭 on the real match path: the server\'s offer is the client\'s person
   h.toPrep(1);
   const m = h.m, a = h.ps('p_0');
   const art = giveItem(m, a, 'chess_item_6_03_m'); // 教鞭
-  assert.deepEqual(a.useArt(art.uid, 10, 5), { ok: true });
+  assert.deepEqual(a.useArt(art.uid, ...artTile(a)), { ok: true });
   m.flush(true);
   const priv = h.lastTo('p_0', 'm.private'), pub = h.lastTo('p_0', 'm.public') || m.publicView();
   const sp = normalizePersonalChoice(pub, priv, 'p_0');

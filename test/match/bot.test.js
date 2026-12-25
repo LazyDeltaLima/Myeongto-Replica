@@ -6,7 +6,7 @@ import { PHASE } from '../../shared/constants.js';
 import { fieldModel, planLayout, rehearse, createRehearsalSteps, rangeTiles, rangeRec, REHEARSAL_VARIANTS, LAYOUT_PARAMS, botPickCard, botPickBand } from '../../server/match/bot.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { FIELD, canPlace, placeClass, parseKey, legalTiles, tileKey } from '../../server/match/board.js';
-import { makeMatch, checkInvariants, give, giveItem, DATA } from './harness.js';
+import { makeMatch, checkInvariants, give, giveItem, DATA, artTile } from './harness.js';
 import { makeBattle } from '../helpers/battleHarness.js';
 
 const soloBot = (o = {}) => makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'ai_0', name: 'AI', isBot: true, connected: true }], ...o });
@@ -402,7 +402,7 @@ test('AI takeover resolves a personal choice in untimed PREP, including generato
     const m = h.m, ps = h.ps('p_0');
     assert.equal(m.deadline, 0, 'single-human co-op is untimed');
     const art = giveItem(m, ps, 'chess_item_6_03_m');
-    assert.deepEqual(ps.useArt(art.uid, 10, 5), { ok: true });
+    assert.deepEqual(ps.useArt(art.uid, ...artTile(ps)), { ok: true });
     const pick = m.autoPickPersonalChoice.bind(m), modes = [];
     m.autoPickPersonalChoice = (p, mode) => {
       if (p.personalChoice) modes.push(mode);

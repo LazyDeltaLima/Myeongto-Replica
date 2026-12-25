@@ -433,7 +433,8 @@ describe('placement mirror (canPlace)', () => {
     const ctx2 = ctxFor(privWith({ board, hand: [tok] }));
     assert.equal(canPlace(ctx2, tok.uid, { area: 'board', row: 11, col: 5 }).ok, true);
     assert.equal(canPlace(ctx2, tok.uid, { area: 'board', row: 10, col: 4 }).ok, false, 'MELEE token not on high ground');
-    assert.equal(canPlace(ctx2, tok.uid, { area: 'board', row: 9, col: 3 }).code, 'BAD_TILE', 'a hand token never swaps into an occupied tile');
+    assert.deepEqual(canPlace(ctx2, tok.uid, { area: 'board', row: 9, col: 3 }), { ok: true, action: 'swap' }, 'a hand token takes an operator\'s tile (that one goes to the hand)');
+    assert.equal(canPlace(ctx2, tok.uid, { area: 'board', row: 9, col: 4 }).code, 'BAD_TILE', 'never its own summoner\'s');
     const orphan = { uid: ++uid, kind: 'token', id: 'token_10028_vigil_wolf', count: 1, ownerUid: 777777 };
     const ctx3 = ctxFor(privWith({ board, hand: [orphan] }));
     assert.equal(canPlace(ctx3, orphan.uid, { area: 'board', row: 11, col: 5 }).code, 'BAD_TARGET', 'summoner must be deployed');
@@ -442,51 +443,29 @@ describe('placement mirror (canPlace)', () => {
     const ctx4 = ctxFor(privWith({ board: [...board, bTok], hand: [extra] }));
     assert.equal(canPlace(ctx4, extra.uid, { area: 'board', row: 11, col: 5 }).code, 'BOARD_FULL');
   });
-  test('board→board swap requires both positions to be legal', () => {
+  test('board→board: the dragged piece needs a legal tile, the occupant none (it goes to the hand)', () => {
     const m = { ...piece(MELEE), row: 9, col: 3 };
     const r = { ...piece(RANGED), row: 10, col: 4 };
     const ctx = ctxFor(privWith({ board: [m, r] }));
-    assert.equal(canPlace(ctx, r.uid, { area: 'board', row: 9, col: 3 }).ok, false, 'the melee unit cannot go to the high tile');
+    assert.deepEqual(canPlace(ctx, r.uid, { area: 'board', row: 9, col: 3 }), { ok: true, action: 'swap' }, 'the melee unit cannot go to the high tile: to the hand');
     assert.equal(canPlace(ctx, m.uid, { area: 'board', row: 10, col: 4 }).ok, false);
     // its own tile: legal — the direction wheel re-orients it in place (research 09 §1.2)
     assert.deepEqual(canPlace(ctx, m.uid, { area: 'board', row: 9, col: 3 }), { ok: true, action: 'orient' });
     assert.deepEqual(dropIntent(ctx, m.uid, { area: 'board', row: 9, col: 3 }), { t: 'g.move', fields: { uid: m.uid, to: { area: 'board', row: 9, col: 3 } } });
   });
-  test('hand targets: move, swap, same slot, board unit vs hand item', () => {
+  test('hand targets: move, swap, same slot, a board unit onto a taken slot', () => {
     const b = { ...piece(RANGED), row: 10, col: 4 };
     const h0 = piece(MELEE);
     const it = item(EQUIP);
     const ctx = ctxFor(privWith({ board: [b], hand: [{ idx: 0, piece: h0 }, { idx: 1, piece: it }] }));
     assert.deepEqual(canPlace(ctx, b.uid, { area: 'hand', idx: 5 }), { ok: true, action: 'move' });
-    assert.equal(canPlace(ctx, b.uid, { area: 'hand', idx: 0 }).ok, false, 'melee hand unit cannot take the high tile');
-    assert.deepEqual(canPlace(ctx, b.uid, { area: 'hand', idx: 1 }), { ok: true, action: 'move' }, 'withdrawn onto an item slot: the server uses another free slot');
+    for (const idx of [0, 1]) assert.deepEqual(canPlace(ctx, b.uid, { area: 'hand', idx }), { ok: true, action: 'move' }, 'withdrawn onto a taken slot: the server uses the first free one');
     assert.deepEqual(canPlace(ctx, h0.uid, { area: 'hand', idx: 1 }), { ok: true, action: 'swap' }, 'hand ↔ hand swap with an item');
     assert.equal(canPlace(ctx, h0.uid, { area: 'hand', idx: 0 }).code, 'ALREADY');
     assert.equal(canPlace(ctx, h0.uid, { area: 'hand', idx: 10 }).ok, false);
     assert.equal(canPlace(ctx, h0.uid, { area: 'hand', idx: -1 }).ok, false);
   });
-  test('summoner withdrawal: a full hand accepts a drop onto its own summon stack', () => {
-    const b = { ...piece('chess_char_2_02_a'), row: 10, col: 4 };
-    const stack = { uid: ++uid, kind: 'token', id: 'token_10000_silent_healrb', ownerUid: b.uid, count: 1 };
-    const ctx = ctxFor(privWith({ board: [b], hand: [...Array.from({ length: 9 }, () => item(EQUIP)), stack] }));
-    const to = { area: 'hand', idx: 9 };
-    assert.deepEqual(canPlace(ctx, b.uid, to), { ok: true, action: 'move' });
-    assert.deepEqual(dropIntent(ctx, b.uid, to), { t: 'g.move', fields: { uid: b.uid, to } });
-    assert.equal(dropFailureReason(ctx, b.uid, to), null);
-  });
-  test('summoner withdrawal: its own stack frees space when dropped onto another item or token', () => {
-    const b = { ...piece('chess_char_2_02_a'), row: 10, col: 4 };
-    const stack = { uid: ++uid, kind: 'token', id: 'token_10000_silent_healrb', ownerUid: b.uid, count: 1 };
-    const other = { ...stack, uid: ++uid, ownerUid: ++uid };
-    const ctx = ctxFor(privWith({ board: [b], hand: [...Array.from({ length: 8 }, () => item(EQUIP)), other, stack] }));
-    for (const idx of [0, 8]) {
-      const to = { area: 'hand', idx };
-      assert.deepEqual(canPlace(ctx, b.uid, to), { ok: true, action: 'move' });
-      assert.deepEqual(dropIntent(ctx, b.uid, to), { t: 'g.move', fields: { uid: b.uid, to } });
-      assert.equal(dropFailureReason(ctx, b.uid, to), null);
-    }
-  });
-  test('summoner withdrawal: a full hand without its own hand stack still refuses the move', () => {
+  test('withdrawal: a full hand refuses it, the operator\'s own summon stack in it or not', () => {
     const b = { ...piece('chess_char_2_02_a'), row: 10, col: 4 };
     const stack = { uid: ++uid, kind: 'token', id: 'token_10000_silent_healrb', ownerUid: b.uid, count: 1 };
     const other = { ...stack, uid: ++uid, ownerUid: ++uid };
@@ -495,6 +474,8 @@ describe('placement mirror (canPlace)', () => {
       privWith({ board: [b], hand }),
       privWith({ board: [{ ...b, id: MELEE }], hand }),
       privWith({ board: [b], hand: [...hand.slice(0, 9), other] }),
+      privWith({ board: [b], hand: [...hand.slice(0, 9), stack] }),
+      privWith({ board: [b], hand: [piece(MELEE), ...hand.slice(0, 9)] }),
       privWith({ board: [b], hand, temp: [stack] }),
       privWith({ board: [b, { ...stack, row: 9, col: 3 }], hand }),
       privWith({ board: [b], hand: [...hand.slice(0, 9), { ...item(EQUIP), ownerUid: b.uid }] }),
@@ -509,14 +490,6 @@ describe('placement mirror (canPlace)', () => {
       }
     }
   });
-  test('summoner withdrawal: freed space does not bypass an illegal chess swap', () => {
-    const b = { ...piece('chess_char_2_02_a'), row: 10, col: 4 };
-    const stack = { uid: ++uid, kind: 'token', id: 'token_10000_silent_healrb', ownerUid: b.uid, count: 1 };
-    const ctx = ctxFor(privWith({ board: [b], hand: [piece(MELEE), ...Array.from({ length: 8 }, () => item(EQUIP)), stack] }));
-    const to = { area: 'hand', idx: 0 };
-    assert.equal(canPlace(ctx, b.uid, to).code, 'BAD_TILE');
-    assert.equal(dropIntent(ctx, b.uid, to), null);
-  });
   test('items: equip on chess (board or hand), arts on tiles, not on tokens', () => {
     const b = { ...piece(MELEE), row: 9, col: 3 };
     const hChess = piece(RANGED);
@@ -529,7 +502,9 @@ describe('placement mirror (canPlace)', () => {
     assert.equal(canPlace(ctx, eq.uid, { area: 'board', row: 9, col: 4 }).ok, false, 'tokens cannot carry items');
     assert.equal(canPlace(ctx, eq.uid, { area: 'board', row: 9, col: 5 }).ok, false, 'empty tile');
     assert.deepEqual(canPlace(ctx, eq.uid, { area: 'hand', idx: 7 }), { ok: true, action: 'move' }, 'rearranging the hand');
-    assert.deepEqual(canPlace(ctx, art.uid, { area: 'board', row: 11, col: 6 }), { ok: true, action: 'art' });
+    assert.deepEqual(canPlace(ctx, art.uid, { area: 'board', row: 11, col: 5 }), { ok: true, action: 'art' });
+    for (const col of [3, 4]) assert.deepEqual(canPlace(ctx, art.uid, { area: 'board', row: 9, col }), { ok: false, code: 'BAD_TILE', reason: '该位置已有单位' }, 'not on a piece');
+    assert.equal(canPlace(ctx, art.uid, { area: 'board', row: 9, col: 6 }).code, 'BAD_TILE', 'not on a tile nothing is deployed on');
     assert.equal(canPlace(ctx, art.uid, { area: 'hand', idx: 0 }).ok, false, 'arts are not equipped');
     assert.deepEqual(canPlace(ctx, art.uid, { area: 'hand', idx: 1 }), { ok: true, action: 'swap' }, 'item ↔ item swap in the hand');
   });
@@ -907,7 +882,7 @@ describe('equipment dropped on a tile goes to the unit on it', () => {
     assert.equal(dropIntent(ctx, eq.uid, { area: 'board', row: 11, col: 3 }), null);
     assert.equal(dropFailureReason(ctx, eq.uid, { row: 11, col: 3, area: 'board' }), '请将装备拖拽至干员身上');
     // an Art is used on the tile under the pointer itself
-    assert.deepEqual(dropIntent(ctx, art.uid, { area: 'board', row: 11, col: 3 }), { t: 'g.art', fields: { itemUid: art.uid, row: 11, col: 3 } });
+    assert.deepEqual(dropIntent(ctx, art.uid, { area: 'board', row: 11, col: 5 }), { t: 'g.art', fields: { itemUid: art.uid, row: 11, col: 5 } });
   });
 });
 

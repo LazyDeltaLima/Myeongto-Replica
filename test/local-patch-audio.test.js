@@ -572,7 +572,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       `a move the direction wheel held on its tile is not taken for a state before the server applied it — ${why}`);
   });
 
-  test('every operator set on a board tile in the main prep stage says 部署 — a merge\'s elite, a hand piece taking a withdrawn one\'s tile; the state a prep opens with and the lineup after a battle none (real match path)', async () => {
+  test('every operator set on a board tile in the main prep stage says 部署 — a merge\'s elite, a hand piece taking a deployed one\'s tile; the state a prep opens with and the lineup after a battle none (real match path)', async () => {
     const why = 'docs/rules/audio.md 「오퍼레이터 음성」 로컬 2: _OnCharacterPlaced emits ON_PLACE_AT_BATTLE_FIELD for every dummy on a '
       + 'battle-field tile and _OnCharacterPlacedAtBattle wants PREPARE in its MAIN sub state; GameStartInPrepare sets the lineup '
       + 'in BEGIN and ends only when its queue is empty';
@@ -613,8 +613,8 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
         last = next;
         return out;
       };
-      assert.deepEqual(h.m.handle('p_0', { t: 'g.move', uid: pa.uid, to: { area: 'hand', idx: ps.hand.indexOf(pb) } }), { ok: true });
-      assert.deepEqual(step(), { fresh: [pb.uid], promo: [] }, `a withdrawal onto a hand piece's slot: that piece stands on the board — ${why}`);
+      assert.deepEqual(h.m.handle('p_0', { t: 'g.move', uid: pb.uid, to: { area: 'board', row: t1[0], col: t1[1] }, dir: 'RIGHT' }), { ok: true });
+      assert.deepEqual(step(), { fresh: [pb.uid], promo: [] }, `a hand piece dropped on a deployed one: it stands on the board — ${why}`);
       for (let i = 0; i < 2; i++) ps.acquireChess(b, { source: 'grant' });
       const elite = [...ps.board.values()].find((p) => p.id === DATA.chess[b].goldenId);
       assert.ok(elite, 'the merge put its elite on the deployed copy\'s tile');

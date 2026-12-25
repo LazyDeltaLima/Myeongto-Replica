@@ -77,7 +77,7 @@ test('positionClass: a MELEE chess whose trait reads 「可以放置于远程位
   assert.ok(!canPlace(map, positionClass(DATA.chess.chess_char_1_02_a), 10, 4), '角峰 (重装) not');
 });
 
-test('g.move: legality per chess position, BAD_TILE outside, deploy cap 8, swaps allowed at cap', () => {
+test('g.move: legality per chess position, BAD_TILE outside, deploy cap 8, hand → board swaps allowed at cap', () => {
   const { h, m, ps } = prepMatch();
   const meleeId = chessOfTier(1, MELEE).find((id) => m.pool.has(id));
   const rangedId = chessOfTier(1, RANGED).find((id) => m.pool.has(id));
@@ -88,8 +88,7 @@ test('g.move: legality per chess position, BAD_TILE outside, deploy cap 8, swaps
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 6 } }), { error: ERR.BAD_TILE }, 'forbidden tile');
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 15, col: 4 } }), { error: ERR.BAD_TILE }, 'outside the board');
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 3 } }), { ok: true });
-  // ranged may use a melee tile; board→board swap keeps legality (melee cannot be swapped onto high ground)
-  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: b.uid, to: { area: 'board', row: 9, col: 3 } }), { error: ERR.BAD_TILE }, 'the melee occupant cannot go to 10,4');
+  // ranged may use a melee tile
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: b.uid, to: { area: 'board', row: 9, col: 4 } }), { ok: true });
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: a.uid, to: { area: 'board', row: 9, col: 4 } }), { ok: true }, 'melee/ranged swap on melee tiles');
   assert.equal(ps.board.get('9,4').uid, a.uid);
@@ -113,7 +112,7 @@ test('g.move: legality per chess position, BAD_TILE outside, deploy cap 8, swaps
   m.dispose();
 });
 
-test('g.move to the hand: withdraw, full-hand swap with a chess, hand↔hand swaps, items stay in the hand', () => {
+test('g.move to the hand: a full hand refuses a withdrawal onto any slot, hand↔hand swaps, items stay in the hand', () => {
   const { m, ps } = prepMatch();
   const ids = chessOfTier(1).filter((x) => m.pool.has(x));
   const onBoard = give(m, ps, ids[0], 'board', [9, 3]);
@@ -122,18 +121,10 @@ test('g.move to the hand: withdraw, full-hand swap with a chess, hand↔hand swa
   for (let i = 1; i <= 9; i++) handChess.push(give(m, ps, ids[i]));
   const item = giveItem(m, ps, 'chess_item_1_01_e_a');
   assert.equal(ps.hand.filter(Boolean).length, 10);
-  // hand full: withdraw onto an empty slot impossible → onto a chess = swap (if the chess is legal on the tile)
-  const target = ps.hand.findIndex((p) => p && p.kind === 'chess' && m.gd.chess(p.id).position === 'MELEE');
-  if (target >= 0) {
-    const other = ps.hand[target];
-    assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: onBoard.uid, to: { area: 'hand', idx: target } }), { ok: true });
-    assert.equal(ps.hand[target].uid, onBoard.uid);
-    assert.equal(ps.board.get('9,3').uid, other.uid);
-  }
-  // onto the item slot with a full hand → HAND_FULL
+  // hand full: onto a chess or the item, HAND_FULL — never a swap
+  for (let idx = 0; idx < 10; idx++) assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: onBoard.uid, to: { area: 'hand', idx } }), { error: ERR.HAND_FULL });
+  assert.equal(ps.board.get('9,3').uid, onBoard.uid);
   const itemIdx = ps.hand.findIndex((p) => p && p.kind === 'item');
-  const boardPiece = ps.board.get('9,3');
-  assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: boardPiece.uid, to: { area: 'hand', idx: itemIdx } }), { error: ERR.HAND_FULL });
   // items cannot be placed on the board but can move inside the hand
   assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: item.uid, to: { area: 'board', row: 9, col: 4 } }).error, ERR.BAD_TARGET);
   const other = handChess[0];

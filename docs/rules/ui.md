@@ -734,6 +734,21 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   `PlayerState.move`·`useArt`는 그런 유닛에 온 방향을 RIGHT로 바꾼다(공식 클라가 늘 RIGHT를 보내므로). 전에는 손 표 `FACINGLESS_TOKENS`(바둑돌·
   메딕프로브)와 奇术의 범위 칸 수로 정했다 — 표를 지움. 규정의 `tokens.json`·`backups.json`은 아직 다시 생성하지 않아 그 시즌 소환물에는 `noDir`가 없다(그 생성에 앞선 생성기 변경 — 회수 지연 `recycle`, 수명 막대 `lifeBar` — 이 같이 실려 규정 전투 golden이 움직이므로 따로 한다). 재발 방지: 원인 제거 — 프리팹 값을 `build_direction.py`가 읽고 생성기가 없는 줄에서 멈춤;
   서버 쪽은 `test/match/facing.test.js`(방향 없는 소환물은 RIGHT). [화면 미확인]
+- **준비 단계의 놓기와 맞바꾸기**(2026-12-25, 공식 클라에서 확인 — 판정 `AutoChessDragState._CheckDummyBuildable`, 정비 구역에 놓을 때와 실제 옮김
+  `BattleDragOperationHandler`의 `_DealWith…Swap` 함수들과 `Withdraw`): 놓은 칸·자리에 이미 기물이 있을 때.
+  - **판 → 정비 구역**(퇴각 단추도 같음): 놓은 자리가 비었으면 그 자리, 차 있으면 맞바꾸지 않고 **첫 빈자리**로 물러난다. 빈자리가 없으면 거절
+    (`isHandCntFull`은 정비 구역의 오퍼레이터·소환물 묶음·장비·비술을 모두 센다) — 물러나면 없어질 제 소환물 묶음이 자리를 차지하고 있어도, 제 묶음이
+    정비 구역에 있는 소환물이어도 거절. 전에는 정비 구역 오퍼레이터와 맞바꿨고(가득 차도), 제 묶음 자리를 빈자리로 쳤다.
+  - **오퍼레이터 → 판의 오퍼레이터**: 맞바꾼다. 상대가 원래 칸에 설 수 없으면(지상 유닛 ↔ 고지대) 거절이 아니라 상대가 정비 구역 첫 빈자리로 간다
+    (`_DealWithBattleCharacter2BattleCharacterSwap`). 정비 구역에서 놓았으면 상대는 그 빈 자리로.
+  - **오퍼레이터 → 소환물**: 소환물은 원래 칸으로 가지 않고 제 묶음(없으면 정비 구역)으로 돌아간다.
+  - **소환물 → 오퍼레이터·소환물**: 놓이고, 거기 있던 기물이 정비 구역으로 간다(오퍼레이터의 소환물은 함께 없어짐). 정비 구역의 소환물을 찬 칸에 놓아도
+    같다(전에는 거절). 단 **제 소환자 칸에는 못 놓는다**(전에는 자리를 바꿨음).
+  - 정비 구역이 꽉 차 밀려난 기물이 갈 자리가 없으면 임시 정비 구역(`GetFirstEmptyHand`가 그다음에 보는 칸)으로, 우리는 그 뒤 대기열까지.
+  - **비술**: 배치할 수 있는 칸(지상·고지대, 프리팹 `buildableType` ALL)이면서 **빈 칸**에만 쓴다. 전에는 오퍼레이터가 선 칸도, 배치할 수 없는 칸도 받았다.
+    그래서 두루마리(`chess_item_6_02_m`)는 늘 옆 칸에서 대상을 보고 쓴다.
+  - 우리: 서버 `server/match/player/placement.js`(`move`, `_displace`)·`items.js useArt`, 클라 판정 `ui/gameLogic/placement.js canPlace`·`ui/facing.js retreatSlot`,
+    AI `bot.js copySpot`. 규정은 클라 본문을 읽을 수 없어 같은 규칙으로 둔다 [추정·CN]. 재발 방지: `test/match/placement-swaps.test.js`. [화면 미확인]
 - 2D 보드(WebGL2·로컬 그림 없음)는 초록·주황 강조가 원본 그대로(방향 선택 그림만 공식).
 - 확인: `public/dev/game-mock.html?stage=act1autochess_m02`(사막)·`act2autochess_m01`, 2000×1125·1920×1080 headless 캡처를 관리자 캡처와 나란히 비교,
   취소 태그 누르기·방향 확정 동작. 테스트 `test/render/placement-ui.test.js`.

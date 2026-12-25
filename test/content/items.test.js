@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { makeMatch, give, giveItem, DATA, legalTileFor, checkInvariants as checkMatch } from '../match/harness.js';
+import { makeMatch, give, giveItem, DATA, legalTileFor, checkInvariants as checkMatch, artTile, scrollTile } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { lendItemEffects, itemGrants } from '../../server/sim/content/items/battle.js';
 import { unitBonds } from '../../server/sim/content/support/index.js';
@@ -1552,14 +1552,15 @@ test('天师古鼎 + 炎国短刀 (炎 carrier): +2 funds per operator gained, a
   cover(A('3_04'), B('3_04'));
 });
 
-test('画卷 (Art): copies the operator on the tile / in front with its elite status and equipment into the hand', () => {
+test('画卷 (Art): copies the operator in front with its elite status and equipment into the hand', () => {
   const { m, ps } = setup({ seed: 8 });
   const cid = plain((c) => c.tier === 2)[0];
   const target = give(m, ps, DATA.chess[cid].goldenId, 'board', [10, 6]);
   target.items.push(ps.newPiece('item', A('3_03')), ps.newPiece('item', A('6_09')));
   ps.recompute();
   const art = giveItem(m, ps, 'chess_item_6_02_m');
-  assert.deepEqual(m.handle('p_0', { t: 'g.art', itemUid: art.uid, row: 10, col: 5 }), OK, 'range 1-1: the tile in front');
+  const [row, col, dir] = scrollTile(ps, target);
+  assert.deepEqual(m.handle('p_0', { t: 'g.art', itemUid: art.uid, row, col, dir }), OK, 'range 1-1: the tile in front');
   const copy = ps.hand.find((p) => p && p.kind === 'chess');
   assert.equal(copy && copy.id, DATA.chess[cid].goldenId, 'elite copy in the hand');
   // the copied 激光发射器 pairs with the original's (items merge "无论是否被装备") ⇒ the golden goes to the hand;
@@ -1569,7 +1570,8 @@ test('画卷 (Art): copies the operator on the tile / in front with its elite st
   assert.deepEqual(ps.find(target.uid).piece.items.map((x) => x.id), [A('6_09')]);
   assert.deepEqual(handIds(ps, 'item').slice().sort(), [B('3_03'), A('6_09')].sort(), 'the merged golden and the copied 变形同构体 in the hand');
   const art2 = giveItem(m, ps, 'chess_item_6_02_m');
-  assert.equal(m.handle('p_0', { t: 'g.art', itemUid: art2.uid, row: 11, col: 7 }).error, 'BAD_TARGET', 'no operator in range');
+  const [er, ec] = artTile(ps);
+  assert.equal(m.handle('p_0', { t: 'g.art', itemUid: art2.uid, row: er, col: ec }).error, 'BAD_TARGET', 'no operator in range');
   cover('chess_item_6_02_m');
 });
 
@@ -1583,7 +1585,8 @@ test('教鞭 (Art): a 战术特训 bounty (PRTS "于3个战术特训的悬赏任
     for (let k = 0; k < 2; k++) {
       const art = giveItem(m, ps, 'chess_item_6_03_m');
       const deadline = m.deadline;
-      assert.deepEqual(m.handle('p_0', { t: 'g.art', itemUid: art.uid, row: 10, col: 5 }), OK);
+      const [row, col] = artTile(ps);
+      assert.deepEqual(m.handle('p_0', { t: 'g.art', itemUid: art.uid, row, col }), OK);
       const pending = ps.personalChoice;
       assert.equal(ps.bounties.length, k, 'offering cards does not add a bounty');
       assert.equal(pending.cards.length, 3);
@@ -1618,7 +1621,8 @@ test('教鞭 (Art): a 战术特训 bounty (PRTS "于3个战术特训的悬赏任
   assert.equal(p0.funds, f0 + 1);
   assert.ok(p1.hand.some((p) => p && p.id === 'chess_item_6_01_m'), 'passed to the next player');
   const passed = p1.hand.find((p) => p && p.id === 'chess_item_6_01_m');
-  assert.deepEqual(m.handle('p_1', { t: 'g.art', itemUid: passed.uid, row: 10, col: 5 }), OK);
+  const [pr, pc] = artTile(m.players.get('p_1'));
+  assert.deepEqual(m.handle('p_1', { t: 'g.art', itemUid: passed.uid, row: pr, col: pc }), OK);
   assert.match(p1.bounties[0].card.effectId, /^enemyeffect_b_/);
   assert.equal(p1.personalChoice, null, '神秘顾客 still applies its random bounty immediately');
   cover('chess_item_6_03_m', 'chess_item_6_01_m');
@@ -1628,10 +1632,10 @@ test('教鞭: pending and empty-pool failures keep the Art, Arts count and RNG; 
   const { m, ps } = setup();
   const first = giveItem(m, ps, 'chess_item_6_03_m');
   const second = giveItem(m, ps, 'chess_item_6_03_m', 'temp');
-  assert.deepEqual(ps.useArt(first.uid, 10, 5), OK);
+  assert.deepEqual(ps.useArt(first.uid, ...artTile(ps)), OK);
   const pending = ps.personalChoice;
   const rng = m.rngMeta.state(), uid = m.uidSeq;
-  assert.deepEqual(ps.useArt(second.uid, 10, 5), { error: 'BAD_TARGET', detail: '请先完成当前教鞭选择' });
+  assert.deepEqual(ps.useArt(second.uid, ...artTile(ps)), { error: 'BAD_TARGET', detail: '请先完成当前教鞭选择' });
   assert.equal(ps.personalChoice, pending);
   assert.ok(ps.find(second.uid));
   assert.equal(ps.round.arts, 1);
@@ -1644,14 +1648,14 @@ test('教鞭: pending and empty-pool failures keep the Art, Arts count and RNG; 
   assert.deepEqual(m.pickPersonalChoice(ps, 0, pending.id), OK);
   const training = DATA.choices.cards.bounty.filter((c) => c.payout === 'perfect');
   m.gd.inactiveEnemies = new Set(training.map((c) => c.enemyKey));
-  assert.deepEqual(ps.useArt(second.uid, 10, 5), { error: 'BAD_TARGET', detail: '当前没有可用的战术特训' });
+  assert.deepEqual(ps.useArt(second.uid, ...artTile(ps)), { error: 'BAD_TARGET', detail: '当前没有可用的战术特训' });
   assert.ok(ps.find(second.uid));
   assert.equal(ps.round.arts, 1);
   assert.equal(ps.personalChoice, null);
   assert.equal(m.rngMeta.state(), rng);
   const allowed = training.find((c) => c.multiRound && m.gd.enemy(c.enemyKey));
   m.gd.inactiveEnemies.delete(allowed.enemyKey);
-  assert.deepEqual(ps.useArt(second.uid, 10, 5), OK);
+  assert.deepEqual(ps.useArt(second.uid, ...artTile(ps)), OK);
   assert.ok(ps.personalChoice.cards.length > 0 && ps.personalChoice.cards.length < 3);
   assert.equal(new Set(ps.personalChoice.cards.map((c) => c.effectId)).size, ps.personalChoice.cards.length);
   assert.equal(ps.find(second.uid), null, 'Arts in temp are consumed too');
@@ -1665,7 +1669,7 @@ test('教鞭: an open choice goes with a player who is eliminated, and nothing o
   const { h, m } = setup({ mode: 'coop', humans: 2, seed: 8 });
   const a = h.ps('p_0');
   const art = giveItem(m, a, 'chess_item_6_03_m');
-  assert.deepEqual(a.useArt(art.uid, 10, 5), { ok: true });
+  assert.deepEqual(a.useArt(art.uid, ...artTile(a)), { ok: true });
   assert.equal(a.privateView().personalChoice.cards.length, 3);
   a.eliminate(m.round);
   assert.equal(a.personalChoice, null);

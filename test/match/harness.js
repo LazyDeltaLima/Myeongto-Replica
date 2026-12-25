@@ -21,7 +21,7 @@ import assert from 'node:assert/strict';
 import { Match } from '../../server/match/Match.js';
 import { VirtualScheduler } from '../../server/match/scheduler.js';
 import { getData } from '../../server/data.js';
-import { FIELD, canPlace, placeClass, positionClass, tileKey } from '../../server/match/board.js';
+import { FIELD, canPlace, legalTiles, placeClass, positionClass, tileKey } from '../../server/match/board.js';
 import { FakeBattle } from './fakeBattle.js';
 import { GEO } from '../../shared/constants.js';
 import { collectViolations } from '../../server/match/invariants.js';
@@ -289,6 +289,18 @@ export function giveItem(m, ps, itemId, where = 'hand', at = null) {
 /** Visible chess ids of a tier (sorted), optionally filtered. */
 export function chessOfTier(tier, filter = () => true) {
   return Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && c.tier === tier && filter(c)).map((c) => c.chessId).sort();
+}
+
+/** First free deployable tile with no piece in front of it (facing RIGHT): where an Art that needs no target may be used. */
+export function artTile(ps) {
+  return legalTiles(ps.deployMap(), 'all').find(([r, c]) => !ps.board.has(tileKey(r, c)) && !ps.board.has(tileKey(r, c + 1)));
+}
+
+/** A free deployable tile next to `piece` on the board and the facing that points at it — where 画卷 copies it: [r, c, dir]. */
+export function scrollTile(ps, piece) {
+  const [[r, c]] = [...ps.board].filter(([, p]) => p === piece).map(([k]) => k.split(',').map(Number));
+  return [[r, c - 1, 'RIGHT'], [r + 1, c, 'DOWN'], [r - 1, c, 'UP'], [r, c + 1, 'LEFT']]
+    .find(([a, b]) => canPlace(ps.deployMap(), 'all', a, b) && !ps.board.has(tileKey(a, b)));
 }
 
 /** First legal board tile for a chess (reading order). */

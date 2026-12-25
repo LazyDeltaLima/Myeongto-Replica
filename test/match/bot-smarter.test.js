@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { PHASE } from '../../shared/constants.js';
 import { botPickBand, botPickCard, bountyKillChance, itemTarget, arrange, botPrepBegin, botPrepEnd, bondPlan, rangeTiles, effDps, rangeRec, buyScoreOf } from '../../server/match/bot.js';
 import { parseKey, tileKey } from '../../server/match/board.js';
-import { makeMatch, checkInvariants, give, giveItem, legalTileFor, DATA } from './harness.js';
+import { makeMatch, checkInvariants, give, giveItem, legalTileFor, DATA, artTile } from './harness.js';
 
 const soloBot = (o = {}) => makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'ai_0', name: 'AI', isBot: true, connected: true }], ...o });
 
@@ -161,7 +161,7 @@ test('a bot\'s 教鞭 pick is deterministic: one seed offers the same three card
     ps.lp = 999;
     h.run(() => m.phase === PHASE.PREP && m.round === 5);
     const art = giveItem(m, ps, 'chess_item_6_03_m');
-    assert.deepEqual(ps.useArt(art.uid, 10, 5), { ok: true });
+    assert.deepEqual(ps.useArt(art.uid, ...artTile(ps)), { ok: true });
     const offered = ps.personalChoice.cards.map((c) => c.effectId);
     assert.equal(offered.length, 3);
     assert.equal(new Set(offered).size, 3, 'three different cards');

@@ -11,7 +11,7 @@ import { fieldModel } from '../../server/match/bot.js';
 import { FIELD, parseKey } from '../../server/match/board.js';
 import { createRng } from '../../server/sim/rng.js';
 import { FakeBattle } from './fakeBattle.js';
-import { DATA, makeMatch, checkInvariants, giveItem } from './harness.js';
+import { DATA, makeMatch, checkInvariants, giveItem, artTile } from './harness.js';
 
 const bossFields = () => FakeBattle.instances.filter((b) => b.kind === 'boss' || b.kind === 'hidden');
 
@@ -97,7 +97,7 @@ test('教鞭 in the boss rounds (R14, R15): the card the owner chose spawns in t
   h.toPrep(14);
   const ps = h.ps('p_0');
   const art = giveItem(m, ps, 'chess_item_6_03_m');
-  assert.deepEqual(ps.useArt(art.uid, 10, 5), { ok: true });
+  assert.deepEqual(ps.useArt(art.uid, ...artTile(ps)), { ok: true });
   assert.equal(ps.bounties.length, 0, 'nothing is applied before the owner confirms');
   assert.equal(ps.setReady(true).error, 'BAD_TARGET', 'Ready waits for the choice');
   const card = ps.personalChoice.cards[2];
@@ -112,7 +112,7 @@ test('教鞭 in the boss rounds (R14, R15): the card the owner chose spawns in t
   h.toPrep(15);
   assert.equal(ps.funds, m.gd.income(15) + pending + 3 + card.coin, 'paid at the R15 income, apart from the base income');
   const hiddenArt = giveItem(m, ps, 'chess_item_6_03_m');
-  assert.deepEqual(ps.useArt(hiddenArt.uid, 10, 5), { ok: true });
+  assert.deepEqual(ps.useArt(hiddenArt.uid, ...artTile(ps)), { ok: true });
   const hiddenCard = ps.personalChoice.cards[0];
   assert.deepEqual(m.handle(ps.playerId, { t: 'g.choice', idx: 0, choiceId: ps.personalChoice.id }), { ok: true });
   const owed = ps.bounties.filter((b) => b.card.payout === 'perfect').reduce((n, b) => n + b.card.coin, 0);

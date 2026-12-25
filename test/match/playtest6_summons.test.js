@@ -211,7 +211,7 @@ test('a summon card needs its owner on the board; the owner withdrawn takes its 
   m.dispose();
 });
 
-test('a summon dragged onto an operator swaps it away: that operator\'s other placed summons go back onto their card', () => {
+test('a summon dragged onto an operator sends it to the hand with no summon left; its own owner refuses it', () => {
   const { m, ps } = prep();
   const cat = give(m, ps, CATHY);
   const hm = give(m, ps, SILENCE);
@@ -221,22 +221,19 @@ test('a summon dragged onto an operator swaps it away: that operator\'s other pl
   assert.deepEqual(move(m, devCard.uid, { area: 'board', row: 10, col: 3 }), { ok: true });
   assert.deepEqual(move(m, devCard.uid, { area: 'board', row: 11, col: 4 }, 'UP'), { ok: true });
   assert.deepEqual(move(m, stackOf(ps, DRONE).uid, { area: 'board', row: 10, col: 8 }), { ok: true });
-  // 凯瑟琳's device (10,3) dropped onto 赫默 (10,7): 赫默 takes 10,3, so her drone goes back to her card; 凯瑟琳 did not move
+  // 凯瑟琳's device (10,3) dropped onto 赫默 (10,7): 赫默 goes to the hand, her drones leave with her; 凯瑟琳 did not move
   const devA = ps.board.get('10,3');
   assert.deepEqual(move(m, devA.uid, { area: 'board', row: 10, col: 7 }), { ok: true });
-  assert.equal(ps.board.get('10,3')?.uid, hm.uid);
+  assert.equal(ps.board.get('10,3'), undefined);
+  assert.equal(ps.find(hm.uid).area, 'hand');
   assert.equal(ps.board.get('10,7')?.uid, devA.uid, 'the dragged device is where it was dropped');
   assert.equal(ps.board.get('10,8'), undefined, '赫默\'s placed drone left the board');
-  assert.equal(stackOf(ps, DRONE)?.count, 1, '… back onto her card');
+  assert.ok(!stackOf(ps, DRONE), '… and her card the hand');
   assert.equal(ps.board.get('11,4')?.id, DEVICE, '凯瑟琳\'s other device stays');
-  // the other device (11,4) dropped onto its own owner (10,4): 凯瑟琳 takes 11,4; the dropped device stays at 10,4, her
-  // remaining placed device (10,7) goes back onto her card
+  // the other device (11,4) is never dropped onto its own owner (10,4)
   const devB = ps.board.get('11,4');
-  assert.deepEqual(move(m, devB.uid, { area: 'board', row: 10, col: 4 }), { ok: true });
-  assert.equal(ps.board.get('11,4')?.uid, cat.uid);
-  assert.equal(ps.board.get('10,4')?.uid, devB.uid);
-  assert.equal(ps.board.get('10,7'), undefined);
-  assert.equal(stackOf(ps, DEVICE)?.count, 1);
+  assert.equal(move(m, devB.uid, { area: 'board', row: 10, col: 4 }).error, ERR.BAD_TILE);
+  assert.equal(ps.board.get('10,4')?.uid, cat.uid);
   assert.equal(tokensOf(ps, DEVICE).reduce((n, p) => n + (p.count || 1), 0), 2, 'still 2 devices in all');
   checkInvariants(m);
   m.dispose();
