@@ -2,7 +2,8 @@
 // real Battle, client-side combat — DESIGN §14), two scripted human clients (test/helpers/wsClient.js) that simulate
 // their own battles from the b.start specs (test/match/simClient.js, the same sim the browser runs) and report
 // b.progress / b.result, and two AI teammates whose fields the server simulates, from the room to the prep of round 4.
-// Phase timers are scaled down and combat runs at 40× instead of 2× so the test takes seconds; everything else
+// Phase timers are scaled down (not the decision windows: RealtimeMatch) and combat runs at 40× instead of 2× so the
+// test takes seconds; everything else
 // (throttled views, drafts, 联防, settlement, observing a teammate after the own battle) is the real path.
 // Clients act only on what the server tells them (m.public / m.private / b.start), like the browser UI.
 import { test, after } from 'node:test';
@@ -17,9 +18,21 @@ import { getData } from '../../server/data.js';
 
 const DS = new DataSource(getData({ log: { warn() {}, error() {}, info() {} } }), null);
 
+const TIMER_SCALE = 0.1;
+// The windows that wait for a human keep their real length. The server, both clients and their battle sims share one
+// thread, so on a loaded machine one synchronous slice of work takes seconds: a window scaled to a tenth then closes
+// while a scripted client is still acting (g.move answered WRONG_PHASE). Each window ends as soon as the humans have
+// acted, so the long length costs no time.
+const DECISION_PHASES = new Set(['INFO_CHECK', 'SP_DRAFT', 'PREP']);
 class RealtimeMatch extends Match {
-  constructor(o) { super({ ...o, timerScale: 0.1, combatSpeed: 40 }); RealtimeMatch.last = this; }
+  constructor(o) { super({ ...o, timerScale: TIMER_SCALE, combatSpeed: 40 }); RealtimeMatch.last = this; }
+  setDeadline(seconds, fn, opts) { super.setDeadline(DECISION_PHASES.has(this.phase) ? seconds / TIMER_SCALE : seconds, fn, opts); }
+  bandTurnMs() { return super.bandTurnMs() / TIMER_SCALE; }
 }
+// A reply is late, not lost, while that one thread is busy (the client's default 2 s is below one such stall).
+const REPLY_MS = 30_000;
+// Hang guard only.
+const RUN_MS = 240_000;
 
 const errors = [];
 const log = { info() {}, warn() {}, debug() {}, error: (...a) => errors.push(a.map(String).join(' ')) };
@@ -35,6 +48,10 @@ after(async () => {
 async function player(name) {
   const c = await TestClient.connect(`ws://127.0.0.1:${srv.port}/ws`);
   clients.push(c);
+  const request = c.request.bind(c);
+  const waitFor = c.waitFor.bind(c);
+  c.request = (msg) => request(msg, REPLY_MS);
+  c.waitFor = (type, predicate, timeout = REPLY_MS) => waitFor(type, predicate, timeout);
   const w = await c.hello(name);
   c.id = w.playerId;
   c.sim = attachWsSimClient(c, { ds: DS, pace: 'instant', speed: 40 });
@@ -60,7 +77,7 @@ async function drive(c, opts) {
 async function driveLoop(c, { skipOnce = false, until, stats }) {
   const done = new Set();
   let skipped = !skipOnce;
-  const deadlineAt = Date.now() + 90_000;
+  const deadlineAt = Date.now() + RUN_MS;
   while (!abort && !until() && Date.now() < deadlineAt) {
     await delay(20);
     const pub = latest(c, 'm.public');
@@ -78,14 +95,14 @@ async function driveLoop(c, { skipOnce = false, until, stats }) {
       if (!skipped && !last) {
         skipped = true;
         const r = await c.request({ t: 'g.bandSkip' });
-        // a slow client may lose its (scaled) turn to the timer before the skip arrives
-        if (r.t === 'ok') stats.skips++;
-        else assert.ok(['NOT_YOUR_TURN', 'ALREADY'].includes(r.code), `bandSkip: ${JSON.stringify(r)}`);
-        stats.skipTries++;
+        assert.equal(r.t, 'ok', `g.bandSkip: ${JSON.stringify(r)}`);
+        stats.skips++;
       } else {
-        const r = await c.request({ t: 'g.band', bandId: 'band_bldsk' });
-        if (r.t === 'ok') stats.bands++;
-        else stats.bandTimeouts++;
+        // a strategy another seat holds is refused (队友已选)
+        const bandId = ['band_bldsk', 'band_amiya', 'band_chen', 'band_cathy'].find((id) => !Object.values(pub.draft.picks).includes(id));
+        const r = await c.request({ t: 'g.band', bandId });
+        assert.equal(r.t, 'ok', `g.band: ${JSON.stringify(r)}`);
+        stats.bands++;
       }
     } else if (pub.phase === 'SP_DRAFT' && pub.sp && pub.sp.turn === c.id) {
       const key = `sp:${pub.round}`;
@@ -130,7 +147,7 @@ async function prep(c, stats) {
     const r = await c.request({ t: 'g.buy', slot: i });
     if (r.t !== 'ok') break;
     stats.buys++;
-    await c.waitFor('m.private', (x) => x.shop.slots[i] && x.shop.slots[i].sold, 2000).catch(() => null);
+    await c.waitFor('m.private', (x) => x.shop.slots[i] && x.shop.slots[i].sold).catch(() => null);
   }
   // place hand chess on the board
   for (let guard = 0; guard < 10; guard++) {
@@ -147,7 +164,7 @@ async function prep(c, stats) {
       assert.equal(res.code, 'BAD_TILE', `g.move: ${JSON.stringify(res)}`);
     }
     if (!placed) break;
-    await c.waitFor('m.private', (x) => x.board.some((b) => b.uid === piece.uid), 2000).catch(() => null);
+    await c.waitFor('m.private', (x) => x.board.some((b) => b.uid === piece.uid)).catch(() => null);
   }
   // temp slots block Ready: sell chess / destroy items / place tokens
   for (const t of priv().temp) {
@@ -156,10 +173,11 @@ async function prep(c, stats) {
     else if (t.kind === 'item') await c.request({ t: 'g.destroy', uid: t.uid });
   }
   const r = await c.request({ t: 'g.ready', ready: true });
-  if (r.t === 'ok') stats.readies++;
+  assert.equal(r.t, 'ok', `g.ready: ${JSON.stringify(r)}`);
+  stats.readies++;
 }
 
-test('real-time co-op over websockets with the real simulation: 2 humans + 2 AI from the room to the prep of round 4', { timeout: 120_000 }, async () => {
+test('real-time co-op over websockets with the real simulation: 2 humans + 2 AI from the room to the prep of round 4', { timeout: RUN_MS + 60_000 }, async () => {
   srv = await startServer({ port: 0, host: '127.0.0.1', log, MatchClass: RealtimeMatch, seedFn: () => 20260928 });
   const a = await player('Alpha');
   const b = await player('Bravo');
@@ -172,7 +190,7 @@ test('real-time co-op over websockets with the real simulation: 2 humans + 2 AI 
   assert.equal((await a.request({ t: 'room.start' })).t, 'ok');
 
   const reached = (c) => { const p = latest(c, 'm.public'); return !!p && ((p.phase === 'PREP' && p.round >= 4) || p.phase === 'RESULT' || p.round > 4); };
-  const stats = { a: { skips: 0, skipTries: 0, bands: 0, bandTimeouts: 0, cards: 0, buys: 0, placed: 0, readies: 0, watches: [], refused: 0 }, b: { skips: 0, skipTries: 0, bands: 0, bandTimeouts: 0, cards: 0, buys: 0, placed: 0, readies: 0, watches: [], refused: 0 } };
+  const stats = { a: { skips: 0, bands: 0, cards: 0, buys: 0, placed: 0, readies: 0, watches: [], refused: 0 }, b: { skips: 0, bands: 0, cards: 0, buys: 0, placed: 0, readies: 0, watches: [], refused: 0 } };
   // snapshot of the prep → combat transitions the clients saw
   await Promise.all([
     drive(a, { skipOnce: true, until: () => reached(a), stats: stats.a }),
@@ -189,9 +207,9 @@ test('real-time co-op over websockets with the real simulation: 2 humans + 2 AI 
   assert.equal(m.dispatcher.errors, 0, 'meta handler errors');
   assert.deepEqual(errors, [], 'no server errors logged');
 
-  assert.ok(stats.a.skipTries + stats.b.skipTries >= 1, 'a human tried to pass its band-draft turn (g.bandSkip)');
+  assert.ok(stats.a.skips + stats.b.skips >= 1, 'a human passed its band-draft turn (g.bandSkip)');
   for (const [c, s] of [[a, stats.a], [b, stats.b]]) {
-    assert.equal(s.bands + s.bandTimeouts, 1, `${c.id} drafted a band (or its turn timed out → 华法琳)`);
+    assert.equal(s.bands, 1, `${c.id} drafted a band`);
     assert.ok(s.buys >= 3 && s.placed >= 3 && s.readies >= 3, `${c.id} played its preps: ${JSON.stringify(s)}`);
     // the SP round (NORMAL R3) gave every alive player a card
     assert.equal(s.cards, 1, `${c.id} picked one 机变 card`);
