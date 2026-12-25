@@ -2,13 +2,13 @@
 // Conventions of the tier-1 kits: ../shared/tier1.js; kit contract and rules: ../README.md.
 
 import { laterSpell } from '../../../ai.js';
-import { num, talentBb, enemiesInGrid, skillBbOf, RING1 } from '../shared/tier1.js';
+import { num, talentBb, enemiesInGrid, skillBbOf, dropSword, RING1 } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 /** S2's second volley (MultiRangedAttack `_additionalTimes` 1), its `_triggerDelta` (s) after the first. */
 const S2_SECOND = 0.7667;
-/** A sword (projectile_sword_rain): born up to `delay` s after its volley (`_randomDelayToBorn`), it hits its target as its `_lifeTime` ends (`_alwaysHitTraceTargetInTheEnd`). */
-const SWORD = Object.freeze({ delay: 0.5, life: 0.2 });
+/** A sword (dropSword): born 0–0.5 s after its volley, it hits as its 0.2 s end — both times its record's. */
+const SWORD = 'projectile_sword_rain';
 
 /** @type {KitFns} */
 export default {
@@ -35,13 +35,9 @@ export default {
           const grid = def?.skill?.rangeGrid;
           const volley = () => {
             const foes = grid ? enemiesInGrid(battle, unit, grid) : battle.foesInRadius(unit.x, unit.y, RING1).filter((e) => !e.s.flags.untargetable);
-            for (const e of foes) battle.after(battle.rng.range(0, SWORD.delay), () => {
-              battle.fx('swordRain', { x: e.x, y: e.y, id: e.id, src: unit.id });   // `_effectsToTargetWhenStart`, on the enemy as the sword is born
-              battle.after(SWORD.life, () => {
-                if (!e.alive) return;
-                battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });   // (`_activeBuffs`: before the damage)
-                battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill'] });
-              });
+            for (const e of foes) dropSword(battle, unit, SWORD, e, () => {
+              battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });   // (`_activeBuffs`: before the damage)
+              battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill'] });
             });
           };
           battle.fx('aoe', { x: unit.x, y: unit.y, radius: 2, id: unit.id, skill: 'swordRain' });

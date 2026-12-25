@@ -1765,7 +1765,8 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
     상태로 들어감, 모드 전환 — 그 모드의 스킬이 끝날 때도, 퇴각) 남은 발은 안 나간다. 이미 떠난 투사체는 그대로. 키트가 둘째 발을 예약할 때는 `battle.after`가 아니라 `ai.js laterSpell`을 쓴다(공격이 끊긴 횟수 `castCuts`와 공격 모드가
     그대로일 때만 냄): 팽 더 파이어 샤픈드 S1·올가 S1·팔라스 S1·헬라그 S1·S2·벨로네 S1·케이퍼 S2·오올헤약 S2·위셔델 S2 과부하·토가와 사키코. 전에는 쏘는 순간 움직일 수 있는지만 봐서, 짧은 기절이 그 사이 끝났거나
     공격할 수 없게(缴械) 됐거나 스킬이 끝난 뒤에도 나갔다. 노시스 S1·미니멀리스트 S2는 `linkShot`의 `stop`으로 같은 일을 한다. 토가와 사키코 S1(스킬 상태)은 그 상태가 일찍 끝났는지를 본다.
-    재발 방지: `test/sim/attack-timing.test.js` 「laterSpell…」.
+    사이 시간은 프레임 수로 반올림한다(2026-12-26, `WaitForFixedSeconds`; 전: 올림이라 0.7667초·0.267초·0.067초가 한 틱 늦었음 — 텍사스 S2, 레싱 S2, 헬라그 S2).
+    재발 방지: `test/sim/attack-timing.test.js` 「laterSpell…」, 반올림은 `test/content/late_born_shots.test.js`.
 - **끊긴 휘두름은 쿨다운을 돌려주지 않는다**: 기절·빙결·수면·浮空·失衡, 숨음(적), 恐惧, 缴械·战栗(막힘)(오퍼레이터만 — 적은 아래 「적 스킬 = 일반 공격 차례」 끊긴 시전), 퇴각 — `Ability.InterruptIfNot` =
   `FinishIfNot(INTERRUPTED, false)`, 쿨다운 그대로 → 끊긴 휘두름 시작부터 간격 한 번 뒤 다음 휘두름. 이전: 적은 기절이 풀리면 곧바로 새 휘두름.
 - **쿨다운은 기절 중에도 흐른다(확정)**: `Entity.OnTick`은 `get_alive`(상태기계 동작 중 + HP > 0)일 때 능력마다(첫 캐스트 프레임만 빼고) 그 능력의
@@ -2595,6 +2596,17 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
 - **수명 끝**(`lifeTurns`): 공식 틱은 1/30초보다 아주 조금 짧아 36틱이 1.2초에 못 미친다 → 로즈몬티스 S2는 37째 차례.
 - **닿은 뒤 멈춤** `_delayAfterReached`·`projectile_delay_time`(`stopSteps`): 닿은 단계에 시작한 전투 코루틴이 `초 ÷ 틱`(짝수 반올림, 최소 1) 프레임을 세고 유닛 차례 뒤에
   멈춘다. 닿은 단계가 첫 프레임이라, 닿을 때 건 `stopSteps` 틱 타이머와 같다. `AttachToTarget`을 쏜 때부터는 한 틱 더(`attachStopTime`).
+- **늦게 태어나는 투사체** `_randomDelayToBorn`(기록의 `born`; `shared/tier1.js bearShot`, 2026-12-26 공식 클라에서 확인: `Projectile._InitInline`·`_DelayToBorn`): 쏠 때 0부터 그 값 사이의
+  시간을 발마다 하나 뽑아(전투 난수) 전투 코루틴으로 기다린다. 기다림은 프레임 수로 짝수 반올림, 적어도 하나(`stopSteps`). 그 코루틴은 전투의 것이라 기다리는 동안 쏜 유닛이나 대상이 쓰러져도 태어난다.
+  첫 차례는 태어난 다음 단계다. 능력의 주문이 쏜 것은 코루틴 차례라 다음 단계부터 세고, 유닛 차례(버프 트리거의 `EmitProjectile`)가 쏜 것은 그 단계의 코루틴 차례가 첫 프레임이라 한 단계 이르다(`bearShot`의 `spell` 거짓).
+  이 모드에서 쓰는 것은 넷이다(EN 투사체 전수; 나머지는 이 모드에 없는 적과 안 쓰이는 프리팹):
+  - 로고스 재능 1(0.3초): 공격이 쏘면 코루틴 차례, S1의 처치가 쏘면 유닛 차례(`diy.md` 「선발 추가 페넌스·로고스·비비아나」).
+  - 텍사스(`char_102_texas`) S2의 검(0.5초): 두 발사 모두 코루틴 차례(`MultiRangedAttack`). 수명 0.2초라 태어난 뒤 일곱째 차례에 친다. 둘째 발사는 첫 발사의 23프레임 뒤(전: 24).
+  - 텍사스 디 오메르토사(`char_1028_texas2`) S3의 검(0.3초): 버프 트리거는 유닛 차례지만 `EmitSword`를 시전만 시키고, 그 능력이 한 프레임을 기다려 같은 단계의 코루틴 차례에 쏜다. 수명 0.1초라 넷째 차례에 친다.
+  - 오올헤약(`char_4027_heyak`) S3의 회오리(0.3초): 공격의 타격이 `WindAttack`을 시전하고(`TriggerAbility` `_castDirectly` → `AbilityParallelGroup.CastDirectly`), 그 세 능력이 저마다 한 프레임을 기다려 다음 단계의 코루틴 차례에 쏜다.
+    회오리는 차례마다 수명 시계 → 타격 → 이동 순이다(컴포넌트 차례 `SelectorHitBehaviour` → `FarthestPointMovement`): 태어난 다음 단계에 제자리에서 먼저 치고, 마지막 차례(121째)에는 치지 않고 사라진다. 배율은 그때의 시계로 정해진다(`ScaleAtkScaleViaTimeRatioBehaviour.OnHitTarget`).
+  - 전: 텍사스 둘과 오올헤약은 뽑은 초를 그대로 타이머에 넣어 한 틱까지 늦었고, 텍사스 둘의 수명은 한 틱 짧았고, 검과 회오리의 피해는 투사체 피해가 아니었다. 회오리는 공격 순간에 나와 태어난 그 틱에 치고 움직였으며, 태어나기 전에 그녀가 떠나면 사라졌다.
+  - 재발 방지: `test/content/late_born_shots.test.js`, 로고스는 `test/content/op_logos.test.js`.
 - 이 때로 맞춘 것: 산탈라 S2(19틱), W(선발) S3 폭탄(91틱), 골든글로우 자폭(11틱), 로즈몬티스 일반 공격(1틱)·S2(37틱), 블레이즈 디 이그나이팅 스파크 S3(10틱), 위셔델 S2(4틱),
   리프레사 S2(37·49·61틱), 메커니스트 S3 십자(25틱), 엑시아 더 뉴 커버넌트 폭격(10틱). 한 틱 차이가 없던 것: 위셔델·그레이 더 라이트닝베어러의 여진(0.15초 → 5틱)과 구체.
 - 키트가 스킬로 던지는 투사체의 비행·닿음·영역은 `shared/tier1.js throwShot`·`landedArea` 하나다(쏜즈 더 로드스타·틴맨·포덴코·홈바운드, 영역 없이 `throwShot`만: 미스 크리스틴 S2·지에윈 S2). PARACURVE(`ParacurveMovement`)도 닿음 0.1과
@@ -5652,7 +5664,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
       - 재발 방지: `test/content/kits_refund_no_target.test.js` 「崖心 S2」·「雪猎 S2」·「流星 S2」, `test/content/kits_alt_t6.test.js` 「圣聆初雪 S1: the snow moves on」·「仇白 S2 承影」·「焰影苇草 S2 gives the fireballs」, `test/sim/skill-strike.test.js` 「流星 S2」.
     - 또 다른 키트 여섯을 프리팹과 견줌(2026-12-25, 공식 클라에서 확인 — `op-svash2.js`·`op-texas.js`·`op-tinman.js`·`op-turdus.js`·`op-vendla.js`·`op-vulpis.js`). 스킬 상태의 시전 가운데 대상 없음을 허용하지 않는 것은 벤델라(`char_494_vendla`) S2뿐이다. 허용해 부르지 않는 것: 실버애쉬 더 레인프로스트(`char_1045_svash2`) S1·S2, 텍사스(`char_102_texas`) S2, 틴맨(`char_4151_tinman`) S1·S2, 우쿠시크(`char_4224_turdus`) S2, 불피스폴리아(`char_4026_vulpis`) S2(대상은 시전 시작에 고르고, 모두 쓰러져도 배치 코스트는 온다). 불피스폴리아 S1은 다음 공격으로 나가는 시전이라 엔진이 한다. 같은 프리팹에서 함께 맞춘 것(모두 [화면 미확인]):
       - **벤델라 S2**: 스킬 능력은 순차 묶음(`MaxHpMark` → `ActiveBuff`, `_alwaysNext`)이다. `MaxHpMark`는 시전 시작에 고른 아군(최대 HP가 가장 높은 오퍼레이터)에게 시전하므로, 그 아군이 `OnAttack` 0.167초 전에 쓰러지면 거기서 끝나 도발·반격이 없고, 묶음은 바로 `ActiveBuff`로 넘어간다 — 스킬 상태가 끝나고 공격력 증가와 지속시간은 그때부터다. 대상이 살아 있으면 도발을 받는 아군은 전처럼 `OnAttack` 때 다시 고른다(`MaxHpSelector`). 엔진: `strikeNoTarget()`이 `castHolds` 시전이면 클립의 나머지를 끝내고 지속시간을 그때부터 센다. 전에는 남은 아군을 새로 골랐다.
-      - **텍사스 S2**: 검은 두 차례(`MultiRangedAttack` `_additionalTimes` 1, `_triggerDelta` 0.7667초) 떨어지고, 차례마다 그때 범위에 있는 적 모두를 다시 고른다(`_postFilter` ALL은 `_maxNum`을 보지 않는다 — `FilterUtil.Filter`). 검(`projectile_sword_rain`)은 저마다 0~0.5초 뒤에 생기고(`_randomDelayToBorn`, 전투 난수) 0.2초 뒤 수명이 끝나며 친다(`_lifeTime`, `_alwaysHitTraceTargetInTheEnd`: 그때 살아 있는 대상만). 기절은 맞을 때마다. 배치 코스트는 첫 차례에 한 번. 검 이펙트는 검이 생길 때 대상에 난다. 전에는 0.5초에 두 번을 한꺼번에 쳤다.
+      - **텍사스 S2**: 검은 두 차례(`MultiRangedAttack` `_additionalTimes` 1, `_triggerDelta` 0.7667초) 떨어지고, 차례마다 그때 범위에 있는 적 모두를 다시 고른다(`_postFilter` ALL은 `_maxNum`을 보지 않는다 — `FilterUtil.Filter`). 검(`projectile_sword_rain`)은 저마다 0~0.5초 뒤에 생기고 0.2초 수명이 끝나며 친다(`_alwaysHitTraceTargetInTheEnd`: 그때 살아 있는 대상만; 프레임은 「투사체가 닿고 멈추는 때」의 늦게 태어나는 투사체). 기절은 맞을 때마다. 배치 코스트는 첫 차례에 한 번. 검 이펙트는 검이 생길 때 대상에 난다. 전에는 0.5초에 두 번을 한꺼번에 쳤다.
       - **틴맨 S1·S2, 홈바운드(`char_4232_hbound`) S1·S2**: `_alwaysIncludeTarget`이 켜져 있어, 타격 때 다시 골라도 시전 대상이 살아 있으면 그 적이 고른 하나를 대신한다(`AbilityStandard.UpdateTargets` — 범위를 나갔어도). 쓰러졌을 때만 범위의 다른 적, 그것도 없으면 그 적이 있던 자리다. 틴맨 S1의 시전 대상은 휘두름이 시작될 때 스킬 트리거의 대상이다. 전에는 넷 다 타격 때 첫 적에게 던졌다. `shared/tier1.js thrownAt`.
       - **실버애쉬 더 레인프로스트 S2**: 재배치 비용 감소와 대기 오퍼레이터의 베기 부여는 시전 시작에 온다(`BuffDuringCastingFixed`의 `svash2_s_2`; 전: 타격 때). 비용을 깎고 대기 구역을 비용 순으로 다시 세운 뒤(`SortDeck` → `BattleController.SortDeckRuntime`) 눈의 왼쪽을 고르므로, 깎여서 왼쪽으로 온 오퍼레이터도 베기를 받는다(전: 깎기 전의 왼쪽만). S1의 배치 코스트는 버프 `periodic_cost`의 첫 트리거(0.03초)라 타격 다음 프레임에 온다.
       - 재발 방지: `test/content/kits_refund_no_target.test.js` 「刺玫 S2」·「锡人 S1 and S2」, `test/content/op_hbound.test.js` 「the child of the ability group」, `test/content/kits_t1t2.test.js` 「1_08 德克萨斯」, `test/content/kits_t5.test.js` 「the cost cut and the slash of the waiting ops」.

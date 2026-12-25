@@ -58,11 +58,10 @@
 //   below; docs/rules/fx.md). [ASSUMED·not yet checked: two 逻各斯 on one shot apply one scale; every enemy shot's movement is
 //   adjustable — docs/rules/sim.md 「moveScale」]
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom, shotLob, shotRecord } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom, shotLob, shotRecord, bearShot } from '../shared/tier1.js';
 import { isElite, elementDmg } from '../shared/tier6.js';
 import { hasHp } from '../../../damage.js';
-import { stopSteps } from '../../../projectiles.js';
-import { COLS, ROWS, TICK } from '../../../constants.js';
+import { COLS, ROWS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 import { shotEnds, hitMountOf } from '../../../../../shared/shotFlight.js';
 import { shotEnd } from '../../../ai.js';
@@ -98,16 +97,6 @@ function t1From(battle, unit, t, faceTo) {
   const p = pts.length > 1 && rec.loop === 'RANDOM' ? pts[battle.rng.int(pts.length)] : pts[0];
   const f = faceTo ?? t;
   return { x: unit.x, y: unit.y, from: shotEnds(emitFrom(unit, p), unit, { x: f.x, y: f.y }).from, mount: p.mp };
-}
-/**
- * Steps from the one 语汇演化's shot is fired in to its birth: its wait (0 to the record's `born` s, `battle.rng` after its
- * point) as the frames of a battle coroutine (stopSteps). A strike fires it in the coroutine pass, which first counts in the
- * next step; 殁亡's kill (`struck` false) in his own turn, whose step's pass counts already.
- * @param {Battle} battle @param {Unit} unit @param {boolean} struck
- */
-function t1Wait(battle, unit, struck) {
-  const most = Number(shotRecord(unit, T1_EMIT).born) || 0;
-  return most > 0 ? stopSteps(battle.rng.range(0, most)) - (struck ? 0 : 1) : 0;
 }
 
 /** @param {KitChess} chess @param {string} id */
@@ -209,9 +198,9 @@ export default {
         const t = battle.rng.pick(battle.enemiesInKeys(unit.rangeKeys, unit, ANY));
         if (!t) continue;
         const atk = unit.s.atk;   // the ATK at the launch (_cacheAtkToActions)
-        const at = t1From(battle, unit, t, faceTo), wait = t1Wait(battle, unit, !!faceTo);
-        if (wait > 0) battle.after(wait * TICK, () => bear(battle, unit, t, atk, at));
-        else bear(battle, unit, t, atk, at);
+        const at = t1From(battle, unit, t, faceTo);
+        // (his attack's strike fires it in the coroutine pass; 殁亡's kill, no `faceTo`, in his own turn)
+        bearShot(battle, shotRecord(unit, T1_EMIT), () => bear(battle, unit, t, atk, at), !!faceTo);
       }
     }
 

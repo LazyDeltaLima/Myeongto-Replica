@@ -6,7 +6,7 @@ import { sortEnemyTargets } from '../../../targeting.js';
 import {
   AURA, num, tbb, grid, targetsInGrid, whileDeployed, toggleBuff, resCut, isSel, alt, lonely, withDefaults,
 } from '../shared/tier4.js';
-import { onDamagedOrVoid } from '../shared/tier1.js';
+import { onDamagedOrVoid, dropSword } from '../shared/tier1.js';
 /** @import { KitFns, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -14,8 +14,8 @@ import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { Scheduled } from '../../../battle/hooks.js' */
 
 // S3 剑雨滂沱 timings (EN client prefab skchr_texas2_3, see the kit note): AppearSwordRain `_preDelay` / `_triggerDelta`,
-// the rain buff's `firstTriggerInterval`; the rain sword's `_randomDelayToBorn` and `_lifeTime` (s)
-const S3_APPEAR_PRE = 0.6, S3_APPEAR_DELTA = 0.2, S3_RAIN_FIRST = 0.4, S3_SWORD = Object.freeze({ delay: 0.3, life: 0.1 });
+// the rain buff's `firstTriggerInterval` (s); the rain sword, whose times its record holds (dropSword)
+const S3_APPEAR_PRE = 0.6, S3_APPEAR_DELTA = 0.2, S3_RAIN_FIRST = 0.4, S3_SWORD = 'projectile_chr_texas2_s3_sword_rain';
 // S2 阵雨连绵's deploy burst: the `Damage` ability's `_preDelay`, 0.16667 s = 5 frames (the client waits whole frames)
 const S2_BURST_PRE = 5 * TICK;
 // the sequence's first step `1Frame` (AnimatedActionToOwnerAbility: no clip, `_timeMode` 2, `_cooldown` 0, no action): one frame
@@ -45,7 +45,7 @@ export default withDefaults({
   //       ModeWithSwordRain attaches the rain buff texas2_s_3[sword] (`firstTriggerInterval` 0.4, `triggerInterval` 1, life
   //       `duration`): the first rain 0.4 s after that (1.5 s after the deployment), then every second.
   //       Each rain sword (projectile_chr_texas2_s3_sword_rain) is born after its own `_randomDelayToBorn` (0–0.3 s, the
-  //       battle rng) over the target chosen at the rain (EmitSword `_selectTargetTiming` 1) and hits it as its `_lifeTime` 0.1 s
+  //       battle rng; from the frame of the rain — the rain buff's trigger casts EmitSword in her turn, its spell a frame of waiting later is that step's coroutine pass) over the target chosen at the rain (EmitSword `_selectTargetTiming` 1) and hits it as its `_lifeTime` 0.1 s
   //       ends (`_alwaysHitTraceTargetInTheEnd`); a sword sent lands even when she recasts or leaves (no `_stopWhenSourceInvalid`). S1 is one buff ability:
   //       `duration` from the cast.
   char_1028_texas2: (bb, chess, def) => {
@@ -111,10 +111,7 @@ export default withDefaults({
         }
       };
       const sword = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
-        if (!e.alive) return;
-        b.fx('swordRain', { x: e.x, y: e.y, id: e.id, src: unit.id }); // as it is born; src — the client draws her rain prefab
-        b.after(S3_SWORD.life, () => {
-          if (!e.alive) return;
+        dropSword(b, unit, S3_SWORD, e, () => {
           b.applyStatus(e, 'stun', { duration: num(bb.stun, 0.2), source: unit });
           b.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'swordRain'] });
         });
@@ -123,9 +120,7 @@ export default withDefaults({
         if (!live() || !unit.skill?.active) { sched.cancel(); return; }
         const list = targetsInGrid(b, unit, g);
         sortEnemyTargets(b, unit, list, null);
-        for (const e of list.slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))))) {
-          b.after(b.rng.range(0, S3_SWORD.delay), () => sword(b, e));
-        }
+        for (const e of list.slice(0, Math.max(1, Math.floor(num(bb.max_target, 2))))) sword(b, e);
       };
       timers.push(battle.after(FIRST_STEP + S3_APPEAR_PRE, (/** @type {Battle} */ b) => { if (live()) appear(b); }, { owner: unit }));
       timers.push(battle.after(FIRST_STEP + S3_APPEAR_PRE + S3_APPEAR_DELTA, (/** @type {Battle} */ b) => { if (live()) appear(b); }, { owner: unit }));

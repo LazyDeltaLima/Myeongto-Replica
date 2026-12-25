@@ -206,8 +206,8 @@ test('S3 博览者的狂语 (MANUAL, data DEFAULT, box 3-10): 45 s, interval 1.6
     h.run(6.5);
     const hits = hitsBy(h, u).slice(n0);
     const first = (e) => hits.find((c) => c.target === e);
-    const scale = (age) => lo + (hi - lo) * Math.min(1, age / 1.77);
-    approx(first(near).amount, u.s.atk * scale(0.5) * 1.23, `T${tier}: 0.5 tile flown`, 1e-3);
+    const scale = (age) => lo + (hi - lo) * Math.min(1, age / (0.4428085 * 4));
+    approx(first(near).amount, u.s.atk * scale(16 / 30) * 1.23, `T${tier}: 0.5 tile flown, in its 16th turn (the hit before that turn's move)`, 1e-3);
     approx(first(mid).amount, u.s.atk * hi * 1.23, `T${tier}: 2.5 tiles — the maximum`);
     approx(first(low).amount, u.s.atk * hi * 1.23, `T${tier}: 3.5 tiles`);
     assert.ok(!hits.some((c) => c.target === far), `T${tier}: (10,9) behind (10,8) in its lane is never reached`);
@@ -255,7 +255,7 @@ test('S3 whirlwinds: they fly 4 tiles at most (`_speed` 1 × `_lifeTime` 4), a h
     u.skill.gainSp(999);
     const e = h.spawn('enemy_r50', { pos: [10, 9] });
     assert.ok(h.runUntil(() => u.skill.active, 2));
-    assert.ok(h.runUntil(() => u.mem.heyakWinds.length > 0, 5), 'whirlwinds out');
+    assert.ok(h.runUntil(() => h.eventsOf('fx').some((x) => x[1] === 'kitHit' && x[4].k === 'heyak:wind'), 5), 'whirlwinds out');
     // its speed and flight from projectile_chr_heyak_s3's record (`_speed` 1, `_lifeTime` 4: 4 tiles), drawn at that speed
     const rec = u.def.raw.shot.named.projectile_chr_heyak_s3;
     assert.deepEqual([rec.speed, rec.life], [1, 4], 'the record');

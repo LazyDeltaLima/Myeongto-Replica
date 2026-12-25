@@ -31,7 +31,7 @@ import { bodyTileReach, bodyInRange } from '../../../body.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
 import { toLocal } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
-import { stopSteps, shotRadius } from '../../../projectiles.js';
+import { attachShot, lifeTurns, stopSteps, shotRadius } from '../../../projectiles.js';
 import { shotEnds } from '../../../../../shared/shotFlight.js';
 import { shotEnd } from '../../../ai.js';
 /** @import { Battle } from '../../../Battle.js' */
@@ -473,6 +473,35 @@ export function namedRec(unit, key) {
  */
 export function shotRecord(unit, key) {
   return defShotRecord(unit.def, key, unit.id);
+}
+
+/**
+ * `born()` runs as a projectile of record `rec` fired now is born: after its `born` wait (0 to that many s, `battle.rng`) in the
+ * whole frames of a battle coroutine (projectiles.js stopSteps), at once without one. The wait is the battle's: the shooter's
+ * fall does not stop it, nor the target's (Projectile._InitInline → AsyncUtil.InvokeFixedDelayGlobal → _DelayToBorn). `spell`: fired
+ * by an ability's spell, in the coroutine pass, which first counts in the next step; false: in a unit's own turn (a buff's
+ * trigger), whose step's pass counts already. A projectile takes its first turn in the step after its birth. docs/rules/sim.md
+ * 「투사체가 닿고 멈추는 때」.
+ * @param {Battle} battle @param {ShotRecord} rec @param {() => void} born @param {boolean} [spell]
+ */
+export function bearShot(battle, rec, born, spell = true) {
+  const most = Number(rec.born) || 0, wait = most > 0 ? stopSteps(battle.rng.range(0, most)) - (spell ? 0 : 1) : 0;
+  if (wait > 0) battle.after(wait * TICK, born);
+  else born();
+}
+
+/**
+ * An ability of `unit` drops its projectile `key` on `e`: one with no movement, whose hit is `_alwaysHitTraceTargetInTheEnd` as its
+ * `_lifeTime` ends (the sword rain of 德克萨斯 S2 and 缄默德克萨斯 S3). Born late (bearShot), seen on `e` as it is
+ * (`_effectsToTargetWhenStart`: fx 'swordRain', src — the view draws the skill's own); `hit()` in the turn its life ends, if `e` lives.
+ * @param {Battle} battle @param {Unit} unit @param {string} key @param {Unit} e @param {() => void} hit
+ */
+export function dropSword(battle, unit, key, e, hit) {
+  const rec = shotRecord(unit, key);
+  bearShot(battle, rec, () => {
+    battle.fx('swordRain', { x: e.x, y: e.y, id: e.id, src: unit.id });
+    attachShot(battle, unit, e, rec, () => { if (e.alive) hit(); }, { turns: lifeTurns(Number(rec.life)) });
+  });
 }
 
 /** shotRecord of a def (`def.raw.shot`): a kit's builder has the def before any unit. @param {KitDef} def @param {string} key @param {unknown} [who] @returns {ShotRecord} */

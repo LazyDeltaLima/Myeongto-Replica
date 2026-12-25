@@ -42,7 +42,7 @@ import { reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, walkFace, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
-import { attachShot, lifeTurns } from './projectiles.js';
+import { attachShot, lifeTurns, stopSteps } from './projectiles.js';
 import { hearStrike, openBareCast, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
@@ -687,12 +687,13 @@ function cutSwing(u) {
  * its `_triggerDelta` (`delay` s) after the one before —: they are one ability coroutine, so whatever ends the cast takes the
  * spells still to come with it (`Ability.CleanupForNextCast` → `StopAllBattleCoroutines`): a stun or another state that
  * cuts the attack, 缴械, a skill's Skill state, a mode switch (the skill of that mode ending included), leaving the field.
+ * The wait is whole frames (`WaitForFixedSeconds`: projectiles.js stopSteps), so a prefab's 0.7667 s is 23 of them, not 24.
  * docs/rules/sim.md 「일반 공격 타이밍」 「모드가 바뀌면」.
  * @param {Battle} b @param {Unit} u @param {number} delay @param {(b: Battle) => void} fn
  */
 export function laterSpell(b, u, delay, fn) {
   const cuts = u.castCuts, seq = u.deploySeq, mode = attackModeOf(u);
-  return b.after(delay, () => {
+  return b.after(stopSteps(delay) * TICK, () => {
     if (!u.alive || !u.deployed || u.hidden || u.deploySeq !== seq || u.castCuts !== cuts || !u.canAct || u.s.flags.disarm || attackModeOf(u) !== mode) return;
     fn(b);
   }, { owner: u });

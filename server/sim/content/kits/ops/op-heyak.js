@@ -35,21 +35,24 @@
 //   attack@levitate s; a stun ends the shots still to come.
 // - S3 博览者的狂语 (MANUAL, 45 s, data DEFAULT with the box 3-10): attack range 3-10 while it runs, attack interval +1.4 s
 //   (base_attack_time, flat); each attack (the mode's Attack ability: `Skill_3_Loop`, no projectile of its own, on to `WindAttack`)
-//   releases on its strike three whirlwinds (R1–R3, `projectile_chr_heyak_s3`) from the centre of her tile and the tiles left and
-//   right of it, each after its own random 0–0.3 s delay (`_randomDelayToBorn`). A whirlwind flies straight forward at 1 tile/s for
+//   casts `WindAttack` on its strike (TriggerAbility `_castDirectly`), whose three abilities (R1–R3) wait one frame and release a
+//   whirlwind each (`projectile_chr_heyak_s3`), from the centre of her tile and the tiles left and right of it, born after its own
+//   random 0–0.3 s delay (its record's `born`: tier1.js bearShot; the delay is the battle's, so one released is born though she has
+//   left). A whirlwind flies straight forward at 1 tile/s for
 //   its 4 s life (`_speed` 1, `_lifeTime` 4: PRTS's "5格远处中心点" counts her own tile; a 1×1 square), hits the first enemy it
-//   touches — selector `_targetMotion` 3, air units too; of several touched at once its `_postFilter` 4 HATRED_DES first — lifting it
-//   attack@levitate s and then dealing (min + (max − min) × min(1, age / 1.77 s)) × her current ATK arts (`_scaleCurve` reaches 1 at
-//   0.4428 of the life; attack@min_atk_scale → attack@max_atk_scale), and is gone. A whirlwind out when she leaves the field flies
+//   touches, asked each turn before it moves (its SelectorHitBehaviour stands before its movement) — selector `_targetMotion` 3, air units too; of several touched at once its `_postFilter` 4 HATRED_DES first — lifting it
+//   attack@levitate s and then dealing (min + (max − min) × min(1, age / 1.77 s)) × her current ATK arts (`_scaleCurve`, WIND_RAMP; attack@min_atk_scale → attack@max_atk_scale), and is gone. A whirlwind out when she leaves the field flies
 //   on, without 传承终焉 and without her module's RES ignore [ASSUMED·no source: "模组加成" = the module's trait; its attributes stay in her ATK].
 // - No summon (the forms list no token).
 
 import { textCount } from '../shared/bounds.js';
-import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up, namedRec } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up, namedRec, bearShot } from '../shared/tier1.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { dirVec, rotateOffset } from '../../../dir.js';
 import { hitRect } from '../../../body.js';
 import { laterSpell, performAttack } from '../../../ai.js';
+import { lifeTurns } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -65,14 +68,13 @@ const S1_TARGETS = 2;
 const SHOTS = 9;
 /** S2's MultiRangedAttack `_triggerDelta`. */
 const SHOT_GAP = 0.05;
-/** S3 whirlwinds (PRTS 备注): lanes (facing-RIGHT row offsets: her row, "左1.0", "右1.0"), spawn delay, box. */
+/** S3 whirlwinds (PRTS 备注): lanes (facing-RIGHT row offsets: her row, "左1.0", "右1.0"), box. */
 const WIND_LANES = Object.freeze([0, 1, -1]);
-const WIND_DELAY = 0.3;
 const WIND_HALF = 0.5;
-/** S3's whirlwind projectile: its record in data `shot.named` (namedRec) gives its `_speed` and `_lifeTime` — its flight, speed × life. */
+/** S3's whirlwind projectile: its record in data `shot.named` (namedRec) gives its `_speed`, `_lifeTime` — its flight, speed × life — and `born`. */
 const WIND_SHOT = 'projectile_chr_heyak_s3';
-/** "旋风在生成后1.77s内，攻击倍率由最低值线性递增至最大值". */
-const WIND_RAMP = 1.77;
+/** "旋风在生成后1.77s内，攻击倍率由最低值线性递增至最大值": the share of its life at which its `_scaleCurve` reaches 1 (4 s: 1.771 s). */
+const WIND_RAMP = 0.4428085;
 /** S3's 3-10 when the data carries no grid. */
 const R310 = Object.freeze([[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [-1, 0], [-1, 1], [-1, 2], [-1, 3], [-1, 4]]);
 /** A whirlwind hit after she left the field: no 传承终焉, no module trait (PRTS 备注). */
@@ -91,8 +93,8 @@ const roguelikeOnly = (chess) => /集成战略/.test(String(chess?.trait?.module
 /** The record's active module, or null. @param {KitChess} chess */
 const activeModule = (chess) => (chess?.module?.active ? (chess.modules ?? []).find((m) => m && m.uniEquipId === /** @type {ModuleState} */ (chess.module).id) ?? null : null);
 /**
- * A whirlwind of S3 in flight (`unit.mem.heyakWinds`): its tile, its heading, the tiles left, its age, her deployment, its number.
- * @typedef {{ x: number, y: number, dx: number, dy: number, speed: number, left: number, age: number, seq: number, n: number }} HeyakWind
+ * A whirlwind of S3 in flight: where it is, the share of its life it has lived, her deployment, its number.
+ * @typedef {{ x: number, y: number, ratio: number, seq: number, n: number }} HeyakWind
  */
 /** Does the enemy's body touch the 1×1 square centred on (x, y)? @param {Unit} e @param {number} x @param {number} y */
 function inBox(e, x, y) {
@@ -121,23 +123,33 @@ export default {
     const s1 = skillRec(chess, S1), s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const shots = Math.max(1, Math.floor(textCount(String(s2?.desc ?? ''), /(\d+)连发/, SHOTS, 'burst')));
 
-    /** S3: release one attack's three whirlwinds. @param {Battle} battle @param {Unit} unit @param {HeyakWind[]} winds */
-    function releaseWinds(battle, unit, winds) {
+    /** S3: release one attack's three whirlwinds (R1–R3's spell). @param {Battle} battle @param {Unit} unit */
+    function releaseWinds(battle, unit) {
       const seq = unit.deploySeq;
       const [fr, fc] = dirVec(unit.dir);
       const x0 = unit.tileC, y0 = unit.tileR;
+      const rec = namedRec(unit, WIND_SHOT), speed = rec.speed, life = Number(rec.life), range = speed * life;
       for (const lane of WIND_LANES) {
         const [dr, dc] = rotateOffset(lane, 0, unit.dir);
-        const delay = battle.rng.range(0, WIND_DELAY);
-        battle.after(delay, () => {
-          // a whirlwind not yet out when she left is never released [ASSUMED·engine: "已存在的旋风" only fly on]
-          if (!(unit.alive && unit.deployed && unit.deploySeq === seq)) return;
-          const rec = namedRec(unit, WIND_SHOT), speed = rec.speed, range = speed * Number(rec.life);
-          const w = { x: x0 + dc, y: y0 + dr, dx: fc, dy: fr, speed, left: range, age: 0, seq, n: ++unit.mem.heyakWindSeq };
+        const sx = x0 + dc, sy = y0 + dr;
+        bearShot(battle, rec, () => {
+          const w = { x: sx, y: sy, ratio: 0, seq, n: ++unit.mem.heyakWindSeq };
           // (`speed` its record's: the view flies it from the lane's start `sx` / `sy` to the event's point)
-          battle.fx('kitHit', { x: w.x + fc * range, y: w.y + fr * range, sx: w.x, sy: w.y, id: unit.id, src: unit.id, n: w.n, k: 'heyak:wind', speed });
-          if (!windHit(battle, unit, w)) winds.push(w);
-        }, { owner: unit });
+          battle.fx('kitHit', { x: sx + fc * range, y: sy + fr * range, sx, sy, id: unit.id, src: unit.id, n: w.n, k: 'heyak:wind', speed });
+          let turn = 0;
+          battle.addProjectile({
+            from: { x: sx, y: sy }, to: { x: sx, y: sy }, turns: lifeTurns(life), visual: 'none', source: unit, fixed: true, noWipe: true,
+            // each turn of its life: its clock, its hit, then its step
+            onTurn: () => {
+              w.ratio = ++turn * TICK / life;
+              if (windHit(battle, unit, w)) return true;
+              w.x = sx + fc * speed * turn * TICK;
+              w.y = sy + fr * speed * turn * TICK;
+              return false;
+            },
+            onHit: () => battle.fx('kitHit', { x: w.x, y: w.y, id: unit.id, src: unit.id, n: w.n, k: 'heyak:windEnd' }),
+          });
+        });
       }
     }
     /** The first enemy the whirlwind touches, struck: 浮空 first (PRTS: before 传承终焉), then the damage. True when it hit. @param {Battle} battle @param {Unit} unit @param {HeyakWind} w */
@@ -150,7 +162,7 @@ export default {
       const lev = num(b3['attack@levitate']);
       if (lev > 0) lift(battle, unit, best, lev);
       const lo = num(b3['attack@min_atk_scale']), hi = num(b3['attack@max_atk_scale'], lo);
-      const scale = lo + (hi - lo) * Math.min(1, w.age / WIND_RAMP);
+      const scale = lo + (hi - lo) * Math.min(1, w.ratio / WIND_RAMP);
       if (best.alive) {
         battle.dealDamage(unit, best, {
           amount: unit.s.atk * scale, type: 'arts', isAttack: true, isSkill: true,
@@ -276,7 +288,6 @@ export default {
           }, 10, true); // the S2 / S3 attacks' _activeBuffs [hit_levitate]: on before the damage, a cancelled hit included
         } else if (sid === S3) {
           // 博览者的狂语: the attack's strike releases the whirlwinds and hits nothing itself; those in flight go on (also after she left the field)
-          const winds = (unit.mem.heyakWinds = /** @type {HeyakWind[]} */ ([]));
           unit.mem.heyakWindSeq = 0;
           battle.on('beforeAttack', (ctx) => {
             if (ctx.attacker !== unit || !unit.skill?.active) return;
@@ -284,25 +295,10 @@ export default {
             ctx.targets = [];
             unit.lastAttackAt = battle.time;
             unit.stats.attacks++;
-            releaseWinds(battle, unit, winds);
+            laterSpell(battle, unit, TICK, () => releaseWinds(battle, unit));   // (WindAttack's abilities: a frame before their spell)
             // an attack was performed ("攻击时" content), the whirlwinds still on their way
             if (battle.hasHook('attack')) battle.emit('attack', { attacker: unit, targets: foes.slice(0, 1), isSkill: true });
           }, { owner: unit, priority: 100 });
-          battle.on('tick', ({ dt }) => {
-            for (let i = winds.length - 1; i >= 0; i--) {
-              const w = winds[i];
-              const step = Math.min(w.speed * dt, w.left);
-              w.x += w.dx * step;
-              w.y += w.dy * step;
-              w.left -= step;
-              w.age += dt;
-              if (windHit(battle, unit, w)) { winds.splice(i, 1); continue; }
-              if (w.left <= 1e-9) {
-                winds.splice(i, 1);
-                battle.fx('kitHit', { x: w.x, y: w.y, id: unit.id, src: unit.id, n: w.n, k: 'heyak:windEnd' });
-              }
-            }
-          }, { owner: unit });
         }
       },
     };
