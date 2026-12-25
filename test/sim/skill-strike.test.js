@@ -394,8 +394,10 @@ test('焰尾 S2: its DP as the cast starts (flamtl_s_2[cost], ON_CAST_START), it
     assert.ok(u.skill.activate('test', { free: true }));
     const t0 = h1.b.time;
     assert.equal(h1.b.getPlayer('p1').dp, dp0, 'charge_cost is its ON_SPELL_ON');
-    at(until(h1, () => skillDmg(h1, u).length > 0, t0), 0.5, 'the swords');
-    assert.ok(h1.b.getPlayer('p1').dp > dp0);
+    at(until(h1, () => h1.b.getPlayer('p1').dp > dp0, t0), 0.5, 'the first volley');
+    assert.equal(skillDmg(h1, u).length, 0, 'its swords are still to land');
+    const hit = until(h1, () => skillDmg(h1, u).length > 0, t0);
+    assert.ok(hit >= 0.7 - 1e-6 && hit <= 1.2 + 0.1, `a sword 0.2–0.7 s after its volley: ${hit}`);
     checkInvariants(h1.b);
   }
 });

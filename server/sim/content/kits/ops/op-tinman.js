@@ -3,7 +3,7 @@
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
 import {
-  num, talentBb, moduleBb, enemiesInGrid, once, spTimeBonus, instantKind, alchemyOut, farthestForward, throwShot, landedArea, holdStatus,
+  num, talentBb, moduleBb, enemiesInGrid, once, spTimeBonus, instantKind, alchemyOut, farthestForward, thrownAt, throwShot, landedArea, holdStatus,
 } from '../shared/tier1.js';
 /** @import { KitFns, KitFn } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -104,15 +104,15 @@ export function tinmanKit(bb, chess, def) {
       skchr_tinman_2: {
         kind: instantKind(def),
         // its ability group: HitEnemy while a ground enemy is in her own range as the cast starts, else HitTile — the tile
-        // farthest straight ahead, taken then (flying enemies are no target). HitEnemy picks again as it strikes
-        // (`_selectTargetTiming` 1); with none left the unit goes where the first one was (`_emitToInputPosWhenTargetIsInvalid`)
+        // farthest straight ahead, taken then (flying enemies are no target). HitEnemy throws at that enemy while it
+        // lives, else at another of her range, else where it was (thrownAt)
         onStart({ battle, unit, skill }) {
           const e = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0];
           skill.castPick = e ? { enemy: e } : { tile: farthestForward(battle, unit, battle.ownRangeKeys(unit)) };
         },
         onStrike({ battle, unit, skill }) {
           const { enemy, tile } = /** @type {{ enemy?: Unit, tile?: { x: number, y: number } | null }} */ (skill.castPick ?? {});
-          const at = enemy ? enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0] ?? enemy : tile;
+          const at = enemy ? thrownAt(battle, unit, enemy) : tile;
           if (!at) return;
           const atk = unit.s.atk;
           alchemyUnit(battle, unit, { at: { x: at.x, y: at.y }, skill: 1, area: 'tinman', radius, dur, dmg: atk * dmgScale, wither, regen: atk * healRatio });
@@ -155,9 +155,12 @@ export default {
         ...(k.skills || {}),
         skchr_tinman_1: {
           kind: instantKind(def),
-          // (a 'replace' cast: this is its strike, where the ability picks its target — `_selectTargetTiming` 1)
-          onStart({ battle, unit }) {
-            const tgt = enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
+          // (a 'replace' cast: the ability is cast at the skill trigger's target as the attack starts, and onStart is its strike)
+          onCastStart({ skill }) { skill.castPick = skill.aimTarget() ?? null; },
+          onStart({ battle, unit, skill }) {
+            const first = /** @type {Unit | null} */ (skill.castPick);
+            const tgt = first ? thrownAt(battle, unit, first)
+              : enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0] ?? enemiesInGrid(battle, unit, null, { n: 1 })[0];
             const at = tgt ? { x: tgt.x, y: tgt.y } : { x: unit.x + unit.fwd[1], y: unit.y + unit.fwd[0] };
             // 虚弱: tinman_s_1[dot] gives attr_down[atk][inf], which ends with it
             alchemyUnit(battle, unit, { at, skill: 0, area: 'tinman1', radius, dur, dmg: unit.s.atk * dmgScale, wither,

@@ -257,6 +257,13 @@ export function alliesInGridOf(battle, unit, grid = null) {
   const set = grid ? new Set(absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0)) : (unit.rangeKeySet || new Set(unit.rangeKeys || []));
   return battle.allyUnits.filter((/** @type {Unit} */ a) => a.alive && a.deployed && !a.hidden && a.kind !== 'device' && set.has(a.tileR * COLS + a.tileC) && battle.allySelectable(a, unit));
 }
+/**
+ * The ground enemy an alchemy unit cast at `first` is thrown at as its ability strikes: `_selectTargetTiming` 1 picks again there,
+ * and `_alwaysIncludeTarget` puts the one it was cast at in the place of the last picked (one target: of the only one) while it
+ * lives, in range or not (`AbilityStandard.UpdateTargets`). It is gone: the first of her own range; nobody: where it was
+ * (`_emitToInputPosWhenTargetIsInvalid`). @param {Battle} battle @param {Unit} unit @param {Unit} first
+ */
+export const thrownAt = (battle, unit, first) => (first.alive ? first : enemiesInGrid(battle, unit, null, { n: 1, groundOnly: true, own: true })[0] ?? first);
 /** Any targetable enemy in the unit's current range. @param {Battle} battle @param {Unit} unit */
 export const enemyInRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys, unit, { canHitFly: true }).length > 0;
 

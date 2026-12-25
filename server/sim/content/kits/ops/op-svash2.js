@@ -13,6 +13,8 @@ import {
 
 /** @param {Unit} u */
 const isKjerag = (u) => hasPower(u, 'kjerag');
+/** S1's DP: the buff periodic_cost's one trigger (`triggerInterval`, `waitFirstTriggerInterval`; s). */
+const PERIODIC_COST = 0.03;
 /** S2's redeploy slash clock (official svash2_s_2[build_set] blackboard defaults, svash2_s_2[build] trigger interval). */
 const REDEPLOY_SLASH = Object.freeze({ first: 1.0, next: 0.4, interval: 0.1 });
 /**
@@ -207,7 +209,7 @@ export default {
         skchr_svash2_1: () => ({
           kind: instantKind(chess, def),
           onStrike({ battle, unit }) {   // (periodic_cost, svash2_s_1[deck] on ON_SPELL_END)
-            battle.addDp(unit.ownerId, num(bb.cost));
+            battle.after(PERIODIC_COST, () => { if (unit.alive && unit.deployed) battle.addDp(unit.ownerId, num(bb.cost)); }, { owner: unit });
             const { pick } = waitingArea(battle, unit);
             cutCost(pick, num(bb['svash2_s_1[deck].cost']));
             if (pick) pick.mem.svashShield = unit.s.maxHp * num(bb['svash2_s_1[deck].shield']);
@@ -270,13 +272,14 @@ export default {
         }),
         skchr_svash2_2: () => ({
           kind: 'charges', // DEFAULT (data): cast right before an attack on an enemy in his initial (melee) range
-          onStrike({ battle, unit }) {   // (`_selectTargetTiming` 1)
-            slash(battle, unit, unit.s.atk);
-            // cost cut: nearest to the eye, right side guard/caster/sniper preferred
-            const { left, pick } = waitingArea(battle, unit);
-            cutCost(pick, num(bb.cost));
-            for (const a of left) a.mem.svashCasts = Math.min(maxStacks, num(a.mem.svashCasts) + 1);
+          // svash2_s_2 comes as the cast starts (BuffDuringCastingFixed): the cost cut (nearest to the eye, right side guard/caster/sniper
+          // preferred), the waiting area sorted by cost again (SortDeck), then the slash for everyone left of the eye — the one just cut too
+          // when its cost is below the eye's now
+          onStart({ battle, unit }) {
+            cutCost(waitingArea(battle, unit).pick, num(bb.cost));
+            for (const a of waitingArea(battle, unit).left) a.mem.svashCasts = Math.min(maxStacks, num(a.mem.svashCasts) + 1);
           },
+          onStrike({ battle, unit }) { slash(battle, unit, unit.s.atk); },   // (`_selectTargetTiming` 1)
         }),
       }),
       talents: [

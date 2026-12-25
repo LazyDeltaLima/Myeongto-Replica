@@ -218,7 +218,7 @@
     `_castEffects`(`_oneshot` 1 → `cast`, 0 → `castLoop`; 둘 다 발동 때 한 번, 프리팹 길이만큼), `_buffs[].overrideEffectKey`(`buff`, 시전자 루프),
     `_activeBuffs`(`targetBuff`, 대상 표식), `_hitEffects` + 능력 투사체의 `_effectsToTargetWhenStart`/`_effectsWhenHit`/`_effectsWhenReached`(`target`),
     이름이 `End…`인 능력은 `end: { cast, hit }`(풀에서 데겐블레허 S3 하나). 텍사스 S2는 파일 이름이 `_skill_01_`이라 이름 매핑으로는 0개였다.
-    공격 이벤트 없이 피해를 주는 순간은 `fxgame.js expect()`/`pendingHit()`: 사건 `castHit`(즉발·충전 `state` 스킬은 엔진이 그 프레임에 낸다, 2026-11-05) 틱의 'dmg'(텍사스 S2 검 2발 — 대상당 한 번)에 `target`,
+    공격 이벤트 없이 피해를 주는 순간은 `fxgame.js expect()`/`pendingHit()`: 사건 `castHit`(즉발·충전 `state` 스킬은 엔진이 그 프레임에 낸다, 2026-11-05) 틱의 'dmg'(대상당 한 번)에 `target`(텍사스 S2의 검은 2026-12-25부터 검마다 제때 생겨, 키트 사건 'swordRain' `{ id, src }`가 대상에 그린다),
     키트 fx 'slash'(데겐블레허 연속 베기)의 'dmg'에 `targetBuff`(대상당 한 번, 스킬 끝·대상 사망에 멈춤), 'finale'(시뮬레이션이 onEnd에서
     'skill' off 전에 냄)에 `end.cast`(시전자), 0.333초 뒤 마무리 일격의 사건 `['castHit', id, 'end', [대상 id…]]`이 적은 대상마다 `end.hit`(2026-12-09: 그 틱 'dmg'를 기다리지 않음 — `EndAttack`의 `_hitEffects`는 `UberEffectEmitter`가 쏠 때 대상마다 트는데, 공식 클라 `AbilityStandard.OnCastOnTarget`은 피해 동작 뒤 결과를 보지 않고 행동 요소의 `OnCastOnTarget`을 부르고 `HitEffectOptions.OnCastOnTarget`도 빗나감을 안 봄. 그래서 회피된 마무리에도 나온다 — 이펙트 골든 `boss-boss_5-pair`에서 빠졌던 것은 보스 `enemy_2016_csphtm`의 회피(체력 50 % 아래 10 %)였다; 그 틱 피해는 여전히 이 순간이 가져감. 재발 방지: `test/render/pick-moment-fx.test.js` 「锏 S3」, `test/sim/skill-strike.test.js` 「a dodged finisher」). 시전 뒤에 맞는 스킬(위 S2·치우바이 S2·울피아누스 S3, `rules/sim.md` 「지속 스킬의 효과가 나는 시점」)은 `['castHit', id]` + 그 틱 'dmg'에 `target`. 다른 유닛이 1초 안에 공격한 대상은 그 'dmg'가 시전자의 것일 때만, 4.5칸 밖 대상은 가로채지 않는다.
     (2026-10-21) 시전자와 같은 편 대상(적이 오퍼레이터에게 준 피해), 'dmg' 6번째 칸(공격자)이 시전자 아닌 다른 오퍼레이터인 피해도 가로채지 않는다 —
@@ -5449,7 +5449,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 반복 입자가 있는 프리팹을 한 번짜리로 틀면 영원히 남는다 → 주인이 있으면 버프로 붙여 죽을 때 멈추고, 없으면 프리팹 길이로 끊는다(`until`).
 - 이펙트 루트가 움직이거나 돌아도 월드 공간 꼬리·입자는 따라오지 않아야 한다(`fxplayer.js` `followWorld`는 root 변환 전체를 되돌림, 이동만 되돌리면 투사체 꼬리가 비행 방향을 따라 돈다; 위 「공식 전투 이펙트」의 `worldSpace` 줄). 재발 방지: `test/render/fx-world-follow.test.js`.
 - 캐릭터 앞·뒤는 공식에서 렌더러 `sortingOrder`로 갈린다(Spine은 깊이를 안 쓴다) → 품질 높음 + 3D 보드에서 유닛에 붙는 이펙트는 `FxInstance` `split`으로 렌더러마다 위·아래 캔버스에 나눠 그린다. 중간 이하·2D 보드는 시전자 것 아래, 나머지 위.
-- 공격 이벤트 없이 피해를 주는 스킬(텍사스 S2의 검 두 발 등)의 대상 이펙트는 그 틱의 `'dmg'`로 고른다(`fxgame.js` `expect`·`pendingHit`). `'dmg'`에는 공격자가 없으므로 거리와 다른 공격자로 거른다. 회피·무적·보호막으로 HP에 안 닿은 피해는 `'dmg'`가 없고 `'voidHit'`이 같은 칸으로 온다 — 'dmg'를 받는 새 갈래는 그것도 받는다(위 「취소된 피해의 타격」).
+- 공격 이벤트 없이 피해를 주는 스킬의 대상 이펙트는 그 틱의 `'dmg'`로 고른다(`fxgame.js` `expect`·`pendingHit`). `'dmg'`에는 공격자가 없으므로 거리와 다른 공격자로 거른다. 회피·무적·보호막으로 HP에 안 닿은 피해는 `'dmg'`가 없고 `'voidHit'`이 같은 칸으로 온다 — 'dmg'를 받는 새 갈래는 그것도 받는다(위 「취소된 피해의 타격」).
 - 이펙트가 없는 주기적 체력 유실은 `Battle.loseHp`에 `silent`를 준다. 안 주면 틱마다 `'dmg'`가 나가 트루 대미지의 흰 발광·입자를 초당 열 번 그린다 → 위 「효과 없는 주기적 유실」. 재발 방지: `eslint.config.js`의 `loseHp` 규칙(모든 호출이 `silent`를 적음), `test/render/op-sweep-fx.test.js`(전 선발 × 스킬, 초당 3번 넘는 유실), `test/content/hp-loss-silent.test.js`.
 - 이펙트를 추출한 뒤 `node tools/build-browser-resources.mjs`를 돌린다. 리소스 워커는 목록의 해시가 캐시와 같으면 캐시의 파일을 주므로, 그 페이지를 열어 본 브라우저는 서버를 다시 띄우고 강력 새로고침을 해도 옛 파일을 본다(처음 여는 브라우저는 멀쩡하다). 재발 방지: `test/render/browser-resources-current.test.js`.
 - Unity 문서나 기본 플레이어의 식을 공식 동작이라고 적기 전에 공식 화면으로 확인한다 → 「메시 입자 pivot」.

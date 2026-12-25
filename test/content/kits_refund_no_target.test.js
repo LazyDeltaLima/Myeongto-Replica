@@ -128,6 +128,51 @@ test('塞雷娅 S2, 见行者 S2, 灵知 S2, 艾丽妮 S2, 莱恩哈特 S2, 流�
   }
 });
 
+test('刺玫 S2: the ally taken as the cast starts is gone at the strike — no taunt, no counter, and the group goes on to its ATK buff at once (`AbilitySequenceGroup` `_alwaysNext`)', () => {
+  for (const gone of [false, true]) {
+    const h = battle([{ uid: 1, ...unitWith('skchr_vendla_2'), row: 10, col: 5 }, { uid: 2, chessId: 'chess_char_3_12_a', row: 10, col: 6, skillIndex: 0 }]);
+    const u = h.unit(1), a = h.unit(2);
+    h.b.addBuff(a, { key: 'test:hp', mods: { hpFlat: 1e4 } });
+    h.step();
+    assert.deepEqual([u.skill.id, u.skill.cast.sel, u.skill.cast.noT], ['skchr_vendla_2', 0, false], 'its cast record');
+    fill(u);
+    assert.ok(u.skill.activate('test'));
+    assert.ok(u.skill.castPick === a, 'the ally with the highest max HP');
+    const t0 = h.b.time, { action } = u.skill.castTiming();
+    if (gone) a.alive = false;
+    toStrike(h, u);
+    assert.ok(t0 + action > h.b.time + 0.1, 'her clip would have lasted longer');
+    assert.equal(u.skillStateUntil <= h.b.time, gone, 'the Skill state ends at the strike only without the ally');
+    assert.equal(!!u.mem.protege, !gone, 'the protégé (docs/rules/sim.md 「타격 때 대상 없음」)');
+    assert.ok(h.runUntil(() => !u.skill.active, 40), 'the skill ends');
+    const start = gone ? u.skill.cast.hit : action;
+    assert.ok(Math.abs(h.b.time - t0 - start - u.skill.duration) < 0.11, `its duration runs from ${start} s: it ended after ${h.b.time - t0}`);
+  }
+});
+
+test('锡人 S1 and S2: the unit is thrown at the enemy of the cast while it lives (`_alwaysIncludeTarget`), else at another of her range, else where it was', () => {
+  for (const sid of ['skchr_tinman_1', 'skchr_tinman_2']) for (const [gone, other, want] of [[false, true, 'cast'], [true, true, 'other'], [true, false, 'cast']]) {
+    const h = battle([{ uid: 1, ...unitWith(sid), row: 10, col: 4 }]);
+    const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 5] });
+    h.step();
+    assert.equal(u.skill.id, sid);
+    fill(u);
+    u.atkCd = 0; u.atkSearchAt = 0;
+    if (!u.skill.active) u.skill.activate('test');
+    assert.ok(h.runUntil(() => u.skill.castPick && (u.swing?.replace || u.skill._castStage), 3), `${sid}: its cast`);
+    // the enemy of the cast is no longer the first of her range as the ability strikes
+    const o = other ? h.spawn('dummy', { pos: [10, 6] }) : null;
+    e.x = 1.5; e.y = 12;
+    if (gone) e.alive = false;
+    const thrown = [], add = h.b.addProjectile;
+    h.b.addProjectile = function (p) { thrown.push(p); return add.call(this, p); };
+    assert.ok(h.runUntil(() => u.mem.tinZoneSeq > 0, 3), `${sid}: thrown`);
+    const to = want === 'other' ? o : e;
+    const z = thrown.map((p) => p.target ?? p.to ?? p.at).find((p) => p && Number.isFinite(p.x));
+    assert.ok(z && Math.hypot(z.x - to.x, z.y - to.y) < 0.6, `${sid} ${gone ? 'gone' : 'alive'}: thrown at ${JSON.stringify(z && [z.x, z.y])}, not ${[to.x, to.y]}`);
+  }
+});
+
 test('雪猎 S2: the target taken as the cast starts, another before a shot only when it is gone (`_selectTargetTiming` 2); nobody left, the ability ends there; the second shot 0.18 s × the scale after the first', () => {
   const MSG = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」';
   const start = () => {

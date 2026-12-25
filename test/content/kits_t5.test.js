@@ -860,6 +860,32 @@ test('凛御银灰 S2: a waiting op left of the eye slashes with its own ATK onc
   clean(h);
 });
 
+test('凛御银灰 S2: the cost cut and the slash of the waiting ops come as the cast starts (BuffDuringCastingFixed svash2_s_2), and an op whose cost the cut brings left of the eye gets the slash too (SortDeck)', () => {
+  const h = makeBattle({
+    defs: {
+      enemies: { enemy_dummy: dummy() },
+      chess: { t_dear: { ...chessRec({ id: 't_dear', stats: { cost: 20, atk: 500, maxHp: 1000, respawnTime: 60 }, skill: null }) } },
+    },
+    units: [{ chessId: 'chess_char_5_14_a', row: 9, col: 3 }, { chessId: 't_dear', row: 12, col: 5 }],
+    autoFinish: false, timeLimit: 120,
+  });
+  const u = h.unit('chess_char_5_14_a'), op = h.unit('t_dear');
+  h.step();
+  const eye = u.mem.eyeCost, cut = bbOf(u).cost;
+  assert.ok(op.base.cost >= eye && op.base.cost - cut < eye, 'right of the eye, left of it once cut');
+  const c0 = op.base.cost;
+  h.b.dealDamage(null, op, { amount: 1e6, type: 'true' });
+  h.spawn('enemy_dummy', { pos: [9, 4] });
+  u.skill.gainSp(1000);
+  assert.ok(h.runUntil(() => u.skill.activations > 0, 3));
+  assert.ok(u.skill._castStage, 'its strike is still to come');
+  assert.equal(op.base.cost, c0 - cut, 'the cut at the cast');
+  assert.equal(op.mem.svashCasts, 1, 'the slash too');
+  h.strike(u);
+  assert.equal(op.mem.svashCasts, 1);
+  clean(h);
+});
+
 test('凛御银灰 S2 auto-cast: rangeId box — an enemy inside the skill range casts it, no attack needed (PRTS 技能策略, AutoChessBattleTrigger)', () => {
   // PRTS 卫戍协议/帮助 技能操作: "携带拥有技能范围的技能（非攻击距离增加）的干员：不通过普通攻击/治疗触发技能，仅在技能范围内存在敌人
   // （无视其不可选中）时释放技能" (it used to wait for an enemy in his melee range — user playtest #6 report 15)

@@ -84,10 +84,11 @@ test('叙拉古 6: 德克萨斯 S2 剑雨 — both hits on every enemy around ro
   const u = h.unit('chess_char_1_08_a');
   const rainHit = (x) => x.c.source === u && x.c.dmg?.isSkill && !isProc(x.c);
   assert.ok(h.runUntil(() => log.some(rainHit), 5), '剑雨 cast');
-  const T = log.find(rainHit).t;
-  const mine = log.filter((x) => x.c.source === u && x.t === T).map((x) => x.c);
+  h.run(2);   // (two volleys 0.767 s apart, each sword 0.2–0.7 s after its own)
+  const at = new Set(log.filter(rainHit).map((x) => x.t));
+  const mine = log.filter((x) => x.c.source === u && at.has(x.t)).map((x) => x.c);
   assert.equal(mine.filter((c) => c.dmg?.isSkill && !isProc(c)).length, 4, 'two hits on each of the two enemies');
-  assert.equal(mine.filter((c) => c.dmg?.isAttack).length, 0, 'no attack hit in that tick');
+  assert.equal(mine.filter((c) => c.dmg?.isAttack).length, 0, 'no attack hit in those ticks');
   assert.equal(mine.filter(isProc).length, 4, 'every 剑雨 hit rolled (rng 0: each roll hits)');
   checkInvariants(h.b);
 });

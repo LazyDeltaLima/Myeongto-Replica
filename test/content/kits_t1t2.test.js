@@ -313,6 +313,15 @@ test('1_08 德克萨斯: 战术快递 +DP at start; 剑雨 +cost DP, 2×atk_scal
   h.step();
   h.strike(u);
   approx(h.b.players[0].dp, 10 + t.cost + bb.cost + h.b.time, 'DP after 剑雨');
+  // two volleys `_triggerDelta` 0.7667 s apart, a sword born 0–0.5 s after its volley (`_randomDelayToBorn`) and hitting 0.2 s later
+  // (projectile_sword_rain `_lifeTime`, `_alwaysHitTraceTargetInTheEnd`; docs/rules/sim.md 「또 다른 키트 여섯을 프리팹과 견줌」)
+  const t0 = h.b.time;
+  assert.equal(dealt(h, u, (c) => c.dmg.isSkill).length, 0, 'no sword has landed yet');
+  const late = h.spawn('e', { pos: [9, 5] });
+  h.run(1.6);
+  const ts = dealt(h, u, (c) => c.dmg.isSkill && c.target !== late).map((c) => c.t - t0).sort((a, b) => a - b);
+  assert.ok(ts[0] >= 0.2 - 1e-6 && ts[1] <= 0.7 + 0.07 && ts[2] >= 0.7667 + 0.2 - 0.04 && ts[3] <= 0.7667 + 0.7 + 0.1, `the swords land at ${ts}`);
+  assert.equal(dealt(h, u, (c) => c.target === late && c.dmg.isSkill).length, 1, 'an enemy that came in after the first volley takes the second');
   const [near1, near2, far] = h.enemies();
   for (const e of [near1, near2]) {
     const d = dealt(h, u, (c) => c.target === e && c.dmg.isSkill);

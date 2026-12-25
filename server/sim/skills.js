@@ -1305,6 +1305,12 @@ export class SkillRuntime {
       }
       if (this.nextCastAt > b.time) this.nextCastAt = b.time;
       this._castHeld = 0;
+      // a timed skill's clip ability is the first of a sequence group that goes on whatever ended it (`_alwaysNext`,
+      // `AbilitySequenceGroup._OnSubAbilityFinished`): the ability after the clip — its buff, `duration` — comes now
+      if (this._castStage && this.spec.castHolds) {
+        this._castStage.endAt = b.time;
+        this._durationFrom = b.time;
+      }
     }
     if (c.recSp) this.gainSp(this.spCost, 'refund', false, { ignoreLock: true });
     return true;

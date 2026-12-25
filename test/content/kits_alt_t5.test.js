@@ -1205,6 +1205,8 @@ test('凛御银灰 S1 周旋的谋略: +10 DP; the waiting op nearest to the eye
     const dp0 = h.b.getPlayer(u.ownerId).dp;
     cast(h, u);
     h.strike(u);
+    assert.equal(h.b.getPlayer(u.ownerId).dp, dp0, 'periodic_cost: its trigger is a frame after the strike');
+    h.step();
     assert.equal(h.b.getPlayer(u.ownerId).dp, Math.min(h.b.flags.dpMax, dp0 + bb.cost), '+cost DP');
     assert.equal(g.base.cost, 20 - bb['svash2_s_1[deck].cost'], 'right of the eye, guard');
     assert.equal(c.base.cost, 8);

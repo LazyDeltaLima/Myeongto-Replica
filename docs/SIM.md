@@ -1315,7 +1315,7 @@ chess_char_3_13_a: (bb) => ({
   skills: { skchr_malist_2: { kind: 'charges', attack: { atkScale: bb.atk_scale, dmgType: 'arts' } } },
 }),
 ```
-An AoE instant (德克萨斯 剑雨, bb `stun 2`: two hits of 120 % arts around her + stun) uses `onStart` instead:
+An AoE instant (德克萨斯 剑雨, bb `stun 2`: two hits of 120 % arts around her + stun) uses `onStart` instead (simplified: `op-texas.js` strikes on the prefab's clock):
 ```js
 onStart({ battle, unit, bb }) {
   for (const e of battle.enemiesInRadius(unit.x, unit.y, 1.5)) for (let i = 0; i < 2; i++) {

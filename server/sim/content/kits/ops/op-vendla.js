@@ -13,6 +13,8 @@ import { professionTakes, PROF_OPERATORS } from '../../../targeting.js';
  * no walking ally built from an enemy record. @param {Battle} battle @param {Unit} unit
  */
 const opsInRange = (battle, unit) => alliesInGridOf(battle, unit).filter((a) => professionTakes(PROF_OPERATORS, a));
+/** The one with the highest max HP of them. @param {Battle} battle @param {Unit} unit @returns {Unit | null} */
+const topHp = (battle, unit) => opsInRange(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq)[0] ?? null;
 
 /** @type {KitFns} */
 export default {
@@ -44,11 +46,14 @@ export default {
           durationAfterCast: true,
           modsAfterCast: true,   // the ATK is ActiveBuff's: a stun in the clip interrupts the sequence before it (`_interruptableSubAbilityIndice` 0)
           // MaxHpMark's vendla_s_2[self] comes on its ON_SPELL_ON, the clip's OnAttack: it picks the ally then and holds `duration` s from there,
-          // so the taunt and the counter end a little before the skill does
+          // so the taunt and the counter end a little before the skill does. MaxHpMark itself is cast at the ally picked as the cast starts
+          // (`_selectTargetTiming` 0, no `_allowNoTarget`): that one gone before the frame, it ends there without the buff and the group goes
+          // on to ActiveBuff at once (`_alwaysNext`) — the ATK alone (skills.js strikeNoTarget)
+          onStart({ battle, unit, skill }) { skill.castPick = topHp(battle, unit); },
           onStrike({ battle, unit, skill }) {
-            const cands = opsInRange(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq);
-            const p = cands[0] ?? null;
-            unit.mem.protege = p;
+            unit.mem.protege = null;
+            if (skill.castPick && !skill.castPick.alive && skill.strikeNoTarget()) return;
+            const p = unit.mem.protege = topHp(battle, unit);
             if (!p) return;
             battle.addBuff(p, { key: tauntKey, duration: skill.duration, mods: { taunt: num(bb.taunt_level, 1) }, visible: true, source: unit });
             battle.fx('taunt', { x: p.x, y: p.y, id: p.id });
@@ -90,7 +95,7 @@ export default {
             if (!up(unit) || ctx.opts?.regen) return;
             if (cacheT !== battle.time) {
               cacheT = battle.time;
-              top = opsInRange(battle, unit).sort((a, b) => b.s.maxHp - a.s.maxHp || a.deploySeq - b.deploySeq)[0] ?? null;
+              top = topHp(battle, unit);
             }
             if (ctx.target === top) ctx.amount *= hs;
           }, { owner: unit });

@@ -5,7 +5,7 @@
 // Sources: the record's tables; PRTS 旅骨 (备注 of T1, S1, S2, ALC-X); skill prefabs skchr_hbound_1 / _2 (group HitEnemy, then HitTile), projectiles projectile_chr_hbound_s1 /
 // _s2, buff_template_data hbound_s_1[dot], hbound_s_2[buff] / [weight_detector] / [heavy_damage], hbound_t_1 / [hitrate].
 // - The throw (`_switchToState` 1, clip Skill_N): the group casts HitEnemy with a ground enemy in her own range as the cast starts, and it goes at the clip's OnAttack
-//   frame to the first one there then (`_selectTargetTiming` 1), none left → where the one of the cast stands (`_emitToInputPosWhenTargetIsInvalid`); without one, HitTile: a tile of
+//   frame to that enemy while it lives (`_alwaysIncludeTarget`), else to the first one there then (`_selectTargetTiming` 1), none left → where it was (`_emitToInputPosWhenTargetIsInvalid`: thrownAt); without one, HitTile: a tile of
 //   `_filterType` DIST_DES_FRONT_FIRST (HitTile), the farthest tile straight ahead as 引星棘刺's same selector (PRTS 引星棘刺 备注). The unit flies from her muzzle to that spot
 //   (`_projectileDestination` INPUT_VEC3_WITH_TILE_HEIGHT: a point, it follows nobody) and acts from its landing (`_onlyCheckHitWhenReachTarget`) for projectile_delay_time s, its ATK cached at the throw (CacheAtkToBBBehaviour,
 //   `_increaseByTime` off, so S2's `value` does not grow anything), after she leaves too (PRTS, T1).
@@ -25,7 +25,7 @@
 //   per enemy, the highest multiplier of several 旅骨 (PRTS). Rolled once per attack as every hit rate here (standin-acsupo.js, PRTS 命中率).
 // - ALC-X: +sp_recovery_per_sec while any alchemy unit is out (PRTS "任何来源的任何炼金单元弹道"), in flight too.
 
-import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind, alchemyOut, farthestForward, throwShot, landedArea } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind, alchemyOut, farthestForward, thrownAt, throwShot, landedArea } from '../shared/tier1.js';
 import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
 /** @import { KitFns, KitChess, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -139,7 +139,7 @@ function throwSpec(chess, id, i) {
     },
     onStrike({ battle, unit, skill }) {
       const { enemy, tile } = /** @type {{ enemy?: Unit, tile?: { x: number, y: number } | null }} */ (skill.castPick ?? {});
-      const at = enemy ? firstGround(battle, unit) ?? enemy : tile;
+      const at = enemy ? thrownAt(battle, unit, enemy) : tile;
       if (!at) return;
       const dur = num(b.projectile_delay_time), r = num(b.projectile_range);
       const mv = Math.max(0, 1 + num(b.move_speed));

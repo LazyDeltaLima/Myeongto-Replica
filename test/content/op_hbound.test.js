@@ -231,6 +231,17 @@ test('the child of the ability group is picked as the cast starts: its enemy gon
   {
     const { h, u } = field(A, { skill: 0 });
     quiet(u);
+    const e = h.spawn('enemy_dummy', { pos: [10, 5] });
+    h.step();
+    cast(u);
+    h.spawn('enemy_dummy', { pos: [10, 6] });
+    e.x = 0; e.y = 12;
+    assert.deepEqual(at(h, u), [0, 12], 'the enemy of the cast while it lives, out of her range too (`_alwaysIncludeTarget`)');
+    done(h);
+  }
+  {
+    const { h, u } = field(A, { skill: 0 });
+    quiet(u);
     cast(u);
     h.spawn('enemy_dummy', { pos: [10, 5] });
     assert.deepEqual(at(h, u), [6, 10], 'HitTile: the farthest tile of the cast');
