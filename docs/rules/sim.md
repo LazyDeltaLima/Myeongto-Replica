@@ -1890,16 +1890,16 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   배치 폭발 AppearSwordRain: `_preDelay` 0.6 s 뒤, 0.2 s 간격 2타(`_additionalTimes` 1, `_triggerDelta` 0.2), 타마다 대상 다시 고름(`_selectTargetTiming` 1)·
   기절(`_activeBuffs` stun). 그다음 ModeWithSwordRain이 검우 버프 `texas2_s_3[sword]`(`triggerability_tick_trigger`, `firstTriggerInterval` 0.4,
   `triggerInterval` 1, 수명 `duration`)를 붙인다 — AppearSwordRain의 시전(1 s, 둘째 타 뒤 후딜 0.2 s 포함 — 「오퍼레이터 스킬 발동 시점 묶음 C」)이 끝난 뒤 →
-  첫 검우는 배치 1.4 s, 그 뒤 1 s마다. 검우 대상은 그 순간 고르고(EmitSword
+  첫 검우는 배치 1.5 s(아래 1Frame·버프 한 프레임 포함), 그 뒤 1 s마다. 검우 대상은 그 순간 고르고(EmitSword
   `_selectTargetTiming` 1, `max_target`), 검은 `_randomDelayToBorn` 0–0.3 s(전투 난수 `battle.rng`; 클라 `Projectile._InitInline`은 0–최댓값 균등 지연 뒤 투사체를 탄생시킴, 난수는
   `randomTrivial`) 뒤에 생기고(이펙트 `'swordRain'`은 이때), 0.1초 뒤 수명이 끝나며 그 대상을 친다(2026-12-25, 공식 클라에서 확인: `projectile_chr_texas2_s3_sword_rain`의 `_lifeTime` 0.1·
   `_alwaysHitTraceTargetInTheEnd` — `Projectile.OnTick` → `StopMe` → `OnProjectileStop`; 전: 생길 때 피해·기절). 이미 떨어지기 시작한 검은 재시전하거나 그녀가 떠나도 그대로 떨어진다(`_stopWhenSourceInvalid` 없음; 전: 지움).
-  패시브 길이: 검우 버프부터 `duration` → 스킬 지속 = `duration` + 1 s(`texas2_s_3`·`[sword]` 버프(수명 `duration`)를 마지막 단계가 붙임) —
-  검우 횟수는 그대로 `duration`번. 1Frame 단계는 넣지 않음 [추정·미조사: 클립도 쿨다운도 없는 그 능력의 시전이 몇 프레임인지 안 봄 — 한두 프레임], AppearSwordRain `_preDelay` 0.6 s는 고정으로 둠 [추정·미조사: 공속 배율을 받는지 안 봄]. 첫 처치 재시전(德克萨斯传统)은 남은 배치 타와 검우를 지우고
+  패시브 길이: 검우 버프부터 `duration` → 스킬 지속 = `duration` + 1 s + 한 프레임(`texas2_s_3`·`[sword]` 버프(수명 `duration`)를 마지막 단계가 붙임) —
+  검우 횟수는 그대로 `duration`번. **1Frame 단계는 두 프레임이다**(2026-12-25, 공식 클라에서 확인: 클립도 쿨다운도 없는 능력도 주문 앞(`WaitForNextEvent`)과 뒤(`EasyToStartAbility.OnWaitForPostDelay`)에 max(1, round(시간 ÷ 프레임)) 프레임씩 기다린다) — 배치 폭발은 배치 0.667·0.867 s, 검우 버프는 폭발 시전이 끝나고 한 프레임 뒤(`ActiveBuffAbility`의 주문), 배치 1.1 s에 붙는다. `_preDelay` 0.6 s는 공속 배율을 받지 않는다(`AbstractAnimatedAbility.UpdatePlaybackSpeed`: 클립이 없으면 배율 1). 전: 0.6·0.8 s, 첫 검우 1.4 s. 첫 처치 재시전(德克萨斯传统)은 남은 배치 타와 검우를 지우고
   새로 시작한다(배치 폭발 시전 1 s 안의 처치는 재시전 없음 — 「오퍼레이터 스킬 발동 시점 묶음 C」). 그 전: 배치 2타 동시, 첫 검우 1 s(배치 기준), 검 동시; 2026-10-29까지는 첫 검우 1.2 s·지속 + 0.8 s(능력이 마지막 타에서 끝난다고 봄).
-  S2 阵雨连绵(같은 꼴 1Frame → `Damage` → `Duration`): 폭발은 `Damage` `_preDelay` 0.167 s 뒤(전: 시전 순간), `Duration`(`texas2_s_2`)은 `Damage` 시전 1 s 뒤부터
-  `duration` → 스킬 지속 `duration` + 1 s(전: `duration`); 공격력·공격 모드(`texas2_s_2[atk]`, 스킬 루트 `switch_mode_restart_fsm`)는 스킬 내내.
-  S2 폭발의 대상(2026-12-25, 공식 클라에서 확인): 지상 적만이고(`_targetMotion` 1 WALK_ONLY; 전: 공중도), 배치 때 고른 적이 0.167초 뒤 살아 있으면 범위를 나갔어도 맞는다(`_selectTargetTiming` 0; 전: 맞는 순간에 고름).
+  S2 阵雨连绵(같은 꼴 1Frame → `Damage` → `Duration`): 폭발은 1Frame 두 프레임 + `Damage` `_preDelay` 0.167 s 뒤(배치 7프레임, 전: 6프레임), `Duration`(`texas2_s_2`)은 `Damage` 시전 1 s 뒤부터
+  `duration` → 스킬 지속 `duration` + 1 s + 한 프레임(전: `duration`); 공격력·공격 모드(`texas2_s_2[atk]`, 스킬 루트 `switch_mode_restart_fsm`)는 스킬 내내.
+  S2 폭발의 대상(2026-12-25, 공식 클라에서 확인): 지상 적만이고(`_targetMotion` 1 WALK_ONLY; 전: 공중도), `Damage`가 시전될 때(배치 두 프레임 뒤) 고른 적이 0.167초 뒤 살아 있으면 범위를 나갔어도 맞는다(`_selectTargetTiming` 0; 전: 맞는 순간에 고름).
   저항 감소 `texas_2[debuff]`는 피해보다 먼저 붙어 그 폭발에도 든다(`_activeBuffs`, FINAL_SCALER). 텍사스마다 하나씩이라 둘이면 곱해진다(`independentCharacterSource`; 전: 같은 이름이라 하나만). [화면 미확인]
   S1은 버프 능력 하나라 시전부터 `duration`(그대로). 테스트 `test/content/kits_t4.test.js`·`kits_alt_t4.test.js` 「缄默德克萨斯」.
 - **歌蕾蒂娅 S3 缺水的碎漩狂舞 중 일반 공격 없음** (2026-10-14, 관리자 결정 「S3 중에는 일반 공격을 하지 않는다」; charpack `skchr_glady_3` `_switchToState` 1 =
@@ -5116,8 +5116,8 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   같은 틱에 재시전했으며, 배치 폭발 처치도 재시전(동기 재진입)했다. S1(배치 폭발 없음)은 언제나 재시전. 최상위 `texas2_recast_not_valid`(템플릿
   `texas2_inturrput` = 공격 끊기)는 LIMITED, 버프 블랙보드 `_duration` 0.1 → 0.1 s(1 s 창 안). 테스트 `kits_t4.test.js`·`kits_alt_t4.test.js`
   「缄默德克萨斯」.
-  - 같은 근거로 S2·S3 시전 시각도 클라대로(관리자 결정 2026-10-29 「공식대로 맞춰」): S3 첫 검우 1.4 s·지속 `duration` + 1 s, S2 폭발 0.167 s 뒤·지속
-    `duration` + 1 s — 위 「缄默德克萨斯 S3 剑雨滂沱」.
+  - 같은 근거로 S2·S3 시전 시각도 클라대로(관리자 결정 2026-10-29 「공식대로 맞춰」): S3 첫 검우·지속, S2 폭발·지속의
+    지금 값(2026-12-25 `1Frame` 두 프레임 포함)은 위 「缄默德克萨斯 S3 剑雨滂沱」.
 - **C3 외근 의료(外勤医疗, 전략) 맵 캐릭터 Touch 「간절함의 복음」(恳切福音)**: 발동 = 데이터의 DEFAULT, 스킬 rangeId 5-2 상자 안의 **적**(선발 대타 Touch와
   같음). 근거: 자동 조작 `_TryTriggerAvailableSkills`가 `unitManager.characters` 전부(맵 캐릭터 포함)를 돌고, 카드가 없는 캐릭터의 형은
   `_GetAutoChessSkillTriggerType`이 act2autochess `skillTriggerDataList`에서 찾는데 Touch(의료·의사, `char_613_acmedc`)는 항목이 없어 DEFAULT. 전에는 키트가
@@ -5647,7 +5647,8 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
     - 그 한 프레임 사이에 주인이 쓰러지거나 떠나면 효과는 없다(SP는 이미 썼다). 스킬 상태로 가는 시전(유키 마코토·리)은 그 사이의 기절·빙결·수면이 스킬 상태를 끝내며 능력도 끊어 효과가 없고, 상태를 바꾸지 않는 시전은 그대로 간다 [추정·미조사: 스킬 상태 밖의 능력을 끊는 다른 호출이 없는지는 가상 호출이라 다 훑지 못함].
     - SP: 버프만 거는 능력·빈 능력은 주문 앞 한 프레임과 뒤 한 프레임 동안 시전 중이라 시전 뒤 두 틱의 SP 회복이 없다. 샤마르·사일런스·왕은 그 뒤 재고가 차 있으면 위 `CastTokenSkill`의 정지로 이어진다.
     - 효과가 나는 자리는 주인 유닛 자신의 틱이다(클립의 OnAttack 프레임과 같은 자리) [추정·엔진: 공식은 그 프레임의 모든 유닛 틱이 끝난 뒤 전투 코루틴 차례에 능력을 잇는다 — 우리 전투 걸음에는 그 차례가 없다].
-    - 리 S2는 한 프레임만 옮겼다: 공식은 버프 능력의 주문이 붙인 버프가 다시 원거리 능력 `RunePaper`(빈 투사체 `projectile_chr_lmlee_s2_empty`)를 시전하고 그 투사체가 닿아야 표식이 붙는다 [추정·미조사: 그 두 번째 기다림과 투사체 시간].
+    - **리 S2의 표식은 시전 두 프레임 뒤**(2026-12-25, 공식 클라에서 확인 — 버프 템플릿 `lmlee_s_2`, `BuffToCastTargets.OnCastOnTarget`): 버프 능력의 주문이 앞 표식을 끝내고(`lmlee_s_2_finish_paper`, 대상이 없어도) 붙인 버프 `lmlee_s_2`가 ON_BUFF_START에 원거리 능력 `RunePaper`를 시전한다. 그 능력은 **그때 제 선택기로 대상을 고른다**(트리거와 같은 `BlockedOrAdvancedSelector` — 리가 저지한 지상 적 먼저, 없으면 범위의 지상 적을 저지된 적·위협도 차례로; `skill.aimTarget()`). 한 프레임 뒤(클립 없음·쿨다운 0) 그 적이 살아 있으면 표식이 붙고, 아니면 아무에게도 안 붙는다. 표식은 능력이 대상에게 시전할 때 붙지 투사체가 닿을 때가 아니다(빈 투사체 `projectile_chr_lmlee_s2_empty`는 하는 일이 없다). 전에는 시전 한 프레임 뒤에 다음 공격의 대상에게 붙였다. 재발 방지: `test/content/op_lmlee.test.js` 「`RunePaper` takes its own target」.
+    - **미저리 대역 S3 공간의 귀의는 배치 0.667초 뒤에 친다**(2026-12-25, 공식 클라에서 확인 — 스킬 프리팹 `skchr_acspec_3`, 스켈레톤): `AppearSkill`의 병렬 묶음이 배치 순간 `MeleeAttack` 둘(`Pull`, `Damage`)을 시전하고 대상도 그때 고른다(`Pull`은 저지되지 않은 적만). 둘 다 클립 없이 주인의 다음 OnAttack 사건을 기다리는데, 미저리가 등장하며 트는 `Start` 클립에 OnAttack이 0.667초에 있다 — 공격 간격(약 0.93초, 능력의 시간)이 그보다 짧으면 그 끝에 친다. 등장 상태(1초)라 일반 공격의 OnAttack은 그 전에 올 수 없다. 기절·빙결로 `Start` 클립이 끊기면 사건이 오지 않아 능력 시간 끝에 친다 [추정·미조사: 기절이 등장 클립을 끊는 것까지는 안 읽음; 기절이 능력을 끊지 않는 것은 확인]. 타격 때 살아 있는 적은 자리를 옮겼어도 맞고 새로 온 적은 안 맞는다. 차례는 `Pull`(정지 → 0% 피해 → 끌기) 다음 `Damage`. 전에는 배치한 틱에 피해부터 주었다. 구현: 자료 `cast.hear`(`tools/build-data.mjs hearBorn`이 스켈레톤에서 읽음) → `skills.js castTiming` → `standin-acspec.js spaceBurst`. 재발 방지: `test/content/standin_acspec.test.js` 「Misery S3」 둘.
     - 지속형 스킬의 버프도 같은 `ActiveBuffAbility`의 주문이라 공식은 시전 한 프레임 뒤에 붙지만 우리는 시전한 틱에 붙인다 [추정·미조사: 모든 지속형 스킬이 한 프레임씩 밀림 — 큰 확인].
     - 구현: `server/sim/skills.js _instantStrike`(클립 있는 스킬 상태 시전이 아니면 `max(한 프레임, 시전 기록의 타격 시각)` 뒤 주인 틱의 `_tickCast`가 `onStrike`를 부름)·`_spHeld`. 키트는 주문의 효과를 `onStart`가 아니라 `onStrike`에 적는다(`kits/ops/op-texas.js`·`op-buildr.js`·`op-wang.js`·`op-silent.js`·`op-vodfox.js`·`op-sidero.js`·`op-makoto.js`·`op-lmlee.js`).
     - golden: 아래 커밋 메시지의 판들. 재발 방지: `test/content/kits_alt_t1.test.js` 「德克萨斯 S1 冲锋号令」(시전 틱에는 코스트 없음, 두 틱 SP 정지), `test/content/op_sidero.test.js` 「S1 生命回复」, `test/content/kits_t3.test.js` 「巫恋: her SP stops while the doll is in stock」, `test/content/op_lmlee.test.js` 「S2 驱凶辟邪」, `test/content/op_makoto.test.js`(시전 도우미·「a stun in the frame between the cast and its spell」).

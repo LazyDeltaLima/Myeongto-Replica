@@ -188,7 +188,7 @@ test('Misery S2 战争的恭顺 (缄默德克萨斯): for 10 s from every deploy
   }
 });
 
-test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocked out, back after 18 s: 210 % / 240 % ATK to the ground enemies around her, then those nobody blocks dragged to her front with 2.5 s 停顿', () => {
+test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocked out, back after 18 s: 0.667 s later (her Start clip\'s OnAttack) those nobody blocks dragged to her front with 2.5 s 停顿, and 210 % / 240 % ATK to the ground enemies around her', () => {
   for (const id of ['chess_char_5_17_a', 'chess_char_6_19_b']) {
     const sk = formOf(id).skills[2], bb = sk.bb;
     assert.deepEqual([sk.rangeId, bb.force, bb.sluggish], ['x-4', 0, 2.5]);
@@ -206,6 +206,12 @@ test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocke
     const tk = h.b.time;
     assert.ok(h.runUntil(() => u.alive && u.deployed, 30), `${id}: redeployed`);
     assert.ok(h.b.time - tk >= 18 - 1e-9 && h.b.time - tk <= 18 + 0.2 + 2 * TICK, `${id}: back after 18 s (the next 0.2 s deployment pass) (${h.b.time - tk})`);
+    // cast here on the enemies around her now; the blow at the OnAttack frame of the clip she appears with
+    assert.equal(tagged(h, u, 'acspec:burst').length + tagged(h, u, 'acspec:pull').length, 0, `${id}: not on the deployment's tick`);
+    const t0 = h.b.time, late = at([9, 5]);
+    assert.ok(h.runUntil(() => tagged(h, u, 'acspec:burst').length > 0, 2));
+    approx(h.b.time - t0, 20 * TICK, `${id}: 0.667 s after the deployment`);
+    assert.equal(late.hp, late.s.maxHp, `${id}: one that came after the cast is not struck`);
     // the burst: three ground enemies around her (the held one included); no air unit, nothing two tiles away
     const burst = tagged(h, u, 'acspec:burst');
     assert.deepEqual(new Set(burst.map((c) => c.target)), new Set([diag, above, held]), `${id}: the enemies around her`);
@@ -213,6 +219,8 @@ test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocke
     for (const c of burst) { approx(c.amount, atk * bb.atk_scale, `${id}: ${bb.atk_scale * 100} % ATK`); assert.equal(c.type, 'phys'); assert.ok(c.dmg.isSkill); }
     // the drag and the 停顿 ride a 0-damage hit on the ones nobody blocks
     assert.deepEqual(new Set(tagged(h, u, 'acspec:pull').map((c) => c.target)), new Set([diag, above]));
+    const order = h.hooksOf('damaged').filter((c) => c.source === u && !c.dmg.isAttack).map((c) => c.dmg.tags[1]);
+    assert.deepEqual(order, ['acspec:pull', 'acspec:pull', 'acspec:burst', 'acspec:burst', 'acspec:burst'], `${id}: [Pull], then [Damage]`);
     const slow = [diag, above].map((e) => e.findBuff('sluggish')?.timeLeft);
     h.run(1);   // the drag lasts 1 s
     for (const e of [diag, above]) {
@@ -227,4 +235,28 @@ test('Misery S3 空间的归依 (山 / 锏): nothing at the battle start; knocke
     }
     done(h);
   }
+});
+
+test('Misery S3: a high ASPD ends the wait before the Start clip\'s event, a stun leaves it to the ability\'s time, a withdrawal loses it', () => {
+  const run = (setup) => {
+    const h = battle([MISERY('chess_char_5_17_a')]);
+    h.step();
+    const u = h.unit(1);
+    h.spawn('enemy_dummy', { pos: [10, 5] });
+    h.step();
+    h.b.retreat(u);
+    if (setup.aspd) h.b.on('deploy', (c) => { if (c.unit === u) h.b.addBuff(u, { key: 'test:aspd', mods: { aspd: setup.aspd } }); });
+    assert.ok(h.b.redeploy(u, { free: true }));
+    const t0 = h.b.time;
+    if (setup.stun) h.b.applyStatus(u, 'stun', { duration: 2 });
+    if (setup.leave) { h.step(5); h.b.retreat(u); }
+    const hit = h.runUntil(() => tagged(h, u, 'acspec:burst').length > 0, 2);
+    done(h);
+    return hit ? Math.round((tagged(h, u, 'acspec:burst')[0].t - t0) / TICK) : null;
+  };
+  const own = (aspd) => Math.round(0.93 * 100 / (100 + aspd) / TICK);   // (her attack interval)
+  assert.equal(run({}), 20);
+  assert.equal(run({ aspd: 100 }), own(100));
+  assert.equal(run({ stun: true }), own(0));
+  assert.equal(run({ leave: true }), null);
 });

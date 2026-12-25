@@ -169,7 +169,7 @@ export function normalizeSkill(rec) {
 
 /**
  * data/chess.json / backups.json skill `cast` (tools/build-data.mjs skillCast — how the client casts the skill: docs/rules/
- * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, esc, time, cd, dur, hit, max, pre, wait, face, …, close }, or
+ * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, esc, time, cd, dur, hit, hear, max, pre, wait, face, …, close }, or
  * null when absent. `time` null = no skill ability (a buff cast); `dur` null = its clip is not known; `max` −1 → Infinity
  * (no bound), absent → 1 (normAttackAnim).
  * @param {{ mode?: unknown, time?: unknown, link?: unknown, trig?: unknown, aimBy?: unknown, full?: unknown, [key: string]: unknown } | null | undefined} c
@@ -177,7 +177,7 @@ export function normalizeSkill(rec) {
 export function normSkillCast(c) {
   if (!c || typeof c !== 'object' || (c.mode !== 'replace' && c.mode !== 'state' && c.mode !== 'free')) return null;
   const n = (/** @type {unknown} */ v) => (Number.isFinite(Number(v)) ? Number(v) : null);
-  const dur = n(c.dur), hit = n(c.hit), max = n(c.max), cd = n(c.cd), pre = n(c.pre), begin = n(c.begin);
+  const dur = n(c.dur), hit = n(c.hit), max = n(c.max), cd = n(c.cd), pre = n(c.pre), begin = n(c.begin), hear = c.hear == null ? null : n(c.hear);
   const time = Number.isInteger(c.time) ? /** @type {number} */ (c.time) : null;
   const full = /** @type {{ dur?: unknown, hit?: unknown, clip?: unknown } | null | undefined} */ (c.full), fullDur = n(full?.dur), fullHit = n(full?.hit);
   const name = (/** @type {unknown} */ v) => (typeof v === 'string' && v ? v : null);
@@ -206,6 +206,8 @@ export function normSkillCast(c) {
     cd: /** @type {number} */ (cd) > 0 ? cd : 0,
     dur: /** @type {number} */ (dur) > 0 ? dur : null,
     hit: /** @type {number} */ (dur) > 0 && hit != null ? Math.min(/** @type {number} */ (dur), Math.max(0, hit)) : null,
+    // a clipless ability cast as its unit is deployed: the attack event of the Born clip it waits for (s; skills.js castTiming)
+    hear: dur == null && hear != null && hear > 0 ? hear : null,
     // the clip a 'replace' cast's ability plays when the cast spent a full bar (its full-SP mode renames its key: skills.js castClip)
     full: c.mode === 'replace' && fullDur != null && fullDur > 0 ? { dur: fullDur, hit: fullHit != null ? Math.min(fullDur, Math.max(0, fullHit)) : null, clip: name(full?.clip) } : null,
     // its clip's name (the skin's clip the ability's key plays), which the view plays for a 'replace' cast's swing (ai.js updateAlly)

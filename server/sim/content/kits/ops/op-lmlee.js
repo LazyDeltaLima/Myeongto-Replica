@@ -23,8 +23,12 @@
 //   gives him the guard; the guard cancels the next 晕眩 / 冻结 on him (a cold-on-cold 冻结 too) and stuns its source for
 //   `stun` s — an enemy only (PRTS: never an ally). MER-X stage 3: 4 DP, 4 s.
 // - S1 小惩大诫 (AUTO, 持续时间无限): ATK +atk, 法术闪避 prob. It fires as soon as its SP is full (skills.js autoCast).
-// - S2 驱凶辟邪 (MANUAL, data DEFAULT): passive ASPD +attack_speed. Cast as he is about to attack: the target of that
-//   attack is marked (taunt_level: our units select it first — "使其更易受我方攻击"); paper_duration s later the mark bursts
+// - S2 驱凶辟邪 (MANUAL, data DEFAULT): passive ASPD +attack_speed. Cast as he is about to attack. A frame after the cast the
+//   skill's ActiveBuffAbility puts on lmlee_s_2_finish_paper, which ends the mark of an earlier cast, and lmlee_s_2, whose start casts
+//   the ability `RunePaper` (`TriggerAbility`): it takes its target there — the prefab trigger's own selector, a ground enemy he
+//   blocks first, else one of his range (skill.aimTarget) — and a frame later (`_waitForAttackEvent`, no clip, `_cooldown` 0:
+//   one frame at the most) marks it if it still lives (`BuffToCastTargets` as the ability casts on it; its projectile_chr_lmlee_s2_empty
+//   carries nothing). The mark (taunt_level: our units select it first — "使其更易受我方攻击") bursts paper_duration s later
 //   for (default_atk_scale + n × factor_atk_scale) × his ATK arts damage on every enemy within MARK_RADIUS of it (air
 //   units too; 中点判定 around the target, the selectable enemies), n = the damage instances our side dealt to the target
 //   meanwhile (the stacks of lmlee_s_2[count]: a STACK buff whose group cap is the blackboard's max_stack_cnt —
@@ -54,7 +58,7 @@ import { num, talentBb, moduleBb, skillRec, statBuff, up } from '../shared/tier1
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { isHpLoss } from '../../../damage.js';
-import { acquireTargets, effectiveProfile } from '../../../ai.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -132,30 +136,32 @@ export default {
     const s3 = skillRec(chess, S3);
     const tauntLv = num(b2.taunt_level, 1);
     const maxN = Math.max(1, Math.floor(num(b2.max_stack_cnt, 20)));
+    // `RunePaper` casts on `t`: the mark
+    const paper = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {Unit} */ t) => {
+      /** @type {LmleeMark} */
+      const m = { target: t, n: 0, alive: true, ending: false, buff: null };
+      unit.mem.lmleeMark = m;
+      m.buff = battle.addBuff(t, {
+        key: markKey(unit), duration: num(b2.paper_duration, 5), mods: tauntLv ? { taunt: tauntLv } : null, source: unit, tags: ['skill'],
+        // the cap check every 0.1 s of the mark (ON_BUFF_TRIGGER: FilterByBuffStackCount GE max_stack_cnt → FinishBuff)
+        interval: 0.1, onTick: () => { if (m.n >= maxN) endMark(battle, m); },
+        // its 5 s out, or its finish after it was marked finished: the burst
+        onExpire: () => burstMark(battle, unit, m, b2), onRemove: () => burstMark(battle, unit, m, b2),
+      });
+      battle.fx('mark', { x: t.x, y: t.y, id: t.id, src: unit.id, skill: 'lmlee_2' });
+    };
     return {
       skills: {
         [S1]: { kind: 'toggle', mods: { atkPct: num(b1.atk), dodgeArts: num(b1.prob) } },
         [S2]: {
           kind: 'instant',
-          // "主动开启：标记目标": the target of the attack he is about to make (the basic strategy casts on that attack) —
-          // a frame after the cast, the spell of the skill's buff ability (skills.js _instantStrike)
-          onStrike({ battle, unit }) {
-            const t = acquireTargets(battle, unit, effectiveProfile(unit)).find((e) => e && e.side === 'enemy' && e.alive);
-            if (!t) return;
+          // "主动开启：标记目标": the spell of the skill's buff ability, a frame after the cast (skills.js _instantStrike)
+          onStrike({ battle, unit, skill }) {
             const prev = unit.mem.lmleeMark;
             // ③ cast again before the mark ends: marked finished; on the same enemy the new mark's NewBuff ends it first
             if (prev && prev.alive) endMark(battle, prev);
-            /** @type {LmleeMark} */
-            const m = { target: t, n: 0, alive: true, ending: false, buff: null };
-            unit.mem.lmleeMark = m;
-            m.buff = battle.addBuff(t, {
-              key: markKey(unit), duration: num(b2.paper_duration, 5), mods: tauntLv ? { taunt: tauntLv } : null, source: unit, tags: ['skill'],
-              // the cap check every 0.1 s of the mark (ON_BUFF_TRIGGER: FilterByBuffStackCount GE max_stack_cnt → FinishBuff)
-              interval: 0.1, onTick: () => { if (m.n >= maxN) endMark(battle, m); },
-              // its 5 s out, or its finish after it was marked finished: the burst
-              onExpire: () => burstMark(battle, unit, m, b2), onRemove: () => burstMark(battle, unit, m, b2),
-            });
-            battle.fx('mark', { x: t.x, y: t.y, id: t.id, src: unit.id, skill: 'lmlee_2' });
+            const t = skill.aimTarget(), seq = unit.deploySeq;
+            if (t) battle.after(TICK, () => { if (up(unit) && unit.deploySeq === seq && t.alive && !t.hidden) paper(battle, unit, t); }, { owner: unit });
           },
         },
         [S3]: {

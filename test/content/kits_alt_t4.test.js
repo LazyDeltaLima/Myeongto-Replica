@@ -739,7 +739,7 @@ test('缄默德克萨斯 S2: each copy cuts the RES of an enemy around both by i
   assert.equal(fly.s.res, 50);
 });
 
-test('缄默德克萨斯 S2 阵雨连绵: deploy burst atk_scale arts + RES down around her (0.167 s); ATK up; attacks become arts double hits for 1 s + duration', () => {
+test('缄默德克萨斯 S2 阵雨连绵: deploy burst atk_scale arts + RES down around her (two frames + 0.167 s); ATK up; attacks become arts double hits for 1 s + duration', () => {
   for (const id of pair('chess_char_4_16_a')) {
     const sk = D(id, 1).skill, bb = sk.bb;
     const h = battle([U(id, 10, 4, 1)], { enemies: { enemy_res: dummy({ key: 'enemy_res', res: 50 }) } });
@@ -751,15 +751,18 @@ test('缄默德克萨斯 S2 阵雨连绵: deploy burst atk_scale arts + RES down
     assert.ok(h.b.redeploy(u));
     const t0 = h.b.time;
     assert.equal(dmgBy(h, u, tagged('burst')).length, 0, 'the burst waits for `Damage`\'s pre-delay');
+    h.step(3);
+    const newcomer = h.spawn('enemy_res', { pos: [10, 5] });   // (after `Damage` took its targets, as `1Frame` ended)
     h.run(0.3);
+    h.b.kill(newcomer, null);
     const burst = dmgBy(h, u, tagged('burst'));
-    assert.ok(Math.abs(burst[0].t - t0 - 0.16667) <= h.TICK + 1e-9, `burst at ${burst[0].t - t0}`);
+    assert.ok(Math.abs(burst[0].t - t0 - 7 / 30) < 1e-6, `burst at ${burst[0].t - t0}`);
     assert.deepEqual(burst.map((c) => c.target), [e], `${id}: only enemies around her`);
     approx(burst[0].amount, u.s.atk * bb.atk_scale * (1 - 0.5 * (1 + bb.magic_resistance)), 1e-6, 'arts burst vs RES 50, cut before the damage (`_activeBuffs`)');
     approx(e.s.res, 50 * (1 + bb.magic_resistance), 1e-6, 'RES down');
     assert.equal(far.s.res, 50);
     approx(u.skill.spec.mods.atkPct, bb.atk + D(id, 1).talents[0].bb.atk, 1e-9);
-    approx(u.skill.timeLeft + (h.b.time - t0), sk.duration + 1, 1e-6, 'the 1 s `Damage` casting, then `Duration`');
+    approx(u.skill.timeLeft + (h.b.time - t0), sk.duration + 1 + h.TICK, 1e-6, '`1Frame` and the 1 s `Damage` casting, then `Duration`');
     h.run(2);
     const hits = dmgBy(h, u, (c) => c.dmg.isAttack);
     assert.ok(hits.length >= 2 && hits.every((c) => c.type === 'arts'), 'arts attacks');

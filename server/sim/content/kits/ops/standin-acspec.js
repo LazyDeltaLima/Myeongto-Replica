@@ -8,11 +8,11 @@ import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff } from '../share
 import { lonely } from '../shared/tier4.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRecord } from '../../../../../shared/loadoutRecord.js' */
-/** @import { Hook } from '../../../battle/hooks.js' */
 
 const S1 = 'skchr_acspec_1';
 const S2 = 'skchr_acspec_2';
@@ -38,14 +38,16 @@ function enemiesAround4(battle, unit) {
 }
 
 /**
- * 空间的归依 at a deployment: atk_scale × ATK physical damage to every ground enemy around her (技能范围 x-4), then each
- * enemy of that area nobody blocks is dragged to her front with 力度 `force` (0 = 小力: Battle.castPull, 力度 − 重量)
- * and slowed (停顿) for `sluggish` s. PRTS 备注: "※不可对空" and "施加拖动与停顿效果的实际方式为：对目标进行一次0%攻击力
- * 的近战攻击，此次附带了拖拽与停顿效果" — so the drag and the 停顿 ride a 0-damage physical hit. The official skchr_acspec_3
- * [Pull] is a MeleeAttack whose `_activeBuffs` are the 停顿 and whose PullCastTargets behaviour starts the drag on each
- * enemy it casts on (its OnCastOnTarget checks no damage): both come before the hit's damage, so an enemy that dodges it
- * or is 无敌 / 沉睡 is dragged and slowed too (its 'voidHit'). [ASSUMED] that hit is not a normal attack (no isAttack
- * procs); the drag area is the damage area (the text names no other).
+ * 空间的归依 at a deployment (공식 클라에서 확인: skchr_acspec_3, an AppearSkill whose parallel group casts two MeleeAttacks as she is
+ * deployed, [Pull] then [Damage]). Both take their targets there (`_selectTargetTiming` 0) — the ground enemies around her (技能范围
+ * x-4), [Pull] those nobody blocks (`_excludeInCombat`) — and strike together at the next attack event of hers
+ * (`_waitForAttackEvent`, no clip of their own): the one of the Start clip she appears with, 0.667 s after the deployment, or
+ * the end of their time, her attack interval, when that comes first (the skill record's `cast`: skills.js castTiming). A stun or a
+ * freeze stops the clip, not the abilities: then it is the end of their time. Those still alive are struck wherever they are
+ * by then, nobody new; she gone, nothing comes. First [Pull]: 停顿 for `sluggish` s (`_activeBuffs`), a 0-damage physical hit
+ * (PRTS 备注 "对目标进行一次0%攻击力的近战攻击，此次附带了拖拽与停顿效果"; dodged or not, 无敌 or not — neither rides its damage) and the
+ * drag to her front with 力度 `force` (0 = 小力: Battle.castPull, 力度 − 重量; PullCastTargets); then [Damage]: atk_scale × ATK
+ * physical damage. [ASSUMED: not checked against the client] the 0-damage hit is not a normal attack (no isAttack procs).
  * @param {Battle} battle @param {Unit} unit @param {SkillRecord | null | undefined} rec
  */
 function spaceBurst(battle, unit, rec) {
@@ -53,22 +55,28 @@ function spaceBurst(battle, unit, rec) {
   const grid = Array.isArray(rec?.rangeGrid) && rec.rangeGrid.length ? rec.rangeGrid : RING_X4;
   const keys = absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
   const around = battle.enemiesInKeys(keys, unit, { canHitFly: false, groundOnly: true });
-  for (const e of around) battle.dealDamage(unit, e, { amount: unit.s.atk * num(sb.atk_scale, 0), type: 'phys', isSkill: true, tags: ['skill', 'acspec:burst'] });
-  const landed = new Set();
-  const mark = (/** @type {{ source: Unit | null, target: Unit, dmg?: { tags?: string[] } | null }} */ c) => { if (c.source === unit && c.dmg?.tags?.includes(PULL_TAG)) landed.add(c.target); };
-  const h = battle.on('damaged', mark, { owner: unit, priority: 1000 });
-  const hv = battle.on('voidHit', mark, { owner: unit, priority: 1000 });
-  try {
-    for (const e of around) if (e.alive && !e.blockedBy) battle.dealDamage(unit, e, { amount: 0, type: 'phys', isSkill: true, tags: ['skill', PULL_TAG] });
-  } finally {
-    battle.off(/** @type {Hook} */ (h));   // (null only for a callback that is no function)
-    battle.off(/** @type {Hook} */ (hv));
-  }
-  for (const e of around) {
-    if (!landed.has(e) || !e.alive) continue;
-    battle.castPull(e, unit, num(sb.force, 0));
-    if (e.alive) battle.applyStatus(e, 'sluggish', { duration: num(sb.sluggish, 2.5), source: unit });
-  }
+  if (!around.length) return;
+  const loose = around.filter((e) => !e.blockedBy);
+  const seq = unit.deploySeq;
+  const { strike, action } = /** @type {import('../../../skills.js').SkillRuntime} */ (unit.skill).castTiming();
+  const frames = (/** @type {number} */ s) => Math.max(1, Math.round(s / TICK));
+  const hear = frames(strike), end = frames(action);
+  const hit = () => {
+    const there = (/** @type {Unit} */ e) => e.alive && !e.hidden;
+    for (const e of loose) {
+      if (!there(e)) continue;
+      battle.applyStatus(e, 'sluggish', { duration: num(sb.sluggish, 2.5), source: unit });
+      battle.dealDamage(unit, e, { amount: 0, type: 'phys', isSkill: true, tags: ['skill', PULL_TAG] });
+      if (there(e)) battle.castPull(e, unit, num(sb.force, 0));
+    }
+    for (const e of around) if (there(e)) battle.dealDamage(unit, e, { amount: unit.s.atk * num(sb.atk_scale, 0), type: 'phys', isSkill: true, tags: ['skill', 'acspec:burst'] });
+  };
+  const here = () => unit.alive && unit.deployed && unit.deploySeq === seq;
+  battle.after(hear * TICK, () => {
+    if (!here()) return;
+    if (hear < end && (unit.s.flags.stun || unit.s.flags.freeze)) battle.after((end - hear) * TICK, () => { if (here()) hit(); }, { owner: unit });
+    else hit();
+  }, { owner: unit });
 }
 
 /** @type {KitFns} */
@@ -83,7 +91,7 @@ export default {
   // buff:
   // S1 物理的服从: while it runs the talent-1 chance is attack@prob and physical dodge prob.
   // S2 战争的恭顺: while it runs ATK +atk, ASPD +attack_speed.
-  // S3 空间的归依: spaceBurst above (ground only), right after each deployment (install).
+  // S3 空间的归依: spaceBurst above (ground only), cast at each deployment (install), its blow 0.667 s later.
   // Module EXE-X (trait atk): ATK +atk while no ally stands on the four tiles beside her (PRTS: unlike the usual EXE-X;
   // shared/tier4.js lonely, as 缄默德克萨斯's module of the same text).
   // [ASSUMED] PRTS's 存疑 note on talent 1 — a 1 s trigger cooldown that would make her wait 1 s after each attack — is not
@@ -109,7 +117,7 @@ export default {
       ],
       install(battle, unit) {
         if (moduleAtk > 0) toggleBuff(battle, unit, 'acspec:module', () => lonely(battle, unit), { atkPct: moduleAtk });
-        // 空间的归依 "部署后立即": at the `deploy` of every deployment, after the deploy-time buffs (module / talent-2
+        // 空间的归依 "部署后立即": cast at the `deploy` of every deployment, after the deploy-time buffs (module / talent-2
         // toggles, priority 0) are on — a passive's onStart runs earlier, inside skill.reset; a 【移动】 (move: true)
         // restarts no passive, as everywhere in the engine
         if (unit.skill?.id === S3) {

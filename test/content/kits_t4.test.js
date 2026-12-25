@@ -821,7 +821,7 @@ test('录武官 / 华法琳 elite trait: heals on allies below 50 % are ×1.15',
   }
 });
 
-test('缄默德克萨斯 S3 (passive): deploy burst 2 × 115 % arts + 1.5 s stun (0.6 s, 0.2 s apart), sword rain ≤ 2 targets/s for 6 s (first at 1.4 s: 0.4 s after the 1 s burst casting, swords born 0–0.3 s late, each hitting 0.1 s after); talents', () => {
+test('缄默德克萨斯 S3 (passive): deploy burst 2 × 115 % arts + 1.5 s stun (0.6 s after the two frames of `1Frame`, 0.2 s apart), sword rain ≤ 2 targets/s for 6 s (first at 1.5 s: 0.4 s after the rain buff, a frame after the 1 s burst casting, swords born 0–0.3 s late, each hitting 0.1 s after); talents', () => {
   const id = 'chess_char_4_16_a', bb = D(id).skill.bb, t0 = D(id).talents[0].bb, t1 = D(id).talents[1].bb;
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 5 }], timeLimit: 120, hooks: ['damaged', 'statusApplied'], captureNoisy: true });
   h.step();
@@ -839,14 +839,14 @@ test('缄默德克萨斯 S3 (passive): deploy burst 2 × 115 % arts + 1.5 s stun
   assert.equal(burst.length, 6, 'two hits on each of the 3 surrounding enemies');
   const bt = [...new Set(burst.map((c) => +(c.t - t0d).toFixed(3)))];
   assert.equal(bt.length, 2);
-  assert.ok(Math.abs(bt[0] - 0.6) <= h.TICK + 1e-9 && Math.abs(bt[1] - bt[0] - 0.2) <= h.TICK + 1e-9, `burst at ${bt}`);
+  assert.ok(Math.abs(bt[0] - 20 / 30) < 2e-3 && Math.abs(bt[1] - 26 / 30) < 2e-3, `burst at ${bt}`);
   approx(burst[0].amount, u.s.atk * bb['appear.atk_scale'], 1e-6);
   assert.equal(noisy(h, 'statusApplied').filter((c) => c.source === u && c.status === 'stun' && c.duration === bb['appear.stun']).length, 6, 'each hit stuns');
-  h.run(D(id).skill.duration + 1.5);
+  h.run(D(id).skill.duration + 1.6);
   const rain = dmgBy(h, u, (c) => c.dmg?.tags?.includes('swordRain'));
-  // waves: the first 0.4 s after the burst ability's 1 s casting (ModeWithSwordRain), then every second; each sword is born 0–0.3 s after its wave
+  // waves: the first 0.4 s after the rain buff (ModeWithSwordRain's, 33 frames after the deployment), then every second; each sword is born 0–0.3 s after its wave
   // ('swordRain') and hits as its `_lifeTime` 0.1 s ends (projectile_chr_texas2_s3_sword_rain)
-  const first = 1.5;
+  const first = 1.6;
   const born = h.eventsOf('fx').filter((f) => f[1] === 'swordRain').map((f) => f[4].id);
   assert.equal(born.length, rain.length, 'one fx a sword, as it is born');
   const waves = new Map();
@@ -887,7 +887,7 @@ test('缄默德克萨斯: a stunned first kill recasts once she can act again', 
   const h = makeBattle({ defs: { enemies: { enemy_weak: dummy({ key: 'enemy_weak', hp: 50 }) } }, units: [{ chessId: id, row: 10, col: 5 }], timeLimit: 60, hooks: [] });
   h.step();
   const u = h.unit(id);
-  h.run(1);
+  h.run(1.1);   // past the burst's casting (texas2_recast_not_valid)
   const e = h.spawn('enemy_weak', { pos: [9, 5] });
   h.b.applyStatus(u, 'stun', { duration: 1 });
   h.b.dealDamage(u, e, { amount: 1e6, type: 'true' });
@@ -1428,10 +1428,10 @@ test('elite (精锐) kits read the Lv7 blackboard: skill magnitudes differ from 
     for (const p of [[9, 4], [11, 6], [10, 4], [9, 6]]) h.spawn('enemy_dummy', { pos: p });
     h.b.retreat(u); h.b.redeploy(u);
     const t0 = h.b.time;
-    h.run(D('chess_char_4_16_b').skill.duration + 1.5);
-    // waves: 1.4 s after the deployment (0.4 s after the 1 s burst casting), then every second; each sword hits 0.1–0.4 s after its wave (client skchr_texas2_3)
+    h.run(D('chess_char_4_16_b').skill.duration + 1.6);
+    // waves: 1.5 s after the deployment (0.4 s after the rain buff), then every second; each sword hits 0.1–0.4 s after its wave (client skchr_texas2_3)
     const waves = new Map();
-    for (const c of dmgBy(h, u, (c) => c.dmg?.tags?.includes('swordRain'))) { const k = Math.floor(c.t - t0 - 1.5 + 1e-6); waves.set(k, (waves.get(k) ?? 0) + 1); }
+    for (const c of dmgBy(h, u, (c) => c.dmg?.tags?.includes('swordRain'))) { const k = Math.floor(c.t - t0 - 1.6 + 1e-6); waves.set(k, (waves.get(k) ?? 0) + 1); }
     assert.equal(waves.size, D('chess_char_4_16_b').skill.duration);
     assert.ok([...waves.values()].every((n) => n === bb.max_target));
   }

@@ -199,7 +199,8 @@ test('S2 驱凶辟邪: passive ASPD +15 / +20; cast on his attack, the target is
     const near = h.spawn('enemy_fly', { pos: [11, 6] }), far = h.spawn('enemy_dummy', { pos: [10, 8] });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3), `T${tier}: cast`);
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    assert.ok(!t.findBuff(`lmlee:mark:${u.id}`), `T${tier}: the mark is the cast's spell, a frame later (skills.js _instantStrike)`);
+    h.step();
+    assert.ok(!t.findBuff(`lmlee:mark:${u.id}`), `T${tier}: a frame later the spell casts \`RunePaper\``);
     h.step();
     const mark = t.findBuff(`lmlee:mark:${u.id}`);
     assert.ok(mark, `T${tier}: marked`);
@@ -226,6 +227,39 @@ test('S2 驱凶辟邪: passive ASPD +15 / +20; cast on his attack, the target is
   }
 });
 
+test('S2 驱凶辟邪: `RunePaper` takes its own target a frame after the cast — a ground enemy he blocks first — and marks it a frame later, if it still lives', () => {
+  const cast = (setup) => {
+    const { h, u } = field({ tier: 6, elite: true, skill: 1, dp: 999 });
+    const es = setup(h);
+    h.step(4);   // (the next search for enemies to block, every 3 ticks)
+    u.skill.activate('test', { free: true });
+    h.runUntil(() => !u.skill._begin, 1);
+    return { h, u, es, marked: () => h.b.enemies.filter((e) => e.findBuff(`lmlee:mark:${u.id}`)) };
+  };
+  { // the blocked one, though another in range has the higher 嘲讽等级
+    const { h, u, es: [held], marked } = cast((h) => {
+      const held = h.spawn('enemy_dummy', { pos: [10, 5] }), loud = h.spawn('enemy_dummy', { pos: [10, 6] });
+      h.b.addBuff(loud, { key: 'test:taunt', mods: { taunt: 5 } });
+      return [held];
+    });
+    assert.ok(held.blockedBy === u);
+    h.step(2);
+    assert.deepEqual(marked().map((e) => e.id), [held.id]);
+    done(h);
+  }
+  { // taken as `RunePaper` is cast: gone the frame after, it marks nobody else
+    const { h, u, es: [a], marked } = cast((h) => [h.spawn('enemy_light', { pos: [10, 6] })]);
+    const other = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.b.addBuff(a, { key: 'test:taunt', mods: { taunt: 5 } });
+    h.step();
+    h.b.kill(a, null);
+    h.step(3);
+    assert.ok(other.alive && u.alive);
+    assert.deepEqual(marked(), []);
+    done(h);
+  }
+});
+
 test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked out, on a recast, when he is knocked out or withdraws — a step after the mark ends', () => {
   const sk = skillOf(6, true, S2);
   { // the cap: 25 instances — the mark's own check every 0.1 s ends it (lmlee_s_2[paper] ON_BUFF_TRIGGER
@@ -236,7 +270,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    h.step();   // (and the frame its spell waits)
+    h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
     for (let i = 0; i < sk.bb.max_stack_cnt - 1; i++) h.b.dealDamage(u, t, { amount: 1, type: 'true' });
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'below the cap');
     h.b.dealDamage(u, t, { amount: 1, type: 'true' });
@@ -260,7 +294,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    h.step();
+    h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
     const m = u.mem.lmleeMark;
     assert.ok(m && m.alive && m.target === t);
     const n0 = m.n;
@@ -286,7 +320,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    h.step();
+    h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
     h.b.dealDamage(u, t, { amount: 1e7, type: 'true' });
     assert.ok(!t.alive);
     h.step();
@@ -299,12 +333,12 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    h.step();
+    h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
     u.skill.gainSp(999);
     u.skill.opReadyAt = -Infinity;
     assert.ok(h.runUntil(() => u.skill.activations === 2, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    h.step();
+    h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
     h.step();
     assert.equal(from(h, u).filter((c) => c.dmg.tags.includes('lmlee:burst')).length, 1, 'the first mark burst');
     assert.ok(t.findBuff(`lmlee:mark:${u.id}`), 'a new mark');
@@ -318,7 +352,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       u.skill.gainSp(999);
       assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
       h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-      h.step();
+      h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
       h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 }, duration: 99 });   // a buff his finish clears before the burst's hit
       h.step();
       const bare = u.base.atk * (u.cultMul?.atk ?? 1);
@@ -348,7 +382,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
     u.skill.gainSp(999);
     assert.ok(h.runUntil(() => u.skill.activations === 1, 3));
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    h.step();
+    h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
     const m = u.mem.lmleeMark, n = m.n;
     h.b.retreat(u);
     assert.ok(m.ending && m.alive, 'marked finished, not ended yet');
@@ -386,7 +420,7 @@ test('S3 贵客盈门 (AUTO, SP_FULL): range x-4, ATK / DEF +31 % / +37 %, taunt
     u.skill.gainSp(999);
     h.step();
     h.runUntil(() => !u.skill._begin, 1);   // (after its begin clip: skills.js _beginCast)
-    h.step();
+    h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
     assert.ok(u.skill.active, `T${tier}: on at full SP`);
     assert.deepEqual(u.liveRangeGrid, sk.rangeGrid, `T${tier}: x-4`);
     approx(u.s.atk, u.base.atk * (1 + sk.bb.atk), `T${tier}: ATK`);

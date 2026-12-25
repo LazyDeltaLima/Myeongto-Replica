@@ -1331,7 +1331,8 @@ export class SkillRuntime {
    * clip (`DoAttach` writes `Entity.GetAnimationTime(_animKey)` into `_cooldown` — 0 for no key or a key the skeleton
    * lacks: `SpineAnimator.GetAnimationTimeInternal`; 沙之碑's `sktok_beewax`), 2 / 3 `cd` — is its cooldown; its clip plays scaled to `t` within [MIN_ANIM_SCALE,
    * `max`] as an attack's (ai.js attackTiming): `action` = scale × clip (no clip known: `t`), `strike` = its OnAttack
-   * frame × scale (`wait` off: `pre` × scale; no OnAttack frame: the action's end). No skill ability: all 0. `scale`: the
+   * frame × scale (`wait` off: `pre` × scale; no OnAttack frame: the action's end, or the Born clip's event a clipless ability
+   * cast at the deployment hears before that: `hear`). No skill ability: all 0. `scale`: the
    * clip's (`m_animScale`, the clip plays at 1 / scale; 1 without a clip).
    * @param {{ action: number, strike: number, cooldown: number, scale?: number }} [out]
    * @returns {{ action: number, strike: number, cooldown: number, scale?: number }}
@@ -1351,7 +1352,7 @@ export class SkillRuntime {
       action = c.hold ? t : scale * dur;
       strike = c.wait ? (hit != null ? hit * scale : action) : Math.min(action, c.pre * scale);
       out.scale = scale;
-    } else strike = c.wait ? action : Math.min(action, c.pre);
+    } else strike = Math.min(action, c.wait ? c.hear ?? action : c.pre);
     out.action = action;
     out.strike = strike;
     out.cooldown = t;

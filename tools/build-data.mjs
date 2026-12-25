@@ -4590,7 +4590,8 @@ function poseFroms(ctx, spine, poses) {
  * a key the skeleton lacks also tried as `<key>_Loop`), abilityTiming's `max` / `pre` / `wait` and abilityFace's `face`
  * (where the unit turns as the ability is cast — server/sim/ai.js castFace), `sel` (its `_selectTargetTiming` when not 0) and
  * `noT` 1 (`_allowNoTarget`: a strike with none of its targets alive goes on — otherwise the ability ends there,
- * server/sim/skills.js strikeNoTarget); `recSp` 1 = the skill gives its cost back then. No ability (a buff cast): `mode` only. null
+ * server/sim/skills.js strikeNoTarget); `hear` = the OnAttack frame of the Born clip, s from the deployment, for an ability with no
+ * clip that waits for its unit's next attack event and is cast as the unit is deployed (Misery S3: hearBorn); `recSp` 1 = the skill gives its cost back then. No ability (a buff cast): `mode` only. null
  * when the skill was not read.
  */
 const TRIG_SELECTORS = new Set(['never', 'range', 'blocked', 'group', 'self', 'selfIf', 'tile', 'token']);
@@ -4663,6 +4664,19 @@ function closingChannel(s, c, sp) {
         : null;
   if (why) throw new Error(`skill ${s.skillId}: its sequence group closes on a channel the engine does not time — ${why}; read it (docs/rules/sim.md 「즉발 스킬의 시전」)`);
   return { begin: len(last.chan.begin), hit, end: len(last.chan.end), life: last.life, post: last.post ?? 0 };
+}
+
+/**
+ * An ON_DEPLOY skill whose ability plays no clip and waits for an attack event: `EasyToStartAbility.WaitForNextEvent` takes the
+ * next one of its owner, whichever clip sends it (`SpineAnimator._OnEvent`) — cast as the unit is born, that of the Born clip
+ * (the skeleton's Start), when it comes before the ability's own time is over. The clip is played at the speed that makes it last
+ * the born state's 1 s (`Consts.CHARACTER_BORN_TIME`, server/sim/constants.js BORN_TIME), or as it is with
+ * `_useRealBornTimeFromAnim`. → { hear } for the cast record, or {} (docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」).
+ */
+function hearBorn(s, a, out, sp, timing) {
+  if (s.spType !== 'ON_DEPLOY' || out.bornWait || a.wait !== 1 || a.anim || a.chan || a.three || out.time !== 0) return {};
+  const len = sp?.animations?.Start, at = sp?.hits?.Start?.[0];
+  return len > 0 && Number.isFinite(at) ? { hear: timing?.realBorn ? at : r3(at / len) } : {};
 }
 
 function skillCast(ctx, charId, s, of = null) {
@@ -4756,6 +4770,7 @@ function skillCast(ctx, charId, s, of = null) {
     Object.assign(out, { clip: a.three.oneshot, dur: len(a.three.begin) + len(a.three.oneshot), hit: len(a.three.begin) + frame(a.three.oneshot), hold: 1 });
   }
   if (a.link?.bare && out.dur > 0) Object.assign(out, linkOf(a));
+  Object.assign(out, hearBorn(s, a, out, sp, timing));
   return Object.assign(out, abilityTiming({ max: a.max, pre: a.pre, wait: a.wait, sel: a.sel, noT: a.noT }), abilityFace(a));
 }
 

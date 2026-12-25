@@ -16,11 +16,14 @@ import { onDamagedOrVoid } from '../shared/tier1.js';
 // S3 剑雨滂沱 timings (EN client prefab skchr_texas2_3, see the kit note): AppearSwordRain `_preDelay` / `_triggerDelta`,
 // the rain buff's `firstTriggerInterval`; the rain sword's `_randomDelayToBorn` and `_lifeTime` (s)
 const S3_APPEAR_PRE = 0.6, S3_APPEAR_DELTA = 0.2, S3_RAIN_FIRST = 0.4, S3_SWORD = Object.freeze({ delay: 0.3, life: 0.1 });
-// S2 阵雨连绵's deploy burst: the `Damage` ability's `_preDelay` (s)
-const S2_BURST_PRE = 0.16667;
+// S2 阵雨连绵's deploy burst: the `Damage` ability's `_preDelay`, 0.16667 s = 5 frames (the client waits whole frames)
+const S2_BURST_PRE = 5 * TICK;
+// the sequence's first step `1Frame` (AnimatedActionToOwnerAbility: no clip, `_timeMode` 2, `_cooldown` 0, no action): one frame
+// waited before its spell and one after it (max(1, round(time ÷ frame)) each); the burst ability is cast as it ends (s)
+const FIRST_STEP = 2 * TICK;
 // the deploy burst's casting (S2 `Damage` / S3 `AppearSwordRain`: `_timeMode` 2, `_cooldown` 1, no `_animKey` — the cast
 // lasts its cooldown, the post delay included: EasyToStartAbility.get_postDelay); the next step of the skill's
-// sequence (S2 `Duration`, S3 `ModeWithSwordRain`) starts after it (s)
+// sequence (S2 `Duration`, S3 `ModeWithSwordRain`: ActiveBuffAbility) is cast after it, its buffs a frame later (s)
 const BURST_CAST = 1;
 
 export default withDefaults({
@@ -32,13 +35,15 @@ export default withDefaults({
   //       ground units only (WALK_ONLY).
   //       S2 / S3 timing (EN client prefabs skchr_texas2_2 / _3, AbilitySequenceGroups 1Frame → burst → last step, each
   //       sub-ability starting when the one before finished its cast — the client's AbilitySequenceGroup._OnSubAbilityFinished):
-  //       the burst ability casts BURST_CAST (1 s). S2 `Damage` takes its targets as it is cast (`_selectTargetTiming` 0) and hits
+  //       `1Frame` lasts FIRST_STEP (two frames), then the burst ability casts BURST_CAST (1 s); neither has a clip, so no attack
+  //       speed scales their waits (`AbstractAnimatedAbility.UpdatePlaybackSpeed`: `m_animScale` 1). S2 `Damage` takes its targets as it is cast (`_selectTargetTiming` 0) and hits
   //       after `_preDelay` 0.167 s, the RES cut (`_activeBuffs`, one per 缄默德克萨斯: `independentCharacterSource`) before the damage; then `Duration` lasts
-  //       `duration` — the skill `duration` + 1 s, while the skill-wide texas2_s_2[atk] (ATK, attack mode) holds from the
+  //       `duration` from its cast — the skill `duration` + 1 s + a frame (the sequence's steps run after the units' ticks: the
+  //       cooldown that keeps `Duration` affecting counts from the next tick on), while the skill-wide texas2_s_2[atk] (ATK, attack mode) holds from the
   //       start. S3 AppearSwordRain hits after `_preDelay` 0.6 s, twice 0.2 s apart (`_additionalTimes` 1, `_triggerDelta`
-  //       0.2), re-selecting its targets each time (`_selectTargetTiming` 1) and stunning with each hit; at 1 s
+  //       0.2), re-selecting its targets each time (`_selectTargetTiming` 1) and stunning with each hit; a frame after its 1 s
   //       ModeWithSwordRain attaches the rain buff texas2_s_3[sword] (`firstTriggerInterval` 0.4, `triggerInterval` 1, life
-  //       `duration`): the first rain at 1.4 s, then every second, and the passive lasts `duration` from there.
+  //       `duration`): the first rain 0.4 s after that (1.5 s after the deployment), then every second.
   //       Each rain sword (projectile_chr_texas2_s3_sword_rain) is born after its own `_randomDelayToBorn` (0–0.3 s, the
   //       battle rng) over the target chosen at the rain (EmitSword `_selectTargetTiming` 1) and hits it as its `_lifeTime` 0.1 s
   //       ends (`_alwaysHitTraceTargetInTheEnd`); a sword sent lands even when she recasts or leaves (no `_stopWhenSourceInvalid`). S1 is one buff ability:
@@ -55,10 +60,10 @@ export default withDefaults({
     };
     // texas2_recast_not_valid (德克萨斯传统): a kill while the deploy burst casts does not recast (`mem.texasNoRecast`, the
     // talent below) — the S2 `Damage` / S3 `AppearSwordRain` abilities carry it (BuffDuringCasting, INFINITY: from their
-    // cast start to OnCastFinish, BURST_CAST after the cast; the S3 second hit at 0.8 s is inside)
+    // cast start to OnCastFinish; the skill's own of 0.1 s — BuffDuringSkill — covers `1Frame`; the S3 second hit is inside)
     const noRecastWindow = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       const w = unit.mem.texasNoRecast = {};
-      battle.after(BURST_CAST, () => { if (unit.mem.texasNoRecast === w) unit.mem.texasNoRecast = false; }, { owner: unit });
+      battle.after(FIRST_STEP + BURST_CAST, () => { if (unit.mem.texasNoRecast === w) unit.mem.texasNoRecast = false; }, { owner: unit });
     };
     // S2 / S3: every pending hit / rain of the current release (cancelled when it ends: recast, retreat, death)
     const stopRelease = (/** @type {Unit} */ unit) => {
@@ -75,12 +80,14 @@ export default withDefaults({
     };
     const castS2 = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       if (!unit.alive || !unit.deployed) return;
-      // the cast effect texas2_birth_02_start plays at the cast start (`_castEffects` ON_CAST_START), the hit after `_preDelay`
+      // the cast effect texas2_birth_02_start plays with the Start_2 clip as `Damage` is cast; the view starts both with the skill
       battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
       const { timers, live } = release(battle, unit);
       const mr = num(bb.magic_resistance, 0);
-      const foes = targetsInGrid(battle, unit, g).filter((e) => !e.isFlying);
-      timers.push(battle.after(S2_BURST_PRE, (/** @type {Battle} */ b) => {
+      /** @type {Unit[]} */
+      let foes = [];
+      timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => { if (live()) foes = targetsInGrid(b, unit, g).filter((e) => !e.isFlying); }, { owner: unit }));
+      timers.push(battle.after(FIRST_STEP + S2_BURST_PRE, (/** @type {Battle} */ b) => {
         if (!live()) return;
         for (const e of foes) {
           if (!e.alive) continue;
@@ -116,10 +123,10 @@ export default withDefaults({
           b.after(b.rng.range(0, S3_SWORD.delay), () => sword(b, e));
         }
       };
-      timers.push(battle.after(S3_APPEAR_PRE, (/** @type {Battle} */ b) => { if (live()) appear(b); }, { owner: unit }));
-      timers.push(battle.after(S3_APPEAR_PRE + S3_APPEAR_DELTA, (/** @type {Battle} */ b) => { if (live()) appear(b); }, { owner: unit }));
-      // ModeWithSwordRain, once AppearSwordRain's casting ends
-      timers.push(battle.after(BURST_CAST, (/** @type {Battle} */ b) => {
+      timers.push(battle.after(FIRST_STEP + S3_APPEAR_PRE, (/** @type {Battle} */ b) => { if (live()) appear(b); }, { owner: unit }));
+      timers.push(battle.after(FIRST_STEP + S3_APPEAR_PRE + S3_APPEAR_DELTA, (/** @type {Battle} */ b) => { if (live()) appear(b); }, { owner: unit }));
+      // ModeWithSwordRain, cast as AppearSwordRain's casting ends: its rain buff a frame later
+      timers.push(battle.after(FIRST_STEP + BURST_CAST + TICK, (/** @type {Battle} */ b) => {
         if (!live()) return;
         const r = b.every(Math.max(0.1, num(bb['texas2_s_3[sword].interval'], 1)), rain, { owner: unit });
         r.due = b.time + S3_RAIN_FIRST;
@@ -130,7 +137,7 @@ export default withDefaults({
     /** @type {KitSkill} */
     const skill = {
       // S2 / S3: the last step (`Duration` / ModeWithSwordRain, buffs of life `duration`) starts after the burst's casting
-      kind: 'duration', activateOnDeploy: true, duration: S1 ? dur : dur + BURST_CAST, spCost: 0, spType: 'none', trigger: 'NEVER',
+      kind: 'duration', activateOnDeploy: true, duration: S1 ? dur : BURST_CAST + TICK + dur, spCost: 0, spType: 'none', trigger: 'NEVER',
       mods: { atkPct: num(t0.atk, 0.2) + (S1 || S2 ? num(bb.atk) : 0) },
       // 德克萨斯传统's recast: the S3 opens on Start_3_2 instead of Start_3 (render: anims skill `variants`)
       castVariant: ({ reason }) => (reason === 'kill' ? 'recast' : null),
