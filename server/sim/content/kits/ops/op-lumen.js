@@ -62,7 +62,7 @@ function lumen(bb, chess, def) {
       },
     },
     // S2 沛霖 (2 charges): heal up to max_target allies of her range for heal_scale × ATK; cast with full charges ⇒
-    // also cleanse their 异常状态 (蓄力额外效果)
+    // also cleanse the 异常状态 of those (蓄力额外效果)
     skchr_lumen_2: {
       kind: instantKind(def),
       heal: true,
@@ -70,13 +70,15 @@ function lumen(bb, chess, def) {
         // cast with every charge stored (lumen_s_2_enhance_judge: CompareCharSkillAvailableCnt ≥ 2 before its
         // ClearCharacterSp empties the bar — data cast.spClear, skills.js _spend)
         const full = skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges;
-        const inj = battle.injuredAlliesInKeys(unit.rangeKeys, unit);
-        const abn = full ? abnormalAllies(battle, unit).filter((a) => !inj.includes(a)) : [];
-        skill.castPick = { full, tgts: inj.concat(abn).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2)))) };
+        // (its selector drops an ally at full HP, `_postFilter` 3 HP_RATIO_NOT_FULL_ASC, 异常状态 or not: the charged cast only
+        // purifies the ones it heals, lumen_s_2)
+        skill.castPick = { full, tgts: battle.injuredAlliesInKeys(unit.rangeKeys, unit).slice(0, Math.max(1, Math.floor(num(bb.max_target, 2)))) };
       },
       onStrike({ battle, unit, skill }) {
         const { full } = skill.castPick;
         const tgts = skill.castPick.tgts.filter((/** @type {Unit} */ t) => t.alive);
+        // (none of the allies it took left at the strike: the ability ends there, no heal — skills.js strikeNoTarget)
+        if (!tgts.length) { skill.strikeNoTarget(); return; }
         for (const t of tgts) {
           battle.heal(unit, t, unit.s.atk * num(bb.heal_scale, 1), { skillHeal: true });
           if (full) cleanse(battle, t);

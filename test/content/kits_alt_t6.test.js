@@ -954,6 +954,25 @@ test('6_14 流明 S2 沛霖: 2 charges; heals 2 allies for heal_scale × ATK; wi
   }
 });
 
+test('6_14 流明 S2 沛霖: an ally at full HP is never taken, 异常状态 or not — the charged cast purifies only the ones it heals', () => {
+  for (const id of both('chess_char_6_14')) {
+    const h = run({
+      defs: { chess: { a1: plain('a1', { stats: { maxHp: 1e5 } }), a2: plain('a2', { stats: { maxHp: 1e5 } }) } },
+      units: [U(id, 'skchr_lumen_2', 10, 3, { carryState: READY }), { chessId: 'a1', row: 10, col: 5 }, { chessId: 'a2', row: 11, col: 5 }],
+    });
+    const u = h.unit(id), a1 = h.unit('a1'), a2 = h.unit('a2');
+    h.step();
+    a1.hp = a1.s.maxHp * 0.3;
+    for (const a of [a1, a2]) h.b.applyStatus(a, 'stun', { duration: 30, force: true });
+    assert.ok(h.runUntil(() => started(h, u).length > 0, 5));
+    const t0 = started(h, u)[0].t;
+    h.strike(u);
+    assert.deepEqual(heals(h, u, (c) => c.t >= t0 && c.opts?.skillHeal).map((c) => c.target.id), [a1.id], 'its selector drops full HP (`_postFilter` HP_RATIO_NOT_FULL_ASC — docs/rules/sim.md 「타격 때 대상 없음」)');
+    assert.deepEqual([!!a1.findBuff('stun'), !!a2.findBuff('stun')], [false, true], 'only the healed one is purified');
+    done(h);
+  }
+});
+
 // =================================================================================================================
 // 6_15 仇白
 

@@ -305,13 +305,16 @@ export default {
       skills: {
         [S1]: {
           // data charges (maxChargeTime 2); the cast's OnAttack frame
-          onStrike({ battle, unit }) {
+          // (its targets are taken as the cast starts, `_selectTargetTiming` 0; it strikes with none of them left, `_allowNoTarget`)
+          onStart({ battle, unit, skill }) {
+            skill.castPick = [...battle.enemiesInKeys(unit.rangeKeys, unit, { ...unit.profile, hitSleep: true }), ...allGhosts(battle)];
+          },
+          onStrike({ battle, unit, skill }) {
             const st = stateOf(unit);
             const n = st.stars;
             st.stars = 0;
             const amount = unit.s.atk * num(b1.base_atk_scale) * (1 + num(b1.extra_atk_scale) * n);
-            const foes = battle.enemiesInKeys(unit.rangeKeys, unit, { ...unit.profile, hitSleep: true });
-            for (const e of [...foes, ...allGhosts(battle)]) {
+            for (const e of skill.castPick) {
               // the moment is the ability's `_hitEffects` (morphs_skill_01_hit_01): AbilityStandard.OnCastOnTarget plays it
               // without reading the damage result, so a dodged or shielded hit shows it too
               if (e.alive) battle.dealDamage(unit, e, { amount, type: 'arts', isSkill: true, ignoreSleep: true, tags: ['skill', 'morphs:s1'], moment: S1_MOMENT, momentOnVoid: true });

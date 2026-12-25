@@ -64,7 +64,8 @@ export default {
           onStart({ battle, unit, skill }) { skill.castPick = rangeFoes(battle, unit)[0] ?? null; },
           onStrike({ battle, unit, skill }) {
             const e = skill.castPick;
-            if (!e?.alive) return;
+            // (the enemy it took is gone before the strike: the ability ends there, no shell — skills.js strikeNoTarget)
+            if (!e?.alive) { skill.strikeNoTarget(); return; }
             const lucky = roll(battle, unit);
             const scale = num(b2.atk_scale, 1), def = num(b2.def), dur = num(b2.duration);
             // projectile_meteo_s2 (shot.skills[1]): from her muzzle to the enemy's hit point (shotPath; docs/rules/sim.md

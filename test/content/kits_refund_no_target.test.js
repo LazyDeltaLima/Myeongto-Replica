@@ -105,11 +105,12 @@ test('a skill ability without `_recoverSpIfNoTarget` and without `_allowNoTarget
   }
 });
 
-test('塞雷娅 S2, 见行者 S2, 灵知 S2 and 艾丽妮 S2: all the targets taken as the cast started are gone at the strike, the ability ends there — nothing done, no cost back', () => {
+test('塞雷娅 S2, 见行者 S2, 灵知 S2, 艾丽妮 S2, 莱恩哈特 S2 and 流明 S2: all the targets taken as the cast started are gone at the strike, the ability ends there — nothing done, no cost back', () => {
   const MSG = 'docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」 (the kit\'s onStrike asks SkillRuntime.strikeNoTarget)';
   const DIY = { slot: 'chess_char_5_diy1_a', charId: 'char_4009_irene', skillIndex: 1 };
-  for (const [unit, sid] of [[unitWith('skchr_demkni_2'), 'skchr_demkni_2'], [unitWith('skchr_forcer_2'), 'skchr_forcer_2'], [unitWith('skchr_gnosis_2'), 'skchr_gnosis_2'], [{ diy: DIY }, 'skchr_irene_2']]) {
-    const heals = sid === 'skchr_demkni_2';
+  for (const [unit, sid] of [[unitWith('skchr_demkni_2'), 'skchr_demkni_2'], [unitWith('skchr_forcer_2'), 'skchr_forcer_2'], [unitWith('skchr_gnosis_2'), 'skchr_gnosis_2'], [{ diy: DIY }, 'skchr_irene_2'],
+    [unitWith('skchr_lionhd_2'), 'skchr_lionhd_2'], [unitWith('skchr_lumen_2'), 'skchr_lumen_2']]) {
+    const heals = sid === 'skchr_demkni_2' || sid === 'skchr_lumen_2';
     const h = battle([{ uid: 1, ...unit, row: 10, col: 5 }, ...(heals ? [{ uid: 2, chessId: 'chess_char_3_12_a', row: 10, col: 6, skillIndex: 0 }] : [])]);
     const u = h.unit(1), e = heals ? h.unit(2) : h.spawn('dummy', { pos: [10, 6] });
     h.step();

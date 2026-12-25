@@ -113,6 +113,27 @@ test('S2 高爆弹头: one shell at atk_scale on every enemy within 1.2 of its t
   }
 });
 
+test('S2 高爆弹头: the enemy it took is gone before the strike — the ability ends there with its Skill state, no shell, the cost stays spent', () => {
+  for (const id of FORMS) {
+    const { h, u } = field(id, { skill: 1 });
+    const [t] = line(h, [6]);
+    h.run(0.2);
+    assert.deepEqual([u.skill.cast.mode, u.skill.cast.sel, u.skill.cast.noT, u.skill.cast.recSp], ['state', 0, false, false], `${id}: its cast record`);
+    u.lastAttackAt = h.b.time;
+    cast(u);
+    assert.ok(u.skill.castPick === t, `${id}: taken as the cast starts`);
+    const charges = u.skill.charges, until = u.skillStateUntil;
+    t.alive = false;
+    h.run(u.skill.castTiming().strike + 0.1);
+    assert.ok(until > h.b.time + 0.1, `${id}: its action would have lasted longer`);
+    assert.ok(u.skillStateUntil <= h.b.time && u.skill.nextCastAt <= h.b.time && !u.linkCast,
+      `${id}: the Skill state and the ability's cooldown end at the strike — docs/rules/sim.md 「스킬 능력이 시전 중이면 SP가 멈춘다」 「타격 때 대상 없음」`);
+    assert.equal(u.skill.charges, charges, `${id}: no cost back`);
+    assert.ok(!h.events.some((e) => e[0] === 'fx' && e[1] === 'kitHit' && e[4]?.k === 'meteo:shell'), `${id}: no shell`);
+    done(h);
+  }
+});
+
 test('real match path: her piece fights in a 规程 match', async () => {
   for (const id of FORMS) assert.equal((await realMatch(id, 'char_219_meteo')).skill.id, ACT3.chess[id].skill.skillId);
 });

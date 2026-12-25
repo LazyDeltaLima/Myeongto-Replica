@@ -5,6 +5,7 @@ import {
   num, tbb, grid, targetsInRange, whileDeployed, toggleBuff, resCut, alt, applyModuleRange, withDefaults,
 } from '../shared/tier4.js';
 /** @import { KitFns } from '../shared/tier1.js' */
+/** @import { Unit } from '../../../units.js' */
 
 export default withDefaults({
   // ===== 莱恩哈特 (splashcaster) S2 解构与爆破 — charges: 170 % arts to all in the wider range + RES −8 % for 6 s; 破片杀伤
@@ -20,7 +21,10 @@ export default withDefaults({
           targeting: g ? { rangeGrid: g } : undefined,
           onStart({ battle, unit, skill }) { skill.castPick = targetsInRange(battle, unit); },   // (`_selectTargetTiming` 0)
           onStrike({ battle, unit, skill }) {
-            for (const e of skill.castPick) {
+            const foes = skill.castPick.filter((/** @type {Unit} */ e) => e.alive);
+            // (none of the enemies it took left at the strike: the ability ends there, no blast — skills.js strikeNoTarget)
+            if (!foes.length) { skill.strikeNoTarget(); return; }
+            for (const e of foes) {
               if (!e.alive) continue;
               battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.7), type: 'arts', isSkill: true, tags: ['skill', 'burst'] });
               // 同名效果取最高: one RES cut per enemy (the strongest), never one per 莱恩哈特

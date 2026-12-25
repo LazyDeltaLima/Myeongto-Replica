@@ -207,6 +207,29 @@ test('S1 群星高高挂: 2 charges; her ATK × 500 % arts on every enemy of her
   }
 });
 
+test('S1 群星高高挂 takes its targets as the cast starts (`_selectTargetTiming` 0): one walking out before the strike is hit, one coming in is not; with none left it strikes all the same (`_allowNoTarget`)', () => {
+  const { h, u } = field({ skill: 0 });
+  const e = h.spawn('enemy_dummy', { pos: [10, 5] });
+  h.step();
+  u.skill.gainSp(999);
+  assert.ok(u.skill.activate('test'));
+  e.x = 9;
+  const late = h.spawn('enemy_dummy', { pos: [11, 5] });
+  h.run(u.skill.castTiming().strike + 0.1);
+  assert.deepEqual(byTag(h, u, 'morphs:s1').map((x) => x.target.id), [e.id], 'docs/rules/sim.md 「타격 때 대상 없음」: the ones of the cast start');
+  late.alive = false;
+  e.alive = false;
+  h.run(4);
+  u.skill.gainSp(999);
+  u.mem.morphs.stars = 3;
+  const n = fxOf(h, 'aoe').length;
+  assert.ok(u.skill.activate('test'));
+  const until = u.skillStateUntil;
+  h.run(u.skill.castTiming().strike + 0.1);
+  assert.deepEqual([u.mem.morphs.stars, fxOf(h, 'aoe').length - n, u.skillStateUntil], [0, 1, until], 'nobody: the stars spent, the cast goes on');
+  done(h);
+});
+
 test('碰碰撞圆舞曲: a 卡尔顿 knocked out rushes at an enemy on the x-1 around it — her ATK × 14 % / 19 % arts every 0.1 s for 0.5 s; her 卡尔顿\'s damage and those ticks give 穿透 stacks: her damage ignores 1 / 1.2 RES each (≤ 18)', () => {
   for (const [tier, elite, mod] of [[5, false, null], [6, true, X]]) {
     const t1 = { ...formOf(tier, elite).talents[1].bb, ...(mod ? modOf(tier, mod).talentChanges[0].bb : {}) };
