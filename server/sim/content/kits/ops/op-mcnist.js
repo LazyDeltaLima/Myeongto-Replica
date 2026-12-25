@@ -275,13 +275,14 @@ export default {
           mods: { batPct: batMod(b1.base_attack_time, chess) },
           attack: {
             atkScale: s1Scale, splashRadius: s1Radius,
-            // the four strikes after the impact's, from the impact point (the target dead meanwhile: where it was)
+            // the four strikes after the impact's, from the impact point (the target dead meanwhile: where it was) — of the one projectile, lying
+            // where it reached (SelectorHitBehaviour `interval` / `times`): its bank is its REACH, sounded with the first strike, and it has no HIT's
             onHit({ battle, unit, x, y }) {
               const atk = unit.s.atk;
               for (let i = 1; i < s1Times; i++) {
                 battle.after(s1Iv * i, () => {
                   for (const e of battle.foesInColliderRadius(x, y, s1Radius)) {
-                    if (e.alive) battle.dealDamage(unit, e, { amount: atk * s1Scale, type: 'phys', isAttack: true, isSplash: true, isSkill: true, tags: ['skill', 'mcnist:cluster'] });
+                    if (e.alive) battle.dealDamage(unit, e, { amount: atk * s1Scale, type: 'phys', isAttack: true, isSplash: true, isSkill: true, tags: ['skill', 'mcnist:cluster'], k: [] });
                   }
                 }, { owner: unit });
               }

@@ -102,7 +102,7 @@ function kjeraRelease(bb) {
           coldRoll(battle, unit, t);
           battle.dealDamage(unit, t, {
             amount: unit.s.atk * unit.s.atkScaleMul * scale, type: 'arts',
-            isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG],
+            isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG], k: [],   // its HIT: the fx `drone`
           });
         }
         // their own release, after the hits (a drone placed now first hits in the next step, as one her attack places)

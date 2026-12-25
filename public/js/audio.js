@@ -408,7 +408,7 @@ const IMPACT_WINDOW_MS = 2500;
  * An attack that struck: `def` / `id` its unit, `at` its 'atk' (real ms), `mode` the skill mode it was made in, `sw` its swing
  * (_swingOf; none: a unit without attack cues), `spell` a later spell of a cast, `talent` a talent's own attack.
  * `esk` the enemy skill (lower-case ability) whose cast that swing was.
- * @typedef {{ id: unknown, def: string, at: number, mode: number | null, sw?: any, spell?: boolean, talent?: boolean, esk?: string }} Shot (any: data read field by field)
+ * @typedef {{ id: unknown, def: string, at: number, mode: number | null, sw?: any, spell?: boolean, talent?: boolean, esk?: string, reachAt?: number, reachSplash?: boolean }} Shot (any: data read field by field)
  */
 /** The numbered attacks remembered (trackAttack): a second or two of the busiest 8-player field, and the slowest shot's flight. */
 const ATTACKS_KEPT = 2048;
@@ -2499,7 +2499,13 @@ export class AudioManager {
                 this._swingCues(au, sw, 'd', sw.h++, (c) => !c.r);
                 if (au.lastChainAt !== now) { au.lastChainAt = now; this._swingCues(au, sw, 'c'); }
               } else if (sw) {
-                if (!this._swingCues(au, sw, 'd', sw.h++) && !ks.length && !shotHit(sw)) this._strikeSkillImpact(au, sw, e[1], now);
+                // a projectile's REACH sounds once, as it reaches (Projectile.OnProjectileReached), its HIT on each unit it strikes: the
+                // attack's hit on a unit it was not aimed at (a splash, an aftershock) sounds no REACH after the shot's own
+                const again = rec?.reachAt != null && (!own || (!!rec.reachSplash && rec.reachAt === now));
+                let reach = false;
+                const played = this._swingCues(au, sw, 'd', sw.h++, (c) => { if (c.r) reach = true; return !c.r || !again; });
+                if (rec && reach && !again) { rec.reachAt = now; rec.reachSplash = !own; }
+                if (!played && !reach && !ks.length && !shotHit(sw)) this._strikeSkillImpact(au, sw, e[1], now);
               }
               else if (own) this.unit(au.def, 'hit', `h${e[1]}`, undefined, own.mode);
             // (damage of its own at the moment one of its attacks hits rides on that hit — a module's, a talent's buff, a kit's splash of

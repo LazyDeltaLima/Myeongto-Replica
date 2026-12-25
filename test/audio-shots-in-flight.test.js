@@ -8,11 +8,11 @@ import assert from 'node:assert/strict';
 
 import { AudioManager } from '../public/js/audio.js';
 import { makeBattle, enemyRec } from './helpers/battleHarness.js';
-import { onBattleClock, readData } from './helpers/audio-sweep.js';
+import { onBattleClock, readData, sweepBattle, sweepCases } from './helpers/audio-sweep.js';
 
 const MANIFEST = readData('assets.json');
 const name = (u) => String(u).split('/').pop().replace(/\.\w+$/, '');
-const HORN = 'char_4039_horn', GNOSIS = 'char_206_gnosis', LUMEN = 'char_4042_lumen', PTILO = 'char_128_plosis', LEIZI = 'char_306_leizi', CHEN3 = 'char_1050_chen3', NARANT = 'char_4138_narant';
+const HORN = 'char_4039_horn', GNOSIS = 'char_206_gnosis', LUMEN = 'char_4042_lumen', PTILO = 'char_128_plosis', LEIZI = 'char_306_leizi', CHEN3 = 'char_1050_chen3', NARANT = 'char_4138_narant', SKYFIRE = 'char_180_amgoat';
 
 function manager(units) {
   const a = new AudioManager({ win: null, getManifest: () => MANIFEST, random: () => 0 });
@@ -79,6 +79,40 @@ describe('the impacts of shots in flight', () => {
     tick(0.55);
     assert.deepEqual(heard(dmg(8, 1, 1)), hit, 'another unit on the way back, 25 ms later');
     assert.notDeepEqual(heard(dmg(9, 1, 2)), hit, 'the normal attack has its own');
+  }));
+
+  test('a shot\'s REACH sounds once, whichever of the units it strikes comes first; its next shot\'s again', () => onBattleClock((tick) => {
+    // 스카이파이어: ON_PROJECTILE_REACH alone, so a splash on three enemies is one sound (Projectile.OnProjectileReached)
+    const { heard } = manager([op(1, SKYFIRE, 1), foe(7), foe(8), foe(9)]);
+    let t = 0, n = 0;
+    for (const order of [[9, 8, 7], [8, 9, 7]]) {
+      tick(t += 2);
+      heard(['swing', 1, 0.3, 'bolt'], atk(1, 9, 'bolt', ++n));
+      tick(t += 0.5);
+      assert.equal(heard(...order.map((x) => dmg(x, 1, n))).length, 1, `struck in the order ${order}`);
+      tick(t += 0.5);
+      assert.deepEqual(heard(dmg(8, 1, n)), [], 'a later strike of the same projectile');
+    }
+    heard(['swing', 1, 0.3, 'bolt'], atk(1, 9, 'bolt', ++n), atk(1, 8, 'bolt', n));
+    assert.equal(heard(dmg(9, 1, n), dmg(8, 1, n)).length, 2, 'two aimed shots of one attack: each its own REACH');
+  }));
+
+  test('a battle: 机械师 S1 sounds its projectile\'s REACH once an attack, though it strikes five times', () => onBattleClock((tick) => {
+    const { h, u, a } = sweepBattle(sweepCases().find((c) => c.label === 'char_4230_mcnist S1'), MANIFEST);
+    let t = 0, reach = 0, strikes = 0;
+    const attacks = new Set();
+    a._play = (url) => { if (name(url) === 'p_imp_megnrlg_d') reach++; };
+    u.skill.gainSp(999);
+    for (let i = 0; i < Math.round(9 / h.b.dt); i++) {
+      h.step();
+      tick(t += h.b.dt);
+      a.ctx.currentTime = t;
+      const ev = h.events.splice(0);
+      for (const e of ev) if (e[0] === 'dmg' && e[5] === u.id && attacks.size <= 3) { if (e[10] != null) attacks.add(e[10]); else strikes++; }
+      a.handleBattleEvents(ev);
+    }
+    assert.ok(attacks.size >= 3 && strikes >= 24, `${attacks.size} attacks, ${strikes} later strikes`);
+    assert.equal(reach, 3, 'three bullets');
   }));
 
   test('a chain bounce leaves another shooter\'s shot at that enemy its impact', () => onBattleClock((tick) => {

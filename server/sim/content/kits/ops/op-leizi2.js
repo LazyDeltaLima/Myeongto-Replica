@@ -207,7 +207,7 @@ export default {
           if (!e.alive) continue;
           // (the thunder ability's `_activeBuffs` leizi2_t_1[buff_start], `force_not_combat` under 追责: before the damage)
           if (accuse && num(t1.not_combat) > 0) battle.applyStatus(e, 'tremble', { duration: num(t1.not_combat), source: unit });
-          battle.dealDamage(unit, e, { amount: unit.s.atk * scale * unit.s.atkScaleMul, type: 'arts', tags: ['talent', accuse ? 'leizi2:accuse' : 'leizi2:thunder'] });
+          battle.dealDamage(unit, e, { amount: unit.s.atk * scale * unit.s.atkScaleMul, type: 'arts', tags: ['talent', accuse ? 'leizi2:accuse' : 'leizi2:thunder'], k: [] });   // (no HIT bank: its STOP, the fx above)
         }
       }, { owner: unit });
     };

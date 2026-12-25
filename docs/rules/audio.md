@@ -419,13 +419,20 @@
     공격의 HIT을 낸다. 전에는 대상과 시각으로 짐작했다: 처음에는 대상마다 마지막 공격 하나만 기억해 탄이 다른 공격에 착탄음을 뺏겼고, 번호가 없던 동안은 아래 둘이 남아 있었다.
     - 번호 없는 피해는 키트·버프의 것이라 나는 중인 탄의 착탄음을 가져가지 않는다(쉐라·클릭 S2 드론, 모피어스 S3, 리드 더 플레임 섀도우 S2 화염구 — 화염구는 이제 자기 `p_imp_firespear_d`).
       같은 순간에 그 유닛의 공격이 맞았으면 그 타격에 딸린 피해로 보아 소리가 없고, 아니면 스킬 자체 피해의 대체음이다.
+    - 스킬 자체에 착탄 뱅크(`kd`)가 없으면 그 대체음은 모드 공격의 착탄음이라 남의 소리다. 그런 피해는 키트가 제 소리를 `k`로 이름 댄다(없으면 `[]`). 2026-12-26에 훑어 `[]`로 고친 것: 쉐라 S2 드론(HIT은 키트 fx `drone`이
+      냄), 메커니스트 S1의 둘째~다섯째 타격, 레이즈 더 썬더브링어의 낙뢰(뱅크는 STOP뿐 — fx `lightning`), 아로마 S2의 착지 피해(`aroma_s_2`의 피해 노드라 HIT 없음). 남은 것은 클릭 S2 드론 하나다(제 HIT
+      `p_atk_camclickfunnel_n`의 파일을 아직 안 받음 — 시험의 `BORROWED`).
+    - **REACH는 투사체마다 한 번** (2026-12-26, 공식 클라에서 확인: `Projectile.OnProjectileReached`가 처음 닿을 때만 `ON_PROJECTILE_REACH`를 냄): 매니페스트의 `r` 큐는 그 공격이 겨눈 대상에 맞을 때 내고,
+      같은 공격이 스플래시로 맞힌 다른 유닛이나 여진에서는 다시 내지 않는다(HIT은 맞은 유닛마다 그대로). 전에는 한 번에 셋을 맞히면 셋이 겹쳐 났다: 메커니스트 S1, 메테오라이트 S1, W, 켈시 에스페란타 S2, 위디 S2,
+      그레이 더 라이트닝베어러(여진 때도), 로즈몬티스 S2(여진 `projectile_chr_rosmon_s2_after_shock`은 뱅크 없음). 메커니스트 S1의 다섯 타격은 `projectile_chr_mcnist_s1` 하나가 닿은 자리에서 0.2초마다 치는
+      것(`SelectorHitBehaviour` `interval`·`times`)이라 소리는 공격마다 한 번이다.
     - 0.12초 안에 이어지는 타격도 난다: 나란투야 S2의 되돌아오는 부메랑이 다른 적을 맞힐 때(전에는 `SKILL_HIT_GAP_MS`에 걸려 무음), 레싱 S2의 둘째 타격, 투척수의 여진. 여진은 규칙으로는 그 공격의
       피해가 아니라서 `attackId` 대신 화면·소리에만 쓰는 `hitOf`로 번호를 댄다(`professions.js bombarder`).
     - 버프 그래프의 피해 노드(`noCalc`: `DamageViaAttr` 따위 — 치우바이·라플란드·실버애쉬·쏜즈·프로스트리프의 모듈·재능 추가 피해)는 능력도 투사체도 아니라 HIT이 없다: 시뮬이 제 소리 없음(`[]`)으로 보낸다(`damage.js unnamedSound`).
     - 연쇄의 튕김은 쏜 유닛이 이름 댄 피해만 받는다(`chainStruck` `by`). 키트가 스스로 내는 연쇄(`op-halo2.js`)는 번호가 없어 같은 순간에 맞은 자기 탄의 소리를 쓴다.
     - 키트가 스스로 낸 번호 없는 `'atk'`(폭격 드론 따위)만 예전처럼 대상으로 짝짓는다: 이름 댄 공격자가 그 대상에 쏜 가장 오래된 것(`aimedAttacks`, 치료는 `aimedHeals`), 번호 없는 피해끼리.
     - 키트가 공격의 타격을 스스로 줄 때는 피해에 그 공격의 `attackId`(규칙이 그 번호를 보면 안 되면 `hitOf`)를 넘길 것. SkillSpec `attack.onHit`의 ctx에 `attackId`가 있다. 빠뜨린 것은 아래 훑기의 `UNNUMBERED`가 잡는다.
-    재발 방지: `test/audio-shots-in-flight.test.js`, `test/sim/attack-number-events.test.js`, `test/audio-impact-sweep.test.js`(`UNNUMBERED`), `test/audio-diy-pick-sounds.test.js` 「the 打字机 sounds its own impact」. [화면 미확인]
+    재발 방지: `test/audio-shots-in-flight.test.js`, `test/sim/attack-number-events.test.js`, `test/audio-impact-sweep.test.js`(`UNNUMBERED`, `BORROWED`), `test/audio-diy-pick-sounds.test.js` 「the 打字机 sounds its own impact」. [화면 미확인]
   - **무출처 피해** (2026-12-11): 'dmg'의 공격자 칸이 null인 피해(원소 폭발·주기 피해·처형)는 능력의 HIT이 아니라서 착탄음이 없고, 다른 유닛의 공격이 곧 낼 착탄음도 가져가지 않는다(전에는 그
     대상을 겨눈 공격의 착탄음을 피해가 먼저 내고 진짜 타격은 무음이었다 — 모피어스 S2·S3이 자기 피해를 옮길 때 착탄음의 3분의 1쯤을 잃음). 예외는 제국 아틸러리 타게티어 포탄뿐(떨어지는 순간의 피해가 포탄의 HIT). 재발 방지: 같은 파일.
   - 지연 ÷ 배속: `audio.setGameSpeed(x)`가 있으면 그 값, 없으면 휘두름 → 첫 타격의 실제 간격으로 잰 값, 그것도 없으면 전투 기본 배속 2(`SnapshotBuffer` 기본값).

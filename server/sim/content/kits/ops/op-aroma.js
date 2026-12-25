@@ -65,7 +65,7 @@ export default withDefaults({
             if (e.findBuff('levitate')) continue;
             floating.delete(id);
             if (S2 && unit.alive && unit.deployed && skillActive(unit) && bodyInRange(e, keySet(unit))) {
-              battle.dealDamage(unit, e, { amount: unit.s.atk * land, type: 'arts', isSkill: true, tags: ['skill', 'landing'] });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * land, type: 'arts', isSkill: true, tags: ['skill', 'landing'], k: [] });   // (aroma_s_2's damage node: no HIT)
               battle.fx('splash', { x: e.x, y: e.y, id: e.id, src: unit.id });
             }
           }
