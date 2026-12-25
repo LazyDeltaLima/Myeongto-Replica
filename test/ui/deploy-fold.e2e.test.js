@@ -11,7 +11,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { launchBrowser, loadingScreenGone } from '../e2e/browser.mjs';
+import { launchBrowser, loadingScreenGone, openMock } from '../e2e/browser.mjs';
 import { SIDE_BY } from '../../public/js/render/projection.js';
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -126,7 +126,7 @@ describe('the shop folds while a piece is held and restores afterwards', { skip:
     await page.setViewport({ width: 1280, height: 720, hasTouch: true });
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    await page.goto(`${base}/dev/game-mock.html?shot=1&phase=PREP`, { waitUntil: 'networkidle0', timeout: 60000 });
+    await openMock(page, `${base}/dev/game-mock.html?shot=1&phase=PREP`, { timeout: 60000 });
     await page.waitForFunction(() => globalThis.__SP_VIEW__?.raw?.stats?.().mode === 'prep', { timeout: 30000 });
     await loadingScreenGone(page);
     await sleep(1500);

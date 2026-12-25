@@ -3314,6 +3314,10 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
   `visibility: hidden`(돌아오면 바로 보임). `pointer-events: none`만으로는 Windows Chrome이 흐려진 원판을 눌러 맹약 창이 열렸다.
 - 함정: 화면에서 흐리게 숨기는 층(opacity 0)은 `pointer-events: none`만 믿지 말고 흐림이 끝난 뒤 `visibility: hidden`을 함께 준다(위 #892).
 - 재발 방지: `test/ui/pen-hidden-hud.e2e.test.js`(CSS 검사는 늘, 두 렌더러의 실제 클릭은 SP_E2E).
+- **적 웨이브 미리보기와 정찰**(2026-12-25): 미리보기를 연 채로 카메라가 다른 보드에 들어가면 미리보기는 닫힌다(`screens/game.js setCam`). 예외는
+  미리보기를 **연 바로 그 보드**(`penRef.over`: 정찰하는 필드 id, 자기 정비 보드는 null)가 들어올 때다. 정찰을 시작하면 배너가 먼저 뜨고 보드는 `g.watch` 답으로
+  늦게 오며, 정찰한 팀원의 보드·대기열·효과가 바뀔 때마다 서버가 보드를 다시 보낸다(`Match._notifyPrepScouts`). 전에는 그때마다 미리보기가 저절로 닫혔다. 미리보기를
+  연 채로 다른 팀원을 보거나 「돌아가기」를 누르면 전처럼 닫히고 그 보드가 보인다. 재발 방지: `test/ui/mock.e2e.test.js` 「scouting a teammate in prep」(SP_E2E).
 - 받지 않음: 리더 순위 글자의 「文字大小」(upstream `fe5b2228`) — 우리 포크에는 글자 크기 설정이 없다(순위 창도 우리 것 `.bdmg`).
 - **전략 선택의 「범용형 전략」·「맹약형 전략」 머리**(관리자 결정 2026-11-15, 시안 A; upstream `042f47d3`·`7a52854a`, 공식 녹화 BV11NW869ELq 4부 0:28·
   BV13LWM6BEvY 1판 1:36): 규정 전략은 표 `bandType`이 GENERAL 44 / BONDRELEVANT 17이고 `sortId`가 GENERAL을 앞에 둔다. 전략 격자(`screens/bandDraft.js`

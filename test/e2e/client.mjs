@@ -7,7 +7,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchBrowser } from './browser.mjs';
+import { launchBrowser, loadingScreenGone } from './browser.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 export const OUT = path.join(ROOT, 'test/e2e/out');
@@ -482,6 +482,7 @@ export class Client {
    *  Waits (up to 2.5 s) until the piece is drawn and holds still: a piece bought this frame has no rect yet, and one still
    *  sliding to its tile (0.22 s) would be grabbed over a neighbouring tile — picking is by the tile under the pointer. */
   async piecePoint(uid, at = 0.72) {
+    await loadingScreenGone(this.page); // it takes every press on the board while the field view still loads
     const read = () => this.page.evaluate((uid, at) => {
       const r = globalThis.__SP_VIEW__?.pieceScreenRect(uid);
       if (!r || !(r.width >= 4)) return null;

@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchBrowser } from '../e2e/browser.mjs';
+import { launchBrowser, openMock } from '../e2e/browser.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT = path.join(ROOT, 'test/e2e/out');
@@ -51,7 +51,7 @@ describe('机密商店: the same item twice (mock harness, headless Chrome)', { 
       const problems = [];
       page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
       page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-      await page.goto(`${base}/dev/game-mock.html?shot=1&phase=SP_DRAFT&variant=shop`, { waitUntil: 'networkidle0' });
+      await openMock(page, `${base}/dev/game-mock.html?shot=1&phase=SP_DRAFT&variant=shop`);
       await page.waitForSelector('.spov__grid .spcard', { timeout: 20000 });
       await sleep(600);
       // the teammate p4 has taken the first 变形同构体 (slot 0)

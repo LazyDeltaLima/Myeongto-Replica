@@ -41,6 +41,19 @@ export function loadingScreenGone(page, timeout = 60000) {
 }
 
 /**
+ * Open a page of the mock harness (public/dev/game-mock.html) and wait until its screen is up and the loading screen gone.
+ * Never `waitUntil: 'networkidle0'` on a page that draws: Chrome fires that event after 500 ms in which the main thread was
+ * free as well (every task's length is added to the wait), so once the render loop fills a busy machine's frames it never
+ * comes, with the last request long answered. Nor a count of the requests: the engine goes on preloading effects behind the
+ * screen for as long as it takes.
+ */
+export async function openMock(page, url, { timeout = 30000 } = {}) {
+  await page.goto(url, { waitUntil: 'load', timeout });
+  await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)'), { timeout });
+  await loadingScreenGone(page, 20000).catch(() => {}); // BATTLE_CHECK keeps it up on purpose
+}
+
+/**
  * A local file's path as the browser sees it, for `uploadFile`. The Windows Chrome the WSL wrapper starts
  * (test/helpers/wsl-windows-chrome.sh) cannot open a WSL path: it needs the path `wslpath -w` gives.
  */

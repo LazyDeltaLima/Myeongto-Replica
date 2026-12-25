@@ -555,7 +555,7 @@ function MatchScreen() {
     ...placementRecords(data, priv), // the Chinese rule records whatever the language: the 高台 trait check (upstream #676)
     getToken: gd.token, getItem: gd.item, getEffect: gd.effect,
   }), [priv, pub?.stageId, editable, gd.ready, deployField]);
-  const liveNow = { pub, priv, field, editable, hasPersonalChoice, placeCtx, watching, watchWho, home, myId, alive, spectator, detail, drawer, bondOpen, emoteOpen, settingsOpen, exitOpen, drag, facing, sel, selBusy, pen, tileTip, collapsedNow: collapsed, canPause: false, paused, cap: lpCap };
+  const liveNow = { pub, priv, field, editable, hasPersonalChoice, placeCtx, watching, watchingOther, watchWho, home, myId, alive, spectator, detail, drawer, bondOpen, emoteOpen, settingsOpen, exitOpen, drag, facing, sel, selBusy, pen, tileTip, collapsedNow: collapsed, canPause: false, paused, cap: lpCap };
   live.current = /** @type {LiveNow} */ (liveNow);
 
   // ---- camera: every request goes through setCam, which remembers it for the pen's way back -----------------------
@@ -567,7 +567,8 @@ function MatchScreen() {
   const prepCamKey = `${prepCam.kind}:${prepCam.opts.side}`;
   const prepCamSeen = useRef(prepCamKey);                // the prep camera last requested
   const camRef = useRef(/** @type {{ kind: string, opts: Record<string, unknown> }} */ ({ kind: 'prep', opts: { rect: { ...GEO.NORMAL_RECT }, side: 'L' } }));
-  const penRef = useRef({ on: false, collapsed: false });
+  // `over`: the board the pen was opened over — a watched field's id, null for the own prep board
+  const penRef = useRef({ on: false, collapsed: false, over: /** @type {string | null} */ (null) });
   // 准备就绪 folds the shop bar, cancelling it unfolds the bar again (GitHub #138; gameLogic readyShopFold): the board is set,
   // the fight is what to look at — the board camera follows the fold like a hand-made one (the effect below). Inside the pen
   // the bar is folded for itself: the state it returns to is the one that changes. The official 접기 상자 (shop art) is the
@@ -582,11 +583,15 @@ function MatchScreen() {
     else setCollapsed(change === 'fold');
   }, [phase, pub?.round, priv?.ready, !!priv, alive, watchingOther]);
   const cancelFacingRef = useRef(() => {});
-  const setCam = useCallback((/** @type {string} */ kind, /** @type {Record<string, unknown> | undefined} */ opts) => {
+  /** `board`: the board this camera enters (as `penRef.over`), undefined for a camera move on the board already shown. */
+  const setCam = useCallback((/** @type {string} */ kind, /** @type {Record<string, unknown> | undefined} */ opts, /** @type {string | null | undefined} */ board = undefined) => {
     // what the camera frames, for the way back from the pen and the next comparison; not how this flight goes
     const { ms: _ms, turnMs: _turnMs, instant: _instant, ...framing } = opts || {};
     camRef.current = { kind, opts: framing };
     setCamKind(kind);
+    // the pen opened over this very board stays: the board arrives after the press (g.watch's answer), or is sent again
+    // (every change of a scouted teammate's board); any other board closes it (docs/rules/ui.md 「적 웨이브 미리보기와 정찰」)
+    if (penRef.current.on && board !== undefined && penRef.current.over === board) { view?.setCamera('pen', { side: framing.side || 'L' }); return; }
     if (penRef.current.on) { penRef.current.on = false; setPen(false); setCollapsed(penRef.current.collapsed); }
     view?.setCamera(kind, opts);
   }, [view]);
@@ -606,6 +611,7 @@ function MatchScreen() {
       if (L.facing) return;
       P.on = true;
       P.collapsed = L.collapsedNow;
+      P.over = L.watchingOther ? L.watching : null;
       setPen(true);
       setSel(null);
       setDrawer(null);                                   // the pen replaces the list
@@ -722,7 +728,7 @@ function MatchScreen() {
         // an m.field that arrives during prep (the upcoming battle) is a new object and will be entered
         staleFieldRef.current = field;
         const pc = prepCameraFor(pub, myId, shopFolded);
-        setCam(pc.kind, pc.opts);
+        setCam(pc.kind, pc.opts, null);
         prepCamSeen.current = prepCamKey;
         viewModeRef.current = 'prep';
         lastFieldRef.current = null;
@@ -781,7 +787,7 @@ function MatchScreen() {
     const lone = kind === 'boss' && members.length === 1;
     setCam(kind, lone ? { rect: field.rect, side, half: true }
       : kind === 'unite' ? layerCamera(field, 'ALL', side)
-        : { rect: field.rect, side, ...(field.prep ? { shop: false } : {}) });
+        : { rect: field.rect, side, ...(field.prep ? { shop: false } : {}) }, field.prep ? field.fieldId : undefined);
     audio.setFieldUnits(field.units);
     if (early && early.length) {
       // replay state-bearing events only (a burst of stale hit sparks / damage numbers would look wrong)

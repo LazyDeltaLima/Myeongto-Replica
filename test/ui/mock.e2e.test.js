@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchBrowser, loadingScreenGone } from '../e2e/browser.mjs';
+import { launchBrowser, openMock } from '../e2e/browser.mjs';
 import { Client, aimedDrag, cameraSettled, wheelGeometry } from '../e2e/client.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -62,13 +62,13 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
     const page = await browser.newPage();
     await page.setViewport({ width: w, height: h });
     const problems = [];
-    page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
+    // a system-wide ad blocker (AdGuard on Windows) puts a script of its own into every page; its failures are not the page's
+    const injected = (url) => /^https?:\/\/local\.adguard\.org\//.test(url || '');
+    page.on('console', (m) => { if (m.type() === 'error' && !injected(m.location()?.url)) problems.push(`console: ${m.text()}`); });
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
-    page.on('requestfailed', (r) => { if (!/fonts\.(googleapis|gstatic)/.test(r.url()) && r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
+    page.on('requestfailed', (r) => { if (!injected(r.url()) && !/fonts\.(googleapis|gstatic)/.test(r.url()) && r.failure()?.errorText !== 'net::ERR_ABORTED') problems.push(`requestfailed: ${r.url()} ${r.failure()?.errorText}`); });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });
-    await page.goto(`${base}/dev/game-mock.html?shot=1&render=${render}&${query}`, { waitUntil: 'networkidle0' });
-    await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)'), { timeout: 15000 });
-    await loadingScreenGone(page, 20000).catch(() => {}); // BATTLE_CHECK keeps it up on purpose
+    await openMock(page, `${base}/dev/game-mock.html?shot=1&render=${render}&${query}`);
     await new Promise((r) => setTimeout(r, 900));
     return { page, problems };
   }
@@ -801,10 +801,19 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
       await rows[2].click();
       await sleep(250);
       if (await page.$('.team__ob')) await page.click('.team__ob');
-      await page.waitForSelector('.gm__watching', { timeout: 4000 });
-      await page.click('.enemybtn');
-      await page.waitForFunction(() => document.querySelector('.gm')?.dataset.camera === 'pen', { timeout: 3000 });
+      // 🔍▶▶ pressed in the frame the scouting begins, before g.watch's answer brings their board: the pen opens and stays
+      await page.waitForFunction(() => {
+        if (!document.querySelector('.gm__watching')) return false;
+        document.querySelector('.enemybtn').click();
+        return true;
+      }, { polling: 'raf', timeout: 4000 });
+      await page.waitForFunction(() => globalThis.__MOCK__.store.get().match.field?.prep === true, { timeout: 3000 });
       await sleep(300);
+      assert.equal(await camera(page), 'pen', 'their board arriving does not close the pen opened over it (docs/rules/ui.md 「적 웨이브 미리보기와 정찰」)');
+      // a change of their board sends it again (server Match._notifyPrepScouts)
+      await page.evaluate(() => { const { store } = globalThis.__MOCK__; const { field } = store.get().match; store.patch('match', { field: { ...field, units: field.units.slice(1) } }); });
+      await sleep(300);
+      assert.equal(await camera(page), 'pen', 'nor does a change of their board');
       const theirs = await page.evaluate(() => globalThis.__MOCK__.store.get().match.field.nextEnemies);
       const shown = await penKeys();
       assert.equal(shown.length, theirs.reduce((n, e) => n + e.count, 0), 'one figure per enemy of THEIR round');
@@ -815,7 +824,7 @@ describe('in-match UI (mock harness, headless Chrome)', { skip: !ENABLED && 'set
       await page.waitForFunction(() => document.querySelector('.gm')?.dataset.camera === 'prep', { timeout: 3000 });
       assert.ok(await page.$('.gm__watching'), 'still scouting the teammate');
       await page.click('.gm__watching button');
-      await page.waitForFunction(() => document.querySelector('.gm')?.dataset.camera === 'prep', { timeout: 3000 });
+      await page.waitForFunction(() => !document.querySelector('.gm__watching'), { timeout: 3000 });
       await page.click('.enemybtn');
       await page.waitForFunction(() => document.querySelector('.gm')?.dataset.camera === 'pen', { timeout: 3000 });
       await sleep(300);

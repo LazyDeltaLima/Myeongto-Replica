@@ -13,7 +13,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { launchBrowser, loadingScreenGone } from '../e2e/browser.mjs';
+import { launchBrowser, openMock } from '../e2e/browser.mjs';
 
 const CHROME = process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
@@ -112,9 +112,7 @@ describe('Korean line breaking (mock harness, headless Chrome)', { skip: !ENABLE
         const page = await browser.newPage();
         try {
           await page.setViewport({ width: w, height: h });
-          await page.goto(`${base}/dev/game-mock.html?shot=1&lang=ko&${query}`, { waitUntil: 'networkidle0' });
-          await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)'), { timeout: 15000 });
-          await loadingScreenGone(page, 20000).catch(() => {});
+          await openMock(page, `${base}/dev/game-mock.html?shot=1&lang=ko&${query}`);
           await page.evaluate(() => document.fonts.ready);
           await new Promise((r) => setTimeout(r, 900));
           assert.equal(await page.evaluate(() => getComputedStyle(document.body).overflowWrap), 'anywhere',
