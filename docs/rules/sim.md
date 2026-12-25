@@ -1673,7 +1673,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   - 자동 조작의 SEARCH·TAKE_DAMAGE(`_TrySearchTarget`)는 스킬이 준비됐을 때 **같은 트리거**로 찾는다: 공격 고리가 2틱 안에 찾았으면 그 패스는 거짓이고, 패스가 찾으면 공격 고리의 찾기가 그만큼 밀린다. 공격하지 않는 유닛(`NeverTrigger`)은 표시 범위를 주기 없이 찾는다.
   - 배치·등장·모드 전환은 트리거를 새로 붙여 바로 찾을 수 있다(`SelectorTrigger.Reset`).
   주기를 제 값으로 둔 공격 트리거는 없다(풀의 오퍼레이터·소환물·적 프리팹 전부 `_overrideSearchTargetTick` −1). 묶음 트리거(`GroupTrigger`)의 자식은 저마다 주기를 세지만, 못 찾는 동안 함께 찾으므로 하나로 센다. 구현: `server/sim/ai.js attackSearch`(유닛의 `atkSearchAt`) ← `updateAlly`·`enemyAttack`·`skills.js _searchTarget`.
-  키트가 `CastSkill`의 시전을 공격으로 그리는 경우(타자기 S2 복사)는 스킬 능력이 제 대상을 고르므로 주기를 안 탄다. 적 스킬의 트리거는 아직 이 주기를 안 센다. 전에는 매 틱 찾았다. 확인: `test/sim/attack-timing.test.js` 「searches every 3 ticks」. 재발 방지: 같은 시험.
+  키트가 `CastSkill`의 시전을 공격으로 그리는 경우(타자기 S2 복사)는 스킬 능력이 제 대상을 고르므로 주기를 안 탄다. 적 스킬의 트리거도 이 주기를 센다(아래 「적 스킬 = 일반 공격 차례」 트리거). 전에는 매 틱 찾았다. 확인: `test/sim/attack-timing.test.js` 「searches every 3 ticks」. 재발 방지: 같은 시험.
 - **쿨다운은 휘두름 시작에서 다시 건다**: `AbilityStandard.CastToTarget` → `m_cooldownTimer.Reset(true)`. 다음 휘두름은 쿨다운이 끝나고 지난 휘두름(후딜
   포함, `castLeft`)도 끝났을 때(`Character.States.AttackState.OnTick`: 공격 능력이 `isReady`일 때만). HALF_FRAME(`_CheckNeedResetCooldown`, 프리팹
   전부 1): 휘두름 길이 = 간격이면 끝에서 남은 쿨다운 반 프레임을 0으로 — 우리 틱 카운트다운은 두 값이 같은 틱에 시작해 같은 틱에 0이 되므로(1e-9 허용,
@@ -1773,8 +1773,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   적도 같다(`server/sim/ai.js enemyStrike`): 환불된 적은 남은 휘두름을 서 있지 않는다. 구현 `allyStrike`·`enemyStrike`의 `sw.noT`; `noT`는 추출기
   `tools/local-extract/attack_timing.py`가 프리팹에서 읽는다. 재발 방지: `test/sim/attack-timing.test.js` 「the target dies during the swing…」,
   `test/sim/feedback5-enemy-swing.test.js` 「the target dies during the swing…」.
-  [ASSUMED·미조사: 스킬 능력의 타격(`server/sim/skills.js`의 시전 단계·`fireReplacement`, 적 스킬의 `sel` 0 시전)은 아직 옛 규칙 — 대상이 없어도 시전이 끝까지
-  가고 스킬 상태·다음 시전 간격이 그대로다]
+  스킬 능력도 같다: 오퍼레이터는 아래 「스킬 능력이 시전 중이면 SP가 멈춘다」 타격 때 대상 없음, 적은 「적 스킬 = 일반 공격 차례」 타격 때 대상 없음.
 - **麻痹**: 타격 순간 `Enemy.CanDoAbilitySpellOn`이 PALSY로 거부 → `FinishIfNot(PALSY, false)`: 피해 없음, 쿨다운은 휘두름 시작부터 그대로(이전: 타격
   시각부터 간격 한 번 다시).
 - **휘두름 이벤트**: 휘두름을 시작하는 틱에 `['swing', unitId, windup, projKind]`(타격까지 게임 초, 그 타격 'atk'의 kind). 렌더는 이것으로 Spine 휘두름을
@@ -2103,6 +2102,19 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `enemySkillSlot`을 내고(docs/SIM.md 훅 표), `server/sim/content/enemies.js` `onSkillSlot`이 준비된 스킬(`cond` = 대상 조건, `canCast`)을 위 규칙대로 하나 골라 시전한다:
   일반 공격 쿨 = 간격 전체(또는 `resetMain`이면 시전 끝 + 간격/0), `castLeft` = 시전 길이(그동안 일반 공격 없음, 「不停止移动」이 아니면 서 있음), 스킬 쿨 =
   쿨 + 시전 길이.
+- **트리거** (2026-12-25, 공식 클라에서 확인 — `EnemySkill.CheckTrigger`·`CheckAvailable`, `Enemy.AttackWrapper.SearchTarget`, `Enemy.CombatWrapper._PickAbility`): 공격 차례가 되면 먼저 공격 트리거가
+  제 주기(3틱)로 대상을 찾고, 그다음 스킬을 우선순위 차례로 본다. 쓸 수 있는 스킬(쿨·침묵·SP·모드 — 우리 `avail`)만 트리거를 본다. 못 쓰는 스킬은 찾지 않아 주기도 안 쓴다.
+  - 제 트리거가 없는 스킬(자료 `skillCast.trig` `main`): 막히지 않은 적은 공격 트리거가 **그 틱에** 대상을 찾았을 때만, 막힌 적은 언제나.
+  - 찾는 트리거(`search` — `SelectorTrigger`, 그것을 묶은 `GroupTrigger`, `TileTrigger`): 스킬마다 제 주기 3틱으로 한 번(우리 `cond`), 못 찾아도 주기를 쓴다. 트리거가 묻지 않는 조건(막힘·SP·단계)을 `cond`에 적으면 못 찾은 셈이 되어 막힌 첫 틱의 시전이 일반 공격 뒤로 밀린다 — `avail`에 적는다(전선 개척자처럼).
+  - 찾지 않는 트리거(`always` — `AlwaysTrigger`·`BuffTrigger`·`LevelBranchTrigger`): 쓸 수 있으면 바로. `never`(`NeverTrigger`)는 공격 차례에 시전하지 않는다(버프의 `TriggerEnemySkill`만).
+  - 첫 스킬이 켜지면 우선순위가 같은 나머지도 보고 그 가운데 하나를 뽑는다: 막히지 않은 적은 주기와 상관없이 다시 찾고(강제), 막힌 적은 제 주기대로 한 번만 묻는다. 더 낮은 우선순위는 찾지 않는다.
+  전에는 공격이 준비된 틱마다 모든 스킬의 대상을 찾았고, 트리거가 없는 스킬(살비엔토 주교 퀸투스의 [붕괴]·[파도] 등)도 공격 범위에 아무도 없을 때 나갔다. 자료는 `attack_timing.py skill_trigger`가 프리팹에서 읽고, 모르는 모양이면 멈춘다.
+  구현 `ai.js enemyAttack`(찾은 결과 `found`)·`content/enemies.js onSkillSlot`. 재발 방지: `test/content/enemy-skill-trigger.test.js`.
+- **타격 때 대상 없음** (2026-12-25, 공식 클라에서 확인 — `AbilityStandard.DoOnHasNoTarget`, `EnemySkill._OnCastFinish`): 적 스킬의 능력도 타격 때 살아 있는 대상이 없고 대상 없음을 허용하지 않으면(자료 `skillCast…noT` 없음)
+  그 자리에서 끝난다. 끝난 까닭과 상관없이 그 스킬의 쿨다운이 **그때부터** 처음부터 다시 돌고, 쓴 SP는 돌려받지 않으며, 일반 공격의 쿨다운은 시전 시작에 건 간격 그대로다(`resetMain`이면 다시) — 일반 공격과 달리 환불이 없다.
+  끊긴 시전과 같은 끝이라 남은 시전만큼 서 있지 않는다. 키트의 타격이 `NO_TARGET`을 돌려주면 `enemies/helpers.js strikeOver`가 자료의 `noT`를 보고 끝낸다. '갑주를 베는 검'·'갑주를 부수는 해머'(`enemy_9014_acstma`·`enemy_9015_acstmb`)의 던지기는 대상을 시전 시작에 고르게 고쳤다.
+  전에는 시전이 끝까지 갔다. 아직 `NO_TARGET`을 돌려주지 않는 키트는 [추정]: 부패한 기사 `ChargeAttack`(칸을 치는지 대상을 치는지 안 읽음), '제국의 갑옷' `Appear`, 폭탄새 `boomb`, 검은 뿔의 루울 돌진, 래트킹 `Mark`, '즈자이' `CrossAttackMark`, 가상적: 관·가상적: 현의 연주(시전 끝을 우리 키트가 따로 센다) — 그 능력이나 끊긴 시전의 뒤처리를 아직 클라와 대조하지 않았다.
+  재발 방지: `test/content/enemy-skill-trigger.test.js`.
 - **침묵** (2026-12-13, 관리자 결정 2026-12-13 — 공식 클라에서 확인: `EnemySkill.CheckAvailable`은 `_ignoreSilence`가 아니면 `isSilencedOrStunned`를 본다): 적 스킬
   (프리팹 `Skills/<이름>`의 `EnemySkill`)을 침묵이 막는지는 도감 줄의 SILENCE 표시가 아니라 그 프리팹의 `_ignoreSilence`가 정한다. 추출이 읽어(`attack_timing.py
   SKILL_FIELDS` → `skillCast` `ignoreSil`) `content/enemies/helpers.js attach`가 프리팹을 읽은 스킬 능력의 `sil`을 거기서 둔다 — 키트는 스킬의 침묵을 적지 않는다.

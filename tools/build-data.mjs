@@ -3512,7 +3512,7 @@ function withSkillProjectiles(skills, P) {
 /**
  * How an enemy's skills are cast (tools/assets/local-attack-timing.json `enemies[…].skills`, tools/local-extract/
  * attack_timing.py) → enemies.json `skillCast` {skill name in lower case: { family, dur?, clip?, down?, up?, modeClips?, max?, time?, cd?,
- * cdKey?, chan?, times?, delta?, allEv?, hits?, resetMain?, waitFirst?, ignoreSil?, likeAttack? }}.
+ * cdKey?, chan?, times?, delta?, allEv?, hits?, resetMain?, waitFirst?, ignoreSil?, likeAttack?, trig?, sel?, noT? }}.
  * The client casts an enemy skill in place of a normal attack — at an attack slot, the skills first (the client's
  * `Enemy.AttackWrapper.SearchTarget` / `Cast`; `family` = its `_familyMask`, every skill of the mode has ATTACK and / or
  * COMBAT) — and restarts its cooldown as the cast ends (`EnemySkill._OnCastFinish`): `dur` = the clip of its animated
@@ -3586,6 +3586,9 @@ function enemySkillCast(ctx, manifest, spineId, key) {
       ...(dur > 0 && s.wait === 0 ? { wait: 0, ...(s.pre > 0 ? { pre: s.pre } : {}) } : {}),
       ...(Number.isFinite(s.time) ? { time: s.time } : {}),
       ...(s.time === 2 ? { cd: s.cd || 0 } : s.time === 3 ? { cdKey: s.cdKey || 'duration' } : {}),
+      // its targets taken as the cast starts (`_selectTargetTiming` 0, no `sel`) or at the strike, and whether a strike with
+      // none goes on (`noT`) or ends the cast there (content/enemies.js strikeEnds)
+      ...(s.sel ? { sel: s.sel } : {}), ...(s.noT ? { noT: 1 } : {}),
       // a MultiMeleeAttack / MultiRangedAttack: `times` spells after the first, `delta` s apart (× the cast's scale), or each
       // at the clip's next OnAttack event (`allEv`, `_waitAttackEventForAllAttacks`)
       // — with `allEv` the clip's OnAttack frames (`hits`, the first is `hit`) time them
@@ -3623,6 +3626,8 @@ function enemySkillCast(ctx, manifest, spineId, key) {
   for (const [name, s] of Object.entries(e.skills)) {
     out[name.toLowerCase()] = {
       family: s.family,
+      // what lets an attack slot cast it (attack_timing.py skill_trigger; content/enemies.js onSkillSlot)
+      ...(s.trig ? { trig: s.trig } : {}),
       ...castOf(name, s),
       ...(s.resetMain ? { resetMain: 1, waitFirst: s.waitFirst ? 1 : 0 } : {}),
       // `_ignoreSilence`: a silence (or a stun) does not hold it (EnemySkill.CheckAvailable); `_castLikeAttack`: its ability

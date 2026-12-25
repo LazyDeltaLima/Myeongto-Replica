@@ -420,7 +420,7 @@ function kitShellEater(ab) {
   return [{
     // its handbook line is SILENCE-flagged: silenced, no cast (EnemySkill.CheckAvailable)
     name: s0.name, cd: s0.cd, icd: s0.icd,
-    cond: (b, e, a) => !a.ate && !!shellNear(b, e.x, e.y, reach),
+    avail: (_b, _e, a) => !a.ate, cond: (b, e) => !!shellNear(b, e.x, e.y, reach),
     fire(b, e, a) {
       const sh = shellNear(b, e.x, e.y, reach);
       if (a.ate || !sh || !(len > 0)) return;

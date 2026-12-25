@@ -5,7 +5,7 @@ import { TICK, PROJECTILE_SPEEDS, ALLY_COLLIDER_RADIUS } from '../../constants.j
 import {
   num, T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, fieldAllies, byPriority, spawnChildren,
   setForm, expose, shoot, mode, remainingRoute,
-  attachShot, atMultiHits,
+  attachShot, atMultiHits, NO_TARGET,
 } from './helpers.js';
 import { enemyShot, enemyEnds } from '../../ai.js';
 import { BUFF_OF, enemyAura, allyAura, selfFear, skill, kitSelfFear, ep } from './archetypes.js';
@@ -99,6 +99,7 @@ function kitBlackCloud(ab, e) {
     }, { cond: (b, e2) => prey(b, e2).length > 0, atStrike: (b, e2, a) => {
       const list = /** @type {Unit[] | null} */ (a.prey) || [];
       a.prey = null;
+      if (!list.some((o) => o.alive)) { b.removeBuff(e2, 'ab:grabbing'); return NO_TARGET; }
       for (const o of list) {
         if (!o.alive) continue;
         b.addBuff(o, { key: 'ab:devoured', duration: dur, visible: true, flags: { bind: true, noMove: true, disarm: true } });
@@ -119,12 +120,13 @@ function kitBlackCloud(ab, e) {
       // Skill_2's event, each next `_triggerDelta` 0.3 × the clip's scale later (skillCast `delta`, atMultiHits), a cut cast
       // ending the rest (until 2026-12-13 all at once)
       atMultiHits(b, e2, f, () => {
-        const t = b.rng.pick(allTargets(b, e2));
-        if (!t) return;
+        const l = allTargets(b, e2);
+        if (!l.length) return NO_TARGET;
+        const t = b.rng.pick(l);
         b.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: 'fireWeapon' });
         shoot(b, e2, t, f.proj, (tt) => { if (tt && tt.alive) hurt(b, e2, tt, e2.s.atk * num(f.bb.atk_scale, 1), 'phys'); });
       }, { times: hits, atFirst: true });
-    }, { atStrike: true, cond: (b, e2) => (e2.mem.ab.ammo ?? 0) >= Math.max(1, num(f.sp, 1)) && allTargets(b, e2).length > 0 }),
+    }, { atStrike: true, avail: (_b, e2) => (e2.mem.ab.ammo ?? 0) >= Math.max(1, num(f.sp, 1)), cond: (b, e2) => allTargets(b, e2).length > 0 }),
   ];
 }
 

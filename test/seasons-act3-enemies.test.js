@@ -140,8 +140,8 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   // the clip lengths and OnAttack frames come from the models in data/assets.json — the web `spine` or, for the 17 only the
   // local client has, `spineLocal` (tools/build-data.mjs enemySpine): 假想敌：茧's Net plays Skill_1 (2.1 s), 矩兽's CombatAoe
   // strikes at its Attack clip's OnAttack frame
-  assert.deepEqual(E3.enemy_9035_acspider.skillCast.net, { family: 3, clip: 'Skill_1', dur: 2.1, hit: 1.033, max: 1, time: 1, ignoreSil: 1 });
-  assert.deepEqual(E3.enemy_2124_dyjsfg.skillCast.combataoe, { family: 2, clip: 'Attack', dur: 1.5, hit: 0.6, max: 1, time: 1 });
+  assert.deepEqual(E3.enemy_9035_acspider.skillCast.net, { family: 3, clip: 'Skill_1', dur: 2.1, hit: 1.033, max: 1, time: 1, sel: 1, ignoreSil: 1, trig: 'search' });
+  assert.deepEqual(E3.enemy_2124_dyjsfg.skillCast.combataoe, { family: 2, clip: 'Attack', dur: 1.5, hit: 0.6, max: 1, time: 1, noT: 1, trig: 'never' });
   assert.equal(E3.enemy_9035_acspider.attackAnim.dur, 1.9);
   const fresh = Object.keys(E3).filter((k) => !E0[k]);
   assert.ok(fresh.filter((k) => E3[k].skillCast).length >= 35);
@@ -1210,7 +1210,7 @@ test('萨卡兹子裔轰击者: its shell lies 4 s where it landed, then physica
 test('萨卡兹子裔责罚者: after 3 attacks (spCost 3) StunAttack is cast in place of the 4th — its Skill clip, and at its attack event its blocker and every unit touching its 1-tile circle take ATK and a 4 s stun; silenced, plain attacks', () => {
   const key = 'enemy_1362_dfat', s = E3[key].skills.find((x) => x.prefabKey === 'StunAttack');
   assert.deepEqual([s.spCost, s.bb.stun], [3, 4]);
-  assert.deepEqual(E3[key].skillCast.stunattack, { family: 3, clip: 'Skill', dur: 1.6, hit: 0.567, max: 1, time: 0 });
+  assert.deepEqual(E3[key].skillCast.stunattack, { family: 3, clip: 'Skill', dur: 1.6, hit: 0.567, max: 1, time: 0, trig: 'search' });
   const run = (silence) => {
     const { h, hits } = waveField([key], [{ chessId: 't_wall', row: 10, col: 6, uid: 1 }, { chessId: 't_wall', row: 11, col: 6, uid: 2 }, { chessId: 't_wall', row: 12, col: 6, uid: 3 }]);
     const e = blockedOn(h, key, h.unit(1));

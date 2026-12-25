@@ -2242,34 +2242,28 @@ function enemyAttack(b, e, dt) {
   const moves = !!(e.profile?.attackMoves ?? def.attackMoves);
   // the attack slot: the main attack ready (its cooldown over, the last swing or cast played out, no 麻痹震颤) — a ready
   // skill of the enemy is cast in its place before any normal attack is looked for (enemySkillSlot)
-  if (!barred && !e.swing && e.atkCd <= 0 && e.castLeft <= 0 && !(b.time < /** @type {number} */ (e.palsyUntil) - 1e-9) && enemySkillSlot(b, e)) {
-    return e.castLeft > 0 && !moves;
+  const open = !barred && !e.swing && e.atkCd <= 0 && e.castLeft <= 0 && !(b.time < /** @type {number} */ (e.palsyUntil) - 1e-9);
+  /** @type {Unit[]} what the attack trigger finds this tick — for its skills without a trigger and its normal attack alike */
+  let found = [];
+  if (open && !unarmed && dmgType !== 'heal') {
+    const { radius, reach, own } = enemyReach(e);
+    // its attack trigger searches every SEARCH_TARGET_TICKS only (attackSearch); a blocked one is in its COMBAT state, whose
+    // target is its blocker, not searched for (`Enemy.States.MoveState.OnTick`)
+    if ((e.blockedBy && !(radius > 0 && e.profile?.blockFree)) || attackSearch(b, e)) found = enemyTargets(e, attackTargets(b, e, radius, reach, own));
   }
+  if (open && enemySkillSlot(b, e, found.length > 0)) return e.castLeft > 0 && !moves;
   if (unarmed) return false;   // it never swings (a cast it started plays out: castLeft, atkStandUntil)
   if (dmgType === 'heal') { if (!barred && e.atkCd <= 0) enemyHeal(b, e, e.base.rangeRadius); return false; }
-  // applyWay MELEE enemies only ever hit their blocker, even when their data carries a rangeRadius (粉碎攻坚手 2.5,
-  // 宿主士兵 2.5, 深池伙友卫队 1.4 … — that radius belongs to their abilities/splash, handled by content).
-  // Content may flip it with `e.profile.melee = false`.
-  const melee = e.profile?.melee ?? def.applyWay === 'MELEE';
-  const radius = melee ? 0 : e.base.rangeRadius;
-  // the range circle takes an ally whose 0.25 collider touches it (PRTS 作战机制 §碰撞体积: 索敌 uses the colliders)
-  const reach = radius > 0 ? radius + ALLY_COLLIDER_RADIUS : 0;
-  // `e.profile.canTarget(ally)`: the enemy's own target rule (只攻击地面单位, 不会攻击飞行单位 …; content/enemies/*.js),
-  // applied to the candidates before the priority sort and the target count
-  const own = e.profile && typeof e.profile.canTarget === 'function' ? e.profile.canTarget : null;
+  const { radius, reach, own } = enemyReach(e);
   if (e.swing) {
     e.swing.left = attackCountdown(e.swing.left, dt);
     if (e.swing.left > 0) return !moves;   // the wind-up (GitHub #58): the enemy stands through it
     enemyStrike(b, e, radius, reach, own);
     return false;
   }
-  if (barred) return false;
-  if (e.atkCd > 0 || e.castLeft > 0) return false;   // the cooldown runs, or the last swing still plays out
-  if (b.time < /** @type {number} */ (e.palsyUntil) - 1e-9) return false;     // 麻痹震颤 (PALSY_STOP): no new attack
-  // its attack trigger searches every SEARCH_TARGET_TICKS only (attackSearch); a blocked one is in its COMBAT state, whose
-  // target is its blocker, not searched for (`Enemy.States.MoveState.OnTick`)
-  if ((!e.blockedBy || (radius > 0 && e.profile?.blockFree)) && !attackSearch(b, e)) return false;
-  const targets = enemyTargets(e, attackTargets(b, e, radius, reach, own));
+  // barred, the cooldown runs, the last swing still plays out, or 麻痹震颤 (PALSY_STOP): no new attack
+  if (!open) return false;
+  const targets = found;
   if (!targets.length) return false;                  // ready, nobody in reach: no swing
   if (!enemyBeforeAttack(b, e)) return false;         // its mode switched just before: no attack from the old one
   const t = attackTiming(e, TIMING);
@@ -2385,16 +2379,17 @@ export function enemyHasAttack(e) {
 /**
  * An attack slot of enemy `e` offered to its skills (the client's `Enemy.AttackWrapper.SearchTarget` → `Cast`, from the
  * MOVE state's `_SearchAttackTarget`; docs/rules/sim.md 「적 스킬 = 일반 공격 차례」): the `enemySkillSlot` hook
- * { enemy, cast } — content casts the skill it picks and sets `cast` { dur, atkCd }: the enemy plays the cast for `dur`
+ * { enemy, found, cast } — content casts the skill it picks and sets `cast` { dur, atkCd }: the enemy plays the cast for `dur`
  * s (it stands, no normal attack meanwhile: `castLeft`) and its main attack's cooldown is `atkCd` (the full interval
  * from now — `Cast` → `mainAttack.ResetCooldown(true)` — unless the skill restarts it as its cast ends). True = a skill
  * was cast in place of the normal attack.
- * @param {Battle} b @param {Unit} e
+ * `found`: whether the attack trigger found a target this tick — what a skill without a trigger of its own waits for.
+ * @param {Battle} b @param {Unit} e @param {boolean} found
  */
-function enemySkillSlot(b, e) {
+function enemySkillSlot(b, e, found) {
   if (!b._hooks.enemySkillSlot) return false;
-  /** @type {{ enemy: Unit, cast: { dur: number, atkCd?: number } | null }} */
-  const c = { enemy: e, cast: null };
+  /** @type {{ enemy: Unit, found: boolean, cast: { dur: number, atkCd?: number } | null }} */
+  const c = { enemy: e, found, cast: null };
   b.emit('enemySkillSlot', c);
   if (!c.cast) return false;
   const dur = c.cast.dur > 0 ? c.cast.dur : 0;
@@ -2412,6 +2407,24 @@ export function enemyCastStand(b, e, dur) {
   e.castLeft = dur;
   e.castSwing = false;
   if (dur > 0 && !(e.profile?.attackMoves ?? e.def.attackMoves)) e.atkStandUntil = Math.max(/** @type {number} */ (e.atkStandUntil), b.time + dur);
+}
+
+/**
+ * How far enemy `e`'s normal attack takes its targets: `radius` (0 = melee), `reach` (with the ally collider) and `own`.
+ * @param {Unit} e @returns {{ radius: number, reach: number, own: ((a: Unit) => boolean) | null }}
+ */
+function enemyReach(e) {
+  // applyWay MELEE enemies only ever hit their blocker, even when their data carries a rangeRadius (粉碎攻坚手 2.5,
+  // 宿主士兵 2.5, 深池伙友卫队 1.4 … — that radius belongs to their abilities/splash, handled by content).
+  // Content may flip it with `e.profile.melee = false`.
+  const melee = e.profile?.melee ?? e.def.applyWay === 'MELEE';
+  const radius = melee ? 0 : e.base.rangeRadius;
+  // the range circle takes an ally whose 0.25 collider touches it (PRTS 作战机制 §碰撞体积: 索敌 uses the colliders)
+  const reach = radius > 0 ? radius + ALLY_COLLIDER_RADIUS : 0;
+  // `e.profile.canTarget(ally)`: the enemy's own target rule (只攻击地面单位, 不会攻击飞行单位 …; content/enemies/*.js),
+  // applied to the candidates before the priority sort and the target count
+  const own = e.profile && typeof e.profile.canTarget === 'function' ? e.profile.canTarget : null;
+  return { radius, reach, own };
 }
 
 /**

@@ -37,7 +37,8 @@ function untilCast(h, e, name, max = 60) {
 }
 
 test('skillCast records the class of each skill\'s ability (attack_timing.py cast_fields)', () => {
-  const c = (k, n) => E[k].skillCast[n];
+  // (`trig`, `sel`, `noT` are what lets it cast and what a strike without a target does: enemy-skill-trigger.test.js)
+  const c = (k, n) => JSON.parse(JSON.stringify(E[k].skillCast[n], (f, v) => (f === 'trig' || f === 'sel' || f === 'noT' ? undefined : v)));
   assert.deepEqual(c('enemy_1502_crowns', 'blink'), { family: 2, kind: 'buff' });
   assert.deepEqual(c('enemy_9009_acfort', 'fireweapon').subs.map((s) => s.kind ?? s.clip), ['buff', 'Skill_2']);
   assert.equal(c('enemy_1275_dwlock_2', 'deatheye').kind, 'seq');

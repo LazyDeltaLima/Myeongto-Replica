@@ -867,6 +867,39 @@ SKILL_FIELDS = {'_familyMask': 'family', '_resetMainAbilityCdWhenCastEnd': 'rese
                 '_ignoreSilence': 'ignoreSil', '_castLikeAttack': 'likeAttack'}
 
 
+# the target triggers without a serialized field, by MonoScript PathID (the same in the EN and CN clients; told apart by
+# their skills: the first one's are cast by `TriggerEnemySkill` alone, the second's as soon as they are ready)
+FIELDLESS_TRIGGERS = {248012603862317511: 'never', -2995189732062982133: 'always'}
+
+
+def skill_trigger(d, by_pid, where):
+    """What an EnemySkill `d`'s `_trigger` makes of an attack slot (`EnemySkill.CheckTrigger`, docs/rules/sim.md 「적 스킬 = 일반
+    공격 차례」 트리거): 'main' = it has none (an unblocked enemy's: what the attack trigger found this tick; a blocked one's: always);
+    'search' = it searches, once every SEARCH_TARGET_TICKS (a SelectorTrigger, a TileTrigger, a GroupTrigger over one);
+    'always' = it searches nobody (an AlwaysTrigger, a BuffTrigger, a LevelBranchTrigger); 'never' = a NeverTrigger. Any other
+    shape, and a search period of its own, stop the run."""
+    pid = (d.get('_trigger') or {}).get('m_PathID')
+    if not pid:
+        return 'main'
+    trig = by_pid.get(pid)
+    f = {k for k in trig or {} if k.startswith('_') and k != '_metadata'}
+    if trig is not None and not f:
+        kind = FIELDLESS_TRIGGERS.get((trig.get('m_Script') or {}).get('m_PathID'))
+        if kind:
+            return kind
+    if '_minTargetNum' in f and trig.get('_overrideSearchTargetTick', -1) < 0:
+        return 'search'
+    if f == {'_minTileNum'}:
+        return 'search'
+    if f in ({'_buffKeys', '_checkType'}, {'_branchId', '_isLoop'}):
+        return 'always'
+    if '_triggers' in f:
+        kids = {skill_trigger({'_trigger': r}, by_pid, where) for r in trig['_triggers']}
+        if 'search' in kids and kids <= {'search', 'always'}:
+            return 'search'
+    raise SystemExit(f'{where}: a skill trigger this tool does not know: {sorted(f)}')
+
+
 def group_kind(d):
     """'seq' / 'par' / 'sel' for an AbilitySequenceGroup / AbilityParallelGroup / AbilitySelectableGroup MonoBehaviour, else None
     (told apart by a serialized field of each class)."""
@@ -913,6 +946,9 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
         blackboard's `_cooldownKey` → `cdKey`), `face` its facing flag as the attack's (ability), `proj` 1 when it waits for its projectile to vanish (RangedAttack
         `_waitForProjectileInvalid`; `projFin` 1 when it then sends the attack-finish event,
         `_fireAttackFinishWhenProjectileInvalid`);
+      `sel` = `_selectTargetTiming` (0 left out: the targets are taken as the cast starts), `noT` 1 when its strike goes on
+        with no target (`_allowNoTarget`, or an ability cast at its owner, with no target of its own): without it a strike
+        that finds nobody ends the cast (`AbilityStandard.DoOnHasNoTarget`);
       `kind` 'buff' — an ActiveBuffAbility (`wfc` 1 with `_waitForCasting`: it waits out its life time, else one tick before
         and one after its spell);
       `kind` 'seq' / 'par' / 'sel' — a group, `subs` = its children's records in `_abilities` order (a selectable
@@ -954,6 +990,10 @@ def cast_fields(d, by_pid, depth=0, by_go=None):
     # a MultiMeleeAttack / MultiRangedAttack: `times` / `delta` / `allEv` as the attack's (ability)
     if a:
         rec.update({k: a[k] for k in ('times', 'delta', 'allEv') if k in a})
+    if d.get('_selectTargetTiming'):
+        rec['sel'] = num(d['_selectTargetTiming'])
+    if d.get('_allowNoTarget') or '_selectTargetTiming' not in d:
+        rec['noT'] = 1
     if '_timeMode' in d:
         rec['time'] = num(d['_timeMode'])
         if rec['time'] == 2:
@@ -1060,6 +1100,7 @@ def enemy_skills(sub, modes, table=None):
         ds = by_gp[gp]
         s = next(d for d in ds if '_familyMask' in d)
         rec = {o: num(s[k]) if isinstance(s.get(k), (int, float)) else 0 for k, o in SKILL_FIELDS.items()}
+        rec['trig'] = skill_trigger(s, by_pid, gp)
         # the skill's ability: a group, an ActiveBuffAbility or an animated ability (cast_fields)
         raw = next((d for d in ds if isinstance(d, dict) and (group_kind(d) or is_buff_ability(d))), None) \
             or next((d for d in ds if isinstance(d, dict) and '_timeMode' in d), None)

@@ -117,7 +117,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK, BUFF_PRIO } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip } from './enemies/helpers.js';
+import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -131,7 +131,7 @@ import { BOUNTY_KITS } from './enemies/bounty.js';
 import { LEADER_KITS } from './enemies/leaders.js';
 import { grantAbilities } from './enemies/grants.js';
 import { hypot } from '../detmath.js';
-import { enemyHasAttack, enemyCastStand, interruptEnemyCast, palsyInterrupt, enemyTurnToward, enemyFaceFront } from '../ai.js';
+import { SEARCH_TARGET_TICKS, enemyHasAttack, enemyCastStand, interruptEnemyCast, palsyInterrupt, enemyTurnToward, enemyFaceFront } from '../ai.js';
 
 export {
   EROSION, EROSION_BURST, HUSK_REBIRTH, nthOf, abOf, attach, T, silenced, canCast, unbalancedNow, elem, hurt, shoot, attachShot, alliesInTiles,
@@ -139,7 +139,7 @@ export {
   remainingRoute, stayRoute, spawnChildren, stepToward, setHits, hitCount, isHitCount, setForm, lpLoss, expose,
   expectedFinal, absorbArts,
   // a skill's cast length and the frame of its effect (kept beside atCastEvent, which the kits time their parts with)
-  castLength, castStrikeAt, castView, multiHitTimes, multiHitsAt, atMultiHits,
+  castLength, castStrikeAt, castView, multiHitTimes, multiHitsAt, atMultiHits, strikeOver, NO_TARGET,
 } from './enemies/helpers.js';
 export { TRANSLATOR_CHANGE } from './enemies/leaders.js';
 export { BOMBD_RELEASE, BOMBD_POST_DELAY } from './enemies/fly.js';
@@ -176,7 +176,8 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  *   miss?: boolean, dur?: number, time?: number, cd?: number, cdKey?: string, max?: number, wait?: number, pre?: number,
  *   hit?: number, proj?: boolean, projFin?: boolean, chan?: ChanRec | null, chanBegin?: CastClip | null, chanLoop?: CastClip | null,
  *   chanEnd?: CastClip | null, resetMain?: boolean, waitFirst?: boolean, ignoreSil?: boolean, likeAttack?: boolean,
- *   times?: number, delta?: number, allEv?: boolean, hits?: number[] }} AbCastRec
+ *   times?: number, delta?: number, allEv?: boolean, hits?: number[], sel?: number, noT?: number | boolean,
+ *   trig?: 'main' | 'search' | 'always' | 'never' }} AbCastRec
  * @typedef {{ dur: number, hit?: number }} CastClip
  * A three-part channel (ThreePartChannelingAnimation: its loop clip, `wait` = `_waitForAttachFinishEvent`).
  * @typedef {{ [key: string]: unknown, loop?: unknown, wait?: boolean | number }} ChanRec
@@ -193,7 +194,8 @@ export { HOVER_KEYS, blinkForward } from './enemies/archetypes.js';
  *   faceTo?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   spawn?(b: Battle, e: Unit, a: EnemyAbility, ab: AbState): unknown,
  *   tick?(b: Battle, e: Unit, a: EnemyAbility, dt: number): unknown,
- *   cond?: ((b: Battle, e: Unit, a: EnemyAbility) => unknown) | null,
+ *   avail?: ((b: Battle, e: Unit, a: EnemyAbility) => unknown) | null,
+ *   cond?: ((b: Battle, e: Unit, a: EnemyAbility) => unknown) | null, searchAt?: number,
  *   fire?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   refresh?(b: Battle, e: Unit, a: EnemyAbility): unknown,
  *   liberate?(b: Battle, e: Unit, a: EnemyAbility, forced?: boolean): unknown,
@@ -385,7 +387,7 @@ function onTick(b, dt) {
         if (!(a.pause && a.pause(b, e))) a.left -= dt;
         // an attack-slot skill waits for its enemy's attack slot (skillSlot); the others fire on their own cooldown
         if (slotSkill(e, ab, a)) continue;
-        if (a.left <= 1e-9 && canCast(e, a.sil, b) && (!a.cond || safe(b, e, () => a.cond(b, e, a)))) {
+        if (a.left <= 1e-9 && canCast(e, a.sil, b) && (!a.avail || safe(b, e, () => a.avail(b, e, a))) && (!a.cond || safe(b, e, () => a.cond(b, e, a)))) {
           a.left = Math.max(TICK, a.cd);
           castSkill(b, e, a);
         }
@@ -438,15 +440,20 @@ function castSkill(b, e, a, k = null) {
   // it would a normal attack's strike (ai.js palsyInterrupt) — 假想敌：丛生's Critical
   const likeAttack = !!(k && a.atStrike && s && s.cast && s.cast.likeAttack);
   const spell = (/** @type {AbFn} */ fn) => (likeAttack && palsyInterrupt(b, e) ? null : run(fn));
+  // a plain `atStrike` whose ability takes its targets as the cast starts (no `sel`): the unit its `faceTo` names then is its
+  // input target — gone at the strike, nobody is struck (strikeOver)
+  /** @type {unknown} */
+  let aim = null;
   const t = at > 1e-9 && !part ? null : part || !a.atStrike ? run(/** @type {AbFn} */ (a.fire)) : spell(/** @type {AbFn} */ (a.fire));
   if (p) castTargets(p, e, t);
-  if (p && a.faceTo && p.face == null && p.tgt == null) castTargets(p, e, { faceTo: run(/** @type {AbFn} */ (a.faceTo)) });
+  if (p && a.faceTo && p.face == null && p.tgt == null) castTargets(p, e, { faceTo: aim = run(/** @type {AbFn} */ (a.faceTo)) });
   // (its target named only now: the turn as the cast starts — Battle._ev saw the payload before)
   if (p) enemyCastTurn(b, p);
   if (at > 1e-9) {
     b.after(at - 1e-9, () => {
       if (!e.alive || (k && (e.mem.ab.casting !== k || !(e.castLeft > 0) || e.castSwing))) return;
-      spell(part ?? /** @type {AbFn} */ (a.fire));
+      const gone = !part && !(s && s.cast && s.cast.sel) && isUnit(aim) && !(aim.alive && aim.deployed);
+      strikeOver(b, e, s, gone ? NO_TARGET : spell(part ?? /** @type {AbFn} */ (a.fire)));
     }, { owner: e });
   } else if (part) spell(part);
 }
@@ -561,7 +568,9 @@ function slotSkill(e, ab, a) {
  * An attack slot of enemy `e` (the `enemySkillSlot` hook, ai.js enemyAttack; docs/rules/sim.md 「적 스킬 = 일반 공격 차례」):
  * the client's `Enemy.AttackWrapper.SearchTarget` — with the main attack ready, the enemy's skills of the attack family
  * that are available (`EnemySkill.CheckAvailable`: cooldown over, not silenced unless `_ignoreSilence` (our `sil`),
- * not stunned) and find their targets (our `cond`) are gathered, the highest `priority` wins and ties are drawn
+ * not stunned, its SP — our `avail`) and whose trigger lets them (`CheckTrigger`, `skillCast.trig`: 'main' = without one,
+ * what the attack trigger found this tick — `found` —, always when blocked; 'search' = its own search, our `cond`, once
+ * every SEARCH_TARGET_TICKS, an unavailable skill searching nobody) are gathered, the highest `priority` wins and ties are drawn
  * (`IBattleRandom.Uniform`) — then `Cast` casts it in place of the normal attack and restarts the main attack's cooldown
  * (`ResetCooldown(true)`). The skill's own cooldown stands still while it casts (`EnemySkill.OnTick`: not while
  * `isCasting`) and restarts as the cast ends (`_OnCastFinish` → `m_cooldownTimer.Reset`): ready again cooldown + cast
@@ -571,26 +580,39 @@ function slotSkill(e, ab, a) {
  * `CombatWrapper._PickAbility` takes only the COMBAT family, an unblocked one only the ATTACK family (`skillCast.family`
  * = `_familyMask`: bit 1 ATTACK, bit 2 COMBAT; `EnemySkill.CheckFamilyMask`). A cast already started goes on when a block
  * comes (`AttackState.OnTick` does not look at the blocker).
- * @param {Battle} b @param {{ enemy: Unit, cast: { dur: number, atkCd?: number } | null }} c
+ * @param {Battle} b @param {{ enemy: Unit, found?: boolean, cast: { dur: number, atkCd?: number } | null }} c `found` false: the
+ *   attack trigger found nobody this tick
  */
 function onSkillSlot(b, c) {
   const e = c.enemy;
   const ab = e && e.mem && e.mem.ab;
   if (!ab || c.cast || !e.alive) return;
   const family = e.blockedBy ? FAMILY_COMBAT : FAMILY_ATTACK;
-  const ready = [];
-  for (const a of ab.list) {
-    if (!a.fire || a.cd == null || !(a.left <= 1e-9) || !slotSkill(e, ab, a) || !canCast(e, a.sil, b)) continue;
+  const all = ab.list.filter((/** @type {EnemyAbility} */ a) => a.fire && a.cd != null && slotSkill(e, ab, a));
+  const pri = (/** @type {EnemyAbility} */ a) => ab.sk[/** @type {string} */ (a.name)].pri;
+  all.sort((/** @type {EnemyAbility} */ p, /** @type {EnemyAbility} */ q) => pri(q) - pri(p));
+  /** Whether `a` is available and its trigger lets it cast (`EnemySkill.CheckTrigger`; `force`: a search out of its period). */
+  const takes = (/** @type {EnemyAbility} */ a, force = false) => {
+    if (!(/** @type {number} */ (a.left) <= 1e-9) || !canCast(e, a.sil, b)) return false;
     // a skill of a mode the enemy is not in is detached (`EnemySkill.Detach` → `isEnabled` false: `CheckAvailable` refuses it)
-    if (a.pause && safe(b, e, () => /** @type {NonNullable<EnemyAbility['pause']>} */ (a.pause)(b, e))) continue;
-    if (!((ab.sk[a.name].cast.family ?? FAMILY_ATTACK | FAMILY_COMBAT) & family)) continue;
-    if (a.cond && !safe(b, e, () => a.cond(b, e, a))) continue;
-    ready.push(a);
-  }
-  if (!ready.length) return;
-  let top = -Infinity;
-  for (const a of ready) top = Math.max(top, ab.sk[a.name].pri);
-  const best = ready.filter((a) => ab.sk[a.name].pri === top);
+    if (a.pause && safe(b, e, () => /** @type {NonNullable<EnemyAbility['pause']>} */ (a.pause)(b, e))) return false;
+    const cast = ab.sk[/** @type {string} */ (a.name)].cast;
+    if (!((cast.family ?? FAMILY_ATTACK | FAMILY_COMBAT) & family)) return false;
+    if (a.avail && !safe(b, e, () => /** @type {AbFn} */ (a.avail)(b, e, a))) return false;
+    if (cast.trig === 'never' || (cast.trig === 'main' && family === FAMILY_ATTACK && c.found === false)) return false;
+    if (cast.trig === 'search') {
+      if (!force && b.tickCount < (a.searchAt ?? 0)) return false;
+      a.searchAt = b.tickCount + SEARCH_TARGET_TICKS;
+    }
+    return !a.cond || !!safe(b, e, () => /** @type {AbFn} */ (a.cond)(b, e, a));
+  };
+  const first = all.find((/** @type {EnemyAbility} */ a) => takes(a));
+  if (!first) return;
+  // the others of its priority: an unblocked enemy's search again whatever their period (`AttackWrapper.SearchTarget` forces
+  // them, those before it too), a blocked one's are asked once (`CombatWrapper._PickAbility`)
+  const at = all.indexOf(first);
+  const best = [first, ...all.filter((/** @type {EnemyAbility} */ a, /** @type {number} */ i) => a !== first && pri(a) === pri(first)
+    && (family === FAMILY_ATTACK || i > at) && takes(a, family === FAMILY_ATTACK))];
   const a = best.length > 1 ? b.rng.pick(best) : best[0];
   const cast = ab.sk[a.name].cast;
   // a cast that waits for its projectile (`proj`) and whose kit tells when that projectile is gone (`a.projAlive`): open,

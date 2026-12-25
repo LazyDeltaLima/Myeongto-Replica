@@ -12,7 +12,7 @@ import {
 import { hypot } from '../../detmath.js';
 import { planLeg } from '../../ai.js';
 import { boardOffset } from '../../../../shared/shotFlight.js';
-import { expectedFinal, modelLr } from './helpers.js'; // local patch: blocked numbers
+import { expectedFinal, modelLr, NO_TARGET } from './helpers.js'; // local patch: blocked numbers
 import { mitigate, periodicDamage } from '../../damage.js'; // local patch: blocked numbers
 import { damageNumberFlag, blockedEvent } from '../../local-hud.js'; // local patch: blocked numbers
 /** @import { Battle } from '../../Battle.js' */
@@ -890,11 +890,11 @@ function dmgZone(b, src, x, y, r, life, iv, amount, type = 'arts', kind = 'zone'
  * @param {AbSkill | null | undefined} s
  * @param {AbFn | null | undefined | false} fire
  * @param {{ cond?: AbFn | null, sil?: boolean, cd?: number | null, icd?: number | null, id?: string | null,
- *   atStrike?: boolean | AbFn | null }} [opts]
+ *   atStrike?: boolean | AbFn | null, avail?: AbFn | null }} [opts] `avail`: content/enemies.js onSkillSlot
  * @returns {EnemyAbility | null}
  */
-const skill = (s, fire, { cond = null, sil = false, cd = null, icd = null, id = null, atStrike = false } = {}) => (s || cd != null) && fire ? ({
-  id: id ?? null, name: s?.name ?? null, sil, cd: cd ?? /** @type {AbSkill} */ (s).cd, icd: icd ?? /** @type {AbSkill} */ (s).icd, cond, fire, ...(atStrike ? { atStrike: typeof atStrike === 'function' ? atStrike : true } : {}),
+const skill = (s, fire, { cond = null, sil = false, cd = null, icd = null, id = null, atStrike = false, avail = null } = {}) => (s || cd != null) && fire ? ({
+  id: id ?? null, name: s?.name ?? null, sil, cd: cd ?? /** @type {AbSkill} */ (s).cd, icd: icd ?? /** @type {AbSkill} */ (s).icd, cond, fire, ...(avail ? { avail } : {}), ...(atStrike ? { atStrike: typeof atStrike === 'function' ? atStrike : true } : {}),
 }) : null;
 
 /**
@@ -915,7 +915,7 @@ const SP_SKILL_HIT = 'spSkillHit';
  * only for SP_RECOVER_STOPPED — a silence does not), up to its cost; with the SP full the prefab's `Skills/<name>` (a
  * MeleeAttack / RangedAttack / MultiMeleeAttack + EnemySkill) is cast at the next attack slot in place of the normal attack
  * (content/enemies.js onSkillSlot: `EnemySkill.CheckAvailable` asks the SP; its own clip, length and strike — skillCast),
- * spending the SP as it starts (`CastToTarget`). Its trigger is its main attack's (none of these EnemySkills has its own):
+ * spending the SP as it starts (`CastToTarget`). Its trigger is the prefab's (skillCast `trig`; most have none and take the main attack's find):
  * `pick(b, e)` = the units it takes as the cast starts, none = no cast; `strike(b, e, units)` = its spell at the clip's attack
  * event (archetypes skill `atStrike`: not at all when the cast is cut before it) on those still alive — its hits tagged
  * SP_SKILL_HIT. `ready`: the prefab's ReadyEnemySkillEffect — fx 'enemySkillReady' { ability, on: 1 } as the SP fills, on 0
@@ -957,7 +957,11 @@ const spSkill = (s, pick, strike, { ready = false, pool = null, on = null, while
     P.hit = pick(b, e);
     // the unit its ability turns to as the cast starts (`_faceToTarget`): the first it takes
     return P.hit[0] ? { faceTo: P.hit[0] } : null;
-  }, { cond: (b, e) => attached(b, e) && S.sp >= cost && pick(b, e).length > 0, atStrike: (b, e) => strike(b, e, P.hit.filter((u) => u.alive)) }));
+  }, { avail: (b, e) => attached(b, e) && S.sp >= cost, cond: (b, e) => pick(b, e).length > 0, atStrike: (b, e) => {
+    const left = P.hit.filter((u) => u.alive && u.deployed);
+    if (!left.length) return NO_TARGET;
+    strike(b, e, left);
+  } }));
   return [{
     spawn(b, e) { if (S.gain === me) S.sp = Math.min(cost, Number(e.def?.raw?.sp?.initSp) || 0); fill(b, e); },
     attack(_c, b, e) { if (S.gain === me && S.sp < cost) S.sp++; fill(b, e); },

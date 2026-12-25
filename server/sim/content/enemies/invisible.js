@@ -134,7 +134,7 @@ function kitJazz(ab, e) {
     // projCastOver), the enemy stands and makes no normal attack meanwhile, and the 10 s cooldown (enemy_database skill
     // 'fire') restarts as the channel ends (EnemySkill._OnCastFinish; upstream #904). The channel's buff
     // `enemy_cnvsax[cd]` is stunnable, freezable and levitatable as well as silenceable: a cut cast (`onCut`) ends it too.
-    name: s.name, cd: s.cd, icd: s.icd, cond: (b, e2) => revealed(e2) && targetsNear(b, e2, r).length > 0,
+    name: s.name, cd: s.cd, icd: s.icd, avail: (_b, e2) => revealed(e2), cond: (b, e2) => targetsNear(b, e2, r).length > 0,
     projAlive: (b, e2) => !!e2.mem.jazzChannel,
     // detached while 隐匿 holds (mode Default, above): its cooldown stands still until the Attack mode comes back
     // (Enemy.OnTick ticks the enabled skills only; content/enemies.js onTick `pause`)

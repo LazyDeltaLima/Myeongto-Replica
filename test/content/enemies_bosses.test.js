@@ -2946,7 +2946,7 @@ test(`${nm('enemy_1539_reid')}: ATK up below half; first KO ⇒ ${tb('enemy_1539
     hh.step();
     if (status) for (const u of hh.allies()) hh.b.applyStatus(u, status, { duration: 99, source: u });
     const r = put(hh, 'enemy_1539_reid', [9, 8], { move: true });   // route 0 walks row 9 towards (9, 2)
-    hh.step(2);
+    hh.step(4);   // (its trigger searches every 3 ticks)
     hh.run(strikeOf(r, 'Rush'));   // (its Skill_Begin clip has no attack event: the rush comes as the cast ends)
     return r;
   };

@@ -5,7 +5,7 @@ import { TICK, COLS, ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { aggroCmp, areaSelectable } from '../../targeting.js';
 import {
   T, hurt, targetsNear, allTargets, areaAllies, areaAlliesInTiles, auraAllies, targetAndArea,
-  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf, atMultiHits,
+  byPriority, setForm, auraBuff, watchDeaths, unbalancedNow, shoot, mode, atCastEvent, castStrikeAt, castLength, castView, stOf, atMultiHits, NO_TARGET,
   attachShot, attachPulses,
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
@@ -212,6 +212,7 @@ function kitLeaderMisc(key, ab, e) {
       const mk = (/** @type {boolean} */ t1) => skill(s, (b, e2, a) => { const l = a.picks = picks(b, e2); return l[0] ? { faceTo: l[0] } : null; }, { cond: (b, e2) => T1(e2) === t1 && picks(b, e2).length > 0, atStrike: (b, e2, a) => {
         const l = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
+        if (!l.some((t) => t.alive && t.deployed)) return NO_TARGET;
         for (const t of l) {
           if (!t.alive || !t.deployed) continue;
           const ch = /** @type {C4Charge} */ ({});
@@ -275,7 +276,7 @@ function kitLeaderMisc(key, ab, e) {
         // the unit MaxHpAsc's Skill_1 turns to as the cast starts (`_faceToTarget`: the input target, its trigger's pick);
         // MaxHpDes faces front (`_faceToFront`, the data's `face` 3 — not read by the view)
         return picks[0] ? { faceTo: picks[0] } : null;
-      }, { cond: (b, e2) => !M.marked && allTargets(b, e2).length > 0 });
+      }, { avail: () => !M.marked, cond: (b, e2) => allTargets(b, e2).length > 0 });
       /** @type {EnemyAbility} */
       const track = {
         tick(b, e2) { mA.tick(b, e2); mB.tick(b, e2); },
@@ -410,6 +411,7 @@ function kitLeaderMisc(key, ab, e) {
       return [kitDekght(ab), maxTargets(2), skill(s, (b, e2, a) => { const l = a.picks = cands(b, e2).slice(0, 3); return l[0] ? { faceTo: l[0] } : null; }, { cond: (b, e2) => cands(b, e2).length > 0, atStrike: (b, e2, a) => {
         const l = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
+        if (!l.some((t) => t.alive && t.deployed)) return NO_TARGET;
         const delay = s.bb['dekght_2[aoe].interval'] ?? 0, scale = s.bb['dekght_2[aoe].atk_scale'] ?? 1;
         // each arrow is the skill's official projectile (skills TripleAttack.proj — projectile_enemy_dekght_s, TRACE 10
         // tiles/s; enemies/helpers.js shoot): it sticks where its target stands when it lands, the blast `interval` s later
@@ -481,7 +483,7 @@ function kitLeaderMisc(key, ab, e) {
       return [skill(s, (b, e2, a) => { const t = a.aim = byPriority(e2, cands(b, e2))[0] || null; return t ? { faceTo: t } : null; }, { cond: (b, e2) => cands(b, e2).length > 0, atStrike: (b, e2, a) => {
         const t = /** @type {Unit | null} */ (a.aim);
         a.aim = null;
-        if (!t || !t.alive || !t.deployed) return;
+        if (!t || !t.alive || !t.deployed) return NO_TARGET;
         // its official projectile (data/enemies.json skills StunAttack.proj — projectile_enemy_rockman, TRACE_TARGET_WITH_SPEED
         // at 10 tiles/s; until 2026-10-10 8), from its Muzzle at the Skill clip's strike to the target's hit point (the skill's
         // `proj.from`, ai.js enemyEnds; until 2026-12-16 unit to unit)
@@ -782,7 +784,7 @@ function kitWarden(ab) {
   }, { pool, on: () => !P.killer });
   const pierceSkill = spSkill(pierce, blockerOnly, (b, e, units) => {
     // its MultiMeleeAttack: blackboard `times` hits, `_triggerDelta` apart × the clip's scale (skillCast `delta`, atMultiHits)
-    atMultiHits(b, e, /** @type {AbSkill} */ (pierce), () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, (pierce && pierce.bb.atk_scale) ?? 1); }, { atFirst: true });
+    atMultiHits(b, e, /** @type {AbSkill} */ (pierce), () => { if (!units.some((u) => u.alive)) return NO_TARGET; for (const u of units) if (u.alive) spSkillHit(b, e, u, (pierce && pierce.bb.atk_scale) ?? 1); }, { atFirst: true });
   }, { pool, on: () => P.killer, whileCasting: { key: 'ab:jakill_s_2', mods: { defIgnorePct: (pierce && pierce.bb.def_penetrate) || 0 } } });
   return [...ironSkill, ...pierceSkill, {
     spawn(b, e, a, ab2) {
@@ -909,8 +911,8 @@ function kitXi(ab) {
       if (s2) s2.left = s2.icd;
     },
   });
-  const s1 = skill(sb, burst(sb), { cond: () => !P.form2, atStrike: sb ? blast(sb) : null });
-  const s2 = skill(sb2, sb2 ? burst(sb2) : null, { cond: () => P.form2, atStrike: sb2 ? blast(sb2) : null });
+  const s1 = skill(sb, burst(sb), { avail: () => !P.form2, atStrike: sb ? blast(sb) : null });
+  const s2 = skill(sb2, sb2 ? burst(sb2) : null, { avail: () => P.form2, atStrike: sb2 ? blast(sb2) : null });
   // a cut cast (a stun, freeze …: content/enemies.js onSkillCut) takes the barrier with it, without the burst — its layers
   // are the skill's BuffDuringCasting, cleared as the cast finishes for any reason (`OnCastFinish` → `_ClearBuffs`)
   const dropBarrier = (/** @type {Battle} */ b, /** @type {Unit} */ e) => { for (const l of XI_LAYERS) b.removeBuff(e, `ab:xiShield[${l}]`); };
@@ -922,8 +924,8 @@ function kitXi(ab) {
   // (`_resetMainAbilityCdWhenCastEnd`, `_resetCdWaitFirstPeriod`). Until 2026-11-21 neither was cast: the first attack came
   // one interval earlier and no unit was marked.
   const anyone = (/** @type {Battle} */ b, /** @type {Unit} */ e) => allTargets(b, e).length > 0;
-  const k1 = skill(mk, () => { P.marked = true; m1.start(); }, { cond: (b, e) => !P.form2 && !P.marked && anyone(b, e) });
-  const k2 = skill(mk2, () => { P.marked2 = true; m2a.start(); m2b.start(); }, { cond: (b, e) => P.form2 && !P.marked2 && anyone(b, e) });
+  const k1 = skill(mk, () => { P.marked = true; m1.start(); }, { avail: () => !P.form2 && !P.marked, cond: (b, e) => anyone(b, e) });
+  const k2 = skill(mk2, () => { P.marked2 = true; m2a.start(); m2b.start(); }, { avail: () => P.form2 && !P.marked2, cond: (b, e) => anyone(b, e) });
   /** @type {EnemyAbility} */
   const track = {
     tick(b, e) { for (const m of marks) m.tick(b, e); },
@@ -999,8 +1001,8 @@ function kitMace(ab) {
   skill(ab.sk.Blink, blink(ab.sk.Blink || { bb: {} }), { id: 'blink', atStrike: true, cond: (b, e) => !P.form2 && !!e.blockedBy }),
   skill(ab.sk.Blink2, blink(ab.sk.Blink2 || { bb: {} }), { id: 'blink2', atStrike: true, cond: (b, e) => P.form2 && !!e.blockedBy }),
   // (its CircleAttack turns to its trigger's first in the circle as the cast starts — `_faceToTarget`; castSkill `face`)
-  faced(near(ab.sk.CircleAttack), skill(ab.sk.CircleAttack, circle(ab.sk.CircleAttack || { bb: {} }), { id: 'circle', atStrike: true, cond: (b, e) => !P.form2 && inR(b, e, ab.sk.CircleAttack) })),
-  faced(near(ab.sk.CircleAttack2), skill(ab.sk.CircleAttack2, circle(ab.sk.CircleAttack2 || { bb: {} }), { id: 'circle2', atStrike: true, cond: (b, e) => P.form2 && inR(b, e, ab.sk.CircleAttack2) })),
+  faced(near(ab.sk.CircleAttack), skill(ab.sk.CircleAttack, circle(ab.sk.CircleAttack || { bb: {} }), { id: 'circle', atStrike: true, avail: () => !P.form2, cond: (b, e) => inR(b, e, ab.sk.CircleAttack) })),
+  faced(near(ab.sk.CircleAttack2), skill(ab.sk.CircleAttack2, circle(ab.sk.CircleAttack2 || { bb: {} }), { id: 'circle2', atStrike: true, avail: () => P.form2, cond: (b, e) => inR(b, e, ab.sk.CircleAttack2) })),
   reborn({
     dur: T(ab, 'Reborn.duration') ?? 0, invincible: T(ab, 'Reborn.invincible') ?? 0, mode: 'Reborn',
     invincibleUntargetable: true,                                // 无敌 = 无法被不同阵营选中, as “自在” (kitXi)
@@ -1074,6 +1076,7 @@ function kitWolfLord(ab) {
   // `FearCage/Selector` takes: the whole field, any motion, `_postFilter` 4 HATRED_DES; content/enemies.js castSkill)
   P.cast = faced((b, e) => byPriority(e, allTargets(b, e).filter((u) => u.kind === 'op'))[0] ?? null, skill(fc, (b, e) => {
     const l = b.rng.shuffle(allTargets(b, e).filter((u) => u.kind === 'op' && !u.findBuff('ab:fearCage'))).slice(0, fc.bb.max_target ?? 3);
+    if (!l.length) return NO_TARGET;
     const ramp = Math.max(1, fc.bb.duration_bleed ?? 40), peak = fc.bb.hp_ratio ?? 0;
     for (const u of l) {
       b.fx('beam', { x: e.x, y: e.y, from: e.id, to: u.id, kind: 'fearCage' });
@@ -1093,7 +1096,7 @@ function kitWolfLord(ab) {
           battle.loseHp(unit, unit.s.maxHp * peak * k, { silent: true, source: e });
         } });
     }
-  }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, atStrike: true, cond: (b, e) => !P.form2 && !caught(b) && b.time >= P.waitUntil && allTargets(b, e).some((u) => u.kind === 'op') })),
+  }, { cd: fc ? fc.sp || fc.cd : null, icd: fc ? fc.sp || fc.icd : null, atStrike: true, avail: (b) => !P.form2 && !caught(b) && b.time >= P.waitUntil, cond: (b, e) => allTargets(b, e).some((u) => u.kind === 'op') })),
   // 攻击变为远程二连击: the M2 mode's MultiRangedAttack — the engine's (ai.js laterEnemySpells), the second shot at B_Attack's
   // next OnAttack (0.3 s × the swing's scale later); until 2026-12-13 this kit added a second, non-attack hit at once
   reborn({

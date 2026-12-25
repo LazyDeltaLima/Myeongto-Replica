@@ -7,7 +7,7 @@
 
 import { canTargetAlly, areaSelectable } from '../../targeting.js';
 import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
-import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, mode, setForm, targetsNear, byPriority, fixedShotFrom } from './helpers.js';
+import { T, hurt, areaAllies, lineShot, crossTargets, shoot, atCastEvent, atMultiHits, castLength, NO_TARGET, mode, setForm, targetsNear, byPriority, fixedShotFrom } from './helpers.js';
 import { unbalancedBleed, skill, talentShotSpot, boomLife } from './archetypes.js';
 import { hypot, sin, cos } from '../../detmath.js';
 import { hitFx } from '../../damage.js';
@@ -151,11 +151,13 @@ function kitLinePusher(ab) {
       const t = e.blockedBy;
       if (up) b.addBuff(e, { key: BUFF, persist: true, mods: { atkPct: up } });
       atCastEvent(b, e, s, () => {
-        if (t && t.alive && t.deployed) hurt(b, e, t, e.s.atk * (s.bb.atk_scale ?? 1), 'phys');
+        if (!t || !t.alive || !t.deployed) return NO_TARGET;
+        hurt(b, e, t, e.s.atk * (s.bb.atk_scale ?? 1), 'phys');
         setMark(b, e, false);
         b.removeBuff(e, BUFF);
       });
-    }, { cond: (b, e) => P.mark && !!e.blockedBy }),
+    // the selector asks for the mark alone; the block is what gives the ability its target, not a search that spends the period
+    }, { avail: (b, e) => !!e.blockedBy, cond: () => P.mark }),
     onCut(b, e) { b.removeBuff(e, BUFF); },
   } : null];
 }
@@ -497,13 +499,14 @@ function kitBandHorn(ab) {
     const ts = pick(b, e);
     const scale = s.bb.atk_scale ?? 1;
     atCastEvent(b, e, s, () => {
+      if (!ts.some((t) => t.alive && t.deployed)) return NO_TARGET;
       for (const t of ts) {
         if (!t.alive || !t.deployed) continue;
         shoot(b, e, t, s.proj, (u) => { if (u && u.alive && u.deployed) b.dealDamage(e, u, { amount: e.s.atk * scale, type: 'phys', isAttack: true, isProjectile: true }); });
       }
     });
     return { faceTo: ts[0] ?? null };   // it turns to the first (`_faceToTarget`: its trigger's — the blocker, else HATRED_DES)
-  }, { cond: (b, e) => sp.ready() && pick(b, e).length > 0 })];
+  }, { avail: () => sp.ready(), cond: (b, e) => pick(b, e).length > 0 })];
 }
 
 /**

@@ -7,7 +7,7 @@ import { colliderInCircle } from '../../body.js';
 import { periodicDamage, hitFx } from '../../damage.js';
 import {
   stOf, T, elem, hurt, shoot, targetsNear, allTargets, areaAllies, areaAlliesInTiles, byPriority,
-  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, atMultiHits,
+  stayRoute, spawnChildren, expose, auraBuff, watchDeaths, onTerrain, mode, setForm, atCastEvent, castLength, castClip, atMultiHits, NO_TARGET,
   attachPulses,
 } from './helpers.js';
 import { lifeTurns } from '../../projectiles.js';
@@ -534,7 +534,7 @@ function vtskTriple(s) {
     cond: (b, e) => !!e.blockedBy,
     atStrike: (b, e) => {
       const t = on;
-      const strike = () => { if (t && t.alive && t.deployed) hurt(b, e, t, e.s.atk, 'phys'); };
+      const strike = () => { if (!t || !t.alive || !t.deployed) return NO_TARGET; hurt(b, e, t, e.s.atk, 'phys'); };
       atMultiHits(b, e, s, strike, { atFirst: true });
     },
   });
@@ -657,7 +657,7 @@ function kitCritic(ab) {
   let on = null;
   return [skill(s, (_b, e) => { on = unmarked(e); return { faceTo: on }; }, {
     cond: (_b, e) => !!unmarked(e),
-    atStrike: (b, e) => { if (on && on.alive && on.deployed) spSkillHit(b, e, on, s?.bb.atk_scale ?? 1); },
+    atStrike: (b, e) => { if (!on || !on.alive || !on.deployed) return NO_TARGET; spSkillHit(b, e, on, s?.bb.atk_scale ?? 1); },
   }), {
     hitOut(c, b) {
       const t = c.target;
@@ -707,7 +707,7 @@ function kitSweeper(ab) {
 function kitMio(ab) {
   const s = ab.sk.PowerAttack, scale = (s && s.bb.atk_scale) ?? 1;
   return [...spSkill(s, blockerOnly, (b, e, units) => {
-      atMultiHits(b, e, /** @type {AbSkill} */ (s), () => { for (const u of units) if (u.alive) spSkillHit(b, e, u, scale); }, { atFirst: true });
+      atMultiHits(b, e, /** @type {AbSkill} */ (s), () => { if (!units.some((u) => u.alive)) return NO_TARGET; for (const u of units) if (u.alive) spSkillHit(b, e, u, scale); }, { atFirst: true });
     })];
 }
 

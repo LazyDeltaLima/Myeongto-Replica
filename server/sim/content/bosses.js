@@ -91,7 +91,7 @@ import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
-  castStrikeAt, castLength, castView, triggerEnemySkill, multiHitTimes, atMultiHits,
+  castStrikeAt, castLength, castView, triggerEnemySkill, multiHitTimes, atMultiHits, strikeOver, NO_TARGET,
 } from './enemies.js';
 import { hypot, powi } from '../detmath.js';
 import { lifeTurns, pulseTurns } from '../projectiles.js';
@@ -296,13 +296,13 @@ function skillSp(e, s) {
  * (`ab.casting`, onSkillSlot), not at all when that cast is cut, the enemy gone or another cast begun first; its fx name the
  * ability (`b._castAbility`: battle/events.js). For a kit whose cast start has a part of its own (the SP it spends as the
  * cast begins), which therefore cannot say `atStrike`.
- * @param {Battle} b @param {Unit} e @param {AbSkill} s @param {() => void} fn
+ * @param {Battle} b @param {Unit} e @param {AbSkill} s @param {() => unknown} fn (may return NO_TARGET: strikeOver)
  */
 function atSpell(b, e, s, fn) {
   const run = () => {
     const prev = b._castAbility;
     b._castAbility = { id: e.id, ability: s.name };
-    try { fn(); } finally { b._castAbility = prev; }
+    try { strikeOver(b, e, s, fn()); } finally { b._castAbility = prev; }
   };
   const k = e.mem.ab && e.mem.ab.casting;
   // (castStrikeAt's null — a parallel group, a sequence after a projectile — compares as no frame, like 0)
@@ -882,12 +882,17 @@ function kitBlade(ab, e, b, tpl) {
       },
     },
     s && {
-      name: s.name, cd: s.cd, icd: s.icd, atStrike: true, cond: (b2) => P.state === 'hover' && opsOnly(allTargets(b2, e)).length > 0, // 存在至少1名可选我方干员
+      name: s.name, cd: s.cd, icd: s.icd, avail: () => P.state === 'hover', cond: (b2) => opsOnly(allTargets(b2, e)).length > 0, // 存在至少1名可选我方干员
       // the unit it turns to as the cast starts (`_faceToTarget`: its trigger's first on the field, HATRED_DES; castSkill `face`)
-      faceTo(b2, e2) { return byPriority(e2, opsOnly(allTargets(b2, e2)))[0] ?? null; },
-      fire(b2, e2) { // 【掷剑】/【掷锤】 → 出击模式
-        const t = opsOnly(b2.allies()).sort((p, q) => p.s.atk - q.s.atk || aggroCmp(p, q))[0];
-        if (!t) return;
+      // 【掷剑】/【掷锤】 → 出击模式: its unit is taken as the cast starts (`_selectTargetTiming` 0) and flown at if still there at the spell
+      fire(b2, e2, a) {
+        a.pick = opsOnly(b2.allies()).sort((p, q) => p.s.atk - q.s.atk || aggroCmp(p, q))[0] ?? null;
+        return { faceTo: byPriority(e2, opsOnly(allTargets(b2, e2)))[0] ?? null };
+      },
+      atStrike(b2, e2, a) {
+        const t = /** @type {Unit | null} */ (a.pick);
+        a.pick = null;
+        if (!t || !t.alive || !t.deployed) return NO_TARGET;
         P.state = 'dive'; P.hits = 0; P.target = { r: t.tileR, c: t.tileC };
         hover(b2, false);
         // 出击模式：不进行普通攻击 — the mode Skill (acstma_s_1[mode]), whose attack ability is empty (until 2026-12-17 a hidden 缴械
@@ -1039,7 +1044,7 @@ function kitGun(ab, e, b) {
     },
     s1 && {
       // Skills/1's selector: any unit of ours (`_targetMotion` 3, flyers too), `_minTargetNum` 1
-      name: s1.name, cd: s1.cd, icd: s1.icd, atStrike: true, cond: (/** @type {Battle} */ b2) => allTargets(b2, e).length > 0 && !P.charge,
+      name: s1.name, cd: s1.cd, icd: s1.icd, atStrike: true, avail: () => !P.charge, cond: (/** @type {Battle} */ b2) => allTargets(b2, e).length > 0,
       fire(b2, e2) {
         // achunt_s_1: SwitchMode S1, then TriggerAbilityUseSelector TraceEnemy — the highest-DEF unit on low ground, no
         // flyer (`_targetMotion` 1, `heightType` 0, `_postFilter` DEF_DES); nobody (only flyers) → back to Default at once
@@ -1302,7 +1307,8 @@ function kitSpring(ab, e) {
       // (silenced, it waits — EnemySkill.CheckAvailable without `_ignoreSilence`; its handbook line is no SILENCE one, so
       // the cond asks it rather than `sil`)
       name: sk.name, cd: sk.cd, icd: sk.icd,
-      cond: (/** @type {Battle} */ b, /** @type {Unit} */ e2) => skillReady() && !e2.s.flags.silence && targetsNear(b, e2, range()).length > 0,
+      avail: (/** @type {Battle} */ _b, /** @type {Unit} */ e2) => skillReady() && !e2.s.flags.silence,
+      cond: (/** @type {Battle} */ b, /** @type {Unit} */ e2) => targetsNear(b, e2, range()).length > 0,
       fire(b, e2) {
         P.sp = Math.max(0, P.sp - /** @type {AbSkill} */ (sk).sp);   // EnemySkill.CastToTarget → TryReduceSp
         P.t0 = byDef(targetsNear(b, e2, range())) ?? null;
@@ -1311,7 +1317,7 @@ function kitSpring(ab, e) {
       atStrike(b, e2) {
         const t0 = P.t0;
         P.t0 = null;
-        if (!t0 || !t0.alive) return;
+        if (!t0 || !t0.alive || !t0.deployed) return NO_TARGET;
         if (kind === 'element') elementBullet(b, e2, t0); else tenHits(b, e2, t0);
       },
     },
@@ -1543,7 +1549,7 @@ function kitPipe(ab, e, b, tpl) {
       },
     },
     s && {
-      name: s.name, cd: s.cd, icd: s.icd, cond: (b2) => echoesOf(b2, 'dark').length > 0 && (!g || g.ready()), // local patch: + SP
+      name: s.name, cd: s.cd, icd: s.icd, avail: () => !g || g.ready(), cond: (b2) => echoesOf(b2, 'dark').length > 0, // local patch: + SP
       fire(b2, e2) { // 【裂管之奏】 three strikes on every dark echo (the SP spent as it is cast, the shots at Skill's frame)
         if (g) g.spend(e2); // local patch
         // its echoes are taken as the cast begins (the MultiRangedAttack's own selector, `_selectTargetTiming` 0 —
@@ -1587,7 +1593,7 @@ function kitString(ab, e, b, tpl) {
     pipeCore(ab, e, b, tpl, { form: 'gold', prefix: 'acdumm' }),
     { spawn(b2, e2) { b2.addBuff(e2, { key: 'boss:eternal', persist: true, flags: { invulnerable: true, untargetable: true } }); } }, // 永久无敌
     s && {
-      name: s.name, cd: s.cd, icd: s.icd, cond: (b2) => echoesOf(b2, 'gold').length > 0 && (!g || g.ready()), // local patch: + SP
+      name: s.name, cd: s.cd, icd: s.icd, avail: () => !g || g.ready(), cond: (b2) => echoesOf(b2, 'gold').length > 0, // local patch: + SP
       fire(b2, e2) { // 【断弦之奏】 AoE on every gold echo, which then turns dark
         if (g) g.spend(e2); // local patch
         // its echoes are taken as the cast begins (the RangedAttack's own selector, `_selectTargetTiming` 0 — UpdateTargets
@@ -1659,6 +1665,7 @@ function kitQuintus(ab, e, b, tpl) {
       a.atStrike = (b2, e2, a2) => {
         const picks = (/** @type {Unit[] | null} */ (a2.picks) || []).filter((u) => u.alive && u.deployed);
         a2.picks = null;
+        if (!picks.length) return NO_TARGET;
         QUINTUS[kind](b2, e2, s, picks);
       };
     } else Object.assign(a, { atStrike: true, fire: (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => QUINTUS[kind](b2, e2, s, P, tpl) });
@@ -1927,6 +1934,7 @@ function lucienCore(ab, e) {
       atStrike(b, e2, a) {
         const picks = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
+        if (!picks.some((u) => u.alive && u.deployed)) return NO_TARGET;
         b.fx('explode', { x: e2.x, y: e2.y, r: LUCIEN_AOE_RADIUS, kind: 'crimsonAoe' });
         for (const u of picks) {
           if (!u.alive || !u.deployed) continue;
@@ -2080,7 +2088,7 @@ function kitLion(ab, e, b) {
       fire(b2, e2) {
         P.sp = 0;
         const t = b2.rng.pick(targetsNear(b2, e2, range()));
-        atSpell(b2, e2, sk, () => { if (t && t.alive && t.deployed) decree(b2, e2, t); });
+        atSpell(b2, e2, sk, () => { if (!t || !t.alive || !t.deployed) return NO_TARGET; decree(b2, e2, t); });
         return { faceTo: t };   // its Skill_1 turns to that input target (`_faceToTarget`; castSkill `face`)
       },
     })),
@@ -2343,6 +2351,7 @@ function kitDeer(ab, e) {
       atStrike(b, e2, a) {
         const picks = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
+        if (!picks.some((u) => u.alive && u.deployed)) return NO_TARGET;
         const dur = lasso.bb.projectile_life_time ?? 0;
         if (!(dur > 0)) return;
         for (const t of picks) {
@@ -2514,7 +2523,7 @@ function kitMachine(ab, e, b, tpl) {
   };
   /** @type {EnemyAbility | null} */
   const launchA = hidden && launch ? {
-    name: launch.name, cd: launch.cd, icd: launch.icd, atStrike: true, cond: (/** @type {Battle} */ b2) => P.armorOn && mine(b2).some((o) => o.mem.fnc.state === 'hover'),
+    name: launch.name, cd: launch.cd, icd: launch.icd, atStrike: true, avail: () => P.armorOn, cond: (/** @type {Battle} */ b2) => mine(b2).some((o) => o.mem.fnc.state === 'hover'),
     // it turns to its trigger's first — its EnemyTokenSelector: a 冲击之械 of its own (`_faceToTarget`; castSkill `face`)
     faceTo(b2) { return mine(b2).find((o) => o.mem.fnc.state === 'hover') ?? null; },
     fire(b2, e2) { // acfnc[trigger-armor-launch] on its 冲击之械, then acfnc[after-launch]: Default mode
@@ -2579,6 +2588,7 @@ function kitMachine(ab, e, b, tpl) {
         const second = first && ops.find((u) => u.ownerId !== first.ownerId);
         if (second) picks.push(second);
         atSpell(b2, e2, squad, () => {
+          if (!picks.some((u) => u.alive && u.deployed)) return NO_TARGET;
           for (const t of picks.slice(0, squad.bb.batch_max_target ?? 2)) {
             if (!t.alive || !t.deployed) continue;
             let n = 0;
@@ -2904,7 +2914,9 @@ function kitSpider(ab, e) {
       // BEFORE_SPELL_START: AbilityStandard.UpdateTargets runs the selector anew — 공식 클라에서 확인), as `fire` does
       faceTo: (b2, e2) => netTargets(b2, e2)[0] ?? null,
       fire(b2, e2) { // 【淤困捕食】: Net's projectile (data/enemies.json skills Net `proj` — projectile_enemy_acspider_web, TRACE 10)
-        for (const t of netTargets(b2, e2)) {
+        const l = netTargets(b2, e2);
+        if (!l.length) return NO_TARGET;
+        for (const t of l) {
           shoot(b2, e2, t, net.proj, (/** @type {Unit | null} */ t2) => {
             if (!t2 || !t2.alive || !t2.deployed) return;
             const tile = [t2.tileR, t2.tileC];
@@ -3120,6 +3132,7 @@ function kitEel(ab, e) {
       atStrike(b2, e2, a) {
         const picks = /** @type {Unit[] | null} */ (a.picks) || [];
         a.picks = null;
+        if (!picks.some((u) => u.alive && u.deployed)) return NO_TARGET;
         const r = dis.bb.range_radius ?? 0;
         b2.fx('explode', { x: e2.x, y: e2.y, r, kind: 'aceelDischarge', id: e2.id });
         for (const u of picks) {

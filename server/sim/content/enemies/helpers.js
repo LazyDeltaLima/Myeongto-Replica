@@ -9,7 +9,7 @@ import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
 import { attachTurns } from '../../projectiles.js';
-import { enemyMode, multiHitTimes, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
+import { interruptEnemyCast, enemyMode, multiHitTimes, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
 import { boardOffset } from '../../../../shared/shotFlight.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
@@ -799,20 +799,47 @@ function chanStrikeAt(cast, len) {
   return len;
 }
 
+/** What a skill's strike returns when none of its cast targets is left on the field (strikeOver). */
+export const NO_TARGET = Object.freeze({ noTarget: true });
+
+/** Whether the ability that strikes in cast `c` goes on with no target (`noT`; a sequence's last child, a selectable group's
+ * first; a buff ability and a parallel group always do here). @param {AbCastRec} c @returns {boolean} */
+const strikesAnyway = (c) => {
+  const subs = c.subs || [];
+  if (c.kind === 'seq') return !subs.length || strikesAnyway(subs[subs.length - 1]);
+  if (c.kind === 'sel') return !subs.length || strikesAnyway(subs[0]);
+  return !!c.kind || !!c.noT;
+};
+
+/**
+ * After a strike of skill `s`'s cast that returned `r`: NO_TARGET ends the cast there, unless its ability allows a strike
+ * without a target (`noT`) — `AbilityStandard.OnSpellStart` → `DoOnHasNoTarget` → `FinishIfNot(TARGET_DEAD)`, and
+ * `EnemySkill._OnCastFinish` runs for any reason: the skill's cooldown restarts now, its SP stays spent and the main
+ * attack's cooldown runs on from the cast's start (`resetMain`: restarts) — the end a cut has (interruptEnemyCast →
+ * content/enemies.js onSkillCut). 공식 클라에서 확인, docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 타격 때 대상 없음.
+ * Returns whether the strike found nobody (no further strike of this cast then, whichever way).
+ * @param {Battle} b @param {Unit} e @param {AbSkill | null | undefined} s @param {unknown} r
+ */
+export function strikeOver(b, e, s, r) {
+  if (r !== NO_TARGET || !s || !s.cast || strikesAnyway(s.cast)) return false;
+  if (e.alive) interruptEnemyCast(b, e);
+  return true;
+}
+
 /**
  * A skill's effect lands at the frame its ability waits for before its spell (castStrikeAt: the clip's attack event × the
  * scale the cast plays at, `_preDelay` when it does not wait, a sequence's last child after the others …), so a cast cut
  * before it (stun, freeze …) gives nothing; a frame of 0 runs `fn` at once. `at`: another time, s from the cast's start —
  * a MultiRangedAttack's later shots (`_waitAttackEventForAllAttacks`, from castStrikeAt on), or the cast's end (castLength)
  * for what an ON_CAST_END action does. (Until 2026-11-20 the default was the clip's own `hit`, else its length: neither
- * the scale of a `_timeMode` 0 cast nor `wait` 0 nor a sequence's earlier children.)
- * @param {Battle} b @param {Unit} e @param {AbSkill | null | undefined} s @param {() => void} fn @param {number | null} [at]
+ * the scale of a `_timeMode` 0 cast nor `wait` 0 nor a sequence's earlier children.) `fn` may return NO_TARGET (strikeOver).
+ * @param {Battle} b @param {Unit} e @param {AbSkill | null | undefined} s @param {() => unknown} fn @param {number | null} [at]
  */
 export function atCastEvent(b, e, s, fn, at = null) {
   const c = s && s.cast;
   const t = at != null ? at : c ? castStrikeAt(e, c, s.bb) ?? castLength(e, c, s.bb) : 0;
   if (!(t > 0)) { fn(); return; }
-  b.after(t - 1e-9, () => { if (e.alive && e.castLeft > 0) fn(); }, { owner: e });
+  b.after(t - 1e-9, () => { if (e.alive && e.castLeft > 0) strikeOver(b, e, s, fn()); }, { owner: e });
 }
 
 /**
@@ -831,7 +858,7 @@ export function multiHitsAt(e, s, times = null) {
  * Runs `fn(i)` at each hit i of skill `s`'s multi-hit ability (multiHitsAt) while the cast runs — a cut cast, the enemy
  * gone or another cast begun ends the rest. Called as the cast starts (`fire`: each at its time, atCastEvent), or with
  * `atFirst` from the first hit's frame (an `atStrike` / atSpell part: hit 0 at once, the others that much later).
- * @param {Battle} b @param {Unit} e @param {AbSkill} s @param {(i: number) => void} fn
+ * @param {Battle} b @param {Unit} e @param {AbSkill} s @param {(i: number) => unknown} fn (may return NO_TARGET)
  * @param {{ times?: number | null, atFirst?: boolean }} [opts]
  */
 export function atMultiHits(b, e, s, fn, { times = null, atFirst = false } = {}) {
@@ -842,8 +869,8 @@ export function atMultiHits(b, e, s, fn, { times = null, atFirst = false } = {})
   // only by the enemy's death, as castSkill's `atStrike`)
   const k = e.mem.ab && e.mem.ab.casting;
   const on = () => e.alive && (!k || (e.mem.ab.casting === k && b.time <= k.until + 1e-6));
-  fn(0);
-  for (let i = 1; i < at.length; i++) b.after(at[i] - at[0] - 1e-9, () => { if (on()) fn(i); }, { owner: e });
+  if (strikeOver(b, e, s, fn(0))) return;
+  for (let i = 1; i < at.length; i++) b.after(at[i] - at[0] - 1e-9, () => { if (on()) strikeOver(b, e, s, fn(i)); }, { owner: e });
 }
 
 /**
