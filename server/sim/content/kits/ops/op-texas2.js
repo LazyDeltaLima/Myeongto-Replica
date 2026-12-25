@@ -41,7 +41,7 @@ export default withDefaults({
   //       `duration` from its cast — the skill `duration` + 1 s + a frame (the sequence's steps run after the units' ticks: the
   //       cooldown that keeps `Duration` affecting counts from the next tick on), while the skill-wide texas2_s_2[atk] (ATK, attack mode) holds from the
   //       start. S3 AppearSwordRain hits after `_preDelay` 0.6 s, twice 0.2 s apart (`_additionalTimes` 1, `_triggerDelta`
-  //       0.2), re-selecting its targets each time (`_selectTargetTiming` 1) and stunning with each hit; a frame after its 1 s
+  //       0.2), re-selecting its targets each time (`_selectTargetTiming` 1) and stunning before each hit; a frame after its 1 s
   //       ModeWithSwordRain attaches the rain buff texas2_s_3[sword] (`firstTriggerInterval` 0.4, `triggerInterval` 1, life
   //       `duration`): the first rain 0.4 s after that (1.5 s after the deployment), then every second.
   //       Each rain sword (projectile_chr_texas2_s3_sword_rain) is born after its own `_randomDelayToBorn` (0–0.3 s, the
@@ -106,8 +106,8 @@ export default withDefaults({
       timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => { if (live()) burstCast(b, unit); }, { owner: unit }));
       const appear = (/** @type {Battle} */ b) => {
         for (const e of targetsInGrid(b, unit, g)) {
+          b.applyStatus(e, 'stun', { duration: num(bb['appear.stun'], 1.5), source: unit });   // (`_activeBuffs`, as EmitSword's below: before the damage)
           b.dealDamage(unit, e, { amount: unit.s.atk * num(bb['appear.atk_scale'], 1.15), type: 'arts', isSkill: true, tags: ['skill', 'burst'], k: [] });   // (AppearSwordRain has no HIT bank: the bank is the sword rain's)
-          if (e.alive) b.applyStatus(e, 'stun', { duration: num(bb['appear.stun'], 1.5), source: unit });
         }
       };
       const sword = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
@@ -115,8 +115,8 @@ export default withDefaults({
         b.fx('swordRain', { x: e.x, y: e.y, id: e.id, src: unit.id }); // as it is born; src — the client draws her rain prefab
         b.after(S3_SWORD.life, () => {
           if (!e.alive) return;
+          b.applyStatus(e, 'stun', { duration: num(bb.stun, 0.2), source: unit });
           b.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'swordRain'] });
-          if (e.alive) b.applyStatus(e, 'stun', { duration: num(bb.stun, 0.2), source: unit });
         });
       };
       const rain = (/** @type {Battle} */ b, /** @type {Scheduled} */ sched) => {

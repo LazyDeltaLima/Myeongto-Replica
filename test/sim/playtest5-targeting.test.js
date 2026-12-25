@@ -218,10 +218,13 @@ function floaterDuel(id, skillIndex, { col = 5, secs = 30 } = {}) {
   const f = put(h, FLOATER, [10, 6], { mods: { hpMul: 1e5, atkMul: 0 } });
   const g = put(h, 'enemy_t_bait', [10, 6]);
   const out = { floater: 0, bait: 0, floaterTags: new Map() };
+  // (as its tick began: a hit whose stun drops it to 爬行模式 puts the stun on before its damage — docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」)
+  let hover = true;
+  h.b.on('tick', () => { hover = !!f.findBuff('ab:float'); }, { priority: 1000 });
   h.b.on('damaged', (c) => {
     if (!c.source || c.source.side !== 'ally' || !(c.amount > 0)) return;
     if (c.target === g) out.bait += c.amount;
-    if (c.target !== f || !f.findBuff('ab:float')) return;
+    if (c.target !== f || !hover) return;
     out.floater += c.amount;
     for (const t of c.dmg?.tags || ['-']) out.floaterTags.set(t, (out.floaterTags.get(t) || 0) + c.amount);
   });

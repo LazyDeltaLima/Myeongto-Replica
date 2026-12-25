@@ -10,8 +10,8 @@
 // the hit AND × her aftershocks on it (PF projectile shock `_applyAtkScaleTraceTgt 1`; PRTS 「攻击倍率提升效果仅对普通攻击
 // （含余震）生效」) and gets an 残影 (one, kept while she is on the field — BT wisdel_t_1[bomb] _finishDerivedBuffIfParentFinish,
 // PRTS 「维什戴尔退场后消失」); an 残影 struck by her aftershock explodes with `prob` (S3: 100 %): bomb_atk_scale × ATK phys
-// within range_radius (1.1, centre test, height ignored, air too) + stun 1 s, the mark is used up [ASSUMED: used up — the
-// text does not say it stays]. 死魂灵的余息: on deploy a 魂灵之影 on the free tile of her range nearest to her (PRTS 备注:
+// within range_radius (1.1, centre test, height ignored, air too) + stun 1 s, the mark is used up (wisdel_t_1[projectile_shock]:
+// FinishBuffsById after its AOEDamage). 死魂灵的余息: on deploy a 魂灵之影 on the free tile of her range nearest to her (PRTS 备注:
 // lowest distance first). 迷彩: granted when a shadow comes in with her on its x-5 (its tile + the 4 next to it), kept while
 // that shadow lives (BT token_wisdel_passive[to_host] ON_BUFF_START CreateBuffInRange x-5; PRTS 「仅在登场时尝试给予维什戴尔
 // 迷彩」; a 孤立 她 is not selected) — no distance polling.
@@ -24,8 +24,8 @@
 // OnAttack frame by its record (data `skillShots.sktok_wisdel_wward`: the muzzle → the enemy's hit point at `_speed` 15,
 // shared/tier1.js shotPath; docs/rules/sim.md 「투사체의 출발·도착 점」), and where it reaches: arts (its ATK), 停顿, her 残影.
 // S1 定点清算: the next attack — splash 1.1, 2 more aftershocks at append_atk_scale (S1_Shock's two shots, flying with the
-// main one and stopping S1_SHOCKS_AT after they reach), every enemy it hits (main, splash, aftershocks) stunned stun_duration s
-// (表 「使所有目标晕眩」).
+// main one and stopping S1_SHOCKS_AT after they reach), every enemy the blast reaches (main, splash) stunned stun_duration s
+// (表 「使所有目标晕眩」; S1_Stun's own shot — the aftershocks do not stun).
 // S2 过载 = the second half of the 25 s: skill prefab skchr_wisdel_2 has `_isOverloadSkill` 1, and the client's
 // BasicSkill.get_overloadRatio is 0.5 for such a skill — OverloadIfNecessary overloads once the remaining progress
 // (1 − the ability's cooldownProgress, 2026-10-31: the second half of the cast) is ≤ that ratio (ON_OVERLOAD → buff
@@ -151,11 +151,10 @@ function wisdelWard(bb) {
             onHit: (/** @type {ShotHit} */ c) => {
               const e = c.target;
               if (!e || !e.alive) return;
+              // (its `_activeBuffs`: 停顿, 残影 — before the damage)
+              battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
+              battle.addBuff(e, { key: markKey(owner), duration: Infinity, source: owner, visible: true });
               battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'arts', isSkill: true, tags: ['summon'] });
-              if (e.alive) {
-                battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
-                battle.addBuff(e, { key: markKey(owner), duration: Infinity, source: owner, visible: true });
-              }
             } });
         }, { owner: unit });
         battle.after(action, () => { if (live(unit)) end(); }, { owner: unit });
@@ -182,7 +181,7 @@ function wisdelWard(bb) {
 /**
  * What one blast of hers takes (wisdel's `blast`; `afterHitOf` gives all but the position).
  * @typedef {{ x: number, y: number, at: ReadonlyArray<readonly [number, string]>, scale?: number, radius?: number, after?: number,
- *   stun?: number, prob?: number, air?: boolean, primary?: boolean }} BlastOpts
+ *   prob?: number, air?: boolean, primary?: boolean }} BlastOpts
  */
 /** @type {KitFn} */
 function wisdel(bb, chess, def) {
@@ -205,8 +204,8 @@ function wisdel(bb, chess, def) {
     battle.removeBuff?.(e, markKey(unit));
     battle.fx('explode', { x: e.x, y: e.y, r: bombR, by: unit.id, k: 'wisdel:bomb' });
     for (const v of battle.foesInRadius(e.x, e.y, bombR, true)) {
+      battle.applyStatus(v, 'stun', { duration: bombStun, source: unit });   // (AOEDamage `_buffs`: before the damage)
       battle.dealDamage(unit, v, { amount: unit.s.atk * bombScale, type: 'phys', isSkill: true, tags: ['talent', 'wisdelBomb'], k: [] });
-      if (v.alive) battle.applyStatus(v, 'stun', { duration: bombStun, source: unit });
     }
   };
   /** @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} e */
@@ -216,16 +215,15 @@ function wisdel(bb, chess, def) {
   };
   /**
    * One blast at (x, y) (the main target `main`): splash + aftershocks of `after` × ATK, one per `at` [s after it, the HIT it
-   * sounds on each enemy] (× main_atk_scale on the main target). `stun` stuns every enemy the blast hits; `prob` = the 残影 explosion chance of the aftershocks;
+   * sounds on each enemy] (× main_atk_scale on the main target). `prob` = the 残影 explosion chance of the aftershocks;
    * `air` = air units are hit too (S3). `primary` = the engine already dealt the main hit and its splash.
    * @param {Battle} battle @param {Unit} unit @param {Unit} main @param {BlastOpts} opts
    */
-  const blast = (battle, unit, main, { x, y, scale = 1, radius = splash, at, after = append, stun = 0, prob = markProb, air = false, primary = false }) => {
+  const blast = (battle, unit, main, { x, y, scale = 1, radius = splash, at, after = append, prob = markProb, air = false, primary = false }) => {
     if (!primary) {
       for (const e of battle.foesInRadius(x, y, radius, true)) {
         if (e.isFlying && !air) continue;
         battle.dealDamage(unit, e, { amount: unit.s.atk * scale * (e === main ? mainScale : 1), type: 'phys', isAttack: true, isSplash: e !== main, tags: ['wisdelShot'], k: [] });
-        if (stun && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
       }
     }
     mark(battle, unit, main);
@@ -237,9 +235,8 @@ function wisdel(bb, chess, def) {
         if (foes.length) battle.fx('kitHit', { x, y, id: unit.id, k, n: foes.length });
         for (const e of foes) {
           if (!e.alive) continue;
+          tryBomb(battle, unit, e, prob);   // (wisdel_t_1[projectile_shock], a buff of the aftershock's hit: before its damage)
           battle.dealDamage(unit, e, { amount: unit.s.atk * after * (e === main ? mainScale : 1), type: 'phys', isSplash: true, tags: ['aftershock'], k: [] });
-          if (stun && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
-          tryBomb(battle, unit, e, prob);
         }
       }, { owner: unit });
     }
@@ -288,10 +285,12 @@ function wisdel(bb, chess, def) {
         kind: 'instant',
         attack: {
           splashRadius: s1Splash,
-          onEachHit({ battle, unit, target }) { // the main target and every splash victim (the aftershocks stun in blast)
+          // the main target and every splash victim, once, after the blast's damage: the stun is a third shot of its own (S1_Stun,
+          // projectile_chr_wisdel_s1_bomb: no damage, the same speed and circle), let go behind S1_Common's; the aftershocks do not stun
+          onEachHit({ battle, unit, target }) {
             if (target?.alive && target.side === 'enemy') battle.applyStatus(target, 'stun', { duration: s1Stun, source: unit });
           },
-          afterHit: afterHitOf({ at: [...shocks('wisdel:s1'), ...S1_SHOCKS], after: num(bb.append_atk_scale, 0.9), radius: s1Splash, stun: s1Stun }),
+          afterHit: afterHitOf({ at: [...shocks('wisdel:s1'), ...S1_SHOCKS], after: num(bb.append_atk_scale, 0.9), radius: s1Splash }),
         },
       },
       // 饱和复仇: ATK +atk, base attack time −0.7 s, 3 targets; 过载 (second half): 4 shots at random targets

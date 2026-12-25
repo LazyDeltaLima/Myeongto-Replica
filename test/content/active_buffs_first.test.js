@@ -442,3 +442,122 @@ test('仇白: 入隙 / 落英 follow every calculated damage of hers (ON_CALCULA
     checkInvariants(h.b);
   }
 });
+
+test('a kit\'s own status hit, three more: 德克萨斯 S2, 乌尔比安 S3, 忍冬 S2 (停顿, and 晕眩 on one already 停顿)', () => {
+  const tag = (t) => (d) => !!d.tags?.includes(t);
+  const sluggish = (h, u, e) => { h.b.applyStatus(e, 'sluggish', { duration: 60, source: null }); };
+  for (const [sid, status, take, prepare] of [
+    ['skchr_texas_2', 'stun', bySkill],
+    ['skchr_ulpia_3', 'stun', tag('anchor')],
+    ['skchr_vulpis_2', 'sluggish', tag('vulpisTorture')],
+    ['skchr_vulpis_2', 'stun', tag('vulpisTorture'), sluggish],
+  ]) {
+    const full = skillStatus(sid, status, take, { prepare });
+    assert.ok(full.met && full.alive, `${sid} ${status}: ${WHY}`);
+    const kill = skillStatus(sid, status, take, { kill: true, prepare });
+    assert.ok(kill.told && !kill.alive, `${sid} ${status}: the killed one got it — ${JSON.stringify(kill)}`);
+  }
+});
+
+test('望 S2 连星: the slow is the buff that deals the damage (wang_stone2_t[damage] ON_BUFF_START) — on before it, on an enemy it kills too', () => {
+  const op = { diy: { slot: 6, charId: 'char_2027_wang', skillIndex: 1, uniEquipId: 'uniequip_002_wang' }, elite: true, row: 10, col: 3, uid: 1 };
+  const stone = (row, col, uid) => ({ kind: 'token', tokenId: 'token_10064_wang_stone1', ownerUid: 1, row, col, uid });
+  for (const kill of [false, true]) {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [op, stone(10, 6, 2), stone(10, 7, 3)] });
+    h.step();
+    const e = h.spawn('dummy', { pos: [10, 7] });
+    let met = null;
+    h.b.on('hit', (c) => { if (c.target !== e) return; if (!c.dmg.tags?.includes('trap')) c.dmg.cancel = true; else { met ??= !!e.findBuff('wang:slow'); if (kill) c.dmg.amount = 1e12; } }, { priority: -1000 });
+    assert.ok(until(h, () => met != null, 600), 'a stone went off');
+    assert.equal(met, true, WHY);
+    if (kill) assert.equal(e.alive, false);
+    // (no checkInvariants: a 跟子 holds no tile of the occupancy map)
+  }
+});
+
+test('缄默德克萨斯 S3: the burst\'s and each rain sword\'s stun is on before its damage', () => {
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_texas2_3'), row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] }), met = { burst: [], swordRain: [] };
+  h.b.on('hit', (c) => { if (c.source === u && c.target === e) for (const t of Object.keys(met)) if (c.dmg.tags?.includes(t)) met[t].push(!!e.findBuff('stun')); }, { priority: -1000 });
+  // (the stun of an earlier hit is taken off, so that each hit has to bring its own)
+  h.b.on('damaged', (c) => { if (c.source === u) h.b.after(0, () => h.b.removeStatus(e, 'stun')); }, { priority: -1000 });
+  assert.ok(until(h, () => met.burst.length >= 2 && met.swordRain.length >= 2), 'two bursts, then the rain');
+  assert.ok([...met.burst, ...met.swordRain].every(Boolean), `${WHY} — ${JSON.stringify(met)}`);
+  checkInvariants(h.b);
+});
+
+test('乌尔比安 S3: the anchor is for ground enemies (its TileSelector and HitBehaviour `_targetMotion` WALK) — a flyer neither stops it nor is hit', () => {
+  const flyer = { ...enemyRec({ key: 'flyer', hp: 1e8, speed: 0, def: 0, res: 0, atk: 0, mass: 0, motion: 'FLY' }) };
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy, flyer } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_ulpia_3'), row: 9, col: 3 }] });
+  h.step();
+  const u = h.unit(1), over = h.spawn('flyer', { pos: [9, 5] }), e = h.spawn('dummy', { pos: [9, 7] }), near = h.spawn('flyer', { pos: [9, 7] }), hit = new Set();
+  h.b.on('hit', (c) => { if (c.source === u && c.dmg.tags?.includes('anchor')) hit.add(c.target); });
+  h.step();
+  u.skill.gainSp(u.skill.spCost, 'init');
+  if (!u.skill.active) u.skill.activate('test');
+  assert.ok(until(h, () => hit.size > 0), 'the anchor landed');
+  assert.ok(hit.has(e) && !hit.has(near) && !hit.has(over), 'on the ground enemy behind the flyer, no flyer hit');
+  assert.ok(!near.findBuff('stun'), 'nor stunned');
+  checkInvariants(h.b);
+});
+
+test('忍冬 S1: the arts come first (vulpis_s_1[damage], a buff the attack puts on its target), then the attack\'s own damage — a dodged one too', () => {
+  for (const dodge of [false, true]) {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_vulpis_1'), row: 10, col: 5 }] });
+    h.step();
+    const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 5] }), log = [];
+    if (dodge) h.b.addBuff(e, { key: 'test:dodge', duration: 999, mods: { dodgePhys: 1 } });
+    h.step();
+    const kind = (c) => (c.dmg.tags?.includes('vulpisPunish') ? 'arts' : c.dmg.isAttack && c.dmg.isSkill ? 'attack' : null);
+    h.b.on('damaged', (c) => { if (c.source === u && kind(c)) log.push(kind(c)); });
+    h.b.on('voidHit', (c) => { if (c.source === u && kind(c)) log.push(`${kind(c)}:${c.why}`); });
+    u.skill.gainSp(u.skill.spCost, 'init');
+    if (!u.skill.active) u.skill.activate('test');
+    assert.ok(until(h, () => log.some((x) => x.startsWith('attack'))), 'S1 hit');
+    assert.deepEqual(log.slice(0, 2), dodge ? ['arts', 'attack:dodge'] : ['arts', 'attack'], WHY);
+    checkInvariants(h.b);
+  }
+});
+
+test('维什戴尔: 残影\'s blast (AOEDamage `_buffs`), rolled before the aftershock that sets it off, and a 魂灵之影\'s 停顿 and 残影 come before their damage; S1\'s aftershocks do not stun', () => {
+  const field = (sid) => {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith(sid), row: 11, col: 4 }] });
+    h.step();
+    const u = h.unit(1), e = h.spawn('dummy', { pos: [11, 6] }), log = [];
+    h.b.rng = Object.assign(() => 0, h.b.rng);   // (every 残影 roll succeeds)
+    h.b.on('hit', (c) => {
+      if (c.target !== e) return;
+      const t = ['wisdelBomb', 'aftershock', 'summon'].find((x) => c.dmg.tags?.includes(x));
+      if (t) log.push({ t, at: h.b.time, stun: !!e.findBuff('stun'), slug: !!e.findBuff('sluggish'), mark: e.buffs.some((b) => b.key === `wis:mark:${u.id}`) });
+    }, { priority: -1000 });
+    return { h, u, e, log };
+  };
+  {
+    const { h, u, log } = field('skchr_wisdel_2');
+    u.skill.activate = () => false;
+    assert.ok(until(h, () => log.some((x) => x.t === 'wisdelBomb') && log.some((x) => x.t === 'summon'), 600), 'a 残影 went off, a shade struck');
+    const i = log.findIndex((x) => x.t === 'wisdelBomb');
+    assert.ok(log[i].stun, `the blast: ${WHY}`);
+    assert.ok(log[i + 1]?.t === 'aftershock' && log[i + 1].at === log[i].at, 'its aftershock\'s damage after it');
+    const s = log.find((x) => x.t === 'summon');
+    assert.ok(s.slug && s.mark, `the shade: ${WHY} — ${JSON.stringify(s)}`);
+    checkInvariants(h.b);
+  }
+  {
+    const { h, u, e } = field('skchr_wisdel_1');
+    h.b.rng = Object.assign(() => 0.999, h.b.rng);   // (no 残影 blast: its stun is another)
+    const stuns = [], shocks = [];
+    h.b.on('statusApplied', (c) => { if (c.target === e && c.status === 'stun') stuns.push(h.b.time); });
+    h.b.on('damaged', (c) => { if (c.target === e && c.dmg.tags?.includes('aftershock')) shocks.push(h.b.time); });
+    u.skill.gainSp(u.skill.spCost, 'init');
+    if (!u.skill.active) u.skill.activate('test');
+    assert.ok(until(h, () => stuns.length > 0, 600), 'S1 hit');
+    u.atkCd = 1e9; u.atkSearchAt = 1e9; u.skill.activate = () => false;
+    const n = shocks.length;
+    h.run(1);
+    assert.ok(shocks.length - n >= 3, 'its aftershocks came');
+    assert.equal(stuns.length, 1, 'stunned by the blast alone (S1_Stun\'s own shot)');
+    checkInvariants(h.b);
+  }
+});

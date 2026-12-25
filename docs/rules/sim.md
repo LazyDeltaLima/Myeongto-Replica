@@ -6361,6 +6361,10 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 클리프하트(`char_173_slchan`) S2의 기절은 투사체의 `_extraBuffsInTheEnd`(멈출 때)라 피해 뒤가 맞다.
   - **치우바이**: 재능 '빈틈 포착'(`qiubai_t_1`)·'낙화'(`qiubai_t_2`)와 두 모듈의 그래프는 자신에게 붙은 버프의 ON_CALCULATE_DAMAGE이고 거르는 노드가 없다. 그래서 공격만이 아니라 S1의 폭발, S2의 두 베기도 굴리고, 피하거나 무적인 대상에게도 붙는다(전에는 공격이 닿은 뒤만). `DamageViaAttr`인 제 추가 피해는 이 사건이 없다. 모듈의 첫 명중 표시(`qiubai_e_003_t[mark]`)는 재능 버프에 딸려 그녀가 떠나면 사라진다.
     S1의 폭발은 대상에 붙은 `qiubai_s_1[aoe]`가 끝날 때(ON_BUFF_FINISH) 나므로 대상이 먼저 쓰러지면 그때 바로 터지고, 반경은 1.7이다(전에는 1.2, 늘 `duration` 뒤). 낙화의 속박도 S1과 같은 템플릿(`qiubai_s_1[unmovable_effect]`)이라 같은 이펙트가 붙는다.
+  - 같은 까닭으로 피해 앞으로 옮긴 것(2026-12-26, 셋째): 텍사스(`char_102_texas`) S2 검의 기절, 텍사스 디 오메르토사(`char_1028_texas2`) S3 배치 폭발·검우의 기절, 울피아누스(`char_4145_ulpia`) S3 닻의 기절, 불피스폴리아(`char_4026_vulpis`) S2(버프 `vulpis_s_2`가 붙을 때 정지, 이미 정지인 적은 기절도), 위셔델(`char_1035_wisdel`) '혼령의 그림자'의 정지·잔영: 능력의 `_activeBuffs`. 위셔델 잔영 폭발의 기절은 `AOEDamage`의 `_buffs`, 왕(`char_2027_wang`) S2 바둑돌의 감속은 피해를 주는 버프(`wang_stone2_t[damage]`) 자체다. 왕 S1의 정지는 첫 피해보다 이미 앞이었다.
+  - 불피스폴리아 S1의 추가 마법 피해도 공격의 `_activeBuffs`(`vulpis_s_1[damage]`, 붙을 때 피해)라 공격 자신의 피해보다 먼저이고, 피한 공격에도 온다(전에는 공격 뒤).
+  - 위셔델 여진의 잔영 폭발(`wisdel_t_1[projectile_shock]`)은 여진이 맞은 대상마다 붙는 버프라(투사체가 멈출 때의 `_extraBuffsInTheEnd` + `_useExtraBuffsWhenStopHit`: `ActionController.OnHitTarget`이 피해 앞에 붙임) 그 여진의 피해보다 먼저 굴린다. S1의 기절은 여진이 아니라 셋째 탄(`S1_Stun`의 `projectile_chr_wisdel_s1_bomb`: 본체와 같은 속도·원, 피해 배율 없음)이 닿을 때 한 번 건다. 그래서 여진은 기절시키지 않고(전에는 여진마다 다시 걸어 0.65초 길어짐), 본체 피해 뒤다 [추정·엔진: 같은 프레임에 닿는 두 탄은 만든 차례(본체 먼저)로 침].
+  - 울피아누스 S3의 닻은 지상 적만 본다: 칸 선택기(`TileSelector._CheckEntities`가 `_targetMotion` 1을 검사)도 투사체의 `HitBehaviour`도 지상만이라, 공중 적은 닻을 멈추지 않고 맞지도 않는다(전에는 둘 다 공중 포함).
 - 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)

@@ -728,8 +728,9 @@ function wangStone(bb, raw, def) {
     if (sk === 'skchr_wang_2') {
       for (const v of foes) {
         if (!v.alive) continue;
+        // (the slow is the buff wang_stone2_t[damage] itself, whose ON_BUFF_START deals the damage)
+        addWangSlow(battle, owner, v, -Math.abs(num(bb.move_speed, -0.4)), num(bb.duration, 6));
         battle.dealDamage(src, v, { amount: atk * num(bb.atk_scale, 4.8) * mul, type: 'arts', resIgnoreFlat: resFlat, isSkill: true, canDodge: false, tags: ['summon', 'trap'], k: [] });
-        if (v.alive) addWangSlow(battle, owner, v, -Math.abs(num(bb.move_speed, -0.4)), num(bb.duration, 6));
       }
       return;
     }

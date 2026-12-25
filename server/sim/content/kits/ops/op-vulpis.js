@@ -5,6 +5,7 @@ import {
   num, defOf, talentBb, traitBb, altSkills, instantKindOf, alive, gridKeys, fx, copyGrid, enemiesOn, whileTrue,
   isLeader,
 } from '../shared/tier3.js';
+import { onHitBy } from '../shared/tier1.js';
 /** @import { KitFns, KitSpec, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { DamagedEv, HitEv } from '../../support/index.js' */
@@ -23,7 +24,7 @@ export default {
   //      "叙拉古阵营隐身不会结束": the bond's 隐匿 ends on time, this 迷彩 officially lasts); 追凶: bonus arts on marked
   //      enemies; 蓄势: DP regen + out-of-combat
   //      regen; 精锐 module SOL-X: ATK/DEF + while blocking
-  //      S1 小施惩戒 (charges): next attack + extra_damage_ratio × ATK arts and +cost DP; S2 坠刃拷问 (charges, the data rule
+  //      S1 小施惩戒 (charges): next attack + extra_damage_ratio × ATK arts (before it) and +cost DP; S2 坠刃拷问 (charges, the data rule
   //      DEFAULT on its rangeId 3-12 — the client's basic strategy: fires once an enemy is inside that box, a charge per
   //      automatic operation of hers, ≈ 2.2 s apart): +cost DP, ≤ max_target enemies of that range take atk_scale arts and
   //      停顿 — the ones already 停顿 are also stunned; its targets come from the 3-12 only (PRTS S2 备注 "可对空；无法选中被自身
@@ -66,9 +67,7 @@ export default {
         ...altSkills(chess, d, bb, {
           skchr_vulpis_1: (s) => ({
             kind: instantKindOf(s),
-            attack: { onHit({ battle, unit, target }) {
-              if (target && target.alive) battle.dealDamage(unit, target, { amount: unit.s.atk * num(s.bb.extra_damage_ratio), type: 'arts', isSkill: true, tags: ['skill', 'vulpisPunish'] });
-            } },
+            attack: {},   // (it is the next attack; its arts: the first talent entry below)
             // vulpis_s_1[cost] (BuffToOwner on ON_CAST_START): the DP as the attack it took over starts, not at its hit
             onCastStart({ battle, unit }) {
               const dp = num(s.bb.cost, 0);
@@ -86,11 +85,11 @@ export default {
                 if (dp > 0) { battle.addDp(unit.ownerId, dp); fx(battle, 'dp', unit, { n: dp }); }
                 const list = skill.castPick.filter((/** @type {Unit} */ e) => e.alive);
                 for (const e of list) {
+                  // `_activeBuffs` vulpis_s_2 (its ON_BUFF_START): 停顿, and 晕眩 on one already 停顿, before the damage
                   const was = !!e.findBuff('sluggish'); // "若敌人已经处于停顿状态" (before this cast)
-                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(s.bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'vulpisTorture'] });
-                  if (!e.alive) continue;
                   battle.applyStatus(e, 'sluggish', { duration: num(s.bb.sluggish, 0), source: unit });
-                  if (was && e.alive) battle.applyStatus(e, 'stun', { duration: num(s.bb.stun, 0), source: unit });
+                  if (was) battle.applyStatus(e, 'stun', { duration: num(s.bb.stun, 0), source: unit });
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(s.bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'vulpisTorture'] });
                 }
                 if (list.length) fx(battle, 'aoe', unit, { radius: 1.5, dmgType: 'arts', skill: 'vulpis_2', n: list.length });
               },
@@ -99,6 +98,12 @@ export default {
         }),
       },
       talents: [
+        { install(battle, unit) { // S1 小施惩戒: the attack's `_activeBuffs` vulpis_s_1[damage] deals the arts as it is put on — before the attack's own damage, on a dodged one too
+          onHitBy(battle, unit, (c) => {
+            if (unit.skill?.id !== 'skchr_vulpis_1' || !c.dmg.isAttack || !c.dmg.isSkill || c.dmg.isSplash) return;
+            battle.dealDamage(unit, c.target, { amount: unit.s.atk * num(unit.skill.bb.extra_damage_ratio), type: 'arts', isSkill: true, tags: ['skill', 'vulpisPunish'] });
+          }, 50, true);
+        } },
         { install(battle, unit) { // 追凶
           const marks = new Map();
           // re-entrancy guard: content that turns a hit into HP loss credited to her (频次 enemies: every instance

@@ -39,8 +39,8 @@ export default {
               battle.fx('swordRain', { x: e.x, y: e.y, id: e.id, src: unit.id });   // `_effectsToTargetWhenStart`, on the enemy as the sword is born
               battle.after(SWORD.life, () => {
                 if (!e.alive) return;
+                battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });   // (`_activeBuffs`: before the damage)
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'arts', isSkill: true, tags: ['skill'] });
-                if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
               });
             });
           };

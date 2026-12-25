@@ -119,8 +119,8 @@ export default {
   // S1 必须促成的接触 (instant): the anchor flies to the skill's target (an enemy he blocks, else the farthest of the skill range)
   // and, as it reaches, hits up to max_target enemies — those he blocks, then those around it (NET_REACH), chosen as the cast
   // starts — for atk_scale × ATK phys each and drags them in front
-  // of him (中等力度); ground enemies only (the selectors' `_targetMotion` WALK). S3's anchor blast has no such note: it hits
-  // air units too [ASSUMED].
+  // of him (中等力度); ground enemies only (the selectors' `_targetMotion` WALK). S3's anchor too: its tile selector and its
+  // projectile's HitBehaviour are WALK, so a flyer neither stops it nor is hit.
   // S2 必须维系的界限 (toggle, 持续时间无限): T1 ×talent_scale, block +1, max HP +, ATK +.
   char_4145_ulpia: (bb, chess, def) => {
     const t0 = talent(chess, 0), t1 = talent(chess, 1), tb = traitBb(chess);
@@ -213,8 +213,8 @@ export default {
                 // the anchor stops at the field edge and in front of a ground obstacle (crates, roadblocks)
                 if (!battle.grid.inRect(r, c) || battle.grid.isObstacle(r, c)) break;
                 stop = d;
-                // an enemy standing on the tile (the point): client TileSelector filter ULPIA_SKILL_3 reads Tile.GetEntities
-                if (battle.enemiesOnTiles([r * COLS + c], unit, { canHitFly: true }).length) break;
+                // an enemy standing on the tile (the point): client TileSelector filter ULPIA_SKILL_3 reads Tile.GetEntities, ground enemies
+                if (battle.enemiesOnTiles([r * COLS + c], unit, { canHitFly: false }).length) break;
               }
             }
             unit.mem.anchorStop = stop;
@@ -230,8 +230,9 @@ export default {
               skill.castHit();
               battle.fx('kitHit', { x: sc, y: sr, id: unit.id, k: 'ulpia:s3reach' }); // its projectile's REACH, enemies or none
               for (const e of battle.foesInRadius(sc, sr, radius)) {
+                if (e.isFlying) continue;
+                battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });   // (AOEAttack `_activeBuffs`: before the damage)
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale), type: 'phys', isSkill: true, tags: ['skill', 'anchor'], k: [] });
-                if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun), source: unit });
               }
               // the anchor stops: its extra actions (CheckCharSkillAffecting → RespawnCharacter) — on the deployment that threw
               // it, its skill still running [ASSUMED·엔진: a stun after the throw cuts the clip, not the flying anchor nor its stop
