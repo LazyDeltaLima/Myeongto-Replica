@@ -9,7 +9,7 @@
 // (and so every fixed-seed battle) stays the same.
 
 import { itemKeyOf, isOp, unitBonds, isMember, bondActive, battleStore, itemsOf } from '../support/index.js';
-import { mitigate, hasHp } from '../../damage.js';
+import { mitigate } from '../../damage.js';
 
 /** @import { Battle } from '../../Battle.js' */
 /** @import { BuffRec } from '../bonds/shared.js' */
@@ -164,7 +164,8 @@ export function onAttackEnemies(S, u, fn) {
 /**
  * Per damage instance `u` deals to a living enemy — the client's ON_OUTPUT_DAMAGE / ON_OUTPUT_MODIFIER `IsDamage` graphs:
  * normal attacks, skills, every target of an area hit and damage over time alike; not 元素损伤 (a gauge, no damage), not
- * item procs (they never re-trigger items), not a killing blow (no HP left to act on). A hit its target cancels counts
+ * item procs (they never re-trigger items). A killing blow counts (the source's events come before the HP loss: the status
+ * lands and is told, `statusApplied` — 驱逐者防暴装备 hands it on), and so does a hit its target cancels
  * too ('voidHit'), whatever cancelled it, also for a graph whose FilterDamageModifer has `_filterModifierCancelled`:
  * `Entity.ApplyModifier` runs the source's ON_OUTPUT_MODIFIER / ON_OUTPUT_DAMAGE before the target's `_OnApplyingModifier`
  * (its ON_TAKE_DAMAGE BlockDamage / CancelModifier — a hit-count or arts barrier, 转译基底·α, a 心烛 — and `OnTakeDamage`'s
@@ -175,12 +176,12 @@ export function onAttackEnemies(S, u, fn) {
 export function onDamageEnemies(S, u, fn) {
   S.on('damaged', (c) => {
     const t = c.target;
-    if (c.source !== u || c.type === 'element' || isProc(c.dmg) || !t || t.side !== 'enemy' || !hasHp(t)) return;
+    if (c.source !== u || c.type === 'element' || isProc(c.dmg) || !t || t.side !== 'enemy' || !t.alive) return;
     fn(t, c);
   });
   S.on('voidHit', (c) => {
     const t = c.target;
-    if (c.source !== u || c.dmg.type === 'element' || isProc(c.dmg) || !t || t.side !== 'enemy' || !hasHp(t)) return;
+    if (c.source !== u || c.dmg.type === 'element' || isProc(c.dmg) || !t || t.side !== 'enemy' || !t.alive) return;
     fn(t, { ...c, amount: 0, type: c.dmg.type });
   });
 }

@@ -5,6 +5,7 @@ import {
   num, talentBb, moduleBb, traitBb, enemiesInGrid, enemyInRange, statBuff, spTimeBonus, instantKind,
 } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
+/** @import { Unit } from '../../../units.js' */
 
 /** @type {KitFns} */
 export default {
@@ -21,13 +22,9 @@ export default {
     const sleep = num(bb.sleep);
     return {
       trait: {
-        onHitStatus: null,
+        // grabds_tr_1 (the trait's `_additiveActiveBuffs`): before the damage, as every 凝滞师's
+        onHitStatus: { key: 'sluggish', duration: (/** @type {Unit} */ e) => num(tb.sluggish, 0.8) + ((e.def?.tags || []).includes('infection') ? num(t.sluggish_addition) : 0) },
         canAttack: (battle, u) => !(u.skill?.active && battle.time < (u.mem.grainQuietUntil ?? -1)),
-        afterHit(battle, u, target) {
-          if (!target || !target.alive || target.side !== 'enemy') return;
-          const beast = (target.def?.tags || []).includes('infection');
-          battle.applyStatus(target, 'sluggish', { duration: num(tb.sluggish, 0.8) + (beast ? num(t.sluggish_addition) : 0), source: u });
-        },
       },
       skills: {
         skchr_grabds_2: {

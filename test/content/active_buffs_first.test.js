@@ -105,3 +105,75 @@ test('焰影苇草 S3: the burst of a fallen 灼痕 enemy marks the enemies arou
   assert.ok(hit.taken > 1 + 1e-6, `灼痕's 法术脆弱 counts: ${WHY}`);
   checkInvariants(h.b);
 });
+
+/** The operator `charId` (a board piece, else its 自选 form) alone against one dummy, its skill `skillIndex` kept from casting unless `cast`. */
+function duel(charId, { skillIndex = 0, cast = false, golden = false, enemy = {}, at = [10, 6] } = {}) {
+  const c = Object.values(CHESS).find((x) => x.charId === charId && !!x.isGolden === golden) ?? Object.values(CHESS).find((x) => x.charId === charId);
+  const entry = c ? { chessId: c.chessId, skillIndex } : { diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex } };
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy: { ...dummy, ...enemy } } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...entry, row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit(1), e = h.spawn('dummy', { pos: at });
+  h.step();
+  if (!cast) u.skill.activate = () => false;
+  return { h, u, e };
+}
+/** Whether `status` was on the target at each hit of `u` that `take` accepts, by target id (the first hit on it). */
+function metAt(h, u, status, take = (d) => d.isAttack) {
+  const met = new Map();
+  h.b.on('hit', (c) => { if (c.source === u && take(c.dmg) && !met.has(c.target)) met.set(c.target, !!c.target.findBuff(status)); }, { priority: -1000 });
+  return met;
+}
+const until = (h, done, ticks = 300) => { for (let i = 0; i < ticks && !done(); i++) h.step(); return done(); };
+
+test('the engine\'s attack status (profile onHitStatus): on the target before the first hit — 凝滞师\'s and 小满\'s 停顿, 拉普兰德\'s silence', () => {
+  for (const [charId, status] of [['char_183_skgoat', 'sluggish'], ['char_4122_grabds', 'sluggish'], ['char_140_whitew', 'silence']]) {
+    const { h, u, e } = duel(charId);
+    const met = metAt(h, u, status);
+    assert.ok(until(h, () => met.has(e)), `${charId}: it attacked`);
+    assert.equal(met.get(e), true, `${charId}: ${WHY}`);
+    checkInvariants(h.b);
+  }
+});
+
+test('a chain\'s 停顿 (惊蛰): on every enemy of the chain before its damage — an enemy the hit kills got it too', () => {
+  const { h, u, e } = duel('char_306_leizi');
+  const next = h.spawn('dummy', { pos: [10, 7] }), told = new Set();
+  h.b.on('statusApplied', (c) => { if (c.source === u && c.status === 'sluggish') told.add(c.target); });
+  next.hp = 1;
+  const met = metAt(h, u, 'sluggish');
+  assert.ok(until(h, () => met.has(e) && met.has(next)), 'the chain hit both');
+  assert.ok(met.get(e) && met.get(next), WHY);
+  assert.ok(!next.alive && told.has(next), 'the killed one was 停顿 first');
+  checkInvariants(h.b);
+});
+
+test('卡西米尔 6: the pulse\'s stun (AOEDamage `_buffs`) is on before its true damage', () => {
+  const piece = Object.values(CHESS).find((c) => !c.isGolden && c.bonds?.includes('kazimierzShip') && c.stats?.blockCnt >= 2);
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy: { ...dummy, speed: 0.1, mass: 1 } } }, flags: { dpPerSec: 0, dpMax: 999 },
+    units: [{ uid: 1, chessId: piece.chessId, row: 10, col: 5 }], bonds: { kazimierzShip: { count: 6, active: true, tier: 2, layers: 0 } } });
+  h.step();
+  const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 5] });
+  const met = metAt(h, u, 'stun', (d) => d.tags.includes('bond:kazimierz') && d.isSplash);
+  assert.ok(until(h, () => met.has(e)), 'it pulsed');
+  assert.equal(met.get(e), true, WHY);
+  checkInvariants(h.b);
+});
+
+test('削弱者\'s module (output_attr_down[atk], ON_OUTPUT_DAMAGE): every damage weakens, a skill\'s too — 灵知 S2', () => {
+  const golden = Object.values(CHESS).find((c) => c.charId === 'char_206_gnosis' && c.trait?.bb?.duration);
+  assert.ok(golden, 'a 灵知 with the module');
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy: { ...dummy, atk: 1000 } } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, chessId: golden.chessId, row: 10, col: 5,
+    skillIndex: golden.skills.findIndex((k) => (k.skillId ?? k.id) === 'skchr_gnosis_2') }] });
+  h.step();
+  const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] });
+  h.step();
+  let after = null;
+  h.b.on('damaged', (c) => { if (c.source === u && c.dmg.tags?.includes('burst')) after ??= !!c.target.findBuff('weaken'); }, { priority: 1000 });
+  h.b.on('attack', (c) => { if (c.attacker === u) h.b.removeStatus(e, 'weaken'); });
+  u.atkCd = 1e9; u.atkSearchAt = 1e9;
+  u.skill.gainSp(u.skill.spCost * u.skill.maxCharges, 'init');
+  if (!u.skill.active) u.skill.activate('test');
+  assert.ok(until(h, () => after != null), 'S2 hit');
+  assert.equal(after, true, `${WHY}`);
+  checkInvariants(h.b);
+});

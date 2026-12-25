@@ -20,7 +20,8 @@
 //                                                               scaleOn(battle, unit, target) → {hp, ep} (× that heal's HP / element recovery)}
 //   priority 'fly'|'lowDef'|'ranged'|'lowestHp'|'highestHp'|'nearest'|'farthest'|'notBurst'|null
 //   noAttack bool (never attacks)   noAttackUnlessSkill bool (attacks only while its skill is active)
-//   noHeal bool (cannot be healed by others)   blockFly bool   onHitStatus {key, duration, value}
+//   noHeal bool (cannot be healed by others)   blockFly bool   onHitStatus {key, duration | (target) → s, value} (on the main
+//                   target before its damage: the client's `_activeBuffs`)   outputWeaken {duration, value} (underminer module)
 //   alliesToo bool (the attack also selects the allies of its range, after the enemies — ai.js acquireTargets; a
 //                   kit's skill attack: “暴躁铁皮” S1)
 //   dmgMul(battle, unit, target) → number      afterHit(battle, unit, target, {dealt,x,y})
@@ -223,6 +224,20 @@ const installIncantation = (battle, unit) => {
     // moment 'trait': the trait heal's effect moment (render/fx/kitofficial.js `hit`: 焰影苇草's reed2_tr_heal[effect])
     if (ally) battle.heal(unit, ally, c.amount * (unit.profile.healRatio ?? 0.5), { tags: ['incantation'], moment: 'trait' });
   }, { owner: unit });
+};
+
+/**
+ * The 削弱者 module's ATK cut (`outputWeaken`): the client's buff output_attr_down[atk] (ON_OUTPUT_DAMAGE → attr_down[atk] on
+ * the target), so every damage the operator deals gives it — skills and area hits too, a cancelled hit as well — before the
+ * target loses HP. (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」)
+ * @param {Battle} battle @param {ProfiledUnit} unit
+ */
+const installUnderminer = (battle, unit) => {
+  battle.on('hit', ({ source, target, dmg }) => {
+    const w = unit.profile.outputWeaken;
+    if (!w || source !== unit || target.side !== 'enemy' || dmg.type === 'element') return;
+    battle.applyStatus(target, 'weaken', { duration: w.duration, value: w.value, source: unit });
+  }, { owner: unit, priority: -100, calc: true });
 };
 
 /** @param {Battle} battle @param {ProfiledUnit} unit */
@@ -756,7 +771,7 @@ export const SUB = Object.freeze({
   incantationmedic: P({ dmgType: 'arts', projectile: 'bolt', heal: null, install: installIncantation }),
   // --- SUPPORT
   slower: P({ onHitStatus: { key: 'sluggish', duration: 0.8 } }),
-  underminer: P({}),
+  underminer: P({ install: installUnderminer }),
   bard: P({ noAttack: true, dmgType: 'heal', heal: null, install: installBard }),
   ritualist: P({}),
   craftsman: P({ attack: 'melee', dmgType: 'phys', projectile: 'none', canHitFly: false }),
@@ -866,7 +881,7 @@ const TUNE = {
     return { chain: o };
   },
   slower: (tb) => ({ onHitStatus: { key: 'sluggish', duration: num(tb.sluggish, 0.8) } }),
-  underminer: (tb) => (tb.atk != null && tb.duration != null ? { onHitStatus: { key: 'weaken', duration: num(tb.duration, 2), value: Math.abs(num(tb.atk, 0.1)) } } : {}),
+  underminer: (tb) => (tb.atk != null && tb.duration != null ? { outputWeaken: { duration: num(tb.duration, 2), value: Math.abs(num(tb.atk, 0.1)) } } : {}),
   bard: (tb) => ({ auraRatio: num(tb['attack@atk_to_hp_recovery_ratio'], 0.1) }),
   hammer: (tb) => ({ splashScale: num(tb['attack@atk_scale_2'], 0.5), splashRadius: num(tb['attack@ability_range_radius'], 1) }),
   instructor: (tb) => ({ unblockedScale: num(tb.atk_scale, 1.2) }),

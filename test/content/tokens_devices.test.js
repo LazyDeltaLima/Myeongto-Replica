@@ -1054,7 +1054,10 @@ test('“双眼皮” turret (机械援助 / device override): arts shots at 900
   assert.equal(t.ownerId, 'p1');
   assert.equal(t.s.blockCnt, 0);
   const e = h.enemy('enemy_dummy');
+  let met = null;
+  h.b.on('hit', (c) => { if (c.source === t) met ??= !!c.target.findBuff('fragile'); });
   h.run(3);
+  assert.equal(met, true, 'its first shot already meets the 脆弱 it gives (ON_OUTPUT_MODIFIER before the target\'s ON_TAKE_DAMAGE)');
   assert.ok(t.stats.attacks >= 1);
   approx(t.s.aspd, 100 + Math.min(L * bb.attack_speed_per_stack, bb.max_attack_speed), 1e-9);
   const frag = e.findBuff('fragile');

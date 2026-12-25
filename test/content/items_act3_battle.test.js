@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { onDamageEnemies } from '../../server/sim/content/items/shared.js';
 import { ACT3 } from '../helpers/seasonPieces.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { hasBattleEffect } from '../../server/sim/content/items/battle.js';
@@ -347,6 +348,19 @@ test('驱逐者防暴装备: during its skill a state it puts on an enemy passes
   h.b.applyStatus(a, 'freeze', { duration: 1, source: u });
   close(b.findBuff('cold')?.timeLeft ?? 0, 3 * 2, 'a 冻结 passes as 寒冷, 3 s (× 2 under the gas of the same kit)');
   assert.ok(!a.findBuff('cold') || a.findBuff('freeze'), 'the first keeps its own');
+  done(h);
+});
+
+test('驱逐者防暴装备: a state the carrier\'s damage gives a dying enemy passes too (ON_OUTPUT_DAMAGE comes before the HP loss)', () => {
+  const h = fight({ units: [{ chessId: 't_op', row: 10, col: 4, items: [I('6_05')] }], foes: [[10, 6], [10, 7]] });
+  const u = h.unit('t_op');
+  const [a, b] = foes(h).sort((x, y) => x.x - y.x);
+  onDamageEnemies({ on: (ev, fn) => h.b.on(ev, fn) }, u, (t) => { if (t === a) h.b.applyStatus(t, 'stun', { duration: 1, source: u }); });
+  h.run(0.3);
+  forceRng(h, 0);
+  u.skill.activate('test', { free: true });
+  h.b.dealDamage(u, a, { amount: 1e12, type: 'true' });
+  assert.ok(!a.alive && b.findBuff('stun'), 'the killing blow\'s 晕眩 went on (items/shared.js onDamageEnemies; docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」)');
   done(h);
 });
 

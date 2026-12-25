@@ -306,19 +306,18 @@ function enemiesOnKeys(battle, keys) {
 }
 
 /**
- * Appear burst: damage (optional) + status (optional) on the enemies of `grid` around the token. Returns victims. Ground
+ * Appear burst: damage on the enemies of `grid` around the token. Returns victims. Ground
  * enemies only: the official selectors of all four — 沙之碑 (蜜蜡 S2), 迷迭香的战术装备, “耀阳” (`sktok_*` `_targetMotion` WALK:
  * appearStrike below and radiantSword, by their skill prefabs' cast) and 纸偶 (kazema_standin[damage] WALK_ONLY).
  * @param {Battle} battle @param {Unit} unit
- * @param {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, amount?: number, type?: string, stun?: number, hits?: number,
+ * @param {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, amount?: number, type?: string, hits?: number,
  *   source?: Unit | null, fx?: string }} opts
  */
-function burst(battle, unit, { grid, amount = 0, type = 'phys', stun = 0, hits = 1, source = unit, fx = 'summonBurst' }) {
+function burst(battle, unit, { grid, amount = 0, type = 'phys', hits = 1, source = unit, fx = 'summonBurst' }) {
   const keys = absoluteRangeKeys(grid || GRID_3X3, unit.tileR, unit.tileC, unit.dir, 0);
   const victims = enemiesOnKeys(battle, keys).filter((e) => !e.isFlying);
   for (const e of victims) {
     for (let i = 0; i < hits && e.alive && amount > 0; i++) battle.dealDamage(source, e, { amount, type, isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
-    if (stun > 0 && e.alive) battle.applyStatus(e, 'stun', { duration: stun, source });
   }
   battle.fx(fx, { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n: victims.length });
   return victims;
@@ -1424,8 +1423,9 @@ function champagne(bb, _raw, def) {
   /** @param {Battle} battle @param {Unit} unit @param {Unit} hit @param {boolean} first */
   const strike = (battle, unit, hit, first) => {
     if (!hit.alive) return;
+    // (`_activeBuffs`: before the damage; M2's MultiMeleeAttack gives them with its first strike only, `_onlyFeedActiveBuffToFirstOne`)
+    if (first && slug > 0) battle.applyStatus(hit, 'sluggish', { duration: slug, source: unit });
     battle.dealDamage(unit, hit, { amount: ownerAtk(unit) * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['summon', 'trap'] });
-    if (first && hit.alive && slug > 0) battle.applyStatus(hit, 'sluggish', { duration: slug, source: unit });
     // `consumed`: the bomb is used up by its own blast — clients play its impact sound, not a death sound
     battle.fx('champagneBomb', { x: unit.x, y: unit.y, id: unit.id, target: hit.id, consumed: true });
   };

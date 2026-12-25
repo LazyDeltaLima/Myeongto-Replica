@@ -65,8 +65,8 @@ function installKazimierz(battle, pid, bb, members) {
         const amount = scale * m.s.atk;
         for (const e of hits) {
           if (!e.alive) continue;
+          if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: m });   // the AOEDamage `_buffs`: before its damage
           battle.dealDamage(m, e, { amount, type: 'true', canDodge: false, isSplash: true, tags: ['bond:kazimierz'] });
-          if (e.alive && stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: m });
           // the AOEDamage `_buffs` [ex_damage_effect] (0.5 s, overrideEffectKey common_071_bond_kazimierz_hit_01_new) on each enemy
           if (e.alive) S.tplFx(battle, e, 'common_071_bond_kazimierz_hit_01_new', m);
         }

@@ -1564,6 +1564,11 @@ export function resolveHit(b, u, prof, target, info, x, y) {
     }
   } : null;
   if (target && target.alive) {
+    // the attack ability's `_activeBuffs` (`_additiveActiveBuffs`): on the target before its damage, which meets them, so a
+    // cancelled or a killing hit leaves them too (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」)
+    const st = prof.onHitStatus;
+    if (st) b.applyStatus(target, st.key, { duration: typeof st.duration === 'function' ? st.duration(target) : st.duration, source: u, value: st.value });
+    if (prof.chain?.sluggish) b.applyStatus(target, 'sluggish', { duration: prof.chain.sluggish, source: u });
     let mulT = skillMul;
     if (prof.dmgMul) { const m = typeof prof.dmgMul === 'function' ? prof.dmgMul(b, /** @type {ProfiledUnit} */ (u), target) : prof.dmgMul; if (Number.isFinite(m)) mulT *= /** @type {number} */ (m); }
     // Unreleased drones' hits are their own shots (droneShots): here the body, one hit at the attack's first target whatever
@@ -1585,7 +1590,6 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       dealtMain += b.dealDamage(u, target, d);
     }
     dealtTotal += dealtMain;
-    if (prof.onHitStatus && target.alive) b.applyStatus(target, prof.onHitStatus.key, { duration: prof.onHitStatus.duration, source: u, value: prof.onHitStatus.value });
     if (each) each(target, dealtMain, 'main');
     if (!info.spot) { x = target.x; y = target.y; }   // (a shot whose collider stays where it was fired: that spot)
   }
@@ -1619,13 +1623,12 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       if (!best) break;
       hit.add(best.id);
       b._ev(['atk', prev.id, best.id, 'chain', null, u.id, target.id]); // + the shooter and the chain's first unit (docs/SIM.md)
+      if (prof.chain.sluggish) b.applyStatus(best, 'sluggish', { duration: prof.chain.sluggish, source: u }); // (as the main target's)
       const d = b.dealDamage(u, best, { amount: atk * scale * skillMul * powi(1 - (prof.chain.falloff ?? 0.15), k), type: baseType, isAttack: true, isSkill: info.isSkill, tags: ['chain'], attackId });
       dealtTotal += d;
-      if (prof.chain.sluggish && best.alive) b.applyStatus(best, 'sluggish', { duration: prof.chain.sluggish, source: u });
       if (each) each(best, d, 'chain');
       prev = best;
     }
-    if (prof.chain.sluggish && target.alive) b.applyStatus(target, 'sluggish', { duration: prof.chain.sluggish, source: u });
   }
   const hctx = { dealt: dealtTotal, x, y, isSkill: info.isSkill, profile: prof };
   const afterHit = prof.afterHit;

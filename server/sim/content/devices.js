@@ -327,12 +327,9 @@ function tickTurret(battle, u, dt) {
   if (!cands.length) { T.cd = 0; return; }
   sortEnemyTargets(battle, u, cands, null);
   const frag = Math.min(1 + L * T.fragPer, T.fragMax) - 1;
-  const prof = {
-    ...TURRET_PROFILE,
-    afterHit: (/** @type {Battle} */ b, /** @type {Unit} */ src, /** @type {Unit | null} */ target) => {
-      if (frag > 0 && T.fragDur > 0 && target && target.alive) b.applyStatus(target, 'fragile', { duration: T.fragDur, value: frag, source: src });
-    },
-  };
+  // trap_1104_aclasert_s_buff ON_OUTPUT_MODIFIER → damage_scale[input], whose DamageScale is ON_TAKE_DAMAGE: the source's event
+  // comes before the target's (Entity.ApplyModifier), so the shot that gives the 脆弱 already deals more
+  const prof = frag > 0 && T.fragDur > 0 ? { ...TURRET_PROFILE, onHitStatus: { key: 'fragile', duration: T.fragDur, value: frag } } : TURRET_PROFILE;
   performAttack(battle, u, prof, [cands[0]]);
   T.cd = u.s.interval;
 }
