@@ -6234,6 +6234,14 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - 재발 방지: `test/content/items.test.js` 「… on a hit its target cancels」, `test/sim/void-hit-event.test.js` 「a hit on a 无敌 / 沉睡 target runs the source's `calc` hit handlers」·「a 无敌 target still gets what the source's ON_CALCULATE_DAMAGE puts on」·「结城理 … on a 无敌 enemy」·
   「a cancelled hit still runs what comes before the cancel」(네 개: 泡泡·棘刺·酒神, 阿斯卡纶·霍尔海雅, 逻各斯·斥罪, 深巡·乌尔比安), `test/content/op_irene.test.js` 「T1 审判之火 vs a ground enemy …」(회피된 타격은 충전을 안 씀).
 
+## 정비 때의 능력치 카드 (2026-12-25)
+
+- **무엇**: 정비 중 오퍼레이터 카드의 「개전 시」 수는 우리 기능(`feat`)이고, 같은 시뮬로 만든 전투를 시작만 하고 읽는다(`Match._unitStatsOf`, 깃발 `statsPreview`·`prebuiltInterval` 0). 카드의 설명대로 장비·맹약 중첩·특질·전략·기변을 세고 스킬은 세지 않는다. 실제 전투는 이 깃발을 모른다.
+- 배치하자마자 저절로 켜지는 지속 스킬(`activateOnDeploy`: 우타게 S2, 그라벨 S1, 텍사스 디 오메르토사 S3, 선발의 레싱 S2 등)은 카드 전투에서 켜지지 않는다(`skills.js reset`). 끝없는 패시브 스킬은 센다. 그전에는 그라벨의 방어력이 309가 아니라 1144로 나왔다.
+- 전투를 여는 순간에 예약된 일(`after(0)`과 바로 도는 `every`)은 카드에 들어간다: 전투 시작 때 얻은 중첩이 올리는 능력치(포식이 올린 `에기르`의 최대 HP), 나오자마자 찾는 재능 오라(포덴코·스와이어의 공격력, 사일런스·에이어스카르페의 공격 속도, 민트의 방어력). 전투 시작 훅의 앞과 뒤에 한 번씩 `_runScheduled`를 부른다. 최대 HP가 바뀌면 HP는 비율을 지킨다. 주기가 한 번 지나야 처음 도는 오라(안젤리나의 공격 속도 등)는 카드에 없다.
+- 무작위 아군 한 명에게 주는 재능(엑시아 「천사의 축복」, 로즈몬티스 「안정된 감지」)은 카드에서 아무도 고르지 않는다: 누가 받을지는 전투가 정한다. 본인 몫은 나온다. 무작위 유물도 같다(「임계의 유물」).
+- 재발 방지: `test/match/unitStats.test.js`(「sweep: …」이 기물과 선발의 스킬 전부를 훑음 — 켜진 지속 스킬, 전투 씨앗에 따라 바뀌는 카드).
+
 ## 배치 뒤 지속 패시브의 창 (2026-12-14)
 
 - **규칙**: 스킬 표의 `PASSIVE`·`ON_DEPLOY`이고 지속(`duration`)이 있는 스킬(「部署后 …」)은 배치마다 그 지속 동안 도는 스킬이다 — 키트는 `kind: 'duration', activateOnDeploy: true, spCost: 0, spType: 'none', trigger: 'NEVER'`로 쓴다(野鬃 S1·缄默德克萨斯 S1–S3·伊内丝 S3·耀骑士临光 S2·Misery(`char_615_acspec`) S1/S2 대역과 같은 꼴). 그래야 'skill' 켜짐·꺼짐 사건과 스냅숏 `UF.SKILL`이 그 창을 화면에 알린다: 그리기는 스킬 모드의 클립을, 소리는 그 모드의 공격·시작 소리를 낸다(늦게 들어온 화면은 `UF.SKILL`로 — `audio.js syncRunningSkills`). `kind: 'passive'`로 쓰면 시뮬이 죽을 때까지 켜 두고 화면에는 아무것도 안 보낸다(`skills.js _startPassive`, `snapshot.js flagsOf`).

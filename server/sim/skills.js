@@ -356,7 +356,8 @@ export class SkillRuntime {
     this.gainSp(carry && Number.isFinite(carry.sp) ? /** @type {number} */ (carry.sp) : this.initSp, 'init', true);
     // a free (spCost 0) non-passive skill is available once per deployment
     if (this.spCost <= 0) this.charges = this.maxCharges;
-    if (this.spec.activateOnDeploy) this.activate('deploy');
+    // (not in the stats preview, which counts no skill that runs for a time: Match._unitStatsOf)
+    if (this.spec.activateOnDeploy && !this.battle.flags.statsPreview) this.activate('deploy');
   }
 
   _startPassive() {

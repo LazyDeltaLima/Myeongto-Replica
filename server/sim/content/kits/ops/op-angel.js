@@ -33,7 +33,7 @@ export default {
         { install(battle, unit) {
           battle.addBuff(unit, { key: 'talent:angel_bless', mods: { ...bless }, persist: true, allowDead: true });
           battle.on('deploy', (ctx) => {
-            if (ctx.unit !== unit) return;
+            if (ctx.unit !== unit || battle.flags.statsPreview) return;   // (the prep's stats card names nobody the battle draws)
             // after the whole board is deployed (the initial deployment goes one unit after another)
             battle.after(0, () => {
               if (!alive(unit)) return;

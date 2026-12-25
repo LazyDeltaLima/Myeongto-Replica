@@ -95,9 +95,10 @@ import { BattleEvents } from './battle/events.js';
  *   slotKeys?: Record<string, string> | null, players?: PlayerInput[], spawns?: SpawnInput[], content?: string,
  *   extraContent?: import('./content/index.js').ExtraContent | null, setup?: (b: Battle) => void, [key: string]: unknown }} BattleOpts
  * The battle's flags (constructor): its DP knobs, the born state, the battle-start deployment's interval, and the
- * switches content and tests set.
+ * switches content and tests set. `statsPreview`: the battle is started only to read its units' stats and never stepped
+ * (Match._unitStatsOf): no skill starts by itself, a random pick among the player's own units takes nobody.
  * @typedef {{ layerGainsEnabled: boolean, dpInit: number, dpPerSec: number, dpMax: number, bornTime: number,
- *   prebuiltInterval: number, noLayerCap?: boolean, bossHitLimit?: number, bossHitClamp?: boolean, enemyScale?: EnemyScale | null,
+ *   prebuiltInterval: number, statsPreview?: boolean, noLayerCap?: boolean, bossHitLimit?: number, bossHitClamp?: boolean, enemyScale?: EnemyScale | null,
  *   [key: string]: unknown }} BattleFlags
  * A template's override of one enemy (data/waves.json `overrides`): stat fields, its talents' blackboards, its skills.
  * @typedef {{ stats?: Record<string, number>, talents?: { bb?: Record<string, number>, bbStr?: Record<string, string> },

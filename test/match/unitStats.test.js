@@ -6,10 +6,12 @@
 // of the match.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ERR, PHASE } from '../../shared/constants.js';
+import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
 import { validateC2S, unitStatsEntry, S2C } from '../../shared/protocol.js';
 import { canPlace, legalTiles, placeClass } from '../../server/match/board.js';
-import { makeMatch, give, giveItem, chessOfTier, legalTileFor } from './harness.js';
+import { DATA, makeMatch, give, giveItem, chessOfTier, legalTileFor } from './harness.js';
 
 /** 阿戈尔重刃: ATK +40 % (its own multiplier), attack speed −10 (data/items.json). */
 const BLADE = 'chess_item_3_07_e_a';
@@ -106,16 +108,92 @@ test('the preview has the whole deployment and the battle start in it: the 阿�
   const pieces = ids.map((id, i) => give(m, ps, id, 'board', [line[0], line[1] + i]));
   ps.recompute();
   const units = m._unitStatsOf(ps), of = (p) => units.find((u) => u.uid === p.uid);
-  // the real battle, stepped to its start
+  // the real battle, stepped through the tick of its start (the layers the devour gives are in the max HP by its end)
   const b = m.newBattle(m._normalOpts(ps)), at = new Map(), end = new Map();
   b.on('battleStart', () => { for (const u of b.allyUnits) at.set(u.uid, unitStatsEntry(u, u.s)); }, { priority: 1e6 });
-  b.on('battleStart', () => { for (const u of b.allyUnits) end.set(u.uid, u.alive ? unitStatsEntry(u, u.s) : at.get(u.uid)); }, { priority: -1e6 });
   b.start();
-  while (!end.size) { assert.ok(b.time < 5); b.step(); }
+  while (!at.size) { assert.ok(b.time < 5); b.step(); }
+  for (const u of b.allyUnits) end.set(u.uid, u.alive ? unitStatsEntry(u, u.s) : at.get(u.uid));
   const seen = (u) => [u.maxHp, u.atk, u.def, u.res, u.interval, u.blockCnt];
   for (const p of pieces) assert.deepEqual(seen(of(p)), seen(end.get(p.uid)), of(p).defId);
   assert.ok(pieces.some((p) => of(p).atk > of(p).base.atk && of(p).blockCnt > of(p).base.blockCnt), 'the devour is in it');
+  assert.ok(pieces.some((p) => end.get(p.uid).maxHp > at.get(p.uid).maxHp && of(p).hp === of(p).maxHp), 'the layers it gave are in the max HP, which stays full');
   m.dispose();
+});
+
+/** Fresh boards in one match: `ids` on the first legal tiles, in order; the pieces. */
+function boardOf(m, ps, ids) {
+  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
+  ps.board.clear();
+  ps.hand.fill(null);
+  ps.recompute();
+  const pieces = ids.map((id) => give(m, ps, id, 'board', legalTileFor(m, ps, id)));
+  ps.hand.fill(null); // (the summons' cards)
+  ps.recompute();
+  return pieces;
+}
+
+// docs/rules/sim.md 「정비 때의 능력치 카드」
+test('the preview has the auras that search at once: 波登可\'s ATK, as the battle starts with it', () => {
+  const { m, ps } = setup();
+  const [podenco] = boardOf(m, ps, ['chess_char_1_13_a']);
+  const card = m._unitStatsOf(ps).find((u) => u.uid === podenco.uid);
+  const b = m.newBattle({ ...m._normalOpts(ps), spawns: [] });
+  let begun = false;
+  b.on('battleStart', () => { begun = true; });
+  b.start();
+  while (!begun) { assert.ok(b.time < 5); b.step(); }
+  const u = b.allyUnits.find((x) => x.uid === podenco.uid);
+  assert.ok(u.findBuff('talent:podego'), 'her aura is on in the battle');
+  assert.equal(card.atk, unitStatsEntry(u, u.s).atk);
+  m.dispose();
+});
+
+test('sweep: no operator\'s card counts a skill that starts by itself on deployment, or an ally the battle draws at random', () => {
+  const MATES = ['chess_char_1_08_a', 'chess_char_1_13_a', 'chess_char_2_01_a', 'chess_char_2_12_a', 'chess_char_3_02_a', 'chess_char_5_21_a', 'chess_char_6_05_a'];
+  const bad = [], began = new Set(), ran = new Set();
+  /** The subject's board under four seeds of its preview battle. */
+  const check = (m, ps, label, uid) => {
+    const newBattle = m.newBattle, cards = new Set();
+    let b = null;
+    for (const seed of [1, 22, 333, 4444]) {
+      m.newBattle = function (o) { b = newBattle.call(this, { ...o, seed }); return b; };
+      m._unitStatsCache = new WeakMap();
+      cards.add(JSON.stringify(m._unitStatsOf(ps)));
+    }
+    m.newBattle = newBattle;
+    const u = b.allyUnits.find((x) => x.uid === uid);
+    if (cards.size > 1) bad.push(`${label}: the card follows the battle's seed (a random draw as the battle opens: leave it out under battle.flags.statsPreview)`);
+    if (u.skill?.spec?.activateOnDeploy) began.add(u.def.charId);
+    if (u.skill?.active && u.skill.isTimed) bad.push(`${label}: ${u.skill.id} runs in the card`);
+    ran.add(u.def.charId);
+  };
+  const { m, ps } = setup();
+  for (const c of Object.values(DATA.chess).filter((x) => x.visible && !x.isDiy && !x.isGolden)) {
+    const mates = MATES.filter((id) => DATA.chess[id].charId !== c.charId);
+    check(m, ps, c.chessId, boardOf(m, ps, [c.chessId, ...mates])[0].uid);
+  }
+  m.dispose();
+  // the 自选 picks, every skill
+  const slot = 'chess_char_6_diy1_a', forms = JSON.parse(readFileSync(new URL('../../data/backups.json', import.meta.url), 'utf8')).units;
+  const picks = LOCAL_DIY_PICKS.filter((id) => forms[id]);   // (one that is a piece of the season too has its data in chess.json)
+  for (const charId of picks) for (let i = 0; i < Object.values(forms[charId].forms)[0].skills.length; i++) {
+    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [slot]: { charId, skillIndex: i, uniEquipId: null } } }];
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
+    h.toPrep(1);
+    const mine = h.ps('p_0');
+    mine.initDiyStock(new Set());
+    boardOf(h.m, mine, MATES);
+    const piece = mine.acquireChess(slot, { source: 'buy' });
+    mine.hand.fill(null);
+    mine.board.set(legalTileFor(h.m, mine, slot).join(','), piece);
+    mine.recompute();
+    check(h.m, mine, `自选 ${charId} S${i + 1}`, piece.uid);
+    h.m.dispose();
+  }
+  for (const id of ['char_103_angel', 'char_391_rosmon', ...picks]) assert.ok(ran.has(id), id);
+  for (const id of ['char_337_utage', 'char_237_gravel', 'char_1028_texas2']) assert.ok(began.has(id), `${id} has a skill that starts on deployment`);
+  assert.deepEqual(bad, [], 'docs/rules/sim.md 「정비 때의 능력치 카드」');
 });
 
 test('g.unitStats follows the prep state: another item changes the numbers; prep phases only', () => {

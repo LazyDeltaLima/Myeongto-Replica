@@ -144,6 +144,7 @@ function rosmon(bb, chess, def) {
           battle.addBuff(unit, { key: KEY, mods: { atkPct: atk }, visible: true });
           firstBatch = battle.after(0, () => {
             firstBatch = null;
+            if (battle.flags.statsPreview) return;   // (the prep's stats card names nobody the battle draws)
             const c = casters();
             if (attached && taken < 1 && c.length) take(battle.rng.pick(c));
           }, { owner: unit });
