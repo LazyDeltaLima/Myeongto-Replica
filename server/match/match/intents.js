@@ -196,12 +196,14 @@ export class MatchIntents {
       for (const [u, hp] of had) u.hp = hp;
     };
     try {
-      /** @type {Map<unknown, ReturnType<typeof unitStatsEntry>>} */
-      const deployed = new Map(); // each as the deployment is done, before anything of the battle start
-      b.on('battleStart', () => { look(); for (const u of board()) deployed.set(u, unitStatsEntry(u, u.s)); }, { priority: 1e6 });
-      b.start();
-      look();
-      for (const u of board()) units.push((u.alive ? null : deployed.get(u)) ?? unitStatsEntry(u, u.s));
+      if (typeof b.start === 'function') { // (a stand-in for the battle without one has no units to show)
+        /** @type {Map<unknown, ReturnType<typeof unitStatsEntry>>} */
+        const deployed = new Map(); // each as the deployment is done, before anything of the battle start
+        b.on('battleStart', () => { look(); for (const u of board()) deployed.set(u, unitStatsEntry(u, u.s)); }, { priority: 1e6 });
+        b.start();
+        look();
+        for (const u of board()) units.push((u.alive ? null : deployed.get(u)) ?? unitStatsEntry(u, u.s));
+      }
     } catch (e) { this.reportError('unitStats', e); }
     this._unitStatsCache.set(ps, { key, units });
     return units;
