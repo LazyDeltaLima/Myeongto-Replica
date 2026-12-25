@@ -1093,6 +1093,20 @@ export function spineCues(audio, owner, soundLeaf) {
   return Object.keys(out).length ? out : null;
 }
 
+/** data/enemies.json and every season's → { [enemyId]: skillCast } (its skills' cast records by lower-case name): enemySkillCues `casts`. */
+export function loadEnemySkillCasts(root = process.cwd()) {
+  const out = {};
+  const add = (f) => {
+    if (!existsSync(f)) return;
+    const doc = JSON.parse(readFileSync(f, 'utf8'));
+    for (const [id, e] of Object.entries(doc.enemies || doc)) if (e?.skillCast && !out[id]) out[id] = e.skillCast;
+  };
+  add(join(root, 'data/enemies.json'));
+  const seasons = join(root, 'data/seasons');
+  if (existsSync(seasons)) for (const s of readdirSync(seasons).sort()) add(join(seasons, s, 'enemies.json'));
+  return out;
+}
+
 /** data/tokens.json → { [tokenId]: its skill id } ({} when absent): a summon's skill start sound (plan.mjs tokens). */
 export function loadTokenSkills(root = process.cwd()) {
   const f = join(root, 'data/tokens.json');
@@ -1112,10 +1126,14 @@ export function loadTokenSkills(root = process.cwd()) {
  * 2026-11-28: the signal is `<owner>.<Name>` only for a skill whose EnemySkill sets `_addEnemyIdToSignalId`, else the bare
  * `<Name>` (EnemySkill.AssignData; local-char-audio.json `skillSig`, 0 = bare) — “自在”'s CrossAttackMarkReborn sounds
  * battle.ON_ABILITY_START.CrossAttackMarkReborn.1 (a bare skill's `.<k>` banks only up to its group children, `skillKids`). A
- * skill without its `skillSig` stops the build: guessing the form made the
+ * 2026-12-25 (docs/rules/audio.md 「적 소리」 적 스킬 소리의 때): a ranged ability's HIT is `at: 'a', h: 1`, as each shot leaves
+ * (`skillHit` — W's C4 countdown; 凋零骑士's TripleAttack); a projectile's REACH beside its HIT carries `r` (both sound as it
+ * lands — 杰斯顿's IronSandStorm); ON_ABILITY_ATTACK_FINISH is `at: 'f'`, `lead` s before the spell: a three-part channel's end
+ * clip starts there (`casts`: data/enemies.json skillCast chanEnd.hit — 腐败骑士's ChargeAttack).
+ * A skill without its `skillSig` stops the build: guessing the form made the
  * bare-name skills silent before (re-extract the enemy: char_audio.py --id, docs/rules/audio.md 「적 소리」 적 스킬의 신호 id).
  */
-export function enemySkillCues(audio, owner, entry, soundLeaf) {
+export function enemySkillCues(audio, owner, entry, soundLeaf, casts = {}) {
   const out = {};
   const sig = entry?.skillSig && typeof entry.skillSig === 'object' ? entry.skillSig : {};
   for (const [name, proj] of Object.entries(entry?.skills || {})) {
@@ -1139,13 +1157,23 @@ export function enemySkillCues(audio, owner, entry, soundLeaf) {
       // targets: the sim names the child, fx 'enemySkillHit' `sub`; 鼠王's Mark.1 is MaxHpAsc's)
       for (const nm of names) {
         const k = nm.startsWith(base) ? Number(nm.slice(base.length).split('.')[0]) : 0;
-        const c = bankCue(audio, nm, at, soundLeaf, { ...(typeof audio.isLoop === 'function' && audio.isLoop(nm) ? { loop: 1 } : null), ...(at === 'd' && k >= 1 ? { k } : null) });
-        if (c) cues.push(c);
+        const c0 = bankCue(audio, nm, at, soundLeaf);
+        if (!c0) continue;
+        const ht = at === 'd' ? hitAt(k >= 1 && entry?.skillKidHit?.[name] ? entry.skillKidHit[name][k - 1] : entry?.skillHit?.[name], nm, at) : { at };
+        if (!ht) continue;
+        const c = Object.assign(c0, ht, { ...(typeof audio.isLoop === 'function' && audio.isLoop(nm) ? { loop: 1 } : null), ...(at === 'd' && k >= 1 ? { k } : null) });
+        cues.push(c);
       }
+    }
+    const fin = bankCue(audio, `battle.ON_ABILITY_ATTACK_FINISH.${id}`, 'f', soundLeaf);
+    if (fin) {
+      const lead = casts?.[name.toLowerCase()]?.chanEnd?.hit;
+      if (!(lead > 0)) throw new Error(`enemySkillCues: ${owner} skill ${name} has an ON_ABILITY_ATTACK_FINISH bank but no three-part channel whose end clip strikes (data/enemies.json skillCast chanEnd.hit) — read when its ability's attack finishes (docs/rules/audio.md 「적 소리」 적 스킬 소리의 때)`);
+      cues.push({ ...fin, lead });
     }
     for (const key of proj || []) for (const [ev, at] of Object.entries(PROJ_AT)) {
       const c = bankCue(audio, `battle.${ev}.${key}`, at, soundLeaf);
-      if (c) cues.push(c);
+      if (c) cues.push(ev === 'ON_PROJECTILE_REACH' && audio.bank(`battle.ON_PROJECTILE_HIT.${key}`)?.length ? { ...c, r: 1 } : c);
     }
     if (cues.length) out[name.toLowerCase()] = cues;
   }

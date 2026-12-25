@@ -31,7 +31,7 @@ import { EMOTE_CATALOG } from '../../shared/constants.js';
 import { ASCENSION_RELICS } from '../../shared/ascensionRelics.js';
 import { voiceTwin, VOICE_TWINS } from './voice.mjs'; // local patch
 import { skillStartSounds, skillStartIsFallback, skillStartBank } from './skill-sfx.mjs'; // local patch
-import { loadCharModes, loadSkillCast, castCues, dropCastCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadSkillBegin, skillBeginLeads, bankOr } from './skill-mode-sfx.mjs'; // local patch
+import { loadCharModes, loadSkillCast, castCues, dropCastCues, skillModeIndex, skillModes, modeNamesFile, unitGroups, skillLoops, skillExtras, defaultModeBanks, snapshotSfx, dubbedSfx, skillEnds, bankPlayTable, loadCharAudio, soundSet, heldModeSets, skillHitCues, spineCues, enemySkillCues, enemyModeSets, tokenModeSets, tokenSkillModes, loadTokenSkills, loadEnemySkillCasts, loadSkillBegin, skillBeginLeads, bankOr } from './skill-mode-sfx.mjs'; // local patch
 import { kitHitSfx, kitHitGroups, kitHitLimits, kitHitOr, kitHitVolumes, KIT_HIT_BANKS } from './kit-sfx.mjs'; // local patch
 
 /**
@@ -453,7 +453,7 @@ export function collectEnemyIds({ assets07, enemies05, maps05, ops03 }) {
 export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsData, charword = null, voiceLang = 'cn',
   voiceSlots = VOICE_BATTLE_SLOTS,
   extraEnemyIds = [], extraTokenIds = [], extraHandbook = {}, localEnemySpines = {}, localTokenSpines = {}, localItemSpines = {}, extraOperators = {}, cardOperators = [],
-  moduleTypes = [], itemSkillIcons = [], statsTemplate = [], charModes = loadCharModes(), charAudio = loadCharAudio(), tokenSkills = loadTokenSkills(), skillCast = loadSkillCast(), skillBegin = loadSkillBegin() }) { // local patch: charModes, charAudio (2026-10-10)
+  moduleTypes = [], itemSkillIcons = [], statsTemplate = [], charModes = loadCharModes(), charAudio = loadCharAudio(), tokenSkills = loadTokenSkills(), enemySkillCasts = loadEnemySkillCasts(), skillCast = loadSkillCast(), skillBegin = loadSkillBegin() }) { // local patch: charModes, charAudio (2026-10-10)
   const notes = [];
   /** @type {Map<string, any>} */
   const models = new Map();
@@ -772,7 +772,7 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
       // its other modes' attack signals (`em[n]`, public/js/audio.js enemyMode: the renderer reports the official mode)
       const em = enemyModeSets(audio, owner, ea, soundLeaf, set);
       if (em) u.em = em;
-      const sk = enemySkillCues(audio, owner, ea, soundLeaf);
+      const sk = enemySkillCues(audio, owner, ea, soundLeaf, enemySkillCasts[id]);
       if (sk) u.sk = sk;
     }
     // its Spine clip events' sounds (battle.ON_SPINE_EVENT_TRIGGER.<entity id>.<event>: the variant's own id first)

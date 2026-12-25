@@ -1215,7 +1215,7 @@
   틱마다 착탄음은 안 냄 [추정·엔진: 링크 투사체 HIT는 연결될 때 한 번]. 확인: `test/local-patch-attack-signals.test.js` 「炎佑」.
   [브라우저 미확인 — 실제 판에서 휘두름·발사음, 분사 시작·반복·끝을 들어 볼 것]
 - 스킬: `sfx.units[id].sk[능력 이름 소문자]` = 그 능력(`Skills/<이름>`) 뱅크 + 투사체 소리. sim이 적 스킬 시전에 `fx 'enemySkill' { id, ability }`를 내면
-  START·ON·BORN을 내고, 3초 안의 그 적의 공격 없는 피해에 HIT·REACH(`_skillImpact`). (2026-11-26) 반복 뱅크(`loop`)의 START는 `<id>:esk` 반복으로
+  START·ON·BORN을 내고(때는 아래 「적 스킬 소리의 때」), 3초 안의 그 적의 공격 없는 피해에 HIT·REACH(`_skillImpact`). (2026-11-26) 반복 뱅크(`loop`)의 START는 `<id>:esk` 반복으로
   붙잡아 그 능력의 `enemySkillEnd`·쓰러짐에 끊고, `swing: 1`인 시전은 다음 타격 'atk'에 일반 공격 소리를 안 내 그 피해가 스킬 피해 길로 간다 —
   수둔 닌자 회전·액젓 추천자 내려찍기, render.md 「적 프리팹 모드의 클립 — 액젓 추천자·수둔 닌자」 두 적의 스킬 이펙트·소리.
   - **적 스킬의 신호 id** (2026-11-28, 공식 클라에서 확인 — `EnemySkill.AssignData`·`AbilityParallelGroup.DoSetData`; 이전: 늘 `<적 id>.<이름>`만
@@ -1224,7 +1224,7 @@
     `local-char-audio.json` `skillSig`(1 = 적 id, 0 = 이름만)로 기록하고 `enemySkillCues`가 그것으로 뱅크를 찾는다. (2026-11-28 둘째) 모든 적을 다시 뽑았다
     (EN 전체 + EN에 없는 규정 적 11종은 CN `--client`; 다른 필드는 그대로임을 JSON 비교): 스킬 있는 적 99종 모두 `skillSig`가 있고, `skillSig`가 없는 스킬은
     매니페스트 생성이 멈춘다(오류에 다시 뽑는 명령). 스킬이 놓이는 자리는 프리팹의 `Skills/` 또는 옛 프리팹의 `Skill/`이다(`ENEMY_SKILL_ROOTS`, 2026-12-23: 살카즈 보초 `Awake`
-    HIT `e_imp_ground`; 같은 자리를 쓰는 다른 적은 아직 다시 뽑지 않아 표에 스킬이 없다). 이름만 쓰는 이름은 그 이름의 모든 적 스킬이 함께 쓰므로, 그 이름의 `.<k>` 뱅크는 스킬 뿌리가 능력 묶음
+    HIT `e_imp_ground`; 같은 자리를 쓰는 다른 적 20종은 2026-12-25에 다시 뽑음, 아래 「적 스킬 소리의 때」). 이름만 쓰는 이름은 그 이름의 모든 적 스킬이 함께 쓰므로, 그 이름의 `.<k>` 뱅크는 스킬 뿌리가 능력 묶음
     (`_abilities`·`_abilityConfigs`)일 때 그 자식 수까지만 제 것이다 — `char_audio.py`가 `skillKids`(자식 수)로 기록. 이름만인 스킬 15개 중 새로 소리가 붙은 것:
     폭탄새 `Boomb` START `e_atk_uav_nbomb`, 래트킹 `DriftSand`·`SandStorm` START·ON(`_cast` + 반복 없는 본음, 상한 없음), 머드락 `RefreshShield` START
     `e_skill_refreshshield`(0.5초 늦게)·`Occupy` START·HIT, 살카즈 후예 기술자 `charge_gunctrl` ON `e_atk_chargevibe`, 살카즈 부패의 전차 `PollutedRangedAtk`
@@ -1248,6 +1248,21 @@
     자식마다 주문 때 fx `enemySkillHit` `{ id, ability, sub, tgt }`(`sub` = 자식 번호)를 내고, 매니페스트 생성(`skill-mode-sfx.mjs enemySkillCues`)이 묶음 자식의
     HIT 뱅크 `.<k>`에 `k`를 실어, `audio.js`가 그 스킬의 HIT 큐 중 `k`가 `sub`와 같은 것을 낸다. '즈자이' 표식도 같은 클래스지만 HIT 뱅크가 없어 그 사건을 안 낸다.
     재발 방지: `test/audio-enemy-skill-signal.test.js` 「real match path: 鼠王's mark sounds e_skill_mousekmarkhigh once…」(앞 `audio.js`로 실패를 보고 복원).
+  - **적 스킬 소리의 때** (2026-12-25, 공식 클라에서 확인 — `AbilityStandard.OnSpellStart`·`DoEmitAudioSignalForSpellOn`·`OnCastOnTarget`·`OnAttackFinished`, 적 프리팹의
+    능력 클래스, zh_CN `audio_data.json`; 이전: ON도 시전이 시작될 때 냈고, 원거리 능력의 HIT는 피해를 기다렸으며, 투사체의 REACH와 공격 끝 뱅크는 안 냈다):
+    - START는 시전이 시작될 때. ON과 투사체 BORN은 주문 때 = `enemySkill`의 `spell`초 뒤(자로, '늑대 군주' `FearCage` 4.367초). 그 전에 시전이 끊기거나(`enemySkillEnd`)
+      쓰러지면 안 난다. 이미 신호가 난 START는 끊겨도 난다(제트맨 `TakeOff`의 뱅크 지연 0.5초).
+    - 원거리 능력(`RangedAttack` 갈래)의 HIT는 탄이 떠날 때마다 한 번(「원거리 능력의 HIT도 쏠 때다」와 같은 규칙): `char_audio.py`가 적 스킬에도 `skillHit`·`skillKidHit`를 적고
+      큐에 `h`가 붙는다. HIT 뱅크가 있는 것은 셋: W `C4`(`e_skill_wcountdown`, 폭탄을 붙일 때 → 터질 때 투사체 REACH `e_skill_wc4explo`)·쇠퇴한 기사 `TripleAttack`
+      (`e_skill_boom`)·가상적: 지느러미(숨은 핵심) `PowerAtk`(sim이 시전을 안 알려 아직 안 남). 때는 그 시전이 낸 fx `enemyShot`·`telegraph` `c4`.
+    - 투사체에 HIT와 REACH 뱅크가 다 있으면 닿을 때 둘 다(`r`: 제셀톤 윌리엄스 `IronSandStorm`). 쇠퇴한 기사의 화살은 꽂힐 때(fx `telegraph` `blastArrow`) HIT이고, 2.5초 뒤 폭발에는 뱅크가 없어 무음.
+    - `ON_ABILITY_ATTACK_FINISH`(적 스킬에서는 부패한 기사 `ChargeAttack`의 `e_skill_hugeaxe_cast`뿐)는 세 부분 채널의 끝 클립이 시작될 때 = 주문보다 끝 클립의 타격 프레임
+      (`skillCast` `chanEnd.hit` 1.1초)만큼 앞(`f`·`lead`). 그런 채널이 아닌 스킬에 이 뱅크가 있으면 매니페스트 생성이 멈춘다.
+    - 응집된·분산된 영혼의 잔해 `Laser`의 반복 ON은 레이저가 나갈 때(fx `laser`)부터 꺼질 때(`laserEnd`)까지.
+    - 옛 `Skill/` 자리의 적 20종 가운데 소리가 붙은 것: 칭밍·탕황 `InvisibleShield`, 영혼의 잔해 둘, 크라운슬레이어 `Blink`, W, 부패한 기사·쇠퇴한 기사, 제셀톤 윌리엄스, 살비엔토 주교 퀸투스
+      (`Tidewater*`·`Rockfall*`·`Doom`), 데겐블레허(`Blink*`·`CircleAttack*`), 자로 `FearCage`, '어벤져' `Rush`, 제트맨, 루시안, '블러드 다이아몬드' `Aoe`·`Blink`. 뱅크가 없는 것: 더블린 불꽃 전사 셋
+      `BornAnim`·부유의 표류체 `RecoverAnim`·자로 `WildCalling`. '거대하고 못생긴 것'의 `CutTree`는 뱅크가 있으나 키트가 시전하지 않는다.
+    - 재발 방지: `test/audio-enemy-skill-timing.test.js`(실제 매치 길, 스킬마다 어느 소리가 몇 번·언제).
 - 모드 전환 (2026-10-10 저녁): 공식 `Unit.SwitchMode`는 이전 모드 `InactiveMode`·새 모드 `ActivateMode`(능력 Detach/Attach)뿐 자기 소리가
   없다(적 뱅크에 모드 전환 이벤트도 없음). 바뀌는 것은 그 모드 능력의 신호(`<능력>.<모드 번호>`, `UnitMode.GenerateSignalId`)와 전환 클립의 스파인 이벤트다.
   → plan이 적의 모드 1 이후 공격 신호를 `sfx.units[id].em[n] = { cues, sel? }`로(모드 0과 같으면 생략, 뱅크 없으면 `cues: []` = 그 모드 공격은 무음 — 37종),

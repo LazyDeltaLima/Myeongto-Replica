@@ -35,6 +35,8 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
       "skills": { name: [key, …] },                  an enemy's skills (its Skills/<name> GameObjects): their projectiles
       "skillSig": { name: 0 | 1 },                   an enemy skill's EnemySkill `_addEnemyIdToSignalId`: EnemySkill.AssignData
                                                      signals it as `'{enemy id}.{name}'` when 1, as its bare `name` when 0
+      "skillHit": { name: 'shot' | … },              (2026-12-25) where an enemy skill's ON_ABILITY_HIT sounds (hit_kind, as
+      "skillKidHit": { name: ['shot' | null, …] },   `hit` / `kidHit`); absent = at its judgement moment
       "skillKids": { name: n } } }                   an enemy skill that is an ability group (`_abilities` / `_abilityConfigs`):
                                                      its n children signal `'{signal}.{i + 1}'`; absent = one ability
 
@@ -149,9 +151,11 @@ HIT_STRIKE = frozenset({
     'MultiFunnelExtraActiveCntAbility', 'MultiFunnelTrait', 'PassiveAttachmentAbility', 'PassiveBuffAbility',
     'PassiveOneOfBuffAbility', 'ProjectileAuraAbility', 'RandomAuraAbility', 'ReloadAnimatedAbility', 'StealAttributeAbility',
     'ToggleablePassiveBuffAbility', 'ToggleablePassiveWrapperAbility', 'TriggerWhenTakenDamageAbility', 'UlpiaS3Ability'})
-# '?': a class whose HIT moment is not read (only the CN client has it, whose code is not readable): recorded as '?', and
-# tools/assets/skill-mode-sfx.mjs stops when such an ability has a HIT bank
-HIT_UNREAD = frozenset({'TargetCenteredAreaMeleeAttack'})
+# '?': a class whose HIT moment is not read (only the CN client has it, whose code is not readable; the last four are enemy
+# skills' without a HIT bank, 2026-12-25): recorded as '?', and tools/assets/skill-mode-sfx.mjs stops when such an ability
+# has a HIT bank
+HIT_UNREAD = frozenset({'TargetCenteredAreaMeleeAttack', 'NoTargetRangedAttack', 'LrwzrdRangedAttack',
+                        'RangedAttackWithProjectilesRotatingAround', 'AnimatedAbilityWrapper'})
 # a field every ability component serialises (Ability) and no other component of a unit's prefab does
 ABILITY_FIELD = '_forceAsDmgOrHealAbility'
 
@@ -284,6 +288,27 @@ def skill_kids(out, name, d, script=None):
         out.setdefault('skillKids', {})[name] = len(kids)
 
 
+def skill_hit(out, name, d, gp, klass=None, mb=None, by_pid=None):
+    """(2026-12-25) Where an enemy skill's ON_ABILITY_HIT sounds (hit_kind, as the attack abilities'): `skillHit[name]` of its
+    root ability, `skillKidHit[name]` per child of an ability group — W's C4 is a RangedAttack, so its HIT (the charge's
+    countdown) sounds as the charge leaves and only its projectile's REACH as it blows."""
+    if klass is None:
+        return
+    h = hit_kind(klass(d), d, gp)
+    if h:
+        out.setdefault('skillHit', {})[name] = h
+    if name not in out.get('skillKids', {}) or ABILITY_FIELD not in d:
+        return
+    kids = d.get('_abilities') if isinstance(d.get('_abilities'), list) else d.get('_abilityConfigs')
+    kh = []
+    for r in kids:
+        pid = ((r.get('_ability') if isinstance(r.get('_ability'), dict) else r) or {}).get('m_PathID')
+        k = (mb or {}).get(pid)
+        kh.append(hit_kind(klass(k), k, (by_pid or {}).get(pid, gp)) if k is not None else None)
+    if any(kh):
+        out.setdefault('skillKidHit', {})[name] = kh
+
+
 def unit_audio(tree, prefab_root='', klass=None):
     """The unit's entry (see the header) from one prefab tree, or None without `_modes`. `klass`: d → class name (Classes.of),
     for where each attack ability's HIT sounds."""
@@ -315,6 +340,7 @@ def unit_audio(tree, prefab_root='', klass=None):
                 if len(parts) == 3:
                     skill_sig(out, parts[2], d)
                     skill_kids(out, parts[2], d, (d.get('m_Script') or {}).get('m_PathID'))
+                    skill_hit(out, parts[2], d, gp, klass, mb, by_pid)
             continue
         if gp == mode_paths[i] and '_addIndexToSignalId' in d:
             out['sig'][i] = [1 if d.get('_addIndexToSignalId') == 1 else 0, 1 if d.get('_includeIndexZero') == 1 else 0]
@@ -329,6 +355,7 @@ def unit_audio(tree, prefab_root='', klass=None):
             if len(own) == 2:
                 skill_sig(out, own[1], d)
                 skill_kids(out, own[1], d, (d.get('m_Script') or {}).get('m_PathID'))
+                skill_hit(out, own[1], d, gp, klass, mb, by_pid)
         proj_keys(d, out['proj'][i])
     # the attack abilities: Body/Attack → `attack`, Body/Combat → `combat` (their signal suffix); a mode with neither signals
     # its one Body ability as `attack` (荒芜拉普兰德's M0FunnelsNormalAttack → attack.0)
@@ -553,6 +580,8 @@ def main():
             e.pop('skills', None)
             e.pop('skillSig', None)
             e.pop('skillKids', None)
+            e.pop('skillHit', None)
+            e.pop('skillKidHit', None)
         else:
             e.pop('idSig', None)
     doc = {'$comment': 'Sound signal facts of the operators and summons (mode signal flags, attack ability groups, the '

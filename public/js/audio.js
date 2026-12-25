@@ -1564,8 +1564,17 @@ export class AudioManager {
     let c = null;
     if (au.side === 'enemy' || au.walks) {
       // 2026-11-07: a cast with a telegraph (검은 뿔의 루울's 8 s charge) lands past those 3 s: its first damage is still that skill's
-      if (au.eskill && (au.eskill.held || now - au.eskill.at <= 3000)) c = (ue?.sk?.[au.eskill.name] || []).find((/** @type {{ at?: string }} */ x) => x.at === 'd') ?? null;
-      if (au.eskill) au.eskill.held = false;
+      // 2026-12-25: `landed` — its projectile's HIT sounded as it landed; the damage its buff deals later has no bank (凋零骑士)
+      const ek = au.eskill;
+      if (ek?.landed && now - ek.at <= 3000) return true;
+      if (ek && (ek.held || now - ek.at <= 3000)) {
+        const cs = (ue?.sk?.[ek.name] || []).filter((/** @type {{ at?: string }} */ x) => x.at === 'd');
+        c = cs[0] ?? null;
+        // a projectile's REACH sounds with its HIT as it lands (`r`: 杰斯顿's IronSandStorm)
+        if (c && now - (au.kdAt ?? -Infinity) >= SKILL_HIT_GAP_MS) for (const x of cs.slice(1)) if (x.r) this._playCue(au.def, x, true);
+        if (ek.held) ek.at = now;   // the held cast lands now: its other targets' damage too (W's charges)
+      }
+      if (ek) ek.held = false;
     } else if ((au.skillOn || fired) && Number.isInteger(au.skillIndex)) {
       const kd = ue?.kd?.[au.skillIndex];
       c = Array.isArray(kd) && kd.length ? kd[0] : null;
@@ -1577,6 +1586,37 @@ export class AudioManager {
     if (!c) return false;
     au.kdAt = now;
     return this._playCue(au.def, c, true);
+  }
+
+  /**
+   * 2026-12-25, docs/rules/audio.md 「적 소리」 적 스킬 소리의 때: what an enemy skill sounds on its cast's later events — a ranged
+   * ability's HIT (`h`) as each shot leaves (fx 'enemyShot', W's 'telegraph' c4: the fx its cast makes name `caster` and
+   * `ability`), its projectile's HIT as an arrow lands that blows later (凋零骑士's 'telegraph' blastArrow), a looping ON from the
+   * laser's leaving to its end (魂灵残迹's 'laser' / 'laserEnd').
+   * @param {unknown} fx @param {FxExtra} ex @param {number} now
+   */
+  _enemySkillShot(fx, ex, now) {
+    const laser = fx === 'laser' || fx === 'laserEnd';
+    const leaves = ex?.caster != null && (fx === 'enemyShot' || (fx === 'telegraph' && ex.kind === 'c4'));
+    const lands = fx === 'telegraph' && ex?.kind === 'blastArrow';
+    if (!laser && !leaves && !lands) return;
+    const id = leaves ? ex?.caster : ex?.id;
+    const eu = this.units.get(id);
+    if (!eu || (eu.side !== 'enemy' && !eu.walks) || !eu.eskill) return;
+    const cues = this.getManifest()?.audio?.sfx?.units?.[eu.def]?.sk?.[leaves ? String(ex?.ability).toLowerCase() : eu.eskill.name];
+    if (!Array.isArray(cues)) return;
+    if (leaves) { for (const c of cues) if (c.h) this._playCue(eu.def, c, true); return; }
+    if (lands) {
+      for (const c of cues) if (c.at === 'd') this._playCue(eu.def, c, true);
+      eu.eskill.landed = true;
+      eu.eskill.at = now;
+      return;
+    }
+    const c = cues.find((x) => x.loop && x.at === 'a');
+    if (!c) return;
+    if (fx === 'laserEnd') { stopSkillLoop(this, `${id}:esk`); return; }
+    const f = cueFile(c, this.random);
+    if (f) startSkillLoop(this, `${id}:esk`, f.url, groupGain(c.g) * (f.vol > 0 ? f.vol : 1), { fade: 0.2, play: f.pl });
   }
 
   /**
@@ -2429,6 +2469,7 @@ export class AudioManager {
         } else if (kind === 'die') {
           stopUnitLoops(this, e[1]); // local patch: its loop and held one-shots
           for (const cancel of this.units.get(e[1])?.beginHeld ?? []) cancel(); // 2026-11-12: a skill START still waiting its begin clip
+          for (const cancel of this.units.get(e[1])?.eskHeld ?? []) cancel(); // 2026-12-25: an enemy skill's ON still waiting its spell
           for (const cancel of this.units.get(e[1])?.kitHeld ?? []) cancel(); // 2026-11-13: 结城理's switch / heal sounds still due (`kcut`)
           for (const cancel of this._shellFalls?.get(e[1]) ?? []) cancel(); // 2026-10-29: 克莱门莎 S3's falls still due
           this._shellFalls?.delete(e[1]);
@@ -2522,11 +2563,20 @@ export class AudioManager {
               const perShot = !!ENEMY_SHOT_OF[e[4].ability.toLowerCase()];
               // (2026-11-26) a looping bank (`loop`: 水遁忍者's SwitchModeTrigger START) is held as the unit's skill loop until
               // that ability's 'enemySkillEnd' (its ctrlStop, 0.2 s) or the unit's death
+              // (2026-12-25) the ON and the projectile's BORN sound at the ability's spell (`spell` s in), its attack-finish bank
+              // (`f`) `lead` s before it as the channel's end clip starts; nothing when the cast is cut or the enemy falls first.
+              // A HIT with `h` sounds as each shot leaves (below); 魂灵残迹's laser loop with the laser
+              const spell = Number(e[4].spell) > 0 ? Number(e[4].spell) : 0;
+              for (const cancel of eu.eskHeld ?? []) cancel();
+              /** @type {Array<() => void>} */
+              const held = eu.eskHeld = [];
               for (const c of cues) {
-                if (c.at === 'd' || (perShot && c.at === 'a')) continue;
+                if (c.at === 'd' || c.h || (perShot && c.at === 'a') || (c.loop && c.at === 'a' && spell)) continue;
+                if (c.at === 'f') { if (spell > c.lead) this._playCue(eu.def, c, true, spell - c.lead, held); continue; }
                 const f = c.loop ? cueFile(c, this.random) : null;
                 if (f) startSkillLoop(this, `${e[4].id}:esk`, f.url, groupGain(c.g) * (f.vol > 0 ? f.vol : 1), { fade: 0.2, play: f.pl });
-                else this._playCue(eu.def, c, true);
+                else if (c.at === 'a' && spell) this._playCue(eu.def, c, true, spell, held);
+                else this._playCue(eu.def, c, true);   // (a START signalled already plays on, its bank's delay too: 喷气人's 0.5 s)
               }
               // (2026-11-26) `swing`: the cast is its swing now (咸鳞汁推荐者's BlockedBoom) — its strike is the cast's (the 'atk' below)
               eu.eskill = { name: e[4].ability.toLowerCase(), at: now, ...(e[4].swing ? { swing: true } : null), ...(cues.some((c) => c.loop) ? { loop: true } : null) };
@@ -2534,6 +2584,7 @@ export class AudioManager {
           }
           if (e[1] === 'enemySkillEnd' && e[4]?.id != null && typeof e[4].ability === 'string') {
             const eu = this.units.get(e[4].id);
+            if (eu?.eskHeld && eu.eskill?.name === e[4].ability.toLowerCase()) { for (const cancel of eu.eskHeld) cancel(); eu.eskHeld = null; }
             if (eu?.eskill?.loop && eu.eskill.name === e[4].ability.toLowerCase()) { stopSkillLoop(this, `${e[4].id}:esk`); eu.eskill.loop = false; }
           }
           // 2026-11-28, docs/rules/audio.md 「적 소리」: a skill ability's HIT on its cast target with no damage of its own (sim fx
@@ -2545,6 +2596,7 @@ export class AudioManager {
             const sub = Number(e[4].sub) || 0;
             if (eu && Array.isArray(cues)) for (const c of cues) if (c.at === 'd' && (Number(c.k) || 0) === sub) this._playCue(eu.def, c, true);
           }
+          this._enemySkillShot(e[1], e[4], now);   // 2026-12-25
           if (e[1] === 'telegraph' && e[4]?.caster != null) { const eu = this.units.get(e[4].caster); if (eu?.eskill) eu.eskill.held = true; }
           // local patch (maintainer report): a dollkeeper's form switch (归溟幽灵鲨: to the 替身 and back, audioOfficial.js)
           const ds = e[4]?.id != null ? dollSwitchSfx(this.units.get(e[4].id)?.def, e[1]) : null;
