@@ -171,7 +171,6 @@ export default withDefaults({
                 if (!takeMote()) break;
                 hitAt.set(e.id, battle.time + MOTE_GAP);
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 2.2), type: 'true', isSkill: true, tags: ['skill', 'mote'] });
-                if (e.alive) battle.applyStatus(e, 'bind', { duration: num(bb.unmoveable_duration, 3), source: unit });
                 battle.fx('mote', { x: e.x, y: e.y, id: e.id, src: unit.id, k: moteHitKey() });
               }
               return;
@@ -212,6 +211,14 @@ export default withDefaults({
         } },
       ],
       install(battle, unit) {
+        // S2's bind is her buff's, not the mote's: cetsyr_s_2 ON_OUTPUT_DAMAGE → cetsyr_s_2[unmoveable] on the target, so every
+        // damage she deals while it runs binds, a killing or cancelled hit too (as the 削弱者 module's cut, professions.js)
+        if (S2) {
+          battle.on('hit', ({ source, target, dmg }) => {
+            if (source !== unit || !skillActive(unit) || target.side !== 'enemy' || dmg.type === 'element') return;
+            battle.applyStatus(target, 'bind', { duration: num(bb.unmoveable_duration, 3), source: unit });
+          }, { owner: unit, priority: -100, calc: true });
+        }
         const a = num(mb.atk, 0), cnt = num(mb.cnt, 2); // module (elite): ≥ 2 other operators in her normal range ⇒ ATK +8 %
         if (!a) return;
         whileDeployed(battle, unit, AURA, () => {

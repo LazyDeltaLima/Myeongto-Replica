@@ -6341,13 +6341,17 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   그래서 S1의 두 탄은 첫 탄이 한기 배율, 둘째 탄이 빙결 배율이다.
 - 리드 더 플레임 섀도우(`char_1020_reed2`) S3의 화흔(灼痕) 폭발(`reed2_t_1[skill_3_diffuse]` ON_OWNER_KILLED): 화흔 든 적이 쓰러지면 둘레의 적에게 화흔이 바로 붙고 피해(`skill_3_aoe`,
   `firstTriggerInterval` 0.1)는 0.1초 뒤에 온다. 폭발은 화흔의 법술 취약을 받고, 그 피해로 쓰러진 적은 다시 터진다. 화흔을 거는 재능 자체(`reed2_t_1`)는 ON_OUTPUT_DAMAGE라 그 피해 뒤가 맞다.
-- 바꾸지 않은 것: 이프리트(`char_134_ifrit`) S2의 방어력 감소는 공식이 피해 앞이지만 피해가 마법이라 결과가 같다. 스스로 상태를 거는 `op-*` 키트 가운데 기절·속박·정지처럼 방어·저항·취약이 아닌 상태를 피해 뒤에 거는 것은 아직 안 봤다.
+- 바꾸지 않은 것: 이프리트(`char_134_ifrit`) S2의 방어력 감소는 공식이 피해 앞이지만 피해가 마법이라 결과가 같다. 스스로 상태를 거는 `op-*` 키트 가운데 아래 「키트가 스스로 거는 상태」의 여섯 밖에서 기절·속박·정지처럼 방어·저항·취약이 아닌 상태를 피해 뒤에 거는 것은 아직 안 봤다.
 - **엔진의 타격 상태** (2026-12-25, 프리팹의 `_activeBuffs`로 확인): 프로필의 `onHitStatus`(`ai.js resolveHit`)와 체인의 `chain.sluggish`는 그 대상의 피해 바로 앞에 붙는다(체인은 튕긴 대상마다). 그래서 피해를 받을 때 적이 이미 그 상태이고, 빗나가거나 취소된 타격과 적을 쓰러뜨리는 타격도 상태를 남긴다(`statusApplied`). 전에는 피해 뒤, 살아 있을 때만 붙였다. `onHitStatus.duration`은 대상을 받는 함수여도 된다.
   - 걸리는 것: 감속자의 정지(특성의 `_additiveActiveBuffs`; 그레인버즈 `char_4122_grabds`의 야생동물 추가 시간은 `grabds_tr_1`), 체인 캐스터의 정지, 라플란드(`char_140_whitew`)의 침묵, 그레이(`char_253_greyy`)·언더플로우(`char_4137_udflow`)·나란투야(`char_4138_narant`) S2·불피스폴리아(`char_4026_vulpis`) S3·토스카(`char_4244_tocka`) S3·아스트젠 더 라이트체이서(`char_1047_halo2`) S2·아스트젠(`char_135_halo`) S1.
 - **소환물·장치·맹약**: 샴페인 폭탄(`token_10031_swire2_gdtrap`)의 정지는 첫 타격의 피해 앞(M2의 `MultiMeleeAttack`은 `_onlyFeedActiveBuffToFirstOne`), 카시미어 6단계 저지 피해의 기절은 `AOEDamage`의 `_buffs`라 그 피해 앞이다. 双眼皮 포탑(`trap_1104_aclasert`)의 취약은 능력의 버프가 아니라 ON_OUTPUT_MODIFIER가 만드는 `damage_scale[input]`인데, 이 배율은 ON_TAKE_DAMAGE라 취약을 건 그 탄부터 든다.
 - **출처의 사건(ON_OUTPUT_DAMAGE)으로 붙는 것**: 피해 값은 이미 계산된 뒤지만 대상의 ON_TAKE_DAMAGE와 HP 감소보다 앞이다(`Entity.ApplyModifier`). 그래서 피해량은 그대로이고, 쓰러뜨리는 타격도 상태를 남긴다: 장비 기습 수류탄·최루가스·쉐라그 만년빙과 해머의 전율·전류(`items/shared.js onDamageEnemies`)가 쓰러지는 적에게 건 상태도 축출자의 진압 장비(`act3autochess_equip_acarm145`)로 옮아간다. 시라쿠사 6단계의 공포는 제 피해 뒤가 맞다(템플릿의 노드 차례).
   - 약화자 모듈의 공격력 감소(`output_attr_down[atk]` → `attr_down[atk]`)도 이 사건이라 평타의 주 대상만이 아니라 그 오퍼레이터가 주는 모든 피해(스킬·범위)가 건다: `professions.js installUnderminer`(노시스·프라마닉스·샤마르·루실라).
-- 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
+- **키트가 스스로 거는 상태** (2026-12-25, 프리팹·버프 템플릿으로 확인 — 여섯 오퍼레이터): 피해 앞에 붙고, 쓰러뜨리는 타격과 취소된 타격도 남긴다. 전에는 피해 뒤, 살아 있을 때만 붙였다.
+  - W(`char_113_cqbw`) S1 유탄·S3 D12·소환물 '적 방향'(`token_10008_cqbw_box`)의 기절, 플레임테일(`char_420_flamtl`) S2의 기절(두 타격마다), 골든글로우(`char_377_gdglow`) S3 드론의 타격과 자폭(같은 능력이 쏘는 투사체)의 정지, 그레이 더 라이트닝베어러(`char_1027_greyy2`) 재능과 S2의 정지(`greey2_t_1`: 피해 앞에서 확률을 굴림, 여진마다 따로): 능력의 `_activeBuffs`. 레이지 아이언하이드(`char_618_acrbot`) 재능 1의 폭발이 거는 기절: 그 투사체의 버프(`BslimeTalent_1`의 `_projectileBuffs`가 능력의 활성 버프).
+  - 그래서 W의 재능 2(기절한 적이 받는 물리 피해 증가, ON_TAKE_DAMAGE)는 기절을 건 그 타격부터 든다: 사거리 안의 적이 받는 S1·S2·S3의 피해가 오른다.
+  - 시빌라이트 에테르나(`char_4134_cetsyr`) S2의 속박은 능력의 버프가 아니라 자신에게 붙는 `cetsyr_s_2`의 ON_OUTPUT_DAMAGE다: 스킬 동안 자신이 주는 모든 피해가(재능의 '먼지'만이 아니라) 건다. 피해량이 정해진 뒤, HP가 줄기 전이다.
+- 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
 

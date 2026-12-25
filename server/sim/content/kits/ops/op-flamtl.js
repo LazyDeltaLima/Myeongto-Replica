@@ -61,8 +61,8 @@ export default withDefaults({
                 const foes = targetsInGrid(battle, unit, g || SELF_AND_FRONT);
                 sortEnemyTargets(battle, unit, foes, null);
                 for (const e of foes.slice(0, Math.max(1, Math.floor(num(bb.max_target, 6))))) {
+                  battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });   // `_activeBuffs`: on before the damage
                   battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.8), type: 'phys', isSkill: true, tags: ['skill', 'redPine'] });
-                  if (e.alive) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
                 }
               };
               spell();

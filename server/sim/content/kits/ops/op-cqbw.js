@@ -30,6 +30,8 @@
 // - T2 落井下石 "攻击范围内的敌人在被晕眩时受到的物理伤害+18%" (full potential: +21%; cqbw_t_2 on the enemies of her range:
 //   ON_TAKE_DAMAGE, STUNNED, DamageScale PHYSICAL): any physical damage, whoever deals it, on an enemy standing in her
 //   attack range while it is 晕眩 (the catalogue stun — not 冻结 / 浮空) ×damage_scale; two W keep the strongest (同名 buff).
+//   The stun of S1, D12 and 此面向敌 is their ability's `_activeBuffs`, on before the damage of the same hit
+//   (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」): that hit already gets the damage_scale.
 //   ART-X stage 2+ (+27 % at stage 3, full potential) adds "击倒敌人时获得1点技力" — PRTS 修正 "被自身的远程攻击击倒时" and
 //   备注 "当受天赋影响的单位被W的弹道（包括D12的炸弹）击倒，W将恢复1点技力（无视阻回）…当此面向敌击倒敌人时，不论该敌人是否受天赋效果
 //   影响，也会令W获得1点技力（无视阻回）": +sp SP (forced) when her projectile — a normal attack, 红桃K, a D12 bomb — knocks out an
@@ -39,7 +41,7 @@
 //   only counts it as an attack for attack-triggered talents): the target is taken as the cast starts (`_selectTargetTiming` 0,
 //   `_postFilter` HATRED_DES, one target), the grenade (`projectile_chr_cqbw_s1`, speed 8) leaves on the clip's OnAttack frame:
 //   atk_scale × ATK physical to every enemy within its grenade's collider radius (PRTS 备注 "榴弹爆炸范围半径为1.2") of where it lands, air
-//   units too (`_targetMotion` 3), each stunned `stun` s after its hit.
+//   units too (`_targetMotion` 3), each stunned `stun` s.
 // - S2 惊吓盒子 (AUTO — "下次攻击变为…埋下地雷"): cast at full SP as soon as one deployable tile of her range is free, no
 //   enemy needed (the skill prefab's `_trigger`, `_minTileNum` 1: `trigger: 'NEVER'` + this kit's cast); the attack that
 //   follows plants a 此面向敌 on a free deployable
@@ -164,8 +166,8 @@ function mineKit(owner, def) {
           for (const e of battle.foesInRadius(unit.x, unit.y, MINE_RADIUS, true)) {
             if (e.isFlying) continue; // 不可对空
             const mul = blocked !== 1 && e.blockedBy ? blocked : 1;
+            if (stun > 0) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
             battle.dealDamage(unit, e, { amount: atk * scale * mul, type: 'phys', isSkill: true, tags: ['summon', MINE_TAG] });
-            if (stun > 0 && hasHp(e)) battle.applyStatus(e, 'stun', { duration: stun, source: unit });
           }
           battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: owner.id, k: 'cqbw:mineHit' });
           battle.retreat(unit, { reason: 'expired', permanent: true, dying: true });
@@ -192,8 +194,8 @@ function plantBomb(battle, unit, e, cached, b3, blocked) {
     battle.fx('kitHit', { x, y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:bombHit', n: foes.length });
     for (const v of foes) {
       const m = mul !== 1 && v.blockedBy ? mul : 1;
+      if (stun > 0) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
       battle.dealDamage(unit, v, { amount: cached * scale * m, type: 'phys', sourceless: true, isSkill: true, tags: ['skill', D12_TAG] });
-      if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
     }
   };
   const spot = { x: e.x, y: e.y };
@@ -238,8 +240,8 @@ export default {
             const grenade = unit.def?.shot?.skills?.[0], { speed, ends, flight } = shotPath(unit, grenade, e);
             battle.fx('kitHit', { x: e.x, y: e.y, id: unit.id, src: unit.id, target: e.id, k: 'cqbw:grenade', flight, speed, ...shotLob(unit, grenade?.key) });
             const hit = (/** @type {Unit} */ v) => {
+              if (stun > 0) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
               battle.dealDamage(unit, v, { amount: atk * scale, type: 'phys', isAttack: true, isSkill: true, tags: ['skill', GRENADE_TAG] });
-              if (stun > 0 && hasHp(v)) battle.applyStatus(v, 'stun', { duration: stun, source: unit });
             };
             // (her cast lasts until it lands; cut before, it hits the target alone at once: linkcast.js)
             linkShot(unit, battle.addProjectile({

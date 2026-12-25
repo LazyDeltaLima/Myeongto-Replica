@@ -177,3 +177,95 @@ test('削弱者\'s module (output_attr_down[atk], ON_OUTPUT_DAMAGE): every damag
   assert.equal(after, true, `${WHY}`);
   checkInvariants(h.b);
 });
+
+/** `duel` with the skill cast: the first hit of `sid`'s own damage (`take`) met `status`, and an enemy such a hit kills got it too. */
+function skillStatus(sid, status, take, { kill = false, prepare = () => {} } = {}) {
+  const { rec, ...entry } = unitWith(sid);
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy }, ...(rec ? { chess: { [rec.chessId]: rec } } : {}) },
+    flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...entry, row: 10, col: 5 }] });
+  h.step();
+  const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] }), told = [];
+  if (kill) e.hp = 1;
+  h.step();
+  assert.equal(u.skill.id, sid);
+  // (her other damage is taken off the enemy, so that the first hit it lives through or dies of is the skill's)
+  h.b.on('hit', (c) => { if (c.target === e && !take(c.dmg)) c.dmg.cancel = true; }, { priority: -900 });
+  const met = [];
+  h.b.on('hit', (c) => { if (c.target === e && take(c.dmg)) met.push(!!e.findBuff(status)); }, { priority: -1000 });
+  h.b.on('statusApplied', (c) => { if (c.target === e && c.status === status) told.push(h.b.time); });
+  prepare(h, u, e);
+  u.skill.gainSp(u.skill.spCost * u.skill.maxCharges, 'init');
+  if (!u.skill.active) u.skill.activate('test');
+  assert.ok(until(h, () => met.length > 0, 900), `${sid}: it hit`);
+  checkInvariants(h.b);
+  return { met: met[0], told: told.length > 0, alive: e.alive };
+}
+
+test('a kit\'s own status hit: on before its damage, on an enemy it kills too — W S1 / S2 / S3, 焰尾 S2, 澄闪 S3 (drone and blast), 魔王 S2', () => {
+  const tag = (t) => (d) => !!d.tags?.includes(t);
+  const always = (h) => { h.b.rng.chance = () => true; };
+  for (const [sid, status, take, prepare] of [
+    ['skchr_cqbw_1', 'stun', tag('cqbw:grenade')],
+    ['skchr_cqbw_2', 'stun', tag('cqbw:mine')],
+    ['skchr_cqbw_3', 'stun', tag('cqbw:d12')],
+    ['skchr_flamtl_2', 'stun', tag('redPine')],
+    ['skchr_gdglow_3', 'sluggish', tag('gdglow:drone')],
+    ['skchr_gdglow_3', 'sluggish', tag('gdglow:blast'), always],
+    ['skchr_cetsyr_2', 'bind', tag('mote')],
+  ]) {
+    const full = skillStatus(sid, status, take, { prepare });
+    assert.ok(full.met && full.alive, `${sid} ${status}: ${WHY}`);
+    const kill = skillStatus(sid, status, take, { kill: true, prepare });
+    assert.ok(kill.told && !kill.alive, `${sid} ${status}: the killed one got it — ${JSON.stringify(kill)}`);
+  }
+});
+
+test('承曦格雷伊: the 停顿 of greey2_t_1 is rolled before the damage — her attack, its aftershock, S2\'s orb', () => {
+  const always = (h) => { h.b.rng.chance = () => true; };
+  // (the 停顿 of an earlier hit is taken off, so that each hit has to bring its own)
+  const own = (h, u) => { always(h); h.b.on('damaged', (c) => { if (c.source === u) h.b.removeStatus(c.target, 'sluggish'); }, { priority: -1000 }); };
+  const noCast = (h, u) => { own(h, u); u.skill.activate = () => false; };
+  const orb = (d) => !!d.tags?.includes('greyy2:beacon'), shock = (d) => !!d.tags?.includes('aftershock');
+  for (const [what, take, prepare] of [['attack', (d) => d.isAttack, noCast], ['aftershock', shock, noCast], ['orb', orb, own]]) {
+    const full = skillStatus('skchr_greyy2_2', 'sluggish', take, { prepare });
+    assert.ok(full.met && full.alive, `${what}: ${WHY}`);
+    if (what === 'aftershock') continue;
+    const kill = skillStatus('skchr_greyy2_2', 'sluggish', take, { kill: true, prepare });
+    assert.ok(kill.told && !kill.alive, `${what}: the killed one got it — ${JSON.stringify(kill)}`);
+  }
+});
+
+test('暴躁铁皮: the burst of his fall (its projectile\'s `_projectileBuffs`) stuns before its damage', () => {
+  for (const kill of [false, true]) {
+    const { rec, ...entry } = unitWith('skchr_acrbot_1');
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy }, chess: { [rec.chessId]: rec } },
+      flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...entry, row: 10, col: 5 }] });
+    h.step();
+    const u = h.unit(1), e = h.spawn('dummy', { pos: [10, 6] });
+    if (kill) e.hp = 1;
+    const met = metAt(h, u, 'stun', (d) => d.tags.includes('talent'));
+    h.b.dealDamage(null, u, { amount: 1e12, type: 'true' });
+    assert.ok(until(h, () => met.has(e), 60), 'it burst');
+    assert.equal(met.get(e), true, WHY);
+    assert.equal(e.alive, !kill);
+    checkInvariants(h.b);
+  }
+});
+
+test('魔王 S2: the bind is her buff\'s ON_OUTPUT_DAMAGE — any damage of hers while it runs, none after it', () => {
+  const { h, u, e } = (() => {
+    const b = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_cetsyr_2'), row: 10, col: 5 }] });
+    b.step();
+    return { h: b, u: b.unit(1), e: b.spawn('dummy', { pos: [10, 12] }) };   // (out of the motes' reach)
+  })();
+  h.step();
+  const hit = () => { h.b.dealDamage(u, e, { amount: 1, type: 'true' }); return !!e.findBuff('bind'); };
+  assert.equal(hit(), false, 'not before the skill');
+  u.skill.gainSp(u.skill.spCost, 'init');
+  if (!u.skill.active) u.skill.activate('test');
+  assert.ok(until(h, () => u.skill.active), 'S2 runs');
+  assert.equal(hit(), true, WHY);
+  assert.ok(until(h, () => !u.skill.active && !e.findBuff('bind'), 3000), 'S2 ends');
+  assert.equal(hit(), false, 'not after it');
+  checkInvariants(h.b);
+});

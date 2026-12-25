@@ -12,7 +12,7 @@
 //   projectile_delay_time s and hits at once and every `interval` s (SelectorHitBehaviour: no `_waitFirstPeriod`, the timer runs once reached): every ground enemy within 1 tile (PRTS) takes atk_scale × her current ATK arts
 //   (PRTS "实时变化") and with `prob` sluggish s of 停顿 (the ability's greey2_t_1 on the skill's blackboard). She may leave: the orb stays until its time ends (PRTS).
 
-import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, shotPath, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, onHitBy, shotPath, shotCollider } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -38,8 +38,8 @@ function beacon(battle, unit, x, y, b2, radius) {
     b.fx('kitHit', { x, y, id: unit.id, k: 'greyy2:s2tick' });
     for (const e of b.foesInRadius(x, y, radius, true)) {
       if (e.isFlying) continue;
+      if (prob > 0 && b.rng.chance(prob)) b.applyStatus(e, 'sluggish', { duration: slow, source: unit });   // `_activeBuffs`: on before the damage
       b.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', isSkill: true, tags: ['skill', 'zone', 'greyy2:beacon'], k: [] });   // (no HIT bank: the two above)
-      if (e.alive && prob > 0 && b.rng.chance(prob)) b.applyStatus(e, 'sluggish', { duration: slow, source: unit });
     }
     if (++n >= total) sc.cancel();
   }, { immediate: true });
@@ -75,12 +75,10 @@ export default {
       talents: [{ install(battle, unit) {
         if (!(prob > 0 && slow > 0)) return;
         // greey2_t_1 (Dice → sluggish) is her attack's `_activeBuffs`: on before the damage, so on a cancelled hit too
-        onDamagedOrVoid(battle, unit, (c) => {
-          const e = c.target;
-          if (c.source !== unit || !up(unit) || e?.side !== 'enemy' || !e.alive) return;
-          if (!c.dmg?.isAttack && !c.dmg?.tags?.includes('aftershock')) return;
-          if (battle.rng.chance(prob)) battle.applyStatus(e, 'sluggish', { duration: slow, source: unit });
-        });
+        onHitBy(battle, unit, ({ target, dmg }) => {
+          if (!dmg.isAttack && !dmg.tags.includes('aftershock')) return;
+          if (battle.rng.chance(prob)) battle.applyStatus(target, 'sluggish', { duration: slow, source: unit });
+        }, 50, true);
       } }],
     };
   },

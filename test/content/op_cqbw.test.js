@@ -117,7 +117,7 @@ test('S1 红桃K (MANUAL, data DEFAULT, 22 / 19 SP): a Skill-state cast — on t
     const main = h.spawn('enemy_dummy', { pos: [10, 8] });
     const a = h.spawn('enemy_dummy', { pos: [10, 9.15] });   // 1.15: inside 1.2, outside her 1.0
     const b = h.spawn('enemy_dummy', { pos: [10, 9.3] });    // 1.3: outside 1.2
-    const f = h.spawn('enemy_fly', { pos: [9, 8.55] });      // √(1 + 0.3025) ≈ 1.141, outside her range (col 9)
+    const f = h.spawn('enemy_fly', { pos: [9, 8.55] });      // √(1 + 0.3025) ≈ 1.141, its body partly in her range
     assert.ok(h.runUntil(() => from(h, u).length > 0, 6), `T${tier}: a plain attack first`);
     assert.deepEqual(from(h, u).map((c) => c.target), [main], `T${tier}: her 1.0 splash reaches none of them`);
     u.skill.gainSp(999);
@@ -127,8 +127,10 @@ test('S1 红桃K (MANUAL, data DEFAULT, 22 / 19 SP): a Skill-state cast — on t
     const shot = from(h, u).slice(n0);
     assert.ok(shot.every((c) => c.dmg.tags?.includes('cqbw:grenade')), `T${tier}: the grenade, nothing else`);
     assert.deepEqual(new Set(shot.map((c) => c.target)), new Set([main, a, f]), `T${tier}: everything within 1.2`);
+    // the stun is on before the damage of the same hit: 落井下石 counts it on those whose body is in her range (docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」)
+    const t2 = u.def.raw.talents.find((t) => t.index === 1).bb.damage_scale;
     for (const c of shot) {
-      approx(c.amount, u.s.atk * sk.bb.atk_scale, `T${tier}: ${sk.bb.atk_scale * 100} %`);
+      approx(c.amount, u.s.atk * sk.bb.atk_scale * (c.target === a ? 1 : t2), `T${tier}: ${sk.bb.atk_scale * 100} %`);
       assert.deepEqual([c.type, c.dmg.isSkill], ['phys', true], `T${tier}: physical skill damage`);
     }
     assert.equal(on(h, b).length, 0, `T${tier}: 1.3 away untouched`);
@@ -139,7 +141,6 @@ test('S1 红桃K (MANUAL, data DEFAULT, 22 / 19 SP): a Skill-state cast — on t
     h.run(8);
     const later = from(h, u).slice(n1);
     // (one still stunned by the grenade takes 落井下石's factor)
-    const t2 = u.def.raw.talents.find((t) => t.index === 1).bb.damage_scale;
     assert.ok(later.length >= 2 && later.every((c) => !c.dmg.isSkill && [1, t2].some((k) => Math.abs(c.amount - u.s.atk * k) < 1e-6)), `T${tier}: plain attacks again`);
     done(h);
   }
@@ -185,8 +186,9 @@ test('S2 惊吓盒子 (AUTO: full SP and one free deployable tile in her range, 
     assert.ok(Math.abs(h.b.time - t0 - 1.5) < 0.07, `T${tier}: 1.5 s after it was armed (at once: an enemy on it) — ${h.b.time - t0}`);
     const blast = from(h, m);
     assert.deepEqual(new Set(blast.map((c) => c.target)), new Set([e, g]), `T${tier}: the ground enemies within 1.35`);
+    const t2 = u.def.raw.talents.find((t) => t.index === 1).bb.damage_scale;   // (stunned before the damage of the blast: 落井下石)
     for (const c of blast) {
-      approx(c.amount, atk * sk.bb.atk_scale, `T${tier}: W's ATK × ${sk.bb.atk_scale}`);
+      approx(c.amount, atk * sk.bb.atk_scale * t2, `T${tier}: W's ATK × ${sk.bb.atk_scale}, 落井下石 on it`);
       assert.deepEqual([c.type, c.dmg.isSkill], ['phys', true], `T${tier}: physical`);
     }
     assert.deepEqual([on(h, fly).filter((c) => c.source === m).length, on(h, far).filter((c) => c.source === m).length], [0, 0], `T${tier}: not the flyer, not 1.64 away`);
@@ -280,16 +282,13 @@ test('S3 D12 (MANUAL, data DEFAULT, 42 / 39 SP from 14 / 17): bombs stuck to the
     assert.ok([fly, f5, e4].every((e) => victims.has(e)), `T${tier}: the three with the most HP (the flyer too)`);
     assert.ok(victims.has(side), `T${tier}: and what stands within 1.2 of a bomb`);
     assert.ok(!victims.has(lo) && !victims.has(e3), `T${tier}: the others untouched`);
-    // the ATK cached at the cast (her +100 % since then counts for nothing); a victim of her range that an earlier bomb
-    // stunned takes 落井下石's ×1.21 on top, the one outside her range never
+    // the ATK cached at the cast (her +100 % since then counts for nothing); a victim of her range takes 落井下石's ×1.21 on
+    // top (the bomb's stun is on before its damage), the one outside her range never
     const base = atk * sk.bb.atk_scale;
     for (const c of blasts) {
-      const stunnedBefore = c.target !== side && Math.abs(c.amount - base * 1.21) < 1e-6 * base;
-      assert.ok(Math.abs(c.amount - base) < 1e-6 * base || stunnedBefore, `T${tier}: the cached ATK × ${sk.bb.atk_scale} (${c.amount} vs ${base})`);
+      approx(c.amount, base * (c.target === side ? 1 : 1.21), `T${tier}: the cached ATK × ${sk.bb.atk_scale}`);
       assert.deepEqual([c.type, c.source, c.credit, !!c.dmg.sourceless], ['phys', null, u, true], `T${tier}: 无来源, credited to her`);
     }
-    assert.ok(on(h, side).filter((c) => c.dmg.tags?.includes('cqbw:d12')).every((c) => Math.abs(c.amount - base) < 1e-6 * base), `T${tier}: outside her range: no 落井下石`);
-    for (const e of [fly, f5, e4]) approx(blasts.find((c) => c.target === e).amount, base, `T${tier}: its first blast, not stunned yet`);
     const stuns = h.hooksOf('statusApplied').filter((c) => c.source === u && c.status === 'stun');
     assert.ok(stuns.length >= 4 && stuns.every((c) => Math.abs(c.duration - sk.bb.stun) < 1e-6), `T${tier}: stun ${sk.bb.stun} s`);
     done(h);
