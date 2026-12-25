@@ -6,7 +6,7 @@
 //  9  during prep no bench (row 7) / temp (row 8) tile is covered by DOM overlays (the shop bar, the corner buttons, the
 //     tools) and the field's back row is free of the bond strip — own board and Final Assault half, at the phone
 //     landscape viewports (844×390 and 932×430 with and without the iPhone insets, 915×412, 800×360, 914×411,
-//     960×411, 924×424, and the user's Android: 756×366 — its 2772×1272 px screenshot shows the page right of a
+//     960×411, 924×424, 740×360, and the user's Android: 756×366 — its 2772×1272 px screenshot shows the page right of a
 //     141 px black cutout band, 2631×1272 px at DPR ≈ 3.48, the exit and 准备就绪 buttons matching to ±1 px — and
 //     798×366 with a 41 px left inset had the page covered the cutout) and at desktop 16:9 / 16:10 / 3:2 / 21:9, where
 //     the official shop camera is unchanged at 1920×1080. Each tile top's projected quad is
@@ -14,7 +14,10 @@
 //     when the element there paints (background, border, text, image; not the shop shadow's faint top edge, which must
 //     let the press through) — v2.3 left 71 % of bench pads 4–9 free at
 //     844×390, 49 % at 800×360 and 54 % at 756×366 (the user's screenshot: pads 3–9 about half covered).
-//  9  an armed shop card (first tap of the two-tap buy) at 756×366 rises ≤ 5 px above the bar and covers ≤ 4 px of
+//     The shop as high as it is drawn is left clear (docs/rules/ui.md 「정비 카메라와 상점 높이」): 2560×1080 with the UI scale
+//     at 100 %, 乌萨斯齐心团's taller shop, and the empty box the camera measures against the bar's own parts
+//  9  the camera follows a shop that changes its height while it stands: the UI scale, a fold and back
+//  9  an armed shop card (first tap of the two-tap buy) at 756×366 rises ≤ 5 px above the bar and covers ≤ 6.5 px of
 //     the bench pads' near corners (accepted, ui/fieldHost.js hudBands)
 //  8  the corner's ⚙ is the regular gear glyph (ui/gameComponents.js gearPath), square, as large as 📖 / ⛶ (half the
 //     grown button on phones)
@@ -25,7 +28,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchBrowser } from '../e2e/browser.mjs';
+import { launchBrowser, loadingScreenGone } from '../e2e/browser.mjs';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { GEO } from '../../shared/constants.js';
 
@@ -36,14 +39,16 @@ const ENABLED = process.env.SP_E2E === '1' && existsSync(CHROME);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const IPH = (s) => ({ l: s, r: s, t: 0, b: 21 }); // iPhone landscape safe-area insets (px)
-/** name, width, height, touch, insets */
+const IRON = '&season=act3autochess&theme=ac_n_iron';
+/** name, width, height, touch, insets, UI scale (设置, null = its default), query */
 const VIEWS = [
   ['844x390', 844, 390, true, null], ['844x390-notch', 844, 390, true, IPH(47)], ['932x430', 932, 430, true, null],
   ['932x430-notch', 932, 430, true, IPH(59)], ['915x412', 915, 412, true, null], ['800x360', 800, 360, true, null],
   ['914x411', 914, 411, true, null], ['960x411', 960, 411, true, null], ['924x424', 924, 424, true, null],
   ['756x366', 756, 366, true, null], ['798x366-inset41', 798, 366, true, { l: 41, r: 0, t: 0, b: 0 }],
   ['1920x1080', 1920, 1080, false, null], ['1680x1050', 1680, 1050, false, null], ['1560x1040', 1560, 1040, false, null],
-  ['2560x1080', 2560, 1080, false, null],
+  ['2560x1080', 2560, 1080, false, null], ['740x360', 740, 360, true, null], ['2560x1080-ui100', 2560, 1080, false, null, 1],
+  ['2560x1080-iron', 2560, 1080, false, null, null, IRON], ['960x411-iron', 960, 411, true, null, null, IRON],
 ];
 const view = (name) => VIEWS.find((v) => v[0] === name);
 
@@ -66,14 +71,18 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
     await srv?.close();
   });
 
-  async function open(query, { w, h, touch, insets }) {
+  async function open(query, { w, h, touch, insets, scale }) {
     const page = await browser.newPage();
     await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
+    await page.evaluateOnNewDocument((k) => { // (the pages share one storage: none = the default scale)
+      if (k) localStorage.setItem('sp.pref.uiScale', JSON.stringify(k)); else localStorage.removeItem('sp.pref.uiScale');
+    }, scale ?? null);
     const problems = [];
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`); });
-    await page.goto(`${base}/dev/game-mock.html?shot=1&${query}`, { waitUntil: 'networkidle0' });
-    await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)') && !!globalThis.__SP_VIEW__, { timeout: 20000 });
+    await page.goto(`${base}/dev/game-mock.html?shot=1&${query}`, { waitUntil: 'load', timeout: 90000 }); // (the field is waited for below; an idle network took 30 s on a loaded machine)
+    await page.waitForFunction(() => !!document.querySelector('.screen:not(.gload)') && !!globalThis.__SP_VIEW__, { timeout: 60000 });
+    await loadingScreenGone(page);
     if (insets) {
       await page.evaluate((i) => {
         const s = document.documentElement.style;
@@ -99,6 +108,8 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
     const paints = (el, y) => {
       if (!el || el.tagName === 'CANVAS' || el.closest('.gm__field')) return false;
       if (el === row && y < shadowEnd) return false;
+      // a theme's portrait: its box reaches over the card, its mask is the card's (css/shop-art.css)
+      if (el.closest('.has-shop-theme .scard__art') && y < el.closest('.scard').getBoundingClientRect().top) return false;
       // accepted: on a phone the official bond strip's tab lies over the far edge of back-row tile 5 (css/hud-art.css)
       if (el.closest('.has-hud-fold .bonds-toggle')) return false;
       const cs = getComputedStyle(el);
@@ -139,20 +150,23 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
   const TEMP = [4, 5, 6, 7, 8].map((c) => [8, c]);
   const BACK = [4, 5, 6, 7, 8, 9, 10].map((c) => [12, c]); // the playable back row of 战场#01 (cols 0–3: forbidden)
 
-  test('9: bench, temp and the back row are free of the HUD in prep and in the Final Assault prep', { timeout: 10 * 60 * 1000 }, async () => {
+  test('9: bench, temp and the back row are free of the HUD in prep and in the Final Assault prep', { timeout: 20 * 60 * 1000 }, async () => {
     const report = [];
-    for (const [name, w, h, touch, insets] of VIEWS) {
+    for (const [name, w, h, touch, insets, scale, query = ''] of VIEWS) {
       for (const variant of ['', 'boss']) {
-        const { page, problems } = await open(`phase=PREP${variant ? `&variant=${variant}` : ''}`, { w, h, touch, insets });
+        const { page, problems } = await open(`phase=PREP${variant ? `&variant=${variant}` : ''}${query}`, { w, h, touch, insets, scale });
         const tag = `${name}${variant ? ' (Final Assault prep)' : ''}`;
         const bench = await freeFractions(page, BENCH);
         const temp = await freeFractions(page, TEMP);
         const back = await freeFractions(page, BACK);
-        // on a wide phone the shop's level card and its price reach over the near edge of the first bench pads: reported, not
-        // failed, down to 70 %. Open layout work; back to 99 % with its fix
-        const minBench = touch ? 0.7 : 0.99;
-        for (const t of [...bench, ...temp]) assert.ok(t.free >= minBench, `${tag}: ${t.r === 7 ? 'bench' : 'temp'} ${t.c} ${Math.round(t.free * 100)} % free`);
-        for (const t of [...bench, ...temp]) if (t.free < 0.99) report.push(`${tag}: ${t.r === 7 ? 'bench' : 'temp'} ${t.c} only ${Math.round(t.free * 100)} % free`);
+        // the box the camera measures is as high as the bar's parts over the bench: css/screens/game-shop.css --sb-*
+        const shop = await page.evaluate(() => {
+          const top = (s) => Math.min(...[...document.querySelectorAll(s)].map((e) => e.getBoundingClientRect().top));
+          const art = !!document.querySelector('.shopbar.has-shop-art');
+          return { box: top('.shopbar-top'), parts: top(art ? '.lvcard, .scard, .lvcard__price, .scard__price' : '.shopbar__row') };
+        });
+        assert.ok(Math.abs(shop.box - shop.parts) <= 0.5, `${tag}: the camera's shop box ends at ${shop.box}, the bar's parts at ${shop.parts} (--sb-*, docs/rules/ui.md 「정비 카메라와 상점 높이」)`);
+        for (const t of [...bench, ...temp]) assert.ok(t.free >= 0.99, `${tag}: ${t.r === 7 ? 'bench' : 'temp'} ${t.c} ${Math.round(t.free * 100)} % free`);
         for (const t of back) assert.ok(t.free >= 0.99, `${tag}: back row ${t.c} ${Math.round(t.free * 100)} % free`);
         // desktop 16:9 keeps the official shop camera
         if (name === '1920x1080' && !variant) {
@@ -171,7 +185,8 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
 
   test('9: an armed shop card (two-tap buy) barely reaches the bench on the user\'s phone', async () => {
     // accepted overlap (ui/fieldHost.js hudBands): the armed card rises about 5 px above the bar at 1rem = 40 px and covers
-    // the pads' near corners by ≈ 3 px — less than under the official camera at 1920×1080 (13 px / ≈ 11 px)
+    // the pads' near corners by ≈ 6 px, the pads ending right on the bar since the camera keeps no more than the bar's real
+    // height clear (maintainer decision 2026-12-25: a larger board for it) — less than under the official camera at 1920×1080 (13 px / ≈ 11 px)
     const [, w, h, touch] = view('756x366');
     const { page, problems } = await open('phase=PREP', { w, h, touch });
     const cards = await page.$$('.scard:not(.scard--sold)');
@@ -193,7 +208,33 @@ describe('user playtest #5 — UI items 8 / 9 (mock harness, headless Chrome)', 
     });
     assert.ok(r, 'the first tap arms the card');
     assert.ok(r.lift <= 5.5, `armed card ${r.lift} px above the bar`);
-    assert.ok(r.over <= 4, `armed card over the bench pads by ${r.over} px`);
+    assert.ok(r.over <= 6.5, `armed card over the bench pads by ${r.over} px`);
+    assert.deepEqual(problems, []);
+    await page.close();
+  });
+
+  test('9: the camera follows the shop\'s height while it stands, and a fold and back returns to it', async () => {
+    const { page, problems } = await open('phase=PREP', { w: 2560, h: 1080, touch: false });
+    const cam = () => page.evaluate(() => { const c = globalThis.__SP_VIEW__.raw.debug.cam.params(); return { scale: c.scale, cy: c.cy }; });
+    const uiScale = async (k) => { await page.evaluate((v) => import('/js/ui/hudArt.js').then((m) => m.setUiScale(v)), k); await sleep(400); };
+    const start = await cam();
+    await uiScale(1);
+    const big = await cam();
+    const gap = await page.evaluate(() => document.querySelector('.shopbar-top').getBoundingClientRect().top
+      - Math.max(...globalThis.__SP_VIEW__.raw.tileScreen(7, 4).poly.map((p) => p[1])));
+    if (await page.$('.shopbar.has-shop-art')) { // (without the sprites the bar does not follow the UI scale)
+      assert.ok(big.scale < start.scale, `a taller shop: ${start.scale} → ${big.scale}`);
+      assert.ok(gap >= -0.5 && gap < 3, `the bench ends right above it (${gap} px)`);
+    }
+    // folded, the bar is gone and the box stays: unfolding goes back to exactly this camera
+    await page.click('.funds__collapse');
+    await sleep(900);
+    assert.ok((await cam()).scale > big.scale, 'folded: the shop-collapsed camera');
+    await page.click('.shopbar-tab__btn');
+    await sleep(900);
+    assert.deepEqual(await cam(), big, 'unfolded');
+    await uiScale(0.9);
+    assert.deepEqual(await cam(), start, 'back at the first UI scale');
     assert.deepEqual(problems, []);
     await page.close();
   });

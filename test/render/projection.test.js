@@ -250,8 +250,8 @@ describe('pickTile / tileQuad', () => {
 });
 
 describe('HUD clearance of the prep views (user playtest #5 item 9)', () => {
-  // the in-match HUD in rem (ui/fieldHost.js HUD_REM): the bond strip ends 2.16rem below the top, the shop bar starts
-  // 2.64rem + 3 px above the bottom; the root font size is clamp(40px, min(W / 19.2, H / 10.8), 240px) (css/theme.css)
+  // the in-match HUD in rem (ui/fieldHost.js HUD_REM): the bond strip ends 2.16rem below the top; the shop bar
+  // (measured on the page) starts 2.64rem + 3 px above the bottom without the official sprites; the root font size is clamp(40px, min(W / 19.2, H / 10.8), 240px) (css/theme.css)
   const hudAt = (w, h) => {
     const rem = Math.max(40, Math.min(w / 19.2, h / 10.8, 240));
     return { top: 2.16 * rem, bottom: 2.64 * rem + 3 };
@@ -317,6 +317,16 @@ describe('HUD clearance of the prep views (user playtest #5 item 9)', () => {
       assert.deepEqual(presetCamera(kind, { width: 844, height: 390 }, { hud: hudAt(844, 390) }).params(), presetCamera(kind, { width: 844, height: 390 }).params(), kind);
     }
     assert.deepEqual(presetCamera('prep', { width: 390, height: 844 }, { hud: hudAt(390, 844) }).params(), presetCamera('prep', { width: 390, height: 844 }).params(), 'portrait');
+  });
+
+  test('the bench\'s own height decides (opts.benchTop): the official scene\'s pads stand higher, so less has to give way', () => {
+    const hud = hudAt(960, 411), vp = { width: 960, height: 411 };
+    for (const kind of ['prep', 'bossPrep']) {
+      const low = presetCamera(kind, vp, { hud }), high = presetCamera(kind, vp, { hud, benchTop: 0.38 });
+      assert.deepEqual(presetCamera(kind, vp, { hud, benchTop: CAMERA_PRESETS[kind].keep.zNear }).params(), low.params(), `${kind}: ours without it`);
+      assert.ok(high.scale > low.scale, `${kind}: ${high.scale} > ${low.scale}`);
+      assert.ok(high.project(high.tx, CAMERA_PRESETS[kind].keep.near, 0.38).y <= vp.height - hud.bottom + 0.5, `${kind}: the pads end above the bar`);
+    }
   });
 
   test('clearHud: unchanged when clear, pan when the band fits, zoom about the centre when it does not; garbage-safe', () => {

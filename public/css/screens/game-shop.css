@@ -4,8 +4,20 @@
    rows, icy frozen overlay), item card, funds card with ✕ 收起; 冻结 (ice) / 刷新 (amber) above.
    ========================================================================================== */
 
+/* The bar's height has one home, these variables (css/shop-art.css has the official looks' values): the bar's distance
+   from the screen's bottom edge, the row's edge under the cards, the tallest card and what stands above the cards. The
+   parts take their sizes from them, and so does .shopbar-top (ui/shopBar.js ShopTop): an empty box as high as the
+   unfolded bar's parts, always on the match screen, which the prep camera measures (ui/fieldHost.js hudBands). */
+.shopbar, .shopbar-top {
+  --sb-bottom: .2rem; --sb-pad: .1rem;
+  --sb-under: calc(var(--sb-pad) + 1px); --sb-card: 2.24rem; --sb-over: calc(var(--sb-pad) + 2px); /* the row's own frame */
+}
+.shopbar-top {
+  position: absolute; left: 0; bottom: var(--sb-bottom); width: 0; height: calc(var(--sb-under) + var(--sb-card) + var(--sb-over));
+  visibility: hidden; pointer-events: none;
+}
 .shopbar {
-  position: absolute; right: .26rem; bottom: .2rem;
+  position: absolute; right: .26rem; bottom: var(--sb-bottom);
   display: flex; flex-direction: column; align-items: flex-end; gap: .1rem;
   animation: shop-up var(--t-slow) var(--ease-out);
 }
@@ -103,7 +115,7 @@
 .toolbtn .hex { --hex-h: .26rem; }
 
 .shopbar__row {
-  position: relative; display: flex; align-items: stretch; gap: .08rem; padding: .1rem;
+  position: relative; display: flex; align-items: stretch; gap: .08rem; padding: var(--sb-pad);
   background: linear-gradient(180deg, rgba(14, 19, 17, .94), rgba(8, 11, 10, .97));
   border: 1px solid var(--line-2); border-top: 2px solid var(--mint-700);
   box-shadow: 0 -.04rem .3rem rgba(0, 0, 0, .55);
@@ -119,7 +131,7 @@
 
 /* ---- level card ---- */
 .lvcard {
-  position: relative; width: 1.24rem; height: 2.24rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem;
+  position: relative; width: 1.24rem; height: var(--sb-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .12rem;
   padding: .2rem .1rem .1rem; background: linear-gradient(180deg, #5fe0b9, #36b690); border: 0; color: var(--text-on-mint);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - .14rem), calc(100% - .14rem) 100%, 0 100%);
   transition: filter var(--t-fast), transform var(--t-fast);
@@ -148,7 +160,7 @@
 .scard-wrap { display: flex; }
 .scard {
   --tc: var(--tier-1);
-  position: relative; width: 1.56rem; height: 2.24rem; padding: 0; overflow: hidden; text-align: left;
+  position: relative; width: 1.56rem; height: var(--sb-card); padding: 0; overflow: hidden; text-align: left;
   display: flex; flex-direction: column; justify-content: flex-end;
   background: #151a18; border: 1px solid rgba(78, 216, 175, .35);
   transition: transform var(--t-fast) var(--ease-out), border-color var(--t-fast), box-shadow var(--t-fast);

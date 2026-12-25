@@ -84,7 +84,7 @@ import { TopBar, liveLp, ownLeaks, uniteRemaining, tempInfo, matchLpCap, battleH
 import { BondStrip, BondPopup } from '../ui/bondStrip.js';
 import { playerSkins } from '../ui/skins.js';
 import { TeamPanel } from '../ui/teamPanel.js';
-import { ShopBar } from '../ui/shopBar.js';
+import { ShopBar, ShopTop } from '../ui/shopBar.js';
 import { DetailPanel, resolveDetail } from '../ui/detailPanel.js';
 import { TileToast } from '../ui/tileToast.js';
 import { RewardOverlay } from '../ui/rewardOverlay.js';
@@ -2030,7 +2030,7 @@ function MatchScreen() {
         after=${html`<${RoundDamage} pub=${pub} priv=${priv} myId=${myId} place="phone" spectator=${spectator} />`} />
     </div>
 
-    <div class="gm__hud" ref=${hudElRef}>${hudParts < 1 ? null : html`
+    <div class="gm__hud" ref=${hudElRef}><${ShopTop} theme=${themePack} />${hudParts < 1 ? null : html`
       <${TopBar} pub=${pub} priv=${priv} total=${total} drawer=${drawer} myId=${myId} theme=${themePack} themeStill=${themeStill}
         onExit=${() => setExitOpen(true)} onDrawer=${(/** @type {string} */ t) => setDrawer((d) => (d ? null : t))} onReady=${toggleReady}
         readyBusy=${readyBusy} readyCount=${readyCount} playerCount=${solo ? 1 : aliveCount}

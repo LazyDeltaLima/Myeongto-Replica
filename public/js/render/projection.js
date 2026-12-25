@@ -34,8 +34,8 @@
 // the Final Assault prep alike). With `opts.hud` (the px bands the HUD covers along the top and bottom edge) the
 // official prep camera is kept whenever the band from the bench's near edge to the field's back row fits between them
 // — every desktop viewport measured (the Final Assault bench, 1.2 px lower, is nudged up < 3 px at 16:9) — and
-// otherwise panned and, only when the band is taller than the space, zoomed out (844×390: ×0.90, 756×366: ×0.84,
-// 800×360: ×0.83): a 2D pan / zoom of the image (principal point and focal length), so the perspective and the
+// otherwise panned and, only when the band is taller than the space, zoomed out (×0.94 at 844×390, 756×366 and
+// 740×360): a 2D pan / zoom of the image (principal point and focal length), so the perspective and the
 // three.js camera stay the official ones.
 //
 // The official side camera (公式 CameraController `Placeholders/SideBy`: AutoChessCameraPlugin takes it while a piece is
@@ -47,6 +47,8 @@
 //
 // (s, c = sin / cos tilt), so a row of tiles slants on screen and a model plane stands turned by `Camera.lean`. Yaw 0 is
 // the formula above, number for number.
+
+import { TILE_H } from './style.js';
 
 export const DEG = Math.PI / 180;
 
@@ -67,7 +69,7 @@ export const DEG = Math.PI / 180;
  * @typedef {{ rect: Readonly<TileRect>, margin: number, headroom: number, tilt: number, dist: number, official: Readonly<SideKeys>,
  *   officialNoShop?: Readonly<SideKeys>, half?: Readonly<SideKeys>, keep?: Readonly<KeepBand> }} CameraPreset
  * @typedef {OfficialOpts & { rect?: RectLike | null, side?: unknown, half?: unknown, halfOffset?: number | null, shop?: unknown,
- *   fit?: unknown, config?: Record<string, unknown> | null, hud?: { top?: number, bottom?: number } | null,
+ *   fit?: unknown, config?: Record<string, unknown> | null, hud?: { top?: number, bottom?: number } | null, benchTop?: number,
  *   at?: { row: number, col: number } | null, tilt?: number, dist?: number, margin?: number, headroom?: number,
  *   maxTilePx?: number, minTilePx?: number, pen?: TileRect | null }} PresetOptions
  */
@@ -158,14 +160,11 @@ export const SIDE_BY = Object.freeze({ pos: Object.freeze([-0.75, -0.5, -1]), ya
 /** Default optics of the fitted (non-official) cameras: the official pitch; dist is a moderate lens. */
 export const DEFAULT_OPTICS = Object.freeze({ tilt: OFFICIAL.pitch, dist: 16 });
 
-/** Tile-top heights (tiles) of the prep band's edges (render/style.js TILE_H): bench pads, raised high ground. */
-const KEEP_Z_BENCH = 0.16, KEEP_Z_HIGH = 0.42;
-
 /**
  * Rects framed by each camera kind (inclusive tile bounds), framing parameters of the fitted fallback, and the
  * official configBlackBoard param(s) of the kind (`official`: side → param key; `half` for the ‹ › half views).
  * `keep` (prep views): the band `clearHud` keeps clear of the HUD — `near` = world row (y) of the bench's near edge
- * (hand row 7 / boss row 0) with the pads' tops at `zNear`, `far` = the field's back edge (row 12 / boss row 5) with
+ * (hand row 7 / boss row 0) with the pads' tops at `zNear` (without the stage's own: `opts.benchTop`), `far` = the field's back edge (row 12 / boss row 5) with
  * its raised tops at `zFar`.
  * @type {Readonly<Record<string, CameraPreset>>}
  */
@@ -174,7 +173,7 @@ export const CAMERA_PRESETS = Object.freeze({
     rect: Object.freeze({ r0: 7, r1: 12, c0: 0, c1: 10 }), margin: 0.35, headroom: 1.25, tilt: 30, dist: 13,
     official: Object.freeze({ L: 'left_shop_camera_param', R: 'left_shop_camera_param' }),
     officialNoShop: Object.freeze({ L: 'left_prepare_camera_param', R: 'left_prepare_camera_param' }),
-    keep: Object.freeze({ near: 6.5, zNear: KEEP_Z_BENCH, far: 12.5, zFar: KEEP_Z_HIGH }),
+    keep: Object.freeze({ near: 6.5, zNear: TILE_H.bench, far: 12.5, zFar: TILE_H.wall }),
   }),
   normal: Object.freeze({
     rect: Object.freeze({ r0: 9, r1: 12, c0: 0, c1: 10 }), margin: 0.45, headroom: 1.35, tilt: 30, dist: 13,
@@ -196,7 +195,7 @@ export const CAMERA_PRESETS = Object.freeze({
     rect: Object.freeze({ r0: 0, r1: 5, c0: 0, c1: 10 }), margin: 0.35, headroom: 1.25, tilt: 30, dist: 13,
     official: Object.freeze({ L: 'left_boss_shop_camera_param', R: 'right_boss_shop_camera_param' }),
     officialNoShop: Object.freeze({ L: 'left_boss_prepare_camera_param', R: 'right_boss_prepare_camera_param' }),
-    keep: Object.freeze({ near: -0.5, zNear: KEEP_Z_BENCH, far: 5.5, zFar: KEEP_Z_HIGH }),
+    keep: Object.freeze({ near: -0.5, zNear: TILE_H.bench, far: 5.5, zFar: TILE_H.wall }),
   }),
   pen: Object.freeze({
     rect: Object.freeze({ r0: 14, r1: 18, c0: 7, c1: 13 }), margin: 0.3, headroom: 1.2, tilt: 30, dist: 11,
@@ -607,7 +606,8 @@ const sameRect = (a, b) => !!a && !!b && a.r0 === b.r0 && a.r1 === b.r1 && a.c0 
  * A wide 联防 field (the 8-player mode, `opts.rect` past column 20) is fitted as a whole; its half views take the
  * official left half's param moved by the half's column offset (`opts.halfOffset`: 0, 8, 16, 24 — shared/wideField.js).
  * `opts.hud` = { top, bottom } (CSS px of HUD along the top / bottom edge): the official prep / Final Assault prep
- * camera keeps the bench and the field clear of it (`clearHud`, the preset's `keep` band). `opts.sideBy`: the official
+ * camera keeps the bench and the field clear of it (`clearHud`, the preset's `keep` band; `opts.benchTop`: the height the
+ * stage's bench pads stand at, render/style.js tileTop). `opts.sideBy`: the official
  * side camera (SIDE_BY); `opts.at` = { row, col } (display tile): the official camera of a selected piece, the controller
  * over that tile at the height the shop state gives (AutoChessCameraPlugin CUSTOM_CHARACTER) — the band to keep clear is
  * then that tile. `opts.pen`: the pen's rect when it is not the frame's (规程: beside the own field) — the pen camera
@@ -650,7 +650,8 @@ export function presetCamera(kind, viewport, options) {
     if (at && param) param = [at.col - OFFICIAL.center[0], at.row - OFFICIAL.center[1], param[2], param[3]];
     const cam = officialCamera(param, { width: W, height: H }, opts);
     if (!preset.keep || !opts.hud) return cam;
-    const keep = at ? { near: at.row - 0.5, zNear: KEEP_Z_BENCH, far: at.row + 0.5, zFar: KEEP_Z_HIGH, x: at.col } : preset.keep;
+    const zNear = finite(opts.benchTop, preset.keep.zNear);
+    const keep = at ? { near: at.row - 0.5, zNear, far: at.row + 0.5, zFar: preset.keep.zFar, x: at.col } : { ...preset.keep, zNear };
     return clearHud(cam, opts.hud, keep, { width: W, height: H });
   }
   if (!rect) {

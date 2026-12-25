@@ -125,6 +125,15 @@ function TripleFx({ fx, still = false, idx = 0 }) {
  */
 const DEFAULT_FX_GROUP = Object.freeze({ theme: 'themes/ac_n_initial', art: 'themes/autochessbattle' });
 /**
+ * The unfolded bar's height as an empty box at the screen's bottom edge (css/screens/game-shop.css .shopbar-top): the
+ * prep camera measures it (ui/fieldHost.js hudBands), so it stays on the match screen while the bar is folded or absent.
+ * @param {{ theme?: import('./prefab/view.js').Pack | null }} props the match's official UI theme, as the bar's
+ */
+export function ShopTop({ theme = null }) {
+  return html`<div class=${cx('shopbar-top', shopArt(theme).cls)} aria-hidden="true"></div>`;
+}
+
+/**
  * The part extract a shop bar without a theme pack takes its effects from, by the default look's classes (shopArt(null).cls).
  * @param {string} cls @returns {string} the data/local-assets.json group, '' for none (upstream's CSS look)
  */

@@ -146,16 +146,16 @@ const remAt = (w, h) => Math.max(40, Math.min(w / 19.2, h / 10.8, 240));
 
 /**
  * Run `fn` with a stubbed DOM: root font size, the HUD layer's rect (safe-area insets), the corner buttons (client-px
- * rects, or none) and whether the pointer is coarse (`sp-coarse`, --tap-min 44 px).
+ * rects, or none), whether the pointer is coarse (`sp-coarse`, --tap-min 44 px) and the top of the unfolded bar's box.
  */
-function withDom({ rem, hudTop = 0, hudBottom = null, corner = null, coarse = false }, fn) {
+function withDom({ rem, hudTop = 0, hudBottom = null, corner = null, coarse = false, barTop = null }, fn) {
   const g = globalThis;
   const saved = { document: g.document, getComputedStyle: g.getComputedStyle };
   const root = { classList: { contains: (c) => c === 'sp-coarse' && coarse } };
   g.getComputedStyle = (el) => ({ fontSize: `${rem}px`, getPropertyValue: (p) => (el === root && p === '--tap-min' ? ' 44px' : '') });
   g.document = {
     documentElement: root,
-    querySelector: (s) => (s === '.gm__hud' ? { getBoundingClientRect: () => ({ top: hudTop, bottom: hudBottom ?? 0 }) } : null),
+    querySelector: (s) => (s === '.gm__hud' ? { getBoundingClientRect: () => ({ top: hudTop, bottom: hudBottom ?? 0 }) } : s === '.shopbar-top' && barTop != null ? { getBoundingClientRect: () => ({ top: barTop }) } : null),
     querySelectorAll: (s) => (s.includes('.gm__corner') && corner ? corner.map((r) => ({ getBoundingClientRect: () => r })) : []),
   };
   try { return fn(); } finally { g.document = saved.document; g.getComputedStyle = saved.getComputedStyle; }
@@ -181,13 +181,13 @@ describe('hudBands: the folded shop\'s band', () => {
     assert.match(read('public/css/devices.css'), /@media \(max-width: 767px\) \{\n {2}\.gm\.is-collapsed \.gm__corner \{ flex-wrap: nowrap; width: auto; \}\n\}/);
   });
 
-  test('prep / Final Assault prep only; open = the bar (unchanged), folded = the higher of the tab and the corner', () => {
-    withDom({ rem: 40 }, () => {
+  test('prep / Final Assault prep only; open = the bar, folded = the higher of the tab and the corner', () => {
+    withDom({ rem: 40, barTop: 390 - 104.8 }, () => {
       for (const k of ['normal', 'unite', 'boss', 'pen']) assert.equal(hudBands(k, { width: 844, height: 390 }, { shop: false }), null, k);
       for (const k of ['prep', 'bossPrep']) {
         const open = hudBands(k, { width: 844, height: 390 });
         assert.deepEqual(hudBands(k, { width: 844, height: 390 }, { shop: true }), open);
-        assert.ok(Math.abs(open.bottom - 108.6) < 1e-9, 'the bar: 2.64rem + 3 px');
+        assert.ok(Math.abs(open.bottom - 104.8) < 1e-9, 'the bar as measured');
         const f = hudBands(k, { width: 844, height: 390 }, { shop: false });
         assert.equal(f.top, open.top, 'the top band does not change');
         assert.ok(Math.abs(f.bottom - 35) < 1e-9, `no corner on the page: the tab .8rem + 3 px (${f.bottom})`);
@@ -234,7 +234,7 @@ describe('the folded board grows and every bench / temp tile stays clear of the 
       const btn = coarse ? Math.max(0.56 * rem, 34) : 0.56 * rem;
       for (const [kind, rows, opts] of [['prep', { bench: 7, temp: 8, back: 12 }, { rect: { ...GEO.NORMAL_RECT }, side: 'L' }],
         ['bossPrep', { bench: 0, temp: 1, back: 5 }, { side: 'L' }], ['bossPrep', { bench: 0, temp: 1, back: 5 }, { side: 'R' }]]) {
-        const dom = { rem, corner: cornerRow(h, rem, btn), coarse };
+        const dom = { rem, corner: cornerRow(h, rem, btn), coarse, barTop: h - (2.64 * rem + 3) };
         const openHud = withDom(dom, () => hudBands(kind, { width: w, height: h }, { shop: true }));
         const foldHud = withDom(dom, () => hudBands(kind, { width: w, height: h }, { shop: false }));
         const openCam = presetCamera(kind, { width: w, height: h }, { ...opts, shop: true, hud: openHud });

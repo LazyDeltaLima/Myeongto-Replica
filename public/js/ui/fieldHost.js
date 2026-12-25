@@ -50,8 +50,9 @@ const METHODS = /** @type {const} */ (['setStage', 'setCamera', 'setPrep', 'ente
 // stripes range previews under the units itself), isReady (false while the engine's first frame is still held back
 // behind the loading screen, its 'ready' event ends it) — render/app.js; the DOM fallback lacks them (→ null); pickAt (the
 // piece / tile under a client point: ui/bandSkill.js's drag), park (a view made ahead: prewarmField)
-// cannonCountdown (seconds to the next shot of a rest-phase 盐坨子炮: the device card's countdown)
-const OPTIONAL = /** @type {const} */ (['pieceScreenRect', 'setSettings', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'isReady', 'pickAt', 'park', 'cannonCountdown']);
+// cannonCountdown (seconds to the next shot of a rest-phase 盐坨子炮: the device card's countdown); reframe (the prep
+// camera again, when the shop's height on screen changed: useFieldView)
+const OPTIONAL = /** @type {const} */ (['pieceScreenRect', 'setSettings', 'off', 'tileScreen', 'holdPiece', 'setPieceDir', 'setPen', 'prepField', 'stripesUnder', 'isReady', 'pickAt', 'park', 'cannonCountdown', 'reframe']);
 
 /**
  * Camera padding (px) that keeps the field clear of the DOM HUD (top bar + bond strip, team panel, shop bar /
@@ -74,9 +75,7 @@ export function hudPadding(kind, size) {
 /**
  * HUD geometry (rem) the prep cameras keep clear (they mirror the CSS; test/ui/playtest5-ui.test.js checks the rules):
  * the bond strip's bottom edge (css/screens/game.css .gm__bonds top 1.36rem + a .bslot: disc .52rem + name ≈
- * 2.15rem measured) and the shop bar's top edge above the viewport's bottom (css/screens/game-shop.css .shopbar
- * bottom .2rem + .shopbar__row padding .1rem ×2 + card height 2.24rem, plus its 2 px + 1 px borders). The shop bar
- * sits on the viewport's bottom edge even on a notched phone (css/devices.css, DESIGN §18.1).
+ * 2.15rem measured). The open shop bar's height is measured on the page (`hudBands`).
  * The folded shop (public issue #5): the tab's top edge (.shopbar-tab bottom .2rem + padding .08rem ×2 + its .44rem
  * button, plus its 2 px + 1 px borders; it sits inside the HUD layer, above the bottom safe-area inset) and the corner
  * buttons' top edge (css/screens/game.css .gm__corner bottom .24rem + a .56rem row — the fallback when the corner
@@ -84,7 +83,7 @@ export function hudPadding(kind, size) {
  * css/devices.css).
  */
 export const HUD_REM = Object.freeze({
-  bondStripBottom: 2.16, shopBarTop: 2.64, shopBarBorderPx: 3, shopTabTop: 0.8, shopTabBorderPx: 3, cornerTop: 0.8,
+  bondStripBottom: 2.16, shopTabTop: 0.8, shopTabBorderPx: 3, cornerTop: 0.8,
 });
 
 /**
@@ -92,18 +91,21 @@ export const HUD_REM = Object.freeze({
  * board ('prep') or the Final Assault half ('bossPrep'); null for every other camera. The prep camera keeps the bench /
  * temp rows and the field's back row clear of them (render/projection.js clearHud; user playtest #5 item 9: the rem
  * floor of 40 px makes the HUD relatively taller on phones in landscape and the shop bar covered the bench).
- * The bottom band is the shop bar's — also for an eliminated player's own board (no shop bar: the band only costs size
- * there, while a camera following the bar's presence would have to re-frame whenever it appears, e.g. when the private
- * state arrives after the prep camera was set) — unless `opts.shop === false`: the player folded the shop (收起) and the
- * own prep board moved to the official shop-collapsed camera (public issue #5: the board did not grow; screens/game.js
- * asks for it only while a folded bar is shown). Its band is the higher of the folded tab (bottom right) and the corner
+ * The bottom band is as high as the shop bar really is on this screen (maintainer decision 2026-12-25, docs/rules/ui.md
+ * 「정비 카메라와 상점 높이」): the top of `.shopbar-top` (ui/shopBar.js ShopTop), the empty box with the unfolded bar's
+ * height, which is on the match screen whether the bar is open, folded or absent — also for an eliminated player's own
+ * board (a camera following the bar's presence would have to re-frame whenever it appears, e.g. when the private
+ * state arrives after the prep camera was set). A page without a match screen (a view made ahead) has no bar: 0.
+ * `opts.shop === false`: the player folded the shop (收起) and the own prep board moved to the official shop-collapsed
+ * camera (public issue #5: the board did not grow; screens/game.js asks for it only while a folded bar is shown). Its band is the higher of the folded tab (bottom right) and the corner
  * buttons' hit areas (交流 / ⚙ / 📖 / ⛶, bottom left, measured by `cornerBand`: on a narrow phone two rows of 34 px buttons
  * with 44 px touch areas) — under the official collapsed camera the bench's left pads reach under the corner, and with
  * the tab alone it would cover bench pad 0 at the user's 756×366 Android and the near edge of pads 0–2 at 844×390; both
  * are 1-D bands like the bar's, so every bench pad stays fully pressable. Scouting a
  * teammate's board uses the 'normal' camera: no band. An armed shop card (two-tap buy, css/screens/game-shop.css
  * .scard.is-armed) rises 4 px above the bar's top on a phone and covers the bench pads' near corners by ≈ 3 px while it
- * stays armed — less than under the unchanged official camera at 1920×1080 (13 px above the bar, ≈ 11 px over the pads).
+ * stays armed (≈ 6 px where the zoomed camera leaves the pads right on the bar) — less than under the unchanged official
+ * camera at 1920×1080 (13 px above the bar, ≈ 11 px over the pads).
  * @param {string} kind
  * @param {{ width: number, height: number }} size
  * @param {{ shop?: boolean }} [opts] `shop: false` = the folded shop's band
@@ -117,6 +119,7 @@ export function hudBands(kind, size, opts) {
   let safeTop = 0;
   let safeBottom = 0;
   let corner = 0;
+  let shop = 0;
   try {
     rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 100;
     // the HUD layer starts below the top safe-area inset and ends above the bottom one (css/devices.css .gm__hud)
@@ -125,11 +128,14 @@ export function hudBands(kind, size, opts) {
     if (folded) {
       if (hud && hud.bottom > 0) safeBottom = Math.max(0, h - hud.bottom);
       corner = cornerBand(h);
+    } else {
+      const bar = document.querySelector('.shopbar-top')?.getBoundingClientRect();
+      if (bar) shop = Math.max(0, h - bar.top);
     }
   } catch { /* ignore */ }
   const bottom = folded
     ? Math.max(safeBottom + rem * HUD_REM.shopTabTop + HUD_REM.shopTabBorderPx, corner || safeBottom + rem * HUD_REM.cornerTop)
-    : rem * HUD_REM.shopBarTop + HUD_REM.shopBarBorderPx;
+    : shop;
   return {
     top: Math.min(h * 0.4, safeTop + rem * HUD_REM.bondStripBottom),
     bottom: Math.min(h * 0.4, bottom),
@@ -589,6 +595,10 @@ export function useFieldView(hostRef) {
     }, (err) => { if (!dead && !controller.signal.aborted) console.error('[field] mount failed', err); });
     const unsub = settingsStore.subscribe((s) => viewRef.current?.setSettings?.(s));
     const onResize = () => viewRef.current?.resize();
+    // the shop's height follows the 「UI scale」 setting, the theme and its art, which may come late (hudBands reads it)
+    const shopTop = typeof ResizeObserver === 'function' ? document.querySelector('.shopbar-top') : null;
+    const shopWatch = shopTop ? new ResizeObserver(() => { viewRef.current?.reframe(); }) : null;
+    if (shopTop) shopWatch?.observe(shopTop);
     // A temporary network/vendor failure must not pin this mounted match to fallback forever. Retry once a moment later
     // and on a useful user event, at most twice in succession; the effect cleanup disposes the old view before creating
     // its successor. A hidden page waits for visibilitychange; a late engine still on its way is waited for instead.
@@ -610,6 +620,7 @@ export function useFieldView(hostRef) {
       controller.abort();
       unsub();
       window.removeEventListener('resize', onResize);
+      shopWatch?.disconnect();
       window.removeEventListener('online', onRetry);
       document.removeEventListener('visibilitychange', onRetry);
       // the dev hook must not keep the destroyed view — and through its host the whole detached match screen — alive

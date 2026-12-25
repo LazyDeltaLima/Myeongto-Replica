@@ -60,7 +60,7 @@
 //   view.holdPiece(uid, {row,col} | null)       keep a dropped prep piece standing on a tile while its direction is
 //                                               chosen / the move is in flight (null releases; setPrep then settles it)
 //   view.setPieceDir(uid, dir)                  show a prep piece facing UP|RIGHT|DOWN|LEFT (wheel preview / stored dir)
-//   view.setSettings({ damageNumbers, quality: 'auto'|'high'|'medium'|'low', frameLimit: 0|30|60|120 }) ; view.resize() ; view.destroy()
+//   view.setSettings({ damageNumbers, quality: 'auto'|'high'|'medium'|'low', frameLimit: 0|30|60|120 }) ; view.resize() ; view.reframe() ; view.destroy()
 //   view.isReady() → false while the first frame is held back (its textures go up behind the loading screen); then
 //        emits ready (no payload) after the first frame that draws the field ("first frame" below)
 //   view.park(on)  a view made ahead behind another screen (ui/fieldHost.js prewarmField; `parked` option from the start):
@@ -264,7 +264,7 @@ import { createRouteCursors, createBattleCursors } from './fxroute.js'; // the b
  *   setPieceDir(uid: unknown, dir: unknown): boolean,
  *   setSettings(s: { damageNumbers?: unknown, eliteBadge?: unknown, otherSkins?: unknown, frameLimit?: unknown,
  *     quality?: unknown } | null | undefined): void,
- *   resize(): void, park(on: boolean): boolean, setBoardMode(m: string): Promise<boolean>, destroy(): void,
+ *   resize(): void, reframe(): void, park(on: boolean): boolean, setBoardMode(m: string): Promise<boolean>, destroy(): void,
  *   uploadCheck(): (ReturnType<typeof uploadCheck> & { losses: number }) | null, stats(): Record<string, unknown>,
  *   census(): Record<string, unknown>, takePeaks(): { js: number, draw: number, b3: number | null },
  *   readonly mode: string, debug: Record<string, unknown> }} FieldView
@@ -884,7 +884,16 @@ export async function createFieldView(host, options = {}) {
       rect, side: o.side, half: !!o.half, halfOffset: o.halfOffset, shop: o.shop, fit: !!o.fit, config: stageCameraConfig(stageRec), pen: sidePen(),
       sideBy: !!o.sideBy, at: o.at ? prepXf.toDisp(o.at.row, o.at.col) : null,
       hud: hudBands(vk, sz, { shop: o.shop !== false && !o.at }), // a selected piece folds the bar, not the camera's height
+      benchTop: tileTop('bench', stageRec), // (the official scene's pads stand higher than ours)
     });
+  }
+
+  /** The camera in use (or the one it flies to) again: the viewport, the HUD bands or the bench's height changed. */
+  function reframe() {
+    if (destroyed) return;
+    const target = targetCamera(camKind, camOpts);
+    if (camTo) camTo = target; else cam = target;
+    tiles.project(cam, true);
   }
 
   // rows drawn per camera kind: module `bandFor`; the active field rows: module `fieldRows`
@@ -1089,6 +1098,7 @@ export async function createFieldView(host, options = {}) {
       st = /** @type {AppStage} */ (soloMemo.out);
     }
     const sideWas = stageRec?._side || '';
+    const benchWas = tileTop('bench', stageRec);
     // local patch: a stage drawn from its official scene stands on the scene's tile heights (style.js tileTop)
     const hl = board3d?.highlandFor?.(/** @type {string} */ (st.id)) ?? null;
     if (hl != null && st.highlandHeight !== hl) st = { ...st, highlandHeight: hl };
@@ -1105,7 +1115,9 @@ export async function createFieldView(host, options = {}) {
       board3d.setStage(st); board3d.setBattleRect(mode === 'battle' && battleMeta ? battleMeta.rect : null);
       if (board3d.warming) warm3d(board3d);
     }
-    tiles.project(cam, true);
+    // the official scene that lands late raises the bench: the prep camera's band ends at its top
+    const vkNow = viewKind(camKind, camOpts);
+    if (tileTop('bench', st) !== benchWas && (vkNow === 'prep' || vkNow === 'bossPrep')) reframe(); else tiles.project(cam, true);
     // a pen laid out before the stage arrived (setPrep / a scouting board first) used the default zones and the old
     // tile heights: lay it out again on this stage
     if (penList) { const l = penList; clearPen(); setPenList(l); }
@@ -3102,9 +3114,7 @@ export async function createFieldView(host, options = {}) {
     app.renderer.resize(sz.width, sz.height);
     board3d?.resize(sz.width, sz.height, boardDpr());
     layoutBackdrop();
-    const target = targetCamera(camKind, camOpts);
-    if (camTo) camTo = target; else cam = target;
-    tiles.project(cam, true);
+    reframe();
   }
   /** @type {ResizeObserver | null} */
   let ro = null;
@@ -3300,7 +3310,7 @@ export async function createFieldView(host, options = {}) {
       if (s.quality === 'auto') { autoPick = true; applyQuality(autoQuality()); }
       else if (s.quality === 'high' || s.quality === 'medium' || s.quality === 'low') { autoPick = false; applyQuality(s.quality); }
     },
-    resize,
+    resize, reframe,
     /** Dev / settings: switch the board layer ('3d' loads three.js + the art when available; '2d' = atlas board). */
     async setBoardMode(m) {
       if (destroyed) return false;

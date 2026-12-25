@@ -11,9 +11,18 @@
    guide, fullscreen ≈ 4.4rem — the official prep screen has none there): at 16:9 a 6-slot bar is drawn ≈ 1.15 px/unit.
    ========================================================================================== */
 
-.shopbar.has-shop-art { --u: min(var(--ui-u, .015rem), calc((100vw - 4.75rem) / 1270)); /* --ui-u: css/hud-art.css (PC UI scale) */ gap: calc(var(--u) * 6); }
+/* the bar's height (screens/game-shop.css --sb-*, measured by the prep camera): the card, the row's padding under it and
+   the upgrade price's overhang; the row's box above them is only the shadow. The funds plate and the buttons stand higher,
+   right of the bench */
+:is(.shopbar, .shopbar-top).has-shop-art {
+  --u: min(var(--ui-u, .015rem), calc((100vw - 4.75rem) / 1270)); /* --ui-u: css/hud-art.css (PC UI scale) */
+  --sb-under: calc(var(--u) * 6); --sb-card: calc(var(--u) * 176); --sb-over: calc(var(--u) * 6);
+}
+:is(.shopbar, .shopbar-top).has-shop-theme { --sb-card: calc(var(--u) * 188); } /* the upgrade box, 1 above the cards' 187 */
+:is(.shopbar, .shopbar-top).has-shop-iron { --sb-over: calc(var(--u) * 10); } /* the operator card's price */
+.shopbar.has-shop-art { gap: calc(var(--u) * 6); }
 .shopbar.has-shop-art .shopbar__row {
-  gap: calc(var(--u) * 6); padding: calc(var(--u) * 10) calc(var(--u) * 6) calc(var(--u) * 6);
+  gap: calc(var(--u) * 6); padding: calc(var(--u) * 10) calc(var(--u) * 6) var(--sb-under);
   background: var(--sa-shadow-total) center bottom / 100% 100% no-repeat; border: 0; box-shadow: none;
 }
 /* The row's box is only the shadow: its top edge (α ≈ 1–7 / 255) lies on the bench pads' near edge on a 21:9 screen, and
@@ -96,7 +105,7 @@
 
 /* ---- operator / item card (autochess_shop_card_item 158×176) ---- */
 .shopbar.has-shop-art .scard {
-  width: calc(var(--u) * 158); height: calc(var(--u) * 176); border: 0; background: var(--sa-card-black) center / 100% 100% no-repeat; overflow: visible;
+  width: calc(var(--u) * 158); height: var(--sb-card); border: 0; background: var(--sa-card-black) center / 100% 100% no-repeat; overflow: visible;
 }
 /* the prefab's group_frame over everything, chosen by the piece's tier as the client's card does (_charLevelFrame: tier 6 →
    frame_lv3 orange, tier 5 → frame_lv2 gold, else frame_lv1); an item card keeps frame_lv1 */
@@ -184,7 +193,7 @@
               var(--sa-up-deco-down) center calc(100% - var(--u) * 5) / calc(var(--u) * 95) calc(var(--u) * 10) no-repeat;
   opacity: .5;
 }
-.shopbar.has-shop-art .lvcard__price { top: calc(var(--u) * -6); }
+.shopbar.has-shop-art .lvcard__price { top: calc(0px - var(--sb-over)); }
 .shopbar.has-shop-art .lvcard__frame {
   position: absolute; left: 50%; top: calc(var(--u) * 33); width: calc(var(--u) * 97); height: calc(var(--u) * 85); transform: translateX(-50%);
   padding: 0; border: 0; justify-content: center;
@@ -295,7 +304,7 @@
   background: var(--sa-card-disable) center / 100% 100%; mix-blend-mode: normal;
 }
 /* upgrade box 112×188 (group_normal), its inner plate 101×85 under the frame */
-.shopbar.has-shop-theme .lvcard { width: calc(var(--u) * 112); height: calc(var(--u) * 188); }
+.shopbar.has-shop-theme .lvcard { width: calc(var(--u) * 112); height: var(--sb-card); }
 .shopbar.has-shop-theme .lvcard__frame { top: calc(var(--u) * 35);
   background: var(--sa-up-frame) center / 100% 100% no-repeat, var(--sa-up-matte) center / calc(var(--u) * 101) calc(var(--u) * 85) no-repeat; }
 .shopbar.has-shop-theme .lvcard__label { top: calc(var(--u) * 164); }
@@ -359,7 +368,7 @@
 .shopbar.has-shop-iron .scard__top .tier--4 { --sa-tier: var(--sa-tier4); }
 .shopbar.has-shop-iron .scard__top .tier--5 { --sa-tier: var(--sa-tier5); }
 .shopbar.has-shop-iron .scard__top .tier--6 { --sa-tier: var(--sa-tier6); }
-.shopbar.has-shop-iron .scard__price { left: calc(50% + var(--u) * 35); top: calc(var(--u) * -2.9); }
+.shopbar.has-shop-iron .scard__price { left: calc(50% + var(--u) * 35); top: calc(var(--u) * 7.1 - var(--sb-over)); } /* 2.9 above root_tier's box */
 /* root_name 7 higher than the default theme's (32 above the bottom, its text 2 up): the name in chessNameColor 39 from the
    left, the 22-unit profession icon centred 18 from it; the bond rows (bond_list, as the default theme) in bondColor */
 .shopbar.has-shop-iron .scard__body { padding-bottom: calc(var(--u) * 22); }

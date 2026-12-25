@@ -104,48 +104,59 @@ describe('8: the settings gear is a clean, regular icon', () => {
 /** Root font size of css/theme.css: clamp(40px, min(100vw / 19.2, 100vh / 10.8), 240px). */
 const remAt = (w, h) => Math.max(40, Math.min(w / 19.2, h / 10.8, 240));
 
-/** Run `fn` with a stubbed DOM: the root font size, and the HUD layer's top (safe-area inset). */
-function withDom(rem, hudTop, fn) {
+/** Height (px) of the shop bar without the official sprites, above the viewport's bottom: css/screens/game-shop.css --sb-*. */
+const BARE_BAR = (rem) => 2.64 * rem + 3;
+
+/**
+ * Run `fn` with a stubbed DOM: the root font size, the HUD layer's top (safe-area inset) and the top of the box that
+ * stands for the unfolded shop bar (.shopbar-top; none = a page without the match screen).
+ */
+function withDom(rem, hudTop, fn, barTop = null) {
   const g = globalThis;
   const saved = { document: g.document, getComputedStyle: g.getComputedStyle };
   g.getComputedStyle = () => ({ fontSize: `${rem}px` });
-  g.document = { documentElement: {}, querySelector: (s) => (s === '.gm__hud' ? { getBoundingClientRect: () => ({ top: hudTop }) } : null) };
+  g.document = { documentElement: {}, querySelector: (s) => (s === '.gm__hud' ? { getBoundingClientRect: () => ({ top: hudTop }) } : s === '.shopbar-top' && barTop != null ? { getBoundingClientRect: () => ({ top: barTop }) } : null) };
   try { return fn(); } finally { g.document = saved.document; g.getComputedStyle = saved.getComputedStyle; }
 }
 
 describe('9: the prep camera keeps the bench clear of the shop bar on phones in landscape', () => {
-  test('HUD_REM mirrors the CSS it measures (bond strip bottom, shop bar top, the notched-phone rule)', () => {
+  test('HUD_REM mirrors the bond strip\'s CSS; the bar and the box the camera measures share one height', () => {
     const game = read('public/css/screens/game.css');
     const shop = read('public/css/screens/game-shop.css');
     // bond strip: top 1.36rem + a .52rem disc and its name line → measured 2.14–2.15rem in Chrome; 2.16rem kept
     assert.match(game, /\.gm__bonds \{ position: absolute; left: 1\.56rem; top: 1\.36rem;/);
     assert.match(game, /\.bslot \.bond \{ --disc: \.52rem; \}/);
     assert.equal(HUD_REM.bondStripBottom, 2.16);
-    // shop bar: bottom .2rem + row padding .1rem × 2 + 2.24rem cards (level / operator / item) + 2 px + 1 px borders
-    assert.match(shop, /\.shopbar \{\n {2}position: absolute; right: \.26rem; bottom: \.2rem;/);
-    assert.match(shop, /\.shopbar__row \{\n {2}position: relative; display: flex; align-items: stretch; gap: \.08rem; padding: \.1rem;\n[^}]*border: 1px solid var\(--line-2\); border-top: 2px solid var\(--mint-700\);/);
-    assert.match(shop, /\.lvcard \{\n {2}position: relative; width: 1\.24rem; height: 2\.24rem;/);
-    assert.match(shop, /\.scard \{\n {2}--tc: var\(--tier-1\);\n {2}position: relative; width: 1\.56rem; height: 2\.24rem;/);
-    assert.equal(HUD_REM.shopBarTop, 0.2 + 0.1 * 2 + 2.24);
-    assert.equal(HUD_REM.shopBarBorderPx, 3);
+    // the bar's height is written once (--sb-*), the parts and .shopbar-top read it; the browser suite compares the two
+    assert.match(shop, /\.shopbar, \.shopbar-top \{\n {2}--sb-bottom: \.2rem; --sb-pad: \.1rem;\n {2}--sb-under: calc\(var\(--sb-pad\) \+ 1px\); --sb-card: 2\.24rem; --sb-over: calc\(var\(--sb-pad\) \+ 2px\);/);
+    assert.match(shop, /\.shopbar-top \{\n {2}position: absolute; left: 0; bottom: var\(--sb-bottom\); width: 0; height: calc\(var\(--sb-under\) \+ var\(--sb-card\) \+ var\(--sb-over\)\);/);
+    assert.match(shop, /\.shopbar \{\n {2}position: absolute; right: \.26rem; bottom: var\(--sb-bottom\);/);
+    assert.match(shop, /\.shopbar__row \{\n {2}position: relative; display: flex; align-items: stretch; gap: \.08rem; padding: var\(--sb-pad\);\n[^}]*border: 1px solid var\(--line-2\); border-top: 2px solid var\(--mint-700\);/);
+    assert.match(shop, /\.lvcard \{\n {2}position: relative; width: 1\.24rem; height: var\(--sb-card\);/);
+    assert.match(shop, /\.scard \{\n {2}--tc: var\(--tier-1\);\n {2}position: relative; width: 1\.56rem; height: var\(--sb-card\);/);
+    // on every match screen, whatever the bar does: before the HUD's parts, with the bar's own classes
+    assert.match(read('public/js/screens/game.js'), /<div class="gm__hud" ref=\$\{hudElRef\}><\$\{ShopTop\} theme=\$\{themePack\} \/>\$\{hudParts < 1/);
+    assert.match(read('public/js/ui/shopBar.js'), /class=\$\{cx\('shopbar-top', shopArt\(theme\)\.cls\)\}/);
     // the bar stays on the viewport's bottom edge on a notched phone (DESIGN §18.1): no bottom inset to add
-    assert.match(read('public/css/devices.css'), /\.gm__hud > \.shopbar \{ bottom: calc\(\.2rem - var\(--sa-b\)\); \}/);
+    assert.match(read('public/css/devices.css'), /\.gm__hud > :is\(\.shopbar, \.shopbar-top\) \{ bottom: calc\(var\(--sb-bottom\) - var\(--sa-b\)\); \}/);
   });
 
-  test('hudBands: prep / Final Assault prep only; rem-scaled; below the top safe-area inset; clamped', () => {
+  test('hudBands: prep / Final Assault prep only; the bar as high as it is measured; below the top safe-area inset; clamped', () => {
     withDom(40, 0, () => {
       for (const k of ['normal', 'unite', 'boss', 'hidden', 'pen']) assert.equal(hudBands(k, { width: 844, height: 390 }), null, k);
       for (const k of ['prep', 'bossPrep']) {
         const b = hudBands(k, { width: 844, height: 390 });
-        assert.ok(Math.abs(b.top - 86.4) < 1e-9 && Math.abs(b.bottom - 108.6) < 1e-9, `${k} ${JSON.stringify(b)}`);
+        assert.ok(Math.abs(b.top - 86.4) < 1e-9 && Math.abs(b.bottom - 104.8) < 1e-9, `${k} ${JSON.stringify(b)}`);
       }
-    });
-    withDom(100, 0, () => assert.deepEqual(hudBands('prep', { width: 1920, height: 1080 }), { top: 216, bottom: 267 }));
+    }, 390 - 104.8);
+    withDom(100, 0, () => assert.deepEqual(hudBands('prep', { width: 1920, height: 1080 }), { top: 216, bottom: 302 }), 778);
+    withDom(100, 0, () => assert.deepEqual(hudBands('prep', { width: 1920, height: 1080 }), { top: 216, bottom: 0 }));
     withDom(40, 12, () => assert.ok(Math.abs(hudBands('prep', { width: 844, height: 390 }).top - 98.4) < 1e-9, 'top inset'));
-    withDom(40, 0, () => assert.deepEqual(hudBands('prep', { width: 640, height: 200 }), { top: 80, bottom: 80 }), 'clamped at 40 % of the height');
+    withDom(40, 0, () => assert.deepEqual(hudBands('prep', { width: 640, height: 200 }), { top: 80, bottom: 80 }, 'clamped at 40 % of the height'), 90);
   });
 
   test('wiring: the game hands hudBands to the view, the view to the prep cameras', () => {
+    assert.match(read('public/js/render/app.js'), /benchTop: tileTop\('bench', stageRec\),/);
     assert.match(read('public/js/ui/fieldHost.js'), /padding: hudPadding, hud: hudBands \}/);
     const app = read('public/js/render/app.js');
     // (the folded shop's band since public issue #5: test/ui/issue5-fold-camera.test.js)
@@ -170,9 +181,9 @@ describe('9: the prep camera keeps the bench clear of the shop bar on phones in 
     assert.ok(stage, 'stage act2autochess_m01');
     for (const [w, h] of PHONES) {
       const rem = remAt(w, h);
-      const shopTop = h - (HUD_REM.shopBarTop * rem + 3);
+      const shopTop = h - BARE_BAR(rem);
       for (const [kind, rows] of [['prep', { bench: 7, temp: 8, back: 12 }], ['bossPrep', { bench: 0, temp: 1, back: 5 }]]) {
-        const hud = withDom(rem, 0, () => hudBands(kind, { width: w, height: h }));
+        const hud = withDom(rem, 0, () => hudBands(kind, { width: w, height: h }), shopTop);
         const before = extents(presetCamera(kind, { width: w, height: h }), rows);
         const after = extents(presetCamera(kind, { width: w, height: h }, { hud }), rows);
         const tag = `${kind} ${w}×${h}`;

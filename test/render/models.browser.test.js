@@ -511,14 +511,13 @@ describe('user playtest #3 items 1 and 7 (mock match, headless Chrome)', { skip 
     // a board unit back onto the free bench slot 5: the finger on the slot → lands; on the shop bar below it → back
     const unit = await page.evaluate(() => { const u = globalThis.__MOCK__.S().priv.board[0]; return { uid: u.uid, row: u.row, col: u.col }; });
     const slot = await tileSpot(page, 7, 5);
-    // the first point below the slot's centre that the shop bar covers (it starts right below the bench — the prep
-    // camera keeps the bench clear of it, user playtest #5 item 9; before, it overlapped the lower half of slots 4–9)
+    // a point of the shop bar near the screen's edge: the pickup folds the bar and moves the camera, and the bench then
+    // stands where the bar's upper part was
     const bar = await page.evaluate((p) => {
-      const cv = globalThis.__SP_VIEW__.raw.debug.app.view;
-      for (let dy = 2; dy < 80; dy += 2) { const el = document.elementFromPoint(p.x, p.y + dy); if (el && el !== cv && el.closest('.shopbar')) return { x: p.x, y: p.y + dy + 3 }; }
-      return null;
+      const y = innerHeight - 30;
+      return document.elementFromPoint(p.x, y)?.closest('.shopbar') ? { x: p.x, y } : null;
     }, slot);
-    assert.ok(bar, 'premise: the shop bar covers the canvas right below the bench slot');
+    assert.ok(bar, 'premise: the shop bar under the bench slot');
     await touchDrag(await tileSpot(page, unit.row, unit.col), bar, { dom: true, hold: async () => assertHeld(await ghostAt(page, unit.uid), bar, 'touch over the shop bar') });
     assert.ok(await page.evaluate((u) => globalThis.__MOCK__.S().priv.board.some((b) => b.uid === u), unit.uid), 'released over the shop bar: back on the board');
     await touchDrag(await tileSpot(page, unit.row, unit.col), slot, { hold: async () => assertStands(await ghostAt(page, unit.uid), [7, 5], 'touch on the free bench slot') });
