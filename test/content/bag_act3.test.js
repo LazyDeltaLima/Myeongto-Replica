@@ -60,9 +60,9 @@ const ids = (list) => list.map((p) => (p ? p.id : null));
 
 test('规程 economy: equipHandSize 5 from maxDeckEquipmentChessCnt; the default season has none', () => {
   assert.equal(ACT3.config.economy.equipHandSize, 5);
-  assert.equal(new GameData(ACT3).equipHandSize, 5);
+  assert.equal(new GameData(ACT3, 'mode_multi_normal').equipHandSize, 5);
   assert.equal('equipHandSize' in DATA.config.economy, false);
-  assert.equal(new GameData(DATA).equipHandSize, 0);
+  assert.equal(new GameData(DATA, 'mode_multi_normal').equipHandSize, 0);
   assert.equal(GEO.TEMP_SIZE, 5, 'the 装备区 is drawn on the five temp tiles');
 });
 

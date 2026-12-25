@@ -20,7 +20,7 @@ const BASE = getData({ log: quiet });
  */
 export const ACT3_ON_BASE_FIELD = Object.freeze({
   ...ACT3,
-  config: { ...ACT3.config, modes: BASE.config.modes, bandDraft: BASE.config.bandDraft },
+  config: { ...ACT3.config, modes: BASE.config.modes },
   stages: BASE.stages, waves: BASE.waves, enemies: BASE.enemies, bosses: BASE.bosses, factions: BASE.factions,
 });
 

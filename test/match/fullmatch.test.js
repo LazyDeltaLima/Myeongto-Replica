@@ -42,9 +42,9 @@ test('server-run fallback (SP_COMBAT=server): solo and co-op matches still run t
   runFull({ mode: 'coop', difficulty: 'NORMAL', humans: 2, bots: 1, seed: 78, clientCombat: false });
 });
 
-test('degraded data (chess + bands only, no config/waves/stages): a bot match still runs to RESULT without errors', async () => {
+test('degraded data (chess, bands, bonds and config only, no waves/stages): a bot match still runs to RESULT without errors', async () => {
   const { DATA } = await import('./harness.js');
-  const data = { chess: DATA.chess, bands: DATA.bands, bonds: DATA.bonds };
+  const data = { config: DATA.config, chess: DATA.chess, bands: DATA.bands, bonds: DATA.bonds };
   const h = makeMatch({ mode: 'coop', difficulty: 'NORMAL', humans: 1, bots: 1, seed: 9, data, captureFrames: false, clientCombat: true });
   h.autoHumans();
   h.m.start();

@@ -392,7 +392,7 @@ test('degraded data: a match without a chess pool ends immediately with an error
   const m = new Match({
     roomCode: 'X', mode: 'coop', difficulty: 'HARD', modeId: 'mode_multi_hard', seed: 1,
     seats: [{ seat: 0, playerId: 'p', name: 'P', isBot: false, connected: true }],
-    data: { config: {} }, log: { info() {}, warn() {}, error() {} },
+    data: { config: DATA.config }, log: { info() {}, warn() {}, error() {} },
     send: () => true, broadcast: (x) => out.bc.push(x), onEnd: (s) => { out.ended = s; },
   });
   m.start();

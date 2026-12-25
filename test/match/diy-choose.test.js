@@ -246,7 +246,7 @@ test('盟约 co-op has the step too (maintainer decision 2026-11-19): a four-slo
 
 test('盟约 solo has the step too: untimed, it waits for 准备就绪; nothing chosen fields no 自选 operator', REAL, () => {
   const solo = makeMatch({
-    mode: 'solo', modeId: 'mode_single_1', difficulty: 'NORMAL', seed: 7,
+    mode: 'solo', modeId: 'mode_single_normal', difficulty: 'NORMAL', seed: 7,
     seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: ACT2_FOUR }],
   }).start();
   assert.deepEqual(solo.ps('p_0').diy, {});
@@ -263,7 +263,7 @@ test('盟约 solo has the step too: untimed, it waits for 准备就绪; nothing 
   solo.m.dispose();
 
   const none = makeMatch({
-    mode: 'solo', modeId: 'mode_single_1', difficulty: 'NORMAL', seed: 7,
+    mode: 'solo', modeId: 'mode_single_normal', difficulty: 'NORMAL', seed: 7,
     seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: ACT2_FOUR }],
   }).start();
   toChoose(none);

@@ -32,7 +32,6 @@ import { fileURLToPath } from 'node:url';
 import { GameData } from '../server/match/gamedata.js';
 import { helperOrder } from '../server/match/unite.js';
 import { NET_DEFAULTS } from '../server/net.js';
-import { SOLO_RECONNECT_FALLBACK_SEC } from '../server/lobby.js';
 import { moduleTypeIconUrl } from '../public/js/ui/assetUrls.js';
 import { validateC2S } from '../shared/protocol.js';
 import { ERR, PHASE } from '../shared/constants.js';
@@ -150,7 +149,6 @@ test('boss results: no synthetic zero for a running boss field (docs), handover 
 
 test('reconnect windows: co-op 10 min, solo singleReconnectTime 24 h (code, data, every doc)', () => {
   assert.equal(NET_DEFAULTS.reconnectWindowMs, 10 * 60_000);
-  assert.equal(SOLO_RECONNECT_FALLBACK_SEC, 86_400);
   assert.equal(DATA.config.constants.singleReconnectTime, 86_400);
   assert.match(DESIGN, /singleReconnectTime/);
   assert.match(DESIGN, /24 h/);

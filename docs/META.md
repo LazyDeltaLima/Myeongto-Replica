@@ -17,7 +17,8 @@ server/match/
   player/          PlayerState's methods by concern: basics, pieces, acquire (gains, merges), economy (funds, layers,
                    the shop), placement (g.move), items, prep, round (lifecycle, battleInput), views, diy (自选编队: the
                    picks, the player's data view, the DIY stock); common.js
-  gamedata.js      typed, defaulted view of data/*.json (config tunables with research defaults) + the balance layer
+  gamedata.js      typed view of data/*.json (the tunables of config.json, read as they are) + the balance layer
+  configCheck.js   the config.json keys the engine needs: a config without one stops tools/build-data.mjs and `new Match`
                    (data/tuning.json, §3.1)
   pool.js          SharedPool (copies per base chess, across players), per-match bans, copy-weighted rolls
   board.js         placement legality from the stage legend on the deploy field (own board / boss half); a 高台

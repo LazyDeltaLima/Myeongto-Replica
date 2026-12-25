@@ -298,9 +298,6 @@ export const LOBBY_DEFAULTS = Object.freeze({
   nudgeCooldownMs: NUDGE_COOLDOWN_MS, // room.nudge: per Doctor, at most once this often
 });
 
-/** Official `singleReconnectTime` (s) when the data lacks it (constData, research 01 §1). */
-export const SOLO_RECONNECT_FALLBACK_SEC = 86_400;
-
 /** Display names for AI teammates (shared/botNames.js: the client shows them in its language). */
 export { BOT_NAMES };
 
@@ -2193,12 +2190,11 @@ export class Lobby {
     try { return season === DEFAULT_SEASON ? this.getData() : this.getData({ season }); } catch (e) { this.log.error('[lobby] getData failed', e); return Object.freeze({}); }
   }
 
-  /** How long a dropped solo run stays resumable (ms): the option, else data singleReconnectTime, else 24 h. */
+  /** How long a dropped solo run stays resumable (ms): the option, else the data's singleReconnectTime (24 h; match/configCheck.js). */
   soloResumeWindowMs() {
     const o = this.opts.soloReconnectWindowMs;
     if (typeof o === 'number' && Number.isFinite(o) && o > 0) return o;
-    const sec = this.safeData()?.config?.constants?.singleReconnectTime;
-    return (typeof sec === 'number' && Number.isFinite(sec) && sec > 0 ? sec : SOLO_RECONNECT_FALLBACK_SEC) * 1000;
+    return this.safeData().config.constants.singleReconnectTime * 1000;
   }
 
   // ---------------------------------------------------------------------------------------------------

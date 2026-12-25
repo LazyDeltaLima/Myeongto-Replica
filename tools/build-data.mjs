@@ -54,6 +54,7 @@ import { UI_THEME_SEASONS } from '../shared/protocol.js';
 import { buildCards, cardExtra, CARD_EXTRA_OPERATORS } from '../shared/cardOperators.js';
 import { ENEMY_FOLD_START, enemyEffectStep, enemySupplyBuff, ASCENSION_EFFECT_IDS, ASCENSION_EFFECT_SEASON, ascensionScales } from '../shared/ruleset.js';
 import { ENEMY_CARDS } from '../shared/ascensionCards.js';
+import { assertConfig } from '../server/match/configCheck.js';
 import { gamedataBase, SEASON_GAMEDATA } from './gamedata-url.mjs';
 import { normalizeFlat } from './gamedata-flat.mjs';
 import { composeStageLevel, isFrameLevel, levelDrift, placeWaveLevel, subLevelPath, waveOrigin } from './level-fields.mjs';
@@ -7451,6 +7452,7 @@ async function main() {
   // (规程: a BONDRELEVANT strategy's relateBondList joins them — its texts name the bond in 【…】, not <…>)
   for (const b of Object.values(bands)) b.bondIds = bandBondIds(b, { bonds, pools: choices.pools });
   const config = buildConfig({ ...ctx, effects }, waves, stages, bands, chess, items);
+  assertConfig(config, `config.json of ${SEASON}`);
   const files = { config, chess, bonds, garrisons, items, bands, effects, choices, enemies, factions, waves, stages, bosses, tokens, backups };
 
   // the unit forms rebuild every PRESET chess at every rank (before the annotation: each pass as built)
