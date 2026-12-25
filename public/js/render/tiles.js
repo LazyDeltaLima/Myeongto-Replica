@@ -395,7 +395,7 @@ export class TileField {
     // (textures.js has no JSDoc yet: its `= null` defaults read as `null` under strict)
     this.atlas = tileAtlas(next);
     if (this.shader) this.shader.uniforms.uSampler = this.atlas.texture;
-    if (this.planeShader) this.planeShader.uniforms.uSampler = groundTexture(next?.images?.BG || null, next?.tiles?.backdrop?.crop);
+    if (this.planeShader) this.planeShader.uniforms.uSampler = groundTexture(next);
     for (const b of this.boxMeshes) b.retexture();
     if (this.stage) this._rebuild();
   }
@@ -507,7 +507,7 @@ export class TileField {
     this.mesh = null;
     const { ground, rows } = splitQuadGroups(this.quads);
     if (!this.shader) this.shader = P.Shader.from(VERT, FRAG, { uSampler: this.atlas.texture, uAlpha: 1 });
-    if (!this.planeShader) this.planeShader = P.Shader.from(VERT, FRAG, { uSampler: groundTexture(this.art?.images?.BG || null, this.art?.tiles?.backdrop?.crop), uAlpha: 1 });
+    if (!this.planeShader) this.planeShader = P.Shader.from(VERT, FRAG, { uSampler: groundTexture(this.art), uAlpha: 1 });
     // backdrop ground plane (under everything)
     const plane = buildPlaneQuads(this.grid, this.art?.tiles?.backdrop?.tilesPerRepeat || 8);
     this.plane = this._makeMesh(plane, null, this.planeShader, true);

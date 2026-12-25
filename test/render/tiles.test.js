@@ -98,6 +98,58 @@ describe('style helpers', () => {
   });
 });
 
+describe('TileField board art', () => {
+  test('another art changes the ground with the tiles, also at the same crop or the same BG image; the old textures are destroyed', async () => {
+    const { installFakePixi } = await import('./fakepixi.js');
+    const fake = installFakePixi();
+    try {
+      const P = globalThis.PIXI;
+      P.Buffer = class { constructor(data) { this.data = data; } update() {} };
+      P.Geometry = class { addAttribute() { return this; } addIndex() { return this; } };
+      P.Shader = { from: (v, f, u) => ({ uniforms: { ...u } }) };
+      P.Mesh = class extends P.Container { constructor(g, s) { super(); this.geometry = g; this.shader = s; } };
+      P.BLEND_MODES = { ADD: 1, NORMAL: 0 };
+      // PIXI's BaseTexture.from gives the same base for the same image until that base is destroyed
+      const bases = new Map();
+      P.BaseTexture.from = (src) => {
+        const hit = bases.get(src);
+        if (hit && !hit.destroyed) return hit;
+        const b = new P.BaseTexture(src);
+        bases.set(src, b);
+        return b;
+      };
+      const { TileField } = await import('../../public/js/render/tiles.js');
+      const layers = { ground: new P.Container(), overlay: new P.Container(), props: new P.Container(), anim: new P.Container() };
+      const f = new TileField(layers);
+      f.setStage(stages.act2autochess_m01);
+      const ground = () => f.planeShader.uniforms.uSampler;
+      const procedural = ground();
+      const img = (n) => ({ width: 1024, height: 1024, n });
+      const art = (key, BG, crop) => ({ key, tiles: { materials: {}, backdrop: crop ? { crop } : {} }, images: { D: img('D'), BG } });
+      const shared = img('shared BG');
+      const crop = [0, 0, 1024, 440];
+      let last = null;
+      for (const a of [art('/a#1', img('A'), crop), art('/a#2', img('B'), crop), art('/a#3', shared), art('/a#4', shared)]) {
+        f.setArt(a);
+        const g = ground();
+        assert.ok(g !== last && g !== procedural, `${a.key}: its own ground texture`);
+        assert.ok(!g.destroyed && !g.baseTexture.destroyed, `${a.key}: the ground texture is alive`);
+        if (!a.tiles.backdrop.crop) assert.ok(g.baseTexture.resource === a.images.BG, `${a.key}: drawn from its BG image`);
+        assert.equal(f.atlas.key, a.key, 'the tiles come from the same art');
+        if (last) assert.ok(last.destroyed && last.baseTexture !== g.baseTexture && last.baseTexture.destroyed, `${a.key}: the art before it left the GPU`);
+        last = g;
+      }
+      f.setArt(null);
+      assert.ok(ground() === procedural && !procedural.destroyed, 'the procedural ground is kept');
+      f.setArt(art('/a#4', shared));
+      assert.ok(ground() === last && !last.destroyed, 'the last art is kept too');
+      f.destroy();
+    } finally {
+      fake.restore();
+    }
+  });
+});
+
 describe('TileField external board (the 3D board layer draws the tiles)', () => {
   test('external mode builds no Pixi board, keeps heights / levels / highlights; switching back rebuilds the 2D board', async () => {
     const { installFakePixi } = await import('./fakepixi.js');

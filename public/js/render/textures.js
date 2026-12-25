@@ -23,7 +23,8 @@ const PIXI = () => globalThis.PIXI;
  * @typedef {{ light: string, dark: string, seamColor?: string, hi?: string, lo?: string, bevel?: number, seam?: number }} Bevel
  * @typedef {{ proc?: string, src?: string, rect?: number[], scale?: number, rot?: unknown, flipX?: unknown, flipY?: unknown,
  *   tint?: unknown, bright?: number, alpha?: number }} ArtLayer a tile-art layer (tools/crop-board-atlas.mjs schema)
- * @typedef {{ key?: unknown, tiles?: { materials?: Record<string, unknown> | null, [key: string]: unknown } | null,
+ * @typedef {{ key?: unknown, tiles?: { materials?: Record<string, unknown> | null,
+ *   backdrop?: { crop?: readonly number[] | null } | null, [key: string]: unknown } | null,
  *   images?: { [key: string]: unknown } | null }} TexArt render/boardArt.js result, the members read here
  * @typedef {{ texture: PIXI.Texture, uv: Record<string, number[]>, canvas: HTMLCanvasElement, art: boolean, artCount: number,
  *   key: string }} TileAtlas
@@ -731,17 +732,23 @@ export function tileAtlas(art = null) {
 }
 
 /**
- * Repeating ground texture for the backdrop plane: the board art's BG (optionally a `crop` [x, y, w, h] of it,
- * resampled to a POT canvas so it can repeat everywhere), else a procedural dark concrete.
+ * Repeating ground texture for the backdrop plane: the board art's BG (optionally the `backdrop.crop` [x, y, w, h] of
+ * it, resampled to a POT canvas so it can repeat everywhere), else a procedural dark concrete. Cached by the art's key,
+ * as tileAtlas is, so the ground and the tiles always come from the same art.
  */
 /** @type {Map<string, PIXI.Texture>} */
-const _groundTex = new Map();
-/** @param {unknown} [img] the board art's BG image (anything falsy: the procedural ground) @param {readonly number[] | null} [crop] */
-export function groundTexture(img = null, crop = null) {
-  const key = img ? `art:${crop ? crop.join(',') : ''}` : 'proc';
+const _groundTex = new Map();   // art key ('' = procedural) → texture
+/** @param {TexArt | null} [art] render/boardArt.js result (none, or one without a BG: the procedural ground) */
+export function groundTexture(art = null) {
+  const img = (art?.key && art.images?.BG) || null;
+  const crop = art?.tiles?.backdrop?.crop;
+  const key = img ? String(art?.key) : '';
   let t = _groundTex.get(key);
   if (t) return t;
   const P = PIXI();
+  // keep at most the procedural ground + one art's alive. Before the new one is made: BaseTexture.from hands out the same
+  // base for the same image, and two arts can share their BG image
+  if (key) for (const [k, old] of _groundTex) if (k) { try { old.destroy(true); } catch { /* ignore */ } _groundTex.delete(k); }
   let src = img;
   if (src && Array.isArray(crop) && crop.length === 4) {
     const c = makeCanvas(512, 512);
