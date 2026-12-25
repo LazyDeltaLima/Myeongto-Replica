@@ -6458,3 +6458,6 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   `enemy_9027_acfnca`. 앞의 둘은 밀기·당기기에 움직였다(고침). 충격의 기계는 실조 면역이 이미 막고 있어 달라지지 않는다.
 - 섬핵의 표류자 `enemy_1435_dsflys`는 공중 적이지만 Dynamic이다. 움직이지 않는 것은 자기 버프 `dsflys_immune`의 실조 면역(`noDisplace`,
   `content/enemies/fly.js`) 때문이라 실조에도 들어가지 않는다.
+- `tools/local-extract/enemy_bindings.py`(`read_root_physics`)가 그 값을 `tools/assets/local-enemy-bindings.json` `bodyType`에 싣고,
+  `tools/build-data.mjs enemyStaticBody`가 0이 아닌 적에 `staticBody`를 넣는다. 값이 없는 적에서는 멈춘다.
+- 재발 방지: 원인 제거 — 손으로 쓰던 목록 대신 프리팹의 `m_BodyType`을 읽음.

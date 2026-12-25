@@ -506,9 +506,11 @@ def read_points(game, pattern='battle/enm_pfb*.ab', keys=None):
     return out
 
 
-def read_root_colliders(game, pattern='battle/enm_pfb*.ab'):
-    """{prefab root: {box: {w, h, dx, dy}, r, roff}} (a box, a circle or both): the enabled Collider2D on the root
-    GameObject of each enemy prefab (tiles, scaled by the root's local scale as Unity does: a box by x / y, a circle by the
+def read_root_physics(game, pattern='battle/enm_pfb*.ab'):
+    """{prefab root: {box: {w, h, dx, dy}, r, roff, body}}: the enabled Collider2D (a box, a circle or both) and the
+    Rigidbody2D on the root GameObject of each enemy prefab. `body` = its `m_BodyType` (Unity's RigidbodyType2D: 0 Dynamic,
+    1 Kinematic, 2 Static) → the record's `bodyType`: pushes and pulls move only a Dynamic one (tools/build-data.mjs
+    enemyStaticBody). The colliders (tiles, scaled by the root's local scale as Unity does: a box by x / y, a circle by the
     larger of them; the later bundle wins, as read_enemies) → the record's `hitBox` (a BoxCollider2D) and `hitRadius` (a
     CircleCollider2D's radius; `hitRadiusOff` [x, y] only for a circle off the root's centre, which build-data refuses).
     The root's own collider (layer ENEMY) is what the ranges overlap — the RANGE layer meets only ENEMY / ALLY / NEUTRAL
@@ -520,8 +522,8 @@ def read_root_colliders(game, pattern='battle/enm_pfb*.ab'):
     out = {}
     for _rel, f in bundle_files(game, pattern).items():
         env = UnityPy.load(str(f))
-        cols = [o for o in env.objects if o.type.name in ('BoxCollider2D', 'CircleCollider2D')]
-        if not cols:
+        parts = [o for o in env.objects if o.type.name in ('BoxCollider2D', 'CircleCollider2D', 'Rigidbody2D')]
+        if not parts:
             continue
         name, father, scale = {}, {}, {}
         for o in env.objects:
@@ -534,10 +536,13 @@ def read_root_colliders(game, pattern='battle/enm_pfb*.ab'):
                 s = d.get('m_LocalScale') or {}
                 scale[g] = (abs(s.get('x', 1)), abs(s.get('y', 1)))
         per = {}
-        for o in cols:
+        for o in parts:
             d = o.read_typetree()
             g = d['m_GameObject']['m_PathID']
             if father.get(g) != 0 or not d.get('m_Enabled', 1):
+                continue
+            if o.type.name == 'Rigidbody2D':
+                per.setdefault(name[g], {})['body'] = d['m_BodyType']
                 continue
             sx, sy = scale.get(g, (1, 1))
             off = d['m_Offset']
@@ -557,7 +562,7 @@ def read_root_colliders(game, pattern='battle/enm_pfb*.ab'):
 def giant_boss(tree):
     """A prefab whose root is an EnemyGiantBoss (the class with `_bossHudScale`; the client's `isGiantBoss` is true only
     there) → {sx, off}: its HP panel's scale `_bossHudScale.x` and offset `_bossHudOffset` [x, y] (tiles); its hit area is
-    the record's `hitBox` (read_root_colliders — tools/build-data.mjs stops on a giant boss without one). None for any other."""
+    the record's `hitBox` (read_root_physics — tools/build-data.mjs stops on a giant boss without one). None for any other."""
     rootmb = next((d for gp, d, _ in tree if isinstance(d.get('_modes'), list)), None)
     s = (rootmb or {}).get('_bossHudScale')
     if not isinstance(s, dict):
@@ -1883,23 +1888,23 @@ def main():
         TOK = cached(cache, 'tokens.pkl', lambda: read_tokens(game, set(DEV)))
         SKP = cached(cache, 'skill_prefabs.pkl', lambda: read_skill_prefabs(game, {k for v in DEV.values() for k in v}))
         PTS = dict(PTS, **cached(cache, 'token_points-3.pkl', lambda: read_points(game, 'pkgrps/btl_pfb_tokens_*.ab', set(DEV))))
-        BOX = cached(cache, 'root_colliders.pkl', lambda: read_root_colliders(game))
+        PHY = cached(cache, 'root_physics.pkl', lambda: read_root_physics(game))
         GB = cached(cache, 'global_buffs.pkl', lambda: read_global_buffs(game))
-        return P, PR, PTS, FX, BT, TOK, SKP, BOX, GB
-    P, PR, PTS, FX, BT, TOK, SKP, BOX, GB = reads(game, cache)
+        return P, PR, PTS, FX, BT, TOK, SKP, PHY, GB
+    P, PR, PTS, FX, BT, TOK, SKP, PHY, GB = reads(game, cache)
     from_other = set()   # prefab roots read from --other-game
     if a.other_game:
         ocache = cache / 'other' if cache else None
         if ocache:
             ocache.mkdir(parents=True, exist_ok=True)
-        oP, oPR, oPTS, oFX, oBT, oTOK, oSKP, oBOX, oGB = reads(a.other_game, ocache)
+        oP, oPR, oPTS, oFX, oBT, oTOK, oSKP, oPHY, oGB = reads(a.other_game, ocache)
         for mine, theirs in ((P, oP), (TOK, oTOK)):   # whole prefabs: only roots --game lacks
             for r, tree in theirs['trees'].items():
                 if r not in mine['trees']:
                     mine['trees'][r], mine['src'][r] = tree, theirs['src'][r]
                     from_other.add(r)
-                    if r in oBOX:
-                        BOX[r] = oBOX[r]
+                    if r in oPHY:
+                        PHY[r] = oPHY[r]
         for mine, theirs in ((PR, oPR), (PTS, oPTS), (BT, oBT), (SKP, oSKP), (GB, oGB)):
             for k, v in theirs.items():
                 mine.setdefault(k, v)
@@ -1935,8 +1940,10 @@ def main():
         gb = giant_boss(tree) if src is P else None
         if gb:
             r['giantBoss'] = gb
-        if src is P and root in BOX:
-            c = BOX[root]
+        if src is P and root in PHY:
+            c = PHY[root]
+            if 'body' in c:
+                r['bodyType'] = c['body']
             if 'box' in c:
                 r['hitBox'] = c['box']
             if 'r' in c:
@@ -1980,7 +1987,7 @@ def main():
                        'with start/end AbilityStandard.Event, oneshot, dir / slots; buffs with overrideEffectKey (fx) and their template '
                        'effects; projectiles with _mountPointType), points (Graphic mount transforms), giantBoss (an EnemyGiantBoss root: '
                        'HP panel _bossHudScale.x / _bossHudOffset), hitBox / hitRadius (the root BoxCollider2D / CircleCollider2D radius: the hit body), '
-                       'blockVolume (the Enemy root\'s _blockVolume: its weight against a blocker\'s block count). Written by '
+                       'blockVolume (the Enemy root\'s _blockVolume: its weight against a blocker\'s block count), bodyType (the root Rigidbody2D\'s m_BodyType: 0 Dynamic, 1 Kinematic, 2 Static). Written by '
                        'tools/local-extract/enemy_bindings.py; the render table goes to public/assets/local/fx/enemy-modes.json.',
            '$projectiles': dict(sorted(projs.items()))}
     doc.update(dict(sorted({**old, **res}.items())) if a.id else res)

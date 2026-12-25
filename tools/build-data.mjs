@@ -3220,27 +3220,22 @@ function enemyBlockVolume(ctx, prefab, key) {
 }
 
 /**
- * 静态刚体 (static rigidbody) enemies → enemies.json `staticBody: true`: pushes and pulls never move them (player report
- * after 0.1.0, "飞机可以被薄绿的技能拉走"). PRTS 特殊机制 静态刚体: "该单位的Unity刚体的刚体类型为部分静态（Kinematic）或静态
- * （Static）。使用该类刚体的单位可以进入失衡状态并启用物理，但物理层面上无法产生任何速度或移动 … ※与失衡免疫不同 … ※是否为静态
- * 刚体与单位的行动方式无关" (example: 妖怪). The rigidbody lives in the prefab, not in the game tables: the
- * keys whose PRTS page lists "{{特殊机制|静态刚体}}" in its 天赋 (the page of every enemy of data/enemies.json, read 2026-10-03) —
- * every air unit of the mode except “炎佑” (its page lists none; weight 10, so no push or pull moves it anyway), plus
- * the ground boss 盐风主教昆图斯.
+ * 静态刚体 (static rigidbody) → enemies.json `staticBody: true`: pushes and pulls never move it. PRTS 特殊机制 静态刚体:
+ * "该单位的Unity刚体的刚体类型为部分静态（Kinematic）或静态（Static）。使用该类刚体的单位可以进入失衡状态并启用物理，但物理层面上无法产生
+ * 任何速度或移动 … ※与失衡免疫不同 … ※是否为静态刚体与单位的行动方式无关" (example: 妖怪). The body type is the prefab root's Rigidbody2D
+ * `m_BodyType` (0 Dynamic, 1 Kinematic, 2 Static), read by tools/local-extract/enemy_bindings.py into
+ * tools/assets/local-enemy-bindings.json `bodyType` (a season `_2` copy with the same prefab shares it). Stops on an enemy
+ * whose bindings record has none of the three (run the extractor). docs/rules/sim.md 「정적 강체」.
  */
-const STATIC_BODIES = Object.freeze(new Set([
-  'enemy_1005_yokai', 'enemy_1005_yokai_2', 'enemy_1005_yokai_3',   // 妖怪 / 妖怪MKII / 威龙
-  'enemy_1017_defdrn', 'enemy_1040_bombd', 'enemy_1041_lazerd', 'enemy_1041_lazerd_2', 'enemy_1042_frostd', // 御4 / 暴鸰 / 法术大师A1 / A2 / 寒霜
-  'enemy_1112_emppnt', 'enemy_1112_emppnt_2',                        // 帝国炮火先兆者 / 帝国炮火中枢先兆者
-  'enemy_1269_nhfly', 'enemy_1321_wdarft',                           // 枯朽之种 / 枯朽萃聚使徒
-  'enemy_1355_mrfly', 'enemy_1355_mrfly_2', 'enemy_1407_hummbd',     // 护障 / 护障·P / 远眺
-  'enemy_1430_lrrook', 'enemy_1521_dslily',                          // 愧悔魂灵圣杯 / 盐风主教昆图斯 (WALK)
-  'enemy_9009_acfort', 'enemy_9014_acstma', 'enemy_9015_acstmb', 'enemy_9016_acstmr', // 假想敌：黑云 / “斩胄之剑” / “破胄之锤” / 刺胄之弹
-  'enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand',   // 未装配刀片 / 防护背心 / 冲击式施术单元
-  'enemy_10040_cnvbln',                                              // 节日气球
-  'enemy_9027_acfnca', 'enemy_10146_nscola', 'enemy_10147_nsbomb', // 冲击之械 / 开天汽水瓶 / 遮天面包机 (规程 only)
-  'enemy_10083_hlbird', 'enemy_10084_hlegle', 'enemy_10085_hllevi_2', // “萨科塔之翼” / “萨科塔之眼” / “萨科塔昂首”
-]));
+function enemyStaticBody(ctx, prefab, key) {
+  const rec = ctx.enemyBindings[key] ?? ctx.enemyBindings[prefab];
+  const v = rec && !rec.missing ? rec.bodyType : undefined;
+  if (v !== 0 && v !== 1 && v !== 2) {
+    throw new Error(`${key}: no prefab Rigidbody2D \`bodyType\` (0, 1 or 2) in tools/assets/local-enemy-bindings.json — run `
+      + 'tools/local-extract/enemy_bindings.py (docs/rules/sim.md 「정적 강체」)');
+  }
+  return v !== 0;
+}
 
 /**
  * Devices an enemy's skill puts on a tile → enemies.json `devices[]` (the templateDevice record, at the token inst the
@@ -4956,6 +4951,7 @@ function buildEnemies(ctx) {
     const descRaw = mv(data.description);
     const giant = enemyGiantBoss(ctx, mv(data.prefabKey) || key, key);
     const blockVolume = enemyBlockVolume(ctx, mv(data.prefabKey) || key, key);
+    const staticBody = enemyStaticBody(ctx, mv(data.prefabKey) || key, key);
     const modelSize = enemyModelSize(ctx, mv(data.prefabKey) || key, key);
     // (the clip its attack ability names, renamed by its first mode's `_replaceAnimPairs`, when the model has it)
     const timingRow = enemyTiming(ctx, mv(data.prefabKey) || key, key);
@@ -5028,7 +5024,7 @@ function buildEnemies(ctx) {
       ...(giant?.hitArea ? { hitArea: giant.hitArea } : {}),
       ...(giant?.hitRadius != null ? { hitRadius: giant.hitRadius } : {}),
       ...(blockVolume != null && blockVolume !== 1 ? { blockVolume } : {}),
-      ...(STATIC_BODIES.has(key) ? { staticBody: true } : {}),
+      ...(staticBody ? { staticBody: true } : {}),
       ...(ENEMY_SKILL_DEVICES[key] ? { devices: ENEMY_SKILL_DEVICES[key].map((d) => skillDevice(ctx, d, `enemy ${key}`)) } : {}),
       ...modelSize,
       ...(attackAnim ? { attackAnim } : {}),
