@@ -90,7 +90,7 @@
       "hooks": [1,47,2460,169,169,1219,1232,4169,28,42,10,11,9,7880,40,15,30,8,1,32,15,1,0],
       "events": {"atk":192,"castHit":2,"deploy":14,"die":34,"dmg":1232,"engage":8,"face":16,"fx":279,"heal":28,"layer":15,"leak":8,"skill":21,"spawn":47,"status":139,"swing":179,"tplfx":1},
       "fx": {"aoe":5,"burst":1,"drone":20,"ebnhlzVolley":1,"expose":140,"frostNova":2,"garrison":1,"haul":31,"kitHit":29,"mysticHeld":2,"mysticStore":20,"pull":3,"summon":5,"veenBounce":9,"veenVolley":7,"zone":3},
-      "snaps": "4dc37dd7 2f71f396 4240f153 d861a3b4 a03dc6a5 c42aa17c 768c1392 64df7d73 79b1334d"
+      "snaps": "4dc37dd7 2f71f396 4240f153 aa806fff ebea21e7 d85a29c2 ebb050a0 c92319f5 dacb4813"
     },
     "bond-deputShip-low": {
       "about": "助力 low: tier 1 layers 1; chess_char_3_10_a chess_char_3_12_a chess_char_1_04_a chess_char_3_07_a chess_char_3_11_a chess_char_1_11_a chess_char_3_08_a chess_char_3_09_a",

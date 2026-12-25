@@ -1287,7 +1287,7 @@
       "hooks": [1,158,6900,1421,1421,2339,3136,0,35,148,65,64,0,30660,513,100,135,113,1,95,0,4,0],
       "events": {"atk":1656,"deploy":23,"die":35,"dmg":3136,"engage":12,"face":29,"fx":1483,"leak":113,"skill":129,"spawn":147,"status":1739,"swing":1445,"voidHit":116},
       "fx": {"bulletClear":4,"burst":4,"ember":119,"kitHit":626,"logosExecute":6,"logosLexicon":518,"revive":60,"shield":68,"shieldBreak":68,"vvanaCharge":8,"vvanaS3Later":2},
-      "snaps": "7c67a917 c69d9b80 02db60a9 95dd8d23 cb78f175 de005cfe 8d8ead7f 792f7d34 2a69e595 a119f345 3e4bd4a7 567d1963 13d28057 99e2d1b0 82dc7ae1 d6a6ce94 30dd408f ca6bec79 aa2714a6 d5f700b8 7a4cc3fb 0a9295cf accd1f98"
+      "snaps": "7c67a917 c69d9b80 02db60a9 95dd8d23 cb78f175 c715821c 74ff4f95 3c2a631a 94df50a3 e75f655b 1c8d0d85 a448ad15 f8c31c49 8830309a 050e4a3b 352ef9a6 42d0461d c3120a1f b90d387c c62ba6ae 4b5654a9 34e2b945 f04c83d2"
     },
     "diy-031": {
       "about": "5_diy1_b=vvana/S1/002_vvana 5_diy2_b=vvana/S2/002_vvana 5_diy1_b=vvana/S3/002_vvana 5_diy2_b=vvana/S1/003_vvana 5_diy1_b=vvana/S2/003_vvana 5_diy2_b=vvana/S3/003_vvana 6_diy1_a=vvana/S1 6_diy2_a=vvana/S2 6_diy1_a=vvana/S3 6_diy2_b=vvana/S1 6_diy1_b=vvana/S2 6_diy2_b=vvana/S3",
@@ -1986,7 +1986,7 @@
       "players": {"p1":{"killed":74,"total":129,"perfect":false,"leaks":55,"leaksUncounted":0,"coins":0,"dmg":793334,"bossDmg":0,"heal":0,"deaths":6,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_5_diy1_a",0,null,0,0,5,0,4629,2848,0,105,1],
-        ["p1",2,"op","chess_char_5_diy2_a",1,null,117.76,1,7,5,17509,2730,0,294,4],
+        ["p1",2,"op","chess_char_5_diy2_a",1,null,117.7,1,7,5,17509,2730,0,294,4],
         ["p1",3,"op","chess_char_5_diy1_a",2,null,2777.5,1,1081,4,17102,2918,0,93,2],
         ["p1",4,"op","chess_char_5_diy2_b",0,"none",3591.5,1,1306,2,8335,3592,0,103,1],
         ["p1",5,"op","chess_char_5_diy1_b",1,"none",3320.9,1,1043,3,13833,3862,0,226,3],
@@ -2041,7 +2041,7 @@
       "hooks": [1,185,6323,1892,1892,2210,2397,34652,80,169,52,50,54,38094,0,103,129,55,1,80,0,9,69],
       "events": {"atk":1892,"deploy":53,"die":114,"dmg":2397,"engage":11,"face":36,"fx":692,"leak":55,"skill":102,"spawn":180,"status":18,"swing":1926,"voidHit":69},
       "fx": {"aoe":32,"burst":9,"dodge":69,"ebnhlzVolley":25,"haul":186,"kitHit":99,"mysticHeld":40,"mysticStore":101,"pull":95,"summon":36},
-      "snaps": "e46722d7 419dca1e 6484dc6f ea90d39f 0c9fefa7 f27d14d3 adb31526 54fede45 103e6a65 41fe72ef 9c5b2c6e 40a68bda 468e43f8 4942c42f ae8b0e09 b0cc9a61 860fb243 81bf70e0 d3665d91 24a3027a 57b77cec"
+      "snaps": "e46722d7 419dca1e 6484dc6f ea90d39f 0c9fefa7 6075f7df 08679815 c30f758f cd9de199 f953689b ff77f47f 581a584b aa1ed4a5 9a7e1469 8802646b 37a54203 32aff075 989fa7ea 84e991cb 2500e944 b99482d6"
     },
     "diy-048": {
       "about": "5_diy1_b=jesca2/S1/002_jesca2 5_diy2_b=jesca2/S2/002_jesca2 5_diy1_b=jesca2/S3/002_jesca2 5_diy2_b=jesca2/S1/003_jesca2 5_diy1_b=jesca2/S2/003_jesca2 5_diy2_b=jesca2/S3/003_jesca2 6_diy1_a=jesca2/S1 6_diy2_a=jesca2/S2 6_diy1_a=jesca2/S3 6_diy2_b=jesca2/S1 6_diy1_b=jesca2/S2 6_diy2_b=jesca2/S3",

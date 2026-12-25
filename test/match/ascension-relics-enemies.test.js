@@ -169,6 +169,36 @@ test('河谷祭祈: the four bursts on an enemy are the given numbers, for as lo
     near(e.s.atk, 1000, 'ATK back with the burst');
     near(pass(3), 0, 'nothing after it');
   });
+  // one override group (attr_down[atk]): of the burst's 虚弱, the operators' and the relic's only the strongest is on
+  const group = 'cause: ATK cuts that are attr_down[atk] in the client multiply (buffs.js ATK_DOWN, docs/rules/sim.md 「공격력 감소 `attr_down[atk]`」)';
+  run([], ({ b, e, burst, pass }) => {
+    b.applyStatus(e, 'weaken', { duration: 20, value: 0.3 });
+    near(e.s.atk, 700, 'an operator\'s 虚弱');
+    burst('apoptosis');
+    near(e.s.atk, 500, `the burst's is stronger — ${group}`);
+    pass(5.1);
+    near(e.s.atk, 1000 * (1 - 0.5 * 10 / 15), 'still, at 5 s');
+    pass(3);
+    near(e.s.atk, 700, `the operator's is the stronger at 8 s — ${group}`);
+    b.applyStatus(e, 'weaken', { duration: 2, value: 0.1, stackAs: 0.9 });
+    near(e.s.atk, 900, 'one that competes as 90 % is on, with its own 10 %');
+    pass(2.1);
+    near(e.s.atk, 700, 'the 30 % again');
+    pass(6);
+    near(e.s.atk, 700, 'after the burst');
+    pass(5);
+    near(e.s.atk, 1000, 'all over');
+  });
+  run([RITE], ({ b, e, burst, pass }) => {
+    b.applyStatus(e, 'weaken', { duration: 20, value: 0.5 });
+    b.applyStatus(e, 'weaken', { duration: 5, value: 0.1, stackAs: 0.9 });
+    burst('apoptosis');
+    near(e.s.atk, 700, `the relic's 1001 is above every one — ${group}`);
+    pass(14.5);
+    near(e.s.atk, 700, 'as long as the burst');
+    pass(1);
+    near(e.s.atk, 500, 'then the operator\'s');
+  });
   // 侵蚀: 5000 as it is, DEF −120 −120 for good, ten Physical hits of 1500 on the next ten ticks
   run([], ({ e, burst, pass }) => { near(burst('erosion'), 5000, 'base 侵蚀'); near(e.s.def, 380, 'base DEF'); near(pass(1), 0, 'nothing more'); });
   run([RITE], ({ b, e, burst, pass }) => {

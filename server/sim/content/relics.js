@@ -14,6 +14,7 @@
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile, onFrontLine } from '../body.js';
+import { ATK_DOWN } from '../buffs.js';
 import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
 import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
@@ -892,13 +893,11 @@ export const BATTLE_RELICS = Object.freeze({
   // templates rogue_6_ep_*_fix). ON_TAKE_DAMAGE scales the burst's own 元素伤害 — the modifier keyed
   // ep_break_damage_enemy_dark / _fire / _sanity: 凋亡's per second, 灼燃's and 神经's hit; 侵蚀's has no key and no scale.
   // ON_EP_BREAK_START of its element adds a buff that ON_EP_BREAK_FINISH ends (a derived buff: it lasts as long as the
-  // unit's burst): 凋亡 an `attr_down[atk]` of priority 1001, a final ATK multiplier that turns the burst's own 虚弱 off
-  // (damage.js resolveBurst `atkDownTop`); 灼燃 RES; 神经 a look every second, the first a second in, that deals 元素伤害
+  // unit's burst): 凋亡 an `attr_down[atk]` of priority 1001, a final ATK multiplier that turns every other buff of that
+  // override group off — the burst's own 虚弱, the operators' (buffs.js ATK_DOWN); 灼燃 RES; 神经 a look every second, the first a second in, that deals 元素伤害
   // while the enemy holds 麻痹 (not the keyed modifier: not scaled). 侵蚀's is no derived buff and never ends: DEF, and a
   // 无来源 physical hit at each of its first `hits` triggers (interval 0.03 s, one trigger a tick at most, the first on the
   // buff's first tick); each burst adds one more (`disableOverride`).
-  // [ASSUMED·not yet checked against the client: an operator's 虚弱 multiplies with the 凋亡 one here; in the client one
-  // whose buff key is `attr_down[atk]` is in the same override group and off beside it — which kits' are was not compared]
   rogue_6_relic_fight_22(battle, h) {
     const v = h.relic.values, key = enemyKey(h), ended = ['atk', 'res', 'palsy'].map((k) => `${key}:${k}`);
     /** @type {WeakMap<Unit, number>} */
@@ -917,7 +916,7 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('elementBurst', (/** @type {{ target: Unit, element: string }} */ { target: e, element }) => {
       const share = its.get(e);
       if (!share) return;
-      if (element === 'apoptosis') battle.addBuff(e, { key: ended[0], refresh: 'replace', mods: { atkMul: partOf(1 - v.atk, share) }, data: { atkDownTop: true } });
+      if (element === 'apoptosis') battle.addBuff(e, { key: ended[0], refresh: 'replace', mods: { atkMul: partOf(1 - v.atk, share) }, group: ATK_DOWN, groupPrio: 1001 });
       else if (element === 'burn') battle.addBuff(e, { key: ended[1], refresh: 'replace', mods: { resFlat: -v.res * share } });
       else if (element === 'neural') {
         battle.addBuff(e, { key: ended[2], refresh: 'replace', interval: 1, onTick: () => { if (e.findBuff('palsy')) hurt(e, share, { amount: v.palsy, type: 'elemental', element }); } });

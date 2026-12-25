@@ -78,6 +78,7 @@
 // = "一次等同于自身最大元素值的全类型元素损伤治疗"). Sleeping units (沉睡: 无敌) take no damage unless the attacker's profile
 // has `hitSleep` or the damage carries `ignoreSleep`.
 
+import { ATK_DOWN, autoPriority } from './buffs.js';
 import { MIN_DAMAGE_RATIO, ELEMENT, ELEMENT_ORDER, PALSY_MAX, TICK } from './constants.js';
 import { bossHitLimitOf } from '../../shared/constants.js';
 import { evadesGround, outOfCategory } from './targeting.js';
@@ -100,7 +101,7 @@ import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
 /**
  * The burst lock's extra buff fields (resolveBurst `lock`): mods, flags, the ticking ones and the end callbacks.
  * @typedef {{ mods?: Record<string, number>, flags?: Record<string, boolean>, interval?: number, data?: unknown,
- *   onTick?: (x: { buff: Buff }) => void, onExpire?: () => void, onRemove?: () => void }} BurstLockExtra
+ *   group?: string, groupPrio?: number, onTick?: (x: { buff: Buff }) => void, onExpire?: () => void, onRemove?: () => void }} BurstLockExtra
  * heal's options (see heal).
  * @typedef {{ regen?: boolean, ignoreHealFree?: boolean, noEvent?: boolean, self?: boolean, overheal?: boolean,
  *   overhealDuration?: number, silent?: boolean, cont?: boolean, moment?: unknown, [key: string]: unknown }} HealOpts
@@ -986,15 +987,20 @@ function resolveBurst(battle, source, target, el) {
     }
   } else if (el === 'apoptosis') {
     if (enemy) {
-      // 50 % 虚弱, 800 元素伤害 per second; each second the 虚弱 drops to 50 % × 剩余时间 ÷ 总持续时间 (PRTS 元素).
-      // The 虚弱 is the client's buff `attr_down[atk]`, whose override group keeps one buff on, the highest priority's
-      // (its own: |atk| × 1000, 500 at most): a buff of that key with a higher one — `data.atkDownTop`, 河谷祭祈's at
-      // 1001 (content/relics.js) — turns it off while it is there (looked at when the burst starts and each second)
-      const weak = (/** @type {number} */ left) => (/** @type {Buff[]} */ (target.buffs).some((b) => b.data.atkDownTop) ? 1 : 1 - c.weaken * Math.max(0, left) / c.duration);
+      // 50 % 虚弱, 800 元素伤害 per second; each second the 虚弱 loses 50 % × 1 s ÷ 总持续时间 (PRTS 元素 「剩余时间 ÷ 总持续时间」;
+      // the template's `atk_divid`).
+      // The 虚弱 is the client's buff `attr_down[atk]` (template ep_break_dark[ratio_atk] makes it anew each second, its
+      // priority the cut's): in the override group of the operators' 虚弱 and 河谷祭祈's, where only the strongest is on
+      // (buffs.js ATK_DOWN)
+      const weak = (/** @type {number} */ seconds) => {
+        const cut = c.weaken * Math.max(0, c.duration - seconds) / c.duration;
+        return { mods: { atkMul: 1 - cut }, groupPrio: autoPriority(cut) };
+      };
+      let n = 0;
       lock(c.duration, {
-        mods: { atkMul: weak(c.duration) }, interval: 1,
+        ...weak(0), group: ATK_DOWN, interval: 1,
         onTick: (/** @type {{ buff: Buff }} */ { buff }) => {
-          buff.mods = { atkMul: weak(buff.timeLeft) };
+          Object.assign(buff, weak(++n));
           target.markDirty();
           hit(c.elemDps, 'elemental');
         },

@@ -1,7 +1,7 @@
 // server/sim/buffs.js — Buff model, mod keys, status catalogue and immunities (DESIGN §5.3).
 //
 // Buff = { key, source, duration (s, Infinity), timeLeft, stacks, maxStacks, refresh, mods, flags, onTick,
-//          interval, onExpire, onRemove, tags[], shield, shieldHits, persist, status, visible }
+//          interval, onExpire, onRemove, tags[], shield, shieldHits, persist, status, visible, group, groupPrio }
 // refresh: 'replace' (default: new instance replaces the old one), 'extend' (keep the longer remaining time,
 // take the new mods), 'stack' (stacks+1 up to maxStacks, timer reset), 'independent' (separate instances with
 // their own timers, at most maxStacks alive — the oldest is dropped), 'keep' (ignore when already present).
@@ -77,6 +77,18 @@ export const FLAG_KEYS = Object.freeze([
 ]);
 
 /**
+ * The override group of the client's buff `attr_down[atk]` (its table row and `attr_down[atk][inf]`, one override key): every
+ * ATK cut given as that buff — 虚弱 (STATUS.weaken), an enemy's 凋亡 burst (damage.js resolveBurst), 河谷祭祈's
+ * (content/relics.js) — is in it, and one is on at a time. An ATK cut under a buff key of its own (山's) multiplies with it.
+ */
+export const ATK_DOWN = 'attr_down[atk]';
+/**
+ * The client's automatic buff priority (`Buff._CalculatePriority`, `priority` −1): |value| × 1000, rounded.
+ * @param {number} value
+ */
+export const autoPriority = (value) => Math.round(Math.abs(value) * 1000);
+
+/**
  * Status catalogue: key → template. `value` semantics per status are documented inline. Effects follow the official
  * term table (gamedata_const termDescriptionDict, ba.*). `valued: default` marks "同名效果取最高" statuses: a weaker
  * application never overrides a stronger running one (it resumes if it outlasts it) — see Battle.applyStatus.
@@ -139,8 +151,9 @@ export const STATUS = Object.freeze({
   palsy: { palsy: true, immune: 'palsy' },
   // value = taunt level delta (default +1)
   taunt: { mods: (v) => ({ taunt: v ?? 1 }) },
-  // value = ATK fraction removed (default 0.3)
-  weaken: { mods: (v) => ({ atkMul: 1 - clamp01(v ?? 0.3) }), valued: 0.3 },
+  // value = ATK fraction removed (default 0.3): the client's buff `attr_down[atk]` (ATK_DOWN), of every kit that gives it
+  // (docs/rules/sim.md 「공격력 감소 `attr_down[atk]`」)
+  weaken: { mods: (v) => ({ atkMul: 1 - clamp01(v ?? 0.3) }), valued: 0.3, group: ATK_DOWN },
   // value = aspd delta (negative slows attacks), default −30
   aspdDown: { mods: (v) => ({ aspd: v ?? -30 }), valued: -30 },
   // value = DEF fraction removed (default 0.3)
@@ -231,6 +244,10 @@ export function makeBuff(b) {
     // which of the applier's official buffs this is, when only one of them has an effect (qiubai S1's 束缚 's1'): sent
     // with the status for the client's effect (battle/status.js statusOnEvent, render/fxstatus.js SOURCE_FX); no rule
     fxTag: b.fxTag ?? null,
+    // the client's override group across our own buff keys (`Buff.OverrideGroup`, DEFAULT): of a unit's buffs with the same
+    // `group` only the highest `groupPrio`'s mods count (aggregateMods); null = a buff of its own
+    group: b.group ?? null,
+    groupPrio: Number(b.groupPrio ?? 0) || 0,
     k: b.k ?? null,   // the sounds it starts with (damage.js SoundKeys): the 'status' event's 7th field
     data: b.data ?? {},
     seq: ++buffSeq,
@@ -240,7 +257,8 @@ export function makeBuff(b) {
 /**
  * Compute aggregated modifiers of a buff list. Returns `{ add: {k: sum}, mul: {k: product}, flags: {k: bool}, shield,
  * permRangeExtend }` — permRangeExtend = the rangeExtend of persistent never-expiring buffs (talents, modules: part of
- * the initial range, Battle._refreshRange).
+ * the initial range, Battle._refreshRange). Of the buffs of one override group (`group`) only the highest `groupPrio`'s mods
+ * count, the first of equals; their flags and shields stay.
  * @param {ReadonlyArray<Record<string, any>>} buffs any: the buff records as makeBuff infers them (see there)
  */
 export function aggregateMods(buffs) {
@@ -252,11 +270,17 @@ export function aggregateMods(buffs) {
   // dodge sources are independent rolls: total = 1 − Π(1 − p)^stacks (one single source keeps its exact value)
   /** @type {Record<string, { n: number, p: number, miss: number } | null>} */
   const dodge = { dodgePhys: null, dodgeArts: null };
+  /** @type {Record<string, typeof buffs[number]> | null} */
+  let tops = null;
+  for (let i = 0; i < buffs.length; i++) {
+    const b = buffs[i], g = b.group;
+    if (g && !(tops?.[g] && tops[g].groupPrio >= b.groupPrio)) (tops ??= Object.create(null))[g] = b;
+  }
   for (let i = 0; i < buffs.length; i++) {
     const b = buffs[i];
     const st = b.stacks;
     const m = b.mods;
-    if (m) {
+    if (m && (!b.group || tops?.[b.group] === b)) {
       for (const k in m) {
         const v = m[k];
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;

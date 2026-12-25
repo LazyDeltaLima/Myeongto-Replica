@@ -50,7 +50,8 @@ export default {
         dmgMul: (b, u) => (u.mem.crit ? critScale : 1),
         afterHit: (b, u, t) => {
           if (!u.mem.crit || !t || !t.alive || !num(t0.atk)) return;
-          b.addBuff(t, { key: 'f12yin:punch', duration: num(t0.duration, 3), mods: { atkPct: num(t0.atk) }, visible: true, status: 'weaken' });
+          // f12yin_t_1[reduceAtk]: a final ATK multiplier under its own buff key, so it multiplies with every other cut
+          b.addBuff(t, { key: 'f12yin:punch', duration: num(t0.duration, 3), mods: { atkMul: 1 + num(t0.atk) }, visible: true, status: 'weaken' });
         },
       },
       talents: [

@@ -1003,6 +1003,13 @@ test('山 S2 stance: DEF −30 %, ATK +35 %, block +1, hits all blocked, regen; 
   const crits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isAttack && Math.abs(c.amount - plain * t0.atk_scale) < 1e-6);
   assert.ok(crits.length > 0 && fxOf(h, 'crit').length > 0, '巨力重拳 procs');
   assert.ok(h.hooksOf('damaged').some((c) => c.source === u && Math.abs(c.amount - plain) < 1e-6), 'normal hits too');
+  // f12yin_t_1[reduceAtk]: a final multiplier under its own buff key, beside another ATK change and a 虚弱
+  assert.ok(h.runUntil(() => e1.findBuff('f12yin:punch'), 30), 'a punch lands');
+  e1.base.atk = 1000;
+  h.b.addBuff(e1, { key: 'test:atk', mods: { atkPct: 0.5 } });
+  approx(e1.s.atk, 1500 * (1 + t0.atk));
+  h.b.applyStatus(e1, 'weaken', { duration: 1, value: 0.3 });
+  approx(e1.s.atk, 1500 * (1 + t0.atk) * 0.7);
   clean(h);
 });
 

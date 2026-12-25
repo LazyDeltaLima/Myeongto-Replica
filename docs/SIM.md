@@ -747,7 +747,8 @@ if it outlasts it, resumes when the strong one expires (pass `refresh` to opt ou
 its own end, and they resume strongest first (`buff.data.tail` is a chain ordered by strength: of 30 % / 25 % / 20 %
 applied one after another, the 25 % follows the 30 %, then the 20 % — GitHub #342, PR #348); `stackAs` = the strength such an
 application competes with instead of its `value`, which stays its effect (Raidian S3's 虚弱: PRTS 备注 "在叠加时视为90%…的
-虚弱（仅影响叠加优先级，不影响实际效果）").
+虚弱（仅影响叠加优先级，不影响实际效果）"). `weaken` also shares the client's override group `attr_down[atk]` with an enemy's 凋亡
+burst and the 临界 relic 河谷祭祈 (a buff's `group` / `groupPrio`, buffs.js ATK_DOWN): only the strongest of them cuts ATK.
 `battle.applyStrongest(target, key, { duration, value, mods: (v) => mods, source })` gives a content effect that is not a
 catalogue status the same rule (one invisible buff `key` per target whatever applies it — no immunity, 抵抗, status hooks
 or icon): the engine default for two same-named buffs (PRTS 作战机制 "同名buff的默认叠加策略buff只能表现出一个"). 奥术 uses

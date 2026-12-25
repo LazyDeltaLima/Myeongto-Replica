@@ -11,7 +11,7 @@
  * A catalogue status (buffs.js STATUS) as applyStatus reads it; `plain` / `visible`: applyStrongest's template.
  * @typedef {{ flags?: Record<string, boolean> | null, immune?: string, valued?: number, enemyOnlyMods?: boolean,
  *   mods?: Record<string, number> | ((v: number | undefined) => object | null) | null, palsy?: boolean, attract?: boolean,
- *   buff?: object, plain?: boolean, visible?: boolean }} StatusTpl
+ *   buff?: object, plain?: boolean, visible?: boolean, group?: string }} StatusTpl
  * A template whose value is "同名效果取最高" (_applyValuedStatus): its mods built from the value.
  * @typedef {Omit<StatusTpl, 'mods' | 'valued'> & { mods: (v: number) => object | null, valued: number }} ValuedTpl
  * A waiting weaker effect of "同名效果取最高" (`buff.data.tail`, a list by strength): its value, the strength it competes
@@ -24,7 +24,7 @@
  *   ignoreSelect?: boolean, buff?: Partial<Buff> }} StatusOpts
  */
 import { COLD_FREEZE_DURATION, LEVITATE_HALF_WEIGHT, RESIST_DEFAULT } from '../constants.js';
-import { makeBuff, STATUS, RESIST_STATUSES } from '../buffs.js';
+import { autoPriority, makeBuff, STATUS, RESIST_STATUSES } from '../buffs.js';
 import { palsyBuff } from '../damage.js';
 import { evadesGround, outOfCategory } from '../targeting.js';
 import { stampFear } from '../fear.js';
@@ -567,6 +567,7 @@ export class BattleStatus {
       ...(tpl.buff || null),   // extra buff fields of the status (抵抗: the 麻痹 decay tick)
       key, duration: dur, refresh: 'replace', mods: tpl.mods(v), flags: tpl.flags || null, status: tpl.plain ? null : key,
       visible: !tpl.plain || !!tpl.visible, source, fxTag: fx,
+      group: tpl.group ?? null, groupPrio: autoPriority(strength(v, s)),   // (an override group shared with other buffs: buffs.js ATK_DOWN)
       data: entry(v, s, { tail }),
       onExpire: (/** @type {{ battle: Battle, unit: Unit, buff: Buff }} */ { battle, unit, buff }) => {
         const t = after(buff.data.tail, battle.time + 1e-6);
