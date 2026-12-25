@@ -25,8 +25,6 @@ const FALLBACK_MAX = 6;
 const REPEATED = Object.freeze({
   // (娜仁图亚 S2 was listed at 8: her boomerang's hits name their attack now, and sound it)
   // (耶拉 S2, chess_char_3_20_b / 4_03_b, was listed at 9: her locked drones' HIT rides on the kit's fx 'drone', the damage puts `k: []`)
-  // her locked drone's own HIT (projectile_chr_cammou_funnel_s2: p_atk_camclickfunnel_n) is not in the manifest yet: her shot's stands in
-  'act3autochess/chess_char_1_09_b': [10, 'strikes: 卡达 S2\'s locked drone, one a hit'],
   'char_1020_reed2 S2': [7, 'strikes: her fireballs, kd[1] p_imp_firespear_d (ON_PROJECTILE_HIT.projectile_chr_reed2_fire)'],
   // (澄闪 S1 / S2 were listed at 14 / 10: her skill drones' hits and 信标的愤怒's blasts took her own shot's impact on top of the sounds
   // their kit events carry. The kit puts `k: []` on both: none now)
@@ -51,9 +49,7 @@ const UNNUMBERED = Object.freeze({
  * The cases where the kit's own damage sounds the impact of the skill mode's attack: neither the skill's prefab nor its ability has
  * an impact bank (`kd`), so that damage has another sound or none, and the kit is to name it (`k`, `[]` for none).
  */
-const BORROWED = Object.freeze({
-  'act3autochess/chess_char_1_09_b': 'gap: 卡达 S2\'s locked drone has a HIT of its own (projectile_chr_cammou_funnel_s2: p_atk_camclickfunnel_n), whose file is not downloaded yet',
-});
+const BORROWED = Object.freeze({});
 
 function hear(c, manifest) {
   const { h, u, a, castOnce } = sweepBattle(c, manifest);

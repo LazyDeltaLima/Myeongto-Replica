@@ -420,8 +420,11 @@
     - 번호 없는 피해는 키트·버프의 것이라 나는 중인 탄의 착탄음을 가져가지 않는다(쉐라·클릭 S2 드론, 모피어스 S3, 리드 더 플레임 섀도우 S2 화염구 — 화염구는 이제 자기 `p_imp_firespear_d`).
       같은 순간에 그 유닛의 공격이 맞았으면 그 타격에 딸린 피해로 보아 소리가 없고, 아니면 스킬 자체 피해의 대체음이다.
     - 스킬 자체에 착탄 뱅크(`kd`)가 없으면 그 대체음은 모드 공격의 착탄음이라 남의 소리다. 그런 피해는 키트가 제 소리를 `k`로 이름 댄다(없으면 `[]`). 2026-12-26에 훑어 `[]`로 고친 것: 쉐라 S2 드론(HIT은 키트 fx `drone`이
-      냄), 메커니스트 S1의 둘째~다섯째 타격, 레이즈 더 썬더브링어의 낙뢰(뱅크는 STOP뿐 — fx `lightning`), 아로마 S2의 착지 피해(`aroma_s_2`의 피해 노드라 HIT 없음). 남은 것은 클릭 S2 드론 하나다(제 HIT
-      `p_atk_camclickfunnel_n`의 파일을 아직 안 받음 — 시험의 `BORROWED`).
+      냄), 메커니스트 S1의 둘째~다섯째 타격, 레이즈 더 썬더브링어의 낙뢰(뱅크는 STOP뿐 — fx `lightning`), 아로마 S2의 착지 피해(`aroma_s_2`의 피해 노드라 HIT 없음). 클릭 S2 드론은
+      제 HIT(`projectile_chr_cammou_funnel_s2` → `p_atk_camclickfunnel_n`)을 피해의 `k` `cammou:s2`로 낸다(취소된 타격도).
+    - **아로마 S2 `river`** (2026-12-26): 스킬 프리팹의 `ActiveBuffAbility`가 자기에게 거는 버프 `aroma_s_2[audio]`의 `ON_BUFF_FINISH` PlayAudio `river` → `p_atk_bublwlfrver`(`aroma:river`). `durationKey`
+      `audio_duration`이 스킬 표에 없어 `lifeTime` 1초, `_waitForCasting` 0이라 `_waitForAttackEvent`는 쓰이지 않는다 → 스킬이 시작되고 1초 뒤 한 번(fx `slippery`의 `k`). 그 전에 쓰러지면 버프가 끝나는 그때 난다
+      (`Entity.OnFinish`가 버프를 끝냄; `kcut` + fx `kitHit`). 재발 방지: `test/audio-kit-moments.test.js`. [들어 보지 않음]
     - **REACH는 투사체마다 한 번** (2026-12-26, 공식 클라에서 확인: `Projectile.OnProjectileReached`가 처음 닿을 때만 `ON_PROJECTILE_REACH`를 냄): 매니페스트의 `r` 큐는 그 공격이 겨눈 대상에 맞을 때 내고,
       같은 공격이 스플래시로 맞힌 다른 유닛이나 여진에서는 다시 내지 않는다(HIT은 맞은 유닛마다 그대로). 전에는 한 번에 셋을 맞히면 셋이 겹쳐 났다: 메커니스트 S1, 메테오라이트 S1, W, 켈시 에스페란타 S2, 위디 S2,
       그레이 더 라이트닝베어러(여진 때도), 로즈몬티스 S2(여진 `projectile_chr_rosmon_s2_after_shock`은 뱅크 없음). 메커니스트 S1의 다섯 타격은 `projectile_chr_mcnist_s1` 하나가 닿은 자리에서 0.2초마다 치는

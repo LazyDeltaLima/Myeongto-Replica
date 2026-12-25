@@ -658,6 +658,10 @@ export const KIT_HIT_BANKS = Object.freeze({
   'zuole:s3on': 'battle.ON_ABILITY_ON.skchr_zuole_3',
   'zuole:s3last': 'battle.ON_ABILITY_ON.skchr_zuole_3.6',
   'zuole:s3shield': 'battle.ON_BUFF_SHOW_EFFECT.zuole_skill_3_shield',
+  // 卡达 S2: her released drone's HIT (projectile_chr_cammou_funnel_s2), one a hit; 阿罗玛 S2: aroma_s_2[audio], 1 s on her from the
+  // skill's start, whose ON_BUFF_FINISH plays `river`
+  'cammou:s2': 'battle.ON_PROJECTILE_HIT.projectile_chr_cammou_funnel_s2',
+  'aroma:river': 'battle.ON_CUSTOM_TRIGGER.river',
 });
 
 /**

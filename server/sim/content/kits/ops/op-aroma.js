@@ -9,6 +9,9 @@ import { hypot } from '../../../detmath.js';
 
 /** 阿罗玛's 非首次标记 (talent 起泡性能测试): one per enemy, shared by every 阿罗玛 (PRTS 备注). */
 const AROMA_MARK = 'aroma:bubbled';
+/** S2's `river` sound (skchr_aroma_2 ActiveBuffAbility puts aroma_s_2[audio] on her for its `lifeTime`, s — the table has no
+ * `audio_duration`; its ON_BUFF_FINISH plays it, at once when she falls before: a fallen unit's buffs finish). */
+const RIVER = 'aroma:river', RIVER_DELAY = 1;
 
 export default withDefaults({
   // ===== 阿罗玛 (blastcaster) S2 小心地滑 — +ATK, levitated enemies take 65 % ATK arts on landing; talent 起泡性能测试
@@ -31,7 +34,10 @@ export default withDefaults({
             },
           }),
         }),
-        skchr_aroma_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, onStart({ battle, unit }) { battle.fx('slippery', { x: unit.x, y: unit.y, id: unit.id }); } },
+        skchr_aroma_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, onStart({ battle, unit }) {
+          unit.mem.riverAt = battle.time + RIVER_DELAY;
+          battle.fx('slippery', { x: unit.x, y: unit.y, id: unit.id, k: [[RIVER, RIVER_DELAY]], kcut: 1 });
+        } },
       },
       talents: [{ install(battle, unit) { // first attack on each enemy: ×1.1 and levitate 2.5 s
         // PRTS 阿罗玛 备注: "天赋采用施加非首次标记的方式判断是否为'首次进行攻击'，自身离场时移除自身已施加的标记，不同阿罗玛之间的
@@ -48,6 +54,7 @@ export default withDefaults({
         }, { owner: unit, calc: true }); // aroma_t_1 ON_OUTPUT_DAMAGE: before the target can cancel the hit
         battle.on('death', (c) => {
           if (c.unit !== unit) return;
+          if (battle.time < unit.mem.riverAt) battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, k: RIVER });
           for (const id of unit.mem.bubbled) {
             const e = battle.unitById(id);
             if (e && /** @type {BuffRec | null} */ (e.findBuff(AROMA_MARK))?.source === unit) battle.removeBuff(e, AROMA_MARK);

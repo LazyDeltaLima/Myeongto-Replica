@@ -71,7 +71,7 @@ export default {
                 d.scale = d.target === d.lock.id ? Math.min(f.max, (d.scale ?? f.init) + f.delta) : f.init;
                 d.target = d.lock.id;
                 battle.fx('drone', { x: d.lock.x, y: d.lock.y, id: unit.id });
-                battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale, type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG] });
+                battle.dealDamage(unit, d.lock, { amount: unit.s.atk * unit.s.atkScaleMul * d.scale, type: 'arts', isSkill: true, isAttack: false, tags: ['skill', 'drone', DRONE_TAG], k: 'cammou:s2' });
                 roll(battle, unit, d.lock);
               }
             }

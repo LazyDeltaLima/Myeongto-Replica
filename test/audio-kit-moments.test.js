@@ -1,6 +1,7 @@
 // test/audio-kit-moments.test.js — sounds whose moment no sweep reaches, because they need something to happen to the unit
 // (docs/rules/audio.md, 2026-11-05): 塔露拉's S2 retaliation (test/helpers/audio-sweep.js casts by hand and no enemy attacks),
-// 怒潮凛冬 S3 cut by a stun, 雪猎's reload (its enemies never leave the range).
+// 怒潮凛冬 S3 cut by a stun, 雪猎's reload (its enemies never leave the range); and whose sound a moment is: 卡达 S2's drone,
+// 阿罗玛 S2's `river`.
 
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,7 +30,11 @@ function listen(h, secs, each = () => {}) {
   let t = 0;
   performance.now = () => t * MS_PER_S;
   const log = [];
-  a._play = (url) => { log.push({ t, f: leaf(url) }); };
+  a._play = (url, o) => {   // a sound still due (`delay`) goes when it is cancelled
+    const x = { t: t + (o?.delay ?? 0), f: leaf(url) };
+    log.push(x);
+    return () => { if (x.t > t) log.splice(log.indexOf(x), 1); };
+  };
   try {
     a.setFieldUnits(h.b.fieldMeta().units);
     a.handleBattleEvents(h.events.splice(0).filter((e) => e[0] === 'skill'));
@@ -38,7 +43,7 @@ function listen(h, secs, each = () => {}) {
       h.step();
       a.ctx.currentTime = (t += h.b.dt);
       const ev = h.events.splice(0);
-      log.push(...ev.filter((e) => e[0] === 'dmg' || e[0] === 'skill').map((e) => ({ t, ev: e })));
+      log.push(...ev.filter((e) => e[0] === 'dmg' || e[0] === 'voidHit' || e[0] === 'skill').map((e) => ({ t, ev: e })));
       a.handleBattleEvents(ev);
     }
   } finally {
@@ -174,5 +179,58 @@ describe('雪猎: her Reload child sounds its START once per round', { skip }, (
     h.b.enemies[0].x = 6;
     u.trait.ammo = 0;
     assert.ok(listen(h, 2).some((x) => x.f === RELOAD));
+  });
+});
+
+describe('卡达 S2: her released drone sounds its own HIT, not her attack\'s', { skip }, () => {
+  const DRONE = 'p_atk_camclickfunnel_n', ATTACK = 'p_imp_camclick_h';
+  test('one a drone hit, a cancelled one too; her attack\'s only as her attack lands', () => {
+    const h = makeBattle({ season: 'act3autochess', seed: 7, autoFinish: false, timeLimit: 300, defs: { enemies: { dummy: enemy('dummy') } }, captureNoisy: true,
+      units: [{ uid: 1, chessId: 'chess_char_1_09_b', elite: true, row: 10, col: 5, dir: 'RIGHT' }] });
+    h.step();
+    const e = h.spawn('dummy', { pos: [10, 6] });
+    const u = h.unit(1);
+    assert.equal(u.def.charId, 'char_328_cammou');
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 2));
+    let voided = false;
+    const log = listen(h, 10, (t) => { if (!voided && t > 5) { voided = true; h.b.addBuff(e, { key: 'test:inv', duration: Infinity, flags: { invulnerable: true } }); } });
+    const by = (kind, own) => log.filter((x) => x.ev?.[0] === kind && x.ev[5] === u.id && (x.ev[10] != null) === own).map((x) => x.t);
+    const heard = (f) => log.filter((x) => x.f === f).map((x) => x.t);
+    assert.ok(by('dmg', false).length >= 3 && by('voidHit', false).length >= 3, 'drone hits landed and cancelled');
+    assert.deepEqual(heard(DRONE), [...by('dmg', false), ...by('voidHit', false)].sort((x, y) => x - y));
+    assert.deepEqual(heard(ATTACK), [...by('dmg', true), ...by('voidHit', true)].sort((x, y) => x - y));
+  });
+});
+
+describe('阿罗玛 S2: `river` as aroma_s_2[audio] finishes, 1 s after the skill starts', { skip }, () => {
+  const RIVER = 'p_atk_bublwlfrver';
+  const run = (dieAt) => {
+    const h = makeBattle({ seed: 7, autoFinish: false, timeLimit: 300, defs: { enemies: { dummy: enemy('dummy') } }, captureNoisy: true,
+      units: [{ uid: 1, chessId: 'chess_char_4_10_b', elite: true, row: 10, col: 4, dir: 'RIGHT' }] });
+    h.step();
+    h.spawn('dummy', { pos: [10, 6] });
+    const u = h.unit(1);
+    assert.equal(u.def.charId, 'char_446_aroma');
+    let start = null, died = null;
+    u.skill.gainSp(999);
+    const log = listen(h, 6, (t) => {
+      if (start == null && u.skill.active) start = t;
+      if (dieAt != null && start != null && died == null && t >= start + dieAt) { died = t; h.b.kill(u, null); }
+    });
+    assert.ok(start != null, 'S2 ran');
+    return { start, died, at: log.filter((x) => x.f === RIVER).map((x) => x.t) };
+  };
+  test('once', () => {
+    const { start, at } = run();
+    assert.equal(at.length, 1);
+    assert.ok(Math.abs(at[0] - start - 1) < 0.1, `${at[0]} for a start at ${start}`);
+  });
+  test('she falls before: then, and not again; after it: no second one', () => {
+    const early = run(0.4), late = run(2);
+    assert.ok(early.died != null && late.died != null);
+    assert.equal(early.at.length, 1);
+    assert.ok(Math.abs(early.at[0] - early.died) < 0.1, `${early.at[0]}, she fell at ${early.died}`);
+    assert.equal(late.at.length, 1);
   });
 });
