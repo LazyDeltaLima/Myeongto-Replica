@@ -47,7 +47,7 @@
 //   noTargetTurn(battle, unit) → AttackTurn | null (the child of the unit's attack group that takes the turn when the attack
 //                             finds no target, the unit staying in its attack state: ai.js startTurn — 遥's ShieldOnly bubble,
 //                             丰川祥子's RangedAlways note)
-//   skipEnemy(enemy) → bool (an enemy the unit never selects — targeting.js canTargetEnemy; 嵯峨 "不攻击重伤单位")
+//   skipEnemy(enemy, unit) → bool (an enemy the unit never selects — targeting.js canTargetEnemy; 嵯峨 "不攻击重伤单位")
 //   healThrough(healer, ally) → bool (a healer that selects and heals that ally through its 禁疗 — Battle
 //                             injuredAlliesInKeys, damage.js heal; 凯尔希 on her Mon3tr)
 //   hitsFn(battle, unit, info) → n (info: the hit's { isSkill, index, attackId, energy })

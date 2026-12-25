@@ -2681,8 +2681,8 @@
     `token_wisdel_birth_01_start` = 3) — 코드 변경 없이 `tokenBundle`이 찾는다. 이펙트 골든은 그 소환물들의 `born` 줄만 움직임.
     [화면 미확인]: 실제 판에서 그 소환물 배치 때 공식 시작 이펙트.
   - 溯光星源 S3: S3 모드의 LinkEnemy(`LockTargetAbility`)가 잠근 적들과 `_lineEffect` `halo2_skill_03_line_01` 하나를 든다(「被锁定的敌人会互相链接」) →
-    키트 `'link'` { ids } 계획: 목록을 차례로 잇는 선(`line: ['ids']`), 잠금이 바뀌면 새로, 스킬 끝까지(`life: 'skill'`). [추정: 선이 잠근 적을 차례로
-    지남 — 능력이 이펙트 하나를 들고 그 LineRenderer에 대상 자리를 넣음] S2의 끌어당김 `'link'`는 대체 그림 그대로.
+    키트 `'link'` { ids } 계획: 목록을 차례로 잇는 선(`line: ['ids']`), 잠금이 바뀌면 새로, 스킬 끝까지(`life: 'skill'`), 잠근 적이 둘보다
+    적으면 숨김(`LockTargetAbility.OnTick`: 이펙트 하나의 LineRenderer에 잠근 차례로 대상 자리를 넣음). S2의 끌어당김 `'link'`는 대체 그림 그대로.
   - 伊内丝 S3 회수: 서 있던 影哨(`projectile_chr_ines_guard`)가 멈추며 `_effectsWhenStop` `ines_skill_03_pullLabel_01`을 그 자리에 → `'beam'` 계획 첫 줄.
   - 다른 길로 옮긴 것: 空弦 S2 튕김 화살(`_replaceMainEffectWhenReach` `archet_skill_02_trail_02` — 튕기는 순간을 시뮬이 안 알림)·魔王 동료 위 치유
     오라(`cetsyr_heal` — 吟游者 재생 버프가 보이지 않는 버프) → 맞는·치유 순간 묶음. 남김: 焰影苇草 S2 불덩이 쿨다운 모습(`_coolDownEffect` — `'strike'`의

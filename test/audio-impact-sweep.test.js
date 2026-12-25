@@ -29,7 +29,6 @@ const REPEATED = Object.freeze({
   'chess_char_3_20_b': [9, 'strikes: 耶拉 S2\'s locked drones, one a hit'],
   'chess_char_4_03_b': [9, 'strikes: 耶拉 S2\'s locked drones, one a hit'],
   'act3autochess/chess_char_1_09_b': [10, 'strikes: 卡达 S2\'s locked drone, one a hit'],
-  'chess_char_6_16_b': [11, '溯光星源 S3\'s link damage: a buff\'s in the client (halo2_s_3_link_damage), no HIT — the kit does not say so yet (`k: []`, or `noCalc`)'],
   'char_1020_reed2 S2': [7, 'strikes: her fireballs, kd[1] p_imp_firespear_d (ON_PROJECTILE_HIT.projectile_chr_reed2_fire)'],
   // (澄闪 S1 / S2 were listed at 14 / 10: her skill drones' hits and 信标的愤怒's blasts took her own shot's impact on top of the sounds
   // their kit events carry. The kit puts `k: []` on both: none now)

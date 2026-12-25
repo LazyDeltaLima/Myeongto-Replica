@@ -237,12 +237,12 @@ export const KIT_OFFICIAL = {
   },
   // 溯光星源 S3 并流连锁 (2026-10-24, 묶음 S4): her S3 mode's LinkEnemy (a LockTargetAbility) holds the locked enemies and one
   // `_lineEffect` halo2_skill_03_line_01 through them — 「被锁定的敌人会互相链接」; the sim's 'link' { ids } as the locks change,
-  // until the skill ends [추정: the line runs through the locks in order — the ability keeps one effect whose LineRenderers
-  // take their places]. Her S2 'link' (the pulled pair) keeps its stand-in.
+  // until the skill ends: the line runs through the locks in order and hides while fewer than two are held
+  // (LockTargetAbility.OnTick). Her S2 'link' (the pulled pair) keeps its stand-in.
   link: {
-    halo2: cite('char_1047_halo2/Modes/S3/Body/GeneralAbilities/LinkEnemy', (o, c) => (c.skill === 2 ? { stop: ['halo2Link'], play: [
+    halo2: cite('char_1047_halo2/Modes/S3/Body/GeneralAbilities/LinkEnemy', (o, c) => (c.skill === 2 ? { stop: ['halo2Link'], play: Array.isArray(o.ids) && o.ids.length > 1 ? [
       { n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' },
-    ] } : null)),
+    ] : [] } : null)),
   },
   // 莎草 S2 临考发挥 (2026-10-24, 묶음 S2): the ally she locks as it starts ('buff' kind 'lock': `src` her, `id` the ally) —
   // papyrs_s_2[switch_mode]'s CreateBuffUseAbilitySelector puts papyrs_s_2[target] (papyrs_skill2_mark_01, ended with the skill) on it

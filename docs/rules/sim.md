@@ -4276,10 +4276,10 @@ upstream master `c9d804f4`·dev `06a92237` → master `f07b8965`·dev `71b2363f`
 
 ### 치우바이의 「빈틈 포착」은 맞힌 0.1초 뒤에 본다 (upstream `aa74f76a`)
 
-- 규칙: 치우바이(오퍼레이터)의 공격이 맞으면 「낙화」(모듈 첫 타 3초 속박 또는 확률 속박)를 먼저 걸고, 「빈틈 포착」의 정지·속박 확인과 추가 마법 피해는 0.1초 뒤(`battle.after`)에
+- 규칙: 치우바이(오퍼레이터)의 계산되는 피해마다 「낙화」(모듈 첫 타 3초 속박 또는 확률 속박)를 먼저 걸고, 「빈틈 포착」의 정지·속박 확인과 추가 마법 피해는 0.1초 뒤(`battle.after`)에
   한다. 그래서 같은 타격의 「낙화」 속박도 「빈틈 포착」을 부른다. 공격력은 그때 값(`kits/ops/op-qiubai.js`).
 - 근거: 공식 `qiubai_t_1`(모듈 `qiubai_e_002_t`) — 피해 계산 때 대상에 0.1초 버프를 걸고, 그 버프가 끝날 때 상태를 확인해 마법 피해를 준다.
-- 그대로 둔 것: 「빈틈 포착」을 부르는 것은 일반 공격 타격(`afterHit`)뿐이다. upstream은 모든 피해 계산으로 넓혔지만 그것은 상해 판정 커널(보류) 쪽이다.
+- 부르는 것: 일반 공격만이 아니라 그녀의 계산되는 모든 피해(2026-12-26, 「타격의 버프는 그 피해보다 먼저 붙는다」 치우바이). 추가 피해는 부가 대미지다(`diy.md` 「부가 대미지 되먹임」).
 - 테스트 `test/content/kits_alt_t6.test.js` 「仇白 入隙 checks 0.1 s after the hit」.
 
 ### 약점 대미지는 이론 피해로만 종류를 고른다 (upstream `aa74f76a` 3)
@@ -6370,6 +6370,20 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 미즈키(`char_437_mizuki`) 재능 1만 능력의 버프가 아니라 `BuffToCastTargets`다: 대상은 공격이 나가는 순간(ON_SPELL_ON) 체력이 낮은 순서로 정하고, 대상마다 공격 자신의 피해 뒤에 마법 피해(`mizuki_t_1`) → S2 속박·S3 기절 차례로 붙는다. 그래서 속박·기절은 피해 뒤가 맞다. 전에는 공격 피해 뒤의 체력으로 골라, 공격에 쓰러진 적 대신 다음 적이 맞았다.
   - 상태 하나가 아닌 버프(키가 따로인 감속, 확률, 스플래시 대상)는 프로필·스킬 공격의 `beforeEachHit`에서 붙인다(`ai.js resolveHit`: 맞는 대상마다 그 피해 바로 앞).
 - 재발 방지: `test/content/active_buffs_first.test.js`(위 스킬을 첫 타격의 계산 때 적의 능력치로, 엔진·맹약·키트의 상태는 그 타격 때 붙어 있는지로 본다), `test/content/items_act3_battle.test.js`(쓰러지는 적의 상태), `test/content/tokens_devices.test.js`(포탑).
+
+## 아스트젠 더 라이트체이서 S3의 잠금과 연결 피해 (2026-12-26, 공식 클라에서 확인)
+
+출처: 공식 클라 `LockTargetAbility.OnTick`·`_UpdateTargets`, `AdvancedSelectorWithTagAndBuffKey`, `Buff.OnTick`·`MarkFinish`, `Buff.OverrideGroup._DoUpdateInternal`, `PriorityQueue.Add`, `Nodes.FixedValueDamage`,
+프리팹 `char_1047_halo2`의 S3 모드, 버프 템플릿 `halo2_s_3_link`·`halo2_s_3_link_damage`. 코드 `server/sim/content/kits/ops/op-halo2.js` `updateLocks`·`pass`.
+
+- **잠금**: 아스트젠 더 라이트체이서(`char_1047_halo2`) S3 '병렬 연쇄'의 잠금은 공격이 아니라 S3 모드의 `LinkEnemy`가 한다. 스킬의 첫 틱부터 0.1초마다 범위 안에서 이미 잠근 적을 두고, 빈자리(`max_target`)를
+  공격 순서대로 채운다. 범위를 나가거나 고를 수 없게 된 적은 그때 놓는다. 공격은 그녀가 잠근 적만 고른다(`S3_Attack`의 선택기가 `halo2_s_3_link`를 봄): 프로필의 `skipEnemy(적, 유닛)`.
+- **연결 피해**: 잠긴 적이 받는 마법 피해면 누가 준 것이든(취소된 피해와 연결 피해 자신은 빼고) 그 공격값(저항 전, `originAtk`) × `atk_share`를, 그때 공격이 고를 수 있는 다른 잠긴 적에게 버프로 건다.
+  버프는 첫 발동을 기다리지 않아(`waitFirstTriggerInterval` 꺼짐) 그 적의 다음 버프 틱에 피해가 난다(0.1초 뒤가 아님). 출처 없는 마법 피해라 그녀의 피해 증가·관통은 안 들고, 받는 적의 저항·취약은 든다. 타격음도 없다.
+- **겹칠 때**: 한 적에게 여럿이 걸리면 같은 덮어쓰기 묶음이라 먼저 걸린 하나만 켜지지만, 그것이 피해를 주고 끝나며(`FinishBuff` `_updateOverrideMap`) 다음 것을 켜고, 같은 틱의 차례가 뒤에 오므로 모두 그 틱에 피해를 준다.
+- 남은 차이: 공식의 공격값은 계산 때 붙은 공격 배율(`AttackInfo.atkScale`)까지 든 것인데, 우리 엔진은 공격 배율과 피해 배율을 한 칸(`dmg.mul`)에 곱해 둘을 가르지 못한다. 연결 피해에는 그 칸을 뺀 `dmg.amount`만 넘긴다.
+- 연결선은 잠근 적이 둘 이상일 때만 보인다(`'link'` 사건의 `ids`, 잠금이 바뀔 때마다). 버프의 소리 `halo2:s3link`는 새로 잠근 적마다.
+- 재발 방지: `test/content/op_halo2_links.test.js`
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
 

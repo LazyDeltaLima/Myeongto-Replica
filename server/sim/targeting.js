@@ -98,7 +98,7 @@ export function staysStill(battle, e) {
 }
 
 /**
- * Can `attacker` (ally) target enemy `e` at all (ignoring range)? A profile's own exclusion `skipEnemy(e)` (a kit trait:
+ * Can `attacker` (ally) target enemy `e` at all (ignoring range)? A profile's own exclusion `skipEnemy(e, attacker)` (a kit trait:
  * 嵯峨 劝善 "嵯峨不攻击重伤单位") keeps such an enemy out of the unit's normal targets, the enemies it blocks
  * (blockedTargets) and the target condition of its skill triggers (they pass `unit.profile`).
  * @param {Unit | null | undefined} attacker @param {Unit} e @param {object | null} [prof]
@@ -113,7 +113,7 @@ export function canTargetEnemy(attacker, e, prof) {
   // an upstream community report of 2026-10-15) targets flyers while substituted (Unit.trait.doll, professions.js installDollkeeper)
   if (e.isFlying && !(profile && (profile.canHitFly || (profile.dollHitsFly && attacker && attacker.trait && /** @type {{ doll?: unknown }} */ (attacker.trait).doll)))) return false;
   if (profile && profile.groundOnly && e.isFlying) return false;
-  if (profile && typeof profile.skipEnemy === 'function' && profile.skipEnemy(e)) return false;
+  if (profile && typeof profile.skipEnemy === 'function' && profile.skipEnemy(e, attacker)) return false;
   return true;
 }
 

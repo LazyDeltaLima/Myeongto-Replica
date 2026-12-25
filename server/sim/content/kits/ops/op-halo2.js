@@ -3,11 +3,14 @@
 
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { bodyDist, bodyInRange } from '../../../body.js';
+import { TICK } from '../../../constants.js';
 import {
-  num, bv, tbb, moduleBb, live, ANY, enemiesIn, onDefaultSkill, selectedSkill, batOf, aura,
+  num, bv, tbb, moduleBb, live, ANY, enemiesIn, selectedSkill, batOf, aura,
 } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
+/** @import { Battle } from '../../../Battle.js' */
+/** @import { DamageIn } from '../../../damage.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { TalentRecord, RangeGrid } from '../../../../../shared/loadoutRecord.js' */
 
@@ -17,12 +20,38 @@ import {
 /** S2's link projectile projectile_chr_halo2_s2_link (HarpoonMovement `_speed`). */
 const LINK_SPEED = 1000;
 
+/** S3's LinkEnemy (LockTargetAbility): its `_interval`, and the modifier key of the damage a link passes on (never passed on again). */
+const LOCK_INTERVAL = 0.1, LINK_DAMAGE = 'halo2:linkDamage';
+
 /** @type {KitFn} */
 function halo2(bb, chess, def) {
   const t0 = tbb(def, 0), t1 = tbb(def, 1), mod = moduleBb(chess);
-  const isDef = onDefaultSkill(chess), sid = selectedSkill(chess, def);
+  const sid = selectedSkill(chess, def);
   const skillGrid = def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null;
   const n = Math.max(1, Math.floor(num(bb['attack@max_target'], 1))), share = num(bb['attack@atk_share']);
+  /** @param {Unit} unit */
+  const locksOf = (unit) => /** @type {Unit[]} */ (unit.mem.haloLocks ?? []);
+  /**
+   * S3's LinkEnemy (LockTargetAbility._UpdateTargets), every LOCK_INTERVAL from the skill's first tick, attack or none: the
+   * enemies of her range it holds (halo2_s_3_link) stay, the free places go to the others in the usual order (HATRED_DES),
+   * and one its selector no longer finds — out of the range, not to be selected — is let go.
+   * The 'link' event at each change: `ids` the locks in the order taken (the line runs through two or more), `k` the buff's
+   * sound for each new one.
+   * @param {Battle} battle @param {Unit} unit
+   */
+  const updateLocks = (battle, unit) => {
+    const inRange = battle.enemiesInKeys(unit.rangeKeys, unit, unit.profile), had = locksOf(unit);
+    const locks = had.filter((e) => inRange.includes(e)), kept = locks.length;
+    if (kept < n) {
+      const free = inRange.filter((e) => !locks.includes(e)), foes = free.filter((e) => !battle.isAllyTarget(e));
+      sortEnemyTargets(battle, unit, foes, null);
+      locks.push(...foes.concat(free.filter((e) => battle.isAllyTarget(e))).slice(0, n - kept));   // (an ally target last: ai.js)
+    }
+    if (locks.length === kept && kept === had.length) return;
+    unit.mem.haloLocks = locks;
+    const at = locks[0] ?? unit, k = locks.slice(kept).map(() => 'halo2:s3link');
+    battle.fx('link', { x: at.x, y: at.y, id: unit.id, ids: locks.map((e) => e.id), ...(k.length ? { k } : null) });
+  };
   /** @param {Unit} unit */
   const slug = (unit) => unit.profile?.onHitStatus?.key === 'sluggish' ? num(unit.profile.onHitStatus.duration) : 0;
   /** @type {Record<string, KitSkill>} */
@@ -91,7 +120,15 @@ function halo2(bb, chess, def) {
         kind: 'duration',
         mods: { atkPct: num(bb.atk), batPct: batOf(bb.base_attack_time, def) },
         targeting: { maxTargets: n, ...(skillGrid ? { rangeGrid: skillGrid } : {}) },
-        onStart({ unit }) { unit.mem.haloLocks = []; unit.mem.haloHeard = []; },
+        // S3_Attack's selector takes only the enemies that hold her halo2_s_3_link
+        attack: { skipEnemy: (/** @type {Unit} */ e, /** @type {Unit} */ unit) => !locksOf(unit).includes(e) },
+        onStart({ unit }) { unit.mem.haloLocks = []; unit.mem.haloLockIn = 0; },
+        onTick({ battle, unit, dt }) {
+          unit.mem.haloLockIn = num(unit.mem.haloLockIn) - num(dt, TICK);
+          if (num(unit.mem.haloLockIn) > 1e-9) return;
+          unit.mem.haloLockIn = LOCK_INTERVAL;
+          updateLocks(battle, unit);
+        },
         onEnd({ unit }) { unit.mem.haloLocks = []; },
       },
     },
@@ -107,36 +144,27 @@ function halo2(bb, chess, def) {
       }, { owner: unit });
     },
     talents: [
-      { install(battle, unit) { // S3: persistent locks + damage transfer between linked targets
-        if (!isDef) return;
-        battle.on('beforeAttack', (/** @type {{ attacker: Unit, targets: Unit[] }} */ ctx) => {
-          if (ctx.attacker !== unit || !unit.skill?.active) return;
-          const valid = (/** @type {Unit | null | undefined} */ e) => e && e.alive && canTargetEnemy(unit, e, ANY) && bodyInRange(e, unit.rangeKeySet);
-          const keep = (unit.mem.haloLocks || []).filter(valid);
-          for (const e of ctx.targets) if (keep.length < n && !keep.includes(e)) keep.push(e);
-          ctx.targets = keep.slice(0, n);
-          const fresh = ctx.targets.some((e) => !(unit.mem.haloLocks || []).includes(e));
-          unit.mem.haloLocks = ctx.targets.slice();
-          if (fresh && ctx.targets.length > 1) {
-            // (2026-10-29) `k`: halo2_s_3's audioSignal (ON_BUFF_START) once for each enemy newly linked in this run of S3
-            const ids = ctx.targets.map((e) => e.id), heard = /** @type {unknown[]} */ (unit.mem.haloHeard ??= []);
-            const k = [];
-            if (unit.def?.skill?.index === 2) for (const id of ids) if (!heard.includes(id)) { heard.push(id); k.push('halo2:s3link'); }
-            battle.fx('link', { x: ctx.targets[0].x, y: ctx.targets[0].y, id: unit.id, ids, ...(k.length ? { k } : null) });
+      { install(battle, unit) { // S3: what a locked enemy takes passes to the others
+        if (sid !== 'skchr_halo2_3' || !(share > 0)) return;
+        // halo2_s_3_link (ON_APPLYING_MODIFIER): arts damage of any source that is not cancelled, a link's own left out → the
+        // damage's attack value (`originAtk`, before RES) × atk_share as a buff halo2_s_3_link_damage on each other enemy
+        // S3_Attack selects now. The buff's one trigger does not wait (`waitFirstTriggerInterval` off): the enemy's next buff
+        // tick, sourceless arts damage. Several share one override group, but each finishes with `_updateOverrideMap`, which turns
+        // the next one on within the same tick: every one of them deals its damage.
+        const pass = (/** @type {{ target: Unit, dmg: DamageIn | null }} */ { target, dmg }) => {
+          const locks = locksOf(unit);
+          if (locks.length < 2 || !unit.skill?.active || dmg?.type !== 'arts' || dmg.tags.includes(LINK_DAMAGE) || !locks.includes(target)) return;
+          const amount = dmg.amount * share;
+          for (const o of locks) {
+            if (o === target || !canTargetEnemy(unit, o, ANY) || !bodyInRange(o, unit.rangeKeySet)) continue;
+            battle.addBuff(o, { key: LINK_DAMAGE, duration: TICK, refresh: 'independent', maxStacks: Infinity, source: unit, onTick: () => {
+              battle.dealDamage(unit, o, { amount, type: 'arts', sourceless: true, tags: [LINK_DAMAGE], k: [] });
+            } });
           }
-        }, { owner: unit });
-        battle.on('hit', (ctx) => {
-          const locks = unit.mem.haloLocks;
-          if (!(share > 0) || !unit.skill?.active || !locks || locks.length < 2 || ctx.dmg.type !== 'arts' || ctx.dmg.tags.includes('link')) return;
-          if (!locks.includes(ctx.target) || unit.mem.haloLinking) return;
-          // re-entrancy guard: a transferred hit (or anything it causes, e.g. enemy damage sharing) never re-links
-          unit.mem.haloLinking = true;
-          try {
-            for (const o of locks) if (o !== ctx.target && o.alive) {
-              battle.dealDamage(ctx.source ?? unit, o, { amount: ctx.dmg.amount * share, type: 'arts', canDodge: false, isSkill: true, tags: ['skill', 'link'] });
-            }
-          } finally { unit.mem.haloLinking = false; }
-        }, { owner: unit });
+        };
+        battle.on('takeDamage', pass, { owner: unit });
+        // (a 频次 unit's hit has no 'takeDamage')
+        battle.on('damaged', (c) => { if (c.target.s.flags.hitCount || c.target.s.flags.hitCountArts) pass(c); }, { owner: unit });
       } },
       { install(battle, unit) { // 数据建模 (+ module ATK at max stacks)
         const as = num(t0.attack_speed), max = Math.max(1, Math.floor(num(t0.max_stack_cnt, 18))), fullAtk = num(mod.atk);

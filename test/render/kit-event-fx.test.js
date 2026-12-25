@@ -481,8 +481,7 @@ test('the kits send what the rules read', () => {
     ['op-ebnhlz.js', /speed: namedRec\(unit, nk\)\.speed[^\n]*espeed: namedRec\(unit, ek\)\.speed/],
     ['op-morphs.js', /flight, speed, k: 'morphs:rush' \}/], ['op-mcnist.js', /battle\.fx\('charge', \{[^}]*speed: shot\.speed, delay,/],
   ]) assert.match(src(f), re, `${f}: the event carries its projectile record's speed`);
-  assert.match(src('op-halo2.js'), /battle\.fx\('link', \{ x: ctx\.targets\[0\]\.x, y: ctx\.targets\[0\]\.y, id: unit\.id, ids, \.\.\.\(k\.length \? \{ k \} : null\) \}\)/);
-  assert.match(src('op-halo2.js'), /if \(unit\.def\?\.skill\?\.index === 2\) for \(const id of ids\) if \(!heard\.includes\(id\)\) \{ heard\.push\(id\); k\.push\('halo2:s3link'\); \}/);
+  assert.match(src('op-halo2.js'), /const at = locks\[0\] \?\? unit, k = locks\.slice\(kept\)\.map\(\(\) => 'halo2:s3link'\);\s+battle\.fx\('link', \{ x: at\.x, y: at\.y, id: unit\.id, ids: locks\.map\(\(e\) => e\.id\), \.\.\.\(k\.length \? \{ k \} : null\) \}\)/);
   assert.match(src('op-ines.js'), /const ax = from\.x, ay = from\.y[\s\S]*battle\.fx\('beam', \{ x: ax, y: ay, /);
 });
 
@@ -512,6 +511,8 @@ test('溯光星源 S3 and 伊内丝 S3 (2026-10-24, 묶음 S4): one line through
   const l = kitOfficialPlan('link', { id: 3, ids: [7, 8] }, 'halo2', { skill: 2 });
   assert.deepEqual(l.stop, ['halo2Link']);
   assert.deepEqual(l.play, [{ n: 'halo2_skill_03_line_01', line: ['ids'], tag: 'halo2Link', life: 'skill' }]);
+  // one lock left: the line hides until there are two (LockTargetAbility.OnTick)
+  assert.deepEqual(kitOfficialPlan('link', { id: 3, ids: [7] }, 'halo2', { skill: 2 }), { ...l, play: [] });
   assert.equal(kitOperator({ id: 3, ids: [7, 8] }, 'link'), 3);
   assert.equal(kitOfficialPlan('link', { id: 3, ids: [7, 8] }, 'halo2', { skill: 1 }), null, 'her S2 pull keeps its stand-in');
   assert.deepEqual(kitOfficialPlan('beam', { id: 3, x: 1, y: 2, tx: 4, ty: 2, speed: 10 }, 'ines').play[0], { n: 'ines_skill_03_pullLabel_01', on: 'point', life: 'once' });

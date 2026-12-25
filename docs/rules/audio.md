@@ -966,7 +966,7 @@
     → 휘두름마다(`MainAttack`과 달리 `AimEff`에는 `_waitForAttackEvent`가 없어 시전 순간에 붙음, 공식 클라에서 확인). `WISDEL_S3_BOMB_EFF`는 그 신호를 내는 곳이 EN 클라 캐릭터·스킬·투사체
     프리팹과 버프 템플릿에 없다 — 안 냄.
   - 아스트젠 더 라이트체이서(오퍼레이터) S3: `LinkEnemy`가 적을 하나 더 연결할 때마다 `halo2_s_3_link`(audioSignal 같은 이름, `p_imp_strbsvrmk_s`) →
-    S3 fx `link`의 `ids` 중 이번 스킬에서 처음인 적마다(키트 `op-halo2.js`의 `link` `k`). `_lineAudio` `halo2_line_appear`는 뱅크가 없다.
+    S3 fx `link`에서 새로 잠근 적마다(키트 `op-halo2.js`의 `link` `k`). `_lineAudio` `halo2_line_appear`는 뱅크가 없다.
   - 엑시아 더 뉴 커버넌트(오퍼레이터) 재능 「화력 무전」: `TalentBomb` 폭격 `projectile_chr_angel2_t1` REACH `p_imp_tlsrhgns_n` → 폭격이 터지는 fx
     `airstrike`(`tgt` 있음; S3의 토큰 사격은 `signal`).
   - 클레멘티아(선발, CN 클라 버프 템플릿·투사체 프리팹): S2 켜질 때 `clemnt_s2[emit_projectile]`가 객차 `…_clemnt_s2_lr`(좌우 방향)/`_ud`를 쏘고

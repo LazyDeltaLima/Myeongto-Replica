@@ -1257,7 +1257,7 @@ test('溯光星源: 能源解析 fragile 10 % → 14 % after 7 s; S3 links 2 tar
   const t0 = h.b.time;
   h.run(3);
   const direct = h.dmg.filter((d) => d.src === u.id && d.attack && d.t > t0);
-  const link = h.dmg.filter((d) => d.tags.includes('link') && d.t > t0);
+  const link = h.dmg.filter((d) => d.tags.includes('halo2:linkDamage') && d.t > t0);
   assert.ok(link.length > 0, 'linked transfer');
   assert.ok(near(link[0].amount, direct[0].amount * bb['attack@atk_share'], 1e-2), `share ${link[0].amount} vs ${direct[0].amount}`);
   checkInvariants(h.b);
