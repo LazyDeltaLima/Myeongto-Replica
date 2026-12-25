@@ -3211,7 +3211,7 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     키트(`chess_char_2_07`)와 같다. 공식 클라에서 확인(2026-12-03): 모듈 부품 프리팹 `gvial2_equip_1_1~3_p1`(`[uc]equips`)이
     버프 `gvial2_trait[e_002]`를 템플릿 `attacker_trait[e_002]`(유령상어 `ghost_trait[e_002]`와 같은 템플릿)로 그녀에게 붙이고, 그
     템플릿은 피해 계산(ON_CALCULATE_DAMAGE)에서 대상의 `CheckBlocked`(`_checkBlockedBySource`·`_checkBlockedBySourceToken` 거짓)
-    뒤 `AtkScaleUp atk_scale` — 누가 막았는지 보지 않는다. 그녀의 피해는 모두 공격이다(S3 출혈은 자기 HP 감소). 재발 방지:
+    뒤 `AtkScaleUp atk_scale` — 누가 막았는지 보지 않는다. 공격이 아닌 피해(장비의 추가 피해)에도 걸린다(S3 출혈은 자기 HP 감소). 재발 방지:
     test/content/kits_t5.test.js 「elite modules: … ×1.1 vs blocked (号角/百炼嘉维尔)」(다른 오퍼레이터가 막은 적에도 ×1.1).
   - 예라그 S2 「마음 가는 대로」의 풀린 드론: 대상마다의 특성 상승을 이어받는 보이는 키트(숨은 키트는 드론마다 처음 배율로 다시
     시작했다 — 둘 다 근거 없는 모델이라 하나를 남김, 키트 주석의 추정 표시 그대로).
@@ -6153,7 +6153,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   피해 종류, 위셔델 S1 소리, Stormeye 대역 S3 추가 피해 대상, 트라고디아(`phatm2_t_1` `_additiveActiveBuffs`)·비르투오사 S2(`cello_s_2[attack]`
   ON_OUTPUT_DAMAGE)의 원소 손상. 그래서 이 둘과 오올헤약 띄움에 추정으로 적었던 「피한 타격에도 실렸다」는 공식 클라로 확인됐다. 굼 재능의 기절은 전에 HP에 닿은 타격만
   따랐으나(`'damaged'`) `critical_stun`이 피해 전 CreateBuff라 이제 피하거나 취소된 타격·무적·수면 대상에도 붙는다.
-- 단지 않은 것: 피해 배율만 바꾸는 출처 쪽 처리기(취소된 피해에서 남는 것이 없음), 받는 쪽 `hit` 처리기(위 받는 쪽 계산), 공식 그래프를 가리지
+- 단지 않은 것: 피해 배율만 바꾸는 출처 쪽 처리기(취소된 피해에서 남는 것이 없음)(공격 배율은 공격값을 넘겨받는 효과가 읽으므로 단다 — 「공격 배율과 피해 배율」), 받는 쪽 `hit` 처리기(위 받는 쪽 계산), 공식 그래프를 가리지
   못한 것(메테오라이트 재능 버프를 푸는 때 `op-meteo.js`, 비비아나 촛불 재계산 — 남는 것 없음).
 - 장비·맹약·주둔·밴드(2026-12-14, 버프 템플릿으로 가림 — 공식 클라에서 확인). ON_OUTPUT_MODIFIER·ON_OUTPUT_DAMAGE는 대상 `OnTakeDamage`의 무적·수면·회피
   취소보다 먼저 돌므로, 그 그래프의 FilterDamageModifer `_filterModifierCancelled`는 그 전에 취소된 피해만 거른다 — 회피된 타격과 무적·수면 대상을 친 타격은
@@ -6441,6 +6441,7 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **규칙**: 버프가 피해를 키우거나 줄이는 자리는 그 노드가 도는 사건으로 갈린다. 계산 사건(ON_CALCULATE_DAMAGE·ON_BEING_CALCULATE_DAMAGE)의 `AtkScaleUp`(곱함)·`AtkAdditionUpBeforeCalcDamage`(더함)는 **공격값**을 바꾼다: 방어력·마법 저항 앞이고, 피해의 `originAtk`에 든다. 그 뒤 사건(ON_OUTPUT_DAMAGE·ON_TAKE_DAMAGE·ON_APPLYING_MODIFIER 등)의 `DamageScale`·`ModifierScaleUp`·`DamageScaleBaseOnDistance`와 `BlockDamage`는 **셈이 끝난 피해**를 바꾼다: `originAtk`에는 안 든다. 근거: `BattleFormula.CalculateDamage`, `AttackInfo.GetFinalAtk`, `BattleUtil.CalculateDamageBySource`.
 - **구현**: `hit` 훅에서 앞의 것은 `dmg.amount`(`noCalc` 피해는 건너뜀), 뒤의 것은 `dmg.mul`(`server/sim/damage.js makeDamageInfo`). 공격값을 넘겨받는 효과(아스트젠 더 라이트체이서 S3의 연결 피해, 장비 페가수스의 랜스·페가수스의 영광)는 `dmg.amount`를 읽는다. 두 장비는 모든 공격 배율 뒤에 읽는다(`items/shared.js ORIGIN_ATK_PRIORITY`).
 - 붉은 숫자의 예상 피해는 계산 사건의 공격 배율을 뺀 `dmg.baseAmount`로 셈한다.
+- 템플릿에 피해를 거르는 노드(`FilterAbilityFamily` 등)가 없으면 배율은 공격만이 아니라 그 유닛의 피해 전부에 걸린다(장비·맹약의 추가 피해, 글래디아 S3 회오리). 공격 배율은 취소된 타격에서도 돌므로 `calc`로 단다. 끌기 피해(`DamageByDistance`)는 출처 없이 계산해 공격 배율이 안 걸린다.
 - 재발 방지: `test/content/attack_multiplier.test.js`
 
 ## 임계의 유물 (2026-12-23, 관리자 결정 2026-12-13 ~ 2026-12-23, 공개 전)
