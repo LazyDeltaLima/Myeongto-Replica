@@ -303,7 +303,7 @@ export default {
             m.headb2HamxMul = hamx(1 + battle.foesInRadius(t.x, t.y, unit.profile?.splashRadius || 1, true).filter((e) => e !== t && !e.isFlying).length);
           }
           d.amount *= m.headb2HamxMul ?? 1;
-        }, { owner: unit, priority: 5 });
+        }, { owner: unit, priority: 5, calc: true }); // headb2_e_002_trait ON_CALCULATE_DAMAGE
       },
     };
   },

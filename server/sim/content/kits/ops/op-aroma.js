@@ -46,7 +46,7 @@ export default withDefaults({
         unit.mem.bubbled = new Set(); // the enemies she marked
         battle.on('hit', (c) => {
           const e = c.target;
-          if (c.source !== unit || !c.dmg.isAttack || e.side !== 'enemy' || e.findBuff(AROMA_MARK)) return;
+          if (c.source !== unit || e.side !== 'enemy' || e.findBuff(AROMA_MARK)) return;   // (her first damage of any kind: the graph filters none)
           battle.addBuff(e, { key: AROMA_MARK, source: unit });
           unit.mem.bubbled.add(e.id);
           c.dmg.mul *= num(t0.damage_scale, 1.1);
@@ -82,7 +82,7 @@ export default withDefaults({
         if (ds > 0) {
           const lo = num(tb.min_dist, 0), hi = num(tb.max_dist, 4);
           battle.on('hit', (c) => {
-            if (c.source !== unit || !c.dmg.isAttack) return;
+            if (c.source !== unit) return;
             const d = hypot(c.target.x - unit.x, c.target.y - unit.y);
             c.dmg.mul *= 1 + ds * Math.max(0, Math.min(1, (d - lo) / Math.max(1e-6, hi - lo)));
           }, { owner: unit });

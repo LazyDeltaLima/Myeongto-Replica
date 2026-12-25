@@ -67,9 +67,9 @@ export default withDefaults({
         // module CEN-X (elite): ATK ×1.1 against blocked enemies — blocked by anyone. Checked in the official client: the
         // module part (`gvial2_equip_1_*_p1`) attaches `gvial2_trait[e_002]` from the template `attacker_trait[e_002]` (as
         // 幽灵鲨's CEN-X, chess_char_2_07): ON_CALCULATE_DAMAGE → CheckBlocked on the target with `_checkBlockedBySource` false
-        // → AtkScaleUp `atk_scale`. (All her damage is attacks; S3's bleed is HP loss on herself.)
+        // → AtkScaleUp `atk_scale`, whatever the damage. (S3's bleed is HP loss on herself.)
         const s = num(tb.atk_scale, 0);
-        if (s > 0) battle.on('hit', (c) => { if (c.source === unit && c.dmg.isAttack && c.target.blockedBy) c.dmg.mul *= s; }, { owner: unit });
+        if (s > 0) battle.on('hit', (c) => { if (c.source === unit && !c.dmg.noCalc && c.target.blockedBy) c.dmg.amount *= s; }, { owner: unit, calc: true });
         const yr = num(tb.hp_ratio, 0), yd = num(tb.damage_resistance, 0); // module CEN-Y: 生命值高于50%时受到的物理伤害降低20%
         if (yr > 0 && yd > 0) battle.on('hit', (c) => { if (c.target === unit && c.dmg.type === 'phys' && unit.hpRatio > yr) c.dmg.mul *= 1 - yd; }, { owner: unit });
         if (!S3) return;

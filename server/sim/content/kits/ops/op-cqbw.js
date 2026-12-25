@@ -345,7 +345,7 @@ export default {
             const t = ctx.target;
             if (ctx.source !== unit || !t || t.side !== 'enemy' || !t.blockedBy || ctx.dmg.type === 'element' || ctx.dmg.noCalc) return;
             ctx.dmg.amount *= blocked;
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // cqbw_e_dmg ON_CALCULATE_DAMAGE
         }
         // ART-Y: 攻击时无视敌人100点的防御力
         statBuff(battle, unit, 'trait:cqbw:pierce', { defIgnoreFlat: num(tb.def_penetrate_fixed) });

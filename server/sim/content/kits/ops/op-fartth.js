@@ -96,7 +96,7 @@ export default withDefaults({
         }
         const ds = num(tb.damage_scale, 0), lo = num(tb.min_dist, 1), hi = num(tb.max_dist, 4.5);
         battle.on('hit', (c) => {
-          if (c.source !== unit || !c.dmg.isAttack) return;
+          if (c.source !== unit) return;   // fartth_s_3[damagescale] / fartth_e_trait ON_OUTPUT_DAMAGE: every damage of hers
           if (S3 && skillActive(unit) && unit.baseRangeKeys && !bodyInRange(c.target, unit.baseRangeKeys)) c.dmg.mul *= num(bb.damage_scale, 1.25);
           if (ds > 0) { const d = hypot(c.target.x - unit.x, c.target.y - unit.y); c.dmg.mul *= 1 + ds * Math.max(0, Math.min(1, (d - lo) / Math.max(1e-6, hi - lo))); }
         }, { owner: unit });

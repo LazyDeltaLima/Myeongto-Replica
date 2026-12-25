@@ -57,7 +57,7 @@ export default {
         const ds = num(tb.damage_scale), lo = num(tb.min_dist, 1), hi = num(tb.max_dist, 4.5);
         if (!(ds > 0)) return;
         battle.on('hit', (c) => {
-          if (c.source !== unit || !c.dmg?.isAttack) return;
+          if (c.source !== unit) return;   // cuttle_e_trait ON_OUTPUT_DAMAGE: every damage of hers
           const d = hypot(c.target.x - unit.x, c.target.y - unit.y);
           c.dmg.mul *= 1 + ds * Math.max(0, Math.min(1, (d - lo) / Math.max(1e-6, hi - lo)));
         }, { owner: unit });

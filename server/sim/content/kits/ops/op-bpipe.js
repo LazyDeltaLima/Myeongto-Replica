@@ -32,24 +32,24 @@ export default withDefaults({
       install(battle, unit) {
         const hr = num(tb.hp_ratio, 0), sc = num(tb.atk_scale, 0);
         if (!(hr > 0) || !(sc > 0)) return;
-        battle.on('hit', (c) => { // 攻击力提升至115% (before mitigation)
-          if (c.source === unit && c.dmg.isAttack && c.target.side === 'enemy' && c.target.hpRatio < hr) c.dmg.amount *= sc;
-        }, { owner: unit });
+        battle.on('hit', (c) => { // 攻击力提升至115% (before mitigation): bpipe_e_003_tr ON_CALCULATE_DAMAGE, FilterByTargetHpRatio LE
+          if (c.source === unit && !c.dmg.noCalc && c.target.side === 'enemy' && c.target.hpRatio <= hr) c.dmg.amount *= sc;
+        }, { owner: unit, calc: true });
       },
       talents: [
         { install(battle, unit) { // 精密填弹
           // client bpipe_t_1 (2026-10-16 check): on each damage she calculates (ON_CALCULATE_DAMAGE — every hit of an attack,
-          // S2's two and S3's three each roll) `prob` → that hit ×atk_scale (AtkScaleUp) and SplashDamage: her
-          // attack's own selector finds one more enemy (the hit target excluded) and takes a physical NORMAL-attack hit of her
-          // attack's scale ×atk_scale, its blackboard `effect` bpipe_attack_02_hit created on it (render/fx/kitofficial.js
+          // S2's two and S3's three each roll, an item's or a bond's added damage too) `prob` → that hit ×atk_scale (AtkScaleUp) and
+          // SplashDamage: her attack's own selector finds one more enemy (the hit target excluded) and takes a physical NORMAL-attack
+          // hit of her ATK × her attack's scale ×atk_scale (whatever damage rolled), its blackboard `effect` bpipe_attack_02_hit created on it (render/fx/kitofficial.js
           // 'talent' splash). Not an attack target: no 'atk' to it, no normal hit effect (`avoid_dup_trigger_lock`: the splash
           // does not roll again).
           let busy = false;
           battle.on('hit', (c) => {
-            if (busy || c.source !== unit || !c.dmg.isAttack || c.target.side !== 'enemy' || !battle.rng.chance(num(t0.prob, 0.25))) return;
-            const sc = num(t0.atk_scale, 1.3), amount = c.dmg.amount;
-            c.dmg.mul *= sc;
+            if (busy || c.source !== unit || c.dmg.noCalc || c.target.side !== 'enemy' || !battle.rng.chance(num(t0.prob, 0.25))) return;
             const prof = battle.effectiveProfile(unit);
+            const sc = num(t0.atk_scale, 1.3), amount = c.dmg.isAttack ? c.dmg.amount : unit.s.atk * unit.s.atkScaleMul * (prof?.atkScale ?? 1);
+            c.dmg.amount *= sc;
             const extra = battle.enemiesInKeys(unit.rangeKeys, unit, prof).filter((e) => e !== c.target && e.alive);
             sortEnemyTargets(battle, unit, extra, prof?.priority ?? null);
             const e = extra[0];

@@ -16,14 +16,14 @@
 // - Module CRU-X 新的生活: trait "受到的治疗效果提升20%" (trait bb heal_scale; equip_heal_scale_up): healingTakenMul ×heal_scale —
 //   his own S1 / S3 heals included. Stage 3: 余火之氅 31 % and 物理伤害 +10 % (below).
 // - Module CRU-Y 笔迹: trait "对被阻挡的敌人伤害提升至110%" (trait bb damage_scale; hodrer_e_003_tr: ON_OUTPUT_DAMAGE, CheckBlocked
-//   by the buff's source — him): ×damage_scale (a damage multiplier) on every damage of his on an enemy HE blocks. Stage 3:
+//   without `_checkBlockedBySource`: by anyone): ×damage_scale (a damage multiplier) on every damage of his on a blocked enemy. Stage 3:
 //   及锋而试 130 % / 160 % and its first-hit stun (below).
 // - T1 及锋而试 "攻击敌人时攻击力提升至110%，若目标处于晕眩、束缚则改为提升至140%" (atk_scale_2 / atk_scale; hodrer_t_1:
-//   ON_CALCULATE_DAMAGE, abnormal flags STUNNED / UNMOVABLE → AtkScaleUp): each damage instance of his attacks ×atk_scale_2, or
+//   ON_CALCULATE_DAMAGE, abnormal flags STUNNED / UNMOVABLE → AtkScaleUp): each damage calculated from him ×atk_scale_2, or
 //   ×atk_scale on a target under a 晕眩 or 束缚 status (冻结 is neither) — an ATK scale, before DEF. PRTS 备注 "本天赋于每次攻击的
 //   附加效果后、计算伤害前判断并生效": the attack's riders come first, in the same `hit` step — S2's stun and S3's stun roll (the
 //   attacks' `_activeBuffs`), then CRU-Y stage 3's "且对阻挡的敌人首次造成伤害时对其造成2.5秒晕眩效果" (hodrer_e_003_t, event
-//   priority 2000 — before 及锋而试: an enemy he blocks without his mark gets it and stuns `stun` s; the marks are derived from
+//   priority 2000 — before 及锋而试: a blocked enemy (by anyone, as the trait) without his mark gets it and stuns `stun` s; the marks are derived from
 //   the module talent's buff, so they go when he leaves the field and a redeployed 赫德雷 stuns anew) — so a hit that stuns
 //   counts as on a stunned target; a rider lands when the hit is then dodged (checked against the official client: the attack
 //   ability attaches its `_activeBuffs` to each target before it runs the damage action, the stun buffs are not
@@ -140,13 +140,13 @@ export default {
           battle.on('deploy', (c) => { if (c.unit === unit) stunnedOnce = new WeakSet(); }, { owner: unit });
           battle.on('hit', (c) => {
             const d = c.dmg, e = c.target;
-            if (c.source !== unit || !d.isAttack || d.cancel || !e || e.side !== 'enemy') return;
-            const sk = unit.skill;
+            if (c.source !== unit || d.noCalc || d.cancel || !e || e.side !== 'enemy') return;
+            const sk = d.isAttack ? unit.skill : null;   // (the skills' stuns ride his attacks: `_activeBuffs`)
             if (sk?.active && sk.id === S2) battle.applyStatus(e, 'stun', { duration: num(b2['attack@stun']), source: unit });
             if (sk?.active && sk.id === S3 && e.alive && battle.rng.chance(num(b3['attack@buff_prob']))) {
               battle.applyStatus(e, 'stun', { duration: num(b3['attack@stun']), source: unit });
             }
-            if (firstStun > 0 && e.alive && e.blockedBy === unit && !stunnedOnce.has(e)) {
+            if (firstStun > 0 && e.alive && e.blockedBy && !stunnedOnce.has(e)) {
               stunnedOnce.add(e);
               battle.applyStatus(e, 'stun', { duration: firstStun, source: unit });
             }
@@ -172,11 +172,11 @@ export default {
       install(battle, unit) {
         // CRU-X: 受到的治疗效果提升20%
         statBuff(battle, unit, 'trait:hodrer:heal', { healingTakenMul: num(tb.heal_scale, 1) });
-        // CRU-Y: 对被（自身）阻挡的敌人伤害提升至110%
+        // CRU-Y: 对被阻挡的敌人伤害提升至110% (blocked by anyone)
         const vs = num(tb.damage_scale, 1);
         if (vs !== 1) {
           battle.on('hit', (c) => {
-            if (c.source === unit && c.target && c.target.side === 'enemy' && c.target.blockedBy === unit) c.dmg.mul *= vs;
+            if (c.source === unit && c.target && c.target.side === 'enemy' && c.target.blockedBy) c.dmg.mul *= vs;
           }, { owner: unit });
         }
         // S2's passive part: 攻击力+16% while 余烬重荷 is his skill

@@ -118,7 +118,7 @@ test('trait + T1 及锋而试: every attack hits all he blocks; ×1.1, ×1.4 on 
   done(h);
 });
 
-test('CRU-Y ×1.1 on the enemies he blocks (stage 1), not on others; no first-hit stun (that is stage 3, not in 规程)', () => {
+test('CRU-Y ×1.1 on blocked enemies (stage 1), whoever blocks them; no first-hit stun (that is stage 3, not in 规程)', () => {
   for (const f of FORMS_ALL) {
     const [id, mod] = f;
     const { h, u } = field({ id, mod, skill: 0, row: 9, col: 5, noSp: true });
@@ -143,7 +143,7 @@ test('CRU-Y ×1.1 on the enemies he blocks (stage 1), not on others; no first-hi
     }
     done(h);
   }
-  // an enemy another operator blocks: no CRU-Y ×1.1 (hodrer_e_003_tr: CheckBlocked by him)
+  // an enemy another operator blocks: CRU-Y ×1.1 too (hodrer_e_003_tr / hodrer_e_003_t: CheckBlocked without `_checkBlockedBySource`)
   {
     const { h, u } = field({ id: B, mod: CRUY, skill: 0, noSp: true, others: [{ uid: 2, chessId: 'chess_char_1_02_a', row: 10, col: 6 }] });
     const e = h.spawn('enemy_dummy', { pos: [10, 6] });
@@ -151,7 +151,7 @@ test('CRU-Y ×1.1 on the enemies he blocks (stage 1), not on others; no first-hi
     const n = atkHits(h, u).length;
     h.runUntil(() => atkHits(h, u).filter((c) => c.target === e).length > 0 && atkHits(h, u).length > n, 6);
     const c = atkHits(h, u).filter((x) => x.target === e).pop();
-    approx(c.amount, u.s.atk * t0Of(u).atk_scale_2, `×${t0Of(u).atk_scale_2} only`);
+    approx(c.amount, u.s.atk * t0Of(u).atk_scale_2 * 1.1, 'CRU-Y ×1.1');
     done(h);
   }
 });

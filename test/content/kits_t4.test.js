@@ -461,7 +461,7 @@ test('歌蕾蒂娅 S3: binds the farthest target, tornado pulses 85 % ATK arts e
   h.run(1.8);   // the closing FinalAttack's 捕网 (its OnAttack, 0.367 s; 0.3 s to the net's place, then 1 s to her)
   const pulses = dmgBy(h, u, (c) => c.dmg?.tags?.includes('tornado') && c.target === far);
   assert.equal(pulses.length, Math.floor((D(id).skill.duration - 0.1) / bb.interval + 1e-9) + 1, 'one pulse as it forms, then every 1.5 s');
-  approx(pulses[0].amount, u.s.atk * bb.atk_scale, 1e-6);
+  approx(pulses[0].amount, u.s.atk * bb.atk_scale * t1.atk_scale, 1e-6, 'the tornado is calculated from her: ×1.3 too (glady_t_2)');
   assert.ok(far.x < x0 - 0.3, 'pulled towards her at the end');
   checkInvariants(h.b);
 });

@@ -145,8 +145,8 @@ export default {
             if (s.length) ctx.targets = [s[0], ...ctx.targets.filter((/** @type {Unit} */ t) => t !== s[0])].slice(0, Math.max(1, ctx.targets.length));
           }, { owner: unit });
           battle.on('hit', (ctx) => {
-            if (ctx.source === unit && ctx.target.side === 'enemy' && ctx.target.s.flags.sleep) ctx.dmg.mul *= mercy;
-          }, { owner: unit });
+            if (ctx.source === unit && !ctx.dmg.noCalc && ctx.target.side === 'enemy' && ctx.target.s.flags.sleep) ctx.dmg.amount *= mercy;
+          }, { owner: unit, calc: true }); // blemsh_t_2 ON_CALCULATE_DAMAGE: AtkScaleUp
           // (a lone sleeper is found by the engine's own target search: `trait.hitSleep` makes sleepers targetable
           // and damageable for her only)
         } },
