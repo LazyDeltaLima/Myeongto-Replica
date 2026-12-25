@@ -121,7 +121,7 @@ const TABLE = {
     rogue_1_relic_q27: [N_('骑士戒律·新编'), TEXT.SPENT_ASPD, { funds: 3, aspd: 5 }],
     rogue_2_relic_fight_139: [N_('疗养特供卡'), TEXT.DEPLOY_ASPD, { t: 10, aspd: 70 }],
     rogue_1_relic_m06: [N_('眼熟的雕像'), N_('敌人攻击速度-{aspd}'), { aspd: 15 }],
-    rogue_3_relic_book_6: [N_('残弩-连珠'), N_('场上每有1名远程干员，所有我方单位攻击速度+{aspd}（最多计{max}名）'), { aspd: 3, max: 8 }],
+    rogue_3_relic_book_6: [N_('残弩-连珠'), N_('场上每有1名远程干员，所有我方单位攻击速度+{aspd}（最多计{max}名）'), { aspd: 4, max: 8 }],
     rogue_1_relic_a13: [N_('古旧的蒸汽甲胄'), TEXT.DEF, { def: 0.35 }],
     rogue_1_relic_q25: [N_('“童趣玩偶”'), TEXT.STATUS_DAMAGE, { dmg: 1000, layer: 0.015 }],
     rogue_1_relic_a07: [N_('迷迭香之拥'), TEXT.ENEMY_DEF, { def: 0.3 }],
