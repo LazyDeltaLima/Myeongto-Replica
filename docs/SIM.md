@@ -30,7 +30,7 @@ server/sim/
   fear.js          恐惧 movement of enemies: reachable-tile fan away from the source, random checkpoints, self-fear flutter
   professions.js   default behaviour per subProfessionId
   snapshot.js      wire format (UnitInfo, snapshot tuples, flags, anim codes)
-  simdata.js       data access + normalisation (data/*.json, research fallback)
+  simdata.js       data access + normalisation (data/*.json)
   content/index.js installContent / setupUnitKit / registerAllMeta
   content/enemies/ helpers.js, archetypes.js, one kit file per special type + leaders.js (content/enemies.js builds KITS)
   content/generic.js  generic kit from skill blackboards

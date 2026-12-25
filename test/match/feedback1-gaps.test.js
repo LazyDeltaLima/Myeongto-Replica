@@ -130,7 +130,7 @@ describe('§21.26 3 — strategies tied to a bond the mode switches off', () => 
     // the build wrote exactly this for every band (data/bands.json is not stale against the helper)
     for (const [id, b] of Object.entries(DATA.bands)) assert.deepEqual(b.bondIds, bandBondIdsOf(b, ctx), id);
     // GameData reads the field (known bonds, data order) — never re-derives
-    const gd = new GameData({ ...DATA, bands: { band_x: { ...DATA.bands.band_bldsk, bandId: 'band_x', bondIds: ['kazimierzShip', 'nope', 'egirShip'] }, band_old: { ...DATA.bands.band_paganini, bondIds: undefined } } }, 'mode_single_funny');
+    const gd = new GameData({ ...DATA, bands: { ...DATA.bands, band_x: { ...DATA.bands.band_bldsk, bandId: 'band_x', bondIds: ['kazimierzShip', 'nope', 'egirShip'] }, band_old: { ...DATA.bands.band_paganini, bondIds: undefined } } }, 'mode_single_funny');
     assert.deepEqual(gd.bandBondIds('band_x'), ['egirShip', 'kazimierzShip']);
     assert.deepEqual(gd.bandBondIds('band_old'), [], 'data without the field: no tie');
   });

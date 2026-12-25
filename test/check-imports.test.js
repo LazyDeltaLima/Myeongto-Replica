@@ -115,7 +115,6 @@ test('this repo: no violations; only the Node data loader crosses the sim bounda
   const { violations, notes } = scan(ROOT);
   assert.deepEqual(violations.map((v) => `${v.file}:${v.line}: ${v.spec} [${v.code}]`), [],
     'an import crosses the sim boundary: server/sim runs in the browser (tools/check-imports.mjs header)');
-  assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.spec === 'node:fs'));
   assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.resolved === 'server/data.js'));
   assert.ok(notes.every((n) => n.resolved === 'server/data.js' || n.file === 'server/sim/nodeData.js'));
 });

@@ -46,7 +46,7 @@ test('simdata: setSimData injects the default source (browser path) and getSimDa
     assert.equal(simdata.getSimData(), raw);
     assert.equal(simdata.getDefaultSource(), ds);
     assert.equal(ds.getChess('chess_x_a').stats.maxHp, 1234);
-    assert.equal(ds.getChess('chess_char_1_01_a'), null, 'no research fallback once data is injected (both sides resolve ids alike)');
+    assert.equal(ds.getChess('chess_char_1_01_a'), null, 'only the injected data (both sides resolve ids alike)');
     assert.equal(simdata.hasGeneratedData(), true);
   } finally {
     simdata.setSimData(before);
