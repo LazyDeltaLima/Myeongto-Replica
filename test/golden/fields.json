@@ -204,7 +204,7 @@
       ],
       "enemies": {"enemy_1005_yokai_2":[6,6,0,3465,62190],"enemy_1430_lrrook":[2,2,0,0,802449],"enemy_9017_achunt":[2,0,0,86438,607309]},
       "hooks": [1,52,6000,1280,1287,2379,2432,5108,18,30,91,85,32,32699,850,0,10,0,1,19,0,22,4],
-      "events": {"atk":1313,"castHit":46,"deploy":42,"die":30,"dmg":2419,"endScale":2,"engage":16,"face":127,"fx":888,"heal":90,"hide":4,"skill":176,"spawn":32,"status":522,"swing":1288,"tplfx":8,"voidHit":17},
+      "events": {"atk":1313,"castHit":46,"deploy":42,"die":30,"dmg":2419,"endScale":2,"engage":16,"face":127,"fx":888,"heal":90,"hide":4,"skill":176,"spawn":32,"status":527,"swing":1288,"tplfx":8,"voidHit":17},
       "fx": {
         "aoe": 26,
         "appear": 2,
@@ -532,7 +532,7 @@
       ],
       "enemies": {"enemy_1010_demon":[4,4,0,2572,200612],"enemy_1438_dspred":[10,10,0,17893,882694],"enemy_1521_dslily":[1,0,0,93531,1462941],"trap_039_dstnta":[4,4,0,0,12000]},
       "hooks": [1,59,6000,1420,1534,3468,3589,12793,34,44,122,119,21,42195,1478,15,19,0,1,36,0,43,1],
-      "events": {"atk":1623,"castHit":45,"deploy":40,"die":44,"dmg":3570,"endScale":5,"engage":17,"face":96,"fx":1122,"heal":154,"hide":12,"skill":241,"spawn":41,"status":1025,"swing":1465,"tplfx":8,"voidHit":20},
+      "events": {"atk":1623,"castHit":45,"deploy":40,"die":44,"dmg":3570,"endScale":5,"engage":17,"face":96,"fx":1122,"heal":154,"hide":12,"skill":241,"spawn":41,"status":1048,"swing":1465,"tplfx":8,"voidHit":20},
       "fx": {
         "aoe": 29,
         "appear": 6,
@@ -857,7 +857,7 @@
         "trap_185_vtlntw": [2,2,0,712,16000]
       },
       "hooks": [1,58,6000,1173,1199,2296,2320,1033,31,39,105,105,0,36399,960,6,16,0,1,27,0,7,0],
-      "events": {"atk":1244,"castHit":37,"deploy":42,"die":39,"dmg":2309,"endScale":4,"engage":15,"face":69,"fx":877,"heal":2,"hide":8,"skill":210,"spawn":38,"status":1084,"swing":1220,"tplfx":21,"voidHit":11},
+      "events": {"atk":1244,"castHit":37,"deploy":42,"die":39,"dmg":2309,"endScale":4,"engage":15,"face":69,"fx":877,"heal":2,"hide":8,"skill":210,"spawn":38,"status":1093,"swing":1220,"tplfx":21,"voidHit":11},
       "fx": {
         "aoe": 38,
         "appear": 4,
@@ -1148,7 +1148,7 @@
         "enemy_9016_acstmr": [6,6,0,0,35]
       },
       "hooks": [1,83,6000,1160,1161,3235,3500,8768,53,60,96,94,7,32745,1013,14,33,0,1,45,0,5,9],
-      "events": {"atk":1399,"castHit":42,"deploy":50,"die":58,"dmg":3234,"endScale":3,"engage":18,"face":85,"fx":906,"heal":54,"hide":8,"leak":2,"skill":190,"spawn":55,"status":763,"swing":1226,"tplfx":10,"voidHit":10},
+      "events": {"atk":1399,"castHit":42,"deploy":50,"die":58,"dmg":3234,"endScale":3,"engage":18,"face":85,"fx":906,"heal":54,"hide":8,"leak":2,"skill":190,"spawn":55,"status":791,"swing":1226,"tplfx":10,"voidHit":10},
       "fx": {
         "aoe": 34,
         "appear": 4,
@@ -1342,7 +1342,7 @@
         ["p1","~1","token","token_10030_mlyss_wtrman",null,null,1598,0,622,0,474,10,0,7,1],
         ["p1","~1","token","token_10040_siege2_vlion",null,null,3937.4,0,903,0,950,63,0,2,null],
         ["p1","~2","token","token_10030_mlyss_wtrman",null,null,1748,0,1152,0,2313,1252,609,18,1],
-        ["p1","~3","token","token_10030_mlyss_wtrman",null,null,1223,0,1268,0,87,925,0,14,null]
+        ["p1","~3","token","token_10030_mlyss_wtrman",null,null,1153,0,1268,0,87,925,0,14,null]
       ],
       "enemies": {
         "enemy_1267_nhpbr_2": [6,6,0,1500,141894],
@@ -1405,7 +1405,7 @@
         "whitw2Drones": 493,
         "zone": 6
       },
-      "snaps": "9cec30c0 05ef5eab 5ec5752c 377b4257 1f35c181 82bba931 0cca49a2 2d30c30c 3ecd57f6 349c25a8 5f3e141e 836ae3ff 7dc822c9 4e933478 97173c80 9882b64b cbc2f3d2 f6c27a1c 2d93c9ac c0367353"
+      "snaps": "9cec30c0 05ef5eab 5ec5752c 377b4257 1f35c181 82bba931 0cca49a2 2d30c30c 3ecd57f6 349c25a8 5f3e141e 836ae3ff 7dc822c9 4e933478 97173c80 9882b64b cbc2f3d2 7e080031 1321b183 b14888d0"
     },
     "hidden-boss_9-solo": {
       "about": "假想敌：铳 solo pool 2800000: chess_char_5_08_b chess_char_5_11_b chess_char_5_05_b chess_char_5_06_b chess_char_5_13_b chess_char_5_07_b chess_char_5_02_b chess_char_5_03_b chess_char_5_10_b chess_char_5_12_b",
@@ -1509,7 +1509,7 @@
         "enemy_9023_acdums": [12,10,0,122382,733]
       },
       "hooks": [1,69,6000,1262,1361,4667,5483,15378,39,50,93,91,24,33475,1268,14,18,0,1,42,0,43,4],
-      "events": {"atk":1369,"castHit":35,"deploy":49,"die":50,"dmg":5072,"endScale":2,"engage":19,"face":92,"fx":2100,"heal":649,"hide":16,"skill":184,"spawn":42,"status":1004,"swing":1324,"tplfx":8,"voidHit":446},
+      "events": {"atk":1369,"castHit":35,"deploy":49,"die":50,"dmg":5072,"endScale":2,"engage":19,"face":92,"fx":2100,"heal":649,"hide":16,"skill":184,"spawn":42,"status":1020,"swing":1324,"tplfx":8,"voidHit":446},
       "fx": {
         "aoe": 31,
         "appear": 8,

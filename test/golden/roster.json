@@ -730,7 +730,7 @@
         "enemy_9011_acrefr": [12,9,0,11974,316584]
       },
       "hooks": [1,102,5700,924,924,2138,2538,975,85,85,51,47,20,29739,395,36,82,0,1,85,2,0,0],
-      "events": {"atk":1545,"bounty":5,"deploy":18,"die":85,"dmg":2103,"engage":9,"face":45,"fx":448,"heal":64,"layer":2,"skill":98,"spawn":96,"status":1146,"swing":941,"voidHit":35},
+      "events": {"atk":1545,"bounty":5,"deploy":18,"die":85,"dmg":2103,"engage":9,"face":45,"fx":448,"heal":64,"layer":2,"skill":98,"spawn":96,"status":1259,"swing":941,"voidHit":35},
       "fx": {
         "bandage": 2,
         "camouflage": 4,
@@ -1879,7 +1879,7 @@
         "enemy_9006_actoxi": [1,0,1,0,0]
       },
       "hooks": [1,92,5100,460,460,652,662,188,35,86,26,26,0,5055,12,32,62,51,1,37,0,0,19],
-      "events": {"atk":492,"deploy":30,"die":35,"dmg":641,"engage":11,"face":9,"fx":93,"leak":51,"skill":52,"spawn":75,"status":341,"swing":497,"voidHit":40},
+      "events": {"atk":492,"deploy":30,"die":35,"dmg":641,"engage":11,"face":9,"fx":93,"leak":51,"skill":52,"spawn":75,"status":373,"swing":497,"voidHit":40},
       "fx": {"camouflage":1,"crit":6,"dodge":19,"dp":3,"enemySkill":4,"enemySkillHit":2,"parry":2,"phase":3,"pulse":15,"revive":2,"sentry":10,"shadowWeave":5,"shield":4,"shieldBreak":2,"summon":1,"telegraph":2,"volley":5,"wolfCount":1,"wolfShadowLost":3,"wolfSwitch":1,"wolfTacEnd":1,"zone":1},
       "snaps": "11d79484 1630b271 c0e50f39 b3342210 061f28d7 30063869 e83ddedd a96758d6 93e18042 7035ebbc c967812e 8e8d0efe 71eb2801 05a592c7 012437d2 5f5394ad a3b69e8f"
     },
