@@ -966,6 +966,29 @@ test('焰尾 S3: +8 DP over the skill, 60 % dodge, block +1; 前锋剑术 ripost
   assert.ok(dmgBy(h, u, (c) => c.dmg?.tags?.includes('riposte')).length > 0, 'riposte hit');
 });
 
+test('焰尾 前锋剑术: the attack whose swing starts after a dodge hits every target again 0.2 s later (S3: 0.15 s), a dodge during a swing waits for the next', () => {
+  const id = 'chess_char_4_19_a';
+  for (const s3 of [false, true]) {
+    const h = makeBattle({ defs: { enemies: { enemy_still: dummy({ key: 'enemy_still', atk: 0, speed: 0 }) } }, flags: { dpPerSec: 0 }, autoFinish: false,
+      units: [{ chessId: id, row: 10, col: 5 }], timeLimit: 200 });
+    h.run(0.3);
+    const u = h.unit(id), e = h.spawn('enemy_still', { pos: [10, 5] }), hits = [];
+    if (s3) assert.ok(u.skill.activate('test', { free: true }), 'S3 on');
+    else u.skill.activate = () => false;
+    let swings = 0, dodgeAt = 0;
+    h.b.on('swing', (c) => { if (c.unit === u) { swings++; if (swings === 2) dodgeAt = h.b.time + 0.05; } });
+    h.b.on('damaged', (c) => { if (c.source === u && c.target === e) hits.push({ t: h.b.time, riposte: !!c.dmg.tags?.includes('riposte'), swings }); });
+    for (let i = 0; i < 400 && !hits.some((x) => x.riposte); i++) {
+      h.step();
+      if (dodgeAt && h.b.time >= dodgeAt) { dodgeAt = 0; h.b.emit('dodge', { source: e, target: u, dmg: null }); }
+    }
+    const twice = hits.find((x) => x.riposte), first = hits.filter((x) => !x.riposte && x.t < twice.t).at(-1);
+    assert.equal(first.swings, 3, 'the swing under way when she dodged is an ordinary one');
+    const gap = twice.t - first.t, want = s3 ? 0.15 : 0.2;
+    assert.ok(gap > want - 1e-6 && gap < want + 0.034, `${s3 ? 'S3' : 'plain'}: ${gap} s after the first`);
+  }
+});
+
 test('远牙 S3: infinite line, ATK +80 %, ×1.25 beyond the normal range, taunt −1; 凝神 +15 %', () => {
   const id = 'chess_char_4_20_a', bb = D(id).skill.bb, t0 = D(id).talents[0].bb, t1 = D(id).talents[1].bb;
   const h = makeBattle({ defs: { enemies: { enemy_near: dummy({ key: 'enemy_near', def: 200 }), enemy_far: dummy({ key: 'enemy_far', def: 0 }) } },

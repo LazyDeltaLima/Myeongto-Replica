@@ -13,6 +13,8 @@ import { laterSpell } from '../../../ai.js';
 const S2_SECOND = 0.2;
 /** flamtl_s_2 looks for allies this often, the first time this long after the cast (`triggerInterval`, `waitFirstTriggerInterval`), s. */
 const EVADE_IV = 0.2;
+/** 前锋剑术's second hit: the buff its attack puts on each target (flamtl_t_1[attack], [s3] in S3's mode) deals it this long after, s. */
+const RIPOSTE = 0.2, RIPOSTE_S3 = 0.15;
 const SELF_AND_FRONT = Object.freeze([[0, 0], [0, 1]]);
 
 export default withDefaults({
@@ -115,13 +117,19 @@ export default withDefaults({
       },
       talents: [
         { install(battle, unit) { // 前锋剑术: after a dodge the next attack hits twice and every blocked enemy
+          // Attack_T1 is chosen as the swing starts (its trigger: she holds flamtl_t_1[evade]); its strike takes that buff off
+          // (flamtl_t_1[attack] ON_BUFF_START) — a dodge during another swing waits for the next one, a cut swing keeps it
           battle.on('dodge', (c) => { if (c.target === unit) unit.mem.riposte = true; }, { owner: unit });
           // its child in the attack group (Attack_T1, on flamtl_t_1[evade]), for its sound
-          battle.on('swing', (c) => { if (c.unit === unit && unit.mem.riposte) c.signal = 'Attack_T1'; }, { owner: unit });
-          battle.on('death', (c) => { if (c.unit === unit) unit.mem.riposte = unit.mem.riposteNow = false; }, { owner: unit });
+          battle.on('swing', (c) => {
+            if (c.unit !== unit) return;
+            unit.mem.riposteSwing = !!unit.mem.riposte;
+            if (unit.mem.riposteSwing) c.signal = 'Attack_T1';
+          }, { owner: unit });
+          battle.on('death', (c) => { if (c.unit === unit) unit.mem.riposte = unit.mem.riposteSwing = unit.mem.riposteNow = false; }, { owner: unit });
           battle.on('beforeAttack', (c) => {
-            if (c.attacker !== unit || !unit.mem.riposte) return;
-            unit.mem.riposte = false;
+            if (c.attacker !== unit || !unit.mem.riposteSwing) return;
+            unit.mem.riposte = unit.mem.riposteSwing = false;
             unit.mem.riposteNow = true;
             const extra = unit.blocking.filter((e) => e.alive && canTargetEnemy(unit, e, c.profile) && !c.targets.includes(e));
             c.targets = [...c.targets, ...extra];
@@ -129,7 +137,11 @@ export default withDefaults({
           battle.on('attack', (c) => {
             if (c.attacker !== unit || !unit.mem.riposteNow) return;
             unit.mem.riposteNow = false;
-            for (const e of c.targets) if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * unit.s.atkScaleMul, type: 'phys', isAttack: true, tags: ['riposte'] });
+            for (const e of c.targets) {
+              if (e.alive) battle.after(S3 && skillActive(unit) ? RIPOSTE_S3 : RIPOSTE, () => {
+                if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * unit.s.atkScaleMul, type: 'phys', isAttack: true, tags: ['riposte'] });
+              });
+            }
             // `signal` (`strike`: from its strike frame): in S3's mode the client plays it as Skill_2_Attack_2 (her skin's key
             // table, render anims `signals`)
             battle.fx('riposte', { x: unit.x, y: unit.y, id: unit.id, signal: 'riposte', strike: 1 });
