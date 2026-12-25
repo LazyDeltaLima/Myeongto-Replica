@@ -168,7 +168,7 @@ export function normalizeSkill(rec) {
 
 /**
  * data/chess.json / backups.json skill `cast` (tools/build-data.mjs skillCast — how the client casts the skill: docs/rules/
- * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, esc, time, cd, dur, hit, hear, max, pre, wait, face, …, close }, or
+ * sim.md 「즉발 스킬의 시전」) → { mode: 'replace' | 'state' | 'free', begin, resetCd, bornWait, spClear, esc, frames, time, cd, dur, hit, hear, max, pre, wait, face, …, close }, or
  * null when absent. `time` null = no skill ability (a buff cast); `dur` null = its clip is not known; `max` −1 → Infinity
  * (no bound), absent → 1 (normAttackAnim).
  * @param {{ mode?: unknown, time?: unknown, link?: unknown, trig?: unknown, aimBy?: unknown, full?: unknown, [key: string]: unknown } | null | undefined} c
@@ -201,6 +201,8 @@ export function normSkillCast(c) {
     noT: c.noT === 1,
     // a 'state' cast's Skill state after its skill ability has ended (s; the ability's `_escapeTime`: skills.js _paceInstant)
     esc: c.mode === 'state' ? Math.max(0, n(c.esc) ?? 0) : 0,
+    // how many frames the Skill state of a 'state' cast with no clip lasts, null = not read (skills.js _enterBuffState)
+    frames: c.mode === 'state' && Number.isInteger(c.frames) ? /** @type {number} */ (c.frames) : null,
     time,
     cd: /** @type {number} */ (cd) > 0 ? cd : 0,
     dur: /** @type {number} */ (dur) > 0 ? dur : null,

@@ -286,8 +286,8 @@ test('S1 渐快急板 (MANUAL, data DEFAULT): 5 s, range 4-1, attack interval ×
     // S1 attack does not wait for the cooldown the Default attack was running — its swing starts at once
     const cast = h.b.time, strike = attackTiming(u).strike;
     const swung = () => h.hooksOf('attack').some((c) => c.attacker === u && c.t > cast - 1e-9);
-    assert.ok(h.runUntil(swung, 1), `${label(f)}: an S1 strike`);
-    assert.ok(h.b.time - cast <= strike + 2 / 30 + 1e-9, `${label(f)}: the S1 strike ${(h.b.time - cast).toFixed(3)} s after the cast (its wind-up ${strike.toFixed(3)} s)`);
+    assert.ok(h.runUntil(swung, 1), `${label(f)}: an S1 strike`);   // (the cast's Skill state: one frame)
+    assert.ok(h.b.time - cast <= strike + 3 / 30 + 1e-9, `${label(f)}: the S1 strike ${(h.b.time - cast).toFixed(3)} s after the cast (its wind-up ${strike.toFixed(3)} s)`);
     assert.ok(h.runUntil(() => mainHits(h, u).length > 0, 1));
     const main = mainHits(h, u)[0];
     approx(main.amount, u.s.atk * sk.bb['attack@atk_scale'], `${label(f)}: ${sk.bb['attack@atk_scale']} ATK`, 1e-3);

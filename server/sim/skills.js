@@ -1215,6 +1215,7 @@ export class SkillRuntime {
     if (this.cast?.mode === 'state' && /** @type {number} */ (u.bornUntil) > b.time) u.bornUntil = b.time;
     if (!begun) this._evOn(reason);
     u.skillAnimUntil = b.time + SKILL_ANIM_WINDOW;
+    if (!this.pending) this._enterBuffState();
     // a CastSkill casts its skill ability now: the unit turns by its flags (ai.js castFace; a 'replace' cast turns as
     // its attack starts — ai.js startReplacement / swingFace)
     if (this.cast && this.cast.mode !== 'replace' && this.cast.time != null) castFace(b, u, this.cast, this);
@@ -1415,7 +1416,8 @@ export class SkillRuntime {
    * attack cooldown is kept and keeps running) and keeps the unit from attacking until the skill ability's action ends
    * and its escape time after it (`cast.esc`) are over (`unit.skillStateUntil`; a stun / freeze ends it — `SkillState.OnTick`), the next cast waiting for that end and the
    * cooldown — only for the end with `resetCd` (`CastSkill.OnCastFinish` resets the ability). A buff-only cast (no
-   * animated ability; `ActiveBuffAbility.cooldown` = its buffs' lifetime, instant ones here) waits for nothing but SP.
+   * animated ability; `ActiveBuffAbility.cooldown` = its buffs' lifetime, instant ones here) waits for nothing but SP; its
+   * Skill state is _enterBuffState's.
    * Not read from the client (no `cast`): one attack interval of its unit before it is cast again from the tick
    * (GitHub #298, the rule up to 2026-10-11), a cast right before an attack (DEFAULT) paced by those attacks.
    */
@@ -1440,6 +1442,26 @@ export class SkillRuntime {
       this.nextCastAt = b.time + t.cooldown;
       this._castHeld = b.time + t.action;
     }
+  }
+
+  /**
+   * The Skill state of a 'state' cast whose ability plays no clip — it only puts buffs on, or switches a toggle (`cast.frames`, null =
+   * the kit's own): the swing in progress is cut as for any other, and no attack starts for `frames` ticks of the unit after the
+   * coroutine turn it is cast in, then for the escape time (`cast.esc`, whole ticks of `SkillState.OnTick`: 유키 마코토 S1 / S3).
+   * That turn is this one's (`_inTurn`), else the one between the unit's tick just past and its next (a cast in its own tick, or
+   * the end of a begin clip that one started). docs/rules/sim.md 「즉발 스킬의 시전」
+   * 「클립 없는 시전의 스킬 상태」.
+   */
+  _enterBuffState() {
+    const c = this.cast;
+    if (!c || c.mode !== 'state' || c.time != null || c.frames == null) return;
+    const b = this.battle;
+    const held = c.frames + Math.ceil(c.esc / TICK - 1e-6);
+    const ticks = held > 0 ? held - (b._inTurn ? 0 : 1) + 0.5 : 0;   // (half a tick past the last one held)
+    this._enterSkillState({ action: Math.max(0, ticks) * TICK });
+    const u = this.unit;
+    u.atkSpell = 0;   // (out of its attack state: the next attack is a first one)
+    u.atkIdleAt ??= b.time;
   }
 
   /** The Skill state of a `_switchToState` 1 cast for its action `t.action`: the swing in progress is cut, no attack until it ends (ai.js updateAlly). @param {{ action: number }} t */

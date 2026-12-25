@@ -133,7 +133,7 @@ describe('结城理 sounds through a battle', () => {
     spawn(h, a, 'dummy', [10, 5]);
     cast(u);
     play(h, a, 2 / 30);   // (the switch is the cast's spell, a frame after it: skills.js _instantStrike)
-    play(h, a, DOLL_SWITCH + 4);
+    play(h, a, DOLL_SWITCH + 4.2);   // (the Skill state outlasts the switch by 0.2 s: the escape time)
     assert.equal(keyed(a, 'makoto:s1gun').length, 1);
     assert.equal(keyed(a, 'makoto:s1gun')[0].delay, 1);
     const shots = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack).length;

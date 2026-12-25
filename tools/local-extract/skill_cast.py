@@ -36,7 +36,7 @@ at their skill modes 1 / 3, another range, and keep the toggle. `aim` 0 (CastSki
 unit's own place — no `_trigger` (`CastSkill.DoCast` → `CastDirectly`) or an extra its start buff triggers at the unit —, so its
 `_faceToTarget` turns nothing (skill_entry; docs/rules/render.md 「공격 방향」). `aimBy` (CastSkill with a `_trigger` whose root
 is an AbilitySelectableGroup) = its configs' triggers in order, as `trig`: the skill ability is cast at the first one's target
-that holds one (path_route). `esc` (CastSkill `_switchToState` 1) = the Skill state's time after the skill ability (escape_time). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
+that holds one (path_route). `frames` = how long the Skill state of a clipless `_switchToState` 1 cast lasts (clipless_frames). `esc` (CastSkill `_switchToState` 1) = the Skill state's time after the skill ability (escape_time). `trig` (a CastSkill or ReplacementSkill with a `_trigger`) = the target
 trigger searched before a cast and its selector / range box (trigger_entry; docs/rules/sim.md 「스킬 프리팹의 대상 트리거」),
 with a ReplacementSkill's `cancel` and `attackOnly` (replace_trigger). `hit` = { signal suffix: 'shot' | 'shot1' | 'none' }: where the HIT of the abilities its signals
 name sounds when not at their judgement moment (skill_hits, char_audio.py hit_kind; docs/rules/audio.md 「공격 소리 신호」). Output
@@ -61,7 +61,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from attack_timing import link_fields, put_traces  # noqa: E402
-from char_modes import buff_templates, char_skill_prefabs, load_tree, skill_bundle, standin_operators  # noqa: E402
+from char_modes import _mode_switches, buff_templates, char_skill_prefabs, load_tree, skill_bundle, standin_operators  # noqa: E402
 from client_path import clients, earlier, kept, kept_all, skills_of, skin_keys, skin_mixes  # noqa: E402
 from char_audio import ABILITY_FIELD, Classes, hit_kind  # noqa: E402
 from op_projectiles import summons, token_skills  # noqa: E402
@@ -649,6 +649,28 @@ def escape_time(sid, sk, comps3):
     return num(next((d['_escapeTime'] for gp, d, _pid in comps3 if gp == sid and d.get('_escapeTime')), 0))
 
 
+def clipless_frames(sid, sk, root, templates):
+    """{'frames': n} of a `_switchToState` 1 skill whose ability plays no clip: how many frames its Skill state lasts. A buff
+    ability (a root ActiveBuffAbility / ActiveOneOfBuffAbility without `_waitForCasting`) waits one fixed update before its
+    spell and one after it, and its finish callback leaves the state: 2. One of whose buffs switches the unit's mode with
+    `_restartFSM`: `Unit.OnSwitchMode` stops and starts the state machine at the spell, and the Skill state entered anew finds
+    the skill not available and goes to IDLE: 1. A toggle (`ToggleSkill.DoCast`) calls that callback as it is cast: 0. {} for
+    any other root. docs/rules/sim.md 「즉발 스킬의 시전」 「클립 없는 시전의 스킬 상태」."""
+    if '_switchToMode' in sk:
+        return {'frames': 0}
+    d = next((d for d in root if '_waitForCasting' in d), None)
+    if d is None:
+        return {}
+    acc = set()
+    for b in d.get('_buffs') or []:
+        _mode_switches(templates.get(b.get('templateKey') or b.get('buffKey')) or {}, acc)
+    if any(restart and (n != 0 or read) for n, restart, read in acc):
+        return {'frames': 1}
+    if d.get('_waitForCasting'):
+        raise SystemExit(f'{sid}: a buff ability with `_waitForCasting` and no restart is cast for as long as its buffs last — read how its Skill state ends')
+    return {'frames': 2}
+
+
 def started_at_self(sid, comps3, templates, path):
     """True when the skill's own buffs cast the ability at GameObject `path` at the unit's own place as the skill starts
     (start_triggered; 可露希尔 S1 ApplyShield, 缇缇 S2 GlobalUnique)."""
@@ -828,6 +850,8 @@ def skill_entry(sid, comps3, templates, klass=None):
             ab.update(link_fields(own_ab, root))
     e['ability'] = ab
     e.update(group_subs(sid, comps3))
+    if ab is None and e['cls'] == 'cast' and e.get('state'):
+        e.update(clipless_frames(sid, sk, root, templates))
     hits = skill_hits(sid, comps3, klass) if klass is not None else {}
     if hits:
         e['hit'] = hits

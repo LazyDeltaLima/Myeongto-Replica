@@ -4760,11 +4760,14 @@ function skillCast(ctx, charId, s, of = null) {
   }
   const close = closingChannel(s, c, sp);
   if (close) out.close = close;
-  const a = c.ability;
-  if (!a || typeof a !== 'object') return out;
-  out.time = Number.isInteger(a.time) ? a.time : 0;
-  // (a buff-only cast's — 유키 마코토 S1 / S3, 2.11 s — is not modelled: `time` is what gives a cast its Skill state)
   if (c.cls === 'cast' && c.state && c.esc > 0) out.esc = c.esc;
+  const a = c.ability;
+  if (!a || typeof a !== 'object') {
+    // (the Skill state of a cast that plays no clip, in frames: skill_cast.py clipless_frames → server/sim/skills.js _enterBuffState)
+    if (out.mode === 'state' && Number.isInteger(c.frames)) out.frames = c.frames;
+    return out;
+  }
+  out.time = Number.isInteger(a.time) ? a.time : 0;
   if (out.time === 2 && a.cd > 0) out.cd = a.cd;
   // (the skill's own duration is on its blackboard too, over a key of that name: SkillData.InitIfNot — 死芒 S2, Miss.Christine S2, 截云 S2)
   const cd = out.time === 3 ? Number(a.cdKey === 'duration' && s.duration >= 0 ? s.duration : s.bb?.[a.cdKey]) : 0;

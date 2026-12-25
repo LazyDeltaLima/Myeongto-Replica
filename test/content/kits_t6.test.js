@@ -1012,9 +1012,9 @@ test('迷迭香 S2 (client projectile_chr_rosmon_s2, AttachToTarget reached at t
   const turns = u.def.shot.skills[u.def.skill.index].turns, land = turns / 30;
   assert.equal(turns, 37, '36 ticks of the client are just under its 1.2 s of life (docs/rules/sim.md 「투사체가 닿고 멈추는 때」)');
   assert.ok(h.runUntil(() => u.skill.active, 10));
-  // (the S2 mode's attack is ready at the cast, so its last attack lands 0.13 s before the skill ends: 0.3 s shorter puts
+  // (the S2 mode's attack is ready at the cast, two frames of its Skill state later, so its last attack lands 0.06 s before the skill ends: 0.2 s shorter puts
   // that one in flight as the skill ends)
-  u.skill.timeLeft -= 0.3;
+  u.skill.timeLeft -= 0.2;
   assert.ok(h.runUntil(() => atkT.some((a) => a.s2), 10));
   const a0 = atkT.find((a) => a.s2).t;
   h.run(land + 1);
