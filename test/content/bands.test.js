@@ -790,6 +790,13 @@ test('桑葚 药枚实验 and the summons: one of the category TRAP_OR_ITEM neve
     assert.equal(has(u), false, 'the fallen 狼群 is still a unit on its tile');
   }
   {
+    const { h, u, has } = at(4);
+    const w = h.b.spawnToken(u, 'token_10012_rosmon_shield', 11, 7, { kit: { skill: null, install: (b, x) => { x.mem.noGlobalBuffs = true; } } });
+    h.run(0.3);
+    assert.ok(w && !w.s.flags.trapCategory);
+    assert.deepEqual([has(w), has(u)], [false, true], 'one no global buff reaches (樱桃三号\'s 残骸): none for it, nothing taken');
+  }
+  {
     const { h, has, put } = at(4);
     const y = put(LOONG, 7);
     h.run(0.3);
@@ -847,6 +854,8 @@ test('卡莱莎 食腐之蝶: an operator knocked down ⇒ the others on the fie
   kill(a);
   close(loong.s.atk, l0, 'an ally of an enemy\'s record is no character: nothing');
   assert.ok(drone.findBuff('band:band_qalaisa'), `a summon of any category has it (ATK ${d0} → ${drone.s.atk})`);
+  h.b.clearAllBuffs(c);
+  close(c.s.atk, 500, 'a ClearAllBuffs (烛煌\'s fall, a 傀儡师\'s switch) ends it: a plain buff the strategy made');
   h.runUntil(() => a.alive, 30);
   for (let i = 0; i < 12; i++) { kill(a); h.runUntil(() => a.alive, 30); }
   close(c.s.atk, 500 * 3, 'max +200 %');

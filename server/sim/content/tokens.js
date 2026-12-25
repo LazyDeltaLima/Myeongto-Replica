@@ -859,9 +859,16 @@ const WOLF_SWITCH = 1;
 /**
  * `onExpire` of the switch each deployment of a RallyPoint summon starts with (狼群, 流形, 樱桃三号): its reborn buff's
  * SwitchRallyPointCategory and RallyPointReborn, of the category DEFAULT from now on — the global buffs reach it.
- * @param {{ battle: Battle, unit: Unit }} c
+ * `RallyPoint.SwitchCategory` ends every buff the prefab's `_retainedBuffsWhenDead` does not name, both ways (공식 클라에서 확인):
+ * as it falls (here: the removal's end of its buffs, battle/deploy.js _remove) and as it stands up — what it was given
+ * while it switched goes. `keep`: buffs the client gives it as it stands and its kit gave before.
+ * docs/rules/sim.md 「전술 포인트를 오가면 버프가 지워진다」.
+ * @param {{ battle: Battle, unit: Unit }} c @param {ReadonlyArray<string> | null} [keep]
  */
-export const standsUp = ({ battle, unit }) => battle.rejoinGlobalBuffs(unit);
+export const standsUp = ({ battle, unit }, keep = null) => {
+  battle.clearAllBuffs(unit, keep);
+  battle.rejoinGlobalBuffs(unit);
+};
 /** The pack's Passive buff: each deployment's switch, off the fight until it ends. */
 export const WOLF_BORN = 'vigil_wolf_state_1';
 /**
@@ -1000,7 +1007,7 @@ export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) 
   // every deployment but a return (which spent it in its 战术点形态) starts in its switch out of Recharge
   battle.on('deploy', (ctx) => {
     if (ctx.unit !== unit || unit.mem.wolfReturn) return;
-    battle.addBuff(unit, { key: WOLF_BORN, duration: WOLF_SWITCH, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true }, onExpire: standsUp });
+    battle.addBuff(unit, { key: WOLF_BORN, duration: WOLF_SWITCH, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true }, onExpire: (c) => standsUp(c) });
     wolfSwitchFx(battle, unit, false);
   }, { owner: unit });
   // its owner leaving ends the form without a return ("不触发上述效果"): the piece waits for the owner's redeploy, which

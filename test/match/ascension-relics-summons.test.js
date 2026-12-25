@@ -253,6 +253,24 @@ test('the global buffs taken again (烛煌: Battle.rejoinGlobalBuffs): what star
   done();
 });
 
+test('樱桃三号 and its 残骸: a global buff reaches the machine as it stands up, the 残骸 never (it is born of the category TRAP_OR_ITEM and turns DEFAULT without RallyPointReborn)', () => {
+  const CAR = 'token_10037_mitm_trshrb', ids = [PILL, DODGE, REGEN];
+  const { h, u } = seasonField('chess_char_2_17_a', { others: [{ uid: 2, kind: 'token', tokenId: CAR, ownerUid: 1, row: 10, col: 6 }] });
+  u.skill.locked = true;
+  for (const id of ids) BATTLE_RELICS[id](h.b, { playerId: u.ownerId, relic: ascensionRelic(id) });
+  const has = (x) => ids.map((id) => x.buffs.some((b) => b.key === `relic:${id}`));
+  h.run(1.5);
+  const car = h.unit(2);
+  assert.deepEqual(has(car), [true, true, true], '樱桃三号');
+  h.b.kill(car, null);
+  h.run(0.2);
+  const w = h.b.allyUnits.find((x) => x.mem.mitmWaste && x.alive);
+  assert.ok(w && !w.s.flags.trapCategory);
+  h.run(2);
+  assert.deepEqual(has(w), [false, false, true], '残骸: the number written before the battle alone');
+  assert.deepEqual(h.b.errors ?? [], []);
+});
+
 test('every summon that starts in a switch takes the global buffs as it stands up', () => {
   // the RallyPoint summons; 指挥中心 is of the category DEFAULT from its birth (closur_passive), so it has no switch
   const CAR = 'token_10037_mitm_trshrb', piece = (tokenId) => ({ uid: 2, kind: 'token', tokenId, ownerUid: 1, row: 10, col: 6 });

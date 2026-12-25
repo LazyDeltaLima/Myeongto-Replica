@@ -34,6 +34,10 @@ const MANIFOLD_BORN = 'mlyss_wtrman_state_1';
 /** Meanwhile its entity category is the prefab's `_category` 2 TRAP_OR_ITEM (RallyPoint.get_category, until the reborn buff's
  * SwitchRallyPointCategory with blackboard `category` 1 — 공식 클라에서 확인): engine flag `trapCategory`. */
 const MANIFOLD_BORN_FLAGS = Object.freeze({ noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true });
+/** Her skill's buff on a 流形: the client gives it as the 流形 stands up (mlyss_s_N[token_holder] passes over mode 0 Recharge), here from the deployment — it does nothing before. */
+const MANIFOLD_SKILL_BUFF = 'mlyss:s3';
+/** @param {{ battle: Battle, unit: Unit }} c */
+const manifoldStands = (c) => standsUp(c, [MANIFOLD_SKILL_BUFF]);
 /** Removal reasons that put a 流形 in its Recharge mode: a knock-out, and a withdrawal (RallyPoint.Withdraw in its default category sets its HP to 0). */
 const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 
@@ -142,7 +146,7 @@ function mlyss(bb, chess, def) {
   // "自身与流形攻击力+N%（攻击速度+N）" — every skill of hers buffs the 流形 too while it runs
   const manifoldMods = { atkPct: num(bb.atk), ...(num(bb.attack_speed) ? { aspd: num(bb.attack_speed) } : {}) };
   /** @param {Battle} battle @param {Unit} t @param {number} dur */
-  const buffManifold = (battle, t, dur) => battle.addBuff(t, { key: 'mlyss:s3', mods: manifoldMods, duration: dur });
+  const buffManifold = (battle, t, dur) => battle.addBuff(t, { key: MANIFOLD_SKILL_BUFF, mods: manifoldMods, duration: dur });
   // module 落叶四季 (开源节流): copying a 莱茵生命 operator ⇒ she gains `sp`; deploying the copied one ⇒ it gains `sp_other`
   // (TAC-Y's hidden part: `sp` beside `sp_other`; TAC-D's hidden part has an `sp` of its own, for the 流形)
   const rhineSp = 'sp_other' in mod ? num(mod.sp) : 0, rhineSpOther = num(mod.sp_other);
@@ -328,7 +332,7 @@ function mlyss(bb, chess, def) {
             copyInto(battle, t, clone, 1, true);
             manifoldMode(t, running(unit));
             // its born trigger holds it (mlyss_wtrman_summon[override]) for one trigger interval, then the switch_range cast
-            battle.addBuff(t, { key: MANIFOLD_BORN, duration: SPLIT_BORN_WAIT + MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS, onExpire: standsUp });
+            battle.addBuff(t, { key: MANIFOLD_BORN, duration: SPLIT_BORN_WAIT + MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS, onExpire: manifoldStands });
             return;
           }
           manifoldMode(t, running(unit)); // (back from its fall: its copy's mode, by her skill now)
@@ -340,7 +344,7 @@ function mlyss(bb, chess, def) {
           t.mem.mlyssHome = [t.tileR, t.tileC];
           // born in mode Recharge: mlyss_wtrman_born_trigger casts mlyss_wtrman_switch at once (its effect c0 → c1), off the
           // fight until its `_preDelay` ends (MANIFOLD_BORN)
-          battle.addBuff(t, { key: MANIFOLD_BORN, duration: MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS, onExpire: standsUp });
+          battle.addBuff(t, { key: MANIFOLD_BORN, duration: MANIFOLD_REBORN, flags: MANIFOLD_BORN_FLAGS, onExpire: manifoldStands });
           // `k` (2026-11-20): its Talents/1 START (T.1), the switch out of Recharge
           battle.fx('manifoldUp', { x: t.x, y: t.y, id: t.id, by: unit.id, mode: 'Default', born: 1, k: 'mlyss:reborn' });
           const sp = num(tokTal(t, 'sp').sp);

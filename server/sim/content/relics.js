@@ -18,7 +18,7 @@ import { ATK_DOWN } from '../buffs.js';
 import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
 import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
-import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy } from '../targeting.js';
+import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy, missesGlobalBuffs } from '../targeting.js';
 import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
 /** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
@@ -91,8 +91,8 @@ function buffOps(battle, h, ops, mods, extra) {
  * @param {Unit} u
  */
 const isUnit = (u) => u.kind === 'op' || (u.kind === 'token' && !ENEMY_RECORD.test(u.defId));
-/** One its global buffs and auras reach: their `targetCategory` 1 leaves out a summon of the category TRAP_OR_ITEM (data `trapCategory`). @param {Unit} u */
-const takesBuff = (u) => isUnit(u) && !u.def?.raw?.trapCategory;
+/** One its global buffs and auras reach: their `targetCategory` 1 leaves out a summon of the category TRAP_OR_ITEM (data `trapCategory`), or of it as it was born (樱桃三号's 残骸). @param {Unit} u */
+const takesBuff = (u) => isUnit(u) && !u.def?.raw?.trapCategory && !missesGlobalBuffs(u);
 /**
  * … not yet: a RallyPoint summon (狼群, 流形, 樱桃三号) is of that category too until the switch its deployment starts with
  * ends; it takes the global buffs as it stands up (hook `rejoin`). Known once its kit's `deploy` handlers ran (AFTER_KIT).

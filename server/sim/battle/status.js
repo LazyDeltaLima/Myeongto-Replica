@@ -31,6 +31,8 @@ import { stampFear } from '../fear.js';
 
 /** Buffs of the global buffs (bonds, items, 特质, bands, 临界 relics' own): clearAllBuffs leaves them to rejoinGlobalBuffs. (A relic's lasting ones are `persist`; its timed ones end, and those that start with the global buff come back.) */
 const GLOBAL_BUFF = /^(bond|item|gar|band|ascln):/;
+/** … but these: plain buffs a global buff made, which end with the rest — the 不死 a 坚固维式重锤 opened, the ATK 卡莱莎's 食腐之蝶 gave (act1autochess_band15_buff[attr], not durable). */
+const MADE_BY_GLOBAL = new Set(['item:hammer:undying', 'band:band_qalaisa']);
 
 /**
  * ['status', id, key, 1, sourceId?, { fx?, n? }?, k?]: the applier, the buff's `fxTag` (sent as `fx`) and its 护盾 layers let the client draw
@@ -262,18 +264,19 @@ export class BattleStatus {
   /**
    * The official client's `ClearAllBuffs` node on a unit that stays on the field (烛煌's fall, a 傀儡师's switch animations:
    * `*_switchbegin` / `*_switchend`): `BuffContainer.ClearWithWhiteList` finishes every buff but the listed ones and the
-   * durable ones (공식 클라에서 확인). Here: every timed buff and every status ends, whoever gave it, each with its finish.
+   * durable ones (공식 클라에서 확인). `RallyPoint.SwitchCategory` runs the same, the durable ones too, as a summon first
+   * stands up (content/tokens.js standsUp). Here: every timed buff and every status ends, whoever gave it, each with its finish.
    * What stays: `persist` buffs, the buffs of the global buffs (GLOBAL_BUFF — the caller takes those anew with
    * rejoinGlobalBuffs), `keepKeys`, and every lasting buff that is no status — the unit's own talent / trait / module
    * buffs come back in the client with the mode switch and the auras with their 'reborn' event, so no gap is made here.
-   * The 不死 a 坚固维式重锤 opened is a plain buff of the hammer's global buff and ends too.
+   * What a global buff made for a unit is a plain buff and ends too (MADE_BY_GLOBAL).
    * docs/rules/sim.md 「블레이즈 디 이그나이팅 스파크 재능 2의 쓰러짐과 일어남」.
    * @param {Unit} unit @param {ReadonlyArray<string> | null} [keepKeys]
    * @this {Battle}
    */
   clearAllBuffs(unit, keepKeys = null) {
     this._finishAllBuffs(unit, (b) => !!b.persist || !!(keepKeys && keepKeys.includes(b.key))
-      || (GLOBAL_BUFF.test(b.key) && b.key !== 'item:hammer:undying') || !(b.status || Number.isFinite(b.timeLeft)));
+      || (!MADE_BY_GLOBAL.has(b.key) && (GLOBAL_BUFF.test(b.key) || !(b.status || Number.isFinite(b.timeLeft)))));
   }
 
   /**

@@ -50,7 +50,7 @@ import {
   matchBands, gainLayers, baseChessId, isGroundOp, directMods, effectRecord, battleStore, tileKey,
 } from '../support/index.js';
 import { COLS } from '../../constants.js';
-import { PROF_OPERATORS_TOKENS, isCharacter, professionTakes } from '../../targeting.js';
+import { PROF_OPERATORS_TOKENS, isCharacter, missesGlobalBuffs, professionTakes } from '../../targeting.js';
 import { weaknessRetype, addShieldLayer, PRIO_RESPAWN, reviveNow } from '../items/battle.js';
 import { addCapMod } from '../garrisons/effects/triggered.js';
 import { spawnMapChar } from '../tokens.js';
@@ -217,7 +217,7 @@ const BY_KEY = {
 
   // 桑葚 药枚实验
   act1autochess_band17_buff(battle, ps, p, bandId) {
-    drugTrial(battle, ps, num(p.prob), (u) => professionTakes(PROF_OPERATORS_TOKENS, u), keyOf(bandId, 'shield'), keyOf(bandId), bandId);
+    drugTrial(battle, ps, num(p.prob), (u) => professionTakes(PROF_OPERATORS_TOKENS, u) && !missesGlobalBuffs(u), keyOf(bandId, 'shield'), keyOf(bandId), bandId);
   },
 
   // 休谟斯 回收利用 ("地面干员技能结束时…": a melee-position operator on any tile — support isGroundOp). The client draws one of

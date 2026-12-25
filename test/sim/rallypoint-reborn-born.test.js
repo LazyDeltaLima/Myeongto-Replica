@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, checkInvariants } from '../helpers/battleHarness.js';
-import { field as seasonField } from '../helpers/seasonPieces.js';
+import { cast, field as seasonField } from '../helpers/seasonPieces.js';
 import { BORN_TIME } from '../../server/sim/constants.js';
 import { CAR } from '../../server/sim/content/kits/ops/op-mitm.js';
 import { BASE } from '../../server/sim/content/kits/ops/op-closur.js';
@@ -47,6 +47,43 @@ test('RallyPoint summons: the return from the tactical point has no born state (
   }
   assert.deepEqual(born, [], 'a born state on the return from the tactical point — the kit\'s Battle.redeploy needs born: false '
     + '(docs/rules/sim.md 「RallyPoint 소환물의 복귀엔 탄생 상태가 없다」)');
+});
+
+test('RallyPoint summons: the switch of the category ends their buffs, as they first stand up and as they fall (RallyPoint.SwitchCategory, all but `_retainedBuffsWhenDead`)', () => {
+  const TIMED = 'probe:timed', FLY = 'band:band_qalaisa'; // a buff with a time left; the ATK 卡莱莎 gives a summon of any category
+  let switched = 0;
+  for (const [name, make] of Object.entries(CASES)) {
+    const h = make(), t = h.b.allyUnits.find((a) => a.kind === 'token' && a.uid === 2);
+    const give = () => { h.b.addBuff(t, { key: TIMED, mods: { atkPct: 1 }, duration: 100 }); h.b.addBuff(t, { key: FLY, mods: { atkPct: 0.2 }, data: { n: 1 } }); };
+    const held = () => [TIMED, FLY].filter((k) => t.findBuff(k));
+    give();
+    const switching = !!t.s.flags.trapCategory; // (指挥中心 is of the category DEFAULT from its birth)
+    h.run(0.5);
+    assert.deepEqual(held(), [TIMED, FLY], `${name}: until it stands up`);
+    h.run(1.5);
+    assert.deepEqual(held(), switching ? [] : [TIMED, FLY], `${name}: what it was given while it switched goes as it stands up`);
+    switched += switching ? 1 : 0;
+    give();
+    h.b.kill(t, null);
+    assert.ok(!t.alive && !t.removed, `${name}: in its tactical-point form`);
+    assert.deepEqual(held(), [], `${name}: its fall ends them`);
+    assert.ok(h.runUntil(() => t.alive, 60), `${name}: back`);
+    assert.deepEqual(held(), [], `${name}: back without them (docs/rules/sim.md 「전술 포인트를 오가면 버프가 지워진다」)`);
+    checkInvariants(h.b);
+    assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
+  }
+  assert.equal(switched, 3, 'the three summons that start in a switch');
+});
+
+test('流形: the ATK her running skill gives it stays as it stands up', () => {
+  const h = CASES['流形'](), u = h.unit(1);
+  cast(u);
+  assert.ok(h.runUntil(() => u.skill.active, 3), 'her skill runs');
+  const t = h.b.spawnToken(u, 'token_10030_mlyss_wtrman', 11, 6);
+  assert.ok(t.findBuff('mlyss_wtrman_state_1') && t.findBuff('mlyss:s3'));
+  h.run(1.3);
+  assert.ok(!t.findBuff('mlyss_wtrman_state_1') && u.skill.active, 'it stands, her skill still runs');
+  assert.ok(t.findBuff('mlyss:s3'));
 });
 
 test('Battle.redeploy `born`: a deployment has the born state, born: false none', () => {

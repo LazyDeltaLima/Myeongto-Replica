@@ -187,6 +187,12 @@ export const ENEMY_RECORD = /^enemy_/;
 export const isCharacter = (a) => !a.walks && !ENEMY_RECORD.test(a.defId ?? '');
 
 /**
+ * A summon the battle's global buffs (`targetCategory` 1: 临界 relics, 药枚实验) never reach though it is of the category DEFAULT:
+ * 樱桃三号's 残骸 (its kit sets the mark). docs/rules/sim.md 「전술 포인트를 오가면 버프가 지워진다」. @param {Unit} a
+ */
+export const missesGlobalBuffs = (a) => !!a.mem.noGlobalBuffs;
+
+/**
  * Does an ally selection of the official client with profession mask `mask` take ally `a` — the profession step of
  * TargetOptions._VerifyAdvanced, which selectors and validators run (공식 클라에서 확인): no mask (0) takes every ally; a
  * character when the bit of its profession is in the mask; an ally that is no character (isCharacter) never under a mask.

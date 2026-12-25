@@ -72,6 +72,9 @@ export default {
         /** @param {Battle} battle @param {Unit} w */
         install(battle, w) {
           w.mem.mitmWaste = true;
+          // born of the category TRAP_OR_ITEM, as the global buffs are given out; trshrb_t_1[trash_born], put on it after its birth
+          // (SpawnTokenOnTileByIDAbility `_buffsToToken`), makes it DEFAULT without RallyPointReborn: they never reach it (공식 클라에서 확인)
+          w.mem.noGlobalBuffs = true;
           w.form = 'waste'; // mode Trash: Idle and Start → Waste, Stun → Stun_3
           battle.addBuff(w, {
             key: WASTE, persist: true, allowDead: true, flags: { noHeal: true },
@@ -111,7 +114,7 @@ export default {
             if (ctx.unit !== car || car.mem.mitmTac) return;
             // (and of entity category TRAP_OR_ITEM meanwhile — RallyPoint `_category` 2 until trshrb_t_1[reborn]'s
             // SwitchRallyPointCategory, blackboard `category` 1: 공식 클라에서 확인)
-            battle.addBuff(car, { key: BORN, duration: REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true }, onExpire: standsUp });
+            battle.addBuff(car, { key: BORN, duration: REBORN, flags: { noBlock: true, untargetable: true, invulnerable: true, disarm: true, trapCategory: true }, onExpire: (c) => standsUp(c) });
             battle.fx('mitmReborn', { x: car.x, y: car.y, id: car.id, src: owner.id, k: 'mitm:reborn' }); // `k`: trshrb_switch START (2026-11-07)
           }, { owner: car });
           battle.on('death', (ctx) => {
