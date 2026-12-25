@@ -80,7 +80,7 @@ describe('GitHub issue #8 item 1: 本局信息 in the strategy draft (real serve
     page.on('requestfailed', (r) => {
       const err = r.failure()?.errorText || '';
       if (external(r.url())) return;
-      if (err === 'net::ERR_ABORTED' && /\.(mp3|ogg|wav|m4a)(\?|$)/.test(r.url())) return; // media element swaps
+      if (err === 'net::ERR_ABORTED') return; // the page dropped it (the room's art when the match starts at once, a media element swapped); a missing file is an HTTP error
       problems.push(`requestfailed: ${r.url()} ${err}`);
     });
     page.on('response', (r) => { if (r.status() >= 400) problems.push(`http ${r.status()}: ${r.url()}`); });

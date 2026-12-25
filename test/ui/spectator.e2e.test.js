@@ -449,8 +449,20 @@ describe('spectator seats (community report #26, real server)', { skip: !ENABLED
       assert.equal(shown.keep, true, '自动入座 on by default');
       assert.deepEqual((await inv.toasts()).filter((x) => /房间已满/.test(x)), [], 'no error toast instead');
       await inv.shot('offer');
-      // the heavy bucket emptied first (the invitation's season switch spends most of it): the RATE reply is sent again
-      await inv.page.evaluate(() => Promise.all(Array.from({ length: 8 }, () => globalThis.__SP__.net.request('room.card', { charId: '' }).catch(() => {}))));
+      // the heavy bucket is empty when the press's room.spectate arrives (the invitation's season switch spends most of it):
+      // the RATE reply is sent again. Emptied right before the request on the same socket: the bucket refills 2 a second,
+      // so emptying it before the press left a token whenever the press took half a second
+      await inv.page.evaluate(() => {
+        const n = globalThis.__SP__.net;
+        const orig = n.request;
+        n.request = (t, f, o) => {
+          if (t === 'room.spectate') {
+            n.request = orig;
+            for (let i = 0; i < 8; i++) orig('room.card', { charId: '' }).catch(() => {});
+          }
+          return orig(t, f, o);
+        };
+      });
       await inv.click('[data-testid="invite-spectate"]');
       await inv.page.waitForSelector('.room-screen [data-testid="spectator-roster"]', { timeout: 10000 });
       await inv.page.waitForFunction(() => /已预约座位/.test(document.querySelector('.room-bar__status')?.textContent || ''), { timeout: 8000 });

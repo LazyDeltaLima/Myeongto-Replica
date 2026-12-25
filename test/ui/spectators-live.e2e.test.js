@@ -61,6 +61,9 @@ describe('in-game spectators: docs/rules/ui.md 「플레이 중 관전자 수·�
       await waitPhase('PREP');
       await loadingScreenGone(page);
       await waitNone();
+      // the sizes below set the shown ping themselves: a heartbeat's reply (net.js, every 4 s) landing before the value is
+      // drawn would replace it for good
+      await page.evaluate(() => { globalThis.__SP__.net._onPong = () => {}; });
 
       const people = ['로도스박사', '민트박사', '작전분석가', '가나다라마바사아자차카타', '박사다섯'];
       for (let i = 0; i < people.length; i++) {
