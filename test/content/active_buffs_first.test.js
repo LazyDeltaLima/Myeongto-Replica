@@ -220,6 +220,84 @@ test('a kit\'s own status hit: on before its damage, on an enemy it kills too �
   }
 });
 
+test('a kit\'s own status hit, four more: 泥岩 S2 (rolled before it), 凯尔希·思衡托 S2, 司霆惊蛰\'s 追责, 逻各斯\'s 语汇演化 (`_buffDataList` of its shot)', () => {
+  const tag = (t) => (d) => !!d.tags?.includes(t);
+  const always = (h) => { h.b.rng.chance = () => true; };
+  for (const [sid, status, take, prepare] of [
+    ['skchr_mudrok_2', 'stun', bySkill, always],
+    ['skchr_kalts2_2', 'sluggish', tag('kalts2:s2')],
+    ['skchr_leizi2_2', 'tremble', tag('leizi2:accuse')],
+    ['skchr_logos_3', 'sluggish', tag('logosLexicon'), always],
+  ]) {
+    const full = skillStatus(sid, status, take, { prepare });
+    assert.ok(full.met && full.alive, `${sid} ${status}: ${WHY}`);
+    const kill = skillStatus(sid, status, take, { kill: true, prepare });
+    assert.ok(kill.told && !kill.alive, `${sid} ${status}: the killed one got it — ${JSON.stringify(kill)}`);
+  }
+});
+
+test('溯光星源 S1: the trait\'s 停顿 is on each enemy her shot bounces to before that hit, on one it kills too', () => {
+  const { h, u, e } = duel('char_1047_halo2', { cast: true });
+  assert.equal(u.skill.id, 'skchr_halo2_1');
+  const told = new Set();
+  h.b.on('statusApplied', (c) => { if (c.source === u && c.status === 'sluggish') told.add(c.target); });
+  u.skill.gainSp(u.skill.spCost, 'init');
+  if (!u.skill.active) u.skill.activate('test');
+  assert.ok(until(h, () => u.skill.active), 'S1 runs');
+  const next = h.spawn('dummy', { pos: [10, 7] });
+  next.hp = 1;
+  const met = metAt(h, u, 'sluggish', (d) => d.tags.includes('chain'));
+  assert.ok(until(h, () => met.has(next)), 'it bounced');
+  assert.equal(met.get(next), true, WHY);
+  assert.ok(e.alive && !next.alive && told.has(next), 'the killed one was 停顿 first');
+  checkInvariants(h.b);
+});
+
+test('怒潮凛冬: 汹涌怒火\'s 高台 (`_DoAoeBuffAndDamage`) puts its 停顿 — in S3 its 束缚 — on before its splash', () => {
+  for (const [sid, status] of [['skchr_headb2_1', 'sluggish'], ['skchr_headb2_3', 'bind']]) for (const kill of [false, true]) {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flat: { rows: { 11: '##hrrrr#rrfrrrrrrrf##' } },   // (one 高台 at (11, 7))
+      flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith(sid), row: 10, col: 5 }] });
+    h.step();
+    const u = h.unit(1), told = new Set();
+    h.spawn('dummy', { pos: [10, 6] });
+    const e = h.spawn('dummy', { pos: [12, 7] });   // only on the 高台's x-5
+    if (kill) e.hp = 1;
+    h.b.on('statusApplied', (c) => { if (c.source === u && c.status === status) told.add(c.target); });
+    const met = new Map();   // (无来源: the hit names her as its credit)
+    h.b.on('hit', (c) => { if (c.credit === u && c.dmg.tags.includes('headb2Highland') && !met.has(c.target)) met.set(c.target, !!c.target.findBuff(status)); }, { priority: -1000 });
+    if (status === 'bind') { u.atkCd = 1e9; u.atkSearchAt = 1e9; u.skill.gainSp(u.skill.spCost, 'init'); if (!u.skill.active) u.skill.activate('test'); }
+    assert.ok(until(h, () => met.has(e)), `${sid}: the 高台 hit`);
+    assert.equal(met.get(e), true, `${sid} ${status}: ${WHY}`);
+    assert.ok(told.has(e) && e.alive === !kill, `${sid} ${status}: an enemy it kills too`);
+    checkInvariants(h.b);
+  }
+});
+
+test('司霆惊蛰 S3: a current\'s 战栗 is her buff\'s ON_OUTPUT_MODIFIER — on before the enemy loses HP, on one it kills, not from a dodged hit', () => {
+  for (const mode of ['full', 'kill', 'dodge']) {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: { dummy } }, flags: { dpPerSec: 0, dpMax: 999 }, units: [{ uid: 1, ...unitWith('skchr_leizi2_3'), row: 10, col: 5 }] });
+    h.step();
+    const u = h.unit(1);
+    h.spawn('dummy', { pos: [10, 7] });
+    h.b.rng.chance = () => true;
+    u.skill.gainSp(u.skill.spCost, 'init');
+    if (!u.skill.active) u.skill.activate('test');
+    assert.ok(until(h, () => (u.mem.leiziCurrents ?? []).length > 0, 900), 'the currents leave');
+    const e = h.spawn('dummy', { pos: [11, 7] });   // (in the way of the first one)
+    if (mode === 'kill') e.hp = 1;
+    if (mode === 'dodge') h.b.addBuff(e, { key: 'test:dodge', duration: 99, mods: { dodgeArts: 1 } });
+    const current = (d) => !!d.tags?.includes('leizi2:current');
+    let hits = 0, before = null;
+    h.b.on('hit', (c) => { if (c.target !== e) return; if (current(c.dmg)) hits++; else c.dmg.cancel = true; }, { priority: -900 });
+    h.b.on('hpDamage', (c) => { if (c.target === e) before ??= !!e.findBuff('tremble'); });
+    assert.ok(until(h, () => hits > 0), `${mode}: a current hit`);
+    if (mode === 'dodge') assert.equal(!!e.findBuff('tremble'), false, 'a dodged hit rolls nothing');
+    else assert.equal(before, true, `${mode}: ${WHY}`);
+    assert.equal(e.alive, mode !== 'kill', mode);
+    checkInvariants(h.b);
+  }
+});
+
 test('承曦格雷伊: the 停顿 of greey2_t_1 is rolled before the damage — her attack, its aftershock, S2\'s orb', () => {
   const always = (h) => { h.b.rng.chance = () => true; };
   // (the 停顿 of an earlier hit is taken off, so that each hit has to bring its own)

@@ -46,9 +46,10 @@ function halo2(bb, chess, def) {
             }
             if (!best) break;
             battle._ev(['atk', prev.id, best.id, 'chain', null, unit.id, target.id]); // the bounce (ai.js chain): the renderer's line, the hit's sound
-            battle.dealDamage(unit, best, { amount: unit.s.atk, type: 'arts', isAttack: true, isSkill: true, tags: ['chain'] });
+            // (the trait's 停顿 is one of the shot's buffs: on each enemy it bounces to before that hit's damage)
             const sd = slug(unit);
-            if (sd > 0 && best.alive) battle.applyStatus(best, 'sluggish', { duration: sd, source: unit });
+            if (sd > 0) battle.applyStatus(best, 'sluggish', { duration: sd, source: unit });
+            battle.dealDamage(unit, best, { amount: unit.s.atk, type: 'arts', isAttack: true, isSkill: true, tags: ['chain'] });
             prev = best; px = best.x; py = best.y;
           }
         },

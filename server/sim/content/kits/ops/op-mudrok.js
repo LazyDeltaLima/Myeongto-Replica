@@ -71,8 +71,9 @@ export default withDefaults({
               if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
               for (const e of foes) {
                 if (!e.alive) continue;
+                // (RollAttack's `_activeBuffs`: rolled for each enemy and on it before the damage)
+                if (battle.rng.chance(num(bb.buff_prob, 0.3))) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
                 battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1.9) * unit.s.atkScaleMul, type: 'phys', isAttack: true, isSkill: true, tags: ['skill'] });
-                if (e.alive && battle.rng.chance(num(bb.buff_prob, 0.3))) battle.applyStatus(e, 'stun', { duration: num(bb.stun, 0.5), source: unit });
               }
             }, { owner: unit });
             // (HealViaMaxHpRatio `_ignoreHealFree`)

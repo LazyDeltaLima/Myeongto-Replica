@@ -185,8 +185,8 @@ function s2Burst(battle, unit, target, attackId, b2) {
   const hurt = () => {
     for (const e of battle.foesInRadius(x, y, radius, true)) {
       if (!e.alive) continue;
+      if (onEnemy && slug > 0) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });   // (AttackEnemy's `_activeBuffs`: before the damage)
       battle.dealDamage(unit, e, { amount: dmgAmt, type: 'true', isAttack: true, isSkill: true, attackId, tags: [TAG_S2] });
-      if (onEnemy && slug > 0 && e.alive) battle.applyStatus(e, 'sluggish', { duration: slug, source: unit });
     }
   };
   const mend = () => {

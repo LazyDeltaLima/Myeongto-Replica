@@ -18,7 +18,7 @@
 //   has felled an enemy (S1 备注 "可触发第一天赋"; logos_s_1 TriggerBuffsByKeys); a hit is a shot (logos_t_1
 //   EmitProjectileUseAbilitySelector: projectile_chr_logos_t, his ATK at the launch) at a random selectable enemy
 //   of his current range, flyers too, the attacked one included (the charpack's LogosT1Attack: a RandomSelector, motion
-//   ALL, one target; `_excludeTarget` off), then 停顿 (the engine `sluggish`) for `sluggish` s. The shot leaves one of his
+//   ALL, one target; `_excludeTarget` off); 停顿 (the engine `sluggish`) for `sluggish` s comes on before its damage. The shot leaves one of his
 //   SPECIAL_0–5 points drawn at random per shot (the node's `_mountPointGroup` RANDOM: MountPointGroup.GetNextMountPoint, a
 //   battle-random draw after the target's) for the target's hit point, at its record's speed (data `shot.emits.logos_t_1`;
 //   docs/rules/sim.md 「투사체의 출발·도착 점」). 备注 "该天赋的触发不依赖
@@ -207,8 +207,9 @@ export default {
           onHit: (/** @type {ShotHit} */ { target }) => {
             if (!target || !target.alive) return;
             battle.fx('logosLexicon', { x: target.x, y: target.y, id: unit.id, target: target.id, k: 'logos:t1hit' }); // its HIT
+            // (the emission node's `_buffDataList`: the shot's buff, before its damage)
+            if (lex.sluggish > 0) battle.applyStatus(target, 'sluggish', { duration: lex.sluggish, source: unit });
             battle.dealDamage(unit, target, { amount: atk * lex.scale, type: 'arts', tags: ['talent', 'logosLexicon'], k: [] });   // (its HIT: the fx above)
-            if (target.alive && lex.sluggish > 0) battle.applyStatus(target, 'sluggish', { duration: lex.sluggish, source: unit });
             if (lex.elemScale > 0 && hasHp(target) && target.findBuff('apoptosisBurst')) {
               battle.dealDamage(unit, target, { amount: atk * lex.elemScale, type: 'elemental', element: 'apoptosis', canDodge: false, tags: ['talent', 'logosLexicon'], k: [] });
             }

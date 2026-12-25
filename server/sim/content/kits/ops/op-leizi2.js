@@ -205,8 +205,9 @@ export default {
         const scale = num(accuse ? t1.atk_scale_t2 : t0.atk_scale_t, 1);
         for (const e of battle.enemiesInKeys([key], unit, AIR)) {
           if (!e.alive) continue;
+          // (the thunder ability's `_activeBuffs` leizi2_t_1[buff_start], `force_not_combat` under 追责: before the damage)
+          if (accuse && num(t1.not_combat) > 0) battle.applyStatus(e, 'tremble', { duration: num(t1.not_combat), source: unit });
           battle.dealDamage(unit, e, { amount: unit.s.atk * scale * unit.s.atkScaleMul, type: 'arts', tags: ['talent', accuse ? 'leizi2:accuse' : 'leizi2:thunder'] });
-          if (accuse && e.alive && num(t1.not_combat) > 0) battle.applyStatus(e, 'tremble', { duration: num(t1.not_combat), source: unit });
         }
       }, { owner: unit });
     };
@@ -419,6 +420,12 @@ export default {
         }, { owner: unit });
         // S3: the currents
         const scale = num(b3['attack@atk_scale_current']), prob = num(b3.prob), stop = num(b3.not_combat);
+        // the currents' 战栗 is not a buff of the current but her own leizi2_s_3's, ON_OUTPUT_MODIFIER: rolled once the hit is
+        // known not to be cancelled (a dodged one rolls nothing), before the target's ON_TAKE_DAMAGE and its HP
+        const jolt = (/** @type {Unit} */ e) => {
+          if (stop > 0 && unit.skill?.active && unit.skill.id === S3 && battle.rng.chance(prob)) battle.applyStatus(e, 'tremble', { duration: stop, source: unit });
+        };
+        battle.on('takeDamage', (c) => { if (c.source === unit && c.dmg.tags?.includes('leizi2:current')) jolt(c.target); }, { owner: unit, priority: 100 });
         battle.on('tick', ({ dt }) => {
           const list = unit.mem.leiziCurrents;
           if (!list || !list.length) return;
@@ -439,13 +446,13 @@ export default {
               } else { cur.x = nx; cur.y = ny; }
             } else { cur.x = nx; cur.y = ny; }
             keep.push(cur);
-            const s3On = !!(unit.skill?.active && unit.skill.id === S3);
             for (const e of battle.enemiesInKeys([Math.round(cur.y) * COLS + Math.round(cur.x)], unit, GROUND)) {
               const at = cur.hitAt.get(e);
               if (!e.alive || (at != null && battle.time - at < CURRENT_REHIT - 1e-9)) continue;
               cur.hitAt.set(e, battle.time);
+              const counted = e.s.flags.hitCount || e.s.flags.hitCountArts;   // (a 频次 unit's hit has no 'takeDamage')
               const dealt = battle.dealDamage(unit, e, { amount: unit.s.atk * scale * unit.s.atkScaleMul, type: 'arts', isSkill: true, tags: ['skill', 'leizi2:current'] });
-              if (s3On && dealt > 0 && e.alive && stop > 0 && battle.rng.chance(prob)) battle.applyStatus(e, 'tremble', { duration: stop, source: unit });
+              if (counted && dealt > 0 && e.alive) jolt(e);
             }
             if (!unit.alive) break;
           }

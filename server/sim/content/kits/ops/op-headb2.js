@@ -153,10 +153,10 @@ export default {
       const amount = atk * num(t0['attack@splash_atk_scale']) * (s3 ? num(b3.splash_atk_scale_bonus, 1) : 1) * hamx(foes.length);
       for (const e of foes) {
         if (!e.alive) continue;
-        battle.dealDamage(unit, e, { amount, type: 'phys', isSplash: true, canDodge: false, sourceless: true, isProjectile: true, tags: [HIGHLAND_TAG] });
-        if (!e.alive) continue;
+        // (Headb2AttackHighlandAOEBase._DoAoeBuffAndDamage: its `_buffs` on the enemy, then the damage)
         if (s3) battle.applyStatus(e, 'bind', { duration: num(b3.unmovable, 1), source: unit });
         else if (num(t0['attack@sluggish']) > 0) battle.applyStatus(e, 'sluggish', { duration: num(t0['attack@sluggish']), source: unit });
+        battle.dealDamage(unit, e, { amount, type: 'phys', isSplash: true, canDodge: false, sourceless: true, isProjectile: true, tags: [HIGHLAND_TAG] });
       }
     };
     /**
