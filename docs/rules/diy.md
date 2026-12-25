@@ -1287,7 +1287,7 @@
     `atk_scale` × 위디 공격력 ÷ 저수포 공격력으로 바꿔 저수포의 공격으로 계산함 — 공격력만 위디 기준. 예전 키트는 위디 것으로 셈(그녀의 피해 증가·
     맹약 반응을 받음, 고침); 스테인리스의 글룸핀서호 - 프로토타입·W 지뢰와 같은 꼴.
 - 키트 주석에 남은 추정:
-  - 쏜즈 LOR-X [추정·엔진: 어떤 피해가 ON_CALCULATE_DAMAGE를 도는지 — 가시는 돌고 독 틱은 안 도는 것으로 봄].
+  - 쏜즈 LOR-X: 일반 공격·S2 가시·맹약과 장비의 부가 대미지에 붙고 독 틱에는 안 붙는다(아래 「부가 대미지 되먹임」의 로드 모듈).
 - 이펙트·공격 타이밍·투사체·스킬 시전·모드·HUD 데이터: EN 클라에서 뽑음(2026-11-04, `tools/local-extract/add_operator.py --id …` 셋 한 번). 저수포 이펙트
   (`token_weedy_*` 3개)는 공용 토큰 팩 `pkgrps/btl_pfb_fx_token_2.ab`에서 따로. 화면 확인 전.
 - 테스트: `test/content/op_thorns.test.js`(12)·`op_irene.test.js`(10)·`op_weedy.test.js`(10) — 모든 폼, 세 스킬, 두 재능, 특성, 모듈, 소환물, 실제 매치 경로 하나씩
@@ -1653,6 +1653,12 @@
   - 재능 '빈틈 포착'의 0.1초 버프는 같은 적에게 겹쳐도 하나씩 다 끝나며 피해를 준다: 덮어쓰기 묶음에서 꺼진 버프도 남은 시간이 줄고 ON_BUFF_FINISH를 돌린다(`Buff.OnTick`·`Buff.OnFinish`, 공식 클라에서 확인).
   - S1의 폭발은 `AOEDamage` 공격 유형 SPLASH라 묶인 대상이 받는 것도 스플래시다(전에는 주변 적만).
 - 같은 표시가 빠졌던 키트(2026-12-26, 키트 이름으로 시작하는 버프 템플릿의 ADDITION 피해 노드를 모두 대조): 에이어스카르페(`char_294_ayer`)·실버애쉬(`char_172_svrash`)의 모듈 추가 피해, 무에나(`char_4064_mlynar`) S3의 표식 참 피해, 비비아나(`char_4098_vvana`) 모듈 AFT-D의 원소 피해. 되먹임은 없었지만 맹약·장비가 이 피해에도 한 번 더 붙었다.
+- **로드 모듈 LOR-X의 추가 마법 피해**(2026-12-26, `kits/shared/tier1.js onCalcAddition`): 프로스트리프(`char_193_frostl`)·실버애쉬(`char_172_svrash`)·에이어스카르페(`char_294_ayer`)·라플란드(`char_140_whitew`)·쏜즈(`char_293_thorns`)·치우바이의 `*_e_002_tr`는 자신에게 붙은 버프의 ON_CALCULATE_DAMAGE이고 거르는 노드가 없다. 그래서 계산되는 모든 피해(일반 공격, 스킬 피해, 맹약·장비의 부가 대미지, 피한 타격)마다 **그 피해보다 먼저** 한 번 들어간다. 전에는 피해 뒤였고, 일반 공격(쏜즈는 가시도)에만 붙었다. 대상이 이 추가 피해로 쓰러지면 원래 피해는 들어가지 않는다.
+  - 배율(`CheckCharacterNextAttackOrCombatSkill`, 공식 클라에서 확인): 지금 도는 능력이 「다음 공격」 스킬의 능력이면 참이다. 실버애쉬 S1·에이어스카르페 S1의 타격에서는 추가 피해에도 그 스킬의 `atk_scale`을 곱한다. 맹약·장비가 그 타격에 더하는 부가 대미지도 같은 능력 안에서 계산되므로 거기 붙는 추가 피해도 같다.
+  - 실버애쉬가 정예·보스에게 곱하는 `svrash_e_002_t[atk]`의 `atk_scale`은 모듈 2단계의 버프라 이 모드의 기물(1단계)에는 없다. 없는 키는 ×1로 읽는다.
+  - 에이어스카르페의 추가 피해는 능력 `HitBlockee`(S2가 공격마다 저지된 적에게 주는 피해)와 그 피해에 붙은 부가 대미지에는 안 붙는다.
+  - 같은 프리팹에서 고친 것: ① 실버애쉬 S1, 에이어스카르페 S1과 S2의 공격에는 `UpdateAtkScaleByTraitData`가 없어 원거리에서도 80%로 줄지 않는다. ② `HitBlockee`의 범위 x-4에는 자기 칸이 들고 선택자(`AllyBlockedAdvancedSelector`)가 자신을 빼지 않으므로, 자신이 저지한 적도 맞는다(전에는 주위 아군이 저지한 적만). ③ 에이어스카르페 S1의 정지는 능력의 `_activeBuffs`라 피해보다 먼저 붙는다.
+  - 재발 방지: `test/content/module_addition_calc.test.js`.
 - 카시미어 6(맹약, `act2autochess_bond_eff_kazimierz[ex]`)의 추가 트루 대미지는 출처 없는 피해다(`AdvancedApplyDamage`의 `_noSource`, 공식 클라에서 확인): 구성원 자신의 재능·모듈·장비가 따라붙지 않고, 처치와 통계만 구성원의 것이다(전에는 출처가 있었음). 규정의 카시미어·아케인·뼈가시 칼은 출처가 있다.
 - 재발 방지: `test/content/addition-rider-loops.test.js`(두 시즌의 부가 대미지 맹약·장비 × 모든 오퍼레이터·선발 스킬, 훅 깊이 오류와 대미지 건수),
   `test/content/op_aglna2.test.js`(재능 1의 부가 표시와 부가 대미지 무시).
@@ -1961,7 +1967,7 @@
 
 ### 프로스트리프 `char_193_frostl` (T1, 로드)
 - 특성: 분기 공통(근접 범위 밖이면 ×`atk_scale`). 재능 엄호 공격은 2정예(정예 형태)만: 공격 간격 +`base_attack_time`, 재능 범위(3-1)가 기본 범위(3-12)를 대신한다(`_overrideDefaultRangeId`, PRTS 비고). 공식 클라에서 확인: 모드마다 범위를 정할 때 스킬 범위가 없으면 이 재능의 범위를 쓴다(`Character.GetModeRangeId`). 규정 표(2026-11-08)에는 기물의 범위가 따로 없어 기록의 범위는 캐릭터 표의 3-12 그대로 두고, 재능에 `attackRange` 표시를 단다: 추출기가 캐릭터 팩 `Talents/<prefabKey>`의 `_overrideDefaultRangeId`를 읽어(`tools/local-extract/char_modes.py` `rangeTalents`) `tools/build-data.mjs`가 범위가 있는 그 재능에 붙인다. 정비 화면 카드·판의 범위·배치 미리보기·AI 배치(`shared/loadoutRecord.js attackRangeGrid`)가 전투 유닛과 같은 3-1을 보인다(전투는 키트의 `unit.rangeGrid`). 두 시즌 기물 전부(EN·CN 팩)에서 이 표시가 켜진 재능은 셋이고, 표의 재능에 범위가 있는 것은 프로스트리프뿐이다(프틸롭시스 `Talents/2`·이그제큐터 `Talents/1`은 표에 범위 있는 재능이 없어 아무것도 바뀌지 않음; 프틸롭시스 모듈 RIN-X의 범위는 `rangeUp`이 이미 그림). 재발 방지: `test/content/op_frostl.test.js`.
-- 모듈 LOR-X: 타격마다 공격력 × `atk_scale_m` 법술 추가 피해(`frostl_e_002_tr`, PRTS 「예계산 추가 피해」). 쏜즈·화이트위시와 같은 처리. 한기는 모듈 2단계부터라 이 시즌 기물(1단계)에 없다.
+- 모듈 LOR-X: 계산되는 피해마다 그 앞에 공격력 × `atk_scale_m` 법술 추가 피해(`frostl_e_002_tr`, PRTS 「예계산 추가 피해」; 위 「부가 대미지 되먹임」의 로드 모듈). 한기는 모듈 2단계부터라 이 시즌 기물(1단계)에 없다.
 - S1 서리창 `skchr_frostl_1`: 다음 공격이 사거리와 상관없이 `atk_scale`, 특성의 ×0.8 없음(PRTS 비고), `duration`초 이동 속도 ×(1 + `move_speed`). 공식 클라에서 확인: 스킬 능력이 `RangedAttack`이라 저지 중인 적에게도 투사체로 날아간다.
 - S2 빙결창 `skchr_frostl_2`: 공격 속도 +`attack_speed`, 타격마다 `debuff`초 이동 속도 감소(`frostl_s_2[slow]`), 확률 `prob`로 `debuff`초 속박(`frostl_s_2[frozen]`, `UNMOVABLE`). 근접·원거리 공격 모두(`_targetFamilyMask` 3), ×0.8은 그대로. 모드가 바뀔 때 진행 중이던 휘두름은 끊기지 않아(`sim.md` 「모드가 바뀌면」, 그의 `det` 0) 시전 직후 두 번 치는 일이 있다.
 

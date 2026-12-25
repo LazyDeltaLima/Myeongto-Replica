@@ -155,10 +155,9 @@ test('3_01 能天使 精锐 module MAR-Y: ASPD + only while a ground enemy is in
   done(x);
 });
 
-test('3_02 断崖 S1 多导向散射弹丸: next attack hits max_target enemies (arts, lord ranged ×) and makes them 停顿', () => {
+test('3_02 断崖 S1 多导向散射弹丸: next attack hits max_target enemies (arts, no lord ranged ×) and makes them 停顿', () => {
   for (const id of BOTH('chess_char_3_02_a')) {
     const b = SB(id, 'skchr_ayer_1');
-    const rs = ds.getChess(id).traitBb.atk_scale ?? 0.8;
     const h = makeBattle({ defs: { enemies: { enemy_e1: dummy('enemy_e1'), enemy_e2: dummy('enemy_e2'), enemy_e3: dummy('enemy_e3'), enemy_e4: dummy('enemy_e4') } }, timeLimit: 60, hooks: ['damaged', 'attack'], captureNoisy: true,
       units: [U(id, 'skchr_ayer_1', 10, 4)], enemies: [{ key: 'enemy_e1', pos: [10, 5] }, { key: 'enemy_e2', pos: [9, 5] }, { key: 'enemy_e3', pos: [11, 5] }, { key: 'enemy_e4', pos: [10, 6] }] });
     const u = h.unit(id);
@@ -172,7 +171,7 @@ test('3_02 断崖 S1 多导向散射弹丸: next attack hits max_target enemies 
     assert.equal(sk.length, b.max_target);
     for (const c of sk) {
       assert.equal(c.type, 'arts');
-      approx(c.amount, u.s.atk * b.atk_scale * (Math.round(c.target.y) === 10 && Math.round(c.target.x) === 5 ? 1 : rs));
+      approx(c.amount, u.s.atk * b.atk_scale);
     }
     assert.ok(atk.targets.every((t) => t.findBuff('sluggish')), '停顿 on every target');
     assert.ok(!h.b.enemies.filter((e) => !atk.targets.includes(e)).some((e) => e.findBuff('sluggish')), 'only on them');

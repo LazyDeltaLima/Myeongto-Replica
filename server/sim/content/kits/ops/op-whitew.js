@@ -1,7 +1,7 @@
 // server/sim/content/kits/ops/op-whitew.js — 拉普兰德 (char_140_whitew) kit, tier 2.
 // Conventions of the tier-2 kits: ../shared/tier2.js; kit contract and rules: ../README.md.
 
-import { num, talentBb, traitBb, onHitOn } from '../shared/tier1.js';
+import { num, talentBb, traitBb, onHitOn, onCalcAddition } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Profile } from '../../../professions.js' */
 
@@ -10,7 +10,7 @@ export default {
   // ---------------------------------------------------------------------------------------------------------------
   // 2_16 拉普兰德 狼魂 (AUTO, attack SP): ATK +atk, arts damage, one extra target, ranged attacks no longer reduced.
   // 精神摧毁: attacks disable the target's abilities (silence) for `duration` s. Elite module (LOR-X, trait
-  // atk_scale_m): attacks add atk_scale_m × ATK arts damage.
+  // atk_scale_m; whitew_e_002_tr): every calculated damage of hers adds atk_scale_m × ATK arts damage before it lands.
   // S1 日晷 (alt, attack SP, 持续时间无限 ⇒ toggle until she falls): ATK +atk and a `prob` chance to block (抵挡: the
   // damage instance is negated) each physical damage an enemy deals her.
   char_140_whitew: (bb, chess) => {
@@ -19,14 +19,9 @@ export default {
     /** @type {Profile} */
     const trait = {};
     if (num(t.duration) > 0) trait.onHitStatus = { key: 'silence', duration: num(t.duration) };
-    if (num(tb.atk_scale_m) > 0) {
-      trait.afterHit = (battle, u, target) => {
-        // PRTS 特性备注 "造成预计算的法术附加伤害": 附加伤害 (tag addition — no 叙拉古 6 roll)
-        if (target && target.alive && target.side === 'enemy') battle.dealDamage(u, target, { amount: u.s.atk * num(tb.atk_scale_m), type: 'arts', noCalc: true, tags: ['module', 'addition'] });   // (whitew_e_002_tr: DamageViaAttr)
-      };
-    }
     return {
       trait,
+      install(battle, unit) { onCalcAddition(battle, unit, num(tb.atk_scale_m)); },
       skills: {
         skchr_whitew_2: { kind: 'duration', mods: { atkPct: num(bb.atk) }, targeting: { maxTargets: 2 }, attack: { dmgType: 'arts', dmgMul: () => 1 } },
         skchr_whitew_1: {

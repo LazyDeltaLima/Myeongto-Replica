@@ -15,10 +15,8 @@
 // - Trait (领主) "可以进行远程攻击，但此时攻击力降低至80%": the lord profile (professions.js: ×atk_scale unless the target
 //   stands on his tile / the tile in front or he blocks it), range 3-12, hits air units (data canHitFly), blocks 2.
 //   Module LOR-X “盐与沙” adds "攻击附带10%攻击力的法术伤害" (trait atk_scale_m; thorns_e_002_tr: ON_CALCULATE_DAMAGE, attack
-//   type ADDITION — PRTS "造成预计算法术附加伤害"): atk_scale_m × ATK arts after every hit of his attacks (the trait's
-//   afterHit, as 拉普兰德 / 断崖 / 仇白 / 银灰 do it; tags module / addition) and of S2's spikes (the official client's Thorn ability
-//   is a MeleeAttack of the trait's atk_scale) [ASSUMED·engine: which damage runs ON_CALCULATE_DAMAGE — the fixed-value poison
-//   ticks taken as not]. Module LOR-Δ “沙蚀” adds
+//   type ADDITION — PRTS "造成预计算法术附加伤害"): atk_scale_m × ATK arts before every damage of his calculated with that event
+//   (tier1.js onCalcAddition: attacks, S2's spikes, a bond's or an item's 附加伤害; not the fixed-value poison ticks). Module LOR-Δ “沙蚀” adds
 //   "造成伤害时附带相当于10%伤害的神经损伤" (trait ep_damage_ratio; thorns_e_003_tr: ON_AFTER_OUTPUT_DAMAGE, every damage
 //   type): ep_damage_ratio × the HP damage of every damage instance he deals — attacks, spikes, LOR-X additions and the
 //   poison ticks — as 神经损伤 (docs/SIM.md §7.2 element conventions).
@@ -65,7 +63,7 @@
 //   thorns_s_3[b] numbers (ATK / ASPD ×2) and no end until he leaves (a toggle; the first use counts its own 30 s down) —
 //   PRTS "每次部署棘刺时，重新计算该技能的使用次数": the count restarts with every deployment.
 
-import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, onCalcAddition } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -119,13 +117,6 @@ export default {
     const breakMul = num(t0.ep_break_multi);           // LOR-Δ stage 2+: ×multi 元素伤害 in a 神经 burst
     const spikesPoison = !(breakMul > 0);              // LOR-Δ stage 2+: only normal attacks poison
 
-    /** LOR-X "攻击附带10%攻击力的法术伤害": the arts addition of one hit (PRTS: 预计算法术附加伤害). @param {Battle} battle @param {Unit} unit @param {Unit | null} target */
-    const addition = (battle, unit, target) => {
-      if (loreX > 0 && target && target.alive && target.side === 'enemy' && hasHp(target)) {
-        battle.dealDamage(unit, target, { amount: unit.s.atk * loreX, type: 'arts', noCalc: true, tags: ['module', 'addition', 'thorns:lorx'] });   // (thorns_e_002_tr: DamageViaAttr)
-      }
-    };
-
     /** T1 神经腐蚀: poison `e` (one per 棘刺; a new hit refreshes it, LOR-X stage 2+ adds a layer). @param {Battle} battle @param {Unit} unit @param {Unit | null} e */
     const poison = (battle, unit, e) => {
       if (!e || !e.alive || e.side !== 'enemy' || !hasHp(e)) return;
@@ -154,10 +145,6 @@ export default {
     };
 
     return {
-      trait: {
-        // LOR-X: every hit of his attacks carries the arts addition
-        afterHit(battle, u, target) { addition(battle, u, target); },
-      },
       skills: {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk) } },
         [S2]: {
@@ -219,6 +206,7 @@ export default {
         } },
       ],
       install(battle, unit) {
+        onCalcAddition(battle, unit, loreX, { tags: ['thorns:lorx'] });   // (thorns_e_002_tr)
         // S3: the use count restarts with every deployment (PRTS "每次部署棘刺时，重新计算该技能的使用次数")
         battle.on('deploy', (c) => { if (c.unit === unit) unit.mem.thornsS3Uses = 0; }, { owner: unit });
         // LOR-Δ: 神经损伤 = ep_damage_ratio × the HP damage of every damage instance he deals
@@ -255,7 +243,6 @@ export default {
             battle.fx('thorns', { x: unit.x, y: unit.y, id: unit.id, n: targets.length });
             for (const e of targets) {
               battle.dealDamage(unit, e, { amount: unit.s.atk * rangedScale * unit.s.atkScaleMul, type: 'phys', isSkill: true, tags: ['skill', 'thorns:spike'] });
-              addition(battle, unit, e);
             }
           }, { owner: unit });
         });

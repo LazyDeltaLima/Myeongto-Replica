@@ -4,7 +4,7 @@
 import {
   AURA, num, tbb, grid, enemiesOnRange, whileDeployed, reveal, alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
-import { onDamagedOrVoid } from '../shared/tier1.js';
+import { onCalcAddition } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 export default withDefaults({
@@ -15,10 +15,15 @@ export default withDefaults({
     const t0 = tbb(def, 0);
     const tb = def.traitBb || {};
     const g = grid(def.skill?.rangeGrid);
+    const s1Scale = num(bb.atk_scale, 2.05);
     return {
       skills: {
         ...alt(def, {
-          skchr_svrash_1: () => ({ kind: instantKind(def), attack: { atkScale: num(bb.atk_scale, 2.05) } }),
+          skchr_svrash_1: () => ({
+            kind: instantKind(def),
+            // its RangedAttack has no UpdateAtkScaleByTraitData: atk_scale alone, at any range
+            attack: { atkScale: s1Scale, dmgMul: () => 1, beforeEachHit({ unit }) { unit.mem.svrashS1 = true; }, onEachHit({ unit }) { unit.mem.svrashS1 = false; } },
+          }),
           skchr_svrash_2: () => ({
             kind: 'toggle',
             mods: { defPct: num(bb.def), hpRegenRatio: num(bb.hp_recovery_per_sec_by_max_hp_ratio) },
@@ -44,14 +49,11 @@ export default withDefaults({
         { install(battle, unit) { whileDeployed(battle, unit, AURA, () => reveal(battle, enemiesOnRange(battle, unit))); } }, // 鹰眼视觉
       ],
       install(battle, unit) {
-        const m = num(tb.atk_scale_m, 0); // module (elite): attacks add 10 % ATK arts damage
-        if (!(m > 0)) return;
-        // svrash_e_002_tr is ON_CALCULATE_DAMAGE (DamageViaAttr): a dodged hit adds it too; on a 无敌 / 沉睡 target that
-        // cancel takes it as well
-        onDamagedOrVoid(battle, unit, (c) => {
-          if (c.source !== unit || !c.dmg?.isAttack || c.type !== 'phys' || !c.target.alive || c.target.side !== 'enemy') return;
-          battle.dealDamage(unit, c.target, { amount: unit.s.atk * m, type: 'arts', noCalc: true, tags: ['module', 'addition'] });
-        }, { invulnerable: false });
+        // module (elite; svrash_e_002_tr): ×S1's atk_scale while the damage comes from S1's own attack
+        // (CheckCharacterNextAttackOrCombatSkill: the ability in the context is the skill's), what bonds and items add to that hit
+        // included. Its ×atk_scale on 精英 / 领袖 reads svrash_e_002_t[atk], a buff of the module's stage 2: his pieces are stage 1
+        unit.mem.svrashS1 = false;
+        onCalcAddition(battle, unit, num(tb.atk_scale_m), { mulOf: () => (unit.mem.svrashS1 ? s1Scale : 1) });
       },
     };
   },

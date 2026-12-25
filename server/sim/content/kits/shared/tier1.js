@@ -28,7 +28,7 @@
 import { COLS, TICK } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { bodyTileReach, bodyInRange } from '../../../body.js';
-import { isHpLoss } from '../../../damage.js';
+import { hasHp, isHpLoss } from '../../../damage.js';
 import { toLocal } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
 import { stopSteps, shotRadius } from '../../../projectiles.js';
@@ -213,6 +213,26 @@ export function onDamagedOrVoid(battle, owner, fn, opts = {}) {
   battle.on('voidHit', (/** @type {HitEv & { why: string }} */ ctx) => {
     if (!(skipInv && ctx.why === 'invulnerable')) fn({ ...ctx, amount: 0, type: ctx.dmg.type });
   }, { owner, priority });
+}
+
+/**
+ * A module's "攻击附带x%攻击力的法术伤害" (LOR-X, buffs `*_e_002_tr`): a buff of its own unit on ON_CALCULATE_DAMAGE with no filter, whose
+ * DamageViaAttr (attack type ADDITION: 'addition'; its own damage calculates without the event: `noCalc`) deals `scale` × ATK arts.
+ * So it rides every damage of the unit calculated with that event — attacks, skill hits, a bond's or an item's 附加伤害 —
+ * and lands before that damage, whatever the target does with it (a dodge); a 无敌 / 沉睡 target cancels the addition as well, so
+ * the 'hit' of one is not asked for. `mulOf`: a factor of the ability the damage comes from (0: none). Rules: docs/rules/diy.md
+ * 「부가 대미지 되먹임」.
+ * @param {Battle} battle @param {Unit} unit @param {number} scale
+ * @param {{ mulOf?: () => number, tags?: string[] }} [opts]
+ */
+export function onCalcAddition(battle, unit, scale, opts = {}) {
+  if (!(scale > 0)) return;
+  const tags = ['module', 'addition', ...(opts.tags ?? [])];
+  onHitBy(battle, unit, ({ target, dmg }) => {
+    if (dmg.noCalc || !hasHp(target)) return;
+    const mul = opts.mulOf ? opts.mulOf() : 1;
+    if (mul > 0) battle.dealDamage(unit, target, { amount: unit.s.atk * scale * mul, type: 'arts', noCalc: true, tags });
+  });
 }
 
 /**

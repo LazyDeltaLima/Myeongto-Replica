@@ -922,7 +922,7 @@ test('3_21 空弦: 箭矢·暴风 3 hits × 2 targets, range +1; 铁弦 shield �
 // ---------------------------------------------------------------------------------------------------------------
 // verification pass: text fidelity fixes, board-piece summons, tile hygiene, 精锐 numbers, every variant casts
 
-test('3_02 断崖: 浮游刃 blades hit enemies blocked by the allies around her, never the ones she blocks herself', () => {
+test('3_02 断崖: 浮游刃 blades hit the enemies blocked by the allies around her and by herself (HitBlockee: range x-4 holds her own tile)', () => {
   const id = 'chess_char_3_02_b', bb = BB(id);
   const h = makeBattle({
     defs: { enemies: { enemy_own: dummy('enemy_own'), enemy_ally: dummy('enemy_ally') } }, timeLimit: 60, hooks: ['damaged'], captureNoisy: true,
@@ -938,7 +938,7 @@ test('3_02 断崖: 浮游刃 blades hit enemies blocked by the allies around her
   h.run(4);
   const blades = tagged(h, 'ayerBlade', u);
   assert.ok(blades.length >= 2);
-  assert.ok(blades.every((c) => c.target.defId === 'enemy_ally'), 'only the adjacent ally’s blocked enemy');
+  assert.deepEqual([...new Set(blades.map((c) => c.target.defId))].sort(), ['enemy_ally', 'enemy_own'], 'the adjacent ally’s blocked enemy and her own');
   approx(blades[0].amount, u.s.atk * bb.atk_scale);
   done(h);
 });

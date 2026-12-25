@@ -2,7 +2,7 @@
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
 import { num, tbb, parseN, enemiesIn, skillGridOf, live, selectedSkill } from '../shared/tier6.js';
-import { onHitBy, onDamagedOrVoid } from '../shared/tier1.js';
+import { onHitBy, onCalcAddition } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -158,11 +158,7 @@ function qiubai(bb, chess, def) {
           if (slug || bind) battle.dealDamage(unit, target, { amount: unit.s.atk * gapScale * (slug && bind ? bothMul : 1), type: 'arts', noCalc: true, tags: ['talent', 'addition'] });   // (DamageViaAttr)
         }, { owner: unit });
       }, 0, true);
-      // (qiubai_e_002_tr: DamageViaAttr; the cancel of a 无敌 / 沉睡 target takes it as well)
-      if (modArts > 0) onDamagedOrVoid(battle, unit, (c) => {
-        if (c.source !== unit || !c.dmg || c.dmg.noCalc || !c.target.alive || c.target.side !== 'enemy') return;
-        battle.dealDamage(unit, c.target, { amount: unit.s.atk * modArts, type: 'arts', noCalc: true, tags: ['module', 'addition'] });
-      }, { invulnerable: false });
+      onCalcAddition(battle, unit, modArts);   // (qiubai_e_002_tr)
     },
   };
 }
