@@ -2510,6 +2510,18 @@ function shotKind(e, radius, targets) {
 }
 
 /**
+ * One normal-attack hit of enemy `e` on `t`: the ability's `_activeBuffs` status (`onHitStatus`, as an operator's in resolveHit)
+ * before the damage, the profile's `onEachHit` after it, whatever became of the hit.
+ * @param {Battle} b @param {Unit} e @param {Unit} t @param {{ type: string, attackId: number, isProjectile: boolean }} hit
+ */
+function enemyHit(b, e, t, { type, attackId, isProjectile }) {
+  const p = e.profile, st = p?.onHitStatus;
+  if (st) b.applyStatus(t, st.key, { duration: st.duration, source: e, value: st.value });
+  const dealt = b.dealDamage(e, t, { amount: e.s.atk * (p?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
+  if (p?.onEachHit) b._safe(() => p.onEachHit(b, e, t, { dealt, kind: 'main', isSplash: false, isChain: false, main: t, attackId, isSkill: false, index: 0 }), 'profile.onEachHit', e);
+}
+
+/**
  * The strike of an enemy's swing (enemyAttack): its damage, or a whiff / 麻痹 / a refund.
  * @param {Battle} b @param {Unit} e @param {number} radius @param {number} reach @param {((a: Unit) => boolean) | null} own
  */
@@ -2588,14 +2600,14 @@ function enemyStrike(b, e, radius, reach, own) {
     // 固定为01"): what only 近战途径 damage triggers skips it (upstream's 自选 薇薇安娜's 散华 护盾)
     const hit = (/** @type {Unit | null} */ tt, isProjectile = false) => {
       if (!tt || !tt.alive || !e.alive && !shotNow) return;
-      b.dealDamage(e, tt, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
+      enemyHit(b, e, tt, { type, attackId, isProjectile });
     };
     if (shotNow && hypot(t.x - e.x, t.y - e.y) > 0.75) {
       const shot = enemyShot(e);
       b.addProjectile({ from: e, target: t, speed: shotSpeed(shot), visual: 'enemy', source: e, fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyShotEnds(e, t, second, point), onHit: (/** @type {ShotHit} */ c) => hit(c.target, true) });
     } else if (enemyShot(e)?.turns && radius > 0) {
       // an AttachToTarget: on its target as it leaves, its hit in the next step (projectiles.js attachTurns)
-      b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) b.dealDamage(e, c.target, { amount: e.s.atk * (e.profile?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile: true }); } });
+      b.addProjectile({ from: t, target: t, turns: enemyShot(e)?.turns, visual: 'none', source: e, fixed: true, noWipe: true, onHit: (/** @type {ShotHit} */ c) => { if (c.target) enemyHit(b, e, c.target, { type, attackId, isProjectile: true }); } });
     } else hit(t);
   };
   /** @param {Unit[]} list @param {boolean} shotNow */

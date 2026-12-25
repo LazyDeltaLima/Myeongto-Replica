@@ -73,8 +73,8 @@ function kitCrossbow(ab) {
     // OnAttack frame: helpers.js fixedShotFrom, the data's `fromWays` (until 2026-12-16 a hand table CROSS_MUZZLE)
     lineShot(b, e, aim, s.proj || { key: 'projectile_enemy_msnip', move: 'FIXED_DIRECTION', speed: CROSS_BOLT_SPEED, delay: 0, life: 10 }, (u) => {
       if (!u || !u.alive) return;
+      if (bb.stun > 0) b.applyStatus(u, 'stun', { duration: bb.stun, source: e });   // the bolt's `_activeBuffs`: before its damage
       hurt(b, e, u, e.s.atk * (bb.atk_scale ?? 1), 'arts');
-      if (bb.stun > 0 && u.alive) b.applyStatus(u, 'stun', { duration: bb.stun, source: e });
     }, { source: e, at: fixedShotFrom(e, s.proj) });
   } })];
 }

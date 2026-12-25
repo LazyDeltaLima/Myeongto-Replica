@@ -901,6 +901,9 @@ export function lpLoss(b, amount, reason, source = null) {
   b.emit('lpLoss', { amount, reason, source });
 }
 
+/** The ticks of the bleeding an enemy's attacks leave (archetypes.js bleedOnHit): they never take the last HP. */
+export const BLEED_TAG = 'bleed';
+
 /** 暴露: damage taken ×scale for `dur` s. @param {Battle} b @param {Unit | null | undefined} u @param {number} dur @param {number} scale */
 export function expose(b, u, dur, scale) {
   if (!u || !u.alive || !(dur > 0)) return;

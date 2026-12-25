@@ -111,8 +111,8 @@ function kitIceGuard(ab) {
       b.after(life, () => {
         b.fx('explode', { x, y, r: KRGRG_BLAST_RADIUS, kind: 'deathBoom', id: e.id, ability: 'Boom' });
         for (const u of bothSidesAt(b, e, x, y, KRGRG_BLAST_RADIUS)) {
+          if (cold > 0) b.applyStatus(u, 'cold', { duration: cold, source: e });   // `_projectileBuffs`: before the damage
           if (scale > 0) hurt(b, e, u, atk * scale, 'arts', { tags: ['splash'] });
-          if (cold > 0 && u.alive) b.applyStatus(u, 'cold', { duration: cold, source: e });
         }
       }, { holdsBattle: true });
     },
@@ -400,7 +400,7 @@ function kitPfBreaker(ab, e) {
 
 /**
  * 寻路者传令兵 (enm_pfb_10): its first mode fights only its blocker (arts); HeadShot shoots projectile_enemy_mtrbty for arts
- * ATK × `headshot_atk_scale` (1.5) and, on that hit, the client's buff disarmed_and_cant_use_skill (its buff table row:
+ * ATK × `headshot_atk_scale` (1.5) and, before that damage, the client's buff disarmed_and_cant_use_skill (its buff table row:
  * buff key `disarmed`, abnormal flags DISARMED + SILENCED, `disarmed_duration` = `headshot_disarmed_duration` 15 s) — no
  * normal attack and no skill, 抵抗 shortening both. Its selector (SecondaryFilterAdvancedSelector `_buffKey` disarmed,
  * `_withoutThisBuff`) prefers the candidates without it: with one target its OnPostFilter keeps only those when any is
@@ -421,9 +421,12 @@ function kitPfHerald(ab, e) {
       return l[0] || null;
     },
     hit(b, e2, u) {
-      if (!headHit(b, e2, u, scale, 'arts') || !u.alive || !(dur > 0)) return;
-      b.applyStatus(u, 'disarm', { duration: dur, source: e2 });
-      b.applyStatus(u, 'silence', { duration: dur, source: e2 });
+      if (!u || !u.alive || !u.deployed) return;
+      if (dur > 0) {   // the ability's `_activeBuffs`: before the damage
+        b.applyStatus(u, 'disarm', { duration: dur, source: e2 });
+        b.applyStatus(u, 'silence', { duration: dur, source: e2 });
+      }
+      headHit(b, e2, u, scale, 'arts');
     },
   });
 }
@@ -726,8 +729,8 @@ function kitJetCanister(ab) {
         b.fx('explode', { x, y, r: WINBOM_BLAST_RADIUS, kind: 'deathBoom', id: e.id, ability: 'Boom' });
         for (const u of areaAllies(b, e, x, y, WINBOM_BLAST_RADIUS)) {
           if (u.isFlying) continue;
+          if (cold > 0) b.applyStatus(u, 'cold', { duration: cold, source: e });   // `_projectileBuffs`: before the damage
           if (scale > 0) hurt(b, e, u, atk * scale, 'arts', { tags: ['splash'] });
-          if (cold > 0 && u.alive) b.applyStatus(u, 'cold', { duration: cold, source: e });
         }
       }, { holdsBattle: true });
     },

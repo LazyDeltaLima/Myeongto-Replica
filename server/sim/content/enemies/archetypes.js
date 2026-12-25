@@ -12,7 +12,7 @@ import {
 import { hypot } from '../../detmath.js';
 import { planLeg } from '../../ai.js';
 import { boardOffset } from '../../../../shared/shotFlight.js';
-import { expectedFinal, modelLr, NO_TARGET } from './helpers.js'; // local patch: blocked numbers
+import { expectedFinal, modelLr, NO_TARGET, BLEED_TAG } from './helpers.js'; // local patch: blocked numbers
 import { mitigate, periodicDamage } from '../../damage.js'; // local patch: blocked numbers
 import { damageNumberFlag, blockedEvent } from '../../local-hud.js'; // local patch: blocked numbers
 /** @import { Battle } from '../../Battle.js' */
@@ -94,8 +94,26 @@ const maxTargets = (n) => ({ spawn(b, e) { if (n > 1) /** @type {AttackProfile} 
  */
 const ep = (el, ratio, sil = false) => ({ sil, dealt(c, b, e) { if (ratio > 0 && !c.dmg?.tags?.includes(SP_SKILL_HIT)) elem(b, e, c.target, el, e.s.atk * ratio); } });
 
-/** Status on every attack hit (`dur` undefined: none). @param {string} key @param {number | undefined} dur @param {number} [value] @returns {EnemyAbility} */
-const onHitStatus = (key, dur, value) => ({ dealt(c, b, e) { if (/** @type {number} */ (dur) > 0) b.applyStatus(c.target, key, { duration: dur, source: e, value }); } });
+/**
+ * Status on every attack hit (`dur` undefined: none): the normal attack's `_activeBuffs`, on its target before the damage — a
+ * dodged and a killing hit leave it too (ai.js enemyHit; docs/rules/sim.md 「타격의 버프는 그 피해보다 먼저 붙는다」).
+ * @param {string} key @param {number | undefined} dur @param {number} [value] @returns {EnemyAbility}
+ */
+const onHitStatus = (key, dur, value) => ({ spawn(b, e) { if (/** @type {number} */ (dur) > 0) /** @type {AttackProfile} */ (e.profile).onHitStatus = { key, duration: dur, value }; } });
+
+/**
+ * The other buffs an enemy's attacks carry (`_activeBuffs`): `fn(b, e, target)` on the unit each attack hits, before its damage
+ * as onHitStatus, a skill's attack included.
+ * @param {(b: Battle, e: Unit, u: Unit) => unknown} fn @returns {EnemyAbility}
+ */
+const beforeHit = (fn) => ({ hitOut(c, b, e) { if (c.dmg.isAttack && c.target.side === 'ally') fn(b, e, c.target); } });
+
+/**
+ * What a normal attack's projectile does past its first target (ChainLightningHitBehaviour): `fn(b, e, target)` after that
+ * target's damage, dodged or not — ChainedSelector picks the whole chain without asking what a hit did.
+ * @param {(b: Battle, e: Unit, u: Unit) => unknown} fn @returns {EnemyAbility}
+ */
+const afterMain = (fn) => ({ spawn(b, e) { /** @type {AttackProfile} */ (e.profile).onEachHit = fn; } });
 
 /**
  * A normal attack that splashes around its target (PRTS: "对主目标造成…普通伤害，对溅射目标造成…溅射伤害"): 碎骨's grenade,
@@ -107,8 +125,8 @@ const onHitStatus = (key, dur, value) => ({ dealt(c, b, e) { if (/** @type {numb
  * (GitHub #97), no airborne 起飞 one for a ground enemy; 迷彩 is not checked — DESIGN §22.12). `tiles` 1 = the target's tile and
  * its 8 neighbours (格子判定), else `radius` around the target (中点判定). `noAir`: "不可对空" (a flying ally — the 炎佑
  * dragon — is skipped; without it "可溅射飞行单位"). `dodge`: the splash hits may be dodged (烹泉 / 沏虹, whose PRTS 天赋 calls
- * them 法术普通伤害 — a normal attack's damage); a 溅射伤害 splash cannot. `onEach(b, e, u)` runs on every unit hit (the target
- * after its damage).
+ * them 法术普通伤害 — a normal attack's damage); a 溅射伤害 splash cannot. `onEach(b, e, u)` runs on every unit hit,
+ * before its damage (the projectile's buffs).
  * @param {{ scale?: number, meleeScale?: number, unblocked?: boolean, tiles?: number, radius?: number, noAir?: boolean, dodge?: boolean, fxKind?: string, onEach?: ((b: Battle, e: Unit, u: Unit) => unknown) | null }} [opts] @returns {EnemyAbility}
  */
 function splashAttack({ scale = 1, meleeScale = 1, unblocked = true, tiles = 0, radius = 0, noAir = false, dodge = false, fxKind = 'splash', onEach = null } = {}) {
@@ -121,11 +139,11 @@ function splashAttack({ scale = 1, meleeScale = 1, unblocked = true, tiles = 0, 
       const area = tiles > 0 ? areaAlliesInTiles(b, e, t.tileR, t.tileC, 'box', tiles) : areaAllies(b, e, t.x, t.y, radius);
       for (const u of area) {
         if (u === t || (noAir && u.isFlying)) continue;
+        if (onEach) onEach(b, e, u);
         hurt(b, e, u, e.s.atk * scale, c.dmg.type, { tags: ['splash'], canDodge: dodge });
-        if (onEach && u.alive) onEach(b, e, u);
       }
+      if (onEach) onEach(b, e, t);
     },
-    dealt(c, b, e, a) { if (a.splash && onEach && c.target.alive) onEach(b, e, c.target); },
   };
 }
 
@@ -290,8 +308,8 @@ const deathBoom = ({ scale, type = 'phys', r = BOOM_RADIUS, status = null, sil =
       b.fx('explode', { x, y, r, ...tag });
       for (const u of areaAllies(b, e, x, y, r)) {
         if (noAir && u.isFlying) continue;
+        if (status) b.applyStatus(u, status.key, { duration: status.dur, source: e, value: status.value });   // its projectile's buff (`_projectileBuffs`): before the damage
         if (scale > 0) hurt(b, e, u, atk * scale, type, { tags: ['splash'] });   // its projectile action: `_attackType` SPLASH
-        if (status && u.alive) b.applyStatus(u, status.key, { duration: status.dur, source: e, value: status.value });
       }
     };
     if (!(wait > 0)) { strike(); return; }
@@ -820,19 +838,18 @@ function statue(ab) {
 /**
  * Bleeding on hit (逐腐兽): `dmg` arts damage per second for `dur` s, removed by healing. A tick selects nobody
  * (`ignoreSelect`): it keeps hurting an ally that took off (起飞) after the bleed landed; so do the other enemy debuff DoTs
- * (沙狱, burnDot, 淤困).
+ * (沙狱, burnDot, 淤困). The attack's `_activeBuffs` enemy_nhstlk_t[bleeding]: its ticks are 无来源 and never take the last HP
+ * (NoSourceDamage `_isUndeadable`; content/enemies.js ensureInstalled).
  * @param {number} dmg @param {number} dur @returns {EnemyAbility}
  */
 function bleedOnHit(dmg, dur) {
-  return {
-    dealt(c, b, e) {
-      if (!(dmg > 0 && dur > 0)) return;
-      b.addBuff(c.target, {
-        key: 'ab:bleed', duration: dur, refresh: 'replace', interval: 1, visible: true, fxTag: BUFF_OF.bleed,
-        onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e, unit, { amount: dmg, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'bleed'] }),
-      });
-    },
-  };
+  return beforeHit((b, e, u) => {
+    if (!(dmg > 0 && dur > 0)) return;
+    b.addBuff(u, {
+      key: 'ab:bleed', duration: dur, refresh: 'replace', interval: 1, visible: true, fxTag: BUFF_OF.bleed,
+      onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e, unit, { amount: dmg, type: 'arts', canDodge: false, ignoreSelect: true, sourceless: true, tags: ['enemyAbility', BLEED_TAG] }),
+    });
+  });
 }
 
 /** 逐腐兽's own bleed. @param {AbState} ab @returns {EnemyAbility} */
@@ -1007,11 +1024,10 @@ const blockerOnly = (_b, e) => (e.blockedBy && e.blockedBy.alive ? [e.blockedBy]
 const stunSkill = (s, { ready = false } = {}) => spSkill(s, blockerOnly, (b, e, units) => {
   const dur = (s && s.bb.stun) || 0;
   for (const u of units) {
-    // (one the hit knocks out and redeploys at once — 不屈, M3茧甲 — is another deployment: no stun, docs/rules/sim.md
-    // upstream 0.2.3 「N번째 공격마다 기절」)
-    const seq = u.deploySeq;
+    // before the hit: one it knocks out and redeploys at once — 不屈, M3茧甲 — is another deployment, without the stun
+    // (docs/rules/sim.md upstream 0.2.3 「N번째 공격마다 기절」)
+    if (dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
     spSkillHit(b, e, u, (s && s.bb.atk_scale) ?? 1);
-    if (u.alive && u.deploySeq === seq && dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
   }
 }, { ready });
 
@@ -1111,7 +1127,7 @@ const kitPolluted = (ab) => [{
 
 // used by the other enemy modules (content/enemies.js and content/enemies/*.js)
 export {
-  BUFF_OF, stealth, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, splashAttack, pathKeysAhead,
+  BUFF_OF, stealth, runWhenHit, blockWeight, taunt, maxTargets, ep, onHitStatus, beforeHit, afterMain, splashAttack, pathKeysAhead,
   noAirTargets, resist, immuneTo, spSkill, spPool, spSkillHit, stunSkill, blockerOnly, reachTargets, SP_SKILL_HIT, enemyAura, allyAura, lowHpBuff, lowHpMode, deathSpawn,
   deathBoom, refraction, setFloat, float, selfFear, freeAllPrisoners, reborn, frontGuard, faceMove,
   unbalanced, hitsWall, unbalancedBleed, artsBarrier, husk, statue, bleed, bleedOnHit, pollution, dmgZone, skill, faced, kitEp, kitStealth, kitTimes, kitRefraction,

@@ -11,7 +11,7 @@
 import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
 import { T, elem, hurt, areaAllies, allTargets, remainingRoute, spawnChildren, auraBuff, watchDeaths, silenced, mode, setForm, atCastEvent } from './helpers.js';
 import { interruptEnemyCast } from '../../ai.js';
-import { ep, reborn, skill, spSkill } from './archetypes.js';
+import { ep, afterMain, reborn, skill, spSkill } from './archetypes.js';
 import { hypot, powi } from '../../detmath.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
@@ -159,8 +159,8 @@ function kitChainMage(ab) {
   const ratio = T(ab, 'epdamage.attack@ep_damage_ratio') ?? 0, n = T(ab, 'epdamage.attack@max_target') ?? 1;
   const fall = T(ab, 'epdamage.attack@chain.atk_scale') ?? 1, jr = T(ab, 'epdamage.attack@projectile_range') ?? 0;
   return [...kitReborn('deathrattle')(ab), ep('apoptosis', ratio), {
-    dealt(c, b, e) {
-      let prev = c.target;
+    ...afterMain((b, e, main) => {
+      let prev = main;
       const hit = new Set([prev]);
       for (let k = 1; k < n; k++) {
         const from = prev;
@@ -173,7 +173,7 @@ function kitChainMage(ab) {
         if (ratio > 0) elem(b, e, nx, 'apoptosis', e.s.atk * ratio * s);
         prev = nx;
       }
-    },
+    }),
   }];
 }
 
@@ -220,8 +220,10 @@ function kitPunisher(ab) {
   // the prefab's ReadyEnemySkillEffect (enemy_dfat_skill_hint): archetypes.js spSkill `ready`
   return [...kitReborn('Attack')(ab), ...spSkill(s, pick, (b, e, hit) => {
     b.fx('explode', { x: e.x, y: e.y, r: DFAT_STUN_RADIUS, kind: 'dfatStun', id: e.id, ability: 'StunAttack' });
-    for (const u of hit) hurt(b, e, u, e.s.atk, 'phys');   // one knocked out by an earlier hit is not alive
-    if (dur > 0) for (const u of hit) if (u.alive) b.applyStatus(u, 'stun', { duration: dur, source: e });
+    for (const u of hit) {   // each its `_activeBuffs` stun, then its damage; one knocked out by an earlier hit is not alive
+      if (dur > 0) b.applyStatus(u, 'stun', { duration: dur, source: e });
+      hurt(b, e, u, e.s.atk, 'phys');
+    }
   }, { ready: true })];
 }
 

@@ -1217,7 +1217,7 @@ test('萨卡兹子裔链术师: arts on 4 units, each jump to the nearest within
   const ep = elemHits(h, [key]);
   put(h, key, [10, 0.5], { tag: null });
   h.runUntil(() => hits.length >= 4, 15);
-  // the jumps are dealt inside the first hit's damage event, so they are recorded before it: by the damage, largest first
+  // by the damage, largest first
   const one = hits.slice(0, 4).sort((p, q) => q.n - p.n);
   assert.deepEqual(one.map((x) => (x.n / atk).toFixed(6)), [1, 0.6, 0.6 ** 2, 0.6 ** 3].map((v) => v.toFixed(6)));
   assert.deepEqual(one.map((x) => x.t.tileC), [2, 3, 4, 5], 'from the first along the nearest; not the decoy (1.41 away), not the 5th (2 away)');

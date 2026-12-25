@@ -117,7 +117,7 @@
 // Every name this file exported before the split is still exported from here.
 
 import { TICK, BUFF_PRIO } from '../constants.js';
-import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET } from './enemies/helpers.js';
+import { stOf, abOf, attach, safe, dispatch, canCast, elem, alliesInTiles, castLength, castView, castStrikeAt, castClip, strikeOver, NO_TARGET, BLEED_TAG } from './enemies/helpers.js';
 import { INVISIBLE_KITS } from './enemies/invisible.js';
 import { TIMES_KITS } from './enemies/times.js';
 import { ELEMENT_KITS } from './enemies/element.js';
@@ -262,6 +262,8 @@ export function ensureInstalled(b) {
     if (c.amount > 0 && c.target && c.target.side === 'ally' && !(c.opts && c.opts.regen) && c.target.findBuff('ab:bleed')) b.removeBuff(c.target, 'ab:bleed');
     if (c.amount > 0 && c.target && c.target.side === 'enemy' && c.target.mem.ab && !(c.opts && c.opts.regen)) dispatch(b, c.target, 'healed', c);
   }, { priority: -50 });
+  // its ticks never take the last HP (NoSourceDamage `_isUndeadable`: Entity.SetHpInternal keeps 1 HP, asked after every buff saver)
+  b.on('fatal', (c) => { if (c.dmg?.tags?.includes(BLEED_TAG)) c.prevented = true; }, { priority: BUFF_PRIO.TITI_DOZE - 1 });
   b.on('elementBurst', (c) => onBurst(b, c), { priority: 50 });
   b.on('tick', (c) => onTick(b, c.dt), { priority: 50 });
   b.on('enemySkillSlot', (c) => onSkillSlot(b, c), { priority: 50 });

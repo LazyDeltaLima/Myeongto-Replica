@@ -11,7 +11,7 @@ import {
 import { lifeTurns } from '../../projectiles.js';
 /** @import { Projectile } from '../../projectiles.js' */
 import {
-  maxTargets, onHitStatus, splashAttack, pathKeysAhead, noAirTargets, resist, stunSkill, lowHpBuff, lowHpMode,
+  maxTargets, onHitStatus, beforeHit, afterMain, splashAttack, pathKeysAhead, noAirTargets, resist, stunSkill, lowHpBuff, lowHpMode,
   freeAllPrisoners, reborn, frontGuard, unbalanced, hitsWall, unbalancedBleed, artsBarrier, skill, faced, blinkForward,
   spSkill, spPool, spSkillHit, blockerOnly, reachTargets,
 } from './archetypes.js';
@@ -140,11 +140,12 @@ function kitLeaderMisc(key, ab, e) {
     case 'enemy_1050_lslime': {
       const dot = { dmg: T(ab, 'dot.damage') ?? 0, iv: T(ab, 'dot.interval') ?? 1, dur: T(ab, 'dot.duration') ?? 0 };
       return [maxTargets(4), lowHpBuff(T(ab, 'selfbuff.hp_ratio') ?? 0.5, { aspd: T(ab, 'selfbuff.attack_speed') ?? 0 }, 'ab:lowhp', 'buff:lslime_t_buff'), {
-        dealt(c, b, e2) {
+        // Talents/Dot's `_additiveActiveBuffs` (lslime_t_dot, periodic_magic_damage: NoSourceDamage, `_ignoreForSp`)
+        ...beforeHit((b, e2, u) => {
           if (!(dot.dur > 0)) return;
-          b.addBuff(c.target, { key: 'ab:burnDot', duration: dot.dur, refresh: 'replace', interval: dot.iv, visible: true,
-            onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: dot.dmg, type: 'arts', canDodge: false, ignoreSelect: true, tags: ['enemyAbility'] }) });
-        },
+          b.addBuff(u, { key: 'ab:burnDot', duration: dot.dur, refresh: 'replace', interval: dot.iv, visible: true,
+            onTick: (/** @type {BuffTick} */ { battle, unit }) => battle.dealDamage(e2, unit, { amount: dot.dmg, type: 'arts', canDodge: false, ignoreSelect: true, sourceless: true, noSp: true, tags: ['enemyAbility'] }) });
+        }),
       }, {
         // 被阻挡时会进行自爆 — PRTS “庞贝” 天赋: "被阻挡时，每10秒（受晕眩/无法行动/沉睡/冻结/浮空影响时暂停计时，解除阻挡时重置计时）对
         // 半径1.4范围内的所有我方单位造成1000预计算的无途径法术溅射伤害（不可对空）": the clock runs only while it is blocked and can
@@ -495,8 +496,8 @@ function kitLeaderMisc(key, ab, e) {
         // `proj.from`, ai.js enemyEnds; until 2026-12-16 unit to unit)
         b.addProjectile({ from: e2, target: t, speed: s.proj?.speed || 10, visual: 'lob', source: e2, ends: enemyEnds(s.proj?.from, e2, t), onHit: (/** @type {{ target: Unit | null }} */ c) => {
           if (!c.target || !c.target.alive) return;
+          b.applyStatus(c.target, 'stun', { duration: s.bb.stun ?? 0, source: e2 });   // the stone's `_activeBuffs`: before its damage
           hurt(b, e2, c.target, e2.s.atk * (s.bb.atk_scale ?? 1), 'phys');
-          if (c.target.alive) b.applyStatus(c.target, 'stun', { duration: s.bb.stun ?? 0, source: e2 });
         } });
       } })];
     }
@@ -669,19 +670,19 @@ function kitLeaderMisc(key, ab, e) {
         chainBuff.onCut = () => { ch.cut = true; };
       }
       return [onHitStatus('cold', cold), {
-        dealt(c, b, e2) {
-          let prev = c.target;
+        ...afterMain((b, e2, main) => {
+          let prev = main;
           const hit = new Set([prev]);
           for (let k = 1; k < n; k++) {
             // a jump selects within jr of the last target (中点判定): no unblocking 隐匿 or airborne 起飞 ally (areaAllies)
             const nx = areaAllies(b, e2, prev.x, prev.y, jr).find((u) => !hit.has(u));
             if (!nx) break;
             hit.add(nx);
+            if (/** @type {number} */ (cold) > 0) b.applyStatus(nx, 'cold', { duration: cold, source: e2 });
             hurt(b, e2, nx, e2.s.atk * powi(fall, k), 'arts');
-            if (nx.alive && cold > 0) b.applyStatus(nx, 'cold', { duration: cold, source: e2 });
             prev = nx;
           }
-        },
+        }),
       },
       // 【反自然馈赠】 (SILENCE): "attacks" another enemy in range and jumps between up to chain.max_target enemies
       // (projectile_range per jump), raising their move speed and ASPD for `duration` s
@@ -738,8 +739,8 @@ function kitUglyThing(ab) {
           b.fx('explode', { x, y, r: MCM_BOMB_RADIUS, kind: 'mechBomb', id: e.id });
           for (const u of areaAllies(b, e, x, y, MCM_BOMB_RADIUS)) {
             if (u.isFlying) continue;                 // local patch: client bomb[reborning]/Trigger _targetMotion 1 (ground only)
+            if (bomb.stun > 0) b.applyStatus(u, 'stun', { duration: bomb.stun, source: e });   // `_activeBuffs`: before the damage
             hurt(b, e, u, e.s.atk * (bomb.atk_scale ?? 0), 'phys');
-            if (u.alive && bomb.stun > 0) b.applyStatus(u, 'stun', { duration: bomb.stun, source: e });
           }
         }, { owner: e });
       },

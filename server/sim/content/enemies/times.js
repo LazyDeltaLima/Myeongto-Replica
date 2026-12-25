@@ -107,8 +107,8 @@ function kitTeapot(ab) {
       b.fx('explode', { x, y, r, kind: 'teaBoom', id: e.id });
       for (const u of areaAllies(b, e, x, y, r)) {
         if (u.isFlying) continue;
+        if (dur > 0 && aspd) b.addBuff(u, { key: `ab:teaBoom:${e.id}`, duration: dur, refresh: 'replace', mods: { aspd }, visible: true });   // `_projectileBuffs`: before the damage
         hurt(b, null, u, atk, 'arts', { tags: ['teaBoom'] });
-        if (u.alive && dur > 0 && aspd) b.addBuff(u, { key: `ab:teaBoom:${e.id}`, duration: dur, refresh: 'replace', mods: { aspd }, visible: true });
       }
     },
   }])(ab);

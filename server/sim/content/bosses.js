@@ -98,7 +98,7 @@ import { lifeTurns, pulseTurns } from '../projectiles.js';
 import { hitRect, bodyInRadius } from '../body.js';
 import { effectRecord } from './support/index.js';
 import { isNormalDamage } from '../damage.js';
-import { boomLife } from './enemies/archetypes.js';
+import { boomLife, beforeHit } from './enemies/archetypes.js';
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
 /** @import { AttackProfile } from '../ai.js' */
@@ -1854,9 +1854,9 @@ function kitBrood(ab) {
   const bite = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {Unit} */ t) => {
     P.next = b.time + BROOD_HIT_EVERY;
     e.lastAttackAt = b.time;
+    b.applyStatus(t, 'stun', { duration: BROOD_STUN, source: e });   // `_activeBuffs` (trap_tentac_s[stun]): before the damage
     hurt(b, e, t, e.s.atk * atkScale, 'phys');
     elem(b, e, t, 'neural', e.s.atk * epr);
-    if (t.alive) b.applyStatus(t, 'stun', { duration: BROOD_STUN, source: e });
   };
   const nearest = (/** @type {Battle} */ b, /** @type {Unit} */ e) => targetsNear(b, e, BROOD_REACH)
     .sort((/** @type {Unit} */ p, /** @type {Unit} */ q) => hypot(p.x - e.x, p.y - e.y) - hypot(q.x - e.x, q.y - e.y) || aggroCmp(p, q))[0] || null;
@@ -2903,12 +2903,11 @@ function kitSpider(ab, e) {
         for (const pid of spiderFields(b2, e2)) picks.push(...all.filter((u) => u.ownerId === pid).sort((p, q) => q.hp - p.hp).slice(0, maxT));
         c.targets = picks.slice(0, batch);
       },
-      dealt(c, b2, e2) { // boss_15: acspider[poison]
-        const t = c.target;
-        if (!hidden || !t || !t.alive || !(poisonDmg > 0) || !(poisonDur > 0)) return;
+      ...beforeHit((b2, e2, t) => { // boss_15: acspider[poison], its attack's `_activeBuffs`
+        if (!hidden || !(poisonDmg > 0) || !(poisonDur > 0)) return;
         b2.addBuff(t, { key: 'boss:acspiderPoison', duration: poisonDur, refresh: 'replace', interval: 1, visible: true,
           onTick: (/** @type {BuffTick} */ { battle, unit }) => { if (e2.alive) battle.dealDamage(e2, unit, { amount: poisonDmg, type: 'true', canDodge: false, ignoreSelect: true, tags: ['enemyAbility', 'acspiderPoison'] }); } });
-      },
+      }),
       taken(c, b2, e2) { evadeCheck(b2, e2); },
     },
     { iv: 1, tick(b2, e2) { evadeCheck(b2, e2); } },
