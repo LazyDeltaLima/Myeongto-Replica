@@ -191,9 +191,9 @@ const topCoreBond = (battle, pid) => topCoreOf(battle.getPlayer(pid)?.bonds, bat
  * `every`: the state is read every so many seconds of the unit's own deployment instead, the first time one period after
  * it and at most once a tick (the buff's `triggerInterval` with `waitFirstTriggerInterval`, official client: the timer
  * starts at a full period, is run down once a tick and adds a period as it fires), so a unit just deployed has none; a
- * 【移动】 keeps the timer [ASSUMED·미조사: whether the buff's first tick is that of the deployment, as here]. The stats
- * preview, a battle that is started and never stepped, asks for one reading at once (hook `statsPreview`,
- * Match._unitStatsOf): it shows what the first reading gives (maintainer decision 2026-12-25).
+ * 【移动】 keeps the timer [ASSUMED·미조사: whether the buff's first tick is that of the deployment, as here].
+ * The stats preview, a battle that is started and never stepped, asks for a reading at once (hook `statsPreview`,
+ * Match._unitStatsOf): the units as they are deployed, at full HP (maintainer decision 2026-12-25).
  * `rejoin`: a global buff, which starts over where the unit takes the global buffs anew (Battle.rejoinGlobalBuffs).
  * @param {(u: Unit, v: Values, battle: Battle) => number | boolean} state @param {(v: Values, x: number) => Record<string, number>} mods @param {(u: Unit) => boolean} [who]
  * @param {{ every?: number, rejoin?: boolean }} [timer]
@@ -211,6 +211,7 @@ const following = (state, mods, who = isOp, { every = 0, rejoin = false } = {}) 
   };
   const read = (/** @type {Unit} */ u) => set(u, onField(u) ? Number(state(u, v, battle)) : 0);
   const all = () => { for (const u of now.keys()) read(u); };
+  battle.on('statsPreview', all);
   if (!(every > 0)) {
     battle.on('deploy', ({ unit }) => { if (now.has(unit)) read(unit); });
     battle.on('battleStart', all);
@@ -230,7 +231,6 @@ const following = (state, mods, who = isOp, { every = 0, rejoin = false } = {}) 
       if (left <= 1e-6) read(u);
     }
   });
-  battle.on('statsPreview', all);
 };
 /** The seconds between two readings of the HP by the relics that follow it (their buffs' `triggerInterval`). */
 const HP_READ = 0.25;

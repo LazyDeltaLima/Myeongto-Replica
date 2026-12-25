@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { COLS } from '../../server/sim/constants.js';
+import { legalTiles, placeClass } from '../../server/match/board.js';
 import { frontOf } from '../../server/sim/dir.js';
 import { DATA, give, legalTileFor } from './harness.js';
 import { atPrep, battleOf, hold, melee, modsOf, near, normalSpec, opsOf, ranged } from './ascension-relics-board.js';
@@ -145,12 +146,34 @@ test('铁卫-垒沙: the melee operators on the field at the moment of the hit, 
   m.dispose();
 });
 
-test('the stats preview shows them as the battle starts, and what follows the HP by its first reading', () => {
+// docs/rules/sim.md 「임계의 유물」 「조건 따라 변하는 수치」: every operator's card, as the whole deployment stands, at full HP
+test('the stats preview shows them on every operator as the deployment stands, what follows the HP at full HP', () => {
   const { m, ps } = atPrep();
-  const atk = (...ids) => { hold(ps, ...ids); return m._unitStatsOf(ps).reduce((n, u) => n + u.atk, 0); };
-  const first = (...ids) => { hold(ps, ...ids); return m._unitStatsOf(ps)[0].atk; }; // the operator on the field as the battle starts
-  assert.ok(Math.abs(first(GEORGE) / first() - 1 - V(GEORGE).atk) < 0.005, 'full HP, without waiting for the first reading (whole numbers)');
-  assert.equal(atk(COCOA), atk());
+  // the last operator a column away from the others
+  const [last, piece] = [...ps.board].at(-1), [r, c] = last.split(',').map(Number);
+  const far = legalTiles(ps.deployMap(), placeClass(ps, m.gd.chess(piece.id))).find(([y, x]) => [...ps.board.keys()].every((k) => Math.abs(Number(k.split(',')[1]) - x) > 1));
+  assert.ok(far, `from ${r},${c}`);
+  ps.board.delete(last);
+  give(m, ps, piece.id, 'board', far);
+  const card = (...ids) => { hold(ps, ...ids); return new Map(m._unitStatsOf(ps).map((u) => [u.uid, u])); };
+  const plain = card(), george = card(GEORGE);
+  assert.equal(plain.size, 7);
+  for (const [uid, u] of plain) assert.ok(Math.abs(george.get(uid).atk - u.atk - u.base.atk * V(GEORGE).atk) <= 1.5, `${u.defId}: ${u.atk} → ${george.get(uid).atk}`);
+  assert.deepEqual([...card(AGENT, COCOA, PILLS, SASH, RIDGE).values()], [...plain.values()], 'nothing at full HP, blocking nobody, just deployed');
+  // the tiles around: what each carries once the real battle's deployment is done
+  for (const id of [THREAD, TORCH, HORN, ALONE]) {
+    const shown = card(id), b = battleOf(normalSpec(m, ps, quiet(m, ps)));
+    let some = 0;
+    for (const u of deployed(b, ps)) {
+      const x = modOf(u, id) ?? {}, was = plain.get(u.uid), now = shown.get(u.uid);
+      if (Object.keys(x).length) some++;
+      assert.ok(Math.abs(now.atk - was.atk - was.base.atk * (x.atkPct ?? 0)) <= 1.5, `${id} ${u.defId}: ATK`);
+      assert.equal(now.def > was.def, !!x.defFlat, `${id} ${u.defId}: DEF`);
+      assert.ok(Math.abs(now.res - was.res - (x.resFlat ?? 0)) <= 0.11, `${id} ${u.defId}: RES`);
+      assert.equal(now.interval < was.interval, !!x.aspd, `${id} ${u.defId}: the attack interval`);
+    }
+    assert.equal(id === ALONE ? some === 1 : some > 1, true, `${id}: on ${some}`);
+  }
   m.dispose();
 });
 

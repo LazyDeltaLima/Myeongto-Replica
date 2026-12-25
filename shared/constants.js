@@ -158,7 +158,7 @@ export const SKILL_SUMMON_START_DEPLOY = true;
  * the client's `MainGameInBattle._StartBattle` runs `_Prebuilt` first — each board piece `Deck.SpawnCharacterOrToken`, then
  * `WaitForFixedSeconds(0.2)` (a constant) — and only after the last wait fires ON_BATTLE_STARTED and starts the wave
  * scheduler (`Scheduler.Init` / `DoSchedule`). Game seconds between two deployments (battle flag `prebuiltInterval`; the
- * test harness passes 0: all at once, the rule before 2026-10-10). Re-exported by server/sim/constants.js; the browser's
+ * test harness and the stats preview, Match._unitStatsOf, pass 0: all at once, the rule before 2026-10-10). Re-exported by server/sim/constants.js; the browser's
  * audio.js times the battle start's 部署 line by it.
  */
 export const PREBUILT_INTERVAL = 0.2;

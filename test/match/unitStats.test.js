@@ -8,6 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { validateC2S, unitStatsEntry, S2C } from '../../shared/protocol.js';
+import { canPlace, legalTiles, placeClass } from '../../server/match/board.js';
 import { makeMatch, give, giveItem, chessOfTier, legalTileFor } from './harness.js';
 
 /** 阿戈尔重刃: ATK +40 % (its own multiplier), attack speed −10 (data/items.json). */
@@ -91,6 +92,29 @@ test('g.unitStats: the board\'s start-of-battle stats (equipment in: ATK ×1.4, 
   assert.deepEqual(m.handle('p_0', { t: 'g.unitStats' }), { ok: true });
   assert.equal(h.lastTo('p_0', 'm.unitStats').seq, null);
   assert.deepEqual(h.lastTo('p_0', 'm.unitStats').units, msg.units);
+  m.dispose();
+});
+
+// docs/rules/ui.md 「저지 수(阻挡)와 에기르 포식」: the battle start runs in the preview although the pieces come one by one
+test('the preview has the whole deployment and the battle start in it: the 阿戈尔 devour, and the devoured as it stood there', () => {
+  const { m, ps } = setup();
+  ps.board.clear();
+  // 深巡, 幽灵鲨, 斯卡蒂 in a line to the right: each marks the one in front
+  const ids = ['chess_char_1_04_a', 'chess_char_2_07_a', 'chess_char_3_05_a'], map = ps.deployMap(), cls = placeClass(ps, m.gd.chess(ids[0]));
+  const line = legalTiles(map, cls).find(([r, c]) => ids.every((_, i) => canPlace(map, cls, r, c + i)));
+  assert.ok(line, 'three tiles in a line');
+  const pieces = ids.map((id, i) => give(m, ps, id, 'board', [line[0], line[1] + i]));
+  ps.recompute();
+  const units = m._unitStatsOf(ps), of = (p) => units.find((u) => u.uid === p.uid);
+  // the real battle, stepped to its start
+  const b = m.newBattle(m._normalOpts(ps)), at = new Map(), end = new Map();
+  b.on('battleStart', () => { for (const u of b.allyUnits) at.set(u.uid, unitStatsEntry(u, u.s)); }, { priority: 1e6 });
+  b.on('battleStart', () => { for (const u of b.allyUnits) end.set(u.uid, u.alive ? unitStatsEntry(u, u.s) : at.get(u.uid)); }, { priority: -1e6 });
+  b.start();
+  while (!end.size) { assert.ok(b.time < 5); b.step(); }
+  const seen = (u) => [u.maxHp, u.atk, u.def, u.res, u.interval, u.blockCnt];
+  for (const p of pieces) assert.deepEqual(seen(of(p)), seen(end.get(p.uid)), of(p).defId);
+  assert.ok(pieces.some((p) => of(p).atk > of(p).base.atk && of(p).blockCnt > of(p).base.blockCnt), 'the devour is in it');
   m.dispose();
 });
 

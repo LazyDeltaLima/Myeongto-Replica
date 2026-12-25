@@ -143,8 +143,8 @@ export class MatchIntents {
    * the player's board will fight with at the start of its next battle — equipment, bonds and their layers, 特质, the
    * band and 机变 effects — computed exactly by the shared sim. The player's battle input after the onBattleStart meta
    * handlers (`ev.preview: true`, no enemies — those handlers must not change the match for a preview) builds a Battle
-   * of the battle's options that is started (initial deployment + battleStart hooks), read and dropped: it is never
-   * stepped, so skills and timed effects do not show. Pushed to the player as `m.unitStats { seq, round, units }`
+   * of the battle's options that is started (the whole initial deployment at once + battleStart hooks), read and dropped:
+   * it is never stepped, so skills and timed effects do not show. Pushed to the player as `m.unitStats { seq, round, units }`
    * (units: shared/protocol.js unitStatsEntry, board operators and summons by uid); cached per input (a build costs
    * ≈ 0.3–0.7 ms). Prep phases only (ROUND_START, 机变, PREP); a battle's live stats come from the browser's own sim.
    * @param {PlayerState} ps @param {number|null} seq echoed (the client keeps the newest answer)
@@ -159,7 +159,8 @@ export class MatchIntents {
   }
 
   /**
-   * The start-of-battle stats of a player's board units (see unitStats); [] when the preview battle cannot be built.
+   * The start-of-battle stats of a player's board units (see unitStats); [] when the preview battle cannot be built. A
+   * unit the battle start itself knocks out (阿戈尔's devour) shows what it stood there with.
    * @param {PlayerState} ps
    * @this {Match}
    */
@@ -182,15 +183,25 @@ export class MatchIntents {
     const b = this.newBattle({
       seed: deriveSeed(this.seed, `preview:${this.round}:${ps.seat}`), kind: 'normal', modeId: this.modeId, round: this.round,
       stageId: this.stageId, rect: { ...GEO.NORMAL_RECT }, timeLimit: 60, players, spawns: [], routes: this.wave ? this.wave.routes : [],
-      sharedBoss: null, flags: { layerGainsEnabled: !bossRound || seasonFeature(this.season, 'bossLayerGains'), ...this.gd.dp, ...simRuleFlags(this.ruleset, this.ascension), ...relics }, fieldId: `n:${ps.playerId}`, recordEvents: false,
+      sharedBoss: null, flags: { layerGainsEnabled: !bossRound || seasonFeature(this.season, 'bossLayerGains'), ...this.gd.dp, ...simRuleFlags(this.ruleset, this.ascension), ...relics,
+        prebuiltInterval: 0 }, // every piece down and `battleStart` run within start(): nothing steps the battle to the later ones
+      fieldId: `n:${ps.playerId}`, recordEvents: false,
     });
+    const board = () => (Array.isArray(b.allyUnits) ? b.allyUnits : []).filter((u) => u && Number.isInteger(u.uid) && (u.kind === 'op' || u.kind === 'token'));
+    // what follows a unit's state reads it now, at full HP (server/sim/content/relics.js following; maintainer decision 2026-12-25)
+    const look = () => {
+      const had = board().filter((u) => u.alive).map((u) => /** @type {const} */ ([u, u.hp]));
+      for (const [u] of had) u.hp = u.s.maxHp;
+      b.emit('statsPreview', {});
+      for (const [u, hp] of had) u.hp = hp;
+    };
     try {
-      if (typeof b.start === 'function') b.start();
-      // what follows a state by a timer reads it now: the battle is never stepped (server/sim/content/relics.js following)
-      if (typeof b.emit === 'function') b.emit('statsPreview', {});
-      for (const u of Array.isArray(b.allyUnits) ? b.allyUnits : []) {
-        if (u && Number.isInteger(u.uid) && (u.kind === 'op' || u.kind === 'token')) units.push(unitStatsEntry(u, u.s));
-      }
+      /** @type {Map<unknown, ReturnType<typeof unitStatsEntry>>} */
+      const deployed = new Map(); // each as the deployment is done, before anything of the battle start
+      b.on('battleStart', () => { look(); for (const u of board()) deployed.set(u, unitStatsEntry(u, u.s)); }, { priority: 1e6 });
+      b.start();
+      look();
+      for (const u of board()) units.push((u.alive ? null : deployed.get(u)) ?? unitStatsEntry(u, u.s));
     } catch (e) { this.reportError('unitStats', e); }
     this._unitStatsCache.set(ps, { key, units });
     return units;
