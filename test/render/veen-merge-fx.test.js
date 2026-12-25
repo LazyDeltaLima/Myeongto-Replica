@@ -45,7 +45,7 @@ test('维伊 kit: an attack made while she holds a 转置能量 is \'AttackWithM
     assert.ok(h.runUntil(() => atkOf().length >= 1, 6));
     assert.equal(atkOf()[0][4], 'AttackWithMergeBall', `S${skill + 1}: holding one`);
     assert.ok(h.runUntil(() => atkOf().length >= 2, 6));
-    assert.equal(atkOf()[1].length, 4, `S${skill + 1}: the next attack holds none: no signal`);
+    assert.equal(atkOf()[1][4], null, `S${skill + 1}: the next attack holds none: no signal`);
   }
 });
 

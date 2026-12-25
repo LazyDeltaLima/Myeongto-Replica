@@ -255,7 +255,7 @@ describe('real match path (Match → buildBattleSpec → createBattleFromSpec)',
     const ev = run(b, (e) => e.some((x) => x[0] === 'fx' && x[1] === 'extraAttack'));
     assert.ok(ev.some((x) => x[0] === 'fx' && x[1] === 'extraAttack'), 'an extra attack');
     const atk = ev.filter((x) => x[0] === 'atk');
-    assert.ok(atk.some((x) => x[4] === 'T.1') && atk.some((x) => x.length === 4), 'both kinds');
+    assert.ok(atk.some((x) => x[4] === 'T.1') && atk.some((x) => x[4] == null && x[8] == null), 'both kinds');
     assert.ok(atk.every((x) => x[4] !== 'T.1' || x[8] === 'excu2:t1'), 'its START rides on the atk');
   });
 

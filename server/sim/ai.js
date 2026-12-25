@@ -1349,21 +1349,17 @@ export function performAttack(b, u, prof, targets, opts = null) {
     // ON_SPELL_ON effects again instead of starting another cast (docs/rules/fx.md 「시전 이펙트 시점·붙는 대상」 ①)
     // the 10th field: a summon's prefab mode whose shot record this attack flies (tokenShotMode — display only: the view flies
     // it that record's way, render/fx/speeds.js opShot)
-    const ev = ['atk', u.id, t.id, vis];
-    const sm = tokenShotMode(u);
-    if (opts?.signal || spell || k != null || sm) ev.push(opts?.signal || null);
-    if (spell || k != null || sm) ev.push(null, null, spell);
-    if (k != null || sm) ev.push(k ?? null);
-    if (sm) ev.push(sm);
-    b._ev(ev);
+    // the 12th: this attack's number, its damage's and heals' `attackId` (the 'dmg' 11th field, the 'heal' 8th) — which attack a
+    // hit is of (docs/rules/audio.md 「공격 소리 신호」 「나는 중인 공격」)
+    b._ev(['atk', u.id, t.id, vis, opts?.signal || null, null, null, spell, k ?? null, tokenShotMode(u) || null, null, attackId]);
     // the official shot of this attack (opShot): its flight time, or none (the hit at the strike)
     const shot = ranged ? opShot(u, t) : undefined;
     if (isHeal) {
       // a heal shot heals as it reaches its ally (赫默's projectile_silent); one that died meanwhile is not healed
       const on = !!(u.skill && u.skill.active);
-      if (shot && shot.speed > 0) b.addProjectile({ from: u, target: t, speed: shot.speed, visual: prof.projectile, source: u, wait: shot.wait, ends: shotEndsOf(u, t, shot), onHit: (/** @type {ShotHit} */ c) => { if (c.target) doHeal(b, u, prof, c.target, on); } });
-      else if (shot?.turns) b.addProjectile({ from: t, target: t, turns: shot.turns, visual: 'none', source: u, onHit: (/** @type {ShotHit} */ c) => { if (c.target) doHeal(b, u, prof, c.target, on); } });
-      else doHeal(b, u, prof, t);
+      if (shot && shot.speed > 0) b.addProjectile({ from: u, target: t, speed: shot.speed, visual: prof.projectile, source: u, wait: shot.wait, ends: shotEndsOf(u, t, shot), onHit: (/** @type {ShotHit} */ c) => { if (c.target) doHeal(b, u, prof, c.target, attackId, on); } });
+      else if (shot?.turns) b.addProjectile({ from: t, target: t, turns: shot.turns, visual: 'none', source: u, onHit: (/** @type {ShotHit} */ c) => { if (c.target) doHeal(b, u, prof, c.target, attackId, on); } });
+      else doHeal(b, u, prof, t, attackId);
       continue;
     }
     const info = { isSkill, index: i, attackId, energy: i === 0 ? energy : 0, ...(opts?.signal ? { signal: opts.signal } : {}) };
@@ -1630,17 +1626,17 @@ export function resolveHit(b, u, prof, target, info, x, y) {
       prev = best;
     }
   }
-  const hctx = { dealt: dealtTotal, x, y, isSkill: info.isSkill, profile: prof };
+  const hctx = { dealt: dealtTotal, x, y, isSkill: info.isSkill, profile: prof, attackId };
   const afterHit = prof.afterHit;
   // (`target` null for a shot without one: the callbacks are typed with the unit they get otherwise)
   if (afterHit) b._safe(() => afterHit(b, /** @type {ProfiledUnit} */ (u), /** @type {Unit} */ (target), hctx), 'profile.afterHit', u);
   if (prof.skillOnHit && u.skill) {
     const fn = prof.skillOnHit;
-    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target, dealt: dealtTotal, x, y }), 'skill.attack.onHit', u);
+    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target, dealt: dealtTotal, x, y, attackId }), 'skill.attack.onHit', u);
   }
   if (u.skill && u.skill.active && u.skill.spec.onHit && !waitingCast(u, prof)) {
     const fn = u.skill.spec.onHit;
-    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target, dealt: dealtTotal, x, y }), 'skill.onHit', u);
+    b._safe(() => fn({ battle: b, unit: u, skill: u.skill, bb: /** @type {SkillRuntime} */ (u.skill).bb, target, dealt: dealtTotal, x, y, attackId }), 'skill.onHit', u);
   }
 }
 
@@ -1711,8 +1707,8 @@ export function chainHealWalk(b, u, main, base, h, hopts, each = null) {
  */
 const waitingCast = (u, prof) => !!u.skill?.pending && !u.skill.isTimed && !prof.isSkill;
 
-/** @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {boolean} [skillOn] */
-function doHeal(b, u, prof, t, skillOn = !!(u.skill && u.skill.active)) {
+/** @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit} t @param {number} attackId the attack it is of @param {boolean} [skillOn] */
+function doHeal(b, u, prof, t, attackId, skillOn = !!(u.skill && u.skill.active)) {
   const atk = u.s.atk;
   const scale = (prof.atkScale ?? 1) * (prof.healScale ?? 1) * u.s.atkScaleMul;
   const h = prof.heal || { mode: 'single' };
@@ -1729,7 +1725,7 @@ function doHeal(b, u, prof, t, skillOn = !!(u.skill && u.skill.active)) {
   const cont = !!attackRecordOf(u)?.cont;
   // `k`: the sounds each of its heals makes on the unit (the profile's `healK`)
   const healK = prof.healK ?? null;
-  const hopts = prof.isSkill || cont || healK != null ? { ...(prof.isSkill ? { isSkill: true } : null), ...(cont ? { cont: true } : null), ...(healK != null ? { k: healK } : null) } : undefined;
+  const hopts = { attackId, ...(prof.isSkill ? { isSkill: true } : null), ...(cont ? { cont: true } : null), ...(healK != null ? { k: healK } : null) };
   if (h.mode === 'chain' && h.free) chainHealWalk(b, u, t, amount, h, hopts);
   else b.heal(u, t, amount, hopts);
   if (h.mode === 'chain' && !h.free) {
@@ -2565,11 +2561,13 @@ function enemyStrike(b, e, radius, reach, own) {
     // DuoRangedAttack's second shot leaves its duo point
     const rec = deferred ? null : multiRecordOf(e);
     const point = deferred || (second && rec?.duo) ? null : mountGroupFrom(b, e, rec?.fromGroup);
+    /** @type {unknown[]} */
     const ev = ['atk', e.id, t.id, deferred ? (/** @type {AttackProfile} */ (e.profile).shot || 'none') : shotNow ? 'enemy' : 'none'];
     // the 11th field: that point's index in the record's `fromGroup` (display only: the view flies the shot from it —
     // render/fx/projectiles.js enemyFlightOf, fxgame.js etrailShot)
     const pi = point && Array.isArray(rec?.fromGroup?.pts) ? rec.fromGroup.pts.indexOf(point) : -1;
-    if (pi >= 0) ev.push(null, null, null, null, null, null, pi);
+    // the 12th: the attack's number, as performAttack's — none where the content deals its damage
+    if (!deferred) ev.push(null, null, null, null, null, null, pi >= 0 ? pi : null, attackId);
     b._ev(ev);
     if (deferred) return;
     // a shot that flies as a projectile is 远程途径 (DamageInfo `isProjectile`; PRTS 作战机制 "有弹道的攻击固定为10，无弹道的攻击

@@ -100,7 +100,7 @@ test("'dmg' [5]: the attacker — a normal attack, a kit's direct dealDamage; nu
   const e = put(h, 'enemy_1019_jshoot', [9, 5]);
   assert.ok(h.runUntil(() => h.eventsOf('dmg').some((x) => x[1] === w.id), 20));
   const ev0 = h.eventsOf('dmg').find((x) => x[1] === w.id);
-  assert.equal(ev0.length, 8);
+  assert.ok(ev0.length === 11 && ev0[8] === null && ev0[9] === null && ev0[10] > 0, 'an attack\'s hit: its number last (docs/SIM.md)');
   assert.equal(ev0[5], e.id, 'the enemy that shot');
   assert.equal(ev0[6], 0, 'an attack is no DoT tick');
   h.events.length = 0;

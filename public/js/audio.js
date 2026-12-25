@@ -402,14 +402,31 @@ export function tokenModeName(su, owner) {
   if (owner?.skillOn && m === 'Melee' && owner.skillIndex === 2) return 'Melee_S3';
   return m;
 }
-/** A 'dmg' later than this (real ms) after the attack aimed at the target is not that attack's impact. */
+/** A shot with no attack number (aimShot) lands within this (real ms) of its 'atk' or not at all. */
 const IMPACT_WINDOW_MS = 2500;
 /**
- * The attacks aimed at each unit and not landed yet, oldest first: target id → [{ id, at, … }] (`id` the shooter). Every shot sounds
- * its own HIT as it lands (Projectile.OnHitTarget), so a later shot at the same target — another unit's, or the shooter's own next
- * one, in another mode — never takes the place of one still in flight. docs/rules/audio.md 「공격 소리 신호」 「나는 중인 공격」.
- * @typedef {{ id: unknown, at: number, [key: string]: any }} AimedShot (any: the event handlers' own fields, read field by field)
- * @param {Map<unknown, AimedShot[]>} aimed @param {unknown} target @param {AimedShot} shot
+ * An attack that struck: `def` / `id` its unit, `at` its 'atk' (real ms), `mode` the skill mode it was made in, `sw` its swing
+ * (_swingOf; none: a unit without attack cues), `spell` a later spell of a cast, `talent` a talent's own attack.
+ * @typedef {{ id: unknown, def: string, at: number, mode: number | null, sw?: any, spell?: boolean, talent?: boolean }} Shot (any: data read field by field)
+ */
+/** The numbered attacks remembered (trackAttack): a second or two of the busiest 8-player field, and the slowest shot's flight. */
+const ATTACKS_KEPT = 2048;
+/**
+ * Notes attack `n` (the 'atk' 12th field) aimed at `target`: its hits name it ('dmg' / 'voidHit' 11th field, 'heal' 8th), so each
+ * sounds its own attack's HIT whatever else its unit did meanwhile (Projectile.OnHitTarget). `targets`: the units it was aimed at
+ * and has not reached. docs/rules/audio.md 「공격 소리 신호」 「나는 중인 공격」.
+ * @param {Map<unknown, Shot & { targets: Set<unknown> }>} attacks @param {unknown} n @param {unknown} target @param {Shot} shot
+ */
+function trackAttack(attacks, n, target, shot) {
+  const rec = attacks.get(n);
+  if (rec) { rec.targets.add(target); return; }
+  attacks.set(n, { ...shot, targets: new Set([target]) });
+  if (attacks.size > ATTACKS_KEPT) attacks.delete(attacks.keys().next().value);
+}
+/**
+ * The attacks with no number — a kit's own 'atk' whose damage it deals itself (暴鸰's bomb): target id → those aimed at it and not
+ * landed yet, oldest first. The unit's next hit there with no number either lands the oldest (landShot).
+ * @param {Map<unknown, Shot[]>} aimed @param {unknown} target @param {Shot} shot
  */
 function aimShot(aimed, target, shot) {
   const list = (aimed.get(target) ?? []).filter((x) => shot.at - x.at <= IMPACT_WINDOW_MS);
@@ -417,26 +434,14 @@ function aimShot(aimed, target, shot) {
   aimed.set(target, list);
 }
 /**
- * Takes the oldest shot of unit `id` at `target` still in flight (aimShot) — the one that lands first — or null.
- * @param {Map<unknown, AimedShot[]>} aimed @param {unknown} target @param {unknown} id @param {number} now
- * @returns {AimedShot | null}
+ * Takes the oldest numberless shot of unit `id` at `target` still in flight (aimShot), or null.
+ * @param {Map<unknown, Shot[]>} aimed @param {unknown} target @param {unknown} id @param {number} now
+ * @returns {Shot | null}
  */
 function landShot(aimed, target, id, now) {
   const list = aimed.get(target);
   const i = list ? list.findIndex((x) => x.id === id && now - x.at <= IMPACT_WINDOW_MS) : -1;
-  return i >= 0 ? /** @type {AimedShot[]} */ (list).splice(i, 1)[0] : null;
-}
-/**
- * landShot for a hit of unit `au`: null for the further damage instances of the shot that landed on that target this moment (a
- * higher `strike` index, the 'dmg' 8th field, or a kit's extra damage: none), which must not take the shooter's next shot.
- * @param {Map<unknown, AimedShot[]>} aimed @param {SoundUnit} au @param {unknown} target @param {unknown} id @param {number} now @param {unknown} strike
- */
-function landHit(aimed, au, target, id, now, strike) {
-  const was = au.landed;
-  if (was && was.target === target && was.at === now && was.strike != null && (strike == null || Number(strike) > was.strike)) return null;
-  const shot = landShot(aimed, target, id, now);
-  if (shot) au.landed = { target, at: now, strike: strike ?? null };
-  return shot;
+  return i >= 0 ? /** @type {Shot[]} */ (list).splice(i, 1)[0] : null;
 }
 /**
  * 2026-10-10: a skill-damage impact (a 'dmg' carrying its attacker with no attack of its own, docs/SIM.md) of one
@@ -926,11 +931,13 @@ export class AudioManager {
     this.bgmToken = 0;
     this.lastBgmKey = null;   // the key the screen asked for last (ui/entryFilm.js holdBgm starts it after the film)
     this.units = new Map();   // battle unit id → defId
-    /** @type {Map<unknown, AimedShot[]>} the hostile attacks aimed at each unit (aimShot): { id, def, at, mode, sw?, talent? } — their impact sounds */
+    /** @type {Map<unknown, Shot & { targets: Set<unknown> }>} the attacks and heal attacks by their number (trackAttack) — their impact sounds */
+    this.attacks = new Map();
+    /** @type {Map<unknown, Shot[]>} the hostile attacks without one, by target (aimShot) */
     this.aimedAttacks = new Map();
     /** @type {Map<unknown, { at: number, by: unknown }>} unit id → the chain bounce that struck it (sim 'atk' 'chain': its 'dmg' is a bounce's), of shooter `by` (null: not named) */
     this.chainStruck = new Map();
-    /** @type {Map<unknown, AimedShot[]>} the heal attacks aimed at each ally: { id, at, sw, mode } — their shots' HIT (_healImpact) */
+    /** @type {Map<unknown, Shot[]>} the heal attacks without one, by ally (_healImpact) */
     this.aimedHeals = new Map();
     this.consumed = new Set();     // summons used up by their own effect (香槟炸弹 exploded): no death sound
     this.installed = false;
@@ -1713,16 +1720,18 @@ export class AudioManager {
    * flagged continuous. A chain heal's bounce ('chainHeal') sounds the HIT only and the chain sound once per moment, as a
    * damage chain's does. A heal with no heal attack aimed at that ally (a talent's, a skill's own, a regeneration) sounds none.
    * @param {SoundUnit} hu the healer @param {unknown} target the healed unit's id @param {unknown} hid the healer's id @param {number} now
+   * @param {unknown} [n] the number of the attack it is of (the 'heal' 8th field)
    */
-  _healImpact(hu, target, hid, now) {
+  _healImpact(hu, target, hid, now, n = undefined) {
+    const rec = n != null ? this.attacks.get(n) : null;
     if (this._bounced(target, hid, now)) {
-      const sw = hu.sw;
+      const sw = rec ? rec.sw : hu.sw;
       if (!sw) return;
       this._swingCues(hu, sw, 'd', sw.h++, (c) => !c.r);
       if (hu.lastChainAt !== now) { hu.lastChainAt = now; this._swingCues(hu, sw, 'c'); }
       return;
     }
-    const by = landShot(this.aimedHeals, target, hid, now); // one impact per shot
+    const by = n != null ? (rec?.targets.delete(target) ? rec : null) : landShot(this.aimedHeals, target, hid, now); // one impact per shot
     if (!by) return;
     // as a damage's (the 'dmg' branch): a mode with no impact of its own sounds the skill's projectile (kd — Mon3tr S1's)
     if (by.sw) { if (!this._swingCues(hu, by.sw, 'd', by.sw.h++) && !shotHit(by.sw)) this._strikeSkillImpact(hu, by.sw, target, now); }
@@ -1971,6 +1980,7 @@ export class AudioManager {
     this.stopBondCue(); // upstream #482: no layer-up cue carries into a new field
     this.units.clear();
     this._shellFalls?.clear();
+    this.attacks.clear();
     this.aimedAttacks.clear();
     this.chainStruck.clear();
     this.aimedHeals.clear();
@@ -2348,7 +2358,7 @@ export class AudioManager {
           // cues; its impact is the skill's (_skillImpact, the cast's eskill)
           // 2026-11-26: the strike of a skill cast as this swing ('enemySkill' `swing`: 咸鳞汁推荐者's BlockedBoom) — none of the normal
           // attack's cues and no attack impact: its damage sounds the skill's (_skillImpact — its projectile's REACH)
-          if (src.eskill?.swing && now - src.eskill.at <= 3000) { src.eskill.swing = false; src.eskill.at = now; this.aimedAttacks.set(e[2], (this.aimedAttacks.get(e[2]) ?? []).filter((x) => x.id !== e[1])); continue; }
+          if (src.eskill?.swing && now - src.eskill.at <= 3000) { src.eskill.swing = false; src.eskill.at = now; continue; }
           const shot = ENEMY_SHOT_SKILLS[e[3]];
           if (shot) {
             const cues = this.getManifest()?.audio?.sfx?.units?.[src.def]?.sk?.[shot];
@@ -2362,14 +2372,20 @@ export class AudioManager {
           // (a later spell of a cast is that cast's, also when a charge skill ended on its strike and took the swing: 至简 S2)
           const mode = Number(e[7]) > 0 && (src.sw || src.lastAtkMode !== undefined) ? (src.sw ? src.sw.mode : src.lastAtkMode) : src.skillOn ? src.skillIndex : null;
           src.lastAtkMode = mode;
-          src.lastSpell = Number(e[7]) > 0;
+          // the attack its hits name (12th field), or one without a number
+          const aim = (/** @type {any} */ x) => {   // (any: the swing's data, read field by field)
+            const shot = { def: src.def, id: e[1], at: now, mode, spell: Number(e[7]) > 0, ...x }, foe = tgt?.side !== src.side;
+            if (foe && e[3] === 'mortar') return;
+            if (e[11] != null) trackAttack(this.attacks, e[11], e[2], shot);
+            else if (tgt) aimShot(foe ? this.aimedAttacks : this.aimedHeals, e[2], shot);
+          };
           // 2026-10-11, docs/rules/audio.md 「재능·소환물 능력 소리」: a talent's own attack (sim 'atk' 5th field, docs/SIM.md)
           // with sounds of its own (9th; an empty list: none) — its T.<n> banks once per moment instead of the normal attack's
           // cues; its impact is no normal attack's (`talent`)
           if (e[4] && e[8] != null) {
             if (src.lastTalentAt !== now) for (const [k, d] of soundSteps(e[8])) this._kitSound(k, d);
             src.lastTalentAt = now;
-            if (tgt && tgt.side !== src.side) aimShot(this.aimedAttacks, e[2], { def: src.def, at: now, mode, id: e[1], talent: true });
+            if (tgt?.side !== src.side) aim({ talent: true });
             continue;
           }
           src.startHeld = false; // local patch
@@ -2401,14 +2417,12 @@ export class AudioManager {
             src.lastAtkAt = now;
             // 2026-10-22: a shell fired at a spot (kind 'mortar') hits by itself 3 s later as 无来源 damage, sounding its own banks
             // (kitHitKey 'bombard') — no impact of this attack for that damage to take (at a high game speed it fell inside the window)
-            if (tgt && tgt.side !== src.side && e[3] !== 'mortar') aimShot(this.aimedAttacks, e[2], { def: src.def, at: now, mode, sw, id: e[1] });
-            else if (tgt && tgt.side === src.side) aimShot(this.aimedHeals, e[2], { at: now, sw, id: e[1], mode });
+            aim({ sw });
             // (2026-10-22: a shell fired at a spot — kind 'mortar' — sounds its own banks: kitHitKey 'emppnt:aim')
             if (src.side === 'enemy' && e[3] !== 'mortar' && !sw.set.cues.some((/** @type {{ at?: string }} */ c) => c.at === 's' || c.at === 'a')) this.battle('enemyHit', { volume: 0.35 });
             continue;
           }
-          if (tgt && tgt.side !== src.side && e[3] !== 'mortar') aimShot(this.aimedAttacks, e[2], { def: src.def, at: now, mode, id: e[1] });
-          else if (tgt && tgt.side === src.side) aimShot(this.aimedHeals, e[2], { at: now, sw: null, id: e[1], mode });
+          aim(null);
           if (!this.unit(src.def, 'attack', e[1], undefined, mode) && src.side === 'enemy' && e[3] !== 'mortar') this.battle('enemyHit', { volume: 0.35 });
           this.unit(src.def, 'on', e[1], undefined, mode); // 2026-10-10: its ON bank too (START and ON both sound)
         // 2026-12-11 (docs/rules/audio.md 「공격 소리 신호」): a hit whose damage never reached the HP (dodged, 无敌, all shielded: sim
@@ -2420,12 +2434,7 @@ export class AudioManager {
           // (an empty list: a hit with no sound at all — a buff's damage, or one whose projectile's HIT the kit's fx sounds — which
           // takes no attack's impact either)
           const ks = e[9] === SKILL_HIT ? [] : soundSteps(e[9]);
-          // (an attack's own hit — it has a `strike` index — still lands: its shot is no longer on the way)
-          if (e[9] != null && e[9] !== SKILL_HIT && !ks.length) {
-            const au = e[7] != null && !e[6] && e[5] != null ? this.units.get(e[5]) : null;
-            if (au) landHit(this.aimedAttacks, au, e[1], e[5], now, e[7]);
-            continue;
-          }
+          if (e[9] != null && e[9] !== SKILL_HIT && !ks.length) continue;
           for (const [k, d] of ks) this._kitSound(k, d);
           if (!IMPACT_TYPES.has(e[3])) continue;
           // 2026-10-11 (user report: 아스카론's 死亡拘审 ticks sounded as her attack, docs/rules/audio.md 「지속 피해 틱」): a damage-over-time
@@ -2452,28 +2461,22 @@ export class AudioManager {
           if (aid != null) {
             const au = this.units.get(aid);
             if (!au) continue;
-            // 2026-10-16 (docs/rules/audio.md 「연쇄 공격 소리」): a chain bounce's unit — the shot's per-target HIT sounds
-            // only (its REACH sounded at the first unit), and its chain sound once per moment; a shot of its own still on the way
-            // to that unit keeps its impact
-            const bounce = this._bounced(e[1], aid, now);
-            const own = bounce ? null : landHit(this.aimedAttacks, au, e[1], aid, now, e[7]);
+            // 2026-12-25: a hit of an attack names it (11th field) — whichever unit it strikes and however late (a splash, a chain, a
+            // later strike, a boomerang on its way back), it sounds that attack's HIT; damage that names none is the kit's own and
+            // never one of an attack that has a number (docs/rules/audio.md 「공격 소리 신호」 「나는 중인 공격」)
+            const rec = e[10] != null ? this.attacks.get(e[10]) : undefined;
+            const own = e[10] != null ? (rec?.targets.delete(e[1]) ? rec : null) : landShot(this.aimedAttacks, e[1], aid, now);
+            // (a kit's own chain names no attack: its bounces are the shot's that hit this moment)
+            const bounce = this._bounced(e[1], aid, now), by = rec ?? own ?? (bounce && au.hitAt === now ? au.hitBy : null);
+            if (by?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
             // a cast's later spell whose shot names its own HIT (`_additionalProjectile`: 至简 S2's second): no impact of the attack beside it
-            if (own && au.lastSpell && ks.length) continue;
-            if (own?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
-            // 2026-12-10: a later hit of that ability names its own HIT (`k`: 慕斯's 连击) — no impact of the attack or the skill either
-            if (!own && ks.length && now - (au.lastTalentAt ?? -Infinity) <= IMPACT_WINDOW_MS && (au.lastTalentAt ?? 0) >= (au.lastAtkAt ?? 0)) continue;
-            // 2026-11-04 (docs/rules/audio.md 「스킬 타격음 전수」): a charge skill ends on its strike and takes the open swing with it, so
-            // the strike's other hits take the swing of its first impact (至简 S2's second shot, 艾雅法拉 S2's splash)
-            const heir = !own && !au.sw && Number.isInteger(au.impactSw?.mode) && now - (au.lastImpactAt ?? -Infinity) <= 100 ? au.impactSw : null;
-            const splash = !own && (au.sw || heir) && (now - (au.lastAtkAt ?? -Infinity) <= 100 || now - (au.lastImpactAt ?? -Infinity) <= 100);
-            // a later strike of an attack that hits again by itself, with no 'atk' of its own (레싱 S2's MultiMeleeAttack): each
-            // spell sounds the ability's HIT (AbilityStandard.OnCastOnTarget)
-            const again = !own && !splash && e[7] != null && au.impactSw && now - (au.lastImpactAt ?? -Infinity) <= IMPACT_WINDOW_MS ? au.impactSw : null;
-            if (own || splash || again) {
-              // (the other units of a shot landing now take that shot's swing, not the one its shooter has started since)
-              const sw = own ? own.sw : again || (au.lastImpactAt === now ? au.impactSw : null) || au.sw || heir;
-              au.lastImpactAt = now;
-              au.impactSw = sw;
+            if (by?.spell && ks.length) continue;
+            if (by) {
+              au.hitAt = now;
+              au.hitBy = by;
+              // 2026-10-16 (docs/rules/audio.md 「연쇄 공격 소리」): a chain bounce's unit — the shot's per-target HIT sounds
+              // only (its REACH sounded at the first unit), and its chain sound once per moment
+              const sw = by.sw;
               if (sw && bounce) {
                 this._swingCues(au, sw, 'd', sw.h++, (c) => !c.r);
                 if (au.lastChainAt !== now) { au.lastChainAt = now; this._swingCues(au, sw, 'c'); }
@@ -2481,7 +2484,9 @@ export class AudioManager {
                 if (!this._swingCues(au, sw, 'd', sw.h++) && !ks.length && !shotHit(sw)) this._strikeSkillImpact(au, sw, e[1], now);
               }
               else if (own) this.unit(au.def, 'hit', `h${e[1]}`, undefined, own.mode);
-            } else if (!ks.length) this._skillImpact(au, now, e[9] === SKILL_HIT);   // (a hit with a sound of its own has no stand-in)
+            // (damage of its own at the moment one of its attacks hits rides on that hit — a module's, a talent's buff, a kit's splash of
+            // it: the HIT has sounded)
+            } else if (!ks.length && au.hitAt !== now) this._skillImpact(au, now, e[9] === SKILL_HIT);   // (a hit with a sound of its own has no stand-in)
             continue;
           }
           const by = this.aimedAttacks.get(e[1])?.pop();
@@ -2494,7 +2499,7 @@ export class AudioManager {
           // `_isCont`, 白面鸮 / 医疗探机): Entity.OnAppliedModifier sounds it only without IS_CONTINUOUS
           if (e[5] !== 1) this.battle('heal', { volume: 0.35 });
           const hu = e[3] != null ? this.units.get(e[3]) : null;
-          if (hu) this._healImpact(hu, e[1], e[3], now);
+          if (hu) this._healImpact(hu, e[1], e[3], now, e[7]);
           // the sounds the heal itself makes (the 7th field; 结城理 S1's hit effect 0.5 s later): one still due ends with the healer's next
           // form switch or its death (kitHeld)
           for (const [k, d] of soundSteps(e[6])) this._kitSound(k, d, hu && d ? (hu.kitHeld ||= []) : null);

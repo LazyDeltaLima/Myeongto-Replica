@@ -407,13 +407,13 @@ test('snapshot / event wire format (DESIGN §8.2)', () => {
     ['avatar', 'defId', 'dir', 'facing', 'golden', 'id', 'kind', 'maxHp', 'name', 'ownerId', 'side', 'spine', 'tier', 'x', 'y'].sort());
   assert.ok(['UP', 'RIGHT', 'DOWN', 'LEFT'].includes(spawn[1].dir), 'UnitInfo.dir is a direction');
   const atk = allEv.find((e) => e[0] === 'atk');
-  assert.equal(atk.length, 4);
+  assert.ok(atk.length === 12 && atk[11] > 0, 'its last field: the attack\'s number (docs/SIM.md)');
   const dmg = allEv.find((e) => e[0] === 'dmg');
   // local patch: a 5th field, the damage number flag (0 none / 1 critical / 2 forced — server/sim/local-hud.js)
   // and a 6th, the attacker's unit id (null for 无来源 damage — server/sim/damage.js attackerId), and a 7th, 1 for a
   // damage-over-time tick (server/sim/damage.js dotFlag), and an 8th, the strike of an attack of several hits (0, 1 … —
-  // ai.js resolveHit) or null
-  assert.equal(dmg.length, 8);
+  // ai.js resolveHit) or null; an attack's hit goes on to the 11th, its attack's number
+  assert.ok(dmg.length === 11 && dmg[10] > 0);
   assert.ok([0, 1, 2].includes(dmg[4]));
   assert.ok([0, 1].includes(dmg[6]));
   assert.ok(dmg[7] === null || Number.isInteger(dmg[7]));

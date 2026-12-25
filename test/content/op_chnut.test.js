@@ -109,7 +109,7 @@ test('S2: another ally in between resets it — the heal on a new ally is a plai
   b.hp = 1; a.hp = a.s.maxHp;   // now only b needs her
   nextHeal(h, u, b);
   approx(heals(h, u, b).at(-1).amount, u.s.atk, 'a new ally');
-  assert.equal(h.events.filter((e) => e[0] === 'atk' && e[1] === u.id && e[2] === b.id).at(-1)[4], undefined, 'no second shot on a new ally');
+  assert.equal(h.events.filter((e) => e[0] === 'atk' && e[1] === u.id && e[2] === b.id).at(-1)[4], null, 'no second shot on a new ally');
   done(h);
 });
 

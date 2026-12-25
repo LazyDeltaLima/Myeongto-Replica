@@ -23,8 +23,14 @@ const SECS = 12;
 const FALLBACK_MAX = 6;
 /** The cases above it, what their fallback impacts are, and their most. An entry that no longer applies fails. */
 const REPEATED = Object.freeze({
-  // 娜仁图亚 (自选, 2026-11-29): each boomerang hit is a projectile's HIT of its own
-  'char_4138_narant S2': [8, "strikes: S2 恶魇's boomerang hit and its way back's hits"],
+  // (娜仁图亚 S2 was listed at 8: her boomerang's hits name their attack now, and sound it)
+  // the locked drones' hits: their Funnel projectile's HIT rides on the kit's fx 'drone' (耶拉) or is not hers to stand in for (卡达's
+  // p_atk_camclickfunnel_n) — the kits name no sound on the damage yet (`k: []` / the drone's own bank)
+  'chess_char_3_20_b': [9, 'strikes: 耶拉 S2\'s locked drones, one a hit'],
+  'chess_char_4_03_b': [9, 'strikes: 耶拉 S2\'s locked drones, one a hit'],
+  'act3autochess/chess_char_1_09_b': [10, 'strikes: 卡达 S2\'s locked drone, one a hit'],
+  'chess_char_6_16_b': [11, '溯光星源 S3\'s link damage: a buff\'s in the client (halo2_s_3_link_damage), no HIT — the kit does not say so yet (`k: []`, or `noCalc`)'],
+  'char_1020_reed2 S2': [7, 'strikes: her fireballs, kd[1] p_imp_firespear_d (ON_PROJECTILE_HIT.projectile_chr_reed2_fire)'],
   // (澄闪 S1 / S2 were listed at 14 / 10: her skill drones' hits and 信标的愤怒's blasts took her own shot's impact on top of the sounds
   // their kit events carry. The kit puts `k: []` on both: none now)
   'char_4009_irene S3': [10, 'strikes: the skill\'s run of slashes'],
@@ -36,6 +42,14 @@ const REPEATED = Object.freeze({
   // are buff damage with no HIT — the kit puts `k: []` on them: none now)
 });
 
+/**
+ * The attacks whose hit the kit deals itself without the attack's number (`attackId`, else `hitOf`: docs/SIM.md the 'dmg' 11th
+ * field): its shot's HIT is then lost, or the skill's stands in for it.
+ */
+const UNNUMBERED = Object.freeze({
+  'char_4230_mcnist S3': 'her cross lands 0.8 s after the throw on the tiles around, and sounds mcnist_skill_attack_hit (the skill\'s, _skillImpact)',
+});
+
 function hear(c, manifest) {
   const { h, u, a, castOnce } = sweepBattle(c, manifest);
   let plays = 0, fallback = 0;
@@ -44,6 +58,8 @@ function hear(c, manifest) {
   a._skillImpact = (au, now) => { const n = plays; const r = skillImpact(au, now); if (plays > n) fallback++; return r; };
   const noHit = [];
   let t = 0, losses = 0;
+  /** @type {{ n: number, by: unknown, tgt: unknown, t: number, own: number, bare: number }[]} */
+  const shots = [];
   return onBattleClock((tick) => {
     for (let i = 0, n = Math.round(SECS / h.b.dt); i < n; i++) {
       castOnce();
@@ -53,11 +69,16 @@ function hear(c, manifest) {
       for (const e of h.events.splice(0)) {
         const before = plays;
         a.handleBattleEvents([e]);
+        if (e[0] === 'atk' && e[11] != null) shots.push({ n: e[11], by: e[1], tgt: e[2], t, own: 0, bare: 0 });
+        if ((e[0] === 'dmg' || e[0] === 'voidHit') && !e[6]) {
+          if (e[10] != null) { for (const x of shots) if (x.n === e[10]) x.own++; }
+          else if (e[9] == null) { const x = shots.find((y) => y.by === e[5] && y.tgt === e[1] && !y.own && t - y.t <= 5); if (x) x.bare++; }
+        }
         if (e[0] === 'dmg' && e[6] === 3) losses++;
         if (e[0] === 'dmg' && (e[6] === 3 || (e[5] != null && e[5] === e[1])) && plays > before) noHit.push(e);
       }
     }
-    return { noHit, fallback, cast: !u.skill || u.skill.activations > 0, losses };
+    return { shots: shots.length, lost: shots.filter((x) => !x.own && x.bare && t - x.t > 3).length, noHit, fallback, cast: !u.skill || u.skill.activations > 0, losses };
   });
 }
 
@@ -80,6 +101,7 @@ describe('impact sounds across every operator and skill', () => {
       const r = hear(c, manifest);
       if (!PASSIVE.has(c.label)) assert.ok(r.cast, 'its skill never ran: this case tests nothing of it');
       assert.deepEqual(r.noHit.slice(0, 2), [], 'an HP loss or damage to itself sounded');
+      assert.equal(r.lost > 0, !!listedFor(UNNUMBERED, c), `${r.lost} of ${r.shots} attacks land without their number: pass the attack's \`attackId\` (or \`hitOf\`) in the kit's damage — docs/rules/audio.md 「공격 소리 신호」 「나는 중인 공격」`);
       const listed = listedFor(REPEATED, c);
       if (listed) assert.ok(r.fallback > FALLBACK_MAX, `${r.fallback} skill-damage impacts: its entry in REPEATED no longer applies`);
       assert.ok(r.fallback <= (listed?.[0] ?? FALLBACK_MAX), `${r.fallback} skill-damage impacts in ${SECS} s: is a tick sounding as a hit? (AudioManager._skillImpact)`);

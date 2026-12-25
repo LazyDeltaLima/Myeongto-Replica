@@ -150,6 +150,13 @@ export function allyTurn(e, v, now, get) {
 }
 
 /**
+ * Whether an 'atk' event names anything of its strike beside its target and kind: its signal, spell, sounds, a summon's shot
+ * mode, a mount point (docs/SIM.md events; its last field, the attack's number, is every attack's).
+ * @param {ReadonlyArray<unknown>} e
+ */
+const namedStrike = (e) => e[4] != null || e[7] != null || e[8] != null || e[9] != null || e[10] != null;
+
+/**
  * The target an 'atk' event turns its attacker `v` to at the strike (allyTurn, render/face-turn.js faceEvent), or null:
  * none for a bounce (its "source" is its previous target), a talent's own attack or the shot of an enemy's skill cast
  * (ABILITY_SHOT_ATKS: its cast turned it as it started), the strike of a swing / cast that turned it already, or the other
@@ -159,7 +166,7 @@ export function allyTurn(e, v, now, get) {
  * @returns {U | null}
  */
 export function strikeTurn(v, e, now, get) {
-  if (CHAIN_KINDS.has(/** @type {string} */ (e[3])) || ABILITY_SHOT_ATKS.has(/** @type {string} */ (e[3])) || e.length > 4) return null;
+  if (CHAIN_KINDS.has(/** @type {string} */ (e[3])) || ABILITY_SHOT_ATKS.has(/** @type {string} */ (e[3])) || namedStrike(e)) return null;
   if (v._swingTurn) { v._swingTurn = false; v._atkTurnAt = now; return null; }
   if (v._atkTurnAt === now) return null;
   v._atkTurnAt = now;

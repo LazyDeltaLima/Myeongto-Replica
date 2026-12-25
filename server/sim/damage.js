@@ -104,7 +104,7 @@ import { damageNumberFlag, blockedEvent } from './local-hud.js'; // local patch
  *   group?: string, groupPrio?: number, onTick?: (x: { buff: Buff }) => void, onExpire?: () => void, onRemove?: () => void }} BurstLockExtra
  * heal's options (see heal).
  * @typedef {{ regen?: boolean, ignoreHealFree?: boolean, noEvent?: boolean, self?: boolean, overheal?: boolean,
- *   overhealDuration?: number, silent?: boolean, cont?: boolean, moment?: unknown, [key: string]: unknown }} HealOpts
+ *   overhealDuration?: number, silent?: boolean, cont?: boolean, moment?: unknown, attackId?: number, [key: string]: unknown }} HealOpts
  */
 
 const clamp01 = (/** @type {number} */ v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -177,21 +177,28 @@ const isProc = (/** @type {DamageIn | null} */ dmg) => Array.isArray(dmg?.tags) 
 /** The `k` of a skill's hit landing after that skill has ended (its shot still flying, its strike at the end clip): still that skill's HIT. */
 const SKILL_HIT = 'skill';
 /**
- * What a hit that names no sound of its own says: nothing for a proc's; the skill's HIT for an operator's skill damage (`isSkill`, no
+ * What a hit that names no sound of its own says: nothing for a proc's, nor for a damage node's of a buff graph (`noCalc`: DamageViaAttr
+ * and the like — no ability or projectile makes it, so no HIT); the skill's HIT for an operator's skill damage (`isSkill`, no
  * 持续伤害) while that skill is not running — the client sounds a projectile's HIT as it hits, whatever its source does by then
  * (docs/rules/audio.md 「키트가 사건에 싣는 소리 키」). While it runs the client view knows by itself.
  * @param {DamageIn | null} dmg @param {Unit} source @returns {SoundKeys | null}
  */
-const unnamedSound = (dmg, source) => (isProc(dmg) ? SILENT_HIT : dmg?.isSkill && source.side === 'ally' && source.skill && !source.skill.active && !dotFlag(dmg) ? SKILL_HIT : null);
+const unnamedSound = (dmg, source) => (isProc(dmg) || dmg?.noCalc ? SILENT_HIT : dmg?.isSkill && source.side === 'ally' && source.skill && !source.skill.active && !dotFlag(dmg) ? SKILL_HIT : null);
 /**
- * Push the 'dmg' event's 9th field (fxField) and its 10th, the sounds its DamageInfo names (`k`) — only the ones there are.
+ * Push the last fields of a 'dmg' / 'voidHit' event, up to the last one there is: the 9th its effect moments, the 10th the sounds
+ * the hit names, the 11th the number of the attack it is of (`attackId`, else `hitOf`: its 'atk' events' 12th field).
+ * @param {unknown[]} ev @param {unknown} fx @param {SoundKeys | null} k @param {number | undefined} attackId
+ */
+function pushTail(ev, fx, k, attackId) {
+  if (fx || k != null || attackId) ev.push(fx);
+  if (k != null || attackId) ev.push(k);
+  if (attackId) ev.push(attackId);
+}
+/**
+ * pushTail of the 'dmg' event of `dmg`: its moment (fxField) and the sounds its DamageInfo names (`k`).
  * @param {unknown[]} ev @param {DamageIn | null} dmg @param {Unit | null} source
  */
-function pushMoment(ev, dmg, source) {
-  const fx = fxField(dmg?.moment, source), k = dmg?.k ?? (source ? unnamedSound(dmg, source) : null);
-  if (fx || k != null) ev.push(fx);
-  if (k != null) ev.push(k);
-}
+const pushMoment = (ev, dmg, source) => pushTail(ev, fxField(dmg?.moment, source), dmg?.k ?? (source ? unnamedSound(dmg, source) : null), dmg?.attackId || dmg?.hitOf);
 
 /**
  * Add the effect moment `key` (owned by `owner`, `life` s when the sim knows it) to the 'dmg' event `target` took this tick
@@ -253,6 +260,9 @@ export function makeDamageInfo(d = {}) {
     noCalc: !!d.noCalc,
     showSource: !!d.showSource, // 无来源 damage that still names its credited unit in the 'dmg' event (attackerId)
     attackId: d.attackId ?? 0,
+    // display only: the attack whose shot this damage is, where it is no instance of that attack for the rules above (a 轰击术师's
+    // aftershock, professions.js): the event names it as an `attackId`
+    hitOf: d.hitOf ?? 0,
     // the strike of its attack (0, 1 …: an attack of several hits — profile `hits` / `hitsFn`, ai.js resolveHit), else null:
     // the 'dmg' event's 8th field — the renderer plays that strike's official hit / shot by it (render/fxgame.js strikeGroups)
     strike: Number.isInteger(d.strike) ? d.strike : null,
@@ -550,7 +560,7 @@ function unhurtable(battle, hs, target, dmg, source) {
  * official client: `AbilityStandard.OnCastOnTarget` runs its behaviours (an UberEffectEmitter's `_hitEffects`) after the
  * damage action without looking at the result, and a projectile's `Projectile.OnHitTarget` its `EffectBehaviour.OnHitTarget`
  * (alive target only). The tuple carries the 'dmg' event's fields a hit is bound by, at the same places —
- * `['voidHit', tgt, 0, type, 0, attackerId, dot, strike, null?, k?]` — so the renderer plays the hit effects a 'dmg' would
+ * `['voidHit', tgt, 0, type, 0, attackerId, dot, strike, null?, k?, n?]` — so the renderer plays the hit effects a 'dmg' would
  * (render/fxgame.js) and the hit sounds too (public/js/audio.js: the client sounds an ability's and a projectile's HIT whatever
  * the damage comes to); no damage number. The 10th field is the 'dmg' one, the sounds of the hit itself, or its DamageInfo's
  * `voidK` where the kit gives one (makeDamageInfo); the 9th, the effect moment, only where its DamageInfo says `momentOnVoid`
@@ -566,8 +576,7 @@ function voidHitEvent(battle, target, dmg, source) {
   const ev = ['voidHit', target.id, 0, dmg.type, 0, attackerId(source, dmg), dotFlag(dmg), dmg.strike];
   const fx = dmg.momentOnVoid ? fxField(dmg.moment, source) : null;
   const k = (dmg.voidK === undefined ? dmg.k : dmg.voidK) ?? (source ? unnamedSound(dmg, source) : null);
-  if (fx || k != null) ev.push(fx);
-  if (k != null) ev.push(k);
+  pushTail(ev, fx, k, dmg.attackId || dmg.hitOf);
   battle._ev(ev);
   target._dmgEv = ev; target._voidAt = battle.time; // hitFx `onVoid`
 }
@@ -1157,9 +1166,10 @@ export function heal(battle, source, target, amount, optsIn = {}) {
   if (actual >= 0.5 && !opts.silent) {
     const fx = fxField(opts.moment, source);
     const ev = ['heal', target.id, Math.round(actual), source ? source.id : null];
-    if (fx || opts.cont || opts.k != null) ev.push(fx ?? null);
-    if (opts.cont || opts.k != null) ev.push(opts.cont ? 1 : 0);
-    if (opts.k != null) ev.push(opts.k);   // the sounds this heal itself makes (SoundKeys)
+    if (fx || opts.cont || opts.k != null || opts.attackId) ev.push(fx ?? null);
+    if (opts.cont || opts.k != null || opts.attackId) ev.push(opts.cont ? 1 : 0);
+    if (opts.k != null || opts.attackId) ev.push(opts.k ?? null);   // the sounds this heal itself makes (SoundKeys)
+    if (opts.attackId) ev.push(opts.attackId);   // the heal attack it is of (its 'atk' events' 12th field)
     battle._ev(ev);
   }
   battle._buffCheck(target);   // OnAppliedModifier

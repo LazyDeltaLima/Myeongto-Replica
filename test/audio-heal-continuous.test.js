@@ -78,7 +78,7 @@ describe('the common heal sound of a continuous heal (ON_MODIFIER_HEAL without I
 
   test('real match path: 调香师\'s heals (no `_isCont`) sound the common heal sound', async () => {
     const { heals, played } = await healRun('chess_char_2_14_a', 'char_181_flower');
-    assert.ok(heals.every((x) => x[5] === undefined), 'not flagged');
+    assert.ok(heals.every((x) => !x[5]), 'not flagged');
     assert.ok(played.filter((p) => p.bank === 'b:heal').length > 0, 'the common heal sound');
   });
 });

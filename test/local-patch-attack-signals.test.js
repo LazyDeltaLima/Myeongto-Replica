@@ -173,14 +173,15 @@ describe('playing them (audio.js)', () => {
   test('the attacker of a \'dmg\' (docs/SIM.md): its normal impact, a splash, its skill\'s own damage (kit) — not a hit the kit says is silent (`k` [])', () => {
     const a = manager();
     field(a, 'char_4039_horn', 0);
-    a.handleBattleEvents([['swing', 1, 0.3, 'arrow'], ['atk', 1, 2, 'arrow']]);
+    const N = [null, null, null, null, null, null, null, 7];   // the 'atk' 12th field: the attack's number
+    a.handleBattleEvents([['swing', 1, 0.3, 'arrow'], ['atk', 1, 2, 'arrow', ...N]]);
     a.played.length = 0;
-    a.handleBattleEvents([['dmg', 2, 100, 'phys', 0, 1], ['dmg', 3, 100, 'phys', 0, 1]]);
+    a.handleBattleEvents([['dmg', 2, 100, 'phys', 0, 1, 0, 0, null, null, 7], ['dmg', 3, 100, 'phys', 0, 1, 0, null, null, null, 7]]);
     assert.deepEqual(a.played.map((p) => p.f), ['p_imp_heavygun_n.mp3', 'p_imp_heavygun_n.mp3'], 'its target and the splash beside it');
     a.played.length = 0;
     a.handleBattleEvents([['skill', 1, 1]]);
     a.played.length = 0;
-    a.aimedAttacks.clear(); delete a.units.get(1).lastAtkAt; delete a.units.get(1).lastImpactAt;
+    delete a.units.get(1).hitAt;
     a.handleBattleEvents([['dmg', 2, 300, 'phys', 0, 1]]);
     assert.deepEqual(a.played.map((p) => p.f), ['p_imp_blackcannonlight_d.mp3'], 'S1\'s projectile impact (kd)');
     a.handleBattleEvents([['dmg', 3, 30, 'burn', 0, 1]]);

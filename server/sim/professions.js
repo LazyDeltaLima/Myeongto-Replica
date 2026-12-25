@@ -710,7 +710,7 @@ export const SUB = Object.freeze({
         battle.after(p.shockTogether ? 0.15 : 0.15 * i, () => {
           for (const e of battle.foesInRadius(info.x, info.y, p.splashRadius || 1, true)) { // splash: 中点判定
             if (e.isFlying) continue;
-            battle.dealDamage(unit, e, { amount: unit.s.atk * (p.shockScale ?? 0.5), type: 'phys', isSplash: true, tags, strike: i });
+            battle.dealDamage(unit, e, { amount: unit.s.atk * (p.shockScale ?? 0.5), type: 'phys', isSplash: true, tags, strike: i, hitOf: info.attackId });
           }
         });
       }

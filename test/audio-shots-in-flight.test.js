@@ -12,7 +12,7 @@ import { onBattleClock, readData } from './helpers/audio-sweep.js';
 
 const MANIFEST = readData('assets.json');
 const name = (u) => String(u).split('/').pop().replace(/\.\w+$/, '');
-const HORN = 'char_4039_horn', GNOSIS = 'char_206_gnosis', LUMEN = 'char_4042_lumen', PTILO = 'char_128_plosis', LEIZI = 'char_306_leizi', CHEN3 = 'char_1050_chen3';
+const HORN = 'char_4039_horn', GNOSIS = 'char_206_gnosis', LUMEN = 'char_4042_lumen', PTILO = 'char_128_plosis', LEIZI = 'char_306_leizi', CHEN3 = 'char_1050_chen3', NARANT = 'char_4138_narant';
 
 function manager(units) {
   const a = new AudioManager({ win: null, getManifest: () => MANIFEST, random: () => 0 });
@@ -25,6 +25,9 @@ function manager(units) {
   return { a, heard: (...ev) => { played = []; a.handleBattleEvents(ev); return played; } };
 }
 const op = (id, spine, skillIndex = 0) => ({ id, kind: 'op', side: 'ally', spine, skillIndex });
+/** An attack's 'atk' and a hit of it, by its number `n` (docs/SIM.md: the 'atk' 12th field, the 'dmg' 11th). */
+const atk = (src, tgt, kind, n) => ['atk', src, tgt, kind, null, null, null, null, null, null, null, n];
+const dmg = (tgt, by, n, { strike = 0, k = null } = {}) => ['dmg', tgt, 50, 'phys', 0, by, 0, strike, null, k, ...(n == null ? [] : [n])];
 const foe = (id, spine = 'enemy_1007_slime') => ({ id, kind: 'enemy', side: 'enemy', spine });
 
 describe('the impacts of shots in flight', () => {
@@ -48,23 +51,35 @@ describe('the impacts of shots in flight', () => {
     assert.deepEqual(heard(['heal', 3, 50, 1]), [], 'one impact per shot');
   });
 
-  test('a hit its kit makes silent lands its shot; a buff\'s silent damage does not', () => {
+  test('a silent hit leaves its attack\'s next hits, and the next attack, their own HIT', () => {
     // 첸 더 던스트릭 S2: her sword waves sound through her kit's fx (`k` []); the normal attack after it is no longer S2's
-    const { a, heard } = manager([op(1, CHEN3, 1), foe(9)]);
-    heard(['skill', 1, 1], ['atk', 1, 9, 'none'], ['dmg', 9, 50, 'arts', 0, 1, 0, 0, null, []], ['skill', 1, 0]);
-    assert.equal(a.aimedAttacks.get(9).length, 0);
-    heard(['swing', 1, 0.3, 'none'], ['atk', 1, 9, 'none']);
-    assert.deepEqual(heard(['dmg', 9, 5, 'arts', 0, 1, 0, null, null, []]), [], 'a buff\'s: no strike index');
-    assert.deepEqual(heard(['dmg', 9, 50, 'arts', 0, 1, 0, 0]), ['p_imp_hljdswd_n']);
+    const { heard } = manager([op(1, CHEN3, 1), foe(9)]);
+    heard(['skill', 1, 1], atk(1, 9, 'none', 1), dmg(9, 1, 1, { k: [] }), ['skill', 1, 0]);
+    heard(['swing', 1, 0.3, 'none'], atk(1, 9, 'none', 2));
+    assert.deepEqual(heard(dmg(9, 1, null, { strike: null, k: [] })), [], 'a buff\'s: of no attack');
+    assert.deepEqual(heard(dmg(9, 1, 2)), ['p_imp_hljdswd_n']);
   });
 
-  test('a shot\'s second hit does not take the next shot\'s impact', () => {
-    const { a, heard } = manager([op(1, HORN), foe(9)]);
-    heard(['atk', 1, 9, 'arrow']);
-    heard(['atk', 1, 9, 'arrow']);
-    heard(['dmg', 9, 50, 'phys', 0, 1, 0, 0], ['dmg', 9, 50, 'phys', 0, 1, 0, 1]);
-    assert.equal(a.aimedAttacks.get(9).length, 1, 'the second shot is still on its way');
-  });
+  test('a kit\'s own damage while a shot flies takes none of its impact', () => onBattleClock((tick) => {
+    const { heard } = manager([op(1, HORN), foe(9)]);
+    heard(atk(1, 9, 'arrow', 1));
+    tick(0.1);
+    assert.deepEqual(heard(dmg(9, 1, null, { strike: null })), [], 'of no attack: no skill runs to stand in for it');
+    tick(0.4);
+    assert.deepEqual(heard(dmg(9, 1, 1)), ['p_imp_heavygun_n']);
+  }));
+
+  test('a hit of a shot sounds its attack\'s HIT on every unit and however late: the other mode\'s swing started since is not its', () => onBattleClock((tick) => {
+    const { heard } = manager([op(1, NARANT, 1), foe(8), foe(9)]);
+    heard(['skill', 1, 1], ['swing', 1, 0.3, 'boomerang'], atk(1, 9, 'boomerang', 1));
+    tick(0.5);
+    const hit = heard(dmg(9, 1, 1));
+    assert.equal(hit.length, 1);
+    heard(['skill', 1, 0], ['swing', 1, 0.3, 'boomerang'], atk(1, 9, 'boomerang', 2));
+    tick(0.55);
+    assert.deepEqual(heard(dmg(8, 1, 1)), hit, 'another unit on the way back, 25 ms later');
+    assert.notDeepEqual(heard(dmg(9, 1, 2)), hit, 'the normal attack has its own');
+  }));
 
   test('a chain bounce leaves another shooter\'s shot at that enemy its impact', () => onBattleClock((tick) => {
     const { heard } = manager([op(1, HORN), op(2, LEIZI), foe(8), foe(9)]);
