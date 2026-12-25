@@ -32,17 +32,16 @@ const arena = (o = {}) => {
 const dreadOf = (u, e) => e.buffs.find((b) => b.key === `ascln:judg:${u.id}`);
 
 describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
-  test('A1: AMB-X — every enemy of her range, air units too, moves −20 % (hidden talent move_speed)', () => {
+  test('A1: AMB-X — every ground enemy of her range, no air unit, moves −20 % (hidden talent move_speed)', () => {
     const h = arena({ sk: 0 });
     const u = h.unit(1);
     const post = h.spawn('enemy_post', { pos: [10, 5] }), kite = h.spawn('enemy_kite', { pos: [10, 5] }), far = h.spawn('enemy_post', { pos: [10, 9] });
     const mx = recOf().talents.find((t) => t.index === -1).bb.move_speed;
     h.run(0.5);
-    for (const e of [post, kite]) {
-      const b = e.buffs.find((x) => x.key === `ascln_e_tr:${u.id}`);
-      assert.ok(b && Math.abs(b.mods.moveMul - (1 + mx)) < 1e-9, `${e.defId}: ×${1 + mx}`);
-      assert.deepEqual(h.eventsOf('status').filter((x) => x[1] === e.id && x[2] === b.key).map((x) => x[3]), [1], 'shown, once (render/fxstatus.js KEY_FX)');
-    }
+    const b = post.buffs.find((x) => x.key === `ascln_e_tr:${u.id}`);
+    assert.ok(b && Math.abs(b.mods.moveMul - (1 + mx)) < 1e-9, `×${1 + mx}`);
+    assert.deepEqual(h.eventsOf('status').filter((x) => x[1] === post.id && x[2] === b.key).map((x) => x[3]), [1], 'shown, once (render/fxstatus.js KEY_FX)');
+    assert.ok(!kite.buffs.some((x) => x.key.startsWith('ascln_e_tr')), 'an air unit: none (the module prefab\'s targetMotion 1)');
     assert.ok(!far.buffs.some((x) => x.key === `ascln_e_tr:${u.id}`), 'outside her range: none');
     const y = arena({ sk: 0, mod: Y });
     const p2 = y.spawn('enemy_post', { pos: [10, 5] });

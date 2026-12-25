@@ -61,9 +61,9 @@ test('维娜·维多利亚 诸王的叹息: the walking allies of the talent are
 });
 
 test('诗怀雅 talent: a walking ally takes no ATK (swire_t_1 AdvancedCharacterValidator reads a character)', () => {
-  const { h, walkers } = field('chess_char_3_03_b');
+  const { h, u, walkers } = field('chess_char_3_03_b');
   h.run(2);
-  for (const w of walkers) assert.equal(w.findBuff('talent:swire_guide'), null, `no ATK on a walker: ${WHY}`);
+  for (const w of walkers) assert.equal(w.findBuff(`talent:swire_guide:${u.id}`), null, `no ATK on a walker: ${WHY}`);
   done(h);
 });
 

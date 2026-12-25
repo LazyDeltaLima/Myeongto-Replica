@@ -7,10 +7,11 @@
 // - S1 花式回旋 (PASSIVE, `_defaultModeIndex` 1: mode S1 is her default mode for the whole deployment): every attack puts ethan_s_1 (template poison, its first tick after 1 s) on what it hits: attack@duration s
 //   of attack@poison_damage arts per second, NoSourceDamage (PRTS "预计算的无来源法术持续伤害"). A hit on a poisoned enemy resets the time, the amount stays (PRTS).
 // - S2 十字悬挂 (mode S2, no ethan_s_1): ATK +atk.
-// - AMB-X (the module's hidden talent): enemies in her range move at ×(1 + move_speed), one slow per 伊桑 (PRTS "多个伏击客X模组之间的减速效果可叠加"), as 水月's.
+// - AMB-X (the module's hidden talent, prefab ethan_equip_1_*_p1): ground enemies in range (`_targetValidator` WALK_ONLY) move at ×(1 + move_speed). Its buff has no `independentCharacterSource`: two 伊桑 slow once;
+//   another 伏击客's X module has a buff of its own and multiplies (PRTS "多个伏击客X模组之间的减速效果可叠加").
 
 import { num, talentBb, moduleBb, skillRec, onDamagedOrVoid } from '../shared/tier1.js';
-import { AURA, enemiesOnRange, whileDeployed, pulse } from '../shared/tier4.js';
+import { aura } from '../shared/tier3.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 
 const S1 = 'skchr_ethan_1';
@@ -53,7 +54,7 @@ export default {
       } }],
       install(battle, unit) {
         const ms = num(mb.move_speed);
-        if (ms) whileDeployed(battle, unit, AURA, () => { for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `${SLOW}:${unit.id}`, { moveMul: Math.max(0, 1 + ms) }, { visible: true }); });
+        if (ms) aura(battle, unit, { key: SLOW, visible: true, side: 'enemy', ground: true, tiles: () => unit.rangeKeySet, mods: { moveMul: Math.max(0, 1 + ms) } });
       },
     };
   },

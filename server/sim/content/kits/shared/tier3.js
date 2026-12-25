@@ -29,8 +29,9 @@
 // 空弦 MAR-X (fly ×, profession layer). No in-battle effect here: 忍冬 SOL-Y "首次部署时部署费用-4" (the initial
 // deployment is free) and the 集成战略-only ISW-A modules of 琳琅诗怀雅 / 空弦 (their stats and trait cost still apply).
 
-import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
+import { absoluteRangeKeys, canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
+import { autoPriority } from '../../../buffs.js';
 import { bodyInRange } from '../../../body.js';
 import { normalizeChess, normalizeSkill } from '../../../simdata.js';
 import { tacticalPoint as sharedTacticalPoint } from '../../tokens.js';
@@ -166,42 +167,65 @@ function enemiesOn(battle, unit, keys, n = 0, profile = null) {
   return n > 0 && list.length > n ? list.slice(0, n) : list;
 }
 
+/** Whom an enemy aura takes as it enters: a selectable enemy, on the ground only / in the air too (canTargetEnemy profiles). */
+const WALK_ONLY = Object.freeze({ canHitFly: false }), ANY_MOTION = Object.freeze({ canHitFly: true });
+/** The client's automatic priority of a buff with these mods: the sum of |attribute change| (buffs.js autoPriority). @param {Bb} mods */
+const modsPriority = (mods) => autoPriority(Object.entries(mods).reduce((n, [k, v]) => n + Math.abs(k.endsWith('Mul') ? num(v, 1) - 1 : num(v)), 0));
 /**
- * Tile aura: every `interval` s (0 ⇒ call the returned update() yourself, e.g. from a skill onTick) buffs the
- * units of `side` standing on `tiles()` (filter/mods per unit, mods null ⇒ skipped) and drops the buff from units
- * that left. update.clear() removes everything this aura applied. Same-key auras of several sources do not stack.
- * `visible`: the units wearing it send its key to the view (an aura whose client buff has an effect).
+ * Tile aura (the client's AuraAbility): every `interval` s (0 ⇒ call the returned update() yourself, e.g. from a skill
+ * onTick) buffs the units of `side` standing on `tiles()` (filter/mods per unit, mods null ⇒ skipped) and drops the buff from
+ * units that left. update.clear() removes everything this aura applied.
+ * An enemy is checked (its `_targetValidator`: selectable — no 隐匿 / untargetable one —, `ground`: walking ones only) as it
+ * enters; one that fails is tried again while it stays, one that passed keeps the aura until it leaves the tiles, hidden again or not.
+ * Each source's buff is its own, `<key>:<unit id>`. `independent` (the client buff's `independentCharacterSource`): several
+ * sources' all count; without it they are one override group (`group`, default the key): only the strongest counts.
+ * `self: false`: not the source itself (`_selfOption` EXCLUDE). `visible`: the units wearing it send its key to the view (an
+ * aura whose client buff has an effect).
  * @param {Battle} battle @param {Unit} unit
  * @param {{ key: string, side: string, tiles: () => Iterable<number> | Set<number> | null | undefined, interval?: number,
- *   active?: () => unknown, filter?: (x: Unit) => unknown, mods: Bb | null | ((x: Unit) => Bb | null), visible?: boolean }} o
+ *   active?: () => unknown, filter?: (x: Unit) => unknown, mods: Bb | null | ((x: Unit) => Bb | null), visible?: boolean, independent?: boolean, group?: string,
+ *   ground?: boolean, self?: boolean }} o
  */
 function aura(battle, unit, o) {
   /** @type {Set<Unit>} */
   let cur = new Set();
+  /** The enemies on the tiles that passed the entry check. @type {Set<Unit>} */
+  let entered = new Set();
+  const key = `${o.key}:${unit.id}`, group = o.independent ? null : o.group ?? o.key;
+  const entry = o.ground ? WALK_ONLY : ANY_MOTION;
   const iv = o.interval ?? 0.2;
   const dur = Math.max(iv * 2, 0.1) + 0.05;
-  const drop = (/** @type {Unit} */ x) => { const b = /** @type {BuffRec | null} */ (x.findBuff(o.key)); if (b && b.source === unit) battle.removeBuff(x, b); };
+  const drop = (/** @type {Unit} */ x) => { battle.removeBuff(x, key); };
   const update = () => {
     /** @type {Set<Unit>} */
     const next = new Set();
+    /** @type {Set<Unit>} */
+    const inside = new Set();
     if (alive(unit) && (!o.active || o.active())) {
       const keys = o.tiles();
       const set = keys instanceof Set ? keys : new Set(keys || []);
-      const list = o.side === 'ally' ? battle.allyUnits : battle.enemies;
+      // (an ally token of the enemy side, 白铁's 铁钳号, is an enemy to it: Battle._pushAllyTargets)
+      const list = o.side === 'ally' ? battle.allyUnits : battle._allyTargets?.size ? [...battle.enemies, ...battle.allyTargetsInKeys(set, unit)] : battle.enemies;
       for (const x of /** @type {Unit[]} */ (list)) {
         if (!x.alive || !x.deployed || x.hidden || x.kind === 'device') continue;
         if (o.side === 'ally' && !battle.allySelectable(x, unit)) continue; // never a 孤立 unit (炎佑)
-        if (!onTiles(x, set) || (o.filter && !o.filter(x))) continue;
+        if ((x === unit && o.self === false) || !onTiles(x, set)) continue;
+        if (o.side !== 'ally') {
+          if (!entered.has(x) && !canTargetEnemy(unit, x, entry)) continue;
+          inside.add(x);
+        }
+        if (o.filter && !o.filter(x)) continue;
         const mods = typeof o.mods === 'function' ? o.mods(x) : o.mods;
         if (!mods) continue;
-        battle.addBuff(x, { key: o.key, duration: dur, refresh: 'extend', mods, source: unit, visible: !!o.visible, tags: ['aura'] });
+        battle.addBuff(x, { key, duration: dur, refresh: 'extend', mods, source: unit, group, groupPrio: group ? modsPriority(mods) : 0, visible: !!o.visible, tags: ['aura'] });
         next.add(x);
       }
     }
     for (const x of cur) if (!next.has(x)) drop(x);
     cur = next;
+    entered = inside;
   };
-  update.clear = () => { for (const x of cur) drop(x); cur = new Set(); };
+  update.clear = () => { for (const x of cur) drop(x); cur = new Set(); entered = new Set(); };
   // immediate: installed at construction ⇒ first runs right after the initial deployment (t = 0), not 1 interval later
   if (iv > 0) battle.every(iv, update, { owner: unit, immediate: true });
   return update;

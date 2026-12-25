@@ -83,6 +83,12 @@ export const FLAG_KEYS = Object.freeze([
  */
 export const ATK_DOWN = 'attr_down[atk]';
 /**
+ * The override group of the client's 脆弱 buffs (its table rows `weak[inf]` and `weak[limit]`, override key `weak[bonus]`,
+ * priority by `damage_scale`): STATUS.fragile and the kits whose own aura gives `weak[inf]` (初雪, 巫恋, 海霓, 灵知) — one is
+ * on at a time, whoever gives them.
+ */
+export const WEAK = 'weak[bonus]';
+/**
  * The client's automatic buff priority (`Buff._CalculatePriority`, `priority` −1): |value| × 1000, rounded.
  * @param {number} value
  */
@@ -116,7 +122,7 @@ export const STATUS = Object.freeze({
   sluggish: { mods: { moveMul: 0.2 } },
   bind: { flags: { bind: true, noMove: true }, mods: { moveMul: 0 } },
   // value = extra damage taken (0.3 ⇒ ×1.3). Default 0.3.
-  fragile: { mods: (v) => ({ dmgTakenMul: 1 + (v ?? 0.3) }), valued: 0.3 },
+  fragile: { mods: (v) => ({ dmgTakenMul: 1 + (v ?? 0.3) }), valued: 0.3, group: WEAK },
   artsFragile: { mods: (v) => ({ artsTakenMul: 1 + (v ?? 0.3) }), valued: 0.3 },
   physFragile: { mods: (v) => ({ physTakenMul: 1 + (v ?? 0.3) }), valued: 0.3 },
   // 元素脆弱 (ba.elementfragile "受到的元素伤害提升相应比例（同名效果取最高）"): 元素伤害 (the 'elemental' HP damage) only —

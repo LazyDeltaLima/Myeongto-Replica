@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/op-gnosis.js — 灵知 (char_206_gnosis) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
+import { WEAK } from '../../../buffs.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import {
   AURA, AURA_DUR, num, tbb, hasPower, enemiesOnRange, targetsInRange, whileDeployed, toggleBuff, skillActive, isSel,
@@ -151,8 +152,9 @@ export default withDefaults({
           const weaken = (/** @type {Unit} */ e) => {
             const f = e.s.flags;
             const m = f.freeze ? num(t0.damage_scale_freeze, 1.5) : f.cold ? num(t0.damage_scale_cold, 1.25) : 0;
-            // 同名效果取最高: one 坚冰 per enemy, the strongest — two 灵知 (a pair / 联防 partner's copy) never compound
-            if (m) battle.applyStrongest(e, 'gnosis:fragile', { duration: 0.15, value: m, mods: (v) => ({ dmgTakenMul: v }), source: unit });
+            // 同名效果取最高: one 坚冰 per enemy, the strongest — two 灵知 (a pair / 联防 partner's copy) never compound, nor with
+            // another 脆弱 (the client's weak[inf])
+            if (m > 1) battle.applyStrongest(e, 'gnosis:fragile', { duration: 0.15, value: m - 1, mods: (v) => ({ dmgTakenMul: 1 + v }), source: unit, group: WEAK });
           };
           whileDeployed(battle, unit, 0.1, () => { for (const e of enemiesOnRange(battle, unit)) weaken(e); });
           // gnosis_t_1[weak] follows the enemy's flags at once (ON_ABNORMAL_FLAG_DIRTY): the hit whose cold it is already deals more

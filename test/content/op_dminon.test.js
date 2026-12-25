@@ -473,7 +473,7 @@ test('S3 "同时攻击“国度”上的所有敌人": with a second 国度, the
   done(h);
 });
 
-test('AMB-X “空瓶罐们”: every enemy of his range (air units too) moves ×0.8 (stages 1 and 3), the S3 spread tiles included; two 国度 with it: ×0.64; none without it', () => {
+test('AMB-X “空瓶罐们”: every ground enemy of his range moves ×0.8 (stages 1 and 3), the S3 spread tiles included; two 国度 with it: still ×0.8; none without it', () => {
   for (const f of FORMS_ALL) {
     const [tier, elite, mod] = f;
     const { h, u } = field({ tier, elite, mod });
@@ -483,7 +483,8 @@ test('AMB-X “空瓶罐们”: every enemy of his range (air units too) moves �
     h.run(0.6);
     const x = elite && mod === AX;
     if (x) assert.deepEqual(modOf(tier, AX).talentChanges.find((t) => t.talentIndex === -1).bb, { move_speed: -0.2 });
-    for (const t of [e, fly]) approx(t.findBuff(ambxKey(u))?.mods.moveMul ?? 1, x ? 0.8 : 1, `${label(f)}: ${t.defId}`);
+    approx(e.findBuff(ambxKey(u))?.mods.moveMul ?? 1, x ? 0.8 : 1, label(f));
+    assert.equal(fly.findBuff(ambxKey(u)), null, `${label(f)}: no air unit (the module prefab's targetMotion 1)`);
     assert.equal(h.eventsOf('status').filter((x) => x[1] === e.id && x[2] === ambxKey(u) && x[3] === 1).length, x ? 1 : 0, `${label(f)}: shown, once (render/fxstatus.js KEY_FX)`);
     assert.equal(off.findBuff(ambxKey(u)), null, 'not off his range');
     done(h);
@@ -494,7 +495,7 @@ test('AMB-X “空瓶罐们”: every enemy of his range (air units too) moves �
     const e = h.spawn('enemy_walkslow', { pos: [10, 5] });
     h.b.addBuff(e, { key: 'test:dodge', mods: { dodgePhys: 1 } });
     h.run(0.5);
-    approx(e.s.moveSpeed, e.base.moveSpeed * 0.8 * 0.8, 'two AMB-X slows multiply');
+    approx(e.s.moveSpeed, e.base.moveSpeed * 0.8, 'two AMB-X slow once (no independentCharacterSource)');
     done(h);
   }
   // S3's spread tiles are his attack range: the slow reaches them

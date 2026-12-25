@@ -19,9 +19,10 @@
 // - Trait (伏击客) "对攻击范围内所有敌人造成伤害；拥有50%的物理和法术闪避且不容易成为敌人的攻击目标": the stalker profile —
 //   every enemy of his range at once, melee, ground only, physical — and 50 % physical / arts dodge (trait bb prob). The
 //   taunt level −1 is in his stats (PRTS 伏击客 "嘲讽等级为-1"): the kit trait installs the dodge without the profile's
-//   second −1, as op-ascln.js. AMB-X adds "攻击范围内所有敌人移动速度-20%" (hidden talent move_speed): every enemy of his
-//   current range (air units too) moves ×(1 + move_speed), one slow per 国度 — "多个伏击客X模组之间的减速效果可叠加" (PRTS,
-//   as op-ascln.js).
+//   second −1, as op-ascln.js. AMB-X adds "攻击范围内所有敌人移动速度-20%" (hidden talent move_speed): every ground
+//   enemy of his current range (the module prefab's `_targetValidator` WALK_ONLY) moves ×(1 + move_speed). Its buff has no
+//   `independentCharacterSource`: two 国度 slow once; another 伏击客's X module has a buff of its own and multiplies (PRTS
+//   "多个伏击客X模组之间的减速效果可叠加").
 // - T1 实质坍缩 (bb attack_speed / atk_scale; AMB-X stage 3: −20 / 20 %): ground enemies on the 国度 have ASPD +attack_speed,
 //   held every tick while they stand on it [ASSUMED·CN: a continuous field], one cut whoever spreads the field — PRTS "攻击速度
 //   降低效果不可叠加": the strongest of the 国度 on the field [ASSUMED·CN: strongest]. "每秒受到攻击力13%的法术伤害": PRTS
@@ -64,6 +65,7 @@
 //   spread tiles go at its end (after 此身为界 cached them when he leaves).
 
 import { num, talentBb, moduleBb, traitBb, skillRec, up, byEnemyAttack, onDamagedOrVoid } from '../shared/tier1.js';
+import { aura } from '../shared/tier3.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
 import { bodyInKeys } from '../../../body.js';
 import { TICK, COLS } from '../../../constants.js';
@@ -90,9 +92,6 @@ export const S3_AURA_IV = 0.15;
 const S3_AURA_DUR = S3_AURA_IV + 2 * TICK;
 /** The ASPD cut, held every tick: it outlives one tick and lapses in the next (as tier1 PROTECT_TICK_HOLD). */
 const HOLD = 1.5 * TICK;
-/** AMB-X slow: the kits' range-aura period / lifetime (as op-ascln.js). */
-const AURA_IV = 0.25;
-const AURA_DUR = 0.4;
 /** 此身为界 reads its cache before the 复活 handlers (13 … 10) may redeploy him inside the same `death` hook. */
 const DEATH_PRIORITY = 20;
 /** S2's cancellation mask goes on before any content's own dodge roll in a `hit` hook. */
@@ -111,8 +110,10 @@ const S2_ASPD = 'dminon:s2:aspd';
 export const haltKey = (u) => `dminon:halt#${u.id}`;
 /** S3's buff of `u` on an ally standing on the 国度. @param {Unit} u */
 export const guardKey = (u) => `dminon:s3#${u.id}`;
-/** AMB-X's slow of `u` on an enemy: the client's dminon_e_tr (overrideEffectKey buff_slowdown: render/fxstatus.js KEY_FX). @param {Unit} u */
-export const ambxKey = (u) => `dminon_e_tr:${u.id}`;
+/** AMB-X's slow: the client's dminon_e_tr (overrideEffectKey buff_slowdown: render/fxstatus.js KEY_FX) … */
+const AMBX = 'dminon_e_tr';
+/** … and that of `u` on an enemy. @param {Unit} u */
+export const ambxKey = (u) => `${AMBX}:${u.id}`;
 
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
@@ -374,17 +375,9 @@ export default {
       install(battle, unit) {
         // the uses of S2 are counted per deployment
         battle.on('deploy', (ctx) => { if (ctx.unit === unit) unit.mem.dminonS2Uses = 0; }, { owner: unit });
-        // AMB-X: every enemy of his range moves ×(1 + move_speed) (one slow per 国度: they stack)
+        // AMB-X: every ground enemy of his range moves ×(1 + move_speed) (one slow however many 国度)
         const mx = num(hidden.move_speed);
-        if (mx < 0) {
-          const key = ambxKey(unit);
-          battle.every(AURA_IV, () => {
-            if (!up(unit)) return;
-            for (const e of battle.enemiesInKeys(unit.rangeKeys, unit, ANY)) {
-              battle.addBuff(e, { key, duration: AURA_DUR, mods: { moveMul: Math.max(0, 1 + mx) }, source: unit, visible: true, tags: ['module'] });
-            }
-          }, { owner: unit, immediate: true });
-        }
+        if (mx < 0) aura(battle, unit, { key: AMBX, visible: true, side: 'enemy', ground: true, tiles: () => unit.rangeKeySet, mods: { moveMul: Math.max(0, 1 + mx) } });
         if (picked === S2) {
           // 受戮: no phys / arts damage instance an enemy on the 国度 takes is cancelled by a dodge while it runs
           battle.on('hit', (ctx) => {

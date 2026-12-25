@@ -255,7 +255,7 @@ describe('client: status → the official buff effect', () => {
       const w = F.wantedStatusFx(enemy([`${k}:12`, `${k}:13`], []), undefined, null, PLAYS);
       assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['buff', 'buff_slowdown', F.OWN]], `${k}: one look for two sources`);
     }
-    const w = F.wantedStatusFx(enemy(['slbell_s_1[aura]'], []), undefined, null, PLAYS);
+    const w = F.wantedStatusFx(enemy(['slbell_s_1[aura]:7'], []), undefined, null, PLAYS);
     assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['buff', 'buff_weak', F.OWN]], 'and not the common ASPD cut');
   });
 

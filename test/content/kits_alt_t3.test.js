@@ -195,7 +195,7 @@ test('3_03 诗怀雅 S1 指挥调度: the talent covers the skill range (x-1 / x
     fill(u);
     assert.ok(h.runUntil(() => u.skill.active, 5));
     h.step();
-    approx(u.s.atk, u.base.atk * (1 + t0.atk * b.talent_scale), 1e-6, 'no ATK of its own');
+    approx(u.s.atk, u.base.atk, 1e-6, 'no ATK of its own, and the talent leaves her out (_selfOption EXCLUDE)');
     approx(near.s.atk, near.base.atk * (1 + t0.atk * b.talent_scale));
     approx(far.s.atk, far.base.atk * (1 + t0.atk * b.talent_scale), 1e-6, 'range enlarged');
     approx(diag.s.atk, diag.base.atk * (elite ? 1 + t0.atk * b.talent_scale : 1), 1e-6, elite ? '大幅度扩大' : 'x-1 only');
@@ -691,7 +691,7 @@ test('3_14 初雪 S1 传音回响: 2 targets, enemies in range ASPD + attack_spe
     assert.ok(h.runUntil(() => u.skill.active, 5));
     h.step();
     for (const e of h.enemies()) approx(e.s.aspd, e.base.aspd + b.attack_speed);
-    const shown = () => h.eventsOf('status').filter((x) => x[2] === 'slbell_s_1[aura]').map((x) => [x[1], x[3]]);
+    const shown = () => h.eventsOf('status').filter((x) => x[2] === `slbell_s_1[aura]:${u.id}`).map((x) => [x[1], x[3]]);
     assert.deepEqual(shown(), h.enemies().map((e) => [e.id, 1]), 'its buff is shown (render/fxstatus.js namedSpec)');
     h.run(2);
     const sa = h.hooksOf('attack').filter((c) => c.attacker === u && c.isSkill);

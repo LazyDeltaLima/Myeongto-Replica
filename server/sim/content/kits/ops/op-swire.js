@@ -32,7 +32,7 @@ export default {
       },
       talents: [{ install(battle, unit) {
         unit.mem.swireAura = aura(battle, unit, {
-          key: 'talent:swire_guide', side: 'ally', tiles: () => gridKeys(skillTGrid && unit.skill?.active ? skillTGrid : tGrid, unit),
+          key: 'talent:swire_guide', side: 'ally', self: false, tiles: () => gridKeys(skillTGrid && unit.skill?.active ? skillTGrid : tGrid, unit),
           // swire_t_1's AdvancedCharacterValidator reads its target as a character: never a walking ally built from an enemy
           // record (targeting.js isCharacter; 공식 클라에서 확인)
           filter: (a) => isCharacter(a) && String(a.def?.position ?? 'MELEE').toUpperCase() === 'MELEE',

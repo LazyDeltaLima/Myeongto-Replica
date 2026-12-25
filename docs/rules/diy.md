@@ -2000,7 +2000,7 @@
 - 재능 휘감기(`ethan_t_1`): 맞은 대상마다 확률 `prob`로 `frozen_duration`초 속박. S2 모드에서 확률 ×`talent_scale`(`_applyTalentScale`).
 - S1 요요(패시브, `_defaultModeIndex` 1): 공격에 맞은 대상에게 `attack@duration`초 동안 초당 `attack@poison_damage` 법술 피해, 첫 틱은 1초 뒤, 무출처. 다시 맞으면 시간만 처음으로 돌아가고 값은 그대로다(PRTS 비고). 블루포이즌과 같은 처리.
 - S2 크로스 훅: 공격력. 독은 없다(S2 모드 공격에 `ethan_s_1`이 없음).
-- 모듈 AMB-X 슈퍼 스프레이 페인트 세트: 범위 안 적 이동 속도 ×(1 + `move_speed`). 에단마다 따로 겹친다(PRTS 비고). 미즈키와 같은 처리. 모듈 재능 프리팹은 안 읽었고 표·PRTS 문구대로다.
+- 모듈 AMB-X 슈퍼 스프레이 페인트 세트: 범위 안 지상 적 이동 속도 ×(1 + `move_speed`). 에단이 둘이어도 한 번만 걸리고, 다른 매복자의 AMB-X와는 곱해진다(2026-12-25, 공식 클라에서 확인 — `sim.md` 「키트의 범위 오라」).
 
 ## 새 시즌 무스·미스 크리스틴·브리지드·오로라 (2026-11-06, 관리자 결정 2026-11-05)
 규정(`act3autochess`)의 기물(선발 아님). 형태 둘, 스킬 둘, 재능, 특성, 첫 모듈을 기록의 표·클라 프리팹·버프 템플릿·PRTS로 구현했다. 맹약 효과(빅토리아·쉐라그)는 표 뒤. 키트 `ops/op-frncat.js`·`op-christ.js`·`op-brigid.js`·`op-aurora.js`, 시험 `test/content/op_*.test.js`.

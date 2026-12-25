@@ -106,7 +106,7 @@ test('3_03 诗怀雅: 近距离作战指导 melee ATK aura, ×talent_scale durin
   assert.ok(h.runUntil(() => u.skill.active, 10));
   h.step();
   approx(melee.s.atk, melee.base.atk * (1 + t0.atk * bb.talent_scale));
-  approx(u.s.atk, u.base.atk * (1 + bb.atk + t0.atk * bb.talent_scale));
+  approx(u.s.atk, u.base.atk * (1 + bb.atk), 1e-6, 'not herself (the talent aura\'s _selfOption EXCLUDE)');
   h.runUntil(() => !u.skill.active, 30);
   h.run(0.5);
   approx(melee.s.atk, melee.base.atk * (1 + t0.atk));
@@ -304,7 +304,7 @@ test('3_08 薄绿: 聚能涡旋 pull + ATK% arts, end burst; 地质学者 DEF au
     h.run(0.5);
     const e = h.enemy('enemy_d');
     approx(ally.s.def, ally.base.def * (1 + TB('chess_char_3_16_a', 0).def + t0.def), 1e-6, 'geo aura');
-    approx(u.s.def, u.base.def * (1 + t0.def + tb.def), 1e-6, 'guard + own aura');
+    approx(u.s.def, u.base.def * (1 + tb.def), 1e-6, 'guard only: the aura leaves her out (_selfOption EXCLUDE)');
     fill(u);
     assert.ok(h.runUntil(() => u.skill.active, 5));
     const startAt = h.b.time;
@@ -381,8 +381,9 @@ test('3_09 海霓: 测绘器材 fragile on non-elite enemies; 阻滞性显色剂
   h.step();
   approx(u.s.atk, u.base.atk * (1 + bb.atk));
   assert.equal(effectiveProfile(u).maxTargets, bb['attack@max_target']);
-  approx(n.findBuff('skill:haini_slow').mods.moveMul, 1 + bb['attack@move_speed']);
-  assert.equal(el.findBuff('skill:haini_slow'), null);
+  const slow = `skill:haini_slow:${u.id}`;
+  approx(n.findBuff(slow).mods.moveMul, 1 + bb['attack@move_speed']);
+  assert.equal(el.findBuff(slow), null);
   h.run(2);
   assert.ok(h.hooksOf('attack').some((c) => c.attacker === u && c.targets.length === 2), 'attacks two targets');
   h.spawn('enemy_f', { pos: [9, 4] });
@@ -393,7 +394,7 @@ test('3_09 海霓: 测绘器材 fragile on non-elite enemies; 阻滞性显色剂
   h.runUntil(() => !u.skill.active, 40);
   h.run(0.5);
   approx(n.s.dmgTakenMul, t0.damage_scale, 1e-6, 'back to 1× after the skill');
-  assert.equal(n.findBuff('skill:haini_slow'), null);
+  assert.equal(n.findBuff(slow), null);
   done(h);
 });
 

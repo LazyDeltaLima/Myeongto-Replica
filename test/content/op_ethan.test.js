@@ -122,7 +122,7 @@ test('T1: each target hit rolls for 束缚 of frozen_duration; S2 multiplies the
   done(h);
 });
 
-test('AMB-X: enemies in range slow by move_speed, only the elite, one slow per 에단', () => {
+test('AMB-X: enemies in range slow by move_speed, only the elite, one slow however many 에단', () => {
   const mv = ACT3.chess[B].talents.find((t) => t.index === -1).bb.move_speed;
   assert.equal(mv, -0.2);
   const slows = (e) => e.buffs.filter((b) => b.key.startsWith('ethan_e_trait[slowdown]:'));
@@ -137,7 +137,7 @@ test('AMB-X: enemies in range slow by move_speed, only the elite, one slow per �
   const two = field(B, { skill: 0, more: [{ uid: 2, id: B, skill: 0, row: 10, col: 6 }] });
   const x = two.h.spawn('enemy_dummy', { pos: FRONT });
   two.h.run(0.5);
-  assert.equal(slows(x).length, 2, 'two 에단: two slows, PRTS 비고');
+  near(x.s.moveSpeed, x.base.moveSpeed * (1 + mv), 'two 에단 slow once (no independentCharacterSource)');
   done(two.h);
   const o = field(A, { skill: 0 });
   const y = o.h.spawn('enemy_dummy', { pos: FRONT });

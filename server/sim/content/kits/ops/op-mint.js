@@ -100,7 +100,7 @@ export default {
       },
       talents: [{ install(battle, unit) {
         unit.mem.mintAura = aura(battle, unit, {
-          key: 'talent:mint_geo', side: 'ally', tiles: () => gridKeys(tGrid, unit), active: () => !unit.skill?.active, mods: { defPct: num(t0.def) },
+          key: 'talent:mint_geo', side: 'ally', self: false, tiles: () => gridKeys(tGrid, unit), active: () => !unit.skill?.active, mods: { defPct: num(t0.def) },
         });
       } }],
     };

@@ -2,6 +2,7 @@
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
 import { releaseSkillSummon, holdSpWhileStockFull } from '../../tokens.js';
+import { WEAK } from '../../../buffs.js';
 import { num, defOf, talentBb, aura } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
@@ -29,7 +30,7 @@ export default {
       },
       talents: [{ install(battle, unit) {
         aura(battle, unit, {
-          key: 'talent:weak_fragile', side: 'enemy', tiles: () => unit.rangeKeySet, filter: (e) => e.hpRatio < num(t0.hp_ratio, 0.4),
+          key: 'talent:weak_fragile', group: WEAK, side: 'enemy', tiles: () => unit.rangeKeySet, filter: (e) => e.hpRatio < num(t0.hp_ratio, 0.4),
           mods: { dmgTakenMul: num(t0.damage_scale, 1) }, interval: 0.1,
         });
       } }],

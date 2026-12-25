@@ -6309,6 +6309,18 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
 - **코드**: 버프의 `group`(`buffs.js ATK_DOWN`)과 `groupPrio`. `aggregateMods`가 같은 묶음에서 `groupPrio`가 가장 높은 버프의 수치만 센다(표시·플래그는 그대로). 새 키트는 원본의 키가 `attr_down[atk]`면 `applyStatus(…, 'weaken')`로 걸고, 다른 키면 제 버프의 `atkMul`로 건다.
 - 재발 방지: `test/match/ascension-relics-enemies.test.js`(실제 경로: 약화와 쇠약 폭발, 유물), `test/content/kits_t5.test.js`(마운틴).
 
+## 키트의 범위 오라 (2026-12-25, 공식 클라에서 확인)
+
+- **누구에게 붙나**: 오라 능력(`AuraAbility`)은 범위에 든 대상을 `_targetValidator`로 한 번 검사하고 붙인다. 검사에는 움직임(`targetMotion` 1이면 지상만)과 고를 수 있는지(`enableAdvancedOptions`가 켜지고 `ignoreTargetFree`가 꺼져 있으면 은신·대상 불가·무적 제외)가 든다. 못 든 대상은 범위 안에 있는 동안 다시 보고, 한 번 든 대상은 다시 은신해도 범위를 나갈 때까지 버프를 가진다(`TargetEnterExitHandler.OnTick`은 못 든 대상만 다시 봄).
+- **여럿이면**: 버프에 `independentCharacterSource`가 있으면 건 오퍼레이터마다 따로 걸려 모두 센다. 없으면 같은 키(또는 `overrideKey`)끼리 한 덮어쓰기 묶음이라 가장 센 하나만 켜진다(우선순위 = 속성 변화의 절댓값 합 × 1000).
+- **코드**: `kits/shared/tier3.js aura()`. 버프 이름은 `<키>:<주인 id>`, `independent`가 없으면 `group`이 같은 것끼리 `groupPrio`가 높은 하나만 센다. `ground`(지상만), `self: false`(`_selfOption` EXCLUDE, 주인 제외).
+- **쓰는 키트와 프리팹 값**:
+  - 매복자 모듈 AMB-X의 이동 속도 감소(×0.8, FINAL_SCALER): 넷 모두 지상 적만(전: 공중 적도). 미즈키(`char_437_mizuki`)·아스카론(`char_4132_ascln`)은 주인마다 따로라 둘이면 ×0.64. 에단(`char_355_ethan`)·테리토리야(`char_4246_dminon`, CN 프리팹)는 표시가 없어 같은 오퍼레이터 둘이면 ×0.8 하나(전: 곱함). 다른 매복자끼리는 키가 달라 곱해진다(PRTS 비고 「多个伏击客X模组之间的减速效果可叠加」).
+  - 프라마닉스(`char_174_slbell`) S1 공격 속도 감소·S2 방어력·마법 저항 감소: 주인마다 따로(전: 하나). S2의 방어력 감소는 최종 배율(FINAL_SCALER, × (1 + `def`); 전: 다른 방어력 비율과 더함).
+  - 스와이어(`char_308_swire`) 재능 근거리 공격력, 민트(`char_388_mint`) 재능 방어력: 자신은 빼고(`_selfOption` 2; 전: 자신도 받음), 여럿이면 가장 센 하나(전: 나중에 갱신한 것). 루실라 S2의 감속(`haini_s_2[move_speed]`)·에어스카르페(`char_294_ayer`) 재능 공격 속도도 여럿이면 하나.
+- **취약(脆弱)은 한 묶음**: 버프 표의 `weak[inf]`·`weak[limit]`는 덮어쓰기 키가 `weak[bonus]`로 같고 우선순위가 `damage_scale`이다. 프라마닉스·샤마르(`char_254_vodfox`)·루실라(`char_4079_haini`)·노시스(`char_206_gnosis`)의 재능과 `fragile` 상태는 서로 곱해지지 않고 가장 센 하나만 켜진다(전: 키트 셋의 것이 따로 곱해짐). `buffs.js WEAK`.
+- 재발 방지: `test/content/kit_auras.test.js`, `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
+
 ## 타격의 버프는 그 피해보다 먼저 붙는다 (2026-12-25, 공식 클라에서 확인)
 
 - 능력의 `_activeBuffs`(덧붙은 `_additiveActiveBuffs` 포함)는 대상마다 피해보다 먼저 붙는다: `AbilityStandard.OnCastOnTarget`이 버프 → 피해 차례이고, 투사체는

@@ -78,7 +78,7 @@ export class BattleStatus {
         case 'extend':
           old.timeLeft = Math.max(old.timeLeft, buff.duration);
           old.duration = Math.max(old.duration, buff.duration);
-          if (buff.mods) old.mods = buff.mods;
+          if (buff.mods) { old.mods = buff.mods; old.groupPrio = buff.groupPrio; }
           if (buff.flags) old.flags = buff.flags;
           if (buff.shield > old.shield) old.shield = buff.shield;
           if (buff.shieldHits > old.shieldHits) old.shieldHits = buff.shieldHits;
@@ -520,17 +520,18 @@ export class BattleStatus {
    * equal one refreshes to the longer duration. `mods(value)` builds the buff's mods. The engine's default for two
    * same-named buffs (PRTS 作战机制 "同名buff的默认叠加策略buff只能表现出一个"). `visible`: the buff is shown to the
    * renderer (a 'status' by its key — an official buff effect, render/fxstatus.js KEY_FX), still no status; `fxTag`: its
-   * display tag (sent as the status's `fx`; a waiting weaker one resumes with its own). Returns true when applied.
+   * display tag (sent as the status's `fx`; a waiting weaker one resumes with its own); `group`: the override group it shares
+   * with other buffs (buffs.js WEAK), its priority there |value|. Returns true when applied.
    * @param {Unit | null | undefined} target
    * @param {string} key
-   * @param {{ duration?: number, value?: number, mods?: (v: number) => object, source?: Unit|null, visible?: boolean, fxTag?: string|number|null }} [opts]
+   * @param {{ duration?: number, value?: number, mods?: (v: number) => object, source?: Unit|null, visible?: boolean, fxTag?: string|number|null, group?: string }} [opts]
    *   (`duration`, `value` and `mods` are needed; the parameter's `{}` default only keeps a bare call from throwing)
    * @this {Battle}
    */
-  applyStrongest(target, key, { duration, value, mods, source = null, visible = false, fxTag = null } = {}) {
+  applyStrongest(target, key, { duration, value, mods, source = null, visible = false, fxTag = null, group = undefined } = {}) {
     if (!target || !target.alive || !(Number(duration) > 0) || !Number.isFinite(value) || typeof mods !== 'function') return false;
     // (`value` is finite here: checked above)
-    this._applyValuedStatus(target, key, { mods, valued: /** @type {number} */ (value), plain: true, visible: !!visible }, Number(duration), /** @type {number} */ (value), source, null, fxTag);
+    this._applyValuedStatus(target, key, { mods, valued: /** @type {number} */ (value), plain: true, visible: !!visible, group }, Number(duration), /** @type {number} */ (value), source, null, fxTag);
     return true;
   }
 

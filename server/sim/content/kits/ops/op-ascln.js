@@ -7,8 +7,8 @@
 // Trait (branch): hits every enemy of her range, 50 % dodge (AMB-Y 65 %: trait bb prob), less likely to be targeted —
 // taunt level −1, which her data stats already carry (表 tauntLevel −1; PRTS 伏击客 「嘲讽等级为-1」): the kit trait installs
 // the dodge only (professions.js installStalker adds its own −1 on top — −2 before 2026-10-07; S3 −1 → +1, PRTS
-// 「从-1提升至1」). AMB-X 「攻击范围内所有敌人移动速度-20%」 (hidden talent move_speed): every enemy of her current range, air
-// units too, moves ×(1 + move_speed), refreshed every 0.25 s; one slow per 阿斯卡纶 (her own key) — PRTS 「多个伏击客X模组
+// 「从-1提升至1」). AMB-X 「攻击范围内所有敌人移动速度-20%」 (hidden talent move_speed): every ground enemy of her current
+// range (the module prefab's `_targetValidator` WALK_ONLY) moves ×(1 + move_speed); one slow per 阿斯卡纶 (`independentCharacterSource`) — PRTS 「多个伏击客X模组
 // 之间的减速效果可叠加」 — multiplied with every other slow.
 // 死亡拘审: each hit gives a stack (≤ 3, 25 s, refreshed): move speed −18 % per stack, arts 10 % of her CURRENT ATK per
 // second per stack (PRTS: "阿斯卡纶当前攻击力"); every effect ends when she leaves the field (PRTS 备注). AMB-Y stage 2 / 3
@@ -29,6 +29,7 @@ import { COLS } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
 import { talentBb, moduleBb, traitBb, onDamagedOrVoid } from '../shared/tier1.js';
+import { aura } from '../shared/tier3.js';
 /** @import { KitFns, KitFn, KitChess, KitDef } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -149,16 +150,10 @@ function ascalon(bb, chess, def) {
     ],
     install(battle, unit) {
       const s = selectedSkill(chess, def);
-      // AMB-X: every enemy of her range (air too) moves ×(1 + move_speed) — one slow per 阿斯卡纶 (they stack, PRTS);
+      // AMB-X: every ground enemy of her range moves ×(1 + move_speed) — one slow per 阿斯卡纶 (they stack, PRTS);
       // ascln_e_tr's overrideEffectKey is buff_slowdown (render/fxstatus.js KEY_FX)
       const mx = num(moduleBb(chess).move_speed);
-      if (mx < 0) {
-        const key = `ascln_e_tr:${unit.id}`;
-        battle.every(0.25, () => {
-          if (!live(unit)) return;
-          for (const e of inRange(battle, unit)) battle.addBuff(e, { key, duration: 0.4, mods: { moveMul: Math.max(0, 1 + mx) }, source: unit, visible: true });
-        }, { owner: unit, immediate: true });
-      }
+      if (mx < 0) aura(battle, unit, { key: 'ascln_e_tr', independent: true, visible: true, side: 'enemy', ground: true, tiles: () => unit.rangeKeySet, mods: { moveMul: Math.max(0, 1 + mx) } });
       if (s === 'skchr_ascln_2') {
         battle.on('death', ({ unit: e, reason }) => {
           // ascln_s_2[enemy]: ON_OWNER_KILLED of a WALK enemy → the ground enemies around it (not the dead one)

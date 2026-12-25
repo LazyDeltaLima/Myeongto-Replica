@@ -1,6 +1,7 @@
 // server/sim/content/kits/ops/op-haini.js — 海霓 (char_4079_haini) kit, tier 3.
 // Conventions of the tier-3 kits: ../shared/tier3.js; kit contract and rules: ../README.md.
 
+import { WEAK } from '../../../buffs.js';
 import { num, defOf, talentBb, altSkills, instantKindOf, alive, onTiles, aura } from '../shared/tier3.js';
 /** @import { KitFns, KitSpec, KitSkill } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -47,7 +48,7 @@ export default {
       talents: [{ install(battle, unit) {
         unit.mem.hainiMul = 1;
         aura(battle, unit, {
-          key: 'talent:haini_fragile', side: 'enemy', tiles: () => unit.rangeKeySet, filter: isNormalEnemy,
+          key: 'talent:haini_fragile', group: WEAK, side: 'enemy', tiles: () => unit.rangeKeySet, filter: isNormalEnemy,
           mods: () => ({ dmgTakenMul: 1 + (num(t0.damage_scale, 1) - 1) * (unit.mem.hainiMul ?? 1) }),
         });
         battle.on('kill', (ctx) => {

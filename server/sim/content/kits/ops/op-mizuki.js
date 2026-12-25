@@ -2,9 +2,10 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import {
-  AURA, num, tbb, moduleBb, grid, batFlat, enemiesOnRange, whileDeployed, pulse, toggleBuff, skillActive, isSel, alt,
+  num, tbb, moduleBb, grid, batFlat, enemiesOnRange, whileDeployed, toggleBuff, skillActive, isSel, alt,
   instantKind, withDefaults,
 } from '../shared/tier4.js';
+import { aura } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -63,8 +64,10 @@ export default withDefaults({
         } },
       ],
       install(battle, unit) {
-        const ms = num(mb.move_speed, 0);   // the slow's client key is spelt so; its overrideEffectKey is buff_slowdown (render/fxstatus.js KEY_FX)
-        if (ms) whileDeployed(battle, unit, AURA, () => { for (const e of enemiesOnRange(battle, unit)) pulse(battle, e, `miuzki_e_trait[slowdown]:${unit.id}`, { moveMul: Math.max(0, 1 + ms) }, { visible: true }); });
+        // AMB-X: ground enemies in range (`_targetValidator` WALK_ONLY), one slow per 水月 (`independentCharacterSource`). The slow's
+        // client key is spelt so; its overrideEffectKey is buff_slowdown (render/fxstatus.js KEY_FX)
+        const ms = num(mb.move_speed, 0);
+        if (ms) aura(battle, unit, { key: 'miuzki_e_trait[slowdown]', independent: true, visible: true, side: 'enemy', ground: true, tiles: () => unit.rangeKeySet, mods: { moveMul: Math.max(0, 1 + ms) } });
       },
     };
   },
