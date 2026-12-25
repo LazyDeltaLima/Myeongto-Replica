@@ -86,15 +86,16 @@
 import { MOVE_SCALE, ROWS, COLS, ALLY_COLLIDER_RADIUS, TICK } from '../constants.js';
 import { GEO } from '../../../shared/constants.js';
 import { aggroCmp, areaSelectable, staysStill } from '../targeting.js';
-import { attackSearch, attackWindup, enemyAttackFrom, enemyCastStand, enemyMode, enemySwingTurn } from '../ai.js';
+import { attackSearch, attackWindup, enemyAttackFrom, enemyCastStand, enemyMode, enemySwingTurn, stillCasts } from '../ai.js';
 import { normalizeRoute } from '../simdata.js';
 import {
   ensureInstalled, abOf, attach, T, elem, hurt, targetsNear, allTargets, byPriority, areaAllies, areaAlliesInTiles, fieldAllies, auraAllies,
   remainingRoute, stayRoute, stepToward, setHits, hitCount, setForm, lpLoss, blinkForward, canCast, unbalancedNow, absorbArts, shoot, attachShot,
   castStrikeAt, castLength, castView, triggerEnemySkill, multiHitTimes, atMultiHits, strikeOver, NO_TARGET,
 } from './enemies.js';
+import { afterCast } from './enemies/helpers.js';
 import { hypot, powi } from '../detmath.js';
-import { lifeTurns, pulseTurns } from '../projectiles.js';
+import { lifeTurns, pulseTurns, stopSteps } from '../projectiles.js';
 import { hitRect, bodyInRadius } from '../body.js';
 import { effectRecord } from './support/index.js';
 import { isNormalDamage } from '../damage.js';
@@ -309,7 +310,7 @@ function atSpell(b, e, s, fn) {
   const at = k && k.a && k.a.name === s.name ? /** @type {number} */ (castStrikeAt(e, s.cast, s.bb)) : 0;
   if (!(at > 1e-9)) { run(); return; }
   // (still this cast: a cut clears `ab.casting` — content/enemies.js onSkillCut)
-  b.after(at - 1e-9, () => { if (e.alive && e.mem.ab.casting === k && !e.castSwing && b.time <= k.until + 1e-6) run(); }, { owner: e });
+  afterCast(b, e, s.cast, at, () => { if (e.alive && e.mem.ab.casting === k && stillCasts(b, e) && !e.castSwing) run(); });
 }
 const EQUIP_KEYS = Object.freeze(['enemy_10028_vtswd', 'enemy_10029_vtshld', 'enemy_10030_vtwand']);
 const SWORD_KEY = 'enemy_10028_vtswd', VEST_KEY = 'enemy_10029_vtshld', WAND_KEY = 'enemy_10030_vtwand';
@@ -559,6 +560,14 @@ function ownAttackTurn(b, e, P, acc, found) {
   enemyCastStand(b, e, c.cast.dur > 0 ? c.cast.dur : 0);
   return true;
 }
+
+/**
+ * Whether the swing `sw` a kit counts itself (`cuts`: the unit's castCuts as it began) was cut by the enemy's own tick — a stun, 浮空,
+ * 失衡 or leaving the field (ai.js updateEnemy). One that came after that tick cuts nothing before the next: the strike of the same
+ * step still lands (docs/rules/sim.md 「전투 코루틴 차례」).
+ * @param {Unit} e @param {{ cuts: number }} sw
+ */
+const ownSwingCut = (e, sw) => e.castCuts !== sw.cuts;
 
 /** @param {Battle} b @param {Unit} e @param {Unit[]} list @param {{ turn?: number }} P the kit's state (`turn`: the rotation) @returns {Unit[]} */
 export function fairOrder(b, e, list, P) {
@@ -1475,9 +1484,9 @@ function pipeBurst(b, e, at, r, kind) {
 function pipeCore(ab, e, b, tpl, { form, prefix }) {
   const hi = T(ab, `1.${prefix}_t_1[high_hp].interval`) ?? 40, lo = T(ab, `1.${prefix}_t_1[low_hp].interval`) ?? hi, thr = T(ab, '1.hp_ratio') ?? 0;
   const key = ab.tS['1.enemy_key'] ?? ECHO_KEY;
-  // first strike as soon as an echo of its form exists (engine attack rule); `swing`: the attack playing — its target, its
-  // shots' times from its start (`at`), how far it is (`el`) and how many have left (`k`)
-  /** @type {{ acc: number, atk: number, swing: { t: Unit, at: number[], el: number, k: number } | null }} */
+  // first strike as soon as an echo of its form exists (engine attack rule); `swing`: the attack playing — its target, how many
+  // shots it has (`n`) and the unit's cuts as it began (ownSwingCut)
+  /** @type {{ acc: number, atk: number, swing: { t: Unit, n: number, cuts: number } | null }} */
   const P = { acc: 0, atk: Infinity, swing: null };
   ab.ownAttack = true;   // its skill takes the turn of this loop's attack (ownAttackTurn)
   const summon = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
@@ -1492,27 +1501,24 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
     if (!e2.alive || !t.alive) return;
     shoot(b2, e2, t, e2.def?.proj, (/** @type {Unit | null} */ o) => { if (o && o.alive) pipeBurst(b2, e2, o, PIPE_SHOT_RADIUS[prefix], `${prefix}Hit`); }, { from: enemyAttackFrom(e2) });
   };
-  // the swing runs on: a stun (…) cuts it, no shot left (the engine's rule, ai.js cutEnemySwing); each shot whose moment came
-  // leaves — the first counts the attack (OnOutputAttackOrHeal: the first spell only)
-  const swingOn = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {number} */ dt) => {
-    const sw = /** @type {{ t: Unit, at: number[], el: number, k: number }} */ (P.swing);
-    if (!canCast(e2, false, b2)) { P.swing = null; return; }
-    sw.el += dt;
-    for (; sw.k < sw.at.length && sw.el >= sw.at[sw.k] - 1e-9; sw.k++) {
-      if (!sw.t.alive || !sw.t.deployed) { P.swing = null; P.atk = Infinity; return; }   // nobody at the strike: it ends, its cooldown back
-      if (sw.k === 0) { e2.lastAttackAt = b2.time; e2.stats.attacks++; }
-      shot(b2, e2, sw.t);
-    }
-    if (sw.k >= sw.at.length) P.swing = null;
+  // shot `i` of swing `sw`, in the coroutine turn it comes in — the first counts the attack (OnOutputAttackOrHeal: the first
+  // spell only)
+  const spell = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {NonNullable<typeof P.swing>} */ sw, /** @type {number} */ i) => {
+    if (!e2.alive || P.swing !== sw || ownSwingCut(e2, sw)) return;
+    if (!sw.t.alive || !sw.t.deployed) { P.swing = null; P.atk = Infinity; return; }   // nobody at the strike: it ends, its cooldown back
+    if (i === 0) { e2.lastAttackAt = b2.time; e2.stats.attacks++; }
+    shot(b2, e2, sw.t);
+    if (i === sw.n - 1) P.swing = null;
   };
   return {
     spawn(b2, e2) { /** @type {AttackProfile} */ (e2.profile).noAttack = true; aspdFloor(b2, e2); },
     tick(b2, e2, a, dt) {
       P.acc += dt;
       if (P.acc >= (e2.hpRatio < thr ? lo : hi)) { P.acc = 0; summon(b2, e2); }
-      if (P.swing) { P.atk += dt; swingOn(b2, e2, dt); return; }   // (its cooldown runs from the swing's start)
-      if (!canCast(e2, false, b2)) return;
-      P.atk += dt;
+      if (!e2.offField) P.atk += dt;   // (its cooldown runs from the swing's start, through a stun too: ai.js updateEnemy)
+      const barred = !canCast(e2, false, b2) || e2.s.flags.fear;
+      if (P.swing && (barred || ownSwingCut(e2, P.swing))) P.swing = null;
+      if (P.swing || barred) return;
       if (P.atk < e2.s.interval || e2.castLeft > 0) return;
       if (ownAttackTurn(b2, e2, P, 'atk', true)) return;         // (its attack trigger is an AlwaysTrigger)
                    // 裂管之奏 / 断弦之奏 in place of this attack
@@ -1527,8 +1533,9 @@ function pipeCore(ab, e, b, tpl, { form, prefix }) {
       b2._ev(['swing', e2.id, w, 'enemy', 0, t.id, 0, null, null, 0, prefix === 'acdumm' ? [['acdumm:strike', w]] : null]);
       b2.fx('beam', { x: e2.x, y: e2.y, from: e2.id, to: t.id, kind: `${prefix}Strike` });   // (its projectile's stand-in; the cast effects are the swing's: render/fxgame.js eswingFx)
       const rec = /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim);
-      P.swing = { t, at: multiHitTimes(rec, w, castLength(e2, rec, null), null), el: 0, k: 0 };
-      swingOn(b2, e2, 0);
+      const at = multiHitTimes(rec, w, castLength(e2, rec, null), null);
+      const sw = P.swing = { t, n: at.length, cuts: e2.castCuts };
+      at.forEach((s, i) => { if (s > 1e-9) afterCast(b2, e2, rec, s, () => spell(b2, e2, sw, i)); else spell(b2, e2, sw, i); });
     },
   };
 }
@@ -1842,8 +1849,8 @@ function kitBrood(ab) {
   const sk = Object.values(ab.sk)[0] || null;
   const cost = sk && sk.sp > 0 ? sk.sp : 1;
   const atkScale = (sk && sk.bb.atk_scale) ?? 1, epr = (sk && sk.bb.ep_damage_ratio) ?? 0;
-  /** @type {{ t0: number, stage: number, sp: number, hold: Unit | null, next: number }} the kit's state */
-  const P = { t0: 0, stage: 0, sp: 0, hold: null, next: 0 };   // stage 0 幼体, 1 growing, 2 GrowUp
+  /** @type {{ t0: number, stage: number, sp: number, hold: Unit | null, cast: number }} the kit's state */
+  const P = { t0: 0, stage: 0, sp: 0, hold: null, cast: 0 };   // stage 0 幼体, 1 growing, 2 GrowUp; `cast`: the 摄食 under way
   const release = (/** @type {Battle} */ b, /** @type {Unit} */ e) => {
     if (!P.hold) return;
     P.hold = null; P.sp = 0;
@@ -1852,7 +1859,6 @@ function kitBrood(ab) {
     if (sk) b.fx('enemySkillEnd', { x: e.x, y: e.y, id: e.id, ability: sk.name });   // the cast's end (ON_CAST_END: its held effects end)
   };
   const bite = (/** @type {Battle} */ b, /** @type {Unit} */ e, /** @type {Unit} */ t) => {
-    P.next = b.time + BROOD_HIT_EVERY;
     e.lastAttackAt = b.time;
     b.applyStatus(t, 'stun', { duration: BROOD_STUN, source: e });   // `_activeBuffs` (trap_tentac_s[stun]): before the damage
     hurt(b, e, t, e.s.atk * atkScale, 'phys');
@@ -1888,11 +1894,6 @@ function kitBrood(ab) {
       }
       if (P.hold) {
         if (!canCast(e, true, b) || !P.hold.alive || !P.hold.deployed) { release(b, e); return; }
-        if (b.time < P.next - 1e-9) return;
-        const t = nearest(b, e);
-        if (!t) { release(b, e); return; }
-        P.hold = t;
-        bite(b, e, t);
         return;
       }
       if (!canCast(e, true, b)) return;
@@ -1901,7 +1902,18 @@ function kitBrood(ab) {
       const t = nearest(b, e);
       if (!t) return;
       P.hold = t;
-      P.next = b.time + BROOD_FIRST_HIT;
+      // the channel's hits, in the coroutine turn: the first at its clip's OnAttack event, each next one BROOD_HIT_EVERY of whole
+      // frames after the last
+      const n = ++P.cast;
+      const hit = () => {
+        if (!e.alive || !P.hold || P.cast !== n) return;
+        const u = nearest(b, e);
+        if (!u) { release(b, e); return; }
+        P.hold = u;
+        bite(b, e, u);
+        if (P.hold && P.cast === n) b.after(stopSteps(BROOD_HIT_EVERY) * TICK, hit, { owner: e, coroutine: true });
+      };
+      b.after(BROOD_FIRST_HIT - 1e-9, hit, { owner: e, coroutine: true, late: true });
       setForm(b, e, 'feed', 'phase', { tgt: t.id });
       if (sk) b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: sk.name, n: 1, hold: 1 });   // held until 'enemySkillEnd' (release)
     },
@@ -2262,7 +2274,7 @@ function kitDeer(ab, e) {
   const shot = e.def?.proj || null;                    // projectile_enemy_smdeer (data/enemies.json proj)
   const ATK2 = T(ab, 'atk_scale_2') ?? 1;
   const speed = shot && shot.speed > 0 ? shot.speed : 5;
-  /** @type {{ low: boolean, acc: number, swing: { left: number } | null, lassos: Set<{ end: () => void }>, turn?: number }} the kit's state */
+  /** @type {{ low: boolean, acc: number, swing: { cuts: number } | null, lassos: Set<{ end: () => void }>, turn?: number }} the kit's state */
   const P = { low: false, acc: Infinity, swing: null, lassos: new Set() };   // like engine attacks, the first 冰凌 comes as soon as it has a target
   ab.ownAttack = true;   // 自然涌动 / Doom take the turn of its 冰凌 (ownAttackTurn)
   // the ice of one column: tile k (k tiles below the top row) gets its 冰凌 k·DEER_DIST / speed s after the strike, which
@@ -2272,7 +2284,8 @@ function kitDeer(ab, e) {
     b.fx('column', { x: c, y: e2.y, c, id: e2.id, key: shot ? shot.key : 'projectile_enemy_smdeer', sub: 'projectile_enemy_smdeer_2', r0: top, dir: [0, -1], speed, dist: DEER_DIST, life: DEER_SUB_LIFE });
     for (let k = 0; top - k * DEER_DIST >= 0; k++) {
       const r = top - k * DEER_DIST;
-      b.after(k * DEER_DIST / speed + DEER_SUB_LIFE, () => {
+      // (its last turn is one of its own ticks, in the units' line, not of the coroutine turn it was dropped in: projectiles.js lifeTurns)
+      b.after(k * DEER_DIST / speed + lifeTurns(DEER_SUB_LIFE) * TICK, () => {
         let best = null, bd = Infinity;
         for (const u of b.allies()) {
           if (!u.alive || !u.deployed || !areaSelectable(e2, u)) continue;   // an area selection: no unblocking 隐匿 operator
@@ -2281,7 +2294,7 @@ function kitDeer(ab, e) {
         }
         // ATK × `atk_scale_2` (ProjectileToTileAbility.CreateAndReplaceDamageNode; no level blackboard names it → 1)
         if (best) b.dealDamage(e2, best, { amount: e2.s.atk * ATK2, type: 'phys', isAttack: true });
-      });
+      }, { late: false });
     }
   };
   // a lasso's buff, enemy_smdeer_lasso_damage: one buff without a time of its own (`lifeTimeType` INFINITY) that stuns and
@@ -2312,14 +2325,10 @@ function kitDeer(ab, e) {
           b.addBuff(e2, { key: 'boss:madness', persist: true, visible: true, mods: { physTakenMul: 1 - dr, artsTakenMul: 1 - dr } }); // 物理和法术伤害降低
           b.fx('phase', { x: e2.x, y: e2.y, id: e2.id, kind: 'deerMadness' });
         }
-        if (P.swing) { // the swing runs to its strike (the Attack clip's OnAttack frame, `_waitForAttackEvent`); the cooldown runs on
-          P.acc += dt;
-          P.swing.left -= dt;
-          if (P.swing.left <= 1e-9) strike(b, e2);
-          return;
-        }
-        if (!canCast(e2, false, b)) return;
-        P.acc += dt;
+        if (!e2.offField) P.acc += dt;   // (its cooldown runs from the swing's start, through a stun too: ai.js updateEnemy)
+        const barred = !canCast(e2, false, b) || e2.s.flags.fear;
+        if (P.swing && (barred || ownSwingCut(e2, P.swing))) P.swing = null;
+        if (P.swing || barred) return;   // (the swing runs to its strike)
         if (P.acc < e2.s.interval || e2.castLeft > 0) return;
         const found = attackSearch(b, e2) && allTargets(b, e2).length > 0;   // (its attack trigger, a SelectorTrigger, has its period)
         if (ownAttackTurn(b, e2, P, 'acc', found)) return;   // 自然涌动 casts while its lassos hold
@@ -2329,8 +2338,10 @@ function kitDeer(ab, e) {
         // (its Attack ability faces no way, `face` 0: the 8th field 'N' — the view turns it neither now nor at the strike)
         const turn = enemySwingTurn(e2);
         b._ev(turn ? ['swing', e2.id, Math.round(w * 1000) / 1000, 'none', 0, null, 0, turn] : ['swing', e2.id, Math.round(w * 1000) / 1000, 'none']);
-        P.swing = { left: w };
+        // its strike: the coroutine turn of the Attack clip's OnAttack frame (`_waitForAttackEvent`)
+        const sw = P.swing = { cuts: e2.castCuts };
         if (!(w > 1e-9)) strike(b, e2);
+        else afterCast(b, e2, /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim), w, () => { if (e2.alive && P.swing === sw && !ownSwingCut(e2, sw)) strike(b, e2); });
       },
     },
     lasso && {
@@ -2717,8 +2728,9 @@ function kitArmor(ab, e) {
     // its cast as it starts: fx 'enemySkill' — the view's cast effect enemy_acfnca_skill_02_start_01 (ON_CAST_START)
     if (slam) b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: slam.name, n: 1, ...castView(e2, slam, true) });
     const at = (slam && castStrikeAt(e2, slam.cast, slam.bb)) || 0, len = slam ? castLength(e2, slam.cast, slam.bb) : 0;
-    b2.after(Math.max(0, at - 1e-9), () => { if (e2.alive && f.state === 'slam') strike(b2, e2); }, { owner: e2 });
-    b2.after(Math.max(0, len - 1e-9), () => { if (e2.alive && f.state === 'slam') land(b2, e2); }, { owner: e2 });
+    // (both in the coroutine turn: its ability's waits)
+    b2.after(Math.max(0, at - 1e-9), () => { if (e2.alive && f.state === 'slam') strike(b2, e2); }, { owner: e2, coroutine: true, late: true });
+    b2.after(Math.max(0, len - 1e-9), () => { if (e2.alive && f.state === 'slam') land(b2, e2); }, { owner: e2, coroutine: true, late: true });
   };
   // Launch (acfnc[trigger-armor-launch]): it plays Move_A_Begin in its first mode — acfnca[vfx] (enemy_acfnca_move_01) from
   // the cast's start — and only as the cast ends (ON_CAST_END) switches to MoveMode (acfnca[switch-mode] 1, its hooker Idle →
@@ -2740,7 +2752,7 @@ function kitArmor(ab, e) {
       enemyMode(b2, e2, 'MoveMode');
       setForm(b2, e2, 'MoveMode');
       b2.addBuff(e2, { key: 'boss:armorFly', persist: true, mods: { moveMul: speed } });
-    }, { owner: e2 });
+    }, { owner: e2, coroutine: true, late: true });
   };
   return [
     {
@@ -3266,7 +3278,7 @@ function kitJu(ab) {
   const ovAtk = T(ab, 'Overload.atk') ?? 0, ovMove = T(ab, 'Overload.move_speed') ?? 1, ovVol = T(ab, 'Overload.block_volume') ?? 0;
   const lastAtk = T(ab, 'OutOfControll.atk_scale') ?? 1;
   const crushHit = crush && crush.cast && /** @type {number} */ (crush.cast.hit) > 0 ? /** @type {number} */ (crush.cast.hit) : 0;   // the clip's OnAttack frame, s
-  /** @type {{ guardAcc: number, guard: number | null, trampleAcc: number, wasBlocked: boolean, over: boolean, volLeft: number, cast: { at: number, tgt: Unit | null } | null }} the kit's state */
+  /** @type {{ guardAcc: number, guard: number | null, trampleAcc: number, wasBlocked: boolean, over: boolean, volLeft: number, cast: { cuts: number, tgt: Unit | null } | null }} the kit's state */
   const P = { guardAcc: 0, guard: null, trampleAcc: 0, wasBlocked: false, over: false, volLeft: 0, cast: null };
   const setGuard = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {number} */ dr) => {
     if (P.guard === dr) return;
@@ -3279,8 +3291,9 @@ function kitJu(ab) {
   // source is its owner (ToggleablePassiveBuffAbility.AddPassiveBuffs: `Ability.get_owner`, 공식 클라에서 확인) — itself
   const crushStart = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: crush ? crush.name : 'CombatAoe' });
-    P.cast = { at: b2.time + crushHit, tgt: e2.blockedBy };
-    if (!(crushHit > 0)) crushNow(b2, e2);
+    const k = P.cast = { cuts: e2.castCuts, tgt: e2.blockedBy };
+    if (crush && crushHit > 0) afterCast(b2, e2, crush.cast, crushHit, () => { if (e2.alive && P.cast === k && !ownSwingCut(e2, k)) crushNow(b2, e2); });
+    else crushNow(b2, e2);
   };
   const crushNow = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     const tgt = P.cast && P.cast.tgt;
@@ -3292,7 +3305,7 @@ function kitJu(ab) {
       if (!e2.alive || e2.hidden) return;
       b2.fx('explode', { x: e2.x, y: e2.y, r: crushR, kind: 'dyjsfgCrush', id: e2.id });
       for (const u of areaAllies(b2, e2, e2.x, e2.y, crushR + ALLY_COLLIDER_RADIUS)) hurt(b2, e2, u, e2.s.atk * crushAtk, 'phys', { tags: ['dyjsfgCrush'] });
-    }, { owner: e2 });
+    }, { owner: e2, late: false });   // (the buff's own time, in the units' line)
   };
   return [
     {
@@ -3302,10 +3315,7 @@ function kitJu(ab) {
       },
       tick(b2, e2, a, dt) {
         if ((P.guardAcc += dt) >= JU_GUARD_CHECK - 1e-9) { P.guardAcc = 0; setGuard(b2, e2, staysStill(b2, e2) ? low : high); }
-        if (P.cast) {
-          if (!canCast(e2, false, b2) || e2.s.flags.fear) P.cast = null;     // the cast is cut (ai.js cutEnemySwing)
-          else if (b2.time >= P.cast.at - 1e-9) crushNow(b2, e2);
-        }
+        if (P.cast && (!canCast(e2, false, b2) || e2.s.flags.fear || ownSwingCut(e2, P.cast))) P.cast = null;     // the cast is cut (ai.js cutEnemySwing)
         const blocked = !!e2.blockedBy;
         if (blocked && !P.wasBlocked && crush && canCast(e2, false, b2)) crushStart(b2, e2);   // the toggle turns on (`_interruptCurAbility`: a cast still playing starts over)
         P.wasBlocked = blocked;

@@ -39,7 +39,11 @@ export default withDefaults({
             attack: { noAttack: true },
             onStart({ battle, unit, skill }) {
               unit.mem.timeLock = { locked: new Set() };
-              channel.start(unit, skill);
+              channel.start(unit, skill, () => {
+                for (const e of enemiesOnRange(battle, unit)) {
+                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'timeLock'] });
+                }
+              });
               battle.fx('zone', { x: unit.x, y: unit.y, id: unit.id, duration: skill.duration });
             },
             onTick(ctx) {
@@ -52,11 +56,7 @@ export default withDefaults({
                 L.locked.add(e.id);
                 battle.applyStatus(e, 'stun', { duration: Math.max(TICK_EPS, skill.timeLeft), source: unit });
               }
-              channel.tick(ctx, () => {
-                for (const e of enemiesOnRange(battle, unit)) {
-                  battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 1), type: 'arts', isSkill: true, tags: ['skill', 'timeLock'] });
-                }
-              });
+              channel.tick(ctx);
             },
             onEnd({ unit }) { unit.mem.timeLock = null; channel.end(unit); },
           }),

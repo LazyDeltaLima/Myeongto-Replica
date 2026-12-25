@@ -32,6 +32,8 @@ import { bodyInRange } from '../../../body.js';
 import { canTargetEnemy, sortEnemyTargets, professionTakes, PROF_OPERATORS } from '../../../targeting.js';
 import { normalizeChess } from '../../../simdata.js';
 import { hasPower } from './powers.js';
+import { TICK } from '../../../constants.js';
+import { stopSteps } from '../../../projectiles.js';
 import { moduleRangeGrid } from '../../../../../shared/loadoutRecord.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -182,30 +184,29 @@ function installLowHpHealBonus(battle, unit, tb, { atOrBelow = false } = {}) {
 
 /**
  * The hits of a skill whose ability is a ChannelingMeleeAttack (official client; docs/rules/sim.md 「즉발 스킬의 시전」), as a
- * kit's onTick: `start` at the cast (onStart), then `tick` every tick. The first hit comes at the frame the ability waits for
- * (`skill.castTiming().strike`), the others `delta` s apart whatever the attack speed (`_triggerDelta`; the blackboard's
- * `interval`), after each hit another comes while the skill's `duration` less the time since the cast exceeds `post`
+ * kit's onTick: `start` at the cast (onStart) with what a hit does, then `tick` every tick. The hits come in the coroutine turn
+ * (docs/rules/sim.md 「전투 코루틴 차례」): the first at the frame the ability waits for (`skill.castTiming()`), the others `delta` s of
+ * whole frames after the one before whatever the attack speed (`_triggerDelta`; the blackboard's `interval`), after each hit another comes while the skill's `duration` less the time since the cast exceeds `post`
  * (`CheckAnotherSpell`, `_postDelayChecker`). `AbilityStandard._DoCast` asks that right after the hit, so the last one comes
  * after the check. A stun, freeze or sleep interrupts the ability, and a skill whose ability is the channel itself ends with it
  * (`BasicSkill.OnTick`: the ability no longer affects).
  */
 const channel = {
-  /** @param {Unit} unit @param {SkillRuntime} skill @param {{ delta?: number, post?: number }} [opts] */
-  start(unit, skill, { delta = 1, post = 1 } = {}) {
-    unit.mem.channel = { from: skill.battle.time, next: skill.battle.time + skill.castTiming().strike, delta, post };
-  },
-  /** @param {{ battle: Battle, unit: Unit, skill: SkillRuntime }} ctx @param {() => void} onHit */
-  tick({ battle, unit, skill }, onHit) {
-    const c = unit.mem.channel;
-    if (!c) return;
-    if (!unit.canAct) { skill.end('interrupted'); return; }
-    while (battle.time + 1e-9 >= c.next) {
-      const hitAt = c.next;
-      c.next = skill.duration - (hitAt - c.from) > c.post ? hitAt + c.delta : Infinity;
+  /** @param {Unit} unit @param {SkillRuntime} skill @param {() => void} onHit @param {{ delta?: number, post?: number }} [opts] */
+  start(unit, skill, onHit, { delta = 1, post = 1 } = {}) {
+    const battle = skill.battle, from = battle.time, t = skill.castTiming();
+    const c = unit.mem.channel = {};
+    const hit = () => {
+      if (!unit.alive || unit.mem.channel !== c || !skill.active) return;
+      const more = skill.duration - (battle.time - from) > post;
       onHit();
-      if (!skill.active) return;
-    }
+      if (more) battle.after(stopSteps(delta) * TICK, hit, { owner: unit, coroutine: true });
+    };
+    if (t.event) battle.after(Math.max(TICK, t.strike) - 1e-9, hit, { owner: unit, coroutine: true, late: true });
+    else battle.after(stopSteps(t.strike) * TICK, hit, { owner: unit, coroutine: true });
   },
+  /** @param {{ unit: Unit, skill: SkillRuntime }} ctx */
+  tick({ unit, skill }) { if (unit.mem.channel && !unit.canAct) skill.end('interrupted'); },
   /** @param {Unit} unit */
   end(unit) { unit.mem.channel = null; },
 };

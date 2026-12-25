@@ -918,11 +918,14 @@ test(`${nm('enemy_9007_acelem')}: attaching from contact blinks to the blocker's
     move: true, route: { motion: 'WALK', start: [9, 7], end: [9, 2], checkpoints: [] },
   });
   const host = h.unit('t_wall');
-  let blockedAt = null;
+  let blockedAt = null, freed = false;
+  // (it attaches in the coroutine turn, before the units of this step: its host may block it again in the same step)
+  const unblock = h.b._unblock.bind(h.b);
+  h.b._unblock = (x, ...rest) => { const r = unblock(x, ...rest); if (x === e) freed = e.blockedBy === null; return r; };
   assert.ok(h.runUntil(() => { if (blockedAt == null && e.blockedBy === host) blockedAt = h.b.time; return !!host.findBuff('ab:parasite'); }, 15), 'the approaching enemy attaches');
   approx(h.b.time - blockedAt, 1.2, 0.03, 'a clip Parasitic after the block');
   // the blink (Enemy.Blink) lets it go — the block slide ends — and its host's next search blocks it again on its centre
-  assert.equal(e.blockedBy, null, 'the blink releases the block');
+  assert.ok(freed, 'the blink releases the block');
   assert.equal(e.blockMove, null, 'and ends the block slide');
   h.run(0.15);
   assert.equal(e.blockedBy, host, 'blocked again by the host');

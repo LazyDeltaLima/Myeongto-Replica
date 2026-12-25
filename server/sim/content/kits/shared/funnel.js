@@ -51,11 +51,12 @@ export const releasesOnOwn = (unit, ready = unit.atkCd <= 1e-9) => !canUseAttack
  * starts waits one frame (EasyToStartAbility.OnWaitForPreDelay: `_timeMode` 2 with no cooldown, no clip → the shortest wait,
  * one frame; a battle coroutine started in the frame's pass first moves in the next one). AttachToTarget reaches in the
  * projectile's first turn, and the first hit comes with it (`_waitFirstPeriod` 0). docs/rules/sim.md 「驭械术师 평타」
+ * A release in the coroutine turn that runs before this step's units (battle/hooks.js _runScheduled) is one of the step before.
  * @param {Battle} battle @param {DroneTimer} d @param {Unit} t @param {number} period @param {boolean} own
  */
 export function droneOut(battle, d, t, period, own) {
   d.lock = t;
-  d.at = battle.time + (own ? 1 : 2) * TICK;
+  d.at = battle.time + ((own ? 1 : 2) - (battle._fromLine ? 1 : 0)) * TICK;
   d.cd = 0;
   d.period = period;
 }

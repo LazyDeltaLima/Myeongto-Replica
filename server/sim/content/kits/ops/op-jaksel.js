@@ -59,7 +59,7 @@ export default {
             if (!up(unit) || unit.deploySeq !== seq || !unit.skill?.active || unit.skill.id !== S2) return;
             // the ability is Modes/S2/Body/StrikeBack (`_animKey` Skill_Loop): the 'atk' signal names it for the clip (SIGNAL_CLIPS)
             battle.forceAttack(unit, null, { signal: 'StrikeBack' });
-          }, { owner: unit });
+          }, { owner: unit, coroutine: true, late: true });   // (its clip's OnAttack event)
         }, { owner: unit });
       } }],
       install(battle, unit) {

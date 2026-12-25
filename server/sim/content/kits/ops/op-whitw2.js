@@ -7,6 +7,7 @@ import { bodyDist } from '../../../body.js';
 import { num, tbb, hasPower, ANY, selectedSkill, skillGridOf, bstate, aura } from '../shared/tier6.js';
 import { hypot, sin, cos, atan2 } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
+import { stopSteps } from '../../../projectiles.js';
 import { restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 import { onDamagedOrVoid } from '../shared/tier1.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
@@ -212,7 +213,6 @@ function whitw2(bb, chess, def) {
         for (const d of D) {
           if (unit.mem.freeDrones !== D || !unit.alive) return;
           d.rest = restoreLeft(d.rest, dt);
-          if (d.cast && battle.time + 1e-9 >= d.due) fire(battle, unit, d);
           const t = d.lock;
           if (!t || droneWaits(battle, d)) continue;
           if (!fits(battle, unit, t)) {
@@ -230,6 +230,8 @@ function whitw2(bb, chess, def) {
           if (!o.swing) { droneOut(battle, d, t, dronePeriod(unit), true); continue; }
           d.cast = t;
           d.due = battle.time + unit.s.interval;
+          // no event of hers by then: the wait is over in the coroutine turn (docs/rules/sim.md 「전투 코루틴 차례」)
+          battle.after(stopSteps(unit.s.interval) * TICK, () => { if (unit.alive && unit.mem.freeDrones === D && d.cast === t) fire(battle, unit, d); }, { owner: unit, coroutine: true });
         }
       },
       onEnd({ battle, unit }) {

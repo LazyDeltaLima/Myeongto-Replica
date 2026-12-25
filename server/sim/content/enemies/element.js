@@ -2,7 +2,8 @@
 // KITS (split from content/enemies.js).
 
 import { periodicDamage } from '../../damage.js';
-import { ALLY_COLLIDER_RADIUS } from '../../constants.js';
+import { ALLY_COLLIDER_RADIUS, TICK } from '../../constants.js';
+import { stopSteps } from '../../projectiles.js';
 import { hypot } from '../../detmath.js';
 import {
   stOf, T, elem, hurt, targetsNear, areaAllies, areaAlliesInTiles, targetAndArea, byPriority, setForm, onTerrain, canCast, mode,
@@ -225,7 +226,7 @@ function ensureParasiteHook(b) {
  * acelem_reborn: SwitchMode 1, then 0, both restarting the state machine) a Combat cast begun meanwhile is cut, and a
  * blocked one begins again. Its host leaving the field ends the attachment on the spot (`Entity.OnFinish` →
  * `BuffContainer.Clear` finishes to_parasitic with the host's other buffs: battle/deploy.js _remove).
- * @typedef {EnemyAbility & { host: Unit | null, checkBlock: boolean, castOn: Unit | null, castEnd: number, rebornEnd: number }} ParasiteAb
+ * @typedef {EnemyAbility & { host: Unit | null, checkBlock: boolean, castOn: Unit | null, castN?: number, rebornEnd: number }} ParasiteAb
  * @type {AbKit}
  */
 function kitParasite(ab) {
@@ -302,14 +303,20 @@ function kitParasite(ab) {
         const t = a.castOn;
         // (stun covers freeze and levitate — their statuses set it —; the palsy halt is the other state that interrupts)
         if (!canCast(e, false, b) || b.time < /** @type {number} */ (e.palsyUntil) - 1e-9 || !t.alive || !t.deployed) { a.castOn = null; setForm(b, e, null); }
-        else {
-          if (b.time >= a.castEnd - 1e-9) { a.castOn = null; attach(b, e, a, t); }
-          return;
-        }
+        else return;
       }
       const bl = e.blockedBy && e.blockedBy.alive && canCast(e, false, b) ? e.blockedBy : null;
       // the view plays the Combat's clip Parasitic while it casts (render/units.js FORMS 'cast'; null if the cast is cut)
-      if (bl) { a.castOn = bl; a.castEnd = b.time + PARASITIC_CLIP; setForm(b, e, 'cast'); }
+      if (!bl) return;
+      a.castOn = bl;
+      setForm(b, e, 'cast');
+      // no OnAttack event in that clip: its wait is the whole clip, over in the coroutine turn (docs/rules/sim.md 「전투 코루틴 차례」)
+      const n = a.castN = (a.castN ?? 0) + 1;
+      b.after(stopSteps(PARASITIC_CLIP) * TICK, () => {
+        if (!e.alive || a.castOn !== bl || a.castN !== n) return;
+        a.castOn = null;
+        if (bl.alive && bl.deployed) attach(b, e, a, bl); else setForm(b, e, null);
+      }, { owner: e, coroutine: true });
     },
     // (its death: the host's check ends the attachment — ab:parasiteCheck above)
     death(c, b, e) { b.removeBuff(e, 'ab:parasiteAttached'); },

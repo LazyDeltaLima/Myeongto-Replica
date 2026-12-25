@@ -39,7 +39,7 @@
 
 import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy, shotCollider } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
-import { attachShot } from '../../../projectiles.js';
+import { attachShot, stopSteps } from '../../../projectiles.js';
 import { laterSpell } from '../../../ai.js';
 import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
@@ -177,7 +177,14 @@ export default {
             const m = unit.mem.ireneS3;
             if (!m || m.stop || m.start != null) return;
             m.start = battle.time;
-            bombard(battle, unit);
+            // (one ability coroutine: each `multi_hit_interval` is a wait of whole frames from the shot before)
+            const iv = stopSteps(num(b3.multi_hit_interval, 0.3)) * TICK;
+            const shoot = () => {
+              if (unit.mem.ireneS3 !== m || m.stop || !unit.alive || !unit.skill?.active) return;
+              bombard(battle, unit);
+              if (m.n < times3) battle.after(iv, shoot, { owner: unit, coroutine: true });
+            };
+            shoot();
           },
           onStrike({ battle, unit, skill }) {
             skill.castHit();
@@ -188,15 +195,9 @@ export default {
               levitate(battle, unit, e, num(b3.levitate));
             }
           },
-          onTick({ battle, unit }) {
+          onTick({ unit }) {
             const m = unit.mem.ireneS3;
-            if (!m || m.stop || m.start == null) return;
-            if (!unit.canAct) { m.stop = true; return; }
-            const iv = Math.max(0.05, num(b3.multi_hit_interval, 0.3));
-            while (m.n < times3 && battle.time + 1e-9 >= m.start + m.n * iv) { // loop-cap: interval floored at 0.05 and a shot count
-              bombard(battle, unit);
-              if (!unit.alive || !unit.skill?.active || m.stop) return;
-            }
+            if (m && m.start != null && !unit.canAct) m.stop = true;
           },
           onEnd({ unit }) { unit.mem.ireneS3 = null; },
         },

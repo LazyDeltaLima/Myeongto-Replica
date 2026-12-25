@@ -298,7 +298,7 @@ function kitTrwlpl(ab, e0) {
       b.after(biteHit - 1e-9, () => {
         if (!e.alive || a.state !== 'bite') return;
         if (t.alive && t.deployed) { b._ev(['atk', e.id, t.id, 'devour']); b.kill(t, e); a.ate = true; } else a.ate = false;
-      }, { owner: e });
+      }, { owner: e, coroutine: true, late: true });   // (its ability's waits: the clip's OnAttack event, the cast's end)
       b.after(biteDur - 1e-9, () => {
         if (!e.alive || a.state !== 'bite') return;
         if (!a.ate) { a.state = null; b.removeBuff(e, 'ab:trwlplHold'); setImmune(e, null); return; }
@@ -309,7 +309,7 @@ function kitTrwlpl(ab, e0) {
         b.addBuff(e, { key: 'ab:trwlplHold', duration: eatDur + 1, refresh: 'replace', flags: { noMove: true, noDisplace: true } });
         setImmune(e, TRWLPL_EAT_IMMUNE);
         b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: 'Eat', n: 1 });
-      }, { owner: e });
+      }, { owner: e, coroutine: true, late: true });
     },
   }];
 }

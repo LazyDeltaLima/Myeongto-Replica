@@ -102,6 +102,7 @@ import { normDir, localOrder } from '../dir.js';
 import { SKILL_SUMMON_START_DEPLOY } from '../../../shared/constants.js';
 import { wideSpan, wideShift } from '../wideStage.js';
 import { hypot } from '../detmath.js';
+import { stopSteps } from '../projectiles.js';
 import { atPotential } from '../../../shared/potential.js';
 import { hasPower } from './kits/shared/powers.js';
 
@@ -1447,15 +1448,17 @@ function champagne(bb, _raw, def) {
         if (!on.length) return;
         const hit = sortEnemyTargets(battle, unit, on, null)[0];
         const swing = m.champagneSwing = {}, twice = !!m.champagneM2;
-        const live = () => unit.alive && m.champagneSwing === swing;
+        // (the mode's buff is over in the bomb's own tick, before the strike of that step)
+        const live = () => unit.alive && m.champagneSwing === swing && (twice || battle.time - unit.deployedAt < extraAfter - 1e-9);
         const end = () => battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
         battle._ev(['swing', unit.id, strikeAt, 'none', 0, hit.id]);
-        battle.after(strikeAt, () => {
+        // (both strikes in the coroutine turn: the clip's OnAttack event, then `_triggerDelta` of whole frames)
+        battle.after(strikeAt - 1e-9, () => {
           if (!live()) return;
           strike(battle, unit, hit, true);
           if (!twice) end();
-          else battle.after(CHAMPAGNE_GAP, () => { if (live()) { strike(battle, unit, hit, false); end(); } }, { owner: unit });
-        }, { owner: unit });
+          else battle.after(stopSteps(CHAMPAGNE_GAP) * TICK, () => { if (live()) { strike(battle, unit, hit, false); end(); } }, { owner: unit, coroutine: true });
+        }, { owner: unit, coroutine: true, late: true });
       }, { owner: unit });
     },
   };

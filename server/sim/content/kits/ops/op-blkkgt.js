@@ -1,8 +1,8 @@
 // server/sim/content/kits/ops/op-blkkgt.js — 锏 (char_4116_blkkgt) kit, tier 6.
 // Conventions of the tier-6 kits: ../shared/tier6.js; kit contract and rules: ../README.md.
 
-import { PULL_ORIGIN } from '../../../constants.js';
-import { attachShot } from '../../../projectiles.js';
+import { PULL_ORIGIN, TICK } from '../../../constants.js';
+import { attachShot, stopSteps } from '../../../projectiles.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { num, tbb, parseN, live, ANY, enemiesIn, instantKind } from '../shared/tier6.js';
 /** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
@@ -120,12 +120,13 @@ function blkkgt(bb, chess, def) {
             pull(battle, unit, num(bb.e_force), true, keys);
           };
           // EndAttack strikes on Skill_3_End's OnAttack (`_selectTargetTiming` 1); a stun meanwhile ends the Skill state and loses it
-          const at = reason === 'duration' && skill.cast?.dur > 0 ? skill.castTiming().strike : 0;
-          if (!(at > 0)) { strike(); return; }
+          // (skillStateUntil 0, set in her own tick: one that came after it cuts nothing before the next)
+          const t = reason === 'duration' && skill.cast?.dur > 0 ? skill.castTiming() : null;
+          if (!t || !(t.strike > 0)) { strike(); return; }
           const seq = unit.deploySeq;
-          battle.after(at, () => {
-            if (unit.alive && unit.deploySeq === seq && unit.canAct && /** @type {number} */ (unit.skillStateUntil) > battle.time + 1e-9) strike();
-          }, { owner: unit });
+          battle.after(t.event ? t.strike - 1e-9 : stopSteps(t.strike) * TICK, () => {
+            if (unit.alive && unit.deploySeq === seq && /** @type {number} */ (unit.skillStateUntil) > battle.time - 1e-9) strike();
+          }, { owner: unit, coroutine: true, ...(t.event ? { late: true } : null) });
         },
       },
     },

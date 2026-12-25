@@ -77,7 +77,7 @@
 
 import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod, shotPath, thrownShot } from '../shared/tier1.js';
 import { linkRest } from '../../../linkcast.js';
-import { REACH, lifeTurns } from '../../../projectiles.js';
+import { REACH, lifeTurns, stopSteps } from '../../../projectiles.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS, TICK } from '../../../constants.js';
@@ -88,7 +88,7 @@ import { COLS, TICK } from '../../../constants.js';
 /** @import { HitEv } from '../../support/index.js' */
 /** @typedef {{ queue: Array<number[] | null>, skels: Unit[], dragon: Unit | null, timer: Scheduled | null }} NecrasState */
 /** @typedef {{ e: Unit, seq: number, flying: boolean, on: boolean, until: number, done: boolean }} NecrasLink */
-/** @typedef {{ from: number, casting: boolean, castAt: number, next: number }} NecrasChannel */
+/** @typedef {{ from: number, casting: boolean, castAt: number }} NecrasChannel */
 
 /**
  * S2's link `l` of `unit` ends (broken, its target knocked out, the skill's end): its sleep released and fx 'necrasLink' on 0 —
@@ -349,7 +349,7 @@ export default {
         },
         attack: { noAttack: true, atkScale: scale },
         onStart({ battle: b, unit: me }) {
-          me.mem.necrasCh = { from: b.time, casting: false, castAt: -Infinity, next: Infinity };
+          me.mem.necrasCh = { from: b.time, casting: false, castAt: -Infinity };
           tokenMode(b, owner, me, 'Skill');
         },
         onTick({ battle: b, unit: me, skill }) {
@@ -359,21 +359,23 @@ export default {
           if (!me.canAct) {
             if (ch.casting) channelFx(b, me, 0);
             ch.casting = false;
-            ch.next = Infinity;
             return;
           }
           const castFrom = ch.from + CHANNEL_FIRST - CHANNEL_HIT;
           if (!ch.casting && b.time + 1e-9 >= Math.max(castFrom, ch.castAt + dur)) {
             ch.casting = true;
             ch.castAt = Math.max(b.time, castFrom);
-            ch.next = ch.castAt + CHANNEL_HIT;
             channelFx(b, me, 1, dur);
-          }
-          while (ch.casting && b.time + 1e-9 >= ch.next) {
-            const at = ch.next;
-            ch.next = dur - (at - ch.castAt) > 0 ? at + CHANNEL_EVERY : Infinity;
-            strike(b, me);
-            if (!skill.active || !me.alive) return;
+            // its strikes come in the coroutine turn (docs/rules/sim.md 「전투 코루틴 차례」): the first at Skill_Loop's OnAttack
+            // event, each next one `_triggerDelta` of whole frames after the last
+            const castAt = ch.castAt;
+            const hit = () => {
+              if (!me.alive || me.mem.necrasCh !== ch || !ch.casting || ch.castAt !== castAt || !skill.active) return;
+              const more = dur - (b.time - castAt) > 0;
+              strike(b, me);
+              if (more) b.after(stopSteps(CHANNEL_EVERY) * TICK, hit, { owner: me, coroutine: true });
+            };
+            b.after(castAt + CHANNEL_HIT - b.time - 1e-9, hit, { owner: me, coroutine: true, late: true });
           }
         },
         onEnd({ battle: b, unit: me }) {

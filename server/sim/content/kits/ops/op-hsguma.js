@@ -27,15 +27,12 @@ export default withDefaults({
             attack: { noAttack: true },
             onStart({ battle, unit, skill }) {
               battle.fx('overclock', { x: unit.x, y: unit.y, id: unit.id });
-              channel.start(unit, skill, { post: 0.8 });
-            },
-            onTick(ctx) {
-              const { battle, unit } = ctx;
-              channel.tick(ctx, () => {
+              channel.start(unit, skill, () => {
                 const targets = battle.enemiesInKeys(unit.rangeKeys, unit, battle.effectiveProfile(unit));
                 if (targets.length) battle.forceAttack(unit, targets, { face: null });   // ChannelingMeleeAttack turns it nowhere
-              });
+              }, { post: 0.8 });
             },
+            onTick(ctx) { channel.tick(ctx); },
             onEnd({ unit }) { channel.end(unit); },
           }),
         }),

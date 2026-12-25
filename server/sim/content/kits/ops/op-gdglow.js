@@ -63,7 +63,7 @@ import { num, talentBb, skillRec, statBuff, shotCollider } from '../shared/tier1
 /** @import { Unit } from '../../../units.js' */
 import { WHOLE_FIELD } from '../shared/tier6.js';
 import { canTargetEnemy } from '../../../targeting.js';
-import { attachStopTime } from '../../../projectiles.js';
+import { attachStopTime, stopSteps } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
 import { funnelFirstTarget, canUseAttack, releasesOnOwn, restoreTime, restoreLeft, droneOut, droneWaits, dronePeriod, droneTurn, funnelHitScale, funnelStopRamp } from '../shared/funnel.js';
 
@@ -257,13 +257,18 @@ export default {
         if (C) { // S3's mode attack
           C.cd = C.cd - dt > 1e-9 ? C.cd - dt : 0;
           if (C.swing && !canAttack) C.swing = null;
-          if (C.swing) {
-            C.swing.left -= dt;
-            if (C.swing.left <= 1e-9) { const t = C.swing.t; C.swing = null; release(battle, unit, t); }
-          }
           if (!C.swing && canAttack && C.cd <= 1e-9) {
             const t = funnelFirstTarget(battle, unit);
-            if (t) { C.swing = { left: unit.s.interval, t }; C.cd = unit.s.interval; }
+            if (t) {
+              const sw = C.swing = { t };
+              C.cd = unit.s.interval;
+              // its wait is over in the coroutine turn (docs/rules/sim.md 「전투 코루틴 차례」)
+              battle.after(stopSteps(unit.s.interval) * TICK, () => {
+                if (!unit.alive || unit.mem.gdCast !== C || C.swing !== sw) return;
+                C.swing = null;
+                release(battle, unit, t);
+              }, { owner: unit, coroutine: true });
+            }
           }
           ready = C.cd <= 1e-9;
         }
