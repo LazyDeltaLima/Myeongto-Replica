@@ -812,6 +812,40 @@ test('假想敌：鳍: shielded while unblocked (×(1 − damage_resistance) on 
   assert.ok(e.findBuff('boss:aceelShield'), 'unblocked again: ShieldGen');
 });
 
+test('假想敌：鳍 PowerAtk: the first blocked swing is that cast, before a ready 【离子环波】; the main attack\'s cooldown as its cast leaves it; it strikes when the block is lost meanwhile', () => {
+  for (const key of [EEL, EEL2]) {
+    const cast = E3[key].skillCast.poweratk;
+    assert.equal(!!cast.resetMain, key === EEL, 'only boss_13\'s restarts the main attack\'s cooldown as it ends');
+    const { h, hits } = eelField(key);
+    const e = put(h, key, [9, 9], { move: true, tag: null });
+    const w = h.unit('t_wall'), casts = [], swings = [];
+    h.b.on('tick', () => { w.elem.neural = 0; });
+    h.runUntil(() => e.findBuff('boss:aceelShield'), 3);
+    h.runUntil(() => e.blockedBy === w, 20);
+    for (const a of e.mem.ab.list) if (a.name === 'Discharge') a.left = 0;   // ready with the first blocked slot
+    let sw = null;
+    h.runUntil(() => {
+      if (e.swing && e.swing !== sw) { sw = e.swing; swings.push(h.b.time); }
+      if (e.mem.ab.casting?.a.name === 'Discharge' && casts.at(-1) !== 'Discharge') casts.push('Discharge');
+      if (e.findBuff('boss:aceelPower') && e.swing && !casts.includes('PowerAtk')) casts.push('PowerAtk');
+      return swings.length >= 1 && casts.includes('Discharge');
+    }, 30);
+    assert.deepEqual(casts, ['PowerAtk', 'Discharge'], `${key}: priority 90 over 80`);
+    const main = hits.filter((x) => !x.tags.length)[0];
+    assert.ok(Math.abs(main.n - E3[key].stats.atk * eelSk(key, 'ShieldGen').bb.damage_scale) < 1e-6, 'the strong attack');
+    const dis = h.b.time;   // (at the main attack's next slot)
+    assert.ok(Math.abs(dis - swings[0] - e.s.interval - (key === EEL ? cast.dur : 0)) < 0.1, `${key}: the next slot ${dis - swings[0]} s after the cast began`);
+  }
+  // the block lost in the wind-up: the enemy stays in its COMBAT state until the cast ends, and strikes the unit it took
+  const { h, hits } = eelField(EEL);
+  const e = put(h, EEL, [9, 9], { move: true, tag: null }), w = h.unit('t_wall');
+  h.runUntil(() => e.swing, 20);
+  h.b.applyStatus(w, 'stun', { duration: 3 });
+  h.runUntil(() => hits.length > 0, 1.2);
+  assert.ok(!e.blockedBy, 'the block is lost');
+  assert.equal(hits.length, 1, 'the strike comes');
+});
+
 test('假想敌：鳍 【离子环波】: at its cooldown, arts ATK × atk_scale and neural on every ground unit within range_radius', () => {
   const dis = eelSk(EEL, 'Discharge');
   assert.deepEqual([dis.initCooldown, dis.cooldown, dis.bb.range_radius, dis.bb.atk_scale], [24, 24, 1.5, 1.25]);

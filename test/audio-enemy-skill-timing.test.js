@@ -9,6 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AudioManager } from '../public/js/audio.js';
 import { makeMatch, give } from './match/harness.js';
+import { getData } from '../server/data.js';
 import { buildBattleSpec, createBattleFromSpec } from '../server/sim/spec.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -16,19 +17,22 @@ const MANIFEST = join(ROOT, 'data/assets.json');
 const NO_DATA = existsSync(MANIFEST) ? false : 'data/assets.json is missing';
 const manifest = NO_DATA ? null : JSON.parse(readFileSync(MANIFEST, 'utf8'));
 const file = (u) => String(u).split('/').pop().replace('.mp3', '');
+const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 const HINT = ' — docs/rules/audio.md 「적 소리」 적 스킬 소리의 때';
 
 /**
  * Fight enemy `key` standing by three operators for `time` s: { plays: [{ f, t (its start, its own delay included), cut }], loops:
  * [{ f, on, off }], casts: [{ ability, t, spell }], fx: [{ k, kind, t }] }. `kill`: knock it out once at that time.
  */
-function fight(key, { time = 40, block = false, at = block ? [10, 6] : [10, 7], kill = null, speedMul = block ? 1 : 0 } = {}) {
-  const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
-  mh.toPrep(3);
+function fight(key, { time = 40, block = false, at = block ? [10, 6] : [10, 7], kill = null, speedMul = block ? 1 : 0, season = undefined,
+  units = [['1_03', [10, 5]], ['1_03', [12, 5]], ['1_02', [10, 4]]] } = {}) {
+  const data = season ? getData({ log: quiet, season }) : null;
+  const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11, ...(season ? { modeId: 'mode_single_1', season, data } : null) }).start();
+  mh.toPrep(3, data ? { band: Object.keys(data.bands)[0] } : {});
   const m = mh.m, ps = mh.ps('p_0');
   for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
   ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  for (const [c, pos] of [['1_03', [10, 5]], ['1_03', [12, 5]], ['1_02', [10, 4]]]) give(m, ps, `chess_char_${c}_a`, 'board', pos);
+  for (const [c, pos] of units) give(m, ps, `chess_char_${c}_a`, 'board', pos);
   const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: `skill-sound-${key}`, fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 120,
     spawns: [{ time: 0, enemyKey: key, routeIndex: 0, count: 1, interval: 0, pos: at, mods: { speedMul } }] });
   const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
@@ -36,7 +40,8 @@ function fight(key, { time = 40, block = false, at = block ? [10, 6] : [10, 7], 
   a.ctx = { currentTime: 0 };
   a.voice = () => false;
   a.setGameSpeed(1);
-  const plays = [], loops = [], casts = [], fx = [];
+  const plays = [], loops = [], casts = [], fx = [], hits = [];
+  b.on('damaged', (c) => { if (c.source?.defId === key && c.dmg.type !== 'element') hits.push({ t: b.time, tags: c.dmg.tags || [] }); });
   a._play = (url, o = {}) => {
     const p = { f: file(url), at: b.time, t: b.time + (Number(o.delay) || 0), cut: false };
     plays.push(p);
@@ -67,7 +72,7 @@ function fight(key, { time = 40, block = false, at = block ? [10, 6] : [10, 7], 
   } finally { performance.now = realNow; }
   assert.deepEqual(b.errors.map((x) => x.error?.message), []);
   m.dispose?.();
-  return { plays: plays.filter((p) => !p.cut), loops, casts, fx };
+  return { plays: plays.filter((p) => !p.cut), loops, casts, fx, hits };
 }
 
 /** Asserts what `r` sounded of `files` after the first cast of `ability` and before the next: [file, s after the cast's start] in order. */
@@ -172,3 +177,22 @@ test('a cast cut before its spell, or its enemy falling, sounds no ON; its START
     assert.deepEqual(w.plays.filter((p) => /fearcage/.test(p.f)).map((p) => [p.f, p.cut]), [['e_atk_fearcage', false], ['e_imp_fearcage', true]], end + HINT);
   }
 });
+
+// 2026-12-26: PowerAtk is the swing of the attack after the shield (bosses.js kitEel, 'enemySkill' `swing`)
+for (const id of ['enemy_9037_aceel', 'enemy_9037_aceel_2']) {
+  test(`real match path: ${id} PowerAtk — its own START and one HIT per unit struck, none of the normal attack's; the next attack the normal ones`, { skip: NO_DATA }, () => {
+    const r = fight(id, { block: true, season: 'act3autochess', time: 44, at: [9, 8], units: [['1_02', [9, 5]], ['1_02', [10, 4]], ['1_03', [8, 5]]] });
+    const c = r.casts.find((x) => x.ability === 'poweratk');
+    assert.ok(c, 'PowerAtk is cast');
+    const swing = (t0, t1) => r.plays.filter((p) => p.t >= t0 - 1e-9 && p.t < t1 && /^e_(atk|imp)_elctrl(pwr)?_n_u$/.test(p.f)).map((p) => [p.f, p.t]);
+    const struck = (t) => r.hits.filter((h) => Math.abs(h.t - t) < 0.05).length;   // (the sounds are noted after the step)
+    const pw = swing(c.t, c.t + 2), at = pw[1]?.[1];
+    assert.ok(Math.abs(at - c.t - c.spell) <= 0.05, `the HIT as it strikes (${at - c.t})${HINT}`);
+    assert.ok(id.endsWith('_2') ? struck(at) > 1 : struck(at) === 1, `${struck(at)} struck: the jumps of the 隐秘核心 one`);
+    assert.deepEqual(pw.map((p) => p[0]), ['e_atk_elctrlpwr_n_u', ...Array(struck(at)).fill('e_imp_elctrlpwr_n_u')], HINT);
+    // (the Discharge, ready by then, takes the slot between)
+    const t2 = swing(c.t + 2, Infinity)[0]?.[1], next = swing(t2, t2 + 2), at2 = next[1]?.[1];
+    assert.ok(struck(at2) >= 1, 'a normal attack after it strikes');
+    assert.deepEqual(next.map((p) => p[0]), ['e_atk_elctrl_n_u', ...Array(struck(at2)).fill('e_imp_elctrl_n_u')], 'the next attack' + HINT);
+  });
+}

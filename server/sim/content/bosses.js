@@ -3018,7 +3018,11 @@ const EEL_THUNDER_FALL = 0.15;
  * ShieldGen — aceel[shield]: physical and arts damage taken × (1 − `damage_resistance`) (FilterDamageModifer by damage type
  * only, DamageScale `_isOneMinus`). Blocked (aceel[shield] ON_BUFF_START / ON_OWNER_BLOCKEE_CHANGED → CheckBlocked), the
  * shield goes and aceel[power-atk] comes: its next attack (PowerAtk, `_castLikeAttack`) deals × `damage_scale`, then it ends
- * (ON_AFTER_ATTACK). 【离子环波】 (Skills/Discharge, its cooldown): arts ATK × `atk_scale` + `ep_damage_ratio` 神经损伤 on every
+ * (ON_AFTER_ATTACK). PowerAtk (prefab Modes/Default/Body/Skills/PowerAtk: an EnemySkill of the COMBAT family, priority 90, no
+ * cooldown, a BuffTrigger on aceel[power-atk]) plays the attack's own clip, so it stays the engine's swing here: fx
+ * 'enemySkill' (`swing` 1) names it, the Discharge (priority 80) waits for it, and the main attack's cooldown is what that
+ * cast leaves — boss_13's restarts as the cast ends, however it ends (`_resetMainAbilityCdWhenCastEnd`, waiting its first
+ * period), boss_16's runs on from the cast's start, a cut or a lost target giving nothing back. 【离子环波】 (Skills/Discharge, its cooldown): arts ATK × `atk_scale` + `ep_damage_ratio` 神经损伤 on every
  * ground unit within `range_radius` [추정·CN: the range shape's centre is not in the prefab — read as the 鳍 itself, "对范围内
  * 所有我方单位"]. boss_16 adds Talents/Charge: every attack puts one aceel[atk-stack] (at most `Charge.max_stack_cnt`) on the
  * unit it hit (MAIN_TARGET), and its shots (projectile_enemy_aceel / _pwratk) deal × (1 + `Charge.atk` × that unit's stacks)
@@ -3034,15 +3038,19 @@ const EEL_THUNDER_FALL = 0.15;
  */
 function kitEel(ab, e) {
   const hidden = /_2$/.test(e.defId);
-  const shieldSk = ab.sk.ShieldGen, dis = ab.sk.Discharge;
+  const shieldSk = ab.sk.ShieldGen, dis = ab.sk.Discharge, powerSk = ab.sk.PowerAtk;
   const resist = shieldSk ? shieldSk.bb.damage_resistance ?? 0 : 0, powerScale = shieldSk ? shieldSk.bb.damage_scale ?? 1 : 1;
   const ep = T(ab, 'Passive.attack@ep_damage_ratio') ?? 0;
   const jumpScale = T(ab, 'Charge.attack@chain.atk_scale') ?? 1, jumps = T(ab, 'Charge.attack@chain.max_target') ?? 0;
   const perStack = T(ab, 'Charge.attack@selector.stack_per_extra') ?? 1, extraPer = T(ab, 'Charge.attack@selector.extra_per_stack') ?? 0;
   const maxStack = T(ab, 'Charge.max_stack_cnt') ?? 0, stackAtk = T(ab, 'Charge.atk') ?? 0, jumpR = T(ab, 'Passive.attack@projectile_range') ?? 0;
   const wAtk = T(ab, 'Weather.atk_scale') ?? 1, wEp = T(ab, 'Weather.ep_damage_ratio') ?? 0;
-  /** @type {{ shield: boolean, power: boolean, acc: number, stacks: Map<Unit, number>, chainMain: Unit | null, thunderAcc: number }} the kit's state */
-  const P = { shield: false, power: false, acc: 0, stacks: new Map(), chainMain: null, thunderAcc: 0 };
+  /**
+   * The kit's state: `cast` = the PowerAtk running (when it began, whether it struck), `combat` = its COMBAT state.
+   * @type {{ shield: boolean, power: boolean, acc: number, stacks: Map<Unit, number>, chainMain: Unit | null, thunderAcc: number,
+   *   cast: { at: number, struck: boolean } | null, combat: boolean }}
+   */
+  const P = { shield: false, power: false, acc: 0, stacks: new Map(), chainMain: null, thunderAcc: 0, cast: null, combat: false };
   const stacksOf = (/** @type {Unit | null} */ u) => (u && P.stacks.get(u)) || 0;
   const ground = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => allTargets(b2, e2).filter((u) => !u.isFlying);
   const setShield = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {boolean} */ on) => {
@@ -3056,7 +3064,8 @@ function kitEel(ab, e) {
     if (on) b2.addBuff(e2, { key: 'boss:aceelPower', persist: true, visible: true, fxTag: 'buff:aceel[power-atk]' });
     else b2.removeBuff(e2, 'boss:aceelPower');
   };
-  const chain = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ main) => { // projectile_enemy_aceel's jumps from `main`
+  // projectile_enemy_aceel's jumps from `main`, whose hit was of attack `hitOf` (each unit's HIT sounds as that attack's)
+  const chain = (/** @type {Battle} */ b2, /** @type {Unit} */ e2, /** @type {Unit} */ main, /** @type {number | undefined} */ hitOf) => {
     const n = Math.max(0, Math.round(jumps + Math.floor(stacksOf(main) / Math.max(1, perStack)) * extraPer));
     const hit = new Set([main]);
     let from = main, scale = 1;
@@ -3073,12 +3082,26 @@ function kitEel(ab, e) {
       hit.add(best);
       // `key`: the shot that jumps (the strong attack's projectile_enemy_aceel_pwratk while aceel[power-atk] is on)
       b2.fx('link', { x: from.x, y: from.y, from: from.id, to: best.id, kind: 'aceelChain', dur: 0.2, id: e2.id, key: P.power ? 'projectile_enemy_aceel_pwratk' : 'projectile_enemy_aceel' });
-      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, tags: ['aceelChain'] });
+      b2.dealDamage(e2, best, { amount: e2.s.atk * scale, type: 'arts', isAttack: true, tags: ['aceelChain'], hitOf });
       from = best;
     }
     P.chainMain = null;
   };
   const blockCheck = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => { if (P.shield && e2.blockedBy) { setShield(b2, e2, false); setPower(b2, e2, true); } };   // CheckBlocked → aceel[power-atk]
+  /**
+   * The PowerAtk begun is over — struck and played out, cut, or its target gone at the strike: the main attack's cooldown as
+   * the skill's cast leaves it (`EnemySkill._OnCastFinish`; the engine's swing gives it back when it did not strike).
+   * @param {Battle} b2 @param {Unit} e2
+   */
+  const powerOver = (b2, e2) => {
+    const k = P.cast;
+    if (!k || (e2.castLeft > 0 && e2.castSwing)) return;
+    P.cast = null;
+    const c = powerSk?.cast;
+    if (c?.resetMain) e2.atkCd = c.waitFirst ? e2.s.interval : 0;
+    else if (!k.struck && e2.atkCd <= 0) e2.atkCd = Math.max(0, e2.s.interval - (b2.time - k.at));
+    if (!k.struck) b2.fx('enemySkillEnd', { x: e2.x, y: e2.y, id: e2.id, ability: powerSk.name });
+  };
   /**
    * ShieldGen (2026-12-13, 공식 클라에서 확인 — prefab Skills/ShieldGen, template aceel[shield-provider]): an EmptyAnimatedAbility
    * playing Skill2 (`_timeMode` 0: fitted to its attack time) whose BuffToOwner puts aceel[shield] on at the clip's attack
@@ -3096,12 +3119,22 @@ function kitEel(ab, e) {
   } : null;
   return [
     {
+      castStart(c, b2, e2) { // the swing about to start is PowerAtk
+        blockCheck(b2, e2);
+        if (c.skill || !P.power || !powerSk) return;
+        P.cast = { at: b2.time, struck: false };
+        b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: powerSk.name, n: 1, swing: 1, ...castView(e2, powerSk, true), ...(e2.blockedBy ? { tgt: e2.blockedBy.id } : null) });
+      },
       before(c, b2, e2) { blockCheck(b2, e2); },   // ON_OWNER_BLOCKEE_CHANGED comes with the block, before any attack on the blocker
       tick(b2, e2, a, dt) {
         blockCheck(b2, e2);
+        powerOver(b2, e2);
+        // its COMBAT state outlasts the block until the cast running has ended (Enemy.States.CombatState.OnTick)
+        if (e2.blockedBy) P.combat = true;
+        else if (!(e2.castLeft > 0)) P.combat = false;
         if ((P.acc += dt) < EEL_SHIELD_CHECK - 1e-9) return;
         P.acc = 0;
-        if (shieldAb && !P.shield && !e2.blockedBy) triggerEnemySkill(b2, e2, shieldAb, { clearPalsy: true });   // aceel[shield-provider]
+        if (shieldAb && !P.shield && !P.combat) triggerEnemySkill(b2, e2, shieldAb, { clearPalsy: true });   // aceel[shield-provider]
       },
       hitIn(c) { // aceel[shield]
         if (P.shield && resist > 0 && (c.dmg.type === 'phys' || c.dmg.type === 'arts')) c.dmg.mul *= 1 - resist;
@@ -3118,14 +3151,19 @@ function kitEel(ab, e) {
         if (ep > 0 && t.alive) elem(b2, e2, t, 'neural', e2.s.atk * ep);
         if (!hidden || (/** @type {DamageRec} */ (c.dmg).tags || []).includes('aceelChain')) return;
         if (maxStack > 0) P.stacks.set(t, Math.min(maxStack, stacksOf(t) + 1));                // Charge → aceel[atk-stack]
-        if (jumpR > 0) chain(b2, e2, t);
+        if (jumpR > 0) chain(b2, e2, t, c.dmg.attackId);
       },
-      attack(c, b2, e2) { if (P.power) setPower(b2, e2, false); },                               // ON_AFTER_ATTACK
+      attack(c, b2, e2) { // ON_AFTER_ATTACK
+        if (P.cast) P.cast.struck = true;
+        if (P.power) setPower(b2, e2, false);
+      },
     },
     shieldAb,
     dis && {
       // the handbook's SILENCE line; the prefab's Discharge skill, alone of the three, has no `_ignoreSilence`
       name: dis.name, cd: dis.cd, icd: dis.icd,
+      // (blocked with aceel[power-atk] on, or the shield about to become it: PowerAtk's priority 90 is over its 80)
+      avail: (_b, e2) => !(powerSk && e2.blockedBy && (P.power || P.shield)),
       cond: (b2, e2) => areaAllies(b2, e2, e2.x, e2.y, (dis.bb.range_radius ?? 0) + ALLY_COLLIDER_RADIUS).some((u) => !u.isFlying),
       // 【离子环波】 its units are taken as the cast begins (the MeleeAttack's `_selectTargetTiming` 0 — UpdateTargets in
       // CastToTarget) and hit at the spell if still alive on the field (DoCastOnTargets: ValidAndAlive); until 2026-11-20

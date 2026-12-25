@@ -407,7 +407,8 @@ const IMPACT_WINDOW_MS = 2500;
 /**
  * An attack that struck: `def` / `id` its unit, `at` its 'atk' (real ms), `mode` the skill mode it was made in, `sw` its swing
  * (_swingOf; none: a unit without attack cues), `spell` a later spell of a cast, `talent` a talent's own attack.
- * @typedef {{ id: unknown, def: string, at: number, mode: number | null, sw?: any, spell?: boolean, talent?: boolean }} Shot (any: data read field by field)
+ * `esk` the enemy skill (lower-case ability) whose cast that swing was.
+ * @typedef {{ id: unknown, def: string, at: number, mode: number | null, sw?: any, spell?: boolean, talent?: boolean, esk?: string }} Shot (any: data read field by field)
  */
 /** The numbered attacks remembered (trackAttack): a second or two of the busiest 8-player field, and the slowest shot's flight. */
 const ATTACKS_KEPT = 2048;
@@ -2344,6 +2345,9 @@ export class AudioManager {
           if (!su) continue;
           // 2026-10-30: a talent ability cast in place of the attack (9th field) with sounds of its own (11th) — its START, none of the attack's cues
           if (e[8] && e[10] != null) { su.sw = null; for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); continue; }
+          // 2026-12-26, docs/rules/audio.md 「적 소리」 적 스킬 소리의 때: a swing that is an enemy skill's cast (its 'enemySkill' `swing`,
+          // before or after it in this batch): that ability's START, none of the normal attack's
+          if (ev.some((/** @type {any} */ x) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.swing && x[4].id === e[1])) { su.sw = null; continue; }
           su.sw = this._swingOf(su, e[3], now, e[2], e.length > 8 ? e[8] : null, e[9] === 1);
           if (su.sw) this._swingCues(su, su.sw, 's');
           for (const [k, d] of soundSteps(e[10])) this._kitSound(k, d); // its own sounds beside the cues (维什戴尔 S3's mark)
@@ -2358,7 +2362,13 @@ export class AudioManager {
           // cues; its impact is the skill's (_skillImpact, the cast's eskill)
           // 2026-11-26: the strike of a skill cast as this swing ('enemySkill' `swing`: 咸鳞汁推荐者's BlockedBoom) — none of the normal
           // attack's cues and no attack impact: its damage sounds the skill's (_skillImpact — its projectile's REACH)
-          if (src.eskill?.swing && now - src.eskill.at <= 3000) { src.eskill.swing = false; src.eskill.at = now; continue; }
+          // (2026-12-26) that attack's hits name it (12th field): each unit it strikes sounds the skill's HIT (`esk`, the 'dmg' below)
+          if (src.eskill?.swing && now - src.eskill.at <= 3000) {
+            src.eskill.swing = false;
+            src.eskill.at = now;
+            if (e[11] != null) trackAttack(this.attacks, e[11], e[2], { def: src.def, id: e[1], at: now, mode: null, spell: false, esk: src.eskill.name });
+            continue;
+          }
           const shot = ENEMY_SHOT_SKILLS[e[3]];
           if (shot) {
             const cues = this.getManifest()?.audio?.sfx?.units?.[src.def]?.sk?.[shot];
@@ -2471,7 +2481,11 @@ export class AudioManager {
             if (by?.talent) continue; // 2026-10-11: a talent attack's impact (its ability has no HIT bank)
             // a cast's later spell whose shot names its own HIT (`_additionalProjectile`: 至简 S2's second): no impact of the attack beside it
             if (by?.spell && ks.length) continue;
-            if (by) {
+            if (by?.esk) {   // 2026-12-26: a skill cast as the enemy's swing (the 'atk' above)
+              au.hitAt = now;
+              au.hitBy = by;
+              if (!ks.length) for (const c of this.getManifest()?.audio?.sfx?.units?.[au.def]?.sk?.[by.esk] || []) if (c.at === 'd') this._playCue(au.def, c, true);
+            } else if (by) {
               au.hitAt = now;
               au.hitBy = by;
               // 2026-10-16 (docs/rules/audio.md 「연쇄 공격 소리」): a chain bounce's unit — the shot's per-target HIT sounds

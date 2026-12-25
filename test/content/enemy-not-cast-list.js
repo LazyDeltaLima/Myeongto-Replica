@@ -22,8 +22,6 @@ export const NOT_CAST = Object.freeze({
   'enemy_1299_ymkilr invisiblecombat': 'the marked attack (enemies/invisible.js kitShadowKiller): its clip Attack 1.4 / 0.5 s is the attack\'s',
   'enemy_1299_ymkilr_2 invisiblecombat': '(as enemy_1299_ymkilr)',
   'enemy_1320_wdrrl_2 aoeattack': 'its first attack (enemies/special.js kitFirstAoe): its clip Attack 1.833 / 0.7 s is the attack\'s',
-  'enemy_9037_aceel poweratk': 'the attack after the shield goes (bosses.js kitEel, `_castLikeAttack`): its clip Attack 1.367 / 0.967 s is the attack\'s',
-  'enemy_9037_aceel_2 poweratk': '(as enemy_9037_aceel)',
   // … whose kit switches the form whose change clip (render/units.js FORMS) is the skill's clip
   'enemy_10065_ftzlc onfire': 'ignited: form OnFire, change 1to2 (enemies/element.js kitIgnitable)',
   'enemy_10141_xdpeng_2 switch': 'losing its egg: form Speed, change Die_3 (enemies/leaders.js)',

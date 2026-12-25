@@ -1270,8 +1270,16 @@
     - START는 시전이 시작될 때. ON과 투사체 BORN은 주문 때 = `enemySkill`의 `spell`초 뒤(자로, '늑대 군주' `FearCage` 4.367초). 그 전에 시전이 끊기거나(`enemySkillEnd`)
       쓰러지면 안 난다. 이미 신호가 난 START는 끊겨도 난다(제트맨 `TakeOff`의 뱅크 지연 0.5초).
     - 원거리 능력(`RangedAttack` 갈래)의 HIT는 탄이 떠날 때마다 한 번(「원거리 능력의 HIT도 쏠 때다」와 같은 규칙): `char_audio.py`가 적 스킬에도 `skillHit`·`skillKidHit`를 적고
-      큐에 `h`가 붙는다. HIT 뱅크가 있는 것은 셋: W `C4`(`e_skill_wcountdown`, 폭탄을 붙일 때 → 터질 때 투사체 REACH `e_skill_wc4explo`)·쇠퇴한 기사 `TripleAttack`
-      (`e_skill_boom`)·가상적: 지느러미(숨은 핵심) `PowerAtk`(sim이 시전을 안 알려 아직 안 남). 때는 그 시전이 낸 fx `enemyShot`·`telegraph` `c4`.
+      큐에 `h`가 붙는다. 능력의 HIT 뱅크가 있는 것은 둘: W `C4`(`e_skill_wcountdown`, 폭탄을 붙일 때 → 터질 때 투사체 REACH `e_skill_wc4explo`)·쇠퇴한 기사 `TripleAttack`
+      (`e_skill_boom`). 때는 그 시전이 낸 fx `enemyShot`·`telegraph` `c4`.
+    - **휘두름인 시전** (`enemySkill` `swing: 1` — 액젓 추천자 `BlockedBoom`, '잠들지 않는 설산' `PowerAttack`, 가상적: 지느러미 `PowerAtk`; 2026-12-26): 그 휘두름은 일반 공격의 START를 안 내고 그 능력의
+      START만 낸다(전에는 '잠들지 않는 설산'처럼 휘두름 사건도 오면 둘 다 났다). 타격 'atk'의 공격 번호로 그 공격의 피해마다 — 맞은 유닛마다 — 그 능력의 HIT·REACH가 한 번씩(`audio.js` `esk`).
+      가상적: 지느러미(`enemy_9037_aceel`·`_2`)의 강한 공격(보호막이 저지로 `aceel[power-atk]`가 된 뒤의 첫 막힌 공격)이 이것이다: START `e_atk_elctrlpwr_n_u`, HIT `e_imp_elctrlpwr_n_u`(기본형은 능력의 HIT
+      `ON_ABILITY_HIT…PowerAtk`, 숨은 핵심은 탄의 `ON_PROJECTILE_HIT.projectile_enemy_aceel_pwratk` — 둘 다 큐 `d`). 숨은 핵심의 튀는 탄도 튄 유닛마다 HIT을 낸다(일반 공격은 `projectile_enemy_aceel`의
+      `e_imp_elctrl_n_u`; 키트가 튄 피해에 `hitOf`로 그 공격 번호를 댐).
+      그 키트에서 같이 공식에 맞춘 것(CN 프리팹 `Modes/Default/Body/Skills/PowerAtk`의 `EnemySkill`: COMBAT 가족, 우선순위 90, 쿨 0, 트리거 = `aceel[power-atk]`가 있음): ① 막힌 공격 차례에 【이온 고리파】
+      (`Discharge`, 우선순위 80)가 준비돼 있어도 `PowerAtk`가 먼저다. ② 기본형은 `_resetMainAbilityCdWhenCastEnd`라 그 시전이 끝날 때(끊겨도) 일반 공격 간격이 처음부터 다시 돈다 — 다음 공격이 클립 길이(1.367초)만큼
+      늦다. 숨은 핵심은 그 깃발이 없어 시전 시작부터 돌고, 끊기거나 대상을 잃어도 쿨을 돌려받지 않는다. ③ 휘두르는 중에 저지가 풀려도 COMBAT 상태는 시전이 끝날 때까지라 보호막 `ShieldGen`이 그 공격을 끊지 않는다.
     - 투사체에 HIT와 REACH 뱅크가 다 있으면 닿을 때 둘 다(`r`: 제셀톤 윌리엄스 `IronSandStorm`). 쇠퇴한 기사의 화살은 꽂힐 때(fx `telegraph` `blastArrow`) HIT이고, 2.5초 뒤 폭발에는 뱅크가 없어 무음.
     - `ON_ABILITY_ATTACK_FINISH`(적 스킬에서는 부패한 기사 `ChargeAttack`의 `e_skill_hugeaxe_cast`뿐)는 세 부분 채널의 끝 클립이 시작될 때 = 주문보다 끝 클립의 타격 프레임
       (`skillCast` `chanEnd.hit` 1.1초)만큼 앞(`f`·`lead`). 그런 채널이 아닌 스킬에 이 뱅크가 있으면 매니페스트 생성이 멈춘다.
@@ -1279,7 +1287,7 @@
     - 옛 `Skill/` 자리의 적 20종 가운데 소리가 붙은 것: 칭밍·탕황 `InvisibleShield`, 영혼의 잔해 둘, 크라운슬레이어 `Blink`, W, 부패한 기사·쇠퇴한 기사, 제셀톤 윌리엄스, 살비엔토 주교 퀸투스
       (`Tidewater*`·`Rockfall*`·`Doom`), 데겐블레허(`Blink*`·`CircleAttack*`), 자로 `FearCage`, '어벤져' `Rush`, 제트맨, 루시안, '블러드 다이아몬드' `Aoe`·`Blink`. 뱅크가 없는 것: 더블린 불꽃 전사 셋
       `BornAnim`·부유의 표류체 `RecoverAnim`·자로 `WildCalling`. '거대하고 못생긴 것'의 `CutTree`는 뱅크가 있으나 키트가 시전하지 않는다.
-    - 재발 방지: `test/audio-enemy-skill-timing.test.js`(실제 매치 길, 스킬마다 어느 소리가 몇 번·언제).
+    - 재발 방지: `test/audio-enemy-skill-timing.test.js`(실제 매치 길, 스킬마다 어느 소리가 몇 번·언제). `PowerAtk`의 차례·쿨: `test/seasons-act3-enemies.test.js`, 이펙트: `test/render/ac-boss-fx.test.js`.
 - 모드 전환 (2026-10-10 저녁): 공식 `Unit.SwitchMode`는 이전 모드 `InactiveMode`·새 모드 `ActivateMode`(능력 Detach/Attach)뿐 자기 소리가
   없다(적 뱅크에 모드 전환 이벤트도 없음). 바뀌는 것은 그 모드 능력의 신호(`<능력>.<모드 번호>`, `UnitMode.GenerateSignalId`)와 전환 클립의 스파인 이벤트다.
   → plan이 적의 모드 1 이후 공격 신호를 `sfx.units[id].em[n] = { cues, sel? }`로(모드 0과 같으면 생략, 뱅크 없으면 `cues: []` = 그 모드 공격은 무음 — 37종),

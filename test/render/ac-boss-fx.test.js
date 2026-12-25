@@ -16,12 +16,13 @@ import * as bossesMod from '../../server/sim/content/bosses.js';
 import { fxEvent } from '../helpers/fxEvent.js';
 
 const EEL = 'enemy_9037_aceel_2', SPIDER = 'enemy_9035_acspider', SPIDER2 = 'enemy_9035_acspider_2', WEB = 'enemy_9036_acweb';
-const NAMES = ['sh_loop', 'sh_buff', 'sh_end', 'line', 'hit', 'mask', 'web1', 'weather', 'ground'];
+const NAMES = ['atk_start', 'atk_hit', 'pw_start', 'pw_hit', 'sh_loop', 'sh_buff', 'sh_end', 'line', 'hit', 'mask', 'web1', 'weather', 'ground'];
 const emodes = (extracted) => ({
   $fx: Object.fromEntries((extracted ? NAMES : []).map((n) => [n, ['b', n]])),
   [EEL]: {
-    modes: [{ name: 'Default', anim: ['Attack'], ranged: { cast: [], opt: {}, hit: [], proj: { key: 'projectile_enemy_aceel', mount: 2, trail: ['line'], hit: ['hit'] } } }],
-    skills: { poweratk: { cast: [], opt: {}, hit: [], proj: { key: 'projectile_enemy_aceel_pwratk', mount: 2, trail: ['line'], hit: ['hit'] } } },
+    modes: [{ name: 'Default', anim: ['Attack'], ranged: { cast: [], opt: {}, hit: [], proj: { key: 'projectile_enemy_aceel', mount: 2, trail: ['line'], hit: ['hit'] } },
+      melee: { cast: ['atk_start'], opt: { atk_start: { s: 2, e: 3, o: 1 } }, hit: [], proj: { key: 'projectile_enemy_aceel', mount: 2, trail: ['line'], hit: ['atk_hit'] } } }],
+    skills: { poweratk: { cast: ['pw_start'], opt: {}, hit: [], proj: { key: 'projectile_enemy_aceel_pwratk', mount: 2, trail: ['line'], hit: ['pw_hit'] } } },
     buffFx: { 'aceel[shield]': ['sh_loop'], 'aceel[power-atk]': ['sh_buff'] },
     buffBlocked: { 'aceel[shield]': ['sh_end'] },
     camera: ['weather'],
@@ -67,6 +68,26 @@ test('鳍 / 茧 fx events: the shield and 伪装 phases are their buffs\' (no pu
     assert.equal(layer.ownsFx(ev('link', { from: 3, to: 4, kind: 'aceelChain', dur: 0.2, id: 1 })), false, 'no shot key: the beam');
     assert.equal(layer.ownsFx(ev('summon', { id: 2, key: WEB, tgt: 3 })), true, '淤困之茧 has no birth effect');
     assert.equal(layer.ownsFx(ev('summon', { id: 2, key: 'enemy_other', tgt: 3 })), false);
+  } finally { globalThis.fetch = fetch0; }
+});
+
+test('鳍 PowerAtk (2026-12-26): a swing its \'enemySkill\' (`swing`) names draws that skill\'s start and hit, none of the attack\'s; the next swing the attack\'s', async () => {
+  const fetch0 = globalThis.fetch;
+  try {
+    const { layer, views, take } = await layerWith(true);
+    const send = (...evs) => { for (const e of evs) layer.onEvent(e, views); return take(); };
+    const frames = (s) => { for (let i = 0; i < s * 60; i++) layer.update(1 / 60, { dist: 20 }, { width: 100, height: 100 }); };
+    // (the order the sim sends: enemyBeforeAttack → 'enemySkill', then the swing)
+    assert.deepEqual(send(['fx', 'enemySkill', 0, 0, { id: 1, ability: 'PowerAtk', n: 1, swing: 1, spell: 0.967, len: 1.367, tgt: 3 }], ['swing', 1, 0.967, 'none', 0, 3]), ['pw_start']);
+    frames(0.97);
+    take();
+    assert.deepEqual(send(['atk', 1, 3, 'none', null, null, null, null, null, null, null, 9], ['dmg', 3, 100, 'arts', 0, 1, 0, null, null, null, 9]), ['pw_hit']);
+    frames(4);
+    take();
+    assert.deepEqual([...new Set(send(['swing', 1, 0.967, 'none', 0, 3]))], ['atk_start']);
+    frames(0.97);
+    take();
+    assert.deepEqual(send(['atk', 1, 3, 'none', null, null, null, null, null, null, null, 10], ['dmg', 3, 100, 'arts', 0, 1, 0, null, null, null, 10]), ['atk_hit']);
   } finally { globalThis.fetch = fetch0; }
 });
 

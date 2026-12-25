@@ -59,6 +59,8 @@ const KIT_CAST = Object.freeze({
   'enemy_1436_dsdivi_2 0': '(as enemy_1436_dsdivi)',
   'enemy_9027_acfnca launch': 'bosses.js kitArmor, as it takes off',
   'enemy_9027_acfnca falldownimpl': 'bosses.js kitArmor, as it lands',
+  'enemy_9037_aceel poweratk': 'bosses.js kitEel, the attack after the shield goes (its own swing: `swing` 1)',
+  'enemy_9037_aceel_2 poweratk': '(as enemy_9037_aceel)',
   'enemy_10044_wintun blockedboom': 'enemies/special.js, its first blocked swing (the swing draws it: `swing` 1)',
   'enemy_2085_skzjxd show': 'enemies/leaders.js kitYuanzai, by its mode Shield_Back\'s own trigger (skzjxd_t[show_trigger])',
   'enemy_2085_skzjxd_2 show': '(as enemy_2085_skzjxd)',
