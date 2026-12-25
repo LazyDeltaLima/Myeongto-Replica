@@ -67,16 +67,12 @@ export { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach };
 /** Finite number from a number or numeric string, else `d`. @param {unknown} v @param {number} [d] */
 export const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 const own = (/** @type {Record<string, any> | null | undefined} */ o, /** @type {unknown} */ k) => (o && typeof o === 'object' && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
-const QUIET = Object.freeze({ warn() {}, error() {}, info() {} });
 
 /** @type {Record<string, any> | null} */
 let DATA = null;
 /** Frozen data/*.json of the default season (process singleton of server/data.js). Never mutate. */
 export function gameData() {
-  if (!DATA) {
-    try { DATA = getData({ log: QUIET }) || {}; } catch { DATA = {}; }
-  }
-  return DATA;
+  return (DATA ??= getData());
 }
 /** Tests only: swap the data object (null → reload the singleton). @param {Record<string, any> | null | undefined} d */
 export function setGameData(d) { DATA = d ?? null; }

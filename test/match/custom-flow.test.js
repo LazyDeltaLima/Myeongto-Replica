@@ -99,7 +99,8 @@ test('rounds: fewer or more rounds follow the custom round plan — waves, timer
       const s = src[r - 1];
       assert.equal(gd.roundCfg(r), og.roundCfg(s), `R${r}: config of R${s}`);
       assert.equal(gd.prepTime(r), og.prepTime(s));
-      assert.equal(gd.combatTimeLimit(r), og.combatTimeLimit(s));
+      assert.equal(gd.bossLevelTime(r), og.bossLevelTime(s));
+      if (!og.roundCfg(s).isBoss) assert.equal(gd.combatTimeLimit(r), og.combatTimeLimit(s));   // (a boss round has none)
       assert.equal(gd.income(r), og.income(s));
       if (r <= 13 || n < 14) assert.deepEqual(gd.enemyScale(r), og.enemyScale(s), `R${r}: stats of R${s}`);
     }

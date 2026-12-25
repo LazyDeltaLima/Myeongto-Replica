@@ -349,9 +349,8 @@ const EFFECT_HANDLERS = {
  * @param {Readonly<Record<string, any>> | null} [data]
  */
 export function registerBuiltins(reg, data = null) {
-  let d = data;
-  if (!d) { try { d = getData({ log: { warn() {}, error() {}, info() {} } }); } catch { d = {}; } }
-  const items = d && d.items && typeof d.items === 'object' ? d.items : {};
+  const d = data ?? getData();
+  const items = d.items && typeof d.items === 'object' ? d.items : {};
   const done = new Set();
   for (const [id, rec] of Object.entries(items)) {
     if (!rec || !Array.isArray(rec.buffs)) continue;

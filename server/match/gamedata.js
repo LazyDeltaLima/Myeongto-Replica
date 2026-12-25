@@ -163,7 +163,7 @@ export class GameData {
     }
     const big = this.config.eightPlayer;
     /** config.eightPlayer in an 8-player co-op match (header), else null */
-    this.large = seats === LARGE_SEATS && !this.isSolo && big && typeof big === 'object' ? big : null;
+    this.large = seats === LARGE_SEATS && !this.isSolo ? big : null;
     /** the 8-player numbers' share in this match (largeAt): 0 at 4 players or fewer, 1 at 8 (and when `players` is missing) */
     this.largeShare = !this.large ? 0 : largeShareOf(players);
     /** the shop pools' official multipliers (shared/ruleset.js poolMultipliers: also the custom rules' pool table) */
@@ -297,7 +297,7 @@ export class GameData {
    * @param {number} [aliveCount]
    */
   bossPoolShare(aliveCount) {
-    const full = this.large ? Math.round(this.largeAt(MAX_SEATS, posIntOr(this.large.aliveFull, LARGE_SEATS))) : null;
+    const full = this.large ? Math.round(this.largeAt(MAX_SEATS, this.large.aliveFull)) : null;
     const modeScale = full ? { ...(this.mode.bossHpScale || {}), aliveFull: full } : this.mode.bossHpScale;
     return bossPoolShareOf(modeScale, this.config.bossHpScale, this.isSolo, aliveCount);
   }
@@ -356,8 +356,7 @@ export class GameData {
     if (this._standIns.has(id)) return this._standIns.get(id);
     const c = this.chess(id);
     const backups = this.raw.backups && typeof this.raw.backups === 'object' ? this.raw.backups : null;
-    let rec;
-    try { rec = c && backups ? standInRecord(c, backups) : null; } catch { rec = null; }
+    const rec = c && backups ? standInRecord(c, backups) : null;
     if (rec) Object.freeze(rec);
     this._standIns.set(id, rec);
     return rec;
@@ -630,20 +629,20 @@ export class GameData {
    */
   prepTime(r) {
     const rc = this.roundCfg(r);
-    const v = !rc ? (this.isSolo ? null : 90) : typeof rc.prepTime === 'number' && Number.isFinite(rc.prepTime) && rc.prepTime > 0 ? rc.prepTime : null;
+    if (!rc) throw new Error(`mode ${this.modeId} has no round ${r}`);
+    const v = rc.prepTime;
     return this.custom && !this.isSolo && v != null ? customPrepSeconds(this.custom.flow, v) : v;
   }
 
   /**
-   * The round level's `maxPlayTime` (config rounds[r].combatTimeLimit) as data gives it — REAL seconds.
+   * The round level's `maxPlayTime` (config rounds[r].combatTimeLimit) as data gives it — REAL seconds. A boss round has
+   * none (its battle runs on bossLevelTime and the overtime): asking for it is an error.
    * @param {number} r
    */
   combatTimeLimitReal(r) {
     const rc = this.roundCfg(r);
-    const v = rc ? rc.combatTimeLimit : undefined;
-    if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v;
-    const m = this.mode.combatTimeLimit && this.mode.combatTimeLimit[String(this.srcRound(r))];
-    return typeof m === 'number' && Number.isFinite(m) && m > 0 ? m : 60;
+    if (typeof rc?.combatTimeLimit !== 'number') throw new Error(`mode ${this.modeId} has no combat time limit for round ${r}`);
+    return rc.combatTimeLimit;
   }
 
   /**
@@ -756,7 +755,7 @@ export class GameData {
     /** @type {Record<number, number>} */
     const perTier = {};
     for (const [k, v] of Object.entries(lim)) if (Number.isInteger(Number(k)) && Number.isInteger(v) && v >= 0) perTier[Number(k)] = v;
-    return { seconds: posIntOr(step.time, 30), perTier };
+    return { seconds: /** @type {number} */ (step.time), perTier };
   }
 
   /** @param {'battleCheck' | 'spFirst' | 'spTurn'} key (configCheck.js lists the timers read here) */
@@ -781,7 +780,7 @@ export class GameData {
   /** Team LP drained per REAL second of overtime (an 8-player match: config.eightPlayer's 2 at 8 players, largeAt rounded). */
   get bossOvertimeDrainReal() {
     const v = this.config.bossOvertimeDrainPerSec;
-    return this.large ? Math.max(0, Math.round(this.largeAt(v, numOr(this.large.bossOvertimeDrainPerSec, v)))) : v;
+    return this.large ? Math.max(0, Math.round(this.largeAt(v, this.large.bossOvertimeDrainPerSec))) : v;
   }
   /** Overtime start in GAME seconds of a boss field clock (150 real s × the forced 2× = 300). */
   get bossOvertimeAfter() { return this.bossOvertimeAfterReal * this.combatTimeScale; }
@@ -835,13 +834,13 @@ export class GameData {
    * 0.5, so × 1.5 for 3 halves and × 2 for 4).
    */
   get unite() {
-    const lu = this.large?.unite && typeof this.large.unite === 'object' ? this.large.unite : null;
+    const lu = this.large?.unite;
     const { maxHelpers: max, templates } = this.config.unite;
     return {
-      maxHelpers: lu ? Math.max(1, Math.floor(this.largeAt(max, posIntOr(lu.maxHelpers, max)))) : max,
+      maxHelpers: lu ? Math.max(1, Math.floor(this.largeAt(max, lu.maxHelpers))) : max,
       templates,
-      wideFrom: lu ? posIntOr(lu.wideFrom, Infinity) : Infinity,
-      wideTimePerHalf: lu ? numOr(lu.wideTimePerHalf, 0.5) : 0.5,
+      wideFrom: lu ? lu.wideFrom : Infinity,
+      wideTimePerHalf: lu ? lu.wideTimePerHalf : 0.5,
     };
   }
 
@@ -852,7 +851,7 @@ export class GameData {
    */
   spDraftCards(cards) {
     const n = Number.isInteger(cards) && cards > 0 ? cards : 6;
-    return this.large ? Math.round(this.largeAt(Math.min(n, 6), posIntOr(this.large.spDraftCards, n))) : Math.min(n, 6);
+    return this.large ? Math.round(this.largeAt(Math.min(n, 6), this.large.spDraftCards)) : Math.min(n, 6);
   }
   /**
    * A number of the 8-player mode for this match's players (header): `v4` (the 4-player value) at 4 players or fewer,
@@ -866,7 +865,7 @@ export class GameData {
     const { single, multi, minTeamLpExclusive, difficulties } = this.config.hiddenCore;
     return {
       single,
-      multi: this.large ? Math.round(this.largeAt(multi, numOr(this.large.hiddenCoreMulti, multi))) : multi,
+      multi: this.large ? Math.round(this.largeAt(multi, this.large.hiddenCoreMulti)) : multi,
       minTeamLpExclusive,
       difficulties,
     };

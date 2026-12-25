@@ -212,7 +212,7 @@ test('tools/balance.mjs applyBoard: any --profile keeps every bond ≤ 999 (the 
   const m = balanceMatch({ data: withoutTuning(DATA), mode: 'coop', difficulty: 'HARD', seed: 9, players: 1, rehearsal: 0 });
   const r = 14;
   m.round = r;
-  m.wave = buildNormalWave(m.gd, m.rngWaves, m.factions, r);
+  m.wave = buildNormalWave(m.gd, m.rngWaves, m.factions, r - 1);   // (R14 is a boss round: it has no normal wave)
   const rng = createRng(314);
   const plan = planBoard(m, r, rng, { profile: 20 });
   const ps = m.order[0];

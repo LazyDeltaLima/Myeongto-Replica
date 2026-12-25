@@ -29,6 +29,24 @@ test('a missing or malformed key stops GameData, all of them named', () => {
   assert.throws(() => new GameData({}, MODE), /missing or malformed/);
 });
 
+test('a round without its time limit or prep time, an 8-player number, the 确定自选编队 step without its length', () => {
+  const boss = Object.keys(DATA.config.modes[MODE].rounds).find((r) => DATA.config.modes[MODE].rounds[r].isBoss);
+  const problems = configProblems(withConfig((c) => {
+    const { rounds } = c.modes[MODE];
+    delete rounds[2]; rounds[3].combatTimeLimit = null; rounds[4].prepTime = null; rounds[boss].levelMaxPlayTime = null;
+    delete c.eightPlayer.unite.wideFrom; delete c.eightPlayer.spDraftCards;
+    delete c.timers.enterSteps.find((s) => s.step === 'CUSTOM_CHECK').time;
+  }).config);
+  const m = `modes.${MODE}.rounds`;
+  assert.deepEqual(problems.sort(), [
+    'eightPlayer.spDraftCards: missing', 'eightPlayer.unite.wideFrom: missing', `${m}.2.combatTimeLimit: missing`, `${m}.2.prepTime: missing`,
+    `${m}.3.combatTimeLimit: null`, `${m}.4.prepTime: null`, `${m}.${boss}.levelMaxPlayTime: null`, 'timers.enterSteps CUSTOM_CHECK time: missing',
+  ].sort());
+  const gd = new GameData(DATA, MODE);
+  assert.throws(() => gd.combatTimeLimit(Number(boss)), /no combat time limit/, 'a boss round has none');
+  assert.throws(() => gd.prepTime(99), /no round 99/);
+});
+
 test('a mode the config lacks, a strategy bands.json lacks', () => {
   assert.throws(() => new GameData(DATA, 'mode_single_1'), /has no mode mode_single_1/);
   assert.throws(() => new GameData(withConfig((c) => { c.bandDraft.timeoutBandId = 'band_none'; }), MODE), /band_none/);

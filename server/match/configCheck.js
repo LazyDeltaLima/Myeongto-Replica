@@ -63,6 +63,15 @@ const CONFIG_RULES = [
   ['bandDraft.skipsPerPlayer', count],
   ['bandDraft.timeoutBandId', id],
   ['constants.singleReconnectTime', pos],
+  ['eightPlayer.coopPoolMultiplier', pos],
+  ['eightPlayer.itemPoolMultiplier', pos],
+  ['eightPlayer.bossOvertimeDrainPerSec', num],
+  ['eightPlayer.hiddenCoreMulti', num],
+  ['eightPlayer.aliveFull', posInt],
+  ['eightPlayer.spDraftCards', posInt],
+  ['eightPlayer.unite.maxHelpers', posInt],
+  ['eightPlayer.unite.wideFrom', posInt],
+  ['eightPlayer.unite.wideTimePerHalf', pos],
 ];
 
 /** @param {unknown} o @param {string} path */
@@ -70,7 +79,9 @@ const at = (o, path) => path.split('.').reduce((v, k) => (v && typeof v === 'obj
 
 /**
  * What `config` lacks: one line per key that is missing or has another shape ([] = complete). Every mode needs its shop
- * (upgradePrices, shopSlots up to its maxShopLevel), its last round and its difficulty's ban counts.
+ * (upgradePrices, shopSlots up to its maxShopLevel), its rounds up to the last (the hidden one included) with their combat
+ * limit (a boss round, which has none, its level time) and prep time (null = untimed, single modes only) and its difficulty's ban counts; a season with the 确定自选编队 step its
+ * length.
  * @param {unknown} config data/config.json
  * @returns {string[]}
  */
@@ -83,11 +94,22 @@ export function configProblems(config) {
     if (!ok(v)) out.push(v === undefined ? `${path}: missing` : `${path}: ${JSON.stringify(v)}`);
   };
   for (const [path, ok] of CONFIG_RULES) need(path, ok);
+  const steps = at(config, 'timers.enterSteps');
+  if (at(config, 'economy.diyCharLimitForLevels') && Array.isArray(steps)) {
+    const step = steps.find((s) => s?.step === 'CUSTOM_CHECK');
+    if (step && !posInt(step.time)) out.push(`timers.enterSteps CUSTOM_CHECK time: ${JSON.stringify(step.time) ?? 'missing'}`);
+  }
   const modes = at(config, 'modes');
   if (!modes || typeof modes !== 'object' || !Object.keys(modes).length) return [...out, 'modes: missing'];
   for (const modeId of Object.keys(modes)) {
     const m = `modes.${modeId}`;
     need(`${m}.lastRound`, posInt);
+    const hidden = at(config, `${m}.hiddenRound`), last = posInt(hidden) ? hidden : at(config, `${m}.lastRound`);
+    const single = at(config, `${m}.type`) === 'SINGLE';
+    for (let r = 1; r <= (posInt(last) ? Number(last) : 0); r++) {
+      need(`${m}.rounds.${r}.${at(config, `${m}.rounds.${r}.isBoss`) === true ? 'levelMaxPlayTime' : 'combatTimeLimit'}`, pos);
+      need(`${m}.rounds.${r}.prepTime`, (v) => pos(v) || (single && v === null));
+    }
     need(`${m}.maxShopLevel`, (v) => posInt(v) && /** @type {number} */ (v) <= TIERS.length);
     const levels = Number(at(config, `${m}.maxShopLevel`)) || 0;
     need(`${m}.upgradePrices`, (v) => Array.isArray(v) && v.length >= levels - 1 && v.every(num));

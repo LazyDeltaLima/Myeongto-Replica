@@ -168,12 +168,8 @@ export class PlayerDiy {
     const records = new Map();
     for (const [slotId, pick] of Object.entries(/** @type {NonNullable<typeof res.picks>} */ (res.picks))) {
       const slot = diySlot(slotId, data);
-      let normal;
-      let golden;
-      try {
-        normal = diyRecord(slotId, pick, { elite: false, data });
-        golden = diyRecord(slotId, pick, { elite: true, data });
-      } catch { normal = null; golden = null; }
+      const normal = diyRecord(slotId, pick, { elite: false, data });
+      const golden = diyRecord(slotId, pick, { elite: true, data });
       if (!slot || !normal || !golden) continue;
       records.set(slot.baseId, Object.freeze(normal));
       records.set(slot.goldenId, Object.freeze(golden));
