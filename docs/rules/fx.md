@@ -819,6 +819,10 @@
 - **검우 프리팹 이름** (c9a3755b): 시뮬레이션 'swordRain'(대상마다, `src` = 그녀)이 클라이언트에 없는 이름 `texas2_skill_03_hit`(검 없는 스파크)를
   그렸다. 공식: `[uc]skills.ab` ModeWithSwordRain의 EmitSword가 1초마다 투사체 `projectile_chr_texas2_s3_sword_rain`을 쏘고, 그 `_effectsToTargetWhenStart` =
   `texas2_skill_03_hit_02`(5.5칸 위에서 0.13초 낙하 `luojian` + 착지 `luo`, 2.62초). → `fxgame.js`가 스킬 바인딩의 target(`modes.json skills[2].target`)을 그린다.
+- **S2·S3 시전 이펙트의 시작** (2026-12-25, 공식 클라에서 확인): `texas2_birth_02_start`·`_start_02`(S2), `texas2_skill_03_range_start`·`_start`(S3)는 폭발 능력의 `_castEffects`라
+  스킬이 켜지고 두 프레임 뒤(키트 fx `'swordStorm'`)에 시작한다. 스킬 버프의 이펙트(`_buff`·`_range`)는 켜질 때 그대로. 클립과 같은 순간이다 — `render.md` 「모드 Born 짝」.
+  함께 고친 것: 전투 처음 배치처럼 스냅숏 플래그로만 켜진 스킬(`skillByFlag`)이 'skill' 끔 이벤트로 끝나면 다음 'skill' 켜짐이 「이미 시작함」으로 읽혀 발동 이펙트와 루프가 빠졌다
+  (`_fxSkillFlag`가 남음). 재발 방지: `test/render/texas2-skill-fx.test.js`.
 - **재생기 다중 클립** (6f3ff734): 프리팹 안의 중첩 서브프리팹은 자기 Animator·클립을 가진다. `FxInstance`가 `clips[0]`(루트 것)만 틀어 S2 발동
   `texas2_birth_02_start`의 베기 4개(메시 16개)가 머티리얼 기본값으로 약 2초 굳어 있었다. 이제 모든 클립의 트랙을 묶어 각 클립 길이까지 재생(끝 프레임 유지),
   `done`·꼬리는 가장 긴 클립 기준. 추출기는 이미 클립 노드를 전체 트리 번호로 풀어 둠 → 재추출 없음. 적용 안 한 것(관리자 결정): 중첩 서브프리팹 `_delayTime` 0~0.3초(지금은 동시 시작),

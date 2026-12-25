@@ -72,6 +72,7 @@
 
 import { UF, ANIM } from '../../../shared/constants.js';
 import { SpineActor } from './spine.js';
+import { isStepCast } from './fxmap.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, statusIconKey, statusIconSuppressed } from './style.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
@@ -1598,6 +1599,7 @@ export class UnitView {
       try {
         actor = new SpineActor(data, entry);
         actor.setSkillIndex(this.info.skillIndex);
+        actor.stepCast = isStepCast(this.info.spine || this.info.defId, this.info.skillIndex);
         actor.setRunMode(this.moveFast);
         // enemies play their attack clip once per attack, then walk on (GitHub #58: the sim stands them for that clip)
         actor.clipPerAttack = this.enemyModel;
@@ -2680,6 +2682,13 @@ export class UnitView {
       this.info.form = null;
       this.actor?.setForm(null);
     }
+  }
+
+  /** The step of its skill's ability sequence that plays the opening clip is cast now (fxmap.js STEP_CASTS, SpineActor.castStep). */
+  onCastStep() {
+    if (!this.actor) return;
+    if (!this.actor.skillOn) this.setSkill(true);   // (an opening deployment's skill runs with no 'skill' event: its snapshot flag may come later)
+    this.actor.castStep();
   }
 
   /**

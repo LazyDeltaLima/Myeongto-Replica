@@ -875,7 +875,12 @@ upstream v0.2.0 이후 렌더 수정(비공개 비교 기록). 근거는 upstrea
     관리자 제보 「이격 텍사스 S2는 사선으로 배치」): 缄默德克萨斯 S2 `Start_2`(뒤 위에서 사선으로 — 클립 첫 프레임 몸 위치 뒤 −638·위 −425)·S3 `Start_3`(제자리 도약) —
     `skchr_texas2_2/Damage`·`_3/AppearSwordRain`이 시전 시작에 `Start_n`을 처음부터 틀고(`forceFromStart`), 모드 S2·S3이 Born→`Start_n`. `_defaultModeIndex` −1이라
     시전 전(정비 판)은 `Start`. 구현: `anim-overrides.mjs SKILL_STATE_CLIPS`의 `deploy` → 스킬 역할 `deploy`, `spine.js deploy`가 스킬이 켜져 있으면 그것(시뮬은 시전이
-    'deploy' 이벤트보다 먼저지만 순서가 바뀌어도 같은 클립). 디버그 아레나(Windows Chrome, 0.25배속)로 S2 사선·S3 도약 확인. 歌蕾蒂娅의 뒤에서 미끄러져 들어오는 배치는
+    'deploy' 이벤트보다 먼저지만 순서가 바뀌어도 같은 클립). **그 클립은 두 프레임 뒤 처음부터 다시 시작한다**(2026-12-25, 공식 클라에서 확인): 스킬 버프
+    (`switch_mode_restart_fsm`)가 모드를 바꾸며 상태 기계를 지금 상태로 다시 시작하므로(`Unit.OnSwitchMode`) 배치 순간 `BornState`가 모드의 `Start_n`을 틀고, 차례 묶음의 첫 단계 `1Frame`
+    (두 프레임)이 끝나 폭발 능력이 시전될 때 `AnimationEmitBehaviour`(ON_CAST_START, `forceFromStart`)가 다시 튼다(기절이면 안 틂 — `checkCanUseAbilityFlag`). BORN은 배치 1초에
+    끝나 대기 클립으로 간다. 시전 이펙트(`_castEffects`)도 그때다. 재시전은 배치가 아니라서 두 프레임은 모드의 대기 클립이고 그다음 `Start_2`·`Start_3_2`. 구현: `fxmap.js STEP_CASTS`
+    (이런 차례 묶음은 스킬 프리팹 전체에서 이 둘뿐), 키트의 fx `'swordStorm'`이 그 순간 → `spine.js castStep`·`fxgame.js kitFx`. 전: 둘 다 스킬이 켜질 때. [화면 미확인]
+    재발 방지: `test/render/texas2-skill-fx.test.js`·`skill-mode-clips.test.js`. 디버그 아레나(Windows Chrome, 0.25배속)로 S2 사선·S3 도약 확인. 歌蕾蒂娅의 뒤에서 미끄러져 들어오는 배치는
     `Start` 클립 자체(첫 프레임 뒤 −975, 높이 0)라 원래 그렇게 그려진다(같은 아레나로 확인). 전수(같은 날, 관리자 노트): 오퍼레이터 146명의 `Start`는 수직 95·사선 11·수평 13·제자리 27이고
     렌더가 그대로 틀며, 스킨 키 표 Born은 전원 `Start`, 모드 Born 짝은 위 E의 여섯 명뿐. 배치 발동 스킬 중 시전 클립이 있는 다른 하나 伊内丝 S3
     `Start_Skill`(`skchr_ines_3/First _animKey`)은 공식에서 배치 뒤에 안 나온다(관리자 확인 2026-10-14). S3는 배치 때만 시전되므로

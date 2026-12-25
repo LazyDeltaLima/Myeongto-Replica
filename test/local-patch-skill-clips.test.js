@@ -102,9 +102,13 @@ test('伊内丝 S3: no clip at the cast (official: nothing after the deployment)
   assert.equal(a.current, 'Attack');
 });
 
-test('缄默德克萨斯 S3: Start_3 at the cast, then the skill idle; attacks play Skill_3_Loop', () => {
+test('缄默德克萨斯 S3: Start_3 as the burst ability is cast (castStep), then the skill idle; attacks play Skill_3_Loop', () => {
   const a = actor('char_1028_texas2', 2);
+  a.stepCast = true;   // (render/units.js, fxmap.js STEP_CASTS)
   a.setSkill(true);
+  assert.deepEqual(a.log, ['Skill_3_Idle'], 'the mode\'s idle for the sequence\'s first step');
+  a.log.length = 0;
+  a.castStep();
   assert.deepEqual(a.log, ['Start_3', 'Skill_3_Idle'], 'the begin clip, then the skill idle queued');
   run(a, 3);
   a.attack(1.2);

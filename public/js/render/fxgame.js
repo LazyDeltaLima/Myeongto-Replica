@@ -68,7 +68,7 @@ import { attackMode, boundEffects, fortressEffects, KIT_CAST, KIT_HIT, modelessT
 import { activationEffects, FACE_DOWN_MODES, readySpecs, skillEndCast, VARIANT_MODES, variantFx, variantModes } from './fxmap.js'; // local patch: a skill activation's effects (2026-11-03: a cast's mode by its variant)
 import { foeEffects, castTiming, castPhase, CAST_EVENT } from './fxmap.js'; // 2026-10-10: enemy-held mode buffs, cast timings
 import { clipGroup, hitLoopEnd, deployEffect, deadEffect } from './fxmap.js'; // 2026-10-11: clip variants, looping hits, deploy / dead effects
-import { castEnd, commonEffects, skillEdge, skillHeld } from './fxmap.js'; // 2026-10-16: the always-on effects of the common abilities (2026-10-24: a skill's own held buffs, its start / end effects)
+import { castEnd, commonEffects, isStepCast, skillEdge, skillHeld } from './fxmap.js'; // 2026-10-16: the always-on effects of the common abilities (2026-10-24: a skill's own held buffs, its start / end effects)
 import { altGroup, combatEffects } from './fxmap.js'; // 2026-10-21: ability group children, the COMBAT state's effects
 import { heldMode, heldModes, modePart, DOLL_SWITCH_FX } from './fxmap.js'; // 2026-10-21: a mode talent's attack, a per-side child of the attack (2026-11-12: a 傀儡师 switch's own effects)
 import { defaultModeEffects } from './fxmap.js'; // 2026-10-21: the Default mode's own effects
@@ -5461,6 +5461,18 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // prefab draw it instead of nothing — 维什戴尔's 残影 bomb ('explode', by = her) wisdel_bomb_01_hit (wisdel_t_1[projectile_shock]
     // CreateEffect on the marked enemy, 2026-11-07), 赤刃明霄陈 S2's strikes ('swordStorm', id = her) skchr_chen3_2 _hitGroups[0..5] in turn (the
     // n-th slash of a cast: the n-th group, looped)
+    // (2026-12-25) the step of her ability sequence that carries the cast effects is cast now (fxmap.js STEP_CASTS: 缄默德克萨斯 S2 / S3)
+    if (e[1] === 'swordStorm') {
+      const src = views.get(o.id);
+      if (src && isStepCast(src.info?.spine || src.info?.defId, skillIdx(src))) {
+        if (!bundleOf(src)) return false;   // (`_fxSkillOn` may lag: an opening deployment's skill runs with no event, skillByFlag)
+        const { start } = activation(src);
+        if (!start.length) return false;
+        ownFx.add(e);
+        play(src, 'skillStart', skillIdx(src), { names: start });
+        return true;
+      }
+    }
     if (e[1] === 'explode' || e[1] === 'swordStorm') {
       const src = /** @type {View} */ (views.get(e[1] === 'explode' ? o.by : o.id)), b = bundleOf(src);   // (none: no `b` either)
       const n = !b ? null : e[1] === 'explode' ? (b.bundle === 'wisdel' ? 'wisdel_bomb_01_hit' : null)
@@ -10370,7 +10382,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
           if (erec(v)) { if (!e[2]) endBreath(v); return; }   // 2026-10-23: 炎佑's channel ends (ebreathFx)
           if (!isOp(v) || !bundleOf(v)) return;
           if (e[2] && e[3] !== 'flag') v._fxSkillByEvent = true; // local patch: skillByFlag leaves it alone
-          if (!e[2] && e[3] !== 'flag') v._fxSkillOffT = clockS;
+          // (the flag's start ends with it: left on, the next 'skill' on read as already started and drew nothing)
+          if (!e[2] && e[3] !== 'flag') { v._fxSkillOffT = clockS; v._fxSkillFlag = false; }
           if (e[2] && v._fxSkillFlag && e[3] !== 'flag') { v._fxSkillFlag = false; return; } // already started from its flag (skillByFlag)
           // 2026-10-10: the mode switch detaches the old mode's abilities (ON_DETACHED ends their loop cast
           // effects) and attaches the new one's
@@ -10390,7 +10403,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
             if (foe.length) v._fxFoe = { mode: fm, names: foe, on: new Set() };
             // local patch: the activation's effects (activation(): name mapping + the skill's own, minus the attacks' / targets')
             const { start, loops } = activation(v);
-            if (start.length) play(v, 'skillStart', skillIdx(v), { names: start });
+            if (start.length && !isStepCast(vid, skillIdx(v))) play(v, 'skillStart', skillIdx(v), { names: start });   // (a later step's: kitFx 'swordStorm')
             if (loops.length) play(v, 'skillBuff', skillIdx(v), { buff: true, names: loops });
             expect(v, skillTargets(v));   // local patch: its damage this tick (德克萨斯 S2)
             channelFx(v, Array.isArray(e[4]) ? Number(e[4][0]) || 0 : 0);

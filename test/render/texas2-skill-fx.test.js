@@ -10,6 +10,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NO_DATA, withLayer } from '../helpers/fxDryLayer.js';
+import { UF } from '../../shared/constants.js';
+import { enemyRec, makeBattle } from '../helpers/battleHarness.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
@@ -29,6 +32,54 @@ test('a swordRain draws the skill\'s bound target effect, not a name picked by h
   assert.match(branch, /extracted\(src, skillBind\(src\)\?\.target\)/);
   assert.doesNotMatch(SRC, /'texas2_skill_03_hit'/, 'the spark the client never plays is not drawn');
 });
+
+// 2026-12-25: S2 / S3 are an ability sequence, `1Frame` (two frames) → the burst ability, whose `_castEffects` and Start_n clip start as
+// it is cast (fxmap.js STEP_CASTS, docs/rules/render.md 「모드 Born 짝」); they started with the skill before
+const BURST = { 1: ['texas2_birth_02_start', 'texas2_birth_02_start_02'], 2: ['texas2_skill_03_range_start', 'texas2_skill_03_start'] };
+const LOOP = { 1: 'texas2_skill_02_buff', 2: 'texas2_skill_03_buff' };
+
+test('her S2 / S3 cast effects start two frames after the skill, her skill\'s buffs with it — at every deployment and recast', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const id = 'chess_char_4_16_a';
+  for (const index of [1, 2]) {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 1e8, speed: 0 }) } }, units: [{ chessId: id, row: 10, col: 4, skillIndex: index }], timeLimit: 60 });
+    h.step();
+    const u = h.unit(id);
+    const views = new Map([[u.id, { id: u.id, x: 0, y: 0, alive: true, flags: 0, info: { id: u.id, side: 'ally', defId: 'char_1028_texas2', skillIndex: index } }]]);
+    let seen = h.events.length;
+    const ran = [];   // [the tick that ran, names]
+    const step = () => {
+      h.step();
+      const all = h.events;
+      for (; seen < all.length; seen++) layer.onEvent(all[seen], views);
+      layer.update(h.TICK, { dist: 20 }, { width: 1, height: 1 });
+      ran.push([Math.round(h.b.time / h.TICK) - 1, take().map((x) => x.split('@')[0])]);
+    };
+    const tickOf = (name) => ran.find(([, l]) => l.includes(name))?.[0];
+    for (const how of ['redeploy', 'recast']) {
+      if (how === 'redeploy') { step(); h.b.retreat(u); for (let i = 0; i < 20; i++) step(); }
+      else for (let i = 0; i < 40; i++) step();   // (past texas2_recast_not_valid)
+      ran.length = 0;
+      let at = Math.round(h.b.time / h.TICK);
+      if (how === 'redeploy') assert.ok(h.b.redeploy(u, { free: true }));
+      else { const n = u.skill.activations; h.b.kill(h.spawn('enemy_dummy', { pos: [9, 0] }), u); while (u.skill.activations === n) { step(); at = ran.at(-1)[0]; } }
+      for (let i = 0; i < 5; i++) step();
+      for (const n of BURST[index]) assert.equal(tickOf(n) - at, 2, `S${index + 1} ${how}: ${n} (docs/rules/render.md 「모드 Born 짝」)`);
+      assert.ok(tickOf(LOOP[index]) - at <= 1, `S${index + 1} ${how}: ${LOOP[index]} with the skill`);
+    }
+  }
+}));
+
+test('a skill started from its snapshot flag alone (an opening deployment) leaves the next \'skill\' event its effects', { skip: NO_DATA }, () => withLayer(async ({ layer, take }) => {
+  const v = { id: 1, x: 0, y: 0, alive: true, flags: UF.SKILL, info: { id: 1, side: 'ally', defId: 'char_1028_texas2', skillIndex: 1 } };
+  const views = new Map([[1, v], [9, { id: 9, x: 1, y: 0, alive: true, flags: 0, info: { id: 9, side: 'enemy', defId: 'enemy_x' } }]]);
+  layer.onEvent(['atk', 1, 9, 'none'], views);
+  assert.ok(take().some((x) => x.startsWith(LOOP[1])), 'by its flag');
+  layer.onEvent(['skill', 1, 0], views);
+  v.flags = 0;
+  take();
+  layer.onEvent(['skill', 1, 1], views);
+  assert.ok(take().some((x) => x.startsWith(LOOP[1])), 'and by the next event');
+}));
 
 test('the extracted hit_02 drops its sword from 5.5 tiles up in 0.13 s (skipped without public/assets)', { skip: !existsSync(HIT02) && 'no extracted fx' }, () => {
   const d = JSON.parse(readFileSync(HIT02, 'utf8'));

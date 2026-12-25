@@ -12,6 +12,7 @@ import { installFakePixi, fakeViewCtx } from './fakepixi.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { spineEntry, hasBackSpine } from '../../public/js/assets.js';
 import { UF } from '../../shared/constants.js';
+import { isStepCast } from '../../public/js/render/fxmap.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const assets = JSON.parse(readFileSync(path.join(ROOT, 'data/assets.json'), 'utf8'));
@@ -28,6 +29,7 @@ function actor(charId, skillIndex = null, dir = 'front') {
   const entry = assets.chars[charId].spine[dir];
   const a = new SpineActor({ animations: Object.keys(entry.animations).map((name) => ({ name })) }, entry);
   if (skillIndex != null) a.setSkillIndex(skillIndex);
+  a.stepCast = isStepCast(charId, skillIndex);   // (as units.js sets it)
   return a;
 }
 const run = (a, s, dt = 1 / 60) => { for (let t = 0; t < s - 1e-9; t += dt) a.update(dt); };
@@ -182,10 +184,13 @@ test('a cast\'s clip variant (the sim\'s skill event 4th field): 灵知 charged 
   assert.equal(g.current, 'Skill_3');
   const t = actor('char_1028_texas2', 2);
   t.setSkill(true);
+  t.castStep();
   assert.equal(t.current, 'Start_3');
   t.setSkill(false);
   run(t, 2);
   t.setSkill(true, 'recast');
+  assert.equal(t.current, 'Skill_3_Idle', 'the mode\'s idle until the burst ability is cast');
+  t.castStep();
   assert.equal(t.current, 'Start_3_2');
   // 卡涅利安: mode SN (Skill_Idle / Skill_Loop), charged mode SN_Enhance (Skill_2_*), no opening clip either way
   for (const i of [0, 1, 2]) {
@@ -266,6 +271,43 @@ test('缄默德克萨斯 S2 / S3 (cast as she deploys): she comes in on Start_2 
   s1.setSkill(true);
   s1.onDeploy();
   assert.equal(s1.actor.current, 'Start', 'S1 has no mode deploy clip');
+});
+
+test('缄默德克萨斯 S2 / S3: the deploy clip starts over as the burst ability is cast (AnimationEmitBehaviour, two frames in), and the born state still ends 1 s after the deployment', async () => {
+  for (const [i, clip] of [[1, 'Start_2'], [2, 'Start_3']]) {
+    const v = await view('char_1028_texas2', { skillIndex: i });
+    v.setSkill(true);
+    v.onDeploy();
+    secs(v, 4 / 60);
+    assert.equal(v.actor.current, clip);
+    assert.ok(v.actor.deployElapsed() > 0.05, `S${i + 1}: the Born pair runs meanwhile`);
+    const played = [], play = v.actor._play;
+    v.actor._play = function (name, ...a) { played.push(name); return play.call(this, name, ...a); };
+    v.onCastStep();
+    assert.deepEqual(played, [clip]);
+    assert.equal(v.actor.deployElapsed(), 0, `S${i + 1}: from its start (forceFromStart)`);
+    secs(v, 0.9);
+    assert.equal(v.actor.current, clip, `S${i + 1}: still landing`);
+    secs(v, 0.05);
+    assert.equal(v.actor.current, `Skill_${i + 1}_Idle`, `S${i + 1}: IDLE 1 s after the deployment`);
+    // an opening deployment's skill runs with no 'skill' event: the step may come before the snapshot's flag
+    const w = await view('char_1028_texas2', { skillIndex: i });
+    w.onDeploy();
+    assert.equal(w.actor.current, 'Start');
+    w.onCastStep();
+    assert.equal(w.actor.current, clip, `S${i + 1}: the step alone`);
+    // stunned: `checkCanUseAbilityFlag`
+    const s = await view('char_1028_texas2', { skillIndex: i });
+    s.setSkill(true);
+    s.actor.setBase('stun', 'fall');
+    s.onCastStep();
+    assert.notEqual(s.actor.current, clip, `S${i + 1}: no opening clip while stunned`);
+  }
+  const s1 = await view('char_1028_texas2', { skillIndex: 0 });
+  s1.setSkill(true);
+  s1.onDeploy();
+  s1.onCastStep();
+  assert.equal(s1.actor.current, 'Start', 'S1 has no such step');
 });
 
 test('伊内丝 S3 (cast as she deploys): only her Start drop — the cast neither cuts it nor plays Start_Skill after it, in either event order', async () => {

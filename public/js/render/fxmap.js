@@ -292,6 +292,16 @@ export function skillEndCast(charId, skillIndex, bind, prefabs) {
   return { names: names.filter((x) => !prefabs || prefabs.includes(x)), life: end.life };
 }
 /**
+ * (2026-12-25, official client) Skills whose opening clip and cast effects are a later step's of their ability sequence, not the
+ * activation's: charId → skill indexes. The kit says when that step is cast (its fx 'swordStorm' { id }); until then the skill's
+ * mode only stands in its own clips. 缄默德克萨斯 S2 / S3: `1Frame` (two frames) → `Damage` / `AppearSwordRain`, whose
+ * AnimationEmitBehaviour plays Start_n on ON_CAST_START and whose `_castEffects` start with it (docs/rules/render.md 「모드 Born 짝」).
+ * No other skill prefab has such a sequence.
+ */
+export const STEP_CASTS = Object.freeze(/** @type {Readonly<Record<string, readonly number[] | undefined>>} */ ({ char_1028_texas2: Object.freeze([1, 2]) }));
+/** @param {string | null | undefined} charId @param {number | null | undefined} skillIndex */
+export const isStepCast = (charId, skillIndex) => !!STEP_CASTS[/** @type {string} */ (charId)]?.includes(/** @type {number} */ (skillIndex));
+/**
  * (2026-11-06, official client) A skill whose ability group's children have effects of their own, picked by the cast's variant (the 'skill' event's
  * 4th field; '' none): charId → { skill index → { variant: { cast, hits } } } — what the group's other children hold is not this cast's. 薇薇安娜 S1:
  * skchr_vvana_1 picks S1_Attack (three strikes) while vvana_s_1_enhance_mark is on (a 蓄力 cast), else S1_Attack2 (two).

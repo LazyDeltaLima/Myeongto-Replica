@@ -78,15 +78,19 @@ export default withDefaults({
       const live = () => unit.alive && unit.deployed && unit.deploySeq === seq && unit.mem.texasRelease === timers;
       return { timers, live };
     };
+    // the burst ability is cast: its opening clip (Start_2 / Start_3 / Start_3_2) and cast effects start now (render/fxmap.js STEP_CASTS)
+    const burstCast = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
     const castS2 = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       if (!unit.alive || !unit.deployed) return;
-      // the cast effect texas2_birth_02_start plays with the Start_2 clip as `Damage` is cast; the view starts both with the skill
-      battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
       const { timers, live } = release(battle, unit);
       const mr = num(bb.magic_resistance, 0);
       /** @type {Unit[]} */
       let foes = [];
-      timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => { if (live()) foes = targetsInGrid(b, unit, g).filter((e) => !e.isFlying); }, { owner: unit }));
+      timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => {
+        if (!live()) return;
+        burstCast(b, unit);
+        foes = targetsInGrid(b, unit, g).filter((e) => !e.isFlying);
+      }, { owner: unit }));
       timers.push(battle.after(FIRST_STEP + S2_BURST_PRE, (/** @type {Battle} */ b) => {
         if (!live()) return;
         for (const e of foes) {
@@ -98,8 +102,8 @@ export default withDefaults({
     };
     const castS3 = (/** @type {Battle} */ battle, /** @type {Unit} */ unit) => {
       if (!unit.alive || !unit.deployed) return;
-      battle.fx('swordStorm', { x: unit.x, y: unit.y, id: unit.id });
       const { timers, live } = release(battle, unit);
+      timers.push(battle.after(FIRST_STEP, (/** @type {Battle} */ b) => { if (live()) burstCast(b, unit); }, { owner: unit }));
       const appear = (/** @type {Battle} */ b) => {
         for (const e of targetsInGrid(b, unit, g)) {
           b.dealDamage(unit, e, { amount: unit.s.atk * num(bb['appear.atk_scale'], 1.15), type: 'arts', isSkill: true, tags: ['skill', 'burst'], k: [] });   // (AppearSwordRain has no HIT bank: the bank is the sword rain's)

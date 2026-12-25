@@ -387,6 +387,7 @@ export class SpineActor {
     this.endAt = 0;               // landing in endRoles (the next form's) when given
     this.endRoles = null;
     this.endLen = 0;              // the game seconds it plays in
+    this.stepCast = false;        // its skill's opening clip is a later step's of the ability sequence (castStep; render/fxmap.js STEP_CASTS)
     this.skillIndex = null;       // the skill slot whose clip `skill` plays (setSkillIndex), null = the manifest's primary
     /** @type {string | null} */
     this.skillVariant = null;     // the latest cast's clip variant (setSkill: anims skill `variants`)
@@ -1360,20 +1361,17 @@ export class SpineActor {
     if (on && sk) {
       this.skillEndPending = false;
       this.skillClipOnce = false;
-      if (sk.strike) {
+      if (this.stepCast) {
+        // the skill's start switches the mode and restarts the state machine in the state it is in (`Unit.OnSwitchMode`
+        // `restartFSM`): BORN plays the mode's Born pair from its start, any other its idle; the opening clip is castStep's
+        if (this.mode === 'deploy') this.deploy();
+        else { this.mode = 'base'; this._play(this._baseName(), true); }
+      } else if (sk.strike) {
         // local patch: the skill's clip is its empowered attack's (泥岩 S2 Skill_1, tools/assets/anim-overrides.mjs) —
         // that attack plays it (windUp / attack), nothing at the cast
         if (this.mode === 'base') this._play(this._baseName(), true);
       } else if (this.has(this._skillBegin(sk))) {
-        const begin = /** @type {string} */ (this._skillBegin(sk));   // (the clip checked above)
-        const v = this._keySpeed(sk, begin);
-        this.mode = 'skillBegin';
-        this._play(begin, false, { mix: 0.08, timeScale: v });
-        this.skillBeginUntil = this.clock + this.dur(begin) / v;
-        // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop
-        const next = this._afterBegin(sk);
-        this.beginNext = next;
-        if (next) this._queue(next, true);
+        this._openSkill(sk);
       } else if (!this.has(sk.idle) && this.has(sk.loop) && sk.via !== 'attack' && !sk.modeAttack && sk.loop !== this.roles.attack?.loop && !this._skillIsBuffOnly()) {
         // No Begin and no own Idle: the skill's clip IS its animation (德克萨斯 剑雨 — anims.skill {begin:null,
         // loop:'Skill', end:null}, the 2.17 s clip; 58 instant skills in all). Play it once for its own length. An
@@ -1409,6 +1407,34 @@ export class SpineActor {
         this._play(this._baseName(), true);
       }
     }
+  }
+
+  /** Skill role `sk`'s begin clip from its start (the caller checked it has one). @param {SpineRole} sk */
+  _openSkill(sk) {
+    const begin = /** @type {string} */ (this._skillBegin(sk));
+    const v = this._keySpeed(sk, begin);
+    this.mode = 'skillBegin';
+    this._play(begin, false, { mix: 0.08, timeScale: v });
+    this.skillBeginUntil = this.clock + this.dur(begin) / v;
+    // then the skill's own idle until an attack plays its loop (community report #23); without one, the loop
+    const next = this._afterBegin(sk);
+    this.beginNext = next;
+    if (next) this._queue(next, true);
+  }
+
+  /**
+   * The step of the running skill's ability sequence that plays its opening clip is cast (`stepCast`): AnimationEmitBehaviour
+   * plays it from its start (`forceFromStart`) unless the unit cannot use abilities (`checkCanUseAbilityFlag`: the stun and
+   * held poses). While the deploy clip plays, the born state still ends at its own time (`BornState.OnTick`), on the idle.
+   */
+  castStep() {
+    const sk = this.roles.skill;
+    if (!this.stepCast || !this.skillOn || this.dead || this.frozen || !sk || !this.has(this._skillBegin(sk))) return;
+    if (this.mode === 'stun' || this.mode === 'held') return;
+    if (this.mode === 'deploy') {
+      this._play(/** @type {string} */ (this._skillBegin(sk)), false, { mix: 0 });
+      this.deployAt = this.clock;
+    } else this._openSkill(sk);
   }
 
   /**
@@ -1689,7 +1715,7 @@ export class SpineActor {
   /**
    * The deploy clip once: the running skill's own for `key` (anims skill `deploys`, the sim's 'deploy' event 4th field — a
    * 【移动】 by the skill: 乌尔比安 S3 Skill_3_ReStart_A / _Back), else the running skill's mode's (anims skill `deploy`, its
-   * Born pair: 缄默德克萨斯 S2 / S3, cast as she deploys, come in on Start_2 / Start_3), else the unit's.
+   * Born pair: 缄默德克萨斯 S2 / S3, cast as she deploys, come in on Start_2 / Start_3 — castStep starts it over), else the unit's.
    * @param {string | null} [key]
    */
   deploy(key = null) {
