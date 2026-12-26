@@ -1424,7 +1424,7 @@
       ],
       "enemies": {"enemy_1195_sfyin":[11,11,0,439,27372],"enemy_1196_msfyin":[22,22,0,0,66],"enemy_1197_sfshu":[5,5,0,339,15552],"enemy_1198_msfshu":[15,15,0,0,60]},
       "hooks": [1,64,1695,214,214,255,263,231,53,56,19,17,0,8461,34,15,53,0,1,53,0,0,3],
-      "events": {"atk":221,"castHit":5,"deploy":11,"die":56,"dmg":263,"engage":8,"face":26,"fx":79,"heal":8,"skill":36,"spawn":62,"status":92,"swing":229,"voidHit":3},
+      "events": {"atk":221,"castHit":5,"deploy":11,"die":56,"dmg":263,"engage":8,"face":26,"fx":79,"heal":8,"num":5,"skill":36,"spawn":62,"status":92,"swing":229,"voidHit":3},
       "fx": {"blink":2,"charges":8,"dodge":3,"firewall":1,"frostNova":5,"haul":10,"kitHit":3,"mysticStore":8,"summon":37,"veenVolley":2},
       "snaps": "d3b6afdf e5f6c82d a9dcaf67 dd9bc884 bf1ede9c 89b5af1c"
     },

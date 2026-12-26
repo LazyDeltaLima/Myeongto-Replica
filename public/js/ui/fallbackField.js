@@ -29,6 +29,7 @@ import { skinAvatarUrl } from './skins.js';
 import { tileKey, hasFlag, UF, penPlacement, PEN, fieldTile, ownStandIn, ownDiyRecord } from './gameLogic.js';
 import { t } from '../../../shared/i18n.js';
 import { PEN_WORD } from '../render/pen.js';
+import { numberStyle } from '../render/number-style.js';
 
 const DRAG_PX = 6;
 const DMG_TTL = 900;
@@ -104,6 +105,19 @@ export function fallbackTileClass(stage, row, col) {
   if (glyph === 'i') return 'infect';
   if (t.buildable === 'NONE') return 'lane';
   return 'floor';
+}
+
+/**
+ * The number a battle event shows here in the chosen number style (render/number-style.js), as the field view draws it
+ * (render/fx/numbers.js): the official one a critical or forced hit only, in red ('num' = one on a 频次 unit), else every hit.
+ * @param {unknown[]} e @param {string} style @returns {{ text: string, type: string } | null}
+ */
+export function floatOf(e, style) {
+  const kind = e[0], amount = Math.round(Number(e[2]) || 0), official = style === 'official';
+  if (amount <= 0) return null;
+  if (kind === 'heal') return { text: `+${amount}`, type: 'heal' };
+  if (official) return kind === 'num' || (kind === 'dmg' && Number(e[4]) > 0) ? { text: String(amount), type: 'crit' } : null;
+  return kind === 'dmg' ? { text: String(amount), type: e[3] === 'arts' || e[3] === 'true' ? e[3] : 'phys' } : null;
 }
 
 /**
@@ -558,11 +572,9 @@ export function createFallbackView(host, opts = {}) {
           st.units.set(e[1].id, e[1]);
           if (e[1].uid != null && e[1].side === 'ally') st.bench = st.bench.filter((u) => u.uid !== e[1].uid); // fielded by a switch
           if (!st.snapUnits.has(e[1].id)) st.snapUnits.set(e[1].id, [e[1].id, e[1].x, e[1].y, e[1].maxHp, e[1].maxHp, 0, 0, 0, 6]);
-        } else if ((e[0] === 'dmg' || e[0] === 'heal') && st.settings.damageNumbers && st.floats.length < 60) {
-          const amount = Math.round(Number(e[2]) || 0);
-          if (amount <= 0) continue;
-          const type = e[0] === 'heal' ? 'heal' : (e[3] === 'arts' ? 'arts' : e[3] === 'true' ? 'true' : 'phys');
-          st.floats.push({ key: `${now}:${Math.random()}`, id: e[1], text: e[0] === 'heal' ? `+${amount}` : String(amount), type, at: now });
+        } else if (st.settings.damageNumbers && st.floats.length < 60) {
+          const f = floatOf(e, numberStyle());
+          if (f) st.floats.push({ key: `${now}:${Math.random()}`, id: Number(e[1]), at: now, ...f });
         }
       }
       schedule();

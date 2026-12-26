@@ -72,7 +72,7 @@
         "enemy_9016_acstmr": [7,6,0,0,239]
       },
       "hooks": [1,65,6000,1240,1241,3195,3572,3515,27,35,82,78,70,52700,3093,8,28,0,1,27,0,23,0],
-      "events": {"atk":1500,"castHit":38,"deploy":31,"die":35,"dmg":3271,"engage":15,"face":67,"fx":1566,"heal":303,"skill":160,"spawn":60,"status":931,"swing":1275,"text":59,"voidHit":19},
+      "events": {"atk":1500,"castHit":38,"deploy":31,"die":35,"dmg":3271,"engage":15,"face":67,"fx":1566,"heal":303,"num":3,"skill":160,"spawn":60,"status":931,"swing":1275,"text":59,"voidHit":19},
       "fx": {
         "beam": 43,
         "blink": 1,
@@ -377,7 +377,7 @@
         "enemy_9023_acdums": [9,8,0,33715,380]
       },
       "hooks": [1,64,6000,1589,1589,4282,4931,3644,27,38,61,55,343,48460,2129,3,22,0,1,28,0,12,139],
-      "events": {"atk":1868,"castHit":7,"deploy":38,"die":38,"dmg":4664,"engage":16,"face":99,"fx":2269,"heal":477,"hide":2,"skill":116,"spawn":55,"status":1074,"swing":1614,"text":88,"tplfx":2,"voidHit":165},
+      "events": {"atk":1868,"castHit":7,"deploy":38,"die":38,"dmg":4664,"engage":16,"face":99,"fx":2269,"heal":477,"hide":2,"num":107,"skill":116,"spawn":55,"status":1074,"swing":1614,"text":88,"tplfx":2,"voidHit":165},
       "fx": {
         "airstrike": 127,
         "appear": 1,
@@ -479,7 +479,7 @@
         "enemy_9023_acdums": [6,6,0,6537,102]
       },
       "hooks": [1,44,6000,401,401,977,1835,1281,21,24,55,52,37,16634,1260,3,19,0,1,106,0,4,0],
-      "events": {"atk":413,"castHit":27,"deploy":19,"die":24,"dmg":962,"engage":9,"face":15,"fx":311,"heal":71,"skill":106,"spawn":37,"status":223,"swing":421,"text":11,"voidHit":198},
+      "events": {"atk":413,"castHit":27,"deploy":19,"die":24,"dmg":962,"engage":9,"face":15,"fx":311,"heal":71,"num":11,"skill":106,"spawn":37,"status":223,"swing":421,"text":11,"voidHit":198},
       "fx": {"anchor":2,"aoe":2,"beam":12,"burst":4,"candle":3,"ember":2,"enemyShot":39,"enemySkill":6,"enemySkillEnd":1,"explode":134,"healAoe":25,"kitHit":2,"overload":4,"phase":12,"splash":37,"stacks":11,"substitute":2,"summon":6,"swap":2,"telegraph":1,"teleport":4},
       "snaps": "17588f83 8975e8a5 fd8f7412 4c8368d1 36a1750b 080b1947 9fc12300 4a45f6aa 5c215019 2ebf6b34 d9589f47 0e97fb97 e56ee9f6 3154980d 73fa385a 704d4978 1d38492d 11f4e9b4 a84ce74b 8021bb07"
     },
@@ -1473,7 +1473,7 @@
         "enemy_9023_acdums": [12,10,0,102196,720]
       },
       "hooks": [1,66,6000,1286,1365,4542,5268,14832,37,46,86,83,25,32882,553,22,18,0,1,39,0,39,5],
-      "events": {"atk":1448,"castHit":37,"deploy":46,"die":46,"dmg":4722,"endScale":3,"engage":18,"face":83,"fx":2089,"heal":601,"hide":16,"skill":169,"spawn":42,"status":1064,"swing":1352,"text":157,"tplfx":5,"voidHit":580},
+      "events": {"atk":1448,"castHit":37,"deploy":46,"die":46,"dmg":4722,"endScale":3,"engage":18,"face":83,"fx":2089,"heal":601,"hide":16,"num":50,"skill":169,"spawn":42,"status":1064,"swing":1352,"text":157,"tplfx":5,"voidHit":580},
       "fx": {
         "aoe": 22,
         "appear": 8,

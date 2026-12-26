@@ -1543,7 +1543,7 @@
         "enemy_1208_msfji": [8,0,8,0,130]
       },
       "hooks": [1,279,6306,385,385,1090,1090,0,169,274,15,15,0,21473,37,72,256,105,1,169,0,0,0],
-      "events": {"atk":385,"deploy":20,"die":169,"dmg":1090,"engage":12,"face":49,"fx":247,"leak":105,"skill":30,"spawn":271,"status":92,"swing":426},
+      "events": {"atk":385,"deploy":20,"die":169,"dmg":1090,"engage":12,"face":49,"fx":247,"leak":105,"num":111,"skill":30,"spawn":271,"status":92,"swing":426},
       "fx": {"aoe":90,"summon":157},
       "snaps": "676ec5fb 071c000e dcc40570 ec29e48e 5e4ed4cd 67a41380 165c0df7 fec88e6f 61a372d9 93c1ee84 70745c4b c8ea428c fb68e7ac a11ada85 1b764ba6 4ff638d8 8a1d135a 166f0dda d97b3a52 a84df104 75e79e12"
     },
@@ -2128,7 +2128,7 @@
         "enemy_9010_acpupp": [39,2,37,44412,422028]
       },
       "hooks": [1,163,6855,1140,1140,3776,3698,0,59,157,37,34,23,26537,0,50,144,98,1,63,0,0,11],
-      "events": {"atk":1140,"deploy":19,"die":59,"dmg":3698,"engage":12,"face":40,"fx":174,"leak":98,"skill":71,"spawn":156,"status":8,"swing":1174,"voidHit":82},
+      "events": {"atk":1140,"deploy":19,"die":59,"dmg":3698,"engage":12,"face":40,"fx":174,"leak":98,"num":30,"skill":71,"spawn":156,"status":8,"swing":1174,"voidHit":82},
       "fx": {"crit":25,"dodge":11,"ember":8,"parry":67,"shieldBreak":8,"summon":51,"telegraph":4},
       "snaps": "753c8017 616948a1 f89b9dcc bc8ad462 e1a939fd 2e5c0ed2 3fa58060 d8df515b 7b8c4107 b54943cc 9dc2586e 79a31ff3 5fea19a9 5f3124ee 2950a47c 95f523be 4728b3f4 c2fa9360 1a0d0976 54471162 3221acce b29cd334 a0793c1f"
     },
@@ -2215,7 +2215,7 @@
         "enemy_1200_msfjin": [18,2,16,0,301]
       },
       "hooks": [1,277,6299,1038,1038,1351,1351,0,141,263,82,80,0,40456,0,0,263,122,1,141,0,0,0],
-      "events": {"atk":1299,"deploy":12,"die":141,"dmg":1351,"engage":12,"face":170,"fx":219,"leak":122,"skill":162,"spawn":277,"swing":1086,"text":6},
+      "events": {"atk":1299,"deploy":12,"die":141,"dmg":1351,"engage":12,"face":170,"fx":219,"leak":122,"num":87,"skill":162,"spawn":277,"swing":1086,"text":6},
       "fx": {"crit":24,"explosion":37,"summon":158},
       "snaps": "76e15a67 c1e8716a 91abc7d2 6ea9e18e 35ec0d20 f279b810 2c4ab343 9bfe6482 469ab46f 620a9e2d 51503c45 a64e54f0 072af316 1491f1a3 7e67b52e 7c720d9e 3a750941 7e2dda3a d9407f7b 42a3105f 9e9eca6c"
     },

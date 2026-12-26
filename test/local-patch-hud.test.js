@@ -489,6 +489,12 @@ describe('④ official damage / heal numbers (num-official.js, local-hud.js dama
     const fxArgs = src.slice(src.indexOf('new FxSystem({'), src.indexOf('new FxSystem({') + 2500);
     assert.match(fxArgs.slice(0, fxArgs.indexOf('\n  });')), /\n\s+viewport: ctx\.viewport,/, 'FxSystem gets the frame viewport');
   });
+  test('the 2D fallback field shows the numbers of the chosen style: official = critical / forced / 频次 criticals and heals only', async () => {
+    const { floatOf } = await import('../public/js/ui/fallbackField.js');
+    const all = (style) => [['dmg', 1, 800, 'phys', 0], ['dmg', 1, 1600, 'arts', 1], ['num', 1, 900, 1], ['heal', 1, 30], ['dmg', 1, 0, 'true', 1], ['atk', 1, 5]].map((e) => floatOf(e, style)).map((f) => f && [f.text, f.type]);
+    assert.deepEqual(all('official'), [null, ['1600', 'crit'], ['900', 'crit'], ['+30', 'heal'], null, null]);
+    assert.deepEqual(all('classic'), [['800', 'phys'], ['1600', 'arts'], null, ['+30', 'heal'], null, null]);
+  });
   test('blocked: a forced / crit hit stopped by a shield → \'blk\' (1 blue for the client\'s showing shields, 0 BLOCK); ordinary hits nothing', () => {
     const run = (key) => {
       const h = makeBattle({ seed: 3, timeLimit: 60, units: [{ chessId: 'chess_char_6_01_a', row: 9, col: 4, uid: 1, skillIndex: 2 }],

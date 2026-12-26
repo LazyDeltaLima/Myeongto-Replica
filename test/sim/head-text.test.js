@@ -157,6 +157,28 @@ test('block: a critical number is judged on what a shield leaves of the hit', ()
   assert.deepEqual(run(5000, FORCED), { blk: [[2000, 0]], dmg: [] });
 });
 
+test('频次: a critical hit on a hit-count unit shows its calculated value, though it costs 1 HP (PropLikeEnemy.DoApplyModifier comes after the UI event)', () => {
+  const run = (/** @type {Record<string, unknown>} */ hit, mul = 1.6, flags = { hitCount: true }, extra = {}) => {
+    const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
+    h.step();
+    const u = h.unit(1), e = h.b.enemies[0], hp = e.hp;
+    h.b.addBuff(e, { key: 'test:counted', persist: true, flags, mods: { dmgTakenMul: mul }, ...extra });
+    h.b.dealDamage(u, e, { amount: 1000, type: 'true', ...hit });
+    const own = (/** @type {any[]} */ x) => x[1] === e.id;
+    return { lost: hp - e.hp, num: h.eventsOf('num').filter(own).map((x) => x.slice(2)), dmg: h.eventsOf('dmg').filter(own).map((x) => [x[2], x[4]]) };
+  };
+  assert.deepEqual(run({}), { lost: 1, num: [[1600, 1]], dmg: [[1, 0]] });
+  assert.deepEqual(run({}, 1.4), { lost: 1, num: [], dmg: [[1, 0]] }, 'below 1.5 ×: no number');
+  assert.deepEqual(run({ tags: FORCED }, 1), { lost: 1, num: [[1000, 2]], dmg: [[1, 0]] }, 'forced');
+  assert.deepEqual(run({ type: 'phys' }, 1.6, { hitCountArts: true }), { lost: 0, num: [[1600, 1]], dmg: [] }, 'a refused type: no HP, the number still');
+  // a real one (青铜镜) under 能天使's own attacks
+  const h = field([{ uid: 1, chessId: EXUSIAI, row: 10, col: 4, dir: 'RIGHT' }], [{ key: 'enemy_1200_msfjin', time: 0, pos: [10, 6], count: 1 }]);
+  h.b.on('enemySpawn', (/** @type {any} */ { enemy }) => { h.b.addBuff(enemy, { key: 'test:fragile', persist: true, mods: { dmgTakenMul: 1.6 } }); });
+  h.run(8);
+  assert.ok(h.eventsOf('num').length > 0 && h.eventsOf('num').every((x) => x[2] > 1 && x[3] === 1), 'her hits on it are red');
+  assert.deepEqual(run({}, 1.6, { hitCount: true }, { shieldHits: 1 }), { lost: 0, num: [], dmg: [] }, 'blocked whole: no number');
+});
+
 test('miss: 拉普兰德 S1 evades (template evade_physical), it does not block', () => {
   const h = field([{ uid: 1, chessId: 'chess_char_2_16_a', row: 10, col: 4, skillIndex: 0 }], [{ key: 'e_wall', time: 0, pos: [3, 10], count: 1 }]);
   h.step();

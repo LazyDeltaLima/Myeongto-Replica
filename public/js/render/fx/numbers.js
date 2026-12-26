@@ -103,6 +103,16 @@ export class FxNumbers {
   }
 
   /**
+   * The value of a critical hit on a 频次 unit (sim 'num'), official style only: the other style draws the 1 HP of the 'dmg'.
+   * @param {Parameters<OfficialNumbers['damage']>[0]} view @param {number} amount @param {number} flag
+   * @this {FxSystem}
+   */
+  countedNumber(view, amount, flag) {
+    if (!view || this.ctx.settings?.damageNumbers === false || numberStyle() !== 'official') return;
+    (this._offNums || (/** @type {FxSystem} */ (this)._offNums = new OfficialNumbers(this.ctx))).damage(view, amount, flag);
+  }
+
+  /**
    * The words over a unit's head (sim 'text': an SP gift, a cost given or paid, a miss), whichever number style is chosen — they
    * are no damage numbers, and nothing else shows them.
    * @param {Parameters<OfficialNumbers['message']>[0]} view @param {'sp' | 'cost' | 'miss' | 'hitFailed'} kind @param {number} n

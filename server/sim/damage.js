@@ -727,6 +727,19 @@ function numberLeft(source, dmg, left) {
 }
 
 /**
+ * The red number of a hit on a 频次 unit: the client's `PropLikeEnemy` turns the damage into 1 HP (or refuses its type) in
+ * `DoApplyModifier`, after `Entity.OnTakeDamage` has sent the UI event, so a critical or forced hit shows its calculated value.
+ * An event of its own ('num' [id, value, flag], display only): the 'dmg' one keeps the 1 HP and no flag.
+ * @param {Battle} battle @param {Unit | null} source @param {Unit} target @param {DamageInfo} dmg
+ */
+function countedNumber(battle, source, target, dmg) {
+  if (dmg.silent) return;
+  const value = Math.round(calculated(source, target, dmg));
+  if (dmg.lpNum > 0 && value > 0) battle._ev(['num', target.id, value, dmg.lpNum]);
+  dmg.lpNum = 0;
+}
+
+/**
  * Full damage pipeline. Returns the HP actually removed (0 when dodged/cancelled/absorbed).
  * @param {Battle} battle @param {Unit | null} source @param {Unit | null} target @param {DamageIn} dmgIn
  * @returns {number}
@@ -784,7 +797,9 @@ function resolveDamage(battle, source, target, dmg) {
   // handlers still recognise their own (tagged) damage — never re-create such a loss with a fresh loseHp.
   if (ts.flags.hitCount || ts.flags.hitCountArts) {
     const counts = ts.flags.hitCount || type === 'arts' || type === 'true';
-    return landHit(battle, source, target, absorbShields(battle, target, counts ? 1 : 0, type), dmg);
+    const left = absorbShields(battle, target, counts ? 1 : 0, type);
+    if (left > 0 || !counts) countedNumber(battle, source, target, dmg);
+    return landHit(battle, source, target, left, dmg);
   }
   let final = calculated(source, target, dmg);
   const value = final;
