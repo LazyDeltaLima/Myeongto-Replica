@@ -174,7 +174,7 @@ test('a kit event\'s effect made by an operator but owned by none or by its targ
 const OWNER = 'its owner is the unit that makes it', ENEMY = 'an enemy\'s or a map\'s: no skin';
 const NO_HOOK = {
   onEmitPlay: [1, 'a playing effect\'s OnPlay/OnFinish emitters: named by its prefab (a skin prefab names its own), the parent\'s owner'],
-  tplFx: [3, 'a mode template\'s CreateEffect: no skin pairs a template effect (skin-effects.json)'],
+  tplFx: [2, 'a mode template\'s CreateEffect: no skin pairs a template effect (skin-effects.json)'],
   palsyFx: [1, 'the sim\'s palsy names no applier'], burstFx: [1, 'the sim\'s element burst names no applier'],
   judgeShield: [1, OWNER], pendingHit: [1, OWNER], cabinMark: [1, OWNER], pickFx: [8, OWNER], officialKitFx: [1, OWNER],
   chargeSync: [1, OWNER], chargeStore: [1, OWNER], edgeLines: [1, OWNER], droneIdle: [1, OWNER],

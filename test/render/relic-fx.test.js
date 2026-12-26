@@ -1,16 +1,19 @@
 // test/render/relic-fx.test.js — the 临界 relics drawn by the effect of their 集成战略 original (docs/rules/fx.md 「임계 유물의
 // 이펙트」): the battle a match builds sends each as a status of the operator that has it, and render/fxstatus.js draws the
 // original's prefab on that operator while it stands. “刀舞”, 凝冰砥石 and 生还者合约 have one drawn operator, 无惧之刃 the one of the
-// highest tier, 仇名录 every operator deployed from 500 knock-outs on.
+// highest tier, 仇名录 every operator deployed from 500 knock-outs on. Ten more show theirs at one moment, by its name on a unit
+// (the 'tplfx' event, content/support tplFx): on each enemy hit, or once on the enemy picked, at the goal or where a unit fell.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
+import { COLS } from '../../server/sim/constants.js';
 import { createBattleFromSpec } from '../../server/sim/spec.js';
 import { DataSource } from '../../server/sim/simdata.js';
+import { createFxLayer } from '../../public/js/render/fxgame.js';
 import { KEY_FX, statusSource, syncStatusFx, wantedStatusFx } from '../../public/js/render/fxstatus.js';
 import { DATA } from '../match/harness.js';
-import { atPrep, hold, normalSpec, opsOf } from '../match/ascension-relics-board.js';
+import { atPrep, hold, melee, normalSpec, opsOf, ranged } from '../match/ascension-relics-board.js';
 
 const INDEX = new URL('../../public/assets/local/fx/index.json', import.meta.url);
 const GRUDGES = 'rogue_6_relic_artifact_7';
@@ -123,4 +126,116 @@ test('a leaders\' field of two: each half has its own, the mirrored one too', ()
   }
   assert.deepEqual(sides.sort(), [false, true], 'one half is mirrored');
   m.dispose();
+});
+
+// ---- the effects of a moment ------------------------------------------------------------------------------------
+const WALKER = 'enemy_1000_gopro_2', FLYER = 'enemy_1005_yokai';
+/** relic → [the prefab, its bundle]…, as the buff template, the ability prefab or the projectile of its original names them. */
+const ONCE = {
+  rogue_1_relic_q24: [['relic_1_q20_attack_01_hit', 'relic']], rogue_1_relic_q25: [['relic_1_q20_attack_01_hit', 'relic']],
+  rogue_3_relic_fight_30: [['rogue_3_relic_fight_30', 'rogue']], rogue_2_relic_fight_82: [['relic_1_p51_attack_01_hit', 'relic']],
+  rogue_3_relic_fight_2: [['rogue_3_relic_fight_2_hit', 'rogue']],
+  rogue_1_relic_n16: [['relic_1_n16_attack_01_start', 'relic'], ['relic_1_n16_attack_01_range', 'relic']],
+  rogue_2_relic_fight_147: [['bslime_die_01_start', 'bslime']],
+  rogue_2_relic_fight_125: [['relic_1_sp06_attack_01_range', 'relic']], rogue_2_relic_fight_126: [['relic_1_sp07_attack_01_range', 'relic']],
+  rogue_6_relic_artifact_6: [['rogue_6_relic_artifact_6_start', 'rogue'], ['rogue_6_relic_artifact_6_hit', 'rogue']],
+};
+const nameOf = (id, i = 0) => ONCE[id][i][0];
+
+/** The holder's battle after its opening deployment, its operators idle and the wave a minute later; `shots(f)`: the effects `f` sets off, [unit id, prefab]…. */
+function field(...ids) {
+  const { m, ps } = atPrep();
+  hold(ps, ...ids);
+  const spec = JSON.parse(JSON.stringify(normalSpec(m, ps)));
+  for (const x of spec.spawns) x.time += 60;
+  const b = createBattleFromSpec(spec, new DataSource(DATA, null), { recordEvents: true, quiet: true });
+  let on = false;
+  b.on('battleStart', () => { on = true; }, { priority: -1000 });
+  while (!on) { assert.ok(b.time < 60); b.step(); }
+  const ops = opsOf(b, ps), names = new Set(Object.values(ONCE).flat().map(([n]) => n));
+  for (const u of ops) { u.profile = { ...u.profile, noAttack: true }; u.skill = null; }
+  const foe = (row, col, key = WALKER) => b.spawnEnemy(key, { pos: [row, col], routeIndex: spec.spawns[0].routeIndex, mods: { hpMul: 1000, speedMul: 0 } });
+  const later = (s) => { const t = b.time + s; while (b.time < t - 1e-6) { assert.ok(!b.finished); b.step(); } };
+  const shots = (f) => { b.drainEvents(); f(); return b.drainEvents().filter((e) => e[0] === 'tplfx' && names.has(e[2])).map((e) => [e[1], e[2]]); };
+  return { b, ops, foe, later, shots, done: () => { assert.deepEqual(b.errors ?? [], []); m.dispose(); } };
+}
+
+test('悬丝傀儡 / “童趣玩偶”: on the enemy at each second\'s damage, none for one that is cancelled', () => {
+  const { b, foe, later, shots, done } = field('rogue_1_relic_q24', 'rogue_1_relic_q25');
+  const [e, safe] = [foe(14, 3), foe(14, 5)], n = nameOf('rogue_1_relic_q24');
+  b.addBuff(safe, { key: 'x', flags: { invulnerable: true } });
+  assert.deepEqual(shots(() => later(1.5)), [], 'no status');
+  for (const x of [e, safe]) b.applyStatus(x, 'stun', { duration: 2.05 });
+  assert.deepEqual(shots(() => later(3)), Array.from({ length: 4 }, () => [e.id, n]), 'two seconds of two relics');
+  done();
+});
+
+test('“小格兰法洛” / “碎片大厦的回忆”: one on the enemy at the goal, none for an unharmful one', () => {
+  const { b, foe, later, shots, done } = field('rogue_2_relic_fight_125', 'rogue_2_relic_fight_126');
+  const out = [foe(14, 5), foe(14, 6), foe(14, 7)];
+  foe(14, 3);
+  later(0.1);
+  assert.deepEqual(shots(() => b.leak(out[0], { unharmful: true })), []);
+  const both = (e) => [[e.id, nameOf('rogue_2_relic_fight_125')], [e.id, nameOf('rogue_2_relic_fight_126')]];
+  assert.deepEqual(shots(() => b.leak(out[1])), both(out[1]));
+  done();
+});
+
+test('藤蔓炮手 / “荣耀套餐”: one where the unit fell, with nobody around it too', () => {
+  const { b, ops, foe, later, shots, done } = field('rogue_3_relic_fight_30', 'rogue_2_relic_fight_147');
+  const [walks, flies, nobodys] = [foe(14, 5), foe(2, 8, FLYER), foe(14, 8, FLYER)], u = ops[0];
+  later(0.1);
+  assert.deepEqual(shots(() => { b.kill(walks, u); b.kill(nobodys, null); }), []);
+  assert.deepEqual(shots(() => b.kill(flies, u)), [[flies.id, nameOf('rogue_3_relic_fight_30')]]);
+  assert.deepEqual(shots(() => b.kill(u, null)), [[u.id, nameOf('rogue_2_relic_fight_147')]]);
+  done();
+});
+
+test('“聚焦” / 垂降劫掠装置: on the enemy picked at the redeployment; 垂降劫掠装置\'s other one on each enemy struck', () => {
+  for (const [id, delay] of [['rogue_1_relic_n16', 0.667], ['rogue_6_relic_artifact_6', 0.2]]) {
+    const { b, ops, foe, later, shots, done } = field(id), u = ops[0], foes = [foe(13, 5), foe(13, 6), foe(14, 6)], ids = foes.map((e) => e.id).sort();
+    later(0.1);
+    b.kill(u, null);
+    const now = shots(() => assert.ok(b.redeploy(u))), casts = id === 'rogue_1_relic_n16' ? ONCE[id].map(([n]) => n) : [nameOf(id)];
+    assert.deepEqual(now.map((x) => x[1]), casts);
+    assert.ok(ids.includes(now[0][0]) && now.every((x) => x[0] === now[0][0]), 'one enemy');
+    const struck = shots(() => later(delay + 0.1));
+    assert.deepEqual(struck.sort(), id === 'rogue_1_relic_n16' ? [] : ids.map((i) => [i, nameOf(id, 1)]).sort(), id);
+    done();
+  }
+});
+
+test('“奉献” / 扼喉之手: on the enemy its damage goes to', () => {
+  const { b, ops, foe, later, shots, done } = field('rogue_3_relic_fight_2', 'rogue_2_relic_fight_82');
+  const r = ops.find(ranged), k = ops.find(melee), at = r.rangeKeys[r.rangeKeys.length - 1], e = foe(Math.floor(at / COLS), at % COLS, FLYER);
+  later(0.1);
+  assert.deepEqual(shots(() => { for (const u of [k, r]) b.emit('attack', { attacker: u, targets: [u], isSkill: false, spell: 0 }); }), [[e.id, nameOf('rogue_3_relic_fight_2')]]);
+  e.hp = e.s.maxHp * 0.1;
+  assert.deepEqual(shots(() => b.dealDamage(r, e, { amount: 1, type: 'true', canDodge: false })), [[e.id, nameOf('rogue_2_relic_fight_82')]]);
+  assert.ok(!e.alive);
+  done();
+});
+
+test('the layer draws each on its unit, one that has just left too', async () => {
+  const fetch0 = globalThis.fetch, all = Object.values(ONCE).flat(), bundles = {};
+  for (const [n, b] of all) (bundles[b] ||= new Set()).add(n);
+  const of = (...bs) => ({ bundles: Object.fromEntries(bs.map((b) => [b, [...bundles[b]]])) });
+  const files = { '/assets/local/fx/index.json': of('relic', 'rogue'), '/assets/local/fx/enemy-index.json': of('bslime') };
+  globalThis.fetch = async (url) => (files[url] ? { ok: true, json: async () => files[url] } : { ok: false, json: async () => null });
+  try {
+    const seen = [], L = createFxLayer({ host: null, above: null, quality: () => 'high', dry: true, trace: (p) => { if (p.tag === 'tplfx') seen.push(`${p.names.join('+')} on ${p.on}`); } });
+    await new Promise((r) => { setTimeout(r, 10); });
+    const view = (id, alive) => [id, { id, info: { id, side: 'enemy' }, isEnemy: true, x: 1, y: 1, z: 0, alive, facing: 1 }], views = new Map([view(7, true), view(8, false)]);
+    const names = [...new Set(all.map(([n]) => n))];
+    for (const n of names) for (const id of [7, 8]) L.onEvent(['tplfx', id, n, null], views);
+    await new Promise((r) => { setImmediate(r); });
+    assert.deepEqual(seen.sort(), names.flatMap((n) => [`${n} on 7`, `${n} on 8`]).sort());
+  } finally { globalThis.fetch = fetch0; }
+});
+
+test('every effect of a moment is extracted and ends by itself', { skip: !existsSync(INDEX) && 'no extracted effects' }, () => {
+  for (const [id, list] of Object.entries(ONCE)) {
+    assert.ok(ascensionRelic(id), id);
+    for (const [n, b] of list) assert.ok(JSON.parse(readFileSync(new URL(`${b}/${n}.json`, INDEX), 'utf8')).duration > 0, n);
+  }
 });

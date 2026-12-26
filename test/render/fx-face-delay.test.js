@@ -172,7 +172,9 @@ test('卫戍协议 template effects: the sim\'s [\'tplfx\', target | null, key, 
   assert.match(body, /const r = tplPrefab\(e\[2\]\);\n\s+if \(!r\) return;/, 'not extracted: nothing');
   assert.match(body, /if \(e\[1\] == null\)/, 'no target: a screen-position effect');
   assert.match(body, /if \(!tgt\) return;/);
-  assert.match(body, /if \(tgt\.alive === false \|\| tgt\.remove\) \{/, 'a unit leaving in the same moment: where it stood');
+  assert.match(body, /const left = tgt\.alive === false \|\| !!tgt\.remove,/);
+  assert.match(body, /if \(left\) l\.view = null;/, 'a unit leaving in the same moment: where it stood');
+  assert.match(body, /else if \(!l\.inst\.def\?\.face\?\.hold\) l\.on = undefined;/, 'only what its unit holds ends with it (docs/rules/fx.md 「한 번 뜨는 열 장」)');
   assert.match(SRC, /const TPL_BUNDLES = \['bond', 'map', 'common', 'buff'\];/);
 });
 

@@ -1166,7 +1166,7 @@
   에기르 맹약 `bond_aegir_eat_01`, 증원·M3 고치 갑옷·골리앗 투구·증기의 마음 `map_act1autochess_reinforce_02`, 쉐라그 맹약 `map_snow_left_2_right`(화면 위치), 시라쿠사 맹약
   `common_071_bond_siracusa_hit_01`(ON_OUTPUT_DAMAGE, 적에게).
 - sim이 그 순간 상태 이벤트 `['tplfx', 대상 id | null, 프리팹 키, 출처 id | null]`을 낸다(`docs/SIM.md` 이벤트 표). → `fxgame.js tplFx`: 추출 목록에서 이름으로 찾고(대소문자 무시,
-  `bond`·`map`·`common`·`buff` 번들 먼저), 대상이 있으면 그 유닛에 붙여 따라가고(프리팹 `_spawnLocation`, 대상 사망 때 끔; 같은 순간 사라지는 유닛 — 에기르 맹약에 먹힌
+  `bond`·`map`·`common`·`buff` 번들 먼저), 대상이 있으면 그 유닛에 붙여(프리팹 `_spawnLocation`; 유닛이 쥔 것만 따라가고 대상 사망 때 끔 — 2026-12-27, 「한 번 뜨는 열 장」; 같은 순간 사라지는 유닛 — 에기르 맹약에 먹힌
   오퍼레이터 — 은 그 자리에), 대상이 null이면 화면 가운데가 땅에 닿는 점에(2026-11-17 공식 클라에서 확인: `CreateEffectAtScreenPos`는 화면
   너비 × `_screenWidthRatio`·높이 × `_screenheightRatio`를 `Map.GetMapPosByScreenPos`로 맵 위치로 바꿔 높이 0·출처 없이 만든다; 위수 협의 템플릿에서 이
   노드는 쉐라그 맹약 하나, 0.5·0.5 — `fxgame.js fieldMiddle`이 카메라의 화면 중심을 땅으로 되돌리고, 프레임이 카메라를 주기 전엔 필드 가운데). 방향은 대상의 그려진 좌우(`efacing`) — 공식(2026-11-17
@@ -5482,7 +5482,7 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 
 ## 임계 유물의 이펙트 (2026-12-26, 관리자 결정 2026-12-26)
 
-공식 위수 협의에는 유물이 없다. 임계 유물(sim.md 「임계의 유물」)이 전투에서 띄우는 그림은 통합전략의 같은 소장품이 띄우는 것이고, 원본에 이펙트가 없는 유물(무용수 인형 포함)은 비워 둔다. 여러 유닛에 계속 도는 것도 휴대폰에서 줄이지 않고 원본대로 유닛마다 그린다. 이펙트가 있는 24장 가운데 지금 그리는 것은 배치된 내내 도는 다섯 장이다. 나머지 19장의 프리팹은 뽑아 두었고 아직 잇지 않았다.
+공식 위수 협의에는 유물이 없다. 임계 유물(sim.md 「임계의 유물」)이 전투에서 띄우는 그림은 통합전략의 같은 소장품이 띄우는 것이고, 원본에 이펙트가 없는 유물(무용수 인형 포함)은 비워 둔다. 여러 유닛에 계속 도는 것도 휴대폰에서 줄이지 않고 원본대로 유닛마다 그린다. 이펙트가 있는 24장 가운데 지금 그리는 것은 배치된 내내 도는 다섯 장(아래 표)과 그 순간 한 번 뜨는 열 장(「한 번 뜨는 열 장」)이다. 버프가 있는 동안 도는 나머지 아홉 장의 프리팹은 뽑아 두었고 아직 잇지 않았다.
 
 | 유물 | 프리팹 | 누구에게 | 원본의 길 (공식 클라에서 확인) |
 |---|---|---|---|
@@ -5499,6 +5499,24 @@ CN 11-08 갱신으로 바뀐 이펙트 번들 중 우리 추출물(EN)이 있는
 - 전투를 만들 때 붙이면 안 된다: 화면은 전투를 보이기 시작할 때 그때까지 쌓인 사건을 버린다(`public/js/battle/runner.js show`). 그래서 첫 배치부터 붙인다. 진행 중인 전장을 도중에 열면(관전·재접속) 이미 붙은 상태의 이펙트는 이 다섯도 다른 상태처럼 안 나온다.
 - 프리팹 23개(`rogue` 15, `relic` 8)는 EN 클라 `battle/prefabs/effects/rogue.ab`·`relic.ab`에서 뽑았다(`fx_extract.py --bundle rogue --bundle relic --prefab …`).
 - 재발 방지: `test/render/relic-fx.test.js`(실제 매치 경로: 한 명·쓰러짐·재배치·499/500마리·두 사람의 보스 전장, 추출물; 전투를 만들 때 붙이면 실패). [화면 미확인]
+
+### 한 번 뜨는 열 장 (2026-12-27, 공식 클라에서 확인)
+
+| 유물 | 프리팹 | 언제·어디에 | 원본의 길 |
+|---|---|---|---|
+| 마리오네트 `rogue_1_relic_q24`·'동심 저격 인형' `rogue_1_relic_q25` | `relic_1_q20_attack_01_hit` | 기절·빙결·속박된 적의 몸에, 1초마다의 피해 뒤. 취소된 피해(무적·회피·보호막이 다 막음)에는 없음. 두 장이면 둘 | `periodic_damage[stun&frozen&unmovable]`의 피해 노드 다음 `CreateEffect` |
+| 넝쿨 포격수 `rogue_3_relic_fight_30` | `rogue_3_relic_fight_30` | 쓰러진 공중 적의 자리(나는 높이)에 하나, 주변에 적이 없어도. 우리 효과가 발동할 때만(주인의 유닛이 쓰러뜨림) | 같은 이름 템플릿 ON_OWNER_KILLED의 `CreateEffect`(누가 쓰러뜨렸든) |
+| 목 조르는 손 `rogue_2_relic_fight_82` | `relic_1_p51_attack_01_hit` | 즉사하는 적의 몸에 | `rogue_2_extra_damage[pure]`가 거는 버프 `pure_damage`의 `overrideEffectKey`, IMMEDIATELY → 곧바로 `FinishMe` |
+| '헌신' `rogue_3_relic_fight_2` | `rogue_3_relic_fight_2_hit` | 덤 피해를 받는 적의 몸에 | `rogue_3_extraDamage[afterAttack]`가 거는 버프의 `overrideEffectKey`, LIMITED 0.5초 |
+| '초점' `rogue_1_relic_n16` | `relic_1_n16_attack_01_start`·`relic_1_n16_attack_01_range` | 고른 적에게, 배치 때 둘 다(피해는 0.667초 뒤) | 능력 `rogue_1_random_damage_on_born`의 `_castTargetEffects`(ON_CAST_START) |
+| 강하 약탈 장치 `rogue_6_relic_artifact_6` | `rogue_6_relic_artifact_6_start`·`rogue_6_relic_artifact_6_hit` | start는 고른 적의 칸 바닥에 배치 때, hit은 0.2초 뒤 **맞은 적마다** | 능력의 `_castTargetEffects` / `AOEDamage` `_hitEffectKey`: 대상마다 피해를 준 뒤 결과를 안 보고 만듦 |
+| '글로리 팩' `rogue_2_relic_fight_147` | `bslime_die_01_start` | 쓰러진 아군의 자리에 하나(맞은 적은 공용 기절) | 투사체 `projectile_rogue_2_boom`의 `_effectsToTargetWhenStart` |
+| '미니 그란파로' `rogue_2_relic_fight_125` | `relic_1_sp06_attack_01_range` | 방어 포인트에 들어간 그 적의 자리 바닥에 하나(맞은 적마다가 아님) | `stun_on_reach_exit` ON_OWNER_REACH_EXIT의 `CreateEffect`(BUFF_OWNER) |
+| '더 샤드의 기억' `rogue_2_relic_fight_126` | `relic_1_sp07_attack_01_range` | 〃 | `damage_on_reach_exit`, 〃 |
+
+- **길**: `server/sim/content/relics.js`가 그 순간 `tplfx` 사건(`content/support tplFx`, 위 「위수 협의 템플릿 이펙트」)을 낸다. 버프의 제 이펙트(`overrideEffectKey`)는 피해보다 먼저, 피해 노드 다음의 `CreateEffect`는 피해 뒤에 낸다. 피해·난수·차례는 그대로다. 피해의 `moment`는 오퍼레이터의 키트 계획으로 찾는 길이라 쓰지 않는다.
+- 이 때문에 `fxgame.js tplFx`를 고침(맹약·장비의 템플릿 이펙트도 같음): ① 같은 순간 떠난 유닛에게는 프리팹의 `_spawnLocation` 점(몸·발·나는 높이)에 놓는다(전에는 늘 바닥). ② 유닛이 쥔 이펙트(`_holdByOwner`나 버프의 것)만 유닛이 쓰러질 때 끝나고 나머지는 그 자리에서 끝까지 돈다. ③ `_spawnLocation` 5 GROUND_CENTER는 떠 있는 유닛에게도 그 밑 바닥에 놓는다(`followed`; 모든 이펙트). 버프 수명은 `TPL_BUFF_S`(목 조르는 손 0, '헌신' 0.5).
+- 재발 방지: `test/render/relic-fx.test.js`(실제 매치 경로로 유물마다의 사건, 렌더 층, 추출물). [화면 미확인]
 
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 

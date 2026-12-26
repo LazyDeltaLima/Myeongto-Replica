@@ -11,6 +11,10 @@
 // the field, and in 联防 also the players whose leaks are fought: what a relic does to enemies follows the enemy's
 // `sourcePlayerId` there (maintainer decision 2026-12-23), so a holder may have no board on the field (`player` null).
 // Every relic of the table has a handler (test/content/ascension_relics.test.js).
+//
+// What its 集成战略 original shows (docs/rules/fx.md 「임계 유물의 이펙트」): an effect that stays, by a status (showsOn); one of a
+// moment, by the prefab's name (support tplFx) where the original's graph has it — before the damage for a buff's own
+// (overrideEffectKey), after it for a CreateEffect node behind the damage.
 
 import { ascensionRelic } from '../../../shared/ascensionRelics.js';
 import { atRootTile } from '../body.js';
@@ -19,7 +23,7 @@ import { BUFF_PRIO, COLS, FATAL_PRIO, TICK } from '../constants.js';
 import { MISS_PRIORITY, hasHp, isHpLoss, rollAttackMiss } from '../damage.js';
 import { hypot } from '../detmath.js';
 import { ENEMY_RECORD, PROF_BITS, absoluteRangeKeys, canTargetEnemy, missesGlobalBuffs } from '../targeting.js';
-import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf } from './support/index.js';
+import { N8, activeBondIds, bondLayers, bondMembers, directMods, isCoreBond, isGroundOp, isOp, onField, passiveBuff, playerOps, tierOf, tplFx } from './support/index.js';
 /** @import { HitEv, DamagedEv } from './support/index.js' */
 /** @import { Battle } from '../Battle.js' */
 /** @import { DamageInfo } from '../damage.js' */
@@ -407,7 +411,8 @@ const statusDamage = (battle, h) => onEnemies(battle, h, (e) => {
     interval: 1,
     onTick: () => {
       if (!hasStatus(e, 'stun', 'freeze', 'bind')) return;
-      battle.dealDamage(null, e, { amount: layeredDamage(battle, h), type: 'arts', sourceless: true, ignoreSelect: true, tags: ['dot', 'relic:doll'] });
+      // (a cancelled damage ends the graph before its CreateEffect)
+      if (battle.dealDamage(null, e, { amount: layeredDamage(battle, h), type: 'arts', sourceless: true, ignoreSelect: true, tags: ['dot', 'relic:doll'] }) > 0) tplFx(battle, e, 'relic_1_q20_attack_01_hit', e);
     },
   });
 });
@@ -447,13 +452,16 @@ function itsEnemies(battle, h) {
 }
 /**
  * `fn(enemy, battle, holding)` for every enemy on the field as one reaches the goal (an unharmful one does not count). The
- * selection is the enemies' own side's (the source is the enemy that left), so 隐匿 and 无法选中 hide nobody.
- * @param {(e: Unit, battle: Battle, h: Holding) => void} fn
+ * selection is the enemies' own side's (the source is the enemy that left), so 隐匿 and 无法选中 hide nobody. The effect
+ * `shows` is one, where the enemy reached the goal.
+ * @param {(e: Unit, battle: Battle, h: Holding) => void} fn @param {string} shows
  */
-const onGoal = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+const onGoal = (fn, shows) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   const its = itsEnemies(battle, h);
   battle.on('enemyLeak', ({ enemy }) => {
-    if (its.has(enemy)) for (const e of battle.enemies.filter((x) => x.alive && x.deployed && !x.hidden)) fn(e, battle, h);
+    if (!its.has(enemy)) return;
+    for (const e of battle.enemies.filter((x) => x.alive && x.deployed && !x.hidden)) fn(e, battle, h);
+    tplFx(battle, enemy, shows, enemy);
   });
 };
 /**
@@ -461,16 +469,21 @@ const onGoal = (fn) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) 
  * `_preDelay`) those `area(battle, unit, enemy, values)` around it take ATK × `values.atk`, 无来源 and 溅射.
  * @param {(u: Unit) => boolean} who @param {'phys' | 'arts'} type @param {number} delay
  * @param {(battle: Battle, u: Unit, e: Unit, v: Values) => Unit[]} area
+ * @param {string[]} casts the effects on the enemy picked, at once (`_castTargetEffects`, ON_CAST_START) @param {string} [hit] the one on each enemy struck (AOEDamage `_hitEffectKey`: made whatever the damage came to)
  */
-const deployStrike = (who, type, delay, area) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+const deployStrike = (who, type, delay, area, casts, hit) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
   battle.on('deploy', (/** @type {{ unit: Unit, initial?: boolean, back?: boolean }} */ { unit: u, initial, back }) => {
     if (initial || back || !who(u) || u.ownerId !== h.playerId) return;
     const foes = battle.enemies.filter((e) => e.alive && e.deployed && !e.hidden && canTargetEnemy(u, e, ANY));
     if (!foes.length) return;
     const e = battle.rng.pick(foes), seq = u.deploySeq, v = h.relic.values;
+    for (const name of casts) tplFx(battle, e, name, u);
     battle.after(delay, () => {
       if (!onField(u) || u.deploySeq !== seq || !e.alive || e.hidden) return;
-      for (const x of area(battle, u, e, v)) battle.dealDamage(u, x, { amount: u.s.atk * v.atk, type, isSplash: true, sourceless: true, tags: ['relic:deploy'] });
+      for (const x of area(battle, u, e, v)) {
+        battle.dealDamage(u, x, { amount: u.s.atk * v.atk, type, isSplash: true, sourceless: true, tags: ['relic:deploy'] });
+        if (hit) tplFx(battle, x, hit, u);
+      }
     });
   });
 };
@@ -869,8 +882,8 @@ export const BATTLE_RELICS = Object.freeze({
     });
   },
   // “小格兰法洛” / “碎片大厦的回忆”: the damage has no source (no_source_pure_damage_when_start)
-  rogue_2_relic_fight_125: onGoal((e, battle, h) => { battle.applyStatus(e, 'stun', { duration: h.relic.values.t }); }),
-  rogue_2_relic_fight_126: onGoal((e, battle, h) => { battle.dealDamage(null, e, { amount: layeredDamage(battle, h), type: 'true', canDodge: false, sourceless: true, ignoreSelect: true, tags: ['relic:goal'] }); }),
+  rogue_2_relic_fight_125: onGoal((e, battle, h) => { battle.applyStatus(e, 'stun', { duration: h.relic.values.t }); }, 'relic_1_sp06_attack_01_range'),
+  rogue_2_relic_fight_126: onGoal((e, battle, h) => { battle.dealDamage(null, e, { amount: layeredDamage(battle, h), type: 'true', canDodge: false, sourceless: true, ignoreSelect: true, tags: ['relic:goal'] }); }, 'relic_1_sp07_attack_01_range'),
   rogue_1_relic_q24: statusDamage, rogue_1_relic_q25: statusDamage,
   // 藤蔓炮手: of the unit that knocked it out, the holder's; the enemies nothing can select or hurt are left out
   rogue_3_relic_fight_30: (battle, h) => {
@@ -880,20 +893,23 @@ export const BATTLE_RELICS = Object.freeze({
       for (const e of battle.foesInRadius(unit.x, unit.y, v.radius)) {
         if (e !== unit && e.side === 'enemy') battle.dealDamage(killer, e, { amount: killer.s.atk * v.atk, type: 'phys', isSplash: true, sourceless: true, tags: ['relic:burst'] });
       }
+      tplFx(battle, unit, 'rogue_3_relic_fight_30', unit); // where it fell, nobody around it too
     });
   },
   // “聚焦”: a circle around the enemy (AOEDamage `range_radius`) / 垂降劫掠装置: its tile and the 8 around (`_rangeId` x-4); the
   // redeploy time is a factor of its own (char_attribute_final_scaler)
-  rogue_1_relic_n16: deployStrike(isUnit, 'arts', 0.667, (battle, u, e, v) => battle.foesInRadius(e.x, e.y, v.radius)),
+  rogue_1_relic_n16: deployStrike(isUnit, 'arts', 0.667, (battle, u, e, v) => battle.foesInRadius(e.x, e.y, v.radius), ['relic_1_n16_attack_01_start', 'relic_1_n16_attack_01_range']),
   rogue_6_relic_artifact_6(battle, h) {
     allOps((v) => ({ redeployMul: 1 - v.redeploy }))(battle, h);
-    deployStrike(isOp, 'phys', 0.2, (b, u, e) => b.enemiesInKeys(absoluteRangeKeys([[0, 0], ...N8], Math.round(e.y), Math.round(e.x), u.dir), u, ANY))(battle, h);
+    deployStrike(isOp, 'phys', 0.2, (b, u, e) => b.enemiesInKeys(absoluteRangeKeys([[0, 0], ...N8], Math.round(e.y), Math.round(e.x), u.dir), u, ANY),
+      ['rogue_6_relic_artifact_6_start'], 'rogue_6_relic_artifact_6_hit')(battle, h);
   },
   // “荣耀套餐”: every exit that is a death, a summon's too (its fall into its 战术点形态 is none); the explosion is the circle of its projectile against the
   // enemies' colliders (projectile_rogue_2_boom), on the unit's tile
   rogue_2_relic_fight_147(battle, h) {
     battle.on('death', ({ unit: u, reason, dying }) => {
       if (!isUnit(u) || u.ownerId !== h.playerId || !isDeath({ reason, dying }) || waitsOnTile(u)) return;
+      tplFx(battle, u, 'bslime_die_01_start', u); // the projectile's `_effectsToTargetWhenStart`
       for (const e of battle.foesInColliderRadius(u.tileC, u.tileR, h.relic.values.radius)) if (e.side === 'enemy') battle.applyStatus(e, 'stun', { duration: h.relic.values.t, source: u });
     }, { priority: AFTER_KIT });
   },
@@ -902,7 +918,10 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('attack', ({ attacker: u }) => {
       if (!isRangedOp(u) || u.ownerId !== h.playerId || !onField(u)) return;
       const foes = battle.enemiesInKeys(u.rangeKeys, u, ANY);
-      if (foes.length) battle.dealDamage(u, battle.rng.pick(foes), { amount: u.s.atk * h.relic.values.atk, type: 'arts', sourceless: true, tags: ['addition', 'relic:devotion'] });
+      if (!foes.length) return;
+      const e = battle.rng.pick(foes);
+      tplFx(battle, e, 'rogue_3_relic_fight_2_hit', u); // of the buff whose start deals the damage
+      battle.dealDamage(u, e, { amount: u.s.atk * h.relic.values.atk, type: 'arts', sourceless: true, tags: ['addition', 'relic:devotion'] });
     });
   },
   // 扼喉之手: the HP after any damage of the operator's (ON_AFTER_OUTPUT_DAMAGE, no filter); a stopped hit has none. The leaders
@@ -911,6 +930,7 @@ export const BATTLE_RELICS = Object.freeze({
     battle.on('damaged', ({ source: u, target: e, amount, dmg }) => {
       if (!u || !isRangedOp(u) || u.ownerId !== h.playerId || e.side !== 'enemy' || !(amount > 0) || !dmg || dmg.type === 'element' || isHpLoss(dmg)) return;
       if (isLeader(e) || e.s.flags.hitCount || e.s.flags.hitCountArts || !hasHp(e) || e.hpRatio >= h.relic.values.hp) return;
+      tplFx(battle, e, 'relic_1_p51_attack_01_hit', u); // of the buff whose start deals the damage
       battle.dealDamage(u, e, { amount: EXECUTION, type: 'true', canDodge: false, sourceless: true, tags: ['execute', 'relic:execute'] });
     });
   },

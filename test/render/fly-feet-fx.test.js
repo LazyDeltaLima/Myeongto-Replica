@@ -12,8 +12,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
 
-test('lifted(): the feet point of a liftoff operator, a flying unit or any body off the ground is its hover height', () => {
+test('lifted(): the feet point of a liftoff operator, a flying unit or any body off the ground is its hover height, 5 GROUND_CENTER the ground under it', () => {
   const at = SRC.indexOf('function followed(v, def, buff)');
   const body = SRC.slice(at, SRC.indexOf('\n  }\n', at));
-  assert.match(body, /if \(v && \(v\.liftoff \|\| v\.flying \|\| v\.hover\)\) \{\n\s+return \{\n\s+get x\(\) \{ return ex\(v\) \+ fdx\(\); \}, get y\(\) \{ return ey\(v\) \+ fdy\(\); \}, get z\(\) \{ return \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\) \+ fdz\(\); \}/);
+  assert.match(body, /if \(v && spawn !== 5 && \(v\.liftoff \|\| v\.flying \|\| v\.hover\)\) \{\n\s+return \{\n\s+get x\(\) \{ return ex\(v\) \+ fdx\(\); \}, get y\(\) \{ return ey\(v\) \+ fdy\(\); \}, get z\(\) \{ return \(v\.z \|\| 0\) \+ \(v\.hover \|\| 0\) \+ fdz\(\); \}/);
 });

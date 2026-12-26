@@ -1604,7 +1604,7 @@ Unknown subprofessions fall back to the profession default (test `professions.te
   enemy `by`'s binding names on each, held to the battle's end; `fieldMeta()` `tileBind` lists every tile so far for a view entering later;
   `extra.form` = the unit's model form from then on — an enemy's `content/enemies/helpers.js setForm`, a 傀儡师's 替身 — `shared/protocol.js fxForm`),
   `['layer', playerId, bondId, n]` (n = the layers actually added, capped at 999), `['bounty', playerId, coins]`,
-  `['tplfx', targetId | null, effectKey, sourceId | null]` (a 卫戍协议 bond / equipment / band template effect: the client buff
+  `['tplfx', targetId | null, effectKey, sourceId | null]` (a 卫戍协议 bond / equipment / band template effect, or one a 临界 relic's 集成战略 original makes at that moment: the client buff
   template node `CreateEffect` — on `targetId`, from `sourceId` (null: the buff's source is no unit) — or `CreateEffectAtScreenPos`
   (`targetId` null: the screen centre), once, at the moment the node runs; `effectKey` = the official effect prefab key; display
   only, `content/support tplFx`): `bond_laterano_reload_01` 拉特兰桥夹's refill (acarm057 ON_AFTER_ATTACK, only when it refills);

@@ -2515,7 +2515,8 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
       // come down from there onto her tile (docs/rules/render.md 「이륙 높이」). (2026-10-21) A flying enemy's too (render/units.js
       // `flying`: UnitInfo motion FLY or the snapshot's UF.FLYING, drawn `hover` up): its feet effects stayed on the road under it.
       // (2026-12-15) Any body drawn off the ground (`hover`: an enemy's prefab height — 吉祥物 −0.3 — or a levitation's rise)
-      if (v && (v.liftoff || v.flying || v.hover)) {
+      // (2026-12-27) but the ground under it for 5 GROUND_CENTER (the tile's height, official client)
+      if (v && spawn !== 5 && (v.liftoff || v.flying || v.hover)) {
         return {
           get x() { return ex(v) + fdx(); }, get y() { return ey(v) + fdy(); }, get z() { return (v.z || 0) + (v.hover || 0) + fdz(); },
           get alive() { return v.alive; }, get remove() { return v.remove; }, id: v.id, info: v.info,
@@ -3872,23 +3873,27 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
     // direction option off, so BattleController.CreateEffect(key, target, source) plays it with the target's faceTo — an
     // operator's face vector, which an attack turns to its target; an enemy's drawn side here)
     const to = tgt.face?.to, dir = to && (Number(to.x) || Number(to.y)) ? { x: Number(to.x) || 0, y: Number(to.y) || 0 } : null;
-    // a unit leaving in the same moment (에기르 맹약's devoured operator): where it stood, not followed
-    if (tgt.alive === false || tgt.remove) {
-      spawn(r[0], r[1], { x: Number(tgt.x), y: Number(tgt.y), z: Number(tgt.z) || 0 }, { owner: null, buff: false, tag: 'tplfx' }, { over: true, facing: efacing(tgt), dir });
-      return;
-    }
-    // on its target (followed, at its prefab's _spawnLocation), ended with it
-    const t0 = clockS, life = TPL_BUFF_S[String(e[2]).toLowerCase()];
-    const p = spawn(r[0], r[1], tgt, { owner: null, buff: false, on: tgt.id ?? e[1], tag: 'tplfx' }, { over: true, facing: efacing(tgt), dir });
-    if (life > 0) p.then((l) => { if (l) zoneEnd(l, Math.max(clockS, t0 + life), true); });
+    // on its target (followed, at its prefab's _spawnLocation), ended with it; on a unit leaving in the same moment (에기르
+    // 맹약's devoured operator, an enemy at the goal or knocked out): at that point of it as it stood, not followed
+    const left = tgt.alive === false || !!tgt.remove, t0 = clockS, life = TPL_BUFF_S[String(e[2]).toLowerCase()];
+    const p = spawn(r[0], r[1], tgt, { owner: null, buff: false, ...(left ? null : { on: tgt.id ?? e[1] }), tag: 'tplfx' }, { over: true, facing: efacing(tgt), dir });
+    p.then((l) => {
+      if (!l) return;
+      if (left) l.view = null;
+      if (life != null) zoneEnd(l, Math.max(clockS, t0 + life), true);
+      // 2026-12-27 (official client): only what its unit holds ends with it (`Entity.ClearHoldEffects`): a buff's own effect,
+      // or a prefab's `_holdByOwner`; any other plays on where it was made
+      else if (!l.inst.def?.face?.hold) l.on = undefined;
+    });
   }
   // A template effect that is a buff's own (`overrideEffectKey`), not a CreateEffect node: it lasts the buff, then
   // Effect.FinishMe — gone its prefab's `_delayToFinish` later (def.finish). 2026-10-31: 카시미어 맹약 [ex] 파동, the AOEDamage
   // `_buffs` [ex_damage_effect] (LIMITED 0.5 s, buff template; official client) — it played its whole 2.83 s prefab before.
   // 2026-11-11 (묶음 fx-B): 规程's 不退者卫护系统 — act3autochess_equip_acarm148_global_buff[effect] (overrideEffectKey
   // trap_acarm148_buff, LIMITED durationKey attract_duration: 3 on every item that carries it, test/render/season-equip-fx).
+  // 2026-12-27: the 临界 relics “奉献” rogue_3_extraDamage[magic] (LIMITED 0.5) and 扼喉之手 pure_damage (IMMEDIATELY: ended as it starts).
   /** @type {Readonly<Record<string, number>>} */
-  const TPL_BUFF_S = { common_071_bond_kazimierz_hit_01_new: 0.5, trap_acarm148_buff: 3 };
+  const TPL_BUFF_S = { common_071_bond_kazimierz_hit_01_new: 0.5, trap_acarm148_buff: 3, rogue_3_relic_fight_2_hit: 0.5, relic_1_p51_attack_01_hit: 0 };
   // A 护盾 layer blocking a hit (sim damage.js absorbShields → fx 'parry' {id, buff}): the client's BlockDamage.Execute
   // plays the buff blackboard's `effect` (GetStringOrDefault, the node's
   // _specifyBlockEffect the default) on the holder, else common_buff_parry_01. Empty in archet_t_2, kalts2_t_2[shield],
