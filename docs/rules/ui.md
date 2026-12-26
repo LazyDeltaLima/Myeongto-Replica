@@ -840,7 +840,7 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
 
 **크기 단위 (관리자 결정 2026-10-07 「제시한 기준대로」)**: 공식 유닛 HUD는 화면 공간 캔버스라 카메라·원근과 상관없이 같은 크기다 —
 캡처에서 앞뒤 줄(칸 간격 168 / 177 px)의 바가 모두 128~129 px = 프리팹 125단위 × 2000/1920. → 1단위 = `min(폭/1920, 높이/1080)` CSS px
-(`hud-bars.js hudUnit`; 16:9가 아닌 화면의 맞춤 방식은 CanvasScaler 값을 못 찾아 [추정]). 해상도에 비례: 1280×720 83px, 1920×1080 125px, 4K 250px.
+(`hud-bars.js hudUnit`; 16:9보다 넓으면 높이에, 좁으면 폭에 맞추는 것은 공식 클라에서 확인 2026-12-27 — `UICanvasScalerHelper.UpdateScalerFitMode`, 기준 1920×1080). 해상도에 비례: 1280×720 83px, 1920×1080 125px, 4K 250px.
 예전 바는 칸 크기 × 0.64(24~96px 제한)라 뒷줄이 작고 4K에서 공식의 약 40 %였다.
 
 **① 아군 바** (`AllyBars`, 아군 = 오퍼레이터·소환물):
@@ -999,9 +999,14 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
 - 거대 보스(관리자 제보): 보스 프리팹에 `_bossHudScale`이 있는 적(`EnemyGiantBoss`)은 `battle/[pack]common.ab`의
   `panel_enemy_boss_info`를 쓴다 — HP 798×10 × x 배율(胄·管·阿利斯泰尔·萨米的意志 0.35, 昆图斯 0.765; 관 캡처 ≈281 × 9.3단위 ✓) `#ff2b2b` α.8,
   흰 α.7 잔상, 검정 α.39 딱딱한 받침(800×12 — 캡처 14의 SP 바 둘레 검은 테가 이것)과 흰 α.39 테(`sprite_enemy_boss_hp_bg` 9-slice 816×28: 회색 가운데 위아래에
-  어두운 선; 테두리도 가로 배율로 눌림), SP(`default_sp_slider` 798×8 `#cab2d4` α.8, 받침 800×12, 테 816×24)는 HP 중심 16.3 아래 [캡처 8], 문양 `sprite_enemy_boss_hud_large` 폭 ≈39단위([캡처 8·10]),
-  맞을 때 빛(`hit_effect` = `sprite_bar_glow` 9-slice 818×31 `#ff0000` α.78 — 관리자 결정, 0.35초 사라짐 [추정·화면]). 중심 = 보스 발 [추정·미조사: 배치 규칙을 아직 안 읽음,
-  캡처에서 발 근처], `_bossHudOffset`만큼 타일 단위로 옮김 [추정·화면: 단위 — 공식 녹화와 대조 전](萨米的意志 위 1.4, 昆图斯 위 1.02, 管 II 오른쪽 1.4). 값은 enemies.json `giantBoss`(프리팹 뿌리가 `EnemyGiantBoss`인 적 전부를 `enemy_bindings.py`가 읽음, 2026-11-20 — 그전 손 표 `GIANT_BOSS`에는 규정의 기계·고치가 빠져 있었다; sim.md 「거대 보스」).
+  어두운 선; 테두리도 가로 배율로 눌림), SP(`default_sp_slider` 798×8 `#cab2d4` α.8, 받침 800×12, 테 816×24)는 HP 중심 15 아래, 문양은 `avatar_small` = `sprite_enemy_boss_hud_large` 59×67 × 1.5(가로로 안 눌림, HP 중심 11.6 아래 — 2026-12-27, 프리팹 값; 전의 16.3·폭 39는 캡처에서 그림의 진한 부분만 잰 값),
+  맞을 때 빛(`hit_effect` = `sprite_bar_glow` 9-slice 818×31 `#ff0000` α.78 — 관리자 결정, 0.35초 사라짐 [추정·화면]). 자리는 아래 「거대 보스 패널의 자리」. 값은 enemies.json `giantBoss`(프리팹 뿌리가 `EnemyGiantBoss`인 적 전부를 `enemy_bindings.py`가 읽음, 2026-11-20 — 그전 손 표 `GIANT_BOSS`에는 규정의 기계·고치가 빠져 있었다; sim.md 「거대 보스」).
+- **거대 보스 패널의 자리**(2026-12-27, 공식 클라에서 확인 — `UIEnemyGiantBossInfoPanel.Attach`·`_DoAttach`, `UIFollower`, 프리팹 `panel_enemy_boss_info`): 패널의 위 가운데(피벗 (0.5, 1), 높이 200)가
+  보스의 유닛 점(`uiPoint` — 프리팹에서 비어 자기 transform)을 따라가고, 거기에 `_bossHudOffset`을 **UI 카메라의 월드 단위**로 더한다(`ui_camera` 직교 크기 5.4 → 화면 높이 = 10.8, 곧 1 = 1080 높이에서 100단위.
+  타일이 아니다). 패널 안에서 HP 바는 가운데 위 15라 유닛 점 **아래 85**, SP는 아래 100, 원소 링(`ep_slider`, ×1.8)은 아래 135단위. '사미의 의지' 위 1.4(HP 바가 점 위 55단위), 쿠인투스 위 1.02, 관 II 오른쪽 1.4.
+  `_lockHudPosition`이 켜진 보스만 화면에 고정되는데 이 모드에는 없다. 전에는 HP 바 중심을 발에 두고 타일 단위로 옮겼다. 공식 CN 규정 보스전 화면(1920×1080)의 바는 왼쪽 끝 1585.8·중심 y 522.5 px, 이 규칙(그 화면의
+  UI 배율 0.965)으로는 1585.3·524 px. 그 화면의 보스 몸은 이펙트에 가려 못 알아봤고, 위 1.4·폭 0.35가 맞는 보스가 '사미의 의지'뿐이라 그 보스로 봤다 [추정·화면]. 구현 `hud-bars.js uiWorldPx`·`GIANT_BAR`·`GIANT_EP`,
+  재발 방지: `test/local-patch-hud.test.js`
 - 圣堂剑士 탄약: HP 바 바로 아래 같은 폭에 아군과 같은 탄환 칸([추정] `enemy_bullet_bar` 105×7).
 - **보스 SP 바와 관·현의 공식 SP** (관리자 결정 2026-10-07 「공식과 같은 a안」): 공식은 쿨다운이 아니라 SP다(`enemy_database` spData: 管 INCREASE_WITH_TIME
   0/50 +1/s, 裂管之奏 spCost 50·cooldown 50·initCooldown 40; PRTS 「技力 0/50 自动回复 1.0 SP/s」; 阿利斯泰尔 maxSp 25; 胄·萨米的意志·昆图斯·铳·卢西恩은 spData 없음

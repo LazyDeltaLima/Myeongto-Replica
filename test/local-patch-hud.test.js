@@ -232,6 +232,22 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
     ctx.lookupDef = (i) => E[i.defId] ?? null;
     return new UnitView(ctx, { id: 1, side: 'enemy', kind: 'enemy', tier: 3, x: 5, y: 12, maxHp: 1000, ...info }, {});
   };
+  test('the giant panel hangs from the unit point: HP 85 under it, moved by the offset in UI world units (not tiles)', () => {
+    const why = 'UIEnemyGiantBossInfoPanel follows the boss\'s unit point plus `_bossHudOffset` in UI camera units — docs/rules/ui.md 「전투 화면 UI」';
+    const at = (k, vp) => {
+      const ctx = fakeViewCtx(fake.P, { assets: null, cam, viewport: () => vp });
+      ctx.lookupDef = (i) => E[i.defId] ?? null;
+      const v = new UnitView(ctx, { id: 1, side: 'enemy', kind: 'enemy', tier: 3, x: 5, y: 12, maxHp: 1000, defId: k, boss: true }, {});
+      { v.sync(sample({ hp: 1000 }), 0); v.update(1 / 60, cam(), 0); }
+      return { dx: v.lpBars.hp.position.x + 798 * v.lpBars.giant.sx * HB.hudUnit(vp) / 2 - v.hudPt.x, dy: v.lpBars.hp.position.y - v.hudPt.y };
+    };
+    const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, `${why} (${a}, ${b})`);
+    const hd = { width: 1920, height: 1080 }, tall = { width: 1440, height: 1080 };
+    let p = at('enemy_9013_acstmk', hd); near(p.dx, 0); near(p.dy, 85);
+    p = at('enemy_9033_acdeer', hd); near(p.dx, 0); near(p.dy, 85 - 140);
+    p = at('enemy_9021_acduml_2', hd); near(p.dx, 140); near(p.dy, 85);
+    p = at('enemy_9033_acdeer', tall); near(p.dy, 85 * 0.75 - 140); // narrower than 16:9 the canvas fits the width, the camera still shows 10.8 up and down
+  });
   test('kinds: a normal enemy, a boss, a 卫戍协议 giant boss (its record\'s `giantBoss`: the EnemyGiantBoss prefabs of both seasons)', () => {
     assert.equal(enemy({ defId: 'enemy_1007_slime' }).lpBars.kind, 'normal');
     assert.equal(enemy({ defId: 'enemy_1001_bigbo' }).lpBars.kind, 'boss', 'levelType BOSS in the waves (Enemy.get_isBoss)');
@@ -265,7 +281,7 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
     assert.ok(g.lpBars.root.visible, 'the giant boss panel always');
     assert.equal(g.lpBars.hp.tint, 0xff2b2b);
     assert.ok(Math.abs(g.lpBars.hp.width - 798 * 0.35 * u) < 1e-6, '279 units at 0.35');
-    assert.ok(Math.abs(g.lpBars.hp.position.y - g.screen.y) < 1e-6, 'centred on the feet');
+    assert.ok(Math.abs(g.lpBars.hp.position.y - (g.screen.y + 85 * u)) < 1e-6, '85 units under the unit point');
   });
 
   test('a hit flashes a giant boss bar; 圣堂剑士 bullets under its HP bar', () => {
@@ -293,7 +309,7 @@ describe('plates (sprite_bg 9-sliced: the core under the bars, the feather outsi
     assert.equal(o.scale.x, 2); assert.ok(Math.abs(o.width - 133.6) < 1e-9 && Math.abs(o.height - 24.32) < 1e-9);
     assert.ok(Math.abs(o.position.x - (1000 - 133.6)) < 1e-9);
   });
-  test('boss SP row under the HP bar (enemy_boss_sp_slider #ebc9ff) and the giant one (#cab2d4, 16.3 under)', () => {
+  test('boss SP row under the HP bar (enemy_boss_sp_slider #ebc9ff) and the giant one (#cab2d4, 15 under)', () => {
     const boss = new HB.EnemyBars(P(), new fake.P.Container(), 'boss');
     boss.update(1000, 500, 1, 100, 0, { hp: 1, ghost: 1, sp: 0.4 }, assets);
     assert.equal(boss.spRow.fill.tint, 0xebc9ff);
@@ -302,7 +318,7 @@ describe('plates (sprite_bg 9-sliced: the core under the bars, the feather outsi
     const giant = new HB.EnemyBars(P(), new fake.P.Container(), 'giant', { sx: 0.35, off: [0, 0] });
     giant.update(1000, 500, 1, 100, 0, { hp: 1, ghost: 1, sp: 0.2 }, assets);
     assert.equal(giant.spRow.fill.tint, 0xcab2d4);
-    assert.ok(Math.abs(giant.spRow.fill.position.y - giant.hp.position.y - 16.3) < 1e-9);
+    assert.ok(Math.abs(giant.spRow.fill.position.y - giant.hp.position.y - 15) < 1e-9);
     assert.ok(Math.abs(giant.spRow.fill.width - 798 * 0.35 * 0.2) < 1e-9);
     giant.update(1000, 500, 1, 100, 0, { hp: 1, ghost: 1, sp: null }, assets);
     assert.ok(!giant.spRow.fill.visible, 'no SP: no row');
@@ -405,6 +421,12 @@ describe('element ring (char_ep_slider / enemy_ep_slider)', () => {
     assert.equal(r.disc.tint, 0xe3531a); assert.equal(r.fill.mesh.tint, 0xd5d5d5); assert.equal(r.icon, undefined);
     r.update(assets, 'burn', 0, true, 0, 0, 1, 0.01);
     assert.ok(r.spread.visible && r.spread.tint === 0xe3531a, 'the burst spreads');
+  });
+  test('a giant boss: the ring of its panel, 135 units under the unit point and ×1.8, moved by the panel offset in UI world units', () => {
+    const r = new HB.ElementRing(P(), new fake.P.Container(), 'enemy');
+    r.giant = { sx: 0.35, off: [0, 1.4] };
+    assert.ok(r.update(assets, 'burn', 0.5, false, 1000, 500, 1, 0, 100), 'the ring drew');
+    assert.ok(Math.abs(r.root.position.y - (500 + 135 - 140)) < 1e-9); assert.ok(Math.abs(r.root.scale.x - 1.8) < 1e-9);
   });
 });
 

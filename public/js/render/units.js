@@ -88,7 +88,7 @@ import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手'
 import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
 import { TILE_STEALTH_FX } from './fxstatus.js'; // a tile's 隐匿 effect leaves the model's colour
 import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greyed, outlined picture left on its tile
-import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar } from './hud-bars.js'; // local patch: official battle HUD
+import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, uiWorldPx, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar } from './hud-bars.js'; // local patch: official battle HUD
 
 /** @type {(v: number, lo: number, hi: number) => number} */
 const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
@@ -175,6 +175,8 @@ export const DIR_STEP = Object.freeze({ UP: [0, 1], RIGHT: [1, 0], DOWN: [0, -1]
 /** CSS px per battle-HUD unit: the view's (hud-bars.js hudUnit) × the wide 联防 field's zoom (render/app.js updateHudZoom). */
 /** @param {ViewCtx} ctx */
 const hudU = (ctx) => hudUnit(ctx.viewport?.()) * (ctx.hudZoom?.() ?? 1);
+/** CSS px per world unit of the client's UI camera (a giant boss's panel offset), with the same zoom. @param {ViewCtx} ctx */
+const hudWorld = (ctx) => uiWorldPx(ctx.viewport?.()) * (ctx.hudZoom?.() ?? 1);
 /** A hand token stack's count (UnitView.setCount): the official token_cnt's face, size and colour; the outline is only
  *  for a server without the plate's art. */
 const COUNT_STYLE = Object.freeze({ fontFamily: '"Noto Sans SC", "Noto Sans KR", sans-serif', fontSize: 22, fontWeight: '500', fill: '#ffffff' });
@@ -3311,7 +3313,7 @@ export class UnitView {
       const g = this.maxHp > 0 ? clamp(this.ghostHp / this.maxHp, 0, 1) : 0;
       if (lp && this.isEnemy) {
         // (an enemy's SP is 圣堂剑士's bullets alone: sim/content/local-patch.js)
-        lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(hs.x, hs.y, hudU(this.ctx), s, dt,
+        lpBottom = /** @type {EnemyBars} */ (this.lpBars).update(hs.x, hs.y, hudU(this.ctx), hudWorld(this.ctx), dt,
           { hp: k, ghost: g, ammo: this.spMax > 0 ? [this.sp, this.spMax] : null, sp: this.bsp ? clamp(this.bsp[0] / this.bsp[1], 0, 1) : null }, this.ctx.assets);
       } else if (lp) {
         // the bullet bar whenever the sim lists it (b.snap `ammo`, sim local-hud.js bulletView): a running ammo skill, or a
@@ -3402,8 +3404,8 @@ export class UnitView {
       const want = showBars && !!this.el;
       // 2026-11-15: the row stands in only where the ring's art cannot come ('none'); while it loads, neither
       const art = want && !this._elRing ? epRingState(this.P, this.ctx.assets, side) : null;
-      if (art === 'ready') { this._elRing = new ElementRing(this.P, this.hud, side); this._elRing.anchor = /** @type {number} */ (this.hudAnchor); }
-      const ring = want && !!this._elRing && this._elRing.update(this.ctx.assets, /** @type {string} */ (this.el), this.elementLeft(), this.elementCooling(), hs.x, hs.y, u, dt);
+      if (art === 'ready') { this._elRing = new ElementRing(this.P, this.hud, side); this._elRing.anchor = /** @type {number} */ (this.hudAnchor); if (this.isEnemy) this._elRing.giant = /** @type {EnemyBars} */ (this.lpBars).giant; }
+      const ring = want && !!this._elRing && this._elRing.update(this.ctx.assets, /** @type {string} */ (this.el), this.elementLeft(), this.elementCooling(), hs.x, hs.y, u, dt, hudWorld(this.ctx));
       if (!ring && this._elRing) this._elRing.hide();
       this._updateElementBar(want && !ring && art !== 'loading', lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.x0 : hs.x - w / 2, lpBottom ? /** @type {{ box: BarBox }} */ (this.lpBars).box.w : w,
         lpBottom || hudAnchorY(hs.y, u, this.hudAnchor) + 59 * u, 7 * u, s, t);

@@ -63,11 +63,13 @@
 //     has `_bossHudScale`, maintainer: 「위수협의 모드에서만 넓게」): HP 798×10 × the prefab's x scale (0.35 → 279, CN capture 8 of
 //     假想敌：管 ≈ 281 × 9.3 units) #ff2b2b α.8 over the white α.7 loss, a black α.39 plate (800×12) and a white α.39 frame
 //     (sprite_enemy_boss_hp_bg, 9-sliced, 816×28: a grey α .76 core edged with dark lines); its SP (default_sp_slider
-//     798×8 #cab2d4 α.8, plate 800×12, frame 816×24) 16.3 under the HP bar's centre [캡처 8]; the emblem (sprite_enemy_boss_hud_large) behind its centre ≈ 39 units
-//     wide [캡처 8 / 10]; a hit flash (hit_effect: sprite_bar_glow, 9-sliced, 818×31, #ff0000 α.78 — maintainer decision 2026-10-07)
-//     fading over HIT_FLASH s [추정]. Its centre on the feet [추정 — the placement is native code; the captures show it at
-//     the boss's feet], moved by the prefab's `_bossHudOffset` in tiles [추정 단위] (萨米的意志 / 昆图斯 up 1.4 / 1.02, 管 II
-//     right 1.4).
+//     798×8 #cab2d4 α.8, plate 800×12, frame 816×24) 15 under the HP bar's centre; the emblem (`avatar_small`: sprite_enemy_boss_hud_large,
+//     59×67 × 1.5, not narrowed) behind it, its centre 11.6 lower; a hit flash (hit_effect: sprite_bar_glow, 9-sliced, 818×31,
+//     #ff0000 α.78 — maintainer decision 2026-10-07) fading over HIT_FLASH s [추정]. Its place (official client:
+//     UIEnemyGiantBossInfoPanel, UIFollower): the panel's top centre is on the boss's unit point, moved by the prefab's
+//     `_bossHudOffset` in the UI camera's world units (uiWorldPx: 100 units of a 1080-high canvas — not tiles), and the HP
+//     bar hangs 85 units under that (panel 200 high, hp_slider 15 over its middle). 萨米的意志 / 昆图斯 up 1.4 / 1.02, 管 II
+//     right 1.4 (docs/rules/ui.md 「거대 보스 패널의 자리」).
 //   Boss SP: the official enemy SP (enemy_database spData INCREASE_WITH_TIME — 管 0/50 +1/s, PRTS 「技力 0/50 自动回复」;
 //   阿利斯泰尔 25), b.snap `bsp` (server/sim/local-hud.js); only the bosses with SP show the bar (maintainer decision 2026-10-07).
 
@@ -91,6 +93,15 @@ export function hudUnit(vp) {
   const w = Number(vp?.width), h = Number(vp?.height);
   if (!(w > 0 && h > 0)) return 1;
   return Math.min(w / HUD_REF.w, h / HUD_REF.h);
+}
+
+/** World units the client's battle UI camera shows top to bottom (`ui_camera`, orthographic size 5.4). */
+export const UI_WORLD_H = 10.8;
+
+/** CSS px per world unit of the battle UI camera for a view `vp`: the unit of `_bossHudOffset`; 100 without one. @param {{ height?: unknown } | null} [vp] */
+export function uiWorldPx(vp) {
+  const h = Number(vp?.height);
+  return (h > 0 ? h : HUD_REF.h) / UI_WORLD_H;
 }
 
 /** Units from the unit's point up to `hud_unit`'s centre for a model that stands on its point (see header). */
@@ -171,7 +182,7 @@ export const RESPAWN_HUD = Object.freeze({ y: 105 * 1.25, size: 85 * 0.7 * 1.25,
  *   hard?: boolean, gapFactor?: number, emblem?: BarEmblem, sp?: BarSp, frame?: BarFrame, hit?: BarHit }} EnemyBarStyle
  */
 
-/** Enemy bars (see header), in HUD units; y: below hud_unit's centre (normal / boss) or from the feet (giant). @type {EnemyBarStyle} */
+/** Enemy bars (see header), in HUD units; y: below hud_unit's centre (normal / boss) or the unit's point (giant). @type {EnemyBarStyle} */
 export const ENEMY_BAR = Object.freeze({ w: 105, h: 7, y: 55.3, hp: 0xea4700, alpha: 0.7, plateAlpha: 0.5, grow: Object.freeze([8, 8.55]), gapFactor: 0.04 });
 /** @type {EnemyBarStyle} */
 export const BOSS_BAR = Object.freeze({
@@ -181,17 +192,19 @@ export const BOSS_BAR = Object.freeze({
 });
 /** @type {EnemyBarStyle} */
 export const GIANT_BAR = Object.freeze({
-  w: 798, h: 10, y: 0, hp: 0xff2b2b, alpha: 0.8, plateAlpha: 0.39, grow: Object.freeze([2, 2]), hard: true,
+  w: 798, h: 10, y: 85, hp: 0xff2b2b, alpha: 0.8, plateAlpha: 0.39, grow: Object.freeze([2, 2]), hard: true,
   frame: Object.freeze({ name: 'sprite_enemy_boss_hp_bg', grow: Object.freeze([18, 18]), alpha: 0.39, border: Object.freeze([11, 10, 11, 10]) }),
-  sp: Object.freeze({ h: 8, dy: 16.3, color: 0xcab2d4, alpha: 0.8, grow: Object.freeze([2, 4]), frameGrow: Object.freeze([18, 16]) }),
+  sp: Object.freeze({ h: 8, dy: 15, color: 0xcab2d4, alpha: 0.8, grow: Object.freeze([2, 4]), frameGrow: Object.freeze([18, 16]) }),
   hit: Object.freeze({ name: 'sprite_bar_glow', grow: Object.freeze([20, 21]), tint: 0xff0000, alpha: 0.78, border: Object.freeze([18, 12, 18, 12]) }),
-  emblem: Object.freeze({ name: 'sprite_enemy_boss_hud_large', w: 39, h: 39 * 67 / 59, dy: 2 }),
+  emblem: Object.freeze({ name: 'sprite_enemy_boss_hud_large', w: 59 * 1.5, h: 67 * 1.5, dy: 11.6 }),
 });
+/** A giant boss's element ring (the panel's own `ep_slider`): units under the unit's point (moved by the panel's offset too), scale. */
+export const GIANT_EP = Object.freeze({ y: 135, scale: 1.8 });
 /** Seconds a giant boss's hit flash fades over [추정]. */
 export const HIT_FLASH = 0.35;
 /**
  * The giant boss panel of an enemy record (data/enemies.json `giantBoss` { sx, off }: its prefab root is the client's
- * EnemyGiantBoss — `_bossHudScale.x` and `_bossHudOffset` in tiles, read by tools/local-extract/enemy_bindings.py), or null.
+ * EnemyGiantBoss — `_bossHudScale.x` and `_bossHudOffset` in UI world units (uiWorldPx), read by tools/local-extract/enemy_bindings.py), or null.
  * @typedef {{ sx: number, off: number[] }} GiantBoss
  * @param {{ giantBoss?: { sx?: unknown, off?: unknown } | null } | null | undefined} rec
  * @returns {GiantBoss | null}
@@ -453,19 +466,19 @@ export class EnemyBars {
   hit() { if (this.hitGlow) this.flash = HIT_FLASH; }
 
   /**
-   * Draw for feet at (x, y), `u` px per unit, `s` px per tile (the giant's tile offset), `dt` s; `hp` / `ghost` shares of
+   * Draw for the unit's point (x, y), `u` px per unit, `wu` px per UI world unit (the giant's offset: uiWorldPx), `dt` s; `hp` / `ghost` shares of
    * the max HP, `sp` a boss's SP share (null: none), `ammo` [left, max] (圣堂剑士); `assets` for the sprites.
-   * @param {number} x @param {number} y @param {number} u @param {number} s @param {number} dt
+   * @param {number} x @param {number} y @param {number} u @param {number} wu @param {number} dt
    * @param {{ hp: number, ghost: number, sp?: number | null, ammo?: readonly number[] | null }} bar
    * @param {HudAssets} assets
    */
-  update(x, y, u, s, dt, { hp, ghost, sp = null, ammo = null }, assets) {
+  update(x, y, u, wu, dt, { hp, ghost, sp = null, ammo = null }, assets) {
     const B = this.B;
     this.root.visible = true;
     const sx = this.giant ? this.giant.sx : 1;
     const w = B.w * sx * u, h = B.h * u;
     let cx = x, cy;
-    if (this.giant) { cx += this.giant.off[0] * s; cy = y - this.giant.off[1] * s + B.y * u; }
+    if (this.giant) { cx += this.giant.off[0] * wu; cy = y - this.giant.off[1] * wu + B.y * u; }
     else cy = hudAnchorY(y, u, this.anchor) + B.y * u;
     const x0 = cx - w / 2;
     const tex = (/** @type {string} */ n) => texOf(this.P, localUrl(assets, 'ui/battlecommon', n));
@@ -1017,6 +1030,8 @@ export class ElementRing {
   constructor(P, parent, side) {
     this.P = P; this.side = side;
     this.anchor = HUD_ANCHOR;
+    /** @type {GiantBoss | null} */
+    this.giant = null; // a giant boss's panel: the ring hangs there (GIANT_EP), not under hud_unit
     this.root = new P.Container();
     parent.addChild(this.root);
     const spr = () => { const s = new P.Sprite(P.Texture.EMPTY); s.anchor.set(0.5); this.root.addChild(s); return s; };
@@ -1041,14 +1056,16 @@ export class ElementRing {
    * Draw the gauge of element `el` (sim key) at value `k` 0..1 (elementLeft) for feet (x, y), `u` px per unit, `dt` s;
    * `cooling`: in its 爆发冷却 (a burst just started when it turns on).
    * @param {HudAssets} assets @param {string} el @param {number} k @param {boolean} cooling @param {number} x @param {number} y
-   * @param {number} u @param {number} dt
+   * @param {number} u @param {number} dt @param {number} [wu] px per UI world unit (uiWorldPx: the giant's offset)
    */
-  update(assets, el, k, cooling, x, y, u, dt) {
+  update(assets, el, k, cooling, x, y, u, dt, wu = 100 * u) {
     const E = EP[this.side], t = epTextures(this.P, assets, this.side);
     if (!t) { this.hide(); return false; }
     this.root.visible = true;
-    this.root.position.set(x, hudAnchorY(y, u, this.anchor) + E.y * u);
-    this.root.scale.set(E.scale * u);
+    const G = this.giant;
+    if (G) this.root.position.set(x + G.off[0] * wu, y - G.off[1] * wu + GIANT_EP.y * u);
+    else this.root.position.set(x, hudAnchorY(y, u, this.anchor) + E.y * u);
+    this.root.scale.set((G ? GIANT_EP.scale : E.scale) * u);
     const col = E.color[el] ?? E.color.burn;
     if (k < this.last - 1e-4 && !cooling) this.pulse = EP_PULSE;            // a hit: the spread pulses
     if (cooling && !this.cooling) this.burst = EP_BREAK;                      // the burst
