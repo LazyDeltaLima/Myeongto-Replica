@@ -5,7 +5,7 @@
 
 .bart { --pu: var(--ui-u, .015rem); position: fixed; inset: 0; z-index: var(--z-banner); pointer-events: none; overflow: hidden;
   animation: bart-in .3s var(--ease-out) both; }
-.bart.is-leaving { animation: bart-out .3s var(--ease-in) both; }
+.bart.is-leaving { animation: bart-out .3s var(--ease-in-out) both; }
 @keyframes bart-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes bart-out { from { opacity: 1; } to { opacity: 0; } }
 .bart i, .bart span, .bart div, .bart b { position: absolute; display: block; }

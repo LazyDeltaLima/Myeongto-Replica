@@ -1245,6 +1245,36 @@ function cssRules(src) {
   return out;
 }
 
+describe('stylesheets: names that fail without an error', () => {
+  // The page reads every stylesheet at once, and CSS reports neither mistake (docs/rules/ui.md 「함정」).
+  const blank = (/** @type {string} */ m) => m.replace(/[^\n]/g, ' ');
+  const sheets = [path.join(PUBLIC, 'css'), path.join(PUBLIC, 'i18n')].flatMap((dir) => walk(dir, '.css'))
+    .map((file) => ({ rel: path.relative(PUBLIC, file), css: readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, blank) }));
+  const at = (/** @type {{ rel: string, css: string }} */ s, /** @type {number} */ i) => `${s.rel}:${s.css.slice(0, i).split('\n').length}`;
+
+  test('a var(--x) without a fallback names a property that a stylesheet or a script sets', () => {
+    const set = new Set(sheets.flatMap((s) => [...s.css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1])));
+    // a script names the property whole (`--ha-num`) or builds it on a prefix (`--sb-${name}`)
+    const scripts = JS_FILES.map((file) => readFileSync(file, 'utf8')).join('\n');
+    const prefixes = [];
+    for (const m of scripts.matchAll(/(?<![\w-]|var\(\s*)(--[a-zA-Z][\w-]*)(\$\{)?/g)) (m[2] ? prefixes.push(m[1]) : set.add(m[1]));
+    const uses = sheets.flatMap((s) => [...s.css.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)].map((m) => ({ name: m[1], where: at(s, m.index) })));
+    assert.ok(uses.some((u) => u.name === '--ease-in-out'), 'the sweep reads the stylesheets');
+    const missing = uses.filter((u) => !set.has(u.name) && !prefixes.some((p) => u.name.startsWith(p)));
+    assert.deepEqual(missing.map((u) => `${u.where} ${u.name}`), [],
+      'nothing sets these properties, so the browser drops the whole declaration (an animation never runs): use a property of css/theme.css or give a fallback — docs/rules/ui.md 「함정」');
+  });
+
+  test('a @keyframes name is defined once', () => {
+    /** @type {Map<string, string[]>} */
+    const places = new Map();
+    for (const s of sheets) for (const m of s.css.matchAll(/@keyframes\s+([\w-]+)/g)) places.set(m[1], [...(places.get(m[1]) ?? []), at(s, m.index)]);
+    assert.ok(places.has('toast-out'), 'the sweep reads the stylesheets');
+    assert.deepEqual([...places].filter(([, w]) => w.length > 1).map(([name, w]) => `${name}: ${w.join(', ')}`), [],
+      'the last definition plays on every screen that uses the name: rename one, or delete the copy — docs/rules/ui.md 「함정」');
+  });
+});
+
 describe('multi-device & browser compatibility (static)', () => {
   const index = readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
 

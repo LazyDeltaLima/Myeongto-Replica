@@ -8,7 +8,7 @@
 /* ---- round-start banner (round_start_dialog) ------------------------------------------------------------------------ */
 .parb { --pu: var(--ui-u, .015rem); /* css/hud-art.css */ position: fixed; inset: 0; z-index: var(--z-banner); pointer-events: none; overflow: hidden;
   animation: parb-in .26s var(--ease-out) both; }
-.parb.is-leaving { animation: parb-out .26s var(--ease-in) both; }
+.parb.is-leaving { animation: parb-out .26s var(--ease-in-out) both; }
 @keyframes parb-in { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
 @keyframes parb-out { from { opacity: 1; } to { opacity: 0; transform: scale(.98); } }
 .parb i, .parb span, .parb div { position: absolute; display: block; }

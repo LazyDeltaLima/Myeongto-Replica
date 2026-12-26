@@ -115,7 +115,6 @@
   min-width: 0;
   text-align: center;
   pointer-events: none;
-  animation: card-in var(--t-slow) var(--ease-out) backwards;
 }
 .hub-center__mark { position: relative; display: grid; place-items: center; min-height: 1.4rem; margin-bottom: .1rem; }
 .hub-center__logo { position: relative; width: 1.3rem; height: auto; filter: drop-shadow(0 0 .12rem rgba(210, 255, 240, .25)); }
@@ -327,8 +326,7 @@
    大 / 特大 in a small window — upstream §35.18 review; the trophy count under the medal stops at .15rem, 大's size [ASSUMED·자료 없음]) */
 /* (the two cards share a height: the taller one's, their text at the bottom) */
 .hub-entries { grid-area: entries; position: relative; z-index: 1; display: flex; align-items: stretch; justify-content: flex-end; gap: var(--hub-gap); min-width: 0; }
-.hub-entry-wrap { display: flex; flex-direction: column; min-width: 0; animation: card-in var(--t-slow) var(--ease-out) backwards; }
-.hub-entry-wrap:nth-child(2) { animation-delay: 60ms; }
+.hub-entry-wrap { display: flex; flex-direction: column; min-width: 0; }
 .hub-entry {
   position: relative;
   display: flex;
@@ -373,7 +371,6 @@
 .hub-entry--coop .hub-entry__en { color: rgba(4, 20, 15, .75); }
 .hub-entry--coop .hub-entry__icon { color: rgba(4, 20, 15, .25); }
 .hub-entry--coop .hub-entry__corner { background: linear-gradient(135deg, transparent 50%, #e8fff7 50%); }
-@keyframes card-in { from { opacity: 0; transform: translateY(.14rem); } }
 
 /* ---- 作战提示 and 更新 (screens/lobby.js HubNotes; maintainer decision 2026-11-08): two cards in the left column on a
    desktop — the tips (up to three lines) and the newest release (version, date, NEW, four main lines, 查看全部) —, one
