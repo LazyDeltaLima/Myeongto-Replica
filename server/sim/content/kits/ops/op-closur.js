@@ -64,7 +64,7 @@
 
 import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
-import { tacticalPoint } from '../shared/tier3.js';
+import { deckBuff, tacticalPoint } from '../shared/tier3.js';
 import { COLS, FORCED_EXIT } from '../../../constants.js';
 import { isCharacter } from '../../../targeting.js';
 /** @import { KitFns, KitChess, KitSpec, Bb } from '../shared/tier1.js' */
@@ -409,19 +409,8 @@ export default {
             }, { owner: unit });
           }
         } },
-        { install(battle, unit) { // 极限调度: the 【罗德岛】 operators of her player ATK +atk for the battle (携带可露希尔时)
-          const atk = num(t1.atk);
-          if (!(atk > 0)) return;
-          const give = () => {
-            for (const a of battle.allyUnits) {
-              if (a.kind !== 'op' || a.ownerId !== unit.ownerId || (a.def?.raw?.nationId ?? a.def?.nationId) !== 'rhodes') continue;
-              const cur = /** @type {BuffRec | null} */ (a.findBuff(RHODES_KEY));
-              if (cur && num(cur.data?.v) >= atk) continue;
-              battle.addBuff(a, { key: RHODES_KEY, mods: { atkPct: atk }, persist: true, allowDead: true, data: { v: atk }, source: unit, tags: ['talent'] });
-            }
-          };
-          if (battle.started) give();
-          else battle.on('battleStart', give, { owner: unit });
+        { install(battle, unit) { // 极限调度: the 【罗德岛】 operators of any player ATK +atk for the battle (携带可露希尔时; closur_t_2[atk])
+          deckBuff(battle, unit, { key: RHODES_KEY, mods: { atkPct: num(t1.atk) }, takes: (a) => (a.def?.raw?.nationId ?? a.def?.nationId) === 'rhodes' });
         } },
       ],
     };

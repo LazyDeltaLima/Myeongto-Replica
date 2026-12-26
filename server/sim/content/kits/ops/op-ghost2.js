@@ -4,7 +4,7 @@
 import {
   num, talent, traitBb, skillGrid, batPct, mods, isAbyssal, isOp, selectedId, lazySkills,
 } from '../shared/tier5.js';
-import { aura, gridKeys } from '../shared/tier3.js';
+import { aura, deckBuff, gridKeys } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -82,17 +82,10 @@ export default {
             active: () => unit.trait.doll && !unit.trait.dollSwitching, tiles: () => gridKeys(aroundGrid, unit), mods: { moveMul: Math.max(0, 1 + slow) },
             tick: { first: 0.9, every: 1, run: (e) => { if (scale > 0) battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'arts', tags: ['talent', 'embrace'], k: [] }); } },
           });
-          // the mode or she leaves: at once
-          const gone = (/** @type {{ unit: Unit }} */ c) => { if (c.unit === unit) update(); };
-          battle.on('dollSwap', gone, { owner: unit });
-          battle.on('death', gone, { owner: unit });
+          battle.on('dollSwap', (c) => { if (c.unit === unit) update(); }, { owner: unit });   // the mode leaves: at once
         } },
-        { install(battle, unit) { // 阿戈尔的深邃
-          const hp = num(t1.max_hp);
-          if (!hp) return;
-          battle.on('battleStart', () => {
-            for (const a of battle.getPlayer(unit.ownerId)?.units ?? []) if (isOp(a) && isAbyssal(a)) battle.addBuff(a, { key: 'ghost2:abyss', mods: { hpPct: hp }, persist: true, allowDead: true });
-          }, { owner: unit });
+        { install(battle, unit) { // 阿戈尔的深邃 (ghost_t_2)
+          deckBuff(battle, unit, { key: 'ghost2:abyss', mods: { hpPct: num(t1.max_hp) }, takes: isAbyssal });
         } },
       ],
       install(battle, unit) {

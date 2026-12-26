@@ -506,3 +506,77 @@ test('凯瑟琳 S1 岁月锻打: the holders of a device shield, of either playe
   h2.run(0.25);
   assert.ok(other.findBuff(`cathy:forge:${c.id}`), `an operator of the other player — ${GLOBAL_WHY}`);
 });
+
+// ---- the deck buffs (kits/shared/tier3.js deckBuff, the client's DeckBuffTalent) and 信仰搅拌机's reloads: every player's operators
+const DECK_WHY = 'docs/rules/sim.md 「편성 버프」';
+const CUTTLE = 'chess_char_2_23_a', CLOSURE = 'chess_char_5_21_a', SHU = 'chess_char_5_05_a', RMIXER = 'chess_char_4_01_a';
+/** The pieces of 规程 among `ids`, as defs. */
+const act3Defs = (...ids) => ({ defs: { enemies: ENEMIES, chess: Object.fromEntries(ids.map((id) => [id, pieceRec(id, 0)])) } });
+
+test('the deck buffs of 斯卡蒂, 安哲拉, 归溟幽灵鲨, 银灰 and 可露希尔 reach the operators of the other player, whether or not the source is on the field', () => {
+  const RHODES = Object.keys(CHESS).find((k) => k.endsWith('_a') && CHESS[k].nationId === 'rhodes');
+  assert.ok(RHODES);
+  for (const [id, key, taker, other, defs] of [['chess_char_3_05_a', 'talent:skadi_predator', ABYSSAL, KJERAG], [CUTTLE, 'cuttle_t_1', ABYSSAL, KJERAG, act3Defs(CUTTLE)],
+    ['chess_char_5_13_a', 'ghost2:abyss', ABYSSAL, KJERAG], ['chess_char_4_22_a', 'svrash:leader', KJERAG, null], [CLOSURE, 'talent:closur:rhodes', RHODES, KJERAG, act3Defs(CLOSURE)]]) {
+    const { h, us: [src, a, b] } = shared([[id, 10, 3]], [[taker, 10, 6], [other ?? taker, 12, 6]], defs ?? {});
+    const has = (u) => u.buffs.some((x) => x.key === key || x.key === `${key}:${src.id}`);
+    assert.notEqual(src.ownerId, a.ownerId);
+    assert.ok(has(a), `${id}: an operator of the other player — ${DECK_WHY}`);
+    if (other) assert.ok(!has(b), `${id}: not one its selector leaves out`);
+    fall(h, src);
+    assert.ok(has(a), `${id}: kept while she is down — ${DECK_WHY}`);
+    done(h);
+  }
+});
+
+test('deck buffs of two of a kind: 斯卡蒂 once, 安哲拉 twice (disableOverride)', () => {
+  const { h, us: [, , a] } = shared([['chess_char_3_05_a', 10, 3]], [['chess_char_3_05_b', 10, 5], [ABYSSAL, 10, 7]]);
+  assert.equal(a.buffs.filter((b) => b.key.startsWith('talent:skadi_predator')).length, 1, DECK_WHY);
+  done(h);
+  const c = shared([[CUTTLE, 10, 3]], [[CUTTLE, 10, 5], [ABYSSAL, 10, 7]], act3Defs(CUTTLE));
+  assert.equal(ofKey(c.us[2], 'cuttle_t_1').length, 2, DECK_WHY);
+  done(c.h);
+});
+
+test('风笛 军事传统 and 荒芜拉普兰德 叙拉古的荣幸: the SP at deployment, for either player\'s operators, once however many of her', () => {
+  for (const [id, sp, takers] of [['chess_char_4_07_a', talent('chess_char_4_07_a', 1).sp, (c) => c.profession === 'PIONEER'], ['chess_char_6_18_a', talent('chess_char_6_18_a', 1).sp, (c) => c.powers.includes('siracusa')]]) {
+    const taker = Object.keys(CHESS).find((k) => k.endsWith('_a') && k !== id && takers(CHESS[k]) && CHESS[k].skill.spCost > 0);
+    assert.ok(taker && sp > 0, `${id}: a taker and a value`);
+    const spOf = (left) => shared(left, [[taker, 10, 6]]).us.at(-1).skill.sp;
+    const base = spOf([[KJERAG, 10, 3]]);
+    assert.ok(Math.abs(spOf([[id, 10, 3]]) - base - sp) < 0.2, `${id} → ${taker} — ${DECK_WHY}`);
+    assert.ok(Math.abs(spOf([[id, 10, 3], [id, 12, 3]]) - base - sp) < 0.2, `${id} twice → once — ${DECK_WHY}`);
+  }
+});
+
+test('黍 with four 【岁】: each deck is counted by itself, so the other player\'s four give it to that player\'s operators only', () => {
+  const sui = ['chess_char_5_12_a', 'chess_char_6_03_a'];
+  const { h, us: [shu, a, ...rest] } = shared([[SHU, 10, 3], [KJERAG, 12, 3]], [[sui[0], 9, 6], [sui[1], 11, 6], [sui[0], 9, 8], [sui[1], 11, 8], [METEOR, 12, 6]], act3Defs(SHU));
+  for (const u of rest) assert.ok(u.findBuff('talent:shu:sui'), `${u.defId} — ${DECK_WHY}`);
+  for (const u of [shu, a]) assert.equal(u.findBuff('talent:shu:sui'), null, `${u.defId}: its deck has one 【岁】 — ${DECK_WHY}`);
+  done(h);
+});
+
+test('信仰搅拌机 S1 and S3 reload the running ammo skill of the other player\'s 拉特兰 operator', () => {
+  for (const skill of [0, 2]) {
+    const { h, us: [src, a] } = shared([[RMIXER, 10, 3, skill]], [[RMIXER, 10, 4, 2]]);
+    h.run(1);
+    force(h, a);
+    assert.ok(h.runUntil(() => a.skill.active, 3), 'the case ran');
+    a.skill.ammoLeft = 5;
+    if (skill === 0) still(h, 'ground', [10, 5]);
+    force(h, src);
+    assert.ok(h.runUntil(() => a.skill.ammoLeft > 5, 5), `S${skill + 1} — docs/rules/sim.md 「편성 버프」`);
+    done(h);
+  }
+});
+
+test('a tile aura ends at once when its source leaves the field, not a beat later', () => {
+  const { h, us: [src] } = field([['chess_char_4_09_b', 0, 10, 4]]);
+  const e = still(h, 'ground', [10, 5]);
+  h.run(0.5);
+  assert.equal(moveOf(e, 'miuzki_e_trait').length, 1, 'the case ran');
+  fall(h, src);
+  assert.equal(moveOf(e, 'miuzki_e_trait').length, 0, WHY);
+  done(h);
+});

@@ -66,8 +66,8 @@ export default withDefaults({
               atkScale: num(bb.atk_scale, 1.3), hits: 3,
               onHit({ battle, unit }) {
                 const n = num(bb.charge, 1);
-                const cand = battle.alliesInRadius(unit.x, unit.y, 1.5, unit.ownerId)
-                  .filter((a) => a !== unit && a.kind === 'op' && hasPower(a, 'laterano') && a.skill && a.skill.active && a.skill.kind === 'ammo')
+                const cand = battle.alliesInRadius(unit.x, unit.y, 1.5)   // any player's: neither selector reads the player side
+                  .filter((a) => a !== unit && a.kind === 'op' && battle.allySelectable(a, unit) && hasPower(a, 'laterano') && a.skill && a.skill.active && a.skill.kind === 'ammo')
                   .sort((a, b) => b.deploySeq - a.deploySeq || a.id - b.id);
                 if (!cand[0] || !(n > 0)) return;
                 const k = /** @type {SkillRuntime} */ (cand[0].skill).recoverAmmo(n); // the filter kept ammo skills only
@@ -97,7 +97,7 @@ export default withDefaults({
           attack: { noAttack: true },                 // 停止主动攻击敌人 (ammo is spent by counters)
           onStart({ battle, unit }) {
             unit.mem.counterReady = -Infinity;
-            for (const a of battle.allies(unit.ownerId)) {
+            for (const a of battle.allies()) {   // rmixer_sk3 CreateBuffInRange `_useGlobalRange`: every player's, 孤立 too
               if (a === unit || a.kind !== 'op' || !hasPower(a, 'laterano')) continue;
               if (a.skill && a.skill.active && a.skill.kind === 'ammo') { const k = a.skill.recoverAmmo(num(bb.ammo, 0)); if (k > 0) battle.fx('reload', { x: a.x, y: a.y, id: a.id, n: k }); }
             }

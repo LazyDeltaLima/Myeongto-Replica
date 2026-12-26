@@ -1882,7 +1882,7 @@
 - 한국어 이름·문구는 KR 표에 없어 손 번역(`public/i18n/ko/manual.json`, `docs/I18N.md` 「CN-only texts in Korean」). KR 출시 때 바꾼다.
 
 ### 안드레아나 `char_218_cuttle` (T2, 신궁)
-- 재능 `cuttle_t_1`(`_deckBuffs`, `filterTag` `abyssal`, `disableOverride`): 자기 플레이어의 어비설 헌터 모두와 자신에게 전투 내내 공격 속도 +N. 배치 여부를 보지 않고, 둘이면 더해진다.
+- 재능 `cuttle_t_1`(`_deckBuffs`, `filterTag` `abyssal`, `disableOverride`): 모든 플레이어의 어비설 헌터(자신 포함)에게 전투 내내 공격 속도 +N(rules/sim.md 「키트의 범위 오라」의 편성 버프; 2026-12-26 전에는 자기 플레이어만). 배치 여부를 보지 않고, 둘이면 더해진다.
 - S1 `skcom_atk_up[3]`: 공격력 +N%.
 - S2 `skchr_cuttle_2`(`_switchToState` 1): 시작 클립 `Skill2_Begin` 동안 공격 없음(시전이 휘두름을 끊음, 스킬과 지속 시간은 클립 뒤부터 — 엔진, `sim.md` 「스킬 시작 클립」, 2026-11-11), 공격력 +N%, 모드 S2 선택기가 HP 비율 0.5 이상만 고른다(`_filterMinHp`·`_minHpRatio`). 그런 적이 없으면 쏘지 않는다. 맞은 적은 `attack@duration`초 이동 속도 감소(적마다 하나).
 - DEA-X `cuttle_e_trait`: 거리 `min_dist`~`max_dist`에서 피해 × 최대 1 + `damage_scale`, 선형. 표 값이 4.5이고 PRTS 비고는 「4칸 이상」이라 다르지만 표대로 한다.

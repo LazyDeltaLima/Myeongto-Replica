@@ -3,6 +3,7 @@
 
 import { sortEnemyTargets } from '../../../targeting.js';
 import { num, tbb, batFlat, alt, withDefaults } from '../shared/tier4.js';
+import { bstate } from '../shared/tier6.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 export default withDefaults({
@@ -59,12 +60,15 @@ export default withDefaults({
             battle.fx('talent', { x: e.x, y: e.y, id: e.id, src: unit.id, name: 'splash' });
           }, { owner: unit, priority: 1, calc: true }); // before the module's 115 % (its own hit decides the splashed enemy's); bpipe_t_1 ON_CALCULATE_DAMAGE (Dice → AtkScaleUp → SplashDamage)
         } },
-        { install(battle, unit) { // 军事传统: every 先锋 of the team starts with +6 SP
+        { install(battle) { // 军事传统: every 先锋 of any player starts with +6 SP (a deck buff, bpipe_t_2: docs/rules/sim.md 「편성 버프」), once however many 风笛
+          const S = bstate(battle), sp = num(t1.sp, 6);
+          if (S.vanguardSp) { S.vanguardSp.sp = Math.max(S.vanguardSp.sp, sp); return; }
+          const cfg = S.vanguardSp = { sp };
           battle.on('deploy', (c) => {
             const u = c.unit;
-            if (u.side !== 'ally' || u.kind !== 'op' || u.ownerId !== unit.ownerId || u.def?.profession !== 'PIONEER' || !u.skill || (u.skill.active && u.skill.isTimed)) return;
-            u.skill.gainSp(num(t1.sp, 6), 'init');
-          }, { owner: unit });
+            if (u.side !== 'ally' || u.kind !== 'op' || u.def?.profession !== 'PIONEER' || !u.skill || (u.skill.active && u.skill.isTimed)) return;
+            u.skill.gainSp(cfg.sp, 'init');
+          });
         } },
       ],
     };

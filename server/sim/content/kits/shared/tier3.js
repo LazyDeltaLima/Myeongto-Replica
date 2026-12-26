@@ -174,7 +174,8 @@ const modsPriority = (mods) => autoPriority(Object.entries(mods).reduce((n, [k, 
 /**
  * Tile aura (the client's AuraAbility): every `interval` s (0 ⇒ call the returned update() yourself, e.g. from a skill
  * onTick) buffs the units of `side` standing on `tiles()` (filter/mods per unit, mods null ⇒ skipped) and drops the buff from
- * units that left. update.clear() removes everything this aura applied, update.count() is how many living units wear its buff.
+ * units that left. When the source leaves the field every buff goes at once (`_removeBuffWhenAbilityDetached`, on in every aura of these
+ * kits); another moment that detaches it is the kit's to tell, by update(). update.clear() removes everything this aura applied, update.count() is how many living units wear its buff.
  * An enemy is checked (its `_targetValidator`: selectable — no 隐匿 / untargetable one —, `ground`: walking ones only) as it
  * enters; one that fails is tried again while it stays, one that passed keeps the aura until it leaves the tiles, hidden again or not.
  * Each source's buff is its own, `<key>:<unit id>`. `independent` (the client buff's `independentCharacterSource`): several
@@ -234,6 +235,7 @@ function aura(battle, unit, o) {
   update.clear = () => { for (const x of cur) drop(x); cur = new Set(); entered = new Set(); };
   // immediate: installed at construction ⇒ first runs right after the initial deployment (t = 0), not 1 interval later
   if (iv > 0) battle.every(iv, update, { owner: unit, immediate: true });
+  battle.on('death', ({ unit: u }) => { if (u === unit) update(); }, { owner: unit });
   return update;
 }
 
@@ -372,6 +374,26 @@ function spAura(battle, unit, value, professionMask) {
   if (value > 0) globalAura(battle, unit, { key: 'aura:spRecovery', mods: { spRecoveryFlat: value }, value, takes: (a) => professionTakes(professionMask, a) });
 }
 
+/**
+ * Deck buff (the client's DeckBuffTalent): from the start of the battle every operator `takes` accepts has it, deployed or not, whether or
+ * not the source is on the field. The client merges the deck modifiers of all players before a battle, so it reaches every player's
+ * operators. Two sources' are one override group (only the strongest is put on); `independent` (the buff's `disableOverride`): each counts, under
+ * `<key>:<unit id>`. docs/rules/sim.md 「편성 버프」.
+ * @param {Battle} battle @param {Unit} unit @param {{ key: string, mods: Bb, takes: (a: Unit) => unknown, independent?: boolean }} o
+ */
+function deckBuff(battle, unit, o) {
+  const key = o.independent ? `${o.key}:${unit.id}` : o.key, groupPrio = modsPriority(o.mods);
+  if (!(groupPrio > 0)) return;
+  const give = () => {
+    for (const a of battle.allyUnits) {
+      if (a.kind !== 'op' || !o.takes(a) || num(/** @type {BuffRec | null} */ (a.findBuff(key))?.groupPrio) >= groupPrio) continue;
+      battle.addBuff(a, { key, mods: { ...o.mods }, groupPrio, persist: true, allowDead: true, source: unit, tags: ['talent'] });
+    }
+  };
+  if (battle.started) give();
+  else battle.on('battleStart', give, { owner: unit });
+}
+
 /** Buff present exactly while `cond()` holds (checked every tick). @param {Battle} battle @param {Unit} unit @param {string} key @param {() => unknown} cond @param {Bb | (() => Bb)} mods */
 function whileTrue(battle, unit, key, cond, mods) {
   battle.on('tick', () => {
@@ -399,6 +421,6 @@ function giveSp(u, n, reason = 'talent') {
 
 export {
   num, defOf, talentBb, traitBb, moduleTalentBb, selectedId, altSkills, instantKindOf, statSkill, groundAspd, alive,
-  onTiles, gridKeys, fx, copyGrid, NINE, textNum, freeTile, groundTile, tacticalPoint, enemiesOn, aura, randomAura, globalAura, spAura, whileTrue,
+  onTiles, gridKeys, fx, copyGrid, NINE, textNum, freeTile, groundTile, tacticalPoint, enemiesOn, aura, randomAura, globalAura, spAura, deckBuff, whileTrue,
   isLeader, giveSp,
 };

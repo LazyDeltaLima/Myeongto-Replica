@@ -374,15 +374,12 @@ function whitw2(bb, chess, def) {
           battle.applyStatus(ctx.target, 'silence', { duration: sil, source: unit });
         });
       } },
-      { install(battle, unit) { // 叙拉古的荣幸: one team effect per player, the strongest copy's numbers
-        const S = bstate(battle);
-        S.siracusa ??= new Map();
-        const cur = S.siracusa.get(unit.ownerId);
+      { install(battle) { // 叙拉古的荣幸: one effect on the 叙拉古 operators of every player (a deck buff: docs/rules/sim.md 「편성 버프」), the strongest copy's numbers
+        const S = bstate(battle), cur = S.siracusa;
         const sp = num(t1.sp), as = num(t1.attack_speed);
         if (cur) { cur.sp = Math.max(cur.sp, sp); cur.as = Math.max(cur.as, as); return; }
-        const cfg = { sp, as };
-        S.siracusa.set(unit.ownerId, cfg);
-        const sira = (/** @type {Unit | null | undefined} */ u) => u && u.kind === 'op' && u.ownerId === unit.ownerId && hasPower(u, 'siracusa');
+        const cfg = S.siracusa = { sp, as };
+        const sira = (/** @type {Unit | null | undefined} */ u) => u && u.kind === 'op' && hasPower(u, 'siracusa');
         // 初始技力+5: every (re)deployment starts with +5 SP (not on top of the SP a unite helper carries over)
         battle.on('deploy', ({ unit: u, initial }) => {
           if (!(cfg.sp > 0) || !sira(u) || !u.skill) return;

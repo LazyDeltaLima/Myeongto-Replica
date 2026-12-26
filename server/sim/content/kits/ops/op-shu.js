@@ -351,8 +351,8 @@ export default {
               if (bonus) battle.addBuff(a, { key: 'talent:shu:seasons:atk', duration: FARM_HOLD, mods: { atkPct: seasonAtk }, source: unit, tags: ['talent'] });
             }
           }, { owner: unit, immediate: true });
-          // 编入队伍且编队中有四名【岁】干员: her squad's operators ATK + for the battle, +sp SP every `interval` s deployed
-          const ownSquad = () => squadOf(battle, unit);
+          // 编入队伍且编队中有四名【岁】干员: the operators of every player whose own squad has them (a deck buff counts each deck by itself:
+          // docs/rules/sim.md 「편성 버프」) ATK + for the battle, +sp SP every `interval` s deployed
           const atk = num(t1.atk), sp = num(t1.sp), iv = num(t1.interval);
           /** @param {Unit} a */
           const spBuff = (a) => {
@@ -361,10 +361,13 @@ export default {
           const apply = () => {
             if (unit.mem.shuSuiDone) return;
             unit.mem.shuSuiDone = true;
-            const squad = ownSquad();
-            if (squad.filter((a) => hasPower(a, SUI)).length < SUI_NEEDED) return;
-            const members = new Set(squad);
-            for (const a of squad) {
+            /** @type {Map<string | null, number>} */
+            const sui = new Map();
+            const ops = battle.allyUnits.filter((a) => a.kind === 'op');
+            for (const a of ops) if (hasPower(a, SUI)) sui.set(a.ownerId, (sui.get(a.ownerId) ?? 0) + 1);
+            const members = new Set(ops.filter((a) => (sui.get(a.ownerId) ?? 0) >= SUI_NEEDED));
+            if (!members.size) return;
+            for (const a of members) {
               if (atk) battle.addBuff(a, { key: 'talent:shu:sui', mods: { atkPct: atk }, persist: true, allowDead: true, source: unit, tags: ['talent'] });
               if (onField(a)) spBuff(a);
             }

@@ -3,7 +3,7 @@
 //
 // Forms (data/seasons/act3autochess/chess.json): normal = E1 Lv60, skills at rank 4, no module; elite = E2 Lv55, rank 7, DEA-X stage 1.
 // Sources: the record's tables; PRTS 安哲拉 (module 备注); charpack char_218_cuttle (Talents/1, Modes/S2), skill prefab skchr_cuttle_2, buff_template_data cuttle_e_trait.
-// - T1 深海直觉 (`_deckBuffs` cuttle_t_1, `filterTag` abyssal, `disableOverride`): every 深海猎人 of her player, herself too, has ASPD +attack_speed for the
+// - T1 深海直觉 (`_deckBuffs` cuttle_t_1, `filterTag` abyssal, `disableOverride`): every 深海猎人 of any player of the battle, herself too, has ASPD +attack_speed for the
 //   whole battle, deployed or not; two 安哲拉 add up (the buff of each stays).
 // - S1 攻击力强化·γ型: ATK +atk.
 // - S2 阻滞射击战术 (`_switchToState` 1, `_beginAnim` Skill2_Begin: no attack during it): ATK +atk, mode S2, whose Trigger keeps only enemies of HP ratio ≥ 0.5
@@ -12,6 +12,7 @@
 // - DEA-X (cuttle_e_trait, DamageScaleBaseOnDistance): × up to 1 + damage_scale, linear from min_dist to max_dist.
 
 import { num, talentBb, traitBb, skillRec } from '../shared/tier1.js';
+import { deckBuff } from '../shared/tier3.js';
 import { hasPower } from '../shared/powers.js';
 import { hypot } from '../../../detmath.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
@@ -43,13 +44,7 @@ export default {
         },
       },
       talents: [{ install(battle, unit) {
-        const v = num(t0.attack_speed);
-        if (!v) return;
-        for (const a of battle.allyUnits) {
-          if (a.kind === 'op' && a.ownerId === unit.ownerId && hasPower(a, 'abyssal')) {
-            battle.addBuff(a, { key: `cuttle_t_1:${unit.id}`, mods: { aspd: v }, persist: true, allowDead: true, source: unit, tags: ['talent'] });
-          }
-        }
+        deckBuff(battle, unit, { key: 'cuttle_t_1', independent: true, mods: { aspd: num(t0.attack_speed) }, takes: (a) => hasPower(a, 'abyssal') });
       } }],
       install(battle, unit) {
         const ds = num(tb.damage_scale), lo = num(tb.min_dist, 1), hi = num(tb.max_dist, 4.5);

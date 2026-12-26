@@ -5,6 +5,7 @@ import {
   AURA, num, tbb, grid, enemiesOnRange, whileDeployed, reveal, alt, instantKind, withDefaults,
 } from '../shared/tier4.js';
 import { onCalcAddition } from '../shared/tier1.js';
+import { deckBuff } from '../shared/tier3.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 export default withDefaults({
@@ -41,10 +42,9 @@ export default withDefaults({
         },
       },
       talents: [
-        { install(battle, unit) { // 领袖: ATK +10 %; every unit of the team redeploys 10 % faster
+        { install(battle, unit) { // 领袖: ATK +10 %; every operator of any player redeploys 10 % faster (svrash_t_1[deck])
           battle.addBuff(unit, { key: 'svrash:t1', mods: { atkPct: num(t0.atk, 0.1) }, persist: true, allowDead: true });
-          const p = battle.getPlayer(unit.ownerId);
-          for (const a of p ? p.units : []) if (a.kind === 'op') battle.addBuff(a, { key: 'svrash:leader', mods: { redeployMul: Math.max(0, 1 + num(t0.respawn_time, -0.1)) }, persist: true, allowDead: true });
+          deckBuff(battle, unit, { key: 'svrash:leader', mods: { redeployMul: Math.max(0, 1 + num(t0.respawn_time, -0.1)) }, takes: () => true });
         } },
         { install(battle, unit) { whileDeployed(battle, unit, AURA, () => reveal(battle, enemiesOnRange(battle, unit))); } }, // 鹰眼视觉
       ],
