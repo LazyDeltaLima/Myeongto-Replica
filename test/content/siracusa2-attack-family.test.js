@@ -90,3 +90,36 @@ test('规程 叙拉古 6 (裁度\'s direction): attacks and what rides on them r
   assert.equal(rolls({ type: 'phys' }, e, u), 0, 'thorns against an enemy skill');
   assert.deepEqual(h.b.errors, []);
 });
+
+test('what a kit deals beside an attack\'s damage (`onEachHit`, the \'attack\' hook) goes by that attack; a later damage by none', () => {
+  const WHY = 'ai.js resolveHit / performAttack / enemyStrike hold the attack (damage.js enterAttack) — docs/rules/sim.md 「능력 계열」';
+  const h = field(JUDGE, 2), u = h.unit(JUDGE);
+  const got = {};
+  const deal = (from, to, tag) => h.b.dealDamage(from, to, { amount: 1, type: 'arts', tags: [tag, 'addition'] });
+  h.b.on('damaged', (c) => { const t = c.dmg?.tags?.[0]; if (t?.startsWith('t:')) (got[t] ??= new Set()).add(c.dmg.byAttack); });
+  h.b.on('attack', (c) => {
+    if (!c.targets[0]?.alive) return;
+    deal(c.attacker, c.targets[0], c.attacker === u ? 't:attack' : 't:enemyAttack');
+    if (c.attacker === u) { const v = c.targets[0]; h.b.after(0.5, () => deal(u, v, 't:later')); }
+  });
+  h.step();
+  u.profile.onEachHit = (b, a, v) => deal(a, v, 't:each');
+  for (const x of h.b.enemies) x.profile = { ...x.profile, onEachHit: (b, a, v) => deal(a, v, 't:enemyEach') };
+  h.run(20);
+  assert.deepEqual(Object.fromEntries(Object.entries(got).map(([k, s]) => [k, [...s]])),
+    Object.fromEntries(Object.keys(got).map((k) => [k, [k !== 't:later']])), WHY);
+  assert.ok(got['t:each'] && got['t:attack'] && got['t:later'], `the attack's ran: ${Object.keys(got)}`);
+  assert.deepEqual(h.b.errors, []);
+});
+
+test('the strikes a kit deals itself: a mode attack\'s are the attack\'s, whatever their tag', () => {
+  for (const [charId, skill, tag] of [['char_4230_mcnist', 0, 'mcnist:cluster'], ['char_4230_mcnist', 2, 'mcnist:cross'], ['char_4138_narant', 1, 'narant:comeback']]) {
+    const h = makeBattle({ units: [{ uid: 1, diy: { slot: 'chess_char_5_diy1_a', charId, skillIndex: skill }, row: 10, col: 4 }], enemies: [{ key: 'dummy', pos: [10, 5] }],
+      autoFinish: false, timeLimit: 200, hooks: ['damaged'], captureNoisy: true });
+    const u = h.unit(1);
+    h.b.on('tick', () => { if (!u.skill.active) u.skill.gainSp(999, 'init'); });
+    h.run(20);
+    const l = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.tags.includes(tag));
+    assert.ok(l.length > 0 && l.every((c) => c.dmg.byAttack === true), `${charId} ${u.skill.id} ${tag}: ${l.length}`);
+  }
+});

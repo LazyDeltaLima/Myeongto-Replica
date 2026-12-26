@@ -139,7 +139,7 @@ export default withDefaults({
             unit.mem.riposteNow = false;
             for (const e of c.targets) {
               if (e.alive) battle.after(S3 && skillActive(unit) ? RIPOSTE_S3 : RIPOSTE, () => {
-                if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * unit.s.atkScaleMul, type: 'phys', isAttack: true, tags: ['riposte'] });
+                if (e.alive) battle.dealDamage(unit, e, { amount: unit.s.atk * unit.s.atkScaleMul, type: 'phys', isAttack: true, byAttack: false, tags: ['riposte'] });   // (flamtl_t_1[attack] ON_BUFF_TRIGGER: a buff's tick)
               });
             }
             // `signal` (`strike`: from its strike frame): in S3's mode the client plays it as Skill_2_Attack_2 (her skin's key

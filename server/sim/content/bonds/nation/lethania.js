@@ -106,7 +106,7 @@ function bigSkill(battle) {
     if (!t.alive || t.hidden) return;
     shoot(b, u, t, shot, (tg) => {
       if (!tg || !tg.alive || !u.alive) return;
-      b.dealDamage(u, tg, { amount: u.s.atk * scale, type: u.def.dmgType === 'arts' ? 'arts' : 'phys', isAttack: true, isProjectile: true, tags: [SK1_TAG] });
+      b.dealDamage(u, tg, { amount: u.s.atk * scale, type: u.def.dmgType === 'arts' ? 'arts' : 'phys', isAttack: true, byAttack: false, isProjectile: true, tags: [SK1_TAG] });
     }, { source: u });
   };
   return {

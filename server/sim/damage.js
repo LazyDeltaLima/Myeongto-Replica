@@ -355,9 +355,22 @@ export function isBuffDamage({ tags }) {
  * Is a damage of a unit's normal attack being dealt right now? The client keeps the running ability on a stack
  * (`Battle.Context`): every graph that runs inside an ability's damage — the rider a buff adds to it, the reflection of
  * the unit it hits — still sees that ability, whoever deals it; a buff's own tick runs with none. dealDamage is
- * synchronous, so one variable restored on the way out is that stack.
+ * synchronous, so one variable restored on the way out is that stack. An attack's strike and each of its hits hold it too
+ * (ai.js performAttack, resolveHit, enemyStrike: enterAttack / leaveAttack), for what a kit deals beside the attack's damage.
  */
 let attackRuns = false;
+
+/**
+ * Unit `source`'s attack ability runs from here to leaveAttack(its result). `a`: what its damage carries.
+ * @param {Unit} source @param {{ isSkill?: boolean, tags?: readonly string[] | null, signal?: string | null }} a @returns {boolean}
+ */
+export function enterAttack(source, a) {
+  const outer = attackRuns;
+  attackRuns = attackFamily(source, !!a.isSkill, a.tags ?? [], a.signal);
+  return outer;
+}
+/** @param {boolean} outer enterAttack's */
+export function leaveAttack(outer) { attackRuns = outer; }
 
 /** Skills whose own ability counts as the normal attack: 灵知 S1 (`ReplacementSkillAsAttack`), 慕斯 S1 (`NextAtkAdditionSkill`: the attack itself, with the skill's buff). */
 const ATTACK_SKILLS = new Set(['skchr_gnosis_1', 'skchr_frncat_1']);
@@ -373,8 +386,17 @@ function byAttackOf(source, dmg) {
   if (dmg.byAttack != null) return dmg.byAttack;
   // an attached drone: its attack ability's own with several (荒芜拉普兰德, profile `funnelOnce`), else a GENERAL ability its trait casts
   if (!dmg.isAttack) return dmg.tags.includes('funnel') ? !!source?.profile?.funnelOnce : attackRuns;
-  if (dmg.tags.includes('skill')) return false;
-  const sk = dmg.isSkill ? source?.skill : null;
+  return attackFamily(source, dmg.isSkill, dmg.tags, dmg.signal);
+}
+
+/**
+ * byAttackOf of an attack's own damage. `signal` 'T.<n>': the talent ability a mode casts in the attack's place (`Body/Talents/<n>`,
+ * `_isModeTalent`) is of the TALENT family (`BasicTalent.AssignData`).
+ * @param {Unit | null} source @param {boolean} isSkill @param {readonly string[]} tags @param {string | null | undefined} signal
+ */
+function attackFamily(source, isSkill, tags, signal) {
+  if (tags.includes('skill') || signal?.startsWith('T.')) return false;
+  const sk = isSkill ? source?.skill : null;
   return !sk || sk.isTimed || sk.kind === 'passive' || ATTACK_SKILLS.has(sk.id);
 }
 

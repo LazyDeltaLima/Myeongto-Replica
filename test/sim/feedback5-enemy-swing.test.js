@@ -166,18 +166,29 @@ test('the target dies during the swing: no damage and the cooldown refunded (an 
     assert.notEqual(h.hooksOf('attack').find((c) => c.attacker === e).targets[0], target);
     done(h);
   }
-  // … an ability that allows no target (`_allowNoTarget`) whiffs: no strike, the next one an interval on
+  // … an ability that allows no target (`_allowNoTarget`) whiffs: an attack that hits nobody, the next one an interval on
   {
     const { h, e } = mk(0, 1);
     assert.ok(e.swing, 'swinging from its first tick');
     const t0 = h.b.time - TICK, target = e.swing.targets[0];
     h.b.retreat(target, { reason: 'retreat', permanent: true });
     h.run(HIT + 0.2);
-    assert.equal(strikes(h, e).length, 0, 'a whiff: no attack made');
+    assert.deepEqual(h.hooksOf('attack').filter((c) => c.attacker === e).map((c) => c.targets.length), [0], 'a whiff: an attack without a target');
     assert.equal(hits(h, e).length, 0);
     assert.ok(e.atkCd > BAT - HIT - 0.3, 'no cooldown back');
     h.run(BAT);
-    near(strikes(h, e)[0], t0 + BAT + HIT, 'the next swing an interval after the whiffed one started', 3);
+    near(strikes(h, e)[1], t0 + BAT + HIT, 'the next swing an interval after the whiffed one started', 3);
+    done(h);
+  }
+  // … and 麻痹 stops it as it stops any attack (`OnSpellStart` asks `CanDoAbilitySpellOn` before it looks at a target)
+  {
+    const { h, e } = mk(0, 1);
+    h.b.applyStatus(e, 'palsy', { duration: 60, stacks: 1, source: null });
+    assert.ok(e.findBuff('palsy'), 'one stack');
+    h.b.retreat(e.swing.targets[0], { reason: 'retreat', permanent: true });
+    h.run(HIT + 0.2);
+    assert.ok(!e.findBuff('palsy'), 'the whiff spends the stack');
+    assert.equal(strikes(h, e).length, 0, 'and is no attack');
     done(h);
   }
   // BEFORE_SPELL_START (1): the targets are taken again at the strike — the other wall is hit

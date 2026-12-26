@@ -111,7 +111,8 @@ test('a stun cuts an operator\'s swing; the cooldown restarted at the swing star
 });
 
 // docs/rules/sim.md 「일반 공격 타이밍」 「대상이 휘두름 중 죽으면」: the ability ends TARGET_DEAD at its strike, its cooldown
-// refunded — the next swing starts in the next check; an ability with `_allowNoTarget` (`noT`) whiffs and keeps its cooldown
+// refunded — the next swing starts in the next check; an ability with `_allowNoTarget` (`noT`) whiffs and keeps its cooldown,
+// an attack all the same (`OnOutputAttackOrHeal`)
 test('the target dies during the swing: no attack at that strike and the cooldown back — the next swing starts at once; `_allowNoTarget` whiffs, the next swing an interval after it started', () => {
   {
     const { h, u } = field({ enemies: 2 });
@@ -131,9 +132,45 @@ test('the target dies during the swing: no attack at that strike and the cooldow
     const t0 = h.b.time - TICK, target = u.swing.targets[0];
     h.b.dealDamage(null, target, { amount: 1e10, type: 'true' });
     h.run(HIT + 0.2);
-    assert.equal(strikes(h, u).length, 0, 'a whiff: no attack made');
+    assert.deepEqual(h.hooksOf('attack').filter((c) => c.attacker === u).map((c) => c.targets.length), [0], 'a whiff: an attack that hits nobody');
+    assert.equal(h.hooksOf('damaged').filter((c) => c.source === u).length, 0, 'no damage');
     h.run(BAT);
-    near(strikes(h, u)[0], t0 + BAT + HIT, 'no cooldown back');
+    near(strikes(h, u)[1], t0 + BAT + HIT, 'no cooldown back');
+    done(h);
+  }
+});
+
+test('a whiff counts as an attack: 1 SP of an attack-type skill (`SpController.OnOutputAttackOrHeal` asks no target), also when the ability takes its targets at the strike; a cast "next attack" that whiffs is spent, no charge and no cooldown back', () => {
+  const mk = () => {   // 迷迭香 S1: attack SP; her attack and S1's ability take their targets at the strike (`sel` 1) and allow none (`noT`)
+    const h = makeBattle({ units: [{ chessId: 'chess_char_6_12_a', row: 10, col: 4, skillIndex: 0 }], enemies: [], autoFinish: false, timeLimit: 60, hooks: ['attack'] });
+    const u = h.unit('chess_char_6_12_a');
+    h.run(2);
+    return { h, u, e: h.spawn('dummy', { pos: [10, 6] }) };
+  };
+  const swing = (h, u) => { for (let i = 0; i < 300 && !u.swing; i++) h.step(); assert.ok(u.swing, 'she swings'); };
+  const strike = (h, u) => { for (let i = 0; i < 300 && u.swing; i++) h.step(); assert.ok(!u.swing, 'the strike'); };
+  {
+    const { h, u, e } = mk();
+    assert.deepEqual([u.skill.id, u.skill.spType], ['skchr_rosmon_1', 'attack']);
+    swing(h, u);
+    assert.deepEqual([u.swing.sel, u.swing.noT], [1, true]);
+    const sp = u.skill.sp;
+    e.alive = false;
+    strike(h, u);
+    assert.equal(u.skill.sp, sp + 1, 'the whiff gives its SP — docs/rules/sim.md 「일반 공격 타이밍」 「대상이 휘두름 중 죽으면」');
+    assert.ok(u.atkCd > 0 && u.castLeft > 0, 'the swing plays out, no cooldown back');
+    assert.equal(u.stats.attacks, 1);
+    done(h);
+  }
+  {
+    const { h, u, e } = mk();
+    u.skill.gainSp(u.skill.spCost, 'init');
+    for (let i = 0; i < 300 && !(u.swing && u.skill.pending); i++) h.step();
+    assert.ok(u.swing?.noT && u.swing.isSkill, 'the swing of her cast');
+    e.alive = false;
+    strike(h, u);
+    assert.deepEqual([u.skill.active, u.skill.pending, u.skill.charges, u.skill.sp], [false, false, 0, 0], 'the cast is spent (its ability did not end TARGET_DEAD) and gives no SP');
+    assert.ok(u.atkCd > 0, 'no cooldown back');
     done(h);
   }
 });

@@ -55,7 +55,7 @@ export default withDefaults({
             const e = extra[0];
             if (!e) return;
             busy = true;
-            try { battle.dealDamage(unit, e, { amount: amount * sc, type: 'phys', isAttack: true, isSplash: true, noSp: true, tags: ['talent', 'bpipe:splash'] }); } finally { busy = false; }
+            try { battle.dealDamage(unit, e, { amount: amount * sc, type: 'phys', isAttack: true, byAttack: c.dmg.byAttack, isSplash: true, noSp: true, tags: ['talent', 'bpipe:splash'] }); } finally { busy = false; }
             battle.fx('talent', { x: e.x, y: e.y, id: e.id, src: unit.id, name: 'splash' });
           }, { owner: unit, priority: 1, calc: true }); // before the module's 115 % (its own hit decides the splashed enemy's); bpipe_t_1 ON_CALCULATE_DAMAGE (Dice → AtkScaleUp → SplashDamage)
         } },

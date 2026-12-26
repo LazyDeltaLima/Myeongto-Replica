@@ -161,7 +161,7 @@ export default {
               if (passed.has(e) || !canTargetEnemy(unit, e, ctx.profile)) continue;
               passed.add(e);
               // the projectile's `_effectsWhenHit`, whatever the damage comes to: on a cancelled hit too ('voidHit')
-              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, isSkill: true, attackId: ctx.attackId, tags: ['skill', 'narant:comeback'], moment: S2_PROJECTILE, momentOnVoid: true });
+              battle.dealDamage(unit, e, { amount: unit.s.atk * scale, type: 'phys', isAttack: true, byAttack: true /* the S2 mode's attack */, isSkill: true, attackId: ctx.attackId, tags: ['skill', 'narant:comeback'], moment: S2_PROJECTILE, momentOnVoid: true });
             }
             // (it flies to where she last stood when she is gone, striking what it passes: docs/rules/sim.md 「던진 사람이 쓰러진 부메랑」)
             if (h && back.x === back.tx && back.y === back.ty) battle.off(h);

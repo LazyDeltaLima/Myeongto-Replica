@@ -506,7 +506,7 @@ function kitBandHorn(ab) {
       if (!ts.some((t) => t.alive && t.deployed)) return NO_TARGET;
       for (const t of ts) {
         if (!t.alive || !t.deployed) continue;
-        shoot(b, e, t, s.proj, (u) => { if (u && u.alive && u.deployed) b.dealDamage(e, u, { amount: e.s.atk * scale, type: 'phys', isAttack: true, isProjectile: true }); });
+        shoot(b, e, t, s.proj, (u) => { if (u && u.alive && u.deployed) b.dealDamage(e, u, { amount: e.s.atk * scale, type: 'phys', isAttack: true, byAttack: false, isProjectile: true }); });   // (a SKILL ability: no `_castLikeAttack`)
       }
     });
     return { faceTo: ts[0] ?? null };   // it turns to the first (`_faceToTarget`: its trigger's — the blocker, else HATRED_DES)

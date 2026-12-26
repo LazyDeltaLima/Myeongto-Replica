@@ -293,7 +293,7 @@ function sakiko(bb, chess, def) {
     const one = (target) => {
       const amount = unit.s.atk * num(bb['attack@atk_scale'], 1.8) * num(unit.s.atkScaleMul, 1);
       spawnNote(battle, unit, { mode: 's3m', target: target && noteTargetOk(target) ? target : null,
-        hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, tags: ['note'], k: [] }) });
+        hit: (t) => battle.dealDamage(unit, t, { amount, type: 'arts', isAttack: true, byAttack: false, tags: ['note'], k: [] }) });   // (GeneralAbilities: the GENERAL family)
     };
     const cast = () => {
       if (!ok()) return;

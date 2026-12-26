@@ -38,7 +38,7 @@
 
 import { ATTACK_PAUSE, PALSY_STOP, MIN_ANIM_SCALE, ALLY_COLLIDER_RADIUS, MOVE_SCALE, PROJECTILE_SPEEDS, PROJECTILE_SPEED, BOOMERANG_RETURN_SPEED, COLS, CHAIN_RADIUS, TICK } from './constants.js';
 import { sortEnemyTargets, sortAllyTargets, canTargetEnemy, canTargetAlly, tileKeyOf } from './targeting.js';
-import { reduceElement, soundsOf } from './damage.js';
+import { enterAttack, leaveAttack, reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, walkFace, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
@@ -907,7 +907,7 @@ function cutAllySwing(u) {
  * attack. `refund` (no target at the strike = `FinishIfNot(TARGET_DEAD)` before the first spell): the charge comes back
  * (`ReplacementSkill.OnCastFinish`) when the skill's prefab says so (`_recoverSpIfTargetDead`, the record's `cast.recSp`:
  * every ReplacementSkill prefab read but 维娜·维多利亚 S1 `skchr_siege2_1`; a kit's attack override of another
- * skill class keeps the refund it had); a cut, or a whiff of an ability that allows no target, refunds nothing. A swing taken before the cast (a TAKE_DAMAGE cast during a
+ * skill class keeps the refund it had); a cut refunds nothing. A swing taken before the cast (a TAKE_DAMAGE cast during a
  * normal swing) is not the skill's: the cast stays for the next attack.
  * @param {Unit} u @param {Swing} sw @param {boolean} refund
  */
@@ -936,14 +936,16 @@ const strikable = (t) => !!t && t.alive && !t.hidden && (t.side !== 'ally' || t.
  * (`_selectTargetTiming` 0, AT_BEGINING). None left: the ability ends there with its cooldown refunded — it may swing
  * again at once — (`AbilityStandard.OnSpellStart`: `DoCastOnTargets` struck nobody → `DoOnHasNoTarget` →
  * `FinishIfNot(TARGET_DEAD)` before the first spell → `m_cooldownTimer.Reset(false)`), unless it allows a strike without a
- * target (`_allowNoTarget`, the record's `noT`): then a whiff — no damage, the swing plays out, no cooldown back. An ability
+ * target (`_allowNoTarget`, the record's `noT`): then a whiff — no damage, the swing plays out, no cooldown back —, and an
+ * attack all the same (performAttack without targets): `OnSpellStart` calls the first spell's `OnOutputAttackOrHeal` for an
+ * ability that struck or `allowNoTarget`, whose `SpController.OnOutputAttackOrHeal` asks nothing of a target. An ability
  * that takes its targets at the strike (`_selectTargetTiming` 1 BEFORE_SPELL_START / 3 BEFORE_FIRST_SPELL_START, or 2
- * RESELECT_IF_TARGET_DEAD with its main target dead) selects again and, finding nobody, ends the same way. A skill without an attack mode of its own
+ * RESELECT_IF_TARGET_DEAD with its main target dead) selects again and, finding nobody, ends the same way or whiffs
+ * (`UpdateTargets` is true with `allowNoTarget`). A skill without an attack mode of its own
  * starting or ending during the swing changes nothing of it: the strike is on the ability's `m_castTargets`, those still
  * `ValidAndAlive` (`AbilityStandard.DoCastOnTargets`). Only a profile that now heals instead of hurting, or the other way
  * round (a kit's, no client ability), cannot use them and takes its own.
- * A cast "next attack" whose swing ends either way without its attack is spent (dropNextAttack), its charge back when the
- * ability ended TARGET_DEAD.
+ * A cast "next attack" whose swing ends TARGET_DEAD is spent (dropNextAttack), its charge back; a whiff is that attack.
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof
  */
 function allyStrike(b, u, prof) {
@@ -963,15 +965,8 @@ function allyStrike(b, u, prof) {
   let targets = /** @type {Unit[]} */ (sw.targets);   // (a normal swing's: only a 'replace' swing, gone above, has none)
   if (sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(targets[0])) || (targets[0] && !prof.alliesToo && (targets[0].side === 'ally') !== !!prof.heal)) {
     targets = acquireTargets(b, u, prof);
-    if (!targets.length) { u.atkCd = 0; u.castLeft = 0; dropNextAttack(u, sw, true); return; }
-  } else {
-    targets = targets.filter(strikable);
-    if (!targets.length) {
-      if (!sw.noT) { u.atkCd = 0; u.castLeft = 0; }
-      dropNextAttack(u, sw, !sw.noT);
-      return;
-    }
-  }
+  } else targets = targets.filter(strikable);
+  if (!targets.length && !sw.noT) { u.atkCd = 0; u.castLeft = 0; dropNextAttack(u, sw, true); return; }
   performAttack(b, u, prof, targets, sw.signal ? { signal: sw.signal, k: sw.k } : null);
 }
 
@@ -1447,13 +1442,14 @@ export function modelLr(e) {
 }
 
 /**
- * Perform an attack/heal with profile `prof` against `targets`. opts: { noAmmo, signal, k } (Battle.forceAttack), spell (a kit's later spell).
+ * Perform an attack/heal with profile `prof` against `targets` (none: the whiff of an ability that allows it, allyStrike — the
+ * attack counts, its SP, its bullet and the 'attack' hook with it, and hits nobody). opts: { noAmmo, signal, k } (Battle.forceAttack), spell (a kit's later spell).
  * @param {{ noAmmo?: boolean, signal?: string | null, k?: import('./damage.js').SoundKeys | null, spell?: number } | null} [opts]
  * @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit[]} targets
  */
 export function performAttack(b, u, prof, targets, opts = null) {
   const isSkill = !!prof.isSkill;
-  if (b._hooks.beforeAttack) {
+  if (targets.length && b._hooks.beforeAttack) {
     const ctx = { attacker: u, targets, isSkill, profile: prof, signal: null };
     b.emit('beforeAttack', ctx);
     targets = (ctx.targets || []).filter((t) => t && t.alive);
@@ -1463,6 +1459,13 @@ export function performAttack(b, u, prof, targets, opts = null) {
     if (typeof ctx.signal === 'string' && ctx.signal && !opts?.signal) opts = { ...opts, signal: ctx.signal };
   }
   if (u._finishedBuffs) { b._buffCheck(u); if (!u.alive) return; }   // OnBeforeAttack (battle/status.js _buffCheck)
+  const outer = enterAttack(u, { isSkill, tags: prof.tags, signal: opts?.signal });
+  try { strikeAll(b, u, prof, targets, opts); } finally { leaveAttack(outer); }
+}
+
+/** performAttack from the strike on. @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit[]} targets @param {Parameters<typeof performAttack>[4]} opts */
+function strikeAll(b, u, prof, targets, opts) {
+  const isSkill = !!prof.isSkill;
   u.lastAttackAt = b.time;
   u.stats.attacks++;
   const attackId = ++b._attackSeq; // every damage instance of this attack (all targets, splash, chain) carries it
@@ -1480,7 +1483,7 @@ export function performAttack(b, u, prof, targets, opts = null) {
   const k = opts?.signal ? opts.k ?? null : soundsOf(prof.strikeK, b, u, prof);
   const spell = /** @type {number} */ (opts?.spell) > 0 ? opts?.spell : null;
   // 秘术师: the stored energies leave with this attack, at its main target (professions.js installMystic)
-  const energy = !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, /** @type {ProfiledUnit} */ (u)) : 0;
+  const energy = targets.length && !isHeal && prof.releaseEnergy ? prof.releaseEnergy(b, /** @type {ProfiledUnit} */ (u)) : 0;
   for (let i = 0; i < targets.length; i++) {
     const t = targets[i];
     // opts.signal (Battle.forceAttack): the client's ability this attack is — a talent's own attack ('T.1'), for its sound;
@@ -1682,6 +1685,12 @@ function droneHit(b, u, prof, target, info, i, ramp) {
  * @param {number} x @param {number} y
  */
 export function resolveHit(b, u, prof, target, info, x, y) {
+  const outer = enterAttack(u, { isSkill: info.isSkill, tags: prof.tags, signal: info.signal });
+  try { landHit(b, u, prof, target, info, x, y); } finally { leaveAttack(outer); }
+}
+
+/** resolveHit's work. @param {Battle} b @param {Unit} u @param {AttackProfile} prof @param {Unit | null} target @param {HitInfo} info @param {number} x @param {number} y */
+function landHit(b, u, prof, target, info, x, y) {
   const cached = info.cachedAtk;
   const atk = cached?.atk ?? u.s.atk;
   const scale = (prof.atkScale ?? 1) * (cached?.atkScaleMul ?? u.s.atkScaleMul);
@@ -2657,7 +2666,10 @@ function enemyHit(b, e, t, { type, attackId, isProjectile }) {
   const p = e.profile, st = p?.onHitStatus;
   if (st) b.applyStatus(t, st.key, { duration: st.duration, source: e, value: st.value });
   const dealt = b.dealDamage(e, t, { amount: e.s.atk * (p?.atkScale ?? 1), type, isAttack: true, attackId, isProjectile });
-  if (p?.onEachHit) b._safe(() => p.onEachHit(b, e, t, { dealt, kind: 'main', isSplash: false, isChain: false, main: t, attackId, isSkill: false, index: 0 }), 'profile.onEachHit', e);
+  if (!p?.onEachHit) return;
+  const outer = enterAttack(e, {});
+  b._safe(() => p.onEachHit(b, e, t, { dealt, kind: 'main', isSplash: false, isChain: false, main: t, attackId, isSkill: false, index: 0 }), 'profile.onEachHit', e);
+  leaveAttack(outer);
 }
 
 /**
@@ -2671,12 +2683,11 @@ function enemyStrike(b, e, radius, reach, own) {
   let targets;
   if (sw.sel === 1 || sw.sel === 3 || (sw.sel === 2 && !strikable(sw.targets[0]))) {
     targets = enemyTargets(e, attackTargets(b, e, radius, reach, own));
-    if (!targets.length) { e.atkCd = 0; e.castLeft = 0; return; }   // nobody at the strike: the cooldown is refunded
-  } else {
-    targets = sw.targets.filter(strikable);
-    // none left and the ability allows no strike without one: it ends TARGET_DEAD before its first spell — the cooldown back
-    if (!targets.length && !sw.noT) { e.atkCd = 0; e.castLeft = 0; return; }
-  }
+  } else targets = sw.targets.filter(strikable);
+  // nobody at the strike and the ability allows none (`_allowNoTarget`): it ends TARGET_DEAD before its first spell — the cooldown
+  // back; one that does whiffs: an attack that hits nobody (allyStrike), which 麻痹 stops as any other (OnSpellStart asks
+  // CanDoAbilitySpellOn before it looks at a target)
+  if (!targets.length && !sw.noT) { e.atkCd = 0; e.castLeft = 0; return; }
   // it stands for the rest of its swing (attackStand; the wind-up was stood before the strike) — every enemy, blocked or
   // not, a whiff too: PRTS 状态机, an enemy's ATTACK / COMBAT state "攻击结束后回退到MOVE状态" and checks only 异常状态 every
   // frame (only a character's COMBAT "检测到不存在阻挡对象时强行切回IDLE状态"), so an enemy whose block ends after its strike —
@@ -2686,13 +2697,6 @@ function enemyStrike(b, e, radius, reach, own) {
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
   e.atkStandUntil = b.time + standRest(e);
   const kit = e.profile?.ownSpell ?? null, at = sw.at ?? { x: e.x, y: e.y };
-  if (!targets.length) {   // a whiff (`_allowNoTarget`): every target died or left the field during the swing
-    // (an `ownSpell` still casts, at the spot: `_emitToInputRootTileWhenTargetIsInvalid`)
-    if (!kit || palsyInterrupt(b, e)) return;
-    kit.cast(b, e, null, at, 0);
-    laterEnemySpells(b, e, sw, [], (_, i) => { if (!palsyInterrupt(b, e)) kit.cast(b, e, null, at, i); }, () => []);
-    return;
-  }
   // an EmptyAnimatedAbility's swing (enemies.json `attackAnim…empty`, attack_timing.py EMPTY_ANIMATED): its clip plays and
   // nothing else — the ability has no action (docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」)
   if (emptySwing(e)) return;
@@ -2705,7 +2709,7 @@ function enemyStrike(b, e, radius, reach, own) {
   }
   if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAbilitySpellOn (battle/status.js _buffCheck)
   if (palsyInterrupt(b, e)) return;
-  if (b._hooks.beforeAttack) {
+  if (targets.length && b._hooks.beforeAttack) {
     const ctx = { attacker: e, targets, isSkill: false, profile: e.profile };
     b.emit('beforeAttack', ctx);
     targets = (ctx.targets || []).filter((t) => t && t.alive);
@@ -2764,12 +2768,15 @@ function enemyStrike(b, e, radius, reach, own) {
     if (duoLast && list.length === 1 && strikable(list[0])) castOn(list[0], shotNow, true);
   };
   spell(targets, rangedShot);
-  if (kit) kit.cast(b, e, targets[0], at, 0);
+  if (kit) kit.cast(b, e, targets[0] ?? null, at, 0);   // (without one at the spot: `_emitToInputRootTileWhenTargetIsInvalid`)
   // (OnOutputAttackOrHeal — the SP an attack fills, the attack's own effects — comes with the first spell only)
-  if (b._hooks.attack) b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false });
+  if (b._hooks.attack) {
+    const outer = enterAttack(e, {});
+    try { b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false }); } finally { leaveAttack(outer); }
+  }
   b._buffCheck(e);   // OnAfterAttack
   if ((kit || !deferred) && e.alive) laterEnemySpells(b, e, sw, targets, (list, i) => {
-    if (b._hooks.enemyAttackStart && list.length) {
+    if (b._hooks.enemyAttackStart) {
       b.emit('enemyAttackStart', { enemy: e, targets: list });
       if (!e.alive || e.s.flags.stun) { cutSwing(e); return; }
     }
@@ -2844,15 +2851,16 @@ export function enemyEnds(from, e, t) {
  * MultiRangedAttack attack ability (its record's `times` / `delta` / `allEv` / `hits`, data/enemies.json `attackAnim` and its
  * modes) spells again at multiHitTimes' moments after the first, the swing's scale (`m_animScale`, its 'swing' start) applied.
  * Each later spell takes its targets as the first did (`_selectTargetTiming` 1 BEFORE_SPELL_START, or 2 with the main
- * target dead: `pick()` again — nobody: the cast ends TARGET_DEAD, its cooldown kept since a spell came (`UpdateCooldownWhenFinish`)
- * and the rest of its stand dropped; else the first spell's targets still `ValidAndAlive`), is held by 麻痹 (`OnSpellStart` →
+ * target dead: `pick()` again; else the first spell's targets still `ValidAndAlive`) — nobody, by either: the cast ends TARGET_DEAD
+ * unless its ability allows no target (`noT`), its cooldown kept since a spell came (`UpdateCooldownWhenFinish`) and the rest of its
+ * stand dropped —, is held by 麻痹 (`OnSpellStart` →
  * `CanDoAbilitySpellOn`) and calls `fire(targets)` — no OnOutputAttackOrHeal (`spellCnt` 0 only): no attack count, no SP.
  * Whatever ends the swing ends the spells still to come: a cut (stun, freeze …), 麻痹, a mode switch, death. The cast lasts until
  * its last spell even past its clip (`EasyToStartAbility.get_postDelay` = max(0, its length − the time gone) after that spell).
  * An `ownSpell` profile (professions.js Profile: its kit casts the spells itself) gives the ability's blackboard (`times`,
- * `hit_interval`) and, when its ability allows no target (`noT`), casts without one: `fire([], i)`.
+ * `hit_interval`).
  * @param {Battle} b @param {Unit} e @param {Swing} sw @param {Unit[]} first the first spell's targets
- * @param {(targets: Unit[], i: number) => void} fire (`i`: the spell, 1 …) @param {() => Unit[]} pick
+ * @param {(targets: Unit[], i: number) => void} fire (no target: `noT`; `i`: the spell, 1 …) @param {() => Unit[]} pick
  */
 function laterEnemySpells(b, e, sw, first, fire, pick) {
   const rec = multiRecordOf(e);
@@ -2871,11 +2879,8 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
       let targets;
       if (sw.sel === 1 || (sw.sel === 2 && !strikable(first[0]))) {
         targets = pick();
-        if (!targets.length) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
-      } else {
-        targets = first.filter(strikable);
-        if (!targets.length && !(sw.noT && e.profile?.ownSpell)) return;
-      }
+      } else targets = first.filter(strikable);
+      if (!targets.length && !sw.noT) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
       fire(targets, i);
     }, { owner: e, coroutine: true });
   }

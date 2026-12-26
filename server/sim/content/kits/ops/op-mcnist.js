@@ -256,7 +256,7 @@ function throwCross(battle, unit, r, c, atk, scale) {
   battle.after(X6_DELAY, () => {
     const keys = X6.map(([dr, dc]) => (r + dr) * COLS + (c + dc)).filter((k) => k >= 0);
     for (const e of battle.enemiesInKeys(keys, unit, { canHitFly: true })) {
-      if (e.alive) battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', isAttack: true, isSkill: true, tags: ['skill', TAG_CROSS] });
+      if (e.alive) battle.dealDamage(unit, e, { amount: atk * scale, type: 'arts', isAttack: true, byAttack: true /* the S3 mode's attack */, isSkill: true, tags: ['skill', TAG_CROSS] });
     }
   }, { owner: unit });
 }
@@ -282,7 +282,7 @@ export default {
               for (let i = 1; i < s1Times; i++) {
                 battle.after(s1Iv * i, () => {
                   for (const e of battle.foesInColliderRadius(x, y, s1Radius)) {
-                    if (e.alive) battle.dealDamage(unit, e, { amount: atk * s1Scale, type: 'phys', isAttack: true, isSplash: true, isSkill: true, tags: ['skill', 'mcnist:cluster'], k: [] });
+                    if (e.alive) battle.dealDamage(unit, e, { amount: atk * s1Scale, type: 'phys', isAttack: true, byAttack: true /* the S1 mode's attack */, isSplash: true, isSkill: true, tags: ['skill', 'mcnist:cluster'], k: [] });
                   }
                 }, { owner: unit });
               }

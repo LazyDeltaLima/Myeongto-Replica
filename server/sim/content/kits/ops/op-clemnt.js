@@ -208,7 +208,7 @@ export default {
                 .slice(0, Math.max(0, num(b2['attack@max_target'], 5) - 1));
               for (const e of near) battle.dealDamage(unit, e, {
                 amount: unit.s.atk * unit.s.atkScaleMul, type: 'phys',
-                isAttack: true, isSplash: true, isSkill: true, attackId, tags: ['skill', 'clemnt:splash'],
+                isAttack: true, byAttack: true, isSplash: true, isSkill: true, attackId, tags: ['skill', 'clemnt:splash'],   // (the S2 mode's attack)
               });
             } },
           onStart({ battle, unit }) { startCabin(battle, unit); },
