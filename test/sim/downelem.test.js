@@ -102,7 +102,11 @@ test('carryState.down (联防): deployed with everyone, forced out at once — d
   assert.equal(h.b.result().perPlayer.p1.deaths, 0, 'not a new knock-out');
   h.run(6.5);
   assert.equal(downOf(h, a.id)[3], DOWN_STATE.WAIT_DP, 'timer done, DP short of its cost');
-  h.run(6);
+  // the forced exit counts in the 盟约: × 1.5 (shared/seasons.js uniteResetsCost), one DP a second
+  assert.equal(a.cardCost, Math.floor(a.base.cost * 1.5));
+  h.run(a.cardCost - h.b.time - 0.5);
+  assert.ok(!a.alive, 'its own cost is not enough');
+  h.run(1);
   assert.ok(a.alive && a.deployed, 'redeployed once DP ≥ cost');
   assert.deepEqual([a.tileR, a.tileC], [9, 5]);
   assert.equal(a.hp, a.s.maxHp, 'at full HP');

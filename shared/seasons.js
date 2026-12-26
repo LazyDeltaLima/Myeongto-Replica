@@ -60,7 +60,7 @@ export const SEASON_FEATURES = Object.freeze({
   uniteKeepsRedeploy: false,
   /** An operator that enters the 联防 knocked out pays its own deployment cost for its first redeployment there (PRTS
    * 卫戍协议/帮助v2 §联防阶段 "部署费用回归初始部署费用": the season's page only, the 盟约 one's text says nothing of the cost)
-   * [ASSUMED·CN: the page does not say it is new in this season, and the season's own client code was not checked].
+   * [ASSUMED·CN: the page does not say it is new in this season, and the season's own client was not checked].
    * The 盟约 client carries only the HP and SP ratios into the 联防 and recycles the card of an operator it forces out like
    * any other, so × 1.5 there (server/sim/battle/deploy.js; docs/rules/sim.md 「다시 배치할 때의 배치 코스트」). */
   uniteResetsCost: false,
