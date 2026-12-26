@@ -199,16 +199,12 @@ export class FxSystem {
 }
 
 const FX_PARTS = [FxParticles, FxProjectiles, FxBeams, FxLocks, FxNumbers, FxRings, FxArrivals, FxSim, FxZones];
-const FX_METHOD_ORDER = ["quality","load","maxParticles","rich","_room","_ts","_groundZ","particle","_o","_freeParticle","_updateParticles","_proj","_onGround","_chest","_bodyPt","burst","attack","_takeProj","_arrowTex","_dressProj","_releaseProj","_updateProjs","_shotPoint","_stepShot","_stepBoomerang","_stepMortar","_mote","_puff","_muzzle","_impact","_catch","mortar","_landed","_beam","_updateBeams","_flame","_freeFlame","_updateFlames","_lock","_touchLocks","_nearestLock","_releaseLock","_freeLock","_updateLocks","damage","_slash","heal","number","_growFits","_numSlotPx","_layoutNums","_layoutNumsOnce","_sizeNum","_fadeNum","_takeNum","_releaseNum","_updateNums","ring","_updateRings","skill","_aura","_updateAuras","deploy","promote","death","crateBreak","_viewOf","_where","_point","simFx","explosion","smoke","streak","strike","numberAt","_updateLabels","zone","_freeZone","_updateZones","tileFlash","_updateTileFlashes","flashScreen","snowfall","leak","pop","_updatePops"];
 
-for (const key of FX_METHOD_ORDER) {
-  let found = null;
-  for (const part of FX_PARTS) {
-    if (!Object.prototype.hasOwnProperty.call(part.prototype, key)) continue;
-    if (found) throw new Error(`FxSystem.${key} is defined twice`);
-    found = part;
+// every method of every part: a hand-kept list of the names left FxNumbers.blocked out, so no BLOCK was ever drawn
+for (const part of FX_PARTS) {
+  for (const key of Object.getOwnPropertyNames(part.prototype)) {
+    if (key === 'constructor') continue;
+    if (Object.prototype.hasOwnProperty.call(FxSystem.prototype, key)) throw new Error(`FxSystem.${key} is defined twice`);
+    Object.defineProperty(FxSystem.prototype, key, /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(part.prototype, key)));
   }
-  if (!found) throw new Error(`FxSystem.${key} is missing`);
-  if (Object.prototype.hasOwnProperty.call(FxSystem.prototype, key)) throw new Error(`FxSystem.${key} is defined twice`);
-  Object.defineProperty(FxSystem.prototype, key, /** @type {PropertyDescriptor} */ (Object.getOwnPropertyDescriptor(found.prototype, key)));
 }
