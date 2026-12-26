@@ -107,6 +107,7 @@ import { shotRadius } from './projectiles.js';
  *   releaseEnergy?(battle: Battle, unit: ProfiledUnit): number,
  *   hitsFn?(battle: Battle, unit: ProfiledUnit, info?: HitInfo): number,
  *   funnelK?: import('./damage.js').SoundKeys | null,
+ *   ownSpell?: { bb: Record<string, number> | null, cast(battle: Battle, e: Unit, target: Unit | null, at: { x: number, y: number }, i: number): void } | null,
  *   strikeK?: ProfileSounds, swingK?: ProfileSounds, hitK?: ProfileSounds, deployK?: ProfileSounds,
  *   healK?: import('./damage.js').SoundKeys | null,
  * }} Profile

@@ -1,11 +1,15 @@
 // 自制投石机 (enemy_10162_mnctpt). PRTS 天赋: three physical attacks, splash radius 1.5, hit_interval 0.3; the attack
 // does not end when the target is lost. Each stone is its own damage instance (DEF, shields, 坚守 thorns). From upstream
-// 31a172e2 (its 入戏 random-offset case is not ported: no table of this mode grants it).
+// 31a172e2 (its 入戏 random-offset case is not ported: no table of this mode grants it). Its ability is a MultiRangedAttack:
+// the engine times the stones (ai.js laterEnemySpells) and what cuts the swing cuts those not thrown yet
+// (docs/rules/sim.md 「自制投石机(사제 투석기) 일제 사격」).
 // Run: node --test test/sim/catapult-volley.test.js
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { attackTiming } from '../../server/sim/ai.js';
+import { stopSteps } from '../../server/sim/projectiles.js';
 
 const KEY = 'enemy_10162_mnctpt';
 
@@ -66,11 +70,19 @@ test('three physical stones land 0.3 s apart; DEF and a one-hit shield each appl
   done(s.h);
 });
 
-test('losing the target after stone 1 does not cancel the volley; killing the catapult does not either', () => {
-  const a = field([
-    { uid: 1, id: 'pri', row: 10, col: 5, stats: { tauntLevel: 5 } },
-    { uid: 2, id: 'near', row: 10, col: 6 },
-  ]);
+/** The ticks the stones of `e` are thrown in, filled as the battle runs. */
+function throwsOf(h, e) {
+  const at = [], add = h.b.addProjectile.bind(h.b);
+  h.b.addProjectile = (p) => { if (p.source === e) at.push(h.b.tickCount); return add(p); };
+  return at;
+}
+const PAIR = [
+  { uid: 1, id: 'pri', row: 10, col: 5, stats: { tauntLevel: 5 } },
+  { uid: 2, id: 'near', row: 10, col: 6 },
+];
+
+test('losing the target does not cancel the volley: hidden, or gone after the first throw or before it', () => {
+  const a = field(PAIR);
   assert.ok(a.h.runUntil(() => loss(a.h.unit(1)) > 0, 15));
   a.h.b.addBuff(a.h.unit(1), { key: 'test:hide', persist: true, flags: { stealth: true } });
   a.h.run(0.7);
@@ -78,17 +90,51 @@ test('losing the target after stone 1 does not cancel the volley; killing the ca
   assert.equal(loss(a.h.unit(2)), a.e.s.atk * 3, 'the neighbour is still splashed');
   done(a.h);
 
-  const b = field([
-    { uid: 1, id: 'pri', row: 10, col: 5, stats: { tauntLevel: 5 } },
-    { uid: 2, id: 'near', row: 10, col: 6 },
-  ]);
-  assert.ok(b.h.runUntil(() => loss(b.h.unit(2)) > 0, 15));
-  assert.equal(loss(b.h.unit(2)), b.e.s.atk);
-  b.h.b.kill(b.e, null);
-  b.h.run(0.7);
-  assert.equal(b.e.alive, false);
-  assert.equal(loss(b.h.unit(2)), b.e.s.atk * 3, 'stones 2 and 3 were already scheduled');
+  // (`_allowNoTarget`, `_emitToInputRootTileWhenTargetIsInvalid`: the stones go to the tile it stood on)
+  const b = field(PAIR);
+  const thrown = throwsOf(b.h, b.e);
+  assert.ok(b.h.runUntil(() => thrown.length === 1, 15));
+  b.h.b.kill(b.h.unit(1), null);
+  b.h.run(1.2);
+  assert.equal(thrown.length, 3);
+  assert.equal(loss(b.h.unit(2)), b.e.s.atk * 3, 'gone after the first throw: every stone lands on its tile');
   done(b.h);
+
+  const c = field(PAIR);
+  const late = throwsOf(c.h, c.e);
+  assert.ok(c.h.runUntil(() => c.e.swing, 15));
+  c.h.b.kill(c.h.unit(1), null);
+  c.h.run(4);
+  assert.equal(late.length, 3, 'gone before the strike: three stones all the same');
+  assert.equal(loss(c.h.unit(2)), c.e.s.atk * 3);
+  assert.ok(c.e.atkCd > 0, 'its cooldown is not refunded');
+  done(c.h);
+});
+
+test('a stun or the death of the catapult ends the stones not thrown yet; the one in the air lands', () => {
+  for (const cut of [(h, e) => h.b.applyStatus(e, 'stun', { duration: 0.2 }), (h, e) => h.b.kill(e, null)]) {
+    const { h, e } = field(PAIR);
+    const thrown = throwsOf(h, e), atk = e.s.atk;
+    assert.ok(h.runUntil(() => thrown.length === 1, 15));
+    assert.equal(loss(h.unit(2)), 0, 'in the air');
+    cut(h, e);
+    h.run(2);
+    assert.equal(thrown.length, 1, 'docs/rules/sim.md 「自制投石机(사제 투석기) 일제 사격」');
+    assert.equal(loss(h.unit(2)), atk);
+    done(h);
+  }
+});
+
+test('the stones leave `hit_interval` × the swing\'s scale apart, in whole frames', () => {
+  for (const [aspd, gap] of [[0, 9], [400, 4]]) {
+    const { h, e } = field(PAIR);
+    if (aspd) h.b.addBuff(e, { key: 'test:aspd', persist: true, mods: { aspd } });
+    const thrown = throwsOf(h, e);
+    assert.ok(h.runUntil(() => thrown.length >= 3, 15));
+    assert.equal(stopSteps(0.3 * attackTiming(e).scale), gap);
+    assert.deepEqual(thrown.slice(0, 3).map((t) => t - thrown[0]), [0, gap, gap * 2], `aspd +${aspd}`);
+    done(h);
+  }
 });
 
 test('坚守 thorns once per stone (cd 0.2 s, stones 0.3 s apart)', () => {

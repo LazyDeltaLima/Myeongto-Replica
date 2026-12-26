@@ -16,7 +16,7 @@ import {
   reborn, frontGuard, faceMove, unbalanced, skill, kitEp, kitPrisoner, kitStun3, talentShotSpot, boomLife,
 } from './archetypes.js';
 import { hypot, roundHalfEven } from '../../detmath.js';
-import { enemyShot, shotSpeed, enemyCastStand } from '../../ai.js';
+import { enemyShot, shotSpeed, enemyCastStand, enemyAttackFrom, enemyEnds } from '../../ai.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { AttackProfile } from '../../ai.js' */
@@ -419,53 +419,40 @@ function kitBus(ab, { camel = true } = {}) {
 }
 
 /**
- * 自制投石机 (PRTS 天赋, upstream 31a172e2). A stone is a physical attack that splashes every ally within 1.5 of the impact
- * (the page's 半径1.5; the blackboard `projectile_range` 0.5 belongs to the 入戏 random-offset stone, which no table of
- * this mode grants). `times` stones land `hit_interval` (0.3 s) apart, each its own damage instance — DEF, shields and
- * 「每次受到攻击」 effects (坚守 thorns) see them separately. The attack does not end when the target is lost: a later
- * stone still splashes at the last aim, and a stone already thrown or scheduled still lands if the catapult dies (no
- * `owner` on the timers). A stone hits its locked ally while that one is still selectable, then splashes around the impact.
+ * 自制投石机 (PRTS 天赋, upstream 31a172e2; 공식 클라에서 확인: its Attack / Combat ability's child Normal is a MultiRangedAttack,
+ * `_selectTargetTiming` 0). A stone is a physical attack on every ally within 1.5 of where it lands: projectile_enemy_mnctpt's
+ * CircleRange (radius 3, `_scaleble`) × the blackboard `projectile_range` 0.5. The attack throws `times` stones `hit_interval`
+ * × the swing's scale apart, the engine's multi-spell attack (ai.js laterEnemySpells through the profile's `ownSpell`), each
+ * its own damage instance — DEF, shields and 「每次受到攻击」 effects (坚守 thorns) see them separately. A stun, 麻痹 or its death
+ * ends the stones still to throw; one in the air lands (no `_stopWhenSourceInvalid`). The attack does not end when the target
+ * is lost: `_allowNoTarget` with `_emitToInputRootTileWhenTargetIsInvalid` throws at the tile it stood on as the swing started.
  */
-const CATAPULT_SPLASH = 1.5;
+const CATAPULT_CIRCLE = 3;
 const CATAPULT_STONE = 'catapult:stone';
 
-/** @param {Battle} b @param {Unit} e @param {{ target: Unit | null, x: number, y: number }} aim */
-function catapultStone(b, e, aim) {
-  const t = aim.target;
-  if (t && t.alive) { aim.x = t.x; aim.y = t.y; }
-  let skip = null;
-  if (t && t.alive && canTargetAlly(e, t, true)) {
-    b.dealDamage(e, t, { amount: e.s.atk, type: 'phys', isAttack: true, tags: [CATAPULT_STONE] });
-    skip = t;
-  }
-  for (const u of areaAllies(b, e, aim.x, aim.y, CATAPULT_SPLASH)) {
-    if (u === skip) continue;
-    b.dealDamage(e, u, { amount: e.s.atk, type: 'phys', isAttack: true, isSplash: true, tags: [CATAPULT_STONE] });
+/** A stone lands at (x, y). @param {Battle} b @param {Unit} e @param {Unit | null} t the ally it was thrown at @param {number} x @param {number} y @param {number} r */
+function catapultStone(b, e, t, x, y, r) {
+  const hit = t && t.alive && canTargetAlly(e, t, true) ? t : null;
+  if (hit) b.dealDamage(e, hit, { amount: e.s.atk, type: 'phys', isAttack: true, tags: [CATAPULT_STONE] });
+  for (const u of areaAllies(b, e, x, y, r)) {
+    if (u !== hit) b.dealDamage(e, u, { amount: e.s.atk, type: 'phys', isAttack: true, isSplash: true, tags: [CATAPULT_STONE] });
   }
 }
 
 /**
- * The volley: stone i is thrown `hit_interval` × i after the strike and flies its official shot (data `proj`, PARACURVE
- * 8 tiles/s: the horizontal distance to the aim at the throw / speed — ai.js shotSpeed) before it lands. Every stone flies
- * like the first (maintainer decision 2026-10-17; upstream lands them without a flight); the 'atk' event draws one shot
- * (profile.shot 'enemy').
- * @param {AbState} ab @param {Battle} b @param {Unit} e @param {{ target: Unit | null, x: number, y: number }} aim
+ * Stone `i` of an attack is thrown at `t` — none: at the tile of `at` — and flies its official shot (data `proj`, PARACURVE;
+ * every stone flies: maintainer decision 2026-10-17). The attack's 'atk' event draws the first, an fx 'enemyShot' the others
+ * (`_onlyTrigAudioSignalForFirstOne`: only the first sounds); one thrown at a tile is not drawn.
+ * @param {Battle} b @param {Unit} e @param {Unit | null} t @param {{ x: number, y: number }} at @param {number} i @param {number} r
  */
-function catapultVolley(ab, b, e, aim) {
-  const n = Math.max(1, Math.floor(T(ab, 'Attack.attack@times') ?? 1));
-  const interval = T(ab, 'Attack.attack@hit_interval') ?? 0.3;
-  const speed = shotSpeed(enemyShot(e));
-  const land = () => catapultStone(b, e, aim);
-  const toss = () => {
-    const t = aim.target;
-    if (t && t.alive) { aim.x = t.x; aim.y = t.y; }
-    const flight = speed > 0 ? hypot(aim.x - e.x, aim.y - e.y) / speed : 0;
-    if (flight > 0) b.after(flight, land); else land();
-  };
-  for (let i = 0; i < n; i++) {
-    if (i === 0 || !(interval > 0)) toss();
-    else b.after(interval * i, toss);
+function catapultThrow(b, e, t, at, i, r) {
+  const shot = enemyShot(e), from = enemyAttackFrom(e);
+  if (t) {
+    shoot(b, e, t, shot, (_, c) => catapultStone(b, e, t, c?.x ?? t.x, c?.y ?? t.y, r), { hitDead: true, from, drawn: i === 0 });
+    return;
   }
+  b.addProjectile({ from: e, to: { x: roundHalfEven(at.x), y: roundHalfEven(at.y) }, speed: shotSpeed(shot), visual: 'enemy', source: e,
+    fixed: shot?.adjust === 0, noWipe: shot?.elim === 0, ends: enemyEnds(from, e, e), onHit: (c) => catapultStone(b, e, null, c.x, c.y, r) });
 }
 
 /** The death blasts' projectiles (EN client battle/prefabs/[uc]projectiles): CircleCollider2D radius (their `_lifeTime` and
@@ -1106,12 +1093,15 @@ export const SPECIAL_KITS = /** @type {Readonly<Record<string, EnemyKit>>} */ (O
   enemy_10162_mnctpt: (ab) => [{                                     // 自制投石机 · 3 physical stones 0.3 s apart, 1.5 splash; 索敌不受阻挡影响
     // PRTS 天赋 「索敌不受阻挡影响，且不会因丢失目标而结束攻击」: its target selection ignores its block — a 隐匿 blocker (an
     // operator on the 排气格栅) is no target, so with nobody else in range it does not attack (the official game, community
-    // report of 2026-10-06, item 24); it picks by 仇恨值, not its blocker first. The volley itself is the kit's
-    // (profile.deferHit): `times` physical attacks `hit_interval` apart, each splashing, also after the target is lost.
-    spawn(b, e) { /** @type {AttackProfile} */ (e.profile).blockFree = true; /** @type {AttackProfile} */ (e.profile).deferHit = true; /** @type {AttackProfile} */ (e.profile).shot = 'enemy'; },
-    attack(c, b, e) {
-      const t = c.targets && c.targets[0];
-      catapultVolley(ab, b, e, t ? { target: t, x: t.x, y: t.y } : { target: null, x: e.x, y: e.y });
+    // report of 2026-10-06, item 24); it picks by 仇恨值, not its blocker first. The engine times its spells and the kit throws
+    // a stone at each (profile.ownSpell; deferHit: the engine's own hit is none).
+    spawn(b, e) {
+      const p = /** @type {AttackProfile} */ (e.profile), r = CATAPULT_CIRCLE * (T(ab, 'Attack.attack@projectile_range') ?? 0.5);
+      p.blockFree = true; p.deferHit = true; p.shot = 'enemy';
+      p.ownSpell = {
+        bb: { times: T(ab, 'Attack.attack@times') ?? 3, hit_interval: T(ab, 'Attack.attack@hit_interval') ?? 0.3 },
+        cast: (b2, e2, t, at, i) => catapultThrow(b2, e2, t, at, i, r),
+      };
     },
   }],
 }));

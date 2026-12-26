@@ -19,7 +19,7 @@ const SEASONS = [[null, read('../../data/enemies.json')], ['act3autochess', read
 const KIT_OWN = {
   enemy_9021_acduml: 'no engine attack: bosses.js pipeCore shoots its own loop (multiHitTimes)',
   enemy_9021_acduml_2: 'the same',
-  enemy_10162_mnctpt: 'profile.deferHit: special.js catapultVolley throws the blackboard `times` stones',
+  enemy_10162_mnctpt: 'profile.ownSpell: special.js catapultThrow throws a stone at each spell, blackboard `times` (test/sim/catapult-volley.test.js)',
   enemy_1385_winbom: 'profile.deferHit: critic.js kitJetCanister channels its own hits',
   enemy_1385_winbom_2: 'the same',
 };

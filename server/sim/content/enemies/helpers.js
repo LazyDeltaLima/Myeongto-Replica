@@ -515,7 +515,8 @@ export const isHitCount = (e) => !!e.findBuff(HIT_COUNT_KEY);
  * attack it swings (ai.js enemyAttackFrom).
  * @param {Battle} b @param {{ x: number, y: number, id?: number }} from @param {Unit} t
  * @param {EnemyShot | null | undefined} shot @param {(target: Unit, at?: { x: number, y: number }) => unknown} onHit
- * @param {{ source?: Unit | null, zone?: boolean, visual?: string, hitDead?: boolean, from?: unknown }} [opts] @returns {number}
+ * @param {{ source?: Unit | null, zone?: boolean, visual?: string, hitDead?: boolean, from?: unknown, drawn?: boolean }} [opts] `drawn`: its
+ *   attack's 'atk' event draws it (no fx) @returns {number}
  */
 export function shoot(b, from, t, shot, onHit, opts = {}) {
   const src = opts.source ?? (from && from.id != null ? from : null);
@@ -528,7 +529,7 @@ export function shoot(b, from, t, shot, onHit, opts = {}) {
   const pt = gp && Array.isArray(group?.pts) ? group.pts.indexOf(gp) : -1;
   const d = ends ? hypot(t.x + ends.to[0] - from.x - ends.from[0], t.y + ends.to[1] - from.y - ends.from[1]) : hypot(t.x - from.x, t.y - from.y);
   const flight = v > 0 ? d / v : 0;
-  if (shot) {
+  if (shot && !opts.drawn) {
     b.fx('enemyShot', { x: from.x, y: from.y, id: src ? src.id : null, ...(from.id != null && from !== src ? { from: from.id } : {}),
       tgt: t.id, key: shot.key, move: shot.move, speed: v, t: Math.round(flight * 1000) / 1000, ...(opts.zone ? { zone: 1 } : {}), ...(pt >= 0 ? { pt } : {}) });
   }

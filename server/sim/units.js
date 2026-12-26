@@ -41,7 +41,8 @@ const moveSpeedOf = (b, v, flags) => (b.moveSpeed > 0 && !(flags && flags.noMove
  *   kicks: Array<{ vx: number, vy: number, shot: boolean, at: number }>, walls: Array<() => void>, walled: boolean }} PulledBody an enemy's body while pushes and pulls move it
  * `left`: s to its strike, which comes in the coroutine turn: of the tick that ends it when it is a clip's OnAttack event (`event`), else
  * of the tick before; `due` once it is set there, `seq` its place in it (ai.js awaitStrike).
- * @typedef {{ left: number, event: boolean, seq: number, due?: boolean, targets: Unit[] | null, sel: number, noT?: boolean, scale?: number, isSkill?: boolean, signal?: string | null,
+ * `at`: where an enemy's main target stood as the swing started (its input position: ai.js ownSpell).
+ * @typedef {{ left: number, event: boolean, seq: number, due?: boolean, targets: Unit[] | null, at?: { x: number, y: number }, sel: number, noT?: boolean, scale?: number, isSkill?: boolean, signal?: string | null,
  *   k?: import('./damage.js').SoundKeys | null, prof?: Profile | null, replace?: SkillRuntime, turn?: AttackTurn }} Swing
  * An ability a unit casts as its attack's turn (a profile's `attackTurn`, ai.js startTurn): the timing record of its clip
  * (simdata.js normAttackAnim; none: the attack's own) or its own `time` in seconds (not the attack interval's: 猎手's

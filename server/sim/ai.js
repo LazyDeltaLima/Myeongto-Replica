@@ -2374,7 +2374,7 @@ function enemyAttack(b, e, dt) {
   if (e.atkCombat || turn) ev.push(e.atkCombat ? 1 : 0);
   if (turn) ev.push(turn);
   b._ev(ev);
-  if (beginSwing(b, e, { left: t.strike, event: !!t.event, targets, sel: t.sel, noT: !!t.noT, scale: t.scale })) return !moves;
+  if (beginSwing(b, e, { left: t.strike, event: !!t.event, targets, at: { x: targets[0].x, y: targets[0].y }, sel: t.sel, noT: !!t.noT, scale: t.scale })) return !moves;
   enemyStrike(b, e, radius, reach, own);
   return false;
 }
@@ -2623,7 +2623,14 @@ function enemyStrike(b, e, radius, reach, own) {
   // blocked enemy never walks, so the stand matters only once it is free; a stun / freeze / sleep / 浮空, hiding or a
   // displacement (失衡) ends it (updateEnemy, advanceRoute, Battle.displace)
   e.atkStandUntil = b.time + standRest(e);
-  if (!targets.length) return;   // a whiff (`_allowNoTarget`): every target died or left the field during the swing
+  const kit = e.profile?.ownSpell ?? null, at = sw.at ?? { x: e.x, y: e.y };
+  if (!targets.length) {   // a whiff (`_allowNoTarget`): every target died or left the field during the swing
+    // (an `ownSpell` still casts, at the spot: `_emitToInputRootTileWhenTargetIsInvalid`)
+    if (!kit || palsyInterrupt(b, e)) return;
+    kit.cast(b, e, null, at, 0);
+    laterEnemySpells(b, e, sw, [], (_, i) => { if (!palsyInterrupt(b, e)) kit.cast(b, e, null, at, i); }, () => []);
+    return;
+  }
   // an EmptyAnimatedAbility's swing (enemies.json `attackAnim…empty`, attack_timing.py EMPTY_ANIMATED): its clip plays and
   // nothing else — the ability has no action (docs/rules/sim.md 「일반 공격 타이밍」 「한 모드의 공격·저지 능력」)
   if (emptySwing(e)) return;
@@ -2695,17 +2702,19 @@ function enemyStrike(b, e, radius, reach, own) {
     if (duoLast && list.length === 1 && strikable(list[0])) castOn(list[0], shotNow, true);
   };
   spell(targets, rangedShot);
+  if (kit) kit.cast(b, e, targets[0], at, 0);
   // (OnOutputAttackOrHeal — the SP an attack fills, the attack's own effects — comes with the first spell only)
   if (b._hooks.attack) b.emit('attack', { attacker: e, targets, targetDeployments, isSkill: false });
   b._buffCheck(e);   // OnAfterAttack
-  if (!deferred && e.alive) laterEnemySpells(b, e, sw, targets, (list) => {
-    if (b._hooks.enemyAttackStart) {
+  if ((kit || !deferred) && e.alive) laterEnemySpells(b, e, sw, targets, (list, i) => {
+    if (b._hooks.enemyAttackStart && list.length) {
       b.emit('enemyAttackStart', { enemy: e, targets: list });
       if (!e.alive || e.s.flags.stun) { cutSwing(e); return; }
     }
     if (e._finishedBuffs) { b._buffCheck(e); if (!e.alive) return; }   // OnBeforeAbilitySpellOn
     if (palsyInterrupt(b, e)) return;
-    spell(list, rangedShotAt(e, radius, list[0]));
+    if (kit) kit.cast(b, e, list[0] ?? null, at, i);
+    else spell(list, rangedShotAt(e, radius, list[0]));
   }, () => enemyTargets(e, attackTargets(b, e, radius, reach, own)));
 }
 
@@ -2776,16 +2785,24 @@ export function enemyEnds(from, e, t) {
  * target dead: `pick()` again — nobody: the cast ends TARGET_DEAD, its cooldown kept since a spell came (`UpdateCooldownWhenFinish`)
  * and the rest of its stand dropped; else the first spell's targets still `ValidAndAlive`), is held by 麻痹 (`OnSpellStart` →
  * `CanDoAbilitySpellOn`) and calls `fire(targets)` — no OnOutputAttackOrHeal (`spellCnt` 0 only): no attack count, no SP.
- * Whatever ends the swing ends the spells still to come: a cut (stun, freeze …), 麻痹, a mode switch, death.
+ * Whatever ends the swing ends the spells still to come: a cut (stun, freeze …), 麻痹, a mode switch, death. The cast lasts until
+ * its last spell even past its clip (`EasyToStartAbility.get_postDelay` = max(0, its length − the time gone) after that spell).
+ * An `ownSpell` profile (professions.js Profile: its kit casts the spells itself) gives the ability's blackboard (`times`,
+ * `hit_interval`) and, when its ability allows no target (`noT`), casts without one: `fire([], i)`.
  * @param {Battle} b @param {Unit} e @param {Swing} sw @param {Unit[]} first the first spell's targets
- * @param {(targets: Unit[]) => void} fire @param {() => Unit[]} pick
+ * @param {(targets: Unit[], i: number) => void} fire (`i`: the spell, 1 …) @param {() => Unit[]} pick
  */
 function laterEnemySpells(b, e, sw, first, fire, pick) {
   const rec = multiRecordOf(e);
   if (!rec || !(/** @type {number} */ (rec.times) > 0) || !(/** @type {number} */ (rec.dur) > 0)) return;
   const scale = sw.scale ?? 1;
-  const at = multiHitTimes(rec, (rec.hits?.[0] ?? rec.hit ?? 0) * scale, scale * /** @type {number} */ (rec.dur), null);
-  const cuts = e.castCuts, mode = e.mode, end = b.time + e.castLeft;
+  const at = multiHitTimes(rec, (rec.hits?.[0] ?? rec.hit ?? 0) * scale, scale * /** @type {number} */ (rec.dur), e.profile?.ownSpell?.bb ?? null);
+  const cuts = e.castCuts, mode = e.mode, last = at[at.length - 1] - at[0] + TICK;
+  if (last > e.castLeft + 1e-9) {
+    if (/** @type {number} */ (e.atkStandUntil) > b.time) e.atkStandUntil = b.time + last;
+    e.castLeft = last;
+  }
+  const end = b.time + e.castLeft;
   for (let i = 1; i < at.length; i++) {
     b.after(at[i] - at[0], () => {
       if (!e.alive || e.castCuts !== cuts || e.mode !== mode || !e.castSwing || !stillCasts(b, e) || b.time > end + 1e-6) return;
@@ -2795,9 +2812,9 @@ function laterEnemySpells(b, e, sw, first, fire, pick) {
         if (!targets.length) { e.castLeft = 0; b._cutAttackStand(e); e.atkStandUntil = -Infinity; return; }
       } else {
         targets = first.filter(strikable);
-        if (!targets.length) return;
+        if (!targets.length && !(sw.noT && e.profile?.ownSpell)) return;
       }
-      fire(targets);
+      fire(targets, i);
     }, { owner: e, coroutine: true });
   }
 }

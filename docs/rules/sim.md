@@ -1798,7 +1798,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   세므로 첫 타격이면 아직 「타격 전」(`CheckAtPreCastPhase`)이라 `Reset(false)` = 쿨다운 환불, 시전 끝. 공격 상태는 다음 틱에 대상이 있으면 곧바로 새 휘두름을
   연다(첫 공격 아님). 대상 없음을 허용하는 능력(`_allowNoTarget` 1, 자료 `attackAnim…noT` — 오퍼레이터 공격 능력 658개 중 78개, 적 478개 중 17개, 소환물
   53개 중 2개; `_selectTargetSource`가 NONE인 공격 능력은 없음)만 헛휘두름이다: 대상 없이 동작을 돌리고(원거리는 대상이 있던 자리로 투사체) 휘두름·후딜은
-  끝까지, 쿨다운 환불 없음 — 우리는 피해 없이 휘두름만 끝낸다. `MeleeAttack`·`MultiRangedAttack`은 이 판정을 바꾸지 않고(`RangedAttack.DoCastOnTargets`는
+  끝까지, 쿨다운 환불 없음 — 우리는 피해 없이 휘두름만 끝낸다(떨어진 자리를 치는 사제 투석기만 그 자리로 던짐: 「自制投石机(사제 투석기) 일제 사격」). `MeleeAttack`·`MultiRangedAttack`은 이 판정을 바꾸지 않고(`RangedAttack.DoCastOnTargets`는
   기반 값 그대로, `MeleeAttackWithSplashDmg`는 `_interruptSpellIfInputTargetDead`일 때 주 대상만 봄), `DoOnHasNoTarget`을 덮어쓰는 것은
   `WangVisualStoneMarkAbility` 하나다. 이전(2026-10-10~): `_selectTargetTiming` 0은 아무도 없어도 쿨다운 그대로·휘두름 끝까지 — `DoCastOnTargets`까지만 읽은 결론.
   `_selectTargetTiming` 1(BEFORE_SPELL_START: 오퍼 97·적 41 능력)·3은 타격 순간 다시 고르고, 아무도 없으면 같은 `FinishIfNot(TARGET_DEAD)` → 쿨다운 환불.
@@ -2445,8 +2445,8 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `OnSpellStart`를 거쳐 麻痹(`CanDoAbilitySpellOn`)·`enemyAttackStart`(주문 전)가 다시 돌고, 대상은 첫 주문처럼 — `_selectTargetTiming` 1(또는
   2에서 주 대상이 죽음)이면 다시 고르고 아무도 없으면 시전이 TARGET_DEAD로 끝남(한 주문이 나간 뒤라 쿨은 그대로, 남은 서 있기 없음), 아니면
   첫 주문의 대상 중 살아 있는 것. 공격 수·SP(`OnOutputAttackOrHeal`, `spellCnt` 0에서만)·`attack` 훅·`beforeAttack`은 첫 주문에만.
-  끊김(기절·빙결…)·麻痹·모드 전환·죽음이면 남은 주문은 없다. 키트가 공격을 따로 치는 적(`deferHit`: 사제 투석기 `enemy_10162_mnctpt`·
-  '제트 캐니스터' `enemy_1385_winbom`; 엔진 공격 없음: 가상적: 관 `enemy_9021_acduml`)은 엔진이 다시 치지 않는다. 바뀐 것: 미오 `enemy_10118_ymgprc`
+  끊김(기절·빙결…)·麻痹·모드 전환·죽음이면 남은 주문은 없다. 시전은 마지막 주문까지 이어진다(`EasyToStartAbility.get_postDelay` = max(0, 시전 길이 − 지난 시간) — 클립보다 늦은 주문도 나감).
+  사제 투석기 `enemy_10162_mnctpt`는 엔진이 주문 때를 재고 키트가 돌을 던진다(프로필 `ownSpell`). 키트가 공격을 따로 치는 적(`deferHit`: '제트 캐니스터' `enemy_1385_winbom`; 엔진 공격 없음: 가상적: 관 `enemy_9021_acduml`)은 엔진이 다시 치지 않는다. 바뀐 것: 미오 `enemy_10118_ymgprc`
   일반 공격 둘째 타가 곧바로가 아니라 클립의 다음 OnAttack(0.4초 × 배율), 자로, '늑대 군주' `enemy_1535_wlfmster` 둘째 형태(M2)의 둘째 사격이 0.3초 ×
   배율 뒤, 데겐블레허 `enemy_1525_blkswb` 둘째 형태(Reborn, `_triggerDelta` 0)는 다음 틱 — 셋 다 전에는 키트(`doubleHit`·미오의 `dealt`)가 공격 아닌
   피해로 바로 쳐 매 공격 원소·`hitOut`(데겐블레허의 방어 관통은 키트가 따로 넘겼음)이 둘째 타에 붙지 않았다. 악역 진영 캐릭터 `enemy_10099_crvln`의
@@ -3878,17 +3878,21 @@ upstream v0.2.4 뒤 버그 수정 커밋 중 우리에게도 같은 버그가 �
   옮기지 않음 — 재배치 초기화는 `test/sim/funnel-redeploy.test.js`(자동 재배치·부활)가 본다. golden: roster 13, bonds 10, fields 4, matches 14 시나리오(메카 캐스터가
   나오는 판).
 
-### 自制投石机(사제 투석기) 일제 사격 = 돌 3개 0.3 s 간격, 각각 물리 공격·반경 1.5 (upstream `31a172e2`)
+### 自制投石机(사제 투석기) 일제 사격 = 돌 3개 0.3 s × 배율 간격, 각각 물리 공격·반경 1.5 (upstream `31a172e2`)
 - 문제: 3개가 한 순간에 맞고, 2·3번째는 `hurt()`(공격 아님)라 「매 공격」 효과(坚守 반사 등)·DEF·보호막이 한 번만 봤고, 튐 반경이 블랙보드 `projectile_range`
   0.5(입희 전용 값)였다. 첫 돌 뒤 대상이 죽으면 남은 돌도 없었다.
-- 근거: PRTS 自制投石机 재능(물리 3회·반경 1.5·「不会因丢失目标而结束攻击」), 블랙보드 `Attack.attack@times` 3·`hit_interval` 0.3. 클라 확인은 없음.
-- 동작: `content/enemies/special.js` `catapultVolley` — 키트가 공격을 맡음(`profile.deferHit`, ai.js의 'attack' 훅). 돌 i는 타격 순간에서 `hit_interval` × i 뒤에
-  던져져 자기 투사체(데이터 `proj`, PARACURVE 8칸/s — 던질 때 조준점까지 거리 / 속도)로 날아가 떨어지고, 잠근 아군이 아직 선택 가능하면 그를 치고 착탄점 1.5 안의
-  아군을 튐(`areaAllies`). 돌마다 따로 `isAttack` 물리 피해. 대상이 죽어도 남은 돌은 마지막 조준점에, 투석기가 죽어도 이미 던진·예약된 돌은 떨어진다.
+- 근거: PRTS 自制投石机 재능(물리 3회·반경 1.5·「不会因丢失目标而结束攻击」), 블랙보드 `Attack.attack@times` 3·`hit_interval` 0.3.
+  2026-12-26 공식 클라에서 확인: `Combat`·`Attack` 묶음의 자식 `Normal`은 `MultiRangedAttack` — `_selectTargetTiming` 0, 선택자 없이 입력 대상(`_alwaysIncludeTarget`), `_allowNoTarget`과
+  `_emitToInputRootTileWhenTargetIsInvalid` 1(대상이 없으면 휘두름 시작 때 대상이 선 칸으로 쏨 — `RangedAttack.DoCastOnTargets`), `_interuptIfTargetDead` 0. 돌 `projectile_enemy_mnctpt`는 `HitBehaviour`가 닿을 때
+  `CircleRange`(반지름 3, `_scaleble`) × 블랙보드 `projectile_range` 0.5 = 1.5 안을 한 번씩 치고, 쏜 이가 쓰러져도 난다(`_stopWhenSourceInvalid` 없음).
+- 동작(2026-12-26): 때와 끊김은 엔진의 여러 발 공격(`ai.js laterEnemySpells`, 「적 스킬 = 일반 공격 차례」 다중 타격)이 정하고, 주문마다 키트가 돌 하나를 던진다(프로필 `ownSpell` → `content/enemies/special.js
+  catapultThrow`). 간격은 `hit_interval` × 휘두름 배율의 온 프레임(배율 1이면 9프레임), 셋째 돌은 클립이 끝난 뒤에도 나간다. 기절·빙결·麻痹·죽음이면 아직 안 던진 돌은 없고, 이미 던진 돌은 떨어진다.
+  휘두름 중에 대상이 사라져도 셋 다 그 칸으로 던지고 쿨다운 환불은 없다. 돌은 전투의 투사체(데이터 `proj`, PARACURVE 8칸/s, 총구에서 맞는 점까지)라 로고스 S3이 늦추고 지운다. 잠근 아군이 아직 선택
+  가능하면 그를 치고 착탄점 1.5 안의 아군을 튐(`areaAllies`), 돌마다 따로 `isAttack` 물리 피해. 이전: 배율 없이 0.3 s 간격, 기절하거나 쓰러져도 남은 돌이 나가고, 타격 전에 대상이 사라지면 돌이 없었다.
   돌 셋 모두 첫 돌처럼 비행(관리자 결정 2026-10-17 — 공식 자료는 「3회·0.3 s」만 말함; upstream은 비행 없이 0.3 s 간격, 우리는 「적 투사체」 규칙의 비행 시간을
-  유지), 'atk' 이벤트는 투사체 하나만 그림.
+  유지). 'atk' 이벤트가 첫 돌을, fx `enemyShot`이 둘째·셋째 돌을 그린다(`_onlyTrigAudioSignalForFirstOne` — 쏘는 소리는 첫 돌만). 빈 칸으로 던진 돌은 아직 안 그려진다.
   입희(入戏) 무작위 조준(upstream 구현)은 이 모드 표에 없어 넣지 않음.
-- 테스트 `test/sim/catapult-volley.test.js`(upstream에서: 0.3 s 간격·DEF·보호막·1.5 튐, 대상 상실·투석기 사망 뒤에도 계속, 坚守 반사 돌마다; 입희 사례 뺌),
+- 재발 방지: `test/sim/catapult-volley.test.js`(간격과 배율·DEF·보호막·1.5 튐, 대상 상실 뒤에도 계속, 기절·죽음이 남은 돌을 끊음, 坚守 반사 돌마다; 입희 사례 뺌),
   `test/content/enemies_bosses.test.js`(비행 시간만큼 관찰 늘림). golden: roster-013·roster-040·standin-06.
 
 ### “越长尘”(`enemy_1302_ymtro_2`) 승객 (upstream `18cb28fe` 중 “越长尘” 부분)
