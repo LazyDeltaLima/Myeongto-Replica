@@ -71,13 +71,13 @@
 //   hides or turns 无敌 + 无法选中 (重生) — every targetable enemy within 1.2 of the bomb takes atk_scale × the cached ATK physical,
 //   无来源 (credited to her), and is stunned `stun` s.
 
-import { num, traitBb, skillRec, up, statBuff, betterEnemyTiles, summonTiles, shotPath, shotLob, shotCollider } from '../shared/tier1.js';
-import { sortEnemyTargets } from '../../../targeting.js';
+import { num, traitBb, up, statBuff, betterEnemyTiles, summonTiles, shotPath, shotLob, shotCollider, skillBbOf, tokTalent, rangeFoes } from '../shared/tier1.js';
 import { bodyInRange } from '../../../body.js';
 import { attachStopTime } from '../../../projectiles.js';
 import { linkShot } from '../../../linkcast.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
-/** @import { KitFns, KitChess, KitSpec, Bb, DmgRec } from '../shared/tier1.js' */
+import { talentRec } from '../shared/tier5.js';
+/** @import { KitFns, KitSpec, Bb, DmgRec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Scheduled, Hook } from '../../../battle/hooks.js' */
@@ -105,16 +105,9 @@ const RAMP_KEY = 'talent:cqbw:ramp';
 const MINE_TAG = 'cqbw:mine';
 const D12_TAG = 'cqbw:d12';
 const GROUND = Object.freeze({ canHitFly: false });
-const AIR = Object.freeze({ canHitFly: true });
 /** 落井下石's factor already applied to a damage instance (two W on one field keep the strongest). */
 const STUN_SCALED = new WeakMap();
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** Talent of data index `i` of the composed record (ART-Y's hidden talent 2 has no name). @param {KitChess} chess @param {number} i */
-const talentAt = (chess, i) => (chess?.talents ?? []).find((t) => t && t.index === i) ?? null;
-/** First talent of a normalised token def holding `key` (token talents keep no index). @param {{ talents?: Array<{ bb?: Bb } | null> } | null | undefined} def @param {string} key */
-const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
 /** A mine of `unit`. @param {Unit | null | undefined} t @param {Unit} unit */
 const isMineOf = (t, unit) => !!t && t.kind === 'token' && t.defId === MINE && t.ownerUnit === unit;
 
@@ -125,14 +118,6 @@ const hasTile = (battle, unit) => summonTiles(battle, unit, { ranged: true }).le
 const stunned = (e) => e.hasBuff('stun');
 /** D12's early burst: the target fell, left, hides (消失) or is 无敌 + 无法选中 (重生). @param {Unit | null | undefined} e */
 const gone = (e) => !e || !e.alive || e.hidden || !!(e.s.flags.invulnerable && e.s.flags.untargetable);
-
-/** The enemies of her range and the ones she blocks, by her target order (`_targetMotion` 3: air units too). @param {Battle} battle @param {Unit} unit */
-function rangeFoes(battle, unit) {
-  const pool = battle.enemiesInKeys(unit.rangeKeys, unit, AIR);
-  for (const e of battle.blockedTargets(unit, AIR)) if (!pool.includes(e)) pool.push(e);
-  sortEnemyTargets(battle, unit, pool, null);
-  return pool;
-}
 
 /** The tile 惊吓盒子 plants on (the official TileSelector order: tier1 betterEnemyTiles), or null when her range has none free. @param {Battle} battle @param {Unit} unit */
 function mineTile(battle, unit) {
@@ -218,12 +203,12 @@ function plantBomb(battle, unit, e, cached, b3, blocked) {
 /** @type {KitFns} */
 export default {
   char_113_cqbw: (bb, chess, def) => {
-    const t0 = talentAt(chess, 0)?.bb ?? {};     // 设伏 (ART-Y stage 3: interval 8)
-    const ramp = talentAt(chess, 2)?.bb ?? {};   // ART-Y stage 3 hidden talent: atk / max_stack_cnt
-    const t1 = talentAt(chess, 1)?.bb ?? {};     // 落井下石 (ART-X stage 2+: damage_scale, sp)
+    const t0 = talentRec(chess, 0)?.bb ?? {};     // 设伏 (ART-Y stage 3: interval 8)
+    const ramp = talentRec(chess, 2)?.bb ?? {};   // ART-Y stage 3 hidden talent: atk / max_stack_cnt
+    const t1 = talentRec(chess, 1)?.bb ?? {};     // 落井下石 (ART-X stage 2+: damage_scale, sp)
     const tb = traitBb(chess);                    // ART-X atk_scale · ART-Y def_penetrate_fixed
     const blocked = num(tb.atk_scale, 1);
-    const b1 = bbOf(chess, S1), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b3 = skillBbOf(chess, S3);
     const splash = shotCollider(def, SPLASH_SHOT, chess?.trait?.bb ?? null, 'attack@').radius, grenadeRadius = shotCollider(def, GRENADE_SHOT, b1).radius;
     return {
       trait: { splashRadius: splash },

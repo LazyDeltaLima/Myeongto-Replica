@@ -13,11 +13,11 @@
 //   Its damage reads her ATK on landing (PRTS: no cached ATK), × damage_scale when `projectile_targets_count` ≥ 3 (modifier key damage_up, else ignore_damage_up).
 //   Every enemy hit gets liesel_s_2[dot]: each second atk_scale × her ATK when the shot left, no source (PRTS), EXTEND with snapshot, one per 复奏 (`independentCharacterSource`).
 
-import { num, talentBb, skillRec, up, instantKind, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, instantKind, shotCollider, skillBbOf } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
@@ -33,8 +33,6 @@ const S2_SHOT = 'projectile_chr_liesel_s2_1';
 export const LANDS = Object.freeze([1.2, 1.6, 2.0].map((life) => lifeTurns(life) * TICK));
 const LOCK = 1.5;
 const DOT = 'liesel_s_2[dot]';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** The next main target of S2 among the enemies in her range, the ones she chose in the last LOCK seconds left out. @param {Battle} battle @param {Unit} unit @param {string} lock */
 function nextTarget(battle, unit, lock) {
@@ -46,7 +44,7 @@ function nextTarget(battle, unit, lock) {
 export default {
   char_4031_liesel: (bb, chess, def) => {
     const s2Splash = shotCollider(def, S2_SHOT, bb).radius;
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const scale = num(t0.damage_scale, 1), minCnt = num(t0.min_target_cnt, 3);
     return {
       skills: {

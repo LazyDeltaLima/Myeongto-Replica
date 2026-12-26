@@ -35,6 +35,7 @@ import { hasPower } from './powers.js';
 import { TICK } from '../../../constants.js';
 import { stopSteps } from '../../../projectiles.js';
 import { moduleRangeGrid } from '../../../../../shared/loadoutRecord.js';
+import { instantKind } from './tier1.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -124,8 +125,6 @@ function alt(def, builders) {
   const id = selId(def);
   return id && typeof builders[id] === 'function' ? { [id]: builders[id]() } : {};
 }
-/** Instant or charges kind from the data (maxChargeTime). @param {{ skill?: { maxCharges?: number } | null } | null | undefined} def */
-const instantKind = (def) => ((def?.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant');
 /**
  * No other ally operator on the 4 (or 8) tiles around the unit — the modules' AdjacentAllyToggleChecker (check type ALL,
  * `_professionMask` 639: 공식 클라에서 확인 — the module prefabs of 缄默德克萨斯, 泥岩 and char_615_acspec) counts operators only: a summon

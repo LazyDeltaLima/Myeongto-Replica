@@ -62,10 +62,10 @@
 //   `_DefaultTriggerSkill` reads the skill data's rangeId, which the mode-4 range does not change (docs/rules/sim.md
 //   「스킬 범위 발동」); upstream's ACTIVE_RANGE on the 3-2 for the later casts is not taken.
 
-import { num, talentBb, traitBb, skillRec, up, batMod } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, batMod, skillBbOf, tagged } from '../shared/tier1.js';
 import { isElite, elementDmg, enemiesIn } from '../shared/tier6.js';
 import { blockHit, hasHp } from '../../../damage.js';
-/** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -92,10 +92,6 @@ const STOLEN_KEY = 'skill:vvana:stolen';
  *  handlers (priority 0: the enemies' own 护盾, guards); 散华's 护盾 itself last (a guard that cancelled first spends none). */
 const CANDLE_PRIORITY = 100, OUTPUT_PRIORITY = 50, SHIELD_PRIORITY = -500;
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {{ tags?: unknown } | null | undefined} d @param {string} tag */
-const tagged = (d, tag) => !!d && Array.isArray(d.tags) && d.tags.includes(tag);
 /** Her own range grid (the form's 1-1), or the range she switches to. @param {Battle} battle @param {Unit} unit @param {Grid | null | undefined} grid */
 function setGrid(battle, unit, grid) {
   if (!grid || unit.rangeGrid === grid) return;
@@ -145,7 +141,7 @@ export default {
   char_4098_vvana: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const twice = num(b2['attack@atk_scale_twice'], 1);
     return {
       skills: {

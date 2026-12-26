@@ -23,10 +23,10 @@
 //   · turdus_s2[try_camouflage] (LIMITED bonus_duration, every 0.1 s, the first after 0.1 s): blocked → the camouflage goes; else, unless held,
 //     turdus_s2[camouflage] (CAMOUFLAGE); it ends with the buff; put on again the camouflage goes at once and comes back at its next check.
 
-import { num, talentBb, traitBb, skillRec, up, alliesInGridOf } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, alliesInGridOf, skillBbOf } from '../shared/tier1.js';
 import { chainHealWalk } from '../../../ai.js';
 import { hypot } from '../../../detmath.js';
-/** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -43,8 +43,6 @@ export const S1_BEGIN = 0.533;
 const SHOT = 10;
 const HOT_IV = 1;
 const TRY_IV = 0.1;
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit} a */
 const isFree = (a) => !!a.findBuff(FREE);
 /** @param {Unit} a */
@@ -77,7 +75,7 @@ function putBuffs(battle, unit, a, b2) {
 export default {
   char_4224_turdus: (bb, chess) => {
     const t0 = talentBb(chess, 0), tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const count = Math.max(1, Math.floor(num(tb['attack@chain.max_target'], 3)));
     const falloff = 1 - num(tb['attack@chain.atk_scale'], 0.75);
     const upScale = num(t0['attack@chain.atk_scale_2'], 1);

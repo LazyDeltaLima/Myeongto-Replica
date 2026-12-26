@@ -77,11 +77,11 @@
 //   summon, device or redeployment takes it while she is away. A return that still fails knocks her out (备注 "不能返回的场合
 //   （地块已不合法/标志物已不存在）自身将被击倒").
 
-import { num, talentBb, traitBb, skillRec, batMod, installAura, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, batMod, installAura, up, skillBbOf, skillOn } from '../shared/tier1.js';
 import { COLS, FATAL_PRIO, TICK } from '../../../constants.js';
 import { chainHealNext } from '../../../ai.js';
 import { attachShot } from '../../../projectiles.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Hook } from '../../../battle/hooks.js' */
@@ -137,10 +137,6 @@ const HEAL_OPTS = Object.freeze({ ignoreHealFree: true });
 /** Her jump selectors' options (ChainedSelectorWithFilter `_ignoreHealFree`, `_ignoreAllyTargetFree`): ai.js chainHealNext. */
 const JUMP_OPTS = Object.freeze({ ignoreAllyTargetFree: true, ignoreHealFree: true });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {Unit} unit @param {string} id */
-const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.id === id);
 /** @param {Unit | null | undefined} t @param {Unit} unit */
 const isProstsOf = (t, unit) => !!t && t.kind === 'token' && t.defId === PROSTS && t.ownerUnit === unit;
 /** @param {Battle} battle @param {Unit} unit */
@@ -229,7 +225,7 @@ export default {
     const tb = traitBb(chess);       // attack@chain.max_target (3), attack@chain.atk_scale (0.75; XAH-X 0.85)
     const t0 = talentBb(chess, 0);   // 自我修复: cnt, atk (XAH-X stage 3: 0.3 + attack@chain.extra_cnt 1)
     const t1 = talentBb(chess, 1);   // 战术协同: buff_duration, attack_speed
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1), s3 = skillRec(chess, S3);
     const chain = {
       count: Math.max(1, Math.floor(num(tb['attack@chain.max_target'], 3))),

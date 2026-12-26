@@ -10,20 +10,18 @@
 // - S1 迅捷打击·γ型: ATK +atk, ASPD +attack_speed.
 // - S2 影钉: base attack time ×(1 + base_attack_time) (the buff's MULTIPLIER, PRTS +50%), ATK +atk, every enemy hit is bound attack@frozen_duration s (aosta_s_2[unmovable]).
 
-import { num, talentBb, skillRec, onDamagedOrVoid } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
 const S1 = 'skcom_quickattack[3]';
 const S2 = 'skchr_aosta_2';
 const BLEED = 'aosta_t_1';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_346_aosta: (bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     return {
       skills: {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },

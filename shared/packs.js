@@ -33,7 +33,8 @@
 // complete?, machineTranslated?, numberUnits?, strings (how many translations its UI file holds).
 
 import { APP_VERSION } from './constants.js';
-import { SOURCE_LANG, canonicalLang, isLangCode, languageName, langFields } from './i18nPacks.js';
+import { SOURCE_LANG, canonicalLang, isLangCode, languageName, langFields, str } from './i18nPacks.js';
+import { isObj } from './values.js';
 
 export const PACK_INDEX_VERSION = 1;
 /** A folder pack's manifest file. */
@@ -60,11 +61,6 @@ export const PACK_TYPES = Object.freeze({
   assets: Object.freeze({ status: 'planned', summary: 'art, audio and font replacements, client side' }),
   data: Object.freeze({ status: 'planned', summary: 'data patches the server applies at start' }),
 });
-
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-/** @param {unknown} v @param {number} [max] */
-const str = (v, max = 200) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : '');
 
 /** A pack id: letters, digits, '.', '_', '-' (not first), at most 64. @param {unknown} v */
 export const isPackId = (v) => typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(v);

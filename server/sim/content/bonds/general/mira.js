@@ -15,12 +15,12 @@
 // works while 奇迹 is active]
 
 import { settler } from '../templates.js';
+import { finite as n } from '../../../../../shared/values.js';
 /** @import { MetaCtx, MetaHandlers } from '../../../../match/effectsMeta.js' */
 /** @import { PrepTemplate } from '../templates.js' */
 
 const KEY = 'bond_layer_shop_same_tier';
 const C_ON = 'bondaddon:mira:sameTier';
-const n = (/** @type {unknown} */ v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** @param {MetaCtx} ctx */
 function layerOf(ctx) {

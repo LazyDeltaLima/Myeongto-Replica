@@ -15,10 +15,9 @@
 //   the enemy her attack would pick: atk_scale × ATK physical on every enemy within its collider's radius (1.2) of where it
 //   lands, each hit one taking meteo_s_2 (DEF +def, a negative flat value, `duration` s; `independentCharacterSource`: one per 陨星).
 
-import { num, talentBb, traitBb, skillRec, up, statBuff, shotPath, shotLob, shotCollider } from '../shared/tier1.js';
-import { sortEnemyTargets } from '../../../targeting.js';
+import { num, talentBb, traitBb, up, statBuff, shotPath, shotLob, shotCollider, skillBbOf, rangeFoes } from '../shared/tier1.js';
 import { linkShot } from '../../../linkcast.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { ShotHit } from '../../../ai.js' */
@@ -30,22 +29,11 @@ const S1_SHOT = 'projectile_meteo_s1', S2_SHOT = 'projectile_meteo_s2';
 const TALENT = 'meteo_t_1';
 const DEBUFF = 'meteo_s_2';
 const SHELL_TAG = 'meteo:shell';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-const AIR = Object.freeze({ canHitFly: true });
-
-/** The enemies of her range and the ones she blocks, by her target order (`_targetMotion` 3: air units too). @param {Battle} battle @param {Unit} unit */
-function rangeFoes(battle, unit) {
-  const pool = battle.enemiesInKeys(unit.rangeKeys, unit, AIR);
-  for (const e of battle.blockedTargets(unit, AIR)) if (!pool.includes(e)) pool.push(e);
-  sortEnemyTargets(battle, unit, pool, null);
-  return pool;
-}
 
 /** @type {KitFns} */
 export default {
   char_219_meteo: (_bb, chess, def) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const s1Radius = shotCollider(def, S1_SHOT, b1).radius, s2Radius = shotCollider(def, S2_SHOT, b2).radius;
     const prob = num(t0.prob), boost = num(t0.atk);
     /** One roll of the talent; on success meteo_t_1 holds until `release` takes it off. @param {Battle} battle @param {Unit} unit */

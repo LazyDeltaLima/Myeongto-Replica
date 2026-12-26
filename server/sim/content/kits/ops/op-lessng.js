@@ -49,12 +49,12 @@
 //   until it ends (skills.js _autoDefault) — official client.
 // Melee, ground-only (data canHitFly false: no anti-air); ground enemies target him normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { ABNORMAL, hasAbnormal, cleanseAbnormal } from '../shared/tier6.js';
 import { holdsUndying } from '../../items/battle.js';
 import { FATAL_PRIO } from '../../../constants.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -74,7 +74,6 @@ const S1_HINT_TICK = 0.1;
 /** S2's second strike after the first: the OnAttack frames of his Skill_2_Loop clip (char_4011_lessng.skel: 0.300 / 0.567 s). */
 const SECOND_STRIKE = 0.267;
 
-const bbOf = (/** @type {KitChess} */ chess, /** @type {string} */ id) => skillRec(chess, id)?.bb ?? {};
 /** He blocks at least one living enemy (苦痛专注 "阻挡时"). */
 const blocking = (/** @type {Unit} */ u) => u.blocking.some((e) => e && e.alive && e.blockedBy === u);
 
@@ -85,7 +84,7 @@ export default {
     const t0 = talentBb(chess, 0);   // 苦痛专注 (DRE-Y stage 3: 0.4)
     const t1 = talentBb(chess, 1);   // 痛楚砺刃 (DRE-X stage 3: 0.24)
     const hb = moduleBb(chess);      // DRE-Y stage 3: def_penetrate
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2);
     const blockedScale = num(tb.atk_scale, 1);
     const oathScale = num(b3['lessng_s3[atk_scale].atk_scale'], 1);

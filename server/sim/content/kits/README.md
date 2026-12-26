@@ -71,12 +71,12 @@ export default {
 ## What a kit may use
 
 - **Helpers**: `../shared/tier1.js` first — `num` / `talentBb` / `talentGrid` / `moduleBb` / `traitBb` / `moduleOn`,
-  `skillRec` / `skillBbOf` (another selectable skill's record and blackboard), `instantKind`, `batMod`, `up` / `cheb`,
+  `skillRec` / `skillBbOf` (another selectable skill's record and blackboard), `skillOn`, `instantKind`, `batMod`, `up` / `cheb`,
   `onHitBy` / `onHitOn` / `onDamagedOn`, `enemiesInGrid` / `alliesInGridOf` / `enemyInRange`, `statBuff` / `toggleBuff`
   / `installAura` / `spTimeBonus` / `installReveal`, `throwShot`, `landedArea`, `freeTileAround`, `giveSp`, `once`. The other
   `../shared/tierN.js` are usable too, but same-named helpers are not interchangeable: `num` of tier 1 / 4 also reads
-  numeric strings, those of tiers 3 / 5 / 6 do not; `toggleBuff`, `talentBb`, `moduleBb`, `instantKind` take different
-  arguments per tier. Read the helper before using it.
+  numeric strings, those of tiers 3 / 5 / 6 do not (`shared/values.js` `parseNum` / `finite`); `toggleBuff`, `talentBb`, `moduleBb`, `instantKind` take different
+  arguments per tier. Read the helper before using it. A kit does not write its own copy of a helper these files have.
 - **The battle API** documented in docs/SIM.md: units (§2), buffs / mods / statuses (§3), the damage & heal pipeline
   (§4), the hook bus and its re-entrancy rule (§5), the engine helpers content must use (§6), the skill runtime (§7.1);
   engine modules by relative path (`../../../constants.js`, `targeting.js`, `body.js` for huge enemies, `dir.js` for

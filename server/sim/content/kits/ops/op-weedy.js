@@ -61,13 +61,13 @@
 //   (the official `knockback[dir]`: `_useSourceDirection` — a target within 45° of it and over 0.25 tile away, else away
 //   from the shooter at force level −2, Battle.push).
 
-import { num, traitBb, skillRec, up, giveSp, shotPath, shotCollider } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, giveSp, shotPath, shotCollider, skillBbOf } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { hypot } from '../../../detmath.js';
 import { linkShot } from '../../../linkcast.js';
-/** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -91,8 +91,6 @@ const RUPTURE_MAX_STEP = 4;
 const LIFE_FALLBACK = 20;
 const TAG_NITRO = 'weedy:nitro';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /**
  * First talent of a normalised token def whose blackboard holds `key` (token talents keep no index).
  * @typedef {{ bb?: Record<string, unknown> } | null} TokTalent
@@ -285,7 +283,7 @@ function cannonKit(t, owner) {
 export default {
   char_400_weedy: (bb, chess, def) => {
     const tb = traitBb(chess);                         // PUS-X: value; PUS-Y: cnt / base_force_level
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s3 = skillRec(chess, S3);
     const blockCnt = num(tb.cnt), blockForce = num(tb.base_force_level);
     const waterSplash = shotCollider(def, WATER_SHOT, b2).radius, nitroSplash = shotCollider(def, NITRO_SHOT, b3).radius;

@@ -15,9 +15,9 @@
 //   hit with the trait's ramp (CammouTrait.SetFunnelAtkScale: a new target starts over). Her statuses do not stop it (PRTS 备注): the skill's tick runs it.
 
 import { canTargetEnemy } from '../../../targeting.js';
-import { num, talentBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { funnelFirstTarget, releasesOnOwn, droneOut, droneWaits, droneTurn } from '../shared/funnel.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -26,13 +26,11 @@ import { funnelFirstTarget, releasesOnOwn, droneOut, droneWaits, droneTurn } fro
 const S1 = 'skcom_atk_up[2]';
 const S2 = 'skchr_cammou_2';
 export const DRONE_TAG = 'cammou:drone';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_328_cammou: (bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const aspd = num(t0.attack_speed), prob = num(b2['attack@prob']), stun = num(b2['attack@stun']);
     /** The drone goes out on `e`; its timer's period is her attack time itself (FunnelHitbehaviour.Init). @param {Battle} battle @param {Unit} unit @param {{ lock: Unit | null, at: number, cd: number, period: number }} d @param {Unit} e @param {boolean} [own] */
     const place = (battle, unit, d, e, own = false) => droneOut(battle, d, e, unit.s.interval, own);

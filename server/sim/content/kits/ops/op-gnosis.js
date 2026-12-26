@@ -13,15 +13,13 @@ import { effectiveProfile, performAttack } from '../../../ai.js';
 import { linkShot } from '../../../linkcast.js';
 import { stopSteps } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
+import { isElite } from '../shared/tier6.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
 /** S1's second shot comes this long after the first, s, × the swing's scale (skchr_gnosis_1 `_triggerDelta`, `_additionalTimes` 1). */
 const SECOND_SHOT = 0.2;
-
-/** Enemy leaders / elites (精英或领袖敌人). */
-const isEliteEnemy = (/** @type {Unit} */ e) => !!e && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
 
 /**
  * S3 no longer holds `e`'s freeze: the one it had goes on until its own end.
@@ -136,7 +134,7 @@ export default withDefaults({
           }, { owner: unit, priority: 5 });
         }
         const sp = num(tb.sp_recovery_per_sec, 0); // module UMD-Y
-        if (sp > 0) whileDeployed(battle, unit, 0.1, () => toggleBuff(battle, unit, 'gnosis:module', enemiesOnRange(battle, unit).some(isEliteEnemy), { spRecoveryFlat: sp }));
+        if (sp > 0) whileDeployed(battle, unit, 0.1, () => toggleBuff(battle, unit, 'gnosis:module', enemiesOnRange(battle, unit).some(isElite), { spRecoveryFlat: sp }));
         if (isSel(def, 'skchr_gnosis_2')) {
           // S2's charge stages: gnosis_s_2[eff_cond] checks the charges stored every 0.1 s (1 → [effect1], 2 → [effect2],
           // each with its sound — `k`, chargeStageKey) and every cast clears both (gnosis_s_2_enhance_judge):

@@ -56,7 +56,7 @@
 //   a passive of the S3 pick (S3Passive): the effect leaves with her.
 // Statuses: 晕眩 (S1, S3), 虚弱 (T2).
 
-import { num, up, talentBb, skillRec, giveSp, alliesInGridOf, shotPath, emitRec } from '../shared/tier1.js';
+import { num, up, talentBb, skillRec, giveSp, alliesInGridOf, shotPath, emitRec, skillOn } from '../shared/tier1.js';
 /** @import { KitFns, Bb, DmgRec } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -92,8 +92,6 @@ const keyOf = (base, src) => `${base}:${src.id}`;
 const own = (a, base, src) => /** @type {BuffRec[]} */ (a.buffs).find((b) => b.key === keyOf(base, src)) ?? null;
 /** @param {Unit} a @param {string} base */
 const anyOf = (a, base) => /** @type {BuffRec[]} */ (a.buffs).some((b) => b.key.startsWith(`${base}:`));
-/** @param {Unit | null | undefined} u @param {string} id */
-const skillOn = (u, id) => !!(u && u.skill && u.skill.id === id && u.skill.active);
 /** 持续伤害 (attack type BUFF: the 'dot' / 'periodic' damage of the engine). @param {DmgRec} d */
 const continuous = (d) => Array.isArray(d.tags) && (d.tags.includes('dot') || d.tags.includes('periodic'));
 /** A skill that is not passive (the selectors' AdvancedCharacterValidator `_hasSkill`, PASSIVE excluded). @param {Unit} a @returns {a is Unit & { skill: SkillRuntime }} */

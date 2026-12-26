@@ -112,6 +112,11 @@ import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS, ROWS } from '../../../constants.js';
 import { hasHp } from '../../../damage.js';
 import { hasPower } from './powers.js';
+import { finite as num } from '../../../../../shared/values.js';
+import { instantKind, posKey as keyOf } from './tier1.js';
+import { tbb } from './tier4.js';
+import { selectedId as selectedSkill } from './tier5.js';
+import { onDefaultSkill } from './tier2.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { KitChess, KitDef, Bb, Grid, Tile } from './tier1.js' */
@@ -120,9 +125,6 @@ import { hasPower } from './powers.js';
 
 // ------------------------------------------------------------------------------------------------------------------
 // helpers
-
-/** @param {unknown} v @param {number} [d] */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** Blackboard value by exact key, else the first key ending with `.key` / `]key` (prefixed official keys). @param {Bb | null | undefined} bb @param {string} key @param {number} [d] */
 function bv(bb, key, d = 0) {
@@ -137,8 +139,6 @@ function bv(bb, key, d = 0) {
   }
   return d;
 }
-/** @param {KitDef} def @param {number} i */
-const tbb = (def, i) => (def && def.talents && def.talents[i] && def.talents[i].bb) || {};
 /** @param {KitDef} def @param {number} i */
 const tdesc = (def, i) => String((def && def.talents && def.talents[i] && def.talents[i].description) || '');
 /**
@@ -164,8 +164,6 @@ const live = (u) => !!u && u.alive && u.deployed && !u.removed && !u.hidden;
  * @returns {any} a boolean, but a kit sorts by the difference of two answers (op-phatm2.js), which a boolean type refuses
  */
 const isElite = (e) => !!e && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
-/** @param {Unit} u */
-const keyOf = (u) => Math.round(u.y) * COLS + Math.round(u.x);
 /** @param {Battle} battle @param {string | null} ownerId @returns {Unit[]} */
 const opsOf = (battle, ownerId) => battle.allies(ownerId).filter((/** @type {Unit} */ a) => a.kind === 'op');
 const ANY = Object.freeze({ canHitFly: true });
@@ -174,18 +172,6 @@ const enemiesIn = (battle, unit, keys) => battle.enemiesInKeys(keys || unit.rang
 /** @param {Unit | null | undefined} t @param {string} id @param {Unit} owner */
 const isTok = (t, id, owner) => !!t && t.kind === 'token' && t.defId === id && t.ownerUnit === owner;
 
-/**
- * Whether the SELECTED skill of a loadout-resolved chess record is its default skill (DESIGN §16: `chess.skill` is the
- * selected SkillRecord, `chess.skills[]` flags the default one). Records without skill choices count as default.
- * Talent / install hooks written for the default skill check it (they run under every selected skill).
- * @param {KitChess} chess
- */
-function onDefaultSkill(chess) {
-  const d = (chess?.skills ?? []).find((s) => s && s.isDefault);
-  return !d || !chess?.skill || d.skillId === chess.skill.skillId;
-}
-/** Id of the selected skill (loadout-resolved record, else the def). @param {KitChess} chess @param {KitDef} def */
-const selectedSkill = (chess, def) => chess?.skill?.skillId ?? def?.skill?.id ?? null;
 /**
  * Skill blackboard `base_attack_time` → engine batPct, the rule of the AK damage calculator (akdata attributes.js,
  * checked against the game): a shortening (v < 0) is a FLAT change of the base attack time in seconds (送葬人 −0.5 on
@@ -200,8 +186,6 @@ function batOf(v, def, mul = false) {
   const bat = num(def?.stats?.bat, 1) || 1;
   return Math.max(-0.9, x / bat);
 }
-/** Spec kind of an instant skill (charges when the data gives it several). @param {{ skill?: { maxCharges?: number } | null } | null | undefined} def */
-const instantKind = (def) => ((def?.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant');
 /** The selected skill's own range grid (null: the unit's range). @param {KitDef} def */
 const skillGridOf = (def) => (def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null);
 /**

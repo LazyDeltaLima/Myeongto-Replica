@@ -34,6 +34,7 @@ import { isShopItem } from '../sim/simdata.js';
 import { standInRecord } from '../../shared/standIn.js';
 import { customRoundPlan, customPlanMode, customEnemyRows, customSpRound, customPrepSeconds, keepUnbanned, customPoolCount, poolMultipliers, customBanLimits, lpSharedBandOff, isShopChess, ascensionScales, enemySupplyBuff } from '../../shared/ruleset.js';
 import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf, isAscensionStep } from '../../shared/constants.js';
+import { numOr, posIntOr } from '../../shared/values.js';
 
 /**
  * @param {Readonly<Record<string, any>> | null | undefined} map any: a data file — its records are read field by field by ~190 callers of the accessors below (a typed record per file is types/ work)
@@ -41,20 +42,6 @@ import { BOND_LAYER_CAP, LARGE_SEATS, MAX_SEATS, largeShareOf, isAscensionStep }
  * @returns {Record<string, any> | null} any: as `map`
  */
 const own = (map, id) => (map && typeof map === 'object' && typeof id === 'string' && Object.hasOwn(map, id) && map[id] && typeof map[id] === 'object' ? map[id] : null);
-/**
- * @template T
- * @param {unknown} v
- * @param {T} d
- * @returns {number | T}
- */
-const numOr = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/**
- * @template T
- * @param {unknown} v
- * @param {T} d
- * @returns {number | T}
- */
-const posIntOr = (v, d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
 
 /** Game seconds per real second of a battle (forced 2×): combat limits in data are real seconds (combatTimeLimit). */
 export const COMBAT_TIME_SCALE = 2;

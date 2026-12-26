@@ -9,19 +9,17 @@
 // - S2 文学风暴: ATK +atk, range x-2, the mode S2 with attack@max_target targets. Its RangedAttack plays no clip of its own (`_animKey` empty,
 //   ThreePartChannelingAnimation Skill_Begin / Skill_Loop / Skill_End for the whole skill) and strikes `_preDelay` 0.5 s into each swing.
 
-import { num, talentBb, skillRec, statBuff, batMod } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, skillRec, statBuff, batMod, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_glassb_1';
 const S2 = 'skchr_glassb_2';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_195_glassb: (bb, chess) => {
     const t0 = talentBb(chess, 0);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const s2Grid = skillRec(chess, S2)?.rangeGrid ?? null;
     return {
       skills: {

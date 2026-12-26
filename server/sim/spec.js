@@ -39,6 +39,7 @@ import { isPotential, isCultivate } from '../../shared/potential.js';
 import { BOSS_POOL_MIN_HP, PREBUILT_INTERVAL } from './constants.js';
 import { wideHalves } from './wideStage.js';
 import { DEFAULT_SEASON, isSeasonId } from '../../shared/seasons.js';
+import { finite as fnum } from '../../shared/values.js';
 
 /** @import { BattleOpts } from './Battle.js' */
 /** @import { BossPool } from './units.js' */
@@ -465,7 +466,6 @@ export function resultDigest(result) {
   return { json, hash: h.toString(16).padStart(8, '0') };
 }
 
-const fnum = (/** @type {unknown} */ v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const cap = (/** @type {unknown} */ list, /** @type {number} */ n) => (Array.isArray(list) ? list.slice(0, n) : []);
 const isKey = (/** @type {unknown} */ v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9_\-.:]+$/.test(v);
 const uidOr = (/** @type {unknown} */ v) => (Number.isInteger(v) && /** @type {number} */ (v) >= 1 && /** @type {number} */ (v) <= 0x80000000 ? /** @type {number} */ (v) : null);

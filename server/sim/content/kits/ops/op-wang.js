@@ -81,21 +81,13 @@ import { DEPLOY_REFUSED_TILES } from '../../../grid.js';
 import { talentBb } from '../shared/tier1.js';
 import { ownVariant } from '../../tokens.js';
 import { powi } from '../../../detmath.js';
-/** @import { KitFns, KitFn, KitSpec, KitChess, KitDef, Grid, Bb } from '../shared/tier1.js' */
+import { live, selectedSkill, skillGridOf, ANY } from '../shared/tier6.js';
+import { finite as num } from '../../../../../shared/values.js';
+/** @import { KitFns, KitFn, KitSpec, Grid, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
-
-/** @param {unknown} v */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/** @param {Unit | null | undefined} u */
-const live = (u) => !!u && u.alive && u.deployed && !u.removed && !u.hidden;
-/** @param {KitChess} chess @param {KitDef} def */
-const selectedSkill = (chess, def) => chess?.skill?.skillId ?? def?.skill?.id ?? null;
-/** @param {KitDef} def */
-const skillGridOf = (def) => (def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null);
-const ANY = Object.freeze({ canHitFly: true });
 
 const STONE_ID = 'token_10064_wang_stone1';
 /**

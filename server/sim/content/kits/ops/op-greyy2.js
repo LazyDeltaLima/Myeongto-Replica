@@ -12,9 +12,9 @@
 //   projectile_delay_time s and hits at once and every `interval` s (SelectorHitBehaviour: no `_waitFirstPeriod`, the timer runs once reached): every ground enemy within 1 tile (PRTS) takes atk_scale × her current ATK arts
 //   (PRTS "实时变化") and with `prob` sluggish s of 停顿 (the ability's greey2_t_1 on the skill's blackboard). She may leave: the orb stays until its time ends (PRTS).
 
-import { num, talentBb, traitBb, skillRec, onHitBy, shotPath, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, onHitBy, shotPath, shotCollider, skillBbOf } from '../shared/tier1.js';
 import { sortEnemyTargets } from '../../../targeting.js';
-/** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { ShotHit } from '../../../ai.js' */
@@ -24,8 +24,6 @@ const S2 = 'skchr_greyy2_2';
 /** S2's orb: its projectile's collider radius is the tiles its ticks hit within (PRTS 备注 of S2: 1 tile). */
 const ORB_SHOT = 'projectile_chr_greyy2_s2';
 const GROUND = Object.freeze({ canHitFly: false });
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** The orb, landed at (x, y): its ticks are its own, not owned by her (she may have left). @param {Battle} battle @param {Unit} unit @param {number} x @param {number} y @param {Bb} b2 @param {number} radius */
 function beacon(battle, unit, x, y, b2, radius) {
@@ -49,7 +47,7 @@ function beacon(battle, unit, x, y, b2, radius) {
 export default {
   char_1027_greyy2: (bb, chess, def) => {
     const orbRadius = shotCollider(def, ORB_SHOT).radius;
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const prob = num(t0['attack@prob']), slow = num(t0['attack@sluggish']);
     return {
       trait: { shockTimes: num(tb['attack@enable_third_attack']) ? 3 : 2, shockTogether: true },

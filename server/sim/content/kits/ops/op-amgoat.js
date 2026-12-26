@@ -48,11 +48,11 @@
 //   (no row of its own in skillTriggerDataList: the client's _DefaultTriggerSkill, a selectable enemy on its rangeId).
 // - No summon (the forms list no token).
 
-import { num, talentBb, traitBb, skillRec, statBuff, installAura, batMod, giveSp, onHitBy, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, statBuff, installAura, batMod, giveSp, onHitBy, shotCollider, skillBbOf, roguelikeOnly, tagged, isCaster, isEliteEnemy, talentAt } from '../shared/tier1.js';
 import { hasHp } from '../../../damage.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
-/** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -69,19 +69,6 @@ const X3 = Object.freeze([[3, 0], [2, -1], [2, 0], [2, 1], [1, -2], [1, -1], [1,
 const IGNITE_TAG = 'amgoat:ignite';
 const AURA_KEY = 'talent:amgoat:casters';
 const AURA_EVERY = 0.5;
-
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** A 【术师】 operator (summons are never operators). @param {Unit | null | undefined} a */
-const isCaster = (a) => !!a && a.kind === 'op' && a.def?.profession === 'CASTER';
-/** An elite or leader enemy (精英或领袖敌人). @param {Unit | null | undefined} e */
-const isEliteEnemy = (e) => !!e && e.side === 'enemy' && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
-/** @param {{ tags?: string[] } | null | undefined} d @param {string} tag */
-const tagged = (d, tag) => !!(d && d.tags && d.tags.includes(tag));
-/** A module trait that works 在集成战略中 only (ISW modules): nothing of it applies in this mode. @param {KitChess} chess */
-const roguelikeOnly = (chess) => /集成战略/.test(String(chess?.trait?.moduleDesc ?? ''));
-/** Named talent `i` of the record (its desc tells the module stage's wording). @param {KitChess} chess @param {number} i */
-const talentRec = (chess, i) => (chess?.talents ?? []).filter((t) => t && t.index !== -1)[i] ?? null;
 
 /** "携带时": the aura of installAura, held while she belongs to the battle — on the field or not. @param {Battle} battle @param {Unit} unit @param {{ key: string, select: (a: Unit) => unknown, mods: Bb, value: number }} opts */
 function carriedAura(battle, unit, { key, select, mods, value }) {
@@ -100,8 +87,8 @@ export default {
   char_180_amgoat: (bb, chess, def) => {
     const igniteRadius = shotCollider(def, IGNITE_SHOT).radius;
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
-    const carried = /携带时/.test(String(talentRec(chess, 0)?.desc ?? ''));
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const carried = /携带时/.test(String(talentAt(chess, 0)?.desc ?? ''));
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const mr = num(b2.magic_resistance), resDur = num(b2.duration);
     /** @param {Battle} battle @param {Unit} unit @param {Unit | null | undefined} e */

@@ -21,6 +21,8 @@
 // the Chinese `json` and writes it over `onto` (what the overlays of lower priority made), so applying them from the
 // last of the chain to the first leaves, for every text, the best overlay that has it (public/js/data.js).
 
+import { isObj } from './values.js';
+
 export const OVERLAY_VERSION = 1;
 
 /**
@@ -37,9 +39,6 @@ export function textHash2(s) {
   }
   return (h % 1296).toString(36).padStart(2, '0');
 }
-
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * Visit every string leaf of a record overlay in walk order.

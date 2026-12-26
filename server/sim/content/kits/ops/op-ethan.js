@@ -10,9 +10,9 @@
 // - AMB-X (the module's hidden talent, prefab ethan_equip_1_*_p1): ground enemies in range (`_targetValidator` WALK_ONLY) move at ×(1 + move_speed). Its buff has no `independentCharacterSource`: two 伊桑 slow once;
 //   another 伏击客's X module has a buff of its own and multiplies (PRTS "多个伏击客X模组之间的减速效果可叠加").
 
-import { num, talentBb, moduleBb, skillRec, onHitBy } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, onHitBy, skillBbOf } from '../shared/tier1.js';
 import { aura } from '../shared/tier3.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_ethan_1';
 const S2 = 'skchr_ethan_2';
@@ -20,13 +20,11 @@ const POISON = 'ethan_s_1';
 const BIND = 'ethan_t_1';
 /** AMB-X's slow (the module part's aura, overrideEffectKey buff_slowdown: render/fxstatus.js KEY_FX). */
 const SLOW = 'ethan_e_trait[slowdown]';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_355_ethan: (bb, chess) => {
-    const t0 = talentBb(chess, 0), mb = moduleBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), mb = moduleBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const prob = num(t0.prob), bind = num(t0.frozen_duration), scale = num(b2.talent_scale, 1);
     const dps = num(b1['attack@poison_damage']), dur = num(b1['attack@duration']);
     return {

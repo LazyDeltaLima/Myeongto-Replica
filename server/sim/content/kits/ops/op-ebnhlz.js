@@ -68,11 +68,11 @@
 //   only elite ones, and at its end at most times_2 stay elite, the rest normal (up to times). "可主动关闭" is a manual
 //   operation (no automatic stop).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, toggleBuff, betterEnemyTiles, summonTiles, namedRec } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, toggleBuff, betterEnemyTiles, summonTiles, namedRec, skillBbOf, skillOn } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { hasHp } from '../../../damage.js';
 import { COLS } from '../../../constants.js';
-/** @import { KitFns, KitChess, KitSpec } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -99,10 +99,6 @@ const REMNANT_LIFE = 30;
 const T2_RADIUS = 1.1;
 const GROUND = Object.freeze({ canHitFly: false, groundOnly: true });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {Unit} unit @param {string} id */
-const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.id === id);
 /** An elite or leader enemy (the ELITE | BOSS level mask of the client's validators; targeting.js priority 'elite'). @param {Unit | null | undefined} e */
 export const eliteOrLeader = (e) => !!e && (!!e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
 /** His stored energies (per deployment): `n` normal, `e` elite, `q` the volleys in flight per target id. @param {Unit} unit */
@@ -187,7 +183,7 @@ export default {
     const t0 = talentBb(chess, 0);
     const t1 = talentBb(chess, 1);
     const hidden = moduleBb(chess);   // MSC-Y attack_speed, MSC-Δ ep_damage_ratio
-    const b1 = bbOf(chess, S1), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1);
     const N = Math.max(1, Math.floor(num(tb.times, 3)));
     const E = Math.max(0, Math.floor(num(t0.times_2, 0)));

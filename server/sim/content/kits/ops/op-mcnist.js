@@ -60,7 +60,7 @@
 //   it carries a weaken aura of range_radius (1.5, 中点判定): 虚弱 atk (50 %) on the enemies inside, 2.5 % weaker every second
 //   (atk_interval / interval), gone at 0 or when the skill ends.
 
-import { num, skillRec, batMod, up, namedRec } from '../shared/tier1.js';
+import { num, batMod, up, namedRec, skillBbOf, skillOn } from '../shared/tier1.js';
 import { COLS, TICK } from '../../../constants.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { dirVec } from '../../../dir.js';
@@ -68,7 +68,7 @@ import { hypot } from '../../../detmath.js';
 import { blockHit } from '../../../damage.js';
 import { blockedEvent } from '../../../local-hud.js';
 import { atPotential } from '../../../../../shared/potential.js';
-/** @import { KitFns, KitChess, KitSpec, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -101,14 +101,10 @@ const AURA_DUR = 0.25;
 const LIFE_FALLBACK = 30;
 const TAG_CROSS = 'mcnist:cross';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit | null | undefined} t @param {Unit} unit */
 const isGrafOf = (t, unit) => !!t && t.kind === 'token' && t.defId === MCGRAF && t.ownerUnit === unit;
 /** @param {Battle} battle @param {Unit} unit */
 const grafsOf = (battle, unit) => battle.allyUnits.filter((t) => isGrafOf(t, unit));
-/** @param {Unit} unit @param {string} id */
-const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.id === id);
 /** First talent of a normalised token def holding `key` (token talents keep no index). @param {{ talents?: Array<{ bb?: Bb }  |  null> }  |  null  |  undefined} def @param {string} key */
 const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null)?.bb ?? null;
 /** Every 屏障 that comes from `mcn` on `holder` (hers, or her token's: "视为来源于自身的持有者"). @param {Unit} holder @param {Unit} mcn */
@@ -267,7 +263,7 @@ function throwCross(battle, unit, r, c, atk, scale) {
 export default {
   char_4230_mcnist: (bb, chess) => {
     const t1 = (chess?.talents ?? []).find((t) => t && t.index === 1)?.bb ?? {};   // 生命方程: hp_ratio
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1Scale = num(b1['attack@atk_scale'], 1), s1Times = Math.max(1, Math.floor(num(b1['attack@times'], 5)));
     const s1Iv = num(b1['attack@interval'], 0.2), s1Radius = num(b1['attack@projectile_range'], 1.1);
     return {

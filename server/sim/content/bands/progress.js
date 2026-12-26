@@ -25,9 +25,10 @@ import { buffsOf, num } from '../support/index.js';
  * @typedef {(ctx: StageCtx, p: Record<string, any>) => { value: number, target: number }} TagFn
  */
 
-const int = (/** @type {unknown} */ v, d = 0) => Math.trunc(num(v, d));
-/** A per-round counter of meta.js roundCounter: 0 when it was last written in another round. */
-const roundCount = (/** @type {StageCtx} */ ctx, /** @type {string} */ key) => (ctx.counter(`${key}:r`) === ctx.round ? ctx.counter(key) : 0);
+/** A blackboard number, truncated. */
+export const int = (/** @type {unknown} */ v, d = 0) => Math.trunc(num(v, d));
+/** A per-round counter of meta.js roundCounter, read without writing (price queries must be pure): 0 when it was last written in another round. */
+export const roundCount = (/** @type {StageCtx} */ ctx, /** @type {string} */ key) => (ctx.counter(`${key}:r`) === ctx.round ? ctx.counter(key) : 0);
 const vt = (/** @type {number} */ value, /** @type {number} */ target) => ({ value: Math.max(0, Math.min(target, value)), target });
 
 /** buff key → (ctx, params) → { value, target } @type {Readonly<Record<string, TagFn>>} */

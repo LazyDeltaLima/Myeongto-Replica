@@ -14,20 +14,18 @@
 //   attack is a ContinuouslyRangedHeal: a heal on the same ally as the attack before it heals × attack@heal_continuously_scale, its
 //   element recovery too (`_applyScaleForEPHeal`); the first heal of the skill has no such ally before it.
 
-import { num, talentBb, traitBb, skillRec, up, instantKind } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, traitBb, skillRec, up, instantKind, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
 const S1 = 'skchr_chnut_1';
 const S2 = 'skchr_chnut_2';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4041_chnut: (_bb, chess, def) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const ground = num(t0.ep_heal_scale, 1), traitScale = num(b1.trait_scale, 1), again = num(b2['attack@heal_continuously_scale'], 1);
     const epRatio = num(tb.ep_heal_ratio, 0.5);
     /** @param {Battle} battle @param {Unit | null | undefined} a */

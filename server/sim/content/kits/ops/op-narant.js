@@ -49,11 +49,11 @@
 
 import { boundedCount, bbCap, textCount } from '../shared/bounds.js';
 import { bouncing } from '../shared/bouncing.js';
-import { num, talentBb, moduleBb, traitBb, skillRec, statBuff, toggleBuff, onHitBy, enemiesInGrid, cheb, up, giveSp } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, statBuff, toggleBuff, onHitBy, enemiesInGrid, cheb, up, giveSp, skillBbOf, count, talentAt } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { MISS_PRIORITY, isHpLoss, rollAttackMiss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
-/** @import { KitFns, KitChess, KitAttack, BoomerangCtx, Bb, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, KitAttack, BoomerangCtx, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { HitEv, DamagedEv } from '../../support/index.js' */
@@ -70,13 +70,6 @@ const S2_PROJECTILE = 'projectile_chr_narant_s2';
 const AROUND = Object.freeze([[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 0], [0, 1], [1, -1], [1, 0], [1, 1]]);
 const LOOT_KEY = 'talent:narant:loot';
 const STOLEN_KEY = 'narant:stolen';
-
-/** @param {KitChess} chess @param {string} id @returns {Bb} */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {unknown} v @param {number} d */
-const count = (v, d) => Math.max(1, Math.floor(num(v, d)));
-/** The named talent record `i` (data index ≥ 0) of the composed record. @param {KitChess} chess @param {number} i */
-const talentRec = (chess, i) => (chess?.talents ?? []).filter((t) => t && t.index !== -1)[i] ?? null;
 
 /** A range grid whose rows lose their `n` farthest tiles ("攻击距离-n"). @param {Grid} grid @param {number} n @returns {[number, number][]} */
 function shortenGrid(grid, n) {
@@ -136,7 +129,7 @@ export default {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
     const hidden = moduleBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const cnt = Math.max(1, Math.floor(boundedCount(num(b3.cnt, 3), bbCap('cnt'), 3)));
 
     /** S2: the boomerang dashes on, then hits every enemy it passes on its way back (once each). */
@@ -204,7 +197,7 @@ export default {
           const sa = num(t0['attack@steal_atk']), sd = num(t0['attack@steal_def']);
           if (!(sa > 0) && !(sd > 0)) return;
           const capA = num(t0['attack@steal_atk_max'], Infinity), capD = num(t0['attack@steal_def_max'], Infinity);
-          const nearTimes = Math.max(1, Math.floor(textCount(String(talentRec(chess, 0)?.desc ?? ''), /偷取触发(\d+)次/, 1, 'steal')));
+          const nearTimes = Math.max(1, Math.floor(textCount(String(talentAt(chess, 0)?.desc ?? ''), /偷取触发(\d+)次/, 1, 'steal')));
           const losses = stolenOf(battle);
           const victims = new Set();
           const reset = () => { unit.mem.narantLoot = { a: 0, d: 0 }; };

@@ -62,13 +62,13 @@
 //   filter is her own hit-rate roll at the cast, not the target's dodge). Confirmed in the official client. The skill's
 //   end drops a pending shell.
 
-import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid, namedRec, shotRecord } from '../shared/tier1.js';
+import { num, talentBb, traitBb, moduleOn, skillRec, batMod, up, giveSp, installReveal, tellDir, onDamagedOrVoid, namedRec, shotRecord, skillBbOf, skillOn } from '../shared/tier1.js';
 import { offsetTile, dirFromDelta, dirVec } from '../../../dir.js';
 import { isHpLoss } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
 import { attachShot } from '../../../projectiles.js';
 import { startCountdown, extendCountdown } from '../../tokens.js';
-/** @import { KitFns, KitChess, Bb, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -93,8 +93,6 @@ const SHIELD_SKILL_KEY = 'skill:jesca2:shield';
 const SHIELD_ABNORMAL_KEY = 'jesca2:shield:abnormal';
 const TAG_BOMB = 'jesca2:bomb';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** A 机动盾牌 of `unit`. @param {Unit | null | undefined} t @param {Unit} unit */
 const isShieldOf = (t, unit) => !!t && t.kind === 'token' && t.defId === SHIELD && t.ownerUnit === unit;
 /** @param {Battle} battle @param {Unit} unit */
@@ -103,8 +101,6 @@ const shieldsOf = (battle, unit) => battle.allyUnits.filter((t) => isShieldOf(t,
 const besideOf = (unit, t) => Math.abs(t.tileR - unit.tileR) + Math.abs(t.tileC - unit.tileC) === 1;
 /** The shield of hers standing next to her (the mark jesca2_jckshd_s_3[mark]: its HostMark b-1 holds her), or null. @param {Battle} battle @param {Unit} unit */
 const markOf = (battle, unit) => shieldsOf(battle, unit).find((t) => up(t) && besideOf(unit, t)) ?? null;
-/** @param {Unit} unit @param {string} id */
-const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.id === id);
 
 /** Face `dir` (the range turns with her: Battle.refreshRange; a SkillRuntime trigger grid follows `unit.dir`). @param {Battle} battle @param {Unit} unit @param {Dir} dir */
 function turnTo(battle, unit, dir) {
@@ -249,7 +245,7 @@ export default {
     const t0 = talentBb(chess, 0);   // 灵活应变: def (+18 %)
     const t1 = talentBb(chess, 1);   // 蓄能释放: sp, prob (SPT-Y stage 3: + respawn_time, respawn_time_max)
     const tb = traitBb(chess);       // SPT-Y: ability_range_forward_extend
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2);
     const mod = moduleOn(chess) ? /** @type {ModuleState} */ (chess.module).id : null;
     /** @param {Unit} unit */

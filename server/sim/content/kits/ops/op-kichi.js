@@ -10,21 +10,19 @@
 // - S2 吉星高照！ (mode S2): ATK +atk, base attack time +base_attack_time s; every attack puts one state on all it hits, changing after each attack and starting over with each cast (flags of kichi_skchr_02[listener], PRTS):
 //   停顿 attack@sluggish s → 束缚 attack@unmoveable s (abnormal flag UNMOVABLE) → 晕眩 attack@stun s.
 
-import { num, talentBb, skillRec, batMod, onHitBy } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, batMod, onHitBy, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
 const S1 = 'skchr_kichi_1';
 const S2 = 'skchr_kichi_2';
 const TALENT = 'kichi_t[cnt]';
 const RAMP = 'skchr_kichi_01[atk_scale]';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4203_kichi: (bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     /** @type {[string, number][]} */
     const states = [
       ['sluggish', num(b2['attack@sluggish'])],

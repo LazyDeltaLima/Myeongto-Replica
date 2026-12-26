@@ -9,7 +9,7 @@ import { holdProtect, shotPath } from '../shared/tier1.js';
 import { allyMode } from '../../../ai.js';
 import { standsUp } from '../../tokens.js';
 import { hasPower } from '../shared/powers.js';
-import { FORCED_EXIT } from '../../../constants.js';
+import { TAC_EXITS } from '../../../constants.js';
 /** @import { KitFns, KitFn, KitSkill, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -38,8 +38,6 @@ const MANIFOLD_BORN_FLAGS = Object.freeze({ noBlock: true, untargetable: true, i
 const MANIFOLD_SKILL_BUFF = 'mlyss:s3';
 /** @param {{ battle: Battle, unit: Unit }} c */
 const manifoldStands = (c) => standsUp(c, [MANIFOLD_SKILL_BUFF]);
-/** Removal reasons that put a 流形 in its Recharge mode: a knock-out, and a withdrawal (RallyPoint.Withdraw in its default category sets its HP to 0). */
-const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 
 // ------------------------------------------------------------------------------------------------------------------
 // 缪尔赛思 chess_char_6_11 (战术家) — S3 浅层非熵适应; 净水即生命 (流形); 开源节流; module 梳妆流形

@@ -23,6 +23,7 @@ import * as S from '../../support/index.js';
 import * as items from '../../items.js';
 import { COLS, ROWS, TICK } from '../../../constants.js';
 import { num, reached } from '../shared.js';
+import { slowMods } from '../../../buffs.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BondInstaller, BondTemplate, BondBb, BuffRec } from '../shared.js' */
@@ -170,8 +171,6 @@ export const SAND_SLOW_FX = `${SAND}[tile_buff][slow_down][internal]`;
 export const SAND_BIND_FX = `${SAND}[tile_buff][unmovable]`;
 /** A [tile_buff] part's number of the record's blackboard (`act3autochess_bond_eff_sargon_power[tile_buff][part].key`). */
 const part = (/** @type {BondBb} */ bb, /** @type {string} */ p, /** @type {string} */ key, d = 0) => num(bb[`${SAND}[tile_buff][${p}].${key}`], d);
-/** 迟钝 v: move speed ×(1 − v), attack interval ×1 / (1 − v) (the slow_down template, as the kits' 迟钝). */
-const slowMods = (/** @type {number} */ v) => ({ moveMul: Math.max(0, 1 - v), batPct: v < 0.99 ? v / (1 - v) : 99 });
 const tileOf = (/** @type {Unit} */ e) => {
   const r = Math.round(e.y), c = Math.round(e.x);
   return r < 0 || r >= ROWS || c < 0 || c >= COLS ? -1 : r * COLS + c;

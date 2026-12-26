@@ -45,11 +45,11 @@
 //   备注). Summons do not hold it (the aura's professionMask). The DEF / block part is per source (independentCharacterSource).
 // Melee, ground-only (data canHitFly false: no anti-air); ground enemies target her normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, talentBb, skillRec, up, alliesInGridOf, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, up, alliesInGridOf, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { frontOf } from '../../../dir.js';
 import { hasPower } from '../shared/powers.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
@@ -71,8 +71,6 @@ export const holderKey = (unit) => `skill:pallas:blessing#${unit.id}`;
 /** The status the holder shows (its official effect: pallas_s_3[effect], render/fxstatus.js). */
 export const BLESSING = 'pallas:blessing';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit | null | undefined} a */
 const isMinos = (a) => !!a && a.kind === 'op' && hasPower(a, MINOS);
 
@@ -130,7 +128,7 @@ export default {
   char_485_pallas: (bb, chess) => {
     const t0 = talentBb(chess, 0);   // 英雄的诞生 (INS-X stage 3: hp_ratio 0.5, atk 0.3)
     const t1 = talentBb(chess, 1);   // 女神的振奋 (INS-Y stage 3: value 65, pallas_e_t_2.value 40)
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const blessDef = num(b3['attack@def']), blessBlock = num(b3['attack@block_cnt']);
     const blessHp = num(b3['attack@peak_performance.hp_ratio'], 0.8), blessAtk = num(b3['attack@peak_performance.atk']);
     /** Move 英勇的祝福 to the current holder (DEF / block here; its 精力充沛 goes through the shared tick). @param {SkillCtx} ctx */

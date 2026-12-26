@@ -13,8 +13,8 @@
 //   cooldown is over: one enemy her attack would pick, attack@atk_scale × ATK physical, at the Skill_Loop clip's strike. Its cooldown is
 //   her attack interval, the skill scaling it by base_attack_time (BASE_ATTACK_TIME FINAL_SCALER: "反击频率不小于N%的攻击间隔").
 
-import { num, talentBb, traitBb, skillRec, up, statBuff } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, traitBb, up, statBuff, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_jaksel_1';
 const S2 = 'skchr_jaksel_2';
@@ -23,13 +23,11 @@ const EVADE_ASPD = 'charge_atk_speed_on_evade';
 export const S2_BEGIN = 0.333;
 /** Skill_Loop's OnAttack event (data/assets.json `animations` hits): StrikeBack waits for it (`_waitForAttackEvent`). */
 export const STRIKE_AT = 10 / 30;
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_347_jaksel: (_bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const evade = num(b2['jaksel_skill_2[evade].prob']), batScale = num(b2.base_attack_time, 1) || 1;
     return {
       skills: {

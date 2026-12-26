@@ -37,12 +37,12 @@
 //   that clip ends the first bombardment and the others multi_hit_interval apart (MultiRangedAttack reads `times` /
 //   `hit_interval` under its `multi_` prefix); a shot finding no target hits nobody and still counts; a stun stops the rest.
 
-import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy, shotCollider } from '../shared/tier1.js';
-import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
+import { num, talentBb, traitBb, skillRec, statBuff, toggleBuff, giveSp, onHitBy, shotCollider, skillBbOf, keysOf } from '../shared/tier1.js';
+import { sortEnemyTargets } from '../../../targeting.js';
 import { attachShot, stopSteps } from '../../../projectiles.js';
 import { laterSpell } from '../../../ai.js';
 import { TICK } from '../../../constants.js';
-/** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -61,10 +61,6 @@ const X_1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0
 const AIR = Object.freeze({ canHitFly: true });
 const GROUND = Object.freeze({ canHitFly: false });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** Absolute tile keys of a skill range at the unit's tile and facing (a 技能范围 ignores 攻击距离: no extend). @param {Unit} unit @param {Grid} grid */
-const keysOf = (unit, grid) => absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
 /** A living 【海怪】 enemy on the field. @param {Battle} battle */
 const seaMonsterOnField = (battle) => battle.enemies.some((e) => e.alive && !e.hidden && Array.isArray(e.def?.tags) && e.def.tags.includes('seamonster'));
 
@@ -92,7 +88,7 @@ export default {
     const s3Splash = shotCollider(def, S3_SHOT, bb).radius;
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const grid2 = s2?.rangeGrid ?? R3_12, grid3 = s3?.rangeGrid ?? X_1;
     /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} s */

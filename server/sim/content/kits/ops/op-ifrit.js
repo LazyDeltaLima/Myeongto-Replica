@@ -59,14 +59,14 @@
 //   (PRTS "实际的生命流失量略低于标注值" is not the tick's size.) 晕眩 / 冻结 (any state that stops her acting) ends it at
 //   once (PRTS 维持技能状态).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, skillBbOf } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
-import { channel } from '../shared/tier4.js';
+import { channel, resCut } from '../shared/tier4.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
 import { COLS } from '../../../constants.js';
-/** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { HitEv, DamagedEv } from '../../support/index.js' */
@@ -93,8 +93,6 @@ const S3_RES_KEY = 'ifrit:scorchRes';
 const S2_BUFF = 'ifrit_s_2';
 const SCORCH_TAG = 'ifrit:scorch';
 
-/** @param {KitChess} chess @param {string} id @returns {Bb} */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /**
  * The buff key of an `independentCharacterSource` buff of hers: the client's override key is the buff key + "^" + the
  * source operator's card uid (`Buff.Reset`) — one per 伊芙利特 (her match piece; the unit id outside a match).
@@ -102,8 +100,6 @@ const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
  */
 const perSource = (key, unit) => `${key}^${unit.uid ?? unit.id}`;
 /** RES cut mods for a blackboard magic_resistance value (applyStrongest): |v| < 1 = ×(1 + v), else flat v. */
-/** @param {number} v */
-const resCut = (v) => (Math.abs(v) < 1 ? { resMul: Math.max(0, 1 + v) } : { resFlat: v });
 /** @param {number} v */
 const defCut = (v) => ({ defFlat: v });
 
@@ -144,7 +140,7 @@ export default {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const hidden = moduleBb(chess);   // BLA-D stage 2+: element_atk_scale
     const tb = traitBb(chess);        // BLA-X: min_dist / max_dist / damage_scale; BLA-D: ep_damage_ratio
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2);
     return {
       skills: {

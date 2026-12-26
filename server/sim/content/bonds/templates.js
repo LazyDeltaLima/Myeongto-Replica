@@ -25,6 +25,7 @@
 import * as S from '../support/index.js';
 import { msg, dn } from '../../../../shared/i18n.js';
 import { templatesOf } from './shared.js';
+import { finite as n } from '../../../../shared/values.js';
 /** @import { MetaCtx, MetaHandlers, MetaHook, MetaRegistry } from '../../../match/effectsMeta.js' */
 /**
  * A prep template: the bonds it may belong to (null: any) and the handler part it gives a bond (`prep(bondId)`).
@@ -32,10 +33,9 @@ import { templatesOf } from './shared.js';
  */
 
 const num = S.num;
-const n = (/** @type {unknown} */ v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** `{ ...bb, ...bbStr }` of a bond buff from the match data (ctx.data), or {}. @param {MetaCtx} ctx @param {string} bondId @param {string} key @returns {Record<string, any>} */
-function buff(ctx, bondId, key) {
+export function buff(ctx, bondId, key) {
   const rec = ctx.data && ctx.data.bonds ? ctx.data.bonds[bondId] : null;
   for (const b of (rec && Array.isArray(rec.buffs) ? rec.buffs : [])) {
     if (b && b.key === key) return { ...(b.bb || {}), ...(b.bbStr || {}) };

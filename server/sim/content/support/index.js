@@ -20,7 +20,8 @@
 import { getData } from '../../../data.js';
 import { COLS, DIRECT_BONUS_STACKING } from '../../constants.js';
 import { frontOf, offsetTile } from '../../dir.js';
-import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange } from '../../body.js';
+import { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach, bodyInRange, rangeTileKey as tileKey } from '../../body.js';
+import { parseNum as num } from '../../../../shared/values.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 /** @import { SkillRuntime } from '../../skills.js' */
@@ -64,8 +65,8 @@ export { bodyInKeys, bodyDist, bodyInRadius, bodyOnTile, bodyTileReach };
 // =====================================================================================================================
 // numbers & data
 
-/** Finite number from a number or numeric string, else `d`. @param {unknown} v @param {number} [d] */
-export const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
+/** Finite number from a number or numeric string, else `d` (0). */
+export { num };
 const own = (/** @type {Record<string, any> | null | undefined} */ o, /** @type {unknown} */ k) => (o && typeof o === 'object' && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : null);
 
 /** @type {Record<string, any> | null} */
@@ -423,8 +424,8 @@ export function rowMates(battle, u) {
   for (const a of battle.allyUnits) if (a.kind === 'op' && a.ownerId === u.ownerId && onField(a) && a.tileR === u.tileR) out.push(a);
   return out;
 }
-/** Tile key used by range sets (`unit.rangeKeySet`): an ally's tile, an enemy's position tile (range tests: onKeys). @param {Unit} u */
-export const tileKey = (u) => (u.side === 'ally' ? u.tileR * COLS + u.tileC : Math.round(u.y) * COLS + Math.round(u.x));
+/** Tile key used by range sets (range tests: onKeys). */
+export { tileKey };
 /**
  * Is `target` on a tile of `keys` (Set or array)? An ally: its tile; an enemy: its body (a huge one: every tile).
  * @param {Unit | null | undefined} target @param {Set<number> | readonly number[] | null | undefined} keys

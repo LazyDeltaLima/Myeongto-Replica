@@ -91,7 +91,7 @@
 // TOKEN_IDS; mapCharTalents and touchGospel (Touch's 攫升 / 超脱 and 恳切福音, shared with the Touch 补位 stand-in kit,
 // kits/ops/standin-acmedc.js).
 
-import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, FORCED_EXIT, TICK } from '../constants.js';
+import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, TICK, TAC_EXITS } from '../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets, canTargetEnemy } from '../targeting.js';
 import { allyMode } from '../ai.js';
 import { atRootTile, bodyInRange } from '../body.js';
@@ -105,6 +105,7 @@ import { hypot } from '../detmath.js';
 import { stopSteps } from '../projectiles.js';
 import { atPotential } from '../../../shared/potential.js';
 import { hasPower } from './kits/shared/powers.js';
+import { parseNum as num } from '../../../shared/values.js';
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -127,8 +128,6 @@ import { hasPower } from './kits/shared/powers.js';
  * @typedef {{ grid?: ReadonlyArray<ReadonlyArray<number>> | null, melee?: boolean, at?: { x: number, y: number } | null }} TileOpts
  */
 
-/** @param {unknown} v @param {number} [d] */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 const GRID_3X3 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 const GRID_PLUS = Object.freeze([[1, 0], [0, -1], [0, 0], [0, 1], [-1, 0]]);
 /** Buff key of the 爬行号·防护单元 shield on an operator (凯瑟琳 S1 岁月锻打 buffs the operators holding one). */
@@ -857,12 +856,6 @@ export function wolfShadows(unit) { return unit && unit.defId === TOKEN_IDS.wolf
 // spends it in its 战术点形态, and the 狼影 cycle (vigil_wolf_t_1_enhance[trigger], a talent of the combat mode) starts
 // when it ends (wolfGrowth).
 
-/**
- * Removal reasons that put a 狼群 in its 战术点形态: the fatal hit on its last 狼影 (the engine's knock-out) and a 撤退 —
- * manual (`battle.retreat`'s default reason) or forced. No sim path retreats the pack that way today; 'expired' (its
- * owner leaving) and 'raid' (an instant redeploy) never do.
- */
-const WOLF_TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 /** Seconds between two return tries of a 狼群 whose tile is taken when its 战术点形态 ends (Battle.isReservedTile keeps it). */
 const WOLF_RETURN_RETRY = 0.25;
 /** vigil_wolf_switch `_preDelay` (token prefab Modes/Recharge/Talents, official client): the switch out of Recharge. */
@@ -1001,7 +994,7 @@ export function wolfGrowth(battle, unit, interval, grow) {
  */
 export function installWolfTacticalPoint(battle, unit, { onEnter = null } = {}) {
   battle.on('death', (ctx) => {
-    if (ctx.unit !== unit || battle.finished || !WOLF_TAC_EXITS.has(ctx.reason) || !wolfOwnerStands(unit)) return;
+    if (ctx.unit !== unit || battle.finished || !TAC_EXITS.has(ctx.reason) || !wolfOwnerStands(unit)) return;
     unit.removed = false;
     // the 狼影 recovery time from the data; a record without one falls back to the token's redeploy time (data)
     const t = wolfShadowInterval(unit.def) || Math.max(0, num(unit.base.respawnTime, 0));

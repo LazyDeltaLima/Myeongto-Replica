@@ -78,11 +78,11 @@
 // attack it too. The hand count of his devices is the data's deployLimit 2 (the attribute frame's 1 + the token's hidden talent
 // max_deploy_count 1 — E2 "最多可部署2个"; tools/build-data.mjs tokenTalentDeckBonus, 0.2.0).
 
-import { num, talentBb, talentGrid, traitBb, skillRec, up, giveSp, shotPath } from '../shared/tier1.js';
+import { num, talentBb, talentGrid, traitBb, up, giveSp, shotPath, skillBbOf, tokTalent } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { frontOf } from '../../../dir.js';
-/** @import { KitFns, KitChess, KitSpec, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { ShotHit } from '../../../ai.js' */
@@ -103,10 +103,6 @@ const CRAB_SPLASH = 1.1;
 /** Statuses 铁钳号·原型机 is immune to (PRTS 备注: 晕眩 寒冷 冻结 浮空 束缚 沉默 沉睡免疫). */
 const CRAB_IMMUNE = new Set(['stun', 'cold', 'freeze', 'levitate', 'bind', 'silence', 'sleep']);
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** First talent of a normalised token def holding `key` (token talents keep no index). @param {{ talents?: Array<{ bb?: Bb }  |  null> }  |  null  |  undefined} def @param {string} key */
-const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
 /** @param {{ talents?: Array<{ bb?: Bb }  |  null> }  |  null  |  undefined} def @param {string} key */
 const tokBb = (def, key) => tokTalent(def, key)?.bb ?? {};
 /** An operator of our side a device's talent may reach (professionMask 639: operators, not summons). @param {Unit | null | undefined} a */
@@ -199,7 +195,7 @@ export default {
     const grid1 = talentGrid(chess, 1) ?? X4;
     const extraCnt = num(traitBb(chess).cnt);             // CRA-X: 持有上限+1 (and trigger_charge_token +1)
     const cnt = num(t0.cnt, 3) + extraCnt;
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
 
     /** Device kit (`dev` = the piece, `owner` = 白铁). @param {Unit} dev @param {Unit} owner @returns {KitSpec} */
     const deviceKit = (dev, owner) => {

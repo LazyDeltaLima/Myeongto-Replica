@@ -26,8 +26,8 @@
 import { stopSteps, lifeTurns } from '../../../projectiles.js';
 import { frontOf } from '../../../dir.js';
 import { COLS, TICK } from '../../../constants.js';
-import { num, talentBb, traitBb, skillRec, up, statBuff, throwShot, shotPath, stopThrown, thrownShot } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, traitBb, skillRec, up, statBuff, throwShot, shotPath, stopThrown, thrownShot, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -41,8 +41,6 @@ const DISC = 'projectile_chr_bdhkgt_s2';   // (its record in the chess's shot.th
 export const DISC_TILES = 3;
 /** projectile_chr_bdhkgt_s2 `_keepAlreadyHitTime` 1 s: the same enemy again this many turns later. */
 const REHIT_TURNS = lifeTurns(1);
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /**
  * The disc's tile (TileSelector FIXED_DIST_IN_FRONT_LINE_FALLBACK_FARTHEST over her range): of her own tile and the tiles straight ahead
@@ -61,7 +59,7 @@ export function discTile(battle, unit) {
 /** @type {KitFns} */
 export default {
   char_4078_bdhkgt: (_bb, chess, def) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const discShot = thrownShot(def, 'char_4078_bdhkgt', DISC);
     const preDelay = num(skillRec(chess, S2)?.cast?.pre);   // (its ability's `_preDelay`)
     return {

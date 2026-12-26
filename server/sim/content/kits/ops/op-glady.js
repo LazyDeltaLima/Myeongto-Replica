@@ -9,18 +9,16 @@ import {
 import { dragDamage } from '../shared/tier1.js';
 import { globalAura } from '../shared/tier3.js';
 import { leadsGroup } from '../../../buffs.js';
-import { hasPower } from '../shared/powers.js';
 import { canUseAttack } from '../shared/funnel.js';
 import { hypot } from '../../../detmath.js';
 import { attachShot, lifeTurns, pulseTurns, stopSteps } from '../../../projectiles.js';
 import { PULL_STOP_RADIUS, TICK } from '../../../constants.js';
 import { linkShot } from '../../../linkcast.js';
 import { netFollow } from '../../../../../shared/shotFlight.js';
+import { isAbyssal } from '../shared/tier5.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
-
-const isAbyssal = (/** @type {Unit} */ u) => hasPower(u, 'abyssal');
 
 export default withDefaults({
   // ===== 歌蕾蒂娅 (hookmaster) S3 缺水的碎漩狂舞 — bind a far target, tornado (r 1.5): slow, 85 % arts pulses + pull,

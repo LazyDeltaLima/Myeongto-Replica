@@ -11,23 +11,21 @@
 //   FINAL_SCALER, attack@duration s, one per enemy.
 // - DEA-X (cuttle_e_trait, DamageScaleBaseOnDistance): × up to 1 + damage_scale, linear from min_dist to max_dist.
 
-import { num, talentBb, traitBb, skillRec } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillBbOf } from '../shared/tier1.js';
 import { deckBuff } from '../shared/tier3.js';
 import { hasPower } from '../shared/powers.js';
 import { hypot } from '../../../detmath.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
 const S1 = 'skcom_atk_up[3]';
 const S2 = 'skchr_cuttle_2';
 const MIN_HP = 0.5;
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_218_cuttle: (bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const slow = Math.max(0, 1 + num(b2['attack@move_speed'])), slowFor = num(b2['attack@duration']);
     return {
       skills: {

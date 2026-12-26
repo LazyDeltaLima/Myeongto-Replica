@@ -25,6 +25,8 @@
 // of the same name has it — initial, elite and 自选 forms alike; a 补位 stand-in and a prototype 自选 pick have neither
 // potential nor 练度 (`cultivationOf`).
 
+import { own, isObj } from './values.js';
+
 /** Potential bounds (潜能 1–6) and the default (full potential, the data's own). */
 export const POTENTIAL_MIN = 1;
 export const POTENTIAL_MAX = 6;
@@ -44,11 +46,6 @@ export const isPotential = (v) => Number.isInteger(v) && /** @type {number} */ (
 export const isCultivate = (v) => Number.isInteger(v) && /** @type {number} */ (v) >= 0 && /** @type {number} */ (v) <= CULTIVATE_MAX;
 /** The data rank of a potential (anything else: full potential). @param {unknown} potential */
 export const rankOf = (potential) => (isPotential(potential) ? /** @type {number} */ (potential) - 1 : FULL_RANK);
-
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-/** @param {unknown} o @param {PropertyKey} k @returns {o is Record<PropertyKey, any>} */
-const own = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
 
 /**
  * A talent entry at data rank `rank`: its `potBelow` chain followed while `rank < potMin`, returned without the chain

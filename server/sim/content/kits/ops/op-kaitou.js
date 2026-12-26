@@ -11,22 +11,20 @@
 // - PRI-X: × damage_scale on all she deals to an enemy in an element burst (trait; kaitou_e_002_tr[dmg_up]).
 
 import { hasHp } from '../../../damage.js';
-import { num, talentBb, traitBb, skillRec, up, toggleBuff, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, toggleBuff, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { inRange, burstDamageUp } from '../shared/tier5.js';
-/** @import { KitFns, KitChess, DmgRec } from '../shared/tier1.js' */
+/** @import { KitFns, DmgRec } from '../shared/tier1.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
 /** @import { HitEv, DamagedEv } from '../../support/index.js' */
 
 const S1 = 'skchr_kaitou_1';
 const S2 = 'skchr_kaitou_2';
 const BURST = 'apoptosisBurst';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_499_kaitou: (bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const ratio = num(b1['attack@ep_damage_ratio']);
     return {
       skills: {

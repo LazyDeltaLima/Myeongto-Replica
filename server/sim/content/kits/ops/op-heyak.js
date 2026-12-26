@@ -46,18 +46,17 @@
 // - No summon (the forms list no token).
 
 import { textCount } from '../shared/bounds.js';
-import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up, namedRec, bearShot } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, statBuff, batMod, giveSp, onHitBy, up, namedRec, bearShot, skillBbOf, activeModule, roguelikeOnly, tagged, isEliteEnemy } from '../shared/tier1.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { dirVec, rotateOffset } from '../../../dir.js';
 import { hitRect } from '../../../body.js';
 import { laterSpell, performAttack } from '../../../ai.js';
 import { lifeTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
-/** @import { ModuleState } from '../../../../../shared/loadoutRecord.js' */
 
 const S1 = 'skchr_heyak_1';
 const S2 = 'skchr_heyak_2';
@@ -82,16 +81,6 @@ const AWAY_TAG = 'heyak:away';
 const WEIGHTLESS_KEY = 'heyak:weightless';
 const FRAGILE_EVERY = 0.2;
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** An elite or leader enemy (精英或领袖敌人). @param {Unit | null | undefined} e */
-const isEliteEnemy = (e) => !!e && e.side === 'enemy' && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
-/** @param {{ tags?: string[] } | null | undefined} d @param {string} tag */
-const tagged = (d, tag) => !!(d && d.tags && d.tags.includes(tag));
-/** A module trait that works 在集成战略中 only (ISW-A): nothing of it applies in this mode. @param {KitChess} chess */
-const roguelikeOnly = (chess) => /集成战略/.test(String(chess?.trait?.moduleDesc ?? ''));
-/** The record's active module, or null. @param {KitChess} chess */
-const activeModule = (chess) => (chess?.module?.active ? (chess.modules ?? []).find((m) => m && m.uniEquipId === /** @type {ModuleState} */ (chess.module).id) ?? null : null);
 /**
  * A whirlwind of S3 in flight: where it is, the share of its life it has lived, her deployment, its number.
  * @typedef {{ x: number, y: number, ratio: number, seq: number, n: number }} HeyakWind
@@ -119,7 +108,7 @@ export default {
     const rider = isw || !mod ? {} : Object.assign({}, ...(mod.talentChanges ?? []).filter((t) => t && t.talentIndex === -1).map((t) => t.bb ?? {}));
     const tb = isw ? {} : traitBb(chess);
     const pen = num(tb.magic_resist_penetrate_fixed);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1), s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const shots = Math.max(1, Math.floor(textCount(String(s2?.desc ?? ''), /(\d+)连发/, SHOTS, 'burst')));
 

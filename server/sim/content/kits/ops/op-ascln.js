@@ -28,34 +28,15 @@
 import { COLS } from '../../../constants.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
-import { talentBb, moduleBb, traitBb, onDamagedOrVoid } from '../shared/tier1.js';
+import { talentBb, moduleBb, traitBb, onDamagedOrVoid, instantKind } from '../shared/tier1.js';
 import { aura } from '../shared/tier3.js';
-/** @import { KitFns, KitFn, KitChess, KitDef } from '../shared/tier1.js' */
+import { live, selectedSkill, skillGridOf, batOf, enemiesIn, ANY } from '../shared/tier6.js';
+import { finite as num } from '../../../../../shared/values.js';
+/** @import { KitFns, KitFn } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { HitEv } from '../../support/index.js' */
-
-/** @param {unknown} v */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/** @param {Unit | null | undefined} u */
-const live = (u) => !!u && u.alive && u.deployed && !u.removed && !u.hidden;
-/** @param {KitChess} chess @param {KitDef} def */
-const selectedSkill = (chess, def) => chess?.skill?.skillId ?? def?.skill?.id ?? null;
-/** @param {unknown} v @param {KitDef} def */
-function batOf(v, def) {
-  const x = num(v);
-  if (!x) return 0;
-  if (x > 0) return x;
-  return Math.max(-0.9, x / (num(def?.stats?.bat, 1) || 1));
-}
-/** @param {KitDef} def */
-const instantKind = (def) => ((def?.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant');
-/** @param {KitDef} def */
-const skillGridOf = (def) => (def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null);
-const ANY = Object.freeze({ canHitFly: true });
-/** @param {Battle} battle @param {Unit} unit */
-const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], unit, ANY);
 
 /** Buff key of `src`'s 死亡拘审 on an enemy (named as upstream's test helpers import it). @param {Unit} src */
 export const dreadKey = (src) => `ascln:judg:${src.id}`;
@@ -105,7 +86,7 @@ function ascalon(bb, chess, def) {
         onTick({ battle, unit }) {
           if (battle.time - num(unit.mem.asclnSlowAt, -9) < 0.25) return; // refreshed 4× a second (0.5 s status)
           unit.mem.asclnSlowAt = battle.time;
-          for (const e of inRange(battle, unit)) battle.applyStatus(e, 'slow', { duration: 0.5, value: Math.abs(num(bb.move_speed, -0.4)), source: unit });
+          for (const e of enemiesIn(battle, unit)) battle.applyStatus(e, 'slow', { duration: 0.5, value: Math.abs(num(bb.move_speed, -0.4)), source: unit });
         },
       },
       // 降临: range y-10, ATK +atk, base attack time −1.5 s, taunt +2; hit-rate −30 % / heal on miss (install)

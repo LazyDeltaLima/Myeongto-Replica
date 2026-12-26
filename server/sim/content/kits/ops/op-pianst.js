@@ -13,11 +13,11 @@
 //   takes her animator: the swing under way strikes on its OnAttack (FINAL_EVENT) or at its own attack time's end, whichever is first.
 // - AST-X (common_damage_on_*): while a skill runs her attacks and each enemy damage she takes give the other side atk_scale × her ATK arts more.
 
-import { num, talentBb, traitBb, skillRec, byEnemyAttack, statBuff, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, byEnemyAttack, statBuff, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { eventSteps } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -34,13 +34,11 @@ export const FINAL_EVENT = 16 / 30;
 /** range_table x-1, FinalAttack's ConstBoxRange. */
 const X1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, -1], [-1, 0], [-1, 1], [-2, 0]]);
 const ALL = Object.freeze({ canHitFly: true });
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4047_pianst: (bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const echo = num(t0.atk_scale), extra = num(tb.atk_scale);
     /** @param {Battle} battle @param {Unit} unit @param {Unit} e @param {number} amount @param {string[]} tags @param {string} [moment] */
     const arts = (battle, unit, e, amount, tags, moment) => battle.dealDamage(unit, e, { amount, type: 'arts', tags, ...(moment ? { moment } : {}) });

@@ -38,7 +38,7 @@
 // - S3 满月 (MANUAL, time SP, DEFAULT with no rangeId: cast while he attacks or blocks, docs/rules/sim.md 「스킬 범위 발동」): `duration` s — ATK +atk, attack range +1 tile
 //   forward (ability_range_forward_extend), up to attack@max_target targets at once; back to 1-1 after.
 
-import { num, traitBb, skillRec, toggleBuff, up, onHitOn, holdProtect, PROTECT_TICK_HOLD } from '../shared/tier1.js';
+import { num, traitBb, skillRec, toggleBuff, up, onHitOn, holdProtect, PROTECT_TICK_HOLD, skillBbOf } from '../shared/tier1.js';
 import { FATAL_PRIO } from '../../../constants.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
 /** @import { KitFns, KitChess, SkillHook } from '../shared/tier1.js' */
@@ -51,8 +51,6 @@ const S3 = 'skchr_helage_3';
 /** The second strike after the first, from the OnAttack events of his clips (char_188_helage.skel, s): S1 Skill, S2 Skill_2. */
 const SECOND_STRIKE = Object.freeze({ [S1]: 0.133, [S2]: 0.067 });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** A skill attack's onHit: the attack's profile without this callback strikes `target` again `delay` s later, the same attackId. @param {number} delay @returns {SkillHook} */
 const secondStrike = (delay) => ({ battle, unit, target }) => {
   if (!target) return;
@@ -71,7 +69,7 @@ export default {
   char_188_helage: (bb, chess) => {
     const t0 = talentAt(chess, 0), t1 = talentAt(chess, 1), t2 = talentAt(chess, 2);
     const tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     return {
       skills: {
         [S1]: {

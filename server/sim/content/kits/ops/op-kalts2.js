@@ -85,12 +85,12 @@
 //   3명」), so in a match S3 gives an anchor nobody places and she stays on her tile — the transport above waits for a season
 //   whose table shows it.
 
-import { num, talentBb, skillRec, batMod, up, tellDir, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, tellDir, shotCollider, skillBbOf, skillOn } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { releaseSkillSummon } from '../../tokens.js';
 import { COLS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
-/** @import { KitFns, KitChess, KitSpec, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -130,10 +130,6 @@ const S1_KEY = 'skill:kalts2:blockRadius';
 const ANCHOR_KEY = 'kalts2:anchor';
 const TAG_S2 = 'kalts2:s2';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {Unit} unit @param {string} id */
-const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.id === id);
 /** @param {Unit | null | undefined} t @param {Unit} unit */
 const isAnchorOf = (t, unit) => !!t && t.kind === 'token' && t.defId === ANCHOR && t.ownerUnit === unit;
 /** @param {Battle} battle @param {Unit} unit */
@@ -324,7 +320,7 @@ export default {
   char_1052_kalts2: (bb, chess) => {
     const t0 = talentBb(chess, 0);   // 遗尘守望: max_hp, def, block_cnt, block_radius_scale
     const t1 = talentBb(chess, 1);   // 医者丰碑: buff_duration, hp_recovery_per_sec, rhodes_bonus
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2);
     const picked = chess?.skill?.skillId ?? null;
     return {

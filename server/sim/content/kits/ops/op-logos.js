@@ -58,14 +58,14 @@
 //   below; docs/rules/fx.md). [ASSUMED·not yet checked: two 逻各斯 on one shot apply one scale; every enemy shot's movement is
 //   adjustable — docs/rules/sim.md 「moveScale」]
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom, shotLob, shotRecord, bearShot } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp, once, onHitBy, emitRec, emitFrom, shotLob, shotRecord, bearShot, skillBbOf } from '../shared/tier1.js';
 import { isElite, elementDmg } from '../shared/tier6.js';
 import { hasHp } from '../../../damage.js';
 import { COLS, ROWS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 import { shotEnds, hitMountOf } from '../../../../../shared/shotFlight.js';
 import { shotEnd } from '../../../ai.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -99,8 +99,6 @@ function t1From(battle, unit, t, faceTo) {
   return { x: unit.x, y: unit.y, from: shotEnds(emitFrom(unit, p), unit, { x: f.x, y: f.y }).from, mount: p.mp };
 }
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {{ x: number, y: number }} p */
 const tileOf = (p) => {
   const r = Math.round(p.y), c = Math.round(p.x);
@@ -183,7 +181,7 @@ export default {
     const t1 = talentBb(chess, 1);
     const hidden = moduleBb(chess);   // CCR-Δ: ep_damage_ratio
     const tb = traitBb(chess);        // CCR-Y: sp
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1), s3 = skillRec(chess, S3);
     const lex = {
       prob: num(t0.prob), scale: num(t0.atk_scale), sluggish: num(t0.sluggish),

@@ -10,8 +10,8 @@
 //   the falloff is the trait's, CHA-Y's `skill@chain.atk_scale` 1 on the elite.
 // - S2 星束交汇 (mode S2, its range 3-3): ATK +atk, attack@max_target targets, each with the trait's chain.
 
-import { num, talentBb, skillRec, up } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, skillRec, up, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Profile } from '../../../professions.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
@@ -19,13 +19,11 @@ const S1 = 'skchr_halo_1';
 const S2 = 'skchr_halo_2';
 const STACK = 'halo_t_1[stack]';
 const FULL = 'halo_t_1[effect]';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_135_halo: (bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), s2 = skillRec(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), s2 = skillRec(chess, S2);
     return {
       skills: {
         [S1]: { kind: num(skillRec(chess, S1)?.maxChargeTime, 1) > 1 ? 'charges' : 'instant', attack: { atkScale: num(b1.atk_scale, 1), maxTargets: Math.max(1, Math.floor(num(b1.max_target, 1))) } },

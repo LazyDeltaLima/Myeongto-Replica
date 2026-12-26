@@ -5,14 +5,14 @@
 // CheckOxiFireRainSlot and EmitDirectionalMapEdgeProjectileVolley (S3): their behaviour is read from their serialized
 // fields and the skill texts, and what those leave open is [ASSUMED] below (docs/rules/diy.md 「탈룰라」).
 
-import { num, talentBb, skillRec, up, holdProtect, PROTECT_TICK_HOLD } from '../shared/tier1.js';
+import { num, talentBb, up, holdProtect, PROTECT_TICK_HOLD, skillBbOf } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { dirVec } from '../../../dir.js';
 import { COLS, BOSS_ROW_OFFSET } from '../../../constants.js';
 import { GEO } from '../../../../../shared/constants.js';
 import { hasHp } from '../../../damage.js';
 import { HAND_TILES } from '../../../grid.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -24,8 +24,6 @@ const ANY = Object.freeze({ canHitFly: true });
 const TRAIL_TIME = 5, TRAIL_STEP = 0.5;
 /** skchr_oxi_3's volley (EmitDirectionalMapEdgeProjectileVolley `_maxBackDistance`): the edge it starts from is at most 11 tiles behind her. */
 const WAVE_MAX_BACK = 11;
-/** @param {KitChess} raw @param {string} id */
-const skillBb = (raw, id) => skillRec(raw, id)?.bb ?? {};
 /**
  * The rows her 簇火 are drawn over (maintainer decision 2026-11-15): every row of their way — off the field too, as the
  * official game draws them, the 装备区 / 临时整备区 row (the boss field's row 1) included — except the hand (整备区) row
@@ -57,7 +55,7 @@ const direct = (dmg) => !dmg?.tags?.includes('dot');
 export default {
   char_4247_oxi: (bb, raw) => {
     const t0 = talentBb(raw, 0), t1 = talentBb(raw, 1);
-    const b2 = skillBb(raw, S2), b3 = skillBb(raw, S3);
+    const b2 = skillBbOf(raw, S2), b3 = skillBbOf(raw, S3);
 
     // ---- 绝不妥协 (talent 1): oxi_t_1_arcane_manager / _attack_completed / _arcane_stack ----
     // A stack every `arcane_step_interval` s while no attack of hers is recent (the marker lasts `arcane_idle_delay` s, set
@@ -240,7 +238,7 @@ export default {
           onStart({ skill }) { skill.castPick = skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null; },
           onStrike({ battle, unit, skill }) {
             // (a cast something else made with no target yet takes the trigger's now)
-            const t = /** @type {Unit | null} */ (skill.castPick ?? (skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null)), b1 = skillBb(raw, S1);
+            const t = /** @type {Unit | null} */ (skill.castPick ?? (skill.cast?.trig ? skill.trigTarget(skill.cast.trig) : null)), b1 = skillBbOf(raw, S1);
             const [r, c] = t ? tileOf(t) : [0, 0];
             const on = t ? battle.enemiesInKeys([r * COLS + c], unit, GROUND) : [];
             if (!on.length) { skill.strikeNoTarget(); return; }

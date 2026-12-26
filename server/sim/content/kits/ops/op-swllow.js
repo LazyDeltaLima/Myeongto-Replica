@@ -9,19 +9,17 @@
 // - S2 回流 (mode S2): ATK +atk, every attack 3 arrows (`_additionalTimes` 2).
 // - MAR-Y (talent 10, stage 1 on the elite): while a ground enemy stands in her range attack_speed: an aura on ground targets with `ignoreTargetFree`, so a stealthed one counts too; several enemies give it once (one derived buff, `maxStackCnt` 1).
 
-import { num, talentBb, moduleBb, skillRec, statBuff, toggleBuff, onHitBy } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, statBuff, toggleBuff, onHitBy, skillBbOf } from '../shared/tier1.js';
 import { bodyInRange } from '../../../body.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_swllow_1';
 const S2 = 'skchr_swllow_2';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_367_swllow: (bb, chess) => {
-    const t0 = talentBb(chess, 0), mb = moduleBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), mb = moduleBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     return {
       skills: {
         [S1]: { kind: num(skillRec(chess, S1)?.maxChargeTime, 1) > 1 ? 'charges' : 'instant', attack: { atkScale: num(b1.atk_scale, 1), hits: 2 } },

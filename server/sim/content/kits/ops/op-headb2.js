@@ -63,11 +63,11 @@
 //   client). A stun, freeze or sleep ends it, the hammers not yet come with it (official client: headb2_s3 is one ability, no sequence
 //   group, `_additionalTimes` 4: SkillState.OnTick interrupts it, and BasicSkill.OnTick ends a skill whose ability stopped casting).
 
-import { num, talentBb, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, giveSp, skillBbOf, tagged } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { COLS } from '../../../constants.js';
 import { sortEnemyTargets } from '../../../targeting.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -97,10 +97,6 @@ const HAMMER_TAG = 'headb2Hammer';
 const HIGHLAND_TAG = 'headb2Highland';
 const GROUND = Object.freeze({ canHitFly: false });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {{ tags?: unknown } | null | undefined} d @param {string} tag */
-const tagged = (d, tag) => !!d && Array.isArray(d.tags) && d.tags.includes(tag);
 /** @param {Unit | null | undefined} a */
 const isOp = (a) => !!a && a.kind === 'op';
 
@@ -132,7 +128,7 @@ export default {
   char_1051_headb2: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2);
     const splashMul = num(t0.damage_scale, 1);
     const hxScale = num(tb.atk_scale_e, 1), hxCnt = num(tb.cnt, Infinity);

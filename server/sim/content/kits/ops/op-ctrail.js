@@ -15,9 +15,9 @@
 // - S2 掠空飞翎 (modes 4–6 on the skill's 3-1): ATK +atk. PRTS 备注: "先选择最多3个飞行目标与最多2个地面目标，随后在这些目标中选择最多3个目标（优先级：自身阻挡>仇恨值）" (Selector0 `_targetMotion` ground attack@max_walk_target,
 //   Selector1 air attack@max_target, the group attack@max_target). A flyer hit: attack@sluggish s of 停顿 (ctrail_s_2[sluggish] IfTarget FLY_ONLY).
 
-import { num, talentBb, skillRec, toggleBuff } from '../shared/tier1.js';
+import { num, talentBb, skillRec, toggleBuff, skillBbOf } from '../shared/tier1.js';
 import { holdTakeOff, landAfter } from '../shared/liftoff.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
 
 const S1 = 'skchr_ctrail_1';
@@ -26,8 +26,6 @@ const S2 = 'skchr_ctrail_2';
 export const FLY_CLIP = 1;
 const FLY_KEY = 'ctrail_tr[fly]';
 const LAND_KEY = 'ctrail:landing';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @param {SkillCtx} ctx */
 function takeOff({ battle, unit, reason }) {
@@ -46,7 +44,7 @@ function land({ battle, unit, reason }) {
 /** @type {KitFns} */
 export default {
   char_4165_ctrail: (bb, chess) => {
-    const t0 = talentBb(chess, 0), r1 = skillRec(chess, S1), r2 = skillRec(chess, S2), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), r1 = skillRec(chess, S1), r2 = skillRec(chess, S2), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const maxWalk = Math.floor(num(b2['attack@max_walk_target'], 2));
     return {
       trait: { blockFly: false, attack: 'ranged', projectile: 'arrow' },

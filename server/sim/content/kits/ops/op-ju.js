@@ -26,9 +26,9 @@
 //   and selectable, with hit_02 and its signal; hit_01 / hit_04 play at the start, by turns (his ju_s_2[host] `isFront`). Waiting order: first in,
 //   first out [추정·엔진: the client's order is its buffs' update order].
 
-import { num, talentBb, skillRec, giveSp, up } from '../shared/tier1.js';
+import { num, talentBb, skillRec, giveSp, up, skillBbOf } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -47,8 +47,6 @@ export const CRIPPLE = 'cripple';
 export const DONE = 'ju_s_2[done]';
 const ANY = Object.freeze({ canHitFly: true });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit} u */
 const on = (u) => !!(u.skill && u.skill.active && u.skill.id === S2);
 /** Is `e` 重伤 (whoever put it there)? @param {Unit | null | undefined} e */
@@ -74,7 +72,7 @@ function applyCripple(battle, unit, e, { sp, life, ms }) {
 export default {
   char_4221_ju: (bb, chess) => {
     const t0 = talentBb(chess, 0);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const s1 = skillRec(chess, S1);
     const s1Pick = Object.freeze({ canHitFly: true, skipEnemy: (/** @type {Unit} */ e) => isCrippled(e) || e.hpRatio > 0.5 + 1e-9 });
     return {

@@ -45,10 +45,10 @@
 //   its `_speedAfterFirstReach` — the 备注's "弹射间隔0.5" is that wait and a short leg (`bounces`, checked against the official
 //   client). The skill ends when the bullets run out.
 
-import { num, talentBb, moduleBb, traitBb, skillRec, batMod, toggleBuff, namedRec, shotPath } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, batMod, toggleBuff, namedRec, shotPath, skillBbOf, skillOn } from '../shared/tier1.js';
 import { canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Battle } from '../../../Battle.js' */
 
@@ -64,14 +64,10 @@ const S2_STACK = 'veen:s2stack';
 /** S2 at its stack cap: veen_s_2_buff_full[effect] (veen_skill_02_buff_03) on her until the skill ends (render/fxstatus.js KEY_FX). */
 const S2_FULL = 'veen:s2full';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit} unit */
 const warKey = (unit) => `veen:war:${unit.id}`;
 /** @param {Unit} unit @param {Unit} e */
 const marked = (unit, e) => !!e.findBuff(warKey(unit));
-/** @param {Unit} unit @param {string} id */
-const skillOn = (unit, id) => !!(unit.skill && unit.skill.active && unit.skill.id === id);
 /**
  * One stored energy / 转置能量 of a volley (`m`: a 转置能量) and the volley an attack sends to one target (state `q`).
  * @typedef {{ atk: number, scale: number, stacks: number, s2: boolean, m?: boolean }} VeenShot
@@ -99,7 +95,7 @@ export default {
     const t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
     const hidden = moduleBb(chess);   // MSC-Y: attack_speed
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const merge = Math.max(1, Math.floor(num(tb.merge_cnt, 3)));
     const tMax = Math.max(1, Math.floor(num(tb.times, 9) / merge));
     const war = { dur: num(t1['attack@duration']), value: num(t1['attack@value']), max: Math.max(1, Math.floor(num(t1['attack@max_stack_cnt'], 1))) };

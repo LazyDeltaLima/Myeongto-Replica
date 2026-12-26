@@ -51,6 +51,7 @@ import { widenRoute, wideHalves } from '../sim/wideStage.js';
 import { keepUnbanned, customStagePool, customEnemyTypes, CUSTOM_FIRST_HALF_STAGES, CUSTOM_FIRST_HALF_WEIGHT_OF } from '../../shared/ruleset.js';
 import { seasonFeature } from '../../shared/seasons.js';
 import { ONE_KIND_COUNT, delayBarred, escortRule, oneEliteMore, ruleInType } from '../../shared/ascensionCards.js';
+import { posIntOr } from '../../shared/values.js';
 /** @import { EnemyCard } from '../../shared/ascensionCards.js' */
 /** @import { GameData } from './gamedata.js' */
 /** @import { Rng } from './pool.js' */
@@ -130,8 +131,6 @@ export function roundHalfEven(x) {
 
 /** @param {GameData} gd @returns {Generation} */
 const gen = (gd) => (gd.factions.generation && typeof gd.factions.generation === 'object' ? gd.factions.generation : {});
-/** @param {unknown} v @param {number} d @returns {number} */
-const intOr = (v, d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
 
 /** @param {unknown} v @param {number} d @returns {number} v when it is an integer, else d */
 const whole = (v, d) => (Number.isInteger(v) ? /** @type {number} */ (v) : d);
@@ -196,7 +195,7 @@ function placeholderMap(gd) {
 }
 
 /** @param {GameData} gd */
-const firstHalfMax = (gd) => intOr(gen(gd).firstHalfMaxRound, Math.floor(intOr(gen(gd).maxLevelCnt, 15) / 2));
+const firstHalfMax = (gd) => posIntOr(gen(gd).firstHalfMaxRound, Math.floor(posIntOr(gen(gd).maxLevelCnt, 15) / 2));
 
 /** The special entry list (factions.json entries) sorted by key. @param {GameData} gd @returns {TypeEntry[]} */
 function entryList(gd) {
@@ -231,12 +230,12 @@ export function pickRoundEntry(gd, rng, type, round) {
 /** Round type schedule: each chosen type × its slot count, filled with SPECIAL to maxLevelCnt, shuffled. @param {GameData} gd @param {Rng} rng @param {string[]} factions */
 export function makeTypeSchedule(gd, rng, factions) {
   const g = gen(gd);
-  const max = intOr(g.maxLevelCnt, 15);
+  const max = posIntOr(g.maxLevelCnt, 15);
   const fill = typeof g.fillType === 'string' ? g.fillType : (typeof g.alwaysIncludedType === 'string' ? g.alwaysIncludedType : 'SPECIAL');
   const types = gd.factions.types && typeof gd.factions.types === 'object' ? gd.factions.types : {};
   const slots = [];
   for (const t of factions) {
-    const n = intOr(types[t]?.count, 3);
+    const n = posIntOr(types[t]?.count, 3);
     for (let i = 0; i < n && slots.length < max; i++) slots.push(t);
   }
   while (slots.length < max) slots.push(fill);
@@ -325,9 +324,9 @@ export function roundPick(gd, rng, factionsOrSetup, round) {
   const factions = Array.isArray(src) ? src : (src && Array.isArray(src.factions) ? src.factions : []);
   const g = gen(gd);
   const types = gd.factions.types && typeof gd.factions.types === 'object' ? gd.factions.types : {};
-  const max = intOr(g.maxLevelCnt, 15);
+  const max = posIntOr(g.maxLevelCnt, 15);
   /** @type {Array<[string, number]>} */
-  const pairs = factions.map((/** @type {string} */ t) => [t, intOr(types[t]?.count, 3)]);
+  const pairs = factions.map((/** @type {string} */ t) => [t, posIntOr(types[t]?.count, 3)]);
   const used = pairs.reduce((s, [, w]) => s + w, 0);
   pairs.push([typeof g.fillType === 'string' ? g.fillType : 'SPECIAL', Math.max(1, max - used)]);
   return pickRoundEntry(gd, rng, weightedPick(rng, pairs), round);
@@ -640,7 +639,7 @@ export function cardWave(gd, wave, cardRule, onRoute = () => true) {
     spawns[at] = { ...spec, enemyKey: key, count, interval, routeIndex, preview: { ...previewInfo(gd, key, wave.routes[routeIndex]), ...mark } };
     actions[actions.indexOf(act)] = { ...act, key, count, routeIndex };
   };
-  const max = intOr(gen(gd).maxReplacedEnemyCount, 5);
+  const max = posIntOr(gen(gd).maxReplacedEnemyCount, 5);
   /** `share` of the actions of `list` that have room, spread evenly, `add` units more. @param {typeof slots} list @param {{ add: number, share: number }} more */
   const grow = (list, { add, share }) => list.filter((s) => s.spec.count < max)
     .forEach((s, i) => { if (inShare(i, share)) put(s, s.spec.enemyKey, Math.min(max, s.spec.count + add)); });

@@ -21,12 +21,12 @@
 //   templates' EmitProjectileUseAbilitySelector): the second from her muzzle (TRACE 10), the splash from the reached unit's hit point (`_hookStartPoint`), each to the
 //   healed unit's hit point.
 
-import { num, talentBb, skillRec, batMod, up, holdProtect, PROTECT_TICK_HOLD, emitRec, emitFrom, shotPath, shotLob } from '../shared/tier1.js';
+import { num, talentBb, skillRec, batMod, up, holdProtect, PROTECT_TICK_HOLD, emitRec, emitFrom, shotPath, shotLob, skillBbOf } from '../shared/tier1.js';
 import { hitMountOf } from '../../../../../shared/shotFlight.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { holdTakeOff, landAfter, LANDS } from '../shared/liftoff.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
@@ -41,8 +41,6 @@ const SECOND_SHOT = 'projectile_chr_taraxa_s2_1', SPLASH_SHOT = 'projectile_chr_
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 const FLY_KEY = 'taraxa_fly_mode';
 const LAND_KEY = 'taraxa:landing';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit} a */
 const airBlock = (a) => !!a.s.flags.liftoff;
 
@@ -70,7 +68,7 @@ export default {
   char_4222_taraxa: (bb, chess) => {
     const t0 = talentBb(chess, 0);
     const r1 = skillRec(chess, S1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     /** @param {Battle} battle @param {Unit} unit @param {Unit} a @param {number} scale @param {string} [moment] */
     const healOf = (battle, unit, a, scale, moment) => { if (a.alive && a.deployed) battle.heal(unit, a, unit.s.atk * scale, { isSkill: true, moment }); };
     const secondScale = num(b2['attack@heal_scale'], 1), splashScale = num(b2['attack@heal_scale_2']), splashN = Math.max(0, Math.floor(num(b2['attack@splash_num'], 2)));

@@ -282,6 +282,8 @@ export const DOWN_STATE = Object.freeze({ COUNTING: 0, WAIT_DP: 1, WAIT_TILE: 2 
  * burst).
  */
 export const FORCED_EXIT = 'forcedExit';
+/** Removal reasons that put a summon with a 战术点形态 in that form: the fatal hit, a 撤退 (manual or forced). 'expired' (its owner leaving, the deploy limit) and 'raid' (an instant redeploy) never do. */
+export const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 
 /**
  * The deployment cost of an operator that comes back (the client's `Deck.Card`: `CHARACTER_RESPAWN_COST_MULTIPLIER`,

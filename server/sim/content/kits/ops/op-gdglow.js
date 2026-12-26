@@ -57,8 +57,8 @@
 // - S3 澄净闪耀 (MANUAL, data GDGLOW_SKILL_2 — "全场存在可选目标时释放技能", the rule named after it; 30 s): "停止攻击", range the
 //   whole field, ATK +atk, 3 drones; every drone hit — and every blast (PRTS 备注) — 停顿 attack@sluggish s.
 
-import { num, talentBb, skillRec, statBuff, shotCollider } from '../shared/tier1.js';
-/** @import { KitFns, KitChess, KitSkill, Bb } from '../shared/tier1.js' */
+import { num, talentBb, skillRec, statBuff, shotCollider, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns, KitSkill, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 import { WHOLE_FIELD } from '../shared/tier6.js';
@@ -92,16 +92,13 @@ export const BLAST_TAG = 'gdglow:blast';
  * @typedef {{ i: number, lock: Unit | null, at: number, cd: number, period: number, rest: number }} Drone
  */
 
-/** @param {KitChess} chess @param {string} id @returns {Bb} */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-
 /** @type {KitFns} */
 export default {
   char_377_gdglow: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const prob = num(t0['attack@prob']), blastScale = num(t0['attack@atk_scale_2']);
     const maxStack = Math.floor(num(t0['attack@max_stack_cnt'])); // the projectile blackboard's max_stack_cnt (GdglowHitBehaviour.Init)
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2);
     /** @param {Bb} b */
     const drones = (b) => 1 + Math.max(0, Math.floor(num(b['attack@cnt'])));

@@ -32,12 +32,11 @@
 //   ground or air, in range_id x-1 around each S.E.E.S. member (CreateBuffToCertainGroupId 'sees': every 结城理 on the
 //   field — teammates' too, "可叠加") takes atk_scale × his ATK true damage (multi_attack_total_cnt 1).
 
-import { num, talentBb, traitBb, skillRec, batMod, up, onDamagedOrVoid } from '../shared/tier1.js';
-import { absoluteRangeKeys } from '../../../targeting.js';
+import { num, talentBb, traitBb, skillRec, batMod, up, onDamagedOrVoid, skillBbOf, keysOf } from '../shared/tier1.js';
 import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { hasHp } from '../../../damage.js';
 import { weaknessRetype } from '../../items/shared.js';
-/** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Profile } from '../../../professions.js' */
@@ -81,10 +80,6 @@ const ORPHEUS_SOUNDS = Object.freeze([['makoto:s3orpheus', 0.5], ['makoto:s3rang
 const ALLOUT_SOUNDS = Object.freeze(['makoto:allout', 'makoto:alloutFlash', ['makoto:alloutHit', 0.45]]);
 
 const ANY = Object.freeze({ canHitFly: true });
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {Unit} unit @param {Grid} grid */
-const keysOf = (unit, grid) => absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
 /** @param {Unit} u */
 const tileKey = (u) => u.tileR * COLS + u.tileC;
 
@@ -92,7 +87,7 @@ const tileKey = (u) => u.tileR * COLS + u.tileC;
 export default {
   [CHAR]: (bb, chess) => {
     const t1 = talentBb(chess, 0), t2 = talentBb(chess, 1), tr = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     // every skill's rangeId and both talents' range_id are x-1 (the radius-2 diamond)
     /** @param {string} id */
     const personaGrid = (id) => skillRec(chess, id)?.rangeGrid ?? skillRec(chess, S1)?.rangeGrid ?? null;

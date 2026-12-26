@@ -28,6 +28,7 @@ import { COLS } from './constants.js';
 import { compileRoute } from './ai.js';
 import { hypot } from './detmath.js';
 import { normalizeRoute } from './simdata.js';
+import { numOr as num } from '../../shared/values.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { RouteSpec } from './battle/tiles.js' */
 
@@ -37,9 +38,6 @@ export const PREVIEW_CURSOR_COUNT = 2;
 export const PREVIEW_CURSOR_PRE_DELAY = 3;
 /** Scheduler PREVIEW_CURSOR_INTERVAL (s) between the cursors of one preview. */
 export const PREVIEW_CURSOR_INTERVAL = 0.3;
-
-/** @param {unknown} v @param {number} d @returns {number} */
-const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /**
  * The previews of a spawn list: one per marked level action that spawns at least one unit, from its earliest unit.

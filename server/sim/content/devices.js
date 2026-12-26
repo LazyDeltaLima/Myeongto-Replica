@@ -52,6 +52,7 @@ import { hypot } from '../detmath.js';
 import { colliderInCircle } from '../body.js';
 import { abOf, T } from './enemies/helpers.js';
 import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-cannon.js';
+import { parseNum as num } from '../../../shared/values.js';
 
 /** @import { Battle } from '../Battle.js' */
 /** @import { Unit } from '../units.js' */
@@ -79,8 +80,6 @@ import { CANNON_KEY, cannonLane, cannonStats } from '../../../shared/stage-canno
  *   speedup: { aspd: number, moveMul: number } }} DeviceState
  */
 
-/** @param {unknown} v @param {number} [d] */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 /** ASPD blackboard values: a fraction (|v| < 1, e.g. −0.6 / −0.05) is ×100 ASPD, otherwise flat (+20). @param {number} v */
 const aspdOf = (v) => (Math.abs(v) < 1 ? v * 100 : v);
 

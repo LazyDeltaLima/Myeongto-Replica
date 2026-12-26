@@ -11,20 +11,18 @@
 // - S2 毒液散射: ATK +atk, mode S2, whose Trigger `_maxNum` is 3. Its `attack@times` is 1: MultiRangedAttack.DoSetData takes times − 1 more rounds, so none.
 // - MAR-Y: attack_speed while a ground enemy stands in her range (the module's talent, 10; PRTS module text).
 
-import { num, talentBb, moduleBb, skillRec, up, toggleBuff, onDamagedOrVoid } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, moduleBb, up, toggleBuff, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_bluep_1';
 const S2 = 'skchr_bluep_2';
 const POISON = 'bluep_t_1';
 const GROUND = Object.freeze({ canHitFly: false });
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_129_bluep: (bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const aspd = num(moduleBb(chess).attack_speed);
     const scale1 = num(b1.atk_scale, 1);
     return {

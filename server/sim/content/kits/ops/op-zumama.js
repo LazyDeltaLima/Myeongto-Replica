@@ -46,10 +46,10 @@
 //   BuffDuringCasting zumama_s_3[hensin] creates zumama_s_3[buff], which zumama_s_3's end finishes.
 // - Melee physical, ground-only (data canHitFly false), block 1, range 1-1; ground enemies target her (no 起飞 / 迷彩).
 
-import { num, traitBb, skillRec, toggleBuff, batMod, up, holdProtect } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, traitBb, toggleBuff, batMod, up, holdProtect, skillBbOf, activeModule } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
-/** @import { TalentRecord, ModuleRecord, ModuleState } from '../../../../../shared/loadoutRecord.js' */
+/** @import { TalentRecord, ModuleRecord } from '../../../../../shared/loadoutRecord.js' */
 
 const S1 = 'skchr_zumama_1';
 const S2 = 'skchr_zumama_2';
@@ -62,10 +62,6 @@ const PROTECT_HOLD = T1_PERIOD + 0.05;
 const STUN_PULSE = 0.1;
 const VALOR = 'talent:zumama:valor';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** The record's active module, or null. @param {KitChess} chess */
-const activeModule = (chess) => (chess?.module?.active ? (chess.modules ?? []).find((m) => m && m.uniEquipId === /** @type {ModuleState} */ (chess.module).id) ?? null : null);
 /** A module whose extra parts work 在生息演算中 only (RA-A): its talent changes do not apply here. @param {ModuleRecord | null} mod */
 const sandboxOnly = (mod) => /生息演算/.test(String(mod?.traitOverride?.moduleDesc ?? ''));
 /** Blackboard of the talent with data index `i` in `list` ({} when absent). @param {TalentRecord[] | null | undefined} list @param {number} i */
@@ -78,7 +74,7 @@ export default {
     const talents = mod && sandboxOnly(mod) ? chess.talentsBase : chess?.talents;
     const t0 = talentAt(talents, 0), t1 = talentAt(talents, 1);
     const tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     return {
       skills: {
         [S1]: { kind: 'passive', mods: { atkPct: num(b1.atk), defPct: num(b1.def) } },

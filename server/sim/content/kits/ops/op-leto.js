@@ -16,11 +16,11 @@
 //   BasicSkill.IsTriggerable → UseSkill, outside the 卫戍协议 automatic operations' conditions; PRTS "不会改变手动触发技能的本质": only a MANUAL one, as
 //   op-tocka.js's same node).
 
-import { num, talentBb, moduleBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, up, skillBbOf } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
 const S1 = 'skcom_quickattack[3]';
@@ -30,8 +30,6 @@ const T1 = 'leto_t_1[attack_speed]';
 const LOR = 'leto_e_002_tr[atk_speed]';
 /** leto_e_002_tr's trigger period (PRTS 备注). */
 const LOR_IV = 0.1;
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** BasicSkill.IsTriggerable of an ally's skill: on the field, able to act, not silenced, ready, not running, no cast waiting. @param {Unit} a */
 const triggerable = (a) => up(a) && !a.hidden && a.canAct && !a.s.flags.silence && !!a.skill && !a.skill.noSkill && a.skill.kind !== 'passive'
@@ -41,7 +39,7 @@ const triggerable = (a) => up(a) && !a.hidden && a.canAct && !a.s.flags.silence 
 export default {
   char_194_leto: (bb, chess) => {
     const t0 = talentBb(chess, 0), mb = moduleBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     return {
       skills: {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed) } },

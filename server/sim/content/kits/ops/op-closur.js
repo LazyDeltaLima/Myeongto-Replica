@@ -62,12 +62,13 @@
 //   no ASPD Σpct bucket — exact while no other attack-interval change is on). Its effect on enemy ability cooldowns and on the
 //   time of resistible statuses is not modelled [ASSUMED·engine: the catalogue's effects on an enemy's abilities were not read].
 
-import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, batMod, up, skillBbOf, tokTalent } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { deckBuff, tacticalPoint } from '../shared/tier3.js';
-import { COLS, FORCED_EXIT } from '../../../constants.js';
+import { COLS, TAC_EXITS } from '../../../constants.js';
 import { isCharacter } from '../../../targeting.js';
-/** @import { KitFns, KitChess, KitSpec, Bb } from '../shared/tier1.js' */
+import { slowMods } from '../../../buffs.js';
+/** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -81,23 +82,14 @@ export const BASE = 'token_10066_closur_ourbase';
 const REFRESH_FALLBACK = 15;
 /** Seconds between two tries of a 指挥中心 whose 战术点形态 is over but whose tile is taken. */
 const RETRY = 0.25;
-/** Removal reasons that put the 指挥中心 in its 战术点形态 ("撤退或被击倒"); 'expired' = her leaving / the deploy limit. */
-const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 export const SHIELD_KEY = 'closur_s_1[block]';
 export const S2_KEY = 'closur:s2';
 export const S3_KEY = 'closur:s3';
 export const RHODES_KEY = 'talent:closur:rhodes';
 export const SLOWDOWN = 'slowdown';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {number} r @param {number} c */
 const tileKey = (r, c) => r * COLS + c;
-/** First talent of a normalised token def holding `key` (token talents keep no index). @param {{ talents?: Array<{ bb?: Bb } | null> } | null | undefined} def @param {string} key */
-const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
-
-/** 迟钝 v: move speed ×(1 − v), attack interval ×1 / (1 − v). @param {number} v */
-const slowMods = (v) => ({ moveMul: Math.max(0, 1 - v), batPct: v < 0.99 ? v / (1 - v) : 99 });
 
 /**
  * One 迟钝 stack of `unit` on enemy `e` (S3): the stacks of one source add up (≤ maxStacks, ≤ cap) and share one timer
@@ -152,7 +144,7 @@ export default {
     const hidden = moduleBb(chess);            // TAC-X: damage_scale (the 援军's guard)
     const scale = num(traitBb(chess).atk_scale, 1.5);
     const guard = num(hidden.damage_scale, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1);
     const tokenId = (chess?.talents ?? []).find((t) => t && t.tokenKey)?.tokenKey ?? BASE;
 

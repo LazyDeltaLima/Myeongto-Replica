@@ -66,7 +66,7 @@
 //   "技能结束时重置自身的“国度”状态回等同于自身的攻击范围": the
 //   spread tiles go at its end (after 此身为界 cached them when he leaves).
 
-import { num, talentBb, moduleBb, traitBb, skillRec, up, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, traitBb, skillRec, up, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { aura } from '../shared/tier3.js';
 import { absoluteRangeKeys, canTargetEnemy } from '../../../targeting.js';
 import { isHpLoss } from '../../../damage.js';
@@ -75,7 +75,7 @@ import { autoPriority } from '../../../buffs.js';
 import { TICK, COLS } from '../../../constants.js';
 import { roundHalfEven } from '../../../detmath.js';
 import { attachShot, lifeTurns } from '../../../projectiles.js';
-/** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRecord } from '../../../../../shared/loadoutRecord.js' */
@@ -127,8 +127,6 @@ const AMBX = 'dminon_e_tr';
 /** … and that of `u` on an enemy. @param {Unit} u */
 export const ambxKey = (u) => `${AMBX}:${u.id}`;
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** Absolute tile keys → [[x, y]…] (column, row: the render's tile points). @param {readonly number[]} keys */
 const cellsOf = (keys) => keys.map((k) => [k % COLS, Math.floor(k / COLS)]);
 /** @param {Unit} u @param {string} id */
@@ -256,7 +254,7 @@ function spread(battle, unit, src, cd, scale) {
 /** @type {KitFns} */
 export default {
   char_4246_dminon: (bb, chess) => {
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const hidden = moduleBb(chess);

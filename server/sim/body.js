@@ -174,6 +174,13 @@ export function bodyInRangeTile(u, r, c) {
 }
 
 /**
+ * Tile key a range set (`unit.rangeKeySet`) is asked for: an ally's tile, an enemy's position tile (Math.round, no
+ * bounds check — targeting.js tileKeyOf rounds half to even and gives −1 off the field: the two are not interchangeable).
+ * @param {{ x: number, y: number, side?: string, tileR: number, tileC: number }} u
+ */
+export const rangeTileKey = (u) => (u.side === 'ally' ? u.tileR * COLS + u.tileC : Math.round(u.y) * COLS + Math.round(u.x));
+
+/**
  * Is enemy `e`'s body on the straight line ahead of `u`: a tile of `u`'s own line, from its own tile to `ahead` steps in front?
  * @param {{ tileR: number, tileC: number, dir?: unknown }} u @param {BodyLike} e @param {number} [ahead]
  */

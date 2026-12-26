@@ -54,12 +54,12 @@
 //   knockback[relative], _useSourceDirection false, from him — lmlee_s_3[knockback] puts it on his range); prob to dodge each physical / arts damage whose source stands outside his
 //   range at that moment (无来源 damage always counts as from outside).
 
-import { num, talentBb, moduleBb, skillRec, statBuff, up } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, statBuff, up, skillBbOf } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { evadeHit, isHpLoss } from '../../../damage.js';
 import { TICK } from '../../../constants.js';
-/** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -78,8 +78,6 @@ export const GUARD_KEY = 'lmlee:guard';
 /** Tag of S2's burst (not counted as a damage instance on the mark). */
 const BURST_TAG = 'lmlee:burst';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit} unit */
 const markKey = (unit) => `lmlee:mark:${unit.id}`;
 /** @typedef {{ target: Unit, n: number, alive: boolean, ending: boolean, buff: Buff | null }} LmleeMark S2's mark on its
@@ -132,7 +130,7 @@ export default {
     const t0 = talentBb(chess, 0);   // 和气生财 (MER-Y stage 2+: its change)
     const t1 = talentBb(chess, 1);   // 有备无患 (MER-X stage 2+: its change)
     const hidden = moduleBb(chess);  // MER-Y: atk / max_stack_cnt per trait payment
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s3 = skillRec(chess, S3);
     const tauntLv = num(b2.taunt_level, 1);
     const maxN = Math.max(1, Math.floor(num(b2.max_stack_cnt, 20)));

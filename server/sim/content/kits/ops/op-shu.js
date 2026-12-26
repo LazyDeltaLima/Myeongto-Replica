@@ -57,10 +57,11 @@
 //   单位时释放技能"), which tools/build-data.mjs (TRIGGER_ALLY_RULES) writes as the engine's SKILL_RANGE + `allies` on the
 //   skill range x-2 (an injured, healable allied unit there, herself included; 古米 S1's option).
 
-import { num, traitBb, skillRec, batMod, up, giveSp, holdProtect } from '../shared/tier1.js';
+import { num, traitBb, skillRec, batMod, up, giveSp, holdProtect, skillBbOf, posKey } from '../shared/tier1.js';
 import { COLS } from '../../../constants.js';
 import { hasPower } from '../shared/powers.js';
 import { effectiveProfile, acquireTargets, performAttack } from '../../../ai.js';
+import { talentRec } from '../shared/tier5.js';
 /** @import { KitFns, KitChess, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -91,14 +92,8 @@ const SUI = 'sui';
 const FARM = 'talent:shu:farm';
 const HARVEST = 'skill:shu:harvest';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {KitChess} chess @param {string} id @param {Grid} fallback */
 const gridOf = (chess, id, fallback) => { const g = skillRec(chess, id)?.rangeGrid; return g?.length ? g : fallback; };
-/** The talent record with data index `i` (null when absent). @param {KitChess} chess @param {number} i */
-const talentRec = (chess, i) => (chess?.talents ?? []).find((t) => t && t.index === i) ?? null;
-/** The tile key of a unit's position (an enemy: its 判定中心). @param {Unit} u */
-const tileKey = (u) => Math.round(u.y) * COLS + Math.round(u.x);
 /** An allied unit her heals and tiles may take: on the field, not a device. @param {Unit | null | undefined} a */
 const onField = (a) => !!a && a.alive && a.deployed && !a.hidden && a.kind !== 'device';
 
@@ -108,7 +103,7 @@ export default {
     const tb = traitBb(chess);
     const r0 = talentRec(chess, 0), t0 = r0?.bb ?? {}, t1 = talentRec(chess, 1)?.bb ?? {};
     const born = RANGE_IDS[/** @type {keyof typeof RANGE_IDS} */ (r0?.bbStr?.born_range_id)] ?? null;
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1);
     // GUA-Y stages 2/3: the extra ATK sits on the module's hidden talent (index -1), not 天有四时.
     const seasonAtk = num(talentRec(chess, -1)?.bb?.atk);
@@ -165,7 +160,7 @@ export default {
     const putBack = (battle, unit, e, m) => {
       if (e.hidden) { battle.removeBuff(e, markKey(unit)); unit.mem.shuMarks?.delete(e.id); return; }
       if (e.def?.giantBoss) return;
-      const k = tileKey(e);
+      const k = posKey(e);
       if (k === m.last) return;
       m.last = k;
       const dist = Math.abs(Math.floor(k / COLS) - m.r) + Math.abs((k % COLS) - m.c);
@@ -217,7 +212,7 @@ export default {
       for (const e of st.seen.keys()) if (!e.alive || e.removed) { st.seen.delete(e); st.entered.delete(e); }
       for (const e of battle.enemies) {
         if (!e.alive || e.removed) continue;
-        const k = tileKey(e), prev = st.seen.get(e);
+        const k = posKey(e), prev = st.seen.get(e);
         if (prev === k && !fresh?.has(k)) continue;
         st.seen.set(e, k);
         if (prev !== undefined && prev !== k && st.listened.has(prev) && st.entered.has(e) && listenable(e)) st.entered.delete(e);

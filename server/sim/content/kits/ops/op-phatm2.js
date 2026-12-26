@@ -62,7 +62,7 @@
 //   it leaves at once.
 // Statuses: 束缚 (S1), 停顿 + 诱导 (本能的召唤); 神经损伤 bursts (engine: 3 麻痹 + 6000 元素伤害).
 
-import { num, up, traitBb, talentBb, skillRec, once } from '../shared/tier1.js';
+import { num, up, traitBb, talentBb, skillRec, once, skillBbOf, skillOn } from '../shared/tier1.js';
 import { isElite, onElementHit, elementDmg } from '../shared/tier6.js';
 import { releaseSkillSummon } from '../../tokens.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
@@ -72,7 +72,7 @@ import { hasHp, burstLocked } from '../../../damage.js';
 import { MIN_DAMAGE_RATIO, BLOCK_RADIUS_SQ, TICK } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 import { attachShot, pulseTurns } from '../../../projectiles.js';
-/** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -100,10 +100,6 @@ const X1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0,
 /** Selection profile of her effects on enemies: ground and air. */
 const ANY = Object.freeze({ canHitFly: true });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {Unit | null | undefined} u @param {string} id */
-const skillOn = (u, id) => !!(u && u.skill && u.skill.id === id && u.skill.active);
 /** @param {Grid} grid @param {Unit} u */
 const keysAt = (grid, u) => new Set(absoluteRangeKeys(grid, u.tileR, u.tileC, u.dir, 0));
 
@@ -294,7 +290,7 @@ export default {
   char_1042_phatm2: (bb, chess) => {
     const tb = traitBb(chess);
     const t1 = talentBb(chess, 0), t2 = talentBb(chess, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s3 = skillRec(chess, S3);
     const eliteScale = num(tb.ep_damage_scale, 1);
     const mainRatio = num(t1['attack@ep_damage_ratio']), splashRatio = num(t1.ep_damage_ratio);

@@ -32,9 +32,12 @@
 import { absoluteRangeKeys, canTargetEnemy, professionTakes, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { autoPriority, leadsGroup } from '../../../buffs.js';
-import { bodyInRange } from '../../../body.js';
+import { bodyInRange, rangeTileKey } from '../../../body.js';
 import { normalizeChess, normalizeSkill } from '../../../simdata.js';
 import { tacticalPoint as sharedTacticalPoint } from '../../tokens.js';
+import { finite as num } from '../../../../../shared/values.js';
+import { grid as copyGrid } from './tier4.js';
+import { summonTileFree as freeTile } from './tier1.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { KitChess, KitDef, Bb, Grid, Tile, KitSkill } from './tier1.js' */
@@ -47,8 +50,6 @@ import { tacticalPoint as sharedTacticalPoint } from '../../tokens.js';
 // ---------------------------------------------------------------------------------------------------------------
 // helpers
 
-/** @param {unknown} v @param {number} [d] */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 /** @param {KitChess} chess @param {KitDef} def */
 const defOf = (chess, def) => def ?? normalizeChess(/** @type {NonNullable<KitChess>} */ (chess));
 /** @param {KitDef} d @param {number} i */
@@ -113,16 +114,12 @@ function groundAspd(key, aspd, cnt = 1) {
 }
 /** @param {Unit | null | undefined} u */
 const alive = (u) => !!(u && u.alive && u.deployed);
-/** @param {Unit} u */
-const tileKeyOf = (u) => (u.side === 'ally' ? u.tileR * COLS + u.tileC : Math.round(u.y) * COLS + Math.round(u.x));
 /** On a tile of `set`: an ally by its tile, an enemy by its body (every tile a huge enemy occupies — sim/body.js). @param {Unit} x @param {Set<number>} set */
-const onTiles = (x, set) => (x.side === 'ally' ? set.has(tileKeyOf(x)) : bodyInRange(x, set));
+const onTiles = (x, set) => (x.side === 'ally' ? set.has(rangeTileKey(x)) : bodyInRange(x, set));
 /** @param {Grid | null | undefined} grid @param {Unit} u @param {number} [ext] */
 const gridKeys = (grid, u, ext = 0) => absoluteRangeKeys(grid || [[0, 0]], u.tileR, u.tileC, u.dir, ext);
 /** @param {Battle} battle @param {string} kind @param {Unit} u @param {object} [extra] */
 const fx = (battle, kind, u, extra = {}) => battle.fx(kind, { x: u.x, y: u.y, id: u.id, ...extra });
-/** @param {unknown} g @returns {Tile[] | null} */
-const copyGrid = (g) => (Array.isArray(g) && g.length ? g.map((p) => [p[0], p[1]]) : null);
 const NINE = [[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]];
 /** @type {Record<string, number>} */
 const CN_NUM = { 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
@@ -131,15 +128,6 @@ function textNum(text, re, fallback) {
   const m = String(text ?? '').match(re);
   if (!m) return fallback;
   return /^\d+(\.\d+)?$/.test(m[1]) ? +m[1] : (CN_NUM[m[1]] ?? fallback);
-}
-/**
- * A tile a summon may take: inside the field and not reserved (Battle.isReservedTile: nobody on it, no knocked-out
- * operator lying there, not the home tile of an ally that has not deployed yet / waits to redeploy — the initial
- * deployment runs one unit after another: a summon placed while it runs must not steal a later board unit's tile).
- * @param {Battle} battle @param {number} r @param {number} c @param {Unit | null} [src]
- */
-function freeTile(battle, r, c, src = null) {
-  return Number.isInteger(r) && Number.isInteger(c) && battle.grid.inRect(r, c) && !battle.isReservedTile(r, c, null, src);
 }
 /** Walkable ground tile a melee summon can stand on. @param {Battle} battle @param {number} r @param {number} c */
 const groundTile = (battle, r, c) => battle.grid.groundPassable(r, c) && battle.grid.canStand(r, c);

@@ -4,6 +4,8 @@
 // read of a stage's cannon — its lane, the tile its shells fall on, how often it shoots. One source: the renderer's
 // cannon of the rest phase shoots on its own clock, with no battle to tell it when.
 
+import { numOr as num } from './values.js';
+
 export const CANNON_KEY = 'trap_196_cnnon';
 /** sktok_cnnon: SP 6, 1 SP a second (spType 1), from 0 — a shot every 6 s, × the level's char_skill_cd_mul (cannonStats). */
 export const CANNON_EVERY = 6;
@@ -25,9 +27,6 @@ export function runesFor(runes, key) {
     return !ids || ids.includes(key);
   });
 }
-
-/** @param {unknown} v @param {number} d */
-const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /**
  * A cannon's attack, HP and seconds between shots: its table stats with the level's runes on them (m10's scene:

@@ -17,10 +17,10 @@
 //   as damage.js absorbShields spends the older hit-count barrier first (robrta_mach_t's event priority HIGH puts them before the other barriers); the DEF one is one machine's at a time (below).
 // - S1 叙拉古式上妆: ATK +atk, DEF +def. S2 全自动造型仪: no attack, block +block_cnt, DEF +def; +robrta_s_2[recharge].cnt held as it ends.
 
-import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, skillBbOf, tokTalent } from '../shared/tier1.js';
 import { deviceState, deviceReturn, rechargeDevices } from './op-ironmn.js';
 import { COLS, BUFF_PRIO } from '../../../constants.js';
-/** @import { KitFns, KitChess, KitSpec } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
@@ -33,26 +33,22 @@ export const SHIELD_KEY = 'robrta_mach_t';
 export const COUNT_KEYS = Object.freeze(['robrta_mach_t[count_1]', 'robrta_mach_t[count_2]']);
 /** Modes/Running/GeneralAbilities/1 (overrideEffectKey token_robrta_buff_01 / _02). */
 export const RUNNING_KEYS = Object.freeze(['robrta_mach[effect_1]', 'robrta_mach[effect_2]']);
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {Record<string, any> | null | undefined} def @param {string} key */
-const tokBb = (def, key) => (def?.talents ?? []).find((/** @type {Record<string, any> | null} */ t) => t && t.bb && t.bb[key] != null) ?? null;
 /** "获得2层护盾": no blackboard key holds the count (the prefab's Talents/1 and 1+ differ). @param {Record<string, any> | null | undefined} def */
 const shieldCount = (def) => {
-  const m = String(tokBb(def, 'def')?.description ?? tokBb(def, 'def')?.desc ?? '').match(/(\d+)层/);
+  const m = String(tokTalent(def, 'def')?.description ?? tokTalent(def, 'def')?.desc ?? '').match(/(\d+)层/);
   return m ? +m[1] : 1;
 };
 
 /** @type {KitFns} */
 export default {
   char_484_robrta: (bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const charge = Math.floor(num(t0.cnt)), extra = Math.floor(num(traitBb(chess).cnt));
     const tokenId = (chess?.talents ?? []).find((t) => t && t.tokenKey)?.tokenKey ?? MACH;
 
     /** @param {Record<string, any> | null | undefined} def @returns {KitSpec} */
     const machKit = (def) => {
-      const t = tokBb(def, 'def')?.bb ?? {};
+      const t = tokTalent(def, 'def')?.bb ?? {};
       const defUp = num(t.def), life = num(t.duration), hits = shieldCount(def);
       return {
         skill: null,

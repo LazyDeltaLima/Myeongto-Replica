@@ -16,23 +16,21 @@
 //   of this deployment: ATK +atk and [a] 子虚 each damage first puts ATTACK_SPEED attack_speed on the target for 5 s (EXTEND, one stack), [b] 乌有 ASPD +attack_speed,
 //   [c] 子虚乌有 物理闪避 prob and block +block_cnt.
 
-import { num, talentBb, skillRec, up } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, up, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_nothin_1';
 const S2 = 'skchr_nothin_2';
 /** Skill_2_Begin's length (data/assets.json `animations`): no attack during it, and the pick at its end (data `cast.begin`, skills.js beginTime). */
 export const S2_BEGIN = 1.1;
 const SLOW = 'nothin_s_2[a][attack_speed_down]';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const KEYS = Object.freeze(['nothin_s_2[a]', 'nothin_s_2[b]', 'nothin_s_2[c]']);
 
 /** @type {KitFns} */
 export default {
   char_455_nothin: (bb, chess) => {
     const t0 = talentBb(chess, 0);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const picked = chess?.skill?.skillId ?? null;
     const modsOf = {
       'nothin_s_2[a]': { atkPct: num(b2.atk) },

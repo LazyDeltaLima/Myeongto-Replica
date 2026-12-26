@@ -13,8 +13,8 @@
 // - AFT-X: ASPD +attack_speed while she blocks nobody (trait bb).
 
 import { resolveHit } from '../../../ai.js';
-import { num, talentBb, traitBb, skillRec, up, toggleBuff, instantKind } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, traitBb, skillRec, up, toggleBuff, instantKind, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_frncat_1';
 const S2 = 'skchr_frncat_2';
@@ -29,13 +29,11 @@ const TALENT_ATTACK = 'T.1';
 const TALENT_HIT = 'frncat:t1hit';
 /** Attack_2 (data/assets.json `animations`): its length and OnAttack frames. */
 export const DOUBLE = Object.freeze({ dur: 1.2, first: 0.367, second: 0.633 });
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_185_frncat: (bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const prob = num(t0.prob), aspd = num(tb.attack_speed);
     return {
       skills: {

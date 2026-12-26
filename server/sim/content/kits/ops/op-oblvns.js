@@ -45,28 +45,17 @@ import { COLS, FATAL_PRIO } from '../../../constants.js';
 import { dirVec } from '../../../dir.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../../targeting.js';
 import { attackTiming, laterSpell } from '../../../ai.js';
-import { talentBb, alliesInGridOf, installAura, onDamagedOrVoid } from '../shared/tier1.js';
+import { talentBb, alliesInGridOf, installAura, onDamagedOrVoid, instantKind } from '../shared/tier1.js';
 import { hypot, atan2, sin, cos } from '../../../detmath.js';
-/** @import { KitFns, KitFn, KitSkill, KitChess, KitDef } from '../shared/tier1.js' */
+import { live, selectedSkill, skillGridOf, enemiesIn, ANY } from '../shared/tier6.js';
+import { finite as num } from '../../../../../shared/values.js';
+/** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { ProfiledUnit } from '../../../professions.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { Projectile } from '../../../projectiles.js' */
 
-/** @param {unknown} v @param {number} [d] */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/** @param {Unit | null | undefined} u */
-const live = (u) => !!u && u.alive && u.deployed && !u.removed && !u.hidden;
-/** @param {KitChess} chess @param {KitDef} def */
-const selectedSkill = (chess, def) => chess?.skill?.skillId ?? def?.skill?.id ?? null;
-/** @param {KitDef} def */
-const instantKind = (def) => ((def?.skill?.maxCharges ?? 1) > 1 ? 'charges' : 'instant');
-/** @param {KitDef} def */
-const skillGridOf = (def) => (def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null);
-const ANY = Object.freeze({ canHitFly: true });
-/** @param {Battle} battle @param {Unit} unit */
-const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], unit, ANY);
 /** Per-battle state of this kit (by battle): the Fever gauge per player. */
 const STATE = new WeakMap();
 /** @param {Battle} battle */
@@ -297,7 +286,7 @@ function sakiko(bb, chess, def) {
     };
     const cast = () => {
       if (!ok()) return;
-      const pool = inRange(battle, unit);
+      const pool = enemiesIn(battle, unit);
       const target = pool.length ? [...pool].sort((a, b) => num(b.s?.def) - num(a.s?.def))[0] : null;
       one(target);
       battle.after(S3_GAP.organ, () => { if (ok()) one(target); }, { owner: unit });
@@ -365,7 +354,7 @@ function sakiko(bb, chess, def) {
         onStart({ battle, unit }) {
           startFeverIfFull(battle, unit);
           // the group picks its ability as the cast starts: RangedMulti with an enemy in range, else RangedAlways (S1_GAP)
-          unit.mem.s1Gap = (inRange(battle, unit).length ? S1_GAP.multi : S1_GAP.always) * castScale(unit);
+          unit.mem.s1Gap = (enemiesIn(battle, unit).length ? S1_GAP.multi : S1_GAP.always) * castScale(unit);
         },
         onStrike({ battle, unit }) {   // (RangedAlways / RangedMulti `_selectTargetTiming` 1)
           const scales = [bb.atk_scale, bb.atk_scale_2, bb.atk_scale_3, bb.atk_scale_4, bb.atk_scale_5, bb.atk_scale_6, bb.atk_scale_7, bb.atk_scale_8].map((v) => num(v));
@@ -384,7 +373,7 @@ function sakiko(bb, chess, def) {
           // up), height −z — the premise of that sign, not checked on screen.] Here + = counter-clockwise (spawnNote).
           scales.forEach((s, i) => battle.after(gap * i, () => {
             if (unit.deploySeq !== seq || !live(unit) || !unit.canAct || (unit.skillStateUntil ?? 0) < until) return;
-            const pool = inRange(battle, unit);
+            const pool = enemiesIn(battle, unit);
             const amount = unit.s.atk * s;
             spawnNote(battle, unit, { mode: 's1', target: pool.length ? sortEnemyTargets(battle, unit, pool, null)[0] : null, deg: -fanAngle * (2 * ((2 * i + 1) / 16) - 1), fan: i + 1,
               hit: (t) => {
@@ -449,7 +438,7 @@ function sakiko(bb, chess, def) {
             });
             // S2 in Fever: the spell 2 of the same attack (FEVER_GAP) — its own note, with the ATK cached as it leaves
             if (twice) laterSpell(battle, unit, FEVER_GAP * attackTiming(unit).scale, () => {
-              const pool = inRange(battle, unit);
+              const pool = enemiesIn(battle, unit);
               let target = p.target && noteTargetOk(p.target) && pool.includes(p.target) ? p.target : null;
               if (!target && pool.length) target = sortEnemyTargets(battle, unit, pool, null)[0] ?? null;
               const again = { cachedAtk: { atk: unit.s.atk, atkScaleMul: unit.s.atkScaleMul } };
@@ -496,7 +485,7 @@ function sakiko(bb, chess, def) {
       if (mAspd) {
         battle.every(0.25, () => {
           if (!live(unit)) return;
-          const want = inRange(battle, unit).length >= 2;
+          const want = enemiesIn(battle, unit).length >= 2;
           const has = /** @type {BuffRec[]} */ (unit.buffs).some((b) => b.key === 'oblvns:mod');
           if (want && !has) battle.addBuff(unit, { key: 'oblvns:mod', duration: Infinity, mods: { aspd: mAspd } });
           else if (!want && has) battle.removeBuff?.(unit, 'oblvns:mod');
@@ -530,7 +519,7 @@ function sakiko(bb, chess, def) {
         // S3 targets: the piano notes at the highest-RES enemy; the organ notes (arts) at the highest-DEF one
         battle.on('beforeAttack', (ctx) => {
           if (ctx.attacker !== unit || !unit.skill?.active || unit.skill.id !== 'skchr_oblvns_3') return;
-          const pool = inRange(battle, unit);
+          const pool = enemiesIn(battle, unit);
           if (!pool.length) return;
           ctx.targets = [[...pool].sort((a, b) => num(b.s?.res) - num(a.s?.res))[0]];   // RangedMulti's MAGIC_RESIST_DES
           s3Organ(battle, unit, 0);   // its first spell's buff ends at once (S3_GAP)

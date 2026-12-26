@@ -25,7 +25,7 @@
 //   per enemy, the highest multiplier of several 旅骨 (PRTS). Rolled once per attack as every hit rate here (standin-acsupo.js, PRTS 命中率).
 // - ALC-X: +sp_recovery_per_sec while any alchemy unit is out (PRTS "任何来源的任何炼金单元弹道"), in flight too.
 
-import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind, alchemyOut, farthestForward, thrownAt, throwShot, landedArea } from '../shared/tier1.js';
+import { num, talentBb, moduleBb, skillRec, up, toggleBuff, enemiesInGrid, instantKind, alchemyOut, farthestForward, thrownAt, throwShot, landedArea, skillBbOf } from '../shared/tier1.js';
 import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
 /** @import { KitFns, KitChess, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -48,8 +48,6 @@ const EPS = 1e-9;
 const STATE = new WeakMap();   // battle → the last roll per enemy
 /** A derived `[autochess]` buff's first tick: AssignRandomValueToBB → the battle random's Range(min, max). @param {Battle} battle */
 const firstDelay = (battle) => DELAY_MIN + (DELAY_MAX - DELAY_MIN) * battle.rng();
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /**
  * One thrown unit (`unit.mem.zones`, from the throw to its stop: throwSpec) and an enemy's state inside it (`in`): its next
@@ -129,7 +127,7 @@ function stay(battle, unit, z, e, st) {
 /** The unit of skill `i` (0 / 1) thrown: S2 has its weight rule (`heavy`). @param {KitChess} chess @param {string} id @param {number} i @returns {KitSkill} */
 function throwSpec(chess, id, i) {
   const heavy = i === 1;
-  const b = bbOf(chess, id), t0 = talentBb(chess, 0);
+  const b = skillBbOf(chess, id), t0 = talentBb(chess, 0);
   return {
     kind: instantKind({ skill: { maxCharges: num(skillRec(chess, id)?.maxChargeTime, 1) } }),
     // the child of its ability group, picked as the cast starts: HitEnemy with a ground enemy there, else HitTile and its tile

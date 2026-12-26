@@ -9,9 +9,9 @@
 //   lives and she can act. A kill by it gives +cost more on top of the trait's (fang2_s_1 ON_TARGET_KILLED ModifyCost); PRTS 备注: not drawn over her head.
 // - S2 执守阵线 (PASSIVE, ON_DEPLOY: from each deployment, for its duration, then it is over until the next one): ATK +atk, DEF +def, block +block_cnt, attacks every enemy she blocks (mode S2's selector).
 
-import { num, skillRec, instantKind } from '../shared/tier1.js';
+import { num, skillRec, instantKind, skillBbOf } from '../shared/tier1.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
@@ -20,13 +20,11 @@ const S1 = 'skchr_fang2_1';
 const S2 = 'skchr_fang2_2';
 /** S1's second strike after the first (skchr_fang2_1 `_triggerDelta`, s). */
 export const S1_DELTA = 0.25;
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_1036_fang2: (bb, chess) => {
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const cost = num(b1.cost);
     /** A kill by S1 (fang2_s_1 ON_TARGET_KILLED): `target` gone once its strike has resolved. @param {Battle} battle @param {Unit} unit @param {Unit} target */
     const killed = (battle, unit, target) => { if (!target.alive && cost > 0) battle.addDp(unit.ownerId, cost); };

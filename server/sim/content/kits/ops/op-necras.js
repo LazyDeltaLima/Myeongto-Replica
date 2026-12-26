@@ -75,13 +75,13 @@
 // recycleDelay). The Withdraw node's `_switchToDeadState` (DEADLIKE_WITHDRAW) makes it a death: recycled its 「Die」 clip
 // later (data `recycle`, per prefab mode — prefabMode below) — docs/rules/diy.md; one still waiting for that is taken like a living one (s3Prey).
 
-import { num, talentBb, traitBb, skillRec, moduleOn, up, batMod, shotPath, thrownShot } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, batMod, shotPath, thrownShot, skillBbOf, activeModule, ownRange } from '../shared/tier1.js';
 import { linkRest } from '../../../linkcast.js';
 import { REACH, lifeTurns, stopSteps } from '../../../projectiles.js';
 import { absoluteRangeKeys, sortEnemyTargets, aggroCmp } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS, TICK } from '../../../constants.js';
-/** @import { KitFns, KitChess, KitSpec, KitSkill, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Scheduled } from '../../../battle/hooks.js' */
@@ -142,15 +142,8 @@ const UPGRADE_KEY = 'necras:upgrade';
 const DRAGON_KEY = 'necras:dragon';
 const DRAGON_UP_KEY = 'necras:dragonUp';
 
-/** @param {KitChess} chess @param {string} id @returns {Bb} */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {number} r @param {number} c */
 const tileKey = (r, c) => r * COLS + c;
-/** The module the record fights with (its active one), or null. @param {KitChess} chess */
-function activeModule(chess) {
-  if (!chess || !moduleOn(chess)) return null;
-  return (chess.modules ?? []).find((m) => m && m.uniEquipId === chess.module?.id) ?? null;
-}
 /** Her state for the battle. @param {Unit} unit @returns {NecrasState} */
 const stateOf = (unit) => unit.mem.necras ?? (unit.mem.necras = { queue: [], skels: [], dragon: null, timer: null });
 /** @param {Unit} unit */
@@ -167,8 +160,6 @@ const s3Prey = (battle, unit) => {
   for (const s of battle._allUnits) if (!(up(s) && s.mem.necrasDragon) && mine.includes(s)) return s;
   return null;
 };
-/** Her own attack range (no extra keys): the live grid behind her rangeKeys. @param {Unit} unit */
-const ownRange = (unit) => new Set(absoluteRangeKeys(unit.liveRangeGrid ?? unit.rangeGrid ?? [[0, 0]], unit.tileR, unit.tileC, unit.dir, 0));
 
 /** @type {KitFns} */
 export default {
@@ -183,7 +174,7 @@ export default {
     const killAtk = num(modT0.atk), killDur = num(modT0.atk_duration);
     const lowHp = num(t1.hp_ratio), lowMul = num(t1.damage_scale, 1);
     const traitScale = num(traitBb(chess).atk_scale, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s3 = skillRec(chess, S3), cast2 = skillRec(chess, S2)?.cast;
     const linkShot = thrownShot(def, 'char_450_necras', LINK);
 

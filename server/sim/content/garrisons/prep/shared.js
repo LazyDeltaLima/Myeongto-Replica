@@ -1,6 +1,7 @@
 // server/sim/content/garrisons/prep/shared.js — what the prep-side 特质 families of garrisons/prep/*.js share.
 
 import { growingCounterKey, growingShowValue } from '../../../../../shared/showTag.js';
+import { parseNum as num, splitList as ids } from '../../../../../shared/values.js';
 /** @import { MetaCtx, MetaSource } from '../../../../match/effectsMeta.js' */
 /** @import { Piece } from '../../../../match/player/pieces.js' */
 /** @import { PieceView } from '../../support/meta.js' */
@@ -14,10 +15,7 @@ import { growingCounterKey, growingShowValue } from '../../../../../shared/showT
  * @typedef {Omit<MetaCtx, 'source'> & { source: GarrisonSource }} GarrisonCtx
  * @typedef {{ [hook: string]: (ctx: GarrisonCtx, ev: Record<string, any>) => unknown }} GarrisonHandlers
  */
-
-export const ids = (/** @type {unknown} */ s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-/** @param {unknown} v @param {number} [d] */
-export const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d);
+export { ids, num };
 
 /** "（无需激活盟约）" → false; "使已激活的…" / "当前激活且…" / "自身已激活的盟约" → true. @param {Record<string, any> | null | undefined} g */
 export function requireActiveOf(g) {

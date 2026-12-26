@@ -9,12 +9,12 @@
 // (bonds/templates.js); the price never goes below 0 (ctx.modifyPrice).
 
 import { settler } from '../templates.js';
+import { finite as n } from '../../../../../shared/values.js';
 /** @import { MetaCtx, MetaHandlers } from '../../../../match/effectsMeta.js' */
 /** @import { PrepTemplate } from '../templates.js' */
 
 const KEY = 'bond_goods_disc_tier2';
 const C_STEPS = 'bondaddon:visi:tier2';
-const n = (/** @type {unknown} */ v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** `{ ...bb, ...bbStr }` of the bond's buff `KEY` from the match data, or {}. @param {MetaCtx} ctx @param {string} bondId @returns {Record<string, any>} */
 function params(ctx, bondId) {

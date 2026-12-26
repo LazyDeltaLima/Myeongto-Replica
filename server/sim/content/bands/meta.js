@@ -45,6 +45,8 @@ import { GEO, ERR, gateOf } from '../../../../shared/constants.js';
 import { buffsOf, num, bandRecord, gameData, itemIdOfKey } from '../support/index.js';
 import { metaBonds } from '../support/meta.js';
 import * as garrisons from '../garrisons.js';
+import { splitList as list } from '../../../../shared/values.js';
+import { roundCount, int } from './progress.js';
 
 /** @import { MetaCtx, MetaHandlers, MetaHook, MetaRegistry } from '../../../match/effectsMeta.js' */
 /** @import { SpawnSpec } from '../../../match/waves.js' */
@@ -93,8 +95,6 @@ import * as garrisons from '../garrisons.js';
  *   error: import('../../../match/match/common.js').Fail | null, cooldown: number | null }} BandSkillEv
  */
 
-const int = (/** @type {unknown} */ v, d = 0) => Math.trunc(num(v, d));
-const list = (/** @type {unknown} */ s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 const hasBond = (/** @type {MetaCtx} */ ctx, /** @type {string} */ id, /** @type {unknown} */ bond) => { const c = ctx.gd.chess(id); return !!(c && Array.isArray(c.bonds) && c.bonds.includes(bond)); };
 const isNormalChess = (/** @type {MetaCtx} */ ctx, /** @type {string} */ id) => { const c = ctx.gd.chess(id); return !!(c && !c.isGolden); };
 
@@ -104,8 +104,6 @@ function roundCounter(ctx, key) {
   return ctx.counter(key);
 }
 const bumpRound = (/** @type {MetaCtx} */ ctx, /** @type {string} */ key, n = 1) => { roundCounter(ctx, key); return ctx.incCounter(key, n); };
-/** The same counter read without writing (price queries must be pure): 0 when it was last written in another round. */
-const roundCount = (/** @type {MetaCtx} */ ctx, /** @type {string} */ key) => (ctx.counter(`${key}:r`) === ctx.round ? ctx.counter(key) : 0);
 
 /** Grant a chess or an item by id. @param {MetaCtx} ctx @param {string} id @param {Parameters<MetaCtx['grantChess']>[1] & Parameters<MetaCtx['grantItem']>[1]} [opts] */
 function grant(ctx, id, opts = {}) {

@@ -13,21 +13,19 @@
 
 import { canTargetEnemy } from '../../../targeting.js';
 import { bouncing } from '../shared/bouncing.js';
-import { num, talentBb, traitBb, skillRec, up, cheb, instantKind } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, traitBb, skillRec, up, cheb, instantKind, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_brigid_1';
 const S2 = 'skchr_brigid_2';
 const CUT = 'brigid_s2[cut]';
 const DODGE = 'brigid_t[evade_core]';
 const ANY = Object.freeze({ canHitFly: true });
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4177_brigid: (bb, chess, def) => {
-    const t0 = talentBb(chess, 0), near = num(traitBb(chess).atk_scale, 1), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), near = num(traitBb(chess).atk_scale, 1), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const needed = Math.floor(num(t0.trigger_damage_count)), prob = num(t0.prob);
     return {
       skills: {

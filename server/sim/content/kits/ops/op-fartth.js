@@ -1,19 +1,19 @@
 // server/sim/content/kits/ops/op-fartth.js — 远牙 (char_430_fartth) kit, tier 4.
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
-import { COLS, STAGE_COLS } from '../../../constants.js';
+import { STAGE_COLS } from '../../../constants.js';
 import { bodyInRange } from '../../../body.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { isHpLoss } from '../../../damage.js';
 import { num, tbb, whileDeployed, toggleBuff, skillActive, isSel, alt, withDefaults } from '../shared/tier4.js';
 import { hypot } from '../../../detmath.js';
+import { posKey } from '../shared/tier1.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
 // the stage's width of tiles (21; the grid is wider for the 8-player mode's wide 联防 field, constants.js COLS)
 const LINE = Object.freeze(Array.from({ length: STAGE_COLS }, (_, i) => Object.freeze([0, i])));
-const tileKey = (/** @type {Unit} */ u) => Math.round(u.y) * COLS + Math.round(u.x);
 /** HP at 0 (boss pool: pool HP) — a `damaged` hook sees the lethal hit before the kill, while the unit is still `alive`. */
 const downed = (/** @type {Unit} */ u) => (u.bossPool ? !(u.bossPool.hp > 0) : !(u.hp > 0));
 
@@ -43,7 +43,7 @@ export default withDefaults({
             onStart({ battle, unit }) { battle.fx('link', { x: unit.x, y: unit.y, id: unit.id }); },
             onTick({ battle, unit }) {
               const keys = [];
-              for (const e of battle.enemies) if (e.alive && !e.hidden && e.blockedBy && e.blockedBy.side === 'ally' && e.blockedBy.alive) keys.push(tileKey(e));
+              for (const e of battle.enemies) if (e.alive && !e.hidden && e.blockedBy && e.blockedBy.side === 'ally' && e.blockedBy.alive) keys.push(posKey(e));
               keys.sort((a, b) => a - b);
               setAllied(battle, unit, keys.length ? keys : null);
             },

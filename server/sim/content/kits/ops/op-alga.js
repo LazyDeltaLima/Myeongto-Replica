@@ -21,9 +21,10 @@
 import { laterSpell, resolveHit } from '../../../ai.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
-import { num, talentBb, talentGrid, skillRec, up, installAura, instantKind } from '../shared/tier1.js';
+import { num, talentBb, talentGrid, skillRec, up, installAura, instantKind, skillBbOf } from '../shared/tier1.js';
 import { COLS } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { isElite } from '../shared/tier6.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
@@ -40,15 +41,11 @@ const AURA = 'alga[check_enemy]';
 const TAUNT = 'alga_2[taunt]';
 /** professionMask 639: every operator class, no summon (TOKEN) or device (TRAP). @param {Unit} a */
 const isOperator = (a) => a.kind === 'op';
-/** @param {Unit | null | undefined} e */
-const isElite = (e) => !!e && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4245_alga: (_bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const grid = talentGrid(chess, 0);
     const base = num(t0['alga[atk_up].atk']), extra = num(t0['alga[check_enemy].atk']);
     const scale = num(b2.talent_scale, 1), debuff = num(b2['attack@debuff_duration']), taunt = num(b2['attack@taunt_level']);

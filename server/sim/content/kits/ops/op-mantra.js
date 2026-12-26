@@ -46,7 +46,7 @@
 //   another operator on her range starts a skill, every enemy on her range gets per_active 麻痹, max_trigger_cnt times per
 //   cast, a grant with no enemy there kept (备注 "在范围内不存在可选敌方单位时保留可付与次数").
 
-import { num, talentBb, traitBb, skillRec, batMod, up, once, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, batMod, up, once, shotCollider, skillBbOf } from '../shared/tier1.js';
 import { elementDmg } from '../shared/tier6.js';
 import { burstDamageUp } from '../shared/tier5.js';
 import { hasHp } from '../../../damage.js';
@@ -55,7 +55,7 @@ import { bodyInRange } from '../../../body.js';
 import { COLS, PALSY_MAX } from '../../../constants.js';
 import { burstLimit } from '../shared/bounds.js';
 import { hypot } from '../../../detmath.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -93,8 +93,6 @@ const MARK = 'mantra:hush:';
 /** 全局洞悉 备注 "0.1s后获得1层麻痹". */
 const SPAWN_DELAY = 0.1;
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {Unit | null | undefined} e */
 const palsyImmune = (e) => !!e?.def?.immune?.has?.('palsy');
 /** 麻痹 stacks of an enemy — a 麻痹免疫 one keeps the ineffective stacks 真言 gave it in `mem.mantraPalsy`. @param {Unit} e */
@@ -141,7 +139,7 @@ export default {
   char_4204_mantra: (bb, chess, def) => {
     const t0 = talentBb(chess, 0);
     const tb = traitBb(chess);   // PRI-X: damage_scale
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s3 = skillRec(chess, S3);
     /** @param {Unit} unit */
     const s3On = (unit) => !!(unit.skill && unit.skill.active && unit.skill.id === S3 && unit.mem.mantraS3);

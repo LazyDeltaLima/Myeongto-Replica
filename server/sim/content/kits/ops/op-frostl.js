@@ -10,9 +10,9 @@
 // - S2 凝冰枪刃 (`_switchToState` 1): ASPD +attack_speed; each hit (both her melee and ranged attacks, `_targetFamilyMask` 3): move speed ×(1 + move_speed) for `debuff` s (frostl_s_2[slow]) and
 //   with chance prob 束缚 for `debuff` s (frostl_s_2[frozen] abnormal UNMOVABLE), both `_additiveActiveBuffs`: before the damage. Her attacks keep the trait's ×0.8 (mode S2's `_defaultValue`).
 
-import { num, talentBb, talentGrid, traitBb, skillRec, onCalcAddition } from '../shared/tier1.js';
+import { num, talentBb, talentGrid, traitBb, onCalcAddition, skillBbOf } from '../shared/tier1.js';
 import { batFlat } from '../shared/tier4.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -20,14 +20,12 @@ const S1 = 'skchr_frostl_1';
 const S2 = 'skchr_frostl_2';
 const S1_SLOW = 'frostl_s_1';
 const S2_SLOW = 'frostl_s_2[slow]';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 const noRangedCut = () => 1;
 
 /** @type {KitFns} */
 export default {
   char_193_frostl: (bb, chess, def) => {
-    const t0 = talentBb(chess, 0), grid = talentGrid(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), grid = talentGrid(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     /** @param {Battle} battle @param {Unit} unit @param {Unit} target @param {string} key @param {number} v @param {number} duration */
     const slow = (battle, unit, target, key, v, duration) => {
       if (target?.alive && target.side === 'enemy' && duration > 0) {

@@ -15,12 +15,12 @@
 // - S2 承压功率: ATK +atk, +cost DP every interval s. A 小车 at the start stops attacking with block_cnt 2 and DEF +def until the skill ends, then withdraws; one coming back during the skill is a plain 小车.
 // - TAC-Y: the enemies her tokens block have taunt +taunt_level while blocked (as 伺夜's TAC-Y). Stage 1 has no 残骸 HP change and no `def`.
 
-import { num, traitBb, skillRec, up, instantKind } from '../shared/tier1.js';
+import { num, traitBb, skillRec, up, instantKind, skillBbOf } from '../shared/tier1.js';
 import { freeTile, groundTile, tacticalPoint } from '../shared/tier3.js';
 import { standsUp } from '../../tokens.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
-import { COLS, FORCED_EXIT } from '../../../constants.js';
-/** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
+import { COLS, TAC_EXITS } from '../../../constants.js';
+/** @import { KitFns, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -32,15 +32,11 @@ const X5 = Object.freeze([[0, 0], [0, 1], [0, -1], [1, 0], [-1, 0]].map((p) => O
 const RETRY = 0.25;
 /** Modes/Reborn trshrb_switch: `_animKey` ReBorn, `_preDelay` 1 s before its trshrb_t_1[reborn] brings the 小车 back. */
 const REBORN = 1;
-/** Removal reasons that put the 小车 in its 战术点形态 ("撤退或被击倒"); 'expired' = her leaving. */
-const TAC_EXITS = new Set(['killed', 'retreat', FORCED_EXIT]);
 export const SKILL_FORM = 'mitm_s_2[to_token][attribute]';
 export const WASTE = 'trshrb_t_1[trash_born]';
 /** Passive's buff: at each deployment its [trigger][imme] casts trshrb_switch, so the 小车 is in mode Reborn for REBORN s. */
 export const BORN = 'trshrb_state_1';
 const MARK = 'token:mitm_mark';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** First talent of a normalised token def holding `key`. @param {{ talents?: Array<{ bb?: Bb }  |  null> }  |  null  |  undefined} def @param {string} key */
 const tokBb = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null)?.bb ?? {};
 /** @param {Unit} t */
@@ -50,7 +46,7 @@ const isWaste = (t) => !!t.mem.mitmWaste;
 export default {
   char_4147_mitm: (bb, chess) => {
     const scale = num(traitBb(chess).atk_scale, 1.5);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const tokenId = (chess?.talents ?? []).find((t) => t && t.tokenKey)?.tokenKey ?? CAR;
 
     /** Her tokens, 小车 and 残骸, placed or summoned. @param {Battle} battle @param {Unit} unit */

@@ -12,6 +12,7 @@
 import { DELAYS } from './common.js';
 import { wireMessage } from '../../../shared/i18n.js';
 import { PUBLIC_LIST_KEYS } from '../../../shared/protocol.js';
+import { isObj } from '../../../shared/values.js';
 
 /** The m.public frame (MatchViews.publicView) and its deltas. @typedef {{ t: string, players: Bag[], [key: string]: unknown }} PublicFrame */
 /** A JSON-like record read by key. @typedef {{ [key: string]: unknown }} Bag */
@@ -23,8 +24,6 @@ const ALWAYS = new Set(['t', 'serverNow', 'players']);
  * A line of config.broadcasts (the official ticker templates): its type, the `params` variants, the text with {0}…
  * @typedef {{ type?: string, text?: unknown, params?: unknown[], priority?: unknown, id?: string }} BroadcastLine
  */
-
-const isPlain = (/** @type {unknown} */ v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * What _publicDelta remembers of a field sent: its JSON and, `depth` levels down, an object's fields (`sub`) or a
@@ -39,9 +38,9 @@ function entryOf(k, v, depth) {
   if (depth <= 0) return e;
   const key = PUBLIC_LIST_KEYS[k];
   if (key && Array.isArray(v)) {
-    const items = new Map(v.map((x) => [isPlain(x) ? x[key] : undefined, JSON.stringify(x)]));
+    const items = new Map(v.map((x) => [isObj(x) ? x[key] : undefined, JSON.stringify(x)]));
     if (items.size === v.length && !items.has(undefined)) e.items = items;
-  } else if (isPlain(v)) {
+  } else if (isObj(v)) {
     e.sub = entriesOf(/** @type {Bag} */ (v), depth - 1);
   }
   return e;

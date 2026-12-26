@@ -97,6 +97,8 @@ export const WEAK = 'weak[bonus]';
  * @param {number} value
  */
 export const autoPriority = (value) => Math.round(Math.abs(value) * 1000);
+/** 迟钝 v (the official slow_down template): move speed ×(1 − v), attack interval ×1 / (1 − v). @param {number} v */
+export const slowMods = (v) => ({ moveMul: Math.max(0, 1 - v), batPct: v < 0.99 ? v / (1 - v) : 99 });
 
 /**
  * Status catalogue: key → template. `value` semantics per status are documented inline. Effects follow the official

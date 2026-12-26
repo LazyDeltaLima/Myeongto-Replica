@@ -56,13 +56,13 @@
 //   (morphs_s_2[nightmare]); its wake 'aoe' names the enemy (`tgt`: [nightmare_listener]'s ON_NIGHTMARE_WAKE effect) and sounds
 //   morphs_nightmare_wake_aoe; the T2 rush is projectile_chr_morphs_ghost_dead from the 卡尔顿 (BORN as it leaves, HIT as it lands).
 
-import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, emitRec, shotPath, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, emitRec, shotPath, shotCollider, skillBbOf, ownRange } from '../shared/tier1.js';
 import { absoluteRangeKeys, aggroCmp, canTargetEnemy } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
 import { COLS } from '../../../constants.js';
 import { hypot } from '../../../detmath.js';
 import { RANGE_GRIDS } from '../../garrisons/shared.js';
-/** @import { KitFns, KitChess, KitSpec, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { Scheduled } from '../../../battle/hooks.js' */
@@ -100,8 +100,6 @@ const STACK_KEY = 'morphs:stack';
 /** S1's damage: the moment of its `_hitEffects` (render/fx/kitofficial.js `hit`). */
 const S1_MOMENT = S1;
 
-/** @param {KitChess} chess @param {string} id @returns {Bb} */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {number} r @param {number} c */
 const tileKey = (r, c) => r * COLS + c;
 /** @param {Unit} unit @returns {MorphsState} */
@@ -109,8 +107,6 @@ const stateOf = (unit) => unit.mem.morphs ?? (unit.mem.morphs = {
   queue: [], ghosts: [], timer: null, stars: 0, pen: new Map(), dots: new Map(), s2Atk: 0 });
 /** Her 卡尔顿 on the field. @param {Unit} unit */
 const ghostsUp = (unit) => stateOf(unit).ghosts.filter((s) => up(s));
-/** Her own attack range (no extra keys). @param {Unit} unit */
-const ownRange = (unit) => new Set(absoluteRangeKeys(unit.liveRangeGrid ?? unit.rangeGrid ?? [[0, 0]], unit.tileR, unit.tileC, unit.dir, 0));
 /** @param {Unit} u */
 const stacked = (u) => !!u.mem.morphsStacked;
 /** Lowest HP first, then the highest 仇恨值. @param {Unit} a @param {Unit} b */
@@ -135,7 +131,7 @@ export default {
     const penMax = num(t1['morphs_t_2[penetrate].max_stack_cnt'], 18);
     const dotEvery = num(t1.interval, 0.1), dotTicks = Math.max(1, Math.round(num(t1.damage_duration, 0.5) / dotEvery));
     const traitScale = num(traitBb(chess).atk_scale, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s3 = skillRec(chess, S3);
 
     /** The cap: max_token_cnt, + the skill's add while S2 / S3 runs. @param {Unit} unit */

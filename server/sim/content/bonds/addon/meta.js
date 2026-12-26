@@ -10,20 +10,10 @@
 // bonds/dispatch.js registerMeta registers them from the season's records.
 
 import { gameData } from '../../support/index.js';
-import { TEMPLATES as COMMON, registerGlobals, registerPrep } from '../templates.js';
-/** @import { MetaCtx, MetaHandlers, MetaRegistry } from '../../../../match/effectsMeta.js' */
+import { TEMPLATES as COMMON, registerGlobals, registerPrep, buff } from '../templates.js';
+import { finite as n } from '../../../../../shared/values.js';
+/** @import { MetaHandlers, MetaRegistry } from '../../../../match/effectsMeta.js' */
 /** @import { PrepTemplate } from '../templates.js' */
-
-const n = (/** @type {unknown} */ v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-
-/** `{ ...bb, ...bbStr }` of a bond buff from the match data (ctx.data), or {}. @param {MetaCtx} ctx @param {string} bondId @param {string} key @returns {Record<string, any>} */
-function buff(ctx, bondId, key) {
-  const rec = ctx.data && ctx.data.bonds ? ctx.data.bonds[bondId] : null;
-  for (const b of (rec && Array.isArray(rec.buffs) ? rec.buffs : [])) {
-    if (b && b.key === key) return { ...(b.bb || {}), ...(b.bbStr || {}) };
-  }
-  return {};
-}
 
 /** @returns {MetaHandlers} */
 const deputPart = () => ({

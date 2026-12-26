@@ -22,17 +22,15 @@
 //  her ATK × that key, as the skill texts word it]
 
 import { hasHp, burstElementOf } from '../../../damage.js';
-import { num, talentBb, traitBb, skillRec, up, statBuff } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, statBuff, skillBbOf } from '../shared/tier1.js';
 import { onElementHit } from '../shared/tier6.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
 const S1 = 'skchr_caledo_1';
 const S2 = 'skchr_caledo_2';
 const T1 = 'caledo_t_1';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /**
  * 狂躁损伤 of `unit`'s ATK × `scale` on `target` (ApplyElementDamage `_epDamageScale`): nothing on a target at 0 HP.
@@ -45,7 +43,7 @@ function rampageOn(battle, unit, target, scale, moment) {
 /** @type {KitFns} */
 export default {
   char_4169_caledo: (_bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const ep1 = num(b1.ep_damage_ratio), ep2 = num(b2['attack@ep_damage_ratio']), convert = num(b2.ep_damage_ratio), cut = num(b2.damage_resistance);
     const regen = num(t0.hp_ratio_1), regenRampage = num(t0.hp_ratio_2);
     return {

@@ -67,13 +67,13 @@
 //   his located tile; 无敌, untargetable, 孤立, no attack, blocks nothing (blockCnt 0) — PRTS 牵绊 备注.
 // Melee, ground-only (data canHitFly false: no anti-air); ground enemies target him normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onHitBy, toggleBuff, once, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
 import { isElite } from '../shared/tier6.js';
 import { FATAL_PRIO } from '../../../constants.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
-/** @import { KitFns, KitChess, KitSpec } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx, SkillRuntime } from '../../../skills.js' */
@@ -132,8 +132,6 @@ const MEANS_TICK = 0.1;
 export const STREET_KEY = 'talent:demetr:street';
 export const UNDEAD_KEY = 'skill:demetr:undeadable';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** S1's onHit: the attack's profile without this callback strikes `target` again SECOND_STRIKE s later, the same attackId. @param {SkillCtx} ctx */
 function secondStrike({ battle, unit, target }) {
   if (!target) return;
@@ -208,7 +206,7 @@ export default {
     const tb = traitBb(chess);       // FGT-Y: attack_speed / hp_ratio
     const t0 = talentBb(chess, 0);   // 家族手段 (FGT-Y stage 3: def −0.08, max_add_on_scale 0.5)
     const t1 = talentBb(chess, 1);   // 街头直觉
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const area = s3?.trigger?.customRangeGrid ?? X2;
     const means = {

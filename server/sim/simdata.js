@@ -44,6 +44,7 @@ import { standInRecord } from '../../shared/standIn.js';
 import { diyRecordOf, diyTokenOwner } from '../../shared/diy.js';
 import { normHitArea } from './body.js';
 import { attachTurns, waitTurns } from './projectiles.js';
+import { parseNum as num } from '../../shared/values.js';
 
 // ---------------------------------------------------------------------------------------------------------------
 // generic helpers
@@ -64,8 +65,6 @@ export function flattenBlackboard(bb) {
   }
   return out;
 }
-
-const num = (/** @type {unknown} */ v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
 
 /**
  * Is an items.json record a shop item — what the 调度中心 item slot, the 道具补给 / 机密商店 cards and the "random

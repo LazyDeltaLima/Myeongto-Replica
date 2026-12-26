@@ -27,6 +27,7 @@
 
 import { PROJECTILE_SPEED, TICK } from './constants.js';
 import { hypot, roundHalfEven } from './detmath.js';
+import { numOr as fin } from '../../shared/values.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit } from './units.js' */
 /** @import { HitInfo } from './ai.js' */
@@ -167,8 +168,6 @@ export function attachPulses(b, e, at, shot, { every, wait = false, eps = false,
 }
 
 let seq = 0;
-/** @param {unknown} v @param {number} d @returns {number} */
-const fin = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 export class ProjectileSystem {
   /** @param {Battle} battle */

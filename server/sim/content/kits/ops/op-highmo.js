@@ -11,19 +11,17 @@
 //   runs an enemy that is killed inside her range or blocked by her gives her hp_ratio of her max HP (highmo_s_2 ON_OWNER_KILLED, HealViaMaxHpRatio `_ignoreHealFree`;
 //   `ignoreTargetFree`, so an unselectable one too; PRTS 备注 "仅攻击范围内的地面敌人或自身阻挡的敌人").
 
-import { num, talentBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, up, skillBbOf } from '../shared/tier1.js';
 import { bodyInRange } from '../../../body.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skchr_highmo_1';
 const S2 = 'skchr_highmo_2';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4066_highmo: (bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     return {
       skills: {
         [S1]: { kind: 'instant', attack: { atkScale: num(b1.atk_scale, 1), hits: 2 } },

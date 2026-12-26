@@ -46,26 +46,17 @@ import { evadeHit, isHpLoss } from '../../../damage.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { weaknessRetype } from '../../items/battle.js';
 import { talentBb, thrownShot, shotCollider } from '../shared/tier1.js';
-import { hypot } from '../../../detmath.js';
 import { TICK } from '../../../constants.js';
-/** @import { KitFns, KitFn, KitSkill, KitDef } from '../shared/tier1.js' */
+import { live, skillGridOf, enemiesIn, ANY } from '../shared/tier6.js';
+import { dist } from '../shared/tier5.js';
+import { finite as num } from '../../../../../shared/values.js';
+/** @import { KitFns, KitFn, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 
-/** @param {unknown} v */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/** @param {Unit | null | undefined} u */
-const live = (u) => !!u && u.alive && u.deployed && !u.removed && !u.hidden;
 /** An S2 target that left the field — dead, removed or hidden [ASSUMED: a hidden one counts as gone]. @param {Unit | null | undefined} e */
 const gone = (e) => !e || !e.alive || e.removed || e.hidden;
-/** @param {KitDef} def */
-const skillGridOf = (def) => (def?.skill?.rangeGrid?.length ? def.skill.rangeGrid : null);
-const ANY = Object.freeze({ canHitFly: true });
-/** @param {Battle} battle @param {Unit} unit */
-const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], unit, ANY);
-/** @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b */
-const dist = (a, b) => hypot(a.x - b.x, a.y - b.y);
 
 /**
  * S3's 剑气 (FIXED_DIRECTION): its record in the piece's shot.throws (tools/build-data.mjs opShot) holds its `_speed`, and its
@@ -156,9 +147,9 @@ function chen3(bb, chess, def) {
     const grid = skillGridOf(def);
     // local patch (audit 2026-10-06): unitsInGrid lists every enemy on the grid — only selectable ones (no unrevealed
     // 隐匿 / untargetable), as the range picks below (enemiesInKeys → canTargetEnemy)
-    const keys = grid ? battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => canTargetEnemy(unit, e, ANY)) : inRange(battle, unit);
+    const keys = grid ? battle.unitsInGrid(unit, grid, { side: 'enemy' }).filter((e) => canTargetEnemy(unit, e, ANY)) : enemiesIn(battle, unit);
     const first = keys.filter((e) => e.alive).sort((a, b) => dist(a, unit) - dist(b, unit))[0]
-      || inRange(battle, unit).sort((a, b) => dist(a, unit) - dist(b, unit))[0];
+      || enemiesIn(battle, unit).sort((a, b) => dist(a, unit) - dist(b, unit))[0];
     // local patch: cast on a 隐匿 enemy alone (the skill-range trigger ignores selectability) — wait for a selectable one
     if (!first) {
       if (unit.skill?.active && unit.skill.id === 'skchr_chen3_2') battle.after(0.2, () => { if (unit.deploySeq === seq && unit.skill?.active && unit.skill.id === 'skchr_chen3_2') slashes(battle, unit); }, { owner: unit });
@@ -185,7 +176,7 @@ function chen3(bb, chess, def) {
       // `_selectTargetTiming` 2: the target gone, the nearest enemy around it, else of her range
       if (gone(target)) {
         const near = battle.foesInRadius(target.x, target.y, S2_PASS_RADIUS).filter((e) => !gone(e));
-        target = (near.length ? near : inRange(battle, unit)).sort((a, b) => dist(a, unit) - dist(b, unit))[0] || target;
+        target = (near.length ? near : enemiesIn(battle, unit)).sort((a, b) => dist(a, unit) - dist(b, unit))[0] || target;
         if (gone(target)) { leave(0); return; }
       }
       left--;

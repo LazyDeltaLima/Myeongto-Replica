@@ -28,6 +28,7 @@
 
 import { composeUnitRecord, unitForm, statusKey } from './standIn.js';
 import { atPotential } from './potential.js';
+import { own, isObj } from './values.js';
 
 /**
  * @import { ChessRecord, ChessStatus, ModuleRecord } from './loadoutRecord.js'
@@ -65,11 +66,7 @@ export function isDiyModule(mod) {
  * @typedef {Iterable<string>|((charId: string) => boolean)|null|undefined} Kitted the charIds with a kit, or a predicate
  */
 
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
-/** @param {unknown} o @param {PropertyKey} k @returns {o is Record<PropertyKey, any>} */
-const own = (o, k) => isObj(o) && Object.prototype.hasOwnProperty.call(o, k);
 
 /** data/backups.json of `data`, or null. @param {DiyData|null|undefined} data */
 function backupsOf(data) {

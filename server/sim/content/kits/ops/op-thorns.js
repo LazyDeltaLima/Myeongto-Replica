@@ -63,10 +63,10 @@
 //   thorns_s_3[b] numbers (ATK / ASPD ×2) and no end until he leaves (a toggle; the first use counts its own 30 s down) —
 //   PRTS "每次部署棘刺时，重新计算该技能的使用次数": the count restarts with every deployment.
 
-import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, onCalcAddition } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, onDamagedOrVoid, onCalcAddition, skillBbOf } from '../shared/tier1.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { hasHp, isHpLoss } from '../../../damage.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { DamagedEv, HitEv } from '../../support/index.js' */
@@ -86,8 +86,6 @@ const AIR = Object.freeze({ canHitFly: true });
 const S3_BUFF = 'skill:thorns:destreza';
 const REGEN_KEY = 'talent:thorns:tide';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** An enemy whose 攻击方式 includes 远程 (PRTS "图鉴中【攻击方式】包含远程的敌人"; data applyWay). @param {Unit | null | undefined} e */
 const attacksRanged = (e) => { const w = String(e?.def?.applyWay ?? '').toUpperCase(); return w === 'RANGED' || w === 'ALL'; };
 /**
@@ -108,7 +106,7 @@ export default {
   char_293_thorns: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const grid2 = skillRec(chess, S2)?.rangeGrid ?? R3_1, grid3 = skillRec(chess, S3)?.rangeGrid ?? R3_3;
     const rangedScale = num(tb.atk_scale, 0.8);
     const loreX = num(tb.atk_scale_m);                 // LOR-X: arts addition

@@ -19,9 +19,9 @@ import { hasHp } from '../../../damage.js';
 import { sortEnemyTargets } from '../../../targeting.js';
 import { stopSteps, lifeTurns } from '../../../projectiles.js';
 import { TICK } from '../../../constants.js';
-import { num, talentBb, traitBb, skillRec, up, throwShot, shotPath, stopThrown, thrownShot } from '../shared/tier1.js';
+import { num, talentBb, traitBb, skillRec, up, throwShot, shotPath, stopThrown, thrownShot, skillBbOf } from '../shared/tier1.js';
 import { inRange, burstDamageUp } from '../shared/tier5.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Profile } from '../../../professions.js' */
 
 const S1 = 'skchr_christ_1';
@@ -29,13 +29,11 @@ const S2 = 'skchr_christ_2';
 const BURST = 'neuralBurst';
 /** S2's spirit: its record in the chess's shot.throws (tools/build-data.mjs opShot) holds its `_speed` and the muzzle it leaves. */
 const SPIRIT = 'projectile_chr_christ_s2';
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4198_christ: (bb, chess, def) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const spiritShot = thrownShot(def, 'char_4198_christ', SPIRIT);
     const preDelay = num(skillRec(chess, S2)?.cast?.pre);   // (its ability's `_preDelay`)
     const ratio = num(b1['attack@ep_damage_ratio']), talent = num(t0.atk_scale);

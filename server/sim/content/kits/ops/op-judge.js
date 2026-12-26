@@ -51,10 +51,10 @@
 // - S3 披荆斩棘 (MANUAL, hurt SP; TAKE_DAMAGE like S2 — the hit that fills the SP casts it): at once barrier +hp_ratio ×
 //   max HP (topping T1's, capped), then `duration` s ATK +atk, attack interval +base_attack_time s (a flat +0.9 on 1.6 s), taunt +taunt_level.
 
-import { num, traitBb, talentBb, skillRec, toggleBuff, batMod, up, enemiesInGrid, holdProtect, PROTECT, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, traitBb, talentBb, skillRec, toggleBuff, batMod, up, enemiesInGrid, holdProtect, PROTECT, onDamagedOrVoid, skillBbOf, tagged } from '../shared/tier1.js';
 import { isHpLoss } from '../../../damage.js';
 import { BUFF_PRIO } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -71,10 +71,6 @@ const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1,
 const S2_FIRST = 0.9;
 const S2_EVERY = 1;
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {{ tags?: unknown } | null | undefined} d @param {string} tag */
-const tagged = (d, tag) => !!(d && Array.isArray(d.tags) && d.tags.includes(tag));
 /** Her barrier left (0 without one). @param {Unit} u */
 const barrierOf = (u) => /** @type {BuffRec | null} */ (u.findBuff(BARRIER))?.shield ?? 0;
 
@@ -83,7 +79,7 @@ export default {
   char_4065_judge: (bb, chess) => {
     const tb = traitBb(chess);
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2);
     const capRatio = num(t0.max_hp_ratio, 3);
     /** S2's 庇护 (damage_resistance[inf] for the skill's time). @param {Battle} battle @param {Unit} unit @param {SkillRuntime} skill */

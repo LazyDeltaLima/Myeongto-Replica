@@ -3,6 +3,7 @@
 // loads first.
 
 import { rotateOffset } from '../../dir.js';
+import { splitList as ids } from '../../../../shared/values.js';
 /** @import { Battle } from '../../Battle.js' */
 /** @import { Unit } from '../../units.js' */
 
@@ -22,8 +23,7 @@ import { rotateOffset } from '../../dir.js';
  */
 /** An installer of one effect key: (battle, the instances of the key) — garrisons/battle.js INSTALLERS. @typedef {(battle: Battle, list: GarrisonInst[]) => void} Installer */
 
-
-export const ids = (/** @type {unknown} */ s) => String(s ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+export { ids };
 export const EMPTY = /** @type {readonly never[]} */ (Object.freeze([]));
 
 /**

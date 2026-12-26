@@ -37,8 +37,8 @@
 import { canTargetEnemy } from '../../../targeting.js';
 import { MISS_PRIORITY, rollAttackMiss } from '../../../damage.js';
 import { bodyInRange } from '../../../body.js';
-import { num, talentBb, moduleBb, skillRec, statBuff, spTimeBonus, enemyInRange, up, batMod } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, moduleBb, skillRec, statBuff, spTimeBonus, enemyInRange, up, batMod, skillBbOf, count, adjacent4 } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -53,12 +53,6 @@ const AURA_DUR = 0.4;
 const T1_KEY = 'acsupo:t1';
 const ANY = Object.freeze({ canHitFly: true });
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {unknown} v @param {number} d */
-const count = (v, d) => Math.max(1, Math.floor(num(v, d)));
-/** @param {Unit} a @param {Unit} u */
-const adjacent4 = (a, u) => Math.abs(a.tileR - u.tileR) + Math.abs(a.tileC - u.tileC) === 1;
 /** @param {Unit} unit */
 const s3On = (unit) => !!(unit.skill && unit.skill.active && unit.skill.id === S3);
 
@@ -107,7 +101,7 @@ function installLure(battle, unit, phys, arts) {
 export default {
   char_614_acsupo: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const grid3 = skillRec(chess, S3)?.rangeGrid;
     const self = num(t0.attack_speed), ally = num(t0['acsupo_t_1[ally].attack_speed']);
     const scale = num(b3.talent_scale, 1);

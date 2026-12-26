@@ -18,11 +18,11 @@
 //   HEAL_CAN_GENERAL_SHIELD, ON_ES_OVER_ZERO), up to max_hp_ratio of max HP. The 屏障 is spent last (event priority LOW −1000: varkis_s2[shield]'s CreateBuff of [shield_core], and the skill prefab's S2Passive for [shield] — official client; PRTS 备注 the same) and stays after the skill: outside it −dynamic_dec_per_sec each second
 //   (trigger interval 1 s from her deployment).
 
-import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, skillBbOf } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
 import { BUFF_PRIO } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -35,13 +35,11 @@ const MINOS = 'minos';
 export const S1_STRIKES = Object.freeze([1 / 30, 2 / 30]);
 /** Skill_2_Begin's length (s): the engine waits it out before S2 starts (data `cast.begin`, skills.js beginTime). */
 export const S2_BEGIN = 0.333;
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_4166_varkis: (bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     /** @param {SkillCtx} ctx */
     const moreStrikes = ({ battle, unit, target }) => {
       if (!target) return;

@@ -39,6 +39,8 @@ import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { hypot } from '../../../detmath.js';
 import { hasPower } from './powers.js';
 import { moduleRangeGrid, moduleRangeUp as moduleRangeUpOf } from '../../../../../shared/loadoutRecord.js';
+import { finite as num } from '../../../../../shared/values.js';
+import { traitBb } from './tier1.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { KitChess, KitDef, Bb, Grid, KitSkill } from './tier1.js' */
@@ -57,8 +59,6 @@ const AURA_DUR = 0.5;
 const RING1 = 1.5;
 
 // ---- helpers ------------------------------------------------------------------------------------------------------
-/** @param {unknown} v @param {number} [d] */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 /** @param {Unit | null | undefined} u */
 const on = (u) => !!u && u.alive && u.deployed && !u.removed;
 /** In the unit's current range: an ally by its tile, an enemy by its body (a huge one's every tile — sim/body.js). @param {Unit} unit @param {Unit} x */
@@ -67,8 +67,6 @@ const inRange = (unit, x) => !!unit.rangeKeySet && bodyInRange(x, unit.rangeKeyS
 const talent = (chess, i) => (chess?.talents || []).find((t) => t && t.index === i)?.bb ?? {};
 /** @param {KitChess} chess @param {number} i */
 const talentRec = (chess, i) => (chess?.talents || []).find((t) => t && t.index === i) ?? null;
-/** @param {KitChess} chess */
-const traitBb = (chess) => chess?.trait?.bb ?? {};
 /** @param {KitChess} chess @param {KitDef} def */
 const skillGrid = (chess, def) => def?.skill?.rangeGrid ?? chess?.skill?.rangeGrid ?? null;
 /** @param {KitChess} chess @param {KitDef} def */

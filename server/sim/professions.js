@@ -76,6 +76,7 @@ import { absoluteRangeKeys } from './targeting.js';
 import { bodyKeys, bodyInRange, bodyInRangeTile } from './body.js';
 import { COLS, CHAIN_RADIUS, FATAL_PRIO } from './constants.js';
 import { shotRadius } from './projectiles.js';
+import { numOr as num } from '../../shared/values.js';
 /** @import { Battle } from './Battle.js' */
 /** @import { Unit, ProfessionState } from './units.js' */
 /** @import { HitEv, DamagedEv } from './content/support/index.js' */
@@ -122,8 +123,6 @@ import { shotRadius } from './projectiles.js';
 
 /** @param {Profile} o @returns {Readonly<Profile>} */
 const P = (o) => Object.freeze(o);
-/** @param {unknown} v @param {number} d @returns {number} */
-const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** @type {Readonly<Record<string, Readonly<Profile>>>} */
 export const PROFESSION_DEFAULTS = Object.freeze({

@@ -13,8 +13,8 @@
 // - S2 破浪回神 (MANUAL, 26 / 27 s): mode S2, the skill's range 0-1 (her own tile: the enemies she blocks), ATK +atk, HP regen
 //   hp_recovery_per_sec_by_max_hp_ratio × max HP per second (the 生命回复速度 attribute).
 
-import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, traitBb, skillRec, up, skillBbOf } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 
 const S1 = 'skcom_heal_self[3]';
 const S2 = 'skchr_sidero_2';
@@ -22,13 +22,11 @@ const TALENT = 'sidero_t_1';
 /** The AFT-Y fragility is kept on her blockees (the derived buff follows ON_OWNER_BLOCKEE_CHANGED). */
 const FRAGILE_IV = 0.1;
 const FRAGILE_DUR = 0.25;
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_333_sidero: (_bb, chess) => {
-    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), tb = traitBb(chess), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const s2Grid = skillRec(chess, S2)?.rangeGrid;
     return {
       skills: {

@@ -8,14 +8,14 @@
 // launched shells surviving the skill's end — only a FinishManagedProjectiles node ends her shells, and S2's carriage alone has one.)
 // These pending confirmations are listed in docs/rules/diy.md 「선발 추가 3명 (2026-10-11)」; keep each assumption local to this kit.
 
-import { num, talentBb, skillRec, up } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, skillBbOf } from '../shared/tier1.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { bodyInRange, hitRect } from '../../../body.js';
 import { dirVec } from '../../../dir.js';
 import { COLS, TICK } from '../../../constants.js';
 import { pulseTurns } from '../../../projectiles.js';
 import { hasHp } from '../../../damage.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillCtx, SkillRuntime } from '../../../skills.js' */
@@ -37,8 +37,6 @@ const SHELL_FIRST = SHELL_PULSE.first * TICK, SHELL_GAP = SHELL_PULSE.gap * TICK
 /** @param {Unit} unit */
 const shellsStop = (unit) => { for (const s of unit.mem.clemntShells ?? []) s.cancel(); unit.mem.clemntShells = []; };
 const CAST = 'clemnt:cast', CARRY = 'clemnt:carry:';
-/** @param {KitChess} raw @param {string} id */
-const skillBb = (raw, id) => skillRec(raw, id)?.bb ?? {};
 /** @param {Unit} u */
 const tile = (u) => [Math.round(u.y), Math.round(u.x)];
 /** @param {Unit} e */
@@ -68,7 +66,7 @@ function touches(e, x, y) {
 export default {
   char_4231_clemnt: (bb, raw) => {
     const t0 = talentBb(raw, 0), t1 = talentBb(raw, 1);
-    const b1 = skillBb(raw, S1), b2 = skillBb(raw, S2), b3 = skillBb(raw, S3);
+    const b1 = skillBbOf(raw, S1), b2 = skillBbOf(raw, S2), b3 = skillBbOf(raw, S3);
     /** @param {SkillCtx} ctx @param {number} ratio */
     const rider = ({ battle, unit, target, dealt }, ratio) => {
       if (dealt > 0 && hasHp(target)) battle.dealDamage(unit, target, {

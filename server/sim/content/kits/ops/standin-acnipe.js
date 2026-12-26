@@ -23,8 +23,8 @@
 //   read): 风坠 rolls on it and the MAR-X trait scales it (no isAttack: no "攻击时" effect sees it). [ASSUMED] the HP ratio is read when that first hit lands,
 //   before its damage (as 异客's 机理分析 kit reads it; the order of the buff and the hit is not in the data).
 
-import { num, talentBb, skillRec, spTimeBonus } from '../shared/tier1.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+import { num, talentBb, spTimeBonus, skillBbOf, count } from '../shared/tier1.js';
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
 const S1 = 'skchr_acnipe_1';
@@ -33,17 +33,13 @@ const S3 = 'skchr_acnipe_3';
 /** Tag of S3's extra damage instance (not an attack). */
 const EXTRA = 'acnipe:extra';
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** @param {unknown} v @param {number} d */
-const count = (v, d) => Math.max(1, Math.floor(num(v, d)));
 const s3On = (/** @type {Unit} */ unit) => !!(unit.skill && unit.skill.active && unit.skill.id === S3);
 
 /** @type {KitFns} */
 export default {
   char_611_acnipe: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     return {
       skills: {
         [S1]: { kind: 'duration', mods: { atkPct: num(b1.atk), aspd: num(b1.attack_speed), defIgnoreFlat: num(b1.def_penetrate_fixed) } },

@@ -60,12 +60,12 @@
 //   and ends (Default / Default[D]); every one of those SwitchMode nodes restarts its state machine (`_restartFSM`; confirmed
 //   in the official client). The kit names them (ai.js allyMode).
 
-import { num, up, traitBb, skillRec, batMod, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, up, traitBb, skillRec, batMod, onDamagedOrVoid, skillBbOf, tokTalent } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange, onFrontLine } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
 import { allyMode } from '../../../ai.js';
-/** @import { KitFns, KitChess, KitSpec, KitSkill, Bb } from '../shared/tier1.js' */
+/** @import { KitFns, KitChess, KitSpec, KitSkill } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -86,11 +86,6 @@ const MODE_S3 = 'S3';
 const downOf = (m) => `${m}[D]`;
 /** 自动打字机: the typewriter's life when neither the token nor the talent carries it (PRTS: 持续25秒 at E2). */
 const LIFE_FALLBACK = 25;
-
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** First talent of a normalised token def holding `key` (token talents keep no index). @param {{ talents?: Array<{ bb?: Bb, description?: string } | null> } | null | undefined} def @param {string} key */
-const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
 
 /** bgsnow_focus[mark]'s tiles (her Focus aura's ConstBoxRange 5-1), ARC-Y's 正前方: her own tile and the 5 ahead. */
 const MARK_AHEAD = 5;
@@ -133,7 +128,7 @@ function typewriterKit(t, owner, chess) {
   const ring8 = /八格/.test(String(weak?.description ?? ''));
   const ownTalent = (chess?.talents ?? []).find((x) => x && x.index === 0)?.bb ?? {};
   const life = num(tokTalent(def, 'interval')?.bb?.interval, num(ownTalent.duration, LIFE_FALLBACK));
-  const respawnMul = owner.skill?.id === S2 ? num(bbOf(chess, S2).respawn_time, 1) : 1;
+  const respawnMul = owner.skill?.id === S2 ? num(skillBbOf(chess, S2).respawn_time, 1) : 1;
   const near = () => {
     if (!up(owner)) return false;
     const dr = Math.abs(t.tileR - owner.tileR), dc = Math.abs(t.tileC - owner.tileC);
@@ -213,7 +208,7 @@ function typewriterKit(t, owner, chess) {
 /** @type {KitFns} */
 export default {
   char_4055_bgsnow: (bb, chess) => {
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const frontScale = num(traitBb(chess).atk_scale, 1);
     const s2Scale = num(b2.atk_scale, 1);

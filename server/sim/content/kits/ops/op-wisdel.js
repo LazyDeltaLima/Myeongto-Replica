@@ -51,30 +51,16 @@ import { attackTiming, laterSpell } from '../../../ai.js';
 import { atDeployLimit } from '../../tokens.js';
 import { talentBb, shotPath, shotCollider } from '../shared/tier1.js';
 import { hypot } from '../../../detmath.js';
-/** @import { KitFns, KitFn, KitChess, KitDef, KitSpec } from '../shared/tier1.js' */
+import { live, selectedSkill, batOf, enemiesIn } from '../shared/tier6.js';
+import { finite as num } from '../../../../../shared/values.js';
+/** @import { KitFns, KitFn, KitSpec } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
 /** @import { Profile } from '../../../professions.js' */
 /** @import { ShotHit } from '../../../ai.js' */
 
-/** @param {unknown} v */
-const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/** @param {Unit | null | undefined} u */
-const live = (u) => !!u && u.alive && u.deployed && !u.removed && !u.hidden;
-/** @param {KitChess} chess @param {KitDef} def */
-const selectedSkill = (chess, def) => chess?.skill?.skillId ?? def?.skill?.id ?? null;
-/** Skill blackboard base_attack_time → engine batPct (a shortening is flat seconds, a lengthening scales). @param {unknown} v @param {KitDef} def */
-function batOf(v, def) {
-  const x = num(v);
-  if (!x) return 0;
-  if (x > 0) return x;
-  return Math.max(-0.9, x / (num(def?.stats?.bat, 1) || 1));
-}
-const ANY = Object.freeze({ canHitFly: true });
 const GROUND = Object.freeze({ canHitFly: false });
-/** @param {Battle} battle @param {Unit} unit */
-const inRange = (battle, unit) => battle.enemiesInKeys(unit.rangeKeys || [], unit, ANY);
 
 /**
  * Her shots, whose CircleCollider2D is the blast (the record's `radius`, read by shotCollider): the trait's
@@ -369,13 +355,13 @@ function wisdel(bb, chess, def) {
       }, { owner: unit, immediate: true });
       battle.on('beforeAttack', (ctx) => {
         if (ctx.attacker !== unit || !unit.mem.olProfile || unit.profile !== unit.mem.olProfile) return;
-        const pool = inRange(battle, unit).filter((e) => !e.isFlying);
+        const pool = enemiesIn(battle, unit).filter((e) => !e.isFlying);
         if (!pool.length) return;
         ctx.targets = [battle.rng.pick(pool)];
         const gap = OL_GAP * attackTiming(unit).scale;
         /** @param {number} left */
         const shot = (left) => {
-          const p2 = inRange(battle, unit).filter((e) => !e.isFlying);
+          const p2 = enemiesIn(battle, unit).filter((e) => !e.isFlying);
           const t = p2.length ? battle.rng.pick(p2) : null;
           if (t) {
             const { x, y } = t;

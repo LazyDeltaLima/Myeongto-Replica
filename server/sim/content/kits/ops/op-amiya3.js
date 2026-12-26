@@ -21,10 +21,10 @@
 //   max_stack_cnt (amiya3_s_2[atk], until the skill ends: amiya3_s_2[passive] ON_SKILL_FINISH); then mode S2 for the rest of the skill:
 //   her attacks deal true damage (`_damageType` 3) to 2 enemies at once (its selector's `_maxNum` 2).
 
-import { num, talentBb, skillRec, up, installAura, onHitBy } from '../shared/tier1.js';
+import { num, talentBb, skillRec, up, installAura, onHitBy, skillBbOf } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
 
@@ -39,13 +39,11 @@ export const S2_TARGETS = 2;
 /** The talents' aura period [추정·엔진: the client's talent abilities attach while she is on the field; re-selected often enough that a unit deployed later holds them at once]. */
 const AURA_IV = 0.2;
 const AIR = Object.freeze({ canHitFly: true });
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /** @type {KitFns} */
 export default {
   char_1037_amiya3: (_bb, chess) => {
-    const t0 = talentBb(chess, 0), b1 = bbOf(chess, S1), b2 = bbOf(chess, S2);
+    const t0 = talentBb(chess, 0), b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2);
     const hpUp = num(t0.max_hp), regen = num(t0.hp_recovery_per_sec_by_max_hp_ratio);
     const s1Grid = skillRec(chess, S1)?.rangeGrid ?? null;
     const uses = Math.max(1, Math.floor(num(b2.skill_max_trigger_time, 1)));

@@ -33,10 +33,11 @@ import { toLocal } from '../../../dir.js';
 import { hypot } from '../../../detmath.js';
 import { attachShot, lifeTurns, stopSteps, shotRadius } from '../../../projectiles.js';
 import { shotEnds } from '../../../../../shared/shotFlight.js';
+import { parseNum as num } from '../../../../../shared/values.js';
 import { shotEnd } from '../../../ai.js';
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
-/** @import { ChessRecord, TalentRecord } from '../../../../../shared/loadoutRecord.js' */
+/** @import { ChessRecord, TalentRecord, ModuleState } from '../../../../../shared/loadoutRecord.js' */
 /** @import { ChessDef } from '../../../simdata.js' */
 /** @import { HitEv, DamagedEv, DeployEv } from '../../support/index.js' */
 /** @import { Scheduled } from '../../../battle/hooks.js' */
@@ -93,8 +94,8 @@ import { shotEnd } from '../../../ai.js';
 // =================================================================================================================
 // shared helpers (named exports; content/index.js only merges the default export)
 
-/** Finite number or `d` (blackboard values may be strings). @param {unknown} v @param {number} [d] */
-export const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v) ? +v : d));
+/** Finite number or `d` (0); blackboard values may be strings. */
+export { num };
 
 /**
  * The record of a projectile its skill's prefab ability throws — its `speed` and muzzle `from` — in the piece's
@@ -108,7 +109,7 @@ export function thrownShot(def, charId, key) {
 }
 
 /** Named talent `i` (data index ≥ 0, in order) of a raw chess record. @param {KitChess} chess @param {number} i */
-function talentAt(chess, i) {
+export function talentAt(chess, i) {
   const list = (chess?.talents ?? []).filter((t) => t && t.index !== -1);
   return list[i] ?? null;
 }
@@ -128,9 +129,28 @@ export const traitBb = (chess) => chess?.trait?.bb ?? {};
 /** Elite module active (golden chess). @param {KitChess} chess */
 export const moduleOn = (chess) => !!(chess?.module && chess.module.active);
 
+/** The record's active module, or null. @param {KitChess} chess */
+export const activeModule = (chess) => (chess?.module?.active ? (chess.modules ?? []).find((m) => m && m.uniEquipId === /** @type {ModuleState} */ (chess.module).id) ?? null : null);
+/** A module trait that works 在集成战略中 only (ISW modules): nothing of it applies in this mode. @param {KitChess} chess */
+export const roguelikeOnly = (chess) => /集成战略/.test(String(chess?.trait?.moduleDesc ?? ''));
+/** First talent of a normalised token def holding `key` (token talents keep no index). @param {{ talents?: Array<{ bb?: Bb, description?: string, desc?: string } | null> } | null | undefined} def @param {string} key */
+export const tokTalent = (def, key) => (def?.talents ?? []).find((t) => t && t.bb && t.bb[key] != null) ?? null;
+/** A blackboard count: a whole number, at least 1. @param {unknown} v @param {number} d */
+export const count = (v, d) => Math.max(1, Math.floor(num(v, d)));
+
+/** A tag of a damage record. @param {{ tags?: unknown } | null | undefined} d @param {string} tag */
+export const tagged = (d, tag) => !!d && Array.isArray(d.tags) && d.tags.includes(tag);
+/** The unit's skill `id` is running. @param {Unit | null | undefined} u @param {string} id */
+export const skillOn = (u, id) => !!(u && u.skill && u.skill.id === id && u.skill.active);
+/** A 【术师】 operator (summons are never operators). @param {Unit | null | undefined} a */
+export const isCaster = (a) => !!a && a.kind === 'op' && a.def?.profession === 'CASTER';
+/** An elite or leader enemy (精英或领袖敌人). @param {Unit | null | undefined} e */
+export const isEliteEnemy = (e) => !!e && e.side === 'enemy' && (e.isBoss || e.def?.rank === 'ELITE' || e.def?.rank === 'BOSS');
+/** One of the 4 tiles next to `u` (相邻四格). @param {Unit} a @param {Unit} u */
+export const adjacent4 = (a, u) => Math.abs(a.tileR - u.tileR) + Math.abs(a.tileC - u.tileC) === 1;
 /** @param {Unit | null | undefined} u */
 export const up = (u) => !!u && u.alive && u.deployed;
-/** @param {Unit} u */
+/** Tile key of a unit's position (an enemy: its 判定中心), with no bounds check. @param {Unit} u */
 export const posKey = (u) => Math.round(u.y) * COLS + Math.round(u.x);
 /** Chebyshev tile distance between two units (a huge enemy: from the nearest tile it occupies — sim/body.js). @param {Unit} a @param {Unit} b */
 export const cheb = (a, b) => (b.hitArea ? bodyTileReach(b, Math.round(a.y), Math.round(a.x))
@@ -254,6 +274,18 @@ export function holdProtect(battle, target, value, duration, source = null) {
   if (value > 0) battle.applyStrongest(target, PROTECT, { duration, value, mods: protectMods, source });
 }
 
+/** Absolute tile keys of a grid (a 技能范围) at the unit's tile and facing: no 攻击距离 extension. @param {Unit} unit @param {Grid} grid */
+export const keysOf = (unit, grid) => absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
+/** The unit's own attack range: the live grid behind its rangeKeys, without the extra keys. @param {Unit} unit */
+export const ownRange = (unit) => new Set(keysOf(unit, unit.liveRangeGrid ?? unit.rangeGrid ?? [[0, 0]]));
+/** The enemies of the unit's range and the ones it blocks, in its target order (`_targetMotion` 3: air units too). @param {Battle} battle @param {Unit} unit */
+export function rangeFoes(battle, unit) {
+  const air = { canHitFly: true };
+  const pool = battle.enemiesInKeys(unit.rangeKeys, unit, air);
+  for (const e of battle.blockedTargets(unit, air)) if (!pool.includes(e)) pool.push(e);
+  sortEnemyTargets(battle, unit, pool, null);
+  return pool;
+}
 /**
  * Targetable enemies inside `grid` (relative to the unit; null ⇒ current range), best targets first. `own`: her own range
  * without any 攻击距离 extend instead (a selector whose AutoLoadBoxRange has `_extendable` off: battle.ownRangeKeys).

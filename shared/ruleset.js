@@ -29,6 +29,7 @@
 import { N_ } from './i18n.js';
 import { BOSS_HIT_LIMIT, LARGE_SEATS, isAscensionStep } from './constants.js';
 import { seasonFeature, seasonOpen } from './seasons.js';
+import { isObj, finite, numOr } from './values.js';
 
 /**
  * `note` = one line for players who do not know the rule (the switch's tooltip; `{n}` = the option's `noteN`).
@@ -261,8 +262,6 @@ function deepFreeze(o) {
   return o;
 }
 
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isIdStr = (/** @type {unknown} */ v) => typeof v === 'string' && v.length > 0 && v.length <= 64 && /^[A-Za-z0-9_\-.]+$/.test(v);
 /** @template {number | null} D @param {unknown} v @param {readonly number[]} range @param {D} dflt @returns {number | D} */
 const intIn = (v, range, dflt) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(range[1], Math.max(range[0], Math.round(v))) : dflt);
@@ -591,9 +590,7 @@ export function customOperators(chess, backups) {
     out.push({ charId: id, tier, name: typeof r.name === 'string' ? r.name : id, bonds: Array.isArray(r.bonds) ? r.bonds.filter((x) => typeof x === 'string') : [], avatar });
   };
   const shop = Object.values(isObj(chess) ? chess : {}).filter(isShopChess);
-  /** @param {unknown} v */
-  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-  shop.sort((x, y) => num(x.tier) - num(y.tier) || num(x.shopSortId) - num(y.shopSortId) || String(x.chessId).localeCompare(String(y.chessId)));
+  shop.sort((x, y) => finite(x.tier) - finite(y.tier) || finite(x.shopSortId) - finite(y.shopSortId) || String(x.chessId).localeCompare(String(y.chessId)));
   for (const c of shop) add(c.charId, /** @type {number} */ (c.tier), c);
   const diy = isObj(backups) && isObj(backups.diy) && isObj(backups.diy.operators) ? backups.diy.operators : {};
   for (const [id, r] of Object.entries(diy)) if (isObj(r)) add(id, null, r);
@@ -656,7 +653,6 @@ export function customRoundPlan(mode, n = null) {
   const lr = mode?.lastRound;
   const last = typeof lr === 'number' && Number.isInteger(lr) && lr > 0 ? lr : 14;
   const sp = new Set((Array.isArray(mode?.spRounds) ? mode.spRounds : []).filter(Number.isInteger));
-  const num = (/** @type {unknown} */ v) => (Number.isFinite(v) ? /** @type {number} */ (v) : 0);
   const want = Number.isInteger(n) ? /** @type {number} */ (n) : last;
   /** @type {(r: number) => 'normal'|'sp'|'boss'} */
   const kindOf = (r) => (r === last ? 'boss' : sp.has(r) ? 'sp' : 'normal');
@@ -665,7 +661,7 @@ export function customRoundPlan(mode, n = null) {
   if (want <= last) {
     const kept = Array.from({ length: last }, (_, i) => i + 1);
     const mid = (last + 1) / 2;
-    const key = (/** @type {number} */ r) => { const e = mode?.enemyScale?.[r]; return `${num(e?.kHp)}/${num(e?.kAtk)}`; };
+    const key = (/** @type {number} */ r) => { const e = mode?.enemyScale?.[r]; return `${finite(e?.kHp)}/${finite(e?.kAtk)}`; };
     while (kept.length > Math.max(1, want)) {
       const removable = kept.filter((r) => kindOf(r) === 'normal' && r !== 1);
       if (!removable.length) break;
@@ -950,7 +946,6 @@ export function customEnemyRows(mode, modes, effects, enemies, plan) {
   const baseMode = customBaseMode(mode, modes, enemies?.base);
   const buffs = enemyEffectBuffs(effects), supplyOf = enemySupplyBuff(effects);
   const set = isObj(enemies?.rounds) ? /** @type {Record<string, unknown>} */ (enemies.rounds) : {};
-  const num = (/** @type {unknown} */ v, /** @type {number} */ d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
   /** @type {EnemyFold} */
   let s = ENEMY_FOLD_START;
   let exact = true;
@@ -964,7 +959,7 @@ export function customEnemyRows(mode, modes, effects, enemies, plan) {
     if (fx != null || pr.kind === 'ext') exact = false;
     if (fx != null) s = enemyEffectStep(s, fx || null, buffs, supplyOf);
     else if (exact && isObj(row)) {
-      s = { ...ENEMY_FOLD_START, atk: num(row.atk, 1), hp: num(row.hp, 1), speed: num(row.speed, 1), supplyHp: num(row.supplyHp, 1), aspdAdd: num(row.aspdAdd, 0) };
+      s = { ...ENEMY_FOLD_START, atk: numOr(row.atk, 1), hp: numOr(row.hp, 1), speed: numOr(row.speed, 1), supplyHp: numOr(row.supplyHp, 1), aspdAdd: numOr(row.aspdAdd, 0) };
     } else for (const src of pr.fx) s = enemyEffectStep(s, baseMode?.enemyEffects?.[src] ?? null, buffs, supplyOf);
     return rowOf(s);
   };

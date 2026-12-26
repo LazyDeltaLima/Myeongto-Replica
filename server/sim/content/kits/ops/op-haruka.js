@@ -50,10 +50,10 @@
 //   invulnerable / untargetable one) and while it stays levitated takes atk_scale × her ATK arts damage per second (the
 //   first after 0.5 s, then every `interval` s; 持续伤害, not dodgeable; 无来源 at her last ATK once she left).
 
-import { num, up, traitBb, talentBb, skillRec, batMod, giveSp, protectMods } from '../shared/tier1.js';
+import { num, up, traitBb, talentBb, skillRec, batMod, giveSp, protectMods, skillBbOf, skillOn } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -74,12 +74,8 @@ const S2_RADIUS = 1.7;
 /** The 8 tiles around a unit and its own (夜啼彩羽's shield_s1 area; the holder itself is left out). */
 const X4 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]]);
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {number} r @param {number} c */
 const tileKey = (r, c) => r * COLS + c;
-/** @param {Unit | null | undefined} u @param {string} id */
-const skillOn = (u, id) => !!(u && u.skill && u.skill.id === id && u.skill.active);
 
 /** Allies that may get a bubble from `by` on tile keys `keys`: no bubble yet, not 孤立; the lowest HP share first. @param {Battle} battle @param {Unit} by @param {ReadonlySet<number>} keys @param {Unit | null} [except] */
 function bubbleCands(battle, by, keys, except = null) {
@@ -94,7 +90,7 @@ export default {
   char_4202_haruka: (bb, chess) => {
     const tb = traitBb(chess);
     const t1 = talentBb(chess, 0), t2 = talentBb(chess, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const atkTargets = Math.max(1, Math.floor(num(tb['attack@max_target'], 1)));
     const healTargets = Math.max(1, Math.floor(num(tb['attack@max_target_heal'], 1)));

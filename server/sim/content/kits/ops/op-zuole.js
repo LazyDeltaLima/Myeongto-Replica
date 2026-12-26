@@ -53,14 +53,14 @@
 //   at max_scale × max HP at each gain, lasting shield_duration s from the latest gain (PRTS "每次获取屏障时重置剩余持续
 //   时间为15s").
 
-import { num, talentBb, traitBb, up, onHitBy, onHitOn, giveSp, skillRec, holdProtect, PROTECT, PROTECT_TICK_HOLD, onDamagedOrVoid } from '../shared/tier1.js';
+import { num, talentBb, traitBb, up, onHitBy, onHitOn, giveSp, skillRec, holdProtect, PROTECT, PROTECT_TICK_HOLD, onDamagedOrVoid, skillBbOf } from '../shared/tier1.js';
 import { bbCap } from '../shared/bounds.js';
 import { absoluteRangeKeys, sortEnemyTargets } from '../../../targeting.js';
 import { isHpLoss } from '../../../damage.js';
 import { holdsUndying } from '../../items/battle.js';
 import { FATAL_PRIO } from '../../../constants.js';
 import { laterSpell, resolveHit } from '../../../ai.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Buff } from '../../../battle/status.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -83,7 +83,6 @@ const S2_BARRIER = 'skill:zuole:barrier2';
 const S3_BARRIER = 'skill:zuole:barrier3';
 const BERSERK = 'talent:zuole:berserk';
 
-const bbOf = (/** @type {KitChess} */ chess, /** @type {string} */ id) => skillRec(chess, id)?.bb ?? {};
 /** The barrier of his skill he holds (one skill per pick), or null. */
 const barrierOf = (/** @type {Unit} */ u) => /** @type {Buff | null} */ (u.findBuff(S2_BARRIER) || u.findBuff(S3_BARRIER));
 
@@ -92,7 +91,7 @@ export default {
   char_4121_zuole: (bb, chess) => {
     const tb = traitBb(chess);
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1), s3 = skillRec(chess, S3);
     const healValue = num(tb.value, 70);
     // SBL-X 庇护 (merged into the first talent's bb) — its state is shared with S2's reset

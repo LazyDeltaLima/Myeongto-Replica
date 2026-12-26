@@ -40,9 +40,7 @@ import { checkDiyPicks } from '../../../shared/protocol.js';
 import { diyRecord, diySlot, diyTokenOwner } from '../../../shared/diy.js';
 import { atPotential } from '../../../shared/potential.js';
 import { operatorOff, seasonFeature } from '../../../shared/seasons.js';
-
-const posIntOr = (/** @type {unknown} */ v, /** @type {number} */ d) => (Number.isInteger(v) && /** @type {number} */ (v) > 0 ? /** @type {number} */ (v) : d);
-const isObj = (/** @type {unknown} */ v) => !!v && typeof v === 'object' && !Array.isArray(v);
+import { posIntOr, isObj } from '../../../shared/values.js';
 
 /**
  * The copies of a player's slotted DIY pieces — the shared pool's copy interface (has / cap / left / take / give) for

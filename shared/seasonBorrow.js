@@ -30,6 +30,7 @@
 
 import { SEASONS, seasonOf } from './seasons.js';
 import { sanitizeCustom, customBanLimits, customOperators, CUSTOM_FIRST_HALF_STAGES } from './ruleset.js';
+import { isObj } from './values.js';
 
 /** The files a borrow changes. */
 export const BORROW_FILES = Object.freeze(['stages', 'enemies', 'factions', 'bosses', 'waves', 'effects']);
@@ -42,8 +43,6 @@ export const BORROW_FILES = Object.freeze(['stages', 'enemies', 'factions', 'bos
  */
 /** A season's files a borrow plan reads (a file absent: nothing of its kind is borrowed from or for it). @typedef {{ stages?: unknown, factions?: unknown, bosses?: unknown, effects?: unknown }} PlanFiles */
 
-/** @param {unknown} v @returns {v is Rec} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** `o[k]` when it is a plain object, else an empty one. @param {unknown} o @param {string} k @returns {Rec} */
 const sub = (o, k) => { const v = isObj(o) ? o[k] : null; return isObj(v) ? v : {}; };
 /** The strings of a list (anything else: none). @param {unknown} v @returns {string[]} */

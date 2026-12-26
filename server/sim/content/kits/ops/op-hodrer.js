@@ -51,9 +51,9 @@
 //   then on it takes attack@damage 无来源 true damage (NoSourceDamage PURE: damage.js periodicDamage, credited to him) every
 //   second of its own (triggerInterval 1 s from its mark) until the skill ends (a derived buff of the skill's).
 
-import { num, talentBb, talentGrid, moduleBb, traitBb, skillRec, statBuff, up, batMod, alliesInGridOf, holdProtect } from '../shared/tier1.js';
+import { num, talentBb, talentGrid, moduleBb, traitBb, statBuff, up, batMod, alliesInGridOf, holdProtect, skillBbOf } from '../shared/tier1.js';
 import { periodicDamage } from '../../../damage.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { BuffRec } from '../../bonds/shared.js' */
@@ -72,8 +72,6 @@ const SMOKE_IV = 1;
 /** The riders and 及锋而试 before the other `hit` handlers read the hit. */
 const T1_PRIORITY = 10;
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** Under a 晕眩 or 束缚 status (及锋而试: abnormal flags STUNNED / UNMOVABLE). @param {Unit} e */
 const held = (e) => /** @type {BuffRec[]} */ (e.buffs).some((b) => (b.status ?? b.key) === 'stun' || (b.status ?? b.key) === 'bind');
 /** The S3 burn of one 赫德雷 on an enemy (independentCharacterSource: one per source). @param {Unit} unit */
@@ -85,7 +83,7 @@ export default {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const hidden = moduleBb(chess);   // CRU-Y stage 3: stun (the first-hit stun on an enemy he blocks)
     const tb = traitBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     // hodrer_s[heal] (S1 / S3): HealViaMaxHpRatio and CreateEffect hodrer_skill_01_buff_01 on him — the heal's effect moment
     /** @param {Battle} battle @param {Unit} unit @param {number} ratio */
     const selfHeal = (battle, unit, ratio) => { if (ratio > 0) battle.heal(unit, unit, unit.s.maxHp * ratio, { self: true, moment: 'hodrer_s[heal]' }); };

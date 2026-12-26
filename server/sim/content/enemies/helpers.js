@@ -11,6 +11,7 @@ import { normShot, normMount } from '../../simdata.js';
 import { attachTurns, eventSteps, stopSteps } from '../../projectiles.js';
 import { interruptEnemyCast, stillCasts, enemyMode, multiHitTimes, timesOut, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
 import { boardOffset } from '../../../../shared/shotFlight.js';
+import { numOr as num } from '../../../../shared/values.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
 export { multiHitTimes };
@@ -169,9 +170,6 @@ function dispatch(b, e, name, c) {
   }
   return any;
 }
-
-/** @param {unknown} v @param {number} d @returns {number} */
-const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
 /** First finite talent value among keys. @param {AbState} ab @param {...string} keys @returns {number | undefined} */
 export function T(ab, ...keys) { for (const k of keys) { const v = ab.t[k]; if (typeof v === 'number' && Number.isFinite(v)) return v; } return undefined; }

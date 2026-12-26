@@ -64,11 +64,11 @@
 //   knock-out after the whole `fatal` step.
 // Statuses: none applied to enemies. Damage: arts normal attacks only.
 
-import { num, up, traitBb, moduleBb, talentBb, skillRec, holdProtect } from '../shared/tier1.js';
+import { num, up, traitBb, moduleBb, talentBb, holdProtect, skillBbOf } from '../shared/tier1.js';
 import { releaseSkillSummon } from '../../tokens.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { COLS, FATAL_PRIO, BUFF_PRIO } from '../../../constants.js';
-/** @import { KitFns, KitChess, KitSpec, Bb, Grid } from '../shared/tier1.js' */
+/** @import { KitFns, KitSpec, Bb, Grid } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -95,8 +95,6 @@ export const RHINE = Object.freeze(new Set([
   'char_1047_halo2', 'char_248_mgllan', 'char_1031_slent2', 'char_4212_nasti', 'char_4048_doroth', 'char_202_demkni',
 ]));
 
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 /** @param {number} r @param {number} c */
 const tileKey = (r, c) => r * COLS + c;
 /** An operator of the 莱茵生命 group (summons are no 干员). @param {Unit | null | undefined} a */
@@ -156,7 +154,7 @@ export default {
   char_1031_slent2: (bb, chess) => {
     const tb = traitBb(chess);
     const t1 = talentBb(chess, 0), t2 = talentBb(chess, 1), hidden = moduleBb(chess);
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const targets = Math.max(1, Math.floor(num(tb['attack@max_target'], 1)));
     const healAttack = Object.freeze({
       dmgType: 'heal', heal: targets > 1 ? { mode: 'multi', count: targets } : { mode: 'single' },

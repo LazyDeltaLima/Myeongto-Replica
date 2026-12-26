@@ -71,11 +71,11 @@
 //   tile for attack@atk_scale_current × ATK arts, each enemy at most every 0.6 s per current, and — while S3 runs
 //   (leizi2_s_3 ON_OUTPUT_MODIFIER, modifier key "leizi2") — with `prob` to 战栗 it not_combat s.
 
-import { num, talentBb, moduleBb, skillRec, batMod, up } from '../shared/tier1.js';
-import { absoluteRangeKeys, tileKeyOf } from '../../../targeting.js';
+import { num, talentBb, moduleBb, skillRec, batMod, up, skillBbOf, keysOf } from '../shared/tier1.js';
+import { tileKeyOf } from '../../../targeting.js';
 import { toLocal } from '../../../dir.js';
 import { COLS } from '../../../constants.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -127,9 +127,6 @@ const LIFTOFF_KEY = 'talent:leizi2:liftoff';
 const SKILL_UP_KEY = 'talent:leizi2:skillUp';
 const S2_ATK_KEY = 'skill:leizi2:thunderAtk';
 
-const bbOf = (/** @type {KitChess} */ chess, /** @type {string} */ id) => skillRec(chess, id)?.bb ?? {};
-/** Absolute tile keys of a grid at the unit's tile and facing. */
-const keysOf = (/** @type {Unit} */ unit, /** @type {readonly (readonly number[])[]} */ grid) => absoluteRangeKeys(grid, unit.tileR, unit.tileC, unit.dir, 0);
 /** A tile of the battle's field — the official map of a battle: no lightning falls on a stage tile beyond it. */
 const onField = (/** @type {Battle} */ battle, /** @type {number} */ k) => battle.grid.inRect(Math.floor(k / COLS), k % COLS);
 
@@ -176,7 +173,7 @@ export default {
   char_1043_leizi2: (bb, chess) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const hidden = moduleBb(chess);   // LIB-X: init_atk
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s1 = skillRec(chess, S1), s3 = skillRec(chess, S3);
     const skillUp = num(t0['atk_scale[skill_up]'], 1);
     const s2Grid = [[0, 0]];          // this unit's S2 range, rebuilt at every cast

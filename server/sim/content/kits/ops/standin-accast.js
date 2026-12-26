@@ -22,9 +22,9 @@
 // - Module SPC-X "攻击范围扩大": her range becomes the module's own grid (the 3×3 caster range + the tile [0,3]; shared
 //   tier5 moduleRangeUp), so the S3 burst covers it too; HP / ATK in the stats; T2 +20 % at level 3 (composed talents).
 
-import { num, talentBb, skillRec, statBuff, installAura, up, shotCollider } from '../shared/tier1.js';
+import { num, talentBb, statBuff, installAura, up, shotCollider, skillBbOf, isCaster, adjacent4 } from '../shared/tier1.js';
 import { moduleRangeUp } from '../shared/tier5.js';
-/** @import { KitFns, KitChess } from '../shared/tier1.js' */
+/** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillRuntime } from '../../../skills.js' */
@@ -39,13 +39,6 @@ const BASE_SHOT = 'projectile_char_accast', SKILL_SHOT = 'projectile_char_accast
 const AURA_IV = 0.25;
 const AURA_DUR = 0.4;
 const S2_KEY = 'accast:s2';
-
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
-/** A 【术师】 operator (summons are never 【术师】 operators). */
-const isCaster = (/** @type {Unit | null | undefined} */ a) => !!a && a.kind === 'op' && a.def?.profession === 'CASTER';
-/** One of the 4 tiles next to `u` (相邻四格). @param {Unit} a @param {Unit} u */
-const adjacent4 = (a, u) => Math.abs(a.tileR - u.tileR) + Math.abs(a.tileC - u.tileC) === 1;
 
 /** S2: ATK +v on every 【术师】 operator unless a stronger one from another source is on it. @param {Battle} battle @param {Unit} unit @param {number} v */
 function casterAtk(battle, unit, v) {
@@ -63,7 +56,7 @@ export default {
   char_612_accast: (bb, chess, def) => {
     const t0 = talentBb(chess, 0), t1 = talentBb(chess, 1);
     const tb = chess?.trait?.bb ?? {};
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     // each splash is her shot's circle as it is made: the fixed circles of projectile_char_accast (0.9) and
     // projectile_char_accast_skill (1.3) both take the attack's projectile_range (docs/rules/diy.md 「투사체 원의 반경」)
     const splash = (/** @type {Record<string, unknown>} */ b, /** @type {string} */ key) => shotCollider(def, key, b, 'attack@').radius;

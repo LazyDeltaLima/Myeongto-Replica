@@ -43,7 +43,7 @@
 //   ("获得20%的法术闪避"), refreshed every 0.2 s.
 // Medic: heals only (dmgType heal), ranged, no anti-air question; ground enemies target her normally (no 起飞 / 迷彩 / 隐匿).
 
-import { num, up, talentBb, moduleBb, skillRec } from '../shared/tier1.js';
+import { num, up, talentBb, moduleBb, skillRec, skillBbOf } from '../shared/tier1.js';
 import { rangeAura, grantBarrier } from '../shared/barrier.js';
 import { moduleRangeGrid } from '../../../../../shared/loadoutRecord.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
@@ -55,9 +55,6 @@ const S3 = 'skchr_cgbird_3';
 export const PHANTOM = 'token_10003_cgbird_bird';
 /** PRTS 转瞬即逝的幻影 备注 "幻影的持有上限为3个" (no blackboard key). */
 export const PHANTOM_HOLD_CAP = 3;
-
-/** @param {KitChess} chess @param {string} id */
-const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
 /**
  * RIN-X "攻击范围扩大": the picked module's own range grid (its range-only talent change, talentIndex −1), or null — the
@@ -84,7 +81,7 @@ export function phantomTalent(def) {
 /** @type {KitFns} */
 export default {
   char_179_cgbird: (bb, chess) => {
-    const b1 = bbOf(chess, S1), b2 = bbOf(chess, S2), b3 = bbOf(chess, S3);
+    const b1 = skillBbOf(chess, S1), b2 = skillBbOf(chess, S2), b3 = skillBbOf(chess, S3);
     const s2 = skillRec(chess, S2), s3 = skillRec(chess, S3);
     const t0 = talentBb(chess, 0);   // 白恶魔的庇护: magic_resistance (RIN-X stage 2+: heal_scale)
     const t1 = talentBb(chess, 1);   // 转瞬即逝的幻影: cnt (RIN-Y stage 2+: 3)
