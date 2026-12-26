@@ -153,8 +153,8 @@ const allUnits = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */
 const allTakers = (mods, who = takesBuff) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => eachTaker(battle, h, who, (u) => buffOps(battle, h, [u], mods(h.relic.values)));
 /**
  * Every operator (`who`: unit) of the holder gets `mods(values, n)`, n = `howMany(ops, battle, h)` of its board as the battle starts:
- * an operator knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13; 老蒲扇 and 突击协议-利刃: the official client
- * counts the squad once, before the battle).
+ * an operator knocked out later still counts (残弩-连珠: maintainer decision 2026-12-13; 老蒲扇: the official client counts
+ * the squad once, before the battle).
  * @param {(ops: readonly Unit[], battle: Battle, h: Holding) => number} howMany @param {(v: Values, n: number) => RelicMods} mods @param {(u: Unit) => boolean} [who]
  */
 const perOps = (howMany, mods, who = isOp) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
@@ -335,6 +335,16 @@ const onVoid = (battle, h, fn) => {
 };
 /** 绿叶菜罐头 / 叙拉古人的愤怒: final ATK, for the second the skill goes off. @param {Battle} battle @param {Holding} h */
 const skillAtk = (battle, h) => onSkill(battle, h, (u) => forAWhile(battle, h, u, { atkMul: 1 + h.relic.values.atkFinal }));
+/**
+ * 《拳经三问》 / 修习雷针: a step of `mods(values)` a cast, up to `values.max` — a buff of the operator's own, gone as it leaves the
+ * field (atk_up_on_skill_start[stacked], rogue_2_sp_recovery_up[stack]: ON_SKILL_START, STACK).
+ * @param {(v: Values) => Record<string, number>} mods
+ */
+const skillStack = (mods) => (/** @type {Battle} */ battle, /** @type {Holding} */ h) => {
+  const v = h.relic.values, key = `relic:${h.relic.id}`;
+  onSkill(battle, h, (u) => { battle.addBuff(u, { key, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: mods(v) }); });
+  battle.on('rejoin', ({ unit }) => { battle.removeBuff(unit, key); }); // (烛煌's fall ends it too: ClearAllBuffs)
+};
 /**
  * 黄金平原 / 第一法则: as a skill of an operator's ends (ON_SKILL_FINISH: an instant one as its cast is over), a forced gift —
  * whatever holds the SP recovery, a skill of any SP type (rogue_6_sp_skill_end: ModifySp with `_forceFlag`, `_spMask` ALL).
@@ -645,12 +655,6 @@ export const BATTLE_RELICS = Object.freeze({
   // 老蒲扇: the holder's active bonds, core and add-on alike, where the original counts the squad's different professions
   // (maintainer decision 2026-12-24: the bonds are what this mode's board is built on; docs/rules/sim.md 「임계의 유물」)
   rogue_1_relic_n11: perOps((_ops, battle, h) => activeBondIds(battle, h.playerId).length, (v, n) => ({ own: { atk: v.atk * n } })),
-  // 突击协议-利刃
-  rogue_1_relic_n18(battle, h) {
-    const bond = topCoreBond(battle, h.playerId);
-    const ops = bond ? bondMembers(battle, h.playerId, bond) : [];
-    buffOps(battle, h, ops, { own: { atk: h.relic.values.atk * ops.length } });
-  },
   rogue_1_relic_m10: randomOp((v) => ({ own: { atk: v.stat, hp: v.stat } })),
   // 凝冰砥石: 集成战略 doubles the drawn operator's Max HP, ATK, DEF, RES, block, initial SP and deployment cost (maintainer
   // decision 2026-12-26: all of it). The block and the SP are the operator's own, × (mul − 1) more; the cost is what its
@@ -661,7 +665,7 @@ export const BATTLE_RELICS = Object.freeze({
     if (!drawn) return;
     drawn.base.cost *= h.relic.values.mul;
     battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => {
-      if (unit === drawn && !move && unit.skill) unit.skill.gainSp(more * unit.skill.initSp, 'init');
+      if (unit === drawn && !move && unit.skill) unit.skill.gainSp(more * unit.skill.initSp, 'init', false, { noText: true });   // double_Initial_sp: _dontShowSpUI
     });
   },
   // the rounds since the pick: each had its battle
@@ -677,6 +681,17 @@ export const BATTLE_RELICS = Object.freeze({
     const [top] = [...playerOps(battle, h.playerId)].sort((a, b) => tierOf(b) - tierOf(a) || b.s.atk - a.s.atk || prof(a) - prof(b)
       || (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));
     if (top) buffOps(battle, h, [top], { own: { atk: stat, def: stat } });
+  },
+  // 艺影: the leftmost operator of the holder's board, the lowest of its column, where 集成战略 takes the leftmost card of the
+  // deployment bar (maintainer decision 2026-12-26). The board as its owner lays it out: the right half of a leaders' field
+  // is mirrored. The SP is a gift at every deployment, not forced (buff template modify_sp[start]); a 【移动】 goes on with
+  // the SP it has
+  rogue_5_relic_cardg_5(battle, h) {
+    const { atk, aspd, sp } = h.relic.values, side = h.player?.mirror ? -1 : 1;
+    const [first] = playerOps(battle, h.playerId).sort((a, b) => side * (a.homeC - b.homeC) || a.homeR - b.homeR);
+    if (!first) return;
+    buffOps(battle, h, [first], { own: { atk }, aspd });
+    battle.on('deploy', (/** @type {{ unit: Unit, move?: boolean }} */ { unit, move }) => { if (unit === first && !move) unit.skill?.gainSp(sp, 'relic'); });
   },
 
   // 虚实线团 / 不灭的火炬 / 岩角号 (rogue_3_createBuffInRange[atk]: ATK MULTIPLIER, one of each operator there) / 锈刃-遗世独立
@@ -762,19 +777,15 @@ export const BATTLE_RELICS = Object.freeze({
   },
   rogue_1_relic_q29: skillAtk, rogue_1_relic_q31: skillAtk,
   rogue_5_relic_legacy_144: dodgeAtk('dodgePhys'), rogue_5_relic_legacy_145: dodgeAtk('dodgeArts'),
-  // 《拳经三问》: a buff of the operator's own, gone as it leaves the field (atk_up_on_skill_start[stacked], STACK)
-  rogue_5_relic_fight_2(battle, h) {
-    const v = h.relic.values, key = `relic:${h.relic.id}`;
-    onSkill(battle, h, (u) => { battle.addBuff(u, { key, refresh: 'stack', stacks: 1, maxStacks: v.max, mods: directMods({ atk: v.atk }) }); });
-    battle.on('rejoin', ({ unit }) => { battle.removeBuff(unit, key); }); // (烛煌's fall ends it too: ClearAllBuffs)
-  },
+  rogue_5_relic_fight_2: skillStack((v) => directMods({ atk: v.atk })),
+  rogue_5_relic_fight_15: skillStack((v) => ({ spRecoveryFlat: v.sp })), // (SP_RECOVERY_PER_SEC, as 止痛片)
   // “撕咬的渴望”
   rogue_6_relic_fight_4: (battle, h) => onKnockOut(battle, h, (u) => forAWhile(battle, h, u, { aspd: h.relic.values.aspd })),
   // 渴血钳兽: a heal nobody gives, of the Max HP now, through 禁疗 and by what the operator's heals taken are worth
   // (rogue_6_char_kill_target[hp]: HealViaMaxHpRatio with `_ignoreHealFree`, its modifier event not skipped)
   rogue_6_relic_fight_6: (battle, h) => onKnockOut(battle, h, (u) => { battle.heal(null, u, u.s.maxHp * h.relic.values.heal, { self: true, ignoreHealFree: true }); }),
   rogue_6_relic_fight_27: skillEndSp, rogue_6_relic_fight_28: skillEndSp,
-  // 刻勋之手: the bond as 突击协议-利刃 takes it
+  // 刻勋之手: the active core bond with the most layers as the battle starts
   rogue_2_relic_fight_131(battle, h) {
     const v = h.relic.values, bond = topCoreBond(battle, h.playerId);
     const ops = bond ? bondMembers(battle, h.playerId, bond) : [];

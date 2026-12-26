@@ -1,4 +1,4 @@
-// test/match/ascension-relics-allies.test.js — the 32 临界 relics whose effect on the holder's operators is settled as a
+// test/match/ascension-relics-allies.test.js — the 33 临界 relics whose effect on the holder's operators is settled as a
 // battle starts (feat; server/sim/content/relics.js, docs/rules/sim.md 「임계의 유물」), in the battles a match builds: the
 // player's own field, a pair's leader field, the stats preview. The numbers are read from shared/ascensionRelics.js.
 import { test } from 'node:test';
@@ -6,14 +6,14 @@ import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { RANDOM_RELICS } from '../../server/sim/content/relics.js';
 import { cultivatedStats } from '../../shared/potential.js';
-import { activeBondIds, bondMembers, tierOf } from '../../server/sim/content/support/index.js';
+import { activeBondIds, tierOf } from '../../server/sim/content/support/index.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
 import { DATA, give, giveItem, legalTileFor } from './harness.js';
 import { atPrep, battleOf, everyone, hold, melee, modsOf, near, normalSpec, opsOf, ownOf, ranged } from './ascension-relics-board.js';
 
 const R1 = (x) => `rogue_1_relic_${x}`, R2 = (x) => `rogue_2_relic_fight_${x}`, R3 = (x) => `rogue_3_relic_${x}`;
 const DANCE = R1('m10'), WHETSTONE = R3('fight_8'), PACT = R2('158'), BLADE = 'rogue_4_relic_fight_20', NIGHT = R3('fight_6'),
-  REFORM = R1('q13'), REEF = R2('132'), CHARGE = R1('n18'), FAN = R1('n11'), SERPENT = 'rogue_6_relic_cargo_17', SOLVENT = 'chess_item_1_05_e_b';
+  REFORM = R1('q13'), REEF = R2('132'), PUPPET = 'rogue_5_relic_cardg_5', FAN = R1('n11'), SERPENT = 'rogue_6_relic_cargo_17', SOLVENT = 'chess_item_1_05_e_b';
 const V = (id) => ascensionRelic(id).values;
 const count = (ops, f) => ops.filter(f).length;
 /** relic → who has it and its modifiers, from its values and the board; an operator's own numbers are `…Mul`. */
@@ -119,23 +119,66 @@ test('老蒲扇: every active bond of the holder, core or add-on, whatever its l
   m.dispose();
 });
 
-test('突击协议-利刃: the operators of the active core bond with the most layers', () => {
+test('艺影: the leftmost operator of the board alone, the lowest of its column — ATK, ASPD, and SP at every deployment but a 【移动】', () => {
   const { m, ps } = atPrep();
-  hold(ps, CHARGE);
-  const spec = normalSpec(m, ps), bonds = Object.values(DATA.bonds);
-  const units = battleOf(spec).allyUnits.filter((u) => u.kind === 'op');
-  const sizes = (core) => bonds.filter((b) => !!b.isCore === core).map((b) => [b.bondId ?? b.id, count(units, (u) => (u.def.bonds ?? []).includes(b.bondId ?? b.id))]).filter(([, n]) => n > 0);
-  const core = sizes(true), addon = sizes(false);
-  assert.ok(core.length >= 2 && addon.length, 'two core bonds and another on the board');
-  const state = (layers) => ({ count: 9, active: true, tier: 1, layers });
-  const run = (bondsOf) => { const s = structuredClone(spec); s.players[0].bonds = bondsOf; const b = battleOf(s); return { b, mods: ownOf(b, ps) }; };
-  for (const [[top], [low]] of [[core[0], core[1]], [core[1], core[0]]]) {
-    const { b, mods } = run({ [low]: state(5), [top]: state(20), [addon[0][0]]: state(90) });
-    const members = bondMembers(b, ps.playerId, top);
-    assert.ok(members.length);
-    opsOf(b, ps).forEach((u, i) => (members.includes(u) ? near(mods[i].atkBaseMul, 1 + V(CHARGE).atk * members.length, top) : assert.equal(mods[i], null)));
+  const { atk, aspd, sp } = V(PUPPET);
+  /** The board laid out as `at` (row, column of each operator): who has the relic, and each one's SP as it is deployed. */
+  const run = (id, at) => {
+    hold(ps, ...(id ? [id] : []));
+    const spec = normalSpec(m, ps, { spawns: [] }), list = spec.players[0].units.filter((u) => u.kind !== 'token');
+    assert.equal(list.length, at.length);
+    at.forEach(([row, col], i) => Object.assign(list[i], { row, col }));
+    const b = battleOf(spec), got = new Map();
+    b.on('deploy', ({ unit: u }) => { if (u.kind === 'op') got.set(u, u.skill.spTotal); }, { priority: -1000 });
+    while (got.size < opsOf(b, ps).length && b.time < 20) b.step();
+    return { b, ops: opsOf(b, ps), got };
+  };
+  const free = [[12, 5], [11, 6], [10, 6], [9, 7], [12, 8]];
+  let gained = 0;
+  // two of the leftmost column, the lower one in every place of the list; the lowest of all stands further right
+  for (const k of [0, 3, 6]) {
+    const at = free.slice();
+    at.splice(k ? k - 1 : 0, 0, [11, 3]);
+    at.splice(k, 0, [10, 3]);
+    const plain = run(null, at), { b, ops, got } = run(PUPPET, at);
+    const first = ops.find((u) => u.homeR === 10 && u.homeC === 3);
+    assert.ok(first);
+    ops.forEach((u, i) => {
+      const own = ownOf(b, ps)[i], mods = modsOf(b, ps, PUPPET)[i], was = plain.got.get(plain.ops[i]);
+      if (u !== first) { assert.deepEqual([own, mods, got.get(u)], [null, null, was], `${u.homeR},${u.homeC}`); return; }
+      assert.deepEqual([own, mods], [{ atkBaseMul: 1 + atk }, { aspd }]);
+      const max = u.skill.spCost * u.skill.maxCharges, want = u.skill.kind === 'passive' || !(max > 0) ? was : Math.min(max, was + sp);
+      near(got.get(u), want, 'the SP it is deployed with');
+      if (want > was) gained++;
+    });
+    if (first.skill.kind === 'passive' || !(first.skill.spCost > 0)) continue;
+    const again = (move) => { first.skill.setSpTotal(0); b.emit('deploy', { unit: first, initial: false, ...(move ? { move } : {}) }); return first.skill.spTotal; };
+    const moved = again(true); // (what else a deployment gives it)
+    near(again(false), Math.min(first.skill.spCost * first.skill.maxCharges, moved + sp), 'a redeployment gives it, a 【移动】 does not');
+    assert.deepEqual(b.errors ?? [], []);
   }
-  assert.ok(run({ [addon[0][0]]: state(90) }).mods.every((x) => x === null), 'no core bond is active');
+  assert.ok(gained > 0, 'one with room for the SP was taken');
+  assert.ok(!RANDOM_RELICS.includes(PUPPET), 'who takes it is known before the battle: the stats preview shows it');
+  m.dispose();
+});
+
+test('艺影 on a leaders\' field of two: the left of each player\'s own board, the mirrored half\'s too', () => {
+  const { h, m } = atPrep({ mode: 'coop', humans: 2 });
+  h.drive(() => m.phase === 'PREP' && m.round === m.gd.bossRound);
+  const both = m.alivePlayers();
+  for (const p of both) hold(p, PUPPET);
+  h.drive(() => m.phase === 'FINAL_ASSAULT');
+  const spec = m.fields[0].spec, bt = battleOf(spec), sides = [];
+  for (const p of both) {
+    const ops = opsOf(bt, p), taken = ops.filter((_, i) => modsOf(bt, p, PUPPET)[i]);
+    assert.equal(taken.length, 1);
+    const board = [...p.board.entries()].map(([k, x]) => ({ at: k.split(',').map(Number), uid: x.uid })).filter((x) => ops.some((u) => u.uid === x.uid));
+    assert.ok(board.length >= 3);
+    const [first] = board.sort((x, y) => x.at[1] - y.at[1] || x.at[0] - y.at[0]);
+    assert.equal(taken[0].uid, first.uid, 'the board as its owner lays it out');
+    sides.push(!!bt.getPlayer(p.playerId).mirror);
+  }
+  assert.deepEqual(sides.sort(), [false, true], 'one half is mirrored');
   m.dispose();
 });
 

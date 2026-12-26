@@ -11,14 +11,14 @@ import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { atPrep, battleOf, hold, melee, near, normalSpec, opsOf } from './ascension-relics-board.js';
 
 const CAN = 'rogue_1_relic_q29', FURY = 'rogue_1_relic_q31', FIST = 'rogue_5_relic_fight_2', BITE = 'rogue_6_relic_fight_4',
-  PINCER = 'rogue_6_relic_fight_6', PRAIRIE = 'rogue_6_relic_fight_27', REGOLA = 'rogue_6_relic_fight_28',
+  NEEDLE = 'rogue_5_relic_fight_15', PINCER = 'rogue_6_relic_fight_6', PRAIRIE = 'rogue_6_relic_fight_27', REGOLA = 'rogue_6_relic_fight_28',
   MERIT = 'rogue_2_relic_fight_131', GRUDGES = 'rogue_6_relic_artifact_7', LYRE = 'rogue_5_relic_legacy_162',
   FROZEN = 'rogue_3_relic_fight_4', BLOOM = 'rogue_1_relic_q22', DOODLE = 'rogue_4_relic_fight_30',
   RULER = 'rogue_5_relic_legacy_144', HUNTER = 'rogue_5_relic_legacy_145';
 const V = (id) => ascensionRelic(id).values;
 const modOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}`)?.mods ?? null;
 const forOf = (u, id) => u.buffs.find((x) => x.key === `relic:${id}:for`)?.mods ?? null;
-const stepsOf = (u) => u.buffs.find((x) => x.key === `relic:${FIST}`)?.stacks ?? 0;
+const stepsOf = (u, id = FIST) => u.buffs.find((x) => x.key === `relic:${id}`)?.stacks ?? 0;
 /** The ATK after a dodge, one buff whichever relic gives it. */
 const dodgedOf = (u) => u.buffs.filter((x) => x.mods?.atkPct === V(RULER).atk).map((x) => x.mods);
 const castable = (u) => u.skill && !u.skill.noSkill && u.skill.kind !== 'passive';
@@ -131,6 +131,27 @@ test('《拳经三问》: a step a use of its own skill, up to its most, from no
   assert.equal(stepsOf(other), others);
   b.kill(u, null);
   assert.equal(stepsOf(u), 0, 'knocked out');
+  m.dispose();
+});
+
+test('修习雷针: SP recovery a use of its own skill, for a skill that recovers over time alone, up to its most, from none again once knocked out', () => {
+  const { m, ps } = atPrep();
+  const { b, ops } = fight(m, ps, [NEEDLE]);
+  const v = V(NEEDLE), u = ops.find((x) => castable(x) && x.skill.spType === 'time'), other = ops.find((x) => x !== u);
+  assert.ok(u && other);
+  const use = () => b.emit('skillCast', { unit: u, skill: u.skill, reason: 'x' }), others = stepsOf(other, NEEDLE);
+  b.removeBuff(u, `relic:${NEEDLE}`);
+  const rate = u.s.spRecovery;
+  assert.ok(Number.isFinite(rate));
+  for (let n = 1; n <= v.max + 2; n++) {
+    use();
+    assert.equal(stepsOf(u, NEEDLE), Math.min(n, v.max));
+    near(u.s.spRecovery - rate, v.sp * Math.min(n, v.max), `after ${n} uses`);
+  }
+  assert.equal(stepsOf(other, NEEDLE), others);
+  b.kill(u, null);
+  assert.equal(stepsOf(u, NEEDLE), 0, 'knocked out');
+  assert.deepEqual(b.errors ?? [], []);
   m.dispose();
 });
 

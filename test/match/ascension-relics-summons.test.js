@@ -239,16 +239,16 @@ test('活木甲: a 狼群 of the board that is still switching as the battle sta
 });
 
 test('the global buffs taken again (烛煌: Battle.rejoinGlobalBuffs): what starts with the buff starts over, what is once a battle does not', () => {
-  const FIST = 'rogue_5_relic_fight_2';
-  const { ps, b, done } = field([PILL, BROOCH, RIDGE, FIST]);
+  const FIST = 'rogue_5_relic_fight_2', NEEDLE = 'rogue_5_relic_fight_15';
+  const { ps, b, done } = field([PILL, BROOCH, RIDGE, FIST, NEEDLE]);
   const u = opsOf(b, ps)[0], of = (id) => u.buffs.find((x) => x.key === `relic:${id}`);
   b.emit('skillCast', { unit: u });
-  assert.ok(of(FIST));
+  assert.ok(of(FIST) && of(NEEDLE));
   of(PILL).shieldHits = of(BROOCH).shieldHits = 0;
   assert.ok(mod(u, RIDGE));
   b.rejoinGlobalBuffs(u);
   b.step();
-  assert.deepEqual([of(PILL).shieldHits, of(BROOCH).shieldHits, of(FIST)], [V(PILL).hits, 0, undefined]);
+  assert.deepEqual([of(PILL).shieldHits, of(BROOCH).shieldHits, of(FIST), of(NEEDLE)], [V(PILL).hits, 0, undefined, undefined]);
   near(mod(u, RIDGE)?.aspd ?? 0, V(RIDGE).aspd / V(RIDGE).t, '鸣脊兽: its first step again');
   done();
 });
