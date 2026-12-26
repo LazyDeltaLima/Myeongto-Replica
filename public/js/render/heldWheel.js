@@ -52,7 +52,6 @@ export function syncHeldWeapon(actor, view) {
   }
   const skin = actor._heldSkin;
   if (!skin) return;
-  if (view) tracked.add(view);
   const held = !(/** @type {number} */ (view?._boomOut) > 0);
   if (actor._held === held) return;
   actor._held = held;
@@ -65,16 +64,4 @@ export function syncHeldWeapon(actor, view) {
   // the skin change shows only after an update: a held pose (SpineActor.poseHeld — lying in the end of its Die clip when
   // the last flight lands) is updated and redrawn once more
   actor._applied = false;
-}
-
-/** @type {Set<HeldView>} */
-const tracked = new Set();   // the views with a held-projectile skin (heldStats)
-/** Dev / E2E: [{ id, out: flights out, held: skin on }] of the live views with a held projectile. */
-export function heldStats() {
-  const out = [];
-  for (const v of tracked) {
-    if (v.destroyed) { tracked.delete(v); continue; }
-    out.push({ id: v.id ?? null, out: v._boomOut || 0, held: v.actor?._held ?? null });
-  }
-  return out;
 }

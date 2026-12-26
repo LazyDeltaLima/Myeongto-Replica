@@ -7,7 +7,7 @@
 
 import { SHOT_HEIGHT, bodyZ } from './camera.js';
 import { fxSpec, tilesAround, wallTiles } from './kinds.js';
-import { clamp } from './limits.js';
+import { clamp } from '../util.js';
 
 /**
  * An fx anchored on a unit (extra.id) is drawn at that unit's rendered position while the event's own (x, y) is within

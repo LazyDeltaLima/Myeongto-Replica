@@ -6,10 +6,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  Camera, fitCamera, presetCamera, lerpCamera, pickTile, tileQuad, normRect, CAMERA_PRESETS, easeInOutCubic,
+  Camera, fitCamera, presetCamera, lerpCamera, pickTile, normRect, CAMERA_PRESETS, easeInOutCubic,
   OFFICIAL, OFFICIAL_PARAMS, officialCamera, parseCameraParam, threeCameraParams, syncThreeCamera, clearHud,
   SIDE_BY, flyRig, easeOutQuart,
 } from '../../public/js/render/projection.js';
+import { tileQuad } from '../helpers/tileQuad.js';
 import * as THREE from 'three';
 
 const near = (a, b, eps = 1e-6) => Math.abs(a - b) <= eps;

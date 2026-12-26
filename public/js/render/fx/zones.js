@@ -8,7 +8,8 @@
  * @typedef {{ tiles: number[][], tint: number, dur: number, t: number, warn: boolean }} TileFlash flashing tiles [[r, c]…]
  */
 
-import { NO_OPTS, clamp, easeOut } from './limits.js';
+import { NO_OPTS, easeOut } from './limits.js';
+import { clamp } from '../util.js';
 
 /** A zone lasting longer than this (real s) is a persistent area (炼金单元, fields): drawn dimmer than a skill's short burst. */
 export const ZONE_PERSIST = 3;

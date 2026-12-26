@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { layoutPen, penZones, thinPreview, penEntries, penSignature, parsePenRect, MAX_PREVIEW, PER_TILE, inPen } from '../../public/js/render/pen.js';
+import { layoutPen, penZones, thinPreview, penEntries, penSignature, parsePenRect, MAX_PREVIEW, PER_TILE, PEN_RECT } from '../../public/js/render/pen.js';
 import { bossPrepField, IDENTITY, mirrorDir, tilesToDisp } from '../../public/js/render/prepfield.js';
 import { bossFieldPlacement } from '../../server/match/finalAssault.js';
 
@@ -47,7 +47,7 @@ describe('enemy preview pen: layout', () => {
     assert.equal(pen.figures.length, 9);
     assert.equal(pen.total, 9);
     for (const f of pen.figures) {
-      assert.ok(inPen(f.row, f.col), `${f.row},${f.col}`);
+      assert.ok(f.row >= PEN_RECT.r0 && f.row <= PEN_RECT.r1 && f.col >= PEN_RECT.c0 && f.col <= PEN_RECT.c1, `${f.row},${f.col}`);
       assert.notEqual(f.row, 16);
       if (f.enemyKey === 'enemy_b') assert.ok(f.row >= 17, 'upper gate'); else assert.ok(f.row <= 15, 'lower gate');
       assert.ok(Math.abs(f.x - f.col) < 0.5 && Math.abs(f.y - f.row) < 0.5, 'stays on its tile');

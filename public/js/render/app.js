@@ -144,12 +144,13 @@ import { FxSystem, ensureDamageFonts } from './fx.js';
 import { createDragController, pieceTile, dragStandTile } from './drag.js';
 import { urlTexture } from './url-texture.js';
 import { backdropTextures, shadowTexture, refreshTierChips, refreshDownLabels, silhouetteTexture } from './textures.js';
-import { TILE_H, TIER_COLORS, COLORS, tileTop } from './style.js';
+import { TIER_COLORS, COLORS, tileTop } from './style.js';
 import { loadBoardArt } from './boardArt.js';
 import { ImpostorAtlas } from './impostor.js';
 import { ItemModels } from './item-models.js';
 import { loadBoard3d, webgl2Available } from './board3d/load.js';
 import { createRetry3d } from './app/retry3d.js';
+import { createWarnOnce } from './app/warn-once.js';
 import { noteRender } from '../diag.js';
 import { webgl2Missing } from '../gpu.js';
 import { BoardScene } from './board3d/scene.js';
@@ -356,6 +357,7 @@ export async function createFieldView(host, options = {}) {
   // Construction is synchronous until the complete view can own cancellation. If setup throws,
   // dispose only the resources acquired by this attempt, never another view's host contents.
   const setupCleanup = [];
+  const warnOnce = createWarnOnce();
   let destroyed = false;
   /** Made ahead behind another screen (park): no frames once its textures are up, the first-frame gate not started. */
   let parked = !!opts.parked;
@@ -2332,12 +2334,12 @@ export async function createFieldView(host, options = {}) {
     LATE.clear();
     interp.takeEvents(renderT, EVS, renderT - 1.5, LATE);
     for (const e of EVS) {
-      try { faceEvent(e, renderT, views); } catch { /* the facing never breaks the view */ }
+      try { faceEvent(e, renderT, views); } catch (err) { warnOnce('event facing', err, e); } // the facing never breaks the view
       // a swing starts the view's clip first: its effects take the clip group of the clip it chose (spine.js _nextAlt,
       // fxgame.js castGroup) and the swing's Default-clip flag (onSwing base)
       const viewFirst = e[0] === 'swing';
       if (viewFirst) handle(e, renderT);
-      try { fxGame.onEvent(e, views); } catch { /* local patch: official effects never break the view */ }
+      try { fxGame.onEvent(e, views); } catch (err) { warnOnce('event effect', err, e); } // official effects never break the view
       // a 盐坨子炮 breaks (the sim's 'cannon' `dead`): its model leaves the 3D board until the next battle
       if (e[1] === 'cannon' && /** @type {{ dead?: unknown } | null | undefined} */ (e[4])?.dead) { brokenCannons.add(`${Number(e[2])},${Number(e[3])}`); board3d?.setBrokenCannons(brokenCannons); }
       if (!viewFirst) handle(e, renderT);
@@ -2345,7 +2347,7 @@ export async function createFieldView(host, options = {}) {
   }
   /** @param {BattleEvent} e @param {number} renderT */
   function handle(e, renderT) {
-    try { handleEvent(/** @type {Ev} */ (e), renderT); } catch (err) { if (!(/** @type {typeof handleEvent & { warned?: boolean }} */ (handleEvent)).warned) { (/** @type {typeof handleEvent & { warned?: boolean }} */ (handleEvent)).warned = true; console.warn('[render] event failed', e, err); } }
+    try { handleEvent(/** @type {Ev} */ (e), renderT); } catch (err) { warnOnce('event', err, e); }
   }
 
   /** A 'skill' event on its view: the view's skill state and the procedural start (none over official effects). @param {AppView} v @param {BattleEvent} e */
@@ -2861,7 +2863,7 @@ export async function createFieldView(host, options = {}) {
       impostors.flush();
       lap('imp');
     } catch (err) {
-      if (!(/** @type {typeof frame & { warned?: boolean }} */ (frame)).warned) { (/** @type {typeof frame & { warned?: boolean }} */ (frame)).warned = true; console.error('[render] frame failed', err); }
+      warnOnce('frame', err);
     }
     for (const k of PARTS) parts[k] = parts[k] * 0.9 + lapMs[k] * 0.1;
   }
@@ -3332,6 +3334,7 @@ export async function createFieldView(host, options = {}) {
       destroyed = true;
       try { ro?.disconnect(); } catch { /* ignore */ }
       try { offAssets?.(); } catch { /* ignore */ }
+      try { offData?.(); } catch { /* ignore */ }
       offAuto();
       globalThis.document?.removeEventListener?.('visibilitychange', onVisible);
       removeInput();
@@ -3353,6 +3356,7 @@ export async function createFieldView(host, options = {}) {
       try { fxGame.destroy(); } catch { /* ignore */ } // local patch
       try { tiles.destroy(); } catch { /* ignore */ }
       try { impostors.destroy(); } catch { /* ignore */ }
+      try { itemModels.destroy(); } catch { /* ignore */ }
       listeners.clear();
       try { board3d?.destroy(); } catch { /* ignore */ }
       board3d = null;

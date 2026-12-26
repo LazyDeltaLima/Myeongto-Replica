@@ -17,6 +17,8 @@
 
 import { resolveUvTable } from './atlas.js';
 import { parseObj } from './obj.js';
+import { fetchJson, manifestUrl } from './fetch.js';
+import { isObj } from '../../../../shared/values.js';
 
 // beside this module, as fxgame.js / fxplayer.js import it: one three.js for the page, also under its versioned
 // /b/<tag>/r/ URLs (server/http/buildTag.js)
@@ -68,9 +70,6 @@ export function webgl2Available(allowSlow = false) {
   } catch { return false; }
 }
 
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-
 /** Manifest key → pack slot. @type {Readonly<Record<string, readonly [string, string]>>} */
 export const PACK_IMAGES = Object.freeze({
   D: ['map/autochess', 'TX_autochessi_D'],
@@ -106,13 +105,6 @@ let cachedFailed = false;
 /**
  * Does the local-art manifest list the board atlas? Reads the manifest only (no images): decides whether the
  * ~2 MB three.js build is worth downloading at all (most hosts have no local-client art → 2D board, no three).
- * @param {AssetStore | null | undefined} assets @param {{ retry?: boolean }} [opts]
- */
-export async function boardArtListed(assets, opts) {
-  return (await boardArtState(assets, opts)) === 'yes';
-}
-
-/**
  * 'yes' (the manifest lists the board atlas), 'no' (a manifest without it, or no asset store: this host has no board
  * art) or 'unknown' (the manifest could not be read — maybe a dropped request; `retry` asks for it again).
  * @param {AssetStore | null | undefined} assets @param {{ retry?: boolean }} [opts]
@@ -148,10 +140,6 @@ export async function loadBoard3d(assets, { retry = false, threeUrl = THREE_URL 
 async function fetchText(url) {
   try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.text() : null; } catch { return null; }
 }
-/** @param {string} url */
-async function fetchJson(url) {
-  try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; }
-}
 
 /**
  * Load the board pack through the asset store of public/js/assets.js (needs local(), localUrl(), image()). `retry`
@@ -168,8 +156,7 @@ export function loadBoardPack(assets, { retry = false } = {}) {
     if (!assets || typeof assets.local !== 'function' || typeof assets.localUrl !== 'function' || typeof assets.image !== 'function') return null;
     const manifest = await assets.local().catch(() => null);
     if (!isObj(manifest)) return null;
-    /** @param {string} g @param {string} n */
-    const url = (g, n) => { const u = assets.localUrl(g, n); return typeof u === 'string' && u ? encodeURI(u) : null; };
+    const url = manifestUrl(assets);
     const dUrl = url(...PACK_IMAGES.D);
     if (!dUrl) return null;
     /** @type {Record<string, HTMLImageElement>} */

@@ -11,7 +11,8 @@
  *   particle record (its sprite `sp` stays in its container)
  */
 
-import { MAX_PARTICLES, NO_OPTS, clamp } from './limits.js';
+import { MAX_PARTICLES, NO_OPTS } from './limits.js';
+import { clamp } from '../util.js';
 
 /** Particle cap multiplier per adaptive load level (render/app.js loadLevel). */
 const LOAD_PARTICLES = Object.freeze([1, 0.75, 0.55, 0.4]);

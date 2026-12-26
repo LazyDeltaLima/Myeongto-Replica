@@ -20,7 +20,8 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 
 const { GLYPHS, gearPath, GIcon } = await import('../../public/js/ui/gameComponents.js');
 const { hudBands, HUD_REM } = await import('../../public/js/ui/fieldHost.js');
-const { presetCamera, tileQuad } = await import('../../public/js/render/projection.js');
+const { presetCamera } = await import('../../public/js/render/projection.js');
+const { tileQuad } = await import('../helpers/tileQuad.js');
 
 // ---- 8: the gear ----------------------------------------------------------------------------------------------------
 

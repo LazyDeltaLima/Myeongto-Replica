@@ -38,3 +38,17 @@ test('createFieldView passes every optional wait through the deadline', () => {
   assert.deepEqual(direct, ['null'], 'besides waitStep, only the Pixi load (uncapped: the engine needs it) calls withTimeout');
   assert.match(body, /const waitStep = async \(name, p, ms\) => \{[^}]*\{ came = true; \}[^]*?\), ms, signal\);/);
 });
+
+test('view.destroy() lets go of everything a failed setup lets go of (docs/rules/render.md 「필드 뷰의 정리 목록」)', () => {
+  // createFieldView lists what it holds twice: `setupCleanup` (setup threw) and destroy() (the finished view). What only
+  // the first names stays alive with every ended field: a data store subscription kept each field view of the page.
+  const src = readFileSync(new URL('../../public/js/render/app.js', import.meta.url), 'utf8');
+  const destroy = /\n {4}destroy\(\) \{\n([\s\S]*?)\n {4}\},\n/.exec(src)?.[1] ?? '';
+  const pushed = [...src.matchAll(/setupCleanup\.push\((.*)\);/g)].map((m) => m[1]);
+  /** the name destroy() uses for the same thing */
+  const ALIAS = { disable3d: 'board3d' };
+  const names = pushed.flatMap((p) => (/^\w+$/.test(p) ? [p] : [...p.matchAll(/(\w+)(?:\)\))?(?:\?\.)?(?:\.?(?:destroy|clear|cancel|disconnect|removeEventListener))?(?:\?\.)?\(\)/g)].map((m) => m[1])))
+    .map((n) => ALIAS[n] ?? n);
+  assert.ok(['fxGame', 'offData', 'itemModels', 'removeInput', 'board3d'].every((n) => names.includes(n)), `read from setupCleanup: ${names}`);
+  assert.deepEqual(names.filter((n) => !new RegExp(`\\b${n}\\b`).test(destroy)), [], 'released by setupCleanup only: add it to view.destroy()');
+});

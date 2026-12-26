@@ -29,7 +29,7 @@
 //   each frame: fx.update(dtSeconds, camera);  if (fx.done) { scene.remove(fx.object); fx.dispose(); }
 
 import * as THREE from '../../vendor/three.module.js';
-import { effectTurn } from './fx/face.js';
+import { effectTurn, rootWait } from './fx/face.js';
 
 /**
  * The prefab records fx_extract.py writes (FxLibrary.load reads them as JSON), typed by the fields this file reads; a
@@ -3985,11 +3985,8 @@ export class FxInstance {
     const delays = opts.delays !== false;
     /** @type {FaceRec} */
     const f = def.face || {};
-    // the root's wait (effect seconds): FxDelay `_delayTime` ÷ the speed in game time = `_delayTime` here; `_delayToPlay`
-    // is game time (`_randomPlayDelay`: a random part of it)
-    /** @type {number} */
-    this.wait = delays ? (Number(f.fxDelay) > 0 ? Number(f.fxDelay) : 0)
-      + (Number(f.delay) > 0 ? (f.rnd ? Math.random() : 1) * Number(f.delay) * speed : 0) : 0;
+    /** @type {number} the root's wait (effect seconds) */
+    this.wait = delays ? rootWait(f, speed) : 0;
     if (this.wait > 0) unity.visible = false;
     // 2026-12-13 (official client ParticleEffect._CheckIfAlive, docs/rules/fx.md 「붙는 지점 크기·멈춤·끝 시간」): a root
     // ParticleEffect without `_maxLifetime` is taken back whole — clips, meshes, other branches with it — at the first check,

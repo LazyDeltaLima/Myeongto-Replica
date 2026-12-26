@@ -20,7 +20,8 @@ const read = (p) => readFileSync(path.join(ROOT, p), 'utf8');
 const { prepCameraFor, foldCamera, sideCamera, sideCameraOn, selectedTile, prepCamera, deployFoldsShop, sanitizeSettings, DEFAULT_SETTINGS } = await import('../../public/js/ui/gameLogic.js');
 const { seasonFeature } = await import('../../shared/seasons.js');
 const { hudBands, HUD_REM } = await import('../../public/js/ui/fieldHost.js');
-const { presetCamera, tileQuad } = await import('../../public/js/render/projection.js');
+const { presetCamera } = await import('../../public/js/render/projection.js');
+const { tileQuad } = await import('../helpers/tileQuad.js');
 
 const pl = (id, seat, alive = true) => ({ playerId: id, seat, alive });
 const pubAt = (round, players = [pl('a', 0), pl('b', 1)]) => ({ round, bossRound: 14, hiddenRound: 15, players });

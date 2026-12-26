@@ -2165,6 +2165,17 @@ iOS에서 그 경합이 얼마인지는 이 로그로 못 가른다 — 그래�
 - 같은 때 실패한 전투 시뮬 모듈은 앱이 이미 처리한다(`battle/runner.js`: 다음 전투 시작에 다시 불러옴 — 서버를 다시 켠 뒤 같은 페이지에서 불러와지는 것을 Windows Chrome에서 확인).
 - 재발 방지: 원인 제거 — `render/url-texture.js`, 다른 곳의 주소 꼴은 `eslint.config.js`가 막음(`test/render/url-texture.test.js`, 실제 판은 `test/ui/leftovers.e2e.test.js` 3).
 
+## 필드 뷰의 정리 목록 (2026-12-27)
+
+- `render/app.js createFieldView`는 놓아야 할 것을 두 번 적는다: 만들다 실패했을 때의 `setupCleanup`과 다 만든 뒤의 `view.destroy()`.
+  `destroy()`에 데이터 저장소 구독 해제(`offData`)와 `itemModels.destroy()`가 빠져 있어, 끝난 시뮬레이션의 필드 뷰가 페이지가 살아 있는
+  동안 저장소의 구독 목록에서 닿았다. 둘을 더했다. 한 목록으로 합치지 않은 이유: 뷰를 먼저 내리고 `fxGame`·`tiles`를 정리하는
+  지금 순서가 등록 순서의 역순과 다르다.
+  재발 방지: `test/render/mount-deadline.test.js`(`setupCleanup`에만 있는 이름을 찾는다).
+- 뷰가 삼키고 넘어가는 예외(이벤트의 그림·방향·이펙트, 한 프레임)는 `render/app/warn-once.js`가 필드 뷰마다 자리별 첫 번째만 콘솔과
+  오류 제보의 기록(`diag.js recordError`, 출처 `render`)에 남긴다. 전에는 이펙트(`fxGame.onEvent`)와 방향(`faceEvent`)의 예외가 어디에도
+  남지 않았다.
+
 ## 함정 (2026-11-14, 관리자 결정 「회귀 방지」)
 
 유닛·HUD·보드를 그리는 코드(`public/js/render/`)를 고치기 전에 읽는 목록. 쓰는 법은 `fx.md` 「함정」과 같다.

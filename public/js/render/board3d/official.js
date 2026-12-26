@@ -31,6 +31,9 @@
 // colorspace_fragment). Doing the maths in linear space instead made every product darker and more saturated (the
 // sand orange-brown and grimy, the _BlendColor tint far too strong) — docs/local/official-scenes.md.
 
+import { fetchJson, manifestUrl } from './fetch.js';
+import { isObj } from '../../../../shared/values.js';
+
 /**
  * @import { Three, ThreeObj, Uniforms } from './materials.js'
  * @import { Rect } from './layout.js'
@@ -41,13 +44,6 @@
  *   renderer
  */
 
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-
-/** @param {string} url */
-async function fetchJson(url) {
-  try { const r = await fetch(url, { cache: 'no-cache' }); return r.ok ? await r.json() : null; } catch { return null; }
-}
 // revalidated like scene.json: the server sends geom.bin with max-age, and a cached older buffer under a newer
 // scene.json puts its ranges out of bounds (unDzs RangeError) after a re-extract
 /** @param {string} url */
@@ -71,13 +67,6 @@ export const DEVICES_ID = 'devices';
 // (盐坨子炮 — 规程 m10's enemy-side cannons, trap_196_cnnon: no sim role, found by its key, layout.js DEVICE_KEY_KINDS)
 // (赘生甲壳 — 规程's 微核沉积者 leaves it where it falls, trap_156_dsshell: a battle device, scene.js _createOfficialDevice by its key)
 export const OFFICIAL_DEVICE = Object.freeze({ crate: 'trap_1105_accrate', platform: 'trap_1106_achplat', waterPlatform: 'trap_040_canoe', mound: 'trap_032_mound', cannon: 'trap_196_cnnon', shell: 'trap_156_dsshell' });
-
-/** Is an official scene listed for `stageId`? (manifest only) @param {any} assets @param {string | null | undefined} stageId */
-export function officialSceneListed(assets, stageId) {
-  if (!assets || typeof assets.localUrl !== 'function' || !stageId) return false;
-  const u = assets.localUrl(sceneGroup(stageId), 'scene');
-  return typeof u === 'string' && u.length > 0;
-}
 
 /**
  * Load scene.json + geom.bin + every texture the scene uses (cached per stage). Textures come from the manifest
@@ -123,8 +112,7 @@ async function loadSceneOnce(assets, stageId, retry) {
     if (!assets || typeof assets.localUrl !== 'function' || typeof assets.image !== 'function') return { data: null, missing: [] };
     let manifest = null;
     try { manifest = await assets.local?.(retry ? { retry: true } : undefined); } catch { manifest = null; }
-    /** @param {string} g @param {string} n */
-    const url = (g, n) => { const u = assets.localUrl(g, n); return typeof u === 'string' && u ? encodeURI(u) : null; };
+    const url = manifestUrl(assets);
     const g = sceneGroup(stageId);
     const sUrl = url(g, 'scene'), bUrl = url(g, 'geom');
     // not listed: no scene on this host — unless the manifest itself could not be read (then try again)

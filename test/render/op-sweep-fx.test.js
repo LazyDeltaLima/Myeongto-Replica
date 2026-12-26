@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { seasonPickList } from '../helpers/seasonPicks.js';
 import { skillModeIndex, SKILL_SUB_MODES } from '../../shared/skill-modes.js';
 import { attackTiming } from '../../server/sim/ai.js';
-import { startLead, playSpeed } from '../../public/js/render/fx/face.js';
+import { rootWait, playSpeed } from '../../public/js/render/fx/face.js';
 import { CAST_EVENT } from '../../public/js/render/fxmap.js';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 
@@ -102,7 +102,8 @@ function hidden(c, modes, swings) {
       const opt = modes.castOpt?.[m]?.[n];
       if (opt?.o !== 0 || opt.e === CAST_EVENT.SPELL_ON || opt.e === CAST_EVENT.SPELL_END) continue;   // not cut by the swing's end
       const f = faceOf(n);
-      const lead = startLead(f, playSpeed(f, 1, TIME_SCALE));
+      const speed = playSpeed(f, 1, TIME_SCALE);
+      const lead = rootWait(f, speed, () => 1) / speed;   // game seconds, its longest
       if (lead >= action) out.push(`${c.label} ${modes.modes[m]} ${n}: starts ${lead} s in, the swing lasts ${action.toFixed(3)} s`);
     }
   }

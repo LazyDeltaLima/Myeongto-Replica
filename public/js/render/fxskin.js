@@ -11,6 +11,8 @@
 //                        key: [its `_mainEffect` prefabs] }, missing }                      (fx_extract.py --skin-pairs / --skin-effects)
 // The battle never reads them: a skin is drawn only (the sim keeps the default model's clips and points).
 
+import { isObj } from '../../../shared/values.js';
+
 export const SKIN_FX = '/assets/local/fx/skin/';
 export const SKIN_EFFECTS_URL = `${SKIN_FX}skin-effects.json`;
 export const SKIN_POINTS_URL = `${SKIN_FX}skin-points.json`;
@@ -21,9 +23,6 @@ export const SKIN_POINTS_URL = `${SKIN_FX}skin-points.json`;
  * @typedef {{ owner?: unknown, effects?: unknown, projectiles?: SkinShotRow[] }} SkinFxRec
  * @typedef {{ skins?: Record<string, SkinFxRec | undefined>, files?: unknown, projectileEffects?: unknown, missing?: unknown }} SkinFxDoc
  */
-
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * The effect a unit drawn in skin `key` plays for effect `name` (its `_replaceEffectPairs`), else `name`.

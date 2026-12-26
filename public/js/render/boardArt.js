@@ -11,6 +11,8 @@
 // (board3d/load.js, which reads the manifest only) and this art share one download — also when the manifest lists
 // the WebP copy tools/local-extract writes and the table still names the PNG.
 
+import { isObj } from '../../../shared/values.js';
+
 /**
  * The members of the assets store (public/js/assets.js createAssets) this file reads.
  * @typedef {{ local: () => Promise<unknown>, localUrl?: (group: string, name: string) => string | null | undefined,
@@ -20,9 +22,6 @@
 
 /** @type {Promise<BoardArt | null> | null} */
 let cached = null;
-
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** The manifest group of the board textures (and of their crop table). */
 export const BOARD_GROUP = 'map/autochess';

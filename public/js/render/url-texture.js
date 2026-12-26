@@ -7,6 +7,8 @@
 // loads it again. `PIXI.Texture.from(canvas)` loads nothing and stays as it is; eslint.config.js refuses the address form
 // elsewhere under public/js.
 
+import { nowMs } from './util.js';
+
 /** A failed image is asked for again after this long, twice as long after each further failure (ms). */
 export const RETRY_MS = 5000;
 
@@ -34,7 +36,6 @@ export function urlTexture(P, url, onFail) {
 /** @typedef {{ tex: PIXI.Texture | null, fails: number, again: number }} Asked `again`: when a failed image may be asked for again */
 /** @type {Map<string, Asked>} */
 const asked = new Map();
-const nowMs = () => (globalThis.performance?.now?.() ?? Date.now());
 
 /**
  * The loaded texture of `url` (asked for once per page, again after a failure), or null while it is not there. Cheap

@@ -17,7 +17,7 @@
 
 import { PROJ } from '../style.js';
 import { SHOT_HEIGHT, bodyZ, feetZ, liftX } from './camera.js';
-import { clamp } from './limits.js';
+import { clamp } from '../util.js';
 import { projSpeed, enemyProjSpeed, opProjSpeed, opShot } from './speeds.js';
 import { shotOf } from './shotslow.js';
 import { UF } from '../../../../shared/constants.js';

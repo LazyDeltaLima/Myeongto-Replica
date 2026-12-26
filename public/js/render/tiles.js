@@ -30,9 +30,11 @@
 // units, FX and hit-testing use, so both layers agree on every height. No meshes, Graphics props or anim sprites
 // are built; switching back (WebGL context lost, art missing) rebuilds the 2D board.
 
-import { tileAtlas, fxAtlas, rng, groundTexture } from './textures.js';
+import { tileAtlas, fxAtlas, groundTexture } from './textures.js';
 import { GLYPH, TILEKEY_GLYPH, TILE_H, COLORS, ORIGINIUM, tileTop } from './style.js';
 import { parsePenRect, PEN_RECT } from './pen.js';
+import { ROWS, COLS, colsOf, hash2 } from './board3d/layout.js';
+import { rng } from './util.js';
 
 /**
  * @import { Camera, Projected } from './projection.js'
@@ -70,9 +72,6 @@ export const ROW_KEY = Object.freeze({ blocks: 0, devices: 0.01, surface: 0.02 }
 /** Gate / objective boxes (low tiles) of row `row`: after the row's blocks, before units standing in the box. */
 export const boxDepthKey = (/** @type {Camera} */ cam, /** @type {number} */ row) => -cam.depthOf(0, row + 0.45, 0) * 100;
 
-const ROWS = 19, COLS = 21;
-/** Columns of a parsed grid: 21, or 29 / 37 on the 8-player mode's wide 联防 field (shared/wideField.js widenStageData). */
-const colsOf = (/** @type {StageTile[][] | null | undefined} */ G) => G?.[0]?.length || COLS;
 const PLAYABLE_DIST = 2;         // margin tiles farther than this from a playable tile are not drawn
 const CLIFF_DEPTH = 0.62;        // how far the island's edge faces go down to the ground plane (tiles)
 /** Brightness of the board meshes (vertex colour above 1 lifts the mid-grey board art a little). */
@@ -197,9 +196,6 @@ export function parseStage(stage, band = [0, ROWS - 1], field = [0, 13]) {
   }
   return grid;
 }
-
-/** @param {number} r @param {number} c */
-const hash2 = (r, c) => ((r * 73856093) ^ (c * 19349663)) >>> 0;
 
 /** Stripe spacing (tiles, along x) of striped range highlights. */
 const STRIPE_STEP = 0.2;

@@ -26,6 +26,8 @@
 // reshuffles the pen.
 
 import { N_ } from '../../../shared/i18n.js';
+import { isObj } from '../../../shared/values.js';
+import { rng } from './util.js';
 
 /** The word under a figure a 临界 card touched, by its mark (penMarks); source strings for t(). */
 export const PEN_WORD = Object.freeze(/** @type {const} */ ({ add: N_('追加'), swap: N_('换入'), grant: N_('赋予') }));
@@ -52,21 +54,6 @@ const CLUSTER = Object.freeze([
  * @typedef {{ enemyKey: string, count: number, gate: string, t: number, fly: boolean, boss: boolean, elite: boolean,
  *   i: number, added: number, swapped: boolean, grant: string | null }} PenEntry
  */
-
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object';
-
-/** mulberry32 @param {number} seed */
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** @param {string} s */
 function hashStr(s) {
@@ -267,13 +254,5 @@ export function layoutPen(list, opts = {}) {
     };
   });
   return { figures, total, shown, sig };
-}
-
-/**
- * Whether a tile lies inside the pen rect (rows 14–18 × cols 7–13 by default).
- * @param {number} row @param {number} col @param {{ r0: number, r1: number, c0: number, c1: number }} [rect]
- */
-export function inPen(row, col, rect = PEN_RECT) {
-  return row >= rect.r0 && row <= rect.r1 && col >= rect.c0 && col <= rect.c1;
 }
 

@@ -7,7 +7,7 @@
 //   * a 'prep' camera on the boss rows (Final Assault prep) builds / draws / lights the boss field (viewKind);
 //   * device boxes follow the board layer (3D ⇄ 2D switch mid-battle: lost context) — switchableBox;
 //   * fitted (portrait) Final Assault prep camera frames the right half for the right-hand player;
-//   * three.js is only fetched when the local-art manifest lists the board atlas (boardArtListed).
+//   * three.js is only fetched when the local-art manifest lists the board atlas (boardArtState).
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ import { BoardScene, extendPlane, LIGHTING } from '../../public/js/render/board3
 import { AREAS, unionAreas, areaFor } from '../../public/js/render/board3d/layout.js';
 import { resolveUvTable } from '../../public/js/render/board3d/atlas.js';
 import { parseObj } from '../../public/js/render/board3d/obj.js';
-import { boardArtListed } from '../../public/js/render/board3d/load.js';
+import { boardArtState } from '../../public/js/render/board3d/load.js';
 import { presetCamera } from '../../public/js/render/projection.js';
 import { viewKind, switchableBox } from '../../public/js/render/app.js';
 
@@ -219,16 +219,16 @@ describe('render/app.js glue', () => {
 });
 
 describe('asset pack gate', () => {
-  test('boardArtListed: three.js is fetched only when the manifest lists the board atlas', async () => {
+  test('boardArtState: three.js is fetched only when the manifest lists the board atlas', async () => {
     const store = (groups, fail = false) => ({
       local: async () => { if (fail) throw new Error('offline'); return { groups }; },
       localUrl: (g, n) => groups?.[g]?.[n]?.path || null,
     });
-    assert.equal(await boardArtListed(store({ 'map/autochess': { TX_autochessi_D: { path: '/assets/local/map/autochess/TX_autochessi_D.png' } } })), true);
-    assert.equal(await boardArtListed(store({ 'map/autochess': {} })), false);
-    assert.equal(await boardArtListed(store(null)), false);
-    assert.equal(await boardArtListed(store({}, true)), false);
-    assert.equal(await boardArtListed(null), false);
-    assert.equal(await boardArtListed({ local: 1 }), false);
+    assert.equal(await boardArtState(store({ 'map/autochess': { TX_autochessi_D: { path: '/assets/local/map/autochess/TX_autochessi_D.png' } } })), 'yes');
+    assert.equal(await boardArtState(store({ 'map/autochess': {} })), 'no');
+    assert.equal(await boardArtState(store(null)), 'no');
+    assert.equal(await boardArtState(store({}, true)), 'unknown', 'the manifest could not be read: asked again later');
+    assert.equal(await boardArtState(null), 'no');
+    assert.equal(await boardArtState({ local: 1 }), 'no');
   });
 });

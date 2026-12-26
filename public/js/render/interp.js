@@ -44,6 +44,8 @@
 
 import { stateFx } from '../../../shared/protocol.js';
 import { ANIM, UF } from '../../../shared/constants.js';
+import { finite } from '../../../shared/values.js';
+import { clamp } from './util.js';
 
 /**
  * @typedef {number | string} UnitId
@@ -74,10 +76,6 @@ const redeployed = (a, b) => b[8] === ANIM.DEPLOY && a[8] !== ANIM.DEPLOY;
 const ELEMENT_KEYS = new Set(['neural', 'erosion', 'burn', 'apoptosis', 'rampage']);
 
 const MAX_EVENTS = 6000;
-/** @param {unknown} v @param {number} [d] @returns {number} */
-const finite = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/** @param {number} v @param {number} lo @param {number} hi */
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
  * Game time unit `id` starts moving between snapshot `a` and the newer `b` (interpolation and extrapolation share it):

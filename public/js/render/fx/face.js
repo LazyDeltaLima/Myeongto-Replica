@@ -148,16 +148,17 @@ export function playSpeed(face, speed = 1, timeScale = 1) {
 }
 
 /**
- * How long (game seconds) before anything of the effect shows when it plays at `speed` (playSpeed): the root FxDelay
- * (`FxDelay.OnEnable`: `_delayTime` ÷ the playback speed, set only with `_usePlaybackSpeed` —
- * `Effect.UpdatePlaybackSpeed`) plus `_delayToPlay` (`rnd`: up to it — its longest here).
- * @param {{ fxDelay?: unknown, delay?: unknown } | null | undefined} face
- * @param {unknown} [speed]
+ * How long (effect seconds: the clock of an effect playing at `speed`, playSpeed) before anything of the effect shows: the
+ * root FxDelay (`FxDelay.OnEnable`: `_delayTime` ÷ the playback speed in game time = `_delayTime` here) plus
+ * `_delayToPlay`, which is game time (`_randomPlayDelay`, `rnd`: a random part of it).
+ * @param {{ fxDelay?: unknown, delay?: unknown, rnd?: unknown } | null | undefined} face
+ * @param {number} [speed]
+ * @param {() => number} [random] what draws the part (1: its longest)
  */
-export function startLead(face, speed = 1) {
+export function rootWait(face, speed = 1, random = Math.random) {
   if (!face || typeof face !== 'object') return 0;
-  const s = Number(speed) > 0 ? Number(speed) : 1;
-  return (Number(face.fxDelay) > 0 ? Number(face.fxDelay) / s : 0) + (Number(face.delay) > 0 ? Number(face.delay) : 0);
+  return (Number(face.fxDelay) > 0 ? Number(face.fxDelay) : 0)
+    + (Number(face.delay) > 0 ? (face.rnd ? random() : 1) * Number(face.delay) * speed : 0);
 }
 
 /**

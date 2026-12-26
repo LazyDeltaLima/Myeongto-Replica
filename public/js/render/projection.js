@@ -49,6 +49,8 @@
 // the formula above, number for number.
 
 import { TILE_H } from './style.js';
+import { clamp } from './util.js';
+import { finite } from '../../../shared/values.js';
 
 export const DEG = Math.PI / 180;
 
@@ -205,11 +207,6 @@ export const CAMERA_PRESETS = Object.freeze({
 
 const EPS = 1e-6;
 const MIN_DEPTH = 0.05;
-
-/** @param {unknown} v @param {number} d @returns {number} */
-const finite = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
-/** @param {number} v @param {number} lo @param {number} hi */
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /**
  * Perspective camera. Mutable; call `update()` after changing fields directly (setters do it for you).
@@ -397,8 +394,6 @@ export function syncThreeCamera(cam, three, width, height, opts) {
 
 /** Ease for camera transitions. @param {number} t */
 export const easeInOutCubic = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-/** @param {number} t */
-export const easeOutCubic = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3));
 /** The official camera tweens (Ease 12, SIDE_BY). @param {number} t */
 export const easeOutQuart = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 4));
 
@@ -700,18 +695,4 @@ export function pickTile(cam, sx, sy, heightAt, levels = [0], rows = 19, cols = 
     if (h === 0 || Math.abs(th - h) < 1e-3) return { row, col, x: p.x, y: p.y };
   }
   return null;
-}
-
-/**
- * Screen-space quad (4 projected corners, counter-clockwise from near-left) of a tile top at height z.
- * @param {Camera} cam @param {number} row @param {number} col @param {number} [z] @param {number} [inset]
- */
-export function tileQuad(cam, row, col, z = 0, inset = 0) {
-  const a = 0.5 - inset;
-  return [
-    cam.project(col - a, row - a, z, { x: 0, y: 0, s: 0, depth: 0 }),
-    cam.project(col + a, row - a, z, { x: 0, y: 0, s: 0, depth: 0 }),
-    cam.project(col + a, row + a, z, { x: 0, y: 0, s: 0, depth: 0 }),
-    cam.project(col - a, row + a, z, { x: 0, y: 0, s: 0, depth: 0 }),
-  ];
 }

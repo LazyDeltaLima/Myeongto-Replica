@@ -75,15 +75,13 @@
 
 import { loadPoints } from './fxpoints.js'; // the model's head point (the stored-charge mark)
 import { loadedTexture as texOf, textureFailed } from './url-texture.js';
+import { clamp, nowMs } from './util.js';
 
 /**
  * The view's asset store, by the members read here (render/assets.js): a local client sprite's url, a web manifest one.
  * @typedef {{ localUrl?: (group: string, name: string | null) => string | null | undefined,
  *   ui?: (key: string) => string | null | undefined } | null | undefined} HudAssets
  */
-
-/** @type {(v: number, lo: number, hi: number) => number} */
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 
 /** Reference canvas of the battle HUD (CSS px per unit = min(w / W, h / H)). */
 export const HUD_REF = Object.freeze({ w: 1920, h: 1080 });
@@ -984,7 +982,6 @@ function epTextures(P, assets, side) {
 export const EP_WAIT_MS = 3000;
 /** @type {Map<string, number>} */
 const _texAsked = new Map();        // url → when it was first asked for (performance.now)
-const nowMs = () => (globalThis.performance?.now?.() ?? Date.now());
 
 /**
  * One sprite's load state: 'ready' | 'loading' | 'none' (no url, failed, or loading past EP_WAIT_MS).

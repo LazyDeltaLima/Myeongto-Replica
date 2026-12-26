@@ -16,7 +16,8 @@
 
 import { DMG_STYLE, HIT_TINT, dmgStyleKey } from '../style.js';
 import { camKey } from './camera.js';
-import { clamp, easeOut } from './limits.js';
+import { easeOut } from './limits.js';
+import { clamp } from '../util.js';
 import { OfficialNumbers } from '../num-official.js'; // local patch: the client's damage / heal numbers
 import { numberStyle } from '../number-style.js'; // local patch: 官方 / 全部 (settings)
 

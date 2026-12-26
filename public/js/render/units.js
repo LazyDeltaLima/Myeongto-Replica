@@ -86,12 +86,11 @@ import { faceWay, WALK_WAY_SQ, WALK_LR_MIN } from '../../../shared/faceTurn.js';
 import { aglGlideBack } from '../../../shared/aglnaGlide.js'; // 予愿安洁莉娜 S2's glide: when her model is back
 import { syncHeldWeapon } from './heldWheel.js'; // local patch: a 回环射手's boomerang in her hand (Spine skin 'Bullet')
 import { loadPlaces, modelPlace, placesVersion, GRAPHIC_TILT } from './fxpoints.js'; // a model's place and shadow in its battle prefab
+import { clamp, nowMs } from './util.js';
 import { TILE_STEALTH_FX } from './fxstatus.js'; // a tile's 隐匿 effect leaves the model's colour
 import { HomeMark, HOME_MARK } from './home-mark.js'; // a dragged piece's greyed, outlined picture left on its tile
 import { ElementRing, epRingState, AllyBars, EnemyBars, giantBossOf, hudUnit, uiWorldPx, hudAnchorY, HUD_ANCHOR, prepChip, PREP_CHIP, PREP_TOKEN, tokenCountPlate, EquipBar, equipTextures, RespawnHud, respawnTextures, shieldedBar, SkillMark, HunterBar } from './hud-bars.js'; // local patch: official battle HUD
 
-/** @type {(v: number, lo: number, hi: number) => number} */
-const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
 loadPlaces(); // the per-unit model places (fxpoints.js); views built before it arrives re-read it
 const DIRS = ['UP', 'RIGHT', 'DOWN', 'LEFT'];
 /** Deploy direction of an ally from a UnitInfo / piece: `dir` (any case), else the legacy `facing` sign. @param {{ dir?: unknown, facing?: unknown } | null | undefined} info @returns {string} */
@@ -189,7 +188,6 @@ export function refreshCountTexts() {
     try { t.updateText(false); } catch { /* keep the old glyphs */ }
   }
 }
-const nowMs = () => (globalThis.performance ? globalThis.performance.now() : Date.now());
 /**
  * local patch (official deploy, maintainer's notes 2026-10-07): an allied unit with a Spine model
  * drops in by its own Start clip (103 of 143 operator skeletons fall from 0.6–7 body heights, landing at ~0.2 s) — no

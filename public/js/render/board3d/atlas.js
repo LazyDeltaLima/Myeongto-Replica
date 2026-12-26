@@ -16,6 +16,8 @@
 // (512² each), ribbed side panels (gold / grey), the hazard-framed glass hatch, the ▲▼ lift plate, grille slats,
 // dark machinery hatch, gold ring hatch (objective), orange crate panels.
 
+import { isObj } from '../../../../shared/values.js';
+
 /** @type {Readonly<Record<string, Readonly<{ w: number, h: number }>>>} */
 export const SOURCES = Object.freeze({
   D: Object.freeze({ w: 2048, h: 2048 }),
@@ -75,9 +77,6 @@ export const SURFACES = Object.freeze({
  * @typedef {{ src: string, rect: readonly number[], rot?: number, flipX?: boolean, tint?: string }} Surface an atlas region
  * @typedef {Record<string, Surface>} UvTable surface name → region (resolveUvTable)
  */
-
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 /** Validate one surface record (from tiles.json) → a clean record or null. @param {unknown} v @returns {Surface | null} */
 export function cleanSurface(v) {

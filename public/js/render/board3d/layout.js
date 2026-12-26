@@ -28,7 +28,7 @@
 // the striped hatch. The Final Assault benches (rows 0–1) are dark-rimmed plates with a 2×2 grid of light panels. The island ("drawn" tiles: content + the forbidden ring around it) stands on
 // panelled cliff faces; beyond it the official background plane shows through (scene.js).
 
-import { SURFACES, surfaceUV, sideRect, tintRgb } from './atlas.js';
+import { SURFACES, surfaceUV, sideRect } from './atlas.js';
 import { GLYPH, TILEKEY_GLYPH, TILE_H, tileTop } from '../style.js';
 import { parsePenRect, PEN_RECT } from '../pen.js';
 
@@ -89,8 +89,8 @@ export function unionAreas(...sets) {
   for (const s of sets) for (const a of s || []) { const k = `${a.r0},${a.r1},${a.c0},${a.c1}`; if (!seen.has(k)) { seen.add(k); out.push(a); } }
   return out;
 }
-/** @param {number} r @param {number} c */
-const hash2 = (r, c) => ((r * 73856093) ^ (c * 19349663)) >>> 0;
+/** A tile's own number (which of its variants it draws). @param {number} r @param {number} c */
+export const hash2 = (r, c) => ((r * 73856093) ^ (c * 19349663)) >>> 0;
 
 // ---- geometry accumulator ----------------------------------------------------------------------------------
 
@@ -290,8 +290,6 @@ export function sideCorners(dir, x0, x1, y0, y1, zb, zt) {
   }
 }
 
-/** @param {Vec} a @param {Vec} b */
-const mul = (a, b) => [a[0] * b[0], a[1] * b[1], a[2] * b[2]];
 /** @param {Vec} a @param {number} k */
 const scl = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
 
@@ -302,7 +300,7 @@ const scl = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
  * @param {readonly number[]} ao @param {Vec} tint
  */
 function bevelTop(g, uvTable, t, zt, inset, drop, ao, tint) {
-  const x0 = t.c - 0.5, x1 = t.c + 0.5, y0 = t.r - 0.5, y1 = t.r + 0.5;
+  const x0 = t.c - 0.5, y0 = t.r - 0.5;
   const surf = uvTable[/** @type {string} */ (t.surf)] || uvTable.concrete;
   const uv = surfaceUV({ ...surf, rot: ((/** @type {number} */ (surf.rot) | 0) + (/** @type {number} */ (t.rot) | 0)) % 360, flipX: !!surf.flipX !== !!t.flipX });
   const b = inset, zo = zt - drop;

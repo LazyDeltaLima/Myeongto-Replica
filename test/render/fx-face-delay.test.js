@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { faceTurn, effectTurn, EFFECT_DIRECTION, playSpeed, startLead, parseDir } from '../../public/js/render/fx/face.js';
+import { faceTurn, effectTurn, EFFECT_DIRECTION, playSpeed, rootWait, parseDir } from '../../public/js/render/fx/face.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = readFileSync(path.join(ROOT, 'public/js/render/fxgame.js'), 'utf8');
@@ -53,9 +53,14 @@ test('playSpeed: _usePlaybackSpeed 0 = 1.0; capped at _limitedPlaybackSpeed ÷ t
   assert.equal(playSpeed({ rot: 1 }, 1.6, 2), 1, 'never faster than ×2 on screen');
   assert.equal(playSpeed({ rot: 1, limit: -1 }, 1.6, 2), 1.6);
   assert.equal(playSpeed({ rot: 1, limit: 4 }, 3, 2), 2);
-  assert.ok(Math.abs(startLead({ fxDelay: 0.3 }, 1.5) - 0.2) < 1e-9, 'FxDelay ÷ the playback speed');
-  assert.equal(startLead({ delay: 0.6 }, 2), 0.6, '_delayToPlay is game time');
-  assert.equal(startLead(null, 1), 0);
+});
+
+test('rootWait: the root FxDelay in effect time, _delayToPlay in game time, _randomPlayDelay a part of it', () => {
+  assert.equal(rootWait({ fxDelay: 0.3 }, 1.5), 0.3, 'FxDelay ÷ the playback speed in game time');
+  assert.equal(rootWait({ delay: 0.6 }, 2), 1.2, '_delayToPlay: 0.6 game s at ×2');
+  assert.equal(rootWait({ delay: 0.6, rnd: 1 }, 2, () => 0.25), 0.3);
+  assert.equal(rootWait({ delay: 0.6 }, 2, () => assert.fail('no draw without `rnd`')), 1.2);
+  assert.equal(rootWait(null, 1), 0);
 });
 
 async function three() {
@@ -143,7 +148,7 @@ test('텍사스 디 오메르토사 S2: her two cast effects show 0.17 / 0.30 s 
       assert.equal(inst.unity.visible, false, `${name}: not yet at ${(delay / speed - 0.01).toFixed(3)} s`);
       inst.update(at(0.02));
       assert.equal(inst.unity.visible, true, `${name}: shown at ${(delay / speed + 0.01).toFixed(3)} s`);
-      assert.equal(startLead(def.face, speed), delay / speed);
+      assert.equal(rootWait(def.face, speed) / speed, delay / speed);
       // FLIP_TWO_SIDE facing left: its rotation_y is turned, the effect is not mirrored
       assert.equal(inst.unity.scale.x, 1);
       assert.equal(inst.nodes[def.nodes.findIndex((n) => n.name === 'rotation_y')].rotation.y, Math.PI);

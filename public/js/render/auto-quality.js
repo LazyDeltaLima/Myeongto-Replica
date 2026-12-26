@@ -5,7 +5,6 @@
 // 품질」); the step trades a little sharpness for less GPU work. The level in effect is kept for the page's lifetime,
 // so the next match starts where the last one ended, and the settings row shows it (「当前：中」).
 
-export const AUTO_LEVELS = Object.freeze(['high', 'medium']);
 /**
  * Seconds of load level 3 before stepping down; seconds of calm before stepping up, doubled by every step down after
  * the first (a device that heats again soon waits longer: each step re-allocates the canvases, a visible hitch), at

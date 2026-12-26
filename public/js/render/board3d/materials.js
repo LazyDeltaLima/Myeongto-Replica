@@ -437,18 +437,3 @@ export function dashTexture(THREE) {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-
-/** Soft radial falloff texture (contact shadow of the island on the background, glow cards). @param {Three} THREE @param {number} [size] */
-export function softTexture(THREE, size = 64) {
-  if (typeof document === 'undefined') return null;
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = /** @type {CanvasRenderingContext2D} */ (c.getContext('2d'));
-  const grad = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, 'rgba(255,255,255,1)'); grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}

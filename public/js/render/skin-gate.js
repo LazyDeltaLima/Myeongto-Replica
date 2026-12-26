@@ -23,6 +23,8 @@
 //   gate.model(info, base) → { key, front, back|null } | null   base(back) = the default entry of that side (the fallback);
 //                                          key = the skin key drawn (the effect layer reads that skin's points and effects by it)
 
+import { isObj } from '../../../shared/values.js';
+
 /**
  * The two lists as loaded (each read field by field), and once checked (`skins` a record in both).
  * @typedef {{ models?: { skins?: unknown } | null, list?: { skins?: unknown } | null }} SkinLoaded
@@ -31,8 +33,6 @@
  * @typedef {{ skin?: unknown, side?: unknown, ownerId?: unknown, mine?: unknown, spine?: unknown, defId?: unknown }} SkinInfo
  */
 
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 /** @param {unknown} v */
 const str = (v) => (typeof v === 'string' && v ? v : null);
 

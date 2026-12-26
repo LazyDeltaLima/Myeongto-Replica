@@ -14,6 +14,7 @@
 
 import { statusIconKey, ORIGINIUM, linearToSrgb255 } from './style.js';
 import { watchCanvas } from '../diag.js';
+import { rng } from './util.js';
 
 const PIXI = () => globalThis.PIXI;
 
@@ -42,20 +43,6 @@ export function makeCanvas(w, h) {
   return c;
 }
 
-/** Deterministic PRNG (mulberry32). @param {number} seed @returns {Rng} */
-export function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** @type {(r: number, g: number, b: number, a: number) => string} */
-const rgba = (r, g, b, a) => `rgba(${r | 0},${g | 0},${b | 0},${a})`;
 
 // =============================================================================================================
 // Tile materials
@@ -998,7 +985,7 @@ export function fxAtlas() {
   const canvas = makeCanvas(FX_W, FX_H);
   const ctx = /** @type {CanvasRenderingContext2D} */ (canvas.getContext('2d'));
   const { frames } = fxFrames();
-  for (const [name, [x, y, w, h, draw]] of Object.entries(FX_DRAW)) {
+  for (const [x, y, w, h, draw] of Object.values(FX_DRAW)) {
     ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
     try { draw(ctx, x, y, w, h); } catch { /* keep blank */ }
     ctx.restore();
