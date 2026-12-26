@@ -35,7 +35,7 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(cells, [
     [[1, 2, 8], [3, 1, 1], [1, 3, 2]],
     [[1, 3, 8], [1, 2, 2], [1, 0, 1]],
-    [[2, 2, 7], [1, 1, 2], [1, 0, 1]],
+    [[2, 2, 7], [1, 1, 2], [1, 1, 1]],
   ]);
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));
   for (const c of ENEMY_CARDS) {
@@ -54,6 +54,8 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
   const gd = new GameData(DATA, 'mode_single_abyss');
   const seen = new Set(), dealt = new Set();
   let noDelay = 0, typed = 0, hits = 0;
+  /** the grade 3 and the grade 2 card dealt together over a 频次 round of the third pick */
+  const pairs = new Set();
   // over a 频次 round: 增援 (the third pick's plays a smaller share there instead, maintainer decision 2026-12-26), the dodge of the normal enemies too, 隐匿 (maintainer decision 2026-12-25) and 迟滞
   const notOverHits = ENEMY_CARDS.filter((c) => /_(count|dodge_all|stealth|delay)$/.test(c.id) && c.id !== 'asc3_3_count');
   assert.equal(notOverHits.length, 15);
@@ -75,7 +77,7 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
       }
       const rounds = Array.from({ length: span.to - span.round + 1 }, (_, i) => span.round + i);
       const byHits = rounds.some((r) => setup.typeSlots[r - 1] === 'TIMES');
-      if (byHits) { hits++; assert.ok(!pool.some((c) => notOverHits.includes(c)), `seed ${seed} pick ${pick}: a 频次 round`); if (pick === 3) assert.equal(cards[2].id, 'asc3_3_count', `seed ${seed}: the grade 3 card left`); }
+      if (byHits) { hits++; assert.ok(!pool.some((c) => notOverHits.includes(c)), `seed ${seed} pick ${pick}: a 频次 round`); if (pick === 3) pairs.add(`${cards[2].id} + ${cards[1].id}`); }
       else assert.ok(pool.some((c) => c.id.endsWith('_dodge_all')), `seed ${seed} pick ${pick}: no 频次 round`);
       const slow = !rounds.some((r) => setup.typeSlots[r - 1] === 'TIMES' || setup.picks[r]?.elite === 'enemy_1042_frostd');
       if (!slow) noDelay++;
@@ -84,7 +86,8 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
   }
   assert.ok(noDelay > 1000 && typed > 1000 && hits > 1000, `the filters ran (${noDelay}, ${typed}, ${hits})`);
   assert.deepEqual(ENEMY_CARDS.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card can come up');
-  assert.equal(dealt.size, 6 + 4 + 4, 'every deal of the axes comes up (the second and the third pick have four)');
+  assert.equal(dealt.size, 6 + 4 + 6, 'every deal of the axes comes up (the second pick has four)');
+  assert.deepEqual([...pairs].sort(), ['asc3_3_breadwinner_add + asc3_2_upgrade', 'asc3_3_count + asc3_2_sentinel_swap'], 'over a 频次 round of the third pick');
 });
 
 test('solo: the prep of round 4 opens the card choice, the card the relics of its grade; Ready waits for both', () => {

@@ -169,7 +169,7 @@ const TABLE = [
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
   },
   { // rounds 10–13
-    3: [reinforce(0.5, 4, 6, { share: 0.25, from: 2, to: 3 }), delay(-0.5)],
+    3: [reinforce(0.5, 4, 6, { share: 0.25, from: 2, to: 3 }), raid('breadwinner', 'add', 3), delay(-0.5)],
     2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.4), dodgeAll()],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
       delay(-0.2), stealth(), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
