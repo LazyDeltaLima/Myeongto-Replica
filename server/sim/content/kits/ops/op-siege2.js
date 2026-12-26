@@ -97,7 +97,10 @@ function siege2(bb, chess, def) {
       });
       if (tremMul > 1) battle.on('hit', (ctx) => {
         const t = ctx.target;
-        if (!mine(ctx.source, unit) || !t || t.side !== 'enemy' || !(t.findBuff('tremble') || t.s.flags.tremble)) return;
+        if (!mine(ctx.source, unit) || !t || t.side !== 'enemy') return;
+        // siege2_e_003_t (LOW_PRIORITY) comes after siege2_e_003_t_2 (DEFAULT) on the same ON_BEFORE_TARGET_APPLY_MODIFIER: the hit
+        // that puts 战栗 on is scaled too
+        if (!(t.findBuff('tremble') || t.s.flags.tremble || (ctx.source === unit && unit.mem.siegeMarks?.(t)))) return;
         ctx.dmg.mul *= tremMul;
       }, { owner: unit });
     },
@@ -131,6 +134,8 @@ function siege2(bb, chess, def) {
       { install(battle, unit) { // 无拘的锋芒: first damage on each enemy ⇒ 战栗 (module 秩序圣“球”: 6 s, elite / leader 12 s)
         const durN = num(t1.not_combat_normal, num(t1.not_combat)), durE = num(t1.not_combat_elite, durN);
         const seen = new WeakSet();
+        /** Her next damage on `t` puts 战栗 on it. @param {Unit} t */
+        unit.mem.siegeMarks = (t) => !seen.has(t) && (isElite(t) ? durE : durN) > 0 && !t.def?.immune?.has('disarmedcombat');
         battle.on('damaged', (ctx) => {
           const t = ctx.target;
           if (ctx.source !== unit || !t || t.side !== 'enemy' || seen.has(t)) return;

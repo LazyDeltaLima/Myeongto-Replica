@@ -13,12 +13,12 @@
 // the client's battle data — buff_template_data `lessng_t1` (ON_APPLYING_MODIFIER: he blocks, the source is not blocked by
 // him ⇒ DamageScale 1 − damage_resistance on PHYSICAL_AND_MAGICAL), `lessng_t2` (ON_TAKE_DAMAGE ⇒ ATK MULTIPLIER for
 // add_atk_duration), `lessng_s3[atk_scale]` / `lessng_e_002_trait[blocked]` (ON_CALCULATE_DAMAGE, CheckBlocked of the
-// target — by anyone — ⇒ AtkScaleUp), `lessng_s3[anti]`, `lessng_e_003_trait` / `lessng_e_003_talent`; charpack
+// target — by anyone — ⇒ AtkScaleUp, no filter of the damage), `lessng_s3[anti]`, `lessng_e_003_trait` / `lessng_e_003_talent`; charpack
 // char_4011_lessng (S2 mode: `_additionalTimes` 1, its talent with `_applyTalentScale`), skchr_lessng_2 (`_castOnLocate`,
 // the mode for `duration` s), skchr_lessng_3 (`_canUseInAbnormalState`); his skeleton (Skill_2_Loop: OnAttack 0.300 / 0.567 s).
 // - Trait (无畏者) "能够阻挡一个敌人": the profession default (block 1, melee, ground only). Module DRE-X “沉锋之束” "攻击被阻挡
-//   的敌人时攻击力提升至115%" (trait bb atk_scale): ×atk_scale on his attack's ATK against a target blocked by anyone (a
-//   profile dmgMul — the scale of the attack, before DEF). Module DRE-Y “苦修者的抗压训练” "被击倒时不撤退且回复所有生命但生命上限
+//   的敌人时攻击力提升至115%" (trait bb atk_scale): ×atk_scale on the attack value (before DEF) of every damage
+//   calculated from him against a target blocked by anyone. Module DRE-Y “苦修者的抗压训练” "被击倒时不撤退且回复所有生命但生命上限
 //   -60%，攻击速度+30（单次部署只触发1次）" (trait bb max_hp 0.4 / attack_speed / hp_ratio): the first lethal hit of a deployment
 //   is prevented, max HP ×max_hp (FINAL_SCALER) and ASPD +attack_speed for the rest of that deployment, HP set to hp_ratio of
 //   the new max (生命复原, not a heal); not while a 不死 already holds him ("_dontConsumeWhenUndeadable": 坚固维式重锤's window,
@@ -38,7 +38,7 @@
 //   `_waitAttackEventForAllAttacks` on — the second strike at the Skill_2_Loop clip's second OnAttack frame, SECOND_STRIKE
 //   after the first, on the same target while it lives and he can act: 赫拉格 S1 / S2's rule); then back to his single
 //   attack (lessng_s2[switch_mode]). The window is the skill's run (a duration skill every deployment starts, as 野鬃 S1).
-// - S3 苦修破誓 (MANUAL, 20 s; data DEFAULT): max HP +max_hp (MULTIPLIER), attacks on a blocked target (by anyone) at
+// - S3 苦修破誓 (MANUAL, 20 s; data DEFAULT): max HP +max_hp (MULTIPLIER), his damage on a blocked target (by anyone) at
 //   lessng_s3[atk_scale] × ATK, immune to every 异常状态 (晕眩, 寒冷, 冻结 … — tier6 ABNORMAL) while it runs. Cast while under a
 //   异常状态: magical_value arts damage to himself first (source himself, may knock him out; 苦痛专注 and 痛楚砺刃 see it as any
 //   damage), then every 异常状态 is cleansed, then the effects apply (the HP buff after the damage). "可以无视异常状态开启"
@@ -130,8 +130,6 @@ export default {
             if (target.alive) resolveHit(bb, u, prof, target, { isSkill: false, index: 0, attackId }, target.x, target.y);
           });
         },
-        // DRE-X ×atk_scale and S3 ×lessng_s3[atk_scale] on a blocked target (CheckBlocked of the target: by anyone)
-        dmgMul: (b, u, t) => (t && t.blockedBy ? blockedScale * (oathOn(u) ? oathScale : 1) : 1),
       },
       talents: [
         { install(battle, unit) { // 苦痛专注
@@ -157,6 +155,10 @@ export default {
         } },
       ],
       install(battle, unit) {
+        // DRE-X ×atk_scale and S3 ×lessng_s3[atk_scale] on a blocked target (ON_CALCULATE_DAMAGE, CheckBlocked of the target: by anyone)
+        battle.on('hit', (c) => {
+          if (c.source === unit && !c.dmg.noCalc && c.target?.side === 'enemy' && c.target.blockedBy) c.dmg.amount *= blockedScale * (oathOn(unit) ? oathScale : 1);
+        }, { owner: unit, calc: true });
         // S1's ready hint (official client): his common ability s1_effect holds lessng_a[s1_eff] (a 0.1 s trigger, blackboard
         // sp_ratio 1), which ends itself unless his skill is S1 (CheckSkillIndex 0) and, each trigger his SP ratio is 1
         // (FilterByTargetSpRatio: the holder's clamp01(sp / maxSp) EQUALS the blackboard's sp_ratio), creates lessng_s1[eff]
@@ -176,7 +178,7 @@ export default {
         const pen = num(hb.def_penetrate);
         if (pen > 0) {
           battle.on('hit', (c) => {
-            if (c.source === unit && c.target && c.target.side === 'enemy' && c.target.blockedBy === unit) c.dmg.defIgnorePct += pen;
+            if (c.source === unit && c.target && c.target.side === 'enemy' && c.target.blockedBy === unit && !c.dmg.noCalc) c.dmg.defIgnorePct += pen;
           }, { owner: unit });
         }
         // DRE-Y trait: 被击倒时不撤退且回复所有生命但生命上限-60%，攻击速度+30（单次部署只触发1次）

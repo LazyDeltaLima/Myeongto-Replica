@@ -38,7 +38,7 @@
 // - S1 一锤定音 (AUTO, time SP, data DEFAULT): the next attack adds atk_scale_2 × ATK arts (a 普通伤害 skill hit, after the
 //   physical one). 蓄力 (maxChargeTime 2): SP runs on to twice the cost; casting from there (the client's "available count
 //   ≥ 1" after the cast) also stuns the target `stun` s (before the arts hit) and raises every damage she deals until the
-//   attack is done ×judge_s_1_enhance_checker.atk_scale (an 攻击力倍率: atkScaleMul). Every cast spends ALL the SP
+//   attack is done ×judge_s_1_enhance_checker.atk_scale (an 攻击力倍率, before DEF: a `hit` handler). Every cast spends ALL the SP
 //   (ClearCharacterSp). The moment the SP reaches the 蓄力 mark her attack cycle restarts (judge_s_1[mode] SwitchMode with
 //   restartFSM, "无关乎能否开启技能"; PRTS 备注 "存在可攻击目标且未被控制的情况下切换后会立刻触发技能"): atkCd = 0. A cast whose
 //   swing ends without its attack is the engine's (ai.js dropNextAttack: a whiff spends it, an attack that selects again
@@ -132,7 +132,7 @@ export default {
             const charged = skill.maxCharges > 1 && skill.castCharges >= skill.maxCharges;
             unit.mem.judgeCharged = charged;
             if (charged) {
-              battle.addBuff(unit, { key: CHARGED, mods: { atkScaleMul: num(b1['judge_s_1_enhance_checker.atk_scale'], 1) }, tags: ['skill'] });
+              battle.addBuff(unit, { key: CHARGED, tags: ['skill'] });
               battle.fx('crit', { x: unit.x, y: unit.y, id: unit.id });
             }
           },
@@ -197,6 +197,9 @@ export default {
         } },
       ],
       install(battle, unit) {
+        // S1 蓄力: judge_s_1_enhance_checker ON_CALCULATE_DAMAGE, no filter — every damage calculated from her while the charged cast's mark is on
+        const charge = num(b1['judge_s_1_enhance_checker.atk_scale'], 1);
+        if (unit.skill?.id === S1) battle.on('hit', (c) => { if (c.source === unit && !c.dmg.noCalc && unit.findBuff(CHARGED)) c.dmg.amount *= charge; }, { owner: unit, calc: true });
         // S1 蓄力: the moment the SP reaches twice the cost her attack cycle restarts (judge_s_1[mode], restartFSM)
         if (unit.skill?.id === S1) {
           let full = false;

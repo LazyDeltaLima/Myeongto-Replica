@@ -44,7 +44,7 @@ export default {
         const take = Math.min(unit.mem.philaeBarrier, eff);
         unit.mem.philaeBarrier -= take;
         if (take >= eff - 1e-9) dmg.cancel = true;
-        else dmg.amount *= (eff - take) / eff;
+        else dmg.mul *= (eff - take) / eff;   // philae_s_1 BlockElementDamage: a cut of the damage, not of its attack value
         if (!(unit.mem.philaeBarrier > 0)) fx(battle, 'shieldBreak', unit, { element: true });
       }, { owner: unit });
     };

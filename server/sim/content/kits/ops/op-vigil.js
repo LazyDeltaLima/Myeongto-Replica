@@ -176,8 +176,8 @@ export default {
       }, { owner: unit, priority: -100 });
       battle.on('hit', (ctx) => {
         const g = ctx.source?.mem?.vigilGiftOn;
-        if (g && ctx.dmg.isAttack && ctx.source === wolfOf(unit)) ctx.dmg.mul *= g.scale;
-      }, { owner: unit });
+        if (g && ctx.dmg.isAttack && !ctx.dmg.noCalc && ctx.source === wolfOf(unit)) ctx.dmg.amount *= g.scale;
+      }, { owner: unit, calc: true }); // vigil_wolf_s_2 ON_CALCULATE_DAMAGE: FilterAbilityName Attack → AtkScaleUp
       battle.on('kill', (ctx) => {
         const g = ctx.killer?.mem?.vigilGiftOn;
         if (!g || g.paid || ctx.victim.side !== 'enemy' || ctx.killer !== unit.trait.reinforcement) return;
@@ -297,8 +297,9 @@ export default {
         { install(battle, unit) {
           battle.on('hit', (ctx) => {
             const w = wolfOf(unit);
-            // "伺夜和狼群对其的攻击无视其175防御力" (200 at full potential): their attacks only (not item procs or other non-attack damage)
-            if (!w || pen <= 0 || !ctx.dmg.isAttack || (ctx.source !== unit && ctx.source !== w) || ctx.target.blockedBy !== w) return;
+            // "伺夜和狼群对其的攻击无视其175防御力" (200 at full potential): vigil_t_2 / vigil_wolf_t_2 ON_CALCULATE_DAMAGE filter no
+            // damage; hers asks for an enemy her pack blocks (`_checkBlockedBySourceToken`), the pack's for one anybody blocks
+            if (!w || pen <= 0 || ctx.dmg.noCalc || (ctx.source === unit ? ctx.target.blockedBy !== w : ctx.source !== w || !ctx.target.blockedBy)) return;
             ctx.dmg.defIgnoreFlat += pen;
           }, { owner: unit });
           // vigil_s_3[buff] is the S3 attacks' `_activeBuffs` (its AdvancedApplyDamage at its start): before the attack's

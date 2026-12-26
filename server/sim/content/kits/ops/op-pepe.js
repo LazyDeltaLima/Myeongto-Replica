@@ -137,7 +137,9 @@ function pepe(bb, chess, def) {
           const r = num(ctx.profile?.splashRadius, 1);
           unit.mem.pepeBoost = !!t && battle.foesInRadius(t.x, t.y, r).length >= cnt;
         }, { owner: unit });
-        battle.on('hit', (ctx) => { if (ctx.source === unit && ctx.dmg.isAttack && unit.mem.pepeBoost) ctx.dmg.mul *= sc; }, { owner: unit });
+        // pepe_e_002_trait ON_CALCULATE_DAMAGE: CheckEnemyCountWhenAttackDoCast (the targets of her attack ability's cast, emptied
+        // when the cast ends) → AtkScaleUp, no filter of the damage: what an item or a bond adds to the attack too
+        battle.on('hit', (ctx) => { if (ctx.source === unit && !ctx.dmg.noCalc && unit.mem.pepeBoost) ctx.dmg.amount *= sc; }, { owner: unit, calc: true });
         battle.on('attack', (ctx) => { if (ctx.attacker === unit) unit.mem.pepeBoost = false; }, { owner: unit, priority: -100 });
       } },
     ],

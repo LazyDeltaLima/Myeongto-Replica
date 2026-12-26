@@ -78,7 +78,7 @@ export default {
             c.dmg.amount *= sc / (c.dmg.varkisScale ?? 1);
             c.dmg.varkisScale = sc;
             c.dmg.varkisSeq = unit.deploySeq;
-          }, { owner: unit });
+          }, { owner: unit, calc: true }); // varkis_t1[minos_atk_up] ON_CALCULATE_DAMAGE
         } },
         { install(battle, unit) {
           const hr = num(tb.hp_ratio), dr = num(tb.damage_resistance);

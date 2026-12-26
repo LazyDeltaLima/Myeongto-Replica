@@ -63,9 +63,10 @@ export default withDefaults({
           c.strikeK = 'kroos2:t1';
         }, { owner: unit });
         battle.on('hit', (c) => {
-          if (c.source !== unit || !c.dmg.isAttack || c.target.side !== 'enemy') return;
-          if (c.dmg.signal === 'T.1') { c.dmg.mul *= num(t0.atk_scale, 1.5); crits.add(c.dmg); }
-          else if (c.dmg.isSkill && battle.rng.chance(num(t0.prob, 0.2))) { c.dmg.mul *= num(t0.atk_scale, 1.5); stunHit(c.target); }
+          if (c.source !== unit || c.dmg.noCalc || c.target.side !== 'enemy') return;
+          if (c.dmg.signal === 'T.1') { c.dmg.amount *= num(t0.atk_scale, 1.5); crits.add(c.dmg); }   // (the ability's own scale)
+          // the buffs of the skill modes filter no damage: whatever is calculated from her while the skill runs rolls and counts
+          if (skillActive(unit) && battle.rng.chance(num(t0.prob, 0.2))) { c.dmg.amount *= num(t0.atk_scale, 1.5); stunHit(c.target); }
           countHit();
         }, { owner: unit, calc: true }); // kroos2_t_1[critical] / kroos2_s_2[warming] ON_CALCULATE_DAMAGE
         // the T.1 arrow's stun is its ability's `_activeBuffs` (charpack Default Talents/1 RangedAttack), put on before the

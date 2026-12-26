@@ -748,7 +748,7 @@ test('3_19 伺夜: wolf pack (2 → 3 wolves, block/bites, lose a wolf instead o
   const wd = h.hooksOf('damaged').filter((c) => c.source === w && c.dmg?.isAttack);
   assert.equal(wd.length, bites * 2, 'one bite per wolf');
   approx(wd.at(-1).amount, w.s.atk - (300 - t1.def_penetrate_fixed));
-  approx(h.b.dealDamage(u, e, { amount: 1000, type: 'phys' }), 1000 - 300, 1e-6, '狼群天性: attacks only (a non-attack hit keeps the full DEF)');
+  approx(h.b.dealDamage(u, e, { amount: 1000, type: 'phys' }), 1000 - (300 - t1.def_penetrate_fixed), 1e-6, '狼群天性: a damage that is no attack too (vigil_t_2 filters none)');
   const p = h.b.getPlayer('p1');
   const dp0 = p.dp;
   fill(u);

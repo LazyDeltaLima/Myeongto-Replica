@@ -1089,7 +1089,8 @@ function wolfPack(bb, raw, def) {
       if (defPen > 0 || guardMul !== 1) {
         battle.on('hit', (ctx) => {
           const { source, target, dmg } = ctx;
-          if (defPen > 0 && target && target.blockedBy === unit && unit.alive && packOrOwner(source) && dmg.isAttack && !managed(unit)) dmg.defIgnoreFlat += defPen;
+          // (vigil_t_2 / vigil_wolf_t_2 filter no damage; hers asks for an enemy the pack blocks, the pack's for one anybody blocks)
+          if (defPen > 0 && target && (source === unit ? target.blockedBy : target.blockedBy === unit) && unit.alive && packOrOwner(source) && !dmg.noCalc && !managed(unit)) dmg.defIgnoreFlat += defPen;
           if (target === unit && guardMul !== 1 && source && source.blockedBy === unit) dmg.mul *= guardMul;
         }, { owner: unit });
       }

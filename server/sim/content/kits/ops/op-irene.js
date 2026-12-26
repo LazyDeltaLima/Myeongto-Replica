@@ -215,7 +215,7 @@ export default {
           if (pen > 0) {
             onHitBy(battle, unit, (ctx) => {
               const d = ctx.dmg, m = unit.mem;
-              if (d.type !== 'phys') return;
+              if (d.type !== 'phys' || d.noCalc) return;
               if (!m.ireneCharge) m.ireneCharge = ctx.target.isFlying || (prob > 0 && battle.rng() < prob);
               if (!m.ireneCharge) return;
               d.defIgnorePct += pen;
