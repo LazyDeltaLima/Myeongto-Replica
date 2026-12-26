@@ -19,8 +19,7 @@ import { GIcon } from './gameComponents.js';
 import { switcherLabel, cycleField } from './gameLogic.js';
 import { t } from '../../../shared/i18n.js';
 import { battleArt, ObInfo } from './battleArt.js';
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** @import { Pub } from './gameLogic/shared.js' */
 /** @import { ProgressRow } from '../battle/observe.js' */

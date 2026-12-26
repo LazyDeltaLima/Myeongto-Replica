@@ -3,12 +3,13 @@
 
 import { PHASE } from '../../../../shared/constants.js';
 import { bossLevelSeconds } from '../matchStatus.js';
-import { clamp, int, isObj, sortedPlayers } from './shared.js';
+import { clamp, int, sortedPlayers } from './shared.js';
 import { normalizeSp } from './draft.js';
 import { t } from '../../../../shared/i18n.js';
 import { playerName } from '../../../../shared/botNames.js';
 import { battleOverOf } from '../../audioOfficial.js';
 import { seasonFeature } from '../../../../shared/seasons.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- phases ----------------------------------------------------------------------------------------
@@ -241,9 +242,8 @@ export function phaseTotalSeconds(pub, config, myId = null) {
   switch (pub.phase) {
     // the co-op briefing's guard (m.public.infoSeconds = INFO_CHECK_SECONDS, 45 s; the official step is 25 s)
     case PHASE.INFO_CHECK: return num(pub.infoSeconds) ?? 45;
-    // one countdown: the current turn's (m.public.draft.turnSeconds = Match.BAND_TURN_SECONDS; user playtest #4 item 4),
-    // then 编队确认's (m.public.draft.confirm.seconds)
-    case PHASE.BAND_DRAFT: return num(pub.draft?.confirm?.seconds) ?? num(pub.draft?.turnSeconds) ?? num(timers.bandTurn) ?? 50;
+    // one countdown: the current turn's (m.public.draft.turnSeconds = Match.BAND_TURN_SECONDS; user playtest #4 item 4)
+    case PHASE.BAND_DRAFT: return num(pub.draft?.turnSeconds) ?? num(timers.bandTurn) ?? 50;
     case PHASE.DIY_CHOOSE: return num(pub.diyChoose?.seconds) ?? 30;
     case PHASE.BATTLE_CHECK: return num(timers.battleCheck) ?? 3;
     case PHASE.SP_DRAFT: {

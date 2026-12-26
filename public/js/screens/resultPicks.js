@@ -9,12 +9,10 @@ import { html } from '../ui/components.js';
 import { PickArt, PickRow, takenPicks } from '../ui/ascensionPicks.js';
 import { ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
 import { t } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
 /** @typedef {{ playerId: string, name?: unknown, [key: string]: unknown }} PicksPlayer  a row of normalizeResult's players */
 /** @typedef {{ pid: string, pick: number, kind: 'enemyCard' | 'relic' }} OpenLine  the line whose description is open */
-
-/** @param {...unknown} p class names and falsy values (left out) */
-const cx = (...p) => p.filter(Boolean).join(' ');
 
 /** A 临界 result with something to show: some player took a card or a relic. @param {{ players: PicksPlayer[] }} r normalizeResult's */
 export const hasPicks = (r) => r.players.some((p) => takenPicks(p)?.some((x) => x.card || x.relic));

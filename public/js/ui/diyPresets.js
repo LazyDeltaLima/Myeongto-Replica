@@ -37,6 +37,7 @@ import { loadoutStore, setDiyPicks, seasonPref } from './loadoutSync.js';
 import { cleanPicks, DIY_PREF, parseStoredDiy } from './diyModel.js';
 import { chatFactionsOf, seasonChatFaction } from '../../../shared/local.js';
 import { DEFAULT_SEASON, seasonOf } from '../../../shared/seasons.js';
+import { isObj } from '../../../shared/values.js';
 
 export const DIY_PRESETS_PREF = 'diyPresets';
 export const DIY_PRESETS_VERSION = 3;
@@ -46,9 +47,6 @@ export const BASE_LINK = 'base';
 export const KEEP_LINK = 'keep';
 /** How long the chat's 「…预设已套用 · 撤销」 line stays (ms); its × or typing in the chat drops it sooner (ui/factionPick.js). */
 export const PRESET_NOTICE_MS = 6000;
-
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * @typedef {{ factionId: string | null, base?: boolean, prev: { picks: Record<string, any>, active: string | null },

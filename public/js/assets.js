@@ -44,9 +44,9 @@
 // so it can be unit tested without a browser. Helpers never throw on unknown ids — they return null and the
 // caller falls back (docs/ASSETS.md "Other fallbacks").
 
-/** A manifest record, read field by field. @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const str = (/** @type {unknown} */ v) => (typeof v === 'string' && v ? v : null);
+import { isObj } from '../../shared/values.js';
+import { str } from './util.js';
+
 /** @param {unknown} o @param {string | null} k */
 const get = (o, k) => (isObj(o) && Object.hasOwn(o, /** @type {string} */ (k)) ? o[/** @type {string} */ (k)] : undefined);
 

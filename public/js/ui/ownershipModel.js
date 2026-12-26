@@ -14,6 +14,7 @@
 import { checkNotOwned, OWNERSHIP_LIMITS } from '../../../shared/protocol.js';
 import { isDroppableChess, standInRecord } from '../../../shared/standIn.js';
 import { t } from '../../../shared/i18n.js';
+import { isObj } from '../../../shared/values.js';
 
 /** localStorage key (store.js loadPref/savePref prefix `sp.pref.`) and format version. */
 export const OWNERSHIP_PREF = 'ownership';
@@ -25,8 +26,6 @@ export const OWNERSHIP_IMPORT_MAX_BYTES = 64 * 1024;
 
 const ID_RE = /^[A-Za-z0-9_\-.:]{1,64}$/;
 const UNSAFE_IDS = new Set(['__proto__', 'constructor', 'prototype']);
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
  * @typedef {{ chessId: string, tier: number, shopSortId?: number, visible?: boolean, isHidden?: boolean,

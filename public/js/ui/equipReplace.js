@@ -20,10 +20,8 @@ import { UnitThumb, RichText, GIcon } from './gameComponents.js';
 import { data, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { t, tParts } from '../../../shared/i18n.js';
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object';
+import { cx } from '../util.js';
+import { isObj } from '../../../shared/values.js';
 
 /**
  * @typedef {{ uid: number, id: string, kind?: string, golden?: boolean, items?: { uid: number, id: string }[],

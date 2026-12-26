@@ -13,7 +13,7 @@ import { Img, RichText } from '../ui/gameComponents.js';
 import { moduleTypeIconUrl, profGlyphUrl } from '../ui/assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
-import { MODULE_NONE, PROF_ORDER, PROF_NAME, skillLabel, moduleBadge, attrRows, skillTags, traitLines, moduleRecord } from '../ui/loadoutModel.js';
+import { MODULE_NONE, PROF_ORDER, PROF_NAME, skillLabel, moduleBadge, quickSkillTags, attrRows, skillTags, traitLines, moduleRecord } from '../ui/loadoutModel.js';
 /** @import { DataJson } from '../data.js' */
 /** @import { SkillRecord, ModuleRecord, ChessRecord, TalentRecord } from '../../../shared/loadoutRecord.js' */
 /**
@@ -21,9 +21,7 @@ import { MODULE_NONE, PROF_ORDER, PROF_NAME, skillLabel, moduleBadge, attrRows, 
  * @typedef {{ id: string, rec: ModuleRecord | null, isDefault?: boolean }} ModuleOpt
  */
 import { atPotential } from '../../../shared/potential.js';
-
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /**
  * The controls a roster row holds: a 技能 / 模组 quick choice (a button) and a 潜能 / 练度 dropdown (a `.dd`, its button
@@ -240,4 +238,44 @@ export function ModuleSection({ m, golden, moduleOptions, module, onPick, potent
     </div>
     ${modOpt ? html`<${ModuleInfo} m=${m} golden=${golden} opt=${modOpt} potential=${potential} />` : null}
   </section>`;
+}
+
+// ---- the quick choices of a row ------------------------------------------------------------------------------------
+
+/**
+ * One skill to tap: its icon, the equipped one ringed; the label / tooltip says slot, name, SP and duration
+ * (quickSkillTags). `onPick` writes the choice: the roster's stored loadout, the picker's draft.
+ * @param {{ m: DataJson, opt: SkillOpt, on: boolean, elite: boolean, onPick: (index: number) => void, disabled?: boolean }} props
+ */
+export function QuickSkill({ m, opt, on, elite, onPick, disabled = false }) {
+  const rec = elite ? opt.elite || opt.normal : opt.normal || opt.elite;
+  const tags = quickSkillTags(rec);
+  const label = [skillLabel(opt.index), rec?.name || t('未知技能'), tags.sp, `${t('初始')} ${tags.init ?? '—'} / ${t('消耗')} ${tags.cost ?? '—'}`, `${t('持续')} ${tags.duration}`].join(t('，'));
+  return html`<button type="button" class=${cx('lo-q', 'lo-q--skill', on && 'is-on')} data-skill=${opt.index} aria-pressed=${on ? 'true' : 'false'}
+      aria-label=${label} title=${label} disabled=${disabled} onClick=${() => onPick(opt.index)}>
+    <${SkillIcon} m=${m} rec=${rec} index=${opt.index} on=${on} size="q" />
+  </button>`;
+}
+
+/**
+ * One module to tap (不装备 first): the type icon with its letter in the corner; the elite's equipped one ringed.
+ * @param {{ m: DataJson, opt: ModuleOpt, on: boolean, onPick: (id: string) => void, disabled?: boolean }} props
+ */
+export function QuickModule({ m, opt, on, onPick, disabled = false }) {
+  const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} / ${opt.rec?.name || opt.id}`;
+  return html`<button type="button" class=${cx('lo-q', 'lo-q--mod', on && 'is-on')} data-module=${opt.id} aria-pressed=${on ? 'true' : 'false'}
+      aria-label=${label} title=${label} disabled=${disabled} onClick=${() => onPick(opt.id)}>
+    <${ModuleGlyph} m=${m} rec=${opt.rec} id=${opt.id} size="q" />
+    ${opt.id !== MODULE_NONE ? html`<b class="lo-q__type num" aria-hidden="true">${moduleBadge(opt.rec, opt.id)}</b>` : null}
+  </button>`;
+}
+
+/** The list's column heads (the rows of the roster and of the picker share its grid). */
+export function RosterHead() {
+  return html`<div class="lo-list__head" aria-hidden="true">
+    <span class="lo-list__h lo-list__h--op">${t('干员')}</span>
+    <span class="lo-list__h lo-list__h--skills">${t('技能')}</span>
+    <span class="lo-list__h lo-list__h--mods" title=${t('模组仅在精锐形态生效')}>${t('模组')}<small>${t('精锐')}</small></span>
+    <span class="lo-list__h lo-list__h--cult">${t('潜能')} / ${t('练度')}</span>
+  </div>`;
 }

@@ -21,7 +21,7 @@ import { enemyTypeName } from './gameLogic.js';
 const STAT_LABELS = { hp: N_('生命值'), atk: N_('攻击力'), def: N_('防御力'), res: N_('法术抗性'), speed: N_('移动速度') };
 
 /** @param {number} n */
-const fmt = (n) => Number(n).toLocaleString('en-US');
+export const fmt = (n) => Number(n).toLocaleString('en-US');
 
 /** The most operator names a summary line lists (the rest are counted). */
 const OP_NAMES_MAX = 10;

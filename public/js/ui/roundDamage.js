@@ -22,8 +22,7 @@ import { battleRunner } from '../battle/runner.js';
 import { net } from '../net.js';
 import { data } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** The phone layout's media query (css/devices.css: the corner tools behind ⋯). */
 export const PHONE_QUERY = '(max-height: 600px) and (pointer: coarse), (max-height: 600px) and (any-pointer: coarse), '

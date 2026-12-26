@@ -24,6 +24,7 @@
 //                                          key = the skin key drawn (the effect layer reads that skin's points and effects by it)
 
 import { isObj } from '../../../shared/values.js';
+import { str } from '../util.js';
 
 /**
  * The two lists as loaded (each read field by field), and once checked (`skins` a record in both).
@@ -32,9 +33,6 @@ import { isObj } from '../../../shared/values.js';
  * @typedef {{ models: SkinTable, list: SkinTable }} SkinLists
  * @typedef {{ skin?: unknown, side?: unknown, ownerId?: unknown, mine?: unknown, spine?: unknown, defId?: unknown }} SkinInfo
  */
-
-/** @param {unknown} v */
-const str = (v) => (typeof v === 'string' && v ? v : null);
 
 export const SKIN_MODELS = '/assets/local/spine/skin/models.json';
 export const SKIN_LIST = '/assets/local/spine/skin/skins.json';

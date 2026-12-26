@@ -1,7 +1,7 @@
 // ui/gameLogic/shortcuts.js — in-match keyboard shortcuts and the player's key map (设置 → 快捷键, 0.2.0: the community
 // request 「快捷键可不可以自己设置」, the owner's decision of 2026-10-07). Re-exported from ../gameLogic.js.
 
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- the key map ------------------------------------------------------------------------------------------------
@@ -79,7 +79,7 @@ export function hotkeyLabel(code) {
  * @returns {Record<'refresh'|'freeze'|'levelUp'|'shop'|'ready'|'sell'|'viewEnemy'|'retreat'|'pause', string>}
  */
 export function sanitizeHotkeys(raw) {
-  const r = isObj(raw) && !Array.isArray(raw) ? raw : {};
+  const r = isObj(raw) ? raw : {};
   if (isOldDefaults(r)) return { ...DEFAULT_HOTKEYS };
   const out = /** @type {Record<HotkeyAction, string>} */ ({});
   for (const a of HOTKEY_ACTIONS) out[a] = Object.hasOwn(r, a) && isBindableCode(r[a]) ? r[a] : DEFAULT_HOTKEYS[a];

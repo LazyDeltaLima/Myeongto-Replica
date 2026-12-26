@@ -8,6 +8,7 @@ import { pickSeason } from './season.js';
 import { seasonBackdrop } from './seasonArt.js';
 import { reducedMotion } from './device.js';
 import { data } from '../data.js';
+import { sleep } from '../util.js';
 
 /** Down and up, in ms (the title's fade of 2026-11-02, now the lobby's). */
 export const SEASON_FADE = Object.freeze({ out: 350, in: 450 });
@@ -18,8 +19,6 @@ let token = 0;
 /** @type {HTMLElement | null} */
 let veil = null;
 
-/** @param {number} ms */
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** @returns {Promise<void>} the next frame (16 ms without requestAnimationFrame: Node, tests) */
 const frame = () => new Promise((resolve) => (/** @type {typeof requestAnimationFrame | undefined} */ (globalThis.requestAnimationFrame) ? requestAnimationFrame(() => resolve()) : setTimeout(resolve, 16)));
 

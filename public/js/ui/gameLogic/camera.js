@@ -3,7 +3,8 @@
 import { GEO, PHASE } from '../../../../shared/constants.js';
 import { BOSS_ROW_SHIFT, MAX_COL } from '../../render/prepfield.js';
 /** @import { Pub } from './shared.js' */
-import { int, isObj } from './shared.js';
+import { int } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 /**

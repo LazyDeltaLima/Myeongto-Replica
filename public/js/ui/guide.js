@@ -17,9 +17,7 @@ import { html, Icon, MicroLabel, Button, Spinner } from './components.js';
 import { createStore, useStore } from '../store.js';
 import { data, useData, artUrls, nextArtUrl } from '../data.js';
 import { t, N_ } from '../../../shared/i18n.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** Page catalogue in reading order (titles transcribed from the pages). */
 export const GUIDE_CHAPTERS = [

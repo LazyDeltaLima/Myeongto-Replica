@@ -31,6 +31,7 @@ import { playerSkins } from './skins.js';
 import { settingsStore } from './settings.js';
 import { localAsset } from '../data.js';
 import { seasonFeature } from '../../../shared/seasons.js';
+import { isObj } from '../../../shared/values.js';
 
 /** How long one bubble shows (the clips' 2.5 s). */
 export const BUBBLE_MS = 2500;
@@ -50,7 +51,6 @@ const STRIP_HIDDEN = new Set([...Object.keys(BUBBLE_KIND), 'PLAYER_LEFT']);
  *   standInFor?: string, step?: number, pct?: number, [key: string]: unknown }} BubbleLine  a store.ticker line
  */
 
-const isObj = (/** @type {unknown} */ v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (/** @type {unknown} */ v, max = 64) => (typeof v === 'string' && v && v.length <= max ? v : null);
 
 /**

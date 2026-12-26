@@ -17,7 +17,7 @@ import { standInRecord } from '../../../../shared/standIn.js';
 import { resolveLoadout } from '../../../../shared/protocol.js';
 import { chessLoadout } from './loadout.js';
 /** @import { Bag } from './shared.js' */
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 import { t } from '../../../../shared/i18n.js';
 
 /**

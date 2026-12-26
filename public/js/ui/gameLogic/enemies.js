@@ -1,7 +1,7 @@
 // ui/gameLogic/enemies.js — enemy groups, factions, the preview pen. Re-exported from ../gameLogic.js.
 
 import { layoutPen } from '../../render/pen.js';
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 import { t } from '../../../../shared/i18n.js';
 
 

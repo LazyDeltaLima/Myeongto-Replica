@@ -51,7 +51,9 @@
 const AXES = [0, 1];
 
 /** @param {unknown} v @param {number} d */
-const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+export const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+/** Units → rem text. @param {number} u */
+export const rem = (u) => `${Number((u / 100).toFixed(4))}rem`;
 /** @param {unknown} v @param {number[]} d */
 const vec = (v, d) => (Array.isArray(v) && v.length >= 2 ? [num(v[0], d[0]), num(v[1], d[1])] : d.slice());
 
@@ -410,28 +412,5 @@ export function scriptRef(from, field) {
     }
     for (const c of n.children || []) walk(c);
   })(from);
-  return hit;
-}
-
-/** Node by id under root. @param {PNode} root @param {number|null} id @returns {PNode|null} */
-export function nodeById(root, id) {
-  if (!Number.isInteger(id)) return null;
-  let hit = null;
-  (function walk(n) {
-    if (hit || !n) return;
-    if (n.id === id) { hit = n; return; }
-    for (const c of n.children || []) walk(c);
-  })(root);
-  return hit;
-}
-
-/** First node named `name` under root (tree order). @param {PNode} root @param {string} name @returns {PNode|null} */
-export function nodeByName(root, name) {
-  let hit = null;
-  (function walk(n) {
-    if (hit || !n) return;
-    if (n.name === name) { hit = n; return; }
-    for (const c of n.children || []) walk(c);
-  })(root);
   return hit;
 }

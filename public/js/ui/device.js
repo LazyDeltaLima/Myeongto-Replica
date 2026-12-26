@@ -23,13 +23,11 @@
 import { useEffect, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, Button } from './components.js';
 import { t } from '../../../shared/i18n.js';
+import { mediaMatches } from '../util.js';
 
 /** A touch held this long without moving opens the detail (contextmenu) on DOM controls. */
 export const LONG_PRESS_MS = 520;
 const LONG_PRESS_SLOP = 10;
-
-/** @param {any} win @param {string} q */
-const mq = (win, q) => { try { return !!win.matchMedia?.(q)?.matches; } catch { return false; } };
 
 /**
  * Whether the SCREEN (not the viewport) is in landscape: a split-view iPad or a narrow desktop window has a portrait
@@ -56,9 +54,9 @@ export function detectFeatures(win = globalThis) {
   const doc = win.document;
   const nav = win.navigator || {};
   const touchPoints = Number(nav.maxTouchPoints) || 0;
-  const coarse = mq(win, '(any-pointer: coarse)') || mq(win, '(pointer: coarse)');
-  const fine = mq(win, '(any-pointer: fine)');
-  const hover = mq(win, '(any-hover: hover)') || mq(win, '(hover: hover)');
+  const coarse = mediaMatches(win, '(any-pointer: coarse)') || mediaMatches(win, '(pointer: coarse)');
+  const fine = mediaMatches(win, '(any-pointer: fine)');
+  const hover = mediaMatches(win, '(any-hover: hover)') || mediaMatches(win, '(hover: hover)');
   const el = doc?.documentElement;
   const fsEnabled = !!(doc && (doc.fullscreenEnabled || doc.webkitFullscreenEnabled))
     && !!(el && (typeof el.requestFullscreen === 'function' || typeof el.webkitRequestFullscreen === 'function'));
@@ -70,8 +68,8 @@ export function detectFeatures(win = globalThis) {
     fine,
     hover,
     fullscreen: fsEnabled,
-    standalone: mq(win, '(display-mode: standalone)') || mq(win, '(display-mode: fullscreen)') || nav.standalone === true,
-    reducedMotion: mq(win, '(prefers-reduced-motion: reduce)'),
+    standalone: mediaMatches(win, '(display-mode: standalone)') || mediaMatches(win, '(display-mode: fullscreen)') || nav.standalone === true,
+    reducedMotion: mediaMatches(win, '(prefers-reduced-motion: reduce)'),
     screenLandscape: screenLandscape(win),
     importMaps,
     broadcastChannel: typeof win.BroadcastChannel === 'function',
@@ -126,7 +124,7 @@ export function featureClasses(f) {
 }
 
 /** prefers-reduced-motion: reduce */
-export function reducedMotion(win = globalThis) { return mq(win, '(prefers-reduced-motion: reduce)'); }
+export function reducedMotion(win = globalThis) { return mediaMatches(win, '(prefers-reduced-motion: reduce)'); }
 
 /** The short-screen block of the stylesheets (css/screens/lobby.css: landscape phones), for text CSS cannot swap. */
 export const SHORT_SCREEN_QUERY = '(max-height: 520px)';
@@ -138,7 +136,7 @@ export const SHORT_SCREEN_QUERY = '(max-height: 520px)';
  * @param {any} [win]
  */
 export function useMediaQuery(query, win = globalThis) {
-  const [on, setOn] = useState(() => mq(win, query));
+  const [on, setOn] = useState(() => mediaMatches(win, query));
   useEffect(() => {
     let m = null;
     try { m = win.matchMedia?.(query); } catch { m = null; }

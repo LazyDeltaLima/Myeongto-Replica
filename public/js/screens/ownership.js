@@ -17,12 +17,11 @@ import { data } from '../data.js';
 import { PROF_NAME } from '../ui/loadoutModel.js';
 import { ownershipRoster, rosterByTier, isOwned, standInSummary } from '../ui/ownershipModel.js';
 import { t, tParts } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
 /** @typedef {import('../data.js').DataJson} DataJson */
 /** @import { RosterChess } from '../ui/ownershipModel.js' */
 
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 
 /**

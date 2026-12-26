@@ -25,7 +25,6 @@
 // are drawn in CSS (css/screens/game-panels.css .abadge / .aglow); so is the list without its own (.bdmg, .has-art with).
 
 import { useEffect, useState } from '../../vendor/hooks.module.js';
-import { PHASE } from '../../../shared/constants.js';
 import { html } from './components.js';
 import { FieldedThumb } from './gameComponents.js';
 import { playerSkins } from './skins.js';
@@ -34,6 +33,7 @@ import { uiUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tc } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
+import { isBossPhase } from './gameLogic/phases.js';
 
 /** @import { Bag } from './gameLogic/shared.js' */
 
@@ -70,9 +70,6 @@ export const bossStep = (pct, fractions) => stepOf(pct, Array.isArray(fractions)
  * @param {number|null|undefined} n @param {number[]|null|undefined} thresholds
  */
 export const streakStep = (n, thresholds) => Math.min(2, stepOf(n, thresholds));
-
-/** @param {unknown} phase */
-const isBoss = (phase) => phase === PHASE.FINAL_ASSAULT || phase === PHASE.HIDDEN_CORE;
 
 /**
  * A ranking row's style 1…3: the first of the ascending `limits` its percent does not pass (bossDamageStatsStyleList's
@@ -135,7 +132,7 @@ export function AvatarBadges({ player, phase = null }) {
       title=${t('完美连胜 {n}', { n: player.winStreak })}><b class="num">${player.winStreak}</b></span>`);
   }
   // the glow is 规程's (its table's steps); 盟约 has the ranking alone
-  if (isBoss(phase) && Array.isArray(c.bossDamageThresholds) && Number.isFinite(player.bossPct)) {
+  if (isBossPhase(phase) && Array.isArray(c.bossDamageThresholds) && Number.isFinite(player.bossPct)) {
     const b = bossStep(player.bossPct, c.bossDamageThresholds);
     if (b > 0) {
       /** @param {string} n */
@@ -162,7 +159,7 @@ export function AvatarBadges({ player, phase = null }) {
 export function BossDamagePanel({ pub, myId = null }) {
   const c = badgeConstants();
   const phase = pub?.phase;
-  const live = !!c && Array.isArray(c.bossDamageRowThresholds) && isBoss(phase);
+  const live = !!c && Array.isArray(c.bossDamageRowThresholds) && isBossPhase(phase);
   const key = `${phase}:${pub?.round}`;
   const [shown, setShown] = useState(/** @type {string | null} */ (null));
   const [hidden, setHidden] = useState(false);

@@ -29,8 +29,8 @@ import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
 import { PickArt, PickRow, heldPicks, relicNowText } from './ascensionPicks.js';
+import { cx } from '../util.js';
 
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 /** The official name card's height (part_namecard 257.04 × 78.12): the row's unit is the list avatar's height / this. */
 export const CARD_H = 78;
 const ROMAN = ['', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'];

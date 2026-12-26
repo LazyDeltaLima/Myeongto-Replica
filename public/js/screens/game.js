@@ -151,12 +151,13 @@ import { audio, resultSpeaker, resultVoiceSlot } from '../audio.js';
 import { battleOverOf, battleLossOf } from '../audioOfficial.js'; // local patch: round_result_dialog sound
 import { useDocClass, FullscreenButton } from '../ui/device.js';
 // MatchEnded, PausedOverlay, the highlight styles and keepEarly live in ./game/*.js.
-import { HUD_HZ_MS, MERGE_HL, SEL_RANGE, SEL_RANGE_HEAL, SEL_RANGE_SKILL, cx } from './game/marks.js';
+import { HUD_HZ_MS, MERGE_HL, SEL_RANGE, SEL_RANGE_HEAL, SEL_RANGE_SKILL } from './game/marks.js';
 import { keepEarly } from './game/early.js';
 import { MatchEnded, PausedOverlay } from './game/overlays.js';
 import { inspectRange, skillButton } from './game/range.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
+import { cx } from '../util.js';
 
 /** Router for the in-match screens. */
 /**

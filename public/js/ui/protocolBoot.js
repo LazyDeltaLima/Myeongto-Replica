@@ -14,9 +14,7 @@ import { PlayerAvatar } from './gameComponents.js';
 import { uiUrl } from './assetUrls.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** How long the screen takes to fade once BATTLE_CHECK is over (screens/game.js keeps it mounted meanwhile). */
 export const BOOT_LEAVE_MS = 350;

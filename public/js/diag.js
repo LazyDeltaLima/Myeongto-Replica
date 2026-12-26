@@ -47,6 +47,7 @@ import { APP_VERSION } from '../../shared/constants.js';
 import { gpuStatus } from './gpu.js';
 import { qualityInEffect } from './render/auto-quality.js';
 import { uploadCheckText } from './render/app/gl-check.js';
+import { pad2, utcClock } from './util.js';
 
 export const LOG_MAX = 40;
 export const STACK_LINES = 6;
@@ -209,7 +210,7 @@ const mbOf = (/** @type {number} */ bytes) => (bytes / 1048576).toFixed(1);
 /** The worker's answers: from the cache, fetched again over a stale copy, fetched (MB), left to the server. */
 const workerCounts = (/** @type {WorkerCounts} */ w) => `${w.hit ?? 0} cached, ${w.stale ?? 0} stale, ${w.fetched ?? 0} fetched (${mbOf(w.bytes ?? 0)} MB), ${w.server ?? 0} to server`;
 /** The `worker` part: its database state (a worker before 2026-11-27 sends none), its answers, the files it could not store. @param {WorkerStatus} w */
-const workerPart = (w) => `worker ${w.db ? `db ${w.db}, ` : ''}${workerCounts(w)}${w.unstored ? `, ${w.unstored} not stored` : ''}${w.at ? ` by ${clockOf(w.at)}` : ''}`;
+const workerPart = (w) => `worker ${w.db ? `db ${w.db}, ` : ''}${workerCounts(w)}${w.unstored ? `, ${w.unstored} not stored` : ''}${w.at ? ` by ${utcClock(w.at)}` : ''}`;
 /** A reconcile of a second or more: where its time went (database open, hash read, old caches). @param {ReconcileStatus} r */
 const reconcileSplit = (r) => (r.ms != null && r.ms >= 1000 && r.open != null
   ? `; open ${sec(r.open)} s, read ${sec(r.read ?? 0)} s, old caches ${sec(r.old ?? 0)} s` : '');
@@ -238,7 +239,7 @@ function resourcesLine(s) {
   if (!s) return null;
   const r = s.reconcile, d = s.download, c = s.cleanup, w = s.worker;
   return `resources: ${join(
-    r ? `reconcile ${clockOf(r.at)} ${r.ms == null ? `running${r.step ? ` (${r.step})` : ''}` : r.skipped ? `${sec(r.ms)} s (list unchanged)` : `${sec(r.ms)} s (${r.keys} keys, ${r.stale} stale, ${r.adopted} adopted${r.refused ? `, ${r.refused} caches refused their keys` : ''}${reconcileSplit(r)})`}` : 'no reconcile',
+    r ? `reconcile ${utcClock(r.at)} ${r.ms == null ? `running${r.step ? ` (${r.step})` : ''}` : r.skipped ? `${sec(r.ms)} s (list unchanged)` : `${sec(r.ms)} s (${r.keys} keys, ${r.stale} stale, ${r.adopted} adopted${r.refused ? `, ${r.refused} caches refused their keys` : ''}${reconcileSplit(r)})`}` : 'no reconcile',
     d ? `download ${d.phase}${d.phase === 'running' ? ` ${d.done}/${d.total}` : d.queued ? ` (${d.queued} queued)` : ''}${d.failed ? `, ${d.failed} failed` : ''}${d.slowed === 'field' ? ', held (field loading)' : d.slowed === 'match' ? ', 1 at a time (match)' : ''}` : null,
     bundlesPart(d?.bundles),
     r?.differ ? `${r.differ} changed in asset repo (skipped)` : null,
@@ -468,8 +469,6 @@ export function secretsOf(state) {
   return pairs;
 }
 
-const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
-const clockOf = (/** @type {number} */ ms) => { const d = new Date(ms); return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`; };
 const spanOf = (/** @type {number} */ ms) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return s >= 3600 ? `${Math.floor(s / 3600)}h ${pad2(Math.floor(s / 60) % 60)}m` : `${Math.floor(s / 60)}m ${pad2(s % 60)}s`;
@@ -478,8 +477,8 @@ const join = (/** @type {unknown[]} */ ...parts) => parts.filter((p) => p != nul
 
 /** The `render events:` line, or null. @param {RenderEvent[]} rev */
 function renderEventsLine(rev) {
-  return rev.length ? `render events: ${rev.map((e) => `${clockOf(e.at)} ${e.event}${e.detail ? ` (${e.detail})` : ''}`
-    + (/** @type {number} */ (e.count) > 1 ? ` x${e.count}, last ${clockOf(/** @type {number} */ (e.lastAt))}` : '')).join('; ')}` : null;
+  return rev.length ? `render events: ${rev.map((e) => `${utcClock(e.at)} ${e.event}${e.detail ? ` (${e.detail})` : ''}`
+    + (/** @type {number} */ (e.count) > 1 ? ` x${e.count}, last ${utcClock(/** @type {number} */ (e.lastAt))}` : '')).join('; ')}` : null;
 }
 /** One `mount:` line per mount; a stage with parts lists those of 0.05 s or more. @param {MountRecord[]} mounts @param {NetEntry[] | null} resources */
 function mountLines(mounts, resources) {
@@ -491,7 +490,7 @@ function mountLines(mounts, resources) {
     }).join(', ');
     const late = m.late.length ? `arrived: ${m.late.map((e) => `${e.name} ${sec(e.ms)} s${e.detail ? ` (${e.detail})` : ''}`).join(', ')}` : null;
     const net = resources ? mountNet(m, resources) : null;
-    return `mount: ${join(`${clockOf(m.at)} ${head}`, steps || null, late,
+    return `mount: ${join(`${utcClock(m.at)} ${head}`, steps || null, late,
       net && net.files ? `net ${net.files} files, ${net.mb.toFixed(1)} MB${net.cached ? `, ${net.cached} cached` : ''}` : null, mountRes(m))}`;
   });
 }
@@ -499,7 +498,7 @@ function mountLines(mounts, resources) {
 function errorLines(entries, tot, drop) {
   const lines = [`errors: ${tot ? `${tot} recorded${drop ? `, ${drop} oldest entries dropped` : ''}` : 'none recorded'}`];
   entries.slice().reverse().forEach((e, i) => {
-    lines.push(`#${i + 1} ${clockOf(e.at)}${e.count > 1 ? ` (x${e.count}, last ${clockOf(e.lastAt)})` : ''} ${e.source}: ${e.message}`
+    lines.push(`#${i + 1} ${utcClock(e.at)}${e.count > 1 ? ` (x${e.count}, last ${utcClock(e.lastAt)})` : ''} ${e.source}: ${e.message}`
       + (e.battleId ? ` [battle ${e.battleId}]` : ''));
     if (e.detail) lines.push(`   ${e.detail}`);
     if (e.stack) for (const l of e.stack.split('\n')) lines.push(`   ${l}`);
@@ -532,7 +531,7 @@ const hides = { count: 0, from: null, to: null };
 export const pageHides = () => ({ ...hides });
 /** `hidden 14x, last 02:10:03–02:11:20` (or `…, hidden now`), or null. @param {{ count: number, from: number | null, to: number | null } | null | undefined} h */
 function hidesPart(h) {
-  return h && h.count ? `hidden ${h.count}x, last ${clockOf(/** @type {number} */ (h.from))}${h.to ? `–${clockOf(h.to)}` : ', hidden now'}` : null;
+  return h && h.count ? `hidden ${h.count}x, last ${utcClock(/** @type {number} */ (h.from))}${h.to ? `–${utcClock(h.to)}` : ', hidden now'}` : null;
 }
 let saveTimer = 0;
 const storage = () => { try { return globalThis.localStorage || null; } catch { return null; } };
@@ -594,9 +593,9 @@ export function installPageRecord() {
 function previousLines(p) {
   if (!p) return [];
   const end = p.ended ? 'closed (a reload, a link or the app closed)'
-    : p.vis === 'hidden' ? `not closed: ended in the background, hidden since ${clockOf(p.hiddenAt ?? p.at)} (the system, or the app swiped away)`
+    : p.vis === 'hidden' ? `not closed: ended in the background, hidden since ${utcClock(p.hiddenAt ?? p.at)} (the system, or the app swiped away)`
       : 'not closed: on screen at its last record (a crash, or the system ended it while shown)';
-  return ['', `previous page: ${join(`${clockOf(p.start)}–${clockOf(p.at)} (open ${spanOf(p.at - p.start)})`, `version ${p.version}`, hidesPart(p.hides), end)}`,
+  return ['', `previous page: ${join(`${utcClock(p.start)}–${utcClock(p.at)} (open ${spanOf(p.at - p.start)})`, `version ${p.version}`, hidesPart(p.hides), end)}`,
     ...p.lines.map((l) => `prev ${l}`)];
 }
 

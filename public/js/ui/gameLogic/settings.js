@@ -1,9 +1,10 @@
 // ui/gameLogic/settings.js — settings defaults and sanitising. Re-exported from ../gameLogic.js.
 
-import { clamp, isObj } from './shared.js';
+import { clamp } from './shared.js';
 import { DEFAULT_HOTKEYS, sanitizeHotkeys } from './shortcuts.js';
 import { NUMBER_UNIT_MODES } from './format.js';
 import { THEME_IDS } from '../prefab/theme.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- settings ------------------------------------------------------------------------------------------------------

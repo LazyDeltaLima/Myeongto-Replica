@@ -1,8 +1,9 @@
 // ui/gameLogic/format.js — HUD numbers, status glyphs, range boxes, unit flags. Re-exported from ../gameLogic.js.
 
 import { UF } from '../../../../shared/constants.js';
-import { clamp, isObj, tileKey } from './shared.js';
+import { clamp, tileKey } from './shared.js';
 import { N_, langInfo } from '../../../../shared/i18n.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- players, statuses, fields ------------------------------------------------------------------------

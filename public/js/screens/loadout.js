@@ -48,16 +48,16 @@ import { useStore, loadPref, savePref } from '../store.js';
 import { PHASE } from '../../../shared/constants.js';
 import {
   MODULE_NONE, PROF_NAME, rosterOf, filterRoster, recordsOf, chessOptions, effectiveChoice, setChoice, resetChoice,
-  changedCount, skillLabel, moduleBadge, quickSkillTags, serializeExport, encodeLoadoutCode, expandLoadoutCode, parseImport, LOADOUT_IMPORT_MAX_BYTES,
+  changedCount, serializeExport, encodeLoadoutCode, expandLoadoutCode, parseImport, LOADOUT_IMPORT_MAX_BYTES,
   opsOf, setOps, resetOps, skinSetOf,
 } from '../ui/loadoutModel.js';
 import { loadoutStore, openLoadout, closeLoadout, setEntries, setOpsMap, applyLoadoutEntries, setNotOwned, applyOwnershipImport, setDiyPicks, applyDiyImport } from '../ui/loadoutSync.js';
 /** @import { RosterFilters } from '../ui/loadoutSync.js' */
 import { CultivationSelects, CultivationSection, cultivationView } from './cultivation.js';
 import { SkinSection } from '../ui/skinPicker.js';
-import { SkillIcon, ModuleGlyph, SkillSection, ModuleSection, ProfFilter } from './loadoutSections.js';
+import { SkillIcon, ModuleGlyph, SkillSection, ModuleSection, ProfFilter, QuickSkill, QuickModule, RosterHead } from './loadoutSections.js';
 // the detail's sections moved to loadoutSections.js (the 自选 picker draws them too); the tests still import these two here
-export { ModuleGlyph, ModuleInfo } from './loadoutSections.js';
+export { ModuleGlyph, ModuleInfo, RosterHead } from './loadoutSections.js';
 import { cultivationCharIds, DIY_LIMITS } from '../../../shared/protocol.js';
 import { setOwned, notOwnedCount, serializeOwnership, parseOwnershipImport, OWNERSHIP_IMPORT_MAX_BYTES } from '../ui/ownershipModel.js';
 import { OwnershipPanel, useOwnershipRoster } from './ownership.js';
@@ -69,6 +69,7 @@ import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { copyText } from '../ui/clipboard.js';
 import { toast } from '../ui/toasts.js';
 import { reducedMotion } from '../ui/device.js';
+import { cx, downloadText, readFileText, exportFilename } from '../util.js';
 
 export { openLoadout, closeLoadout };
 
@@ -77,8 +78,6 @@ export { openLoadout, closeLoadout };
 /** @import { LoadoutState } from '../ui/loadoutSync.js' */
 /** @import { DiyPick } from '../../../shared/diy.js' */
 
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 /**
  * @typedef {ReturnType<typeof chessOptions>['skillOptions'][number]} SkillOpt
@@ -97,86 +96,12 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI'];
 // (encodeLoadoutCode), 下载文件 saves the JSON; 导入 reads either (expandLoadoutCode → parseImport). The skin choice
 // (ui/skins.js, not per season) travels with it. The dialog is a shared Modal rendered next to the overlay, not inside it.
 
-/**
- * Save `text` as a download. Silent no-op when the browser refuses downloads — 复制 stays available.
- * @param {string} filename @param {string} text
- */
-function downloadText(filename, text) {
-  try {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  } catch { /* ignore */ }
-}
-
-/**
- * Read a picked file as text (`File.text()`, with a FileReader fallback for older Safari).
- * @param {File} file @returns {Promise<string>}
- */
-function readFileText(file) {
-  if (typeof file?.text === 'function') return file.text();
-  return new Promise((resolve, reject) => {
-    const fr = new FileReader();
-    fr.onload = () => resolve(String(fr.result ?? ''));
-    fr.onerror = () => reject(fr.error || new Error('read failed'));
-    fr.readAsText(file);
-  });
-}
-
-/** `stronghold-loadout-20261003-1245.json` (`stronghold-ownership-…` for the 干员持有 list, `stronghold-diy-…` for 自选编队) */
-function exportFilename(now = new Date(), what = 'loadout') {
-  const p = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `stronghold-${what}-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.json`;
-}
-
 // ---- roster rows -----------------------------------------------------------------------------------------------------
 //
 // One list, one row per operator, its columns aligned (the head row names them): the quick choices of PR #301 (by
 // @farridge) without its three columns of cards. Every row is the same few columns — tap a skill, a module, a 潜能 / 练度 —
 // so the eye runs down a column; the portrait and name open the detail (on a phone it slides over; a quick choice keeps
 // the list). Hook-free (the tests draw it).
-
-/**
- * One skill to tap: its icon, the equipped one ringed; the label / tooltip says slot, name, SP and duration (quickSkillTags).
- * @param {{ m: DataJson, opt: SkillOpt, on: boolean, elite: boolean, onPick: (index: number) => void }} props
- */
-function QuickSkill({ m, opt, on, elite, onPick }) {
-  const rec = elite ? opt.elite || opt.normal : opt.normal || opt.elite;
-  const tags = quickSkillTags(rec);
-  const label = [skillLabel(opt.index), rec?.name || t('未知技能'), tags.sp, `${t('初始')} ${tags.init ?? '—'} / ${t('消耗')} ${tags.cost ?? '—'}`, `${t('持续')} ${tags.duration}`].join(t('，'));
-  return html`<button type="button" class=${cx('lo-q', 'lo-q--skill', on && 'is-on')} data-skill=${opt.index} aria-pressed=${on ? 'true' : 'false'}
-      aria-label=${label} title=${label} onClick=${() => onPick(opt.index)}>
-    <${SkillIcon} m=${m} rec=${rec} index=${opt.index} on=${on} size="q" />
-  </button>`;
-}
-
-/**
- * One module to tap (不装备 first): the type icon with its letter in the corner; the elite's equipped one ringed.
- * @param {{ m: DataJson, opt: ModuleOpt, on: boolean, onPick: (id: string) => void }} props
- */
-function QuickModule({ m, opt, on, onPick }) {
-  const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} / ${opt.rec?.name || opt.id}`;
-  return html`<button type="button" class=${cx('lo-q', 'lo-q--mod', on && 'is-on')} data-module=${opt.id} aria-pressed=${on ? 'true' : 'false'}
-      aria-label=${label} title=${label} onClick=${() => onPick(opt.id)}>
-    <${ModuleGlyph} m=${m} rec=${opt.rec} id=${opt.id} size="q" />
-    ${opt.id !== MODULE_NONE ? html`<b class="lo-q__type num" aria-hidden="true">${moduleBadge(opt.rec, opt.id)}</b>` : null}
-  </button>`;
-}
-
-/** The list's column heads (the rows share its grid). */
-export function RosterHead() {
-  return html`<div class="lo-list__head" aria-hidden="true">
-    <span class="lo-list__h lo-list__h--op">${t('干员')}</span>
-    <span class="lo-list__h lo-list__h--skills">${t('技能')}</span>
-    <span class="lo-list__h lo-list__h--mods" title=${t('模组仅在精锐形态生效')}>${t('模组')}<small>${t('精锐')}</small></span>
-    <span class="lo-list__h lo-list__h--cult">${t('潜能')} / ${t('练度')}</span>
-  </div>`;
-}
 
 /**
  * One operator's row (`.lo-card`, like the cards before it): portrait + name + bonds (`.lo-card__pick`: selects it, opens
@@ -764,7 +689,7 @@ function LoadoutScreen({ st }) {
     const ok = await copyText(ioText);
     toast(ok ? t('已复制到剪贴板') : t('复制失败，请在文本框中手动全选复制'), ok ? 'success' : 'warn');
   };
-  const ioDownload = () => downloadText(exportFilename(new Date(), ioOwn ? 'ownership' : ioDiy ? 'diy' : 'loadout'), io?.file ?? ioText);
+  const ioDownload = () => downloadText(exportFilename(ioOwn ? 'ownership' : ioDiy ? 'diy' : 'loadout'), io?.file ?? ioText);
   const ioPick = () => fileRef.current?.click();
   /** @param {{ currentTarget: HTMLInputElement }} e */
   const ioFile = async (e) => {

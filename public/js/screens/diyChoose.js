@@ -47,9 +47,8 @@ import { diyPresetStore, bandRecommendation, linkBand, BASE_LINK } from '../ui/d
 import { applyPresetChoice } from '../ui/factionPick.js';
 import { flushDiySync, resendDiySync, loadoutStore } from '../ui/loadoutSync.js';
 import { t } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 /** @type {Record<number, string>} */
 const ROMAN = { 1: 'Ⅰ', 2: 'Ⅱ', 3: 'Ⅲ', 4: 'Ⅳ', 5: 'Ⅴ', 6: 'Ⅵ' };
 

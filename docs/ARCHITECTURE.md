@@ -105,6 +105,7 @@ so old imports keep working: `public/js/ui/gameLogic.js` (`public/js/ui/gameLogi
 | `public/index.html`, `public/js/main.js` | the page and its entry: boot, the router (title → lobby → room → game) |
 | `public/js/preload.js` | from the lobby on, downloads the match screen's code ahead (`/preload.json` → modulepreload), so entering a match only runs it |
 | `public/js/net.js`, `public/js/store.js`, `public/js/data.js` | the socket client, the observable store, the data loader (`/data/*.json`, with the English overlay) |
+| `public/js/util.js` | the page's small shared helpers (class names, clocks, downloads, base64url); no imports |
 | `public/js/battle/` | `runner.js` (the local battle: loads `/sim/`, steps it, reports), `observe.js` (who may watch which field) |
 | `public/js/screens/` | `title.js`, `lobby.js`, `room.js`, `loadout.js` (干员调配), `cultivation.js` (its 潜能 / 练度 controls), `ownership.js` (干员持有), `diy.js` (自选编队), `briefing.js`, `bandDraft.js`, `game.js` with `public/js/screens/game/`, `result.js` (its 伤害 / 联防 tabs: `resultCharts.js`; a 临界 match's 卡牌与藏品 tab: `resultPicks.js`) |
 | `public/js/ui/` | the HUD components (`hud.js`, `shopBar.js`, `detailPanel.js`, `bondStrip.js`, `teamPanel.js` …); `public/js/ui/gameLogic/` the pure in-match logic, unit-tested in Node |
@@ -186,7 +187,10 @@ public/assets/ ─────────▶ public/js/render/, public/js/audio
   may not import the match, the lobby, the server entry, the net layer (`ws`, `node:http` …), `public/` or any Node
   builtin; `server/match/` may not import `public/` or the net layer. The one exception is the Node-only files of
   `server/sim/` (`server/http/simPrivate.js SIM_PRIVATE`: `nodeData.js`, the data loader the browser never loads — the
-  static server refuses it and the preload list leaves it out), whose Node builtins are listed as notes. The script is
+  static server refuses it and the preload list leaves it out), whose Node builtins are listed as notes. In `public/js/`
+  the layers point one way: `battle/` imports nothing of `ui/`, `screens/` or `render/`, `render/` nothing of `ui/` or
+  `screens/`, `ui/` nothing of `screens/`; nothing imports `main.js`, only the debug page its `debug/`, `i18n/` stands
+  alone, and outside `public/` only `shared/` is imported. The script is
   `--strict` (exit 1 on any violation, so CI stops), and `test/check-imports.test.js` pins the tree at no violations. The kit layout test (`test/content/kits_layout.test.js`) also refuses Node-only imports, clocks and
   `Math.random` in kits.
 - **Lint and types.** `npm run lint` is a correctness-only ESLint (`eslint.config.js`: warnings are allowed, errors

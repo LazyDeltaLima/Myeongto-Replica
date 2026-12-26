@@ -15,6 +15,7 @@ import { data, useData } from '../data.js';
 import { uiUrl } from './assetUrls.js';
 import { reducedMotion } from './device.js';
 import { t } from '../../../shared/i18n.js';
+import { clamp } from './gameLogic/shared.js';
 
 /** @type {Readonly<Record<string, string>>} */
 const SPRITES = {
@@ -40,14 +41,6 @@ function notifySprites() {
   for (const fn of [...spriteListeners]) {
     try { fn(); } catch { /* one listener must not stop the others */ }
   }
-}
-/** Forget which sprites loaded. Tests begin from an empty page; a live page never calls it. */
-export function clearSpriteLoads() {
-  loadedSprites.clear();
-  failedSprites.clear();
-  spriteLoads.clear();
-  spriteImages.clear();
-  spriteListeners.clear();
 }
 /**
  * Calls `fn` after a sprite settles (onload or onerror). Returns the unsubscribe.
@@ -141,8 +134,6 @@ export function useLobbyArt() {
   return on;
 }
 
-/** @param {number} x */
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /**
  * @param {number} t
  * @param {number} a

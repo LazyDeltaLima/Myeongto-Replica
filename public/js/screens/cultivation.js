@@ -13,10 +13,9 @@ import { data } from '../data.js';
 import { opsOf } from '../ui/loadoutModel.js';
 import { CULTIVATE_EFFECTS, POTENTIAL_MIN, POTENTIAL_MAX } from '../../../shared/potential.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 /** @import { LoadoutOps } from '../ui/loadoutModel.js' */
 
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const POTENTIALS = Array.from({ length: POTENTIAL_MAX - POTENTIAL_MIN + 1 }, (_, i) => POTENTIAL_MIN + i);
 const TIERS = CULTIVATE_EFFECTS.map((_, i) => i);
 /** Names while effects.json is not loaded (msgids; the data's own names win). */

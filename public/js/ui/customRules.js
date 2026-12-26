@@ -34,12 +34,13 @@ import {
   customPlanMode, customBaseMode, customSpDefault, customSpRound, customSpCards, withCustomRound, enemyEffectStep, enemyEffectBuffs, enemySupplyBuff,
   ENEMY_FOLD_START, customMatchRows, CUSTOM_SP_FAMILIES, CUSTOM_SP_MIN_FAMILIES, customOperators,
 } from '../../../shared/ruleset.js';
-import { BASE_LABELS, SP_SHORT, weightPct, fxVals } from './customSummary.js';
+import { BASE_LABELS, SP_SHORT, weightPct, fxVals, fmt } from './customSummary.js';
 import { borrowSeasons, fitCustomToSeason, lendableBoss, lendableEffect, lendableStage, lendableType, sameField } from '../../../shared/seasonBorrow.js';
 import { seasonInfo } from '../../../shared/seasons.js';
 import { modeIdFor, DIFFICULTIES, LARGE_SEATS, LARGE_MIN_PLAYERS, isGrade, gradeDifficulty, largeShareOf } from '../../../shared/constants.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { enemyTypeName } from './gameLogic.js';
+import { cx } from '../util.js';
 
 /** @import { CustomSettings, BanCounts, CustomRound, SpWeights, PlanRound, EffectMode } from '../../../shared/ruleset.js' */
 /** @import { Bag } from './gameLogic/shared.js' */
@@ -54,9 +55,6 @@ import { enemyTypeName } from './gameLogic.js';
  *   size: number, players: number | null, config: Bag | null, modeId: string, graded: boolean }} PaneProps
  */
 /** @typedef {Event & { target: HTMLInputElement }} InputEv */
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * The tabs: id, name, the settings paths it counts (customDiffs prefixes, `not` the paths another tab counts). The 回合
@@ -106,9 +104,6 @@ export function CustomRulesDialog() {
   return html`<${CustomRulesBody} key=${st.seq} init=${st.rules} readonly=${st.readonly} live=${st.live} roomMode=${st.roomMode}
     difficulty=${st.difficulty} grade=${st.grade} size=${st.size} players=${st.players ?? null} onApply=${st.onApply} />`;
 }
-
-/** @param {number} n */
-const fmt = (n) => Number(n).toLocaleString('en-US');
 
 // ---- controls ----------------------------------------------------------------------------------------------------
 

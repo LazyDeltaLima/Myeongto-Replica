@@ -9,9 +9,7 @@ import { enemyIconUrl, factionIconUrl } from './assetUrls.js';
 import { localAsset } from '../data.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { resolveRuleset, keepUnbanned, customStagePool, seasonOfficialOptions } from '../../../shared/ruleset.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /**
  * The same boss, special enemies and battlefield in the briefing and draft.

@@ -16,11 +16,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from '../../../vendor/hooks.module.js';
 import { html } from '../components.js';
 import { OFFICIAL_THEMES, themeAssetUrl, unknownPrefabFields } from './theme.js';
-import { layoutPrefab, applySliders } from './layout.js';
+import { layoutPrefab, applySliders, num, rem } from './layout.js';
 import { createPose, applyStatuses, clipPose, resolvePath } from './anim.js';
 import { parseHex, mixColor } from './color.js';
 import { runClips } from './player.js';
 import { particleHolder, ParticleHolder } from './particles.js';
+import { reducedMotion } from '../device.js';
 
 /**
  * @typedef {import('./layout.js').PNode} PNode
@@ -64,10 +65,6 @@ const EASE = Object.freeze({
   8: 'cubic-bezier(.32,0,.67,0)', 9: 'cubic-bezier(.33,1,.68,1)', 10: 'cubic-bezier(.65,0,.35,1)',
 });
 
-/** @param {unknown} v @param {number} d */
-const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-/** Units → rem text. @param {number} u */
-const rem = (u) => `${Number((u / 100).toFixed(4))}rem`;
 /**
  * Units at a scale: a fixed factor, or the HUD unit (`--pf-k`, installPrefabUnit; 1.5 = .015 rem until it is measured).
  * @param {number} u @param {number|null} [k]
@@ -363,7 +360,7 @@ export function enteredClips(prefab, status, before) {
  * @param {HTMLElement|null} root @param {Laid|null} laid @param {PNode} prefab @param {Pack|null} pack @param {boolean} still
  */
 function playContext(root, laid, prefab, pack, still) {
-  if (!laid || !root || still || reducedMotionNow()) return null;
+  if (!laid || !root || still || reducedMotion()) return null;
   const idx = nodeIndex(prefab);
   const refs = drawnRefs(laid.box, laid.pose);
   /** @type {Map<number, HTMLElement>} */
@@ -427,11 +424,6 @@ function copyPose(pose) {
     for (const [n, v] of from) into.set(n, Array.isArray(v) ? [...v] : v);
   }
   return out;
-}
-
-/** prefers-reduced-motion right now (no clip playback then). */
-function reducedMotionNow() {
-  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
 
 /**
@@ -1019,7 +1011,7 @@ export function PrefabView({ pack, prefab, texts = null, status = null, active =
   if (!laid || !pack || !prefab) return null;
   const { box, bounds, fit, pose } = laid;
   const idx = nodeIndex(prefab);
-  const calm = still || reducedMotionNow();
+  const calm = still || reducedMotion();
   return html`<div class=${`pf ${still ? 'pf--still' : ''} ${className}`.trim()} role=${label ? 'img' : undefined} aria-label=${label || undefined}
       aria-hidden=${label ? undefined : 'true'} style=${{ width: scaled(bounds.w, scale), height: scaled(bounds.h, scale) }}>
     <div class="pf__stage" style=${{ width: rem(bounds.w), height: rem(bounds.h), transform: `scale(${scale ?? 'var(--pf-k, 1.5)'})` }}>

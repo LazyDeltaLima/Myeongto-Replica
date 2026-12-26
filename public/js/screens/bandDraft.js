@@ -35,7 +35,7 @@
 
 import { useEffect, useMemo, useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Button, Icon, Dropdown, useTicker, secondsLeft } from '../ui/components.js';
-import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, namesHead } from '../ui/gameComponents.js';
+import { useGameData, BandIcon, RichText, PlayerAvatar, Sprite, bandEffectHead } from '../ui/gameComponents.js';
 import { chessPortraitUrl, uiUrl } from '../ui/assetUrls.js';
 import { CARD_KEY, cardStore, seatOperator, seatArtSrc, seatCardSkin } from '../ui/seatArt.js';
 import { useCardOperators } from '../ui/seatCards.js';
@@ -60,12 +60,10 @@ import { modeOffBonds, bandOffBonds, bandOffLine } from '../ui/gameLogic.js';
 import { t, tParts, tName, N_ } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
 import { applyPresetChoice } from '../ui/factionPick.js';
+import { cx } from '../util.js';
 
 /** @import { Bag, Pub, PubPlayer } from '../ui/gameLogic/shared.js' */
 /** @import { GameLookups } from '../ui/gameComponents.js' */
-
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * The official sprites of the strategy pick (data/assets.json ui `bandChoose/*`) as CSS variables, per part — the detail
@@ -448,17 +446,6 @@ export function OrderRow({ p, i, picked, cur, self, ready, gd, art = null, check
     <span class="dorder__check" aria-hidden="true">${checked ? html`<${Icon} name="check" />` : null}</span>
     ${self ? html`<i class="dorder__tag" aria-hidden="true"></i><i class="dorder__arrow" aria-hidden="true"></i>` : null}
   </div>`;
-}
-
-/**
- * The 【effect】 head a strategy's description still lacks: '' when the text already names the effect, as the Chinese
- * 【…】 or as the [ … ] the other languages' tables write (data/i18n — the Korean and English descriptions open with
- * 「[집중 케어]」 / 「[Intensive Monitoring]」, so a 【…】 head in front of them said the name twice — ui/gameComponents.js namesHead).
- * @param {{ effectName?: string }} band @param {string} text
- */
-export function bandEffectHead(band, text) {
-  const n = band.effectName;
-  return !n || namesHead(text, n) ? '' : `【${n}】`;
 }
 
 /**

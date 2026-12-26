@@ -21,6 +21,7 @@ import { t } from '../../../shared/i18n.js';
 import { serverNow } from '../store.js';
 import { data, useData, localAsset } from '../data.js';
 import { uiUrl } from './assetUrls.js';
+import { cx } from '../util.js';
 
 /**
  * h() for htm with its static-subtree cache switched off. htm keeps the vnode it built for a fully static subtree in
@@ -43,8 +44,23 @@ export function hFresh(type, props, ...children) {
 export const html = htm.bind(hFresh);
 export { h, Fragment };
 
-/** @param {...unknown} parts */
-const cx = (...parts) => parts.flat().filter(Boolean).join(' ');
+/**
+ * Close on a press outside the element of the returned ref, or on Escape, while `open` (a drop-down, a folded block).
+ * The Escape goes on to the page's other handlers; a window that keeps it for itself has its own.
+ * @param {boolean} open @param {(open: false) => void} setOpen
+ */
+export function useOutsideClose(open, setOpen) {
+  const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (/** @type {Event} */ e) => { if (!ref.current?.contains(/** @type {Node | null} */ (e.target))) setOpen(false); };
+    const esc = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', close, true);
+    document.addEventListener('keydown', esc, true);
+    return () => { document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', esc, true); };
+  }, [open]);
+  return ref;
+}
 
 // ---- icons ---------------------------------------------------------------------------------------
 

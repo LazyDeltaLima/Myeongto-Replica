@@ -1788,7 +1788,7 @@ upstream UI 12건 + `66297106`의 테스트 조각(관리자 결정 2026-10-09).
   (`endPrep → resolveTemp`, 테스트 `test/match/temp.test.js` 실제 대전 경로). 준비 뒤에 들어온 것은 예전처럼 다음 휴식까지. 창 순서도 클라대로 넘침 →
   남은 자금(`screens/game.js toggleReady`). 글 「临时整备区中仍有单位，休整期结束时将被销毁。确定准备就绪吗？」 KR 「임시 정비 구역에 유닛이 남아 있습니다.
   휴식 기간이 끝나면 파기됩니다. 준비 완료하시겠습니까?」(우리 번역). 준비 버튼 아래 「임시 정비 구역 N개 대기」는 알림으로 남기되 버튼은 막지 않고, 판 위 줄
-  설명(`underframe.js tempRowRule`)도 새 규칙대로. 감사(`server/match/audit.js`)의 「비지 않은 임시 칸으로 준비」 검사는 뺐다. AI는 예전처럼 스스로 비운 뒤 준비.
+  설명(`underframe.js tempRowRule`)도 새 규칙대로. 감사(`tools/lib/audit.js`)의 「비지 않은 임시 칸으로 준비」 검사는 뺐다. AI는 예전처럼 스스로 비운 뒤 준비.
   임시 칸 뒤 숨은 대기열(2026-10-17, `sim.md` 「임시 정비 구역 뒤 숨은 대기열」)도 준비를 막지 않는다 — upstream `92b97ecb`의 대기열 준비 거절은 안 받음.
 - 재접속 대기 마스크(관리자 요청 2026-10-12, 공식 클라 `AutoChessBattleUIController._reconnectWaitContainer` + common `auto_chess_reconnect_mask`): 판 안에서
   소켓이 다시 붙는 중(`reconnecting`)이면 연결 띠 대신(`ui/connBanner.js`) 화면 전체를 막는 판(`bg_block`) + 아래 `bg_lower_tile`(218) + 바닥에서 80 위 60 높이 띠 —
@@ -3610,6 +3610,13 @@ upstream v0.4.0 대조에서 받은 화면 수정(`docs/rules/upstream.md` 「�
 - **화면**(2026-11-29, 개발 모의 화면 규정 PREP `?theme=ac_n_iron`, Windows Chrome 1920×1080·휴대폰 터치 844×390): `tools/ui-check.mjs measure` 실패 0 — 띠·카운트다운·준비 단추·원판 그림이 모두 뜨고 실패한 요청 0. HUD 쪽은 견줄 공식 화면이 없어 `compare`는 못 함(테마 고르기 화면의 미리보기 그림 `skin_pre_iron`은 이제 추출되지만 HUD 상태의 공식 화면은 아님). [화면 미확인: 전투·연합 방어·보스 상태의 띠와 배너 넷 — 시험만]
 - 시험: `test/ui/prefab-hud.test.js`(upstream 합성 프리팹 시험 + 우리 몫: Radial360 방향·마스크 패딩·`_RgbCtrl`·글자·시즌 걸림·설정 키, 로컬 추출물이 있으면 그리는 프리팹의 필드 전부·상태별 띠·카운트다운·원판 색과 문양 필터 = `tintFilter(colors.bondIconColor)`), `test/local-extract-themes.test.js`(색 줄을 못 찾으면 멈춤, 추출물 `colors` = 캐시된 공식 줄).
   재발 방지: 원인 제거 — `public/js/ui/prefab/theme.js unknownPrefabFields`가 모르는 필드를 이름으로 댐(시험 「every field the drawn prefabs and their clips carry is drawn or listed with a reason」, 한 줄을 빼고 실패를 본 뒤 되돌림); 색은 원인 제거 — 추출기가 `skinColorDataDict`를 읽어 prefabs.json `colors`로 씀(손 표 `OFFICIAL_THEMES.colors` 지움), 문양 필터도 원인 제거 — `tintFilter`가 `colors`에서 만듦(손 CSS 사슬 지움; 시험 「tintFilter: the filter chain paints a white sprite in the colour asked …」), 검게 지던 우선순위는 `test/ui/prefab-hud.test.js` 「the full theme disc's glyph: its colour and filter come from the board style and outrank hud-art.css's black glyph」(`.gm.has-hud-art`를 빼면 실패하는 것을 봄)
+
+## 안 쓰는 번역 키 (2026-12-27)
+
+`public/i18n/en.json`의 키는 모두 코드에 있는 글이다. `tools/i18n.mjs check`는 다른 완성 팩에 든 키를 아는 키로 쳐서 완성 팩끼리 서로의 죽은 키를
+살려 두므로 이것을 알리지 못한다. 문구를 지우면 같은 커밋에서 키도 en·ja·zh-TW와 `ko/ui.json`에서 지우고 `node tools/i18n/build-ko-pack.mjs --offline`으로
+`ko.json`을 다시 만든다(이 스크립트는 `en.json`의 키만 쓴다). 변수로 `t()`에 들어가는 글(기변 종류 이름, 투표 문구)은 코드에 따옴표로 적힌 것으로 찾고,
+데이터에서 오는 글은 시험의 목록에 둔다. 재발 방지: `test/ui/i18n-unused-keys.test.js`.
 
 ## 함정
 

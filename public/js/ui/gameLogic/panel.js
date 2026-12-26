@@ -1,6 +1,6 @@
 // ui/gameLogic/panel.js — detail card and bond popup placement. Re-exported from ../gameLogic.js.
 
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- detail panel placement (user playtest #2 item 8) ---------------------------------------------------------------

@@ -34,13 +34,11 @@ import { seasonArt } from '../ui/seasonArt.js';
 import { seasonInfo, DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
+import { cx } from '../util.js';
 
 /** @import { DataJson } from '../data.js' */
 /** @import { GameLookups } from '../ui/gameComponents.js' */
 /** @import { StatsAggregate, StatsRecord, LineupEntry } from '../ui/stats.js' */
-
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * The doctor's line (name, trophies), the solo / co-op rows and the six titles: 总览 and the lobby's 成就统计.

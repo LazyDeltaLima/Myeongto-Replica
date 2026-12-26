@@ -2,7 +2,7 @@
 // unit thumbnails, LP tower, coin badge, official UI sprites. Styles: css/screens/game*.css.
 
 import { useState, useMemo } from '../../vendor/hooks.module.js';
-import { html, Icon, TierChip, Tooltip, natSizeVars, seatHue } from './components.js';
+import { html, Icon, TierChip, natSizeVars, seatHue } from './components.js';
 import { data, useData, localAsset } from '../data.js';
 import { parseRichText, rtClassName } from './richText.js';
 import { FactionGlyph, FactionIcon, useSeatFaction } from './faction.js';
@@ -13,6 +13,7 @@ import { cardStandIn, standInForText } from './gameLogic/standIn.js';
 import {
   uiUrl, itemIconUrl, tokenAvatarUrl, enemyIconUrl, bondIconUrl, bandIconUrl,
 } from './assetUrls.js';
+import { cx } from '../util.js';
 
 /**
  * The items of a 盟约 Dropdown (components.js; maintainer decision 2026-12-18): 全部盟约, then the 核心盟约 and the 附加盟约
@@ -35,9 +36,6 @@ export function bondDropdownItems(m, bonds, { count = null, all = tr('全部盟�
     ...(core.length ? [{ group: tr('核心盟约') }, ...core.map(item)] : []),
     ...(addon.length ? [{ group: tr('附加盟约') }, ...addon.map(item)] : [])];
 }
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * The icon the official card draws for an item (the equipped-item row, the item card's skill tab): the skill icon of
@@ -210,9 +208,6 @@ export function BandTip({ name, text, head = '', class: cls, ...rest }) {
   </div>`;
 }
 
-/** Golden (elite) chess? @param {PieceLike | null | undefined} piece @param {{ isGolden?: unknown } | null} [chess] */
-export const isGoldenPiece = (piece, chess) => !!(piece?.golden || chess?.isGolden || (typeof piece?.id === 'string' && /_b$/.test(piece.id) && piece.kind !== 'item'));
-
 /**
  * Square unit thumbnail for a piece / chess / item / token / enemy: art + tier chip + elite frame.
  * @param {{ kind?: 'chess'|'item'|'token'|'enemy', id: string, golden?: boolean, size?: 'xs'|'sm'|'md'|'lg', tier?: number,
@@ -307,13 +302,6 @@ export function fieldedAvatarUrl(u, { ownSkin = false, skinsOf = null } = {}) {
   return skinAvatarUrl(data.get('assets'), rec, { own: ownSkin, of: skinsOf });
 }
 
-/** Thumbnail for an m.private Piece. @param {{ piece: PieceLike | null | undefined, size?: string, class?: string, badge?: unknown }} props */
-export function PieceThumb({ piece, size = 'md', class: cls, badge }) {
-  if (!piece) return null;
-  return html`<${UnitThumb} kind=${piece.kind === 'item' ? 'item' : piece.kind === 'token' ? 'token' : 'chess'} id=${piece.id}
-    golden=${!!piece.golden} tier=${piece.tier} size=${size} class=${cls} badge=${badge} skin=${piece.skin || null} />`;
-}
-
 /**
  * A regular gear centred in the 24×24 box (even-odd path): `teeth` trapezoid teeth (width tipW at the tip circle
  * rTip, rootW at the root circle rRoot; the first one straight up), arcs along both circles, and a round hole. The
@@ -406,16 +394,6 @@ export function BandIcon({ bandId, class: cls, size = 'md' }) {
   return html`<span class=${cx('bandicon', `bandicon--${size}`, cls)} title=${b?.name || ''}>
     <${Img} src=${bandIconUrl(data.get('assets'), bandId)} fallback=${html`<span class="bandicon__txt">${[...(b?.name || '?')][0]}</span>`} />
   </span>`;
-}
-
-/** Item (equipment) icon with tier chip. @param {{ itemId: string, class?: string, size?: string, showTier?: boolean }} props */
-export function ItemIcon({ itemId, class: cls, size = 'md', showTier = true }) {
-  return html`<${UnitThumb} kind="item" id=${itemId} size=${size} class=${cls} showTier=${showTier} />`;
-}
-
-/** Tooltip-wrapped help text with rich markup. @param {{ text: unknown, children?: unknown, placement?: string }} props */
-export function RichTip({ text, children, placement = 'top' }) {
-  return html`<${Tooltip} text=${text ? html`<${RichText} text=${text} />` : null} placement=${placement}>${children}<//>`;
 }
 
 /**

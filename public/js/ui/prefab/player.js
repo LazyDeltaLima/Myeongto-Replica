@@ -14,8 +14,9 @@
 // 12–101 instead of 1052 each); Firefox spent ~200 ms a frame on the main thread driving the full loops (upstream PR #973's
 // measurement). Hand-ported from upstream (6870c725b) with the rest of ui/prefab/ (docs/rules/ui.md 「우르수스 단결단 테마 HUD」).
 
-import { evalKeys, evalVecKeys, resolvePath, clipPose } from './anim.js';
+import { evalKeys, evalVecKeys, resolvePath, clipPose, quatZ } from './anim.js';
 import { parseHex } from './color.js';
+import { rem } from './layout.js';
 
 /**
  * @typedef {import('./layout.js').PNode} PNode
@@ -79,15 +80,6 @@ export function keptFrames(channels, frames) {
   for (let i = 0; i <= frames; i++) if (keep[i]) out.push(i);
   return out;
 }
-
-/** Quaternion → degrees about z. @param {number[]} q */
-function quatZ(q) {
-  const [x, y, z, w] = q.map(Number);
-  const n = Math.hypot(x, y, z, w) || 1;
-  return (Math.atan2(2 * ((w / n) * (z / n) + (x / n) * (y / n)), 1 - 2 * ((y / n) ** 2 + (z / n) ** 2)) * 180) / Math.PI;
-}
-
-const rem = (u) => `${Number((u / 100).toFixed(4))}rem`;
 
 /** A rect anchored at the parent's full extent with no offset: its box is the parent's. @param {PNode} node */
 const fillsParent = (node) => {

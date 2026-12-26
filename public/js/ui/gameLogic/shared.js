@@ -1,5 +1,7 @@
 // ui/gameLogic/shared.js — small helpers and seat order. Public names are re-exported from ../gameLogic.js.
 
+import { isObj } from '../../../../shared/values.js';
+
 // ---- small helpers -------------------------------------------------------------------------------
 
 /**
@@ -20,12 +22,10 @@
  *   players?: PubPlayer[], fields?: PubField[], [key: string]: any }} Pub
  */
 
-/** @param {unknown} v @returns {v is Bag} */
-export const isObj = (v) => !!v && typeof v === 'object';
 /** @param {any} v @param {number} [d] */
 export const int = (v, d = 0) => (Number.isInteger(v) ? v : d);
 /** @param {number} v @param {number} lo @param {number} hi */
-export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+export const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 
 /** Stable key of a board tile. @param {number} row @param {number} col */
 export const tileKey = (row, col) => `${row},${col}`;

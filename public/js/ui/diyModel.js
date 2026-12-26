@@ -20,6 +20,7 @@ import { diySlotIds, diySlot, diyPool, isPrototypePick, lockedSelection, isDiyMo
 import { unitForm } from '../../../shared/standIn.js';
 import { N_ } from '../../../shared/i18n.js';
 import { LOCAL_DIY_DEFAULT_SKILL } from '../../../shared/local-diy.js';
+import { isObj } from '../../../shared/values.js';
 
 /** localStorage key (store.js loadPref/savePref prefix `sp.pref.`) and format version. */
 export const DIY_PREF = 'diy';
@@ -31,8 +32,6 @@ export const DIY_IMPORT_MAX_BYTES = 64 * 1024;
 
 const ID_RE = /^[A-Za-z0-9_\-.:]{1,64}$/;
 const UNSAFE_IDS = new Set(['__proto__', 'constructor', 'prototype']);
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /** @param {unknown} v @returns {v is string} */
 const isId = (v) => typeof v === 'string' && ID_RE.test(v) && !UNSAFE_IDS.has(v);
 

@@ -15,6 +15,7 @@
 import { GEO } from '../../../shared/constants.js';
 import { attackRangeGrid } from '../../../shared/loadoutRecord.js';
 import { N_ } from '../../../shared/i18n.js';
+import { isObj } from '../../../shared/values.js';
 
 /**
  * @import { ChessRecord } from '../../../shared/loadoutRecord.js'
@@ -158,9 +159,6 @@ export function viewMirrored(view) {
 export function dirFromKey(key) {
   return /** @type {Record<string, string>} */ ({ ArrowUp: 'UP', ArrowRight: 'RIGHT', ArrowDown: 'DOWN', ArrowLeft: 'LEFT' })[key] || null;
 }
-
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object';
 
 /** The piece's stored facing (m.private board pieces carry `dir`; absent ⇒ RIGHT, the server default). @param {unknown} piece */
 export const pieceDir = (piece) => normDir(isObj(piece) ? piece.dir : null);

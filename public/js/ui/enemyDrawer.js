@@ -21,8 +21,8 @@ import { grantText } from './ascensionPicks.js';
 import { factionIconUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 /** @type {Record<string, string>} */
 const TAG = { boss: N_('领袖'), bounty: N_('悬赏'), escort: N_('护卫') };
 

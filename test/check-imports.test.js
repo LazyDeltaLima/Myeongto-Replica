@@ -29,6 +29,7 @@ test('comments are not imports, and a multiline import is', () => {
       b,
     } from './tier1.js';
     export function fromThing() { return 1; }
+    const io = { mode: 'import', kind: 'a' };
   `);
   assert.deepEqual(specs.map((s) => s.spec), ['./tier1.js']);
 });
@@ -111,10 +112,62 @@ test('a Node-only file of server/sim (server/http/simPrivate.js) may use Node bu
   }
 });
 
+test('the client\'s layers on a fixture tree', () => {
+  const root = fixture({
+    'public/js/battle/a.js': `
+      import { PHASE } from '../../../shared/constants.js';
+      import { h } from '../../vendor/preact.module.js';
+      import '../data.js';
+      import '../ui/toasts.js';
+      import '../render/app.js';
+      const sim = await import('/sim/index.js');
+    `,
+    'public/js/render/app/a.js': `
+      /** @typedef {import('../../ui/facing.js').Dir} Dir */
+      import '../../ui/components.js';
+      const s = await import('../../screens/game.js');
+    `,
+    'public/js/ui/a.js': `
+      import '../render/app.js';
+      import '../screens/diy.js';
+      import '../main.js';
+      import '../debug/arena.js';
+      import '../../../server/data.js';
+      import 'preact';
+    `,
+    'public/js/screens/a.js': `
+      import '../ui/a.js';
+    `,
+    'public/js/i18n/a.js': `
+      import '../data.js';
+    `,
+    'public/js/debug.js': `
+      import './debug/arena.js';
+      import './ui/a.js';
+    `,
+  });
+  try {
+    assert.deepEqual(scan(root).violations.map((v) => `${v.file} ${v.spec} ${v.code}`).sort(), [
+      'public/js/battle/a.js ../render/app.js client-layer',
+      'public/js/battle/a.js ../ui/toasts.js client-layer',
+      'public/js/i18n/a.js ../data.js client-i18n',
+      'public/js/render/app/a.js ../../screens/game.js client-layer',
+      'public/js/render/app/a.js ../../ui/components.js client-layer',
+      'public/js/ui/a.js ../../../server/data.js client-outside',
+      'public/js/ui/a.js ../debug/arena.js client-debug',
+      'public/js/ui/a.js ../main.js client-entry',
+      'public/js/ui/a.js ../screens/diy.js client-layer',
+      'public/js/ui/a.js preact client-outside',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('this repo: no violations; only the Node data loader crosses the sim boundary, as notes', () => {
   const { violations, notes } = scan(ROOT);
   assert.deepEqual(violations.map((v) => `${v.file}:${v.line}: ${v.spec} [${v.code}]`), [],
-    'an import crosses the sim boundary: server/sim runs in the browser (tools/check-imports.mjs header)');
+    'an import crosses a boundary (tools/check-imports.mjs header): server/sim runs in the browser, and the client\'s layers point one way — move the shared part to the lower layer');
   assert.ok(notes.some((n) => n.file === 'server/sim/nodeData.js' && n.resolved === 'server/data.js'));
   assert.ok(notes.every((n) => n.resolved === 'server/data.js' || n.file === 'server/sim/nodeData.js'));
 });

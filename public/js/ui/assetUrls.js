@@ -3,8 +3,8 @@
 // (glyph, CSS shape) when null. Only URLs present in the manifest are ever returned, so the client
 // never requests files the asset pipeline did not produce (no 404 noise in the console).
 
-/** @param {unknown} v @returns {string | null} */
-const str = (v) => (typeof v === 'string' && v ? v : null);
+import { str } from '../util.js';
+
 /** @param {any} v @returns {Record<string, any> | null} */
 const obj = (v) => (v && typeof v === 'object' ? v : null);
 

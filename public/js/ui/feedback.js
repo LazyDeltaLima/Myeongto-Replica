@@ -20,9 +20,7 @@ import { copyText } from './clipboard.js';
 import { t, tc, N_ } from '../../../shared/i18n.js';
 import { net } from '../net.js';
 import { FEEDBACK_KINDS, FEEDBACK_TEXT_MAX, FEEDBACK_DIAG_MAX, FEEDBACK_BATTLES_MAX } from '../../../shared/local.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** Whether this server keeps feedback (the last welcome's `feedback`) and the issue list reports are posted to, if any. */
 export const feedbackStore = createStore(/** @type {{ enabled: boolean, issues: string | null }} */ ({ enabled: false, issues: null }));

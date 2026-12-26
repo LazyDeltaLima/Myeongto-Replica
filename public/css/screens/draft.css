@@ -402,7 +402,7 @@
 
 /* ---- 전략별 선발 프리셋 (maintainer 2026-10-12) ----------------------------------------------------------------------------
    The 自选预设 dropdown and its tags (screens/bandDraft.js PresetPicker / presetChoiceTags, drawn on 确定自选编队 by
-   screens/diyChoose.js); a linked strategy's card carries the faction's badge; 编队确认 after the last pick. */
+   screens/diyChoose.js); a linked strategy's card carries the faction's badge. */
 .draft-preset__tag { font-size: max(.12rem, 9px); font-weight: 400; line-height: 1.4; padding: 0 .05rem; border: 1px solid; white-space: nowrap; }
 .draft-preset__tag.is-link { color: var(--mint-400); border-color: var(--mint-700); }
 .draft-preset__tag.is-rec { color: var(--ice); border-color: rgba(159, 212, 255, .45); }
@@ -423,9 +423,3 @@
 .dband__link { position: absolute; right: .1rem; top: .1rem; display: grid; place-items: center; width: max(.24rem, 14px); height: max(.24rem, 14px);
   background: rgba(0, 0, 0, .55); border: 1px solid var(--fac); }
 .dband__link .chat__facico { width: 80%; height: 80%; }
-.draft-confirm { display: flex; flex-direction: column; gap: .06rem; padding: .1rem .12rem; border: 1px solid var(--mint-700);
-  background: linear-gradient(90deg, rgba(78, 216, 175, .18), rgba(78, 216, 175, .04)); }
-.draft-confirm b { font-size: max(.17rem, 11px); color: var(--mint-400); }
-.draft-confirm p { margin: 0; font-size: max(.13rem, 9px); line-height: 1.5; color: var(--text-md); }
-/* a phone's short pane: the title and the button only (the pinned box would cover the pane) */
-@media (max-height: 500px) { .draft-confirm p { display: none; } }

@@ -41,8 +41,7 @@ import { PlayerDetail, measureDetail, goFrameStyle, streakTopStyle, nextBandLook
 import { localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** @import { Pub, PubPlayer } from './gameLogic/shared.js' */
 /**

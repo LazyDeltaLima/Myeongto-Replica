@@ -36,15 +36,13 @@ import { underframeArt, menuBasis, menuRect, UnderframeDiamondArt, UnderframeBut
 import { localAsset } from '../data.js';
 import { GEO } from '../../../shared/constants.js';
 import { t, tParts } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
 /**
  * @import { FieldViewLike } from './facingWheel.js'
  * @import { UfActions, UfSkill } from './underframeArt.js'
  * @typedef {{ poly: Array<[number, number]> }} PolyTile
  */
-
-/** @param {...(string | false | null | undefined)} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /** Runner glyph of 撤退 (a figure leaving through a door; original shape). */
 function RetreatGlyph() {

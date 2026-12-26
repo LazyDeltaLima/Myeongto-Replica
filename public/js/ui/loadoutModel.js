@@ -16,6 +16,8 @@
 import { loadoutOptions, checkLoadout, checkLoadoutOps, resolveLoadout, MODULE_NONE, LOADOUT_LIMITS, SKIN_LIMITS, isCharId, isSkinId } from '../../../shared/protocol.js';
 import { isPotential, isCultivate, POTENTIAL_DEFAULT, CULTIVATE_DEFAULT } from '../../../shared/potential.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { isObj } from '../../../shared/values.js';
+import { toB64url, fromB64url } from '../util.js';
 /** @import { SkillRecord, ModuleRecord, ChessRecord, TraitRecord } from '../../../shared/loadoutRecord.js' */
 /**
  * @typedef {{ skill?: number, module?: string }} LoadoutEntry one chess's stored choice
@@ -42,8 +44,6 @@ export const ATTR_LABEL = Object.freeze({
   baseAttackTime: [N_('攻击间隔'), N_('秒')], base_attack_time: [N_('攻击间隔'), N_('秒')], moveSpeed: [N_('移动速度'), ''], hpRecoveryPerSec: [N_('每秒回复'), ''],
 });
 
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /** @param {unknown} v @returns {v is number} */
 const isInt = (v) => Number.isInteger(v);
 /** id keys a parsed payload must never inject into an entry map: `{ "__proto__": … }` would rewrite the prototype. */
@@ -252,19 +252,6 @@ const CODE_RE = /^SPL(\d+)(j?)\.([A-Za-z0-9_-]+)$/;
 /** Whether pasted text is a one-line code (not JSON): it starts with `SPL<digit>`. @param {unknown} text @returns {text is string} */
 const looksLikeCode = (text) => typeof text === 'string' && /^\s*SPL\d/.test(text);
 
-/** @param {Uint8Array} bytes */
-const toB64url = (bytes) => {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-/** @param {string} s */
-const fromB64url = (s) => {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-};
 /**
  * The bytes out of `stream` fed with `bytes`; null as soon as they pass `cap` (a code that inflates without end).
  * @param {Uint8Array<ArrayBuffer>} bytes @param {CompressionStream | DecompressionStream} stream @param {number} cap

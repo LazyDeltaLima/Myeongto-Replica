@@ -8,7 +8,7 @@
 // data overlay: "Barricade", "'Double Lids'" …), not a msgid.
 
 /** @import { Bag } from './shared.js' */
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 import { t, N_ } from '../../../../shared/i18n.js';
 import { CANNON_KEY, cannonStats } from '../../../../shared/stage-cannon.js';
 

@@ -55,9 +55,9 @@ function stubMatch() {
 test('m.toast frames: a string stays { text }; a msg() adds msgid + params beside its Chinese text', () => {
   const m = stubMatch();
   const ps = m.players.get('p1');
-  MatchMessaging.prototype.toast.call(m, ps, 'warn', '整备区已满，获得的装备已销毁');
+  MatchMessaging.prototype.toast.call(m, ps, 'warn', '你的目标生命值耗尽，已被淘汰');
   MatchMessaging.prototype.toast.call(m, ps, 'warn', msg('{names}只能部署在召唤者攻击范围内，已退回整备区', { names: ['医疗探机', '狼影'].map(dn) }));
-  assert.deepEqual(m.sent[0][1], { t: 'm.toast', kind: 'warn', text: '整备区已满，获得的装备已销毁' });
+  assert.deepEqual(m.sent[0][1], { t: 'm.toast', kind: 'warn', text: '你的目标生命值耗尽，已被淘汰' });
   assert.deepEqual(m.sent[1][1], {
     t: 'm.toast', kind: 'warn', text: '医疗探机、狼影只能部署在召唤者攻击范围内，已退回整备区',
     msgid: '{names}只能部署在召唤者攻击范围内，已退回整备区', params: { names: [{ dn: '医疗探机' }, { dn: '狼影' }] },
@@ -81,7 +81,7 @@ test('client: the same frames in English — msgid + params, broadcast template 
   try {
     const toastFrame = { text: '医疗探机只能部署在召唤者攻击范围内，已退回整备区', msgid: '{names}只能部署在召唤者攻击范围内，已退回整备区', params: { names: [{ dn: '医疗探机' }] } };
     assert.equal(translateWire(toastFrame), "Medic Drone can only be deployed within the summoner's attack range and returned to the Bench");
-    assert.equal(translateWire({ text: '整备区已满，获得的装备已销毁' }), EN_UI['整备区已满，获得的装备已销毁'], 'a static server text is its own msgid');
+    assert.equal(translateWire({ text: '你的目标生命值耗尽，已被淘汰' }), EN_UI['你的目标生命值耗尽，已被淘汰'], 'a static server text is its own msgid');
     const m = stubMatch();
     MatchMessaging.prototype.tickerFor.call(m, 'GOLDEN_CHAR', ['阿米娅', '琳琅诗怀雅'], { playerId: 'p1' });
     const line = lang.tickerText(m.bc[0]);

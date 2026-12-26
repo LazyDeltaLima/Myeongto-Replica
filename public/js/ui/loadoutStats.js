@@ -5,7 +5,7 @@ import { chessStatsBlock, traitText, chessTalents } from './detailPanel.js';
 import { chessLoadout } from './gameLogic.js';
 import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
-const cx = (/** @type {unknown[]} */ ...parts) => parts.filter(Boolean).join(' ');
+import { cx } from '../util.js';
 const getChessRec = (/** @type {string} */ id) => data.lookup('chess', id);
 
 /**

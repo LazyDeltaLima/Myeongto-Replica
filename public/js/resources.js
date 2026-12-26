@@ -63,6 +63,7 @@ import { illustListed, illustStore, setIllustFull } from './illust-res.js';
 import { t, tc } from '../../shared/i18n.js';
 import { sourcesOf, validPath, validEntry, oldShardOf, OLD_SHARD_NAMES, OLD_META_CACHE, OLD_SINGLE_CACHE, OLD_CACHES } from './resource-entries.js';
 import { openResourceDb, readHashes, hashOf, putFiles, dropFiles, readMeta, writeMeta, deleteResourceDb } from './resource-db.js';
+import { sleep, wholeMb } from './util.js';
 
 export { sourcesOf, validPath, validEntry };
 
@@ -520,7 +521,6 @@ const limit = () => (fieldLoading() ? 0 : inMatch() ? 1 : FILE_SLOTS);
 /** Bundles read at once: two outside a match, none while a field loads or a match is on screen (a bundle being read
  *  then is cut short: the game keeps this server's bandwidth, and a match takes files one at a time as before). */
 const bundleLimit = () => (fieldLoading() || inMatch() ? 0 : 2);
-const sleep = (/** @type {number} */ ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The bytes of a bundle job's members still to store. */
 const leftBytes = (/** @type {BundleJob} */ job) => { let n = 0; for (const f of job.left.values()) n += f.s; return n; };
@@ -853,8 +853,6 @@ setResourceSource({
   },
 });
 
-const mb = (/** @type {number} */ n) => Math.max(1, Math.round(n / 1048576));
-
 /** 立绘画质 [标准 | 高清] (the consent card, the resource tab): the voice language's two-button control; a choice is saved
  *  at once (setIllustFull), so the card's 以后再说 keeps it. */
 function IllustChoice() {
@@ -871,8 +869,8 @@ function IllustChoice() {
  * @param {Record<string, number>} d
  */
 export function illustNote(d) {
-  const n = mb(Math.max(0, d[''] || 0));
-  const m = d.skin > 0 ? mb(d.skin) : 0;
+  const n = wholeMb(Math.max(0, d[''] || 0));
+  const m = d.skin > 0 ? wholeMb(d.skin) : 0;
   return m ? t('高清为原始尺寸，比标准多下载约 {n} MB。如已下载皮肤数据，还会再多 {m} MB。', { n, m }) : t('高清为原始尺寸，比标准多下载约 {n} MB。', { n });
 }
 
@@ -892,7 +890,7 @@ export function ResourceHost() {
           class=${lang === id ? 'is-on' : ''} onClick=${() => setVoiceLang(id)}>${voiceLangLabel(id, label)}</button>`)}
       </div></div>
       ${r.illust ? html`<div class="res-ask__lang"><span>${t('立绘画质')}</span><${IllustChoice} /></div>` : null}
-      <p class="res-ask__size num" data-i18n-skip="">${mb(r.bytesTotal)} MB</p>
+      <p class="res-ask__size num" data-i18n-skip="">${wholeMb(r.bytesTotal)} MB</p>
       <div class="res-ask__btns">
         <button type="button" class="res-ask__yes" onClick=${acceptResources}>${t('下载')}</button>
         <button type="button" class="res-ask__no" onClick=${postponeResources}>${t('以后再说')}</button>
@@ -929,8 +927,8 @@ export function ResourceSetting() {
         ? html`<span class="res-set__state"><span>${t('资源下载中')}</span> <b class="num" data-i18n-skip="">${pctOf(g)}%</b></span>`
         : g.left > 0
           ? html`<button type="button" class="res-set__btn" onClick=${acceptResources}>
-              <span>${r.phase === 'error' || r.failed ? t('重新下载') : t('下载')}</span> <span class="num" data-i18n-skip="">${mb(g.left)} MB</span></button>`
-          : html`<span class="res-set__state is-done">${t('已全部下载')}</span><span class="res-set__size num" data-i18n-skip="">${mb(g.total)} MB</span>`}
+              <span>${r.phase === 'error' || r.failed ? t('重新下载') : t('下载')}</span> <span class="num" data-i18n-skip="">${wholeMb(g.left)} MB</span></button>`
+          : html`<span class="res-set__state is-done">${t('已全部下载')}</span><span class="res-set__size num" data-i18n-skip="">${wholeMb(g.total)} MB</span>`}
       ${r.phase === 'error' ? html`<span class="res-set__err">${r.error === 'quota' ? t('浏览器存储空间不足，无法预先下载资源') : t('资源下载中断，下次进入时继续')}</span>` : null}
     </div>
   </div>
@@ -973,18 +971,18 @@ export function SkinPackSetting({ others, onOthers }) {
     data-testid="skin-pack" onClick=${() => setResourcePack('skin', !on)}><i></i><span>${on ? tc('toggle', '开启') : tc('toggle', '关闭')}</span></button>`;
   const progress = (/** @type {string} */ label) => html`<span class="res-set__state"><span>${label}</span> <b class="num" data-i18n-skip="">${pctOf(g)}%</b></span>
     <span class="res-set__bar" aria-hidden="true"><i style=${`width:${pctOf(g)}%`}></i></span>
-    <span class="res-set__size num" data-i18n-skip="">${mbOf(g.total - g.left)} / ${mb(g.total)} MB</span>`;
+    <span class="res-set__size num" data-i18n-skip="">${mbOf(g.total - g.left)} / ${wholeMb(g.total)} MB</span>`;
   const pause = (/** @type {boolean} */ stop) => html`<button type="button" class="res-set__mini" data-testid="skin-pause"
     onClick=${() => pauseResourcePack('skin', stop)}>${stop ? t('暂停') : t('继续下载')}</button>`;
   return html`<div class="res-group">SKIN</div>
   <div class="set-row res-set" data-testid="res-skin">
     <span class="set-row__label">${t('皮肤数据')}<${MicroLabel}>SKIN<//></span>
     <div class="res-set__body">
-      ${st === 'off' ? html`${toggle}<span class="res-set__size">${t('约 {n} MB', { n: mb(g.total) })}</span>`
+      ${st === 'off' ? html`${toggle}<span class="res-set__size">${t('约 {n} MB', { n: wholeMb(g.total) })}</span>`
         : st === 'running' ? html`${progress(t('皮肤下载中'))}${pause(true)}`
           : st === 'paused' ? html`${toggle}${progress(t('皮肤下载已暂停'))}${pause(false)}`
-            : st === 'left' ? html`${toggle}<span class="res-set__size num" data-i18n-skip="">${mbOf(g.total - g.left)} / ${mb(g.total)} MB</span>`
-              : html`${toggle}<span class="res-set__size num" data-i18n-skip="">${mb(g.total)} MB</span>`}
+            : st === 'left' ? html`${toggle}<span class="res-set__size num" data-i18n-skip="">${mbOf(g.total - g.left)} / ${wholeMb(g.total)} MB</span>`
+              : html`${toggle}<span class="res-set__size num" data-i18n-skip="">${wholeMb(g.total)} MB</span>`}
     </div>
   </div>
   <p class="set-hint res-set__hint">${st === 'off' ? t('下载后可以选择自己的皮肤，也能看到其他玩家选择的皮肤。不下载时所有人都显示为默认皮肤。')

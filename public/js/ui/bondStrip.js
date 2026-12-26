@@ -47,8 +47,7 @@ import { bondBoardStyle, bondBoardOf, hudArt } from './hudArt.js'; // local patc
 import { fitLinesRef } from './fitLine.js';
 import { PickArt, bondRelics } from './ascensionPicks.js';
 import { t, tc, tParts, tName } from '../../../shared/i18n.js';
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /**
  * @typedef {{ bondId: string, count?: number, layers?: number, tier?: number, active?: boolean, off?: boolean,

@@ -22,7 +22,8 @@
 // strip's owner, or the chip's — its entry, member list and "👁 name" label always belong to that one player.
 
 import { BOND_LAYER_CAP } from '../../../shared/constants.js';
-import { sidesOf, nameOf, cameraLayers, isHalfLayer } from '../battle/observe.js';
+import { sidesOf, nameOf, cameraLayers, isHalfLayer, playersOf, fieldsOf } from '../battle/observe.js';
+import { isObj } from '../../../shared/values.js';
 
 /** @import { Pub } from './gameLogic/shared.js' */
 /**
@@ -35,13 +36,6 @@ import { sidesOf, nameOf, cameraLayers, isHalfLayer } from '../battle/observe.js
  * @typedef {{ pub?: Pub | null, myId: string, fieldId?: string|null, field?: unknown, layer?: string, halves?: boolean,
  *   watched?: string|null }} OwnerOpts
  */
-
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object';
-/** @param {Pub | null | undefined} pub */
-const playersOf = (pub) => (Array.isArray(pub?.players) ? pub.players.filter(isObj) : []);
-/** @param {Pub | null | undefined} pub */
-const fieldsOf = (pub) => (Array.isArray(pub?.fields) ? pub.fields.filter(isObj) : []);
 
 /**
  * The field on screen whose player the strip follows; null = the own prep board.

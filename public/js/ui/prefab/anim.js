@@ -91,7 +91,7 @@ export function resolvePath(from, path) {
 }
 
 /** Quaternion → degrees about z. @param {number[]} q */
-function quatZ(q) {
+export function quatZ(q) {
   const [x, y, z, w] = q.map(Number);
   const n = Math.hypot(x, y, z, w) || 1;
   return (Math.atan2(2 * ((w / n) * (z / n) + (x / n) * (y / n)), 1 - 2 * ((y / n) ** 2 + (z / n) ** 2)) * 180) / Math.PI;

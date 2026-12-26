@@ -16,6 +16,7 @@ import { data } from '../data.js';
 import { t } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
 import { wideHalves } from '../../../shared/wideField.js';
+import { isObj } from '../../../shared/values.js';
 
 /** @typedef {import('../ui/gameLogic/shared.js').Pub} Pub */
 /** @typedef {import('../ui/gameLogic/shared.js').PubPlayer} PubPlayer */
@@ -25,8 +26,6 @@ import { wideHalves } from '../../../shared/wideField.js';
 /** A teammate's progress row. @typedef {{ playerId: string, name: string, isBot: boolean, killed: number|null, resolved: number|null, total: number|null, done: boolean }} ProgressRow */
 /** One effect of the watched player's effects column. @typedef {{ id: string, name: string, desc: string, iconKind: string, iconId: string, effectId?: string, counter?: number }} SpectateEffect */
 
-/** @param {unknown} v @returns {v is Bag} */
-const isObj = (v) => !!v && typeof v === 'object';
 /** @type {Set<unknown>} */
 const COMBAT = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
 
@@ -34,18 +33,18 @@ const COMBAT = new Set([PHASE.COMBAT, PHASE.UNITE, PHASE.FINAL_ASSAULT, PHASE.HI
 export const isClientCombat = (pub) => !!pub && pub.combatMode === 'client';
 
 /** @param {Pub | null | undefined} pub @returns {PubPlayer[]} */
-const players = (pub) => (Array.isArray(pub?.players) ? pub.players.filter(isObj) : []);
+export const playersOf = (pub) => (Array.isArray(pub?.players) ? pub.players.filter(isObj) : []);
 /** @param {Pub | null | undefined} pub @returns {PubField[]} */
-const fields = (pub) => (Array.isArray(pub?.fields) ? pub.fields.filter(isObj) : []);
+export const fieldsOf = (pub) => (Array.isArray(pub?.fields) ? pub.fields.filter(isObj) : []);
 
 /** The field listing a player, or null. @param {Pub | null | undefined} pub @param {string} playerId */
 export function fieldOf(pub, playerId) {
-  return fields(pub).find((f) => Array.isArray(f.players) && f.players.includes(playerId)) || null;
+  return fieldsOf(pub).find((f) => Array.isArray(f.players) && f.players.includes(playerId)) || null;
 }
 
 /** Display name of a player id ('队友' when unknown). @param {Pub | null | undefined} pub @param {string} playerId @returns {string} */
 export function nameOf(pub, playerId) {
-  return /** @type {string} */ (playerName(players(pub).find((p) => p.playerId === playerId)?.name)) || t('队友');
+  return /** @type {string} */ (playerName(playersOf(pub).find((p) => p.playerId === playerId)?.name)) || t('队友');
 }
 
 /**
@@ -60,7 +59,7 @@ export function observeTarget(p, pub, myId, { observing = false } = {}) {
   if (p.playerId === myId) return observing ? { back: true } : { reason: null };
   if (p.alive === false || p.status === 'left') return { reason: t('该队友已被淘汰，无法查看') };
   const phase = pub?.phase;
-  const me = players(pub).find((x) => x.playerId === myId) || null;
+  const me = playersOf(pub).find((x) => x.playerId === myId) || null;
   const meAlive = me ? me.alive !== false : true;
   if (!COMBAT.has(phase)) return { fieldId: `n:${p.playerId}` };
   const target = fieldOf(pub, p.playerId);
@@ -93,7 +92,7 @@ export function resumedWatch(b, { pub = null, myId = '', alive = true, watching 
   if (b.loading || watching || !alive || !isClientCombat(pub)) return done;
   const kinds = pub.phase === PHASE.COMBAT ? ['normal'] : pub.phase === PHASE.FINAL_ASSAULT || pub.phase === PHASE.HIDDEN_CORE ? ['boss', 'hidden'] : [];
   if (!b.watch || !kinds.includes(b.kind) || typeof b.fieldId !== 'string' || !b.fieldId) return done;
-  const f = fields(pub).find((x) => x.fieldId === b.fieldId);
+  const f = fieldsOf(pub).find((x) => x.fieldId === b.fieldId);
   if (!f || f.kind !== b.kind || !Array.isArray(f.players) || f.players.includes(myId)) return done;
   return { seen: b.battleId, fieldId: b.fieldId };
 }
@@ -118,7 +117,7 @@ export function followedScout({ field = null, watching = null, alive = true, spe
 /** A normal field's progress row: { playerId, name, killed, resolved, total, done, isBot }. @param {Pub | null | undefined} pub @param {PubField} f @param {string|null} [name] @returns {ProgressRow} */
 function progressRow(pub, f, name = null) {
   const pid = /** @type {string[]} */ (f.players)[0];
-  const p = players(pub).find((x) => x.playerId === pid);
+  const p = playersOf(pub).find((x) => x.playerId === pid);
   /** @type {{ killed?: number, resolved?: number, total?: number, done?: boolean }} */
   const pr = isObj(f.progress) ? f.progress : {};
   return {
@@ -134,7 +133,7 @@ function progressRow(pub, f, name = null) {
 export function teammateProgress(pub, myId) {
   /** @type {ReturnType<typeof progressRow>[]} */
   const out = [];
-  for (const f of fields(pub)) {
+  for (const f of fieldsOf(pub)) {
     if (f.kind !== 'normal' || !Array.isArray(f.players)) continue;
     if (f.players[0] === myId) continue;
     out.push(progressRow(pub, f));

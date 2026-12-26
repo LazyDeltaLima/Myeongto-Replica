@@ -131,9 +131,9 @@ export function preloadBattleArt(kinds) {
  * Position of a prefab RectTransform inside its parent (centre anchors): x, y = anchoredPosition (y up), w, h = size.
  * @param {number} x @param {number} y @param {number} w @param {number} h
  */
-const box = (x, y, w, h) => `left:calc(50% + var(--pu) * ${x - w / 2});top:calc(50% - var(--pu) * ${y + h / 2});width:calc(var(--pu) * ${w});height:calc(var(--pu) * ${h})`;
+export const box = (x, y, w, h) => `left:calc(50% + var(--pu) * ${x - w / 2});top:calc(50% - var(--pu) * ${y + h / 2});width:calc(var(--pu) * ${w});height:calc(var(--pu) * ${h})`;
 /** @param {string} cls @param {string} b @param {string} [extra] */
-const i = (cls, b, extra = '') => html`<i class=${cls} style=${extra ? `${b};${extra}` : b} aria-hidden="true"></i>`;
+export const i = (cls, b, extra = '') => html`<i class=${cls} style=${extra ? `${b};${extra}` : b} aria-hidden="true"></i>`;
 
 /**
  * A RectMask2D box (bg_mask / full_line_mask): the mask rect at (x, y) of size w × h trimmed by its padding (Unity's

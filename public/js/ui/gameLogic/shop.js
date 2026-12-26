@@ -3,7 +3,7 @@
 
 import { GEO } from '../../../../shared/constants.js';
 /** @import { Bag } from './shared.js' */
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 import { ascensionStep } from './draft.js';
 import { N_, t, tName } from '../../../../shared/i18n.js';
 

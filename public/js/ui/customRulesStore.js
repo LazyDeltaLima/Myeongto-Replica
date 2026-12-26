@@ -22,6 +22,8 @@ import { createStore, loadPref, savePref } from '../store.js';
 import { sanitizeCustom, CUSTOM_OFFICIAL, CUSTOM_VERSION } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON, SEASONS, seasonOf } from '../../../shared/seasons.js';
 import { seasonPref } from './loadoutSync.js';
+import { isObj } from '../../../shared/values.js';
+import { toB64url, fromB64url } from '../util.js';
 
 export const CUSTOM_RULES_PREF = 'customRules';
 /** Presets one browser keeps. */
@@ -31,8 +33,6 @@ export const CUSTOM_NAME_MAX = 24;
 /** The longest share code read (a full settings object deflates to a few hundred characters). */
 export const CUSTOM_CODE_MAX = 8192;
 
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /** @param {unknown} v */
 const cleanName = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, CUSTOM_NAME_MAX) : '');
 
@@ -142,19 +142,6 @@ export function deletePreset(id) {
 
 const CODE_RE = /^SPC(\d+)(j?)\.([A-Za-z0-9_-]+)$/;
 
-/** @param {Uint8Array} bytes */
-const toB64url = (bytes) => {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-};
-/** @param {string} s */
-const fromB64url = (s) => {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-};
 /**
  * @param {Uint8Array<ArrayBuffer>} bytes
  * @param {CompressionStream | DecompressionStream} stream

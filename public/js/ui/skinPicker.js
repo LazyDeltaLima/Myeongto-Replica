@@ -25,11 +25,7 @@ import { resStore, skinPackState, setResourcePack } from '../resources.js';
 import { skinsStore, SKINS_KEY, loadSkinCatalog, skinRows, chosenSkin, setSkin, clearSkin } from './skins.js';
 import { t } from '../../../shared/i18n.js';
 import { data } from '../data.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
-/** @param {number} n */
-const mb = (n) => Math.max(1, Math.round(n / 1048576));
+import { cx, wholeMb } from '../util.js';
 
 /**
  * What the section is in (header), from the resource download's state and the catalogue.
@@ -104,7 +100,7 @@ export function SkinPackBox({ state, g = { total: 0, left: 0 } }) {
     return html`<div class="lo-skincta" data-testid="skin-cta">
       <p>${t('下载皮肤数据后，也能看到其他玩家选择的皮肤。')}</p>
       <button type="button" class="btn btn--secondary btn--md lo-skincta__btn" onClick=${() => setResourcePack('skin', true)}>
-        <span class="btn__label">${t('下载')} ${t('约 {n} MB', { n: mb(g.total) })}</span></button>
+        <span class="btn__label">${t('下载')} ${t('约 {n} MB', { n: wholeMb(g.total) })}</span></button>
     </div>`;
   }
   if (state === 'loading') {

@@ -30,10 +30,10 @@ import { tileKey, hasFlag, UF, penPlacement, PEN, fieldTile, ownStandIn, ownDiyR
 import { t } from '../../../shared/i18n.js';
 import { PEN_WORD } from '../render/pen.js';
 import { numberStyle } from '../render/number-style.js';
+import { cx } from '../util.js';
 
 const DRAG_PX = 6;
 const DMG_TTL = 900;
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * What the view is handed and keeps, the fields read (the rest unknown).

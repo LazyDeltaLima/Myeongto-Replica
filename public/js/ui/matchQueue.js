@@ -66,6 +66,7 @@ import { seasonOf } from '../../../shared/seasons.js';
 import { customBorrowIds, lendableEffect } from '../../../shared/seasonBorrow.js';
 import { ModeCapsule, RoomSeats } from './modeCapsule.js';
 import { flashTitle, stopTitleFlash } from './titleFlash.js';
+import { mmss } from '../util.js';
 
 /** Why the server took the player out of the queue (room.queueState queued:false reason); 'left' / 'declined' say nothing. @type {Readonly<Record<string, string>>} */
 const LEFT_REASON = {
@@ -119,7 +120,7 @@ export function seatedCue(queue) {
 
 const cue = (/** @type {string | null} */ key) => { if (key) audio.sfx(key); };
 /** The confirmation's countdown cue at its last 5 s, for a player who has not answered yet (Countdown onWarn). */
-const timerCue = () => audio.sfx('timer');
+export const timerCue = () => audio.sfx('timer');
 
 /** Wire the queue messages into the store (main.js, once). @param {{ net?: { on: Function } }} [deps] */
 export function installMatchQueue({ net: n = net } = {}) {
@@ -200,9 +201,6 @@ export const joinQueue = (difficulty, ruleset, size = MAX_SEATS, season = null, 
 export const joinQuickQueue = (difficulty, season = null, anySeason = false) =>
   net.request('room.queue', { difficulty, quick: true, ...(season ? seasonFields(season) : {}), ...(anySeason ? { anySeason: true } : {}) });
 
-/** room.queueVote: propose 「바로 시작」 in the 8-player queue the player waits in (header). @returns {Promise<unknown>} */
-export const proposeStart = () => net.request('room.queueVote', {});
-
 /** Whether a queue offers 「바로 시작」: an 8-player queue with LARGE_MIN_PLAYERS or more waiting, no group pending. @param {{ found?: unknown, size?: unknown, count?: number, ruleset?: unknown, quick?: unknown } | null | undefined} queue */
 export const canProposeStart = (queue) => !!queue && !queue.found && !ascensionQueue(queue) && seatsOf(queue.size) > MAX_SEATS && (queue.count ?? 0) >= LARGE_MIN_PLAYERS;
 
@@ -215,12 +213,6 @@ export const ascensionQueue = (queue) => !!queue && queue.quick !== true && queu
 
 /** How long a queue waits before the dialog offers 以公开联合等待 (header; maintainer decision 2026-11-20: a minute). */
 export const PUBLIC_OFFER_MS = 60_000;
-
-/** m:ss of a waiting time. @param {number} ms */
-export const mmss = (ms) => {
-  const s = Math.max(0, Math.floor(ms / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-};
 
 /**
  * A custom room's settings in the confirmation (maintainer decision 2026-11-07): how many differ from the official rules

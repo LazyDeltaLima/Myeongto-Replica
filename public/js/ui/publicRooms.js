@@ -24,7 +24,7 @@
 import { useEffect, useRef, useState } from '../../vendor/hooks.module.js';
 import { DIFFICULTY_COLORS, seatsOf } from '../../../shared/constants.js';
 import { DEFAULT_SEASON, seasonOf } from '../../../shared/seasons.js';
-import { html, Button, Icon, useTicker } from './components.js';
+import { html, Button, Icon, useTicker, useOutsideClose } from './components.js';
 import { toastError } from './toasts.js';
 import { INFLATES, net } from '../net.js';
 import { store, useStore, serverNow } from '../store.js';
@@ -118,26 +118,6 @@ function useWatchRooms(online) {
 }
 
 /**
- * A press outside `ref` or Escape closes (the drop-down, the folded filter, a custom room's settings).
- * @param {boolean} open
- * @param {(open: boolean) => void} setOpen
- */
-function useOutside(open, setOpen) {
-  const ref = useRef(/** @type {HTMLElement | null} */ (null));
-  useEffect(() => {
-    if (!open) return undefined;
-    /** @param {Event} e */
-    const close = (e) => { if (!ref.current?.contains(/** @type {Node | null} */ (e.target))) setOpen(false); };
-    /** @param {KeyboardEvent} e */
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('pointerdown', close, true);
-    document.addEventListener('keydown', esc, true);
-    return () => { document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', esc, true); };
-  }, [open]);
-  return ref;
-}
-
-/**
  * 创建公开联合 (header): the filter switches' pill (`.dpick__opt.pubrooms__tog`) in amber.
  * @param {{ onCreate?: (() => void) | null, big?: boolean, testid?: string }} p
  */
@@ -164,7 +144,7 @@ function Toggle({ on, label, n = null, disabled = false, onPick }) {
  */
 function SeasonFilter({ value, current, offered, counts, onPick }) {
   const [open, setOpen] = useState(false);
-  const ref = useOutside(open, setOpen);
+  const ref = useOutsideClose(open, setOpen);
   const rows = ['all', ...offered];
   /** @param {string} id */
   const name = (id) => (id === 'all' ? t('所有赛季') : seasonName(id));
@@ -289,9 +269,9 @@ export function PublicRooms({ season, pick, onPick, difficulty, ruleset, size, q
   const [fitOnly, setFitOnly] = useState(false);
   const [live, setLive] = useState(true);
   const [fold, setFold] = useState(false);
-  const foldRef = useOutside(fold, setFold);
+  const foldRef = useOutsideClose(fold, setFold);
   const [custom, setCustom] = useState(/** @type {CustomOpen | null} */ (null));
-  const customRef = useOutside(!!custom, () => setCustom(null));
+  const customRef = useOutsideClose(!!custom, () => setCustom(null));
   const frame = useRef(/** @type {HTMLElement | null} */ (null));
   const [busy, setBusy] = useState(/** @type {string | null} */ (null));
   /** @param {RoomRow} row */

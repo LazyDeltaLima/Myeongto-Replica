@@ -1,9 +1,10 @@
 // ui/gameLogic/result.js — end-of-match result normalisation. Re-exported from ../gameLogic.js.
 
 /** @import { Bag, Pub } from './shared.js' */
-import { int, isObj, sortedPlayers } from './shared.js';
+import { int, sortedPlayers } from './shared.js';
 import { t } from '../../../../shared/i18n.js';
 import { playerName } from '../../../../shared/botNames.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- result -----------------------------------------------------------------------------------------------------------

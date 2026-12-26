@@ -30,6 +30,7 @@ import { dirArt, dirBasis, insideDiamond, PlaceWheelArt, DIR_HALF_TILES } from '
 import { facingSwallows, facingEnter } from './gameLogic.js';
 import { settingsStore } from './settings.js';
 import { t } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
 /**
  * The field view as the wheel reads it: render/app.js, the DOM fallback (ui/fallbackField.js) or fieldHost's guarded
@@ -55,10 +56,8 @@ import { t } from '../../../shared/i18n.js';
  * @import { DirBasis } from './placeArt.js'
  */
 
-/** @param {...(string | false | null | undefined | 0 | '')} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 /** @param {FieldViewLike | null | undefined} view @returns {FieldViewLike | null} */
-const rawOf = (view) => (view && view.raw) || view || null;
+export const rawOf = (view) => (view && view.raw) || view || null;
 
 /** Range highlight of the wheel / a selected unit (orange, drawn under the units by the render engine). */
 export const FACING_STYLE = Object.freeze({ group: 'facing', color: 0xff9c33, fill: 0.36, line: 1 });

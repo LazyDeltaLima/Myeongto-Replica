@@ -4,20 +4,11 @@
 // once near the app root. Identical messages shown within a short window are merged (with a ×N
 // counter) instead of stacking, and the stack is capped so an error storm cannot flood the screen.
 
-import { h } from '../../vendor/preact.module.js';
 import { useEffect, useReducer } from '../../vendor/hooks.module.js';
-import htm from '../../vendor/htm.module.js';
 import { ERR_TEXT } from '../../../shared/constants.js';
 import { t } from '../../../shared/i18n.js';
 import { recordError } from '../diag.js';
-
-// no shared static vnodes (see components.js hFresh: htm's static cache would retain unmounted DOM)
-/** @this {any} @param {any} type @param {Record<string, any>} props @param {...any} children @returns {any} */
-function hFresh(type, props, ...children) {
-  if (this && typeof this === 'object') this[0] = 3;
-  return h(type, props, ...children);
-}
-const html = htm.bind(hFresh);
+import { html } from './components.js';
 
 export const TOAST_KINDS = ['info', 'success', 'warn', 'error'];
 const MAX_TOASTS = 4;

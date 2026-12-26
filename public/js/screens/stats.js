@@ -43,9 +43,7 @@ import { seasonPresets, seasonPreset, ASCENSION_PRESET } from '../../../shared/r
 import { t, N_ } from '../../../shared/i18n.js';
 import { RulesetSwitch, lobbyRuleset } from '../ui/ruleset.js';
 import { activeSeason } from '../ui/season.js';
-
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx, downloadText, readFileText, exportFilename } from '../util.js';
 
 /** Rows of 对局记录 shown at first and added by each 显示更多. */
 export const HISTORY_PAGE = 50;
@@ -87,40 +85,6 @@ function playedText(ms) {
 }
 /** @param {string} d */
 const difficultyName = (d) => (/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[d] ? t(/** @type {Record<string, string>} */ (DIFFICULTY_NAMES)[d]) : t('未知'));
-
-/** Save `text` as a download. Silent no-op when the browser refuses downloads. @param {string} filename @param {string} text */
-function downloadText(filename, text) {
-  try {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  } catch { /* ignore */ }
-}
-
-/**
- * Read a picked file as text (`File.text()`, with a FileReader fallback for older Safari).
- * @param {File} file @returns {Promise<string>}
- */
-function readFileText(file) {
-  if (typeof file?.text === 'function') return file.text();
-  return new Promise((resolve, reject) => {
-    const fr = new FileReader();
-    fr.onload = () => resolve(String(fr.result ?? ''));
-    fr.onerror = () => reject(fr.error || new Error('read failed'));
-    fr.readAsText(file);
-  });
-}
-
-/** `stronghold-stats-20261008-2130.json` */
-function exportFilename(now = new Date()) {
-  const p = (/** @type {number} */ n) => String(n).padStart(2, '0');
-  return `stronghold-stats-${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}-${p(now.getHours())}${p(now.getMinutes())}.json`;
-}
 
 /** One labelled number card (`stat`: its data-stat, for tests). @param {{ label: string, micro: string, value: unknown, tone?: string, stat?: string }} props */
 function StatCard({ label, micro, value, tone, stat }) {
@@ -332,7 +296,7 @@ function StatsScreen({ tab, ruleset }) {
   const doExport = () => {
     try {
       const payload = exportStats(stats);
-      downloadText(exportFilename(), JSON.stringify(payload));
+      downloadText(exportFilename('stats'), JSON.stringify(payload));
       toast(t('已导出 {n} 条对局记录', { n: payload.records.length }), 'success');
     } catch (err) {
       toastError(err);

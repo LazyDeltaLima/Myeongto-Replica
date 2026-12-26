@@ -15,9 +15,8 @@ import { fmtNum, diyRecordFor, cardStandIn, damageRanking, playerSum, leaderPool
 import { data } from '../data.js';
 import { chatFaction } from '../../../shared/local.js';
 import { t, N_ } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 /** @param {number} n @param {number} d */
 const pctOf = (n, d) => (d > 0 ? (n > 0 && n / d < 0.01 ? '<1%' : `${Math.round((n / d) * 100)}%`) : '—');
 const ROUND_NAMES = { sum: N_('合计'), final: N_('最终攻势'), hidden: N_('隐秘核心') };

@@ -44,11 +44,10 @@ import { FactionIcon, factionIconUrl } from './faction.js';
 import { chooseFaction, PresetNotice } from './factionPick.js';
 import { clearPresetNotice } from './diyPresets.js';
 import { ChatTime, hasMessageTime, isOldChatMessage, subscribeChatClock } from './chatTime.js';
+import { cx } from '../util.js';
 
 /** @import { Bag } from './gameLogic/shared.js' */
 
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 const KEEP = 60;            // lines kept on the client
 export const FEED_MS = 6000; // a new line floats this long over the match while the panel is closed
 const FEED_MAX = 3;

@@ -22,6 +22,7 @@ import { hasClipFilm, loadClipFilm, mountClipFilm, titleReveal, FILM_AUDIO, FILM
 import { seasonOf, DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { t } from '../../../shared/i18n.js';
 import { scriptOf } from '../../../shared/i18nPacks.js';
+import { mediaMatches } from '../util.js';
 /** @import { AudioManager } from '../audio.js' */
 /** @import { LoadedFilm } from './clipFilm.js' */
 
@@ -44,9 +45,8 @@ const CSS = `
 .spa-entry__skip{position:absolute;right:3%;bottom:3.5%;z-index:2;font:12px/1 "Microsoft YaHei","Noto Sans SC",sans-serif;
   letter-spacing:.2em;color:rgba(220,240,236,.45);pointer-events:none;transition:opacity .3s}`;
 
-const mq = (/** @type {string} */ q) => { try { return !!globalThis.matchMedia(q).matches; } catch { return false; } };
 /** A phone / tablet: a coarse (touch) pointer and no mouse. */
-const touchDevice = () => (mq('(pointer: coarse)') || mq('(any-pointer: coarse)')) && !mq('(any-pointer: fine)');
+const touchDevice = () => (mediaMatches(globalThis, '(pointer: coarse)') || mediaMatches(globalThis, '(any-pointer: coarse)')) && !mediaMatches(globalThis, '(any-pointer: fine)');
 /** Phones play the opening in landscape (in portrait the game shows its rotate hint; a 16:9 film would be a strip). */
 function phoneReady() {
   return globalThis.innerWidth > globalThis.innerHeight;

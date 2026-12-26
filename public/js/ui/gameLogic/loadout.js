@@ -3,7 +3,7 @@
 import { MODULE_NONE, loadoutOptions, resolveLoadout } from '../../../../shared/protocol.js';
 import { loadoutRecord, resolveRecordLoadout } from '../../../../shared/loadoutRecord.js';
 import { cultivationOf, cultivateMul, cultivatedStats, isPotential, isCultivate } from '../../../../shared/potential.js';
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 import { t } from '../../../../shared/i18n.js';
 
 /**
@@ -41,7 +41,7 @@ export function tokenVariantFor(token, ownerId = null) {
  */
 export function chessLoadout(chess, loadout, getChess = () => null, opts = {}) {
   if (!isObj(chess)) return null;
-  const lo = isObj(loadout) && !Array.isArray(loadout) ? loadout : null;
+  const lo = isObj(loadout) ? loadout : null;
   /** @type {{ skillIndex: number|null, moduleId: string|null }} */
   let r = { skillIndex: null, moduleId: null };
   try { r = resolveLoadout(lo, chess, getChess); } catch { /* defaults */ }

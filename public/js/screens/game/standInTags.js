@@ -10,9 +10,7 @@
 import { useEffect, useRef, useState } from '../../../vendor/hooks.module.js';
 import { html } from '../../ui/components.js';
 import { ownStandIn, standInLabel, standInTip } from '../../ui/gameLogic.js';
-
-/** @param {any} view */
-const rawOf = (view) => (view && view.raw) || view || null;
+import { rawOf } from '../../ui/facingWheel.js';
 
 /**
  * The player's own prep pieces that fight as stand-ins: [{ uid, label, name, area, tip }] (hand, temp, board; `name` =
@@ -42,7 +40,7 @@ export function StandInTags({ view, priv, getChess, backups }) {
   const last = useRef('');
   const key = items.map((it) => it.uid).join(',');
   useEffect(() => {
-    const raw = rawOf(view);
+    const raw = /** @type {any} any: the engine, its optional methods checked where called */ (rawOf(view));
     if (!raw || typeof raw.pieceScreenRect !== 'function' || !key) { last.current = ''; setPos({}); return undefined; }
     const uids = key.split(',').map(Number);
     let raf = 0;

@@ -41,9 +41,7 @@ import { data, localAsset } from '../data.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { playerName } from '../../../shared/botNames.js';
 import { resolveRuleset, seasonOfficialOptions } from '../../../shared/ruleset.js';
-
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** INFO_CHECK screen. */
 export function BriefingScreen() {

@@ -163,8 +163,8 @@ test('matchQueue: 「바로 시작」 is offered in an 8-player queue of five or
 });
 
 test('the 8-player texts go through t() and have English and Korean', () => {
-  const ids = ['与至多 {n} 名博士组成同盟，共享干员池，联防协作抵御敌潮。', '人数',
-    '八人同盟：{n}–{max} 名博士即可开始，没有 AI 队友；卡池、敌方数值和联防人数随开局人数调整', '{n} 人同盟', '创建后邀请好友加入（{n}–{max} 名博士）', '排队中的博士：{count}/{n}',
+  const ids = ['人数',
+    '八人同盟：{n}–{max} 名博士即可开始，没有 AI 队友；卡池、敌方数值和联防人数随开局人数调整', '{n} 人同盟', '排队中的博士：{count}/{n}',
     '八人同盟需至少 5 名博士才能开始',
     '凑齐 {n} 名博士后开始', '{n}人',
     // the 「바로 시작」 vote of the 8-player queue

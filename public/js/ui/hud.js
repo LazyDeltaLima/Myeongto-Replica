@@ -44,14 +44,12 @@ import { hotkeyLabelOf } from './settings.js';
 import { BuffButton } from './effectsList.js';
 import { t, tParts } from '../../../shared/i18n.js';
 import { SurrenderButton } from './surrender.js';
+import { cx } from '../util.js';
 
 /**
  * @typedef {import('./gameLogic/shared.js').Pub} Pub
  * @typedef {import('./gameLogic/shared.js').Bag} Bag
  */
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * The battle on screen's HUD numbers (gameLogic snapHud: kills, total, DP, boss pool), at most 5× a second from its
@@ -568,15 +566,4 @@ export function DpCounter({ dp }) {
   return html`<div class="dpbox" title=${t('部署费用（再部署消耗）')}>
     <${GIcon} name="dp" class="dpbox__icon" /><b class="num">${Math.floor(/** @type {number} */ (dp))}</b><${MicroLabel}>COST</${MicroLabel}>
   </div>`;
-}
-
-/**
- * Hook: stable callback ref helper.
- * @template T
- * @param {T} v
- */
-export function useLatest(v) {
-  const r = useRef(v);
-  r.current = v;
-  return r;
 }

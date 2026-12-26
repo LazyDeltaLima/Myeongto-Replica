@@ -16,7 +16,7 @@ import { audio } from '../audio.js';
 const SUCCESS_SFX = {
   'g.buy': 'buy', 'g.sell': 'sell', 'g.refresh': 'refresh', 'g.freeze': 'freeze', 'g.levelUp': 'levelup',
   'g.move': 'drop', 'g.equip': 'equip', 'g.art': 'artPlace', 'g.reward': 'pick', 'g.choice': 'pick',
-  'g.band': ['standbyCheck', 'confirm'], 'g.bandSkip': 'back', 'g.infoReady': 'ready', 'g.infoReroll': 'confirm', 'g.draftReady': 'ready', 'g.emote': 'emote', 'g.destroy': 'back',
+  'g.band': ['standbyCheck', 'confirm'], 'g.bandSkip': 'back', 'g.infoReady': 'ready', 'g.infoReroll': 'confirm', 'g.emote': 'emote', 'g.destroy': 'back',
 };
 
 let inflight = 0;
@@ -95,8 +95,6 @@ export const actions = {
   bandSkip: () => act('g.bandSkip'),
   // 规程's active 指令 (server match/bandSkill.js): {} for a 点击使用 stage, else the target — uid | slot | row + col (ui/bandSkill.js)
   bandSkill: (fields = {}) => act('g.bandSkill', fields, { sfx: ['activation', 'confirm'] }),
-  // the strategy draft's 编队确认 (after the last pick): done
-  draftReady: () => act('g.draftReady'),
   // 规程's 确定自选编队 (server diyChoose.js): the slots brought into the match, then 准备就绪 / 取消准备
   // a failure toasts (the screen then shows the server's choice again: screens/diyChoose.js settleDiyChoice)
   diyChoose: (/** @type {string[]} */ slots) => act('g.diyChoose', { slots }, { sfx: false }),

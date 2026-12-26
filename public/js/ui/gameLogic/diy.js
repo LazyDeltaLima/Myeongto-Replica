@@ -15,7 +15,7 @@ import { diyRecordOf } from '../../../../shared/diy.js';
 import { operatorOff, seasonFeature } from '../../../../shared/seasons.js';
 /** @import { Bag } from './shared.js' */
 /** @import { DiyPick, DiyData } from '../../../../shared/diy.js' */
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 
 /**
  * The player's 自选 picks in this match (m.private.diy; {} when absent).

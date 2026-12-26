@@ -1,10 +1,11 @@
 // ui/gameLogic/watch.js — field ids, the watch switcher, emote bubbles. Re-exported from ../gameLogic.js.
 
 /** @import { Pub, PubField, PubPlayer } from './shared.js' */
-import { isObj, sortedPlayers } from './shared.js';
+import { sortedPlayers } from './shared.js';
 import { isCombatPhase } from './phases.js';
 import { t } from '../../../../shared/i18n.js';
 import { playerName } from '../../../../shared/botNames.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 /** Own normal field id (DESIGN §8.3). @param {string} playerId */

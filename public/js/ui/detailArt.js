@@ -38,7 +38,7 @@
 import { useRef, useState } from '../../vendor/hooks.module.js';
 import { html, Icon, TierChip, Button, useScrollEdges } from './components.js';
 import { Img, RichText, GIcon, itemSkillIconUrl } from './gameComponents.js';
-import { ChessDetail, liveStat, RangeGrid, cardRangeGrid, resolveDetail, hpOf, enemyImmunities, RANK, DMG, MorphPairings, MorphGrantLine, PROF_NAME, chessTalents, skillTags, skillTextNote, summonDeployHint, itemText } from './detailPanel.js';
+import { ChessDetail, liveStat, RangeGrid, cardRangeGrid, resolveDetail, hpOf, enemyImmunities, RANK, DMG, MorphPairings, MorphGrantLine, PROF_NAME, chessTalents, skillTags, skillTextNote, summonDeployHint, itemText, fmtInterval, fmtRes } from './detailPanel.js';
 import { abilityRows } from './abilityLines.js';
 import { attackInterval, fmtNum, chessLoadout, pickGetter, standInLoadout, standInLabel, standInTip, standInForText } from './gameLogic.js';
 import { chessPortraitUrl, profIconUrl, uiUrl, enemyIconUrl, factionIconUrl, itemIconUrl, tokenAvatarUrl, skillRecordIconUrl } from './assetUrls.js';
@@ -50,6 +50,7 @@ import { skinArt, wornSkin, cardWorn, cardSkinArt } from './skins.js';
 import { settingsStore } from './settings.js';
 import { t, N_ } from '../../../shared/i18n.js';
 import { grantText } from './ascensionPicks.js';
+import { cx } from '../util.js';
 /** @import { unitStatsEntry } from '../../../shared/protocol.js' */
 /** @import { Bag } from './gameLogic/shared.js' */
 
@@ -73,8 +74,6 @@ import { grantText } from './ascensionPicks.js';
  * @typedef {{ key?: unknown, [k: string]: unknown }} DetailBlock  a keyed vnode of ChessDetail
  * @typedef {{ props?: { class?: unknown, className?: unknown, children?: unknown }, type?: unknown }} VNodeLike
  */
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * Tab → the ChessDetail blocks (CHESS_SECTIONS keys) it shows, in the client's tab order.
@@ -137,9 +136,6 @@ export function ClassBox({ fallback }) {
     ? html`<img class="dart__profsprite" src=${src} alt="" draggable=${false} onError=${() => setBad(src)} />`
     : fallback}</span>`;
 }
-
-const fmtInterval = (/** @type {number} */ v) => (Number.isFinite(v) && v > 0 ? `${v.toFixed(2)}s` : '—');
-const fmtRes = (/** @type {number} */ v) => (Number.isFinite(v) ? String(Math.round(v * 10) / 10) : '0');
 
 /**
  * One line of the stat list (liveStat's fields, or a plain value).

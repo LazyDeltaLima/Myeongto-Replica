@@ -48,13 +48,11 @@ import { officialBans } from '../../../shared/ruleset.js';
 import { isAscensionStep } from '../../../shared/constants.js';
 import { ascensionStackRows, ascensionCommonLines } from './ruleset.js';
 import { ascensionDeputLines } from './bondStrip.js';
+import { cx } from '../util.js';
 
 /** @typedef {import('../data.js').DataJson} DataJson */
 /** @import { Pub, Bag } from './gameLogic/shared.js' */
 /** @typedef {{ core?: number, addon?: number }} BondBans the difficulty's official bond ban counts (shared/ruleset.js officialBans) */
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /**
  * @typedef {{ sets: { drawn: Set<string>, off: Set<string> }, stateOf: (bondId: string) => 'off'|'drawn'|null,

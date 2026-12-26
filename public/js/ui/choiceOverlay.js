@@ -43,9 +43,8 @@ import { sentText } from './lang.js';
 import { fillShowTag, itemShowValue } from '../../../shared/showTag.js';
 import { RegDeadlineCountdown, packHud } from './prefab/hud.js';
 import { RegYourTurn, packBanners } from './prefab/banners.js';
+import { cx } from '../util.js';
 /** @typedef {import('./prefab/view.js').Pack} Pack */
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 
 /** @import { Pub } from './gameLogic/shared.js' */
 /**

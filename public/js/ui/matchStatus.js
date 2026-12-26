@@ -12,6 +12,7 @@
 //     frozen at the pause moment (`frozenNow`).
 
 import { PHASE } from '../../../shared/constants.js';
+import { isObj } from '../../../shared/values.js';
 
 /** @import { Pub } from './gameLogic/shared.js' */
 /**
@@ -19,8 +20,6 @@ import { PHASE } from '../../../shared/constants.js';
  *   bossOvertimeDrainPerSec?: number, [key: string]: unknown }} StatusConfig  data/config.json, the keys read here
  */
 
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object';
 /** @type {Set<string | undefined>} */
 const BOSS_PHASES = new Set([PHASE.FINAL_ASSAULT, PHASE.HIDDEN_CORE]);
 /** Battle phases a solo player may pause (a solo run has no 联防). @type {Set<string | undefined>} */

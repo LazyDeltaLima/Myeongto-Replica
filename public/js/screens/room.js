@@ -65,7 +65,7 @@ import { useFitLine, fitLinesRef } from '../ui/fitLine.js';
 import { DIFFICULTIES, DIFFICULTY_NAMES, DIFFICULTY_COLORS, LARGE_MIN_PLAYERS, MAX_SEATS, MIN_SPECTATORS, ROOM_AWAY_MS, SPECTATOR_SEATS, seatsOf, modeIdFor, gradeDifficulty, isGrade, isAscensionStep } from '../../../shared/constants.js';
 import { SeatMark } from '../ui/faction.js'; // local patch
 import {
-  html, Button, Icon, MicroLabel, AvatarFrame, Tooltip, Spinner, Modal, TextField, confirmDialog, doctorNo, useTicker,
+  html, Button, Icon, MicroLabel, AvatarFrame, Tooltip, Spinner, Modal, TextField, confirmDialog, doctorNo, useTicker, useOutsideClose,
 } from '../ui/components.js';
 import { toast, toastError } from '../ui/toasts.js';
 import { copyText } from '../ui/clipboard.js';
@@ -650,17 +650,7 @@ function SpectatorBar({ facts, coop, myId, busy, onRemove, onSeats }) {
 /** A menu of the status line opening upwards (and the seat card's ⋯ menu): Escape or a press outside `ref` closes it. */
 function useUpMenu() {
   const [open, setOpen] = useState(false);
-  const ref = useRef(/** @type {HTMLElement | null} */ (null));
-  useEffect(() => {
-    if (!open) return undefined;
-    /** @param {Event} e */
-    const close = (e) => { if (!ref.current?.contains(/** @type {Node | null} */ (e.target))) setOpen(false); };
-    /** @param {KeyboardEvent} e */
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('pointerdown', close, true);
-    document.addEventListener('keydown', esc, true);
-    return () => { document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', esc, true); };
-  }, [open]);
+  const ref = useOutsideClose(open, setOpen);
   return { open, setOpen, ref };
 }
 

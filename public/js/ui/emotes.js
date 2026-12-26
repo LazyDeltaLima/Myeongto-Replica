@@ -31,9 +31,7 @@ import { data, useData, localAsset, artUrls, nextArtUrl } from '../data.js';
 import { loadPref, savePref } from '../store.js';
 import { EMOTE_SETS, USER_EMOTE_PAGES, userEmoteArt, emoteSet } from '../../../shared/emote-art.js';
 import { t, N_ } from '../../../shared/i18n.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 export const EMOTE_CSS_HREF = '/css/emotes.css';
 const PREF_THEME = 'emoteTheme';

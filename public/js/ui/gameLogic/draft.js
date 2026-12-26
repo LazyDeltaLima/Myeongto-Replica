@@ -1,7 +1,7 @@
 // ui/gameLogic/draft.js — 机变 and band-draft normalisation. Re-exported from ../gameLogic.js.
 
 /** @import { Bag, Pub, PubPlayer } from './shared.js' */
-import { isObj } from './shared.js';
+import { isObj } from '../../../../shared/values.js';
 import { PHASE } from '../../../../shared/constants.js';
 import { N_, t } from '../../../../shared/i18n.js';
 

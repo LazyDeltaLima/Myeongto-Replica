@@ -21,9 +21,7 @@ import { diyPresetStore, applyFactionPreset, applyBasePreset, undoFactionPreset,
 import { chatFaction } from '../../../shared/local.js';
 import { PHASE } from '../../../shared/constants.js';
 import { t } from '../../../shared/i18n.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** The match phases in which a faction pick still sets the running match's 自选 (server platform.js setDiy). */
 export const PRESET_LIVE_PHASES = Object.freeze([PHASE.INFO_CHECK, PHASE.BAND_DRAFT]);

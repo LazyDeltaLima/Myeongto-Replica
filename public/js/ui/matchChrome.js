@@ -22,13 +22,13 @@ import { store, useStore, shallowEqual, emptyMatch, createStore, isSpectating, r
 import { GIcon } from './gameComponents.js';
 import { GuideButton } from './guide.js';
 import { countdownWarnAt } from './gameLogic.js';
-import { audio } from '../audio.js';
 import { recordQuit } from './stats.js';
 import { canProposeRestart, canProposeRoomReturn, restartVoters, RestartVoteBanner } from './restartVote.js';
 import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { resolveRuleset, PRESET_LABELS } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON, seasonOf, modeGrade } from '../../../shared/seasons.js';
 import { DIFFICULTY_NAMES, DIFFICULTY_COLORS, gradeDifficulty, isAscensionStep } from '../../../shared/constants.js';
+import { timerCue } from './matchQueue.js';
 
 /**
  * Exit dialog lines. 放弃模拟 (g.leave → room.leave) ends the run on the server as 'abandoned' and returns to the
@@ -196,8 +196,6 @@ export function AwayOverlay({ onBack = () => {} }) {
     </div>
   </div>`;
 }
-
-const timerCue = () => audio.sfx('timer');
 
 /**
  * The official exit of the waiting room and the start steps (auto_chess_prepare_page outer_top_menu_view left_top:

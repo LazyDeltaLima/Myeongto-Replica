@@ -34,6 +34,7 @@ import { data } from '../data.js';
 import { loadPref, savePref, useStore } from '../store.js';
 import { N_, t, tName } from '../../../shared/i18n.js';
 import { PHASE } from '../../../shared/constants.js';
+import { cx } from '../util.js';
 /** @import { DebugEntry, DiyCandidate, EnemyEntry, ItemEntry, OwnedPiece } from './consoleLists.js' */
 
 /**
@@ -61,7 +62,6 @@ const OPEN_PREF = 'consoleOpen';
 const TAB_PREF = 'consoleTab';
 const NOTE_MS = 7000;
 const NONE = 'none';
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
 // a cell's name may also wrap after a dot or hyphen: 「Miss.Christine」 has no space to break at
 const breakable = (/** @type {string} */ name) => String(name).split(/([.·-])(?=\S)/).flatMap((s, i) => (i % 2 ? [s, html`<wbr />`] : [s]));
 

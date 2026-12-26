@@ -30,10 +30,8 @@ import { copyText } from './clipboard.js';
 import { GpuNote } from './gpuNotice.js';
 import { autoQuality, onAutoQuality } from '../render/auto-quality.js';
 import { askNotifyPermission, notifyPermission, notifyStore } from './notifyPermission.js';
+import { cx } from '../util.js';
 /** @import { HotkeyAction } from './gameLogic/shortcuts.js' */
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 /** Settings store: { bgm, sfx, voice, muted, damageNumbers, quality, keys }. */
 export const settingsStore = createStore(initialSettings());

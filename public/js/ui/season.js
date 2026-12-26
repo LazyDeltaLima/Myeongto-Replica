@@ -10,11 +10,11 @@
 // (main.js); rooms are created and 랜덤 매칭 queued in the picked one. The update news and 作战提示 are the same in
 // every season.
 
-import { useState, useEffect, useRef } from '../../vendor/hooks.module.js';
+import { useState } from '../../vendor/hooks.module.js';
 import { DEFAULT_SEASON, isSeasonId, seasonInfo, seasonOf, newestPublicSeason, offeredSeasons, offeredFeatures } from '../../../shared/seasons.js';
 import { store, useStore, shallowEqual, loadPref, savePref } from '../store.js';
 /** @import { AppState } from '../store.js' */
-import { html } from './components.js';
+import { html, useOutsideClose } from './components.js';
 import { toast } from './toasts.js';
 import { t } from '../../../shared/i18n.js';
 import { setDocTitle } from './lang.js';
@@ -210,15 +210,7 @@ export function InviteSeason() {
 export function SeasonChip({ onPick = pickSeason }) {
   const st = useStore((s) => ({ offered: offeredSeasonsOf(s), picked: pickedSeason(s) }), shallowEqualDeep);
   const [open, setOpen] = useState(false);
-  const ref = useRef(/** @type {HTMLElement | null} */ (null));
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (/** @type {Event} */ e) => { if (!ref.current?.contains(/** @type {Node | null} */ (e.target))) setOpen(false); };
-    const esc = (/** @type {KeyboardEvent} */ e) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('pointerdown', close, true);
-    document.addEventListener('keydown', esc, true);
-    return () => { document.removeEventListener('pointerdown', close, true); document.removeEventListener('keydown', esc, true); };
-  }, [open]);
+  const ref = useOutsideClose(open, setOpen);
   if (st.offered.length < 2) return null;
   /** @param {string} id */
   const choose = (id) => { setOpen(false); if (id !== st.picked) onPick(id); };

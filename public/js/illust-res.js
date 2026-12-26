@@ -20,10 +20,9 @@
 //   illustListed(f)       whether the pre-download takes a resource list entry (`r`)
 
 import { createStore, loadPref, savePref } from './store.js';
+import { mediaMatches } from './util.js';
 
 export const PHONE_SHORT_SIDE = 600;
-
-const mq = (/** @type {any} */ win, /** @type {string} */ q) => { try { return !!win.matchMedia?.(q)?.matches; } catch { return false; } };
 
 /**
  * Whether a window's device is a phone (above). No screen or no matchMedia (Node, a test): not a phone.
@@ -32,7 +31,7 @@ const mq = (/** @type {any} */ win, /** @type {string} */ q) => { try { return !
 export function phoneScreen(win = globalThis) {
   const s = win?.screen;
   const side = Math.min(Number(s?.width) || 0, Number(s?.height) || 0);
-  return side > 0 && side < PHONE_SHORT_SIDE && mq(win, '(pointer: coarse)');
+  return side > 0 && side < PHONE_SHORT_SIDE && mediaMatches(win, '(pointer: coarse)');
 }
 
 /** The pref (`sp.pref.<key>`) of the player's choice: 'hi' | 'lo'; absent until the player chooses. */

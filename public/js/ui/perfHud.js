@@ -53,6 +53,7 @@ import { battleRunner } from '../battle/runner.js';
 import { setPerfSource } from '../diag.js';
 import { net } from '../net.js';
 import { options as preactOptions } from '../../vendor/preact.module.js';
+import { mmss, utcClock } from '../util.js';
 
 export const SAMPLE_MS = 10_000;
 export const SAMPLES_KEPT = 720; // two hours
@@ -88,10 +89,6 @@ export function frameSummary(intervals) {
 const r2 = (/** @type {unknown} */ x) => (Number.isFinite(x) ? Math.round(/** @type {number} */ (x) * 100) / 100 : '-');
 const r1 = (/** @type {unknown} */ x) => (Number.isFinite(x) ? Math.round(/** @type {number} */ (x) * 10) / 10 : '-');
 const r0 = (/** @type {unknown} */ x) => (Number.isFinite(x) ? Math.round(/** @type {number} */ (x)) : '-');
-const clock = (/** @type {number} */ ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const pad2 = (/** @type {number} */ n) => String(n).padStart(2, '0');
-/** UTC wall time like diag.js clockOf (the report's other lines). @param {number} ms */
-const wallClock = (ms) => { const d = new Date(ms); return `${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}:${pad2(d.getUTCSeconds())}`; };
 /** The render resolutions: PIXI / 3D board ('-' without a 3D board). @param {{ res: number | null, boardRes: number | null }} p */
 const resOf = (p) => (p.res != null ? `${r2(p.res)}/${p.boardRes != null ? r2(p.boardRes) : '-'}` : null);
 
@@ -154,7 +151,7 @@ export function hudLines(p) {
   if (p.fxMs != null) lines.push(`fx ${r1(p.fxMs)}ms · ${p.fxCalls ?? '-'} calls · ${p.particles ?? '-'} p · ${p.fxLive ?? '-'} live`);
   lines.push(p.b3 ? `3d ${p.b3.calls ?? '-'} calls · ${r1(p.b3.ms)}ms · ${p.b3.tex ?? '-'} tex` : `3d off${p.kind && p.kind !== 'engine' ? ` · view ${p.kind}` : ''}`);
   lines.push(`units ${p.units ?? '-'} · lod ${p.lod ?? '-'} · imp ${p.imp ?? '-'} · q ${p.quality ?? '-'}${resOf(p) ? ` · res ${resOf(p)}` : ''} · dpr ${p.dpr ?? '-'}`);
-  lines.push(`${p.round != null ? `R${p.round} ` : ''}${p.phase || 'no match'} · ${clock(p.at)}${p.heapMB != null ? ` · heap ${r0(p.heapMB)}MB` : ''}`);
+  lines.push(`${p.round != null ? `R${p.round} ` : ''}${p.phase || 'no match'} · ${mmss(p.at)}${p.heapMB != null ? ` · heap ${r0(p.heapMB)}MB` : ''}`);
   return lines;
 }
 
@@ -230,7 +227,7 @@ export function perfReportLines(samples) {
     const rate = (k, f) => avg(list.map((s) => /** @type {Record<string, number | undefined> | null} */ (s[k])?.[f]));
     const imps = /** @type {number[]} */ (pick('imp').filter(Number.isFinite));
     const held = [...list].reverse().find((s) => s.held)?.held;
-    const when = a.wall != null && z.wall != null ? `${wallClock(a.wall)}–${wallClock(z.wall)}` : `${clock(a.at)}–${clock(z.at)}`;
+    const when = a.wall != null && z.wall != null ? `${utcClock(a.wall)}–${utcClock(z.wall)}` : `${mmss(a.at)}–${mmss(z.at)}`;
     return [
       `${a.round != null ? `R${a.round} ` : ''}${a.phase || 'no match'} ${when}`,
       a.quality || resOf(a) ? [a.quality ? `q ${a.quality}` : null, resOf(a) ? `res ${resOf(a)}` : null].filter(Boolean).join(' ') : null,
@@ -307,7 +304,7 @@ function lodSecText(list) {
 function lodStepsText(list) {
   const steps = list.flatMap((s) => s.held?.lodSteps || []);
   if (!steps.length) return null;
-  const one = (/** @type {LodStep} */ x) => `${x.from}→${x.to} ${wallClock(x.wall)} (${r0(x.ms)} ms${Number.isFinite(x.work) ? `, work ${r0(x.work)} ms` : ''}${Number.isFinite(x.worst) ? `, worst ${r0(x.worst)} ms` : ''}, ${x.views} views, ${x.mode})`;
+  const one = (/** @type {LodStep} */ x) => `${x.from}→${x.to} ${utcClock(x.wall)} (${r0(x.ms)} ms${Number.isFinite(x.work) ? `, work ${r0(x.work)} ms` : ''}${Number.isFinite(x.worst) ? `, worst ${r0(x.worst)} ms` : ''}, ${x.views} views, ${x.mode})`;
   return `lod steps ${steps.slice(0, 6).map(one).join(', ')}${steps.length > 6 ? ` +${steps.length - 6}` : ''}`;
 }
 

@@ -53,6 +53,7 @@ import { skinArt, skinPic, cardWorn } from './skins.js';
 import { settingsStore } from './settings.js';
 import { tokenVariantFor } from './gameLogic/loadout.js';
 import { hasShowTag, fillShowTag, garrisonShowValue, itemShowValue } from '../../../shared/showTag.js';
+import { cx } from '../util.js';
 
 /**
  * The records the cards read, the fields they read (the rest unknown) — ui/detailArt.js's, and the ones only this file reads.
@@ -88,9 +89,6 @@ import { hasShowTag, fillShowTag, garrisonShowValue, itemShowValue } from '../..
  *   cultOpts?: Record<string, unknown>, skin?: unknown, showTags?: Record<string, number>, unitId?: number,
  *   ownerId?: string | null, count?: number, grant?: string | null, [key: string]: unknown }} Detail  what a detail target shows (resolveDetail)
  */
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 export const PROF_NAME = { PIONEER: N_('先锋'), WARRIOR: N_('近卫'), TANK: N_('重装'), SNIPER: N_('狙击'), CASTER: N_('术师'), MEDIC: N_('医疗'), SUPPORT: N_('辅助'), SPECIAL: N_('特种'), TOKEN: N_('召唤物') };
 /** @type {Readonly<Record<string, string>>} */
@@ -220,8 +218,8 @@ function LiveTag({ live }) {
     : t('下一场作战开始时的数值：已计入装备、盟约层数、特质、策略与机变效果（不含技能与作战中的临时效果）')}>${battle ? t('实时') : t('开战时')}</span>`;
 }
 
-const fmtInterval = (/** @type {number} */ v) => (Number.isFinite(v) && v > 0 ? `${v.toFixed(2)}s` : '—');
-const fmtRes = (/** @type {number} */ v) => (Number.isFinite(v) ? String(Math.round(v * 10) / 10) : '0');
+export const fmtInterval = (/** @type {number} */ v) => (Number.isFinite(v) && v > 0 ? `${v.toFixed(2)}s` : '—');
+export const fmtRes = (/** @type {number} */ v) => (Number.isFinite(v) ? String(Math.round(v * 10) / 10) : '0');
 
 /**
  * HP bar of the card header: the live HP in battle, else the snapshot's.

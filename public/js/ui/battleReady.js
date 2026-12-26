@@ -47,7 +47,7 @@ import { graphicMaterial, materialTextures, radialLayer, uiLayer } from './uiMat
 import { reducedMotion } from './device.js';
 import { settingsStore } from './settings.js';
 import { factionTypes } from './gameLogic/enemies.js';
-import { sortedPlayers } from './gameLogic/shared.js';
+import { sortedPlayers, clamp } from './gameLogic/shared.js';
 import { ensurePixi } from '../render/app/pixi.js';
 import { pageSkinGate } from '../render/skin-gate.js';
 import { skinArt, skinPicture, loadSkinCatalog, skinsStore } from './skins.js';
@@ -581,8 +581,6 @@ const rgba = (c, a = 1) => `rgba(${Math.round(c[0] * 255)},${Math.round(c[1] * 2
 const rgb = (c) => `rgb(${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)})`;
 /** @param {number[]} c */
 const isWhite = (c) => c[0] > 0.98 && c[1] > 0.98 && c[2] > 0.98;
-/** @param {number} v @param {number} [lo] @param {number} [hi] */
-const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
 /** @param {string} p */
 const parentOf = (p) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 

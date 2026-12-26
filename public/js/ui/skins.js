@@ -25,6 +25,8 @@ import { SKIN_LIMITS, isCharId, isSkinId } from '../../../shared/protocol.js';
 import { illustEntry, illustFull, illustStore } from '../illust-res.js';
 import { resStore, resourceCached, skinPackState } from '../resources.js';
 import { chessAvatarUrl } from './assetUrls.js';
+import { isObj } from '../../../shared/values.js';
+import { str } from '../util.js';
 
 /** The pref (`sp.pref.<key>`) of this browser's choice. */
 export const SKINS_PREF = 'skins';
@@ -46,10 +48,6 @@ export const SKIN_ART_URL = '/assets/local/spine/skin/art.json';
 /** @typedef {{ skins?: unknown, [key: string]: unknown }} SkinList skins.json / art.json as fetched */
 /** An operator record a picture is drawn for, by the fields read here (a chess / 自选 / 补位 record). @typedef {{ charId?: string, tmplId?: string|null, assets?: { avatar?: string, portrait?: string } }} SkinRec */
 
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-/** @param {unknown} v @returns {string | null} */
-const str = (v) => (typeof v === 'string' && v ? v : null);
 /** A picture record of the lists (`{ path, w, h }`) as its URL, or null. @param {unknown} v */
 const pathOf = (v) => (isObj(v) && typeof v.path === 'string' && v.path.startsWith('/assets/') ? v.path : null);
 /** A 立绘 record's card frame (`{ x, y, w, h }`, frame units), or null. @param {unknown} v @param {string} [key] */

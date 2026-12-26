@@ -17,9 +17,7 @@ import { opsOf } from './loadoutModel.js';
 import { useFitLine } from './fitLine.js';
 import { data, localAsset } from '../data.js';
 import { t } from '../../../shared/i18n.js';
-
-/** @param {...unknown} p */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /**
  * The card's sprites as custom properties (`--dc-*`; the season's 3/3 extract `diyChooseArt/…`), for the style of an

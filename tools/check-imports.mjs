@@ -1,9 +1,14 @@
-// Import boundaries for the sim and the match layer.
+// Import boundaries for the sim, the match layer and the client.
 //
 // server/sim is served to the browser, so it must not import the match, the lobby, the HTTP entry,
 // the net layer, public/, or any Node builtin. server/match must not import public/ or that net layer.
 // server/data.js is allowed (the Node loader reaches it on purpose), and so is a Node builtin in a Node-only file of
 // server/sim (server/http/simPrivate.js SIM_PRIVATE: never served, only Node loads it) — both listed as notes.
+//
+// The client's layers (public/js, vendor aside; CLIENT_LAYERS): battle/ draws nothing (no ui/, screens/, render/), render/
+// knows no page (no ui/, screens/), ui/ is used by the screens and not the other way round (no screens/), i18n/ stands
+// alone, nothing imports the entry main.js, the debug page's debug/ is its own, and nothing outside public/ but shared/ is
+// imported (the browser gets the sim from /sim at run time: battle/runner.js). `import('…')` counts, a type in a comment does not.
 //
 // Default exit code is 0 even when violations are listed. --strict exits 1 when any are listed (`npm run check:imports`
 // and CI run it strict: the tree has none).
@@ -156,6 +161,7 @@ export function findSpecifiers(src) {
   let m;
   while ((m = re.exec(masked))) {
     const kw = m[1];
+    if (/['"`.$-]/.test(masked[m.index - 1] ?? '')) continue; // the word as a string ('import'), a property, part of a name
     let i = skipWs(masked, m.index + kw.length);
     if (kw === 'require') {
       if (masked[i] !== '(') continue;
@@ -226,6 +232,36 @@ export function classify(spec, fromFile, area) {
   return null;
 }
 
+/** The folders of public/js a layer must not import. */
+const CLIENT_LAYERS = [
+  ['battle/', ['ui/', 'screens/', 'render/']],
+  ['render/', ['ui/', 'screens/']],
+  ['ui/', ['screens/']],
+];
+const CLIENT_ROOT = 'public/js/';
+
+/**
+ * @param {string} spec
+ * @param {string} fromFile posix path relative to the root, under public/js
+ * @returns {{ code: string, resolved: string } | null}
+ */
+export function classifyClient(spec, fromFile) {
+  // a module of the page's server (/sim/…) is a URL, not a file of the tree
+  if (!spec.startsWith('.')) return spec.startsWith('/') ? null : { code: 'client-outside', resolved: spec };
+  const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(fromFile), spec));
+  if (resolved.startsWith('shared/') || resolved.startsWith('public/vendor/')) return null;
+  if (!resolved.startsWith(CLIENT_ROOT)) return { code: 'client-outside', resolved };
+  const from = fromFile.slice(CLIENT_ROOT.length);
+  const to = resolved.slice(CLIENT_ROOT.length);
+  if (to === 'main.js') return { code: 'client-entry', resolved };
+  if (to.startsWith('debug/') && from !== 'debug.js' && !from.startsWith('debug/')) return { code: 'client-debug', resolved };
+  if (from.startsWith('i18n/') && !to.startsWith('i18n/')) return { code: 'client-i18n', resolved };
+  for (const [layer, barred] of CLIENT_LAYERS) {
+    if (from.startsWith(layer) && barred.some((b) => to.startsWith(b))) return { code: 'client-layer', resolved };
+  }
+  return null;
+}
+
 function walkJs(dir, rel, out) {
   let entries;
   try { entries = readdirSync(dir); } catch { return; }
@@ -248,16 +284,20 @@ export function scan(root) {
   const files = [];
   walkJs(path.join(root, 'server', 'sim'), 'server/sim', files);
   walkJs(path.join(root, 'server', 'match'), 'server/match', files);
+  const clientFiles = [];
+  walkJs(path.join(root, 'public', 'js'), 'public/js', clientFiles);
+  files.push(...clientFiles.filter((f) => !f.startsWith('public/js/vendor/')));
   /** @type {{ file: string, line: number, spec: string, code: string, resolved: string }[]} */
   const violations = [];
   /** @type {{ file: string, line: number, spec: string, resolved: string }[]} */
   const notes = [];
   for (const file of files) {
-    const area = file.startsWith('server/sim/') ? 'sim' : 'match';
     let src;
     try { src = readFileSync(path.join(root, file), 'utf8'); } catch { continue; }
     for (const hit of findSpecifiers(src)) {
-      const result = classify(hit.spec, file, area);
+      /** @type {{ code?: string, note?: boolean, resolved: string } | null} */
+      const result = file.startsWith(CLIENT_ROOT) ? classifyClient(hit.spec, file)
+        : classify(hit.spec, file, file.startsWith('server/sim/') ? 'sim' : 'match');
       if (!result) continue;
       if (result.note) notes.push({ file, line: hit.line, spec: hit.spec, resolved: result.resolved });
       else violations.push({ file, line: hit.line, spec: hit.spec, code: result.code, resolved: result.resolved });

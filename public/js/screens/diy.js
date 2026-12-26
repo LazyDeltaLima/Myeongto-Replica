@@ -33,20 +33,19 @@ import { fitLine } from '../ui/fitLine.js';
 import { toast } from '../ui/toasts.js';
 import { skinArt, skinPic, skinsStore, SKINS_KEY, setSkin, clearSkin } from '../ui/skins.js';
 import { data } from '../data.js';
-import { MODULE_NONE, PROF_NAME, skillLabel, moduleBadge, quickSkillTags, opsOf, chessOptions } from '../ui/loadoutModel.js';
+import { MODULE_NONE, PROF_NAME, opsOf, chessOptions } from '../ui/loadoutModel.js';
 import { diySlotList, pickChoices, pickOptions, slotRecord, defaultPick } from '../ui/diyModel.js';
 import { LoadoutStats } from '../ui/loadoutStats.js';
 import { CultivationSelects, CultivationSection } from './cultivation.js';
 import { SkinSection } from '../ui/skinPicker.js';
-import { SkillIcon, ModuleGlyph, SkillSection, ModuleSection, ProfFilter, rowControlHit } from './loadoutSections.js';
+import { SkillSection, ModuleSection, ProfFilter, rowControlHit, QuickSkill, QuickModule, RosterHead } from './loadoutSections.js';
 import { useStore } from '../store.js';
 import { FactionIcon } from '../ui/faction.js';
 import { diyPresetStore, selectPreset, deletePreset, toggleBandLink, bandLinkTarget, BASE_LINK, presetSeasonOf } from '../ui/diyPresets.js';
 import { chatFactionsOf, chatFaction } from '../../../shared/local.js';
 import { t } from '../../../shared/i18n.js';
+import { cx } from '../util.js';
 
-/** @param {...any} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 /** @type {Record<number, string>} */
 const ROMAN_FULL = { 1: 'Ⅰ', 2: 'Ⅱ', 3: 'Ⅲ', 4: 'Ⅳ', 5: 'Ⅴ', 6: 'Ⅵ' };
 /** The lineup's size in canvas units (auto_chess_deploy_diy_lineup_state: the tag's overhang to the Ⅵ slots' corner). */
@@ -90,43 +89,6 @@ function rowChoices(charId, slotId, D) {
   const key = `${slotId}|${charId}`;
   if (!choicesMemo.has(key)) choicesMemo.set(key, pickChoices(charId, slotId, D));
   return choicesMemo.get(key);
-}
-
-/**
- * One skill to tap: the roster's quick choice (screens/loadout.js QuickSkill) — it writes the draft.
- * @param {{ m: any, opt: DiyChoices['skills'][number], on: boolean, elite: boolean, onPick: (index: number) => void, disabled?: boolean }} props
- */
-function QuickSkill({ m, opt, on, elite, onPick, disabled = false }) {
-  const rec = elite ? opt.elite || opt.normal : opt.normal || opt.elite;
-  const tags = quickSkillTags(rec);
-  const label = [skillLabel(opt.index), rec?.name || t('未知技能'), tags.sp, `${t('初始')} ${tags.init ?? '—'} / ${t('消耗')} ${tags.cost ?? '—'}`, `${t('持续')} ${tags.duration}`].join(t('，'));
-  return html`<button type="button" class=${cx('lo-q', 'lo-q--skill', on && 'is-on')} data-skill=${opt.index} aria-pressed=${on ? 'true' : 'false'}
-      aria-label=${label} title=${label} disabled=${disabled} onClick=${() => onPick(opt.index)}>
-    <${SkillIcon} m=${m} rec=${rec} index=${opt.index} on=${on} size="q" />
-  </button>`;
-}
-
-/**
- * One module to tap (不装备 first): the roster's quick choice (screens/loadout.js QuickModule).
- * @param {{ m: any, opt: { id: string, rec: any }, on: boolean, onPick: (id: string) => void, disabled?: boolean }} props
- */
-function QuickModule({ m, opt, on, onPick, disabled = false }) {
-  const label = opt.id === MODULE_NONE ? t('不装备模组') : `${opt.rec?.typeName || ''} / ${opt.rec?.name || opt.id}`;
-  return html`<button type="button" class=${cx('lo-q', 'lo-q--mod', on && 'is-on')} data-module=${opt.id} aria-pressed=${on ? 'true' : 'false'}
-      aria-label=${label} title=${label} disabled=${disabled} onClick=${() => onPick(opt.id)}>
-    <${ModuleGlyph} m=${m} rec=${opt.rec} id=${opt.id} size="q" />
-    ${opt.id !== MODULE_NONE ? html`<b class="lo-q__type num" aria-hidden="true">${moduleBadge(opt.rec, opt.id)}</b>` : null}
-  </button>`;
-}
-
-/** The list's column heads — the roster's own (screens/loadout.js RosterHead), whose grid the picker's rows share. */
-function DiyHead() {
-  return html`<div class="lo-list__head" aria-hidden="true">
-    <span class="lo-list__h lo-list__h--op">${t('干员')}</span>
-    <span class="lo-list__h lo-list__h--skills">${t('技能')}</span>
-    <span class="lo-list__h lo-list__h--mods" title=${t('模组仅在精锐形态生效')}>${t('模组')}<small>${t('精锐')}</small></span>
-    <span class="lo-list__h lo-list__h--cult">${t('潜能')} / ${t('练度')}</span>
-  </div>`;
 }
 
 /** The 不装备 option and a module record as a quick choice's option (loadoutModel.js chessOptions' shape). */
@@ -418,7 +380,7 @@ export function DiyPickerView({ m, tier, picks, kitted, onDone, onClose, prof = 
           <div class="lo-frow diy-pick__profrow"><${ProfFilter} m=${m} prof=${prof} onProf=${onProf} /></div>
         </header>
         <div class="lo-list diy-pick__list">
-          <${DiyHead} />
+          <${RosterHead} />
           <div class="lo-list__rows" role="list" aria-label=${t('可选干员')}>
             ${kitted == null ? html`<p class="lo-empty t-dim">${t('连接服务器后才能选择自选干员')}</p>`
               : list.length ? list.map((o) => html`<${DiyRow} key=${o.charId} m=${m} tier=${tier} opt=${o} ch=${rowChoices(o.charId, slotId, D)}

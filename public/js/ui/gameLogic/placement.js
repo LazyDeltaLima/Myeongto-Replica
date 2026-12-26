@@ -5,12 +5,13 @@ import { attackRangeGrid } from '../../../../shared/loadoutRecord.js';
 import { meleeOnHighGround } from '../../../../shared/highGround.js';
 import { pieceDir, rangeTiles } from '../facing.js';
 /** @import { Bag } from './shared.js' */
-import { isObj, tileKey } from './shared.js';
+import { tileKey } from './shared.js';
 import { boardTileOf, fieldTile } from './camera.js';
 import { deployedRecord, fieldsStandIn, standInOf } from './standIn.js';
 import { ownDiyRecord } from './diy.js';
 import { t } from '../../../../shared/i18n.js';
 import { bandSkillTileOk } from '../../../../shared/bandSkillTile.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- placement (canPlace mirror) ------------------------------------------------------------------------

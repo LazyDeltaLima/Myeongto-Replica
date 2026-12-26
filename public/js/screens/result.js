@@ -44,14 +44,12 @@ import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { peekStatsRecords, recordsOfSeason, recordId, roomModeOf, ascensionProgress } from '../ui/stats.js';
 import { ascensionTrophyMul } from '../../../shared/ruleset.js';
 import { ascensionUnlock, isAscensionStep } from '../../../shared/constants.js';
+import { cx } from '../util.js';
 
 /** @import { StatsRecord } from '../ui/stats.js' */
 /** @import { DataJson } from '../data.js' */
 /** @import { Bag, Pub } from '../ui/gameLogic/shared.js' */
 /** @typedef {ReturnType<typeof normalizeResult>['players'][number]} ResultPlayer */
-
-/** @param {...unknown} p class names, arrays of them and falsy values (left out) */
-const cx = (...p) => p.flat().filter(Boolean).join(' ');
 
 // The first seven present are shown (+ remaining LP = a 4×2 grid); the title (评语) stats come first.
 // `gold` is the funds a player SPENT (server/match/player/economy.js spend(); the 挥金如土 title stat).

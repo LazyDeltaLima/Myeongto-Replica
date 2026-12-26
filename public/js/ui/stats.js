@@ -50,6 +50,7 @@ import { LARGE_SEATS, PHASE, MAX_ASCENSION, FIRST_ASCENSION, ascensionUnlock, is
 import { isRulePreset, rulesetKey, ASCENSION_PRESET, RULE_PRESETS, DEFAULT_PRESET } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
+import { isObj } from '../../../shared/values.js';
 
 /** Current record-envelope version (bump + add a MIGRATIONS step when the record shape changes). */
 export const STATS_VERSION = 2;
@@ -123,8 +124,6 @@ const DAMAGED_KEY = `${FULL_KEY}.damaged`;
 /** @returns {StatsEnvelope} a fresh empty envelope */
 export const emptyStats = () => ({ v: STATS_VERSION, records: [] });
 
-/** @param {unknown} v @returns {v is Record<string, unknown>} */
-const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 /** @template D @param {unknown} v @param {D} d @returns {number | D} */
 const int = (v, d) => (Number.isFinite(v) ? Math.round(/** @type {number} */ (v)) : d);
 /** @param {unknown} v @returns {number | null} */

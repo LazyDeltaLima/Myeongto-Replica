@@ -40,8 +40,8 @@ import { useGroupPack } from './prefab/view.js';
 import { hotkeyLabelOf } from './settings.js';
 import { t } from '../../../shared/i18n.js';
 import { onRefreshBusy } from './gameActions.js';
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
+import { reducedMotion } from './device.js';
 
 /**
  * @typedef {{ id: string, price?: number, basePrice?: number, kind?: string, sold?: boolean, frozen?: boolean,
@@ -291,11 +291,6 @@ function SoldCard({ item = false }) {
   return html`<div class=${cx('scard', 'scard--sold', item && 'scard--item')} aria-label=${t('已售出')}>
     <span class="scard__soldtxt"><${MicroLabel}>SOLD OUT</${MicroLabel}><span>${item ? t('已购买') : t('已招募')}</span></span>
   </div>`;
-}
-
-/** prefers-reduced-motion right now (the theme's light does not play then). */
-function reducedMotion() {
-  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
 }
 
 /**

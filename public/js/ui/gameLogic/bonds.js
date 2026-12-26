@@ -1,9 +1,10 @@
 // ui/gameLogic/bonds.js — bond counts, members, harmony, 本局禁用. Re-exported from ../gameLogic.js.
 
 /** @import { Bag, Pub } from './shared.js' */
-import { int, isObj } from './shared.js';
+import { int } from './shared.js';
 import { diyPicks } from './diy.js';
 import { t } from '../../../../shared/i18n.js';
+import { isObj } from '../../../../shared/values.js';
 
 
 // ---- bonds -------------------------------------------------------------------------------------------

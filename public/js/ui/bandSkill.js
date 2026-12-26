@@ -31,8 +31,7 @@ import { t, tParts, N_ } from '../../../shared/i18n.js';
 import { GEO, PHASE } from '../../../shared/constants.js';
 import { bandSkillTiles, tileKey } from './gameLogic.js';
 import { audio } from '../audio.js';
-
-const cx = (/** @type {unknown[]} */ ...p) => p.flat().filter(Boolean).join(' ');
+import { cx } from '../util.js';
 
 /** @import { PlaceCtx } from './gameLogic/placement.js' */
 /**

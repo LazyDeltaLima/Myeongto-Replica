@@ -29,6 +29,7 @@ import { uiUrl } from './assetUrls.js';
 import { data, localAsset } from '../data.js';
 import { PHASE } from '../../../shared/constants.js';
 import { t, tParts } from '../../../shared/i18n.js';
+import { box, i } from './battleArt.js';
 
 const ROUND = Object.freeze({
   '--pa-bg': 'roundStartDialog/round_bg',
@@ -101,12 +102,6 @@ export function phaseArt(kind) {
   cache.set(kind, { m, v });
   return v;
 }
-
-/** Position of a prefab RectTransform inside its parent (centre anchors): x, y = anchoredPosition (y up), w, h = size. */
-/** @param {number} x @param {number} y @param {number} w @param {number} h */
-const box = (x, y, w, h) => `left:calc(50% + var(--pu) * ${x - w / 2});top:calc(50% - var(--pu) * ${y + h / 2});width:calc(var(--pu) * ${w});height:calc(var(--pu) * ${h})`;
-/** @param {string} cls @param {string} b */
-const i = (cls, b) => html`<i class=${cls} style=${b} aria-hidden="true"></i>`;
 
 // the mascot's floating squares (round_start_dialog blank_01…05, #1aad88), relative to the emoji box
 const BLANKS = [[-30, 50.7], [-47.8, 38.1], [-38, 25.7], [47.2, 41], [55.2, 24.9]];

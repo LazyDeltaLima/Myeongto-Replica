@@ -10,9 +10,9 @@ import assert from 'node:assert/strict';
 import { ERR, PHASE } from '../../shared/constants.js';
 import { normalizeDraft } from '../../public/js/ui/gameLogic.js';
 import { makeMatch, DATA } from '../match/harness.js';
-import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetChoiceTags, presetOptions, draftArt, cutSkipArrow, bandEffectHead } from '../../public/js/screens/bandDraft.js';
+import { draftCanPass, teammateBands, timeoutBand, allowedBands, autoPickBand, draftClock, draftTip, draftSelection, presetChoiceTags, presetOptions, draftArt, cutSkipArrow } from '../../public/js/screens/bandDraft.js';
 import { BAND_TURN_SECONDS } from '../../server/match/Match.js';
-import { withoutNameHead } from '../../public/js/ui/gameComponents.js';
+import { bandEffectHead, withoutNameHead } from '../../public/js/ui/gameComponents.js';
 
 const TURN_MS = BAND_TURN_SECONDS * 1000;
 
