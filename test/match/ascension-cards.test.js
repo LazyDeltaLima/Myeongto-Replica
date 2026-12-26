@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { ASCENSION_PICKS, ENEMY_CARDS, enemyCard } from '../../shared/ascensionCards.js';
 import { enemyCardPool } from '../../server/match/match/ascension.js';
 import { fieldModel } from '../../server/match/bot.js';
-import { buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
+import { bountySpawns, buildNormalWave, cardWave, grantSpawns, isFlyKey, replacedCount, setupMatchWaves, withBounties } from '../../server/match/waves.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { createRng, deriveSeed } from '../../server/sim/rng.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
@@ -44,8 +44,10 @@ function sweep(rule, check) {
     out.spawns.forEach((s, i) => {
       const was = wave.spawns[i], a = act(out, s);
       assert.ok(a.key === s.enemyKey && a.count === s.count, `${at}: the action of a spawn says the same`);
-      assert.ok(s.time === was.time && s.routeIndex === was.routeIndex, `${at}: the action keeps its start and route`);
-      assert.equal(isFlyKey(gd, s.enemyKey), isFlyKey(gd, was.enemyKey), `${at}: the motion stays`);
+      assert.equal(s.time, was.time, `${at}: the action keeps its start`);
+      assert.equal(a.routeIndex, s.routeIndex);
+      // only a 来袭 card changes the motion, and the route with it (its own test)
+      if (rule.kind !== 'raid') assert.ok(s.routeIndex === was.routeIndex && isFlyKey(gd, s.enemyKey) === isFlyKey(gd, was.enemyKey), `${at}: the action keeps its route and motion`);
       assert.ok(s.count >= 1 && (s.count - 1) * s.interval <= Math.max(a.window, 0) + 1e-9, `${at}: the units fit the window`);
       assert.equal(s.preview.elite, gd.enemy(s.enemyKey).rank !== 'NORMAL', `${at}: the preview is the new enemy's`);
       if (s.enemyKey !== was.enemyKey || s.count !== was.count) n++;
@@ -127,18 +129,23 @@ test('编成：精英 and 编成：升格: which actions change, into what, and 
   assert.ok(changed.REFLECTION > 100 && changed.ELEMENT > 100, `the rounds of both types ran: ${JSON.stringify(changed)}`);
 });
 
-test('来袭, swapped in: one normal action of the enemy\'s motion, the count by the formula; a wave without one stays', () => {
-  let none = 0, some = 0;
+test('来袭, swapped in: one normal action, the count by the formula — of the enemy\'s motion, and in a round of flyers one of theirs, on the route a walking bounty takes', () => {
+  let flyers = 0, ground = 0;
   for (const enemy of RAIDERS) sweep({ kind: 'raid', mode: 'swap', enemy, count: 1 }, (wave, out, at) => {
-    const own = wave.spawns.filter((s) => cls(wave, s) === 'normal' && !isFlyKey(gd, s.enemyKey));
-    const changed = out.spawns.filter((s, i) => s !== wave.spawns[i]);
-    assert.equal(changed.length, own.length ? 1 : 0, at);
-    if (!own.length) { none++; return; }
-    some++;
-    const a = act(wave, changed[0]);
-    assert.ok(changed[0].enemyKey === enemy && changed[0].count === replacedCount(gd, a.tplKey, a.tplCount, enemy), at);
+    const i = out.spawns.findIndex((s, k) => s !== wave.spawns[k]), s = out.spawns[i], was = wave.spawns[i];
+    assert.equal(out.spawns.filter((x, k) => x !== wave.spawns[k]).length, 1, `${at}: the card plays in every round (docs/rules/sim.md 「임계 세 회차의 카드」)`);
+    const a = act(wave, was);
+    assert.equal(cls(wave, was), 'normal', at);
+    assert.ok(s.enemyKey === enemy && s.count === replacedCount(gd, a.tplKey, a.tplCount, enemy), at);
+    if (!isFlyKey(gd, was.enemyKey)) { ground++; assert.equal(s.routeIndex, was.routeIndex, at); return; }
+    flyers++;
+    assert.ok(wave.spawns.every((x) => isFlyKey(gd, x.enemyKey)), `${at}: a walker takes a flyer's place only in a round without walkers`);
+    const [bounty] = bountySpawns(gd, 4, wave, [{ id: 'x', card: { enemyKey: enemy, count: 1 } }], 'p_0');
+    assert.equal(s.routeIndex, bounty.routeIndex, at);
+    assert.ok(!['FLY', 'E_NUM'].includes(wave.routes[s.routeIndex].motion), `${at}: a ground route`);
+    assert.ok(s.preview.swapped && !s.preview.fly && s.preview.gate === bounty.preview.gate, `${at}: the preview stands at that route's gate`);
   });
-  assert.ok(none > 0 && some > 0, `waves without a ground action ${none}, with one ${some}`);
+  assert.ok(flyers > 50 && ground > 50, `rounds of flyers ${flyers}, of walkers ${ground}`);
 });
 
 test('来袭, added: the units stand among their host action\'s like a bounty\'s, but are no bounty; a real bounty fits beside them', () => {

@@ -557,6 +557,19 @@ export function routeByMotion(routes, fly, side = null) {
 }
 
 /**
+ * The route of an enemy that joins a wave: its host action's (hostAction), or the first of its motion — on the player's
+ * `side` of a boss field — when the host's is not one.
+ * @param {WaveRoute[]} routes @param {{ routeIndex?: unknown } | null | undefined} host @param {boolean} fly @param {'L' | 'R' | null} [side]
+ */
+function addedRoute(routes, host, fly, side = null) {
+  const at = host && Number.isInteger(host.routeIndex) ? /** @type {number} */ (host.routeIndex) : -1;
+  const r = routes[at];
+  const motionOk = r && (fly ? r.motion === 'FLY' : r.motion !== 'FLY' && r.motion !== 'E_NUM');
+  const sideOk = !(side === 'L' || side === 'R') || (r && Array.isArray(r.end) && (side === 'R' ? r.end[1] > BOSS_MID_COL : r.end[1] < BOSS_MID_COL));
+  return motionOk && sideOk ? at : routeByMotion(routes, fly, side);
+}
+
+/**
  * The template action an added enemy joins (client `_GetSpEnemyActionData`): the first SPAWN action of the round's
  * ORIGINAL template whose key is the normal placeholder of the enemy's movement class (`templateEnemyNormal` /
  * `…NormalFly`; tokens `templateEnemyToken` / `…TokenFly`), else the first SPAWN action.
@@ -591,7 +604,9 @@ const inShare = (i, share) => Math.floor((i + 1) * share) > Math.floor(i * share
  *   elite  the `share` of the normal actions, spread evenly in the wave's order (½ = every second one), spawns the round's
  *          elite of the same motion; `keep`: no fewer units than the action had; `chain`: every elite action spawns the special.
  *          A 折射 or 元素 round plays the weaker rule of ruleInType
- *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly, spawn it (none in a wave without one);
+ *   raid   `swap`: `count` normal actions of the enemy's motion, spread evenly, spawn it; in a wave without one — every
+ *          enemy of a round flies when its 特训敌人 does — a walker takes the place of flying ones, at their time, on the
+ *          ground route an added walker takes (addedRoute; maintainer decision 2026-12-26);
  *          `add`: `raiders`, inserted by bountyPlan like a bounty's units
  * [ASSUMED·자료 없음: the cards are not the official game's — what was measured is what plays]
  * @template {ReturnType<typeof buildNormalWave>} W
@@ -614,24 +629,27 @@ export function cardWave(gd, wave, cardRule) {
   const spawns = wave.spawns.slice();
   const actions = wave.actions.slice();
   // `preview.added` / `preview.swapped`: what the card did to the action, for the enemy preview only (previewOf)
-  /** @param {typeof slots[number]} slot @param {string} key @param {number} count */
-  const put = ({ at, spec, act }, key, count) => {
+  /** @param {typeof slots[number]} slot @param {string} key @param {number} count @param {number} [routeIndex] */
+  const put = ({ at, spec, act }, key, count, routeIndex = spec.routeIndex) => {
     const interval = count > 1 ? Math.max(act.window / count, MIN_ACTION_INTERVAL_RATIO * act.window) : 0;
     const mark = key === spec.enemyKey ? { added: count - spec.count } : { swapped: true };
-    spawns[at] = { ...spec, enemyKey: key, count, interval, preview: { ...previewInfo(gd, key, wave.routes[spec.routeIndex]), ...mark } };
-    actions[actions.indexOf(act)] = { ...act, key, count };
+    spawns[at] = { ...spec, enemyKey: key, count, interval, routeIndex, preview: { ...previewInfo(gd, key, wave.routes[routeIndex]), ...mark } };
+    actions[actions.indexOf(act)] = { ...act, key, count, routeIndex };
   };
   if (rule.kind === 'count') {
     const max = intOr(gen(gd).maxReplacedEnemyCount, 5);
     let open = 0;
     for (const s of slots) if (s.spec.count < max && inShare(open++, rule.share)) put(s, s.spec.enemyKey, Math.min(max, s.spec.count + rule.add));
   } else if (rule.kind === 'raid') {
-    const own = slots.filter((s) => s.cls === 'normal' && isFlyKey(gd, s.spec.enemyKey) === isFlyKey(gd, rule.enemy));
+    const fly = isFlyKey(gd, rule.enemy);
+    const normals = slots.filter((s) => s.cls === 'normal'), same = normals.filter((s) => isFlyKey(gd, s.spec.enemyKey) === fly);
+    const own = same.length ? same : normals;
+    const other = same.length ? undefined : addedRoute(wave.routes, hostAction(gd, wave, { fly })?.s, fly);
     const n = Math.min(rule.count, own.length);
     for (let i = 0; i < n; i++) {
       const s = own[Math.floor(((i + 0.5) * own.length) / n)];
       const count = replacedCount(gd, s.act.tplKey, s.act.tplCount, rule.enemy);
-      if (count > 0) put(s, rule.enemy, count);
+      if (count > 0) put(s, rule.enemy, count, other);
     }
   } else {
     let normals = 0;
@@ -731,11 +749,7 @@ function bountyPlan(gd, round, wave, bounties, playerId, side) {
     for (const run of runs) {
       if (run.v === OWN) continue;
       const { b, c, fly } = run.v;
-      let routeIndex = hs && Number.isInteger(hs.routeIndex) ? hs.routeIndex : routeByMotion(routes, fly, side);
-      const r = routes[routeIndex];
-      const motionOk = r && (fly ? r.motion === 'FLY' : r.motion !== 'FLY' && r.motion !== 'E_NUM');
-      const sideOk = !(side === 'L' || side === 'R') || (r && Array.isArray(r.end) && (side === 'R' ? r.end[1] > BOSS_MID_COL : r.end[1] < BOSS_MID_COL));
-      if (!motionOk || !sideOk) routeIndex = routeByMotion(routes, fly, side);
+      const routeIndex = addedRoute(routes, hs, fly, side);
       /** @type {SpawnSpec} */
       const spec = {
         time: time + run.start * step,

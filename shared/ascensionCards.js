@@ -47,7 +47,7 @@ export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick 
  *          count (`keep`) or the official count formula (waves.js replacedCount); `chain`: the elite (E / EF) actions
  *          spawn the round's special enemy too
  *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do; `swap`: `count` normal actions of the
- *          enemy's motion spawn it instead (the count by the formula)
+ *          enemy's motion spawn it instead (the count by the formula), of the other motion in a round that has none
  *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too) carry the effect `grant`
  *          (`inType`: another share, with its own `from`–`to`, in a round of a 特训敌人 type)
  * @typedef {{ kind: 'count', add: number, share: number, from: number, to: number,
