@@ -1640,6 +1640,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   붙는다. ④ `[ex]`의 공격력: `_cachedAtkKey`는 `_forceUseProjectileCachedAtk`·`_getCachedAtkFromBlackboard`가 둘 다 켜졌을 때만 읽고(둘 다 꺼짐) 그 밖에는
   `CalculateDamageBySource` = 주인의 그때 공격력 × `atk_scale` → 우리 `u.s.atk × atk_scale`과 같음(추정 풀림). 이전: 첫 타격에 둘을 한꺼번에 쓰고, 보너스가
   0이면 `[ex]`가 없었음. 재발 방지: `test/content/family-crest-timing.test.js` 「[ex] stays armed when its true damage is cancelled」.
+  이 피해는 출처가 있어(`_noSource` 거짓) 주인의 ON_CALCULATE_DAMAGE도 돈다: 프로방스의 '늑대의 눈'과 재능 1이 걸린다(「공격 배율과 피해 배율」).
 - **특질 `act1autochess_gar_event_consume_ammo`** (2026-10-31): 본 능력은 버프 템플릿이 아니라 동적 능력 프리팹(`battle/prefabs/[uc]dynamicabilities`,
   룬 `char_dynamic_ability_new`, 클래스 `ListenAmmoConsumeAbility`). 공식 클라에서 확인: `ON_AMMO_CONSUME`은 탄약 계수기(`AbilityEventCounter.DealCountEvent`
   → `OnEventCountConsumed`)가 **세는 이벤트 한 번마다**(공격·조준 한 번, 그때 쓴 발 수 `consumeCnt`는 이 특질이 안 씀) 나고, 검사기는 오퍼레이터만(직업 마스크에
