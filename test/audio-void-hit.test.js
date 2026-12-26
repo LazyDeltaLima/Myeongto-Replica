@@ -75,18 +75,16 @@ describe('hits that never reach the HP', { skip: NO_DATA }, () => {
   });
 
   test('real match path: an operator whose every hit is dodged sounds its impacts (seats → BattleSpec → createBattleFromSpec)', async () => {
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const { AudioManager } = await import('../public/js/audio.js');
     const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 11 }).start();
     mh.toPrep(3);
     mh.setStage('act2autochess_m04');
     const m = mh.m, ps = mh.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const w = ps.acquireChess('chess_char_1_07_a', { source: 'buy' });
     assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok);
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'avh', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent }))), m.ds);
+    const b = battleOf(m, specOf(m, ps));
     b.start();
     const u = b.allyUnits.find((x) => x.kind === 'op');
     const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });

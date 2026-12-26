@@ -75,26 +75,21 @@ for (const [name, route] of [['through the checkpoint (9,9)', ROUND8], ['with no
 }
 
 test('real match path: on 战场#04 the operator on (9,8) blocks the enemy of round 8 once the one on (10,8) has fallen', REAL, async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const YAK = 'chess_char_1_02_a';
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 3 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
   m.stageId = M04;
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   for (const [row, col] of [[9, 8], [10, 8]]) {
     const p = ps.acquireChess(YAK, { source: 'buy' });
     const res = m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row, col }, dir: 'RIGHT' });
     assert.ok(res.ok, `deploys on (${row},${col}): ${JSON.stringify(res)}`);
   }
-  const spec = buildBattleSpec({
-    ...m._normalOpts(ps), battleId: 'walk', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent,
-    spawns: [{ time: 150, enemyKey: SWORD, routeIndex: 0, count: 1, interval: 0 }], routes: [ROUND8()], timeLimit: 200,
-  });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps, { spawns: [{ time: 150, enemyKey: SWORD, routeIndex: 0, count: 1, interval: 0 }], routes: [ROUND8()], timeLimit: 200 });
+  const b = battleOf(m, spec);
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && !b.finished && b.time < 10) b.step();

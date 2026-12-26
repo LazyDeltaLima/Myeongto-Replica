@@ -206,20 +206,18 @@ test('every kit damage moment is decided for a cancelled hit (`momentOnVoid` mar
 });
 
 test('voidHit on the real match path: an operator whose every hit is dodged still sends its hits (seats → BattleSpec → createBattleFromSpec)', { skip: !hasGeneratedData() }, async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
   mh.toPrep(3);
   mh.setStage('act2autochess_m04');
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const w = ps.acquireChess('chess_char_1_07_a', { source: 'buy' });
   assert.ok(w, 'the piece');
   assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'vh', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op');
   assert.ok(u, 'the operator');

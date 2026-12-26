@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, DATA } from '../match/harness.js';
+import { makeMatch, DATA, clearPieces } from '../match/harness.js';
 
 const KEY = 'enemy_10159_mntrjn';
 
@@ -14,8 +14,7 @@ test('real wave (悬赏·特异III enemyeffect_16_8): the 驮兽 takes passenger
   h.start();
   h.toPrep(4);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values()]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.recompute();
+  clearPieces(ps, { hand: false });
   m.addBounty(ps, DATA.choices.cards.bounty.find((c) => c.effectId === 'enemyeffect_16_8'));
   const opts = m._normalOpts(ps);
   assert.ok(opts.spawns.some((s) => s.enemyKey === KEY), 'the bounty adds the 驮兽 to the real wave');

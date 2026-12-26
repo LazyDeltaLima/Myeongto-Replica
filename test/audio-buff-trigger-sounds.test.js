@@ -135,21 +135,19 @@ describe('buff / custom-trigger sounds (2026-11-03)', () => {
   });
 
   test('real match path (Match → buildBattleSpec → createBattleFromSpec): 魔王\'s 微尘 reach a neighbour and come back', { skip: NO_DATA }, async () => {
-    const { makeMatch, give, legalTileFor } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(4);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const at = legalTileFor(m, ps, 'chess_char_4_25_a');
     give(m, ps, 'chess_char_4_25_a', 'board', at);
     const next = legalTileFor(m, ps, 'chess_char_4_25_a');
     assert.ok(next && Math.abs(next[0] - at[0]) + Math.abs(next[1] - at[1]) === 1, 'a tile beside her');
     give(m, ps, 'chess_char_4_25_a', 'board', next);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const ev = [];

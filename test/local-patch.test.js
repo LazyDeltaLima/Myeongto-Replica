@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { startServer } from '../server/index.js';
 import { StubMatch } from './helpers/StubMatch.js';
 import { TestClient } from './helpers/wsClient.js';
-import { makeMatch } from './match/harness.js';
+import { makeMatch, specOf, battleOf } from './match/harness.js';
 import { ERR, EMOTES } from '../shared/constants.js';
 import { botCap, liveBots } from '../server/local-patch.js';
 import { CHAT_MAX_LEN, CHAT_COOLDOWN_MS, CHAT_FACTIONS, chatFaction, chatFactionsOf, seasonChatFaction } from '../shared/local.js';
@@ -1008,14 +1008,13 @@ describe('圣堂剑士 spends ammo for 赐我力量！ (server/sim/content/enemi
 
   test('real match path (悬赏·特异II enemyeffect_18_4 → buildBattleSpec → createBattleFromSpec): ammo bar and casts', async () => {
     const { makeMatch, DATA } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
     const { bountyOf } = await import('../server/sim/content/choices.js');
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 11 }).start();
     h.toPrep(1);
     const m = h.m, ps = h.ps('p_0');
     m.addBounty(ps, bountyOf(DATA.effects.enemyeffect_18_4));
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp_hl', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     const seen = [];
     let spawnT = null;
@@ -1202,7 +1201,6 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
 
   for (const [EFF, KEY] of [['enemyeffect_15_5', 'enemy_1168_dumage'], ['enemyeffect_14_4', 'enemy_1019_jshoot']]) test(`real match path (bounty ${EFF} → buildBattleSpec → createBattleFromSpec): the 炎佑 dragon is never ${KEY}'s target`, async () => {
     const { makeMatch, give, legalTileFor, DATA } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
     const { bountyOf } = await import('../server/sim/content/choices.js');
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 11 }).start();
     h.toPrep(1);
@@ -1210,8 +1208,8 @@ describe('深池暗影术师 / 队长: 不会攻击飞行单位 (server/sim/cont
     // six different 炎 operators: the bond summons the flying 炎佑 (power_bond_char_cnt 6)
     for (const id of ['chess_char_1_03_a', 'chess_char_2_04_a', 'chess_char_3_03_a', 'chess_char_3_04_a', 'chess_char_4_17_a', 'chess_char_5_03_a']) { const at = legalTileFor(m, ps, id); if (at) give(m, ps, id, 'board', at); }
     m.addBounty(ps, bountyOf(DATA.effects[EFF]));
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp_du', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     const hits = [];
     b.on('damaged', (c) => { if (c.source && c.source.defId === KEY) hits.push(c.target); });
     b.start();
@@ -1334,7 +1332,6 @@ describe('enemy skills with a ground-only client selector skip a flying ally', (
 
   test('real match path (bounty “鼠王” → buildBattleSpec → createBattleFromSpec): 唱沙 / 沙狱 never centre on the 炎佑 dragon', async () => {
     const { makeMatch, give, legalTileFor, DATA } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
     const { bountyOf } = await import('../server/sim/content/choices.js');
     const KEY = 'enemy_1509_mousek';
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 11 }).start();
@@ -1342,8 +1339,8 @@ describe('enemy skills with a ground-only client selector skip a flying ally', (
     const m = h.m, ps = h.ps('p_0');
     for (const id of ['chess_char_1_03_a', 'chess_char_2_04_a', 'chess_char_3_03_a', 'chess_char_3_04_a', 'chess_char_4_17_a', 'chess_char_5_03_a']) { const at = legalTileFor(m, ps, id); if (at) give(m, ps, id, 'board', at); }
     m.addBounty(ps, bountyOf(DATA.effects.enemyeffect_b_11));
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp_mk', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     const centres = [];
     const fx = b.fx.bind(b);
     b.fx = (kind, p) => {

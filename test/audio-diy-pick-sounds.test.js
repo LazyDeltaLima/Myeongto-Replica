@@ -212,8 +212,7 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
   });
 
   test('real match path (Match → buildBattleSpec → createBattleFromSpec): 真言\'s 侵入点 mark sounds as she deploys', { skip: NO_DATA }, async () => {
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const T6 = 'chess_char_6_diy1_a';
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: { charId: MANTRA, skillIndex: 0, uniEquipId: null } } }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
@@ -221,12 +220,11 @@ describe('선발 白铁 / 遥 / 真言 custom-trigger sounds (2026-11-03)', () =
     h.setStage('act2autochess_m04');
     const m = h.m, ps = h.ps('p_0');
     ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const t = ps.acquireChess(T6, { source: 'buy' });
     assert.ok(t && m.handle('p_0', { t: 'g.move', uid: t.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok, 'on the board');
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const ev = [];

@@ -5,8 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, checkInvariants } from '../helpers/battleHarness.js';
-import { makeMatch } from '../match/harness.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
+import { makeMatch, clearPieces, specOf } from '../match/harness.js';
+import { createBattleFromSpec } from '../../server/sim/spec.js';
 
 const kill = (b, u) => b.dealDamage(null, u, { amount: 1e9, type: 'true' });
 const op = (id) => chessRec({ id, profession: 'WARRIOR', stats: { atk: 0, maxHp: 1000, def: 0, blockCnt: 0, cost: 1, respawnTime: 2 }, skill: null });
@@ -35,12 +35,10 @@ test('real match: two operators knocked out together never redeploy in the same 
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 1 }).start();
   const ps = h.ps('p_0');
   assert.ok(h.drive(() => { if (ps.lp > 0 && ps.lp < 300) ps.lp = 300; return h.m.phase === 'PREP' && h.m.round === 3; }), 'PREP R3');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   for (const [id, r, c] of [['chess_char_3_12_a', 10, 3], ['chess_char_4_16_a', 11, 4]]) ps.board.set(`${r},${c}`, ps.newPiece('chess', id));
   ps.recompute();
-  const spec = buildBattleSpec({ ...h.m._normalOpts(ps), battleId: 'autoDeploy', fieldId: 'n:p_0', kind: 'normal', content: h.m.battleContent });
+  const spec = specOf(h.m, ps);
   const b = createBattleFromSpec(spec, h.m.ds, { quiet: true, recordEvents: false });
   while (!b.finished && b.time < 3) b.step();
   const ops = b.allyUnits.filter((u) => u.kind === 'op');

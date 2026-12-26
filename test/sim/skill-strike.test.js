@@ -217,19 +217,17 @@ for (const [name, chessId, skillId, reached] of [
   ['余 S3', 'chess_char_6_03_a', 'skchr_yu_3', (u) => u.mem.yuWall],
 ]) {
   test(`the real match path: ${name}'s effect waits for its skill clip's end`, REAL, async () => {
-    const { makeMatch, give } = await import('../match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+    const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     mh.toPrep(1);
     mh.setStage('act2autochess_m04');
     const m = mh.m, ps = mh.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const p = give(m, ps, chessId, 'hand');
     assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'ss', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     while (b.waveT0 == null) b.step();
     const u = b.allyUnits.find((x) => x.kind === 'op' && x.defId === chessId);

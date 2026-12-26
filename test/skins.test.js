@@ -5,8 +5,8 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { makeMatch, give, legalTileFor, DATA } from './match/harness.js';
-import { buildBattleSpec, createBattleFromSpec } from '../server/sim/spec.js';
+import { makeMatch, give, legalTileFor, DATA, clearPieces, specOf } from './match/harness.js';
+import { createBattleFromSpec } from '../server/sim/spec.js';
 import { unitInfo } from '../server/sim/snapshot.js';
 import { SKIN_LIMITS, isSkinId, isCharId, isSkinSelection, checkSkinSelection, operatorCharIds, validateC2S } from '../shared/protocol.js';
 
@@ -24,8 +24,7 @@ function vigilMatch(skins) {
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: seats(skins), seed: 11 }).start();
   h.toPrep(4);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const owner = give(m, ps, CHESS, 'board', legalTileFor(m, ps, CHESS));
   const i = ps.hand.findIndex((p) => p && p.kind === 'token' && p.id === TOKEN && p.ownerUid === owner.uid);
   assert.ok(i >= 0, 'the wolves wait in the hand');
@@ -39,7 +38,7 @@ function vigilMatch(skins) {
 }
 
 const battleOf = (m, ps, strip = false) => {
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'sk', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
+  const spec = specOf(m, ps);
   const json = JSON.parse(JSON.stringify(spec));
   if (strip) for (const p of json.players) for (const u of p.units) delete u.skin;
   const b = createBattleFromSpec(json, m.ds);

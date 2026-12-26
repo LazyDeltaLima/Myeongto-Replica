@@ -291,15 +291,13 @@ test("伺夜's pack on the real match path (2026-12-13): a deployment's extra wo
   // talent buffs (token prefab Modes/Default/Body/Talents/1: vigil_wolf_t_1[block_cnt] → vigil_token_buff_1–4,
   // vigil_wolf_t_1_enhance[born] → [holder] → vigil_token_sub_start_1) make them as that switch ends. Both packs: 伺夜's own
   // (no board piece) and the 狼群 card placed in the prep phase (its 'wolfCount' comes before its 'wolfSwitch').
-  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   for (const piece of [false, true]) {
     const tag = piece ? 'board piece' : 'kit pack';
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 5 }).start();
     h.toPrep(1);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const vigil = give(m, ps, 'chess_char_3_19_a', 'board', legalTileFor(m, ps, 'chess_char_3_19_a'));
     assert.ok(vigil);
     if (piece) {
@@ -308,8 +306,8 @@ test("伺夜's pack on the real match path (2026-12-13): a deployment's extra wo
       const t = legalTileFor(m, ps, 'chess_char_3_19_a');
       assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: card.uid, to: { area: 'board', row: t[0], col: t[1] } }), { ok: true });
     }
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'wolf', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     await withLayer(async ({ layer, trace }) => {
       const views = new Map(), wolfIds = new Set(), seen = [];

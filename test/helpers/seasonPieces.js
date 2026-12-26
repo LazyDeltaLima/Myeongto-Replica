@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { getData } from '../../server/data.js';
 import { makeBattle, enemyRec, checkInvariants, castNow, spellNow } from './battleHarness.js';
-import { legalTileFor, makeMatch } from '../match/harness.js';
+import { legalTileFor, makeMatch, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { composeUnitRecord, unitForm } from '../../shared/standIn.js';
 
 const quiet = { warn() {}, error() {}, info() {} };
@@ -104,18 +104,16 @@ export function begun(h, u, max = 3) {
 
 /** Real match path: a 规程 match buys, places and fights the piece (`id`) of that season's data (ACT3_ON_BASE_FIELD): no handler error. */
 export async function realMatch(id, charId) {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_amiya' });
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const piece = ps.acquireChess(id, { source: 'buy' });
   const [row, col] = legalTileFor(m, ps, id, new Set());
   assert.equal(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }).ok, true);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'n1', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && b.time < 10) b.step();

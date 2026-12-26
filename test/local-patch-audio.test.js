@@ -433,7 +433,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     const { UI_SFX } = await import('../tools/assets/audio.mjs');
     assert.equal(UI_SFX.merge?.bank, 'battle.ON_ACT1AUTOCHESS_CHAR_BONUS', why);
     const { newElitesOf } = await import('../public/js/render/promote.js');
-    const { makeMatch, DATA, chessOfTier, legalTileFor } = await import('./match/harness.js');
+    const { makeMatch, DATA, chessOfTier, legalTileFor, clearPieces } = await import('./match/harness.js');
     const chessOf = (id) => DATA.chess[id] || null;
     // the entries render/app.js setPrep builds from m.private
     const entries = (pv) => ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter(Boolean).map((piece) => ({ uid: piece.uid, area, piece })));
@@ -441,10 +441,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
     try {
       h.toPrep(1);
       const ps = h.ps('p_0');
-      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-      ps.board.clear();
-      ps.hand.fill(null);
-      ps.recompute();
+      clearPieces(ps);
       const [a, b, c, d, e] = chessOfTier(1, (r) => !r.isDiy && !!r.goldenId).filter((id) => h.m.pool.left(id) >= 3);
       assert.ok(e, 'five tier-1 operators with three copies left');
       let last = entries(ps.privateView());
@@ -510,17 +507,14 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       + 'render/promote.js remadeOf picks them, render/app.js setPrep drops them in and calls prepDeployed (both where the view is '
       + 'rebuilt and where it is kept)';
     const { remadeOf } = await import('../public/js/render/promote.js');
-    const { makeMatch, DATA, chessOfTier, legalTileFor } = await import('./match/harness.js');
+    const { makeMatch, DATA, chessOfTier, legalTileFor, clearPieces } = await import('./match/harness.js');
     const entries = (pv) => ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter(Boolean)
       .map((piece) => (area === 'board' ? { uid: piece.uid, area, row: piece.row, col: piece.col, piece } : { uid: piece.uid, area, idx: (pv[area] || []).indexOf(piece), piece })));
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 23 }).start();
     try {
       h.toPrep(1);
       const ps = h.ps('p_0');
-      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-      ps.board.clear();
-      ps.hand.fill(null);
-      ps.recompute();
+      clearPieces(ps);
       const [a, b, c] = chessOfTier(1, (r) => !r.isDiy && !!r.goldenId && r.position === 'MELEE').filter((id) => h.m.pool.left(id) >= 3);
       assert.ok(c, 'three tier-1 melee operators with an elite form');
       const pa = ps.acquireChess(a, { source: 'grant' });
@@ -577,7 +571,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       + 'battle-field tile and _OnCharacterPlacedAtBattle wants PREPARE in its MAIN sub state; GameStartInPrepare sets the lineup '
       + 'in BEGIN and ends only when its queue is empty';
     const { promotionsOf } = await import('../public/js/render/promote.js');
-    const { makeMatch, DATA, chessOfTier, legalTileFor } = await import('./match/harness.js');
+    const { makeMatch, DATA, chessOfTier, legalTileFor, clearPieces } = await import('./match/harness.js');
     const { PHASE } = await import('../shared/constants.js');
     const entries = (pv) => ['hand', 'temp', 'board'].flatMap((area) => (pv[area] || []).filter(Boolean).map((piece) => ({ uid: piece.uid, area, piece })));
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 23 });
@@ -594,10 +588,7 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       assert.ok(seen.slice(0, at).some(([what]) => what === 'private') && !seen.slice(at).some(([what]) => what === 'private'),
         `the state the prep opens with comes before its phase, not after it (it would count as the main stage's) — ${why}`);
       const ps = h.ps('p_0');
-      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-      ps.board.clear();
-      ps.hand.fill(null);
-      ps.recompute();
+      clearPieces(ps);
       const [a, b] = chessOfTier(1, (r) => !r.isDiy && !!r.goldenId && r.position === 'MELEE').filter((id) => h.m.pool.left(id) >= 3);
       assert.ok(b, 'two tier-1 melee operators with an elite form');
       const pa = ps.acquireChess(a, { source: 'grant' });
@@ -638,17 +629,14 @@ describe('deploy sounds on every placement (maintainer report 2026-10-07, audio.
       + 'render/promote.js placementSoundsOf picks the last of each type, render/app.js setPrep collects its drop-ins (prepDeployed) '
       + 'and emits them after its loop with `queued`, audio.js prepDeploy sounds no placement for a queued one';
     const { placementSoundsOf, dummyTypeOf } = await import('../public/js/render/promote.js');
-    const { makeMatch, chessOfTier, legalTileFor, giveItem } = await import('./match/harness.js');
+    const { makeMatch, chessOfTier, legalTileFor, giveItem, clearPieces } = await import('./match/harness.js');
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 23 }).start();
     let drops;
     let ids;
     try {
       h.toPrep(1);
       const ps = h.ps('p_0');
-      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-      ps.board.clear();
-      ps.hand.fill(null);
-      ps.recompute();
+      clearPieces(ps);
       const picks = chessOfTier(1, (r) => !r.isDiy && r.position === 'MELEE').filter((id) => h.m.pool.left(id) >= 1).slice(0, 3);
       assert.equal(picks.length, 3, 'three tier-1 melee operators');
       const pieces = picks.map((id) => ps.acquireChess(id, { source: 'grant' }));

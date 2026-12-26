@@ -48,18 +48,16 @@ describe('swing + its ON bank (START + ON both sound)', () => {
   });
 
   test('real match path: every 耀骑士临光 S3 attack sounds its swing and its ON bank', async () => {
-    const { makeMatch, give, legalTileFor } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(4);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     assert.ok(ps.setLoadout({ chess_char_6_17_a: { skill: 2 } }), 'loadout');
     give(m, ps, 'chess_char_6_17_b', 'board', legalTileFor(m, ps, 'chess_char_6_17_b'));
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const u = b.allyUnits.find((x) => x.kind === 'op');

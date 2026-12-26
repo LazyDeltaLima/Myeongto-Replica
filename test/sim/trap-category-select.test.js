@@ -78,22 +78,20 @@ test('维娜·维多利亚 诸王的叹息 (siege2_t_1, targetCategory 3) reache
 test('real match path (Match board → buildBattleSpec → createBattleFromSpec): 사일런스 heals the guard, not the injured \'타자기\'', async () => {
   const { hasGeneratedData } = await import('../../server/sim/simdata.js');
   if (!hasGeneratedData()) return;
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 3 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.shop.level = 5; ps.recompute();
+  clearPieces(ps, { recompute: false }); ps.shop.level = 5; ps.recompute();
   const place = (id, row, col) => {
     const piece = ps.acquireChess(id, { source: 'buy' });
     assert.ok(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }).ok, `place ${id}`);
   };
   place('chess_char_2_02_a', 10, 3);
   place('chess_char_1_02_a', 10, 4);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'cat2', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   while (b.time < 1.5) b.step();   // (the board deploys one by one)
   const s = b.allyUnits.find((x) => x.defId === 'chess_char_2_02_a');

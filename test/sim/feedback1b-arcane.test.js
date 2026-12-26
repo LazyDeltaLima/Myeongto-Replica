@@ -7,7 +7,7 @@
 // 奥术 — is test/ui/feedback1b-bonds.test.js.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, give, legalTileFor } from '../match/harness.js';
+import { makeMatch, give, legalTileFor, clearPieces } from '../match/harness.js';
 import { tileKey } from '../../server/match/board.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { bondBb } from '../../server/sim/content/bonds/addon/battle.js';
@@ -21,8 +21,7 @@ function setup(ids, seed = 7, round = 5) {
   h.ps('p_0').lp = 9999;
   h.toPrep(round);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values()]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   const used = new Set();
   for (const id of ids) { const t = legalTileFor(m, ps, id, used); used.add(tileKey(t[0], t[1])); give(m, ps, id, 'board', t); }
   ps.recompute();

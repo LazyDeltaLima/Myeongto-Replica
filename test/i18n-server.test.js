@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { MatchMessaging } from '../server/match/match/messaging.js';
 import { addMessages, setLang, setMessages, translateWire, msg, dn, registerLangs } from '../shared/i18n.js';
 import { langMetaOf } from '../shared/packs.js';
-import { makeMatch, give, giveItem, DATA } from './match/harness.js';
+import { makeMatch, give, giveItem, DATA, clearPieces } from './match/harness.js';
 import { createRegistry } from '../server/match/effectsMeta.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -232,8 +232,7 @@ test('a real match: 歌蕾蒂娅 grants a chess → 「歌蕾蒂娅：获得X」
   h.toPrep(1);
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.offers.length = 0; ps.bandId = null; ps.recompute();
+  clearPieces(ps, { recompute: false }); ps.temp.fill(null); ps.offers.length = 0; ps.bandId = null; ps.recompute();
   const prepFree = (c) => (c.garrisonIds || []).every((g) => DATA.garrisons[g].eventType === 'IN_BATTLE');
   const row = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && prepFree(c)).map((c) => c.chessId).sort().slice(0, 2);
   give(m, ps, 'chess_char_4_12_a', 'board', [10, 4]);

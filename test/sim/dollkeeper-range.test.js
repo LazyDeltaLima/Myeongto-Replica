@@ -66,18 +66,16 @@ test('风丸: the 替身 hits behind and beside her after the switch; the 本体
 });
 
 test('风丸 through the real match path (Match board → BattleSpec → createBattleFromSpec): the 替身 range', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const w = ps.acquireChess(KAZEMA, { source: 'buy' });
   assert.ok(w, 'her piece');
   assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'dr', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_4016_kazema');
   assert.ok(u, '风丸 on the field');

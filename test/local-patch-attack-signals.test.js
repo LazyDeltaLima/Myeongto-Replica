@@ -204,19 +204,17 @@ describe('playing them (audio.js)', () => {
   });
 
   test('real match path: the swing sounds before its strike', async () => {
-    const { makeMatch, give, legalTileFor } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(4);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const chess = JSON.parse(readFileSync(path.join(ROOT, 'data', 'chess.json'), 'utf8'));
     const c = Object.values(chess.chess ?? chess).find((x) => x?.charId === 'char_431_ashlok' && /_b$/.test(x.chessId));
     give(m, ps, c.chessId, 'board', legalTileFor(m, ps, c.chessId));
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const a = manager(() => 0);
@@ -383,22 +381,20 @@ describe('buff and custom-trigger sounds (EN client buff templates → sfx.kit)'
   // their sound keys in a battle」 and 「圣聆初雪's snow events」)
 
   test('real match path: 아스카론 S2 — an enemy killed in her range sends kitHit ascln:s2bomb (its sound)', async () => {
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const T6 = 'chess_char_6_diy1_a';
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: { charId: 'char_4132_ascln', skillIndex: 1, uniEquipId: null } } }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(4);
     const m = h.m, ps = h.ps('p_0');
     ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const w = ps.acquireChess(T6, { source: 'buy' });
     const { legalTileFor } = await import('./match/harness.js');
     const tile = legalTileFor(m, ps, T6);
     assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: tile[0], col: tile[1] }, dir: 'RIGHT' }).ok);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const a = manager();
@@ -441,21 +437,19 @@ describe('damage-over-time ticks (the \'dmg\' 7th field)', () => {
   });
 
   test('real match path: 아스카론 S2 — her 死亡拘审 ticks carry the flag, her attacks do not, the ticks play nothing', async () => {
-    const { makeMatch, legalTileFor } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, legalTileFor, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const T6 = 'chess_char_6_diy1_a';
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: { charId: 'char_4132_ascln', skillIndex: 1, uniEquipId: null } } }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(4);
     const m = h.m, ps = h.ps('p_0');
     ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const w = ps.acquireChess(T6, { source: 'buy' });
     const tile = legalTileFor(m, ps, T6);
     assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: tile[0], col: tile[1] }, dir: 'RIGHT' }).ok);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const u = b.allyUnits.find((x) => x.kind === 'op');

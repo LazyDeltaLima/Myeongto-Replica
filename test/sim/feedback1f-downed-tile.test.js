@@ -13,8 +13,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { makeMatch } from '../match/harness.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
+import { makeMatch, clearPieces, specOf } from '../match/harness.js';
+import { createBattleFromSpec } from '../../server/sim/spec.js';
 import { inRange } from '../../server/sim/content/support/index.js';
 import { COLS } from '../../server/sim/constants.js';
 import { raidRedeploy } from '../../server/sim/content/bonds/addon/battle.js';
@@ -42,12 +42,10 @@ function realField({ pieces, round, seed, stageId }) {
   const ps = h.ps('p_0');
   assert.ok(h.drive(() => { if (ps.lp > 0 && ps.lp < 300) ps.lp = 300; return h.m.phase === 'PREP' && h.m.round === round; }), `PREP R${round}`);
   h.setStage(stageId);
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   for (const [id, r, c] of pieces) ps.board.set(`${r},${c}`, ps.newPiece('chess', id));
   ps.recompute();
-  const spec = buildBattleSpec({ ...h.m._normalOpts(ps), battleId: 'feedback1f', fieldId: 'n:p_0', kind: 'normal', content: h.m.battleContent });
+  const spec = specOf(h.m, ps);
   return createBattleFromSpec(spec, h.m.ds, { quiet: true, recordEvents: false });
 }
 

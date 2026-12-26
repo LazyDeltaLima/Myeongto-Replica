@@ -176,18 +176,16 @@ test('a push during the slide ends it where the push left the enemy (失衡 → 
 // the board; two enemies put on his tile — as when he is deployed or lands on them — are pushed out to 0.5, apart.
 const YAK = 'chess_char_1_02_a';
 test('real path: two enemies on the defender\'s tile are held 0.5 from his centre, not on top of each other', { skip: !hasGeneratedData() }, async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 3 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const p = ps.acquireChess(YAK, { source: 'buy' });
   assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 10, col: 4 }, dir: 'RIGHT' }).ok);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'blockpos', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && b.time < 10) b.step();

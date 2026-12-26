@@ -12,17 +12,15 @@ const E = JSON.parse(fs.readFileSync(new URL('../../data/enemies.json', import.m
 const skb = (key, p) => E[key].skills.find((s) => s.prefabKey === p);
 
 async function fieldWith(enemyKey, seed = 11) {
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'bl', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 120,
+  const spec = specOf(m, ps, { timeLimit: 120,
     spawns: [{ time: 0, enemyKey, routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const b = battleOf(m, spec);
   const events = [];
   const ev = b._ev.bind(b);
   b._ev = (t) => { events.push(t); return ev(t); };

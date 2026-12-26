@@ -8,8 +8,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
-import { makeMatch } from '../match/harness.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
+import { makeMatch, clearPieces, specOf } from '../match/harness.js';
+import { createBattleFromSpec } from '../../server/sim/spec.js';
 
 const RULE = 'docs/rules/sim.md 「스킬 범위 발동」 (rangeId 없는 갈래 = 공격·저지 상태)';
 const LONG = Array.from({ length: 9 }, (_, i) => [0, i]);
@@ -183,13 +183,11 @@ test('real match: a DEFAULT skill without a range waits in IDLE for the cooldown
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 1 }).start();
   const ps = h.ps('p_0');
   assert.ok(h.drive(() => { if (ps.lp > 0 && ps.lp < 300) ps.lp = 300; return h.m.phase === 'PREP' && h.m.round === 3; }), 'PREP R3');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   // 隐现 (char_498_inside, 狙击): S2 MANUAL DEFAULT, no rangeId
   ps.board.set('10,3', ps.newPiece('chess', 'chess_char_1_01_a'));
   ps.recompute();
-  const spec = buildBattleSpec({ ...h.m._normalOpts(ps), battleId: 'autoAttackState', fieldId: 'n:p_0', kind: 'normal', content: h.m.battleContent });
+  const spec = specOf(h.m, ps);
   const b = createBattleFromSpec(spec, h.m.ds, { quiet: true, recordEvents: false });
   const u = () => b.allyUnits.find((a) => a.defId === 'chess_char_1_01_a');
   let first = null, swing = null;

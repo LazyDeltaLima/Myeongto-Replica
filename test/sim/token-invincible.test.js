@@ -47,19 +47,17 @@ test('every summon whose prefab holds 无敌 (flag 5) is given it by the sim —
 /** A 乌尔比安 match battle (seats → Match board → BattleSpec → createBattleFromSpec), started. */
 async function ulpiaBattle() {
   const ULP = 'chess_char_5_05_a';
-  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 7 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const piece = give(m, ps, ULP, 'hand');
   const at = legalTileFor(m, ps, ULP);
   const r = m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row: at[0], col: at[1] }, dir: 'DOWN' });   // the anchor flies down the board
   assert.ok(r.ok, `his piece on ${at}: ${JSON.stringify(r)}`);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'inv', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   return { m, b, u: b.allyUnits.find((x) => x.kind === 'op') };
 }

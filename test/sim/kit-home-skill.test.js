@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, seasonSource } from '../helpers/battleHarness.js';
 import { skillSpecSource, kitOf, KITS } from '../../server/sim/content/index.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
-import { makeMatch, legalTileFor } from '../match/harness.js';
+import { makeMatch, legalTileFor, clearPieces, specOf, battleOf } from '../match/harness.js';
 
 const RULE = 'docs/rules/sim.md 「다른 시즌 기물의 키트 스킬」';
 const ACT3 = 'act3autochess';
@@ -104,20 +104,18 @@ test('规程 卡涅利安 S2 with one charge stored: 停顿 only, no 束缚 — 
 });
 
 test('real match path: a 规程 卡涅利安 with S2 selected fields her kit\'s S2 spec (buildBattleSpec → createBattleFromSpec)', async () => {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const id = 'chess_char_3_02_a';
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: ACT3 }).start();
   h.toPrep(3, { band: 'band_amiya' });
   const m = h.m, ps = h.ps('p_0');
   assert.ok(ps.setLoadout({ [id]: { skill: 1 } }), 'S2 selected');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const piece = ps.acquireChess(id, { source: 'buy' });
   const [row, col] = legalTileFor(m, ps, id, new Set());
   assert.equal(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }).ok, true);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'n1', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && b.time < 10) b.step();

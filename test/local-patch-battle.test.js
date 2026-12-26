@@ -5,8 +5,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { makeMatch, give } from './match/harness.js';
-import { buildBattleSpec, createBattleFromSpec } from '../server/sim/spec.js';
+import { makeMatch, give, clearPieces, specOf, battleOf } from './match/harness.js';
 import { makeBattle, castNow } from './helpers/battleHarness.js';
 import { resolveRoles } from '../tools/assets/anim-roles.mjs';
 import { applyAnimOverrides } from '../tools/assets/anim-overrides.mjs';
@@ -21,16 +20,15 @@ function prep(loadout = {}, round = 4) {
   h.toPrep(round);
   h.setStage('act2autochess_m04');
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const place = (id, r, c, dir = 'RIGHT') => {
     const piece = give(m, ps, id);
     const res = m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row: r, col: c }, dir });
     assert.ok(res.ok, `${id} on ${r},${c}: ${res.error ?? ''}`);
   };
   const battle = () => {
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lpb', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    return createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    return battleOf(m, spec);
   };
   return { m, ps, place, battle };
 }

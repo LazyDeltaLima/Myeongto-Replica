@@ -66,17 +66,15 @@ test('the bare-name skills sound their official banks in the manifest (暴鸰, �
 });
 
 test('real match path: 泥岩\'s shield refresh sounds e_skill_refreshshield once per cast', async () => {
-  const { makeMatch, give } = await import('./match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('./match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'mdrock-shield-sound', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 90,
+  const spec = specOf(m, ps, { timeLimit: 90,
     spawns: [{ time: 0, enemyKey: 'enemy_1511_mdrock', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const b = battleOf(m, spec);
   const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
   a.ctx = { currentTime: 0 };
   a.voice = () => false;
@@ -116,18 +114,16 @@ test('“自在”: the manifest sounds CrossAttackMarkReborn\'s START (e_skill_
 });
 
 test('real match path: “自在”\'s second-form mark sounds e_skill_burst once, as it is cast; its first-form mark and the marks moving sound none of it', async () => {
-  const { makeMatch, give } = await import('./match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('./match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);   // 惊蛰 (caster)
   give(m, ps, 'chess_char_1_03_a', 'board', [12, 5]);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'xi-mark-sound', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 90,
+  const spec = specOf(m, ps, { timeLimit: 90,
     spawns: [{ time: 0, enemyKey: 'enemy_1517_xi', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const b = battleOf(m, spec);
   const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
   a.ctx = { currentTime: 0 };
   a.voice = () => false;
@@ -197,19 +193,17 @@ test('AudioManager: fx enemySkillHit plays only the HIT cues of the child it nam
 });
 
 test('real match path: 鼠王\'s mark sounds e_skill_mousekmarkhigh once, at the spell on the lowest-max-HP unit; the mark moving sounds nothing', { skip: NO_DATA }, async () => {
-  const { makeMatch, give } = await import('./match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('./match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);
   give(m, ps, 'chess_char_1_01_a', 'board', [12, 5]);
   give(m, ps, 'chess_char_1_02_a', 'board', [8, 5]);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'mousek-mark-sound', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 90,
+  const spec = specOf(m, ps, { timeLimit: 90,
     spawns: [{ time: 0, enemyKey: 'enemy_1509_mousek', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const b = battleOf(m, spec);
   const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
   a.ctx = { currentTime: 0 };
   a.voice = () => false;

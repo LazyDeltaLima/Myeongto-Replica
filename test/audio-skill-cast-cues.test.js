@@ -153,17 +153,15 @@ describe('castCues: a CastSkill\'s own ability banks', () => {
   });
 
   test('real match path: 妮芙 S2 — the attack it waits for carries the 10th field, sounds no attack cue; her other attacks the Default\'s', async () => {
-    const { makeMatch, give, legalTileFor } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(4);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     give(m, ps, 'chess_char_5_22_a', 'board', legalTileFor(m, ps, 'chess_char_5_22_a'));
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const nymph = b.allyUnits.find((u) => u.def?.charId === 'char_4146_nymph');
@@ -230,17 +228,15 @@ describe('castCues: a CastSkill\'s own ability banks', () => {
   });
 
   test('real match path (Match → buildBattleSpec → createBattleFromSpec): 레온하르트 S2\'s event carries its strike, the blast waits for it', async () => {
-    const { makeMatch, give, legalTileFor } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('./match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(4);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     give(m, ps, 'chess_char_4_14_a', 'board', legalTileFor(m, ps, 'chess_char_4_14_a'));
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     m.dispose?.();
     const lion = b.allyUnits.find((u) => u.def?.charId === 'char_373_lionhd');

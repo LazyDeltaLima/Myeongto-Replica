@@ -348,20 +348,12 @@ describe('维什戴尔 through the real match path (seats[].diy → Match board 
 
   test('upstream #557 on a solo boss field (m02): her shadows stay on her board — never the 临时整备区 row, no summon when it is full', async () => {
     const T5 = 'chess_char_5_diy1_a';
-    const { makeMatch, give } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { give, battleOf } = await import('./match/harness.js');
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { buildBattleSpec } = await import('../server/sim/spec.js');
     const { GEO } = await import('../shared/constants.js');
     for (const free of [false, true]) {
-      const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T5]: pickOf(false, 2) } }];
-      const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-      mh.toPrep(3);
-      mh.setStage('act2autochess_m02');
-      const m = mh.m, ps = mh.ps('p_0');
-      ps.initDiyStock?.(new Set());
-      for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-      ps.board.clear(); ps.hand.fill(null); ps.recompute();
-      const w = ps.acquireChess(T5, { source: 'buy' });
-      assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 9, col: 7 }, dir: 'DOWN' }).ok);
+      const { m, ps } = pickField(pickOf(false, 2), { slot: T5, tile: [9, 7], dir: 'DOWN', round: 3, stage: 'act2autochess_m02' });
       // her row: every other tile of her range on the board taken but (9, 8) when `free`
       for (const col of [5, 6, 8, 9]) if (!(free && col === 8)) give(m, ps, 'chess_char_1_01_a', 'board', [9, col]);
       const input = ps.battleInput({ side: 'L', colOffset: 0 });
@@ -369,7 +361,7 @@ describe('维什戴尔 through the real match path (seats[].diy → Match board 
         timeLimit: Infinity, players: [input], battleId: 'lp',
         // one late enemy keeps the field open while she casts
         spawns: [{ time: 500, enemyKey: ENEMY, routeIndex: 0, count: 1, interval: 0 }], routes: [{ motion: 'WALK', start: [2, 10], end: [2, 2], checkpoints: [] }], fieldId: 'b1', content: m.battleContent });
-      const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+      const b = battleOf(m, spec);
       b.start();
       const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === CHAR);
       for (let i = 0; i < 200 && !b.finished; i++) b.step();

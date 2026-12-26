@@ -561,25 +561,16 @@ describe('望 S3 跟子 burst effect moment (docs/rules/fx.md 「바인딩 표 �
 describe('望 S3 through the real match path (seats[].diy → Match board → buildBattleSpec → createBattleFromSpec)', () => {
   test('m04 round 4, six prep stones: each deployment during S3 spends one ammo per S3 跟子 built after its stone (≤ 3)', async () => {
     const T6 = 'chess_char_6_diy1_a';
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: pick(2, false) } }];
-    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-    h.toPrep(4);
-    h.setStage('act2autochess_m04');
-    const m = h.m, ps = h.ps('p_0');
+    const { specOf, battleOf } = await import('./match/harness.js');
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { m, ps } = pickField(pick(2, false), { slot: T6, tile: [9, 3], round: 4 });
     assert.equal(ps.diy?.[T6]?.charId, CHAR);
-    ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
-    const wp = ps.acquireChess(T6, { source: 'buy' });
-    assert.ok(m.handle('p_0', { t: 'g.move', uid: wp.uid, to: { area: 'board', row: 9, col: 3 }, dir: 'RIGHT' }).ok);
     for (let c = 4; c <= 9; c++) {
       const card = ps.hand.find((p) => p && p.kind === 'token' && p.id === STONE);
       assert.ok(card && m.handle('p_0', { t: 'g.move', uid: card.uid, to: { area: 'board', row: 9, col: c } }).ok, `stone on 9,${c}`);
     }
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     const wu = b.allyUnits.find((u) => u.kind === 'op');
     assert.equal(wu.def.charId, CHAR);
@@ -617,24 +608,15 @@ describe('望 S3 through the real match path (seats[].diy → Match board → bu
 describe('望 stones never share a tile (real match path)', () => {
   const T6 = 'chess_char_6_diy1_a';
   const runWang = async ({ sk, stones, seed, until }) => {
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: pick(sk, false) } }];
-    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed }).start();
-    h.toPrep(4);
-    h.setStage('act2autochess_m04');
-    const m = h.m, ps = h.ps('p_0');
-    ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
-    const wp = ps.acquireChess(T6, { source: 'buy' });
-    assert.ok(m.handle('p_0', { t: 'g.move', uid: wp.uid, to: { area: 'board', row: 10, col: 5 }, dir: 'RIGHT' }).ok);
+    const { specOf, battleOf } = await import('./match/harness.js');
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { m, ps } = pickField(pick(sk, false), { slot: T6, tile: [10, 5], round: 4, seed });
     for (const [r, c] of stones) {
       const card = ps.hand.find((p) => p && p.kind === 'token' && p.id === STONE);
       assert.ok(card && m.handle('p_0', { t: 'g.move', uid: card.uid, to: { area: 'board', row: r, col: c } }).ok, `stone on ${r},${c}`);
     }
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     const how = new Map(); // unit → how it last came on the field ('redeploy' | 'stock' | 'follower')
     const spawn = b.spawnToken.bind(b), redeploy = b.redeploy.bind(b);
     const seen = { redeploy: 0, stock: 0, follower: 0, gone: 0 };

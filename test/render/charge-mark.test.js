@@ -72,20 +72,18 @@ describe('real battles: charges are stored, listed, and spent back to back', () 
   });
 
   test('through the real match path (Match board → BattleSpec → createBattleFromSpec): 至简 elite S2 (×3)', async () => {
-    const { makeMatch } = await import('../match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+    const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 5 }).start();
     h.toPrep(1);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const p = ps.acquireChess('chess_char_3_13_b', { source: 'buy' });
     assert.ok(p);
     let placed = false;
     for (let r = 0; r < 20 && !placed; r++) for (let c = 0; c < 22 && !placed; c++) placed = m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: r, col: c }, dir: 'RIGHT' }).ok;
     assert.ok(placed);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'charge', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     const u = b.allyUnits.find((x) => x.def.charId === 'char_4054_malist');
     assert.ok(u && u.skill.maxCharges === 3 && !u.skill.manual);

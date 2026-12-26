@@ -249,13 +249,11 @@ describe('operator shots (data/chess.json `shot`)', () => {
 
 describe('operator shots through the real match path (Match board → BattleSpec → createBattleFromSpec)', () => {
   test('a medic\'s heal lands as its shot reaches the ally (赫默 PARACURVE 5); the battle units carry `shot`', async () => {
-    const { makeMatch } = await import('../match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+    const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 5 }).start();
     h.toPrep(1);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const put = (chessId, near = null) => {
       const p = ps.acquireChess(chessId, { source: 'buy' });
       assert.ok(p, chessId);
@@ -266,8 +264,8 @@ describe('operator shots through the real match path (Match board → BattleSpec
     };
     const medAt = put(SILENT);
     put(INSIDE, medAt);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'shot', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     while (b.waveT0 == null) b.step();
     const med = b.allyUnits.find((u) => u.def.charId === 'char_108_silent');

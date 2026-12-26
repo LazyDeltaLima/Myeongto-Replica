@@ -40,20 +40,18 @@ test('one piece every 0.2 s in the scanning order, then battleStart and the wave
 });
 
 test('the real match path deploys one by one too (spec → createBattleFromSpec: the default interval)', REAL, async () => {
-  const { makeMatch } = await import('./match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('./match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 3 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   OPS.slice(0, 3).forEach((id, i) => {
     const p = ps.acquireChess(id, { source: 'buy' });
     assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 10, col: 3 + i }, dir: 'RIGHT' }).ok, id);
   });
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'pb', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   const times = [];
   b.on('deploy', (c) => { if (c.initial) times.push(b.time); });
   let started = null;

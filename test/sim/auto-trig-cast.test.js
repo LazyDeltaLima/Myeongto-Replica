@@ -185,18 +185,16 @@ test('圣约送葬人 受选之人: the second shot at its clip\'s second OnAtta
 });
 
 test('the real match path: 泥岩 S2 in a round is cast by its trigger, not by her attack', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 11 }).start();
   mh.toPrep(3);
   mh.setStage('act2autochess_m04');
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const w = ps.acquireChess('chess_char_4_18_a', { source: 'buy' });
   assert.ok(w);
   assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'LEFT' }).ok, 'on the board');
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'at', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent }))), m.ds);
+  const b = battleOf(m, specOf(m, ps));
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op');
   assert.equal(u.skill.id, 'skchr_mudrok_2');

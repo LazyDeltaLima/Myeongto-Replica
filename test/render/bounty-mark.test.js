@@ -12,9 +12,8 @@ import { installFakePixi } from './fakepixi.js';
 import { markBounties } from '../../server/match/waves.js';
 import { seasonFeature } from '../../shared/seasons.js';
 import { unitInfo } from '../../server/sim/snapshot.js';
-import { makeMatch, DATA } from '../match/harness.js';
+import { makeMatch, DATA, specOf, battleOf } from '../match/harness.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { renderInfo } from '../../public/js/render/app/info.js';
 
@@ -49,8 +48,8 @@ function bountyBattle(season) {
   const card = (act3 ? ACT3_ON_BASE_FIELD : DATA).choices.cards.bounty.find((c) => c && m.gd.enemy(c.enemyKey) && !(c.count > 1));
   assert.ok(card, 'a 悬赏 card');
   m.addBounty(ps, card);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'bm', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   m.dispose?.();
   const spawns = [];

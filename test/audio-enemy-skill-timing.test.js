@@ -8,9 +8,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AudioManager } from '../public/js/audio.js';
-import { makeMatch, give } from './match/harness.js';
+import { makeMatch, give, clearPieces, specOf, battleOf } from './match/harness.js';
 import { getData } from '../server/data.js';
-import { buildBattleSpec, createBattleFromSpec } from '../server/sim/spec.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST = join(ROOT, 'data/assets.json');
@@ -30,12 +29,11 @@ function fight(key, { time = 40, block = false, at = block ? [10, 6] : [10, 7], 
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11, ...(season ? { modeId: 'mode_single_1', season, data } : null) }).start();
   mh.toPrep(3, data ? { band: Object.keys(data.bands)[0] } : {});
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   for (const [c, pos] of units) give(m, ps, `chess_char_${c}_a`, 'board', pos);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: `skill-sound-${key}`, fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 120,
+  const spec = specOf(m, ps, { timeLimit: 120,
     spawns: [{ time: 0, enemyKey: key, routeIndex: 0, count: 1, interval: 0, pos: at, mods: { speedMul } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const b = battleOf(m, spec);
   const a = new AudioManager({ win: null, getManifest: () => manifest, random: () => 0 });
   a.ctx = { currentTime: 0 };
   a.voice = () => false;

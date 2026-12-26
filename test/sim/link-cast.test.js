@@ -109,19 +109,18 @@ test('歌蕾蒂娅 S1 and S2: the next attack waits for the harpoon of the last'
 });
 
 test('歌蕾蒂娅 S1 and S2 on the real match path: as the harpoon of an attack is gone the view hears it — \'endScale\' with the end clip\'s scale and the time left', async () => {
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf } = await import('../match/harness.js');
+  const { createBattleFromSpec } = await import('../../server/sim/spec.js');
   for (const index of [0, 1]) {
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(1);
     h.setStage('act2autochess_m04');
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const p = give(m, ps, 'chess_char_4_12_a', 'hand');
     assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok);
-    const spec = JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent })));
+    const spec = JSON.parse(JSON.stringify(specOf(m, ps)));
     spec.players[0].units[0].skillIndex = index;
     const b = createBattleFromSpec(spec, m.ds);
     /** @type {[number, unknown[]][]} */

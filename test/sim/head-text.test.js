@@ -7,8 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
-import { makeMatch } from '../match/harness.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
+import { makeMatch, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { MISS_PRIORITY, rollAttackMiss } from '../../server/sim/damage.js';
 
 const TEXAS = 'chess_char_1_08_a', SWIRE = 'chess_char_3_04_a', ARCHETTO = 'chess_char_3_21_a', EXUSIAI = 'chess_char_3_01_a';
@@ -243,13 +242,11 @@ test('real match: the client events carry 空弦\'s SP to the attack-recovery sn
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 1 }).start();
   const ps = h.ps('p_0');
   assert.ok(h.drive(() => { if (ps.lp > 0 && ps.lp < 300) ps.lp = 300; return h.m.phase === 'PREP' && h.m.round === 3; }), 'PREP R3');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   for (const [id, r, c] of [[ARCHETTO, 10, 4], [EXUSIAI, 11, 4], [INES, 9, 7]]) ps.board.set(`${r},${c}`, ps.newPiece('chess', id));
   ps.recompute();
-  const spec = buildBattleSpec({ ...h.m._normalOpts(ps), battleId: 'headText', fieldId: 'n:p_0', kind: 'normal', content: h.m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), h.m.ds, { quiet: true });
+  const spec = specOf(h.m, ps);
+  const b = battleOf(h.m, spec, { quiet: true });
   const seen = [];
   // every enemy evades half the physical hits and takes 1.6 × damage: a red number or a 「miss」
   b.on('enemySpawn', (/** @type {any} */ { enemy }) => { b.addBuff(enemy, { key: 'test:evade', persist: true, mods: { dodgePhys: 0.5, dmgTakenMul: 1.6 } }); });

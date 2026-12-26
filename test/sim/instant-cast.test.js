@@ -144,13 +144,11 @@ test("'replace': a swing of the cast cut before its strike (stun) spends it — 
 });
 
 test('the real match path: 引星棘刺 S2 (a Skill-state cast) holds her attacks while its skill ability plays', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 5 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const w = ps.acquireChess('chess_char_5_15_a', { source: 'buy' });
   assert.ok(w);
   let placed = false;
@@ -158,8 +156,8 @@ test('the real match path: 引星棘刺 S2 (a Skill-state cast) holds her attack
     if (m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: r, col: c }, dir: 'RIGHT' }).ok) { placed = true; break; }
   }
   assert.ok(placed, 'on the board');
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'ic', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op');
   assert.equal(u.skill.id, 'skchr_thorn2_2');
@@ -424,19 +422,17 @@ for (const { name, chessId, skillIndex, hold, gap = 0, after, pos = [9, 6] } of 
 const closingHold = (gone, T0, k0, k1) => gone + Math.min(Math.max(0, 0.633 * k0 - gone) + 1.167 * k1, Math.max(T0 - gone, 1));
 for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
   test(`歌蕾蒂娅 S3: the closing FinalAttack at attack speed ${aspd >= 0 ? '+' : ''}${aspd}: its clips at ${k.toFixed(3)}, the end clip as the 捕网 is gone`, async () => {
-    const { makeMatch, give } = await import('../match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+    const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(1);
     h.setStage('act2autochess_m04');
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const p = give(m, ps, 'chess_char_4_12_a', 'hand');
     assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     /** @type {unknown[][]} */
     const evs = [];
     const ev = b._ev.bind(b);
@@ -490,19 +486,17 @@ for (const [aspd, k] of [[0, 1], [80, 1 / 1.8], [-50, 1]]) {
 for (const [from, to] of [[0, 80], [80, 0]]) {
   const T0 = 1.8 * 100 / (100 + from), k0 = Math.min(1, T0 / 1.8), k1 = Math.min(1, 1.8 * 100 / (100 + to) / 1.8);
   test(`歌蕾蒂娅 S3: attack speed ${from} → ${to} during the closing FinalAttack: the end clip at ${k1.toFixed(3)}`, async () => {
-    const { makeMatch, give } = await import('../match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+    const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
     h.toPrep(1);
     h.setStage('act2autochess_m04');
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const p = give(m, ps, 'chess_char_4_12_a', 'hand');
     assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     /** @type {unknown[][]} */
     const evs = [];
     const ev = b._ev.bind(b);
@@ -547,19 +541,17 @@ for (const [from, to] of [[0, 80], [80, 0]]) {
 // OnProjectileStop finishes its effects then) — not leaving its line and moving effect to the screen's cap (docs/rules/fx.md
 // 「다른 필드 투사체」 歌蕾蒂娅 S3 끝)
 test('歌蕾蒂娅 S3 through the real match path: a 捕网 cut in the step it is thrown still sends its netStop', async () => {
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
   h.toPrep(1);
   h.setStage('act2autochess_m04');
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const p = give(m, ps, 'chess_char_4_12_a', 'hand');
   assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   /** @type {unknown[][]} */
   const evs = [];
   const ev = b._ev.bind(b);
@@ -617,19 +609,17 @@ test('锏 S3: no attack through Skill_3_End after her slashes, 1.567 s from the 
 });
 
 test('刺玫 S2 through the real match path: no attack through her clip, its time from the end of the clip', async () => {
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
   h.toPrep(1);
   h.setStage('act2autochess_m04');
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const p = give(m, ps, 'chess_char_1_06_a', 'hand');
   assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the board');
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   while (b.waveT0 == null) b.step();
   const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === 'char_494_vendla');
