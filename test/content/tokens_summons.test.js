@@ -160,11 +160,27 @@ test('deploy sound follows _useIdForAudioSignalMask bit 1: an own-id signal with
   // through the battle event and the prep drop-in
   const { a, played } = recordingAudio();
   a.setFieldUnits([{ id: 1, ...ag, spine: AG }, { id: 2, ...ob, spine: OB }]);
-  a.handleBattleEvents([['deploy', 1, 0, null, 'aglna2:born'], ['deploy', 2]]);
+  a.handleBattleEvents([['deploy', 1], ['deploy', 2]]);
   assert.deepEqual(played, [SFX.kit['aglna2:born']], 'her Born clip sound only (AudioWhenPlayAnimation), the obelisk silent');
   a.prepDeploy({ kind: 'op', defId: AG, spine: AG }, 7);
   a.prepDeploy({ kind: 'token', defId: OB, spine: OB }, 8);
-  assert.equal(played.length, 1, 'prep drop-ins silent too');
+  assert.deepEqual(played, [SFX.kit['aglna2:born'], SFX.kit['aglna2:born']], 'the prep piece plays the Born clip too, once; the obelisk silent');
+  a.prepDeploy({ kind: 'op', defId: AG, spine: AG }, 9, true);
+  assert.equal(played.length, 3, 'a later piece of the same state skips ON_UNIT_BORN, not the clip');
+});
+
+test('no operator is dropped in the prep without a sound (docs/rules/audio.md 「소환물·장치의 죽음 소리」: bornOff needs a bornK)', () => {
+  let checked = 0;
+  const silent = [];
+  for (const id of Object.keys(SFX.units)) {
+    if (!id.startsWith('char_')) continue;
+    const { a, played } = recordingAudio();
+    a.prepDeploy({ kind: 'op', defId: id, spine: id }, 1);
+    checked++;
+    if (!played.length) silent.push(id);
+  }
+  assert.ok(checked >= 150, `the sweep ran (${checked})`);
+  assert.deepEqual(silent, []);
 });
 
 test('#4 die events carry their reason: a retreat plays no knock-down sound, a knock-out does (integration)', REAL, () => {

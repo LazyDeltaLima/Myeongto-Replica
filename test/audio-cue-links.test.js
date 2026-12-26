@@ -251,7 +251,7 @@ describe('official sound signals of the linking sheet', { skip: NO_DATA }, () =>
       ['char_4040_rockr S2', 'dmg', 'rockr:hito'],   // (its overload's finish, fx 'kitHit' rockr:ovf: test/sim/feedback3-stunsp.test.js)
       ['char_1035_wisdel S3', 'swing', 'wisdel:s3mark'], ['char_1035_wisdel S1', 'dmg', 'wisdel:s1'], ['char_4037_demetr S2', 'atk', 'demetr:s2atk'],
       ['char_388_mint S2', 'skill', 'mint:s2end'], ['char_484_robrta S2', 'skill', 'robrta:s2end'],
-      ['char_1015_aglna2 S1', 'skill', 'aglna2:born'], ['char_1015_aglna2 S1', 'deploy', 'aglna2:born'], ['char_1015_aglna2 S2', 'status', 'aglna2:levitate'],
+      ['char_1015_aglna2 S1', 'skill', 'aglna2:born'], ['char_1015_aglna2 S2', 'status', 'aglna2:levitate'],
       ['char_4046_ebnhlz S1', 'deploy', 'ebnhlz:born'], ['chess_char_5_06_a S2', 'dmg', 'etlchi:s2'], ['char_4054_malist S2', 'dmg', 'malist:s2'],
       ['chess_char_5_14_a S3', 'skill', 'svash2:s3born'], ['chess_char_5_14_a S3', 'dmg', 'svash2:s3hit'], ['char_4211_snhunt S2', 'dmg', 'skill'],
     ];

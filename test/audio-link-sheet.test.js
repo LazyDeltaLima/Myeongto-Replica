@@ -74,7 +74,7 @@ describe('선발 sound banks wired from the linking sheet', () => {
   test('AudioManager: 予愿安洁莉娜 — deploy and S1 sound Born / Skill_1_Begin, S2 the sweep then Skill_2_Begin at the 吟唱\'s end, each enemy lifted / held down; a landing is silent', () => {
     const a = manager();
     units(a, [[1, 'char_1015_aglna2', 'ally', 1], [2, 'enemy_1006_shield', 'enemy'], [3, 'enemy_1006_shield', 'enemy']]);
-    a.handleBattleEvents([['deploy', 1, 0, null, 'aglna2:born']]);
+    a.handleBattleEvents([['deploy', 1]]);
     assert.ok(files(a).includes('b_char_arstrnstf.mp3'), files(a).join());
     a.played.length = 0;
     a.handleBattleEvents([['deploy', 1, 1]]);

@@ -2096,19 +2096,31 @@ export class AudioManager {
    * @returns {boolean} whether a sound was started
    */
   playDeploySfx(u, _key) {
+    const clip = this._bornClip(u);
     const m = this.getManifest();
     // docs/rules/audio.md 「더빙 효과음」: the chosen dub's copy of its deploy sound (浊心斯卡蒂: with her 部署 line)
     const dub = u?.side === 'enemy' ? null : unitDub(m?.audio?.sfx?.units?.[/** @type {string} */ (u?.def)], 'born', null, this.voiceLang?.(), this.random);
     const url = dub ?? deploySfxUrl(m, u);
-    if (!url) return false;
+    if (!url) return clip;
     const own = !!dub || url === m?.audio?.sfx?.units?.[/** @type {string} */ (u.def)]?.born;
     const mix = own ? m.audio.sfx.units[/** @type {string} */ (u.def)].mix?.born : null;
-    if (!unitSoundPlays(mix, this.random())) return false;
+    if (!unitSoundPlays(mix, this.random())) return clip;
     // local patch: the official mix (audioOfficial.js) instead of unitGain(0.8, mix) / 0.5
     // 2026-11-28: its own bank's values where the file table holds another bank's (b_char_tokenset: MAGIC's 손에 놓기 first, cap 1)
     const play = dub ? null : own ? m.audio.sfx.units[/** @type {string} */ (u.def)].pl?.born : battleSitePlay(m, url);
     this._playUnitUrl(url, own ? bankKey(dub ? null : m.audio.sfx.units[/** @type {string} */ (u.def)].bk?.born, `${u.def}:born`) : `b:born:${unitSoundClass(u)}`, own ? officialGain(/** @type {string} */ (u.def), 'born', m.audio.sfx.units[/** @type {string} */ (u.def)], mix) : battleGain('deploy'), play); // the bank
     return true;
+  }
+
+  /**
+   * The sound the model's Born clip carries (sfx.units[def].bornK, a sfx.kit key: tools/assets/plan.mjs bornClipKey), beside
+   * the unit's ON_UNIT_BORN or alone where that is silent (안젤리나 더 멜로우 위시). The client's prep pieces play the clip too
+   * (AutoChessDummyManager._OnCharacterPlaced → Character.PlayBornAnimationAndEffect). Returns whether it has one.
+   * @param {{ def?: unknown, side?: string } | null | undefined} u
+   */
+  _bornClip(u) {
+    if (!u || u.side === 'enemy') return false;
+    return this._kitSound(this.getManifest()?.audio?.sfx?.units?.[/** @type {string} */ (u.def)]?.bornK ?? null);
   }
 
   /**
@@ -2138,7 +2150,8 @@ export class AudioManager {
         return;
       }
       const def = unit.spine || unit.defId;
-      if (queued || typeof def !== 'string') return;
+      if (typeof def !== 'string') return;
+      if (queued) { this._bornClip({ def }); return; }   // the skip is ON_UNIT_BORN's: every piece still plays its Born clip
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (this.playDeploySfx({ def, defId: unit.defId ?? null, kind: unit.kind === 'token' ? 'token' : 'char', side: 'ally' }, `prep:${uid}`)) {
         (this._prepDeployAt ||= new Map()).set(def, now);

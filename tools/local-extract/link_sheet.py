@@ -197,8 +197,8 @@ def raw_strings(raw):
     return out
 
 
-def clip_audio(path, scripts):
-    """The model's AudioWhenPlayAnimation (CN client, clip name → audio signal, ON_PLAY_ANIMATION) as Nodes, read from the raw
+def clip_signals(path, scripts):
+    """[(clip, audio signal)] of the model's AudioWhenPlayAnimation (ON_PLAY_ANIMATION) in a chararts bundle, read from the raw
     object: its type tree does not read."""
     import aklz4  # noqa: F401
     import UnityPy
@@ -208,9 +208,13 @@ def clip_audio(path, scripts):
         if o.type.name != 'MonoBehaviour' or cls.get(o.path_id) != 'AudioWhenPlayAnimation':
             continue
         s = raw_strings(o.get_raw_data())
-        for clip, signal in zip(s[0::2], s[1::2]):
-            out.append(Node('chararts', f'{clip} clip', 'AudioWhenPlayAnimation', 'signal', signal))
+        out += zip(s[0::2], s[1::2])
     return out
+
+
+def clip_audio(path, scripts):
+    """The model's clip signals (clip_signals) as Nodes."""
+    return [Node('chararts', f'{clip} clip', 'AudioWhenPlayAnimation', 'signal', signal) for clip, signal in clip_signals(path, scripts)]
 
 
 def collect(client, cid, codes, scripts, templates, events):

@@ -1497,8 +1497,19 @@
 - 배치음(비트 1, 2026-12-08): 같은 `ownIdSignals`가 비트 1이면 자기 `ON_UNIT_BORN` 뱅크를, 없으면 `bornOff`를, 비트 1이 아니면 자기 뱅크(와 그 더빙,
   `skill-mode-sfx.mjs dubbedSfx`의 `born`)를 버리고 부류 기본(`.char` b_char_set / `.token` b_char_tokenset)을 쓰게 한다. `audio.js deploySfxUrl`은 `bornOff`면
   무음 — 전투 'deploy'와 정비 낙하(`prepDeploy`) 모두. 지금 데이터(EN 프리팹)에서 바뀐 것은 비트 1인데 뱅크가 없는 넷: 안젤리나 더 멜로우 위시(선발 오퍼레이터
-  `char_1015_aglna2`, 마스크 3 — 배치 때 그의 Born 클립 소리 `aglna2:born`만 남음), 사막의 오벨리스크(`token_10011_beewax_oblisk`), 체리 3호(`token_10037_mitm_trshrb`),
+  `char_1015_aglna2`, 마스크 3 — 배치 때 그의 Born 클립 소리 `aglna2:born`만 남음, 아래 「등장 클립 소리」), 사막의 오벨리스크(`token_10011_beewax_oblisk`), 체리 3호(`token_10037_mitm_trshrb`),
   재구성체(`token_10050_monstr_prosts`) — 전에는 b_char_set / b_char_tokenset을 냈다. 자기 배치 뱅크가 있는 유닛은 모두 비트 1이라 자기 뱅크를 버린 유닛은 없다.
+  무음인 소환물 셋도 공용 소환물 배치음(`ON_UNIT_BORN.token`, b_char_tokenset)으로 대신하지 않는다: 비트 1은 공용 키를 자기 id로 바꿔 넣고
+  (`Character.PlayAudioSignal`), 없는 뱅크를 공용으로 돌리는 갈래는 없다(공식 클라에서 확인). 공식 표도 자기 id 소환물이 공용음을 내야 할 때는 자기 이름의
+  뱅크에 같은 파일을 넣어 둔다(메딕프로브 `token_10000_silent_healrb`, 네크라스의 `token_10043_necras_skeltn`, 메커니스트의 `token_10069_mcnist_mcgraf`) — 셋은 그 뱅크가 없다.
+- **등장 클립 소리**(2026-12-26, 관리자 제보 「안젤리나 더 멜로우 위시를 상점에서 사면 배치음이 없음」): 모델의 `AudioWhenPlayAnimation`이 Born 클립에 단 소리는
+  유닛이 태어나는 모든 곳에서 난다 — 전투 배치와 정비의 구매·배치·이동. 공식 클라의 정비 더미도 놓일 때 Born 클립을 튼다(`AutoChessDummyManager._OnCharacterPlaced` →
+  `Character.PlayBornAnimationAndEffect`, 공식 클라에서 확인). [추정·CN: 더미의 클립에도 그 소리가 남 — `AudioWhenPlayAnimation`이 CN 전용 클래스] 위 `bornOff`(2026-12-08)가
+  공용 배치음을 끈 뒤 이 소리가 전투의 'deploy' 사건(키트 `deployK`)에만 있어 정비에서 무음이었다. 이제 추출기 `char_audio.py`가 클립 → 신호를 `clipSig`로 적고,
+  `plan.mjs bornClipKey`가 `sfx.units[id].bornK`(`sfx.kit` 키)로 싣고(그 뱅크의 키가 없으면 생성이 멈춤), `audio.js _bornClip`이 `playDeploySfx`에서 낸다 — 전투와
+  정비가 같은 길, 키트의 `deployK`는 뺌. 한 상태에 여럿이 놓여 `ON_UNIT_BORN`을 건너뛰는 기물도 클립은 틀므로 이 소리는 낸다. 이런 클립이 있는 유닛은 그뿐이다
+  (공식 표의 `ON_PLAY_ANIMATION` 뱅크 셋이 모두 그의 것). 전수로 봐도 정비에서 소리 없는 오퍼레이터는 없다.
+  재발 방지: `test/content/tokens_summons.test.js` 「no operator is dropped in the prep without a sound」. [화면 미확인]
 - 스킬 id 키: `overrideAudioSignalId`를 덮는 스킬은 `AppearSkill`뿐이고(`_overrideAudioSignalId`), EN `[uc]skills.ab`에서 켜진 스킬은 槐琥 S1·弑君者 S2·S3뿐(둘 다 이 모드에
   없음). 추출기가 그런 스킬을 `idSkill`(스킬 순번)로 적고, 마스크가 있는 유닛에 `idSkill`이 있으면 매니페스트 생성이 멈춘다(스킬별 배치·죽음 소리를 먼저 만들 것).
 - 죽음이 아닌 퇴장(2026-12-10): `deathSfxUrl`은 `dead`(사건이 죽음인지, `shared/protocol.js dieIsDeath`)가 거짓이면 무음이다 — 네크라스의 소환물과 칼튼이 주인과 떠날 때, 배달 좌표, 터진 바둑돌 …(목록: rules/sim.md 「죽음인 퇴장과 조용한 퇴장」). 쓰러짐은 아니지만 죽음인 오퍼레이터의 퇴장(수르트 잔불, 니어 더 래디언트 나이트 S2 끝 …)은 이제 오퍼레이터 쓰러짐 소리를 낸다.

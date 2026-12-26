@@ -32,6 +32,9 @@ when, so tools/assets/plan.mjs reads them from tools/assets/local-char-audio.jso
       "idSkill": [i, …],                             (2026-12-08) the skills (indices of `skillProj`) whose prefab sets AppearSkill
                                                      `_overrideAudioSignalId`: with such a skill an own-id signal is keyed by the
                                                      skill id instead (Character.PlayAudioSignal); absent = none
+      "clipSig": { clip: signal },                   (2026-12-26; operators) the model's AudioWhenPlayAnimation (chararts/<id>.ab):
+                                                     the clip sounds `battle.ON_PLAY_ANIMATION.<signal>` wherever it plays, a prep
+                                                     dummy's Born too; absent = the model has none
       "skills": { name: [key, …] },                  an enemy's skills (its Skills/<name> GameObjects): their projectiles
       "skillSig": { name: 0 | 1 },                   an enemy skill's EnemySkill `_addEnemyIdToSignalId`: EnemySkill.AssignData
                                                      signals it as `'{enemy id}.{name}'` when 1, as its bare `name` when 0
@@ -425,6 +428,7 @@ def data_tokens():
 
 
 def main():
+    from link_sheet import clip_signals
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--client', action='append', default=None,
                     help='an Arknights_Data folder (repeatable; default: the EN client, then the CN one)')
@@ -480,6 +484,10 @@ def main():
         close_ab(e, projectiles)
         e['skillProj'] = [[k for k in projectiles.closure(sk_proj.get(pid) or []) if k not in mode_keys] for pid in (prefabs.get(cid) or [])]
         skill_ids(e, prefabs.get(cid) or [])
+        art = bundle(client, f'chararts/{cid}.ab')
+        clips = dict(clip_signals(art, classes.scripts)) if art else {}
+        if clips:
+            e['clipSig'] = clips
         e['talentProj'] = [k for k in projectiles.closure(e['talentProj']) if k not in mode_keys]
         out[cid] = e
     if toks:

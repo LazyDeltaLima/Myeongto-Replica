@@ -300,6 +300,22 @@ function ownIdSignals(sfx, id, ca) {
   return { bornOff: !!(ca.idSig & 1) && !sfx.born, dieOff: !!(ca.idSig & 2) && !sfx.die };
 }
 
+/**
+ * 2026-12-26, docs/rules/audio.md 「소환물·장치의 죽음 소리」: the sfx.kit key of the sound a model's Born clip carries (its
+ * AudioWhenPlayAnimation, local-char-audio.json `clipSig`: 안젤리나 더 멜로우 위시), sounded wherever the unit is born — in
+ * battle and as a prep piece (public/js/audio.js _bornClip). The generation stops on a signal no kit key names.
+ * @param {string} id @param {any} ca its local-char-audio.json entry
+ * @returns {string | null}
+ */
+function bornClipKey(id, ca) {
+  const signal = ca?.clipSig?.Born;
+  if (!signal) return null;
+  const bank = `battle.ON_PLAY_ANIMATION.${signal}`;
+  const key = Object.keys(KIT_HIT_BANKS).find((k) => KIT_HIT_BANKS[k] === bank);
+  if (!key) throw new Error(`${id}: its Born clip sounds ${bank}, which no key of tools/assets/kit-sfx.mjs KIT_HIT_BANKS names — add one`);
+  return key;
+}
+
 /** Expected bytes for a 07 {url, bytes} record when it matches `url`. */
 function bytesOf(rec, url) {
   return rec && typeof rec === 'object' && rec.url === url && Number.isInteger(rec.bytes) ? rec.bytes : undefined;
@@ -523,6 +539,8 @@ export function buildPlan({ assets07, ops03, enemies05, maps05, audio, modelsDat
     const { roles: u, mix } = unitSounds(audio, sfx);
     if (bornOff) u.bornOff = 1;
     if (dieOff) u.dieOff = 1;
+    const bornK = bornClipKey(id, charAudio[id]);
+    if (bornK) u.bornK = bornK;
     const skillSfx = {};
     const skillPaths = {}; // local patch: start sound paths per index (their mixer groups, skill-mode-sfx.mjs unitGroups)
     const skillMix = {}; // local patch: their bank mix (audioOfficial.js officialGain: skill start volume)

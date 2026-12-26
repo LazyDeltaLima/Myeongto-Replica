@@ -383,8 +383,7 @@ export default {
     }
 
     return {
-      // `deployK`: her Born clip (AudioWhenPlayAnimation aglna2_born) beside the deploy sound
-      trait: { deployK: 'aglna2:born', blockFly: false },   // the profession's permanent air block: only while airborne here
+      trait: { blockFly: false },   // the profession's permanent air block: only while airborne here
       skills: {
         [S1]: {
           kind: 'duration', activateOnDeploy: true, spCost: 0, spType: 'none', trigger: 'NEVER',
