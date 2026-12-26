@@ -2,18 +2,12 @@
 // (all S3 恳切福音 + module PHY-X on the elite). Stand-in contract and rules: ../README.md "Stand-in kits".
 
 import { num, traitBb, skillRec } from '../shared/tier1.js';
+import { globalAura } from '../shared/tier3.js';
+import { PROF_BITS, professionTakes } from '../../../targeting.js';
 import { mapCharTalents, touchGospel } from '../../tokens.js';
 /** @import { KitFns, KitSkill } from '../shared/tier1.js' */
-/** @import { Battle } from '../../../Battle.js' */
-/** @import { Unit } from '../../../units.js' */
-/** @import { BuffRec } from '../../bonds/shared.js' */
 
 const S1 = 'skchr_acmedc_1', S2 = 'skchr_acmedc_2', S3 = 'skchr_acmedc_3';
-/** S2 宛如天启's "所有医疗干员攻击力+X%" on every medic operator of hers while the skill runs (one per target: 同名 buff). */
-const APOCALYPSE_KEY = 'acmedc:apocalypse';
-
-/** @param {Unit} a */
-const isMedicOp = (a) => a.kind === 'op' && a.alive && a.deployed && !a.hidden && a.def?.profession === 'MEDIC';
 
 /** @type {KitFns} */
 export default {
@@ -22,8 +16,8 @@ export default {
   //   S1 慨赠 (20 s): ATK +atk, each heal has an `attack@prob` chance of one extra heal [ASSUMED: of the same target, the
   //      same amount — the text names no other target].
   //   S2 宛如天启 (30 s): her range becomes the 3-10 grid (PRTS 修正: "攻击距离+1" means 攻击范围扩大), she heals
-  //      `attack@max_target` targets, every 医疗 operator of hers ATK +`attack@atk` herself included [ASSUMED: her own
-  //      player's operators, as 余's "全场所有干员"; summons not].
+  //      `attack@max_target` targets, every 医疗 operator of the field ATK +`attack@atk`, herself and other players' included, a 孤立 one too
+  //      (her S2 mode's GlobalAuraAbility `acmedc_s_2[atk]`: professionMask 8, `ignoreAllyTargetFree`; of several Touches the strongest).
   //   S3 恳切福音 (40 s): content/tokens.js touchGospel — the one implementation the 外勤医疗 strategy's Touch runs too
   //      (5-2 grid, ATK +atk, 2 targets, ×heal_scale on allies below hp_ratio HP, and an extra heal of 30 % of the main
   //      heal's base on the main target or an orthogonal neighbour — the lowest HP ratio, a full-HP one included — which
@@ -60,25 +54,11 @@ export default {
     }
     if (r2) {
       const b2 = r2.bb ?? {};
-      const v = num(b2['attack@atk'], 0);
-      /** @param {Battle} battle @param {Unit} unit */
-      const grant = (battle, unit) => {
-        for (const a of battle.alliesFor(unit, unit.ownerId)) {
-          if (!isMedicOp(a)) continue;
-          const cur = /** @type {BuffRec | null} */ (a.findBuff(APOCALYPSE_KEY));
-          if (cur && (cur.source === unit || (cur.data?.v ?? 0) >= v)) continue; // another Touch's equal or stronger one
-          battle.addBuff(a, { key: APOCALYPSE_KEY, mods: { atkPct: v }, source: unit, data: { v }, tags: ['skill'] });
-        }
-      };
       skills[S2] = {
         kind: 'duration', heal: true,
         targeting: { rangeGrid: r2.rangeGrid, maxTargets: Math.max(1, Math.floor(num(b2['attack@max_target'], 2))) },
-        onStart({ battle, unit }) { if (v) grant(battle, unit); },
-        // medics deployed (or redeployed) while it runs get it too
-        onTick({ battle, unit }) { if (v) grant(battle, unit); },
-        onEnd({ battle, unit }) {
-          for (const a of battle.allyUnits) if (/** @type {BuffRec | null} */ (a.findBuff(APOCALYPSE_KEY))?.source === unit) battle.removeBuff(a, APOCALYPSE_KEY);
-        },
+        onStart({ unit }) { unit.mem.apocalypse?.attach(); },
+        onEnd({ unit }) { unit.mem.apocalypse?.detach(); },
       };
     }
     if (gospel) skills[S3] = gospel.skill;
@@ -93,6 +73,11 @@ export default {
           }, { owner: unit, priority: 10 });
         }
         if (gospel && def?.skill?.id === S3) gospel.install(battle, unit);
+        const v = num(r2?.bb?.['attack@atk']);
+        if (v > 0 && def?.skill?.id === S2) {
+          unit.mem.apocalypse = globalAura(battle, unit, { key: 'acmedc:apocalypse', mods: { atkPct: v }, value: v, manual: true, tags: ['skill'],
+            takes: (a) => professionTakes(PROF_BITS.MEDIC, a), opts: { ignoreAllyTargetFree: true } });
+        }
       },
     };
   },

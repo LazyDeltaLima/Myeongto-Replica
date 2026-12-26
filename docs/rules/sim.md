@@ -3269,9 +3269,8 @@ bolt 11·bomb·lob 8·orb 10·drone 16)이었고 치료는 즉시였다.
     클라는 취소된 피해에도 ON_TAKE_DAMAGE를 돎 — diy.md 리 S2 항목)에도 회복한다. 예전 키트는 오퍼레이터만·HP가 준 타격만이었다. 유실은
     안 걸림. 재발 방지: `test/content/kits_t5.test.js` 「录武官 S2 …」. 재능 「배움의 완성」: 확률 1이면 난수를 안 씀(`Dice`는 공식 엔진의 난수, 표의 `prob` 1), 공속 버프는 1층 연장
     (`reckpr_t_1[cnt]` EXTEND·최대 1층) — 두 키트 결과 같음, 보이는 키트. 숨은 키트의 S2 시작 `knack` 섬광(우리 범용 효과)은 없앰.
-  - 프틸롭시스 재능 「스킬 아우라」: 장치는 빼고(엔진의 아군 선택이 장치를 빼는 것과 같게) — 보이는 키트. 「同类效果取最高」는 값으로
-    비교(`kits/shared/tier4.js spAura`가 출처 있는 4단계 버프끼리만 비교해, 5단계 키트가 건 스즈란의 0.4를 0.3으로 덮던 것 — 숨은 키트의
-    5단계 도우미는 값으로 비교했다). 모듈 사거리·S2 공격 간격은 두 키트가 같은 자료를 읽음.
+  - 프틸롭시스 재능 「스킬 아우라」: 오퍼레이터만, 같은 효과는 가장 높은 값 하나 → 「키트의 범위 오라」의 필드 전체의 오라.
+    모듈 사거리·S2 공격 간격은 두 키트가 같은 자료를 읽음.
   - 님프: 보이는 키트에 6단계 정예의 모듈 「마음의 소리」 3단계 재능을 옮김 — 재능 2 「마음을 엿보는 열쇠」가 「全场」(필드 어디의 凋亡 폭발이든)이고 10층부터
     공속 +12(`stack_cnt_check`; 공식 `nymph_e_002_t_2`: `FilterByBuffStackCount` GE → 공속 버프, 효과도 그 층에서). 재능 1 「실혼」·S2의 凋亡
     부가·모듈 「원소 폭발 중인 적에 피해 110%」는 보이는 키트(모듈 `nymph_e_002_tr[dmg_up]`은 ON_OUTPUT_DAMAGE라 원소 손상 게이지엔 안 걸림 —
@@ -6414,7 +6413,12 @@ upstream 개발 브랜치의 매치·서버 버그 수정 둘(이식 묶음 D). 
   - 대상(`TargetValidator`): 아군, 고급 옵션 켜짐, 엑시아는 직업 마스크 639(오퍼레이터만: 소환물·걷는 아군 제외), 로즈몬티스는 32(캐스터). 고립(孤立)인 아군은 못 받고, 고립이 풀리면 다시 본다. 플레이어 쪽은 안 본다(`BattleUtil.VerifyTarget`은 이동과 분류만 봄): 두 사람의 필드에서는 다른 사람의 오퍼레이터도 받는다.
   - 여럿이면: 엑시아의 `angel_t_2`는 `disableOverride`, 로즈몬티스의 `rosmon_t_2`는 `independentCharacterSource`라 주인마다 따로 세고, 이미 받은 아군도 다시 뽑힐 수 있다. 엑시아끼리 주고받으면 제 것과 더해진다.
   - 전: 엑시아는 배치 순간 한 번만 골라 맨 먼저 놓이면 아무도 못 받았고, 쓰러져도 버프가 남았고, 자기 플레이어의 아직 안 받은 오퍼레이터만 골랐다.
-- 재발 방지: `test/content/kit_auras.test.js`, `test/sim/feedback1e-aoe.test.js`(카넬리안 표식), `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
+- **필드 전체의 오라** (2026-12-26, 공식 클라에서 확인): `GlobalAuraAbility`. 코드: `kits/shared/tier3.js globalAura()`, SP 회복은 그 위의 `spAura()` 하나.
+  - 주는 때: 붙는 순간 필드에 있는 아군 모두에게(자신도), 그 뒤로는 오는 아군마다 오는 순간 한 번 검사하고 준다. 주기적으로 다시 보지 않는다(`_forceTick` 꺼짐). 그래서 오는 순간 고립(孤立)이라 못 받은 아군은 고립이 풀려도 못 받고, 받은 아군은 나중에 고립이 돼도 가진다. 주인이 떠나거나 능력이 떨어지면 그 순간 모두 빠진다. 전: 0.2~0.25초마다 짧은 버프를 새로 걸어 처음과 끝이 그만큼 늦었다.
+  - 플레이어 쪽은 안 본다: 두 사람의 필드에서는 다른 사람의 오퍼레이터도 받는다.
+  - SP 회복 `spRecover`: 프틸롭시스(`char_128_plosis`, 직업 마스크 639 = 오퍼레이터만)·모스티마(`char_213_mostma`, 32 = 캐스터)·스즈란(`char_358_lisa`, 16 = 서포터)의 재능 1이 같은 버프를 건다. 버프 표의 `spRecover`는 우선순위 `sp_recovery_per_sec`, `independentCharacterSource` 없음이라 셋이 한 덮어쓰기 묶음이다: 누가 나중에 걸었든 가장 높은 값 하나만 켜지고, 그 주인이 떠나면 다음 값이 바로 켜진다. 전: 키트 둘이 따로 있었고, 모스티마·프틸롭시스의 것은 자기 플레이어의 오퍼레이터에게만 붙었다.
+  - 예비 오퍼레이터 Touch(`char_613_acmedc`) S2의 공격력(`acmedc_s_2[atk]`, 스킬 모드의 능력이라 스킬 동안만): 마스크 8 = 필드의 모든 메딕, `ignoreAllyTargetFree` 1이라 고립인 메딕도 받는다. Touch가 여럿이면 가장 센 하나. 전: 자기 플레이어의 메딕만(추정이었음).
+- 재발 방지: `test/content/kit_auras.test.js`, `test/sim/feedback1e-aoe.test.js`(카넬리안 표식), `test/content/standin_acmedc.test.js`(Touch S2), `test/content/op_ethan.test.js`, `test/content/op_dminon.test.js`, `test/local-patch-diy-ascln.test.js`(A1)
 
 ## 타격의 버프는 그 피해보다 먼저 붙는다 (2026-12-25, 공식 클라에서 확인)
 

@@ -124,11 +124,12 @@ test('引星棘刺 S1 度算浪波: the alchemy unit never lands on a walking al
 test('白面鸮 talent 技力光环: operators only — no walking ally, no summon (Talents/1 GlobalAuraAbility validator professionMask 639)', () => {
   const { h, u, walkers } = field('chess_char_4_21_b', undefined, [{ uid: 2, kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row: 9, col: 7 }]);
   h.run(2);
-  assert.ok(u.findBuff('aura:spRecovery'), 'she holds her own (the case ran)');
-  for (const w of walkers) assert.equal(w.findBuff('aura:spRecovery'), null, `no SP aura on a walker: ${WHY}`);
+  const spAura = `aura:spRecovery:${u.id}`;
+  assert.ok(u.findBuff(spAura), 'she holds her own (the case ran)');
+  for (const w of walkers) assert.equal(w.findBuff(spAura), null, `no SP aura on a walker: ${WHY}`);
   const tok = h.b.allyUnits.find((a) => a.kind === 'token' && !a.walks);
   assert.ok(tok && tok.deployed, 'the summon (the case ran)');
-  assert.equal(tok.findBuff('aura:spRecovery'), null, 'no SP aura on a summon (TOKEN is not in 639)');
+  assert.equal(tok.findBuff(spAura), null, 'no SP aura on a summon (TOKEN is not in 639)');
   done(h);
 });
 

@@ -293,3 +293,45 @@ test('能天使 天使的祝福 on the real match path: the first piece of the d
   assert.deepEqual(blessed({ b }, angel).map((u) => u.id), [second.id], PICK_WHY);
   m.dispose?.();
 });
+
+const FIELD_WHY = 'docs/rules/sim.md 「필드 전체의 오라」';
+const pside = (playerId, seat, units) => ({ playerId, seat, side: seat ? 'R' : 'L', colOffset: 0, bonds: {}, bandId: null, playerEffects: [], units });
+
+test('技力光环 of 白面鸮, 莫斯提马 and 铃兰 are one override group: the strongest counts whoever came last, any player\'s, and the next takes over at once', () => {
+  const PLOSIS = 'chess_char_4_21_a', MOSTMA = 'chess_char_4_02_a', LISA = 'chess_char_5_10_a', GUARD = 'chess_char_1_01_a';
+  const v = (id) => CHESS[id].talents[0].bb.sp_recovery_per_sec;
+  assert.ok(v(PLOSIS) < v(MOSTMA) && v(PLOSIS) < v(LISA));
+  for (const order of [[PLOSIS, MOSTMA, LISA, GUARD], [GUARD, LISA, MOSTMA, PLOSIS]]) {
+    const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: ENEMIES }, players: [0, 1].map((s) => pside(`p${s + 1}`, s,
+      order.flatMap((chessId, i) => (i % 2 === s ? [{ uid: i + 1, kind: 'chess', chessId, row: 10 + s, col: 3 + i }] : [])))) });
+    h.step();
+    const u = Object.fromEntries(order.map((id, i) => [id, h.unit(i + 1)]));
+    const sp = (id) => u[id].s.spRecovery - u[id].base.spRecovery;
+    const is = (want, at) => { for (const [id, x] of Object.entries(want)) assert.ok(Math.abs(sp(id) - x) < 1e-9, `${order} ${at}: ${id} ${sp(id)} vs ${x} — ${FIELD_WHY}`); };
+    is({ [GUARD]: v(PLOSIS), [PLOSIS]: v(PLOSIS), [MOSTMA]: v(MOSTMA), [LISA]: v(LISA) }, 'all three');
+    h.b.addBuff(u[GUARD], { key: 'test:iso', flags: { isolated: true } });
+    h.run(1);
+    is({ [GUARD]: v(PLOSIS) }, 'one that has it keeps it when it turns 孤立');
+    h.b.retreat(u[PLOSIS]);
+    is({ [GUARD]: 0, [MOSTMA]: v(MOSTMA), [LISA]: v(LISA) }, 'without 白面鸮');
+    done(h);
+  }
+  // two of a kind: the other one's buff holds as one leaves
+  const { h, us: [a, b, g] } = field([[PLOSIS, 0, 10, 3], [PLOSIS, 0, 10, 4], [GUARD, 0, 10, 5]]);
+  for (const x of [a, b]) {
+    assert.ok(Math.abs(g.s.spRecovery - g.base.spRecovery - v(PLOSIS)) < 1e-9, `once — ${FIELD_WHY}`);
+    h.b.retreat(x);
+  }
+  assert.equal(g.s.spRecovery, g.base.spRecovery, 'both left');
+  done(h);
+});
+
+test('技力光环: an ally that is 孤立 as it comes is asked once and never gets it', () => {
+  const h = makeBattle({ autoFinish: false, timeLimit: 900, defs: { enemies: ENEMIES }, units: ['chess_char_4_21_a', 'chess_char_1_01_a'].map((chessId, i) => ({ uid: i + 1, chessId, row: 10, col: 3 + i })),
+    setup: (bt) => bt.on('deploy', ({ unit: u }) => { if (u.uid === 2) bt.addBuff(u, { key: 'test:iso', flags: { isolated: true } }); }, { priority: 1e6 }) });
+  h.run(0.5);
+  h.b.removeBuff(h.unit(2), 'test:iso');
+  h.run(0.5);
+  assert.equal(h.unit(2).s.spRecovery, h.unit(2).base.spRecovery, FIELD_WHY);
+  assert.ok(h.unit(1).s.spRecovery > h.unit(1).base.spRecovery, 'her own (the case ran)');
+});

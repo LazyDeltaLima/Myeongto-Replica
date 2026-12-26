@@ -657,8 +657,8 @@ test('铃兰 T2 画地为牢 fragile 20 % on sluggish enemies (×1.4 in S3); S3 
   assert.ok(h.runUntil(() => e.findBuff('fragile'), 5));
   approx(e.s.dmgTakenMul, t1.damage_scale, 1e-9, 'fragile 20 % (the standard 脆弱 status)');
   h.run(0.3);
-  approx(h.unit('t_sup').findBuff('aura:spRecovery').mods.spRecoveryFlat, t0.sp_recovery_per_sec);
-  approx(u.findBuff('aura:spRecovery').mods.spRecoveryFlat, t0.sp_recovery_per_sec, 1e-9, 'she is a Supporter herself');
+  approx(h.unit('t_sup').s.spRecovery, h.unit('t_sup').base.spRecovery + t0.sp_recovery_per_sec);
+  approx(u.s.spRecovery, u.base.spRecovery + t0.sp_recovery_per_sec, 1e-9, 'she is a Supporter herself');
   const hurt = h.unit('t_hurt');
   hurt.hp = 5000;
   u.skill.gainSp(1000);
@@ -984,8 +984,8 @@ test('白面鸮 S2: BAT −1.8 s and a larger range; T1 SP aura +0.3/s on every 
   const u = h.unit('chess_char_5_16_a');
   const bb = bbOf(u), t0 = tal(u, 0);
   h.run(0.5);
-  approx(h.unit('t_a').findBuff('aura:spRecovery').mods.spRecoveryFlat, t0.sp_recovery_per_sec);
-  approx(h.unit('chess_char_5_10_a').findBuff('aura:spRecovery').mods.spRecoveryFlat, tal(h.unit('chess_char_5_10_a'), 0).sp_recovery_per_sec, 1e-9, '铃兰\'s higher Supporter aura wins on Supporters');
+  approx(h.unit('t_a').s.spRecovery, h.unit('t_a').base.spRecovery + t0.sp_recovery_per_sec);
+  approx(h.unit('chess_char_5_10_a').s.spRecovery, h.unit('chess_char_5_10_a').base.spRecovery + tal(h.unit('chess_char_5_10_a'), 0).sp_recovery_per_sec, 1e-9, '铃兰\'s higher Supporter aura wins on Supporters');
   const a = h.unit('t_a');
   a.hp = 3000;
   u.skill.gainSp(1000);

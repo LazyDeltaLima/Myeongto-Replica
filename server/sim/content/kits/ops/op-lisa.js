@@ -1,7 +1,9 @@
 // server/sim/content/kits/ops/op-lisa.js — 铃兰 (char_358_lisa) kit, tier 5.
 // Conventions of the tier-5 kits: ../shared/tier5.js; kit contract and rules: ../README.md.
 
-import { AURA_IV, AURA_DUR, num, talent, skillGrid, mods, isOp, lazySkills, whileOn, spAura } from '../shared/tier5.js';
+import { AURA_IV, AURA_DUR, num, talent, skillGrid, mods, lazySkills, whileOn } from '../shared/tier5.js';
+import { spAura } from '../shared/tier3.js';
+import { PROF_BITS } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 
@@ -52,7 +54,7 @@ export default {
         }),
       }),
       talents: [
-        { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec), (a) => isOp(a) && a.def?.profession === 'SUPPORT'); } },
+        { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec), PROF_BITS.SUPPORT); } }, // professionMask 16
         { install(battle, unit) { // 画地为牢 — PRTS 备注: an aura; every enemy in her range that is 停顿 (whoever caused it)
           // carries the talent's 脆弱 while it stays 停顿 and in range. It is the standard 脆弱 status (same-name: highest wins).
           if (!(fragile > 0)) return;

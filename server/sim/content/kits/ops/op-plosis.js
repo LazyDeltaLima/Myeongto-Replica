@@ -2,8 +2,9 @@
 // 盟约's hidden tier-5 chess_char_5_16 (one kit per operator, keyed by charId).
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
-import { num, tbb, grid, batFlat, spAura, alt, applyModuleRange, withDefaults } from '../shared/tier4.js';
-import { professionTakes, PROF_OPERATORS } from '../../../targeting.js';
+import { num, tbb, grid, batFlat, alt, applyModuleRange, withDefaults } from '../shared/tier4.js';
+import { spAura } from '../shared/tier3.js';
+import { PROF_OPERATORS } from '../../../targeting.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 export default withDefaults({
@@ -19,7 +20,7 @@ export default withDefaults({
       }, // S1 治疗强化·γ型
       // talent 1: a GlobalAuraAbility whose TargetValidator has professionMask 639 (공식 클라에서 확인) — operators only, no
       // summon, no device, no walking ally (targeting.js professionTakes; docs/rules/diy.md 「걷는 아군은 직업 마스크에 걸린다」)
-      talents: [{ install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.3), (a) => professionTakes(PROF_OPERATORS, a)); } }],
+      talents: [{ install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.3), PROF_OPERATORS); } }],
       install(battle, unit) { applyModuleRange(battle, unit, def); }, // module RIN-X (elite default): 攻击范围扩大
     };
   },

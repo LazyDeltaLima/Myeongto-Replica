@@ -29,7 +29,7 @@
 // 空弦 MAR-X (fly ×, profession layer). No in-battle effect here: 忍冬 SOL-Y "首次部署时部署费用-4" (the initial
 // deployment is free) and the 集成战略-only ISW-A modules of 琳琅诗怀雅 / 空弦 (their stats and trait cost still apply).
 
-import { absoluteRangeKeys, canTargetEnemy, sortEnemyTargets } from '../../../targeting.js';
+import { absoluteRangeKeys, canTargetEnemy, professionTakes, sortEnemyTargets } from '../../../targeting.js';
 import { COLS } from '../../../constants.js';
 import { autoPriority } from '../../../buffs.js';
 import { bodyInRange } from '../../../body.js';
@@ -294,6 +294,52 @@ function randomAura(battle, unit, o) {
   battle.on('tick', look, { owner: unit });   // one that could not be selected as it came (a 傀儡师 switching) is tried again while it stays
 }
 
+/**
+ * Whole-field aura (the client's GlobalAuraAbility): as it attaches it gives its buff to every ally on the field `takes` accepts, the
+ * source too, then to each one that comes while it is attached. Each ally is asked once, as the aura attaches or as it comes: one that is
+ * 孤立 at that moment (Battle.allySelectable, `opts`) is not tried again, one that has the buff keeps it. Allies of every player of the field: the
+ * validator never reads the player side. All the buffs go at once when it detaches or the source leaves. Each source's buff is its own,
+ * `<key>:<unit id>`; of one override group (`group`, default the key) only the strongest `value` counts, and the next one takes over at once.
+ * It attaches as `unit` is deployed; `manual`: only through the returned attach() / detach() (an ability of a skill's mode).
+ * docs/rules/sim.md 「필드 전체의 오라」.
+ * @param {Battle} battle @param {Unit} unit
+ * @param {{ key: string, mods: Bb, value: number, takes: (a: Unit) => unknown, group?: string, opts?: { ignoreAllyTargetFree?: boolean },
+ *   manual?: boolean, tags?: string[] }} o
+ */
+function globalAura(battle, unit, o) {
+  const key = `${o.key}:${unit.id}`, group = o.group ?? o.key, groupPrio = autoPriority(o.value);
+  let attached = false;
+  const deal = (/** @type {Unit} */ a) => {
+    if (a.side !== 'ally' || !alive(a) || a.kind === 'device' || a.findBuff(key) || !battle.allySelectable(a, unit, o.opts) || !o.takes(a)) return;
+    battle.addBuff(a, { key, mods: { ...o.mods }, source: unit, group, groupPrio, tags: o.tags ?? ['aura'] });
+  };
+  const attach = () => {
+    if (attached) return;
+    attached = true;
+    for (const a of battle.allies()) deal(a);
+  };
+  const detach = () => {
+    if (!attached) return;
+    attached = false;
+    for (const a of battle.allyUnits) if (a.findBuff(key)) battle.removeBuff(a, key);
+  };
+  battle.on('deploy', ({ unit: u }) => {
+    if (u === unit && !o.manual) attach();
+    if (attached) deal(u);
+  }, { owner: unit });
+  battle.on('death', ({ unit: u }) => { if (u === unit) detach(); }, { owner: unit });
+  return { attach, detach };
+}
+
+/**
+ * "技力光环（同类效果取最高）" (白面鸮, 莫斯提马, 铃兰): a globalAura giving the client's buff `spRecover` (its table row: one override group,
+ * priority `sp_recovery_per_sec`) to the allies of `professionMask`.
+ * @param {Battle} battle @param {Unit} unit @param {number} value SP per second @param {number} professionMask targeting.js PROF_BITS
+ */
+function spAura(battle, unit, value, professionMask) {
+  if (value > 0) globalAura(battle, unit, { key: 'aura:spRecovery', mods: { spRecoveryFlat: value }, value, takes: (a) => professionTakes(professionMask, a) });
+}
+
 /** Buff present exactly while `cond()` holds (checked every tick). @param {Battle} battle @param {Unit} unit @param {string} key @param {() => unknown} cond @param {Bb | (() => Bb)} mods */
 function whileTrue(battle, unit, key, cond, mods) {
   battle.on('tick', () => {
@@ -321,6 +367,6 @@ function giveSp(u, n, reason = 'talent') {
 
 export {
   num, defOf, talentBb, traitBb, moduleTalentBb, selectedId, altSkills, instantKindOf, statSkill, groundAspd, alive,
-  onTiles, gridKeys, fx, copyGrid, NINE, textNum, freeTile, groundTile, tacticalPoint, enemiesOn, aura, randomAura, whileTrue,
+  onTiles, gridKeys, fx, copyGrid, NINE, textNum, freeTile, groundTile, tacticalPoint, enemiesOn, aura, randomAura, globalAura, spAura, whileTrue,
   isLeader, giveSp,
 };

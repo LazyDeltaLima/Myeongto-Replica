@@ -19,7 +19,7 @@
 //   1.5; 乌尔比安 lands on the anchor tile > the tile back from it toward him > his own tile; 引星棘刺 throws at the farthest forward tile
 //   when no enemy is in range; 夕 T2 summons only on a deployable target tile.
 // - Non-stacking auras refresh a short buff with a fixed key every 0.25 s while the source is on the field.
-//   SP auras ("同类效果取最高") share the buff key `aura:spRecovery` (mods.spRecoveryFlat): the highest value wins.
+//   铃兰's SP aura ("同类效果取最高") is shared/tier3.js spAura, one with the tier-4 kits'.
 // - Skills whose auto-cast needs a condition the engine rules can't express use the NEVER trigger (CUSTOM_RANGE with an
 //   empty grid) plus their own activation — 塞雷娅 S2 (`autoCast`: an injured ally in the heal area of the skill; her
 //   initial range is her own tile). An AUTO skill needs none: its prefab's trigger casts it (skills.js autoCast,
@@ -142,19 +142,6 @@ function whileOn(battle, unit, sec, fn) {
   battle.every(sec, () => { if (on(unit)) fn(); }, { owner: unit });
 }
 
-/** "同类效果取最高" SP-recovery aura: refresh `aura:spRecovery` on matching allies unless a higher one is present. @param {Battle} battle @param {Unit} unit @param {number} value @param {(a: Unit) => unknown} filter */
-function spAura(battle, unit, value, filter) {
-  if (!(value > 0)) return;
-  whileOn(battle, unit, AURA_IV, () => {
-    for (const a of /** @type {Unit[]} */ (battle.alliesFor(unit))) {
-      if (!filter(a)) continue;
-      const cur = /** @type {BuffRec | null} */ (a.findBuff('aura:spRecovery'));
-      if (cur && num(cur.mods?.spRecoveryFlat) > value + 1e-9) continue;
-      battle.addBuff(a, { key: 'aura:spRecovery', duration: AURA_DUR, mods: { spRecoveryFlat: value } });
-    }
-  });
-}
-
 /** Module PRI-X (本源术师): damage vs enemies in an element burst ×damage_scale. @param {Battle} battle @param {Unit} unit @param {number} mul */
 function burstDamageUp(battle, unit, mul) {
   if (!(mul > 1)) return;
@@ -229,5 +216,5 @@ function enemiesInGrid(battle, unit, grid, n = 0, { ignoreStealth = false } = {}
 export {
   HALF_HP, NEVER, AURA_IV, AURA_DUR, RING1, num, on, inRange, talent, talentRec, traitBb, skillGrid, maxCharges, batPct,
   mods, dist, hasPower, isAbyssal, isOp, selectedId, lazySkills, instantKind, skillRange, crowdAspd, burstSpUp,
-  leaderOf, elementHit, whileOn, spAura, burstDamageUp, lowHpHealUp, moduleRangeUp, permBuff, enemiesInGrid,
+  leaderOf, elementHit, whileOn, burstDamageUp, lowHpHealUp, moduleRangeUp, permBuff, enemiesInGrid,
 };

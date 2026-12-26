@@ -10,7 +10,7 @@
 // - `base_attack_time` in skill blackboards is a FLAT change of the base attack time in seconds (白面鸮 −1.8 on 2.85 s
 //   ⇒ 1.05 s; 水月 −0.7 on 3.5 s) and is converted to the engine's `batPct` (÷ base BAT). 焰尾's +0.7 (text: 攻击间隔
 //   缩短) is a multiplier (×0.7) and 信仰搅拌机's 0.6 is the counter interval ratio — both handled in their kits.
-// - "技力光环 (同类效果取最高)" (莫斯提马, 白面鸮) share the buff key `aura:spRecovery`; a unit keeps the highest one.
+// - "技力光环 (同类效果取最高)" (莫斯提马, 白面鸮): shared/tier3.js spAura, 铃兰's too.
 // - Auras refresh short buffs every AURA s so they lapse within a few ticks after the source leaves.
 // - Talents that name a faction test the group tags (shared/powers.js hasPower: 拉特兰 laterano, 卡西米尔 kazimierz,
 //   谢拉格 kjerag — nationId, groupId, teamId and subPower, never the bonds); other talents use data fields:
@@ -99,18 +99,6 @@ function toggleBuff(battle, unit, key, on, mods, extra = {}) {
   if (on) {
     if (!cur || JSON.stringify(cur.mods) !== JSON.stringify(mods)) battle.addBuff(unit, { key, mods, ...extra });
   } else if (cur) battle.removeBuff(unit, key);
-}
-/** "技力光环（同类效果取最高）": shared key, highest value wins. @param {Battle} battle @param {Unit} source @param {number} value @param {(a: Unit) => unknown} filter */
-function spAura(battle, source, value, filter) {
-  whileDeployed(battle, source, AURA, () => {
-    for (const a of /** @type {Unit[]} */ (battle.alliesFor(source, source.ownerId))) {
-      if (!filter(a)) continue;
-      // (by the value, as the tier-5 kits' spAura writes it: a 铃兰's 0.4 on a Supporter stays under a 白面鸮's 0.3)
-      const cur = /** @type {BuffRec | null} */ (a.findBuff('aura:spRecovery'));
-      if (cur && cur.source !== source && num(cur.mods?.spRecoveryFlat) > value + 1e-9) continue;
-      battle.addBuff(a, { key: 'aura:spRecovery', mods: { spRecoveryFlat: value }, duration: AURA_DUR, source, data: { v: value } });
-    }
-  });
 }
 /** Reveal stealthed enemies on the given tiles. */
 /** RES cut mods for a blackboard magic_resistance value (battle.applyStrongest): |v| < 1 = ×(1 + v), else flat v. */
@@ -221,6 +209,6 @@ const withDefaults = (kits) => Object.fromEntries(Object.entries(kits).map(([id,
 
 export {
   AURA, AURA_DUR, num, tbb, moduleBb, grid, batFlat, hasPower, enemyHasTag, keySet, enemiesOnRange, targetsInRange,
-  targetsInGrid, whileDeployed, pulse, toggleBuff, spAura, resCut, reveal, skillActive, isSel, alt, instantKind, lonely,
+  targetsInGrid, whileDeployed, pulse, toggleBuff, resCut, reveal, skillActive, isSel, alt, instantKind, lonely,
   applyModuleRange, pullToFront, installLowHpHealBonus, channel, withDefaults,
 };

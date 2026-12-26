@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec, checkInvariants, castNow, standInRec } from '../helpers/battleHarness.js';
 import { unitForm } from '../../shared/standIn.js';
 import { touchGospel } from '../../server/sim/content/tokens.js';
 
@@ -278,6 +278,34 @@ test('S2 宛如天启: cast with an enemy inside the 3-10 only (an injured ally 
   const h = battle({ id: 'chess_char_6_09_a', standIn: { skillIndex: 1 }, carry: { sp: 999 } }, [['test_tank_a', 10, 7, 0.3]], { enemies: [[10, 8]] });
   h.run(5);
   assert.equal(h.unit(1).skill.activations, 0);
+});
+
+test('S2 宛如天启 of several Touches: every 医疗 operator of the field, another player\'s and a 孤立 one too, wears the stronger one; one that comes while it runs gets it; the other takes over as it ends (docs/rules/sim.md 「필드 전체의 오라」)', () => {
+  const side = (playerId, seat, units) => ({ playerId, seat, side: seat ? 'R' : 'L', colOffset: 0, bonds: {}, bandId: null, playerEffects: [], units });
+  const T = ['chess_char_6_09_b', 'chess_char_6_09_a'], recs = Object.fromEntries(T.map((id) => [id, standInRec(id, { skillIndex: 1 })]));
+  const touch = (uid, chessId, row) => ({ uid, kind: 'chess', chessId, row, col: 3 });
+  const h = makeBattle({ defs: { ...DEFS, chess: { ...DEFS.chess, ...recs } }, timeLimit: 300, autoFinish: false, seed: 5, flags: { dpPerSec: 0 }, players: [
+    side('p1', 0, [touch(1, T[0], 10)]),
+    side('p2', 1, [touch(2, T[1], 11), ...['test_medic_a', 'test_medic_a', 'test_tank_a'].map((chessId, i) => ({ uid: 3 + i, kind: 'chess', chessId, row: 12, col: 3 + i }))])] });
+  h.step();
+  const [strong, weak, medic, lone, tank] = [1, 2, 3, 4, 5].map((i) => h.unit(i));
+  assert.notEqual(strong.ownerId, medic.ownerId);
+  h.b.addBuff(lone, { key: 'test:iso', flags: { isolated: true } });
+  h.b.retreat(medic);
+  for (const u of [weak, strong]) assert.ok(castNow(u.skill, 'test', { free: true }));
+  const at = (u, v, m) => close(u.s.atk, u.base.atk * (1 + v), m);
+  h.run(0.2);
+  for (const u of [strong, weak, lone]) at(u, 0.3, `${u.uid}: the stronger one alone`);
+  at(tank, 0, 'not a non-medic');
+  medic.respawnAt = 0;
+  assert.ok(h.runUntil(() => medic.deployed, 5), 'back on the field');
+  h.step();
+  at(medic, 0.3, 'one that comes while it runs');
+  h.b.retreat(strong);
+  for (const u of [weak, lone, medic]) at(u, 0.21, `${u.uid}: the other one takes over at once`);
+  h.b.retreat(weak);
+  at(medic, 0, 'none left');
+  checkInvariants(h.b);
 });
 
 test('攫升 / 超脱 (the strategy\'s mapCharTalents): a healed unit +3 SP; an operator knocked out — or forced out — in her range +5 SP (+8 with PHY-X Lv3)', () => {

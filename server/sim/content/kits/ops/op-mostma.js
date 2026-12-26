@@ -2,9 +2,11 @@
 // Conventions of the tier-4 kits: ../shared/tier4.js; kit contract and rules: ../README.md.
 
 import {
-  AURA, num, tbb, grid, enemiesOnRange, targetsInRange, whileDeployed, pulse, spAura, skillActive, isSel, alt, applyModuleRange,
+  AURA, num, tbb, grid, enemiesOnRange, targetsInRange, whileDeployed, pulse, skillActive, isSel, alt, applyModuleRange,
   channel, withDefaults,
 } from '../shared/tier4.js';
+import { spAura } from '../shared/tier3.js';
+import { PROF_BITS } from '../../../targeting.js';
 import { autoPriority } from '../../../buffs.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -64,7 +66,7 @@ export default withDefaults({
       },
       install(battle, unit) { applyModuleRange(battle, unit, def); }, // module SPC-X: 攻击范围扩大 (module range grid)
       talents: [
-        { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.4), (a) => a.def?.profession === 'CASTER'); } },
+        { install(battle, unit) { spAura(battle, unit, num(t0.sp_recovery_per_sec, 0.4), PROF_BITS.CASTER); } }, // professionMask 32
         { install(battle, unit) { // 主观缓时: enemies in range −15 % move speed (×talent_scale during S3)
           // (mostma_t_2: an AuraAbility with `ignoreTargetFree`, so 隐匿 enemies too; no `independentCharacterSource`: of several
           // 莫斯提马 the strongest one counts)
