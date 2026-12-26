@@ -186,7 +186,7 @@ const TABLE = {
     rogue_1_relic_m05: [N_('“断剑”'), N_('所有干员再部署时间-{redeploy}%，但最终最大生命值-{hp}%'), { redeploy: 0.7, hp: 0.1 }],
     rogue_1_relic_q35: [N_('“时光之末”'), N_('仅一次，最终攻势前目标生命值归零时不会被淘汰，目标生命值变为{lp}'), { lp: 3 }],
     rogue_3_relic_fight_29: [N_('Friston.P'), N_('本局中每次达成完美作战，所有我方单位攻击速度+{aspd}（最多{max}次）'), { aspd: 15, max: 5 }],
-    rogue_1_relic_r28: [N_('一份演讲稿'), N_('每回合最先购买的{count}名干员，购买价格-{cost}（最低为1）'), { count: 2, cost: 1 }],
+    rogue_1_relic_r28: [N_('一份演讲稿'), N_('每回合最先购买的{count}名干员，购买价格-{cost}（最低为0）'), { count: 3, cost: 1 }],
     rogue_2_relic_grace_54: [N_('立体艺术装置'), N_('立即获得{lp}目标生命值，此后每场战斗结束后获得{each}目标生命值'), { lp: 3, each: 2 }],
     rogue_6_relic_legacy_123: [N_('Blaze的电锯'), N_('我方单位对敌人造成的伤害，距离越近越高（最多+{dmg}%）'), { dmg: 0.3, dist: 4 }],
     rogue_1_relic_n11: [N_('老蒲扇'), N_('每有1个已激活的盟约，所有干员最终攻击力+{atk}%'), { atk: 0.07 }],

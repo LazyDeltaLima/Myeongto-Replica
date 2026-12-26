@@ -98,19 +98,32 @@ test('幸运硬币: one more each round start', () => {
   assert.equal(funds[1] - funds[0], V(LUCKY).funds);
 });
 
-test('一份演讲稿: the round\'s first two operators cost 1 less, never below 1; items do not count', () => {
+test('一份演讲稿: the round\'s first three operators cost 1 less, down to 0, on top of 远见\'s discount; items do not count', () => {
   const { h, m, ps } = taken(SPEECH);
+  assert.deepEqual(V(SPEECH), { count: 3, cost: 1 });
   clear(ps); ps.funds = 100;
   const buy = (i) => { const f = ps.funds; assert.equal(m.handle('p_0', { t: 'g.buy', slot: i }).ok, true); return f - ps.funds; };
   const card = (id, basePrice) => ({ kind: 'chess', id, basePrice, frozen: false, sold: false });
   const item = Object.values(DATA.items).find((x) => x.itemType === 'EQUIP' && !x.isGolden && m.itemPool.canGain(x.itemId ?? x.id));
-  const stock = () => { ps.shop.kinds = ['item', 'chess', 'chess', 'chess', 'chess']; ps.shop.slots = [{ kind: 'item', id: item.itemId ?? item.id, basePrice: 2, frozen: false, sold: false }, ...[1, 3, 3, 3].map((p, i) => card(chessOf(2, i), p))]; };
+  const plain = Object.values(DATA.chess).filter((c) => c.visible && !c.isGolden && !c.isDiy && c.tier === 2 && !c.bonds.includes('visiShip'));
+  const stock = () => { ps.shop.kinds = ['item', 'chess', 'chess', 'chess', 'chess']; ps.shop.slots = [{ kind: 'item', id: item.itemId ?? item.id, basePrice: 2, frozen: false, sold: false }, ...[1, 3, 3, 3].map((p, i) => card(plain[i].chessId, p))]; };
+  const shown = () => ps.privateView().shop.slots.map((s) => s.price);
   stock();
-  assert.deepEqual([0, 1, 2, 3, 4].map((i) => ps.priceOf(ps.shop.slots[i])), [2, 1, 2, 2, 2]);
-  assert.deepEqual([buy(0), buy(1), buy(2), buy(3)], [2, 1, 2, 3]);
+  assert.deepEqual(shown(), [2, 0, 2, 2, 2]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(buy), [2, 0, 2, 2, 3], 'the one bought for 0 is one of the three');
   toRound(h, 5);
   stock();
-  assert.equal(ps.priceOf(ps.shop.slots[2]), 2, 'again in the next round');
+  assert.deepEqual(shown(), [2, 0, 2, 2, 2], 'again in the next round');
+
+  // 远见 at 150 layers: every operator −1, the relic's −1 after it
+  clear(ps); ps.funds = 100;
+  for (const c of Object.values(DATA.chess).filter((x) => x.visible && !x.isGolden && !x.isDiy && x.bonds.includes('visiShip')).slice(0, 2)) give(m, ps, c.chessId, 'hand');
+  assert.ok(ps.bonds.visiShip.active);
+  ps.addLayers('visiShip', 150);
+  ps.shop.kinds = Array(5).fill('chess');
+  ps.shop.slots = [1, 2, 3, 4, 4].map((p, i) => card(plain[i].chessId, p));
+  assert.deepEqual(shown(), [0, 0, 1, 2, 2]);
+  assert.deepEqual([1, 2, 3, 4].map(buy), [0, 1, 2, 3], 'the fourth has 远见\'s discount only');
   m.dispose();
 });
 

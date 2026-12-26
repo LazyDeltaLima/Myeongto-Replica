@@ -1005,11 +1005,12 @@ export const PREP_RELICS = Object.freeze({
     onRelicTake: (ctx) => { ctx.addLp(valuesOf(ctx).lp); },
     onBattleResult: (ctx) => { if (ctx.lp() > 0) ctx.addLp(valuesOf(ctx).each); },
   },
-  // 一份演讲稿: the operators bought this round, those bought before the pick too
+  // 一份演讲稿: the operators bought this round, those bought before the pick too; down to 0, like 远见's discount
+  // (maintainer decision 2026-12-26)
   rogue_1_relic_r28: {
     onPrice: (ctx, ev) => {
       const { count: n, cost } = valuesOf(ctx);
-      if (ev.kind === 'chess' && ctx.roundStats().chessBuys < n && ev.price > 1) ctx.modifyPrice(-Math.min(cost, ev.price - 1));
+      if (ev.kind === 'chess' && ctx.roundStats().chessBuys < n) ctx.modifyPrice(-cost);
     },
   },
   // “时光之末”: once; the LP of the Final Assault are the team's, which nothing saves
