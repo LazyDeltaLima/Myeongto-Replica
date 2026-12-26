@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
-import { makeMatch, give, legalTileFor } from '../match/harness.js';
+import { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
 import { holdsUndying, lendItemEffects } from '../../server/sim/content/items/battle.js';
 
@@ -83,16 +83,14 @@ test('a 坚固维式重锤 lent in mid-deployment comes after the module\'s trai
 });
 
 test('real match path (Match board → buildBattleSpec → createBattleFromSpec): 风丸 switches and her hammer is spent on one lethal hit', REAL, async () => {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 5 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0'), id = 'chess_char_2_11_a';
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const piece = give(m, ps, id, 'board', legalTileFor(m, ps, id));
   piece.items = [ps.newPiece('item', HAMMER)];
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: `n${m.nextUid()}`, fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps, { battleId: `n${m.nextUid()}` });
+  const b = battleOf(m, spec);
   while (b.time < 1) b.step();
   const u = b.allyUnits.find((x) => x.kind === 'op' && x.defId === id);
   b.loseHp(u, 1e9, { source: null });

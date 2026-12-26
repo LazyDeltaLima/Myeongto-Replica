@@ -1005,20 +1005,15 @@ test(`${nm('enemy_9007_acelem')}: after an attachment ends, a cast on a new bloc
 });
 
 test(`${nm('enemy_9007_acelem')} through the real match path (Match board → buildBattleSpec → createBattleFromSpec): it attaches on its blocker's tile centre and stays there`, async () => {
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_02_a', 'board', [9, 6]);   // 角峰, on the route
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'parasite', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 60,
-    // a late enemy keeps the field open
-    spawns: [{ time: 0, enemyKey: 'enemy_9007_acelem', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] },
-      { time: 500, enemyKey: 'enemy_9007_acelem', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] }],
-    routes: [{ motion: 'WALK', start: [9, 8], end: [9, 1], checkpoints: [] }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps, { timeLimit: 60, spawns: [{ time: 0, enemyKey: 'enemy_9007_acelem', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] },
+      { time: 500, enemyKey: 'enemy_9007_acelem', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] }], routes: [{ motion: 'WALK', start: [9, 8], end: [9, 1], checkpoints: [] }] });
+  const b = battleOf(m, spec);
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op');
   const fx = [];
@@ -1347,19 +1342,14 @@ test(`${nm('enemy_9011_acrefr')}: first silence permanently removes the HP bonus
 });
 
 test(`${nm('enemy_9011_acrefr')} through the real match path (Match board → buildBattleSpec → createBattleFromSpec): the first silence takes the HP bonus for good, HP ratio kept`, async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'mirror', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 60,
-    // a late enemy keeps the field open
-    spawns: [{ time: 0, enemyKey: 'enemy_9011_acrefr', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] },
-      { time: 500, enemyKey: 'enemy_9011_acrefr', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] }],
-    routes: [{ motion: 'WALK', start: [9, 8], end: [9, 1], checkpoints: [] }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  clearPieces(ps);
+  const spec = specOf(m, ps, { timeLimit: 60, spawns: [{ time: 0, enemyKey: 'enemy_9011_acrefr', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] },
+      { time: 500, enemyKey: 'enemy_9011_acrefr', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] }], routes: [{ motion: 'WALK', start: [9, 8], end: [9, 1], checkpoints: [] }] });
+  const b = battleOf(m, spec);
   b.start();
   let e = null;
   for (let i = 0; i < 100 && !e; i++) { b.step(); e = b.units.find((u) => u.defId === 'enemy_9011_acrefr' && u.alive); }
@@ -1627,20 +1617,15 @@ test(`${nm('enemy_1269_nhfly')}: its self-destruct is its normal attack — a 10
 });
 
 test(`${nm('enemy_1269_nhfly')} through the real match path (Match board → buildBattleSpec → createBattleFromSpec): the shot flies at 10 tiles/s, the seed is gone at launch`, async () => {
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_02_a', 'board', [9, 4]);   // 角峰
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'seed', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 60,
-    // a late enemy keeps the field open: the last enemy gone ends the battle, a shot in flight with it
-    spawns: [{ time: 0, enemyKey: 'enemy_1269_nhfly', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] },
-      { time: 500, enemyKey: 'enemy_1269_nhfly', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] }],
-    routes: [{ motion: 'FLY', start: [9, 8], end: [9, 1], checkpoints: [] }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps, { timeLimit: 60, spawns: [{ time: 0, enemyKey: 'enemy_1269_nhfly', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] },
+      { time: 500, enemyKey: 'enemy_1269_nhfly', routeIndex: 0, count: 1, interval: 0, pos: [9, 8] }], routes: [{ motion: 'FLY', start: [9, 8], end: [9, 1], checkpoints: [] }] });
+  const b = battleOf(m, spec);
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op');
   let seed = null, shot = null, at = null;
@@ -2859,17 +2844,14 @@ test(`${nm('enemy_1509_mousek')}: its first attack slot from ${skb('enemy_1509_m
 
 test('real match path: 鼠王 casts Skills/Mark at its first attack slot and marks the one operator with both mousek_mark[a] and [b] at the clip\'s attack event', async () => {
   // docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 래트킹의 표식
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'mousek-mark', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 60,
-    spawns: [{ time: 0, enemyKey: 'enemy_1509_mousek', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps, { timeLimit: 60, spawns: [{ time: 0, enemyKey: 'enemy_1509_mousek', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
+  const b = battleOf(m, spec);
   const casts = [];
   const fx = b.fx.bind(b);
   b.fx = (kind, p) => { if (kind === 'enemySkill' && p && p.ability === 'Mark') casts.push(b.time); return fx(kind, p); };
@@ -5413,16 +5395,14 @@ test('阿利斯泰尔 冲击式施术单元: 莫非王土 puts a 黄金回响 on
 // sbell2_t1[enemy_enter] / [s2_dot] skip an enemy holding TARGET_FREE, INVINCIBLE or INVISIBLE (CheckAbnormalFlags, any of
 // them): 王权号令's pieces, untargetable but not invulnerable, take no snow damage (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」)
 test('real match path: 圣聆初雪\'s snow spares a piece of 王权号令 lying on it, an ordinary enemy there takes it', async () => {
-  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 11 }).start();
   h.toPrep(4);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_6_02_a', 'board', legalTileFor(m, ps, 'chess_char_6_02_a'));
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'eq', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   m.dispose?.();
   const sb = b.allyUnits.find((u) => u.def?.charId === 'char_1046_sbell2');

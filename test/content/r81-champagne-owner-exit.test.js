@@ -177,8 +177,7 @@ test('香槟炸弹 (token kit): an already placed bomb leaves when she retreats,
 // The real match path (test/match/harness.js → buildBattleSpec → createBattleFromSpec): her S2 throws a bomb in a real
 // battle, and her retreat takes it with her.
 test('香槟炸弹 (real path): the bomb she throws leaves when she retreats', { skip: !hasGeneratedData() }, async () => {
-  const { makeMatch, DATA } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, DATA, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const { checkLoadout } = await import('../../shared/protocol.js');
   // S2 throws the bombs; the 干员调配 default is S1 (the record's loadoutDefault)
   const loadout = checkLoadout({ [SW]: { skill: 1 } }, (id) => DATA.chess[id] ?? null).loadout;
@@ -186,12 +185,11 @@ test('香槟炸弹 (real path): the bomb she throws leaves when she retreats', {
   const hm = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 3 }).start();
   hm.toPrep(3);
   const m = hm.m, ps = hm.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const p = ps.acquireChess(SW, { source: 'buy' });
   assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 10, col: 4 }, dir: 'RIGHT' }).ok);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'champ-exit', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && b.time < 10) b.step();

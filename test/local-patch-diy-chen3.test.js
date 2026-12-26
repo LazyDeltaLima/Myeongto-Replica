@@ -293,21 +293,11 @@ describe('赤刃明霄陈 kit — research 2026-10-07 §2 fixes', () => {
 describe('赤刃明霄陈 through the real match path (seats[].diy → Match board → battleInput → BattleSpec → createBattleFromSpec)', () => {
   test('S2 on m04: slashes with the S2 state, lands, then the full duration with the after-buff; no errors', async () => {
     const T6 = 'chess_char_6_diy1_a';
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: pickOf(false, 1) } }];
-    const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-    mh.toPrep(3);
-    mh.setStage('act2autochess_m04');
-    const m = mh.m, ps = mh.ps('p_0');
-    ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
-    const w = ps.acquireChess(T6, { source: 'buy' });
-    assert.ok(w, 'her piece');
-    assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const { specOf, battleOf } = await import('./match/harness.js');
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { m, ps } = pickField(pickOf(false, 1), { slot: T6, tile: [10, 7], round: 3 });
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     const u = b.allyUnits.find((x) => x.kind === 'op');
     assert.equal(u.def.charId, CHAR);
@@ -328,23 +318,13 @@ describe('赤刃明霄陈 through the real match path (seats[].diy → Match boa
 
   test('S3 on m04: the 剑气 turns one 90° clockwise step at a time — on the field\'s own corner too (one turn per tick)', async () => {
     const T6 = 'chess_char_6_diy1_a';
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
+    const { specOf, battleOf } = await import('./match/harness.js');
     const { chen3QiAdvance } = await import('../server/sim/content/kits/ops/op-chen3.js');
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: pickOf(false, 2) } }];
-    const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-    mh.toPrep(3);
-    mh.setStage('act2autochess_m04');
-    const m = mh.m, ps = mh.ps('p_0');
-    ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
-    const w = ps.acquireChess(T6, { source: 'buy' });
-    assert.ok(w, 'her piece');
     // (10,7 again: from 49eb223e to the fix of cdc84e33 she sat at 10,5 because the S3 mode waited for a Default attack)
-    assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { m, ps } = pickField(pickOf(false, 2), { slot: T6, tile: [10, 7], round: 3 });
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     // the m04 field's top-right corner: above (12, 9) is the field edge, right of it the 侵入点 (12, 10) — 0.25 short of
     // both, the client turns UP → RIGHT this tick and RIGHT → DOWN the next (the old 4-turn loop did both at once)
     const corner = { x: 9.25, y: 12.25, d: 'UP' };

@@ -160,21 +160,11 @@ describe('阿斯卡纶 kit — research 2026-10-07 §4 fixes', () => {
 describe('阿斯卡纶 through the real match path (seats[].diy → Match board → battleInput → BattleSpec → createBattleFromSpec)', () => {
   test('S2 on m04: taunt −1, the trait dodge, S2 slows the enemies of her range; no errors', async () => {
     const T6 = 'chess_char_6_diy1_a';
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: pickOf(1, null) } }];
-    const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-    mh.toPrep(3);
-    mh.setStage('act2autochess_m04');
-    const m = mh.m, ps = mh.ps('p_0');
-    ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
-    const w = ps.acquireChess(T6, { source: 'buy' });
-    assert.ok(w, 'her piece');
-    assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const { specOf, battleOf } = await import('./match/harness.js');
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { m, ps } = pickField(pickOf(1, null), { slot: T6, tile: [10, 7], round: 3 });
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     b.start();
     const u = b.allyUnits.find((x) => x.kind === 'op');
     assert.equal(u.def.charId, CHAR);

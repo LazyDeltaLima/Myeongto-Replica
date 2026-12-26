@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
 import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
-import { makeMatch, legalTileFor } from '../match/harness.js';
+import { makeMatch, legalTileFor, clearPieces } from '../match/harness.js';
 
 const GB = (gid) => ACT3.garrisons[gid].bb;
 
@@ -146,8 +146,7 @@ test('耀骑士临光 (real match): the 整备区\'s 卡西米尔 / 突袭 groun
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_amiya' });
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   ps.level = Math.max(ps.level, 6);
   const NEAR_ID = 'chess_char_6_05_a';
   const near = ps.acquireChess(NEAR_ID, { source: 'buy' });

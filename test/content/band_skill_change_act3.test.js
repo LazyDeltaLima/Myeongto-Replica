@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
-import { makeMatch, give, giveItem, checkInvariants } from '../match/harness.js';
+import { makeMatch, give, giveItem, checkInvariants, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { FIELD } from '../../server/match/board.js';
 import { bandPassiveKey, bandCommandKey, COMMAND_STAGE_COUNTER } from '../../server/sim/content/bands/meta.js';
@@ -358,20 +358,18 @@ test('a taken Touch 外勤医疗 / 鸭爵 reaches the team as the strategy does 
 });
 
 test('real match path: a taken 陈 以己之长 gives its battle buff (elite ATK / ASPD) through buildBattleSpec → createBattleFromSpec', async () => {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const { legalTileFor } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_fund' });
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const elite = Object.values(m.gd.raw.chess).find((c) => c.visible && c.isGolden && !c.isDiy && c.tier <= 3);
   const tile = legalTileFor(m, ps, elite.chessId);
   const piece = give(m, ps, elite.chessId, 'board', tile);
   const run = () => {
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: `n${m.nextUid()}`, fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps, { battleId: `n${m.nextUid()}` });
+    const b = battleOf(m, spec);
     let started = false;
     b.on('battleStart', () => { started = true; });
     while (!started && b.time < 10) b.step();

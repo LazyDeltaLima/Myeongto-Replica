@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { makeMatch, give, giveItem, DATA, legalTileFor, checkInvariants as checkMatch, artTile, scrollTile } from '../match/harness.js';
+import { makeMatch, give, giveItem, DATA, legalTileFor, checkInvariants as checkMatch, artTile, scrollTile, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { lendItemEffects, itemGrants } from '../../server/sim/content/items/battle.js';
 import { unitBonds } from '../../server/sim/content/support/index.js';
@@ -815,12 +815,10 @@ test('蒸汽之心: a given hammer stands beside the carrier\'s own one, is neve
 });
 
 test('real match path (Match board → buildBattleSpec → createBattleFromSpec): 蒸汽之心 doubles its carrier\'s 加速 hammer and adds a teammate\'s', async () => {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 5 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const [vict, mate] = ['victoriaShip', null].map((bond) => Object.values(m.gd.raw.chess)
     .find((c) => c.visible && !c.isGolden && !c.isDiy && c.tier <= 2 && c.bonds.includes('victoriaShip') === !!bond));
   const pieces = [[vict, [A('6_05'), A('3_10')]], [mate, [A('3_10')]]].map(([c, items]) => {
@@ -829,8 +827,8 @@ test('real match path (Match board → buildBattleSpec → createBattleFromSpec)
     return p;
   });
   const aspd = () => {
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: `n${m.nextUid()}`, fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps, { battleId: `n${m.nextUid()}` });
+    const b = battleOf(m, spec);
     while (b.time < 1) b.step();
     assert.deepEqual(b.errors, []);
     return b.allyUnits.find((x) => x.kind === 'op' && x.defId === pieces[0].id).s.aspd;
@@ -1101,8 +1099,7 @@ function setup({ mode = 'solo', humans = 1, seed = 41 } = {}) {
   h.toPrep(1);
   const m = h.m;
   for (const ps of m.players.values()) {
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.offers.length = 0;
+    clearPieces(ps, { temp: true, recompute: false }); ps.offers.length = 0;
     ps.funds = 50; ps.layers = {}; ps.pendingFunds = 0; ps.shop.freeRefreshes = 0;
     ps.bandId = null; // no band prep effects
     ps.recompute();

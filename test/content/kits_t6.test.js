@@ -232,17 +232,15 @@ test('圣聆初雪: snow damages walking enemies (75 % ATK) and slows them; S3 l
 // (CheckAbnormalFlags, any one): a 隐匿 enemy in effect takes no snow damage, no slow and does not clear the snow; 反隐
 // (an abnormal immunity to INVISIBLE) or a block turns the flag off (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」)
 test('real match path: 圣聆初雪\'s snow spares a 隐匿 enemy in effect — no damage, no slow, the snow stays; a revealed one takes it', async () => {
-  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const { terrainAt } = await import('../../server/sim/content/devices.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 11 }).start();
   h.toPrep(4);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_6_02_a', 'board', legalTileFor(m, ps, 'chess_char_6_02_a'));
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'sn', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   m.dispose?.();
   const sb = b.allyUnits.find((u) => u.def?.charId === 'char_1046_sbell2');
@@ -281,17 +279,15 @@ test('real match path: 圣聆初雪\'s snow spares a 隐匿 enemy in effect — 
 // gets sbell2_t1[enemy_enter] as if it had walked in; a further layer on a snowed tile refreshes nothing
 // (docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」 놓인 장비의 이상 플래그)
 test('real match path: 圣聆初雪\'s snow hits an enemy standing on a tile when the tile gets its first layer, not on later layers', async () => {
-  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const { terrainAt } = await import('../../server/sim/content/devices.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 11 }).start();
   h.toPrep(4);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_6_02_a', 'board', legalTileFor(m, ps, 'chess_char_6_02_a'));
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'sn2', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   m.dispose?.();
   const sb = b.allyUnits.find((u) => u.def?.charId === 'char_1046_sbell2');

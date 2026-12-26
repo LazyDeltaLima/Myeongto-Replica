@@ -1045,27 +1045,17 @@ describe('望 棋子 through the real match path (seats[].diy → Match board �
   const T6 = 'chess_char_6_diy1_a';
   /** A solo match whose player slots 望 (skill `sk`) in the first tier-6 slot, on m04 at `round`, with her on 9,3 and her seven stones (full potential) on 9,4…9,9 and 10,3. */
   const wangMatch = async (sk, round) => {
-    const { makeMatch } = await import('./match/harness.js');
-    const { buildBattleSpec, createBattleFromSpec } = await import('../server/sim/spec.js');
-    const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: pickOf('wang', false, sk) } }];
-    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-    h.toPrep(round);
-    h.setStage('act2autochess_m04');
-    const m = h.m, ps = h.ps('p_0');
+    const { specOf, battleOf } = await import('./match/harness.js');
+    const { pickField } = await import('./helpers/diyPickMatch.js');
+    const { h, m, ps } = pickField(pickOf('wang', false, sk), { slot: T6, tile: [9, 3], round });
     assert.ok(ps.diy?.[T6]?.charId === CHAR.wang, 'the pick is the player\'s');
-    ps.initDiyStock?.(new Set());
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
-    const w = ps.acquireChess(T6, { source: 'buy' });
-    assert.ok(w, 'her piece');
-    assert.ok(m.handle('p_0', { t: 'g.move', uid: w.uid, to: { area: 'board', row: 9, col: 3 }, dir: 'RIGHT' }).ok);
     for (const [r, c] of [[9, 4], [9, 5], [9, 6], [9, 7], [9, 8], [9, 9], [10, 3]]) {
       const card = ps.hand.find((p) => p && p.kind === 'token' && p.id === STONE);
       assert.ok(card, 'the stone cards are in the hand');
       assert.ok(m.handle('p_0', { t: 'g.move', uid: card.uid, to: { area: 'board', row: r, col: c } }).ok, `stone on ${r},${c}`);
     }
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     return { h, m, ps, b };
   };
 

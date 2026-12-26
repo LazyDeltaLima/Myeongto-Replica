@@ -274,18 +274,16 @@ test('能天使 天使的祝福: a random operator of any player — no summon, 
 });
 
 test('能天使 天使的祝福 on the real match path: the first piece of the deployment gives it to the second', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, battleOf, specOf } = await import('../match/harness.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 3 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   [[ANGEL, 3], ['chess_char_1_02_a', 4]].forEach(([id, col]) => {
     const p = ps.acquireChess(id, { source: 'buy' });
     assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 10, col }, dir: 'RIGHT' }).ok, id);
   });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'ra', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent }))), m.ds);
+  const b = battleOf(m, specOf(m, ps));
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && b.time < 10) b.step();
@@ -338,16 +336,14 @@ test('归溟幽灵鲨 拥抱自我: the 替身\'s aura buff is on each selectabl
 });
 
 test('归溟幽灵鲨 拥抱自我 on the real match path: the enemies her 替身 meets get the buff and the status that draws it', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, clearPieces, battleOf, specOf } = await import('../match/harness.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }], seed: 3 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const piece = ps.acquireChess(GHOST, { source: 'buy' });
   assert.ok(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row: 10, col: 4 }, dir: 'RIGHT' }).ok);
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'rg', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent }))), m.ds);
+  const b = battleOf(m, specOf(m, ps));
   const status = [];
   const ev = b._ev.bind(b);
   b._ev = (x) => { if (x[0] === 'status' && String(x[2]).startsWith(`${EMBRACE}:`)) status.push([x[1], x[3]]); return ev(x); };

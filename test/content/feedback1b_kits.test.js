@@ -14,7 +14,7 @@
 // (下半) with the real round waves.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, DATA } from '../match/harness.js';
+import { makeMatch, DATA, clearPieces } from '../match/harness.js';
 import { checkLoadout } from '../../shared/protocol.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { COLS } from '../../server/sim/constants.js';
@@ -38,9 +38,7 @@ function realField({ pieces, round, seed, loadout = {}, stageId = STAGE, spawns 
   const ok = h.drive(() => { if (ps.lp > 0 && ps.lp < 300) ps.lp = 300; return h.m.phase === 'PREP' && h.m.round === round; });
   assert.ok(ok, `PREP R${round}`);
   h.setStage(stageId);
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   for (const [id, r, c, dir] of pieces) { const p = ps.newPiece('chess', id); if (dir) p.dir = dir; ps.board.set(`${r},${c}`, p); }
   ps.recompute();
   const opts = h.m._normalOpts(ps);

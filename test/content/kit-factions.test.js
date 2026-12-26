@@ -5,9 +5,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec } from '../helpers/battleHarness.js';
-import { makeMatch, DATA } from '../match/harness.js';
+import { makeMatch, DATA, clearPieces, specOf } from '../match/harness.js';
 import { checkLoadout } from '../../shared/protocol.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
+import { createBattleFromSpec } from '../../server/sim/spec.js';
 import { hasPower, powersOf } from '../../server/sim/content/kits/shared/powers.js';
 
 const TITI = 'chess_char_5_02_a';
@@ -57,13 +57,11 @@ test('real match path: 缇缇 and 调香师 on a solo board — the BattleSpec u
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats: [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, loadout: checkLoadout({}, chess).loadout }], seed: 5 }).start();
   const ps = h.ps('p_0');
   assert.ok(h.drive(() => { if (ps.lp > 0 && ps.lp < 300) ps.lp = 300; return h.m.phase === 'PREP' && h.m.round === 2; }), 'PREP R2');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   ps.board.set('10,4', ps.newPiece('chess', TITI));
   ps.board.set('11,4', ps.newPiece('chess', PERFUMER));
   ps.recompute();
-  const spec = buildBattleSpec({ ...h.m._normalOpts(ps), battleId: 'factions', fieldId: 'n:p_0', kind: 'normal', content: h.m.battleContent });
+  const spec = specOf(h.m, ps);
   const b = createBattleFromSpec(spec, h.m.ds, { quiet: true, recordEvents: false });
   const perf = b.allyUnits.find((u) => u.defId === PERFUMER);
   assert.ok(perf, '调香师 deployed');

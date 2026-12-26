@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
-import { makeMatch, give, giveItem, legalTileFor, DATA } from '../match/harness.js';
+import { makeMatch, give, giveItem, legalTileFor, DATA, clearPieces } from '../match/harness.js';
 import { registryFor } from '../../server/match/effectsMeta.js';
 import { collectViolations } from '../../tools/lib/invariants.js';
 import { coverageOf } from '../../tools/season-coverage.mjs';
@@ -25,8 +25,7 @@ function setup({ band = null, seed = 41 } = {}) {
   h.toPrep(1, { band: 'band_amiya' });
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.offers.length = 0;
+  clearPieces(ps, { temp: true, recompute: false }); ps.offers.length = 0;
   ps.funds = 50; ps.layers = {}; ps.pendingFunds = 0; ps.shop.freeRefreshes = 0; ps.counters = {};
   ps.bandId = band;
   ps.recompute();

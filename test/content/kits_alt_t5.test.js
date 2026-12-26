@@ -358,8 +358,7 @@ test('烛煌 S2 沸血燎原: BAT +0.9 s, ATK +, 3 targets, −5 % max HP per at
 // official: the burning tile's BuffToEnemyTileListener validates the enemy (TargetValidator, advanced options, TARGET_FREE
 // refused) before blaze2_s_2[on_tile] — docs/rules/sim.md 「阿利斯泰尔 王权号令 장비 줍기」 놓인 장비의 이상 플래그
 test('real match path: 烛煌 S2 burning tiles spare a piece of 王权号令 lying on them, the enemy she hit there burns', async () => {
-  const { makeMatch, give, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, legalTileFor, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const { checkLoadout } = await import('../../shared/protocol.js');
   const { terrainAt } = await import('../../server/sim/content/devices.js');
   const id = 'chess_char_5_03_a';
@@ -369,11 +368,10 @@ test('real match path: 烛煌 S2 burning tiles spare a piece of 王权号令 lyi
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
   h.toPrep(4);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, id, 'board', legalTileFor(m, ps, id));
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'bz', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   m.dispose?.();
   const u = b.allyUnits.find((x) => x.def?.charId === 'char_1040_blaze2');

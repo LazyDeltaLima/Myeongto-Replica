@@ -544,26 +544,15 @@ test('her kit moments for the official effects: T2 shown on an ally but not on h
 });
 
 test('Mon3tr through the real match path (seats[].diy → Match board → battleInput → BattleSpec → createBattleFromSpec): her kit; her 重构体 piece placed in her range fights with its kit (禁疗, 流失) and she heals it', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
-  const T6 = SLOT[6];
-  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: { charId: MONSTR, skillIndex: 0, uniEquipId: null } } }];
-  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-  h.toPrep(1);
-  h.setStage('act2autochess_m04');
-  const m = h.m, ps = h.ps('p_0');
-  ps.initDiyStock?.(new Set());
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  const t = ps.acquireChess(T6, { source: 'buy' });
-  assert.ok(t, 'the piece');
-  assert.ok(m.handle('p_0', { t: 'g.move', uid: t.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok, 'on a ranged tile, facing the spawn');
+  const { specOf, battleOf } = await import('../match/harness.js');
+  const { pickField } = await import('../helpers/diyPickMatch.js');
+  const { m, ps } = pickField({ charId: MONSTR, skillIndex: 0, uniEquipId: null }, { tile: [10, 7] });
   const tok = [...ps.hand, ...ps.temp].find((p) => p && p.kind === 'token' && p.id === PROSTS);
   assert.ok(tok && (tok.count ?? 1) === 1, 'her 重构体 piece (one: 自我修复 cnt 1), granted as she is placed');
   const spots = [[10, 8], [9, 7], [9, 8], [11, 7], [11, 8], [10, 9], [9, 9], [11, 9]];
   assert.ok(spots.some(([r, c]) => m.handle('p_0', { t: 'g.move', uid: tok.uid, to: { area: 'board', row: r, col: c } }).ok), 'placed on a ground tile of her range');
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op' && x.def.charId === MONSTR);
   const p = b.allyUnits.find((x) => x.kind === 'token' && x.defId === PROSTS);

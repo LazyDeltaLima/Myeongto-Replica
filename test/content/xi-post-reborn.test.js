@@ -59,18 +59,17 @@ for (const [key, reborn, inv] of [['enemy_1525_blkswb', 5, 10], ['enemy_1535_wlf
 });
 
 test('upstream #510 through the real match path: an operator stops attacking 自在 for its post-rebirth 无敌, then resumes', async () => {
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, battleOf } = await import('../match/harness.js');
+  const { buildBattleSpec } = await import('../../server/sim/spec.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);   // 惊蛰 (caster)
   const opts = m._normalOpts(ps);
   const spec = buildBattleSpec({ ...opts, battleId: 'xi', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 120,
     spawns: [{ time: 0, enemyKey: 'enemy_1517_xi', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const b = battleOf(m, spec);
   b.start();
   const u = b.allyUnits.find((x) => x.kind === 'op');
   let e = null;
@@ -95,17 +94,14 @@ test('upstream #510 through the real match path: an operator stops attacking 自
 
 test('real match path: 自在 marks the operator its 纬地经天 will take (CrossAttackMark, its first attack slot) and attacks one interval later', async () => {
   // docs/rules/sim.md 「적 스킬 = 일반 공격 차례」 '즈자이'의 표식
-  const { makeMatch, give } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, give, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   mh.toPrep(3);
   const m = mh.m, ps = mh.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   give(m, ps, 'chess_char_1_03_a', 'board', [10, 5]);   // 惊蛰 (caster)
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'xi-mark', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent, timeLimit: 60,
-    spawns: [{ time: 0, enemyKey: 'enemy_1517_xi', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps, { timeLimit: 60, spawns: [{ time: 0, enemyKey: 'enemy_1517_xi', routeIndex: 0, count: 1, interval: 0, pos: [10, 7], mods: { speedMul: 0 } }] });
+  const b = battleOf(m, spec);
   const casts = [];
   const fx = b.fx.bind(b);
   b.fx = (kind, p) => { if (kind === 'enemySkill' && p && p.ability === 'CrossAttackMark') casts.push(b.time); return fx(kind, p); };

@@ -234,16 +234,15 @@ test('the block picks the skill family: 重弩突袭者 直击 (ATTACK only) is 
 
 test('real match path: a 重弩突袭者 blocked by 角峰 never stuns it', { skip: !hasGeneratedData() }, async () => {
   const KEY = 'enemy_1404_msnip', YAK = 'chess_char_1_02_a';
-  const { makeMatch } = await import('../match/harness.js');
+  const { makeMatch, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', humans: 1, seed: 11 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const p = ps.acquireChess(YAK, { source: 'buy' });
   assert.ok(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: 10, col: 4 }, dir: 'RIGHT' }).ok);
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'msnip', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && b.time < 10) b.step();

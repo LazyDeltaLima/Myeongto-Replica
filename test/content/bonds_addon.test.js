@@ -7,7 +7,7 @@ import { gainLayers, inRange } from '../../server/sim/content/support/index.js';
 import { bondBb, procChance, prdBase, dicePRD } from '../../server/sim/content/bonds/addon/battle.js';
 import { registerMeta } from '../../server/sim/content/bonds/addon.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
-import { makeMatch, give, legalTileFor } from '../match/harness.js';
+import { makeMatch, give, legalTileFor, clearPieces } from '../match/harness.js';
 import { bodyOnTile } from '../../server/sim/body.js';
 import { normDir, rotateOffset } from '../../server/sim/dir.js';
 
@@ -884,9 +884,7 @@ function metaMatch(reg, seed = 90) {
   const h = makeMatch({ mode: 'solo', seed, registry: reg, fake: true }).start();
   h.toPrep(1);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear();
-  ps.hand.fill(null);
+  clearPieces(ps, { recompute: false });
   ps.funds = 50;
   ps.layers = {};
   ps.recompute();

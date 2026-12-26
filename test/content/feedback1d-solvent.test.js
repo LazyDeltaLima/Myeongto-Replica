@@ -10,7 +10,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { makeMatch, give, giveItem, DATA } from '../match/harness.js';
+import { makeMatch, give, giveItem, DATA, clearPieces } from '../match/harness.js';
 import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { spawnYanyou } from '../../server/sim/content/tokens.js';
@@ -36,8 +36,7 @@ function realBattle({ elite = false, noEnemies = false, item = SOLVENT } = {}) {
   const m = h.m;
   h.toPrep(3);
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values()]) ps.returnCopies(p);
-  ps.board.clear();
+  clearPieces(ps, { hand: false, recompute: false });
   const mixId = elite ? gold(MIXER) : MIXER, mosId = elite ? gold(MOSTIMA) : MOSTIMA;
   const mix = give(m, ps, mixId, 'board', [9, 4]);
   give(m, ps, mosId, 'board', [10, 4]);

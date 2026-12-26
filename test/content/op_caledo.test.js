@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, ACT3_ON_BASE_FIELD, field, done, cast, pieceRec } from '../helpers/seasonPieces.js';
 import { burstElementOf } from '../../server/sim/damage.js';
-import { legalTileFor, makeMatch } from '../match/harness.js';
+import { legalTileFor, makeMatch, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { checkLoadout } from '../../shared/protocol.js';
 
 const CHAR = 'char_4169_caledo';
@@ -139,7 +139,6 @@ test('PRP-X (elite): her 元素损伤 × ep_damage_scale while she blocks, not o
 });
 
 test('real match path: a 规程 match buys, places and fights her piece with each skill chosen in 干员调配 — no handler error', async () => {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const data = ACT3_ON_BASE_FIELD;
   for (const skill of [0, 1]) {
     const loadout = checkLoadout({ [A]: { skill } }, (id) => data.chess[id]).loadout;
@@ -147,13 +146,12 @@ test('real match path: a 规程 match buys, places and fights her piece with eac
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data, season: 'act3autochess' }).start();
     h.toPrep(3, { band: 'band_amiya' });
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const piece = ps.acquireChess(A, { source: 'buy' });
     const [row, col] = legalTileFor(m, ps, A, new Set());
     assert.equal(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }).ok, true);
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'n1', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const bt = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const bt = battleOf(m, spec);
     for (let i = 0; i < 2400; i++) bt.step();
     const u = bt.allyUnits.find((x) => x.kind === 'op' && x.defId === A);
     assert.ok(u, 'on the field');

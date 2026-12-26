@@ -167,14 +167,12 @@ test('the events change nothing: the same battle with and without recorded event
 const REAL = { skip: !hasGeneratedData() && 'no generated data' };
 
 test('real match path: 歌利亚头盔 + 埃芒加德 — tplfx at the deployment and at the revive', REAL, async () => {
-  const { makeMatch, DATA, giveItem } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, DATA, giveItem, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const id = 'chess_char_1_01_a';
   assert.ok(DATA.chess[id], id);
   const p = ps.acquireChess(id, { source: 'buy' });
@@ -183,8 +181,8 @@ test('real match path: 歌利亚头盔 + 埃芒加德 — tplfx at the deploymen
   assert.deepEqual(m.handle('p_0', { t: 'g.equip', itemUid: helm.uid, targetUid: p.uid }), { ok: true });
   ps.bandId = 'band_ermengard';
   ps.recompute();
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'tpl', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   const ev = [];
   let started = false;
   b.on('battleStart', () => { started = true; });

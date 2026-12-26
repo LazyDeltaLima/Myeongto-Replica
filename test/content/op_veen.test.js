@@ -349,22 +349,11 @@ test('her kit moments for the official effects: each store (fx mysticStore, its 
 });
 
 test('维伊 through the real match path (seats[].diy → Match board → battleInput → BattleSpec → createBattleFromSpec): her kit, energy stored before the wave, arts shots with 战争技艺', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
-  const T6 = SLOT[6];
-  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: { charId: VEEN, skillIndex: 0, uniEquipId: null } } }];
-  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-  h.toPrep(1);
-  h.setStage('act2autochess_m04');
-  const m = h.m, ps = h.ps('p_0');
-  ps.initDiyStock?.(new Set());
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  const t = ps.acquireChess(T6, { source: 'buy' });
-  assert.ok(t, 'the piece');
-  assert.ok(m.handle('p_0', { t: 'g.move', uid: t.uid, to: { area: 'board', row: 10, col: 7 }, dir: 'RIGHT' }).ok, 'on a ranged tile, facing the spawn');
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const { specOf, battleOf } = await import('../match/harness.js');
+  const { pickField } = await import('../helpers/diyPickMatch.js');
+  const { m, ps } = pickField({ charId: VEEN, skillIndex: 0, uniEquipId: null }, { tile: [10, 7] });
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   const hits = [];
   b.on('damaged', (c) => { if (c.source?.def?.charId === VEEN && c.dmg?.isAttack) hits.push({ type: c.type, war: !!c.target.findBuff(`veen:war:${c.source.id}`), felled: !(c.target.hp > 0) }); });
   b.start();

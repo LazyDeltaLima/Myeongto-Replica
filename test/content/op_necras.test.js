@@ -545,20 +545,12 @@ test('复燃: a stealthed enemy knocked out on her range counts (天赋无视隐
 });
 
 test('S3 consumes her first normal 悲叹的仆役 of the battle\'s unit list, whose order the recycles change (real match path: seats[].diy → Match board → buildBattleSpec → createBattleFromSpec); each unit leaves the list its recycle delay after it ended', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { specOf } = await import('../match/harness.js');
+  const { pickField } = await import('../helpers/diyPickMatch.js');
+  const { createBattleFromSpec } = await import('../../server/sim/spec.js');
   const { recycleDelay } = await import('../../server/sim/battle/deploy.js');
-  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [SLOT[6]]: { charId: NEC, skillIndex: 2, uniEquipId: null } } }];
-  const mh = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-  mh.toPrep(1);
-  mh.setStage('act2autochess_m04');
-  const m = mh.m, ps = mh.ps('p_0');
-  ps.initDiyStock?.(new Set());
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  const piece = ps.acquireChess(SLOT[6], { source: 'buy' });
-  assert.ok(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row: 9, col: 3 }, dir: 'RIGHT' }).ok, 'her piece on 9,3');
-  const spec = JSON.parse(JSON.stringify(buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent })));
+  const { m, ps } = pickField({ charId: NEC, skillIndex: 2, uniEquipId: null }, { tile: [9, 3] });
+  const spec = JSON.parse(JSON.stringify(specOf(m, ps)));
   spec.spawns = [];   // only the enemies the test makes
   spec.timeLimit = 900;
   const b = createBattleFromSpec(spec, m.ds);

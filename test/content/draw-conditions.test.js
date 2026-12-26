@@ -11,7 +11,7 @@
 // A record with such a text and no way here to set it off fails: add its trigger to RUN below.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeMatch, give, giveItem, legalTileFor } from '../match/harness.js';
+import { makeMatch, give, giveItem, legalTileFor, clearPieces } from '../match/harness.js';
 import { registryFor } from '../../server/match/effectsMeta.js';
 import { getData } from '../../server/data.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
@@ -50,8 +50,7 @@ function setup(data, season, seed, band = null) {
   h.toPrep(1, season === 'act3autochess' ? { band: 'band_amiya' } : undefined);   // 规程 drafts a 指令 first
   const m = h.m;
   const ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.offers.length = 0;
+  clearPieces(ps, { temp: true, recompute: false }); ps.offers.length = 0;
   ps.funds = 200; ps.layers = {}; ps.pendingFunds = 0; ps.shop.freeRefreshes = 0; ps.counters = {};
   ps.bandId = band;
   ps.recompute();

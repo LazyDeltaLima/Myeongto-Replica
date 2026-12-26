@@ -6,10 +6,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
-import { makeMatch, give } from '../match/harness.js';
+import { makeMatch, give, specOf, battleOf } from '../match/harness.js';
 import { placementContext, bandSkillTiles } from '../../public/js/ui/gameLogic.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
+import { createBattleFromSpec } from '../../server/sim/spec.js';
 import { BAND_MARK, BAND_CHEST } from '../../server/sim/content/bands/meta.js';
 import { tileKey, FIELD, fieldTile } from '../../server/match/board.js';
 import { validateClientResult } from '../../server/match/fields.js';
@@ -48,11 +48,8 @@ function refusedTile(m, ps, filter) {
 }
 
 /** The round's normal battle of the player through the real spec path (the spec JSON round trip as a browser gets it). */
-function specOf(m, ps) {
-  return buildBattleSpec({ ...m._normalOpts(ps), battleId: 'tl', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-}
-function battleOf(m, ps) {
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(specOf(m, ps))), m.ds);
+function startedBattle(m, ps) {
+  const b = battleOf(m, specOf(m, ps));
   b.start();
   return b;
 }
@@ -63,7 +60,7 @@ const run = (b, t = 200) => { while (!b.finished && b.time < t) b.step(); };
  * first tile change of that enemy (so a fear on the first change anywhere would land elsewhere).
  */
 function enteredTiles(m, ps) {
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   const bp = b.getPlayer('p_0');
   const board = new Map();
   for (let r = FIELD.r0; r <= FIELD.r1; r++) for (let c = FIELD.c0; c <= FIELD.c1; c++) {
@@ -184,13 +181,13 @@ test('溃心领域 in battle: each enemy whose tile first becomes the marked til
     b.on('statusApplied', (x) => { if (x.status === 'fear' && x.target.side === 'enemy') out.push({ id: x.target.id, at: Math.round(x.target.y) * COLS + Math.round(x.target.x), source: x.source ?? null, duration: x.duration }); });
     return out;
   };
-  const plain = battleOf(m, ps);
+  const plain = startedBattle(m, ps);
   const none = fears(plain);
   run(plain);
   assert.equal(none.length, 0, 'no fear without the mark');
 
   assert.deepEqual(use({ row: r, col: c }), OK);
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   const got = fears(b);
   const [fr, fc] = b.mapTile(b.getPlayer('p_0'), r, c);
   run(b);
@@ -203,7 +200,7 @@ test('溃心领域 in battle: each enemy whose tile first becomes the marked til
   }
 
   // an enemy that walks off the tile and back in is not feared again (the template's `triggered`)
-  const c2 = battleOf(m, ps);
+  const c2 = startedBattle(m, ps);
   const again = fears(c2);
   let e = null;
   while (!c2.finished && !(e = c2.enemies.find((x) => x.alive && !x.hidden && again.some((f) => f.id === x.id)))) c2.step();
@@ -255,7 +252,7 @@ test('宝藏探机 in battle: the chest stands on its tile; standing at the end 
   const id = ps.effects.find((e) => e.key === BAND_CHEST).id;
 
   // untouched: the battle ends with it standing
-  const a = battleOf(m, ps);
+  const a = startedBattle(m, ps);
   const chest = (b) => b.allyUnits.find((u) => u.mem?.bandChest === id);
   const ch = chest(a);
   const [fr, fc] = a.mapTile(a.getPlayer('p_0'), r, c);
@@ -271,7 +268,7 @@ test('宝藏探机 in battle: the chest stands on its tile; standing at the end 
   assert.equal(ps.effects.filter((e) => e.key === BAND_CHEST).length, 1, 'stays');
 
   // touched: a ground enemy within 0.5 of it
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   const cb = chest(b);
   let e = null;
   while (!b.finished && !(e = b.enemies.find((x) => x.alive && !x.hidden && !x.isFlying))) b.step();
@@ -296,7 +293,7 @@ test('宝藏探机: a flying enemy over the chest does not touch it', () => {
   const { m, ps, use } = setup({ band: 'band_treasure' });
   const [r, c] = tilesOf(m, ps, 'PASSABLE_AND_BUILDABLE')[0];
   assert.deepEqual(use({ row: r, col: c }), OK);
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   const cb = b.allyUnits.find((u) => u.mem?.bandChest);
   let e = null;
   while (!b.finished && !(e = b.enemies.find((x) => x.alive && !x.hidden))) b.step();

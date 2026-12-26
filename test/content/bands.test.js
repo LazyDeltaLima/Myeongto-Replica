@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, chessRec, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
-import { makeMatch, give, giveItem, DATA, legalTileFor } from '../match/harness.js';
+import { makeMatch, give, giveItem, DATA, legalTileFor, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
 import { hasBattlePart, amedicCharsFor, PRIO_BAND_REVIVE } from '../../server/sim/content/bands/battle.js';
 import { bandMetaHandler, duckReplace } from '../../server/sim/content/bands/meta.js';
@@ -29,8 +29,7 @@ function setup({ band, mode = 'solo', humans = 1, seed = 41, bands: perPlayer = 
   h.toPrep(1);
   const m = h.m;
   for (const ps of m.players.values()) {
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean), ...ps.temp.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.temp.fill(null); ps.offers.length = 0;
+    clearPieces(ps, { temp: true, recompute: false }); ps.offers.length = 0;
     ps.funds = 50; ps.layers = {}; ps.pendingFunds = 0; ps.shop.freeRefreshes = 0; ps.counters = {};
     ps.bandId = perPlayer ? perPlayer[ps.playerId] ?? null : null;
     ps.recompute();
@@ -588,14 +587,12 @@ test('克莱门莎 崇高牺牲: a <阿戈尔> operator knocked down ⇒ +its ti
 });
 
 test('克莱门莎 崇高牺牲 on the real match path (spec → createBattleFromSpec): the knock-out adds its tier to <阿戈尔> only while the bond is active', async () => {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const gains = (ids, band) => {
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5 }).start();
     h.toPrep(3);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const skip = new Set(); // no piece in front of another: no 阿戈尔 devour
     for (const id of ids) {
       const p = ps.acquireChess(id, { source: 'buy' });
@@ -605,8 +602,8 @@ test('克莱门莎 崇高牺牲 on the real match path (spec → createBattleFro
     }
     ps.bandId = band;
     ps.recompute();
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'b13', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     let started = false;
     b.on('battleStart', () => { started = true; });
     while (!started && b.time < 10) b.step();
@@ -699,22 +696,20 @@ test('桑葚 药枚实验 on the mirrored half: the raw field column, as the cli
 });
 
 test('桑葚 药枚实验 on the real match path (spec → createBattleFromSpec): a piece moved right of the holder after the start takes the shield chance from it', async () => {
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
   const run = (move) => {
     const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5 }).start();
     h.toPrep(3);
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     for (const [r, c] of [[10, 3], [11, 5]]) {
       const p = ps.acquireChess('chess_char_1_07_a', { source: 'buy' });
       assert.deepEqual(m.handle('p_0', { t: 'g.move', uid: p.uid, to: { area: 'board', row: r, col: c }, dir: 'RIGHT' }), OK);
     }
     ps.bandId = 'band_mberry';
     ps.recompute();
-    const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'b17', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-    const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+    const spec = specOf(m, ps);
+    const b = battleOf(m, spec);
     let started = false;
     b.on('battleStart', () => { started = true; });
     while (!started && b.time < 10) b.step();

@@ -11,7 +11,7 @@ import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { coverageOf } from '../../tools/season-coverage.mjs';
 import { AB_FLAG_STATUS } from '../../server/sim/content/garrisons/effects/events.js';
 import { DOLL_SWITCH } from '../../server/sim/professions.js';
-import { makeMatch, legalTileFor } from '../match/harness.js';
+import { makeMatch, legalTileFor, clearPieces } from '../match/harness.js';
 import { spawnWalker } from '../../server/sim/content/bonds/walker.js';
 
 const close = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${msg}: ${a} ≠ ${b}`);
@@ -530,8 +530,7 @@ test('莎草 (real match): each of her skill starts gives the summon on the tile
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_amiya' });
   const m = h.m, ps = h.ps('p_0'), ID = 'chess_char_2_04_a';
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const piece = ps.acquireChess(ID, { source: 'buy' });
   const [row, col] = legalTileFor(m, ps, ID, new Set());
   assert.equal(m.handle('p_0', { t: 'g.move', uid: piece.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }).ok, true);

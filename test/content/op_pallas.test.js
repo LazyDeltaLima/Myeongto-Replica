@@ -337,22 +337,11 @@ test('INS-Y 「可以额外部署在远程位」: the data carries it (hidden bu
 });
 
 test('帕拉斯 through the real match path (seats[].diy → Match board → battleInput → BattleSpec → createBattleFromSpec): her kit, S1 strikes twice', async () => {
-  const { makeMatch } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
-  const T6 = SLOT[6];
-  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T6]: { charId: PALLAS, skillIndex: 0, uniEquipId: null } } }];
-  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-  h.toPrep(1);
-  h.setStage('act2autochess_m04');
-  const m = h.m, ps = h.ps('p_0');
-  ps.initDiyStock?.(new Set());
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  const t = ps.acquireChess(T6, { source: 'buy' });
-  assert.ok(t, 'her piece');
-  assert.ok(m.handle('p_0', { t: 'g.move', uid: t.uid, to: { area: 'board', row: 9, col: 4 }, dir: 'RIGHT' }).ok, 'on the road, facing the spawn');
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const { specOf, battleOf } = await import('../match/harness.js');
+  const { pickField } = await import('../helpers/diyPickMatch.js');
+  const { m, ps } = pickField({ charId: PALLAS, skillIndex: 0, uniEquipId: null }, { tile: [9, 4] });
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   const dmg = [];
   b.on('damaged', (c) => { if (c.source?.def?.charId === PALLAS && c.dmg?.isSkill) dmg.push({ id: c.dmg.attackId, killed: !(c.target.hp > 0) }); });
   b.start();

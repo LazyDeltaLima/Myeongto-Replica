@@ -529,23 +529,11 @@ test('AMB-X “空瓶罐们”: every ground enemy of his range moves ×0.8 (sta
 });
 
 test('国度 through the real match path (seats[].diy → Match board → battleInput → BattleSpec → createBattleFromSpec): his kit, his attacks land on the wave (实质坍缩 ticks: the field tests above)', async () => {
-  const { makeMatch, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
-  const T5 = SLOT[5];
-  const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true, diy: { [T5]: { charId: DOM, skillIndex: 0, uniEquipId: null } } }];
-  const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 11 }).start();
-  h.toPrep(1);
-  h.setStage('act2autochess_m04');
-  const m = h.m, ps = h.ps('p_0');
-  ps.initDiyStock?.(new Set());
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
-  const t = ps.acquireChess(T5, { source: 'buy' });
-  assert.ok(t, 'the piece');
-  const [row, col] = legalTileFor(m, ps, T5, new Set());
-  assert.ok(m.handle('p_0', { t: 'g.move', uid: t.uid, to: { area: 'board', row, col }, dir: 'RIGHT' }).ok, 'on a legal tile');
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'lp', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const { legalTileFor, specOf, battleOf } = await import('../match/harness.js');
+  const { pickField } = await import('../helpers/diyPickMatch.js');
+  const { m, ps } = pickField({ charId: DOM, skillIndex: 0, uniEquipId: null }, { slot: SLOT[5], tile: (m, ps) => legalTileFor(m, ps, SLOT[5], new Set()) });
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   const hits = [];
   b.on('damaged', (c) => { if (c.source?.def?.charId === DOM && c.dmg?.isAttack) hits.push('attack'); });
   b.start();

@@ -891,14 +891,12 @@ test('coverage: every IN_BATTLE garrison id of a visible chess (and every id the
 });
 
 test('attrByBond on the real match path (spec → createBattleFromSpec): an in-battle 阿戈尔 gain leaves 水月\'s +ATK until it is knocked out and redeploys', async () => {
-  const { makeMatch, legalTileFor } = await import('../match/harness.js');
-  const { buildBattleSpec, createBattleFromSpec } = await import('../../server/sim/spec.js');
+  const { makeMatch, legalTileFor, clearPieces, specOf, battleOf } = await import('../match/harness.js');
   const seats = [{ seat: 0, playerId: 'p_0', name: 'P0', isBot: false, connected: true }];
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5 }).start();
   h.toPrep(3);
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const skip = new Set(); // no piece in front of another: no 阿戈尔 devour
   for (const id of ['chess_char_4_09_a', 'chess_char_1_04_a', 'chess_char_2_07_a']) {
     const p = ps.acquireChess(id, { source: 'buy' });
@@ -908,8 +906,8 @@ test('attrByBond on the real match path (spec → createBattleFromSpec): an in-b
   }
   ps.layers = { ...ps.layers, egirShip: 30 };
   ps.recompute();
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'abb', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   let started = false;
   b.on('battleStart', () => { started = true; });
   while (!started && b.time < 10) b.step();

@@ -6,9 +6,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
-import { makeMatch, give, legalTileFor } from '../match/harness.js';
+import { makeMatch, give, legalTileFor, specOf, battleOf } from '../match/harness.js';
 import { createRegistry } from '../../server/match/effectsMeta.js';
-import { buildBattleSpec, createBattleFromSpec } from '../../server/sim/spec.js';
 import { BAND_MARK } from '../../server/sim/content/bands/meta.js';
 import { bandBattleBuffs } from '../../server/sim/content/bands/battle.js';
 import { tileKey } from '../../server/match/board.js';
@@ -51,9 +50,9 @@ const items = Object.values(ACT3.items);
 const equipOf = (pred) => { const r = items.find((x) => x.itemType === 'EQUIP' && !x.isGolden && pred(x)); assert.ok(r, 'an item of the test'); return r.itemId ?? r.id; };
 
 /** The round's normal battle of the player, built through the real spec path and started. */
-function battleOf(m, ps) {
-  const spec = buildBattleSpec({ ...m._normalOpts(ps), battleId: 'mk', fieldId: 'n:p_0', kind: 'normal', content: m.battleContent });
-  const b = createBattleFromSpec(JSON.parse(JSON.stringify(spec)), m.ds);
+function startedBattle(m, ps) {
+  const spec = specOf(m, ps);
+  const b = battleOf(m, spec);
   b.start();
   return b;
 }
@@ -91,7 +90,7 @@ test('全场聚焦 (大嘴莫布): the operator fights its next battle as its el
   const u = ps.battleInput().units.find((x) => x.uid === p.uid);
   assert.equal(u.chessId, m.gd.goldenIdOf(id), 'the elite in battle');
   assert.equal(p.id, id, 'the piece itself stays normal');
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   assert.equal(unitOf(b, p.uid).defId, m.gd.goldenIdOf(id));
 
   const e = setup({ band: 'band_evolve' });
@@ -132,7 +131,7 @@ test('意志鼓舞 (百炼嘉维尔): knocked out at combat start and rebuilt on
   const { m, ps, use } = setup({ band: 'band_survive' });
   const p = onBoard(m, ps, firstOf((c) => c.tier === 2));
   assert.deepEqual(use({ uid: p.uid }), OK);
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   const u = unitOf(b, p.uid);
   // another revive (an item's, 埃芒加德's) takes none of the start knock-out (the client's reborn_mask)
   const other = [];
@@ -162,7 +161,7 @@ test('消解空间 (Misery): the first damage knocks the operator out and the ri
   const [lo, hi] = slotOf(left) < slotOf(right) ? [left, right] : [right, left];
   assert.deepEqual(use({ uid: p.uid }), OK);
   assert.equal(ps.battleInput().reserve.length, 2, 'the hand operators reach the battle');
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   const u = unitOf(b, p.uid);
   const tile = [u.tileR, u.tileC];
   b.emit('damaged', { target: u, amount: 1, type: 'true' });
@@ -176,7 +175,7 @@ test('消解空间 (Misery): the first damage knocks the operator out and the ri
   const e = setup({ band: 'band_breakaway' });
   const q = onBoard(e.m, e.ps, firstOf((c) => c.tier === 2));
   assert.deepEqual(e.use({ uid: q.uid }), OK);
-  const eb = battleOf(e.m, e.ps);
+  const eb = startedBattle(e.m, e.ps);
   const eu = unitOf(eb, q.uid);
   eb.emit('damaged', { target: eu, amount: 1, type: 'true' });
   assert.ok(eu.alive, 'no hand operator: nothing');
@@ -197,7 +196,7 @@ test('药枚实验 (桑葚): the marked operator gains shields on attacks only w
       give(m, ps, oid, 'board', far);
     }
     assert.deepEqual(use({ uid: p.uid }), OK);
-    const b = battleOf(m, ps);
+    const b = startedBattle(m, ps);
     const u = unitOf(b, p.uid);
     untilStarted(b, 0.2);
     let got = 0;
@@ -223,7 +222,7 @@ test('正直教官 (坚雷, R5): the operator\'s 特质 caps + 5 in its next bat
   const p = onBoard(m, ps, firstOf((c) => c.tier === 2));
   const o = onBoard(m, ps, firstOf((c) => c.tier === 3));
   assert.deepEqual(use({ uid: p.uid }), OK);
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   assert.equal(capOf(b, { unit: unitOf(b, p.uid), cap: 3 }), 8);
   assert.equal(capOf(b, { unit: unitOf(b, o.uid), cap: 3 }), 3, 'only the marked one');
 });
@@ -254,7 +253,7 @@ test('消解空间 (Misery) on a 乌萨斯 operator: its knock-out is its own �
   ps.recompute();
   assert.ok(ps.bonds.ursusShip?.active && ps.bonds.indomShip?.active, '乌萨斯 and 不屈 active');
   assert.deepEqual(use({ uid: p.uid }), OK);
-  const b = battleOf(m, ps);
+  const b = startedBattle(m, ps);
   let selfKills = 0, own = 0, revives = 0;
   b.on('death', (c) => { if (c.unit.uid === p.uid && c.reason === 'killed') { selfKills++; if (c.killer === c.unit) own++; } });
   b.on('deploy', (c) => { if (c.unit.uid === p.uid && selfKills > 0) revives++; });
@@ -289,7 +288,7 @@ for (const where of ['board', 'hand']) {
     const { m, ps, field, hand } = soldMarkSetup(where);
     assert.equal(ps.battleInput().bandMarks, undefined, 'no mark in the battle input');
     assert.equal(ps.battleInput().reserve, undefined, 'no 整备区 operator in the battle input');
-    const b = battleOf(m, ps);
+    const b = startedBattle(m, ps);
     untilStarted(b);
     for (const q of field) {
       const u = unitOf(b, q.uid);

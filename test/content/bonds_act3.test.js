@@ -8,7 +8,7 @@ import { DataSource, getDefaultSource } from '../../server/sim/simdata.js';
 import { ACT3, ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
 import { regulationBb, abnormalCount } from '../../server/sim/content/bonds/regulation.js';
 import { bondBb as coreBb } from '../../server/sim/content/bonds/core.js';
-import { makeMatch, legalTileFor } from '../match/harness.js';
+import { makeMatch, legalTileFor, clearPieces } from '../match/harness.js';
 import { PHASE } from '../../shared/constants.js';
 import { COLS } from '../../server/sim/constants.js';
 import { itemGrants } from '../../server/sim/content/items/battle.js';
@@ -414,8 +414,7 @@ test('规程 卡西米尔 6 (real match): the 整备区\'s 卡西米尔 ground o
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_amiya' });
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   ps.level = Math.max(ps.level, 6);
   const pool = Object.values(ACT3.chess).filter((c) => c.visible && !c.isGolden && c.bonds.includes('kazimierzShip'));
   const ground = pool.filter((c) => c.position === 'MELEE');
@@ -619,8 +618,7 @@ test('歌蕾蒂娅\'s 阿戈尔 6 (real match): the 整备区\'s 阿戈尔 of an
   h.toPrep(3, { band: 'band_egir' });
   const m = h.m, ps = h.ps('p_0');
   assert.equal(ps.bandId, 'band_egir');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   ps.level = Math.max(ps.level, 6);
   const pool = Object.values(ACT3.chess).filter((c) => c.visible && !c.isGolden && c.bonds.includes('egirShip'));
   const onBoard = pool.slice(0, 6);
@@ -759,8 +757,7 @@ test('规程 临时层数 (real match): the battle\'s 乌萨斯 temp layers laps
     const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data: ACT3_ON_BASE_FIELD, season: 'act3autochess' }).start();
     h.toPrep(3, { band: 'band_amiya' });
     const m = h.m, ps = h.ps('p_0');
-    for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-    ps.board.clear(); ps.hand.fill(null); ps.recompute();
+    clearPieces(ps);
     const ursus = Object.values(ACT3.chess).filter((c) => c.visible && !c.isGolden && c.bonds.includes('ursusShip') && !TRAITS[c.chessId]);
     const lineup = [trait ?? ursus[2].chessId, ursus[0].chessId, ursus[1].chessId];
     const used = new Set();
@@ -1123,8 +1120,7 @@ test('规程 莱塔尼亚 (real match): the round\'s knocked-down enemies bring 
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_amiya' });
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   const pool = Object.values(ACT3.chess).filter((c) => c.visible && !c.isGolden && c.bonds.includes('lethaniaShip'));
   const used = new Set();
   for (const c of pool.slice(0, 3)) {
@@ -1304,8 +1300,7 @@ test('规程 谢拉格 6 (real match): six 谢拉格 operators of a 耶拉 holde
   const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seats, seed: 5, data, season: 'act3autochess' }).start();
   h.toPrep(3, { band: 'band_kjerag2' });
   const m = h.m, ps = h.ps('p_0');
-  for (const p of [...ps.board.values(), ...ps.hand.filter(Boolean)]) if (p.kind === 'chess') ps.returnCopies(p);
-  ps.board.clear(); ps.hand.fill(null); ps.recompute();
+  clearPieces(ps);
   ps.level = Math.max(ps.level, 6);
   const pool = Object.values(ACT3.chess).filter((c) => c.visible && !c.isGolden && c.bonds.includes('kjeragShip'));
   const used = new Set();
