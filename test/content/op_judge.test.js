@@ -7,25 +7,17 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { CHESS, BACKUPS, SLOT, dummy, label, done, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const JUDGE = 'char_4065_judge';
-const FORMS = BACKUPS.units[JUDGE].forms;
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const UNYX = 'uniequip_002_judge', UNYY = 'uniequip_003_judge';
 const S1 = 'skchr_judge_1', S2 = 'skchr_judge_2', S3 = 'skchr_judge_3';
 const BARRIER = 'talent:judge:barrier';
-const formOf = (tier, elite) => FORMS[elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0'];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, skillOf, modOf } = formReaders(JUDGE);
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }), enemy_frail: dummy('enemy_frail', { hp: 10 }),
 };
@@ -33,7 +25,6 @@ const ALLIES = { t_mate: chessRec({ id: 't_mate', skill: null, stats: { maxHp: 1
   t_medic: chessRec({ id: 't_medic', profession: 'MEDIC', skill: null, stats: { maxHp: 10000, atk: 500, def: 0, blockCnt: 0 } }) };
 /** Every 自选 form: [tier, elite, module]. */
 const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => [null, UNYX, UNYY].map((m) => [t, true, m]))];
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 /** A battle with 斥罪 as uid 1 at (row, col) facing RIGHT, plus `others`. */
 function field({ tier = 5, elite = false, mod = null, skill = 2, row = 10, col = 5, others = [], seed = 5, setup = null } = {}) {
@@ -54,10 +45,6 @@ function killOne(h, u) {
   const e = h.spawn('enemy_frail', { pos: [12, 9] });
   h.b.dealDamage(u, e, { amount: 1e6, type: 'true' });
   assert.ok(!e.alive, 'knocked out');
-}
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 
 test('斥罪 in every 自选 form: her operator kit (all three skills authored), the form\'s stats + module attributes, 1-1 range, blocks 3, melee ground-only, 叙拉古, no 特质; 不屈者: no heal from others; S2 / S3 on the official 重装 row TAKE_DAMAGE', () => {
@@ -84,7 +71,7 @@ test('斥罪 in every 自选 form: her operator kit (all three skills authored),
     }
   }
   // zh_CN numbers (full potential): E2 Lv1 2960 / 711 / 474, E2 Lv60 3686 / 839 / 568; UNY-X +150/+35/+15 → +300/+50/+33, UNY-Y +60/+48 → +85/+70
-  assert.deepEqual([FORMS['2/1/4/0'].stats.maxHp, FORMS['2/1/4/0'].stats.atk, FORMS['2/60/7/1'].stats.maxHp, FORMS['2/60/7/1'].stats.atk], [2960, 711, 3686, 839]);
+  assert.deepEqual([formOf(5, false).stats.maxHp, formOf(5, false).stats.atk, formOf(5, true).stats.maxHp, formOf(5, true).stats.atk], [2960, 711, 3686, 839]);
   assert.deepEqual([modOf(5, UNYX).attr, modOf(6, UNYX).attr, modOf(5, UNYY).attr, modOf(6, UNYY).attr],
     [{ maxHp: 150, atk: 35, def: 15 }, { maxHp: 300, atk: 50, def: 33 }, { atk: 60, def: 48 }, { atk: 85, def: 70 }]);
 });

@@ -7,25 +7,17 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, checkInvariants } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { summonTiles } from '../../server/sim/content/kits/shared/tier1.js';
+import { CHESS, BACKUPS, SLOT, statusOf, dummy, done, label, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const W = 'char_113_cqbw';
 const MINE = 'token_10008_cqbw_box';
-const FORMS = BACKUPS.units[W].forms;
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const X = 'uniequip_002_cqbw', Y = 'uniequip_003_cqbw';
 const S1 = 'skchr_cqbw_1', S2 = 'skchr_cqbw_2', S3 = 'skchr_cqbw_3';
-const statusOf = (tier, elite) => (elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0');
-const formOf = (tier, elite) => FORMS[statusOf(tier, elite)];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, skillOf, modOf } = formReaders(W);
 /** The mine's variant of a form with the pick's skill / module (getDiyToken). */
 const mineOf = (tier, elite, mod) => {
   let v = BACKUPS.tokens[MINE].variants[`${W}@${statusOf(tier, elite)}`];
@@ -34,7 +26,6 @@ const mineOf = (tier, elite, mod) => {
   return v;
 };
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }), enemy_def: dummy('enemy_def', { def: 300 }),
   enemy_weak: dummy('enemy_weak', { hp: 100 }),
@@ -59,11 +50,6 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
 const from = (h, src) => h.hooksOf('damaged').filter((c) => c.source === src);
 const on = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 const minesOf = (h, u) => h.b.allyUnits.filter((t) => t.kind === 'token' && t.defId === MINE && t.ownerUnit === u);
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 test('W in every 自选 form: her kit (all three skills authored), the form\'s stats + module attributes, 3-10, ranged physical 炮手 (splash 1.0), hits air, blocks 1, ground-targetable, the data triggers; offered as a pick', () => {
   assert.equal(typeof KITS[W], 'function');
@@ -83,7 +69,7 @@ test('W in every 自选 form: her kit (all three skills authored), the form\'s s
     }
   }
   assert.deepEqual(formOf(6, true).skills.map((s) => [s.skillType, s.trigger.rule]), [['MANUAL', 'DEFAULT'], ['AUTO', 'DEFAULT'], ['MANUAL', 'DEFAULT']]);
-  assert.deepEqual([FORMS['2/1/4/0'].stats.maxHp, FORMS['2/1/4/0'].stats.atk, FORMS['2/60/7/1'].stats.maxHp, FORMS['2/60/7/1'].stats.atk], [1284, 746, 1497, 879]);
+  assert.deepEqual([formOf(5, false).stats.maxHp, formOf(5, false).stats.atk, formOf(5, true).stats.maxHp, formOf(5, true).stats.atk], [1284, 746, 1497, 879]);
   assert.deepEqual([modOf(5, X).attr, modOf(6, X).attr, modOf(5, Y).attr, modOf(6, Y).attr], [{ maxHp: 130, atk: 54 }, { maxHp: 210, atk: 78 }, { maxHp: 160, atk: 45 }, { maxHp: 200, atk: 85 }]);
   const data = { chess: CHESS, backups: BACKUPS };
   assert.ok(KITTED_CHARS.includes(W) && [5, 6].every((t) => diyPool(t, { data, kitted: KITTED_CHARS }).includes(W)));

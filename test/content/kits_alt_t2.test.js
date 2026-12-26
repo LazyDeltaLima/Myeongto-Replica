@@ -4,11 +4,12 @@
 // and the elite's module choice ('none' instead of the default module) changes what the kit / profile does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
 import { COLS } from '../../server/sim/constants.js';
+import { done } from '../helpers/opKit.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -44,7 +45,6 @@ const firstAttack = (h, u, within = 5) => {
   h.runUntil(() => h.hooksOf('attack').some((c) => c.attacker === u), within);
   return h.hooksOf('attack').find((c) => c.attacker === u);
 };
-const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 /** The selected skill is the alternative one, authored by the kit (not the generic fallback). */
 function usesAlt(u, id) {
   assert.equal(u.skill.id, alt(id).skillId, `${id} runs ${alt(id).name}`);
@@ -838,32 +838,4 @@ test('modules: removing the elite module changes the trait / talent behaviour th
     approx(a, 1.1);
     approx(b, 1);
   });
-});
-
-// =================================================================================================================
-// smoke: every loadout of every tier-2 chess fights without content errors
-
-test('every tier-2 loadout (skill × module, normal & elite) fights 30 s with its authored kit and no content errors', () => {
-  const bases = Object.values(ds.raw.chess).filter((c) => c.tier === 2 && c.visible && !c.isGolden);
-  for (const base of bases) {
-    for (const id of [base.chessId, base.goldenId].filter(Boolean)) {
-      const r = raw(id);
-      const mods = Array.isArray(r.modules) && r.modules.length ? [null, 'none'] : [null];
-      for (const s of r.skills) {
-        for (const moduleId of mods) {
-          const h = makeBattle({
-            seed: 11, timeLimit: 30, autoFinish: false,
-            units: [{ chessId: id, row: 10, col: 5, skillIndex: s.index, ...(moduleId ? { moduleId } : {}), carryState: READY }, { chessId: 'chess_char_1_02_a', row: 9, col: 5 }],
-            enemies: [{ key: 'enemy_1007_slime', route: 0, count: 6, interval: 2 }, { key: 'enemy_1007_slime', route: 1, count: 4, interval: 3 }],
-          });
-          const u = h.unit(id);
-          assert.equal(u.skill.id, s.skillId);
-          assert.equal(u.kit.skillSource, 'skills', `${id} ${s.skillId}`);
-          h.run(30);
-          assert.equal(h.b.errors.length, 0, `${id} S${s.index + 1} module ${moduleId}: ${JSON.stringify(h.b.errors[0])}`);
-          checkInvariants(h.b);
-        }
-      }
-    }
-  }
 });

@@ -7,33 +7,25 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks, diyRecord } from '../../shared/diy.js';
 import { STONE } from '../../server/sim/content/kits/ops/op-wang.js';
 import { getData } from '../../server/data.js';
 import { GameData } from '../../server/match/gamedata.js';
 import { diyGameData } from '../../server/match/player/diy.js';
+import { CHESS, BACKUPS, SLOT, statusOf, dummy, done, label, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const WANG = 'char_2027_wang';
-const FORMS = BACKUPS.units[WANG].forms;
 const TOKREC = BACKUPS.tokens[STONE];
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const X = 'uniequip_002_wang';
-const statusOf = (tier, elite) => (elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0');
-const formOf = (tier, elite) => FORMS[statusOf(tier, elite)];
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, modOf } = formReaders(WANG);
 const tokOf = (tier, elite, skill, mod) => {
   let v = TOKREC.variants[`${WANG}@${statusOf(tier, elite)}`];
   if (v.bySkill?.[skill]) v = { ...v, ...v.bySkill[skill] };
   if (mod && v.byModule?.[mod]) v = { ...v, ...v.byModule[mod] };
   return v;
 };
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'),
   enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
@@ -56,11 +48,6 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 12, col =
   const u = h.unit(1);
   return { h, u, st: h.b.allyUnits.filter((a) => a.kind === 'token' && a.defId === STONE) };
 }
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 test('望 in every 自选 form: her kit, stats + module attributes, 3-3, blocks 1, ranged physical hitting air, ground-targetable, 炎, no 特质; S1 / S2 SP_FULL, S3 the data\'s DEFAULT on its rangeId; her 棋子: untargetable, no attack, the variant\'s cost / redeploy time and skill', () => {
   assert.equal(typeof KITS[WANG], 'function');

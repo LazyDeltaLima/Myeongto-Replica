@@ -7,28 +7,20 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { BOND, MEANS_KEY, meansKeyOf, MEANS_SLUG_KEY, STREET_KEY, UNDEAD_KEY, RETURN_GUARD, RETURN_GUARD_KEY } from '../../server/sim/content/kits/ops/op-demetr.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
+import { CHESS, BACKUPS, SLOT, dummy, atkHits, done, label, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const DEMETR = 'char_4037_demetr';
-const FORMS = BACKUPS.units[DEMETR].forms;
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const FGTY = 'uniequip_002_demetr';
 const S1 = 'skchr_demetr_1', S2 = 'skchr_demetr_2', S3 = 'skchr_demetr_3';
 /** Past the clip of FlyToTarget: he moves as its wait for an OnAttack runs out (skills.js castTiming). */
 const land = (h, u) => h.run(u.skill.castTiming().action + 0.04);
-const formOf = (tier, elite) => FORMS[elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0'];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, skillOf, modOf } = formReaders(DEMETR);
 const talentOf = (u, i) => u.def.raw.talents.find((t) => t.index === i)?.bb ?? {};
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_armor: dummy('enemy_armor', { def: 1000 }), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
   enemy_elite: dummy('enemy_elite', { rank: 'ELITE' }), enemy_hit: dummy('enemy_hit', { atk: 3000, bat: 1 }),
@@ -45,16 +37,10 @@ function field({ tier = 5, elite = false, mod = null, skill = 2, row = 10, col =
   h.step();
   return { h, u: h.unit(1) };
 }
-const atkHits = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
 const moves = (h, u) => h.hooksOf('deploy').filter((c) => c.unit === u && c.move);
 const bondOf = (h) => h.b.allyUnits.find((a) => a.kind === 'token' && a.defId === BOND && a.alive) ?? null;
 const noSp = (h, u) => h.b.addBuff(u, { key: 'test:noSp', flags: { noSp: true } });   // 阻回: the MANUAL skill stays off
 const meansOf = (e) => e.findBuff(MEANS_KEY)?.data?.stacks ?? 0;
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 test('贝洛内 in every 自选 form: his operator kit (all three skills authored), the form\'s stats + module attributes, 1-1, blocks 1, melee ground-only, 0.78 s, 叙拉古, no 特质', () => {
   assert.equal(typeof KITS[DEMETR], 'function');
@@ -73,7 +59,7 @@ test('贝洛内 in every 自选 form: his operator kit (all three skills authore
     }
   }
   // full potential: E2 Lv1 2152 / 514 / 298, E2 Lv60 2466 / 590 / 336; FGT-Y +140 / +50 → +230 / +80
-  assert.deepEqual([FORMS['2/1/4/0'].stats.maxHp, FORMS['2/1/4/0'].stats.atk, FORMS['2/60/7/1'].stats.maxHp, FORMS['2/60/7/1'].stats.atk], [2152, 514, 2466, 590]);
+  assert.deepEqual([formOf(5, false).stats.maxHp, formOf(5, false).stats.atk, formOf(5, true).stats.maxHp, formOf(5, true).stats.atk], [2152, 514, 2466, 590]);
   assert.deepEqual([modOf(5, FGTY).attr, modOf(6, FGTY).attr], [{ maxHp: 140, atk: 50 }, { maxHp: 230, atk: 80 }]);
 });
 

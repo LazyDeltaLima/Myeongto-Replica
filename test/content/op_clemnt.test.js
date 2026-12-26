@@ -5,6 +5,7 @@ import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battl
 import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { performAttack, effectiveProfile } from '../../server/sim/ai.js';
+import { statusOf } from '../helpers/opKit.js';
 const C = 'char_4231_clemnt';
 const data = Object.fromEntries(['chess', 'backups'].map((f) => [f, JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url)))]));
 const approx = (a, b, label = '') => assert.ok(Math.abs(a - b) < 1e-5 * Math.max(1, Math.abs(b)), `${label}: ${a} != ${b}`);
@@ -53,7 +54,7 @@ test('克莱门莎 is selectable with authored skills in both slots, every form 
       assert.ok(u.def.bonds.includes('egirShip'));
       // the client's basic strategy (docs/rules/sim.md 「스킬 범위 발동」): S2 / S3 check their own rangeId for an enemy
       assert.equal(u.skill.rule, 'DEFAULT');
-      const sk = data.backups.units[C].forms[elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0'].skills[skill];
+      const sk = data.backups.units[C].forms[statusOf(tier, elite)].skills[skill];
       assert.deepEqual(u.skill.triggerGrid, skill ? sk.rangeGrid : null);
       done(h);
     }

@@ -5,13 +5,14 @@ import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battl
 import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
+import { formReaders } from '../helpers/opKit.js';
 const C = 'char_4247_oxi';
 const data = Object.fromEntries(['chess', 'backups'].map((f) => [f, JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url)))]));
 const approx = (a, b, label = '') => assert.ok(Math.abs(a - b) < 1e-5 * Math.max(1, Math.abs(b)), `${label}: ${a} != ${b}`);
 const enemy = (key, opts = {}) => enemyRec({ key, hp: 1e8, atk: 0, speed: 0, ...opts });
 const defs = { enemies: { dummy: enemy('dummy'), fly: enemy('fly', { motion: 'FLY' }), walker: enemy('walker', { speed: 1 }),
   hitter: enemy('hitter', { atk: 500, bat: 1, range: 0 }), archer: enemy('archer', { atk: 500, bat: 1, range: 3, dmgType: 'arts' }) } };
-const formOf = (tier, elite) => data.backups.units[C].forms[elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0'];
+const { formOf } = formReaders(C);
 function field({ tier = 6, elite = true, skill = 0, potential = 6, dir = 'RIGHT', row = 10, col = 3, flags = {} } = {}) {
   const h = makeBattle({ seed: 31, autoFinish: false, timeLimit: 300, defs, flags,
     hooks: ['damaged', 'attack', 'elementBurst', 'skillStart', 'heal'], captureNoisy: true,

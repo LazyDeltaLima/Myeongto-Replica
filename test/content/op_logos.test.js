@@ -8,36 +8,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
+import { makeBattle, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { REACH } from '../../server/sim/projectiles.js';
+import { CHESS, BACKUPS, SLOT, dummy, label, atkHits, done, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const LOGOS = 'char_4133_logos';
-const FORMS = BACKUPS.units[LOGOS].forms;
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const CCRD = 'uniequip_002_logos', CCRY = 'uniequip_003_logos';
 const S1 = 'skchr_logos_1', S2 = 'skchr_logos_2', S3 = 'skchr_logos_3';
-const formOf = (tier, elite) => FORMS[elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0'];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, skillOf, modOf } = formReaders(LOGOS);
 /** The talent bb of a form with a module's changes (stage 2+ rewrites 语汇演化). */
 const talentOf = (tier, elite, mod, i) => {
   const m = elite ? modOf(tier, mod) : null;
   return m?.talentChanges.find((t) => t.talentIndex === i)?.bb ?? formOf(tier, elite).talents.find((t) => t.index === i).bb;
 };
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }), enemy_elite: dummy('enemy_elite', { rank: 'ELITE' }),
   enemy_boss: dummy('enemy_boss', { rank: 'BOSS' }), enemy_low: dummy('enemy_low', { hp: 300 }),
   enemy_gun: dummy('enemy_gun', { atk: 100, range: 3, bat: 1, applyWay: 'RANGED' }),
 };
 const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => [null, CCRD, CCRY].map((m) => [t, true, m]))];
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 /** A battle with 逻各斯 as uid 1 at (row, col) facing RIGHT. */
 function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 5, others = [], seed = 5, setup } = {}) {
@@ -49,12 +41,7 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
   h.step();
   return { h, u: h.unit(1) };
 }
-const atkHits = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
 const tagged = (h, u, tag) => h.hooksOf('damaged').filter((c) => c.source === u && (c.dmg?.tags || []).includes(tag));
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
 /** Start the skill now (SP filled, no enemy needed) — through its begin clip (skills.js _beginCast). */
 function cast(h, u) { u.skill.gainSp(999); assert.ok(castNow(u.skill, 'test')); h.runUntil(() => !u.skill._begin && !u.skill._spell, 2); }
 
@@ -76,7 +63,7 @@ test('逻各斯 in every 自选 form: his operator kit (all three skills authore
   }
   // the numbers of the forms (zh_CN, full potential): E2 Lv1 1297 / 583, E2 Lv60 1540 / 659; CCR-Δ +100 / +36 → +170 / +67 HP / ATK,
   // CCR-Y +35 / +5 → +60 / +5 ATK / RES
-  assert.deepEqual([FORMS['2/1/4/0'].stats.maxHp, FORMS['2/1/4/0'].stats.atk, FORMS['2/60/7/1'].stats.maxHp, FORMS['2/60/7/1'].stats.atk], [1297, 583, 1540, 659]);
+  assert.deepEqual([formOf(5, false).stats.maxHp, formOf(5, false).stats.atk, formOf(5, true).stats.maxHp, formOf(5, true).stats.atk], [1297, 583, 1540, 659]);
   assert.deepEqual([modOf(5, CCRD).attr, modOf(6, CCRD).attr, modOf(5, CCRY).attr, modOf(6, CCRY).attr], [{ maxHp: 100, atk: 36 }, { maxHp: 170, atk: 67 }, { atk: 35, res: 5 }, { atk: 60, res: 5 }]);
 });
 

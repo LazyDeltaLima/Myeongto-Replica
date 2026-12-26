@@ -4,14 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, begun, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { S1_BEGIN } from '../../server/sim/content/kits/ops/op-turdus.js';
 
 const A = 'chess_char_3_03_a', B = 'chess_char_3_03_b';
 const FORMS = [A, B];
 const S1 = 'skchr_turdus_1', S2 = 'skchr_turdus_2';
 const YAK = 'chess_char_1_02_a';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const healsBy = (h, u) => h.hooksOf('heal').filter((c) => c.source === u && !c.opts?.regen);
 const uids = (g) => g.map((c) => c.target.uid);

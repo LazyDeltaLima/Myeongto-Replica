@@ -8,7 +8,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
+import { makeBattle, castNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { opShot } from '../../server/sim/ai.js';
@@ -16,21 +16,14 @@ import { unitInfo } from '../../server/sim/snapshot.js';
 import { shotKeyOf, shotFlightOf } from '../../public/js/render/fx/projectiles.js';
 import { shotEnds } from '../../shared/shotFlight.js';
 import { createFxLayer } from '../../public/js/render/fxgame.js';
+import { CHESS, BACKUPS, SLOT, statusOf, dummy, done, label, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const SNOW = 'char_4055_bgsnow';
 const TOK = 'token_10026_bgsnow_subbow';
-const FORMS = BACKUPS.units[SNOW].forms;
 const TOKREC = BACKUPS.tokens[TOK];
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const Y = 'uniequip_002_bgsnow', X = 'uniequip_003_bgsnow';
 const S1 = 'skchr_bgsnow_1', S2 = 'skchr_bgsnow_2', S3 = 'skchr_bgsnow_3';
-const statusOf = (tier, elite) => (elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0');
-const formOf = (tier, elite) => FORMS[statusOf(tier, elite)];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, skillOf, modOf } = formReaders(SNOW);
 /** The typewriter's variant of a form, with the pick's skill / module (getDiyToken). */
 const tokOf = (tier, elite, skill, mod) => {
   let v = TOKREC.variants[`${SNOW}@${statusOf(tier, elite)}`];
@@ -39,7 +32,6 @@ const tokOf = (tier, elite, skill, mod) => {
   return v;
 };
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = { enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }) };
 const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => [null, Y, X].map((m) => [t, true, m]))];
 
@@ -56,11 +48,6 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, tok = null, tok
   return { h, u: h.unit(1), t: h.b.allyUnits.find((a) => a.kind === 'token' && a.defId === TOK) ?? null };
 }
 const from = (h, src) => h.hooksOf('damaged').filter((c) => c.source === src);
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 test('鸿雪 in every 自选 form: her kit, the form\'s stats + module attributes, 3-6, ranged physical, hits air, blocks 1, ground-targetable, the data triggers; offered as a pick', () => {
   assert.equal(typeof KITS[SNOW], 'function');

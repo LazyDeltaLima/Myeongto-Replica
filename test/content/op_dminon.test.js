@@ -8,38 +8,29 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
 import {
   COLLAPSE, BOUNDARY_TAG, SPREAD_TAG, KO_DELAY, haltKey, guardKey, ambxKey,
 } from '../../server/sim/content/kits/ops/op-dminon.js';
+import { CHESS, BACKUPS, SLOT, dummy, label, atkHits, done, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const DOM = 'char_4246_dminon';
-const FORMS = BACKUPS.units[DOM].forms;
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const AX = 'uniequip_002_dminon';
 const S1 = 'skchr_dminon_1', S2 = 'skchr_dminon_2', S3 = 'skchr_dminon_3';
-const formOf = (tier, elite) => FORMS[elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0'];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, skillOf, modOf } = formReaders(DOM);
 /** 实质坍缩 of a form: the module's change at stage 3, else the form's own. */
 const collapseOf = (tier, elite, mod) => (elite && mod && tier === 6
   ? modOf(6, mod).talentChanges.find((t) => t.talentIndex === 0).bb : formOf(tier, elite).talents.find((t) => t.index === 0).bb);
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
   enemy_hitter: dummy('enemy_hitter', { atk: 200, range: 1.5, bat: 0.5 }),
   enemy_walkslow: enemyRec({ key: 'enemy_walkslow', hp: 1e9, speed: 1, mass: 0 }),
 };
 const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => [null, AX].map((m) => [t, true, m]))];
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 const tileKey = (r, c) => r * COLS + c;
 
 /** 国度 as uid 1 at (row, col) facing RIGHT, plus `others`. */
@@ -54,12 +45,7 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
 }
 /** A second 国度 (another slot) of the same player. */
 const second = (o) => ({ uid: 2, diy: { slot: SLOT[o.tier], charId: DOM, skillIndex: o.skill ?? 0, uniEquipId: o.mod ?? null }, elite: !!o.elite, row: o.row, col: o.col });
-const atkHits = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
 const tagged = (h, u, tag) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.tags?.includes(tag));
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
 /** Keep a unit from casting (no SP). */
 function noSkill(h, u) {
   u.skill.charges = 0; u.skill.sp = 0;

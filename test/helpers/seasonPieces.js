@@ -4,7 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { getData } from '../../server/data.js';
-import { makeBattle, enemyRec, checkInvariants, castNow, spellNow } from './battleHarness.js';
+import { makeBattle, castNow, spellNow } from './battleHarness.js';
+import { dummy } from './opKit.js';
 import { legalTileFor, makeMatch, clearPieces, specOf, battleOf } from '../match/harness.js';
 import { composeUnitRecord, unitForm } from '../../shared/standIn.js';
 
@@ -23,6 +24,10 @@ export const ACT3_ON_BASE_FIELD = Object.freeze({
   config: { ...ACT3.config, modes: BASE.config.modes },
   stages: BASE.stages, waves: BASE.waves, enemies: BASE.enemies, bosses: BASE.bosses, factions: BASE.factions,
 });
+
+/** Skill `sk` of the season's chess `id`, and its blackboard. */
+export const rec = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);
+export const bbOf = (id, sk) => rec(id, sk).bb;
 
 /** The piece's record with its skill `i` selected (the tables will name one; a kit writes both); `pre_<codename>_a|b`: preTableRec. */
 export function pieceRec(id, i = 1) {
@@ -55,7 +60,6 @@ export function preTableRec(code, { elite = false, skill = 1 } = {}) {
   return rec;
 }
 
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 export const ENEMIES = Object.freeze({
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }), enemy_heavy: dummy('enemy_heavy', { mass: 3 }),
   enemy_light: dummy('enemy_light', { mass: 1 }), enemy_biter: dummy('enemy_biter', { atk: 400, range: 1.2, bat: 1 }),
@@ -80,10 +84,7 @@ export function field(id, { skill = 1, row = 10, col = 4, dir, others = [], more
   return { h, u: h.unit(1) };
 }
 
-export function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
+export { done } from './opKit.js';
 
 /** The skill's SP full (a charge skill: one charge more). */
 // (forced past an instant cast's hold — skills.js _spHeld drops an unforced gift there —, not past a running timed skill)

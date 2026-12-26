@@ -6,12 +6,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { SLOT, dummy, atkHits, done } from '../helpers/opKit.js';
 
 const ASC = 'char_4132_ascln';
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const AY = 'uniequip_003_ascln';
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }), enemy_weak: dummy('enemy_weak', { hp: 10 }),
   enemy_hitter: dummy('enemy_hitter', { atk: 200, range: 1.5, bat: 0.5 }),
@@ -27,11 +26,6 @@ function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col =
   });
   h.step();
   return { h, u: h.unit(1) };
-}
-const atkHits = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 /** Keep her from casting (no SP). */
 function noSkill(h, u) {

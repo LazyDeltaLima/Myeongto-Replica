@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch, pieceRec } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
 
 const A = 'chess_char_1_14_a', B = 'chess_char_1_14_b';
 const FORMS = [A, B];

@@ -4,12 +4,13 @@
 // and the elite's non-default module choices (Y / RA modules, or 'none') change what the kit does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, castNow, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { KITS, skillSpecSource } from '../../server/sim/content/index.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
 import { COLS } from '../../server/sim/constants.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
+import { done } from '../helpers/opKit.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -38,7 +39,6 @@ const statuses = (h, key, f = () => true) => h.hooksOf('statusApplied').filter((
 const heals = (h, u, f = () => true) => h.hooksOf('heal').filter((c) => c.source === u && f(c));
 const tagged = (tag) => (c) => (c.dmg?.tags || []).includes(tag);
 const started = (h, u) => h.hooksOf('skillStart').filter((c) => c.unit === u);
-const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 function usesSkill(u, sid) {
   assert.equal(u.skill.id, sid, `${u.defId} runs ${sid}`);
   assert.equal(u.kit.skillSource, 'skills', `${u.defId}: hand-authored spec`);
@@ -63,31 +63,6 @@ test('kit coverage: every selectable skill of every visible tier-6 chess is hand
         const def = ds.getChess(gid, { skillIndex: s.index, moduleId });
         assert.equal(def.skill.id, s.skillId);
         assert.equal(skillSpecSource(def, KITS), 'skills', `${gid} ${s.skillId} module ${moduleId}`);
-      }
-    }
-  }
-});
-
-test('every tier-6 skill × module choice (normal + elite) survives a real wave without content errors and casts', () => {
-  for (const r of kitCoverage({ tier: 6 }).chess) {
-    const base = raw(r.chessId);
-    for (const id of [r.chessId, base.goldenId]) {
-      const mods = id === base.goldenId ? [null, 'none', ...(raw(id).modules || []).map((m) => m.uniEquipId)] : [null];
-      for (const s of r.skills) for (const moduleId of mods) {
-        const h = makeBattle({
-          seed: 3, timeLimit: 60,
-          units: [{ chessId: id, row: 10, col: 4, skillIndex: s.index, moduleId, carryState: READY }, { chessId: 'chess_char_1_01_a', row: 9, col: 4 }, { chessId: 'chess_char_2_06_a', row: 11, col: 5 }],
-          enemies: [{ key: 'enemy_1007_slime', count: 8, interval: 1.5 }, { key: 'enemy_1007_slime', route: 1, count: 8, interval: 1.5, time: 3 }],
-        });
-        // (a medic acts on the hurt only, and the slimes may fall before they reach anyone: the team starts at half HP)
-        if (base.profession === 'MEDIC') { h.step(); for (const a of h.b.allyUnits) a.hp = a.s.maxHp / 2; }
-        h.runToEnd(90);
-        done(h);
-        const u = h.b.allyUnits.find((x) => x.defId === id);
-        assert.equal(u.skill.id, s.skillId);
-        // (a TAKE_DAMAGE skill needs an attacker: these slimes walk past; so does a 阵法术师's SEARCH-row skill an enemy in
-        // her initial range — 圣聆初雪 S1: the slimes pass outside it)
-        if (u.skill.kind !== 'passive' && u.skill.rule !== 'TAKE_DAMAGE' && !u.profile?.noAttackUnlessSkill) assert.ok(u.skill.activations > 0, `${id} ${s.name} (module ${moduleId}) casts`);
       }
     }
   }

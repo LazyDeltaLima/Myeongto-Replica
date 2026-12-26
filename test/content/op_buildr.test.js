@@ -2,16 +2,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, fill, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, fill, realMatch, rec } from '../helpers/seasonPieces.js';
+import { block } from '../helpers/opKit.js';
 
 const A = 'chess_char_3_26_a', B = 'chess_char_3_26_b';
 const FORMS = [A, B];
 const S1 = 'skcom_charge_cost[3]', S2 = 'skchr_buildr_2';
-const rec = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const dp = (h, u) => h.b.getPlayer(u.ownerId).dp;
 const FRONT = [10, 5];
-function block(h, u, e) { e.blockedBy = u; u.blocking.push(e); h.step(); }
 
 test('S1: +cost DP as soon as its SP is full, by itself, no enemy needed', () => {
   for (const id of FORMS) {

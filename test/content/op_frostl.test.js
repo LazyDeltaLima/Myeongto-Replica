@@ -2,14 +2,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, rec } from '../helpers/seasonPieces.js';
 import { COLS } from '../../server/sim/constants.js';
 import { attackRangeGrid, loadoutRecord, resolveRecordLoadout } from '../../shared/loadoutRecord.js';
 
 const A = 'chess_char_1_13_a', B = 'chess_char_1_13_b';
 const FORMS = [A, B];
 const S1 = 'skchr_frostl_1', S2 = 'skchr_frostl_2';
-const rec = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const NEAR = [10, 5], FAR = [10, 6];
 const hits = (h, u, e, arts) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e && (c.dmg.type === 'arts') === !!arts);

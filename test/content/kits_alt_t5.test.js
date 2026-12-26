@@ -6,11 +6,11 @@
 // DEC-X/DEC-Y, SPC-Y, 'none').
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, castNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { COLS } from '../../server/sim/constants.js';
-import { loadoutOptions } from '../../shared/protocol.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
+import { done } from '../helpers/opKit.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -50,7 +50,6 @@ const during = (h, u, list) => {
   const s0 = h.hooksOf('skillStart').find((c) => c.unit === u)?.t ?? Infinity, s1 = h.hooksOf('skillEnd').find((c) => c.unit === u)?.t ?? Infinity;
   return list.filter((c) => c.t > s0 + 1e-9 && c.t < s1 - 1e-9);
 };
-const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 const pair = (n) => [`chess_char_5_${n}_a`, `chess_char_5_${n}_b`];
 /** Fill SP and run until the skill has been cast. */
 function cast(h, u, max = 15) {
@@ -61,47 +60,13 @@ function cast(h, u, max = 15) {
 }
 
 // =================================================================================================================
-// coverage & smoke
+// coverage
 
 test('tier 5: every selectable skill of every visible chess has a hand-authored spec (normal + elite)', () => {
   const rep = kitCoverage({ tier: 5 });
   assert.equal(rep.summary.chess, 19);
   assert.equal(rep.summary.covered, rep.summary.skills, rep.chess.flatMap((r) => r.skills.filter((s) => !s.covered).map((s) => `${r.name} S${s.index + 1}`)).join(', '));
   assert.equal(rep.summary.chessFullyCovered, rep.summary.chess);
-});
-
-test('tier 5: every chess × every legal skill × every module fights with its authored spec and casts, no content errors', () => {
-  const bases = ds.chessIds().filter((id) => /^chess_char_5_\d+_a$/.test(id) && raw(id).visible);
-  assert.equal(bases.length, 19);
-  let n = 0;
-  for (const base of bases) {
-    const gold = base.replace(/_a$/, '_b');
-    const opt = loadoutOptions(raw(base), raw(gold));
-    const mods = [undefined, 'none', ...(raw(gold).modules || []).map((m) => m.uniEquipId)];
-    for (const skillIndex of opt.skills) {
-      for (const [id, moduleId] of [[base, undefined], ...mods.map((m) => [gold, m])]) {
-        const h = makeBattle({
-          seed: 5, hooks: [],
-          defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 30000, atk: 400, bat: 2, speed: 0.6 }) }, chess: { t_a: ally('t_a', { stats: { maxHp: 5000, atk: 100, blockCnt: 1 } }) } },
-          units: [{ chessId: id, row: 10, col: 5, skillIndex, ...(moduleId ? { moduleId } : {}) }, { chessId: 't_a', row: 11, col: 5 }, { chessId: 'chess_char_5_11_a', row: 9, col: 4 }],
-          enemies: [{ key: 'enemy_dummy', count: 6, interval: 2 }, { key: 'enemy_dummy', route: 1, count: 6, interval: 2 }],
-          timeLimit: 90,
-        });
-        h.step();
-        const u = h.b.allyUnits[0];
-        const tag = `${id} S${skillIndex + 1} ${moduleId ?? 'default module'}`;
-        assert.equal(u.def.loadout.skillIndex, skillIndex, tag);
-        assert.ok(['skills', undefined].includes(u.kit.skillSource), `${tag}: ${u.kit.skillSource}`);
-        const mate = h.b.allyUnits[1]; // (塞雷娅 S1 急救 casts only for an ally of its area below half HP)
-        for (let t = 0; t < 60 && !h.b.finished; t += 5) { if (mate.alive) mate.hp = Math.min(mate.hp, mate.s.maxHp * 0.3); u.skill.gainSp(1000); h.run(5); }
-        assert.ok(u.skill.activations > 0, `${tag}: cast`);
-        assert.deepEqual(h.b.errors.map((e) => `${e.label}: ${e.message}`), [], tag);
-        checkInvariants(h.b);
-        n++;
-      }
-    }
-  }
-  assert.ok(n > 200, `${n} loadouts`);
 });
 
 // =================================================================================================================

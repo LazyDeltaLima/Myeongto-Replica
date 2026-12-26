@@ -4,13 +4,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { block } from '../helpers/opKit.js';
 
 const A = 'chess_char_2_21_a', B = 'chess_char_2_21_b';
 const FORMS = [A, B];
 const FRONT = [10, 5];
 const skillBb = (id, i) => ACT3.chess[id].skills[i].bb;
 const approx = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
-function block(h, u, e) { e.blockedBy = u; u.blocking.push(e); h.step(); }
 
 test('术战者: arts attacks; AFT-Y: what she blocks takes 法术脆弱 damage_scale − 1, only the elite and only while blocked', () => {
   for (const id of FORMS) {

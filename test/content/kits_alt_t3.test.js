@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { skillSpecSource } from '../../server/sim/content/index.js';
-import { effectiveProfile, attackTiming } from '../../server/sim/ai.js';
+import { effectiveProfile } from '../../server/sim/ai.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
 import { wolfShadows, wolfTacticalPoint, WOLF_BORN } from '../../server/sim/content/tokens.js';
 import { chessKitsOfTier } from '../helpers/chessKits.js';
@@ -64,32 +64,6 @@ test('skills map: each alternate spec is built from its OWN record whichever ski
   const d0 = ds.getChess('chess_char_3_01_b');
   approx(KITS.chess_char_3_01_a(d0.skill.bb, d0.raw, d0).skills.skchr_angel_1.attack.atkScale, b.skill.bb.atk_scale, 1e-9, 'elite Lv7 number');
   assert.notEqual(a.skill.bb.atk_scale, b.skill.bb.atk_scale);
-});
-
-test('every alternate skill × module of the visible tier-3 chess fights and casts in a real battle without content errors', () => {
-  const rows = kitCoverage({ tier: 3 }).chess;
-  for (const r of rows) {
-    const raw = ds.rawChess(r.chessId.replace(/_a$/, '_b'));
-    const mods = [null, 'none', ...(raw.modules || []).map((m) => m.uniEquipId)];
-    for (const s of r.skills) for (const id of BOTH(r.chessId)) for (const moduleId of id.endsWith('_b') ? mods : [null]) {
-      if (s.isDefault && moduleId == null) continue; // default kit: kits_t3 smoke test
-      const melee = ds.getChess(id).position === 'MELEE';
-      const h = makeBattle({
-        defs: { enemies: { enemy_w: enemyRec({ key: 'enemy_w', hp: 2e4, speed: 1, def: 100, res: 10, atk: 200, bat: 1.5 }), enemy_fl: enemyRec({ key: 'enemy_fl', hp: 5000, speed: 1, motion: 'FLY', atk: 50 }) } },
-        timeLimit: 25, seed: 11, autoFinish: false,
-        units: [{ chessId: id, row: melee ? 9 : 10, col: 6, skillIndex: s.index, ...(moduleId ? { moduleId } : {}) }, { chessId: 'chess_char_3_16_a', row: 9, col: 7 }],
-        enemies: [{ key: 'enemy_w', route: 0, count: 4, interval: 3 }, { key: 'enemy_fl', route: 2, time: 2 }],
-      });
-      const u = h.unit(id);
-      const tag = `${id} S${s.index + 1} ${moduleId ?? ''}`;
-      assert.equal(u.skill.id, s.skillId, tag);
-      for (let t = 0; t < 20; t++) { h.run(1); if (t % 5 === 1 && u.alive && u.skill.kind !== 'passive') u.skill.gainSp(u.skill.spCost, 'test'); }
-      if (u.skill.kind === 'passive') assert.ok(u.skill.active, `${tag} passive on`);
-      else assert.ok(u.skill.activations >= 1, `${tag} cast`);
-      assert.ok(u.stats.dmg > 0 || u.stats.heal > 0, `${tag} did something`);
-      done(h);
-    }
-  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------

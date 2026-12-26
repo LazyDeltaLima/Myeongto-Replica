@@ -2,16 +2,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, bbOf } from '../helpers/seasonPieces.js';
+import { dmgOn } from '../helpers/opKit.js';
 
 const A = 'chess_char_2_01_a', B = 'chess_char_2_01_b';
 const FORMS = [A, B];
 const S1 = 'skchr_kaitou_1', S2 = 'skchr_kaitou_2';
 const BURST = 'apoptosisBurst', ATK = 'kaitou_t_1[atk]';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const burst = (h, e) => h.b.addBuff(e, { key: BURST, duration: 999, flags: { burstLock: true } });
-const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 const extras = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.tags?.includes('kaitou') && c.type === 'elemental');
 const gauge = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.tags?.includes('kaitou') && c.type === 'element');
 const attacks = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.isAttack);

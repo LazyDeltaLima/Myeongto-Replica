@@ -8,11 +8,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { ACT3, pieceForms, realMatch } from '../helpers/seasonPieces.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
 import { COLS } from '../../server/sim/constants.js';
+import { dummy, done } from '../helpers/opKit.js';
 
 const MCN = 'char_4230_mcnist';
 const GRAF = 'token_10069_mcnist_mcgraf';
@@ -26,7 +27,6 @@ const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.sk
 const modOf = (_tier, mod) => P.modOf(mod);
 const variantOf = (_tier, elite) => TOKEN.variants[elite ? P.B : P.A];
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
   enemy_brute: dummy('enemy_brute', { atk: 2000, range: 3, bat: 1 }), enemy_poke: dummy('enemy_poke', { atk: 1, range: 3, bat: 0.5 }),
@@ -51,10 +51,6 @@ function field({ tier: _tier = 6, elite = false, mod = null, skill = 0, graf = {
 }
 const barrier = (x, key) => x.findBuff(key);
 const tagged = (h, u, tag) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.tags?.includes(tag));
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
 
 test('机械师 in both 规程 forms: her kit (all three skills authored), stats + SO-A attributes, 2-2, blocks 3, ranged physical, hits air; her 结构性原理: the form\'s token stats, 禁疗, blocks 3, melee ground-only physical; the pick kit serves the chess', () => {
   assert.equal(typeof KITS[MCN], 'function');

@@ -2,16 +2,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, rec } from '../helpers/seasonPieces.js';
+import { hits } from '../helpers/opKit.js';
 
 const A = 'chess_char_3_18_a', B = 'chess_char_3_18_b';
 const FORMS = [A, B];
 const S1 = 'skchr_ethan_1', S2 = 'skchr_ethan_2';
-const rec = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const FRONT = [10, 5];
 const POISON = 'ethan_s_1';
-const hits = (h, u, e) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e);
 // (a sourceless tick has no `source`)
 const dots = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e && c.dmg.tags?.includes('dot'));
 

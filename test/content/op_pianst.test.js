@@ -2,16 +2,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { FINAL_DELAY, FINAL_EVENT } from '../../server/sim/content/kits/ops/op-pianst.js';
+import { dmgOn } from '../helpers/opKit.js';
 
 const A = 'chess_char_3_01_a', B = 'chess_char_3_01_b';
 const FORMS = [A, B];
 const S1 = 'skchr_pianst_1', S2 = 'skchr_pianst_2';
 const STACK = 'pianst_s_2_buff[atk_boost]';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
-const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 const echoes = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.tags?.includes('talent'));
 const extras = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.tags?.includes('counter') && !c.dmg.tags.includes('talent'));
 const finals = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.tags?.includes('pianst:final'));

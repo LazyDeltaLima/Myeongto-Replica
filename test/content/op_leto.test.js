@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, fill, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, fill, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { spellNow } from '../helpers/battleHarness.js';
 
 const A = 'chess_char_1_16_a', B = 'chess_char_1_16_b';
@@ -12,7 +12,6 @@ const S1 = 'skcom_quickattack[3]', S2 = 'skchr_leto_2';
 const T1 = 'leto_t_1[attack_speed]', LOR = 'leto_e_002_tr[atk_speed]';
 const ISTINA = 'chess_char_2_20_a';   // a student, MANUAL skills
 const UKUSIK = 'chess_char_3_03_a';   // of Ursus, no student
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const t1Of = (id) => ACT3.chess[id].talents[0].bb.attack_speed;
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e || c.unit === e);

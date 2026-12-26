@@ -5,10 +5,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeBattle, enemyRec, chessRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
-import { ELEMENT_GAUGE_MAX, PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
+import { PROJECTILE_SPEEDS, BOOMERANG_RETURN_SPEED } from '../../server/sim/constants.js';
 import { sortEnemyTargets, canTargetEnemy } from '../../server/sim/targeting.js';
 import { DRONE_TAG as ROCKROCK_DRONE } from '../../server/sim/content/kits/ops/op-rockr.js';
 import { attackTiming } from '../../server/sim/ai.js';
+import { done } from '../helpers/opKit.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -39,7 +40,6 @@ const firstAttack = (h, u, within = 5) => {
 const tagged = (tag) => (c) => (c.dmg?.tags || []).includes(tag);
 /** defs.chess override: the chess without its 特质 (garrisons have their own tests) — isolates kit damage numbers/types. */
 const noGarrison = (id) => ({ [id]: { ...raw(id), garrisonIds: [] } });
-const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 
 // =================================================================================================================
 // Tier 1

@@ -2,9 +2,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { shotPath } from '../../server/sim/content/kits/shared/tier1.js';
 import { REACH, lifeTurns } from '../../server/sim/projectiles.js';
+import { dmgOn } from '../helpers/opKit.js';
 
 const A = 'chess_char_2_09_a', B = 'chess_char_2_09_b';
 // the spirit's `_speed`, which the kit reads from the record (tools/build-data.mjs opShot `throws`)
@@ -15,9 +16,7 @@ const flightOf = (u) => shotPath(u, SPIRIT, { x: 7, y: 10 }).flight;
 const turnsOf = (u) => Math.ceil((flightOf(u) * SPIRIT_SPEED - REACH) / (SPIRIT_SPEED / 30) - 1e-9);
 const FORMS = [A, B];
 const S1 = 'skchr_christ_1', S2 = 'skchr_christ_2';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
-const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 const spirit = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.tags?.includes('christ:spirit'));
 const elemental = (h, e) => dmgOn(h, e).filter((c) => c.dmg?.type === 'elemental');
 const burst = (h, e) => h.b.addBuff(e, { key: 'neuralBurst', duration: 100, flags: { burstLock: true } });

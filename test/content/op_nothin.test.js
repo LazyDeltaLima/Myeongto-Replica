@@ -4,7 +4,7 @@
 import { test as nodeTest } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACT3, field, done, cast, fill, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, fill, realMatch } from '../helpers/seasonPieces.js';
 import { S2_BEGIN } from '../../server/sim/content/kits/ops/op-nothin.js';
 
 // 2026-12-02: the 规程 update's tables (V3_1_1) list no chess of 乌有 (char_455_nothin) any more — the kit stays (kits/index.js KIT_FILES) and these

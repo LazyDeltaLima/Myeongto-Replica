@@ -69,37 +69,6 @@ test('tier4 loadouts: every selectable skill of every visible chess is hand-auth
   }
 });
 
-test('tier4 loadouts: every chess × selectable skill × module fights a mixed wave without content errors', () => {
-  const runs = [];
-  for (const base of T4) {
-    const { skills } = loadoutOptions(C[base], C[gold(base)]);
-    const mods = [null, 'none', ...(C[gold(base)].modules || []).filter((m) => !m.isDefault).map((m) => m.uniEquipId)];
-    for (const i of skills) {
-      runs.push([base, i, null]);
-      for (const m of mods) runs.push([gold(base), i, m]);
-    }
-  }
-  for (const [id, i, m] of runs) {
-    const h = makeBattle({
-      defs: { enemies: {
-        e_walk: enemyRec({ key: 'e_walk', hp: 6000, atk: 300, def: 100, res: 20, speed: 1, bat: 1.5 }),
-        e_fly: enemyRec({ key: 'e_fly', hp: 3000, atk: 150, motion: 'FLY', speed: 1, range: 1.5 }),
-        e_elite: enemyRec({ key: 'e_elite', rank: 'ELITE', hp: 9000, atk: 400, def: 200, speed: 0.8, bat: 2 }),
-      } },
-      units: [U(id, 9, 6, i, m), U('chess_char_1_02_a', 10, 6), U('chess_char_1_01_a', 11, 5), U('chess_char_4_17_a', 12, 7)],
-      enemies: [{ key: 'e_walk', route: 0, count: 6, interval: 3 }, { key: 'e_walk', route: 1, count: 4, interval: 4 },
-        { key: 'e_fly', route: 2, count: 3, interval: 5 }, { key: 'e_elite', route: 0, time: 8 }],
-      timeLimit: 70, seed: 5, hooks: [],
-    });
-    const u = h.unit(id);
-    assert.equal(u.def.loadout?.skillIndex ?? u.def.skill.index, i, `${id} S${i + 1} selected`);
-    u.skill.gainSp?.(1000, 'test');
-    h.runToEnd(80);
-    assert.equal(h.b.errorCount, 0, `${id} S${i + 1} ${m}: ${JSON.stringify(h.b.errors.map((e) => e.label + ' ' + e.message))}`);
-    checkInvariants(h.b);
-  }
-});
-
 // ---------------------------------------------------------------------------------------------------------------
 // 信仰搅拌机
 

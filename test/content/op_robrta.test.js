@@ -2,13 +2,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { MACH, DEF_KEY, SHIELD_KEY, COUNT_KEYS, RUNNING_KEYS } from '../../server/sim/content/kits/ops/op-robrta.js';
 
 const A = 'chess_char_3_19_a', B = 'chess_char_3_19_b';
 const FORMS = [A, B];
 const S1 = 'skchr_robrta_1', S2 = 'skchr_robrta_2';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const YAK = 'chess_char_1_02_a';
 const talent = (id) => ACT3.chess[id].talents[0].bb;

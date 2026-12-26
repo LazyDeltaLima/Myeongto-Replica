@@ -7,8 +7,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { hasGeneratedData } from '../../server/sim/simdata.js';
@@ -17,20 +16,13 @@ import { shotEnds } from '../../shared/shotFlight.js';
 import { UF } from '../../shared/constants.js';
 import { flagsOf } from '../../server/sim/snapshot.js';
 import { ACT3_ON_BASE_FIELD } from '../helpers/seasonPieces.js';
+import { CHESS, BACKUPS, SLOT, statusOf, label, done, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const MOR = 'char_4152_morphs';
 const GHOST = 'token_10073_morphs_ghost';
-const FORMS = BACKUPS.units[MOR].forms;
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const X = 'uniequip_002_morphs';
 const S1 = 'skchr_morphs_1', S2 = 'skchr_morphs_2', S3 = 'skchr_morphs_3';
-const statusOf = (tier, elite) => (elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0');
-const formOf = (tier, elite) => FORMS[statusOf(tier, elite)];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
-const modOf = (tier, mod) => (mod ? formOf(tier, true).modules.find((m) => m.uniEquipId === mod) : null);
+const { formOf, skillOf, modOf } = formReaders(MOR);
 const ghostOf = (tier, elite) => BACKUPS.tokens[GHOST].variants[`${MOR}@${statusOf(tier, elite)}`];
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
 const ENEMIES = {
@@ -40,7 +32,6 @@ const ENEMIES = {
   enemy_mid: enemyRec({ key: 'enemy_mid', hp: 20000, speed: 0, mass: 0 }),
 };
 const FORMS_ALL = [[5, false, null], [6, false, null], [5, true, null], [5, true, X], [6, true, null], [6, true, X]];
-const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 /** 莫菲丝 as uid 1 at (10, 3) facing RIGHT: her range is rows 9–11 × cols 3–5 and (10, 6). */
 function field({ tier = 6, elite = true, mod = null, skill = 0, seed = 5 } = {}) {
@@ -54,10 +45,6 @@ function field({ tier = 6, elite = true, mod = null, skill = 0, seed = 5 } = {})
 }
 const ghosts = (u) => (u.mem.morphs?.ghosts ?? []).filter((s) => s.alive);
 const stackedOf = (u) => ghosts(u).filter((s) => s.mem.morphsStacked);
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
 /** Knock an enemy out at `pos` (credited to nobody: anyone's kill counts). */
 function killAt(h, pos) {
   const e = h.spawn('enemy_weak', { pos });

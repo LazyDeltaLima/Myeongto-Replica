@@ -2,19 +2,18 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, begun, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { COLS } from '../../server/sim/constants.js';
+import { hits } from '../helpers/opKit.js';
 
 const A = 'chess_char_1_11_a', B = 'chess_char_1_11_b';
 const FORMS = [A, B];
 const S1 = 'skchr_quercu_1', S2 = 'skchr_quercu_2';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const YAK = 'chess_char_1_02_a';
 const FRONT = [10, 6];
 const BUDDY = [10, 5]; // in her range y-6
 const heals = (h, u) => h.hooksOf('heal').filter((c) => c.source === u);
-const hits = (h, u, e) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e);
 const buddy = (id, skill, o = {}) => field(id, { skill, others: [{ uid: 3, chessId: YAK, row: BUDDY[0], col: BUDDY[1] }], ...o });
 
 test('Trait: arts attacks with no skill on; while a skill runs she heals the lowest HP share for ATK × heal_scale, no damage', () => {

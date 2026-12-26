@@ -2,14 +2,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, begun, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { BORN, CAR, SKILL_FORM, WASTE } from '../../server/sim/content/kits/ops/op-mitm.js';
 import { COLS } from '../../server/sim/constants.js';
 
 const A = 'chess_char_2_17_a', B = 'chess_char_2_17_b';
 const FORMS = [A, B];
 const S1 = 'skchr_mitm_1', S2 = 'skchr_mitm_2';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const TILE = [10, 6];
 const carOf = (h) => h.unit(2);

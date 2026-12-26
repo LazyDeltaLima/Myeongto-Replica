@@ -9,31 +9,23 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { COLS } from '../../server/sim/constants.js';
 import { LAND_CLIP } from '../../server/sim/content/kits/ops/op-kalts2.js';
+import { CHESS, BACKUPS, SLOT, statusOf, dummy, done, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const KALTS2 = 'char_1052_kalts2';
 const ANCHOR = 'token_10068_kalts2_mtship';
-const FORMS = BACKUPS.units[KALTS2].forms;
 const TOKEN = BACKUPS.tokens[ANCHOR];
 /** The anchor as a table that shows it (DEFAULT) would have it: a hand piece, docked as a skill's summon. */
 const HAND_ANCHOR = { ...TOKEN, displayType: 'DEFAULT', placeable: true };
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const S1 = 'skchr_kalts2_1', S2 = 'skchr_kalts2_2', S3 = 'skchr_kalts2_3';
-const statusKey = (tier, elite) => (elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0');
-const formOf = (tier, elite) => FORMS[statusKey(tier, elite)];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
+const { formOf, skillOf } = formReaders(KALTS2);
 const talentOf = (tier, elite, i) => formOf(tier, elite).talents.find((t) => t.index === i).bb;
-const variantOf = (tier, elite) => TOKEN.variants[`${KALTS2}@${statusKey(tier, elite)}`];
+const variantOf = (tier, elite) => TOKEN.variants[`${KALTS2}@${statusOf(tier, elite)}`];
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
   enemy_biter: dummy('enemy_biter', { atk: 400, range: 1.2, bat: 1 }),
@@ -64,10 +56,6 @@ function field({ tier = 5, elite = false, skill = 0, anchor = null, others = [],
 }
 const heals = (h, u) => h.hooksOf('heal').filter((c) => c.source === u && !c.opts?.regen);
 const inRange = (u, x) => u.rangeKeySet.has(x.tileR * COLS + x.tileC);
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
 
 test('凯尔希·思衡托 in every 自选 form: her operator kit (all three skills authored), the form\'s stats with 遗尘守望, y-6, one heal per attack, blocks 2, 起飞, 罗德岛, no module, no 特质; her 战术锚点: the form\'s token stats', () => {
   assert.equal(typeof KITS[KALTS2], 'function');
@@ -94,7 +82,7 @@ test('凯尔希·思衡托 in every 自选 form: her operator kit (all three ski
     }
   }
   // the numbers of the forms (zh_CN): E2 Lv1 1393 / 433 / 220, E2 Lv60 1543 / 501 / 257; the anchor 2235 HP, 3 DP, 70 s
-  assert.deepEqual([FORMS['2/1/4/0'].stats.maxHp, FORMS['2/1/4/0'].stats.atk, FORMS['2/60/7/1'].stats.maxHp, FORMS['2/60/7/3'].stats.atk], [1393, 433, 1543, 501]);
+  assert.deepEqual([formOf(5, false).stats.maxHp, formOf(5, false).stats.atk, formOf(5, true).stats.maxHp, formOf(6, true).stats.atk], [1393, 433, 1543, 501]);
   assert.deepEqual([variantOf(5, false).stats.maxHp, variantOf(6, true).stats.cost, TOKEN.placeable], [2235, 3, false]);
 });
 

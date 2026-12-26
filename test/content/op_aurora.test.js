@@ -2,18 +2,16 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, begun, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { S1_BEGIN, S2_BEGIN, S2_BULLETS } from '../../server/sim/content/kits/ops/op-aurora.js';
+import { block } from '../helpers/opKit.js';
 
 const A = 'chess_char_3_07_a', B = 'chess_char_3_07_b';
 const FORMS = [A, B];
 const S1 = 'skchr_aurora_1', S2 = 'skchr_aurora_2';
 const REST = 'aurora_t_1';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const attacks = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e && c.dmg?.isAttack);
-/** An enemy she blocks from now on, without the walk. */
-function block(h, u, e) { e.blockedBy = u; u.blocking.push(e); h.step(); }
 
 test('Trait: no SP unless she blocks; the elite (HES-X) gets ×(1 + sp_recover_ratio) instead', () => {
   const a = field(A, { skill: 0 });

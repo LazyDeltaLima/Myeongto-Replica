@@ -3,18 +3,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, begun, realMatch, rec } from '../helpers/seasonPieces.js';
 import { S1_STRIKES, S2_BEGIN } from '../../server/sim/content/kits/ops/op-varkis.js';
+import { hits, block } from '../helpers/opKit.js';
 
 const A = 'chess_char_1_10_a', B = 'chess_char_1_10_b';
 const FORMS = [A, B];
 const S1 = 'skchr_varkis_1', S2 = 'skchr_varkis_2';
-const rec = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk);
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const FRONT = [10, 5];
 const SHIELD = 'varkis_s2[shield_core]';
-const hits = (h, u, e) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e);
-function block(h, u, e) { e.blockedBy = u; u.blocking.push(e); h.step(); }
 
 test('Trait: she strikes every enemy she blocks', () => {
   const { h, u } = field(A, { skill: 0 });

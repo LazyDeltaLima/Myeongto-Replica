@@ -4,15 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, begun, realMatch, bbOf } from '../helpers/seasonPieces.js';
+import { dmgOn } from '../helpers/opKit.js';
 
 const A = 'chess_char_2_23_a', B = 'chess_char_2_23_b';
 const FORMS = [A, B];
 const S1 = 'skcom_atk_up[3]', S2 = 'skchr_cuttle_2';
 const DEBUFF = 'cuttle_s_2[debuff]';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
-const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 
 test('S2 begins with Skill2_Begin, played at its key-table speed 2', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url)));

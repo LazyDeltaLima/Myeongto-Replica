@@ -8,13 +8,14 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec } from '../helpers/battleHarness.js';
 import { ACT3, pieceForms, realMatch } from '../helpers/seasonPieces.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
 import { COLS } from '../../server/sim/constants.js';
 import { holdsUndying } from '../../server/sim/content/items/battle.js';
 import { shelterOf, RHINE } from '../../server/sim/content/kits/ops/op-slent2.js';
+import { dummy, done } from '../helpers/opKit.js';
 
 const ID = 'char_1031_slent2';
 const LAMP = 'token_10029_slent2_protrb';
@@ -28,7 +29,6 @@ const formOf = (_tier, elite) => P.formOf(elite);
 const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
 const modOf = (_tier, mod) => P.modOf(mod);
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = { enemy_dummy: dummy('enemy_dummy'), enemy_fly: dummy('enemy_fly', { motion: 'FLY' }) };
 /** A synthetic 【莱茵生命】 ally (伊芙利特's charId; no skill) and a plain one. */
 const RHINE_REC = chessRec({ id: 'test_rhine_a', charId: 'char_134_ifrit', profession: 'CASTER', skill: null, stats: { maxHp: 2000, def: 0, res: 0 } });
@@ -47,10 +47,6 @@ function field({ tier: _tier = 4, elite = false, mod = null, skill = 0, row = 10
   });
   h.step();
   return { h, u: h.unit(1), lampUnit: h.b.allyUnits.find((a) => a.kind === 'token' && a.defId === LAMP) ?? null };
-}
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 const ally = (uid, row, col, id = 'test_plain_a') => ({ uid, chessId: id, row, col });
 const protectOf = (a) => a.findBuff('protect')?.data?.value ?? 0;

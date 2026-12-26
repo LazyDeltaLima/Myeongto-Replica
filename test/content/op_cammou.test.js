@@ -2,16 +2,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, begun, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { DRONE_TAG } from '../../server/sim/content/kits/ops/op-cammou.js';
+import { hits } from '../helpers/opKit.js';
 
 const A = 'chess_char_1_09_a', B = 'chess_char_1_09_b';
 const FORMS = [A, B];
 const S1 = 'skcom_atk_up[2]', S2 = 'skchr_cammou_2';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const FRONT = [10, 6];
-const hits = (h, u, e) => h.hooksOf('damaged').filter((c) => c.source === u && c.target === e);
 const drones = (h, u, e) => hits(h, u, e).filter((c) => c.dmg?.tags?.includes(DRONE_TAG));
 
 test('Talent: ASPD +attack_speed on both forms of its phase', () => {

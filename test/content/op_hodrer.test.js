@@ -7,10 +7,11 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, checkInvariants } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
 import { ACT3, realMatch } from '../helpers/seasonPieces.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { LOCAL_DIY_PICKS } from '../../shared/local-diy.js';
+import { dummy, atkHits, done } from '../helpers/opKit.js';
 
 const HOD = 'char_4088_hodrer';
 const A = 'chess_char_4_21_a', B = 'chess_char_4_21_b';
@@ -22,7 +23,6 @@ const recOf = (id) => ACT3.chess[id];
 const skillOf = (id, sk) => recOf(id).skills.find((s) => s.skillId === sk);
 const modOf = (mod) => recOf(B).modules.find((m) => m.uniEquipId === mod);
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'),
   enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
@@ -46,12 +46,7 @@ function field({ id = A, mod, skill = 0, row = 10, col = 5, others = [], seed = 
   if (noSp) h.b.on('spGain', (c) => { if (c.unit === u) c.amount = 0; });
   return { h, u };
 }
-const atkHits = (h, u) => h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack);
 const byAttack = (hits) => { const m = new Map(); for (const c of hits) { const k = c.dmg.attackId; if (!m.has(k)) m.set(k, []); m.get(k).push(c); } return [...m.values()]; };
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
-}
 const label = ([id, mod]) => `${id === A ? 'A' : 'B'} ${modIdOf(id, mod) ?? 'none'}`;
 const t0Of = (u) => u.def.raw.talents.find((t) => t.index === 0).bb;
 const t1Of = (u) => u.def.raw.talents.find((t) => t.index === 1).bb;

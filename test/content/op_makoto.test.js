@@ -6,6 +6,7 @@ import { KITTED_CHARS } from '../../server/sim/content/kits/index.js';
 import { diyPool } from '../../shared/diy.js';
 import { DOLL_SWITCH } from '../../server/sim/professions.js';
 import { S3_CHANGE } from '../../server/sim/content/kits/ops/op-makoto.js';
+import { formReaders } from '../helpers/opKit.js';
 
 // 结城理 (char_4217_makoto): the kit server/sim/content/kits/ops/op-makoto.js, rules docs/rules/diy.md 「유키 마코토」.
 const C = 'char_4217_makoto';
@@ -17,7 +18,7 @@ const enemy = (key, opts = {}) => enemyRec({ key, hp: 1e8, atk: 0, speed: 0, ...
 const defs = { enemies: { dummy: enemy('dummy'), fly: enemy('fly', { motion: 'FLY' }), weak: enemy('weak', { hp: 1000 }),
   armored: enemy('armored', { def: 3000, res: 0 }), warded: enemy('warded', { def: 0, res: 90 }),
   hitter: enemy('hitter', { atk: 1e6, bat: 1, range: 0 }) } };
-const formOf = (tier, elite) => data.backups.units[C].forms[elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0'];
+const { formOf } = formReaders(C);
 const bbOf = (form, i) => form.skills[i].bb;
 function field({ tier = 6, elite = true, skill = 0, module = null, potential = 6, row = 10, col = 3, dir = 'RIGHT', extra = [] } = {}) {
   const h = makeBattle({ seed: 7, autoFinish: false, timeLimit: 300, defs,

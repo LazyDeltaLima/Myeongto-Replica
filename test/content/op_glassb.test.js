@@ -3,13 +3,12 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { COLS } from '../../server/sim/constants.js';
 
 const A = 'chess_char_2_20_a', B = 'chess_char_2_20_b';
 const FORMS = [A, B];
 const S1 = 'skchr_glassb_1', S2 = 'skchr_glassb_2';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e || c.unit === e);
 

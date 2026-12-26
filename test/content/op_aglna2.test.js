@@ -7,27 +7,19 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { makeBattle, chessRec, enemyRec, checkInvariants, castNow, spellNow } from '../helpers/battleHarness.js';
 import { KITTED_CHARS, KITS } from '../../server/sim/content/kits/index.js';
 import { diyPool, validateDiyPicks } from '../../shared/diy.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
 import { COLS } from '../../server/sim/constants.js';
 import { FLY_CLIP } from '../../server/sim/content/kits/ops/op-aglna2.js';
+import { CHESS, BACKUPS, SLOT, dummy, done, formReaders } from '../helpers/opKit.js';
 
-const load = (f) => JSON.parse(readFileSync(new URL(`../../data/${f}.json`, import.meta.url), 'utf8'));
-const CHESS = load('chess');
-const BACKUPS = load('backups');
 const AGL = 'char_1015_aglna2';
 const MARKER = 'token_10071_aglna2_agairp';
-const FORMS = BACKUPS.units[AGL].forms;
-const SLOT = { 5: 'chess_char_5_diy1_a', 6: 'chess_char_6_diy1_a' };
 const S1 = 'skchr_aglna2_1', S2 = 'skchr_aglna2_2', S3 = 'skchr_aglna2_3';
-const statusOf = (tier, elite) => (elite ? (tier === 5 ? '2/60/7/1' : '2/60/7/3') : '2/1/4/0');
-const formOf = (tier, elite) => FORMS[statusOf(tier, elite)];
-const skillOf = (tier, elite, id) => formOf(tier, elite).skills.find((s) => s.skillId === id);
+const { formOf, skillOf } = formReaders(AGL);
 const approx = (a, b, msg, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps * Math.max(1, Math.abs(b)), `${msg}: ${a} vs ${b}`);
-const dummy = (key, o = {}) => enemyRec({ key, hp: 1e9, speed: 0, mass: 0, ...o });
 const ENEMIES = {
   enemy_dummy: dummy('enemy_dummy'), enemy_heavy: dummy('enemy_heavy', { mass: 4 }), enemy_heavier: dummy('enemy_heavier', { mass: 5 }),
   enemy_fly: dummy('enemy_fly', { motion: 'FLY' }),
@@ -51,10 +43,6 @@ function field({ tier = 5, elite = false, skill = 0, row = 10, col = 4, others =
   h.step();
   for (const x of h.b.allyUnits) if (x.skill) spellNow(x.skill);   // (the skill the deployment casts)
   return { h, u: h.unit(1) };
-}
-function done(h) {
-  checkInvariants(h.b);
-  assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0]));
 }
 
 test('予愿安洁莉娜 in every 自选 form: her operator kit (all three skills authored), the form\'s stats, 2-2, melee physical that hits air units, blocks 2, 叙拉古, no 特质; S1 a timed deployment skill, S2 / S3 the data\'s DEFAULT on their own range', () => {
@@ -81,8 +69,8 @@ test('予愿安洁莉娜 in every 自选 form: her operator kit (all three skill
     }
   }
   // E2 Lv1 1884 / 661 / 410, E2 Lv60 2216 / 772 / 483
-  assert.deepEqual([FORMS['2/1/4/0'].stats.maxHp, FORMS['2/1/4/0'].stats.atk, FORMS['2/60/7/1'].stats.atk, FORMS['2/60/7/3'].stats.atk], [1884, 661, 772, 772]);
-  assert.deepEqual(FORMS['2/60/7/3'].modules ?? [], []);
+  assert.deepEqual([formOf(5, false).stats.maxHp, formOf(5, false).stats.atk, formOf(5, true).stats.atk, formOf(6, true).stats.atk], [1884, 661, 772, 772]);
+  assert.deepEqual(formOf(6, true).modules ?? [], []);
 });
 
 test('a 自选 pick: 予愿安洁莉娜 is offered at tiers 5 and 6 (she has a kit) and a roster with her passes validateDiyPicks', () => {

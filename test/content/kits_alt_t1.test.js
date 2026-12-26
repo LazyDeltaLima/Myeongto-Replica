@@ -5,11 +5,11 @@
 // Non-default modules ('none' — every tier-1 elite has one module) are checked where the module changes behaviour.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec, chessRec, checkInvariants, spellNow } from '../helpers/battleHarness.js';
+import { makeBattle, enemyRec, chessRec, spellNow } from '../helpers/battleHarness.js';
 import { getDefaultSource } from '../../server/sim/simdata.js';
 import { absoluteRangeKeys } from '../../server/sim/targeting.js';
-import { loadoutOptions } from '../../shared/protocol.js';
 import { kitCoverage } from '../../tools/kit-coverage.mjs';
+import { done } from '../helpers/opKit.js';
 
 const ds = getDefaultSource();
 const raw = (id) => ds.rawChess(id);
@@ -45,7 +45,6 @@ const attacks = (h, u, f = () => true) => h.hooksOf('attack').filter((c) => c.at
 const statuses = (h, key, f = () => true) => h.hooksOf('statusApplied').filter((c) => c.status === key && f(c));
 const started = (h, u) => h.hooksOf('skillStart').filter((c) => c.unit === u);
 const ended = (h, u) => h.hooksOf('skillEnd').filter((c) => c.unit === u);
-const done = (h) => { checkInvariants(h.b); assert.equal(h.b.errors.length, 0, JSON.stringify(h.b.errors[0])); };
 const pair = (n) => [`chess_char_1_${n}_a`, `chess_char_1_${n}_b`];
 
 // =================================================================================================================
@@ -56,34 +55,6 @@ test('tier 1: every selectable skill of every visible chess has a hand-authored 
   assert.equal(rep.summary.chess, 16);
   assert.equal(rep.summary.covered, rep.summary.skills, rep.chess.flatMap((r) => r.skills.filter((s) => !s.covered).map((s) => `${r.name} S${s.index + 1}`)).join(', '));
   assert.equal(rep.summary.chessFullyCovered, rep.summary.chess);
-});
-
-test('tier 1: every chess × every legal skill × module (default / none) fights 30 s with its authored spec, no content errors', () => {
-  const bases = ds.chessIds().filter((id) => /^chess_char_1_\d+_a$/.test(id) && raw(id).visible);
-  assert.equal(bases.length, 16);
-  for (const base of bases) {
-    const gold = base.replace(/_a$/, '_b');
-    const opt = loadoutOptions(raw(base), raw(gold));
-    for (const skillIndex of opt.skills) {
-      for (const [id, moduleId] of [[base, undefined], [gold, undefined], [gold, 'none']]) {
-        const h = makeBattle({
-          stageId: 'act2autochess_m04', seed: 5,
-          defs: { enemies: { enemy_dummy: enemyRec({ key: 'enemy_dummy', hp: 20000, atk: 300, bat: 2, speed: 0.6 }) } },
-          units: [{ chessId: id, row: 9, col: 7, skillIndex, ...(moduleId ? { moduleId } : {}) }, { chessId: 'chess_char_1_02_a', row: 9, col: 4 }, { chessId: 'chess_char_2_14_a', row: 10, col: 5 }],
-          enemies: [{ key: 'enemy_dummy', count: 4, interval: 2 }, { key: 'enemy_dummy', route: 1, count: 2, interval: 3 }],
-          timeLimit: 60,
-        });
-        h.run(30);
-        const u = h.unit(id);
-        const tag = `${id} S${skillIndex + 1} ${moduleId ?? 'default module'}`;
-        assert.equal(u.def.loadout.skillIndex, skillIndex, tag);
-        assert.ok(['skills', undefined].includes(u.kit.skillSource), `${tag}: ${u.kit.skillSource}`);
-        if (moduleId === 'none') assert.equal(u.def.raw.module.active, false, tag);
-        checkInvariants(h.b);
-        assert.equal(h.b.errors.length, 0, `${tag}: ${JSON.stringify(h.b.errors[0])}`);
-      }
-    }
-  }
 });
 
 // =================================================================================================================

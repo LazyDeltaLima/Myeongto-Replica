@@ -2,14 +2,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ACT3, field, done, cast, realMatch } from '../helpers/seasonPieces.js';
+import { ACT3, field, done, cast, realMatch, bbOf } from '../helpers/seasonPieces.js';
 import { BOUNCE_RADIUS } from '../../server/sim/content/kits/shared/bouncing.js';
 
 const A = 'chess_char_3_15_a', B = 'chess_char_3_15_b';
 const FORMS = [A, B];
 const S1 = 'skchr_brigid_1', S2 = 'skchr_brigid_2';
 const DODGE = 'brigid_t[evade_core]';
-const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const hitsOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 const cuts = (h, e) => hitsOn(h, e).filter((c) => c.dmg?.tags?.includes('brigid:cut'));
