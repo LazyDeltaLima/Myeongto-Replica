@@ -523,7 +523,7 @@ test('爬行号·防护单元: shield = 凯瑟琳 max HP × max_shield_ratio on 
   // a second device cannot stack on the same operator
   const dev2 = spawnOn(h, cathy, TOKEN_IDS.catShield, 11, 5);
   assert.ok(dev2.alive);
-  assert.equal(dev2.mem.target ?? null, null);
+  assert.ok(g.findBuff('cathy:shield').source === dev);
   checkInvariants(h.b);
 });
 

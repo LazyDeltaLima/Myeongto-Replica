@@ -311,11 +311,12 @@ function randomAura(battle, unit, o) {
  * cast later). `every` (`_forceTick`, `_interval`): it asks every ally again that often, so one that `takes` no longer accepts loses the
  * buff and one it accepts by now gets it. `unique` (the buff's `overrideType` UNIQUE): an ally that has a buff of the group gets none, and
  * is not tried again while `takes` accepts it. `tick`: the buff's own trigger, `run(a)` on its wearer every `every` s from when it is on,
- * counted only while it is the one of its group that counts. `buff`: more fields of the buff.
+ * counted only while it is the one of its group that counts;
+ * `first` (default `every`): the first one that long after it comes on, 0 = in its first tick (`waitFirstTriggerInterval` off). `buff`: more fields of the buff.
  * docs/rules/sim.md 「필드 전체의 오라」.
  * @param {Battle} battle @param {Unit} unit
  * @param {{ key: string, mods?: Bb, value: number, takes: (a: Unit) => unknown, group?: string, opts?: { ignoreAllyTargetFree?: boolean, trapCategory?: boolean },
- *   manual?: boolean, tags?: string[], every?: number, unique?: boolean, tick?: { every: number, run: (a: Unit) => unknown }, buff?: Bb }} o
+ *   manual?: boolean, tags?: string[], every?: number, unique?: boolean, tick?: { every: number, first?: number, run: (a: Unit) => unknown }, buff?: Record<string, unknown> }} o
  */
 function globalAura(battle, unit, o) {
   const key = `${o.key}:${unit.id}`, group = o.group ?? o.key, groupPrio = autoPriority(o.value);
@@ -333,7 +334,8 @@ function globalAura(battle, unit, o) {
   const deal = (/** @type {Unit} */ a) => {
     if (a.side !== 'ally' || !alive(a) || a.kind === 'device' || a.findBuff(key) || refused.has(a) || !takes(a)) return;
     if (o.unique && /** @type {BuffRec[]} */ (a.buffs).some((b) => b.group === group)) { refused.add(a); return; }
-    battle.addBuff(a, { key, mods: o.mods ? { ...o.mods } : null, source: unit, group, groupPrio, tags: o.tags ?? ['aura'], ...(o.tick ? { onTick } : null), ...o.buff });
+    const b = battle.addBuff(a, { key, mods: o.mods ? { ...o.mods } : null, source: unit, group, groupPrio, tags: o.tags ?? ['aura'], ...(o.tick ? { onTick } : null), ...o.buff });
+    if (b && o.tick?.first != null) b._acc = o.tick.every - o.tick.first;
   };
   const look = () => {
     for (const a of battle.allies()) {

@@ -11,6 +11,7 @@ import { statusIconKey } from '../../public/js/render/style.js';
 import { UF } from '../../shared/constants.js';
 import { UF_CAMOU } from '../../shared/local.js';
 import { PLAYS } from '../helpers/fxPlays.js';
+import { activationEffects } from '../../public/js/render/fxmap.js';
 import { keyPlays } from '../helpers/fxBindings.js';
 import { bindingRows } from '../../tools/build-fx-plays.mjs';
 import { SAND_SLOW_FX, SAND_BIND_FX } from '../../server/sim/content/bonds/nation/sargon.js';
@@ -256,6 +257,18 @@ describe('client: status → the official buff effect', () => {
     }
     const w = F.wantedStatusFx(enemy(['slbell_s_1[aura]:7'], []), undefined, null, PLAYS);
     assert.deepEqual([...w.values()].map((s) => s.slice(0, 3)), [['buff', 'buff_weak', F.OWN]], 'and not the common ASPD cut');
+  });
+
+  test('凯瑟琳 S1: her own buff and the one her aura gives each wear cathy_skill_01_buff once, by the status alone', () => {
+    for (const k of ['cathy_s_1[attr]', 'cathy_s_1[attr]:7']) {
+      const w = F.wantedStatusFx({ ...enemy([k], []), info: { defId: 'chess_char_1_02_a' }, isEnemy: false }, undefined, null, PLAYS);
+      assert.deepEqual([...w.values()].map((s) => [s[0], s[2]]), [['cathy', F.OWN]], k);
+      assert.equal(statusIconKey(k), null, 'no icon');
+    }
+    const bind = { modes: ['Default', 'S1', 'S2'], skillMode: [1, 2], attach: [[], ['cathy_skill_01_buff'], []], skills: [{}, {}] };
+    const cast = (owned) => activationEffects(bind, ['cathy_skill_01_buff'], 0, owned).loops;
+    assert.deepEqual(cast(new Set()), ['cathy_skill_01_buff'], 'her mode holds it too (the case ran)');
+    assert.deepEqual(cast(F.wornPrefabs(PLAYS)), [], 'not played a second time at the skill\'s start');
   });
 
   test('归溟幽灵鲨\'s 替身: the enemies in its aura wear ghost2_beidong_buff_02 at its own spawn point', () => {

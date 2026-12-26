@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { makeBattle, enemyRec, checkInvariants, castNow } from '../helpers/battleHarness.js';
+import { catCoreOf } from '../../server/sim/content/tokens.js';
 import { ACT3, pieceRec } from '../helpers/seasonPieces.js';
 
 const WHY = 'docs/rules/sim.md 「키트의 범위 오라」';
@@ -491,20 +492,94 @@ test('空弦 兰登战术: each sniper of either player counts its own interval;
 test('凯瑟琳 S1 岁月锻打: the holders of a device shield, of either player, once whoever gives it, and only while they hold it', () => {
   const { h, us: [c1, a, c2, b] } = shared([[CATHERINE, 10, 3, 0], [HOSHIGUMA, 12, 3]], [[CATHERINE, 10, 6, 0], [KJERAG, 12, 6]]);
   const atk = CHESS[CATHERINE].skills.find((s) => s.skillId === 'skchr_cathy_1').bb.s1_atk;
-  const forged = (u) => u.buffs.filter((x) => x.key.startsWith('cathy:forge')).length;
+  const forged = (u) => u.buffs.filter((x) => x.key.startsWith('cathy_s_1[attr]')).length;
   near(c1.s.atk, c1.base.atk * (1 + atk), 'her own');
   assert.equal(forged(a) + forged(b), 0);
   for (const u of [a, b, c2]) h.b.addBuff(u, { key: 'cathy:shield', shield: 100, source: c1 });
   h.run(0.25);
   for (const u of [a, b, c2]) { assert.equal(forged(u), 1, `${u.defId}: one buff — ${GLOBAL_WHY}`); near(u.s.atk, u.base.atk * (1 + atk), 'ATK'); }
+  for (const u of [c1, a, b, c2]) assert.ok(u.buffs.find((x) => x.key.startsWith('cathy_s_1[attr]')).visible, 'sent to the view, which draws it');
   for (const u of [b, c2]) h.b.removeBuff(u, 'cathy:shield');
   h.run(0.25);
   assert.deepEqual([forged(a), forged(b), forged(c2)], [1, 0, 1], 'gone with the shield; her own stays');
   done(h);
+  const evs = h.events;
+  const at = (kind) => evs.findIndex((e) => e[0] === kind && (kind === 'spawn' ? e[1].id === c1.id : e[1] === c1.id && e[2] === 'cathy_s_1[attr]'));
+  assert.ok(at('spawn') >= 0 && at('status') > at('spawn'), 'her own is announced after her spawn, or no view would have it');
   const { h: h2, us: [c, other] } = shared([[CATHERINE, 10, 3, 0]], [[KJERAG, 12, 6]]);
   h2.b.addBuff(other, { key: 'cathy:shield', shield: 100, source: c });
   h2.run(0.25);
-  assert.ok(other.findBuff(`cathy:forge:${c.id}`), `an operator of the other player — ${GLOBAL_WHY}`);
+  assert.ok(other.findBuff(`cathy_s_1[attr]:${c.id}`), `an operator of the other player — ${GLOBAL_WHY}`);
+});
+
+test('凯瑟琳\'s device: an operator of either player it faces; of two devices the first holds, and the next one starts anew as it goes', () => {
+  const T = 'token_10041_cathy_catsld';
+  const { h, us: [c1, a, c2] } = shared([[CATHERINE, 10, 3, 1], [KJERAG, 11, 5]], [[CATHERINE, 12, 8, 1]]);
+  h.run(1);
+  const dev = (o, r, c, dir) => { const d = h.b.spawnToken(o, T, r, c, { dir }); assert.ok(d, `${r},${c}`); h.step(); return d; };
+  const d2 = dev(c2, 11, 4, 'RIGHT'), sh = () => a.findBuff('cathy:shield'), cap = (o) => o.s.maxHp * h.b.tokenDef(T, o).talents[0].bb.max_shield_ratio;
+  assert.ok(sh()?.source === d2, `the other player's operator — ${GLOBAL_WHY}`);
+  h.b.dealDamage(null, a, { amount: 100, type: 'true' });
+  const d1 = dev(c1, 11, 6, 'LEFT');
+  assert.ok(sh().source === d2 && sh().shield < cap(c2), 'the first one holds, nothing added');
+  h.b.retreat(d2, { reason: 'expired', permanent: true, dying: false });
+  assert.ok(sh()?.source === d1, 'the second takes over at once');
+  near(sh().shield, cap(c1), 'with the full shield');
+  h.b.retreat(d1, { reason: 'expired', permanent: true, dying: false });
+  assert.equal(sh(), null, 'the shield leaves with its device');
+  done(h);
+});
+
+test('凯瑟琳 S2 战火淬炼: refills through any player\'s device at once and each second; that device\'s own refill rests only for its own 凯瑟琳', () => {
+  const T = 'token_10041_cathy_catsld';
+  for (const [caster, own] of [[0, true], [1, false]]) {
+    const { h, us } = shared([[CATHERINE, 10, 3, 1], [KJERAG, 11, 5]], [[CATHERINE, 12, 8, 1]]);
+    h.run(1);
+    const c1 = us[0], a = us[1], c = us[caster ? 2 : 0], t = h.b.tokenDef(T, c1).talents[0].bb, bb = CHESS[CATHERINE].skills[1].bb;
+    assert.ok(h.b.spawnToken(c1, T, 11, 4, { dir: 'RIGHT' }));
+    h.step();
+    const fills = [];
+    const amount = () => a.findBuff('cathy:shield')?.shield ?? 0;
+    h.b.dealDamage(null, a, { amount: amount(), type: 'true' });
+    force(h, c);
+    assert.equal(amount(), 0);
+    assert.ok(h.runUntil(() => c.skill.active, 3));
+    const t0 = h.b.time, unitFill = () => c1.s.maxHp * bb.overwrite_ratio;
+    let last = 0;
+    while (h.b.time - t0 < 3.95) { h.step(); const n = amount(); if (n > last + 1e-6) { fills.push([h.b.time - t0, (n - last) / unitFill()]); last = n; } if (n >= c1.s.maxHp * t.max_shield_ratio - 1e-6) break; }
+    assert.ok(fills.length >= 3 && fills[0][0] < 0.1, `at once, though just hit: ${JSON.stringify(fills)} — ${GLOBAL_WHY}`);
+    assert.ok(fills[1][0] - fills[0][0] > 0.9 && fills[1][0] - fills[0][0] < 1.1, 'each second');
+    near(fills[0][1], 1, '6 % of the max HP of the device\'s 凯瑟琳');
+    // the device's own timer, 6 s after the last damage: beside the skill of another 凯瑟琳, not of its own
+    const hold = catCoreOf(h.b, a);
+    let own2 = 0;
+    const refill = hold.refill;
+    hold.refill = () => { own2++; refill(); };
+    h.run(t.interval + 2.5);
+    const inS2 = own2;
+    assert.ok(c.skill.active);
+    assert.ok(own ? inS2 <= 9 && inS2 >= 7 : inS2 >= 10, `${own ? 'the skill\'s only' : 'both'}: ${inS2}`);
+    done(h);
+  }
+});
+
+test('凯瑟琳\'s device: a damage the operator does not take (无敌) starts its 5 s again too', () => {
+  const { h, us: [c, a] } = shared([[CATHERINE, 10, 3, 0], [KJERAG, 11, 5]], []);
+  h.run(1);
+  const T = 'token_10041_cathy_catsld';
+  assert.ok(h.b.spawnToken(c, T, 11, 4, { dir: 'RIGHT' }));
+  h.step();
+  const sh = () => a.findBuff('cathy:shield').shield;
+  h.b.dealDamage(null, a, { amount: 100, type: 'true' });
+  const left = sh();
+  h.run(4);
+  h.b.addBuff(a, { key: 'test:inv', flags: { invulnerable: true } });
+  h.b.dealDamage(null, a, { amount: 100, type: 'true' });
+  h.run(5.8);
+  near(sh(), left, 'no refill yet');
+  h.run(0.4);
+  assert.ok(sh() > left, '6 s after it');
+  done(h);
 });
 
 // ---- the deck buffs (kits/shared/tier3.js deckBuff, the client's DeckBuffTalent) and 信仰搅拌机's reloads: every player's operators

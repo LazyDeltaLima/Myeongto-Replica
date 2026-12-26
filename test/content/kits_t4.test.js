@@ -1552,7 +1552,7 @@ test('凯瑟琳: a placed device serves the operator it faces and re-shields it 
   const tb = h.b.data.getToken('token_10041_cathy_catsld', u.defId).talents[0].bb;
   const dev = h.b.allyUnits.find((x) => x.defId === 'token_10041_cathy_catsld' && x.alive);
   assert.ok(dev && dev.tileR === 9 && dev.tileC === 6, 'on its placed tile');
-  assert.equal(dev.mem.target, ally, 'serves the operator in front of it');
+  assert.ok(ally.findBuff('cathy:shield').source === dev, 'serves the operator in front of it');
   h.b.dealDamage(null, ally, { amount: 1e9, type: 'true' });
   assert.equal(ally.alive, false);
   assert.ok(h.runUntil(() => ally.alive, 150), 'redeployed');

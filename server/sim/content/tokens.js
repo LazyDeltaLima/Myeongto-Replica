@@ -41,10 +41,10 @@
 //   黄金盟誓      attacks deal true damage (trait); lasts while the owner's skill runs; 维娜 S3 places one on every
 //                 free deployable tile around her (kits/ops/op-siege2.js) — its spawn never checks the deploy limit
 //   防护单元      untargetable, invulnerable device placed by the player (a hand piece, user playtest #6): shield =
-//                 凯瑟琳 max HP × max_shield_ratio on the operator in its range (range 1-1: the tile it faces; effects do
-//                 not stack — `cathy:shield`, read by 凯瑟琳 S1 岁月锻打), in full whenever it takes a new operator,
-//                 refilled by shield_ratio_each_trigger /s when the target was not hit for `interval` s (always while
-//                 凯瑟琳's timed skill runs, owner bb overwrite_ratio)
+//                 凯瑟琳 max HP × max_shield_ratio on the operator in its range (range 1-1: the tile it faces), of any
+//                 player; effects do not stack — `cathy:shield`, read by 凯瑟琳 S1 岁月锻打 —, in full whenever it takes a
+//                 new operator, refilled by shield_ratio_each_trigger /s when the target was not hit for `interval` s
+//                 (catShield; 凯瑟琳 S2 refills it each second: kits/ops/op-cathy.js)
 //   投递坐标 / 风雪之眼 / 保护目标  inert pieces (no attack; 风雪之眼 untargetable) — their effects belong to the owner kit
 //   炎佑 (enemy_9012_acloon)  flying ally: flies after the highest-aggro enemy of the field and hovers over it, stays
 //                 put when there is none; 3-target arts + burn on every hit, 元素脆弱 aura, 祛恶之焰 channel (yanyouKit)
@@ -95,7 +95,7 @@ import { COLS, ROWS, STAGE_COLS, MOVE_SCALE, FORCED_EXIT, TICK } from '../consta
 import { absoluteRangeKeys, sortEnemyTargets, canTargetEnemy } from '../targeting.js';
 import { allyMode } from '../ai.js';
 import { atRootTile, bodyInRange } from '../body.js';
-import { hasHp } from '../damage.js';
+import { hasHp, isHpLoss } from '../damage.js';
 import { genericKit } from './generic.js';
 import { bardRegen } from '../professions.js';
 import { normDir, localOrder } from '../dir.js';
@@ -133,6 +133,8 @@ const GRID_3X3 = Object.freeze([[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1]
 const GRID_PLUS = Object.freeze([[1, 0], [0, -1], [0, 0], [0, 1], [-1, 0]]);
 /** Buff key of the 爬行号·防护单元 shield on an operator (凯瑟琳 S1 岁月锻打 buffs the operators holding one). */
 export const CAT_SHIELD_KEY = 'cathy:shield';
+/** Override group of 凯瑟琳 S2's buff cathy_s_2[aura]; its `data.ratio` replaces the device's shield_ratio_each_trigger. */
+export const CAT_OVERWRITE = 'cathy:overwrite';
 
 export const TOKEN_IDS = Object.freeze({
   healDrone: 'token_10000_silent_healrb',
@@ -166,9 +168,17 @@ const STATE = new WeakMap();
 /** @param {Battle} battle */
 function stateOf(battle) {
   let s = STATE.get(battle);
-  if (!s) { s = { lastOp: new Map(), catTargets: new Map() }; STATE.set(battle, s); }
+  if (!s) { s = { lastOp: new Map(), catHolds: new Map() }; STATE.set(battle, s); }
   return s;
 }
+
+/**
+ * One 爬行号·防护单元's buff on an operator (the client's catsld_t_1): `start` as it comes into force, `refill` its catsld_t_1[core]'s
+ * trigger, `next` when its own timer refills next (Infinity: not in force).
+ * @typedef {{ seq: number, next: number, start(): void, refill(): void }} CatHold
+ */
+/** The device buff in force on `a`, whoever's device gives it (the client's catsld_t_1[core]); null = none. @param {Battle} battle @param {Unit} a @returns {CatHold | null} */
+export const catCoreOf = (battle, a) => stateOf(battle).catHolds.get(a)?.[0] ?? null;
 
 /**
  * A tokens.json owner variant with the owner's selected skill / module applied (DESIGN §16; the merge of simdata
@@ -1509,10 +1519,13 @@ function goldenOath(bb, raw, def) {
 
 /**
  * 爬行号·防护单元 (凯瑟琳 talent 定向支援信号; a hand piece the player places and turns, user playtest #6): "使一名干员
- * 获得相当于凯瑟琳生命上限20%的屏障（若目标最近5秒内未受攻击，则每秒补充…不超过初始上限），装置效果不叠加" — the operator
- * on its range (1-1: its tile + the tile it faces) gets the full shield when the device takes it (deploy, or a new /
- * redeployed operator there), then the refill; untargetable ("不会受到攻击") and invulnerable (enemy AoE sweeping every
- * ally in a radius would otherwise destroy the 100-HP device). The buff key is 凯瑟琳 S1 岁月锻打's test.
+ * 获得相当于凯瑟琳生命上限20%的屏障（若目标最近5秒内未受攻击，则每秒补充…不超过初始上限），装置效果不叠加". The client's
+ * AuraAbility `ShieldAura`: every operator on its range (1-1: its tile + the tile it faces), of any player, holds its buff
+ * catsld_t_1 while there. The buffs of several devices on one operator are one override group: the first holds, and as it
+ * goes the next one starts anew, with the full shield. The one in force gives the shield, refills it `interval` s after the
+ * operator's last damage (a cancelled one counts too) and each `every` s from then — not while its own 凯瑟琳's S2 runs —,
+ * and takes it away as the device leaves. A 凯瑟琳's S2 refills through any device's (catCoreOf, kits/ops/op-cathy.js).
+ * Untargetable ("不会受到攻击") and invulnerable. docs/rules/sim.md 「필드 전체의 오라」.
  * @param {Rec} bb @param {Rec} raw @param {Def | null} def @returns {TokenKit}
  */
 function catShield(bb, raw, def) {
@@ -1525,53 +1538,73 @@ function catShield(bb, raw, def) {
     skill: null,
     trait: { noAttack: true },
     install(battle, unit) {
-      const st = stateOf(battle);
+      const all = stateOf(battle).catHolds;
+      /** This device's holds. @type {Map<Unit, CatHold>} */
+      const mine = new Map();
       battle.addBuff(unit, { key: 'token:catDevice', flags: { invulnerable: true }, persist: true, allowDead: true });
-      const ownerHp = () => { const o = ownerOf(unit); return o ? o.s.maxHp : unit.s.maxHp; };
-      /** @param {Unit | null | undefined} a */
-      const valid = (a) => a && a.alive && a.deployed && a.kind === 'op';
-      const pick = () => {
-        let best = null;
-        for (const k of unit.rangeKeys || []) {
-          const a = battle.unitAt((k / COLS) | 0, k % COLS);
-          if (!valid(a) || /** @type {Unit} */ (a).ownerId !== unit.ownerId) continue;
-          const holder = st.catTargets.get(/** @type {Unit} */ (a).id);
-          if (holder && holder !== unit && holder.alive) continue; // 装置效果不叠加
-          best = a;
-          break;
-        }
-        if (unit.mem.target && st.catTargets.get(unit.mem.target.id) === unit) st.catTargets.delete(unit.mem.target.id);
-        unit.mem.target = best;
-        if (best) st.catTargets.set(best.id, unit);
-        return best;
-      };
-      /** @param {Unit} a @param {number} amount */
-      const give = (a, amount) => {
-        const cap = ownerHp() * maxRatio;
+      const here = () => unit.alive && unit.deployed;
+      const ownerHp = () => (ownerOf(unit) ?? unit).s.maxHp;
+      const ownerSkillOn = () => { const sk = ownerOf(unit)?.alive ? ownerOf(unit)?.skill : null; return !!(sk && sk.active && sk.isTimed); };
+      /** @param {Unit} a @param {number} ratio of 凯瑟琳's max HP */
+      const give = (a, ratio) => {
+        const cap = ownerHp() * maxRatio, amount = ownerHp() * ratio;
         if (!(cap > 0) || !(amount > 0)) return;
         const b = /** @type {{ shield?: number } | null} */ (a.findBuff(CAT_SHIELD_KEY));
         if (b) { b.shield = Math.min(cap, (b.shield || 0) + amount); a.markDirty(); } else battle.addBuff(a, { key: CAT_SHIELD_KEY, shield: Math.min(cap, amount), duration: Infinity, visible: true, source: unit });
       };
-      const connect = () => {
-        const a = pick();
-        if (a) { give(a, ownerHp() * maxRatio); battle.fx('catShield', { x: a.x, y: a.y, id: a.id, from: unit.id }); }
-        return a;
+      /** @param {Unit} a */
+      const take = (a) => {
+        const h = /** @type {CatHold} */ ({
+          seq: a.deploySeq, next: Infinity,
+          start() {
+            if (!a.alive || !a.deployed) return;
+            h.next = battle.time + idle + every;
+            give(a, maxRatio);
+            battle.fx('catShield', { x: a.x, y: a.y, id: a.id, from: unit.id });
+          },
+          refill() { give(a, num(/** @type {Array<{ group: string | null, data?: Rec }>} */ (a.buffs).find((b) => b.group === CAT_OVERWRITE)?.data?.ratio, refill)); },
+        });
+        mine.set(a, h);
+        const list = all.get(a);
+        if (list) list.push(h); else { all.set(a, [h]); h.start(); }
       };
-      onDeploy(battle, unit, connect);
+      /** @param {Unit} a */
+      const drop = (a) => {
+        const list = all.get(a) ?? [], i = list.indexOf(/** @type {CatHold} */ (mine.get(a)));
+        mine.delete(a);
+        list.splice(i, 1);
+        if (!list.length) all.delete(a);
+        if (i !== 0) return;
+        battle.removeBuff(a, CAT_SHIELD_KEY);
+        list[0]?.start();
+      };
+      const look = () => {
+        const keys = here() ? unit.rangeKeys || [] : [];
+        for (const [a, h] of mine) if (!a.alive || !a.deployed || a.deploySeq !== h.seq || !keys.includes(a.tileR * COLS + a.tileC)) drop(a);
+        for (const k of keys) {
+          const a = battle.unitAt((k / COLS) | 0, k % COLS);
+          if (a && a.kind === 'op' && a.deployed && !mine.has(a) && battle.allySelectable(a, unit)) take(a);
+        }
+      };
+      battle.on('deploy', look, { owner: unit });
+      battle.on('death', look, { owner: unit });
       // it leaves with 凯瑟琳 (installOwnerExit) and comes back on its tile once she stands again
       enableRespawn(battle, unit, { delay: (u) => u.base.respawnTime, onExpire: true });
-      battle.every(every, () => {
-        if (!unit.alive || !unit.deployed) return;
-        const a = unit.mem.target;
-        if (!valid(a)) { connect(); return; }
-        const o = ownerOf(unit);
-        const skillOn = !!(o && o.alive && o.skill && o.skill.active && o.skill.isTimed);
-        const rate = skillOn ? num(o.skill.bb?.overwrite_ratio, refill) : refill;
-        if (skillOn || battle.time - a.lastHitAt >= idle - 1e-9) give(a, ownerHp() * rate * every);
+      battle.on('tick', () => {
+        look();
+        for (const h of mine.values()) {
+          if (battle.time < h.next - 1e-9) continue;
+          h.next += every;
+          if (!ownerSkillOn()) h.refill();
+        }
       }, { owner: unit });
-      battle.on('death', (ctx) => {
-        if (ctx.unit === unit && unit.mem.target && st.catTargets.get(unit.mem.target.id) === unit) st.catTargets.delete(unit.mem.target.id);
-      }, { owner: unit });
+      // catsld_t_1 ON_TAKE_DAMAGE: the timer starts again
+      const hit = (/** @type {{ target: Unit, dmg: Parameters<typeof isHpLoss>[0] }} */ { target, dmg }) => {
+        const h = mine.get(target);
+        if (h && h.next < Infinity && dmg?.type !== 'element' && !isHpLoss(dmg)) h.next = battle.time + idle + every;
+      };
+      battle.on('damaged', hit, { owner: unit });
+      battle.on('voidHit', hit, { owner: unit });
     },
   };
 }

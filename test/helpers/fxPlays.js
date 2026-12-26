@@ -10,6 +10,7 @@ export const PLAYS = Object.freeze({ keys: {
   'ethan_t_1': { held: ['ethan_attack_01_buff'], b: 'ethan', worn: true },
   'frostl_s_2[frozen]': { held: ['frostl_skill_02_buff_02'] },
   'slbell_s_1[aura]': { held: ['buff_weak'], b: 'buff', worn: true },
+  'cathy_s_1[attr]': { held: ['cathy_skill_01_buff'], b: 'cathy', worn: true },
   'frostl_s_2[slow]': { held: ['buff_slowdown'], b: 'buff', worn: true },
   'varkis_s2[effect_holder]': { when: [{ role: 'held', n: 'varkis_skill_02_shield_1', b: 'varkis_s2[effect_holder]', if: ['FilterByBlackboardValue'] }] },
   'gnosis_t_2[effect]': { held: ['common_ resistance_01'] },

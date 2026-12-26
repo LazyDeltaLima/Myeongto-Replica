@@ -174,7 +174,7 @@ test('凯瑟琳: device shield cap follows the owner\'s module variant of the de
       const devs = summons(h, u, CATSLD).filter((d) => d.alive);
       assert.equal(devs.length, 2, `${u.player.playerId} devices`);
       for (const d of devs) {
-        const t = d.mem.target;
+        const t = h.b.allyUnits.find((x) => x.findBuff('cathy:shield')?.source === d);
         assert.ok(t && t.kind === 'op' && t.ownerId === u.ownerId, `${u.player.playerId} device points at its operator`);
         approx(t.findBuff('cathy:shield')?.shield ?? 0, u.s.maxHp * cap(lo[i]), `${u.player.playerId} shield`);
       }

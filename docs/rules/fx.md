@@ -539,6 +539,9 @@
   - `beidong_buff_02`를 적에게 그림 (2026-12-26, 공식 클라에서 확인): 재능 「포옹」 오라가 적마다 거는 버프 `ghost2_t_1[stand]`의 `overrideEffectKey`라 버프가 있는 동안 붙는다.
     키트의 `ghost2:embrace:<그녀 id>` 버프가 상태로 화면에 가고 `fxstatus.js KEY_FX` 'ghost2:embrace'가 그린다. 오라의 규칙 → `sim.md` 「키트의 범위 오라」. [화면 미확인]
     재발 방지: `test/content/kit_auras.test.js`·`test/render/status-buff-fx.test.js`.
+  - 캐서린(`char_4162_cathy`) S1의 `cathy_skill_01_buff` (2026-12-26, 공식 클라에서 확인): 버프 `cathy_s_1[attr]`의 `overrideEffectKey`라 방호 유닛의 보호막을 가진 아군과 캐서린 자신에게 버프가 있는 동안 붙는다.
+    키트의 버프 이름이 클라 키 그대로라 표 없이 상태가 그린다(`fxstatus.js namedSpec`, `plays.json`의 `worn`). 캐서린의 것도 이제 상태만 그린다(`wornPrefabs`가 스킬 쪽을 뺌). 전에는 스킬 사건이 `spawn`보다 먼저 가서 첫 배치에는 안 나왔다: 제 버프는 스킬의 `onStart`가 아니라 `deploy`에서 건다. [화면 미확인]
+    재발 방지: `test/content/kit_auras.test.js`·`test/render/status-buff-fx.test.js`.
 - 안 한 것: `_followScaleSign`·`_followScale`(좌우·크기 따라감). `_keepOriginRotation`(본 회전)은 아래 「이펙트 방향」(57a8bc33)에서 적용. `_followScale`·멈춤 갈래는
   2026-10-27 아래 「붙는 지점 크기·멈춤·끝 시간」(지점 무효 멈춤도 이제 다른 멈춤처럼 숨김).
 - **(관리자 제보 2026-10-08, 2026-10-10 공식 클라로 정함 — 아래 「시전 이펙트 시점·붙는 대상」 ②)**: 6명은 본인이 맞고(능력에 `_selector` 없음 = 스펙터 디
