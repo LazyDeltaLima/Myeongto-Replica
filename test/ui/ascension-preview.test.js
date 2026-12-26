@@ -63,7 +63,7 @@ test('the preview list of the real match marks what the card did; no card, no ma
   const put = swap.filter((e) => e.swapped);
   assert.ok(put.length > 0 && put.every((e) => e.enemyKey === enemyCard('asc1_3_breadwinner_swap').rule.enemy), 'the swapped group is the card\'s enemy');
 
-  const half = previewWith('asc1_3_elite_half');
+  const half = previewWith('asc1_2_elite_half');
   assert.ok(half.list.some((e) => e.swapped) && half.list.filter((e) => e.swapped).every((e) => e.enemyKey === half.h.m.wave.pick.elite),
     'the round\'s elite put in a normal group\'s place');
 

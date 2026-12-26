@@ -30,12 +30,12 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(ASCENSION_PICKS.map((p) => [p.round, p.to]), [[4, 6], [7, 9], [10, 13]]);
   assert.deepEqual([3, 4, 7, 10, 13].map(ascensionPickOf), [0, 1, 2, 3, 0]);
   assert.equal(new Set(ENEMY_CARDS.map((c) => c.id)).size, ENEMY_CARDS.length, 'every id once');
-  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-23
+  // cards per cell, pick × grade (weakest first) × axis (formation, raid, grant): the maintainer's table of 2026-12-26
   const cells = ASCENSION_PICKS.map((_, i) => ASCENSION_GRADES.map((g) => ENEMY_CARD_AXES.map((a) => ENEMY_CARDS.filter((c) => c.pick === i + 1 && c.grade === g && c.axis === a).length)));
   assert.deepEqual(cells, [
-    [[1, 2, 8], [1, 1, 1], [3, 3, 2]],
-    [[1, 3, 8], [1, 1, 2], [1, 1, 1]],
-    [[2, 2, 6], [0, 1, 3], [2, 0, 1]],
+    [[1, 2, 8], [3, 1, 1], [1, 3, 2]],
+    [[1, 3, 8], [1, 2, 2], [1, 0, 1]],
+    [[2, 2, 7], [0, 1, 2], [2, 0, 1]],
   ]);
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));
   for (const c of ENEMY_CARDS) {
@@ -45,7 +45,7 @@ test('the table: ids, names and cells of the three picks', () => {
   const rule = (id) => enemyCard(id).rule;
   assert.deepEqual(rule('asc1_3_delay'), { kind: 'grant', grant: 'delay', who: 'elite', radius: 2.5, value: -0.45, rangeOf: 'enemy_1042_frostd' });
   assert.deepEqual(rule('asc1_3_dodge_all'), { kind: 'grant', grant: 'dodge', who: 'normalElite', value: 0.4 });
-  assert.equal(rule('asc3_2_stealth').who, 'eliteGround');
+  assert.equal(rule('asc3_1_stealth').who, 'eliteGround');
   assert.deepEqual(rule('asc1_2_herald_add'), { kind: 'raid', mode: 'add', enemy: 'enemy_1080_sotidp', count: 2 });
   assert.deepEqual(rule('asc1_2_upgrade_half'), { kind: 'elite', share: 0.5, keep: false, chain: true });
 });
@@ -84,7 +84,7 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
   }
   assert.ok(noDelay > 1000 && typed > 1000 && hits > 1000, `the filters ran (${noDelay}, ${typed}, ${hits})`);
   assert.deepEqual(ENEMY_CARDS.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card can come up');
-  assert.equal(dealt.size, 6 + 6 + 3, 'every deal of the axes comes up (the third pick has three)');
+  assert.equal(dealt.size, 6 + 4 + 3, 'every deal of the axes comes up (the second pick has four, the third three)');
 });
 
 test('solo: the prep of round 4 opens the card choice, the card the relics of its grade; Ready waits for both', () => {
@@ -191,7 +191,7 @@ test('co-op: every seat draws its own cards and relics over 300 matches, by the 
 });
 
 test('co-op: the prep opens each player\'s own offer; the deadline takes the weakest card and a random relic', () => {
-  const h = at(4, COOP);
+  const h = at(4, { ...COOP, seed: 8 }); // a seed whose two seats draw different cards (seed 7 happens to give both the same)
   const [a, b] = [h.ps('p_0'), h.ps('p_1')];
   for (const ps of [a, b]) assert.deepEqual(ps.personalChoice.cards, h.m.enemyCardOffer(ps, 1));
   assert.notDeepEqual(a.personalChoice.cards.map((c) => c.id), b.personalChoice.cards.map((c) => c.id));

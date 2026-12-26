@@ -146,22 +146,22 @@ const dodgeAll = () => give('dodge', { who: 'normalElite' }, HIT_COUNT);
 /** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
 const TABLE = [
   { // rounds 4–6
-    3: [reinforce(0.75, 3, 4), elites(false), upgrade(1), raid('breadwinner', 'add'), raid('sentinel', 'swap'), raid('breadwinner', 'swap'), delay(-0.45), dodgeAll()],
-    2: [upgrade(0.5), raid('herald', 'add', 2), delay(-0.4)],
+    3: [reinforce(1, 4, 6), raid('breadwinner', 'add'), raid('sentinel', 'swap'), raid('breadwinner', 'swap'), delay(-0.45), dodgeAll()],
+    2: [elites(false), upgrade(1), upgrade(0.5), raid('herald', 'add', 2), delay(-0.4)],
     1: [elites(true), raid('herald', 'add'), raid('sentinel', 'add'),
       delay(-0.2), give('resUp'), give('defUp'), stealth(), give('revenge'), give('dodge'), give('bleed'), give('refraction')],
   },
   { // rounds 7–9
-    3: [elites(false), raid('breadwinner', 'add'), delay(-0.5)],
-    2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.3), dodgeAll()],
+    3: [upgrade(1), delay(-0.45)],
+    2: [elites(false), raid('breadwinner', 'add'), raid('sentinel', 'swap'), delay(-0.3), dodgeAll()],
     1: [elites(true), raid('breadwinner', 'swap'), raid('sentinel', 'add'), raid('herald', 'swap'),
       stealth(), give('dodge'), give('resUp'), give('regen'), give('revenge'), give('defUp'), give('bleed'), give('refraction')],
   },
   { // rounds 10–13
     3: [reinforce(0.5, 4, 6), upgrade(1), delay(-0.5)],
-    2: [raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), stealth()],
+    2: [raid('sentinel', 'swap'), delay(-0.4), dodgeAll()],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
-      delay(-0.2), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
+      delay(-0.2), stealth(), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
   },
 ];
 

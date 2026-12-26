@@ -333,41 +333,36 @@ hit-count keys as 补给线's do. The co-op column was measured before the three
 and before A1's effect; the solo column with both. A step's row counts the three picks too (its yardstick cards, not the table
 below).
 
-**临界's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「임계 세 회차의 카드」): the change of the
-clear rate when a player holds that one card and nothing else of 临界 — solo 终极 without a step, the maintainer's play model
-(average player), average / bad luck in %p, a single value = average luck only; the base clears 69.3 % / 51.0 %, ±1.96 SE 2–4
-[ASSUMED·관리자 플레이 모델]. The grade is this size in its own pick. A card is named by its id without `asc<pick>_<grade>_`; what it
-does stands in the table of that file alone.
+**临界's enemy cards** (`shared/ascensionCards.js ENEMY_CARDS`, `docs/rules/sim.md` 「임계 세 회차의 카드」): what one card costs a
+player who holds it and nothing else of 临界 — solo 终极 without a step, the maintainer's play model (average player)
+[ASSUMED·관리자 플레이 모델]. The change of the clear rate, average / bad luck in %p (a single value = average luck only), then for
+the grades 2 and 3 the LP lost more in the card's own rounds (`LP`, the same two lucks). The grade is this size in its own pick:
+by the LP in picks 1 and 2, by the clear rate in pick 3 (maintainer decision 2026-12-26). A card is named by its id without
+`asc<pick>_<grade>_`; what it does stands in the table of that file alone.
 
 | pick (rounds) | grade | 编成 | 来袭 | 赋予 |
 |---|---|---|---|---|
-| 1 (4–6) | 3 | `count` −5.3 / −4.4 · `elite_half` −6.7 / −7.0 · `upgrade` −6.7 / −6.0 | `breadwinner_add` −8.0 / −8.7 · `sentinel_swap` −6.3 / −4.7 · `breadwinner_swap` −6.0 / −5.0 | `delay` −7.0 / −5.7 · `dodge_all` −8.0 / −6.3 |
-| | 2 | `upgrade_half` −5.0 / −4.7 | `herald_add` −5.3 / −5.3 | `delay` −4.8 / −5.7 |
-| | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.0 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
-| 2 (7–9) | 3 | `elite_half` −7.0 / −5.0 | `breadwinner_add` −6.0 / −4.3 | `delay` −7.9 / −8.4 |
-| | 2 | `upgrade` −4.7 | `sentinel_swap` −5.0 / −4.7 | `delay` −4.2 / −4.2 · `dodge_all` −5.7 / −5.7 |
-| | 1 | `elite_all` −0.7 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.7 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
-| 3 (10–13) | 3 | `count` −6.3 / −4.9 · `upgrade` −6.0 / −6.0 | — | `delay` −5.3 / −3.7 |
-| | 2 | — | `sentinel_swap` −3.3 / −4.0 | `delay` −4.8 / −2.6 · `dodge_all` −5.0 / −4.3 · `stealth` −2.7 |
-| | 1 | `elite_half` −2.0 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
+| 1 (4–6) | 3 | `count` −7.0 / −4.8, LP +3.5 / +3.6 | `breadwinner_add` −8.7 / −4.7, LP +4.4 / +4.6 · `breadwinner_swap` −6.7 / −4.0, LP +3.2 / +3.4 · `sentinel_swap` −7.0 / −4.7, LP +3.0 / +3.0 | `delay` −7.0 / −5.7, LP +3.7 / +3.9 · `dodge_all` −5.3 / −5.3, LP +3.3 / +3.6 |
+| | 2 | `elite_half` −3.0 / −2.3, LP +2.0 / +2.1 · `upgrade` −4.3 / −3.7, LP +2.1 / +2.3 · `upgrade_half` −4.3 / −3.3, LP +1.7 / +1.9 | `herald_add` −5.0 / −4.0, LP +2.8 / +3.0 | `delay` −5.7 / −3.9, LP +2.9 / +3.1 |
+| | 1 | `elite_all` −2.0 | `herald_add` −1.3 · `sentinel_add` −1.3 | `delay` −1.7 · `resUp` −2.7 · `defUp` −2.7 · `stealth` −2.2 · `revenge` −2.0 · `dodge` −1.3 · `bleed` −1.3 · `refraction` −1.3 |
+| 2 (7–9) | 3 | `upgrade` −5.7 / −2.7, LP +3.2 / +3.4 | — | `delay` −6.5 / −4.7, LP +3.8 / +4.0 |
+| | 2 | `elite_half` −5.3 / −4.7, LP +2.4 / +2.6 | `breadwinner_add` −5.3 / −4.3, LP +2.3 / +2.7 · `sentinel_swap` −1.7 / −3.3, LP +1.7 / +1.7 | `delay` −3.3 / −1.9, LP +1.9 / +2.1 · `dodge_all` −4.4 / −4.4, LP +2.4 / +2.8 |
+| | 1 | `elite_all` −2.0 | `breadwinner_swap` −2.0 · `sentinel_add` −1.3 · `herald_swap` −1.3 | `stealth` −2.5 · `dodge` −2.7 · `resUp` −2.7 · `revenge` −2.0 · `regen` −1.7 · `defUp` −1.3 · `bleed` −0.7 · `refraction` 0.0 |
+| 3 (10–13) | 3 | `count` −6.3 / −4.9, LP +2.1 / +2.5 · `upgrade` −4.7 / −2.3, LP +1.8 / +1.9 | — | `delay` −8.5 / −4.8, LP +2.9 / +3.0 |
+| | 2 | — | `sentinel_swap` −4.0 / −3.0, LP +1.5 / +1.8 | `delay` −5.3 / −4.2, LP +2.0 / +2.1 · `dodge_all` −4.9 / −2.9, LP +1.5 / +1.9 |
+| | 1 | `elite_half` −1.3 · `elite_all` −1.3 | `sentinel_add` −2.0 · `herald_swap` −2.0 | `stealth` 0.0 · `delay` 0.0 · `dodge` −0.7 · `bleed` −0.7 · `defUp` 0.0 · `refraction` 0.0 · `regen` 0.0 |
 
-`delay` and `count` are counted over the matches that may offer them (no 频次 round in the card's rounds, and for `delay` no
-寒霜 elite). `count` of both picks and `delay` of pick 1's grade 3 were measured on 2026-12-26 (300 runs a luck, base 70.0 % /
-49.0 %) for the numbers they play since (maintainer decision 2026-12-26): `count` gives +1 unit to ¾ of the actions in pick 1 and
-½ in pick 3, `delay` is −45 %. On the same runs the earlier numbers cost −7.0 / −4.8 and −12.1 / −11.7 (every action) and
-−6.6 / −6.6 (−50 %). Every other value
-is from before 2026-12-25 and over every match: since then `count`, `dodge_all` and `stealth` are not offered either when
-the card's rounds have a 频次 one, and `elite_half` / `elite_all` / `upgrade` / `upgrade_half` play a weaker rule in a 折射
-round (`elite_half` in a 元素 one too; `shared/ascensionCards.js` `notIn`, `ruleInType`), so these cards now cost less than
-the table says; not measured again yet. The cards were
-measured before they were in the match, by a tool that changed the waves itself; on the same runs (2026-12-23, 100 a card)
-the match's own cards end every run the same for seven of ten cards (`count` of picks 1 and 3, `elite_half`,
-`upgrade_half`, `breadwinner_add`, `delay`, `dodge_all`). `herald_add` and `sentinel_swap` differ by nothing measurable
-(−0.7 ± 1.6 over 300 runs: the sentinel's alarm comes 0.1–0.3 s after the hit). `regen` is the one whose row is
-measured with the match's own card: the tool also refilled an enemy that had fallen into its hit-count form (深池逐火战士,
-深池逐火护卫), which nothing could kill then, and the match leaves it out (pick 3 at 80 HP a second: tool −2.7, match 0.0,
-difference 2.7 ± 1.8 over 300 runs). At its 200 HP a second it costs −1.7 ± 1.7 in pick 2 and 0.0 in pick 3 (no run of 300
-ends otherwise), the same as at 80; it only adds LP loss (+0.4 / +0.2 a match), so it is grade 1 in both.
+Every value of the grades 2 and 3, and `elite_all`, `elite_half` and `stealth` of grade 1, were measured on 2026-12-26 with the
+weaker rules of a 折射 / 元素 round in the match (`ruleInType`): 300 runs a luck, ±1.96 SE 2–4, base 70.0 % / 49.0 % (those of
+grade 1: 150 runs, average luck, ±3–5). The other cards of grade 1 are from before 2026-12-25, over a base of 69.3 %. `count`,
+`delay`, `dodge_all` and `stealth` are counted over the matches that may offer them (`notIn`: no 频次 round in the card's rounds; for
+`delay` no 寒霜 elite either) — 189 to 228 of the 300 runs, `stealth` of pick 3 only 38 of 150. The cards were first
+measured by a tool that changed the waves itself; on the same runs (2026-12-23, 100 a card) the match's own cards end every
+run the same for seven of ten cards, and `herald_add` and `sentinel_swap` differ by nothing measurable (−0.7 ± 1.6 over 300
+runs: the sentinel's alarm comes 0.1–0.3 s after the hit). `regen` is measured with the match's own card: the tool also
+refilled an enemy that had fallen into its hit-count form (深池逐火战士, 深池逐火护卫), which nothing could kill then, and the match
+leaves it out. At its 200 HP a second it costs −1.7 ± 1.7 in pick 2 and 0.0 in pick 3 (no run of 300 ends otherwise), the
+same as at 80; it only adds LP loss (+0.4 / +0.2 a match), so it is grade 1 in both.
 
 ---
 

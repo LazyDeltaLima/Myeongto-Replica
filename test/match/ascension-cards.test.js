@@ -58,7 +58,7 @@ function sweep(rule, check) {
 test('编成：增援: one unit more in the card\'s share of the placeholder actions below five', () => {
   // which of every four such actions grow, in the wave's order
   const grows = { 1: [1, 1, 1, 1], 0.75: [0, 1, 1, 1], 0.5: [0, 1, 0, 1] };
-  assert.deepEqual(['asc1_3_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [0.75, 0.5], 'maintainer decision 2026-12-26');
+  assert.deepEqual(['asc1_3_count', 'asc3_3_count'].map((id) => enemyCard(id).rule.share), [1, 0.5], 'maintainer decision 2026-12-26');
   for (const share of [1, 0.75, 0.5]) sweep({ kind: 'count', add: 1, share }, (wave, out, at) => {
     let open = 0;
     out.spawns.forEach((s, i) => {
@@ -76,7 +76,7 @@ test('编成：增援: the card says how many enemies a round of its pick gains'
     const { round, to } = ASCENSION_PICKS[c.pick - 1];
     /** @type {number[]} rounds by the units they gained */
     const gains = [];
-    // the waves of the matches that may offer it (3~4 of the first pick is a close call: 74 % of its rounds over 1500 matches)
+    // the waves of the matches that may offer it
     for (const { r, wave, factions } of waves(300)) if (r >= round && r <= to && enemyCardPool(c.pick, { types: factions, ...factions.schedule }).includes(c)) { const n = total(cardWave(gd, wave, c.rule).spawns) - total(wave.spawns); gains[n] = (gains[n] || 0) + 1; }
     const rounds = gains.reduce((a, n) => a + n, 0);
     assert.ok(rounds > 100);
