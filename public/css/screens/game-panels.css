@@ -943,6 +943,8 @@ button.bpop__harmony:hover { border-style: solid; color: #fff; }
   box-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 8) rgba(0, 0, 0, .5); color: rgba(255, 255, 255, .5); font-size: calc(var(--u) * 15); line-height: 1; cursor: pointer;
 }
 .bskill__look:hover, .bskill.is-open .bskill__look { color: rgba(255, 255, 255, .85); }
+/* a line box the CJK glyphs fit, its margins giving the extra back so the column stays as it was */
+.bskill__look span { line-height: 1.4; margin-block: -.2em; }
 .bskill__lookico { width: calc(var(--u) * 15); height: calc(var(--u) * 15); }
 .bskill__band { position: absolute; right: 0; top: 0; width: calc(var(--u) * 100); height: calc(var(--u) * 100); cursor: pointer; outline: none; }
 /* the drag starts on a touch too: none beats css/devices.css's `[role="button"] { touch-action: manipulation }` (loaded
