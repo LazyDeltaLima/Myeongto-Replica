@@ -68,12 +68,19 @@ export default withDefaults({
     // 2026-12-14, official client: of the nets, only the one on the effect's follow target (shared/shotFlight.js netFollow, as
     // it is thrown) draws its line and effects (SnsantSkill2ProjectileEffectBehaviour), and they end as it stops: fx 'netStop'
     // then (render/fxgame.js harpoonStop)
-    // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): 85 % ATK arts to each enemy
-    // in it and "小力地拖拽至中心" — a pull to the marked point; its
-    // `_castEffect` with each hit
+    const slowKey = (/** @type {Unit} */ unit) => `glady:slow:${unit.id}`, bindKey = (/** @type {Unit} */ unit) => `glady:bind:${unit.id}`;
+    // the two projectiles' buffs end with them (`_detachAllBuffsWhenStopped`; docs/rules/sim.md 「글래디아 S3 시작 순서」):
+    // the tornado's slow as it stops, and both as she leaves the field (`DoLink` stops them once their source is gone)
+    const detach = (/** @type {Battle} */ battle, /** @type {string} */ key) => { for (const e of battle.enemies) battle.removeBuff(e, key); };
+    // one hit of the S3 tornado (projectile_chr_glady_s3_2 VortexMultiHitBehaviour, every `interval`): the slow, for `interval` s
+    // wherever the enemy goes (glady_s_3[slow] comes with a hit alone — an enemy that walks in between two has none yet — and no
+    // SelectorHitBehaviour tells its projectile that a target left, so `_detachBuffsWhenTargetLeave` does nothing), 85 % ATK
+    // arts to each enemy in it and "小力地拖拽至中心" — a pull to the marked point; its `_castEffect` with each hit
     const strike = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {{ x: number, y: number }} */ T) => {
       for (const e of battle.foesInRadius(T.x, T.y, R)) {
         if (!e.alive || e.s.flags.untargetable) continue;
+        // (`gap` turns, as the hits: both time `interval` on the client's tick)
+        battle.addBuff(e, { key: slowKey(unit), mods: { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) }, duration: gap * TICK, source: unit });
         battle.dealDamage(unit, e, { amount: unit.s.atk * num(bb.atk_scale, 0.85), type: 'arts', isSkill: true, tags: ['skill', 'tornado'], k: 'glady:s3hit' });
         // (`_DoPull`: its first push in the step of the hit, 15 of them in `_pullDuration` 0.5 s)
         if (e.alive) battle.pull(e, force, { to: T, source: unit, turns: 15, first: 0, ...dragDamage(battle, unit, e, tb) });
@@ -82,8 +89,7 @@ export default withDefaults({
     };
     // a tick of the tornado while its projectile's link lasts (`hit_duration` 9 s: LinkProjectile.OnInit), past the skill's end too
     const spin = (/** @type {Battle} */ battle, /** @type {Unit} */ unit, /** @type {{ x: number, y: number, next: number, end: number }} */ T) => {
-      if (battle.tickCount >= T.end) return;
-      for (const e of battle.foesInRadius(T.x, T.y, R)) pulse(battle, e, `glady:slow:${unit.id}`, { moveMul: Math.max(0, 1 + num(bb.move_speed, -0.5)) });
+      if (battle.tickCount >= T.end) { detach(battle, slowKey(unit)); return; }
       if (battle.tickCount < T.next) return;
       T.next += gap;
       strike(battle, unit, T);
@@ -137,7 +143,7 @@ export default withDefaults({
               if (unit.deploySeq !== seq || !unit.alive || !skill.active || unit.skill !== skill) return;
               const T = { ...(t.alive ? { x: t.x, y: t.y } : at), next: battle.tickCount + gap, end: battle.tickCount + stopSteps(life), net: at };
               unit.mem.tornado = T;
-              if (t.alive) battle.applyStatus(t, 'bind', { duration: skill.duration, source: unit });
+              if (t.alive) battle.applyStatus(t, 'bind', { duration: skill.duration, source: unit, buff: { key: bindKey(unit) } });
               // `tgt`: the target of the client's opening ability (skchr_glady_3/Chant), which carries glady_s3[effect] (render only)
               battle.fx('tornado', { x: T.x, y: T.y, id: unit.id, tgt: t.alive ? t.id : null, r: R, duration: life });
               strike(battle, unit, T);
@@ -149,7 +155,7 @@ export default withDefaults({
           onEnd({ battle, unit, skill, reason }) {
             const T = unit.mem.tornado, N = T?.net, seq = unit.deploySeq;
             unit.mem.tornado = null;
-            const rest = () => { if (unit.alive && unit.deploySeq === seq && battle.tickCount < T.end) { spin(battle, unit, T); battle.after(TICK, rest, { owner: unit }); } };
+            const rest = () => { if (unit.alive && unit.deploySeq === seq && battle.tickCount <= T.end) { spin(battle, unit, T); battle.after(TICK, rest, { owner: unit }); } };
             if (T) rest();
             // `_checkCanUseAbilityFlag`: the closing FinalAttack finishes at once, with no 捕网, when she cannot use her attack as it
             // is cast (canUseAtkOrCbt false — stunned, frozen, asleep, 缴械 …)
@@ -172,6 +178,11 @@ export default withDefaults({
             else net();
           },
         },
+      },
+      install(battle, unit) {
+        battle.on('death', (c) => {
+          if (c.unit === unit) for (const key of [slowKey(unit), bindKey(unit)]) detach(battle, key);
+        }, { owner: unit });
       },
       talents: [
         { install(battle, unit) { // 阿戈尔的波涛: 深海猎人 regen 2.5 %/s, −25 % phys/arts damage from 海怪

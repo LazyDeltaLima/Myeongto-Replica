@@ -183,17 +183,18 @@ export const BUFFS = {
   //   (waitFirstTriggerInterval) adding atk_per_sec — so it grows in whole seconds of each 隐匿 stint — and takes over the
   //   value of an unspent [end], finishing it; leaving 隐匿 hands the value to [end] and, while the carrier holds the
   //   partner (AutoChessCheckHasEquip at that moment), arms [ex] (UNIQUE) — with any stint, a bonus still 0 included.
-  //   Each acts on the carrier's 普通伤害 (FilterDamageModifer NORMAL: not 溅射 / 持续 / 附加, `_filterModifierCancelled`, which
-  //   leaves out only a damage cancelled before ON_OUTPUT_DAMAGE: every cancelled hit of ours — dodged, 无敌 / 沉睡, a
-  //   barrier's or 限伤 — counts, 'voidHit'; items/shared.js onDamageEnemies):
+  //   Each acts on the carrier's 普通伤害 (FilterDamageModifer NORMAL: not 溅射 / 持续 / 附加) at ON_OUTPUT_DAMAGE: calculated,
+  //   not yet landed — the `hit` hook after every handler that changes the attack value. Its `_filterModifierCancelled` leaves
+  //   out only a damage cancelled before that: every hit the target cancels counts (`calc`: 无敌 / 沉睡; dodged, a barrier's,
+  //   限伤 — items/shared.js onDamageEnemies):
   //   - [end] creates [end][finish], whose ON_BUFF_LATE_ENABLE finishes [end] at the carrier's next buff tick (Buff.OnLateTick
   //     in BuffContainer.Tick): the other hits of that tick keep the ATK too; we drop it at the next tick's poll.
   //   - [ex] runs AdvancedApplyDamage (PURE, `atk_scale`, the carrier's ATK at that moment — `_cachedAtkKey` is read only
   //     with `_forceUseProjectileCachedAtk` and `_getCachedAtkFromBlackboard`, both off) and only when that returns true
   //     (its own damage not cancelled: 无敌 / 沉睡, a barrier that takes it whole) creates [ex][finish] (ends [end] and [ex]
   //     at the next buff tick). A cancelled one leaves [ex] armed for the next 普通伤害, whatever the ATK then and even
-  //     under a new 隐匿 ([buff] finishes only [end]). ON_OUTPUT_DAMAGE runs before the hit itself lands, so a hit that kills
-  //     its target counted the strike on a living one: spent here without a second damage.
+  //     under a new 隐匿 ([buff] finishes only [end]). It lands before the hit itself: on the shields first, and on a target
+  //     that hit is about to kill (one the strike kills takes no hit any more).
   //   Until 2026-10-31: a smooth growth and any damage ended it; until 2026-12-18: [ex] went with [end] on the first hit,
   //   needed a bonus above 0, and both ended at once.
   act2autochess_equip_acarm122_global_buff: late(function chess_item_6_11_e(battle, u, p, S, rec) {
@@ -233,33 +234,27 @@ export const BUFFS = {
       st.bonus = Math.min(max, st.bonus + per);
       S.buff(u, { key, mods: directMods({ atk: st.bonus }), refresh: 'replace' });
     });
-    /** @param {HitEv | DamagedEv} c @param {boolean} landedHit */
-    const spend = (c, landedHit) => {
-      if (c.source !== u || !isNormalDamage(c.dmg) || st.busy) return;
+    S.on('hit', (c) => {
+      if (c.source !== u || !(c.dmg.amount > 0) || !isNormalDamage(c.dmg) || st.busy) return;
       sync();
       if (!onField(u)) return;
       settle();
-      // Read stealth at the damage event: the first hit can land before the next poll.
+      // Read stealth at the hit: the first hit can land before the next poll.
       if (st.since !== null && !u.s.flags.stealth) endStint();
       if (st.end && st.endAt < 0 && !u.s.flags.stealth) st.endAt = battle.time;
       const e = c.target;
-      if (!st.ex || !e || e.side !== 'enemy') return;
-      // this hit brought it to 0 ('damaged' comes before the death is processed)
-      let landed = landedHit && (!e.alive || e.hp <= 0);
-      if (!landed && e.alive) {
-        // the guard keeps a normal hit nested in the strike's own damage from striking again
-        st.busy = true;
-        try {
-          landed = battle.dealDamage(u, e, { amount: u.s.atk * num(p.atk_scale), type: 'true', canDodge: false, tags: procTags('crest') }) > 0;
-        } finally { st.busy = false; }
-      }
+      if (!st.ex || !e || e.side !== 'enemy' || !e.alive) return;
+      let landed = false;
+      // the guard keeps a normal hit nested in the strike's own damage from striking again
+      st.busy = true;
+      try {
+        landed = battle.dealDamage(u, e, { amount: u.s.atk * num(p.atk_scale), type: 'true', canDodge: false, tags: procTags('crest') }) > 0;
+      } finally { st.busy = false; }
       if (!landed) return;
       if (st.exAt < 0) st.exAt = battle.time;
       if (st.end && st.endAt < 0) st.endAt = battle.time;
       battle.fx('strike', { x: e.x, y: e.y, id: e.id, src: 'item:chess_item_6_11_e', key: rec.id, from: u.id });
-    };
-    S.on('damaged', (c) => { if (c.amount > 0) spend(c, true); });
-    S.on('voidHit', (c) => spend(c, false));
+    }, ORIGIN_ATK_PRIORITY, true);
     S.on('death', (c) => { if (c.unit === u) st.seq = -1; });
   }),
   // 叙拉古正装: allies on the two tiles beside the carrier ("左右两格", perpendicular to its direction: the facing-RIGHT

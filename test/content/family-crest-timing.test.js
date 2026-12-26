@@ -106,17 +106,33 @@ test('Family Crest arms [ex] after a stealth stint too short to grow, and spends
   h.step(2);
   assert.equal(crestHits(h).length, 2);
   close(crestHits(h)[1].amount, u.base.atk * 8);
-  // ON_OUTPUT_DAMAGE runs before the hit lands: on a killing hit [ex] struck a living target, so it is spent
+  // ON_OUTPUT_DAMAGE runs before the hit lands: on a killing hit [ex] strikes the target still alive, and is spent
   h.b.applyStatus(u, 'stealth', { duration: 20 });
   h.run(0.5);
   h.b.removeBuff(u, 'stealth');
   const e = h.enemy('enemy_dummy');
   hit(h, e.hp + 1);
   assert.ok(!e.alive);
+  assert.equal(crestHits(h).length, 3);
+  close(crestHits(h)[2].amount, u.base.atk * 8);
   const e2 = h.spawn('dummy', { pos: [10, 8] });
   h.step(2);
   h.b.dealDamage(u, e2, { amount: 100, type: 'true', canDodge: false });
-  assert.equal(crestHits(h).length, 2);
+  assert.equal(crestHits(h).length, 3);
+  assert.deepEqual(h.b.errors, []);
+});
+
+test('Family Crest [ex] lands before the hit that sets it off: it reads the HP from before it and takes the shield first', () => {
+  const h = fixture(), u = h.unit(1), e = h.enemy('enemy_dummy'), atk = u.s.atk, order = [];
+  h.b.on('takeDamage', (c) => { if (c.source === u) order.push({ crest: !!c.dmg.tags?.includes('item:crest'), hp: c.target.hp, shield: e.findBuff('probe:shield')?.shield ?? 0 }); });
+  h.b.removeBuff(u, 'stealth');
+  h.b.addBuff(e, { key: 'probe:shield', shield: atk * 8 + 50 });
+  const hp = e.hp;
+  hit(h);
+  assert.deepEqual(order.map((o) => o.crest), [true, false]);
+  assert.equal(order[0].hp, hp);
+  close(order[1].shield, 50);
+  close(hp - e.hp, 50);
   assert.deepEqual(h.b.errors, []);
 });
 

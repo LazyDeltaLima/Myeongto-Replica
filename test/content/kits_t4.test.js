@@ -481,13 +481,54 @@ test('歌蕾蒂娅 S3: the skill-end 捕网 has radius 1, the tornado 1.5 (PRTS 
   const at = (x, y) => { const e = h.spawn('enemy_dummy', { pos: [10, 6] }); e.x = x; e.y = y; return e; };
   const inner = at(6, 9.1), outer = at(6, 11.25);   // 0.9 and 1.25 from the centre
   h.step();
-  for (const e of [inner, outer]) assert.ok(e.findBuff(`glady:slow:${u.id}`), 'both inside the tornado (slowed)');
   const p0 = [inner.x, inner.y, outer.x, outer.y];
   u.skill.end('test');
   h.run(0.6);
   assert.ok(Math.hypot(inner.x - p0[0], inner.y - p0[1]) > 0.3, 'the net pulls the enemy 0.9 from the centre');
   assert.deepEqual([outer.x, outer.y], [p0[2], p0[3]], 'the one 1.25 from the centre stays: outside the net');
   checkInvariants(h.b);
+});
+
+test('歌蕾蒂娅 S3: the slow comes with each hit for `interval` s, in or out of the tornado, and ends with it; both it and the bind end as she leaves (official client: ChantAttack `_activeBuffs`, `_detachAllBuffsWhenStopped`)', () => {
+  const id = 'chess_char_4_12_a';
+  const start = () => {
+    const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [{ chessId: id, row: 10, col: 3 }], timeLimit: 200, autoFinish: false });
+    h.step();
+    const u = h.unit(id), slow = (e) => !!e.findBuff(`glady:slow:${u.id}`), bound = h.spawn('enemy_dummy', { pos: [10, 6] });
+    h.step();
+    assert.ok(castNow(u.skill, 'test', { free: true }));
+    h.runUntil(() => u.mem.tornado, 1);
+    return { h, u, slow, bound, T: u.mem.tornado };
+  };
+  const { h, u, slow, bound, T } = start();
+  const t0 = h.b.tickCount;   // the first step after the one it formed in
+  const late = h.spawn('enemy_dummy', { pos: [10, 6] });
+  h.step(10);
+  assert.ok(slow(bound) && !slow(late), 'one that comes in between two hits is not slowed yet');
+  h.runUntil(() => slow(late), 2);
+  assert.ok(Math.abs(h.b.tickCount - t0 - 46) <= 1, `slowed by the next hit (${h.b.tickCount - t0})`);
+  h.step(20);                // (its pull is over: 0.5 s)
+  late.x = 6; late.y = 13;   // out of the tornado (1.5)
+  h.step(20);
+  assert.ok(slow(late), 'keeps it outside');
+  h.step(10);
+  assert.ok(!slow(late), 'until its 1.5 s are over');
+  // (each runs out after the enemy's last move before the next hit, which renews it before it moves again)
+  while (h.b.tickCount < T.end) { assert.ok(slow(bound) || h.b.tickCount === T.next, `one that stays in moves slowed all along (${h.b.tickCount - t0})`); h.step(); }
+  assert.ok(slow(bound));
+  h.step(2);
+  assert.ok(!slow(bound), 'the last one is cut as the tornado stops');
+  assert.ok(T.next - T.end > 2, 'it had time left');
+
+  const gone = start();
+  assert.ok(gone.slow(gone.bound) && gone.bound.s.flags.bind);
+  gone.h.b.applyStatus(gone.bound, 'bind', { duration: 0.5 });
+  gone.h.b.retreat(gone.u);
+  assert.ok(!gone.slow(gone.bound), 'the slow ends as she leaves');
+  assert.ok(gone.bound.s.flags.bind, 'another source\'s bind stays');
+  gone.h.run(0.6);
+  assert.ok(!gone.bound.s.flags.bind, 'hers ended');
+  checkInvariants(gone.h.b);
 });
 
 test('歌蕾蒂娅 S3: the tornado forms 3 frames after the cast, its first pulse — damage and pull — at once (official client: Chant → ChantAttack → VortexMultiHitBehaviour)', () => {
