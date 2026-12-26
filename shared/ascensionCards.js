@@ -48,13 +48,13 @@ export const pickPlaysIn = (pick, round) => { const span = ASCENSION_PICKS[pick 
  *          spawn the round's special enemy too
  *   raid   `add`: `count` units of `enemy` join the wave the way a bounty's do; `swap`: `count` normal actions of the
  *          enemy's motion spawn it instead (the count by the formula), of the other motion in a round that has none
- *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too) carry the effect `grant`
+ *   grant  the enemies of `who` (elite: E / EF; eliteGround: E; normalElite: N / NF too; all: S / SF too) carry the effect `grant`
  *          (`inType`: another share, with its own `from`–`to`, in a round of a 特训敌人 type)
  * @typedef {{ kind: 'count', add: number, share: number, from: number, to: number,
  *   inType?: Readonly<Record<string, { share: number, from: number, to: number }>> }} CountRule
  * @typedef {{ kind: 'elite', share: number, keep: boolean, chain: boolean }} EliteRule
  * @typedef {{ kind: 'raid', mode: 'add' | 'swap', enemy: string, count: number }} RaidRule
- * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite', value?: number,
+ * @typedef {{ kind: 'grant', grant: keyof typeof GRANTS, who: 'elite' | 'eliteGround' | 'normalElite' | 'all', value?: number,
  *   radius?: number, duration?: number, hpBelow?: number, rangeOf?: string }} GrantRule
  * `notIn`: the 特训敌人 types of a round the card is not offered over — one such round in its pick is enough
  * (server/match/match/ascension.js enemyCardPool)
@@ -145,13 +145,13 @@ const raid = (who, mode, count = 1) => ({ key: `${who}_${mode}`, axis: 'raid', n
  */
 const give = (grant, over = {}, notIn = []) => {
   const { name, ...values } = GRANTS[grant];
-  return { key: over.who === 'normalElite' ? `${grant}_all` : grant, axis: 'grant', name,
+  return { key: over.who === 'normalElite' ? `${grant}_all` : over.who === 'all' ? `${grant}_every` : grant, axis: 'grant', name,
     rule: { kind: 'grant', grant, who: grant === 'stealth' ? 'eliteGround' : 'elite', ...values, ...over }, notIn };
 };
 /** @param {number} value */
 const delay = (value) => give('delay', { value }, HIT_COUNT);
 const stealth = () => give('stealth', {}, HIT_COUNT);
-/** The dodge of the normal enemies too (every other grant is the elites' only). */
+/** The dodge of the normal enemies too (every other grant is the elites' only, but the third pick's 复仇 of every enemy). */
 const dodgeAll = () => give('dodge', { who: 'normalElite' }, HIT_COUNT);
 
 /** pick → grade → its cards. @type {Record<AscensionGrade, CardDraft[]>[]} */
@@ -170,7 +170,7 @@ const TABLE = [
   },
   { // rounds 10–13
     3: [reinforce(0.5, 4, 6, { share: 0.25, from: 2, to: 3 }), raid('breadwinner', 'add', 3), delay(-0.5)],
-    2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.4), dodgeAll()],
+    2: [upgrade(1), raid('sentinel', 'swap'), delay(-0.4), dodgeAll(), give('revenge', { who: 'all' })],
     1: [elites(false), elites(true), raid('sentinel', 'add'), raid('herald', 'swap'),
       delay(-0.2), stealth(), give('dodge'), give('bleed'), give('defUp'), give('refraction'), give('regen')],
   },

@@ -35,7 +35,7 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(cells, [
     [[1, 2, 8], [3, 1, 1], [1, 3, 2]],
     [[1, 3, 8], [1, 2, 2], [1, 0, 1]],
-    [[2, 2, 7], [1, 1, 2], [1, 1, 1]],
+    [[2, 2, 7], [1, 1, 3], [1, 1, 1]],
   ]);
   const ko = JSON.parse(readFileSync(new URL('../../public/i18n/ko.json', import.meta.url), 'utf8'));
   for (const c of ENEMY_CARDS) {
@@ -46,6 +46,7 @@ test('the table: ids, names and cells of the three picks', () => {
   assert.deepEqual(rule('asc1_3_delay'), { kind: 'grant', grant: 'delay', who: 'elite', radius: 2.5, value: -0.45, rangeOf: 'enemy_1042_frostd' });
   assert.deepEqual(rule('asc1_3_dodge_all'), { kind: 'grant', grant: 'dodge', who: 'normalElite', value: 0.4 });
   assert.equal(rule('asc3_1_stealth').who, 'eliteGround');
+  assert.deepEqual(rule('asc3_2_revenge_every'), { kind: 'grant', grant: 'revenge', who: 'all', value: 1, hpBelow: 0.5 });
   assert.deepEqual(rule('asc1_2_herald_add'), { kind: 'raid', mode: 'add', enemy: 'enemy_1080_sotidp', count: 2 });
   assert.deepEqual(rule('asc1_2_upgrade_half'), { kind: 'elite', share: 0.5, keep: false, chain: true });
 });
@@ -87,7 +88,7 @@ test('the draw over 3000 matches: always one card of every grade on three axes, 
   assert.ok(noDelay > 1000 && typed > 1000 && hits > 1000, `the filters ran (${noDelay}, ${typed}, ${hits})`);
   assert.deepEqual(ENEMY_CARDS.filter((c) => !seen.has(c.id)).map((c) => c.id), [], 'every card can come up');
   assert.equal(dealt.size, 6 + 4 + 6, 'every deal of the axes comes up (the second pick has four)');
-  assert.deepEqual([...pairs].sort(), ['asc3_3_breadwinner_add + asc3_2_upgrade', 'asc3_3_count + asc3_2_sentinel_swap'], 'over a 频次 round of the third pick');
+  assert.deepEqual([...pairs].sort(), ['asc3_3_breadwinner_add + asc3_2_revenge_every', 'asc3_3_breadwinner_add + asc3_2_upgrade', 'asc3_3_count + asc3_2_revenge_every', 'asc3_3_count + asc3_2_sentinel_swap'], 'over a 频次 round of the third pick');
 });
 
 test('solo: the prep of round 4 opens the card choice, the card the relics of its grade; Ready waits for both', () => {

@@ -2598,6 +2598,7 @@
   "精英敌人": "elite enemies",
   "地面精英敌人": "ground elite enemies",
   "普通敌人与精英敌人": "normal and elite enemies",
+  "所有敌人": "all enemies",
   "赋予{who}：{effect}": "Given to {who}: {effect}",
   "周围{radius}格内的干员攻击速度-{value}%": "ASPD -{value}% for operators within {radius} tiles",
   "未被阻挡时隐匿": "invisible while not blocked",

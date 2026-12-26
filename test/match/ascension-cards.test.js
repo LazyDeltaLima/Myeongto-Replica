@@ -268,10 +268,10 @@ test('a 赋予 card and an enemy the data lacks leave the wave as it is', () => 
 });
 
 const GRANTS = ENEMY_CARDS.filter((c) => c.rule.kind === 'grant');
-const grantCard = (grant) => GRANTS.find((c) => c.rule.grant === grant && c.rule.who !== 'normalElite');
+const grantCard = (grant) => GRANTS.find((c) => c.rule.grant === grant && !['normalElite', 'all'].includes(c.rule.who));
 
-test('赋予: the effect goes to the elites\' actions, 隐匿 to the ground ones, the one dodge card to the normal ones too; a bounty counts by its own class', () => {
-  const SLOTS = { elite: 'E EF', eliteGround: 'E', normalElite: 'N NF E EF' };
+test('赋予: the effect goes to the elites\' actions, 隐匿 to the ground ones, the one dodge card to the normal ones too, the third pick\'s 复仇 to every enemy; a bounty counts by its own class', () => {
+  const SLOTS = { elite: 'E EF', eliteGround: 'E', normalElite: 'N NF E EF', all: 'N NF E EF S SF' };
   const seen = {};
   const bounty = { id: 'b1', card: { enemyKey: 'enemy_1042_frostd', count: 1, coin: 3 } };
   for (const card of GRANTS) for (const { r, wave, at } of waves(10)) {
@@ -285,7 +285,7 @@ test('赋予: the effect goes to the elites\' actions, 隐匿 to the ground ones
       if (s.tag === 'bounty') assert.equal(slot, 'EF');
     });
   }
-  assert.deepEqual(Object.keys(seen).sort(), ['elite E', 'elite EF', 'eliteGround E', 'normalElite E', 'normalElite EF', 'normalElite N', 'normalElite NF']);
+  assert.deepEqual(Object.keys(seen).sort(), ['all E', 'all EF', 'all N', 'all NF', 'all S', 'all SF', 'elite E', 'elite EF', 'eliteGround E', 'normalElite E', 'normalElite EF', 'normalElite N', 'normalElite NF']);
   const { wave } = waves(1).next().value;
   assert.ok(grantSpawns(null, wave.spawns) === wave.spawns && grantSpawns(enemyCard('asc1_3_count'), wave.spawns) === wave.spawns);
 });

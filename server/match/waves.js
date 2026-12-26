@@ -782,7 +782,7 @@ export function markBounties(season, specs) {
 }
 
 /** Whom a 赋予 card reaches: the spawn's slot class (`mods.slot`; a 悬赏 unit's is its own class). */
-const GRANT_SLOTS = Object.freeze({ elite: ['E', 'EF'], eliteGround: ['E'], normalElite: ['N', 'NF', 'E', 'EF'] });
+const GRANT_SLOTS = Object.freeze({ elite: ['E', 'EF'], eliteGround: ['E'], normalElite: ['N', 'NF', 'E', 'EF'], all: ['N', 'NF', 'E', 'EF', 'S', 'SF'] });
 
 /**
  * Spawn specs with a 赋予 card's effect on the enemies it is for: `mods.grant` = the card's id, which the sim plays

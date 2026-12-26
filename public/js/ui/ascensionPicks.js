@@ -26,7 +26,7 @@ const EMBLEM = 'buffIcon/icon_enemy_debuff';
 const pct = (v) => Math.round(Math.abs(v) * 1000) / 10;
 
 /** Who a 赋予 card's effect goes to. @type {Readonly<Record<GrantRule['who'], string>>} */
-const WHO = Object.freeze({ elite: N_('精英敌人'), eliteGround: N_('地面精英敌人'), normalElite: N_('普通敌人与精英敌人') });
+const WHO = Object.freeze({ elite: N_('精英敌人'), eliteGround: N_('地面精英敌人'), normalElite: N_('普通敌人与精英敌人'), all: N_('所有敌人') });
 
 /** A 赋予 card's effect in words. @type {Readonly<Record<GrantRule['grant'], (r: GrantRule) => string>>} */
 const GRANT_TEXT = Object.freeze({
