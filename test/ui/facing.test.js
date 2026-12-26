@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   DIRS, normDir, rotateOffset, rangeTiles, dirFromDelta, dirFromKey, pieceDir, previewGrid, hasFacing, needsFacing,
-  facingIntent, underframeActions, retreatSlot, DEAD_ZONE_TILES,
+  facingIntent, placementLanded, underframeActions, retreatSlot, DEAD_ZONE_TILES,
 } from '../../public/js/ui/facing.js';
 import { placementContext, canPlace, dropIntent } from '../../public/js/ui/gameLogic.js';
 import { resolveDrop, createDragController, pieceSlot } from '../../public/js/render/drag.js';
@@ -261,6 +261,46 @@ describe('the wheel\'s intent reaches the stored facing through the real Match.h
     assert.ok(h.drive(() => m.phase === PHASE.PREP && m.round === 2), 'next prep');
     assert.equal(stored(), 'LEFT', 'kept across the round');
     m.dispose();
+  });
+
+  // The page holds a committed piece on its tile, the deploy tiles lit, until it sees the placement in m.private
+  // (docs/rules/ui.md 「배치 UI」 「배치 가능 칸」). The server sends none for a move that changes nothing.
+  test('a commit onto the own tile with the direction it had: accepted, no m.private, and already landed for the page', async () => {
+    const { makeMatch, give, chessOfTier, legalTileFor } = await import('../match/harness.js');
+    const h = makeMatch({ mode: 'solo', difficulty: 'NORMAL', seed: 14 }).start();
+    h.toPrep(1);
+    const m = h.m;
+    const ps = h.ps('p_0');
+    const id = chessOfTier(1, (c) => c.position === 'MELEE').find((x) => m.pool.has(x) && !chess[x].tokens?.length);
+    const a = give(m, ps, id, 'hand');
+    const [row, col] = legalTileFor(m, ps, id);
+    h.flushAll();
+    const commit = (dir) => {
+      const before = ctxFor(h.lastTo('p_0', 'm.private'));
+      const n = h.allTo('p_0', 'm.private').length;
+      const it = facingIntent({ uid: a.uid, kind: 'chess', id }, { row, col }, dir);
+      assert.deepEqual(m.handle('p_0', { t: it.t, ...it.fields }), { ok: true });
+      h.flushAll();
+      const held = { row, col, dir };
+      return { pushed: h.allTo('p_0', 'm.private').length - n, before: placementLanded(before, a.uid, held),
+        after: placementLanded(ctxFor(h.lastTo('p_0', 'm.private')), a.uid, held) };
+    };
+    assert.deepEqual(commit('UP'), { pushed: 1, before: false, after: true }, 'from the bench');
+    assert.deepEqual(commit('LEFT'), { pushed: 1, before: false, after: true }, 'turned on its tile: held until the state shows the turn');
+    assert.deepEqual(commit('LEFT'), { pushed: 0, before: true, after: true }, 'nothing changed: nothing to wait for');
+    m.dispose();
+  });
+
+  test('placementLanded: a used Art is gone; a summon stack that stays in the hand has landed as its split copy does', () => {
+    const at = { row: 10, col: 5, dir: 'RIGHT' };
+    const token = Object.keys(tokens)[0];
+    const stack = { uid: 1, kind: 'token', id: token };
+    const copy = { uid: 2, kind: 'token', id: token };
+    const hand = [1, { piece: stack, area: 'hand', idx: 0 }];
+    assert.equal(placementLanded({ pieces: new Map() }, 1, at), true);
+    assert.equal(placementLanded({ pieces: new Map([hand]) }, 1, at), false);
+    assert.equal(placementLanded({ pieces: new Map([hand, [2, { piece: copy, area: 'board', row: 10, col: 5 }]]) }, 1, at), true);
+    assert.equal(placementLanded({ pieces: new Map([hand, [2, { piece: copy, area: 'board', row: 10, col: 6 }]]) }, 1, at), false);
   });
 });
 

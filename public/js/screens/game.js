@@ -112,7 +112,7 @@ import { actions } from '../ui/gameActions.js';
 import { FacingWheel, holdPiece, setPieceDir, syncPieceDirs, showRange, useTileScreen } from '../ui/facingWheel.js';
 import { Underframe, underframeRect, TempRowNotice } from '../ui/underframe.js';
 import { StandInTags } from './game/standInTags.js';
-import { needsFacing, facingIntent, previewGrid, previewHeal, pieceDir, underframeActions, retreatSlot, itemDestroyable } from '../ui/facing.js';
+import { needsFacing, facingIntent, placementLanded, previewGrid, previewHeal, pieceDir, underframeActions, retreatSlot, itemDestroyable } from '../ui/facing.js';
 import { EquipReplaceDialog, replaceRequest, replaceIntent } from '../ui/equipReplace.js';
 import { EquipHoverPanel, equipHoverState } from '../ui/equipHover.js'; // local patch: the official equip-slot popup
 import { pauseAvailable, isPaused, frozenNow } from '../ui/matchStatus.js';
@@ -1582,7 +1582,7 @@ function MatchScreen() {
   }, [!!sel]);
 
   // ---- direction step (research 09 §1.2) and the selected piece's underframe ------------------------------------
-  const heldRef = useRef(new Map());                     // uid → { row, col, t } committed placements awaiting m.private
+  const heldRef = useRef(new Map());                     // uid → { row, col, dir } committed placements awaiting m.private
   const releaseHold = useCallback((/** @type {number} */ uid) => {
     heldRef.current.delete(uid);
     holdPiece(view, uid, null);
@@ -1607,7 +1607,8 @@ function MatchScreen() {
     if (!f) return;
     setFacing(null);
     const intent = facingIntent(f.piece, { row: f.row, col: f.col }, dir);
-    heldRef.current.set(f.uid, { row: f.row, col: f.col, t: Date.now() });
+    const hold = { row: f.row, col: f.col, dir };
+    heldRef.current.set(f.uid, hold);
     const ok = intent.t === 'g.art'
       ? await actions.art(intent.fields.itemUid, intent.fields.row, intent.fields.col, intent.fields.dir)
       : await actions.move(intent.fields.uid, intent.fields.to, intent.fields.dir);
@@ -1616,19 +1617,15 @@ function MatchScreen() {
       releaseHold(f.uid);
       return;
     }
+    if (heldRef.current.get(f.uid) !== hold) return;   // m.private came first (or the piece is placed again already)
+    // accepted with nothing to change (its own tile, the direction it had): no m.private follows
+    if (placementLanded(live.current.placeCtx, f.uid, hold)) { releaseHold(f.uid); return; }
     // accepted: the piece stays on the tile until m.private shows it there (or a short grace passes)
-    setTimeout(() => { if (heldRef.current.has(f.uid)) releaseHold(f.uid); }, 1500);
+    setTimeout(() => { if (heldRef.current.get(f.uid) === hold) releaseHold(f.uid); }, 1500);
   }, [view, releaseHold]);
-  // m.private caught up with a committed placement → stop holding it; a summon stack of several copies (凯瑟琳's 2
-  // devices, user playtest #6) stays in the hand and one copy — another piece — lands on the tile: release it too
+  // m.private caught up with a committed placement → stop holding it
   useEffect(() => {
-    /** @param {NonNullable<ReturnType<typeof placeCtx.pieces.get>>} e @param {{ row: number, col: number }} h */
-    const splitLanded = (e, h) => e.piece.kind === 'token' && [...placeCtx.pieces.values()].some((x) => x.area === 'board' && x.piece.kind === 'token'
-      && x.piece.id === e.piece.id && x.piece.uid !== e.piece.uid && x.row === h.row && x.col === h.col);
-    for (const [uid, h] of [...heldRef.current]) {
-      const e = placeCtx.pieces.get(uid);
-      if (!e || (e.area === 'board' && e.row === h.row && e.col === h.col) || (e.area !== 'board' && splitLanded(e, h))) releaseHold(uid);
-    }
+    for (const [uid, h] of [...heldRef.current]) if (placementLanded(placeCtx, uid, h)) releaseHold(uid);
   }, [placeCtx]);
   // the wheel closes when editing stops (ready, phase end, observing) or its piece is gone (merged, sold)
   useEffect(() => {

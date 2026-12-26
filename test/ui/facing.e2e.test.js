@@ -95,6 +95,35 @@ describe('facing wheel keyboard (mock match, headless Chrome)', { skip: !ENABLED
     assert.deepEqual(h.errors, []);
   });
 
+  // the 3D board keeps the deploy tiles lit while the piece is held (docs/rules/ui.md 「배치 UI」 「배치 가능 칸」)
+  test('a commit that changes nothing (own tile, same direction) lets go of the piece as it is accepted, not 1.5 s later', async (t) => {
+    const h = await setup(t);
+    await h.open();
+    await h.preview('ArrowUp');
+    await h.page.keyboard.press('Enter');
+    await h.closed();
+    await sleep(1700); // the first placement's grace is over
+    await h.page.evaluate(() => {
+      const raw = globalThis.__SP_VIEW__.raw || globalThis.__SP_VIEW__;
+      const hold = raw.holdPiece;
+      globalThis.__holds = [];
+      raw.holdPiece = function (uid, tile) { globalThis.__holds.push([uid, !!tile, performance.now()]); return hold.call(this, uid, tile); };
+    });
+    await h.open();
+    await h.preview('ArrowUp');
+    const count = (await h.moves()).length;
+    const at = await h.page.evaluate(() => performance.now());
+    await h.page.keyboard.press('Enter');
+    await h.closed();
+    await h.page.waitForFunction(() => globalThis.__holds.at(-1)?.[1] === false, { timeout: 5000 });
+    assert.equal((await h.moves()).length, count + 1, 'committed');
+    const holds = await h.page.evaluate(() => globalThis.__holds);
+    assert.deepEqual(holds.map(([uid, on]) => [uid, on]), [[h.piece.uid, true], [h.piece.uid, false]], 'held once, released once');
+    const ms = holds[1][2] - at;
+    assert.ok(ms < 1000, `the piece stayed held ${Math.round(ms)} ms after the commit: it waited for an m.private that never comes (game.js commitFacing, placementLanded)`);
+    assert.deepEqual(h.errors, []);
+  });
+
   test('Tab reaches ✕ first and Enter on it cancels; Esc cancels; Space on ✕ stays swallowed', async (t) => {
     const h = await setup(t);
     await h.open();

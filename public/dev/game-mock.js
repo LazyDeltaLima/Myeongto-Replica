@@ -956,7 +956,10 @@ async function mockRequest(t, f = {}) {
         const d = ['UP', 'RIGHT', 'DOWN', 'LEFT'].includes(f.dir) ? f.dir : ['UP', 'RIGHT', 'DOWN', 'LEFT'].includes(to.dir) ? to.dir : 'RIGHT';
         const oi = p.board.findIndex((x) => x.row === to.row && x.col === to.col);
         const occ = oi >= 0 ? p.board[oi] : null;
-        if (occ && occ.uid === f.uid) { occ.dir = d; refreshPrivate(); return {}; } // re-orient in place
+        if (occ && occ.uid === f.uid) { // re-orient in place; the direction it had: accepted, and no m.private, like the server
+          if ((occ.dir || 'RIGHT') !== d) { occ.dir = d; refreshPrivate(); }
+          return {};
+        }
         if (!occ && loc.area !== 'board' && loc.piece.kind === 'chess' && p.board.filter((x) => x.kind === 'chess').length >= p.deployCap) fail('BOARD_FULL');
         if (occ) p.board.splice(oi, 1);
         const locNow = findPiece(f.uid);

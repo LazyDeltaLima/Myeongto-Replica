@@ -252,6 +252,24 @@ export function facingIntent(piece, target, dir) {
 }
 
 /**
+ * Whether the state behind `ctx` already shows a committed direction step: the piece on that tile facing that way, or
+ * gone from where it was used up (an Art; a merge). A summon stack of several copies (凯瑟琳's 2 devices, user playtest
+ * #6) stays in the hand and one copy — another piece — lands on the tile. The server sends no m.private for a move that
+ * changes nothing (its own tile, the direction it had), so this is also asked as the intent is accepted, not only when a
+ * new state comes in.
+ * @param {{ pieces: Map<number, FaceEntry> }} ctx placementContext
+ * @param {number} uid @param {{ row: number, col: number, dir: unknown }} held the committed tile and direction
+ */
+export function placementLanded(ctx, uid, held) {
+  const e = ctx.pieces.get(uid);
+  if (!e) return true;
+  const at = (/** @type {FaceEntry} */ x) => x.area === 'board' && x.row === held.row && x.col === held.col;
+  if (e.area === 'board') return at(e) && pieceDir(e.piece) === normDir(held.dir);
+  return e.piece.kind === 'token' && [...ctx.pieces.values()].some((x) => x.piece.kind === 'token' && x.piece.id === e.piece.id
+    && x.piece.uid !== uid && at(x));
+}
+
+/**
  * Whether 销毁 may be offered for item `uid`: a loose item in the hand or the temp slots. Items equipped on an operator
  * (a piece's `items`, or an entry some other index marks `equipped`) are locked — g.destroy would be refused.
  * @param {{ pieces: Map<number, FaceEntry> }} ctx placementContext / indexPieces view
