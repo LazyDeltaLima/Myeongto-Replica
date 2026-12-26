@@ -447,8 +447,20 @@ export function rollAttackMiss(battle, rolls, { source: e, target, dmg: d }, cha
   }
   if (!miss) return null;
   d.cancel = true;
+  d.missed = 'hitFailed';
   if (target) battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
   return prev && prev.id === d.attackId ? 'again' : 'first';
+}
+
+/**
+ * A hit evaded by its target's own buff, from a kit's `hit` handler (the client's `Evade` node: cancel reason MISS): cancels it
+ * and names the reason for the head text (`voided`). The caller emits the `dodge` hook where its evade counts as one.
+ * @param {Battle} battle @param {Unit} target @param {DamageIn} dmg
+ */
+export function evadeHit(battle, target, dmg) {
+  if (!dmg.cancel) dmg.missed = 'miss';   // (Modifier.Cancel: the first reason stays)
+  dmg.cancel = true;
+  battle.fx('dodge', { x: target.x, y: target.y, id: target.id });
 }
 
 /**
@@ -583,11 +595,17 @@ export function absorbShields(battle, target, amount, type = null, info = null) 
  * (`BuffContainer.OnTakeDamage` skips only finished buffs), so a graph without a FilterDamageModifer node counts it (老鲤
  * S2 `lmlee_s_2[paper]`). Hook `voidHit` hands it to such a counter, `why` = 'invulnerable' (无敌 / 沉睡: cancelled before
  * any of the target's buffs runs, after the source's `calc` ones — unhurtable), 'cancel' (a `hit` handler's), 'dodge' (the target's dodge), 'limit' (限伤); it costs nothing while no one listens.
- * @param {Battle} battle @param {Unit | null} hs @param {Unit} target @param {DamageIn} dmg @param {Unit | null} source
+ * @param {Battle} battle @param {Unit | null} hs @param {Unit} target @param {DamageInfo} dmg @param {Unit | null} source
  * @param {'invulnerable' | 'cancel' | 'dodge' | 'limit'} why
  */
 function voided(battle, hs, target, dmg, source, why) {
   voidHitEvent(battle, target, dmg, source);
+  // 「miss」 over its head, where the hit would have shown a red number (UIUnitHUD._ShowDamageText; docs/rules/ui.md 「머리 위 SP·코스트 글자」)
+  const missed = why === 'dodge' ? 'miss' : why === 'cancel' ? dmg.missed : null;
+  if (missed && !dmg.silent) {
+    calculated(source, target, dmg);
+    if (dmg.lpNum > 0) battle.headText(target, missed);
+  }
   if (battle._hooks.voidHit) battle.emit('voidHit', { source: hs, target, dmg, credit: source, why });
   if (target._finishedBuffs) battle._checkFinishedBuffs(target);   // BuffContainer.OnTakeDamage ends with its buff check
   return 0;
@@ -653,6 +671,35 @@ function landHit(battle, source, target, amount, dmg) {
 }
 
 /**
+ * The calculated damage of a hit on `target` — mitigation, 脆弱, the damage multipliers —, before what the target's
+ * ON_TAKE_DAMAGE handlers and shields leave of it; sets its number flag `lpNum`. Draws no random number.
+ * @param {Unit | null} source @param {Unit} target @param {DamageInfo} dmg @returns {number}
+ */
+function calculated(source, target, dmg) {
+  const type = dmg.type, ts = target.s;
+  // 无来源 damage (element bursts) takes nothing from its source's stats; the source still gets the credit below
+  const ss = source && source.s && !dmg.sourceless ? source.s : null;
+  let final = mitigate(dmg.amount, type, ts, {
+    defIgnorePct: dmg.defIgnorePct + (ss ? ss.defIgnorePct : 0),
+    defIgnoreFlat: dmg.defIgnoreFlat + (ss ? ss.defIgnoreFlat : 0),
+    resIgnorePct: dmg.resIgnorePct + (ss ? ss.resIgnorePct : 0),
+    resIgnoreFlat: dmg.resIgnoreFlat + (ss ? ss.resIgnoreFlat : 0),
+    elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0,
+  });
+  // 脆弱 / "受到的伤害±" (dmgTakenMul) scale 物理、法术、真实 only; 元素伤害 takes 元素脆弱 alone (header)
+  let mul = dmg.mul * (type === 'elemental' ? 1 : ts.dmgTakenMul);
+  if (ss) mul *= ss.dmgDealtMul * (type === 'phys' ? ss.physDealtMul : type === 'arts' ? ss.artsDealtMul : 1);
+  mul *= type === 'phys' ? ts.physTakenMul : type === 'arts' ? ts.artsTakenMul : type === 'elemental' ? ts.elementalTakenMul : ts.trueTakenMul;
+  final *= mul;
+  if (!(final > 0) || !Number.isFinite(final)) final = 0;
+  // local patch: official damage numbers (local-hud.js) — a crit is ≥ 1.5 × the expected damage (no 穿透, no multipliers)
+  // (an attack multiplier of the calculation is not expected: BattleUtil.CalculateDamageBySource computes the expected value without
+  // the source's ON_CALCULATE_DAMAGE — 锏's 天生的武者 165 %, maintainer video 2026-10-07: every S3 slash red)
+  dmg.lpNum = damageNumberFlag(dmg, ss, mitigate(dmg.baseAmount, type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 }), final);
+  return final;
+}
+
+/**
  * Full damage pipeline. Returns the HP actually removed (0 when dodged/cancelled/absorbed).
  * @param {Battle} battle @param {Unit | null} source @param {Unit | null} target @param {DamageIn} dmgIn
  * @returns {number}
@@ -712,25 +759,7 @@ function resolveDamage(battle, source, target, dmg) {
     const counts = ts.flags.hitCount || type === 'arts' || type === 'true';
     return landHit(battle, source, target, absorbShields(battle, target, counts ? 1 : 0, type), dmg);
   }
-  // 无来源 damage (element bursts) takes nothing from its source's stats; the source still gets the credit below
-  const ss = source && source.s && !dmg.sourceless ? source.s : null;
-  let final = mitigate(dmg.amount, type, ts, {
-    defIgnorePct: dmg.defIgnorePct + (ss ? ss.defIgnorePct : 0),
-    defIgnoreFlat: dmg.defIgnoreFlat + (ss ? ss.defIgnoreFlat : 0),
-    resIgnorePct: dmg.resIgnorePct + (ss ? ss.resIgnorePct : 0),
-    resIgnoreFlat: dmg.resIgnoreFlat + (ss ? ss.resIgnoreFlat : 0),
-    elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0,
-  });
-  // 脆弱 / "受到的伤害±" (dmgTakenMul) scale 物理、法术、真实 only; 元素伤害 takes 元素脆弱 alone (header)
-  let mul = dmg.mul * (type === 'elemental' ? 1 : ts.dmgTakenMul);
-  if (ss) mul *= ss.dmgDealtMul * (type === 'phys' ? ss.physDealtMul : type === 'arts' ? ss.artsDealtMul : 1);
-  mul *= type === 'phys' ? ts.physTakenMul : type === 'arts' ? ts.artsTakenMul : type === 'elemental' ? ts.elementalTakenMul : ts.trueTakenMul;
-  final *= mul;
-  if (!(final > 0) || !Number.isFinite(final)) final = 0;
-  // local patch: official damage numbers (local-hud.js) — a crit is ≥ 1.5 × the expected damage (no 穿透, no multipliers)
-  // (an attack multiplier of the calculation is not expected: BattleUtil.CalculateDamageBySource computes the expected value without
-  // the source's ON_CALCULATE_DAMAGE — 锏's 天生的武者 165 %, maintainer video 2026-10-07: every S3 slash red)
-  dmg.lpNum = damageNumberFlag(dmg, ss, mitigate(dmg.baseAmount, type, ts, { elementalRes: type === 'elemental' ? (target.def?.epDamageResistance ?? 0) : 0 }), final);
+  let final = calculated(source, target, dmg);
   // ON_TAKE_DAMAGE on the calculated value (header): a handler may change `amount` (a DamageScale: 镜匠 S2's 30 % less)
   // or derive from it before it does (ApplyElementDamageBasedOnDamageValue: her S2's 狂躁 from the value before that cut)
   if (final > 0 && battle._hooks.takeDamage) {

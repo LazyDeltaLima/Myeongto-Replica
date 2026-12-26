@@ -2409,7 +2409,7 @@ export async function createFieldView(host, options = {}) {
         break;
       }
       case 'heal': { const v = views.get(e[1]); if (v) fx.heal(v, Number(e[2]) || 0); break; }
-      case 'text': fx.headText(views.get(e[1]), e[2] === 'cost' ? 'cost' : 'sp', Number(e[3]) || 0); break; // 「SP n」 / 「Cost n」 (sim Battle.headText)
+      case 'text': fx.headText(views.get(e[1]), /** @type {'sp' | 'cost' | 'miss' | 'hitFailed'} */ (e[2]), Number(e[3]) || 0); break; // 「SP n」 / 「Cost n」 / 「miss」 (sim Battle.headText)
       case 'blk': { const v = views.get(e[1]); if (v) fx.blocked(v, Number(e[2]) || 0, !!e[3]); break; } // local patch: blue / BLOCK (sim local-hud.js)
       case 'skill': {
         const v = views.get(e[1]);

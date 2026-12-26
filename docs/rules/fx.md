@@ -2645,7 +2645,7 @@
 - 연결 전수 나머지 첫 묶음(2026-10-24, 바인딩 표의 아무도 안 트는 조건 없는 행 중 시뮬이 이미 그 순간을 알리는 것):
   - 焰尾 T1 前锋剑术: 회피마다(`'dodge'`, 시뮬의 회피 전부 — 재능이 모든 회피로 다음 공격을 두 번 치게 하므로) `flamtl_t_1` ON_EVADE_DAMAGE의
     `flamtl_flash_01` 한 번, 버프 `flamtl_t_1[evade]`의 `flamtl_buff_01`(INFINITY, 쥔 동안 다시 안 만듦 → slot `flamtlEvade`)을 두 번 치는 다음 공격
-    (`'riposte'`)까지. 회피 글자는 그대로(`pass`).
+    (`'riposte'`)까지. 글자 「miss」는 따로다(`ui.md` 「머리 위 SP·코스트 글자」).
   - 信仰搅拌机 S1 铳骑主考官: 탄약을 채운 拉特兰 오퍼레이터 위에 `rmixer_sk1[ammo-recover]` ON_BUFF_START의 `rmixer_skill_01_tip_01` 한 번 — 시뮬
     `'reload'`에 표시 필드 `src`(그 本人)를 더함(시뮬 골든 그대로; 프리팹은 그의 번들).
   - 확인: 단위 `kit-event-fx`(「焰尾 T1 and 信仰搅拌机 S1」·「the kits send what the rules read」), `fx-bindings` `UNPLAYED`에서 여섯 줄 지움. 이펙트 이벤트
@@ -4684,13 +4684,13 @@ ParticleSystem`(`orderRows`·`trailTex`·`ghost`·`ghostTrails`, 정점 셰이�
 선발 키트가 보내는 사건을 쌍마다 판정했다(`test/render/pick-event-list.js`, 판정 대기 59 → 4). 기준은 그 순간을 공식 클라가 어떻게 그리는가다(공식 클라에서 확인: 프리팹·버프 템플릿 행, 아레나 2배속 재생 목록).
 
 - **겹쳐 그리던 일반 표시를 끔**(`fx/kitofficial.js KIT_NO_STAND_IN`): `fxgame.js STAND_IN`에 없는 종류(들어 올리는 고리·치명타 번쩍임·순간이동·반격·조준 표시·치유 표시)는 공식 이펙트가 있는 오퍼레이터에게도 그려졌다. 공식이 같은 순간을 자기 프리팹으로 그리거나 아무것도 안 그리는 열 쌍을 뺐다: 안젤리나 더 멜로우 위시·켈시 에스페란타 `takeoff`, 하루카 `levitate`·`heal`, 파죰카 `crit`, 페넌스 `crit`, 첸 더 던스트릭 `teleport`, 아이린 `slash`, 리 `mark`, 쏜즈 `thorns`.
-- **그대로 둔 것**: 빗나감 표시(`dodge`), SP·코스트 표시(2026-12-26부터 이펙트가 아니라 공식 글자 — `ui.md` 「머리 위 SP·코스트 글자」; 토가와 사키코의 `spGain`은 SP가 아니라 S2 음색 전환이라 2026-11-07부터 끔 — 아래 「토가와 사키코 S2 음색 모드」), 끌려가는 적의 먼지(`pull`). 다른 오퍼레이터도 똑같이 보여 주는 표시이고 공식 프리팹이 없다.
+- **그대로 둔 것**: 빗나감 표시(`dodge`)와 SP·코스트 표시(둘 다 2026-12-26부터 이펙트가 아니라 공식 글자 — `ui.md` 「머리 위 SP·코스트 글자」; 토가와 사키코의 `spGain`은 SP가 아니라 S2 음색 전환이라 2026-11-07부터 끔 — 아래 「토가와 사키코 S2 음색 모드」), 끌려가는 적의 먼지(`pull`). 다른 오퍼레이터도 똑같이 보여 주는 표시이고 공식 프리팹이 없다.
 - **페넌스 S2 파동**: `judge_s_2[aoe]`의 `_hitEffectKey` `judge_skill_02_hit_01`을 맞은 적마다(`aoe`의 `targets`). 전에는 무기 쪽 `_weapon_hit_01`만 그렸다.
 - **지마 더 레이징 타이드 고지대**: `Headb2AttackHighlandAOE`가 터지는 칸마다 `_tileEffectKey` `headb2_highground`, 피해를 준 적마다 `_hitEffectKey` `headb2_highground_hit`. [화면 미확인: 고지대가 있는 판]
 - **에벤홀츠 잔영의 회상**: 소환물 스킬 `sktok_ebnhlz_token`의 `_castEffects`. 시전에 `token_ebnhlz_skill_02_start_01`, `_preDelay` 0.93초 뒤 타격(ON_SPELL_ON)에 `_hit`·`_range`. 계획의 `after`가 숫자면 그 시간 뒤에 튼다.
 - 토가와 사키코 `sunBurst`(Fever 시작, 2026-11-07 판정): 그녀 것은 없다 — 위 「공용(절차) 이펙트 제거」대로 시작 이펙트 프리팹이 없고 Fever 버프들도 이펙트 키가 없다. S2의 Fever 모드는 그 음색 모드와 같은 이펙트다(아래). 판정 대기는 이로써 0(`UNJUDGED_MAX` 0). 스테인리스 `aoe`·탈룰라 `blast`·슈 `healField`는 아래 「스테인리스 소환물·탈룰라 반격·슈 칸 이펙트」로 그린다.
 - **토가와 사키코 S2 음색 모드** (2026-11-07, 공식 클라에서 확인 — 버프 템플릿 `oblvns_s_2[switch]`, 스킬 표 설명): 만월의 무도회는 지속 시간 없는 토글이다. `oblvns_s_2[switch]`가 모드 2 `S2_Atk`(피아노, 스킬 설명의 「초기」)에 두고, 시전(`ON_TOGGLE_SKILL_START`)마다 모드 1 `S2_AttackSpeed`(오르간)와 오가며(Fever면 3 `S2_Fever`·5 `S2_Fever_Mag`, 이펙트 목록은 그 음색 모드와 같음), 시전 자체가 만드는 이펙트는 없다(스킬 `skills[1]` 비어 있음, 템플릿에 이펙트 노드 없음). 이펙트 층은 스킬이 도는 동안만 모드를 봐서, S2를 단 그녀의 공격이 기본 모드 시전 `oblvns_attack_01_start`를 틀고 시전 순간에 두 음색의 상시 버프를 함께 틀었다. → `fxmap.js FORM_HELD_MODES`(장착 스킬이 시뮬 형태로 배치 내내 쥐는 모드: 형태 없음 = `S2_Atk`, `organ` = `S2_AttackSpeed`)를 `fxgame.js modeNow`·`defaultModeFx`가 먼저 본다: 공격 시전은 `start_A`/`start_B`, 상시 버프는 배치부터 `oblvns_skill_02_buff_01`, 오르간이면 `_buff`로 바뀜(키트 사건 `spGain`의 `form`; `app.js`가 뷰의 형태를 바꾸기 전에 이 층이 사건을 받음). 음표의 탄·타격(`_trail_02`·`_hit_02` / `_trail`·`_hit`)은 전처럼 음표 투사체 표(`NOTE_FX`). 전환 때의 SP 반짝임 대체 그림은 끔(`KIT_NO_STAND_IN`). 시험 `test/render/held-mode-fx.test.js`, 아레나 2배속 재생 목록·스크린샷(피아노·오르간 각각, 상시 버프는 한 번에 하나). 시뮬은 아직 시전마다 바꾼다(공식 자동 조작은 한 번만, rules/diy.md 「사키코 S2」 보류). [화면 미확인: 공식 화면과 나란히]
-- 확인: `test/render/cond-child-fx.test.js`(목록의 쌍이 일반 표시를 안 그림, 빗나감 표시는 남음), `kit-event-fx.test.js`(계획), 아레나 2배속 재생 목록.
+- 확인: `test/render/cond-child-fx.test.js`(목록의 쌍이 일반 표시를 안 그림, 목록 밖의 표시는 남음), `kit-event-fx.test.js`(계획), 아레나 2배속 재생 목록.
 
 ## 효과 없는 주기적 유실 (2026-11-06)
 

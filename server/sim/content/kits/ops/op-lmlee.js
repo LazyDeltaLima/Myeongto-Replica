@@ -57,7 +57,7 @@
 import { num, talentBb, moduleBb, skillRec, statBuff, up } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
 import { bodyInRange } from '../../../body.js';
-import { isHpLoss } from '../../../damage.js';
+import { evadeHit, isHpLoss } from '../../../damage.js';
 import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess, Bb } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
@@ -279,8 +279,7 @@ export default {
               const src = ctx.source;
               if (src && bodyInRange(src, unit.rangeKeySet ?? new Set(unit.rangeKeys ?? []))) return;
               if (battle.rng() >= p) return;
-              d.cancel = true;
-              battle.fx('dodge', { x: unit.x, y: unit.y, id: unit.id });
+              evadeHit(battle, unit, d);
               if (battle.hasHook('dodge')) battle.emit('dodge', { source: ctx.credit ?? src, target: unit, dmg: d });
             }, { owner: unit, priority: -50 });
           }

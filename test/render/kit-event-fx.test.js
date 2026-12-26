@@ -524,7 +524,6 @@ test('溯光星源 S3 and 伊内丝 S3 (2026-10-24, 묶음 S4): one line through
 
 test('焰尾 T1 and 信仰搅拌机 S1 (2026-10-24, 묶음 S1): a dodge flashes and holds the evade buff until the riposte, a reload tips its ally', () => {
   const d = kitOfficialPlan('dodge', { id: 1 }, 'flamtl', { plays: PLAYS });
-  assert.equal(d.pass, true, 'the dodge keeps its text');
   assert.deepEqual(d.play.map((p) => [p.n, p.on, p.life ?? null, p.slot ?? null]), [
     ['flamtl_flash_01', 'op', 'once', null], ['flamtl_buff_01', 'op', null, 'flamtlEvade'],
   ]);

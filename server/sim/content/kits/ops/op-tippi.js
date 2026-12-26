@@ -4,6 +4,7 @@
 import { num, talentBb, up, onHitOn } from '../shared/tier1.js';
 import { onDefaultSkill } from '../shared/tier2.js';
 import { LIFTOFF_FLAGS, holdTakeOff, landAfter } from '../shared/liftoff.js';
+import { evadeHit } from '../../../damage.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { SkillCtx } from '../../../skills.js' */
 
@@ -103,7 +104,7 @@ export default {
             last = battle.time;
             if (unit.hasBuff('tippi:evade')) battle.removeBuff(unit, 'tippi:evade');
           }
-          if (s2Dodged || dodged) { dmg.cancel = true; battle.fx('dodge', { x: unit.x, y: unit.y, id: unit.id }); }
+          if (s2Dodged || dodged) evadeHit(battle, unit, dmg);
         }, 5);
       } }],
     };

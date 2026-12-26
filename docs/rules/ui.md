@@ -1051,13 +1051,15 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
   「대미지 숫자 표시」를 켰을 때만 보인다. 2D 대체 화면(`ui/fallbackField.js`)의 숫자는 그대로.
 - 디버그 아레나·mock: 회복 `+180`만 뜨고 일반 피해는 숫자 없음; 테스트: 蕾缪안 S3 강제 표시, 같은 전투에 脆弱 ×1.6을 걸면 빨간 숫자가 생김.
 
-**머리 위 SP·코스트 글자** (관리자 결정 2026-12-26 「공식 글자만」, 공식 클라에서 확인):
+**머리 위 SP·코스트 글자** (빗나감·막힘 글자도; 관리자 결정 2026-12-26 「공식 글자만」, 공식 클라에서 확인):
 - 모양: EN `battle/[pack]common.ab` `message_text`(`UIMessageText`) — Novecentowide 30, Shadow 검정 α.5 (1, −1), `_color` `#ffa500`, `_randomRange` (10, 5), `_lifeTime` 0.5, `_floatOffset` (0, 20). 피해 숫자와 같은 `popup`에서 생겨 그 자리에 남고, 위로 20 OutCubic, 알파 1 → 0 InExpo, 크기 트윈 없음, 배속과 무관. 이 글꼴은 소문자를 대문자 모양으로 그린다.
 - SP: `UIUnitHUD._OnAppliedModifier`가 받은 유닛 위에 청록 (0, 1, 1) 「SP n」. 버프 노드 `ModifySp`의 지급이 실제로 SP를 늘렸을 때만이고, n은 늘어난 양이 아니라 지급량이다. 자연·공격·피격 회복은 `SpController`가 바로 더해 글자가 없다. 노드의 `_dontShowSpUI`가 켜진 지급도 없다: 토가와 사키코(`char_4182_oblvns`) S1 피버, 위셔델의 영혼의 잔영(`token_wisdel_skill_end`·`wisdel_s_3_token[add_sp]`), 유물 「얼음 숫돌」(`rogue_3_relic_fight_8`, `double_Initial_sp`), 대상이 없어 취소된 시전이 돌려주는 SP(`CastSkill`이 코드로 숨김).
 - 코스트: `ModifyCost`의 `_forceToDisplayNumber`가 켜진 템플릿만 지급한 유닛 위에 주황 「Cost n」. 우리 풀에서는 돌격수의 처치(`kill_to_add_cost`), 이네스(`char_4087_ines`) S1·S2·S3, 비질(`char_427_vigil`) S2의 늑대 무리(글자는 늑대 위). 스킬로 바로 얻는 코스트(`charge_cost` 등)는 꺼져 있어 유닛 위에 아무 표시도 없다.
 - 코스트를 내는 쪽: `_forceToDisplayNegativeNumber`가 켜진 행상인의 특성(`strong_tr`·`nothin_tr`·`lmlee_tr`·`swire2_tr`)과 스와이어 디 엘리건트 위트의 부활 재능(`swire2_t_2`)은 빨강 「Cost -n」.
 - 막힘: `UIController.ShowModifierText`가 치명타·강제 표시 타격이 통째로 막힌 이유에 따라 파란 숫자나 같은 글자 「block」(`_color` 그대로 주황)을 고른다. 전에는 `#ff9000`에 피해 숫자처럼 커졌다 떨어졌다.
-- 코드: `Battle.headText` → 사건 'text' [id, 'sp' | 'cost', n] → `num-official.js message`. SP는 `skills.js gainSp` 한곳에서 나오고 숨김 지급만 `noText`를 준다. 새 키트의 코스트 지급은 템플릿의 `_forceToDisplayNumber`를 보고 켜져 있으면 `headText`를 부른다. 「대미지 숫자 표시」를 끄면 안 뜨고, 「대미지 숫자 방식」과는 무관하다. 전의 대체 그림(SP의 파란 점, 코스트의 파편과 `+n`)은 뺐다.
+- 빗나감: 같은 `ShowModifierText`가 치명타·강제 표시 타격이 빗나가면 맞을 뻔한 유닛 위에 「miss」를 띄운다. 색은 취소 이유에 따른다. 대상이 회피(버프 노드 `Evade`, 이유 `MISS`)하면 글자 원래 색인 주황 `#ffa500`, 공격한 쪽의 명중률이 깎여 빗나가면(`AbstractBasicAttack.OnCastStart`가 굴린 `damageMissFlag`, 이유 `HIT_FAILED`) 노랑 (1, .92, .016)이다. 취소는 먼저 걸린 이유 하나만 남는다. 보통 타격의 회피에는 아무 글자도 그림도 없다: 흰 점과 줄은 뺐다. 플레임테일의 회피 이펙트는 공식 것이라 그대로다.
+- 빗나간 타격이 치명타인지는 난수 없이 안다: 공식도 피해를 다 계산한 뒤 취소하므로, `damage.js voided`가 빗나간 타격에 같은 계산(`calculated`)을 해 `lpNum`을 본다. 키트의 회피는 `evadeHit`, 명중률은 `rollAttackMiss`가 이유를 `dmg.missed`에 적는다. 명중률로 빗나간 공격에는 적 자신의 공격 배율(`hit` 우선순위 200)이 아직 안 들어가 있어, 그 배율로만 치명타가 되는 공격의 노란 「miss」는 안 뜬다(sim.md 「명중률 감소는 한 우선순위에서 굴리고 멈춘다」).
+- 코드: `Battle.headText` → 사건 'text' [id, 'sp' | 'cost', n] · [id, 'miss' | 'hitFailed'] → `num-official.js message`. SP는 `skills.js gainSp` 한곳에서 나오고 숨김 지급만 `noText`를 준다. 새 키트의 코스트 지급은 템플릿의 `_forceToDisplayNumber`를 보고 켜져 있으면 `headText`를 부른다. 「대미지 숫자 표시」를 끄면 안 뜨고, 「대미지 숫자 방식」과는 무관하다. 전의 대체 그림(SP의 파란 점, 코스트의 파편과 `+n`)은 뺐다.
 - 막힘의 파란 숫자와 「block」은 2026-12-26까지 화면에 한 번도 안 떴다: 이펙트 시스템(`render/fx/system.js`)이 메서드를 손으로 적은 이름 목록으로 설치했고 `blocked`가 목록에 없었다(날아가는 탄의 속도를 바꾸는 `shotSlow`도). 재발 방지: 원인 제거 — 부품 클래스의 메서드를 모두 설치한다.
 - [화면 미확인] 공식 화면과 나란히 보지는 않았다.
 - 재발 방지: `test/sim/head-text.test.js`, `test/local-patch-hud.test.js`.

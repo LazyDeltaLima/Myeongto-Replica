@@ -509,13 +509,14 @@ describe('④ official damage / heal numbers (num-official.js, local-hud.js dama
     nums.blocked(v, 1234, true); nums.blocked(v, 1234, false);
     assert.deepEqual(nums.live.map((t) => [t.kind, t.text.text]), [['blue', '1234'], ['block', 'block']]);
   });
-  test('the words over a head (UIMessageText): SP cyan, Cost orange, a payment red, block; up 20 and out in 0.5 s, no growth', async () => {
+  test('the words over a head (UIMessageText): SP cyan, Cost orange, a payment red, block, miss (orange evaded, yellow missed); up 20 and out in 0.5 s, no growth', async () => {
     const N = await import('../public/js/render/num-official.js');
     const nums = new N.OfficialNumbers(fakeViewCtx(fake.P, { viewport: () => ({ width: 1920, height: 1080 }) }));
     const v = { screen: { x: 0, y: 600 }, hudAnchor: 0 };
     nums.message(v, 'sp', 12); nums.message(v, 'cost', 1); nums.message(v, 'cost', -3); nums.blocked(v, 5, false);
+    nums.message(v, 'miss', 0); nums.message(v, 'hitFailed', 0);
     assert.deepEqual(nums.live.map((t) => [t.text.text, N.OFFICIAL_NUM[t.kind].color]),
-      [['SP 12', '#00ffff'], ['Cost 1', '#ffa500'], ['Cost -3', '#ff0000'], ['block', '#ffa500']]);
+      [['SP 12', '#00ffff'], ['Cost 1', '#ffa500'], ['Cost -3', '#ff0000'], ['block', '#ffa500'], ['miss', '#ffa500'], ['miss', '#ffeb04']]);
     const y0 = nums.live.map((t) => t.text.position.y), scale = nums.live[0].text.scale.x;
     nums.update(0.499);
     nums.live.forEach((t, i) => {

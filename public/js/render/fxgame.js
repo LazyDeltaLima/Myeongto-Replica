@@ -2902,7 +2902,7 @@ export function createFxLayer({ host, above, quality, load = () => 0, under = ()
   // 제거"): a kit 'fx' event of an operator whose official effects play (its bundle extracted, not 'low') draws none of
   // render/fx.js's procedural skill stand-ins — the orange zone circle, the blast rings, the mint hex + pillar, the buff
   // sparkle, the shield hex, the pulses. What the client draws for that moment is its skill / hit prefabs (played from the
-  // 'skill' / 'atk' / 'dmg' events or kitFx); informational marks stay (dodge / crit text, DP, locks and marks, beams,
+  // 'skill' / 'atk' / 'dmg' events or kitFx); informational marks stay (crit, locks and marks, beams,
   // displacement arrows, heals). The event's operator: `src`, else `by`, else `id` (an ally token / device keeps them).
   const STAND_IN = new Set(['blast', 'zone', 'wall', 'summon', 'buff', 'wave', 'pillar', 'element', 'healAoe', 'shield', 'shatter', 'strike', 'volley']);
   // local patch (maintainer 2026-10-08, report follow-up: 스펙터 디 언체인드's blue effects after the switch to the 替身 never

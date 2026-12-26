@@ -8,6 +8,7 @@ import {
 } from '../shared/tier4.js';
 import { globalAura } from '../shared/tier3.js';
 import { laterSpell } from '../../../ai.js';
+import { evadeHit } from '../../../damage.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 
 /** S2's second spell after the first (skchr_flamtl_2 `_triggerDelta`; its clip plays at its own speed, `_timeMode` 1), s. */
@@ -98,8 +99,7 @@ export default withDefaults({
             const d = c.dmg;
             if (c.target !== unit || d.cancel || d.type !== 'phys' || !d.isAttack || !c.source || c.source.side !== 'enemy' || !unit.findBuff('flamtl:evade')) return;
             battle.removeBuff(unit, 'flamtl:evade');
-            d.cancel = true;
-            battle.fx('dodge', { x: unit.x, y: unit.y, id: unit.id });
+            evadeHit(battle, unit, d);
             battle.emit('dodge', { source: c.source, target: unit, dmg: d });
           }, { owner: unit, priority: 20 });
         }
@@ -110,8 +110,7 @@ export default withDefaults({
           const d = c.dmg;
           if (c.target !== unit || !skillActive(unit) || d.cancel || !d.canDodge || (d.type !== 'phys' && d.type !== 'arts')) return;
           if (!battle.rng.chance(p)) return;
-          d.cancel = true;
-          battle.fx('dodge', { x: unit.x, y: unit.y, id: unit.id });
+          evadeHit(battle, unit, d);
           battle.emit('dodge', { source: c.source, target: unit, dmg: d });
         }, { owner: unit, priority: 20 });
       },

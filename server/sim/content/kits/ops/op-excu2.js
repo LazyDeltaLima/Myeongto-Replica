@@ -4,6 +4,7 @@
 import {
   num, on, talent, batPct, mods, hasPower, isOp, selectedId, lazySkills, skillRange, crowdAspd,
 } from '../shared/tier5.js';
+import { evadeHit } from '../../../damage.js';
 /** @import { KitFns } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
 /** @import { SkillEv } from '../../support/index.js' */
@@ -145,8 +146,7 @@ export default {
         battle.on('hit', (c) => {
           if (c.target !== unit || !unit.skill?.active || !c.source || c.source.side !== 'enemy' || !c.dmg.isAttack) return;
           if (!meleeAttacker(c.source, unit) || !(prob > 0) || !battle.rng.chance(prob)) return;
-          c.dmg.cancel = true;
-          battle.fx('dodge', { x: unit.x, y: unit.y, id: unit.id });
+          evadeHit(battle, unit, c.dmg);
           // a dodge like the engine's (listeners of the `dodge` hook — items/bonds — see it too)
           if (battle.hasHook('dodge')) battle.emit('dodge', { source: c.source, target: unit, dmg: c.dmg });
           unit.skill.recoverAmmo(refill, true);

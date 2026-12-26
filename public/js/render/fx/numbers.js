@@ -103,9 +103,9 @@ export class FxNumbers {
   }
 
   /**
-   * The words over a unit's head (sim 'text': an SP gift, a cost given or paid), whichever number style is chosen — they
+   * The words over a unit's head (sim 'text': an SP gift, a cost given or paid, a miss), whichever number style is chosen — they
    * are no damage numbers, and nothing else shows them.
-   * @param {Parameters<OfficialNumbers['message']>[0]} view @param {'sp' | 'cost'} kind @param {number} n
+   * @param {Parameters<OfficialNumbers['message']>[0]} view @param {'sp' | 'cost' | 'miss' | 'hitFailed'} kind @param {number} n
    * @this {FxSystem}
    */
   headText(view, kind, n) {

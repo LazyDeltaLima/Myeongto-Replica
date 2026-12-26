@@ -42,7 +42,7 @@
 //     ground + air, each enemy once until a turn clears the list (_canHitSameTargetMultipleTimes 0, _maxHitNum 9999).
 
 import { DIRS, dirVec, normDir } from '../../../dir.js';
-import { isHpLoss } from '../../../damage.js';
+import { evadeHit, isHpLoss } from '../../../damage.js';
 import { canTargetEnemy } from '../../../targeting.js';
 import { weaknessRetype } from '../../items/battle.js';
 import { talentBb, thrownShot, shotCollider } from '../shared/tier1.js';
@@ -351,8 +351,7 @@ function chen3(bb, chess, def) {
           if (c.target !== unit || !dodge || !d || d.cancel || !d.canDodge || (d.type !== 'phys' && d.type !== 'arts')) return;
           const p = d.type === 'phys' ? unit.s.dodgePhys : unit.s.dodgeArts;
           if (!(p > 0 && battle.rng() < p)) { dodge = false; battle.removeBuff(unit, 'chen3:evade'); }
-          d.cancel = true;
-          battle.fx('dodge', { x: unit.x, y: unit.y, id: unit.id });
+          evadeHit(battle, unit, d);
           battle.emit('dodge', { source: c.credit ?? c.source, target: unit, dmg: d });
         }, { owner: unit, priority: -1000 });
         battle.every(0.2, () => {

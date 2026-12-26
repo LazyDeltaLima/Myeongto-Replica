@@ -124,7 +124,7 @@ test('a kit event the client draws with its own prefabs elsewhere draws no gener
   }
   // an operator not on the list keeps the mark every other operator shows
   const views = new Map([[1, unit(1, 'ally', 'char_4132_ascln')]]);
-  const e = fxEvent('dodge', { x: 0, y: 0, id: 1 });
+  const e = fxEvent('crit', { x: 0, y: 0, id: 1 });
   layer.onEvent(e, views);
-  assert.ok(!layer.ownsFx(e), 'the miss mark stays');
+  assert.ok(!layer.ownsFx(e), 'the common mark stays');
 }));

@@ -39,12 +39,13 @@ export class BattleEvents {
 
   /**
    * The client's words over a unit's head (UIUnitHUD._OnAppliedModifier; render/num-official.js): 「SP n」 for an SP gift
-   * that landed, 「Cost n」 for a deployment cost given or paid (negative) by a buff node with `_forceToDisplayNumber`.
-   * docs/rules/ui.md 「머리 위 SP·코스트 글자」.
-   * @param {Unit} unit @param {'sp' | 'cost'} kind @param {number} n
+   * that landed, 「Cost n」 for a deployment cost given or paid (negative) by a buff node with `_forceToDisplayNumber`; and
+   * UIController.ShowModifierText's 「miss」 for a hit that would have shown a red number: 'miss' the target evaded it
+   * (cancel reason MISS), 'hitFailed' the attacker's 命中率 failed (HIT_FAILED). docs/rules/ui.md 「머리 위 SP·코스트 글자」.
+   * @param {Unit} unit @param {'sp' | 'cost' | 'miss' | 'hitFailed'} kind @param {number} [n] none for a miss
    * @this {Battle}
    */
-  headText(unit, kind, n) { this._ev(['text', unit.id, kind, Math.round(n)]); }
+  headText(unit, kind, n) { this._ev(n === undefined ? ['text', unit.id, kind] : ['text', unit.id, kind, Math.round(n)]); }
 
   /**
    * @param {string} msg

@@ -32,7 +32,10 @@ export const OFFICIAL_NUM = Object.freeze({
   // message_text (UIMessageText), the words: the same font, Shadow and spread, `_color` #ffa500, `_lifeTime` 0.5, `_floatOffset`
   // (0, 20). 「block」 and 「Cost n」 in its own colour, 「Cost -n」 (a payment) red, 「SP n」 cyan (UIUnitHUD._OnAppliedModifier).
   // The font draws small letters as capitals.
-  block: Object.freeze({ color: '#ffa500', rise: 20, font: 'sp-num-off-msg', chars: 'blockCost 0123456789' }),
+  block: Object.freeze({ color: '#ffa500', rise: 20, font: 'sp-num-off-msg', chars: 'blockmissCost 0123456789' }),
+  // UIController.ShowModifierText: 「miss」 in its own colour for a hit its target evaded, (1, .92, .016) for one the attacker's 命中率 missed
+  miss: Object.freeze({ color: '#ffa500', rise: 20, font: 'sp-num-off-msg' }),   // (block's font)
+  hitFailed: Object.freeze({ color: '#ffeb04', rise: 20, font: 'sp-num-off-miss', chars: 'miss' }),
   cost: Object.freeze({ color: '#ffa500', rise: 20, font: 'sp-num-off-msg' }),   // (block's font)
   pay: Object.freeze({ color: '#ff0000', rise: 20, font: 'sp-num-off-pay', chars: 'Cost -0123456789' }),
   sp: Object.freeze({ color: '#00ffff', rise: 20, font: 'sp-num-off-sp', chars: 'SP 0123456789' }),
@@ -47,7 +50,7 @@ const MAX = 80;
 
 // Generated once, at the first number (the HUD's CSS already uses the font, so it is normally loaded by then).
 /**
- * @typedef {'dmg' | 'heal' | 'blue' | 'block' | 'cost' | 'pay' | 'sp'} NumKind
+ * @typedef {'dmg' | 'heal' | 'blue' | 'block' | 'cost' | 'pay' | 'sp' | 'miss' | 'hitFailed'} NumKind
  * @typedef {{ screen?: { x: number, y: number } | null, hudPt?: { x: number, y: number } | null, hudAnchor?: number }} NumView the unit view's fields read here
  *   (`hudPt`: hud_unit's point — the unit's, or its body's for an enemy whose prefab sets its UI point there, units.js uiPoint)
  * @typedef {{ text: PIXI.Container, font: string, view: NumView | null, kind: NumKind, crit: boolean, age: number,
@@ -59,11 +62,14 @@ const MAX = 80;
 /** What stands before the number. @type {Partial<Record<NumKind, string>>} */
 const WORD = { heal: '+', sp: 'SP ', cost: 'Cost ', pay: 'Cost ' };
 
+/** The texts that are a word alone. @type {Partial<Record<NumKind, string>>} */
+const ALONE = { block: 'block', miss: 'miss', hitFailed: 'miss' };
+
 let fonts = false;
 /** @param {typeof PIXI} P */
 function ensureFonts(P) {
   if (fonts) return;
-  for (const k of ['dmg', 'heal', 'blue', 'block', 'pay', 'sp']) {
+  for (const k of ['dmg', 'heal', 'blue', 'block', 'pay', 'sp', 'hitFailed']) {
     const o = /** @type {{ font: string, color: string, chars?: string }} */ (OFFICIAL_NUM[/** @type {NumKind} */ (k)]);
     try {
       P.BitmapFont.from(o.font, {
@@ -104,15 +110,15 @@ export class OfficialNumbers {
   blocked(view, amount, shown) { this._spawn(view, amount, shown ? 'blue' : 'block', false); }
 
   /**
-   * The words of an SP gift / a deployment cost given (n > 0) or paid (n < 0).
-   * @param {NumView | null | undefined} view @param {'sp' | 'cost'} kind @param {number} n
+   * The words of an SP gift / a deployment cost given (n > 0) or paid (n < 0), and 「miss」.
+   * @param {NumView | null | undefined} view @param {'sp' | 'cost' | 'miss' | 'hitFailed'} kind @param {number} n
    */
   message(view, kind, n) { this._spawn(view, n, kind === 'cost' && n < 0 ? 'pay' : kind, false); }
 
   /** @param {NumView | null | undefined} view @param {number} amount @param {NumKind} kind @param {boolean} crit */
   _spawn(view, amount, kind, crit) {
     const n = Math.round(amount);
-    if (!(kind === 'pay' ? n < 0 : n > 0 || kind === 'block') || !view || !view.screen) return;
+    if (!(kind === 'pay' ? n < 0 : n > 0 || ALONE[kind]) || !view || !view.screen) return;
     ensureFonts(this.P);
     const o = OFFICIAL_NUM[kind];
     let t = this.pool.get(o.font)?.pop();
@@ -122,7 +128,7 @@ export class OfficialNumbers {
       this.ctx.layers.text.addChild(text);
       t = /** @type {OffNum} */ ({ text, font: o.font });   // the rest is set below
     }
-    t.text.text = kind === 'block' ? 'block' : (WORD[kind] ?? '') + n;
+    t.text.text = ALONE[kind] ?? (WORD[kind] ?? '') + n;
     t.text.visible = true;
     t.view = view; t.kind = kind; t.crit = crit; t.age = 0;
     t.dx = (Math.random() * 2 - 1) * OFFICIAL_NUM.spread[0];
