@@ -202,6 +202,34 @@ describe('临界 rooms and queue (SP_FEATURES ascension)', () => {
     await err(g, { t: 'room.create', mode: 'coop', difficulty: 'HARD', ascensionOpen: 2 }, ERR.BAD_MSG);
   });
 
+  test('a won match leaves the room on the next step for everybody; a defeat, a vote and a console match do not', async () => {
+    const h = await pool.player('H');
+    const st = await createRoom(h, { ruleset: 'ascension', ascension: 3, ascensionOpen: 3 });
+    const g = await pool.player('G');
+    await ok(g, { t: 'room.join', code: st.code });
+    // plays one match to `summary` and returns the room.state both get back in the waiting room
+    const play = async (summary) => {
+      g.clearInbox(); // the states of the waiting room before this match
+      await ok(g, { t: 'room.ready', ready: true });
+      await ok(h, { t: 'room.start' });
+      await g.waitFor('room.state', (s) => s.inMatch);
+      g.clearInbox();
+      started.at(-1).onEnd(summary);
+      return g.waitFor('room.state', (s) => !s.inMatch);
+    };
+    const won = await play({ victory: true, reason: 'victory' });
+    assert.deepEqual([won.ascension, won.ascensionOpen, won.difficulty], [4, 4, 'ABYSS']);
+    assert.equal((await play({ victory: false, reason: 'defeat' })).ascension, 4);
+    assert.equal((await play({ victory: true, reason: 'console', console: true })).ascension, 4);
+    assert.equal((await play({ reason: 'restart', target: 'room' })).ascension, 4);
+    // a step cleared before: the next one, the host's unlock stays where it was
+    await ok(h, { t: 'room.setDifficulty', difficulty: 'ABYSS', ascension: 2, ascensionOpen: 8 });
+    const again = await play({ victory: true, reason: 'victory' });
+    assert.deepEqual([again.ascension, again.ascensionOpen], [3, 8]);
+    await ok(h, { t: 'room.setDifficulty', difficulty: 'ABYSS', ascension: MAX_ASCENSION, ascensionOpen: MAX_ASCENSION });
+    assert.equal((await play({ victory: true, reason: 'victory' })).ascension, MAX_ASCENSION, 'the last step stays');
+  });
+
   test('no AI teammates: room.addBot refused; turning a room 临界 frees its AI seats; turning back drops the step', async () => {
     const h = await pool.player('H');
     const st = await createRoom(h, { ruleset: 'ascension' });

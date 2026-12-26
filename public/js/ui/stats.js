@@ -46,7 +46,7 @@
 // Pure logic, no Preact / DOM: Node-testable (test/ui/stats.test.js); localStorage is touched only by loadStats /
 // saveStats / their helpers.
 
-import { LARGE_SEATS, PHASE, MAX_ASCENSION, FIRST_ASCENSION, isAscensionStep } from '../../../shared/constants.js';
+import { LARGE_SEATS, PHASE, isAscensionStep, nextAscension } from '../../../shared/constants.js';
 import { isRulePreset, rulesetKey, ASCENSION_PRESET, RULE_PRESETS, DEFAULT_PRESET } from '../../../shared/ruleset.js';
 import { DEFAULT_SEASON } from '../../../shared/seasons.js';
 import { ASCENSION_PICKS } from '../../../shared/ascensionCards.js';
@@ -485,15 +485,24 @@ export function ascensionPeak(records) {
 
 /**
  * 临界 progress from the records (header): `best` the highest step cleared (0 = none), `unlocked` the highest step that
- * may be picked — steps unlock in order, the one after the best (FIRST_ASCENSION with none, MAX_ASCENSION at most).
+ * may be picked — steps unlock in order, the one after the best (shared/constants.js nextAscension).
  * Pass the records of the season on screen (recordsOfSeason).
  * @param {StatsRecord[]} records
  * @returns {{ best: number, unlocked: number }}
  */
 export function ascensionProgress(records) {
   const best = /** @type {number} */ (ascensionPeak(records)?.ascension ?? 0);
-  return { best, unlocked: Math.min(MAX_ASCENSION, Math.max(FIRST_ASCENSION, best + 1)) };
+  return { best, unlocked: nextAscension(best) };
 }
+
+/**
+ * The 临界 step the lobby selects after a match (`lobby.ascension`; maintainer decision 2026-12-26): the one after the step
+ * just cleared, a step cleared before included; null when the match was no 临界 clear, or a replay (recordResult's null).
+ * The room moves by itself (server/lobby.js selectNextAscension).
+ * @param {StatsRecord | null} rec the record recordResult stored
+ * @returns {number | null}
+ */
+export const stepAfterClear = (rec) => (rec && ascensionCleared(rec) ? nextAscension(/** @type {number} */ (rec.ascension)) : null);
 
 /**
  * The newest MAX_RECORDS of a newest-first list, with the best 临界 clear (ascensionPeak) in place of the last one when it

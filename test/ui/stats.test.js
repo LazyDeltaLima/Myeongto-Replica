@@ -10,11 +10,12 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   STATS_VERSION, MAX_RECORDS, MAX_CHARS, FULL_KEEP, emptyStats, buildRecord, recordId, appendRecord, recordResult, recordQuit,
   loadStats, saveStats, migrateStats, normalizeRecord, importStats, exportStats, aggregateStats, selfRowOf, roomModeOf,
   recordToResult, compactRecord, fitToBudget, countsTowardStats, roundsOf, clearedRounds, createLiveMatch, observeMatch,
-  buildQuitRecord, installStatsRecorder, liveMatch, MIGRATIONS, ascensionProgress, ascensionPeak, capRecords,
+  buildQuitRecord, installStatsRecorder, liveMatch, MIGRATIONS, ascensionProgress, ascensionPeak, stepAfterClear, capRecords,
 } from '../../public/js/ui/stats.js';
 import { createStore, emptyMatch } from '../../public/js/store.js';
 import { normalizeResult } from '../../public/js/ui/gameLogic.js';
@@ -799,6 +800,17 @@ describe('临界 progress', () => {
     guest.players[0].victory = false;
     assert.deepEqual(ascensionProgress([...recs, guest]), { best: 7, unlocked: 8 });
     assert.deepEqual(ascensionProgress([asc(10)]), { best: 10, unlocked: 10 });
+  });
+
+  test('a clear selects the step after it for the lobby, one cleared before too; a defeat, a replay or another preset none', () => {
+    assert.equal(stepAfterClear(asc(1, { solo: true })), 2);
+    assert.equal(stepAfterClear(asc(4)), 5);
+    assert.equal(stepAfterClear(asc(10)), 10, 'no step past A10');
+    assert.equal(stepAfterClear(asc(4, { victory: false })), null);
+    assert.equal(stepAfterClear(asc(4, { ruleset: 'classic' })), null);
+    assert.equal(stepAfterClear(null), null, 'recordResult stored nothing');
+    const main = readFileSync(new URL('../../public/js/main.js', import.meta.url), 'utf8');
+    assert.match(main, /const step = stepAfterClear\(rec\);\n\s*if \(step !== null\) savePref\('lobby\.ascension', step\);/);
   });
 
   test('the best clear survives the record cap and the storage budget', () => {

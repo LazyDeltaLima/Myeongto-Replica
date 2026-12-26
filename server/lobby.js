@@ -45,6 +45,7 @@
 //     dropped. The server does not check which steps a player has unlocked (the page keeps that). The host's page sends
 //     its unlocked steps with room.create / room.setDifficulty { ascensionOpen } (room.state `ascensionOpen`, the
 //     hand-over), so a guest's 选择模拟协议 shows how far the host may go; it goes with the 临界 preset and the host.
+//     A won match leaves its room on the next step (selectNextAscension; maintainer decision 2026-12-26).
 //     ▸ room.start requires every other human to be connected and ready; the host's start counts as the host's
 //     ready (the host may still toggle room.ready for display).
 //   * room.kick {seat, playerId} (community report #17, owner approved): before the match only, the host removes another
@@ -256,7 +257,7 @@
 //     A resume whose room is gone says why (the room.closed notice). Players outside rooms are not logged.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { DIFFICULTIES, ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, MIN_SPECTATORS, NUDGE_COOLDOWN_MS, ROOM_AWAY_MS, ROOM_CODE_LEN, SPECTATOR_SEATS, ASCENSION_DIFFICULTY, FIRST_ASCENSION, firstGrade, gradeDifficulty, isAscensionStep, isGrade, modeIdFor, seatsOf } from '../shared/constants.js';
+import { DIFFICULTIES, ERR, LARGE_MIN_PLAYERS, LARGE_SEATS, MAX_SEATS, MIN_SPECTATORS, NUDGE_COOLDOWN_MS, ROOM_AWAY_MS, ROOM_CODE_LEN, SPECTATOR_SEATS, ASCENSION_DIFFICULTY, FIRST_ASCENSION, firstGrade, gradeDifficulty, isAscensionStep, isGrade, modeIdFor, nextAscension, seatsOf } from '../shared/constants.js';
 import { checkLoadout, checkLoadoutOps, cultivationCharIds, checkNotOwned, checkDiyPicks, checkSkinSelection, operatorCharIds } from '../shared/protocol.js';
 import { deflateFrame, encode, isDroppable, isErrCode, sendRaw, sendSession } from './net.js';
 import { getData as defaultGetData, lookup } from './data.js';
@@ -1925,6 +1926,7 @@ export class Lobby {
     setImmediate(() => this.disposeMatchCtx(ctx));
     this.log.info(`[lobby] ${room.code} match #${room.matchCount} ended${summary?.reason === 'restart' ? ` (restart vote, round ${summary.round})` : ''}`);
     localPatch.onMatchEnd(this, room, { round: ctx.match?.round, ...summary }); // local patch: chat factions last one match
+    this.selectNextAscension(room, summary); // after the [stats] lines, which name the step played
     // back outside a match: the matchmaking counts they missed while playing (matchmaking.js header)
     if (!vote || returnToRoom) for (const s of room.activeHumans()) this.sendQueueCounts(this.registry.byId(s.playerId));
     this.generation?.onMatchEnd(room); // a draining server keeps this room for its settlement screen
@@ -2180,6 +2182,17 @@ export class Lobby {
       this.log.info(`[lobby] ${room.code} → ascension (${bots} AI seat(s) freed)`);
       this.fillReservedSeats(room);
     }
+  }
+
+  /**
+   * A 临界 room whose match was won stands on the next step (header 「临界」; the last one stays), and so does what its host
+   * has unlocked: the clear unlocked it. A console match keeps no record on the page, so it unlocks and moves nothing.
+   * @param {Room} room @param {Record<string, unknown> | null | undefined} summary Match onEnd's
+   */
+  selectNextAscension(room, summary) {
+    if (room.ascension === null || summary?.victory !== true || summary.console) return;
+    room.ascension = nextAscension(room.ascension);
+    if (room.ascensionOpen !== null) room.ascensionOpen = Math.max(room.ascensionOpen, room.ascension);
   }
 
   /**
