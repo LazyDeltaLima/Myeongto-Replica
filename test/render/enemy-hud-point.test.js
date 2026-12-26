@@ -49,6 +49,29 @@ test('an enemy with `_alwaysShowHp` shows its HP bar at full HP; the others only
   assert.equal(shown(plain), true, 'once hurt');
 });
 
+test('a boss is no exception (Enemy.get_hudPluginMask has no boss branch); a giant boss\'s own panel stands from the start', () => {
+  const make = (defId, id, boss) => new UnitView(fakeViewCtx(fake.P, { cam, lookupDef: (info) => ENEMIES[info.defId] ?? null }),
+    { id, side: 'enemy', kind: 'enemy', defId, boss, x: 5, y: 12, maxHp: 1000, hp: 1000, motion: 'WALK' }, {});
+  const plain = Object.keys(ENEMIES).filter((k) => ENEMIES[k].rank === 'BOSS' && !ENEMIES[k].giantBoss);
+  const giants = Object.keys(ENEMIES).filter((k) => ENEMIES[k].giantBoss);
+  assert.ok(plain.includes('enemy_9017_achunt') && plain.includes('enemy_2016_csphtm') && giants.includes('enemy_9021_acduml'));
+  for (const id of plain) {
+    // the HUD's bar is the boss one by the record's levelType, in the waves too (UIUnitHUD.Attach, Enemy.get_isBoss)
+    const v = make(id, 1, id === 'enemy_9017_achunt' ? true : undefined);
+    assert.equal(v.lpBars.kind, 'boss', id);
+    run(v, 0.1);
+    assert.equal(shown(v), false, `${id} at full HP (docs/rules/ui.md 「전투 화면 UI」 ② 적 HP)`);
+    v.sync({ x: 5, y: 12, hp: 900, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0 }, 1);
+    run(v, 0.1);
+    assert.equal(shown(v), true, `${id} once hurt`);
+  }
+  for (const id of giants) {
+    const v = make(id, 2, true);
+    run(v, 0.1);
+    assert.deepEqual([v.lpBars.kind, shown(v)], ['giant', true], id);
+  }
+});
+
 test('开天汽水瓶 / 遮天面包机: the HUD stands on the body (their `_uiMountPoint`), another enemy\'s on its point', (t) => {
   assert.deepEqual(ENEMIES.enemy_10146_nscola.uiPoint, [0, 0]);
   assert.deepEqual(ENEMIES.enemy_10147_nsbomb.uiPoint, [0, 0]);

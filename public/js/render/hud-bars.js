@@ -50,10 +50,11 @@
 //   respawnProgress — the time left drains; no number. Once available, cost_lack (the same disc with the cost glyph) while
 //   the card is not readyToSpawn (DP short, or no deploy slot left), else nothing — readyToSpawn has no tile check, so an
 //   operator waiting for its taken tile shows none. Sprites as above; none: units.js keeps its drawn ring.
-// Enemies (shown once hurt, at full HP too with the prefab's `_alwaysShowHp` — data `showHp`, units.js fullHpBar —, bosses always):
+// Enemies (shown once hurt, at full HP too with the prefab's `_alwaysShowHp` — data `showHp`, units.js fullHpBar —, the giant panel
+// always):
 //   - `enemy_hp_slider`: 105×7 #ea4700 α.7 over the white α.7 loss, the sprite_bg plate 8 × 8.55 larger
 //     (enemy_slider_background), 55.3 under hud_unit (CN captures: ≈ 110 px at 2000 wide);
-//   - `enemy_boss_hp_slider` (a boss without the giant panel: 铳, 卢西恩, …): 130×9 #ea2727 α.85, 43 under hud_unit, its
+//   - `enemy_boss_hp_slider` (an enemy of `levelType` BOSS without the giant panel: 铳, 卢西恩, 碎骨 …): 130×9 #ea2727 α.85, 43 under hud_unit, its
 //     sprite_bg plate 10 × 8 larger and the boss emblem (sprite_enemy_boss_hud_small 57×65, 7 under the bar's centre) behind
 //     the bar; its SP (`enemy_boss_sp_slider` 130×6 #ebc9ff α.7, plate 10 × 7 larger) right under it [추정 place];
 //   - the giant boss panel (`EnemyGiantBoss`, battle/[pack]common.ab panel_enemy_boss_info — the 卫戍协议 bosses whose prefab
@@ -289,12 +290,13 @@ export class AllyBars {
   hide() { this.root.visible = false; }
 
   /**
-   * Draw for feet at (x, y) with `u` px per unit: `hp` / `ghost` (shares 0..1 of the max HP), `sp` (share 0..1 or null: no
+   * Draw for feet at (x, y) with `u` px per unit: `hp` / `ghost` (shares 0..1 of the max HP; `hp` null: no
+   * HP bar — the SP row stands in its place, as the client's one-row slider grid centres it), `sp` (share 0..1 or null: no
    * SP bar), `cast` (the skill runs: the SP bar is its remaining duration), `ammo` ([left, max] or null), `split` (the
    * barrier's share of the HP fill's length, shieldedBar — 0: none), `overload` (a 过载 skill runs: overloadBar), `overloaded` (it has overloaded);
    * `assets` for the plate sprite. Returns the bottom edge (px) of the bars.
    * @param {number} x @param {number} y @param {number} u
-   * @param {{ hp: number, ghost: number, sp?: number | null, cast?: boolean, ammo?: readonly number[] | null, split?: number,
+   * @param {{ hp: number | null, ghost: number, sp?: number | null, cast?: boolean, ammo?: readonly number[] | null, split?: number,
    *   overload?: boolean, overloaded?: boolean }} bar
    * @param {HudAssets} [assets]
    */
@@ -303,14 +305,15 @@ export class AllyBars {
     this.root.visible = true;
     const w = B.w * u, h = B.h * u, x0 = x - w / 2;
     const hy = hudAnchorY(y, u, this.anchor) + B.y * u;
-    const rows = sp == null && !ammo ? 1 : 2;
+    const rows = hp == null || (sp == null && !ammo) ? 1 : 2;
+    this.hp.visible = this.ghost.visible = hp != null;
     this.plate.update(assets, x, hy - h / 2 + (rows * h) / 2, B.w, rows * B.h, B.grow, u);
     this.ghost.position.set(x0, hy); this.ghost.width = w * clamp(ghost, 0, 1); this.ghost.height = h;
-    this.hp.position.set(x0, hy); this.hp.width = w * clamp(hp, 0, 1); this.hp.height = h;
-    const sw = this.hp.width * clamp(split, 0, 1);
+    this.hp.position.set(x0, hy); this.hp.width = w * clamp(hp ?? 0, 0, 1); this.hp.height = h;
+    const sw = hp == null ? 0 : this.hp.width * clamp(split, 0, 1);
     this.shield.visible = sw > 0;
     if (sw > 0) { this.shield.position.set(x0 + this.hp.width - sw, hy); this.shield.width = sw; this.shield.height = h; }
-    const sy = hy + h;
+    const sy = hp == null ? hy : hy + h;
     const showAmmo = !!ammo && ammo[1] > 0;
     const ov = overload && cast;
     this.sp.visible = sp != null && !showAmmo;

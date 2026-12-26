@@ -230,7 +230,8 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
     return new UnitView(ctx, { id: 1, side: 'enemy', kind: 'enemy', tier: 3, x: 5, y: 12, maxHp: 1000, ...info }, {});
   };
   test('kinds: a normal enemy, a boss, a 卫戍协议 giant boss (its record\'s `giantBoss`: the EnemyGiantBoss prefabs of both seasons)', () => {
-    assert.equal(enemy({ defId: 'enemy_1001_bigbo' }).lpBars.kind, 'normal');
+    assert.equal(enemy({ defId: 'enemy_1007_slime' }).lpBars.kind, 'normal');
+    assert.equal(enemy({ defId: 'enemy_1001_bigbo' }).lpBars.kind, 'boss', 'levelType BOSS in the waves (Enemy.get_isBoss)');
     assert.equal(enemy({ defId: 'enemy_2016_csphtm', boss: true }).lpBars.kind, 'boss');
     const g = enemy({ defId: 'enemy_9013_acstmk_2', spine: 'enemy_9013_acstmk', boss: true }).lpBars;
     assert.equal(g.kind, 'giant'); assert.equal(g.giant.sx, 0.35);
@@ -246,7 +247,7 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
 
   test('sizes, colours and places; a normal enemy only once hurt', () => {
     const u = HB.hudUnit(VP);
-    const n = enemy({ defId: 'enemy_1001_bigbo' });
+    const n = enemy({ defId: 'enemy_1007_slime' });
     n.sync(sample({ hp: 1000 }), 0); n.update(1 / 60, cam(), 0);
     assert.ok(!n.lpBars.root.visible, 'full HP: no bar');
     n.sync(sample({ hp: 400 }), 0); n.update(1 / 60, cam(), 0);
@@ -258,7 +259,7 @@ describe('enemy bars (enemy_hp_slider / enemy_boss_hp_slider / the giant boss pa
     assert.ok(Math.abs(n.lpBars.hp.position.y - (n.screen.y + 55.3 * u)) < 1e-6);
     const g = enemy({ defId: 'enemy_9021_acduml', boss: true });
     g.sync(sample({ hp: 1000 }), 0); g.update(1 / 60, cam(), 0);
-    assert.ok(g.lpBars.root.visible, 'bosses always');
+    assert.ok(g.lpBars.root.visible, 'the giant boss panel always');
     assert.equal(g.lpBars.hp.tint, 0xff2b2b);
     assert.ok(Math.abs(g.lpBars.hp.width - 798 * 0.35 * u) < 1e-6, '279 units at 0.35');
     assert.ok(Math.abs(g.lpBars.hp.position.y - g.screen.y) < 1e-6, 'centred on the feet');

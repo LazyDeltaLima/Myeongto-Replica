@@ -1609,7 +1609,7 @@ export async function createFieldView(host, options = {}) {
     if (!stand) return;
     const k = stand.entry.enemyKey;
     const rec = data.enemy(k);
-    // not a prep view: a boss shows its HP bar (full: the round has not begun)
+    // not a prep view: a giant boss shows its panel (full: the round has not begun); another boss at full HP has no bar
     const v = new UnitView(ctx, {
       id: 'leader:' + k, kind: 'enemy', side: 'enemy', defId: k, enemyKey: k, preview: true, name: rec?.name || k, tier: 3, golden: false,
       spine: rec?.spine || k, avatar: rec?.iconId || rec?.avatar || k, x: stand.col, y: stand.row, facing: -1, maxHp: 1, boss: true,

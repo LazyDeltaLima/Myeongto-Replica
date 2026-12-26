@@ -12,8 +12,8 @@
 //
 // Sources: the official tables (character_table / skill_table: talents, skills, the token's sktok_wang_1..3 and its
 // x-6 range, overridden by the sktok_wang_3 prefab's x-1) and PRTS 「望」 备注 (fetched 2026-10-05). Rules followed:
-// - 棋子 = 陷阱: not an attack target, takes no damage (persistent untargetable + invulnerable; no HP bar on the client,
-//   shared/trap-tokens.js). A stone is 激活 once orthogonally connected to another stone or 跟子 of hers, and stays
+// - 棋子 = 陷阱: not an attack target, takes no damage (persistent untargetable + invulnerable; the client shows its HP bar only
+//   while not full, i.e. never — docs/rules/ui.md 「전투 화면 UI」 ①). A stone is 激活 once orthogonally connected to another stone or 跟子 of hers, and stays
 //   active after that neighbour leaves (latched; namu: "연결된 바둑돌이 사라져도 유지"); a selectable enemy (flyers too; no unrevealed 隐匿 one —
 //   stoneSelectable) on the trigger area of an activated stone — one already standing there when it activates too
 //   (maintainer decision 2026-10-07, W2), looked for by the stone's skill trigger every 3 frames (SkillRuntime.trigSearch;

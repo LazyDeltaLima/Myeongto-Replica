@@ -1,6 +1,6 @@
 // test/render/acloon-hpbar.test.js — 炎佑 (enemy_9012_acloon, the 炎 bond summon) shows its HP bar only for a moment after
 // its HP moves, hurt or healed, and no bar otherwise (shared/trap-tokens.js FLASH_HP_TOKENS, render/units.js HP_FLASH; the
-// maintainer's account of the official game 2026-10-23). Other summons keep their bar at all times.
+// maintainer's account of the official game 2026-10-23). Other summons follow their prefabs: test/render/summon-hpbar.test.js.
 // Run: node --test test/render/acloon-hpbar.test.js
 
 import { test, before, after } from 'node:test';
@@ -38,14 +38,4 @@ test('炎佑: no HP bar at rest; hurt or healed, it shows, then hides at once', 
   assert.equal(shown(loon), true, 'healed');
   run(loon, 2.1);
   assert.equal(shown(loon), false, 'hidden after the heal');
-});
-
-test('another summon keeps its HP bar, full or hurt', () => {
-  const other = view('token_10000_silent_healrb', 2);
-  run(other, 0.1);
-  assert.equal(shown(other), true);
-  at(other, 400, 1);
-  run(other, 3);
-  assert.equal(shown(other), true);
-  assert.equal(other.lpBars.root.alpha, 1);
 });

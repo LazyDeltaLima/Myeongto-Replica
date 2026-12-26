@@ -94,14 +94,14 @@ test('a giant boss\' tiles: those whose centre its box holds; red alone, the ove
   assert.deepEqual([STRIPES.skill, STRIPES.overlap], [[1, 0, 0], [1, 0.282, 0]]);
 });
 
-test('the leader\'s view (render/app.js setLeader: a boss, not a prep view) shows its full HP bar, like the official prep image', async () => {
+test('the leader\'s view (render/app.js setLeader: a giant boss, not a prep view) shows its full HP panel, like the official prep image', async () => {
   const { installFakePixi, fakeViewCtx } = await import('./fakepixi.js');
   const { presetCamera } = await import('../../public/js/render/projection.js');
   const fake = installFakePixi();
   try {
     const { UnitView } = await import('../../public/js/render/units.js');
     const cam = presetCamera('bossPrep', { width: 1600, height: 900 });
-    const v = new UnitView(fakeViewCtx(fake.P, { cam: () => cam }), { id: 'leader:x', kind: 'enemy', side: 'enemy', defId: 'enemy_9013_acstmk', spine: 'enemy_9013_acstmk', tier: 3, x: 10, y: 3, facing: -1, maxHp: 1, boss: true });
+    const v = new UnitView(fakeViewCtx(fake.P, { cam: () => cam, lookupDef: () => ({ giantBoss: { sx: 0.35 } }) }), { id: 'leader:x', kind: 'enemy', side: 'enemy', defId: 'enemy_9013_acstmk', spine: 'enemy_9013_acstmk', tier: 3, x: 10, y: 3, facing: -1, maxHp: 1, boss: true });
     v.update(1 / 60, cam, 0);
     // local patch (LOCAL-PATCH.md 「전투 화면 UI」): enemies draw the official bars (hud-bars.js EnemyBars, `lpBars`)
     const bars = v.lpBars;

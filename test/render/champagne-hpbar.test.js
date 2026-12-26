@@ -1,7 +1,7 @@
 // test/render/champagne-hpbar.test.js — 琳琅诗怀雅's 香槟炸弹 (token_10031_swire2_gdtrap) never shows an HP bar: PRTS 香槟炸弹
 // 备注 "即使自身生命值未满，模型下方也不会显示生命值槽" (the owner's report of 2026-10-08, 「香槟会掉血，会被治疗」) — its prefab's
 // `_alwaysHideHp`, the record's `hideHp` (tools/build-data.mjs tokenBars), read here from the committed data the way the field
-// view reads it (lookupDef). Allies otherwise always draw one (render/units.js _updateHud). Only the bar changes; its HP
+// view reads it (lookupDef). When the other summons draw one: test/render/summon-hpbar.test.js. Only the bar changes; its HP
 // and healing stay as they are.
 // Run: node --test test/render/champagne-hpbar.test.js
 
@@ -39,10 +39,10 @@ test('香槟炸弹 shows no HP bar at full HP, below it, or healed back up', () 
   assert.deepEqual(bar(bomb), [false, false], 'healed');
 });
 
-test('another summon still draws its HP bar, full or hurt', () => {
+test('another summon draws its HP bar once hurt', () => {
   const other = view('token_10000_silent_healrb', 2);
   frames(other);
-  assert.deepEqual(bar(other), [true, false]);
+  assert.deepEqual(bar(other), [false, false]);
   other.sync({ x: 11, y: 10, hp: 400, maxHp: 1000, sp: 0, spMax: 0, flags: 0, anim: 0 }, 1);
   frames(other);
   assert.deepEqual(bar(other), [true, false]);

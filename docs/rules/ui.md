@@ -856,12 +856,22 @@ UI를 만들거나 고치는 사람이 모두 같은 기준으로 만들게 하�
   (133.6 × (14 + 10.32)) 두는데 그 여분이 바로 그림자 폭이라, 가운데는 바 밑에 깔리고 바깥엔 부드러운 그림자만 보인다 — 관리자 제보
   (캡처 14). 처음엔 딱딱한 1단위 여백을 줬다가 테두리처럼 보여 없앴었다. 그림(로컬 추출)이 없으면 바 크기 그대로 α.35 사각형.
 - SP 가득 참 빛 없음(관리자 결정: 캡처에 없고 자동 발동이라 순간).
-- '염의 가호'(炎佑, 炎 맹약 소환물 — 적 기록으로 만든 아군)는 HP 바만, SP 줄 없음(2026-10-23, 관리자 제보 「공식은 SP 바 없이 HP 바만」 — 관리자 기억,
-  클라 근거는 안 찾음): 祛恶之焰이 적 스킬 쿨다운으로 돌아 sim이 SP를 보내지만 렌더가 안 그림(`shared/trap-tokens.js NO_SP_TOKENS` → `units.js noSp`).
+- 언제 보이나(2026-12-27, 공식 클라에서 확인 — `Character.get_hudPluginMask`·`Token.get_showHpSlider`·`UIUnitHUD.Update`): HP와 SP는 따로 켜진다.
+  HP 바는 오퍼레이터·맵 캐릭터(예비 오퍼레이터)는 늘; 소환물(뿌리 `Token`)은 `_alwaysHideHp`면 없고, 아니면 `_alwaysShowHp`이거나 카드가
+  UNIQUE(`_cardPolicy` 1)일 때 늘, 그 밖에는 **HP나 원소 게이지가 가득이 아닐 때만**. 이 모드 소환물 43개 중 늘 보이는 것은 16개(`_alwaysShowHp`
+  여섯, UNIQUE 카드이고 안 숨기는 아홉, 뿌리가 `Token`이 아니라 `Character`인 환영 `token_10003_cgbird_bird`), 늘 숨기는 것 아홉, 나머지 18개
+  (늑대 무리·메딕프로브·왕의 바둑돌 …)는 다쳐야 보인다. `attack_timing.py token_bars` → `build-data.mjs tokenBars` → 기록 `showHp` →
+  `units.js fullHpBar`(왕의 바둑돌을 숨기던 손 표 `NO_HP_TOKENS`는 지움 — 피해를 안 받으니 이 규칙으로 안 보인다). HP 바 없이 SP만 있으면 SP 줄이
+  HP 자리에 선다(`plugins`의 `GridLayoutGroup`이 켜진 줄만 놓음). 두 줄일 때 프리팹의 줄 자리는 51 / 58단위(가운데 54.5)인데 우리는 54.5 / 61.5 —
+  위 캡처들은 우리 쪽에 가까워 그대로 둠 [추정·화면: 공식 화면을 재서 정할 것]. 재발 방지: 원인 제거 — 추출이 읽고, 행이 없는 소환물은 build-data가 멈춤;
+  `test/render/summon-hpbar.test.js`
+- 적 기록으로 만든 아군('염의 가호' 炎佑, 걷는 아군)은 적과 같은 `Enemy.get_hudPluginMask`라 HP 바는 다쳤을 때만, SP 줄은 없음(2026-12-27, 공식
+  클라에서 확인 — 2026-10-23 관리자 제보 「공식은 SP 바 없이 HP 바만」과 같음): sim이 SP를 보내도 렌더가 안 그림(`units.js noSp`).
   [실제 판 이상 없음 2026-10-28]
-  그 HP 바도 평소엔 숨기고, HP가 바뀌면(맞거나 치유) 잠깐 보였다가 사라진다(2026-10-23, 관리자 제보 「공격받는 등의 변화가 있을 때 잠깐 보여 주고
+  '염의 가호'의 HP 바는 평소엔 숨기고, HP가 바뀌면(맞거나 치유) 잠깐 보였다가 사라진다(2026-10-23, 관리자 제보 「공격받는 등의 변화가 있을 때 잠깐 보여 주고
   평소엔 안 보임」 — 관리자 기억): `FLASH_HP_TOKENS` → `units.js hpFlash`,
   `HP_FLASH` 2초 보이고 흐려짐 없이 바로 사라짐(관리자 제보 2026-10-23 「흐려지며가 아니라 바로 사라졌다」; 2초는 [추정 시간]). 관리자 화면 확인 2026-10-23 「대충 비슷」.
+  공식 마스크에는 이런 타이머가 없고 HP가 가득이 아닌 동안 늘 보인다(2026-12-27) — 관리자가 본 화면과 달라 결정 전까지 그대로 둔다.
 - 탄환형 스킬(관리자 제보): `char_bullet_bar` 받침 `#e56d00` α.31 위에 남은 탄환마다 칸. 칸은 코드(UIBulletBar)가 만든다(프리팹에 칸 없음).
   칸의 색은 머티리얼 `ui_battle_ally_bullet_bar`의 `_BulletColor` `#ebaa2d` — 셰이더 `Torappu/UI/BulletBar`는 그 색을 그대로 내고(알파 = 칸
   가장자리 부드럽게 × `_BulletColor` α × 정점 α, 정점 색 RGB는 칸 수·간격 값을 나를 뿐), `fill` Image는 흰색 불투명 — 공식 클라에서 확인 2026-11-01
@@ -966,8 +976,13 @@ CN 플레이 제보, 관리자 결정 2026-11-14(2026-11-12의 「칸 둘마다 
 - 구현: `hud-bars.js RespawnHud`(채움은 원소 고리와 같은 `RadialFill` 부채꼴 메시 — 스텐실 마스크 없이 스프라이트와 한 번에 그려짐: 12개 떠 있을 때 그리기 호출 36 → 1), `units.js _updateDownRing`. 그림은 로컬 추출(`extract.py --only ui/battlecommon`)이고,
   없으면 예전에 그리던 링(민트 호 + 남은 초, 「DP」/「!」)을 그대로 쓴다. 단독 그림 캡처(Windows Chrome)로 채움 방향·모양 확인, 디버그 아레나 확인 2026-10-31(관리자: 「공식이랑 거의 비슷」).
 
-**② 적 HP** (`EnemyBars`; 처음엔 맞기 전 숨김, 보스는 늘 보임):
+**② 적 HP** (`EnemyBars`; 맞기 전 숨김, 보스도 — 거대 보스 패널만 늘 보임):
 - 언제 보이나(2026-12-16, 공식 클라에서 확인 — `Enemy.get_hudPluginMask`·`get_hideHp`): HUD에 HP 슬라이더를 넣는 조건은 「프리팹 뿌리 `_alwaysHideHp`가 꺼져 있고, HP가 가득이 아니거나 `_alwaysShowHp`가 켜짐」. 두 시즌 적 프리팹 341개(EN, 없으면 CN) 중 `_alwaysShowHp`는 성당 검사(`enemy_10087_hlchgr`)와 규정의 寻路者 셋(`enemy_1213_mtrsnp`·`enemy_1216_cansld`·`enemy_1219_mtrbty`, 넷 다 탄환 SP `_showSpAsBulletMode`)만 켜지고 `_alwaysHideHp`는 하나도 없다(모드가 정의한 값도 없음). `attack_timing.py enemy_bars` → 적 행 `showHp`·`hideHp` → `build-data.mjs enemyBarsOf` → `enemies.json` `showHp`·`hideHp: true` → `render/units.js` `fullHpBar`·`noHp`. 전에는 넷도 맞기 전에 바가 없었다. 재발 방지: 원인 제거 — 추출이 읽음; `test/render/enemy-hud-point.test.js`. [화면 미확인]
+- 보스도 같은 조건(2026-12-27, 공식 클라에서 확인): `Enemy.get_hudPluginMask`에 보스 갈래가 없고, `hud_plugin_holder`에서 보스 바
+  `enemy_boss_hp_slider`의 마스크도 일반 바와 같은 HP 비트다. 이 모드 보스 프리팹은 모두 `_alwaysShowHp` 0이라 맞기 전에는 바가 없다(전에는 늘 그림).
+  HP 비트를 따로 켜는 `m_showSpUIFlag`는 버프 노드 `ModifyEnemySpUIFlag`만 켜고, 그것을 쓰는 템플릿 셋(`enemy_dhnzzh_passive_mark`·`enemy_xdagt_t[undead]`·
+  `xb2animal_show_sp`)의 적은 이 모드에 없다. 거대 보스는 마스크 0이고 패널이 따로라 늘 보인다. 보스 바를 쓰는 적은 `levelType` BOSS 전부다
+  (`UIUnitHUD.Attach` → `Enemy.get_isBoss`) — 일반 라운드에 나오는 W·쇄골 등도(전에는 리더 적만). 재발 방지: `test/render/enemy-hud-point.test.js`
 - 일반·정예: `enemy_hp_slider` 105×7 `#ea4700` α.7, 흰 α.7 잔상, `sprite_bg` 받침 8 × 8.55 크게(`enemy_slider_background`; 위 그림자 설명), `hud_unit` 아래 55.3(캡처 ≈110px).
 - 보스(거대 패널이 아닌 보스 — 铳·卢西恩 등): `enemy_boss_hp_slider` 130×9 `#ea2727` α.85, `hud_unit` 아래 43, `sprite_bg` 받침 10×8 크게
   (처음엔 딱딱한 사각형이라 테두리로 보였다 — 관리자 캡처 14로 그림자 받침임을 확인); 문양 `sprite_enemy_boss_hud_small`(57×65, 바 중심 7 아래)이 바 뒤에;

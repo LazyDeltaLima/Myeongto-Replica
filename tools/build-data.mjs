@@ -2017,21 +2017,26 @@ const MODE_BARS_NOT_DRAWN = Object.freeze({
 });
 
 /**
- * The bars a summon's prefab never shows (tools/assets/local-attack-timing.json `tokens`, attack_timing.py hidden_bars: its
- * root Token's `_alwaysHideHp` / `_alwaysHideSp`) → `hideHp` / `hideSp` true (render/units.js draws no HP / SP bar). A mode
- * of its own setting stops the build unless MODE_BARS_NOT_DRAWN lists it; {} without the summon's row.
- * docs/rules/render.md 「규정 새 적 모델」 모델 없는 유닛.
+ * When a summon's HUD has its bars (tools/assets/local-attack-timing.json `tokens`, attack_timing.py token_bars): its root
+ * Token's `_alwaysHideHp` / `_alwaysHideSp` → `hideHp` / `hideSp` true (render/units.js draws no HP / SP bar), and `showHp`
+ * true when its HP bar shows at full HP too (`_alwaysShowHp`, a UNIQUE card, a plain Character); the others' HP bar shows
+ * only while their HP or element gauge is not full (docs/rules/ui.md 「전투 화면 UI」 ①). A mode of its own setting stops the
+ * build unless MODE_BARS_NOT_DRAWN lists it, and so does a summon without a row. docs/rules/render.md 「규정 새 적 모델」
+ * 모델 없는 유닛.
  */
 function tokenBars(ctx, tokenId) {
   const row = ctx.attackTiming.tokens?.[tokenId];
-  if (!row) return {};
+  if (!row) {
+    throw new Error(`tokenBars: ${tokenId} has no row in tools/assets/local-attack-timing.json — read its prefab: `
+      + `tools/local-extract/attack_timing.py --id ${tokenId} (docs/rules/ui.md 「전투 화면 UI」 ①)`);
+  }
   for (const mode of Object.keys(row.modeHide || {})) {
     if (!MODE_BARS_NOT_DRAWN[tokenId]?.includes(mode)) {
       throw new Error(`tokenBars: ${tokenId}: its prefab mode ${mode} sets its own bars (${JSON.stringify(row.modeHide[mode])}, `
         + 'tools/assets/local-attack-timing.json `modeHide`) — show them by mode in render/units.js or list it in MODE_BARS_NOT_DRAWN');
     }
   }
-  return { ...(row.hideHp ? { hideHp: true } : null), ...(row.hideSp ? { hideSp: true } : null) };
+  return { ...(row.showHp ? { showHp: true } : null), ...(row.hideHp ? { hideHp: true } : null), ...(row.hideSp ? { hideSp: true } : null) };
 }
 
 /**

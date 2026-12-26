@@ -76,7 +76,7 @@ import { isStepCast } from './fxmap.js';
 import { diamondTexture, shadowTexture, fxAtlas, tierChip, statusTexture, itemTexture, hudRings, ringArc, downLabel, HUD_DISC, ELEMENT_RING } from './textures.js';
 import { COLORS, TIER_COLORS, ENEMY_FRAME, UNIT, PROJ, statusIconKey, statusIconSuppressed } from './style.js';
 import { drawCrate, rowDepthKey, ROW_KEY, deviceBoxOf, DEVICE_BOX } from './tiles.js';
-import { noHpBar, noSpBar, flashHpBar } from '../../../shared/trap-tokens.js'; // local patch
+import { flashHpBar } from '../../../shared/trap-tokens.js';
 import { CANNON_KEY } from '../../../shared/stage-cannon.js';
 import { UF_CAMOU, UF_LIFTOFF } from '../../../shared/local.js'; // local patch: 迷彩 icon; 起飞
 import { FacingMarker, facingTextures } from './facing.js'; // local patch: official facing marker
@@ -1291,11 +1291,16 @@ export class UnitView {
     this.mirrorX = this.enemyModel && !!(def && def.mirrorX);
     this.isToken = info.kind === 'token';
     // bars it never shows: its prefab's `_alwaysHideHp` / `_alwaysHideSp` (the record's `hideHp` / `hideSp`, tools/build-data.mjs
-    // tokenBars — 香槟炸弹, 一会儿见！'s marker …), and our own (shared/trap-tokens.js: 望's 棋子, 炎佑's SP)
-    this.noHp = !!rec?.hideHp || noHpBar(info.defId);
-    // an enemy whose bar shows at full HP too: its prefab's `_alwaysShowHp` (the record's `showHp`, tools/build-data.mjs
-    // enemyBarsOf — 圣堂剑士, 规程's three 寻路者); the others' only once hurt (the client's `Enemy.get_hudPluginMask`)
-    this.fullHpBar = this.isEnemy && !!rec?.showHp;
+    // tokenBars — 香槟炸弹, 一会儿见！'s marker …)
+    this.noHp = !!rec?.hideHp;
+    // whether its HP bar shows at full HP too (docs/rules/ui.md 「전투 화면 UI」 ①·②, the client's `get_hudPluginMask`): an
+    // operator's (a map character's) always; an enemy's (one on our side too: 炎佑, the walkers) only with its prefab's
+    // `_alwaysShowHp` — a boss is no exception, but a giant boss's panel is drawn apart (_buildHud sets it) —; a summon's with
+    // `_alwaysShowHp` or a UNIQUE card (the record's `showHp`, tools/build-data.mjs enemyBarsOf / tokenBars). The others'
+    // shows while the HP is not full — a summon's while its element gauge is not, too (_updateHud)
+    const id = String(info.defId ?? '');
+    const enemyRecord = this.enemyModel || id.startsWith('enemy_');
+    this.fullHpBar = !!rec?.showHp || !(enemyRecord || id.startsWith('token_'));
     // its HUD's point on its body (the record's `uiPoint` [du, dv]: its prefab root's `_uiMountPoint`, tools/build-data.mjs
     // enemyUiPoint — 开天汽水瓶 / 遮天面包机), else the unit's point (`screen`) — docs/rules/ui.md 「전투 화면 UI」 뜨는 높이
     const uiPt = this.enemyModel ? /** @type {{ uiPoint?: unknown } | null | undefined} */ (rec)?.uiPoint : null;
@@ -1305,7 +1310,8 @@ export class UnitView {
     const lift = /** @type {{ lift?: LiftHeight | null } | null | undefined} */ (rec)?.lift;
     /** @type {LiftHeight | null} */
     this.liftRec = lift && typeof lift === 'object' && Number.isFinite(lift.height) ? lift : null;
-    this.noSp = !!rec?.hideSp || noSpBar(info.defId);
+    // (an ally built from an enemy record shows no SP: `Enemy.get_hudPluginMask` has none without bullets or a buff's flag)
+    this.noSp = !!rec?.hideSp || (enemyRecord && !this.isEnemy);
     // a summon's life on its SP bar drawn as a running skill's (the official cast slider: 机动盾牌; sim snapshot.js unitInfo lifeBar)
     this.lifeCast = info.lifeBar === 'cast';
     this.hpFlash = flashHpBar(info.defId) ? 0 : -1; // ≥ 0: the HP bar shows only this many seconds more (HP_FLASH)
@@ -1840,10 +1846,12 @@ export class UnitView {
     // nothing shows until the first HUD update decides (a culled or prep view never draws bars)
     for (const b of [this.hpBg, this.hpGhost, this.hpFill, this.shieldBar, this.spBg, this.spFill, this.spGlow]) b.visible = false;
     // local patch: official bars (hud-bars.js) — allies, enemies, bosses and the 卫戍协议 giant bosses
-    const giant = this.isEnemy && this.ctx.lookupDef ? giantBossOf(this.ctx.lookupDef(this.info)) : null;
+    const rec = this.isEnemy && this.ctx.lookupDef ? this.ctx.lookupDef(this.info) : null;
+    const giant = giantBossOf(rec);
+    if (giant) this.fullHpBar = true;   // the giant boss panel is no HUD slider: it stands from the start
     // (an ally's and an enemy's bars take different update arguments: isEnemy picks the call, _updateHud)
     /** @type {AllyBars | EnemyBars} */
-    this.lpBars = (!this.isEnemy ? new AllyBars(P, h) : new EnemyBars(P, h, giant ? 'giant' : this.isBoss ? 'boss' : 'normal', giant));
+    this.lpBars = (!this.isEnemy ? new AllyBars(P, h) : new EnemyBars(P, h, giant ? 'giant' : this.isBoss || rec?.rank === 'BOSS' ? 'boss' : 'normal', giant));
     this.lpMark = !this.isEnemy ? new SkillMark(P, h) : null; // the official stored-charge mark (b.snap `charge`)
     // (`hudAnchor`: _applyPlace set it before, from the constructor)
     this.lpBars.anchor = /** @type {number} */ (this.hudAnchor);
@@ -3280,7 +3288,10 @@ export class UnitView {
     const showBars = !prep && this.alive && this.info.kind !== 'item';
     const damaged = this.hp < this.maxHp - 0.5;
     if (this.hpFlash > 0) this.hpFlash = Math.max(0, this.hpFlash - dt);
-    const showHp = showBars && (!this.isEnemy || damaged || this.isBoss || this.fullHpBar) && !this.noHp && this.hpFlash !== 0;
+    const epDown = this.isToken && !!this.el && this.elementLeft() < 1;   // (`Token.get_showHpSlider`; an enemy's asks its HP alone)
+    const showHp = showBars && (damaged || epDown || this.fullHpBar) && !this.noHp && this.hpFlash !== 0;
+    // an ally's SP row stands without its HP bar too (the client's mask turns the two on apart: a summon at full HP)
+    const spAlone = showBars && !showHp && !this.isEnemy && !this.noSp && (this.spMax > 0 || !!this.ammo);
     const bw = clamp(s * (this.isBoss ? UNIT.bossBarWidth : UNIT.barWidth), 24, this.isBoss ? 260 : 96);
     const bh = clamp(s * (this.isBoss ? 0.12 : 0.075), 3, this.isBoss ? 12 : 7);
     // a knocked-down operator's HUD is its redeploy ring alone, drawn at full strength over the greyed model
@@ -3294,7 +3305,7 @@ export class UnitView {
     let lpBottom = 0;
     // HP
     this.hpBg.visible = this.hpFill.visible = this.hpGhost.visible = showHp && !lp;
-    if (showHp) {
+    if (showHp || (lp && spAlone)) {
       const k = this.maxHp > 0 ? clamp(this.hp / this.maxHp, 0, 1) : 0;
       if (this.ghostHp < this.hp) this.ghostHp = this.hp;
       else this.ghostHp = Math.max(this.hp, this.ghostHp - this.maxHp * dt * 0.9);
@@ -3309,7 +3320,7 @@ export class UnitView {
         const u = hudU(this.ctx), active = !!(this.flags & UF.SKILL) || this.lifeCast;
         const sp = this.spMax > 0 && !this.noSp ? clamp(this.sp / this.spMax, 0, 1) : null;
         const bar = shieldedBar(this.hp, this.maxHp, this.ghostHp, /** @type {number} */ (this.barrier));
-        lpBottom = /** @type {AllyBars} */ (this.lpBars).update(hs.x + sx, hs.y, u, { hp: bar.hp, ghost: bar.ghost, split: bar.split, sp, cast: active, ammo: this.ammo, overload: this.overload, overloaded: this.overloaded }, this.ctx.assets);      }
+        lpBottom = /** @type {AllyBars} */ (this.lpBars).update(hs.x + sx, hs.y, u, { hp: showHp ? bar.hp : null, ghost: bar.ghost, split: bar.split, sp, cast: active, ammo: this.ammo, overload: this.overload, overloaded: this.overloaded }, this.ctx.assets);      }
       this.hpBg.position.set(x0 - 1, cy); this.hpBg.width = bw + 2; this.hpBg.height = bh + 2;
       this.hpGhost.position.set(x0, cy); this.hpGhost.width = bw * g; this.hpGhost.height = bh;
       this.hpFill.position.set(x0, cy); this.hpFill.width = bw * k; this.hpFill.height = bh;

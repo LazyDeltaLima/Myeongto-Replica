@@ -1426,7 +1426,7 @@ const CHAMPAGNE_GAP = 0.1;
  *
  * Nothing on its prefab makes it invincible, 禁疗 or 不可选中. What keeps every enemy, terrain and ally effect off it is its
  * entity category TRAP_OR_ITEM (data `trapCategory`: targeting.js outOfCategory, Battle.allySelectable), so in this mode its
- * 1000 HP never move; its HP bar is hidden (shared/trap-tokens.js NO_HP_TOKENS). It leaves with her (installOwnerExit).
+ * 1000 HP never move; its HP bar, shown only while not full (docs/rules/ui.md 「전투 화면 UI」 ①), never shows. It leaves with her (installOwnerExit).
  * @param {Rec} bb @param {Rec} _raw @param {Def | null} def @returns {TokenKit}
  */
 function champagne(bb, _raw, def) {

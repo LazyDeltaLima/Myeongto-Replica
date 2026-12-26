@@ -43,7 +43,7 @@ how its walk clip follows its move speed when not the common way ({keep: 1} | {b
 when its root unit has `_useSpineLikeHeightUpdate` (spine_like: that height is drawn along its model's plane), `showHp` /
 `hideHp` 1 when it has `_alwaysShowHp` / `_alwaysHideHp` (enemy_bars: its HP bar at full HP / never). A summon's
 `noModel` 1 = its prefab draws no skeleton (no_model); `hideHp` / `hideSp` 1 = its prefab never shows its HP / SP bar,
-`modeHide` a mode's own setting of the two (hidden_bars).
+`showHp` 1 = its HP bar shows at full HP too, `modeHide` a mode's own setting of the two hides (token_bars).
 An operator's `animSpeed` = {key: {clip, speed}} of its default skin's key-table rows whose playback speed is not 1
 (anim_keys.py `skin.speed`, as an enemy's `animSpeed` from its prefab animator: anim_speeds).
 
@@ -303,20 +303,27 @@ def token_entries(files):
             # no skeleton of its own: drawn by its effect alone (no_model; tools/build-data.mjs summonRecord `noModel`)
             if no_model(sub):
                 e['noModel'] = 1
-            e.update(hidden_bars(sub, tid))
+            e.update(token_bars(sub, tid))
             out[tid] = e
     return out
 
 
-def hidden_bars(sub, root):
-    """The bars a summon's prefab never shows: its root Token's `_alwaysHideHp` / `_alwaysHideSp` → `hideHp` / `hideSp` 1,
+def token_bars(sub, root):
+    """When a summon's HUD has its bars: its root Token's `_alwaysHideHp` / `_alwaysHideSp` → `hideHp` / `hideSp` 1 (never),
+    `showHp` 1 when its HP bar shows at full HP too — the client's `Token.get_showHpSlider`: not `_alwaysHideHp`, and
+    `_alwaysShowHp`, a UNIQUE `_cardPolicy` (1), or an HP or EP that is not full; a root that is no Token is a plain
+    Character, whose `get_showHpSlider` is always true (幻影 `token_10003_cgbird_bird`) — docs/rules/ui.md 「전투 화면 UI」 ①,
     and `modeHide` {mode: {hp?, sp?: 0 | 1}} for a mode (`Modes/<name>`) whose own overridable `_alwaysHideHp` /
     `_alwaysHideSp` is defined (重构体's S3 路标形态). tools/build-data.mjs tokenBars; docs/rules/render.md 「규정 새 적 모델」."""
     out, modes = {}, {}
-    unit = next((d for gp, d, _ in sub if gp == root and '_alwaysHideHp' in d), None) or {}
+    unit = next((d for gp, d, _ in sub if gp == root and '_alwaysHideHp' in d), None)
+    if unit is None and not any(gp == root and '_modes' in d and '_buildCondition' in d for gp, d, _ in sub):
+        raise SystemExit(f'{root}: its prefab root is neither a Token nor a Character — read its get_hudPluginMask (token_bars)')
     for field, key in (('_alwaysHideHp', 'hideHp'), ('_alwaysHideSp', 'hideSp')):
-        if unit.get(field):
+        if (unit or {}).get(field):
             out[key] = 1
+    if not out.get('hideHp') and (unit is None or unit.get('_alwaysShowHp') or unit.get('_cardPolicy') == 1):
+        out['showHp'] = 1
     for gp, d, _ in sub:
         m = re.fullmatch(re.escape(root) + r'/Modes/([^/]+)', gp)
         if not m:
