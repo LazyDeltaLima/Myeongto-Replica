@@ -20,7 +20,7 @@ import { bossFieldPlacement } from '../finalAssault.js';
 import { bossFieldPaths } from '../bossPath.js';
 import { battleProgress, bossTopUnits, BOSS_TOP_ROWS } from '../../sim/spec.js';
 import { seasonFeature } from '../../../shared/seasons.js';
-import { DRAFT_CONFIRM_SECONDS, INFO_CHECK_SECONDS } from './common.js';
+import { INFO_CHECK_SECONDS } from './common.js';
 import { seatUiTheme } from './intents.js';
 
 /**
@@ -231,8 +231,6 @@ export class MatchViews {
         ready: this.phase === PHASE.INFO_CHECK ? ps.infoReady : this.phase === PHASE.DIY_CHOOSE ? this.diyChooseDone(ps) : ps.ready,
         // the briefing's 重新抽取 vote (phases.js maybeEndInfo), only while INFO_CHECK runs
         ...(this.phase === PHASE.INFO_CHECK && ps.infoReroll ? { reroll: true } : {}),
-        // the strategy draft's 编队确认: the seat is done (phases.js draftReady)
-        ...(this.phase === PHASE.BAND_DRAFT && this.draft?.confirm?.ready.has(ps.playerId) ? { confirmReady: true } : {}),
         // the strip of a teammate watching this player (DESIGN §20.15): every bond with members, layers or an active tier
         // (= the player's own m.private list without thresholds / countsHand — the client reads those from bonds.json),
         // this round's in-battle gains included once the COMBAT phase ended (PlayerState.bondsView); [] once eliminated —
@@ -314,13 +312,10 @@ export class MatchViews {
     if (this.phase === PHASE.BAND_DRAFT && this.draft) {
       const d = this.draft;
       // turnSeconds: the length of a turn (the countdown gauge's total; 0 when untimed) — deadline = turnDeadline
-      /** @type {{ [key: string]: unknown, confirm?: { deadline: number, seconds: number } }} */
-      const draft = v.draft = {
+      v.draft = {
         order: d.order.slice(), turn: this.draftTurn(), picks: { ...d.picks }, skipsLeft: { ...d.skipsLeft }, turnDeadline: d.turnDeadline || 0,
         turnSeconds: d.untimed ? 0 : this.bandTurnMs() / 1000, untimed: !!d.untimed,
       };
-      // 编队确认 after the last pick (phases.js enterDraftConfirm): its end (= m.public.deadline) and length
-      if (d.confirm) draft.confirm = { deadline: d.confirm.deadline, seconds: this.scaled(DRAFT_CONFIRM_SECONDS * 1000) / 1000 };
     }
     if (this.phase === PHASE.SP_DRAFT && this.sp) {
       const s = this.sp;

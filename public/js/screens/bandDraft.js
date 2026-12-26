@@ -25,9 +25,7 @@
 // faction's badge. The draft has no roster control: 确定自选编队 after it carries the dropdown (PresetPicker here,
 // screens/diyChoose.js DiyPresetBox; maintainer decisions 2026-11-13, and 2026-12-22 removing the detail pane's row). The
 // order list carries the 干员调配 overlay's entry (LoadoutButton, from 'draft' — it closes when the draft ends; maintainer
-// request 2026-10-13). After the last pick a timed draft kept 编队确认 (m.public.draft.confirm, the server's
-// DRAFT_CONFIRM_SECONDS), 准备完毕 (g.draftReady) ending it once every human was done — switched off on the server since
-// 2026-10-13 (maintainer decision, phases.js startDraftTurn); the code here stays for a return and draws nothing without it.
+// request 2026-10-13).
 // 盟约信息 (GitHub issue #8 item 1, "选策略时没法返回查看禁用的干员和盟约"): under the order list (named 本局信息 by maintainer
 // decision 2026-11-07, 盟约信息 since the row beside 敌方情报 — maintainer decision 2026-11-18) it opens the briefing's bond
 // rows, legend and 本局禁用干员 again, read-only (ui/matchInfo.js MatchInfoDialog — the very blocks of the briefing, titled
@@ -318,8 +316,7 @@ export function draftClock(pub) {
   if (!d || d.untimed) return null;
   const deadline = Number(pub.deadline) > 0 ? Number(pub.deadline) : Number(d.turnDeadline) || 0;
   if (!(deadline > 0)) return null;
-  // 编队确认 after the last pick: its own length (m.public.draft.confirm.seconds)
-  const len = Number(d.confirm?.seconds) > 0 ? Number(d.confirm.seconds) : Number(d.turnSeconds);
+  const len = Number(d.turnSeconds);
   return { deadline, total: len > 0 ? len : null };
 }
 
@@ -503,7 +500,7 @@ export function BandDraftScreen() {
   const roomSolo = useStore((s) => s.room?.mode === 'solo');
   const gd = useGameData();
   const [sel, setSel] = useState(/** @type {string | null} */ (null));
-  const [busy, setBusy] = useState(/** @type {'pick' | 'ready' | 'skip' | null} */ (null));
+  const [busy, setBusy] = useState(/** @type {'pick' | 'skip' | null} */ (null));
   const [exit, setExit] = useState(false);
   const [skipped, setSkipped] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
@@ -595,15 +592,6 @@ export function BandDraftScreen() {
     if (!myPick || !inDraft || pub?.phase !== PHASE.BAND_DRAFT || presetAppliedFor === `${roomKey}|${myPick}`) return;
     void applyBandPreset(myPick);
   }, [myPick, roomKey]);
-  // 编队确认 after the last pick (timed drafts): 准备完毕 ends it once every human is done
-  const confirmOn = !!pub?.draft?.confirm;
-  const meReady = !!players.find((p) => p.playerId === myId)?.confirmReady;
-  const readyUp = async () => {
-    if (busy || meReady || !confirmOn) return;
-    setBusy('ready');
-    await actions.draftReady();
-    setBusy(null);
-  };
   const skip = async () => {
     if (busy || !canSkip) return;
     setBusy('skip');
@@ -638,7 +626,7 @@ export function BandDraftScreen() {
           ${rows.map((p, i) => {
             const picked = draft.picks.get(p.playerId) || (p.playerId === myId ? myPick : p.bandId) || null;
             return html`<${OrderRow} key=${p.playerId} p=${p} i=${i} picked=${picked} cur=${!picked && (solo || draft.turnPid === p.playerId)}
-              self=${p.playerId === myId} ready=${confirmOn && !!p.confirmReady} gd=${gd} art=${artOf(p)} />`;
+              self=${p.playerId === myId} gd=${gd} art=${artOf(p)} />`;
           })}
         </div>
         <div class="draft-order__side">
@@ -686,22 +674,16 @@ export function BandDraftScreen() {
           <div class="draft-detail__eff"><${BandText} band=${band} class="draft-detail__desc" /></div>
         </div>` : html`<p class="t-dim draft-detail__body">${t('选择一个策略查看详情')}</p>`}
         <div class="draft-detail__actions">
-          ${confirmOn && inDraft ? html`<div class="draft-confirm" role="status" data-testid="draft-confirm">
-            <b>${t('策略已确定，编队确认')}</b>
-            <p>${t('倒计时结束前仍可在上方更改自选预设，更改后立即套用。全员准备完毕后立即开始')}</p>
-            <${Button} variant="primary" size="lg" icon="check" active=${meReady} disabled=${meReady} loading=${busy === 'ready'}
-              data-testid="draft-ready" onClick=${readyUp}>${meReady ? t('已准备') : t('准备完毕')}<//>
-          </div>`
-            : myPick ? html`<p class="draft-detail__status t-mint"><${Icon} name="check" />${t('已选择「{name}」', { name: gd.band(myPick)?.name || '' })}${!solo && !draft.done ? t('，等待其他博士') : ''}</p>`
+          ${myPick ? html`<p class="draft-detail__status t-mint"><${Icon} name="check" />${t('已选择「{name}」', { name: gd.band(myPick)?.name || '' })}${!solo && !draft.done ? t('，等待其他博士') : ''}</p>`
             : selTaken ? html`<p class="draft-detail__status draft-detail__status--taken"><${Icon} name="close" />${t('队友已选，请选择其他策略')}</p>`
             : !inDraft && !solo ? html`<p class="draft-detail__status"><${Icon} name="search" />${t('观战中')}</p>`
             : !myTurn ? html`<p class="draft-detail__status"><${Icon} name="hourglass" />${turnName ? t('{turnName} 正在决策…', { turnName }) : t('等待轮到你')}</p>` : null}
-          ${confirmOn && inDraft ? null : html`<div class="draft-detail__btns">
+          <div class="draft-detail__btns">
             ${!solo ? html`<${Button} variant="secondary" size="lg" icon=${skipIco ? null : 'chevrons'} class="draft-skip" disabled=${!canSkip} loading=${busy === 'skip'} onClick=${skip}
               style=${skipIco ? `--skip-ico:url("${skipIco}")` : null}
               title=${skipsLeft > 0 ? t('跳过本轮，稍后再选') : t('跳过次数已用完')}>${skipIco ? html`<i class="draft-skip__ico" aria-hidden="true"></i>` : null}${t('跳过')}${skipsLeft > 0 ? '' : html`<span class="draft-skip__used">${t('（已用）')}</span>`}<//>` : null}
             <${Button} variant="primary" size="lg" icon=${selTaken ? null : 'check'} class=${selTaken ? 'draft-pick draft-pick--taken' : 'draft-pick'} disabled=${!myTurn || !band || selTaken} loading=${busy === 'pick'} onClick=${confirm}>${selTaken ? t('队友已选') : t('确认选择')}<//>
-          </div>`}
+          </div>
         </div>
       </aside>
     </main>

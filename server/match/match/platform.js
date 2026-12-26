@@ -161,7 +161,6 @@ export class MatchPlatform {
       this._resume();
       if (this.clientCombat) this._authorityLost(ps, 'disconnect');
       this.markPublic();
-      this.maybeEndDraftConfirm();
       this.maybeEndDiyChoose();
     });
   }
@@ -251,8 +250,6 @@ export class MatchPlatform {
       ps.bandId = d.picks[ps.playerId];
       if (turn) this.startDraftTurn();
     }
-    // 编队确认 waits for nobody who has gone
-    if (phase === PHASE.BAND_DRAFT) this.maybeEndDraftConfirm();
     // 确定自选编队 waits for nobody who has gone
     if (phase === PHASE.DIY_CHOOSE) this.maybeEndDiyChoose();
     const passedRound = phase === PHASE.SETTLE ? this.round + 1 : Math.max(1, this.round);

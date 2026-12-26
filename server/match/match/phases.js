@@ -1,7 +1,6 @@
 // server/match/match/phases.js — Match methods: the round flow up to the prep — INFO_CHECK (with its reroll vote), the
 // strategy draft
-// (BAND_DRAFT: one countdown of BAND_TURN_SECONDS per turn, 队友已选, the highlighted strategy on a timeout, skips, then
-// the 编队确认 window of DRAFT_CONFIRM_SECONDS, switched off since 2026-10-13),
+// (BAND_DRAFT: one countdown of BAND_TURN_SECONDS per turn, 队友已选, the highlighted strategy on a timeout, skips),
 // (规程: then 确定自选编队, match/diyChoose.js) BATTLE_CHECK and ROUND_START (the round's enemies — a normal wave or the boss pairing — planned before the players'
 // round start).
 // Installed on Match.prototype by server/match/Match.js (a method container: never instantiated; `this` is the match).
@@ -12,18 +11,16 @@ import { PHASE, ERR } from '../../../shared/constants.js';
 import { buildNormalWave, buildBossWave, escortWave } from '../waves.js';
 import { pairPlayers } from '../finalAssault.js';
 import { botPickBand } from '../bot.js';
-import { OK, fail, DELAYS, BAND_TURN_SECONDS, INFO_CHECK_SECONDS, DRAFT_CONFIRM_SECONDS } from './common.js';
+import { OK, fail, DELAYS, BAND_TURN_SECONDS, INFO_CHECK_SECONDS } from './common.js';
 import { SharedPool, bannedChessFor } from '../pool.js';
 import { startRecord } from '../roundLog.js';
 import { seasonFeature } from '../../../shared/seasons.js';
 
 /**
  * The strategy draft's state (this.draft during BAND_DRAFT, enterBandDraft): the turn order, the current turn, the picks
- * (playerId → bandId), the skips left, the clock and the highlighted bands (g.bandFocus); `confirm` = the switched-off
- * 编队确认 (enterDraftConfirm).
+ * (playerId → bandId), the skips left, the clock and the highlighted bands (g.bandFocus).
  * @typedef {{ order: string[], idx: number, picks: Record<string, string>, skipsLeft: Record<string, number>,
- *   untimed: boolean, turnDeadline: number, focus: Map<string, string>,
- *   confirm?: { deadline: number, ready: Set<string> } }} BandDraftState
+ *   untimed: boolean, turnDeadline: number, focus: Map<string, string> }} BandDraftState
  */
 
 /** The briefing's 重新抽取 is refused this long after INFO_CHECK starts (ms; MatchPhases.voteReroll). */
@@ -171,8 +168,7 @@ export class MatchPhases {
    * m.public.deadline is the current turn's end (= draft.turnDeadline; the step header and the turn indicator show the
    * same number). No separate step cap: the turns bound the step (≤ (seats + skips) × turn). AI seats pick at once. A
    * turn that runs out takes the strategy the player has highlighted (g.bandFocus) while it is free, else the default
-   * (timeoutBand). The draft ends with the last pick: the 编队确认 window after it (enterDraftConfirm) is switched off
-   * (maintainer decision 2026-10-13, startDraftTurn). Solo, and any single-human match (soloUntimed): untimed. Solo also keeps seat order and has no skip.
+   * (timeoutBand). The draft ends with the last pick. Solo, and any single-human match (soloUntimed): untimed. Solo also keeps seat order and has no skip.
    * @this {Match}
    */
   enterBandDraft() {
@@ -232,10 +228,6 @@ export class MatchPhases {
     if (d.idx >= d.order.length) {
       d.turnDeadline = 0;
       this.deadline = 0;
-      // 编队确认 is switched off (maintainer decision 2026-10-13): the draft ends with the last pick. Kept for a return —
-      // put these two lines back in place of the third:
-      // if (d.untimed || d.confirm) this.later(0, () => this.finishBandDraft(false));
-      // else this.enterDraftConfirm();
       this.later(0, () => this.finishBandDraft(false));
       return;
     }
@@ -398,65 +390,6 @@ export class MatchPhases {
     d.order.splice(at, 0, ps.playerId);
     this.startDraftTurn();
     return OK;
-  }
-
-  /**
-   * 编队确认 (feat, maintainer decision 2026-10-12; switched off 2026-10-13 — startDraftTurn no longer calls it): every seat has its strategy, and a timed draft stays up
-   * DRAFT_CONFIRM_SECONDS more so the last picker can still change its 自选 picks (match.setDiy is accepted during
-   * BAND_DRAFT; the client applies the strategy's linked 맹약 preset when the pick lands). It ends at its deadline, or as
-   * soon as every awaited seat — a connected human not under AI control — has sent g.draftReady (maybeEndDraftConfirm).
-   * m.public.deadline is its end; m.public.draft.confirm { deadline, ready, seconds }.
-   * @this {Match}
-   */
-  enterDraftConfirm() {
-    const d = this.draft;
-    if (this.phase !== PHASE.BAND_DRAFT || !d || d.confirm) return;
-    const ms = this.scaled(DRAFT_CONFIRM_SECONDS * 1000);
-    d.confirm = { deadline: this.sched.now() + ms, ready: new Set() };
-    this.deadline = d.confirm.deadline;
-    const token = ++this._turnToken;
-    this._turnTimer = this.later(ms, () => {
-      if (this.phase !== PHASE.BAND_DRAFT || token !== this._turnToken) return;
-      this.finishBandDraft(true);
-    });
-    this.markPublic();
-    this.maybeEndDraftConfirm();
-  }
-
-  /**
-   * The seats 编队确认 waits for: connected humans still in, not under AI control (AI 托管 / an AI seat).
-   * @this {Match}
-   */
-  draftConfirmAwaited() {
-    return this.order.filter((p) => !p.botControlled && p.connected);
-  }
-
-  /**
-   * g.draftReady: the seat is done with 编队确认.
-   * @param {PlayerState} ps
-   * @this {Match}
-   */
-  draftReady(ps) {
-    const d = this.draft;
-    if (this.phase !== PHASE.BAND_DRAFT || !d || !d.confirm) return fail(ERR.WRONG_PHASE);
-    if (d.confirm.ready.has(ps.playerId)) return OK;
-    d.confirm.ready.add(ps.playerId);
-    this.markPublic();
-    this.maybeEndDraftConfirm();
-    return OK;
-  }
-
-  /**
-   * Ends 编队确认 once every awaited seat is ready (also re-checked when a seat leaves, drops or goes AI 托管).
-   * @this {Match}
-   */
-  maybeEndDraftConfirm() {
-    const d = this.draft;
-    const confirm = d?.confirm;
-    if (this.phase !== PHASE.BAND_DRAFT || !d || !confirm || this.ended) return;
-    if (!this.draftConfirmAwaited().every((p) => confirm.ready.has(p.playerId))) return;
-    const token = ++this._turnToken;
-    this.later(0, () => { if (token === this._turnToken) this.finishBandDraft(false); });
   }
 
   /** @param {boolean} timeout @this {Match} */

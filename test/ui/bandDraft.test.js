@@ -84,8 +84,6 @@ describe('server: no duplicate strategies in the co-op draft', () => {
     assert.deepEqual(m.handle(third, { t: 'g.band', bandId: 'band_amiya' }), { ok: true });
     const picks = Object.values(m.publicView().draft?.picks || m.draft.picks);
     assert.equal(new Set(picks).size, picks.length, 'all different');
-    // 编队确认 (after the last pick) ends once every human is done
-    for (const id of [first, second, third]) m.handle(id, { t: 'g.draftReady' });
     h.sched.advance(1);
     assert.equal(m.phase, PHASE.DIY_CHOOSE);
     m.dispose();
@@ -293,8 +291,6 @@ describe('UI: one countdown and the highlighted band (user playtest #4 item 4)',
     assert.equal(draftClock({ deadline: 0, draft: { turnDeadline: 0 } }), null);
     assert.equal(draftClock(null), null);
     assert.deepEqual(draftClock({ deadline: 4000, draft: {} }), { deadline: 4000, total: null });
-    assert.deepEqual(draftClock({ deadline: 6000, draft: { turnDeadline: 0, turnSeconds: 50, confirm: { deadline: 6000, seconds: 10 } } }),
-      { deadline: 6000, total: 10 }, '编队确认 counts its own 10 s');
   });
 
   test('전략별 선발 프리셋: the 自选预设 dropdown\'s tags and choices', () => {

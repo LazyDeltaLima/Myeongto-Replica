@@ -529,7 +529,7 @@ test('overlay auto-close: briefing entry closes when INFO_CHECK ends, draft entr
   assert.equal(shouldAutoClose(open('room'), null, true, false), true);
   assert.equal(shouldAutoClose(open('lobby'), PHASE.INFO_CHECK, true, true), false, 'reopened during the briefing from elsewhere');
   assert.equal(shouldAutoClose({ open: false, from: 'briefing' }, PHASE.PREP, true, true), false);
-  assert.equal(shouldAutoClose(open('draft'), PHASE.BAND_DRAFT, true, true), false, 'the strategy draft (编队确认 included) keeps it');
+  assert.equal(shouldAutoClose(open('draft'), PHASE.BAND_DRAFT, true, true), false, 'the strategy draft keeps it');
   assert.equal(shouldAutoClose(open('draft'), PHASE.PREP, true, true), true, 'the prep takes over');
 });
 

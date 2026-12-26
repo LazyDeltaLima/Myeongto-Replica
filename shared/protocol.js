@@ -670,8 +670,6 @@ export const C2S = {
   // the strategy highlighted in the draft screen (user playtest #4 item 4): a turn that runs out takes it while it is
   // free (Match.timeoutBand); absent / null clears it
   'g.bandFocus': { bandId: nullable(isId), $optional: ['bandId'] },
-  // the strategy draft's 编队确认 window (after the last pick): the seat is done (MatchPhases.draftReady)
-  'g.draftReady': {},
   // 确定自选编队 (规程 only, server/match/match/diyChoose.js): the 自选 slots of the seat's 自选编队 it brings into this
   // match (the whole choice, replacing the last one; at most GameData.diyChoose.perTier of each tier — 2 + 2), and the
   // seat's 准备就绪 (`cancel: true` = 取消准备, which unlocks the choice again)
