@@ -112,8 +112,8 @@ test('S1: the next attack strikes every blocked target three times at atk_scale,
     for (const list of times.values()) {
       assert.equal(list.length, 3, `${id}: three, not more`);
       for (const [, v] of list) near(v, u.s.atk * b1.atk_scale * sc, `${id}: atk_scale`, 1e-2);
-      near(list[1][0] - list[0][0], S1_STRIKES[0], `${id}: 2nd frame`, 0.04);
-      near(list[2][0] - list[0][0], S1_STRIKES[1], `${id}: 3rd frame`, 0.04);
+      near(list[1][0] - list[0][0], S1_STRIKES[0], `${id}: 2nd frame`, 1e-6);
+      near(list[2][0] - list[0][0], S1_STRIKES[1], `${id}: 3rd frame`, 1e-6);
     }
     h.run(0.3);
     for (const list of times.values()) assert.equal(list.length, 3, `${id}: nothing more right after`);

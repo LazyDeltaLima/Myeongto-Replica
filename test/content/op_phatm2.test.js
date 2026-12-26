@@ -188,7 +188,7 @@ test('S1 暗夜回声 (AUTO, 3 attack SP): every 4th attack hits twice for 105 %
     const fresh = h.spawn('enemy_dummy', { pos: [10, 6] });
     h.b.addBuff(burst, { key: 'neuralBurst', duration: 100, flags: { burstLock: true } });
     assert.ok(h.runUntil(() => u.skill.activations === 1, 10));
-    h.run(0.5);   // the bolts land
+    h.run(0.6);   // the bolts land
     const atks = h.hooksOf('attack').filter((c) => c.attacker === u);
     assert.deepEqual(atks.map((c) => c.isSkill), [false, false, false, true], 'three plain attacks, then the skill\'s');
     const skillHits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg?.isAttack && c.dmg.isSkill);

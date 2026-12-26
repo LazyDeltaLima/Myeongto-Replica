@@ -159,7 +159,7 @@ test('扎罗 stands up in M2: its ranged attack swings B_Attack (2 s), ready as 
   assert.ok(e.alive, '重生, not dead');
   assert.ok(h.runUntil(() => e.mode === 'M2', 60), 'M2 after the 重生 (40 s)');
   assert.equal(attackWindup(e) > 0, true);
-  assert.equal(E.enemy_1535_wlfmster.attackAnim.modes.M2.hit, 0.633);
+  assert.equal(E.enemy_1535_wlfmster.attackAnim.modes.M2.hit, 0.633333);
   done(h);
 });
 

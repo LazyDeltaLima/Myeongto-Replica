@@ -234,7 +234,9 @@ function chen3(bb, chess, def) {
           mods: { atkPct: num(bb['chen3_s2[respawn_buff].atk'], 2.6), dodgePhys: p, dodgeArts: p } });
       }
     };
-    battle.after(Math.round((unit.skill?.castTiming().strike || 0) / TICK) * TICK, step, { owner: unit });
+    const t = unit.skill?.castTiming();
+    if (t?.event) battle.after(battle.eventWait(t.strike), step, { owner: unit, coroutine: true, late: true });
+    else battle.after(Math.round((t?.strike || 0) / TICK) * TICK, step, { owner: unit });
   };
 
   /**

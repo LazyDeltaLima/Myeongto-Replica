@@ -32,7 +32,11 @@ function until(h, pred, t0, max = 5) {
   }
   return null;
 }
-const at = (got, want, what) => assert.ok(got != null && Math.abs(got - want) <= 2 * TICK, `${what}: ${got} s, expected ${want} s`);
+/**
+ * `want` s after `t0`, in whole frames, and `later` more: a clip's OnAttack event is struck in the turn of the step after the late tick that
+ * reaches it, seen once that step is over (2); a wait counts the turn of the step it starts in (1). docs/rules/sim.md 「전투 코루틴 차례」.
+ */
+const at = (got, want, what, later = 2) => assert.ok(got != null && Math.abs(got - want - later * TICK) < 1e-4, `${what}: ${got} s, expected ${want} s and ${later} frames`);
 const stun = (h, u, s = 0.2) => h.b.applyStatus(u, 'stun', { duration: s, resistApplied: true });
 
 test('刺玫 S2: the protégé and its taunt come on the clip\'s OnAttack, and last `duration` s from there', REAL, () => {
@@ -63,7 +67,7 @@ test('余 S2: the burst on the clip\'s OnAttack (0.5 s), the teleport 0.13 s aft
   assert.equal(e.x, 6, 'not moved yet');
   at(until(h, () => skillDmg(h, u).length, t0), 0.5, 'the burst');
   assert.equal(e.x, 6, 'not with the burst');
-  at(until(h, () => e.x !== 6, t0), 0.63, 'the teleport');
+  at(until(h, () => e.x !== 6, t0), 19 / 30, 'the teleport');
   assert.deepEqual([Math.round(e.y), Math.round(e.x)], [9, 5], 'on his tile');
   const tp = h.eventsOf('fx').filter((f) => f[1] === 'teleport' && f[4].id === e.id);
   assert.equal(tp.length, 1);
@@ -74,7 +78,7 @@ test('余 S3: the picture as the cast starts, the wall as the clip ends (Aura is
   const { h, u, t0 } = cast('chess_char_6_03_a', 2, { pos: [9, 6] });
   assert.ok(h.eventsOf('fx').some((f) => f[1] === 'firewall'), 'yu_s_3[effect]: at ON_CAST_START');
   assert.equal(u.mem.yuWall ?? null, null, 'no wall yet');
-  at(until(h, () => u.mem.yuWall, t0), 1.6, 'the wall');
+  at(until(h, () => u.mem.yuWall, t0), 1.6, 'the wall', 1);
   checkInvariants(h.b);
 });
 
@@ -96,21 +100,21 @@ test('仇白 S2: the targets as the cast starts, the burst + 1.2 s 停顿 on the
   assert.deepEqual(skillDmg(h, u).map((c) => c.target), [e], 'only what was there as the cast started');
   assert.ok(Math.abs(e.findBuff('sluggish').timeLeft - 1.2) <= 2 * TICK, 'sword_split\'s own 停顿');
   assert.ok(!late.findBuff('sluggish'), 'the mode\'s 停顿 has not begun');
-  at(until(h, () => late.findBuff('sluggish'), t0), 1.167 + 3 * TICK, 'the mode\'s 停顿');   // (switch_mode is cast as the clip ends, its spell a frame later, the 停顿 with her next tick)
+  at(until(h, () => late.findBuff('sluggish'), t0), 35 / 30, 'the mode\'s 停顿', 3);   // (switch_mode is cast as the clip ends, its spell a frame later, the 停顿 with her next tick)
   checkInvariants(h.b);
 });
 
 test('乌尔比安 S3: the throw on the clip\'s OnAttack, the hit where the anchor lands (15 tiles/s), the 【移动】 as it stops', REAL, () => {
   const { h, u, t0, e } = cast('chess_char_5_05_a', 2, { pos: [9, 8] });
   assert.equal(h.eventsOf('fx').filter((f) => f[1] === 'anchor').length, 0, 'not thrown yet');
-  at(until(h, () => h.eventsOf('fx').some((f) => f[1] === 'anchor'), t0), 0.433 + 2 * TICK, 'the throw');   // (BuffAbility casts for two frames first)
+  at(until(h, () => h.eventsOf('fx').some((f) => f[1] === 'anchor'), t0), 13 / 30, 'the throw');   // (BuffAbility casts for two frames first)
   assert.equal(skillDmg(h, u).length, 0, 'it flies');
-  at(until(h, () => skillDmg(h, u).length, t0), 0.433 + 3 / 15, 'the hit, 3 tiles out');
+  at(until(h, () => skillDmg(h, u).length, t0), 13 / 30 + 3 / 15, 'the hit, 3 tiles out', 0);
   assert.ok(e.s.flags.stun, 'and its stun');
   // the anchor ability's actions run on ON_PROJECTILE_STOP, right after it reaches: the 【移动】 in the same tick, inside the
   // 1 s clip (docs/rules/sim.md 「울피아누스 S3의 【이동】은 반드시 일어난다」)
   assert.equal(u.tileC, 8, 'he moved with it');
-  at(u.deployedAt - t0, 0.433 + 3 / 15, 'the 【移动】');
+  at(u.deployedAt - t0, 13 / 30 + 3 / 15, 'the 【移动】', -1);
   assert.ok(u.skill._castStage, 'his clip still runs');
   checkInvariants(h.b);
 });
@@ -121,7 +125,7 @@ test('锏 S3: the finisher on Skill_3_End\'s OnAttack, 0.333 s after the skill\'
   const end = h.b.time;
   const n = skillDmg(h, u).length;
   assert.ok(n > 0, 'the slashes');
-  at(until(h, () => skillDmg(h, u).length > n, end), 0.333, 'the finisher');
+  at(until(h, () => skillDmg(h, u).length > n, end), 10 / 30, 'the finisher', 1);
   assert.equal(skillDmg(h, u).at(-1).target, e);
   assert.deepEqual(h.eventsOf('castHit').filter((x) => x[1] === u.id).at(-1), ['castHit', u.id, 'end', [e.id]], 'the view gets its targets');
   checkInvariants(h.b);
@@ -144,7 +148,7 @@ test('歌蕾蒂娅 S3: the closing 捕网 on its FinalAttack\'s OnAttack, 0.367 
   const end = h.b.time;
   const pulls = () => h.eventsOf('fx').filter((f) => f[1] === 'pull').length;
   const n = pulls();
-  at(until(h, () => pulls() > n, end), 0.367, 'the 捕网');
+  at(until(h, () => pulls() > n, end), 11 / 30, 'the 捕网', 1);
   assert.ok(e.alive);
   checkInvariants(h.b);
 });
@@ -257,7 +261,7 @@ test('刺玫 S2 stunned in the clip: no ATK buff, no protégé, and the skill st
   assert.equal(u.skill.active, true, 'the skill runs on');
   assert.ok(!u.findBuff(u.skill._buffKey), 'ActiveBuff never came');
   assert.equal(u.mem.protege ?? null, null);
-  at(secondsOn(h, u, t0), t.action + u.skill.duration, 'the end');
+  at(secondsOn(h, u, t0), t.action + u.skill.duration, 'the end', 0);
   checkInvariants(h.b);
 });
 
@@ -271,7 +275,7 @@ test('瑕光 S2 stunned in the clip: no sleep, no regeneration, no ATK, and it s
   assert.ok(!e.s.flags.sleep, 'no sleep');
   assert.ok(!ally.findBuff(`blemsh:regen:${u.id}`), 'no regeneration');
   assert.equal(u.skill.active, true);
-  at(secondsOn(h, u, t0), t.action + u.skill.duration, 'the end');
+  at(secondsOn(h, u, t0), t.action + u.skill.duration, 'the end', 0);
   checkInvariants(h.b);
 });
 
@@ -281,7 +285,7 @@ test('余 S2 stunned in the clip: Mode is lost (no ATK, normal attacks) and the 
   h.step();
   assert.ok(!u.findBuff(u.skill._buffKey));
   assert.equal(u.skill.attackOverride(), null, 'its arts attacks are Mode\'s');
-  at(secondsOn(h, u, t0), u.skill.duration, 'the end');
+  at(secondsOn(h, u, t0), u.skill.duration, 'the end', 0);
   checkInvariants(h.b);
 });
 
@@ -294,7 +298,7 @@ test('森蚺 S3 stunned in the clip: Hensin is not interrupted, so SwitchMode st
   const t0 = h.b.time;
   const dur = u.skill.duration;
   stun(h, u, 0.05);
-  at(until(h, () => !u.skill.active, t0, 60), 1.5 + dur, 'the end');
+  at(until(h, () => !u.skill.active, t0, 60), 1.5 + dur, 'the end', 0);
   checkInvariants(h.b);
 });
 
@@ -304,20 +308,21 @@ test('焰影苇草 S2 stunned before the OnAttack: the fireballs still go, as th
   stun(h, u, 0.05);
   h.step();
   assert.ok(!u.mem.reedFire?.length, 'nothing yet: the stun cut the OnAttack');
-  at(until(h, () => u.mem.reedFire?.length, t0), t.action, 'the fireballs');
+  at(until(h, () => u.mem.reedFire?.length, t0), t.action, 'the fireballs', 1);
   checkInvariants(h.b);
 });
 
 test('仇白 S2 stunned before the OnAttack: the sword still strikes at the clip\'s end, and its mode comes', REAL, () => {
   const { h, u, t0, t } = cast('chess_char_6_15_a', 1, { pos: [9, 6] });
   stun(h, u, 1.5);   // (past the clip: the OnAttack of an attack of hers before its end would bring it — link-cast.test.js)
-  at(until(h, () => skillDmg(h, u).length > 0, t0), t.action, 'the strike');
+  at(until(h, () => skillDmg(h, u).length > 0, t0), t.action, 'the strike', 1);
   h.step();   // (switch_mode's spell)
   assert.equal(u.mem.qbMode, true, 'switch_mode');
   checkInvariants(h.b);
 });
 
-for (const [name, charId, extra] of [['贝洛内', 'char_4037_demetr', []], ['Mon3tr', 'char_4179_monstr', [{ kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row: 9, col: 3 }]]]) {
+// (`later`: 贝洛内 runs her clip from the turn that ended her begin clip; Mon3tr's Respawn follows her BuffAbility a frame later)
+for (const [name, charId, later, extra] of [['贝洛内', 'char_4037_demetr', 0, []], ['Mon3tr', 'char_4179_monstr', 2, [{ kind: 'token', tokenId: 'token_10050_monstr_prosts', ownerUid: 1, row: 9, col: 3 }]]]) {
   const setup = () => {
     const h = makeBattle({ seed: 3, autoFinish: false, timeLimit: 90, defs: { enemies: dummy }, enemies: [{ key: 'd', pos: [9, 7] }], flags: { dpPerSec: 0, dpMax: 999 },
       units: [{ uid: 1, diy: { slot: 'chess_char_6_diy1_a', charId, skillIndex: 2 }, elite: true, row: 10, col: 5 }, ...extra.map((x) => ({ uid: 2, ...x }))] });
@@ -331,7 +336,7 @@ for (const [name, charId, extra] of [['贝洛内', 'char_4037_demetr', []], ['Mo
     const { h, u, t0, tile, t } = setup();
     assert.ok(t.action > 0);
     assert.deepEqual([u.tileR, u.tileC], tile, 'still there as the cast starts');
-    at(until(h, () => u.tileR !== tile[0] || u.tileC !== tile[1], t0), t.action, 'the move');
+    at(until(h, () => u.tileR !== tile[0] || u.tileC !== tile[1], t0), t.action, 'the move', later);
     checkInvariants(h.b);
   });
   test(`${name} S3 stunned in the clip: no move, and the skill runs on`, REAL, () => {
@@ -399,7 +404,7 @@ test('焰尾 S2: its DP as the cast starts (flamtl_s_2[cost], ON_CAST_START), it
     assert.ok(castNow(u.skill, 'test', { free: true }));
     const t0 = h1.b.time;
     assert.equal(h1.b.getPlayer('p1').dp, dp0, 'charge_cost is its ON_SPELL_ON');
-    at(until(h1, () => h1.b.getPlayer('p1').dp > dp0, t0), 0.5, 'the first volley');
+    at(until(h1, () => h1.b.getPlayer('p1').dp > dp0, t0), 0.5, 'the first volley', 1);
     assert.equal(skillDmg(h1, u).length, 0, 'its swords are still to land');
     const hit = until(h1, () => skillDmg(h1, u).length > 0, t0);
     assert.ok(hit >= 0.7 - 1e-6 && hit <= 1.2 + 0.1, `a sword 0.2–0.7 s after its volley: ${hit}`);

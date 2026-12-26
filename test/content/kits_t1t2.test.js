@@ -1096,7 +1096,7 @@ test('2_11 风丸: 纸艺·双影 −50 % HP, ATK +atk, summons the <替身> (th
   h2.run(1.2);
   assert.equal(dealt(h2, u2, tagged('talent')).length, 0, 'none before the birth clip\'s attack event');
   h2.runUntil(() => dealt(h2, u2, tagged('talent')).length > 0, 2);
-  assert.ok(Math.abs(h2.b.time - t0 - 1.267) < 0.11, `at 1.267 s of the switch (${h2.b.time - t0})`);
+  assert.ok(Math.abs(h2.b.time - t0 - 38 / 30) < 1e-6, `at 1.267 s of the switch (${h2.b.time - t0})`);
   assert.ok(u2.trait.dollSwitching, 'still inside the switch');
   const b2 = dealt(h2, u2, tagged('talent'));
   assert.equal(b2.length, 1);

@@ -245,7 +245,7 @@ export default {
             let done = 0;
             for (const f of HAMMER_FRAMES) {
               // (the clip's event: it strikes in the coroutine turn after — a stun of that very frame, behind her tick, does not stop it)
-              battle.after(f / FPS - 1e-9, () => {
+              battle.after(battle.eventWait(f / FPS), () => {
                 if (!(unit.alive && unit.deployed && unit.deploySeq === seq && skill.active && skill.activations === n0)) return;
                 hammer(battle, unit, done + 1);
                 done++;

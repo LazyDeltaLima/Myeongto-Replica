@@ -78,6 +78,14 @@ export const pulseTurns = (reach, every, wait = 0, eps = false) => {
  */
 export const stopSteps = (sec) => Math.max(1, roundHalfEven(sec / CLIENT_TICK));
 /**
+ * Steps from the one a clip starts in to the coroutine turn that sees its event `sec` in (`sec` at the clip's own speed × the scale it
+ * plays at): the clip moves on a client tick in the late tick of every step, its first one included, and the event comes in the first
+ * that reaches it, for the turn of the next step. The client's tick is just under 1/30 s, so an event on a whole frame k — every one at
+ * the clip's own speed — is reached in the k + 1-th late tick, not the k-th (docs/rules/sim.md 「전투 코루틴 차례」). The 1e-4 frame
+ * takes the rounding of the data's six decimals. @param {number} sec
+ */
+export const eventSteps = (sec) => Math.floor(Math.max(0, sec) / TICK + 1e-4) + 1;
+/**
  * Seconds (a `battle.after` time) from firing an AttachToTarget that reaches in its first turn — the next step — to its stop,
  * `sec` after it reached (stopSteps). @param {number} sec
  */

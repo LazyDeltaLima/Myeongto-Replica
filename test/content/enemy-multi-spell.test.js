@@ -79,9 +79,10 @@ test('every enemy normal attack with `times` spells 1 + times times on its targe
 
 test('multiHitTimes: whole frames — each wait rounded on its own, each event at its own frame from the clip\'s start', () => {
   const frames = (...a) => multiHitTimes(...a).map((t) => Math.round(t / TICK * 1e6) / 1e6);
-  assert.deepEqual(frames({ times: 2, delta: 0.25, dur: 3 }, 1, 3, null), [30, 38, 46], '0.25 s is 8 frames, twice 16');
-  assert.deepEqual(frames({ times: 2, delta: 0.25, dur: 3 }, 0.51, 3, null), [16, 24, 32], 'from the frame of the first event');
-  assert.deepEqual(frames({ times: 1, dur: 3 }, 1, 3, null), [30, 31], 'no wait is still one frame');
+  assert.deepEqual(frames({ times: 2, delta: 0.25, dur: 3, hit: 1 }, 1, 3, null), [31, 39, 47], '0.25 s is 8 frames, twice 16');
+  assert.deepEqual(frames({ times: 2, delta: 0.25, dur: 3, hit: 0.51 }, 0.51, 3, null), [16, 24, 32], 'from the frame of the first event');
+  assert.deepEqual(frames({ times: 1, dur: 3, hit: 1 }, 1, 3, null), [31, 32], 'no wait is still one frame');
+  assert.deepEqual(frames({ times: 1, dur: 3, wait: 0, pre: 0.5 }, 0.5, 3, null), [15, 16], 'a time before the first one is its own frames, no event\'s');
   assert.deepEqual(frames({ times: 1, allEv: 1, hits: [0.5, 0.9], dur: 2 }, 0.35, 1.4, null), [11, 19], '10.5 and 18.9');
 });
 

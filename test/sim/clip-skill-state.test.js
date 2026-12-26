@@ -63,7 +63,7 @@ test('怒潮凛冬 S3: its clip is the whole skill; the hammers fall in the coro
   o.h.b.on('hit', (c) => { if (c.source === o.u && c.dmg.tags?.includes('headb2Hammer')) hits.add(frames(o.h.b.time - o.cast)); });
   assert.equal(firstSwing(o, 12), 278, 'the clip is 277 frames');
   assert.deepEqual(o.strikes.filter(Boolean), [], 'no attack after the cast');
-  assert.deepEqual([...hits], [33, 84, 133, 182, 233], 'on the clip\'s OnAttack frames');
+  assert.deepEqual([...hits], [34, 85, 134, 183, 234], 'the turn after the late tick that reaches the clip\'s OnAttack frames 33, 84 … (docs/rules/sim.md 「전투 코루틴 차례」)');
 });
 
 test('歌蕾蒂娅 S3: the opening clip comes before the S3 mode, whose ability is cast for `duration`; the closing 捕网 after it', () => {

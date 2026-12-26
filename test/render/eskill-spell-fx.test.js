@@ -164,7 +164,7 @@ test('假想敌：鳍 (real kit): Discharge cut before its spell by fear or by i
     const e = h.spawn(EEL, { pos: [10, 5], routeIndex: 0, mods: { speedMul: 0 }, tag: null });
     h.runUntil(() => rec.some(([, x]) => fxIs(x, 'enemySkill', 'Discharge')), 120);
     const [t0, ev] = rec.find(([, x]) => fxIs(x, 'enemySkill', 'Discharge'));
-    assert.ok(!(ev[4].dur > 0) && !ev[4].hold && Math.abs(ev[4].spell - 2.433) < 1e-6, `a cast that is no channel, its spell 2.433 s in (${JSON.stringify(ev[4])})`);
+    assert.ok(!(ev[4].dur > 0) && !ev[4].hold && Math.abs(ev[4].spell - 2.467) < 1e-6, `a cast that is no channel, its spell the frame after the event at 2.433 s (${JSON.stringify(ev[4])})`);
     h.run(1);
     if (cut === 'fear') assert.ok(b.applyStatus(e, 'fear', { duration: 0.5, force: true }), 'feared (past its immunity: the cut is the point)');
     if (cut === 'kit') interruptEnemyCast(b, e);

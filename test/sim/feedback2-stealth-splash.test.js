@@ -357,7 +357,7 @@ test('#32.6 review: the 斩胄之剑 / 破胄之锤 hover attack skips 隐匿 an
     });
     h.step(1);
     stealth(h, h.unit(GM));
-    h.run(22);
+    h.run(23);
     assert.ok(h.unit(JF).findBuff('ab:roar'), '角峰: 受邀祈祷');
     assert.ok(!h.unit(GM).findBuff('ab:roar'), '隐匿 古米: not selected');
     done(h);

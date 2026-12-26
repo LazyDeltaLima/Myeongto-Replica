@@ -74,7 +74,7 @@
 //   still applied (`active` is already false); they are removed right after it (unless onEnd re-activated the skill).
 
 import { absoluteRangeKeys, trigFirst, trigAllyFirst, trigAllyOrder, ALLY_TRIG_SORTS, elemTaken, professionTakes } from './targeting.js';
-import { SEARCH_TARGET_TICKS, attackSearch, castFace, noteAttackEnd, ownTileFoes } from './ai.js';
+import { SEARCH_TARGET_TICKS, attackSearch, castFace, noteAttackEnd, ownTileFoes, timesOut } from './ai.js';
 import { atRootTile } from './body.js';
 import { openBareCast, openClosingCast, openLinkCast } from './linkcast.js';
 import { stopSteps } from './projectiles.js';
@@ -1397,7 +1397,7 @@ export class SkillRuntime {
   _stage(t, gap = 0) {
     const b = this.battle, late = !!t.event || b._inTurn;
     b.awaitCast(this);
-    return { strikeAt: b.time + gap + (t.event ? Math.max(TICK, t.strike) : stopSteps(t.strike) * TICK), endAt: b.time + gap + (t.action > 0 ? stopSteps(t.action) * TICK : 0), late, seq: b.turnSeq() };
+    return { strikeAt: b.time + (t.event ? b.eventTurns(t.strike, gap) * TICK : gap + stopSteps(t.strike) * TICK), endAt: b.time + gap + (t.action > 0 ? stopSteps(t.action) * TICK : 0), late, seq: b.turnSeq() };
   }
 
   /** The view's skill off of an instant cast whose effect has come or been lost. */
@@ -1503,10 +1503,21 @@ export class SkillRuntime {
       strike = Math.min(action, c.wait ? c.hear ?? action : c.pre);
       out.event = !!c.wait && c.hear != null && c.hear < action;
     }
+    if (out.event && timesOut(strike, action, this.battle?._inTurn || this.battle?._fromLine)) { out.event = false; strike = action; }
     out.action = action;
     out.strike = strike;
     out.cooldown = t;
     return out;
+  }
+
+  /**
+   * How long after now the skill ability cast now strikes, for `battle.after(wait, …, { ...opts })`: the coroutine turn that sees its
+   * clip's event, or its wait as castTiming has it. A kit that times its strike itself reads this, not `castTiming().strike`.
+   * @returns {{ wait: number, opts: { coroutine?: boolean, late?: boolean } }}
+   */
+  strikeWait() {
+    const t = this.castTiming();
+    return t.event ? { wait: this.battle.eventWait(t.strike), opts: { coroutine: true, late: true } } : { wait: t.strike, opts: {} };
   }
 
   /**

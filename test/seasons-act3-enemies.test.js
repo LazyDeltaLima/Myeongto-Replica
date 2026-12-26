@@ -140,7 +140,7 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   // the clip lengths and OnAttack frames come from the models in data/assets.json — the web `spine` or, for the 17 only the
   // local client has, `spineLocal` (tools/build-data.mjs enemySpine): 假想敌：茧's Net plays Skill_1 (2.1 s), 矩兽's CombatAoe
   // strikes at its Attack clip's OnAttack frame
-  assert.deepEqual(E3.enemy_9035_acspider.skillCast.net, { family: 3, clip: 'Skill_1', dur: 2.1, hit: 1.033, max: 1, time: 1, sel: 1, ignoreSil: 1, trig: 'search' });
+  assert.deepEqual(E3.enemy_9035_acspider.skillCast.net, { family: 3, clip: 'Skill_1', dur: 2.1, hit: 1.033333, max: 1, time: 1, sel: 1, ignoreSil: 1, trig: 'search' });
   assert.deepEqual(E3.enemy_2124_dyjsfg.skillCast.combataoe, { family: 2, clip: 'Attack', dur: 1.5, hit: 0.6, max: 1, time: 1, noT: 1, trig: 'never' });
   assert.equal(E3.enemy_9035_acspider.attackAnim.dur, 1.9);
   const fresh = Object.keys(E3).filter((k) => !E0[k]);
@@ -152,8 +152,8 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   // key Attack_02 plays its web model's Combat clip (its Attack clip is the ranged Body/Attack), 军犬pro's plays Attack and a
   // mode switch cuts its swing (det). The clips come from data/assets.json (tools/fetch-assets.mjs; rerun it after a
   // season's tables add an enemy)
-  assert.deepEqual(E3.enemy_1111_ucommd_2.attackAnim, { clip: 'Combat', dur: 1.167, hit: 0.6, max: 1.1 });
-  assert.deepEqual(E3.enemy_1401_pogpro_2.attackAnim, { clip: 'Attack', dur: 1.067, hit: 0.467, max: 1, det: 1 });
+  assert.deepEqual(E3.enemy_1111_ucommd_2.attackAnim, { clip: 'Combat', dur: 1.166667, hit: 0.6, max: 1.1 });
+  assert.deepEqual(E3.enemy_1401_pogpro_2.attackAnim, { clip: 'Attack', dur: 1.066667, hit: 0.466667, max: 1, det: 1 });
   // a melee enemy's shot is the one of the ability it swings (tools/build-data.mjs swingSlot): 突击者队长's and 新生血裔's
   // Combat has no projectile, and their Attack, which shoots, is never cast here (its selector wants a buff no unit of the
   // mode holds) — no `proj` for the strike to fly (docs/rules/sim.md 「일반 공격 타이밍」). 突击者队长's row is read: its
@@ -167,7 +167,7 @@ test('规程 new enemies: the client\'s shots and skill casts (EN, the CN client
   // turns into A_Skill_1 (3.467 s, strike 2 s; docs/rules/sim.md 「적 클립의 키 표」 — a 0 s cast until 2026-11-14)
   const miss = fresh.filter((k) => Object.values(E3[k].skillCast || {}).some((c) => c.miss)).sort();
   assert.deepEqual(miss, []);
-  assert.deepEqual((({ clip, dur, hit }) => ({ clip, dur, hit }))(E3.enemy_9029_acfnc.skillCast.sommonsquad), { clip: 'A_Skill_1', dur: 3.467, hit: 2 });
+  assert.deepEqual((({ clip, dur, hit }) => ({ clip, dur, hit }))(E3.enemy_9029_acfnc.skillCast.sommonsquad), { clip: 'A_Skill_1', dur: 3.466667, hit: 2 });
 });
 
 test('规程 enemies the 2026-12-02 tables left keep their kits, and none is back (then drop it from ENEMIES_LEFT_THE_TABLES and its skip)', () => {
@@ -435,7 +435,7 @@ test('冲击之械: hit on the rows ±1 of its column once down; counts its row 
 // MeleeAttack strikes at Move_A_End's OnAttack; each mode switch is told to the view (fx 'phase' `form`)
 test('冲击之械 launched: Move_A_Begin before it flies, then standing through Move_A_End — the strike at its OnAttack, hittable and AfterFalldown at its end', () => {
   const cast = (k) => E3[ARMOR].skillCast[k];
-  assert.deepEqual([cast('launch').clip, cast('launch').dur], ['Move_A_Begin', 0.833]);
+  assert.deepEqual([cast('launch').clip, cast('launch').dur], ['Move_A_Begin', 0.833333]);
   assert.deepEqual([cast('falldownimpl').clip, cast('falldownimpl').dur, cast('falldownimpl').hit], ['Move_A_End', 3, 1.1]);
   // w1 on its row, two columns from where the left one is born: counted (and come down on) at once — a count of 1
   const { h, boss, L } = armorField([['w1', 4, 6]], 1);
@@ -479,7 +479,7 @@ test('冲击之械: its two casts are fx enemySkill with their times, acfnca[vfx
   assert.deepEqual(skills().map((p) => p.ability), ['Launch', 'FalldownImpl']);
   const [launch, fall] = skills();
   assert.equal(launch.len, 0.833, 'Launch: Move_A_Begin\'s length');
-  assert.deepEqual([fall.spell, fall.len], [1.1, 3], 'FalldownImpl: its OnAttack and Move_A_End\'s length');
+  assert.deepEqual([fall.spell, fall.len], [1.133, 3], 'FalldownImpl: the frame after its OnAttack (1.1 s) and Move_A_End\'s length');
   const st = h.events.findIndex((x) => x[0] === 'status' && x[1] === L.id && x[2] === 'boss:acfncaVfx' && x[3]);
   const sk = h.events.findIndex((x) => x[0] === 'fx' && x[1] === 'enemySkill' && x[4]?.id === L.id);
   assert.ok(st >= 0 && st < sk, 'the status before its cast (the view then holds the buff\'s effect by it, not once more at the cast)');
@@ -1247,7 +1247,7 @@ test('萨卡兹子裔轰击者: its shell lies 4 s where it landed, then physica
 test('萨卡兹子裔责罚者: after 3 attacks (spCost 3) StunAttack is cast in place of the 4th — its Skill clip, and at its attack event its blocker and every unit touching its 1-tile circle take ATK and a 4 s stun; silenced, plain attacks', () => {
   const key = 'enemy_1362_dfat', s = E3[key].skills.find((x) => x.prefabKey === 'StunAttack');
   assert.deepEqual([s.spCost, s.bb.stun], [3, 4]);
-  assert.deepEqual(E3[key].skillCast.stunattack, { family: 3, clip: 'Skill', dur: 1.6, hit: 0.567, max: 1, time: 0, trig: 'search' });
+  assert.deepEqual(E3[key].skillCast.stunattack, { family: 3, clip: 'Skill', dur: 1.6, hit: 0.566667, max: 1, time: 0, trig: 'search' });
   const run = (silence) => {
     const { h, hits } = waveField([key], [{ chessId: 't_wall', row: 10, col: 6, uid: 1 }, { chessId: 't_wall', row: 11, col: 6, uid: 2 }, { chessId: 't_wall', row: 12, col: 6, uid: 3 }]);
     const e = blockedOn(h, key, h.unit(1));
@@ -1736,7 +1736,7 @@ test('战线推进者: its first attack each time it is blocked is PowerHit — 
 
 test('速射轻弩手: 直击 on its row / column at any distance — 3 bolts 0.1 s apart from its clip\'s event, physical ATK on the first ally touched', () => {
   const s = E3[GUNSHO].skills[0];
-  assert.deepEqual([s.prefabKey, s.cooldown, s.initCooldown, s.proj.move, s.proj.speed, E3[GUNSHO].skillCast.crossattack.hit], ['CrossAttack', 5, 2, 'FIXED_DIRECTION', 5, 1.033]);
+  assert.deepEqual([s.prefabKey, s.cooldown, s.initCooldown, s.proj.move, s.proj.speed, E3[GUNSHO].skillCast.crossattack.hit], ['CrossAttack', 5, 2, 'FIXED_DIRECTION', 5, 1.033333]);
   // the wall 9 tiles away on its row (beyond 重弩突袭者's old 6), another off its row and column
   const { h, hits } = waveField([GUNSHO], [{ chessId: 't_wall', row: 10, col: 1 }, { chessId: 't_wall2', row: 12, col: 4 }]);
   const e = put(h, GUNSHO, [10, 10], { tag: null });
@@ -2009,7 +2009,7 @@ test('残党乐团管乐家: ATK +30 every 0.5 s while unblocked (30 stacks at m
 });
 
 test('残党乐团鼓手: range 1.5 (the prefab\'s, the table −1); 2 attacks, then aoeAttack — arts ATK within 2, 0.2 s after its clip\'s event; silenced, none', () => {
-  assert.deepEqual([E3[LTNDRU].stats.rangeRadius, E3[LTNDRU].sp.type, E3[LTNDRU].skills[0].prefabKey, E3[LTNDRU].skillCast.aoeattack.hit], [0, 'INCREASE_WHEN_ATTACK', 'aoeAttack', 0.667]);
+  assert.deepEqual([E3[LTNDRU].stats.rangeRadius, E3[LTNDRU].sp.type, E3[LTNDRU].skills[0].prefabKey, E3[LTNDRU].skillCast.aoeattack.hit], [0, 'INCREASE_WHEN_ATTACK', 'aoeAttack', 0.666667]);
   for (const key of [LTNDRU, `${LTNDRU}_2`]) {
     for (const silence of [false, true]) {
       // a wall 1 tile from it (in range), one 2 tiles (out of range, in the blast), one 3 tiles (neither)
@@ -2536,8 +2536,9 @@ test('狂暴凶豕兽: weight 2; unblocked, 3 s, then MOVE_SPEED × (1 + 0.333 n
   h.step(); h.step();
   one.x = ox; one.y = oy;
   assert.equal(hits.filter((x) => x.t === one).length, 1, 'no crash while it stands');
-  const speed = e.s.moveSpeed, n0 = hits.length;
-  h.runUntil(() => hits.some((x, i) => i >= n0 && x.t === three && x.n > E3[MHBOAR2].stats.atk * 1.5), 20);
+  const n0 = hits.length;
+  let speed = 0;   // (the charge's stacks still come while it stands: as the strike finds it)
+  h.runUntil(() => hits.some((x, i) => i >= n0 && x.t === three && x.n > E3[MHBOAR2].stats.atk * 1.5) || void (speed = e.s.moveSpeed), 20);
   const big = hits.slice(n0).filter((x) => x.t === three);
   assert.ok(big.some((x) => Math.abs(x.n - speed * 600) < 1e-6), 'its attack: + speed × 600');
   assert.ok(Math.abs(e.s.moveSpeed - base) < 1e-9, 'and the charge is over');
@@ -2712,8 +2713,8 @@ test('破城者: weight 3; SkyProjectile (10 s, the first 5 s in) — up to 3 mi
   {
     const { booms, h, hits, e, casts, anim } = run([6, 8]);
     assert.equal(casts.length, 1);
-    // one F_Skill clip over the whole sequence: the buff's two fixed updates + the clip (2.233 s), not castSkill's 0.5 s
-    assert.ok(Math.abs(anim - casts[0].at - (2 * TICK + 2.233)) < 1e-6, `skill clip to the cast's end (${anim - casts[0].at})`);
+    // one F_Skill clip over the whole sequence: the buff's two fixed updates + the clip (2.233333 s), not castSkill's 0.5 s
+    assert.ok(Math.abs(anim - casts[0].at - (2 * TICK + 2.233333)) < 1e-6, `skill clip to the cast's end (${anim - casts[0].at})`);
     assert.equal(booms.length, 2, 'two units in range: two missiles');
     assert.ok(Math.abs(booms[1].at - booms[0].at - 0.2) < 0.02, '0.2 s apart');
     assert.notEqual(booms[0].x, booms[1].x, 'each on another unit');

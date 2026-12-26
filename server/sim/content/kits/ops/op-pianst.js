@@ -15,6 +15,8 @@
 
 import { num, talentBb, traitBb, skillRec, byEnemyAttack, statBuff, onDamagedOrVoid } from '../shared/tier1.js';
 import { absoluteRangeKeys } from '../../../targeting.js';
+import { eventSteps } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Battle } from '../../../Battle.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -28,7 +30,7 @@ export const FINAL_DELAY = 0.5;
 /** Its clip Skill_2_End, seconds. */
 const FINAL_CLIP = 1.567;
 /** That clip's OnAttack event, seconds from its start. */
-export const FINAL_EVENT = 0.533;
+export const FINAL_EVENT = 16 / 30;
 /** range_table x-1, FinalAttack's ConstBoxRange. */
 const X1 = Object.freeze([[2, 0], [1, -1], [1, 0], [1, 1], [0, -2], [0, -1], [0, 0], [0, 1], [0, 2], [-1, -1], [-1, 0], [-1, 1], [-2, 0]]);
 const ALL = Object.freeze({ canHitFly: true });
@@ -62,7 +64,7 @@ export default {
               // cast (TriggerAbility → CastDirectly → OnCastStart) takes her animator for its clip, so that swing gets no OnAttack
               // of its own clip: it strikes on the next OnAttack event of hers — Skill_2_End's, FINAL_EVENT on — or at the end of
               // its attack time when that is sooner (EasyToStartAbility.WaitForNextEvent; docs/rules/sim.md 「즉발 스킬의 시전」)
-              if (unit.swing && !unit.swing.replace) unit.swing.left = Math.min(Math.max(unit.swing.left, unit.castLeft), FINAL_EVENT);
+              if (unit.swing && !unit.swing.replace) unit.swing.left = Math.min(Math.max(unit.swing.left, unit.castLeft), eventSteps(FINAL_EVENT) * TICK);
               // FinalAttack's cast: its clip Skill_2_End and `_castEffects` (ON_CAST_START) from here, not from the skill's end
               battle.fx('kitHit', { x: unit.x, y: unit.y, id: unit.id, src: unit.id, k: 'pianst:final', signal: 'final', t: FINAL_CLIP });
               battle.after(FINAL_DELAY, () => {

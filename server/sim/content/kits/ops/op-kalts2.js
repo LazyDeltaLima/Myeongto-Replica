@@ -115,7 +115,7 @@ const TRANSPORT_SHOT = 'projectile_chr_kalts2_s3_2';
 /** S3: the operators chosen are withdrawn this long after the flight starts (kalts2_s_3[withdraw] firstTriggerInterval). */
 const WITHDRAW_DELAY = 0.6;
 /** S3: the take-off — Skill_3_Restart_Begin's OnAttack frame, where the flight projectile leaves (CN client clip). */
-export const TAKEOFF_PRE = 0.667;
+export const TAKEOFF_PRE = 20 / 30;
 /** S3: StartTransporting's cast — `_timeMode` 1, its clip Skill_3_Restart_Begin, seconds. */
 export const TAKEOFF_CLIP = 1;
 /** S3: RespawnBorn's cast after the landing — `_timeMode` 1, its clip Skill_3_Restart_End (no OnAttack: the wait runs out), seconds. */
@@ -291,10 +291,10 @@ function startTransport(battle, unit, anchor) {
   // kalts2_skill_03_teleport_02 on each — render/fx/kitofficial.js)
   battle.fx('kalts2Takeoff', { x: unit.x, y: unit.y, id: unit.id, signal: 'takeoff', t: 1, picks: picks.map((a) => a.id), k: 'kalts2:s3start' });
   const seq = unit.deploySeq;
-  battle.after(TAKEOFF_PRE, () => {
+  battle.after(battle.eventWait(TAKEOFF_PRE), () => {
     unit.mem.k2takeoff = false;
     if (up(unit) && unit.deploySeq === seq && skillOn(unit, S3) && up(anchor) && isAnchorOf(anchor, unit)) fly(battle, unit, anchor);
-  }, { owner: unit });
+  }, { owner: unit, coroutine: true, late: true });
 }
 
 /** S3 ②: the flight to `anchor`. @param {Battle} battle @param {Unit} unit @param {Unit} anchor */
@@ -307,7 +307,7 @@ function fly(battle, unit, anchor) {
   unit.hidden = true;
   battle.fx('disappear', { x: unit.x, y: unit.y, id: unit.id, tx: to.x, ty: to.y, t: T });   // render: the flight's official trail
   collide(battle, unit, f);
-  battle.after(T, () => land(battle, unit), { owner: unit });
+  battle.after(T, () => land(battle, unit), { owner: unit, late: false });   // (the projectile's own way, on the units' line)
 }
 
 /** S3: start the transport when it can (S3 on, not done yet this cast, her linked anchor standing). @param {Battle} battle @param {Unit} unit */

@@ -364,7 +364,7 @@ test('a summon\'s death: its Die fitted into 1 s under the dead colour tween; fl
 
   // `_useSpecificDeadAnim`: data `recycle`, per prefab mode
   const NECRAS = 'token_10043_necras_skeltn', recycle = JSON.parse(readFileSync(path.join(ROOT, 'data/backups.json'), 'utf8')).tokens[NECRAS].recycle;
-  for (const [form, clip, s] of [[null, 'Die_2', 0.333], ['Dragon', 'Die', 1]]) {
+  for (const [form, clip, s] of [[null, 'Die_2', 0.333333], ['Dragon', 'Die', 1]]) {
     const v = await dead(NECRAS, { def: { recycle }, form });
     assert.deepEqual([v.actor.current, v.actor.spine.state.tracks[0].timeScale], [clip, 1]);
     assert.ok(Math.abs(v.dying - s) < 1e-9, `${form}: its clip's length (${v.dying})`);

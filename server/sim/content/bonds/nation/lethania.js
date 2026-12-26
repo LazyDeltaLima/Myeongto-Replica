@@ -30,6 +30,8 @@ import * as S from '../../support/index.js';
 import { num, reached, fieldMaxLayers, standing } from '../shared.js';
 import { spawnWalker, nearestGroundTile } from '../walker.js';
 import { castLength, shoot } from '../../enemies/helpers.js';
+import { eventSteps } from '../../../projectiles.js';
+import { TICK } from '../../../constants.js';
 import { acquireTargets, effectiveProfile, laterSpell } from '../../../ai.js';
 import { normShot, normAttackAnim } from '../../../simdata.js';
 /** @import { Battle } from '../../../Battle.js' */
@@ -121,7 +123,7 @@ function bigSkill(battle) {
           st.sp -= cost;
           // (its cast's own length and frame, whatever the interval: the swing startTurn set is the attack's scale)
           u.castLeft = len;
-          if (u.swing) u.swing.left = hits[0];
+          if (u.swing) u.swing.left = eventSteps(hits[0]) * TICK;
           u.atkCd = len + u.s.interval;
           st.cuts = u.castCuts;
           st.until = b.time + len;

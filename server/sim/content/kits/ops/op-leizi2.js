@@ -95,6 +95,7 @@ const S1_ARMS = Object.freeze([
 const S1_TIME = 0.5;
 /** The status S1's charge marks are drawn by (render/fxstatus.js STACK_FX). */
 const CHARGE_MARK = 'skill:leizi2:chargeMark';
+/** The s1_* abilities' `_preDelay`: a time, not a clip's event. */
 const S1_STRIKE_AT = 0.3;
 /** PRTS 明断 备注: "部署后每1.0333秒对自身当前攻击范围内所有地块执行计数判定" (31 ticks). */
 const COUNT_IV = 31 / 30;

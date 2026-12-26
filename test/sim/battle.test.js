@@ -567,7 +567,7 @@ test('tokens: spawnToken deploys a token next to its owner; manual token pieces 
 
 test('born state: 1 s after a deployment; a summon whose prefab plays its Born clip at its own speed (`attackAnim.born`) waits out the clip', () => {
   const clip = (born) => ({ dur: 1, hit: 0.2, ...(born ? { born } : {}) });
-  assert.equal(normAttackAnim(clip(0.667)).born, 0.667);
+  assert.equal(normAttackAnim(clip(0.666667)).born, 0.666667);
   assert.equal(normAttackAnim(clip(null)).born, undefined);
   const h = makeBattle({ flags: { bornTime: BORN_TIME }, units: [{ chessId: 'chess_char_2_02_a', row: 10, col: 4, uid: 7 }], content: 'generic' });
   h.step();
@@ -576,13 +576,13 @@ test('born state: 1 s after a deployment; a summon whose prefab plays its Born c
   const tokens = JSON.parse(readFileSync(new URL('../../data/tokens.json', import.meta.url), 'utf8'));
   const shield = h.b.spawnToken(h.unit(7), 'token_10012_rosmon_shield', 12, 4, { def: tokens.token_10012_rosmon_shield });
   assert.ok(shield, 'spawned');
-  assert.ok(Math.abs(shield.bornUntil - (h.b.time + 0.133)) < 1e-6, `the clip's 0.133 s (${shield.bornUntil - h.b.time})`);
+  assert.ok(Math.abs(shield.bornUntil - (h.b.time + 0.133333)) < 1e-6, `the clip's 0.133333 s (${shield.bornUntil - h.b.time})`);
 });
 
 test('data: the summons whose prefab plays the Born clip at its own speed carry its length', () => {
   const tokens = JSON.parse(readFileSync(new URL('../../data/tokens.json', import.meta.url), 'utf8'));
-  assert.equal(tokens.token_10015_dusk_drgn.attackAnim.born, 0.667);
-  assert.equal(tokens.token_10012_rosmon_shield.attackAnim.born, 0.133);
+  assert.equal(tokens.token_10015_dusk_drgn.attackAnim.born, 0.666667);
+  assert.equal(tokens.token_10012_rosmon_shield.attackAnim.born, 0.133333);
 });
 
 test('displacement helper moves enemies along passable tiles and re-paths', () => {

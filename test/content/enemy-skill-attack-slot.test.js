@@ -52,10 +52,10 @@ test('the mode\'s enemy skills carry how the client casts them (data/enemies.jso
   }
   assert.ok(n >= 120, `${n} skills read`);
   const q = E.enemy_1521_dslily.skillCast;
-  assert.deepEqual([q.tidewaterg2.clip, q.tidewaterg2.dur, q.rockfallg2.dur, q.summontentacg2.dur], ['Skill_02', 1.667, 3, 2]);
+  assert.deepEqual([q.tidewaterg2.clip, q.tidewaterg2.dur, q.rockfallg2.dur, q.summontentacg2.dur], ['Skill_02', 1.666667, 3, 2]);
   assert.deepEqual([E.enemy_1513_dekght.skillCast.chargeattack.resetMain, E.enemy_1513_dekght.skillCast.chargeattack.waitFirst], [1, 1]);
   // the attack time each plays to (`_timeMode`): 【末日】 its clip, 直击 its `_cooldown`, 冲锋 the blackboard's
-  assert.deepEqual([q.doom.time, q.doom.dur, q.tidewaterg2.time], [1, 4.467, 0]);
+  assert.deepEqual([q.doom.time, q.doom.dur, q.tidewaterg2.time], [1, 4.466667, 0]);
   assert.deepEqual([E.enemy_1404_msnip.skillCast.crossattack.time, E.enemy_1404_msnip.skillCast.crossattack.cd], [2, 2.5]);
   assert.deepEqual([E.enemy_1513_dekght.skillCast.chargeattack.time, E.enemy_1513_dekght.skillCast.chargeattack.cdKey], [3, 'duration']);
 });
@@ -95,7 +95,7 @@ test('an unarmed enemy whose prefab has an Attack ability casts at its attack sl
   // own clip (_timeMode 1): 2.167 s, not its 1 s attack interval — the next cast its 40 s cooldown after that
   const raw = E.enemy_10085_hllevi_2;
   assert.ok(raw.attackAbility && raw.stats.atk === 0, 'unarmed, with an Attack ability');
-  assert.deepEqual([raw.skillCast.roar.time, raw.skillCast.roar.dur], [1, 2.167]);
+  assert.deepEqual([raw.skillCast.roar.time, raw.skillCast.roar.dur], [1, 2.166667]);
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
   h.step();
   const e = put(h, 'enemy_10085_hllevi_2', [9, 7]);
@@ -121,7 +121,7 @@ test('an unarmed enemy whose mode\'s attack is a clip-less active ability casts 
   const raw = E.enemy_1321_wdarft;
   assert.ok(raw.attackAbility && raw.applyWay === 'NONE', 'unarmed, with an attack slot');
   assert.ok(!E.enemy_2085_skzjxd.attackAbility, '圆仔: a passive EmptyAbility is never ready — no slot');
-  assert.deepEqual([raw.skillCast.bornbugs.time, raw.skillCast.bornbugs.dur], [0, 0.833]);
+  assert.deepEqual([raw.skillCast.bornbugs.time, raw.skillCast.bornbugs.dur], [0, 0.833333]);
   const h = arena({ units: [{ chessId: 't_wall', row: 9, col: 5 }] });
   h.step();
   const e = h.spawn('enemy_1321_wdarft', { pos: [9, 8], routeIndex: 0, mods: { speedMul: 1 }, tag: null });

@@ -231,14 +231,14 @@ test('#12 炎佑: 元素脆弱 aura within 1.5 of itself, immune to element dama
   checkInvariants(h.b);
 });
 
-test('炎佑 swings on its enemy prefab\'s Attack clip: the strike lands at its OnAttack frame (0.633 s), not as the swing starts', REAL, () => {
+test('炎佑 swings on its enemy prefab\'s Attack clip: the strike lands at its OnAttack frame (0.633333 s), not as the swing starts', REAL, () => {
   const h = makeBattle({ defs: { enemies: { enemy_dummy: dummy() } }, units: [], enemies: [{ key: 'enemy_dummy', pos: [10, 6] }], autoFinish: false, timeLimit: 60, recordEvents: true });
   h.step();
   const [y] = spawnYanyou(h.b, 'p1', { atk: 400, hp: 5000 });
   h.b.addBuff(y, { key: 'test:pin', persist: true, flags: { noMove: true } });
   y.x = 4.8; y.y = 10;
   const anim = h.b.data.rawToken(TOKEN_IDS.yanyou).attackAnim;
-  assert.deepEqual([anim.clip, anim.dur, anim.hit], ['Attack', 1.5, 0.633], 'data/tokens.json: its enemy record\'s attackAnim');
+  assert.deepEqual([anim.clip, anim.dur, anim.hit], ['Attack', 1.5, 0.633333], 'data/tokens.json: its enemy record\'s attackAnim');
   h.b.drainEvents();
   let swingAt = null, swing = null, atkAt = null;
   assert.ok(h.runUntil(() => {
@@ -249,6 +249,6 @@ test('炎佑 swings on its enemy prefab\'s Attack clip: the strike lands at its 
     return atkAt != null;
   }, 10), 'it attacks');
   assert.ok(Math.abs(swing[2] - 0.633) < 1e-9, `wind-up ${swing[2]}`);
-  assert.ok(Math.abs(atkAt - swingAt - 0.633) < 0.05, `strike ${atkAt - swingAt} s after the swing`);
+  assert.ok(Math.abs(atkAt - swingAt - 0.633333) < 0.05, `strike ${atkAt - swingAt} s after the swing`);
   checkInvariants(h.b);
 });

@@ -343,7 +343,7 @@ test('森蚺 S3 through the real match path: no attack through Hensin (1.5 s), t
   assert.ok(u.skill.activate('test', { free: true }));
   const t0 = b.time;
   const clip = u.def.attackAnim.skills[2];
-  assert.deepEqual([clip.dur, clip.hit], [1.5, 0.567], 'Skill_2_Loop');
+  assert.deepEqual([clip.dur, clip.hit], [1.5, 0.566667], 'Skill_2_Loop');
   assert.ok(Math.abs(u.skillStateUntil - (t0 + 1.5)) < 1e-9, 'the Skill state');
   let held = true;
   let ended = null;

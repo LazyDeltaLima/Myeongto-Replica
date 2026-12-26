@@ -5,7 +5,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACT3, field, done, cast, begun, realMatch } from '../helpers/seasonPieces.js';
-import { S2_BEGIN } from '../../server/sim/content/kits/ops/op-cuttle.js';
 
 const A = 'chess_char_2_23_a', B = 'chess_char_2_23_b';
 const FORMS = [A, B];
@@ -15,12 +14,12 @@ const bbOf = (id, sk) => ACT3.chess[id].skills.find((s) => s.skillId === sk).bb;
 const near = (a, b, m, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol * Math.max(1, Math.abs(b)), `${m}: ${a} vs ${b}`);
 const dmgOn = (h, e) => h.hooksOf('damaged').filter((c) => c.target === e);
 
-test('Skill2_Begin is the clip the kit holds for', () => {
+test('S2 begins with Skill2_Begin, played at its key-table speed 2', () => {
   const manifest = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url)));
-  assert.equal(manifest.chars.char_218_cuttle.spine.front.animations.Skill2_Begin, S2_BEGIN);
+  const begin = manifest.chars.char_218_cuttle.spine.front.animations.Skill2_Begin;
   // the skin's key table plays Skill2_Begin at speed 2, so the engine waits half of it (`PlayBeginAnimation` waits what
   // `PlayAnimation` returns — docs/rules/render.md 「적 키 표의 재생 배율」 오퍼레이터)
-  for (const id of FORMS) assert.equal(ACT3.chess[id].skills.find((s) => s.skillId === S2).cast.begin, Math.round(S2_BEGIN / 2 * 1000) / 1000, id);
+  for (const id of FORMS) near(ACT3.chess[id].skills.find((s) => s.skillId === S2).cast.begin, Math.round(begin * 30) / 30 / 2, id, 2e-6);
 });
 
 test('T1: ASPD on every 深海猎人 of her player and herself, not on the others; two of her add up', () => {

@@ -528,7 +528,7 @@ async function loadContext() {
     // the season's name in the activity table (another season's config seasonName, buildConfig)
     seasonTitle: activity?.basicInfo?.[SEASON]?.name ?? null,
     levels, templateIds: [...templateIds].sort(naturalCmp), stageIds, enemyDataLevelId, research,
-    manifest: await loadCommitted('data/assets.json', 'restore it from git, or run tools/fetch-assets.mjs (docs/ASSETS.md)', ['chars', 'enemies', 'tokens']),
+    manifest: wholeFrames(await loadCommitted('data/assets.json', 'restore it from git, or run tools/fetch-assets.mjs (docs/ASSETS.md)', ['chars', 'enemies', 'tokens'])),
     attackTiming: await loadLocalJson('attack-timing', 'attack_timing', ['ops', 'enemies', 'tokens']),
     charModes: await loadLocalJson('char-modes', 'char_modes'),
     opProjectiles: await loadLocalJson('op-projectiles', 'op_projectiles', ['projectiles', 'ops', 'skills', 'tokens']),
@@ -3333,8 +3333,8 @@ function enemyAttackAnim(manifest, spineId, timing = null, own = false, row = nu
   // its clip plays at it twice over — the strike (the OnAttack frame) comes at the frame ÷ its square (docs/rules/render.md
   // 「적 키 표의 재생 배율」)
   const speed = clip === named ? enemyKeySpeed(row, timing?.anim) : 1;
-  const dur = speed === 1 ? len : r3(len / speed);
-  const hit = at == null ? null : speed === 1 ? at : Math.min(dur, r3(at / (speed * speed)));
+  const dur = speed === 1 ? len : r6(len / speed);
+  const hit = at == null ? null : speed === 1 ? at : Math.min(dur, r6(at / (speed * speed)));
   // (`det` 1: `_interruptAbilityOnDetach` — ai.js updateAlly; an enemy's swing is gone with any mode switch, enemyMode)
   return {
     clip, dur, ...(hit != null ? { hit } : {}), ...(speed !== 1 ? { speed } : {}), ...abilityTiming(timing), ...(timing?.det === 1 ? { det: 1 } : {}),
@@ -3682,6 +3682,29 @@ function enemyClipName(t) {
 }
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
+/** A clip time (s) as the data keeps it: six decimals, so the engine counts the frame it is (server/sim/projectiles.js eventSteps). */
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+/**
+ * The asset manifest with every clip length and OnAttack time back on the frame of its 30 fps skeleton (the manifest keeps three
+ * decimals: 0.367 for frame 11). Every one of the official skeletons is on a whole frame; one that is not stops the build.
+ */
+function wholeFrames(manifest) {
+  const exact = (t, where) => {
+    const k = Math.round(t * 30);
+    if (!(Math.abs(t * 30 - k) < 0.016)) throw new Error(`data/assets.json ${where}: ${t} s is no whole frame of a 30 fps clip`);
+    return r6(k / 30);
+  };
+  const walk = (o, where) => {
+    if (!o || typeof o !== 'object') return;
+    if (o.animations && typeof o.animations === 'object' && !Array.isArray(o.animations)) {
+      for (const [n, d] of Object.entries(o.animations)) if (typeof d === 'number') o.animations[n] = exact(d, `${where} ${n}`);
+      for (const [n, h] of Object.entries(o.hits ?? {})) o.hits[n] = h.map((t) => exact(t, `${where} ${n} OnAttack`));
+    }
+    for (const [k, v] of Object.entries(o)) if (k !== 'animations' && k !== 'hits') walk(v, `${where} ${k}`);
+  };
+  walk(manifest, '');
+  return manifest;
+}
 
 /**
  * The playback speed of key `anim` in an enemy's prefab animator key table (local-attack-timing.json row `animSpeed`,
@@ -3971,7 +3994,7 @@ function opAttackAnim(ctx, charId, skillCount) {
     if (ab?.link && ab.chan) {
       const { begin, end } = ab.chan, h = sp.hits?.[begin]?.[0];
       if (!(sp.animations[begin] > 0) || !(sp.animations[end] > 0) || !Number.isFinite(h)) throw new Error(`${charId}: the clips ${begin} / ${end} of its attack channel (or the begin's OnAttack frame) are not in the skeleton`);
-      return { clip: begin, dur: r3(sp.animations[begin] + sp.animations[end]), hit: h, ...linkOf(ab, sp.animations[end]), ...abilityTiming(ab), ...abilityFace(ab), ...(ab.det === 1 ? { det: 1 } : {}) };
+      return { clip: begin, dur: r6(sp.animations[begin] + sp.animations[end]), hit: h, ...linkOf(ab, sp.animations[end]), ...abilityTiming(ab), ...abilityFace(ab), ...(ab.det === 1 ? { det: 1 } : {}) };
     }
     // `clip`: the skin's key table; the rest for a key the table does not name (the client plays no other clip then)
     for (const n of [ab?.clip, ab?.anim, ab?.anim ? `${ab.anim}_Loop` : null, fallback]) {
@@ -4706,7 +4729,7 @@ function closingChannel(s, c, sp) {
 function hearBorn(s, a, out, sp, timing) {
   if (s.spType !== 'ON_DEPLOY' || out.bornWait || a.wait !== 1 || a.anim || a.chan || a.three || out.time !== 0) return {};
   const len = sp?.animations?.Start, at = sp?.hits?.Start?.[0];
-  return len > 0 && Number.isFinite(at) ? { hear: timing?.realBorn ? at : r3(at / len) } : {};
+  return len > 0 && Number.isFinite(at) ? { hear: timing?.realBorn ? at : r6(at / len) } : {};
 }
 
 function skillCast(ctx, charId, s, of = null) {
@@ -4756,7 +4779,7 @@ function skillCast(ctx, charId, s, of = null) {
   const timing = of ? of.timing : ctx.attackTiming.ops?.[charId];
   if (typeof beginLen === 'number' && beginLen > 0) {
     const s = opClipSpeed(timing, c.begin);
-    out.begin = s === 1 ? beginLen : r3(beginLen / s);
+    out.begin = s === 1 ? beginLen : r6(beginLen / s);
   }
   const close = closingChannel(s, c, sp);
   if (close) out.close = close;
@@ -4804,7 +4827,7 @@ function skillCast(ctx, charId, s, of = null) {
     // OnAttack frame ÷ its speed (ThreePartChannelingAnimation.UpdatePlaybackSpeed / DoPlayAnimation; 클리프하트 S1·S2)
     const sb = opClipSpeed(timing, a.chan.begin), se = opClipSpeed(timing, a.chan.end);
     const dur = len(a.chan.begin) + len(a.chan.end), hit = frame(a.chan.begin);
-    Object.assign(out, { clip: a.chan.begin, ...(sb === 1 && se === 1 ? { dur, hit } : { dur: r3(len(a.chan.begin) / sb + len(a.chan.end) / se), hit: r3(hit / sb) }), hold: 1, ...linkOf(a, r3(len(a.chan.end) / se)) });
+    Object.assign(out, { clip: a.chan.begin, ...(sb === 1 && se === 1 ? { dur, hit } : { dur: r6(len(a.chan.begin) / sb + len(a.chan.end) / se), hit: r6(hit / sb) }), hold: 1, ...linkOf(a, r3(len(a.chan.end) / se)) });
     return Object.assign(out, abilityTiming({ max: 1, pre: a.pre, wait: a.wait, sel: a.sel, noT: a.noT }), abilityFace(a));
   }
   if (a.three && len(a.three.oneshot) > 0 && frame(a.three.oneshot) != null) {

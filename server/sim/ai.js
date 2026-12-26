@@ -42,7 +42,7 @@ import { reduceElement, soundsOf } from './damage.js';
 import { moveFeared, endFear } from './fear.js';
 import { legField, legX, legY, tileKey, steerStep, walkCursor, walkFace, inWallTile, REACH_SQ } from './walk.js';
 import { hypot, powi } from './detmath.js';
-import { attachShot, lifeTurns, stopSteps } from './projectiles.js';
+import { attachShot, eventSteps, lifeTurns, stopSteps } from './projectiles.js';
 import { hearStrike, openBareCast, openLinkCast, linkShot, tickLinkCast } from './linkcast.js';
 import { bodyInRange } from './body.js';
 import { shotEnds } from '../../shared/shotFlight.js';
@@ -709,7 +709,7 @@ function startSwing(b, u, sw, prof) {
 function beginSwing(b, u, sw) {
   const s = u.swing = /** @type {Swing} */ (sw);
   s.seq = b.turnSeq();
-  if (s.event) return true;
+  if (s.event) { s.left = eventSteps(s.left) * TICK; return true; }
   if (!(s.left > 1e-9)) return false;
   s.left = stopSteps(s.left) * TICK;
   awaitStrike(b, u, s);
@@ -1102,6 +1102,7 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
     out.action = iv;
     out.strike = Math.min(iv, a.wait ? (a.dur > 0 && Number.isFinite(a.hit) ? stanceEvent(a, since) : iv) : a.pre);
     out.event = !!a.wait && out.strike < iv;
+    if (out.event && timesOut(out.strike, iv)) { out.event = false; out.strike = iv; }
     out.sel = a.sel;
     return out;
   }
@@ -1114,9 +1115,10 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
   if (scale > max) scale = max;
   out.scale = scale;
   // (a ThreePart ability has no clip of its own — `_animKey` empty —, so its swing lasts the attack interval:
-  // AbstractAnimatedAbility.UpdatePlaybackSpeed keeps m_attackTime = the attack time; its exit time counts from there)
+  // AbstractAnimatedAbility.UpdatePlaybackSpeed keeps m_attackTime = the attack time; its exit time counts from there; the clip after
+  // the begin clip starts in the turn that ends it, one step earlier than the times add up to: enemies/helpers.js chanStrikeAt)
   out.action = a.begin > 0 && iv > 0 ? iv : scale * dur;
-  out.strike = a.wait !== false && a.wait !== 0 ? (Number.isFinite(a.hit) ? (lead + Math.min(a.hit, a.dur)) * scale : out.action)
+  out.strike = a.wait !== false && a.wait !== 0 ? (Number.isFinite(a.hit) ? (lead + Math.min(a.hit, a.dur)) * scale - (lead > 0 ? TICK : 0) : out.action)
     : Math.min(out.action, (lead + (a.pre > 0 ? a.pre : 0)) * scale);
   out.event = a.wait !== false && a.wait !== 0 && Number.isFinite(a.hit);
   out.sel = Number.isInteger(a.sel) ? a.sel : 0;
@@ -1128,8 +1130,16 @@ export function attackTiming(u, out = { strike: 0, action: 0, sel: 0, begun: fal
     out.strike = Math.min(out.action, (/** @type {number} */ (a.mixFrom?.[from]) + Math.min(/** @type {number} */ (a.hit), a.dur)) * scale);
     out.from = from;
   }
+  if (out.event && timesOut(out.strike, out.action)) { out.event = false; out.strike = out.action; }
   return out;
 }
+
+/**
+ * Whether an ability that waits for its clip's event at `strike` s stops waiting first: it waits its `action` at the most
+ * (`EasyToStartAbility.WaitForNextEvent(m_cachedDuration)`), whose last frame is one step earlier when it starts in its unit's tick
+ * (`turn` false: the coroutine turn of that step counts). @param {number} strike @param {number} action @param {boolean} [turn]
+ */
+export function timesOut(strike, action, turn = false) { return eventSteps(strike) > stopSteps(action) - (turn ? 0 : 1); }
 
 /**
  * Seconds from now to the next OnAttack event of the stance clip of `a` (a `noClip` record woken by it: `hit` of a clip `dur` s
@@ -2841,9 +2851,11 @@ export function multiHitTimes(rec, first, len, bb, times = null, whole = true) {
   const k = rec && rec.dur != null && rec.dur > 0 && len > 0 ? len / rec.dur : 1;
   const ev = rec && rec.allEv && Array.isArray(rec.hits) ? rec.hits : null;
   const delta = (bb && bb.hit_interval != null ? bb.hit_interval : rec && rec.delta) || 0;
-  const frame = (/** @type {number} */ s) => (whole ? Math.max(0, Math.ceil((s - 1e-9) / TICK)) * TICK : s);
+  const frame = (/** @type {number} */ s) => (whole ? eventSteps(s) * TICK : s);
   const wait = (/** @type {number} */ s) => (whole ? stopSteps(s) * TICK : s);
-  const out = [frame(first)];
+  // (one that waits for a time, or a kit's skill without a cast record, has no event to see)
+  const event = !!rec && /** @type {{ wait?: unknown }} */ (rec).wait !== 0 && Number.isFinite(rec.hit ?? rec.hits?.[0]);
+  const out = [event ? frame(first) : first > 0 ? wait(first) : 0];
   for (let i = 1; i < n; i++) {
     out.push(ev && i < ev.length ? Math.max(out[i - 1] + wait(0), frame(first + (ev[i] - ev[0]) * k)) : out[i - 1] + wait(ev ? len : delta * k));
   }

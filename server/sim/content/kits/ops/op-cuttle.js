@@ -19,8 +19,6 @@ import { hypot } from '../../../detmath.js';
 
 const S1 = 'skcom_atk_up[3]';
 const S2 = 'skchr_cuttle_2';
-/** Skill2_Begin's clip length (data/assets.json `animations`); the engine waits it ÷ its key-table speed 2 before S2 starts (data `cast.begin`, skills.js beginTime). */
-export const S2_BEGIN = 0.667;
 const MIN_HP = 0.5;
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};

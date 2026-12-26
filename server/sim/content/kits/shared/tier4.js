@@ -192,8 +192,8 @@ function installLowHpHealBonus(battle, unit, tb, { atOrBelow = false } = {}) {
  * (`BasicSkill.OnTick`: the ability no longer affects).
  */
 const channel = {
-  /** @param {Unit} unit @param {SkillRuntime} skill @param {() => void} onHit @param {{ delta?: number, post?: number }} [opts] */
-  start(unit, skill, onHit, { delta = 1, post = 1 } = {}) {
+  /** @param {Unit} unit @param {SkillRuntime} skill @param {() => void} onHit @param {{ delta?: number, post?: number, strike?: number }} [opts] `strike`: the event of the clip she plays, when not the cast record's */
+  start(unit, skill, onHit, { delta = 1, post = 1, strike } = {}) {
     const battle = skill.battle, from = battle.time, t = skill.castTiming();
     const c = unit.mem.channel = {};
     const hit = () => {
@@ -202,7 +202,7 @@ const channel = {
       onHit();
       if (more) battle.after(stopSteps(delta) * TICK, hit, { owner: unit, coroutine: true });
     };
-    if (t.event) battle.after(Math.max(TICK, t.strike) - 1e-9, hit, { owner: unit, coroutine: true, late: true });
+    if (t.event) battle.after(battle.eventWait(strike ?? t.strike), hit, { owner: unit, coroutine: true, late: true });
     else battle.after(stopSteps(t.strike) * TICK, hit, { owner: unit, coroutine: true });
   },
   /** @param {{ unit: Unit, skill: SkillRuntime }} ctx */

@@ -315,7 +315,7 @@ test('S3 with her anchor: 0.1 s after the cast she takes off (Skill_3_Restart_Be
     yak.hp = yak.s.maxHp * 0.3;
     assert.ok(h.runUntil(() => u.skill.active, 4), label(f));
     const t0 = h.b.time;
-    const PRE = 0.667;   // op-kalts2.js TAKEOFF_PRE
+    const PRE = 21 / 30;   // the frame after op-kalts2.js TAKEOFF_PRE
     assert.ok(h.runUntil(() => u.mem.k2takeoff, 0.3), `${label(f)}: taking off`);
     assert.ok(!u.hidden && u.s.flags.disarm, `${label(f)}: still on her tile, no attack`);
     // kalts2_s_3[disarm] (FORCE_DISARMED, INVINCIBLE): StartTransporting's BuffDuringCastingFixed
@@ -323,7 +323,7 @@ test('S3 with her anchor: 0.1 s after the cast she takes off (Skill_3_Restart_Be
     assert.ok(h.eventsOf('fx').some((x) => x[1] === 'kalts2Takeoff' && x[4]?.id === u.id && x[4].signal === 'takeoff'), `${label(f)}: the take-off clip`);
     h.runUntil(() => u.hidden, 0.2 + PRE);
     assert.ok(u.hidden && u.mem.k2flight, `${label(f)}: flying`);
-    approx(h.b.time - t0, 0.1 + PRE, `${label(f)}: 0.1 s after the cast and the take-off`, 0.4);
+    approx(h.b.time - t0, 0.1 + PRE, `${label(f)}: 0.1 s after the cast and the take-off`);
     const tl = u.skill.timeLeft;
     assert.equal(h.b.dealDamage(null, u, { amount: 5000, type: 'true', sourceless: true }), 0, `${label(f)}: 无敌 in flight`);
     const T = 5 / 3.5;

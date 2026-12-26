@@ -330,7 +330,7 @@ test(`${nm('enemy_9008_acbunn')}: 3 targets while hidden, 1 once blocked or reve
     const wall = h.unit('t_wall'), taunter = h.unit('t_wall4');
     assert.equal(new Set(boneNext(h, e)).size, 3, `${cause}: hidden — three distinct targets of the four in reach`);
     h.b.addBuff(taunter, { key: 'test:taunt', mods: { taunt: 5 } });
-    if (cause === 'block') { h.b.removeBuff(wall, 'test:noBlock'); h.step(2); assert.equal(e.blockedBy, wall); }
+    if (cause === 'block') { h.b.removeBuff(wall, 'test:noBlock'); h.step(3); assert.ok(e.blockedBy === wall, 'blocked within one search of the wall (BLOCK_SEARCH_TICKS)'); }
     else h.b.addBuff(e, { key: 'test:reveal', persist: true, flags: { reveal: true } });
     assert.deepEqual(boneNext(h, e), [taunter], `${cause}: one target, the taunt-5 one (索敌不受阻挡影响)`);
     if (cause === 'block') { h.b.addBuff(wall, { key: 'test:noBlock', persist: true, flags: { noBlock: true } }); h.b.releaseBlocked(wall); }
@@ -2044,7 +2044,7 @@ test(`${nm('enemy_1273_stmgun_2')}: Cannon locks the highest-max-HP unit in rang
   // the cast plays `Skill` (10 s) and holds BuffDuringCastingFixed stmgun_s[immunes] throughout; its projectile leaves at
   // the clip's OnAttack (castStrikeAt 4.033 s), picks every 0.5 s after, and each pick's buff deals the damage 0.2 s later
   const sc = e.mem.ab.sk.Cannon, at = enemiesMod.castStrikeAt(e, sc.cast, sc.bb), len = enemiesMod.castLength(e, sc.cast, sc.bb);
-  assert.ok(Math.abs(at - 4.033) < 1e-6 && len === 10, `the clip's frame ${at}, the cast ${len} s`);
+  assert.ok(Math.abs(at - 122 / 30) < 1e-6 && len === 10, `the clip's frame ${at}, the cast ${len} s`);
   assert.ok(e.findBuff('ab:cannon')?.flags.noDisplace, '失衡免疫 as the cast starts');
   assert.equal(h.b.applyStatus(e, 'stun', { duration: 1 }), false, '晕眩免疫 during it');
   h.run(at - 0.1);
@@ -2348,7 +2348,7 @@ test(`${nm('enemy_10044_wintun')}: the barrel smash swings on BlockedBoom's Atta
   const sw = h.eventsOf('swing').filter((x) => x[1] === e.id).map((x) => x[2]);   // the strike, s into the swing
   const cast = E.enemy_10044_wintun.skillCast.blockedboom, m2 = E.enemy_10044_wintun.attackAnim.modes.M2;
   const iv = e.s.interval, at = (c) => c.hit * Math.min(c.max ?? 1, iv / c.dur);
-  assert.deepEqual([cast.clip, cast.dur, cast.hit, m2.clip], ['Attack', 1.467, 0.7, 'B_Attack']);
+  assert.deepEqual([cast.clip, cast.dur, cast.hit, m2.clip], ['Attack', 1.466667, 0.7, 'B_Attack']);
   assert.ok(sw.length >= 2, JSON.stringify(sw));
   approx(sw[0], at(cast), 0.002);
   approx(sw[1], at(m2), 0.002);
@@ -3320,7 +3320,7 @@ test(`${nm('enemy_2085_skzjxd')}: its two modes — it faces the side with more 
   const since = of('phase')[0][0];
   while (!of('enemySkill').length && h.b.time < since + every + 2) run(h.b.dt);
   approx(of('enemySkill')[0][0] - since, every, 0.05, 'the first Show');
-  approx(of('enemySkill')[0][1][4].len, E.enemy_2085_skzjxd.skillCast.show.dur, 1e-6);
+  assert.equal(of('enemySkill')[0][1][4].len, Math.round(E.enemy_2085_skzjxd.skillCast.show.dur * 1000) / 1000);
   const x = e.x;
   run(1);
   assert.ok(e.alive && e.castLeft > 0);
@@ -4956,8 +4956,8 @@ test('子代 (断裂生殖): template device 3000 HP / ATK 150, 隐匿 12 s, the
   h.run(2.6);
   assert.ok(hits.length >= 2, `摄食 started (${hits.length})`);
   const first = hits[0].t;
-  // GrowUp at 13 s, SP full at 14 s, the attack event 0.933 s later
-  assert.ok(Math.abs(first - t0 - 14.933) < 0.06, `first bite at 14.93 s (${first - t0})`);
+  // GrowUp at 13 s, SP full at 14 s, the attack event of Attack_Loop's frame 3, 25 frames of Attack_Begin before it
+  assert.ok(Math.abs(first - t0 - (14 + 28 / 30)) < 1e-6, `first bite 28 frames later (${first - t0})`);
   assert.ok(hits.every((x) => x.to === h.unit('t_wall')), 'only the operator within 1');
   approx(hits.find((x) => x.type === 'phys').amount, 150);
   approx(hits.find((x) => x.type === 'element').amount, 150);

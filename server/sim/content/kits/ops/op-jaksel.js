@@ -22,7 +22,7 @@ const EVADE_ASPD = 'charge_atk_speed_on_evade';
 /** Skill_Start (data/assets.json `animations`): `BasicSkill.PlayBeginAnimation` plays it before the skill starts. */
 export const S2_BEGIN = 0.333;
 /** Skill_Loop's OnAttack event (data/assets.json `animations` hits): StrikeBack waits for it (`_waitForAttackEvent`). */
-export const STRIKE_AT = 0.333;
+export const STRIKE_AT = 10 / 30;
 /** @param {KitChess} chess @param {string} id */
 const bbOf = (chess, id) => skillRec(chess, id)?.bb ?? {};
 
@@ -55,7 +55,7 @@ export default {
           if (battle.time + 1e-9 < /** @type {number} */ (unit.skillStateUntil)) return;   // still in Skill_Start
           unit.mem.jakselStrikeAt = battle.time + unit.s.interval * batScale;
           const seq = unit.deploySeq;
-          battle.after(STRIKE_AT, () => {
+          battle.after(battle.eventWait(STRIKE_AT), () => {
             if (!up(unit) || unit.deploySeq !== seq || !unit.skill?.active || unit.skill.id !== S2) return;
             // the ability is Modes/S2/Body/StrikeBack (`_animKey` Skill_Loop): the 'atk' signal names it for the clip (SIGNAL_CLIPS)
             battle.forceAttack(unit, null, { signal: 'StrikeBack' });

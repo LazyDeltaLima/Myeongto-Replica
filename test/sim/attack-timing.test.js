@@ -55,8 +55,8 @@ test('data: every operator carries its attack modes\' clips with the client\'s t
   }
   assert.ok(n > 200, `${n} chess records with a Default attack clip`);
   // spot checks: 送葬人 (no bound, targets taken at the strike), 格雷伊 (bound 1), 地灵 (no OnAttack wait: _preDelay 0.5)
-  assert.deepEqual(chess.chess_char_2_01_a.attackAnim.base, { clip: 'Attack', dur: 1.633, hit: 0.533, max: -1, sel: 1 });
-  assert.deepEqual(chess.chess_char_1_14_a.attackAnim.base, { clip: 'Attack', dur: 1, hit: 0.467, max: 1, noT: 1 });   // (`_allowNoTarget`)
+  assert.deepEqual(chess.chess_char_2_01_a.attackAnim.base, { clip: 'Attack', dur: 1.633333, hit: 0.533333, max: -1, sel: 1 });
+  assert.deepEqual(chess.chess_char_1_14_a.attackAnim.base, { clip: 'Attack', dur: 1, hit: 0.466667, max: 1, noT: 1 });   // (`_allowNoTarget`)
   assert.deepEqual(chess.chess_char_1_11_a.attackAnim.base, { clip: 'Attack', dur: 1.9, hit: 0.6, max: 1, pre: 0.5, wait: 0 });
   // a skill mode's own clip (跃跃 S2 乐趣加倍: Skill_Loop) and a skill keeping the Default mode (null)
   assert.equal(chess.chess_char_1_09_a.attackAnim.skills.length, 2);
@@ -72,10 +72,10 @@ test('attackTiming of real operators: 格雷伊 (bound 1) swings at the clip\'s 
     return attackTiming({ def, side: 'ally', skill: null, s: { interval: def.stats.bat * 100 / def.stats.aspd } });
   };
   const g = t('chess_char_1_14_a');
-  assert.ok(Math.abs(g.strike - 0.467) < 1e-9 && Math.abs(g.action - 1) < 1e-9, `格雷伊 ${JSON.stringify(g)}`);
+  assert.ok(Math.abs(g.strike - 0.466667) < 1e-9 && Math.abs(g.action - 1) < 1e-9, `格雷伊 ${JSON.stringify(g)}`);
   const s = t('chess_char_2_01_a');
-  const k = 2.3 / 1.633;
-  assert.ok(Math.abs(s.strike - 0.533 * k) < 1e-9 && Math.abs(s.action - 2.3) < 1e-9 && s.sel === 1, `送葬人 ${JSON.stringify(s)}`);
+  const k = 2.3 / 1.633333;
+  assert.ok(Math.abs(s.strike - 0.533333 * k) < 1e-9 && Math.abs(s.action - 2.3) < 1e-9 && s.sel === 1, `送葬人 ${JSON.stringify(s)}`);
   const d = t('chess_char_1_11_a');
   assert.ok(Math.abs(d.strike - 0.5) < 1e-9, `地灵: _preDelay × scale (${d.strike})`);
 });
@@ -121,7 +121,7 @@ test('the target dies during the swing: no attack at that strike and the cooldow
     h.run(HIT);
     assert.equal(strikes(h, u).length, 0, 'no attack made on the other enemy at that strike (targets are taken as the swing starts)');
     h.run(BAT - 0.2);
-    near(strikes(h, u)[0], t0 + HIT + HIT, 'the cooldown came back at the strike: a new swing on the other enemy right after', 2);
+    near(strikes(h, u)[0], t0 + HIT + HIT + 2 * TICK, 'the cooldown came back at the strike: a new swing on the other enemy right after', 2);
     done(h);
   }
   {
@@ -216,14 +216,14 @@ test('a ThreePart attack\'s first-attack begin: scaled with the clip, the strike
   const u = (max) => ({ s: { interval: 2 }, def: { attackAnim: { clip: 'Attack', dur: 1, hit: 0.4, max, begin: 0.2 } } });
   // no bound: scale = 2 ÷ (0.2 + 1), the strike at (0.2 + 0.4) × scale; the following swings 2 ÷ 1
   let t = attackTiming(u(-1), undefined, true);
-  near(t.strike, 0.6 * 2 / 1.2, 'first, no bound', 0);
+  near(t.strike, 0.6 * 2 / 1.2 - TICK, 'first, no bound', 0);
   near(t.action, 2, 'the swing fills the interval', 0);
   assert.equal(t.begun, true);
   t = attackTiming(u(-1), undefined, false);
   near(t.strike, 0.8, 'not first', 0);
   assert.equal(t.begun, false);
   // a bound of 1 (실버애쉬 더 레인프로스트, 르무엔 S2): the begin at its own length before the strike
-  near(attackTiming(u(1), undefined, true).strike, 0.6, 'first, bound 1', 0);
+  near(attackTiming(u(1), undefined, true).strike, 0.6 - TICK, 'first, bound 1', 0);
   near(attackTiming(u(1), undefined, false).strike, 0.4, 'not first, bound 1', 0);
   // no begin in the record: `first` changes nothing
   near(attackTiming({ s: { interval: 2 }, def: { attackAnim: { clip: 'Attack', dur: 1, hit: 0.4, max: 1 } } }, undefined, true).strike, 0.4, 'no begin', 0);
@@ -239,7 +239,7 @@ test('the first swing of a spell opens on the begin (8th field 1) and strikes la
   const sw = h.eventsOf('swing').filter((e) => e[1] === u.id);
   assert.ok(sw.length >= 3, `${sw.length} swings`);
   assert.equal(sw[0][7], 1, `the first: ${JSON.stringify(sw[0])}`);
-  near(sw[0][2], HIT + 0.2, 'its wind-up: the begin, then the strike frame (bound 1)', 0);
+  near(sw[0][2], Math.round((HIT + 0.2 - TICK) * 1000) / 1000, 'its wind-up: the begin, then the strike frame (bound 1)', 0);
   assert.equal(sw[1][7], undefined, `the second: ${JSON.stringify(sw[1])}`);
   near(sw[1][2], HIT, 'the second: the strike frame alone', 0);
   const s = strikes(h, u);
@@ -385,14 +385,14 @@ test('an operator\'s attack ability that plays no clip strikes `_preDelay` s in,
   for (const k of ['char_2015_dusk S2', 'char_469_indigo S1', 'char_180_amgoat S3', 'char_291_aglina S2', 'char_1046_sbell2 Default']) assert.ok(seen.includes(k), `${k} was looked at`);
 });
 
-test('安洁莉娜 S2: the attack strikes at the next OnAttack of the looping stance clip (`Skill1_Loop` 0.467 s, event 0.233), after its 0.5 s begin clip', () => {
+test('安洁莉娜 S2: the attack strikes at the next OnAttack of the looping stance clip (`Skill1_Loop` 0.466667 s, event 0.233333), after its 0.5 s begin clip', () => {
   const chess = readJson('data/chess.json');
   const c = Object.values(chess).find((v) => v.charId === 'char_291_aglina');
   const r = opRec(c.attackAnim);
   const at = (since) => attackTiming({ side: 'ally', def: { attackAnim: r, skill: { index: 1 } }, skill: { active: true }, s: { interval: 0.8 } }, undefined, false, false, null, false, null, since).strike;
-  assert.ok(Math.abs(at(0) - 0.733) < 1e-9, `the mode's first swing: begin 0.5 + 0.233 (${at(0)})`);
-  assert.ok(Math.abs(at(0.8) - (0.5 + 0.233 + 0.467 - 0.8)) < 1e-9, `0.8 s in: the loop's second event (${at(0.8)})`);
-  assert.ok(Math.abs(at(1.6) - (0.5 + 0.233 + 2 * 0.467 - 1.6)) < 1e-9, `1.6 s in (${at(1.6)})`);
+  assert.ok(Math.abs(at(0) - 0.733333) < 1e-9, `the mode's first swing: begin 0.5 + 0.233333 (${at(0)})`);
+  assert.ok(Math.abs(at(0.8) - (0.5 + 0.233333 + 0.466667 - 0.8)) < 1e-9, `0.8 s in: the loop's second event (${at(0.8)})`);
+  assert.ok(Math.abs(at(1.6) - (0.5 + 0.233333 + 2 * 0.466667 - 1.6)) < 1e-9, `1.6 s in (${at(1.6)})`);
 });
 
 // The cause this guards: a Default-mode attack that plays no clip leaves its Idle on the track (attack_timing.py `mixFrom` sources),
@@ -587,7 +587,7 @@ test('a skill without a mode of its own starting during a swing leaves it its ta
   const swing = u.swing;
   assert.equal(swing?.targets.length, 1, 'one target at the swing start');
   assert.ok(u.skill.activate('manual', { free: true }));
-  h.run(HIT);
+  h.run(HIT + TICK);
   assert.ok(u.swing !== swing, 'the swing struck');
   const c = h.hooksOf('attack').filter((x) => x.attacker === u).at(-1);
   assert.equal(c.targets.length, 1, 'the skill\'s second target joins from its next swing');

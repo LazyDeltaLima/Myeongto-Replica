@@ -46,8 +46,8 @@
 //   ticking after she leaves the field. A new 炎爆 of hers on the same enemy restarts both; another 伊芙利特's is a buff
 //   of its own (independentCharacterSource, perSource).
 // - S3 灼地 (MANUAL, data DEFAULT, 20 s): a 维持技能状态 — no normal attack. The ability (skchr_ifrit_3: `_triggerDelta` 1,
-//   ground-only selector) strikes first at the attack event of its Begin clip (SCORCH_FIRST: 0.4 s; facing UP / DOWN the
-//   back / down clips, 0.333 s) and then every S3_CADENCE (1) s — a fixed cadence no ASPD change touches — while the 20 s
+//   ground-only selector) strikes first at the attack event of its Begin clip (0.4 s; facing UP / DOWN the
+//   back / down clips, SCORCH_VERTICAL) and then every S3_CADENCE (1) s — a fixed cadence no ASPD change touches — while the 20 s
 //   duration less the time since the cast still exceeds its `_postDelayChecker` (S3_POST, 2.4 s) right after a tick
 //   (`ChannelingMeleeAttack.CheckAnotherSpell`, as 星熊 S3's): 19 ticks, the last at 18.4 s (front). Every ground enemy
 //   on her range takes atk_scale × ATK arts and the active buff ifrit_s_3, RES +magic_resistance (−7 / −10, ADDITION) for 1 s
@@ -61,6 +61,7 @@
 
 import { num, talentBb, moduleBb, traitBb, skillRec, up, giveSp } from '../shared/tier1.js';
 import { stepOf, STEP_PER_TICK } from '../shared/bounds.js';
+import { channel } from '../shared/tier4.js';
 import { bodyInRange } from '../../../body.js';
 import { hasHp } from '../../../damage.js';
 import { hypot } from '../../../detmath.js';
@@ -80,8 +81,8 @@ const AURA_DUR = 0.4;
 const S3_CADENCE = 1;
 /** S3 灼地: the ability's `_postDelayChecker` (s) — after a tick another comes only while the skill's duration less the time since the cast exceeds it. */
 const S3_POST = 2.4;
-/** S3 灼地: the first tick at the OnAttack event of Skill_2_Begin (front 0.4 s; the back clip and Skill_Down_2_Begin 0.333 s). */
-const SCORCH_FIRST = Object.freeze({ side: 0.4, vertical: 0.333 });
+/** S3 灼地: the OnAttack event of the back skeleton's Skill_2_Begin and of Skill_Down_2_Begin, her clips facing UP / DOWN; the cast record (data `cast.hit`) has the front one's, 0.4 s. */
+const SCORCH_VERTICAL = 10 / 30;
 /** S3 灼地 RES cut length (ifrit_s_3 lifeTime 1; PRTS 备注 "降低法术抗性的效果持续1秒"). */
 const S3_RES_TIME = 1;
 /** S3 灼地 self 流失 period (periodic_damage_by_hp_ratio triggerInterval 1). */
@@ -161,21 +162,18 @@ export default {
         [S3]: {
           kind: 'duration',
           attack: { noAttack: true },
-          onStart({ unit }) {
+          onStart({ battle, unit, skill }) {
             unit.mem.scorchAt = 0;
-            unit.mem.scorchNext = unit.mem.scorchFirst = unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_FIRST.vertical : SCORCH_FIRST.side;
             unit.mem.scorchLoss = 0;
+            let n = 0;
+            const strike = unit.dir === 'UP' || unit.dir === 'DOWN' ? SCORCH_VERTICAL : undefined;
+            channel.start(unit, skill, () => scorch(battle, unit, b3, n++ === 0), { delta: S3_CADENCE, post: S3_POST, strike });
           },
+          onEnd({ unit }) { channel.end(unit); },
           onTick({ battle, unit, skill, dt }) {
             // 维持技能状态: a hard control (晕眩 / 冻结 / 浮空 / 睡眠 — the unit cannot act) ends it at once
             if (!unit.canAct) { skill.end('interrupted'); return; }
             const t = (unit.mem.scorchAt = (unit.mem.scorchAt ?? 0) + dt);
-            while (t >= unit.mem.scorchNext - 1e-6 && unit.alive && skill.active) { // loop-cap: constant S3_CADENCE
-              // `CheckAnotherSpell` right after the tick: another comes only while duration − time since the cast > S3_POST
-              const at = unit.mem.scorchNext, first = at === unit.mem.scorchFirst;
-              unit.mem.scorchNext = skill.duration - at > S3_POST ? at + S3_CADENCE : Infinity;
-              scorch(battle, unit, b3, first);
-            }
             const ratio = num(b3.hp_ratio);
             while (ratio > 0 && t >= (unit.mem.scorchLoss + 1) * S3_LOSS_IV - 1e-6 && unit.alive) { // loop-cap: constant S3_LOSS_IV
               unit.mem.scorchLoss++;

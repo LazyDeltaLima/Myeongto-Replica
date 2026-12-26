@@ -10,8 +10,8 @@ import { num, talentBb, traitBb, up, cheb, betterEnemyTiles, summonTiles } from 
 
 /** 折纸生花 of the summoned <替身>: the life of its kazema_standin[damage] buff (token prefab, `lifeTime` 0.2), whose finish deals the damage. */
 const TOKEN_ORIGAMI = 0.2;
-/** 折纸生花 of her own <替身>: the switch's first clip (Die_2, half of DOLL_SWITCH) and Start_B's attack event (0.267 s, data/assets.json `hits`). */
-const STAND_ORIGAMI = DOLL_SWITCH / 2 + 0.267;
+/** 折纸生花 of her own <替身>: the switch's first clip (Die_2, half of DOLL_SWITCH) and Start_B's attack event (data/assets.json `hits`). */
+const STAND_BEGIN = DOLL_SWITCH / 2, STAND_ORIGAMI = 8 / 30;
 
 /** The range of skchr_kazema_2's summon selector (`_rangeId` x-4): her tile and the 8 around. */
 const AROUND = [[1, -1], [1, 0], [1, 1], [0, -1], [0, 0], [0, 1], [-1, -1], [-1, 0], [-1, 1]];
@@ -28,7 +28,7 @@ export default {
   // WALK_ONLY targets — never air units; until 2026-11-03 air units too). When (공식 클라에서 확인): the summon's AppearTalent
   // casts it as the token is born and the buff lasts TOKEN_ORIGAMI = 0.2 s (its effect starts with it, the damage ends it);
   // her own is cast by the birth clip of the switch to the <替身> (kazema[switch2stand] StandBorn's `kazema_stand_damage`,
-  // an IMMEDIATELY buff) at Start_B's attack event — STAND_ORIGAMI after the switch started, still inside it.
+  // an IMMEDIATELY buff) at Start_B's attack event — STAND_ORIGAMI into it, the clip after the switch's first (STAND_BEGIN), still inside the switch.
   // Trait substitution: the <替身> is a mode of herself, so her own attributes (docs/rules/sim.md 「인형사의 교대」; until
   // 2026-12-24 the 纸偶 token's ATK / DEF / max HP). Elite module (PUM-X, trait atk): while substituted, ATK +atk
   // (kazema_standin[switch], the engine's 'trait:standin' from `dollMods`).
@@ -95,11 +95,11 @@ export default {
         battle.on('dollSwap', ({ unit: u, form }) => {
           if (u !== unit || form !== 'doll') return;
           const dep = unit.deploySeq;
-          battle.after(STAND_ORIGAMI, () => {
+          battle.after(battle.eventWait(STAND_ORIGAMI, STAND_BEGIN), () => {
             if (!up(unit) || unit.deploySeq !== dep || !unit.trait.doll) return;
             origamiFx(battle, unit, 'kazema:t1');
             origami(battle, unit);
-          }, { owner: unit });
+          }, { owner: unit, coroutine: true, late: true });
         }, { owner: unit });
       } }],
     };

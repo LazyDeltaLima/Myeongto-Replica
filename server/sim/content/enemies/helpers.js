@@ -8,8 +8,8 @@ import { canTargetAlly, sortAllyTargets, areaSelectable, auraSelectable } from '
 import { mitigate } from '../../damage.js';
 import { hypot } from '../../detmath.js';
 import { normShot, normMount } from '../../simdata.js';
-import { attachTurns, stopSteps } from '../../projectiles.js';
-import { interruptEnemyCast, stillCasts, enemyMode, multiHitTimes, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
+import { attachTurns, eventSteps, stopSteps } from '../../projectiles.js';
+import { interruptEnemyCast, stillCasts, enemyMode, multiHitTimes, timesOut, enemyEnds, mountGroupFrom, modelLr } from '../../ai.js';
 import { boardOffset } from '../../../../shared/shotFlight.js';
 
 // (the moments of a multi-spell ability's spells: the engine's, which times the enemies' normal attacks by it too)
@@ -704,28 +704,40 @@ export function castLength(e, cast, bb) {
  *   the attack slot through this path).
  * A kit whose skill fires at that frame says `atStrike` (archetypes.js skill); one with a part at the cast's start keeps
  * `fire` and times its effect itself (atCastEvent, whose default is this frame). Exported by content/enemies.js too.
- * @param {Unit} e @param {AbCastRec | null | undefined} cast @param {Record<string, number> | null | undefined} bb @returns {number | null}
+ * A frame of a clip comes in whole steps (projectiles.js eventSteps), its cast begun in the enemy's tick; `whole` false: its time in
+ * the clip (multiHitsAt, which counts the later frames from it).
+ * @param {Unit} e @param {AbCastRec | null | undefined} cast @param {Record<string, number> | null | undefined} bb @param {boolean} [whole] @returns {number | null}
  */
-export function castStrikeAt(e, cast, bb) {
+export function castStrikeAt(e, cast, bb, whole = true) {
   if (!cast) return 0;
   if (cast.kind === 'buff') return TICK;
   const subs = cast.subs || [];
-  if (cast.kind === 'sel') return subs.length ? castStrikeAt(e, subs[0], bb) : 0;
+  if (cast.kind === 'sel') return subs.length ? castStrikeAt(e, subs[0], bb, whole) : 0;
   if (cast.kind === 'seq') {
     if (!subs.length) return 0;
     let t = 0;
     for (let i = 0; i < subs.length - 1; i++) { if (subs[i].proj) return null; t += castLength(e, subs[i], bb); }
-    const last = castStrikeAt(e, subs[subs.length - 1], bb);
-    return last == null ? null : t + last;
+    const last = castStrikeAt(e, subs[subs.length - 1], bb, whole);
+    return last == null ? null : t + last - behind(t, subs[subs.length - 1]);
   }
   if (cast.kind === 'par') return null;
   const len = castLength(e, cast, bb);
-  if (cast.chan) return chanStrikeAt(cast, len);
+  if (cast.chan) return chanStrikeAt(cast, len, whole);
   if (!(cast.dur != null && cast.dur > 0)) return len;
   const scale = len / cast.dur;
   if (cast.wait === 0) return Math.min(len, (cast.pre != null && cast.pre > 0 ? cast.pre : 0) * scale);
-  return cast.hit != null && Number.isFinite(cast.hit) ? Math.min(len, cast.hit * scale) : len;
+  return cast.hit != null && Number.isFinite(cast.hit) ? clipEvent(cast.hit * scale, len, whole) : len;
 }
+
+/**
+ * What the event of `cast`, a child of a sequence cast `t` s in, comes sooner than the two times add up to: the child is cast in the turn
+ * that ends the one before (`_OnSubAbilityFinished`), whose first frame was the turn of the cast's own step (as chanStrikeAt's later clips).
+ * @param {number} t @param {AbCastRec} cast
+ */
+const behind = (t, cast) => (t > 0 && spellByEvent(cast) ? TICK : 0);
+
+/** The turn a cast of `len` s sees its clip's event `t` s in (castStrikeAt), or the last of its wait when that is over first. @param {number} t @param {number} len @param {boolean} whole */
+const clipEvent = (t, len, whole) => (!whole ? Math.min(len, t) : (timesOut(t, len) ? Math.max(1, stopSteps(len) - 1) : eventSteps(t)) * TICK);
 
 /**
  * Whether the spell of cast `cast` waits for a clip's OnAttack event (castStrikeAt), not for a time.
@@ -810,17 +822,19 @@ export function castView(e, s, plain) {
  * 1 s + its 0.367 s frame = 4.367 s), else the whole cast. One that does not wait (`wait` 0) casts its spell after
  * `_preDelay` (假想敌：铳 (隐秘核心) 【末日布道】 at once, 魂灵残迹 `Laser` 0.2 s). Data: `skillCast` `chanBegin` / `chanLoop` /
  * `chanEnd` ({ dur, hit? }, tools/build-data.mjs enemySkillCast).
- * @param {AbCastRec} cast @param {number} len @returns {number}
+ * The loop and the end clip start in the turn that ends the clip before (`WaitForFixedSeconds`), whose first frame is the turn of the
+ * cast's own step: their frames come one step earlier than the times add up to.
+ * @param {AbCastRec} cast @param {number} len @param {boolean} [whole] as castStrikeAt's @returns {number}
  */
-function chanStrikeAt(cast, len) {
+function chanStrikeAt(cast, len, whole = true) {
   if (cast.wait === 0) return Math.min(len, cast.pre != null && cast.pre > 0 ? cast.pre : 0);
   const bg = cast.chanBegin, lp = cast.chanLoop, en = cast.chanEnd, waitEnd = !!cast.chan?.wait;
   const bd = bg && bg.dur > 0 ? bg.dur : 0, ed = en && en.dur > 0 ? en.dur : 0;
   const k = bd + ed > len && bd + ed > 0 ? len / (bd + ed) : 1;
-  if (bg && bg.hit != null && Number.isFinite(bg.hit)) return Math.min(len, bg.hit * k);
+  if (bg && bg.hit != null && Number.isFinite(bg.hit)) return clipEvent(bg.hit * k, len, whole);
   const loop = waitEnd ? Infinity : Math.max(0, len - (bd + ed) * k);
-  if (lp && lp.hit != null && Number.isFinite(lp.hit) && lp.hit < loop) return Math.min(len, bd * k + lp.hit);
-  if (en && en.hit != null && Number.isFinite(en.hit) && !waitEnd) return Math.max(0, len - ed * k + en.hit * k);
+  if (lp && lp.hit != null && Number.isFinite(lp.hit) && lp.hit < loop) return clipEvent(bd * k + lp.hit - (whole && bd > 0 ? TICK : 0), len, whole);
+  if (en && en.hit != null && Number.isFinite(en.hit) && !waitEnd) return clipEvent(Math.max(0, len - ed * k + en.hit * k - (whole && len > ed * k ? TICK : 0)), len, whole);
   return len;
 }
 
@@ -877,7 +891,7 @@ export function atCastEvent(b, e, s, fn, at = null) {
 export function multiHitsAt(e, s, times = null) {
   const cl = castClip(e, s.cast, s.bb);
   // (a parallel group has no frame of its own: its clip's child's, from that child's start)
-  const first = castStrikeAt(e, s.cast, s.bb) ?? (cl ? cl.at + (castStrikeAt(e, cl.rec, s.bb) ?? 0) : 0);
+  const first = castStrikeAt(e, s.cast, s.bb, false) ?? (cl ? cl.at + (castStrikeAt(e, cl.rec, s.bb, false) ?? 0) - behind(cl.at, cl.rec) : 0);
   return multiHitTimes(cl ? cl.rec : s.cast, first, cl ? cl.len : castLength(e, s.cast, s.bb), s.bb, times);
 }
 

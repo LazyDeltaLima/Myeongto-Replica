@@ -160,7 +160,7 @@ test('塔露拉 S1: an enemy she blocks or of 1-1 casts it; every ground enemy o
   h.run(t.strike + 0.1);
   const hits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isSkill && c.dmg.type === 'arts');
   assert.deepEqual(hits.map((c) => c.target.x), [5, 5], 'the two on the tile, once each');
-  assert.ok(Math.abs(hits[0].t - t0 - t.strike) <= 1 / 30 + 1e-9);
+  assert.ok(Math.abs(hits[0].t - t0 - t.strike - 1 / 30) < 1e-4, 'the frame after the event');
   assert.ok(hits.every((c) => c.target.s.flags.fear), 'feared');
   checkInvariants(h.b);
 });

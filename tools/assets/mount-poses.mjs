@@ -69,11 +69,11 @@ export function shotClipAt(anim) {
   if (!a || typeof a.clip !== 'string' || !(a.dur > 0)) return null;
   const s = a.speed > 0 ? a.speed : 1, len = a.dur * s;
   const t = a.wait === 0 ? Math.min(a.pre > 0 ? a.pre * s * s : 0, len) : Number.isFinite(a.hit) ? a.hit * s * s : len;
-  return { clip: a.clip, t: Math.round(t * 1000) / 1000 };
+  return { clip: a.clip, t: Math.round(t * 1e6) / 1e6 };
 }
 
 /** The pose key of a clip time ("Attack@0.3"). */
-export const poseKey = (clip, t) => `${clip}@${t}`;
+export const poseKey = (clip, t) => `${clip}@${Math.round(t * 1000) / 1000}`;
 
 /**
  * The attached drones' shot records of `shot` (a mode's `drone`) as [record, the record of the mode it is in, its skill index

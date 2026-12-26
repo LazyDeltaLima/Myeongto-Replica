@@ -295,7 +295,7 @@ function kitTrwlpl(ab, e0) {
       // its bite turns to its target as it starts (the attack's MeleeAttack `_faceToTarget` 1 — the attack trigger's first;
       // 'swing' 6th field, ai.js enemyAttack), not at the devour
       b._ev(['swing', e.id, Math.round(biteHit * 1000) / 1000, 'none', 0, t.id]);
-      b.after(biteHit - 1e-9, () => {
+      b.after(b.eventWait(biteHit), () => {
         if (!e.alive || a.state !== 'bite') return;
         if (t.alive && t.deployed) { b._ev(['atk', e.id, t.id, 'devour']); b.kill(t, e); a.ate = true; } else a.ate = false;
       }, { owner: e, coroutine: true, late: true });   // (its ability's waits: the clip's OnAttack event, the cast's end)

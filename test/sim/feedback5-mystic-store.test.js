@@ -61,7 +61,7 @@ test('a target in range while she holds energies: attacked at once, the energies
   const u = h.unit(ID);
   assert.ok(h.runUntil(() => attacksOf(h, u).length === 1, 15));
   // (the swing starts in the tick the enemy appeared; the bolt leaves at the clip's damage frame — ai.js attackTiming)
-  approx(h.b.time, 12 + attackTiming(u).strike, 'attacked from the tick the enemy appeared (the full store idled with the attack ready)', 2 * TICK);
+  approx(h.b.time, 12 + attackTiming(u).strike + 2 * TICK, 'attacked from the tick the enemy appeared (the full store idled with the attack ready)', 1e-3);
   assert.equal(u.trait.stored, 0, 'released with the attack (before the bolt lands)');
   h.run(1);
   const hits = h.hooksOf('damaged').filter((c) => c.source === u && c.dmg.isAttack);

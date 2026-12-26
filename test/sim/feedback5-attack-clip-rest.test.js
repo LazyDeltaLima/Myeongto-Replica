@@ -38,17 +38,17 @@ function untilStrike(h, e) {
   return h.b.time;
 }
 
-test('流泪小子 numbers (enemy_database / its Spine clip): 0.8 move speed, 2.0 s interval, 3.5 s stun, strike 0.767 s into its 1.567 s Attack clip, 隐匿 back 0 s after a block', () => {
+test('流泪小子 numbers (enemy_database / its Spine clip): 0.8 move speed, 2.0 s interval, 3.5 s stun, strike 0.766667 s into its 1.566667 s Attack clip, 隐匿 back 0 s after a block', () => {
   const d = E[DOG];
   assert.equal(d.stats.moveSpeed, 0.8);
   assert.equal(d.stats.bat, 2);
   assert.equal(d.applyWay, 'MELEE');
   assert.equal(d.talents.bb['Combat.attack@stun'], 3.5);
-  assert.deepEqual(d.attackAnim, { clip: 'Attack', dur: 1.567, hit: 0.767, max: 1 });
+  assert.deepEqual(d.attackAnim, { clip: 'Attack', dur: 1.566667, hit: 0.766667, max: 1 });
   const h = arena([]);
   h.step();
   const e = h.spawn(DOG, { routeIndex: 0 });
-  assert.ok(Math.abs(attackWindup(e) - 0.767) < 1e-9);
+  assert.ok(Math.abs(attackWindup(e) - 0.766667) < 1e-9);
   assert.ok(Math.abs(attackStand(e).rest - 0.8) < 1e-9);
   assert.equal(e.findBuff('ab:stealth').data.stealthRestore, 0);
 });

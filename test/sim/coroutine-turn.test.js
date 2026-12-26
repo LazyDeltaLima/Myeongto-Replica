@@ -2,8 +2,9 @@
 // ticked. Waits set in a unit's tick count that step's turn, waits set in the turn the next one's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeBattle, enemyRec } from '../helpers/battleHarness.js';
+import { makeBattle, chessRec, enemyRec } from '../helpers/battleHarness.js';
 import { TICK } from '../../server/sim/constants.js';
+import { eventSteps } from '../../server/sim/projectiles.js';
 
 const DEFS = { dummy: { stats: { maxHp: 1e6, atk: 0, def: 0, res: 0, moveSpeed: 0, attackInterval: 1 } } };
 const WHY = 'docs/rules/sim.md 「전투 코루틴 차례」';
@@ -53,6 +54,47 @@ test('an attack strikes in the coroutine turn of its OnAttack frame: after the u
     assert.ok(due >= 0 && struck, 'a swing and its strike');
     assert.deepEqual(struck, { step: due, after: true, turn: true }, `${stun ? 'stunned after its tick' : 'plain'} — ${WHY}`);
   }
+});
+
+test('a clip\'s event on frame k is seen in the k + 1-th late tick: the client\'s tick is a hair under 1/30 s', () => {
+  // (SpineAnimator adds the FP tick, 143165440 / 2^32 s, as a float to the track\'s time; EventTimeline fires at time >= the event\'s)
+  const dt = Math.fround(143165440 / 2 ** 32);
+  assert.ok(dt < 1 / 30);
+  let time = 0, ticks = 0;
+  for (let k = 1; k <= 300; k++) {
+    while (time < Math.fround(k / 30)) { time = Math.fround(time + dt); ticks++; }   // loop-cap: one tick a frame
+    assert.equal(ticks, k + 1, `frame ${k}`);
+    // the data keeps six decimals, rounded up or down (0.666667, 0.433333)
+    for (const sec of [k / 30, Math.round(k / 30 * 1e6) / 1e6]) assert.equal(eventSteps(sec), k + 1, `frame ${k} as ${sec} s — ${WHY}`);
+  }
+  assert.deepEqual([eventSteps(10.5 / 30), eventSteps(0)], [11, 1], 'a scaled clip\'s event between two frames: the first tick past it');
+});
+
+test('an operator\'s attack strikes k + 1 steps after its swing starts, k the OnAttack frame of its clip, whichever way three decimals round it', () => {
+  // 0.4 s, 0.466667 and 0.433333: 12, 14 and 13 frames, at the clip\'s own speed (`max` 1)
+  for (const k of [12, 13, 14]) {
+    const gun = { ...chessRec({ id: 'gun', stats: { atk: 100, bat: 1.3 }, skill: null }), attackAnim: { base: { clip: 'Attack', dur: 1, hit: Math.round(k / 30 * 1e6) / 1e6, max: 1 }, skills: [] } };
+    const h = makeBattle({ content: 'none', timeLimit: 60, units: [{ chessId: 'gun', row: 10, col: 3 }], enemies: [], defs: { chess: { gun }, enemies: DEFS } });
+    h.step();
+    const b = h.b, u = h.unit('gun');
+    h.spawn('dummy', { pos: [10, 4] });
+    let from = -1, at = -1;
+    const ev = b._ev.bind(b);
+    b._ev = (e) => { if (e[0] === 'swing' && e[1] === u.id && from < 0) from = b.tickCount; return ev(e); };
+    b.on('attack', (c) => { if (c.attacker === u && at < 0) at = b.tickCount; });
+    assert.ok(h.runUntil(() => at >= 0, 10));
+    assert.equal(at - from, k + 1, `frame ${k} — ${WHY}`);
+  }
+});
+
+test('eventTurns: a clip that starts where a wait ends is one step sooner than the two add up to, unless the wait began in the turn', () => {
+  const h = field(), b = h.b, got = [];
+  const ask = (where) => got.push([where, b.eventTurns(10 / 30), b.eventTurns(10 / 30, 0.5)]);
+  ask('unit');
+  b.after(0, () => ask('turn'), { late: true });
+  b.after(TICK, () => ask('front'), { coroutine: true, late: false });   // (before a step\'s units: the turn of the step before)
+  h.step(3);
+  assert.deepEqual(got, [['unit', 11, 25], ['turn', 11, 26], ['front', 10, 25]], WHY);
 });
 
 // ---- the attacks a kit counts itself -------------------------------------------------------------------------------------

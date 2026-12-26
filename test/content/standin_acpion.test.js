@@ -242,7 +242,7 @@ test('S3 只余芬芳 cast with nobody in reach (a free cast): the DP and the bu
   checkInvariants(h.b);
 });
 
-test('S3 只余芬芳 while it plays (PRTS 备注): 无敌, 无法阻挡, 眩晕 / 冻结免疫, no normal attack — for the 1.567 s of her Skill clip; the Skill state 0.233 s longer', () => {
+test('S3 只余芬芳 while it plays (PRTS 备注): 无敌, 无法阻挡, 眩晕 / 冻结免疫, no normal attack — for the 1.566667 s of her Skill clip; the Skill state 0.233333 s longer', () => {
   const h = battle({
     units: [{ chessId: 'chess_char_6_11_b', row: 10, col: 4, standIn: true, carryState: { sp: 999 } }],
     enemies: [{ key: 'enemy_hitter', pos: [10, 4] }],
@@ -255,8 +255,8 @@ test('S3 只余芬芳 while it plays (PRTS 备注): 无敌, 无法阻挡, 眩晕
   const hp = u.hp;
   const buff = u.findBuff('acpion:fragrance');
   assert.deepEqual(buff.flags, { invulnerable: true, noBlock: true });
-  close(buff.duration, 1.567, 'the window');
-  close(u.skillStateUntil, cast + 1.567 + 0.233 + TICK, 'the Skill state (cast in the coroutine turn: a tick more)', 1e-3);
+  close(buff.duration, 1.566667, 'the window');
+  close(u.skillStateUntil, cast + 1.566667 + 0.233333 + TICK, 'the Skill state (cast in the coroutine turn: a tick more)', 1e-3);
   assert.equal(u.blocking.length, 0, 'lets go of the enemy');
   assert.equal(h.b.applyStatus(u, 'stun', { duration: 3, source: h.b.enemies[0] }), false, 'stun refused');
   assert.equal(h.b.applyStatus(u, 'freeze', { duration: 3, source: h.b.enemies[0] }), false, 'freeze refused');

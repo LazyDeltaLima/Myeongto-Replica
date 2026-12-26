@@ -123,7 +123,7 @@ function wisdelWard(bb) {
         // the skill ability (RangedAttack, `_timeMode` 2: 0.2 s, its Attack clip fitted to it) by the skill's cast record
         // (data `cast`, tools/build-data.mjs tokenVariant): it strikes at the clip's OnAttack frame and is cast — the
         // SP held — until its action ends (skills.js castTiming, _spHeld)
-        const { strike, action } = sk.castTiming();
+        const { action } = sk.castTiming(), { wait, opts } = sk.strikeWait();
         let ended = false;
         // token_wisdel_skill_end: an integer of [sp_min, sp_max) to the shadow (BUFF_OWNER), forced (reason 'init') — the
         // prefab's BuffAfterSkill puts it as the skill ends: when its ability is no longer cast
@@ -133,7 +133,7 @@ function wisdelWard(bb) {
           const sp = Math.floor(spMin + battle.rng() * Math.max(0, spMax - spMin));
           if (sp > 0) sk.gainSp(sp, 'init');
         };
-        battle.after(strike, () => {
+        battle.after(wait, () => {
           if (!live(unit)) return;
           // the target is taken as the ability strikes (`_selectTargetTiming` 1), by the selector that let it cast; none: the
           // ability ends for want of a target before its first spell, and the cost comes back as a forced SP modifier
@@ -156,7 +156,7 @@ function wisdelWard(bb) {
               battle.addBuff(e, { key: markKey(owner), duration: Infinity, source: owner, visible: true });
               battle.dealDamage(unit, e, { amount: unit.s.atk, type: 'arts', isSkill: true, tags: ['summon'] });
             } });
-        }, { owner: unit });
+        }, { owner: unit, ...opts });
         battle.after(action, () => { if (live(unit)) end(); }, { owner: unit });
       },
     },

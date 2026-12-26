@@ -35,11 +35,11 @@ const FORMS_ALL = [[5, false, null], [6, false, null], ...[5, 6].flatMap((t) => 
 const label = ([tier, elite, mod]) => `T${tier} ${elite ? 'elite' : 'normal'} ${mod ?? 'none'}`;
 
 /** A battle with 伊芙利特 as uid 1 at (row, col) facing RIGHT (her line: that row, col … col + 5), plus `others`. */
-function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 4, others = [], seed = 5, flags = {} } = {}) {
+function field({ tier = 5, elite = false, mod = null, skill = 0, row = 10, col = 4, others = [], seed = 5, flags = {}, dir = 'RIGHT' } = {}) {
   const h = makeBattle({
     defs: { enemies: ENEMIES }, timeLimit: 900, autoFinish: false, seed,
     flags: { dpPerSec: 0, dpMax: 999, ...flags }, hooks: ['damaged', 'skillStart', 'skillEnd', 'statusApplied', 'spGain'], captureNoisy: true,
-    units: [{ uid: 1, diy: { slot: SLOT[tier], charId: IFRIT, skillIndex: skill, uniEquipId: mod }, elite, row, col }, ...others],
+    units: [{ uid: 1, diy: { slot: SLOT[tier], charId: IFRIT, skillIndex: skill, uniEquipId: mod }, elite, row, col, dir }, ...others],
   });
   h.step();
   return { h, u: h.unit(1) };
@@ -165,14 +165,14 @@ test('S3 灼地 (MANUAL, data DEFAULT, 20 s, 维持技能状态): no normal atta
     assert.deepEqual(u.liveRangeGrid, formOf(tier, elite).rangeGrid, `T${tier}: 5-1 while it runs`);
     const ticks = () => tagged(h, u, 'ifrit:scorch').filter((c) => c.type === 'arts');
     assert.equal(ticks().length, 1, `T${tier}: one tick after 1 s`);
-    approx(ticks()[0].t - cast, 0.4, `T${tier}: the first tick at the Begin clip's attack event`, 0.05);
+    approx(ticks()[0].t - cast, 13 / 30, `T${tier}: the first tick the frame after the Begin clip's attack event (frame 12)`);
     approx(ticks()[0].amount, u.s.atk * sk.bb.atk_scale * (1 - (50 + sk.bb.magic_resistance) * 0.56 / 100), `T${tier}: ${sk.bb.atk_scale * 100} % ATK arts`);
     assert.ok(!ticks().some((c) => c.target === fly || c.target === off), `T${tier}: ground enemies of her line only`);
     approx(hp0 - u.hp, u.s.maxHp * 0.02, `T${tier}: 2 % max HP`);
     h.runUntil(() => !u.skill.active, 25);
     // ChannelingMeleeAttack `_postDelayChecker` 2.4: after the tick at 17.4 s 2.6 s are left → one more at 18.4 s, then none
     assert.equal(ticks().length, 19, `T${tier}: 19 ticks (_postDelayChecker 2.4 — docs/rules/diy.md 이프리트 불릿)`);
-    approx(ticks().at(-1).t - cast, 18.4, `T${tier}: the last tick at 18.4 s`, 0.05);
+    approx(ticks().at(-1).t - cast, 18 + 13 / 30, `T${tier}: the last tick 18 s later`);
     const endT = h.hooksOf('skillEnd').at(-1).t;
     assert.equal(atkHits(h, u).filter((c) => c.t < endT).length, n0, `T${tier}: no normal attack meanwhile`);
     // a second cast, cut short by a stun
@@ -184,6 +184,21 @@ test('S3 灼地 (MANUAL, data DEFAULT, 20 s, 维持技能状态): no normal atta
     h.step();
     assert.equal(u.skill.active, false, `T${tier}: the stun ends 灼地`);
     assert.equal(h.hooksOf('skillEnd').at(-1).reason, 'interrupted');
+    done(h);
+  }
+});
+
+test('S3 灼地 facing UP / DOWN: the back / down clip\'s event, frame 10 (data/assets.json)', () => {
+  const sp = JSON.parse(readFileSync(new URL('../../data/assets.json', import.meta.url), 'utf8')).chars.char_134_ifrit.spine;
+  assert.deepEqual([sp.back.hits.Skill_2_Begin[0], sp.front.hits.Skill_Down_2_Begin[0]].map((t) => Math.round(t * 30)), [10, 10]);
+  for (const dir of ['UP', 'DOWN']) {
+    const { h, u } = field({ skill: 2, dir });
+    h.spawn('enemy_res', { pos: [10 + u.fwd[0], 4] });
+    u.skill.gainSp(999);
+    assert.ok(h.runUntil(() => u.skill.active, 4), `${dir}: cast`);
+    const cast = h.hooksOf('skillStart').at(-1).t;
+    h.run(1);
+    approx(tagged(h, u, 'ifrit:scorch').filter((c) => c.type === 'arts')[0].t - cast, 11 / 30, `${dir}: the frame after it`);
     done(h);
   }
 });

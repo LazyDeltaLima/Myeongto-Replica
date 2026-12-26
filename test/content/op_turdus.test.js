@@ -152,7 +152,7 @@ test('S2: at the OnAttack frame the lowest ratio, then the shot flies; its chain
     assert.equal(healsBy(h, u).length, 0, `${id}: not as it starts`);
     h.runUntil(() => healsBy(h, u).length > 0, 3);
     const at = h.b.time - t0;
-    assert.ok(at >= 0.6 && at < 0.6 + 0.1 + 0.05, `${id}: the frame and one tile of flight: ${at}`);
+    assert.ok(Math.abs(at - 23 / 30) < 1e-6, `${id}: the frame after the clip's 18th, and one tile of flight: ${at}`);
     h.step();
     const g = healsBy(h, u).slice(0, 3);
     assert.deepEqual(uids(g), [2, 3, 4], id);

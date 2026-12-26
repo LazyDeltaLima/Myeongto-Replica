@@ -435,7 +435,7 @@ test('a one-clip skill of the data plays over the cast\'s `len` (UpdatePlaybackS
   const was = v.visFacing;
   assert.equal(v.onEnemySkill('BornBugs', 0, { len: 5, aim: { x: 8 - 3 * was, y: 9 } }), true);
   assert.equal(v.actor.current, 'Skill');
-  assert.ok(Math.abs(v.actor.spine.state.tracks[0].timeScale - c.dur / 5) < 1e-6, 'the clip at clip ÷ cast speed');
+  assert.ok(Math.abs(v.actor.spine.state.tracks[0].timeScale - c.dur / 5) < 1e-3, 'the clip at clip ÷ cast speed');
   assert.equal(v.visFacing, -was, 'turned to the target behind it');
   frames(v, 4.9);
   assert.equal(v.actor.mode, 'chant', 'the clip lasts the cast');

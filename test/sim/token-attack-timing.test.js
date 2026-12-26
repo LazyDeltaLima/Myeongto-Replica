@@ -40,7 +40,7 @@ test('data: a summon with an attack ability in its prefab carries it, the clip b
     assert.ok(!assets[id]?.spineVariant || assets[id]?.spineLocal, `${id}: timed by a skin variant`);
     if (sp?.animations?.[ab.anim] > 0) {
       assert.equal(r.attackAnim.clip, ab.anim, `${id}: the ability's clip`);
-      assert.equal(r.attackAnim.dur, sp.animations[ab.anim], `${id}: its length`);
+      assert.equal(+r.attackAnim.dur.toFixed(3), sp.animations[ab.anim], `${id}: its length`);
       // the view plays the same clip, or the swing, the strike and the cast effects run on different clocks (attack-clip-view.test.js)
       if (sp.anims?.attack?.via !== 'idle') assert.equal(sp.anims?.attack?.loop, ab.anim, `${id}: the clip the view plays`);
       clips++;
@@ -64,9 +64,9 @@ test('data: a summon\'s later modes carry the abilities their UnitMode points at
 test('the swing scales as an operator\'s: no bound (“小自在”), bound 1 (黄金盟誓), a deploy-direction facing (“打字机”)', () => {
   const dusk = timed('token_10015_dusk_drgn', 1.9);
   near(dusk.action, 1.9, '“小自在” _maxAnimScale -1: the 1 s clip stretched to its interval');
-  near(dusk.strike, 0.433 * 1.9, '“小自在”: its OnAttack frame, scaled');
+  near(dusk.strike, 0.433333 * 1.9, '“小自在”: its OnAttack frame, scaled');
   const lion = timed('token_10040_siege2_vlion', 2.5);
-  near(lion.action, 1.267, '黄金盟誓 _maxAnimScale 1: the clip at its own speed');
+  near(lion.action, 1.266667, '黄金盟誓 _maxAnimScale 1: the clip at its own speed');
   near(lion.strike, 0.5, '黄金盟誓: its OnAttack frame');
   assert.equal(normAttackAnim(all.token_10026_bgsnow_subbow.attackAnim).face, 2, '“打字机” _faceToDefault');
 });

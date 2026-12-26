@@ -95,7 +95,7 @@ import {
 } from './enemies.js';
 import { afterCast } from './enemies/helpers.js';
 import { hypot, powi } from '../detmath.js';
-import { lifeTurns, pulseTurns, stopSteps } from '../projectiles.js';
+import { eventSteps, lifeTurns, pulseTurns, stopSteps } from '../projectiles.js';
 import { hitRect, bodyInRadius } from '../body.js';
 import { effectRecord } from './support/index.js';
 import { isNormalDamage } from '../damage.js';
@@ -194,9 +194,9 @@ const BROOD_KEY = 'trap_039_dstnta', BROOD_REACH = 1, BROOD_HIT_EVERY = 1, BROOD
 /**
  * 子代's clip times (its skeleton): Grow plays Start_02 (1 s) — 隐匿 ends as it starts (trap_tentac_finish_invisible on
  * ON_CAST_START), the GrowUp mode comes as it ends (switch_mode on ON_CAST_END); 摄食 waits for its attack event
- * (`_waitForAttackEvent`): Attack_Begin (0.833 s), then OnAttack 0.1 s into Attack_Loop.
+ * (`_waitForAttackEvent`): Attack_Begin (BROOD_BEGIN), then OnAttack BROOD_BITE into Attack_Loop.
  */
-const BROOD_GROW_ANIM = 1, BROOD_FIRST_HIT = 0.933;
+const BROOD_GROW_ANIM = 1, BROOD_BEGIN = 25 / 30, BROOD_BITE = 3 / 30;
 /** 崩坍 delay (PRTS 1 s), targets per growth stage (PRTS 2/4/8) and 物种爆发 delay (PRTS 4 s). */
 const ROCKFALL_DELAY = 1, ROCKFALL_TARGETS = [2, 4, 8], DOOM_DELAY = 4;
 /** 铳: minimum attack speed (PRTS "最低20") and charge hit radius (PRTS 0.35 — also “碎铳之簧”'s 追逐模式 trample). */
@@ -1831,7 +1831,7 @@ function spawnBrood(b, boss, d) {
  *     the client 12.
  *   Grow: 隐匿 ends, and BROOD_GROW_ANIM s later the GrowUp mode starts (the immunities go with the 幼体 mode): SP +1/s.
  *   摄食 (SP `spCost` 1 from 0, a ChannelingMeleeAttack) takes the operator nearest to it within BROOD_REACH
- *     (DIST_TO_SOURCE_ASC: taunt plays no part) and holds it: BROOD_FIRST_HIT s after the pick and then every
+ *     (DIST_TO_SOURCE_ASC: taunt plays no part) and holds it: Attack_Loop's OnAttack event after the pick and then every
  *     BROOD_HIT_EVERY s, ATK × `atk_scale` (absent → 1) physical + ATK × `ep_damage_ratio` (1) 神经 damage and a BROOD_STUN s
  *     stun. Every hit picks its target again (`_selectTargetTiming` BEFORE_SPELL_START): the nearest operator within reach
  *     THEN — a nearer one takes over, one that left is replaced (until 2026-10-15 the first pick was held to the end). The
@@ -1913,7 +1913,7 @@ function kitBrood(ab) {
         bite(b, e, u);
         if (P.hold && P.cast === n) b.after(stopSteps(BROOD_HIT_EVERY) * TICK, hit, { owner: e, coroutine: true });
       };
-      b.after(BROOD_FIRST_HIT - 1e-9, hit, { owner: e, coroutine: true, late: true });
+      b.after(b.eventWait(BROOD_BITE, BROOD_BEGIN), hit, { owner: e, coroutine: true, late: true });
       setForm(b, e, 'feed', 'phase', { tgt: t.id });
       if (sk) b.fx('enemySkill', { x: e.x, y: e.y, id: e.id, ability: sk.name, n: 1, hold: 1 });   // held until 'enemySkillEnd' (release)
     },
@@ -2341,7 +2341,7 @@ function kitDeer(ab, e) {
         // its strike: the coroutine turn of the Attack clip's OnAttack frame (`_waitForAttackEvent`)
         const sw = P.swing = { cuts: e2.castCuts };
         if (!(w > 1e-9)) strike(b, e2);
-        else afterCast(b, e2, /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim), w, () => { if (e2.alive && P.swing === sw && !ownSwingCut(e2, sw)) strike(b, e2); });
+        else afterCast(b, e2, /** @type {AbCastRec | undefined} */ (e2.def?.raw?.attackAnim), eventSteps(w) * TICK, () => { if (e2.alive && P.swing === sw && !ownSwingCut(e2, sw)) strike(b, e2); });
       },
     },
     lasso && {
@@ -3292,7 +3292,7 @@ function kitJu(ab) {
   const crushStart = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {
     b2.fx('enemySkill', { x: e2.x, y: e2.y, id: e2.id, ability: crush ? crush.name : 'CombatAoe' });
     const k = P.cast = { cuts: e2.castCuts, tgt: e2.blockedBy };
-    if (crush && crushHit > 0) afterCast(b2, e2, crush.cast, crushHit, () => { if (e2.alive && P.cast === k && !ownSwingCut(e2, k)) crushNow(b2, e2); });
+    if (crush && crushHit > 0) afterCast(b2, e2, crush.cast, eventSteps(crushHit) * TICK, () => { if (e2.alive && P.cast === k && !ownSwingCut(e2, k)) crushNow(b2, e2); });
     else crushNow(b2, e2);
   };
   const crushNow = (/** @type {Battle} */ b2, /** @type {Unit} */ e2) => {

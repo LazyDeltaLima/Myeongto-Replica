@@ -76,21 +76,23 @@ test('castStrikeAt by class: a clip\'s OnAttack, the end without one, `_preDelay
   const e = { s: { interval: 3 } };
   const at = (k, n, bb = {}) => enemiesMod.castStrikeAt(e, E[k].skillCast[n], bb);
   const near = (a, b) => Math.abs(a - b) <= 1e-6;
-  assert.ok(near(at('enemy_1509_mousek', 'driftsand'), 1.967), '鼠王 【唱沙】 Skill_1\'s attack event (`_timeMode` 1: the clip as it is)');
-  assert.ok(near(at('enemy_1539_reid', 'rush'), 0.567), '“复仇者” 【冲锋】 Skill_Begin has no event: the whole clip');
+  assert.ok(near(at('enemy_1509_mousek', 'driftsand'), 60 / 30), '鼠王 【唱沙】 Skill_1\'s attack event (`_timeMode` 1: the clip as it is)');
+  assert.ok(near(at('enemy_1539_reid', 'rush'), 0.566667), '“复仇者” 【冲锋】 Skill_Begin has no event: the whole clip');
   assert.ok(near(at('enemy_1321_wdarft', 'bornbugs'), 0), '枯朽萃聚使徒 BornBugs does not wait for the event (`_waitForAttackEvent` 0, `_preDelay` 0)');
   assert.ok(near(at('enemy_1504_cqbw', 'c4'), 0.6), 'W C4: `_preDelay` 0.6');
-  assert.ok(near(at('enemy_1535_wlfmster', 'fearcage', { duration_s: 5 }), 4.367), '扎罗 【溶血骇惧】: 5 s − A_Skill_End 1 s + its 0.367 s frame');
+  assert.ok(near(at('enemy_1535_wlfmster', 'fearcage', { duration_s: 5 }), 4.366667), '扎罗 【溶血骇惧】: 5 s − A_Skill_End 1 s + its 0.366667 s frame');
   assert.ok(near(at('enemy_1502_crowns', 'blink'), TICK), 'an ActiveBuffAbility: one fixed update');
   // a channel: the first OnAttack of its clips as they play (SpineAnimator._OnEvent → the entity's attack event), or `_preDelay`
   const A3 = read('data/seasons/act3autochess/enemies.json');
-  assert.ok(near(at('enemy_9009_acfort', 'killothers', { duration: 4 }), 0.633), '假想敌：黑云 KillOthers: Skill_1_Begin\'s event');
-  assert.ok(near(enemiesMod.castStrikeAt({ s: { interval: 6 } }, E.enemy_9033_acdeer.skillCast.lasso, {}), 1), '“萨米的意志” Lasso: Skill_01_Begin\'s event');
+  // (its clip starts in the turn that ends the buff ability before it, the cast's second frame: frame 25 is seen 26 turns on, in the 27th)
+  assert.ok(near(enemiesMod.castStrikeAt(e, A3.enemy_10123_uareap.skillCast.skyprojectile, {}), 27 / 30), '破城者 SkyProjectile: a buff ability, then F_Skill\'s event');
+  assert.ok(near(at('enemy_9009_acfort', 'killothers', { duration: 4 }), 20 / 30), '假想敌：黑云 KillOthers: Skill_1_Begin\'s event');
+  assert.ok(near(enemiesMod.castStrikeAt({ s: { interval: 6 } }, E.enemy_9033_acdeer.skillCast.lasso, {}), 31 / 30), '“萨米的意志” Lasso: Skill_01_Begin\'s event, on frame 30');
   assert.ok(near(at('enemy_9017_achunt_2', '2', { dog_duration: 5 }), 0), '假想敌：铳 (隐秘核心) 【末日布道】 does not wait (`_preDelay` 0)');
   assert.ok(near(enemiesMod.castStrikeAt(e, A3.enemy_1429_lrwzrd.skillCast.laser, {}), 0.2), '魂灵残迹 Laser: `_preDelay` 0.2');
-  assert.ok(near(at('enemy_1404_msnip', 'crossattack'), 2.5 - 1.1 + 0.067), '重弩突袭者 CrossAttack: Skill_End\'s event');
+  assert.ok(near(at('enemy_1404_msnip', 'crossattack'), 2.5 - 1.1 + 0.066667), '重弩突袭者 CrossAttack: Skill_End\'s event');
   // `_timeMode` 0 played faster than its clip: the frame scales with it (锏 CircleAttack: A_Skill2 2.067 s at a 1.5 s interval)
-  assert.ok(near(enemiesMod.castStrikeAt({ s: { interval: 1.5 } }, E.enemy_1525_blkswb.skillCast.circleattack, {}), 0.633 * 1.5 / 2.067), 'scaled');
+  assert.ok(near(enemiesMod.castStrikeAt({ s: { interval: 1.5 } }, E.enemy_1525_blkswb.skillCast.circleattack, {}), 14 / 30), 'scaled: 0.633333 × 1.5 ÷ 2.066667 s is 13.8 frames, seen in the 14th');
 });
 
 const WALL = (id) => chessRec({ id, profession: 'TANK', stats: { atk: 0, maxHp: 1e9, def: 0, res: 0, blockCnt: 3 }, rangeGrid: [[0, 0]], skill: null });

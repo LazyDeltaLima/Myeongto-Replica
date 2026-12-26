@@ -68,10 +68,10 @@ test('every operator key-table speed reaches the attack and skill cast records �
   }
   assert.deepEqual(bad, [], `${WHY}\n${bad.join('\n')}`);
   // the cases that ran at 1× until 2026-12-07 (the sweep really ran over them)
-  assert.deepEqual(seen.get('char_350_surtr Skill_3_Attack')?.map((x) => +x.toFixed(3)), [1.025, 0.237], '수르트 S3: 1.333 s ÷ 1.3, OnAttack 0.4 ÷ 1.69');
-  assert.deepEqual(seen.get('char_358_lisa Skill2')?.map((x) => +x.toFixed(3)), [1.333, 0.473], '스즈란 S2: 1.733 s ÷ 1.3, OnAttack 0.8 ÷ 1.69');
-  assert.deepEqual(seen.get('char_173_slchan Skill_Begin'), [1.1, 0.584], '클리프하트 S1·S2: (begin + end) ÷ 2, OnAttack 1.167 ÷ 2');
-  assert.equal(seen.get('char_218_cuttle Skill2_Begin'), 0.334, '안드레아나 S2: Skill2_Begin 0.667 s ÷ 2');
+  assert.deepEqual(seen.get('char_350_surtr Skill_3_Attack')?.map((x) => +x.toFixed(3)), [1.026, 0.237], '수르트 S3: 1.333333 s ÷ 1.3, OnAttack 0.4 ÷ 1.69');
+  assert.deepEqual(seen.get('char_358_lisa Skill2')?.map((x) => +x.toFixed(3)), [1.333, 0.473], '스즈란 S2: 1.733333 s ÷ 1.3, OnAttack 0.8 ÷ 1.69');
+  assert.deepEqual(seen.get('char_173_slchan Skill_Begin')?.map((x) => +x.toFixed(3)), [1.1, 0.583], '클리프하트 S1·S2: (begin + end) ÷ 2, OnAttack 1.166667 ÷ 2');
+  assert.equal(+seen.get('char_218_cuttle Skill2_Begin').toFixed(3), 0.333, '안드레아나 S2: Skill2_Begin 0.666667 s ÷ 2');
 });
 
 test('스즈란 S2: the swing at 1.3 lasts the clip ÷ 1.3 and strikes at the OnAttack frame ÷ 1.3² (ai.js attackTiming over the record)', () => {

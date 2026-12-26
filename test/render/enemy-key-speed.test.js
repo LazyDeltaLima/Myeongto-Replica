@@ -69,8 +69,8 @@ test('every key-table speed reaches the sim\'s attack record and the view\'s wal
   // the cases that ran at 1× until 2026-11-27 (the sweep really ran over them)
   assert.equal(seen.get('enemy_1001_bigbo Move'), 0.45, '大鲍勃 walk');
   assert.equal(seen.get('enemy_2001_duckmi Move'), 0.7, '鸭爵 walk');
-  assert.deepEqual(seen.get('enemy_1288_duskls Attack'), [1.071, 0.272], '深池逐火战士: 1.5 s ÷ 1.4, OnAttack 0.533 ÷ 1.96');
-  assert.deepEqual(seen.get('enemy_1104_lfkght Attack'), [1.429, 0.493], '锋盔骑士团学徒: 2 s ÷ 1.4, OnAttack 0.967 ÷ 1.96');
+  assert.deepEqual(seen.get('enemy_1288_duskls Attack'), [1.071429, 0.272109], '深池逐火战士: 1.5 s ÷ 1.4, OnAttack 0.533333 ÷ 1.96');
+  assert.deepEqual(seen.get('enemy_1104_lfkght Attack'), [1.428571, 0.493197], '锋盔骑士团学徒: 2 s ÷ 1.4, OnAttack 0.966667 ÷ 1.96');
   assert.ok([...seen.keys()].filter((k) => k.endsWith(' Move')).length >= 30, `${seen.size} speeds checked`);
 });
 

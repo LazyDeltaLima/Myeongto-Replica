@@ -45,20 +45,20 @@ test('skillCast records the class of each skill\'s ability (attack_timing.py cas
   // + its ThreePartChannelingAnimation (`_waitForAttachFinishEvent`), its clips, and `_preDelay` for a spell that does not wait
   // for an attack event (`wait` 0); `projFin` = `_fireAttackFinishWhenProjectileInvalid` (the attack-finish event as its line goes)
   assert.deepEqual(c('enemy_1275_dwlock_2', 'deatheye').subs[0], { time: 0, proj: 1, projFin: 1, chan: { begin: 'Skill_Begin', loop: 'Skill_Loop', end: 'Skill_End', wait: 1 },
-    chanBegin: { dur: 0.667 }, chanEnd: { dur: 1.167 }, wait: 0, pre: 0.6 });
+    chanBegin: { dur: 0.666667 }, chanEnd: { dur: 1.166667 }, wait: 0, pre: 0.6 });
   assert.equal(c('enemy_1272_nhtank', 'pollutedrangedatk').kind, 'par');
   assert.equal(c('enemy_1272_nhtank', 'pollutedrangedatk').one, 1, '`_finishAllAbilitiesIfOneFinish`');
   // a selectable group's children come from `_abilityConfigs[i]._ability`
   assert.deepEqual(E3.enemy_9035_acspider_2.skillCast.acidrain.subs.map((x) => x.clip), ['Skill_2', 'Skill_2']);
   assert.equal(E3.enemy_9035_acspider_2.skillCast.acidrain.seqSel, 1, '`_selectAbilitySequentially`');
   // (its key `Born` is the clip `Revive` through the prefab animator's key table — docs/rules/sim.md 「적 클립의 키 표」)
-  assert.deepEqual(c('enemy_9014_acstma', '2'), { family: 3, clip: 'Revive', dur: 4.433, max: 1, time: 1 });
+  assert.deepEqual(c('enemy_9014_acstma', '2'), { family: 3, clip: 'Revive', dur: 4.433333, max: 1, time: 1 });
   assert.deepEqual(c('enemy_1404_msnip', 'crossattack'), {
     family: 1, time: 2, cd: 2.5,
     chan: { begin: 'Skill_Begin', loop: 'Skill_Loop', end: 'Skill_End',
       down: { begin: 'Skill_Begin_Down', loop: 'Skill_Loop_Down', end: 'Skill_End_Down' }, up: { begin: 'Skill_Begin_Up', loop: 'Skill_Loop_Up', end: 'Skill_End_Up' } },
     // its begin and end clips, the end clip's OnAttack frame (content/enemies.js castStrikeAt; the loop has none: no chanLoop)
-    chanBegin: { dur: 0.567 }, chanEnd: { dur: 1.1, hit: 0.067 },
+    chanBegin: { dur: 0.566667 }, chanEnd: { dur: 1.1, hit: 0.066667 },
   });
 });
 
@@ -80,10 +80,10 @@ test('castLength by class: the attack time of a clipless ability, two ticks of a
   assert.ok(near(enemiesMod.castLength(e, { kind: 'par', subs: [{ time: 2, cd: 2 }, { time: 2, cd: 5 }] }, {}), 5), 'all children: the longest');
   assert.ok(near(enemiesMod.castLength(e, { kind: 'par', one: 1, main: 1, subs: [{ time: 2, cd: 2 }, { time: 2, cd: 5 }] }, {}), 5), 'its `_mainAbility`');
   // a selectable group: the child it casts — 【悲惨之雨】's Left / Right, Skill_2 1.833 s each (`_timeMode` 1)
-  assert.ok(near(enemiesMod.castLength(e, E3.enemy_9035_acspider_2.skillCast.acidrain, {}), 1.833), 'a selectable group: its child');
-  assert.ok(near(L('enemy_9014_acstma', '2'), 4.433), 'its key through the key table: `Revive` as it is (`_timeMode` 1)');
+  assert.ok(near(enemiesMod.castLength(e, E3.enemy_9035_acspider_2.skillCast.acidrain, {}), 1.833333), 'a selectable group: its child');
+  assert.ok(near(L('enemy_9014_acstma', '2'), 4.433333), 'its key through the key table: `Revive` as it is (`_timeMode` 1)');
   // a clip of its own is unchanged: 【末日】 4.467 s as it is (`_timeMode` 1)
-  assert.ok(near(enemiesMod.castLength(e, E.enemy_1521_dslily.skillCast.doom, {}), 4.467));
+  assert.ok(near(enemiesMod.castLength(e, E.enemy_1521_dslily.skillCast.doom, {}), 4.466667));
 });
 
 test('重弩突袭者 直击 channels 2.5 s: it stands, no normal attack meanwhile, its cooldown runs from the cast\'s end', () => {

@@ -1300,7 +1300,14 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
 출처: `BattleController.OnTick`, `CoroutineSimulator.SimulateTick`·`StartCoroutine`, `Unit.OnLateTick`, `UnitAnimator.OnTick`, `SpineAnimator.OnTick`·`_OnEvent`, `Entity.OnTick`, `AsyncUtil.WaitForFixedSeconds`, `AbilityStandard._DoCast`.
 - **한 프레임의 차례**: 유닛 줄(「유닛 틱 차례」) → 물리 → 전투 코루틴(`SimulateTick`) → 늦은 틱(`Unit.OnLateTick`: 여기서 클립이 나아가고 OnAttack 사건이 난다). 코루틴은 시작한 차례대로 돌고, 차례가 도는 동안 시작한 것은 다음 프레임부터다.
 - **능력의 기다림은 이 차례에 끝난다**: 공격과 스킬의 타격, 시작 클립의 끝, 여러 발의 둘째 발부터, 늦게 태어나는 투사체. 그래서 타격은 그 프레임에 모든 유닛이 움직이고 투사체가 맞은 뒤에 난다. 전에는 주인 유닛의 틱 안에서 나서, 배치 차례가 앞선 유닛의 타격이 뒤 차례 유닛의 이동보다 먼저였다.
-- **몇 번째 프레임인가**: OnAttack 사건을 기다리는 능력은 사건이 난 늦은 틱의 다음 프레임 차례에 친다(클립 k프레임째 사건 → 시작 + k). 시간을 기다리는 능력(`_preDelay`, 사건이 없는 클립의 능력 시간)은 짝수 반올림한 n프레임(적어도 하나)을 세는데, 유닛 틱에서 시작했으면 그 프레임의 차례가 첫째라 시작 + n − 1의 차례에, 코루틴 차례에서 시작했으면(자동 조작의 시전, 다른 타격이 부른 것) 시작 + n의 차례에 끝난다.
+- **몇 번째 프레임인가**: OnAttack 사건을 기다리는 능력은 사건이 난 늦은 틱의 다음 프레임 차례에 친다. 정확히 k프레임째의 사건은 k + 1번째 늦은 틱에 나므로 타격은 시작 + k + 1이다(다음 항목). 시간을 기다리는 능력(`_preDelay`, 사건이 없는 클립의 능력 시간)은 짝수 반올림한 n프레임(적어도 하나)을 세는데, 유닛 틱에서 시작했으면 그 프레임의 차례가 첫째라 시작 + n − 1의 차례에, 코루틴 차례에서 시작했으면(자동 조작의 시전, 다른 타격이 부른 것) 시작 + n의 차례에 끝난다.
+- **프레임 k의 사건은 k + 1번째 늦은 틱에** (2026-12-26, 공식 클라에서 확인: `SpineAnimator.OnTick`·`AnimationState.Update`·`EventTimeline.Apply`, `BakeMuzzleController._CheckBakedEvent`): 클립은 늦은 틱마다 클라의 고정소수점 틱(143165440 ÷ 2³²초)만큼 나아가는데
+  그것이 1/30초보다 아주 조금 짧아, k번째 늦은 틱에는 k ÷ 30초에 못 미친다. 공식 골격의 OnAttack은 모두 온 프레임에 있어 어느 클립이나 그렇다. 배율로 두 프레임 사이에 온 사건은 그것을 지나는 첫 틱(올림)이다.
+  전에는 시작 + k였고, 자료가 소수 셋째 자리에서 위로 반올림한 시각(0.467·0.567초)만 k + 1이라 유닛마다 달랐다. 자료의 클립 길이와 사건은 이제 온 프레임으로 되살린 여섯 자리다(`build-data.mjs wholeFrames`: 온 프레임이 아니면 빌드가 멈춤).
+  - 앞의 기다림이 끝나는 차례에 시작하는 클립(시작 클립 뒤의 루프, 순차 묶음의 다음 능력)은 그 차례의 늦은 틱부터 나아간다. 유닛 틱에서 시전했으면 앞 기다림의 첫 차례가 시전한 프레임이라 사건이 두 시간의 합보다 한 프레임 이르다(포트브레이커 `SkyProjectile` 첫 발: 버프 능력 2 + 25프레임째 → 27).
+  - 기다림의 상한(`WaitForNextEvent(m_cachedDuration)`)이 사건보다 먼저 끝나면 그 끝에 친다(`ai.js timesOut`).
+  - 구현: 걸음 수는 `projectiles.js eventSteps` 한 곳. 키트가 스스로 세는 사건은 `battle.after(battle.eventWait(초, 앞 기다림), …, { coroutine: true, late: true })`이나 `skill.strikeWait()`, 채널은 `kits/shared/tier4.js channel`, 적은 `castStrikeAt`(온 프레임을 돌려준다 — 다시 `eventSteps`에 넣지 않는다).
+  - 재발 방지: `test/sim/coroutine-turn.test.js`(클라의 float 누적과 걸음 수, 휘두름, `eventTurns`), `test/sim/skill-strike.test.js`, `test/content/enemy-skill-strike.test.js`.
 - **그 프레임에 자기 틱 뒤로 걸린 기절·무장 해제는 타격을 막지 않는다**: 코루틴은 주인의 상태를 묻지 않고, 끊는 것은 주인의 다음 틱(상태 기계)이다. 쓰러지거나 모드가 바뀌면 코루틴이 지워져 치지 않는다. 적의 麻痹(마비)만 주문 때 묻는다.
 - **구현**: `server/sim/battle/hooks.js _runScheduled`가 한 차례를 두 자리에서 돈다. 코루틴 차례에서 시작했거나 사건을 기다린 것은 그 단계의 유닛 줄 뒤(`late`, `lifecycle.js step`), 유닛 틱에서 시작한 것은 다음 단계의 유닛 줄 앞 — 둘은 공식의 같은 차례다. 타격은 `ai.js awaitStrike`(`Swing.event`·`due`), 스킬은 `skills.js _stage`·`resumeCast`, 적 스킬은 `content/enemies/helpers.js afterCast`. 줄 앞의 코루틴이 만든 투사체와 밀기는 그 단계부터 움직인다(`bornStep`; `after`의 `coroutine`).
   키트의 보통 `battle.after`는 유닛 줄의 일(투사체의 수명 등)을 대신하는 것이 있어 투사체의 첫 차례를 전처럼 다음 단계로 둔다. 같은 프레임의 두 자리 사이에서는 시작 차례가 아니라 자리 차례다 [추정·엔진: 다른 유닛의 코루틴끼리 한 프레임 안의 앞뒤만 다르다].
@@ -2424,7 +2431,7 @@ upstream 버그 수정 커밋 중 우리에게도 있던 매치(상점·맹약·
   `_additionalTimes`, 능력 블랙보드에 `times`가 있으면 그것(추가 = max(0, times − 1); 버프가 그 값을 쓰는 포트브레이커 `uareap_s[assign_addition_cnt]` 3·
   가상적: 흑운 `enemy_acfort[reset_ammo]`의 SP). 첫 타는 능력이 기다리는 프레임(위 「효과가 나는 때」), 다음 타는 `_waitAttackEventForAllAttacks`면 클립의
   다음 `OnAttack`(`WaitWhileForFixedSeconds(CheckNotReceivedNext, m_cachedDuration)` — 프레임 × 시전 배율), 아니면 앞 타에서 `_triggerDelta`(블랙보드
-  `hit_interval`이 먼저) × `m_animScale`(= 시전 길이 ÷ 클립) 뒤. 시각은 온 프레임이다(`multiHitTimes`): 간격은 발마다 따로 짝수 반올림하고 적어도 하나(`stopSteps` — 0.25초는 8프레임, 셋째 발은 첫 발 +16), 클립 사건을 기다리는 발은 클립 시작부터 센 그 사건의 프레임. 자세를 찍는 `tools/assets/mount-poses.mjs`만 반올림 없는 클립 초를 받는다(`whole` false). 재발 방지: `test/content/enemy-multi-spell.test.js`. 자료: 스킬은 `skillCast`, 일반 공격은 `attackAnim`의 `times`·`delta`·`allEv`·`hits`
+  `hit_interval`이 먼저) × `m_animScale`(= 시전 길이 ÷ 클립) 뒤. 시각은 온 프레임이다(`multiHitTimes`): 간격은 발마다 따로 짝수 반올림하고 적어도 하나(`stopSteps` — 0.25초는 8프레임, 셋째 발은 첫 발 +16), 클립 사건을 기다리는 발은 클립 시작부터 세어 그 사건을 보는 차례(「전투 코루틴 차례」). 자세를 찍는 `tools/assets/mount-poses.mjs`만 반올림 없는 클립 초를 받는다(`whole` false). 재발 방지: `test/content/enemy-multi-spell.test.js`. 자료: 스킬은 `skillCast`, 일반 공격은 `attackAnim`의 `times`·`delta`·`allEv`·`hits`
   (`tools/local-extract/attack_timing.py ability`). 키트는 손 상수 없이 `content/enemies/helpers.js multiHitsAt`·`atMultiHits`(일반 공격은 `multiHitTimes`)로
   잰다 — 시전이 끊기면 남은 타는 없다. 바뀐 것: '총을 부수는 리드' `enemy_9020_actrpc` 十连击 열 발이 0.1초가 아니라 `Skill_c`의 `OnAttack`(0.5초 × 배율,
   공격 시간 4.5초면 약 0.32초) 간격, 가상적: 흑운 `FireWeapon`이 한꺼번에가 아니라 0.3초 × 배율 간격, 속사 석궁병 `enemy_1403_gunsho`·`_2`

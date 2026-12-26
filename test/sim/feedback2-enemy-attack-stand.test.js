@@ -63,9 +63,9 @@ test('data: every enemy with a real attack clip carries it as attackAnim (the cl
     // (a key the prefab's key table plays at another speed: the clip ÷ it, the strike frame ÷ its square — docs/rules/render.md
     // 「적 키 표의 재생 배율」, test/render/enemy-key-speed.test.js)
     const s = e.attackAnim.speed ?? 1, r3 = (x) => Math.round(x * 1000) / 1000;
-    assert.equal(e.attackAnim.dur, s === 1 ? sp.animations[clip] : r3(sp.animations[clip] / s), k);
+    assert.equal(r3(e.attackAnim.dur), r3(sp.animations[clip] / s), k);
     const h = sp.hits?.[clip];
-    if (Array.isArray(h) && h.length) assert.equal(e.attackAnim.hit, s === 1 ? h[0] : r3(h[0] / (s * s)), k);
+    if (Array.isArray(h) && h.length) assert.equal(r3(e.attackAnim.hit), r3(h[0] / (s * s)), k);
     assert.equal(e.attackMoves, undefined, `${k}: no enemy of the mode attacks on the move`);
   }
   assert.ok(n > 200, `${n} enemies`);
@@ -78,8 +78,8 @@ test('data: every enemy with a real attack clip carries it as attackAnim (the cl
   // the ranged attackers of the report; `max` = their attack ability's _maxAnimScale (tools/assets/local-attack-timing.json)
   // (`from`: where its shot leaves at that record's strike, test/sim/enemy-shot-ends.test.js)
   const timed = (r) => r && Object.fromEntries(Object.entries(r).filter(([f]) => f !== 'from').map(([f, v]) => [f, f === 'combat' ? timed(v) : v]));
-  assert.deepEqual(timed(enemies.enemy_1019_jshoot.attackAnim), { clip: 'Attack', dur: 1, hit: 0.533, max: 1, combat: { clip: 'Attack', dur: 1, hit: 0.533, max: 1.1 } });
-  assert.deepEqual(timed(enemies.enemy_1168_dumage.attackAnim), { clip: 'Attack', dur: 1.2, hit: 0.633, max: 1 });
+  assert.deepEqual(timed(enemies.enemy_1019_jshoot.attackAnim), { clip: 'Attack', dur: 1, hit: 0.533333, max: 1, combat: { clip: 'Attack', dur: 1, hit: 0.533333, max: 1.1 } });
+  assert.deepEqual(timed(enemies.enemy_1168_dumage.attackAnim), { clip: 'Attack', dur: 1.2, hit: 0.633333, max: 1 });
   // the timing fields follow the client's attack ability (the blocked one, Combat, for a melee enemy)
   const timing = readJson('tools/assets/local-attack-timing.json').enemies;
   let withTiming = 0;
@@ -161,7 +161,7 @@ test('no attack clip known: ATTACK_PAUSE after the strike and no wind-up stand; 
   h.runUntil(() => e.lastAttackAt >= 0, 2);
   assert.ok(Math.abs(e.lastAttackAt - (TICK + 0.5)) < TICK + 1e-6, `struck at the damage frame (${e.lastAttackAt.toFixed(3)})`);
   h.step();
-  assert.ok(Math.abs(e.atkStandUntil - (e.lastAttackAt + 2.5)) < 1e-6, 'stands the 2.5 s after the strike');
+  assert.ok(Math.abs(e.atkStandUntil - (e.lastAttackAt + 2.5 - TICK)) < 1e-6, 'stands to 3 s after the swing began: the strike came the frame after its 0.5 s');
   h.run(0.5);
   const x0 = e.x;
   h.b.applyStatus(e, 'stun', { duration: 0.5 });

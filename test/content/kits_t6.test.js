@@ -545,7 +545,7 @@ test('异客: S3 storm strikes 8 times over 4 s at the highest-HP enemy; 机理�
   const bb = u.def.skill.bb;
   assert.ok(h.runUntil(() => u.skill.activations > 0 && !u.skill._spell, 10));
   assert.ok(!h.eventsOf('fx').some((e) => e[1] === 'storm'), 'no storm as the cast starts');
-  assert.ok(near(u.skill.castTiming().strike, 0.267, 1e-6), 'Skill3 OnAttack');
+  assert.ok(near(u.skill.castTiming().strike, 0.266667, 1e-6), 'Skill3 OnAttack');
   h.run(u.skill.castTiming().strike + 0.1);   // the storm comes at the OnAttack frame of Skill_3 (the skin's Skill3)
   const storm = h.eventsOf('fx').find((e) => e[1] === 'storm');
   const big = enemyAt(h, 'enemy_dummy2');

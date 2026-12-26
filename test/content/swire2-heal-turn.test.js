@@ -139,13 +139,13 @@ function throwField({ coins = 1, enemy = false } = {}) {
 test('S2: the bomb stands on Skill_2\'s OnAttack frame, scaled to the attack interval; the turn costs one interval', () => {
   const { h, u, toThrow } = throwField({ enemy: true });
   const clip = u.def.attackAnim.signals.spawnToken;
-  assert.deepEqual([clip.dur, clip.hit], [1, 0.333]);
+  assert.deepEqual([clip.dur, clip.hit], [1, 0.333333]);
   toThrow();
   const from = h.b.time, iv = u.s.interval;
   assert.equal(traps(h).length, 0, 'not yet');
   assert.equal(u.mem.coins, 1);
   assert.ok(h.runUntil(() => traps(h).length > 0, 2));
-  assert.ok(Math.abs(h.b.time - from - clip.hit * iv / clip.dur) <= h.TICK + 1e-9, `${h.b.time - from}`);
+  assert.ok(Math.abs(h.b.time - from - clip.hit * iv / clip.dur - h.TICK) < 1e-4, `${h.b.time - from}`);
   assert.equal(u.mem.coins, 0);
   const swings = () => h.eventsOf('swing').filter((e) => e[1] === u.id).length, n = swings();
   assert.ok(h.runUntil(() => swings() > n, 3), 'then she attacks');

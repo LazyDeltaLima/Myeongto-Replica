@@ -340,7 +340,8 @@ export function appearStrike(battle, unit, { grid, amount = null, type = 'phys',
   // (selectable ground enemies: the range effects' rule, docs/rules/diy.md 체크리스트)
   const picked = enemiesOnKeys(battle, absoluteRangeKeys(grid || GRID_3X3, unit.tileR, unit.tileC, unit.dir, 0)).filter((e) => canTargetEnemy(unit, e, null));
   const seq = unit.deploySeq;
-  battle.after(Math.max(TICK, unit.skill ? unit.skill.castTiming().strike : 0), () => {
+  const { wait, opts } = unit.skill?.strikeWait() ?? { wait: 0, opts: {} };
+  battle.after(Math.max(TICK - 1e-9, wait), () => {
     if (!unit.alive || !unit.deployed || unit.deploySeq !== seq) return;
     const dmg = amount ? amount() : 0;
     let n = 0;
@@ -351,7 +352,7 @@ export function appearStrike(battle, unit, { grid, amount = null, type = 'phys',
       if (dmg > 0 && e.alive) battle.dealDamage(unit, e, { amount: dmg, type, isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
     }
     if (fx) battle.fx(fx, { x: unit.x, y: unit.y, id: unit.id, token: unit.defId, n });
-  }, { owner: unit });
+  }, { owner: unit, ...opts });
 }
 
 /**
@@ -803,8 +804,8 @@ function radiantSword(bb, raw, def) {
             for (let i = kaz ? 2 : 1; i > 0 && e.alive && amount > 0; i--) battle.dealDamage(unit, e, { amount, type: 'true', isSkill: true, canDodge: false, tags: ['summon', 'burst'] });
           }
         };
-        const wait = unit.skill?.cast ? unit.skill.castTiming().strike : 0;
-        if (wait > 0) battle.after(wait, strike, { owner: unit }); else strike();
+        const { wait, opts } = unit.skill?.strikeWait() ?? { wait: 0, opts: {} };
+        if (wait > 0) battle.after(wait, strike, { owner: unit, ...opts }); else strike();
       });
     },
   };
@@ -1454,7 +1455,7 @@ function champagne(bb, _raw, def) {
         const end = () => battle.retreat(unit, { reason: 'expired', permanent: true, dying: false });
         battle._ev(['swing', unit.id, strikeAt, 'none', 0, hit.id]);
         // (both strikes in the coroutine turn: the clip's OnAttack event, then `_triggerDelta` of whole frames)
-        battle.after(strikeAt - 1e-9, () => {
+        battle.after(battle.eventWait(strikeAt), () => {
           if (!live()) return;
           strike(battle, unit, hit, true);
           if (!twice) end();

@@ -20,7 +20,7 @@
 
 import { num, talentBb, traitBb, skillRec, up } from '../shared/tier1.js';
 import { hasPower } from '../shared/powers.js';
-import { resolveHit } from '../../../ai.js';
+import { laterSpell, resolveHit } from '../../../ai.js';
 import { BUFF_PRIO } from '../../../constants.js';
 /** @import { KitFns, KitChess } from '../shared/tier1.js' */
 /** @import { Unit } from '../../../units.js' */
@@ -31,8 +31,8 @@ const S1 = 'skchr_varkis_1';
 const S2 = 'skchr_varkis_2';
 const SHIELD = 'varkis_s2[shield_core]';
 const MINOS = 'minos';
-/** Skill's OnAttack frames (0.467, 0.5, 0.533) after the first, the clip at its own speed (s). */
-export const S1_STRIKES = Object.freeze([0.033, 0.067]);
+/** Skill's OnAttack frames (14, 15, 16) after the first, the clip at its own speed (s). */
+export const S1_STRIKES = Object.freeze([1 / 30, 2 / 30]);
 /** Skill_2_Begin's length (s): the engine waits it out before S2 starts (data `cast.begin`, skills.js beginTime). */
 export const S2_BEGIN = 0.333;
 /** @param {KitChess} chess @param {string} id */
@@ -46,12 +46,12 @@ export default {
     const moreStrikes = ({ battle, unit, target }) => {
       if (!target) return;
       const prof = { ...battle.effectiveProfile(unit), skillOnHit: null };
-      const attackId = battle._attackSeq, seq = unit.deploySeq;
+      const attackId = battle._attackSeq;
       for (const t of S1_STRIKES) {
-        battle.after(t, (b) => {
-          if (!target.alive || !unit.alive || !unit.deployed || unit.deploySeq !== seq || !unit.canAct) return;
+        laterSpell(battle, unit, t, (b) => {
+          if (!target.alive) return;
           resolveHit(b, unit, prof, target, { isSkill: true, index: 0, attackId }, target.x, target.y);
-        }, { owner: unit });
+        });
       }
     };
     /** @param {Unit} u */

@@ -58,9 +58,9 @@ function spaceBurst(battle, unit, rec) {
   if (!around.length) return;
   const loose = around.filter((e) => !e.blockedBy);
   const seq = unit.deploySeq;
-  const { strike, action } = /** @type {import('../../../skills.js').SkillRuntime} */ (unit.skill).castTiming();
+  const { strike, action, event } = /** @type {import('../../../skills.js').SkillRuntime} */ (unit.skill).castTiming();
   const frames = (/** @type {number} */ s) => Math.max(1, Math.round(s / TICK));
-  const hear = frames(strike), end = frames(action);
+  const hear = event ? battle.eventTurns(strike) : frames(strike), end = frames(action);
   const hit = () => {
     const there = (/** @type {Unit} */ e) => e.alive && !e.hidden;
     for (const e of loose) {

@@ -25,6 +25,7 @@
  * @typedef {{ defId?: string, name?: string }} Named
  */
 import { TICK, MAX_INTERNAL_ERRORS, MAX_HOOK_DEPTH, MAX_CHAIN_EMITS } from '../constants.js';
+import { eventSteps, stopSteps } from '../projectiles.js';
 
 let hookSeq = 0;
 
@@ -268,6 +269,19 @@ export class BattleHooks {
     this._fromLine = !late;
     try { sk.resumeCast(); } catch (err) { this._internalError('resumeCast', err); } finally { this._fromLine = false; }
   }
+
+  /**
+   * Steps from now to the coroutine turn that sees the event `sec` s into a clip which starts now (projectiles.js eventSteps), or as a
+   * wait of `lead` s that starts now is over (a begin clip, the ability before it in a sequence). The part of the turn run before this
+   * step's units is the turn of the step before, and so is the first turn a wait set outside the turn counts: one step less.
+   * @param {number} sec @param {number} [lead] @this {Battle}
+   */
+  eventTurns(sec, lead = 0) {
+    return eventSteps(sec) + (lead > 0 ? stopSteps(lead) - (this._inTurn ? 0 : 1) : this._fromLine ? -1 : 0);
+  }
+
+  /** eventTurns as the `seconds` of `after`, which takes `{ coroutine: true, late: true }` with it. @param {number} sec @param {number} [lead] @this {Battle} */
+  eventWait(sec, lead = 0) { return Math.max(0, this.eventTurns(sec, lead) * TICK - 1e-9); }
 
   /**
    * The step whose units' line what is made now came after (a projectile, a push): this one, or the one before for what a

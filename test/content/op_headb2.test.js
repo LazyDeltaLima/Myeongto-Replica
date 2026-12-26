@@ -290,7 +290,7 @@ test('S3 无可抵挡 (MANUAL, data CUSTOM_RANGE): five hammers on the Skill_3 c
     const atkK = (k) => u.base.atk * (1 + sk.bb.atk_base + 0.36 + sk.bb.atk_step * (k - 1));
     const mh = dmgOn(h, main, (c) => c.t >= t0 && hammerHit(c));
     assert.equal(mh.length, 5, `T${tier}: five hammers on the target ahead`);
-    mh.forEach((c, i) => { approx(c.t - t0, HAMMER_T[i], `T${tier}: hammer ${i + 1} at ${HAMMER_T[i].toFixed(3)} s`, 0.02); approx(c.amount, atkK(i + 1) * sk.bb.atk_scale, `T${tier}: hammer ${i + 1} ${sk.bb.atk_scale * 100} %`); });
+    mh.forEach((c, i) => { approx(c.t - t0, HAMMER_T[i] + 1 / 30, `T${tier}: hammer ${i + 1} the frame after ${HAMMER_T[i].toFixed(3)} s`); approx(c.amount, atkK(i + 1) * sk.bb.atk_scale, `T${tier}: hammer ${i + 1} ${sk.bb.atk_scale * 100} %`); });
     const sh = dmgOn(h, side, (c) => c.t >= t0 && hammerHit(c));
     assert.equal(sh.length, 5, `T${tier}: the splash within 1.5`);
     // the share: the trait's attack@atk_scale_2 (UnitDataFlowConfig → the skill's atk_scale_2) × atk_scale (docs/rules/diy.md 지마 S3)
@@ -306,7 +306,7 @@ test('S3 无可抵挡 (MANUAL, data CUSTOM_RANGE): five hammers on the Skill_3 c
     const first = dmgOn(h, under[0], (c) => c.t >= t0 && highland(c));
     first.forEach((c, i) => approx(c.amount, atkK(i + 1) * 0.27 * 3.5, `T${tier}: 高台 ×3.5 at hammer ${i + 1}`));
     const last = dmgOn(h, under[3], (c) => c.t >= t0 && highland(c));
-    approx(last[0].t - (t0 + HAMMER_T[3]), 0.1 + 3 * 0.125, `T${tier}: 0.1 s, then three spread steps of 0.125 s after the 4th hammer`, 0.03);
+    approx(last[0].t - (t0 + HAMMER_T[3] + 1 / 30), (3 + 3 * 4) / 30, `T${tier}: 0.1 s, then three spread steps of 0.125 s (4 frames each) after the 4th hammer`);
     const binds = h.hooksOf('statusApplied').filter((s) => s.target === under[0] && s.status === 'bind' && s.t >= t0);
     assert.ok(binds.length === 5 && binds.every((s) => Math.abs(s.duration - sk.bb.unmovable) < 1e-9), `T${tier}: 束缚 ${sk.bb.unmovable} s (${binds.length})`);
     assert.equal(h.hooksOf('statusApplied').filter((s) => s.target === under[0] && s.status === 'sluggish' && s.t >= t0).length, 0, `T${tier}: no 停顿 in the skill`);

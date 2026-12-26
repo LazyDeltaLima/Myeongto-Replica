@@ -124,7 +124,7 @@ function blkkgt(bb, chess, def) {
           const t = reason === 'duration' && skill.cast?.dur > 0 ? skill.castTiming() : null;
           if (!t || !(t.strike > 0)) { strike(); return; }
           const seq = unit.deploySeq;
-          battle.after(t.event ? t.strike - 1e-9 : stopSteps(t.strike) * TICK, () => {
+          battle.after(t.event ? battle.eventWait(t.strike) : stopSteps(t.strike) * TICK, () => {
             if (unit.alive && unit.deploySeq === seq && /** @type {number} */ (unit.skillStateUntil) > battle.time - 1e-9) strike();
           }, { owner: unit, coroutine: true, ...(t.event ? { late: true } : null) });
         },

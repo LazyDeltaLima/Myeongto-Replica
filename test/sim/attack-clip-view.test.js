@@ -80,10 +80,12 @@ test('a skill\'s attack is timed from the clip the view plays', () => {
  * Whether the sim's attack record `rec` times clip `clip` of model entry `e` (OnAttack `hit`): its `dur` / `hit` are the clip's,
  * or with a key-table `speed` the clip ÷ it and the frame ÷ its square (build-data opAttackAnim; 수르트 S3, 스즈란 S2).
  */
+/** The manifest's three decimals and the data's six are the same frame. */
+const near3 = (/** @type {number | null} */ x, /** @type {number | null} */ y) => (x == null || y == null ? x === y : Math.abs(x - y) < 6e-4);
 function sameClock(e, clip, hit, rec) {
   const s = rec.speed > 0 ? rec.speed : 1;
-  if (s === 1) return e.animations[clip] === rec.dur && hit === (rec.hit ?? null);
-  const close = (x, y) => (x == null || y == null ? x === y : Math.abs(x - y) < 1e-6);
+  if (s === 1) return near3(e.animations[clip], rec.dur) && near3(hit, rec.hit ?? null);
+  const close = (x, y) => (x == null || y == null ? x === y : Math.abs(x - y) < 1.2e-3);
   return close(e.animations[clip], rec.dur * s) && close(hit, rec.hit == null ? null : rec.hit * s * s);
 }
 
@@ -222,7 +224,7 @@ test('every operator skin\'s attack: the clip its view plays has the strike the 
       const bad = compare(label, e, v, sim);
       if (!bad) return null;
       const role = v._attackClip(), clip = role && v._loopOf(role);
-      const sameStrike = clip && Object.hasOwn(e.animations, clip) && (e.hits?.[clip]?.[0] ?? null) === (sim.hit ?? null);
+      const sameStrike = clip && Object.hasOwn(e.animations, clip) && near3(e.hits?.[clip]?.[0] ?? null, sim.hit ?? null);
       if (sameStrike && SKIN_CLIP_LENGTH[`${key} ${label}`]) { excused.add(`${key} ${label}`); return null; }
       return `${key} ${bad}`;
     });
@@ -237,13 +239,13 @@ test('every operator skin\'s attack: the clip its view plays has the strike the 
 test('three attacks the sweep found timed from another child or mode, by what their prefabs name', () => {
   const chess = read('data/chess.json');
   const ulpia = chess.chess_char_5_05_a.attackAnim.skills[2];
-  assert.deepEqual([ulpia.clip, ulpia.dur, ulpia.hit], ['Skill_3_Loop', 2.5, 0.633], '울피아누스 S3: S3_Respawn_A, his redeploy after the anchor; `S3` only casts');
+  assert.deepEqual([ulpia.clip, ulpia.dur, ulpia.hit], ['Skill_3_Loop', 2.5, 0.633333], '울피아누스 S3: S3_Respawn_A, his redeploy after the anchor; `S3` only casts');
   const branch = chess.chess_char_2_17_a.attackAnim.skills[1];
-  assert.deepEqual([branch.clip, branch.dur, branch.hit, branch.sel], ['Skill_2_Loop', 1.533, 0.8, 1], '베토치키 S2: `AbilityName`, not `FirstAttack` on branch_s_2[first]');
+  assert.deepEqual([branch.clip, branch.dur, branch.hit, branch.sel], ['Skill_2_Loop', 1.533333, 0.8, 1], '베토치키 S2: `AbilityName`, not `FirstAttack` on branch_s_2[first]');
   const ash = chess.chess_char_2_18_a.attackAnim.base;
-  assert.deepEqual([ash.clip, ash.dur, ash.hit, ash.ranged.clip, ash.ranged.dur, ash.ranged.hit], ['Attack02', 1.467, 0.7, 'Attack01', 1.167, 0.533], '애쉬락: MeleeAttack, RangedAttack');
+  assert.deepEqual([ash.clip, ash.dur, ash.hit, ash.ranged.clip, ash.ranged.dur, ash.ranged.hit], ['Attack02', 1.466667, 0.7, 'Attack01', 1.166667, 0.533333], '애쉬락: MeleeAttack, RangedAttack');
   const horn = chess.chess_char_5_08_a.attackAnim.base;
-  assert.deepEqual([horn.clip, horn.dur, horn.ranged.clip, horn.ranged.dur], ['Attack_A', 1.067, 'Attack_B', 1.2], '혼');
+  assert.deepEqual([horn.clip, horn.dur, horn.ranged.clip, horn.ranged.dur], ['Attack_A', 1.066667, 'Attack_B', 1.2], '혼');
 });
 
 test('a 要塞 in a battle: its strike is the ranged clip\'s out of a block, the melee clip\'s in one', () => {
@@ -351,7 +353,7 @@ test('薇薇安娜 S1 in a battle: both charges stored turn the 蓄力 form on, 
 test('a skill that moves its owner to another mode is timed from that mode', () => {
   assert.ok(Object.values(SKILL_SUB_MODES).some((x) => x.teleport));
   const clip = (c, i) => units[c].attackAnim.skills[i];
-  assert.deepEqual([clip('char_4179_monstr', 2).clip, clip('char_4179_monstr', 2).dur, clip('char_4179_monstr', 2).hit], ['Skill_3_Loop', 1.5, 0.667]);
+  assert.deepEqual([clip('char_4179_monstr', 2).clip, clip('char_4179_monstr', 2).dur, clip('char_4179_monstr', 2).hit], ['Skill_3_Loop', 1.5, 0.666667]);
   assert.equal(clip('char_4037_demetr', 2).clip, 'Skill_3_Loop_A');
 });
 
