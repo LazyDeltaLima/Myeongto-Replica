@@ -59,15 +59,19 @@ function manifoldMode(t, running) {
 
 /**
  * 流形 copy (token talent "复制目标90%的生命值、攻击力、防御力、法抗，以及阻挡数、攻击间隔、攻击范围、初始伤害类型（不攻击、
- * 治疗类型则不继承）"): scale × HP/ATK/DEF/RES, block count, BAT/ASPD, range and damage type. The attack itself stays the
+ * 治疗类型则不继承）"): scale × HP/ATK/DEF (the base attributes as rewritten
+ * before the battle, in the place of the token's own: Unit `baseCopied`) / RES, block count, BAT/ASPD, range and damage type. The attack itself stays the
  * token's single-target attack (melee or ranged after the copied position) — splash/chain/multi-hit shapes are not
  * listed and not copied. `ranged` (近/远程位) decides the special trait (steal / split).
  * @param {Battle} battle @param {Unit} t @param {Unit} src @param {number} scale @param {boolean} ranged
  */
 function copyInto(battle, t, src, scale, ranged) {
-  const sb = src.base, b = t.base;
-  b.maxHp = Math.max(1, num(sb.maxHp, b.maxHp) * scale);
-  for (const k of ['atk', 'def', 'res']) if (Number.isFinite(sb[k])) b[k] = sb[k] * scale;
+  const sb = src.base, ss = src.s, b = t.base;
+  b.maxHp = Math.max(1, ss.baseMaxHp * scale);
+  b.atk = ss.baseAtk * scale;
+  b.def = ss.baseDef * scale;
+  if (Number.isFinite(sb.res)) b.res = sb.res * scale;
+  t.baseCopied = true;
   for (const k of ['blockCnt', 'bat', 'aspd']) if (Number.isFinite(sb[k])) b[k] = sb[k];
   if (Array.isArray(src.rangeGrid) && src.rangeGrid.length) t.rangeGrid = src.rangeGrid;
   const sp = src.profile || {};

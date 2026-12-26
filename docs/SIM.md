@@ -636,7 +636,7 @@ elementalTakenMul (元素脆弱: 元素伤害), healingDealtMul, healingTakenMul
 hpRegen, shield, flags{…}`.
 
 Aggregation: `ATK/DEF/maxHp = (base + Σflat) × (1 + Σpct) × Πmul`, for ATK and DEF with the 最终加算 `ΣatkFinal` / `ΣdefFinal`
-after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF alike), `base` being the base attribute × `ΠatkBaseMul` / `ΠdefBaseMul` / `ΠhpBaseMul` (its rewrite before the battle: "Which bucket" below; `s.baseAtk` / `s.baseDef` / `s.baseMaxHp`); `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
+after the percentages: `ATK = ((base + ΣatkFlat) × (1 + ΣatkPct) + ΣatkFinal) × ΠatkMul` (DEF alike), `base` being the base attribute × the 练度 `cultMul`, the char_attribute_mul 特质 and `ΠatkBaseMul` / `ΠdefBaseMul` / `ΠhpBaseMul` (its rewrite before the battle: "Which bucket" below; `s.baseAtk` / `s.baseDef` / `s.baseMaxHp`); `res = clamp((base + ΣresFlat) × ΠresMul, 0, 100)`;
 `hpRegen = (base + ΣhpRegen + ΣhpRegenRatio × maxHp) × (1 + ΣhpRegenPct)`;
 `aspd = clamp(base + Σaspd, 20, 600)` (floor 20: PRTS 数值范围 ATTACK_SPEED 默认下限; user playtest #6); `interval = bat × (1 + ΣbatPct) × 100 / aspd`; `moveSpeed = (base + ΣmoveFlat) × ΠmoveMul`, floored at 0.1 for a unit that walks (base > 0) and is not held by a `noMove` state (PRTS 数值范围 MOVE_SPEED; docs/rules/sim.md 「이동 속도 하한 0.1」);
 tiles/s = `moveSpeed × MOVE_SCALE (0.5)`. A maxHp change keeps the HP ratio. Elite stats (module included) come from data.
@@ -659,12 +659,14 @@ ATK / DEF / max HP bonus of the 卫戍 systems — 盟约, 策略 (bands), 装�
 卫戍协议：盟约 下半/PRTS盟约记录 "盟约效果，策略效果，装备效果提供的属性加成均为直接乘算"). Content builds those with
 `content/support directMods({ atk, def, hp })` (constants.js `DIRECT_BONUS_STACKING` 'add'; 'multiply' = the v2.5
 per-source ×(1 + x), which compounded with layers: user report after playtest #6). `Πmul` is for 最终乘算 / "提升至X%"
-effects (炎佑 ×1.5 at 9 炎, 虚弱, 停顿 …), the char_attribute_mul 特质 ("攻击力和生命值+20%", a rune on the base
-attributes) and the unit's 练度 `cultMul` (自持有, the same char_attribute_mul key, 0.2.2: ATK / DEF / max HP of the owned
-operator's tier, §12). `atkBaseMul` / `defBaseMul` / `hpBaseMul` are the base attribute rewritten before the battle — the 临界
-relics on an operator's own numbers (集成战略 writes them into the character's data: docs/rules/sim.md 「임계의 유물」): they
+effects (炎佑 ×1.5 at 9 炎, 虚弱, 停顿 …). `atkBaseMul` / `defBaseMul` / `hpBaseMul` are the base attribute rewritten before the
+battle: first the mode's char_attribute_mul, each factor written back as an integer, half to even (shared/potential.js
+`runeMul`) — the unit's 练度 `cultMul` (自持有, 0.2.2: ATK / DEF / max HP of the owned operator's tier, §12), then the 特质
+"攻击力和生命值+20%" (a buff with `rune: true`; `aggregateMods` hands these out as `runes`, not in the product;
+docs/rules/sim.md 「특질과 보유 등급의 배율은 기본 능력치를 고쳐 쓴다」) —, then the 临界 relics on an operator's own numbers
+(集成战略 writes them into the character's data: 「임계의 유물」). They
 scale the base alone, never what the battle adds as a fixed amount (`*Flat`, `*Final`), and content that reads a unit's base
-ATK / DEF / max HP reads `s.baseAtk` / `s.baseDef` / `s.baseMaxHp` (阿戈尔's devour). `atkFinal` is the **最终加算** (PRTS `A_f = F_t[(A + D_p)(1 + D_t) + F_p]`: added after the 直接乘算, inside
+ATK / DEF / max HP reads `s.baseAtk` / `s.baseDef` / `s.baseMaxHp` (阿戈尔's devour, a 流形's copy — which replaces the token's own base, so no factor of its own applies after it: `unit.baseCopied`). `atkFinal` is the **最终加算** (PRTS `A_f = F_t[(A + D_p)(1 + D_t) + F_p]`: added after the 直接乘算, inside
 the 最终乘算): 阿戈尔's devoured base ATK ("基础攻击力（最终加算）", DESIGN §24.7) — a skill's ATK +% does not scale it.
 Damage multipliers (`dmgDealtMul`, "伤害提升至X%"; `*TakenMul`, 脆弱 / "受到的伤害+X%") multiply each other
 (PRTS 游戏数据基础 "同种倍率间叠乘"), same-named statuses keep the strongest — catalogue statuses (§3) and the content
@@ -1728,7 +1730,7 @@ chess id to the stand-in.
 PlayerState.battleInput states both for every owned operator, bots the defaults 6 / 3): `potential` (1–6) → the def of
 `getChess(chessId, { …, potential })`; `cultivate` (0–3) → `unit.cultivate` and `unit.cultMul` = `data.cultivateMul(n)`,
 the effects.json CHAR_MAP `aceffect_char_<n+1>` `char_attribute_mul` (×ATK / ×DEF / ×max HP: 1 / 1.05·1.05·1 / 1.1·1.05·1.05
-/ 1.1 each), a multiplier of its own in the Πmul of §2 (never summed with the 直接乘算 percentages: PRTS 盟约记录
+/ 1.1 each), a factor of the base attribute (§2 "Which bucket"; never summed with the 直接乘算 percentages: PRTS 盟约记录
 「…与自持有干员的属性加成独立」); a stand-in or a prototype 自选 def never takes it, summons neither [ASSUMED: the official
 buff names the operator]. spec.js keeps each only when well-formed (never on a stand-in or a summon); absent = full
 potential and no 练度 (a raw unit: tests, tools). `unitStatsEntry` counts the 练度 in the unit's own numbers (`base`), as

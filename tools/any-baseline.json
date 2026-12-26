@@ -98,7 +98,7 @@
  "server/local-rooms.js": 2,
  "server/local-stats.js": 2,
  "server/match/board.js": 2,
- "server/match/bondsMeta.js": 13,
+ "server/match/bondsMeta.js": 11,
  "server/match/borrow.js": 4,
  "server/match/bossPath.js": 7,
  "server/match/botEmotes.js": 1,

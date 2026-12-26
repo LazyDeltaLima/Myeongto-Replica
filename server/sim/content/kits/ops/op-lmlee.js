@@ -115,7 +115,7 @@ function burstMark(battle, unit, m, b2) {
   battle.addProjectile({
     from: { x: t.x, y: t.y }, target: t, speed: 1e9, visual: 'none', source: unit, hitDead: true,
     onHit: (/** @type {{ x: number, y: number }} */ c) => {
-      const atk = up(unit) ? unit.s.atk : Math.max(0, unit.s.baseAtk * (unit.cultMul?.atk ?? 1));
+      const atk = up(unit) ? unit.s.atk : Math.max(0, unit.s.baseAtk);
       const amount = atk * (num(b2.default_atk_scale) + n * num(b2.factor_atk_scale));
       battle.fx('explode', { x: c.x, y: c.y, r: MARK_RADIUS, id: unit.id, dmgType: 'arts', skill: 'lmlee_2', n, k: 'lmlee:s2burst' }); // projectile_chr_lmlee_s2 `_effectsWhenReached`
       if (!(amount > 0)) return;

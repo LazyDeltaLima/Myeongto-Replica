@@ -20,8 +20,8 @@
 //
 // 练度 (cultivate 0–3, activity_table autoChessData.cultivateEffectList): the effects.json CHAR_MAP records
 // aceffect_char_1 … 4 — 未精英化 / 精英阶段1 / 精英阶段2 / 精英阶段2-60级 — whose `char_attribute_mul` buff multiplies ATK /
-// DEF / max HP (×1 / ×1.05 ATK, DEF / ×1.1 ATK, ×1.05 DEF, HP / ×1.1 all three): a multiplier of its own (the sim's Πmul),
-// never summed with the 直接乘算 bonuses (PRTS 盟约记录 「…均为直接乘算，与自持有干员的属性加成独立」). Only an owned operator
+// DEF / max HP (×1 / ×1.05 ATK, DEF / ×1.1 ATK, ×1.05 DEF, HP / ×1.1 all three): the base attribute rewritten before the
+// battle (`runeMul`; docs/rules/sim.md 「특질과 보유 등급의 배율은 기본 능력치를 고쳐 쓴다」), never summed with the 直接乘算 bonuses (PRTS 盟约记录 「…均为直接乘算，与自持有干员的属性加成独立」). Only an owned operator
 // of the same name has it — initial, elite and 自选 forms alike; a 补位 stand-in and a prototype 自选 pick have neither
 // potential nor 练度 (`cultivationOf`).
 
@@ -187,16 +187,26 @@ export function cultivateMul(effects, cultivate) {
 }
 
 /**
+ * A base attribute (ATK / DEF / max HP) after one `char_attribute_mul` factor: the official client writes the product back
+ * into the character's data before the battle, as an integer (half to even), once per factor.
+ * @param {number} value @param {number} factor @returns {number}
+ */
+export function runeMul(value, factor) {
+  const p = Math.fround(value * Math.fround(factor)), lo = Math.floor(p), d = p - lo;
+  return d > 0.5 || (d === 0.5 && lo % 2 !== 0) ? lo + 1 : lo;
+}
+
+/**
  * Stats with a 练度 multiplier applied to ATK / DEF / max HP (what the unit's own numbers read: the detail card, the
- * 干员调配 局内数值). The sim keeps the multiplier on the unit (units.js Πmul): these are the same products.
+ * 干员调配 局内数值). The sim keeps the multiplier on the unit (units.js _recalc): these are the same products.
  * @param {any} stats @param {{ atk: number, def: number, hp: number } | null} mul
  */
 export function cultivatedStats(stats, mul) {
   if (!isObj(stats) || !mul) return stats;
   const out = { ...stats };
-  if (typeof out.atk === 'number') out.atk *= mul.atk;
-  if (typeof out.def === 'number') out.def *= mul.def;
-  if (typeof out.maxHp === 'number') out.maxHp *= mul.hp;
+  if (typeof out.atk === 'number') out.atk = runeMul(out.atk, mul.atk);
+  if (typeof out.def === 'number') out.def = runeMul(out.def, mul.def);
+  if (typeof out.maxHp === 'number') out.maxHp = runeMul(out.maxHp, mul.hp);
   return out;
 }
 

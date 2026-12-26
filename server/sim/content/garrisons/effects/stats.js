@@ -20,14 +20,15 @@ export const EP_BURST = Object.freeze({ WATER: 'erosion', FIRE: 'burn', NEURAL: 
 
 /** Installers of the fixed stat 特质 by effect key: (battle, instances of the key). @type {Record<string, Installer>} */
 export const STAT_INSTALLERS = {
+  // char_attribute_mul: the chess's base attributes rewritten before the battle (units.js _recalc `rune`)
   GAIN_BUFF(battle, list) {
     for (const it of list) {
       /** @type {Record<string, number>} */
       const mods = {};
-      if (S.num(it.bb.atk, 0) > 0) mods.atkMul = S.num(it.bb.atk);
-      if (S.num(it.bb.max_hp, 0) > 0) mods.hpMul = S.num(it.bb.max_hp);
-      if (S.num(it.bb.def, 0) > 0) mods.defMul = S.num(it.bb.def);
-      S.passiveBuff(battle, it.unit, it.buffKey, mods);
+      if (S.num(it.bb.atk, 0) > 0) mods.atkBaseMul = S.num(it.bb.atk);
+      if (S.num(it.bb.max_hp, 0) > 0) mods.hpBaseMul = S.num(it.bb.max_hp);
+      if (S.num(it.bb.def, 0) > 0) mods.defBaseMul = S.num(it.bb.def);
+      S.passiveBuff(battle, it.unit, it.buffKey, mods, { rune: true });
     }
   },
 

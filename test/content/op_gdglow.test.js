@@ -334,7 +334,7 @@ test('信标的愤怒\'s blast lands 11 ticks after the roll (its projectile sto
   assert.ok(hit.every((c) => c.target === late), 'the spot is where the target stood: the newcomer within 1.0, not the target that walked off');
   const tb = talentOf(6, true, FY, 0).bb;
   for (const c of hit) {
-    approx(c.amount, u.base.atk * (u.cultMul?.atk ?? 1) * tb['attack@atk_scale_2'], 'her ATK without buffs once she left');
+    approx(c.amount, u.s.baseAtk * tb['attack@atk_scale_2'], 'her ATK without buffs once she left');
     assert.ok(c.amount < buffed * tb['attack@atk_scale_2'], 'not the S3 ATK');
   }
   assert.ok(h.hooksOf('statusApplied').some((c) => c.source === u && c.status === 'sluggish' && c.target === late), 'S3\'s 停顿 as it lands');

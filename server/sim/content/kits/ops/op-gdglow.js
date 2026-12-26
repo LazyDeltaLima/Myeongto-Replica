@@ -184,7 +184,7 @@ export default {
         k: [[s3 ? 'gdglow:boom3' : 'gdglow:boom12', BLAST_LAND]] }); // its STOP (_s3_boom / _s12_boom)
       battle.after(BLAST_LAND, () => {
         // her ATK as it lands; gone from the field, without her buffs (her finish cleared them — as 老鲤's S2 burst, op-lmlee.js)
-        const atk = unit.alive ? unit.s.atk : Math.max(0, unit.s.baseAtk * (unit.cultMul?.atk ?? 1));
+        const atk = unit.alive ? unit.s.atk : Math.max(0, unit.s.baseAtk);
         for (const e of battle.foesInRadius(x, y, radius, true)) {
           if (!e.alive) continue;
           if (sluggish > 0) battle.applyStatus(e, 'sluggish', { duration: sluggish, source: unit });   // (the same ability's `_activeBuffs`)

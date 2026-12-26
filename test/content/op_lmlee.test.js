@@ -355,7 +355,7 @@ test('S2 驱凶辟邪 bursts early: at the hit cap, when the target is knocked o
       h.step(2);   // (the spell's frame, then its ability `RunePaper`'s)
       h.b.addBuff(u, { key: 'test:atk', mods: { atkPct: 1 }, duration: 99 });   // a buff his finish clears before the burst's hit
       h.step();
-      const bare = u.base.atk * (u.cultMul?.atk ?? 1);
+      const bare = u.s.baseAtk;
       assert.ok(u.s.atk > bare * 1.5, 'the buff counts while he stands');
       assert.ok(t.blockedBy !== u, 'he does not block the marked enemy');
       if (how === 'killed') h.b.dealDamage(t, u, { amount: 1e8, type: 'true' });

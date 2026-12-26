@@ -199,7 +199,7 @@ export class BattlePlayers {
     const u = this._makeAlly(ps, def, 'op', r, c, { uid: inp.uid, dir, skin: typeof inp.skin === 'string' ? inp.skin : null });
     u.items = [...(inp.items ?? [])];
     u.carry = inp.carryState ?? null;
-    // 练度 (自持有, 0.2.2): the owned operator's ×ATK / ×DEF / ×max HP (units.js Πmul) — never a 补位 stand-in's nor a
+    // 练度 (自持有, 0.2.2): the owned operator's ×ATK / ×DEF / ×max HP of the base attribute (units.js _recalc) — never a 补位 stand-in's nor a
     // prototype 自选 pick's (another character than the one the player owns)
     if (isCultivate(inp.cultivate) && !def.standInFor && !def.raw?.diyProto) {
       const mul = typeof this.data.cultivateMul === 'function' ? this.data.cultivateMul(inp.cultivate) : null;

@@ -40,7 +40,10 @@ export const ADD_KEYS = Object.freeze([
   // 阻挡半径倍率 (PRTS 数值范围 BLOCK_RADIUS_SCALE, default 1): the air-block radius 0.8944 × (1 + Σ) — Battle._searchBlockees
   'blockRadiusScale',
 ]);
-/** Multiplicative mod keys (product; ^ stacks). `atkBaseMul` / `defBaseMul` / `hpBaseMul` scale the base attribute alone (units.js _recalc). */
+/**
+ * Multiplicative mod keys (product; ^ stacks). `atkBaseMul` / `defBaseMul` / `hpBaseMul` scale the base attribute alone
+ * (units.js _recalc); those of a `rune` buff are no part of the product (aggregateMods `runes`).
+ */
 export const MUL_KEYS = Object.freeze([
   'atkBaseMul', 'defBaseMul', 'hpBaseMul',
   'atkMul', 'defMul', 'hpMul', 'resMul', 'moveMul', 'dmgDealtMul', 'dmgTakenMul', 'physTakenMul', 'artsTakenMul',
@@ -254,6 +257,8 @@ export function makeBuff(b) {
     // `group` only the highest `groupPrio`'s mods count (aggregateMods); null = a buff of its own
     group: b.group ?? null,
     groupPrio: Number(b.groupPrio ?? 0) || 0,
+    // its `*BaseMul` mods (it has no others) are the mode's char_attribute_mul: rounded one by one (units.js _recalc)
+    rune: !!b.rune,
     k: b.k ?? null,   // the sounds it starts with (damage.js SoundKeys): the 'status' event's 7th field
     data: b.data ?? {},
     seq: ++buffSeq,
@@ -262,8 +267,8 @@ export function makeBuff(b) {
 
 /**
  * Compute aggregated modifiers of a buff list. Returns `{ add: {k: sum}, mul: {k: product}, flags: {k: bool}, shield,
- * permRangeExtend }` — permRangeExtend = the rangeExtend of persistent never-expiring buffs (talents, modules: part of
- * the initial range, Battle._refreshRange). Of the buffs of one override group (`group`) only the highest `groupPrio`'s mods
+ * permRangeExtend, runes }` — permRangeExtend = the rangeExtend of persistent never-expiring buffs (talents, modules: part of
+ * the initial range, Battle._refreshRange); runes = the mods of the `rune` buffs in their order, left out of `mul` (null: none). Of the buffs of one override group (`group`) only the highest `groupPrio`'s mods
  * count, the first of equals; their flags and shields stay.
  * @param {ReadonlyArray<Record<string, any>>} buffs any: the buff records as makeBuff infers them (see there)
  */
@@ -273,6 +278,8 @@ export function aggregateMods(buffs) {
   const flags = Object.create(null);
   let shield = 0;
   let permRangeExtend = 0;
+  /** @type {Array<Record<string, number>> | null} */
+  let runes = null;
   // dodge sources are independent rolls: total = 1 − Π(1 − p)^stacks (one single source keeps its exact value)
   /** @type {Record<string, { n: number, p: number, miss: number } | null>} */
   const dodge = { dodgePhys: null, dodgeArts: null };
@@ -286,7 +293,8 @@ export function aggregateMods(buffs) {
     const b = buffs[i];
     const st = b.stacks;
     const m = b.mods;
-    if (m && (!b.group || tops?.[b.group] === b)) {
+    if (m && b.rune) (runes ??= []).push(m);
+    else if (m && (!b.group || tops?.[b.group] === b)) {
       for (const k in m) {
         const v = m[k];
         if (typeof v !== 'number' || !Number.isFinite(v)) continue;
@@ -310,5 +318,5 @@ export function aggregateMods(buffs) {
     const d = dodge[k];
     if (d) add[k] = (add[k] ?? 0) + (d.n === 1 ? d.p : 1 - d.miss);
   }
-  return { add, mul, flags, shield, permRangeExtend };
+  return { add, mul, flags, shield, permRangeExtend, runes };
 }

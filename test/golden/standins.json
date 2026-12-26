@@ -264,12 +264,12 @@
       "bossHpLeft": null,
       "rngDraws": 131,
       "errors": {"count":0,"kinds":[]},
-      "players": {"p1":{"killed":2,"total":101,"perfect":false,"leaks":99,"leaksUncounted":0,"coins":0,"dmg":235362,"bossDmg":0,"heal":1694,"deaths":22,"layerGains":{}}},
+      "players": {"p1":{"killed":2,"total":101,"perfect":false,"leaks":99,"leaksUncounted":0,"coins":0,"dmg":235357,"bossDmg":0,"heal":1694,"deaths":22,"layerGains":{}}},
       "units": [
         ["p1",1,"op","chess_char_6_17_a",2,null,0,0,267,0,9263,7339,0,21,1],
         ["p1",2,"op","chess_char_6_13_a",2,null,0,0,292,1,33257,9232,0,60,0],
         ["p1",3,"op","chess_char_6_19_a",2,null,1154,1,300,0,28388,9232,0,55,0],
-        ["p1",4,"op","chess_char_6_12_a",2,null,0,0,7,0,21435,1646,0,11,1],
+        ["p1",4,"op","chess_char_6_12_a",2,null,0,0,7,0,21431,1646,0,11,1],
         ["p1",5,"op","chess_char_6_15_a",2,null,1899.04,1,293,1,85915,3031,0,98,2],
         ["p1",6,"op","chess_char_6_18_a",2,null,1372,1,127,0,57104,1372,0,35,1],
         ["p1",7,"op","chess_char_6_20_a",2,null,1224,1,4,0,0,1694,1694,11,0],
@@ -278,7 +278,7 @@
         ["-","~3","device","trap_1105_accrate",null,null,100,1,3,0,0,0,0,0,null]
       ],
       "enemies": {
-        "enemy_10122_uacann_2": [1,0,1,5798,998],
+        "enemy_10122_uacann_2": [1,0,1,5797,998],
         "enemy_10124_uashld_2": [1,0,1,0,0],
         "enemy_10127_rkmbst_2": [1,0,1,1154,887],
         "enemy_10138_xdsnow": [1,0,1,0,1276],
@@ -286,14 +286,14 @@
         "enemy_10144_xdelk_2": [1,0,1,0,0],
         "enemy_10156_mncrer": [1,0,1,0,0],
         "enemy_10159_mntrjn": [1,0,1,0,972],
-        "enemy_1267_nhpbr_2": [36,2,34,10310,110493],
-        "enemy_1270_nhstlk_2": [27,0,27,1154,35315],
-        "enemy_9006_actoxi": [30,0,30,14209,85422]
+        "enemy_1267_nhpbr_2": [36,2,34,10310,110491],
+        "enemy_1270_nhstlk_2": [27,0,27,1154,35313],
+        "enemy_9006_actoxi": [30,0,30,14209,85421]
       },
       "hooks": [1,132,6127,365,365,579,579,11,24,125,5,20,0,8173,1859,40,101,99,1,24,0,0,0],
       "events": {"atk":372,"castHit":1,"deploy":28,"die":26,"dmg":513,"engage":6,"face":12,"fx":254,"heal":11,"hide":10,"leak":99,"skill":43,"spawn":111,"status":464,"swing":388,"voidHit":3},
       "fx": {"aoe":1,"blink":2,"camouflage":1,"dodge":2,"dp":1,"explode":6,"garrisonGrant":2,"haul":112,"kitHit":5,"phase":5,"slash":8,"stacks":101,"zone":8},
-      "snaps": "1e75fd51 ecbf7986 8cc9720c 9028681a 68739438 85f1cc08 8b48c5e3 b9fc2313 893e496e a0321644 6fe15bc2 610681b6 56a1f7fe abbdd633 cd0afdda 6fce7e90 e425bfa7 dab99b5a 03e0bef1 d59592b1 12991c5f"
+      "snaps": "1e75fd51 3c6ee146 f72ae7aa 347385d8 3350b93e c44d8332 354458cd 0aba2c91 4c5c8750 f6e67c2e 5d8c7edc 35a51f0c bb26fcf0 7d7c435d a4822a90 e14fab3e 5454ffd1 e56d36ec a614c5b7 9119b84f 4933852d"
     },
     "standin-06": {
       "about": "elite band 5 as stand-ins: chess_char_3_12_b→char_608_acpion chess_char_4_09_b→char_617_sharp2 chess_char_3_05_b→char_601_cguard chess_char_3_18_b→char_609_acguad chess_char_4_04_b→char_607_cspec chess_char_4_07_b→char_601_cguard chess_char_4_16_b→char_615_acspec chess_char_3_01_b→char_603_csnipe chess_char_3_04_b→char_605_cmedic chess_char_3_21_b→char_611_acnipe chess_char_4_02_b→char_611_acnipe chess_char_4_13_b→char_614_acsupo",
@@ -585,7 +585,7 @@
       "hooks": [1,163,6774,665,669,664,672,63,48,157,11,31,0,2190,309,49,125,106,1,48,1,0,0],
       "events": {"atk":676,"castHit":7,"deploy":36,"die":51,"dmg":668,"engage":4,"face":27,"fx":109,"heal":58,"layer":1,"leak":106,"skill":66,"spawn":134,"status":99,"swing":722,"voidHit":11},
       "fx": {"aoe":1,"blink":3,"dodge":1,"dp":18,"garrison":1,"garrisonGrant":3,"haul":8,"kitHit":46,"slash":28},
-      "snaps": "038ab07b e516076d 9eb04780 dd6eee3e 4672a1b4 030dcde7 9fdcc4b4 ec409862 e66a65aa 73f3c0eb e5c3545f f2fafdf9 3b610cbf d27a8d69 001bf999 4efea8b6 e30819c5 96d8b711 f6a7cc86 090b1680 853acf13 2750238e 4d856639"
+      "snaps": "038ab07b e516076d 9eb04780 dd6eee3e d2f52471 c143d28e 079a2341 62cf683b 1a850adf b94b3466 d851849e 191ed340 06daa206 5434a224 33a9f2b0 0bd10743 6e783048 05a86490 a6e1889b b3a2553d fbac3172 27a078bf 82c0d080"
     }
   }
 }

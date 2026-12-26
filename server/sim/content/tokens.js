@@ -1185,13 +1185,14 @@ const MANIFOLD_LOCK_KEY = 'mlyss:skillLock';
 const manifoldListens = (t) => t.kind === 'token' && t.defId === TOKEN_IDS.manifold && t.alive && !t.removed && !t.mem.isClone
   && !!(t.mem.copy || t.mem.mlyss) && !t.findBuff(MANIFOLD_SWITCH_KEY);
 
-/** Apply a 流形 copy of `target` (scale × base stats, block, attack timing, range, damage type). @param {Battle} battle @param {Unit} unit @param {Unit} target @param {number} scale */
+/** Apply a 流形 copy of `target` (scale × its base stats as rewritten before the battle — in the place of the 流形's own —, block, attack timing, range, damage type). @param {Battle} battle @param {Unit} unit @param {Unit} target @param {number} scale */
 function applyManifoldCopy(battle, unit, target, scale) {
-  const tb = target.base;
+  const tb = target.base, ts = target.s;
   const b = unit.base;
-  b.maxHp = Math.max(1, tb.maxHp * scale);
-  b.atk = tb.atk * scale;
-  b.def = tb.def * scale;
+  b.maxHp = Math.max(1, ts.baseMaxHp * scale);
+  b.atk = ts.baseAtk * scale;
+  b.def = ts.baseDef * scale;
+  unit.baseCopied = true;
   b.res = tb.res * scale;
   b.blockCnt = tb.blockCnt;
   b.bat = tb.bat;

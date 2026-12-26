@@ -361,8 +361,8 @@ export const BOSS_POOL_MIN_HP = 1;
  * atkPct / defPct / hpPct (content/support directMods). 'multiply' = the v2.5 reading (each source its own ×(1 + x)
  * atkMul / defMul / hpMul), which compounded: at 600 精准 layers a ranged operator with four more such bonuses dealt
  * ×74 instead of ×12 and Final Assault leaders fell in seconds (user report after playtest #6). "提升至X%/X倍" effects
- * (炎佑 ×1.5, 攻击海怪敌人时攻击力提升至150%) and the char_attribute_mul 特质 (+20 % / +25 % on the chess itself, a rune on
- * the base attributes) stay multipliers.
+ * (炎佑 ×1.5, 攻击海怪敌人时攻击力提升至150%) stay multipliers; the char_attribute_mul 特质 (+20 % / +25 % on the chess itself) and
+ * the 练度 are factors of the base attribute (units.js _recalc).
  * @type {'add' | 'multiply'}
  */
 export const DIRECT_BONUS_STACKING = 'add';

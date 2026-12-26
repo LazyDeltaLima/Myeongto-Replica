@@ -1,8 +1,8 @@
 // server/sim/units.js — Unit model (operators, tokens, enemies, devices) and stat aggregation (DESIGN §5.2).
 //
 // Aggregation (recomputed lazily whenever buffs change — `unit.markDirty()`):
-//   ATK/DEF/maxHp = (base × ΠbaseMul + Σflat) × (1 + Σpct) × Πmul   (Πmul includes the unit's 练度 `cultMul`, 0.2.2;
-//                                                          ΠbaseMul = the base attribute rewritten before the battle)
+//   ATK/DEF/maxHp = (base × ΠbaseMul + Σflat) × (1 + Σpct) × Πmul   (ΠbaseMul = the base attribute rewritten before the
+//                                                          battle: the 练度 `cultMul`, the 特质, the 临界 relics)
 //   res           = clamp((base + Σflat) × Πmul, 0, 100)
 //   aspd          = clamp(base + Σaspd, 20, 600)          (base is 100 for almost everyone; floor 20 = PRTS 数值范围)
 //   interval      = bat × (1 + ΣbatPct) × 100 / aspd      (ΣbatPct floored at −0.9)
@@ -16,14 +16,13 @@ import { flagsOf } from './snapshot.js';
 import { ASPD_MIN, ASPD_MAX, MOVE_SPEED_MIN, ELEMENT_GAUGE_MAX, ELEMENT_GAUGE_MAX_LEADER } from './constants.js';
 import { DIR_VEC, normDir } from './dir.js';
 import { faceOf } from '../../shared/faceTurn.js';
+import { runeMul } from '../../shared/potential.js';
 /** @import { SkillRuntime } from './skills.js' */
 /** @import { Profile } from './professions.js' */
 
 /** @param {number} v @param {number} a @param {number} b */
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const EMPTY = Object.freeze({});
-/** No 练度 multiplier (a unit without one: enemies, summons, stand-ins, a raw spec unit). */
-const NO_MUL = Object.freeze({ atk: 1, def: 1, hp: 1 });
 /** Aggregates can overflow (huge stacked *Mul mods → Infinity) — fall back to `d` so no stat is ever non-finite. */
 /** @param {number} v @param {number} d */
 const fin = (v, d) => (Number.isFinite(v) ? v : d);
@@ -223,9 +222,13 @@ export class Unit {
     this.inTotal = false;
     this.bossPool = /** @type {BossPool | null} */ (null);
     // 练度 (自持有, 0.2.2; battle/players.js): the owned operator's tier (0–3, effects.json aceffect_char_1…4) and its
-    // char_attribute_mul — ATK / DEF / max HP, a multiplier of its own (never summed with the 直接乘算 percentages)
+    // char_attribute_mul — ATK / DEF / max HP, a factor of the base attribute (_recalc). Null: a unit without one (enemies,
+    // summons, stand-ins, a raw spec unit)
     this.cultivate = /** @type {number | null} */ (null);
     this.cultMul = /** @type {{ atk: number, def: number, hp: number } | null} */ (null);
+    // its base max HP / ATK / DEF were written over during the battle by another unit's rewritten ones (a 流形's copy): what
+    // was rewritten of its own before the battle went with them, so no `cultMul` / `*BaseMul` of its own applies any more
+    this.baseCopied = false;
   }
 
   markDirty() { this._dirty = true; }
@@ -248,22 +251,34 @@ export class Unit {
 
   _recalc() {
     const prevMax = this._s ? this._s.maxHp : this.base.maxHp;
-    const { add, mul, flags, shield, permRangeExtend } = aggregateMods(this.buffs);
+    const { add, mul, flags, shield, permRangeExtend, runes } = aggregateMods(this.buffs);
     const a = (/** @type {string} */ k) => add[k] ?? 0;
     const m = (/** @type {string} */ k) => mul[k] ?? 1;
     const b = this.base;
-    const cm = this.cultMul || NO_MUL;
     const bHp = fin(b.maxHp, 1) > 0 ? fin(b.maxHp, 1) : 1;
-    // `hpBaseMul` / `atkBaseMul` / `defBaseMul`: the base attribute as it was rewritten before the battle (集成战略's relics
-    // do that to the character's data: docs/rules/sim.md 「임계의 유물」) — what the battle adds as a fixed amount (`*Flat`,
-    // `*Final`) is not scaled by it, and `s.baseMaxHp` / `s.baseAtk` / `s.baseDef` is the base attribute content reads
-    const baseMaxHp = bHp * m('hpBaseMul'), baseAtk = b.atk * m('atkBaseMul'), baseDef = b.def * m('defBaseMul');
-    const maxHp = Math.max(1, fin((baseMaxHp + a('hpFlat')) * Math.max(0, 1 + a('hpPct')) * m('hpMul') * cm.hp, bHp));
+    // The base attribute as it was rewritten before the battle — what the battle adds as a fixed amount (`*Flat`, `*Final`)
+    // is not scaled by it, and `s.baseMaxHp` / `s.baseAtk` / `s.baseDef` is the base attribute content reads. First the
+    // mode's char_attribute_mul, each factor rounded: the 练度, then the 特质 (`rune` buffs; docs/rules/sim.md 「특질과 보유
+    // 등급의 배율은 기본 능력치를 고쳐 쓴다」); then the 临界 relics' `*BaseMul` (「임계의 유물」)
+    let baseMaxHp = bHp, baseAtk = b.atk, baseDef = b.def;
+    if (!this.baseCopied) {
+      const cm = this.cultMul;
+      if (cm) { baseMaxHp = runeMul(baseMaxHp, cm.hp); baseAtk = runeMul(baseAtk, cm.atk); baseDef = runeMul(baseDef, cm.def); }
+      if (runes) {
+        for (const r of runes) {
+          if (r.hpBaseMul != null) baseMaxHp = runeMul(baseMaxHp, r.hpBaseMul);
+          if (r.atkBaseMul != null) baseAtk = runeMul(baseAtk, r.atkBaseMul);
+          if (r.defBaseMul != null) baseDef = runeMul(baseDef, r.defBaseMul);
+        }
+      }
+      baseMaxHp *= m('hpBaseMul'); baseAtk *= m('atkBaseMul'); baseDef *= m('defBaseMul');
+    }
+    const maxHp = Math.max(1, fin((baseMaxHp + a('hpFlat')) * Math.max(0, 1 + a('hpPct')) * m('hpMul'), bHp));
     // PRTS 游戏数据基础 属性基本公式 A_f = F_t[(A + D_p)(1 + D_t) + F_p]: `atkFinal` / `defFinal` are the 最终加算
     // (FINAL_ADDITION) — added after the percentages, inside the Πmul (阿戈尔's devoured base ATK, DESIGN §24.7; 娜仁图亚's
     // stolen ATK / DEF)
-    const atk = Math.max(0, fin(((baseAtk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul') * cm.atk, fin(b.atk, 0)));
-    const def = Math.max(0, fin(((baseDef + a('defFlat')) * Math.max(0, 1 + a('defPct')) + a('defFinal')) * m('defMul') * cm.def, fin(b.def, 0)));
+    const atk = Math.max(0, fin(((baseAtk + a('atkFlat')) * Math.max(0, 1 + a('atkPct')) + a('atkFinal')) * m('atkMul'), fin(b.atk, 0)));
+    const def = Math.max(0, fin(((baseDef + a('defFlat')) * Math.max(0, 1 + a('defPct')) + a('defFinal')) * m('defMul'), fin(b.def, 0)));
     const res = clamp(fin((b.res + a('resFlat')) * m('resMul'), fin(b.res, 0)), 0, 100);
     const aspd = clamp(fin((b.aspd + a('aspd')) * Math.max(0, 1 + a('aspdPct')), 100), ASPD_MIN, ASPD_MAX);
     const bBat = fin(b.bat, 1) > 0 ? fin(b.bat, 1) : 1;

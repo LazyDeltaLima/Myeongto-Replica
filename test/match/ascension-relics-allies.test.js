@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ascensionRelic } from '../../shared/ascensionRelics.js';
 import { RANDOM_RELICS } from '../../server/sim/content/relics.js';
+import { cultivatedStats } from '../../shared/potential.js';
 import { activeBondIds, bondMembers, tierOf } from '../../server/sim/content/support/index.js';
 import { canTargetAlly } from '../../server/sim/targeting.js';
 import { DATA, give, giveItem, legalTileFor } from './harness.js';
@@ -286,11 +287,10 @@ test('an operator\'s own numbers scale its base attribute alone: what the battle
   hold(ps, R1('a22'), R1('a13'), NIGHT);
   const b = battleOf(normalSpec(m, ps)), u = opsOf(b, ps)[0], hp = V(R1('a22')).hp, def = V(R1('a13')).def, atk = V(NIGHT).atk;
   assert.deepEqual(ownOf(b, ps)[0], { atkBaseMul: 1 + atk, defBaseMul: 1 + def, hpBaseMul: 1 + hp });
-  near(u.s.baseAtk, u.base.atk * (1 + atk), 'the base ATK content reads');
-  near(u.s.baseDef, u.base.def * (1 + def), 'the base DEF');
-  near(u.s.baseMaxHp, u.base.maxHp * (1 + hp), 'the base max HP');
-  u.cultMul = null;   // (a factor of the whole number, the fixed amounts too)
-  u.markDirty();
+  const own = cultivatedStats(u.base, u.cultMul);   // (the 练度 is in the base attribute before the relics)
+  near(u.s.baseAtk, own.atk * (1 + atk), 'the base ATK content reads');
+  near(u.s.baseDef, own.def * (1 + def), 'the base DEF');
+  near(u.s.baseMaxHp, own.maxHp * (1 + hp), 'the base max HP');
   const was = { atk: u.s.atk, def: u.s.def, maxHp: u.s.maxHp };
   b.addBuff(u, { key: 'test:fixed', allowDead: true, mods: { atkFlat: 100, atkFinal: 50, defFlat: 100, defFinal: 50, hpFlat: 1000 } });
   near(u.s.atk - was.atk, 100 * (was.atk / u.s.baseAtk) + 50, 'ATK: the fixed amounts take the battle\'s percentages, not the relic\'s (cause: relics.js OWN_MULS on atkMul — docs/rules/sim.md 「임계의 유물」)');
@@ -315,8 +315,9 @@ test('风丸 as her <替身>: a relic on the operator\'s own numbers holds for t
   b.step();
   assert.ok(u.alive && u.trait.doll, 'substituted');
   const why = 'the <替身> is a mode of herself and takes the relic whole (docs/rules/sim.md 「임계의 유물」, 「인형사의 교대」)';
-  near(u.s.atk, u.base.atk * (1 + V(NIGHT).atk) * of.atk, `ATK: ${why}`);
-  near(u.s.def, u.base.def * (1 + V(R1('a13')).def) * of.def, `DEF: ${why}`);
+  const own = cultivatedStats(u.base, u.cultMul);
+  near(u.s.atk, own.atk * (1 + V(NIGHT).atk) * of.atk, `ATK: ${why}`);
+  near(u.s.def, own.def * (1 + V(R1('a13')).def) * of.def, `DEF: ${why}`);
   m.dispose();
 });
 

@@ -31,7 +31,7 @@
 //                       of 魔王 (range_id 1-1) — or was knocked out there this instant (幽灵鲨 "被击倒时"; engine ctx.tile)
 //                       — gets +extra_cnt per bond (the extra does not count toward the source's per-battle cap).
 //   stat traits         GAIN_BUFF (battleRuneKey char_attribute_mul "攻击力和生命值+20%": a rune on the chess's base
-//                       attributes, so atkMul / hpMul), attr_common_global_buff (spRecoveryFlat; "+X%" ATK / HP would be
+//                       attributes: `rune` atkBaseMul / hpBaseMul), attr_common_global_buff (spRecoveryFlat; "+X%" ATK / HP would be
 //                       直接乘算), attrByBond ("每叠加N层…+X%": 直接乘算, support directMods),
 //                       respawnTimeByBond, attrByBond_add_onstart, ab_damageScaleByBond — layer readers use
 //                       floor(Σ layers of the listed ACTIVE bonds / divide_num) (research 02 §5 [ASSUMED] only active
